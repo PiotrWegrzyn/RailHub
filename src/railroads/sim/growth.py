@@ -136,7 +136,7 @@ if TYPE_CHECKING:
     from railroads.sim.novelties import Novelties
 
 MONTHS_BEFORE_PLAY = (START_YEAR - HISTORY_START) * MONTHS_PER_YEAR
-SKYSCRAPER_FLATS = 3
+SKYSCRAPER_FLATS = 6
 SKYSCRAPER_HOMES = 10
 # Above this chance, a ladder draws for every cell instead of thinning.
 THINNING_UP_TO = 0.05
