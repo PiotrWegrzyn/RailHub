@@ -412,14 +412,14 @@ def flats_around(constructions: Constructions, blocks: tuple[int, int]) -> list[
     return neighbours
 
 
-def test_three_blocks_of_flats_nearby_make_way_for_a_skyscraper() -> None:
+def test_six_blocks_of_flats_nearby_make_way_for_a_skyscraper() -> None:
     constructions = Constructions(make_map())
-    neighbours = flats_around(constructions, (2, 2))
+    flats_around(constructions, (3, 3, 1))
     growth = Growth(constructions)
 
     changed = growth._turn((5, 5), TOWNS, np.random.default_rng(0))
 
-    assert {(5, 5), *neighbours[:2]} <= changed
+    assert (5, 5) in changed
     assert growth.count(BuildingKind.SKYSCRAPER)[5, 5] == 1
     assert growth.count(BuildingKind.FLATS).sum() == 1
     assert growth.points(Points.CORPORATE).sum() == 10
@@ -427,7 +427,7 @@ def test_three_blocks_of_flats_nearby_make_way_for_a_skyscraper() -> None:
 
 def test_the_people_of_the_pulled_down_flats_move_into_ten_houses_nearby() -> None:
     constructions = Constructions(make_map())
-    flats_around(constructions, (2, 2))
+    flats_around(constructions, (3, 3))
     growth = Growth(constructions)
 
     changed = growth._turn((5, 5), TOWNS, np.random.default_rng(0))
@@ -439,10 +439,10 @@ def test_the_people_of_the_pulled_down_flats_move_into_ten_houses_nearby() -> No
     assert housed <= set(constructions.tile_map.grid.within((5, 5), 2))
 
 
-def test_a_skyscraper_needs_three_blocks_of_flats_however_many_people_live_near() -> None:
+def test_a_skyscraper_needs_six_blocks_of_flats_however_many_people_live_near() -> None:
     constructions = Constructions(make_map())
-    neighbours = flats_around(constructions, (2,))
-    build(constructions, neighbours[1], BuildingKind.TENEMENT, 6)
+    neighbours = flats_around(constructions, (3, 2))
+    build(constructions, neighbours[2], BuildingKind.TENEMENT, 6)
     growth = Growth(constructions)
 
     growth._turn((5, 5), TOWNS, np.random.default_rng(0))

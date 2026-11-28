@@ -541,9 +541,9 @@ houses gather into towns. On its turn a ladder builds its
 first kind, unless it can merge: 16 houses nearby let six of them make way for a tenement and
 five tenements let three make way for a block of flats; three factories nearby make a big factory
 and three big factories a mega factory; two ports nearby make a big port and two big ports a mega
-port. On a town turn, a neighbourhood with three blocks of flats puts up a skyscraper instead, as
+port. On a town turn, a neighbourhood with six blocks of flats puts up a skyscraper instead, as
 houses merge into tenements: a business centre worth 10 corporate points that takes half its hex,
-so it sends and wants 120 passengers and 60 pieces of mail a month. It pulls down the three blocks
+so it sends and wants 120 passengers and 60 pieces of mail a month. It pulls down the six blocks
 of flats, and their people move into 10 houses in the nearest cells with room for them, up to 6
 hexes away.
 
