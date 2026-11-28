@@ -41,7 +41,8 @@ from railroads.ui.pixel.chunk_painter import Painter
 from railroads.ui.pixel.copies import GROUND, TRACK, ChunkJob
 from railroads.ui.pixel.projection import CHUNK, ChunkPlacement, Rgba
 from railroads.ui.pixel.scenery import Scenery
-from railroads.ui.pixel.sheet import FINE
+from railroads.ui.pixel.sheet import FINE, drawn_densities
+from railroads.ui.pixel.stand_shader import sheet_for
 from railroads.ui.pixel.track_art import no_track
 from railroads.ui.pixel.web_painter import WorkerPainter, page_workers
 from railroads.ui.pixel.world import CLOSE, PixelWorld
@@ -139,6 +140,8 @@ class PixelLayer:
         self.stand: Stand | None = None
         self._tracks: OrderedDict[tuple[int, int, int], Rgba] = OrderedDict()
         self._grounds: dict[tuple[int, int, int], Rgba] = {}
+        # The sheets of sprites here when chunks were last stood (sheet.drawn_densities).
+        self._densities = drawn_densities()
 
     def refresh(self, chunks: set[ChunkKey]) -> None:
         """Draws these chunks again next time they show, keeping their old textures on screen
@@ -150,6 +153,18 @@ class PixelLayer:
         for chunk in chunks:
             self._refreshes[chunk] = self._refreshes.get(chunk, 0) + 1
         self._refined = {key for key in self._refined if key[:2] not in chunks}
+
+    def restand(self, densities: tuple[int, ...]) -> None:
+        """Stands the chunks again, keeping their old textures on screen until then, whose sprites
+        come from another sheet now that the sheets `densities` are here."""
+        if self.stand is not None and densities != self._densities:
+            before = self._densities
+            self._stale |= {
+                key
+                for key in self._textures
+                if sheet_for(key[2], before) != sheet_for(key[2], densities)
+            }
+        self._densities = densities
 
     def catch_up(self) -> None:
         """Tells copies of the world painting elsewhere, as web workers do, what changed in it,
@@ -195,6 +210,7 @@ class PixelLayer:
     ) -> bool:
         """Draws the chunks on screen; returns whether all of them were ready. With
         `ground_below`, the ground already shows where a chunk is missing."""
+        self.restand(drawn_densities())
         placement = self._placement(camera, center, clip)
         density = max(1, round(imgui.get_io().display_framebuffer_scale.x))
         scale = placement.scale * density
@@ -206,6 +222,7 @@ class PixelLayer:
         waiting = ground_below and self._moved(camera, now, pointer)
         uploaded = False
         complete = True
+        shown: set[int] = set()
         for chunk in middle_out(placement, center):
             key = (*chunk, scale)
             fine = self._resolution_of(chunk, resolution)
@@ -231,11 +248,23 @@ class PixelLayer:
                 self._textures.move_to_end(key)
             top_left, bottom_right = placement.screen_rect(chunk)
             draw_list.add_image(imgui.ImTextureRef(texture.texture_id()), top_left, bottom_right)
-        while len(self._textures) > 1 and self._texture_bytes() > TEXTURE_BUDGET:
-            self._stale.discard(self._textures.popitem(last=False)[0])
+            shown.add(id(texture))
+        self._let_go(shown)
         if not self._painter.threaded and not waiting:
             self._painter.work_once(now)
         return complete and not self._painter.waiting()
+
+    def _let_go(self, shown: set[int]) -> None:
+        """Lets go of the textures shown longest ago while they take more than TEXTURE_BUDGET,
+        but never one shown on this frame (`shown`, by id): up close a chunk's texture is so big
+        that those on screen alone can take more than the budget, and letting one go would only
+        make it again on the next frame, and the next."""
+        for key in list(self._textures):
+            if len(self._textures) <= 1 or self._texture_bytes() <= TEXTURE_BUDGET:
+                return
+            if id(self._textures[key]) not in shown:
+                del self._textures[key]
+                self._stale.discard(key)
 
     def prepare(
         self,

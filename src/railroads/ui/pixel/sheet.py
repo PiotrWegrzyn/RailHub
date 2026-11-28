@@ -36,6 +36,20 @@ DENSITIES = (1, 2, 3, 4, 6, 8, 12, 24)
 SHEETS = (1, FINE, FINEST)
 
 
+# The DENSITIES whose sprites are here, kept once found (drawn_densities).
+_drawn: set[int] = set()
+
+
+def drawn_densities() -> tuple[int, ...]:
+    """The DENSITIES whose sprites are here. All are with the game, but in the browser the zipped
+    ones come after it (web/index.html), and until one does a chunk stands its sprites from a
+    coarser sheet blown up evenly (railroads.ui.pixel.stand_shader.sheet_for)."""
+    for density in DENSITIES:
+        if density not in _drawn and sheet_files(density)[0].exists():
+            _drawn.add(density)
+    return tuple(density for density in DENSITIES if density in _drawn)
+
+
 def sheet_files(resolution: int) -> tuple[Path, Path]:
     """The PNG, or for a resolution not in SHEETS the zip, and the JSON of the sprites drawn at
     `resolution`."""

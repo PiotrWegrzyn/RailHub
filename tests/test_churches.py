@@ -181,4 +181,6 @@ def test_hills_favour_orchards_over_farms() -> None:
     orchards, farms = ORCHARDS.land.relief, FARMS.land.relief
 
     assert orchards[Relief.HILLS] > farms[Relief.HILLS]
-    assert orchards[Relief.FLAT] < farms.get(Relief.FLAT, 1.0)
+    assert orchards[Relief.HILLS] / orchards.get(Relief.FLAT, 1.0) > farms[
+        Relief.HILLS
+    ] / farms.get(Relief.FLAT, 1.0)

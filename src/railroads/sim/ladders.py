@@ -43,10 +43,6 @@ OPEN_FIELD = 10.0
 
 TRADE_EVERY_MONTHS = 1
 
-SKYSCRAPER_PEOPLE = 150
-
-SKYSCRAPER_CHANCE = 0.005
-
 # Factories gather into districts: industry nearby draws more of them only from this many points,
 # more than a lone steel mill, and then strongly, so that they meet and merge.
 FACTORIES_DRAW_FROM = 5
@@ -259,7 +255,7 @@ TOWNS = Ladder(
     kinds=(BuildingKind.HOUSE, BuildingKind.TENEMENT, BuildingKind.FLATS),
     land=TOWN_LAND,
     base=20,
-    per_doubling=840,
+    per_doubling=1680,
     merges={
         BuildingKind.HOUSE: Merge(needed=6, pulled_down=6),
         BuildingKind.TENEMENT: Merge(needed=5, pulled_down=3),
@@ -284,21 +280,22 @@ FARMS = Ladder(
     crowded_at=FARMS_CROWDED_OUT,
 )
 
-# Orchards like sunny slopes and water nearby, and stay off the cold.
+# Apple orchards grow on flat land, better on hills, by water, never in mountains; hardly any in
+# the cold and almost none in hot lands.
 ORCHARDS = Ladder(
     kinds=(BuildingKind.ORCHARD,),
     crowded_at=FARMS_CROWDED_OUT,
     land=Land(
         vegetation={Vegetation.BARREN: 0.2, Vegetation.FOREST: 0.1},
-        relief={Relief.FLAT: 0.4, Relief.HILLS: 1.5, Relief.MOUNTAINS: 0.0},
-        temperature={Temperature.COLD: 0.05, Temperature.HOT: 1.2},
+        relief={Relief.HILLS: 1.5, Relief.MOUNTAINS: 0.0},
+        temperature={Temperature.COLD: 0.05, Temperature.HOT: 0.01},
         water={Terrain.RIVER: 3.0, Terrain.LAKE: 3.0},
         open_field=OPEN_FIELD,
     ),
-    base=3.78,
+    base=1.51,
 )
 
-# Date palms grow in hot desert, best at an oasis by water.
+# Date palms grow in hot desert, few away from water and many at an oasis by a river or a lake.
 DATE_PALMS = Ladder(
     kinds=(BuildingKind.DATE_PALMS,),
     crowded_at=FARMS_CROWDED_OUT,
@@ -306,19 +303,18 @@ DATE_PALMS = Ladder(
         vegetation={Vegetation.GRASS: 0.2, Vegetation.FOREST: 0.0},
         relief={Relief.HILLS: 0.7, Relief.MOUNTAINS: 0.0},
         temperature={Temperature.COLD: 0.0, Temperature.NORMAL: 0.0},
-        water={Terrain.RIVER: 5.0, Terrain.LAKE: 5.0},
-        open_field=OPEN_FIELD,
+        water={Terrain.RIVER: 20.0, Terrain.LAKE: 20.0},
     ),
-    base=11.34,
+    base=2.27,
 )
 
-# Bananas grow in the jungle.
+# Bananas grow in the jungle, as much on the flat as on hills.
 BANANA_PLANTATIONS = Ladder(
     kinds=(BuildingKind.BANANAS,),
     crowded_at=FARMS_CROWDED_OUT,
     land=Land(
         vegetation={Vegetation.BARREN: 0.0, Vegetation.GRASS: 0.0},
-        relief={Relief.HILLS: 0.8, Relief.MOUNTAINS: 0.0},
+        relief={Relief.MOUNTAINS: 0.0},
         temperature={Temperature.COLD: 0.0, Temperature.NORMAL: 0.0},
         water={Terrain.RIVER: 2.0, Terrain.LAKE: 2.0},
         open_field=OPEN_FIELD,
@@ -326,18 +322,20 @@ BANANA_PLANTATIONS = Ladder(
     base=11.34,
 )
 
-# Oranges want hot, green land: not the desert, not the jungle.
+# Oranges want hot, green land: not the desert, not the jungle, as much on the flat as on hills.
+# With the orchards' base chance a savanna holds about as many orange farms as grassland holds
+# orchards.
 ORANGE_FARMS = Ladder(
     kinds=(BuildingKind.ORANGE_FARM,),
     crowded_at=FARMS_CROWDED_OUT,
     land=Land(
         vegetation={Vegetation.BARREN: 0.0, Vegetation.FOREST: 0.0},
-        relief={Relief.HILLS: 1.0, Relief.MOUNTAINS: 0.0},
+        relief={Relief.MOUNTAINS: 0.0},
         temperature={Temperature.COLD: 0.0, Temperature.NORMAL: 0.0},
         water={Terrain.RIVER: 2.0, Terrain.LAKE: 2.0},
         open_field=OPEN_FIELD,
     ),
-    base=11.34,
+    base=1.51,
 )
 
 # Sugar grows on open, flat land wherever it is not cold: beet in mild lands, cane in hot ones.
@@ -496,12 +494,13 @@ def _resource(
     chance: float = 4000,
     crowded_at: int | None = None,
     most_nearby: int = 1,
+    water: Mapping[Terrain, float] | None = None,
 ) -> Ladder:
     """Something dug, drilled or grown on its own deposit, and nowhere else; what is grown there
     for food gives way to towns, as fields do (`crowded_at`)."""
     return Ladder(
         kinds=(kind,),
-        land=Land(deposit=deposit),
+        land=Land(deposit=deposit, water=water or {}),
         base=chance,
         most_per_cell=1,
         most_nearby=most_nearby,
@@ -539,8 +538,13 @@ RESOURCES = (
     _resource(BuildingKind.GOLD_MINE, Deposit.GOLD, chance=3600),
     _resource(BuildingKind.DIAMOND_MINE, Deposit.DIAMONDS, chance=3600),
     _resource(BuildingKind.OIL_WELL, Deposit.OIL, 0, 27_000),
-    _resource(BuildingKind.SALT_WORKS, Deposit.SALT, chance=3600),
-    _resource(BuildingKind.SHEEP_FARM, Deposit.WOOL, crowded_at=FARMS_CROWDED_OUT, chance=3600),
+    # Salt is panned from the sea and salt lakes as well as mined, so water helps a little.
+    _resource(
+        BuildingKind.SALT_WORKS,
+        Deposit.SALT,
+        chance=3600,
+        water={Terrain.SEA: 1.5, Terrain.LAKE: 1.5},
+    ),
     _resource(BuildingKind.VINEYARD, Deposit.GRAPES, crowded_at=FARMS_CROWDED_OUT, chance=3600),
     _resource(BuildingKind.COTTON_FIELD, Deposit.COTTON, chance=3600),
     _resource(
@@ -785,6 +789,18 @@ CATTLE_RANCHES = Ladder(
 PIG_FARMS = replace(CATTLE_RANCHES, kinds=(BuildingKind.PIG_FARM,), base=0.135)
 CHICKEN_FARMS = replace(CATTLE_RANCHES, kinds=(BuildingKind.CHICKEN_FARM,), base=0.2565)
 
+# Sheep graze dry steppe and hills, scattered like any farm, rarely in the heat or the cold.
+SHEEP_FARMS = Ladder(
+    kinds=(BuildingKind.SHEEP_FARM,),
+    land=Land(
+        vegetation={Vegetation.BARREN: 1.5, Vegetation.FOREST: 0.05},
+        relief={Relief.HILLS: 1.5, Relief.MOUNTAINS: 0.0},
+        temperature={Temperature.COLD: 0.1, Temperature.HOT: 0.1},
+    ),
+    base=1.0,
+    crowded_at=FARMS_CROWDED_OUT,
+)
+
 # Flax wants cool, wet land by rivers and lakes.
 FLAX_FIELDS = Ladder(
     kinds=(BuildingKind.FLAX_FIELD,),
@@ -1019,6 +1035,7 @@ LADDERS = (
     CATTLE_RANCHES,
     PIG_FARMS,
     CHICKEN_FARMS,
+    SHEEP_FARMS,
     FLAX_FIELDS,
     HOP_GARDENS,
     CLAY_PITS,
@@ -1041,8 +1058,6 @@ class GrowthRule:
     trade_every_months: int = TRADE_EVERY_MONTHS
     ladders: tuple[Ladder, ...] = LADDERS
     points: Mapping[BuildingKind, tuple[Points, int]] = field(default=POINTS)
-    skyscraper_people: int = SKYSCRAPER_PEOPLE
-    skyscraper_chance: float = SKYSCRAPER_CHANCE
     # How forests are cleared and spread, if they change at all, and how often.
     forests: ForestRule | None = FORESTS
     forests_every_months: int = 1
