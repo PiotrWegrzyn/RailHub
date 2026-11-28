@@ -216,12 +216,12 @@ SPRITES: dict[str, Callable[[], Sprite]] = {
     **{f"pine_{i}": (lambda c=c, i=i: pine(c, i)) for i, c in enumerate(PINES)},
     **{f"leafy_{i}": (lambda c=c, i=i: leafy(c, i)) for i, c in enumerate(LEAVES)},
     "rocks": rocks,
-    **{f"house_{i}": (lambda w=WALLS[i % 3], r=ROOFS[i % 4]: house(w, r)) for i in range(12)},
+    **{f"house_{i}": (lambda i=i: house(WALLS[i], ROOFS[i], i)) for i in range(len(WALLS))},
     **{
-        f"tenement_{i}": (lambda w=w, r=TENEMENT_ROOFS[i % 2]: tenement(w, r))
-        for i, w in enumerate(TENEMENT_WALLS)
+        f"tenement_{i}": (lambda i=i: tenement(TENEMENT_WALLS[i], TENEMENT_ROOFS[i], i))
+        for i in range(len(TENEMENT_WALLS))
     },
-    **{f"flats_{i}": (lambda w=w: flats(w)) for i, w in enumerate(FLAT_WALLS)},
+    **{f"flats_{i}": (lambda i=i: flats(FLAT_WALLS[i], i)) for i in range(len(FLAT_WALLS))},
     "farm": farm,
     "factory": factory,
     "big_factory": big_factory,

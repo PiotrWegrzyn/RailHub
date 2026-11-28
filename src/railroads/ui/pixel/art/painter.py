@@ -27,17 +27,43 @@ LEAVES: list[tuple[RGB, RGB, RGB]] = [
     ((63, 83, 35), (91, 113, 49), (128, 146, 72)),
 ]
 
-WALLS: list[RGB] = [(226, 214, 190), (210, 176, 146), (232, 228, 218)]
+WALLS: list[RGB] = [
+    (228, 216, 190),
+    (164, 82, 60),
+    (238, 232, 216),
+    (226, 190, 116),
+    (224, 222, 212),
+    (150, 56, 44),
+    (198, 190, 172),
+    (228, 172, 144),
+    (214, 184, 130),
+    (236, 230, 216),
+    (192, 206, 174),
+    (140, 70, 52),
+]
 
 # Each tier of homes has roofs of its own colour, so a glance tells them apart: houses blue,
 # tenements red, blocks of flats green.
-ROOFS: list[RGB] = [(52, 98, 172), (38, 78, 146), (72, 122, 190), (44, 90, 156)]
+ROOFS: list[RGB] = [
+    (52, 98, 172),
+    (76, 88, 116),
+    (62, 98, 162),
+    (46, 92, 158),
+    (82, 94, 124),
+    (44, 78, 136),
+    (70, 80, 106),
+    (66, 110, 176),
+    (78, 90, 120),
+    (50, 86, 144),
+    (72, 112, 172),
+    (38, 76, 142),
+]
 
-TENEMENT_WALLS: list[RGB] = [(232, 196, 120), (220, 160, 150), (170, 204, 176), (214, 210, 196)]
+TENEMENT_WALLS: list[RGB] = [(230, 190, 110), (150, 72, 54), (234, 222, 194), (170, 204, 178)]
 
-TENEMENT_ROOFS: list[RGB] = [(196, 76, 46), (170, 58, 40)]
+TENEMENT_ROOFS: list[RGB] = [(194, 74, 46), (176, 62, 44), (186, 80, 52), (170, 60, 42)]
 
-FLAT_WALLS: list[RGB] = [(196, 190, 178), (214, 200, 160), (176, 184, 190)]
+FLAT_WALLS: list[RGB] = [(234, 230, 218), (150, 74, 56), (190, 186, 174)]
 
 FLAT_ROOF: RGB = (58, 140, 104)
 
@@ -189,6 +215,13 @@ class Painter:
             return
         (x0, y0), (x1, y1) = self._at([(x, y), (x + 1, y + 1)])
         self._draw.rectangle((x0, y0, max(x0, x1 - 1), max(y0, y1 - 1)), fill=fill)
+
+    def glaze(self, points: list[Point], fill: RGB, alpha: float) -> None:
+        """A see-through polygon of `fill` laid `alpha` opaque over what is drawn, such as the
+        shadow eaves cast on a wall: what is under it still shows through."""
+        overlay = Image.new("RGBA", self.image.size, (0, 0, 0, 0))
+        ImageDraw.Draw(overlay).polygon(self._at(points), fill=(*fill, round(255 * alpha)))
+        self.image.alpha_composite(overlay)
 
     def shadow(self, half_width: float, half_height: float, reach: float = 3) -> None:
         overlay = Image.new("RGBA", self.image.size, (0, 0, 0, 0))
