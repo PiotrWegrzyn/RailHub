@@ -24,7 +24,8 @@ goes up in it or a random cell next to it, and one that finds no room there spil
 
 On town turns, a neighbourhood with SKYSCRAPER_FLATS blocks of flats puts up a skyscraper, as
 houses merge into tenements: a business centre that pulls down the flats and gives corporate
-points, whose people move into SKYSCRAPER_HOMES houses in the nearest cells with room for them.
+points, and SKYSCRAPER_REBUILT blocks of flats go up again around it, each spilling into the
+nearest cell with room for it (railroads.sim.room).
 
 Every TRADE_EVERY_MONTHS the stations hand out their goods and buildings sell to each other
 (railroads.sim.economy, settled with the railway by railroads.sim.station_trade), which leaves each
@@ -137,7 +138,7 @@ if TYPE_CHECKING:
 
 MONTHS_BEFORE_PLAY = (START_YEAR - HISTORY_START) * MONTHS_PER_YEAR
 SKYSCRAPER_FLATS = 6
-SKYSCRAPER_HOMES = 10
+SKYSCRAPER_REBUILT = 3
 # Above this chance, a ladder draws for every cell instead of thinning.
 THINNING_UP_TO = 0.05
 SKYSCRAPER_STARS = 4
@@ -1035,7 +1036,7 @@ class Growth:
 
     def _turn(self, cell: Cell, ladder: Ladder, rng: np.random.Generator) -> set[Cell]:
         neighbourhood = [cell, *self._grid.neighbours(*cell)]
-        if ladder.skyscrapers and (built := self._skyscraper(cell, neighbourhood)):
+        if ladder.skyscrapers and (built := self._skyscraper(cell, neighbourhood, ladder, rng)):
             return built
         for small, big in reversed(list(pairwise(ladder.kinds))):
             merge = ladder.merges.get(small)
@@ -1295,14 +1296,18 @@ class Growth:
         count = self._counts[kind]
         return sum(int(count[near]) for near in neighbourhood)
 
-    def _skyscraper(self, cell: Cell, neighbourhood: list[Cell]) -> set[Cell] | None:
+    def _skyscraper(
+        self, cell: Cell, neighbourhood: list[Cell], ladder: Ladder, rng: np.random.Generator
+    ) -> set[Cell] | None:
         if self._around(BuildingKind.FLATS, neighbourhood) < SKYSCRAPER_FLATS:
             return None
         takes = [(BuildingKind.FLATS, SKYSCRAPER_FLATS)]
         built = self._replace(cell, neighbourhood, takes, BuildingKind.SKYSCRAPER)
         if built is None:
             return None
-        return built | self.room.house(cell, SKYSCRAPER_HOMES)
+        for _ in range(SKYSCRAPER_REBUILT):
+            built |= self.room.spill(cell, ladder, rng, kind=BuildingKind.FLATS)
+        return built
 
     def _replace(
         self,

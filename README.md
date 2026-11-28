@@ -544,8 +544,8 @@ and three big factories a mega factory; two ports nearby make a big port and two
 port. On a town turn, a neighbourhood with six blocks of flats puts up a skyscraper instead, as
 houses merge into tenements: a business centre worth 10 corporate points that takes half its hex,
 so it sends and wants 120 passengers and 60 pieces of mail a month. It pulls down the six blocks
-of flats, and their people move into 10 houses in the nearest cells with room for them, up to 6
-hexes away.
+of flats, and three of them go up again around it, each in the nearest cell with room for it, up
+to 3 hexes away, as any building that finds no room does.
 
 A building that finds no room in its cell spills over: it goes up in the nearest cell, at most 3
 cells away, with room for it, land its ladder grows on and nothing the ladder's own caps forbid
