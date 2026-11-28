@@ -1,9 +1,9 @@
 import numpy as np
 import pytest
+from screens import DrawnSheets
 from test_pixel_world import make_world
 
 from railroads.ui.pixel import world as world_module
-from railroads.ui.pixel.art.registry import draw_sheet
 from railroads.ui.pixel.projection import CHUNK
 from railroads.ui.pixel.sheet import DENSITIES, SpriteSheet
 from railroads.ui.pixel.stand_shader import (
@@ -37,8 +37,10 @@ def test_every_sheet_holds_the_same_sprites_as_big_as_its_resolution_makes_them(
         assert np.abs(drawn.sizes - density * plain.sizes).max() <= 3 * density
 
 
-def test_a_zipped_sprite_unpacks_to_the_pixels_drawn_on_its_sheet() -> None:
-    sheet, places = draw_sheet(resolution=3)
+def test_a_zipped_sprite_unpacks_to_the_pixels_drawn_on_its_sheet(
+    drawn_sheets: DrawnSheets,
+) -> None:
+    sheet, places = drawn_sheets[3]
     x, y, w, h, _, _ = places["pine_0"]
 
     zipped = SpriteSheet.load_bytes(3)
