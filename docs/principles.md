@@ -32,8 +32,8 @@ The ideas every change to the game should follow.
   the game interesting; prices and amounts reward doing hard things rather than copy the real
   world.
 - **One world: a moving model railway.** One style, one scale measured by houses and one model at
-  every zoom. The look tells what a thing is: a works' colours match what it makes and a
-  building's size what it holds.
+  every zoom. The look tells what a thing is: a works' colours match what it makes and its
+  tier, and a building's size what it holds.
 - **The game runs smoothly in the browser.** The web build is the main platform, and every new
   mechanic has to fit in it.
 
@@ -273,8 +273,10 @@ The ideas every change to the game should follow.
 - One scale for every building, measured by houses: a barn a touch bigger than a house, a works
   bigger than a tenement, a station fitting the buildings around it. Only what could not be read
   at its true size is drawn bigger: farm animals are twice their size.
-- A building's colours follow what it makes: amber and copper for beer, white and blue for milk,
-  glowing metal and steel grey for steel.
+- A building's colours follow what it makes and its tier: amber and copper for beer, white and
+  blue for milk, glowing metal and steel grey for steel, each touched with the colour of its tier,
+  the tier of what it makes. Homes show theirs in their roofs: grey and green houses, blue
+  tenements, purple blocks of flats and gold skyscrapers.
 - Every building stands on the ground and inside its cell: nothing floats or sticks out of its hex.
 - Fields and farms blend into the colour of the land under them.
 - Trains, trees and buildings are realistic, like 3D models on a layout, never toys, with as much
