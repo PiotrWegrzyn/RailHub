@@ -277,3 +277,16 @@ def test_textures_shown_on_this_frame_are_kept_even_beyond_the_budget(
     layer._let_go({id(shown)})
 
     assert list(layer._textures) == [(*mountains, 2)]
+
+
+def test_chunks_whose_finer_sheet_came_are_stood_again_and_the_rest_kept() -> None:
+    world, mountains, plains = world_over_mountains()
+    layer = PixelLayer(world, threads=False)
+    layer.stand = Standing()
+    layer._densities = (1, 2, 4)
+    layer._textures[(*mountains, 12)] = FakeTexture()
+    layer._textures[(*plains, 4)] = FakeTexture()
+
+    layer.restand((1, 2, 4, 12))
+
+    assert layer._stale == {(*mountains, 12)}

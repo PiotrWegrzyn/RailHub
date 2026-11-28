@@ -27,6 +27,14 @@ def test_each_scale_stands_sprites_from_the_sheet_drawn_at_it_or_the_finest_that
     assert sheets == [1, 2, 3, 4, 6, 8, 12, 3, 1]
 
 
+def test_a_scale_whose_sheet_is_not_here_yet_stands_sprites_from_a_coarser_one_blown_up() -> None:
+    scales = [3, 6, 8, 12, 24]
+
+    sheets = [sheet_for(scale, (1, 2, 4)) for scale in scales]
+
+    assert sheets == [1, 2, 4, 4, 4]
+
+
 def test_every_sheet_holds_the_same_sprites_as_big_as_its_resolution_makes_them() -> None:
     plain = SpriteSheet.load()
 
