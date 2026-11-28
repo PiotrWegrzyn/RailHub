@@ -278,7 +278,7 @@ def platform_sprite(line: str | None = None) -> str:
 
 # The highest level whose house a station shows: above it a station grows platforms, each with a
 # smaller house of its own, rather than a bigger house.
-HOUSE_LEVEL = 4
+HOUSE_LEVEL = 5
 
 
 def station_sprite(level: int, line: str | None = None) -> str:
