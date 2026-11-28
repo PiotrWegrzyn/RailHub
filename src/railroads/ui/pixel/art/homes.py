@@ -3536,7 +3536,8 @@ def flats(wall: RGB, look: int = 0) -> Sprite:
 
 
 def skyscraper() -> Sprite:
-    """A glass tower with a grid of windows and an aerial on top."""
+    """A glass tower with a grid of windows picked out in gold: gilt bands every few floors, a
+    gilt crown round its top and gilt doors, and an aerial on top."""
     p = Painter(17, 60, (8, 54))
     p.shadow(7, 2.5, reach=8)
     s, height = 6, 44
@@ -3547,16 +3548,20 @@ def skyscraper() -> Sprite:
         p.line([(-s, -floor), (0, s / 2 - floor)], lit)
         p.line([(0, s / 2 - floor), (s, -floor)], dark)
     p.line([(-s / 2, s / 4 - 4), (-s / 2, s / 4 - height)], shade(GLASS, 0.85))
-    _bands(p, left, front, right, 0.6, shade(GLASS, 1.6), shade(GLASS, 1.1))
+    _bands(p, left, front, right, 0.6, (232, 192, 86), (196, 156, 66))
+    for floor in range(8, height - 6, 9):
+        p.line([(-s, -floor), (0, s / 2 - floor)], (226, 184, 80))
+        p.line([(0, s / 2 - floor), (s, -floor)], (178, 140, 58))
     _patch(p, left, front, (0, 1), (height - 3.6, height), CONCRETE)
     _patch(p, front, right, (0, 1), (height - 3.6, height), shade(CONCRETE, 0.74))
     _patch(p, left, front, (0.12, 0.36), (height - 2.8, height - 1), shade(GLASS, 0.75))
+    _patch(p, left, front, (0.42, 0.76), (height - 3.2, height), (214, 172, 72))
     _patch(p, left, front, (0.46, 0.72), (height - 2.8, height), LIT)
     p.line([_on_wall(left, front, 0.59, height - 2.6), _on_wall(left, front, 0.59, height)], DOOR)
     _patch(p, front, right, (0.3, 0.7), (height - 2.8, height - 1), shade(GLASS, 0.6))
     _foot(p, top, height)
     _doorstep(p, left, front, (0.4, 0.78), height, CONCRETE)
-    p.box(1.5, -height, 2, 2, shade(METAL, 1.1), shade(METAL, 0.85))
+    p.box(1.5, -height, 2, 2, (226, 184, 80), shade((226, 184, 80), 1.15))
     p.line([(0, -height - 1), (0, -height - 6)], METAL)
     p.point(0, -height - 7, (230, 60, 50))
     return p.sprite()
