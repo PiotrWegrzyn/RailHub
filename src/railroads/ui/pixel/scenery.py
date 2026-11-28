@@ -98,6 +98,7 @@ VARIED_SPRITES = {
     BuildingKind.HOUSE: "house",
     BuildingKind.TENEMENT: "tenement",
     BuildingKind.FLATS: "flats",
+    BuildingKind.SKYSCRAPER: "skyscraper",
 }
 
 
@@ -107,7 +108,6 @@ BUILDING_SPRITES = {
     BuildingKind.FACTORY: "factory",
     BuildingKind.BIG_FACTORY: "big_factory",
     BuildingKind.MEGA_FACTORY: "mega_factory",
-    BuildingKind.SKYSCRAPER: "skyscraper",
     BuildingKind.ORCHARD: "orchard",
     BuildingKind.IRON_MINE: "iron_mine",
     BuildingKind.COPPER_MINE: "copper_mine",

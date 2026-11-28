@@ -86,7 +86,7 @@ from railroads.ui.pixel.art.farms import (
     vineyard,
 )
 from railroads.ui.pixel.art.grown import grown
-from railroads.ui.pixel.art.homes import flats, house, skyscraper, tenement
+from railroads.ui.pixel.art.homes import TOWERS, flats, house, skyscraper, tenement
 from railroads.ui.pixel.art.industry import (
     appliance_factory,
     barrel_maker,
@@ -206,7 +206,7 @@ __all__ = [
 # woods (railroads.ui.pixel.ground_palette.CROWN_SIZE), so a lone tree is one of them.
 TREE_SCALES = {"pine_": 0.66, "leafy_": 0.55}
 
-HOMES = ("house", "tenement", "flats")
+HOMES = ("house", "tenement", "flats", "skyscraper")
 
 # Ports fill their cell to its edges and reach out of it over the water
 # (railroads.ui.pixel.art.ports), drawn to the cell at a scale of their own.
@@ -222,11 +222,11 @@ SPRITES: dict[str, Callable[[], Sprite]] = {
         for i in range(len(TENEMENT_WALLS))
     },
     **{f"flats_{i}": (lambda i=i: flats(FLAT_WALLS[i], i)) for i in range(len(FLAT_WALLS))},
+    **{f"skyscraper_{i}": (lambda i=i: skyscraper(i)) for i in range(len(TOWERS))},
     "farm": farm,
     "factory": factory,
     "big_factory": big_factory,
     "mega_factory": mega_factory,
-    "skyscraper": skyscraper,
     "mine": coal_mine,
     "logging_camp": logging_camp,
     "sawmill": sawmill,
