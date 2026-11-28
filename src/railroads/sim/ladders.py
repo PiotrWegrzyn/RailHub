@@ -535,7 +535,7 @@ def _works(
 # Rare resources, each on the deposits a map was given.
 RESOURCES = (
     _resource(BuildingKind.COPPER_MINE, Deposit.COPPER, 0, 27_000),
-    _resource(BuildingKind.GOLD_MINE, Deposit.GOLD, chance=3600),
+    _resource(BuildingKind.GOLD_MINE, Deposit.GOLD, chance=200),
     _resource(BuildingKind.DIAMOND_MINE, Deposit.DIAMONDS, chance=3600),
     _resource(BuildingKind.OIL_WELL, Deposit.OIL, 0, 27_000),
     # Salt is panned from the sea and salt lakes as well as mined, so water helps a little.
@@ -674,7 +674,7 @@ TOWN_CRAFTS = (
     _town_craft(BuildingKind.CARPET_WEAVER, 1.8, 1700, LUXURY_TOWN, 250),
     _town_craft(BuildingKind.CLOCK_MAKER, 9, 1880, LUXURY_TOWN, 50),
     _town_craft(BuildingKind.MIRROR_MAKER, 9, 1700, LUXURY_TOWN, 50),
-    _town_craft(BuildingKind.SADDLER, 1.8, 0, LUXURY_TOWN, 250),
+    _town_craft(BuildingKind.SADDLER, 6, 0, LUXURY_TOWN, 250),
 )
 
 # Buildings that only buy: manors in towns of MANOR_TOWN people, theatres in towns of
@@ -977,7 +977,7 @@ WORKS = (
     _works(BuildingKind.PAPER_MILL, {}, 1150, base=1.35),
     _works(BuildingKind.PRINTING_WORKS, {}, 1600, PRINTING_CELLS, base=3.6),
     _works(BuildingKind.SUGAR_REFINERY, {}, 1800, base=0.81),
-    _works(BuildingKind.PORCELAIN_WORKS, {}, 1710, 20_000, base=1.8),
+    _works(BuildingKind.PORCELAIN_WORKS, {}, 1710, 1_000, base=12),
     _works(BuildingKind.MACHINE_WORKS, {IND: 2}, 0, base=18),
     _works(BuildingKind.CEMENT_WORKS, {}, 1840, base=1.8),
     _works(BuildingKind.PLASTICS_WORKS, {IND: 3}, 0, 30_000, base=3.6),
