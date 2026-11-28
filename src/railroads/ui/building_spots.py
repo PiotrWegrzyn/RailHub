@@ -100,7 +100,7 @@ def _cell_spots(
             x.append(spot[0])
             y.append(spot[1])
         kinds.append(one.kind)
-        variants.append((row * 7 + col * 13 + start) % 16)
+        variants.append(row * 7 + col * 13 + start)
     return x, y, kinds, variants
 
 
