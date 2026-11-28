@@ -6,6 +6,7 @@ from contextlib import contextmanager
 
 import numpy as np
 from imgui_bundle import imgui, implot
+from PIL import Image
 
 from builders import flat_map, layer
 from railroads.sim.constructions import (
@@ -18,6 +19,8 @@ from railroads.sim.tilemap import Relief, Terrain, TileMap, Vegetation
 from railroads.ui.map_view import LOOKS
 from railroads.ui.pixel.sheet import SpriteSheet
 from railroads.ui.pixel.world import PixelWorld
+
+DrawnSheets = dict[int, tuple[Image.Image, dict[str, list[int]]]]
 
 
 class FakeTexture:

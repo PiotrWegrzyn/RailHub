@@ -456,7 +456,7 @@ def draw_sheet(padding: int = 1, resolution: int = 1) -> tuple[Image.Image, dict
 
 
 def draw_sheets(
-    resolutions: tuple[int, ...], padding: int = 1
+    resolutions: tuple[int, ...], padding: int = 1, mapped: Callable = map
 ) -> dict[str, tuple[Image.Image, dict[str, list[int]]]]:
     """A sheet (draw_sheet) at each of `resolutions`. Every building is drawn at SCALE, but for
     ports, drawn to their cell, and works too wide for their cell (_scale_of). Each
@@ -464,15 +464,24 @@ def draw_sheets(
     (fine_sprite), and every sheet holds it shrunk from that drawing (shrunk_from), so a sprite
     is the very same picture on every sheet, only smaller or bigger: lines a pixel wide where it
     is drawn, such as the outline round a model, would make the coarse sheets look like other,
-    outlined pixel art if each were drawn at its own resolution."""
-    shrunk: dict[int, dict[str, Sprite]] = {resolution: {} for resolution in resolutions}
-    for name in SPRITES:
-        master = fine_sprite(name, MASTER_RESOLUTION)
-        for resolution in resolutions:
-            shrunk[resolution][name] = shrunk_from(master, MASTER_RESOLUTION // resolution)
+    outlined pixel art if each were drawn at its own resolution. `mapped` draws the sprites one
+    by one, or, given a process pool's map, several at once."""
+    drawn = mapped(partial(_shrunk_drawing, resolutions=resolutions), SPRITES)
+    shrunk = dict(zip(SPRITES, drawn, strict=True))
     return {
-        resolution: _packed(sprites, 128 * resolution, padding)
-        for resolution, sprites in shrunk.items()
+        resolution: _packed(
+            {name: sizes[resolution] for name, sizes in shrunk.items()}, 128 * resolution, padding
+        )
+        for resolution in resolutions
+    }
+
+
+def _shrunk_drawing(name: str, resolutions: tuple[int, ...]) -> dict[int, Sprite]:
+    """The sprite drawn once at MASTER_RESOLUTION and shrunk to each of `resolutions`."""
+    master = fine_sprite(name, MASTER_RESOLUTION)
+    return {
+        resolution: shrunk_from(master, MASTER_RESOLUTION // resolution)
+        for resolution in resolutions
     }
 
 

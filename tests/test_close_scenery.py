@@ -2,13 +2,13 @@ from dataclasses import replace
 
 import numpy as np
 import pytest
-from screens import make_world
+from screens import DrawnSheets, make_world
 
 from railroads.ui.pixel.art import homes, industry
 from railroads.ui.pixel.art.built import HEADING, PROJECTION
 from railroads.ui.pixel.art.nature import DRAWN_AT, _drawn_at
 from railroads.ui.pixel.art.painter import ROOFS, WALLS, drawn_at
-from railroads.ui.pixel.art.registry import MODELS, _scale_of, draw_sheet, fine_sprite
+from railroads.ui.pixel.art.registry import MODELS, _scale_of, fine_sprite
 from railroads.ui.pixel.layer import CLOSE_FROM, chunk_resolution
 from railroads.ui.pixel.models import Model, draw_model
 from railroads.ui.pixel.sheet import SpriteSheet
@@ -18,9 +18,8 @@ AWNING = (200, 30, 40)
 
 
 @pytest.fixture(scope="module")
-def sheet() -> SpriteSheet:
-    image, places = draw_sheet()
-    return SpriteSheet.from_image(image, places)
+def sheet(drawn_sheets: DrawnSheets) -> SpriteSheet:
+    return SpriteSheet.from_image(*drawn_sheets[1])
 
 
 @pytest.mark.parametrize(

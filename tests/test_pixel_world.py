@@ -3,7 +3,7 @@ import pickle
 
 import numpy as np
 import pytest
-from screens import PLAIN_LOOKS, make_tile_map, make_world
+from screens import PLAIN_LOOKS, DrawnSheets, make_tile_map, make_world
 
 from builders import flat_map
 from railroads.sim.constructions import (
@@ -21,7 +21,7 @@ from railroads.sim.tilemap import Relief, Temperature, Terrain, TileMap, Vegetat
 from railroads.ui.iso_camera import PIXEL_CELL_WIDTH, TILT
 from railroads.ui.pixel import track_art
 from railroads.ui.pixel.art.ports import port_sprite
-from railroads.ui.pixel.art.registry import SPRITES, draw_sheet
+from railroads.ui.pixel.art.registry import SPRITES
 from railroads.ui.pixel.art.stations import TURNED_LINES
 from railroads.ui.pixel.ground import _depths, _tallest_crown, crown_radii
 from railroads.ui.pixel.ground_palette import AROUND, CROWN_GAP
@@ -48,13 +48,12 @@ GAME_LOOK = (-45.0, float(np.sqrt(2)))
 
 
 @pytest.fixture(scope="module")
-def sheet() -> SpriteSheet:
-    image, places = draw_sheet()
-    return SpriteSheet.from_image(image, places)
+def sheet(drawn_sheets: DrawnSheets) -> SpriteSheet:
+    return SpriteSheet.from_image(*drawn_sheets[1])
 
 
-def test_sheet_holds_every_sprite_once_without_overlaps() -> None:
-    image, places = draw_sheet()
+def test_sheet_holds_every_sprite_once_without_overlaps(drawn_sheets: DrawnSheets) -> None:
+    image, places = drawn_sheets[1]
 
     boxes = [(x, y, x + w, y + h) for x, y, w, h, _, _ in places.values()]
     overlaps = [
@@ -68,8 +67,8 @@ def test_sheet_holds_every_sprite_once_without_overlaps() -> None:
     assert all(x1 <= image.width and y1 <= image.height for _, _, x1, y1 in boxes)
 
 
-def test_every_sprite_stands_on_an_anchor_inside_it() -> None:
-    _, places = draw_sheet()
+def test_every_sprite_stands_on_an_anchor_inside_it(drawn_sheets: DrawnSheets) -> None:
+    _, places = drawn_sheets[1]
 
     outside = [
         name for name, (_, _, w, h, ax, ay) in places.items() if not (0 <= ax < w and 0 <= ay < h)
@@ -760,9 +759,8 @@ def test_planned_track_shows_as_the_real_track_faded_to_a_see_through_grey() -> 
 
 
 @pytest.fixture(scope="module")
-def fine_sheet() -> SpriteSheet:
-    image, places = draw_sheet(resolution=FINE)
-    return SpriteSheet.from_image(image, places)
+def fine_sheet(drawn_sheets: DrawnSheets) -> SpriteSheet:
+    return SpriteSheet.from_image(*drawn_sheets[FINE])
 
 
 def test_the_fine_sheet_holds_the_same_sprites_twice_as_big_on_the_same_spots(
