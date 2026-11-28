@@ -280,18 +280,19 @@ FARMS = Ladder(
     crowded_at=FARMS_CROWDED_OUT,
 )
 
-# Orchards like sunny slopes and water nearby, and stay off the cold.
+# Apple orchards grow on flat land, better on hills, by water, never in mountains; hardly any in
+# the cold and almost none in hot lands.
 ORCHARDS = Ladder(
     kinds=(BuildingKind.ORCHARD,),
     crowded_at=FARMS_CROWDED_OUT,
     land=Land(
         vegetation={Vegetation.BARREN: 0.2, Vegetation.FOREST: 0.1},
-        relief={Relief.FLAT: 0.4, Relief.HILLS: 1.5, Relief.MOUNTAINS: 0.0},
-        temperature={Temperature.COLD: 0.05, Temperature.HOT: 1.2},
+        relief={Relief.HILLS: 1.5, Relief.MOUNTAINS: 0.0},
+        temperature={Temperature.COLD: 0.05, Temperature.HOT: 0.01},
         water={Terrain.RIVER: 3.0, Terrain.LAKE: 3.0},
         open_field=OPEN_FIELD,
     ),
-    base=3.78,
+    base=1.51,
 )
 
 # Date palms grow in hot desert, best at an oasis by water.
@@ -308,13 +309,13 @@ DATE_PALMS = Ladder(
     base=11.34,
 )
 
-# Bananas grow in the jungle.
+# Bananas grow in the jungle, as much on the flat as on hills.
 BANANA_PLANTATIONS = Ladder(
     kinds=(BuildingKind.BANANAS,),
     crowded_at=FARMS_CROWDED_OUT,
     land=Land(
         vegetation={Vegetation.BARREN: 0.0, Vegetation.GRASS: 0.0},
-        relief={Relief.HILLS: 0.8, Relief.MOUNTAINS: 0.0},
+        relief={Relief.MOUNTAINS: 0.0},
         temperature={Temperature.COLD: 0.0, Temperature.NORMAL: 0.0},
         water={Terrain.RIVER: 2.0, Terrain.LAKE: 2.0},
         open_field=OPEN_FIELD,
@@ -322,19 +323,20 @@ BANANA_PLANTATIONS = Ladder(
     base=11.34,
 )
 
-# Oranges want hot, green land: not the desert, not the jungle. They grow as apples do, best on
-# hills by water, so a savanna holds about as many orange farms as grassland holds orchards.
+# Oranges want hot, green land: not the desert, not the jungle, as much on the flat as on hills.
+# With the orchards' base chance a savanna holds about as many orange farms as grassland holds
+# orchards.
 ORANGE_FARMS = Ladder(
     kinds=(BuildingKind.ORANGE_FARM,),
     crowded_at=FARMS_CROWDED_OUT,
     land=Land(
         vegetation={Vegetation.BARREN: 0.0, Vegetation.FOREST: 0.0},
-        relief={Relief.FLAT: 0.4, Relief.HILLS: 1.5, Relief.MOUNTAINS: 0.0},
+        relief={Relief.MOUNTAINS: 0.0},
         temperature={Temperature.COLD: 0.0, Temperature.NORMAL: 0.0},
-        water={Terrain.RIVER: 3.0, Terrain.LAKE: 3.0},
+        water={Terrain.RIVER: 2.0, Terrain.LAKE: 2.0},
         open_field=OPEN_FIELD,
     ),
-    base=3.78,
+    base=1.51,
 )
 
 # Sugar grows on open, flat land wherever it is not cold: beet in mild lands, cane in hot ones.
