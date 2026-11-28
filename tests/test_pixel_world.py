@@ -20,6 +20,7 @@ from railroads.sim.grids import Cell, Grid, HexGrid, SquareGrid
 from railroads.sim.tilemap import Relief, Temperature, Terrain, TileMap, Vegetation
 from railroads.ui.iso_camera import PIXEL_CELL_WIDTH, TILT
 from railroads.ui.pixel import track_art
+from railroads.ui.pixel.art.painter import WALLS
 from railroads.ui.pixel.art.ports import port_sprite
 from railroads.ui.pixel.art.registry import SPRITES
 from railroads.ui.pixel.art.stations import TURNED_LINES
@@ -88,7 +89,7 @@ def test_shipped_sheet_has_the_sprites_the_game_draws() -> None:
 def test_variants_are_found_by_name(sheet: SpriteSheet) -> None:
     houses = sheet.variants("house")
 
-    assert [sheet.names[i] for i in houses] == [f"house_{i}" for i in range(12)]
+    assert [sheet.names[i] for i in houses] == [f"house_{i}" for i in range(len(WALLS))]
     assert sheet.variants("farm") == []
 
 
