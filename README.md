@@ -430,7 +430,7 @@ than dry land unless a row names it:
 <!-- table: growth -->
 | Ladder | Chance per month: base + (base + per satisfied point) per doubling of what draws it | Drawn by | Needs nearby | Limits | Land |
 |---|---|---|---|---|---|
-| House, tenement, block of flats | 0.000002 + (0.000002 + 0.000084 per satisfied point) | population x7, industry x2, each only from 2 nearby |  |  | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
+| House, tenement, block of flats | 0.000002 + (0.000002 + 0.00017 per satisfied point) | population x7, industry x2, each only from 2 nearby |  |  | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
 | Farm | 0.00000032 + (0.00000032 + 0.00000095 per satisfied point) | food x1.5, population | fewer than 5 population |  | barren x0.1, forest x0.02, hills x0.6, none in mountains, cold x0.2, hot x0.6, by river x4, by lake x4, empty flat grass x10 |
 | Orchard | 0.00000038 + (0.00000038 + 0.0000011 per satisfied point) | food, population | fewer than 5 population |  | barren x0.2, forest x0.1, flat x0.4, hills x1.5, none in mountains, cold x0.05, hot x1.2, by river x3, by lake x3, empty flat grass x10 |
 | Date palms | 0.0000011 + (0.0000011 + 0.0000034 per satisfied point) | food, population | fewer than 5 population |  | grass x0.2, none on forest, hills x0.7, none in mountains, none in the cold, none in the mild, by river x5, by lake x5, empty flat grass x10 |
