@@ -52,7 +52,7 @@ from railroads.ui.pixel.track_art import (
 # (railroads.ui.pixel.ground).
 TREES: dict[Biome, tuple[float, tuple[str, ...]]] = {
     Biome.GRASSLAND: (0.06, ("leafy",)),
-    Biome.SAVANNA: (0.04, ("leafy",)),
+    Biome.SAVANNA: (0.04, ("acacia",)),
     Biome.TUNDRA: (0.03, ("pine",)),
 }
 

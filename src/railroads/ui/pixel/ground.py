@@ -94,6 +94,9 @@ from railroads.ui.pixel.ground_palette import (
     HOLLOW_DARK,
     HOLLOWS,
     IN_THE_WOODS,
+    JUNGLE_CROWNS,
+    JUNGLE_FLOOR,
+    JUNGLE_RELIEF,
     LEAF_GRAIN,
     LEAFY_CROWNS,
     LUMPS,
@@ -105,6 +108,11 @@ from railroads.ui.pixel.ground_palette import (
     OPEN_WATER,
     ORE_ROCK,
     OVERHANG,
+    PALM_CROWNS,
+    PALM_FROND,
+    PALM_FRONDS,
+    PALM_LEAFLETS,
+    PALMS,
     PLAINS_SPAN,
     PLAINS_TINT,
     RAMPS,
@@ -144,6 +152,7 @@ from railroads.ui.pixel.ground_palette import (
     SPARKLE_MIX,
     SPARKLE_SHARE,
     STAND_SPAN,
+    TAIGA_FLOOR,
     THIN_SPAN,
     THINNED,
     TREE_SHADE,
@@ -909,15 +918,16 @@ class Ground:
         biomes = self._biomes[r[art_down, art_across], c[art_down, art_across]]
         grain = noise(fx, fy, LEAF_GRAIN, 68) - 0.5
         height += LUMPS * grain
-        conifers = np.where(biomes == Biome.TAIGA, 0.9, 0.0)
-        broadleaved = (biomes != Biome.TAIGA) & (biomes != Biome.JUNGLE)
-        stands = noise(fx[broadleaved], fy[broadleaved], CONIFER_STANDS, 64)
-        conifers[broadleaved] = 0.05 + 0.85 * np.clip((stands - 0.5) * 4 + 0.5, 0, 1)
+        stands = np.clip((noise(fx, fy, CONIFER_STANDS, 64) - 0.5) * 4 + 0.5, 0, 1)
+        jungle = biomes == Biome.JUNGLE
+        conifers = np.where(biomes == Biome.TAIGA, 0.9, 0.05 + 0.85 * stands)
+        conifers[jungle] = 0
         is_conifer = table_hash(gx, gy, 63) < conifers
-        conifer = is_conifer[:, None]
+        is_palm = jungle & (table_hash(gx, gy, 69) < PALMS[0] + (PALMS[1] - PALMS[0]) * stands)
+        kind = np.where(is_conifer, 1, np.where(is_palm, 3, np.where(jungle, 2, 0)))
+        greens = np.stack((LEAFY_CROWNS, CONIFER_CROWNS, JUNGLE_CROWNS, PALM_CROWNS))[kind]
         tone = table_hash(gx, gy, 66)[:, None] * CROWN_TONES
-        first = np.where(conifer, CONIFER_CROWNS[0], LEAFY_CROWNS[0])
-        crowns = first + (np.where(conifer, CONIFER_CROWNS[1], LEAFY_CROWNS[1]) - first) * tone
+        crowns = greens[:, 0] + (greens[:, 1] - greens[:, 0]) * tone
         crowns *= (0.9 + 0.2 * noise(fx, fy, 0.9, 65))[:, None]
         region = noise(fx, fy, REGION_SPAN, 72)[:, None] * 2 - 1
         crowns *= 1 + (np.where(region < 0, DARK_GREENS, GOLDEN_GREENS) - 1) * np.abs(region)
@@ -926,7 +936,7 @@ class Ground:
         facing = towards + up * CROWN_LIGHT[2]
         solid = height > 0
         if fine:
-            detail = _crown_detail(px, py, dx, dy, radius, height, is_conifer, gx, gy)
+            detail = _crown_detail(px, py, dx, dy, radius, height, is_conifer, is_palm, gx, gy)
             solid, facing, hollow, branch, depth, height = detail
         facing += self._swell(fx, fy) + CROWN_SLOPES * sample(
             self._relief_light, x * RELIEF_STEPS_PER_CELL, y * RELIEF_STEPS_PER_CELL
@@ -948,6 +958,7 @@ class Ground:
             edge = side[down, across].astype(np.float32)
         cool = np.maximum(dark, edge)
         light = lit * (1 - dark * 0.35) * deep * rim * shine * (1 - (1 - WOODS_SIDE) * edge)
+        light = np.where(jungle, np.clip(light, 0, None) ** JUNGLE_RELIEF, light)
         leaves = crowns * np.maximum(light, CROWN_DARKEST)[:, None]
         leaves *= 1 - (cool * 0.6)[:, None] * (1 - SHADOW_TINT)
         if fine:
@@ -956,7 +967,12 @@ class Ground:
             leaves[branch] = bark * (1 - 0.5 * (1 - SHADOW_TINT))
         gap = ~solid
         undergrowth = 0.8 + 0.4 * noise(fx[gap], fy[gap], LEAF_GRAIN * 1.5, 73)
-        leaves[gap] = WOODS_FLOOR * undergrowth[:, None]
+        floor = np.where(
+            (biomes == Biome.TAIGA)[:, None],
+            TAIGA_FLOOR,
+            np.where(jungle[:, None], JUNGLE_FLOOR, WOODS_FLOOR),
+        )
+        leaves[gap] = floor[gap] * undergrowth[:, None]
         shows = inside | solid
         down, across = down[shows], across[shows]
         canvas[down, across, :3] = leaves[shows] / 255
@@ -1541,6 +1557,7 @@ def _crown_detail(
     radius: Floats,
     height: Floats,
     conifer: BoolArray,
+    palm: BoolArray,
     gx: IntArray,
     gy: IntArray,
 ) -> tuple[BoolArray, Floats, BoolArray, BoolArray, Floats, Floats]:
@@ -1548,14 +1565,14 @@ def _crown_detail(
     highest over them: where it is solid, how much it faces CROWN_LIGHT, where its hollows and
     the branches in them show, how deep in its shade it lies and how high it stands. Broadleaved
     crowns are heaped from clumps of leaves, each lit on its own; conifers are stars of drooping
-    points in tiers."""
+    points in tiers; palms are stars of feathered fronds arching out from their heart."""
     light = CROWN_LIGHT
     solid = np.zeros(px.shape, dtype=bool)
     facing = np.zeros(px.shape, dtype=np.float32)
     hollow = np.zeros(px.shape, dtype=bool)
     branch = np.zeros(px.shape, dtype=bool)
     depth = np.ones(px.shape, dtype=np.float32)
-    leafy = np.flatnonzero(~conifer & (height > -CLUMP_EDGE * 0.7))
+    leafy = np.flatnonzero(~conifer & ~palm & (height > -CLUMP_EDGE * 0.7))
     height = np.maximum(height, np.float32(0.01)).astype(np.float32)
     grain = table_hash(np.floor(px * 4).astype(np.int64), np.floor(py * 4).astype(np.int64), 59)
     if leafy.size:
@@ -1600,6 +1617,29 @@ def _crown_detail(
         solid[needles] = cone < 1
         depth[needles] = 0.92 - 0.12 * tier
         height[needles] = 1 - cone
+    fronds = np.flatnonzero(palm)
+    if fronds.size:
+        fx, fy = dx[fronds], dy[fronds]
+        d = np.hypot(fx, fy) + np.float32(1e-6)
+        out = d / radius[fronds]
+        turn = np.arctan2(fy, fx) / np.float32(2 * math.pi) * PALM_FRONDS
+        turn += table_hash(gx[fronds], gy[fronds], 58)
+        aside = turn - np.round(turn)
+        across = np.abs(aside) * d * np.float32(2 * math.pi / PALM_FRONDS)
+        wide = PALM_FROND * radius[fronds] * np.sin(np.pi * np.clip(out, 0, 1) ** 0.7)
+        leaflets = ((d / PALM_LEAFLETS) % 1) * 2 - 1
+        facing[fronds] = (
+            (fx * light[0] + fy * light[1]) / d * 0.5 * (0.6 - out)
+            + 0.66 * light[2]
+            + 0.25 * (0.5 - np.abs(aside) * 2)
+            + 0.12 * np.abs(leaflets)
+            + 0.1 * (grain[fronds] - 0.5)
+        )
+        solid[fronds] = (out < 1) & (
+            (across < wide * (0.8 + 0.2 * np.abs(leaflets))) | (out < 0.15)
+        )
+        depth[fronds] = 0.95 - 0.15 * out
+        height[fronds] = 1 - out * 0.7
     return solid, facing, hollow, branch, depth, height
 
 
@@ -1854,5 +1894,7 @@ _GRASSES = {
     "savanna": _biome_table((Biome.SAVANNA,)),
     "tundra": _biome_table((Biome.TUNDRA,)),
     "desert": _biome_table((Biome.DESERT,)),
+    "taiga": _biome_table((Biome.TAIGA,)),
+    "jungle": _biome_table((Biome.JUNGLE,)),
 }
 GRASS_BIOMES = np.logical_or.reduce(list(_GRASSES.values()))
