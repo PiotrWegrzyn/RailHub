@@ -53,11 +53,14 @@ def modelled(
     up: float = 1.0,
     shadow: float = 1.0,
     heading: float = HEADING,
+    paved: bool = False,
 ) -> Callable[[], Sprite]:
     """The draw function of a building built by `build`: its model stretched `across` the ground
     and `up`, turned `heading` radians, drawn at the fineness the sheet asks, standing in a soft
     shadow `shadow` times as wide as its footprint. Stretching lets a model be built in handy sizes and match the size and
-    tall look of the painted buildings beside it."""
+    tall look of the painted buildings beside it. A `paved` one's shadow falls over the patches
+    it lays on the ground, as a painted building's falls over its paving, rather than under
+    them."""
 
     def draw() -> Sprite:
         pixels = fineness()
@@ -81,6 +84,9 @@ def modelled(
             for part in (ground, standing)
             if part.faces
         ]
+        if paved and ground.faces:
+            under = _shadowed(sprites[0], model, pixels, shadow, heading, over=True)
+            return _stacked([under, *sprites[1:]])
         return _shadowed(_stacked(sprites), model, pixels, shadow, heading)
 
     return draw
@@ -126,10 +132,13 @@ def stretched(model: Model, across: float, up: float) -> Model:
     return out
 
 
-def _shadowed(sprite: Sprite, model: Model, pixels: float, shadow: float, heading: float) -> Sprite:
+def _shadowed(
+    sprite: Sprite, model: Model, pixels: float, shadow: float, heading: float, over: bool = False
+) -> Sprite:
     """The sprite with a soft dark shadow `shadow` times as wide as its footprint on the ground
     under the footprint, seen turned `heading`, reaching out to the lower right away from the
-    light, as the painted buildings have."""
+    light, as the painted buildings have; laid `over` the sprite rather than under it if asked,
+    for patches lying on the ground."""
     if model.footprints:
         us = [u for (u0, u1), _ in model.footprints for u in (u0, u1)]
         vs = [v for _, (v0, v1) in model.footprints for v in (v0, v1)]
@@ -156,8 +165,12 @@ def _shadowed(sprite: Sprite, model: Model, pixels: float, shadow: float, headin
     ImageDraw.Draw(overlay).ellipse(
         (cx - half_w, cy - half_h, cx + half_w, cy + half_h), fill=SHADOW
     )
-    image.alpha_composite(overlay)
-    image.alpha_composite(sprite.image, (pad, pad))
+    if over:
+        image.alpha_composite(sprite.image, (pad, pad))
+        image.alpha_composite(overlay)
+    else:
+        image.alpha_composite(overlay)
+        image.alpha_composite(sprite.image, (pad, pad))
     box = image.getchannel("A").getbbox() or (0, 0, 1, 1)
     return Sprite(image.crop(box), (pad + ax - box[0], pad + ay - box[1]))
 
