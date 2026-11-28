@@ -39,7 +39,6 @@ DEPOSITS: dict[Deposit, DepositRule] = {
     Deposit.COPPER: DepositRule(45_000, (4, 10)),
     Deposit.SALT: DepositRule(40_000, (5, 10)),
     Deposit.GRAPES: DepositRule(30_000, (5, 12)),
-    Deposit.WOOL: DepositRule(9_000, (6, 12)),
 }
 # Military ground, whose few clusters hold every outpost on the map: how many, and of how many cells.
 GARRISONS = (1, 3)
@@ -66,7 +65,6 @@ def allowed_land(tile_map: TileMap) -> dict[Deposit, Mask]:
         Deposit.DIAMONDS: rocky,
         Deposit.OIL: plains,
         Deposit.SALT: by_sea | mountains | hills,
-        Deposit.WOOL: hills & (vegetation == Vegetation.GRASS),
         Deposit.GRAPES: hills & (temperature == Temperature.NORMAL) & open_land,
         Deposit.COTTON: land & hot & (relief == Relief.FLAT) & open_land,
         Deposit.COFFEE: hills & hot,
