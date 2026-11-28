@@ -1,33 +1,29 @@
 """Making room on the map (railroads.sim.growth keeps one Room): moving buildings aside for the
 player's track, stations and facilities and for a port, clearing a cell for a merged works, putting up a building
-that found no room in its own cell nearby, and housing people a skyscraper pulled their flats down
-on. A building moved aside spills: it goes up again in the nearest cell that will take it, as a
+that found no room in its own cell nearby, such as the flats a skyscraper puts up again. A building moved aside spills: it goes up again in the nearest cell that will take it, as a
 building that found no room does, the player's shares in it with it, and comes down only where no
 cell within SPILL_STEPS will. A building cleared for a merged works comes down.
 
 A building that comes up in a cell goes up in it or a cell next to it, picked at random by how
 well their land suits it (scatter). One that finds no room there goes up in the nearest cell
 within SPILL_STEPS that has the room and land for it and that its ladder's caps allow, chosen
-among cells equally near at random by how well their land suits it. People rehoused go into the nearest cells within
-HOMES_STEPS with room.
+among cells equally near at random by how well their land suits it.
 """
 
 from collections.abc import Collection, Mapping
 from typing import TYPE_CHECKING
 
 import numpy as np
-import numpy.typing as npt
 
 from railroads.sim.constructions import Building, BuildingKind
 from railroads.sim.grids import Cell
 from railroads.sim.ladder_types import Ladder
-from railroads.sim.ladders import LADDERS, POINTS, TOWN_LAND, ladder_of
+from railroads.sim.ladders import LADDERS, POINTS, ladder_of
 from railroads.sim.points import Points
 
 if TYPE_CHECKING:
     from railroads.sim.growth import Growth
 
-HOMES_STEPS = 6
 SPILL_STEPS = 3
 
 
@@ -146,27 +142,3 @@ class Room:
                 growth.add(near, first, 1)
                 return {near}
         return set()
-
-    def house(self, cell: Cell, homes: int) -> set[Cell]:
-        """Puts up as many as `homes` houses in the nearest cells around this one with room and
-        land for them; returns the cells they went up in."""
-        growth = self._growth
-        constructions = growth.constructions
-        changed: set[Cell] = set()
-        reached = sorted(growth.grid.within(cell, HOMES_STEPS).items(), key=lambda item: item[1])
-        for near, _ in reached:
-            house = Building(near, BuildingKind.HOUSE)
-            if growth.land(TOWN_LAND, self._flat([near]))[0] <= 0:
-                continue
-            while homes and constructions.why_not(house) is None:
-                constructions.build(house)
-                growth.add(near, BuildingKind.HOUSE, 1)
-                changed.add(near)
-                homes -= 1
-            if not homes:
-                break
-        return changed
-
-    def _flat(self, cells: list[Cell]) -> npt.NDArray[np.intp]:
-        rows, cols = zip(*cells, strict=True)
-        return np.ravel_multi_index((rows, cols), self._growth.grid.shape)
