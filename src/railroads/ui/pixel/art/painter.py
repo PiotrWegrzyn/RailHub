@@ -27,6 +27,7 @@ LEAVES: list[tuple[RGB, RGB, RGB]] = [
     ((63, 83, 35), (91, 113, 49), (128, 146, 72)),
 ]
 
+
 WALLS: list[RGB] = [(226, 214, 190), (210, 176, 146), (232, 228, 218)]
 
 # Each tier of homes has roofs of its own colour, so a glance tells them apart: houses blue,

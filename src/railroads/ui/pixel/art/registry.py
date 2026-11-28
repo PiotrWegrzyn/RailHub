@@ -151,11 +151,9 @@ from railroads.ui.pixel.art.mines import (
     sand_pit,
     sawmill,
 )
-from railroads.ui.pixel.art.nature import leafy, pine, rocks
+from railroads.ui.pixel.art.nature import rocks, woods_tree
 from railroads.ui.pixel.art.painter import (
     FLAT_WALLS,
-    LEAVES,
-    PINES,
     ROOFS,
     TENEMENT_ROOFS,
     TENEMENT_WALLS,
@@ -204,7 +202,7 @@ __all__ = [
 #
 # How big the trees standing alone on meadows are drawn: their crowns as big as those of the
 # woods (railroads.ui.pixel.ground_palette.CROWN_SIZE), so a lone tree is one of them.
-TREE_SCALES = {"pine_": 0.66, "leafy_": 0.55}
+TREE_SCALES = {"pine_": 1.0, "leafy_": 1.0, "acacia_": 1.0}
 
 HOMES = ("house", "tenement", "flats")
 
@@ -213,8 +211,11 @@ HOMES = ("house", "tenement", "flats")
 PORT_SCALE = 0.7
 
 SPRITES: dict[str, Callable[[], Sprite]] = {
-    **{f"pine_{i}": (lambda c=c, i=i: pine(c, i)) for i, c in enumerate(PINES)},
-    **{f"leafy_{i}": (lambda c=c, i=i: leafy(c, i)) for i, c in enumerate(LEAVES)},
+    **{
+        f"{kind}_{look}": (lambda kind=kind, look=look: woods_tree(kind, look))
+        for kind in ("pine", "leafy", "acacia")
+        for look in range(3)
+    },
     "rocks": rocks,
     **{f"house_{i}": (lambda w=WALLS[i % 3], r=ROOFS[i % 4]: house(w, r)) for i in range(12)},
     **{
