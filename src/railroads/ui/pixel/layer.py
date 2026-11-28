@@ -41,7 +41,8 @@ from railroads.ui.pixel.chunk_painter import Painter
 from railroads.ui.pixel.copies import GROUND, TRACK, ChunkJob
 from railroads.ui.pixel.projection import CHUNK, ChunkPlacement, Rgba
 from railroads.ui.pixel.scenery import Scenery
-from railroads.ui.pixel.sheet import FINE
+from railroads.ui.pixel.sheet import FINE, drawn_densities
+from railroads.ui.pixel.stand_shader import sheet_for
 from railroads.ui.pixel.track_art import no_track
 from railroads.ui.pixel.web_painter import WorkerPainter, page_workers
 from railroads.ui.pixel.world import CLOSE, PixelWorld
@@ -139,6 +140,8 @@ class PixelLayer:
         self.stand: Stand | None = None
         self._tracks: OrderedDict[tuple[int, int, int], Rgba] = OrderedDict()
         self._grounds: dict[tuple[int, int, int], Rgba] = {}
+        # The sheets of sprites here when chunks were last stood (sheet.drawn_densities).
+        self._densities = drawn_densities()
 
     def refresh(self, chunks: set[ChunkKey]) -> None:
         """Draws these chunks again next time they show, keeping their old textures on screen
@@ -150,6 +153,18 @@ class PixelLayer:
         for chunk in chunks:
             self._refreshes[chunk] = self._refreshes.get(chunk, 0) + 1
         self._refined = {key for key in self._refined if key[:2] not in chunks}
+
+    def restand(self, densities: tuple[int, ...]) -> None:
+        """Stands the chunks again, keeping their old textures on screen until then, whose sprites
+        come from another sheet now that the sheets `densities` are here."""
+        if self.stand is not None and densities != self._densities:
+            before = self._densities
+            self._stale |= {
+                key
+                for key in self._textures
+                if sheet_for(key[2], before) != sheet_for(key[2], densities)
+            }
+        self._densities = densities
 
     def catch_up(self) -> None:
         """Tells copies of the world painting elsewhere, as web workers do, what changed in it,
@@ -195,6 +210,7 @@ class PixelLayer:
     ) -> bool:
         """Draws the chunks on screen; returns whether all of them were ready. With
         `ground_below`, the ground already shows where a chunk is missing."""
+        self.restand(drawn_densities())
         placement = self._placement(camera, center, clip)
         density = max(1, round(imgui.get_io().display_framebuffer_scale.x))
         scale = placement.scale * density

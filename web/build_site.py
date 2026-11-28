@@ -9,10 +9,12 @@ files its map needs. Downloads are kept in a cache, so only the first build fetc
 Any static host can serve build/site as it is."""
 
 import hashlib
+import json
 import shutil
 import subprocess
 import tomllib
 import urllib.request
+import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -53,6 +55,32 @@ def cached(url: str, sha256: str | None = None) -> Path:
     return path
 
 
+def set_aside_sprites(wheel: Path, folder: Path) -> list[str]:
+    """Takes the zipped sprites (railroads.ui.pixel.sheet) out of the game's wheel into `folder`,
+    so the page starts without them and brings them while the game opens (web/index.html): only
+    zooms closer than a new game opens on stand sprites from them. Returns their names."""
+    folder.mkdir()
+    slimmed = wheel.with_suffix(".slim")
+    names = []
+    with zipfile.ZipFile(wheel) as source, zipfile.ZipFile(slimmed, "w") as out:
+        for entry in source.infolist():
+            name = entry.filename
+            if name.startswith("railroads/ui/pixel/sprites@") and name.endswith(".zip"):
+                names.append(name.rsplit("/", 1)[1])
+                (folder / names[-1]).write_bytes(source.read(entry))
+            elif name.endswith(".dist-info/RECORD"):
+                kept = [
+                    line
+                    for line in source.read(entry).decode().splitlines()
+                    if not (line.startswith("railroads/ui/pixel/sprites@") and ".zip," in line)
+                ]
+                out.writestr(entry, "\n".join(kept) + "\n")
+            else:
+                out.writestr(entry, source.read(entry))
+    slimmed.replace(wheel)
+    return sorted(names, key=lambda name: int(name.removeprefix("sprites@").split("x")[0]))
+
+
 def build() -> None:
     shutil.rmtree(SITE, ignore_errors=True)
     (SITE / "pyodide").mkdir(parents=True)
@@ -65,11 +93,14 @@ def build() -> None:
     )
     (SITE / "wheels" / ".gitignore").unlink(missing_ok=True)
     version = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["version"]
+    wheel = SITE / "wheels" / f"railroads-{version}-py3-none-any.whl"
+    sprites = set_aside_sprites(wheel, SITE / "sprites")
     first = [*(SITE / "pyodide").iterdir(), *(SITE / "wheels").glob("*.whl")]
     load_bytes = str(sum(path.stat().st_size for path in first))
     for name in ("index.html", "painter.js", "measure.py"):
         text = (WEB / name).read_text().replace("__VERSION__", version)
         text = text.replace("__LOAD_BYTES__", load_bytes)
+        text = text.replace('"__SPRITES__"', json.dumps(sprites))
         (SITE / name).write_text(text)
     shutil.copytree(ROOT / "world", SITE / "world")
     (SITE / ".nojekyll").touch()
