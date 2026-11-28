@@ -9,7 +9,8 @@ rest of the sprites, back to front, as the CPU stands them (PixelWorld.render).
 
 Sprites come from the sheet drawn at exactly as many pixels to an art pixel as the screen shows
 (railroads.ui.pixel.sheet.DENSITIES), so a sprite pixel is a screen pixel at every zoom: the same
-model drawn at the size it is seen, never a coarser picture blown up nor a finer one shrunk. Only
+model drawn at the size it is seen, never a coarser picture blown up nor a finer one shrunk, but
+for the moments a browser is still bringing the sheet a zoom needs (sheet.drawn_densities). Only
 the sprites a chunk shows are unpacked and put on the graphics card, on pages of the sheet's own,
 the first time a chunk stands them.
 
@@ -46,7 +47,7 @@ from railroads.ui.pixel.ground_glsl import VERTEX, glsl_number
 from railroads.ui.pixel.ground_shader import ChunkInputs, GroundShader
 from railroads.ui.pixel.projection import CHUNK
 from railroads.ui.pixel.scenery import Scenery
-from railroads.ui.pixel.sheet import DENSITIES, ByteSheet
+from railroads.ui.pixel.sheet import ByteSheet, drawn_densities
 from railroads.ui.pixel.track_art import (
     BALLAST,
     LOOK,
@@ -346,10 +347,12 @@ def lift_source() -> str:
     return fill_names(LIFT)
 
 
-def sheet_for(scale: int) -> int:
-    """The sheet a chunk shown `scale` pixels to an art pixel stands its sprites from: the one
-    drawn at that scale, or the finest whose pixels blow up evenly to it."""
-    return max(density for density in DENSITIES if scale % density == 0)
+def sheet_for(scale: int, densities: tuple[int, ...] | None = None) -> int:
+    """The sheet a chunk shown `scale` pixels to an art pixel stands its sprites from: of the
+    `densities` here (drawn_densities by default), the one drawn at that scale, or the finest
+    whose pixels blow up evenly to it."""
+    here = drawn_densities() if densities is None else densities
+    return max(density for density in here if scale % density == 0)
 
 
 @dataclass(frozen=True)

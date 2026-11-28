@@ -234,7 +234,8 @@ class PixelWorld:
     def _shade_trees(self) -> None:
         """Tells the ground where trees stand, so the grass round them lies in their shade."""
         trees = np.isin(
-            self.scenery.sprite, [*self.sheet.variants("pine"), *self.sheet.variants("leafy")]
+            self.scenery.sprite,
+            [i for kind in ("pine", "leafy", "acacia") for i in self.sheet.variants(kind)],
         )
         self.ground.trees = (
             self.scenery.x[trees].astype(np.float32),
@@ -780,6 +781,7 @@ class _Unpacked(Sequence[npt.NDArray[np.float32]]):
 UNYARDED = (
     "pine_",
     "leafy_",
+    "acacia_",
     "rocks",
     "station",
     "platform",

@@ -23,3 +23,6 @@ data/elevation.sqlite
 
 # Place names built by tools/build_places.py
 data/places.npz
+
+# Which tests each source line touches, kept by pytest-testmon for each checkout
+.testmondata*

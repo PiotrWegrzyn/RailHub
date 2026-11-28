@@ -261,8 +261,8 @@ TUFT_SHARE = 0.2
 GRASSY = (Biome.GRASSLAND, Biome.SAVANNA, Biome.TUNDRA, Biome.FOREST, Biome.TAIGA, Biome.JUNGLE)
 
 # Grassland is drawn as meadow, and so is the ground under mountains, which shows where they rise
-# only a little, and under woods, which shows in their clearings.
-MEADOWS = (Biome.GRASSLAND, Biome.MOUNTAIN, Biome.FOREST, Biome.TAIGA, Biome.JUNGLE)
+# only a little, and under the temperate woods, which shows in their clearings.
+MEADOWS = (Biome.GRASSLAND, Biome.MOUNTAIN, Biome.FOREST)
 # Meadows are smooth grass of three kinds side by side, each a ramp of colours from shaded to lit:
 # short pasture, darker rough grass whose blades show, and dry yellowing patches.
 PASTURE = ((0.0, (62, 95, 42)), (0.5, (92, 132, 62)), (1.0, (134, 166, 88)))
@@ -278,6 +278,14 @@ EARTH = ((0.0, (124, 97, 67)), (0.5, (156, 127, 90)), (1.0, (186, 162, 120)))
 MOSS = ((0.0, (80, 92, 60)), (0.5, (112, 122, 82)), (1.0, (146, 152, 110)))
 HEATH = ((0.0, (86, 80, 58)), (0.5, (118, 108, 78)), (1.0, (150, 140, 106)))
 LICHEN = ((0.0, (106, 110, 98)), (0.5, (142, 146, 132)), (1.0, (178, 182, 168)))
+# Taiga lies on cold moss, brown needle litter and patches of old snow; jungle on dark wet grass,
+# ferns and mud.
+BOREAL_MOSS = ((0.0, (64, 76, 56)), (0.5, (92, 104, 78)), (1.0, (124, 134, 106)))
+NEEDLES = ((0.0, (70, 60, 44)), (0.5, (100, 88, 64)), (1.0, (130, 118, 90)))
+OLD_SNOW = ((0.0, (150, 160, 166)), (0.5, (190, 198, 200)), (1.0, (222, 228, 228)))
+WET_GRASS = ((0.0, (30, 54, 28)), (0.5, (46, 78, 38)), (1.0, (70, 104, 52)))
+FERNS = ((0.0, (26, 56, 32)), (0.5, (40, 84, 44)), (1.0, (62, 114, 60)))
+MUD = ((0.0, (52, 42, 30)), (0.5, (76, 62, 44)), (1.0, (102, 86, 62)))
 SAND_FLAT = ((0.0, (166, 140, 98)), (0.5, (202, 178, 130)), (1.0, (228, 210, 162)))
 SAND_RIPPLED = ((0.0, (150, 122, 84)), (0.5, (186, 158, 112)), (1.0, (216, 192, 146)))
 GRAVEL = ((0.0, (128, 98, 74)), (0.5, (160, 126, 96)), (1.0, (190, 158, 124)))
@@ -287,6 +295,8 @@ GRASSES = {
     "savanna": (GOLDEN, DAMP, EARTH, 1.0),
     "tundra": (MOSS, HEATH, LICHEN, 0.998),
     "desert": (SAND_FLAT, SAND_RIPPLED, GRAVEL, 1.0),
+    "taiga": (BOREAL_MOSS, NEEDLES, OLD_SNOW, 1.0),
+    "jungle": (WET_GRASS, FERNS, MUD, 0.999),
 }
 # Dunes in the desert catch the light this much more for the way they face it.
 DUNE_LIGHT = 0.11
@@ -337,7 +347,24 @@ CROWN_TONES = 0.5
 CANOPY_REACH = 4
 CONIFER_CROWNS = np.array([(58, 86, 58), (64, 90, 56)], dtype=np.float32)
 LEAFY_CROWNS = np.array([(80, 108, 54), (90, 114, 56)], dtype=np.float32)
+# Jungle grows broadleaved crowns in deeper, bluer greens, from the dark of the lower storey to
+# the light of the giants standing over it, and palms among them: PALMS[0] of its crowns where
+# few stand and PALMS[1] in their stands (the same stands conifers keep to elsewhere), in yellower
+# greens. Drawn finer, a palm is a star of PALM_FRONDS fronds, each PALM_FROND of the crown wide
+# at its widest, its leaflets PALM_LEAFLETS art pixels apart.
+JUNGLE_CROWNS = np.array([(38, 82, 46), (120, 170, 78)], dtype=np.float32)
+PALM_CROWNS = np.array([(86, 130, 54), (108, 146, 62)], dtype=np.float32)
+PALMS = (0.05, 0.5)
+PALM_FRONDS = 6
+PALM_FROND = 0.22
+PALM_LEAFLETS = 0.45
 WOODS_FLOOR = np.array((54, 70, 40), dtype=np.float32)
+# The floor between the crowns of the taiga, of needles and moss, and of the jungle, dark and wet;
+# and how much deeper the jungle's shade and brighter its lit crowns are, for it stands taller
+# and in more storeys than other woods.
+TAIGA_FLOOR = np.array((62, 70, 54), dtype=np.float32)
+JUNGLE_FLOOR = np.array((24, 38, 24), dtype=np.float32)
+JUNGLE_RELIEF = 1.7
 WOODS_SIDE = 0.7
 EDGE_SHADOW = 0.28
 # How far right and down of the crowns their shadow falls, in art pixels.
@@ -413,9 +440,7 @@ YARD_COLOURS = {
 # (railroads.ui.pixel.town_roads): setts ROAD_HALF cells either side of the road's line, a kerb
 # ROAD_KERB of it at its sides, cobbles an art pixel each way laid half a cobble along each row,
 # each its own shade, joints ROAD_JOINT of an art pixel wide once cobbles are big enough; its edge
-# wavers by ROAD_WAVER cells with noise of ROAD_WAVER_SIZE cells and softens over ROAD_SOFT. A lone
-# building's square frays into the grass by SQUARE_FRAY of its radius with noise of
-# SQUARE_FRAY_SIZE cells, softening over 1 / SQUARE_SOFT of it.
+# wavers by ROAD_WAVER cells with noise of ROAD_WAVER_SIZE cells and softens over ROAD_SOFT.
 GROWN_FROM_LAND = frozenset(kind for kind in MAKES if kind not in RECIPES)
 ROAD_SETTS = np.array((158, 150, 134), dtype=np.float32)
 ROAD_KERB_COLOUR = np.array((116, 108, 94), dtype=np.float32)
@@ -425,10 +450,7 @@ ROAD_SOFT = 0.008
 ROAD_JOINT = 0.16
 ROAD_WAVER = 0.02
 ROAD_WAVER_SIZE = 0.08
-SQUARE_FRAY = 0.25
-SQUARE_FRAY_SIZE = 0.06
-SQUARE_SOFT = 8.0
-# How far past the line of a road or the rim of a square its cobbles may reach in the picture, in
+# How far past the line of a road its cobbles may reach in the picture, in
 # art pixels.
 ROAD_REACH = 4.0
 GARDEN_LEAVES = np.array((84, 132, 52), dtype=np.float32)

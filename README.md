@@ -430,12 +430,12 @@ than dry land unless a row names it:
 <!-- table: growth -->
 | Ladder | Chance per month: base + (base + per satisfied point) per doubling of what draws it | Drawn by | Needs nearby | Limits | Land |
 |---|---|---|---|---|---|
-| House, tenement, block of flats | 0.000002 + (0.000002 + 0.000084 per satisfied point) | population x7, industry x2, each only from 2 nearby |  |  | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
+| House, tenement, block of flats | 0.000002 + (0.000002 + 0.00017 per satisfied point) | population x7, industry x2, each only from 2 nearby |  |  | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
 | Farm | 0.00000032 + (0.00000032 + 0.00000095 per satisfied point) | food x1.5, population | fewer than 5 population |  | barren x0.1, forest x0.02, hills x0.6, none in mountains, cold x0.2, hot x0.6, by river x4, by lake x4, empty flat grass x10 |
-| Orchard | 0.00000038 + (0.00000038 + 0.0000011 per satisfied point) | food, population | fewer than 5 population |  | barren x0.2, forest x0.1, flat x0.4, hills x1.5, none in mountains, cold x0.05, hot x1.2, by river x3, by lake x3, empty flat grass x10 |
-| Date palms | 0.0000011 + (0.0000011 + 0.0000034 per satisfied point) | food, population | fewer than 5 population |  | grass x0.2, none on forest, hills x0.7, none in mountains, none in the cold, none in the mild, by river x5, by lake x5, empty flat grass x10 |
-| Banana plantation | 0.0000011 + (0.0000011 + 0.0000034 per satisfied point) | food, population | fewer than 5 population |  | none on barren, none on grass, hills x0.8, none in mountains, none in the cold, none in the mild, by river x2, by lake x2, empty flat grass x10 |
-| Orange farm | 0.0000011 + (0.0000011 + 0.0000034 per satisfied point) | food, population | fewer than 5 population |  | none on barren, none on forest, hills x1, none in mountains, none in the cold, none in the mild, by river x2, by lake x2, empty flat grass x10 |
+| Orchard | 0.00000015 + (0.00000015 + 0.00000045 per satisfied point) | food, population | fewer than 5 population |  | barren x0.2, forest x0.1, hills x1.5, none in mountains, cold x0.05, hot x0.01, by river x3, by lake x3, empty flat grass x10 |
+| Date palms | 0.00000023 + (0.00000023 + 0.00000068 per satisfied point) | food, population | fewer than 5 population |  | grass x0.2, none on forest, hills x0.7, none in mountains, none in the cold, none in the mild, by river x20, by lake x20 |
+| Banana plantation | 0.0000011 + (0.0000011 + 0.0000034 per satisfied point) | food, population | fewer than 5 population |  | none on barren, none on grass, none in mountains, none in the cold, none in the mild, by river x2, by lake x2, empty flat grass x10 |
+| Orange farm | 0.00000015 + (0.00000015 + 0.00000045 per satisfied point) | food, population | fewer than 5 population |  | none on barren, none on forest, none in mountains, none in the cold, none in the mild, by river x2, by lake x2, empty flat grass x10 |
 | Sugar field | 0.000000088 + (0.000000088 + 0.00000026 per satisfied point) | food, population | fewer than 5 population |  | barren x0.05, forest x0.02, hills x0.6, none in mountains, none in the cold, mild x0.6, hot x1, by river x3, by lake x2, empty flat grass x10 |
 | Mine | 0.0000025 + (0.0000025 + 0.0000076 per satisfied point (mine x10, ore x0.1)) | population, industry x0.1, mine x10 |  | from 1700, 2 a cell, 8 a neighbourhood | forest x0.6, grass x0.8, flat x0.01, hills x0.4, mountains x1, cold x0.8, beside mountains x3 |
 | Iron mine | 0.000000054 + (0.000000054 + 0.00000016 per satisfied point (iron mine x10, ore x0.1)) | population, industry x0.1, iron mine x10 |  | 1 a cell, 2 a neighbourhood | forest x0.6, grass x0.8, flat x0.01, hills x0.4, mountains x1, cold x0.8, beside mountains x3 |
@@ -450,8 +450,7 @@ than dry land unless a row names it:
 | Gold mine | 0.00036 + (0.00036 + 0.0011 per satisfied point (gold mine x10, ore x0.1)) | population, industry x0.1, gold mine x10 |  | 1 a cell, 1 a neighbourhood | only over gold deposits |
 | Diamond mine | 0.00036 + (0.00036 + 0.0011 per satisfied point (diamond mine x10, ore x0.1)) | population, industry x0.1, diamond mine x10 |  | 1 a cell, 1 a neighbourhood | only over diamonds deposits |
 | Oil well | 0.0027 + (0.0027 + 0.0081 per satisfied point (oil well x10, ore x0.1)) | population, industry x0.1, oil well x10 |  | 1 a cell, 1 a neighbourhood | only over oil deposits |
-| Salt works | 0.00036 + (0.00036 + 0.0011 per satisfied point (salt works x10, ore x0.1)) | population, industry x0.1, salt works x10 |  | 1 a cell, 1 a neighbourhood | only over salt deposits |
-| Sheep farm | 0.00036 + (0.00036 + 0.0011 per satisfied point) | food, population | fewer than 5 population | 1 a cell, 1 a neighbourhood | only over wool deposits |
+| Salt works | 0.00036 + (0.00036 + 0.0011 per satisfied point (salt works x10, ore x0.1)) | population, industry x0.1, salt works x10 |  | 1 a cell, 1 a neighbourhood | by sea x1.5, by lake x1.5, only over salt deposits |
 | Vineyard | 0.00036 + (0.00036 + 0.0011 per satisfied point) | food, population | fewer than 5 population | 1 a cell, 1 a neighbourhood | only over grapes deposits |
 | Cotton field | 0.00036 + (0.00036 + 0.0011 per satisfied point) | food, population |  | 1 a cell, 1 a neighbourhood | only over cotton deposits |
 | Coffee plantation | 0.00036 + (0.00036 + 0.0011 per satisfied point) | food, population | fewer than 5 population | from 1700, 1 a cell, 1 a neighbourhood | only over coffee deposits |
@@ -519,6 +518,7 @@ than dry land unless a row names it:
 | Cattle ranch | 0.000000026 + (0.000000026 + 0.000000078 per satisfied point) | food, population | fewer than 5 population |  | barren x0.1, forest x0.05, hills x1, none in mountains, hot x0.3, empty flat grass x10 |
 | Pig farm | 0.000000014 + (0.000000014 + 0.00000004 per satisfied point) | food, population | fewer than 5 population |  | barren x0.1, forest x0.05, hills x1, none in mountains, hot x0.3, empty flat grass x10 |
 | Chicken farm | 0.000000026 + (0.000000026 + 0.000000077 per satisfied point) | food, population | fewer than 5 population |  | barren x0.1, forest x0.05, hills x1, none in mountains, hot x0.3, empty flat grass x10 |
+| Sheep farm | 0.0000001 + (0.0000001 + 0.0000003 per satisfied point) | food, population | fewer than 5 population |  | barren x1.5, forest x0.05, hills x1.5, none in mountains, cold x0.1, hot x0.1 |
 | Flax field | 0.00000001 + (0.00000001 + 0.00000003 per satisfied point) | food, population | fewer than 5 population |  | none on barren, forest x0.02, hills x0.6, none in mountains, mild x0.6, none in the hot, away from water x0.3, by river x3, by lake x2, empty flat grass x10 |
 | Hop garden | 0.0000000054 + (0.0000000054 + 0.000000016 per satisfied point) | food, population | fewer than 5 population |  | none on barren, forest x0.05, hills x0.9, none in mountains, cold x0.3, hot x0.2, empty flat grass x10 |
 | Clay pit | 0.000000054 + (0.000000054 + 0.00000016 per satisfied point (clay pit x10, ore x0.1)) | population, industry x0.1, clay pit x10 |  | 1 a cell, 2 a neighbourhood | forest x0.3, hills x0.3, none in mountains, away from water x0.1, by river x4, by lake x2 |
@@ -541,12 +541,11 @@ houses gather into towns. On its turn a ladder builds its
 first kind, unless it can merge: 16 houses nearby let six of them make way for a tenement and
 five tenements let three make way for a block of flats; three factories nearby make a big factory
 and three big factories a mega factory; two ports nearby make a big port and two big ports a mega
-port. On a town turn, a neighbourhood with 150 population
-points and three blocks of flats puts up a skyscraper instead, one turn in 200: a business centre
-worth 10 corporate points, so it sends and wants 120 passengers and 60 pieces of mail a month. It
-pulls down the three blocks of flats, and their people move into 10 houses in the nearest cells
-with room for them, up to 6 hexes away. On Poland with the stand-in player (below) that gives
-about one by 1950 and 20 to 40 by 2050.
+port. On a town turn, a neighbourhood with six blocks of flats puts up a skyscraper instead, as
+houses merge into tenements: a business centre worth 10 corporate points that takes half its hex,
+so it sends and wants 120 passengers and 60 pieces of mail a month. It pulls down the six blocks
+of flats, and three of them go up again around it, each in the nearest cell with room for it, up
+to 3 hexes away, as any building that finds no room does.
 
 A building that finds no room in its cell spills over: it goes up in the nearest cell, at most 3
 cells away, with room for it, land its ladder grows on and nothing the ladder's own caps forbid

@@ -413,8 +413,12 @@ vec3 grass(vec2 p, int ix, int iy, float lit, int kind_of_grass) {
         @SAVANNA_RAMPS@
     } else if (kind_of_grass == 2) {
         @TUNDRA_RAMPS@
-    } else {
+    } else if (kind_of_grass == 3) {
         @DESERT_RAMPS@
+    } else if (kind_of_grass == 4) {
+        @TAIGA_RAMPS@
+    } else {
+        @JUNGLE_RAMPS@
     }
     float kind = @N_55_81@ + 0.25 * (@N_15_85@ - 0.5);
     float t = 0.5 + 0.36 * (@N_24_41@ - 0.5) + 0.14 * (@N_4_42@ - 0.5) + lit / 3.0;
@@ -552,6 +556,10 @@ void main() {
         rgb = grass(p, ix, iy, lit, 2);
     } else if (biome == @DESERT@u) {
         rgb = grass(p, ix, iy, lit + dunes(p), 3);
+    } else if (biome == @TAIGA@u) {
+        rgb = grass(p, ix, iy, lit, 4);
+    } else if (biome == @JUNGLE@u) {
+        rgb = grass(p, ix, iy, lit, 5);
     } else if (in_set(biome, @GRASSY@u)) {
         bool tuft = hash(fdiv(ix, 6), fdiv(iy, 6), 51) > @TUFT_ABOVE@
             && ((TUFT_ROWS[fmod(iy, 6)] >> fmod(ix, 6)) & 1) != 0;
@@ -1139,10 +1147,10 @@ vec3 road_colour(ivec2 pixel) {
     return colour * (0.95 + 0.08 * table_hash(pixel.x, pixel.y, 94));
 }
 
-// Lays the cobbled roads near the chunk and the squares round lone buildings at picture point
-// `q`, off the minor rivers, on land (Ground._lay_roads, road_cover).
+// Lays the cobbled roads near the chunk at picture point `q`, off the minor rivers, on land
+// (Ground._lay_roads, road_cover).
 void lay_roads(vec2 q, ivec2 texel, inout vec4 layer) {
-    if (road_count == 0 && square_count == 0) return;
+    if (road_count == 0) return;
     vec2 p = to_plane * (q + projection_origin);
     float distance = 1e9;
     for (int i = 0; i < road_count; i++) {
@@ -1154,17 +1162,6 @@ void lay_roads(vec2 q, ivec2 texel, inout vec4 layer) {
     float waver = (@N_WAVER@ - 0.5) * @ROAD_WAVER@;
     float cover = clamp((@ROAD_HALF@ + waver - distance) / @ROAD_SOFT@, 0.0, 1.0);
     bool kerb = distance > @ROAD_HALF@ + waver - @ROAD_KERB@;
-    if (square_count > 0) {
-        float reach = 1e9;
-        for (int i = 0; i < square_count; i++) {
-            vec4 square = texelFetch(squares, ivec2(i, 0), 0);
-            reach = min(reach, length(p - square.xy) / square.z);
-        }
-        float fray = (@N_SQUARE_FRAY@ - 0.5) * @SQUARE_FRAY@;
-        float paved = clamp((1.0 - reach + fray) * @SQUARE_SOFT@, 0.0, 1.0);
-        kerb = kerb && paved < 0.5;
-        cover = max(cover, paved);
-    }
     if (cover <= 0.0 || on_stream(p)) return;
     ivec2 cell = clamp(cell_at(p), ivec2(0), cells_size - 1);
     if (texelFetch(woodland, cell, 0).g < 0.5) return;
@@ -1241,8 +1238,6 @@ uniform highp sampler2D yards;
 uniform int yard_count;
 uniform highp sampler2D roads;
 uniform int road_count;
-uniform highp sampler2D squares;
-uniform int square_count;
 uniform highp sampler2D woodland;
 uniform ivec2 relief_origin;
 uniform vec4 slope;
@@ -1389,14 +1384,15 @@ bool crowns(vec2 q, ivec2 art, inout vec4 layer) {
     vec2 centre = to_plane * (vec2(art) + 0.5 + projection_origin);
     uint biome = texelFetch(cells, clamp(cell_at(centre), ivec2(0), cells_size - 1), 0).r;
     height += @LUMPS@ * (@N_GRAIN@ - 0.5);
-    float conifers = biome == @TAIGA@u ? 0.9 : 0.0;
-    if (biome != @TAIGA@u && biome != @JUNGLE@u) {
-        conifers = 0.05 + 0.85 * clamp((@N_STANDS@ - 0.5) * 4.0 + 0.5, 0.0, 1.0);
-    }
+    float stands = clamp((@N_STANDS@ - 0.5) * 4.0 + 0.5, 0.0, 1.0);
+    bool jungle = biome == @JUNGLE@u;
+    float conifers = jungle ? 0.0 : biome == @TAIGA@u ? 0.9 : 0.05 + 0.85 * stands;
     bool conifer = table_hash(g.x, g.y, 63) < conifers;
+    bool palm = jungle && table_hash(g.x, g.y, 69) < @PALMS_0@ + (@PALMS_1@ - @PALMS_0@) * stands;
     float tone = table_hash(g.x, g.y, 66) * @CROWN_TONES@;
-    vec3 first = conifer ? @CONIFER_0@ : @LEAFY_0@;
-    vec3 green = first + ((conifer ? @CONIFER_1@ : @LEAFY_1@) - first) * tone;
+    vec3 first = conifer ? @CONIFER_0@ : palm ? @PALM_0@ : jungle ? @JUNGLE_0@ : @LEAFY_0@;
+    vec3 last = conifer ? @CONIFER_1@ : palm ? @PALM_1@ : jungle ? @JUNGLE_1@ : @LEAFY_1@;
+    vec3 green = first + (last - first) * tone;
     green *= 0.9 + 0.2 * @N_CROWNS@;
     float region = @N_REGION@ * 2.0 - 1.0;
     green *= 1.0 + ((region < 0.0 ? @DARK_GREENS@ : @GOLDEN_GREENS@) - 1.0) * abs(region);
@@ -1408,7 +1404,7 @@ bool crowns(vec2 q, ivec2 art, inout vec4 layer) {
     float depth = 1.0;
     if (fine) {
         float grain = table_hash(int(floor(q.x * 4.0)), int(floor(q.y * 4.0)), 59);
-        bool leafy = !conifer && height > -@CLUMP_EDGE@ * 0.7;
+        bool leafy = !conifer && !palm && height > -@CLUMP_EDGE@ * 0.7;
         float h = max(height, 0.01);
         solid = false;
         facing = 0.0;
@@ -1444,6 +1440,21 @@ bool crowns(vec2 q, ivec2 art, inout vec4 layer) {
             depth = 0.92 - 0.12 * tier;
             h = 1.0 - cone;
         }
+        if (palm) {
+            float far = length(d) + 1e-6;
+            float spread = far / radius;
+            float turn = atan(d.y, d.x) / TAU * @PALM_FRONDS@ + table_hash(g.x, g.y, 58);
+            float aside = turn - roundEven(turn);
+            float across = abs(aside) * far * (TAU / @PALM_FRONDS@);
+            float wide = @PALM_FROND@ * radius * sin(0.5 * TAU * pow(clamp(spread, 0.0, 1.0), 0.7));
+            float leaflets = abs(fract(far / @PALM_LEAFLETS@) * 2.0 - 1.0);
+            facing = (d.x * CROWN_LIGHT.x + d.y * CROWN_LIGHT.y) / far * 0.5 * (0.6 - spread)
+                + 0.66 * CROWN_LIGHT.z + 0.25 * (0.5 - abs(aside) * 2.0) + 0.12 * leaflets
+                + 0.1 * (grain - 0.5);
+            solid = spread < 1.0 && (across < wide * (0.8 + 0.2 * leaflets) || spread < 0.15);
+            depth = 0.95 - 0.15 * spread;
+            h = 1.0 - spread * 0.7;
+        }
         height = h;
     }
     facing += swell(p) + @CROWN_SLOPES@ * slope_light(p);
@@ -1465,13 +1476,15 @@ bool crowns(vec2 q, ivec2 art, inout vec4 layer) {
     float cool = max(dark, edge);
     float lighting = lit * (1.0 - dark * 0.35) * deep * rim * shine
         * (1.0 - (1.0 - @WOODS_SIDE@) * edge);
+    if (jungle) lighting = pow(max(lighting, 0.0), @JUNGLE_RELIEF@);
     vec3 leaves = green * max(lighting, @CROWN_DARKEST@);
     leaves *= 1.0 - cool * 0.6 * (1.0 - @SHADOW_TINT@);
     if (hollow) leaves *= @HOLLOW_DARK@;
     if (branch) {
         leaves = @BRANCH@ * (0.8 + 0.3 * s) * (1.0 - 0.5 * (1.0 - @SHADOW_TINT@));
     }
-    if (!solid) leaves = @WOODS_FLOOR@ * (0.8 + 0.4 * @N_UNDERGROWTH@);
+    vec3 floor_ = jungle ? @JUNGLE_FLOOR@ : biome == @TAIGA@u ? @TAIGA_FLOOR@ : @WOODS_FLOOR@;
+    if (!solid) leaves = floor_ * (0.8 + 0.4 * @N_UNDERGROWTH@);
     if (!(inside || solid)) return false;
     layer = vec4(leaves / 255.0, 1.0);
     return true;
@@ -1710,7 +1723,11 @@ def fragment_source() -> str:
         "TUFT_ABOVE": glsl_number(1 - cpu.TUFT_SHARE),
         "TUNDRA_RAMPS": _grass_ramps("tundra"),
         "DESERT_RAMPS": _grass_ramps("desert"),
+        "TAIGA_RAMPS": _grass_ramps("taiga"),
+        "JUNGLE_RAMPS": _grass_ramps("jungle"),
         "TUNDRA": str(int(Biome.TUNDRA)),
+        "TAIGA": str(int(Biome.TAIGA)),
+        "JUNGLE": str(int(Biome.JUNGLE)),
         "DESERT": str(int(Biome.DESERT)),
         "D_8_311": _noise(0.8, 311, "q"),
         "D_45_312": _noise(0.45, 312, "s"),
@@ -1920,9 +1937,6 @@ def _fields_names() -> dict[str, str]:
         "ROAD_SOFT": glsl_number(cpu.ROAD_SOFT),
         "ROAD_WAVER": glsl_number(cpu.ROAD_WAVER),
         "N_WAVER": _noise(cpu.ROAD_WAVER_SIZE, 95),
-        "SQUARE_FRAY": glsl_number(cpu.SQUARE_FRAY),
-        "SQUARE_SOFT": glsl_number(cpu.SQUARE_SOFT),
-        "N_SQUARE_FRAY": _noise(cpu.SQUARE_FRAY_SIZE, 96),
     }
 
 
@@ -1967,6 +1981,15 @@ def canopy_source() -> str:
             "CONIFER_1": _vec3(cpu.CONIFER_CROWNS[1]),
             "LEAFY_0": _vec3(cpu.LEAFY_CROWNS[0]),
             "LEAFY_1": _vec3(cpu.LEAFY_CROWNS[1]),
+            "JUNGLE_0": _vec3(cpu.JUNGLE_CROWNS[0]),
+            "JUNGLE_1": _vec3(cpu.JUNGLE_CROWNS[1]),
+            "PALM_0": _vec3(cpu.PALM_CROWNS[0]),
+            "PALM_1": _vec3(cpu.PALM_CROWNS[1]),
+            "PALMS_0": glsl_number(cpu.PALMS[0]),
+            "PALMS_1": glsl_number(cpu.PALMS[1]),
+            "PALM_FRONDS": glsl_number(cpu.PALM_FRONDS),
+            "PALM_FROND": glsl_number(cpu.PALM_FROND),
+            "PALM_LEAFLETS": glsl_number(cpu.PALM_LEAFLETS),
             "N_CROWNS": _noise(0.9, 65),
             "N_REGION": _noise(cpu.REGION_SPAN, 72),
             "DARK_GREENS": _vec3(cpu.DARK_GREENS),
@@ -1991,6 +2014,9 @@ def canopy_source() -> str:
             "HOLLOW_DARK": glsl_number(cpu.HOLLOW_DARK),
             "BRANCH": _vec3(cpu.BRANCH),
             "WOODS_FLOOR": _vec3(cpu.WOODS_FLOOR),
+            "TAIGA_FLOOR": _vec3(cpu.TAIGA_FLOOR),
+            "JUNGLE_FLOOR": _vec3(cpu.JUNGLE_FLOOR),
+            "JUNGLE_RELIEF": glsl_number(cpu.JUNGLE_RELIEF),
             "N_UNDERGROWTH": _noise(cpu.LEAF_GRAIN * 1.5, 73),
             "SHADOW_REACH": f"vec2({glsl_number(cpu.SHADOW_REACH[0])}, {glsl_number(cpu.SHADOW_REACH[1])})",
             "SHADOW_STEP": f"ivec2({cpu.SHADOW_REACH[0]}, {cpu.SHADOW_REACH[1]})",

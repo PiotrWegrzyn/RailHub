@@ -94,6 +94,9 @@ from railroads.ui.pixel.ground_palette import (
     HOLLOW_DARK,
     HOLLOWS,
     IN_THE_WOODS,
+    JUNGLE_CROWNS,
+    JUNGLE_FLOOR,
+    JUNGLE_RELIEF,
     LEAF_GRAIN,
     LEAFY_CROWNS,
     LUMPS,
@@ -105,6 +108,11 @@ from railroads.ui.pixel.ground_palette import (
     OPEN_WATER,
     ORE_ROCK,
     OVERHANG,
+    PALM_CROWNS,
+    PALM_FROND,
+    PALM_FRONDS,
+    PALM_LEAFLETS,
+    PALMS,
     PLAINS_SPAN,
     PLAINS_TINT,
     RAMPS,
@@ -143,10 +151,8 @@ from railroads.ui.pixel.ground_palette import (
     SPARKLE_FACING,
     SPARKLE_MIX,
     SPARKLE_SHARE,
-    SQUARE_FRAY,
-    SQUARE_FRAY_SIZE,
-    SQUARE_SOFT,
     STAND_SPAN,
+    TAIGA_FLOOR,
     THIN_SPAN,
     THINNED,
     TREE_SHADE,
@@ -509,9 +515,9 @@ class Ground:
         return np.stack([self._woods, self._land.astype(np.float32)], axis=-1)
 
     @property
-    def road_boxes(self) -> tuple[FloatArray, FloatArray]:
-        """The box each road and each square of the town roads covers in the picture, as rows
-        of left, top, right and bottom in art pixels."""
+    def road_boxes(self) -> FloatArray:
+        """The box each of the town roads covers in the picture, as rows of left, top, right
+        and bottom in art pixels."""
         return self._road_boxes
 
     @property
@@ -736,15 +742,14 @@ class Ground:
     def _lay_roads(
         self, canvas: FloatArray, left: int, top: int, k: int, shown: BoolArray | None
     ) -> None:
-        """Lays the cobbled roads of towns and the squares round lone buildings
-        (railroads.ui.pixel.town_roads) over a picture of the ground from (`left`, `top`), `k`
+        """Lays the cobbled roads of towns (railroads.ui.pixel.town_roads) over a picture of the ground from (`left`, `top`), `k`
         pixels to an art pixel, off the minor rivers, on land."""
         rows, cols = canvas.shape[0] // k, canvas.shape[1] // k
-        segments, squares = near_roads(self.roads, self._road_boxes, (left, top), (cols, rows))
-        if not len(segments) and not len(squares):
+        segments = near_roads(self.roads, self._road_boxes, (left, top), (cols, rows))
+        if not len(segments):
             return
         x, y, flat, ix, iy = self._patch_points((0, rows * k, 0, cols * k), left, top, k, None)
-        cover, kerb = road_cover(x, y, segments, squares)
+        cover, kerb = road_cover(x, y, segments)
         if not (cover > 0).any():
             return
         cover *= _on_map(canvas, shown)
@@ -913,15 +918,16 @@ class Ground:
         biomes = self._biomes[r[art_down, art_across], c[art_down, art_across]]
         grain = noise(fx, fy, LEAF_GRAIN, 68) - 0.5
         height += LUMPS * grain
-        conifers = np.where(biomes == Biome.TAIGA, 0.9, 0.0)
-        broadleaved = (biomes != Biome.TAIGA) & (biomes != Biome.JUNGLE)
-        stands = noise(fx[broadleaved], fy[broadleaved], CONIFER_STANDS, 64)
-        conifers[broadleaved] = 0.05 + 0.85 * np.clip((stands - 0.5) * 4 + 0.5, 0, 1)
+        stands = np.clip((noise(fx, fy, CONIFER_STANDS, 64) - 0.5) * 4 + 0.5, 0, 1)
+        jungle = biomes == Biome.JUNGLE
+        conifers = np.where(biomes == Biome.TAIGA, 0.9, 0.05 + 0.85 * stands)
+        conifers[jungle] = 0
         is_conifer = table_hash(gx, gy, 63) < conifers
-        conifer = is_conifer[:, None]
+        is_palm = jungle & (table_hash(gx, gy, 69) < PALMS[0] + (PALMS[1] - PALMS[0]) * stands)
+        kind = np.where(is_conifer, 1, np.where(is_palm, 3, np.where(jungle, 2, 0)))
+        greens = np.stack((LEAFY_CROWNS, CONIFER_CROWNS, JUNGLE_CROWNS, PALM_CROWNS))[kind]
         tone = table_hash(gx, gy, 66)[:, None] * CROWN_TONES
-        first = np.where(conifer, CONIFER_CROWNS[0], LEAFY_CROWNS[0])
-        crowns = first + (np.where(conifer, CONIFER_CROWNS[1], LEAFY_CROWNS[1]) - first) * tone
+        crowns = greens[:, 0] + (greens[:, 1] - greens[:, 0]) * tone
         crowns *= (0.9 + 0.2 * noise(fx, fy, 0.9, 65))[:, None]
         region = noise(fx, fy, REGION_SPAN, 72)[:, None] * 2 - 1
         crowns *= 1 + (np.where(region < 0, DARK_GREENS, GOLDEN_GREENS) - 1) * np.abs(region)
@@ -930,7 +936,7 @@ class Ground:
         facing = towards + up * CROWN_LIGHT[2]
         solid = height > 0
         if fine:
-            detail = _crown_detail(px, py, dx, dy, radius, height, is_conifer, gx, gy)
+            detail = _crown_detail(px, py, dx, dy, radius, height, is_conifer, is_palm, gx, gy)
             solid, facing, hollow, branch, depth, height = detail
         facing += self._swell(fx, fy) + CROWN_SLOPES * sample(
             self._relief_light, x * RELIEF_STEPS_PER_CELL, y * RELIEF_STEPS_PER_CELL
@@ -952,6 +958,7 @@ class Ground:
             edge = side[down, across].astype(np.float32)
         cool = np.maximum(dark, edge)
         light = lit * (1 - dark * 0.35) * deep * rim * shine * (1 - (1 - WOODS_SIDE) * edge)
+        light = np.where(jungle, np.clip(light, 0, None) ** JUNGLE_RELIEF, light)
         leaves = crowns * np.maximum(light, CROWN_DARKEST)[:, None]
         leaves *= 1 - (cool * 0.6)[:, None] * (1 - SHADOW_TINT)
         if fine:
@@ -960,7 +967,12 @@ class Ground:
             leaves[branch] = bark * (1 - 0.5 * (1 - SHADOW_TINT))
         gap = ~solid
         undergrowth = 0.8 + 0.4 * noise(fx[gap], fy[gap], LEAF_GRAIN * 1.5, 73)
-        leaves[gap] = WOODS_FLOOR * undergrowth[:, None]
+        floor = np.where(
+            (biomes == Biome.TAIGA)[:, None],
+            TAIGA_FLOOR,
+            np.where(jungle[:, None], JUNGLE_FLOOR, WOODS_FLOOR),
+        )
+        leaves[gap] = floor[gap] * undergrowth[:, None]
         shows = inside | solid
         down, across = down[shows], across[shows]
         canvas[down, across, :3] = leaves[shows] / 255
@@ -1363,12 +1375,12 @@ def _shrunk(inside: BoolArray) -> BoolArray:
     return both
 
 
-def _road_boxes(roads: Roads, projection: PixelProjection) -> tuple[FloatArray, FloatArray]:
-    """The box each road and square covers in the picture (Ground.road_boxes)."""
+def _road_boxes(roads: Roads, projection: PixelProjection) -> FloatArray:
+    """The box each road covers in the picture (Ground.road_boxes)."""
     ax, ay = projection.to_pixels(roads.segments[:, 0], roads.segments[:, 1])
     bx, by = projection.to_pixels(roads.segments[:, 2], roads.segments[:, 3])
     reach = ROAD_REACH
-    lines = np.stack(
+    return np.stack(
         [
             np.minimum(ax, bx) - reach,
             np.minimum(ay, by) - reach,
@@ -1377,41 +1389,28 @@ def _road_boxes(roads: Roads, projection: PixelProjection) -> tuple[FloatArray, 
         ],
         axis=-1,
     ).reshape(-1, 4)
-    x, y, radius = roads.squares[:, 0], roads.squares[:, 1], roads.squares[:, 2]
-    corners = [projection.to_pixels(x + dx * radius, y + dy * radius) for dx, dy in _SQUARE_RIM]
-    xs = np.stack([cx for cx, _ in corners])
-    ys = np.stack([cy for _, cy in corners])
-    squares = np.stack(
-        [xs.min(0) - reach, ys.min(0) - reach, xs.max(0) + reach, ys.max(0) + reach], axis=-1
-    ).reshape(-1, 4)
-    return lines, squares
-
-
-_SQUARE_RIM = ((-1, -1), (1, -1), (-1, 1), (1, 1))
 
 
 def near_roads(
     roads: Roads,
-    boxes: tuple[FloatArray, FloatArray],
+    boxes: FloatArray,
     origin: tuple[int, int],
     size: tuple[int, int],
-) -> tuple[FloatArray, FloatArray]:
-    """The roads and squares whose boxes (Ground.road_boxes) reach the art pixels `size` across
+) -> FloatArray:
+    """The roads whose boxes (Ground.road_boxes) reach the art pixels `size` across
     and down from `origin`."""
     left, top = origin
     right, bottom = left + size[0], top + size[1]
 
-    def overlapping(box: FloatArray) -> npt.NDArray[np.bool_]:
-        return (box[:, 0] < right) & (box[:, 2] > left) & (box[:, 1] < bottom) & (box[:, 3] > top)
-
-    lines, squares = boxes
-    return roads.segments[overlapping(lines)], roads.squares[overlapping(squares)]
+    near = (boxes[:, 0] < right) & (boxes[:, 2] > left)
+    near &= (boxes[:, 1] < bottom) & (boxes[:, 3] > top)
+    return roads.segments[near]
 
 
 def road_cover(
-    x: FloatArray, y: FloatArray, segments: FloatArray, squares: FloatArray
+    x: FloatArray, y: FloatArray, segments: FloatArray
 ) -> tuple[FloatArray, npt.NDArray[np.bool_]]:
-    """How fully the roads and squares cover each plane point, and where their kerb lies."""
+    """How fully the roads cover each plane point, and where their kerb lies."""
     distance = np.full(x.shape, np.inf)
     for x0, y0, x1, y1 in segments.tolist():
         dx, dy = x1 - x0, y1 - y0
@@ -1421,14 +1420,6 @@ def road_cover(
     waver = (noise(fx, fy, ROAD_WAVER_SIZE, 95) - 0.5) * ROAD_WAVER
     cover = np.clip((ROAD_HALF + waver - distance) / ROAD_SOFT, 0, 1)
     kerb = distance > ROAD_HALF + waver - ROAD_KERB
-    if len(squares):
-        reach = np.full(x.shape, np.inf)
-        for sx, sy, radius in squares.tolist():
-            np.minimum(reach, np.hypot(x - sx, y - sy) / radius, out=reach)
-        fray = (noise(fx, fy, SQUARE_FRAY_SIZE, 96) - 0.5) * SQUARE_FRAY
-        square = np.clip((1 - reach + fray) * SQUARE_SOFT, 0, 1)
-        kerb &= square < 0.5
-        cover = np.maximum(cover, square)
     return cover.astype(np.float32), kerb
 
 
@@ -1566,6 +1557,7 @@ def _crown_detail(
     radius: Floats,
     height: Floats,
     conifer: BoolArray,
+    palm: BoolArray,
     gx: IntArray,
     gy: IntArray,
 ) -> tuple[BoolArray, Floats, BoolArray, BoolArray, Floats, Floats]:
@@ -1573,14 +1565,14 @@ def _crown_detail(
     highest over them: where it is solid, how much it faces CROWN_LIGHT, where its hollows and
     the branches in them show, how deep in its shade it lies and how high it stands. Broadleaved
     crowns are heaped from clumps of leaves, each lit on its own; conifers are stars of drooping
-    points in tiers."""
+    points in tiers; palms are stars of feathered fronds arching out from their heart."""
     light = CROWN_LIGHT
     solid = np.zeros(px.shape, dtype=bool)
     facing = np.zeros(px.shape, dtype=np.float32)
     hollow = np.zeros(px.shape, dtype=bool)
     branch = np.zeros(px.shape, dtype=bool)
     depth = np.ones(px.shape, dtype=np.float32)
-    leafy = np.flatnonzero(~conifer & (height > -CLUMP_EDGE * 0.7))
+    leafy = np.flatnonzero(~conifer & ~palm & (height > -CLUMP_EDGE * 0.7))
     height = np.maximum(height, np.float32(0.01)).astype(np.float32)
     grain = table_hash(np.floor(px * 4).astype(np.int64), np.floor(py * 4).astype(np.int64), 59)
     if leafy.size:
@@ -1625,6 +1617,29 @@ def _crown_detail(
         solid[needles] = cone < 1
         depth[needles] = 0.92 - 0.12 * tier
         height[needles] = 1 - cone
+    fronds = np.flatnonzero(palm)
+    if fronds.size:
+        fx, fy = dx[fronds], dy[fronds]
+        d = np.hypot(fx, fy) + np.float32(1e-6)
+        out = d / radius[fronds]
+        turn = np.arctan2(fy, fx) / np.float32(2 * math.pi) * PALM_FRONDS
+        turn += table_hash(gx[fronds], gy[fronds], 58)
+        aside = turn - np.round(turn)
+        across = np.abs(aside) * d * np.float32(2 * math.pi / PALM_FRONDS)
+        wide = PALM_FROND * radius[fronds] * np.sin(np.pi * np.clip(out, 0, 1) ** 0.7)
+        leaflets = ((d / PALM_LEAFLETS) % 1) * 2 - 1
+        facing[fronds] = (
+            (fx * light[0] + fy * light[1]) / d * 0.5 * (0.6 - out)
+            + 0.66 * light[2]
+            + 0.25 * (0.5 - np.abs(aside) * 2)
+            + 0.12 * np.abs(leaflets)
+            + 0.1 * (grain[fronds] - 0.5)
+        )
+        solid[fronds] = (out < 1) & (
+            (across < wide * (0.8 + 0.2 * np.abs(leaflets))) | (out < 0.15)
+        )
+        depth[fronds] = 0.95 - 0.15 * out
+        height[fronds] = 1 - out * 0.7
     return solid, facing, hollow, branch, depth, height
 
 
@@ -1879,5 +1894,7 @@ _GRASSES = {
     "savanna": _biome_table((Biome.SAVANNA,)),
     "tundra": _biome_table((Biome.TUNDRA,)),
     "desert": _biome_table((Biome.DESERT,)),
+    "taiga": _biome_table((Biome.TAIGA,)),
+    "jungle": _biome_table((Biome.JUNGLE,)),
 }
 GRASS_BIOMES = np.logical_or.reduce(list(_GRASSES.values()))

@@ -1,5 +1,6 @@
 import numpy as np
 import pytest
+from screens import DrawnSheets
 
 from builders import flat_map
 from railroads.sim.constructions import Constructions, Track, TrackWidth
@@ -8,7 +9,6 @@ from railroads.sim.tilemap import Relief, TileMap
 from railroads.sim.track_rules import TrackBed
 from railroads.ui.iso_camera import PIXEL_CELL_WIDTH
 from railroads.ui.pixel import track_art
-from railroads.ui.pixel.art.registry import draw_sheet
 from railroads.ui.pixel.projection import PixelProjection
 from railroads.ui.pixel.relief import Elevation
 from railroads.ui.pixel.sheet import SpriteSheet
@@ -20,9 +20,8 @@ ROW = 8
 
 
 @pytest.fixture(scope="module")
-def sheet() -> SpriteSheet:
-    image, places = draw_sheet()
-    return SpriteSheet.from_image(image, places)
+def sheet(drawn_sheets: DrawnSheets) -> SpriteSheet:
+    return SpriteSheet.from_image(*drawn_sheets[1])
 
 
 def foothills() -> TileMap:
