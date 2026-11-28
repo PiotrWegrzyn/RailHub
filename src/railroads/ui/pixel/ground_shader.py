@@ -70,7 +70,12 @@ from railroads.ui.pixel.ground_glsl import (
 from railroads.ui.pixel.noise import NOISE_TABLE
 from railroads.ui.pixel.projection import CHUNK, PixelProjection
 from railroads.ui.pixel.relief import Heights
-from railroads.ui.pixel.sheet import FINE
+from railroads.ui.pixel.sheet import FINEST
+
+# The finest the woods, fields and yards are worked out, in pixels to an art pixel: as fine as
+# close views draw their chunks (railroads.ui.pixel.world.CLOSE), so up close crowns keep their
+# clumps of leaves and branches rather than blur as they are blown up to the screen.
+SURFACES_FINEST = FINEST
 
 
 def cell_info(
@@ -229,7 +234,8 @@ class GroundShader:
         self._woodland = new_texture()
         self._trees = np.zeros((0, 2), dtype=np.float32)
         self._clearings = np.zeros((0, 4), dtype=np.float32)
-        self._town_pixels: tuple[FloatArray, FloatArray] = (np.zeros(0), np.zeros(0))
+        self._roads = cpu.Roads.none()
+        self._road_boxes = (np.zeros((0, 4)), np.zeros((0, 4)))
         self._plots = np.zeros((0, 10), dtype=np.float32)
         self._yards = np.zeros((0, 4), dtype=np.float32)
         self.surfaces_version: object = None
@@ -434,10 +440,11 @@ class GroundShader:
         """Takes what is drawn over the ground from `ground`: each cell's say in the woods and
         whether it is land, where trees stand, whose shade lies on the grass round them, where
         logging camps clear the woods round them, the fields and groves, the buildings' yards and
-        where cells lay town ground."""
+        the roads of towns."""
         GL.glDeleteTextures(1, [self._woodland])
-        self._woodland = _floats(np.pad(ground.woodland, ((0, 0), (0, 0), (0, 1))))
-        self._town_pixels = ground.town_pixels
+        self._woodland = _floats(np.pad(ground.woodland, ((0, 0), (0, 0), (0, 2))))
+        self._roads = ground.roads
+        self._road_boxes = ground.road_boxes
         self._trees = np.stack(ground.trees, axis=-1).astype(np.float32).reshape(-1, 2)
         xs, feet, reaches = (np.asarray(values, dtype=np.float64) for values in ground.clearings)
         ys = feet + cpu.CLEARING_DROP
@@ -449,11 +456,11 @@ class GroundShader:
 
     def lay_surfaces(self, chunk: tuple[int, int], k: int) -> None:
         """Works out what lies on a chunk's ground, `k` pixels to an art pixel (no finer than
-        FINE): its raised ground (RELIEF), where woods cover it (WOODS) and how far round them
-        their crowns reach (EDGES), the woods, the shade of trees, fields and yards over it
-        (CANOPY), and where its groves and herds lie and how they are lit (CANOPY's second
-        mode), for `dress_onto` to lay and for what stands on it to read (`chunk_inputs`)."""
-        drawn = min(k, FINE)
+        SURFACES_FINEST): its raised ground (RELIEF), where woods cover it (WOODS) and how far
+        round them their crowns reach (EDGES), the woods, the shade of trees, fields and yards
+        over it (CANOPY), and where its groves and herds lie and how they are lit (CANOPY's
+        second mode), for `dress_onto` to lay and for what stands on it to read (`chunk_inputs`)."""
+        drawn = min(k, SURFACES_FINEST)
         left, top = chunk[0] * CHUNK, chunk[1] * CHUNK
         rows = CHUNK + relief.MOST_LIFT + 2
         relief_origin = (left - 1, top - 1)
@@ -499,6 +506,7 @@ class GroundShader:
         plots = _near(self._plots, (left, top), chunk_size, PLOT_REACH)[:, 2:]
         yards = self._yards
         yards = _near(yards, (left, top), chunk_size, float(yards[:, 2].max(initial=0.0)) + 1)
+        roads, squares = cpu.near_roads(self._roads, self._road_boxes, (left, top), chunk_size)
         uniforms = self._ground_uniforms(View(left, top, CHUNK, rows)) | {
             "chunk_origin": ("2i", (left, top)),
             "k": ("1i", (drawn,)),
@@ -510,33 +518,31 @@ class GroundShader:
             "edges": ("1i", (5,)),
             "plots": ("1i", (6,)),
             "yards": ("1i", (7,)),
-            "woods": ("1i", (8,)),
-            "towns_near": ("1i", (int(self._towns_near(left, top, rows)),)),
+            "road_count": ("1i", (len(roads),)),
+            "square_count": ("1i", (len(squares),)),
+            "roads": ("1i", (8,)),
+            "squares": ("1i", (9,)),
+            "woodland": ("1i", (10,)),
         }
         if self._chunk_plots:
             GL.glDeleteTextures(1, [self._chunk_plots])
         self._chunk_plots = _floats(_columns(plots))
         listed = _floats(_row(yards))
+        lines = _floats(_row(roads.astype(np.float32)))
+        rims = _floats(_row(np.pad(squares, ((0, 0), (0, 1))).astype(np.float32)))
         textures = (
             self._wooded.texture,
             self._edges.texture,
             self._chunk_plots,
             listed,
+            lines,
+            rims,
             self._woodland,
         )
         inputs = (self._cells, self._light, self._table, self._chunk_relief.texture, *textures)
         self._run(self._canopy, self._programs.canopy, uniforms | {"mode": ("1i", (0,))}, inputs)
         self._run(self._groves, self._programs.canopy, uniforms | {"mode": ("1i", (1,))}, inputs)
-        GL.glDeleteTextures(1, [listed])
-
-    def _towns_near(self, left: int, top: int, rows: int) -> bool:
-        """Whether town ground may reach into the art pixels CHUNK across and `rows` down from
-        (`left`, `top`)."""
-        px, py = self._town_pixels
-        reach = cpu.TOWN_REACH
-        near = (px > left - reach) & (px < left + CHUNK + reach)
-        near &= (py > top - reach) & (py < top + rows + reach)
-        return bool(near.any())
+        GL.glDeleteTextures(3, [listed, lines, rims])
 
     def dress_onto(self, target: RenderTarget, chunk: tuple[int, int], k: int, times: int) -> None:
         """Draws what `lay_surfaces` worked out for a chunk into `target`, premultiplied by its
@@ -547,7 +553,7 @@ class GroundShader:
         uniforms = {
             "chunk_origin": ("2i", (left, top)),
             "k": ("1i", (k,)),
-            "drawn": ("1i", (min(k, FINE),)),
+            "drawn": ("1i", (min(k, SURFACES_FINEST),)),
             "times": ("1i", (times,)),
             "relief_origin": ("2i", (left - 1, top - 1)),
             "metres_per_pixel": ("1f", (self._heights.metres_per_pixel,)),

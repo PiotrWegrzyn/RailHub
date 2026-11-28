@@ -98,6 +98,8 @@ The ideas every change to the game should follow.
   lowest for picks not made, and no tile gets more than two levels above the lowest on its board.
 - As a year turns the game waits for the picks: production cards first, then consumption.
   Each level adds a flat share of the tile's base, not compounded, by good and period.
+- Every supply level also puts up buildings that make the tile's goods, each where it is likeliest
+  to come up: what the land gives several at a time, works one or two at a time in turn.
 - Supply raises only what a building makes and demand only what it takes, never both: more supply
   makes more from the same inputs, more demand takes more for as much.
 - Eras come when every supply tile reaches a level, each with a generation of wagons and new tiles,
@@ -252,9 +254,13 @@ The ideas every change to the game should follow.
 - The perspective is consistent, as in Railroad Tycoon 2: track lies under the trees and stations
   stand turned along their track. The art is our own.
 - A building stands on the land it works with: a logging camp among trees.
-- Homes and what takes raw goods straight from the land (fields, farms, mines, quarries, logging
-  camps) keep their cell's own ground; every other building (works, shops, churches, ports) paves
-  its whole cell as town ground, with a little grass at its edge. Track and stations never do.
+- Buildings fill a cell's six sixths in a ring, each sixth facing one edge of the hex.
+- Everything that does not grow from the land (homes, works, shops, churches, ports) gets a cobbled
+  road along the edges of the sixths it stands on; such cells side by side share a road along
+  their common edge, and a loose piece of road joins the rest by the shortest way round the cells.
+  A building standing alone, with no other such building in its cell or the cells beside it, gets
+  a small cobbled square round it instead of roads. Fields, farms, mines, quarries and logging camps keep their own ground and no road. Track and
+  stations never lay a road.
 - Every kind of building is recognisable at a glance from a middle zoom and never looks like a
   house or like another kind: it shows what it is by its shape and by one subtle sign, such as a
   gilt diamond on a jeweller's roof, never by a cottage with a sign on it.

@@ -169,10 +169,10 @@ uv run railroads --poland --seed 1 --simulate
 lets a stand-in player play all 200 years first, printing the map every ten years, and then opens
 the map in 2050 to look at the result (`--simulate 100` stops in 1950 instead, and the stand-in
 goes on playing if the clock runs on). It builds 5 stations when play starts and 2 more each
-decade, each on the free cell whose reach holds the most people no station serves yet, and each
-raised one level so it reaches three hexes out. It lays no track and runs no trains; of the cells
-a station reaches, a third thrive, half are content (half their needs met) and the rest go
-unsatisfied, and they grow and glow as if trains served them. Only the hexagon map is grown.
+decade, each on the free cell whose reach holds the most people no station serves yet. They stand
+at the first level, reaching one hex out, every one raised to the second in 1900 and the third,
+three hexes out, in 1950. It lays no track and runs no trains; every cell a station reaches is
+served in full, and grows and glows as if trains brought it all it needs. Only the hexagon map is grown.
 
 Drag the map or hold the arrow keys to move round it. Esc cancels track, a station move or a
 facility half built and, with nothing half built, closes every open window at once; the tutorial
@@ -419,45 +419,119 @@ house draws no more houses: population nearby only counts once there are 2 point
 houses dot the countryside on their own and a town starts only where two land close together.
 Buildings breed by how satisfied they are (`railroads.sim.growth`): a cell's chance of another of
 a ladder's kinds is its base chance plus, for every doubling of the points around that draw it,
-the base chance again and `BREEDING_TIMES` the base chance for every point of its own kind in the
-cell times that point's satisfaction (homes take the town ladder's chance instead). So the base
+the base chance again and, for every point of its own kind in the cell times that point's
+satisfaction, `BREEDING_TIMES` the base chance or what the ladder sets instead. So the base
 chance holds anywhere the land allows, good surroundings raise it, and what is satisfied breeds
 far faster.
 The land multiplies the chance by its vegetation, relief, temperature and the best water next to
 the cell. Rivers, lakes and minor rivers (in their own cell only) are fresh water; the sea is salty, so it helps no more
 than dry land unless a row names it:
 
-| Ladder | Chance per month | Needs nearby | Land |
-|---|---|---|---|
-| Houses | 0.0000012 + 0.00011 per doubling of population, from 2 population nearby | | forest x0.3, mountains x0.05, barren x0.5, hills x0.8, cold x0.6, hot x0.8; river x1.5, lake x1.3 |
-| Farms | 0.000000112 + 0.00000672 per doubling of population + 0.00000028 per doubling of food | fewer than 5 population | flat grass x10 while empty; hills x0.25, barren x0.1, forest x0.02, cold x0.2, hot x0.6; river or lake x4; none in mountains |
-| Orchards | 0.000000216 + 0.000000108 per doubling of population + 0.00000216 per doubling of food | fewer than 5 population | hills x1.5; flat x0.4, hot x1.2, cold x0.05; river or lake x3 |
-| Date palms | 0.000000168 + 0.00000168 per doubling of population + 0.00000126 per doubling of food | fewer than 5 population | hot desert; river or lake x5 |
-| Banana plantations | as date palms | fewer than 5 population | hot jungle; river or lake x2 |
-| Orange farms | as date palms | fewer than 5 population | hot grassland, not desert or jungle; hills x0.7; river or lake x2 |
-| Sugar fields | 0.0000000168 + 0.000000042 per doubling of population + 0.000000168 per doubling of food | fewer than 5 population | open flat land, not cold; mild x0.6; river x3 |
-| Mines | 0.000001 + 0.0000014 per doubling of ore | | mountains; hills x0.4, flat x0.01; beside mountains x3 |
-| Logging camps | 0.0000024 + (0.0000024 + 0.00085 times the satisfaction of the camp in the cell) per doubling of logging camps x10, population and industry x0.1 nearby | | forest with at least 4 forest cells in its neighbourhood and flat open land next to it, by the share of the neighbourhood that is forest; hills x0.8, hot x0.6, none in mountains; river x1.5, lake x1.2 |
-| Fisheries | 0.000005 + 0.00015 per doubling of population x2 and of food x0.5 | | next to the sea; a lake x0.15, a river x0.1; none inland or in mountains |
-| Ports | 0.0000008 + 0.000002 per doubling of population | 2 population | next to the sea; a lake or a river x0.3; hills x0.5; none in mountains |
-| Factories | 0.00000004 + 0.000000006 per doubling of population + 0.000065 of industry + 0.0000008 of timber, each only from 5 points nearby | | flat; hills x0.5, forest x0.2; river x1.5 |
-| Canneries | 0.000000015 + 0.00000026 per doubling of food + 0.00000076 of industry | 1 food | as factories |
-| Steel mills | 0.00000008 + 0.00001 per doubling of ore + 0.0000006 of industry | | as factories |
-| Shipyards | 0.000005 + 0.000002 per doubling of trade + 0.0000004 of industry | 1 trade | on the water |
-| Potato farms | 0.000000017 + 0.000001 per doubling of population + 0.00000004 of food | fewer than 5 population | cool open plains; hills x0.4; river or lake x2 |
-| Rice paddies | as farms | fewer than 5 population | only within 41° of the equator, north or south (Japan, the Yangtze delta, California, Southeast Australia, the tropics; not Poland, Germany, Britain, France, Moscow or Norway); flat grass x10 while empty; hills x0.8, barren x0.05, hot x1.2; never in mountains, forest or the cold; river or lake x4, but the sea is salty and does it no good |
-| Soy fields | a quarter of potato farms | fewer than 5 population | only in East Asia (95-150°E, 18-50°N: China, Korea, Japan, Manchuria); open plains, hills x0.6; never cold, in mountains or forest; river or lake x2 |
-| Tea plantations | a sixth of orchards | fewer than 5 population | only in the warm south and east of Asia (65-150°E, 10°S-36°N: India, Ceylon, southern China, Japan, Java); hills x1.5, flat x0.3, forest x0.2; never desert, cold or mountains |
-| Cattle ranches | 0.0000000033 + 0.00000018 per doubling of population + 0.000000009 of food | fewer than 5 population | grassland and hills; hot x0.3 |
-| Flax fields | 0.000000006 + 0.0000003 per doubling of population + 0.00000002 of food | fewer than 5 population | cool wet land; river x3, lake x2, away from water x0.3 |
-| Hop gardens | 0.0000000012 + 0.00000012 per doubling of population | fewer than 5 population | open plains and hills; cold x0.3, hot x0.2 |
-| Clay pits | 0.0000001 + 0.0000001 per doubling of population + 0.0000002 of ore | | river lowlands; lake x0.5 of a river, away from water x0.03 |
-| Limestone quarries | 0.00000015 + 0.00000015 per doubling of ore | | hills; mountains x0.4, flat x0.02 |
-| Sand pits | 0.000000075 + 0.00000015 per doubling of ore | | by the sea (x4), rivers and lakes (x2), desert x3 |
-| Taverns | 0.00000001 + 0.000004 per doubling of population | 3 population | as houses, one to a neighbourhood |
-| Sushi huts | a tenth of taverns | 20 population | as houses, 6 hexes apart, one per 4,000 land cells, once the map has a fishery and a rice paddy: a rare treat of grown towns |
-| Department stores | 0.00005 per doubling of population, from 1880 | 60 population | as houses, 6 hexes apart, one per 10,000 land cells |
-| Hotels | as department stores, from 1900 | 60 population | as houses, 5 hexes apart, one per 8,000 land cells |
+<!-- table: growth -->
+| Ladder | Chance per month: base + (base + per satisfied point) per doubling of what draws it | Drawn by | Needs nearby | Limits | Land |
+|---|---|---|---|---|---|
+| House, tenement, block of flats | 0.000002 + (0.000002 + 0.000084 per satisfied point) | population x7, industry x2, each only from 2 nearby |  |  | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
+| Farm | 0.00000032 + (0.00000032 + 0.00000095 per satisfied point) | food x1.5, population | fewer than 5 population |  | barren x0.1, forest x0.02, hills x0.6, none in mountains, cold x0.2, hot x0.6, by river x4, by lake x4, empty flat grass x10 |
+| Orchard | 0.00000038 + (0.00000038 + 0.0000011 per satisfied point) | food, population | fewer than 5 population |  | barren x0.2, forest x0.1, flat x0.4, hills x1.5, none in mountains, cold x0.05, hot x1.2, by river x3, by lake x3, empty flat grass x10 |
+| Date palms | 0.0000011 + (0.0000011 + 0.0000034 per satisfied point) | food, population | fewer than 5 population |  | grass x0.2, none on forest, hills x0.7, none in mountains, none in the cold, none in the mild, by river x5, by lake x5, empty flat grass x10 |
+| Banana plantation | 0.0000011 + (0.0000011 + 0.0000034 per satisfied point) | food, population | fewer than 5 population |  | none on barren, none on grass, hills x0.8, none in mountains, none in the cold, none in the mild, by river x2, by lake x2, empty flat grass x10 |
+| Orange farm | 0.0000011 + (0.0000011 + 0.0000034 per satisfied point) | food, population | fewer than 5 population |  | none on barren, none on forest, hills x1, none in mountains, none in the cold, none in the mild, by river x2, by lake x2, empty flat grass x10 |
+| Sugar field | 0.000000088 + (0.000000088 + 0.00000026 per satisfied point) | food, population | fewer than 5 population |  | barren x0.05, forest x0.02, hills x0.6, none in mountains, none in the cold, mild x0.6, hot x1, by river x3, by lake x2, empty flat grass x10 |
+| Mine | 0.0000025 + (0.0000025 + 0.0000076 per satisfied point (mine x10, ore x0.1)) | population, industry x0.1, mine x10 |  | from 1700, 2 a cell, 8 a neighbourhood | forest x0.6, grass x0.8, flat x0.01, hills x0.4, mountains x1, cold x0.8, beside mountains x3 |
+| Iron mine | 0.000000054 + (0.000000054 + 0.00000016 per satisfied point (iron mine x10, ore x0.1)) | population, industry x0.1, iron mine x10 |  | 1 a cell, 2 a neighbourhood | forest x0.6, grass x0.8, flat x0.01, hills x0.4, mountains x1, cold x0.8, beside mountains x3 |
+| Logging camp | 0.0000022 + (0.0000022 + 0.000084 per satisfied point (logging camp x10, timber x0.1)) | population, industry x0.1, logging camp x10 |  | 1 a cell, 3 a neighbourhood | none on barren, none on grass, hills x0.8, none in mountains, hot x0.6, by river x1.5, by lake x1.2, by sea x1, only where forest meets open flat land, at least 4 forest cells around, by the share of forest around |
+| Port, big port, mega port | 0.0000008 + (0.0000008 + 0.0000024 per satisfied point (port x10, trade x0.1)) | population, industry x0.1, port x10 | 2 population | 1 a cell | hills x0.5, none in mountains, never away from water, by river x0.3, by sea x1, by lake x0.3 |
+| Fishery | 0.000009 + (0.000009 + 0.000027 per satisfied point) | population x2, food x0.5 |  |  | none in mountains, never away from water, by sea x1, by lake x0.15, by river x0.1, minor rivers count for nothing |
+| Factory, big factory, mega factory | 0.000000036 + (0.000000036 + 0.00000011 per satisfied point (factory x10, industry x0.1)) | population, industry x0.15, factory x15, each only from 5 nearby |  | from 1780 | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
+| Cannery, big cannery, mega cannery | 0.00000018 + (0.00000018 + 0.00000054 per satisfied point (cannery x10, industry x0.1)) | population, industry x0.1, cannery x10 | 1 food | from 1810 | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
+| Steel mill, big steel mill, mega steel mill | 0.0000014 + (0.0000014 + 0.0000043 per satisfied point (steel mill x10, industry x0.1)) | population, industry x0.1, steel mill x10; kept off by population |  |  | forest x0.2, hills x0.8, none in mountains, by river x1.5, by lake x1.2, by sea x1.2 |
+| Shipyard | 0.000005 + (0.000005 + 0.000015 per satisfied point (shipyard x10, industry x0.1)) | population, industry x0.1, shipyard x10 | 1 trade |  | hills x0.3, none in mountains, never away from water, by sea x1, by lake x0.4, by river x0.3 |
+| Copper mine | 0.0027 + (0.0027 + 0.0081 per satisfied point (copper mine x10, ore x0.1)) | population, industry x0.1, copper mine x10 |  | 1 a cell, 1 a neighbourhood | only over copper deposits |
+| Gold mine | 0.00036 + (0.00036 + 0.0011 per satisfied point (gold mine x10, ore x0.1)) | population, industry x0.1, gold mine x10 |  | 1 a cell, 1 a neighbourhood | only over gold deposits |
+| Diamond mine | 0.00036 + (0.00036 + 0.0011 per satisfied point (diamond mine x10, ore x0.1)) | population, industry x0.1, diamond mine x10 |  | 1 a cell, 1 a neighbourhood | only over diamonds deposits |
+| Oil well | 0.0027 + (0.0027 + 0.0081 per satisfied point (oil well x10, ore x0.1)) | population, industry x0.1, oil well x10 |  | 1 a cell, 1 a neighbourhood | only over oil deposits |
+| Salt works | 0.00036 + (0.00036 + 0.0011 per satisfied point (salt works x10, ore x0.1)) | population, industry x0.1, salt works x10 |  | 1 a cell, 1 a neighbourhood | only over salt deposits |
+| Sheep farm | 0.00036 + (0.00036 + 0.0011 per satisfied point) | food, population | fewer than 5 population | 1 a cell, 1 a neighbourhood | only over wool deposits |
+| Vineyard | 0.00036 + (0.00036 + 0.0011 per satisfied point) | food, population | fewer than 5 population | 1 a cell, 1 a neighbourhood | only over grapes deposits |
+| Cotton field | 0.00036 + (0.00036 + 0.0011 per satisfied point) | food, population |  | 1 a cell, 1 a neighbourhood | only over cotton deposits |
+| Coffee plantation | 0.00036 + (0.00036 + 0.0011 per satisfied point) | food, population | fewer than 5 population | from 1700, 1 a cell, 1 a neighbourhood | only over coffee deposits |
+| Rubber plantation | 0.0027 + (0.0027 + 0.0081 per satisfied point) | food, population |  | 1 a cell, 1 a neighbourhood | only over rubber deposits |
+| Incense grove | 0.00036 + (0.00036 + 0.0011 per satisfied point) | food, population |  | 1 a cell, 1 a neighbourhood | only over incense deposits |
+| Sawmill | 0.00000036 + (0.00000036 + 0.0000011 per satisfied point (sawmill x10, industry x0.1)) | population, industry x0.1, sawmill x10 |  |  | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
+| Textile mill, big textile mill, mega textile mill | 0.00000016 + (0.00000016 + 0.00000049 per satisfied point (textile mill x10, industry x0.1)) | population, industry x0.1, textile mill x10 |  | from 1780 | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
+| Furniture maker, big furniture maker, mega furniture maker | 0.000000099 + (0.000000099 + 0.0000003 per satisfied point (furniture maker x10, industry x0.1)) | population, industry x0.1, furniture maker x10 |  |  | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
+| Winery, big winery, mega winery | 0.00000036 + (0.00000036 + 0.0000011 per satisfied point (winery x10, industry x0.1)) | population, industry x0.1, winery x10 |  |  | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
+| Barrel maker, big barrel maker, mega barrel maker | 0.000000025 + (0.000000025 + 0.000000075 per satisfied point (barrel maker x10, industry x0.1)) | population, industry x0.1, barrel maker x10 |  |  | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
+| Tool works, big tool works, mega tool works | 0.0000018 + (0.0000018 + 0.0000054 per satisfied point (tool works x10, industry x0.1)) | population, industry x0.1, tool works x10 | 2 industry |  | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
+| Chemical works, big chemical works, mega chemical works | 0.00000036 + (0.00000036 + 0.0000011 per satisfied point (chemical works x10, industry x0.1)) | industry x0.15, chemical works x15; kept off by population | 3 industry | one per 20,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
+| Refinery, big refinery, mega refinery | 0.00000032 + (0.00000032 + 0.00000095 per satisfied point) | ore, trade x2 |  | one per 10,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
+| Car factory, big car factory, mega car factory | 0.0000036 + (0.0000036 + 0.000011 per satisfied point (car factory x10, industry x0.1)) | population, industry x0.1, car factory x10 | 6 industry | one per 40,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
+| Electronics plant, big electronics plant, mega electronics plant | 0.00000036 + (0.00000036 + 0.0000011 per satisfied point (electronics plant x10, industry x0.1)) | population, industry x0.1, electronics plant x10 | 3 industry | one per 30,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
+| Aircraft factory, big aircraft factory, mega aircraft factory | 0.000009 + (0.000009 + 0.000027 per satisfied point (aircraft factory x10, industry x0.1)) | population, industry x0.1, aircraft factory x10 | 6 industry | one per 40,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
+| Tank factory, big tank factory, mega tank factory | 0.000009 + (0.000009 + 0.000027 per satisfied point (tank factory x10, industry x0.1)) | population, industry x0.1, tank factory x10 | 6 industry | one per 40,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
+| Brickworks, big brickworks, mega brickworks | 0.000000072 + (0.000000072 + 0.00000022 per satisfied point (brickworks x10, industry x0.1)) | population, industry x0.1, brickworks x10 |  |  | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
+| Glassworks, big glassworks, mega glassworks | 0.000000032 + (0.000000032 + 0.000000097 per satisfied point (glassworks x10, industry x0.1)) | population, industry x0.1, glassworks x10 |  |  | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
+| Brewery, big brewery, mega brewery | 0.0000014 + (0.0000014 + 0.0000043 per satisfied point (brewery x10, industry x0.1)) | population, industry x0.1, brewery x10 | 3 population |  | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
+| Distillery, big distillery, mega distillery | 0.00000057 + (0.00000057 + 0.0000017 per satisfied point (distillery x10, industry x0.1)) | population, industry x0.1, distillery x10 | 3 population | from 1600 | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
+| Sake brewery, big sake brewery, mega sake brewery | 0.0000027 + (0.0000027 + 0.0000081 per satisfied point (sake brewery x10, industry x0.1)) | population, industry x0.1, sake brewery x10 | 3 population |  | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
+| Soy sauce brewery, big soy sauce brewery, mega soy sauce brewery | 0.0000027 + (0.0000027 + 0.0000081 per satisfied point (soy sauce brewery x10, industry x0.1)) | population, industry x0.1, soy sauce brewery x10 | 3 population |  | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
+| Tannery, big tannery, mega tannery | 0.000000045 + (0.000000045 + 0.00000014 per satisfied point (tannery x10, industry x0.1)) | population, industry x0.1, tannery x10 |  |  | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
+| Shoe factory, big shoe factory, mega shoe factory | 0.000000045 + (0.000000045 + 0.00000014 per satisfied point (shoe factory x10, industry x0.1)) | population, industry x0.1, shoe factory x10 | 3 population | from 1850 | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
+| Paper mill, big paper mill, mega paper mill | 0.00000014 + (0.00000014 + 0.00000041 per satisfied point (paper mill x10, industry x0.1)) | population, industry x0.1, paper mill x10 |  | from 1150 | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
+| Printing works, big printing works, mega printing works | 0.00000036 + (0.00000036 + 0.0000011 per satisfied point (printing works x10, industry x0.1)) | population, industry x0.1, printing works x10 |  | from 1600, one per 20,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
+| Sugar refinery, big sugar refinery, mega sugar refinery | 0.000000081 + (0.000000081 + 0.00000024 per satisfied point (sugar refinery x10, industry x0.1)) | population, industry x0.1, sugar refinery x10 |  | from 1800 | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
+| Porcelain works, big porcelain works, mega porcelain works | 0.00000018 + (0.00000018 + 0.00000054 per satisfied point (porcelain works x10, industry x0.1)) | population, industry x0.1, porcelain works x10 |  | from 1710, one per 20,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
+| Machine works, big machine works, mega machine works | 0.0000018 + (0.0000018 + 0.0000054 per satisfied point (machine works x10, industry x0.1)) | population, industry x0.1, machine works x10 | 2 industry |  | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
+| Cement works, big cement works, mega cement works | 0.00000018 + (0.00000018 + 0.00000054 per satisfied point (cement works x10, industry x0.1)) | industry x0.15, cement works x15; kept off by population |  | from 1840 | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
+| Plastics works, big plastics works, mega plastics works | 0.00000036 + (0.00000036 + 0.0000011 per satisfied point (plastics works x10, industry x0.1)) | population, industry x0.1, plastics works x10 | 3 industry | one per 30,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
+| Appliance factory, big appliance factory, mega appliance factory | 0.00000036 + (0.00000036 + 0.0000011 per satisfied point (appliance factory x10, industry x0.1)) | population, industry x0.1, appliance factory x10 | 3 industry | one per 30,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
+| Jeweller | 0.00005 + (0.00005 + 0.00015 per satisfied point) | population x2 | 25 population | 10 cells apart, one per 26,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
+| Car dealer | 0.000001 + (0.000001 + 0.000003 per satisfied point) | population x2 | 120 population | one per 16,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
+| Military outpost, military base, headquarters | 0.0000015 + (0.0000015 + 0.0000045 per satisfied point) | military |  | from 1800 | only over garrison deposits |
+| Gun factory, big gun factory, mega gun factory | 0.00000027 + (0.00000027 + 0.00000081 per satisfied point (gun factory x10, industry x0.1)) | population, industry x0.1, gun factory x10 |  | from 1800, one per 26,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
+| Airport | 0.000001 + (0.000001 + 0.000003 per satisfied point) | population x2 | 80 population | from 1920, one per 20,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
+| Church, basilica, cathedral, St. Peter's Basilica | 0.000005 + (0.000005 + 0.000015 per satisfied point) | population x2 | 10 population | 1 a cell, 4 cells apart | none in mountains |
+| Beekeeper | 0.000000035 + (0.000000035 + 0.00000011 per satisfied point) | food, population | fewer than 5 population | 1 a cell, 1 a neighbourhood | none on barren, forest x0.4, none in mountains, cold x0.1 |
+| Bakery, big bakery, mega bakery | 0.00000026 + (0.00000026 + 0.00000077 per satisfied point) | population |  |  | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
+| Butcher, big butcher, mega butcher | 0.00000034 + (0.00000034 + 0.000001 per satisfied point) | population, cattle ranch x2, pig farm x2, chicken farm x2, sheep farm x2 |  | from 1600 | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
+| Gasworks, big gasworks, mega gasworks | 0.00000027 + (0.00000027 + 0.00000081 per satisfied point (gasworks x10, industry x0.1)) | industry x0.1, gasworks x10; kept off by population |  | from 1820 | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
+| Potter, big potter, mega potter | 0.0000008 + (0.0000008 + 0.0000024 per satisfied point (potter x10, industry x0.1)) | population, industry x0.1, potter x10 | 3 population |  | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
+| Dairy, big dairy, mega dairy | 0.00000045 + (0.00000045 + 0.0000013 per satisfied point (dairy x10, industry x0.1)) | population x2, industry x0.1, dairy x10 |  |  | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
+| Tile works, big tile works, mega tile works | 0.000000032 + (0.000000032 + 0.000000097 per satisfied point (tile works x10, industry x0.1)) | population, industry x0.1, tile works x10 |  |  | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
+| Foundry, big foundry, mega foundry | 0.00000018 + (0.00000018 + 0.00000054 per satisfied point (foundry x10, industry x0.1)) | population, industry x0.1, foundry x10 |  | from 1800 | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
+| Sausage maker, big sausage maker, mega sausage maker | 0.0000011 + (0.0000011 + 0.0000034 per satisfied point) | population |  | from 1850 | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
+| Tofu maker, big tofu maker, mega tofu maker | 0.00000045 + (0.00000045 + 0.0000013 per satisfied point) | food, population | 3 population |  | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
+| Miso maker, big miso maker, mega miso maker | 0.00000045 + (0.00000045 + 0.0000013 per satisfied point) | food, population | 3 population |  | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
+| Fish drying shed, big fish drying shed, mega fish drying shed | 0.00000045 + (0.00000045 + 0.0000013 per satisfied point) | food, population | 3 population |  | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
+| Juice works, big juice works, mega juice works | 0.00000009 + (0.00000009 + 0.00000027 per satisfied point (juice works x10, industry x0.1)) | population, industry x0.1, juice works x10 |  | from 1870 | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
+| Cola bottling plant | 0.00000009 + (0.00000009 + 0.00000027 per satisfied point (cola bottling plant x10, industry x0.1)) | population, industry x0.1, cola bottling plant x10 |  |  | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
+| Carpet weaver, big carpet weaver, mega carpet weaver | 0.00000018 + (0.00000018 + 0.00000054 per satisfied point) | population x2 | 20 population | from 1700 | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
+| Clock maker, big clock maker, mega clock maker | 0.0000009 + (0.0000009 + 0.0000027 per satisfied point) | population x2 | 20 population | from 1880 | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
+| Mirror maker, big mirror maker, mega mirror maker | 0.0000009 + (0.0000009 + 0.0000027 per satisfied point) | population x2 | 20 population | from 1700 | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
+| Saddler, big saddler, mega saddler | 0.00000018 + (0.00000018 + 0.00000054 per satisfied point) | population x2 | 20 population |  | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
+| Manor | 0.0000004 + (0.0000004 + 0.0000012 per satisfied point) | population x2 | 40 population | 1 a cell, 1 a neighbourhood | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
+| Theatre | 0.0000004 + (0.0000004 + 0.0000012 per satisfied point) | population x2 | 40 population | 1 a cell, 1 a neighbourhood | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
+| Hospital | 0.0000004 + (0.0000004 + 0.0000012 per satisfied point) | population x2 | 30 population | from 1850, 1 a cell, 1 a neighbourhood | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
+| Potato farm | 0.00000042 + (0.00000042 + 0.0000013 per satisfied point) | food, population | fewer than 5 population | from 1600 | barren x0.05, forest x0.02, hills x0.8, none in mountains, mild x0.8, hot x0.05, by river x2, by lake x2, empty flat grass x10 |
+| Rice paddy | 0.00000032 + (0.00000032 + 0.00000095 per satisfied point) | food, population | fewer than 5 population |  | barren x0.05, none on forest, hills x0.8, none in mountains, none in the cold, hot x1.2, away from water x1, by sea x1, by river x4, by lake x4, only within 41° of the equator, empty flat grass x10 |
+| Soy field | 0.00000011 + (0.00000011 + 0.00000032 per satisfied point) | food, population | fewer than 5 population |  | barren x0.05, forest x0.02, hills x0.6, none in mountains, none in the cold, by river x2, by lake x2, only between 95°E to 150°E and 18°N to 50°N, empty flat grass x10 |
+| Tea plantation | 0.000000063 + (0.000000063 + 0.00000019 per satisfied point) | food, population | fewer than 5 population |  | none on barren, forest x0.2, flat x0.3, hills x1.5, none in mountains, none in the cold, by river x1.5, by lake x1.5, only between 65°E to 150°E and 10°S to 36°N |
+| Cattle ranch | 0.000000026 + (0.000000026 + 0.000000078 per satisfied point) | food, population | fewer than 5 population |  | barren x0.1, forest x0.05, hills x1, none in mountains, hot x0.3, empty flat grass x10 |
+| Pig farm | 0.000000014 + (0.000000014 + 0.00000004 per satisfied point) | food, population | fewer than 5 population |  | barren x0.1, forest x0.05, hills x1, none in mountains, hot x0.3, empty flat grass x10 |
+| Chicken farm | 0.000000026 + (0.000000026 + 0.000000077 per satisfied point) | food, population | fewer than 5 population |  | barren x0.1, forest x0.05, hills x1, none in mountains, hot x0.3, empty flat grass x10 |
+| Flax field | 0.00000001 + (0.00000001 + 0.00000003 per satisfied point) | food, population | fewer than 5 population |  | none on barren, forest x0.02, hills x0.6, none in mountains, mild x0.6, none in the hot, away from water x0.3, by river x3, by lake x2, empty flat grass x10 |
+| Hop garden | 0.0000000054 + (0.0000000054 + 0.000000016 per satisfied point) | food, population | fewer than 5 population |  | none on barren, forest x0.05, hills x0.9, none in mountains, cold x0.3, hot x0.2, empty flat grass x10 |
+| Clay pit | 0.000000054 + (0.000000054 + 0.00000016 per satisfied point (clay pit x10, ore x0.1)) | population, industry x0.1, clay pit x10 |  | 1 a cell, 2 a neighbourhood | forest x0.3, hills x0.3, none in mountains, away from water x0.1, by river x4, by lake x2 |
+| Limestone quarry | 0.0000004 + (0.0000004 + 0.0000012 per satisfied point (limestone quarry x10, ore x0.1)) | population, industry x0.1, limestone quarry x10 |  | 1 a cell, 2 a neighbourhood | forest x0.5, flat x0.02, hills x1, mountains x0.4 |
+| Sand pit | 0.000000068 + (0.000000068 + 0.0000002 per satisfied point (sand pit x10, ore x0.1)) | population, industry x0.1, sand pit x10 |  | 1 a cell, 2 a neighbourhood | barren x3, forest x0.3, hills x0.3, none in mountains, away from water x0.1, by sea x4, by river x3, by lake x2 |
+| Tavern | 0.000006 + (0.000006 + 0.000018 per satisfied point) | population x2 | 3 population | 1 a cell, 1 a neighbourhood | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
+| Club | 0.000015 + (0.000015 + 0.000045 per satisfied point) | population x2 | 30 population | from 1900, 1 a cell, 1 a neighbourhood | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
+| Sushi hut | 0.0000006 + (0.0000006 + 0.0000018 per satisfied point) | population x2 | 20 population | 1 a cell, 1 a neighbourhood, 6 cells apart, one per 4,000 land cells | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
+| Builder's yard | 0.000006 + (0.000006 + 0.000018 per satisfied point) | population x2 | 3 population | 1 a cell, 1 a neighbourhood | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
+| Filling station | 0.000002 + (0.000002 + 0.000006 per satisfied point) | population x2 | 3 population | from 1920, 1 a cell, 1 a neighbourhood | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
+| Department store | 0.00005 + (0.00005 + 0.00015 per satisfied point) | population x2 | 40 population | from 1950, 1 a cell, 6 cells apart, one per 10,000 land cells | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
+| Hotel | 0.00005 + (0.00005 + 0.00015 per satisfied point) | population x2 | 30 population | from 1900, 1 a cell, 5 cells apart, one per 8,000 land cells | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
+<!-- end table -->
 
 Farms, orchards and works may crowd together, held back only by the room in each cell; logging
 camps keep to three per neighbourhood, mines to eight, and ports to one a cell. Three fisheries
@@ -551,7 +625,7 @@ window (H) lists the same.
 | Big fish drying shed | 150 dried fish | 60 fish, 15 salt |  |
 | Mega fish drying shed | 562.5 dried fish | 225 fish, 56.25 salt |  |
 | Mine (1700) | 30 coal |  | 6 planks (from wood demand 2), 1.5 machinery (from machines and tools demand 8), 3 fuel (from oil and fuel demand 11) |
-| Iron mine | 30 iron ore |  | 1.5 machinery (from machines and tools demand 8), 3 fuel (from oil and fuel demand 11) |
+| Iron mine (era 2) | 30 iron ore |  | 1.5 machinery (from machines and tools demand 8), 3 fuel (from oil and fuel demand 11) |
 | Copper mine (era 4) | 25 copper |  | 3 fuel (from oil and fuel demand 11) |
 | Gold mine | 12 gold |  | 1.2 fuel (from oil and fuel demand 11) |
 | Diamond mine | 6 diamonds |  | 1.2 fuel (from oil and fuel demand 11) |
@@ -580,14 +654,14 @@ window (H) lists the same.
 | Gun factory (era 3) | 60 guns | 30 steel (from era 2), 15 planks |  |
 | Tank factory (era 5) | 12 tanks | 72 steel (from era 2), 24 fuel (from era 2) |  |
 | Aircraft factory (era 5) | 12 planes | 36 steel (from era 2), 12 copper (from era 4), 12 fuel (from era 2), 12 electronics (from era 6) |  |
-| Steel mill (era 2) | 120 steel | 150 iron ore, 300 coal (from 1700) |  |
+| Steel mill (era 2) | 120 steel | 150 iron ore (from era 2), 300 coal (from 1700) |  |
 | Shipyard | 20 goods | 13.33 steel (from era 2), 6.667 planks |  |
 | Sawmill | 25 planks, 5 wood chips | 25 logs | 3 machinery (from era 3), 2 fuel (from oil and fuel demand 11) |
 | Soy sauce brewery | 12 soy sauce | 6 soybeans, 6 wheat, 2.4 salt |  |
 | Gasworks (era 2) | 120 gas | 60 coal (from 1700) |  |
 | Potter | 25 pots | 12.5 clay |  |
 | Tile works | 20 stove tiles | 10 clay, 5 sand |  |
-| Foundry (era 2) | 25 castings | 12.5 iron ore, 6.25 sand |  |
+| Foundry (1800) | 25 castings | 12.5 iron ore (from era 2), 6.25 sand |  |
 | Dairy | 70 dairy products | 28 milk |  |
 | Railway works |  | 120 steel (from era 2) |  |
 | Machine works (era 3) | 25 machinery | 25 steel (from era 2), 12.5 copper (from era 4) |  |
@@ -614,14 +688,14 @@ window (H) lists the same.
 | Big juice works (1870) | 225 juice | 112.5 fruit, 112.5 glass, 56.25 plastics (from era 6) | 22.5 refined sugar (from 1800) |
 | Mega juice works (1870) | 843.8 juice | 421.9 fruit, 421.9 glass, 210.9 plastics (from era 6) | 84.38 refined sugar (from 1800) |
 | Cola bottling plant | 60 cola | 15 refined sugar (from 1800), 6 chemicals (from era 3), 3 coffee (from 1700) | 12 glass |
-| Big steel mill (era 2) | 300 steel | 375 iron ore, 750 coal (from 1700) |  |
-| Mega steel mill (era 2) | 750 steel | 937.5 iron ore, 1,875 coal (from 1700) |  |
+| Big steel mill (era 2) | 300 steel | 375 iron ore (from era 2), 750 coal (from 1700) |  |
+| Mega steel mill (era 2) | 750 steel | 937.5 iron ore (from era 2), 1,875 coal (from 1700) |  |
 | Big potter | 62.5 pots | 31.25 clay |  |
 | Mega potter | 156.2 pots | 78.12 clay |  |
 | Big tile works | 50 stove tiles | 25 clay, 12.5 sand |  |
 | Mega tile works | 125 stove tiles | 62.5 clay, 31.25 sand |  |
-| Big foundry (era 2) | 62.5 castings | 31.25 iron ore, 15.62 sand |  |
-| Mega foundry (era 2) | 156.2 castings | 78.12 iron ore, 39.06 sand |  |
+| Big foundry (1800) | 62.5 castings | 31.25 iron ore (from era 2), 15.62 sand |  |
+| Mega foundry (1800) | 156.2 castings | 78.12 iron ore (from era 2), 39.06 sand |  |
 | Big dairy | 262.5 dairy products | 105 milk |  |
 | Mega dairy | 984.4 dairy products | 393.8 milk |  |
 | Big gun factory (era 3) | 150 guns | 75 steel (from era 2), 37.5 planks |  |
@@ -912,27 +986,29 @@ one per 20,000 land cells; each sends and wants 120 passengers and 60 pieces of 
 ### Novelties
 
 Some games get one-off buildings the others never see (`railroads.sim.novelties`). When a game
-starts its seed picks 2 or 3 of them on a map with Poland's land, about 121,000 cells, and more or
-fewer as the land is bigger or smaller. Nothing is weighed cell by cell: once a year each picked
+starts its seed picks 2 or 3 of them on a place with Poland's land, about 121,000 cells, and more
+or fewer as the land is bigger or smaller, counting the whole place with the lots for sale, not
+only the quarter a game starts on. Nothing is weighed cell by cell: once a year each picked
 novelty whose era has come rolls a 15% chance, and only then looks for a free hex by its own
 rules, trying again the next year if none fits. Each fills a whole hex, appears once, and wants
-and sends only goods the game already has, in vast amounts.
+and sends only goods the game already has, in vast amounts. The growth window lists the game's
+picks under its buildings, each with its chance and, where none can come up now, why.
 
 | Novelty | From | Where | Wants each month | Sends |
 |---|---|---|---|---|
 | Royal palace | 1850 | by the biggest town, best on a hill or a river | 200 food, 50 wine, 20 porcelain, 20 furniture, 20 wax | 300 passengers |
 | Salt mine cathedral | 1850 | on a salt deposit | | 200 salt, 200 passengers |
 | Spa resort | 1850 | hills beside a river or lake | 100 food, 20 wine, 20 beer, 20 newspapers | 300 passengers |
-| World's Fair hall | 1880 to 1940 | by the biggest town, once 100 people live there | 200 goods, 100 glass, 100 steel | 1,000 passengers |
-| Film studio | 1920 | by the biggest town, once 150 people live there | 50 chemicals, 50 clothes, 30 electronics (from 1960) | 200 passengers |
-| Amusement park | 1950 | by the biggest town, once 100 people live there | 200 food, 100 beer, 50 fuel | 800 passengers |
+| World's Fair hall | 1880 to 1940 | by the biggest town, once it has 30 population points around, as a hotel wants | 200 goods, 100 glass, 100 steel | 1,000 passengers |
+| Film studio | 1920 | by the biggest town, once it has 40 population points around, as a department store wants | 50 chemicals, 50 clothes, 30 electronics (from 1960) | 200 passengers |
+| Amusement park | 1950 | by the biggest town, once it has 30 population points around | 200 food, 100 beer, 50 fuel | 800 passengers |
 | Space center | 1960 | anywhere on flat land, 20 times likelier within 10 hexes of military ground | 300 electronics, 1,000 fuel, 300 food | 500 passengers |
 | Pear Company headquarters | 1980 | once a skyscraper stands, as near as it can to the one with most people around | 500 electronics, 1,000 food | 1,000 passengers |
-| Battery gigafactory | 2030 | by the biggest town, once 100 people live there | 300 copper, 300 chemicals, 200 electronics, 200 steel | 400 passengers |
+| Battery gigafactory | 2030 | by the biggest town, once it has 30 population points around | 300 copper, 300 chemicals, 200 electronics, 200 steel | 400 passengers |
 
 Olympic stadiums are apart from the pick. In every real Summer Games year (1896 to 1912, 1920 to
 1936, 1948 to 2016, 2021, then every four years) a map hosts one with a 5% chance on Poland's land,
-scaled by the map's land up to 50%. The stadium goes up on the free hex nearest the biggest town
+scaled by the place's whole land up to 50%. The stadium goes up on the free hex nearest the biggest town
 that has not hosted yet, at least 10 hexes from every earlier host, and wants 300 food, 120 beer
 and 120 newspapers and sends 1,200 passengers.
 
@@ -955,15 +1031,27 @@ and they pick one there and confirm. The same two boards can be looked at any ti
 The game is balanced for 1850 (`BENCHMARK_YEAR`): every tile makes, is wanted and earns its base
 at the levels it has then when the lowest always go up (`BASE_LEVELS`), and a tile that comes
 later at the levels it comes at. Each level above adds a flat share of that base, not compounded:
-on supply its period's share, growing from about 11% a level after 1850 to about 65% after 2000
-(more for tiles that come later, up to 123% for modern goods), so that every tile makes about ten
-times its base by 2050; on demand the same share every level, 31% for most tiles up to 67% for
-modern goods, about five times its base by 2050. Every price then falls from its base in 1850 to
-a little under three fifths of it in 2050. Each level below the base takes away a small share
+on supply its period's share, growing from about 9% a level after 1850 to about 50% after 2000
+(more for tiles that come later, up to 96% for modern goods), so that every tile's buildings make
+about eight times their base by 2050; on demand the same share every level, 31% for most tiles up
+to 67% for modern goods, about five times its base by 2050. Every price then falls from its base in
+1850 to about seven tenths of it in 2050. Each level below the base takes away a small share
 (4% on supply, 7–9% on demand), so before 1850 tiles make and are wanted about two thirds of it
 at about the base price. Supply raises only what buildings make and demand only what they take: a
 works that takes 100 and makes 50 takes 100 and makes 75 at +50% supply of what it makes, and
 takes 125 and still makes 50 at +25% demand for what it takes.
+
+Every level a supply tile goes up, picked or not and in the years before play too, also puts up
+buildings that make its goods (`SUPPLY_ORDERS`), each in a cell drawn by its chances there, as a
+yearly top-up is: a coal mine for coal; a clay pit, a limestone quarry, a sand pit and a salt
+works for ore and stone; two logging camps and a sawmill for wood; two farms or two herds of any
+kind, drawn by how likely each is on the map, for farming and animals; a luxury maker of any kind
+for luxuries; a paper mill and a printing works for mail and press, the printing works only until
+the internet comes in 1995; and the works of every other tile in turn, an iron mine then a steel
+mill for steel and metals, two at a time for food and drink and textiles and household, none for
+passengers. Only what is open comes up: a kind whose era, year or demand level has not come, or
+whose main inputs nothing on the map makes, gives way to the next on the list. Land bought gets a
+quarter of them, as of its top-ups. A tile's card tells what its next level puts up.
 
 Once every supply tile reaches an era's level, the era comes with its generation of wagons and new
 tiles, on both boards at the lowest level there: oil and fuel and steel and metals at level 9
@@ -1070,62 +1158,83 @@ bringing them their fuel makes electricity cheaper. A power plant of any kind th
 a fifth of the price. The Reports window's Fuel tab charts every fuel's price over the years and shows what
 moved it last month and what the trains bought. Each line
 has a job. Light engines are cheap to buy and run and up to speed in 3 seconds or less, but pull
-two or three cars slowly, and a load slows them half as much again as the Planet: for short lines
-with many stops. Heavy freight engines, a few years after 1850, pull more cars than the general
+two to four cars and about half a train of coal of their length, and a load slows them most: for
+short lines with many stops. Steam and diesel ones serve branch lines; electric railcars, from
+about 1902, run on wires in the suburbs and are a cheap way to build up an electric network bit
+by bit. Heavy freight engines, a few years after 1850, pull more cars than the general
 engine of their day, and a load slows them half as much as the Planet, but they run
 slowly, take 18 to 30 seconds to get up to speed and cost a lot to run: for bulk goods. Express
-engines run far faster but take longest to get going and cost the most, so they pay on long
-lines; they carry only passengers, who pay 20% more on them and eleven times as much on the
-maglev, and always lead with a dining car
+engines run far faster but cost a little more than the general engine of their day, so they
+pay on long lines; they carry only passengers and mail, and their passengers pay twice the fare, ten
+times on the maglev, while mail pays as on any train; they always lead with a dining car
 that carries nothing but weighs and costs its trips like any other car. In an 1850 game a better
-engine comes every few years: the Goods engine in 1853, the American in 1856, the Single-driver
-express in 1858. From then on
+engine comes every few years: the Goods engine in 1856, the American in 1858, the Single-driver
+express in 1863. From then on
 each line gets better engines, up to a 500 km/h maglev and diesels pulling 12 of the biggest cars by 2040. An
 engine is sold only until a newer one of its line, running on the same track, can be bought: an
 electric never ends the sale of a steam or diesel engine, nor the maglev that of the fastest
 electric. A train is slowed by what its cars weigh against the most its engine pulls, in
-tonnes: at that most a general engine runs at half its top speed, a heavy freight one at 70% and
-a light one at 40%. An engine goes on sale once its supply tile reaches
-its level on the supply and demand boards: steam engines with coal, heavy freight engines with
-steel, the wood-burning American with wood, expresses with passengers, diesels with oil and
-electrics with copper. The table gives that tile and level, the years it is on sale and the newer engine that ends its
+tonnes: at that most a general engine runs at half its top speed, a heavy freight one and an
+express at 70% and a light one at 40%. A heavy freight engine pulls a full train of coal in the
+cars of the era it comes in, a general one about 60% of that and a light one about half; an
+express or a railcar pulls its coaches full with a little to spare. A newer engine costs three
+times the one before it in its line when it comes with a new era of wagons, and only half as much
+again when it comes in the same era, when it wins by running faster or burning less. An engine
+goes on sale once its demand tile reaches its level on the supply and demand boards: the
+pioneers by turns with coal and passengers, steam and heavy freight engines with coal, the
+wood-burning American with wood, expresses with passengers, light engines with farming,
+electric railcars with textiles and household, other diesels with oil and electrics with
+copper. The table gives that tile and level, the years it is on sale and the newer engine that ends its
 sale, and the real engines it is drawn after (`railroads.ui.engine_origins`); the pictures are our
 own pixel art.
 
 <!-- table: engines -->
 | Engine | Class | On sale | For sale from | Power | Speed | To full speed | Cars | Price | Burns a cell | Range | Drawn after |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| Penydarren steam wagon | pioneer | 1804–1808 (then the Catch Me Who Can) | coal supply level 1 | steam | 15 km/h | 45 s | 1 | $1,000 | 0.25 coal a cell half loaded | 4 cells | [Penydarren locomotive, 1804](https://en.wikipedia.org/wiki/Penydarren_(locomotive)) |
-| Catch Me Who Can | pioneer | 1808–1812 (then the Salamanca) | coal supply level 3 | steam | 12 km/h | 43 s | 1 | $1,500 | 0.25 coal a cell half loaded | 5 cells | [Catch Me Who Can, 1808](https://en.wikipedia.org/wiki/Catch_Me_Who_Can) |
-| Salamanca | pioneer | 1812–1815 (then the Puffing Billy) | coal supply level 4 | steam | 12 km/h | 42 s | 1 | $2,000 | 0.25 coal a cell half loaded | 6 cells | [Salamanca, 1812](https://en.wikipedia.org/wiki/Salamanca_(locomotive)) |
-| Puffing Billy | pioneer | 1815–1820 (then the Locomotion) | coal supply level 5 | steam | 15 km/h | 40 s | 1 | $2,500 | 0.25 coal a cell half loaded | 7 cells | [Puffing Billy, 1813](https://en.wikipedia.org/wiki/Puffing_Billy_(locomotive)) |
-| Locomotion | pioneer | 1820–1826 (then the Rocket) | coal supply level 6 | steam | 18 km/h | 38 s | 2 | $4,000 | 0.5 coal a cell half loaded | 8 cells | [Locomotion No. 1, 1825](https://en.wikipedia.org/wiki/Locomotion_No._1) |
-| Rocket | pioneer | 1826–1834 (then the Lion) | coal supply level 7 | steam | 24 km/h | 36 s | 2 | $6,000 | 0.5 coal a cell half loaded | 10 cells | [Stephenson's Rocket, 1829](https://en.wikipedia.org/wiki/Stephenson%27s_Rocket) |
-| Lion | pioneer | 1834–1840 (then the Planet steam engine) | coal supply level 8 | steam | 27 km/h | 35 s | 2 | $8,000 | 0.5 coal a cell half loaded | 12 cells | [LMR 57 Lion, 1838](https://en.wikipedia.org/wiki/LMR_57_Lion) |
-| Planet steam engine | general | 1840–1856 (then the American 4-4-0) | coal supply level 9 | steam | 30 km/h | 12 s | 3 | $10,000 | 0.75 coal a cell half loaded | 21 cells | [Planet, 1830](https://en.wikipedia.org/wiki/Planet_(locomotive)) |
-| Tank engine | light | 1840–1862 (then the 0-6-2 tank engine) | coal supply level 9 | steam | 24 km/h | 3 s | 2 | $3,000 | 0.25 coal a cell half loaded | 13 cells | [Tank locomotive (type)](https://en.wikipedia.org/wiki/Tank_locomotive) |
-| Goods engine | heavy freight | 1853–1865 (then the Mogul freight engine) | steel and metals supply level 11 | steam | 21 km/h | 50 s | 4 | $15,000 | 1 coal a cell half loaded | 20 cells | [0-6-0 goods engine (type)](https://en.wikipedia.org/wiki/0-6-0) |
-| American 4-4-0 | general | 1856–1910 (then the Pacific engine) | wood supply level 12 | steam | 42 km/h | 11 s | 4 | $30,000 | 1 wood a cell half loaded | 25 cells | [4-4-0 American (type)](https://en.wikipedia.org/wiki/4-4-0), [The General, 1855](https://en.wikipedia.org/wiki/The_General_(locomotive)) |
-| Single-driver express | express | 1858–1900 (then the Atlantic express) | passengers supply level 12 | steam | 60 km/h | 12 s | 3 + dining car | $40,000 | 1 coal a cell half loaded | 30 cells | [GNR Stirling 4-2-2, 1870](https://en.wikipedia.org/wiki/GNR_Stirling_4-2-2) |
-| 0-6-2 tank engine | light | 1862–1935 (then the Railbus) | coal supply level 13 | steam | 33 km/h | 3 s | 2 | $9,000 | 0.25 coal a cell half loaded | 16 cells | [0-6-2 tank engine (type)](https://en.wikipedia.org/wiki/0-6-2) |
-| Mogul freight engine | heavy freight | 1865–1905 (then the Mallet articulated) | steel and metals supply level 13 | steam | 27 km/h | 45 s | 5 | $45,000 | 1.2 coal a cell half loaded | 30 cells | [2-6-0 Mogul (type)](https://en.wikipedia.org/wiki/2-6-0) |
-| Atlantic express | express | 1900–1935 (then the Streamliner) | passengers supply level 18 | steam | 90 km/h | 10 s | 4 + dining car | $120,000 | 1.2 coal a cell half loaded | 50 cells | [4-4-2 Atlantic (type)](https://en.wikipedia.org/wiki/4-4-2_(locomotive)) |
-| Mallet articulated | heavy freight | 1905–1940 (then the Big articulated) | steel and metals supply level 19 | steam | 36 km/h | 40 s | 6 | $135,000 | 1.5 coal a cell half loaded | 50 cells | [Mallet locomotive (type)](https://en.wikipedia.org/wiki/Mallet_locomotive) |
-| Pacific engine | general | 1910–1950 (then the Mixed-traffic diesel) | coal supply level 20 | steam | 60 km/h | 9 s | 5 | $90,000 | 1.2 coal a cell half loaded | 50 cells | [4-6-2 Pacific (type)](https://en.wikipedia.org/wiki/4-6-2) |
-| Boxcab electric | general | 1925–1965 (then the Universal electric) | copper and rubber supply level 21 | electric | 96 km/h | 6 s | 5 | $270,000 | 0.75 electricity a cell half loaded | - | [Boxcab electric (type)](https://en.wikipedia.org/wiki/Boxcab) |
-| Railbus | light | 1935–1985 (then the Sprinter unit) | oil and fuel supply level 22 | diesel | 60 km/h | 2 s | 3 | $27,000 | 0.15 diesel fuel a cell half loaded | 60 cells | [Railbus (type)](https://en.wikipedia.org/wiki/Railbus), [Uerdingen railbus](https://en.wikipedia.org/wiki/Uerdingen_railbus) |
-| Streamliner | express | 1935 on | passengers supply level 23 | steam | 138 km/h | 8 s | 5 + dining car | $360,000 | 1.5 coal a cell half loaded | 60 cells | [Streamliner (type)](https://en.wikipedia.org/wiki/Streamliner), [LNER Class A4](https://en.wikipedia.org/wiki/LNER_Class_A4) |
-| Big articulated | heavy freight | 1940–1960 (then the Heavy diesel) | steel and metals supply level 23 | steam | 42 km/h | 35 s | 7 | $405,000 | 1.8 coal a cell half loaded | 60 cells | [Union Pacific Big Boy, 1941](https://en.wikipedia.org/wiki/Union_Pacific_Big_Boy) |
-| Mixed-traffic diesel | general | 1950 on | oil and fuel supply level 24 | diesel | 78 km/h | 7 s | 6 | $800,000 | 0.6 diesel fuel a cell half loaded | 100 cells | [EMD F7](https://en.wikipedia.org/wiki/EMD_F7) |
-| Heavy diesel | heavy freight | 1960–1995 (then the Twin-unit diesel) | oil and fuel supply level 26 | diesel | 54 km/h | 30 s | 8 | $1,200,000 | 0.8 diesel fuel a cell half loaded | 100 cells | [EMD SD40-2](https://en.wikipedia.org/wiki/EMD_SD40-2) |
-| Bullet train | express | 1964–1990 (then the High-speed electric) | passengers supply level 26 | electric | 210 km/h | 7 s | 6 + dining car | $1,100,000 | 1.1 electricity a cell half loaded | - | [0 Series Shinkansen, 1964](https://en.wikipedia.org/wiki/0_Series_Shinkansen) |
-| Universal electric | general | 1965–2000 (then the Modern electric) | copper and rubber supply level 26 | electric | 144 km/h | 5 s | 7 | $2,400,000 | 1.1 electricity a cell half loaded | - | [DB Class 103](https://en.wikipedia.org/wiki/DB_Class_103) |
-| Sprinter unit | light | 1985 on | oil and fuel supply level 29 | diesel | 96 km/h | 2 s | 3 | $81,000 | 0.15 diesel fuel a cell half loaded | 100 cells | [British Rail Class 150](https://en.wikipedia.org/wiki/British_Rail_Class_150) |
-| High-speed electric | express | 1990 on | passengers supply level 29 | electric | 300 km/h | 6 s | 8 + dining car | $3,200,000 | 1.3 electricity a cell half loaded | - | [ICE 1](https://en.wikipedia.org/wiki/ICE_1) |
-| Twin-unit diesel | heavy freight | 1995–2040 (then the Super-heavy diesel) | oil and fuel supply level 30 | diesel | 60 km/h | 28 s | 10 | $3,600,000 | 1 diesel fuel a cell half loaded | 150 cells | [GE Dash 9-44CW](https://en.wikipedia.org/wiki/GE_Dash_9-44CW) |
-| Modern electric | general | 2000 on | copper and rubber supply level 30 | electric | 192 km/h | 4 s | 8 | $7,200,000 | 1.2 electricity a cell half loaded | - | [DB Class 101](https://en.wikipedia.org/wiki/DB_Class_101) |
-| Maglev | express | 2030 on | passengers supply level 34 | maglev | 500 km/h | 5 s | 10 + dining car | $10,000,000 | 4.4 electricity a cell half loaded | - | [Transrapid](https://en.wikipedia.org/wiki/Transrapid), [SCMaglev L0 Series](https://en.wikipedia.org/wiki/L0_Series) |
-| Super-heavy diesel | heavy freight | 2040 on | oil and fuel supply level 35 | diesel | 66 km/h | 25 s | 12 | $10,800,000 | 1.2 diesel fuel a cell half loaded | 200 cells | our own design |
+| Penydarren steam wagon | pioneer | 1804–1808 (then the Catch Me Who Can) | coal demand level 2 | steam | 15 km/h | 45 s | 1 | $1,000 | 0.25 coal a cell half loaded | 4 cells | [Penydarren locomotive, 1804](https://en.wikipedia.org/wiki/Penydarren_(locomotive)) |
+| Catch Me Who Can | pioneer | 1808–1812 (then the Salamanca) | passengers demand level 2 | steam | 12 km/h | 43 s | 1 | $1,500 | 0.25 coal a cell half loaded | 5 cells | [Catch Me Who Can, 1808](https://en.wikipedia.org/wiki/Catch_Me_Who_Can) |
+| Salamanca | pioneer | 1812–1815 (then the Puffing Billy) | coal demand level 3 | steam | 12 km/h | 42 s | 1 | $2,000 | 0.25 coal a cell half loaded | 6 cells | [Salamanca, 1812](https://en.wikipedia.org/wiki/Salamanca_(locomotive)) |
+| Puffing Billy | pioneer | 1815–1820 (then the Locomotion) | passengers demand level 3 | steam | 15 km/h | 40 s | 1 | $2,500 | 0.25 coal a cell half loaded | 7 cells | [Puffing Billy, 1813](https://en.wikipedia.org/wiki/Puffing_Billy_(locomotive)) |
+| Locomotion | pioneer | 1820–1826 (then the Rocket) | coal demand level 4 | steam | 18 km/h | 38 s | 2 | $4,000 | 0.5 coal a cell half loaded | 8 cells | [Locomotion No. 1, 1825](https://en.wikipedia.org/wiki/Locomotion_No._1) |
+| Rocket | pioneer | 1826–1834 (then the Lion) | passengers demand level 4 | steam | 24 km/h | 36 s | 2 | $6,000 | 0.5 coal a cell half loaded | 10 cells | [Stephenson's Rocket, 1829](https://en.wikipedia.org/wiki/Stephenson%27s_Rocket) |
+| Lion | pioneer | 1834–1840 (then the Planet steam engine) | coal demand level 5 | steam | 27 km/h | 35 s | 2 | $8,000 | 0.5 coal a cell half loaded | 12 cells | [LMR 57 Lion, 1838](https://en.wikipedia.org/wiki/LMR_57_Lion) |
+| Tank engine | light | 1837–1859 (then the 0-6-2 tank engine) | farming demand level 5 | steam | 24 km/h | 3 s | 2 | $3,000 | 0.25 coal a cell half loaded | 13 cells | [Tank locomotive (type)](https://en.wikipedia.org/wiki/Tank_locomotive) |
+| Planet steam engine | general | 1840–1856 (then the American 4-4-0) | coal demand level 6 | steam | 30 km/h | 12 s | 3 | $10,000 | 0.75 coal a cell half loaded | 21 cells | [Planet, 1830](https://en.wikipedia.org/wiki/Planet_(locomotive)) |
+| Goods engine | heavy freight | 1853–1865 (then the Mogul freight engine) | coal demand level 7 | steam | 21 km/h | 50 s | 4 | $15,000 | 1 coal a cell half loaded | 20 cells | [0-6-0 goods engine (type)](https://en.wikipedia.org/wiki/0-6-0) |
+| American 4-4-0 | general | 1856–1880 (then the Ten-wheeler 4-6-0) | wood demand level 7 | steam | 42 km/h | 11 s | 4 | $15,000 | 1 wood a cell half loaded | 25 cells | [4-4-0 American (type)](https://en.wikipedia.org/wiki/4-4-0), [The General, 1855](https://en.wikipedia.org/wiki/The_General_(locomotive)) |
+| Single-driver express | express | 1858–1900 (then the Atlantic express) | passengers demand level 7 | steam | 60 km/h | 12 s | 3 + dining car | $17,000 | 1 coal a cell half loaded | 30 cells | [GNR Stirling 4-2-2, 1870](https://en.wikipedia.org/wiki/GNR_Stirling_4-2-2) |
+| 0-6-2 tank engine | light | 1859–1882 (then the Branch-line tank engine) | farming demand level 7 | steam | 33 km/h | 3 s | 2 | $5,000 | 0.25 coal a cell half loaded | 16 cells | [0-6-2 tank engine (type)](https://en.wikipedia.org/wiki/0-6-2) |
+| Mogul freight engine | heavy freight | 1865–1880 (then the Consolidation 2-8-0) | coal demand level 8 | steam | 27 km/h | 45 s | 5 | $22,000 | 1 coal a cell half loaded | 30 cells | [2-6-0 Mogul (type)](https://en.wikipedia.org/wiki/2-6-0) |
+| Consolidation 2-8-0 | heavy freight | 1880–1905 (then the Mallet articulated) | coal demand level 9 | steam | 30 km/h | 42 s | 6 | $68,000 | 1.5 coal a cell half loaded | 40 cells | [2-8-0 Consolidation (type)](https://en.wikipedia.org/wiki/2-8-0) |
+| Ten-wheeler 4-6-0 | general | 1880–1910 (then the Pacific engine) | coal demand level 9 | steam | 51 km/h | 10 s | 5 | $45,000 | 1.2 coal a cell half loaded | 35 cells | [4-6-0 Ten-wheeler (type)](https://en.wikipedia.org/wiki/4-6-0) |
+| Branch-line tank engine | light | 1882–1899 (then the Steam railmotor) | farming demand level 9 | steam | 39 km/h | 3 s | 3 | $9,000 | 0.38 coal a cell half loaded | 18 cells | [Prussian T 3](https://en.wikipedia.org/wiki/Prussian_T_3) |
+| Steam railmotor | light | 1899–1931 (then the Railbus) | farming demand level 10 | steam | 45 km/h | 2.5 s | 3 | $16,000 | 0.38 coal a cell half loaded | 25 cells | [GWR steam rail motors](https://en.wikipedia.org/wiki/GWR_steam_rail_motors) |
+| Atlantic express | express | 1900–1935 (then the Streamliner) | passengers demand level 10 | steam | 90 km/h | 10 s | 4 + dining car | $155,000 | 1.2 coal a cell half loaded | 50 cells | [4-4-2 Atlantic (type)](https://en.wikipedia.org/wiki/4-4-2_(locomotive)) |
+| Interurban car | light | 1902–1932 (then the Suburban electric unit) | textiles and household demand level 10 | electric | 54 km/h | 1.5 s | 2 | $20,000 | 0.15 electricity a cell half loaded | - | [Interurban (type)](https://en.wikipedia.org/wiki/Interurban) |
+| Mallet articulated | heavy freight | 1905–1940 (then the Big articulated) | coal demand level 11 | steam | 36 km/h | 40 s | 6 | $200,000 | 1.5 coal a cell half loaded | 50 cells | [Mallet locomotive (type)](https://en.wikipedia.org/wiki/Mallet_locomotive) |
+| Pacific engine | general | 1910–1944 (then the Mikado 2-8-2) | coal demand level 11 | steam | 60 km/h | 9 s | 5 | $135,000 | 1.2 coal a cell half loaded | 50 cells | [4-6-2 Pacific (type)](https://en.wikipedia.org/wiki/4-6-2) |
+| Boxcab electric | general | 1925–1958 (then the Universal electric) | copper and rubber demand level 11 | electric | 96 km/h | 6 s | 5 | $270,000 | 0.75 electricity a cell half loaded | - | [Boxcab electric (type)](https://en.wikipedia.org/wiki/Boxcab) |
+| Railbus | light | 1931–1947 (then the Diesel railcar) | farming demand level 12 | diesel | 60 km/h | 2 s | 3 | $27,000 | 0.15 diesel fuel a cell half loaded | 60 cells | [Railbus (type)](https://en.wikipedia.org/wiki/Railbus), [Uerdingen railbus](https://en.wikipedia.org/wiki/Uerdingen_railbus) |
+| Suburban electric unit | light | 1932–1961 (then the Electric multiple unit) | textiles and household demand level 12 | electric | 78 km/h | 1.5 s | 3 | $35,000 | 0.22 electricity a cell half loaded | - | [DRG Class ET 167](https://en.wikipedia.org/wiki/DRG_Class_ET_167) |
+| Streamliner | express | 1935 on | passengers demand level 12 | steam | 138 km/h | 8 s | 5 + dining car | $465,000 | 1.5 coal a cell half loaded | 60 cells | [Streamliner (type)](https://en.wikipedia.org/wiki/Streamliner), [LNER Class A4](https://en.wikipedia.org/wiki/LNER_Class_A4) |
+| Big articulated | heavy freight | 1940–1960 (then the Heavy diesel) | coal demand level 13 | steam | 42 km/h | 35 s | 7 | $610,000 | 1.8 coal a cell half loaded | 60 cells | [Union Pacific Big Boy, 1941](https://en.wikipedia.org/wiki/Union_Pacific_Big_Boy) |
+| Mikado 2-8-2 | general | 1944–1950 (then the Mixed-traffic diesel) | coal demand level 13 | steam | 72 km/h | 8 s | 6 | $405,000 | 1.5 coal a cell half loaded | 60 cells | [PKP class Pt47](https://en.wikipedia.org/wiki/PKP_class_Pt47), [2-8-2 Mikado (type)](https://en.wikipedia.org/wiki/2-8-2) |
+| Diesel railcar | light | 1947–1981 (then the Sprinter unit) | farming demand level 13 | diesel | 78 km/h | 2 s | 3 | $34,000 | 0.12 diesel fuel a cell half loaded | 80 cells | [Budd Rail Diesel Car](https://en.wikipedia.org/wiki/Budd_Rail_Diesel_Car) |
+| Mixed-traffic diesel | general | 1950–1971 (then the Universal diesel) | oil and fuel demand level 13 | diesel | 78 km/h | 7 s | 6 | $610,000 | 0.6 diesel fuel a cell half loaded | 100 cells | [EMD F7](https://en.wikipedia.org/wiki/EMD_F7) |
+| Universal electric | general | 1958–1992 (then the Modern electric) | copper and rubber demand level 13 | electric | 144 km/h | 5 s | 7 | $2,400,000 | 1.1 electricity a cell half loaded | - | [DB Class 103](https://en.wikipedia.org/wiki/DB_Class_103) |
+| Heavy diesel | heavy freight | 1960–1988 (then the Twin-unit diesel) | oil and fuel demand level 14 | diesel | 54 km/h | 30 s | 8 | $1,800,000 | 0.8 diesel fuel a cell half loaded | 100 cells | [EMD SD40-2](https://en.wikipedia.org/wiki/EMD_SD40-2) |
+| Electric multiple unit | light | 1961–2001 (then the Modern electric unit) | textiles and household demand level 14 | electric | 108 km/h | 1.2 s | 4 | $60,000 | 0.3 electricity a cell half loaded | - | [PKP class EN57](https://en.wikipedia.org/wiki/PKP_class_EN57) |
+| Bullet train | express | 1964–1985 (then the High-speed electric) | passengers demand level 14 | electric | 210 km/h | 7 s | 6 + dining car | $2,750,000 | 1.1 electricity a cell half loaded | - | [0 Series Shinkansen, 1964](https://en.wikipedia.org/wiki/0_Series_Shinkansen) |
+| Universal diesel | general | 1971–2002 (then the Modern diesel) | oil and fuel demand level 14 | diesel | 105 km/h | 6 s | 7 | $1,800,000 | 0.7 diesel fuel a cell half loaded | 120 cells | [PKP class SU46](https://en.wikipedia.org/wiki/PKP_class_SU46) |
+| Sprinter unit | light | 1981–1998 (then the Light diesel unit) | farming demand level 15 | diesel | 96 km/h | 2 s | 3 | $81,000 | 0.15 diesel fuel a cell half loaded | 100 cells | [British Rail Class 150](https://en.wikipedia.org/wiki/British_Rail_Class_150) |
+| High-speed electric | express | 1985 on | passengers demand level 15 | electric | 300 km/h | 6 s | 8 + dining car | $8,400,000 | 1.3 electricity a cell half loaded | - | [ICE 1](https://en.wikipedia.org/wiki/ICE_1) |
+| Twin-unit diesel | heavy freight | 1988–2039 (then the Super-heavy diesel) | oil and fuel demand level 15 | diesel | 60 km/h | 28 s | 10 | $5,500,000 | 1 diesel fuel a cell half loaded | 150 cells | [GE Dash 9-44CW](https://en.wikipedia.org/wiki/GE_Dash_9-44CW) |
+| Modern electric | general | 1992 on | copper and rubber demand level 15 | electric | 192 km/h | 4 s | 8 | $7,300,000 | 1.2 electricity a cell half loaded | - | [DB Class 101](https://en.wikipedia.org/wiki/DB_Class_101) |
+| Light diesel unit | light | 1998 on | farming demand level 16 | diesel | 138 km/h | 1.5 s | 4 | $100,000 | 0.16 diesel fuel a cell half loaded | 120 cells | [Alstom Coradia LINT](https://en.wikipedia.org/wiki/Alstom_Coradia_LINT) |
+| Modern electric unit | light | 2001 on | textiles and household demand level 16 | electric | 162 km/h | 1 s | 4 | $105,000 | 0.3 electricity a cell half loaded | - | [Stadler FLIRT](https://en.wikipedia.org/wiki/Stadler_FLIRT) |
+| Modern diesel | general | 2002 on | oil and fuel demand level 16 | diesel | 138 km/h | 5 s | 8 | $5,500,000 | 0.8 diesel fuel a cell half loaded | 160 cells | [Siemens Eurorunner](https://en.wikipedia.org/wiki/Siemens_Eurorunner) |
+| Maglev | express | 2019 on | passengers demand level 17 | maglev | 500 km/h | 5 s | 10 + dining car | $10,000,000 | 4.4 electricity a cell half loaded | - | [Transrapid](https://en.wikipedia.org/wiki/Transrapid), [SCMaglev L0 Series](https://en.wikipedia.org/wiki/L0_Series) |
+| Super-heavy diesel | heavy freight | 2039 on | oil and fuel demand level 18 | diesel | 66 km/h | 25 s | 12 | $8,200,000 | 0.96 diesel fuel a cell half loaded | 200 cells | our own design |
 <!-- end table -->
 
 Electric engines run only on electrified track, and the maglev only on maglev track, which can be
