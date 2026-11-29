@@ -9,6 +9,10 @@ not pixel art. Every change follows the guiding principles below; read them befo
 
 - Many sessions share this checkout: work in a worktree, commit only the files you changed, one
   short sentence per commit and no trailer.
+- Bugs found and not fixed at once go to the shared list at
+  `/Users/peter/PycharmProjects/Railroads/BUGS.md` (outside git, same path from a worktree). Write
+  your session id under an entry before working on it; ask the session named there before taking
+  over one already taken.
 - Every push to staging bumps the patch version in `pyproject.toml` (then `uv lock`).
 - While working, run only the tests your change touches, plus ruff:
   `uv run pytest --testmon` (add `-n auto` when it picks many) and

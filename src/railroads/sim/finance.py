@@ -49,7 +49,7 @@ STATION_UPKEEP_RISE = 0.02
 # more for each of its tracks where it is electric.
 TRACK_UPKEEP = 2.0
 TRACK_WIDTH_UPKEEP_FACTORS: Mapping[TrackWidth, float] = MappingProxyType(
-    {TrackWidth.SINGLE: 1.0, TrackWidth.DOUBLE: 1.8, TrackWidth.QUADRUPLE: 5.0}
+    {TrackWidth.SINGLE: 1.0, TrackWidth.DOUBLE: 2.0, TrackWidth.QUADRUPLE: 4.0}
 )
 ELECTRIC_TRACK_UPKEEP = 40.0
 MAGLEV_TRACK_UPKEEP = 60.0

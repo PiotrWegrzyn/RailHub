@@ -144,7 +144,8 @@ def test_a_grown_game_is_unpacked_a_few_megabytes_a_frame(
     page.start(pickle.dumps((SETTINGS, (64, 48), False)))
     page.work()
     message = next(m for m in page.take() if m["kind"] == "grown")
-    steps = unpacked(message["game"], message["size"])
+    taken_up: list[float] = []
+    steps = unpacked(message["game"], message["size"], taken_up.append)
 
     frames = 0
     while True:
@@ -157,6 +158,9 @@ def test_a_grown_game_is_unpacked_a_few_megabytes_a_frame(
 
     assert frames > message["size"] // 4096
     assert saved.game.finances.cash == grown.game.finances.cash
+    assert taken_up == sorted(taken_up)
+    assert 0.5 in taken_up
+    assert taken_up[-1] < 1.0
 
 
 def test_the_page_sees_the_pictures_a_worker_takes_of_the_map_growing(

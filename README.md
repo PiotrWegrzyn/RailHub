@@ -1283,7 +1283,7 @@ own pixel art.
 | Light diesel unit | light | 1998 on | farming demand level 16 | diesel | 138 km/h | 1.5 s | 4 | $100,000 | 0.16 diesel fuel a cell half loaded | 120 cells | [Alstom Coradia LINT](https://en.wikipedia.org/wiki/Alstom_Coradia_LINT) |
 | Modern electric unit | light | 2001 on | textiles and household demand level 16 | electric | 162 km/h | 1 s | 4 | $105,000 | 0.3 electricity a cell half loaded | - | [Stadler FLIRT](https://en.wikipedia.org/wiki/Stadler_FLIRT) |
 | Modern diesel | general | 2002 on | oil and fuel demand level 16 | diesel | 138 km/h | 5 s | 8 | $5,500,000 | 0.8 diesel fuel a cell half loaded | 160 cells | [Siemens Eurorunner](https://en.wikipedia.org/wiki/Siemens_Eurorunner) |
-| Maglev | express | 2019 on | passengers demand level 17 | maglev | 500 km/h | 5 s | 10 + dining car | $10,000,000 | 4.4 electricity a cell half loaded | - | [Transrapid](https://en.wikipedia.org/wiki/Transrapid), [SCMaglev L0 Series](https://en.wikipedia.org/wiki/L0_Series) |
+| Maglev | express | 2002 on | passengers demand level 16 | maglev | 500 km/h | 5 s | 10 + dining car | $10,000,000 | 4.4 electricity a cell half loaded | - | [Transrapid](https://en.wikipedia.org/wiki/Transrapid), [SCMaglev L0 Series](https://en.wikipedia.org/wiki/L0_Series) |
 | Super-heavy diesel | heavy freight | 2039 on | oil and fuel demand level 18 | diesel | 66 km/h | 25 s | 12 | $8,200,000 | 0.96 diesel fuel a cell half loaded | 200 cells | our own design |
 <!-- end table -->
 
@@ -1380,7 +1380,7 @@ towers under a long glass shed, level 5 as a central station with a tall clock t
 sheds, and an added platform as a stone island under a long canopy. Every month each station costs
 $150 in upkeep at the first level, $400, $1,200, $3,500 and $9,000 at the next, rising 2% a
 year, compounded, from the year play began, and each cell of track $2,
-$40 more where it is electric, $60 more where it is maglev, and 1.8 times as much where it is double, charged once a cell for
+$40 more where it is electric, $60 more where it is maglev, twice as much where it is double and 4 times where it is quadruple, charged once a cell for
 the dearest track in it (`track_upkeep`). Building needs the cash for it, but upkeep is charged
 anyway and can run into debt, which bankrupts the company after six months (see The goal). The top bar shows the cash, with this month's and last month's books on hover, the Reports window the last and this month's, quarter's or year's books by what the money went on, and the
 build bar shows what the track under the mouse would cost. Route planning still weighs hills,

@@ -8,6 +8,7 @@ from railroads.sim.growth import Growth
 from railroads.sim.ladders import GrowthRule
 from railroads.sim.railway import Railway
 from railroads.sim.routes import build_station, lay_route, plan_route, route_price
+from railroads.sim.schedules import Schedule
 from railroads.sim.tiles import Tiles, activate
 from railroads.sim.trains import ENGINES, Stop, Train
 from railroads.ui.build_menu import BuildMenu
@@ -132,7 +133,7 @@ def test_rails_laid_along_a_guideway_leave_it_a_guideway() -> None:
 
 
 def test_maglev_track_opens_with_the_maglev_engine() -> None:
-    early = maglev_game(2015)
+    early = maglev_game(1995)
     ready = maglev_game(2040)
 
     opened = [game.railway.maglev_open for game in (early, ready)]
@@ -142,7 +143,7 @@ def test_maglev_track_opens_with_the_maglev_engine() -> None:
 
 
 def test_maglev_track_cannot_be_laid_before_it_opens() -> None:
-    game = maglev_game(2015)
+    game = maglev_game(1995)
     cash = game.finances.cash
 
     done = game.lay_track(WEST, (6, 9), maglev=True)
@@ -184,3 +185,27 @@ def test_a_maglev_tells_it_needs_maglev_track() -> None:
 
     assert "Runs on maglev track only" in summary
     assert "electrified" not in summary
+
+
+def maglev_schedule(railway: Railway, *stops: Stop) -> Schedule:
+    schedule = railway.schedules.new()
+    schedule.stops = list(stops)
+    railway.trains.append(Train("Maglev 1", engine="maglev", schedule=schedule.name))
+    railway.schedules.settle(schedule)
+    return schedule
+
+
+def test_a_maglev_schedule_along_a_guideway_has_track() -> None:
+    railway = two_lines()
+
+    schedule = maglev_schedule(railway, Stop((2, 3)), Stop((2, 20)))
+
+    assert schedule.problem == ""
+
+
+def test_a_maglev_schedule_along_rails_says_it_has_no_maglev_track() -> None:
+    railway = two_lines()
+
+    schedule = maglev_schedule(railway, Stop(WEST), Stop(EAST))
+
+    assert schedule.problem.startswith("No maglev track from")

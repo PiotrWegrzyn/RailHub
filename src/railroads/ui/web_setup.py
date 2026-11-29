@@ -80,9 +80,12 @@ def grow(
     return Grown(zlib.compress(snap.data, 1), len(snap.data))
 
 
-def unpacked(compressed: np.ndarray, size: int) -> Steps[SavedGame]:
+def unpacked(
+    compressed: np.ndarray, size: int, progress: Callable[[float], None] = lambda done: None
+) -> Steps[SavedGame]:
     """The game a worker grew, from its compressed pickle of `size` bytes, uncompressed a few
-    megabytes a step and unpickled a part a step after that."""
+    megabytes a step and unpickled a part a step after that, telling `progress` the share of it
+    taken up so far: half once it is uncompressed."""
     pickled = bytearray(size)
     view = memoryview(pickled)
     at = 0
@@ -94,11 +97,12 @@ def unpacked(compressed: np.ndarray, size: int) -> Steps[SavedGame]:
             view[at : at + len(part)] = part
             at += len(part)
             fed = unpacking.unconsumed_tail
+            progress(at / size / 2)
             yield
     tail = unpacking.flush()
     view[at : at + len(tail)] = tail
     yield
-    return (yield from unpickled_steps(pickled))
+    return (yield from unpickled_steps(pickled, lambda done: progress((1 + done) / 2)))
 
 
 class Page(Protocol):
@@ -146,11 +150,13 @@ class PageSetup:
         see: Callable[[Picture], None] = lambda picture: None,
         size: tuple[int, int] | None = None,
         over_ground: bool = False,
+        take_up: Callable[[float], None] = lambda done: None,
     ) -> Steps[SavedGame | None]:
         """The game these settings make, grown in a worker while the frames go on, a step a
         frame, passing on to `report`, `advance` and `see` what the worker says of how far it
         got and its pictures of the map growing, `size` points big (none without it) and leaving
-        the ground to the graphics card if `over_ground`; None if the worker failed or runs
+        the ground to the graphics card if `over_ground`, and telling `take_up` the share of the
+        grown game taken up from the worker once it came; None if the worker failed or runs
         another version of the game, for the caller to grow it itself. The page starts its
         workers with the game it loaded itself (web/index.html), so a newer game published
         meanwhile never makes a game grow twice."""
@@ -181,7 +187,8 @@ class PageSetup:
                         return None
                     elif kind == "grown":
                         self._page.stop()
-                        return (yield from unpacked(message["game"], message["size"]))
+                        take_up(0.0)
+                        return (yield from unpacked(message["game"], message["size"], take_up))
         finally:
             self._page.stop()
 

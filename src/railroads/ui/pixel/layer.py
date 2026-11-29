@@ -27,10 +27,16 @@ workers draw them as the frames do, so the map looks the same whichever draws it
 are soon free for the next view.
 
 Chunks nearest the middle of the view are asked for and turned into textures first, so the view
-fills in from the middle out."""
+fills in from the middle out.
+
+Up close a chunk's texture is so big (151 MB at the closest zoom) that the few on screen would
+take more than the graphics card is given for them, so there it is cut into PARTS x PARTS parts,
+and only those on screen and around it are made and kept, each let go of on its own."""
 
 import time
 from collections import OrderedDict
+from functools import cache
+from itertools import pairwise
 from typing import Protocol
 
 import numpy as np
@@ -42,7 +48,7 @@ from railroads.ui.pixel.copies import GROUND, TRACK, ChunkJob
 from railroads.ui.pixel.projection import CHUNK, ChunkPlacement, Rgba
 from railroads.ui.pixel.scenery import Scenery
 from railroads.ui.pixel.sheet import FINE, drawn_densities
-from railroads.ui.pixel.stand_shader import sheet_for
+from railroads.ui.pixel.stand_shader import Box, sheet_for
 from railroads.ui.pixel.track_art import no_track
 from railroads.ui.pixel.web_painter import WorkerPainter, page_workers
 from railroads.ui.pixel.world import CLOSE, PixelWorld
@@ -58,6 +64,10 @@ SETTLE_S = 0.3
 CHUNK_BUDGET = 128 * 1024 * 1024
 # Most bytes of chunk textures kept on the graphics card; the least recently shown go first.
 TEXTURE_BUDGET = 512 * 1024 * 1024
+# From how many pixels across a chunk's texture made on the graphics card is cut into PARTS x
+# PARTS parts, of which only those within a part's half of the view are made and kept.
+CUT_FROM = 4096
+PARTS = 3
 # From how many screen points per art pixel the view is close: chunks are drawn CLOSE times finer,
 # so the ground, fields and woods keep their texture fine (PixelWorld.render).
 CLOSE_FROM = 4
@@ -72,7 +82,8 @@ class Texture(Protocol):
 
 
 class Stand(Protocol):
-    """What makes a chunk's texture on the graphics card (StandShader.stand)."""
+    """What makes a chunk's texture on the graphics card (StandShader.stand), whole or in
+    `parts`."""
 
     def __call__(
         self,
@@ -82,7 +93,59 @@ class Stand(Protocol):
         scenery: Scenery,
         track: Rgba,
         ground: Rgba | None = None,
-    ) -> Texture: ...
+        parts: tuple[Box, ...] = (),
+    ) -> list[Texture]: ...
+
+
+type Rect = tuple[Vec2, Vec2]
+
+
+@cache
+def part_boxes(span: int) -> tuple[Box, ...]:
+    """The PARTS x PARTS parts of a chunk's texture `span` pixels across, row by row."""
+    edges = [span * i // PARTS for i in range(PARTS + 1)]
+    return tuple(
+        (left, top, right - left, bottom - top)
+        for top, bottom in pairwise(edges)
+        for left, right in pairwise(edges)
+    )
+
+
+class Parts:
+    """A chunk's texture `span` pixels across cut into its part_boxes, of which those made are
+    kept in `textures` by their place among them."""
+
+    def __init__(self, span: int) -> None:
+        self.span = span
+        self.textures: dict[int, Texture] = {}
+
+    def nbytes(self) -> int:
+        boxes = part_boxes(self.span)
+        return sum(boxes[part][2] * boxes[part][3] * 4 for part in self.textures)
+
+    def rects(self, rect: Rect) -> list[Rect]:
+        """Where each part shows on screen, the chunk showing at `rect`."""
+        (left, top), (right, _) = rect
+        size = (right - left) / self.span
+        return [
+            (
+                (left + x * size, top + y * size),
+                (left + (x + width) * size, top + (y + height) * size),
+            )
+            for x, y, width, height in part_boxes(self.span)
+        ]
+
+    def near(self, rect: Rect, clip: Rect, margin: float) -> set[int]:
+        """The parts showing within `margin` screen points of `clip`, the chunk at `rect`."""
+        (left, top), (right, bottom) = clip
+        return {
+            part
+            for part, ((x0, y0), (x1, y1)) in enumerate(self.rects(rect))
+            if x0 < right + margin
+            and x1 > left - margin
+            and y0 < bottom + margin
+            and y1 > top - margin
+        }
 
 
 def resolution_for(screen_pixels: int, resolutions: tuple[int, ...]) -> int:
@@ -117,7 +180,7 @@ class PixelLayer:
         self.world = world
         # Drawn chunks by where they are and the resolution they were drawn at.
         self._chunks: OrderedDict[tuple[int, int, int], Rgba] = OrderedDict()
-        self._textures: OrderedDict[tuple[int, int, int], Texture] = OrderedDict()
+        self._textures: OrderedDict[tuple[int, int, int], Texture | Parts] = OrderedDict()
         self._stale: set[tuple[int, int, int]] = set()
         self._painter = painter_for(world, threads)
         # Whether raised chunks are drawn again finely, which only a thread does.
@@ -225,46 +288,70 @@ class PixelLayer:
         shown: set[int] = set()
         for chunk in middle_out(placement, center):
             key = (*chunk, scale)
+            rect = placement.screen_rect(chunk)
             fine = self._resolution_of(chunk, resolution)
             drawn = key if self.stand is not None else (*chunk, fine)
             kept = self._kept()
             texture = self._textures.get(key)
-            if texture is None or key in self._stale:
+            wanted = self._wanted(scale, rect, clip)
+            if texture is None or key in self._stale or not made(texture, wanted):
                 late = uploaded and time.perf_counter() - now > UPLOAD_BUDGET_S
                 if drawn not in kept:
                     self._ask(drawn, now)
                 if drawn in kept and not late:
-                    texture = self._upload(chunk, scale, fine)
+                    texture = self._upload(chunk, scale, fine, wanted)
                     self._stale.discard(key)
                     uploaded = True
                 else:
                     complete = False
-                if texture is None:
-                    texture = self._shown_before(chunk)
-                if texture is None:
+                before = None
+                if texture is None or not made(texture, self._wanted(scale, rect, clip, 0.0)):
+                    before = self._shown_before(chunk, scale)
+                    if before is not None:
+                        show(draw_list, before, rect, clip, shown)
+                if texture is None and before is None:
                     continue
             self._refine((*chunk, fine), now, drawn)
-            if key in self._textures:
+            if texture is not None:
                 self._textures.move_to_end(key)
-            top_left, bottom_right = placement.screen_rect(chunk)
-            draw_list.add_image(imgui.ImTextureRef(texture.texture_id()), top_left, bottom_right)
-            shown.add(id(texture))
+                show(draw_list, texture, rect, clip, shown)
         self._let_go(shown)
         if not self._painter.threaded and not waiting:
             self._painter.work_once(now)
         return complete and not self._painter.waiting()
 
     def _let_go(self, shown: set[int]) -> None:
-        """Lets go of the textures shown longest ago while they take more than TEXTURE_BUDGET,
-        but never one shown on this frame (`shown`, by id): up close a chunk's texture is so big
-        that those on screen alone can take more than the budget, and letting one go would only
-        make it again on the next frame, and the next."""
+        """Lets go of the textures, and parts of them, shown longest ago while they take more
+        than TEXTURE_BUDGET, but never one shown on this frame (`shown`, by id): letting it go
+        would only make it again on the next frame, and the next."""
         for key in list(self._textures):
-            if len(self._textures) <= 1 or self._texture_bytes() <= TEXTURE_BUDGET:
+            texture = self._textures[key]
+            if isinstance(texture, Parts):
+                for part in [p for p, kept in texture.textures.items() if id(kept) not in shown]:
+                    if self._texture_bytes() <= TEXTURE_BUDGET:
+                        return
+                    del texture.textures[part]
+                if texture.textures:
+                    continue
+            elif len(self._textures) <= 1 or self._texture_bytes() <= TEXTURE_BUDGET:
                 return
-            if id(self._textures[key]) not in shown:
-                del self._textures[key]
-                self._stale.discard(key)
+            elif id(texture) in shown:
+                continue
+            del self._textures[key]
+            self._stale.discard(key)
+
+    def _wanted(
+        self, scale: int, rect: Rect, clip: Rect, margin: float | None = None
+    ) -> set[int] | None:
+        """The parts of a chunk's texture showing at `rect` to make and keep: those within
+        `margin` of the view, by default half a part, or None where it is made whole."""
+        span = CHUNK * scale
+        if self.stand is None or span <= CUT_FROM:
+            return None
+        parts = Parts(span)
+        if margin is None:
+            margin = (rect[1][0] - rect[0][0]) / PARTS / 2
+        return parts.near(rect, clip, margin)
 
     def prepare(
         self,
@@ -302,11 +389,11 @@ class PixelLayer:
             rises = self._rises[chunk] = self.world.rises(*chunk)
         return FINE if rises else resolution
 
-    def _shown_before(self, chunk: ChunkKey) -> Texture | None:
-        """The texture a chunk was last shown with at another zoom, to show stretched until it
-        is drawn for this one, rather than the bare ground beneath."""
+    def _shown_before(self, chunk: ChunkKey, scale: int = 0) -> Texture | Parts | None:
+        """The texture a chunk was last shown with at another zoom than `scale`, to show
+        stretched until it is drawn for this one, rather than the bare ground beneath."""
         for key in reversed(self._textures):
-            if key[:2] == chunk:
+            if key[:2] == chunk and key[2] != scale:
                 return self._textures[key]
         return None
 
@@ -377,23 +464,64 @@ class PixelLayer:
         return sum(pixels.nbytes for pixels in kept)
 
     def _texture_bytes(self) -> int:
-        return sum((CHUNK * key[2]) ** 2 * 4 for key in self._textures)
+        return sum(
+            texture.nbytes() if isinstance(texture, Parts) else (CHUNK * key[2]) ** 2 * 4
+            for key, texture in self._textures.items()
+        )
 
-    def _upload(self, chunk: ChunkKey, scale: int, resolution: int) -> Texture:
-        """Makes a chunk's texture from what is kept of it."""
-        texture: Texture
+    def _upload(
+        self, chunk: ChunkKey, scale: int, resolution: int, wanted: set[int] | None = None
+    ) -> Texture | Parts:
+        """Makes a chunk's texture from what is kept of it: whole, or the `wanted` parts of it
+        not made yet."""
+        texture: Texture | Parts
+        key = (*chunk, scale)
         if self.stand is not None:
             drawn = (*chunk, scale)
             ground = self._grounds.get((*chunk, resolution))
             scenery = self.world.scenery
-            texture = self.stand(chunk, scale, resolution, scenery, self._tracks[drawn], ground)
+            track = self._tracks[drawn]
+            if wanted is None:
+                [texture] = self.stand(chunk, scale, resolution, scenery, track, ground)
+            else:
+                old = self._textures.get(key)
+                fresh = isinstance(old, Parts) and key not in self._stale
+                texture = old if fresh else Parts(CHUNK * scale)
+                missing = sorted(wanted - texture.textures.keys())
+                if missing:
+                    boxes = tuple(part_boxes(texture.span)[part] for part in missing)
+                    made_now = self.stand(chunk, scale, resolution, scenery, track, ground, boxes)
+                    texture.textures.update(zip(missing, made_now, strict=True))
             self._tracks.move_to_end(drawn)
         else:
             drawn = (*chunk, resolution)
             texture = blown_up_texture(self._chunks[drawn], scale // resolution)
             self._chunks.move_to_end(drawn)
-        self._textures[(*chunk, scale)] = texture
+        self._textures[key] = texture
         return texture
+
+
+def made(texture: Texture | Parts, wanted: set[int] | None) -> bool:
+    """Whether a chunk's texture is made as `wanted`: whole where None, or with those parts."""
+    if wanted is None:
+        return not isinstance(texture, Parts)
+    return isinstance(texture, Parts) and wanted <= texture.textures.keys()
+
+
+def show(
+    draw_list: imgui.ImDrawList, texture: Texture | Parts, rect: Rect, clip: Rect, shown: set[int]
+) -> None:
+    """Draws a chunk's texture at `rect` on screen, of a cut one only the parts made that show
+    in `clip`, and adds what it drew to `shown`, by id."""
+    if not isinstance(texture, Parts):
+        draw_list.add_image(imgui.ImTextureRef(texture.texture_id()), *rect)
+        shown.add(id(texture))
+        return
+    rects = texture.rects(rect)
+    for part in texture.near(rect, clip, 0.0) & texture.textures.keys():
+        made_part = texture.textures[part]
+        draw_list.add_image(imgui.ImTextureRef(made_part.texture_id()), *rects[part])
+        shown.add(id(made_part))
 
 
 def blown_up(pixels: Rgba, times: int) -> Rgba:
