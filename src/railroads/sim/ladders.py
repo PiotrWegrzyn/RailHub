@@ -138,6 +138,7 @@ _POINTS: dict[BuildingKind, tuple[Points, int]] = {
     BuildingKind.POTATO_FARM: (Points.FOOD, 1),
     BuildingKind.RICE_PADDY: (Points.FOOD, 1),
     BuildingKind.SOY_FIELD: (Points.FOOD, 1),
+    BuildingKind.MAIZE_FIELD: (Points.FOOD, 1),
     BuildingKind.TEA_PLANTATION: (Points.FOOD, 1),
     BuildingKind.TOFU_MAKER: (Points.FOOD, 1),
     BuildingKind.MISO_MAKER: (Points.FOOD, 1),
@@ -755,6 +756,25 @@ SOY_FIELDS = Ladder(
     crowded_at=FARMS_CROWDED_OUT,
 )
 
+# Maize wants a warm, frost-free summer on open grassland: the mild plains of the Ukraine, France,
+# the Balkans, Poland and the American corn belt, and a little more the hot savanna of Brazil's
+# cerrado, East and Southern Africa and Mexico; never the cold north, hardly any in desert, steppe,
+# woods or jungle without irrigation, less on hills such as Mexico's and the Andes' slopes. Rain
+# feeds most of it, so rivers and lakes help but are not needed. It feeds people and herds of
+# cattle and pigs.
+MAIZE_FIELDS = Ladder(
+    kinds=(BuildingKind.MAIZE_FIELD,),
+    land=Land(
+        vegetation={Vegetation.BARREN: 0.05, Vegetation.FOREST: 0.05},
+        relief={Relief.HILLS: 0.6, Relief.MOUNTAINS: 0.0},
+        temperature={Temperature.COLD: 0.0, Temperature.HOT: 1.2},
+        water={Terrain.RIVER: 2.0, Terrain.LAKE: 2.0},
+        open_field=OPEN_FIELD,
+    ),
+    base=1.4,
+    crowded_at=FARMS_CROWDED_OUT,
+)
+
 # Tea grows in the warm, wet south and east of Asia (TEA_REGION: India, Ceylon, southern China,
 # Japan, Java), best on hillsides, never in desert, the cold or mountains.
 TEA_REGION = (65.0, 150.0, -10.0, 36.0)
@@ -1036,6 +1056,7 @@ LADDERS = (
     POTATO_FARMS,
     RICE_PADDIES,
     SOY_FIELDS,
+    MAIZE_FIELDS,
     TEA_PLANTATIONS,
     CATTLE_RANCHES,
     PIG_FARMS,

@@ -148,6 +148,7 @@ CROP_ROWS: dict[BuildingKind, tuple[RGB, RGB]] = {
     BuildingKind.POTATO_FARM: ((150, 120, 80), (96, 140, 64)),
     BuildingKind.RICE_PADDY: ((112, 184, 72), (104, 150, 170)),
     BuildingKind.SOY_FIELD: ((104, 156, 62), (134, 108, 72)),
+    BuildingKind.MAIZE_FIELD: ((84, 140, 50), (196, 168, 88)),
     BuildingKind.FLAX_FIELD: ((140, 166, 226), (130, 160, 90)),
 }
 
