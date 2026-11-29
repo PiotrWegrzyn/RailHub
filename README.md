@@ -1146,9 +1146,8 @@ raises what its shares fetch; shares can be sold only five years after they were
 way to earn on them is to buy into a building that struggles and make it work. The
 boosts only the player's own buildings take, limestone and machinery, work only
 on buildings they control, holding 60% of their shares, and then on the whole of them. Past 60%, more
-shares only raise their part of what it makes. Every cell where the player owns shares flies the flag of
-their company, The Trains Corp: a small one, or a big waving one where they control the
-buildings. A building moved aside for track, a station, a platform or a facility goes up again
+shares only raise their part of what it makes. A gold dollar hangs over every building the player owns
+shares of, a bigger one over those they control. A building moved aside for track, a station, a platform or a facility goes up again
 nearby with the player's shares in it. One pulled down (a farm crowded out by a town, a logging
 camp whose forest is gone, anything cleared for a merged works or by the bulldozer, or a building
 moved aside with nowhere to go) comes down for good, the player's shares in it with it, and one that merges

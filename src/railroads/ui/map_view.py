@@ -60,7 +60,7 @@ from railroads.ui.map_overlays import (
     draw_hovered_buildings,
     draw_moods,
     draw_outline,
-    draw_owned_flags,
+    draw_owned_markers,
     draw_starving,
     draw_station_names,
     draw_status,
@@ -86,6 +86,7 @@ from railroads.ui.pixel.ground_shader import (
 )
 from railroads.ui.pixel.layer import PixelLayer
 from railroads.ui.pixel.relief import Elevation
+from railroads.ui.pixel.scenery import owned_tops
 from railroads.ui.pixel.sheet import ByteSheet, SpriteSheet
 from railroads.ui.pixel.signal_layer import SignalLayer
 from railroads.ui.pixel.stand_shader import StandShader
@@ -172,6 +173,9 @@ class MapView:
             tile_map, maps.world_land() if world is None else world, self._town_cells()
         )
         self._spots_kept: BuildingSpots | None = None
+        self._tops_kept: tuple[tuple[int, int], list[tuple[float, float, float, bool]]] | None = (
+            None
+        )
         self._look = LOOKS[tile_map.grid.kind]
         width, height = tile_map.grid.size()
         self.camera = IsoCamera(
@@ -319,6 +323,15 @@ class MapView:
         self._draw_growth_legend()
         self._draw_goods_legend()
         self.land.confirm(self.game.lots, self.game.finances)
+
+    def _owned_tops(self) -> list[tuple[float, float, float, bool]]:
+        """Where the gold dollar hangs over each building the player owns shares of
+        (scenery.owned_tops), worked out again only once the shares or the buildings change."""
+        owners = self.growth.owners
+        key = (owners.version, self.constructions.version)
+        if self._tops_kept is None or self._tops_kept[0] != key:
+            self._tops_kept = (key, owned_tops(self.constructions, owners, _sprite_sheet()))
+        return self._tops_kept[1]
 
     @property
     def _spots(self) -> BuildingSpots:
@@ -777,14 +790,7 @@ class MapView:
         draw_found(
             draw_list, marks, self.tile_map.grid, self.search, center, top_left, bottom_right
         )
-        draw_owned_flags(
-            draw_list,
-            marks,
-            self.tile_map.grid,
-            self.growth.owners,
-            center,
-            (top_left, bottom_right),
-        )
+        draw_owned_markers(draw_list, marks, self._owned_tops(), center, (top_left, bottom_right))
         draw_station_names(draw_list, marks, self.tile_map.grid, self.railway, center)
         draw_compass(draw_list, self.camera, (bottom_right[0] - 36, top_left[1] + 36))
         self._draw_status(draw_list, top_left, bottom_right)

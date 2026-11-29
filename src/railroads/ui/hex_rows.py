@@ -318,7 +318,7 @@ def _flag_note(growth: Growth, rows: list[BuildingRow]) -> list[str]:
     ]
     if not owned:
         return []
-    return [f"{growth.owners.company} flies its flag here: you own {', '.join(owned)}."]
+    return [f"A gold dollar marks what {growth.owners.company} owns here: {', '.join(owned)}."]
 
 
 def mood_text(row: BuildingRow) -> str:

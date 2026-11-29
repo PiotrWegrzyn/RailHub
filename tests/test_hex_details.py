@@ -205,7 +205,7 @@ def test_a_bakery_must_get_wheat_and_shows_refined_sugar_as_a_bonus() -> None:
     assert [flow.good for flow in bakery.bonus_got] == [Need.REFINED_SUGAR]
 
 
-def test_details_say_the_company_flies_its_flag_over_a_building_the_player_owns() -> None:
+def test_details_say_a_gold_dollar_marks_a_building_the_player_owns() -> None:
     constructions = Constructions(make_map())
     constructions.build(Building((5, 4), BuildingKind.FARM))
     growth = Growth(constructions, GrowthRule(trades=True, ladders=()))
@@ -213,7 +213,7 @@ def test_details_say_the_company_flies_its_flag_over_a_building_the_player_owns(
 
     others = describe(growth, (5, 4)).others
 
-    assert others == ["The Trains Corp flies its flag here: you own 300 shares of the farms."]
+    assert others == ["A gold dollar marks what The Trains Corp owns here: 300 shares of the farms."]
 
 
 def farms_row(**fields: object) -> BuildingRow:
