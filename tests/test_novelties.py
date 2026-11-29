@@ -224,3 +224,12 @@ def test_the_odds_say_why_a_town_novelty_cannot_come_up_yet() -> None:
     assert "biggest town has 6" in odds[BuildingKind.FILM_STUDIO].why_none
     assert odds[BuildingKind.OLYMPIC_STADIUM].chance == 0.05
     assert odds[BuildingKind.RAILWAY_WORKS].why_none is None
+
+
+@pytest.mark.parametrize(("year", "games"), [(1850, 1896), (1913, 1920), (1939, 1948)])
+def test_the_odds_name_the_next_games_even_years_ahead(year: int, games: int) -> None:
+    novelties = Novelties([], olympic_chance=0.05, railway_works=2)
+
+    odds = {found.kind: found for found in novelties.odds(grown(year))}
+
+    assert f"next in {games}" in odds[BuildingKind.OLYMPIC_STADIUM].when

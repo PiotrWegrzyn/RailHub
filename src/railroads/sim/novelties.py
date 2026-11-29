@@ -12,6 +12,7 @@ few of them, RAILWAY_WORKS_PER_GAME scaled by its land, one a year at most with 
 each by the biggest town no other stands near.
 """
 
+import itertools
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
@@ -306,7 +307,7 @@ class Novelties:
                     why += f", and the biggest town has {biggest}"
                 why += "."
             found.append(NoveltyOdds(novelty.kind, YEARLY_CHANCE, when, why))
-        games = next(y for y in range(year, year + 5) if olympic_year(y))
+        games = next(y for y in itertools.count(year) if olympic_year(y))
         found.append(
             NoveltyOdds(
                 BuildingKind.OLYMPIC_STADIUM,
