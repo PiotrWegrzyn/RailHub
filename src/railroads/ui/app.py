@@ -53,7 +53,7 @@ from railroads.ui.theme import BRASS, apply_theme, color_u32
 from railroads.ui.tiles_window import TilesWindow
 from railroads.ui.top_bar import draw_pause_banner, draw_top_bar
 from railroads.ui.tutorial_panel import draw_tutorial
-from railroads.ui.waiting_screen import Label, Shatter, tip_for, waiting_line
+from railroads.ui.waiting_screen import Label, Shatter, tip_shown, tips_for, waiting_line
 from railroads.ui.web_setup import go_back_to_landing, page_setup
 from railroads.ui.workers import FRAME_SECONDS, FrameWorker, submit_steps, worker
 
@@ -87,6 +87,13 @@ MOST_SECONDS_A_FRAME = 0.25
 # In the browser, how long the main menu's settings stay as they are before the page's setup
 # worker starts growing the game they would start, so typing a seed doesn't start one a digit.
 AHEAD_AFTER_S = 1.0
+# How much of the waiting bar each part of setting up a game fills, by about how long each takes
+# in the browser: growing the towns' history up to GROWN, taking up the game grown up to TAKEN_UP
+# and preparing its map to be drawn the rest, each step of that a PREPARE_STEP of what is left,
+# as how many steps there are isn't known beforehand.
+GROWN = 0.85
+TAKEN_UP = 0.9
+PREPARE_STEP = 0.1
 LIVELY = Lively()
 
 
@@ -462,7 +469,7 @@ class Shell:
         self._pictured = False
         self._began = 0.0
         self._labels: list[Label] = []
-        self._tip = ""
+        self._tips: list[str] = []
         self._shatter: Shatter | None = None
         # The pictures of a new map's history, kept until the screen has broken up, and the size
         # in points of the window they are drawn for.
@@ -484,7 +491,26 @@ class Shell:
         self._progress = progress
 
     def advance(self, done: float) -> None:
-        self._done = done
+        """Hears the share of the towns' history grown."""
+        self._fill(GROWN * done)
+
+    def _take_up(self, done: float) -> None:
+        """Hears the share taken up of a game the page's setup worker grew, a frame's share of
+        time at a time now that it has come."""
+        self._frame_seconds = FRAME_SECONDS
+        self._fill(GROWN + (TAKEN_UP - GROWN) * done)
+
+    def _fill(self, done: float) -> None:
+        """Fills the waiting bar this far, never back."""
+        self._done = max(done, self._done or 0.0)
+
+    def _preparing(self, steps: Steps[None]) -> Steps[None]:
+        """Steps preparing a game's map, the waiting bar filled a PREPARE_STEP of what is left of
+        it after each, where it shows."""
+        for _ in steps:
+            if self._done is not None:
+                self._fill(self._done + (1.0 - self._done) * PREPARE_STEP)
+            yield
 
     def start(self, settings: Settings) -> None:
         self._begin(
@@ -507,7 +533,7 @@ class Shell:
             # The frames only look for word from the worker and take up what it grew, a step each.
             self._frame_seconds = 0.0
             saved = yield from setup.grow(
-                settings, self.report, self.advance, see, size, over_ground
+                settings, self.report, self.advance, see, size, over_ground, self._take_up
             )
             self._frame_seconds = FRAME_SECONDS
             if saved is not None:
@@ -551,7 +577,7 @@ class Shell:
         self._pictured = pictured
         self._began = time.monotonic()
         self._shatter = None
-        self._tip = tip_for(np.random.default_rng())
+        self._tips = tips_for(np.random.default_rng())
         self._progress = ""
         self._done = None
         self._frame_seconds = FRAME_SECONDS
@@ -567,6 +593,8 @@ class Shell:
 
         def prepared() -> Steps[App]:
             saved = yield from work()
+            if self._done is not None:
+                self._fill(TAKEN_UP)
             yield
             app = App.from_saved(saved, self.saves)
             if new_game_on is not None and pictured:
@@ -582,10 +610,12 @@ class Shell:
                 app.view.camera.zoom_level = zoom
                 app.view.look_at(lot_middle(lots, lot))
             yield
-            yield from app.view.prepare_steps(size, density, chunks)
+            yield from self._preparing(app.view.prepare_steps(size, density, chunks))
             if not chunks:
                 yield
                 app.view.ready_shaders()
+            if self._done is not None:
+                self._fill(1.0)
             return app
 
         setup = page_setup()
@@ -721,10 +751,11 @@ class Shell:
                 Label(corner.x, corner.y, WAITING_WIDTH * self._done, bar_height,
                       imgui.get_color_u32(imgui.Col_.plot_histogram.value)),
             ]  # fmt: skip
-        if self._tip:
+        if self._tips:
+            tip = tip_shown(self._tips, time.monotonic() - self._began)
             self._labels.append(
                 self._text(
-                    f"Tip: {self._tip}",
+                    f"Tip: {tip}",
                     imgui.get_style_color_vec4(imgui.Col_.text_disabled.value),
                 )
             )
