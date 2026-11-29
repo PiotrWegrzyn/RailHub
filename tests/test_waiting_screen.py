@@ -1,16 +1,19 @@
 import numpy as np
 import pytest
 
+from railroads.sim.goods import FREIGHT_SHARE
 from railroads.sim.ownership import LOT, SHARES
 from railroads.sim.trade import SCARCE_WORTH
 from railroads.ui.waiting_screen import (
     HEX_RADIUS,
     JOKE_SECONDS,
+    TIP_SECONDS,
     TIPS,
     WORK,
     WORK_SECONDS,
     Pieces,
-    tip_for,
+    tip_shown,
+    tips_for,
     waiting_line,
 )
 
@@ -63,17 +66,27 @@ def test_the_hexes_hold_still_at_first_and_all_fall_out_of_sight() -> None:
     assert pieces.gone(3.0, 600)
 
 
-def test_there_are_twelve_tips_and_one_of_them_says_hexagons_are_bestagons() -> None:
-    tips = {tip_for(np.random.default_rng(seed)) for seed in range(200)}
+def test_every_tip_shows_once_in_a_wait_before_any_shows_again() -> None:
+    tips = tips_for(np.random.default_rng(1))
 
-    assert len(TIPS) == 12
-    assert tips == set(TIPS)
+    shown = [tip_shown(tips, n * TIP_SECONDS + 0.1) for n in range(len(TIPS) + 1)]
+
+    assert sorted(shown[:-1]) == sorted(TIPS)
+    assert shown[-1] == shown[0]
     assert "Hexagons are bestagons!" in TIPS
 
 
+def test_each_wait_shows_the_tips_in_its_own_order() -> None:
+    orders = {tuple(tips_for(np.random.default_rng(seed))) for seed in range(5)}
+
+    shuffled = len(orders)
+
+    assert shuffled > 1
+
+
 def test_the_tips_give_the_freight_and_share_figures_the_game_uses() -> None:
-    freight = f"up to {SCARCE_WORTH:g} times as much"
-    shares = f"Every {LOT} shares sell you {LOT / SHARES:.0%}"
+    freight = f"Freight earns {FREIGHT_SHARE:.0%} of a good's market price, up to {SCARCE_WORTH:g}"
+    shares = f"Every {LOT} shares put {LOT / SHARES:.0%} of a building's output into your stations"
 
     text = " ".join(TIPS)
 

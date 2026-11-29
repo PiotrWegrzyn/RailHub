@@ -59,6 +59,9 @@ from railroads.ui.pixel.track_art import (
 )
 from railroads.ui.pixel.world import HIDDEN_BEYOND
 
+# Part of a chunk's texture, in its pixels: left, top, width and height.
+type Box = tuple[int, int, int, int]
+
 # How big a page of sprites on the graphics card is each way, and the picture the track is drawn
 # into finely before it is averaged down: several of the biggest sprites fit on a page, and both
 # stay well inside the biggest texture any graphics card takes.
@@ -284,11 +287,13 @@ void main() {
 }
 """
 
-# The chunk made premultiplied by its alpha turned into the texture shown, which is not.
+# The chunk made premultiplied by its alpha turned into the texture shown, which is not: the
+# whole of it, or the part of it from `offset` on.
 FINISH = """out vec4 colour;
 uniform highp sampler2D made;
+uniform ivec2 offset;
 void main() {
-    vec4 pixel = texelFetch(made, ivec2(floor(gl_FragCoord.xy)), 0);
+    vec4 pixel = texelFetch(made, ivec2(floor(gl_FragCoord.xy)) + offset, 0);
     colour = pixel.a > 0.0 ? vec4(clamp(pixel.rgb / pixel.a, 0.0, 1.0), pixel.a) : vec4(0.0);
 }
 """
@@ -539,11 +544,13 @@ class StandShader:
         scenery: Scenery,
         track: npt.NDArray[np.uint8],
         ground: npt.NDArray[np.uint8] | None = None,
-    ) -> ChunkTexture:
+        parts: tuple[Box, ...] = (),
+    ) -> list[ChunkTexture]:
         """A chunk's texture, `scale` pixels to an art pixel: what lies on its ground drawn `k`
         pixels to an art pixel and blown up to `scale`, or `ground` if the CPU drew it, with
         everything in `scenery` standing in the chunk and the track (`track`, as
-        TrackShapes.packed) over it."""
+        TrackShapes.packed) over it. The whole of it, or each of its `parts` (boxes of its
+        pixels: left, top, width and height) a texture of its own."""
         free_textures()
         pages = self.pages(sheet_for(scale))
         span = CHUNK * scale
@@ -561,7 +568,7 @@ class StandShader:
         if len(shapes.triangles):
             self._lay_track(shapes, span, ground_shader.chunk_inputs(chunk))
         self._stand_sprites(laid, span, laid.under, len(laid.sprite))
-        return self._finished(span)
+        return [self._finished(box) for box in parts or ((0, 0, span, span),)]
 
     def pages(self, density: int) -> _Pages:
         """The pages of the sheet drawn at `density`, loading it the first time, and letting go
@@ -657,10 +664,19 @@ class StandShader:
                 add,
             )
 
-    def _finished(self, span: int) -> ChunkTexture:
+    def _finished(self, box: Box) -> ChunkTexture:
+        left, top, width, height = box
         texture = new_texture()
         GL.glTexImage2D(
-            GL.GL_TEXTURE_2D, 0, GL.GL_RGBA8, span, span, 0, GL.GL_RGBA, GL.GL_UNSIGNED_BYTE, None
+            GL.GL_TEXTURE_2D,
+            0,
+            GL.GL_RGBA8,
+            width,
+            height,
+            0,
+            GL.GL_RGBA,
+            GL.GL_UNSIGNED_BYTE,
+            None,
         )
         saved = GL.glGetIntegerv(GL.GL_FRAMEBUFFER_BINDING)
         GL.glBindFramebuffer(GL.GL_FRAMEBUFFER, self._out)
@@ -668,10 +684,10 @@ class StandShader:
             GL.GL_FRAMEBUFFER, GL.GL_COLOR_ATTACHMENT0, GL.GL_TEXTURE_2D, texture, 0
         )
         GL.glBindFramebuffer(GL.GL_FRAMEBUFFER, int(saved))
-        uniforms = {"made": ("1i", (0,))}
+        uniforms = {"made": ("1i", (0,)), "offset": ("2i", (left, top))}
         self._draw(
-            FrameBuffer(self._out, (span, span)),
-            (0, 0, span, span),
+            FrameBuffer(self._out, (width, height)),
+            (0, 0, width, height),
             self._programs.finish,
             uniforms,
             (self._made.texture,),

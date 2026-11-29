@@ -434,7 +434,7 @@ def test_the_waiting_screen_shows_how_far_a_new_game_has_grown(
     shell_frame(shell)
 
     assert shell.app is None
-    assert shell._done == 0.4
+    assert shell._done == pytest.approx(0.4 * app_module.GROWN)
 
 
 def grown_on_the_frames(
@@ -479,12 +479,16 @@ def test_without_threads_a_new_game_grown_by_the_page_worker_fills_the_waiting_b
 
     shell_frame(shell)
     share = shell._done
+    filled = [share]
     frames = 1
     while shell.app is None and frames < 20:
         shell_frame(shell)
+        filled.append(shell._done)
         frames += 1
 
-    assert share == 0.5
+    assert app_module.GROWN <= share < 1.0
+    assert filled == sorted(filled)
+    assert filled[-2] < 1.0 == filled[-1]
     assert shell.app is not None
     assert shell.app.game.finances.cash == grown.game.finances.cash
 

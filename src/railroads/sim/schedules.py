@@ -17,6 +17,7 @@ top speed (Railway.way_months), so a train is never anywhere sooner than it coul
 
 import heapq
 import math
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
@@ -36,6 +37,8 @@ MOST_CARS = max(engine.cars for engine in ENGINES.values())
 # How many times a refuelling plan is made again with legs that much shorter, when the platform a
 # train pulls into makes one of them longer than the plan reckoned with.
 TRIES = 3
+# What track an engine runs on, by whether it is electric and whether it is a maglev, in words.
+TRACK_KINDS = {(False, False): "", (True, False): "electrified ", (False, True): "maglev "}
 
 
 @dataclass
@@ -100,6 +103,9 @@ class Schedules:
 
     def trains(self, schedule: Schedule) -> list[Train]:
         return [train for train in self._railway.trains if train.schedule == schedule.name]
+
+    def _engines(self, schedule: Schedule) -> set[str]:
+        return {train.engine for train in self.trains(schedule)}
 
     def title(self, schedule: Schedule) -> str:
         """What the player sees a schedule called: the name they gave it, or the first and last
@@ -280,7 +286,7 @@ class Schedules:
         schedule.tank = 0.0
         schedule.problem = ""
         if len(own) < 2 or not tanks:
-            schedule.problem = self._missing_track(own)
+            schedule.problem = self._missing_track(own, self._engines(schedule))
             return
         first_failure = ""
         for tank, engine in tanks:
@@ -337,7 +343,7 @@ class Schedules:
         if schedule.manual:
             return self._manual_problem(schedule, [(tank, engine)] if tank else [])
         if not tank or (schedule.tank and tank >= schedule.tank):
-            return self._missing_track(schedule.stops)
+            return self._missing_track(schedule.stops, [engine])
         return self._plan_for(schedule.own_stops(), tank, engine)[1]
 
     def biggest_engine(self, schedule: Schedule) -> str:
@@ -373,7 +379,7 @@ class Schedules:
 
     def _manual_problem(self, schedule: Schedule, tanks: list[tuple[float, str]]) -> str:
         if not tanks or len(schedule.stops) < 2:
-            return self._missing_track(schedule.stops)
+            return self._missing_track(schedule.stops, self._engines(schedule))
         tank, engine = tanks[0]
         stops = schedule.stops
         for index, leg in enumerate(self._railway.leg_lengths(stops, engine)):
@@ -388,14 +394,31 @@ class Schedules:
                 )
         return ""
 
-    def _missing_track(self, stops: list[Stop]) -> str:
+    def _missing_track(self, stops: list[Stop], engines: Iterable[str] = ()) -> str:
+        """The first leg between its stops that no track joins: none the given engines run on,
+        or with no engines given, neither rails nor a maglev guideway."""
         railway = self._railway
+        powers = sorted({(ENGINES[name].electric, ENGINES[name].maglev) for name in engines})
         for index, stop in enumerate(stops if len(stops) > 1 else []):
             there = stops[(index + 1) % len(stops)].cell
             if self._same_station(stop.cell, there):
                 continue
-            if railway.network.route_length(stop.cell, there) is None:
-                return f"No track from {railway.name_of(stop.cell)} to {railway.name_of(there)}"
+            joined = [
+                railway.network.route_length(stop.cell, there, electric, maglev) is not None
+                for electric, maglev in powers or [(False, False), (False, True)]
+            ]
+            if not (all(joined) if powers else any(joined)):
+                kind = next(
+                    (
+                        TRACK_KINDS[power]
+                        for power, ok in zip(powers, joined, strict=True)
+                        if not ok
+                    ),
+                    "",
+                )
+                return (
+                    f"No {kind}track from {railway.name_of(stop.cell)} to {railway.name_of(there)}"
+                )
         return ""
 
     def _planned_key(self, schedule: Schedule) -> tuple:

@@ -124,8 +124,9 @@ HINTS = {
         f"{dollars(TUNNEL_PRICE)} a tunnel; "
         f"double track {TRACK_WIDTH_FACTORS[TrackWidth.DOUBLE]:g} times as much, quadruple "
         f"{TRACK_WIDTH_FACTORS[TrackWidth.QUADRUPLE]:g} times, and wires "
-        f"{ELECTRIC_TRACK_FACTOR - 1:g} times a single track's price again for each track. Laying it "
-        "along your track widens or electrifies that. Buildings in the way move aside, from "
+        f"{ELECTRIC_TRACK_FACTOR - 1:g} times a single track's price again for each track, a "
+        f"maglev guideway {dollars(MAGLEV_TRACK_PRICE)} a cell more. Laying it along your track "
+        "widens or electrifies that, or makes it a guideway. Buildings in the way move aside, from "
         f"{dollars(DEMOLITION_PER_POINT[Points.POPULATION])} a house or field, and {share_of(ANGER_SURCHARGE)} that "
         "again for each point of anger people feel at your company, your own buildings "
         "excepted. Right click cancels."
@@ -229,7 +230,8 @@ def bridge_tip(bridge: Bridge) -> str:
 MAGLEV_TIP = (
     f"A concrete guideway for maglev engines, which run on nothing else, and nothing else runs "
     f"on it: {dollars(MAGLEV_TRACK_PRICE)} a cell more, {dollars(MAGLEV_TRACK_UPKEEP)} a month "
-    f"more ({TRACK_WIDTH_FACTORS[TrackWidth.DOUBLE]:g} times that on double track). Laid over "
+    f"more ({TRACK_WIDTH_UPKEEP_FACTORS[TrackWidth.DOUBLE]:g} times that on double track, "
+    f"{TRACK_WIDTH_UPKEEP_FACTORS[TrackWidth.QUADRUPLE]:g} on quadruple). Laid over "
     "your track it takes "
     "the place of the rails."
 )

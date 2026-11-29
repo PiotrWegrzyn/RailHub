@@ -4,6 +4,10 @@ docs/balance.xlsx, read straight from the game's rules, to look over and to try 
 - Buildings: every ladder, from its base chance and land weights to its needs, caps, merges and
   the year it opens, with what draws and keeps it away, the points it gives and what one makes
   and wants a month;
+- Economy: every kind of building's rarity and its weight in the balance against its rarity's
+  target (docs/principles.md), what it makes and must have and the bonus goods it takes a month,
+  its recipe, and what all of that is worth;
+- Goods: every good's price, freight, tile, the needs it meets, its car and stage in the chain;
 - Growth rules: the numbers every ladder shares, what draws each kind of points, and forests;
 - Tiles: every tile's goods, base levels and steps;
 - Supply, Demand and Prices: every tile's level and factor year by year, as the world grows by
@@ -18,7 +22,9 @@ changing it in the code it names.
 from collections.abc import Iterable, Mapping
 from dataclasses import fields
 from enum import Enum
+from functools import cache
 from itertools import pairwise
+from math import log2
 from pathlib import Path
 
 from openpyxl import Workbook
@@ -26,11 +32,27 @@ from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
 from railroads.sim import breeding, forests, growth, ladders, tiles
-from railroads.sim.breeding import breeding_of
+from railroads.sim.breeding import VENUES, breeding_of
 from railroads.sim.clock import END_YEAR
-from railroads.sim.goods import MAKES, NEEDS
+from railroads.sim.constructions import BuildingKind
+from railroads.sim.goods import (
+    FITS,
+    HOMES,
+    MAKES,
+    NEEDS,
+    RECIPES,
+    Good,
+    Need,
+    Recipe,
+    freight_of,
+    price_of,
+)
 from railroads.sim.ladder_types import Ladder
+from railroads.sim.ports import Tier
+from railroads.sim.rarity import RARITY
 from railroads.sim.surroundings import Land
+from railroads.sim.trains import BASE_GENERATION, GOOD_KG, car_size
+from railroads.sim.yearly import bonus_of, boosts_of, needs_of
 
 OUT = Path(__file__).resolve().parents[1] / "docs" / "balance.xlsx"
 HEADER = PatternFill("solid", fgColor="3B2F22")
@@ -81,6 +103,7 @@ def ladder_row(ladder: Ladder) -> list[object]:
     joins = "" if ladder.joins is None else f"{ladder.joins.needed} -> {ladder.joins.into.value}"
     return [
         first.value,
+        name(RARITY.get(first, "")),
         ", ".join(kind.value for kind in ladder.kinds[1:]),
         name(points),
         value,
@@ -113,6 +136,7 @@ def ladder_points(kind: object) -> tuple[object, int]:
 
 BUILDING_COLUMNS = [
     ("kind", "The ladder's first kind: what a turn puts up."),
+    ("rarity", "How many of it stand on a typical map (railroads.sim.rarity)."),
     ("higher kinds", "What it climbs to by merging or rising."),
     ("points", "The kind of points its buildings give."),
     ("points each", "How many of them one gives."),
@@ -136,6 +160,199 @@ BUILDING_COLUMNS = [
     ("makes a month", "What one makes a month."),
     ("wants a month", "What one wants a month."),
     *((f"land: {rule}", "Land weight (railroads.sim.surroundings.Land).") for rule in LAND_RULES),
+]
+
+
+# The year the Economy sheet lists needs in, when nearly every good is open, and the year the
+# weighing counts them in, as docs/principles.md does.
+NEEDS_YEAR = 2000
+WEIGHED_IN = 1850
+# The weight in doublings each rarity aims at.
+TARGETS = {Tier.COMMON: 1, Tier.RARE: 2, Tier.EPIC: 3, Tier.LEGENDARY: 4}
+# Who the goods meeting a need on their own are for: homes, venues and the buildings people use.
+PEOPLE = {
+    *HOMES,
+    *VENUES,
+    BuildingKind.HOTEL,
+    BuildingKind.MANOR,
+    BuildingKind.CHURCH,
+    BuildingKind.DEPARTMENT_STORE,
+    BuildingKind.HOSPITAL,
+    BuildingKind.THEATRE,
+    BuildingKind.SKYSCRAPER,
+}
+NEEDED = {good for kind in PEOPLE for need in NEEDS.get(kind, {}) for good in FITS.get(need, ())}
+RAW = {good for kind, goods in MAKES.items() if kind not in RECIPES for good in goods}
+
+
+def cheapest(need: Need) -> Good | None:
+    """The cheapest good that meets a need: what its worth is counted at."""
+    return min(FITS[need], key=price_of) if FITS.get(need) else None
+
+
+def worth(amounts: Mapping[Need, float]) -> float:
+    return sum(
+        amount * price_of(good) for need, amount in amounts.items() if (good := cheapest(need))
+    )
+
+
+@cache
+def stage(good: Good, depth: int = 0) -> int:
+    """How many works stand between the land and a good, by its shortest chain."""
+    makers = [r for r in RECIPES.values() if good == r.makes or good in r.also]
+    if good in RAW or depth > 8 or not makers:
+        return 0
+    return min(
+        1
+        + max(
+            (min(stage(g, depth + 1) for g in FITS[n]) for n in r.per_unit if FITS.get(n)),
+            default=0,
+        )
+        for r in makers
+    )
+
+
+def kinds_penalty(kinds: int) -> float:
+    return -0.5 * log2(kinds) if kinds > 1 else 0.0
+
+
+def weight(kind: BuildingKind) -> float | None:
+    """A building's weight in doublings, by the rules of docs/principles.md."""
+    recipe = RECIPES.get(kind)
+    if recipe is not None:
+        return works_weight(recipe)
+    made = MAKES.get(kind, {})
+    taken = [(good, a) for n, a in needs_of(kind, WEIGHED_IN).items() if (good := cheapest(n))]
+    given = sum(a * price_of(g) for g, a in made.items())
+    took = sum(a * price_of(g) for g, a in taken)
+    if made:
+        car = given / sum(a / car_size(g) for g, a in made.items())
+    elif taken:
+        car = took / sum(a / max(car_size(g), 1) for g, a in taken)
+    else:
+        return None
+    if given + took <= 0:
+        return None
+    return 1 + 0.5 * log2((given + took) / 400) + 0.5 * log2(car / 3000) + kinds_penalty(len(taken))
+
+
+def works_weight(recipe: Recipe) -> float:
+    inputs = [(q, good) for n, q in recipe.per_unit.items() if (good := cheapest(n))]
+    unit_in = sum(q * price_of(g) for q, g in inputs)
+    more = 1 / sum(q for q, _ in inputs)
+    dearer = price_of(recipe.makes) / unit_in
+    fewer_cars = sum(q / car_size(g, 7) for q, g in inputs) * car_size(recipe.makes, 7)
+    trade = recipe.most * (unit_in + price_of(recipe.makes))
+    top = max((min(stage(g) for g in FITS[n]) for n in recipe.per_unit if FITS.get(n)), default=0)
+    kinds = len(inputs) + len([n for n in recipe.boosts if cheapest(n)])
+    return (
+        (0.75 * log2(more) if recipe.makes in NEEDED else 0)
+        + log2(dearer)
+        + 0.5 * log2(fewer_cars)
+        + 0.25 * log2(trade / 1000)
+        + kinds_penalty(kinds)
+        - 0.5 * top
+    )
+
+
+def amounts(values: Mapping[object, float]) -> str:
+    return "; ".join(f"{name(key)}: {value:.3g}" for key, value in values.items())
+
+
+def recipe_text(recipe: Recipe) -> str:
+    text = f"{recipe.most:.3g} {recipe.makes.value} from " + amounts(recipe.per_unit) + " each"
+    if recipe.boosts:
+        text += f"; up to {recipe.boost_most:.0%} more with " + amounts(recipe.boosts)
+    if recipe.also:
+        text += "; leaves " + amounts(recipe.also)
+    return text
+
+
+def economy_row(kind: BuildingKind) -> list[object]:
+    rarity = RARITY.get(kind)
+    target = TARGETS.get(rarity) if rarity is not None else None
+    weighed = weight(kind)
+    recipe = RECIPES.get(kind)
+    other = {} if recipe is None or recipe.other is None else recipe.other.per_unit
+    bonus = {**bonus_of(kind, NEEDS_YEAR), **boosts_of(kind, NEEDS_YEAR)}
+    needs = needs_of(kind, NEEDS_YEAR)
+    must = {n: a for n, a in needs.items() if n not in bonus and n not in other}
+    made = dict(MAKES.get(kind, {}))
+    if recipe is not None and recipe.other is not None:
+        made.pop(recipe.other.makes, None)
+    given = sum(amount * price_of(good) for good, amount in made.items())
+    took = worth({n: a for n, a in needs_of(kind, WEIGHED_IN).items() if n not in other})
+    return [
+        kind.value,
+        name(rarity) if rarity is not None else "",
+        target,
+        None if weighed is None else round(weighed, 2),
+        None if weighed is None or target is None else round(weighed - target, 2),
+        amounts(made),
+        round(given),
+        amounts(must),
+        amounts({need: amount for need, amount in needs.items() if need in bonus}),
+        round(worth(must)),
+        round(worth(bonus)),
+        round(given + took),
+        "" if recipe is None else recipe_text(recipe),
+        "" if recipe is None or recipe.other is None else recipe_text(recipe.other),
+    ]
+
+
+ECONOMY_COLUMNS = [
+    ("kind", ""),
+    ("rarity", "How many of it stand on a typical map (railroads.sim.rarity)."),
+    ("target", "The weight its rarity aims at, in doublings: common 1 to legendary 4."),
+    ("weight", "Its weight in doublings by docs/principles.md, its needs counted in 1850."),
+    ("off target", "Weight less target: more than 0.75 either way is put right."),
+    ("makes a month", "What one makes a month at full output."),
+    ("made $ a month", "What that is worth at market prices (5x PRICES)."),
+    ("must have a month", f"What one must be brought a month, in {NEEDS_YEAR}."),
+    ("bonus a month", f"What it takes only as a bonus or a boost a month, in {NEEDS_YEAR}."),
+    ("must have $", "Worth of what it must have, each need at its cheapest good."),
+    ("bonus $", "Worth of its bonus goods, each need at its cheapest good."),
+    (
+        "trade $ a month",
+        "All it takes (needs of 1850) and gives a month: what the railway earns on.",
+    ),
+    ("recipe", "A works' recipe: the most it makes, from what each unit takes, and its boosts."),
+    ("other recipe", "A second recipe sharing the works' month, made first."),
+]
+
+
+def goods_row(good: Good) -> list[object]:
+    tile = next((t.value for t, goods in tiles.TILE_GOODS.items() if good in goods), "")
+    car = car_size(good, BASE_GENERATION)
+    return [
+        good.value,
+        round(price_of(good), 2),
+        round(freight_of(good), 2),
+        tile,
+        ", ".join(
+            need.value for need, fits in FITS.items() if good in fits and need.value != good.value
+        ),
+        "yes" if good in NEEDED else "",
+        stage(good),
+        car,
+        GOOD_KG.get(good, ""),
+        round(car * price_of(good)),
+        ", ".join(kind.value for kind, made in MAKES.items() if good in made),
+    ]
+
+
+GOODS_COLUMNS = [
+    ("good", ""),
+    ("price $", "Market price: MARKET_TIMES (5) x PRICES."),
+    ("freight $", "What carrying a unit earns before scarcity: a fifth of its price."),
+    ("tile", "The supply and demand tile it belongs to."),
+    ("meets", "The categories of need it meets besides its own."),
+    ("needed by people", "Meets on its own a need of homes, venues or buildings people use."),
+    ("stage", "Works between the land and it by its shortest chain."),
+    ("car holds", f"Units in a car of generation {BASE_GENERATION}."),
+    ("kg a unit", ""),
+    ("full car $", "What a full car of it is worth."),
+    ("made by", ""),
 ]
 
 
@@ -239,6 +456,12 @@ def main() -> None:
     sheet = book.active
     sheet.title = "Buildings"
     write_table(sheet, BUILDING_COLUMNS, (ladder_row(ladder) for ladder in ladders.LADDERS))
+    write_table(
+        book.create_sheet("Economy"),
+        ECONOMY_COLUMNS,
+        (economy_row(kind) for kind in BuildingKind if kind in MAKES or kind in NEEDS),
+    )
+    write_table(book.create_sheet("Goods"), GOODS_COLUMNS, (goods_row(good) for good in Good))
     write_table(
         book.create_sheet("Growth rules"),
         [("name", ""), ("value", ""), ("file", "Under src/railroads/sim."), ("what", "")],
