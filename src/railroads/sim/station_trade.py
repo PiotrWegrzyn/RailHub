@@ -484,6 +484,8 @@ class StationTrade:
             if kind in RECIPES:
                 made.add(RECIPES[kind].makes)
                 made |= set(RECIPES[kind].also)
+                if RECIPES[kind].other is not None:
+                    made.add(RECIPES[kind].other.makes)
         for good, amount in self.travellers_in(self.inner_ring(station)).items():
             if amount > 0:
                 made.add(good)

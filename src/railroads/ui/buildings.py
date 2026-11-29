@@ -81,6 +81,7 @@ DOTS: dict[BuildingKind, tuple[RGB, float]] = {
     BuildingKind.FASHION_HOUSE: ((218, 160, 190), 0.16),
     BuildingKind.TRAPPER: ((120, 86, 56), 0.12),
     BuildingKind.MINK_FARM: ((96, 72, 56), 0.12),
+    BuildingKind.SILK_FARM: ((120, 150, 90), 0.12),
     BuildingKind.COCOA_PLANTATION: ((110, 66, 40), 0.12),
     BuildingKind.PERFUMERY: ((196, 150, 214), 0.14),
     BuildingKind.CHOCOLATE_FACTORY: ((100, 60, 36), 0.14),

@@ -872,6 +872,20 @@ def test_refined_sugar_and_cocoa_let_a_bakery_bake_half_as_much_bread_again(
     assert trade.gathered[STATION][Good.BREAD] == pytest.approx(bread)
 
 
+@pytest.mark.parametrize(("silk", "luxuries", "clothes"), [(0.0, 0.0, 25.0), (4.5, 3.0, 12.5)])
+def test_a_textile_mill_weaves_silk_first_and_clothes_in_the_rest_of_its_month(
+    silk: float, luxuries: float, clothes: float
+) -> None:
+    tile_map = make_map()
+    economy = Economy(tile_map)
+    placed = counts(tile_map, ((8, 8), BuildingKind.TEXTILE_MILL, 1))
+
+    trade = economy.trade(placed, holding(100.0, COTTON=100.0, SILK=silk))
+
+    made = trade.gathered[STATION]
+    assert (made.get(Good.LUXURIES, 0.0), made[Good.CLOTHES]) == pytest.approx((luxuries, clothes))
+
+
 def test_a_house_fed_only_this_month_counts_as_a_third_satisfied_over_the_last_quarter() -> None:
     tile_map = make_map()
     economy = Economy(tile_map)

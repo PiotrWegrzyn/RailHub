@@ -46,6 +46,7 @@ _RARITY: dict[B, Tier] = {
     B.FASHION_HOUSE: L,
     B.TRAPPER: C,
     B.MINK_FARM: C,
+    B.SILK_FARM: C,
     B.COCOA_PLANTATION: C,
     B.PERFUMERY: R,
     B.CHOCOLATE_FACTORY: C,

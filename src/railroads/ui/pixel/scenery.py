@@ -140,6 +140,7 @@ BUILDING_SPRITES = {
     BuildingKind.FASHION_HOUSE: "fashion_house",
     BuildingKind.TRAPPER: "trapper",
     BuildingKind.MINK_FARM: "mink_farm",
+    BuildingKind.SILK_FARM: "silk_farm",
     BuildingKind.COCOA_PLANTATION: "cocoa_plantation",
     BuildingKind.PERFUMERY: "perfumery",
     BuildingKind.CHOCOLATE_FACTORY: "chocolate_factory",

@@ -81,9 +81,9 @@ def test_a_big_works_makes_more_than_the_works_merged_into_it_and_needs_inputs_t
     assert big_mill.most == pytest.approx(mill.most * MERGING * MERGE_BONUS)
     assert mega_bakery.most == pytest.approx(bakery.most * (FOOD_MERGING * MERGE_BONUS) ** 2)
     assert big_mill.per_unit == mill.per_unit
-    assert sum(NEEDS[BuildingKind.BIG_TEXTILE_MILL].values()) == pytest.approx(
-        big_mill.most * sum(mill.per_unit.values())
-    )
+    assert {need: NEEDS[BuildingKind.BIG_TEXTILE_MILL][need] for need in mill.per_unit} == {
+        need: pytest.approx(big_mill.most * amount) for need, amount in mill.per_unit.items()
+    }
 
 
 def test_a_mega_works_gives_the_points_of_all_the_works_merged_into_it() -> None:

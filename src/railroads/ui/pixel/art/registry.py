@@ -247,6 +247,7 @@ SPRITES: dict[str, Callable[[], Sprite]] = {
     "fashion_house": lambda: works((222, 172, 196), (156, 112, 134), (250, 232, 242), 1),
     "trapper": logging_camp,
     "mink_farm": chicken_farm,
+    "silk_farm": orchard,
     "cocoa_plantation": bananas,
     "perfumery": lambda: works((206, 168, 222), (146, 110, 162), (246, 232, 250), 1),
     "chocolate_factory": lambda: works((116, 72, 44), (76, 46, 28), (226, 196, 160), 1),

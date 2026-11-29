@@ -88,6 +88,7 @@ class BuildingKind(Keyed):
     FASHION_HOUSE = "fashion house"
     TRAPPER = "trapper"
     MINK_FARM = "mink farm"
+    SILK_FARM = "silk farm"
     COCOA_PLANTATION = "cocoa plantation"
     PERFUMERY = "perfumery"
     CHOCOLATE_FACTORY = "chocolate factory"
@@ -364,6 +365,7 @@ BUILDING_RULES: dict[BuildingKind, BuildingRules] = {
             BuildingKind.FLAX_FIELD,
             BuildingKind.HOP_GARDEN,
             BuildingKind.MINK_FARM,
+            BuildingKind.SILK_FARM,
             BuildingKind.COCOA_PLANTATION,
         )
     },

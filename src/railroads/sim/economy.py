@@ -352,7 +352,7 @@ class MonthOfTrade:
                     )
         # Per kind of processor, what it makes from its inputs alone, and the share it has of each
         # of its boosts.
-        self.uses: dict[BuildingKind, dict[Need, FloatArray]] = {}
+        self.uses: dict[tuple[BuildingKind, Good], dict[Need, FloatArray]] = {}
         self.received: dict[tuple[BuildingKind, Need], FloatArray] = {}
         # What each station holds of each good, brought and gathered before, and the room it has
         # left for it: a row per good (GOOD_AT) and a column per station, in order.
@@ -834,8 +834,9 @@ class MonthOfTrade:
         """Offers what a kind of processor could make from its stockpile: what its inputs allow,
         the inputs standing in for others first as they make the most, within the room its
         boosts that let it take in more give it (takes_more), and up to the recipe's boost_most
-        more by the share it has of its other boosts; and what that leaves over (also). Keeps
-        how much of each input all of that takes. Its supply tile lets it make more from the same
+        more by the share it has of its other boosts; and what that leaves over (also). Its other
+        recipe, if it has one, goes first and takes its share of the month. Keeps how much of each
+        input each thing it makes takes. Its supply tile lets it make more from the same
         inputs, and the demand tiles of its inputs make it take more of them for as much
         (railroads.sim.tiles)."""
         if kind not in self.count:
@@ -865,6 +866,24 @@ class MonthOfTrade:
         room = base * (
             1.0 + sum((recipe.takes_more[need] * share for need, share in roomy.items()), 0.0)
         )
+        other = recipe.other
+        if other is not None:
+            other_made = tiles.of_year(year).make_factor(other.makes)
+            other_inputs = {
+                need: per_unit * rise_of(kind, need, year) / other_made
+                for need, per_unit in other.inputs(year).items()
+            }
+            other_most = self.count[kind] * other.most * other_made
+            other_can = other_most.copy()
+            for need, per_unit in other_inputs.items():
+                other_can = np.minimum(other_can, self.stock[(kind, need)] / per_unit)
+            self.uses[(kind, other.makes)] = {
+                need: other_can * per_unit for need, per_unit in other_inputs.items()
+            }
+            self._offer(kind, other.makes, other_can)
+            left_of_month = 1.0 - divided(other_can, other_most)
+            base = base * left_of_month
+            room = room * left_of_month
         extra = room - base
         left = {need: self.stock[(kind, need)].copy() for need in inputs}
         uses = {need: self.zero.copy() for need in recipe.takes(year)}
@@ -904,12 +923,16 @@ class MonthOfTrade:
             for need, share in shares.items():
                 uses[need] = can * share * per_boost[need]
             can = can * (1.0 + recipe.boost_most * sum(shares.values()) / len(shares))
-        self.uses[kind] = uses
+        self.uses[(kind, recipe.makes)] = uses
         for good, made in ((recipe.makes, can), *((g, can * a) for g, a in recipe.also.items())):
-            self.offers[(kind, good)] = made
-            self.offered[good] += made
-            if kind in self.owned:
-                self.owned_made[(kind, good)] = made * self._owned_part(kind)
+            self._offer(kind, good, made)
+
+    def _offer(self, kind: BuildingKind, good: Good, made: FloatArray) -> None:
+        """Puts what a kind of processor made of a good on offer."""
+        self.offers[(kind, good)] = made
+        self.offered[good] += made
+        if kind in self.owned:
+            self.owned_made[(kind, good)] = made * self._owned_part(kind)
 
     def _went(self, good: Good) -> FloatArray:
         """The share of all of a good on offer that went, to buildings or stations, in each
@@ -964,12 +987,15 @@ class MonthOfTrade:
             most = self.count[kind] * self._makes(kind).get(good, 0.0)
             goods_gave[(kind, good)] = (given, most)
             goods_left[(kind, good)] = np.maximum(offer - given, 0.0)
-            gave[kind] += given
-            could_make[kind] += most
             recipe = RECIPES.get(kind)
-            if recipe is not None and good == recipe.makes:
+            if recipe is not None and recipe.other is not None and good == recipe.other.makes:
+                gave[kind] += given * recipe.most / recipe.other.most
+            else:
+                gave[kind] += given
+                could_make[kind] += most
+            if (kind, good) in self.uses:
                 went = ratio(sent, offer)
-                for need, amount in self.uses.get(kind, {}).items():
+                for need, amount in self.uses[(kind, good)].items():
                     key = (kind, need)
                     self.stock[key] = np.maximum(self.stock[key] - went * amount, 0.0)
         yield
