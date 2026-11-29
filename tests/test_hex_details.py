@@ -213,7 +213,9 @@ def test_details_say_a_gold_dollar_marks_a_building_the_player_owns() -> None:
 
     others = describe(growth, (5, 4)).others
 
-    assert others == ["A gold dollar marks what The Trains Corp owns here: 300 shares of the farms."]
+    assert others == [
+        "A gold dollar marks what The Trains Corp owns here: 300 shares of the farms."
+    ]
 
 
 def farms_row(**fields: object) -> BuildingRow:
