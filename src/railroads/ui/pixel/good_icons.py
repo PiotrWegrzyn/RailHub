@@ -826,6 +826,34 @@ def soybeans() -> Sprite:
     return p.sprite()
 
 
+def maize() -> Sprite:
+    """A golden cob of maize in rows of kernels, its green husk peeled back from it."""
+    p = _canvas()
+    husk: RGB = (110, 162, 64)
+    p.polygon([(-2, 7), (-7, 0), (-6, -3), (-1, 3)], husk, shade(husk, 0.6))
+    p.polygon([(1, 7), (7, 1), (6, -2), (1, 3)], shade(husk, 1.12), shade(husk, 0.6))
+    gold: RGB = (240, 196, 52)
+    p.ellipse(-3, -8, 3, 6, gold)
+    for y in range(-6, 5, 2):
+        for x in (-2, 0, 2):
+            p.point(x, y, shade(gold, 1.16) if (x + y) % 4 else shade(gold, 0.78))
+    p.line([(0, 6), (0, 8)], STEM)
+    return p.sprite()
+
+
+def feed() -> Sprite:
+    """A wooden trough heaped with golden grain and a cob of maize."""
+    p = _canvas()
+    grain: RGB = (232, 190, 86)
+    p.ellipse(-7, -3, 7, 3, grain)
+    for x, y in ((-4, -1), (-1, -2), (2, -1), (5, 0), (0, 1)):
+        p.point(x, y, shade(grain, 0.75))
+    p.ellipse(-1, -7, 6, -1, (240, 196, 52))
+    p.polygon([(-8, 0), (8, 0), (6, 6), (-6, 6)], WOOD, shade(WOOD, 0.6))
+    p.line([(-7, 3), (7, 3)], shade(WOOD, 0.75))
+    return p.sprite()
+
+
 def soy_sauce() -> Sprite:
     """A dark bottle of soy sauce with a red cap and a white label."""
     p = _canvas()
@@ -1298,6 +1326,8 @@ ICONS: dict[str, Callable[[], Sprite]] = {
     "vodka": vodka,
     "sake": sake,
     "soybeans": soybeans,
+    "maize": maize,
+    "feed": feed,
     "soy sauce": soy_sauce,
     "tofu": tofu,
     "miso": miso,

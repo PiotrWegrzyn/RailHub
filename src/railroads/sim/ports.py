@@ -86,6 +86,7 @@ TIER_GOODS: Mapping[Tier, tuple[Good, ...]] = MappingProxyType(
             G.FISH,
             G.SAND,
             G.SOYBEANS,
+            G.MAIZE,
             G.TOFU,
             G.BRICKS,
             G.MEAT,

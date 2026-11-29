@@ -344,7 +344,7 @@ def test_a_station_whose_buildings_lack_nothing_wants_nothing() -> None:
 
     summary = summary_of(railway, (6, 20), {})
 
-    assert railway.station_demand((6, 20)).capacity[Need.WHEAT] > 0
+    assert railway.station_demand((6, 20)).capacity[Need.FEED] > 0
     assert summary.wants == []
 
 

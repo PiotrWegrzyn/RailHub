@@ -76,6 +76,7 @@ TILE_GOODS: Mapping[Tile, tuple[Good, ...]] = MappingProxyType(
             G.POTATOES,
             G.RICE,
             G.SOYBEANS,
+            G.MAIZE,
             G.SUGAR,
             G.HOPS,
             G.FLAX,
@@ -275,6 +276,7 @@ _DIESEL = (
     K.POTATO_FARM,
     K.RICE_PADDY,
     K.SOY_FIELD,
+    K.MAIZE_FIELD,
     K.MINE,
     K.IRON_MINE,
     K.COPPER_MINE,
@@ -290,10 +292,8 @@ _DIESEL = (
 UNLOCKS: Mapping[tuple[BuildingKind, Need], tuple[Tile, int]] = MappingProxyType(
     {
         (K.MINE, Need.PLANKS): (T.WOOD, 2),
-        **{
-            (kind, Need.WHEAT): (T.FARMING, 2)
-            for kind in (K.CATTLE_RANCH, K.PIG_FARM, K.CHICKEN_FARM, K.SHEEP_FARM)
-        },
+        **{(kind, Need.FEED): (T.FARMING, 2) for kind in (K.CATTLE_RANCH, K.PIG_FARM)},
+        **{(kind, Need.WHEAT): (T.FARMING, 2) for kind in (K.CHICKEN_FARM, K.SHEEP_FARM)},
         (K.FARM, Need.LIMESTONE): (T.ORE, 3),
         **{
             (kind, Need.BARRELS): (T.WOOD, 4) for kind in (K.BREWERY, K.BIG_BREWERY, K.MEGA_BREWERY)
@@ -352,6 +352,7 @@ _FARMING = (
     K.POTATO_FARM,
     K.RICE_PADDY,
     K.SOY_FIELD,
+    K.MAIZE_FIELD,
     K.SUGAR,
     K.HOP_GARDEN,
     K.FLAX_FIELD,

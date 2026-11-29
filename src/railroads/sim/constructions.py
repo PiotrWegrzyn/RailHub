@@ -100,6 +100,7 @@ class BuildingKind(Keyed):
     POTATO_FARM = "potato farm"
     RICE_PADDY = "rice paddy"
     SOY_FIELD = "soy field"
+    MAIZE_FIELD = "maize field"
     TEA_PLANTATION = "tea plantation"
     SOY_SAUCE_BREWERY = "soy sauce brewery"
     TOFU_MAKER = "tofu maker"
@@ -343,6 +344,7 @@ BUILDING_RULES: dict[BuildingKind, BuildingRules] = {
             BuildingKind.POTATO_FARM,
             BuildingKind.RICE_PADDY,
             BuildingKind.SOY_FIELD,
+            BuildingKind.MAIZE_FIELD,
             BuildingKind.TEA_PLANTATION,
             BuildingKind.CATTLE_RANCH,
             BuildingKind.PIG_FARM,

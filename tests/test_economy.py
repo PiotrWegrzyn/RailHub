@@ -479,13 +479,16 @@ def test_a_brewery_makes_no_beer_from_barrels_without_hops() -> None:
     assert trade.gathered[STATION].get(Good.BEER, 0.0) == 0.0
 
 
-@pytest.mark.parametrize(("wheat", "times"), [(0.0, 1.0), (35.0, 1.5), (70.0, 2.0)])
-def test_wheat_lets_a_cattle_ranch_raise_up_to_twice_the_cattle(wheat: float, times: float) -> None:
+@pytest.mark.parametrize("feed", ["WHEAT", "MAIZE"])
+@pytest.mark.parametrize(("amount", "times"), [(0.0, 1.0), (35.0, 1.5), (70.0, 2.0)])
+def test_wheat_or_maize_lets_a_cattle_ranch_raise_up_to_twice_the_cattle(
+    feed: str, amount: float, times: float
+) -> None:
     tile_map = make_map()
     economy = Economy(tile_map)
     placed = counts(tile_map, ((8, 8), BuildingKind.CATTLE_RANCH, 1))
 
-    trade = economy.trade(placed, holding(100.0, WHEAT=wheat))
+    trade = economy.trade(placed, holding(100.0, **{feed: amount}))
 
     cattle = times * MAKES[BuildingKind.CATTLE_RANCH][Good.CATTLE]
     assert trade.gathered[STATION].get(Good.CATTLE, 0.0) == pytest.approx(cattle)
@@ -550,18 +553,31 @@ def test_a_food_processor_makes_at_most_its_month_of_food_from_its_main_input(
 
 
 @pytest.mark.parametrize(
-    ("kind", "wheat"), [(BuildingKind.CATTLE_RANCH, 70), (BuildingKind.SHEEP_FARM, 60)]
+    ("kind", "need", "wheat"),
+    [(BuildingKind.CATTLE_RANCH, Need.FEED, 70), (BuildingKind.SHEEP_FARM, Need.WHEAT, 60)],
 )
-def test_herds_eat_a_lot_of_wheat(kind: BuildingKind, wheat: int) -> None:
+def test_herds_eat_a_lot_of_wheat(kind: BuildingKind, need: Need, wheat: int) -> None:
     tile_map = make_map()
     economy = Economy(tile_map)
     placed = counts(tile_map, ((8, 9), kind, 1))
 
     trade = economy.trade(placed, holding(WHEAT=200.0))
 
-    eaten, needed = trade.goods_got[(kind, Need.WHEAT)]
+    eaten, needed = trade.goods_got[(kind, need)]
     at = position(trade, economy, (8, 9))
     assert eaten[at] == needed[at] == wheat
+
+
+def test_pig_farms_eat_maize_as_feed() -> None:
+    tile_map = make_map()
+    economy = Economy(tile_map)
+    placed = counts(tile_map, ((8, 9), BuildingKind.PIG_FARM, 1))
+
+    trade = economy.trade(placed, holding(MAIZE=200.0))
+
+    eaten, needed = trade.goods_got[(BuildingKind.PIG_FARM, Need.FEED)]
+    at = position(trade, economy, (8, 9))
+    assert eaten[at] == needed[at] == 40
 
 
 def test_houses_eat_meat_as_food() -> None:
@@ -570,6 +586,17 @@ def test_houses_eat_meat_as_food() -> None:
     placed = counts(tile_map, ((8, 9), BuildingKind.HOUSE, 1))
 
     trade = economy.trade(placed, holding(MEAT=20.0))
+
+    eaten, _ = trade.goods_got[(BuildingKind.HOUSE, Need.FOOD)]
+    assert eaten[position(trade, economy, (8, 9))] == HOUSE_FOOD
+
+
+def test_houses_eat_maize_as_food() -> None:
+    tile_map = make_map()
+    economy = Economy(tile_map)
+    placed = counts(tile_map, ((8, 9), BuildingKind.HOUSE, 1))
+
+    trade = economy.trade(placed, holding(MAIZE=20.0))
 
     eaten, _ = trade.goods_got[(BuildingKind.HOUSE, Need.FOOD)]
     assert eaten[position(trade, economy, (8, 9))] == HOUSE_FOOD

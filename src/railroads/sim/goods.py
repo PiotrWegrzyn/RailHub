@@ -6,8 +6,8 @@ any fruit fills a cannery, wool, cotton or flax a textile mill. Some needs start
 years (NEED_YEARS), a few only for one kind of building (KIND_NEED_YEARS), and some kinds of
 building start to take a need only once its tile's demand reaches a level (railroads.sim.tiles
 UNLOCKS, need_open). Farms, orchards, date
-palms, banana plantations, sugar fields, potato farms and rice paddies grow food (MAKES); mines
-dig coal, logging camps fell logs, pits and quarries dig clay, limestone and sand; ports give and
+palms, banana plantations, sugar fields, potato farms, rice paddies and maize fields grow food
+(MAKES); mines dig coal, logging camps fell logs, pits and quarries dig clay, limestone and sand; ports give and
 take goods of their own (railroads.sim.ports). Homes burn logs as they are, but every other
 building takes only sawn wood.
 
@@ -24,7 +24,7 @@ inputs make what it makes; its only bonus goods are those it builds with (WORKS_
 bricks and cement for factories. A building that makes nothing whose every need is
 a bonus good keeps them all as demands, since getting them is what it is there for. A building
 that makes goods has boosts instead (boosts_of): what it can do without but makes up to BOOST_MOST
-more with, as barrels for a brewery, wheat for animals and planks for mines.
+more with, as barrels for a brewery, wheat or maize for animals and planks for mines.
 """
 
 from collections.abc import Mapping
@@ -86,6 +86,7 @@ class Good(Keyed):
     POTATOES = "potatoes"
     RICE = "rice"
     SOYBEANS = "soybeans"
+    MAIZE = "maize"
     SOY_SAUCE = "soy sauce"
     TOFU = "tofu"
     MISO = "miso"
@@ -130,6 +131,7 @@ class Good(Keyed):
 class Need(Keyed):
     FOOD = "food"
     WHEAT = "wheat"
+    FEED = "feed"
     FRUIT = "fruit"
     FIBRE = "fibre"
     LOGS = "logs"
@@ -219,6 +221,7 @@ class Need(Keyed):
     COTTON = "cotton"
     FLAX = "flax"
     TEA = "tea"
+    MAIZE = "maize"
 
 
 # Needs only ports feel, for goods no other building needs on their own
@@ -239,6 +242,7 @@ PORT_NEEDS = (
     Need.COTTON,
     Need.FLAX,
     Need.TEA,
+    Need.MAIZE,
 )
 
 
@@ -253,6 +257,7 @@ FOODS = (
     Good.BREAD,
     Good.POTATOES,
     Good.RICE,
+    Good.MAIZE,
     Good.TOFU,
     Good.MISO,
     Good.DRIED_FISH,
@@ -317,6 +322,7 @@ FITS: Mapping[Need, tuple[Good, ...]] = MappingProxyType(
         Need.LUXURIES: (Good.LUXURIES, Good.PORCELAIN),
         Need.FIBRE: (Good.WOOL, Good.COTTON, Good.FLAX),
         Need.LIVESTOCK: (Good.CATTLE, Good.SHEEP),
+        Need.FEED: (Good.WHEAT, Good.MAIZE),
         Need.ANIMALS: (Good.CATTLE, Good.PIGS, Good.CHICKENS, Good.SHEEP),
         Need.HEATING: (Good.LOGS, Good.COAL, Good.GAS, Good.FUEL),
         Need.BOILER_FUEL: (Good.COAL, Good.OIL, Good.GAS),
@@ -354,6 +360,7 @@ DIESEL_USERS: Mapping[BuildingKind, tuple[float, int]] = MappingProxyType(
         BuildingKind.POTATO_FARM: (1.2, 0),
         BuildingKind.RICE_PADDY: (1.2, 0),
         BuildingKind.SOY_FIELD: (1.2, 0),
+        BuildingKind.MAIZE_FIELD: (1.2, 0),
         BuildingKind.MINE: (3.0, 0),
         BuildingKind.IRON_MINE: (3.0, 0),
         BuildingKind.COPPER_MINE: (3.0, 0),
@@ -447,6 +454,7 @@ PRICES: Mapping[Good, float] = MappingProxyType(
         Good.POTATOES: 10,
         Good.RICE: 10,
         Good.SOYBEANS: 12,
+        Good.MAIZE: 10,
         Good.SOY_SAUCE: 30,
         Good.TOFU: 12,
         Good.MISO: 15,
@@ -851,6 +859,7 @@ MAKES: Mapping[BuildingKind, Mapping[Good, float]] = MappingProxyType(
         BuildingKind.POTATO_FARM: {Good.POTATOES: 6},
         BuildingKind.RICE_PADDY: {Good.RICE: 6},
         BuildingKind.SOY_FIELD: {Good.SOYBEANS: 6},
+        BuildingKind.MAIZE_FIELD: {Good.MAIZE: 6},
         BuildingKind.TEA_PLANTATION: {Good.TEA: 12},
         BuildingKind.CATTLE_RANCH: {Good.CATTLE: 2, Good.MILK: 12},
         BuildingKind.PIG_FARM: {Good.PIGS: 8},
@@ -1018,8 +1027,8 @@ _NEEDS: Mapping[BuildingKind, Mapping[Need, float]] = MappingProxyType(
         BuildingKind.FILM_STUDIO: {Need.CHEMICALS: 30, Need.CLOTHES: 30, Need.ELECTRONICS: 20},
         BuildingKind.AMUSEMENT_PARK: {Need.FOOD: 120, Need.BEER: 60, Need.FUEL: 30},
         BuildingKind.OLYMPIC_STADIUM: {Need.FOOD: 300, Need.BEER: 120, Need.NEWSPAPERS: 120},
-        BuildingKind.CATTLE_RANCH: {Need.WHEAT: 70},
-        BuildingKind.PIG_FARM: {Need.WHEAT: 40, Need.POTATOES: 20},
+        BuildingKind.CATTLE_RANCH: {Need.FEED: 70},
+        BuildingKind.PIG_FARM: {Need.FEED: 40, Need.POTATOES: 20},
         BuildingKind.CHICKEN_FARM: {Need.WHEAT: 20},
         BuildingKind.SHEEP_FARM: {Need.WHEAT: 60, Need.MACHINERY: 3},
         BuildingKind.TAVERN: {Need.ALCOHOL: 14, Need.FOOD: 12},
@@ -1120,6 +1129,7 @@ _PIPELINE: tuple[Need | BuildingKind, ...] = (
     BuildingKind.FOUNDRY,
     Need.CASTINGS,
     Need.WHEAT,
+    Need.FEED,
     Need.LIVESTOCK,
     Need.HOPS,
     BuildingKind.STEEL_MILL,
@@ -1226,9 +1236,9 @@ PIPELINE: tuple[Need | BuildingKind, ...] = tuple(
 
 
 # Needs buildings can do without but that raise their satisfaction: every special resource
-# (railroads.mapgen.deposits), beer, newspapers, furniture and cola, the wheat animals are fed and the
-# planks mines prop their shafts with. Wool, cotton and fish meet
-# needs that ordinary goods meet too (fibre and food), so those stay demands.
+# (railroads.mapgen.deposits), beer, newspapers, furniture and cola, the wheat or maize animals
+# are fed and the planks mines prop their shafts with. Wool, cotton and fish meet needs that
+# ordinary goods meet too (fibre and food), so those stay demands.
 BONUS_NEEDS = frozenset(
     {
         Need.IRON,
@@ -1248,6 +1258,7 @@ BONUS_NEEDS = frozenset(
         Need.FURNITURE,
         Need.COLA,
         Need.WHEAT,
+        Need.FEED,
         Need.PLANKS,
         Need.LIMESTONE,
     }

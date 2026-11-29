@@ -178,6 +178,7 @@ BUILDING_SPRITES = {
     BuildingKind.POTATO_FARM: "potato_farm",
     BuildingKind.RICE_PADDY: "rice_paddy",
     BuildingKind.SOY_FIELD: "soy_field",
+    BuildingKind.MAIZE_FIELD: "maize_field",
     BuildingKind.TEA_PLANTATION: "tea_plantation",
     BuildingKind.SOY_SAUCE_BREWERY: "soy_sauce_brewery",
     BuildingKind.TOFU_MAKER: "tofu_maker",

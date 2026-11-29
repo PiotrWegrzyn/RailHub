@@ -514,6 +514,7 @@ than dry land unless a row names it:
 | Potato farm | 0.00000042 + (0.00000042 + 0.0000013 per satisfied point) | food, population | fewer than 5 population | from 1600 | barren x0.05, forest x0.02, hills x0.8, none in mountains, mild x0.8, hot x0.05, by river x2, by lake x2, empty flat grass x10 |
 | Rice paddy | 0.00000032 + (0.00000032 + 0.00000095 per satisfied point) | food, population | fewer than 5 population |  | barren x0.05, none on forest, hills x0.8, none in mountains, none in the cold, hot x1.2, away from water x1, by sea x1, by river x4, by lake x4, only within 41° of the equator, empty flat grass x10 |
 | Soy field | 0.00000011 + (0.00000011 + 0.00000032 per satisfied point) | food, population | fewer than 5 population |  | barren x0.05, forest x0.02, hills x0.6, none in mountains, none in the cold, by river x2, by lake x2, only between 95°E to 150°E and 18°N to 50°N, empty flat grass x10 |
+| Maize field | 0.00000014 + (0.00000014 + 0.00000042 per satisfied point) | food, population | fewer than 5 population |  | barren x0.05, forest x0.05, hills x0.6, none in mountains, none in the cold, hot x1.2, by river x2, by lake x2, empty flat grass x10 |
 | Tea plantation | 0.000000063 + (0.000000063 + 0.00000019 per satisfied point) | food, population | fewer than 5 population |  | none on barren, forest x0.2, flat x0.3, hills x1.5, none in mountains, none in the cold, by river x1.5, by lake x1.5, only between 65°E to 150°E and 10°S to 36°N |
 | Cattle ranch | 0.000000026 + (0.000000026 + 0.000000078 per satisfied point) | food, population | fewer than 5 population |  | barren x0.1, forest x0.05, hills x1, none in mountains, empty flat grass x10 |
 | Pig farm | 0.000000014 + (0.000000014 + 0.00000004 per satisfied point) | food, population | fewer than 5 population |  | barren x0.1, forest x0.05, hills x1, none in mountains, hot x0.3, empty flat grass x10 |
@@ -603,12 +604,13 @@ window (H) lists the same.
 | Potato farm (1600) | 6 potatoes |  | 1.2 fuel (from oil and fuel demand 11) |
 | Rice paddy | 6 rice |  | 1.2 fuel (from oil and fuel demand 11) |
 | Soy field | 6 soybeans |  | 1.2 fuel (from oil and fuel demand 11) |
+| Maize field | 6 maize |  | 1.2 fuel (from oil and fuel demand 11) |
 | Tea plantation | 12 tea |  |  |
 | Tofu maker | 40 tofu | 16 soybeans |  |
 | Miso maker | 40 miso | 10 soybeans, 6 rice, 4 salt |  |
 | Fish drying shed | 40 dried fish | 16 fish, 4 salt |  |
-| Cattle ranch | 2 cattle, 12 milk |  | 70 wheat (from farming demand 2) |
-| Pig farm | 8 pigs |  | 40 wheat (from farming demand 2), 20 potatoes (from 1600) |
+| Cattle ranch | 2 cattle, 12 milk |  | 70 feed (from farming demand 2) |
+| Pig farm | 8 pigs |  | 40 feed (from farming demand 2), 20 potatoes (from 1600) |
 | Chicken farm | 4 chickens, 6 eggs |  | 20 wheat (from farming demand 2) |
 | Sausage maker (1850) | 150 sausages | 60 meat, 30 salt |  |
 | Flax field | 40 flax |  |  |
@@ -822,7 +824,7 @@ newspapers are never drawn.
 <!-- table: ports -->
 | Tier | Worth a month | Goods, units a month |
 |---|---|---|
-| Common | $600 | wheat 60, logs 60, potatoes 60, rice 60, chickens 60, milk 60, apples 50, bananas 50, dates 50, oranges 50, sugar 50, fish 50, sand 50, soybeans 50, tofu 50, bricks 3.529, meat 50, dairy products 40, planks 40, wood chips 40, coal 40, gas 40, clay 40, limestone 40, miso 40, cement 2.4, steel 4.615 |
+| Common | $600 | wheat 60, logs 60, potatoes 60, rice 60, chickens 60, milk 60, apples 50, bananas 50, dates 50, oranges 50, sugar 50, fish 50, sand 50, soybeans 50, maize 60, tofu 50, bricks 3.529, meat 50, dairy products 40, planks 40, wood chips 40, coal 40, gas 40, clay 40, limestone 40, miso 40, cement 2.4, steel 4.615 |
 | Rare | $2,400 | refined sugar 109.1, sausages 109.1, fertiliser 96, barrels 96, salt 96, iron ore 80, cans 80, wool 80, grapes 80, fuel 80, soy sauce 80, hops 80, glass 80, paper 80, juice 80, oil 60, cotton 60, flax 60, chemicals 60, leather 60, stove tiles 60, copper 53.33, wax 48, castings 48, incense 4.8, steel 18.46 |
 | Epic | $4,800 | rubber 80, tea 80, plastics 80, coffee 60, furniture 48, beer 48, porcelain 48, clothes 43.64, sake 32, shoes 32, electronics 24, goods 24, vodka 24, tools 19.2, wine 19.2, guns 19.2, machinery 16, appliances 9.6, luxury goods 9.6, steel 36.92 |
 | Legendary | $10,000 | gold 7.692, diamonds 3.333, cars 1.25, tanks 0.7692, planes 0.5263 |
@@ -1362,7 +1364,7 @@ what buildings' shares cost show the marked-up prices.
 <!-- table: freight -->
 | Freight a unit | Goods |
 |---|---|
-| $10 or less | bread 10, chickens 10, logs 10, milk 10, potatoes 10, rice 10, wheat 10 |
+| $10 or less | bread 10, chickens 10, logs 10, maize 10, milk 10, potatoes 10, rice 10, wheat 10 |
 | $11-20 | apples 12, bananas 12, dates 12, eggs 12, fish 12, meat 12, oranges 12, sand 12, soybeans 12, sugar 12, tofu 12, clay 15, coal 15, dairy products 15, gas 15, limestone 15, miso 15, newspapers 15, planks 15, pots 15, wood chips 15, dried fish 20, honey 20 |
 | $21-40 | pigs 22, refined sugar 22, sausages 22, barrels 25, fertiliser 25, salt 25, sheep 25, cans 30, cattle 30, fuel 30, glass 30, grapes 30, hops 30, iron ore 30, juice 30, paper 30, soy sauce 30, wool 30, chemicals 40, cola 40, cotton 40, flax 40, leather 40, oil 40, stove tiles 40 |
 | $41-200 | copper 45, castings 50, wax 50, plastics 60, rubber 60, tea 60, coffee 80, beer 100, furniture 100, porcelain 100, clothes 110, steel 130, sake 150, shoes 150, bricks 170, electronics 200, goods 200, vodka 200 |
