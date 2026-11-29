@@ -66,6 +66,8 @@ class Good(Keyed):
     WAX = "wax"
     FERTILISER = "fertiliser"
     INCENSE = "incense"
+    FURS = "furs"
+    COCOA = "cocoa"
     STEEL = "steel"
     TOOLS = "tools"
     FUEL = "fuel"
@@ -154,6 +156,8 @@ class Need(Keyed):
     WAX = "wax"
     FERTILISER = "fertiliser"
     INCENSE = "incense"
+    FURS = "furs"
+    COCOA = "cocoa"
     STEEL = "steel"
     TOOLS = "tools"
     FUEL = "fuel"
@@ -320,12 +324,13 @@ GENERAL_GOODS: Mapping[General, tuple[Good, ...]] = MappingProxyType(
 # The goods that meet each need.
 FITS: Mapping[Need, tuple[Good, ...]] = MappingProxyType(
     {
+        **{need: (Good(need.value),) for need in Need if need.value in Good._value2member_map_},
         Need.FOOD: FOODS,
         Need.COMMON: COMMON_GOODS,
         Need.FRUIT: FRUITS,
         Need.ALCOHOL: (Good.BEER, Good.WINE, Good.VODKA, Good.SAKE),
-        Need.HOT_DRINKS: (Good.COFFEE, Good.TEA),
-        Need.LUXURIES: (Good.LUXURIES, Good.PORCELAIN),
+        Need.HOT_DRINKS: (Good.COFFEE, Good.TEA, Good.COCOA),
+        Need.LUXURIES: (Good.LUXURIES, Good.PORCELAIN, Good.FURS),
         Need.FIBRE: (Good.WOOL, Good.COTTON, Good.FLAX),
         Need.LIVESTOCK: (Good.CATTLE, Good.SHEEP),
         Need.FEED: (Good.WHEAT, Good.MAIZE),
@@ -334,7 +339,6 @@ FITS: Mapping[Need, tuple[Good, ...]] = MappingProxyType(
         Need.ANIMALS: (Good.CATTLE, Good.PIGS, Good.CHICKENS, Good.SHEEP),
         Need.HEATING: (Good.LOGS, Good.COAL, Good.GAS, Good.FUEL),
         Need.BOILER_FUEL: (Good.COAL, Good.OIL, Good.GAS),
-        **{need: (Good(need.value),) for need in Need if need.value in Good._value2member_map_},
     }
 )
 
@@ -455,7 +459,7 @@ PRICES: Mapping[Good, float] = MappingProxyType(
         Good.SUGAR: 20,
         Good.FISH: 16,
         Good.CANS: 30,
-        Good.BREAD: 2,
+        Good.BREAD: 2.2,
         Good.CLAY: 5.6,
         Good.LIMESTONE: 8.4,
         Good.SAND: 8.4,
@@ -533,6 +537,8 @@ PRICES: Mapping[Good, float] = MappingProxyType(
         Good.GOLD: 260,
         Good.DIAMONDS: 3000,
         Good.SILVER: 100,
+        Good.FURS: 40,
+        Good.COCOA: 16,
         Good.CARS: 7500,
         Good.GUNS: 187,
         Good.TANKS: 12_600,
@@ -699,6 +705,12 @@ RECIPES: Mapping[BuildingKind, Recipe] = MappingProxyType(
             ),
             BuildingKind.JEWELLER: Recipe(Good.LUXURIES, 10, {Need.PRECIOUS: 1.0}),
             BuildingKind.SCULPTOR: Recipe(Good.LUXURIES, 1, {Need.LIMESTONE: 15.0}),
+            BuildingKind.PERFUMERY: Recipe(
+                Good.LUXURIES, 2, {Need.INCENSE: 0.55, Need.CHEMICALS: 0.55, Need.GLASS: 0.55}
+            ),
+            BuildingKind.CHOCOLATE_FACTORY: Recipe(
+                Good.LUXURIES, 1, {Need.COCOA: 2.2, Need.REFINED_SUGAR: 1.1, Need.MILK: 1.1}
+            ),
             BuildingKind.CRYSTAL_GLASSWORKS: Recipe(
                 Good.LUXURIES, 2, {Need.GLASS: 2.5, Need.SAND: 1.25}
             ),
@@ -716,7 +728,11 @@ RECIPES: Mapping[BuildingKind, Recipe] = MappingProxyType(
             ),
             BuildingKind.FOOD_PLANT: Recipe(Good.CANS, 200, {Need.FRUIT: 0.3, Need.STEEL: 0.1}),
             BuildingKind.BAKERY: Recipe(
-                Good.BREAD, 70, {Need.WHEAT: 1 / 3}, {Need.REFINED_SUGAR: 0.02}, boost_most=0.5
+                Good.BREAD,
+                70,
+                {Need.WHEAT: 1 / 3},
+                {Need.REFINED_SUGAR: 0.02, Need.COCOA: 0.02},
+                boost_most=0.5,
             ),
             BuildingKind.JUICE_WORKS: Recipe(
                 Good.JUICE,
@@ -869,6 +885,9 @@ MAKES: Mapping[BuildingKind, Mapping[Good, float]] = MappingProxyType(
         BuildingKind.GOLD_MINE: {Good.GOLD: 6},
         BuildingKind.DIAMOND_MINE: {Good.DIAMONDS: 6},
         BuildingKind.SILVER_MINE: {Good.SILVER: 8},
+        BuildingKind.TRAPPER: {Good.FURS: 2},
+        BuildingKind.MINK_FARM: {Good.FURS: 2},
+        BuildingKind.COCOA_PLANTATION: {Good.COCOA: 5},
         BuildingKind.OIL_WELL: {Good.OIL: 50, Good.GAS: 15},
         BuildingKind.SALT_WORKS: {Good.SALT: 36},
         BuildingKind.SHEEP_FARM: {Good.WOOL: 2.1, Good.SHEEP: 1},
@@ -1143,6 +1162,7 @@ _PIPELINE: tuple[Need | BuildingKind, ...] = (
     Need.PRECIOUS,
     Need.BULLION,
     Need.COFFEE,
+    Need.COCOA,
     Need.HOT_DRINKS,
     Need.RUBBER,
     Need.WAX,
@@ -1185,6 +1205,7 @@ _PIPELINE: tuple[Need | BuildingKind, ...] = (
     BuildingKind.MIRROR_MAKER,
     BuildingKind.JEWELLER,
     BuildingKind.SADDLER,
+    BuildingKind.PERFUMERY,
     BuildingKind.SCULPTOR,
     BuildingKind.CRYSTAL_GLASSWORKS,
     BuildingKind.PIANO_FACTORY,
@@ -1245,6 +1266,7 @@ _PIPELINE: tuple[Need | BuildingKind, ...] = (
     Need.MEAT,
     BuildingKind.SAUSAGE_MAKER,
     Need.MILK,
+    BuildingKind.CHOCOLATE_FACTORY,
     BuildingKind.DAIRY,
     Need.FRUIT,
     BuildingKind.FOOD_PLANT,

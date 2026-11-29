@@ -859,15 +859,15 @@ def test_plastic_bottles_only_once_there_is_plastic_in_its_era() -> None:
     assert trade.gathered[STATION].get(Good.JUICE, 0.0) == 0.0
 
 
-@pytest.mark.parametrize(("sugar", "bread"), [(0.0, 15.0), (0.3, 22.5)])
-def test_refined_sugar_lets_a_bakery_bake_half_as_much_bread_again(
-    sugar: float, bread: float
+@pytest.mark.parametrize(("sweets", "bread"), [(0.0, 15.0), (0.3, 22.5)])
+def test_refined_sugar_and_cocoa_let_a_bakery_bake_half_as_much_bread_again(
+    sweets: float, bread: float
 ) -> None:
     tile_map = make_map()
     economy = Economy(tile_map)
     placed = counts(tile_map, ((8, 8), BuildingKind.BAKERY, 1))
 
-    trade = economy.trade(placed, holding(100.0, WHEAT=5.0, REFINED_SUGAR=sugar))
+    trade = economy.trade(placed, holding(100.0, WHEAT=5.0, REFINED_SUGAR=sweets, COCOA=sweets))
 
     assert trade.gathered[STATION][Good.BREAD] == pytest.approx(bread)
 
