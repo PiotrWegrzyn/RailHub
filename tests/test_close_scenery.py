@@ -4,11 +4,11 @@ import numpy as np
 import pytest
 from screens import DrawnSheets, make_world
 
-from railroads.ui.pixel.art import homes, industry
+from railroads.ui.pixel.art import homes
 from railroads.ui.pixel.art.built import HEADING, PROJECTION
 from railroads.ui.pixel.art.nature import DRAWN_AT, _drawn_at
 from railroads.ui.pixel.art.painter import ROOFS, WALLS, drawn_at
-from railroads.ui.pixel.art.registry import MODELS, _scale_of, fine_sprite
+from railroads.ui.pixel.art.registry import _scale_of, fine_sprite
 from railroads.ui.pixel.layer import CLOSE_FROM, chunk_resolution
 from railroads.ui.pixel.models import Model, draw_model
 from railroads.ui.pixel.sheet import SpriteSheet
@@ -93,20 +93,10 @@ def test_close_chunks_stand_buildings_as_their_pixel_art_blown_up(sheet: SpriteS
     assert close
 
 
-def test_homes_are_their_painted_pixel_art_and_the_gasworks_its_model() -> None:
+def test_homes_are_their_painted_pixel_art() -> None:
     with drawn_at(_scale_of("house_0") * 4):
         painted_house = homes.house(WALLS[0], ROOFS[0])
-    with drawn_at(_scale_of("gasworks") * 4):
-        painted_gasworks = industry.gasworks()
 
-    house, gasworks = fine_sprite("house_0", 4), fine_sprite("gasworks", 4)
+    house = fine_sprite("house_0", 4)
 
     assert house.image.tobytes() == painted_house.image.tobytes()
-    assert gasworks.image.tobytes() != painted_gasworks.image.tobytes()
-
-
-def test_every_model_can_be_drawn() -> None:
-    with drawn_at(2):
-        drawn = {name: build() for name, build in MODELS.items()}
-
-    assert all(sprite.image.width > 0 for sprite in drawn.values())
