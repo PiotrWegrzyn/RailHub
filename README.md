@@ -617,7 +617,7 @@ window (H) lists the same.
 | Sugar field | 2 sugar |  |  |
 | Bakery | 70 bread | 23.33 wheat | 1.4 refined sugar (from 1800) |
 | Fishery | 5 fish |  | 1.2 fuel (from era 2) |
-| Sheep farm | 12 wool, 6 sheep |  | 60 wheat (from farming demand 2), 3 machinery (from machines and tools demand 10) |
+| Sheep farm | 12 wool, 6 sheep |  | 60 feed (from farming demand 2), 3 machinery (from machines and tools demand 10) |
 | Cotton field | 50 cotton |  |  |
 | Vineyard | 5 grapes |  |  |
 | Coffee plantation (1700) | 40 coffee |  |  |
@@ -634,7 +634,7 @@ window (H) lists the same.
 | Fish drying shed | 40 dried fish | 16 fish, 4 salt |  |
 | Cattle ranch | 2 cattle, 12 milk |  | 70 feed (from farming demand 2) |
 | Pig farm | 8 pigs |  | 40 feed (from farming demand 2), 20 potatoes (from 1600) |
-| Chicken farm | 4 chickens, 6 eggs |  | 20 wheat (from farming demand 2) |
+| Chicken farm | 4 chickens, 6 eggs |  | 20 feed (from farming demand 2) |
 | Sausage maker (1850) | 150 sausages | 60 meat, 30 salt |  |
 | Flax field | 40 flax |  |  |
 | Hop garden | 8 hops |  |  |

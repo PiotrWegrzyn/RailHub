@@ -292,8 +292,10 @@ _DIESEL = (
 UNLOCKS: Mapping[tuple[BuildingKind, Need], tuple[Tile, int]] = MappingProxyType(
     {
         (K.MINE, Need.PLANKS): (T.WOOD, 2),
-        **{(kind, Need.FEED): (T.FARMING, 2) for kind in (K.CATTLE_RANCH, K.PIG_FARM)},
-        **{(kind, Need.WHEAT): (T.FARMING, 2) for kind in (K.CHICKEN_FARM, K.SHEEP_FARM)},
+        **{
+            (kind, Need.FEED): (T.FARMING, 2)
+            for kind in (K.CATTLE_RANCH, K.PIG_FARM, K.CHICKEN_FARM, K.SHEEP_FARM)
+        },
         (K.FARM, Need.LIMESTONE): (T.ORE, 3),
         **{
             (kind, Need.BARRELS): (T.WOOD, 4) for kind in (K.BREWERY, K.BIG_BREWERY, K.MEGA_BREWERY)

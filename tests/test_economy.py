@@ -554,7 +554,7 @@ def test_a_food_processor_makes_at_most_its_month_of_food_from_its_main_input(
 
 @pytest.mark.parametrize(
     ("kind", "need", "wheat"),
-    [(BuildingKind.CATTLE_RANCH, Need.FEED, 70), (BuildingKind.SHEEP_FARM, Need.WHEAT, 60)],
+    [(BuildingKind.CATTLE_RANCH, Need.FEED, 70), (BuildingKind.SHEEP_FARM, Need.FEED, 60)],
 )
 def test_herds_eat_a_lot_of_wheat(kind: BuildingKind, need: Need, wheat: int) -> None:
     tile_map = make_map()
