@@ -1,11 +1,12 @@
 import itertools
 
 import numpy as np
+import pytest
 
 from railroads.sim.goods import Good
 from railroads.sim.grids import HexGrid
 from railroads.sim.trains import ENGINES as ROSTER
-from railroads.sim.trains import Car, Power, Train
+from railroads.sim.trains import GENERATIONS, Car, Power, Train
 from railroads.ui.pixel.projection import PixelProjection
 from railroads.ui.pixel.train_layer import TrainLayer, engine_picture
 from railroads.ui.pixel.trains import ENGINES, MODELS, Look, train_sprites
@@ -59,19 +60,54 @@ def test_an_express_leads_its_coaches_with_the_dining_car() -> None:
 
     looks = [look for look, _ in layer._parts(train)]
 
-    assert looks == [(Look.ENGINE, "bullet"), Look.DINING, (Good.PASSENGERS, True)]
+    generation = ROSTER["bullet"].top_generation
+    assert looks == [
+        (Look.ENGINE, "bullet"),
+        (Look.DINING, generation),
+        (Good.PASSENGERS, True, generation),
+    ]
 
 
-def test_the_dining_car_is_on_the_sheet_and_unlike_a_coach() -> None:
+def test_cars_behind_a_maglev_are_drawn_in_its_own_look() -> None:
+    train = Train("Maglev", engine="maglev")
+    train.cars = [
+        Car(Good.PASSENGERS, dining=True),
+        Car(Good.PASSENGERS, load=10.0),
+        Car(Good.MAIL),
+    ]
+
+    looks = [look for look, _ in TrainLayer._parts(train)]
+
+    assert looks == [
+        (Look.ENGINE, "maglev"),
+        (Look.SECTION, Look.DINING),
+        (Look.SECTION, Good.PASSENGERS, True),
+        (Look.SECTION, Good.MAIL, False),
+    ]
+
+
+def test_a_train_of_newer_wagons_is_longer() -> None:
+    old, new = Train("Old", engine="universal_diesel"), Train("New", engine="universal_diesel")
+    old.cars = [Car(Good.COAL, generation=2) for _ in range(4)]
+    new.cars = [Car(Good.COAL, generation=6) for _ in range(4)]
+
+    (_, old_back), (_, new_back) = TrainLayer._parts(old)[-1], TrainLayer._parts(new)[-1]
+
+    assert new_back > old_back
+
+
+@pytest.mark.parametrize("generation", range(1, GENERATIONS + 1))
+def test_the_dining_car_is_on_the_sheet_and_unlike_a_coach(generation: int) -> None:
     sprites = train_sprites(sheet_key())
 
     def picture(look: object) -> np.ndarray:
         x, y, width, height, _, _ = sprites.place(look, 0.0)
         return sprites.image[y : y + height, x : x + width]
 
-    dining, coach = picture(Look.DINING), picture((Good.PASSENGERS, True))
+    dining = picture((Look.DINING, generation))
+    coach = picture((Good.PASSENGERS, True, generation))
 
-    assert Look.DINING in MODELS
+    assert (Look.DINING, generation) in MODELS
     assert dining.shape != coach.shape or not np.array_equal(dining, coach)
 
 

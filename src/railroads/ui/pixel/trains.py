@@ -12,6 +12,7 @@ change to draw_model's maths needs the same change here.
 
 import math
 import time
+from collections import deque
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, replace
 from enum import Enum
@@ -24,6 +25,7 @@ from PIL import Image, ImageDraw
 
 from railroads.sim.goods import Good
 from railroads.sim.grids import FloatArray, IntArray
+from railroads.sim.trains import GENERATIONS
 from railroads.ui.iso_camera import TILT
 from railroads.ui.pixel import train_parts as parts
 from railroads.ui.pixel.art.registry import Sprite
@@ -41,6 +43,7 @@ from railroads.ui.pixel.models import (
     shade,
     without_fine,
 )
+from railroads.ui.pixel.wagons import SECTION_GOODS, car, dining, section
 
 type Points = tuple[FloatArray, FloatArray, FloatArray]
 
@@ -63,114 +66,9 @@ WINDOW: RGB = (44, 52, 68)
 COAL: RGB = (28, 28, 30)
 LOG: RGB = (148, 98, 56)
 LOG_END: RGB = (200, 160, 110)
-PLANK: RGB = (206, 168, 112)
-PLANK_END: RGB = (232, 204, 150)
 STEEL: RGB = (150, 166, 186)
-DECK: RGB = (104, 74, 48)
-BOXCAR: RGB = (138, 56, 42)
-REEFER: RGB = (214, 194, 140)
 ROOF_GREY: RGB = (110, 108, 112)
-HOPPER: RGB = (70, 70, 76)
-COACH: RGB = (46, 92, 64)
-COACH_BAND: RGB = (214, 200, 160)
 LIT_WINDOW: RGB = (236, 206, 120)
-MAIL_VAN: RGB = (92, 54, 112)
-GRAIN: RGB = (214, 176, 92)
-GRAIN_HOPPER: RGB = (150, 112, 64)
-APPLE: RGB = (196, 40, 40)
-APPLE_LIGHT: RGB = (226, 92, 60)
-BANANA_VAN: RGB = (228, 204, 72)
-BREAD_VAN: RGB = (176, 120, 70)
-DATE: RGB = (110, 62, 36)
-SUGAR_HOPPER: RGB = (226, 224, 214)
-CANS_STRIPE: RGB = (236, 140, 50)
-# Closed vans, by good: body and stripe.
-VANS: dict[Good, tuple[RGB, RGB]] = {
-    Good.CLOTHES: ((72, 90, 132), (232, 232, 232)),
-    Good.FURNITURE: ((128, 92, 58), (200, 160, 110)),
-    Good.TOOLS: ((86, 92, 100), (220, 180, 70)),
-    Good.WINE: ((110, 40, 70), (220, 190, 120)),
-    Good.ELECTRONICS: ((48, 60, 84), (90, 200, 220)),
-    Good.COFFEE: ((84, 56, 40), (200, 160, 110)),
-    Good.CHEMICALS: ((196, 192, 118), (90, 90, 60)),
-    Good.FISH: ((214, 194, 140), (90, 130, 170)),
-    Good.GOLD: ((96, 98, 106), (232, 190, 70)),
-    Good.SILVER: ((96, 98, 106), (206, 212, 224)),
-    Good.FURS: ((96, 72, 56), (150, 110, 80)),
-    Good.SILK: ((150, 132, 110), (236, 226, 204)),
-    Good.COCOA: ((84, 56, 40), (120, 76, 48)),
-    Good.DIAMONDS: ((96, 98, 106), (190, 238, 255)),
-    Good.GUNS: ((84, 92, 64), (190, 56, 48)),
-    Good.HONEY: ((200, 150, 50), (250, 220, 120)),
-    Good.WAX: ((220, 208, 150), (150, 120, 70)),
-    Good.FERTILISER: ((206, 184, 140), (120, 160, 80)),
-    Good.INCENSE: ((96, 70, 110), (230, 200, 130)),
-    Good.BEER: ((150, 96, 40), (240, 190, 70)),
-    Good.VODKA: ((210, 214, 220), (60, 90, 170)),
-    Good.SAKE: ((200, 170, 120), (190, 40, 40)),
-    Good.SOY_SAUCE: ((92, 56, 40), (196, 46, 40)),
-    Good.TOFU: ((226, 226, 220), (120, 160, 196)),
-    Good.MISO: ((170, 120, 70), (230, 210, 160)),
-    Good.TEA: ((96, 130, 70), (210, 220, 160)),
-    Good.DRIED_FISH: ((150, 140, 116), (200, 206, 210)),
-    Good.LEATHER: ((120, 80, 48), (190, 140, 90)),
-    Good.SHOES: ((82, 52, 38), (200, 160, 110)),
-    Good.CATTLE: ((132, 88, 56), (220, 200, 170)),
-    Good.PIGS: ((132, 88, 56), (230, 166, 160)),
-    Good.CHICKENS: ((150, 120, 80), (244, 240, 230)),
-    Good.EGGS: ((214, 194, 140), (244, 232, 206)),
-    Good.SHEEP: ((120, 96, 70), (238, 234, 222)),
-    Good.MEAT: ((214, 194, 140), (190, 60, 56)),
-    Good.GLASS: ((96, 130, 150), (190, 236, 244)),
-    Good.PLASTICS: ((220, 220, 224), (220, 70, 80)),
-    Good.APPLIANCES: ((226, 228, 232), (90, 120, 170)),
-    Good.PAPER: ((214, 204, 176), (120, 110, 90)),
-    Good.NEWSPAPERS: ((100, 100, 104), (230, 228, 220)),
-    Good.REFINED_SUGAR: ((236, 230, 232), (220, 120, 150)),
-    Good.PORCELAIN: ((230, 232, 240), (60, 90, 190)),
-    Good.COLA: ((176, 28, 34), (240, 236, 228)),
-    Good.DAIRY: ((236, 232, 218), (230, 196, 90)),
-    Good.SAUSAGES: ((214, 194, 140), (160, 70, 50)),
-    Good.POTS: ((150, 100, 70), (210, 150, 100)),
-    Good.STOVE_TILES: ((214, 206, 190), (60, 110, 160)),
-    Good.CASTINGS: ((70, 72, 78), (150, 150, 156)),
-    Good.LUXURIES: ((90, 40, 90), (232, 190, 70)),
-}
-# Hoppers, by good: body and load.
-HOPPERS: dict[Good, tuple[RGB, RGB]] = {
-    Good.IRON: ((96, 72, 62), (146, 88, 68)),
-    Good.COPPER: ((96, 84, 66), (194, 122, 72)),
-    Good.SALT: ((176, 176, 172), (238, 238, 232)),
-    Good.RUBBER: ((74, 74, 72), (42, 42, 44)),
-    Good.CLAY: ((112, 80, 62), (194, 116, 76)),
-    Good.LIMESTONE: ((120, 118, 112), (226, 222, 204)),
-    Good.SAND: ((124, 110, 80), (240, 220, 150)),
-    Good.CEMENT: ((150, 150, 148), (196, 196, 192)),
-    Good.WOOD_CHIPS: ((112, 88, 62), (214, 180, 122)),
-}
-# Low wagons heaped with a load, and tank cars.
-HEAPS: dict[Good, RGB] = {
-    Good.WOOL: (235, 232, 220),
-    Good.COTTON: (246, 246, 240),
-    Good.GRAPES: (92, 48, 110),
-    Good.BARRELS: (128, 84, 48),
-    Good.POTATOES: (180, 146, 94),
-    Good.FLAX: (196, 180, 120),
-    Good.HOPS: (130, 190, 84),
-    Good.BRICKS: (180, 82, 60),
-    Good.MACHINERY: (96, 100, 112),
-}
-TANKS: dict[Good, RGB] = {
-    Good.OIL: (34, 32, 38),
-    Good.FUEL: (190, 170, 60),
-    Good.GAS: (200, 206, 214),
-    Good.MILK: (240, 240, 236),
-    Good.JUICE: (236, 150, 40),
-}
-# Vans for animals, with slatted sides they show through, and refrigerated vans with ice hatches
-# on the roof.
-LIVESTOCK = frozenset({Good.CATTLE, Good.PIGS, Good.SHEEP, Good.CHICKENS})
-REEFERS = frozenset({Good.MEAT, Good.FISH, Good.DAIRY, Good.SAUSAGES, Good.EGGS})
 MOGUL_GREEN: RGB = (38, 86, 56)
 MOGUL_ROOF: RGB = (24, 54, 36)
 MAROON: RGB = (118, 30, 40)
@@ -181,11 +79,7 @@ EXPRESS_WHITE: RGB = (230, 232, 236)
 TEE_RED: RGB = (128, 30, 42)
 TEE_BEIGE: RGB = (214, 198, 156)
 PANTOGRAPH: RGB = (60, 60, 66)
-AUTO_BODY: RGB = (176, 44, 60)
-TANK_HULL: RGB = (88, 100, 60)
-PLANE_BODY: RGB = (188, 196, 206)
 ORANGE: RGB = (240, 140, 36)
-DINER: RGB = (98, 58, 40)
 DINER_CREAM: RGB = (232, 218, 178)
 WOOD: RGB = (128, 88, 54)
 COPPER: RGB = (184, 108, 58)
@@ -200,7 +94,6 @@ OAK: RGB = (178, 98, 42)
 ROCKET_YELLOW: RGB = (236, 196, 32)
 
 # Sizes in cells: how far apart the engine and cars sit, and their half lengths.
-CAR_HALF = 0.24
 BOXCAB_HALF = 0.36
 EXPRESS_HALF = 0.42
 COUPLING = 0.04
@@ -1545,628 +1438,11 @@ class Turned:
         return m
 
 
-def car(good: Good, full: bool) -> Model:
-    """A car for a good on its frame and wheels, loaded or empty, its body by what it carries."""
-    m = Model()
-    h = CAR_HALF
-    m.box((-h, h), (-0.07, 0.07), (0.035, 0.06), FRAME)
-    m.wheels([h - 0.07, -h + 0.07], 0.035, FRAME, 0.075)
-    _body_of(good)(m, good, full)
-    _underframe(m)
-    if keeping_fine():
-        with m.finest():
-            _car_finest(m)
-    return m
-
-
-def _car_finest(m: Model) -> None:
-    """What shows on a car only at the closest zooms: brake blocks at the wheels, and grab irons
-    and steps at its corners."""
-    h = CAR_HALF
-    dark = shade(FRAME, 1.4)
-    for u in (h - 0.07, -h + 0.07):
-        for v in (0.076, -0.076):
-            m.box((u + 0.034, u + 0.043), (v - 0.007, v + 0.007), (0.016, 0.05), dark)
-    for end in (h, -h):
-        out = 1.0 if end > 0 else -1.0
-        for v in (0.0815, -0.0815):
-            parts.bar(
-                m, (end - out * 0.012, 0.075), (end - out * 0.012, 0.13), 0.004, v, parts.BRIGHT
-            )
-            m.box(
-                tuple(sorted((end - out * 0.03, end - out * 0.005))),
-                (v * 0.95, v * 1.12),
-                (0.03, 0.035),
-                dark,
-            )
-
-
-def _underframe(m: Model) -> None:
-    """A car's solid wheels behind axle boxes and springs, and buffers at both ends."""
-    h = CAR_HALF
-    for u in (h - 0.07, -h + 0.07):
-        parts.disc_wheel(m, u, 0.035, 0.075, FRAME)
-        parts.axle_box(m, u, 0.035, 0.088)
-    for end in (h, -h):
-        parts.buffers(m, end, 0.048, beam=None)
-
-
-type CarBody = Callable[[Model, Good, bool], None]
-
-
-def _body_of(good: Good) -> CarBody:
-    if good in LIVESTOCK:
-        return _stock_car
-    if good in VANS:
-        return _van
-    if good in HOPPERS:
-        return _hopper
-    if good in HEAPS:
-        return _heap
-    if good in TANKS:
-        return _tank
-    return CAR_BODIES.get(good, _bare)
-
-
-def _bare(m: Model, good: Good, full: bool) -> None:
-    """Nothing on the frame."""
-
-
-def _van(m: Model, good: Good, full: bool) -> None:
-    h = CAR_HALF
-    body, stripe = VANS[good]
-    m.body((-h, h), (-0.08, 0.08), (0.06, 0.24), body)
-    _roof(m, (-h - 0.01, h + 0.01), 0.088, (0.24, 0.26), ROOF_GREY)
-    with m.coarse():
-        m.panel((-0.06, 0.06), (0.07, 0.22), 0.0805, shade(body, 0.7) if full else WINDOW)
-    m.panel((-h + 0.01, h - 0.01), (0.2, 0.215), 0.0806, stripe)
-    _van_fine(m, body, stripe, full)
-    if good in REEFERS:
-        with m.fine():
-            for u in (-h + 0.04, h - 0.04):
-                for v in (-0.045, 0.045):
-                    m.box(
-                        (u - 0.022, u + 0.022),
-                        (v - 0.022, v + 0.022),
-                        (0.26, 0.268),
-                        shade(body, 0.9),
-                    )
-
-
-def _van_fine(m: Model, body: RGB, stripe: RGB, full: bool) -> None:
-    """A van's planked sides, its sliding door on rails, open on its load of crates in the
-    good's colours when full and shut when empty, a ladder and a brake wheel at the ends and
-    ribs over the roof."""
-    h = CAR_HALF
-    parts.lines(m, (-h + 0.01, h - 0.01), (0.07, 0.195), 0.0805, shade(body, 0.8), 9, upright=True)
-    with m.fine():
-        for v in (0.0806, -0.0806):
-            parts.plate(m, (-0.08, 0.1), (0.222, 0.228), v, FRAME)
-            parts.plate(m, (-0.08, 0.1), (0.064, 0.07), v, FRAME)
-            if full:
-                parts.plate(m, (-0.06, 0.04), (0.072, 0.218), v, shade(body, 0.3))
-                for k, (a, b) in enumerate(((-0.055, -0.02), (-0.015, 0.035))):
-                    for z0, z1, tint in ((0.075, 0.13, stripe), (0.135, 0.18, shade(stripe, 0.8))):
-                        out = v * (1.004 + 0.002 * k)
-                        parts.plate(m, (a, b), (z0, z1), out, tint if k else shade(tint, 0.9))
-                door = (0.04, 0.1)
-            else:
-                door = (-0.06, 0.06)
-            out = v * 1.012
-            parts.plate(m, door, (0.072, 0.218), out, shade(body, 0.85))
-            parts.plate(m, (door[0] + 0.004, door[1] - 0.004), (0.14, 0.15), out * 1.003, FRAME)
-            parts.plate(m, (-h + 0.02, -h + 0.07), (0.15, 0.19), v * 1.004, stripe)
-            parts.plate(m, (-h + 0.028, -h + 0.062), (0.158, 0.182), v * 1.008, shade(stripe, 0.6))
-    parts.end_ladder(m, h, (0.07, 0.235))
-    parts.brake_wheel(m, -h, 0.2)
-    with m.fine():
-        for k in range(5):
-            u = -h + 0.02 + k * (2 * h - 0.04) / 4
-            m.box((u - 0.004, u + 0.004), (-0.088, 0.088), (0.26, 0.264), shade(ROOF_GREY, 0.85))
-
-
-def _stock_car(m: Model, good: Good, full: bool) -> None:
-    """A van for animals with slatted sides: the animals show through the gaps."""
-    h = CAR_HALF
-    body, animal = VANS[good]
-    m.body((-h, h), (-0.08, 0.08), (0.06, 0.24), body)
-    _roof(m, (-h - 0.01, h + 0.01), 0.088, (0.24, 0.26), ROOF_GREY)
-    with m.coarse():
-        m.panel((-h + 0.02, h - 0.02), (0.14, 0.2), 0.0805, animal if full else WINDOW)
-    with m.fine():
-        for v in (0.0806, -0.0806):
-            parts.plate(m, (-h + 0.012, h - 0.012), (0.07, 0.228), v, shade(body, 0.3))
-            if full:
-                for k in range(5):
-                    u = -h + 0.04 + k * (2 * h - 0.08) / 4
-                    high = 0.15 if good == Good.CHICKENS else 0.19
-                    parts.plate(m, (u - 0.025, u + 0.025), (0.09, high), v * 1.003, animal)
-                    parts.plate(
-                        m,
-                        (u + 0.012, u + 0.03),
-                        (high - 0.03, high + 0.012),
-                        v * 1.006,
-                        shade(animal, 0.85),
-                    )
-            for k in range(6):
-                z = 0.08 + k * 0.026
-                parts.plate(m, (-h + 0.012, h - 0.012), (z, z + 0.013), v * 1.01, body)
-            for u in (-h + 0.012, -0.004, h - 0.022):
-                parts.plate(m, (u, u + 0.012), (0.07, 0.228), v * 1.012, shade(body, 0.8))
-    parts.brake_wheel(m, -h, 0.2)
-
-
-def _hopper(m: Model, good: Good, full: bool) -> None:
-    h = CAR_HALF
-    body, load = HOPPERS[good]
-    m.body((-h, h), (-0.08, 0.08), (0.06, 0.19), body)
-    m.panel((-h + 0.02, h - 0.02), (0.08, 0.17), 0.0805, shade(body, 0.85))
-    if full:
-        with m.coarse():
-            m.box((-h + 0.02, h - 0.02), (-0.07, 0.07), (0.19, 0.22), load)
-            m.box((-0.1, 0.1), (-0.05, 0.05), (0.22, 0.24), load)
-    _open_top(m, body, load if full else None, 0.19)
-
-
-def _open_top(m: Model, body: RGB, load: RGB | None, top: float) -> None:
-    """An open wagon's ribbed sides, its rim, a ladder at one end and a brake wheel at the
-    other, and its load heaped in lumps when it carries one."""
-    h = CAR_HALF
-    parts.ribs(m, (-h + 0.01, h - 0.01), (0.062, top), 0.0805, shade(body, 1.15), 6)
-    with m.fine():
-        for v in (0.0806, -0.0806):
-            parts.plate(m, (-h, h), (top - 0.012, top), v, shade(body, 1.2))
-    parts.end_ladder(m, h, (0.07, top))
-    parts.brake_wheel(m, -h, top - 0.02)
-    if load is not None:
-        with m.fine():
-            m.box((-h + 0.012, h - 0.012), (-0.072, 0.072), (top - 0.03, top), shade(load, 0.75))
-        parts.lumps(m, (-h + 0.015, h - 0.015), (-0.07, 0.07), top, load, 0.024, 0.04)
-
-
-def _heap(m: Model, good: Good, full: bool) -> None:
-    h = CAR_HALF
-    m.box((-h, h), (-0.08, 0.08), (0.06, 0.13), DECK)
-    m.panel((-h + 0.02, h - 0.02), (0.075, 0.12), 0.0805, shade(DECK, 0.8))
-    if full:
-        with m.coarse():
-            m.box((-h + 0.02, h - 0.02), (-0.07, 0.07), (0.13, 0.17), HEAPS[good])
-            m.box((-0.13, 0.13), (-0.05, 0.05), (0.17, 0.2), HEAPS[good])
-    parts.lines(m, (-h + 0.02, h - 0.02), (0.075, 0.12), 0.0806, shade(DECK, 0.6), 2)
-    parts.ribs(m, (-h + 0.01, h - 0.01), (0.062, 0.13), 0.0805, shade(DECK, 0.7), 4)
-    parts.brake_wheel(m, -h, 0.12)
-    if full:
-        HEAP_LOADS.get(good, _lumped)(m, HEAPS[good])
-
-
-def _lumped(m: Model, color: RGB) -> None:
-    """A load heaped in lumps, such as potatoes."""
-    h = CAR_HALF
-    parts.lumps(m, (-h + 0.02, h - 0.02), (-0.07, 0.07), 0.13, color, 0.024, 0.04)
-
-
-def _bales(m: Model, color: RGB) -> None:
-    """Bales tied with bands, two layers: wool, cotton, flax, hops."""
-    with m.fine():
-        for row, z in enumerate((0.13, 0.172)):
-            us = (-0.15, -0.05, 0.05, 0.15) if row == 0 else (-0.1, 0.0, 0.1)
-            for u in us:
-                for v in ((-0.068, -0.003), (0.003, 0.068)) if row == 0 else ((-0.035, 0.035),):
-                    m.box((u - 0.045, u + 0.045), v, (z, z + 0.04), shade(color, 1.0 - 0.06 * row))
-                    m.box(
-                        (u - 0.006, u + 0.006),
-                        (v[0] - 0.001, v[1] + 0.001),
-                        (z - 0.001, z + 0.041),
-                        shade(color, 0.6),
-                    )
-
-
-def _barrels(m: Model, color: RGB) -> None:
-    """Barrels lying across the wagon, hooped in iron."""
-    with m.fine():
-        for u in (-0.17, -0.085, 0.0, 0.085, 0.17):
-            for v in (-0.035, 0.035):
-                start = len(m.faces)
-                m.cylinder_up(0.0, 0.032, (0.13, 0.205), color)
-                m.cylinder_up(0.0, 0.034, (0.145, 0.152), BLACK_IRON)
-                m.cylinder_up(0.0, 0.034, (0.183, 0.19), BLACK_IRON)
-                m.move(start, u, v)
-
-
-def _bricks(m: Model, color: RGB) -> None:
-    """Bricks stacked on pallets, the courses showing."""
-    with m.fine():
-        for u in (-0.12, 0.12):
-            m.box((u - 0.1, u + 0.1), (-0.07, 0.07), (0.13, 0.14), DECK)
-            m.box((u - 0.09, u + 0.09), (-0.065, 0.065), (0.14, 0.21), color)
-            for k in range(1, 4):
-                z = 0.14 + 0.07 * k / 4
-                for v in (0.0656, -0.0656):
-                    parts.plate(
-                        m, (u - 0.09, u + 0.09), (z - 0.002, z + 0.002), v, shade(color, 0.7)
-                    )
-
-
-def _crated(m: Model, color: RGB) -> None:
-    """Machines lashed down under sheets, dark straps over them."""
-    with m.fine():
-        m.box((-0.18, 0.02), (-0.065, 0.065), (0.13, 0.2), color)
-        m.box((-0.12, -0.02), (-0.04, 0.04), (0.2, 0.23), shade(color, 0.85))
-        m.box((0.06, 0.2), (-0.055, 0.055), (0.13, 0.18), shade(color, 1.15))
-        m.cylinder_along((0.07, 0.19), 0.02, 0.2, STEEL)
-        for u in (-0.15, -0.05, 0.12):
-            m.box(
-                (u - 0.005, u + 0.005),
-                (-0.068, 0.068),
-                (0.13, 0.233 if u < 0 else 0.183),
-                BLACK_IRON,
-            )
-
-
-def _tubs(m: Model, color: RGB) -> None:
-    """Grapes heaped in tubs."""
-    with m.fine():
-        for u in (-0.16, -0.055, 0.055, 0.16):
-            for v in (-0.04, 0.04):
-                start = len(m.faces)
-                m.cylinder_up(0.0, 0.036, (0.13, 0.18), WOOD)
-                m.cylinder_up(0.0, 0.03, (0.18, 0.195), color)
-                m.move(start, u, v)
-
-
-def _tank(m: Model, good: Good, full: bool) -> None:
-    h = CAR_HALF
-    color = TANKS[good]
-    m.box((-h, h), (-0.07, 0.07), (0.06, 0.085), DECK)
-    m.cylinder_along((-h + 0.01, h - 0.01), 0.08, 0.165, color)
-    m.cylinder_up(0.0, 0.025, (0.24, 0.27), color)
-    with m.fine():
-        for u in (-h + 0.06, h - 0.06):
-            m.cylinder_along((u - 0.005, u + 0.005), 0.083, 0.165, shade(color, 0.7))
-        m.box((-0.06, 0.06), (-0.04, 0.04), (0.242, 0.246), STEEL)
-        m.cylinder_up(0.0, 0.01, (0.27, 0.285), shade(color, 0.6))
-        for v in (0.084, -0.084):
-            parts.plate(m, (-0.11, -0.05), (0.13, 0.17), v, (240, 240, 236))
-            parts.plate(m, (-0.1, -0.06), (0.137, 0.163), v * 1.005, shade(color, 0.8))
-        for v in (-0.09, 0.09):
-            m.box((-h + 0.01, h - 0.01), (v - 0.004, v + 0.004), (0.085, 0.09), STEEL)
-    parts.ladder(m, 0.06, (0.085, 0.24), 0.083)
-    parts.brake_wheel(m, -h, 0.12)
-
-
-def _deck(m: Model) -> None:
-    h = CAR_HALF
-    m.box((-h, h), (-0.08, 0.08), (0.06, 0.085), DECK)
-
-
-def _car_carrier(m: Model, good: Good, full: bool) -> None:
-    _deck(m)
-    _stakes(m)
-    if full:
-        for u in (-0.12, 0.12):
-            m.box((u - 0.09, u + 0.09), (-0.05, 0.05), (0.095, 0.14), AUTO_BODY)
-            m.box((u - 0.05, u + 0.05), (-0.045, 0.045), (0.14, 0.18), WINDOW)
-            with m.fine():
-                m.box((u - 0.05, u + 0.05), (-0.046, 0.046), (0.176, 0.182), AUTO_BODY)
-                for at in (u - 0.055, u + 0.055):
-                    for v in (0.05, -0.05):
-                        parts.ring(m, at, 0.1, 0.018, v * 1.01, BLACK_IRON, 10)
-                        parts.ring(m, at, 0.1, 0.008, v * 1.02, STEEL, 8)
-                parts.front_plate(m, u + 0.0906, (-0.04, -0.025), (0.12, 0.13), parts.LAMP)
-                parts.front_plate(m, u + 0.0906, (0.025, 0.04), (0.12, 0.13), parts.LAMP)
-
-
-def _stakes(m: Model) -> None:
-    """Stakes standing up along a flat wagon's sides."""
-    h = CAR_HALF
-    with m.fine():
-        for u in (-h + 0.02, 0.0, h - 0.02):
-            for v in ((0.074, 0.082), (-0.082, -0.074)):
-                m.box((u - 0.004, u + 0.004), v, (0.085, 0.13), FRAME)
-
-
-def _tank_carrier(m: Model, good: Good, full: bool) -> None:
-    _deck(m)
-    if full:
-        m.box((-0.2, 0.2), (-0.07, 0.07), (0.085, 0.15), TANK_HULL)
-        m.box((-0.08, 0.08), (-0.05, 0.05), (0.15, 0.2), shade(TANK_HULL, 0.85))
-        m.box((0.08, 0.26), (-0.012, 0.012), (0.165, 0.185), shade(TANK_HULL, 0.6))
-        with m.fine():
-            for v in (0.0706, -0.0706):
-                parts.plate(m, (-0.2, 0.2), (0.085, 0.125), v, shade(TANK_HULL, 0.45))
-                for u in (-0.15, -0.075, 0.0, 0.075, 0.15):
-                    parts.ring(m, u, 0.104, 0.018, v * 1.01, shade(TANK_HULL, 0.8), 10)
-            m.cylinder_up(-0.04, 0.012, (0.2, 0.215), shade(TANK_HULL, 0.7))
-
-
-def _plane_carrier(m: Model, good: Good, full: bool) -> None:
-    _deck(m)
-    if full:
-        m.box((-0.24, 0.24), (-0.03, 0.03), (0.09, 0.15), PLANE_BODY)
-        m.box((-0.05, 0.05), (-0.085, 0.085), (0.12, 0.135), shade(PLANE_BODY, 0.85))
-        m.box((-0.24, -0.17), (-0.012, 0.012), (0.15, 0.2), shade(PLANE_BODY, 0.75))
-        with m.fine():
-            for v in (0.0306, -0.0306):
-                for k in range(6):
-                    u = -0.14 + k * 0.045
-                    parts.plate(m, (u - 0.008, u + 0.008), (0.125, 0.138), v, WINDOW)
-                parts.plate(m, (0.18, 0.225), (0.125, 0.142), v, WINDOW)
-                parts.plate(m, (-0.24, 0.24), (0.105, 0.11), v * 1.003, EXPRESS_BLUE)
-            for v in (-0.06, 0.06):
-                start = len(m.faces)
-                m.cylinder_along((-0.03, 0.03), 0.014, 0.112, shade(PLANE_BODY, 0.7))
-                m.move(start, 0.0, v)
-
-
-def _boxcar(m: Model, good: Good, full: bool) -> None:
-    h = CAR_HALF
-    body, roof = {
-        Good.GOODS: (BOXCAR, ROOF_GREY),
-        Good.CANS: (BOXCAR, ROOF_GREY),
-        Good.BANANAS: (BANANA_VAN, (240, 236, 220)),
-        Good.BREAD: (BREAD_VAN, (236, 226, 204)),
-    }[good]
-    m.body((-h, h), (-0.08, 0.08), (0.06, 0.24), body)
-    _roof(m, (-h - 0.01, h + 0.01), 0.088, (0.24, 0.26), roof)
-    door = shade(body, 0.7) if full else WINDOW
-    with m.coarse():
-        m.panel((-0.06, 0.06), (0.07, 0.22), 0.0805, door)
-    m.panel((-h + 0.01, h - 0.01), (0.07, 0.085), 0.0806, shade(body, 0.75))
-    stripe = {Good.CANS: CANS_STRIPE, Good.BANANAS: (110, 150, 50), Good.BREAD: (236, 200, 140)}
-    if good == Good.CANS:
-        m.panel((-h + 0.01, h - 0.01), (0.2, 0.215), 0.0806, CANS_STRIPE)
-    _van_fine(m, body, stripe.get(good, (190, 150, 100)), full)
-
-
-def _grain_hopper(m: Model, good: Good, full: bool) -> None:
-    h = CAR_HALF
-    body = (
-        GRAIN_HOPPER if good in (Good.WHEAT, Good.RICE, Good.SOYBEANS, Good.MAIZE) else SUGAR_HOPPER
-    )
-    m.body((-h, h), (-0.08, 0.08), (0.06, 0.2), body)
-    m.panel((-h + 0.02, h - 0.02), (0.08, 0.18), 0.0805, shade(body, 0.85))
-    if good == Good.SUGAR:
-        with m.coarse():
-            m.box((-h + 0.01, h - 0.01), (-0.07, 0.07), (0.2, 0.235), shade(body, 0.95))
-        with m.fine():
-            m.vault((-h + 0.005, h - 0.005), 0.08, (0.2, 0.237), shade(body, 0.95))
-            for u in (-0.15, -0.05, 0.05, 0.15):
-                m.box((u - 0.025, u + 0.025), (-0.025, 0.025), (0.235, 0.243), shade(body, 0.75))
-        parts.ribs(m, (-h + 0.01, h - 0.01), (0.062, 0.2), 0.0805, shade(body, 0.9), 6)
-        parts.end_ladder(m, h, (0.07, 0.235))
-        return
-    if full:
-        with m.coarse():
-            m.box((-h + 0.02, h - 0.02), (-0.07, 0.07), (0.2, 0.22), GRAIN)
-            m.box((-0.12, 0.12), (-0.05, 0.05), (0.22, 0.24), GRAIN)
-    _open_top(m, body, GRAIN if full else None, 0.2)
-
-
-def _fruit_wagon(m: Model, good: Good, full: bool) -> None:
-    h = CAR_HALF
-    m.box((-h, h), (-0.08, 0.08), (0.06, 0.13), DECK)
-    m.panel((-h + 0.02, h - 0.02), (0.075, 0.12), 0.0805, shade(DECK, 0.8))
-    parts.lines(m, (-h + 0.02, h - 0.02), (0.075, 0.12), 0.0806, shade(DECK, 0.6), 2)
-    parts.brake_wheel(m, -h, 0.12)
-    if full:
-        fruit = {Good.APPLES: APPLE, Good.DATES: DATE, Good.ORANGES: ORANGE}[good]
-        with m.coarse():
-            m.box((-h + 0.02, h - 0.02), (-0.07, 0.07), (0.13, 0.16), fruit)
-            m.box((-0.13, 0.13), (-0.05, 0.05), (0.16, 0.18), fruit)
-            if good == Good.APPLES:
-                for u in (-0.15, -0.05, 0.06, 0.14):
-                    m.box((u - 0.012, u + 0.012), (-0.04, -0.02), (0.16, 0.175), APPLE_LIGHT)
-        with m.fine():
-            for row, z in enumerate((0.13, 0.172)):
-                for u in (-0.165, -0.055, 0.055, 0.165) if row == 0 else (-0.11, 0.0, 0.11):
-                    for v in ((-0.068, -0.003), (0.003, 0.068)):
-                        m.box((u - 0.05, u + 0.05), v, (z, z + 0.04), shade(WOOD, 1.1 - 0.1 * row))
-                        m.box(
-                            (u - 0.044, u + 0.044),
-                            (v[0] + 0.006, v[1] - 0.006),
-                            (z + 0.04, z + 0.046),
-                            fruit,
-                        )
-                        m.box(
-                            (u - 0.03, u + 0.0),
-                            (v[0] + 0.012, v[1] - 0.03),
-                            (z + 0.046, z + 0.05),
-                            shade(fruit, 1.3),
-                        )
-
-
-def _coal_hopper(m: Model, good: Good, full: bool) -> None:
-    h = CAR_HALF
-    m.body((-h, h), (-0.08, 0.08), (0.06, 0.19), HOPPER)
-    m.panel((-h + 0.02, h - 0.02), (0.08, 0.17), 0.0805, shade(HOPPER, 0.85))
-    if full:
-        with m.coarse():
-            m.box((-h + 0.02, h - 0.02), (-0.07, 0.07), (0.19, 0.22), COAL)
-            m.box((-0.1, 0.1), (-0.05, 0.05), (0.22, 0.24), COAL)
-    _open_top(m, HOPPER, (52, 52, 56) if full else None, 0.19)
-
-
-def _log_wagon(m: Model, good: Good, full: bool) -> None:
-    h = CAR_HALF
-    m.box((-h, h), (-0.08, 0.08), (0.06, 0.085), DECK)
-    for u in (-h + 0.005, h - 0.025):
-        m.box((u, u + 0.02), (-0.08, 0.08), (0.085, 0.2), FRAME)
-    if full:
-        with m.coarse():
-            for row, z in enumerate((0.115, 0.17)):
-                for v in (-0.045, 0.0, 0.045)[: 3 - row]:
-                    start = len(m.faces)
-                    m.cylinder_along((-h + 0.03, h - 0.03), 0.026, z, LOG, LOG_END)
-                    m.move(start, 0.0, v)
-        _logs(m, (-h + 0.03, h - 0.03), 0.085, 0.07, 0.0175)
-        with m.fine():
-            for u in (-0.08, 0.08):
-                m.cylinder_along((u - 0.004, u + 0.004), 0.004, 0.2, BLACK_IRON)
-                for v in (0.074, -0.074):
-                    parts.plate(m, (u - 0.003, u + 0.003), (0.09, 0.2), v, BLACK_IRON)
-
-
-def _coach(m: Model, good: Good, full: bool) -> None:
-    h = CAR_HALF
-    m.body((-h, h), (-0.08, 0.08), (0.06, 0.23), COACH)
-    _roof(m, (-h - 0.01, h + 0.01), 0.086, (0.23, 0.25), ROOF_GREY, 0.275)
-    with m.coarse():
-        m.box((-h + 0.02, h - 0.02), (-0.07, 0.07), (0.25, 0.265), ROOF_GREY)
-    m.panel((-h + 0.01, h - 0.01), (0.105, 0.122), 0.0805, COACH_BAND)
-    window = LIT_WINDOW if full else WINDOW
-    with m.coarse():
-        for u in (-0.17, -0.085, 0.0, 0.085, 0.17):
-            m.panel((u - 0.03, u + 0.03), (0.135, 0.195), 0.0806, window)
-    m.panel((-h + 0.01, h - 0.01), (0.07, 0.085), 0.0806, shade(COACH, 0.75))
-    for u in (-0.12, -0.04, 0.04, 0.12):
-        parts.window_frames(m, (u - 0.032, u + 0.032), (0.133, 0.197), 0.0806, COACH_BAND, window)
-    _coach_fine(m, COACH, COACH_BAND, window)
-
-
-def _coach_fine(m: Model, body: RGB, band: RGB, window: RGB) -> None:
-    """A coach's doors at both ends with drop lights, handles and steps under them, lining,
-    vents along the roof and gangways at the ends."""
-    h = CAR_HALF
-    with m.fine():
-        for v in (0.0806, -0.0806):
-            for u in (-h + 0.035, h - 0.035):
-                parts.plate(m, (u - 0.022, u + 0.022), (0.066, 0.222), v, shade(body, 0.7))
-                parts.plate(m, (u - 0.018, u + 0.018), (0.07, 0.218), v * 1.004, body)
-                parts.plate(m, (u - 0.012, u + 0.012), (0.15, 0.198), v * 1.008, window)
-                parts.plate(m, (u + 0.01, u + 0.016), (0.12, 0.13), v * 1.008, BRASS)
-                m.box((u - 0.018, u + 0.018), tuple(sorted((v, v * 1.15))), (0.042, 0.048), FRAME)
-            parts.plate(m, (-h + 0.06, h - 0.06), (0.204, 0.208), v, band)
-        for u in (-0.12, 0.0, 0.12):
-            m.cylinder_up(u, 0.012, (0.265, 0.278), shade(ROOF_GREY, 0.75))
-        for end in (h, -h):
-            out = 1.0 if end > 0 else -1.0
-            m.box(
-                tuple(sorted((end, end + out * 0.012))),
-                (-0.045, 0.045),
-                (0.08, 0.22),
-                shade(FRAME, 1.6),
-            )
-
-
-def dining() -> Model:
-    """An express's dining car: umber below and cream above, its saloon windows always lit,
-    with a kitchen at the back end behind small windows and a stovepipe through the roof."""
-    m = Model()
-    h = CAR_HALF
-    m.box((-h, h), (-0.07, 0.07), (0.035, 0.06), FRAME)
-    m.wheels([h - 0.07, -h + 0.07], 0.035, FRAME, 0.075)
-    m.body((-h, h), (-0.08, 0.08), (0.06, 0.23), DINER)
-    m.panel((-h + 0.01, h - 0.01), (0.125, 0.215), 0.0805, DINER_CREAM)
-    _roof(m, (-h - 0.01, h + 0.01), 0.086, (0.23, 0.25), ROOF_GREY)
-    m.box((-h + 0.08, h - 0.02), (-0.045, 0.045), (0.25, 0.27), shade(ROOF_GREY, 0.8))
-    m.box((-h + 0.025, -h + 0.055), (-0.015, 0.015), (0.25, 0.3), BLACK_IRON)
-    for u in (-0.03, 0.06, 0.15):
-        m.panel((u - 0.035, u + 0.035), (0.14, 0.2), 0.0806, LIT_WINDOW)
-        parts.window_frames(m, (u - 0.035, u + 0.035), (0.14, 0.2), 0.0806, DINER, LIT_WINDOW, 2)
-    for u in (-0.2, -0.15):
-        m.panel((u - 0.015, u + 0.015), (0.17, 0.2), 0.0806, WINDOW)
-    m.panel((-h + 0.01, h - 0.01), (0.07, 0.085), 0.0806, shade(DINER, 0.75))
-    with m.fine():
-        for v in (0.0806, -0.0806):
-            parts.plate(m, (-h + 0.01, h - 0.01), (0.125, 0.129), v, BRASS)
-            parts.plate(m, (-h + 0.01, h - 0.01), (0.211, 0.215), v, BRASS)
-    _underframe(m)
-    return m
-
-
-def _mail_van(m: Model, good: Good, full: bool) -> None:
-    h = CAR_HALF
-    m.body((-h, h), (-0.08, 0.08), (0.06, 0.24), MAIL_VAN)
-    _roof(m, (-h - 0.01, h + 0.01), 0.088, (0.24, 0.26), ROOF_GREY)
-    m.panel((-h + 0.01, h - 0.01), (0.2, 0.215), 0.0805, BRASS)
-    door = shade(MAIL_VAN, 0.7) if full else WINDOW
-    m.panel((-0.05, 0.05), (0.07, 0.19), 0.0806, door)
-    m.panel((-h + 0.03, -h + 0.08), (0.15, 0.19), 0.0806, WINDOW)
-    m.panel((h - 0.08, h - 0.03), (0.15, 0.19), 0.0806, WINDOW)
-    with m.fine():
-        for v in (0.0806, -0.0806):
-            for u in (-h + 0.055, h - 0.055):
-                parts.plate(m, (u - 0.02, u + 0.02), (0.165, 0.169), v * 1.004, MAIL_VAN)
-            parts.plate(m, (0.065, 0.135), (0.1, 0.15), v, (236, 228, 200))
-            parts.bar(m, (0.065, 0.15), (0.1, 0.122), 0.005, v * 1.004, shade(MAIL_VAN, 0.8))
-            parts.bar(m, (0.135, 0.15), (0.1, 0.122), 0.005, v * 1.004, shade(MAIL_VAN, 0.8))
-            parts.plate(m, (-0.046, 0.046), (0.125, 0.13), v * 1.004, BRASS)
-
-
-def _steel_wagon(m: Model, good: Good, full: bool) -> None:
-    h = CAR_HALF
-    _deck(m)
-    _stakes(m)
-    if full:
-        with m.fine():
-            for u in (-0.15, 0.0, 0.15):
-                m.box((u - 0.012, u + 0.012), (-0.07, 0.07), (0.085, 0.095), WOOD)
-        for v in (-0.04, 0.04):
-            m.box((-h + 0.03, h - 0.03), (v - 0.03, v + 0.03), (0.095, 0.13), STEEL)
-            parts.lines(
-                m, (-h + 0.03, h - 0.03), (0.095, 0.13), abs(v) + 0.0306, shade(STEEL, 0.75), 1
-            )
-        m.box((-h + 0.05, h - 0.05), (-0.03, 0.03), (0.13, 0.165), STEEL)
-
-
-def _plank_wagon(m: Model, good: Good, full: bool) -> None:
-    """A stake wagon with two stacks of sawn boards, their ends showing pale, and the gaps
-    between the layers."""
-    h = CAR_HALF
-    _deck(m)
-    _stakes(m)
-    if full:
-        for v in (-0.04, 0.04):
-            m.box((-h + 0.03, h - 0.03), (v - 0.032, v + 0.032), (0.085, 0.16), PLANK)
-            parts.lines(
-                m, (-h + 0.03, h - 0.03), (0.085, 0.16), abs(v) + 0.0326, shade(PLANK, 0.7), 3
-            )
-        with m.fine():
-            for u in (-h + 0.03, h - 0.03):
-                m.box((u - 0.004, u + 0.004), (-0.07, 0.07), (0.085, 0.16), PLANK_END)
-
-
-# The body of each car that is not a van, hopper, heap or tank (VANS, HOPPERS, HEAPS, TANKS).
-CAR_BODIES: dict[Good, CarBody] = {
-    Good.CARS: _car_carrier,
-    Good.TANKS: _tank_carrier,
-    Good.PLANES: _plane_carrier,
-    Good.GOODS: _boxcar,
-    Good.CANS: _boxcar,
-    Good.BANANAS: _boxcar,
-    Good.BREAD: _boxcar,
-    Good.WHEAT: _grain_hopper,
-    Good.SUGAR: _grain_hopper,
-    Good.RICE: _grain_hopper,
-    Good.SOYBEANS: _grain_hopper,
-    Good.MAIZE: _grain_hopper,
-    Good.APPLES: _fruit_wagon,
-    Good.DATES: _fruit_wagon,
-    Good.ORANGES: _fruit_wagon,
-    Good.COAL: _coal_hopper,
-    Good.LOGS: _log_wagon,
-    Good.PLANKS: _plank_wagon,
-    Good.PASSENGERS: _coach,
-    Good.MAIL: _mail_van,
-    Good.STEEL: _steel_wagon,
-}
-# The load of each heap wagon (HEAPS) when it is drawn fine, lumps where none is given.
-HEAP_LOADS: dict[Good, Callable[[Model, RGB], None]] = {
-    Good.WOOL: _bales,
-    Good.COTTON: _bales,
-    Good.FLAX: _bales,
-    Good.HOPS: _bales,
-    Good.BARRELS: _barrels,
-    Good.BRICKS: _bricks,
-    Good.MACHINERY: _crated,
-    Good.GRAPES: _tubs,
-}
-
-
 class Look(Enum):
     ENGINE = "engine"
     TENDER = "tender"
     DINING = "dining"
+    SECTION = "section"
 
 
 @dataclass(frozen=True)
@@ -2842,12 +2118,35 @@ ENGINES: dict[str, EngineModel] = {
 }
 
 
+# Every look: each engine and tender, each car for a good, loaded or not, and each dining car, of
+# every generation of wagons, and the sections in a maglev's look its cars take behind it.
 MODELS: dict[object, Callable[[], Model]] = {
     **{(Look.ENGINE, name): model.engine for name, model in ENGINES.items()},
     **{(Look.TENDER, name): model.tender for name, model in ENGINES.items() if model.tender},
-    Look.DINING: dining,
-    **{(good, full): (lambda g=good, f=full: car(g, f)) for good in Good for full in (True, False)},
+    **{
+        (Look.DINING, generation): (lambda n=generation: dining(n))
+        for generation in range(1, GENERATIONS + 1)
+    },
+    **{
+        (good, full, generation): (lambda g=good, f=full, n=generation: car(g, f, n))
+        for generation in range(1, GENERATIONS + 1)
+        for good in Good
+        for full in (True, False)
+    },
+    (Look.SECTION, Look.DINING): lambda: section(None, True),
+    **{
+        (Look.SECTION, good, full): (lambda g=good, f=full: section(g, f))
+        for good in SECTION_GOODS
+        for full in (True, False)
+    },
 }
+
+
+def generation_of(look: object) -> int | None:
+    """The generation of wagons a car's look is of, or None for an engine's or a tender's."""
+    if isinstance(look, tuple) and isinstance(look[-1], int) and not isinstance(look[-1], bool):
+        return look[-1]
+    return None
 
 
 @dataclass(frozen=True)
@@ -3133,7 +2432,8 @@ SHEET_WIDTH = 2432
 class GrownTrainSprites:
     """Looks of engines and cars packed into one picture as train_sprites packs them, each drawn
     only once it is first wanted or, a few at a time, ahead of being wanted: drawing every look
-    at once would hold up loading a game."""
+    at once would hold up loading a game. Ahead go every engine and tender, and the cars of each
+    generation of wagons once one of its cars is wanted: the others may never run."""
 
     def __init__(
         self, matrix_key: tuple[float, float, float, float], looks: Iterable[object] = ()
@@ -3143,7 +2443,8 @@ class GrownTrainSprites:
         self.places: dict[tuple[object, int], tuple[int, int, int, int, int, int]] = {}
         # Where the next picture goes, and how tall the row it goes in is so far.
         self._x = self._y = self._row = 0
-        self._ahead = iter(MODELS)
+        self._ahead = deque(look for look in MODELS if generation_of(look) is None)
+        self._generations: set[int] = set()
         for look in looks:
             self.draw(look)
 
@@ -3165,6 +2466,10 @@ class GrownTrainSprites:
         """Draws a look on the picture unless it is there already."""
         if self.has(look):
             return
+        generation = generation_of(look)
+        if generation is not None and generation not in self._generations:
+            self._generations.add(generation)
+            self._ahead.extend(other for other in MODELS if generation_of(other) == generation)
         for index, picture in enumerate(far_pictures(self._matrix_key, look)):
             w, h = picture.image.size
             if self._x + w > SHEET_WIDTH:
@@ -3183,8 +2488,5 @@ class GrownTrainSprites:
     def draw_ahead(self, until: float) -> None:
         """Draws looks not wanted yet, one after another while time.perf_counter() is before
         `until`."""
-        while time.perf_counter() < until:
-            look = next(self._ahead, None)
-            if look is None:
-                return
-            self.draw(look)
+        while self._ahead and time.perf_counter() < until:
+            self.draw(self._ahead.popleft())
