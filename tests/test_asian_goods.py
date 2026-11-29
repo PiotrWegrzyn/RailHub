@@ -62,12 +62,12 @@ def test_tea_likes_hillsides_five_times_as_much_as_plains() -> None:
     assert hills / plains == pytest.approx(5.0)
 
 
-def test_tea_and_coffee_both_meet_the_need_for_hot_drinks() -> None:
+def test_tea_coffee_and_cocoa_all_meet_the_need_for_hot_drinks() -> None:
     drinks = FITS[Need.HOT_DRINKS]
 
     tenement = needs_of(BuildingKind.TENEMENT, 1850)
 
-    assert set(drinks) == {Good.COFFEE, Good.TEA}
+    assert set(drinks) == {Good.COFFEE, Good.TEA, Good.COCOA}
     assert Need.HOT_DRINKS in tenement and Need.COFFEE not in tenement
 
 

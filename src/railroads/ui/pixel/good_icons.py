@@ -213,6 +213,26 @@ def bullion() -> Sprite:
     return p.sprite()
 
 
+def furs() -> Sprite:
+    """A folded brown pelt with a darker stripe down its back."""
+    p = _canvas()
+    fur: RGB = (150, 106, 72)
+    p.polygon([(-7, -4), (6, -6), (8, 4), (-6, 6)], fur, shade(fur, 0.6))
+    p.line([(-5, 0), (6, -1)], shade(fur, 0.65))
+    return p.sprite()
+
+
+def cocoa() -> Sprite:
+    """A ridged brown cocoa pod split open on its pale beans."""
+    p = _canvas()
+    pod: RGB = (150, 84, 44)
+    p.ellipse(-7, -4, 7, 4, pod)
+    for x in (-4, 0, 4):
+        p.line([(x, -3), (x, 3)], shade(pod, 0.7))
+    p.ellipse(-2, -1, 2, 2, (226, 204, 170))
+    return p.sprite()
+
+
 def diamonds() -> Sprite:
     p = _canvas()
     ice: RGB = (176, 232, 255)
@@ -1294,6 +1314,8 @@ ICONS: dict[str, Callable[[], Sprite]] = {
     "silver": silver,
     "precious metals": precious,
     "bullion": bullion,
+    "furs": furs,
+    "cocoa": cocoa,
     "oil": oil,
     "salt": salt,
     "wool": wool,
