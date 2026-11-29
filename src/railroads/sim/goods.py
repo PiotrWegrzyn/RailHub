@@ -473,25 +473,25 @@ PRICES: Mapping[Good, float] = MappingProxyType(
         Good.CASTINGS: 62.5,
         Good.SAUSAGES: 22,
         Good.JUICE: 46.6,
-        Good.COLA: 40,
+        Good.COLA: 50,
         Good.LUXURIES: 500,
         Good.SHEEP: 25,
         Good.MEAT: 9.6,
         Good.FLAX: 34.8,
         Good.HOPS: 18,
         Good.MACHINERY: 352,
-        Good.BRICKS: 76.2,
-        Good.CEMENT: 233,
+        Good.BRICKS: 95.2,
+        Good.CEMENT: 291,
         Good.GLASS: 31.8,
         Good.BEER: 7.2,
         Good.VODKA: 180,
         Good.SAKE: 24,
         Good.LEATHER: 40,
-        Good.SHOES: 235,
+        Good.SHOES: 242,
         Good.PLASTICS: 60,
         Good.APPLIANCES: 500,
-        Good.PAPER: 30,
-        Good.NEWSPAPERS: 12,
+        Good.PAPER: 24,
+        Good.NEWSPAPERS: 11.6,
         Good.REFINED_SUGAR: 50,
         Good.PORCELAIN: 36.6,
         Good.COAL: 15,
@@ -526,7 +526,7 @@ PRICES: Mapping[Good, float] = MappingProxyType(
         Good.MAIL: 40,
         Good.GOLD: 260,
         Good.DIAMONDS: 3000,
-        Good.CARS: 6000,
+        Good.CARS: 7500,
         Good.GUNS: 187,
         Good.TANKS: 12_600,
         Good.PLANES: 19_000,
@@ -707,7 +707,7 @@ RECIPES: Mapping[BuildingKind, Recipe] = MappingProxyType(
             BuildingKind.COLA_BOTTLER: Recipe(
                 Good.COLA,
                 60,
-                {Need.REFINED_SUGAR: 0.25, Need.CHEMICALS: 0.1, Need.COFFEE: 0.05},
+                {Need.REFINED_SUGAR: 0.19, Need.CHEMICALS: 0.074, Need.COFFEE: 0.037},
                 {Need.GLASS: 0.2},
                 boost_most=0.5,
             ),
@@ -759,16 +759,16 @@ RECIPES: Mapping[BuildingKind, Recipe] = MappingProxyType(
             BuildingKind.CAR_FACTORY: Recipe(
                 Good.CARS,
                 12,
-                {Need.STEEL: 6.2, Need.FUEL: 2.5},
+                {Need.STEEL: 3.9, Need.FUEL: 1.6},
                 {Need.LEATHER: 1.0},
                 boost_most=SEATS_BOOST,
             ),
             BuildingKind.MACHINE_WORKS: Recipe(
                 Good.MACHINERY, 25, {Need.STEEL: 1.0, Need.COPPER: 0.5}
             ),
-            BuildingKind.BRICKWORKS: Recipe(Good.BRICKS, 13, {Need.CLAY: 7.0}, {Need.COAL: 1.0}),
+            BuildingKind.BRICKWORKS: Recipe(Good.BRICKS, 13, {Need.CLAY: 4.3}, {Need.COAL: 1.0}),
             BuildingKind.CEMENT_WORKS: Recipe(
-                Good.CEMENT, 9, {Need.LIMESTONE: 10.0}, {Need.COAL: 1.0}
+                Good.CEMENT, 9, {Need.LIMESTONE: 5.0}, {Need.COAL: 1.0}
             ),
             BuildingKind.GLASSWORKS: Recipe(
                 Good.GLASS, 40, {Need.SAND: 0.5}, {Need.COAL: 0.25, Need.LIMESTONE: 0.25}
@@ -802,7 +802,7 @@ RECIPES: Mapping[BuildingKind, Recipe] = MappingProxyType(
             BuildingKind.PAPER_MILL: Recipe(
                 Good.PAPER,
                 60,
-                {Need.WOOD_CHIPS: 0.1},
+                {Need.WOOD_CHIPS: 0.19},
                 {Need.CHEMICALS: 0.25},
                 takes_more={Need.CHEMICALS: 1.0},
             ),
