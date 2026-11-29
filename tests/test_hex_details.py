@@ -98,8 +98,8 @@ def test_a_tenement_must_have_half_its_food_common_goods_and_heating_and_takes_t
     details = describe(growth, (5, 5))
 
     tenement = details.buildings[0]
-    assert tenement.needs == [(Need.FOOD, 35), (Need.COMMON, 40), (Need.HEATING, 12)]
-    assert dict(tenement.bonus) == {Need.FOOD: 35, **bonus_of(BuildingKind.TENEMENT, 1850)}
+    assert tenement.needs == [(Need.FOOD, 31.5), (Need.COMMON, 40), (Need.HEATING, 12)]
+    assert dict(tenement.bonus) == {Need.FOOD: 31.5, **bonus_of(BuildingKind.TENEMENT, 1850)}
     assert {flow.good for flow in tenement.got} == {Need.FOOD, Need.COMMON, Need.HEATING}
     assert {flow.good for flow in tenement.bonus_got} == {
         Need.FOOD,

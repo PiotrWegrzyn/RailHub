@@ -610,8 +610,8 @@ window (H) lists the same.
 | Building | Makes a month at most | Must get a month | Bonus goods and boosts a month |
 |---|---|---|---|
 | House |  | 6 food, 2 heating | 6 food, 0.3 soy sauce, 0.6 beer, 0.6 newspapers (from 1600), 3 common goods, 0.3 vodka (from 1600), 0.3 refined sugar (from 1800), 0.05 bricks, 0.12 glass, 0.3 limestone, 0.3 wax, 0.6 cola (from food and drink demand 13), 0.05 cars (from vehicles demand 14), 0.1 appliances (from modern goods demand 15) |
-| Tenement |  | 35 food, 40 common goods, 12 heating | 35 food, 3 soy sauce, 6 salt, 12 goods, 6 hot drinks (from 1700), 6 tools (from era 3), 6 beer, 6 vodka (from 1600), 3 bricks, 6 glass, 3 cement (from era 3), 6 refined sugar (from 1800), 6 newspapers (from 1600), 6 limestone, 0.6 luxury goods (from 1700), 3 wax, 2 furniture, 6 cola (from food and drink demand 13), 0.3 cars (from vehicles demand 13), 0.5 appliances (from modern goods demand 14) |
-| Block of flats |  | 125 food, 200 common goods, 50 heating | 125 food, 10 soy sauce, 20 salt, 25 goods, 20 hot drinks (from 1700), 6 tools (from era 3), 20 fuel (from era 2), 2 cars (from era 4), 20 beer, 20 vodka (from 1600), 12 bricks, 12 cement (from era 3), 30 glass, 20 newspapers (from 1600), 3 appliances (from era 6), 20 refined sugar (from 1800), 3 luxury goods (from 1700), 12 furniture, 30 cola (from food and drink demand 13) |
+| Tenement |  | 28 food, 40 common goods, 12 heating | 35 food, 3 soy sauce, 6 salt, 3.8 goods, 6 hot drinks (from 1700), 1.9 tools (from era 3), 6 beer, 1.9 vodka (from 1600), 3 bricks, 6 glass, 0.95 cement (from era 3), 6 refined sugar (from 1800), 6 newspapers (from 1600), 6 limestone, 0.6 luxury goods (from 1700), 3 wax, 2 furniture, 6 cola (from food and drink demand 13), 0.3 cars (from vehicles demand 13), 0.5 appliances (from modern goods demand 14) |
+| Block of flats |  | 100 food, 200 common goods, 50 heating | 125 food, 10 soy sauce, 20 salt, 14 goods, 20 hot drinks (from 1700), 6 tools (from era 3), 20 fuel (from era 2), 2 cars (from era 4), 20 beer, 11 vodka (from 1600), 12 bricks, 6.7 cement (from era 3), 30 glass, 20 newspapers (from 1600), 3 appliances (from era 6), 20 refined sugar (from 1800), 1.7 luxury goods (from 1700), 6.7 furniture, 30 cola (from food and drink demand 13) |
 | Farm | 10 wheat |  | 3 machinery (from machines and tools demand 10), 6 limestone (from ore and stone demand 3), 3 fertiliser (from chemicals and building demand 10), 1.2 fuel (from oil and fuel demand 11) |
 | Orchard | 5 apples |  |  |
 | Date palms | 5 dates |  |  |
@@ -787,14 +787,14 @@ window (H) lists the same.
 | Mega gasworks (era 2) | 750 gas | 375 coal (from 1700) |  |
 | Big porcelain works (1710) | 50 porcelain | 105 clay | 12.5 coal (from 1700) |
 | Mega porcelain works (1710) | 125 porcelain | 262.5 clay | 31.25 coal (from 1700) |
-| Skyscraper |  | 20 goods, 3 clothes (from 1780), 12 wine, 12 fuel (from era 2), 20 electronics (from era 6), 6 glass, 6 cement (from era 3), 12 paper (from 1150), 3 appliances (from era 6), 1.2 porcelain, 1.2 luxury goods (from 1700) | 6 hot drinks (from 1700), 3 furniture, 12 newspapers (from 1600) |
+| Skyscraper |  | 15 goods, 3 clothes (from 1780), 8.8 wine, 12 fuel (from era 2), 20 electronics (from era 6), 6 glass, 4.4 cement (from era 3), 12 paper (from 1150), 3 appliances (from era 6), 1.2 porcelain, 1.2 luxury goods (from 1700) | 6 hot drinks (from 1700), 3 furniture, 12 newspapers (from 1600) |
 | Car dealer (era 4) |  | 12 cars (from era 4) | 6 rubber (from era 4) |
 | Jeweller |  | 12 gold, 6 diamonds |  |
 | Carpet weaver (1700) | 3 luxury goods | 12 fibre |  |
 | Clock maker (1880) | 3 luxury goods | 6 copper (from era 4), 3 glass |  |
 | Mirror maker (1700) | 3 luxury goods | 6 glass, 0.3 gold |  |
 | Saddler | 3 luxury goods | 12 leather |  |
-| Manor |  | 60 food, 6 heating, 6 wine, 2 luxury goods (from 1700) | 3 furniture, 3 cola (from food and drink demand 13) |
+| Manor |  | 60 food, 6 heating, 4 wine, 1.3 luxury goods (from 1700) | 2 furniture, 3 cola (from food and drink demand 13) |
 | Theatre |  | 6 clothes (from 1780), 3 glass, 3 paper (from 1150) | 3 wax, 1 luxury goods (from 1700) |
 | Hospital (1850) |  | 30 food, 3 heating, 6 chemicals (from era 3), 3 glass | 6 wax |
 | Space center |  | 200 electronics (from era 6), 600 fuel (from era 2), 200 food |  |
@@ -806,12 +806,12 @@ window (H) lists the same.
 | Amusement park |  | 120 food, 30 fuel (from era 2) | 60 beer |
 | Olympic stadium |  | 300 food | 120 beer, 120 newspapers (from 1600) |
 | Tavern |  | 14 alcohol | 12 food |
-| Department store (1950) |  | 12 clothes (from 1780), 12 shoes (from 1850), 3 porcelain, 6 appliances (from era 6) | 6 furniture |
-| Hotel (1900) |  | 50 food, 6 wine | 6 beer, 6 newspapers (from 1600), 2 luxury goods (from 1700) |
+| Department store (1950) |  | 1.6 clothes (from 1780), 1.6 shoes (from 1850), 3 porcelain, 6 appliances (from era 6) | 0.81 furniture |
+| Hotel (1900) |  | 50 food, 1.7 wine | 6 beer, 6 newspapers (from 1600), 0.55 luxury goods (from 1700) |
 | Club (1900) |  | 50 alcohol | 3 chemicals (from era 3) |
 | Sushi hut |  | 40 fish, 40 rice | 6 soy sauce |
 | Builder's yard |  | 2 bricks, 2 cement (from era 3), 6 glass | 20 planks |
-| Filling station (1920) |  | 25 fuel (from era 2) |  |
+| Filling station (1920) |  | 2.4 fuel (from era 2) |  |
 | Big carpet weaver (1700) | 7.5 luxury goods | 30 fibre |  |
 | Mega carpet weaver (1700) | 18.75 luxury goods | 75 fibre |  |
 | Big clock maker (1880) | 7.5 luxury goods | 15 copper (from era 4), 7.5 glass |  |
@@ -824,7 +824,7 @@ window (H) lists the same.
 | Military base (1800) |  | 110 guns (from era 3), 60 cars (from era 4), 20 planes (from era 5), 36 clothes (from 1780), 36 shoes (from 1850) |  |
 | Headquarters (1800) |  | 300 guns (from era 3), 110 cars (from era 4), 60 planes (from era 5), 60 tanks (from era 5), 100 clothes (from 1780), 100 shoes (from 1850) |  |
 | Airport (1920) |  | 25 fuel (from era 2) |  |
-| Church |  | 6 wax | 6 incense |
+| Church |  | 1.2 wax | 1.2 incense |
 | Basilica |  | 20 wax | 12 incense |
 | Cathedral |  | 40 wax | 25 incense |
 | St. Peter's Basilica |  | 120 wax | 70 incense |
