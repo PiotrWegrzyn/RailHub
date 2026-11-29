@@ -27,6 +27,7 @@ houses merge into tenements: a business centre that houses people too (railroads
 .ALSO_GIVES). A home that merges, a skyscraper with it, gathers as many people as it houses from
 the homes within GATHER_STEPS, the smallest first and the nearest first, so the homes of the
 kind it grew from go only if smaller ones run short; skyscrapers are never pulled down for it.
+Works merge with their kind within MERGE_STEPS, so works spread over a town still find each other.
 
 Every TRADE_EVERY_MONTHS the stations hand out their goods and buildings sell to each other
 (railroads.sim.economy, settled with the railway by railroads.sim.station_trade), which leaves each
@@ -140,8 +141,10 @@ if TYPE_CHECKING:
 
 MONTHS_BEFORE_PLAY = (START_YEAR - HISTORY_START) * MONTHS_PER_YEAR
 SKYSCRAPER_FLATS = 6
-# How far a merging home gathers its people from.
+# How far a merging home gathers its people from, and how far works that merge are counted and
+# pulled down from.
 GATHER_STEPS = 2
+MERGE_STEPS = 2
 # Above this chance, a ladder draws for every cell instead of thinning.
 THINNING_UP_TO = 0.05
 SKYSCRAPER_STARS = 4
@@ -1046,14 +1049,15 @@ class Growth:
             return built
         for small, big in reversed(list(pairwise(ladder.kinds))):
             merge = ladder.merges.get(small)
-            if merge is None or self._around(small, neighbourhood) < merge.needed:
+            area = neighbourhood if self._houses_people(big) else self._merge_area(cell)
+            if merge is None or self._around(small, area) < merge.needed:
                 continue
             if ladder.one_per_cell and self._held_after(ladder, cell, small, merge.pulled_down):
                 continue
             if self._houses_people(big):
                 merged = self._gather_into(cell, ladder.kinds[: ladder.kinds.index(big)], big)
             else:
-                merged = self._replace(cell, neighbourhood, [(small, merge.pulled_down)], big)
+                merged = self._replace(cell, area, [(small, merge.pulled_down)], big)
             if merged is not None:
                 return merged
         if ladder.joins is not None:
@@ -1311,6 +1315,12 @@ class Growth:
         if self._around(BuildingKind.FLATS, neighbourhood) < SKYSCRAPER_FLATS:
             return None
         return self._gather_into(cell, ladder.kinds, BuildingKind.SKYSCRAPER)
+
+    def _merge_area(self, cell: Cell) -> list[Cell]:
+        """The cells works that merge in the cell are counted and pulled down from: the cell first,
+        then the rest within MERGE_STEPS, the nearest first."""
+        reached = sorted(self._grid.within(cell, MERGE_STEPS).items(), key=lambda item: item[1])
+        return [cell, *(near for near, _ in reached if near != cell)]
 
     def _houses_people(self, kind: BuildingKind) -> bool:
         return any(points == Points.POPULATION for points, _ in gives(kind, self.rule.points))
