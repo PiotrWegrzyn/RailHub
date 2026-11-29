@@ -579,7 +579,13 @@ Works come in three kinds, by what they do to a load. Multipliers, such as baker
 canneries, make far more food or goods than they take, worth only a little more, so feeding towns
 takes many cars and trains. Refiners, such as sawmills, sugar refineries and steel mills, make about
 as much as they take, worth about half as much again. Concentrators, such as distilleries and
-wineries, take a lot and make a little, worth much more, in a few dense cars. Wheat and rice are
+wineries, take a lot and make a little, worth much more, in a few dense cars. A work is weighed in
+doublings: three quarters of those in how many more units it makes (where each unit meets a need on
+its own), plus those in how much more they are worth, plus half of those in how many fewer cars
+they fill; a common work gets about three quarters of a doubling, a rare one one and a half, an
+epic one two and a quarter and a legendary one three. So a bakery bakes three loaves of a unit of
+wheat worth a fifth more, and a distillery five units of potatoes into a bottle worth three times
+as much. Wheat and rice are
 what towns grow on: a farm makes the most food for the least money, best baked into bread or fed to
 animals, while potatoes, fruit and grapes earn more a month and feed less. Beer is cheap and
 plentiful, sake dearer, vodka dearer still and wine the dearest and scarcest; sugar is little and
@@ -603,7 +609,7 @@ window (H) lists the same.
 | Orange farm | 5 oranges |  |  |
 | Banana plantation | 6 bananas |  |  |
 | Sugar field | 2 sugar |  |  |
-| Bakery | 70 bread | 17.5 wheat | 1.4 refined sugar (from 1800) |
+| Bakery | 70 bread | 23.33 wheat | 1.4 refined sugar (from 1800) |
 | Fishery | 5 fish |  | 1.2 fuel (from era 2) |
 | Sheep farm | 12 wool, 6 sheep |  | 60 wheat (from farming demand 2), 3 machinery (from machines and tools demand 10) |
 | Cotton field | 50 cotton |  |  |
@@ -627,8 +633,8 @@ window (H) lists the same.
 | Hop garden | 8 hops |  |  |
 | Big sausage maker (1850) | 562.5 sausages | 225 meat, 112.5 salt |  |
 | Mega sausage maker (1850) | 2,109 sausages | 843.8 meat, 421.9 salt |  |
-| Big bakery | 262.5 bread | 65.62 wheat | 5.25 refined sugar (from 1800) |
-| Mega bakery | 984.4 bread | 246.1 wheat | 19.69 refined sugar (from 1800) |
+| Big bakery | 262.5 bread | 87.5 wheat | 5.25 refined sugar (from 1800) |
+| Mega bakery | 984.4 bread | 328.1 wheat | 19.69 refined sugar (from 1800) |
 | Big tofu maker | 150 tofu | 60 soybeans |  |
 | Mega tofu maker | 562.5 tofu | 225 soybeans |  |
 | Big miso maker | 150 miso | 37.5 soybeans, 22.5 rice, 15 salt |  |
@@ -679,7 +685,7 @@ window (H) lists the same.
 | Brickworks | 13 bricks | 91 clay | 13 coal (from 1700) |
 | Cement works (era 3) | 9 cement | 90 limestone | 9 coal (from 1700) |
 | Glassworks | 40 glass | 20 sand | 10 coal (from 1700), 10 limestone |
-| Brewery | 50 beer | 10 hops | 5 barrels (from wood demand 4) |
+| Brewery | 50 beer | 16.67 hops | 5 barrels (from wood demand 4) |
 | Distillery (1600) | 6 vodka | 30 potatoes | 2.4 glass |
 | Sake brewery | 10 sake | 20 rice |  |
 | Tannery | 25 leather | 12.5 livestock | 6.25 limestone |
@@ -743,8 +749,8 @@ window (H) lists the same.
 | Mega cement works (era 3) | 56.25 cement | 562.5 limestone | 56.25 coal (from 1700) |
 | Big glassworks | 100 glass | 50 sand | 25 coal (from 1700), 25 limestone |
 | Mega glassworks | 250 glass | 125 sand | 62.5 coal (from 1700), 62.5 limestone |
-| Big brewery | 125 beer | 25 hops | 12.5 barrels (from wood demand 4) |
-| Mega brewery | 312.5 beer | 62.5 hops | 31.25 barrels (from wood demand 4) |
+| Big brewery | 125 beer | 41.67 hops | 12.5 barrels (from wood demand 4) |
+| Mega brewery | 312.5 beer | 104.2 hops | 31.25 barrels (from wood demand 4) |
 | Big distillery (1600) | 15 vodka | 75 potatoes | 6 glass |
 | Mega distillery (1600) | 37.5 vodka | 187.5 potatoes | 15 glass |
 | Big sake brewery | 25 sake | 50 rice |  |
@@ -835,8 +841,8 @@ newspapers are never drawn.
 | Tier | Worth a month | Goods, units a month |
 |---|---|---|
 | Common | $600 | wheat 150, logs 60, potatoes 50, rice 150, chickens 60, milk 60, apples 37.5, bananas 37.5, dates 37.5, oranges 37.5, sugar 30, fish 37.5, sand 50, soybeans 50, tofu 50, bricks 3.529, meat 50, dairy products 40, planks 40, wood chips 40, coal 40, gas 40, clay 40, limestone 40, miso 40, cement 2.4, steel 4.615 |
-| Rare | $2,400 | refined sugar 80, sausages 109.1, fertiliser 96, barrels 96, salt 96, iron ore 80, cans 80, wool 80, grapes 120, fuel 80, soy sauce 200, hops 133.3, glass 80, paper 80, juice 80, oil 60, cotton 60, flax 60, chemicals 60, leather 60, stove tiles 60, copper 53.33, wax 48, castings 48, incense 4.8, steel 18.46 |
-| Epic | $4,800 | rubber 80, tea 80, plastics 80, coffee 60, furniture 48, beer 888.9, porcelain 48, clothes 43.64, sake 400, shoes 32, electronics 24, goods 24, vodka 53.33, tools 19.2, wine 15, guns 19.2, machinery 16, appliances 9.6, luxury goods 9.6, steel 36.92 |
+| Rare | $2,400 | refined sugar 60, sausages 109.1, fertiliser 96, barrels 96, salt 96, iron ore 80, cans 80, wool 80, grapes 120, fuel 80, soy sauce 120, hops 133.3, glass 80, paper 80, juice 80, oil 60, cotton 60, flax 60, chemicals 60, leather 60, stove tiles 60, copper 53.33, wax 48, castings 48, incense 4.8, steel 18.46 |
+| Epic | $4,800 | rubber 80, tea 80, plastics 80, coffee 60, furniture 48, beer 666.7, porcelain 48, clothes 43.64, sake 200, shoes 32, electronics 24, goods 24, vodka 26.67, tools 19.2, wine 7.5, guns 19.2, machinery 16, appliances 9.6, luxury goods 9.6, steel 36.92 |
 | Legendary | $10,000 | gold 7.692, diamonds 3.333, cars 1.25, tanks 0.7692, planes 0.5263 |
 <!-- end table -->
 
@@ -1374,11 +1380,11 @@ what buildings' shares cost show the marked-up prices.
 <!-- table: freight -->
 | Freight a unit | Goods |
 |---|---|
-| $10 or less | bread 1.2, rice 4, wheat 4, beer 5.4, chickens 10, logs 10, milk 10 |
-| $11-20 | eggs 12, meat 12, potatoes 12, sake 12, sand 12, soy sauce 12, soybeans 12, tofu 12, clay 15, coal 15, dairy products 15, gas 15, limestone 15, miso 15, newspapers 15, planks 15, pots 15, wood chips 15, apples 16, bananas 16, dates 16, fish 16, oranges 16, hops 18, dried fish 20, grapes 20, honey 20, sugar 20 |
-| $21-40 | pigs 22, sausages 22, barrels 25, fertiliser 25, salt 25, sheep 25, cans 30, cattle 30, fuel 30, glass 30, iron ore 30, juice 30, paper 30, refined sugar 30, wool 30, chemicals 40, cola 40, cotton 40, flax 40, leather 40, oil 40, stove tiles 40 |
-| $41-200 | copper 45, castings 50, wax 50, plastics 60, rubber 60, tea 60, coffee 80, vodka 90, furniture 100, porcelain 100, clothes 110, steel 130, shoes 150, bricks 170, electronics 200, goods 200 |
-| over $200 | cement 250, guns 250, tools 250, machinery 300, wine 320, appliances 500, incense 500, luxury goods 500, gold 1,300, diamonds 3,000, cars 8,000, tanks 1.3e+04, planes 1.9e+04 |
+| $10 or less | bread 1.6, rice 4, wheat 4, beer 7.2, chickens 10, logs 10, milk 10 |
+| $11-20 | eggs 12, meat 12, potatoes 12, sand 12, soybeans 12, tofu 12, clay 15, coal 15, dairy products 15, gas 15, limestone 15, miso 15, newspapers 15, planks 15, pots 15, wood chips 15, apples 16, bananas 16, dates 16, fish 16, oranges 16, hops 18, dried fish 20, grapes 20, honey 20, soy sauce 20, sugar 20 |
+| $21-40 | pigs 22, sausages 22, sake 24, barrels 25, fertiliser 25, salt 25, sheep 25, cans 30, cattle 30, fuel 30, glass 30, iron ore 30, juice 30, paper 30, wool 30, chemicals 40, cola 40, cotton 40, flax 40, leather 40, oil 40, refined sugar 40, stove tiles 40 |
+| $41-200 | copper 45, castings 50, wax 50, plastics 60, rubber 60, tea 60, coffee 80, furniture 100, porcelain 100, clothes 110, steel 130, shoes 150, bricks 170, vodka 180, electronics 200, goods 200 |
+| over $200 | cement 250, guns 250, tools 250, machinery 300, appliances 500, incense 500, luxury goods 500, wine 640, gold 1,300, diamonds 3,000, cars 8,000, tanks 1.3e+04, planes 1.9e+04 |
 <!-- end table -->
 
 Passengers pay $15 and mail $40, as they get off the train. A good is worth nothing where no
