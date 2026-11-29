@@ -488,6 +488,8 @@ than dry land unless a row names it:
 | Appliance factory, big appliance factory, mega appliance factory | 0.00000036 + (0.00000036 + 0.0000011 per satisfied point (appliance factory x10, industry x0.1)) | population, industry x0.1, appliance factory x10 | 3 industry | one per 30,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
 | Jeweller | 0.00005 + (0.00005 + 0.00015 per satisfied point) | population x2 | 25 population | 10 cells apart, one per 26,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
 | Mint | 0.00005 + (0.00005 + 0.00015 per satisfied point) | population x2 | 40 population | 10 cells apart, one per 40,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
+| Piano factory | 0.000004 + (0.000004 + 0.000012 per satisfied point (piano factory x10, industry x0.1)) | population, industry x0.1, piano factory x10 | 25 population | from 1820, 10 cells apart, one per 40,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
+| Fashion house | 0.000004 + (0.000004 + 0.000012 per satisfied point) | population x2 | 40 population | from 1858, 10 cells apart, one per 40,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
 | Car dealer | 0.000001 + (0.000001 + 0.000003 per satisfied point) | population x2 | 120 population | one per 16,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
 | Military outpost, military base, headquarters | 0.0000015 + (0.0000015 + 0.0000045 per satisfied point) | military |  | from 1800 | only over garrison deposits |
 | Gun factory, big gun factory, mega gun factory | 0.00000027 + (0.00000027 + 0.00000081 per satisfied point (gun factory x10, industry x0.1)) | population, industry x0.1, gun factory x10 |  | from 1800, one per 26,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
@@ -508,6 +510,8 @@ than dry land unless a row names it:
 | Juice works, big juice works, mega juice works | 0.0000003 + (0.0000003 + 0.0000009 per satisfied point (juice works x10, industry x0.1)) | population, industry x0.1, juice works x10 |  | from 1870 | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
 | Cola bottling plant | 0.00000009 + (0.00000009 + 0.00000027 per satisfied point (cola bottling plant x10, industry x0.1)) | population, industry x0.1, cola bottling plant x10 |  |  | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
 | Carpet weaver, big carpet weaver, mega carpet weaver | 0.00000018 + (0.00000018 + 0.00000054 per satisfied point) | population x2 | 20 population | from 1700 | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
+| Sculptor | 0.0000006 + (0.0000006 + 0.0000018 per satisfied point) | population x2 | 3 population |  | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
+| Crystal glassworks | 0.00000018 + (0.00000018 + 0.00000054 per satisfied point (crystal glassworks x10, industry x0.1)) | population, industry x0.1, crystal glassworks x10 | 20 population | from 1700 | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
 | Clock maker, big clock maker, mega clock maker | 0.0000009 + (0.0000009 + 0.0000027 per satisfied point) | population x2 | 20 population | from 1880 | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
 | Mirror maker, big mirror maker, mega mirror maker | 0.0000009 + (0.0000009 + 0.0000027 per satisfied point) | population x2 | 20 population | from 1700 | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
 | Saddler, big saddler, mega saddler | 0.00000018 + (0.00000018 + 0.00000054 per satisfied point) | population x2 | 8 population |  | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
@@ -681,6 +685,8 @@ window (H) lists the same.
 | Chemical works (era 3) | 60 chemicals, 30 fertiliser | 26.4 salt, 26.4 boiler fuel | 15 limestone |
 | Electronics plant (era 6) | 30 electronics | 14.4 copper (from era 4), 14.4 chemicals (from era 3) | 1.5 silver |
 | Car factory (era 4) | 12 cars | 46.8 steel (from era 2), 19.2 fuel (from era 2) | 12 leather (from vehicles demand 12) |
+| Crystal glassworks (1700) | 2 luxury goods | 5 glass, 2.5 sand |  |
+| Piano factory (1820) | 4 luxury goods | 2.28 planks, 1.12 castings (from 1800), 0.56 fibre |  |
 | Gun factory (era 3) | 60 guns | 32.4 steel (from era 2), 16.2 planks |  |
 | Tank factory (era 5) | 12 tanks | 72 steel (from era 2), 24 fuel (from era 2) |  |
 | Aircraft factory (era 5) | 12 planes | 36 steel (from era 2), 12 copper (from era 4), 12 fuel (from era 2), 12 electronics (from era 6) |  |
@@ -794,6 +800,8 @@ window (H) lists the same.
 | Car dealer (era 4) |  | 12 cars (from era 4) | 6 rubber (from era 4) |
 | Jeweller | 10 luxury goods | 10 precious metals |  |
 | Mint |  | 12 bullion | 6 copper (from era 4), 6 paper (from 1150) |
+| Sculptor | 1 luxury goods | 15 limestone |  |
+| Fashion house (1858) | 4 luxury goods | 0.6 clothes (from 1780), 0.3 shoes (from 1850) |  |
 | Carpet weaver (1700) | 3 luxury goods | 12 fibre |  |
 | Clock maker (1880) | 3 luxury goods | 6 copper (from era 4), 3 glass | 0.15 precious metals |
 | Mirror maker (1700) | 3 luxury goods | 7.2 glass | 0.15 precious metals |

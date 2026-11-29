@@ -133,6 +133,10 @@ _POINTS: dict[BuildingKind, tuple[Points, int]] = {
     BuildingKind.CAR_DEALER: (Points.CORPORATE, 1),
     BuildingKind.JEWELLER: (Points.CORPORATE, 1),
     BuildingKind.MINT: (Points.CORPORATE, 1),
+    BuildingKind.SCULPTOR: (Points.CORPORATE, 1),
+    BuildingKind.CRYSTAL_GLASSWORKS: (Points.INDUSTRY, 1),
+    BuildingKind.PIANO_FACTORY: (Points.INDUSTRY, 2),
+    BuildingKind.FASHION_HOUSE: (Points.CORPORATE, 2),
     BuildingKind.SKYSCRAPER: (Points.CORPORATE, 10),
     BuildingKind.CLAY_PIT: (Points.ORE, 1),
     BuildingKind.LIMESTONE_QUARRY: (Points.ORE, 1),
@@ -721,6 +725,8 @@ TOWN_CRAFTS = (
     _town_craft(BuildingKind.JUICE_WORKS, 3, 1870, starving_years=50),
     _town_craft(BuildingKind.COLA_BOTTLER, 0.9, starving_years=50),
     _town_craft(BuildingKind.CARPET_WEAVER, 1.8, 1700, LUXURY_TOWN, 250),
+    _town_craft(BuildingKind.SCULPTOR, 6, 0, FOOD_TOWN, 250),
+    _town_craft(BuildingKind.CRYSTAL_GLASSWORKS, 1.8, 1700, LUXURY_TOWN, 250),
     _town_craft(BuildingKind.CLOCK_MAKER, 9, 1880, LUXURY_TOWN, 50),
     _town_craft(BuildingKind.MIRROR_MAKER, 9, 1700, LUXURY_TOWN, 50),
     _town_craft(BuildingKind.SADDLER, 1.8, 0, 8, 250),
@@ -1073,6 +1079,17 @@ MINTS = replace(
     apart=JEWELLERS_APART,
 )
 
+# Piano factories, from 1820, and fashion houses, from 1858, open in big towns, about one to a map
+# each, the dearest luxuries a town can buy.
+PIANO_FACTORIES = replace(
+    _works(BuildingKind.PIANO_FACTORY, {POP: 25}, 1820, land_cells_each=40_000, base=40),
+    apart=JEWELLERS_APART,
+)
+FASHION_HOUSES = replace(
+    _works(BuildingKind.FASHION_HOUSE, {POP: 40}, 1858, land_cells_each=40_000, base=40),
+    apart=JEWELLERS_APART,
+)
+
 CAR_DEALERS = _works(BuildingKind.CAR_DEALER, {POP: 120}, 0, 16_000, base=10)
 
 LADDERS = (
@@ -1099,6 +1116,8 @@ LADDERS = (
     *WORKS,
     JEWELLERS,
     MINTS,
+    PIANO_FACTORIES,
+    FASHION_HOUSES,
     CAR_DEALERS,
     MILITARY,
     GUN_FACTORIES,
