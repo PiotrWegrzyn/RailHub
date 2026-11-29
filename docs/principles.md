@@ -304,6 +304,11 @@ The ideas every change to the game should follow.
   look, the same trade grown grander, and a mega one is spectacular.
 - The game looks like a moving model railway, not pixel art; every new piece of art serves that
   look.
+- The look to aim for is the first, 1984 seasons of the children's model-railway TV series about
+  tank engines, filmed with real models on a layout: matte painted models with weathering, bright
+  but soft daylight, brick and whitewashed stations, white picket fences, gravel ballast, rolling
+  green hills, Victorian rolling stock in varnished teak, the 1850s most of all. Only the look of
+  the models and the layout: never its characters, faces, names or liveries.
 - One model at every zoom: it is drawn once at its largest and shrunk, never drawn again for each
   zoom, so the style never drifts.
 - At every zoom above 3 the ground looks the same.
