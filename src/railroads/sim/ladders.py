@@ -76,7 +76,7 @@ PASSENGERS_PER_POINT: Mapping[Points, float] = MappingProxyType(
 _POINTS: dict[BuildingKind, tuple[Points, int]] = {
     BuildingKind.HOUSE: (Points.POPULATION, 1),
     BuildingKind.TENEMENT: (Points.POPULATION, 6),
-    BuildingKind.FLATS: (Points.POPULATION, 18),
+    BuildingKind.FLATS: (Points.POPULATION, 16),
     BuildingKind.FARM: (Points.FOOD, 1),
     BuildingKind.ORCHARD: (Points.FOOD, 1),
     BuildingKind.DATE_PALMS: (Points.FOOD, 1),
@@ -102,6 +102,7 @@ _POINTS: dict[BuildingKind, tuple[Points, int]] = {
     BuildingKind.COFFEE_PLANTATION: (Points.FOOD, 1),
     BuildingKind.RUBBER_PLANTATION: (Points.FOOD, 1),
     BuildingKind.IRON_MINE: (Points.ORE, 1),
+    BuildingKind.SILVER_MINE: (Points.ORE, 1),
     BuildingKind.COPPER_MINE: (Points.ORE, 1),
     BuildingKind.GOLD_MINE: (Points.ORE, 1),
     BuildingKind.DIAMOND_MINE: (Points.ORE, 1),
@@ -131,6 +132,11 @@ _POINTS: dict[BuildingKind, tuple[Points, int]] = {
     BuildingKind.ST_PETERS: (Points.WORSHIP, 2137),
     BuildingKind.CAR_DEALER: (Points.CORPORATE, 1),
     BuildingKind.JEWELLER: (Points.CORPORATE, 1),
+    BuildingKind.MINT: (Points.CORPORATE, 1),
+    BuildingKind.SCULPTOR: (Points.CORPORATE, 1),
+    BuildingKind.CRYSTAL_GLASSWORKS: (Points.INDUSTRY, 1),
+    BuildingKind.PIANO_FACTORY: (Points.INDUSTRY, 2),
+    BuildingKind.FASHION_HOUSE: (Points.CORPORATE, 2),
     BuildingKind.SKYSCRAPER: (Points.CORPORATE, 10),
     BuildingKind.CLAY_PIT: (Points.ORE, 1),
     BuildingKind.LIMESTONE_QUARRY: (Points.ORE, 1),
@@ -216,6 +222,23 @@ POINTS: Mapping[BuildingKind, tuple[Points, int]] = MappingProxyType(
     }
 )
 
+# Points a building gives besides its own kind of them (POINTS): a block of flats has a shop on
+# its ground floor, and a skyscraper is a business centre that also houses people and holds some
+# light industry.
+ALSO_GIVES: Mapping[BuildingKind, Mapping[Points, int]] = MappingProxyType(
+    {
+        BuildingKind.FLATS: MappingProxyType({Points.CORPORATE: 2}),
+        BuildingKind.SKYSCRAPER: MappingProxyType({Points.POPULATION: 25, Points.INDUSTRY: 3}),
+    }
+)
+
+
+def gives(
+    kind: BuildingKind, points: Mapping[BuildingKind, tuple[Points, int]] = POINTS
+) -> list[tuple[Points, int]]:
+    """Every kind of points a building gives, its own kind first, and how many of each."""
+    return [points[kind], *ALSO_GIVES.get(kind, {}).items()]
+
 
 def _merges(ladder: Ladder) -> Ladder:
     """A works ladder whose works merge as they gather (railroads.sim.constructions.MERGED): so
@@ -256,7 +279,7 @@ TOWNS = Ladder(
     kinds=(BuildingKind.HOUSE, BuildingKind.TENEMENT, BuildingKind.FLATS),
     land=TOWN_LAND,
     base=20,
-    per_doubling=1680,
+    per_doubling=800,
     merges={
         BuildingKind.HOUSE: Merge(needed=6, pulled_down=6),
         BuildingKind.TENEMENT: Merge(needed=5, pulled_down=3),
@@ -391,6 +414,14 @@ COPPER_MINES = Ladder(
     base=3.15,
     most_per_cell=1,
     most_nearby=2,
+)
+# Silver is dug on mining land as gold is, far less often than iron.
+SILVER_MINES = Ladder(
+    kinds=(BuildingKind.SILVER_MINE,),
+    land=MINING_LAND,
+    base=0.25,
+    most_per_cell=1,
+    most_nearby=1,
 )
 IRON_MINES = Ladder(
     kinds=(BuildingKind.IRON_MINE,),
@@ -694,6 +725,8 @@ TOWN_CRAFTS = (
     _town_craft(BuildingKind.JUICE_WORKS, 3, 1870, starving_years=50),
     _town_craft(BuildingKind.COLA_BOTTLER, 0.9, starving_years=50),
     _town_craft(BuildingKind.CARPET_WEAVER, 1.8, 1700, LUXURY_TOWN, 250),
+    _town_craft(BuildingKind.SCULPTOR, 6, 0, FOOD_TOWN, 250),
+    _town_craft(BuildingKind.CRYSTAL_GLASSWORKS, 1.8, 1700, LUXURY_TOWN, 250),
     _town_craft(BuildingKind.CLOCK_MAKER, 9, 1880, LUXURY_TOWN, 50),
     _town_craft(BuildingKind.MIRROR_MAKER, 9, 1700, LUXURY_TOWN, 50),
     _town_craft(BuildingKind.SADDLER, 1.8, 0, 8, 250),
@@ -1003,7 +1036,7 @@ WORKS = (
     _works(BuildingKind.FURNITURE_MAKER, {}, base=0.99),
     _works(BuildingKind.WINERY, {}, base=0.4),
     _works(BuildingKind.BARREL_MAKER, {}, base=0.25, starving_years=250),
-    _works(BuildingKind.TOOL_WORKS, {IND: 2}, 0, base=60),
+    _works(BuildingKind.TOOL_WORKS, {IND: 2}, 0, base=1.62),
     _works(BuildingKind.CHEMICAL_WORKS, {IND: 3}, 0, 20_000, base=3.6),
     _works(BuildingKind.REFINERY, {}, 0, 10_000, base=3.15),
     _works(BuildingKind.CAR_FACTORY, {IND: 6}, 0, 40_000, base=36),
@@ -1039,6 +1072,24 @@ JEWELLERS = replace(
     apart=JEWELLERS_APART,
 )
 
+# Mints strike coin of silver or gold, with copper for small change and paper for banknotes, in
+# big towns, about one to a map.
+MINTS = replace(
+    _works(BuildingKind.MINT, {POP: 40}, land_cells_each=40_000, base=500),
+    apart=JEWELLERS_APART,
+)
+
+# Piano factories, from 1820, and fashion houses, from 1858, open in big towns, about one to a map
+# each, the dearest luxuries a town can buy.
+PIANO_FACTORIES = replace(
+    _works(BuildingKind.PIANO_FACTORY, {POP: 25}, 1820, land_cells_each=40_000, base=40),
+    apart=JEWELLERS_APART,
+)
+FASHION_HOUSES = replace(
+    _works(BuildingKind.FASHION_HOUSE, {POP: 40}, 1858, land_cells_each=40_000, base=40),
+    apart=JEWELLERS_APART,
+)
+
 CAR_DEALERS = _works(BuildingKind.CAR_DEALER, {POP: 120}, 0, 16_000, base=10)
 
 LADDERS = (
@@ -1052,6 +1103,7 @@ LADDERS = (
     SUGAR_FIELDS,
     MINES,
     IRON_MINES,
+    SILVER_MINES,
     COPPER_MINES,
     LOGGING_CAMPS,
     PORTS,
@@ -1063,6 +1115,9 @@ LADDERS = (
     *RESOURCES,
     *WORKS,
     JEWELLERS,
+    MINTS,
+    PIANO_FACTORIES,
+    FASHION_HOUSES,
     CAR_DEALERS,
     MILITARY,
     GUN_FACTORIES,

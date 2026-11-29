@@ -152,6 +152,7 @@ CAR_UNITS: Mapping[Good, float] = MappingProxyType(
         Good.BRICKS,
         Good.CEMENT,
         Good.APPLIANCES,
+        Good.SILVER,
     )
     | _sized(8.0, Good.FURNITURE, Good.CATTLE)
     | _sized(SMALL_CAR, Good.MACHINERY, Good.GOLD, Good.DIAMONDS)
@@ -239,6 +240,7 @@ GOOD_KG: Mapping[Good, float] = MappingProxyType(
         Good.CHICKENS: 25.0,
         Good.GOLD: 250.0,
         Good.DIAMONDS: 10.0,
+        Good.SILVER: 100.0,
         Good.LOGS: 200.0,
         Good.CARS: 1_200.0,
         Good.PLANES: 15_000.0,

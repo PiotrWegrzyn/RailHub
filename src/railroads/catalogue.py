@@ -17,13 +17,16 @@ from railroads.sim.goods import (
 )
 from railroads.sim.ladders import PASSENGERS_PER_POINT, POINTS, ladder_of
 from railroads.sim.points import Points
-from railroads.sim.ports import tiers_of
+from railroads.sim.ports import Tier, tiers_of
+from railroads.sim.rarity import RARITY
 from railroads.sim.tiles import Tile, good_era, kind_era, opened_from
 from railroads.sim.trains import (
     ENGINES,
+    GENERATIONS,
     OPENED_BY,
     SLOWDOWN,
     Engine,
+    car_size,
     successor,
 )
 from railroads.ui.engine_origins import origins
@@ -110,6 +113,7 @@ class BuildingHelp:
     space: int
     # From when it comes up: a year, its era, or "" for always.
     since: str
+    rarity: Tier
 
 
 @dataclass(frozen=True)
@@ -121,6 +125,13 @@ class GoodHelp:
     since: str
     made_by: tuple[str, ...]
     wanted_by: tuple[str, ...]
+    # How many units of it a car of each generation of wagons holds, the first first.
+    car_sizes: tuple[float, ...]
+
+    @property
+    def full_cars(self) -> tuple[float, ...]:
+        """What a full car of each generation of it is worth at the market price."""
+        return tuple(self.price * size for size in self.car_sizes)
 
 
 @dataclass(frozen=True)
@@ -160,6 +171,7 @@ def building_help() -> tuple[BuildingHelp, ...]:
             PASSENGERS_PER_POINT[POINTS[kind][0]] * POINTS[kind][1],
             BUILDING_RULES[kind].space,
             _opening(kind),
+            RARITY[kind],
         )
         for kind in BuildingKind
     ]
@@ -187,6 +199,7 @@ def good_help() -> tuple[GoodHelp, ...]:
                     *(kind.value for kind, wanted in NEEDS.items() if needs & set(wanted)),
                     *_drawn_by_ports(good),
                 ),
+                tuple(car_size(good, generation) for generation in range(1, GENERATIONS + 1)),
             )
         )
     return tuple(rows)

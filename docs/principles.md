@@ -160,6 +160,19 @@ The ideas every change to the game should follow.
   legendary one. Trade is an advantage like any other: a building with few others, like digging a
   hole and filling it again, makes up for them with a big trade, and a bakery's small trade is made
   up for by the food it multiplies.
+- A building with only one side, a raw producer that only gives or a buyer that only takes, is
+  weighed by that side: one doubling for needing nothing brought or giving nothing back, plus half
+  of those in how far its trade is above $400 a month, plus half of those in how far a full car of
+  its goods is worth more than $3,000. The bonus goods it takes count in its trade. So a power
+  plant swallowing one dear good by the trainload is a great buyer and a house wanting a little of
+  everything a poor one.
+- Every building loses half a doubling for every doubling of the kinds of goods it must be
+  brought, bonus goods included: a farm wanting a little lime, machinery and fertiliser is harder
+  to serve than a power plant wanting coal alone.
+- A building's rarity is how many of its kind stand on a typical map, measured on the land it can
+  stand on, and sets its target in the weighing; a building more than three quarters of a doubling
+  off its target is put right, by its price by at most a quarter and the rest by its amounts.
+- Epic and legendary buildings never die out: once up, they wait for what they need.
 - Wheat and rice are what towns grow on: the most food for the least money, best baked into bread
   or fed to animals. Potatoes, fruit and grapes earn more a month and feed less.
 - Works grow by merging: three food makers of a kind become a big one and three big ones a mega
