@@ -10,7 +10,14 @@ from test_pixel_world import chunk_of, track_chunk
 from railroads.sim.constructions import Track
 from railroads.sim.grids import SquareGrid
 from railroads.ui.pixel import layer as layer_module
-from railroads.ui.pixel.layer import SETTLE_S, PixelLayer, blown_up, middle_out
+from railroads.ui.pixel.layer import (
+    SETTLE_S,
+    Parts,
+    PixelLayer,
+    blown_up,
+    middle_out,
+    part_boxes,
+)
 from railroads.ui.pixel.projection import CHUNK, ChunkPlacement, PixelProjection
 from railroads.ui.pixel.sheet import SpriteSheet
 from railroads.ui.pixel.track_art import no_track
@@ -187,10 +194,12 @@ def test_textures_repeat_pixels_into_squares_and_skip_the_copy_at_screen_scale()
 class Standing:
     def __init__(self) -> None:
         self.asked: list[tuple] = []
+        self.parts: list[tuple] = []
 
-    def __call__(self, chunk, scale, k, scenery, track, ground=None) -> FakeTexture:
+    def __call__(self, chunk, scale, k, scenery, track, ground=None, parts=()) -> list:
         self.asked.append((chunk, scale, k, scenery, track, ground))
-        return FakeTexture()
+        self.parts.append(parts)
+        return [FakeTexture() for _ in parts or [None]]
 
 
 def test_where_the_graphics_card_stands_chunks_one_without_track_near_is_made_at_once() -> None:
@@ -277,6 +286,70 @@ def test_textures_shown_on_this_frame_are_kept_even_beyond_the_budget(
     layer._let_go({id(shown)})
 
     assert list(layer._textures) == [(*mountains, 2)]
+
+
+def test_a_chunk_texture_cut_into_parts_covers_each_of_its_pixels_once() -> None:
+    span = 10
+    covered = np.zeros((span, span), int)
+
+    for left, top, width, height in part_boxes(span):
+        covered[top : top + height, left : left + width] += 1
+
+    assert len(part_boxes(span)) == 9
+    assert (covered == 1).all()
+
+
+def test_up_close_only_the_parts_of_a_chunk_around_the_view_are_made() -> None:
+    gui = imgui.create_context()
+    io = imgui.get_io()
+    io.display_size = imgui.ImVec2(1280, 800)
+    io.backend_flags |= imgui.BackendFlags_.renderer_has_textures.value
+    world, mountains, _ = world_over_mountains()
+    layer = PixelLayer(world, threads=False)
+    layer.stand = stand = Standing()
+    corner_part = world.projection.to_plane(*((np.array(mountains) + 1 / 6) * CHUNK))
+    camera = SimpleNamespace(
+        center_x=float(corner_part[0]), center_y=float(corner_part[1]), pixel_scale=24
+    )
+    clip = ((0.0, 0.0), (1280.0, 800.0))
+
+    imgui.new_frame()
+    layer.draw(imgui.get_foreground_draw_list(), camera, (640.0, 400.0), clip)
+    imgui.end_frame()
+
+    imgui.destroy_context(gui)
+    asked = dict(zip([chunk for chunk, *_ in stand.asked], stand.parts, strict=True))
+    assert asked[mountains] == tuple(part_boxes(CHUNK * 24)[part] for part in (0, 1, 3, 4))
+
+
+def test_a_part_coming_into_view_is_made_alone_and_those_made_before_are_kept() -> None:
+    world, mountains, _ = world_over_mountains()
+    layer = PixelLayer(world, threads=False)
+    layer.stand = stand = Standing()
+    layer._tracks[(*mountains, 24)] = no_track()
+    first = layer._upload(mountains, 24, 2, {0})
+    made_before = first.textures[0]
+
+    texture = layer._upload(mountains, 24, 2, {0, 1})
+
+    assert stand.parts[-1] == (part_boxes(CHUNK * 24)[1],)
+    assert texture.textures[0] is made_before
+
+
+def test_parts_of_a_chunk_off_screen_are_let_go_beyond_the_budget_and_those_shown_kept(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    world, mountains, _ = world_over_mountains()
+    layer = PixelLayer(world, threads=False)
+    parts = Parts(CHUNK * 24)
+    shown, off_screen = FakeTexture(), FakeTexture()
+    parts.textures = {0: off_screen, 4: shown}
+    layer._textures[(*mountains, 24)] = parts
+    monkeypatch.setattr(layer_module, "TEXTURE_BUDGET", 1)
+
+    layer._let_go({id(shown)})
+
+    assert layer._textures[(*mountains, 24)].textures == {4: shown}
 
 
 def test_chunks_whose_finer_sheet_came_are_stood_again_and_the_rest_kept() -> None:
