@@ -585,7 +585,12 @@ its own), plus those in how much more they are worth, plus half of those in how 
 they fill; a common work gets about three quarters of a doubling, a rare one one and a half, an
 epic one two and a quarter and a legendary one three. So a bakery bakes three loaves of a unit of
 wheat worth a fifth more, and a distillery five units of potatoes into a bottle worth three times
-as much. Wheat and rice are
+as much. The railway earns on a building's trade, the worth of all it takes and
+gives in a month at full output (1850 prices), the same measure for a farm, a works and a power
+plant, and its rarity sets how big it may be: up to about $2,500 for a common building, $7,500 for
+a rare one, $20,000 for an epic one and more for a legendary one, so one distillery makes two
+bottles a month, not a flood of them. Trade counts as an advantage of its own: a building with few
+others makes up for them with a bigger trade. Wheat and rice are
 what towns grow on: a farm makes the most food for the least money, best baked into bread or fed to
 animals, while potatoes, fruit and grapes earn more a month and feed less. Beer is cheap and
 plentiful, sake dearer, vodka dearer still and wine the dearest and scarcest; sugar is little and
@@ -662,7 +667,7 @@ window (H) lists the same.
 | Textile mill (1780) | 25 clothes | 62.5 fibre |  |
 | Furniture maker | 12 furniture | 48 planks | 6 wax, 6 leather (from textiles and household demand 9) |
 | Tool works (era 3) | 50 tools | 50 steel (from era 2) |  |
-| Winery | 4 wine | 32 grapes | 8 barrels |
+| Winery | 1.8 wine | 14.4 grapes | 3.6 barrels |
 | Barrel maker | 25 barrels | 12.5 planks |  |
 | Refinery (era 2) | 600 fuel | 600 oil (from era 2) |  |
 | Chemical works (era 3) | 60 chemicals, 30 fertiliser | 30 salt, 30 boiler fuel | 15 limestone |
@@ -674,7 +679,7 @@ window (H) lists the same.
 | Steel mill (era 2) | 120 steel | 150 iron ore (from era 2), 300 coal (from 1700) |  |
 | Shipyard | 20 goods | 13.33 steel (from era 2), 6.667 planks |  |
 | Sawmill | 25 planks, 5 wood chips | 25 logs | 3 machinery (from era 3), 2 fuel (from oil and fuel demand 11) |
-| Soy sauce brewery | 20 soy sauce | 6 soybeans, 6 wheat, 2.4 salt |  |
+| Soy sauce brewery | 17 soy sauce | 5.1 soybeans, 5.1 wheat, 2.04 salt |  |
 | Gasworks (era 2) | 120 gas | 60 coal (from 1700) |  |
 | Potter | 25 pots | 12.5 clay |  |
 | Tile works | 20 stove tiles | 10 clay, 5 sand |  |
@@ -685,8 +690,8 @@ window (H) lists the same.
 | Brickworks | 13 bricks | 91 clay | 13 coal (from 1700) |
 | Cement works (era 3) | 9 cement | 90 limestone | 9 coal (from 1700) |
 | Glassworks | 40 glass | 20 sand | 10 coal (from 1700), 10 limestone |
-| Brewery | 50 beer | 16.67 hops | 5 barrels (from wood demand 4) |
-| Distillery (1600) | 6 vodka | 30 potatoes | 2.4 glass |
+| Brewery | 33 beer | 11 hops | 3.3 barrels (from wood demand 4) |
+| Distillery (1600) | 2 vodka | 10 potatoes | 0.8 glass |
 | Sake brewery | 10 sake | 20 rice |  |
 | Tannery | 25 leather | 12.5 livestock | 6.25 limestone |
 | Shoe factory (1850) | 12 shoes | 24 leather | 6 wax |
@@ -731,8 +736,8 @@ window (H) lists the same.
 | Mega tool works (era 3) | 312.5 tools | 312.5 steel (from era 2) |  |
 | Big barrel maker | 62.5 barrels | 31.25 planks |  |
 | Mega barrel maker | 156.2 barrels | 78.12 planks |  |
-| Big winery | 10 wine | 80 grapes | 20 barrels |
-| Mega winery | 25 wine | 200 grapes | 50 barrels |
+| Big winery | 4.5 wine | 36 grapes | 9 barrels |
+| Mega winery | 11.25 wine | 90 grapes | 22.5 barrels |
 | Big refinery (era 2) | 1,500 fuel | 1,500 oil (from era 2) |  |
 | Mega refinery (era 2) | 3,750 fuel | 3,750 oil (from era 2) |  |
 | Big chemical works (era 3) | 150 chemicals, 75 fertiliser | 75 salt, 75 boiler fuel | 37.5 limestone |
@@ -749,14 +754,14 @@ window (H) lists the same.
 | Mega cement works (era 3) | 56.25 cement | 562.5 limestone | 56.25 coal (from 1700) |
 | Big glassworks | 100 glass | 50 sand | 25 coal (from 1700), 25 limestone |
 | Mega glassworks | 250 glass | 125 sand | 62.5 coal (from 1700), 62.5 limestone |
-| Big brewery | 125 beer | 41.67 hops | 12.5 barrels (from wood demand 4) |
-| Mega brewery | 312.5 beer | 104.2 hops | 31.25 barrels (from wood demand 4) |
-| Big distillery (1600) | 15 vodka | 75 potatoes | 6 glass |
-| Mega distillery (1600) | 37.5 vodka | 187.5 potatoes | 15 glass |
+| Big brewery | 82.5 beer | 27.5 hops | 8.25 barrels (from wood demand 4) |
+| Mega brewery | 206.2 beer | 68.75 hops | 20.62 barrels (from wood demand 4) |
+| Big distillery (1600) | 5 vodka | 25 potatoes | 2 glass |
+| Mega distillery (1600) | 12.5 vodka | 62.5 potatoes | 5 glass |
 | Big sake brewery | 25 sake | 50 rice |  |
 | Mega sake brewery | 62.5 sake | 125 rice |  |
-| Big soy sauce brewery | 75 soy sauce | 22.5 soybeans, 22.5 wheat, 9 salt |  |
-| Mega soy sauce brewery | 281.2 soy sauce | 84.38 soybeans, 84.38 wheat, 33.75 salt |  |
+| Big soy sauce brewery | 63.75 soy sauce | 19.12 soybeans, 19.12 wheat, 7.65 salt |  |
+| Mega soy sauce brewery | 239.1 soy sauce | 71.72 soybeans, 71.72 wheat, 28.69 salt |  |
 | Big tannery | 62.5 leather | 31.25 livestock | 15.62 limestone |
 | Mega tannery | 156.2 leather | 78.12 livestock | 39.06 limestone |
 | Big butcher (1600) | 262.5 meat | 105 animals |  |
