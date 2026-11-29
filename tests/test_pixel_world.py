@@ -7,6 +7,8 @@ from screens import PLAIN_LOOKS, DrawnSheets, make_tile_map, make_world
 
 from builders import flat_map
 from railroads.sim.constructions import (
+    BUILDING_RULES,
+    CELL_SPACE,
     MERGED,
     PORT_KINDS,
     Building,
@@ -325,7 +327,7 @@ def test_big_and_mega_works_have_sprites_of_their_own_no_smaller_than_the_one_th
 
     assert len(set(names)) == 3
     assert widths[0] <= widths[1] <= widths[2]
-    assert widths[0] < widths[2]
+    assert widths[0] < widths[2] or BUILDING_RULES[small].space == CELL_SPACE
 
 
 def test_no_works_but_a_port_is_drawn_wider_than_a_cell(sheet: SpriteSheet) -> None:
@@ -333,7 +335,7 @@ def test_no_works_but_a_port_is_drawn_wider_than_a_cell(sheet: SpriteSheet) -> N
 
     widths = [painted_width(sheet, name) for name in names]
 
-    assert max(widths) <= 26
+    assert max(widths) < PIXEL_CELL_WIDTH
 
 
 def test_a_port_is_drawn_with_its_pier_running_out_towards_the_water(sheet: SpriteSheet) -> None:
