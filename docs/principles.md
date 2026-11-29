@@ -71,7 +71,7 @@ The ideas every change to the game should follow.
   delivery reach. Where a starving building stands decides whether it is fed.
 - A station not joined by track to another station gathers and hands out nothing.
 - The player can buy shares of buildings, a thousand to a building, traded 100, 200 or 600 at a
-  time. With 60% of a building's shares the player controls it: their flag flies big over it and
+  time. With 60% of a building's shares the player controls it: a big gold dollar hangs over it and
   only then do limestone and machinery work on it, on all of it; more
   shares only raise their part. A whole
   building costs ten years of all it makes at full satisfaction, two thirds of that at none

@@ -23,12 +23,13 @@ from railroads.sim.constructions import (
     TrackWidth,
 )
 from railroads.sim.grids import BoolGrid, Cell, FloatArray, Grid, IntArray
+from railroads.sim.ownership import Owners
 from railroads.sim.sheds import lead_end
 from railroads.sim.steps import Steps, finish
 from railroads.sim.tilemap import Relief, Terrain, TileMap
 from railroads.sim.track_rules import TrackBed
 from railroads.ui.biomes import Biome, biome_grid
-from railroads.ui.building_spots import BuildingSpots
+from railroads.ui.building_spots import BuildingSpots, cell_spots
 from railroads.ui.iso_camera import PIXEL_CELL_WIDTH
 from railroads.ui.pixel.art.facilities import SHED_HEADINGS, shed_sprite
 from railroads.ui.pixel.art.ports import PORT_HEADINGS, port_sprite
@@ -782,3 +783,30 @@ def _jitter(
     dx = (hash01(rows, cols, k, 4) - 0.5) * 2 * spread
     dy = (hash01(rows, cols, k, 5) - 0.5) * 2 * spread
     return np.asarray(cx + dx, dtype=np.float64), np.asarray(cy + dy, dtype=np.float64)
+
+
+def building_picture(sheet: SpriteSheet, kind: BuildingKind, look: int) -> int:
+    """Which of the sheet's sprites a building of `kind` is drawn with: one of its kind's looks,
+    picked by the number BuildingSpots gives it, or its one sprite."""
+    if kind in VARIED_SPRITES:
+        looks = sheet.variants(VARIED_SPRITES[kind])
+        return looks[look % len(looks)]
+    return sheet.index(BUILDING_SPRITES[kind])
+
+
+def owned_tops(
+    constructions: Constructions, owners: Owners, sheet: SpriteSheet
+) -> list[tuple[float, float, float, bool]]:
+    """Where every building the player owns shares of stands, in cells, how high its picture
+    rises over that spot in the sheet's pixels, and whether the player controls it: where the
+    gold dollar over it hangs."""
+    kinds = owners.kinds()
+    tops = []
+    for cell in owners.cells():
+        owned = {kind for kind in kinds if owners.total(cell, kind) > 0}
+        xs, ys, built, looks = cell_spots(constructions, cell, frozenset(FIELD_KINDS))
+        for x, y, kind, look in zip(xs, ys, built, looks, strict=True):
+            if kind in owned:
+                rise = float(sheet.anchors[building_picture(sheet, kind, look)][1])
+                tops.append((x, y, rise, owners.controls(cell, kind)))
+    return tops

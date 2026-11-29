@@ -5,17 +5,18 @@ the hovered cell's buildings and, while Shift is held, how satisfied buildings a
 import itertools
 import math
 from collections import Counter
+from functools import cache
 
 import numpy as np
 import numpy.typing as npt
-from imgui_bundle import imgui
+from imgui_bundle import hello_imgui, imgui
+from PIL import Image, ImageDraw, ImageFilter
 
 from railroads.sim.amounts import EPSILON
 from railroads.sim.constructions import Annex, Building, Construction, Constructions, Station, Track
 from railroads.sim.goods import HANDED_OUT
 from railroads.sim.grids import HEX_RADIUS, HEX_ROW_STEP, Cell, FloatArray, Grid
 from railroads.sim.growth import Growth
-from railroads.sim.ownership import Owners
 from railroads.sim.railway import Railway
 from railroads.sim.reach import LOCAL_REACH
 from railroads.sim.tilemap import Relief, TileMap
@@ -26,9 +27,10 @@ from railroads.sim.yearly import makes_of, needs_of
 from railroads.ui.biomes import biome_of
 from railroads.ui.build_menu import reach_border
 from railroads.ui.hex_rows import mood_text, recently_described
-from railroads.ui.iso_camera import ZOOM_CELL_WIDTHS, IsoCamera, Vec2
+from railroads.ui.iso_camera import PIXEL_CELL_WIDTH, ZOOM_CELL_WIDTHS, IsoCamera, Vec2
 from railroads.ui.minimap import MinimapLayout
 from railroads.ui.ornate import hover_card
+from railroads.ui.pixel.layer import blown_up_texture
 from railroads.ui.search import BuildingSearch, pulse
 from railroads.ui.theme import (
     MOODS,
@@ -75,19 +77,19 @@ MOST_FOUND_MARKS = 6000
 MOST_MINIMAP_MARKS = 3000
 # Station names show from this zoom level in, this many cell widths above the station's middle.
 NAMES_FROM_ZOOM = 2
-# The flag over the player's buildings: from how wide a cell it shows, how tall it stands and how
-# far right of the cell's middle, both in cell widths, and its colours.
-FLAGS_FROM_WIDTH = 24.0
-FLAG_HEIGHT = 0.45
-# Over buildings the player controls (railroads.sim.ownership.CONTROL) the flag stands this many
-# times as tall and waves: its cloth in so many strips, rippling so fast, in radians a second.
-BIG_FLAG = 1.6
-WAVE_STRIPS = 6
-WAVE_SPEED = 4.0
-FLAG_RIGHT = 0.3
-FLAG_POLE = (0.15, 0.12, 0.1, 1.0)
-FLAG_CLOTH = (0.14, 0.3, 0.72, 1.0)
-FLAG_STRIPE = (0.93, 0.78, 0.3, 1.0)
+# The gold dollar hanging over every building the player owns shares of: from how wide a cell it
+# shows, how tall it is and how far over the top of the building's picture it hangs, both in cell
+# widths; over a building the player controls (railroads.sim.ownership.CONTROL) it is this many
+# times as big.
+MARKERS_FROM_WIDTH = 24.0
+MARKER_HEIGHT = 0.09
+MARKER_GAP = 0.02
+BIG_MARKER = 1.35
+# The dollar is drawn this many pixels wide and high, and its gold side this many pixels deep,
+# before the screen shrinks it.
+DOLLAR_WIDTH = 96
+DOLLAR_HEIGHT = 128
+DOLLAR_DEPTH = 7
 NAME_LIFT = 0.55
 NAME_PADDING = 6.0
 STATUS_MARGIN = 10.0
@@ -192,68 +194,103 @@ def draw_station_names(
         draw_list.add_text((x - size.x / 2, top + NAME_PADDING / 2), color_u32(TEXT), name)
 
 
-def draw_owned_flags(
+def draw_owned_markers(
     draw_list: imgui.ImDrawList,
     camera: IsoCamera,
-    grid: Grid,
-    owners: Owners,
+    tops: list[tuple[float, float, float, bool]],
     center: Vec2,
     clip: tuple[Vec2, Vec2],
 ) -> None:
-    """A flag in the company's colours over every cell where the player owns a building, once a
-    cell is FLAGS_FROM_WIDTH pixels wide: a small one, or a big waving one where they control
-    the buildings of a kind; only those whose flag shows within `clip`, all placed at once."""
+    """A gold dollar hanging over every building the player owns shares of (scenery.owned_tops),
+    once a cell is MARKERS_FROM_WIDTH pixels wide: a bigger one over those they control; only
+    those within `clip`."""
     width = camera.cell_width
-    flags = owners.flags()
-    if width < FLAGS_FROM_WIDTH or not flags:
+    if width < MARKERS_FROM_WIDTH or not tops:
         return
-    colours = rgba_u32(FLAG_POLE), rgba_u32(FLAG_CLOTH), rgba_u32(FLAG_STRIPE)
-    now = imgui.get_time()
-    rows, cols = np.array([cell for cell, _ in flags]).T
-    xs, ys = camera.to_screen(*grid.center(rows, cols), center)
-    reach = width * FLAG_HEIGHT * BIG_FLAG
-    (left, top), (right, bottom) = clip
-    seen = (xs > left - reach) & (xs < right + reach) & (ys > top) & (ys - reach < bottom)
-    for k in np.flatnonzero(seen).tolist():
-        big = flags[k][1]
-        x, y = float(xs[k]), float(ys[k])
-        height = width * FLAG_HEIGHT * (BIG_FLAG if big else 1.0)
-        foot = (x + width * FLAG_RIGHT, y)
-        top = (foot[0], y - height)
-        draw_list.add_line(foot, top, colours[0], max(1.0, width / 40))
-        _draw_cloth(draw_list, top, height, colours[1:], now if big else None)
+    texture = imgui.ImTextureRef(_dollar_texture().texture_id())
+    xs, ys = camera.to_screen(
+        np.array([top[0] for top in tops]), np.array([top[1] for top in tops]), center
+    )
+    pixel = width / PIXEL_CELL_WIDTH
+    (left, top_edge), (right, bottom) = clip
+    for (_, _, rise, big), x, y in zip(tops, xs.tolist(), ys.tolist(), strict=True):
+        high = width * MARKER_HEIGHT * (BIG_MARKER if big else 1.0)
+        wide = high * DOLLAR_WIDTH / DOLLAR_HEIGHT
+        foot = y - rise * pixel - width * MARKER_GAP
+        if x + wide < left or x - wide > right or foot < top_edge or foot - high > bottom:
+            continue
+        draw_list.add_image(texture, (x - wide / 2, foot - high), (x + wide / 2, foot))
 
 
-def _draw_cloth(
-    draw_list: imgui.ImDrawList,
-    top: Vec2,
-    height: float,
-    colours: tuple[int, int],
-    now: float | None,
-) -> None:
-    """A flag's cloth hanging from the top of its pole, still, or rippling at this time."""
-    cloth, stripe = colours
-    long, deep = height * 0.6, height * 0.35
-    if now is None:
-        far = (top[0] + long, top[1] + deep)
-        draw_list.add_rect_filled(top, far, cloth)
-        middle = top[1] + deep / 2
-        draw_list.add_line((top[0], middle), (far[0], middle), stripe, max(1.0, height * 0.08))
-        return
-    step = long / WAVE_STRIPS
+@cache
+def _dollar_texture() -> hello_imgui.TextureGpu:
+    return blown_up_texture(dollar_picture(), 1)
 
-    def lift(index: int) -> float:
-        return math.sin(now * WAVE_SPEED - index * 0.9) * deep * 0.12 * index / WAVE_STRIPS
 
-    for index in range(WAVE_STRIPS):
-        left, right = top[0] + index * step, top[0] + (index + 1) * step
-        near, far = top[1] + lift(index), top[1] + lift(index + 1)
-        draw_list.add_quad_filled(
-            (left, near), (right, far), (right, far + deep), (left, near + deep), cloth
-        )
-        draw_list.add_line(
-            (left, near + deep / 2), (right, far + deep / 2), stripe, max(1.0, height * 0.06)
-        )
+def _shifted(mask: npt.NDArray[np.float32], dx: int, dy: int) -> npt.NDArray[np.float32]:
+    """A mask moved `dx` pixels right and `dy` down, what it leaves empty."""
+    out = np.zeros_like(mask)
+    h, w = mask.shape
+    out[max(dy, 0) : h + min(dy, 0), max(dx, 0) : w + min(dx, 0)] = mask[
+        max(-dy, 0) : h + min(-dy, 0), max(-dx, 0) : w + min(-dx, 0)
+    ]
+    return out
+
+
+def _dollar_glyph() -> npt.NDArray[np.float32]:
+    """Where the dollar sign is solid: an S of two round strokes and a bar through it."""
+    mask = Image.new("L", (DOLLAR_WIDTH, DOLLAR_HEIGHT), 0)
+    draw = ImageDraw.Draw(mask)
+    stroke = 7.5
+    path = [
+        (46 + 21 * math.cos(math.radians(a)), 43 + 20 * math.sin(math.radians(a)))
+        for a in np.linspace(-25, -270, 120)
+    ] + [
+        (46 + 21 * math.cos(math.radians(a)), 83 + 20 * math.sin(math.radians(a)))
+        for a in np.linspace(-90, 155, 120)
+    ]
+    for x, y in path:
+        draw.ellipse((x - stroke, y - stroke, x + stroke, y + stroke), fill=255)
+    draw.rectangle((41, 10, 51, 116), fill=255)
+    return np.asarray(mask, dtype=np.float32) / 255
+
+
+def dollar_picture() -> npt.NDArray[np.uint8]:
+    """A gold dollar sign like a model's: its face shading from pale to deep gold, lit on its
+    upper left edges and shaded on its lower right, a glint across it, its gold side showing
+    down to the right and a dark outline round it so it reads on any ground."""
+    face = _dollar_glyph()
+    rgb = np.zeros((DOLLAR_HEIGHT, DOLLAR_WIDTH, 3), np.float32)
+    alpha = np.zeros((DOLLAR_HEIGHT, DOLLAR_WIDTH), np.float32)
+    for k in range(DOLLAR_DEPTH, 0, -1):
+        side = _shifted(face, k, k // 2 + 1)
+        t = k / DOLLAR_DEPTH
+        colour = np.array([150, 96, 22]) * (1 - t) + np.array([96, 58, 10]) * t
+        rgb = rgb * (1 - side[..., None]) + colour * side[..., None]
+        alpha = np.maximum(alpha, side)
+    down = np.linspace(0, 1, DOLLAR_HEIGHT)[:, None]
+    pale, gold, deep = np.array([255, 236, 150]), np.array([240, 182, 52]), np.array([196, 132, 26])
+    shading = np.where(
+        down < 0.5,
+        pale * (1 - down * 2) + gold * down * 2,
+        gold * (2 - down * 2) + deep * (down * 2 - 1),
+    )
+    shading = np.repeat(shading[:, None, :], DOLLAR_WIDTH, axis=1)
+    rgb = rgb * (1 - face[..., None]) + shading * face[..., None]
+    alpha = np.maximum(alpha, face)
+    lit = face * (1 - _shifted(face, 2, 2)) * 0.8
+    shade = face * (1 - _shifted(face, -2, -2)) * 0.6
+    rgb = rgb * (1 - lit[..., None]) + np.array([255, 248, 210]) * lit[..., None]
+    rgb = rgb * (1 - shade[..., None]) + np.array([140, 88, 14]) * shade[..., None]
+    rows, cols = np.mgrid[0:DOLLAR_HEIGHT, 0:DOLLAR_WIDTH]
+    glint = (np.abs(cols - 0.5 * rows - 10) < 4) * face * 0.45
+    rgb = rgb * (1 - glint[..., None]) + np.array([255, 252, 230]) * glint[..., None]
+    solid = Image.fromarray(((alpha > 0.5) * 255).astype(np.uint8))
+    grown = np.asarray(solid.filter(ImageFilter.MaxFilter(3)), dtype=np.float32) / 255
+    outline = grown * (1 - np.asarray(solid, dtype=np.float32) / 255)
+    rgb = rgb * (1 - outline[..., None]) + np.array([70, 42, 6]) * outline[..., None]
+    alpha = np.maximum(alpha, outline)
+    return np.dstack([np.clip(rgb, 0, 255), alpha * 255]).astype(np.uint8)
 
 
 def draw_compass(draw_list: imgui.ImDrawList, camera: IsoCamera, anchor: Vec2) -> None:

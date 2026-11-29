@@ -70,6 +70,14 @@ class BuildingSpots:
         return cls(np.array(x), np.array(y), kinds, variants)
 
 
+def cell_spots(
+    constructions: Constructions, cell: Cell, at_back: frozenset[BuildingKind] = frozenset()
+) -> tuple[list[float], list[float], list[BuildingKind], list[int]]:
+    """Where each building of one cell stands, as BuildingSpots.of finds it: x, y, kind and the
+    number that picks its look."""
+    return _cell_spots(constructions, cell, list(constructions.at(cell)), at_back)
+
+
 def _cell_spots(
     constructions: Constructions,
     cell: Cell,
