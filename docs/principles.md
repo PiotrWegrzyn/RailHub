@@ -152,6 +152,13 @@ The ideas every change to the game should follow.
   how many fewer cars they fill. A common work gets about three quarters of a doubling, a rare one
   one and a half, an epic one two and a quarter and a legendary one three: a multiplier earns a
   little more than it takes, a concentrator about three times as much.
+- What the railway earns on is a building's trade: the worth of all it takes and all it gives in a
+  month at full output, at 1850 prices, the same measure for a farm that only gives, a works that
+  takes and gives and a power plant that only takes. Its rarity sets how big it may be: up to about
+  $2,500 for a common building, $7,500 for a rare one, $20,000 for an epic one and more for a
+  legendary one. Trade is an advantage like any other: a building with few others, like digging a
+  hole and filling it again, makes up for them with a big trade, and a bakery's small trade is made
+  up for by the food it multiplies.
 - Wheat and rice are what towns grow on: the most food for the least money, best baked into bread
   or fed to animals. Potatoes, fruit and grapes earn more a month and feed less.
 - Works grow by merging: three food makers of a kind become a big one and three big ones a mega

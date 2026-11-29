@@ -735,7 +735,7 @@ RECIPES: Mapping[BuildingKind, Recipe] = MappingProxyType(
             ),
             BuildingKind.TOOL_WORKS: Recipe(Good.TOOLS, 50, {Need.STEEL: 1.0}),
             BuildingKind.BARREL_MAKER: Recipe(Good.BARRELS, 25, {Need.PLANKS: 0.5}),
-            BuildingKind.WINERY: Recipe(Good.WINE, 4, {Need.GRAPES: 8.0}, {Need.BARRELS: 2.0}),
+            BuildingKind.WINERY: Recipe(Good.WINE, 1.8, {Need.GRAPES: 8.0}, {Need.BARRELS: 2.0}),
             BuildingKind.REFINERY: Recipe(Good.FUEL, 600, {Need.OIL: 1.0}),
             BuildingKind.CHEMICAL_WORKS: Recipe(
                 Good.CHEMICALS,
@@ -765,11 +765,11 @@ RECIPES: Mapping[BuildingKind, Recipe] = MappingProxyType(
             BuildingKind.GLASSWORKS: Recipe(
                 Good.GLASS, 40, {Need.SAND: 0.5}, {Need.COAL: 0.25, Need.LIMESTONE: 0.25}
             ),
-            BuildingKind.BREWERY: Recipe(Good.BEER, 50, {Need.HOPS: 1 / 3}, {Need.BARRELS: 0.1}),
-            BuildingKind.DISTILLERY: Recipe(Good.VODKA, 6, {Need.POTATOES: 5.0}, {Need.GLASS: 0.4}),
+            BuildingKind.BREWERY: Recipe(Good.BEER, 33, {Need.HOPS: 1 / 3}, {Need.BARRELS: 0.1}),
+            BuildingKind.DISTILLERY: Recipe(Good.VODKA, 2, {Need.POTATOES: 5.0}, {Need.GLASS: 0.4}),
             BuildingKind.SAKE_BREWERY: Recipe(Good.SAKE, 10, {Need.RICE: 2.0}),
             BuildingKind.SOY_SAUCE_BREWERY: Recipe(
-                Good.SOY_SAUCE, 20, {Need.SOYBEANS: 0.3, Need.WHEAT: 0.3, Need.SALT: 0.12}
+                Good.SOY_SAUCE, 17, {Need.SOYBEANS: 0.3, Need.WHEAT: 0.3, Need.SALT: 0.12}
             ),
             BuildingKind.TOFU_MAKER: Recipe(Good.TOFU, 40, {Need.SOYBEANS: 0.4}),
             BuildingKind.MISO_MAKER: Recipe(
