@@ -27,15 +27,12 @@ from railroads.ui.pixel.art.parts import (
     SILL,
     _band,
     _bands,
-    _cow,
     _fence,
     _heap,
-    _hen,
     _legs,
     _on_wall,
     _paddock,
     _patch,
-    _pig,
     _ridge,
     _tiles,
     _turned,
@@ -1204,19 +1201,6 @@ def _ground(p: Painter, corners: Top, colour: RGB) -> None:
     p.polygon(list(corners), colour, shade(colour, 0.85))
 
 
-def _cross_doors(
-    p: Painter, a: Point, b: Point, spans: tuple[tuple[float, float], ...], top: float, high: float
-) -> None:
-    """White cross-braced barn doors in the wall under the edge from `a` to `b`, one over each of
-    `spans`, from `top` below the eaves down to the ground `high` below them."""
-    trim = (240, 236, 226)
-    for t0, t1 in spans:
-        _patch(p, a, b, (t0, t1), (top, high), trim)
-        _patch(p, a, b, (t0 + 0.02, t1 - 0.02), (top + 0.2 * METRE, high), (96, 44, 36))
-        p.line([_on_wall(a, b, t0 + 0.02, top), _on_wall(a, b, t1 - 0.02, high)], trim)
-        p.line([_on_wall(a, b, t1 - 0.02, top), _on_wall(a, b, t0 + 0.02, high)], trim)
-
-
 def _bales(p: Painter, spots: tuple[Point, ...]) -> None:
     """Round bales of hay standing on their ends at `spots`."""
     hay = (220, 186, 96)
@@ -1231,200 +1215,6 @@ def _trough(p: Painter, x: float, y: float, long: float, fill: RGB) -> None:
     """A wooden trough `long` metres long full of `fill`."""
     m = METRE
     p.hall(x, y, long * m, 0.7 * m, 0.6 * m, (122, 90, 60), fill)
-
-
-def cattle_ranch() -> Sprite:
-    """A cattle farm: a dark red boarded barn 16 by 9 m on a plinth, with white cross-braced
-    doors, a white hayloft door in its gable and a white cupola on its ridge, round bales of hay by
-    its gable, and beside it a fenced yard of trodden grass with a hay rack and a water trough,
-    where black-and-white and brown cows stand, drawn twice their size (BEAST)."""
-    p = Painter(40, 30, (20, 21))
-    m, b = METRE, BEAST
-    x, y, long, deep, high, rise = 5.0, -2.5, 16 * m, 9 * m, 4 * m, 3.4 * m
-    wood, trim, roof = (150, 62, 48), (240, 236, 226), (70, 66, 68)
-    p.shadow(12, 3)
-    top = p.hall(x, y, long, deep, high, wood, None)
-    left, front, right, _ = top
-    _footing(p, top, high, reach=0.6)
-    _boards(p, top, wood, (high / 3, high * 2 / 3))
-    _plinth(p, top, wood, high, 0.5 * m)
-    _cross_doors(p, left, front, ((0.18, 0.4), (0.6, 0.82)), high - 3 * m, high)
-    _patch(p, front, right, (0.3, 0.7), (high - 2.8 * m, high), shade(wood, 0.5))
-    for t in (0.06, 0.5, 0.92):
-        _patch(p, left, front, (t - 0.025, t + 0.025), (0.7 * m, 1.5 * m), shade(WINDOW, 0.8))
-    p.gable(top, rise, roof, wood)
-    _tiles(p, top, rise, roof, (0.35, 0.7))
-    gx, gy = (front[0] + right[0]) / 2, (front[1] + right[1]) / 2
-    p.polygon(
-        [
-            (gx - 0.6 * m, gy - 0.3 * m),
-            (gx + 0.6 * m, gy - 0.9 * m),
-            (gx + 0.6 * m, gy - 2.1 * m),
-            (gx - 0.6 * m, gy - 1.5 * m),
-        ],
-        trim,
-    )
-    ridge_back, ridge_front = _ridge(top, rise)
-    cx, cy = _along(ridge_back, ridge_front, 0.5)
-    cupola = p.box(cx, cy + 0.3 * m, 0.8 * m, 1.1 * m, trim, None)
-    p.gable(cupola, 0.7 * m, roof, trim)
-    _bales(p, ((right[0] + 1.4, right[1] + high + 1.0), (right[0] + 2.9, right[1] + high + 0.3)))
-    yard = _paddock(-8.5, 3, 8.5)
-    yl, yb, yr, yn = yard
-    _ground(p, yard, (122, 146, 72))
-    p.soft([(-13, 1.5, -5, 5.5), (-10, 3.5, -3, 6.5)], (138, 118, 82), 0.5, 1.2)
-    _fence(p, yl, yb, m)
-    _fence(p, yb, yr, m)
-    hay = (220, 186, 96)
-    black, white, brown = (40, 38, 42), (240, 238, 232), (138, 84, 50)
-    things: list[tuple[float, int]] = [(0.5, -1), (5.2, -2)]
-    cows = (
-        (-11.5, 2.4, white, black, 1),
-        (-6.2, 2.0, brown, white, -1),
-        (-9.0, 4.6, black, white, 1),
-        (-4.6, 4.8, white, black, -1),
-    )
-    things += [(cy, k) for k, (_, cy, *_) in enumerate(cows)]
-    for _, key in sorted(things):
-        if key == -1:
-            p.hall(-8.5, 0.6, 3 * m, 1.2 * m, 1.3 * m, (122, 90, 60), hay)
-            p.blob(-10, -1.3, -7, -0.4, hay)
-        elif key == -2:
-            _trough(p, -12.6, 5.2, 2.5, WATER)
-        else:
-            cx, cy, hide, patch, facing = cows[key]
-            _cow(p, cx, cy, hide, patch, b, facing)
-    _fence(p, yl, yn, m)
-    _fence(p, yn, yr, m)
-    return p.sprite()
-
-
-def pig_farm() -> Sprite:
-    """A pig farm: a long low sty 13 by 6 m of pink-washed walls under a terracotta roof, with a
-    low door into each pen along it and vents on its ridge, a stack of straw by its gable, and
-    before it a run walled in brick and churned into soft brown mud round a wallow and a feeding
-    trough, where pink pigs root and wallow, drawn twice their size (BEAST)."""
-    p = Painter(40, 30, (20, 21))
-    m, b = METRE, BEAST
-    x, y, long, deep, high, rise = 5.0, -3.0, 13 * m, 6 * m, 2.4 * m, 2.2 * m
-    wall, roof = (236, 190, 182), (176, 82, 58)
-    p.shadow(11, 3)
-    top = p.hall(x, y, long, deep, high, wall, None)
-    left, front, right, _ = top
-    _footing(p, top, high, reach=0.5)
-    _plinth(p, top, wall, high, 0.4 * m)
-    for t in (0.14, 0.38, 0.62, 0.86):
-        _patch(p, left, front, (t - 0.04, t + 0.04), (high - 1.2 * m, high), DOOR)
-        _patch(p, left, front, (t + 0.07, t + 0.1), (0.4 * m, 0.9 * m), shade(WINDOW, 0.8))
-    _patch(p, front, right, (0.35, 0.65), (high - 2 * m, high), shade(DOOR, 1.2))
-    p.gable(top, rise, roof, wall)
-    _tiles(p, top, rise, roof, (0.35, 0.7))
-    ridge_back, ridge_front = _ridge(top, rise)
-    for t in (0.3, 0.7):
-        vx, vy = _along(ridge_back, ridge_front, t)
-        vent = p.box(vx, vy + 0.2 * m, 0.5 * m, 0.6 * m, shade(wall, 0.9), None)
-        p.gable(vent, 0.35 * m, shade(roof, 0.85), shade(wall, 0.9))
-    straw = (226, 194, 112)
-    _stack(p, right[0] + 2.2, right[1] + 2.4, 1.6 * m, 2 * m, straw)
-    run = _paddock(-7.5, 3, 9)
-    rl, rb, rr, rn = run
-    brick, low = (164, 92, 70), 0.9 * m
-    _ground(p, run, (126, 98, 70))
-    p.soft([(-14, 1, -1, 6), (-11, 2.5, -4, 6.5)], (104, 78, 54), 0.7, 1.0)
-    p.soft([(-12.6, 3.2, -9.2, 4.9)], (88, 74, 60), 0.9, 0.5)
-    p.blob(-11.9, 3.6, -9.9, 4.5, (112, 104, 88))
-    _low_wall(p, rl, rb, low, brick)
-    _low_wall(p, rb, rr, low, brick)
-    pigs = ((-8.0, 1.4, 1), (-4.4, 2.2, -1), (-6.5, 3.4, 1), (-11.0, 4.2, -1), (-6.8, 5.6, -1))
-    things = [(cy, k) for k, (_, cy, _) in enumerate(pigs)] + [(2.6, -1)]
-    for _, key in sorted(things):
-        if key == -1:
-            _trough(p, -2.6, 2.6, 2.4, (176, 150, 96))
-        else:
-            px, py, facing = pigs[key]
-            _pig(p, px, py, b, facing)
-    _low_wall(p, rl, rn, low, brick)
-    _low_wall(p, rn, rr, low, brick)
-    return p.sprite()
-
-
-def chicken_farm() -> Sprite:
-    """A poultry farm: a whitewashed wooden henhouse 10 by 4.5 m under a red roof, raised on a
-    plinth, with three pop-holes and their ramps, nest boxes along its back and a golden cockerel
-    turning on its ridge, a feed bin by its gable, and before it a run fenced with wire over
-    scratched bare earth, round a feeder and a drinker, where white, brown and black hens peck and
-    a red cockerel struts, drawn twice their size (BEAST)."""
-    p = Painter(40, 30, (20, 21))
-    m, b = METRE, BEAST
-    x, y, long, deep, high, rise = 5.5, -3.0, 10 * m, 4.5 * m, 2.2 * m, 1.6 * m
-    wall, roof = (244, 240, 230), (184, 58, 44)
-    p.shadow(10, 3)
-    top = p.hall(x, y, long, deep, high, wall, None)
-    left, front, right, _ = top
-    _footing(p, top, high, reach=0.5)
-    _boards(p, top, wall, (high / 3, high * 2 / 3))
-    _plinth(p, top, wall, high, 0.5 * m)
-    for t in (0.2, 0.5, 0.8):
-        hole = _on_wall(left, front, t, high - 0.5 * m)
-        _patch(p, left, front, (t - 0.03, t + 0.03), (high - 1.1 * m, high - 0.5 * m), DOOR)
-        p.line([hole, (hole[0] - 0.6 * m, hole[1] + 0.9 * m)], (150, 112, 70))
-        _patch(p, left, front, (t + 0.07, t + 0.12), (0.4 * m, 0.9 * m), shade(WINDOW, 0.85))
-    _patch(p, front, right, (0.3, 0.7), (high - 1.9 * m, high), (176, 132, 84))
-    p.gable(top, rise, roof, wall)
-    _tiles(p, top, rise, roof, (0.4, 0.75))
-    ridge_back, ridge_front = _ridge(top, rise)
-    vx, vy = _along(ridge_back, ridge_front, 0.5)
-    gold = (226, 176, 60)
-    p.line([(vx, vy), (vx, vy - 1.2 * m)], (80, 76, 70))
-    p.blob(vx - 0.3 * m, vy - 1.8 * m, vx + 0.3 * m, vy - 1.2 * m, gold)
-    p.polygon(
-        [(vx - 0.3 * m, vy - 1.6 * m), (vx - 0.7 * m, vy - 2.1 * m), (vx - 0.2 * m, vy - 1.3 * m)],
-        gold,
-    )
-    p.point(vx + 0.2 * m, vy - 1.9 * m, (206, 40, 36))
-    bin_ = (150, 156, 162)
-    _turned(
-        p, right[0] + 1.6, right[1] + 2.0, [(0, 0.7 * m), (1.8 * m, 0.7 * m), (2.4 * m, 0)], bin_
-    )
-    run = _paddock(-7.5, 3, 9)
-    rl, rb, rr, rn = run
-    _ground(p, run, (150, 150, 84))
-    p.soft([(-14, 1, -1, 6), (-10, 2.5, -3, 6.5)], (170, 146, 102), 0.6, 1.2)
-    wire = (190, 196, 200)
-    for a, c in ((rl, rb), (rb, rr)):
-        _fence(p, a, c, m)
-        for drop in (0.25 * m, 1.5 * m):
-            p.line([(a[0], a[1] - drop), (c[0], c[1] - drop)], wire)
-    feeder, drinker = (-7.5, 2.6), (-3.2, 4.2)
-    white, brown, black = (246, 244, 238), (176, 108, 60), (52, 48, 50)
-    hens = []
-    for k in range(16):
-        u = (0.5 + k * 0.754878) % 1 * 1.6 - 0.8
-        v = (0.5 + k * 0.569840) % 1 * 1.6 - 0.8
-        hx, hy = -7.5 + 9 * (u + v) / 2, 3 + 9 * (u - v) / 4
-        colour = (white, white, brown, white, black)[k % 5]
-        hens.append((hx, hy, colour, 1 if k % 3 else -1))
-    things = [(hy, k) for k, (_, hy, _, _) in enumerate(hens)]
-    things += [(feeder[1], -1), (drinker[1], -2)]
-    for _, key in sorted(things):
-        if key == -1:
-            _turned(
-                p,
-                *feeder,
-                [(0, 0.5 * m), (0.4 * m, 0.5 * m), (0.6 * m, 0.2 * m), (0.9 * m, 0)],
-                (196, 170, 110),
-            )
-        elif key == -2:
-            _turned(p, *drinker, [(0, 0.4 * m), (0.7 * m, 0.4 * m), (0.9 * m, 0)], (170, 176, 184))
-        else:
-            hx, hy, colour, facing = hens[key]
-            _hen(p, hx, hy, colour, b, facing)
-    _hen(p, -10.2, 5.2, (150, 48, 34), 1.3 * b, 1)
-    for a, c in ((rl, rn), (rn, rr)):
-        _fence(p, a, c, m)
-        for drop in (0.25 * m, 1.5 * m):
-            p.line([(a[0], a[1] - drop), (c[0], c[1] - drop)], wire)
-    return p.sprite()
 
 
 def flax_field() -> Sprite:

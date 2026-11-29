@@ -9,7 +9,6 @@ from railroads.ui.pixel.art.painter import (
     BRICK,
     CAR_COLOURS,
     DOORWAY,
-    GLASS,
     RGB,
     STONE,
     TIMBER,
@@ -409,67 +408,6 @@ def jeweller() -> Sprite:
     return p.sprite()
 
 
-def airport() -> Sprite:
-    """An apron with a marked runway and edge lights, a parked airliner, a hangar with a great
-    sliding door, and a control tower with a glazed cab and a mast."""
-    p = Painter(42, 34, (21, 24))
-    p.polygon([(-20, 1), (-1, 9), (20, 0), (1, -8)], (112, 114, 108), (88, 90, 86))
-    p.line([(-15, 2), (-1, 8)], (232, 232, 224))
-    for k in range(4):
-        x0 = 1 + 4.5 * k
-        p.line([(x0, 6.2 - x0 * 0.43), (x0 + 2.5, 6.2 - (x0 + 2.5) * 0.43)], (232, 232, 224))
-    for x in (-19, -14, -9, -4, 3, 9, 15):
-        y = 1 + (x + 20) * 8 / 19 if x < -1 else 9 - (x + 1) * 9 / 21
-        p.point(x, y - 1, (250, 214, 96))
-    hangar = (208, 210, 212)
-    top = p.box(-5, -2, 7, 7, hangar, (146, 150, 158))
-    left, front, right, _ = top
-    _pale_plinth(p, top, 7, hangar, 0.6)
-    _foot(p, top, 7)
-    _patch(p, left, front, (0.15, 0.85), (2.2, 7), (120, 124, 132))
-    for t in (0.32, 0.5, 0.68):
-        p.line([_on_wall(left, front, t, 2.4), _on_wall(left, front, t, 7)], (96, 100, 108))
-    _patch(p, front, right, (0.15, 0.85), (1, 2), shade(GLASS, 0.8))
-    p.line([_on_wall(top[0], top[3], 0.5, 0), _on_wall(front, right, 0.5, 0)], (170, 174, 180))
-    white, tail = (240, 240, 236), (196, 56, 52)
-    cx, cy = 8, 3.5
-    p.polygon(
-        [(cx - 4.5, cy + 2), (cx - 0.5, cy - 0.5), (cx + 1.5, cy + 0.5), (cx - 3.5, cy + 2.5)],
-        shade(white, 0.85),
-    )
-    p.polygon(
-        [(cx + 0.5, cy - 0.5), (cx + 3, cy - 2.5), (cx + 4, cy - 2.5), (cx + 2, cy + 0.5)],
-        shade(white, 0.85),
-    )
-    p.polygon([(cx - 5, cy - 3), (cx + 4, cy + 1.5), (cx + 4, cy + 2.5), (cx - 5, cy - 2)], white)
-    p.line([(cx - 5, cy - 2), (cx + 4, cy + 2.5)], shade(white, 0.65))
-    p.point(cx + 3, cy + 1, GLASS)
-    p.polygon([(cx - 5, cy - 3), (cx - 5, cy - 6), (cx - 3, cy - 2)], tail)
-    tug = (240, 196, 64)
-    p.box(cx - 7, cy + 3.5, 1.4, 1.4, tug, shade(tug, 1.12))
-    p.point(cx - 7, cy + 1.5, (36, 36, 40))
-    p.line([(cx - 5.6, cy + 3.5), (cx - 4, cy + 2.6)], POST)
-    sock = (240, 120, 40)
-    p.line([(-15, 0.5), (-15, -7)], POST)
-    p.polygon([(-14.5, -7), (-11, -6.4), (-11, -5.6), (-14.5, -5.4)], sock)
-    p.line([(-13, -6.7), (-13, -5.4)], (240, 240, 236))
-    tower = (192, 194, 198)
-    p.polygon([(7, -1), (12, -1), (11, 0.5), (6, 0.5)], shade(tower, 0.82))
-    p.rect(8, -18, 11, -1, tower)
-    p.line([(8.5, -0.5), (11.5, -0.5)], shade(tower, 0.5))
-    for y in (-14, -10, -6):
-        p.point(9, y, WINDOW)
-    p.rect(9, -3, 10, -1, DOORWAY)
-    p.rect(6, -22, 13, -18, GLASS)
-    p.line([(9, -22), (9, -18)], shade(GLASS, 0.6))
-    p.line([(11, -22), (11, -18)], shade(GLASS, 0.6))
-    p.line([(7, -21), (8, -21)], shade(GLASS, 1.4))
-    p.rect(5.5, -23.5, 13.5, -22, shade(tower, 0.8))
-    p.line([(10, -24), (10, -28)], (70, 70, 76))
-    p.point(10, -29, (230, 60, 50))
-    return p.sprite()
-
-
 def tavern() -> Sprite:
     """A half-timbered inn on a stone plinth with a lit window, a door under a lantern, a sign hung
     from a bracket, a beer barrel by the door, and a tiled roof with a smoking chimney."""
@@ -503,45 +441,6 @@ def tavern() -> Sprite:
     p.rect(-11, -4, -8, -1, (170, 46, 42))
     p.point(-10, -3, (240, 200, 90))
     _cask(p, *_out(left, front, 0.44, 7, 1.8))
-    return p.sprite()
-
-
-def sushi_hut() -> Sprite:
-    """A small wooden eating house on a stone step, a red cloth curtain hung over its door, a
-    paper lantern glowing beside it, a slatted window and a dark tiled roof with a sign board
-    under the eaves."""
-    p = Painter(22, 24, (11, 18))
-    p.shadow(7, 2.5)
-    wall, slat = (178, 132, 84), (120, 84, 52)
-    _worn(p, (-5, -5), (0, -2.5), (0.4, 0.95), 5, 2.5, PAVING)
-    top = p.box(0, 0, 6, 6, wall, None)
-    left, front, right, _ = top
-    for a, b in ((left, front), (front, right)):
-        for t in (0.0, 1.0):
-            p.line([_on_wall(a, b, t, 0), _on_wall(a, b, t, 6)], slat)
-        _band(p, a, b, 0.6, slat)
-    _pale_plinth(p, top, 6, STONE, 0.8)
-    _patch(p, left, front, (0.1, 0.38), (2, 4), LIT)
-    for t in (0.17, 0.24, 0.31):
-        p.line([_on_wall(left, front, t, 2), _on_wall(left, front, t, 4)], slat)
-    _patch(p, left, front, (0.5, 0.86), (1.4, 6), (66, 46, 36))
-    curtain = (196, 48, 42)
-    _patch(p, left, front, (0.5, 0.86), (1.4, 3.4), curtain)
-    for t in (0.62, 0.74):
-        p.line([_on_wall(left, front, t, 1.4), _on_wall(left, front, t, 3.4)], shade(curtain, 0.7))
-    p.point(*_on_wall(left, front, 0.56, 2), (244, 236, 220))
-    _patch(p, front, right, (0.25, 0.75), (1.6, 3.6), shade(LIT, 0.78))
-    _foot(p, top, 6)
-    _doorstep(p, left, front, (0.48, 0.88), 6, shade(STONE, 1.15))
-    roof = (64, 62, 70)
-    p.gable(top, 4, roof, wall)
-    _tiles(p, top, 4, roof, (0.3, 0.6, 0.9))
-    _patch(p, left, front, (0.3, 0.7), (-0.6, 0.6), (236, 226, 200))
-    lantern = (230, 66, 46)
-    lx, ly = _out(left, front, 0.44, 1.2, 1)
-    p.line([(lx, ly - 0.8), (lx, ly)], POST)
-    p.blob(lx - 0.9, ly, lx + 0.9, ly + 2, lantern)
-    p.point(lx - 0.4, ly + 0.6, (255, 196, 120))
     return p.sprite()
 
 

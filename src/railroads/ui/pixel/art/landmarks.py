@@ -9,7 +9,6 @@ from railroads.ui.pixel.art.painter import (
     CAR_COLOURS,
     CHURCH_ROOF,
     CROSS,
-    DIGITS,
     DOORWAY,
     LEAVES,
     METAL,
@@ -85,14 +84,6 @@ def _tub(p: Painter, x: float, y: float) -> None:
     p.rect(x - 1, y - 1.5, x + 1, y, (150, 100, 66))
     p.blob(x - 1.4, y - 3.2, x + 1.4, y - 1, (70, 128, 52))
     p.point(x, y - 2.6, (226, 92, 92))
-
-
-def _digit(p: Painter, x: float, y: float, digit: int, colour: RGB) -> None:
-    """A digit three pixels wide and five tall with its top left at (x, y)."""
-    for row, bits in enumerate(DIGITS[digit]):
-        for col, bit in enumerate(bits):
-            if bit == "1":
-                p.point(x + col, y + row, colour)
 
 
 def _car(p: Painter, x: float, y: float, colour: RGB) -> None:
@@ -465,48 +456,6 @@ def worlds_fair() -> Sprite:
     return p.sprite()
 
 
-def film_studio() -> Sprite:
-    """A film studio: big sound-stage sheds with their numbers painted on, a door under a red
-    recording light and a great sliding door; a water tower on legs, a star's car, and the studio
-    gate with its sign."""
-    p = Painter(50, 44, (24, 31))
-    _plate(p, (150, 150, 146))
-    stage, paint = (218, 206, 180), (60, 56, 60)
-    for (u, v), length, depth, height, number in (((6.5, 6), 8, 8, 9, 2), ((-4, 5), 12, 9, 11, 1)):
-        top = p.hall(*_iso(0, 0, u, v), length, depth, height, stage, None)
-        _pale_plinth(p, top, height, stage)
-        _foot(p, top, height)
-        p.gable(top, 3, (120, 116, 112), stage)
-        _tiles(p, top, 3, (120, 116, 112), (0.5,))
-        x, y = _on_wall(top[0], top[1], 0.5, 2.5)
-        p.rect(x - 3, y - 1, x + 3, y + 6, (240, 236, 226))
-        _digit(p, x - 1, y, number, paint)
-        _patch(p, top[0], top[1], (0.12, 0.24), (height - 3.5, height), DOORWAY)
-        _doorstep(p, top[0], top[1], (0.09, 0.27), height, (196, 194, 188))
-        p.point(*_on_wall(top[0], top[1], 0.17, height - 5), (236, 40, 36))
-        _worn(p, top[1], top[2], (0.25, 0.75), height, 2.5, (128, 128, 124))
-        _patch(p, top[1], top[2], (0.25, 0.75), (3, height), shade(stage, 0.55))
-        for t in (0.375, 0.5, 0.625):
-            p.line(
-                [_on_wall(top[1], top[2], t, 3), _on_wall(top[1], top[2], t, height)],
-                shade(stage, 0.45),
-            )
-    _water_tower(p, *_iso(0, 0, 7, -4))
-    gx, gy = _iso(0, 0, -5, -8)
-    pillar = (230, 220, 196)
-    for dx in (-5, 5):
-        p.rect(gx + dx - 1, gy + dx / 2 - 8, gx + dx + 1, gy + dx / 2, pillar)
-    p.polygon(
-        [(gx - 6, gy - 11.5), (gx + 6, gy - 5.5), (gx + 6, gy - 8.5), (gx - 6, gy - 14.5)],
-        (200, 64, 56),
-        shade((200, 64, 56), 0.6),
-    )
-    p.line([(gx - 4, gy - 11), (gx + 4, gy - 7)], (250, 214, 96))
-    p.box(*_iso(0, 0, 0, -9), 2, 3, (240, 236, 226), shade(STONE, 1.1))
-    _car(p, -4, 6.5, CAR_COLOURS[0])
-    return p.sprite()
-
-
 def amusement_park() -> Sprite:
     """An amusement park: a big Ferris wheel with coloured gondolas, a roller coaster looping the
     loop with cars on it, a carousel, striped stalls along its paths, a bunch of balloons and
@@ -655,42 +604,4 @@ def olympic_stadium() -> Sprite:
     p.ellipse(cx - 3, cy - 14, cx + 3, cy - 11, CROSS)
     p.blob(cx - 2.5, cy - 20, cx + 2.5, cy - 13, (246, 140, 40))
     p.blob(cx - 1, cy - 18, cx + 1, cy - 14, (255, 220, 110))
-    return p.sprite()
-
-
-def gigafactory() -> Sprite:
-    """A battery gigafactory: one vast low white hall with solar panels over its whole roof and a
-    band of glass along its front, a row of battery containers beside it and new electric cars
-    parked on the lot."""
-    p = Painter(50, 38, (24, 24))
-    lot = (178, 180, 176)
-    _plate(p, lot)
-    for u in (-12, -8, -4, 0, 4, 8):
-        p.line([_iso(0, 0, u, -6), _iso(0, 0, u, -10)], shade(lot, 1.12))
-    for k, u in enumerate((-10, -6, -2, 2, 6)):
-        x, y = _iso(0, 0, u, -8)
-        colour = CAR_COLOURS[k % len(CAR_COLOURS)]
-        p.polygon([(x - 1.5, y), (x + 1.5, y - 0.5), (x + 1.5, y + 0.5), (x - 1.5, y + 1)], colour)
-    for v in (-4, 0, 4):
-        p.box(*_iso(0, 0, 14, v), 1.8, 2.5, (226, 228, 232), (204, 208, 214))
-    wall, roof = (240, 241, 243), (220, 222, 226)
-    hall = p.hall(*_iso(0, 0, -3, 5), 20, 10, 5, wall, roof)
-    left, front, right, back = hall
-    _patch(p, left, front, (0.04, 0.96), (2, 3.5), (88, 124, 156))
-    _patch(p, left, front, (0.4, 0.6), (3.5, 6), (64, 66, 74))
-    panel = (52, 68, 104)
-    for k in range(1, 12):
-        t = k / 12
-        a = (left[0] + (back[0] - left[0]) * 0.15, left[1] + (back[1] - left[1]) * 0.15)
-        b = (front[0] + (right[0] - front[0]) * 0.15, front[1] + (right[1] - front[1]) * 0.15)
-        c = (left[0] + (back[0] - left[0]) * 0.85, left[1] + (back[1] - left[1]) * 0.85)
-        d = (front[0] + (right[0] - front[0]) * 0.85, front[1] + (right[1] - front[1]) * 0.85)
-        p.line(
-            [
-                (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t),
-                (c[0] + (d[0] - c[0]) * t, c[1] + (d[1] - c[1]) * t),
-            ],
-            panel,
-        )
-    p.line([_on_wall(front, right, 0.2, 1.5), _on_wall(front, right, 0.8, 1.5)], (200, 40, 44))
     return p.sprite()
