@@ -168,23 +168,49 @@ Query parameters:
         "Handing out bread",
     ];
     const WORK_MS = 2500;
-    // A tip under it, one picked for each visit; the same tips as railroads.ui.waiting_screen.TIPS.
+    // Tips under it, a new one every TIP_MS in an order shuffled for each visit; the same tips
+    // as railroads.ui.waiting_screen.TIPS.
     const TIPS = [
         "Hexagons are bestagons!",
+        "Goods earn only when buildings take them out of your stations.",
+        "Freight earns 20% of a good's market price, up to 3 times that where buildings go short.",
         "Stations hand out to your own buildings first.",
-        "Freight pays up to 3 times as much where buildings go short.",
-        "Every 100 shares sell you 10% of a building's output at the market price.",
-        "Buy shares cheap where a building starves, then feed it.",
-        "Short trains of full cars pay best: every car costs a trip.",
-        "Passengers only ride between stations of different towns.",
-        "Taverns and clubs take any alcohol: beer, wine, vodka or sake.",
-        "Hover a category's icon to see what goods are in it.",
-        "A thriving building's shares are worth up to 3 times a starving one's.",
+        "Buildings hand out their goods on their own up to 6 cells away, the nearest first.",
+        "Stations get only what the buildings around them could not use.",
         "A station not joined by track to another gathers and hands out nothing.",
         "What buildings must have is handed out before anything they take as a bonus.",
+        "Goods are handed out from the most valuable to the cheapest.",
+        "Hover a category's icon to see what goods are in it.",
+        "Taverns and clubs take any alcohol: beer, wine, vodka or sake.",
+        "Venues such as taverns and clubs make the homes around them grow faster.",
+        "A builder's yard fed its materials makes the homes and works around it come up faster.",
+        "Satisfied buildings breed, so what your trains bring makes the places they serve grow.",
+        "Homes left starving for 10 years die out.",
+        "Farms, mines and other producers of what the land gives never starve to death.",
+        "Passengers only ride between stations of different towns.",
+        "Passengers and mail wait only a month, so fast trains pay.",
+        "Short trains of full cars pay best: every car costs a trip.",
+        "A train always takes the shortest way through your track and may turn round at a station.",
+        "Every 100 shares put 10% of a building's output into your stations, paid at market price.",
+        "Buy shares cheap where a building starves, then feed it.",
+        "A thriving building's shares are worth up to 3 times a starving one's.",
+        "With 60% of a building's shares you control it; only then do boosts like machinery work.",
+        "Shares bought can be sold only 5 years later.",
+        "Every year you pick 2 supply tiles and 1 demand tile to go up a level.",
+        "Begin 6 months in a row with your cash below zero and the company goes bankrupt.",
+        "Station upkeep rises 2% a year, and far more with each level.",
+        "Moving buildings out of the way of track costs more the angrier people are with you.",
+        "Land past the map's edge shows before you buy it.",
     ];
-    document.getElementById("landing-tip").textContent =
-        "Tip: " + TIPS[Math.floor(Math.random() * TIPS.length)];
+    const TIP_MS = 8000;
+    const tips = TIPS.map(tip => [Math.random(), tip]).sort((a, b) => a[0] - b[0]).map(([, tip]) => tip);
+    const tipLine = document.getElementById("landing-tip");
+    function showTip() {
+        if (!tipLine.isConnected) clearInterval(tipping);
+        tipLine.textContent = "Tip: " + tips[Math.floor(performance.now() / TIP_MS) % tips.length];
+    }
+    const tipping = setInterval(showTip, TIP_MS);
+    showTip();
     let reached = 0;
     function showProgress() {
         let bytes = 0;

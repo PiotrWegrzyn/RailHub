@@ -11,8 +11,21 @@ from typing import Self
 import numpy as np
 from imgui_bundle import imgui
 
-from railroads.sim.goods import FITS, Need
-from railroads.sim.ownership import LOT, MOST_PRICED, SHARES, satisfaction_price
+from railroads.sim.clock import MONTHS_PER_YEAR
+from railroads.sim.company import BANKRUPT_MONTHS
+from railroads.sim.dying import HOMES_DIE_AFTER_MONTHS
+from railroads.sim.finance import STATION_UPKEEP_RISE
+from railroads.sim.goods import FITS, FREIGHT_SHARE, Need
+from railroads.sim.ownership import (
+    CONTROL,
+    HOLD_MONTHS,
+    LOT,
+    MOST_PRICED,
+    SHARES,
+    satisfaction_price,
+)
+from railroads.sim.reach import LOCAL_REACH
+from railroads.sim.tiles import DEMAND_PICKS, SUPPLY_PICKS
 from railroads.sim.trade import SCARCE_WORTH
 
 RANDOM_JOKES = ("Random bullshit coming!",)
@@ -34,21 +47,59 @@ WORK_SECONDS = 2.5
 *_FIRST_DRINKS, _LAST_DRINK = (good.value for good in FITS[Need.ALCOHOL])
 # How many times a starving building's price a thriving one's shares cost.
 _THRIVING_PRICE = satisfaction_price(MOST_PRICED) / satisfaction_price(0.0)
-# A tip shown under the waiting screen's lines, one picked for each wait.
+# The tips shown under the waiting screen's lines, a new one every TIP_SECONDS, in an order
+# shuffled for each wait so none comes twice before all have shown.
 TIPS = (
     "Hexagons are bestagons!",
+    "Goods earn only when buildings take them out of your stations.",
+    (
+        f"Freight earns {FREIGHT_SHARE:.0%} of a good's market price,"
+        f" up to {SCARCE_WORTH:g} times that where buildings go short."
+    ),
     "Stations hand out to your own buildings first.",
-    f"Freight pays up to {SCARCE_WORTH:g} times as much where buildings go short.",
-    f"Every {LOT} shares sell you {LOT / SHARES:.0%} of a building's output at the market price.",
-    "Buy shares cheap where a building starves, then feed it.",
-    "Short trains of full cars pay best: every car costs a trip.",
-    "Passengers only ride between stations of different towns.",
-    f"Taverns and clubs take any alcohol: {', '.join(_FIRST_DRINKS)} or {_LAST_DRINK}.",
-    "Hover a category's icon to see what goods are in it.",
-    f"A thriving building's shares are worth up to {_THRIVING_PRICE:.0f} times a starving one's.",
+    (
+        f"Buildings hand out their goods on their own up to {LOCAL_REACH} cells away,"
+        " the nearest first."
+    ),
+    "Stations get only what the buildings around them could not use.",
     "A station not joined by track to another gathers and hands out nothing.",
     "What buildings must have is handed out before anything they take as a bonus.",
+    "Goods are handed out from the most valuable to the cheapest.",
+    "Hover a category's icon to see what goods are in it.",
+    f"Taverns and clubs take any alcohol: {', '.join(_FIRST_DRINKS)} or {_LAST_DRINK}.",
+    "Venues such as taverns and clubs make the homes around them grow faster.",
+    "A builder's yard fed its materials makes the homes and works around it come up faster.",
+    "Satisfied buildings breed, so what your trains bring makes the places they serve grow.",
+    f"Homes left starving for {HOMES_DIE_AFTER_MONTHS // MONTHS_PER_YEAR} years die out.",
+    "Farms, mines and other producers of what the land gives never starve to death.",
+    "Passengers only ride between stations of different towns.",
+    "Passengers and mail wait only a month, so fast trains pay.",
+    "Short trains of full cars pay best: every car costs a trip.",
+    "A train always takes the shortest way through your track and may turn round at a station.",
+    (
+        f"Every {LOT} shares put {LOT / SHARES:.0%} of a building's output into your stations,"
+        " paid at market price."
+    ),
+    "Buy shares cheap where a building starves, then feed it.",
+    f"A thriving building's shares are worth up to {_THRIVING_PRICE:.0f} times a starving one's.",
+    (
+        f"With {CONTROL:.0%} of a building's shares you control it;"
+        " only then do boosts like machinery work."
+    ),
+    f"Shares bought can be sold only {HOLD_MONTHS // MONTHS_PER_YEAR} years later.",
+    (
+        f"Every year you pick {SUPPLY_PICKS} supply tiles and {DEMAND_PICKS} demand tile"
+        " to go up a level."
+    ),
+    (
+        f"Begin {BANKRUPT_MONTHS} months in a row with your cash below zero"
+        " and the company goes bankrupt."
+    ),
+    f"Station upkeep rises {STATION_UPKEEP_RISE:.0%} a year, and far more with each level.",
+    "Moving buildings out of the way of track costs more the angrier people are with you.",
+    "Land past the map's edge shows before you buy it.",
 )
+TIP_SECONDS = 8.0
 
 # The falling hexes: their size, when the cracks show and the first falls, how much later the
 # outermost falls than the middle one, and how hard they fall (pixels a second squared).
@@ -64,9 +115,14 @@ LONGEST_STEP = 0.1
 HALVES = ((0, 1, 2, 3), (3, 4, 5, 0))
 
 
-def tip_for(rng: np.random.Generator) -> str:
-    """A tip for one wait."""
-    return TIPS[int(rng.integers(len(TIPS)))]
+def tips_for(rng: np.random.Generator) -> list[str]:
+    """The tips for one wait, in the order they show."""
+    return [TIPS[int(i)] for i in rng.permutation(len(TIPS))]
+
+
+def tip_shown(tips: list[str], seconds: float) -> str:
+    """The tip shown `seconds` into a wait."""
+    return tips[int(seconds // TIP_SECONDS) % len(tips)]
 
 
 def waiting_line(seconds: float, random_place: bool) -> str:

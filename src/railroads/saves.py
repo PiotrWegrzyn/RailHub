@@ -226,13 +226,17 @@ def unpickled(data: Buffer) -> object:
     return finish(unpickled_steps(data))
 
 
-def unpickled_steps(data: Buffer) -> Steps[object]:
-    """unpickled a thing a step, the parts first and the game last."""
+def unpickled_steps(
+    data: Buffer, progress: Callable[[float], None] = lambda done: None
+) -> Steps[object]:
+    """unpickled a thing a step, the parts first and the game last, telling `progress` the share
+    of the bytes unpickled after each."""
     stream = io.BytesIO(data)
     end = stream.getbuffer().nbytes
     unpickler = pickle.Unpickler(stream)
     loaded = unpickler.load()
     while stream.tell() < end:
+        progress(stream.tell() / end)
         yield
         loaded = unpickler.load()
     return loaded
