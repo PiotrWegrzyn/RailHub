@@ -38,6 +38,8 @@ _RARITY: dict[B, Tier] = {
     B.IRON_MINE: R,
     B.COPPER_MINE: R,
     B.GOLD_MINE: E,
+    B.SILVER_MINE: E,
+    B.MINT: E,
     B.DIAMOND_MINE: L,
     B.OIL_WELL: E,
     B.SALT_WORKS: E,

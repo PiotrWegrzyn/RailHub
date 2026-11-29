@@ -55,6 +55,7 @@ class Good(Keyed):
     COPPER = "copper"
     GOLD = "gold"
     DIAMONDS = "diamonds"
+    SILVER = "silver"
     OIL = "oil"
     SALT = "salt"
     WOOL = "wool"
@@ -142,6 +143,9 @@ class Need(Keyed):
     COPPER = "copper"
     GOLD = "gold"
     DIAMONDS = "diamonds"
+    SILVER = "silver"
+    PRECIOUS = "precious metals"
+    BULLION = "bullion"
     OIL = "oil"
     SALT = "salt"
     GRAPES = "grapes"
@@ -325,6 +329,8 @@ FITS: Mapping[Need, tuple[Good, ...]] = MappingProxyType(
         Need.FIBRE: (Good.WOOL, Good.COTTON, Good.FLAX),
         Need.LIVESTOCK: (Good.CATTLE, Good.SHEEP),
         Need.FEED: (Good.WHEAT, Good.MAIZE),
+        Need.PRECIOUS: (Good.GOLD, Good.SILVER, Good.DIAMONDS),
+        Need.BULLION: (Good.GOLD, Good.SILVER),
         Need.ANIMALS: (Good.CATTLE, Good.PIGS, Good.CHICKENS, Good.SHEEP),
         Need.HEATING: (Good.LOGS, Good.COAL, Good.GAS, Good.FUEL),
         Need.BOILER_FUEL: (Good.COAL, Good.OIL, Good.GAS),
@@ -521,11 +527,12 @@ PRICES: Mapping[Good, float] = MappingProxyType(
         Good.BARRELS: 31.2,
         Good.WAX: 45.2,
         Good.INCENSE: 77.2,
-        Good.ELECTRONICS: 200,
+        Good.ELECTRONICS: 250,
         Good.PASSENGERS: 15,
         Good.MAIL: 40,
         Good.GOLD: 260,
         Good.DIAMONDS: 3000,
+        Good.SILVER: 100,
         Good.CARS: 7500,
         Good.GUNS: 187,
         Good.TANKS: 12_600,
@@ -684,8 +691,13 @@ RECIPES: Mapping[BuildingKind, Recipe] = MappingProxyType(
                 Good.SAUSAGES, 150, {Need.MEAT: 0.4, Need.SALT: 0.2}
             ),
             BuildingKind.CARPET_WEAVER: Recipe(Good.LUXURIES, 3, {Need.FIBRE: 4.0}),
-            BuildingKind.CLOCK_MAKER: Recipe(Good.LUXURIES, 3, {Need.COPPER: 2.0, Need.GLASS: 1.0}),
-            BuildingKind.MIRROR_MAKER: Recipe(Good.LUXURIES, 3, {Need.GLASS: 2.0, Need.GOLD: 0.1}),
+            BuildingKind.CLOCK_MAKER: Recipe(
+                Good.LUXURIES, 3, {Need.COPPER: 2.0, Need.GLASS: 1.0}, {Need.PRECIOUS: 0.05}
+            ),
+            BuildingKind.MIRROR_MAKER: Recipe(
+                Good.LUXURIES, 3, {Need.GLASS: 2.4}, {Need.PRECIOUS: 0.05}
+            ),
+            BuildingKind.JEWELLER: Recipe(Good.LUXURIES, 10, {Need.PRECIOUS: 1.0}),
             BuildingKind.SADDLER: Recipe(Good.LUXURIES, 3, {Need.LEATHER: 4.0}),
             BuildingKind.GUN_FACTORY: Recipe(Good.GUNS, 60, {Need.STEEL: 0.54, Need.PLANKS: 0.27}),
             BuildingKind.TANK_FACTORY: Recipe(Good.TANKS, 12, {Need.STEEL: 6, Need.FUEL: 2}),
@@ -754,7 +766,7 @@ RECIPES: Mapping[BuildingKind, Recipe] = MappingProxyType(
                 also={Good.FERTILISER: 0.5},
             ),
             BuildingKind.ELECTRONICS_PLANT: Recipe(
-                Good.ELECTRONICS, 30, {Need.COPPER: 1.0, Need.CHEMICALS: 1.0}
+                Good.ELECTRONICS, 30, {Need.COPPER: 0.48, Need.CHEMICALS: 0.48}, {Need.SILVER: 0.05}
             ),
             BuildingKind.CAR_FACTORY: Recipe(
                 Good.CARS,
@@ -846,6 +858,7 @@ MAKES: Mapping[BuildingKind, Mapping[Good, float]] = MappingProxyType(
         BuildingKind.COPPER_MINE: {Good.COPPER: 19},
         BuildingKind.GOLD_MINE: {Good.GOLD: 6},
         BuildingKind.DIAMOND_MINE: {Good.DIAMONDS: 6},
+        BuildingKind.SILVER_MINE: {Good.SILVER: 8},
         BuildingKind.OIL_WELL: {Good.OIL: 50, Good.GAS: 15},
         BuildingKind.SALT_WORKS: {Good.SALT: 36},
         BuildingKind.SHEEP_FARM: {Good.WOOL: 2.1, Good.SHEEP: 1},
@@ -1056,7 +1069,7 @@ _NEEDS: Mapping[BuildingKind, Mapping[Need, float]] = MappingProxyType(
             Need.NEWSPAPERS: 6,
             Need.LUXURIES: 0.55,
         },
-        BuildingKind.JEWELLER: {Need.GOLD: 12, Need.DIAMONDS: 6},
+        BuildingKind.MINT: {Need.BULLION: 12, Need.COPPER: 6, Need.PAPER: 6},
         BuildingKind.CAR_DEALER: {Need.CARS: 12, Need.RUBBER: 6},
         BuildingKind.OUTPOST: {Need.GUNS: 35, Need.CARS: 20, Need.CLOTHES: 12, Need.SHOES: 12},
         BuildingKind.BASE: {
@@ -1116,6 +1129,9 @@ _PIPELINE: tuple[Need | BuildingKind, ...] = (
     Need.FIBRE,
     Need.GOLD,
     Need.DIAMONDS,
+    Need.SILVER,
+    Need.PRECIOUS,
+    Need.BULLION,
     Need.COFFEE,
     Need.HOT_DRINKS,
     Need.RUBBER,
@@ -1157,6 +1173,7 @@ _PIPELINE: tuple[Need | BuildingKind, ...] = (
     BuildingKind.CARPET_WEAVER,
     BuildingKind.CLOCK_MAKER,
     BuildingKind.MIRROR_MAKER,
+    BuildingKind.JEWELLER,
     BuildingKind.SADDLER,
     Need.LUXURIES,
     BuildingKind.PORCELAIN_WORKS,
@@ -1309,5 +1326,6 @@ KIND_BONUSES: Mapping[BuildingKind, frozenset[Need]] = MappingProxyType(
         BuildingKind.ROYAL_PALACE: frozenset({Need.WAX}),
         BuildingKind.HOSPITAL: frozenset({Need.WAX}),
         BuildingKind.HOTEL: frozenset({Need.LUXURIES}),
+        BuildingKind.MINT: frozenset({Need.PAPER}),
     }
 )

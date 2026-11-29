@@ -441,6 +441,7 @@ than dry land unless a row names it:
 | Sugar field | 0.000000088 + (0.000000088 + 0.00000026 per satisfied point) | food, population | fewer than 5 population |  | barren x0.05, forest x0.02, hills x0.6, none in mountains, none in the cold, mild x0.6, hot x1, by river x3, by lake x2, empty flat grass x10 |
 | Mine | 0.0000025 + (0.0000025 + 0.0000076 per satisfied point (mine x10, ore x0.1)) | population, industry x0.1, mine x10 |  | from 1700, 2 a cell, 8 a neighbourhood | forest x0.6, grass x0.8, flat x0.01, hills x0.4, mountains x1, cold x0.8, beside mountains x3 |
 | Iron mine | 0.000000054 + (0.000000054 + 0.00000016 per satisfied point (iron mine x10, ore x0.1)) | population, industry x0.1, iron mine x10 |  | 1 a cell, 2 a neighbourhood | forest x0.6, grass x0.8, flat x0.01, hills x0.4, mountains x1, cold x0.8, beside mountains x3 |
+| Silver mine | 0.000000025 + (0.000000025 + 0.000000075 per satisfied point (silver mine x10, ore x0.1)) | population, industry x0.1, silver mine x10 |  | 1 a cell, 1 a neighbourhood | forest x0.6, grass x0.8, flat x0.01, hills x0.4, mountains x1, cold x0.8, beside mountains x3 |
 | Copper mine | 0.00000032 + (0.00000032 + 0.00000095 per satisfied point (copper mine x10, ore x0.1)) | population, industry x0.1, copper mine x10 |  | 1 a cell, 2 a neighbourhood | forest x0.6, grass x0.8, flat x0.01, hills x0.4, mountains x1, cold x0.8, beside mountains x3 |
 | Logging camp | 0.0000022 + (0.0000022 + 0.000084 per satisfied point (logging camp x10, timber x0.1)) | population, industry x0.1, logging camp x10 |  | 1 a cell, 3 a neighbourhood | none on barren, none on grass, hills x0.8, none in mountains, hot x0.6, by river x1.5, by lake x1.2, by sea x1, only where forest meets open flat land, at least 4 forest cells around, by the share of forest around |
 | Port, big port, mega port | 0.0000008 + (0.0000008 + 0.0000024 per satisfied point (port x10, trade x0.1)) | population, industry x0.1, port x10 | 2 population | 1 a cell | hills x0.5, none in mountains, never away from water, by river x0.3, by sea x1, by lake x0.3 |
@@ -486,6 +487,7 @@ than dry land unless a row names it:
 | Plastics works, big plastics works, mega plastics works | 0.00000036 + (0.00000036 + 0.0000011 per satisfied point (plastics works x10, industry x0.1)) | population, industry x0.1, plastics works x10 | 3 industry | one per 30,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
 | Appliance factory, big appliance factory, mega appliance factory | 0.00000036 + (0.00000036 + 0.0000011 per satisfied point (appliance factory x10, industry x0.1)) | population, industry x0.1, appliance factory x10 | 3 industry | one per 30,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
 | Jeweller | 0.00005 + (0.00005 + 0.00015 per satisfied point) | population x2 | 25 population | 10 cells apart, one per 26,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
+| Mint | 0.00005 + (0.00005 + 0.00015 per satisfied point) | population x2 | 40 population | 10 cells apart, one per 40,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
 | Car dealer | 0.000001 + (0.000001 + 0.000003 per satisfied point) | population x2 | 120 population | one per 16,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
 | Military outpost, military base, headquarters | 0.0000015 + (0.0000015 + 0.0000045 per satisfied point) | military |  | from 1800 | only over garrison deposits |
 | Gun factory, big gun factory, mega gun factory | 0.00000027 + (0.00000027 + 0.00000081 per satisfied point (gun factory x10, industry x0.1)) | population, industry x0.1, gun factory x10 |  | from 1800, one per 26,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
@@ -656,6 +658,7 @@ window (H) lists the same.
 | Copper mine (era 4) | 19 copper |  | 3 fuel (from oil and fuel demand 11) |
 | Gold mine | 6 gold |  | 1.2 fuel (from oil and fuel demand 11) |
 | Diamond mine | 6 diamonds |  | 1.2 fuel (from oil and fuel demand 11) |
+| Silver mine | 8 silver |  |  |
 | Oil well (era 2) | 50 oil, 15 gas |  |  |
 | Salt works | 36 salt |  | 3 fuel (from oil and fuel demand 11) |
 | Clay pit | 45 clay |  | 3 fuel (from oil and fuel demand 11) |
@@ -676,7 +679,7 @@ window (H) lists the same.
 | Barrel maker | 25 barrels | 12.25 planks |  |
 | Refinery (era 2) | 600 fuel | 600 oil (from era 2) |  |
 | Chemical works (era 3) | 60 chemicals, 30 fertiliser | 26.4 salt, 26.4 boiler fuel | 15 limestone |
-| Electronics plant (era 6) | 30 electronics | 30 copper (from era 4), 30 chemicals (from era 3) |  |
+| Electronics plant (era 6) | 30 electronics | 14.4 copper (from era 4), 14.4 chemicals (from era 3) | 1.5 silver |
 | Car factory (era 4) | 12 cars | 46.8 steel (from era 2), 19.2 fuel (from era 2) | 12 leather (from vehicles demand 12) |
 | Gun factory (era 3) | 60 guns | 32.4 steel (from era 2), 16.2 planks |  |
 | Tank factory (era 5) | 12 tanks | 72 steel (from era 2), 24 fuel (from era 2) |  |
@@ -747,8 +750,8 @@ window (H) lists the same.
 | Mega refinery (era 2) | 3,750 fuel | 3,750 oil (from era 2) |  |
 | Big chemical works (era 3) | 150 chemicals, 75 fertiliser | 66 salt, 66 boiler fuel | 37.5 limestone |
 | Mega chemical works (era 3) | 375 chemicals, 187.5 fertiliser | 165 salt, 165 boiler fuel | 93.75 limestone |
-| Big electronics plant (era 6) | 75 electronics | 75 copper (from era 4), 75 chemicals (from era 3) |  |
-| Mega electronics plant (era 6) | 187.5 electronics | 187.5 copper (from era 4), 187.5 chemicals (from era 3) |  |
+| Big electronics plant (era 6) | 75 electronics | 36 copper (from era 4), 36 chemicals (from era 3) | 3.75 silver |
+| Mega electronics plant (era 6) | 187.5 electronics | 90 copper (from era 4), 90 chemicals (from era 3) | 9.375 silver |
 | Big car factory (era 4) | 30 cars | 117 steel (from era 2), 48 fuel (from era 2) | 30 leather (from vehicles demand 12) |
 | Mega car factory (era 4) | 75 cars | 292.5 steel (from era 2), 120 fuel (from era 2) | 75 leather (from vehicles demand 12) |
 | Big machine works (era 3) | 62.5 machinery | 62.5 steel (from era 2), 31.25 copper (from era 4) |  |
@@ -789,10 +792,11 @@ window (H) lists the same.
 | Mega porcelain works (1710) | 125 porcelain | 262.5 clay | 31.25 coal (from 1700) |
 | Skyscraper |  | 15 goods, 3 clothes (from 1780), 8.8 wine, 12 fuel (from era 2), 20 electronics (from era 6), 6 glass, 4.4 cement (from era 3), 12 paper (from 1150), 3 appliances (from era 6), 1.2 porcelain, 1.2 luxury goods (from 1700) | 6 hot drinks (from 1700), 3 furniture, 12 newspapers (from 1600) |
 | Car dealer (era 4) |  | 12 cars (from era 4) | 6 rubber (from era 4) |
-| Jeweller |  | 12 gold, 6 diamonds |  |
+| Jeweller | 10 luxury goods | 10 precious metals |  |
+| Mint |  | 12 bullion | 6 copper (from era 4), 6 paper (from 1150) |
 | Carpet weaver (1700) | 3 luxury goods | 12 fibre |  |
-| Clock maker (1880) | 3 luxury goods | 6 copper (from era 4), 3 glass |  |
-| Mirror maker (1700) | 3 luxury goods | 6 glass, 0.3 gold |  |
+| Clock maker (1880) | 3 luxury goods | 6 copper (from era 4), 3 glass | 0.15 precious metals |
+| Mirror maker (1700) | 3 luxury goods | 7.2 glass | 0.15 precious metals |
 | Saddler | 3 luxury goods | 12 leather |  |
 | Manor |  | 60 food, 6 heating, 4 wine, 1.3 luxury goods (from 1700) | 2 furniture, 3 cola (from food and drink demand 13) |
 | Theatre |  | 6 clothes (from 1780), 3 glass, 3 paper (from 1150) | 3 wax, 1 luxury goods (from 1700) |
@@ -814,10 +818,10 @@ window (H) lists the same.
 | Filling station (1920) |  | 2.4 fuel (from era 2) |  |
 | Big carpet weaver (1700) | 7.5 luxury goods | 30 fibre |  |
 | Mega carpet weaver (1700) | 18.75 luxury goods | 75 fibre |  |
-| Big clock maker (1880) | 7.5 luxury goods | 15 copper (from era 4), 7.5 glass |  |
-| Mega clock maker (1880) | 18.75 luxury goods | 37.5 copper (from era 4), 18.75 glass |  |
-| Big mirror maker (1700) | 7.5 luxury goods | 15 glass, 0.75 gold |  |
-| Mega mirror maker (1700) | 18.75 luxury goods | 37.5 glass, 1.875 gold |  |
+| Big clock maker (1880) | 7.5 luxury goods | 15 copper (from era 4), 7.5 glass | 0.375 precious metals |
+| Mega clock maker (1880) | 18.75 luxury goods | 37.5 copper (from era 4), 18.75 glass | 0.9375 precious metals |
+| Big mirror maker (1700) | 7.5 luxury goods | 18 glass | 0.375 precious metals |
+| Mega mirror maker (1700) | 18.75 luxury goods | 45 glass | 0.9375 precious metals |
 | Big saddler | 7.5 luxury goods | 30 leather |  |
 | Mega saddler | 18.75 luxury goods | 75 leather |  |
 | Military outpost (1800) |  | 35 guns (from era 3), 20 cars (from era 4), 12 clothes (from 1780), 12 shoes (from 1850) |  |
@@ -852,7 +856,7 @@ newspapers are never drawn.
 |---|---|---|
 | Common | $600 | wheat 150, logs 60, potatoes 50, rice 150, chickens 60, milk 60, apples 37.5, bananas 37.5, dates 37.5, oranges 37.5, sugar 30, fish 37.5, sand 71.43, soybeans 50, maize 150, tofu 50, bricks 6.303, meat 62.5, dairy products 50, planks 40, wood chips 40, coal 40, gas 40, clay 107.1, limestone 71.43, miso 31.91, cement 2.062, steel 5.042 |
 | Rare | $2,400 | refined sugar 48, sausages 109.1, fertiliser 96, barrels 76.92, salt 96, iron ore 123.7, cans 80, wool 80, grapes 120, fuel 80, soy sauce 106.2, hops 133.3, glass 75.47, paper 100, juice 51.5, oil 90.91, cotton 77.42, flax 68.97, chemicals 40.61, leather 60, stove tiles 52.75, copper 53.33, wax 53.1, castings 38.4, incense 31.09, steel 20.17 |
-| Epic | $4,800 | rubber 111.6, tea 80, plastics 80, coffee 142, furniture 30.77, beer 666.7, porcelain 131.1, clothes 43.64, sake 200, shoes 19.83, electronics 24, goods 21.15, vodka 26.67, tools 21.62, wine 7.5, guns 25.67, machinery 13.64, appliances 9.6, luxury goods 9.6, steel 40.34 |
+| Epic | $4,800 | rubber 111.6, tea 80, plastics 80, coffee 142, furniture 30.77, beer 666.7, porcelain 131.1, clothes 43.64, sake 200, shoes 19.83, electronics 19.2, goods 21.15, vodka 26.67, tools 21.62, wine 7.5, guns 25.67, machinery 13.64, appliances 9.6, luxury goods 9.6, steel 40.34 |
 | Legendary | $10,000 | gold 38.46, diamonds 3.333, cars 1.333, tanks 0.7937, planes 0.5263 |
 <!-- end table -->
 
@@ -1393,8 +1397,8 @@ what buildings' shares cost show the marked-up prices.
 | $10 or less | bread 2, maize 4, rice 4, wheat 4, clay 5.6, beer 7.2, limestone 8.4, sand 8.4, meat 9.6, chickens 10, logs 10, milk 10 |
 | $11-20 | newspapers 11.6, dairy products 12, eggs 12, potatoes 12, soybeans 12, tofu 12, pots 13.2, coal 15, gas 15, planks 15, wood chips 15, apples 16, bananas 16, dates 16, fish 16, oranges 16, hops 18, miso 18.8, iron ore 19.4, dried fish 20, grapes 20, honey 20, sugar 20 |
 | $21-40 | pigs 22, sausages 22, soy sauce 22.6, paper 24, sake 24, fertiliser 25, salt 25, sheep 25, oil 26.4, cans 30, cattle 30, fuel 30, wool 30, cotton 31, barrels 31.2, glass 31.8, coffee 33.8, flax 34.8, porcelain 36.6, leather 40 |
-| $41-200 | rubber 43, copper 45, wax 45.2, stove tiles 45.5, juice 46.6, cola 50, refined sugar 50, chemicals 59.1, plastics 60, tea 60, castings 62.5, incense 77.2, bricks 95.2, clothes 110, steel 119, furniture 156, vodka 180, guns 187, electronics 200 |
-| over $200 | tools 222, goods 227, shoes 242, gold 260, cement 291, machinery 352, appliances 500, luxury goods 500, wine 640, diamonds 3,000, cars 7,500, tanks 1.26e+04, planes 1.9e+04 |
+| $41-200 | rubber 43, copper 45, wax 45.2, stove tiles 45.5, juice 46.6, cola 50, refined sugar 50, chemicals 59.1, plastics 60, tea 60, castings 62.5, incense 77.2, bricks 95.2, silver 100, clothes 110, steel 119, furniture 156, vodka 180, guns 187 |
+| over $200 | tools 222, goods 227, shoes 242, electronics 250, gold 260, cement 291, machinery 352, appliances 500, luxury goods 500, wine 640, diamonds 3,000, cars 7,500, tanks 1.26e+04, planes 1.9e+04 |
 <!-- end table -->
 
 Passengers pay $15 and mail $40, as they get off the train. A good is worth nothing where no

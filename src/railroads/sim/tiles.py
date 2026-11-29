@@ -69,7 +69,7 @@ G = Good
 TILE_GOODS: Mapping[Tile, tuple[Good, ...]] = MappingProxyType(
     {
         Tile.COAL: (G.COAL,),
-        Tile.ORE: (G.CLAY, G.LIMESTONE, G.SAND, G.SALT),
+        Tile.ORE: (G.CLAY, G.LIMESTONE, G.SAND, G.SALT, G.SILVER),
         Tile.WOOD: (G.LOGS, G.PLANKS, G.WOOD_CHIPS, G.BARRELS),
         Tile.FARMING: (
             G.WHEAT,
@@ -282,6 +282,7 @@ _DIESEL = (
     K.COPPER_MINE,
     K.GOLD_MINE,
     K.DIAMOND_MINE,
+    K.SILVER_MINE,
     K.SALT_WORKS,
     K.CLAY_PIT,
     K.LIMESTONE_QUARRY,
