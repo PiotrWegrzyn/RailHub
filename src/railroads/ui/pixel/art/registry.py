@@ -129,6 +129,7 @@ from railroads.ui.pixel.art.industry import (
     textile_mill,
     tool_works,
     winery,
+    works,
 )
 from railroads.ui.pixel.art.landmarks import (
     amusement_park,
