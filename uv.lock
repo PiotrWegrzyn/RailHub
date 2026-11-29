@@ -226,7 +226,7 @@ wheels = [
 
 [[package]]
 name = "railroads"
-version = "0.5.365"
+version = "0.5.366"
 source = { editable = "." }
 dependencies = [
     { name = "imgui-bundle" },
