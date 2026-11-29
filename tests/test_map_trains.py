@@ -117,9 +117,11 @@ def test_a_layer_draws_up_front_only_the_looks_of_the_trains_it_is_given(context
     train = view.railway.buy()
     assert train is not None
 
-    layer = TrainLayer(view.pixel_layer().world, view.railway.trains)
+    layer = TrainLayer(view.pixel_layer().world, view.railway.trains, view.railway)
 
-    assert {look for look, _ in layer.sprites.places} == {look for look, _ in layer._parts(train)}
+    assert {look for look, _ in layer.sprites.places} == {
+        look for look, _ in layer._parts(train, view.railway)
+    }
 
 
 def test_the_sheet_goes_to_the_graphics_card_again_only_for_a_look_not_on_it(
@@ -150,7 +152,9 @@ def test_the_sheet_goes_to_the_graphics_card_again_only_for_a_look_not_on_it(
     drawn()
 
     assert len(uploads) == 2
-    assert (Good.COAL, False) in layer._sheet_looks
+    assert (Good.COAL, False, view.railway.car_generation(Good.COAL, train.engine)) in (
+        layer._sheet_looks
+    )
 
 
 def test_no_zoom_on_any_screen_makes_a_train_texture_bigger_than_every_graphics_card_takes(
@@ -232,7 +236,11 @@ def test_up_close_a_train_far_off_the_screen_is_not_drawn(
     parted: list[str] = []
     parts = TrainLayer._parts
     monkeypatch.setattr(
-        TrainLayer, "_parts", staticmethod(lambda train: parted.append(train.name) or parts(train))
+        TrainLayer,
+        "_parts",
+        staticmethod(
+            lambda train, railway=None: parted.append(train.name) or parts(train, railway)
+        ),
     )
     imgui.new_frame()
 
