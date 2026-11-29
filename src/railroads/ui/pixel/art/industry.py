@@ -7348,19 +7348,6 @@ def _plane(p: Painter, x: float, y: float, size: float = 1) -> None:
     p.polygon([at(tail, 0, 3.5), at(tail + 3, 0, 3.5), at(tail, 0, 9)], stripe, shade(stripe, 0.6))
 
 
-def _tank_vehicle(p: Painter, x: float, y: float, olive: RGB) -> None:
-    track = (50, 50, 54)
-    base = p.hall(x, y, 9, 5, 2, track, None)
-    for t in (0.15, 0.38, 0.62, 0.85):
-        p.point(*_on_wall(base[0], base[1], t, 1), (130, 130, 136))
-    hull = (150, 158, 108)
-    p.hall(x, y - 2, 8, 4.5, 2, hull, shade(hull, 1.12))
-    tx, ty = x - 1, y - 4
-    p.box(tx, ty, 2.5, 2, shade(hull, 0.92), shade(hull, 1.18))
-    p.line([(tx + 1, ty - 2), (tx + 8, ty + 1.5)], shade(olive, 0.5))
-    p.line([(tx + 1, ty - 3), (tx + 8, ty + 0.5)], shade(hull, 0.85))
-
-
 def _pylon(p: Painter, x: float, y: float, away: float) -> None:
     """A lattice pylon standing on (x, y), its cables running `away` pixels off sideways."""
     steel, cable = (110, 112, 120), (52, 52, 58)

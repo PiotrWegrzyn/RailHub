@@ -794,6 +794,7 @@ UNYARDED = (
     "pig_farm",
     "chicken_farm",
     "sheep_farm",
+    "mink_farm",
 )
 
 
