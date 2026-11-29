@@ -31,6 +31,7 @@ from railroads.ui.pixel.art.collieries import (
     diamond_mine,
     gold_mine,
     iron_mine,
+    silver_mine,
 )
 from railroads.ui.pixel.art.commerce import (
     airport,
@@ -236,6 +237,8 @@ SPRITES: dict[str, Callable[[], Sprite]] = {
     "iron_mine": iron_mine,
     "copper_mine": copper_mine,
     "gold_mine": gold_mine,
+    "silver_mine": silver_mine,
+    "mint": lambda: works((206, 200, 186), (150, 146, 138), (196, 198, 206), 1),
     "diamond_mine": diamond_mine,
     "oil_well": oil_well,
     "salt_works": salt_works,

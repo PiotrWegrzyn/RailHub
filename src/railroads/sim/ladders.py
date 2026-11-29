@@ -102,6 +102,7 @@ _POINTS: dict[BuildingKind, tuple[Points, int]] = {
     BuildingKind.COFFEE_PLANTATION: (Points.FOOD, 1),
     BuildingKind.RUBBER_PLANTATION: (Points.FOOD, 1),
     BuildingKind.IRON_MINE: (Points.ORE, 1),
+    BuildingKind.SILVER_MINE: (Points.ORE, 1),
     BuildingKind.COPPER_MINE: (Points.ORE, 1),
     BuildingKind.GOLD_MINE: (Points.ORE, 1),
     BuildingKind.DIAMOND_MINE: (Points.ORE, 1),
@@ -131,6 +132,7 @@ _POINTS: dict[BuildingKind, tuple[Points, int]] = {
     BuildingKind.ST_PETERS: (Points.WORSHIP, 2137),
     BuildingKind.CAR_DEALER: (Points.CORPORATE, 1),
     BuildingKind.JEWELLER: (Points.CORPORATE, 1),
+    BuildingKind.MINT: (Points.CORPORATE, 1),
     BuildingKind.SKYSCRAPER: (Points.CORPORATE, 10),
     BuildingKind.CLAY_PIT: (Points.ORE, 1),
     BuildingKind.LIMESTONE_QUARRY: (Points.ORE, 1),
@@ -408,6 +410,14 @@ COPPER_MINES = Ladder(
     base=3.15,
     most_per_cell=1,
     most_nearby=2,
+)
+# Silver is dug on mining land as gold is, far less often than iron.
+SILVER_MINES = Ladder(
+    kinds=(BuildingKind.SILVER_MINE,),
+    land=MINING_LAND,
+    base=0.25,
+    most_per_cell=1,
+    most_nearby=1,
 )
 IRON_MINES = Ladder(
     kinds=(BuildingKind.IRON_MINE,),
@@ -1056,6 +1066,13 @@ JEWELLERS = replace(
     apart=JEWELLERS_APART,
 )
 
+# Mints strike coin of silver or gold, with copper for small change and paper for banknotes, in
+# big towns, about one to a map.
+MINTS = replace(
+    _works(BuildingKind.MINT, {POP: 40}, land_cells_each=40_000, base=500),
+    apart=JEWELLERS_APART,
+)
+
 CAR_DEALERS = _works(BuildingKind.CAR_DEALER, {POP: 120}, 0, 16_000, base=10)
 
 LADDERS = (
@@ -1069,6 +1086,7 @@ LADDERS = (
     SUGAR_FIELDS,
     MINES,
     IRON_MINES,
+    SILVER_MINES,
     COPPER_MINES,
     LOGGING_CAMPS,
     PORTS,
@@ -1080,6 +1098,7 @@ LADDERS = (
     *RESOURCES,
     *WORKS,
     JEWELLERS,
+    MINTS,
     CAR_DEALERS,
     MILITARY,
     GUN_FACTORIES,

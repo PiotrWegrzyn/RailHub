@@ -1,7 +1,7 @@
 import pytest
 
 from railroads.sim.constructions import BuildingKind
-from railroads.sim.goods import FITS, Need
+from railroads.sim.goods import FITS, Good, Need
 from railroads.sim.growth import ladder_open
 from railroads.sim.ladders import LADDERS
 from railroads.sim.yearly import bonus_of, demands_of, makes_of, needs_of
@@ -14,11 +14,11 @@ def test_a_processor_takes_no_bonus_goods_and_demands_its_special_resource() -> 
     assert Need.IRON in demands_of(BuildingKind.STEEL_MILL, 1900)
 
 
-def test_a_jeweller_keeps_gold_and_diamonds_as_demands_since_they_are_all_it_wants() -> None:
+def test_a_jeweller_works_gold_silver_or_diamonds_into_luxury_goods() -> None:
     demands = demands_of(BuildingKind.JEWELLER, 1900)
 
-    assert set(demands) == {Need.GOLD, Need.DIAMONDS}
-    assert bonus_of(BuildingKind.JEWELLER, 1900) == {}
+    assert set(demands) == {Need.PRECIOUS}
+    assert FITS[Need.PRECIOUS] == (Good.GOLD, Good.SILVER, Good.DIAMONDS)
 
 
 def test_nothing_that_can_open_needs_what_nothing_open_makes_yet() -> None:

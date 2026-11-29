@@ -222,6 +222,7 @@ def test_only_mines_quarries_salt_works_and_town_buildings_can_be_built_in_mount
     assert allowed == {
         BuildingKind.MINE,
         BuildingKind.IRON_MINE,
+        BuildingKind.SILVER_MINE,
         BuildingKind.COPPER_MINE,
         BuildingKind.GOLD_MINE,
         BuildingKind.DIAMOND_MINE,

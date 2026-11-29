@@ -60,6 +60,7 @@ GOOD_COLORS: Mapping[Good, Rgba] = {
     Good.IRON: (0.6, 0.36, 0.28, 1.0),
     Good.COPPER: (0.8, 0.5, 0.3, 1.0),
     Good.GOLD: (1.0, 0.82, 0.2, 1.0),
+    Good.SILVER: (0.81, 0.83, 0.88, 1.0),
     Good.DIAMONDS: (0.72, 0.92, 1.0, 1.0),
     Good.OIL: (0.2, 0.18, 0.24, 1.0),
     Good.SALT: (0.88, 0.9, 0.94, 1.0),

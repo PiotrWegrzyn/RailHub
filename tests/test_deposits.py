@@ -82,6 +82,7 @@ def test_a_map_only_holds_its_few_jewellers() -> None:
     constructions = Constructions(make_map(200, False))
     rule = GrowthRule(trades=False, ladders=(JEWELLERS,), forests=None)
     growth = Growth(constructions, rule)
+    growth.build(Building((150, 150), BuildingKind.GOLD_MINE))
     cap = 40_000 // JEWELLERS.land_cells_each
 
     built = [
@@ -135,6 +136,7 @@ def test_jewellers_keep_far_apart(gap: int, opens: bool) -> None:
     constructions = Constructions(make_map(mountains=False))
     rule = GrowthRule(trades=False, ladders=(JEWELLERS,), forests=None)
     growth = Growth(constructions, rule)
+    growth.build(Building((100, 100), BuildingKind.GOLD_MINE))
     growth._turn((200, 200), JEWELLERS, np.random.default_rng(0))
 
     built = growth._turn((200, 200 + gap), JEWELLERS, np.random.default_rng(0))
