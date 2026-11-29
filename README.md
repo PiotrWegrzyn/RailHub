@@ -431,7 +431,7 @@ than dry land unless a row names it:
 <!-- table: growth -->
 | Ladder | Chance per month: base + (base + per satisfied point) per doubling of what draws it | Drawn by | Needs nearby | Limits | Land |
 |---|---|---|---|---|---|
-| House, tenement, block of flats | 0.000002 + (0.000002 + 0.00017 per satisfied point) | population x7, industry x2, each only from 2 nearby |  |  | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
+| House, tenement, block of flats | 0.000002 + (0.000002 + 0.00008 per satisfied point) | population x7, industry x2, each only from 2 nearby |  |  | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
 | Farm | 0.00000032 + (0.00000032 + 0.00000095 per satisfied point) | food x1.5, population | fewer than 5 population |  | barren x0.1, forest x0.02, hills x0.6, none in mountains, cold x0.2, hot x0.6, by river x4, by lake x4, empty flat grass x10 |
 | Orchard | 0.00000015 + (0.00000015 + 0.00000045 per satisfied point) | food, population | fewer than 5 population |  | barren x0.2, forest x0.1, hills x1.5, none in mountains, cold x0.05, hot x0.01, by river x3, by lake x3, empty flat grass x10 |
 | Date palms | 0.00000023 + (0.00000023 + 0.00000068 per satisfied point) | food, population | fewer than 5 population |  | grass x0.2, none on forest, hills x0.7, none in mountains, none in the cold, none in the mild, by river x20, by lake x20 |
@@ -545,9 +545,9 @@ houses gather into towns. On its turn a ladder builds its
 first kind, unless it can merge: 6 houses nearby make a tenement and five tenements a block of
 flats. A home that merges gathers as many people as it houses from the homes up to 2 hexes away,
 the smallest first and the nearest first: a block of flats takes 16 houses before it takes a
-tenement, so the kind it grew from stays standing while smaller homes are left; three factories nearby make a big factory
-and three big factories a mega factory; two ports nearby make a big port and two big ports a mega
-port. On a town turn, a neighbourhood with six blocks of flats puts up a skyscraper instead, as
+tenement, so the kind it grew from stays standing while smaller homes are left. Works merge with
+their kind up to 2 hexes away: three factories make a big factory and three big factories a mega
+factory; two ports make a big port and two big ports a mega port. On a town turn, a neighbourhood with six blocks of flats puts up a skyscraper instead, as
 houses merge into tenements: a business centre that takes half its hex, worth 10 corporate points,
 25 population points and 3 industry points. It gathers its 25 people the same way, from houses
 first, then tenements and only then blocks of flats, so the flats around it stay; skyscrapers are

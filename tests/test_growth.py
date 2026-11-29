@@ -387,6 +387,26 @@ def test_a_served_factory_breeds_by_the_factories_around_it_and_a_tenth_as_much_
     )
 
 
+def test_factories_two_hexes_apart_merge_and_three_hexes_apart_do_not() -> None:
+    tile_map = make_map()
+    within = tile_map.grid.within((5, 5), 3)
+    two = [cell for cell, steps in within.items() if steps == 2][:2]
+    three = [cell for cell, steps in within.items() if steps == 3][:2]
+    near, far = Constructions(tile_map), Constructions(make_map())
+    for constructions, others in ((near, two), (far, three)):
+        build(constructions, (5, 5), BuildingKind.FACTORY, 1)
+        for cell in others:
+            build(constructions, cell, BuildingKind.FACTORY, 1)
+    merged, apart = Growth(near), Growth(far)
+
+    merged._turn((5, 5), FACTORIES, np.random.default_rng(0))
+    apart._turn((5, 5), FACTORIES, np.random.default_rng(0))
+
+    assert merged.count(BuildingKind.BIG_FACTORY)[5, 5] == 1
+    assert merged.count(BuildingKind.FACTORY).sum() == 0
+    assert apart.count(BuildingKind.BIG_FACTORY).sum() == 0
+
+
 def test_three_factories_merge_into_a_big_factory_on_a_factory_turn() -> None:
     tile_map = make_map()
     constructions = Constructions(tile_map)
