@@ -9,7 +9,6 @@ import math
 import numpy as np
 
 from railroads.ui.pixel.art.industry import (
-    GLAZING,
     OIL_ALUMINIUM,
     OIL_AMBER,
     OIL_BLACK,
@@ -40,26 +39,20 @@ from railroads.ui.pixel.art.industry import (
     _oil_sphere,
     _oil_wagon,
     _oil_yard,
-    _plane,
-    _puddle,
     _ring,
     _sack,
     _sawtooth,
     _smoke,
-    _smoking_chimney,
     _stains,
-    _tank_vehicle,
     _track,
 )
 from railroads.ui.pixel.art.painter import (
-    BRICK,
     CAR_COLOURS,
     CHIMNEY_SHARE,
     DOORWAY,
     GLASS,
     LEAVES,
     METAL,
-    MILITARY_YARD,
     RGB,
     TRUNK,
     Painter,
@@ -1049,25 +1042,6 @@ WINDOW_DARK: RGB = (58, 70, 92)
 CRANE: RGB = (214, 168, 52)
 
 
-def _gun_hall(p: Painter, x: float, y: float, length: float, depth: float, height: float) -> Top:
-    """A drab works hall on a dark plinth, its flat roof behind a parapet with roof lights, rows of
-    windows with sills and a loading door under a lintel."""
-    top = p.hall(x, y, length, depth, height, GUN_WALL, GUN_ROOF)
-    left, front, right, back = top
-    _plinth(p, top, height, GUN_WALL)
-    _stains(p, left, front, height, (0.06, 0.3, 0.62, 0.88), shade(GUN_WALL, 0.6))
-    _bands(p, left, front, right, 1, shade(GUN_WALL, 1.15), shade(GUN_WALL, 0.9))
-    spans = tuple(0.08 + k * 0.1 for k in range(9))
-    _windows(p, left, front, spans, (2.5,), 2, WINDOW_DARK, shade(GUN_WALL, 1.25))
-    _windows(p, left, front, spans, (height - 3.2,), 1, shade(GUN_WALL, 1.15))
-    _door(p, front, right, (0.25, 0.6), height - 4.5, height, DOORWAY, shade(GUN_WALL, 1.25))
-    p.line([left, front, right], shade(GUN_ROOF, 1.3))
-    middle = _on_wall(left, back, 0.5, 0), _on_wall(front, right, 0.5, 0)
-    for t in (0.3, 0.65):
-        p.hall(*_on_wall(*middle, t, 0), length * 0.25, 2, 0.8, shade(GUN_ROOF, 0.8), GLAZING)
-    return top
-
-
 def _gun_shop(p: Painter, x: float, y: float, length: float, depth: float, height: float) -> Top:
     """A tall gun shop under a pitched roof with two rows of windows and its great end door open
     on the dark inside."""
@@ -1080,13 +1054,6 @@ def _gun_shop(p: Painter, x: float, y: float, length: float, depth: float, heigh
     _patch(p, front, right, (0.18, 0.82), (height * 0.35, height), (44, 40, 36))
     p.gable(top, depth * 0.7, GUN_ROOF, wall)
     return top
-
-
-def _gun_sign(p: Painter, x: float, y: float, s: float = 1.0) -> None:
-    """A framed red sign with a white bar on it, standing on a roof at (x, y)."""
-    p.rect(x - 3.5 * s, y - 3.5 * s, x + 3.5 * s, y, shade(GUN_SIGN, 0.6))
-    p.rect(x - 3 * s, y - 3 * s, x + 3 * s, y - 0.5, GUN_SIGN)
-    p.line([(x - 2 * s, y - 2 * s), (x + 2 * s, y - 1.5 * s)], (240, 240, 236))
 
 
 def _barrels(p: Painter, x: float, y: float, rows: int, long: float = 7) -> None:
@@ -1132,118 +1099,9 @@ def _field_gun(p: Painter, x: float, y: float, s: float = 1.0) -> Point:
     return mx, my
 
 
-def _ammo(p: Painter, x: float, y: float) -> None:
-    """Ammunition crates stacked two high on (x, y)."""
-    for dx, dy, lift in ((0, 0, 0), (3, 1.5, 0), (1.5, 0.75, 1.6)):
-        p.box(x + dx, y + dy - lift, 1.5, 1.6, AMMO, shade(AMMO, 1.2))
-
-
-def big_gun_factory() -> Sprite:
-    """A bigger gun works: a long drab hall with a flat roof behind a parapet, roof lights and a
-    red sign, a tall gun shop behind under a pitched roof with its great door open, two banded
-    chimneys smoking, gun barrels stacked on bearers in the yard, a field gun standing ready and
-    ammunition crates piled up."""
-    p = Painter(48, 62, (24, 48))
-    foot = _footing(-4, 1, 17, 9)
-    _bed(p, foot)
-    _bed(p, _footing(7, -8, 13, 7))
-    yard = [(2, 8), (13, 2.5), (21, 6.5), (10, 12)]
-    p.polygon(yard, (140, 130, 104))
-    p.shadow(19, 5)
-    for x, tall in ((-10, 26), (0, 20)):
-        _smoking_chimney(p, x, -10, -10 - tall, shade(BRICK, 0.8))
-    _gun_shop(p, 7, -8, 13, 7, 11)
-    top = _gun_hall(p, -4, 1, 17, 9, 8)
-    left, front, _, _ = top
-    _gun_sign(p, *_on_wall(left, front, 0.3, -0.5), 1.2)
-    _barrels(p, 8, 5, 3)
-    _field_gun(p, -14, 9.5, 1.1)
-    _ammo(p, -21, 5)
-    return p.sprite()
-
-
-def mega_gun_factory() -> Sprite:
-    """A great arsenal: a long drab works hall with roof lights and a red sign, a towering gun shop
-    under a pitched roof with a gantry crane before it lifting a great barrel, three banded
-    chimneys smoking, a proving range where a big gun fires down at a target on an earth bank in a
-    burst of flame and smoke, field guns lined up, barrels stacked and ammunition crates piled."""
-    p = Painter(59, 74, (29, 57))
-    yard = [_iso(0, 0, u, v) for u, v in ((-14, -14), (14, -14), (14, 14), (-14, 14))]
-    p.polygon([(x, y + 1) for x, y in yard], shade(MILITARY_YARD, 0.68))
-    p.polygon(yard, MILITARY_YARD, shade(MILITARY_YARD, 0.85))
-    p.polygon([_iso(0, 0, u, v) for u, v in ((-2, -14), (14, -14), (14, -7), (-2, -7))], EARTH)
-    for v in (-9, -12):
-        p.line([_iso(0, 0, 0, v), _iso(0, 0, 10, v)], shade(EARTH, 0.82))
-    for k, u in enumerate((-12, -7, -2)):
-        x, y = _iso(0, 0, u, 13)
-        _smoking_chimney(p, x, y, y - 32 + 2 * k, shade(BRICK, 0.8))
-    _gun_shop(p, *_iso(0, 0, -1, 8), 22, 9, 15)
-    gx, gy = _iso(0, 0, 11, 3)
-    for dv in (-3.5, 3.5):
-        lx, ly = _iso(gx, gy, 0, dv)
-        p.line([(lx - 1.5, ly + 0.8), (lx, ly - 18)], CRANE)
-        p.line([(lx + 1.5, ly - 0.8), (lx, ly - 18)], CRANE)
-    a, b = _iso(gx, gy, 0, -3.5), _iso(gx, gy, 0, 3.5)
-    p.polygon(
-        [(a[0], a[1] - 18), (b[0], b[1] - 18), (b[0], b[1] - 19.5), (a[0], a[1] - 19.5)],
-        CRANE,
-        shade(CRANE, 0.6),
-    )
-    p.line([(gx, gy - 18), (gx, gy - 11)], (40, 40, 44))
-    s0, s1 = _iso(gx, gy - 9.5, -5, 0), _iso(gx, gy - 9.5, 5, 0)
-    p.line([s0, s1], GUN_STEEL)
-    p.line([(s0[0], s0[1] - 0.8), (s1[0], s1[1] - 0.8)], shade(GUN_STEEL, 1.35))
-    p.line([(s0[0], s0[1] + 0.8), (s1[0] - 0.5, s1[1] + 0.4)], shade(GUN_STEEL, 0.7))
-    top = _gun_hall(p, *_iso(0, 0, -6, -1), 16, 9, 9)
-    left, front, _, _ = top
-    _gun_sign(p, *_on_wall(left, front, 0.35, -0.5), 1.4)
-    _barrels(p, *_iso(0, 0, 4, -3.5), 3)
-    bx, by = _iso(0, 0, 12, -10.5)
-    p.polygon(
-        [(bx - 3, by + 2), (bx - 1, by - 4), (bx + 4, by - 6), (bx + 5, by - 1)],
-        shade(EARTH, 0.95),
-        shade(EARTH, 0.6),
-    )
-    for r, colour in ((2.2, (240, 240, 236)), (1.4, GUN_SIGN), (0.6, (240, 240, 236))):
-        p.blob(bx + 1.2 - r, by - 2.5 - r, bx + 1.2 + r, by - 2.5 + r, colour)
-    mx, my = _field_gun(p, *_iso(0, 0, -3, -10.5), 1.3)
-    p.blob(mx - 1, my - 2.5, mx + 4, my + 2, FLAME)
-    p.blob(mx, my - 1, mx + 2, my + 1, WHITE_HOT)
-    _smoke(p, mx - 3, my - 3, (206, 204, 200), 3)
-    for k in range(3):
-        _field_gun(p, *_iso(0, 0, -13 + 4.5 * k, -6.5))
-    _ammo(p, *_iso(0, 0, -12, -12))
-    return p.sprite()
-
-
 TANK_YARD: RGB = (150, 142, 112)
 OLIVE: RGB = (104, 112, 80)
 MUD: RGB = (112, 92, 66)
-
-
-def _armoured_hall(
-    p: Painter, x: float, y: float, length: float, depth: float, height: float, tone: float
-) -> Top:
-    """A low armoured assembly hall in olive drab with riveted bands, slit windows, a big door and
-    vents on its roof."""
-    wall = shade(OLIVE, tone)
-    roof = shade(OLIVE, 0.72)
-    top = p.hall(x, y, length, depth, height, wall, roof)
-    for a, b in ((top[0], top[1]), (top[1], top[2])):
-        _band(p, a, b, 1, shade(OLIVE, 1.3))
-        _band(p, a, b, height - 1, shade(OLIVE, 0.7))
-        slits = max(3, round(math.dist(a, b) / 3))
-        for k in range(1, slits):
-            t = k / slits
-            p.line([_on_wall(a, b, t - 0.03, 2.5), _on_wall(a, b, t + 0.03, 2.5)], (34, 36, 30))
-    _patch(p, top[0], top[1], (0.6, 0.85), (3.5, height - 1), shade(OLIVE, 0.55))
-    _plinth(p, top, height, wall, 0.6)
-    left, front, right, back = top
-    middle = _on_wall(left, back, 0.5, 0), _on_wall(front, right, 0.5, 0)
-    for t in (0.25, 0.5, 0.75):
-        vx, vy = _on_wall(*middle, t, 0)
-        p.box(vx, vy, 1.2, 1.2, shade(OLIVE, 0.8), shade(OLIVE, 1.05))
-    return top
 
 
 def _mound(p: Painter, x: float, y: float, half: float, tall: float) -> None:
@@ -1267,197 +1125,9 @@ def _mound(p: Painter, x: float, y: float, half: float, tall: float) -> None:
         )
 
 
-def _proving_ground(p: Painter, u0: float, u1: float, v0: float, v1: float) -> None:
-    """A stretch of churned mud between `u0`-`u1` and `v0`-`v1`, scored with tank tracks."""
-    p.polygon([_iso(0, 0, u, v) for u, v in ((u0, v0), (u1, v0), (u1, v1), (u0, v1))], MUD)
-    v = v0 + 1.5
-    while v < v1 - 1:
-        p.line([_iso(0, 0, u0 + 1, v), _iso(0, 0, u1 - 1, v)], shade(MUD, 0.72))
-        p.line([_iso(0, 0, u0 + 1, v + 0.8), _iso(0, 0, u1 - 1, v + 0.8)], shade(MUD, 0.72))
-        v += 3.4
-
-
-def big_tank_factory() -> Sprite:
-    """A bigger tank works: three low armoured halls in olive drab with slit windows, riveted bands
-    and vents on their roofs, two banded stacks behind, a new tank parked before the halls and
-    another churning across the proving ground by an earth mound, with ammunition crates and fuel
-    drums stacked by."""
-    p = Painter(53, 50, (26, 35))
-    _plate(p, TANK_YARD, 24)
-    for u in (4, 9):
-        x, y = _iso(0, 0, u, 12)
-        _smoking_chimney(p, x, y, y - 22, shade(BRICK, 0.8), puffs=2)
-    _proving_ground(p, -2, 12, -12, -1)
-    under = shade(TANK_YARD, 0.76)
-    halls = (((0, 9.5), 22, 5, 8, 0.95), ((-6.5, 2.5), 11, 7, 7, 1.0), ((5.5, 3.5), 9, 5, 6, 0.9))
-    for (u, v), length, depth, _, _ in halls:
-        _bed(p, _footing(*_iso(0, 0, u, v), length, depth), under, 0.8)
-    for (u, v), length, depth, height, tone in halls:
-        _armoured_hall(p, *_iso(0, 0, u, v), length, depth, height, tone)
-    _puddle(p, *_iso(0, 0, 1, -3), 1.4)
-    _puddle(p, *_iso(0, 0, 9, -11), 1.2)
-    _ammo(p, *_iso(0, 0, -11, -6))
-    _tank_vehicle(p, *_iso(0, 0, -5, -5), shade(OLIVE, 0.92))
-    _mound(p, *_iso(0, 0, 9.5, -4), 4, 3)
-    _tank_vehicle(p, *_iso(0, 0, 4, -8.5), OLIVE)
-    for u, v in ((-11, -10), (-9.5, -11), (-12, -11.5)):
-        _drum(p, *_iso(0, 0, u, v), (70, 76, 60))
-    return p.sprite()
-
-
-def mega_tank_factory() -> Sprite:
-    """A great tank works: long armoured halls in olive drab under a sawtooth roof with slit
-    windows and riveted bands, three banded stacks smoking, a wide proving ground of churned mud
-    and an earth mound where new tanks are put through their paces, one climbing the mound, a
-    finished tank parked up, a tank loaded on a flat wagon at the siding, a flag flying and
-    ammunition crates and fuel drums stacked by."""
-    p = Painter(62, 62, (30, 45))
-    _plate(p, TANK_YARD, 29)
-    for k, u in enumerate((0, 5, 10)):
-        x, y = _iso(0, 0, u, 14)
-        _smoking_chimney(p, x, y, y - 26 + 2 * k, shade(BRICK, 0.8))
-    _proving_ground(p, -1, 14.5, -14.5, 0.5)
-    under = shade(TANK_YARD, 0.76)
-    halls = (((0.5, 11.5), 27, 5, 9, 0.95), ((-8, 4.5), 12, 8, 8, 1.0), ((7, 5.5), 13, 5, 7, 0.9))
-    for (u, v), length, depth, _, _ in halls:
-        _bed(p, _footing(*_iso(0, 0, u, v), length, depth), under, 0.8)
-    for k, ((u, v), length, depth, height, tone) in enumerate(halls):
-        top = _armoured_hall(p, *_iso(0, 0, u, v), length, depth, height, tone)
-        if k == 0:
-            _sawtooth(p, top, 7, 2.5, shade(OLIVE, 0.72), (150, 170, 140), shade(OLIVE, tone))
-    for u, v in ((2, -2), (12, -13), (1, -13)):
-        _puddle(p, *_iso(0, 0, u, v), 1.4)
-    _flag(p, *_iso(0, 0, -2, 0), 14)
-    _ammo(p, *_iso(0, 0, -13, -1))
-    for u, v in ((-13.5, -3), (-12.5, -4)):
-        _drum(p, *_iso(0, 0, u, v), (70, 76, 60))
-    _tank_vehicle(p, *_iso(0, 0, -7, -5.5), shade(OLIVE, 0.92))
-    _siding(p, -14.5, -1, -12.5)
-    x, y = _iso(0, 0, -8, -12.5)
-    p.hall(x, y, 10, 2.4, 1.2, (60, 58, 56), shade((60, 58, 56), 1.3))
-    _tank_vehicle(p, x, y - 1.2, OLIVE)
-    mx, my = _iso(0, 0, 10, -4)
-    _mound(p, mx, my, 5.5, 4.5)
-    _tank_vehicle(p, mx - 0.5, my - 3.5, OLIVE)
-    _tank_vehicle(p, *_iso(0, 0, 3.5, -9.5), OLIVE)
-    return p.sprite()
-
-
 PLANE_YARD: RGB = (176, 176, 170)
 APRON: RGB = (112, 114, 118)
 HANGAR_WALL: RGB = (200, 206, 214)
 HANGAR_ROOF: RGB = (150, 160, 176)
 AIR_BLUE: RGB = (70, 130, 210)
 WINDSOCK: RGB = (236, 120, 40)
-
-
-def _hangar(
-    p: Painter, x: float, y: float, length: float, depth: float, height: float, tail: bool
-) -> Top:
-    """A great hangar on a dark plinth under an arched roof with a row of windows and a blue sign,
-    its sliding doors pushed open on its end, a blue tail fin showing inside if `tail`."""
-    top = p.hall(x, y, length, depth, height, HANGAR_WALL, None)
-    left, front, right, _ = top
-    _plinth(p, top, height, HANGAR_WALL)
-    _windows(p, left, front, tuple(k / 8 for k in range(1, 8)), (2,), 2, (96, 136, 168))
-    _patch(p, left, front, (0.3, 0.7), (height - 2.7, height - 1.2), AIR_BLUE)
-    p.line(
-        [_on_wall(left, front, 0.36, height - 2), _on_wall(left, front, 0.64, height - 2)],
-        (240, 242, 246),
-    )
-    _patch(p, front, right, (0.08, 0.92), (0.5, height), (44, 48, 58))
-    for span in ((0, 0.12), (0.88, 1)):
-        _patch(p, front, right, span, (0.5, height), shade(HANGAR_WALL, 0.7))
-    for t in (0.06, 0.94):
-        p.line(
-            [_on_wall(front, right, t, 0.5), _on_wall(front, right, t, height)],
-            shade(HANGAR_WALL, 0.55),
-        )
-    if tail:
-        fin = [_on_wall(front, right, t, d) for t, d in ((0.5, height), (0.58, 2), (0.65, height))]
-        p.polygon(fin, AIR_BLUE)
-    _vault(p, top, depth * 0.75, HANGAR_ROOF, HANGAR_WALL)
-    return top
-
-
-def _windsock(p: Painter, x: float, y: float) -> None:
-    """An orange-and-white windsock on its pole standing on (x, y)."""
-    p.line([(x, y), (x, y - 7)], (90, 90, 96))
-    p.polygon([(x, y - 7), (x + 4, y - 6), (x, y - 5)], WINDSOCK)
-    p.line([(x + 2, y - 6.5), (x + 2, y - 5.5)], (244, 244, 240))
-
-
-def _tug(p: Painter, x: float, y: float) -> None:
-    """A small yellow aircraft tug standing on (x, y)."""
-    p.box(x, y, 1.5, 1.5, HAZARD, shade(HAZARD, 1.15))
-
-
-def big_plane_factory() -> Sprite:
-    """A bigger aircraft works: two great hangars under arched roofs side by side with their doors
-    pushed open, one with a blue tail inside, a long assembly shed behind, and two new airliners
-    standing on the wide apron by a windsock and a tug."""
-    p = Painter(51, 39, (25, 24))
-    _plate(p, PLANE_YARD, 24)
-    p.polygon([_iso(0, 0, u, v) for u, v in ((-1, -12), (12, -12), (12, 9), (-1, 9))], APRON)
-    p.line([_iso(0, 0, 0, -1), _iso(0, 0, 11.5, -1)], HAZARD)
-    under = shade(PLANE_YARD, 0.76)
-    halls = (((-2, 11), 18, 3.5), ((-6, 4.5), 11, 9), ((-6, -5.5), 11, 9))
-    for (u, v), length, depth in halls:
-        _bed(p, _footing(*_iso(0, 0, u, v), length, depth), under, 0.8)
-    for u, v in ((4, 6), (8, -8), (2, -10)):
-        _oil(p, *_iso(0, 0, u, v), 1.2)
-    shed = p.hall(*_iso(0, 0, -2, 11), 18, 3.5, 6, shade(HANGAR_WALL, 0.9), (140, 150, 166))
-    _plinth(p, shed, 6, shade(HANGAR_WALL, 0.9))
-    _windows(p, shed[0], shed[1], tuple(k / 10 for k in range(1, 10)), (2,), 1, (96, 136, 168))
-    _hangar(p, *_iso(0, 0, -6, 4.5), 11, 9, 8, True)
-    _plane(p, *_iso(0, 0, 6, 4.5), 0.75)
-    _hangar(p, *_iso(0, 0, -6, -5.5), 11, 9, 8, False)
-    _plane(p, *_iso(0, 0, 6, -5.5), 0.75)
-    _windsock(p, *_iso(0, 0, 10.5, -11))
-    _tug(p, *_iso(0, 0, 1.5, -10))
-    return p.sprite()
-
-
-def mega_plane_factory() -> Sprite:
-    """A great aircraft works on its own airfield: two huge hangars under arched roofs with their
-    doors pushed open on airliners being built, a long assembly shed behind, a control tower with
-    a glass cab, a wide apron of new airliners and a runway with white markings where one stands
-    ready to take off, by a windsock and a tug."""
-    p = Painter(61, 47, (30, 30))
-    _plate(p, PLANE_YARD, 29)
-    p.polygon(
-        [_iso(0, 0, u, v) for u, v in ((-14.5, -14.5), (14.5, -14.5), (14.5, -9), (-14.5, -9))],
-        (84, 86, 92),
-    )
-    for k in range(7):
-        u = -12 + 4 * k
-        p.line([_iso(0, 0, u, -11.75), _iso(0, 0, u + 2, -11.75)], (240, 240, 236))
-    for dv in (-13.8, -13, -10.5, -9.7):
-        p.line([_iso(0, 0, -14, dv), _iso(0, 0, -12.5, dv)], (240, 240, 236))
-    p.polygon([_iso(0, 0, u, v) for u, v in ((-3, -8), (14, -8), (14, 10), (-3, 10))], APRON)
-    p.line([_iso(0, 0, -2, 0.5), _iso(0, 0, 13.5, 0.5)], HAZARD)
-    under = shade(PLANE_YARD, 0.76)
-    halls = (((-2, 13), 22, 3.5), ((-8, 5.5), 13, 11), ((-8, -3.5), 13, 7))
-    for (u, v), length, depth in halls:
-        _bed(p, _footing(*_iso(0, 0, u, v), length, depth), under, 0.8)
-    shed = p.hall(*_iso(0, 0, -2, 13), 22, 3.5, 7, shade(HANGAR_WALL, 0.9), (140, 150, 166))
-    _plinth(p, shed, 7, shade(HANGAR_WALL, 0.9))
-    _windows(p, shed[0], shed[1], tuple(k / 12 for k in range(1, 12)), (2,), 2, (96, 136, 168))
-    tx, ty = _iso(0, 0, 12, 11)
-    p.rect(tx - 1.2, ty - 18, tx + 1.2, ty, (210, 212, 216))
-    p.polygon(
-        [(tx - 3.5, ty - 18), (tx + 3.5, ty - 18), (tx + 3, ty - 21.5), (tx - 3, ty - 21.5)],
-        (96, 160, 196),
-        (60, 70, 80),
-    )
-    p.rect(tx - 3.5, ty - 23, tx + 3.5, ty - 21.5, (90, 94, 104))
-    p.line([(tx, ty - 23), (tx, ty - 26)], METAL)
-    p.point(tx, ty - 27, (230, 60, 60))
-    _hangar(p, *_iso(0, 0, -8, 5.5), 13, 11, 10, True)
-    _plane(p, *_iso(0, 0, 5, 5.5), 0.9)
-    _hangar(p, *_iso(0, 0, -8, -3.5), 13, 7, 8, True)
-    _plane(p, *_iso(0, 0, 5, -4), 0.75)
-    _plane(p, *_iso(0, 0, 0, -11.75), 0.85)
-    _windsock(p, *_iso(0, 0, 13, -7))
-    _tug(p, *_iso(0, 0, -1, -6.5))
-    return p.sprite()

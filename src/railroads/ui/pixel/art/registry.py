@@ -17,13 +17,17 @@ from PIL import Image
 
 from railroads.sim.constructions import BUILDING_RULES, MERGED, PORT_KINDS, BuildingKind
 from railroads.ui.pixel.art import (
-    built_works,
+    aircraft,
+    arms_and_rails,
+    gas_works,
     grand_crafts,
     grand_fire,
     grand_food,
     grand_modern,
+    tank_works,
 )
-from railroads.ui.pixel.art.built import modelled
+from railroads.ui.pixel.art.aircraft import plane_factory
+from railroads.ui.pixel.art.arms_and_rails import gun_factory, railway_works
 from railroads.ui.pixel.art.churches import basilica, cathedral, church, st_peters
 from railroads.ui.pixel.art.collieries import (
     coal_mine,
@@ -85,6 +89,7 @@ from railroads.ui.pixel.art.farms import (
     tea_plantation,
     vineyard,
 )
+from railroads.ui.pixel.art.gas_works import gasworks
 from railroads.ui.pixel.art.grown import grown
 from railroads.ui.pixel.art.homes import TOWERS, flats, house, skyscraper, tenement
 from railroads.ui.pixel.art.industry import (
@@ -104,30 +109,24 @@ from railroads.ui.pixel.art.industry import (
     food_plant,
     furniture_maker,
     gas_power_plant,
-    gasworks,
     glassworks,
     machine_works,
     meat_factory,
     mega_factory,
     paper_mill,
-    plane_factory,
     plastics_works,
     porcelain_works,
     power_plant,
     printing_works,
-    railway_works,
     refinery,
     sake_brewery,
-    shipyard,
     shoe_factory,
     steel_mill,
     sugar_refinery,
-    tank_factory,
     tannery,
     textile_mill,
     tool_works,
     winery,
-    works,
 )
 from railroads.ui.pixel.art.landmarks import (
     amusement_park,
@@ -173,6 +172,7 @@ from railroads.ui.pixel.art.provisions import (
     mega_bakery,
     mega_dairy,
 )
+from railroads.ui.pixel.art.shipyards import shipyard
 from railroads.ui.pixel.art.showpieces import (
     big_clock_maker,
     big_mirror_maker,
@@ -182,6 +182,7 @@ from railroads.ui.pixel.art.showpieces import (
     mega_steel_mill,
 )
 from railroads.ui.pixel.art.stations import SQUARE_STATIONS, TURNED_STATIONS
+from railroads.ui.pixel.art.tank_works import tank_factory
 
 __all__ = [
     "SPRITES",
@@ -266,7 +267,7 @@ SPRITES: dict[str, Callable[[], Sprite]] = {
     "basilica": basilica,
     "cathedral": cathedral,
     "st_peters": st_peters,
-    "gun_factory": lambda: works((120, 104, 78), (84, 74, 58), (190, 56, 48), 1),
+    "gun_factory": gun_factory,
     "tank_factory": tank_factory,
     "plane_factory": plane_factory,
     "date_palms": date_palms,
@@ -359,13 +360,19 @@ SPRITES: dict[str, Callable[[], Sprite]] = {
 # from (draw_sheets): every resolution sheets are drawn at divides it.
 MASTER_RESOLUTION = 24
 
-# The buildings drawn from 3D models (railroads.ui.pixel.art.built) instead of painted: the
-# gasworks, whose brick rotunda took the place of its painted gasholder, and the stations.
-MODELS: dict[str, Callable[[], Sprite]] = {"gasworks": modelled(built_works.gasworks)}
-SPRITES |= MODELS | FACILITIES | PORTS
+SPRITES |= FACILITIES | PORTS
 
 # Big and mega works drawn as buildings of their own, by trade.
-for _module in (grand_fire, grand_food, grand_crafts, grand_modern):
+for _module in (
+    grand_fire,
+    grand_food,
+    grand_crafts,
+    grand_modern,
+    gas_works,
+    aircraft,
+    tank_works,
+    arms_and_rails,
+):
     SPRITES |= {
         name: draw
         for name, draw in vars(_module).items()
@@ -387,11 +394,12 @@ for _kind in MERGED:
             )
 
 
-# How wide a works may be drawn at most, in pixels, so it stands inside its cell, which is about
-# 25 pixels across: by how much of the cell it takes (railroads.sim.constructions.BUILDING_RULES),
-# and for big and mega works by their size, a mega one as wide as the cell. Ports fill their cell
-# to its edges and reach out of it over the water (railroads.ui.pixel.art.ports).
-MOST_WIDTH = {1: 20, 2: 20, 3: 22, 4: 23, 5: 23, 6: 23}
+# How wide a works may be drawn at most, in pixels, so it stands inside its cell, which is 32
+# pixels across and about 28 inside the road round it: by how much of the cell it takes
+# (railroads.sim.constructions.BUILDING_RULES), a works taking the whole cell filling it, and for
+# big and mega works by their size, never narrower than their kind. Ports fill their cell to its
+# edges and reach out of it over the water (railroads.ui.pixel.art.ports).
+MOST_WIDTH = {1: 20, 2: 20, 3: 22, 4: 23, 5: 23, 6: 28}
 GROWN_MOST_WIDTH = {"big": 25, "mega": 26}
 # How much smaller a works is tried again when shrinking it pixel by pixel left it too wide.
 SHRINK_STEP = 0.98
@@ -428,7 +436,9 @@ def _scale_of(name: str) -> float:
     kind = BuildingKind.__members__.get(name.upper())
     if kind is None or kind in PORT_KINDS:
         return scale
-    most = GROWN_MOST_WIDTH.get(name.partition("_")[0], MOST_WIDTH[BUILDING_RULES[kind].space])
+    most = max(
+        GROWN_MOST_WIDTH.get(name.partition("_")[0], 0), MOST_WIDTH[BUILDING_RULES[kind].space]
+    )
     scale = min(scale, most / _width(_full_size(name)))
     while _shown_width(name, scale) > most:
         scale *= SHRINK_STEP
