@@ -825,7 +825,7 @@ ENGINES: dict[str, Engine] = {
     ),
     "maglev": Engine(
         "Maglev",
-        2019,
+        2002,
         500.0 / KMH_PER_SPEED,
         10,
         10_000_000.0,
@@ -901,7 +901,7 @@ OPENED_BY: Mapping[str, tuple[Tile, int]] = MappingProxyType(
         "light_unit": (Tile.FARMING, 16),
         "modern_unit": (Tile.HOUSEHOLD, 16),
         "modern_diesel": (Tile.OIL, 16),
-        "maglev": (Tile.PASSENGERS, 17),
+        "maglev": (Tile.PASSENGERS, 16),
         "super_diesel": (Tile.OIL, 18),
     }
 )
