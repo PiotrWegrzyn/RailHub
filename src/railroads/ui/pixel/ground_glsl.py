@@ -4,8 +4,11 @@ draws the ground as the CPU does."""
 
 import numpy as np
 
+from railroads.sim.constructions import CELL_SPACE, BuildingKind
 from railroads.sim.tilemap import Deposit
+from railroads.ui import building_spots
 from railroads.ui.biomes import Biome
+from railroads.ui.building_spots import field_middle
 from railroads.ui.iso_camera import TILT
 from railroads.ui.pixel import ground as cpu
 from railroads.ui.pixel import ground_texture as texture
@@ -848,7 +851,9 @@ void main() {
     for (int i = 0; i < mill_count && wooded; i++) {
         vec4 mill = texelFetch(mills, ivec2(i, 0), 0);
         vec2 off = (vec2(art) + 0.5 - mill.xy) / vec2(mill.z, mill.z * 0.5);
-        if (length(off) + table_hash(art.x, art.y, int(mill.w)) * 0.35 < 1.0) wooded = false;
+        float bays = (@N_BAYS@ - 0.5) * @CLEARING_WOBBLE@;
+        float fray = table_hash(art.x, art.y, int(mill.w)) * @CLEARING_FRAY@;
+        if (length(off) + bays + fray < 1.0) wooded = false;
     }
     if (wooded) {
         vec4 here = blended(heights, p, @STEPS@);
@@ -1055,7 +1060,109 @@ float feathered(ivec2 texel, vec4 at, vec4 shape, vec2 p) {
     return clamp((float(depth) + 0.5 + fray) / float(most), 0.0, 1.0);
 }
 
-// A field of crops in rows (Ground._sow): wheat on a farm (`crop` below 0), or another crop.
+const vec2 FIELD_MIDDLES[@EDGES@] = vec2[@EDGES@](@FIELD_MIDDLES@);
+const vec3 CROP_CIRCLES[@CIRCLE_COUNT@] = vec3[@CIRCLE_COUNT@](@CROP_CIRCLES@);
+const vec3 CROP_PATHS[@PATH_COUNT@] = vec3[@PATH_COUNT@](@CROP_PATHS@);
+
+// Tall rows of maize (railroads.ui.pixel.ground.maize).
+vec3 maize(float fu, float line, float w, ivec2 pixel, bool facing) {
+    float plants = w * @MAIZE_PLANTS@;
+    float plant = floor(plants);
+    float bulge = 2.0 * (plants - plant) - 1.0;
+    float crown = 0.16 * (1.0 - bulge * bulge) + 0.08 * (table_hash(int(plant), int(line), 85) - 0.5);
+    float fleck = table_hash(pixel.x, pixel.y, 84);
+    vec3 leaf = @MAIZE_LEAF@, shade = @MAIZE_SHADE@, gold = @MAIZE_TOP@;
+    vec3 colour;
+    bool top, crease;
+    float sun, top_end = 0.0;
+    if (facing) {
+        top_end = 0.5 + crown;
+        top = fu < top_end;
+        crease = fu > 0.9;
+        float down = clamp((fu - top_end) / max(0.9 - top_end, 0.05), 0.0, 1.0);
+        colour = leaf + (shade - leaf) * down;
+        sun = 1.1 - 0.2 * clamp(fu / top_end, 0.0, 1.0);
+    } else {
+        top = fu >= 0.14 && fu < 0.64 + 0.5 * crown;
+        crease = fu > 0.86;
+        colour = fu < 0.14 ? (leaf + gold) / 2.0 : shade;
+        sun = 1.12 - 0.24 * clamp((fu - 0.14) / 0.5, 0.0, 1.0);
+    }
+    bool side = !top && !crease;
+    if (crease) colour = @MAIZE_CREASE@;
+    if (top) {
+        colour = gold * sun;
+        if (fleck > 0.58) colour = @MAIZE_TASSEL@;
+        if (fleck < 0.12) colour = (leaf + gold) / 2.0;
+    }
+    if (side && fleck > 0.84) colour = leaf * 1.35;
+    if (facing && side && fu < top_end + 0.14 && table_hash(pixel.x, pixel.y, 87) > 0.5) {
+        colour = (leaf + gold) * 0.55;
+    }
+    if (side && table_hash(pixel.x, pixel.y, 86) > 0.97) colour = @MAIZE_HUSK@;
+    return colour;
+}
+
+// How flattened stalks lie at (`t`, `side`) from the middle they swirl round (ground._swirl).
+float swirl(float t, float side) {
+    float turn = t == 0.0 && side == 0.0 ? 0.0 : atan(side, t);
+    return 0.5 + 0.5 * sin(turn * @SWIRL_SPOKES@ + length(vec2(t, side)) * @SWIRL_TWIST@);
+}
+
+// Which way the path through a farm's crop circles runs (ground.circles_path).
+vec2 circles_path(int row, int col, vec2 middle) {
+    vec2 across = vec2(-middle.y, middle.x) / length(middle);
+    float turn = (table_hash(row, col, @EGG_PATH_SEED@) - 0.5) * 2.0 * @CIRCLES_TURN@;
+    float c = cos(turn), s = sin(turn);
+    return vec2(across.x * c - across.y * s, across.x * s + across.y * c);
+}
+
+// Whether crop circles flatten the wheat at `d` from a field's middle, and how its stalks lie
+// there (ground.crop_circles).
+vec2 crop_circles(vec2 d, vec2 path) {
+    float along = dot(d, path);
+    float side = d.y * path.x - d.x * path.y;
+    for (int i = 0; i < @CIRCLE_COUNT@; i++) {
+        vec3 circle = CROP_CIRCLES[i];
+        float t = along - circle.x;
+        float r = length(vec2(t, side));
+        if (r >= circle.y && r < circle.z) return vec2(1.0, swirl(t, side));
+    }
+    for (int i = 0; i < @PATH_COUNT@; i++) {
+        vec3 way = CROP_PATHS[i];
+        if (abs(side) < way.z && along >= way.x && along <= way.y) {
+            return vec2(1.0, 0.5 + 0.5 * sin(side * @COMBED@));
+        }
+    }
+    return vec2(0.0);
+}
+
+// Wheat flattened into crop circles (ground._flatten_circles).
+vec3 flatten_circles(vec3 sown, vec2 d, vec2 path) {
+    vec2 pressed = crop_circles(d, path);
+    if (pressed.x == 0.0) return sown;
+    bool lit = crop_circles(d + @TOWARDS_LIGHT@ * @FLAT_SHADOW@, path).x > 0.0;
+    return @FLAT_WHEAT@ * ((0.86 + 0.2 * pressed.y) * (lit ? 1.0 : 0.76));
+}
+
+// Maize pressed flat in a disc under a flying saucer (ground._press_maize).
+vec3 press_maize(vec3 sown, vec2 d, float w) {
+    float ahead = length(d + vec2(0.0, @MAIZE_HIGH@));
+    bool inside = length(d) < @SAUCER_CIRCLE@, seen = ahead < @SAUCER_CIRCLE@;
+    if (inside && seen) {
+        bool lit = length(d + @TOWARDS_LIGHT@ * @MAIZE_HIGH@) < @SAUCER_CIRCLE@;
+        return @FLAT_MAIZE@ * ((0.76 + 0.4 * swirl(d.x, d.y)) * (lit ? 1.0 : 0.7));
+    }
+    if (!inside && seen) {
+        float up = clamp((ahead - (@SAUCER_CIRCLE@ - @MAIZE_HIGH@)) / @MAIZE_HIGH@, 0.0, 1.0);
+        float stalks = 0.85 + 0.3 * mod(floor(w * @MAIZE_PLANTS@ * 2.0), 2.0);
+        return @MAIZE_LEAF@ * ((0.5 + 0.55 * up) * stalks);
+    }
+    return sown;
+}
+
+// A field of crops in rows (Ground._sow): wheat on a farm (`crop` below 0), or another crop;
+// one wheat or maize field in EASTER_EGG_ODDS holds its surprise in its open middle.
 vec3 sow(vec2 p, ivec2 pixel, vec4 at, int crop) {
     int pick = int(at.x) * 7 + int(at.y) * 13;
     vec2 off = p - at.zw;
@@ -1071,6 +1178,8 @@ vec3 sow(vec2 p, ivec2 pixel, vec4 at, int crop) {
         if (fu > 0.88) sown = @WHEAT_DARK@ * 0.86;
         sown *= 1.0 + 0.14 * grain;
         if (table_hash(pixel.x, pixel.y, 72) > 0.72 && fu > 0.3 && fu < 0.85) sown = @WHEAT_EARS@;
+    } else if (crop == @MAIZE@) {
+        sown = maize(fu, line, w, pixel, pick % 2 == 0) * (1.0 + 0.12 * grain);
     } else {
         vec3 plant = CROP_PLANT[crop];
         vec3 light = min(plant * 1.18, vec3(255.0));
@@ -1084,6 +1193,13 @@ vec3 sow(vec2 p, ivec2 pixel, vec4 at, int crop) {
             if (fu > 0.66) sown = plant * 0.7;
             if (table_hash(pixel.x, pixel.y, 82) > 0.86) sown = light * 1.08;
         }
+    }
+    int row = int(at.x), col = int(at.y);
+    if ((crop < 0 || crop == @MAIZE@) && table_hash(row, col, @EGG_SEED@) > @EGG_FROM@) {
+        vec2 middle = FIELD_MIDDLES[pick % @EDGES@];
+        vec2 d = off - middle;
+        sown = crop < 0 ? flatten_circles(sown, d, circles_path(row, col, middle))
+                        : press_maize(sown, d, w);
     }
     float grey = (sown.r + sown.g + sown.b) / 3.0;
     return grey + (sown - grey) * @FIELD_SATURATION@;
@@ -1204,6 +1320,22 @@ void lay_yards(ivec2 texel, inout vec4 layer) {
             if ((texel.x / stone + texel.y / k) % 3 == 0 && table_hash(texel.x, texel.y, 35) > 0.5) {
                 colour *= 0.88;
             }
+        } else if (kind == @FELLED@) {
+            colour *= 0.9 + 0.2 * table_hash(texel.x, texel.y, 36);
+            float tuft = table_hash(texel.x, texel.y, 44);
+            if (tuft > 0.8) colour = @FELLED_LIGHT@;
+            if (tuft < 0.15) colour = @FELLED_DARK@;
+            vec2 q = vec2(chunk_origin) + f / float(k);
+            float moss = clamp((@N_MOSS@ - 0.5) * 3.0, 0.0, 0.8);
+            float litter = clamp((@N_LITTER@ - 0.6) * 3.0, 0.0, 0.75);
+            float earth = clamp((@N_EARTH@ - 0.68) * 3.0, 0.0, 0.7);
+            float fronds = clamp(@N_FRONDS@ * 2.5 - 0.6, 0.0, 1.0);
+            float bracken = clamp((d - @FELLED_EDGE@) * 4.0, 0.0, 1.0) * fronds;
+            colour += (@FELLED_MOSS@ - colour) * moss;
+            colour += (@FELLED_LITTER@ - colour) * litter;
+            colour += (@FELLED_EARTH@ - colour) * earth;
+            vec3 tufts = @FELLED_BRACKEN@ * (0.75 + 0.5 * table_hash(texel.x, texel.y, 47));
+            colour += (tufts - colour) * bracken;
         } else if (kind == @SPOIL@) {
             colour *= 0.8 + 0.35 * table_hash(texel.x, texel.y, 38);
             if (table_hash(texel.x / k, texel.y / k, 39) > 0.9) colour = vec3(150.0, 144.0, 134.0);
@@ -1640,6 +1772,11 @@ def _vec3(rgb: object) -> str:
     return f"vec3({glsl_number(r)}, {glsl_number(g)}, {glsl_number(b)})"
 
 
+def _vec2(xy: object) -> str:
+    x, y = (float(v) for v in xy)
+    return f"vec2({glsl_number(x)}, {glsl_number(y)})"
+
+
 def _noise(scale: float, seed: int, at: str = "p") -> str:
     """The call for railroads.ui.pixel.noise.noise at point `at`, `scale` and `seed`, with its
     numbers worked out in float32 as there."""
@@ -1858,6 +1995,9 @@ def woods_source() -> str:
         "PEAK_GAIN": glsl_number(relief.PEAK_GAIN),
         "PEAK_FROM": glsl_number(relief.PEAK_FROM),
         "BARE_ABOVE": glsl_number(cpu.BARE_ABOVE),
+        "CLEARING_FRAY": glsl_number(cpu.CLEARING_FRAY),
+        "CLEARING_WOBBLE": glsl_number(cpu.CLEARING_WOBBLE),
+        "N_BAYS": _noise(cpu.CLEARING_BAYS, 44, "(vec2(art) + 0.5)"),
         "GRASS": str(sum(1 << i for i, grass in enumerate(cpu.GRASS_BIOMES) if grass)),
         "SHADE_X": glsl_number(cpu.SHADE_REACH[0]),
         "SHADE_Y": glsl_number(cpu.SHADE_REACH[1]),
@@ -1910,6 +2050,18 @@ def _fields_names() -> dict[str, str]:
         "PAVED": str(yards.index("paved")),
         "FLAGSTONES": str(yards.index("flagstones")),
         "SPOIL": str(yards.index("spoil")),
+        "FELLED": str(yards.index("felled")),
+        "FELLED_LIGHT": _vec3(cpu.FELLED_FLOCK[0]),
+        "FELLED_DARK": _vec3(cpu.FELLED_FLOCK[1]),
+        "FELLED_MOSS": _vec3(cpu.FELLED_MOSS),
+        "FELLED_LITTER": _vec3(cpu.FELLED_LITTER),
+        "FELLED_EARTH": _vec3(cpu.FELLED_EARTH),
+        "FELLED_BRACKEN": _vec3(cpu.FELLED_BRACKEN),
+        "FELLED_EDGE": glsl_number(cpu.FELLED_EDGE),
+        "N_MOSS": _noise(cpu.FELLED_PATCH * 1.7, 42, "q"),
+        "N_LITTER": _noise(cpu.FELLED_PATCH, 41, "q"),
+        "N_EARTH": _noise(cpu.FELLED_PATCH * 1.3, 45, "q"),
+        "N_FRONDS": _noise(cpu.FELLED_PATCH * 0.8, 46, "q"),
         "FIELD_FEATHER": str(cpu.FIELD_FEATHER),
         "FIELD_FRAY": glsl_number(cpu.FIELD_FRAY),
         "N_FRAY": _noise(cpu.FIELD_FRAY_SIZE, 74),
@@ -1919,6 +2071,37 @@ def _fields_names() -> dict[str, str]:
         "WHEAT_DARK": _vec3(cpu.WHEAT_DARK),
         "WHEAT_LIGHT": _vec3(cpu.WHEAT_LIGHT),
         "WHEAT_EARS": _vec3(cpu.WHEAT_EARS),
+        "MAIZE": str(list(cpu.CROP_ROWS).index(BuildingKind.MAIZE_FIELD)),
+        "MAIZE_PLANTS": glsl_number(cpu.MAIZE_PLANTS),
+        "MAIZE_TOP": _vec3(cpu.MAIZE_TOP),
+        "MAIZE_TASSEL": _vec3(cpu.MAIZE_TASSEL),
+        "MAIZE_LEAF": _vec3(cpu.MAIZE_LEAF),
+        "MAIZE_SHADE": _vec3(cpu.MAIZE_SHADE),
+        "MAIZE_CREASE": _vec3(cpu.MAIZE_CREASE),
+        "MAIZE_HUSK": _vec3(cpu.MAIZE_HUSK),
+        "EDGES": str(CELL_SPACE),
+        "FIELD_MIDDLES": ", ".join(_vec2(field_middle(edge)) for edge in range(CELL_SPACE)),
+        "EGG_SEED": str(building_spots.EASTER_EGG_SEED),
+        "EGG_PATH_SEED": str(building_spots.EASTER_EGG_SEED + 1),
+        "EGG_FROM": glsl_number(1 - 1 / building_spots.EASTER_EGG_ODDS),
+        "CIRCLE_COUNT": str(len(cpu.CROP_CIRCLES)),
+        "CROP_CIRCLES": ", ".join(
+            f"vec3({', '.join(glsl_number(v) for v in circle)})" for circle in cpu.CROP_CIRCLES
+        ),
+        "PATH_COUNT": str(len(cpu.CROP_PATHS)),
+        "CROP_PATHS": ", ".join(
+            f"vec3({', '.join(glsl_number(v) for v in path)})" for path in cpu.CROP_PATHS
+        ),
+        "CIRCLES_TURN": glsl_number(cpu.CIRCLES_TURN),
+        "SWIRL_SPOKES": glsl_number(cpu.SWIRL_SPOKES),
+        "SWIRL_TWIST": glsl_number(cpu.SWIRL_TWIST),
+        "COMBED": glsl_number(cpu.SWIRL_TWIST * 4),
+        "TOWARDS_LIGHT": _vec2(cpu.TOWARDS_LIGHT),
+        "FLAT_SHADOW": glsl_number(cpu.FLAT_SHADOW),
+        "FLAT_WHEAT": _vec3(cpu.FLAT_WHEAT),
+        "SAUCER_CIRCLE": glsl_number(cpu.SAUCER_CIRCLE),
+        "MAIZE_HIGH": glsl_number(cpu.MAIZE_HIGH),
+        "FLAT_MAIZE": _vec3(cpu.FLAT_MAIZE),
         "SOIL": _vec3(cpu.SOIL),
         "SOIL_DARK": _vec3(cpu.SOIL_DARK),
         "GROVE_FLOOR": glsl_number(cpu.GROVE_FLOOR),

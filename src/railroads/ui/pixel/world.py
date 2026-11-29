@@ -29,6 +29,8 @@ from railroads.ui.pixel.ground import Ground, art_pixels
 from railroads.ui.pixel.ground_palette import (
     APRON,
     CANOPY_REACH,
+    CLEARING_DROP,
+    FELLED_REACH,
     FIELD_KINDS,
     IN_THE_WOODS,
     MILL_CLEARING,
@@ -254,11 +256,15 @@ class PixelWorld:
         )
         yards = kinds[self.scenery.sprite]
         built = yards != ""
+        # A felled yard is the floor of the clearing its camp stands in, as far back and reaching
+        # on under the crowns round it.
+        felled = yards == "felled"
+        out = reaches[self.scenery.sprite] * np.where(felled, MILL_CLEARING * FELLED_REACH, 1.0)
         self.ground.buildings = (
             self.scenery.x[built].astype(np.float32),
-            self.scenery.y[built].astype(np.float32),
+            (self.scenery.y + np.where(felled, CLEARING_DROP, 0.0))[built].astype(np.float32),
             yards[built],
-            reaches[self.scenery.sprite][built],
+            out[built].astype(np.float32),
         )
         woodland = [self.sheet.index(BUILDING_SPRITES[kind]) for kind in IN_THE_WOODS]
         mills = np.isin(self.scenery.sprite, woodland)
@@ -795,6 +801,7 @@ UNYARDED = (
     "chicken_farm",
     "sheep_farm",
     "mink_farm",
+    "flying_saucer",
 )
 
 
@@ -837,6 +844,9 @@ DIGGINGS = (
     "base",
 )
 
+# Sprites of what fells the woods round it and stands on their trodden floor.
+FELLED = ("logging_camp",)
+
 
 def _yard_of(name: str) -> str:
     """What ground lies round the building a sprite shows (railroads.ui.pixel.ground.YARD_COLOURS),
@@ -851,6 +861,8 @@ def _yard_of(name: str) -> str:
         return "spoil"
     if name in ("date_palms",):
         return "sand"
+    if name in FELLED:
+        return "felled"
     if name.startswith(UNYARDED):
         return ""
     return "worn"

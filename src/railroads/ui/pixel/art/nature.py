@@ -31,8 +31,10 @@ def _standing(
     bark: np.ndarray,
     foot: tuple[float, float],
     k: int,
+    shadow: bool = True,
 ) -> Sprite:
-    """The tree's picture, its stem under its crown, standing on a soft shadow at its foot."""
+    """The tree's picture, its stem under its crown, standing on a soft shadow at its foot if
+    `shadow`."""
     rows, cols = stem.shape
     picture = np.zeros((rows, cols, 4), np.uint8)
     picture[stem, :3] = np.clip(bark[stem], 0, 255)
@@ -49,7 +51,8 @@ def _standing(
         blow_up = Image.Resampling.BILINEAR if shrink > 1 else Image.Resampling.BOX
         image = image.resize(size, blow_up)
     p = Painter(image.width / unit + 4, image.height / unit + 2, (fx / unit + 2, fy / unit))
-    p.shadow(image.width / unit / 4, 1.2)
+    if shadow:
+        p.shadow(image.width / unit / 4, 1.2)
     p.image.alpha_composite(image, (p.anchor[0] - round(fx), p.anchor[1] - round(fy)))
     return p.sprite()
 
@@ -84,6 +87,26 @@ ACACIA_TRUNK = 2.0
 
 def woods_tree(kind: str, look: int) -> Sprite:
     """A tree of the woods standing alone: 'leafy', 'pine' or 'acacia', in one of three looks."""
+    from railroads.ui.pixel.ground_palette import CROWN_SIZE
+
+    radius = CROWN_SIZE[0] + CROWN_SIZE[1] * LONE_SIZES[look]
+    return grown_tree(kind, radius, LONE_TONES[look], 11 + look)
+
+
+def grown_tree(
+    kind: str,
+    radius: float,
+    tone: float,
+    seed: int,
+    trunk: float | None = None,
+    shadow: bool = True,
+    grain: float = 40.0,
+) -> Sprite:
+    """A tree of the woods, 'leafy', 'pine' or 'acacia', its crown `radius` art pixels round and
+    `tone` of the way between its kind's two greens, its clumps of leaves picked by `seed` and
+    the grain of its leaves by `grain`; its trunk `trunk` art pixels long below its crown, a tree
+    of the woods' if not given and none for a bush, as thick as theirs but thinner under a crown
+    smaller than theirs; standing on a soft shadow if `shadow`."""
     from railroads.ui.pixel import ground as woods
     from railroads.ui.pixel.ground_palette import (
         BRANCH,
@@ -106,10 +129,10 @@ def woods_tree(kind: str, look: int) -> Sprite:
     )
 
     k = min(_drawn_at(), FINEST)
-    radius = CROWN_SIZE[0] + CROWN_SIZE[1] * LONE_SIZES[look]
     acacia = kind == "acacia"
     wide, high = ACACIA_SPREAD if acacia else (1.0, 1.0)
-    trunk = (TRUNK_LENGTH[0] + TRUNK_LENGTH[1] * 0.5) * (ACACIA_TRUNK if acacia else 1.0)
+    if trunk is None:
+        trunk = (TRUNK_LENGTH[0] + TRUNK_LENGTH[1] * 0.5) * (ACACIA_TRUNK if acacia else 1.0)
     half_w, top = radius * wide + 1, radius * high + 1
     cols = math.ceil(2 * half_w * k)
     rows = math.ceil((top + radius * high + trunk + 1) * k)
@@ -117,12 +140,12 @@ def woods_tree(kind: str, look: int) -> Sprite:
     qx, qy = (xx + 0.5) / k - half_w, (yy + 0.5) / k - top
     dx, dy = (qx / wide).ravel(), (qy / high).ravel()
     r = np.full(dx.shape, radius, F32)
-    px, py = (qx.ravel() + 40).astype(F32), (qy.ravel() + 40).astype(F32)
+    px, py = (qx.ravel() + grain).astype(F32), (qy.ravel() + grain).astype(F32)
     grain = noise(px, py, LEAF_GRAIN, 68) - 0.5
     height = (1 - (dx * dx + dy * dy) / (radius * radius) + LUMPS * grain).astype(F32)
     conifer = np.full(dx.shape, kind == "pine")
     palm = np.zeros(dx.shape, dtype=bool)
-    g = np.full(dx.shape, 11 + look, np.int64)
+    g = np.full(dx.shape, seed, np.int64)
     solid, facing, hollow, branch, depth, height = woods._crown_detail(
         px,
         py,
@@ -145,8 +168,7 @@ def woods_tree(kind: str, look: int) -> Sprite:
     edge = np.clip(dy / radius * 1.5 + 0.3, 0, 1)
     light = lit * (1 - dark * 0.35) * deep * rim * shine * (1 - (1 - WOODS_SIDE) * edge)
     greens = CONIFER_CROWNS if kind == "pine" else LEAFY_CROWNS
-    tone = LONE_TONES[look] * CROWN_TONES
-    green = greens[0] + (greens[1] - greens[0]) * tone
+    green = greens[0] + (greens[1] - greens[0]) * (tone * CROWN_TONES)
     if acacia:
         green = green * np.array((1.12, 1.02, 0.86), F32)
     leaves = green * np.maximum(light, CROWN_DARKEST)[:, None]
@@ -156,10 +178,10 @@ def woods_tree(kind: str, look: int) -> Sprite:
     crown = leaves.reshape(rows, cols, 3)
     solid = solid.reshape(rows, cols)
     reach = qy - radius * high * 0.55
-    stem = (np.abs(qx) < TRUNK_HALF) & (reach > 0)
+    stem = (np.abs(qx) < TRUNK_HALF * min(1.0, radius / CROWN_SIZE[0])) & (reach > 0)
     stem &= qy < radius * high + trunk
-    out = np.clip((qy - radius * high) / trunk, 0, 1)
+    out = np.clip((qy - radius * high) / max(trunk, 1e-3), 0, 1)
     bark = TRUNK_BARK * (np.where(qx < 0, 1.15, 0.8) * (0.55 + 0.45 * out))[..., None]
     stem &= ~solid
     foot = (half_w * k, (radius * high + top + trunk) * k)
-    return _standing(crown, solid, stem, bark.astype(F32), foot, k)
+    return _standing(crown, solid, stem, bark.astype(F32), foot, k, shadow)

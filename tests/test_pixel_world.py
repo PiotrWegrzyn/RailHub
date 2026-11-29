@@ -27,7 +27,7 @@ from railroads.ui.pixel.art.ports import port_sprite
 from railroads.ui.pixel.art.registry import SPRITES
 from railroads.ui.pixel.art.stations import TURNED_LINES
 from railroads.ui.pixel.ground import _depths, _tallest_crown, crown_radii
-from railroads.ui.pixel.ground_palette import AROUND, CROWN_GAP
+from railroads.ui.pixel.ground_palette import AROUND, CLEARING_DROP, CROWN_GAP
 from railroads.ui.pixel.lattice import Lattice
 from railroads.ui.pixel.layer import resolution_for
 from railroads.ui.pixel.noise import noise, table_hash
@@ -264,24 +264,34 @@ def test_woods_clear_round_what_is_built_in_them(sheet: SpriteSheet) -> None:
     assert (factory == 1).all()
 
 
-def test_a_logging_camp_stands_in_a_small_clearing_with_woods_round_it_in_its_cell(
+def clearing_reach(world: PixelWorld, left: int, top: int) -> np.ndarray:
+    """How far each pixel of a chunk from (`left`, `top`) lies from the middle of the first
+    logging camp's clearing, as a share of the clearing's reach that way."""
+    xs, feet, reaches = world.ground.clearings
+    iy, ix = np.mgrid[0:CHUNK, 0:CHUNK]
+    across = (left + ix + 0.5 - xs[0]) / reaches[0]
+    down = (top + iy + 0.5 - feet[0] - CLEARING_DROP) / (reaches[0] / 2)
+    return np.hypot(across, down)
+
+
+def test_a_logging_camp_stands_in_a_clearing_felled_under_it_with_woods_all_round_it(
     sheet: SpriteSheet,
 ) -> None:
     world = make_world(sheet, houses=0)
-    grid = world.tile_map.grid
-    mill = Building((4, 8), BuildingKind.LOGGING_CAMP)
-    sawmill = world.scenery.sprite == sheet.index("logging_camp")
-    x, y = world.scenery.x[sawmill][0], world.scenery.y[sawmill][0]
+    camp = sheet.index("logging_camp")
+    standing = world.scenery.sprite == camp
+    x, y = world.scenery.x[standing][0], world.scenery.y[standing][0]
+    half = sheet.sizes[camp][0] / 2
 
-    canvas, left, top = canopy_round(world, mill.cell)
+    canvas, left, top = canopy_round(world, (4, 8))
 
     iy, ix = np.mgrid[0:CHUNK, 0:CHUNK]
-    r, c = grid.cell_at(*world.projection.to_plane(left + ix + 0.5, top + iy + 0.5))
-    in_cell = (r == mill.cell[0]) & (c == mill.cell[1])
     wooded = (canvas[..., :3] < 1).any(axis=-1)
-    yard = canvas[int(y) - top + 2 : int(y) - top + 4, int(x) - left - 3 : int(x) - left + 4, :3]
-    assert (yard == 1).all()
-    assert wooded[in_cell].mean() > 0.6
+    under = (np.abs(left + ix + 0.5 - x) < half - 2) & (np.abs(top + iy + 0.5 - y) < 3)
+    reach = clearing_reach(world, left, top)
+    round_it = (reach > 1.1) & (reach < 1.6)
+    assert not wooded[under].any()
+    assert wooded[round_it].mean() > 0.8
 
 
 def test_a_logging_camp_keeps_woods_in_its_cell_after_the_forest_there_is_cleared(
@@ -298,7 +308,9 @@ def test_a_logging_camp_keeps_woods_in_its_cell_after_the_forest_there_is_cleare
     r, c = grid.cell_at(*world.projection.to_plane(left + ix + 0.5, top + iy + 0.5))
     in_cell = (r == 4) & (c == 8)
     wooded = (canvas[..., :3] < 1).any(axis=-1)
-    assert wooded[in_cell].mean() > 0.6
+    beyond = in_cell & (clearing_reach(world, left, top) > 1.1)
+    assert beyond.sum() > 20
+    assert wooded[beyond].mean() > 0.6
 
 
 def test_every_building_gets_its_sprite(sheet: SpriteSheet) -> None:

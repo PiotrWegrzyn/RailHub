@@ -2,7 +2,8 @@
 the house (parts.METRE), standing at the back of its field (railroads.ui.building_spots): a
 two-storey clapboard farmhouse with a porch and a Gothic cross gable, a long slatted corn crib on
 piers full of golden cobs, a round crib heaped over its top with cobs, a windmill pump over its
-stock tank, a red wagon heaped with cobs and a few rows of standing maize with a scarecrow."""
+stock tank, a red wagon heaped with cobs and a few rows of standing maize with a scarecrow. Over
+one maize field in EASTER_EGG_ODDS (railroads.ui.building_spots) a flying saucer hovers."""
 
 import itertools
 import math
@@ -65,6 +66,7 @@ FURROW: RGB = (128, 104, 70)
 RUT: RGB = (104, 86, 60)
 BURLAP: RGB = (196, 170, 120)
 CAST_SHADE: RGB = (24, 22, 30)
+BLACK: RGB = (0, 0, 0)
 
 
 def _cast_shadow(
@@ -753,4 +755,84 @@ def maize_field() -> Sprite:
     _round_crib(p, 4.5, 2.0, rng)
     _dropped_cobs(p, [(6.0, -0.6), (9.0, 1.4)], rng)
     _cob_wagon(p, 9.5, 2.8, rng)
+    return p.sprite()
+
+
+SAUCER_METAL: RGB = (194, 200, 210)
+SAUCER_UNDERSIDE: RGB = (98, 104, 118)
+SAUCER_GLASS: RGB = (104, 188, 208)
+SAUCER_BEAM: RGB = (204, 244, 255)
+SAUCER_LIGHTS: tuple[RGB, ...] = (
+    (255, 72, 58),
+    (255, 200, 64),
+    (96, 236, 112),
+    (84, 204, 255),
+    (240, 104, 232),
+)
+
+
+def _arc(
+    x: float, y: float, rx: float, ry: float, start: float, end: float, steps: int = 24
+) -> list[Point]:
+    """Points along an ellipse round (x, y) with radii `rx` and `ry`, from angle `start` to
+    `end` in radians, measured clockwise on the screen from the right."""
+    return [
+        (x + rx * math.cos(a), y + ry * math.sin(a))
+        for a in (start + (end - start) * i / steps for i in range(steps + 1))
+    ]
+
+
+def flying_saucer() -> Sprite:
+    """A flying saucer 26 m across hovering 9 m over the maize it pressed flat, standing on the
+    middle of the flattened disc: a lens of polished metal lit from the top left, darker on its
+    underside, a dark band round its rim set with coloured lights, a glass dome on top, and a
+    pale beam shining down from its belly onto a glow on the ground."""
+    p = Painter(32, 26, (16, 18))
+    r, rim = 13 * M, -10.4 * M
+    p.soft([(-10 * M, -4.6 * M, 10 * M, 4.6 * M)], SAUCER_BEAM, 0.5, 1.2)
+    beam = [(-3.6 * M, -9.2 * M), (3.6 * M, -9.2 * M), *_arc(0, 0, 9 * M, 4.2 * M, 0, math.pi)]
+    p.glaze(beam, SAUCER_BEAM, 0.2)
+    core = [(-1.8 * M, -9.2 * M), (1.8 * M, -9.2 * M), *_arc(0, 0, 5 * M, 2.3 * M, 0, math.pi)]
+    p.glaze(core, SAUCER_BEAM, 0.16)
+    belly = [(r, rim), *_arc(0, rim + 1.7 * M, 0.62 * r, 0.31 * r, 0, math.pi), (-r, rim)]
+    p.polygon(belly, SAUCER_UNDERSIDE)
+    p.glaze([(0, rim), *_arc(0, rim + 1.7 * M, 0.62 * r, 0.31 * r, 0, 0.5 * math.pi)], BLACK, 0.2)
+    p.blob(-2.8 * M, rim + 2.2 * M, 2.8 * M, rim + 3.4 * M, SAUCER_BEAM)
+    band = 0.7 * M
+    p.polygon(_arc(0, rim + band, r, r / 2, 0, 2 * math.pi, 48), shade(SAUCER_METAL, 0.5))
+    top_y, top_r = rim - 2.8 * M, 0.4 * r
+    steps = 7
+    for i in range(steps + 1):
+        t = i / steps
+        y = rim + (top_y - rim) * t
+        rr = r + (top_r - r) * t**0.6
+        tone = 0.8 + 0.42 * math.sin(t * math.pi * 0.8)
+        p.polygon(_arc(0, y, rr, rr / 2, 0, 2 * math.pi, 48), shade(SAUCER_METAL, tone * 0.72))
+        lit = _arc(-0.05 * rr, y - 0.01 * rr, 0.95 * rr, 0.47 * rr, 0, 2 * math.pi, 48)
+        p.polygon(lit, shade(SAUCER_METAL, tone))
+    lights = 9
+    for i in range(lights):
+        a = math.pi * (i + 0.5) / lights
+        x, y = 0.98 * r * math.cos(a), rim + band / 2 + 0.49 * r * math.sin(a)
+        colour = SAUCER_LIGHTS[i % len(SAUCER_LIGHTS)]
+        p.soft([(x - 1.2 * M, y - 1.2 * M, x + 1.2 * M, y + 1.2 * M)], colour, 0.5, 0.5)
+        p.blob(x - 0.55 * M, y - 0.55 * M, x + 0.55 * M, y + 0.55 * M, colour)
+        p.blob(x - 0.3 * M, y - 0.35 * M, x + 0.05 * M, y - 0.05 * M, shade(colour, 1.4))
+    dome_r, dome_h = 0.3 * r, 3.4 * M
+    dome = [
+        *_arc(0, top_y, dome_r, dome_r / 2, 0, math.pi),
+        *_arc(0, top_y, dome_r, dome_h, math.pi, 2 * math.pi),
+    ]
+    p.polygon(dome, SAUCER_GLASS)
+    p.glaze(
+        [
+            *_arc(0, top_y, dome_r, dome_h, 1.62 * math.pi, 2 * math.pi, 12),
+            *_arc(0, top_y, dome_r, dome_r / 2, 0, 0.4 * math.pi, 6),
+        ],
+        BLACK,
+        0.3,
+    )
+    p.blob(
+        -0.66 * dome_r, top_y - 0.8 * dome_h, -0.18 * dome_r, top_y - 0.42 * dome_h, (236, 252, 255)
+    )
     return p.sprite()

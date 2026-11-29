@@ -483,7 +483,8 @@ class GroundShader:
         size = self._wooded.size
         trees = _near(self._trees, woods_origin, size, TREE_SHADE_REACH)
         mills = self._clearings
-        mills = _near(mills, woods_origin, size, float(mills[:, 2].max(initial=0.0)) + 1)
+        most = float(mills[:, 2].max(initial=0.0)) * (1 + cpu.CLEARING_WOBBLE / 2)
+        mills = _near(mills, woods_origin, size, most + 1)
         uniforms = plane | {
             "art_origin": ("2i", woods_origin),
             "cells_size": ("2i", (self._shape[1], self._shape[0])),
