@@ -75,7 +75,7 @@ def test_tea_and_coffee_both_meet_the_need_for_hot_drinks() -> None:
     ("kind", "inputs", "made", "amount"),
     [
         (BuildingKind.TOFU_MAKER, {"SOYBEANS": 10.0}, Good.TOFU, 25.0),
-        (BuildingKind.MISO_MAKER, {"SOYBEANS": 5.0, "RICE": 3.0, "SALT": 2.0}, Good.MISO, 20.0),
+        (BuildingKind.MISO_MAKER, {"SOYBEANS": 3.6, "RICE": 2.2, "SALT": 1.46}, Good.MISO, 20.0),
         (BuildingKind.FISH_DRYER, {"FISH": 8.0, "SALT": 2.0}, Good.DRIED_FISH, 20.0),
         (
             BuildingKind.SOY_SAUCE_BREWERY,

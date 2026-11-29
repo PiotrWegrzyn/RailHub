@@ -61,6 +61,7 @@ class BuildingKind(Keyed):
     COPPER_MINE = "copper mine"
     GOLD_MINE = "gold mine"
     DIAMOND_MINE = "diamond mine"
+    SILVER_MINE = "silver mine"
     OIL_WELL = "oil well"
     SALT_WORKS = "salt works"
     TEXTILE_MILL = "textile mill"
@@ -80,6 +81,11 @@ class BuildingKind(Keyed):
     CAR_FACTORY = "car factory"
     CAR_DEALER = "car dealer"
     JEWELLER = "jeweller"
+    MINT = "mint"
+    SCULPTOR = "sculptor"
+    CRYSTAL_GLASSWORKS = "crystal glassworks"
+    PIANO_FACTORY = "piano factory"
+    FASHION_HOUSE = "fashion house"
     OUTPOST = "military outpost"
     BASE = "military base"
     HEADQUARTERS = "headquarters"
@@ -393,6 +399,7 @@ BUILDING_RULES: dict[BuildingKind, BuildingRules] = {
     BuildingKind.COPPER_MINE: BuildingRules(relief=frozenset(Relief)),
     BuildingKind.GOLD_MINE: BuildingRules(relief=frozenset(Relief)),
     BuildingKind.DIAMOND_MINE: BuildingRules(relief=frozenset(Relief)),
+    BuildingKind.SILVER_MINE: BuildingRules(relief=frozenset(Relief)),
     BuildingKind.SALT_WORKS: BuildingRules(relief=frozenset(Relief)),
     **{
         kind: BuildingRules(relief=_OFF_MOUNTAINS)
@@ -406,6 +413,11 @@ BUILDING_RULES: dict[BuildingKind, BuildingRules] = {
             BuildingKind.ELECTRONICS_PLANT,
             BuildingKind.CAR_DEALER,
             BuildingKind.JEWELLER,
+            BuildingKind.MINT,
+            BuildingKind.SCULPTOR,
+            BuildingKind.CRYSTAL_GLASSWORKS,
+            BuildingKind.PIANO_FACTORY,
+            BuildingKind.FASHION_HOUSE,
             BuildingKind.OUTPOST,
             BuildingKind.BASE,
             BuildingKind.HEADQUARTERS,

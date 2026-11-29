@@ -7,7 +7,7 @@ from railroads.sim.constructions import Building, BuildingKind, Constructions
 from railroads.sim.economy import Economy
 from railroads.sim.goods import NEEDS, Good, Need
 from railroads.sim.growth import Growth
-from railroads.sim.ladders import CHURCHES, FARMS, ORCHARDS
+from railroads.sim.ladders import CHURCHES, FARMS, ORCHARDS, POINTS
 from railroads.sim.tilemap import Deposit, Relief
 from railroads.sim.trade import StationOrder
 
@@ -21,7 +21,7 @@ RANKS = (
 
 def settle(constructions: Constructions, cell: tuple[int, int], points: int) -> None:
     """Puts blocks of flats, and tenements and houses for the rest, round a cell."""
-    flats, rest = divmod(points, 18)
+    flats, rest = divmod(points, POINTS[BuildingKind.FLATS][1])
     around = constructions.tile_map.grid.neighbours(*cell)
     for index in range(flats):
         constructions.build(Building(around[index // 6], BuildingKind.FLATS))

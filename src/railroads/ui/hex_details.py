@@ -25,6 +25,7 @@ from railroads.ui.theme import (
     GROWN,
     ICON_SIZE,
     TEXT_DIM,
+    building_name,
     colored,
     good_amount,
     next_good_slot,
@@ -104,7 +105,7 @@ def _draw_card_inside(row: BuildingRow) -> bool:
     badge(shown)
     imgui.same_line(0, 10)
     imgui.begin_group()
-    colored(BRASS, f"{row.name.capitalize()} x {row.count}")
+    building_name(BuildingKind(row.name), f"{row.name.capitalize()} x {row.count}")
     mood = mood_text(row)
     imgui.same_line()
     imgui.set_cursor_pos_x(
@@ -189,7 +190,7 @@ def draw_shares(row: BuildingRow, where: str) -> tuple[bool, int] | None:
     badge(row.makes[0][0] if row.makes else None)
     imgui.same_line(0, 10)
     imgui.begin_group()
-    colored(BRASS, f"{row.name.capitalize()} x {row.count}")
+    building_name(BuildingKind(row.name), f"{row.name.capitalize()} x {row.count}")
     imgui.text_disabled(f"at {where}")
     imgui.end_group()
     section("Shares")

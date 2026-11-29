@@ -186,6 +186,33 @@ def gold() -> Sprite:
     return _ingot((250, 208, 62))
 
 
+def silver() -> Sprite:
+    return _ingot((206, 212, 224))
+
+
+def precious() -> Sprite:
+    """A gold ingot, a silver one before it and a diamond on top: any of them will do."""
+    p = _canvas()
+    gold: RGB = (250, 208, 62)
+    p.polygon([(-7, -1), (1, -1), (3, 3), (-5, 3)], gold, shade(gold, 0.6))
+    silver: RGB = (206, 212, 224)
+    p.polygon([(-3, 3), (5, 3), (7, 7), (-1, 7)], silver, shade(silver, 0.6))
+    ice: RGB = (176, 232, 255)
+    p.polygon([(1, -6), (4, -8), (7, -6), (4, -2)], ice, shade(ice, 0.65))
+    return p.sprite()
+
+
+def bullion() -> Sprite:
+    """A stack of a gold ingot on two silver ones."""
+    p = _canvas()
+    silver: RGB = (206, 212, 224)
+    p.polygon([(-8, 2), (-1, 2), (1, 7), (-6, 7)], silver, shade(silver, 0.6))
+    p.polygon([(0, 2), (7, 2), (9, 7), (2, 7)], silver, shade(silver, 0.6))
+    gold: RGB = (250, 208, 62)
+    p.polygon([(-4, -4), (3, -4), (5, 1), (-2, 1)], gold, shade(gold, 0.6))
+    return p.sprite()
+
+
 def diamonds() -> Sprite:
     p = _canvas()
     ice: RGB = (176, 232, 255)
@@ -1264,6 +1291,9 @@ ICONS: dict[str, Callable[[], Sprite]] = {
     "copper": copper,
     "gold": gold,
     "diamonds": diamonds,
+    "silver": silver,
+    "precious metals": precious,
+    "bullion": bullion,
     "oil": oil,
     "salt": salt,
     "wool": wool,

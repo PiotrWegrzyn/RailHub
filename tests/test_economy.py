@@ -418,15 +418,15 @@ def test_farms_take_limestone_machinery_fertiliser_and_diesel_as_their_demand_ti
 @pytest.mark.parametrize(
     ("kind", "inputs", "made", "amount"),
     [
-        (BuildingKind.BRICKWORKS, {"CLAY": 70.0}, Good.BRICKS, 10.0),
-        (BuildingKind.BRICKWORKS, {"CLAY": 70.0, "COAL": 10.0}, Good.BRICKS, 20.0),
+        (BuildingKind.BRICKWORKS, {"CLAY": 43.0}, Good.BRICKS, 10.0),
+        (BuildingKind.BRICKWORKS, {"CLAY": 43.0, "COAL": 10.0}, Good.BRICKS, 20.0),
         (BuildingKind.TANNERY, {"CATTLE": 10.0}, Good.LEATHER, 20.0),
-        (BuildingKind.SHOE_FACTORY, {"LEATHER": 10.0}, Good.SHOES, 5.0),
+        (BuildingKind.SHOE_FACTORY, {"LEATHER": 6.0}, Good.SHOES, 5.0),
         (BuildingKind.GLASSWORKS, {"SAND": 10.0}, Good.GLASS, 20.0),
         (BuildingKind.GLASSWORKS, {"SAND": 10.0, "COAL": 5.0}, Good.GLASS, 30.0),
         (BuildingKind.GLASSWORKS, {"SAND": 10.0, "COAL": 5.0, "LIMESTONE": 5.0}, Good.GLASS, 40.0),
         (BuildingKind.TANNERY, {"CATTLE": 10.0, "LIMESTONE": 5.0}, Good.LEATHER, 40.0),
-        (BuildingKind.PRINTING_WORKS, {"PAPER": 4.0}, Good.NEWSPAPERS, 80.0),
+        (BuildingKind.PRINTING_WORKS, {"PAPER": 16.0}, Good.NEWSPAPERS, 80.0),
     ],
 )
 def test_new_works_turn_their_inputs_into_their_goods(
@@ -480,7 +480,7 @@ def test_a_brewery_makes_no_beer_from_barrels_without_hops() -> None:
 
 
 @pytest.mark.parametrize("feed", ["WHEAT", "MAIZE"])
-@pytest.mark.parametrize(("amount", "times"), [(0.0, 1.0), (35.0, 1.5), (70.0, 2.0)])
+@pytest.mark.parametrize(("amount", "times"), [(0.0, 1.0), (32.0, 1.5), (64.0, 2.0)])
 def test_wheat_or_maize_lets_a_cattle_ranch_raise_up_to_twice_the_cattle(
     feed: str, amount: float, times: float
 ) -> None:
@@ -505,22 +505,22 @@ def test_flax_spins_into_clothes_like_wool_and_cotton() -> None:
 
 
 @pytest.mark.parametrize("animal", ["CATTLE", "PIGS", "CHICKENS", "SHEEP"])
-def test_a_butcher_turns_each_animal_into_two_and_a_half_of_meat(animal: str) -> None:
+def test_a_butcher_turns_any_animal_into_meat(animal: str) -> None:
     tile_map = make_map()
     economy = Economy(tile_map)
     placed = counts(tile_map, ((8, 8), BuildingKind.MEAT_FACTORY, 1))
 
-    trade = economy.trade(placed, holding(100.0, **{animal: 10.0}))
+    trade = economy.trade(placed, holding(100.0, **{animal: 4.3}))
 
-    assert trade.gathered[STATION][Good.MEAT] == pytest.approx(25.0)
+    assert trade.gathered[STATION][Good.MEAT] == pytest.approx(10.0)
 
 
 @pytest.mark.parametrize(
     ("kind", "held", "made", "most", "need", "left"),
     [
         (BuildingKind.BAKERY, {"WHEAT": 48.0}, Good.BREAD, 70.0, Need.WHEAT, 70 / 3),
-        (BuildingKind.MEAT_FACTORY, {"CATTLE": 48.0}, Good.MEAT, 70.0, Need.ANIMALS, 20.0),
-        (BuildingKind.DAIRY, {"MILK": 48.0}, Good.DAIRY, 70.0, Need.MILK, 20.0),
+        (BuildingKind.MEAT_FACTORY, {"CATTLE": 48.0}, Good.MEAT, 70.0, Need.ANIMALS, 17.9),
+        (BuildingKind.DAIRY, {"MILK": 60.0}, Good.DAIRY, 70.0, Need.MILK, 13.8),
         (
             BuildingKind.FOOD_PLANT,
             {"APPLES": 80.0, "STEEL": 50.0},
@@ -554,7 +554,7 @@ def test_a_food_processor_makes_at_most_its_month_of_food_from_its_main_input(
 
 @pytest.mark.parametrize(
     ("kind", "need", "wheat"),
-    [(BuildingKind.CATTLE_RANCH, Need.FEED, 70), (BuildingKind.SHEEP_FARM, Need.FEED, 60)],
+    [(BuildingKind.CATTLE_RANCH, Need.FEED, 64), (BuildingKind.SHEEP_FARM, Need.FEED, 11)],
 )
 def test_herds_eat_a_lot_of_wheat(kind: BuildingKind, need: Need, wheat: int) -> None:
     tile_map = make_map()
@@ -577,7 +577,7 @@ def test_pig_farms_eat_maize_as_feed() -> None:
 
     eaten, needed = trade.goods_got[(BuildingKind.PIG_FARM, Need.FEED)]
     at = position(trade, economy, (8, 9))
-    assert eaten[at] == needed[at] == 40
+    assert eaten[at] == needed[at] == 20
 
 
 def test_houses_eat_meat_as_food() -> None:
@@ -771,7 +771,7 @@ def test_a_station_full_of_a_good_gathers_no_more_of_it() -> None:
     assert trade.gathered[STATION].get(Good.WHEAT, 0.0) == 0.0
 
 
-@pytest.mark.parametrize(("planks", "coal"), [(0.0, 30.0), (3.0, 45.0), (6.0, 60.0)])
+@pytest.mark.parametrize(("planks", "coal"), [(0.0, 10.0), (3.0, 15.0), (6.0, 20.0)])
 def test_planks_for_pit_props_lets_a_mine_dig_up_to_twice_the_coal(
     planks: float, coal: float
 ) -> None:
@@ -829,10 +829,10 @@ def test_any_common_good_meets_a_homes_need_for_common_goods(good: str) -> None:
 @pytest.mark.parametrize(
     ("held", "juice"),
     [
-        ({"APPLES": 1.0, "GLASS": 1.0}, 2.0),
-        ({"APPLES": 1.0, "PLASTICS": 1.0}, 4.0),
-        ({"APPLES": 1.0, "GLASS": 1.0, "REFINED_SUGAR": 5.0}, 3.0),
-        ({"APPLES": 1.0, "PLASTICS": 1.0, "REFINED_SUGAR": 5.0}, 6.0),
+        ({"APPLES": 0.82, "GLASS": 0.82}, 2.0),
+        ({"APPLES": 0.82, "PLASTICS": 0.82}, 4.0),
+        ({"APPLES": 0.82, "GLASS": 0.82, "REFINED_SUGAR": 5.0}, 3.0),
+        ({"APPLES": 0.82, "PLASTICS": 0.82, "REFINED_SUGAR": 5.0}, 6.0),
     ],
 )
 def test_a_juice_works_bottles_fruit_in_glass_twice_as_far_in_plastic_and_more_with_sugar(
@@ -1083,7 +1083,7 @@ def test_machinery_lets_any_logging_camp_fell_twice_the_logs_once_its_era_comes(
     )
 
 
-@pytest.mark.parametrize(("chips", "paper"), [(0.0, 0.0), (5.0, 50.0), (20.0, 60.0)])
+@pytest.mark.parametrize(("chips", "paper"), [(0.0, 0.0), (9.5, 50.0), (20.0, 60.0)])
 def test_a_paper_mill_makes_paper_out_of_wood_chips(chips: float, paper: float) -> None:
     tile_map = make_map()
     economy = Economy(tile_map)

@@ -69,7 +69,7 @@ G = Good
 TILE_GOODS: Mapping[Tile, tuple[Good, ...]] = MappingProxyType(
     {
         Tile.COAL: (G.COAL,),
-        Tile.ORE: (G.CLAY, G.LIMESTONE, G.SAND, G.SALT),
+        Tile.ORE: (G.CLAY, G.LIMESTONE, G.SAND, G.SALT, G.SILVER),
         Tile.WOOD: (G.LOGS, G.PLANKS, G.WOOD_CHIPS, G.BARRELS),
         Tile.FARMING: (
             G.WHEAT,
@@ -118,7 +118,6 @@ TILE_GOODS: Mapping[Tile, tuple[Good, ...]] = MappingProxyType(
             G.POTS,
             G.CASTINGS,
             G.STOVE_TILES,
-            G.PORCELAIN,
             G.BRICKS,
             G.GLASS,
             G.WAX,
@@ -126,7 +125,7 @@ TILE_GOODS: Mapping[Tile, tuple[Good, ...]] = MappingProxyType(
         ),
         Tile.PASSENGERS: (G.PASSENGERS,),
         Tile.MAIL: (G.MAIL, G.PAPER, G.NEWSPAPERS),
-        Tile.LUXURIES: (G.GOLD, G.DIAMONDS, G.INCENSE, G.LUXURIES),
+        Tile.LUXURIES: (G.GOLD, G.DIAMONDS, G.INCENSE, G.LUXURIES, G.PORCELAIN),
         Tile.OIL: (G.OIL, G.FUEL, G.GAS),
         Tile.STEEL: (G.STEEL, G.IRON),
         Tile.MACHINES: (G.TOOLS, G.MACHINERY, G.GUNS),
@@ -282,6 +281,7 @@ _DIESEL = (
     K.COPPER_MINE,
     K.GOLD_MINE,
     K.DIAMOND_MINE,
+    K.SILVER_MINE,
     K.SALT_WORKS,
     K.CLAY_PIT,
     K.LIMESTONE_QUARRY,
@@ -375,6 +375,12 @@ _LUXURIES = (
     K.CLOCK_MAKER,
     K.MIRROR_MAKER,
     K.SADDLER,
+    K.JEWELLER,
+    K.PORCELAIN_WORKS,
+    K.SCULPTOR,
+    K.CRYSTAL_GLASSWORKS,
+    K.PIANO_FACTORY,
+    K.FASHION_HOUSE,
 )
 
 
@@ -427,7 +433,6 @@ SUPPLY_ORDERS: Mapping[Tile, Orders] = MappingProxyType(
                 K.SHOE_FACTORY,
                 K.TILE_WORKS,
                 K.FOUNDRY,
-                K.PORCELAIN_WORKS,
                 K.FACTORY,
             ),
         ),

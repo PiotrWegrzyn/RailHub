@@ -119,7 +119,7 @@ def test_houses_nobody_serves_leave_the_base_chance_raised_by_the_people_around(
 
     chances = Growth(constructions, NO_TRADE).chances(TOWNS)
 
-    for cell, people in (((5, 5), 2), (neighbour, 2), ((5, 8), 0), ((8, 3), 18)):
+    for cell, people in (((5, 5), 2), (neighbour, 2), ((5, 8), 0), ((8, 3), 16)):
         drawn = CHANCE_UNIT * TOWNS.base * (1 + np.log2(1 + 7 * people))
         assert chances[cell] == pytest.approx(drawn)
 
@@ -316,24 +316,22 @@ def test_six_houses_in_a_cell_and_its_neighbours_merge_into_a_tenement() -> None
     assert growth.count(BuildingKind.TENEMENT)[5, 5] == 1
 
 
-def test_five_tenements_nearby_make_flats_before_houses_merge() -> None:
+def test_five_tenements_nearby_make_flats_of_the_nearest_houses_and_leave_them_standing() -> None:
     tile_map = make_map()
     constructions = Constructions(tile_map)
     first, *others = tile_map.grid.neighbours(5, 5)[:5]
-    second = others[0]
     build(constructions, (5, 5), BuildingKind.TENEMENT, 3)
     build(constructions, first, BuildingKind.TENEMENT, 2)
     for near in others:
         build(constructions, near, BuildingKind.HOUSE, 6)
     growth = Growth(constructions)
 
-    changed = growth._turn((5, 5), TOWNS, np.random.default_rng(0))
+    growth._turn((5, 5), TOWNS, np.random.default_rng(0))
 
-    assert changed == {(5, 5)}
     assert growth.count(BuildingKind.FLATS)[5, 5] == 1
-    assert growth.count(BuildingKind.TENEMENT)[first] == 2
-    assert growth.count(BuildingKind.HOUSE)[second] == 6
-    assert growth.points().sum() == 18 + 2 * 6 + 24
+    assert growth.count(BuildingKind.TENEMENT).sum() == 5
+    assert growth.count(BuildingKind.HOUSE).sum() == 24 - 16
+    assert growth.points().sum() == 16 + 5 * 6 + 8
 
 
 def test_a_merge_that_would_not_fit_leaves_the_houses_standing_and_a_house_spills() -> None:
@@ -389,6 +387,26 @@ def test_a_served_factory_breeds_by_the_factories_around_it_and_a_tenth_as_much_
     )
 
 
+def test_factories_two_hexes_apart_merge_and_three_hexes_apart_do_not() -> None:
+    tile_map = make_map()
+    within = tile_map.grid.within((5, 5), 3)
+    two = [cell for cell, steps in within.items() if steps == 2][:2]
+    three = [cell for cell, steps in within.items() if steps == 3][:2]
+    near, far = Constructions(tile_map), Constructions(make_map())
+    for constructions, others in ((near, two), (far, three)):
+        build(constructions, (5, 5), BuildingKind.FACTORY, 1)
+        for cell in others:
+            build(constructions, cell, BuildingKind.FACTORY, 1)
+    merged, apart = Growth(near), Growth(far)
+
+    merged._turn((5, 5), FACTORIES, np.random.default_rng(0))
+    apart._turn((5, 5), FACTORIES, np.random.default_rng(0))
+
+    assert merged.count(BuildingKind.BIG_FACTORY)[5, 5] == 1
+    assert merged.count(BuildingKind.FACTORY).sum() == 0
+    assert apart.count(BuildingKind.BIG_FACTORY).sum() == 0
+
+
 def test_three_factories_merge_into_a_big_factory_on_a_factory_turn() -> None:
     tile_map = make_map()
     constructions = Constructions(tile_map)
@@ -412,37 +430,44 @@ def flats_around(constructions: Constructions, blocks: tuple[int, int]) -> list[
     return neighbours
 
 
-def test_six_blocks_of_flats_nearby_make_way_for_a_skyscraper() -> None:
-    constructions = Constructions(make_map())
-    flats_around(constructions, (3, 3, 1))
-    growth = Growth(constructions)
-
-    changed = growth._turn((5, 5), TOWNS, np.random.default_rng(0))
-
-    assert (5, 5) in changed
-    assert growth.count(BuildingKind.SKYSCRAPER)[5, 5] == 1
-    assert growth.count(BuildingKind.FLATS).sum() == 1 + 3
-    assert growth.points(Points.CORPORATE).sum() == 10
-
-
-def test_three_of_the_pulled_down_blocks_of_flats_go_up_again_in_the_nearest_cells() -> None:
+def test_six_blocks_of_flats_nearby_put_up_a_skyscraper_of_their_people() -> None:
     constructions = Constructions(make_map())
     flats_around(constructions, (3, 3))
     growth = Growth(constructions)
 
     changed = growth._turn((5, 5), TOWNS, np.random.default_rng(0))
 
-    flats = growth.count(BuildingKind.FLATS)
-    rebuilt = {(int(row), int(col)) for row, col in np.argwhere(flats)}
-    assert flats.sum() == 3
+    assert (5, 5) in changed
+    assert growth.count(BuildingKind.SKYSCRAPER)[5, 5] == 1
+    assert growth.count(BuildingKind.FLATS).sum() == 6 - 2
+    assert growth.points(Points.CORPORATE).sum() == 10 + 4 * 2
+    assert growth.points(Points.INDUSTRY).sum() == 3
+    assert growth.population() == 25 + 4 * 16
+
+
+def test_a_skyscraper_gathers_its_people_from_houses_and_tenements_before_flats() -> None:
+    constructions = Constructions(make_map())
+    neighbours = flats_around(constructions, (3, 3))
+    build(constructions, neighbours[2], BuildingKind.TENEMENT, 6)
+    build(constructions, neighbours[3], BuildingKind.HOUSE, 6)
+    build(constructions, neighbours[4], BuildingKind.HOUSE, 2)
+    beyond = next(
+        cell for cell, steps in constructions.tile_map.grid.within((5, 5), 2).items() if steps == 2
+    )
+    build(constructions, beyond, BuildingKind.HOUSE, 6)
+    growth = Growth(constructions)
+
+    growth._turn((5, 5), TOWNS, np.random.default_rng(0))
+
+    assert growth.count(BuildingKind.SKYSCRAPER)[5, 5] == 1
+    assert growth.count(BuildingKind.FLATS).sum() == 6
     assert growth.count(BuildingKind.HOUSE).sum() == 0
-    assert rebuilt <= changed
-    assert rebuilt <= set(constructions.tile_map.grid.within((5, 5), 3))
+    assert growth.count(BuildingKind.TENEMENT).sum() == 6 - 2
 
 
 def test_a_skyscraper_needs_six_blocks_of_flats_however_many_people_live_near() -> None:
     constructions = Constructions(make_map())
-    neighbours = flats_around(constructions, (3, 2))
+    neighbours = flats_around(constructions, (3, 1))
     build(constructions, neighbours[2], BuildingKind.TENEMENT, 6)
     growth = Growth(constructions)
 

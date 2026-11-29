@@ -38,7 +38,6 @@ def test_a_ports_monthly_amount_is_its_tiers_value_at_the_goods_base_price() -> 
     amounts = [monthly(Good.LIMESTONE, Tier.COMMON), monthly(Good.STEEL, Tier.EPIC)]
 
     assert amounts == [600 / PRICES[Good.LIMESTONE], 4800 / PRICES[Good.STEEL]]
-    assert amounts[0] == 40
 
 
 @pytest.mark.parametrize(
