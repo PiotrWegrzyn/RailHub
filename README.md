@@ -440,6 +440,7 @@ than dry land unless a row names it:
 | Cocoa plantation | 0.0000006 + (0.0000006 + 0.0000018 per satisfied point) | food, population | fewer than 5 population |  | none on barren, none on grass, none in mountains, none in the cold, none in the mild, by river x2, by lake x2, empty flat grass x10 |
 | Trapper | 0.0000002 + (0.0000002 + 0.0000006 per satisfied point) | food, population |  | 1 a cell, 2 a neighbourhood | none on barren, none on grass, none in mountains, mild x0.3, none in the hot |
 | Mink farm | 0.0000001 + (0.0000001 + 0.0000003 per satisfied point) | food, population | fewer than 5 population | from 1900 | none on barren, forest x0.2, none in mountains, none in the hot, empty flat grass x10 |
+| Silk farm | 0.00000015 + (0.00000015 + 0.00000045 per satisfied point) | food, population | fewer than 5 population |  | none on barren, none on forest, none in mountains, none in the cold, mild x0.6, hot x1, empty flat grass x10 |
 | Vineyard | 0.00000012 + (0.00000012 + 0.00000036 per satisfied point) | food, population | fewer than 5 population |  | none on barren, none on forest, flat x0.5, hills x1.5, none in mountains, none in the cold, mild x0.8, hot x1, by river x1.5, by lake x1.5, empty flat grass x10 |
 | Sugar field | 0.000000088 + (0.000000088 + 0.00000026 per satisfied point) | food, population | fewer than 5 population |  | barren x0.05, forest x0.02, hills x0.6, none in mountains, none in the cold, mild x0.6, hot x1, by river x3, by lake x2, empty flat grass x10 |
 | Mine | 0.0000025 + (0.0000025 + 0.0000076 per satisfied point (mine x10, ore x0.1)) | population, industry x0.1, mine x10 |  | from 1700, 2 a cell, 8 a neighbourhood | forest x0.6, grass x0.8, flat x0.01, hills x0.4, mountains x1, cold x0.8, beside mountains x3 |
@@ -640,6 +641,7 @@ window (H) lists the same.
 | Incense grove | 10 incense |  |  |
 | Trapper | 2 furs |  |  |
 | Mink farm (1900) | 2 furs |  |  |
+| Silk farm | 3 silk |  |  |
 | Cocoa plantation | 5 cocoa |  |  |
 | Potato farm (1600) | 6 potatoes |  | 1.2 fuel (from oil and fuel demand 11) |
 | Rice paddy | 13 rice |  | 1.2 fuel (from oil and fuel demand 11) |
@@ -684,7 +686,7 @@ window (H) lists the same.
 | Big factory (1780) | 60 goods | 20 steel (from era 2), 20 copper (from era 4) | 6 paper (from mail and press demand 10), 3 bricks, 3 cement (from era 3) |
 | Mega factory (1780) | 170 goods | 56.67 steel (from era 2), 28.33 copper (from era 4), 28.33 machinery (from era 3) | 17 paper (from mail and press demand 10), 8 bricks, 8 cement (from era 3) |
 | Cannery (1810) | 200 cans | 60 fruit, 20 steel (from era 2) |  |
-| Textile mill (1780) | 25 clothes | 62.5 fibre |  |
+| Textile mill (1780) | 25 clothes, 6 luxury goods | 62.5 fibre, 9 silk |  |
 | Furniture maker | 12 furniture | 13.2 planks | 6 wax, 6 leather (from textiles and household demand 9) |
 | Tool works (era 3) | 50 tools | 50 steel (from era 2) |  |
 | Winery | 1.8 wine | 14.4 grapes | 3.6 barrels |
@@ -751,8 +753,8 @@ window (H) lists the same.
 | Mega aircraft factory (era 5) | 75 planes | 225 steel (from era 2), 75 copper (from era 4), 75 fuel (from era 2), 75 electronics (from era 6) |  |
 | Big cannery (1810) | 750 cans | 225 fruit, 75 steel (from era 2) |  |
 | Mega cannery (1810) | 2,812 cans | 843.8 fruit, 281.2 steel (from era 2) |  |
-| Big textile mill (1780) | 62.5 clothes | 156.2 fibre |  |
-| Mega textile mill (1780) | 156.2 clothes | 390.6 fibre |  |
+| Big textile mill (1780) | 62.5 clothes, 15 luxury goods | 156.2 fibre, 22.5 silk |  |
+| Mega textile mill (1780) | 156.2 clothes, 37.5 luxury goods | 390.6 fibre, 56.25 silk |  |
 | Big furniture maker | 30 furniture | 33 planks | 15 wax, 15 leather (from textiles and household demand 9) |
 | Mega furniture maker | 75 furniture | 82.5 planks | 37.5 wax, 37.5 leather (from textiles and household demand 9) |
 | Big tool works (era 3) | 125 tools | 125 steel (from era 2) |  |
@@ -1413,7 +1415,7 @@ what buildings' shares cost show the marked-up prices.
 |---|---|
 | $10 or less | bread 2.2, maize 4, rice 4, wheat 4, clay 5.6, beer 7.2, limestone 8.4, sand 8.4, meat 9.6, chickens 10, logs 10, milk 10 |
 | $11-20 | newspapers 11.6, dairy products 12, eggs 12, potatoes 12, soybeans 12, tofu 12, pots 13.2, coal 15, gas 15, planks 15, wood chips 15, apples 16, bananas 16, cocoa 16, dates 16, fish 16, oranges 16, hops 18, miso 18.8, iron ore 19.4, dried fish 20, grapes 20, honey 20, sugar 20 |
-| $21-40 | pigs 22, sausages 22, soy sauce 22.6, paper 24, sake 24, fertiliser 25, salt 25, sheep 25, oil 26.4, cans 30, cattle 30, fuel 30, wool 30, cotton 31, barrels 31.2, glass 31.8, coffee 33.8, flax 34.8, porcelain 36.6, furs 40, leather 40 |
+| $21-40 | pigs 22, sausages 22, soy sauce 22.6, paper 24, sake 24, fertiliser 25, salt 25, sheep 25, oil 26.4, cans 30, cattle 30, fuel 30, silk 30, wool 30, cotton 31, barrels 31.2, glass 31.8, coffee 33.8, flax 34.8, porcelain 36.6, furs 40, leather 40 |
 | $41-200 | rubber 43, copper 45, wax 45.2, stove tiles 45.5, juice 46.6, cola 50, refined sugar 50, chemicals 59.1, plastics 60, tea 60, castings 62.5, incense 77.2, bricks 95.2, silver 100, clothes 110, steel 119, furniture 156, vodka 180, guns 187 |
 | over $200 | tools 222, goods 227, shoes 242, electronics 250, gold 260, cement 291, machinery 352, appliances 500, luxury goods 500, wine 640, diamonds 3,000, cars 7,500, tanks 1.26e+04, planes 1.9e+04 |
 <!-- end table -->

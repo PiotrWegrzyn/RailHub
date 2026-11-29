@@ -59,6 +59,8 @@ def input_stock(kind: BuildingKind, need: Need, year: int) -> float:
     another as much as that one."""
     recipe = RECIPES[kind]
     rise = rise_of(kind, need, year)
+    if recipe.other is not None and need in recipe.other.per_unit:
+        return STOCK_MONTHS * recipe.other.most * recipe.other.per_unit[need] * rise
     if need in recipe.boosts:
         return STOCK_MONTHS * recipe.most * recipe.boosts[need] * rise
     stands_for = {swap: replaced for replaced, (swap, _) in recipe.swaps.items()}

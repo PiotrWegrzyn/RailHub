@@ -630,6 +630,8 @@ class _Makers:
             if recipe is not None:
                 also = {good: recipe.most * share for good, share in recipe.also.items()}
                 made = {recipe.makes: recipe.most, **also}
+                if recipe.other is not None:
+                    made[recipe.other.makes] = recipe.other.most
             else:
                 made = dict(makes_of(kind, year))
             if not made:

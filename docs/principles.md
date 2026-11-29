@@ -137,6 +137,10 @@ The ideas every change to the game should follow.
   cola for every home, cars and appliances first for tenements and a level later for houses,
   leather for furniture makers' upholstery and later for car seats.
 - A bonus input raises output but never replaces the main input.
+- A works that can make by more than one recipe shares one month between them, as a textile mill
+  weaving silk into luxury goods makes that much less clothing: the dearer recipe goes first, as
+  far as its inputs allow, and the other gets the time left. What fills one category shares one
+  cap.
 - Raw goods are worked before buildings use them: logging camps fell logs, and only a sawmill's
   planks and wood chips go to other buildings. Homes and wood-burning engines burn logs as they are.
 - A boost of a works either makes more from the same inputs or lets it take in more of them, as

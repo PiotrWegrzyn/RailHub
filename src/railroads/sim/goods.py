@@ -67,6 +67,7 @@ class Good(Keyed):
     FERTILISER = "fertiliser"
     INCENSE = "incense"
     FURS = "furs"
+    SILK = "silk"
     COCOA = "cocoa"
     STEEL = "steel"
     TOOLS = "tools"
@@ -157,6 +158,7 @@ class Need(Keyed):
     FERTILISER = "fertiliser"
     INCENSE = "incense"
     FURS = "furs"
+    SILK = "silk"
     COCOA = "cocoa"
     STEEL = "steel"
     TOOLS = "tools"
@@ -538,6 +540,7 @@ PRICES: Mapping[Good, float] = MappingProxyType(
         Good.DIAMONDS: 3000,
         Good.SILVER: 100,
         Good.FURS: 40,
+        Good.SILK: 30,
         Good.COCOA: 16,
         Good.CARS: 7500,
         Good.GUNS: 187,
@@ -594,7 +597,10 @@ class Recipe:
     the same fruit. Boosts in `takes_more` let it take in more instead, up to so much more
     each, making as much from every unit of its inputs: machinery lets a sawmill saw twice the
     logs, chemicals let a paper mill pulp twice the wood chips. What else every unit made leaves
-    over it offers too (also): the wood chips of the planks a sawmill saws."""
+    over it offers too (also): the wood chips of the planks a sawmill saws. A works that can
+    make something else by another recipe (other) shares its month between the two: it makes
+    by the other first, as far as its inputs allow, and by this one in the time left, so a
+    textile mill weaving silk into luxury goods makes that much less clothing."""
 
     makes: Good
     most: float
@@ -604,6 +610,7 @@ class Recipe:
     boost_most: float = BOOST_MOST
     takes_more: Mapping[Need, float] = field(default_factory=dict)
     also: Mapping[Good, float] = field(default_factory=dict)
+    other: Recipe | None = None
 
     def inputs(self, year: int) -> Mapping[Need, float]:
         """What every unit takes in a given year: an input whose need starts later is left out
@@ -621,12 +628,14 @@ class Recipe:
 
     def takes(self, year: int) -> set[Need]:
         """Every input it takes in a given year, those that stand in for others included."""
-        return set(self.inputs(year)) | {swap for swap, _ in self.swaps_in(year).values()}
+        other = set() if self.other is None else self.other.takes(year)
+        return set(self.inputs(year)) | {swap for swap, _ in self.swaps_in(year).values()} | other
 
     @property
     def every_need(self) -> set[Need]:
         """Every need it ever takes in: inputs, boosts and the inputs standing in for others."""
-        return {*self.per_unit, *self.boosts, *(swap for swap, _ in self.swaps.values())}
+        other = set() if self.other is None else self.other.every_need
+        return {*self.per_unit, *self.boosts, *(swap for swap, _ in self.swaps.values()), *other}
 
     def needs(self) -> dict[Need, float]:
         """What one building takes in a month to make the most it can: of an input another can
@@ -636,6 +645,8 @@ class Recipe:
         }
         for need, (swap, times) in self.swaps.items():
             needs[swap] = self.most * self.per_unit[need] / times
+        if self.other is not None:
+            needs.update(self.other.needs())
         return needs
 
 
@@ -673,8 +684,9 @@ def _with_merged(recipes: dict[BuildingKind, Recipe]) -> dict[BuildingKind, Reci
     for kind, sizes in MERGED.items():
         recipe = recipes[kind]
         for step, grown in enumerate(sizes, start=1):
-            most = recipe.most * (merging(recipe) * MERGE_BONUS) ** step
-            merged[grown] = replace(recipe, most=most)
+            times = (merging(recipe) * MERGE_BONUS) ** step
+            other = recipe.other and replace(recipe.other, most=recipe.other.most * times)
+            merged[grown] = replace(recipe, most=recipe.most * times, other=other)
     return merged
 
 
@@ -771,7 +783,12 @@ RECIPES: Mapping[BuildingKind, Recipe] = MappingProxyType(
                 boost_most=PACKAGING_MOST,
             ),
             BuildingKind.SHIPYARD: Recipe(Good.GOODS, 20, {Need.STEEL: 2 / 3, Need.PLANKS: 1 / 3}),
-            BuildingKind.TEXTILE_MILL: Recipe(Good.CLOTHES, 25, {Need.FIBRE: 2.5}),
+            BuildingKind.TEXTILE_MILL: Recipe(
+                Good.CLOTHES,
+                25,
+                {Need.FIBRE: 2.5},
+                other=Recipe(Good.LUXURIES, 6, {Need.SILK: 1.5}),
+            ),
             BuildingKind.FURNITURE_MAKER: Recipe(
                 Good.FURNITURE,
                 12,
@@ -887,6 +904,7 @@ MAKES: Mapping[BuildingKind, Mapping[Good, float]] = MappingProxyType(
         BuildingKind.SILVER_MINE: {Good.SILVER: 8},
         BuildingKind.TRAPPER: {Good.FURS: 2},
         BuildingKind.MINK_FARM: {Good.FURS: 2},
+        BuildingKind.SILK_FARM: {Good.SILK: 3},
         BuildingKind.COCOA_PLANTATION: {Good.COCOA: 5},
         BuildingKind.OIL_WELL: {Good.OIL: 50, Good.GAS: 15},
         BuildingKind.SALT_WORKS: {Good.SALT: 36},
@@ -915,6 +933,7 @@ MAKES: Mapping[BuildingKind, Mapping[Good, float]] = MappingProxyType(
             kind: {
                 recipe.makes: recipe.most,
                 **{good: recipe.most * amount for good, amount in recipe.also.items()},
+                **({} if recipe.other is None else {recipe.other.makes: recipe.other.most}),
             }
             for kind, recipe in RECIPES.items()
         },
@@ -1163,6 +1182,7 @@ _PIPELINE: tuple[Need | BuildingKind, ...] = (
     Need.BULLION,
     Need.COFFEE,
     Need.COCOA,
+    Need.SILK,
     Need.HOT_DRINKS,
     Need.RUBBER,
     Need.WAX,
@@ -1209,6 +1229,9 @@ _PIPELINE: tuple[Need | BuildingKind, ...] = (
     BuildingKind.SCULPTOR,
     BuildingKind.CRYSTAL_GLASSWORKS,
     BuildingKind.PIANO_FACTORY,
+    BuildingKind.TEXTILE_MILL,
+    Need.CLOTHES,
+    BuildingKind.FASHION_HOUSE,
     Need.LUXURIES,
     BuildingKind.PORCELAIN_WORKS,
     Need.PORCELAIN,
@@ -1220,9 +1243,6 @@ _PIPELINE: tuple[Need | BuildingKind, ...] = (
     Need.SHOES,
     BuildingKind.FURNITURE_MAKER,
     Need.FURNITURE,
-    BuildingKind.TEXTILE_MILL,
-    Need.CLOTHES,
-    BuildingKind.FASHION_HOUSE,
     Need.COMMON,
     BuildingKind.BARREL_MAKER,
     Need.BARRELS,

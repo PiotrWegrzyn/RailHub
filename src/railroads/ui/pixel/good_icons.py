@@ -222,6 +222,16 @@ def furs() -> Sprite:
     return p.sprite()
 
 
+def silk() -> Sprite:
+    """A cream skein of silk, looped and tied in the middle."""
+    p = _canvas()
+    thread: RGB = (238, 228, 204)
+    p.ellipse(-7, -4, -1, 4, thread)
+    p.ellipse(1, -4, 7, 4, thread)
+    p.line([(0, -4), (0, 4)], shade(thread, 0.7))
+    return p.sprite()
+
+
 def cocoa() -> Sprite:
     """A ridged brown cocoa pod split open on its pale beans."""
     p = _canvas()
@@ -1315,6 +1325,7 @@ ICONS: dict[str, Callable[[], Sprite]] = {
     "precious metals": precious,
     "bullion": bullion,
     "furs": furs,
+    "silk": silk,
     "cocoa": cocoa,
     "oil": oil,
     "salt": salt,

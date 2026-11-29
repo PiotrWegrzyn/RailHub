@@ -136,6 +136,7 @@ _POINTS: dict[BuildingKind, tuple[Points, int]] = {
     BuildingKind.SCULPTOR: (Points.CORPORATE, 1),
     BuildingKind.TRAPPER: (Points.FOOD, 1),
     BuildingKind.MINK_FARM: (Points.FOOD, 1),
+    BuildingKind.SILK_FARM: (Points.FOOD, 1),
     BuildingKind.COCOA_PLANTATION: (Points.FOOD, 1),
     BuildingKind.PERFUMERY: (Points.CORPORATE, 1),
     BuildingKind.CHOCOLATE_FACTORY: (Points.INDUSTRY, 1),
@@ -378,6 +379,20 @@ MINK_FARMS = Ladder(
     base=1,
     from_year=1900,
     crowded_at=FARMS_CROWDED_OUT,
+)
+
+# Mulberries for the silkworms grow only where it is warm: never in the cold, the forest or
+# the desert.
+SILK_FARMS = Ladder(
+    kinds=(BuildingKind.SILK_FARM,),
+    crowded_at=FARMS_CROWDED_OUT,
+    land=Land(
+        vegetation={Vegetation.BARREN: 0.0, Vegetation.FOREST: 0.0},
+        relief={Relief.MOUNTAINS: 0.0},
+        temperature={Temperature.COLD: 0.0, Temperature.NORMAL: 0.6, Temperature.HOT: 1.0},
+        open_field=OPEN_FIELD,
+    ),
+    base=1.5,
 )
 
 # Oranges want hot, green land: not the desert, not the jungle, as much on the flat as on hills.
@@ -1138,6 +1153,7 @@ LADDERS = (
     COCOA_PLANTATIONS,
     TRAPPERS,
     MINK_FARMS,
+    SILK_FARMS,
     VINEYARDS,
     SUGAR_FIELDS,
     MINES,
