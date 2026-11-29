@@ -772,22 +772,27 @@ TEA_PLANTATIONS = Ladder(
     base=0.6311,
 )
 
-# Cattle graze open grassland and hills, away from the heat.
+# Cattle graze open grassland and hills, the hot savanna as well as the mild plains.
 CATTLE_RANCHES = Ladder(
     kinds=(BuildingKind.CATTLE_RANCH,),
     land=Land(
         vegetation={Vegetation.BARREN: 0.1, Vegetation.FOREST: 0.05},
         relief={Relief.HILLS: 1.0, Relief.MOUNTAINS: 0.0},
-        temperature={Temperature.HOT: 0.3},
         open_field=OPEN_FIELD,
     ),
     base=0.261,
     crowded_at=FARMS_CROWDED_OUT,
 )
 
-# Pig farms and chicken farms keep to the same land as cattle; pigs are a little rarer.
-PIG_FARMS = replace(CATTLE_RANCHES, kinds=(BuildingKind.PIG_FARM,), base=0.135)
-CHICKEN_FARMS = replace(CATTLE_RANCHES, kinds=(BuildingKind.CHICKEN_FARM,), base=0.2565)
+# Pig farms and chicken farms keep to the same land as cattle, but away from the heat; pigs are a
+# little rarer.
+PIG_FARMS = replace(
+    CATTLE_RANCHES,
+    kinds=(BuildingKind.PIG_FARM,),
+    land=replace(CATTLE_RANCHES.land, temperature={Temperature.HOT: 0.3}),
+    base=0.135,
+)
+CHICKEN_FARMS = replace(PIG_FARMS, kinds=(BuildingKind.CHICKEN_FARM,), base=0.2565)
 
 # Sheep graze dry steppe and hills, scattered like any farm, rarely in the heat or the cold.
 SHEEP_FARMS = Ladder(
