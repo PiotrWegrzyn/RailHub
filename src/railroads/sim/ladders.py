@@ -1036,7 +1036,7 @@ WORKS = (
     _works(BuildingKind.FURNITURE_MAKER, {}, base=0.99),
     _works(BuildingKind.WINERY, {}, base=0.4),
     _works(BuildingKind.BARREL_MAKER, {}, base=0.25, starving_years=250),
-    _works(BuildingKind.TOOL_WORKS, {IND: 2}, 0, base=60),
+    _works(BuildingKind.TOOL_WORKS, {IND: 2}, 0, base=1.62),
     _works(BuildingKind.CHEMICAL_WORKS, {IND: 3}, 0, 20_000, base=3.6),
     _works(BuildingKind.REFINERY, {}, 0, 10_000, base=3.15),
     _works(BuildingKind.CAR_FACTORY, {IND: 6}, 0, 40_000, base=36),
