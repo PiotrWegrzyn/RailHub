@@ -418,8 +418,8 @@ def test_farms_take_limestone_machinery_fertiliser_and_diesel_as_their_demand_ti
 @pytest.mark.parametrize(
     ("kind", "inputs", "made", "amount"),
     [
-        (BuildingKind.BRICKWORKS, {"CLAY": 70.0}, Good.BRICKS, 10.0),
-        (BuildingKind.BRICKWORKS, {"CLAY": 70.0, "COAL": 10.0}, Good.BRICKS, 20.0),
+        (BuildingKind.BRICKWORKS, {"CLAY": 43.0}, Good.BRICKS, 10.0),
+        (BuildingKind.BRICKWORKS, {"CLAY": 43.0, "COAL": 10.0}, Good.BRICKS, 20.0),
         (BuildingKind.TANNERY, {"CATTLE": 10.0}, Good.LEATHER, 20.0),
         (BuildingKind.SHOE_FACTORY, {"LEATHER": 6.0}, Good.SHOES, 5.0),
         (BuildingKind.GLASSWORKS, {"SAND": 10.0}, Good.GLASS, 20.0),
@@ -1083,7 +1083,7 @@ def test_machinery_lets_any_logging_camp_fell_twice_the_logs_once_its_era_comes(
     )
 
 
-@pytest.mark.parametrize(("chips", "paper"), [(0.0, 0.0), (5.0, 50.0), (20.0, 60.0)])
+@pytest.mark.parametrize(("chips", "paper"), [(0.0, 0.0), (9.5, 50.0), (20.0, 60.0)])
 def test_a_paper_mill_makes_paper_out_of_wood_chips(chips: float, paper: float) -> None:
     tile_map = make_map()
     economy = Economy(tile_map)
