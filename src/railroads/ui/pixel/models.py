@@ -7,7 +7,7 @@ track.
 
 import itertools
 import math
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
 
@@ -676,6 +676,13 @@ def halfway(light: npt.NDArray[np.float64], view: npt.NDArray[np.float64]):
     return way / np.linalg.norm(way)
 
 
+def along(point: Sequence[float], way: npt.NDArray[np.float64]) -> float:
+    """How far a point lies along `way`, summed one coordinate after another: `point @ way` goes
+    to BLAS, whose sum differs between processors and with where the arrays lie in memory."""
+    x, y, z = point
+    return float(x * way[0] + y * way[1] + z * way[2])
+
+
 def draw_model(
     model: Model,
     heading: float,
@@ -710,33 +717,33 @@ def draw_model(
 
     def to_screen(p: tuple[float, float, float]) -> tuple[float, float]:
         x, y, z = p
-        sx, sy = scale @ np.array([x, y])
-        return float(sx), float(sy - z * up)
+        (a, b), (c, d) = scale
+        return float(a * x + b * y), float(c * x + d * y - z * up)
 
     faces = [face for face in model.faces if face.drawn(fine)]
-    depths = [float(np.mean([np.array(world(c)) @ view for c in face.corners])) for face in faces]
+    depths = [float(np.mean([along(world(c), view) for c in face.corners])) for face in faces]
     for index, under in decals(faces) if fine else []:
         depths[index] = depths[under] + 1e-6
     shine_way = halfway(light, view)
     drawn = []
     for face, depth in zip(faces, depths, strict=True):
         normal = np.array(world(face.normal))
-        if normal @ view <= 1e-6:
+        if along(normal, view) <= 1e-6:
             continue
         points = [world(c) for c in face.corners]
-        lit = float(np.clip(normal @ light, 0, 1))
+        lit = float(np.clip(along(normal, light), 0, 1))
         if fine:
             low = float(np.mean([c[2] for c in face.corners]))
             (rgb,) = fine_shades(
                 np.array([face.color], dtype=np.float64),
                 np.array([lit]),
-                np.array([float(normal @ shine_way)]),
+                np.array([along(normal, shine_way)]),
                 np.array([low]),
             )
             color = (rgb[0], rgb[1], rgb[2])
         else:
             color = shade(face.color, SHADES[min(len(SHADES) - 1, int(lit * len(SHADES)))])
-        near = [float(np.array(p) @ view) for p in points]
+        near = [along(p, view) for p in points]
         drawn.append((depth, [to_screen(p) for p in points], color, near))
     drawn.sort(key=lambda item: item[0])
     xs = [x for _, pts, _, _ in drawn for x, _ in pts]
