@@ -886,6 +886,18 @@ def test_a_textile_mill_weaves_silk_first_and_clothes_in_the_rest_of_its_month(
     assert (made.get(Good.LUXURIES, 0.0), made[Good.CLOTHES]) == pytest.approx((luxuries, clothes))
 
 
+def test_a_textile_mill_using_all_its_month_on_both_recipes_makes_all_it_could() -> None:
+    tile_map = make_map()
+    economy = Economy(tile_map)
+    placed = counts(tile_map, ((8, 8), BuildingKind.TEXTILE_MILL, 1))
+
+    trade = economy.trade(placed, holding(100.0, COTTON=100.0, SILK=4.5))
+
+    mill = position(trade, economy, (8, 8))
+    gave = trade.gave[BuildingKind.TEXTILE_MILL][mill]
+    assert gave == pytest.approx(trade.could_make[BuildingKind.TEXTILE_MILL][mill])
+
+
 def test_a_house_fed_only_this_month_counts_as_a_third_satisfied_over_the_last_quarter() -> None:
     tile_map = make_map()
     economy = Economy(tile_map)
