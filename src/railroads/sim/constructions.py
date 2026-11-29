@@ -82,6 +82,10 @@ class BuildingKind(Keyed):
     CAR_DEALER = "car dealer"
     JEWELLER = "jeweller"
     MINT = "mint"
+    SCULPTOR = "sculptor"
+    CRYSTAL_GLASSWORKS = "crystal glassworks"
+    PIANO_FACTORY = "piano factory"
+    FASHION_HOUSE = "fashion house"
     OUTPOST = "military outpost"
     BASE = "military base"
     HEADQUARTERS = "headquarters"
@@ -410,6 +414,10 @@ BUILDING_RULES: dict[BuildingKind, BuildingRules] = {
             BuildingKind.CAR_DEALER,
             BuildingKind.JEWELLER,
             BuildingKind.MINT,
+            BuildingKind.SCULPTOR,
+            BuildingKind.CRYSTAL_GLASSWORKS,
+            BuildingKind.PIANO_FACTORY,
+            BuildingKind.FASHION_HOUSE,
             BuildingKind.OUTPOST,
             BuildingKind.BASE,
             BuildingKind.HEADQUARTERS,

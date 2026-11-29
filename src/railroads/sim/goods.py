@@ -698,6 +698,16 @@ RECIPES: Mapping[BuildingKind, Recipe] = MappingProxyType(
                 Good.LUXURIES, 3, {Need.GLASS: 2.4}, {Need.PRECIOUS: 0.05}
             ),
             BuildingKind.JEWELLER: Recipe(Good.LUXURIES, 10, {Need.PRECIOUS: 1.0}),
+            BuildingKind.SCULPTOR: Recipe(Good.LUXURIES, 1, {Need.LIMESTONE: 15.0}),
+            BuildingKind.CRYSTAL_GLASSWORKS: Recipe(
+                Good.LUXURIES, 2, {Need.GLASS: 2.5, Need.SAND: 1.25}
+            ),
+            BuildingKind.PIANO_FACTORY: Recipe(
+                Good.LUXURIES, 4, {Need.PLANKS: 0.57, Need.CASTINGS: 0.28, Need.FIBRE: 0.14}
+            ),
+            BuildingKind.FASHION_HOUSE: Recipe(
+                Good.LUXURIES, 4, {Need.CLOTHES: 0.15, Need.SHOES: 0.075}
+            ),
             BuildingKind.SADDLER: Recipe(Good.LUXURIES, 3, {Need.LEATHER: 4.0}),
             BuildingKind.GUN_FACTORY: Recipe(Good.GUNS, 60, {Need.STEEL: 0.54, Need.PLANKS: 0.27}),
             BuildingKind.TANK_FACTORY: Recipe(Good.TANKS, 12, {Need.STEEL: 6, Need.FUEL: 2}),
@@ -1175,6 +1185,9 @@ _PIPELINE: tuple[Need | BuildingKind, ...] = (
     BuildingKind.MIRROR_MAKER,
     BuildingKind.JEWELLER,
     BuildingKind.SADDLER,
+    BuildingKind.SCULPTOR,
+    BuildingKind.CRYSTAL_GLASSWORKS,
+    BuildingKind.PIANO_FACTORY,
     Need.LUXURIES,
     BuildingKind.PORCELAIN_WORKS,
     Need.PORCELAIN,
@@ -1188,6 +1201,7 @@ _PIPELINE: tuple[Need | BuildingKind, ...] = (
     Need.FURNITURE,
     BuildingKind.TEXTILE_MILL,
     Need.CLOTHES,
+    BuildingKind.FASHION_HOUSE,
     Need.COMMON,
     BuildingKind.BARREL_MAKER,
     Need.BARRELS,
