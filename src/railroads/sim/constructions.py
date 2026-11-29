@@ -86,6 +86,11 @@ class BuildingKind(Keyed):
     CRYSTAL_GLASSWORKS = "crystal glassworks"
     PIANO_FACTORY = "piano factory"
     FASHION_HOUSE = "fashion house"
+    TRAPPER = "trapper"
+    MINK_FARM = "mink farm"
+    COCOA_PLANTATION = "cocoa plantation"
+    PERFUMERY = "perfumery"
+    CHOCOLATE_FACTORY = "chocolate factory"
     OUTPOST = "military outpost"
     BASE = "military base"
     HEADQUARTERS = "headquarters"
@@ -308,6 +313,7 @@ BUILDING_RULES: dict[BuildingKind, BuildingRules] = {
     BuildingKind.MEGA_FACTORY: BuildingRules(relief=_OFF_MOUNTAINS, space=CELL_SPACE),
     BuildingKind.SKYSCRAPER: BuildingRules(relief=frozenset(Relief), space=3),
     BuildingKind.LOGGING_CAMP: BuildingRules(relief=_OFF_MOUNTAINS, space=3),
+    BuildingKind.TRAPPER: BuildingRules(relief=_OFF_MOUNTAINS, space=3),
     BuildingKind.SAWMILL: BuildingRules(relief=_OFF_MOUNTAINS, space=3),
     BuildingKind.GASWORKS: BuildingRules(relief=_OFF_MOUNTAINS, space=3),
     BuildingKind.TILE_WORKS: BuildingRules(relief=_OFF_MOUNTAINS, space=3),
@@ -357,6 +363,8 @@ BUILDING_RULES: dict[BuildingKind, BuildingRules] = {
             BuildingKind.CHICKEN_FARM,
             BuildingKind.FLAX_FIELD,
             BuildingKind.HOP_GARDEN,
+            BuildingKind.MINK_FARM,
+            BuildingKind.COCOA_PLANTATION,
         )
     },
     BuildingKind.FOOD_PLANT: BuildingRules(relief=_OFF_MOUNTAINS, space=3),
@@ -418,6 +426,8 @@ BUILDING_RULES: dict[BuildingKind, BuildingRules] = {
             BuildingKind.CRYSTAL_GLASSWORKS,
             BuildingKind.PIANO_FACTORY,
             BuildingKind.FASHION_HOUSE,
+            BuildingKind.PERFUMERY,
+            BuildingKind.CHOCOLATE_FACTORY,
             BuildingKind.OUTPOST,
             BuildingKind.BASE,
             BuildingKind.HEADQUARTERS,

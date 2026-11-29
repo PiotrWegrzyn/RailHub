@@ -194,7 +194,7 @@ def test_cells_described_by_turns_are_each_worked_out_once(
     assert worked == [(5, 5), (5, 4)]
 
 
-def test_a_bakery_must_get_wheat_and_shows_refined_sugar_as_a_bonus() -> None:
+def test_a_bakery_must_get_wheat_and_shows_refined_sugar_and_cocoa_as_bonuses() -> None:
     constructions = Constructions(make_map())
     constructions.build(Building((5, 5), BuildingKind.BAKERY))
     growth = Growth(constructions, GrowthRule(trades=True, ladders=()))
@@ -202,7 +202,7 @@ def test_a_bakery_must_get_wheat_and_shows_refined_sugar_as_a_bonus() -> None:
     (bakery,) = describe(growth, (5, 5)).buildings
 
     assert [flow.good for flow in bakery.got] == [Need.WHEAT]
-    assert [flow.good for flow in bakery.bonus_got] == [Need.REFINED_SUGAR]
+    assert {flow.good for flow in bakery.bonus_got} == {Need.REFINED_SUGAR, Need.COCOA}
 
 
 def test_details_say_the_company_flies_its_flag_over_a_building_the_player_owns() -> None:

@@ -134,6 +134,11 @@ _POINTS: dict[BuildingKind, tuple[Points, int]] = {
     BuildingKind.JEWELLER: (Points.CORPORATE, 1),
     BuildingKind.MINT: (Points.CORPORATE, 1),
     BuildingKind.SCULPTOR: (Points.CORPORATE, 1),
+    BuildingKind.TRAPPER: (Points.FOOD, 1),
+    BuildingKind.MINK_FARM: (Points.FOOD, 1),
+    BuildingKind.COCOA_PLANTATION: (Points.FOOD, 1),
+    BuildingKind.PERFUMERY: (Points.CORPORATE, 1),
+    BuildingKind.CHOCOLATE_FACTORY: (Points.INDUSTRY, 1),
     BuildingKind.CRYSTAL_GLASSWORKS: (Points.INDUSTRY, 1),
     BuildingKind.PIANO_FACTORY: (Points.INDUSTRY, 2),
     BuildingKind.FASHION_HOUSE: (Points.CORPORATE, 2),
@@ -344,6 +349,35 @@ BANANA_PLANTATIONS = Ladder(
         open_field=OPEN_FIELD,
     ),
     base=11.34,
+)
+
+# Cocoa grows in the jungle's shade, as bananas do, a little rarer.
+COCOA_PLANTATIONS = replace(BANANA_PLANTATIONS, kinds=(BuildingKind.COCOA_PLANTATION,), base=6)
+
+# Trappers hunt furs in cold forests far from towns; mink farms, from 1900, breed them on cold
+# and mild grassland.
+TRAPPERS = Ladder(
+    kinds=(BuildingKind.TRAPPER,),
+    land=Land(
+        vegetation={Vegetation.BARREN: 0.0, Vegetation.GRASS: 0.0},
+        relief={Relief.MOUNTAINS: 0.0},
+        temperature={Temperature.NORMAL: 0.3, Temperature.HOT: 0.0},
+    ),
+    base=2,
+    most_per_cell=1,
+    most_nearby=2,
+)
+MINK_FARMS = Ladder(
+    kinds=(BuildingKind.MINK_FARM,),
+    land=Land(
+        vegetation={Vegetation.BARREN: 0.0, Vegetation.FOREST: 0.2},
+        relief={Relief.MOUNTAINS: 0.0},
+        temperature={Temperature.HOT: 0.0},
+        open_field=OPEN_FIELD,
+    ),
+    base=1,
+    from_year=1900,
+    crowded_at=FARMS_CROWDED_OUT,
 )
 
 # Oranges want hot, green land: not the desert, not the jungle, as much on the flat as on hills.
@@ -726,6 +760,8 @@ TOWN_CRAFTS = (
     _town_craft(BuildingKind.COLA_BOTTLER, 0.9, starving_years=50),
     _town_craft(BuildingKind.CARPET_WEAVER, 1.8, 1700, LUXURY_TOWN, 250),
     _town_craft(BuildingKind.SCULPTOR, 6, 0, FOOD_TOWN, 250),
+    _town_craft(BuildingKind.PERFUMERY, 1.8, 1700, LUXURY_TOWN, 250),
+    _town_craft(BuildingKind.CHOCOLATE_FACTORY, 4, 1830, FOOD_TOWN, 250),
     _town_craft(BuildingKind.CRYSTAL_GLASSWORKS, 1.8, 1700, LUXURY_TOWN, 250),
     _town_craft(BuildingKind.CLOCK_MAKER, 9, 1880, LUXURY_TOWN, 50),
     _town_craft(BuildingKind.MIRROR_MAKER, 9, 1700, LUXURY_TOWN, 50),
@@ -1099,6 +1135,9 @@ LADDERS = (
     DATE_PALMS,
     BANANA_PLANTATIONS,
     ORANGE_FARMS,
+    COCOA_PLANTATIONS,
+    TRAPPERS,
+    MINK_FARMS,
     VINEYARDS,
     SUGAR_FIELDS,
     MINES,
