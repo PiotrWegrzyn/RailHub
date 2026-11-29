@@ -49,8 +49,7 @@ WALLS: list[RGB] = [
 ]
 
 # Each tier of homes has roofs of its own colour, so a glance tells them apart: houses grey slate,
-# a few green, tenements a muted blue, blocks of flats a muted plum, and skyscrapers picked out in
-# gold.
+# a few green, tenements navy, blocks of flats a muted plum, and skyscrapers picked out in gold.
 ROOFS: list[RGB] = [
     (96, 104, 116),
     (78, 84, 94),
@@ -88,18 +87,18 @@ TENEMENT_WALLS: list[RGB] = [
 ]
 
 TENEMENT_ROOFS: list[RGB] = [
-    (82, 100, 132),
-    (92, 102, 124),
-    (76, 106, 132),
-    (98, 108, 134),
-    (94, 104, 130),
-    (90, 90, 140),
-    (80, 86, 100),
-    (62, 82, 120),
-    (84, 98, 128),
-    (72, 92, 124),
-    (88, 104, 136),
-    (84, 92, 110),
+    (38, 56, 104),
+    (44, 62, 114),
+    (34, 50, 96),
+    (48, 66, 120),
+    (40, 58, 108),
+    (48, 50, 112),
+    (36, 52, 98),
+    (42, 60, 112),
+    (46, 64, 116),
+    (38, 54, 100),
+    (50, 68, 122),
+    (40, 56, 102),
 ]
 
 FLAT_WALLS: list[RGB] = [(234, 230, 218), (150, 74, 56), (190, 186, 174)]
