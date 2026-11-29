@@ -23,9 +23,10 @@ goes up in it or a random cell next to it, and one that finds no room there spil
 (railroads.sim.room).
 
 On town turns, a neighbourhood with SKYSCRAPER_FLATS blocks of flats puts up a skyscraper, as
-houses merge into tenements: a business centre that pulls down the flats and gives corporate
-points, and SKYSCRAPER_REBUILT blocks of flats go up again around it, each spilling into the
-nearest cell with room for it (railroads.sim.room).
+houses merge into tenements: a business centre that houses people too (railroads.sim.ladders
+.ALSO_GIVES). A home that merges, a skyscraper with it, gathers as many people as it houses from
+the homes within GATHER_STEPS, the smallest first and the nearest first, so the homes of the
+kind it grew from go only if smaller ones run short; skyscrapers are never pulled down for it.
 
 Every TRADE_EVERY_MONTHS the stations hand out their goods and buildings sell to each other
 (railroads.sim.economy, settled with the railway by railroads.sim.station_trade), which leaves each
@@ -104,6 +105,7 @@ from railroads.sim.ladders import (
     PASSENGERS_PER_POINT,
     TOWNS,
     GrowthRule,
+    gives,
     ladder_of,
 )
 from railroads.sim.ledger import Ledger
@@ -138,7 +140,8 @@ if TYPE_CHECKING:
 
 MONTHS_BEFORE_PLAY = (START_YEAR - HISTORY_START) * MONTHS_PER_YEAR
 SKYSCRAPER_FLATS = 6
-SKYSCRAPER_REBUILT = 3
+# How far a merging home gathers its people from.
+GATHER_STEPS = 2
 # Above this chance, a ladder draws for every cell instead of thinning.
 THINNING_UP_TO = 0.05
 SKYSCRAPER_STARS = 4
@@ -584,15 +587,15 @@ class Growth:
             share = trade.share((kind,), empty=0.0)
             if assumed is not None:
                 share = np.where(np.isnan(assumed), share, assumed)
-            points, value = self.rule.points[kind]
             count = self._counts[kind].ravel()[trade.cells].astype(np.float64)
-            given = np.maximum(share, 0.0) * value * count
-            if points in BUILT_UP:
-                given = given * built_up
-            served[points] += given
             channel = self._kind_channel.get(kind)
-            if channel is not None:
-                served[channel] += given
+            for at, (points, value) in enumerate(gives(kind, self.rule.points)):
+                given = np.maximum(share, 0.0) * value * count
+                if points in BUILT_UP:
+                    given = given * built_up
+                served[points] += given
+                if channel is not None and at == 0:
+                    served[channel] += given
         served[Points.POPULATION] *= 1.0 + LIVELY_GROWTH * self._near_best(trade, VENUES)
         emptied = np.setdiff1d(self._traded, trade.cells, assume_unique=True)
         self._traded = trade.cells
@@ -803,17 +806,19 @@ class Growth:
         """Each cell's points of one kind, or the points the buildings of one ladder give."""
         total = np.zeros(self._grid.shape, dtype=np.int64)
         for kind, count in self._counts.items():
-            given, value = self.rule.points[kind]
-            if given == points or self._kind_channel.get(kind) == points:
-                total += value * count
+            for at, (given, value) in enumerate(gives(kind, self.rule.points)):
+                if given == points or (at == 0 and self._kind_channel.get(kind) == points):
+                    total += value * count
         return total
 
     def sending(self) -> FloatArray:
         """The passengers each cell's buildings send a month."""
         total = np.zeros(self._grid.shape, dtype=np.float64)
         for kind, count in self._counts.items():
-            given, value = self.rule.points[kind]
-            per = PASSENGERS_PER_POINT.get(given, 0) * value
+            per = sum(
+                PASSENGERS_PER_POINT.get(given, 0) * value
+                for given, value in gives(kind, self.rule.points)
+            )
             if per:
                 total += per * count
         return total
@@ -822,7 +827,8 @@ class Growth:
         """The population points of the whole map."""
         return sum(
             value * int(self._counts[kind].sum())
-            for kind, (given, value) in self.rule.points.items()
+            for kind in self.rule.points
+            for given, value in gives(kind, self.rule.points)
             if given == Points.POPULATION
         )
 
@@ -1036,7 +1042,7 @@ class Growth:
 
     def _turn(self, cell: Cell, ladder: Ladder, rng: np.random.Generator) -> set[Cell]:
         neighbourhood = [cell, *self._grid.neighbours(*cell)]
-        if ladder.skyscrapers and (built := self._skyscraper(cell, neighbourhood, ladder, rng)):
+        if ladder.skyscrapers and (built := self._skyscraper(cell, neighbourhood, ladder)):
             return built
         for small, big in reversed(list(pairwise(ladder.kinds))):
             merge = ladder.merges.get(small)
@@ -1044,7 +1050,10 @@ class Growth:
                 continue
             if ladder.one_per_cell and self._held_after(ladder, cell, small, merge.pulled_down):
                 continue
-            merged = self._replace(cell, neighbourhood, [(small, merge.pulled_down)], big)
+            if self._houses_people(big):
+                merged = self._gather_into(cell, ladder.kinds[: ladder.kinds.index(big)], big)
+            else:
+                merged = self._replace(cell, neighbourhood, [(small, merge.pulled_down)], big)
             if merged is not None:
                 return merged
         if ladder.joins is not None:
@@ -1297,17 +1306,42 @@ class Growth:
         return sum(int(count[near]) for near in neighbourhood)
 
     def _skyscraper(
-        self, cell: Cell, neighbourhood: list[Cell], ladder: Ladder, rng: np.random.Generator
+        self, cell: Cell, neighbourhood: list[Cell], ladder: Ladder
     ) -> set[Cell] | None:
         if self._around(BuildingKind.FLATS, neighbourhood) < SKYSCRAPER_FLATS:
             return None
-        takes = [(BuildingKind.FLATS, SKYSCRAPER_FLATS)]
-        built = self._replace(cell, neighbourhood, takes, BuildingKind.SKYSCRAPER)
-        if built is None:
+        return self._gather_into(cell, ladder.kinds, BuildingKind.SKYSCRAPER)
+
+    def _houses_people(self, kind: BuildingKind) -> bool:
+        return any(points == Points.POPULATION for points, _ in gives(kind, self.rule.points))
+
+    def _people_in(self, kind: BuildingKind) -> int:
+        return sum(
+            value for points, value in gives(kind, self.rule.points) if points == Points.POPULATION
+        )
+
+    def _gather_into(
+        self, cell: Cell, homes: tuple[BuildingKind, ...], new_kind: BuildingKind
+    ) -> set[Cell] | None:
+        """Puts up a home of the new kind in the cell, pulling down as many people as it houses
+        from these homes within GATHER_STEPS: the first of them first, each from the nearest cells
+        first; None, and nothing pulled down, if too few live there or it would not fit."""
+        wanted = self._people_in(new_kind)
+        reached = sorted(self._grid.within(cell, GATHER_STEPS).items(), key=lambda item: item[1])
+        plan: list[tuple[Cell, BuildingKind, int]] = []
+        for kind in homes:
+            each = self._people_in(kind)
+            count = self._counts[kind]
+            for near, _ in reached:
+                if wanted <= 0:
+                    break
+                take = min(int(count[near]), -(-wanted // each))
+                if take:
+                    plan.append((near, kind, take))
+                    wanted -= take * each
+        if wanted > 0:
             return None
-        for _ in range(SKYSCRAPER_REBUILT):
-            built |= self.room.spill(cell, ladder, rng, kind=BuildingKind.FLATS)
-        return built
+        return self._put_in(cell, plan, new_kind)
 
     def _replace(
         self,
@@ -1337,6 +1371,16 @@ class Growth:
                 wanted -= take
                 if not wanted:
                     break
+        return self._put_in(cell, plan, new_kind)
+
+    def _put_in(
+        self, cell: Cell, plan: list[tuple[Cell, BuildingKind, int]], new_kind: BuildingKind
+    ) -> set[Cell] | None:
+        """Pulls down what the plan says, so many of a kind in a cell, and puts up a building of
+        the new kind in the cell; None, and nothing pulled down, if it would not fit."""
+        new = Building(cell, new_kind)
+        if self.constructions.site_problem(new) is not None:
+            return None
         if new_kind in GREW_FROM or new_kind in PORT_KINDS:
             freed = sum(building.space for building in self.constructions.buildings_at(cell))
         else:
@@ -1393,18 +1437,24 @@ class Growth:
         starving = self._starving
         if starving is not None and kind in starving and not self._counts[kind][cell]:
             starving[kind][:, cell[0] * self._grid.cols + cell[1]] = 0
-        points, value = self.rule.points[kind]
-        sends = PASSENGERS_PER_POINT.get(points, 0) * value * how_many
+        given = gives(kind, self.rule.points)
+        _, value = given[0]
+        sends = sum(PASSENGERS_PER_POINT.get(kind_of, 0) * each for kind_of, each in given)
+        sends *= how_many
         if sends:
             self.towns.add(cell, float(sends))
         here = cell[0] * self._grid.cols + cell[1]
         around = self._near[:, here]
         flat = np.concatenate(([here], around[around < self._near.shape[1]]))
-        self._nearby_all[self._points_row[points], flat] += how_many * value
+        for kind_of, each in given:
+            self._nearby_all[self._points_row[kind_of], flat] += how_many * each
         channel = self._kind_channel.get(kind)
         if channel is not None:
             self._nearby_all[self._points_row[channel], flat] += how_many * value
-        for changed in (points,) if channel is None else (points, channel):
+        touched_by = [kind_of for kind_of, _ in given]
+        if channel is not None:
+            touched_by.append(channel)
+        for changed in touched_by:
             touched = self._touched[changed]
             if not touched.places:
                 continue

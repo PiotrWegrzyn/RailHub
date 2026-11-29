@@ -76,7 +76,7 @@ PASSENGERS_PER_POINT: Mapping[Points, float] = MappingProxyType(
 _POINTS: dict[BuildingKind, tuple[Points, int]] = {
     BuildingKind.HOUSE: (Points.POPULATION, 1),
     BuildingKind.TENEMENT: (Points.POPULATION, 6),
-    BuildingKind.FLATS: (Points.POPULATION, 18),
+    BuildingKind.FLATS: (Points.POPULATION, 16),
     BuildingKind.FARM: (Points.FOOD, 1),
     BuildingKind.ORCHARD: (Points.FOOD, 1),
     BuildingKind.DATE_PALMS: (Points.FOOD, 1),
@@ -215,6 +215,23 @@ POINTS: Mapping[BuildingKind, tuple[Points, int]] = MappingProxyType(
         },
     }
 )
+
+# Points a building gives besides its own kind of them (POINTS): a block of flats has a shop on
+# its ground floor, and a skyscraper is a business centre that also houses people and holds some
+# light industry.
+ALSO_GIVES: Mapping[BuildingKind, Mapping[Points, int]] = MappingProxyType(
+    {
+        BuildingKind.FLATS: MappingProxyType({Points.CORPORATE: 2}),
+        BuildingKind.SKYSCRAPER: MappingProxyType({Points.POPULATION: 25, Points.INDUSTRY: 3}),
+    }
+)
+
+
+def gives(
+    kind: BuildingKind, points: Mapping[BuildingKind, tuple[Points, int]] = POINTS
+) -> list[tuple[Points, int]]:
+    """Every kind of points a building gives, its own kind first, and how many of each."""
+    return [points[kind], *ALSO_GIVES.get(kind, {}).items()]
 
 
 def _merges(ladder: Ladder) -> Ladder:

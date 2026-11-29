@@ -396,18 +396,19 @@ other jobs live beside it:
 - `railroads.sim.station_trade`: settling goods with the stations and rewarding growth near them.
 - `railroads.sim.forests`: the forest changes.
 
-Every building gives points of one kind (`railroads.sim.points`), and each cell adds up the points
-of every kind in its neighbourhood (the cell and the six around it):
+Every building gives points of one kind (`railroads.sim.points`), a few some of other kinds as well
+(`railroads.sim.ladders.ALSO_GIVES`), and each cell adds up the points of every kind in its
+neighbourhood (the cell and the six around it):
 
 | Points | Buildings |
 |---|---|
-| Population | house 1, tenement (kamienica) 6, block of flats 18 |
+| Population | house 1, tenement (kamienica) 6, block of flats 16, skyscraper 25 |
 | Food | farm, orchard, date palms, banana plantation, orange farm, sugar field, potato farm, rice paddy, soy field, tea plantation, cattle ranch, flax field, hop garden, beekeeper, incense grove 1 |
 | Ore | mine, clay pit, limestone quarry, sand pit 1 |
 | Timber | logging camp 1 |
 | Trade | port 1, big port 2, mega port 4 |
-| Industry | factory 1, big factory 3, mega factory 9, cannery 2, steel mill 3, shipyard 3, machine works, plastics works, appliance factory 3, coal power plant 5, diesel and gas power plants 4, other works 2 |
-| Corporate | tavern 1, sushi hut 1, club 3, department store 3, hotel 5, skyscraper 10 |
+| Industry | skyscraper 3, factory 1, big factory 3, mega factory 9, cannery 2, steel mill 3, shipyard 3, machine works, plastics works, appliance factory 3, coal power plant 5, diesel and gas power plants 4, other works 2 |
+| Corporate | tavern 1, sushi hut 1, block of flats 2, club 3, department store 3, hotel 5, skyscraper 10 |
 | Worship | church 5, basilica 20, cathedral 50, St. Peter's Basilica 2137 |
 
 Each kind of building grows on its own ladder. Every month each cell may take a turn on each
@@ -539,14 +540,16 @@ camps keep to three per neighbourhood, mines to eight, and ports to one a cell. 
 in a neighbourhood join into a port in a cell without one, checked every new year. Factories, mills and mines open mostly by
 chance, with only a weak pull towards their own kind, so they spread out across the land while
 houses gather into towns. On its turn a ladder builds its
-first kind, unless it can merge: 16 houses nearby let six of them make way for a tenement and
-five tenements let three make way for a block of flats; three factories nearby make a big factory
+first kind, unless it can merge: 6 houses nearby make a tenement and five tenements a block of
+flats. A home that merges gathers as many people as it houses from the homes up to 2 hexes away,
+the smallest first and the nearest first: a block of flats takes 16 houses before it takes a
+tenement, so the kind it grew from stays standing while smaller homes are left; three factories nearby make a big factory
 and three big factories a mega factory; two ports nearby make a big port and two big ports a mega
 port. On a town turn, a neighbourhood with six blocks of flats puts up a skyscraper instead, as
-houses merge into tenements: a business centre worth 10 corporate points that takes half its hex,
-so it sends and wants 120 passengers and 60 pieces of mail a month. It pulls down the six blocks
-of flats, and three of them go up again around it, each in the nearest cell with room for it, up
-to 3 hexes away, as any building that finds no room does.
+houses merge into tenements: a business centre that takes half its hex, worth 10 corporate points,
+25 population points and 3 industry points. It gathers its 25 people the same way, from houses
+first, then tenements and only then blocks of flats, so the flats around it stay; skyscrapers are
+never pulled down for it.
 
 A building that finds no room in its cell spills over: it goes up in the nearest cell, at most 3
 cells away, with room for it, land its ladder grows on and nothing the ladder's own caps forbid
