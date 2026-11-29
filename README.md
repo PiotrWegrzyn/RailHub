@@ -617,27 +617,27 @@ window (H) lists the same.
 | Sugar field | 2 sugar |  |  |
 | Bakery | 70 bread | 23.33 wheat | 1.4 refined sugar (from 1800) |
 | Fishery | 5 fish |  | 1.2 fuel (from era 2) |
-| Sheep farm | 12 wool, 6 sheep |  | 60 feed (from farming demand 2), 3 machinery (from machines and tools demand 10) |
-| Cotton field | 50 cotton |  |  |
+| Sheep farm | 2.1 wool, 1 sheep |  | 11 feed (from farming demand 2), 0.5 machinery (from machines and tools demand 10) |
+| Cotton field | 25 cotton |  |  |
 | Vineyard | 5 grapes |  |  |
-| Coffee plantation (1700) | 40 coffee |  |  |
-| Rubber plantation (era 4) | 40 rubber |  |  |
-| Beekeeper | 1.2 honey, 6 wax |  |  |
-| Incense grove | 20 incense |  |  |
+| Coffee plantation (1700) | 20 coffee |  |  |
+| Rubber plantation (era 4) | 20 rubber |  |  |
+| Beekeeper | 0.6 honey, 3 wax |  |  |
+| Incense grove | 10 incense |  |  |
 | Potato farm (1600) | 6 potatoes |  | 1.2 fuel (from oil and fuel demand 11) |
-| Rice paddy | 10 rice |  | 1.2 fuel (from oil and fuel demand 11) |
+| Rice paddy | 13 rice |  | 1.2 fuel (from oil and fuel demand 11) |
 | Soy field | 6 soybeans |  | 1.2 fuel (from oil and fuel demand 11) |
-| Maize field | 10 maize |  | 1.2 fuel (from oil and fuel demand 11) |
+| Maize field | 13 maize |  | 1.2 fuel (from oil and fuel demand 11) |
 | Tea plantation | 12 tea |  |  |
 | Tofu maker | 40 tofu | 16 soybeans |  |
 | Miso maker | 40 miso | 7.2 soybeans, 4.4 rice, 2.92 salt |  |
 | Fish drying shed | 40 dried fish | 16 fish, 4 salt |  |
-| Cattle ranch | 2 cattle, 12 milk |  | 70 feed (from farming demand 2) |
-| Pig farm | 8 pigs |  | 40 feed (from farming demand 2), 20 potatoes (from 1600) |
+| Cattle ranch | 1.8 cattle, 11 milk |  | 64 feed (from farming demand 2) |
+| Pig farm | 4 pigs |  | 20 feed (from farming demand 2), 10 potatoes (from 1600) |
 | Chicken farm | 4 chickens, 6 eggs |  | 20 feed (from farming demand 2) |
 | Sausage maker (1850) | 150 sausages | 60 meat, 30 salt |  |
-| Flax field | 40 flax |  |  |
-| Hop garden | 8 hops |  |  |
+| Flax field | 20 flax |  |  |
+| Hop garden | 11 hops |  |  |
 | Big sausage maker (1850) | 562.5 sausages | 225 meat, 112.5 salt |  |
 | Mega sausage maker (1850) | 2,109 sausages | 843.8 meat, 421.9 salt |  |
 | Big bakery | 262.5 bread | 87.5 wheat | 5.25 refined sugar (from 1800) |
@@ -648,16 +648,16 @@ window (H) lists the same.
 | Mega miso maker | 562.5 miso | 101.2 soybeans, 61.88 rice, 41.06 salt |  |
 | Big fish drying shed | 150 dried fish | 60 fish, 15 salt |  |
 | Mega fish drying shed | 562.5 dried fish | 225 fish, 56.25 salt |  |
-| Mine (1700) | 30 coal |  | 6 planks (from wood demand 2), 1.5 machinery (from machines and tools demand 8), 3 fuel (from oil and fuel demand 11) |
-| Iron mine (era 2) | 30 iron ore |  | 1.5 machinery (from machines and tools demand 8), 3 fuel (from oil and fuel demand 11) |
-| Copper mine (era 4) | 25 copper |  | 3 fuel (from oil and fuel demand 11) |
-| Gold mine | 12 gold |  | 1.2 fuel (from oil and fuel demand 11) |
+| Mine (1700) | 10 coal |  | 6 planks (from wood demand 2), 1.5 machinery (from machines and tools demand 8), 3 fuel (from oil and fuel demand 11) |
+| Iron mine (era 2) | 15 iron ore |  | 1.5 machinery (from machines and tools demand 8), 3 fuel (from oil and fuel demand 11) |
+| Copper mine (era 4) | 19 copper |  | 3 fuel (from oil and fuel demand 11) |
+| Gold mine | 6 gold |  | 1.2 fuel (from oil and fuel demand 11) |
 | Diamond mine | 6 diamonds |  | 1.2 fuel (from oil and fuel demand 11) |
-| Oil well (era 2) | 100 oil, 30 gas |  |  |
-| Salt works | 40 salt |  | 3 fuel (from oil and fuel demand 11) |
-| Clay pit | 90 clay |  | 3 fuel (from oil and fuel demand 11) |
-| Limestone quarry | 40 limestone |  | 3 fuel (from oil and fuel demand 11) |
-| Sand pit | 40 sand |  | 3 fuel (from oil and fuel demand 11) |
+| Oil well (era 2) | 50 oil, 15 gas |  |  |
+| Salt works | 36 salt |  | 3 fuel (from oil and fuel demand 11) |
+| Clay pit | 45 clay |  | 3 fuel (from oil and fuel demand 11) |
+| Limestone quarry | 20 limestone |  | 3 fuel (from oil and fuel demand 11) |
+| Sand pit | 20 sand |  | 3 fuel (from oil and fuel demand 11) |
 | Logging camp | 12 logs |  | 3 machinery (from era 3), 2 fuel (from oil and fuel demand 11) |
 | Port |  |  | 6 fuel (from era 2) |
 | Big port |  |  | 12 fuel (from era 2) |
@@ -847,10 +847,10 @@ newspapers are never drawn.
 <!-- table: ports -->
 | Tier | Worth a month | Goods, units a month |
 |---|---|---|
-| Common | $600 | wheat 150, logs 60, potatoes 50, rice 150, chickens 60, milk 60, apples 37.5, bananas 37.5, dates 37.5, oranges 37.5, sugar 30, fish 37.5, sand 50, soybeans 50, maize 150, tofu 50, bricks 3.636, meat 62.5, dairy products 50, planks 40, wood chips 40, coal 40, gas 40, clay 40, limestone 40, miso 31.91, cement 2.4, steel 4.615 |
-| Rare | $2,400 | refined sugar 60, sausages 109.1, fertiliser 96, barrels 76.92, salt 96, iron ore 80, cans 80, wool 80, grapes 120, fuel 80, soy sauce 106.2, hops 133.3, glass 80, paper 80, juice 64, oil 60, cotton 60, flax 60, chemicals 48, leather 60, stove tiles 52.75, copper 53.33, wax 48, castings 38.4, incense 4.8, steel 18.46 |
-| Epic | $4,800 | rubber 80, tea 80, plastics 80, coffee 60, furniture 38.4, beer 666.7, porcelain 60, clothes 43.64, sake 200, shoes 25.53, electronics 24, goods 24, vodka 26.67, tools 20.17, wine 7.5, guns 24, machinery 13.64, appliances 9.6, luxury goods 9.6, steel 36.92 |
-| Legendary | $10,000 | gold 7.692, diamonds 3.333, cars 1.562, tanks 0.7692, planes 0.5263 |
+| Common | $600 | wheat 150, logs 60, potatoes 50, rice 150, chickens 60, milk 60, apples 37.5, bananas 37.5, dates 37.5, oranges 37.5, sugar 30, fish 37.5, sand 71.43, soybeans 50, maize 150, tofu 50, bricks 7.874, meat 62.5, dairy products 50, planks 40, wood chips 40, coal 40, gas 40, clay 107.1, limestone 71.43, miso 31.91, cement 2.575, steel 5.042 |
+| Rare | $2,400 | refined sugar 60, sausages 109.1, fertiliser 96, barrels 76.92, salt 96, iron ore 123.7, cans 80, wool 80, grapes 120, fuel 80, soy sauce 106.2, hops 133.3, glass 80, paper 80, juice 64, oil 90.91, cotton 77.42, flax 68.97, chemicals 48, leather 60, stove tiles 52.75, copper 53.33, wax 53.1, castings 38.4, incense 31.09, steel 20.17 |
+| Epic | $4,800 | rubber 111.6, tea 80, plastics 80, coffee 142, furniture 38.4, beer 666.7, porcelain 131.1, clothes 43.64, sake 200, shoes 25.53, electronics 24, goods 24, vodka 26.67, tools 21.62, wine 7.5, guns 25.67, machinery 13.64, appliances 9.6, luxury goods 9.6, steel 40.34 |
+| Legendary | $10,000 | gold 38.46, diamonds 3.333, cars 1.667, tanks 0.7937, planes 0.5263 |
 <!-- end table -->
 
 A port the player controls can ship goods to another port they control: an ordinary port one
@@ -1387,11 +1387,11 @@ what buildings' shares cost show the marked-up prices.
 <!-- table: freight -->
 | Freight a unit | Goods |
 |---|---|
-| $10 or less | bread 2, maize 4, rice 4, wheat 4, beer 7.2, meat 9.6, chickens 10, logs 10, milk 10 |
-| $11-20 | dairy products 12, eggs 12, newspapers 12, potatoes 12, sand 12, soybeans 12, tofu 12, clay 15, coal 15, gas 15, limestone 15, planks 15, pots 15, wood chips 15, apples 16, bananas 16, dates 16, fish 16, oranges 16, hops 18, miso 18.8, dried fish 20, grapes 20, honey 20, sugar 20 |
-| $21-40 | pigs 22, sausages 22, soy sauce 22.6, sake 24, fertiliser 25, salt 25, sheep 25, cans 30, cattle 30, fuel 30, glass 30, iron ore 30, paper 30, wool 30, barrels 31.2, juice 37.5, cola 40, cotton 40, flax 40, leather 40, oil 40, refined sugar 40 |
-| $41-200 | copper 45, stove tiles 45.5, chemicals 50, wax 50, plastics 60, rubber 60, tea 60, castings 62.5, coffee 80, porcelain 80, clothes 110, furniture 125, steel 130, bricks 165, vodka 180, shoes 188, electronics 200, goods 200, guns 200 |
-| over $200 | tools 238, cement 250, machinery 352, appliances 500, incense 500, luxury goods 500, wine 640, gold 1,300, diamonds 3,000, cars 6,400, tanks 1.3e+04, planes 1.9e+04 |
+| $10 or less | bread 2, maize 4, rice 4, wheat 4, clay 5.6, beer 7.2, limestone 8.4, sand 8.4, meat 9.6, chickens 10, logs 10, milk 10 |
+| $11-20 | dairy products 12, eggs 12, newspapers 12, potatoes 12, soybeans 12, tofu 12, pots 13.2, coal 15, gas 15, planks 15, wood chips 15, apples 16, bananas 16, dates 16, fish 16, oranges 16, hops 18, miso 18.8, iron ore 19.4, dried fish 20, grapes 20, honey 20, sugar 20 |
+| $21-40 | pigs 22, sausages 22, soy sauce 22.6, sake 24, fertiliser 25, salt 25, sheep 25, oil 26.4, cans 30, cattle 30, fuel 30, glass 30, paper 30, wool 30, cotton 31, barrels 31.2, coffee 33.8, flax 34.8, porcelain 36.6, juice 37.5, cola 40, leather 40, refined sugar 40 |
+| $41-200 | rubber 43, copper 45, wax 45.2, stove tiles 45.5, chemicals 50, plastics 60, tea 60, castings 62.5, bricks 76.2, incense 77.2, clothes 110, steel 119, furniture 125, vodka 180, guns 187, shoes 188, electronics 200, goods 200 |
+| over $200 | tools 222, cement 233, gold 260, machinery 352, appliances 500, luxury goods 500, wine 640, diamonds 3,000, cars 6,000, tanks 1.26e+04, planes 1.9e+04 |
 <!-- end table -->
 
 Passengers pay $15 and mail $40, as they get off the train. A good is worth nothing where no

@@ -61,7 +61,7 @@ def test_the_help_gives_the_market_price_and_freight_of_every_good() -> None:
     prices = {row.good: (row.price, row.freight) for row in good_help()}
 
     assert set(prices) == set(Good)
-    assert prices[Good.INCENSE] == (pytest.approx(2500), pytest.approx(500))
+    assert prices[Good.INCENSE] == (pytest.approx(386), pytest.approx(77.2))
 
 
 def test_the_help_says_who_makes_and_wants_a_good() -> None:

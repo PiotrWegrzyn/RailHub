@@ -480,7 +480,7 @@ def test_a_brewery_makes_no_beer_from_barrels_without_hops() -> None:
 
 
 @pytest.mark.parametrize("feed", ["WHEAT", "MAIZE"])
-@pytest.mark.parametrize(("amount", "times"), [(0.0, 1.0), (35.0, 1.5), (70.0, 2.0)])
+@pytest.mark.parametrize(("amount", "times"), [(0.0, 1.0), (32.0, 1.5), (64.0, 2.0)])
 def test_wheat_or_maize_lets_a_cattle_ranch_raise_up_to_twice_the_cattle(
     feed: str, amount: float, times: float
 ) -> None:
@@ -554,7 +554,7 @@ def test_a_food_processor_makes_at_most_its_month_of_food_from_its_main_input(
 
 @pytest.mark.parametrize(
     ("kind", "need", "wheat"),
-    [(BuildingKind.CATTLE_RANCH, Need.FEED, 70), (BuildingKind.SHEEP_FARM, Need.FEED, 60)],
+    [(BuildingKind.CATTLE_RANCH, Need.FEED, 64), (BuildingKind.SHEEP_FARM, Need.FEED, 11)],
 )
 def test_herds_eat_a_lot_of_wheat(kind: BuildingKind, need: Need, wheat: int) -> None:
     tile_map = make_map()
@@ -577,7 +577,7 @@ def test_pig_farms_eat_maize_as_feed() -> None:
 
     eaten, needed = trade.goods_got[(BuildingKind.PIG_FARM, Need.FEED)]
     at = position(trade, economy, (8, 9))
-    assert eaten[at] == needed[at] == 40
+    assert eaten[at] == needed[at] == 20
 
 
 def test_houses_eat_meat_as_food() -> None:
@@ -771,7 +771,7 @@ def test_a_station_full_of_a_good_gathers_no_more_of_it() -> None:
     assert trade.gathered[STATION].get(Good.WHEAT, 0.0) == 0.0
 
 
-@pytest.mark.parametrize(("planks", "coal"), [(0.0, 30.0), (3.0, 45.0), (6.0, 60.0)])
+@pytest.mark.parametrize(("planks", "coal"), [(0.0, 10.0), (3.0, 15.0), (6.0, 20.0)])
 def test_planks_for_pit_props_lets_a_mine_dig_up_to_twice_the_coal(
     planks: float, coal: float
 ) -> None:
