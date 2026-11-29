@@ -141,7 +141,22 @@ GROVES: dict[BuildingKind, Grove] = {
     BuildingKind.COCOA_PLANTATION: Grove(
         (104, 100, 58), (38, 80, 40), ((236, 192, 58), (224, 128, 40), (190, 54, 40)), 6, 0.4
     ),
+    BuildingKind.SILK_FARM: Grove((146, 162, 88), (72, 128, 46), ((72, 30, 58),), 7, 0.34),
 }
+
+
+# Maize stands far taller than any other crop, in rows so dense they hide the soil. From above
+# each row is a band of golden yellow-green tops flecked with pale tassels over its deep green
+# side, with a dark crease of shade where the row in front hides the stalks; rows running away
+# from the eye show a lit side and a shaded one either side of their tops. MAIZE_PLANTS plants
+# stand to a stripe along a row, the odd one with a cob in its pale husk.
+MAIZE_TOP: RGB = (200, 192, 74)
+MAIZE_TASSEL: RGB = (240, 216, 126)
+MAIZE_LEAF: RGB = (72, 120, 38)
+MAIZE_SHADE: RGB = (44, 80, 28)
+MAIZE_CREASE: RGB = (26, 44, 20)
+MAIZE_HUSK: RGB = (214, 208, 132)
+MAIZE_PLANTS = 3
 
 
 # Crops in rows, like a farm's furrows.
@@ -151,7 +166,7 @@ CROP_ROWS: dict[BuildingKind, tuple[RGB, RGB]] = {
     BuildingKind.POTATO_FARM: ((150, 120, 80), (96, 140, 64)),
     BuildingKind.RICE_PADDY: ((112, 184, 72), (104, 150, 170)),
     BuildingKind.SOY_FIELD: ((104, 156, 62), (134, 108, 72)),
-    BuildingKind.MAIZE_FIELD: ((70, 126, 44), (188, 162, 90)),
+    BuildingKind.MAIZE_FIELD: (MAIZE_TOP, MAIZE_LEAF),
     BuildingKind.FLAX_FIELD: ((140, 166, 226), (130, 160, 90)),
 }
 
@@ -245,6 +260,35 @@ WHEAT = np.array((218, 184, 86), dtype=np.float32)
 WHEAT_DARK = np.array((200, 166, 72), dtype=np.float32)
 WHEAT_LIGHT = np.array((238, 210, 116), dtype=np.float32)
 WHEAT_EARS = np.array((170, 134, 54), dtype=np.float32)
+# One farm in EASTER_EGG_ODDS (railroads.ui.building_spots) has crop circles flattened into the
+# wheat round the open middle of its field: circles and rings, each (how far along a path through
+# the middle its own middle lies, its inside radius, its outside radius), joined by paths (from,
+# to, half width) along it, in cells, the path turned from straight across the field by up to
+# CIRCLES_TURN radians either way from farm to farm. The flattened wheat is paler, its stalks
+# swirled round each circle's middle in SWIRL_SPOKES streaks twisting SWIRL_TWIST radians a cell
+# out and combed along each path, and the wheat standing round it casts a shadow FLAT_SHADOW
+# cells into it on the side towards the light.
+CROP_CIRCLES = (
+    (0.0, 0.0, 0.11),
+    (0.0, 0.15, 0.18),
+    (0.29, 0.0, 0.05),
+    (0.4, 0.0, 0.03),
+    (-0.31, 0.0, 0.016),
+    (-0.31, 0.034, 0.054),
+)
+CROP_PATHS = ((0.1, 0.4, 0.016), (-0.31, -0.1, 0.016))
+CIRCLES_TURN = 0.4
+FLAT_WHEAT = np.array((248, 234, 178), dtype=np.float32)
+SWIRL_SPOKES = 14
+SWIRL_TWIST = 120.0
+FLAT_SHADOW = 0.016
+# In one maize field in EASTER_EGG_ODDS a flying saucer hovers over its open middle and has
+# pressed a disc of maize SAUCER_CIRCLE cells in radius flat, swirled like crop circles. The maize
+# standing round it is MAIZE_HIGH cells tall as it shows on the ground: its side shows behind the
+# disc and its tops hide the front of it.
+SAUCER_CIRCLE = 0.18
+FLAT_MAIZE = np.array((192, 188, 106), dtype=np.float32)
+MAIZE_HIGH = 0.08
 # Fields are ploughed into the ground rather than laid on it: their colours are
 # FIELD_SATURATION as strong, and they fade into the grass over FIELD_FEATHER art pixels at an
 # edge frayed by noise FIELD_FRAY art pixels deep over FIELD_FRAY_SIZE cells. A grove's own
@@ -406,13 +450,19 @@ FLOOR_FROM = 0.8
 BARE_ABOVE = 0.3
 BARE_MARGIN = 1e-4
 CLEARING = -4.0
-# Logging camps and trappers' camps stand in the woods: their cells keep their trees, but for a
-# small clearing round the camp itself, MILL_CLEARING of its yard's reach across and half that
-# down, its edge frayed, its middle CLEARING_DROP art pixels in front of the camp so its yard
-# shows below it.
+# Logging camps and trappers' camps stand in the woods: their cells keep their trees round a
+# clearing felled for the camp, an oval MILL_CLEARING of its yard's reach across and half that
+# down, its middle CLEARING_DROP art pixels below the camp's foot, so it stands on the clearing's
+# floor with room before it, where the crowns of the trees in front would reach over it, and
+# behind it, where the front row of the woods shows its trunks; its edge winds in and out by up
+# to half CLEARING_WOBBLE of its reach in bays about CLEARING_BAYS art pixels across, and frays by
+# up to CLEARING_FRAY of it.
 IN_THE_WOODS = (BuildingKind.LOGGING_CAMP, BuildingKind.TRAPPER)
-MILL_CLEARING = 1.2
-CLEARING_DROP = 3.0
+MILL_CLEARING = 1.25
+CLEARING_DROP = -0.5
+CLEARING_WOBBLE = 0.12
+CLEARING_BAYS = 4.0
+CLEARING_FRAY = 0.1
 # Where the woods' share of the ground is worked out around each point: the point itself and six
 # around it, in cells.
 AROUND = (
@@ -427,7 +477,8 @@ AROUND = (
 # The ground round buildings, so they stand in it rather than on untouched grass: trodden earth
 # round a cottage with a vegetable garden beside it and round a farmstead at the back of its
 # field, paving round town buildings and flagstones round churches and landmarks, spoil round
-# mines and pits, sand under palms, and worn earth round works and every other building. Each is
+# mines and pits, sand under palms, the dark trodden floor of the woods felled round logging
+# camps, and worn earth round works and every other building. Each is
 # an oval its building's reach across and half that down, its edge frayed; a cottage's and a
 # farmstead's reach is fixed.
 YARD_REACH = {"cottage": 6.0, "farmyard": 11.0}
@@ -439,7 +490,22 @@ YARD_COLOURS = {
     "worn": (142, 122, 88),
     "spoil": (118, 102, 84),
     "sand": (214, 192, 134),
+    "felled": (86, 100, 54),
 }
+# The floor of a logging camp's clearing, reaching FELLED_REACH times as far as the clearing so
+# it runs on under the crowns round it, flocked like the scenery of a model layout: grass
+# trampled short and flecked with lighter and darker tufts (FELLED_FLOCK), in patches about
+# FELLED_PATCH art pixels across of moss, of rusty needle litter and, fewer, of bare earth, with
+# bracken growing up thick towards its edge, where the light comes in, from FELLED_EDGE of the
+# way out.
+FELLED_FLOCK = np.array(((112, 124, 60), (66, 82, 42)), dtype=np.float32)
+FELLED_MOSS = np.array((64, 88, 44), dtype=np.float32)
+FELLED_LITTER = np.array((124, 96, 60), dtype=np.float32)
+FELLED_EARTH = np.array((112, 92, 64), dtype=np.float32)
+FELLED_BRACKEN = np.array((128, 140, 60), dtype=np.float32)
+FELLED_REACH = 1.15
+FELLED_PATCH = 1.6
+FELLED_EDGE = 0.55
 # What grows from the land (fields, farms, groves, herds, mines, pits, quarries, wells, logging
 # camps, fisheries) keeps its cell's own ground; everything else gets cobbled roads
 # (railroads.ui.pixel.town_roads): setts ROAD_HALF cells either side of the road's line, a kerb

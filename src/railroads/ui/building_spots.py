@@ -23,6 +23,7 @@ from railroads.sim.constructions import (
     Constructions,
 )
 from railroads.sim.grids import Cell, FloatArray
+from railroads.ui.pixel.noise import table_hash
 from railroads.ui.pixel.track_art import DOUBLE_SPACING
 
 SLOT_RADIUS = 0.3
@@ -30,6 +31,14 @@ SLOT_RADIUS = 0.3
 # in cells, and how far either side of straight back it may stand, in radians.
 FARMSTEAD_OUT = 0.42
 FARMSTEAD_SWING = 0.7
+# How far from its cell's middle the open middle of a field filling its cell lies, in cells,
+# straight across the cell from its farmstead.
+FIELD_MIDDLE_OUT = 0.14
+# One field of wheat or maize in about EASTER_EGG_ODDS, picked by its cell's random number
+# (EASTER_EGG_SEED), holds a surprise in its open middle: crop circles flattened into the wheat,
+# or a flying saucer hovering over the maize it pressed flat (railroads.ui.pixel.ground).
+EASTER_EGG_ODDS = 2000
+EASTER_EGG_SEED = 87
 # How far from the middle of a track through its cell a building stands at least, in cells, and
 # how much further for double track.
 TRACK_CLEARANCE = 0.25
@@ -94,7 +103,7 @@ def _cell_spots(
         if not isinstance(one, Building):
             continue
         if one.kind in at_back:
-            turn = -math.pi / 2 + FARMSTEAD_SWING * math.sin(_cell_turn(row, col) * 37)
+            turn = farmstead_turn(first_edge(row, col))
             x.append(center_x + FARMSTEAD_OUT * math.cos(turn))
             y.append(center_y + FARMSTEAD_OUT * math.sin(turn))
         else:
@@ -209,6 +218,26 @@ def _clear_of_track(
     return x, y
 
 
+def farmstead_turn(edge: int) -> float:
+    """Which way from its cell's middle the farmstead of a field filling its cell stands, in
+    radians, in a cell whose first slot faces `edge` (first_edge): about straight back, swung up
+    to FARMSTEAD_SWING either way from cell to cell."""
+    return -math.pi / 2 + FARMSTEAD_SWING * math.sin(_edge_turn(edge) * 37)
+
+
+def field_middle(edge: int) -> tuple[float, float]:
+    """Where the open middle of a field filling its cell lies from the cell's middle, in cells,
+    in a cell whose first slot faces `edge` (first_edge): FIELD_MIDDLE_OUT straight across the cell
+    from its farmstead."""
+    turn = farmstead_turn(edge)
+    return -FIELD_MIDDLE_OUT * math.cos(turn), -FIELD_MIDDLE_OUT * math.sin(turn)
+
+
+def easter_egg(row: int, col: int) -> bool:
+    """Whether a field of wheat or maize in this cell holds its surprise (EASTER_EGG_ODDS)."""
+    return bool(table_hash(row, col, EASTER_EGG_SEED) > np.float32(1 - 1 / EASTER_EGG_ODDS))
+
+
 def first_edge(row: int, col: int) -> int:
     """The edge of a cell its first slot faces, which differs from cell to cell so towns do not
     look ruled; slot i faces the edge after it (railroads.ui.pixel.town_roads)."""
@@ -218,4 +247,9 @@ def first_edge(row: int, col: int) -> int:
 def _cell_turn(row: int, col: int) -> float:
     """How far the slots of a cell are turned, in whole slots, so each slot faces the middle of
     one edge of its hex: the hex's corners lie half a slot either side of an edge's middle."""
-    return 2 * math.pi * (first_edge(row, col) - 0.5) / CELL_SPACE
+    return _edge_turn(first_edge(row, col))
+
+
+def _edge_turn(edge: int) -> float:
+    """How far the slots of a cell whose first slot faces `edge` are turned (_cell_turn)."""
+    return 2 * math.pi * (edge - 0.5) / CELL_SPACE

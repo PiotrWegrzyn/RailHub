@@ -2,9 +2,11 @@
 
 import itertools
 import math
+import random
 from collections.abc import Callable
 
 import numpy as np
+from PIL import Image
 
 from railroads.ui.pixel.art.collieries import (
     _beam,
@@ -32,7 +34,31 @@ from railroads.ui.pixel.art.farms import (
     _track,
     _worn,
 )
+from railroads.ui.pixel.art.furs_and_cocoa import (
+    CAST,
+    M,
+    _cast,
+    _disc,
+    _gable_roof,
+    _log_corner,
+    _log_courses,
+    _moss,
+    _oval_glaze,
+    _patches,
+    _stone_chimney,
+)
+from railroads.ui.pixel.art.homes import (
+    FIELDSTONE,
+    Face,
+    Frame,
+    Wall,
+    _casement,
+    _hall,
+    _pane,
+    _rod,
+)
 from railroads.ui.pixel.art.industry import _food_cart, _food_horse
+from railroads.ui.pixel.art.nature import grown_tree
 from railroads.ui.pixel.art.painter import (
     BARREL,
     BRICK,
@@ -40,25 +66,27 @@ from railroads.ui.pixel.art.painter import (
     METAL,
     RGB,
     TIMBER,
-    TRUNK,
     WHITEWASH,
     WINDOW,
     Painter,
     Point,
     Sprite,
     Top,
+    drawn_at,
+    fineness,
     shade,
 )
 from railroads.ui.pixel.art.parts import (
     DOOR,
     METRE,
+    SCALE,
     _bar,
     _heap,
     _iso,
     _on_wall,
     _patch,
-    _ridge,
     _tiles,
+    _turned,
     _window,
 )
 
@@ -126,73 +154,1001 @@ def _log_pile(p: Painter, x: float, y: float, rows: tuple[int, ...], long: float
             p.point(ex, ey - thick / 2, shade(end, 0.7))
 
 
-def _cabin(
-    p: Painter, x: float, y: float, long: float, deep: float, roof: RGB, chimney: bool
-) -> tuple[float, float, float, float]:
-    """A log cabin `long` by `deep` metres standing at (x, y) under a shingle `roof`, with a door
-    and a window, and a stone chimney if `chimney`; returns where its chimney top is, or its ridge
-    middle, and the ground under its lit corner."""
-    m = METRE
-    high, rise = 2.6 * m, 2.0 * m
-    wall = shade(TRUNK, 1.18)
-    top = p.hall(x, y, long * m, deep * m, high, wall, None)
-    left, front, right, _ = top
-    _footing(p, top, high)
-    _boards(p, top, wall, (high / 4, high / 2, high * 3 / 4))
-    for corner in (left, front, right):
-        p.line([corner, (corner[0], corner[1] + high)], shade(wall, 0.7))
-    _window(p, left, front, (0.15, 0.3), 0.7 * m)
-    _door(p, left, front, (0.55, 0.72), high - 1.9 * m, high)
-    p.gable(top, rise, roof, wall)
-    _tiles(p, top, rise, roof)
-    if chimney:
-        cx, cy = _chimney(p, top, rise, 0.8, 1.4, (128, 124, 116))
+# The logging camp -------------------------------------------------------------------------
+
+CAMP_LOG: RGB = (188, 146, 98)
+CAMP_SHAKE: RGB = (186, 150, 106)
+CAMP_PORCH: RGB = (186, 154, 112)
+CAMP_DOOR: RGB = (60, 100, 62)
+CAMP_TRIM: RGB = (86, 138, 84)
+CAMP_BARK: RGB = (96, 72, 50)
+CAMP_BARKS: tuple[RGB, ...] = ((110, 74, 50), (100, 90, 78), (84, 64, 48), (96, 72, 50))
+CAMP_MOSSY: RGB = (92, 98, 60)
+CAMP_WOOD: RGB = (234, 204, 150)
+CAMP_HEART: RGB = (198, 150, 96)
+CAMP_EARTH: RGB = (112, 92, 64)
+CAMP_PATH: RGB = (150, 126, 90)
+CAMP_PICKET: RGB = (240, 238, 228)
+CAMP_MUD: RGB = (80, 66, 50)
+CAMP_SAWDUST: RGB = (226, 200, 146)
+CAMP_PUDDLE: RGB = (116, 128, 130)
+CAMP_LITTER: RGB = (128, 98, 60)
+CAMP_SPRIGS: RGB = (74, 88, 50)
+CAMP_SMOKE: RGB = (214, 214, 218)
+CAMP_COAL_SMOKE: RGB = (92, 90, 94)
+CAMP_IRON: RGB = (58, 58, 64)
+CAMP_BRASS: RGB = (214, 172, 76)
+CAMP_FLAME: RGB = (250, 176, 60)
+CAMP_STEEL: RGB = (178, 182, 188)
+CAMP_SKIN: RGB = (222, 178, 144)
+CAMP_HAT: RGB = (66, 56, 48)
+CAMP_TROUSERS: RGB = (62, 60, 70)
+CAMP_APRON: RGB = (236, 234, 226)
+CAMP_SHIRTS: tuple[RGB, ...] = (
+    (182, 52, 44),
+    (62, 88, 132),
+    (204, 164, 70),
+    (132, 44, 40),
+    (226, 222, 208),
+    (58, 104, 78),
+)
+CAMP_COATS: tuple[RGB, RGB] = ((128, 76, 44), (196, 190, 180))
+CAMP_DOG: RGB = (92, 64, 44)
+# Where the light falls on round things lying in the camp from, in (u, v, z): from the front left
+# and above, as on the lit walls.
+CAMP_LIGHT = (0.2, -0.8, 0.8)
+
+
+def _hull(points: list[Point]) -> list[Point]:
+    """The convex outline round `points`, in turn round it."""
+    ordered = sorted(set(points))
+    if len(ordered) < 3:
+        return ordered
+
+    def turn(o: Point, a: Point, b: Point) -> float:
+        return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+
+    lower: list[Point] = []
+    for q in ordered:
+        while len(lower) >= 2 and turn(lower[-2], lower[-1], q) <= 0:
+            lower.pop()
+        lower.append(q)
+    upper: list[Point] = []
+    for q in reversed(ordered):
+        while len(upper) >= 2 and turn(upper[-2], upper[-1], q) <= 0:
+            upper.pop()
+        upper.append(q)
+    return lower[:-1] + upper[:-1]
+
+
+def _camp_tree(
+    p: Painter,
+    f: Frame,
+    u: float,
+    v: float,
+    look: tuple[str, float, float, int],
+    trunk: float | None = None,
+) -> None:
+    """A tree of the woods standing in the camp at (u, v), drawn as the woods' and the lone
+    trees are (railroads.ui.pixel.art.nature.grown_tree), as big as they are on the map whatever
+    the camp is drawn at, on its soft shadow: `look` holds its kind, how many art pixels round
+    its crown is, its tone and the seed of its leaves; its trunk is `trunk` art pixels long, none
+    for a bush."""
+    kind, radius, tone, seed = look
+    unit = fineness()
+    with drawn_at(unit / SCALE):
+        tree = grown_tree(kind, radius, tone, seed, trunk, False, 40.0 + 17.0 * seed)
+    x, y = f.at(u, v)
+    w = radius / SCALE
+    _oval_glaze(p, x - 0.4 * w, y - 0.22 * w, x + 0.8 * w, y + 0.24 * w, CAST, 0.2)
+    layer = Image.new("RGBA", p.image.size, (0, 0, 0, 0))
+    ax, ay = tree.anchor
+    layer.paste(
+        tree.image, (p.anchor[0] + round(x * unit) - ax, p.anchor[1] + round(y * unit) - ay)
+    )
+    p.image.alpha_composite(layer)
+
+
+def _camp_log(
+    p: Painter,
+    f: Frame,
+    butt: tuple[float, float],
+    end: tuple[float, float],
+    z: float,
+    r: float,
+    rng: random.Random,
+    bark: RGB = CAMP_BARK,
+    tip: float = 1.0,
+) -> None:
+    """A felled trunk lying on the ground from `butt` to `end` (u, v), `r` metres round at its
+    butt and `tip` of that at its other end, its underside `z` up: rough bark furrowed along it,
+    lit on its side towards the light, and its sawn end, where it faces the viewer, pale fresh
+    wood with its rings and a darker heart."""
+    (u0, v0), (u1, v1) = butt, end
+    long = math.hypot(u1 - u0, v1 - v0)
+    du, dv = (u1 - u0) / long, (v1 - v0) / long
+    pu, pv = -dv, du
+    light = math.atan2(CAMP_LIGHT[2], pu * CAMP_LIGHT[0] + pv * CAMP_LIGHT[1])
+
+    def at(s: float, a: float, grow: float = 1.0) -> Point:
+        round_ = r * (1 + (tip - 1) * s / long)
+        out = round_ * grow * math.cos(a)
+        return f.at(
+            u0 + du * s + out * pu, v0 + dv * s + out * pv, z + round_ * (1 + grow * math.sin(a))
+        )
+
+    def band(a0: float, a1: float) -> list[Point]:
+        turns = [light + math.radians(a0 + (a1 - a0) * i / 12) for i in range(13)]
+        return _hull([at(s, a) for s in (0.0, long) for a in turns])
+
+    p.polygon(band(-180, 180), shade(bark, 0.6))
+    p.polygon(band(-75, 90), bark)
+    p.polygon(band(-50, 15), shade(bark, 1.08))
+    for a, wide, tone in ((-17, 0.22, 1.24), (55, 0.1, 0.82), (-63, 0.1, 0.76)):
+        t = light + math.radians(a)
+        _bar(p, at(0.2, t), at(long - 0.1, t), wide * r * METRE, shade(bark, tone))
+    for _ in range(int(long / 1.4)):
+        t = light + math.radians(rng.uniform(-40, 65))
+        s = rng.uniform(0.3, max(0.4, long - 1.2))
+        _bar(
+            p,
+            at(s, t),
+            at(min(long, s + rng.uniform(0.6, 1.4)), t),
+            0.07 * r * METRE,
+            shade(bark, rng.choice((0.7, 1.3))),
+        )
+    seen = 0.0 if u0 - v0 > u1 - v1 else long
+    if seen and tip < 1:
+        return
+    tone = 1.0 if (dv if seen else -dv) < -abs(du if seen else -du) else 0.92
+    for grow, colour in (
+        (1.02, shade(bark, 0.9)),
+        (0.86, shade(CAMP_WOOD, tone)),
+        (0.6, shade(CAMP_WOOD, 0.9 * tone)),
+        (0.5, shade(CAMP_WOOD, tone)),
+    ):
+        p.polygon([at(seen, math.radians(a * 30), grow) for a in range(12)], colour)
+    p.polygon([at(seen, math.radians(a * 30), 0.2) for a in range(12)], shade(CAMP_HEART, tone))
+
+
+def _camp_deck(
+    p: Painter,
+    f: Frame,
+    corner: tuple[float, float],
+    long: float,
+    rows: tuple[int, ...],
+    r: float,
+    rng: random.Random,
+    across: bool = False,
+) -> list[tuple[float, float, float]]:
+    """A log deck: felled trunks `long` metres long rolled up on two skid timbers in a pyramid,
+    `rows` of them from the bottom, from its back left `corner` (u, v): lying along u with their
+    sawn ends to the front right, or with `across` along v with them to the front left. Returns
+    where on top of it its top row lies, (u, v, z)."""
+    u0, v0 = corner
+    wide = rows[0] * 2 * r
+    for s in (1.4, long - 1.6):
+        ground = (u0 + s, u0 + s + 0.45, v0 - 0.3, v0 + wide + 0.3)
+        if across:
+            ground = (u0 - 0.3, u0 + wide + 0.3, v0 + s, v0 + s + 0.45)
+        _hall(p, f, ground, 0, 0.3, shade(TIMBER, 0.75))
+    tops: list[tuple[float, float, float]] = []
+    for row, count in enumerate(rows):
+        z = 0.3 + row * 2 * r * 0.84
+        order = range(count) if across else reversed(range(count))
+        for k in order:
+            c = r + row * r + k * 2 * r
+            rr = r * rng.uniform(0.86, 1.04)
+            a, b = rng.uniform(-0.5, 0.5), long + rng.uniform(-0.6, 0.3)
+            bark = shade(rng.choice(CAMP_BARKS), rng.uniform(0.9, 1.1))
+            if across:
+                _camp_log(p, f, (u0 + c, v0 + b), (u0 + c, v0 + a), z + r - rr, rr, rng, bark)
+                spot = (u0 + c, v0 + long / 2)
+            else:
+                _camp_log(p, f, (u0 + a, v0 + c), (u0 + b, v0 + c), z + r - rr, rr, rng, bark)
+                spot = (u0 + long / 2, v0 + c)
+            if row == len(rows) - 1:
+                tops.append((*spot, z + 2 * r))
+    return tops
+
+
+def _camp_stump(
+    p: Painter, f: Frame, u: float, v: float, r: float, high: float, axe: bool = False
+) -> None:
+    """A fresh stump `r` metres round and `high` tall at (u, v): bark round it, its sawn top pale
+    with a dark heart, and with `axe` an axe left standing in it."""
+    x, y = f.at(u, v)
+    _oval_glaze(p, x - 1.1 * r * M, y - 0.4 * r * M, x + 1.9 * r * M, y + 0.55 * r * M, CAST, 0.35)
+    _turned(p, x, y, [(0, r * M * 1.12), (0.25 * M, r * M), (high * M, r * M * 0.94)], CAMP_BARK)
+    top = y - high * M
+    w = r * M * 0.94
+    p.blob(x - w, top - w / 2, x + w, top + w / 2, CAMP_WOOD)
+    p.blob(x - w * 0.55, top - w * 0.28, x + w * 0.55, top + w * 0.28, shade(CAMP_WOOD, 0.92))
+    p.blob(x - w * 0.42, top - w * 0.21, x + w * 0.42, top + w * 0.21, CAMP_WOOD)
+    p.blob(x - w * 0.16, top - w * 0.08, x + w * 0.16, top + w * 0.08, CAMP_HEART)
+    if axe:
+        _bar(p, (x - 0.1 * M, top), (x + 0.45 * M, top - 0.75 * M), 0.08 * M, (186, 150, 100))
+        _bar(
+            p, (x - 0.24 * M, top + 0.02 * M), (x + 0.06 * M, top - 0.1 * M), 0.2 * M, (72, 72, 78)
+        )
+        _bar(p, (x - 0.24 * M, top), (x - 0.16 * M, top - 0.05 * M), 0.2 * M, CAMP_STEEL)
+
+
+def _camp_slash(p: Painter, f: Frame, u: float, v: float, wide: float, rng: random.Random) -> None:
+    """A heap of slash `wide` metres across at (u, v): the limbs and tops lopped off the felled
+    trunks, grey dead branches criss-crossed over rusty dead needles and a few green sprigs."""
+    x, y = f.at(u, v)
+    w = wide * M / 2
+    _oval_glaze(p, x - w, y - w * 0.3, x + w * 1.3, y + w * 0.4, CAST, 0.3)
+    for _ in range(7):
+        cx, cy = x + rng.uniform(-0.6, 0.6) * w, y - rng.uniform(0.05, 0.4) * w
+        size = rng.uniform(0.25, 0.45) * w
+        colour = rng.choice((CAMP_LITTER, shade(CAMP_LITTER, 0.8), CAMP_SPRIGS))
+        p.blob(cx - size, cy - size * 0.55, cx + size, cy + size * 0.45, colour)
+    for _ in range(16):
+        cx, cy = x + rng.uniform(-0.8, 0.8) * w, y - rng.uniform(0.0, 0.55) * w
+        a = rng.uniform(-0.6, 0.6) + rng.choice((0, math.pi))
+        length = rng.uniform(0.3, 0.6) * w
+        tone = rng.choice((0.7, 0.9, 1.15))
+        _bar(
+            p,
+            (cx - length * math.cos(a), cy - length * math.sin(a) * 0.5),
+            (cx + length * math.cos(a), cy + length * math.sin(a) * 0.5 - 0.2 * M),
+            0.09 * M,
+            shade((134, 120, 104), tone),
+        )
+
+
+def _camp_bark(p: Painter, f: Frame, u: float, v: float, wide: float, rng: random.Random) -> None:
+    """A heap of bark peeled off the logs, `wide` metres across at (u, v): curled strips, dark
+    and furrowed outside and pale ruddy inside, heaped up."""
+    x, y = f.at(u, v)
+    w = wide * M / 2
+    _oval_glaze(p, x - w, y - w * 0.3, x + w * 1.3, y + w * 0.4, CAST, 0.3)
+    p.blob(x - w, y - w * 0.45, x + w, y + w * 0.25, shade(CAMP_BARK, 0.75))
+    for _ in range(18):
+        cx, cy = x + rng.uniform(-0.75, 0.75) * w, y - rng.uniform(0.0, 0.5) * w
+        a = rng.uniform(0, math.pi)
+        length = rng.uniform(0.25, 0.5) * w
+        tip = (cx + length * math.cos(a), cy - length * math.sin(a) * 0.45)
+        _bar(p, (cx, cy), tip, 0.22 * M, shade(CAMP_BARK, rng.uniform(0.7, 1.05)))
+        if rng.random() < 0.5:
+            _bar(p, (cx, cy - 0.05 * M), tip, 0.08 * M, (176, 112, 76))
+
+
+def _camp_planks(p: Painter, f: Frame, u: float, v: float, long: float, layers: int) -> None:
+    """Sawn planks `long` metres long stacked in `layers` along u at (u, v) on two bearers, the
+    layers crossed by stickers so the air dries them, their pale ends to the front right."""
+    plank = (222, 190, 132)
+    for s in (0.6, long - 0.6):
+        _hall(p, f, (u + s - 0.15, u + s + 0.15, v - 0.1, v + 1.3), 0, 0.2, shade(TIMBER, 0.6))
+    z = 0.2
+    for k in range(layers):
+        tone = 1.0 - 0.04 * (k % 2)
+        _, side = _hall(
+            p, f, (u, u + long, v, v + 1.2), z, z + 0.12, shade(plank, tone), shade(plank, 1.1)
+        )
+        for s in (0.3, 0.6, 0.9):
+            _rod(p, side, (s, z), (s, z + 0.12), 0.02, shade(plank, 0.7))
+        z += 0.12
+        if k < layers - 1:
+            for s in (0.6, long - 0.6):
+                _hall(p, f, (u + s - 0.06, u + s + 0.06, v, v + 1.2), z, z + 0.05, (150, 120, 84))
+            z += 0.05
+
+
+def _camp_porch(
+    p: Painter, g: Frame, s0: float, s1: float, deep: float, high: float, lantern: bool
+) -> None:
+    """A porch along the lit wall of a building framed by `g`, from `s0` to `s1` along it and
+    `deep` metres out: a plank floor, posts at its front and a roof of shakes sloping down
+    from under the eaves to them, `high` up at the wall, with a lantern glowing on a post."""
+    floor = (186, 154, 112)
+    _hall(p, g, (s0, s1, -deep, 0), 0, 0.3, shade(floor, 0.8), floor)
+    posts = [s0 + 0.1 + (s1 - s0 - 0.2) * t / 3 for t in range(4)]
+    low = high - 0.5
+    for s in posts:
+        x, y = g.at(s, -deep + 0.1, 0.3)
+        _bar(p, (x, y), (x, y - (low - 0.3) * M), 0.16 * M, shade(CAMP_LOG, 0.95))
+    if lantern:
+        x, y = g.at(posts[1] + 0.2, -deep + 0.05, low - 0.55)
+        _bar(p, (x, y - 0.25 * M), (x, y - 0.4 * M), 0.04 * M, CAMP_IRON)
+        p.blob(x - 0.42 * M, y - 0.42 * M, x + 0.42 * M, y + 0.4 * M, (255, 210, 110), 90)
+        p.blob(x - 0.13 * M, y - 0.25 * M, x + 0.13 * M, y + 0.06 * M, (255, 224, 140))
+        _bar(p, (x - 0.1 * M, y - 0.26 * M), (x + 0.1 * M, y - 0.26 * M), 0.05 * M, CAMP_IRON)
+    roof = [
+        g.at(s0 - 0.25, 0, high),
+        g.at(s1 + 0.25, 0, high),
+        g.at(s1 + 0.25, -deep - 0.25, low),
+        g.at(s0 - 0.25, -deep - 0.25, low),
+    ]
+    p.polygon(roof, CAMP_PORCH, shade(CAMP_PORCH, 0.6))
+    for t in (0.33, 0.66):
+        _bar(
+            p,
+            _on_wall(roof[0], roof[3], t, 0),
+            _on_wall(roof[1], roof[2], t, 0),
+            0.05 * M,
+            shade(CAMP_PORCH, 0.82),
+        )
+    _bar(p, roof[3], roof[2], 0.12 * M, shade(CAMP_PORCH, 0.7))
+    end = Face(g, s1 + 0.25, -deep - 0.25, False)
+    p.polygon(
+        [
+            end.at(0, low),
+            end.at(deep + 0.25, high),
+            end.at(deep + 0.25, high - 0.12),
+            end.at(0, low - 0.12),
+        ],
+        end.tone(shade(CAMP_PORCH, 0.7)),
+    )
+
+
+def _camp_cabin(
+    p: Painter,
+    f: Frame,
+    u: float,
+    v: float,
+    size: tuple[float, float],
+    rng: random.Random,
+    *,
+    door: float,
+    windows: tuple[float, ...],
+    chimney: str,
+    porch: tuple[float, float] | None = None,
+    saws: tuple[tuple[float, float], ...] = (),
+    roof_colour: RGB = CAMP_SHAKE,
+) -> Point:
+    """A camp building of peeled logs, honey coloured and gently weathered, saddle-notched at its
+    corners, `size` (along its lit wall and back) standing at (u, v) on a sill of fieldstones: a
+    plank door at `door` along its lit wall and windows with shutters at `windows`, painted the
+    green of its tier, crosscut saws hung at `saws`, a porch from and to `porch` along it with a
+    lantern, a roof of cedar shakes, light where the sun is on them, and a fieldstone chimney
+    against its gable if `chimney` is "stone" or a stovepipe through its roof if "pipe". Returns
+    where its smoke leaves."""
+    long, deep = size
+    high, rise, course = 2.7, 2.3, 0.3
+    g = Frame(*f.at(u, v))
+    _cast(p, g, (0, long + 0.9, 0, deep), high + rise * 0.6)
+    _hall(p, g, (0, long, 0, deep), 0, 0.3, shade(FIELDSTONE, 0.8), None)
+    lit, side = _hall(p, g, (0, long, 0, deep), 0.3, high, CAMP_LOG)
+    _log_courses(p, Wall(lit, long, high), 0.3, high, CAMP_LOG, rng, course)
+    _log_courses(p, Wall(side, deep, high), 0.3 + course / 2, high, CAMP_LOG, rng, course)
+    _pane(p, lit, door - 0.55, door + 0.55, 0.3, 2.15, shade(CAMP_LOG, 0.5))
+    _pane(p, lit, door - 0.45, door + 0.47, 0.3, 2.08, CAMP_DOOR)
+    for k in range(1, 5):
+        s = door - 0.45 + 0.92 * k / 5
+        _rod(p, lit, (s, 0.34), (s, 2.02), 0.03, shade(CAMP_DOOR, 0.72))
+    _rod(p, lit, (door - 0.42, 1.2), (door + 0.44, 1.2), 0.07, shade(CAMP_DOOR, 0.8))
+    for s in windows:
+        _casement(p, lit, s, 1.05, 1.85, 0.8, CAMP_LOG, CAMP_TRIM, glass=WINDOW, shutters=CAMP_TRIM)
+    for s, z in saws:
+        _camp_saw(p, lit, s, z)
+    end = Face(g, long, 0, False)
+
+    def gable(wall: Wall) -> None:
+        s = 0.18
+        while s < deep - 0.1:
+            _rod(p, end, (s, high), (s, wall.top(s) - 0.05), 0.04, shade(CAMP_LOG, 0.7))
+            s += 0.32
+        if chimney != "stone":
+            _pane(p, end, deep / 2 - 0.3, deep / 2 + 0.3, high + 0.35, high + 1.0, WINDOW)
+
+    roof = _gable_roof(
+        p,
+        g,
+        long,
+        deep,
+        high,
+        rise,
+        roof_colour,
+        "plain",
+        shade(CAMP_LOG, 0.95),
+        rng,
+        eave=0.45,
+        verge=0.35,
+        dress_gable=gable,
+        board=shade(roof_colour, 0.6),
+    )
+    _moss(p, g, roof.planes[0], rng)
+    _log_corner(p, g, 0, 0, 0.3, high, course, CAMP_LOG, True, (-0.35, -0.35))
+    _log_corner(p, g, long, deep, 0.3, high, course, CAMP_LOG, True, (0.35, 0.35))
+    _log_corner(p, g, long, 0, 0.3, high, course, CAMP_LOG, True, (0.35, -0.35))
+    if porch is not None:
+        _camp_porch(p, g, *porch, 1.8, high - 0.25, True)
+    if chimney == "stone":
+        return _stone_chimney(p, g, long, deep / 2 + 0.2, high + rise + 1.1, rng)
+    sx, sy = g.at(long * 0.3, deep * 0.3, high + rise * 0.62)
+    _bar(p, (sx, sy), (sx, sy - 1.6 * M), 0.24 * M, (58, 56, 58))
+    _bar(p, (sx - 0.05 * M, sy), (sx - 0.05 * M, sy - 1.6 * M), 0.07 * M, (110, 108, 110))
+    _bar(p, (sx - 0.22 * M, sy - 1.6 * M), (sx + 0.22 * M, sy - 1.6 * M), 0.12 * M, (58, 56, 58))
+    return sx, sy - 1.7 * M
+
+
+def _camp_pickets(
+    p: Painter, f: Frame, start: tuple[float, float], end: tuple[float, float]
+) -> None:
+    """A white picket fence along the ground from `start` to `end` (u, v): pointed pales a hand
+    apart on two rails between posts, a metre high."""
+    (u0, v0), (u1, v1) = start, end
+    long = math.hypot(u1 - u0, v1 - v0)
+    pales = max(2, round(long / 0.22))
+    for k in range(pales + 1):
+        t = k / pales
+        x, y = f.at(u0 + (u1 - u0) * t, v0 + (v1 - v0) * t)
+        post = k % 8 == 0 or k == pales
+        tall = 1.05 if post else 0.95
+        _bar(p, (x, y), (x, y - tall * M), (0.12 if post else 0.07) * M, CAMP_PICKET)
+        _bar(p, (x, y - tall * M), (x, y - (tall + 0.08) * M), 0.04 * M, CAMP_PICKET)
+    for z in (0.3, 0.75):
+        _bar(p, f.at(u0, v0, z), f.at(u1, v1, z), 0.06 * M, shade(CAMP_PICKET, 0.8))
+
+
+def _camp_flag(p: Painter, f: Frame, u: float, v: float, tall: float) -> None:
+    """A flagpole `tall` metres high at (u, v) with a small red and white pennant flying from it
+    to the right."""
+    x, y = f.at(u, v)
+    top = y - tall * M
+    _bar(p, (x, y), (x, top), 0.14 * M, (226, 224, 216))
+    _bar(p, (x - 0.04 * M, y), (x - 0.04 * M, top), 0.05 * M, (250, 250, 246))
+    p.blob(x - 0.12 * M, top - 0.2 * M, x + 0.12 * M, top + 0.02 * M, CAMP_BRASS)
+    wave = [(0.0, 0.0), (0.7, 0.08), (1.4, 0.0), (2.1, 0.12)]
+    upper = [(x + a * M, top + 0.15 * M + b * M) for a, b in wave]
+    lower = [(x + a * M, top + (0.95 - 0.28 * a) * M + b * M) for a, b in reversed(wave)]
+    p.polygon(upper + lower, (196, 46, 40))
+    middle = [(x + a * M, top + (0.48 - 0.07 * a) * M + b * M) for a, b in wave]
+    _bar(p, middle[0], middle[-1], 0.18 * M, (240, 236, 228))
+
+
+def _camp_smoke(
+    p: Painter, x: float, y: float, puffs: int, colour: RGB = CAMP_SMOKE, thick: float = 1.0
+) -> None:
+    """Smoke rising from (x, y) in `puffs` soft puffs of `colour`, each wider and fainter,
+    `thick` times as wide as a stove's, drifting away to the right."""
+    for i in range(puffs):
+        r = (0.5 + 0.26 * i) * M * thick
+        cx = x + (0.35 * i + 0.08 * i * i) * M * thick
+        cy = y - (0.7 + 1.05 * i) * M * thick
+        p.soft([(cx - r, cy - r, cx + r, cy + r)], colour, 0.95 - 0.11 * i, 0.35)
+
+
+def _camp_hand(
+    p: Painter, x: float, y: float, shirt: RGB, pose: str, facing: int = 1, tool: RGB = CAMP_STEEL
+) -> None:
+    """A logger standing on (x, y), a fifth over his true size like every hand at the works: dark
+    trousers held up by braces over a flannel shirt of `shirt`, a felt hat; swinging an axe over
+    his shoulder if `pose` is "axe", bent to the lever of a cant hook if "hook", pulling a saw at
+    waist height if "saw", walking with a goad if "walk", stirring a pot with a ladle in a white
+    apron if "cook", or stepping back with an arm thrown up to call the fall if "call"; facing
+    right or with `facing` -1 left."""
+    s = 1.2 * METRE
+    fc = facing
+    lean = {"axe": 0.12, "hook": 0.34, "saw": 0.2, "walk": 0.08, "cook": 0.18, "call": -0.08}[pose]
+    hip = (x, y - 0.9 * s)
+    shoulder = (x + fc * lean * s, y - 1.46 * s)
+    stride = 0.22 if pose in ("walk", "call") else 0.14
+    for d in (-stride, stride):
+        foot = (x + fc * d * s, y)
+        _bar(p, (hip[0] + d * 0.3 * s, hip[1]), foot, 0.18 * s, CAMP_TROUSERS)
+        p.blob(
+            foot[0] - 0.1 * s,
+            foot[1] - 0.07 * s,
+            foot[0] + 0.14 * s,
+            foot[1] + 0.03 * s,
+            (36, 30, 28),
+        )
+    body = [
+        (hip[0] - 0.18 * s, hip[1]),
+        (hip[0] + 0.18 * s, hip[1]),
+        (shoulder[0] + 0.2 * s, shoulder[1]),
+        (shoulder[0] - 0.2 * s, shoulder[1]),
+    ]
+    p.polygon(body, shirt)
+    p.polygon(
+        [body[1], body[2], (shoulder[0] + 0.03 * s, shoulder[1]), (hip[0], hip[1])],
+        shade(shirt, 0.8),
+    )
+    if pose == "cook":
+        p.polygon(
+            [
+                (hip[0] - 0.2 * s, hip[1] + 0.5 * s),
+                (hip[0] + 0.2 * s, hip[1] + 0.5 * s),
+                (shoulder[0] + 0.14 * s, shoulder[1] + 0.15 * s),
+                (shoulder[0] - 0.14 * s, shoulder[1] + 0.15 * s),
+            ],
+            CAMP_APRON,
+        )
     else:
-        cx, cy = _ridge(top, rise)[1]
-    return cx, cy, front[0], front[1] + high
+        for d in (-0.09, 0.09):
+            _bar(
+                p,
+                (hip[0] + d * s, hip[1]),
+                (shoulder[0] + d * s, shoulder[1]),
+                0.04 * s,
+                (40, 36, 34),
+            )
+    hands = {
+        "axe": (shoulder[0] - fc * 0.1 * s, shoulder[1] - 0.45 * s),
+        "hook": (x + fc * 0.6 * s, y - 0.75 * s),
+        "saw": (x + fc * 0.55 * s, y - 0.95 * s),
+        "walk": (x + fc * 0.32 * s, y - 1.0 * s),
+        "cook": (x + fc * 0.55 * s, y - 1.05 * s),
+        "call": (shoulder[0] - fc * 0.25 * s, shoulder[1] - 0.6 * s),
+    }
+    hand = hands[pose]
+    elbow = ((shoulder[0] + hand[0]) / 2 + fc * 0.08 * s, (shoulder[1] + hand[1]) / 2 + 0.06 * s)
+    _bar(p, shoulder, elbow, 0.13 * s, shirt)
+    _bar(p, elbow, hand, 0.1 * s, shade(shirt, 0.9))
+    p.blob(
+        hand[0] - 0.06 * s, hand[1] - 0.06 * s, hand[0] + 0.06 * s, hand[1] + 0.06 * s, CAMP_SKIN
+    )
+    helve = (186, 150, 100)
+    if pose == "axe":
+        head = (hand[0] - fc * 0.55 * s, hand[1] - 0.25 * s)
+        _bar(p, (hand[0] + fc * 0.1 * s, hand[1] + 0.06 * s), head, 0.06 * s, helve)
+        _bar(
+            p,
+            (head[0], head[1] - 0.12 * s),
+            (head[0] - fc * 0.05 * s, head[1] + 0.14 * s),
+            0.12 * s,
+            tool,
+        )
+    elif pose == "hook":
+        tip = (x + fc * 1.05 * s, y - 0.05 * s)
+        _bar(p, (x + fc * 0.25 * s, y - 1.25 * s), tip, 0.07 * s, helve)
+        _bar(
+            p,
+            (tip[0] - fc * 0.1 * s, tip[1] - 0.25 * s),
+            (tip[0] + fc * 0.12 * s, tip[1] - 0.05 * s),
+            0.05 * s,
+            (60, 60, 64),
+        )
+    elif pose == "walk":
+        _bar(p, hand, (hand[0] + fc * 0.55 * s, hand[1] - 0.6 * s), 0.04 * s, helve)
+    elif pose == "cook":
+        _bar(p, hand, (hand[0] + fc * 0.3 * s, hand[1] + 0.45 * s), 0.04 * s, CAMP_STEEL)
+    hx, hy = shoulder[0] + fc * 0.05 * s, shoulder[1] - 0.18 * s
+    p.blob(hx - 0.12 * s, hy - 0.12 * s, hx + 0.12 * s, hy + 0.13 * s, CAMP_SKIN)
+    if pose == "cook":
+        p.blob(hx - 0.14 * s, hy - 0.3 * s, hx + 0.14 * s, hy - 0.04 * s, CAMP_APRON)
+        return
+    p.blob(hx - 0.24 * s, hy - 0.12 * s, hx + 0.24 * s, hy - 0.02 * s, CAMP_HAT)
+    p.blob(hx - 0.13 * s, hy - 0.25 * s, hx + 0.13 * s, hy - 0.05 * s, shade(CAMP_HAT, 1.15))
+
+
+def _camp_horse(
+    p: Painter, x: float, y: float, facing: int, coat: RGB, metre: float, w: float = 0
+) -> None:
+    """A heavy draught horse in skidding harness standing on (x, y) along the lit walls, its
+    head the way they run down to the front if `facing` is 1 and up to the back if -1, drawn
+    `metre` units to a metre: 2.6 m from nose to tail and 1.65 m to the withers, a dark mane
+    and tail, pale feathered feet, a black collar with brass hames and traces running back."""
+    m = metre
+
+    def at(s: float, z: float, d: float = 0) -> Point:
+        px, py = _iso(x, y, facing * s * m, (w + d) * m)
+        return px, py - z * m
+
+    def oval(s: float, z: float, ls: float, lz: float, d: float) -> list[Point]:
+        turns = np.linspace(0, 2 * math.pi, 20, endpoint=False)
+        return [at(s + ls * math.cos(a), z + lz * math.sin(a), d) for a in turns]
+
+    dark, mane, feather = shade(coat, 0.6), shade(coat, 0.32), (232, 224, 206)
+    hoof = (52, 46, 42)
+    for s, lift in ((0.42, 0.0), (-0.5, 0.1)):
+        _bar(p, at(s, 1.05, 0.22), at(s + 0.1, 0.12 + lift, 0.22), 0.24 * m, dark)
+        _bar(
+            p,
+            at(s + 0.1, 0.26 + lift, 0.22),
+            at(s + 0.1, lift, 0.22),
+            0.24 * m,
+            shade(feather, 0.8),
+        )
+    p.polygon(
+        [at(-0.82, 1.5), at(-1.02, 1.1), at(-1.06, 0.62), at(-0.94, 0.66), at(-0.78, 1.18)],
+        mane,
+    )
+    p.polygon(oval(0, 1.22, 0.86, 0.4, 0.2), shade(coat, 0.7))
+    p.polygon(oval(-0.56, 1.3, 0.38, 0.38, -0.12), coat)
+    p.polygon(oval(0.5, 1.24, 0.4, 0.4, -0.12), coat)
+    p.polygon(oval(0, 1.2, 0.8, 0.38, -0.14), coat)
+    p.polygon(oval(0, 1.0, 0.66, 0.14, -0.16), shade(coat, 0.84))
+    p.polygon(oval(-0.2, 1.5, 0.62, 0.08, -0.16), shade(coat, 1.18))
+    head = [
+        (0.32, 1.6),
+        (0.66, 1.94),
+        (0.96, 2.18),
+        (1.1, 2.2),
+        (1.46, 1.72),
+        (1.6, 1.52),
+        (1.56, 1.36),
+        (1.34, 1.36),
+        (1.1, 1.5),
+        (0.98, 1.3),
+        (0.88, 0.98),
+        (0.42, 0.98),
+    ]
+    p.polygon([at(s, z, -0.1) for s, z in head], coat)
+    p.polygon([at(s, z, -0.1) for s, z in ((0.98, 2.14), (1.0, 2.4), (1.14, 2.16))], dark)
+    _bar(p, at(0.3, 1.7, -0.1), at(1.02, 2.24, -0.1), 0.18 * m, mane)
+    p.polygon(oval(1.54, 1.42, 0.08, 0.08, -0.11), shade(coat, 0.55))
+    p.polygon(oval(1.14, 1.92, 0.06, 0.06, -0.11), (24, 20, 20))
+    _bar(p, at(0.6, 1.98, -0.12), at(0.9, 1.02, -0.12), 0.26 * m, (36, 32, 32))
+    _bar(p, at(0.64, 2.1, -0.13), at(0.84, 1.36, -0.13), 0.07 * m, CAMP_BRASS)
+    p.polygon(oval(0.05, 1.56, 0.2, 0.09, -0.15), (40, 34, 32))
+    _bar(p, at(0.78, 1.32, -0.15), at(-0.85, 1.12, -0.15), 0.07 * m, (40, 34, 32))
+    _bar(p, at(-0.85, 1.12, -0.15), at(-1.5, 0.75, -0.15), 0.05 * m, (60, 58, 62))
+    for s, knee in ((0.56, 0.0), (-0.6, -0.12)):
+        hock = (s + knee, 0.56)
+        _bar(p, at(s, 1.1, -0.2), at(*hock, -0.2), 0.27 * m, coat)
+        _bar(p, at(*hock, -0.2), at(s, 0.12, -0.2), 0.22 * m, coat)
+        p.polygon(oval(s, 0.16, 0.15, 0.16, -0.2), feather)
+        _bar(p, at(s - 0.1, 0.03, -0.2), at(s + 0.12, 0.03, -0.2), 0.08 * m, hoof)
+
+
+def _camp_team(p: Painter, f: Frame, u: float, v: float, rng: random.Random) -> None:
+    """A pair of draught horses at (u, v) skidding a felled trunk up the skid road towards the
+    deck, its butt chained to their evener, and the teamster walking beside them."""
+    m = 1.2 * METRE
+    log_from, log_to = u + 2.6, u + 10.5
+    _camp_log(p, f, (log_from, v + 0.5), (log_to, v + 0.5), 0.05, 0.42, rng)
+    chain = (60, 58, 62)
+    _bar(p, f.at(u + 1.8, v + 0.5, 0.55), f.at(log_from + 0.1, v + 0.5, 0.45), 0.06 * METRE, chain)
+    _bar(
+        p,
+        f.at(u + 1.75, v - 0.4, 0.6),
+        f.at(u + 1.75, v + 1.4, 0.6),
+        0.14 * METRE,
+        shade(TIMBER, 0.8),
+    )
+    for side, coat in ((1.15, CAMP_COATS[1]), (-0.1, CAMP_COATS[0])):
+        x, y = f.at(u, v + side)
+        _camp_horse(p, x, y, -1, coat, m)
+    _camp_hand(p, *f.at(u + 3.4, v - 1.5), CAMP_SHIRTS[0], "walk", -1)
+
+
+def _camp_saw(p: Painter, face: Face, s: float, z: float, long: float = 1.6) -> None:
+    """A two-man crosscut saw hung flat on a wall from `s` along it, its back `z` up: a steel
+    blade `long` metres long bellied along its toothed edge, an upright wooden handle at each
+    end."""
+    teeth = [
+        face.at(s + long * i / 30, z - 0.2 - 0.1 * math.sin(math.pi * i / 30), 0.03)
+        for i in range(31)
+    ]
+    p.polygon(
+        [face.at(s, z, 0.03), face.at(s + long, z, 0.03), *teeth[::-1]], face.tone(CAMP_STEEL)
+    )
+    _rod(
+        p,
+        face,
+        (s + 0.1, z - 0.04),
+        (s + long - 0.1, z - 0.04),
+        0.04,
+        shade(CAMP_STEEL, 1.25),
+        0.03,
+    )
+    for end in (s - 0.1, s + long + 0.1):
+        _rod(p, face, (end, z + 0.16), (end, z - 0.2), 0.08, (150, 118, 80), 0.04)
+
+
+def _camp_cordwood(
+    p: Painter, f: Frame, u0: float, u1: float, v: float, high: float, rng: random.Random
+) -> None:
+    """Cordwood split for the stoves and stacked crosswise in a rick along the ground at `v` from
+    `u0` to `u1`, `high` tall between stakes: the split ends of its sticks out to the front, pale
+    where the axe went through and dark with bark round their backs."""
+    deep = 1.1
+    lit, side = _hall(
+        p, f, (u0, u1, v - deep, v), 0, high, shade(CAMP_BARK, 0.7), shade(CAMP_BARK, 0.9)
+    )
+    z, row = 0.13, 0
+    while z < high - 0.08:
+        s = 0.12 + (0.11 if row % 2 else 0)
+        while s < u1 - u0 - 0.1:
+            r = rng.uniform(0.11, 0.15)
+            _disc(p, lit, s, z, r, shade(CAMP_BARK, rng.uniform(0.7, 0.9)), 0.02)
+            x, y = lit.at(s + 0.02, z + 0.02, 0.03)
+            wedge = rng.uniform(0, math.pi)
+            p.polygon(
+                [
+                    (x + r * 0.85 * M * math.cos(wedge + t), y + r * 0.85 * M * math.sin(wedge + t))
+                    for t in (0, 2.0, 4.2)
+                ],
+                shade(CAMP_WOOD, rng.uniform(0.82, 1.0)),
+            )
+            s += 0.24
+        z += 0.22
+        row += 1
+    for s in (0.04, u1 - u0 - 0.04):
+        _rod(p, lit, (s, 0), (s, high + 0.2), 0.09, shade(TIMBER, 0.75))
+    for s in (0.3, deep - 0.3):
+        _rod(p, side, (s, high), (s + 0.05, high + 0.04), 0.1, shade(CAMP_WOOD, 0.8))
+
+
+def _camp_wheel(p: Painter, f: Frame, u: float, v: float, r: float, paint: RGB) -> None:
+    """A spoked wagon wheel `r` metres round standing at (u, v), its face to the front left."""
+    face = Face(f, u - r, v, True)
+    _disc(p, face, r, r, r, shade(paint, 0.55))
+    _disc(p, face, r, r, r * 0.82, shade(TIMBER, 0.55))
+    for k in range(6):
+        a = math.pi * k / 6
+        _rod(
+            p,
+            face,
+            (r - r * 0.8 * math.cos(a), r - r * 0.8 * math.sin(a)),
+            (r + r * 0.8 * math.cos(a), r + r * 0.8 * math.sin(a)),
+            0.06,
+            paint,
+            0.02,
+        )
+    _disc(p, face, r, r, r * 0.18, CAMP_IRON, 0.03)
+
+
+def _camp_wagon(p: Painter, f: Frame, u: float, v: float, rng: random.Random) -> None:
+    """A log wagon at (u, v), 6 m along u: its two bunks on red wheels carrying felled trunks
+    chained down in a pile, its tongue on the ground, and two loaders on its near side rolling
+    another trunk up two skids onto it with cant hooks."""
+    red = (164, 58, 44)
+    for s in (1.0, 5.0):
+        _camp_wheel(p, f, u + s, v + 1.5, 0.55, red)
+    _hall(p, f, (u + 0.6, u + 5.4, v + 0.55, v + 1.0), 0.45, 0.65, shade(TIMBER, 0.7))
+    for s in (1.0, 5.0):
+        _hall(p, f, (u + s - 0.2, u + s + 0.2, v - 0.1, v + 1.7), 0.65, 0.95, shade(TIMBER, 0.85))
+    _bar(p, f.at(u - 0.2, v + 0.8, 0.6), f.at(u - 2.8, v + 0.8, 0.0), 0.16 * M, shade(TIMBER, 0.8))
+    for row, count in enumerate((3, 2)):
+        for k in reversed(range(count)):
+            c = v + 0.2 + row * 0.38 + k * 0.76
+            _camp_log(p, f, (u - 0.6, c), (u + 6.3, c), 0.95 + row * 0.64, 0.38, rng)
+    for s in (1.6, 4.4):
+        _bar(p, f.at(u + s, v - 0.1, 1.1), f.at(u + s, v + 1.6, 2.4), 0.07 * M, CAMP_IRON)
+    for s in (1.0, 5.0):
+        _camp_wheel(p, f, u + s, v - 0.1, 0.55, red)
+    for s in (1.4, 4.6):
+        _bar(p, f.at(u + s, v - 0.2, 0.95), f.at(u + s, v - 2.4, 0.0), 0.14 * M, shade(TIMBER, 0.9))
+    _camp_log(p, f, (u - 0.2, v - 1.5), (u + 6.0, v - 1.5), 0.35, 0.36, rng)
+    _camp_hand(p, *f.at(u + 1.0, v - 3.0), CAMP_SHIRTS[5], "hook", 1)
+    _camp_hand(p, *f.at(u + 4.6, v - 3.1), CAMP_SHIRTS[2], "hook", -1)
+
+
+def _camp_donkey(
+    p: Painter, f: Frame, u: float, v: float, hauls: tuple[float, float, float]
+) -> Point:
+    """A steam donkey on its log sled at (u, v): a tall iron boiler with a brass band and its
+    stack, the engine and its winding drum before it, the wire rope running off the drum to
+    `hauls` (u, v, z), and the engineer at the levers. Returns where its stack smokes."""
+    for dv in (0.2, 1.8):
+        _camp_log(p, f, (u - 0.5, v + dv), (u + 4.5, v + dv), 0.0, 0.26, random.Random(3))
+    _hall(p, f, (u - 0.3, u + 4.3, v, v + 2.0), 0.45, 0.6, shade(TIMBER, 0.8), shade(TIMBER, 1.05))
+    bx, by = f.at(u + 0.9, v + 1.0, 0.6)
+    _turned(p, bx, by, [(0, 0.55 * M), (2.2 * M, 0.55 * M)], CAMP_IRON, shade(CAMP_IRON, 1.3))
+    for z in (0.5, 1.6):
+        p.ellipse(
+            bx - 0.57 * M, by - (z + 0.1) * M, bx + 0.57 * M, by - z * M + 0.02 * M, CAMP_BRASS
+        )
+    _turned(p, bx, by - 2.2 * M, [(0, 0.16 * M), (1.9 * M, 0.16 * M)], shade(CAMP_IRON, 0.9))
+    _turned(
+        p, bx, by - 4.1 * M, [(0, 0.26 * M), (0.3 * M, 0.32 * M)], CAMP_IRON, shade(CAMP_IRON, 0.6)
+    )
+    _hall(p, f, (u + 2.0, u + 3.4, v + 0.3, v + 1.7), 0.6, 1.3, shade(CAMP_IRON, 1.2), CAMP_IRON)
+    drum = (u + 3.9, v + 1.0)
+    _camp_log(p, f, (drum[0], v + 0.2), (drum[0], v + 1.8), 0.7, 0.4, random.Random(4), CAMP_IRON)
+    x0, y0 = f.at(*drum, 1.1)
+    x1, y1 = f.at(*hauls)
+    _bar(p, (x0, y0), ((x0 + x1) / 2, (y0 + y1) / 2 + 0.1 * M), 0.06 * M, (40, 40, 44))
+    _bar(p, ((x0 + x1) / 2, (y0 + y1) / 2 + 0.1 * M), (x1, y1), 0.06 * M, (40, 40, 44))
+    _camp_hand(p, *f.at(u + 2.6, v - 0.6), CAMP_SHIRTS[1], "saw", 1)
+    return bx, by - 4.5 * M
+
+
+def _camp_fire(p: Painter, f: Frame, u: float, v: float, rng: random.Random) -> Point:
+    """The cook's fire at (u, v): a ring of stones round glowing embers and flames, an iron pot
+    hung over them from a tripod of poles, a log to sit on and the cook stirring it in his white
+    apron, with the camp dog lying by. Returns where its smoke rises."""
+    x, y = f.at(u, v)
+    _oval_glaze(p, x - 1.4 * M, y - 0.5 * M, x + 1.6 * M, y + 0.6 * M, (40, 34, 30), 0.45)
+    for k in range(9):
+        a = 2 * math.pi * k / 9
+        sx, sy = x + 0.85 * M * math.cos(a), y + 0.42 * M * math.sin(a)
+        p.blob(sx - 0.2 * M, sy - 0.18 * M, sx + 0.2 * M, sy + 0.1 * M, (150, 146, 138))
+    p.blob(x - 0.6 * M, y - 0.3 * M, x + 0.6 * M, y + 0.25 * M, (70, 40, 30))
+    p.blob(x - 0.5 * M, y - 0.75 * M, x + 0.5 * M, y + 0.3 * M, (255, 150, 50), 110)
+    for dx, tall in ((-0.25, 0.7), (0.05, 1.0), (0.3, 0.6)):
+        p.polygon(
+            [(x + (dx - 0.14) * M, y), (x + dx * M, y - tall * M), (x + (dx + 0.14) * M, y)],
+            CAMP_FLAME,
+        )
+        p.polygon(
+            [(x + (dx - 0.06) * M, y), (x + dx * M, y - tall * 0.6 * M), (x + (dx + 0.06) * M, y)],
+            (255, 236, 150),
+        )
+    top = (x, y - 2.0 * M)
+    for dx, dy in ((-0.9, 0.3), (0.9, 0.3), (0.1, -0.45)):
+        _bar(p, (x + dx * M, y + dy * M), top, 0.08 * M, (120, 96, 70))
+    _bar(p, top, (x, y - 1.35 * M), 0.04 * M, CAMP_IRON)
+    _turned(p, x, y - 0.75 * M, [(0, 0.3 * M), (0.55 * M, 0.38 * M)], (40, 38, 40), (24, 22, 24))
+    _camp_log(p, f, (u - 1.2, v + 1.6), (u + 1.6, v + 1.6), 0.0, 0.22, rng)
+    _camp_hand(p, *f.at(u + 1.3, v - 0.3), CAMP_APRON, "cook", -1)
+    _camp_dog(p, *f.at(u - 1.0, v - 1.6), 1)
+    return x + 0.1 * M, y - 2.2 * M
+
+
+def _camp_dog(p: Painter, x: float, y: float, facing: int) -> None:
+    """The camp dog lying on (x, y), drawn half as big again as it is so it shows: a brown dog
+    with a pale chest, its head up and its tail curled round."""
+    s = 1.5 * METRE
+    fc = facing
+    p.blob(x - 0.5 * s, y - 0.18 * s, x + 0.5 * s, y + 0.06 * s, (40, 34, 30))
+    p.blob(x - 0.45 * s, y - 0.34 * s, x + 0.3 * s, y, CAMP_DOG)
+    p.blob(x - 0.4 * s, y - 0.34 * s, x + 0.2 * s, y - 0.22 * s, shade(CAMP_DOG, 1.2))
+    hx = x + fc * 0.34 * s
+    p.blob(hx - 0.15 * s, y - 0.5 * s, hx + 0.15 * s, y - 0.24 * s, CAMP_DOG)
+    p.blob(
+        hx + fc * 0.08 * s - 0.08 * s,
+        y - 0.4 * s,
+        hx + fc * 0.08 * s + 0.12 * s,
+        y - 0.28 * s,
+        (230, 214, 190),
+    )
+    p.polygon(
+        [
+            (hx - 0.1 * s, y - 0.46 * s),
+            (hx - 0.06 * s, y - 0.62 * s),
+            (hx + 0.02 * s, y - 0.48 * s),
+        ],
+        shade(CAMP_DOG, 0.6),
+    )
+    _bar(p, (x - fc * 0.45 * s, y - 0.12 * s), (x - fc * 0.6 * s, y - 0.32 * s), 0.08 * s, CAMP_DOG)
+
+
+def _camp_chopping(p: Painter, f: Frame, u: float, v: float, rng: random.Random) -> None:
+    """A chopping block at (u, v) with a hand splitting stove wood on it, split sticks thrown
+    about it and heaped beside it, and chips round it."""
+    x, y = f.at(u, v)
+    _oval_glaze(p, x - 1.4 * M, y - 0.5 * M, x + 1.4 * M, y + 0.6 * M, CAMP_SAWDUST, 0.5)
+    _turned(p, x, y, [(0, 0.34 * M), (0.6 * M, 0.32 * M)], shade(CAMP_BARK, 1.1), CAMP_WOOD)
+    for _ in range(9):
+        sx, sy = x + rng.uniform(0.6, 2.2) * M, y + rng.uniform(-0.5, 0.4) * M
+        a = rng.uniform(0, math.pi)
+        _bar(
+            p,
+            (sx - 0.3 * M * math.cos(a), sy - 0.15 * M * math.sin(a)),
+            (sx + 0.3 * M * math.cos(a), sy + 0.15 * M * math.sin(a)),
+            0.16 * M,
+            shade(CAMP_WOOD, rng.uniform(0.75, 0.95)),
+        )
+    _camp_hand(p, *f.at(u - 0.2, v - 1.0), CAMP_SHIRTS[5], "axe", 1)
+
+
+def _camp_bucking(p: Painter, f: Frame, u: float, v: float, rng: random.Random) -> None:
+    """Two fellers bucking a big felled trunk lying at (u, v) into lengths with a crosscut saw,
+    one at each end of it, its sawn butt to the front and a length already cut off beside it."""
+    _camp_log(p, f, (u, v), (u - 9.0, v + 2.5), 0.0, 0.62, rng, CAMP_BARKS[0], 0.7)
+    _camp_log(p, f, (u + 4.2, v - 0.6), (u + 0.6, v + 0.2), 0.0, 0.62, rng, CAMP_BARKS[0])
+    cut = f.at(u - 2.0, v + 0.55, 1.35)
+    _bar(
+        p,
+        (cut[0] - 1.3 * M, cut[1] + 0.25 * M),
+        (cut[0] + 1.2 * M, cut[1] - 0.2 * M),
+        0.12 * M,
+        CAMP_STEEL,
+    )
+    _camp_hand(p, *f.at(u - 2.4, v - 0.9), CAMP_SHIRTS[3], "saw", 1)
+    _camp_hand(p, *f.at(u - 1.6, v + 2.1), CAMP_SHIRTS[1], "saw", -1)
 
 
 def logging_camp() -> Sprite:
-    """A logging camp in a clearing of fresh stumps: a long log bunkhouse with a smoking stone
-    chimney and a cook shack beside it, an open shed over a sawhorse and a grindstone, felled
-    trunks stacked high on a log deck and more loaded on a timber wagon waiting for the road,
-    and an axe left in a stump."""
-    p = Painter(36, 26, (17, 17))
-    m = METRE
-    _ruts(p, [(5, 4.4), (9, 5.6), (14, 6.8)])
-    _worn(p, -1, 2.6, 4.6)
-    _worn(p, 6, 2.8, 5)
-    p.shadow(12, 3)
-    shingle = (84, 70, 52)
-    sx, sy, _, _ = _cabin(p, -6.5, -3.0, 10, 5, shingle, True)
-    smoke = (214, 214, 218)
-    for i in range(3):
-        r = 0.9 + 0.4 * i
-        p.blob(
-            sx + 0.8 * i - r, sy - 1.6 * i - 1 - r, sx + 0.8 * i + r, sy - 1.6 * i - 1 + r, smoke
-        )
-    _cabin(p, -12.5, 1.6, 5, 4, shade(shingle, 1.1), True)
-    post, roof = (96, 74, 50), (110, 92, 70)
-    shed = [(-3.6, 3.2), (0.4, 1.2), (0.4, 4.4), (-3.6, 6.4)]
-    for px, py in shed:
-        p.line([(px, py), (px, py - 2.4 * m)], post)
-    p.polygon([(x, y - 2.4 * m) for x, y in shed], roof, shade(roof, 0.65))
-    p.line([(-2.6, 4.8), (-1.0, 4.0)], (150, 112, 70))
-    p.line([(-2.4, 4.0), (-1.2, 5.0)], (150, 112, 70))
-    p.ellipse(-0.6, 3.2, 0.4, 4.4, (150, 146, 140))
-    _log_pile(p, 7.0, -1.4, (5, 4, 3, 2), 8)
-    wx, wy = 1.8, 5.4
-    wagon = (110, 82, 56)
-    p.hall(wx + 2.4, wy + 1.0, 6 * m, 1.8 * m, 0.4 * m, wagon, shade(wagon, 1.1))
-    _log_pile(p, wx, wy - 0.2, (3, 2), 7)
-    for cx in (wx + 0.8, wx + 4.6):
-        p.ellipse(cx - 0.6 * m, wy + 1.4, cx + 0.6 * m, wy + 1.4 + 1.2 * m, (70, 52, 38))
-    log, end = (128, 88, 52), (220, 184, 130)
-    for x, y in ((-14.6, 4.6), (-7.2, 5.8), (12.6, -3.6), (-15.6, -1.6), (13.8, 3.4), (-9.6, 6.6)):
-        p.rect(x - 0.4, y - 0.6, x + 0.4, y, shade(log, 0.9))
-        p.ellipse(x - 0.5, y - 0.9, x + 0.5, y - 0.4, end)
-    p.line([(-7.0, 5.0), (-6.3, 4.3)], (112, 84, 54))
-    p.rect(-7.5, 4.8, -6.8, 5.1, METAL)
+    """A logging camp in the clearing felled for it in the woods, like a well-made model on a
+    layout, trees of the woods still standing in it and round it: a long bunkhouse of honey
+    coloured peeled logs with a porch and a lantern and saws hung on its wall, a cookhouse with a
+    great fieldstone chimney smoking hard and its cordwood stacked high, and a little office
+    behind a white picket fence flying the camp's pennant, all under light cedar shakes with
+    doors and shutters in the green of its tier; two log decks of felled trunks, pale sawn ends
+    out, with loaders on top; a steam donkey hauling a trunk in on its wire rope; a pair of
+    draught horses skidding another up the skid road with their teamster; a log wagon being
+    loaded; fellers bucking a great trunk; a hand splitting stove wood; the cook at his fire
+    with the camp dog; and stumps, slash, bark, sawn planks, a mossy fallen trunk and saplings
+    all about. The woods are cleared from round it on the ground, which shows the clearing's
+    floor (railroads.ui.pixel.ground_palette.MILL_CLEARING, FELLED_REACH)."""
+    rng = random.Random(11)
+    p = Painter(62, 50, (31, 33))
+    f = Frame(0.8, 0)
+    _patches(
+        p,
+        f,
+        [
+            (-20.0, -3.6, 7.0, 2.6),
+            (-13.0, -11.0, 4.5, 4.0),
+            (-4.5, -10.0, 3.2, 3.0),
+            (-3.0, 0.5, 4.5, 5.0),
+            (1.0, 10.0, 6.5, 5.5),
+            (7.5, -4.5, 5.0, 2.6),
+            (10.5, 15.5, 3.5, 3.0),
+        ],
+        CAMP_EARTH,
+        0.55,
+    )
+    for path in (
+        [(-17.0, -4.0), (-12.0, -6.5), (-8.0, -8.5), (-4.5, -10.0)],
+        [(-4.5, -10.0), (0.0, -8.5), (4.0, -7.0)],
+        [(-12.0, -4.5), (-8.0, -1.0), (-4.0, 3.0), (-1.0, 7.5), (-5.0, 15.0), (-7.0, 20.0)],
+        [(4.0, -7.0), (8.0, -2.0), (11.0, 3.0)],
+    ):
+        steps = [
+            (ua + (ub - ua) * t / 4, va + (vb - va) * t / 4)
+            for (ua, va), (ub, vb) in itertools.pairwise(path)
+            for t in range(4)
+        ]
+        _patches(p, f, [(u, v, 1.6, 1.6) for u, v in [*steps, path[-1]]], CAMP_PATH, 0.85)
+    trail = [(5.0, 7.4), (9.0, 7.0), (13.0, 6.8), (16.5, 6.9), (19.5, 7.2)]
+    _patches(p, f, [(u, v, 2.4, 3.0) for u, v in trail], CAMP_MUD, 0.7)
+    _patches(p, f, [(2.0, 4.0, 4.0, 3.0), (11.0, 13.0, 2.5, 2.5)], CAMP_SAWDUST, 0.45)
+    for u, v, r in ((10.0, 7.6, 0.8), (17.5, 6.0, 0.6), (-1.0, -6.0, 0.7)):
+        x, y = f.at(u, v)
+        p.blob(x - r * M, y - r * M * 0.4, x + r * M, y + r * M * 0.4, CAMP_PUDDLE)
+    _camp_tree(p, f, -30.0, 9.0, ("pine", 1.5, 0.3, 41))
+    _camp_tree(p, f, -19.4, 14.9, ("leafy", 2.4, 0.45, 31))
+    _camp_tree(p, f, 2.0, 24.0, ("pine", 1.7, 0.7, 37))
+    for u, v, r, high in ((-12.0, 14.0, 0.45, 0.5), (-2.0, 20.0, 0.5, 0.6)):
+        _camp_stump(p, f, u, v, r, high)
+    _camp_slash(p, f, -6.0, 21.0, 4.0, rng)
+    _camp_cabin(p, f, -9.5, 21.4, (6.0, 5.0), rng, door=2.0, windows=(4.4,), chimney="pipe")
+    _camp_pickets(p, f, (-9.6, 20.0), (-8.2, 20.0))
+    _camp_pickets(p, f, (-6.8, 20.0), (-3.4, 20.0))
+    _camp_pickets(p, f, (-3.4, 20.0), (-3.4, 23.0))
+    _camp_flag(p, f, -1.8, 26.6, 6.5)
+    sx, sy = _camp_cabin(
+        p,
+        f,
+        -28.0,
+        -1.6,
+        (16.0, 7.0),
+        rng,
+        door=8.0,
+        windows=(2.4, 13.6),
+        chimney="pipe",
+        porch=(4.5, 11.5),
+        saws=((14.6, 1.7),),
+    )
+    tops = _camp_deck(p, f, (-6.6, 8.4), 11.0, (8, 7, 6, 5, 4, 3), 0.42, rng)
+    loaders = ((CAMP_SHIRTS[0], 1), (CAMP_SHIRTS[2], -1))
+    for (u, v, z), (shirt, facing) in zip(tops[::2], loaders, strict=False):
+        _camp_hand(p, *f.at(u - 2.0 * facing, v, z), shirt, "hook", facing)
+    dx, dy = _camp_donkey(p, f, 8.0, 14.5, (17.5, 11.0, 0.5))
+    _camp_log(p, f, (17.5, 11.0), (22.5, 10.3), 0.0, 0.4, rng, CAMP_BARKS[2])
+    _camp_deck(p, f, (-6.8, -2.8), 6.0, (6, 5, 4, 3), 0.4, rng, across=True)
+    cx, cy = _camp_cabin(
+        p, f, -18.5, -14.5, (9.0, 7.0), rng, door=3.0, windows=(6.6,), chimney="stone"
+    )
+    _camp_cordwood(p, f, -17.0, -11.0, -15.2, 1.7, rng)
+    fx, fy = _camp_fire(p, f, -4.2, -10.0, rng)
+    _camp_log(p, f, (11.0, 5.0), (5.5, 5.4), 0.0, 0.4, rng, CAMP_BARKS[1])
+    _camp_team(p, f, 13.5, 6.4, rng)
+    _camp_wagon(p, f, 4.1, -6.0, rng)
+    _camp_planks(p, f, 14.0, -7.0, 3.6, 4)
+    _camp_bark(p, f, 12.0, -12.0, 3.0, rng)
+    _camp_chopping(p, f, -4.8, -17.8, rng)
+    _camp_bucking(p, f, 1.0, -21.0, rng)
+    for u, v, r, high, axe in (
+        (21.0, 1.0, 0.5, 0.55, True),
+        (24.0, -1.5, 0.45, 0.5, False),
+        (16.5, -11.0, 0.45, 0.5, False),
+        (-9.0, -22.5, 0.5, 0.55, False),
+        (-24.0, -8.5, 0.45, 0.5, False),
+        (4.5, -16.5, 0.4, 0.45, False),
+        (11.5, -18.5, 0.5, 0.5, False),
+    ):
+        _camp_stump(p, f, u, v, r, high, axe)
+    _camp_slash(p, f, 19.0, -6.5, 3.4, rng)
+    _camp_log(p, f, (18.0, -6.0), (22.5, -2.5), 0.0, 0.42, rng, CAMP_MOSSY, 0.7)
+    _camp_tree(p, f, -24.0, -5.0, ("pine", 1.25, 0.5, 43), 0.9)
+    _camp_tree(p, f, 8.1, -17.7, ("leafy", 0.95, 0.35, 47), 0.0)
+    _camp_tree(p, f, 25.0, 3.0, ("pine", 1.3, 0.55, 53), 1.0)
+    _camp_tree(p, f, 22.5, -9.0, ("leafy", 0.8, 0.8, 59), 0.0)
+    _camp_tree(p, f, -3.2, -25.8, ("pine", 1.2, 0.4, 61), 1.0)
+    _camp_smoke(p, cx, cy, 6, thick=1.35)
+    _camp_smoke(p, sx, sy, 4)
+    _camp_smoke(p, dx, dy, 5, CAMP_COAL_SMOKE, 1.2)
+    _camp_smoke(p, fx, fy, 3, thick=0.7)
     return p.sprite()
 
 

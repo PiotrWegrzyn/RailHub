@@ -29,7 +29,14 @@ from railroads.sim.steps import Steps, finish
 from railroads.sim.tilemap import Relief, Terrain, TileMap
 from railroads.sim.track_rules import TrackBed
 from railroads.ui.biomes import Biome, biome_grid
-from railroads.ui.building_spots import BuildingSpots, cell_spots
+from railroads.ui.building_spots import (
+    BuildingSpots,
+    cell_spots,
+    easter_egg,
+    field_middle,
+    first_edge,
+    plots_of,
+)
 from railroads.ui.iso_camera import PIXEL_CELL_WIDTH
 from railroads.ui.pixel.art.facilities import SHED_HEADINGS, shed_sprite
 from railroads.ui.pixel.art.ports import PORT_HEADINGS, port_sprite
@@ -383,6 +390,10 @@ class Scenery:
         xs.append(x)
         ys.append(y)
         sprites.append(np.full(len(x), sheet.index("rocks")))
+        x, y = saucer_spots(constructions)
+        xs.append(x)
+        ys.append(y)
+        sprites.append(np.full(len(x), sheet.index("flying_saucer")))
         stations = constructions.every_station_cell()
         station_from = sum(len(x) for x in xs)
         if stations:
@@ -795,6 +806,20 @@ def _jitter(
     dx = (hash01(rows, cols, k, 4) - 0.5) * 2 * spread
     dy = (hash01(rows, cols, k, 5) - 0.5) * 2 * spread
     return np.asarray(cx + dx, dtype=np.float64), np.asarray(cy + dy, dtype=np.float64)
+
+
+def saucer_spots(constructions: Constructions) -> tuple[FloatArray, FloatArray]:
+    """Where a flying saucer hovers over a maize field, at the open middle of each field that
+    holds its surprise (railroads.ui.building_spots.EASTER_EGG_ODDS), in cells."""
+    grid = constructions.tile_map.grid
+    spots = []
+    for plot in plots_of(constructions, FIELD_KINDS)[BuildingKind.MAIZE_FIELD]:
+        if easter_egg(*plot.cell):
+            cx, cy = grid.center(*plot.cell)
+            dx, dy = field_middle(first_edge(*plot.cell))
+            spots.append((float(cx) + dx, float(cy) + dy))
+    x, y = np.array(spots, dtype=np.float64).reshape(-1, 2).T
+    return x, y
 
 
 def building_picture(sheet: SpriteSheet, kind: BuildingKind, look: int) -> int:

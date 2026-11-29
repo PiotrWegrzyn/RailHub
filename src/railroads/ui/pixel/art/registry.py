@@ -26,6 +26,7 @@ from railroads.ui.pixel.art import (
     grand_modern,
     tank_works,
 )
+from railroads.ui.pixel.art.air_and_sushi import airport, sushi_hut
 from railroads.ui.pixel.art.aircraft import plane_factory
 from railroads.ui.pixel.art.arms_and_rails import gun_factory, railway_works
 from railroads.ui.pixel.art.churches import basilica, cathedral, church, st_peters
@@ -37,13 +38,11 @@ from railroads.ui.pixel.art.collieries import (
     iron_mine,
 )
 from railroads.ui.pixel.art.commerce import (
-    airport,
     builders_yard,
     car_dealer,
     department_store,
     hotel,
     jeweller,
-    sushi_hut,
     tavern,
 )
 from railroads.ui.pixel.art.crafts import (
@@ -67,8 +66,6 @@ from railroads.ui.pixel.art.facilities import FACILITIES
 from railroads.ui.pixel.art.farms import (
     bananas,
     beekeeper,
-    cattle_ranch,
-    chicken_farm,
     coffee_plantation,
     cotton_field,
     date_palms,
@@ -80,7 +77,6 @@ from railroads.ui.pixel.art.farms import (
     orange_farm,
     orchard,
     pasture,
-    pig_farm,
     potato_farm,
     rice_paddy,
     rubber_plantation,
@@ -89,9 +85,10 @@ from railroads.ui.pixel.art.farms import (
     tea_plantation,
     vineyard,
 )
-from railroads.ui.pixel.art.furs_and_cocoa import cocoa_plantation, mink_farm, trapper
+from railroads.ui.pixel.art.furs_and_cocoa import cocoa_plantation, trapper
 from railroads.ui.pixel.art.gas_works import gasworks
 from railroads.ui.pixel.art.grown import grown
+from railroads.ui.pixel.art.herds import cattle_ranch, chicken_farm, mink_farm, pig_farm
 from railroads.ui.pixel.art.homes import TOWERS, flats, house, skyscraper, tenement
 from railroads.ui.pixel.art.industry import (
     appliance_factory,
@@ -131,8 +128,6 @@ from railroads.ui.pixel.art.industry import (
 )
 from railroads.ui.pixel.art.landmarks import (
     amusement_park,
-    film_studio,
-    gigafactory,
     olympic_stadium,
     pear_hq,
     royal_palace,
@@ -143,7 +138,7 @@ from railroads.ui.pixel.art.landmarks import (
 )
 from railroads.ui.pixel.art.luxury_crafts import crystal_glassworks, perfumery, sculptor
 from railroads.ui.pixel.art.luxury_houses import chocolate_factory, fashion_house, piano_factory
-from railroads.ui.pixel.art.maize_farm import maize_field
+from railroads.ui.pixel.art.maize_farm import flying_saucer, maize_field
 from railroads.ui.pixel.art.military import base, headquarters, outpost
 from railroads.ui.pixel.art.mines import (
     clay_pit,
@@ -176,6 +171,7 @@ from railroads.ui.pixel.art.provisions import (
     mega_bakery,
     mega_dairy,
 )
+from railroads.ui.pixel.art.sericulture import silk_farm
 from railroads.ui.pixel.art.shipyards import shipyard
 from railroads.ui.pixel.art.showpieces import (
     big_clock_maker,
@@ -187,6 +183,7 @@ from railroads.ui.pixel.art.showpieces import (
 )
 from railroads.ui.pixel.art.silver_and_mint import mint, silver_mine
 from railroads.ui.pixel.art.stations import SQUARE_STATIONS, TURNED_STATIONS
+from railroads.ui.pixel.art.studio_and_giga import film_studio, gigafactory
 from railroads.ui.pixel.art.tank_works import tank_factory
 
 __all__ = [
@@ -211,6 +208,9 @@ __all__ = [
 TREE_SCALES = {"pine_": 1.0, "leafy_": 1.0, "acacia_": 1.0}
 
 HOMES = ("house", "tenement", "flats", "skyscraper")
+
+# What stands on the map at the scale of the buildings but is not one.
+AT_HOUSE_SCALE = ("flying_saucer",)
 
 # Ports fill their cell to its edges and reach out of it over the water
 # (railroads.ui.pixel.art.ports), drawn to the cell at a scale of their own.
@@ -249,7 +249,7 @@ SPRITES: dict[str, Callable[[], Sprite]] = {
     "fashion_house": fashion_house,
     "trapper": trapper,
     "mink_farm": mink_farm,
-    "silk_farm": orchard,
+    "silk_farm": silk_farm,
     "cocoa_plantation": cocoa_plantation,
     "perfumery": perfumery,
     "chocolate_factory": chocolate_factory,
@@ -327,6 +327,7 @@ SPRITES: dict[str, Callable[[], Sprite]] = {
     "rice_paddy": rice_paddy,
     "soy_field": soy_field,
     "maize_field": maize_field,
+    "flying_saucer": flying_saucer,
     "tea_plantation": tea_plantation,
     "soy_sauce_brewery": soy_sauce_brewery,
     "tofu_maker": tofu_maker,
@@ -429,7 +430,7 @@ def _base_scale(name: str) -> float:
             return tree_scale
     if name in PORTS or BuildingKind.__members__.get(name.upper()) in PORT_KINDS:
         return PORT_SCALE
-    if name.startswith(HOMES) or name.upper() in BuildingKind.__members__:
+    if name.startswith(HOMES) or name in AT_HOUSE_SCALE or name.upper() in BuildingKind.__members__:
         return SCALE
     return 1.0
 
