@@ -630,7 +630,7 @@ window (H) lists the same.
 | Maize field | 10 maize |  | 1.2 fuel (from oil and fuel demand 11) |
 | Tea plantation | 12 tea |  |  |
 | Tofu maker | 40 tofu | 16 soybeans |  |
-| Miso maker | 40 miso | 10 soybeans, 6 rice, 4 salt |  |
+| Miso maker | 40 miso | 7.2 soybeans, 4.4 rice, 2.92 salt |  |
 | Fish drying shed | 40 dried fish | 16 fish, 4 salt |  |
 | Cattle ranch | 2 cattle, 12 milk |  | 70 feed (from farming demand 2) |
 | Pig farm | 8 pigs |  | 40 feed (from farming demand 2), 20 potatoes (from 1600) |
@@ -644,8 +644,8 @@ window (H) lists the same.
 | Mega bakery | 984.4 bread | 328.1 wheat | 19.69 refined sugar (from 1800) |
 | Big tofu maker | 150 tofu | 60 soybeans |  |
 | Mega tofu maker | 562.5 tofu | 225 soybeans |  |
-| Big miso maker | 150 miso | 37.5 soybeans, 22.5 rice, 15 salt |  |
-| Mega miso maker | 562.5 miso | 140.6 soybeans, 84.38 rice, 56.25 salt |  |
+| Big miso maker | 150 miso | 27 soybeans, 16.5 rice, 10.95 salt |  |
+| Mega miso maker | 562.5 miso | 101.2 soybeans, 61.88 rice, 41.06 salt |  |
 | Big fish drying shed | 150 dried fish | 60 fish, 15 salt |  |
 | Mega fish drying shed | 562.5 dried fish | 225 fish, 56.25 salt |  |
 | Mine (1700) | 30 coal |  | 6 planks (from wood demand 2), 1.5 machinery (from machines and tools demand 8), 3 fuel (from oil and fuel demand 11) |
@@ -667,15 +667,15 @@ window (H) lists the same.
 | Mega factory (1780) | 170 goods | 56.67 steel (from era 2), 28.33 copper (from era 4), 28.33 machinery (from era 3) | 17 paper (from mail and press demand 10), 8 bricks, 8 cement (from era 3) |
 | Cannery (1810) | 200 cans | 60 fruit, 20 steel (from era 2) |  |
 | Textile mill (1780) | 25 clothes | 62.5 fibre |  |
-| Furniture maker | 12 furniture | 48 planks | 6 wax, 6 leather (from textiles and household demand 9) |
+| Furniture maker | 12 furniture | 16.8 planks | 6 wax, 6 leather (from textiles and household demand 9) |
 | Tool works (era 3) | 50 tools | 50 steel (from era 2) |  |
 | Winery | 1.8 wine | 14.4 grapes | 3.6 barrels |
-| Barrel maker | 25 barrels | 12.5 planks |  |
+| Barrel maker | 25 barrels | 12.25 planks |  |
 | Refinery (era 2) | 600 fuel | 600 oil (from era 2) |  |
-| Chemical works (era 3) | 60 chemicals, 30 fertiliser | 30 salt, 30 boiler fuel | 15 limestone |
+| Chemical works (era 3) | 60 chemicals, 30 fertiliser | 26.4 salt, 26.4 boiler fuel | 15 limestone |
 | Electronics plant (era 6) | 30 electronics | 30 copper (from era 4), 30 chemicals (from era 3) |  |
-| Car factory (era 4) | 12 cars | 60 steel (from era 2), 24 fuel (from era 2) | 12 leather (from vehicles demand 12) |
-| Gun factory (era 3) | 60 guns | 30 steel (from era 2), 15 planks |  |
+| Car factory (era 4) | 12 cars | 74.4 steel (from era 2), 30 fuel (from era 2) | 12 leather (from vehicles demand 12) |
+| Gun factory (era 3) | 60 guns | 32.4 steel (from era 2), 16.2 planks |  |
 | Tank factory (era 5) | 12 tanks | 72 steel (from era 2), 24 fuel (from era 2) |  |
 | Aircraft factory (era 5) | 12 planes | 36 steel (from era 2), 12 copper (from era 4), 12 fuel (from era 2), 12 electronics (from era 6) |  |
 | Steel mill (era 2) | 120 steel | 150 iron ore (from era 2), 300 coal (from 1700) |  |
@@ -685,8 +685,8 @@ window (H) lists the same.
 | Gasworks (era 2) | 120 gas | 60 coal (from 1700) |  |
 | Potter | 25 pots | 12.5 clay |  |
 | Tile works | 20 stove tiles | 10 clay, 5 sand |  |
-| Foundry (1800) | 25 castings | 12.5 iron ore (from era 2), 6.25 sand |  |
-| Dairy | 70 dairy products | 28 milk |  |
+| Foundry (1800) | 25 castings | 9.5 iron ore (from era 2), 4.75 sand |  |
+| Dairy | 70 dairy products | 46.2 milk |  |
 | Railway works |  | 120 steel (from era 2) |  |
 | Machine works (era 3) | 25 machinery | 25 steel (from era 2), 12.5 copper (from era 4) |  |
 | Brickworks | 13 bricks | 91 clay | 13 coal (from 1700) |
@@ -696,21 +696,21 @@ window (H) lists the same.
 | Distillery (1600) | 2 vodka | 10 potatoes | 0.8 glass |
 | Sake brewery | 10 sake | 20 rice |  |
 | Tannery | 25 leather | 12.5 livestock | 6.25 limestone |
-| Shoe factory (1850) | 12 shoes | 24 leather | 6 wax |
+| Shoe factory (1850) | 12 shoes | 14.4 leather | 6 wax |
 | Plastics works (era 6) | 60 plastics | 30 oil (from era 2), 30 chemicals (from era 3) |  |
 | Appliance factory (era 6) | 20 appliances | 20 steel (from era 2), 10 copper (from era 4), 10 plastics (from era 6), 5 electronics (from era 6) |  |
 | Paper mill (1150) | 60 paper | 6 wood chips | 15 chemicals (from era 3) |
-| Printing works (1600) | 2,000 newspapers | 100 paper (from 1150) |  |
+| Printing works (1600) | 300 newspapers | 60 paper (from 1150) |  |
 | Sugar refinery (1800) | 10 refined sugar | 10 sugar | 6.667 heating, 1 paper (from 1150), 1 limestone |
-| Porcelain works (1710) | 20 porcelain | 10 clay | 5 coal (from 1700) |
-| Butcher (1600) | 70 meat | 28 animals |  |
+| Porcelain works (1710) | 20 porcelain | 42 clay | 5 coal (from 1700) |
+| Butcher (1600) | 70 meat | 30.1 animals |  |
 | Power plant (era 3) |  | 600 coal (from 1700) |  |
 | Diesel power plant (era 5) |  | 5,000 fuel (from era 2) |  |
 | Gas power plant (era 6) |  | 1,500 gas (from era 2) |  |
 | Battery gigafactory |  | 200 chemicals (from era 3), 120 electronics (from era 6), 120 steel (from era 2) | 200 copper (from era 4) |
-| Juice works (1870) | 60 juice | 30 fruit, 30 glass, 15 plastics (from era 6) | 3 refined sugar (from 1800) |
-| Big juice works (1870) | 225 juice | 112.5 fruit, 112.5 glass, 56.25 plastics (from era 6) | 11.25 refined sugar (from 1800) |
-| Mega juice works (1870) | 843.8 juice | 421.9 fruit, 421.9 glass, 210.9 plastics (from era 6) | 42.19 refined sugar (from 1800) |
+| Juice works (1870) | 60 juice | 24.6 fruit, 24.6 glass, 12.3 plastics (from era 6) | 3 refined sugar (from 1800) |
+| Big juice works (1870) | 225 juice | 92.25 fruit, 92.25 glass, 46.12 plastics (from era 6) | 11.25 refined sugar (from 1800) |
+| Mega juice works (1870) | 843.8 juice | 345.9 fruit, 345.9 glass, 173 plastics (from era 6) | 42.19 refined sugar (from 1800) |
 | Cola bottling plant | 60 cola | 15 refined sugar (from 1800), 6 chemicals (from era 3), 3 coffee (from 1700) | 12 glass |
 | Big steel mill (era 2) | 300 steel | 375 iron ore (from era 2), 750 coal (from 1700) |  |
 | Mega steel mill (era 2) | 750 steel | 937.5 iron ore (from era 2), 1,875 coal (from 1700) |  |
@@ -718,12 +718,12 @@ window (H) lists the same.
 | Mega potter | 156.2 pots | 78.12 clay |  |
 | Big tile works | 50 stove tiles | 25 clay, 12.5 sand |  |
 | Mega tile works | 125 stove tiles | 62.5 clay, 31.25 sand |  |
-| Big foundry (1800) | 62.5 castings | 31.25 iron ore (from era 2), 15.62 sand |  |
-| Mega foundry (1800) | 156.2 castings | 78.12 iron ore (from era 2), 39.06 sand |  |
-| Big dairy | 262.5 dairy products | 105 milk |  |
-| Mega dairy | 984.4 dairy products | 393.8 milk |  |
-| Big gun factory (era 3) | 150 guns | 75 steel (from era 2), 37.5 planks |  |
-| Mega gun factory (era 3) | 375 guns | 187.5 steel (from era 2), 93.75 planks |  |
+| Big foundry (1800) | 62.5 castings | 23.75 iron ore (from era 2), 11.88 sand |  |
+| Mega foundry (1800) | 156.2 castings | 59.38 iron ore (from era 2), 29.69 sand |  |
+| Big dairy | 262.5 dairy products | 173.2 milk |  |
+| Mega dairy | 984.4 dairy products | 649.7 milk |  |
+| Big gun factory (era 3) | 150 guns | 81 steel (from era 2), 40.5 planks |  |
+| Mega gun factory (era 3) | 375 guns | 202.5 steel (from era 2), 101.2 planks |  |
 | Big tank factory (era 5) | 30 tanks | 180 steel (from era 2), 60 fuel (from era 2) |  |
 | Mega tank factory (era 5) | 75 tanks | 450 steel (from era 2), 150 fuel (from era 2) |  |
 | Big aircraft factory (era 5) | 30 planes | 90 steel (from era 2), 30 copper (from era 4), 30 fuel (from era 2), 30 electronics (from era 6) |  |
@@ -732,22 +732,22 @@ window (H) lists the same.
 | Mega cannery (1810) | 2,812 cans | 843.8 fruit, 281.2 steel (from era 2) |  |
 | Big textile mill (1780) | 62.5 clothes | 156.2 fibre |  |
 | Mega textile mill (1780) | 156.2 clothes | 390.6 fibre |  |
-| Big furniture maker | 30 furniture | 120 planks | 15 wax, 15 leather (from textiles and household demand 9) |
-| Mega furniture maker | 75 furniture | 300 planks | 37.5 wax, 37.5 leather (from textiles and household demand 9) |
+| Big furniture maker | 30 furniture | 42 planks | 15 wax, 15 leather (from textiles and household demand 9) |
+| Mega furniture maker | 75 furniture | 105 planks | 37.5 wax, 37.5 leather (from textiles and household demand 9) |
 | Big tool works (era 3) | 125 tools | 125 steel (from era 2) |  |
 | Mega tool works (era 3) | 312.5 tools | 312.5 steel (from era 2) |  |
-| Big barrel maker | 62.5 barrels | 31.25 planks |  |
-| Mega barrel maker | 156.2 barrels | 78.12 planks |  |
+| Big barrel maker | 62.5 barrels | 30.62 planks |  |
+| Mega barrel maker | 156.2 barrels | 76.56 planks |  |
 | Big winery | 4.5 wine | 36 grapes | 9 barrels |
 | Mega winery | 11.25 wine | 90 grapes | 22.5 barrels |
 | Big refinery (era 2) | 1,500 fuel | 1,500 oil (from era 2) |  |
 | Mega refinery (era 2) | 3,750 fuel | 3,750 oil (from era 2) |  |
-| Big chemical works (era 3) | 150 chemicals, 75 fertiliser | 75 salt, 75 boiler fuel | 37.5 limestone |
-| Mega chemical works (era 3) | 375 chemicals, 187.5 fertiliser | 187.5 salt, 187.5 boiler fuel | 93.75 limestone |
+| Big chemical works (era 3) | 150 chemicals, 75 fertiliser | 66 salt, 66 boiler fuel | 37.5 limestone |
+| Mega chemical works (era 3) | 375 chemicals, 187.5 fertiliser | 165 salt, 165 boiler fuel | 93.75 limestone |
 | Big electronics plant (era 6) | 75 electronics | 75 copper (from era 4), 75 chemicals (from era 3) |  |
 | Mega electronics plant (era 6) | 187.5 electronics | 187.5 copper (from era 4), 187.5 chemicals (from era 3) |  |
-| Big car factory (era 4) | 30 cars | 150 steel (from era 2), 60 fuel (from era 2) | 30 leather (from vehicles demand 12) |
-| Mega car factory (era 4) | 75 cars | 375 steel (from era 2), 150 fuel (from era 2) | 75 leather (from vehicles demand 12) |
+| Big car factory (era 4) | 30 cars | 186 steel (from era 2), 75 fuel (from era 2) | 30 leather (from vehicles demand 12) |
+| Mega car factory (era 4) | 75 cars | 465 steel (from era 2), 187.5 fuel (from era 2) | 75 leather (from vehicles demand 12) |
 | Big machine works (era 3) | 62.5 machinery | 62.5 steel (from era 2), 31.25 copper (from era 4) |  |
 | Mega machine works (era 3) | 156.2 machinery | 156.2 steel (from era 2), 78.12 copper (from era 4) |  |
 | Big brickworks | 32.5 bricks | 227.5 clay | 32.5 coal (from 1700) |
@@ -766,24 +766,24 @@ window (H) lists the same.
 | Mega soy sauce brewery | 239.1 soy sauce | 71.72 soybeans, 71.72 wheat, 28.69 salt |  |
 | Big tannery | 62.5 leather | 31.25 livestock | 15.62 limestone |
 | Mega tannery | 156.2 leather | 78.12 livestock | 39.06 limestone |
-| Big butcher (1600) | 262.5 meat | 105 animals |  |
-| Mega butcher (1600) | 984.4 meat | 393.8 animals |  |
-| Big shoe factory (1850) | 30 shoes | 60 leather | 15 wax |
-| Mega shoe factory (1850) | 75 shoes | 150 leather | 37.5 wax |
+| Big butcher (1600) | 262.5 meat | 112.9 animals |  |
+| Mega butcher (1600) | 984.4 meat | 423.3 animals |  |
+| Big shoe factory (1850) | 30 shoes | 36 leather | 15 wax |
+| Mega shoe factory (1850) | 75 shoes | 90 leather | 37.5 wax |
 | Big plastics works (era 6) | 150 plastics | 75 oil (from era 2), 75 chemicals (from era 3) |  |
 | Mega plastics works (era 6) | 375 plastics | 187.5 oil (from era 2), 187.5 chemicals (from era 3) |  |
 | Big appliance factory (era 6) | 50 appliances | 50 steel (from era 2), 25 copper (from era 4), 25 plastics (from era 6), 12.5 electronics (from era 6) |  |
 | Mega appliance factory (era 6) | 125 appliances | 125 steel (from era 2), 62.5 copper (from era 4), 62.5 plastics (from era 6), 31.25 electronics (from era 6) |  |
 | Big paper mill (1150) | 150 paper | 15 wood chips | 37.5 chemicals (from era 3) |
 | Mega paper mill (1150) | 375 paper | 37.5 wood chips | 93.75 chemicals (from era 3) |
-| Big printing works (1600) | 5,000 newspapers | 250 paper (from 1150) |  |
-| Mega printing works (1600) | 1.25e+04 newspapers | 625 paper (from 1150) |  |
+| Big printing works (1600) | 750 newspapers | 150 paper (from 1150) |  |
+| Mega printing works (1600) | 1,875 newspapers | 375 paper (from 1150) |  |
 | Big sugar refinery (1800) | 25 refined sugar | 25 sugar | 16.67 heating, 2.5 paper (from 1150), 2.5 limestone |
 | Mega sugar refinery (1800) | 62.5 refined sugar | 62.5 sugar | 41.67 heating, 6.25 paper (from 1150), 6.25 limestone |
 | Big gasworks (era 2) | 300 gas | 150 coal (from 1700) |  |
 | Mega gasworks (era 2) | 750 gas | 375 coal (from 1700) |  |
-| Big porcelain works (1710) | 50 porcelain | 25 clay | 12.5 coal (from 1700) |
-| Mega porcelain works (1710) | 125 porcelain | 62.5 clay | 31.25 coal (from 1700) |
+| Big porcelain works (1710) | 50 porcelain | 105 clay | 12.5 coal (from 1700) |
+| Mega porcelain works (1710) | 125 porcelain | 262.5 clay | 31.25 coal (from 1700) |
 | Skyscraper |  | 20 goods, 3 clothes (from 1780), 12 wine, 12 fuel (from era 2), 20 electronics (from era 6), 6 glass, 6 cement (from era 3), 12 paper (from 1150), 3 appliances (from era 6), 1.2 porcelain, 1.2 luxury goods (from 1700) | 6 hot drinks (from 1700), 3 furniture, 12 newspapers (from 1600) |
 | Car dealer (era 4) |  | 12 cars (from era 4) | 6 rubber (from era 4) |
 | Jeweller |  | 12 gold, 6 diamonds |  |
@@ -847,10 +847,10 @@ newspapers are never drawn.
 <!-- table: ports -->
 | Tier | Worth a month | Goods, units a month |
 |---|---|---|
-| Common | $600 | wheat 150, logs 60, potatoes 50, rice 150, chickens 60, milk 60, apples 37.5, bananas 37.5, dates 37.5, oranges 37.5, sugar 30, fish 37.5, sand 50, soybeans 50, maize 150, tofu 50, bricks 5.556, meat 101.2, dairy products 125, planks 40, wood chips 40, coal 40, gas 40, clay 40, limestone 40, miso 15.62, cement 2.4, steel 4.615 |
-| Rare | $2,400 | refined sugar 60, sausages 109.1, fertiliser 96, barrels 50.85, salt 96, iron ore 80, cans 80, wool 80, grapes 120, fuel 80, soy sauce 70.8, hops 133.3, glass 80, paper 80, juice 34.29, oil 60, cotton 60, flax 60, chemicals 30.57, leather 60, stove tiles 35.29, copper 53.33, wax 48, castings 19.83, incense 4.8, steel 18.46 |
-| Epic | $4,800 | rubber 80, tea 80, plastics 80, coffee 60, furniture 9.266, beer 666.7, porcelain 154.3, clothes 43.64, sake 200, shoes 10.6, electronics 24, goods 24, vodka 26.67, tools 30.77, wine 7.5, guns 37.21, machinery 9.057, appliances 9.6, luxury goods 9.6, steel 36.92 |
-| Legendary | $10,000 | gold 7.692, diamonds 3.333, cars 2.532, tanks 0.7692, planes 0.5263 |
+| Common | $600 | wheat 150, logs 60, potatoes 50, rice 150, chickens 60, milk 60, apples 37.5, bananas 37.5, dates 37.5, oranges 37.5, sugar 30, fish 37.5, sand 50, soybeans 50, maize 150, tofu 50, bricks 3.636, meat 62.5, dairy products 50, planks 40, wood chips 40, coal 40, gas 40, clay 40, limestone 40, miso 31.91, cement 2.4, steel 4.615 |
+| Rare | $2,400 | refined sugar 60, sausages 109.1, fertiliser 96, barrels 76.92, salt 96, iron ore 80, cans 80, wool 80, grapes 120, fuel 80, soy sauce 106.2, hops 133.3, glass 80, paper 80, juice 64, oil 60, cotton 60, flax 60, chemicals 48, leather 60, stove tiles 52.75, copper 53.33, wax 48, castings 38.4, incense 4.8, steel 18.46 |
+| Epic | $4,800 | rubber 80, tea 80, plastics 80, coffee 60, furniture 38.4, beer 666.7, porcelain 60, clothes 43.64, sake 200, shoes 25.53, electronics 24, goods 24, vodka 26.67, tools 20.17, wine 7.5, guns 24, machinery 13.64, appliances 9.6, luxury goods 9.6, steel 36.92 |
+| Legendary | $10,000 | gold 7.692, diamonds 3.333, cars 1.562, tanks 0.7692, planes 0.5263 |
 <!-- end table -->
 
 A port the player controls can ship goods to another port they control: an ordinary port one
@@ -1387,11 +1387,11 @@ what buildings' shares cost show the marked-up prices.
 <!-- table: freight -->
 | Freight a unit | Goods |
 |---|---|
-| $10 or less | newspapers 1.5, bread 2, maize 4, rice 4, wheat 4, dairy products 4.8, meat 5.93, beer 7.2, chickens 10, logs 10, milk 10 |
-| $11-20 | eggs 12, potatoes 12, sand 12, soybeans 12, tofu 12, clay 15, coal 15, gas 15, limestone 15, planks 15, pots 15, wood chips 15, apples 16, bananas 16, dates 16, fish 16, oranges 16, hops 18, dried fish 20, grapes 20, honey 20, sugar 20 |
-| $21-40 | pigs 22, sausages 22, sake 24, fertiliser 25, salt 25, sheep 25, cans 30, cattle 30, fuel 30, glass 30, iron ore 30, paper 30, wool 30, porcelain 31.1, soy sauce 33.9, miso 38.4, cola 40, cotton 40, flax 40, leather 40, oil 40, refined sugar 40 |
-| $41-200 | copper 45, barrels 47.2, wax 50, plastics 60, rubber 60, tea 60, stove tiles 68, juice 70, chemicals 78.5, coffee 80, bricks 108, clothes 110, castings 121, guns 129, steel 130, tools 156, vodka 180, electronics 200, goods 200 |
-| over $200 | cement 250, shoes 453, appliances 500, incense 500, luxury goods 500, furniture 518, machinery 530, wine 640, gold 1,300, diamonds 3,000, cars 3,950, tanks 1.3e+04, planes 1.9e+04 |
+| $10 or less | bread 2, maize 4, rice 4, wheat 4, beer 7.2, meat 9.6, chickens 10, logs 10, milk 10 |
+| $11-20 | dairy products 12, eggs 12, newspapers 12, potatoes 12, sand 12, soybeans 12, tofu 12, clay 15, coal 15, gas 15, limestone 15, planks 15, pots 15, wood chips 15, apples 16, bananas 16, dates 16, fish 16, oranges 16, hops 18, miso 18.8, dried fish 20, grapes 20, honey 20, sugar 20 |
+| $21-40 | pigs 22, sausages 22, soy sauce 22.6, sake 24, fertiliser 25, salt 25, sheep 25, cans 30, cattle 30, fuel 30, glass 30, iron ore 30, paper 30, wool 30, barrels 31.2, juice 37.5, cola 40, cotton 40, flax 40, leather 40, oil 40, refined sugar 40 |
+| $41-200 | copper 45, stove tiles 45.5, chemicals 50, wax 50, plastics 60, rubber 60, tea 60, castings 62.5, coffee 80, porcelain 80, clothes 110, furniture 125, steel 130, bricks 165, vodka 180, shoes 188, electronics 200, goods 200, guns 200 |
+| over $200 | tools 238, cement 250, machinery 352, appliances 500, incense 500, luxury goods 500, wine 640, gold 1,300, diamonds 3,000, cars 6,400, tanks 1.3e+04, planes 1.9e+04 |
 <!-- end table -->
 
 Passengers pay $15 and mail $40, as they get off the train. A good is worth nothing where no
