@@ -246,7 +246,7 @@ PORT_NEEDS = (
 )
 
 
-FRUITS = (Good.APPLES, Good.BANANAS, Good.DATES, Good.ORANGES, Good.SUGAR)
+FRUITS = (Good.APPLES, Good.BANANAS, Good.DATES, Good.ORANGES, Good.GRAPES, Good.SUGAR)
 
 FOODS = (
     Good.WHEAT,
@@ -267,6 +267,7 @@ FOODS = (
     Good.DAIRY,
     Good.SAUSAGES,
     Good.JUICE,
+    Good.SOY_SAUCE,
 )
 
 # Everyday things for the home: any of them meets a home's need for common goods.
@@ -291,6 +292,7 @@ PROCESSED_FOODS = (
     Good.TOFU,
     Good.MISO,
     Good.DRIED_FISH,
+    Good.SOY_SAUCE,
 )
 
 
@@ -439,23 +441,23 @@ FREIGHT_SHARE = 0.2
 
 PRICES: Mapping[Good, float] = MappingProxyType(
     {
-        Good.WHEAT: 10,
-        Good.APPLES: 12,
-        Good.BANANAS: 12,
-        Good.DATES: 12,
-        Good.ORANGES: 12,
-        Good.SUGAR: 12,
-        Good.FISH: 12,
+        Good.WHEAT: 4,
+        Good.APPLES: 16,
+        Good.BANANAS: 16,
+        Good.DATES: 16,
+        Good.ORANGES: 16,
+        Good.SUGAR: 20,
+        Good.FISH: 16,
         Good.CANS: 30,
-        Good.BREAD: 10,
+        Good.BREAD: 1.6,
         Good.CLAY: 15,
         Good.LIMESTONE: 15,
         Good.SAND: 12,
-        Good.POTATOES: 10,
-        Good.RICE: 10,
+        Good.POTATOES: 12,
+        Good.RICE: 4,
         Good.SOYBEANS: 12,
-        Good.MAIZE: 10,
-        Good.SOY_SAUCE: 30,
+        Good.MAIZE: 4,
+        Good.SOY_SAUCE: 20,
         Good.TOFU: 12,
         Good.MISO: 15,
         Good.TEA: 60,
@@ -476,21 +478,21 @@ PRICES: Mapping[Good, float] = MappingProxyType(
         Good.SHEEP: 25,
         Good.MEAT: 12,
         Good.FLAX: 40,
-        Good.HOPS: 30,
+        Good.HOPS: 18,
         Good.MACHINERY: 300,
         Good.BRICKS: 170,
         Good.CEMENT: 250,
         Good.GLASS: 30,
-        Good.BEER: 100,
-        Good.VODKA: 200,
-        Good.SAKE: 150,
+        Good.BEER: 7.2,
+        Good.VODKA: 180,
+        Good.SAKE: 24,
         Good.LEATHER: 40,
         Good.SHOES: 150,
         Good.PLASTICS: 60,
         Good.APPLIANCES: 500,
         Good.PAPER: 30,
         Good.NEWSPAPERS: 15,
-        Good.REFINED_SUGAR: 22,
+        Good.REFINED_SUGAR: 40,
         Good.PORCELAIN: 100,
         Good.COAL: 15,
         Good.LOGS: 10,
@@ -499,7 +501,7 @@ PRICES: Mapping[Good, float] = MappingProxyType(
         Good.IRON: 30,
         Good.SALT: 25,
         Good.WOOL: 30,
-        Good.GRAPES: 30,
+        Good.GRAPES: 20,
         Good.OIL: 40,
         Good.COTTON: 40,
         Good.COPPER: 45,
@@ -514,7 +516,7 @@ PRICES: Mapping[Good, float] = MappingProxyType(
         Good.CLOTHES: 110,
         Good.TOOLS: 250,
         Good.GOODS: 200,
-        Good.WINE: 250,
+        Good.WINE: 640,
         Good.HONEY: 20,
         Good.BARRELS: 25,
         Good.WAX: 50,
@@ -692,13 +694,13 @@ RECIPES: Mapping[BuildingKind, Recipe] = MappingProxyType(
             ),
             BuildingKind.FOOD_PLANT: Recipe(Good.CANS, 200, {Need.FRUIT: 0.3, Need.STEEL: 0.1}),
             BuildingKind.BAKERY: Recipe(
-                Good.BREAD, 70, {Need.WHEAT: 0.4}, {Need.REFINED_SUGAR: 0.2}, boost_most=0.5
+                Good.BREAD, 70, {Need.WHEAT: 1 / 3}, {Need.REFINED_SUGAR: 0.02}, boost_most=0.5
             ),
             BuildingKind.JUICE_WORKS: Recipe(
                 Good.JUICE,
                 60,
                 {Need.FRUIT: 0.5, Need.GLASS: 0.5},
-                {Need.REFINED_SUGAR: 0.1},
+                {Need.REFINED_SUGAR: 0.05},
                 swaps={Need.GLASS: (Need.PLASTICS, 2.0)},
                 boost_most=0.5,
             ),
@@ -741,7 +743,7 @@ RECIPES: Mapping[BuildingKind, Recipe] = MappingProxyType(
             ),
             BuildingKind.TOOL_WORKS: Recipe(Good.TOOLS, 50, {Need.STEEL: 1.0}),
             BuildingKind.BARREL_MAKER: Recipe(Good.BARRELS, 25, {Need.PLANKS: 0.5}),
-            BuildingKind.WINERY: Recipe(Good.WINE, 12, {Need.GRAPES: 4.0}, {Need.BARRELS: 2.0}),
+            BuildingKind.WINERY: Recipe(Good.WINE, 1.8, {Need.GRAPES: 8.0}, {Need.BARRELS: 2.0}),
             BuildingKind.REFINERY: Recipe(Good.FUEL, 600, {Need.OIL: 1.0}),
             BuildingKind.CHEMICAL_WORKS: Recipe(
                 Good.CHEMICALS,
@@ -771,11 +773,11 @@ RECIPES: Mapping[BuildingKind, Recipe] = MappingProxyType(
             BuildingKind.GLASSWORKS: Recipe(
                 Good.GLASS, 40, {Need.SAND: 0.5}, {Need.COAL: 0.25, Need.LIMESTONE: 0.25}
             ),
-            BuildingKind.BREWERY: Recipe(Good.BEER, 25, {Need.HOPS: 1.0}, {Need.BARRELS: 0.4}),
-            BuildingKind.DISTILLERY: Recipe(Good.VODKA, 6, {Need.POTATOES: 2.0}, {Need.GLASS: 0.4}),
+            BuildingKind.BREWERY: Recipe(Good.BEER, 33, {Need.HOPS: 1 / 3}, {Need.BARRELS: 0.1}),
+            BuildingKind.DISTILLERY: Recipe(Good.VODKA, 2, {Need.POTATOES: 5.0}, {Need.GLASS: 0.4}),
             BuildingKind.SAKE_BREWERY: Recipe(Good.SAKE, 10, {Need.RICE: 2.0}),
             BuildingKind.SOY_SAUCE_BREWERY: Recipe(
-                Good.SOY_SAUCE, 12, {Need.SOYBEANS: 0.5, Need.WHEAT: 0.5, Need.SALT: 0.2}
+                Good.SOY_SAUCE, 17, {Need.SOYBEANS: 0.3, Need.WHEAT: 0.3, Need.SALT: 0.12}
             ),
             BuildingKind.TOFU_MAKER: Recipe(Good.TOFU, 40, {Need.SOYBEANS: 0.4}),
             BuildingKind.MISO_MAKER: Recipe(
@@ -807,7 +809,7 @@ RECIPES: Mapping[BuildingKind, Recipe] = MappingProxyType(
             BuildingKind.PRINTING_WORKS: Recipe(Good.NEWSPAPERS, 2000, {Need.PAPER: 0.05}),
             BuildingKind.SUGAR_REFINERY: Recipe(
                 Good.REFINED_SUGAR,
-                40,
+                10,
                 {Need.SUGAR: 1.0},
                 {Need.HEATING: 40 / 60, Need.PAPER: 0.1, Need.LIMESTONE: 0.1},
             ),
@@ -831,13 +833,13 @@ RECIPES: Mapping[BuildingKind, Recipe] = MappingProxyType(
 # with all the inputs they need.
 MAKES: Mapping[BuildingKind, Mapping[Good, float]] = MappingProxyType(
     {
-        BuildingKind.FARM: {Good.WHEAT: 6},
-        BuildingKind.ORCHARD: {Good.APPLES: 6},
-        BuildingKind.DATE_PALMS: {Good.DATES: 6},
-        BuildingKind.ORANGE_FARM: {Good.ORANGES: 6},
+        BuildingKind.FARM: {Good.WHEAT: 10},
+        BuildingKind.ORCHARD: {Good.APPLES: 5},
+        BuildingKind.DATE_PALMS: {Good.DATES: 5},
+        BuildingKind.ORANGE_FARM: {Good.ORANGES: 5},
         BuildingKind.BANANAS: {Good.BANANAS: 6},
-        BuildingKind.SUGAR: {Good.SUGAR: 6},
-        BuildingKind.FISHERY: {Good.FISH: 6},
+        BuildingKind.SUGAR: {Good.SUGAR: 2},
+        BuildingKind.FISHERY: {Good.FISH: 5},
         BuildingKind.MINE: {Good.COAL: 30},
         BuildingKind.LOGGING_CAMP: {Good.LOGS: 12},
         BuildingKind.IRON_MINE: {Good.IRON: 30},
@@ -848,7 +850,7 @@ MAKES: Mapping[BuildingKind, Mapping[Good, float]] = MappingProxyType(
         BuildingKind.SALT_WORKS: {Good.SALT: 40},
         BuildingKind.SHEEP_FARM: {Good.WOOL: 12, Good.SHEEP: 6},
         BuildingKind.COTTON_FIELD: {Good.COTTON: 50},
-        BuildingKind.VINEYARD: {Good.GRAPES: 40},
+        BuildingKind.VINEYARD: {Good.GRAPES: 5},
         BuildingKind.COFFEE_PLANTATION: {Good.COFFEE: 40},
         BuildingKind.RUBBER_PLANTATION: {Good.RUBBER: 40},
         BuildingKind.BEEKEEPER: {Good.HONEY: 1.2, Good.WAX: 6},
@@ -857,15 +859,15 @@ MAKES: Mapping[BuildingKind, Mapping[Good, float]] = MappingProxyType(
         BuildingKind.LIMESTONE_QUARRY: {Good.LIMESTONE: 40},
         BuildingKind.SAND_PIT: {Good.SAND: 40},
         BuildingKind.POTATO_FARM: {Good.POTATOES: 6},
-        BuildingKind.RICE_PADDY: {Good.RICE: 6},
+        BuildingKind.RICE_PADDY: {Good.RICE: 10},
         BuildingKind.SOY_FIELD: {Good.SOYBEANS: 6},
-        BuildingKind.MAIZE_FIELD: {Good.MAIZE: 6},
+        BuildingKind.MAIZE_FIELD: {Good.MAIZE: 10},
         BuildingKind.TEA_PLANTATION: {Good.TEA: 12},
         BuildingKind.CATTLE_RANCH: {Good.CATTLE: 2, Good.MILK: 12},
         BuildingKind.PIG_FARM: {Good.PIGS: 8},
         BuildingKind.CHICKEN_FARM: {Good.CHICKENS: 4, Good.EGGS: 6},
         BuildingKind.FLAX_FIELD: {Good.FLAX: 40},
-        BuildingKind.HOP_GARDEN: {Good.HOPS: 25},
+        BuildingKind.HOP_GARDEN: {Good.HOPS: 8},
         BuildingKind.SALT_CATHEDRAL: {Good.SALT: 120},
         **{
             kind: {
