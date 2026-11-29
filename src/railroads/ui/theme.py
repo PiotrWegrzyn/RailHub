@@ -12,7 +12,10 @@ from imgui_bundle import hello_imgui, imgui
 from imgui_bundle import icons_fontawesome_4 as fa
 from PIL import Image
 
+from railroads.sim.constructions import BuildingKind
 from railroads.sim.goods import FITS, General, Good, Need
+from railroads.sim.ports import TIER_COLOURS, Tier
+from railroads.sim.rarity import RARITY
 from railroads.sim.trains import car_size, unit_label
 from railroads.ui.pixel.good_icons import ICON_PIXELS, ICONS_INDEX, ICONS_PNG
 from railroads.ui.pixel.layer import blown_up_texture
@@ -284,6 +287,17 @@ def tip(text: str, *, disabled: bool = False) -> None:
 def colored(rgba: Rgba, text: str) -> None:
     """A line of text in a colour of its own."""
     imgui.text_colored(imgui.ImVec4(*rgba), text)
+
+
+def rarity_rgba(tier: Tier) -> Rgba:
+    """The colour of a rarity, the same everywhere in the game."""
+    return (*(channel / 255 for channel in TIER_COLOURS[tier]), 1.0)
+
+
+def building_name(kind: BuildingKind, text: str | None = None) -> None:
+    """A building's name, or `text` for it, in the colour of its rarity, named on hover."""
+    colored(rarity_rgba(RARITY[kind]), kind.value if text is None else text)
+    tip(f"{RARITY[kind].value.capitalize()} building")
 
 
 def toggle_button(

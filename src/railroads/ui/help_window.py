@@ -1,5 +1,6 @@
-"""The help window: every building with what it makes and wants in a month, every good with
-what it earns and who makes and wants it, every engine with what it can do, when and with
+"""The help window: every building with what it makes and wants in a month and how rare it is,
+every good with what it earns, who makes and wants it and what a car of it holds and is worth,
+every engine with what it can do, when and with
 which demand level it is sold, and the real engines it is drawn after, how towns work, the target
 set for the company and going bankrupt, and why a game starts on a quarter of its place."""
 
@@ -12,6 +13,7 @@ from railroads.catalogue import (
     BuildingHelp,
     EngineHelp,
     building_help,
+    engine_figures,
     engine_help,
     fuel_use,
     good_help,
@@ -20,14 +22,25 @@ from railroads.land import NOVELTY_SHARE, TOP_UP_SHARE
 from railroads.sim.clock import END_YEAR, HISTORY_START
 from railroads.sim.company import BANKRUPT_MONTHS, BOOK_SHARE, TARGETS, Difficulty
 from railroads.sim.constructions import PORT_KINDS, BuildingKind
+from railroads.sim.fuel_market import fuel_of
 from railroads.sim.goods import (
     FREIGHT_SHARE,
     Good,
 )
 from railroads.sim.lots import AROUND, FIRST_FOR_SALE, START_LOTS, land_price
-from railroads.sim.ports import DRAW_RADIUS, SHIP_WAGONS, SHIPS, TIER_GOODS, TIER_VALUES, monthly
+from railroads.sim.ports import (
+    DRAW_RADIUS,
+    SHIP_WAGONS,
+    SHIPS,
+    TIER_GOODS,
+    TIER_VALUES,
+    Tier,
+    monthly,
+)
+from railroads.sim.rarity import WORTH_OVER_INPUTS
 from railroads.sim.tilemap import START_SHARE
 from railroads.sim.trade import SCARCE_WORTH
+from railroads.sim.trains import GENERATIONS, SLOWDOWN
 from railroads.ui.ornate import begin_ornate, end_ornate
 from railroads.ui.port_window import tier_dot
 from railroads.ui.search import goods_of
@@ -35,12 +48,14 @@ from railroads.ui.theme import (
     BRASS,
     LIST_TABLE_FLAGS,
     WINDOW_TOP,
+    building_name,
     colored,
     good_amount,
     good_icon,
+    rarity_rgba,
     tip,
 )
-from railroads.words import counted, dollars, share_of
+from railroads.words import counted, dollars, share_of, tonnes_text
 
 WINDOW_SIZE = (860.0, 600.0)
 
@@ -143,6 +158,27 @@ PORTS_HELP = (
     ),
 )
 PORT_GOOD_WIDTH = 110.0
+CARS_NOTE = (
+    "How many units of a good one car holds, generation by generation of wagons, and what it is"
+    " worth full at today's market price. A new era of the supply and demand boards brings the"
+    " next generation, and an engine pulls cars up to the generation its row on the Engines tab"
+    " gives. Compare goods by what a car of them is worth, not only by the price of a unit."
+)
+RARITY_HELP = (
+    (
+        "Every kind of building has a rarity, the colour its name is written in: green common,"
+        " blue rare, purple epic and gold legendary, the colours of rarity everywhere in the game."
+        " It says how many of the kind stand on a typical map: commons by the hundred, legendary"
+        " ones a handful, and one-off buildings once at most."
+    ),
+    (
+        "The rarer a works, the more its goods are worth over what it takes in: about "
+        + ", ".join(f"{tier.value} ×{worth:g}" for tier, worth in WORTH_OVER_INPUTS.items())
+        + ". So is the trade a rarer building may do in a month, what it takes and makes"
+        " together, and when a supply level puts up buildings, a common kind comes up more"
+        " often than a rare one. Big and mega works are as rare as the works they grew from."
+    ),
+)
 ENGINES_NOTE = (
     "An engine is sold once its demand tile reaches its level on the supply and demand boards (Y),"
     " until a newer one of its line comes: steam and heavy freight engines with coal, the"
@@ -182,8 +218,14 @@ class HelpWindow:
                 if imgui.begin_tab_item("Buildings")[0]:
                     self._draw_buildings()
                     imgui.end_tab_item()
+                if imgui.begin_tab_item("Rarity")[0]:
+                    self._draw_rarity()
+                    imgui.end_tab_item()
                 if imgui.begin_tab_item("Goods")[0]:
                     self._draw_goods()
+                    imgui.end_tab_item()
+                if imgui.begin_tab_item("Cars")[0]:
+                    self._draw_cars()
                     imgui.end_tab_item()
                 if imgui.begin_tab_item("Engines")[0]:
                     self._draw_engines()
@@ -229,7 +271,7 @@ class HelpWindow:
                 colored(BRASS, group.value.capitalize())
             imgui.table_next_row()
             imgui.table_next_column()
-            imgui.text(row.kind.value)
+            building_name(row.kind)
             imgui.table_next_column()
             _draw_makes(row)
             imgui.table_next_column()
@@ -274,6 +316,67 @@ class HelpWindow:
             imgui.text_wrapped(", ".join(row.wanted_by) or _NO_BUYER.get(row.good, "-"))
         imgui.end_table()
 
+    def _draw_rarity(self) -> None:
+        _draw_paragraphs(RARITY_HELP)
+        if not imgui.begin_table("building rarity", 4, LIST_TABLE_FLAGS):
+            return
+        imgui.table_setup_scroll_freeze(0, 1)
+        imgui.table_setup_column("Building", imgui.TableColumnFlags_.width_stretch.value, 1.0)
+        imgui.table_setup_column("Rarity")
+        imgui.table_setup_column("Goods worth over inputs")
+        imgui.table_setup_column(
+            "Gives points of", imgui.TableColumnFlags_.width_stretch.value, 0.6
+        )
+        imgui.table_headers_row()
+        order = list(Tier)
+        rows = sorted(building_help(), key=lambda row: (order.index(row.rarity), row.kind.value))
+        for row in rows:
+            if not self._shown(row.kind.value, row.rarity.value, *goods_of(row.kind)):
+                continue
+            imgui.table_next_row()
+            imgui.table_next_column()
+            building_name(row.kind)
+            imgui.table_next_column()
+            colored(rarity_rgba(row.rarity), row.rarity.value.capitalize())
+            imgui.table_next_column()
+            if row.makes and row.wants:
+                imgui.text(f"×{WORTH_OVER_INPUTS[row.rarity]:g}")
+            else:
+                imgui.text_disabled("-")
+            imgui.table_next_column()
+            imgui.text(row.group.value)
+        imgui.end_table()
+
+    def _draw_cars(self) -> None:
+        imgui.text_wrapped(CARS_NOTE)
+        if not imgui.begin_table("goods by car", 2 + GENERATIONS, LIST_TABLE_FLAGS):
+            return
+        imgui.table_setup_scroll_freeze(1, 1)
+        imgui.table_setup_column("Good")
+        imgui.table_setup_column("A unit")
+        for generation in range(1, GENERATIONS + 1):
+            imgui.table_setup_column(f"Gen {generation}")
+        imgui.table_headers_row()
+        for row in good_help():
+            if not self._shown(row.good.value):
+                continue
+            imgui.table_next_row()
+            imgui.table_next_column()
+            good_icon(row.good)
+            imgui.same_line(0, 6)
+            imgui.text(row.good.value)
+            imgui.table_next_column()
+            imgui.text(dollars(row.price))
+            imgui.text_disabled(f"{dollars(row.freight)} freight")
+            for size, worth in zip(row.car_sizes, row.full_cars, strict=True):
+                imgui.table_next_column()
+                if not size:
+                    imgui.text_disabled("-")
+                    continue
+                imgui.text(f"{size:,g} units")
+                imgui.text_disabled(dollars(worth))
+        imgui.end_table()
+
     def _draw_ports(self) -> None:
         _draw_paragraphs(PORTS_HELP)
         if not imgui.begin_table("port tiers", 3, LIST_TABLE_FLAGS):
@@ -312,9 +415,9 @@ class HelpWindow:
         imgui.table_setup_column("For sale from", imgui.TableColumnFlags_.width_stretch.value, 1.2)
         imgui.table_setup_column("Speed")
         imgui.table_setup_column("Cars")
+        imgui.table_setup_column("Pulls at most")
         imgui.table_setup_column("Price")
-        imgui.table_setup_column("Burns a cell")
-        imgui.table_setup_column("Range")
+        imgui.table_setup_column("Fuel and range")
         imgui.table_setup_column("Drawn after", imgui.TableColumnFlags_.width_stretch.value, 1.0)
         imgui.table_headers_row()
         for row in engine_help():
@@ -325,6 +428,7 @@ class HelpWindow:
             imgui.table_next_row()
             imgui.table_next_column()
             imgui.text(engine.title)
+            tip("\n".join(f"{label}: {value}" for label, value in engine_figures(engine)))
             imgui.text_disabled(f"{engine.kind.value}, {engine.power.value}")
             imgui.table_next_column()
             _draw_sale(row)
@@ -335,12 +439,18 @@ class HelpWindow:
             imgui.text_disabled(f"full in {engine.pickup:g} s")
             imgui.table_next_column()
             imgui.text(f"{engine.cars} + dining" if engine.express else str(engine.cars))
+            imgui.text_disabled(f"up to gen {engine.top_generation}")
+            if engine.express:
+                tip(f"Passengers pay {engine.fare:g} times the fare")
+            imgui.table_next_column()
+            imgui.text(f"{tonnes_text(engine.tonnes)} t")
+            imgui.text_disabled(f"{SLOWDOWN[engine.kind]:.0%} slower full")
             imgui.table_next_column()
             imgui.text(dollars(engine.price))
             imgui.table_next_column()
-            imgui.text(fuel_use(engine).removesuffix(" a cell"))
-            imgui.table_next_column()
-            imgui.text(f"{engine.tank:.0f} cells" if engine.tank else "no limit")
+            imgui.text(f"{engine.burn:.2g} {fuel_of(engine).value} a cell")
+            tip(f"Burns {fuel_use(engine)}")
+            imgui.text_disabled(f"{engine.tank:.0f} cells range" if engine.tank else "no limit")
             imgui.table_next_column()
             _draw_origins(row)
         imgui.end_table()
