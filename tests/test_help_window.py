@@ -6,8 +6,9 @@ from railroads.sim.company import BOOK_SHARE
 from railroads.sim.constructions import BuildingKind
 from railroads.sim.goods import FREIGHT_SHARE, Good, Need
 from railroads.sim.lots import Lots
+from railroads.sim.ports import Tier
 from railroads.sim.trade import SCARCE_WORTH
-from railroads.sim.trains import ENGINES
+from railroads.sim.trains import ENGINES, car_size
 from railroads.ui.help_window import GOAL_HELP, GOODS_NOTE, MAP_HELP
 from railroads.words import dollars
 
@@ -155,3 +156,38 @@ def test_the_goal_help_counts_stations_track_and_trains_at_the_book_share() -> N
     text = GOAL_HELP[0]
 
     assert f"plus {share} of what your stations" in text
+
+
+def test_the_help_gives_what_a_car_of_each_generation_holds_and_is_worth_full() -> None:
+    coal = next(row for row in good_help() if row.good == Good.COAL)
+
+    sizes, worths = coal.car_sizes, coal.full_cars
+
+    assert sizes == tuple(car_size(Good.COAL, generation) for generation in range(1, 8))
+    assert worths == tuple(pytest.approx(coal.price * size) for size in sizes)
+
+
+def test_the_help_gives_no_car_of_cars_before_they_are_carried() -> None:
+    cars = next(row for row in good_help() if row.good == Good.CARS)
+
+    sizes = cars.car_sizes
+
+    assert sizes[:3] == (0.0, 0.0, 0.0)
+    assert sizes[3] > 0
+
+
+@pytest.mark.parametrize(
+    ("kind", "rarity"),
+    [
+        (BuildingKind.HOUSE, Tier.COMMON),
+        (BuildingKind.TENEMENT, Tier.RARE),
+        (BuildingKind.FLATS, Tier.EPIC),
+        (BuildingKind.SKYSCRAPER, Tier.LEGENDARY),
+        (BuildingKind.WINERY, Tier.RARE),
+        (BuildingKind.JEWELLER, Tier.LEGENDARY),
+    ],
+)
+def test_the_help_gives_the_rarity_of_a_building(kind: BuildingKind, rarity: Tier) -> None:
+    row = row_of(kind)
+
+    assert row.rarity == rarity
