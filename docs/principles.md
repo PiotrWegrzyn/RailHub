@@ -149,9 +149,10 @@ The ideas every change to the game should follow.
 - A work is weighed by what it makes against what it takes, in doublings: three quarters of those
   in how many more units it makes, counted only where each unit meets a need on its own (food,
   drink, heating, common goods), plus those in how much more they are worth, plus half of those in
-  how many fewer cars they fill. A common work gets about three quarters of a doubling, a rare one
-  one and a half, an epic one two and a quarter and a legendary one three: a multiplier earns a
-  little more than it takes, a concentrator about three times as much.
+  how many fewer cars they fill, plus a quarter of those in how far its trade (below) is above
+  $1,000 a month, or minus where it is below. A common work gets about one doubling, a rare one
+  two, an epic one three and a legendary one four: a multiplier earns a little more than it takes,
+  a concentrator about three times as much.
 - What the railway earns on is a building's trade: the worth of all it takes and all it gives in a
   month at full output, at 1850 prices, the same measure for a farm that only gives, a works that
   takes and gives and a power plant that only takes. Its rarity sets how big it may be: up to about

@@ -583,8 +583,8 @@ as much as they take, worth about half as much again. Concentrators, such as dis
 wineries, take a lot and make a little, worth much more, in a few dense cars. A work is weighed in
 doublings: three quarters of those in how many more units it makes (where each unit meets a need on
 its own), plus those in how much more they are worth, plus half of those in how many fewer cars
-they fill; a common work gets about three quarters of a doubling, a rare one one and a half, an
-epic one two and a quarter and a legendary one three. So a bakery bakes three loaves of a unit of
+they fill, plus a quarter of those in how far its trade is above $1,000 a month (minus below); a
+common work gets about one doubling, a rare one two, an epic one three and a legendary one four. So a bakery bakes three loaves of a unit of
 wheat worth a fifth more, and a distillery five units of potatoes into a bottle worth three times
 as much. The railway earns on a building's trade, the worth of all it takes and
 gives in a month at full output (1850 prices), the same measure for a farm, a works and a power
@@ -692,7 +692,7 @@ window (H) lists the same.
 | Brickworks | 13 bricks | 91 clay | 13 coal (from 1700) |
 | Cement works (era 3) | 9 cement | 90 limestone | 9 coal (from 1700) |
 | Glassworks | 40 glass | 20 sand | 10 coal (from 1700), 10 limestone |
-| Brewery | 33 beer | 11 hops | 3.3 barrels (from wood demand 4) |
+| Brewery | 22 beer | 7.333 hops | 2.2 barrels (from wood demand 4) |
 | Distillery (1600) | 2 vodka | 10 potatoes | 0.8 glass |
 | Sake brewery | 10 sake | 20 rice |  |
 | Tannery | 25 leather | 12.5 livestock | 6.25 limestone |
@@ -756,8 +756,8 @@ window (H) lists the same.
 | Mega cement works (era 3) | 56.25 cement | 562.5 limestone | 56.25 coal (from 1700) |
 | Big glassworks | 100 glass | 50 sand | 25 coal (from 1700), 25 limestone |
 | Mega glassworks | 250 glass | 125 sand | 62.5 coal (from 1700), 62.5 limestone |
-| Big brewery | 82.5 beer | 27.5 hops | 8.25 barrels (from wood demand 4) |
-| Mega brewery | 206.2 beer | 68.75 hops | 20.62 barrels (from wood demand 4) |
+| Big brewery | 55 beer | 18.33 hops | 5.5 barrels (from wood demand 4) |
+| Mega brewery | 137.5 beer | 45.83 hops | 13.75 barrels (from wood demand 4) |
 | Big distillery (1600) | 5 vodka | 25 potatoes | 2 glass |
 | Mega distillery (1600) | 12.5 vodka | 62.5 potatoes | 5 glass |
 | Big sake brewery | 25 sake | 50 rice |  |
@@ -1387,7 +1387,7 @@ what buildings' shares cost show the marked-up prices.
 <!-- table: freight -->
 | Freight a unit | Goods |
 |---|---|
-| $10 or less | bread 1.6, maize 4, rice 4, wheat 4, beer 7.2, chickens 10, logs 10, milk 10 |
+| $10 or less | bread 2, maize 4, rice 4, wheat 4, beer 7.2, chickens 10, logs 10, milk 10 |
 | $11-20 | eggs 12, meat 12, potatoes 12, sand 12, soybeans 12, tofu 12, clay 15, coal 15, dairy products 15, gas 15, limestone 15, miso 15, newspapers 15, planks 15, pots 15, wood chips 15, apples 16, bananas 16, dates 16, fish 16, oranges 16, hops 18, dried fish 20, grapes 20, honey 20, soy sauce 20, sugar 20 |
 | $21-40 | pigs 22, sausages 22, sake 24, barrels 25, fertiliser 25, salt 25, sheep 25, cans 30, cattle 30, fuel 30, glass 30, iron ore 30, juice 30, paper 30, wool 30, chemicals 40, cola 40, cotton 40, flax 40, leather 40, oil 40, refined sugar 40, stove tiles 40 |
 | $41-200 | copper 45, castings 50, wax 50, plastics 60, rubber 60, tea 60, coffee 80, furniture 100, porcelain 100, clothes 110, steel 130, shoes 150, bricks 170, vodka 180, electronics 200, goods 200 |
