@@ -35,7 +35,6 @@ from railroads.ui.pixel.art.collieries import (
     diamond_mine,
     gold_mine,
     iron_mine,
-    silver_mine,
 )
 from railroads.ui.pixel.art.commerce import (
     airport,
@@ -78,7 +77,6 @@ from railroads.ui.pixel.art.farms import (
     flax_field,
     hop_garden,
     incense_grove,
-    maize_field,
     orange_farm,
     orchard,
     pasture,
@@ -91,6 +89,7 @@ from railroads.ui.pixel.art.farms import (
     tea_plantation,
     vineyard,
 )
+from railroads.ui.pixel.art.furs_and_cocoa import cocoa_plantation, mink_farm, trapper
 from railroads.ui.pixel.art.gas_works import gasworks
 from railroads.ui.pixel.art.grown import grown
 from railroads.ui.pixel.art.homes import TOWERS, flats, house, skyscraper, tenement
@@ -129,7 +128,6 @@ from railroads.ui.pixel.art.industry import (
     textile_mill,
     tool_works,
     winery,
-    works,
 )
 from railroads.ui.pixel.art.landmarks import (
     amusement_park,
@@ -143,6 +141,9 @@ from railroads.ui.pixel.art.landmarks import (
     space_center,
     worlds_fair,
 )
+from railroads.ui.pixel.art.luxury_crafts import crystal_glassworks, perfumery, sculptor
+from railroads.ui.pixel.art.luxury_houses import chocolate_factory, fashion_house, piano_factory
+from railroads.ui.pixel.art.maize_farm import maize_field
 from railroads.ui.pixel.art.military import base, headquarters, outpost
 from railroads.ui.pixel.art.mines import (
     clay_pit,
@@ -184,6 +185,7 @@ from railroads.ui.pixel.art.showpieces import (
     mega_mirror_maker,
     mega_steel_mill,
 )
+from railroads.ui.pixel.art.silver_and_mint import mint, silver_mine
 from railroads.ui.pixel.art.stations import SQUARE_STATIONS, TURNED_STATIONS
 from railroads.ui.pixel.art.tank_works import tank_factory
 
@@ -240,17 +242,17 @@ SPRITES: dict[str, Callable[[], Sprite]] = {
     "copper_mine": copper_mine,
     "gold_mine": gold_mine,
     "silver_mine": silver_mine,
-    "mint": lambda: works((206, 200, 186), (150, 146, 138), (196, 198, 206), 1),
-    "sculptor": lambda: works((236, 232, 222), (176, 170, 158), (210, 206, 196), 1),
-    "crystal_glassworks": lambda: works((176, 206, 228), (116, 146, 168), (222, 240, 252), 1),
-    "piano_factory": lambda: works((70, 52, 44), (40, 30, 26), (240, 236, 222), 1),
-    "fashion_house": lambda: works((222, 172, 196), (156, 112, 134), (250, 232, 242), 1),
-    "trapper": logging_camp,
-    "mink_farm": chicken_farm,
+    "mint": mint,
+    "sculptor": sculptor,
+    "crystal_glassworks": crystal_glassworks,
+    "piano_factory": piano_factory,
+    "fashion_house": fashion_house,
+    "trapper": trapper,
+    "mink_farm": mink_farm,
     "silk_farm": orchard,
-    "cocoa_plantation": bananas,
-    "perfumery": lambda: works((206, 168, 222), (146, 110, 162), (246, 232, 250), 1),
-    "chocolate_factory": lambda: works((116, 72, 44), (76, 46, 28), (226, 196, 160), 1),
+    "cocoa_plantation": cocoa_plantation,
+    "perfumery": perfumery,
+    "chocolate_factory": chocolate_factory,
     "diamond_mine": diamond_mine,
     "oil_well": oil_well,
     "salt_works": salt_works,

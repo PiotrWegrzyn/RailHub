@@ -138,6 +138,9 @@ GROVES: dict[BuildingKind, Grove] = {
     ),
     BuildingKind.HOP_GARDEN: Grove((150, 140, 96), (72, 132, 50), ((170, 214, 110),), 7, 0.34),
     BuildingKind.TEA_PLANTATION: Grove((128, 150, 80), (56, 120, 52), ((120, 176, 80),), 6, 0.3),
+    BuildingKind.COCOA_PLANTATION: Grove(
+        (104, 100, 58), (38, 80, 40), ((236, 192, 58), (224, 128, 40), (190, 54, 40)), 6, 0.4
+    ),
 }
 
 
@@ -148,7 +151,7 @@ CROP_ROWS: dict[BuildingKind, tuple[RGB, RGB]] = {
     BuildingKind.POTATO_FARM: ((150, 120, 80), (96, 140, 64)),
     BuildingKind.RICE_PADDY: ((112, 184, 72), (104, 150, 170)),
     BuildingKind.SOY_FIELD: ((104, 156, 62), (134, 108, 72)),
-    BuildingKind.MAIZE_FIELD: ((84, 140, 50), (196, 168, 88)),
+    BuildingKind.MAIZE_FIELD: ((70, 126, 44), (188, 162, 90)),
     BuildingKind.FLAX_FIELD: ((140, 166, 226), (130, 160, 90)),
 }
 
@@ -403,10 +406,11 @@ FLOOR_FROM = 0.8
 BARE_ABOVE = 0.3
 BARE_MARGIN = 1e-4
 CLEARING = -4.0
-# Logging camps stand in the woods: their cells keep their trees, but for a small clearing round
-# the camp itself, MILL_CLEARING of its yard's reach across and half that down, its edge frayed,
-# its middle CLEARING_DROP art pixels in front of the camp so its yard shows below it.
-IN_THE_WOODS = (BuildingKind.LOGGING_CAMP,)
+# Logging camps and trappers' camps stand in the woods: their cells keep their trees, but for a
+# small clearing round the camp itself, MILL_CLEARING of its yard's reach across and half that
+# down, its edge frayed, its middle CLEARING_DROP art pixels in front of the camp so its yard
+# shows below it.
+IN_THE_WOODS = (BuildingKind.LOGGING_CAMP, BuildingKind.TRAPPER)
 MILL_CLEARING = 1.2
 CLEARING_DROP = 3.0
 # Where the woods' share of the ground is worked out around each point: the point itself and six
