@@ -889,26 +889,6 @@ def _wire_pens(
         )
 
 
-def _ground_patch(
-    p: Painter, f: Frame, ground: tuple[float, float, float, float], colour: RGB, alpha: float
-) -> None:
-    """A soft patch of `colour` over a stretch of ground (u0, u1, v0, v1), laid as overlapping
-    rounds along its length so its edges melt into the land round it."""
-    u0, u1, v0, v1 = ground
-    r = min(u1 - u0, v1 - v0) / 2
-    blobs = []
-    along_u = (u1 - u0) >= (v1 - v0)
-    steps = max(1, round(max(u1 - u0, v1 - v0) / (r * 0.6)))
-    for i in range(steps + 1):
-        t = i / steps
-        u = u0 + r + (u1 - u0 - 2 * r) * t if along_u else (u0 + u1) / 2
-        v = (v0 + v1) / 2 if along_u else v0 + r + (v1 - v0 - 2 * r) * t
-        x, y = f.at(u, v)
-        rx, ry = r * math.sqrt(2) * M, r * math.sqrt(2) * M / 2
-        blobs.append((x - rx, y - ry, x + rx, y + ry))
-    p.soft(blobs, colour, alpha, 0.8)
-
-
 def _mink_shed(p: Painter, f: Frame, u: float, v: float, long: float, rng: random.Random) -> None:
     """A mink shed `long` m long and 3.6 m wide, open along its sides: a low roof of dark felt
     on posts over a row of wire pens with their nest boxes along each side and a feeding alley
@@ -957,29 +937,6 @@ def _mink_shed(p: Painter, f: Frame, u: float, v: float, long: float, rng: rando
         dress_gable=gable,
         board=SHED_WOOD,
     )
-
-
-def _guard_fence(
-    p: Painter, f: Frame, start: tuple[float, float], end: tuple[float, float]
-) -> None:
-    """The ranch's guard fence on the ground from `start` to `end` (u, v): posts every 2.5 m
-    and fine wire mesh 1.6 m high between them, with a board along its foot so no mink that
-    gets out can dig under it."""
-    (u0, v0), (u1, v1) = start, end
-    long = math.hypot(u1 - u0, v1 - v0)
-
-    def at(t: float, z: float) -> Point:
-        return f.at(u0 + (u1 - u0) * t, v0 + (v1 - v0) * t, z)
-
-    tone = 1.0 if abs(u1 - u0) > abs(v1 - v0) else SHADED
-    p.glaze([at(0, 0), at(1, 0), at(1, 1.6), at(0, 1.6)], shade(MESH, tone), 0.28)
-    posts = max(2, round(long / 2.5) + 1)
-    for k in range(posts):
-        t = k / (posts - 1)
-        _bar(p, at(t, 0), at(t, 1.7), 0.12 * M, shade((150, 122, 90), tone))
-    for z in (0.02, 0.8, 1.6):
-        _bar(p, at(0, z), at(1, z), 0.05 * M, shade(MESH, 1.15 * tone))
-    _bar(p, at(0, 0.12), at(1, 0.12), 0.24 * M, shade((150, 122, 90), 0.9 * tone))
 
 
 def _ranch_house(p: Painter, f: Frame, u: float, v: float, rng: random.Random) -> None:
@@ -1103,52 +1060,6 @@ def _feed_cart(p: Painter, f: Frame, u: float, v: float) -> None:
             x + dx * M - 0.22 * M, y - 0.42 * M, x + dx * M + 0.22 * M, y + 0.02 * M, (60, 56, 52)
         )
     _bar(p, (x + 0.4 * M, y - 0.85 * M), (x + 1.3 * M, y - 0.55 * M), 0.08 * M, (150, 112, 70))
-
-
-def mink_farm() -> Sprite:
-    """A mink ranch: three long low sheds of rusty iron on posts in a row, open along their
-    sides over wire pens raised on legs with a nest box on each, on sand inside a guard fence of
-    fine mesh; the rancher's cream weatherboarded house and a brown feed house with its fish
-    barrels and feed cart beside them, and dark brown mink, drawn twice their size (BEAST),
-    running and sitting up on the sand by the pens."""
-    rng = random.Random(11)
-    p = Painter(44, 32, (22, 19))
-    u0, u1, v0, v1 = 0.0, 26.0, -3.4, 19.5
-    f = Frame(*Frame(0, 0).at(-(u0 + u1) / 2, -(v0 + v1) / 2))
-    _ground_patch(p, f, (9.0, 25.6, -3.1, 19.0), SAND, 0.95)
-    _patches(p, f, [(4.5, 7.5, 4.5, 5.5), (5.0, 13.5, 4.0, 4.0)], TRODDEN, 0.4)
-    _guard_fence(p, f, (u0, v1), (u1, v1))
-    _guard_fence(p, f, (u0, v0), (u0, v1))
-    _feed_house(p, f, 1.2, 13.0, rng)
-    _ranch_house(p, f, 0.8, 2.6, rng)
-    things = [
-        (11.4, -1.0, 1, False),
-        (12.8, -2.2, -1, False),
-        (14.2, -0.6, 1, True),
-        (15.4, -1.8, 1, False),
-        (16.9, -0.9, -1, False),
-        (18.0, -2.4, 1, False),
-        (19.2, -1.2, 1, True),
-        (20.6, -0.6, -1, False),
-        (21.6, -2.0, -1, False),
-        (23.0, -1.1, 1, False),
-        (24.4, -2.3, -1, True),
-        (19.0, 6.6, -1, False),
-        (14.4, 6.4, 1, True),
-        (22.0, 13.0, 1, False),
-    ]
-    for v in (14.4, 7.9, 1.4):
-        for u, w, facing, standing in sorted(things, key=lambda t: t[0] - t[1]):
-            if v + 3.6 < w < v + 6.5:
-                _mink(p, *f.at(u, w), facing, standing)
-        _mink_shed(p, f, 10.0, v, 15.0, rng)
-    _feed_cart(p, f, 9.6, -1.6)
-    for u, w, facing, standing in sorted(things, key=lambda t: t[0] - t[1]):
-        if w < 1.4:
-            _mink(p, *f.at(u, w), facing, standing)
-    _guard_fence(p, f, (u0, v0), (u1, v0))
-    _guard_fence(p, f, (u1, v0), (u1, v1))
-    return p.sprite()
 
 
 # The cocoa fazenda ---------------------------------------------------------------------------
