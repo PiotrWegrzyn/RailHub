@@ -3,7 +3,6 @@ and porcelain works among clusters of bottle kilns and stacked ware, brickworks 
 under tall chimneys, cement works of glowing rotary kilns under dusty silos, glassworks of brick
 cones lit at their mouths and gasworks of great gasholders in iron guide frames."""
 
-import itertools
 import math
 
 import numpy as np
@@ -92,7 +91,6 @@ from railroads.ui.pixel.art.industry import (
     _brick_pallet,
     _brick_tub,
     _crate,
-    _door,
     _footing,
     _girders,
     _glass_baskets,
@@ -121,7 +119,6 @@ from railroads.ui.pixel.art.industry import (
     _window,
 )
 from railroads.ui.pixel.art.painter import (
-    BRICK,
     CHIMNEY_SHARE,
     DOORWAY,
     RGB,
@@ -211,13 +208,6 @@ def _wagon(p: Painter, x: float, y: float, load: RGB, glowing: bool = False) -> 
     for t in (0.2, 0.8):
         wx, wy = _on_wall(left, front, t, 2.2)
         p.blob(wx - 0.8, wy - 0.6, wx + 0.8, wy + 0.8, OVEN_DOOR)
-
-
-def _coke_heap(p: Painter, x: float, y: float, half: float) -> None:
-    _spill(p, x, y, half, COKE)
-    _heap(p, x, y, half, half * 0.9, COKE)
-    for dx, dy in ((-1, -1.5), (0.6, -2.4)):
-        p.point(x + dx, y + dy, shade(COKE, 1.5))
 
 
 def big_foundry() -> Sprite:
@@ -329,123 +319,6 @@ def _arc(x: float, y: float, r: float, start: float, end: float, steps: int) -> 
         )
         for k in range(steps + 1)
     ]
-
-
-def _gasholder(
-    p: Painter, x: float, y: float, r: float, frame: float, bell: float, lifts: int = 1
-) -> None:
-    """A round gasholder standing on (x, y): its grey-green bell of `lifts` telescoping lifts
-    riding `bell` high out of a brick water tank, inside a guide frame of iron columns `frame`
-    high tied by two rings of girders and lattice bracing at the front."""
-    ring = r + 1.2
-    columns = [math.pi / 8 + math.pi / 4 * k for k in range(8)]
-    feet = [(x + ring * math.cos(a), y + ring / 2 * math.sin(a)) for a in columns]
-    ties = (frame, frame * 0.55)
-    for (cx, cy), a in zip(feet, columns, strict=True):
-        if math.sin(a) < 0:
-            p.line([(cx, cy), (cx, cy - frame)], shade(GIRDER, 0.6))
-    back = _arc(x, y, ring, math.pi, 2 * math.pi, 10)
-    for h in ties:
-        p.line([(px, py - h) for px, py in back], shade(GIRDER, 0.6))
-    _turned(p, x, y, [(0, r + 0.7), (2.4, r + 0.7)], shade(BRICK, 0.8))
-    lift = bell / lifts
-    for i in range(lifts):
-        half = r - 0.8 * i
-        foot = y - 2 + 0.6 - lift * i
-        profile = [(0, half), (lift, half)]
-        cap = None
-        if i == lifts - 1:
-            profile.append((lift + 1.4, half * 0.72))
-            cap = shade(TANK, 1.18)
-        _turned(p, x, foot, profile, TANK, cap)
-        _ring(p, x, foot - lift + 0.6, half, shade(TANK, 0.7))
-    front = _arc(x, y, ring, 0, math.pi, 10)
-    for h in ties:
-        p.line([(px, py - h) for px, py in front], GIRDER)
-    lower, upper = ties[1], ties[0]
-    near = [(cx, cy) for (cx, cy), a in zip(feet, columns, strict=True) if math.sin(a) >= 0]
-    for (ax, ay), (bx, by) in itertools.pairwise(near):
-        p.line([(ax, ay - lower), (bx, by - upper)], shade(GIRDER, 0.8))
-        p.line([(ax, ay - upper), (bx, by - lower)], shade(GIRDER, 0.8))
-    for cx, cy in near:
-        p.line([(cx, cy), (cx, cy - frame)], GIRDER)
-        p.point(cx, cy - frame - 1, shade(GIRDER, 1.3))
-
-
-def _retort_house(
-    p: Painter, x: float, y: float, length: float, depth: float, height: float, mouths: int
-) -> Top:
-    """A brick retort house under a dark roof with a louvred vent along its ridge, a row of tall
-    arched windows and the retort mouths glowing low along its front."""
-    top = p.hall(x, y, length, depth, height, BRICK, None)
-    left, front, right, _ = top
-    _plinth(p, top, height, BRICK)
-    spans = tuple((k + 0.5) / mouths for k in range(mouths))
-    _windows(p, left, front, spans, (1.6,), 3, shade(WINDOW, 1.05), shade(BRICK, 1.35))
-    for t in spans:
-        _patch(
-            p,
-            left,
-            front,
-            (t - 0.25 / mouths, t + 0.25 / mouths),
-            (height - 2.2, height - 0.9),
-            MOLTEN,
-        )
-    _door(p, front, right, (0.3, 0.7), 2.5, height, DOORWAY, shade(BRICK, 1.3))
-    p.gable(top, 3.5, RETORT_ROOF, BRICK)
-    rb, rf = _mid(top[0], top[3]), _mid(top[1], top[2])
-    vent = p.hall(*_mid(rb, rf), length * 0.6, 2, 1.2, shade(RETORT_ROOF, 0.6), None)
-    p.gable(vent, 1.2, RETORT_ROOF, shade(RETORT_ROOF, 0.6))
-    return top
-
-
-def big_gasworks() -> Sprite:
-    """A gasworks with a great gasholder riding high in its iron guide frame and a smaller one
-    beside it, a long brick retort house with its retort mouths glowing and a louvred vent on its
-    ridge, a tall chimney smoking, a coal wagon on the siding and a heap of coal."""
-    p = Painter(54, 56, (27, 44))
-    _smoking_chimney(p, -18, -8, -32, shade(BRICK, 0.9), close=True)
-    p.shadow(22, 5)
-    _gasholder(p, 8, -5, 8.5, 20, 12)
-    _gasholder(p, 19, 3.5, 5, 12, 5)
-    foot = _footing(-12, 2, 16, 7)
-    _bed(p, foot, SOIL)
-    _retort_house(p, -12, 2, 16, 7, 7, 5)
-    a = _out(_on_wall(foot[0], foot[1], 0.25, 0), 2)
-    b = _out(_on_wall(foot[0], foot[1], 1.05, 0), 2)
-    _rails(p, a, b)
-    x, y = _out(_on_wall(foot[0], foot[1], 0.6, 0), 3.5)
-    _wagon(p, x, y, COAL)
-    _spill(p, 9, 8, 3, COAL)
-    _heap(p, 9, 8, 3.5, 3, COAL)
-    return p.sprite()
-
-
-def mega_gasworks() -> Sprite:
-    """A great gasworks: two huge gasholders of telescoping lifts in tall guide frames braced with
-    lattice girders and a third before them, a long brick retort house glowing along its front
-    under a louvred ridge, two tall chimneys smoking, coal wagons on the siding and heaps of coal
-    and coke."""
-    p = Painter(64, 74, (31, 54))
-    for x, foot, tip in ((-25, -4, -38), (-17, -8, -42)):
-        _smoking_chimney(p, x, foot, tip, shade(BRICK, 0.9), close=True)
-    p.shadow(28, 6)
-    _gasholder(p, -4, -12, 9, 26, 18, 2)
-    _gasholder(p, 15, -5, 10, 26, 10, 2)
-    _gasholder(p, 23, 10, 6, 14, 7)
-    foot = _footing(-12, 6, 20, 8)
-    _bed(p, foot, SOIL)
-    _retort_house(p, -12, 6, 20, 8, 8, 6)
-    a = _out(_on_wall(foot[0], foot[1], 0.12, 0), 1.5)
-    b = _out(_on_wall(foot[0], foot[1], 1.2, 0), 1.5)
-    _rails(p, a, b)
-    for t in (0.25, 0.75):
-        x, y = _out(_on_wall(foot[0], foot[1], t, 0), 3)
-        _wagon(p, x, y, COAL)
-    _spill(p, 8, 14, 3, COAL)
-    _heap(p, 8, 14, 3.5, 3, COAL)
-    _coke_heap(p, 14, 17, 2.5)
-    return p.sprite()
 
 
 GLOW: RGB = (240, 132, 40)

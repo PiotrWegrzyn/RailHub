@@ -291,14 +291,6 @@ def chimney(
         upright(m, u, v, half * 0.45, (top + 0.005, top + 0.012), (150, 84, 58))
 
 
-def cornice(
-    m: Model, u: tuple[float, float], v: tuple[float, float], height: float, color: RGB
-) -> None:
-    """A thin ledge round the walls at `height`, standing out a little."""
-    (u0, u1), (v0, v1) = u, v
-    m.box((u0 - 0.003, u1 + 0.003), (v0 - 0.003, v1 + 0.003), (height, height + 0.005), color)
-
-
 # Placing parts where the painted sprites draw them: the Painter lays a sprite out in art pixels
 # of the map at fineness 1, x to the right and y down from where the sprite stands, on the hex
 # map's look, which these turn into the model's cells.
@@ -464,13 +456,6 @@ def plinth(
     )
 
 
-def worn(m: Model, x: float, y: float, half: float, colour: RGB = EARTH) -> None:
-    """A patch of bare trodden earth on the ground at the painted sprite's (x, y), `half` across,
-    its rim worn into the grass."""
-    blob(m, x, y, half, half / 2, WORN, 0.0006)
-    blob(m, x, y, half * 0.68, half * 0.3, colour, 0.0009)
-
-
 def track(m: Model, points: list[tuple[float, float]], wide_px: float = 1.0) -> None:
     """A trodden track `wide_px` across along the ground through the painted sprite's points."""
     for (x0, y0), (x1, y1) in itertools.pairwise(points):
@@ -482,12 +467,6 @@ def track(m: Model, points: list[tuple[float, float]], wide_px: float = 1.0) -> 
             [(x0 + nx, y0 + ny), (x1 + nx, y1 + ny), (x1 - nx, y1 - ny), (x0 - nx, y0 - ny)],
             EARTH,
         )
-
-
-def footing(m: Model, u: tuple[float, float], v: tuple[float, float]) -> None:
-    """A dark damp strip on the ground round a block's walls."""
-    (u0, u1), (v0, v1) = u, v
-    m.box((u0 - 0.012, u1 + 0.012), (v0 - 0.012, v1 + 0.012), (0.0, 0.0005), FOOTING)
 
 
 def along(u: tuple[float, float], t: float) -> float:
@@ -656,51 +635,3 @@ def stack(
     if puffs:
         smoke(m, u, v, high + 0.006, puffs)
     return high
-
-
-def sawtooth(
-    m: Model,
-    u: tuple[float, float],
-    v: tuple[float, float],
-    high: float,
-    teeth: int,
-    rise: float,
-    roof: RGB,
-    glass: RGB,
-    wall: RGB,
-) -> None:
-    """A sawtooth roof over walls `u` by `v` from `high`: `teeth` ridges across it, each sloping
-    down towards the front from a strip of glazing along its crest."""
-    (u0, u1), (v0, v1) = u, v
-    step = (u1 - u0) / teeth
-    slant = math.hypot(step, rise) or 1.0
-    for k in range(teeth):
-        a, b = u0 + step * k, u0 + step * (k + 1)
-        m.faces.append(
-            Face(
-                [(a, v0, high + rise), (b, v0, high), (b, v1, high), (a, v1, high + rise)],
-                roof,
-                (rise / slant, 0.0, step / slant),
-            )
-        )
-        m.faces.append(
-            Face(
-                [(a, v0, high), (a, v0, high + rise), (a, v1, high + rise), (a, v1, high)],
-                glass,
-                (-1.0, 0.0, 0.0),
-            )
-        )
-        for side, out in ((v0, -1.0), (v1, 1.0)):
-            m.faces.append(
-                Face(
-                    [(a, side, high), (b, side, high), (a, side, high + rise)],
-                    wall,
-                    (0.0, out, 0.0),
-                )
-            )
-
-
-def heap(m: Model, x: float, y: float, half: float, height: float, color: RGB) -> None:
-    """The painted sprite's heap at (x, y), `half` pixels across and `height` high."""
-    u, v = spot(x, y)
-    cone(m, u, v, wide(half), tall(height), color)
