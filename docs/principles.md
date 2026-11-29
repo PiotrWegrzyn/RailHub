@@ -142,6 +142,12 @@ The ideas every change to the game should follow.
 - A boost of a works either makes more from the same inputs or lets it take in more of them, as
   machinery and diesel let a sawmill saw more logs, still a plank from every log.
 - Hard chains, with many inputs, make few but valuable goods.
+- Works come in three kinds: multipliers make far more of a kind of goods than they take, worth a
+  little more, in more cars (bakeries, butchers, canneries); refiners make about as much, worth half
+  as much again (sawmills, sugar refineries, steel mills); concentrators take a lot and make a
+  little, worth much more, in few dense cars (distilleries, wineries, jewellers).
+- Wheat and rice are what towns grow on: the most food for the least money, best baked into bread
+  or fed to animals. Potatoes, fruit and grapes earn more a month and feed less.
 - Works grow by merging: three food makers of a kind become a big one and three big ones a mega
   one; the harder processors merge two at a time.
 - Towns start from simple local food makers, such as bakeries, not from farms.

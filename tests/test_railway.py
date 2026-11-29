@@ -795,7 +795,7 @@ def food_and_heating(growth: Growth, cell: tuple[int, int]) -> tuple[float, floa
 
 def test_a_town_eats_its_own_farms_food_the_month_it_is_made_and_only_the_rest_waits() -> None:
     growth, railway = joined_stations()
-    for cell in ((5, 22), (6, 22), (6, 23), (7, 22)):
+    for cell in ((6, 22), (6, 23)):
         growth.build(Building(cell, BuildingKind.FARM))
     growth.build(Building((6, 21), BuildingKind.HOUSE))
 
@@ -803,8 +803,8 @@ def test_a_town_eats_its_own_farms_food_the_month_it_is_made_and_only_the_rest_w
 
     food, _ = food_and_heating(growth, (6, 21))
     wheat = MAKES[BuildingKind.FARM][Good.WHEAT]
-    assert food == pytest.approx(wheat * (13 + 3 * 8) / 21)
-    assert railway.station_goods((6, 20)).stockpile[Good.WHEAT] == pytest.approx(4 * wheat - food)
+    assert food == pytest.approx(wheat * (13 + 8) / 21)
+    assert railway.station_goods((6, 20)).stockpile[Good.WHEAT] == pytest.approx(2 * wheat - food)
 
 
 def test_coal_mined_near_a_station_heats_its_own_houses_before_waiting_for_trains() -> None:
@@ -819,15 +819,14 @@ def test_coal_mined_near_a_station_heats_its_own_houses_before_waiting_for_train
     assert railway.station_goods((6, 20)).stockpile[Good.COAL] == pytest.approx(28.0)
 
 
-@pytest.mark.parametrize(("farm", "demand"), [(False, 24.0), (True, 2 * (12 - 2 * 6 * 13 / 21))])
+@pytest.mark.parametrize(("farm", "demand"), [(False, 24.0), (True, 2 * (12 - 10 * 13 / 21))])
 def test_a_station_wants_only_what_its_houses_were_left_short_of_by_the_farms_around(
     farm: bool, demand: float
 ) -> None:
     growth, railway = joined_stations()
     growth.build(Building((6, 21), BuildingKind.HOUSE))
     if farm:
-        for cell in ((6, 22), (7, 21)):
-            growth.build(Building(cell, BuildingKind.FARM))
+        growth.build(Building((6, 22), BuildingKind.FARM))
 
     growth.trade_goods()
 
