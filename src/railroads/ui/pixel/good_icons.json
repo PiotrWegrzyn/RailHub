@@ -319,88 +319,96 @@
   112,
   144
  ],
- "soy sauce": [
+ "maize": [
   0,
+  160
+ ],
+ "feed": [
+  16,
+  160
+ ],
+ "soy sauce": [
+  32,
   160
  ],
  "tofu": [
-  16,
+  48,
   160
  ],
  "miso": [
-  32,
+  64,
   160
  ],
  "tea": [
-  48,
+  80,
   160
  ],
  "dried fish": [
-  64,
+  96,
   160
  ],
  "hot drinks": [
-  80,
+  112,
   160
  ],
  "alcohol": [
-  96,
-  160
+  0,
+  176
  ],
  "leather": [
-  112,
-  160
+  16,
+  176
  ],
  "shoes": [
-  0,
+  32,
   176
  ],
  "plastics": [
-  16,
+  48,
   176
  ],
  "appliances": [
-  32,
+  64,
   176
  ],
  "paper": [
-  48,
-  176
- ],
- "newspapers": [
-  64,
-  176
- ],
- "refined sugar": [
   80,
   176
  ],
- "porcelain": [
+ "newspapers": [
   96,
   176
  ],
- "sheep": [
+ "refined sugar": [
   112,
   176
  ],
- "meat": [
+ "porcelain": [
   0,
   192
  ],
- "livestock": [
+ "sheep": [
   16,
   192
  ],
- "gas": [
+ "meat": [
   32,
   192
  ],
- "heating": [
+ "livestock": [
   48,
   192
  ],
- "boiler fuel": [
+ "gas": [
   64,
+  192
+ ],
+ "heating": [
+  80,
+  192
+ ],
+ "boiler fuel": [
+  96,
   192
  ]
 }

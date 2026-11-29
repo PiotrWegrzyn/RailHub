@@ -93,6 +93,7 @@ GOOD_COLORS: Mapping[Good, Rgba] = {
     Good.POTATOES: (0.74, 0.6, 0.38, 1.0),
     Good.RICE: (0.94, 0.92, 0.82, 1.0),
     Good.SOYBEANS: (0.84, 0.8, 0.5, 1.0),
+    Good.MAIZE: (0.95, 0.78, 0.22, 1.0),
     Good.SOY_SAUCE: (0.36, 0.2, 0.14, 1.0),
     Good.TOFU: (0.96, 0.95, 0.9, 1.0),
     Good.MISO: (0.72, 0.5, 0.26, 1.0),
