@@ -25,10 +25,10 @@ def test_the_help_lists_every_building_once() -> None:
 def test_the_help_gives_what_a_building_makes_and_wants_in_a_month() -> None:
     row = row_of(BuildingKind.WINERY)
 
-    assert row.makes == ((Good.WINE, 12),)
+    assert row.makes == ((Good.WINE, 1.8),)
     assert {need: amount for need, amount, _ in row.wants} == {
-        Need.GRAPES: 48.0,
-        Need.BARRELS: 24.0,
+        Need.GRAPES: pytest.approx(14.4),
+        Need.BARRELS: pytest.approx(3.6),
     }
 
 

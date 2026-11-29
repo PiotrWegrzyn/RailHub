@@ -94,6 +94,7 @@ DOTS: dict[BuildingKind, tuple[RGB, float]] = {
     BuildingKind.POTATO_FARM: ((176, 146, 90), 0.12),
     BuildingKind.RICE_PADDY: ((122, 196, 92), 0.12),
     BuildingKind.SOY_FIELD: ((150, 170, 80), 0.12),
+    BuildingKind.MAIZE_FIELD: ((226, 190, 64), 0.12),
     BuildingKind.TEA_PLANTATION: ((60, 130, 60), 0.12),
     BuildingKind.CATTLE_RANCH: ((140, 96, 60), 0.12),
     BuildingKind.PIG_FARM: ((226, 160, 156), 0.12),

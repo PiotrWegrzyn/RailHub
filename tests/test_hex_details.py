@@ -62,14 +62,14 @@ def test_details_list_each_kind_of_building_with_what_it_makes_needs_and_traded(
             for need, amount in bonus_of(BuildingKind.HOUSE, 1850).items()
         },
     }
-    assert got[Need.FOOD] == (pytest.approx(6 * 13 / 21), 18.0)
+    assert got[Need.FOOD] == (pytest.approx(10 * 13 / 21), 18.0)
     assert bonus_got[Need.FOOD] == (0.0, 18.0)
     assert got[Need.HEATING] == (0.0, 6.0)
     assert bonus_got[Need.BEER] == (0.0, pytest.approx(1.8))
     assert house.satisfaction == "short"
-    assert farm.makes == [(Good.WHEAT, 6)]
+    assert farm.makes == [(Good.WHEAT, 10)]
     assert [(flow.good, flow.done, flow.wanted) for flow in farm.gave] == [
-        (Good.WHEAT, pytest.approx(6 * 13 / 21), 6.0)
+        (Good.WHEAT, pytest.approx(10 * 13 / 21), 10.0)
     ]
     assert ("population", 3, 3) in details.points
     assert ("food", 0, 1) in details.points
@@ -293,7 +293,7 @@ def test_a_farm_says_whom_it_handed_its_wheat_to() -> None:
 
     handed = describe(growth, (5, 4)).handed
 
-    assert handed == [(Good.WHEAT, "house x3 at 5, 5", pytest.approx(6 * 13 / 21))]
+    assert handed == [(Good.WHEAT, "house x3 at 5, 5", pytest.approx(10 * 13 / 21))]
 
 
 def test_a_farm_says_it_handed_wheat_to_a_port_taking_it() -> None:

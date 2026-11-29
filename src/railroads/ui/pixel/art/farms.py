@@ -1171,6 +1171,73 @@ def soy_field() -> Sprite:
     return p.sprite()
 
 
+def _maize(p: Painter, x: float, y: float, tall: float, green: RGB) -> None:
+    """A maize plant `tall` high standing on (x, y): a slim sheaf of long leaves, lit on the left,
+    with a cob in its pale husk on its side and a golden tassel on top."""
+    top = y - tall
+    p.polygon([(x - 0.7, y - 0.2), (x - 0.5, top + 0.6), (x, top), (x, y)], green)
+    p.polygon([(x, y), (x, top), (x + 0.5, top + 0.6), (x + 0.7, y - 0.2)], shade(green, 0.72))
+    for side, rise in ((-1, 0.35), (1, 0.55), (-1, 0.75)):
+        at = y - tall * rise
+        p.line([(x, at), (x + 0.6 * side, at - 0.5), (x + 1.1 * side, at)], shade(green, 1.25))
+    p.blob(x + 0.15, y - tall * 0.5, x + 0.55, y - tall * 0.32, (196, 196, 110))
+    gold = (226, 184, 72)
+    p.line([(x, top), (x - 0.25, top - 0.45)], gold)
+    p.line([(x, top), (x + 0.25, top - 0.4)], shade(gold, 0.85))
+
+
+def _crib(p: Painter, x: float, y: float) -> Top:
+    """A corn crib 6 by 1.8 m and 3 m high standing on (x, y): golden cobs showing between the
+    timber slats of its walls under a pitched tin roof."""
+    m = METRE
+    cobs, slat, high, rise = (226, 176, 52), (118, 84, 56), 3 * m, 1.2 * m
+    top = p.hall(x, y, 6 * m, 1.8 * m, high, cobs, None)
+    left, front, right, _ = top
+    _footing(p, top, high)
+    for a, b, many in ((left, front, 5), (front, right, 2)):
+        for k in range(many + 1):
+            p.line([_on_wall(a, b, k / many, 0), _on_wall(a, b, k / many, high)], slat)
+        p.line([_on_wall(a, b, 0, high * 0.5), _on_wall(a, b, 1, high * 0.5)], slat)
+    p.gable(top, rise, (150, 152, 156), slat)
+    return top
+
+
+def maize_field() -> Sprite:
+    """Rows of tall maize with golden tassels on straw-coloured soil before a white clapboard
+    farmhouse with a red tiled roof and a slatted corn crib full of golden cobs beside it."""
+    p = Painter(30, 26, (14, 17))
+    m = METRE
+    soil = (190, 160, 90)
+    p.polygon([(-14, 1.5), (-2.5, 7.3), (4, 4), (-7.5, -1.8)], soil, shade(soil, 0.8))
+    _worn(p, 6, 3.4, 2.6)
+    p.shadow(9, 3)
+    roof = (150, 70, 52)
+    top = p.box(4, -2, 4.4, 3.6, WHITEWASH, None)
+    left, front, right, _ = top
+    _footing(p, top, 3.6)
+    _plinth(p, top, WHITEWASH, 3.6, 0.6)
+    for drop in (1.2, 2.2, 3.0):
+        p.line([_on_wall(left, front, 0, drop), _on_wall(left, front, 1, drop)], (214, 210, 200))
+    _window(p, left, front, (0.15, 0.35), 0.9)
+    _door(p, left, front, (0.55, 0.74), 1.1, 3.6, (96, 62, 46))
+    _window(p, front, right, (0.35, 0.65), 0.9, shade(WINDOW, 0.8))
+    p.gable(top, 3, roof, WHITEWASH)
+    _tiles(p, top, 3, roof, (0.5,))
+    _chimney(p, top, 3, 0.7, 1.2, BRICK)
+    _crib(p, 11, 1.5)
+    green = (78, 138, 48)
+    plants = [
+        (-12.5 + 1.7 * row + 2.0 * k, 1.2 - 0.85 * row + 1.0 * k)
+        for row in range(4)
+        for k in range(6)
+    ]
+    for x, y in sorted(plants, key=lambda q: q[1]):
+        _maize(p, x, y, 3.8 * m, green)
+    for x, y in ((9, 5.5), (10.4, 6.2)):
+        p.ellipse(x - 0.5, y - 0.4, x + 0.5, y + 0.2, (238, 196, 60))
+    return p.sprite()
+
+
 def tea_plantation() -> Sprite:
     """Rounded rows of clipped tea bushes on a slope, a picker's basket among them and a small
     thatched drying house above."""

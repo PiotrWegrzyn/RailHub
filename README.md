@@ -436,9 +436,11 @@ than dry land unless a row names it:
 | Date palms | 0.00000023 + (0.00000023 + 0.00000068 per satisfied point) | food, population | fewer than 5 population |  | grass x0.2, none on forest, hills x0.7, none in mountains, none in the cold, none in the mild, by river x20, by lake x20 |
 | Banana plantation | 0.0000011 + (0.0000011 + 0.0000034 per satisfied point) | food, population | fewer than 5 population |  | none on barren, none on grass, none in mountains, none in the cold, none in the mild, by river x2, by lake x2, empty flat grass x10 |
 | Orange farm | 0.00000015 + (0.00000015 + 0.00000045 per satisfied point) | food, population | fewer than 5 population |  | none on barren, none on forest, none in mountains, none in the cold, none in the mild, by river x2, by lake x2, empty flat grass x10 |
+| Vineyard | 0.00000012 + (0.00000012 + 0.00000036 per satisfied point) | food, population | fewer than 5 population |  | none on barren, none on forest, flat x0.5, hills x1.5, none in mountains, none in the cold, mild x0.8, hot x1, by river x1.5, by lake x1.5, empty flat grass x10 |
 | Sugar field | 0.000000088 + (0.000000088 + 0.00000026 per satisfied point) | food, population | fewer than 5 population |  | barren x0.05, forest x0.02, hills x0.6, none in mountains, none in the cold, mild x0.6, hot x1, by river x3, by lake x2, empty flat grass x10 |
 | Mine | 0.0000025 + (0.0000025 + 0.0000076 per satisfied point (mine x10, ore x0.1)) | population, industry x0.1, mine x10 |  | from 1700, 2 a cell, 8 a neighbourhood | forest x0.6, grass x0.8, flat x0.01, hills x0.4, mountains x1, cold x0.8, beside mountains x3 |
 | Iron mine | 0.000000054 + (0.000000054 + 0.00000016 per satisfied point (iron mine x10, ore x0.1)) | population, industry x0.1, iron mine x10 |  | 1 a cell, 2 a neighbourhood | forest x0.6, grass x0.8, flat x0.01, hills x0.4, mountains x1, cold x0.8, beside mountains x3 |
+| Copper mine | 0.00000032 + (0.00000032 + 0.00000095 per satisfied point (copper mine x10, ore x0.1)) | population, industry x0.1, copper mine x10 |  | 1 a cell, 2 a neighbourhood | forest x0.6, grass x0.8, flat x0.01, hills x0.4, mountains x1, cold x0.8, beside mountains x3 |
 | Logging camp | 0.0000022 + (0.0000022 + 0.000084 per satisfied point (logging camp x10, timber x0.1)) | population, industry x0.1, logging camp x10 |  | 1 a cell, 3 a neighbourhood | none on barren, none on grass, hills x0.8, none in mountains, hot x0.6, by river x1.5, by lake x1.2, by sea x1, only where forest meets open flat land, at least 4 forest cells around, by the share of forest around |
 | Port, big port, mega port | 0.0000008 + (0.0000008 + 0.0000024 per satisfied point (port x10, trade x0.1)) | population, industry x0.1, port x10 | 2 population | 1 a cell | hills x0.5, none in mountains, never away from water, by river x0.3, by sea x1, by lake x0.3 |
 | Fishery | 0.000009 + (0.000009 + 0.000027 per satisfied point) | population x2, food x0.5 |  |  | none in mountains, never away from water, by sea x1, by lake x0.15, by river x0.1, minor rivers count for nothing |
@@ -446,28 +448,26 @@ than dry land unless a row names it:
 | Cannery, big cannery, mega cannery | 0.00000018 + (0.00000018 + 0.00000054 per satisfied point (cannery x10, industry x0.1)) | population, industry x0.1, cannery x10 | 1 food | from 1810 | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
 | Steel mill, big steel mill, mega steel mill | 0.0000014 + (0.0000014 + 0.0000043 per satisfied point (steel mill x10, industry x0.1)) | population, industry x0.1, steel mill x10; kept off by population |  |  | forest x0.2, hills x0.8, none in mountains, by river x1.5, by lake x1.2, by sea x1.2 |
 | Shipyard | 0.000005 + (0.000005 + 0.000015 per satisfied point (shipyard x10, industry x0.1)) | population, industry x0.1, shipyard x10 | 1 trade |  | hills x0.3, none in mountains, never away from water, by sea x1, by lake x0.4, by river x0.3 |
-| Copper mine | 0.0027 + (0.0027 + 0.0081 per satisfied point (copper mine x10, ore x0.1)) | population, industry x0.1, copper mine x10 |  | 1 a cell, 1 a neighbourhood | only over copper deposits |
 | Gold mine | 0.00002 + (0.00002 + 0.00006 per satisfied point (gold mine x10, ore x0.1)) | population, industry x0.1, gold mine x10 |  | 1 a cell, 1 a neighbourhood | only over gold deposits |
 | Diamond mine | 0.00036 + (0.00036 + 0.0011 per satisfied point (diamond mine x10, ore x0.1)) | population, industry x0.1, diamond mine x10 |  | 1 a cell, 1 a neighbourhood | only over diamonds deposits |
 | Oil well | 0.0027 + (0.0027 + 0.0081 per satisfied point (oil well x10, ore x0.1)) | population, industry x0.1, oil well x10 |  | 1 a cell, 1 a neighbourhood | only over oil deposits |
 | Salt works | 0.00036 + (0.00036 + 0.0011 per satisfied point (salt works x10, ore x0.1)) | population, industry x0.1, salt works x10 |  | 1 a cell, 1 a neighbourhood | by sea x1.5, by lake x1.5, only over salt deposits |
-| Vineyard | 0.00036 + (0.00036 + 0.0011 per satisfied point) | food, population | fewer than 5 population | 1 a cell, 1 a neighbourhood | only over grapes deposits |
 | Cotton field | 0.00036 + (0.00036 + 0.0011 per satisfied point) | food, population |  | 1 a cell, 1 a neighbourhood | only over cotton deposits |
 | Coffee plantation | 0.00036 + (0.00036 + 0.0011 per satisfied point) | food, population | fewer than 5 population | from 1700, 1 a cell, 1 a neighbourhood | only over coffee deposits |
 | Rubber plantation | 0.0027 + (0.0027 + 0.0081 per satisfied point) | food, population |  | 1 a cell, 1 a neighbourhood | only over rubber deposits |
-| Incense grove | 0.00036 + (0.00036 + 0.0011 per satisfied point) | food, population |  | 1 a cell, 1 a neighbourhood | only over incense deposits |
+| Incense grove | 0.0015 + (0.0015 + 0.0045 per satisfied point) | food, population |  | 1 a cell, 1 a neighbourhood | only over incense deposits |
 | Sawmill | 0.00000036 + (0.00000036 + 0.0000011 per satisfied point (sawmill x10, industry x0.1)) | population, industry x0.1, sawmill x10 |  |  | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
 | Textile mill, big textile mill, mega textile mill | 0.00000016 + (0.00000016 + 0.00000049 per satisfied point (textile mill x10, industry x0.1)) | population, industry x0.1, textile mill x10 |  | from 1780 | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
 | Furniture maker, big furniture maker, mega furniture maker | 0.000000099 + (0.000000099 + 0.0000003 per satisfied point (furniture maker x10, industry x0.1)) | population, industry x0.1, furniture maker x10 |  |  | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
-| Winery, big winery, mega winery | 0.00000036 + (0.00000036 + 0.0000011 per satisfied point (winery x10, industry x0.1)) | population, industry x0.1, winery x10 |  |  | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
+| Winery, big winery, mega winery | 0.00000004 + (0.00000004 + 0.00000012 per satisfied point (winery x10, industry x0.1)) | population, industry x0.1, winery x10 |  |  | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
 | Barrel maker, big barrel maker, mega barrel maker | 0.000000025 + (0.000000025 + 0.000000075 per satisfied point (barrel maker x10, industry x0.1)) | population, industry x0.1, barrel maker x10 |  |  | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
-| Tool works, big tool works, mega tool works | 0.0000018 + (0.0000018 + 0.0000054 per satisfied point (tool works x10, industry x0.1)) | population, industry x0.1, tool works x10 | 2 industry |  | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
+| Tool works, big tool works, mega tool works | 0.000006 + (0.000006 + 0.000018 per satisfied point (tool works x10, industry x0.1)) | population, industry x0.1, tool works x10 | 2 industry |  | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
 | Chemical works, big chemical works, mega chemical works | 0.00000036 + (0.00000036 + 0.0000011 per satisfied point (chemical works x10, industry x0.1)) | industry x0.15, chemical works x15; kept off by population | 3 industry | one per 20,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
 | Refinery, big refinery, mega refinery | 0.00000032 + (0.00000032 + 0.00000095 per satisfied point) | ore, trade x2 |  | one per 10,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
 | Car factory, big car factory, mega car factory | 0.0000036 + (0.0000036 + 0.000011 per satisfied point (car factory x10, industry x0.1)) | population, industry x0.1, car factory x10 | 6 industry | one per 40,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
 | Electronics plant, big electronics plant, mega electronics plant | 0.00000036 + (0.00000036 + 0.0000011 per satisfied point (electronics plant x10, industry x0.1)) | population, industry x0.1, electronics plant x10 | 3 industry | one per 30,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
 | Aircraft factory, big aircraft factory, mega aircraft factory | 0.000009 + (0.000009 + 0.000027 per satisfied point (aircraft factory x10, industry x0.1)) | population, industry x0.1, aircraft factory x10 | 6 industry | one per 40,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
-| Tank factory, big tank factory, mega tank factory | 0.000009 + (0.000009 + 0.000027 per satisfied point (tank factory x10, industry x0.1)) | population, industry x0.1, tank factory x10 | 6 industry | one per 40,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
+| Tank factory, big tank factory, mega tank factory | 0.000004 + (0.000004 + 0.000012 per satisfied point (tank factory x10, industry x0.1)) | population, industry x0.1, tank factory x10 | 6 industry | one per 40,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
 | Brickworks, big brickworks, mega brickworks | 0.000000072 + (0.000000072 + 0.00000022 per satisfied point (brickworks x10, industry x0.1)) | population, industry x0.1, brickworks x10 |  |  | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
 | Glassworks, big glassworks, mega glassworks | 0.000000032 + (0.000000032 + 0.000000097 per satisfied point (glassworks x10, industry x0.1)) | population, industry x0.1, glassworks x10 |  |  | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
 | Brewery, big brewery, mega brewery | 0.0000014 + (0.0000014 + 0.0000043 per satisfied point (brewery x10, industry x0.1)) | population, industry x0.1, brewery x10 | 3 population |  | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
@@ -475,11 +475,11 @@ than dry land unless a row names it:
 | Sake brewery, big sake brewery, mega sake brewery | 0.0000027 + (0.0000027 + 0.0000081 per satisfied point (sake brewery x10, industry x0.1)) | population, industry x0.1, sake brewery x10 | 3 population |  | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
 | Soy sauce brewery, big soy sauce brewery, mega soy sauce brewery | 0.0000027 + (0.0000027 + 0.0000081 per satisfied point (soy sauce brewery x10, industry x0.1)) | population, industry x0.1, soy sauce brewery x10 | 3 population |  | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
 | Tannery, big tannery, mega tannery | 0.000000045 + (0.000000045 + 0.00000014 per satisfied point (tannery x10, industry x0.1)) | population, industry x0.1, tannery x10 |  |  | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
-| Shoe factory, big shoe factory, mega shoe factory | 0.000000045 + (0.000000045 + 0.00000014 per satisfied point (shoe factory x10, industry x0.1)) | population, industry x0.1, shoe factory x10 | 3 population | from 1850 | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
+| Shoe factory, big shoe factory, mega shoe factory | 0.00000008 + (0.00000008 + 0.00000024 per satisfied point (shoe factory x10, industry x0.1)) | population, industry x0.1, shoe factory x10 | 3 population | from 1850 | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
 | Paper mill, big paper mill, mega paper mill | 0.00000014 + (0.00000014 + 0.00000041 per satisfied point (paper mill x10, industry x0.1)) | population, industry x0.1, paper mill x10 |  | from 1150 | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
 | Printing works, big printing works, mega printing works | 0.00000036 + (0.00000036 + 0.0000011 per satisfied point (printing works x10, industry x0.1)) | population, industry x0.1, printing works x10 |  | from 1600, one per 20,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
 | Sugar refinery, big sugar refinery, mega sugar refinery | 0.000000081 + (0.000000081 + 0.00000024 per satisfied point (sugar refinery x10, industry x0.1)) | population, industry x0.1, sugar refinery x10 |  | from 1800 | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
-| Porcelain works, big porcelain works, mega porcelain works | 0.0000012 + (0.0000012 + 0.0000036 per satisfied point (porcelain works x10, industry x0.1)) | population, industry x0.1, porcelain works x10 |  | from 1710, one per 1,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
+| Porcelain works, big porcelain works, mega porcelain works | 0.000001 + (0.000001 + 0.000003 per satisfied point (porcelain works x10, industry x0.1)) | population, industry x0.1, porcelain works x10 |  | from 1710 | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
 | Machine works, big machine works, mega machine works | 0.0000018 + (0.0000018 + 0.0000054 per satisfied point (machine works x10, industry x0.1)) | population, industry x0.1, machine works x10 | 2 industry |  | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
 | Cement works, big cement works, mega cement works | 0.00000018 + (0.00000018 + 0.00000054 per satisfied point (cement works x10, industry x0.1)) | industry x0.15, cement works x15; kept off by population |  | from 1840 | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
 | Plastics works, big plastics works, mega plastics works | 0.00000036 + (0.00000036 + 0.0000011 per satisfied point (plastics works x10, industry x0.1)) | population, industry x0.1, plastics works x10 | 3 industry | one per 30,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
@@ -493,27 +493,28 @@ than dry land unless a row names it:
 | Beekeeper | 0.000000035 + (0.000000035 + 0.00000011 per satisfied point) | food, population | fewer than 5 population | 1 a cell, 1 a neighbourhood | none on barren, forest x0.4, none in mountains, cold x0.1 |
 | Bakery, big bakery, mega bakery | 0.00000026 + (0.00000026 + 0.00000077 per satisfied point) | population |  |  | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
 | Butcher, big butcher, mega butcher | 0.00000034 + (0.00000034 + 0.000001 per satisfied point) | population, cattle ranch x2, pig farm x2, chicken farm x2, sheep farm x2 |  | from 1600 | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
-| Gasworks, big gasworks, mega gasworks | 0.00000027 + (0.00000027 + 0.00000081 per satisfied point (gasworks x10, industry x0.1)) | industry x0.1, gasworks x10; kept off by population |  | from 1820 | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
+| Gasworks, big gasworks, mega gasworks | 0.00000014 + (0.00000014 + 0.00000041 per satisfied point (gasworks x10, industry x0.1)) | industry x0.1, gasworks x10; kept off by population |  | from 1820 | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
 | Potter, big potter, mega potter | 0.0000008 + (0.0000008 + 0.0000024 per satisfied point (potter x10, industry x0.1)) | population, industry x0.1, potter x10 | 3 population |  | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
 | Dairy, big dairy, mega dairy | 0.00000045 + (0.00000045 + 0.0000013 per satisfied point (dairy x10, industry x0.1)) | population x2, industry x0.1, dairy x10 |  |  | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
 | Tile works, big tile works, mega tile works | 0.000000032 + (0.000000032 + 0.000000097 per satisfied point (tile works x10, industry x0.1)) | population, industry x0.1, tile works x10 |  |  | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
 | Foundry, big foundry, mega foundry | 0.00000018 + (0.00000018 + 0.00000054 per satisfied point (foundry x10, industry x0.1)) | population, industry x0.1, foundry x10 |  | from 1800 | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
-| Sausage maker, big sausage maker, mega sausage maker | 0.0000011 + (0.0000011 + 0.0000034 per satisfied point) | population |  | from 1850 | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
+| Sausage maker, big sausage maker, mega sausage maker | 0.0000006 + (0.0000006 + 0.0000018 per satisfied point) | population |  | from 1850 | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
 | Tofu maker, big tofu maker, mega tofu maker | 0.00000045 + (0.00000045 + 0.0000013 per satisfied point) | food, population | 3 population |  | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
 | Miso maker, big miso maker, mega miso maker | 0.00000045 + (0.00000045 + 0.0000013 per satisfied point) | food, population | 3 population |  | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
-| Fish drying shed, big fish drying shed, mega fish drying shed | 0.00000045 + (0.00000045 + 0.0000013 per satisfied point) | food, population | 3 population |  | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
-| Juice works, big juice works, mega juice works | 0.00000009 + (0.00000009 + 0.00000027 per satisfied point (juice works x10, industry x0.1)) | population, industry x0.1, juice works x10 |  | from 1870 | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
+| Fish drying shed, big fish drying shed, mega fish drying shed | 0.0000009 + (0.0000009 + 0.0000027 per satisfied point) | food, population | 3 population |  | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
+| Juice works, big juice works, mega juice works | 0.0000003 + (0.0000003 + 0.0000009 per satisfied point (juice works x10, industry x0.1)) | population, industry x0.1, juice works x10 |  | from 1870 | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
 | Cola bottling plant | 0.00000009 + (0.00000009 + 0.00000027 per satisfied point (cola bottling plant x10, industry x0.1)) | population, industry x0.1, cola bottling plant x10 |  |  | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
 | Carpet weaver, big carpet weaver, mega carpet weaver | 0.00000018 + (0.00000018 + 0.00000054 per satisfied point) | population x2 | 20 population | from 1700 | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
 | Clock maker, big clock maker, mega clock maker | 0.0000009 + (0.0000009 + 0.0000027 per satisfied point) | population x2 | 20 population | from 1880 | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
 | Mirror maker, big mirror maker, mega mirror maker | 0.0000009 + (0.0000009 + 0.0000027 per satisfied point) | population x2 | 20 population | from 1700 | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
-| Saddler, big saddler, mega saddler | 0.0000006 + (0.0000006 + 0.0000018 per satisfied point) | population x2 | 20 population |  | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
+| Saddler, big saddler, mega saddler | 0.00000018 + (0.00000018 + 0.00000054 per satisfied point) | population x2 | 8 population |  | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
 | Manor | 0.0000004 + (0.0000004 + 0.0000012 per satisfied point) | population x2 | 40 population | 1 a cell, 1 a neighbourhood | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
 | Theatre | 0.0000004 + (0.0000004 + 0.0000012 per satisfied point) | population x2 | 40 population | 1 a cell, 1 a neighbourhood | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
 | Hospital | 0.0000004 + (0.0000004 + 0.0000012 per satisfied point) | population x2 | 30 population | from 1850, 1 a cell, 1 a neighbourhood | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
 | Potato farm | 0.00000042 + (0.00000042 + 0.0000013 per satisfied point) | food, population | fewer than 5 population | from 1600 | barren x0.05, forest x0.02, hills x0.8, none in mountains, mild x0.8, hot x0.05, by river x2, by lake x2, empty flat grass x10 |
 | Rice paddy | 0.00000032 + (0.00000032 + 0.00000095 per satisfied point) | food, population | fewer than 5 population |  | barren x0.05, none on forest, hills x0.8, none in mountains, none in the cold, hot x1.2, away from water x1, by sea x1, by river x4, by lake x4, only within 41° of the equator, empty flat grass x10 |
 | Soy field | 0.00000011 + (0.00000011 + 0.00000032 per satisfied point) | food, population | fewer than 5 population |  | barren x0.05, forest x0.02, hills x0.6, none in mountains, none in the cold, by river x2, by lake x2, only between 95°E to 150°E and 18°N to 50°N, empty flat grass x10 |
+| Maize field | 0.00000014 + (0.00000014 + 0.00000042 per satisfied point) | food, population | fewer than 5 population |  | barren x0.05, forest x0.05, hills x0.6, none in mountains, none in the cold, hot x1.2, by river x2, by lake x2, empty flat grass x10 |
 | Tea plantation | 0.000000063 + (0.000000063 + 0.00000019 per satisfied point) | food, population | fewer than 5 population |  | none on barren, forest x0.2, flat x0.3, hills x1.5, none in mountains, none in the cold, by river x1.5, by lake x1.5, only between 65°E to 150°E and 10°S to 36°N |
 | Cattle ranch | 0.000000026 + (0.000000026 + 0.000000078 per satisfied point) | food, population | fewer than 5 population |  | barren x0.1, forest x0.05, hills x1, none in mountains, empty flat grass x10 |
 | Pig farm | 0.000000014 + (0.000000014 + 0.00000004 per satisfied point) | food, population | fewer than 5 population |  | barren x0.1, forest x0.05, hills x1, none in mountains, hot x0.3, empty flat grass x10 |
@@ -529,8 +530,8 @@ than dry land unless a row names it:
 | Sushi hut | 0.0000006 + (0.0000006 + 0.0000018 per satisfied point) | population x2 | 20 population | 1 a cell, 1 a neighbourhood, 6 cells apart, one per 4,000 land cells | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
 | Builder's yard | 0.000006 + (0.000006 + 0.000018 per satisfied point) | population x2 | 3 population | 1 a cell, 1 a neighbourhood | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
 | Filling station | 0.000002 + (0.000002 + 0.000006 per satisfied point) | population x2 | 3 population | from 1920, 1 a cell, 1 a neighbourhood | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
-| Department store | 0.00005 + (0.00005 + 0.00015 per satisfied point) | population x2 | 40 population | from 1950, 1 a cell, 6 cells apart, one per 10,000 land cells | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
-| Hotel | 0.00005 + (0.00005 + 0.00015 per satisfied point) | population x2 | 30 population | from 1900, 1 a cell, 5 cells apart, one per 8,000 land cells | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
+| Department store | 0.00005 + (0.00005 + 0.00015 per satisfied point) | population x2 | 40 population | from 1950, 1 a cell, 6 cells apart | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
+| Hotel | 0.00005 + (0.00005 + 0.00015 per satisfied point) | population x2 | 30 population | from 1900, 1 a cell, 5 cells apart | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
 <!-- end table -->
 
 Farms, orchards and works may crowd together, held back only by the room in each cell; logging
@@ -573,7 +574,30 @@ land weighs again for every ladder.
 needs and recipes of `railroads.sim.goods`. Buildings need *needs*, each met by one or more goods:
 homes need food, and any food good feeds them one for one; canneries need fruit and bakeries
 wheat. Towns eat a lot, so they are hard to feed in full, and every farm and bakery a station can
-reach is worth having. The table below is written from the game's own figures by
+reach is worth having.
+
+Works come in three kinds, by what they do to a load. Multipliers, such as bakeries, butchers and
+canneries, make far more food or goods than they take, worth only a little more, so feeding towns
+takes many cars and trains. Refiners, such as sawmills, sugar refineries and steel mills, make about
+as much as they take, worth about half as much again. Concentrators, such as distilleries and
+wineries, take a lot and make a little, worth much more, in a few dense cars. A work is weighed in
+doublings: three quarters of those in how many more units it makes (where each unit meets a need on
+its own), plus those in how much more they are worth, plus half of those in how many fewer cars
+they fill, plus a quarter of those in how far its trade is above $1,000 a month (minus below); a
+common work gets about one doubling, a rare one two, an epic one three and a legendary one four. So a bakery bakes three loaves of a unit of
+wheat worth a fifth more, and a distillery five units of potatoes into a bottle worth three times
+as much. The railway earns on a building's trade, the worth of all it takes and
+gives in a month at full output (1850 prices), the same measure for a farm, a works and a power
+plant, and its rarity sets how big it may be: up to about $2,500 for a common building, $7,500 for
+a rare one, $20,000 for an epic one and more for a legendary one, so one distillery makes two
+bottles a month, not a flood of them. Trade counts as an advantage of its own: a building with few
+others makes up for them with a bigger trade. Wheat and rice are
+what towns grow on: a farm makes the most food for the least money, best baked into bread or fed to
+animals, while potatoes, fruit and grapes earn more a month and feed less. Beer is cheap and
+plentiful, sake dearer, vodka dearer still and wine the dearest and scarcest; sugar is little and
+dear, and a little refined sugar makes a bakery bake half as much again.
+
+The table below is written from the game's own figures by
 `tools/readme_tables.py`, as they stand before history changes them (see History below): the supply and demand boards
 raise what is made and wanted year by year, and events such as wars and the internet change what
 they want. The help
@@ -585,38 +609,39 @@ window (H) lists the same.
 | House |  | 6 food, 2 heating | 6 food, 0.3 soy sauce, 0.6 beer, 0.6 newspapers (from 1600), 3 common goods, 0.3 vodka (from 1600), 0.3 refined sugar (from 1800), 0.05 bricks, 0.12 glass, 0.3 limestone, 0.3 wax, 0.6 cola (from food and drink demand 13), 0.05 cars (from vehicles demand 14), 0.1 appliances (from modern goods demand 15) |
 | Tenement |  | 35 food, 40 common goods, 12 heating | 35 food, 3 soy sauce, 6 salt, 12 goods, 6 hot drinks (from 1700), 6 tools (from era 3), 6 beer, 6 vodka (from 1600), 3 bricks, 6 glass, 3 cement (from era 3), 6 refined sugar (from 1800), 6 newspapers (from 1600), 6 limestone, 0.6 luxury goods (from 1700), 3 wax, 2 furniture, 6 cola (from food and drink demand 13), 0.3 cars (from vehicles demand 13), 0.5 appliances (from modern goods demand 14) |
 | Block of flats |  | 125 food, 200 common goods, 50 heating | 125 food, 10 soy sauce, 20 salt, 25 goods, 20 hot drinks (from 1700), 6 tools (from era 3), 20 fuel (from era 2), 2 cars (from era 4), 20 beer, 20 vodka (from 1600), 12 bricks, 12 cement (from era 3), 30 glass, 20 newspapers (from 1600), 3 appliances (from era 6), 20 refined sugar (from 1800), 3 luxury goods (from 1700), 12 furniture, 30 cola (from food and drink demand 13) |
-| Farm | 6 wheat |  | 3 machinery (from machines and tools demand 10), 6 limestone (from ore and stone demand 3), 3 fertiliser (from chemicals and building demand 10), 1.2 fuel (from oil and fuel demand 11) |
-| Orchard | 6 apples |  |  |
-| Date palms | 6 dates |  |  |
-| Orange farm | 6 oranges |  |  |
+| Farm | 10 wheat |  | 3 machinery (from machines and tools demand 10), 6 limestone (from ore and stone demand 3), 3 fertiliser (from chemicals and building demand 10), 1.2 fuel (from oil and fuel demand 11) |
+| Orchard | 5 apples |  |  |
+| Date palms | 5 dates |  |  |
+| Orange farm | 5 oranges |  |  |
 | Banana plantation | 6 bananas |  |  |
-| Sugar field | 6 sugar |  |  |
-| Bakery | 70 bread | 28 wheat | 14 refined sugar (from 1800) |
-| Fishery | 6 fish |  | 1.2 fuel (from era 2) |
-| Sheep farm | 12 wool, 6 sheep |  | 60 wheat (from farming demand 2), 3 machinery (from machines and tools demand 10) |
+| Sugar field | 2 sugar |  |  |
+| Bakery | 70 bread | 23.33 wheat | 1.4 refined sugar (from 1800) |
+| Fishery | 5 fish |  | 1.2 fuel (from era 2) |
+| Sheep farm | 12 wool, 6 sheep |  | 60 feed (from farming demand 2), 3 machinery (from machines and tools demand 10) |
 | Cotton field | 50 cotton |  |  |
-| Vineyard | 40 grapes |  |  |
+| Vineyard | 5 grapes |  |  |
 | Coffee plantation (1700) | 40 coffee |  |  |
 | Rubber plantation (era 4) | 40 rubber |  |  |
 | Beekeeper | 1.2 honey, 6 wax |  |  |
 | Incense grove | 20 incense |  |  |
 | Potato farm (1600) | 6 potatoes |  | 1.2 fuel (from oil and fuel demand 11) |
-| Rice paddy | 6 rice |  | 1.2 fuel (from oil and fuel demand 11) |
+| Rice paddy | 10 rice |  | 1.2 fuel (from oil and fuel demand 11) |
 | Soy field | 6 soybeans |  | 1.2 fuel (from oil and fuel demand 11) |
+| Maize field | 10 maize |  | 1.2 fuel (from oil and fuel demand 11) |
 | Tea plantation | 12 tea |  |  |
 | Tofu maker | 40 tofu | 16 soybeans |  |
 | Miso maker | 40 miso | 10 soybeans, 6 rice, 4 salt |  |
 | Fish drying shed | 40 dried fish | 16 fish, 4 salt |  |
-| Cattle ranch | 2 cattle, 12 milk |  | 70 wheat (from farming demand 2) |
-| Pig farm | 8 pigs |  | 40 wheat (from farming demand 2), 20 potatoes (from 1600) |
-| Chicken farm | 4 chickens, 6 eggs |  | 20 wheat (from farming demand 2) |
+| Cattle ranch | 2 cattle, 12 milk |  | 70 feed (from farming demand 2) |
+| Pig farm | 8 pigs |  | 40 feed (from farming demand 2), 20 potatoes (from 1600) |
+| Chicken farm | 4 chickens, 6 eggs |  | 20 feed (from farming demand 2) |
 | Sausage maker (1850) | 150 sausages | 60 meat, 30 salt |  |
 | Flax field | 40 flax |  |  |
-| Hop garden | 25 hops |  |  |
+| Hop garden | 8 hops |  |  |
 | Big sausage maker (1850) | 562.5 sausages | 225 meat, 112.5 salt |  |
 | Mega sausage maker (1850) | 2,109 sausages | 843.8 meat, 421.9 salt |  |
-| Big bakery | 262.5 bread | 105 wheat | 52.5 refined sugar (from 1800) |
-| Mega bakery | 984.4 bread | 393.8 wheat | 196.9 refined sugar (from 1800) |
+| Big bakery | 262.5 bread | 87.5 wheat | 5.25 refined sugar (from 1800) |
+| Mega bakery | 984.4 bread | 328.1 wheat | 19.69 refined sugar (from 1800) |
 | Big tofu maker | 150 tofu | 60 soybeans |  |
 | Mega tofu maker | 562.5 tofu | 225 soybeans |  |
 | Big miso maker | 150 miso | 37.5 soybeans, 22.5 rice, 15 salt |  |
@@ -644,7 +669,7 @@ window (H) lists the same.
 | Textile mill (1780) | 25 clothes | 62.5 fibre |  |
 | Furniture maker | 12 furniture | 48 planks | 6 wax, 6 leather (from textiles and household demand 9) |
 | Tool works (era 3) | 50 tools | 50 steel (from era 2) |  |
-| Winery | 12 wine | 48 grapes | 24 barrels |
+| Winery | 1.8 wine | 14.4 grapes | 3.6 barrels |
 | Barrel maker | 25 barrels | 12.5 planks |  |
 | Refinery (era 2) | 600 fuel | 600 oil (from era 2) |  |
 | Chemical works (era 3) | 60 chemicals, 30 fertiliser | 30 salt, 30 boiler fuel | 15 limestone |
@@ -656,7 +681,7 @@ window (H) lists the same.
 | Steel mill (era 2) | 120 steel | 150 iron ore (from era 2), 300 coal (from 1700) |  |
 | Shipyard | 20 goods | 13.33 steel (from era 2), 6.667 planks |  |
 | Sawmill | 25 planks, 5 wood chips | 25 logs | 3 machinery (from era 3), 2 fuel (from oil and fuel demand 11) |
-| Soy sauce brewery | 12 soy sauce | 6 soybeans, 6 wheat, 2.4 salt |  |
+| Soy sauce brewery | 17 soy sauce | 5.1 soybeans, 5.1 wheat, 2.04 salt |  |
 | Gasworks (era 2) | 120 gas | 60 coal (from 1700) |  |
 | Potter | 25 pots | 12.5 clay |  |
 | Tile works | 20 stove tiles | 10 clay, 5 sand |  |
@@ -667,8 +692,8 @@ window (H) lists the same.
 | Brickworks | 13 bricks | 91 clay | 13 coal (from 1700) |
 | Cement works (era 3) | 9 cement | 90 limestone | 9 coal (from 1700) |
 | Glassworks | 40 glass | 20 sand | 10 coal (from 1700), 10 limestone |
-| Brewery | 25 beer | 25 hops | 10 barrels (from wood demand 4) |
-| Distillery (1600) | 6 vodka | 12 potatoes | 2.4 glass |
+| Brewery | 22 beer | 7.333 hops | 2.2 barrels (from wood demand 4) |
+| Distillery (1600) | 2 vodka | 10 potatoes | 0.8 glass |
 | Sake brewery | 10 sake | 20 rice |  |
 | Tannery | 25 leather | 12.5 livestock | 6.25 limestone |
 | Shoe factory (1850) | 12 shoes | 24 leather | 6 wax |
@@ -676,16 +701,16 @@ window (H) lists the same.
 | Appliance factory (era 6) | 20 appliances | 20 steel (from era 2), 10 copper (from era 4), 10 plastics (from era 6), 5 electronics (from era 6) |  |
 | Paper mill (1150) | 60 paper | 6 wood chips | 15 chemicals (from era 3) |
 | Printing works (1600) | 2,000 newspapers | 100 paper (from 1150) |  |
-| Sugar refinery (1800) | 40 refined sugar | 40 sugar | 26.67 heating, 4 paper (from 1150), 4 limestone |
+| Sugar refinery (1800) | 10 refined sugar | 10 sugar | 6.667 heating, 1 paper (from 1150), 1 limestone |
 | Porcelain works (1710) | 20 porcelain | 10 clay | 5 coal (from 1700) |
 | Butcher (1600) | 70 meat | 28 animals |  |
 | Power plant (era 3) |  | 600 coal (from 1700) |  |
 | Diesel power plant (era 5) |  | 5,000 fuel (from era 2) |  |
 | Gas power plant (era 6) |  | 1,500 gas (from era 2) |  |
 | Battery gigafactory |  | 200 chemicals (from era 3), 120 electronics (from era 6), 120 steel (from era 2) | 200 copper (from era 4) |
-| Juice works (1870) | 60 juice | 30 fruit, 30 glass, 15 plastics (from era 6) | 6 refined sugar (from 1800) |
-| Big juice works (1870) | 225 juice | 112.5 fruit, 112.5 glass, 56.25 plastics (from era 6) | 22.5 refined sugar (from 1800) |
-| Mega juice works (1870) | 843.8 juice | 421.9 fruit, 421.9 glass, 210.9 plastics (from era 6) | 84.38 refined sugar (from 1800) |
+| Juice works (1870) | 60 juice | 30 fruit, 30 glass, 15 plastics (from era 6) | 3 refined sugar (from 1800) |
+| Big juice works (1870) | 225 juice | 112.5 fruit, 112.5 glass, 56.25 plastics (from era 6) | 11.25 refined sugar (from 1800) |
+| Mega juice works (1870) | 843.8 juice | 421.9 fruit, 421.9 glass, 210.9 plastics (from era 6) | 42.19 refined sugar (from 1800) |
 | Cola bottling plant | 60 cola | 15 refined sugar (from 1800), 6 chemicals (from era 3), 3 coffee (from 1700) | 12 glass |
 | Big steel mill (era 2) | 300 steel | 375 iron ore (from era 2), 750 coal (from 1700) |  |
 | Mega steel mill (era 2) | 750 steel | 937.5 iron ore (from era 2), 1,875 coal (from 1700) |  |
@@ -713,8 +738,8 @@ window (H) lists the same.
 | Mega tool works (era 3) | 312.5 tools | 312.5 steel (from era 2) |  |
 | Big barrel maker | 62.5 barrels | 31.25 planks |  |
 | Mega barrel maker | 156.2 barrels | 78.12 planks |  |
-| Big winery | 30 wine | 120 grapes | 60 barrels |
-| Mega winery | 75 wine | 300 grapes | 150 barrels |
+| Big winery | 4.5 wine | 36 grapes | 9 barrels |
+| Mega winery | 11.25 wine | 90 grapes | 22.5 barrels |
 | Big refinery (era 2) | 1,500 fuel | 1,500 oil (from era 2) |  |
 | Mega refinery (era 2) | 3,750 fuel | 3,750 oil (from era 2) |  |
 | Big chemical works (era 3) | 150 chemicals, 75 fertiliser | 75 salt, 75 boiler fuel | 37.5 limestone |
@@ -731,14 +756,14 @@ window (H) lists the same.
 | Mega cement works (era 3) | 56.25 cement | 562.5 limestone | 56.25 coal (from 1700) |
 | Big glassworks | 100 glass | 50 sand | 25 coal (from 1700), 25 limestone |
 | Mega glassworks | 250 glass | 125 sand | 62.5 coal (from 1700), 62.5 limestone |
-| Big brewery | 62.5 beer | 62.5 hops | 25 barrels (from wood demand 4) |
-| Mega brewery | 156.2 beer | 156.2 hops | 62.5 barrels (from wood demand 4) |
-| Big distillery (1600) | 15 vodka | 30 potatoes | 6 glass |
-| Mega distillery (1600) | 37.5 vodka | 75 potatoes | 15 glass |
+| Big brewery | 55 beer | 18.33 hops | 5.5 barrels (from wood demand 4) |
+| Mega brewery | 137.5 beer | 45.83 hops | 13.75 barrels (from wood demand 4) |
+| Big distillery (1600) | 5 vodka | 25 potatoes | 2 glass |
+| Mega distillery (1600) | 12.5 vodka | 62.5 potatoes | 5 glass |
 | Big sake brewery | 25 sake | 50 rice |  |
 | Mega sake brewery | 62.5 sake | 125 rice |  |
-| Big soy sauce brewery | 30 soy sauce | 15 soybeans, 15 wheat, 6 salt |  |
-| Mega soy sauce brewery | 75 soy sauce | 37.5 soybeans, 37.5 wheat, 15 salt |  |
+| Big soy sauce brewery | 63.75 soy sauce | 19.12 soybeans, 19.12 wheat, 7.65 salt |  |
+| Mega soy sauce brewery | 239.1 soy sauce | 71.72 soybeans, 71.72 wheat, 28.69 salt |  |
 | Big tannery | 62.5 leather | 31.25 livestock | 15.62 limestone |
 | Mega tannery | 156.2 leather | 78.12 livestock | 39.06 limestone |
 | Big butcher (1600) | 262.5 meat | 105 animals |  |
@@ -753,8 +778,8 @@ window (H) lists the same.
 | Mega paper mill (1150) | 375 paper | 37.5 wood chips | 93.75 chemicals (from era 3) |
 | Big printing works (1600) | 5,000 newspapers | 250 paper (from 1150) |  |
 | Mega printing works (1600) | 1.25e+04 newspapers | 625 paper (from 1150) |  |
-| Big sugar refinery (1800) | 100 refined sugar | 100 sugar | 66.67 heating, 10 paper (from 1150), 10 limestone |
-| Mega sugar refinery (1800) | 250 refined sugar | 250 sugar | 166.7 heating, 25 paper (from 1150), 25 limestone |
+| Big sugar refinery (1800) | 25 refined sugar | 25 sugar | 16.67 heating, 2.5 paper (from 1150), 2.5 limestone |
+| Mega sugar refinery (1800) | 62.5 refined sugar | 62.5 sugar | 41.67 heating, 6.25 paper (from 1150), 6.25 limestone |
 | Big gasworks (era 2) | 300 gas | 150 coal (from 1700) |  |
 | Mega gasworks (era 2) | 750 gas | 375 coal (from 1700) |  |
 | Big porcelain works (1710) | 50 porcelain | 25 clay | 12.5 coal (from 1700) |
@@ -822,9 +847,9 @@ newspapers are never drawn.
 <!-- table: ports -->
 | Tier | Worth a month | Goods, units a month |
 |---|---|---|
-| Common | $600 | wheat 60, logs 60, potatoes 60, rice 60, chickens 60, milk 60, apples 50, bananas 50, dates 50, oranges 50, sugar 50, fish 50, sand 50, soybeans 50, tofu 50, bricks 3.529, meat 50, dairy products 40, planks 40, wood chips 40, coal 40, gas 40, clay 40, limestone 40, miso 40, cement 2.4, steel 4.615 |
-| Rare | $2,400 | refined sugar 109.1, sausages 109.1, fertiliser 96, barrels 96, salt 96, iron ore 80, cans 80, wool 80, grapes 80, fuel 80, soy sauce 80, hops 80, glass 80, paper 80, juice 80, oil 60, cotton 60, flax 60, chemicals 60, leather 60, stove tiles 60, copper 53.33, wax 48, castings 48, incense 4.8, steel 18.46 |
-| Epic | $4,800 | rubber 80, tea 80, plastics 80, coffee 60, furniture 48, beer 48, porcelain 48, clothes 43.64, sake 32, shoes 32, electronics 24, goods 24, vodka 24, tools 19.2, wine 19.2, guns 19.2, machinery 16, appliances 9.6, luxury goods 9.6, steel 36.92 |
+| Common | $600 | wheat 150, logs 60, potatoes 50, rice 150, chickens 60, milk 60, apples 37.5, bananas 37.5, dates 37.5, oranges 37.5, sugar 30, fish 37.5, sand 50, soybeans 50, maize 150, tofu 50, bricks 3.529, meat 50, dairy products 40, planks 40, wood chips 40, coal 40, gas 40, clay 40, limestone 40, miso 40, cement 2.4, steel 4.615 |
+| Rare | $2,400 | refined sugar 60, sausages 109.1, fertiliser 96, barrels 96, salt 96, iron ore 80, cans 80, wool 80, grapes 120, fuel 80, soy sauce 120, hops 133.3, glass 80, paper 80, juice 80, oil 60, cotton 60, flax 60, chemicals 60, leather 60, stove tiles 60, copper 53.33, wax 48, castings 48, incense 4.8, steel 18.46 |
+| Epic | $4,800 | rubber 80, tea 80, plastics 80, coffee 60, furniture 48, beer 666.7, porcelain 48, clothes 43.64, sake 200, shoes 32, electronics 24, goods 24, vodka 26.67, tools 19.2, wine 7.5, guns 19.2, machinery 16, appliances 9.6, luxury goods 9.6, steel 36.92 |
 | Legendary | $10,000 | gold 7.692, diamonds 3.333, cars 1.25, tanks 0.7692, planes 0.5263 |
 <!-- end table -->
 
@@ -1362,11 +1387,11 @@ what buildings' shares cost show the marked-up prices.
 <!-- table: freight -->
 | Freight a unit | Goods |
 |---|---|
-| $10 or less | bread 10, chickens 10, logs 10, milk 10, potatoes 10, rice 10, wheat 10 |
-| $11-20 | apples 12, bananas 12, dates 12, eggs 12, fish 12, meat 12, oranges 12, sand 12, soybeans 12, sugar 12, tofu 12, clay 15, coal 15, dairy products 15, gas 15, limestone 15, miso 15, newspapers 15, planks 15, pots 15, wood chips 15, dried fish 20, honey 20 |
-| $21-40 | pigs 22, refined sugar 22, sausages 22, barrels 25, fertiliser 25, salt 25, sheep 25, cans 30, cattle 30, fuel 30, glass 30, grapes 30, hops 30, iron ore 30, juice 30, paper 30, soy sauce 30, wool 30, chemicals 40, cola 40, cotton 40, flax 40, leather 40, oil 40, stove tiles 40 |
-| $41-200 | copper 45, castings 50, wax 50, plastics 60, rubber 60, tea 60, coffee 80, beer 100, furniture 100, porcelain 100, clothes 110, steel 130, sake 150, shoes 150, bricks 170, electronics 200, goods 200, vodka 200 |
-| over $200 | cement 250, guns 250, tools 250, wine 250, machinery 300, appliances 500, incense 500, luxury goods 500, gold 1,300, diamonds 3,000, cars 8,000, tanks 1.3e+04, planes 1.9e+04 |
+| $10 or less | bread 2, maize 4, rice 4, wheat 4, beer 7.2, chickens 10, logs 10, milk 10 |
+| $11-20 | eggs 12, meat 12, potatoes 12, sand 12, soybeans 12, tofu 12, clay 15, coal 15, dairy products 15, gas 15, limestone 15, miso 15, newspapers 15, planks 15, pots 15, wood chips 15, apples 16, bananas 16, dates 16, fish 16, oranges 16, hops 18, dried fish 20, grapes 20, honey 20, soy sauce 20, sugar 20 |
+| $21-40 | pigs 22, sausages 22, sake 24, barrels 25, fertiliser 25, salt 25, sheep 25, cans 30, cattle 30, fuel 30, glass 30, iron ore 30, juice 30, paper 30, wool 30, chemicals 40, cola 40, cotton 40, flax 40, leather 40, oil 40, refined sugar 40, stove tiles 40 |
+| $41-200 | copper 45, castings 50, wax 50, plastics 60, rubber 60, tea 60, coffee 80, furniture 100, porcelain 100, clothes 110, steel 130, shoes 150, bricks 170, vodka 180, electronics 200, goods 200 |
+| over $200 | cement 250, guns 250, tools 250, machinery 300, appliances 500, incense 500, luxury goods 500, wine 640, gold 1,300, diamonds 3,000, cars 8,000, tanks 1.3e+04, planes 1.9e+04 |
 <!-- end table -->
 
 Passengers pay $15 and mail $40, as they get off the train. A good is worth nothing where no
