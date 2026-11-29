@@ -20,7 +20,7 @@ def test_a_chemical_works_leaves_half_a_unit_of_fertiliser_over_every_unit_of_ch
     assert made[Good.FERTILISER] == pytest.approx(30.0)
 
 
-@pytest.mark.parametrize(("fertiliser", "wheat"), [(0.0, 6.0), (1.5, 7.5), (3.0, 9.0)])
+@pytest.mark.parametrize(("fertiliser", "wheat"), [(0.0, 10.0), (1.5, 12.5), (3.0, 15.0)])
 def test_fertiliser_lets_a_farm_grow_up_to_half_as_much_again(
     fertiliser: float, wheat: float
 ) -> None:

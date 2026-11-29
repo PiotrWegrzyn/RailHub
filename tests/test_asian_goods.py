@@ -79,7 +79,7 @@ def test_tea_and_coffee_both_meet_the_need_for_hot_drinks() -> None:
         (BuildingKind.FISH_DRYER, {"FISH": 8.0, "SALT": 2.0}, Good.DRIED_FISH, 20.0),
         (
             BuildingKind.SOY_SAUCE_BREWERY,
-            {"SOYBEANS": 5.0, "WHEAT": 5.0, "SALT": 2.0},
+            {"SOYBEANS": 3.0, "WHEAT": 3.0, "SALT": 1.2},
             Good.SOY_SAUCE,
             10.0,
         ),

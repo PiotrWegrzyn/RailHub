@@ -142,6 +142,25 @@ The ideas every change to the game should follow.
 - A boost of a works either makes more from the same inputs or lets it take in more of them, as
   machinery and diesel let a sawmill saw more logs, still a plank from every log.
 - Hard chains, with many inputs, make few but valuable goods.
+- Works come in three kinds: multipliers make far more of a kind of goods than they take, worth a
+  little more, in more cars (bakeries, butchers, canneries); refiners make about as much, worth half
+  as much again (sawmills, sugar refineries, steel mills); concentrators take a lot and make a
+  little, worth much more, in few dense cars (distilleries, wineries, jewellers).
+- A work is weighed by what it makes against what it takes, in doublings: three quarters of those
+  in how many more units it makes, counted only where each unit meets a need on its own (food,
+  drink, heating, common goods), plus those in how much more they are worth, plus half of those in
+  how many fewer cars they fill. A common work gets about three quarters of a doubling, a rare one
+  one and a half, an epic one two and a quarter and a legendary one three: a multiplier earns a
+  little more than it takes, a concentrator about three times as much.
+- What the railway earns on is a building's trade: the worth of all it takes and all it gives in a
+  month at full output, at 1850 prices, the same measure for a farm that only gives, a works that
+  takes and gives and a power plant that only takes. Its rarity sets how big it may be: up to about
+  $2,500 for a common building, $7,500 for a rare one, $20,000 for an epic one and more for a
+  legendary one. Trade is an advantage like any other: a building with few others, like digging a
+  hole and filling it again, makes up for them with a big trade, and a bakery's small trade is made
+  up for by the food it multiplies.
+- Wheat and rice are what towns grow on: the most food for the least money, best baked into bread
+  or fed to animals. Potatoes, fruit and grapes earn more a month and feed less.
 - Works grow by merging: three food makers of a kind become a big one and three big ones a mega
   one; the harder processors merge two at a time.
 - Towns start from simple local food makers, such as bakeries, not from farms.

@@ -339,6 +339,21 @@ ORANGE_FARMS = Ladder(
     base=1.51,
 )
 
+# Vines grow on warm, sunny hillsides, less on the flat, never in the cold, the forest or the
+# desert: a little rarer than orange farms on their land.
+VINEYARDS = Ladder(
+    kinds=(BuildingKind.VINEYARD,),
+    crowded_at=FARMS_CROWDED_OUT,
+    land=Land(
+        vegetation={Vegetation.BARREN: 0.0, Vegetation.FOREST: 0.0},
+        relief={Relief.FLAT: 0.5, Relief.HILLS: 1.5, Relief.MOUNTAINS: 0.0},
+        temperature={Temperature.COLD: 0.0, Temperature.NORMAL: 0.8, Temperature.HOT: 1.0},
+        water={Terrain.RIVER: 1.5, Terrain.LAKE: 1.5},
+        open_field=OPEN_FIELD,
+    ),
+    base=1.2,
+)
+
 # Sugar grows on open, flat land wherever it is not cold: beet in mild lands, cane in hot ones.
 SUGAR_FIELDS = Ladder(
     kinds=(BuildingKind.SUGAR,),
@@ -368,6 +383,14 @@ MINES = Ladder(
     most_per_cell=2,
     most_nearby=8,
     from_year=1700,
+)
+# Copper is dug on the same land as coal, about an eighth as readily.
+COPPER_MINES = Ladder(
+    kinds=(BuildingKind.COPPER_MINE,),
+    land=MINING_LAND,
+    base=3.15,
+    most_per_cell=1,
+    most_nearby=2,
 )
 IRON_MINES = Ladder(
     kinds=(BuildingKind.IRON_MINE,),
@@ -535,7 +558,6 @@ def _works(
 
 # Rare resources, each on the deposits a map was given.
 RESOURCES = (
-    _resource(BuildingKind.COPPER_MINE, Deposit.COPPER, 0, 27_000),
     _resource(BuildingKind.GOLD_MINE, Deposit.GOLD, chance=200),
     _resource(BuildingKind.DIAMOND_MINE, Deposit.DIAMONDS, chance=3600),
     _resource(BuildingKind.OIL_WELL, Deposit.OIL, 0, 27_000),
@@ -546,13 +568,12 @@ RESOURCES = (
         chance=3600,
         water={Terrain.SEA: 1.5, Terrain.LAKE: 1.5},
     ),
-    _resource(BuildingKind.VINEYARD, Deposit.GRAPES, crowded_at=FARMS_CROWDED_OUT, chance=3600),
     _resource(BuildingKind.COTTON_FIELD, Deposit.COTTON, chance=3600),
     _resource(
         BuildingKind.COFFEE_PLANTATION, Deposit.COFFEE, 1700, 3600, crowded_at=FARMS_CROWDED_OUT
     ),
     _resource(BuildingKind.RUBBER_PLANTATION, Deposit.RUBBER, 0, 27_000),
-    _resource(BuildingKind.INCENSE_GROVE, Deposit.INCENSE, chance=3600),
+    _resource(BuildingKind.INCENSE_GROVE, Deposit.INCENSE, chance=15_000),
 )
 
 POP, IND = Points.POPULATION, Points.INDUSTRY
@@ -611,7 +632,7 @@ GASWORKS = _merges(
     Ladder(
         kinds=(BuildingKind.GASWORKS,),
         land=FACTORY_LAND,
-        base=2.7,
+        base=1.35,
         from_year=1820,
         starving_years=250,
     )
@@ -666,16 +687,16 @@ TOWN_CRAFTS = (
     _town_craft(BuildingKind.DAIRY, 4.5),
     _town_craft(BuildingKind.TILE_WORKS, 0.324, starving_years=250),
     _town_craft(BuildingKind.FOUNDRY, 1.8, 1800, starving_years=50),
-    _town_craft(BuildingKind.SAUSAGE_MAKER, 11.25, 1850, starving_years=50),
+    _town_craft(BuildingKind.SAUSAGE_MAKER, 6, 1850, starving_years=50),
     _town_craft(BuildingKind.TOFU_MAKER, 4.5, least_people=FOOD_TOWN),
     _town_craft(BuildingKind.MISO_MAKER, 4.5, least_people=FOOD_TOWN),
-    _town_craft(BuildingKind.FISH_DRYER, 4.5, least_people=FOOD_TOWN),
-    _town_craft(BuildingKind.JUICE_WORKS, 0.9, 1870, starving_years=50),
+    _town_craft(BuildingKind.FISH_DRYER, 9, least_people=FOOD_TOWN),
+    _town_craft(BuildingKind.JUICE_WORKS, 3, 1870, starving_years=50),
     _town_craft(BuildingKind.COLA_BOTTLER, 0.9, starving_years=50),
     _town_craft(BuildingKind.CARPET_WEAVER, 1.8, 1700, LUXURY_TOWN, 250),
     _town_craft(BuildingKind.CLOCK_MAKER, 9, 1880, LUXURY_TOWN, 50),
     _town_craft(BuildingKind.MIRROR_MAKER, 9, 1700, LUXURY_TOWN, 50),
-    _town_craft(BuildingKind.SADDLER, 6, 0, LUXURY_TOWN, 250),
+    _town_craft(BuildingKind.SADDLER, 1.8, 0, 8, 250),
 )
 
 # Buildings that only buy: manors in towns of MANOR_TOWN people, theatres in towns of
@@ -948,7 +969,6 @@ DEPARTMENT_STORES = Ladder(
     most_per_cell=1,
     apart=6,
     from_year=1950,
-    land_cells_each=10_000,
 )
 
 HOTELS = replace(
@@ -957,7 +977,6 @@ HOTELS = replace(
     needs={Points.POPULATION: 30},
     apart=5,
     from_year=1900,
-    land_cells_each=8_000,
 )
 
 # Sake breweries open in towns as distilleries do, once rice grows on the map.
@@ -982,15 +1001,15 @@ WORKS = (
     # Textile mills open three times as often as they once did.
     _works(BuildingKind.TEXTILE_MILL, {}, 1780, base=1.62, starving_years=250),
     _works(BuildingKind.FURNITURE_MAKER, {}, base=0.99),
-    _works(BuildingKind.WINERY, {}, base=3.6),
+    _works(BuildingKind.WINERY, {}, base=0.4),
     _works(BuildingKind.BARREL_MAKER, {}, base=0.25, starving_years=250),
-    _works(BuildingKind.TOOL_WORKS, {IND: 2}, 0, base=18),
+    _works(BuildingKind.TOOL_WORKS, {IND: 2}, 0, base=60),
     _works(BuildingKind.CHEMICAL_WORKS, {IND: 3}, 0, 20_000, base=3.6),
     _works(BuildingKind.REFINERY, {}, 0, 10_000, base=3.15),
     _works(BuildingKind.CAR_FACTORY, {IND: 6}, 0, 40_000, base=36),
     _works(BuildingKind.ELECTRONICS_PLANT, {IND: 3}, 0, 30_000, base=3.6),
     _works(BuildingKind.PLANE_FACTORY, {IND: 6}, 0, 40_000, base=90),
-    _works(BuildingKind.TANK_FACTORY, {IND: 6}, 0, 40_000, base=90),
+    _works(BuildingKind.TANK_FACTORY, {IND: 6}, 0, 40_000, base=40),
     _works(BuildingKind.BRICKWORKS, {}, base=0.72, starving_years=250),
     _works(BuildingKind.GLASSWORKS, {}, base=0.324, starving_years=250),
     _works(BuildingKind.BREWERY, {POP: FOOD_TOWN}, base=14.18, starving_years=250),
@@ -998,11 +1017,11 @@ WORKS = (
     SAKE_BREWERIES,
     SOY_SAUCE_BREWERIES,
     _works(BuildingKind.TANNERY, {}, base=0.45),
-    _works(BuildingKind.SHOE_FACTORY, {POP: 3}, 1850, base=0.45),
+    _works(BuildingKind.SHOE_FACTORY, {POP: 3}, 1850, base=0.8),
     _works(BuildingKind.PAPER_MILL, {}, 1150, base=1.35),
     _works(BuildingKind.PRINTING_WORKS, {}, 1600, PRINTING_CELLS, base=3.6),
     _works(BuildingKind.SUGAR_REFINERY, {}, 1800, base=0.81),
-    _works(BuildingKind.PORCELAIN_WORKS, {}, 1710, 1_000, base=12),
+    _works(BuildingKind.PORCELAIN_WORKS, {}, 1710, base=10),
     _works(BuildingKind.MACHINE_WORKS, {IND: 2}, 0, base=18),
     _works(BuildingKind.CEMENT_WORKS, {}, 1840, base=1.8),
     _works(BuildingKind.PLASTICS_WORKS, {IND: 3}, 0, 30_000, base=3.6),
@@ -1029,9 +1048,11 @@ LADDERS = (
     DATE_PALMS,
     BANANA_PLANTATIONS,
     ORANGE_FARMS,
+    VINEYARDS,
     SUGAR_FIELDS,
     MINES,
     IRON_MINES,
+    COPPER_MINES,
     LOGGING_CAMPS,
     PORTS,
     FISHERIES,

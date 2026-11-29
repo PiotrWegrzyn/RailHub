@@ -26,9 +26,11 @@ from railroads.sim.grids import KM_PER_CELL, Cell, HexGrid
 from railroads.sim.lots import Lots
 from railroads.sim.tilemap import Relief, Temperature, Terrain, TileMap, Vegetation
 
-# Where the place is said to lie, for the world map and the names of its stations: a box a tenth
-# bigger each way than Poland's, about it.
-BOUNDS = Bounds(west=13.55, east=24.65, south=48.65, north=55.15)
+# Where the place is said to lie, for the world map and the names of its stations: a box as big as
+# Poland's in north-east China, inside the region soy grows in (railroads.sim.ladders.SOY_REGION),
+# its middle on the line rice grows within (RICE_LATITUDE), so its south half grows what only warm
+# latitudes do and its north half not.
+BOUNDS = Bounds(west=110.0, east=119.08, south=37.75, north=44.25)
 BANDS = (Temperature.COLD, Temperature.NORMAL, Temperature.HOT)
 COVERS = (Vegetation.BARREN, Vegetation.GRASS, Vegetation.FOREST)
 # The share of a land's cells in the square each feature takes, and where its middle lies in the
