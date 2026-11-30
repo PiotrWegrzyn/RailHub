@@ -694,24 +694,24 @@ window (H) lists the same.
 | Refinery (era 2) | 600 fuel | 600 oil (from era 2) |  |
 | Chemical works (era 3) | 60 chemicals, 30 fertiliser | 26.4 salt, 26.4 boiler fuel | 15 limestone |
 | Electronics plant (era 6) | 30 electronics | 14.4 copper (from era 4), 14.4 chemicals (from era 3) | 1.5 silver |
-| Car factory (era 4) | 12 cars | 46.8 steel (from era 2), 19.2 fuel (from era 2) | 12 leather (from vehicles demand 12) |
+| Car factory (era 4) | 12 cars | 39.6 steel (from era 2), 16.32 fuel (from era 2) | 12 leather (from vehicles demand 12), 2.4 castings (from 1800) |
 | Crystal glassworks (1700) | 2 luxury goods | 5 glass, 2.5 sand |  |
 | Piano factory (1820) | 4 luxury goods | 2.28 planks, 1.12 castings (from 1800), 0.56 fibre |  |
 | Chocolate factory (1830) | 1 luxury goods | 2.2 cocoa, 1.1 refined sugar (from 1800), 1.1 milk |  |
 | Gun factory (era 3) | 60 guns | 32.4 steel (from era 2), 16.2 planks |  |
 | Tank factory (era 5) | 12 tanks | 72 steel (from era 2), 24 fuel (from era 2) |  |
 | Aircraft factory (era 5) | 12 planes | 36 steel (from era 2), 12 copper (from era 4), 12 fuel (from era 2), 12 electronics (from era 6) |  |
-| Steel mill (era 2) | 120 steel | 150 iron ore (from era 2), 300 coal (from 1700) |  |
+| Steel mill (era 2) | 30 steel | 37.5 iron ore (from era 2), 75 coal (from 1700) |  |
 | Shipyard | 20 goods | 13.33 steel (from era 2), 6.667 planks |  |
 | Sawmill | 25 planks, 5 wood chips | 25 logs | 3 machinery (from era 3), 2 fuel (from oil and fuel demand 11) |
 | Soy sauce brewery | 17 soy sauce | 5.1 soybeans, 5.1 wheat, 2.04 salt |  |
 | Gasworks (era 2) | 120 gas | 60 coal (from 1700) |  |
 | Potter | 25 pots | 12.5 clay |  |
 | Tile works | 20 stove tiles | 10 clay, 5 sand |  |
-| Foundry (1800) | 25 castings | 9.5 iron ore (from era 2), 4.75 sand |  |
+| Foundry (1800) | 5 castings | 1.9 iron ore (from era 2), 0.95 sand |  |
 | Dairy | 70 dairy products | 46.2 milk |  |
-| Railway works |  | 120 steel (from era 2) |  |
-| Machine works (era 3) | 25 machinery | 25 steel (from era 2), 12.5 copper (from era 4) |  |
+| Railway works |  | 120 steel (from era 2) | 4 castings (from 1800) |
+| Machine works (era 3) | 25 machinery | 18.75 steel (from era 2), 9.375 copper (from era 4) | 1.25 castings (from 1800) |
 | Brickworks | 13 bricks | 55.9 clay | 13 coal (from 1700) |
 | Cement works (era 3) | 9 cement | 45 limestone | 9 coal (from 1700) |
 | Glassworks | 40 glass | 20 sand | 10 coal (from 1700), 10 limestone |
@@ -735,14 +735,14 @@ window (H) lists the same.
 | Big juice works (1870) | 225 juice | 92.25 fruit, 92.25 glass, 46.12 plastics (from era 6) | 11.25 refined sugar (from 1800) |
 | Mega juice works (1870) | 843.8 juice | 345.9 fruit, 345.9 glass, 173 plastics (from era 6) | 42.19 refined sugar (from 1800) |
 | Cola bottling plant | 60 cola | 11.4 refined sugar (from 1800), 4.44 chemicals (from era 3), 2.22 coffee (from 1700) | 12 glass |
-| Big steel mill (era 2) | 300 steel | 375 iron ore (from era 2), 750 coal (from 1700) |  |
-| Mega steel mill (era 2) | 750 steel | 937.5 iron ore (from era 2), 1,875 coal (from 1700) |  |
+| Big steel mill (era 2) | 75 steel | 93.75 iron ore (from era 2), 187.5 coal (from 1700) |  |
+| Mega steel mill (era 2) | 187.5 steel | 234.4 iron ore (from era 2), 468.8 coal (from 1700) |  |
 | Big potter | 62.5 pots | 31.25 clay |  |
 | Mega potter | 156.2 pots | 78.12 clay |  |
 | Big tile works | 50 stove tiles | 25 clay, 12.5 sand |  |
 | Mega tile works | 125 stove tiles | 62.5 clay, 31.25 sand |  |
-| Big foundry (1800) | 62.5 castings | 23.75 iron ore (from era 2), 11.88 sand |  |
-| Mega foundry (1800) | 156.2 castings | 59.38 iron ore (from era 2), 29.69 sand |  |
+| Big foundry (1800) | 12.5 castings | 4.75 iron ore (from era 2), 2.375 sand |  |
+| Mega foundry (1800) | 31.25 castings | 11.88 iron ore (from era 2), 5.938 sand |  |
 | Big dairy | 262.5 dairy products | 173.2 milk |  |
 | Mega dairy | 984.4 dairy products | 649.7 milk |  |
 | Big gun factory (era 3) | 150 guns | 81 steel (from era 2), 40.5 planks |  |
@@ -769,10 +769,10 @@ window (H) lists the same.
 | Mega chemical works (era 3) | 375 chemicals, 187.5 fertiliser | 165 salt, 165 boiler fuel | 93.75 limestone |
 | Big electronics plant (era 6) | 75 electronics | 36 copper (from era 4), 36 chemicals (from era 3) | 3.75 silver |
 | Mega electronics plant (era 6) | 187.5 electronics | 90 copper (from era 4), 90 chemicals (from era 3) | 9.375 silver |
-| Big car factory (era 4) | 30 cars | 117 steel (from era 2), 48 fuel (from era 2) | 30 leather (from vehicles demand 12) |
-| Mega car factory (era 4) | 75 cars | 292.5 steel (from era 2), 120 fuel (from era 2) | 75 leather (from vehicles demand 12) |
-| Big machine works (era 3) | 62.5 machinery | 62.5 steel (from era 2), 31.25 copper (from era 4) |  |
-| Mega machine works (era 3) | 156.2 machinery | 156.2 steel (from era 2), 78.12 copper (from era 4) |  |
+| Big car factory (era 4) | 30 cars | 99 steel (from era 2), 40.8 fuel (from era 2) | 30 leather (from vehicles demand 12), 6 castings (from 1800) |
+| Mega car factory (era 4) | 75 cars | 247.5 steel (from era 2), 102 fuel (from era 2) | 75 leather (from vehicles demand 12), 15 castings (from 1800) |
+| Big machine works (era 3) | 62.5 machinery | 46.88 steel (from era 2), 23.44 copper (from era 4) | 3.125 castings (from 1800) |
+| Mega machine works (era 3) | 156.2 machinery | 117.2 steel (from era 2), 58.59 copper (from era 4) | 7.812 castings (from 1800) |
 | Big brickworks | 32.5 bricks | 139.8 clay | 32.5 coal (from 1700) |
 | Mega brickworks | 81.25 bricks | 349.4 clay | 81.25 coal (from 1700) |
 | Big cement works (era 3) | 22.5 cement | 112.5 limestone | 22.5 coal (from 1700) |

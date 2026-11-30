@@ -14,7 +14,6 @@ from railroads.ui.goal_view import draw_worth
 from railroads.ui.map_input import key_pressed
 from railroads.ui.ornate import DEEP, band, bar_buttons, diamond, frame_rect, spaced, spaced_text
 from railroads.ui.spotlight import spot
-from railroads.ui.summaries_panel import CARDS_TOP
 from railroads.ui.theme import (
     BRASS,
     GONE,
@@ -22,6 +21,7 @@ from railroads.ui.theme import (
     color_u32,
     colored,
     danger_button,
+    plate_reaches,
     tip,
     toggle_button,
 )
@@ -36,10 +36,11 @@ WINDOW_BUTTON_WIDTH = 30.0
 # and F still do their work), so the speeds and the window buttons fit.
 COMPACT_WIDTH = 1100.0
 LEAVE_POPUP = "Leave this game?"
-# How much larger than the text around it the banner over a paused game is written, and the room
-# round it.
-PAUSE_SCALE = 1.4
+# How much larger than the text around it the plate over a paused game is written, and the room
+# beside and above and below its text.
+PAUSE_SCALE = 1.1
 PAUSE_PADDING = 14.0
+PAUSE_RISE = 4.0
 
 
 def draw_top_bar(app: App) -> None:
@@ -56,6 +57,7 @@ def draw_top_bar(app: App) -> None:
     bottom = top + imgui.get_frame_height() + pad - 2
     band(draw_list, low, imgui.ImVec2(low.x + imgui.get_window_width(), bottom))
     draw_list.channels_merge()
+    plate_reaches(pause_plate((low.x, bottom), (low.x, bottom))[1][1])
 
 
 def _draw_top_bar(app: App) -> None:
@@ -137,25 +139,39 @@ def _draw_top_bar(app: App) -> None:
         draw_leave_popup(app)
 
 
-def draw_pause_banner(top_left: tuple[float, float], bottom_right: tuple[float, float]) -> None:
-    """A banner saying time stands still, centred over the map at the height of the news cards
-    and in front of everything else."""
-    draw_list = imgui.get_foreground_draw_list()
+PAUSE_TEXT = f"{fa.ICON_FA_PAUSE}  PAUSED  -  Space to go on"
+
+
+def pause_plate(
+    top_left: tuple[float, float], bottom_right: tuple[float, float]
+) -> tuple[tuple[float, float], tuple[float, float]]:
+    """The corners of the plate saying time stands still over a map with these corners: hanging
+    from the middle of the top bar, just under it."""
     size = imgui.get_font_size() * PAUSE_SCALE
-    text = f"{fa.ICON_FA_PAUSE}  PAUSED  -  Space to go on"
-    width = imgui.calc_text_size(text).x * PAUSE_SCALE
+    width = imgui.calc_text_size(PAUSE_TEXT).x * PAUSE_SCALE
     middle = (top_left[0] + bottom_right[0]) / 2
-    top = top_left[1] + CARDS_TOP
-    low = (middle - width / 2 - PAUSE_PADDING, top)
-    high = (middle + width / 2 + PAUSE_PADDING, top + size + 2 * PAUSE_PADDING * 0.6)
-    draw_list.add_rect_filled(low, high, color_u32(DEEP), 6.0)
-    frame_rect(draw_list, imgui.ImVec2(*low), imgui.ImVec2(*high), 6.0, bracket=8.0)
+    top = top_left[1] + 1
+    return (
+        (middle - width / 2 - PAUSE_PADDING, top),
+        (middle + width / 2 + PAUSE_PADDING, top + size + 2 * PAUSE_RISE),
+    )
+
+
+def draw_pause_banner(top_left: tuple[float, float], bottom_right: tuple[float, float]) -> None:
+    """The plate saying time stands still (pause_plate), in front of everything and above where
+    big windows open (theme.window_top), so it covers none of their titles."""
+    draw_list = imgui.get_foreground_draw_list()
+    low, high = pause_plate(top_left, bottom_right)
+    draw_list.add_rect_filled(
+        low, high, color_u32(DEEP), 6.0, imgui.ImDrawFlags_.round_bottom.value
+    )
+    frame_rect(draw_list, imgui.ImVec2(*low), imgui.ImVec2(*high), 6.0, bracket=6.0)
     draw_list.add_text(
         imgui.get_font(),
-        size,
-        (low[0] + PAUSE_PADDING, top + PAUSE_PADDING * 0.6),
+        imgui.get_font_size() * PAUSE_SCALE,
+        (low[0] + PAUSE_PADDING, low[1] + PAUSE_RISE),
         color_u32(BRASS),
-        text,
+        PAUSE_TEXT,
     )
 
 
