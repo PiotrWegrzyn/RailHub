@@ -9,6 +9,7 @@ from railroads.sim.constructions import BuildingKind
 from railroads.sim.goods import Good, Need
 from railroads.sim.ownership import LOT, LOTS, MOST_PRICED
 from railroads.sim.trade import Satisfaction
+from railroads.ui import kit
 from railroads.ui.hex_rows import (
     HELD,
     BuildingRow,
@@ -22,10 +23,10 @@ from railroads.ui.hex_rows import (
     share_lines,
 )
 from railroads.ui.ornate import badge, bar, card, section
+from railroads.ui.palette import MADE_FILL, MET_FILL, TRACK
 from railroads.ui.spotlight import spot
 from railroads.ui.theme import (
     BRASS,
-    DOT,
     GONE,
     GROWN,
     ICON_SIZE,
@@ -44,23 +45,17 @@ from railroads.words import dollars
 
 
 def draw_hex_details(details: HexDetails) -> BuildingKind | None:
-    """Draws the details inside the current imgui window: the land, its points folded away, and
-    a card for each kind of building with its satisfaction, what it made and got and the
-    player's shares of it; returns the kind whose Shares button was pressed, if any."""
+    """Draws the details on the current window's page, under its title and land: the points
+    here and in the neighbourhood as chips, and a card for each kind of building with its
+    satisfaction, what it made and got and the player's shares of it; returns the kind whose
+    Shares button was pressed, if any."""
     shares: BuildingKind | None = None
-    imgui.text(details.title)
-    imgui.same_line()
-    imgui.push_text_wrap_pos(0.0)
-    imgui.text_disabled(details.land)
-    imgui.pop_text_wrap_pos()
-    tip(f"Cell {details.cell[0]}, {details.cell[1]} on the map")
     if details.points:
-        summary = DOT.join(f"{name} {here}/{nearby}" for name, here, nearby in details.points)
-        if imgui.tree_node_ex(f"Points  {summary}###points"):
-            imgui.text_disabled("here / neighbourhood")
-            for name, here, nearby in details.points:
-                imgui.bullet_text(f"{name}: {here} / {nearby}")
-            imgui.tree_pop()
+        for number, (name, here, nearby) in enumerate(details.points):
+            if number:
+                imgui.same_line(0, 6)
+            kit.chip(f"{name.capitalize()} {here}/{nearby}", f"{name} points: here / nearby")
+        kit.help_mark(POINTS_HELP)
     else:
         imgui.text_disabled("No points nearby")
     imgui.spacing()
@@ -76,6 +71,10 @@ def draw_hex_details(details: HexDetails) -> BuildingKind | None:
     return shares
 
 
+POINTS_HELP = (
+    "Points here, of those in the neighbourhood: buildings draw more of their kind to come up "
+    "where the points they want stand"
+)
 # How many of the places a cell's goods went to its details list, the most first.
 HANDED_SHOWN = 8
 
@@ -112,7 +111,9 @@ def _draw_card_inside(row: BuildingRow) -> bool:
     badge(shown)
     imgui.same_line(0, 10)
     imgui.begin_group()
-    building_name(BuildingKind(row.name), f"{row.name.capitalize()} x {row.count}")
+    building_name(BuildingKind(row.name), row.name.capitalize())
+    imgui.same_line(0, 6)
+    imgui.text_disabled(f"\u00d7 {row.count}")
     mood = mood_text(row)
     imgui.same_line()
     imgui.set_cursor_pos_x(
@@ -121,7 +122,9 @@ def _draw_card_inside(row: BuildingRow) -> bool:
     colored(mood_colour(row), mood)
     if row.percent is not None:
         width = right - imgui.get_cursor_pos_x()
-        bar(row.percent / MOST_PRICED, mood_colour(row), width, 5.0)
+        kit.meter(
+            row.percent / MOST_PRICED, mood_colour(row), f"{row.percent:.0%} satisfied", width
+        )
         tip(
             f"Satisfied {row.percent:.0%} last month: 100% with all it must have, more "
             "with bonus goods"
@@ -156,10 +159,8 @@ def _draw_card_inside(row: BuildingRow) -> bool:
         else:
             imgui.text_disabled(f"{row.total:,} shares, none yours")
         label = "Shares"
-        imgui.same_line(
-            right - imgui.calc_text_size(label).x - 2 * imgui.get_style().frame_padding.x
-        )
-        pressed = imgui.small_button(f"{label}##shares{row.name}")
+        imgui.same_line(right - imgui.calc_text_size(label).x - 2 * kit.BUTTON_PADDING[0] - 4)
+        pressed = kit.button(f"{label}##shares{row.name}")
         spot("buy_shares")
     return pressed
 
@@ -170,7 +171,7 @@ BONUS_TIP = "how much it got of each good it can do without, of what it wants"
 # The widths of a card's tables: the column numbering a works' recipes, an amount, and the arrow
 # from what goes into a recipe to what comes out.
 ORDER_WIDTH = 14.0
-AMOUNT_WIDTH = 84.0
+AMOUNT_WIDTH = 120.0
 ARROW_WIDTH = 30.0
 # Every second recipe of a works is shaded, so its rows read as one.
 RECIPE_SHADE = (1.0, 0.92, 0.75, 0.04)
@@ -305,7 +306,7 @@ def _draw_recipe_book(row: BuildingRow) -> None:
     each bonus good, all of them and any input that can stand in for another."""
     shown = row.name in _books_open
     label = "Hide recipes" if shown else "Show recipes"
-    if imgui.small_button(f"{label}##book{row.name}"):
+    if imgui.button(f"{label}##book{row.name}"):
         if shown:
             _books_open.discard(row.name)
         else:
@@ -510,11 +511,13 @@ def _draw_goods(title: str, measure: str, meaning: str, flows: list[Flow]) -> No
     for _ in range(2):
         imgui.table_setup_column("name", stretch, 1.0)
         imgui.table_setup_column(measure, fixed, AMOUNT_WIDTH)
+    fill = MADE_FILL if measure == "taken" else MET_FILL
     for flow in flows:
         imgui.table_next_column()
         _draw_name(Part(flow.good, flow.wanted, flow))
         imgui.table_next_column()
-        _right_aligned(amount_text(flow.done, flow.wanted), TEXT_DIM)
+        kit.bar(flow.done, flow.wanted, fill)
+        tip(f"{amount_text(flow.done, flow.wanted)} a month")
     imgui.end_table()
 
 
@@ -523,7 +526,7 @@ def _draw_goods(title: str, measure: str, meaning: str, flows: list[Flow]) -> No
 BONUS_ICON = 24.0
 BONUS_GAP = 8.0
 BONUS_BAR = 3.0
-BAR_TRACK = (0.25, 0.21, 0.17, 1.0)
+BAR_TRACK = TRACK
 
 
 def _draw_bonus_strip(flows: list[Flow]) -> None:

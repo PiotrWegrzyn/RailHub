@@ -40,7 +40,7 @@ from railroads.ui.theme import (
     rgba_u32,
 )
 
-WINDOW_SIZE = (380.0, 520.0)
+WINDOW_SIZE = (420.0, 560.0)
 ROW_HEIGHT = 22.0
 FOOTER_HEIGHT = 150.0
 # The lens's scale runs from the likeliest cell's chance down this many times lower.
@@ -273,13 +273,23 @@ def _draw_headings() -> None:
     draw_list = imgui.get_window_draw_list()
     colour = color_u32(BRASS)
     draw_list.add_text((low.x + 4, low.y), colour, "Building")
-    draw_list.add_text((low.x + STANDING_X, low.y), colour, "Standing")
-    rate = "New a year"
-    draw_list.add_text((high.x - imgui.calc_text_size(rate).x - 6, low.y), colour, rate)
+    standing, rate = _column_ends(high.x)
+    for text, end in (("Standing", standing), (RATE_HEADING, rate)):
+        draw_list.add_text((end - imgui.calc_text_size(text).x, low.y), colour, text)
 
 
-# Where the number standing starts along a row.
-STANDING_X = 170.0
+RATE_HEADING = "New a year"
+# The widest a row's rate gets, and the room between the two number columns.
+WIDEST_RATE = "1/1000+ yr"
+COLUMN_GAP = 18.0
+
+
+def _column_ends(right: float) -> tuple[float, float]:
+    """Where the numbers standing and the numbers a year end along a row ending at `right`, both
+    right-aligned so neither runs into the other however narrow the window."""
+    rate = right - 6
+    rate_width = max(imgui.calc_text_size(RATE_HEADING).x, imgui.calc_text_size(WIDEST_RATE).x)
+    return rate - rate_width - COLUMN_GAP, rate
 
 
 def _draw_row(odds: LadderOdds) -> None:
@@ -291,12 +301,14 @@ def _draw_row(odds: LadderOdds) -> None:
     draw_list.add_text(
         (low.x + 4, text_y), rarity_name_u32(odds.ladder.kinds[0], growing), odds.ladder.name
     )
+    standing, rate_end = _column_ends(high.x)
     number = f"{odds.standing:,}"
-    draw_list.add_text((low.x + STANDING_X, text_y), color_u32(TEXT_DIM), number)
+    draw_list.add_text(
+        (standing - imgui.calc_text_size(number).x, text_y), color_u32(TEXT_DIM), number
+    )
     rate = _short_rate(odds.per_year)
-    width = imgui.calc_text_size(rate).x
     colour = GROWN if growing else TEXT_DIM
-    draw_list.add_text((high.x - width - 6, text_y), color_u32(colour), rate)
+    draw_list.add_text((rate_end - imgui.calc_text_size(rate).x, text_y), color_u32(colour), rate)
 
 
 def _short_rate(per_year: float) -> str:

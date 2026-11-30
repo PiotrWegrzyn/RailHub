@@ -99,17 +99,28 @@ The ideas every change to the game should follow.
   lowest for picks not made, and no tile gets more than two levels above the lowest on its board.
 - As a year turns the game waits for the picks: production cards first, then consumption.
   Each level adds a flat share of the tile's base, not compounded, by good and period.
-- The two boards do different things: demand tiles open what is new, and supply tiles put
-  buildings on the map. A demand level opens new kinds of building, new needs of the buildings
-  already there and new ways of making things, each at the level the world reaches about when it
-  came about in history, such as nitrogen works when farms start to want fertiliser and gas for
-  coal at steel mills around 1970. Nothing opens by the calendar alone.
-- Every supply level puts up buildings that make the tile's goods, each where it is likeliest
-  to come up: what the land gives several at a time, works one or two at a time in turn.
+- The two boards do different things: supply tiles put buildings on the map and bring new
+  engines, demand tiles open the rest of what is new. A demand level opens new kinds of building,
+  new needs of the buildings already there, new ways of making things and new bridges, and a
+  supply level new engines, each at the level the world reaches about when it came about in
+  history, such as nitrogen works when farms start to want fertiliser and gas for coal at steel
+  mills in the 1950s. Nothing opens by the calendar alone.
+- Every supply level puts up buildings drawn from its tile's pool, the makers of its goods, a
+  kind listed twice twice as likely: five farms, four of ore and stone, three of wood, two of
+  animals, food, household and mail and one of every other tile. Each building weighs by its
+  rarity, a common one 10, a rare one 4, an epic one 1 and a legendary one 0.4, but rare ones
+  together take no more than 30% of the draws, epic ones 7% and legendary ones 3%, the rest going
+  to the commoner ones. Within a colour the land decides: a kind is drawn by how likely it is to
+  come up on the map, and goes up where it is likeliest. A kind that can't come up gives its
+  chance to the others of its colour, a colour with none to the commoner ones, and a kind that
+  has newly opened is put up for sure by its tile's next level.
+- Coal winds down from about 2000: from coal supply level 31 every level closes two coal mines
+  instead of opening one and makes less coal, so coal earns more.
 - Supply raises only what a building makes and demand only what it takes, never both: more supply
   makes more from the same inputs, more demand takes more for as much.
 - Eras come when every supply tile reaches a level, each with a generation of wagons and new tiles,
-  which start at the lowest level on each board. No tile ever closes, coal included.
+  which start at the lowest level on each board. No tile ever closes, coal included: it only
+  winds down.
 - Prices follow a price list, not a market: a tile's demand over its supply decides what a unit of
   its goods earns, it changes only when a tile goes up, and the player sees what a pick does to it
   before making it.
@@ -362,7 +373,7 @@ The ideas every change to the game should follow.
   warning and olive (#5F7F45) a gain, sparingly. Every other colour means something in the game,
   such as rarity, a town or a station's reach, and keeps it.
 - Every window is built from the same ready pieces: its frame and title, buttons, bars, help
-  marks and side drawers, so windows look alike and a change to a piece changes them all.
+  marks, side drawers and dialogs, so windows look alike and a change to a piece changes them all.
 - What a window can open beside it, such as a station's facilities, slides out of its side as a
   drawer, level with its top, like the next page of a book.
 - A figure that needs explaining gets a (?) beside it that explains it on hover.

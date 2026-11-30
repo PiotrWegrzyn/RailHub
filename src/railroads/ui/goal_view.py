@@ -10,13 +10,14 @@ from imgui_bundle import imgui
 from railroads.sim.clock import END_YEAR
 from railroads.sim.company import BOOK_SHARE, CompanyValue, Goal, company_value
 from railroads.sim.game import Game
-from railroads.ui.theme import BRASS, GONE, GROWN, TEXT_DIM, colored, danger_button, tip
+from railroads.ui import kit
+from railroads.ui.theme import BRASS, GONE, GROWN, TEXT_DIM, colored, tip
 from railroads.words import dollars, plural
 
 if TYPE_CHECKING:
     from railroads.ui.app import App
 
-NEWS_POPUP = "##goal news"
+NEWS_POPUP = "###goal news"
 NEWS_WIDTH = 360.0
 
 
@@ -97,36 +98,38 @@ def _worth_tip(goal: Goal, value: CompanyValue) -> None:
 
 def draw_goal_news(app: App) -> None:
     """The oldest news about the target or bankruptcy, in a window of its own until the player
-    closes it. A bankrupt company's window offers only the main menu or a save to load."""
+    closes it. A bankrupt company's window offers only the main menu or a save to load, and
+    closing it goes to the main menu."""
     goal = app.game.goal
     if not goal.news:
         return
     news = goal.news[0]
     if not imgui.is_popup_open(NEWS_POPUP):
         imgui.open_popup(NEWS_POPUP)
-    imgui.set_next_window_size((NEWS_WIDTH, 0))
-    flags = imgui.WindowFlags_.no_title_bar.value | imgui.WindowFlags_.no_move.value
-    if not imgui.begin_popup_modal(NEWS_POPUP, None, flags)[0]:
+    icon = fa.ICON_FA_EXCLAMATION_TRIANGLE if news.bad else fa.ICON_FA_TROPHY
+    shown, still_open = kit.begin_dialog(f"{news.title}{NEWS_POPUP}", icon, NEWS_WIDTH)
+    if not shown:
         return
-    bankrupt = news.ends_game
-    colour = GONE if news.bad else BRASS
-    colored(colour, news.title.upper())
-    imgui.separator()
-    imgui.push_text_wrap_pos(0.0)
-    imgui.text(news.text)
-    imgui.pop_text_wrap_pos()
+    imgui.text_wrapped(news.text)
     imgui.spacing()
-    if bankrupt:
-        if danger_button("Main menu"):
-            app.menu_wanted = True
-            imgui.close_current_popup()
+    if news.ends_game:
+        menu = kit.button("Main menu", main=True) or not still_open
+        load = False
         if app.saves is not None:
             imgui.same_line()
-            if imgui.button("Load a save"):
-                goal.news.pop(0)
-                app.toggle_saves()
-                imgui.close_current_popup()
-    elif imgui.button("OK", (80, 0)) or imgui.is_key_pressed(imgui.Key.enter):
+            load = kit.button("Load a save")
+        if menu:
+            app.menu_wanted = True
+            imgui.close_current_popup()
+        elif load:
+            goal.news.pop(0)
+            app.toggle_saves()
+            imgui.close_current_popup()
+    elif (
+        kit.button("OK", (80, 0), main=True)
+        or imgui.is_key_pressed(imgui.Key.enter)
+        or not still_open
+    ):
         goal.news.pop(0)
         imgui.close_current_popup()
-    imgui.end_popup()
+    kit.end_dialog()

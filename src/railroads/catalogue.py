@@ -86,7 +86,7 @@ FIGURE_TIPS = {
     "Fuel costs": "What the fuel it burns for a cell half loaded costs at today's price",
     "Range": "How far it runs between refuelling stops",
     "Cars": "The newest generation of cars it pulls",
-    "On sale from": "The demand tile level that put it on sale",
+    "On sale from": "The supply tile level that put it on sale",
 }
 
 
@@ -94,11 +94,11 @@ def engine_figures(
     engine: Engine, per_cell: float | None = None, opened: tuple[Tile, int] | None = None
 ) -> list[tuple[str, str]]:
     """What an engine can do, as labels and values for its table on the screen, with what its
-    fuel for a cell costs now and the demand tile level that put it on sale if given."""
+    fuel for a cell costs now and the supply tile level that put it on sale if given."""
     figures = []
     if opened is not None:
         tile, level = opened
-        figures.append(("On sale from", f"{tile.value.capitalize()} demand {level}"))
+        figures.append(("On sale from", f"{tile.value.capitalize()} supply {level}"))
     figures += [
         ("First built", str(engine.year)),
         ("Power", engine.power.value.capitalize()),
@@ -158,7 +158,7 @@ class EngineHelp:
     engine: Engine
     # The year its sale ends and the engine that ends it, if one does.
     sold_until: tuple[int, str] | None
-    # The demand tile and level that open it for sale, in words.
+    # The supply tile and level that open it for sale, in words.
     opened_by: str
     # The real engines it is drawn after, as names and Wikipedia links.
     origins: tuple[tuple[str, str], ...]
@@ -232,9 +232,9 @@ def _drawn_by_ports(good: Good) -> tuple[str, ...]:
 
 
 def opened_by(name: str) -> str:
-    """The demand tile and level that open an engine for sale, in words."""
+    """The supply tile and level that open an engine for sale, in words."""
     tile, level = OPENED_BY[name]
-    return f"{tile.value} demand level {level}"
+    return f"{tile.value} supply level {level}"
 
 
 @cache

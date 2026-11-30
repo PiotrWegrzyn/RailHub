@@ -6,11 +6,13 @@ from screens import DrawnSheets
 from test_pixel_world import make_world
 
 from railroads.ui.pixel import world as world_module
+from railroads.ui.pixel.layer import part_boxes
 from railroads.ui.pixel.projection import CHUNK
 from railroads.ui.pixel.sheet import DENSITIES, SpriteSheet
 from railroads.ui.pixel.stand_shader import (
     PAGE,
     StandShader,
+    around,
     lift_source,
     sheet_for,
     sprite_source,
@@ -118,6 +120,27 @@ def test_track_is_drawn_finely_only_in_the_parts_of_a_chunk_it_crosses() -> None
     assert crossed == [(0, 0, step, step), (step, 0, step, step)]
     assert len(every) == 9
     assert sum(width * height for _, _, width, height in every) == span * span
+
+
+def test_the_parts_of_a_chunk_wanted_are_drawn_in_the_smallest_region_round_them() -> None:
+    span = CHUNK * 24
+    boxes = part_boxes(span)
+
+    one = around((boxes[4],), span)
+    side_by_side = around((boxes[0], boxes[1]), span)
+
+    assert one == boxes[4]
+    assert side_by_side == (0, 0, boxes[1][0] + boxes[1][2], boxes[0][3])
+
+
+def test_a_chunk_wanted_whole_or_in_all_its_parts_is_drawn_without_a_region() -> None:
+    span = CHUNK * 24
+
+    whole = around((), span)
+    every_part = around(part_boxes(span), span)
+
+    assert whole is None
+    assert every_part is None
 
 
 def test_the_shaders_hiding_behind_raised_ground_have_every_number_of_the_cpu_relief_written_in() -> (

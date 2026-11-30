@@ -1,12 +1,13 @@
-"""Farmsteads of Asia at the back of their fields and gardens (railroads.ui.building_spots), each a
-yard open to its field between two wings, built like models on a layout and measured in metres by
-the house (parts.METRE): a rice farm with its thatched house, white storehouse and drying racks,
-a soybean farm of grey brick with its threshing floor, and a tea estate with its withering loft."""
+"""Farmsteads of Asia at the head of their fields and gardens (railroads.ui.building_spots), their
+wings along the edges of the hex (railroads.ui.pixel.art.yards), built like models on a layout
+and measured in metres by the house (parts.METRE): a rice farm with its thatched house, white
+storehouse and drying racks, a soybean farm of grey brick round a yard closed on three sides by
+its ox shed, and a tea estate with its withering loft."""
 
 import math
 import random
 
-from railroads.ui.pixel.art.estates import CAST, SITE, _end_on_roof, _worn
+from railroads.ui.pixel.art.estates import CAST, _end_on_roof, _worn
 from railroads.ui.pixel.art.farms import _floored
 from railroads.ui.pixel.art.furs_and_cocoa import _cast, _gable_roof, _oval_glaze
 from railroads.ui.pixel.art.homes import (
@@ -23,6 +24,19 @@ from railroads.ui.pixel.art.homes import (
 from railroads.ui.pixel.art.homesteads import _thatch, _wheel
 from railroads.ui.pixel.art.painter import RGB, Painter, Sprite, shade
 from railroads.ui.pixel.art.parts import BEAST, METRE, _bar, _turned
+from railroads.ui.pixel.art.yards import (
+    LEFT_WING,
+    RIGHT_WING,
+    SIDE_WING,
+    SITE,
+    by_left,
+    by_right,
+    clear_of,
+    left_wing,
+    right_wing,
+    standing,
+    yard,
+)
 
 M = METRE
 
@@ -36,12 +50,12 @@ RICE_SHEAF: RGB = (210, 182, 96)
 RICE_STRAW: RGB = (196, 170, 104)
 
 
-def _minka(p: Painter, f: Frame, u: float, v: float, rng: random.Random) -> None:
+def _minka(p: Painter, f: Frame, u: float, v: float, rng: random.Random, turn: float = 0.0) -> None:
     """The farmhouse 6 by 10 m: walls of plaster framed in dark timber over boarded skirts,
     sliding doors and paper screens turned to the yard behind a low wooden veranda, under a
     tall, thick roof of grey-gold thatch with a dark ridge."""
     long, deep, high, rise = 6.0, 10.0, 3.2, 4.2
-    g = Frame(*f.at(u, v))
+    g = Frame(*f.at(u, v), f.turn + turn)
     _cast(p, g, (0, long, 0, deep), high + rise * 0.6)
     gable, front = _hall(p, g, (0, long, 0, deep), 0, high, PLASTER)
     for face, width in ((gable, long), (front, deep)):
@@ -110,13 +124,13 @@ def _namako(p: Painter, face: Face, width: float, high: float) -> None:
         c += step
 
 
-def _kura(p: Painter, f: Frame, u: float, v: float, rng: random.Random) -> None:
+def _kura(p: Painter, f: Frame, u: float, v: float, rng: random.Random, turn: float = 0.0) -> None:
     """The storehouse 8 by 5 m where the rice is kept: thick walls of white plaster over a skirt
     of black tiles latticed in white, two small windows behind heavy plastered shutters, a door
     turned to the yard, and a heavy roof of dark kawara tiles with a deep ridge and its end
     tiles curled up."""
     long, deep, high, rise = 8.0, 5.0, 5.6, 2.2
-    g = Frame(*f.at(u, v))
+    g = Frame(*f.at(u, v), f.turn + turn)
     _cast(p, g, (0, long, 0, deep), high + rise * 0.6)
     lit, side = _hall(p, g, (0, long, 0, deep), 0, high, KURA_WHITE)
     for face, width in ((lit, long), (side, deep)):
@@ -172,7 +186,7 @@ def _kura(p: Painter, f: Frame, u: float, v: float, rng: random.Random) -> None:
 def _hasa(p: Painter, f: Frame, u: float, v: float, long: float, rng: random.Random) -> None:
     """A hasa rack: poles 3 m high along u from (u, v) with three rails across them, hung end
     to end with sheaves of rice split over each rail to dry, their golden ears hanging down."""
-    g = Frame(*f.at(u, v))
+    g = f.moved(u, v)
     face = Face(g, 0, 0, True)
     pole = (120, 100, 72)
     s = 0.0
@@ -300,37 +314,24 @@ def _rice_farmer(p: Painter, x: float, y: float) -> None:
 
 
 def rice_farm() -> Sprite:
-    """A rice farm round a yard open to its paddies: on one side the farmhouse under a tall,
+    """A rice farm round a yard open to its paddies: in the corner the farmhouse under a tall,
     thick roof of thatch with a dark ridge, plaster framed in dark timber and paper screens
-    behind a wooden veranda; on the other the white storehouse over its skirt of black tiles
+    behind a wooden veranda; along the other edge the white storehouse over its skirt of black tiles
     latticed in white, under dark tiles; in the yard racks hung with sheaves of rice drying, a
     cone of straw and bales of rice by the storehouse door, and out in front a farmer in a wide
     straw hat bent over the young rice with his hoe."""
     rng = random.Random(1868)
     p = Painter(64, 56, (32, 40))
     f = SITE
-    _worn(
-        p,
-        [
-            (-2.6, -8.0),
-            (-1.4, -4.0),
-            (-0.6, 0.8),
-            (2.6, 2.0),
-            (7.4, 2.0),
-            (8.0, -0.6),
-            (5.4, -3.6),
-            (1.6, -6.6),
-            (-0.6, -8.8),
-        ],
-        61,
-    )
-    _hasa(p, f, -4.0, 5.6, 4.5, rng)
-    _kura(p, f, 0.5, 3.0, rng)
-    _minka(p, f, -9.0, -10.5, rng)
-    _rice_bales(p, f, [(3.0, 2.0), (4.0, 2.0), (3.5, 1.4)])
-    _hasa(p, f, 3.0, -3.2, 5.0, rng)
-    _straw_stack(p, f, -1.2, -5.6)
-    _rice_farmer(p, *f.at(7.6, -8.4))
+    trodden = ((-2, 8), (3, 9.5), (8.5, 11.5), (6, 15.3), (1, 15.3), (-3, 11.5))
+    _worn(p, [yard(x, y) for x, y in trodden], 61)
+    _straw_stack(p, f, *yard(4.2, 4.4))
+    _minka(p, f, *left_wing(10.0), rng, LEFT_WING)
+    _kura(p, f, *right_wing(5.0, clear_of(6.0) + 1.0), rng, RIGHT_WING)
+    _hasa(p, standing(by_left(13.5, 2.5), RIGHT_WING), 0, 0, 4.5, rng)
+    _rice_bales(p, f, [by_right(a, i) for a, i in ((10.0, 6.0), (11.0, 6.0), (10.5, 6.8))])
+    _hasa(p, standing(yard(-3.5, 11.8), RIGHT_WING), 0, 0, 5.0, rng)
+    _rice_farmer(p, *f.at(*yard(-0.6, 19.3)))
     return p.sprite()
 
 
@@ -344,12 +345,14 @@ REED_MAT: RGB = (190, 168, 116)
 CLAY_FLOOR: RGB = (176, 156, 120)
 
 
-def _brick_house(p: Painter, f: Frame, u: float, v: float, rng: random.Random) -> None:
+def _brick_house(
+    p: Painter, f: Frame, u: float, v: float, rng: random.Random, turn: float = 0.0
+) -> None:
     """The farmhouse 5.5 by 11 m of grey brick under a roof of grey tiles with its ridge raised
     at both ends, its front turned to the yard all lattice windows of paper in red frames and a
     red door, and beside its gable the tall chimney of grey brick standing on its own."""
     long, deep, high, rise = 5.5, 11.0, 3.2, 2.2
-    g = Frame(*f.at(u, v))
+    g = Frame(*f.at(u, v), f.turn + turn)
     _cast(p, g, (0, long, 0, deep), high + rise * 0.6)
     _hall(
         p,
@@ -421,11 +424,13 @@ def _brick_house(p: Painter, f: Frame, u: float, v: float, rng: random.Random) -
     _shadow(p, front, 0, deep, high - 0.4, high, 0.28)
 
 
-def _bean_shed(p: Painter, f: Frame, u: float, v: float, rng: random.Random) -> None:
+def _bean_shed(
+    p: Painter, f: Frame, u: float, v: float, rng: random.Random, turn: float = 0.0
+) -> None:
     """The open shed 9 by 5 m on wooden posts under grey tiles, a back wall of grey brick, where
     the threshed beans are sacked and stored, its floor stacked with sacks."""
     long, deep, high, rise = 9.0, 5.0, 3.4, 1.8
-    g = Frame(*f.at(u, v))
+    g = Frame(*f.at(u, v), f.turn + turn)
     _cast(p, g, (0, long, 0, deep), high + rise * 0.6)
     back = Face(g, 0, deep, True)
     _pane(p, back, 0, long, 0, high, shade(GREY_BRICK, 0.85))
@@ -464,7 +469,7 @@ def _bean_shed(p: Painter, f: Frame, u: float, v: float, rng: random.Random) -> 
 def _threshing_floor(p: Painter, f: Frame, u: float, v: float, rng: random.Random) -> None:
     """The threshing floor, a square of clay beaten smooth and hard, the bean haulms spread over
     it, and the stone roller in its wooden frame that is drawn over them to shell the beans."""
-    g = Frame(*f.at(u, v))
+    g = f.moved(u, v)
     size = 5.0
     a = g.at
     _floored(p, [a(0, 0), a(size, 0), a(size, size), a(0, size)], "earth", seed=67)
@@ -502,20 +507,74 @@ def _grain_bin(p: Painter, f: Frame, u: float, v: float) -> None:
     _turned(p, x, y - 2.0 * M, [(0, r * 1.15), (1.1 * M, 0.1 * M)], shade(MINKA_THATCH, 1.05))
 
 
+SORGHUM_THATCH: RGB = (172, 146, 98)
+
+
+def _ox_shed(
+    p: Painter, f: Frame, u: float, v: float, rng: random.Random, turn: float = 0.0
+) -> None:
+    """The ox shed 6 by 4.5 m, its gable end turned to the field: low walls of grey brick under
+    a steep roof of sorghum stalks thatched thick, its gable plastered with clay round a wide
+    doorway with a plank half door and the manger dark behind it, and sorghum stalks stood up
+    against its gable for fodder."""
+    long, deep, high, rise = 6.0, 4.5, 2.4, 2.6
+    g = Frame(*f.at(u, v), f.turn + turn)
+    _cast(p, g, (0, long, 0, deep), high + rise * 0.6)
+    lit, gable = _hall(p, g, (0, long, 0, deep), 0, high, GREY_BRICK)
+    for face, width in ((lit, long), (gable, deep)):
+        z = 0.15
+        while z < high:
+            _rod(p, face, (0, z), (width, z), 0.025, shade(GREY_BRICK, 0.8))
+            z += 0.15
+        _pane(p, face, 0, width, 0, 0.4, shade(GREY_BRICK, 0.85))
+    door = 2.6
+    _pane(p, gable, door - 1.0, door + 1.0, 0, 2.1, (40, 34, 30))
+    _pane(p, gable, door - 0.95, door + 0.95, 0, 1.0, (124, 94, 64))
+    for s in (door - 0.5, door, door + 0.5):
+        _rod(p, gable, (s, 0.02), (s, 0.98), 0.03, (92, 70, 48))
+    _rod(p, gable, (door - 0.95, 0.5), (door + 0.95, 0.5), 0.05, (92, 70, 48))
+    _pane(p, gable, door - 0.8, door + 0.8, 1.1, 1.35, (96, 78, 56))
+    roof = _gable_roof(
+        p,
+        g,
+        long,
+        deep,
+        high,
+        rise,
+        SORGHUM_THATCH,
+        "none",
+        CLAY_FLOOR,
+        rng,
+        eave=0.6,
+        verge=0.4,
+        board=shade(SORGHUM_THATCH, 0.6),
+    )
+    _thatch(p, g, roof.planes[1], SORGHUM_THATCH, rng)
+    _thatch(p, g, roof.planes[0], SORGHUM_THATCH, rng)
+    for k in range(9):
+        s = 0.3 + 0.12 * k
+        x0, y0 = gable.at(s, 0, 0.25)
+        x1, y1 = gable.at(s + 0.25, 2.1 - 0.1 * (k % 3), 0.05)
+        _bar(p, (x0, y0), (x1, y1), 0.1 * M, shade(SORGHUM_THATCH, 0.8 + 0.06 * (k % 4)))
+        p.blob(x1 - 0.15 * M, y1 - 0.4 * M, x1 + 0.2 * M, y1, (150, 70, 52))
+
+
 def soy_farm() -> Sprite:
-    """A soybean farm round a yard open to its field: on one side the farmhouse of grey brick
-    under grey tiles, its front all paper lattice in red frames, its tall chimney standing on
-    its own beside it; on the other the open shed stacked with sacks of beans; in the yard the
-    threshing floor of beaten clay spread with bean haulms under the stone roller, and round
-    bins of woven reed full of beans."""
+    """A soybean farm round a yard closed on three sides, open to its field: along one edge the
+    farmhouse of grey brick under grey tiles, its front all paper lattice in red frames, its
+    tall chimney standing on its own beside it, and round bins of woven reed full of beans
+    beyond it; in the corner the open shed stacked with sacks of beans, and from its end the ox
+    shed running down to the field with its gable to it; in the yard the threshing floor of
+    beaten clay spread with bean haulms under the stone roller."""
     rng = random.Random(1890)
     p = Painter(64, 56, (32, 40))
     f = SITE
-    _bean_shed(p, f, -0.5, 3.0, rng)
-    _brick_house(p, f, -8.5, -11.5, rng)
-    _threshing_floor(p, f, 0.6, -4.6, rng)
-    _grain_bin(p, f, 7.4, 1.2)
-    _grain_bin(p, f, 8.6, -0.8)
+    _bean_shed(p, f, *right_wing(5.0), rng, RIGHT_WING)
+    _brick_house(p, f, *left_wing(11.0, clear_of(5.0) + 1.0), rng, LEFT_WING)
+    _threshing_floor(p, standing(yard(-2.5, 9.5), RIGHT_WING), 0, 0, rng)
+    _ox_shed(p, standing(yard(5.3, 8.9), SIDE_WING), 0, 0, rng)
+    _grain_bin(p, f, *by_left(21.5, 2.0))
+    _grain_bin(p, f, *by_left(21.0, 4.6))
     return p.sprite()
 
 
@@ -527,13 +586,15 @@ DOKO: RGB = (176, 140, 88)
 THATCH_SHED: RGB = (170, 144, 96)
 
 
-def _tea_factory(p: Painter, f: Frame, u: float, v: float, rng: random.Random) -> None:
+def _tea_factory(
+    p: Painter, f: Frame, u: float, v: float, rng: random.Random, turn: float = 0.0
+) -> None:
     """The tea factory 11 by 7 m: a ground floor of red brick where the leaf is rolled and
     fired, two withering lofts above it walled all round with timber louvres to let the air
     through the green leaf spread on racks inside, under a roof of red-painted iron with a
     ventilator along its ridge, and the tall brick chimney of its drier at its end."""
     long, deep, high, rise = 11.0, 7.0, 8.4, 2.4
-    g = Frame(*f.at(u, v))
+    g = Frame(*f.at(u, v), f.turn + turn)
     _cast(p, g, (0, long, 0, deep), high + rise * 0.6)
     lit, side = _hall(p, g, (0, long, 0, deep), 0, high, LOUVRE)
     for face, width in ((lit, long), (side, deep)):
@@ -609,12 +670,14 @@ def _tea_factory(p: Painter, f: Frame, u: float, v: float, rng: random.Random) -
     _shadow(p, lit, 0, long, high - 0.5, high, 0.28)
 
 
-def _weighing_shed(p: Painter, f: Frame, u: float, v: float, rng: random.Random) -> None:
+def _weighing_shed(
+    p: Painter, f: Frame, u: float, v: float, rng: random.Random, turn: float = 0.0
+) -> None:
     """The leaf shed 5 by 8 m, open on wooden posts under a roof of thatch, where the pickers
     bring their baskets to be weighed: a beam scale hung from its tie beam with a basket of
     green leaf on its hook and baskets waiting along its floor."""
     long, deep, high, rise = 5.0, 8.0, 3.0, 2.2
-    g = Frame(*f.at(u, v))
+    g = Frame(*f.at(u, v), f.turn + turn)
     _cast(p, g, (0, long, 0, deep), high + rise * 0.6)
     for sv in (0.2, deep / 2, deep - 0.2):
         for su in (0.2, long - 0.2):
@@ -681,7 +744,7 @@ def _doko(p: Painter, x: float, y: float, rng: random.Random) -> None:
 def _leaf_cart(p: Painter, f: Frame, u: float, v: float, rng: random.Random) -> None:
     """A bullock cart with a woven hood of matting, loaded with sacks of green leaf for the
     factory, its pole resting on the ground."""
-    g = Frame(*f.at(u, v))
+    g = f.moved(u, v)
     long, wide = 2.8, 1.5
     _cast(p, g, (0, long, 0, wide), 2.0, 0.2)
     lit, _ = _hall(p, g, (0, long, 0, wide), 0.75, 0.95, (128, 96, 66), (150, 120, 84))
@@ -701,30 +764,17 @@ def _leaf_cart(p: Painter, f: Frame, u: float, v: float, rng: random.Random) -> 
 
 
 def tea_estate() -> Sprite:
-    """A tea estate round a yard open to its garden: on one side the open leaf shed under
-    thatch where the pickers' tall baskets of green leaf are weighed on a beam scale; on the
-    other the factory, red brick below and two withering lofts walled with timber louvres
+    """A tea estate round a yard open to its garden: along one edge the open leaf shed under
+    thatch where the pickers' tall baskets of green leaf are weighed on a beam scale; in the
+    corner the factory, red brick below and two withering lofts walled with timber louvres
     above, under red iron with a ventilator along its ridge and the tall chimney of its drier
     trailing smoke; in the yard a bullock cart of green leaf."""
     rng = random.Random(1880)
     p = Painter(64, 64, (32, 48))
     f = SITE
-    _worn(
-        p,
-        [
-            (-2.6, -8.0),
-            (-1.4, -4.0),
-            (-0.6, 0.8),
-            (2.6, 2.0),
-            (7.4, 2.0),
-            (8.0, -0.6),
-            (5.4, -3.6),
-            (1.6, -6.6),
-            (-0.6, -8.8),
-        ],
-        71,
-    )
-    _tea_factory(p, f, -1.0, 3.0, rng)
-    _weighing_shed(p, f, -8.0, -10.0, rng)
-    _leaf_cart(p, f, 1.6, -5.2, rng)
+    trodden = ((-6, 9), (-1, 8.5), (4, 10.5), (3, 15.3), (-2, 15.3), (-6.5, 12.5))
+    _worn(p, [yard(x, y) for x, y in trodden], 71)
+    _tea_factory(p, f, *right_wing(7.0), rng, RIGHT_WING)
+    _weighing_shed(p, f, *left_wing(8.0, clear_of(7.0) + 1.0), rng, LEFT_WING)
+    _leaf_cart(p, standing(yard(-1.5, 11.5), RIGHT_WING), 0, 0, rng)
     return p.sprite()

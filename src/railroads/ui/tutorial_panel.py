@@ -6,9 +6,9 @@ from imgui_bundle import icons_fontawesome_4 as fa
 from imgui_bundle import imgui
 
 from railroads.tutorial.steps import STEPS, Tutorial
-from railroads.ui import spotlight
+from railroads.ui import kit, spotlight
 from railroads.ui.buy_train import SCREEN_SIZE as BUY_SCREEN
-from railroads.ui.ornate import begin_ornate, end_ornate, keep_in_front
+from railroads.ui.ornate import keep_in_front
 from railroads.ui.theme import BRASS, CARDS_WIDTH, GROWN, SIDE_WINDOW_TOP, colored
 
 # The window sits at first in the column along the right edge that the trains window leaves free,
@@ -33,25 +33,27 @@ def draw_tutorial(tutorial: Tutorial, in_front: bool = True) -> None:
         (display.x - MARGIN, top), imgui.Cond_.first_use_ever.value, (1.0, 0.0)
     )
     imgui.set_next_window_size_constraints((WIDTH, 0), (WIDTH, 1e6))
-    title = f"{fa.ICON_FA_GRADUATION_CAP}  Tutorial {tutorial.step + 1} of {len(STEPS)}###tutorial"
     flags = (
         imgui.WindowFlags_.no_collapse.value
         | imgui.WindowFlags_.no_saved_settings.value
         | imgui.WindowFlags_.always_auto_resize.value
     )
-    expanded, still_open = begin_ornate(title, flags)
+    expanded, still_open = kit.begin_window(
+        "Tutorial###tutorial",
+        fa.ICON_FA_GRADUATION_CAP,
+        flags,
+        subtitle=f"Step {tutorial.step + 1} of {len(STEPS)}",
+    )
     if in_front:
         keep_in_front()
     keep_on_screen(display)
     if expanded:
         imgui.push_text_wrap_pos(0.0)
-        colored(BRASS, step.title)
-        imgui.spacing()
+        kit.section(step.title)
         for paragraph in step.text:
             imgui.text(paragraph)
             imgui.spacing()
         if step.task:
-            imgui.separator()
             if tutorial.done:
                 colored(GROWN, f"{fa.ICON_FA_CHECK}  {step.task}")
             else:
@@ -60,7 +62,7 @@ def draw_tutorial(tutorial: Tutorial, in_front: bool = True) -> None:
         imgui.spacing()
         last = tutorial.step == len(STEPS) - 1
         imgui.begin_disabled(not tutorial.done)
-        if imgui.button("Finish" if last else f"Next  {fa.ICON_FA_ARROW_RIGHT}", (120, 0)):
+        if kit.button("Finish" if last else f"Next  {fa.ICON_FA_ARROW_RIGHT}", (120, 0), main=True):
             if last:
                 tutorial.closed = True
             else:
@@ -70,9 +72,9 @@ def draw_tutorial(tutorial: Tutorial, in_front: bool = True) -> None:
             spotlight.frame(imgui.get_item_rect_min(), imgui.get_item_rect_max())
         if step.task and not tutorial.done:
             imgui.same_line()
-            if imgui.small_button("Skip this step"):
+            if kit.button("Skip this step"):
                 tutorial.skip()
-    end_ornate()
+    kit.end_window()
     if not still_open:
         tutorial.closed = True
 

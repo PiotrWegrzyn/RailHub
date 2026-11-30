@@ -111,13 +111,26 @@ def _doorstep(
 @dataclass(frozen=True)
 class Frame:
     """The ground round a block in metres as it shows on the screen: `u` along its lit wall from
-    its left corner, `v` back from that wall and `z` up, its left corner standing at (x, y)."""
+    its left corner, `v` back from that wall and `z` up, its left corner standing at (x, y), and
+    the whole of it turned `turn` radians on the ground about that corner, so its walls can run
+    along a hex's edges rather than the picture's diagonals (up to 45 degrees either way, the
+    same two walls still facing the viewer)."""
 
     x: float
     y: float
+    turn: float = 0.0
 
     def at(self, u: float, v: float, z: float = 0) -> Point:
-        return self.x + (u + v) * METRE, self.y + (u - v) * METRE / 2 - z * METRE
+        if not self.turn:
+            return self.x + (u + v) * METRE, self.y + (u - v) * METRE / 2 - z * METRE
+        a, b = (u + v) * METRE, (u - v) * METRE
+        cos, sin = math.cos(self.turn), math.sin(self.turn)
+        a, b = a * cos - b * sin, a * sin + b * cos
+        return self.x + a, self.y + b / 2 - z * METRE
+
+    def moved(self, u: float, v: float) -> Frame:
+        """The same frame with its corner moved to (u, v) on it."""
+        return Frame(*self.at(u, v), self.turn)
 
     def spot(self, spot: Spot) -> Point:
         return self.at(*spot)
@@ -181,8 +194,12 @@ def _hall(
     """A block standing on `ground` (u0, u1, v0, v1) from `z0` up to `z1`, its lit and shaded
     walls."""
     u0, u1, v0, v1 = ground
-    x, y = f.at((u0 + u1) / 2, (v0 + v1) / 2, z0)
-    p.hall(x, y, (u1 - u0) * METRE, (v1 - v0) * METRE, (z1 - z0) * METRE, wall, top)
+    if f.turn:
+        corners = (f.at(u0, v0, z0), f.at(u1, v0, z0), f.at(u1, v1, z0), f.at(u0, v1, z0))
+        p.prism(*corners, (z1 - z0) * METRE, wall, top)
+    else:
+        x, y = f.at((u0 + u1) / 2, (v0 + v1) / 2, z0)
+        p.hall(x, y, (u1 - u0) * METRE, (v1 - v0) * METRE, (z1 - z0) * METRE, wall, top)
     return Face(f, u0, v0, True), Face(f, u1, v0, False)
 
 

@@ -1,3 +1,9 @@
+from collections.abc import Iterator
+
+import pytest
+from imgui_bundle import imgui  # noqa: TID251
+from screens import gui_context
+
 from builders import joined_stations
 from railroads.sim.goods import Good
 from railroads.sim.trains import Car, Stop, Train
@@ -5,9 +11,12 @@ from railroads.ui.train_table import (
     CARRYING,
     SCHEDULE,
     TRAIN,
+    WAGON,
+    WAGON_GAP,
     Row,
     TrainTable,
     carried,
+    cars_width,
     heading_of,
     shown_status,
     sort_rows,
@@ -140,3 +149,28 @@ def test_a_row_shows_every_car_the_train_pulls_now() -> None:
     rows = train_rows(railway, {})
 
     assert rows[0].wagons == tuple(train.cars)
+
+
+@pytest.fixture
+def gui() -> Iterator[None]:
+    with gui_context():
+        imgui.new_frame()
+        yield
+        imgui.render()
+
+
+def test_the_cars_column_is_as_wide_as_the_longest_trains_cars(gui: None) -> None:
+    short = Row(Train("a"), "a", wagons=(Car(Good.COAL),) * 2)
+    long = Row(Train("b"), "b", wagons=(Car(Good.COAL),) * 12)
+
+    width = cars_width([short, long])
+
+    assert width == 12 * WAGON[0] + 11 * WAGON_GAP
+
+
+def test_the_cars_column_is_never_narrower_than_its_head(gui: None) -> None:
+    rows = [Row(Train("a"), "a", wagons=(Car(Good.COAL),))]
+
+    width = cars_width(rows)
+
+    assert width > WAGON[0]

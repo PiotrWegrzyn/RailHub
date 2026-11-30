@@ -216,19 +216,24 @@ class TrainLayer:
         for look in wanted:
             self.sprites.draw(look)
         drawn: set[tuple[object, int]] = set()
+        sheet: Texture | None = None
+        refs: dict[int, imgui.ImTextureRef] = {}
+        opaque = imgui.color_convert_float4_to_u32(imgui.ImVec4(1.0, 1.0, 1.0, 1.0))
         for _, sy, sx, look, heading, size, nose, alpha, tilt in parts:
             page, fine = (None, factor) if factor == 1 else self._page_or_nearest(look, factor)
             if page is None:
                 px, py, w, h, anchor_x, anchor_y = self.sprites.place(look, heading)
-                texture, (width, height), per = (
-                    self._whole_sheet(wanted),
-                    self._sheet_shape,
-                    per_pixel,
-                )
+                if sheet is None:
+                    sheet = self._whole_sheet(wanted)
+                texture, (width, height), per = sheet, self._sheet_shape, per_pixel
             else:
                 px, py, w, h, anchor_x, anchor_y = page.spots[turned(heading)]
                 texture, (width, height), per = page.texture, page.size, per_pixel / fine
                 drawn.add((look, fine))
+            texture_id = texture.texture_id()
+            ref = refs.get(texture_id)
+            if ref is None:
+                ref = refs[texture_id] = imgui.ImTextureRef(texture_id)
             per *= size
             left = sx - anchor_x * per
             top = sy - anchor_y * per
@@ -236,23 +241,20 @@ class TrainLayer:
                 draw_list.push_clip_rect(*nose, True)
             right, bottom = left + w * per, top + h * per
             uv0, uv1 = (px / width, py / height), ((px + w) / width, (py + h) / height)
-            color = imgui.color_convert_float4_to_u32(imgui.ImVec4(1.0, 1.0, 1.0, alpha))
+            color = (
+                opaque
+                if alpha >= 1.0
+                else imgui.color_convert_float4_to_u32(imgui.ImVec4(1.0, 1.0, 1.0, alpha))
+            )
             if tilt is None:
-                draw_list.add_image(
-                    imgui.ImTextureRef(texture.texture_id()),
-                    (left, top),
-                    (right, bottom),
-                    uv0,
-                    uv1,
-                    color,
-                )
+                draw_list.add_image(ref, (left, top), (right, bottom), uv0, uv1, color)
             else:
                 corners = [
                     _tilted(tilt, sx, sy, x, y)
                     for x, y in ((left, top), (right, top), (right, bottom), (left, bottom))
                 ]
                 draw_list.add_image_quad(
-                    imgui.ImTextureRef(texture.texture_id()),
+                    ref,
                     *corners,
                     uv0,
                     (uv1[0], uv0[1]),
@@ -649,10 +651,11 @@ class Lanes:
 
     def __init__(self, track: TrackArt) -> None:
         self.track = track
+        self._matrix: list[list[float]] = track.projection.matrix.tolist()
         self._paths: dict[int, tuple[list[Point], int, list[_Stretch], list[float]]] = {}
         # Each piece's centre line in the plane and how far along it each point lies, for the
         # railway version they were laid out for.
-        self._curves: dict[Track, tuple[npt.NDArray[np.float64], npt.NDArray[np.float64]]] = {}
+        self._curves: dict[Track, tuple[list[list[float]], list[float]]] = {}
         self._curves_version = -1
         self._held: dict[str, tuple[list[Point] | None, dict[Cell, int]]] = {}
         self._starts: dict[int, tuple[list[Point], Cell]] = {}
@@ -694,7 +697,7 @@ class Lanes:
         found = self._on_piece(path, along)
         if found is None:
             return 0.0
-        stretch, share, _ = found
+        stretch, share, _, _ = found
         assert stretch.piece is not None
         return self.track.rise_at(stretch.piece, share)
 
@@ -705,13 +708,14 @@ class Lanes:
         found = self._on_piece(path, along)
         if found is None:
             return 0.0, 0.0
-        stretch, share, forward = found
+        stretch, share, forward, _ = found
         assert stretch.piece is not None
-        rise = self.track.rise_at(stretch.piece, share)
+        rises = self.track.rise_ends(stretch.piece)
+        if not rises.first and not rises.second:
+            return 0.0, 0.0
+        rise = rises.at(share)
         low, high = max(0.0, share - CLIMB_STEP), min(1.0, share + CLIMB_STEP)
-        per_share = (
-            self.track.rise_at(stretch.piece, high) - self.track.rise_at(stretch.piece, low)
-        ) / (high - low)
+        per_share = (rises.at(high) - rises.at(low)) / (high - low)
         first, second = stretch.halves
         return rise, per_share / (first + second) * (1.0 if forward else -1.0)
 
@@ -724,15 +728,18 @@ class Lanes:
         found = self._on_piece(path, along)
         if found is None:
             return None
-        stretch, share, forward = found
+        stretch, share, forward, _ = found
         assert stretch.piece is not None
         point, (dx, dy) = self._curve_at(stretch.piece, share)
         return point, (dx, dy) if forward else (-dx, -dy)
 
-    def _on_piece(self, path: list[Point], along: float) -> tuple[_Stretch, float, bool] | None:
+    def _on_piece(
+        self, path: list[Point], along: float
+    ) -> tuple[_Stretch, float, bool, int] | None:
         """The stretch of the path a point `along` cells into it lies on, how far along its
-        piece of track it lies, as a share from the piece's first end to its second, and
-        whether the train goes from the first end to the second there; None off any piece."""
+        piece of track it lies, as a share from the piece's first end to its second, whether
+        the train goes from the first end to the second there, and which of the path's
+        stretches it is; None off any piece."""
         stretches, starts = self._stretches(path)
         if not stretches:
             return None
@@ -744,12 +751,13 @@ class Lanes:
         from_middle = (1 - t if stretch.inward else t) * stretch.length
         first, second = stretch.halves
         if stretch.at_first:
-            return stretch, (first - from_middle) / (first + second), stretch.inward
-        return stretch, (first + from_middle) / (first + second), not stretch.inward
+            return stretch, (first - from_middle) / (first + second), stretch.inward, index
+        return stretch, (first + from_middle) / (first + second), not stretch.inward, index
 
     def _curve_at(self, piece: Track, share: float) -> tuple[Point, Point]:
         """The point `share` of the way along a piece's centre line (TrackArt.centre_of) from
-        its first end, and the way the line runs there in the plane."""
+        its first end, and the way the line runs there in the plane, in plain floats: many
+        parts are placed each frame, each on one point."""
         version = self.track.constructions.railway_version
         if version != self._curves_version or len(self._curves) > CURVES_KEPT:
             self._curves.clear()
@@ -758,16 +766,16 @@ class Lanes:
         if kept is None:
             line = np.array(self.track.centre_of(piece), dtype=np.float64)
             steps = np.hypot(*np.diff(line, axis=0).T)
-            kept = self._curves[piece] = (line, np.concatenate([[0.0], np.cumsum(steps)]))
-        line, lengths = kept
+            lengths = np.concatenate([[0.0], np.cumsum(steps)])
+            kept = self._curves[piece] = (line.tolist(), lengths.tolist())
+        points, lengths = kept
         at = min(1.0, max(0.0, share)) * lengths[-1]
-        index = min(int(np.searchsorted(lengths, at, side="right")) - 1, len(line) - 2)
+        index = min(bisect.bisect_right(lengths, at) - 1, len(points) - 2)
         index = max(index, 0)
-        a, b = line[index], line[index + 1]
+        (ax, ay), (bx, by) = points[index], points[index + 1]
         span = lengths[index + 1] - lengths[index]
         t = (at - lengths[index]) / span if span else 0.0
-        point = (float(a[0] + (b[0] - a[0]) * t), float(a[1] + (b[1] - a[1]) * t))
-        return point, (float(b[0] - a[0]), float(b[1] - a[1]))
+        return (ax + (bx - ax) * t, ay + (by - ay) * t), (bx - ax, by - ay)
 
     def sideways(
         self, path: list[Point], along: float, lanes: Mapping[Cell | None, int] | None = None
@@ -778,9 +786,8 @@ class Lanes:
         found = self._on_piece(path, along)
         if found is None:
             return 0.0, 0.0
-        stretch, share, forward = found
+        stretch, share, forward, index = found
         stretches, _ = self._stretches(path)
-        index = stretches.index(stretch)
         lanes = lanes or {}
         piece = stretch.piece
         assert piece is not None
@@ -804,7 +811,8 @@ class Lanes:
         _, (tx, ty) = self._curve_at(piece, share)
         if not forward:
             tx, ty = -tx, -ty
-        dx, dy = (float(v) for v in self.track.projection.matrix @ np.array([tx, ty]))
+        (a, b), (c, d) = self._matrix
+        dx, dy = a * tx + b * ty, c * tx + d * ty
         length = math.hypot(dx, dy) or 1.0
         return -dy / length * side * PIXEL_CELL_WIDTH, dx / length * side * PIXEL_CELL_WIDTH
 

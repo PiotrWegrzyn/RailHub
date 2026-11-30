@@ -7,7 +7,8 @@ its right with the close cross last, and what it holds on a cream page with a br
 scrolling under the title (begin_window, end_window). On the page, ink on cream: section heads,
 bars with their amounts on them, bronze-rimmed cream buttons, help marks and rows opening more
 with an arrow. Beside a window a drawer slides out level with its top, like the next page of a
-book (begin_drawer, end_drawer)."""
+book (begin_drawer, end_drawer), and a question the game waits on, such as buying land, stands
+in the middle of the screen over the dimmed map (begin_dialog, end_dialog)."""
 
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
@@ -25,6 +26,9 @@ from railroads.ui.palette import (
     BRONZE,
     BRONZE_DARK,
     BRONZE_LIGHT,
+    CHERRY,
+    CHERRY_DARK,
+    CHERRY_HOVER,
     CREAM,
     FACE,
     FACE_HOVER,
@@ -49,8 +53,12 @@ FLUTE = 6.0
 WINDOW_ROUNDING = 14.0
 PAGE_ROUNDING = 12.0
 BUTTON_ROUNDING = 9.0
+# The rounding of a page's fields, boxes and lists, less than a button's so a tick box stays square.
+FRAME_ROUNDING = 5.0
 BUTTON_PADDING = (12.0, 7.0)
 DRAWER_GAP = 6.0
+# The narrowest a drawer gets where the screen leaves little room beside its window.
+DRAWER_LEAST = 240.0
 BAR_INSET = 3.0
 BAR_PAD = 8.0
 TITLE_SCALE = 1.25
@@ -67,6 +75,8 @@ class _Shown:
 
 
 _shown: list[_Shown] = []
+# How dark the map goes under a dialog.
+DIM = (0.08, 0.05, 0.03, 0.45)
 # Where the kit window begun last stands on the screen and how big it is.
 _rect: list[tuple[imgui.ImVec2, imgui.ImVec2]] = []
 
@@ -100,13 +110,66 @@ def begin_window(
 
 def end_window() -> None:
     """Ends the kit window or drawer begin_window or begin_drawer began, and its page."""
+    _end_page()
+    imgui.end()
+
+
+def _end_page() -> None:
     shown = _shown.pop()
     if shown.page:
         imgui.end_child()
         imgui.pop_style_color(shown.colours)
         imgui.pop_style_var(shown.variables)
         leave_page()
-    imgui.end()
+
+
+def begin_dialog(title: str, icon: str, width: float) -> tuple[bool, bool]:
+    """Begins a kit window in the middle of the screen over the dimmed map, which waits for it:
+    imgui's modal popup named `title`, opened with imgui.open_popup(title) and showing the part
+    of it before any "###", `width` wide and as tall as what it holds. Returns whether it is shown
+    and whether it stays open, False once its cross is pressed; end_dialog ends it if shown."""
+    label, _, key = title.partition("###")
+    imgui.set_next_window_size((width, 0.0))
+    imgui.push_style_color(imgui.Col_.popup_bg, imgui.ImVec4(*WALNUT))
+    imgui.push_style_color(imgui.Col_.border, imgui.ImVec4(0, 0, 0, 0))
+    imgui.push_style_color(imgui.Col_.modal_window_dim_bg, imgui.ImVec4(*DIM))
+    imgui.push_style_var(imgui.StyleVar_.window_padding, imgui.ImVec2(10, 10))
+    imgui.push_style_var(imgui.StyleVar_.window_rounding, WINDOW_ROUNDING)
+    flags = (
+        imgui.WindowFlags_.no_title_bar.value
+        | imgui.WindowFlags_.no_move.value
+        | imgui.WindowFlags_.no_resize.value
+        | imgui.WindowFlags_.no_scrollbar.value
+        | imgui.WindowFlags_.no_saved_settings.value
+    )
+    shown = imgui.begin_popup_modal(title, None, flags)[0]
+    imgui.pop_style_var(2)
+    imgui.pop_style_color(3)
+    if not shown:
+        return False, True
+    _draw_wood()
+    still_open = _head(label, icon, None, "", (), key or label)
+    _shown.append(_begin_page(key or label, imgui.WindowFlags_.always_auto_resize.value))
+    return True, still_open
+
+
+def end_dialog() -> None:
+    """Ends the dialog begin_dialog began and showed, and its page."""
+    _end_page()
+    imgui.end_popup()
+
+
+def dialog_buttons(main: str, other: str, can: bool = True) -> tuple[bool, bool]:
+    """A dialog's two buttons on a line at the bottom of its page, the main one first, which
+    Enter presses too, and the other, which Escape presses; the main one greyed out unless `can`.
+    Returns whether each was pressed."""
+    imgui.spacing()
+    imgui.begin_disabled(not can)
+    first = button(main, main=True) or (can and imgui.is_key_pressed(imgui.Key.enter))
+    imgui.end_disabled()
+    imgui.same_line()
+    second = button(other) or imgui.is_key_pressed(imgui.Key.escape)
+    return first, second
 
 
 end_drawer = end_window
@@ -122,11 +185,13 @@ def begin_drawer(
     title: str, key: str, count: str, beside: tuple[imgui.ImVec2, imgui.ImVec2], width: float
 ) -> tuple[bool, bool]:
     """Begins a drawer sliding out of the right of a window standing `beside` (window_rect), level
-    with its top and as tall: `title` in spaced bone capitals with `count` after it and a round
+    with its top and as tall, `width` wide or as wide as the screen leaves room for: `title` in spaced bone capitals with `count` after it and a round
     button closing it. Returns whether it is shown and whether it stays open; end_drawer ends
     it."""
     pos, size = beside
-    imgui.set_next_window_pos((pos.x + size.x + DRAWER_GAP, pos.y), imgui.Cond_.always.value)
+    left = pos.x + size.x + DRAWER_GAP
+    width = max(DRAWER_LEAST, min(width, imgui.get_io().display_size.x - left - DRAWER_GAP))
+    imgui.set_next_window_pos((left, pos.y), imgui.Cond_.always.value)
     imgui.set_next_window_size((width, size.y), imgui.Cond_.always.value)
     flags = (
         imgui.WindowFlags_.no_resize.value
@@ -252,7 +317,10 @@ def _head(
         left = low.x + TILE + 12
     second = lamps is not None or bool(subtitle)
     title_top = low.y + 1 if second else low.y + (TILE - imgui.get_font_size() * TITLE_SCALE) / 2
-    spaced_text(draw, (left, title_top), label.upper(), BONE, TITLE_SCALE)
+    right = low.x + width - ROUND
+    room = right - len(buttons) * (ROUND + 8) - 10 - left
+    text, scale = fitted_title(label.upper(), room)
+    spaced_text(draw, (left, title_top), text, BONE, scale)
     line = low.y + imgui.get_font_size() * TITLE_SCALE + 6
     if lamps is not None:
         lit, total = lamps
@@ -265,7 +333,6 @@ def _head(
         left += total * (2 * radius + 3) + 6
     if subtitle:
         draw.add_text((left, line), rgba_u32(BONE_DIM), subtitle)
-    right = low.x + width - ROUND
     imgui.set_cursor_screen_pos((right, low.y + (TILE - ROUND) / 2))
     closed = round_button(fa.ICON_FA_TIMES, f"##close {key}", "Close")
     for number, (glyph_text, what, action) in enumerate(reversed(buttons)):
@@ -276,6 +343,23 @@ def _head(
             action()
     imgui.set_cursor_screen_pos((low.x, low.y + TILE + 10))
     return not closed
+
+
+# The smallest a title shrinks to before it is cut short.
+TITLE_SCALES = (TITLE_SCALE, 1.1, 1.0)
+
+
+def fitted_title(text: str, room: float) -> tuple[str, float]:
+    """A title in spaced capitals and the scale to draw it at so it fits in `room` before the
+    round buttons: as large as fits, and cut short with dots if it doesn't fit at the
+    smallest."""
+    for scale in TITLE_SCALES:
+        if spaced(text, scale) <= room:
+            return text, scale
+    smallest = TITLE_SCALES[-1]
+    while text and spaced(f"{text}...", smallest) > room:
+        text = text[:-1]
+    return f"{text.rstrip()}...", smallest
 
 
 def _page_style() -> tuple[int, int]:
@@ -330,7 +414,7 @@ def _page_style() -> tuple[int, int]:
         (imgui.StyleVar_.child_rounding, PAGE_ROUNDING),
         (imgui.StyleVar_.child_border_size, 2.0),
         (imgui.StyleVar_.window_padding, imgui.ImVec2(14, 12)),
-        (imgui.StyleVar_.frame_rounding, BUTTON_ROUNDING),
+        (imgui.StyleVar_.frame_rounding, FRAME_ROUNDING),
         (imgui.StyleVar_.frame_border_size, 1.5),
     )
     for variable, value in variables:
@@ -421,27 +505,50 @@ def button(label: str, size: tuple[float, float] = (0.0, 0.0), main: bool = Fals
         return imgui.button(label, size)
 
 
+def danger_button(label: str, size: tuple[float, float] = (0.0, 0.0)) -> bool:
+    """A button doing what can't be undone, such as leaving a game: cherry with bone letters, as
+    big as a cream one."""
+    with _button_style(main=False):
+        imgui.push_style_color(imgui.Col_.button, imgui.ImVec4(*CHERRY))
+        imgui.push_style_color(imgui.Col_.button_hovered, imgui.ImVec4(*CHERRY_HOVER))
+        imgui.push_style_color(imgui.Col_.button_active, imgui.ImVec4(*CHERRY_HOVER))
+        imgui.push_style_color(imgui.Col_.border, imgui.ImVec4(*CHERRY_DARK))
+        imgui.push_style_color(imgui.Col_.text, imgui.ImVec4(*BONE))
+        clicked = imgui.button(label, size)
+        imgui.pop_style_color(5)
+    return clicked
+
+
 def button_height() -> float:
     """How tall a kit button is."""
     return imgui.get_font_size() + 2 * BUTTON_PADDING[1]
 
 
-def round_button(icon: str, key: str, what: str = "", size: float = ROUND) -> bool:
-    """A small round gunmetal button with a bronze ring and a bone icon, saying `what` it does on
-    hover."""
+def round_button(
+    icon: str, key: str, what: str = "", size: float = ROUND, on: bool = False
+) -> bool:
+    """A small round gunmetal button with a bronze ring and a bone icon, lit bronze with a
+    gunmetal icon while `on`, faded while disabled, saying `what` it does on hover."""
     low = imgui.get_cursor_screen_pos()
     clicked = imgui.invisible_button(key, (size, size))
     hovered = imgui.is_item_hovered()
+    fade = imgui.get_style().alpha
     draw = imgui.get_window_draw_list()
     centre = (low.x + size / 2, low.y + size / 2)
-    draw.add_circle_filled(centre, size / 2, rgba_u32(BRONZE), 28)
-    face = GUNMETAL_LIGHT if hovered else GUNMETAL
-    draw.add_circle_filled(centre, size / 2 - 1.5, rgba_u32(face), 28)
+    draw.add_circle_filled(centre, size / 2, _faded(BRONZE_DARK if on else BRONZE, fade), 28)
+    face = (BRONZE_LIGHT if hovered else BRONZE) if on else GUNMETAL_LIGHT if hovered else GUNMETAL
+    draw.add_circle_filled(centre, size / 2 - 1.5, _faded(face, fade), 28)
     glyph = imgui.calc_text_size(icon)
-    draw.add_text((centre[0] - glyph.x / 2, centre[1] - glyph.y / 2), rgba_u32(BONE), icon)
+    letters = _faded(GUNMETAL if on else BONE, fade)
+    draw.add_text((centre[0] - glyph.x / 2, centre[1] - glyph.y / 2), letters, icon)
     if what:
-        tip(what)
+        tip(what, disabled=True)
     return clicked
+
+
+def _faded(colour: Rgba, fade: float) -> int:
+    """A colour packed for a draw list, its alpha times `fade`, the style's while disabled."""
+    return rgba_u32((*colour[:3], colour[3] * fade))
 
 
 def round_icon(icon: str | Glyph, size: float = ROUND) -> None:
@@ -480,12 +587,13 @@ def dot(colour: Rgba, size: float | None = None) -> None:
     imgui.get_window_draw_list().add_circle_filled(centre, radius, rgba_u32(colour), 16)
 
 
-def bar(now: float, most: float, fill: Rgba) -> None:
-    """A bar as wide as the room left on the line, filled for `now` of `most` from the left, with
+def bar(now: float, most: float, fill: Rgba, width: float | None = None) -> None:
+    """A bar `width` wide, or as wide as the room left on the line, filled for `now` of `most` from
+    the left, with
     both amounts on it: `now` at its start, or just past a fill too short to hold it, and `most`
     at its end, in bone where the fill is under them and in ink and greyish brown where it is
     not."""
-    width = imgui.get_content_region_avail().x
+    width = imgui.get_content_region_avail().x if width is None else width
     height = imgui.get_frame_height()
     imgui.dummy((width, height))
     low = imgui.get_item_rect_min()
@@ -517,6 +625,96 @@ def bar(now: float, most: float, fill: Rgba) -> None:
         draw.add_text((start, line), rgba_u32(ink), shown)
         draw.add_text((end, line), rgba_u32(dim), whole)
         draw.pop_clip_rect()
+
+
+def meter(share: float, fill: Rgba, text: str, width: float | None = None) -> None:
+    """A bar `width` wide, or as wide as the room left on the line, filled for `share` from the
+    left (past 1 full), with `text` on it at its start, in bone over the fill and ink past it."""
+    room = imgui.get_content_region_avail().x if width is None else width
+    height = imgui.get_frame_height()
+    imgui.dummy((room, height))
+    low = imgui.get_item_rect_min()
+    top, bottom = low.y + BAR_INSET, low.y + height - BAR_INSET
+    right = low.x + room
+    rounding = (bottom - top) / 2
+    draw = imgui.get_window_draw_list()
+    draw.add_rect_filled((low.x, top), (right, bottom), rgba_u32(TRACK), rounding)
+    reach = low.x + room * min(max(share, 0.0), 1.0)
+    if reach > low.x:
+        draw.push_clip_rect((low.x, top), (reach, bottom), True)
+        draw.add_rect_filled((low.x, top), (right, bottom), rgba_u32(fill), rounding)
+        draw.pop_clip_rect()
+    line = low.y + (height - imgui.get_text_line_height()) / 2
+    for left, right_edge, colour in ((reach, right, INK), (low.x, reach, BONE)):
+        if right_edge <= left:
+            continue
+        draw.push_clip_rect((left, top), (right_edge, bottom), True)
+        draw.add_text((low.x + BAR_PAD, line), rgba_u32(colour), text)
+        draw.pop_clip_rect()
+
+
+def chip(text: str, what: str = "") -> None:
+    """A small beige chip on the line holding a short `text`, saying `what` it is on hover."""
+    size = imgui.calc_text_size(text)
+    pad = 8.0
+    height = imgui.get_frame_height() - 4
+    low = imgui.get_cursor_screen_pos()
+    imgui.dummy((size.x + 2 * pad, height))
+    draw = imgui.get_window_draw_list()
+    high = (low.x + size.x + 2 * pad, low.y + height)
+    draw.add_rect_filled(low, high, rgba_u32(BEIGE), height / 2)
+    draw.add_text((low.x + pad, low.y + (height - size.y) / 2), rgba_u32(INK), text)
+    if what:
+        tip(what)
+
+
+def stat_tile(icon: str, label: str, value: str, width: float, what: str = "") -> None:
+    """A figure on a small card `width` wide: a round gunmetal pad with its icon, its label small
+    and greyish over its value in ink, cut short at the card's edge, all of it and `what` it
+    means on hover."""
+    line = imgui.get_text_line_height()
+    height = 2 * line + 16
+    low = imgui.get_cursor_screen_pos()
+    imgui.dummy((width, height))
+    draw = imgui.get_window_draw_list()
+    high = (low.x + width, low.y + height)
+    draw.add_rect_filled(low, high, rgba_u32(FACE), 8.0)
+    draw.add_rect(low, high, rgba_u32(HAIRLINE), 8.0, thickness=1.0)
+    pad = 26.0
+    centre = (low.x + 8 + pad / 2, low.y + height / 2)
+    draw.add_circle_filled(centre, pad / 2, rgba_u32(GUNMETAL), 24)
+    glyph = imgui.calc_text_size(icon)
+    draw.add_text((centre[0] - glyph.x / 2, centre[1] - glyph.y / 2), rgba_u32(BONE), icon)
+    left = low.x + 16 + pad
+    draw.push_clip_rect((left, low.y), (high[0] - 6, high[1]), True)
+    draw.add_text((left, low.y + 7), rgba_u32(MUTED), label)
+    draw.add_text((left, low.y + 9 + line), rgba_u32(INK), value)
+    draw.pop_clip_rect()
+    if imgui.is_item_hovered():
+        imgui.begin_tooltip()
+        imgui.text(f"{label}: {value}")
+        if what:
+            imgui.push_text_wrap_pos(imgui.get_font_size() * 30)
+            imgui.text_disabled(what)
+            imgui.pop_text_wrap_pos()
+        imgui.end_tooltip()
+
+
+def showcase(low: tuple[float, float], high: tuple[float, float]) -> None:
+    """A display case for a model: a beige ground with a bronze rim and a lighter floor along its
+    foot, the model drawn on it after."""
+    draw = imgui.get_window_draw_list()
+    draw.add_rect_filled(low, high, rgba_u32(BEIGE), 10.0)
+    floor = high[1] - (high[1] - low[1]) * 0.28
+    draw.add_rect_filled_multi_color(
+        (low[0] + 2, floor),
+        (high[0] - 2, high[1] - 2),
+        rgba_u32((*TRACK[:3], 0.0)),
+        rgba_u32((*TRACK[:3], 0.0)),
+        rgba_u32(TRACK),
+        rgba_u32(TRACK),
+    )
+    draw.add_rect(low, high, rgba_u32(BRONZE), 10.0, thickness=2.0)
 
 
 def none_mark() -> None:
