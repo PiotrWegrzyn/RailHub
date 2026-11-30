@@ -76,6 +76,12 @@ UP_LEFT = [(1, 1), (2, 1), (2, 2)]
 
 
 FIELD_STRIPES = 9
+# Crops other than wheat and maize grow along each stripe in FIELD_CLUMPS clumps a stripe's length,
+# each a round mass of leaves CLUMP_ROUND times as long along the row as it is across it, its rim
+# ruffled by noise over CLUMP_RUFFLE cells.
+FIELD_CLUMPS = 7.0
+CLUMP_ROUND = 3.08
+CLUMP_RUFFLE = 1 / 60
 
 
 # Groves of trees in rows over the ground of the cell: the ground, the trees, the colours of the
