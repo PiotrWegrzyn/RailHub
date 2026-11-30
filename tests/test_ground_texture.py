@@ -68,8 +68,8 @@ def test_flowers_grow_in_grass_and_not_on_earth() -> None:
     grass[..., :3] = GRASS
     earth[..., :3] = EARTH
 
-    textured(grass, 0, 0, 8, bare=True)
-    textured(earth, 0, 0, 8, bare=True)
+    textured(grass, 0, 0, 16, bare=True)
+    textured(earth, 0, 0, 16, bare=True)
 
     def blooming(canvas: np.ndarray) -> int:
         r, g, b = canvas[..., 0], canvas[..., 1], canvas[..., 2]
