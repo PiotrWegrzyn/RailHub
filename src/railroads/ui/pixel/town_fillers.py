@@ -5,11 +5,11 @@ ground under the sixths buildings stand on, the same as the fillers round them: 
 among parks (MOWN), setts among squares and the market, and the land's own grass among gardens.
 
 Every cell holding a building that does not grow from the land, with no track or station through
-it and not up in the mountains, where its buildings stand on the bare rock, gets fillers in its
-empty sixths. Where fewer than DENSE_NEIGHBOURHOOD of the seven cells
+it, gets fillers in its empty sixths. Where fewer than DENSE_NEIGHBOURHOOD of the seven cells
 round it, itself among them, hold such a building, it gets gardens, so fields and farms round a
-lone house make no town of it. Otherwise what it gets follows the people round it, in itself and its six neighbours, by the population the game counts
-for each home and INDUSTRY_PEOPLE for every point of industry a works gives
+lone house make no town of it. Otherwise what it gets follows the people round it, in itself and
+its six neighbours, by the population the game counts for each home and INDUSTRY_PEOPLE for
+every point of industry a works gives
 (railroads.sim.ladders.POINTS): gardens or vegetable plots (VEGETABLE_SHARE) below PARK_FROM,
 parks from it, squares from SQUARE_FROM, and a market from MARKET_FROM in a cell with room for
 it where no neighbour with room for one is busier, ties going to the cell that comes first. So
@@ -28,7 +28,6 @@ from railroads.sim.constructions import (
 )
 from railroads.sim.grids import Cell, HexGrid
 from railroads.sim.ladders import Points, gives
-from railroads.sim.tilemap import Relief
 from railroads.ui.building_spots import first_edge
 from railroads.ui.pixel.ground_palette import GROWN_FROM_LAND
 from railroads.ui.pixel.noise import table_hash
@@ -136,9 +135,8 @@ def town_levels(constructions: Constructions) -> dict[Cell, str]:
     stations = set(constructions.every_station_cell())
     crowds: dict[Cell, int] = {}
     levels: dict[Cell, str] = {}
-    relief = constructions.tile_map.relief
     for cell in townish:
-        if cell in stations or constructions.track_at(cell) or relief[cell] == Relief.MOUNTAINS:
+        if cell in stations or constructions.track_at(cell):
             continue
         near = [cell, *grid.neighbours(*cell)]
         if sum(other in townish for other in near) >= DENSE_NEIGHBOURHOOD:
@@ -159,8 +157,7 @@ def town_levels(constructions: Constructions) -> dict[Cell, str]:
             levels[cell] = _filler(crowd)
     for annex in constructions.every_annex():
         near = [annex.cell, *grid.neighbours(*annex.cell)]
-        high = relief[annex.cell] == Relief.MOUNTAINS
-        if not high and sum(other in townish for other in near) >= DENSE_NEIGHBOURHOOD:
+        if sum(other in townish for other in near) >= DENSE_NEIGHBOURHOOD:
             levels[annex.cell] = _filler(sum(people.get(other, 0) for other in near))
     return levels
 
