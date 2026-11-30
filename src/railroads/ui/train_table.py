@@ -1,7 +1,8 @@
 """The table of trains in the trains window, like a mail program's list of mail: a row a train
 with a box picking it for upgrading or selling with others, its engine's picture framed by its
-category, its name, its schedule, where it is heading and the cars it pulls now with how full each
-is; a filter over it by schedule, and a click on a column's head sorts by it."""
+category, its name over where it is heading or why it stands, its schedule and the cars it pulls
+now with how full each is; a filter over it by schedule, and a click on a column's head sorts by
+it."""
 
 import math
 from collections.abc import Callable
@@ -37,7 +38,10 @@ CATEGORY_COLOURS = {
 # The box an engine's picture is fitted in, and how thick its category's frame is.
 ICON_BOX = (40.0, 20.0)
 FRAME_WIDTH = 2.0
+# A row of the schedules' list and of a schedule's cargo; a train's row is taller, its name over
+# what it does now.
 ROW_HEIGHT = 26.0
+TRAIN_ROW_HEIGHT = 40.0
 # The size of a good's icon among the cars a schedule takes on.
 CAR_ICON = 18.0
 # A car among those a train pulls now, filled by its load, and the gap between two.
@@ -58,13 +62,12 @@ class Column:
 
 COLUMNS = (
     Column("", 22.0),
-    Column("Train", 2.2, stretch=True),
-    Column("Schedule", 1.6, stretch=True),
-    Column("Heading to", 1.4, stretch=True),
-    Column("Last round", 84.0),
-    Column("Cars", 150.0),
+    Column("Train", 3.0, stretch=True),
+    Column("Schedule", 1.2, stretch=True),
+    Column("Last round", 78.0),
+    Column("Cars", 110.0),
 )
-PICK, TRAIN, SCHEDULE, HEADING, LAST_ROUND, CARRYING = range(len(COLUMNS))
+PICK, TRAIN, SCHEDULE, LAST_ROUND, CARRYING = range(len(COLUMNS))
 LAST_ROUND_TIP = (
     "What its last whole round earned: its cargo's worth where it was unloaded,\n"
     "less its fuel and car trips"
@@ -87,9 +90,10 @@ class Row:
 
 
 def row_pitch() -> float:
-    """How far apart a row of the table and the next are: ROW_HEIGHT and the cell padding above
-    and below it. The clipper skips rows out of sight by it, so the table scrolls to its last."""
-    return ROW_HEIGHT + 2 * imgui.get_style().cell_padding.y
+    """How far apart a row of the table and the next are: TRAIN_ROW_HEIGHT and the cell padding
+    above and below it. The clipper skips rows out of sight by it, so the table scrolls to its
+    last."""
+    return TRAIN_ROW_HEIGHT + 2 * imgui.get_style().cell_padding.y
 
 
 def carried(train: Train) -> tuple[tuple[Good, float], ...]:
@@ -113,12 +117,12 @@ def shown_status(status: str, titles: dict[str, str]) -> str:
 
 
 def heading_of(railway: Railway, train: Train, titles: dict[str, str]) -> str:
-    """Where a running train is heading, the stop it runs to now; what it is doing while it
-    stands or is off the map."""
+    """What a train is doing: where it runs to while it runs, or why it stands, or that it is
+    off the map."""
     if train.path and train.stops and train.away <= 0:
         stop = train.stops[train.heading % len(train.stops)]
         name = railway.name_of(stop.cell)
-        return f"{name} to refuel" if stop.refuel_only else name
+        return f"to {name} to refuel" if stop.refuel_only else f"to {name}"
     return shown_status(train.status, titles)
 
 
@@ -148,7 +152,6 @@ def sort_rows(rows: list[Row], column: int, descending: bool) -> list[Row]:
     keys: dict[int, Callable[[Row], object]] = {
         TRAIN: lambda r: r.title.casefold(),
         SCHEDULE: lambda r: r.schedule.casefold(),
-        HEADING: lambda r: r.heading.casefold(),
         LAST_ROUND: lambda r: -math.inf if r.last_round is None else r.last_round,
         CARRYING: lambda r: sum(load for _, load in r.carrying),
     }
@@ -256,7 +259,7 @@ class TrainTable:
             imgui.table_setup_column(column.title, own, column.width)
         imgui.table_set_column_enabled(PICK, picking)
         imgui.table_set_column_enabled(SCHEDULE, schedules)
-        imgui.table_headers_row()
+        self._draw_headers(picking)
         specs = imgui.table_get_sort_specs()
         if specs is not None and specs.specs_count:
             spec = specs.get_specs(0)
@@ -280,10 +283,30 @@ class TrainTable:
             )
         return clicked, twice
 
+    def _draw_headers(self, picking: bool) -> None:
+        """The columns' heads, a click sorting by one; over the boxes a box picking every train
+        shown, or none once they all are."""
+        imgui.table_next_row(imgui.TableRowFlags_.headers.value)
+        for number, column in enumerate(COLUMNS):
+            if not imgui.table_set_column_index(number):
+                continue
+            if number == PICK and picking:
+                shown = set(self.shown)
+                every = bool(shown) and shown <= self.picked
+                changed, _ = imgui.checkbox("##pick shown", every)
+                if changed:
+                    if every:
+                        self.picked -= shown
+                    else:
+                        self.picked |= shown
+                tip("Pick every train shown, to upgrade or sell them together")
+                continue
+            imgui.table_header(column.title)
+
     def _draw_row(self, row: Row, chosen: bool, picture: EnginePicture, picking: bool) -> bool:
         """One train's row, a click anywhere on it but its box choosing the train; returns
         whether it was clicked."""
-        imgui.table_next_row(0, ROW_HEIGHT)
+        imgui.table_next_row(0, TRAIN_ROW_HEIGHT)
         imgui.table_set_column_index(TRAIN)
         flags = (
             imgui.SelectableFlags_.span_all_columns.value
@@ -291,18 +314,26 @@ class TrainTable:
             | imgui.SelectableFlags_.allow_overlap.value
         )
         left = imgui.get_cursor_screen_pos().x
-        clicked = imgui.selectable(f"##{row.train.name}", chosen, flags, (0, ROW_HEIGHT))[0]
+        room = imgui.get_content_region_avail().x
+        clicked = imgui.selectable(f"##{row.train.name}", chosen, flags, (0, TRAIN_ROW_HEIGHT))[0]
         low = imgui.ImVec2(left, imgui.get_item_rect_min().y)
         draw_list = imgui.get_window_draw_list()
-        icon_top = low.y + (ROW_HEIGHT - ICON_BOX[1]) / 2
+        icon_top = low.y + (TRAIN_ROW_HEIGHT - ICON_BOX[1]) / 2
         draw_engine_icon(draw_list, picture, row.train, imgui.ImVec2(low.x + 2, icon_top))
-        text_top = low.y + (ROW_HEIGHT - imgui.get_text_line_height()) / 2
-        colour = BRASS if chosen else TEXT
-        draw_list.add_text((low.x + ICON_BOX[0] + 10, text_top), color_u32(colour), row.title)
+        line = imgui.get_text_line_height()
+        text_left = low.x + ICON_BOX[0] + 10
+        top = low.y + (TRAIN_ROW_HEIGHT - 2 * line) / 2
+        draw_list.push_clip_rect((text_left, low.y), (left + room, low.y + TRAIN_ROW_HEIGHT), True)
+        draw_list.add_text((text_left, top), color_u32(BRASS if chosen else TEXT), row.title)
+        status = GONE if row.stuck else TEXT_DIM
+        draw_list.add_text((text_left, top + line), color_u32(status), row.heading)
+        draw_list.pop_clip_rect()
+        if imgui.is_item_hovered() and imgui.calc_text_size(row.heading).x > room - ICON_BOX[0]:
+            imgui.set_tooltip(row.heading)
         if picking:
             imgui.table_set_column_index(PICK)
             imgui.set_cursor_pos_y(
-                imgui.get_cursor_pos_y() + (ROW_HEIGHT - imgui.get_frame_height()) / 2
+                imgui.get_cursor_pos_y() + (TRAIN_ROW_HEIGHT - imgui.get_frame_height()) / 2
             )
             name = row.train.name
             ticked, on = imgui.checkbox(f"##pick{name}", name in self.picked)
@@ -313,7 +344,6 @@ class TrainTable:
                     self.picked.discard(name)
             tip("Pick it to upgrade or sell with the other trains picked")
         _cell(SCHEDULE, row.schedule or "-", TEXT_DIM)
-        _cell(HEADING, row.heading, GONE if row.stuck else TEXT_DIM)
         if row.last_round is None:
             _cell(LAST_ROUND, "-", TEXT_DIM)
         else:
@@ -328,6 +358,9 @@ def draw_cargo_counts(cars: list[tuple[Cargo, int]], hint: str) -> Cargo | None:
     """Cargos each as an icon and how many cars of it, in a table cell; `hint` says where the
     cars are counted. Returns the cargo whose icon is hovered, if any."""
     if not cars:
+        imgui.set_cursor_pos_y(
+            imgui.get_cursor_pos_y() + (ROW_HEIGHT - imgui.get_text_line_height()) / 2
+        )
         imgui.text_disabled("no cars")
         return None
     hovered = None
@@ -350,7 +383,7 @@ def draw_cargo_counts(cars: list[tuple[Cargo, int]], hint: str) -> Cargo | None:
 def _cell(column: int, text: str, colour: tuple[float, float, float, float] | None = None) -> None:
     imgui.table_set_column_index(column)
     imgui.set_cursor_pos_y(
-        imgui.get_cursor_pos_y() + (ROW_HEIGHT - imgui.get_text_line_height()) / 2
+        imgui.get_cursor_pos_y() + (TRAIN_ROW_HEIGHT - imgui.get_text_line_height()) / 2
     )
     if colour is None:
         imgui.text(text)
@@ -363,7 +396,7 @@ def _draw_wagons(wagons: tuple[Car, ...]) -> None:
     if not wagons:
         _cell(CARRYING, "no cars", TEXT_DIM)
         return
-    imgui.set_cursor_pos_y(imgui.get_cursor_pos_y() + (ROW_HEIGHT - WAGON[1]) / 2)
+    imgui.set_cursor_pos_y(imgui.get_cursor_pos_y() + (TRAIN_ROW_HEIGHT - WAGON[1]) / 2)
     draw_list = imgui.get_window_draw_list()
     for number, car in enumerate(wagons):
         if number:

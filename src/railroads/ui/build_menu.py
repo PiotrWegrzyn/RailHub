@@ -118,27 +118,10 @@ HINTS = {
         "Right click cancels."
     ),
     Tool.TRACK: (
-        f"Click where track starts, then where it goes; starting or ending on track joins it. "
-        f"{dollars(TRACK_PRICE)} a cell on the flat, {dollars(HILLS_PRICE)} in hills, {times(STREAM_FACTOR)} that "
-        f"across a minor river, {dollars(BRIDGE_PRICE)} a wooden bridge and more for newer ones, "
-        f"{dollars(TUNNEL_PRICE)} a tunnel; "
-        f"double track {TRACK_WIDTH_FACTORS[TrackWidth.DOUBLE]:g} times as much, quadruple "
-        f"{TRACK_WIDTH_FACTORS[TrackWidth.QUADRUPLE]:g} times, and wires "
-        f"{ELECTRIC_TRACK_FACTOR - 1:g} times a single track's price again for each track, a "
-        f"maglev guideway {dollars(MAGLEV_TRACK_PRICE)} a cell more. Laying it along your track "
-        "widens or electrifies that, or makes it a guideway. Buildings in the way move aside, from "
-        f"{dollars(DEMOLITION_PER_POINT[Points.POPULATION])} a house or field, and {share_of(ANGER_SURCHARGE)} that "
-        "again for each point of anger people feel at your company, your own buildings "
-        "excepted. Right click cancels."
+        "Click where the track starts, then where it goes; starting or ending on track joins it. "
+        "Laying it along your track widens or electrifies that. Right click cancels."
     ),
-    Tool.BULLDOZE: (
-        f"Click a cell to clear it: homes from {dollars(DEMOLITION_PER_POINT[Points.POPULATION])}, "
-        f"fields {dollars(DEMOLITION_PER_POINT[Points.FOOD])}, factories and mines from "
-        f"{dollars(DEMOLITION_PER_POINT[Points.INDUSTRY])}, a skyscraper "
-        f"{dollars(SKYSCRAPER_DEMOLITION)}, each not your own {share_of(ANGER_SURCHARGE)} that again for each point "
-        f"of anger people feel at your company, and raising it; track {share_of(TRACK_REMOVAL_SHARE)} "
-        f"of its price, a station {dollars(STATION_REMOVAL)}. One-off buildings stay. Right click cancels."
-    ),
+    Tool.BULLDOZE: ("Click a cell to clear it. One-off buildings stay. Right click cancels."),
     Tool.ADD_PLATFORM: (
         f"Click a free cell up to {PLATFORM_REACH} cells from the station for its new platform; "
         "Q or the mouse wheel turns its track. Clearing the cell costs what moving the buildings "
@@ -154,6 +137,29 @@ HINTS = {
     Tool.MOVE_STATION: (
         f"Click where the station goes: {dollars(STATION_PRICE)} and clearing the cell. Its trains, "
         "name and goods go with it; its level and storage start again. Right click cancels."
+    ),
+}
+# What each tool's prices are, in a tooltip beside its hint.
+PRICES = {
+    Tool.TRACK: (
+        f"{dollars(TRACK_PRICE)} a cell on the flat, {dollars(HILLS_PRICE)} in hills, "
+        f"{times(STREAM_FACTOR)} that across a minor river, {dollars(BRIDGE_PRICE)} a wooden "
+        f"bridge and more for newer ones, {dollars(TUNNEL_PRICE)} a tunnel; double track "
+        f"{TRACK_WIDTH_FACTORS[TrackWidth.DOUBLE]:g} times as much, quadruple "
+        f"{TRACK_WIDTH_FACTORS[TrackWidth.QUADRUPLE]:g} times, and wires "
+        f"{ELECTRIC_TRACK_FACTOR - 1:g} times a single track's price again for each track, a "
+        f"maglev guideway {dollars(MAGLEV_TRACK_PRICE)} a cell more. Buildings in the way move "
+        f"aside, from {dollars(DEMOLITION_PER_POINT[Points.POPULATION])} a house or field, and "
+        f"{share_of(ANGER_SURCHARGE)} that again for each point of anger people feel at your "
+        "company, your own buildings excepted."
+    ),
+    Tool.BULLDOZE: (
+        f"Homes from {dollars(DEMOLITION_PER_POINT[Points.POPULATION])}, fields "
+        f"{dollars(DEMOLITION_PER_POINT[Points.FOOD])}, factories and mines from "
+        f"{dollars(DEMOLITION_PER_POINT[Points.INDUSTRY])}, a skyscraper "
+        f"{dollars(SKYSCRAPER_DEMOLITION)}, each not your own {share_of(ANGER_SURCHARGE)} that "
+        "again for each point of anger people feel at your company, and raising it; track "
+        f"{share_of(TRACK_REMOVAL_SHARE)} of its price, a station {dollars(STATION_REMOVAL)}."
     ),
 }
 TOOL_BUTTONS = (
@@ -399,6 +405,9 @@ class BuildMenu:
             colored(BRASS, self.message)
         if self.tool in HINTS:
             imgui.text_disabled(HINTS[self.tool])
+        if self.tool in PRICES:
+            imgui.text_disabled(f"{fa.ICON_FA_QUESTION_CIRCLE}  Prices")
+            tip(PRICES[self.tool])
         if self.tool == Tool.TRACK and self.preview is not None and self.preview_price is not None:
             moving = moving_note(self.preview_moved, self.preview_angering)
             colored(BRASS, f"This track: {dollars(self.preview_price)}{moving}")

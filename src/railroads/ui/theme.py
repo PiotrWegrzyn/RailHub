@@ -153,11 +153,28 @@ ICON_TEXTURE_SCALE = 8
 GOOD_ITEM_WIDTH = 78.0
 # Room the monthly summary cards take along the right edge of the map; windows open beside it.
 CARDS_WIDTH = 278.0
-# Where windows open: big ones just under the top bar, and a cell's or station's details down the
-# left side of the map.
-WINDOW_TOP = 56.0
+# Where windows open: big ones just under the top bar and the plate hanging from it while the game
+# is paused (top_bar.draw_pause_banner), and a cell's or station's details down the left side of
+# the map.
+WINDOW_TOP = 66.0
 SIDE_WINDOW_TOP = 96.0
 SIDE_WINDOW_POS = (16.0, SIDE_WINDOW_TOP)
+# How far down the screen the plate hanging from the top bar while the game is paused reaches, as
+# the bar last measured it (top_bar.draw_top_bar), and the room between it and big windows.
+_PLATE = {"bottom": 0.0}
+PLATE_GAP = 8.0
+
+
+def window_top() -> float:
+    """How far down the screen big windows open: under the plate hanging from the top bar while
+    the game is paused, so it covers none of their titles, and at least WINDOW_TOP."""
+    return max(WINDOW_TOP, _PLATE["bottom"] + PLATE_GAP)
+
+
+def plate_reaches(bottom: float) -> None:
+    """Notes how far down the screen the plate hanging from the top bar reaches (window_top)."""
+    _PLATE["bottom"] = bottom
+
 
 # Panels laid over the map: no title or border, sized to what they hold, and never taking the
 # keyboard or a saved place.
@@ -324,6 +341,16 @@ def toggle_button(
         imgui.pop_style_color(3)
     if tooltip:
         tip(tooltip)
+    return clicked
+
+
+def main_button(label: str, size: tuple[float, float] = (0, 0)) -> bool:
+    """A window's main button, such as Buy or Load, in brass; returns whether it was clicked."""
+    imgui.push_style_color(imgui.Col_.button, imgui.ImVec4(*BRASS_DARK))
+    imgui.push_style_color(imgui.Col_.button_hovered, imgui.ImVec4(*BRASS))
+    imgui.push_style_color(imgui.Col_.text, imgui.ImVec4(0.12, 0.09, 0.05, 1.0))
+    clicked = imgui.button(label, size)
+    imgui.pop_style_color(3)
     return clicked
 
 
