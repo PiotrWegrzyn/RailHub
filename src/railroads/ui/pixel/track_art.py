@@ -12,11 +12,12 @@ climbs smoothly and keeps its tracks apart however steep the climb, and the lift
 it covers is kept, so the map can hide it behind raised ground in front of it
 (railroads.ui.pixel.world)."""
 
+import bisect
 import itertools
 import math
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from typing import Protocol, Self
+from typing import NamedTuple, Protocol, Self
 
 import numpy as np
 import numpy.typing as npt
@@ -210,6 +211,10 @@ BRIDGE_LOOKS: dict[Bridge, BridgeLook] = {
 # pixel it stands high, and the bridge stands on a stone abutment against its end.
 BRIDGE_RISE = 8.0
 BANK_SLOPE = 0.32
+# How much of the track beside a flyover its deck runs on over at its full height before that
+# climbs down, as a share of the piece: the picture looks down on the deck from above it, so a
+# deck ending close to the track it crosses would seem to stand on that track.
+FLYOVER_HOLD = 0.45
 EMBANKMENT: RGB = (106, 142, 60)
 ABUTMENT: RGB = (152, 142, 126)
 # How tall a parapet or railing stands over a deck, a trestle's bents lean out at their feet as a
@@ -618,6 +623,54 @@ def _eased(share: float) -> float:
     return share * share * (3 - 2 * share)
 
 
+def _plan_lengths(laid: _Laid) -> list[float]:
+    """How far along a laid piece's centre line in the plane each of its points lies."""
+    xs, ys = laid.line
+    return _lengths(list(zip(xs.tolist(), ys.tolist(), strict=True)))
+
+
+def _between[T: (float, Point)](
+    lengths: list[float], start: float, stop: float, *series: list[T]
+) -> list[list[T]]:
+    """Each series of values at the points of a line `lengths` along it cut to the stretch from
+    `start` to `stop` along it, its ends found between the points."""
+
+    def at(values: list[T], along: float) -> T:
+        k = min(len(lengths) - 1, max(1, bisect.bisect_left(lengths, along)))
+        span = (lengths[k] - lengths[k - 1]) or 1.0
+        t = min(1.0, max(0.0, (along - lengths[k - 1]) / span))
+        a, b = values[k - 1], values[k]
+        if isinstance(a, tuple) and isinstance(b, tuple):
+            return (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)
+        return a + (b - a) * t
+
+    inside = [k for k, along in enumerate(lengths) if start < along < stop]
+    return [
+        [at(values, start), *(values[k] for k in inside), at(values, stop)] for values in series
+    ]
+
+
+class _Rise(NamedTuple):
+    """How many art pixels over the ground a piece's track runs at each of its ends (`first`,
+    `second`), whether it ends there on an abutment, and how much of it from each end, as a
+    share of its length, runs on at that end's height before it climbs or falls to the other's,
+    which it does gently."""
+
+    first: float
+    second: float
+    abutted: tuple[bool, bool] = (False, False)
+    held: tuple[float, float] = (0.0, 0.0)
+
+    def at(self, share: float) -> float:
+        """How high the track runs `share` of the way along the piece from its first end."""
+        start, stop = self.held[0], 1.0 - self.held[1]
+        if share <= start:
+            return self.first
+        if share >= stop:
+            return self.second
+        return self.first + (self.second - self.first) * _eased((share - start) / (stop - start))
+
+
 def _turnout(line: Path, start: float, end: float, radius: float) -> Path | None:
     """The way a track runs through a piece branching off other track, the piece's centre line
     lying along `line` in the picture from the end it branches off at: in along the line
@@ -779,7 +832,7 @@ class TrackArt:
         self._profiles: dict[
             Track, tuple[list[float], float, tuple[list[float], list[float]]] | None
         ] = {}
-        self._rises: dict[Track, tuple[float, float, bool, bool]] = {}
+        self._rises: dict[Track, _Rise] = {}
         self._laid_pieces: dict[tuple[Track, Point | None], tuple[int, _Laid]] = {}
         self._placed: dict[tuple[Track, Point | None], FloatArray] = {}
         self._lifts: dict[tuple[Track, Point | None], FloatArray] = {}
@@ -1038,16 +1091,28 @@ class TrackArt:
             if raise_up:
                 ground = grounds.get(id(each))
                 self._measure(measure, each, line, lanes, lifts, cell, s, ground)
+        # Flyovers are drawn after the track they cross, with the track beside them their decks
+        # run on over, each deck in one piece over it all.
         is_flyover = self.constructions.is_flyover
-        under = [item for item in drawn if not is_flyover(item[0].piece)]
-        over = [item for item in drawn if is_flyover(item[0].piece)]
-        self._lay_level(paint, shade, under, grounds, cell, wide, s, smoothing, card)
-        for each, _, lanes, lifts in over:
-            half = _lane_spread(lanes, cell) * cell + BRIDGE_WIDTH / 2 * wide
-            paint.polygon(
-                _cast(lanes, lifts, grounds[id(each)], half), fill=(0, 0, 0, FLYOVER_SHADE)
-            )
-        self._lay_level(paint, shade, over, grounds, cell, wide, s, smoothing, card)
+
+        def raised_over(piece: Track) -> bool:
+            return is_flyover(piece) or any(self._rise_ends(piece).held)
+
+        under = [item for item in drawn if not raised_over(item[0].piece)]
+        over = [item for item in drawn if raised_over(item[0].piece)]
+        decks = {
+            id(each): self._flyover_deck(each, line, lifts, grounds[id(each)], screen, s)
+            for each, line, _, lifts in over
+            if is_flyover(each.piece) and id(each) in grounds
+        }
+        self._lay_level(paint, shade, under, grounds, {}, cell, wide, s, smoothing, card)
+        for each, _, lanes, _ in over:
+            if id(each) in decks:
+                middle, tops, unders, _ = decks[id(each)]
+                half = _lane_spread(lanes, cell) * cell + BRIDGE_WIDTH / 2 * wide
+                cast = _cast([middle], tops, unders, half)
+                paint.polygon(cast, fill=(0, 0, 0, FLYOVER_SHADE))
+        self._lay_level(paint, shade, over, grounds, decks, cell, wide, s, smoothing, card)
         rail = max(1 if card else smoothing, round(LOOK.rail * GAUGE * wide))
         guided = sorted(
             (
@@ -1073,6 +1138,7 @@ class TrackArt:
         shade: Canvas,
         drawn: list[tuple[_Laid, Path, list[Path], list[float]]],
         grounds: dict[int, list[float]],
+        decks: dict[int, _Span],
         cell: float,
         wide: float,
         s: int,
@@ -1083,7 +1149,8 @@ class TrackArt:
         shadows of bridges, bridges and the embankments up to them, banks, beds, sleepers, rails,
         the near railings of bridges, tunnel portals and wires. Track on the ground and its
         flyovers are each drawn so, the flyovers after, over the track they cross. `grounds`
-        holds how far the ground under each bridge and embankment is lifted."""
+        holds how far the ground under each bridge and embankment is lifted, and `decks` the
+        decks of flyovers running on over the track beside them (`_flyover_deck`)."""
         look = LOOK
         ground = [item for item in drawn if item[0].piece.bed != TrackBed.TUNNEL]
         # Only a bridge stands clear of the ground to cast a shadow on it: track on the ground
@@ -1092,33 +1159,47 @@ class TrackArt:
             if each.piece.bed == TrackBed.BRIDGE and not self.constructions.is_flyover(each.piece):
                 half = _lane_spread(lanes, cell) * cell + BRIDGE_WIDTH / 2 * wide
                 shade.polygon(_cast(lanes, lifts, grounds[id(each)], half), fill=255)
+        # What of track on the ground lies on it, rather than on a flyover's deck running on
+        # over it, which carries only its sleepers and rails.
+        beds = {
+            id(each): self._unheld(each, lanes, lifts, grounds.get(id(each), lifts))
+            for each, _, lanes, lifts in ground
+            if each.piece.bed == TrackBed.GROUND
+        }
         parts = _Parts()
         for each, _, lanes, lifts in ground:
             under = grounds.get(id(each))
             if under is None:
                 continue
             if each.piece.bed == TrackBed.BRIDGE:
-                ends = self._rise_ends(each.piece)[2:]
                 flyover = self.constructions.is_flyover(each.piece)
-                deck = _Deck(lanes, lifts, under, cell, wide, s)
+                span = decks.get(id(each))
+                if span is None:
+                    ends = self._rise_ends(each.piece).abutted
+                    deck = _Deck(lanes, lifts, under, cell, wide, s)
+                else:
+                    middle, tops, unders, ends = span
+                    deck = _Deck(lanes, tops, unders, cell, wide, s, middle)
                 _build_bridge(parts, deck, each.piece.bridge, ends, flyover)
-            else:
-                _build_embankment(parts, lanes, lifts, under, cell, wide)
+            elif (bed := beds[id(each)]) is not None:
+                _build_embankment(parts, *bed, cell, wide)
         parts.draw(paint, FAR, TOP)
-        for each, _, lanes, lifts in ground:
-            if each.piece.bed == TrackBed.GROUND and each.piece.rails:
-                for lane in lanes:
-                    bank = _raised_strip(lane, lifts, BANK / 2 * wide)
+        for each, *_ in ground:
+            bed = beds.get(id(each))
+            if bed is not None and each.piece.rails:
+                for lane in bed[0]:
+                    bank = _raised_strip(lane, bed[1], BANK / 2 * wide)
                     paint.polygon(bank, fill=(*look.shoulder, 255))
         for each, line, lanes, lifts in ground:
             if each.platform is not None:
                 self._lay_platform(paint, line, lanes, lifts, each.platform, (cell, wide), s)
         railed = [item for item in ground if item[0].piece.rails]
-        for each, _, lanes, lifts in railed:
-            if each.piece.bed == TrackBed.GROUND:
-                for lane in lanes:
-                    bed = _raised_strip(lane, lifts, TRACK_BED / 2 * wide)
-                    paint.polygon(bed, fill=(*look.ballast, 255))
+        for each, *_ in railed:
+            bed = beds.get(id(each))
+            if bed is not None:
+                for lane in bed[0]:
+                    ballast = _raised_strip(lane, bed[1], TRACK_BED / 2 * wide)
+                    paint.polygon(ballast, fill=(*look.ballast, 255))
         rail = max(1 if card else smoothing, round(look.rail * GAUGE * wide))
         side = max(1, round(RAIL_SIDE * rail))
         shift = (SHADE_WAY[0] * SHADE_SHIFT * wide, SHADE_WAY[1] * SHADE_SHIFT * wide)
@@ -1165,6 +1246,64 @@ class TrackArt:
         for each, line, lanes, lifts in ground:
             if each.piece.electric:
                 self._hang_wires(paint, line, lanes, lifts, cell, s)
+
+    def _flyover_deck(
+        self,
+        laid: _Laid,
+        line: Path,
+        lifts: list[float],
+        ground: list[float],
+        screen: Callable[[_Laid], tuple[Path, list[float]]],
+        s: int,
+    ) -> _Span:
+        """A flyover's deck on the picture, from its centre line, how far each point of it is
+        lifted and the ground under it: running on at each end over the stretch of the track
+        beside it it holds up (FLYOVER_HOLD), where it ends on an abutment, laid out with
+        `screen` as the flyover was."""
+        middle, tops, unders = list(line), list(lifts), list(ground)
+        abutted = list(self._rise_ends(laid.piece).abutted)
+        grid = self.tile_map.grid
+        for end, point in enumerate(laid.piece.ends):
+            _, entry = grid.track_exit(laid.piece.cell, point)
+            for other in self._joined_at(laid.piece, point):
+                at = other.ends.index(entry)
+                held = self._rise_ends(other).held[at]
+                if other.bed == TrackBed.BRIDGE or not held:
+                    continue
+                beside = self._laid(other)
+                flat, low = screen(beside)
+                rises = self._rise_line(beside) or [0.0] * len(low)
+                high = [lift + rise * s for lift, rise in zip(low, rises, strict=True)]
+                lengths = _plan_lengths(beside)
+                reach = held * lengths[-1]
+                start, stop = (0.0, reach) if at == 0 else (lengths[-1] - reach, lengths[-1])
+                path, up, down = _between(lengths, start, stop, flat, high, low)
+                if at == 1:
+                    path, up, down = path[::-1], up[::-1], down[::-1]
+                if end == 0:
+                    middle = path[:0:-1] + middle
+                    tops, unders = up[:0:-1] + tops, down[:0:-1] + unders
+                else:
+                    middle, tops, unders = middle + path[1:], tops + up[1:], unders + down[1:]
+                abutted[end] = True
+                break
+        return middle, tops, unders, (abutted[0], abutted[1])
+
+    def _unheld(
+        self, laid: _Laid, lanes: list[Path], lifts: list[float], ground: list[float]
+    ) -> tuple[list[Path], list[float], list[float]] | None:
+        """The stretch of a piece of track on the ground no flyover's deck runs on over
+        (FLYOVER_HOLD): its lanes, how far each of their points is lifted and the ground under
+        it; None where a deck runs on over all of it."""
+        held = self._rise_ends(laid.piece).held
+        if not any(held):
+            return lanes, lifts, ground
+        lengths = _plan_lengths(laid)
+        start, stop = held[0] * lengths[-1], (1.0 - held[1]) * lengths[-1]
+        if stop <= start:
+            return None
+        cut = _between(lengths, start, stop, lifts, ground, *lanes)
+        return cut[2:], cut[0], cut[1]
 
     @staticmethod
     def _bare(laid: _Laid, lanes: list[Path], lane: Path, cell: float) -> tuple[float, float]:
@@ -1299,62 +1438,65 @@ class TrackArt:
         """How many art pixels over the ground a piece's track runs `share` of the way along it
         from its first end to its second: on a bridge at its deck's height, and climbing to it
         on the track beside it (`_rise_ends`)."""
-        first, second, _, _ = self._rise_ends(piece)
-        return first + (second - first) * _eased(share)
+        return self._rise_ends(piece).at(share)
 
     def rise_at_edge(self, cell: Cell, at: Point) -> float:
         """How many art pixels over the ground track runs where it leaves a cell through the
         point `at` on its edge, in the plane."""
         cx, cy = (float(v) for v in self.tile_map.grid.center(*cell))
         for piece in self._track_at(cell):
-            first, second, _, _ = self._rise_ends(piece)
-            for point, rise in zip(piece.ends, (first, second), strict=True):
+            ends = self._rise_ends(piece)
+            for point, rise in zip(piece.ends, (ends.first, ends.second), strict=True):
                 step = self._steps[point] / 2
                 if math.dist((cx + float(step[0]), cy + float(step[1])), at) < 1e-3:
                     return rise
         return 0.0
 
-    def _rise_ends(self, piece: Track) -> tuple[float, float, bool, bool]:
-        """How many art pixels over the ground a piece's track runs at each of its ends, and
-        whether it ends there on an abutment: a bridge at its deck's height, BRIDGE_RISE, but
-        where it runs into a station, a tunnel or no track at all, which it comes down to, and on
-        an abutment wherever no bridge carries on; track on the ground at the deck's height where
-        it runs onto a bridge, so it climbs to it across its cell on an embankment; anything else
-        on the ground. Kept until track or stations change."""
+    def _rise_ends(self, piece: Track) -> _Rise:
+        """How high a piece's track runs at each of its ends and between them: a bridge at its
+        deck's height, BRIDGE_RISE, but where it runs into a station, a tunnel or no track at
+        all, which it comes down to, and on an abutment wherever no bridge carries on; track on
+        the ground at the deck's height where it runs onto a bridge, so it climbs to it across its
+        cell on an embankment, the deck of a flyover running on over FLYOVER_HOLD of it first;
+        anything else on the ground. Kept until track or stations change."""
         self._keep_current()
         kept = self._rises.get(piece)
         if kept is None:
-            kept = (0.0, 0.0, False, False)
+            kept = _Rise(0.0, 0.0)
             if piece.bed != TrackBed.TUNNEL and self.constructions.station_at(piece.cell) is None:
-                (first, on_first), (second, on_second) = (
+                (first, on_first, held_first), (second, on_second, held_second) = (
                     self._rise_end(piece, point) for point in piece.ends
                 )
-                kept = (first, second, on_first, on_second)
+                kept = _Rise(first, second, (on_first, on_second), (held_first, held_second))
             self._rises[piece] = kept
         return kept
 
-    def _rise_end(self, piece: Track, point: int) -> tuple[float, bool]:
+    def _rise_end(self, piece: Track, point: int) -> tuple[float, bool, float]:
+        bridged = [other for other in self._joined_at(piece, point) if other.bed == TrackBed.BRIDGE]
+        if piece.bed != TrackBed.BRIDGE:
+            flyover = any(self.constructions.is_flyover(other) for other in bridged)
+            return (BRIDGE_RISE if bridged else 0.0), False, (FLYOVER_HOLD if flyover else 0.0)
+        joined = self._joined_at(piece, point)
+        up = bool(joined) and all(other.bed != TrackBed.TUNNEL for other in joined)
+        return (BRIDGE_RISE if up else 0.0), not bridged, 0.0
+
+    def _joined_at(self, piece: Track, point: int) -> list[Track]:
+        """The track running on from a piece's end at `point` in the cell beyond, but for a
+        station's."""
         grid = self.tile_map.grid
         beyond, entry = grid.track_exit(piece.cell, point)
-        joined = []
-        if grid.contains(*beyond) and self.constructions.station_at(beyond) is None:
-            joined = [other for other in self._track_at(beyond) if entry in other.ends]
-        bridged = any(other.bed == TrackBed.BRIDGE for other in joined)
-        if piece.bed != TrackBed.BRIDGE:
-            return (BRIDGE_RISE if bridged else 0.0), False
-        up = bool(joined) and all(other.bed != TrackBed.TUNNEL for other in joined)
-        return (BRIDGE_RISE if up else 0.0), not bridged
+        if not grid.contains(*beyond) or self.constructions.station_at(beyond) is not None:
+            return []
+        return [other for other in self._track_at(beyond) if entry in other.ends]
 
     def _rise_line(self, laid: _Laid) -> list[float] | None:
         """How many art pixels over the ground each point of a piece's centre line runs
         (`rise_at`); None for a piece on the ground all along."""
-        first, second, _, _ = self._rise_ends(laid.piece)
-        if not first and not second:
+        rise = self._rise_ends(laid.piece)
+        if not rise.first and not rise.second:
             return None
-        xs, ys = laid.line
-        lengths = np.concatenate([[0.0], np.cumsum(np.hypot(np.diff(xs), np.diff(ys)))])
-        shares = lengths / (lengths[-1] or 1.0)
-        return [first + (second - first) * _eased(float(share)) for share in shares]
+        lengths = _plan_lengths(laid)
+        return [rise.at(along / (lengths[-1] or 1.0)) for along in lengths]
 
     def riding_side(self, piece: Track, share: float, forward: bool, lane: int = 0) -> float:
         """How far a train `share` of the way along the piece, from its first end to its
@@ -1835,6 +1977,9 @@ type Shape = tuple[int, float, int, Sequence[Point], Fill, float, int | None]
 # A row of an upright face along a deck: how far along it, and how far its top and its bottom
 # are lifted.
 type Row = tuple[float, float, float]
+# A flyover's deck running on over the track beside it: its middle, how far each point of it is
+# lifted and the ground under it, and whether it ends on an abutment at each end.
+type _Span = tuple[Path, list[float], list[float], tuple[bool, bool]]
 
 
 class _Parts:
@@ -1906,9 +2051,9 @@ def _plain(colour: RGB, shade: float = 1.0) -> Fill:
 
 
 class _Deck:
-    """A bridge laid out on the picture: the middle of its deck, how far its top is lifted and
-    the ground under it at each point, how far its sides lie from its middle, `cell` pixels to a
-    cell and `s` to an art pixel."""
+    """A bridge laid out on the picture: the middle of its deck, the middle of its lanes or
+    `middle`, how far its top is lifted and the ground under it at each point, how far its sides
+    lie from its middle, `cell` pixels to a cell and `s` to an art pixel."""
 
     def __init__(
         self,
@@ -1918,8 +2063,11 @@ class _Deck:
         cell: float,
         wide: float,
         s: int,
+        middle: Path | None = None,
     ) -> None:
-        self.middle = lanes[0] if len(lanes) == 1 else _middle(lanes)
+        if middle is None:
+            middle = lanes[0] if len(lanes) == 1 else _middle(lanes)
+        self.middle = middle
         self.lifts = lifts
         self.ground = ground
         self.half = _lane_spread(lanes, cell) * cell + BRIDGE_WIDTH / 2 * wide
