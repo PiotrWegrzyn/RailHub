@@ -44,8 +44,18 @@ from railroads.ui.iso_camera import PIXEL_CELL_WIDTH
 from railroads.ui.pixel.art.facilities import SHED_HEADINGS, shed_sprite
 from railroads.ui.pixel.art.fences import FENCE_INSET, edge_ends, fence_name
 from railroads.ui.pixel.art.fillers import FILLER_ANCHORS, filler_kerbs
+from railroads.ui.pixel.art.parked_cars import CAR_COLOURS, car_heading, car_name
 from railroads.ui.pixel.art.ports import PORT_HEADINGS, port_sprite
+from railroads.ui.pixel.art.street_life import (
+    CAB_HORSES,
+    CAB_SIDES,
+    WALKER_LOOKS,
+    WALKERS,
+    cab_name,
+    walker_name,
+)
 from railroads.ui.pixel.ground_palette import (
+    ASPHALT_HALF,
     CAMP_TREE_GAP,
     CAMP_TREE_RING,
     CAMP_TREES,
@@ -54,14 +64,21 @@ from railroads.ui.pixel.ground_palette import (
     FIELD_KINDS,
     GROWN_FROM_LAND,
     IN_THE_WOODS,
+    KERB_WIDE,
     MILL_CLEARING,
+    PAVEMENT,
+    ROAD_METRES,
     YARD_LEAST,
     YARD_SHARE,
 )
+from railroads.ui.pixel.noise import table_hash
 from railroads.ui.pixel.projection import PixelProjection, hash01
 from railroads.ui.pixel.relief import Elevation
+from railroads.ui.pixel.road_surfaces import ASPHALT as PAVED
+from railroads.ui.pixel.road_surfaces import STREET
 from railroads.ui.pixel.sheet import SpriteSheet
 from railroads.ui.pixel.town_fillers import cell_sixths
+from railroads.ui.pixel.town_roads import corner_key
 from railroads.ui.pixel.track_art import (
     BANK,
     BRIDGE_WIDTH,
@@ -362,9 +379,12 @@ class Scenery:
         sheet: SpriteSheet,
         station_levels: Mapping[Cell, int] | None = None,
         elevation: Elevation | None = None,
+        roads: FloatArray | None = None,
     ) -> Self:
         return finish(
-            cls.of_steps(tile_map, constructions, projection, sheet, station_levels, elevation)
+            cls.of_steps(
+                tile_map, constructions, projection, sheet, station_levels, elevation, roads
+            )
         )
 
     @classmethod
@@ -376,9 +396,12 @@ class Scenery:
         sheet: SpriteSheet,
         station_levels: Mapping[Cell, int] | None = None,
         elevation: Elevation | None = None,
+        roads: FloatArray | None = None,
     ) -> Steps[Self]:
         """`of` a part at a time: the buildings by track are placed a few cells at a time the
-        first time, as a game loads, which takes long for a big railway."""
+        first time, as a game loads, which takes long for a big railway. With the table of the
+        town roads (railroads.ui.pixel.ground.Ground.road_table), cars stand parked along the
+        kerbs of their asphalt."""
         grid = tile_map.grid
         biomes = biome_grid(tile_map)
         built = np.zeros(grid.shape, dtype=bool)
@@ -508,6 +531,7 @@ class Scenery:
             lambda: _fences(constructions, projection, sheet),
             lambda: _camp_trees(grid, projection, sheet, biomes, *camps),
             lambda: _fillers(constructions, projection, sheet),
+            lambda: _kerbside(roads, tile_map, projection, sheet),
         ):
             yield
             extra_x, extra_y, extra, extra_depth = extras()
@@ -614,6 +638,122 @@ def _fences(
     depth = projection.to_pixels(centre[:, 0], centre[:, 1])[1]
     sprites = np.array([sheet.index(name) for name in names], dtype=np.int64)
     return np.rint(px).astype(np.int64), np.rint(py).astype(np.int64), sprites, depth
+
+
+# Cars park along the kerbs of asphalt, a car's room CAR_ROOM metres long, CAR_SHARE of them
+# taken on either side of the road, each CAR_FROM_KERB metres out from its kerb to its middle,
+# and none within CAR_CLEAR metres of where roads meet; cabs wait at the kerbs of the streets that
+# run aslant (CAB_SIDES) the same way, in rooms CAB_ROOM long, CAB_SHARE of them taken, CAB_FARES
+# of them carrying a couple. A gas lamp stands on the pavement of every street halfway along it,
+# LAMP_IN metres in from the kerb, and people walk on WALKER_SHARE of them, a quarter of the way
+# from either end, in the middle of the pavement.
+CAR_ROOM = 6.2
+CAR_SHARE = 0.3
+CAR_FROM_KERB = 1.25
+CAR_CLEAR = 8.0
+CAB_ROOM = 12.0
+CAB_SHARE = 0.12
+CAB_FROM_KERB = 1.9
+CAB_FARES = 0.5
+LAMP_IN = 0.6
+WALKER_SHARE = 0.45
+# Each stands on a whole art pixel, over three metres across, so it moves up to SNAP metres along
+# its road, in steps of SNAP_STEP, to where that pixel falls nearest its place across the road,
+# and is left out where none falls within SNAP_MISS metres of it: a cab stays off the pavement
+# and a lamp on it.
+SNAP = 2.5
+SNAP_STEP = 0.25
+SNAP_MISS = 0.8
+
+
+def _kerbside(
+    roads: FloatArray | None, tile_map: TileMap, projection: PixelProjection, sheet: SpriteSheet
+) -> tuple[IntArray, IntArray, IntArray, FloatArray]:
+    """The cars parked along the kerbs of asphalt and the cabs waiting at those of streets in
+    the road table `roads` (railroads.ui.pixel.ground.Ground.road_table), and the lamps and the
+    people out walking on the pavements of streets, on land. Each is there or not, and looks as
+    it does, by a random number of the road's ends, which keeps it where it stands while the town
+    round it changes; cars and cabs face the way the traffic on their side goes. Where each
+    stands in art pixels, its sprite, and how far down the picture it stands, which orders it
+    between the cells either side of its road."""
+    places: list[tuple[float, float, float, float, float, float, float]] = []
+    names: list[str] = []
+    kerb_at = ASPHALT_HALF * ROAD_METRES - KERB_WIDE
+    lamp_out = (ASPHALT_HALF * ROAD_METRES + LAMP_IN) / ROAD_METRES
+    walk_out = ASPHALT_HALF + PAVEMENT / 2
+    colours = list(CAR_COLOURS)
+    horses = list(CAB_HORSES)
+    for x0, y0, x1, y1, kind, *_ in [] if roads is None else roads.tolist():
+        if kind not in (PAVED, STREET):
+            continue
+        length = math.hypot(x1 - x0, y1 - y0)
+        ux, uy = (x1 - x0) / length, (y1 - y0) / length
+        stands: list[tuple[float, float, str]] = []
+        side = round(math.degrees(math.atan2(-ux, uy)) / 60) % 3
+        ahead = car_heading(side, 0)
+        (a0, a1), (b0, b1) = corner_key(x0, y0), corner_key(x1, y1)
+        seed = a0 * 31 + a1 * 17 + b0 * 13 + b1 * 7
+        metres = length * ROAD_METRES
+        if kind == PAVED:
+            room_size, share, out = CAR_ROOM, CAR_SHARE, kerb_at - CAR_FROM_KERB
+        else:
+            room_size, share, out = CAB_ROOM, CAB_SHARE, kerb_at - CAB_FROM_KERB
+            if side not in CAB_SIDES:
+                share = 0.0
+        for room in range(int(metres // room_size)):
+            along = (room + 0.5) * room_size
+            if along < CAR_CLEAR or along > metres - CAR_CLEAR:
+                continue
+            for kerb in (1, -1):
+                spot = room * 2 + (kerb > 0)
+                if float(table_hash(seed, spot, 211)) >= share:
+                    continue
+                pick = float(table_hash(seed, spot, 212))
+                way = 1 if (ux * ahead[0] + uy * ahead[1]) * kerb > 0 else -1
+                facing = 0 if way > 0 else 1
+                if kind == PAVED:
+                    name = car_name(colours[int(pick * len(colours))], side, facing)
+                else:
+                    fare = int(float(table_hash(seed, spot, 213)) < CAB_FARES)
+                    name = cab_name(horses[int(pick * len(horses))], fare, side, facing)
+                stands.append((along, out / ROAD_METRES * kerb, name))
+        if kind == STREET:
+            kerb = 1 if float(table_hash(seed, 0, 214)) < 0.5 else -1
+            stands.append((metres / 2, lamp_out * kerb, "street_lamp"))
+            if float(table_hash(seed, 0, 215)) < WALKER_SHARE:
+                along = metres * (0.25 if float(table_hash(seed, 0, 216)) < 0.5 else 0.75)
+                kerb = 1 if float(table_hash(seed, 0, 217)) < 0.5 else -1
+                who = WALKERS[int(float(table_hash(seed, 0, 218)) * len(WALKERS))]
+                look = WALKER_LOOKS[int(float(table_hash(seed, 0, 219)) * len(WALKER_LOOKS))]
+                stands.append((along, walk_out * kerb, walker_name(who, look)))
+        for along, aside, name in stands:
+            places.append((x0, y0, ux, uy, along / ROAD_METRES, aside, length))
+            names.append(name)
+    px, py, miss = _snapped(np.array(places, dtype=np.float64).reshape(-1, 7), projection)
+    x, y = projection.to_plane(px, py)
+    rows, cols = tile_map.grid.cell_on_map(x, y)
+    kept = (tile_map.terrain[rows, cols] == Terrain.LAND) & (miss * ROAD_METRES <= SNAP_MISS)
+    sprites = np.array([sheet.index(name) for name in names], dtype=np.int64)[kept]
+    return px[kept].astype(np.int64), py[kept].astype(np.int64), sprites, py[kept]
+
+
+def _snapped(
+    places: FloatArray, projection: PixelProjection
+) -> tuple[FloatArray, FloatArray, FloatArray]:
+    """The whole art pixels things stand on, each place a row of where its road starts, the way
+    it runs, how far along it and how far to its left the thing stands, and how long the road is,
+    in cells: the pixel, up to SNAP metres along the road from the place, nearest it across the
+    road, and how far across the road from the place it lies, in cells."""
+    x0, y0, ux, uy, along, aside, length = (places[:, n : n + 1] for n in range(7))
+    shifts = np.arange(-SNAP, SNAP + SNAP_STEP / 2, SNAP_STEP) / ROAD_METRES
+    t = np.clip(along + shifts, 0.0, length)
+    px, py = projection.to_pixels(x0 + ux * t - uy * aside, y0 + uy * t + ux * aside)
+    px, py = np.rint(px), np.rint(py)
+    x, y = projection.to_plane(px, py)
+    off = (y - y0) * ux - (x - x0) * uy - aside
+    best = np.argmin(np.abs(off) + np.abs(t - along) * 1e-3, axis=1)
+    rows = np.arange(len(places))
+    return px[rows, best], py[rows, best], np.abs(off[rows, best])
 
 
 # How much earlier than the rest of its cell the ground of its sixths is drawn, in art pixels

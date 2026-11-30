@@ -13,8 +13,9 @@ from railroads.ui.biomes import Biome
 from railroads.ui.building_spots import farmstead_offset, farmstead_turn, field_middle
 from railroads.ui.iso_camera import TILT
 from railroads.ui.pixel import ground as cpu
+from railroads.ui.pixel import ground_palette as palette
 from railroads.ui.pixel import ground_texture as texture
-from railroads.ui.pixel import relief, streams
+from railroads.ui.pixel import relief, road_paint, road_surfaces, streams
 from railroads.ui.pixel.noise import TABLE_SIZE
 from railroads.ui.pixel.relief import LIGHT
 from railroads.ui.pixel.sheet import FINE
@@ -1155,7 +1156,116 @@ vec3 sow(vec2 p, ivec2 pixel, vec4 at, int crop) {
 }
 """
 
+
+# The dirt tracks, the kerbs and pavements of streets and the asphalt of towns as
+# railroads.ui.pixel.road_paint works them out: how far a plane point lies from a road in `roads`
+# (a row of where each starts and ends, and a row of its surface and whether roads meet it at
+# either end), and the colour and cover of the track, kerb, pavement or asphalt there, `pixels`
+# pixels to an art pixel; in metres on the plane, `m`.
+ROADS = """vec4 road_from(vec2 p, int i) {
+    vec4 road = texelFetch(roads, ivec2(i, 0), 0);
+    vec2 a = road.xy, d = road.zw - road.xy;
+    float length_ = length(d);
+    float t = clamp(dot(p - a, d) / dot(d, d), 0.0, 1.0);
+    vec2 off = p - a;
+    return vec4(length(off - t * d), (off.x * d.y - off.y * d.x) / length_, t * length_, length_);
+}
+
+float ink(float offset, float half_, float foot) {
+    float wide = max(half_, @LINE_LEAST@ * foot);
+    return clamp((wide - abs(offset)) / foot + 0.5, 0.0, 1.0);
+}
+
+float road_hash(vec2 m, float size, int seed) {
+    return table_hash(int(floor(m.x / size)), int(floor(m.y / size)), seed);
+}
+
+vec4 track_at(vec2 p, vec2 m, float distance, float across) {
+    float wide = abs(across * @ROAD_METRES@);
+    float tone = 1.0 + (@N_TRACK_TONE@ - 0.5) * 0.3 + (road_hash(m, 0.3, 141) - 0.5) * 0.12;
+    vec3 colour = @TRACK_EARTH@ * tone;
+    colour = mix(colour, @TRACK_DRY@, clamp((@N_TRACK_DRY@ - 0.5) * 2.2, 0.0, 0.7));
+    float from_rut = abs(wide - @RUT_FROM_MIDDLE@);
+    float rut = from_rut / @RUT_WIDE@;
+    colour = mix(colour, @TRACK_RUT@, 0.75 * exp(-rut * rut));
+    float wet = @N_TRACK_WET@ * (@N_TRACK_POOLS@ > 0.55 ? 1.0 : 0.0);
+    bool puddle = wet > 0.74 && from_rut < 0.5 + (wet - 0.74) * 5.0;
+    if (wet > 0.69 && !puddle && from_rut < 0.75) colour *= 0.72;
+    if (puddle) colour = @TRACK_PUDDLE@;
+    float waver = (@N_WAVER@ - 0.5) * @ROAD_WAVER@ * 1.6;
+    float fray = (@N_TRACK_FRAY@ - 0.5) * @TRACK_FRAY@
+        + (road_hash(m, 0.5, 146) - 0.5) * @TRACK_FRAY@ / 2.0;
+    float cover = clamp((@TRACK_HALF@ + waver + fray - distance) / (@ROAD_SOFT@ * 1.5), 0.0, 1.0);
+    float middle = 1.0 - smoothstep(@GRASS_MIDDLE_0@, @GRASS_MIDDLE_1@, wide);
+    cover *= 1.0 - 0.85 * middle * clamp(@N_TRACK_GRASS@ * 1.4 - 0.1, 0.0, 1.0);
+    if (@N_TRACK_TUFTS@ > 0.6 && distance > @TRACK_HALF@ - 0.008) cover *= 0.25;
+    return vec4(colour, cover);
+}
+
+vec3 kerbed(vec3 colour, float out_, float u, float v, vec2 feet) {
+    float kerb = @KERB@;
+    colour = mix(colour, @KERB_STONE@, ink(out_ - (kerb + @KERB_WIDE@ / 2.0), @KERB_WIDE@ / 2.0, feet.x));
+    colour = mix(colour, @GUTTER@, ink(out_ - (kerb + @KERB_WIDE@ * 0.2), @KERB_WIDE@ * 0.2, feet.x));
+    float paved = clamp((out_ - (kerb + @KERB_WIDE@)) / feet.x + 0.5, 0.0, 1.0);
+    vec2 flag = vec2(u / @FLAG_0@, v / @FLAG_1@);
+    vec3 flags = @PAVING@ * (0.9 + 0.16 * table_hash(int(floor(flag.x)), int(floor(flag.y)), 153));
+    float joint = max(
+        ink((flag.x - floor(flag.x + 0.5)) * @FLAG_0@, 0.04, feet.y),
+        ink((flag.y - floor(flag.y + 0.5)) * @FLAG_1@, 0.04, feet.x)
+    );
+    flags = mix(flags, @PAVING_JOINT@, joint * 0.8);
+    return mix(colour, flags, paved);
+}
+
+float paved_cover(float distance) {
+    float waver = (@N_WAVER@ - 0.5) * @ROAD_WAVER@ * 0.3;
+    return clamp((@PAVED_OUTER@ + waver - distance) / (@ROAD_SOFT@ * 0.6), 0.0, 1.0);
+}
+
+vec4 asphalt_at(vec2 p, vec2 m, vec4 near, vec2 feet, bool dashed) {
+    float u = near.z * @ROAD_METRES@, v = near.y * @ROAD_METRES@;
+    float out_ = near.x * @ROAD_METRES@;
+    float tone = 1.0 + (road_hash(m, 0.25, 150) - 0.5) * 0.14 + (@N_ASPHALT@ - 0.5) * 0.16;
+    if (table_hash(int(floor(u / @PATCH_0@)), int(floor(v / @PATCH_1@)), 152) > 0.86) tone *= 0.86;
+    vec3 colour = @ASPHALT@ * tone;
+    float lines = ink(out_ - (@KERB@ - @EDGE_LINE@), @LINE_HALF@, feet.x);
+    if (dashed) lines = max(lines, ink(abs(v), @LINE_HALF@, feet.x));
+    colour = kerbed(mix(colour, @ROAD_PAINT@, lines), out_, u, v, feet);
+    return vec4(colour, paved_cover(near.x));
+}
+
+vec4 street_at(vec4 near, vec2 feet) {
+    float out_ = near.x * @ROAD_METRES@;
+    vec3 colour = kerbed(@STREET_SETTS@, out_, near.z * @ROAD_METRES@, near.y * @ROAD_METRES@, feet);
+    float from_kerb = clamp((out_ - @KERB@) / feet.x + 0.5, 0.0, 1.0);
+    return vec4(colour, paved_cover(near.x) * from_kerb);
+}
+
+// The colour (0 to 255) of the track, a street's kerb and pavement or the asphalt at plane
+// point `p`, `near` it as road_from finds it, and how fully it covers what lies under it.
+vec4 fine_road(vec2 p, vec4 near, int i, float pixels) {
+    vec2 m = p * @ROAD_METRES@;
+    vec4 about = texelFetch(roads, ivec2(i, 1), 0);
+    if (int(about.x) == @DIRT@) return track_at(p, m, near.x, near.y);
+    vec4 road = texelFetch(roads, ivec2(i, 0), 0);
+    vec2 u = normalize(road.zw - road.xy);
+    vec2 n = vec2(-u.y, u.x);
+    vec2 feet = vec2(
+        abs(dot(n, to_plane[0])) + abs(dot(n, to_plane[1])),
+        abs(dot(u, to_plane[0])) + abs(dot(u, to_plane[1]))
+    ) / pixels * @ROAD_METRES@;
+    if (int(about.x) == @STREET@) return street_at(near, feet);
+    float metres = near.z * @ROAD_METRES@;
+    float clear = @ASPHALT_HALF@ * @ROAD_METRES@ + 1.0;
+    bool dashed = mod(metres, @DASH_EVERY@) < @DASH@
+        && (about.y < 0.5 || metres > clear)
+        && (about.z < 0.5 || metres < near.w * @ROAD_METRES@ - clear);
+    return asphalt_at(p, m, near, feet, dashed);
+}
+"""
+
 FIELDS = """@STREAM@
+@ROADS@
 @GROVES@
 const vec3 YARD_COLOURS[@YARD_COUNT@] = vec3[@YARD_COUNT@](@YARD_COLOURS@);
 
@@ -1234,26 +1344,55 @@ vec3 road_colour(ivec2 pixel) {
     return colour * (0.95 + 0.08 * table_hash(pixel.x, pixel.y, 94));
 }
 
-// Lays the cobbled roads near the chunk at picture point `q`, off the minor rivers, on land
-// (Ground._lay_roads, road_cover).
+// Lays the cobbled roads near the chunk at picture point `q`, off the minor rivers, on land, where
+// the nearest road is surfaced with setts or is a street (Ground._lay_roads, road_cover).
 void lay_roads(vec2 q, ivec2 texel, inout vec4 layer) {
     if (road_count == 0) return;
     vec2 p = to_plane * (q + projection_origin);
     float distance = 1e9;
+    int nearest = 0;
     for (int i = 0; i < road_count; i++) {
-        vec4 road = texelFetch(roads, ivec2(i, 0), 0);
-        vec2 a = road.xy, d = road.zw - road.xy;
-        float t = clamp(dot(p - a, d) / dot(d, d), 0.0, 1.0);
-        distance = min(distance, length(p - a - t * d));
+        float d = road_from(p, i).x;
+        if (d < distance) {
+            distance = d;
+            nearest = i;
+        }
     }
-    float waver = (@N_WAVER@ - 0.5) * @ROAD_WAVER@;
+    int kind = int(texelFetch(roads, ivec2(nearest, 1), 0).x);
+    if (kind != @SETTS@ && kind != @STREET@) return;
+    float waver = kind == @STREET@ ? @ROAD_SOFT@ : (@N_WAVER@ - 0.5) * @ROAD_WAVER@;
     float cover = clamp((@ROAD_HALF@ + waver - distance) / @ROAD_SOFT@, 0.0, 1.0);
-    bool kerb = distance > @ROAD_HALF@ + waver - @ROAD_KERB@;
+    bool kerb = kind == @SETTS@ && distance > @ROAD_HALF@ + waver - @ROAD_KERB@;
     if (cover <= 0.0 || on_stream(p)) return;
     ivec2 cell = clamp(cell_at(p), ivec2(0), cells_size - 1);
     if (texelFetch(woodland, cell, 0).g < 0.5) return;
     vec3 colour = kerb ? @ROAD_KERB_COLOUR@ : road_colour(chunk_origin * k + texel);
+    if (kind == @STREET@) colour *= @STREET_SETTS@ / @ROAD_SETTS@;
     lay(layer, colour / 255.0, cover);
+}
+
+// The road whose track, kerb and pavement or asphalt DRESS lays at picture point `q`
+// (Ground.fine_roads), if the nearest road to it is one and reaches it, off the minor rivers, on
+// land; or -1.
+int fine_road_here(vec2 q) {
+    if (road_count == 0) return -1;
+    vec2 p = to_plane * (q + projection_origin);
+    float distance = 1e9;
+    int nearest = 0;
+    for (int i = 0; i < road_count; i++) {
+        float d = road_from(p, i).x;
+        if (d < distance) {
+            distance = d;
+            nearest = i;
+        }
+    }
+    int kind = int(texelFetch(roads, ivec2(nearest, 1), 0).x);
+    if (kind == @SETTS@) return -1;
+    float outer = kind == @DIRT@ ? @DIRT_OUTER@ : @PAVED_OUTER@;
+    if (distance > outer + @FINE_MARGIN@ || on_stream(p)) return -1;
+    ivec2 cell = clamp(cell_at(p), ivec2(0), cells_size - 1);
+    if (texelFetch(woodland, cell, 0).g < 0.5) return -1;
+    return nearest;
 }
 
 // Lays the ground round each building near the chunk over `texel` (Ground._yard), worked out
@@ -1598,6 +1737,8 @@ void main() {
     float lit = lit_by(sun(art).x, raised.y, raised.z);
     if (mode == 1) {
         colour = grove_at(q, texel, lit);
+        int road = fine_road_here(q);
+        if (road >= 0) colour = vec4(1.0, 1.0, 1.0, float(@ROAD_FROM@ + road) + 0.5);
         return;
     }
     vec4 layer = vec4(0.0, 0.0, 0.0, here.g);
@@ -1629,11 +1770,14 @@ uniform highp sampler2D groves;
 uniform highp sampler2D plots;
 uniform mat2 to_plane;
 uniform vec2 projection_origin;
+uniform highp sampler2D roads;
+uniform int road_count;
 @TEXTURE@
 @NOISE@
 @RASTER@
 @GROVES@
 @SOWING@
+@ROADS@
 float lift_at(ivec2 art) {
     float rise = texelFetch(relief, art - relief_origin, 0).x;
     return clamp(rise / metres_per_pixel * @EXAGGERATION@ * @TILT@, 0.0, @MOST_LIFT@);
@@ -1652,6 +1796,34 @@ vec4 surface_at(vec2 at) {
     return mix(a, b, t.y);
 }
 
+// Lays the track or asphalt (ROADS) at art point `at` from the chunk's corner, `g` in the
+// groves' pixels, under `shown`, and a street's kerb and pavement over its setts there, worked
+// out at this pixel: of the nearest of the roads the woods' pass found nearest the four of those
+// pixels round it (CANOPY, `fine_road_here`).
+vec4 under_road(vec2 at, vec2 g, vec4 shown) {
+    ivec2 last = textureSize(groves, 0) - 1;
+    ivec2 c0 = ivec2(floor(clamp(g - 0.5, vec2(0.0), vec2(last))));
+    vec2 p = to_plane * (at + vec2(chunk_origin) + projection_origin);
+    vec4 best = vec4(1e9);
+    int nearest = -1;
+    for (int n = 0; n < 4; n++) {
+        int id = int(floor(texelFetch(groves, min(c0 + ivec2(n % 2, n / 2), last), 0).a));
+        if (id < @ROAD_FROM@) continue;
+        vec4 near = road_from(p, id - @ROAD_FROM@);
+        if (near.x < best.x) {
+            best = near;
+            nearest = id - @ROAD_FROM@;
+        }
+    }
+    if (nearest < 0) return shown;
+    vec4 laid = fine_road(p, best, nearest, float(k * times));
+    vec4 premultiplied = vec4(laid.rgb / 255.0 * laid.a, laid.a);
+    if (int(texelFetch(roads, ivec2(nearest, 1), 0).x) == @STREET@) {
+        return premultiplied + shown * (1.0 - laid.a);
+    }
+    return shown + premultiplied * (1.0 - shown.a);
+}
+
 // Lays the field (SOWING) or grove (GROVES) at art point `at` from the chunk's corner under
 // `shown`, worked out at this pixel, lit and covering the ground as the woods' pass found
 // (CANOPY, `grove_at`): a field's grain at the screen's own pixels, so its rows stay sharp.
@@ -1660,6 +1832,7 @@ vec4 under_grove(vec2 at, vec4 shown) {
     vec2 g = at * float(drawn);
     vec4 here = texelFetch(groves, clamp(ivec2(floor(g)), ivec2(0), last), 0);
     int id = int(floor(here.a));
+    if (id >= @ROAD_FROM@) return under_road(at, g, shown);
     if (id < 1) return shown;
     vec2 c = clamp(g - 0.5, vec2(0.0), vec2(last));
     ivec2 c0 = ivec2(floor(c));
@@ -2053,6 +2226,7 @@ def _fields_names() -> dict[str, str]:
         "GROVE_FLOOR": glsl_number(cpu.GROVE_FLOOR),
         "GROVE_SHADOW": glsl_number(cpu.GROVE_SHADOW),
         "ROAD_SETTS": _vec3(cpu.ROAD_SETTS),
+        "STREET_SETTS": _vec3(palette.STREET_SETTS),
         "ROAD_KERB_COLOUR": _vec3(cpu.ROAD_KERB_COLOUR),
         "ROAD_JOINT": glsl_number(cpu.ROAD_JOINT),
         "ROAD_HALF": glsl_number(cpu.ROAD_HALF),
@@ -2060,6 +2234,61 @@ def _fields_names() -> dict[str, str]:
         "ROAD_SOFT": glsl_number(cpu.ROAD_SOFT),
         "ROAD_WAVER": glsl_number(cpu.ROAD_WAVER),
         "N_WAVER": _noise(cpu.ROAD_WAVER_SIZE, 95),
+    } | _road_names()
+
+
+# Where the woods' pass marks the track or asphalt DRESS lays (fine_road_here): the road's place
+# among those near the chunk, from this on, past the place of any field or grove.
+ROAD_FROM = 1 << 16
+
+
+def _road_names() -> dict[str, str]:
+    """The numbers of railroads.ui.pixel.road_paint written into ROADS."""
+    return {
+        "ROAD_METRES": glsl_number(palette.ROAD_METRES),
+        "ROAD_FROM": str(ROAD_FROM),
+        "DIRT": str(road_surfaces.DIRT),
+        "SETTS": str(road_surfaces.SETTS),
+        "STREET": str(road_surfaces.STREET),
+        "KERB": glsl_number(road_paint.KERB),
+        "DIRT_OUTER": glsl_number(road_paint.OUTER[road_surfaces.DIRT]),
+        "PAVED_OUTER": glsl_number(road_paint.OUTER[road_surfaces.ASPHALT]),
+        "FINE_MARGIN": glsl_number(road_paint.FINE_MARGIN),
+        "TRACK_HALF": glsl_number(palette.TRACK_HALF),
+        "TRACK_FRAY": glsl_number(palette.TRACK_FRAY),
+        "TRACK_EARTH": _vec3(palette.TRACK_EARTH),
+        "TRACK_DRY": _vec3(palette.TRACK_DRY),
+        "TRACK_RUT": _vec3(palette.TRACK_RUT),
+        "TRACK_PUDDLE": _vec3(palette.TRACK_PUDDLE),
+        "RUT_FROM_MIDDLE": glsl_number(palette.RUT_FROM_MIDDLE),
+        "RUT_WIDE": glsl_number(palette.RUT_WIDE),
+        "GRASS_MIDDLE_0": glsl_number(palette.GRASS_MIDDLE[0]),
+        "GRASS_MIDDLE_1": glsl_number(palette.GRASS_MIDDLE[1]),
+        "N_TRACK_TONE": _noise(3.2, 140, "m"),
+        "N_TRACK_DRY": _noise(2.2, 142, "m"),
+        "N_TRACK_WET": _noise(3.4, 143, "m"),
+        "N_TRACK_POOLS": _noise(14.0, 144, "m"),
+        "N_TRACK_FRAY": _noise(0.9, 145, "m"),
+        "N_TRACK_GRASS": _noise(1.4, 147, "m"),
+        "N_TRACK_TUFTS": _noise(0.6, 148, "m"),
+        "N_ASPHALT": _noise(4.0, 151, "m"),
+        "ASPHALT": _vec3(palette.ASPHALT),
+        "ASPHALT_HALF": glsl_number(palette.ASPHALT_HALF),
+        "KERB_WIDE": glsl_number(palette.KERB_WIDE),
+        "EDGE_LINE": glsl_number(palette.EDGE_LINE),
+        "LINE_HALF": glsl_number(palette.LINE_HALF),
+        "LINE_LEAST": glsl_number(palette.LINE_LEAST),
+        "ROAD_PAINT": _vec3(palette.ROAD_PAINT),
+        "KERB_STONE": _vec3(palette.KERB_STONE),
+        "GUTTER": _vec3(palette.GUTTER),
+        "PAVING": _vec3(palette.PAVING),
+        "PAVING_JOINT": _vec3(palette.PAVING_JOINT),
+        "FLAG_0": glsl_number(palette.FLAG[0]),
+        "FLAG_1": glsl_number(palette.FLAG[1]),
+        "PATCH_0": glsl_number(palette.PATCH[0]),
+        "PATCH_1": glsl_number(palette.PATCH[1]),
+        "DASH": glsl_number(palette.DASH),
+        "DASH_EVERY": glsl_number(palette.DASH_EVERY),
     }
 
 
@@ -2223,6 +2452,7 @@ def fill_names(source: str, names: dict[str, str]) -> str:
     source = source.replace("@SUN@", SUN).replace("@NATURAL@", NATURAL)
     source = source.replace("@FIELDS@", FIELDS).replace("@STREAM@", STREAM)
     source = source.replace("@GROVES@", GROVES).replace("@SOWING@", SOWING)
+    source = source.replace("@ROADS@", ROADS)
     if TEXTURE in source:
         names = _texture_names() | names
     for name, value in (names | {"MASK": str(TABLE_SIZE - 1)}).items():

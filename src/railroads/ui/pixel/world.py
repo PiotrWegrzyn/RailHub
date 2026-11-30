@@ -34,6 +34,7 @@ from railroads.ui.pixel.ground_palette import (
     IN_THE_WOODS,
     MILL_CLEARING,
     OVERHANG,
+    ROAD_REACH,
     YARD_LEAST,
     YARD_SHARE,
 )
@@ -83,10 +84,19 @@ class PixelWorld:
         fine: SpriteSheet | None = None,
         station_levels: Mapping[Cell, int] | None = None,
         finest: ByteSheet | None = None,
+        motoring: bool = False,
     ) -> None:
         finish(
             self._build(
-                tile_map, constructions, sheet, angle_deg, cell_units, fine, station_levels, finest
+                tile_map,
+                constructions,
+                sheet,
+                angle_deg,
+                cell_units,
+                fine,
+                station_levels,
+                finest,
+                motoring,
             )
         )
 
@@ -101,11 +111,20 @@ class PixelWorld:
         fine: SpriteSheet | None = None,
         station_levels: Mapping[Cell, int] | None = None,
         finest: ByteSheet | None = None,
+        motoring: bool = False,
     ) -> Steps[Self]:
         """The world made a part at a time, for a page to go on drawing frames between them."""
         world = cls.__new__(cls)
         yield from world._build(
-            tile_map, constructions, sheet, angle_deg, cell_units, fine, station_levels, finest
+            tile_map,
+            constructions,
+            sheet,
+            angle_deg,
+            cell_units,
+            fine,
+            station_levels,
+            finest,
+            motoring,
         )
         return world
 
@@ -119,6 +138,7 @@ class PixelWorld:
         fine: SpriteSheet | None,
         station_levels: Mapping[Cell, int] | None,
         finest: ByteSheet | None = None,
+        motoring: bool = False,
     ) -> Steps[None]:
         self.tile_map = tile_map
         self.constructions = constructions
@@ -134,6 +154,11 @@ class PixelWorld:
         self._graded_version = -1
         yield from self._grade_steps()
         yield
+        # The ground under the track (railroads.ui.pixel.ground).
+        self.ground = Ground(
+            tile_map, constructions, self.projection, angle_deg, self.elevation, motoring
+        )
+        yield
         self.scenery = yield from Scenery.of_steps(
             tile_map,
             constructions,
@@ -141,10 +166,8 @@ class PixelWorld:
             sheet,
             self.station_levels,
             elevation=self.elevation,
+            roads=self.ground.road_table,
         )
-        yield
-        # The ground under the track (railroads.ui.pixel.ground).
-        self.ground = Ground(tile_map, constructions, self.projection, angle_deg, self.elevation)
         yield
         self._shade_trees()
         # Every piece of track, kept until track or stations change.
@@ -199,11 +222,12 @@ class PixelWorld:
             self.sheet,
             self.station_levels,
             self.elevation,
+            self.ground.road_table,
         )
         yield
         self._shade_trees()
         self.buildings_version += 1
-        return self._chunks_around(cells)
+        return self._chunks_around(cells) | self._chunks_resurfaced()
 
     def _grade(self) -> None:
         """Grades the ground under the track through hills and mountains (Elevation.grade), if
@@ -279,6 +303,28 @@ class PixelWorld:
         for x, y in zip(px.tolist(), py.tolist(), strict=True):
             for cx in range(int((x - reach) // CHUNK), int((x + reach) // CHUNK) + 1):
                 for cy in range(int((y - reach) // CHUNK), int((y + reach) // CHUNK) + 1):
+                    chunks.add((cx, cy))
+        return chunks
+
+    def _chunks_resurfaced(self) -> set[tuple[int, int]]:
+        """The chunks of the roads whose surface changed with the people round them when the
+        ground was last worked out (Ground.resurfaced)."""
+        changed = self.ground.resurfaced
+        if not len(changed):
+            return set()
+        ax, ay = self.projection.to_pixels(changed[:, 0], changed[:, 1])
+        bx, by = self.projection.to_pixels(changed[:, 2], changed[:, 3])
+        reach = ROAD_REACH + MOST_LIFT
+        chunks: set[tuple[int, int]] = set()
+        for x0, y0, x1, y1 in zip(
+            np.minimum(ax, bx).tolist(),
+            np.minimum(ay, by).tolist(),
+            np.maximum(ax, bx).tolist(),
+            np.maximum(ay, by).tolist(),
+            strict=True,
+        ):
+            for cx in range(int((x0 - reach) // CHUNK), int((x1 + reach) // CHUNK) + 1):
+                for cy in range(int((y0 - reach) // CHUNK), int((y1 + reach) // CHUNK) + 1):
                     chunks.add((cx, cy))
         return chunks
 
@@ -375,6 +421,7 @@ class PixelWorld:
             ),
             flat,
             crops=True,
+            roads=True,
         )
         self._surfaces(
             canvas,
@@ -409,15 +456,20 @@ class PixelWorld:
         paint: Callable[[FloatArray, int, npt.NDArray[np.bool_]], object],
         texture: bool = True,
         crops: bool = False,
+        roads: bool = False,
     ) -> None:
         """Lays what `paint` draws over the ground, fields, yards and woods, onto `canvas`, `k`
         pixels to an art pixel, where it shows the map (`shown`, or wherever it isn't clear).
         Above 1 they are drawn at no more than FINE, blended between their pixels up to `k` and
         laid with the ground's texture (railroads.ui.pixel.ground_texture), so they read as the
-        same lit surface as the ground under them; `crops` with blades on what grows."""
+        same lit surface as the ground under them; `crops` with blades on what grows. With
+        `roads` the dirt tracks and asphalt of towns go on at every pixel (Ground.fine_roads)
+        before the texture, so their ruts and lines stay sharp."""
         on = canvas[..., 3] > 0 if shown is None else shown
         if k == 1:
             paint(canvas, 1, on)
+            if roads:
+                self.ground.fine_roads(canvas, left, top, 1, on)
             return
         drawn = min(k, FINE)
         step = k // drawn
@@ -425,6 +477,8 @@ class PixelWorld:
         paint(layer, drawn, on[::step, ::step])
         if step > 1:
             layer = _smoothly_blown_up(layer[..., :3], layer[..., 3], step)
+        if roads:
+            self.ground.fine_roads(layer, left, top, k, on)
         if texture:
             textured(layer, left, top, k, crops=crops)
         canvas[...] = layer + canvas * (1 - layer[..., 3:])
@@ -517,7 +571,7 @@ class PixelWorld:
         def plant(layer: FloatArray, kk: int, on: npt.NDArray[np.bool_]) -> None:
             ground.canopy(layer, left, top, kk, shown=on, points=points)
 
-        self._surfaces(canvas, left, top, k, shown, sow, lit is None, crops=True)
+        self._surfaces(canvas, left, top, k, shown, sow, lit is None, crops=True, roads=True)
         self._surfaces(canvas, left, top, k, shown, plant, lit is None)
 
     def _render_fine(self, chunk_x: int, chunk_y: int, k: int, standing: bool = True) -> Rgba:
@@ -545,6 +599,7 @@ class PixelWorld:
                 self.ground.yards(layer, left, top, kk, shown=on),
             ),
             False,
+            roads=True,
         )
         rgb = sown[..., :3] * 255
         x, y = fine.plane(left, top, CHUNK, rows)
