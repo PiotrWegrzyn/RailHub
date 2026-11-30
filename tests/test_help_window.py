@@ -46,7 +46,7 @@ def test_the_help_says_when_a_need_begins() -> None:
         (BuildingKind.HOUSE, 0.6, 1, ""),
         (BuildingKind.ST_PETERS, 1282.2, 1, ""),
         (BuildingKind.FACTORY, 6, 3, "1780"),
-        (BuildingKind.AIRPORT, 120, 1, "1920"),
+        (BuildingKind.AIRPORT, 120, 6, "1920"),
         (BuildingKind.STEEL_MILL, 18, 3, "era 2"),
     ],
 )
