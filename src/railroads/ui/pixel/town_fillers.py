@@ -120,7 +120,7 @@ def town_levels(constructions: Constructions) -> dict[Cell, str]:
         if any(one.kind not in GROWN_FROM_LAND for one in buildings)
     }
     people = {
-        cell: sum(_people(one.kind) for one in buildings) for cell, buildings in built.items()
+        cell: sum(people_of(one.kind) for one in buildings) for cell, buildings in built.items()
     }
     stations = set(constructions.every_station_cell())
     levels: dict[Cell, str] = {}
@@ -147,7 +147,7 @@ def town_levels(constructions: Constructions) -> dict[Cell, str]:
     return levels
 
 
-def _people(kind: BuildingKind) -> int:
+def people_of(kind: BuildingKind) -> int:
     """How many people a building counts as in its town: its population if it is a home, and
     INDUSTRY_PEOPLE for every point of industry it gives."""
     return sum(
