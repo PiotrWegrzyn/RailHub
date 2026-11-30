@@ -1490,7 +1490,10 @@ track along it turns its rails into a guideway; rails laid along a guideway leav
 track runs straight on across its cell. While placing a station, and when the
 mouse is over one, the cells it hands goods out to (1 cell around it at the first level) are shaded orange, the areas of
 other stations pink, cells two stations share grey and the stations themselves blue, with a blue
-line round the cells it gathers from (3 cells at the first level). A right click cancels whatever is being built;
+line round the cells it gathers from (3 cells at the first level). A card beside it shows what
+the station would gather each month, what the buildings there had left over last month that
+nothing took, and what the buildings it hands out to are still short of after that trade, so the
+player sees how much it hands out on the spot and how much is left for trains. A right click cancels whatever is being built;
 with nothing being built it opens the details of a cell: its land, points, and every building
 with what it makes and needs and what it got and gave last month. While they are open, the map
 draws a gold border round how far the cell's goods go on their own (6 cells) and shades in green

@@ -135,19 +135,52 @@ def test_a_station_about_to_be_built_counts_the_points_of_the_buildings_it_would
     assert len(preview.reached) == 1
 
 
-def test_a_station_about_to_be_built_shows_what_its_buildings_want_and_what_is_made_around() -> (
+def wheat_gathered_beside_a_farm(houses: int) -> float:
+    growth = Growth(Constructions(flat_map()), GrowthRule(trades=False))
+    growth.build(Building((6, 12), BuildingKind.FARM))
+    put_up(growth, (6, 11), houses)
+    growth.trade_goods()
+    return growth.station_trade.preview((6, 10)).gathers.get(Good.WHEAT, 0.0)
+
+
+def test_a_station_about_to_be_built_would_gather_only_what_the_buildings_around_left_over() -> (
     None
 ):
+    alone = wheat_gathered_beside_a_farm(houses=0)
+
+    eaten = wheat_gathered_beside_a_farm(houses=3)
+
+    assert alone == pytest.approx(MAKES[BuildingKind.FARM][Good.WHEAT])
+    assert 0 < eaten < alone
+
+
+def food_short_beside_houses(farm: bool) -> float:
     growth = Growth(Constructions(flat_map()), GrowthRule(trades=False))
     put_up(growth, (6, 11), 3)
-    growth.build(Building((6, 12), BuildingKind.FARM))
+    if farm:
+        growth.build(Building((6, 12), BuildingKind.FARM))
+    growth.trade_goods()
+    return growth.station_trade.preview((6, 10)).short[Need.FOOD]
 
-    preview = growth.station_trade.preview((6, 10))
 
-    assert preview.demand.capacity[Need.PASSENGERS] == pytest.approx(A_HOUSE * 3)
-    assert preview.demand.capacity[Need.FOOD] > 0
-    assert preview.made[Good.WHEAT] > 0
-    assert preview.made[Good.PASSENGERS] > 0
+def test_a_station_about_to_be_built_shows_what_the_buildings_around_are_still_short_of() -> None:
+    hungry = food_short_beside_houses(farm=False)
+
+    fed = food_short_beside_houses(farm=True)
+
+    assert 0 < fed < hungry
+
+
+def test_a_station_standing_shows_what_it_gathered_last_month() -> None:
+    growth, _ = joined_stations()
+    growth.build(Building((4, 3), BuildingKind.FARM))
+    growth.trade_goods()
+    trade = growth.last_trade
+    assert trade is not None
+
+    preview = growth.station_trade.preview((6, 3))
+
+    assert preview.gathers[Good.WHEAT] == pytest.approx(trade.gathered[(6, 3)][Good.WHEAT])
 
 
 def test_a_station_standing_reaches_as_far_as_its_own_reach_goes() -> None:
