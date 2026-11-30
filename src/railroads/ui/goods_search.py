@@ -19,6 +19,7 @@ from railroads.sim.goods import Good
 from railroads.sim.goods_map import GoodMap, GoodTotals, Spot, cell_good, good_map, goods_totals
 from railroads.sim.grids import Cell
 from railroads.sim.growth import Growth
+from railroads.ui import kit
 from railroads.ui.ornate import section
 from railroads.ui.theme import (
     TEXT,
@@ -173,7 +174,7 @@ class GoodsSearch:
         if imgui.radio_button("All made and wanted", not self.gaps):
             self.gaps = False
         imgui.same_line()
-        if imgui.small_button(f"{fa.ICON_FA_TIMES} Clear"):
+        if imgui.button(f"{fa.ICON_FA_TIMES}  Clear"):
             self.good = None
             return
         shown = self.shown(growth)
@@ -229,9 +230,12 @@ def _draw_spots(spots: tuple[Spot, ...], visit: Callable[[Cell], None], key: str
     for index, spot in enumerate(spots[:LISTED]):
         need = "" if spot.need is None else f" ({spot.need.value})"
         label = f"{spot.kind.value}{need}: {amount_text(spot.amount)}"
-        if imgui.small_button(f"{fa.ICON_FA_CROSSHAIRS}##{key}{index}"):
+        if kit.round_button(
+            fa.ICON_FA_CROSSHAIRS, f"##{key}{index}", "Look at it on the map", 22.0
+        ):
             visit(spot.cell)
         imgui.same_line()
+        imgui.align_text_to_frame_padding()
         imgui.text(label)
 
 

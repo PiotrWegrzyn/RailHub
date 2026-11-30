@@ -33,6 +33,7 @@ from railroads.sim.trains import (
     amount_of,
     unit_name,
 )
+from railroads.ui import kit
 from railroads.ui.buy_train import BuyScreen, EnginePicture
 from railroads.ui.demand_view import draw_needs, needs_of
 from railroads.ui.ornate import card, ornate_window, section, tile
@@ -42,7 +43,6 @@ from railroads.ui.station_offers import Offer, Supplies, goods_to_load
 from railroads.ui.theme import (
     BORDER,
     BRASS,
-    BRASS_DARK,
     CHIP_SIZE,
     DOT,
     GONE,
@@ -58,6 +58,7 @@ from railroads.ui.theme import (
     next_good_slot,
     offer_chip,
     tip,
+    toggle_button,
     window_top,
 )
 from railroads.ui.train_table import (
@@ -95,9 +96,8 @@ LEAST_LIST = 420.0
 LEAST_TRAIN = 700.0
 # How wide the bar between the table and the chosen train is, which drags the split.
 SPLIT_WIDTH = 8.0
-# How wide the Go first, Upgrade and Sell buttons are together, at the right of a train's top
-# line, and the room its name takes besides its text, for its gaps and the rename button.
-HEAD_BUTTONS_WIDTH = 330.0
+# The room a train's name takes on its top line besides its text, for its gaps and the rename
+# button.
 NAME_ROOM = 60.0
 # The share of the space beside the chosen train's stop cards the map takes.
 MAP_SHARE = 0.45
@@ -105,6 +105,8 @@ MAP_SHARE = 0.45
 # only for fuel and waiting for a full load, the arrows moving the stop and the one removing it,
 # each this far from the next.
 HEAD_STEP = 28.0
+# How big the small round buttons are: a stop's and a name's.
+SMALL = 22.0
 HEAD_BUTTONS = 4 * HEAD_STEP + 30.0
 # Where a stop card's rows start, after their labels.
 CARD_LABEL = 130.0
@@ -499,7 +501,7 @@ class TrainsWindow:
             imgui.align_text_to_frame_padding()
             imgui.text_disabled(f"{fa.ICON_FA_FIRE}  Refuelling stops by hand")
             imgui.same_line()
-            if imgui.small_button("Let the game set them"):
+            if imgui.button("Let the game set them"):
                 railway.schedules.set_manual(schedule, False)
             tip(
                 "Takes out every refuelling stop and puts in those its weakest train needs,\n"
@@ -522,10 +524,9 @@ class TrainsWindow:
     def _rename_schedule(self, schedule: Schedule, title: str) -> None:
         """A small pencil opening a box to name the schedule, or to give it back its stations'
         name."""
-        if imgui.small_button(f"{fa.ICON_FA_EDIT}##rename schedule"):
+        if kit.round_button(fa.ICON_FA_EDIT, "##rename schedule", "Name this schedule", SMALL):
             self._naming = schedule.label or title
             imgui.open_popup("rename schedule")
-        tip("Name this schedule")
         if not imgui.begin_popup("rename schedule"):
             return
         if imgui.is_window_appearing():
@@ -655,10 +656,9 @@ class TrainsWindow:
     def _rename_button(self, train: Train, title: str) -> None:
         """A small pencil opening a box to name the train, or to give it back its route's
         name."""
-        if imgui.small_button(f"{fa.ICON_FA_EDIT}##rename"):
+        if kit.round_button(fa.ICON_FA_EDIT, "##rename", "Name this train", SMALL):
             self._naming = train.label or title
             imgui.open_popup("rename train")
-        tip("Name this train")
         if not imgui.begin_popup("rename train"):
             return
         if imgui.is_window_appearing():
@@ -702,15 +702,16 @@ class TrainsWindow:
         imgui.same_line(0, 4)
         self._rename_button(train, title)
         named = left + ICON_BOX[0] + imgui.calc_text_size(title).x + NAME_ROOM
-        if named + HEAD_BUTTONS_WIDTH <= right:
-            imgui.same_line(right - HEAD_BUTTONS_WIDTH)
+        buttons = head_buttons_width(train)
+        if named + buttons <= right:
+            imgui.same_line(right - buttons)
         else:
-            imgui.set_cursor_pos_x(max(imgui.get_cursor_pos_x(), right - HEAD_BUTTONS_WIDTH))
+            imgui.set_cursor_pos_x(max(imgui.get_cursor_pos_x(), right - buttons))
         first_button(train)
         imgui.same_line()
         upgrade_button(railway, train)
         imgui.same_line()
-        sold = danger_button(f"{fa.ICON_FA_TRASH}  Sell")
+        sold = danger_button(SELL_LABEL)
         tip(f"Sell it for {dollars(ENGINES[train.engine].price * TRAIN_RESALE)}")
         if sold:
             railway.sell(train)
@@ -843,13 +844,13 @@ class TrainsWindow:
         imgui.align_text_to_frame_padding()
         imgui.text_disabled("Goods by")
         imgui.same_line()
-        if _small_toggle("wanted next", self.by_wanted):
+        if toggle_button("wanted next", self.by_wanted, "The goods the next stop wants most first"):
             self.by_wanted = True
-        tip("The goods the next stop wants most first")
-        imgui.same_line(0, 2)
-        if _small_toggle("waiting here", not self.by_wanted):
+        imgui.same_line(0, 4)
+        if toggle_button(
+            "waiting here", not self.by_wanted, "The goods the most of waits here first"
+        ):
             self.by_wanted = False
-        tip("The goods the most of waits here first")
 
     def _draw_stops(
         self,
@@ -962,8 +963,8 @@ class TrainsWindow:
         or opened and whether the stop was moved."""
         right = imgui.get_cursor_pos_x() + imgui.get_content_region_avail().x
         arrow = fa.ICON_FA_CARET_DOWN if opened else fa.ICON_FA_CARET_RIGHT
-        toggled = imgui.small_button(f"{arrow}##fold")
-        tip("Fold this stop away" if opened else "Show this stop's cars and goods")
+        what = "Fold this stop away" if opened else "Show this stop's cars and goods"
+        toggled = kit.round_button(arrow, "##fold", what, SMALL)
         imgui.same_line(0, 6)
         imgui.align_text_to_frame_padding()
         imgui.text_disabled(f"{index + 1}")
@@ -1012,19 +1013,17 @@ class TrainsWindow:
             imgui.same_line(right - left)
             other = index + step
             imgui.begin_disabled(not 0 <= other < len(train.stops))
-            if imgui.small_button(f"{icon}##move{step}"):
+            if kit.round_button(icon, f"##move{step}", f"{tip_text}, with its cars", SMALL):
                 self._set_by_hand(railway, stop, train.stops[other])
                 self._move_stop(train, index, other)
                 moved = True
             imgui.end_disabled()
-            tip(f"{tip_text}, with its cars")
         imgui.same_line(right - 22)
-        if imgui.small_button(fa.ICON_FA_TIMES):
+        if kit.round_button(fa.ICON_FA_TIMES, "##remove stop", "Remove this stop", SMALL):
             self._set_by_hand(railway, stop)
             train.stops.pop(index)
             train.restart()
             return True, toggled, False
-        tip("Remove this stop")
         return False, toggled, moved
 
     def _move_stop(self, train: Train, index: int, other: int) -> None:
@@ -1109,7 +1108,7 @@ class TrainsWindow:
         if stop.cars:
             if not wrapped:
                 imgui.same_line(0, 10)
-            if imgui.small_button("Clear"):
+            if imgui.button("Clear"):
                 stop.clear_cars()
                 train.cars_changed(index)
             imgui.same_line(0, 10)
@@ -1333,12 +1332,28 @@ def draw_tonnage(railway: Railway, train: Train) -> None:
     )
 
 
+def head_buttons_width(train: Train) -> float:
+    """How wide the Go first, Upgrade and Sell buttons are together at the right of a train's
+    top line, so they end at its right edge."""
+    style = imgui.get_style()
+    labels = (first_label(train), UPGRADE_LABEL, SELL_LABEL)
+    texts = sum(imgui.calc_text_size(label).x + 2 * style.frame_padding.x for label in labels)
+    return texts + (len(labels) - 1) * style.item_spacing.x
+
+
+UPGRADE_LABEL = f"{fa.ICON_FA_ARROW_UP}  Upgrade"
+SELL_LABEL = f"{fa.ICON_FA_TRASH}  Sell"
+
+
+def first_label(train: Train) -> str:
+    return f"{fa.ICON_FA_FAST_FORWARD}  {'First in line' if train.first else 'Go first'}"
+
+
 def first_button(train: Train) -> None:
     """The button that puts a running train first in every queue for the way on, or, once it
     is, says so."""
     imgui.begin_disabled(not train.path or train.first)
-    label = "First in line" if train.first else "Go first"
-    if imgui.button(f"{fa.ICON_FA_FAST_FORWARD}  {label}"):
+    if imgui.button(first_label(train)):
         train.first = True
     imgui.end_disabled()
     tip(FIRST_TIP, disabled=True)
@@ -1349,7 +1364,7 @@ def upgrade_button(railway: Railway, train: Train) -> None:
     when there are none."""
     options = railway.engine_upgrades(train)
     imgui.begin_disabled(not options)
-    if imgui.button(f"{fa.ICON_FA_ARROW_UP}  Upgrade"):
+    if imgui.button(UPGRADE_LABEL):
         imgui.open_popup("upgrade engine")
     imgui.end_disabled()
     tip(
@@ -1509,15 +1524,9 @@ def _draw_tiles(railway: Railway, ride: Ride, onward: str) -> None:
 
 
 def _small_toggle(label: str, on: bool) -> bool:
-    """A small button lit in brass while `on`; returns whether it was clicked."""
-    if on:
-        imgui.push_style_color(imgui.Col_.button, imgui.ImVec4(*BRASS_DARK))
-        imgui.push_style_color(imgui.Col_.button_hovered, imgui.ImVec4(*BRASS))
-        imgui.push_style_color(imgui.Col_.text, imgui.ImVec4(0.12, 0.09, 0.05, 1.0))
-    clicked = imgui.small_button(label)
-    if on:
-        imgui.pop_style_color(3)
-    return clicked
+    """A small round button lit bronze while `on`; returns whether it was clicked."""
+    icon, _, key = label.partition("##")
+    return kit.round_button(icon, f"##{key}", size=SMALL, on=on)
 
 
 def _text_before(text: str, limit: float, dim: bool = False) -> None:

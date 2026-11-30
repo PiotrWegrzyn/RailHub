@@ -306,7 +306,7 @@ def _draw_recipe_book(row: BuildingRow) -> None:
     each bonus good, all of them and any input that can stand in for another."""
     shown = row.name in _books_open
     label = "Hide recipes" if shown else "Show recipes"
-    if imgui.small_button(f"{label}##book{row.name}"):
+    if imgui.button(f"{label}##book{row.name}"):
         if shown:
             _books_open.discard(row.name)
         else:
