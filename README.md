@@ -694,7 +694,7 @@ window (H) lists the same.
 | Refinery (era 2) | 600 fuel | 600 oil (from era 2) |  |
 | Chemical works (era 3) | 60 chemicals, 30 fertiliser | 26.4 salt, 26.4 boiler fuel | 15 limestone |
 | Electronics plant (era 6) | 30 electronics | 14.4 copper (from era 4), 14.4 chemicals (from era 3) | 1.5 silver |
-| Car factory (era 4) | 12 cars | 46.8 steel (from era 2), 19.2 fuel (from era 2) | 12 leather (from vehicles demand 12) |
+| Car factory (era 4) | 12 cars | 39.6 steel (from era 2), 16.32 fuel (from era 2) | 12 leather (from vehicles demand 12), 2.4 castings (from 1800) |
 | Crystal glassworks (1700) | 2 luxury goods | 5 glass, 2.5 sand |  |
 | Piano factory (1820) | 4 luxury goods | 2.28 planks, 1.12 castings (from 1800), 0.56 fibre |  |
 | Chocolate factory (1830) | 1 luxury goods | 2.2 cocoa, 1.1 refined sugar (from 1800), 1.1 milk |  |
@@ -710,8 +710,8 @@ window (H) lists the same.
 | Tile works | 20 stove tiles | 10 clay, 5 sand |  |
 | Foundry (1800) | 5 castings | 1.9 iron ore (from era 2), 0.95 sand |  |
 | Dairy | 70 dairy products | 46.2 milk |  |
-| Railway works |  | 120 steel (from era 2) |  |
-| Machine works (era 3) | 25 machinery | 25 steel (from era 2), 12.5 copper (from era 4) |  |
+| Railway works |  | 120 steel (from era 2) | 4 castings (from 1800) |
+| Machine works (era 3) | 25 machinery | 18.75 steel (from era 2), 9.375 copper (from era 4) | 1.25 castings (from 1800) |
 | Brickworks | 13 bricks | 55.9 clay | 13 coal (from 1700) |
 | Cement works (era 3) | 9 cement | 45 limestone | 9 coal (from 1700) |
 | Glassworks | 40 glass | 20 sand | 10 coal (from 1700), 10 limestone |
@@ -769,10 +769,10 @@ window (H) lists the same.
 | Mega chemical works (era 3) | 375 chemicals, 187.5 fertiliser | 165 salt, 165 boiler fuel | 93.75 limestone |
 | Big electronics plant (era 6) | 75 electronics | 36 copper (from era 4), 36 chemicals (from era 3) | 3.75 silver |
 | Mega electronics plant (era 6) | 187.5 electronics | 90 copper (from era 4), 90 chemicals (from era 3) | 9.375 silver |
-| Big car factory (era 4) | 30 cars | 117 steel (from era 2), 48 fuel (from era 2) | 30 leather (from vehicles demand 12) |
-| Mega car factory (era 4) | 75 cars | 292.5 steel (from era 2), 120 fuel (from era 2) | 75 leather (from vehicles demand 12) |
-| Big machine works (era 3) | 62.5 machinery | 62.5 steel (from era 2), 31.25 copper (from era 4) |  |
-| Mega machine works (era 3) | 156.2 machinery | 156.2 steel (from era 2), 78.12 copper (from era 4) |  |
+| Big car factory (era 4) | 30 cars | 99 steel (from era 2), 40.8 fuel (from era 2) | 30 leather (from vehicles demand 12), 6 castings (from 1800) |
+| Mega car factory (era 4) | 75 cars | 247.5 steel (from era 2), 102 fuel (from era 2) | 75 leather (from vehicles demand 12), 15 castings (from 1800) |
+| Big machine works (era 3) | 62.5 machinery | 46.88 steel (from era 2), 23.44 copper (from era 4) | 3.125 castings (from 1800) |
+| Mega machine works (era 3) | 156.2 machinery | 117.2 steel (from era 2), 58.59 copper (from era 4) | 7.812 castings (from 1800) |
 | Big brickworks | 32.5 bricks | 139.8 clay | 32.5 coal (from 1700) |
 | Mega brickworks | 81.25 bricks | 349.4 clay | 81.25 coal (from 1700) |
 | Big cement works (era 3) | 22.5 cement | 112.5 limestone | 22.5 coal (from 1700) |
@@ -1064,7 +1064,7 @@ that has not hosted yet, at least 10 hexes from every earlier host, and wants 30
 and 120 newspapers and sends 1,200 passengers.
 
 Some works are so big that they too fill a whole hex: car, tank and aircraft factories, mega
-factories, refineries, power plants and shipyards.
+factories, refineries, power plants, shipyards and airports, which need room for their runway.
 
 ### History
 

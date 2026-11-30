@@ -21,23 +21,17 @@ from railroads.ui.pixel.art.aircraft import (
     AirPose,
     Facet,
     Livery,
-    _air_aircraft,
     _air_block,
     _air_cast,
-    _air_clipped,
     _air_dot,
-    _air_parts,
     _air_prism,
     _air_radius,
     _air_segment_in,
     _air_show,
     _air_solid,
     _air_steps,
-    _air_tanker,
     _air_thrown,
-    _air_tower,
     _air_tube,
-    _air_tug,
     _air_wheel,
 )
 from railroads.ui.pixel.art.homes import Face, _pane, _rod
@@ -50,15 +44,8 @@ type P3 = tuple[float, float, float]
 
 # The airport -----------------------------------------------------------------------------
 
-# Where the airliner stands (u, v), nosed in to the terminal's airside wall, and how far the
-# ground of the airport reaches either way across the screen, in metres of u + v, so it is no
-# wider than a building on a sixth of a cell may be (registry.MOST_WIDTH).
-AP_PLANE = (29.5, 25.5)
-AP_REACH = (AP_PLANE[0] + AP_PLANE[1] - 41.4, AP_PLANE[0] + AP_PLANE[1] + 21.6)
-
 AP_YELLOW: RGB = (236, 194, 52)
 AP_RED: RGB = (200, 52, 48)
-AP_WHITE: RGB = (240, 240, 236)
 AP_BLUE_LIGHT: RGB = (70, 120, 255)
 AP_GLASS: RGB = (58, 98, 126)
 AP_SKY_GLASS: RGB = (150, 192, 214)
@@ -128,146 +115,11 @@ def _ap_at(u: float, v: float, z: float = 0) -> Point:
     return AIR_SITE.at(u, v, z)
 
 
-def _ap_kept(points: Sequence[tuple[float, float]], trim: float = 0.0) -> list[tuple[float, float]]:
-    """The part of the flat outline `points` (u, v) inside the airport's reach across the
-    screen (AP_REACH), `trim` metres short of it."""
-    lo, hi = AP_REACH[0] + trim, AP_REACH[1] - trim
-    shape = [(u, v, 0.0) for u, v in points]
-    shape = _air_clipped(shape, lambda q: q[0] + q[1] - lo)
-    if len(shape) >= 3:
-        shape = _air_clipped(shape, lambda q: hi - q[0] - q[1])
-    return [(q[0], q[1]) for q in shape] if len(shape) >= 3 else []
-
-
-def _ap_lay(
-    p: Painter, points: Sequence[tuple[float, float]], surface: str, seed: int = 0
-) -> list[tuple[float, float]]:
-    """`surface` laid inside a kerb over the part of the flat outline `points` (u, v) inside the
-    airport's reach; that part."""
-    shape = _ap_kept(points)
-    if shape:
-        grounds.lay_ground(p, AIR_SITE, shape, surface, kerb=True, seed=seed)
-    return shape
-
-
 def _ap_line(
     p: Painter, a: tuple[float, float], b: tuple[float, float], wide: float, colour: RGB
 ) -> None:
     """A painted line `wide` metres across on the ground from `a` to `b` (u, v)."""
     _bar(p, _ap_at(*a), _ap_at(*b), wide * M, colour)
-
-
-def _ap_dashes(
-    p: Painter,
-    a: tuple[float, float],
-    b: tuple[float, float],
-    dash: float,
-    gap: float,
-    wide: float,
-    colour: RGB,
-) -> None:
-    """A dashed line on the ground from `a` to `b`, `dash` metres on and `gap` off."""
-    long = math.dist(a, b)
-    du, dv = (b[0] - a[0]) / long, (b[1] - a[1]) / long
-    s = 0.0
-    while s < long:
-        e = min(long, s + dash)
-        _ap_line(p, (a[0] + du * s, a[1] + dv * s), (a[0] + du * e, a[1] + dv * e), wide, colour)
-        s += dash + gap
-
-
-def _ap_light(p: Painter, u: float, v: float, colour: RGB = AP_BLUE_LIGHT) -> None:
-    """A taxiway edge light on a short stalk: a glowing lens with a soft halo round it."""
-    x, y = _ap_at(u, v)
-    p.soft([(x - 0.5 * M, y - 0.75 * M, x + 0.5 * M, y - 0.25 * M)], colour, 0.45, 0.25)
-    _bar(p, (x, y), (x, y - 0.35 * M), 0.08 * M, (60, 62, 68))
-    r = 0.2 * M
-    p.blob(x - r, y - 0.55 * M - r, x + r, y - 0.55 * M + r, colour)
-    p.blob(
-        x - r * 0.45,
-        y - 0.62 * M - r * 0.45,
-        x + r * 0.45,
-        y - 0.62 * M + r * 0.45,
-        shade(colour, 1.6),
-    )
-
-
-def _ap_ground(p: Painter, t: Terminal) -> None:
-    """The apron of slabbed concrete inside its kerb before the terminal's airside wall, its
-    stand marked out with a yellow lead-in line and stop bars, a red box where the jet bridge
-    works and red wingtip lines; an asphalt service road under the roof's brim; and a short taxi
-    lane of asphalt behind the stand, its centre line yellow and its edge lit in blue."""
-    up, vp = AP_PLANE
-    lane_in, lane_out = up + 15.5, up + 20.5
-    _ap_lay(
-        p,
-        [
-            (t.u1, vp + 16.5),
-            (t.u1, t.v0 - 0.6),
-            (t.u1 + 11.8, t.v0 - 0.6),
-            (t.u1 + 11.8, vp - 16.5),
-            (up + 8.0, vp - 16.5),
-            (lane_in, vp - 9.0),
-            (lane_out, vp - 4.0),
-            (lane_out, vp + 12),
-            (lane_in, vp + 12),
-            (lane_in, vp + 16.5),
-        ],
-        "concrete",
-        seed=1,
-    )
-    lane = _ap_lay(
-        p,
-        [(lane_in, vp - 9.0), (lane_out, vp - 4.0), (lane_out, vp + 12), (lane_in, vp + 12)],
-        "asphalt",
-        seed=2,
-    )
-    for u, colour, wide in (
-        ((lane_in + lane_out) / 2, AP_YELLOW, 0.25),
-        (lane_in + 0.25, AP_WHITE, 0.15),
-        (lane_out - 0.25, AP_WHITE, 0.15),
-    ):
-        seg = _air_segment_in(lane, (u, vp - 20), (u, vp + 20), 0.2)
-        if seg:
-            _ap_line(p, seg[0], seg[1], wide, colour)
-    _ap_lay(
-        p,
-        [
-            (t.u1, t.v0 - 0.6),
-            (t.u1 + 2.6, t.v0 - 0.6),
-            (t.u1 + 2.6, t.v1 + 1.5),
-            (t.u1, t.v1 + 1.5),
-        ],
-        "asphalt",
-        seed=3,
-    )
-    _ap_dashes(p, (t.u1 + 2.6, t.v0 + 0.4), (t.u1 + 2.6, t.v1 + 1.0), 1.2, 0.8, 0.14, AP_WHITE)
-    _ap_line(p, (up - 13.4, vp), ((lane_in + lane_out) / 2, vp), 0.25, AP_YELLOW)
-    for k in range(3):
-        u = up - 13.6 + 0.9 * k
-        _ap_line(p, (u, vp - 0.9), (u, vp + 0.9), 0.3, AP_YELLOW)
-    box = [
-        (t.u1 + 3.0, t.v0 + 0.2),
-        (up - 14.0, t.v0 + 0.2),
-        (up - 14.0, vp - 4.6),
-        (t.u1 + 3.0, vp - 4.6),
-    ]
-    for a, b in itertools.pairwise([*box, box[0]]):
-        _ap_line(p, a, b, 0.2, AP_RED)
-    for k in range(5):
-        v = t.v0 + 0.8 + k * 1.4
-        _ap_line(p, (t.u1 + 3.3, v), (t.u1 + 4.3, v + 0.9), 0.16, AP_RED)
-    for a, b in (
-        ((t.u1 + 3.0, vp + 15.8), (up + 2.0, vp + 15.8)),
-        ((t.u1 + 12.0, vp - 16.0), (up + 7.0, vp - 16.0)),
-    ):
-        _ap_dashes(p, a, b, 1.0, 1.0, 0.15, AP_RED)
-    for v in _air_steps(vp - 4.0, vp + 12, 6):
-        if AP_REACH[0] + 1 < lane_out + 0.2 + v < AP_REACH[1] - 0.6:
-            _ap_light(p, lane_out + 0.25, v)
-    for k in range(3):
-        f = (k + 0.5) / 3
-        _ap_light(p, lane_in + (lane_out - lane_in) * f + 0.2, vp - 9.0 + 5.0 * f - 0.2)
 
 
 def _ap_car(pose: AirPose, colour: RGB) -> list[list[Facet]]:
@@ -706,49 +558,6 @@ def _ap_tree(p: Painter, u: float, v: float, rng: random.Random, high: float = 6
         p.blob(bx - rr, by - rr, bx + rr, by + rr, tone)
 
 
-def _ap_car_park(p: Painter, t: Terminal, rng: random.Random) -> None:
-    """The car park before the terminal's landside end: a paved footway along the end wall, a
-    drop-off lane with a bus waiting at the kerb, and a row of cars parked in white bays, a tree
-    at its far corner."""
-    u0, u1 = t.u1 + 0.5, t.u1 + 11.4
-    v0 = AP_REACH[0] + 0.5 - u0
-    _ap_lay(
-        p,
-        [(t.u0 + 1.5, t.v0 - 1.8), (u1, t.v0 - 1.8), (u1, t.v0), (t.u0 + 1.5, t.v0)],
-        "concrete",
-        seed=4,
-    )
-    _ap_lay(p, [(u0, v0), (u1, v0), (u1, t.v0 - 1.8), (u0, t.v0 - 1.8)], "asphalt", seed=5)
-    row = v0 + 5.0
-    _ap_dashes(p, (u0 + 0.5, row + 1.7), (u1 - 0.5, row + 1.7), 1.0, 0.8, 0.12, AP_WHITE)
-    bays = 4
-    width = (u1 - u0 - 0.4) / bays
-    for k in range(bays + 1):
-        u = u0 + 0.2 + k * width
-        _ap_line(p, (u, v0 + 0.2), (u, row - 0.1), 0.12, AP_WHITE)
-    _ap_tree(p, u1 - 0.6, v0 - 0.6, rng, 6.5)
-
-
-def _ap_cars(p: Painter, t: Terminal, rng: random.Random) -> None:
-    """The cars parked in the car park's bays and the airport bus at the kerb."""
-    u0, u1 = t.u1 + 0.5, t.u1 + 11.4
-    v0 = AP_REACH[0] + 0.5 - u0
-    bays = 4
-    width = (u1 - u0 - 0.4) / bays
-    picks = list(AP_CAR_COLOURS)
-    rng.shuffle(picks)
-    cars = []
-    for k in range(bays):
-        if k == 2:
-            continue
-        u = u0 + 0.2 + (k + 0.5) * width + rng.uniform(-0.12, 0.12)
-        v = v0 + 2.6 + rng.uniform(-0.15, 0.15)
-        cars.append(AirPose(u, v, 90 + rng.uniform(-3, 3), 0))
-    for k, pose in enumerate(sorted(cars, key=lambda c: c.v - c.u, reverse=True)):
-        _ap_show_groups(p, _ap_car(pose, picks[k]))
-    _ap_show_groups(p, _ap_bus(AirPose(u0 + 5.6, t.v0 - 3.7, 0, 0)))
-
-
 def _ap_bus(pose: AirPose) -> list[list[Facet]]:
     """An airport bus 9 m long: a white body with a long band of dark windows, a blue skirt and
     a pale roof with its air conditioning box."""
@@ -792,70 +601,6 @@ def _ap_fence(p: Painter, a: tuple[float, float], b: tuple[float, float]) -> Non
             0.05 * M,
             (130, 134, 138),
         )
-
-
-def airport() -> Sprite:
-    """A modern airport's gate in true size: a terminal walled in glass on slim white mullions
-    under a roof of glass curving up from its landside eave and out over the airside on V-shaped
-    white columns; an airliner in its airline's white, red and grey nosed in to the terminal on
-    its yellow lead-in line, a jet bridge swung out from its rotunda to its front door and a
-    second folded back by the next stand; the control tower with its wide glass cab rising
-    behind; on the apron a pushback tug, a fuel truck, a belt loader at the hold and a baggage
-    train of containers; a taxi lane behind the stand lit along its edge in blue; a floodlight
-    mast; and before the terminal's end a bus at the kerb and the car park behind the airside
-    fence."""
-    rng = random.Random(11)
-    p = Painter(64, 96, (32, 64))
-    up, vp = AP_PLANE
-    t = Terminal(up - 27.0, up - 18.75, vp - 12.6, vp + 9.4, overhang=0.5)
-    pose = AirPose(up, vp, 180, 2.9)
-    tower = (t.u0 - 4.5, t.v0 + 15.0, 27.0)
-    rot1 = (t.u1 + 3.4, t.v0 + 1.2)
-    rot2 = (t.u1 + 3.4, vp + 6.0)
-    cab1 = AirPose(up - 11.2, vp - 3.65, 90, 2.4)
-    cab2 = AirPose(rot2[0] + 4.6, rot2[1] + 4.4, 15, 3.4)
-    tug = _air_tug(AirPose(up - 12.0, vp - 6.6, 0, 0))
-    tanker = _air_tanker(AirPose(up - 5.4, vp - 11.8, 180, 0))
-    belt = _ap_belt_loader(AirPose(up + 7.0, vp - 4.9, 90, 0), 1.7)
-    train = _ap_baggage_train(AirPose(up + 12.6, vp - 8.6, 0, 0), 2)
-    _ap_ground(p, t)
-    _ap_car_park(p, t, rng)
-    outline_uv = [
-        (t.u1 - 1, t.v0 - 14),
-        (up + 21, t.v0 - 14),
-        (up + 21, t.v1 + 4),
-        (t.u1 - 1, t.v1 + 4),
-    ]
-    outline = [_ap_at(u, v) for u, v in _ap_kept(outline_uv)]
-    roof_pts = [
-        (u, v, t.roof(u)) for u in _air_steps(t.ua, t.ub, 8) for v in (t.v0 - 0.8, t.v1 + 0.5)
-    ]
-    roof_pts += [(t.ua, v, 0.0) for v in (t.v0, t.v1)] + [(t.ub, v, 0.0) for v in (t.v0, t.v1)]
-    shapes = [_air_thrown(roof_pts)]
-    things = (
-        [_air_parts(JET, pose, AP_LIVERY)] + list(tug) + list(tanker) + list(belt) + list(train)
-    )
-    for group in things:
-        shapes += [panel.points for panel in group]
-    _air_cast(p, outline, shapes, 0.3)
-    _air_tower(p, *tower)
-    _ap_terminal_walls(p, t)
-    _ap_columns(p, t)
-    _ap_link(p, t.u1, rot1[0] - 1.6, rot1[1])
-    _ap_link(p, t.u1, rot2[0] - 1.6, rot2[1])
-    _ap_roof(p, t)
-    _ap_rotunda(p, *rot2)
-    _ap_tunnel(p, (rot2[0], rot2[1], 4.4), cab2, False, 0.7)
-    _ap_floodlight(p, up - 3.0, vp + 13.0, 16.0)
-    _air_aircraft(p, JET, pose, AP_LIVERY)
-    _air_show(p, _ap_fin_badge(pose))
-    _ap_tunnel(p, (rot1[0], rot1[1], 4.4), cab1, True)
-    _ap_rotunda(p, *rot1)
-    _ap_cars(p, t, rng)
-    _ap_fence(p, (t.u1 + 11.8, AP_REACH[0] + 0.5 - t.u1 - 0.5), (t.u1 + 11.8, t.v0 - 0.4))
-    for group in sorted([tug, tanker, belt, train], key=lambda g: -_ap_depth(g)):
-        _ap_show_groups(p, group)
-    return p.sprite()
 
 
 def _ap_depth(groups: Sequence[Sequence[Facet]]) -> float:
