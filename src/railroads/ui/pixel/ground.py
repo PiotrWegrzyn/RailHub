@@ -14,6 +14,7 @@ import numpy.typing as npt
 
 from railroads.sim.constructions import Building, BuildingKind, Constructions
 from railroads.sim.grids import Cell, FloatArray, Grid, HexGrid, IntArray
+from railroads.sim.steps import Steps, finish
 from railroads.sim.tilemap import Deposit, Relief, Terrain, TileMap
 from railroads.ui.biomes import Biome, biome_grid
 from railroads.ui.building_spots import (
@@ -239,7 +240,7 @@ from railroads.ui.pixel.streams import (
     stream_distance,
     stream_links,
 )
-from railroads.ui.pixel.town_roads import Roads, town_roads
+from railroads.ui.pixel.town_roads import Passable, Roads, town_roads
 
 
 class Ground:
@@ -287,10 +288,15 @@ class Ground:
         self.ramps = np.zeros((len(Biome), 4, 3), dtype=np.float32)
         for biome, ramp in RAMPS.items():
             self.ramps[biome] = ramp
+        self._passable = Passable()
         self.refresh()
 
     def refresh(self) -> None:
         """Works out the biomes and fields again after buildings or forests changed."""
+        finish(self.refresh_steps())
+
+    def refresh_steps(self) -> Steps[None]:
+        """refresh in steps, the town roads in one of their own."""
         self._biomes = biome_grid(self.tile_map)
         # Cells with another biome or mountains within two rings of cells round them, whose
         # pixels may take them: those unlike a cell round them, and those beside such a cell.
@@ -314,8 +320,10 @@ class Ground:
         # 0 for open land, and CLEARING where anything else is built, so the woods give it room.
         woods = np.isin(self._biomes, WOODS) | woodland
         self._woods = np.where(built, CLEARING, woods).astype(np.float32)
-        self.roads = town_roads(self.constructions)
+        yield
+        self.roads = town_roads(self.constructions, self._passable)
         self._road_boxes = _road_boxes(self.roads, self.projection)
+        yield
         grid = self.tile_map.grid
         self._plots = plots_of(self.constructions, FIELD_KINDS)
         # Where each kind's fields sit in the picture, to find those near a block quickly.

@@ -701,7 +701,12 @@ LOGS_A_CHIP = 5
 RECIPES: Mapping[BuildingKind, Recipe] = MappingProxyType(
     _with_merged(
         {
-            BuildingKind.STEEL_MILL: Recipe(Good.STEEL, 30, {Need.IRON: 1.25, Need.COAL: 2.5}),
+            BuildingKind.STEEL_MILL: Recipe(
+                Good.STEEL,
+                30,
+                {Need.IRON: 1.25, Need.COAL: 2.5},
+                swaps={Need.COAL: (Need.GAS, 1.0)},
+            ),
             BuildingKind.POTTER: Recipe(Good.POTS, 25, {Need.CLAY: 0.5}),
             BuildingKind.TILE_WORKS: Recipe(
                 Good.STOVE_TILES, 20, {Need.CLAY: 0.5, Need.SAND: 0.25}
@@ -828,12 +833,12 @@ RECIPES: Mapping[BuildingKind, Recipe] = MappingProxyType(
                 {Need.CASTINGS: 0.05},
                 boost_most=CASTINGS_BOOST,
             ),
-            BuildingKind.BRICKWORKS: Recipe(Good.BRICKS, 13, {Need.CLAY: 4.3}, {Need.COAL: 1.0}),
+            BuildingKind.BRICKWORKS: Recipe(Good.BRICKS, 13, {Need.CLAY: 4.3}, {Need.HEATING: 1.0}),
             BuildingKind.CEMENT_WORKS: Recipe(
-                Good.CEMENT, 9, {Need.LIMESTONE: 5.0}, {Need.COAL: 1.0}
+                Good.CEMENT, 9, {Need.LIMESTONE: 5.0}, {Need.HEATING: 1.0}
             ),
             BuildingKind.GLASSWORKS: Recipe(
-                Good.GLASS, 40, {Need.SAND: 0.5}, {Need.COAL: 0.25, Need.LIMESTONE: 0.25}
+                Good.GLASS, 40, {Need.SAND: 0.5}, {Need.HEATING: 0.25, Need.LIMESTONE: 0.25}
             ),
             BuildingKind.BREWERY: Recipe(Good.BEER, 22, {Need.HOPS: 1 / 3}, {Need.BARRELS: 0.1}),
             BuildingKind.DISTILLERY: Recipe(Good.VODKA, 2, {Need.POTATOES: 5.0}, {Need.GLASS: 0.4}),
@@ -853,6 +858,7 @@ RECIPES: Mapping[BuildingKind, Recipe] = MappingProxyType(
             BuildingKind.SHOE_FACTORY: Recipe(
                 Good.SHOES, 12, {Need.LEATHER: 1.2}, {Need.WAX: 0.5}, boost_most=WAX_BOOST
             ),
+            BuildingKind.NITROGEN_WORKS: Recipe(Good.FERTILISER, 60, {Need.GAS: 1.0}),
             BuildingKind.PLASTICS_WORKS: Recipe(
                 Good.PLASTICS, 60, {Need.OIL: 0.5, Need.CHEMICALS: 0.5}
             ),
@@ -877,7 +883,7 @@ RECIPES: Mapping[BuildingKind, Recipe] = MappingProxyType(
             ),
             BuildingKind.GASWORKS: Recipe(Good.GAS, 40, {Need.COAL: 0.5}),
             BuildingKind.PORCELAIN_WORKS: Recipe(
-                Good.PORCELAIN, 20, {Need.CLAY: 2.1}, {Need.COAL: 0.25}
+                Good.PORCELAIN, 20, {Need.CLAY: 2.1}, {Need.HEATING: 0.25}
             ),
             BuildingKind.SAWMILL: Recipe(
                 Good.PLANKS,
@@ -1070,8 +1076,8 @@ _NEEDS: Mapping[BuildingKind, Mapping[Need, float]] = MappingProxyType(
         BuildingKind.LOGGING_CAMP: {Need.MACHINERY: 3},
         BuildingKind.RAILWAY_WORKS: {Need.STEEL: 120, Need.CASTINGS: 4},
         BuildingKind.POWER_PLANT: {Need.COAL: 100},
-        BuildingKind.DIESEL_POWER_PLANT: {Need.FUEL: 5_000},
-        BuildingKind.GAS_POWER_PLANT: {Need.GAS: 1_500},
+        BuildingKind.DIESEL_POWER_PLANT: {Need.FUEL: 60},
+        BuildingKind.GAS_POWER_PLANT: {Need.GAS: 250},
         BuildingKind.SPACE_CENTER: {Need.ELECTRONICS: 200, Need.FUEL: 600, Need.FOOD: 200},
         BuildingKind.PEAR_HQ: {Need.ELECTRONICS: 300, Need.FOOD: 600},
         BuildingKind.GIGAFACTORY: {
@@ -1216,9 +1222,11 @@ _PIPELINE: tuple[Need | BuildingKind, ...] = (
     Need.BOILER_FUEL,
     BuildingKind.CHEMICAL_WORKS,
     Need.CHEMICALS,
+    BuildingKind.NITROGEN_WORKS,
     Need.FERTILISER,
     BuildingKind.PLASTICS_WORKS,
     Need.PLASTICS,
+    Need.HEATING,
     BuildingKind.BRICKWORKS,
     Need.BRICKS,
     BuildingKind.CEMENT_WORKS,
@@ -1267,7 +1275,6 @@ _PIPELINE: tuple[Need | BuildingKind, ...] = (
     Need.TANKS,
     BuildingKind.PLANE_FACTORY,
     Need.PLANES,
-    Need.HEATING,
     BuildingKind.BREWERY,
     Need.BEER,
     Need.POTATOES,

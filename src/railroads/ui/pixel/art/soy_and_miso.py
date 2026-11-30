@@ -68,6 +68,9 @@ MISO_TUB: RGB = (166, 118, 72)
 MISO_LID: RGB = (200, 162, 112)
 MISO_STRAW: RGB = (206, 178, 112)
 MISO_KOJI: RGB = (240, 236, 222)
+MISO_KAWARA: RGB = (56, 58, 66)
+MISO_SKIRT: RGB = (58, 46, 38)
+MISO_BOARDS: RGB = (122, 106, 90)
 MISO_STONES: tuple[RGB, ...] = (
     (150, 148, 140),
     (172, 168, 158),
@@ -129,6 +132,12 @@ def _sm_yard(
     cv = sum(v for _, v in outline) / len(outline)
     core = [(cu + (u - cu) * 0.8, cv + (v - cv) * 0.8) for u, v in outline]
     lay_ground(p, AIR_SITE, core, surface, fray=2.0, seed=seed + 1)
+
+
+def _miso_patch(p: Painter, points: Sequence[tuple[float, float]], surface: str, seed: int) -> None:
+    """A working patch of `surface` over `points` (u, v), only where the work is done, its edge
+    frayed into the grass."""
+    lay_ground(p, AIR_SITE, points, surface, seed=seed)
 
 
 def _sm_site(points: Sequence[tuple[float, float]]) -> list[Point]:
@@ -1092,46 +1101,279 @@ def _miso_trays(p: Painter, u: float, v: float, count: int) -> None:
         )
 
 
+def _miso_kura(
+    p: Painter, ground: tuple[float, float, float, float], wall: float, rise: float, door: float
+) -> tuple[Face, Face]:
+    """The miso maker's kura on `ground` (u0, u1, v0, v1), `wall` high, its ridge along u: a
+    granite plinth, a skirt of dark timber boards, thick white plaster above with a heavy band
+    under the eaves, a deep doorway `door` metres along its lit wall with plaster doors swung
+    open and a noren the brown of miso hung in it under a little roof, barred windows with
+    plaster shutters, and a heavy roof of black tiles with a white-striped ridge. Returns its lit
+    and shaded walls."""
+    u0, u1, v0, v1 = ground
+    _air_show(p, _air_block(u0 - 0.15, u1 + 0.15, v0 - 0.15, v1 + 0.15, 0, 0.5, SOY_GRANITE))
+    lit, side = _sm_walls(p, u0, u1, v0, v1, 0.5, wall, SOY_PLASTER)
+    for face, long in ((lit, u1 - u0), (side, v1 - v0)):
+        _sm_boards(p, face, 0, long, 0.5, 2.3, MISO_SKIRT, 0.75)
+        _ledge(p, face, 0, long, 2.4, 0.18, 0.22, SOY_PLASTER)
+        _ledge(p, face, 0, long, wall, 0.34, 0.5, SOY_PLASTER)
+        _ledge(p, face, 0, long, wall - 0.55, 0.18, 0.22, SOY_PLASTER)
+    _pane(p, lit, door - 1.1, door + 1.1, 0.5, 2.9, shade(SOY_PLASTER, 0.9), o=0.14)
+    _pane(p, lit, door - 0.9, door + 0.9, 0.5, 2.7, shade(SOY_PLASTER, 0.8), o=0.22)
+    _pane(p, lit, door - 0.7, door + 0.7, 0.5, 2.5, SOY_DOORWAY, o=0.22)
+    for s0 in (door - 1.95, door + 1.15):
+        _pane(p, lit, s0, s0 + 0.8, 0.55, 2.8, SOY_PLASTER, o=0.34)
+        _pane(p, lit, s0 + 0.1, s0 + 0.7, 0.65, 2.7, shade(SOY_PLASTER, 0.94), o=0.36)
+    _sm_noren(p, lit, door - 0.72, door + 0.72, 2.45, 1.05, MISO_BROWN, SOY_PLASTER)
+    _sm_pent(p, lit, door - 1.6, door + 1.6, 3.5, 0.85, 0.35, MISO_KAWARA)
+    long = u1 - u0
+    for s in (door, (door + long) / 2 + 0.9):
+        _sm_window(p, lit, s - 0.4, wall - 1.75, 0.8, 0.8, SOY_PLASTER)
+
+    def gable(face: Face, deep: float, z0: float, zr: float) -> None:
+        _rod(p, face, (0.25, z0 + 0.3), (deep - 0.25, z0 + 0.3), 0.16, MISO_SKIRT)
+        _pane(p, face, deep / 2 - 0.35, deep / 2 + 0.35, z0 + 0.9, z0 + 1.4, SOY_DOORWAY)
+        for t in _sm_steps(deep / 2 - 0.35, deep / 2 + 0.35, 3)[1:-1]:
+            _rod(p, face, (t, z0 + 0.9), (t, z0 + 1.4), 0.05, (70, 70, 74))
+
+    _sm_roof(p, ground, wall, rise, MISO_KAWARA, SOY_PLASTER, True, 0.7, 0.45, True, gable)
+    return lit, side
+
+
+def _miso_vat_shed(
+    p: Painter,
+    u: float,
+    span: tuple[float, float],
+    deep: float,
+    vats: Sequence[float],
+    rng: random.Random,
+) -> None:
+    """A lean-to of dark timber posts under a roof of weathered cedar boards against the shaded
+    end of the kura standing at `u`, from `span` (v0, v1) along it and `deep` metres out,
+    sheltering great squat cedar vats of ripening miso at `vats` (v) along its eave, each
+    pressed down with a heap of river stones on its lid."""
+    v0, v1 = span
+    eave = u + deep
+    top, low = 4.3, 3.3
+    face = Face(AIR_SITE, u, v0, False)
+    _sm_pent(p, face, 0, v1 - v0, top, deep + 0.3, top - low, MISO_BOARDS)
+    _rod(p, face, (0, low - 0.1), (v1 - v0, low - 0.1), 0.2, MISO_SKIRT, deep)
+    things: list[tuple[float, Callable[[], None]]] = []
+    for v in _sm_steps(v0 + 0.15, v1 - 0.15, 3):
+
+        def post(v: float = v) -> None:
+            _air_show(
+                p, _air_block(eave - 0.12, eave + 0.12, v - 0.12, v + 0.12, 0, low, MISO_SKIRT)
+            )
+
+        things.append((eave - v, post))
+    for v in vats:
+
+        def vat(v: float = v) -> None:
+            _sm_tub(p, eave - 0.1, v, 1.12, 1.5, rng, SOY_CEDAR, 1.5)
+
+        things.append((eave - 0.1 - v, vat))
+    for _, draw in sorted(things, key=lambda t: t[0]):
+        draw()
+
+
+def _miso_open_vat(p: Painter, u: float, v: float, r: float, high: float) -> None:
+    """A squat cedar vat standing open while it is packed, the miso in it showing brown and a
+    paddle leant in it."""
+    sides = 18
+    _air_show(p, _air_prism(u, v, 0, high, r, r * 1.03, sides, SOY_CEDAR, cap=False))
+    _sm_staves(p, u, v, 0, high, r, r * 1.03, sides, SOY_CEDAR)
+    for f in (0.2, 0.78):
+        _sm_ring(p, u, v, high * f, r * (1 + 0.03 * f) + 0.02, 0.16, shade(SOY_CEDAR, 0.62))
+    rim = [
+        _sm_at(u + r * 1.03 * math.cos(t), v + r * 1.03 * math.sin(t), high)
+        for t in _sm_steps(0, 2 * math.pi, 24)
+    ]
+    p.polygon(rim, shade(SOY_CEDAR, 0.5))
+    paste = [
+        _sm_at(u + r * 0.92 * math.cos(t), v + r * 0.92 * math.sin(t), high - 0.12)
+        for t in _sm_steps(0, 2 * math.pi, 24)
+    ]
+    p.polygon(paste, MISO_BROWN)
+    x, y = _sm_at(u - 0.2, v + 0.2, high - 0.1)
+    p.blob(x - 0.35 * M, y - 0.12 * M, x + 0.25 * M, y + 0.1 * M, shade(MISO_BROWN, 1.18))
+    _sm_ring(p, u, v, high, r * 1.03, 0.08, shade(SOY_CEDAR, 1.15), "front")
+    _bar(
+        p,
+        _sm_at(u + 0.1, v, high - 0.1),
+        _sm_at(u + 0.6, v - 0.4, high + 1.2),
+        0.12 * M,
+        (196, 160, 112),
+    )
+
+
+def _miso_cauldron(p: Painter, u: float, v: float, rng: random.Random) -> None:
+    """A clay kamado stove with a fire glowing in its mouth and a great black iron cauldron set
+    in it, its heavy wooden lid leant against the stove and the soybeans in it steaming."""
+    clay = (178, 150, 120)
+    lid = (150, 112, 74)
+    lu, lv = u + 1.2, v + 0.2
+    pts = [
+        _sm_at(lu + 0.1 * math.cos(t), lv + 0.8 * math.cos(t), 0.8 + 0.8 * math.sin(t))
+        for t in _sm_steps(0, 2 * math.pi, 20)
+    ]
+    p.polygon(pts, shade(lid, 0.85))
+    _air_show(p, _air_block(u - 1.0, u + 1.0, v - 0.9, v + 0.9, 0, 0.95, clay))
+    _air_show(p, _air_block(u - 1.0, u + 1.0, v - 0.9, v + 0.9, 0.95, 1.05, shade(clay, 1.08)))
+    x, y = _sm_at(u - 0.1, v - 0.9, 0.42)
+    p.blob(x - 0.34 * M, y - 0.3 * M, x + 0.34 * M, y + 0.22 * M, (36, 24, 20))
+    p.blob(x - 0.24 * M, y - 0.1 * M, x + 0.24 * M, y + 0.18 * M, (240, 120, 40))
+    p.blob(x - 0.12 * M, y - 0.02 * M, x + 0.12 * M, y + 0.14 * M, (255, 206, 110))
+    rim = [
+        _sm_at(u + 0.8 * math.cos(t), v + 0.8 * math.sin(t), 1.14)
+        for t in _sm_steps(0, 2 * math.pi, 24)
+    ]
+    p.polygon(rim, (46, 44, 46))
+    beans = [
+        _sm_at(u + 0.66 * math.cos(t), v + 0.66 * math.sin(t), 1.1)
+        for t in _sm_steps(0, 2 * math.pi, 24)
+    ]
+    p.polygon(beans, (206, 170, 112))
+    for _ in range(16):
+        bu, bv = u + rng.uniform(-0.45, 0.45), v + rng.uniform(-0.45, 0.45)
+        bx, by = _sm_at(bu, bv, 1.11)
+        p.blob(bx - 0.07 * M, by - 0.05 * M, bx + 0.07 * M, by + 0.05 * M, (230, 200, 140))
+    _sm_ring(p, u, v, 1.14, 0.8, 0.12, (78, 76, 78), "front")
+    x, y = _sm_at(u, v, 1.2)
+    _miso_billow(p, x, y, 4.4, rng)
+
+
+def _miso_billow(p: Painter, x: float, y: float, high: float, rng: random.Random) -> None:
+    """A thick billow of steam rising `high` metres from a cauldron at (x, y), swelling and
+    thinning as it drifts up and right."""
+    blobs = []
+    for k in range(9):
+        f = k / 8
+        r = (0.75 + 0.95 * f) * M
+        cx = x + (f * 2.0 + rng.uniform(-0.25, 0.25)) * M
+        cy = y - f * high * M
+        blobs.append((cx - r, cy - r * 0.85, cx + r, cy + r * 0.85))
+    p.soft(blobs[:5], STEAM, 0.85, 0.3)
+    p.soft(blobs[4:], STEAM, 0.55, 0.5)
+
+
+def _miso_firewood(p: Painter, u: float, v: float, long: float) -> None:
+    """Split firewood stacked `long` metres along v at (u, v) under a little roof of boards, the
+    cut ends of the logs towards the eye."""
+    wood = (132, 96, 64)
+    _air_show(p, _air_block(u, u + 0.8, v, v + long, 0, 1.1, wood))
+    face = Face(AIR_SITE, u + 0.8, v, False)
+    for row in range(4):
+        z = 0.16 + row * 0.26
+        n = round(long / 0.26)
+        for k in range(n):
+            s = (k + 0.5 + 0.5 * (row % 2)) * long / (n + 0.5)
+            x, y = face.at(s, z, 0.02)
+            r = 0.12 * M
+            p.blob(x - r, y - r, x + r, y + r, (200, 162, 112))
+            p.blob(x - r * 0.45, y - r * 0.45, x + r * 0.45, y + r * 0.45, (170, 130, 86))
+    _air_show(p, _air_block(u - 0.1, u + 0.95, v - 0.1, v + long + 0.1, 1.1, 1.2, MISO_BOARDS))
+
+
+def _miso_carrier(p: Painter, u: float, v: float, coat: RGB) -> None:
+    """A miso maker carrying a wooden tub of mashed soybeans before him in both arms."""
+    _sm_person(p, u, v, coat, "band", 0.1)
+    tu, tv = u + 0.32, v - 0.32
+    _air_show(p, _air_prism(tu, tv, 0.75, 1.2, 0.38, 0.42, 12, SOY_CEDAR, cap=False))
+    for f in (0.25, 0.8):
+        _sm_ring(p, tu, tv, 0.75 + 0.45 * f, 0.41, 0.07, shade(SOY_CEDAR, 0.62), "front")
+    top = [
+        _sm_at(tu + 0.4 * math.cos(t), tv + 0.4 * math.sin(t), 1.2)
+        for t in _sm_steps(0, 2 * math.pi, 16)
+    ]
+    p.polygon(top, (190, 150, 96))
+    x, y = _sm_at(u, v, 1.35)
+    for dx in (-0.22, 0.24):
+        _bar(p, (x + dx * M, y), _sm_at(tu + dx * 0.7, tv, 1.15), 0.11 * M, shade(coat, 0.85))
+
+
 def miso_maker() -> Sprite:
-    """A miso maker's workshop of warm ochre clay between dark timbers under red-brown tiles,
-    a noren the brown of miso over its door; in its yard wooden tubs of ripening miso weighted
-    down with heaps of river stones on their lids, straw bales of soybeans, white sacks of rice
-    koji and a stack of koji trays by the wall, the beans steaming over a clay stove and the
-    miso maker at work."""
+    """A traditional miso brewery: a kura storehouse of thick white plaster over a skirt of dark
+    timber under a heavy roof of black tiles, a noren the brown of miso in its doorway; against
+    its end a lean-to of cedar boards sheltering great squat cedar vats of ripening miso, each
+    pressed down with a heap of river stones; a koji room of warm clay breathing steam from the
+    ventilator on its ridge, soybeans steaming in a great iron cauldron over a clay stove,
+    firewood, straw bales of soybeans and white sacks of salt by the door, a vat being packed
+    with miso and a miso maker carrying a tub of beans to it."""
     rng = random.Random(23)
-    p = Painter(46, 40, (22, 28))
-    yard_pts = [(14.2, 16.8), (29.6, 16.8), (29.6, 28.6), (14.2, 28.6)]
-    ground = _sm_site(yard_pts)
-    _sm_yard(
+    p = Painter(56, 52, (28, 36))
+    kura = (16.5, 25.5, 23.7, 30.1)
+    muro = (13.9, 18.1, 17.7, 21.9)
+    shed = (22.1, 30.1)
+    deep = 3.0
+    _miso_patch(
         p,
         [
-            (14.4, 21.0),
-            (16.0, 19.2),
-            (20.0, 17.6),
-            (26.0, 17.4),
-            (28.8, 18.4),
-            (29.4, 22.5),
-            (29.0, 28.4),
-            (14.4, 28.4),
+            (15.1, 16.7),
+            (17.9, 14.9),
+            (21.5, 13.9),
+            (25.1, 14.7),
+            (28.1, 16.3),
+            (30.1, 18.5),
+            (30.7, 21.5),
+            (30.5, 25.1),
+            (29.9, 28.5),
+            (28.1, 30.3),
+            (27.5, 26.5),
+            (26.7, 23.3),
+            (23.5, 23.1),
+            (18.5, 23.1),
+            (14.5, 22.1),
+            (13.9, 19.3),
         ],
+        "gravel",
         110,
     )
-    shop = (15.0, 23.5, 23.0, 28.0)
-    _sm_cast(p, ground, [_sm_box(*shop, 5.6)], 0.32)
-    _miso_workshop(p, shop, 3.8, 1.6, (3.0, 4.6))
-    _miso_stove(p, 25.4, 25.6, rng)
+    _miso_patch(
+        p,
+        [
+            (18.9, 16.5),
+            (21.3, 15.7),
+            (23.3, 16.3),
+            (23.7, 18.5),
+            (22.7, 19.7),
+            (20.1, 19.9),
+            (18.7, 18.7),
+        ],
+        "earth",
+        111,
+    )
+    site = _sm_site(
+        [
+            (22.5 + 10.5 * math.cos(t), 22.5 + 10.5 * math.sin(t))
+            for t in _sm_steps(0, 2 * math.pi, 24)
+        ]
+    )
+    _sm_cast(
+        p,
+        site,
+        [
+            _sm_box(*kura, 9.0),
+            _sm_box(kura[1], kura[1] + deep, *shed, 4.3),
+            _sm_box(*muro, 4.6),
+        ],
+        0.3,
+    )
+    _sm_persimmon(p, 27.5, 30.9, 4.6, rng)
+    _miso_kura(p, kura, 6.6, 2.4, 3.4)
+    _miso_vat_shed(p, kura[1], shed, deep, (23.5, 25.9, 28.3), rng)
+    _miso_muro(p, muro, 3.0, rng, MISO_KAWARA, 0.8)
+    _miso_firewood(p, 18.2, 17.9, 2.2)
     for k in range(3):
-        _sm_bale(p, 15.3, 21.9 - 0.56 * k, 0, 0.8, 0.26)
+        _sm_bale(p, 22.0, 23.4 - 0.56 * k, 0, 0.8, 0.27)
     for k in range(2):
-        _sm_bale(p, 15.3, 21.6 - 0.56 * k, 0.45, 0.8, 0.26)
-    _miso_trays(p, 20.6, 21.9, 6)
-    for u in (21.9, 22.5):
-        _sm_sack(p, u, 22.2, MISO_KOJI)
-    tubs = [(24.4, 20.8), (26.5, 21.5), (27.3, 19.3), (25.3, 18.6), (23.0, 18.6)]
-    for u, v in sorted(tubs, key=lambda q: q[0] - q[1]):
-        _sm_tub(p, u, v, 0.62, 0.9, rng)
-    _sm_person(p, 21.6, 19.8, (150, 96, 58), "band", 0.3)
-    _sm_persimmon(p, 14.4, 22.6, 4.8, rng)
+        _sm_bale(p, 22.1, 23.1 - 0.56 * k, 0.46, 0.8, 0.27)
+    for u, v in ((23.4, 23.2), (24.1, 23.3), (23.8, 22.6)):
+        _sm_sack(p, u, v, MISO_KOJI, 0.7)
+    _sm_stone_heap(p, 29.7, 20.9, 0, 0.9, rng, 0.8)
+    _miso_open_vat(p, 26.5, 19.5, 0.95, 1.3)
+    _miso_cauldron(p, 20.9, 18.1, rng)
+    _miso_carrier(p, 24.3, 19.3, INDIGO)
     return p.sprite()
 
 
@@ -1432,12 +1674,17 @@ def mega_soy_sauce_brewery() -> Sprite:
 
 
 def _miso_muro(
-    p: Painter, ground: tuple[float, float, float, float], wall: float, rng: random.Random
+    p: Painter,
+    ground: tuple[float, float, float, float],
+    wall: float,
+    rng: random.Random,
+    roof: RGB = MISO_ROOF,
+    haze: float = 0.35,
 ) -> None:
     """A koji room on `ground` (u0, u1, v0, v1): thick walls of brown clay where the rice is
     kept warm while the koji mould grows on it, a low door on its lit gable end curtained with
-    a straw mat, and a raised ventilator of slats along the ridge of its red-brown roof breathing
-    a little warm haze."""
+    a straw mat, and a raised ventilator of slats along the ridge of its `roof` of tiles breathing
+    warm haze `haze` thick."""
     u0, u1, v0, v1 = ground
     _air_show(p, _air_block(u0 - 0.12, u1 + 0.12, v0 - 0.12, v1 + 0.12, 0, 0.4, (150, 140, 124)))
     lit, side = _sm_walls(p, u0, u1, v0, v1, 0.4, wall, MISO_CLAY)
@@ -1455,7 +1702,7 @@ def _miso_muro(
         _rod(p, lit, (mid - 0.55, z), (mid + 0.55, z), 0.03, shade(MISO_STRAW, 0.7), 0.06)
     _rod(p, lit, (mid - 0.75, 2.1), (mid + 0.75, 2.1), 0.14, MISO_TIMBER)
     rise = 1.6
-    _sm_roof(p, ground, wall, rise, MISO_ROOF, MISO_CLAY, False, 0.55, 0.4)
+    _sm_roof(p, ground, wall, rise, roof, MISO_CLAY, False, 0.55, 0.4)
     zr = wall + rise
     um = (u0 + u1) / 2
     box = (um - 0.6, um + 0.6, v0 + 1.2, v1 - 1.2)
@@ -1463,12 +1710,12 @@ def _miso_muro(
     for face, long in ((vl, 1.2), (vs, box[3] - box[2])):
         for t in _sm_steps(0.1, long - 0.1, max(2, round(long / 0.28))):
             _rod(p, face, (t, zr), (t, zr + 0.7), 0.06, (140, 104, 70))
-    _sm_roof(p, box, zr + 0.8, 0.55, MISO_ROOF, MISO_TIMBER, False, 0.45, 0.3)
+    _sm_roof(p, box, zr + 0.8, 0.55, roof, MISO_TIMBER, False, 0.45, 0.3)
     x, y = _sm_at(um, (v0 + v1) / 2, zr + 1.6)
     p.soft(
         [(x - 1.2 * M, y - 1.6 * M, x + 0.8 * M, y), (x, y - 2.6 * M, x + 1.8 * M, y - 1.0 * M)],
         STEAM,
-        0.35,
+        haze,
         0.5,
     )
 
