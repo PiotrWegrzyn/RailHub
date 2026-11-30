@@ -302,7 +302,8 @@ The ideas every change to the game should follow.
 - A town is made of whole hexagons, never loose triangles. A cell with anything that does not grow
   from the land (homes, works, shops, churches, ports) gets a road all round it, along every edge
   it shares with land, and its empty sixths are filled: gardens, parks, squares and markets by
-  the people round it, or a poor yard where too few cells round it are built up. Such cells side
+  the people round it, gardens where too few cells round it are built up. Gardens lie on the
+  land's own grass; only the richer parks are mown and the squares paved. Such cells side
   by side share a road along their common edge, and a loose piece of road joins the rest by the
   shortest way round the cells.
   Fields, farms, mines, quarries and logging camps keep their own ground and no road. Track and
