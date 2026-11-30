@@ -44,6 +44,7 @@ from railroads.ui.pixel.models import (
     shade,
     without_fine,
 )
+from railroads.ui.pixel.train_scale import SCALE
 from railroads.ui.pixel.wagons import SECTION_GOODS, car, dining, section
 
 type Points = tuple[FloatArray, FloatArray, FloatArray]
@@ -53,8 +54,6 @@ HEADINGS = 24
 # valve gear, pipes, grab irons and the like, which only clutter a smaller picture.
 FINEST_FROM = 6
 DETAIL = 2
-# Trains are modelled in cells and drawn this much smaller, to sit on the narrow track.
-SCALE = 0.27
 
 BLACK_IRON: RGB = (48, 48, 54)
 SMOKEBOX: RGB = (72, 72, 80)
@@ -94,10 +93,9 @@ OCHRE: RGB = (176, 136, 62)
 OAK: RGB = (178, 98, 42)
 ROCKET_YELLOW: RGB = (236, 196, 32)
 
-# Sizes in cells: how far apart the engine and cars sit, and their half lengths.
+# Half the length of the boxcab and of the express, in model cells.
 BOXCAB_HALF = 0.36
 EXPRESS_HALF = 0.42
-COUPLING = 0.04
 # How far a diesel's or electric's roof rises over the top of its sides at the middle.
 ROOF_RISE = 0.015
 UNIT_HALF_WIDTH = 0.085
