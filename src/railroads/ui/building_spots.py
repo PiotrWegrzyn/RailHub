@@ -31,6 +31,15 @@ SLOT_RADIUS = 0.3
 # in cells, and how far either side of straight back it may stand, in radians.
 FARMSTEAD_OUT = 0.42
 FARMSTEAD_SWING = 0.7
+# How far round its farmstead a field filling its cell keeps clear, in cells: either side of it,
+# behind it and in front of it, the yard the farmstead's buildings stand round, so they stand on
+# their own ground rather than on the crop. Its rounded corners reach out to the ends of the
+# wings; a grove keeps the crowns of its trees out of it too.
+FARMSTEAD_CLEARING = (0.22, 0.14, 0.11)
+# How far in front of its farmstead a field of crops in rows begins, in cells: at a straight
+# headland square to the way the farmstead stands from the cell's middle, all behind it left to
+# the farmyard.
+FARMSTEAD_HEADLAND = 0.1
 # How far from its cell's middle the open middle of a field filling its cell lies, in cells,
 # straight across the cell from its farmstead.
 FIELD_MIDDLE_OUT = 0.14
@@ -103,9 +112,9 @@ def _cell_spots(
         if not isinstance(one, Building):
             continue
         if one.kind in at_back:
-            turn = farmstead_turn(first_edge(row, col))
-            x.append(center_x + FARMSTEAD_OUT * math.cos(turn))
-            y.append(center_y + FARMSTEAD_OUT * math.sin(turn))
+            dx, dy = farmstead_offset(first_edge(row, col))
+            x.append(center_x + dx)
+            y.append(center_y + dy)
         else:
             slots = np.arange(start, start + one.space) + 0.5
             angles = _cell_turn(row, col) + 2 * math.pi * slots / CELL_SPACE
@@ -223,6 +232,31 @@ def farmstead_turn(edge: int) -> float:
     radians, in a cell whose first slot faces `edge` (first_edge): about straight back, swung up
     to FARMSTEAD_SWING either way from cell to cell."""
     return -math.pi / 2 + FARMSTEAD_SWING * math.sin(_edge_turn(edge) * 37)
+
+
+def farmstead_offset(edge: int) -> tuple[float, float]:
+    """Where the farmstead of a field filling its cell stands from the cell's middle, in cells,
+    in a cell whose first slot faces `edge` (first_edge)."""
+    turn = farmstead_turn(edge)
+    return FARMSTEAD_OUT * math.cos(turn), FARMSTEAD_OUT * math.sin(turn)
+
+
+def in_clearing(dx: FloatArray, dy: FloatArray, grow: float = 0.0) -> npt.NDArray[np.bool_]:
+    """Which points (`dx`, `dy`) cells from their farmstead lie in the yard its field keeps clear
+    round it (FARMSTEAD_CLEARING), grown by `grow` cells: a rounded oblong, wider than deep."""
+    across, behind, ahead = FARMSTEAD_CLEARING
+    deep = np.where(dy < 0, behind, ahead) + np.float32(grow)
+    rx, ry = dx / np.float32(across + grow), dy / deep
+    return rx**4 + ry**4 < 1
+
+
+def behind_headland(dx: FloatArray, dy: FloatArray, edge: int) -> npt.NDArray[np.bool_]:
+    """Which points (`dx`, `dy`) cells from the middle of a cell whose first slot faces `edge`
+    (first_edge) lie behind the headland of its field of crops, on the farmstead's side
+    (FARMSTEAD_HEADLAND)."""
+    turn = farmstead_turn(edge)
+    toward = dx * np.float32(math.cos(turn)) + dy * np.float32(math.sin(turn))
+    return toward > np.float32(FARMSTEAD_OUT - FARMSTEAD_HEADLAND)
 
 
 def field_middle(edge: int) -> tuple[float, float]:

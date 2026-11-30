@@ -118,27 +118,10 @@ HINTS = {
         "Right click cancels."
     ),
     Tool.TRACK: (
-        f"Click where track starts, then where it goes; starting or ending on track joins it. "
-        f"{dollars(TRACK_PRICE)} a cell on the flat, {dollars(HILLS_PRICE)} in hills, {times(STREAM_FACTOR)} that "
-        f"across a minor river, {dollars(BRIDGE_PRICE)} a wooden bridge and more for newer ones, "
-        f"{dollars(TUNNEL_PRICE)} a tunnel; "
-        f"double track {TRACK_WIDTH_FACTORS[TrackWidth.DOUBLE]:g} times as much, quadruple "
-        f"{TRACK_WIDTH_FACTORS[TrackWidth.QUADRUPLE]:g} times, and wires "
-        f"{ELECTRIC_TRACK_FACTOR - 1:g} times a single track's price again for each track, a "
-        f"maglev guideway {dollars(MAGLEV_TRACK_PRICE)} a cell more. Laying it along your track "
-        "widens or electrifies that, or makes it a guideway. Buildings in the way move aside, from "
-        f"{dollars(DEMOLITION_PER_POINT[Points.POPULATION])} a house or field, and {share_of(ANGER_SURCHARGE)} that "
-        "again for each point of anger people feel at your company, your own buildings "
-        "excepted. Right click cancels."
+        "Click where the track starts, then where it goes; starting or ending on track joins it. "
+        "Laying it along your track widens or electrifies that. Right click cancels."
     ),
-    Tool.BULLDOZE: (
-        f"Click a cell to clear it: homes from {dollars(DEMOLITION_PER_POINT[Points.POPULATION])}, "
-        f"fields {dollars(DEMOLITION_PER_POINT[Points.FOOD])}, factories and mines from "
-        f"{dollars(DEMOLITION_PER_POINT[Points.INDUSTRY])}, a skyscraper "
-        f"{dollars(SKYSCRAPER_DEMOLITION)}, each not your own {share_of(ANGER_SURCHARGE)} that again for each point "
-        f"of anger people feel at your company, and raising it; track {share_of(TRACK_REMOVAL_SHARE)} "
-        f"of its price, a station {dollars(STATION_REMOVAL)}. One-off buildings stay. Right click cancels."
-    ),
+    Tool.BULLDOZE: ("Click a cell to clear it. One-off buildings stay. Right click cancels."),
     Tool.ADD_PLATFORM: (
         f"Click a free cell up to {PLATFORM_REACH} cells from the station for its new platform; "
         "Q or the mouse wheel turns its track. Clearing the cell costs what moving the buildings "
@@ -154,6 +137,29 @@ HINTS = {
     Tool.MOVE_STATION: (
         f"Click where the station goes: {dollars(STATION_PRICE)} and clearing the cell. Its trains, "
         "name and goods go with it; its level and storage start again. Right click cancels."
+    ),
+}
+# What each tool's prices are, in a tooltip beside its hint.
+PRICES = {
+    Tool.TRACK: (
+        f"{dollars(TRACK_PRICE)} a cell on the flat, {dollars(HILLS_PRICE)} in hills, "
+        f"{times(STREAM_FACTOR)} that across a minor river, {dollars(BRIDGE_PRICE)} a wooden "
+        f"bridge and more for newer ones, {dollars(TUNNEL_PRICE)} a tunnel; double track "
+        f"{TRACK_WIDTH_FACTORS[TrackWidth.DOUBLE]:g} times as much, quadruple "
+        f"{TRACK_WIDTH_FACTORS[TrackWidth.QUADRUPLE]:g} times, and wires "
+        f"{ELECTRIC_TRACK_FACTOR - 1:g} times a single track's price again for each track, a "
+        f"maglev guideway {dollars(MAGLEV_TRACK_PRICE)} a cell more. Buildings in the way move "
+        f"aside, from {dollars(DEMOLITION_PER_POINT[Points.POPULATION])} a house or field, and "
+        f"{share_of(ANGER_SURCHARGE)} that again for each point of anger people feel at your "
+        "company, your own buildings excepted."
+    ),
+    Tool.BULLDOZE: (
+        f"Homes from {dollars(DEMOLITION_PER_POINT[Points.POPULATION])}, fields "
+        f"{dollars(DEMOLITION_PER_POINT[Points.FOOD])}, factories and mines from "
+        f"{dollars(DEMOLITION_PER_POINT[Points.INDUSTRY])}, a skyscraper "
+        f"{dollars(SKYSCRAPER_DEMOLITION)}, each not your own {share_of(ANGER_SURCHARGE)} that "
+        "again for each point of anger people feel at your company, and raising it; track "
+        f"{share_of(TRACK_REMOVAL_SHARE)} of its price, a station {dollars(STATION_REMOVAL)}."
     ),
 }
 TOOL_BUTTONS = (
@@ -228,12 +234,11 @@ def bridge_tip(bridge: Bridge) -> str:
 
 
 MAGLEV_TIP = (
-    f"A concrete guideway for maglev engines, which run on nothing else, and nothing else runs "
-    f"on it: {dollars(MAGLEV_TRACK_PRICE)} a cell more, {dollars(MAGLEV_TRACK_UPKEEP)} a month "
-    f"more ({TRACK_WIDTH_UPKEEP_FACTORS[TrackWidth.DOUBLE]:g} times that on double track, "
-    f"{TRACK_WIDTH_UPKEEP_FACTORS[TrackWidth.QUADRUPLE]:g} on quadruple). Laid over "
-    "your track it takes "
-    "the place of the rails."
+    "A concrete guideway on pillars for maglev engines, which run on nothing else, and nothing "
+    f"else runs on it: {dollars(MAGLEV_TRACK_PRICE)} a cell and {dollars(MAGLEV_TRACK_UPKEEP)} a "
+    "month for each beam, one on single track and two on double; it is never quadruple. Laid "
+    "along your track it stands above the rails, which other trains go on running on, and maglevs "
+    "and trains under them never wait for each other."
 )
 
 
@@ -332,7 +337,7 @@ class BuildMenu:
         if not self.quadruple_open and self.track_width == TrackWidth.QUADRUPLE:
             self.lay(TrackWidth.DOUBLE, self.electric, self.maglev)
         for width, label, tooltip in WIDTH_BUTTONS:
-            if width == TrackWidth.QUADRUPLE and not self.quadruple_open:
+            if width == TrackWidth.QUADRUPLE and (not self.quadruple_open or self.maglev):
                 continue
             if toggle_button(label, self.track_width == width, tooltip, (0, BUTTON_HEIGHT)):
                 self.lay(width, self.electric, self.maglev)
@@ -385,8 +390,11 @@ class BuildMenu:
         self.preview_to = None
 
     def lay(self, width: TrackWidth, electric: bool, maglev: bool = False) -> None:
-        """Sets what the track tool lays, and plans the previewed track again. Maglev track
-        carries no wires, so choosing one leaves out the other."""
+        """Sets what the track tool lays, and plans the previewed track again. A maglev guideway
+        carries no wires and is single or double, so choosing one leaves out wires and quadruple
+        track."""
+        if maglev and width == TrackWidth.QUADRUPLE:
+            width = TrackWidth.DOUBLE
         self.track_width, self.electric, self.maglev = width, electric and not maglev, maglev
         self.preview_to = None
 
@@ -399,6 +407,9 @@ class BuildMenu:
             colored(BRASS, self.message)
         if self.tool in HINTS:
             imgui.text_disabled(HINTS[self.tool])
+        if self.tool in PRICES:
+            imgui.text_disabled(f"{fa.ICON_FA_QUESTION_CIRCLE}  Prices")
+            tip(PRICES[self.tool])
         if self.tool == Tool.TRACK and self.preview is not None and self.preview_price is not None:
             moving = moving_note(self.preview_moved, self.preview_angering)
             colored(BRASS, f"This track: {dollars(self.preview_price)}{moving}")
@@ -656,11 +667,11 @@ def _track_lines(
         }[piece.width]
         for side in sides:
             lane = points if not side else lane_of(index, side)
+            if piece.rails:
+                lines.append((lane, shade(RAIL), max(1.0, width * 0.5)))
             if piece.maglev:
                 lines.append((lane, shade(GUIDEWAY_EDGE), width * 1.3))
                 lines.append((lane, shade(GUIDEWAY), width * 0.9))
-            else:
-                lines.append((lane, shade(RAIL), max(1.0, width * 0.5)))
     for piece, points in pieces:
         if piece.electric and piece.bed != TrackBed.TUNNEL:
             lifted = [imgui.ImVec2(point.x, point.y - width * 1.2) for point in points]

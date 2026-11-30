@@ -1,26 +1,43 @@
 """The clock maker, the mirror maker and the builder's yard, built like models on a layout and
 measured in metres by the house (parts.METRE).
 
-The clock maker is a watchmaker's workshop: a narrow two-storey house of honey stone with a top
-shop of walnut boards over it, lit by one long row of windows for the fine work, its shop window
-glinting with brass, and on its gable a little wooden bell-cote with a turret clock under a green
-copper cap. A longcase clock stands strapped on a handcart at its door.
+The clock maker is a watchmaker's workshop with a slender clock tower at its end: a two-storey
+house of honey stone with a top shop of walnut boards over it, lit by one long row of windows for
+the fine work, its shop window glinting with brass and a round clock hung out on an iron bracket
+as its sign; the tower's dials are set into its walls in gilt bezels, over them an open belfry and
+a green copper spire. A longcase clock stands strapped on a handcart at its door. The shared clock
+pieces here (dials, ashlar, arched windows, spires) also build the big and mega clock makers
+(railroads.ui.pixel.art.showpieces).
 
-The mirror maker is a silvering workshop rendered in silver grey under a zinc roof, a louvred
-vent on its ridge and tall windows framed in pale blue; panes of mirror glass lean in racks in its
-yard, catching the sky in bright cool reflections, and two men carry a big pane across it.
+The mirror maker is a little palace of glass: a cream hall with gilt pilasters, tall windows
+glazed with mirror glass shining with the sky and a glazed dome on its ridge; panes of mirror lean
+in racks before it, a gilt-framed mirror flashes the sun, and two men carry a big pane across it.
+Its pieces (mirror glass, racks, crates, carriers) also dress the big and mega mirror makers.
 
-The builder's yard is a contractor's yard behind a board fence: a weatherboarded office, a lean-to
-of cement sacks and lime barrels, stacks of red bricks on pallets, crates of glass, scaffold poles
-standing and lying on trestles, ladders, a sand heap, a handcart and a timber derrick hoisting a
-pallet of bricks, with workmen at the winch, the barrow and the hod."""
+The builder's yard is a contractor's yard on trodden earth: a two-storey brick office with the
+builder's name on a board across its front, a lean-to of cement sacks and lime casks, a steam
+shovel digging a foundation, a drum concrete mixer by heaps of sand and gravel, cubes of red
+bricks on pallets, stacks of planks and scaffold poles on trestles, with labourers at the mixer,
+the barrow and the hod."""
 
 import math
 import random
 from collections.abc import Callable
+from dataclasses import dataclass
 from itertools import pairwise
 
-from railroads.ui.pixel.art.arms_and_rails import _block, _cylinder, _face, _straight
+from railroads.ui.pixel.art.arms_and_rails import (
+    TOWARDS,
+    _block,
+    _clip,
+    _cylinder,
+    _dot,
+    _face,
+    _normal,
+    _straight,
+    _tone,
+    _turned3,
+)
 from railroads.ui.pixel.art.grounds import lay_ground
 from railroads.ui.pixel.art.homes import (
     Face,
@@ -28,10 +45,8 @@ from railroads.ui.pixel.art.homes import (
     Roof,
     Slope,
     Wall,
-    _boarding,
     _caps,
     _casement,
-    _fence,
     _gutter,
     _hall,
     _ledge,
@@ -39,6 +54,7 @@ from railroads.ui.pixel.art.homes import (
     _rod,
     _roof_plane,
     _shadow,
+    _steps,
 )
 from railroads.ui.pixel.art.painter import RGB, Painter, Point, Sprite, shade
 from railroads.ui.pixel.art.parts import METRE, _bar
@@ -46,6 +62,9 @@ from railroads.ui.pixel.art.parts import METRE, _bar
 M = METRE
 
 type Ground = tuple[float, float, float, float]
+type Vec = tuple[float, float, float]
+# Points on a wall: `s` along it and `z` up it, in metres.
+type Plane = list[tuple[float, float]]
 
 CY_SKIN: RGB = (226, 184, 152)
 CY_SPARK: RGB = (255, 255, 255)
@@ -54,22 +73,6 @@ CY_SPARK: RGB = (255, 255, 255)
 def _cy_frame(u: float, v: float) -> Frame:
     """The frame whose ground point (u, v) falls on the sprite's anchor."""
     return Frame(-(u + v) * M, -(u - v) * M / 2)
-
-
-def _cy_ground(p: Painter, f: Frame, corners: list[tuple[float, float]], colour: RGB) -> None:
-    """A flat patch of ground through `corners` (u, v)."""
-    p.polygon([f.at(u, v) for u, v in corners], colour)
-
-
-def _cy_soft(
-    p: Painter, f: Frame, spots: list[tuple[float, float, float]], colour: RGB, alpha: float
-) -> None:
-    """Soft patches of `colour` over the ground, one round each (u, v, reach)."""
-    blobs = []
-    for u, v, r in spots:
-        x, y = f.at(u, v)
-        blobs.append((x - r * M, y - r * M / 2, x + r * M, y + r * M / 2))
-    p.soft(blobs, colour, alpha, 0.5 * M)
 
 
 def _cy_oval(u: float, v: float, ru: float, rv: float) -> list[tuple[float, float]]:
@@ -321,11 +324,19 @@ def _cy_wheel(
 
 CLOCK_STONE: RGB = (220, 190, 136)
 CLOCK_DRESSED: RGB = (232, 210, 166)
+CLOCK_PLINTH: RGB = (168, 140, 100)
 CLOCK_WALNUT: RGB = (108, 72, 46)
 CLOCK_DARK_WALNUT: RGB = (78, 50, 34)
 CLOCK_BRASS: RGB = (218, 176, 82)
+CLOCK_GILT: RGB = (224, 178, 72)
+CLOCK_GILT_LIGHT: RGB = (252, 228, 146)
+CLOCK_GILT_DARK: RGB = (148, 104, 38)
+CLOCK_BRONZE: RGB = (176, 130, 62)
 CLOCK_DIAL: RGB = (248, 246, 236)
 CLOCK_HANDS: RGB = (30, 28, 30)
+CLOCK_SHINE: RGB = (255, 255, 255)
+CLOCK_IRON: RGB = (52, 50, 54)
+CLOCK_DARK: RGB = (44, 38, 40)
 CLOCK_SLATE: RGB = (80, 86, 100)
 CLOCK_COPPER: RGB = (98, 150, 132)
 CLOCK_GLASS: RGB = (92, 120, 146)
@@ -334,47 +345,517 @@ CLOCK_GREEN: RGB = (40, 90, 60)
 CLOCK_FLOWERS: tuple[RGB, ...] = ((218, 44, 52), (240, 176, 48), (232, 128, 184), (246, 244, 236))
 
 # The workshop's ground (u0, u1, v0, v1), its walls' height, the roof's rise and where the upper
-# floor begins.
-CLOCK_SHOP: Ground = (3.2, 15.8, 4.0, 10.0)
+# floor begins, and the ground of the clock tower at its end.
+CLOCK_SHOP: Ground = (2.4, 12.4, 3.8, 9.8)
 CLOCK_HIGH, CLOCK_RISE, CLOCK_FLOOR = 6.6, 2.9, 3.15
+CLOCK_TOWER: Ground = (12.0, 14.9, 2.9, 5.8)
 
 
-def _clock_dial(p: Painter, face: Face, s: float, z: float, r: float, o: float = 0.02) -> None:
-    """A white clock dial `r` round centred `s` along a wall and `z` up it, in a brass bezel, with
-    hour marks and its black hands at ten past ten."""
+def _clock_ring(s: float, z: float, r: float, n: int = 32) -> Plane:
+    """A circle `r` round (s, z) on a wall, `n` points on it."""
+    return [
+        (s + r * math.cos(2 * math.pi * k / n), z + r * math.sin(2 * math.pi * k / n))
+        for k in range(n)
+    ]
 
-    def ring(radius: float, out: float) -> list[Point]:
-        return [
-            face.at(s + radius * math.cos(t), z + radius * math.sin(t), out)
-            for t in [2 * math.pi * k / 24 for k in range(24)]
+
+def _clock_arc(s: float, z: float, r0: float, r1: float, a0: float, a1: float) -> Plane:
+    """The band between circles `r0` and `r1` round (s, z), from `a0` to `a1` degrees."""
+    steps = max(2, round(abs(a1 - a0) / 10))
+    ts = [math.radians(a0 + (a1 - a0) * k / steps) for k in range(steps + 1)]
+    outer = [(s + r1 * math.cos(t), z + r1 * math.sin(t)) for t in ts]
+    inner = [(s + r0 * math.cos(t), z + r0 * math.sin(t)) for t in reversed(ts)]
+    return outer + inner
+
+
+@dataclass(frozen=True)
+class Facet:
+    """An upright wall of a turned or many-sided body in metres: `s` along it from (u, v) the way
+    (du, dv), `z` up and `o` out of it, toned `k` times by the light."""
+
+    frame: Frame
+    u: float
+    v: float
+    du: float
+    dv: float
+    k: float
+    lit: bool = True
+
+    def at(self, s: float, z: float, o: float = 0) -> Point:
+        return self.frame.at(
+            self.u + s * self.du + o * self.dv, self.v + s * self.dv - o * self.du, z
+        )
+
+    def tone(self, colour: RGB, k: float = 1) -> RGB:
+        return shade(colour, self.k * k)
+
+
+# A wall to draw on: one along the lit or the shaded side, or turned any way.
+type Side = Face | Facet
+
+
+def _clock_on(face: Side, points: Plane, o: float = 0.0) -> list[Point]:
+    """Points (s, z) on a wall `o` out of it, on the screen."""
+    return [face.at(s, z, o) for s, z in points]
+
+
+def _clock_arch(s0: float, s1: float, z0: float, z1: float, pointed: bool) -> Plane:
+    """The outline of an opening from `s0` to `s1` along a wall and from `z0` up to its crown at
+    `z1`: a pointed arch drawn from two centres, or a round one."""
+    w = s1 - s0
+    if pointed:
+        spring = z1 - w * math.sqrt(3) / 2
+        left = [
+            (s1 + w * math.cos(math.radians(a)), spring + w * math.sin(math.radians(a)))
+            for a in (180, 170, 160, 150, 140, 130, 120)
         ]
+        right = [
+            (s0 + w * math.cos(math.radians(a)), spring + w * math.sin(math.radians(a)))
+            for a in (60, 50, 40, 30, 20, 10, 0)
+        ]
+        return [(s0, z0), *left, *right[1:], (s1, z0)]
+    spring = z1 - w / 2
+    top = [
+        (
+            (s0 + s1) / 2 + w / 2 * math.cos(math.radians(a)),
+            spring + w / 2 * math.sin(math.radians(a)),
+        )
+        for a in range(180, -1, -15)
+    ]
+    return [(s0, z0), *top, (s1, z0)]
 
-    p.polygon(ring(r + 0.11, o), face.tone(CLOCK_BRASS), face.tone(shade(CLOCK_BRASS, 0.6)))
-    p.polygon(ring(r, o + 0.01), face.tone(CLOCK_DIAL))
-    for k in range(12):
-        t = 2 * math.pi * k / 12
+
+def _clock_dial(
+    p: Painter,
+    face: Side,
+    s: float,
+    z: float,
+    r: float,
+    o: float = 0.03,
+    *,
+    time: tuple[int, int] = (10, 10),
+    frame: RGB | None = None,
+) -> None:
+    """A clock dial `r` metres round set into a wall at (s, z), in the wall's own light: a soft
+    shadow round it, a gilt bezel bright along its upper left and dark along its lower right, a
+    cream dial, a black chapter ring, twelve hour marks heavier at the quarters, black hands
+    showing `time` with a gilt boss, and the sky shining on its glass. With `frame` it sits in a
+    square gilt frame whose corners are filled in `frame`, each with a gilt boss."""
+    bezel = r * 0.13 + 0.04
+    if frame is not None:
+        half = r + bezel + r * 0.16
+        square = [
+            (s - half, z - half),
+            (s + half, z - half),
+            (s + half, z + half),
+            (s - half, z + half),
+        ]
+        p.glaze(_clock_on(face, [(a + 0.12, b - 0.14) for a, b in square], o), (20, 18, 30), 0.35)
+        p.polygon(_clock_on(face, square, o), face.tone(CLOCK_GILT), face.tone(CLOCK_GILT_DARK))
+        inner = half - r * 0.07
+        corners = [(s - inner, z - inner), (s + inner, z - inner), (s + inner, z + inner)]
+        corners.append((s - inner, z + inner))
+        p.polygon(_clock_on(face, corners, o + 0.01), face.tone(frame))
+        for ds, dz in ((-1, 1), (1, 1), (-1, -1), (1, -1)):
+            cs, cz = s + ds * (inner - r * 0.18), z + dz * (inner - r * 0.18)
+            p.polygon(
+                _clock_on(face, _clock_ring(cs, cz, r * 0.09, 10), o + 0.02), face.tone(CLOCK_GILT)
+            )
+        p.polygon(
+            _clock_on(
+                face,
+                [
+                    (s - half, z + half),
+                    (s + half, z + half),
+                    (s + inner, z + inner),
+                    (s - inner, z + inner),
+                ],
+                o + 0.01,
+            ),
+            face.tone(CLOCK_GILT_LIGHT),
+        )
+        p.polygon(
+            _clock_on(
+                face,
+                [
+                    (s - half, z - half),
+                    (s - half, z + half),
+                    (s - inner, z + inner),
+                    (s - inner, z - inner),
+                ],
+                o + 0.01,
+            ),
+            face.tone(shade(CLOCK_GILT, 1.12)),
+        )
+    else:
+        p.glaze(
+            _clock_on(face, _clock_ring(s + 0.1, z - 0.12, r + bezel + 0.05), o), (20, 18, 30), 0.35
+        )
+    p.polygon(_clock_on(face, _clock_ring(s, z, r + bezel), o), face.tone(CLOCK_GILT))
+    p.polygon(
+        _clock_on(face, _clock_arc(s, z, r, r + bezel, 70, 210), o + 0.005),
+        face.tone(CLOCK_GILT_LIGHT),
+    )
+    p.polygon(
+        _clock_on(face, _clock_arc(s, z, r, r + bezel, 250, 390), o + 0.005),
+        face.tone(CLOCK_GILT_DARK),
+    )
+    p.polygon(_clock_on(face, _clock_ring(s, z, r), o + 0.01), face.tone(CLOCK_DIAL))
+    fine = r >= 0.9
+    if fine:
+        ring = max(0.025, r * 0.035)
+        p.polygon(
+            _clock_on(face, _clock_arc(s, z, r * 0.9 - ring, r * 0.9, 0, 360), o + 0.015),
+            face.tone((70, 64, 62)),
+        )
+    for k in range(12) if fine else range(0, 12, 3):
+        t = math.radians(90 - 30 * k)
+        heavy = k % 3 == 0
+        inner = r * (0.62 if heavy else 0.7) if fine else r * 0.72
         _rod(
             p,
             face,
-            (s + r * 0.78 * math.cos(t), z + r * 0.78 * math.sin(t)),
-            (s + r * 0.92 * math.cos(t), z + r * 0.92 * math.sin(t)),
-            0.04,
+            (s + inner * math.cos(t), z + inner * math.sin(t)),
+            (s + r * 0.88 * math.cos(t), z + r * 0.88 * math.sin(t)),
+            max(0.03, r * (0.1 if heavy else 0.055)) if fine else 0.03,
             CLOCK_HANDS,
             o + 0.02,
         )
-    for angle, reach, wide in ((150, 0.5, 0.07), (30, 0.78, 0.05)):
+    hours, minutes = time
+    for angle, reach, wide in (
+        (90 - 30 * (hours + minutes / 60), 0.52, 0.1),
+        (90 - 6 * minutes, 0.8, 0.065),
+    ):
         t = math.radians(angle)
         _rod(
             p,
             face,
-            (s, z),
+            (s - r * 0.12 * math.cos(t), z - r * 0.12 * math.sin(t)),
             (s + r * reach * math.cos(t), z + r * reach * math.sin(t)),
-            wide,
+            max(0.035, r * wide) if fine else 0.035,
             CLOCK_HANDS,
             o + 0.03,
         )
-    x, y = face.at(s, z, o + 0.03)
-    p.blob(x - 0.04 * M, y - 0.04 * M, x + 0.04 * M, y + 0.04 * M, CLOCK_BRASS)
+    p.polygon(
+        _clock_on(face, _clock_ring(s, z, max(0.04, r * 0.08), 10), o + 0.04), face.tone(CLOCK_GILT)
+    )
+    p.glaze(
+        _clock_on(face, _clock_arc(s, z, r * 0.6, r * 0.86, 105, 165), o + 0.04),
+        CLOCK_SHINE,
+        0.55,
+    )
+    p.glaze(
+        _clock_on(face, _clock_arc(s, z, r * 0.5, r * 0.95, 95, 185), o + 0.04),
+        CLOCK_SHINE,
+        0.18,
+    )
+
+
+def _clock_ashlar(
+    p: Painter,
+    face: Side,
+    width: float,
+    z0: float,
+    z1: float,
+    rng: random.Random,
+    stone: RGB = CLOCK_STONE,
+    *,
+    course: float = 0.36,
+    quoins: RGB | None = CLOCK_DRESSED,
+) -> None:
+    """Courses of ashlar `course` high on a wall from `z0` to `z1`: each stone a touch lighter or
+    darker than the next, the joints scored in, and quoins of paler dressed stone up both ends."""
+    z, row = z0, 0
+    joint = shade(stone, 0.84)
+    while z + course * 0.9 <= z1:
+        top = min(z + course, z1)
+        s = -(course * 1.2 if row % 2 else 0.0)
+        while s < width:
+            piece = rng.uniform(1.9, 3.0) * course
+            a, b = max(s, 0) + 0.03, min(s + piece, width) - 0.03
+            if b - a > 0.1 and rng.random() < 0.6:
+                _pane(p, face, a, b, z + 0.03, top - 0.03, stone, k=rng.choice((0.93, 0.97, 1.04)))
+            if 0 < s + piece < width:
+                _rod(p, face, (s + piece, z + 0.03), (s + piece, top - 0.03), 0.03, joint)
+            s += piece
+        _rod(p, face, (0, top), (width, top), 0.03, joint)
+        z, row = top, row + 1
+    if quoins is None:
+        return
+    z, k = z0, 0
+    while z + course * 0.9 <= z1:
+        top = min(z + course, z1)
+        wide = course * (1.4 if k % 2 == 0 else 0.85)
+        _pane(p, face, 0, wide, z + 0.03, top - 0.03, quoins)
+        _pane(p, face, width - wide, width, z + 0.03, top - 0.03, quoins)
+        z, k = top, k + 1
+
+
+def _clock_window(
+    p: Painter,
+    face: Side,
+    s0: float,
+    s1: float,
+    z0: float,
+    z1: float,
+    *,
+    pointed: bool = False,
+    surround: RGB = CLOCK_DRESSED,
+    glass: RGB = CLOCK_GLASS,
+    frame: RGB = CLOCK_SASH,
+    o: float = 0.0,
+    lights: int = 1,
+) -> None:
+    """An arched window from `s0` to `s1` along a wall and `z0` up to its crown at `z1`, in a
+    dressed stone surround with a keystone: its reveal in shadow, the glass catching the sky in
+    its upper left, and `lights` lights side by side under the arch."""
+    pad = 0.14
+    outer = _clock_arch(s0 - pad, s1 + pad, z0 - 0.08, z1 + pad, pointed)
+    p.polygon(_clock_on(face, outer, o), face.tone(surround))
+    opening = _clock_arch(s0, s1, z0, z1, pointed)
+    p.polygon(_clock_on(face, opening, o), face.tone(shade(surround, 0.42)))
+    inset = 0.07
+    glazed = _clock_arch(s0 + inset, s1 - inset * 0.3, z0 + 0.04, z1 - inset, pointed)
+    p.polygon(_clock_on(face, glazed, o), face.tone(glass))
+    w, h = s1 - s0, z1 - z0
+    p.polygon(
+        _clock_on(
+            face,
+            [
+                (s0 + inset, z1 - h * 0.2),
+                (s0 + w * 0.55, z1 - h * 0.12),
+                (s0 + inset, z1 - h * 0.62),
+            ],
+            o,
+        ),
+        face.tone(shade(glass, 1.5)),
+    )
+    for k in range(1, lights):
+        sk = s0 + w * k / lights
+        _rod(p, face, (sk, z0), (sk, z1 - h * 0.22), max(0.05, w * 0.06), frame, o)
+    _rod(p, face, (s0, z0 + h * 0.45), (s1, z0 + h * 0.45), max(0.04, w * 0.05), frame, o)
+    _ledge(p, face, s0 - pad - 0.06, s1 + pad + 0.06, z0 - 0.04, 0.14, 0.1, surround)
+    if not pointed:
+        _pane(
+            p,
+            face,
+            (s0 + s1) / 2 - 0.12,
+            (s0 + s1) / 2 + 0.12,
+            z1 - 0.1,
+            z1 + pad + 0.06,
+            surround,
+            o + 0.02,
+            1.08,
+        )
+
+
+def _clock_opening(
+    p: Painter,
+    face: Side,
+    s0: float,
+    s1: float,
+    z0: float,
+    z1: float,
+    pointed: bool,
+    o: float = 0.0,
+    sill: RGB = CLOCK_DRESSED,
+) -> None:
+    """An open arch through a belfry from `s0` to `s1` along its wall and `z0` up to its crown at
+    `z1`: dark inside, with the daylight of the arch on the far wall showing through, and a sill
+    of dressed stone at its foot."""
+    p.polygon(_clock_on(face, _clock_arch(s0, s1, z0, z1, pointed), o), face.tone(CLOCK_DARK))
+    w, h = s1 - s0, z1 - z0
+    far = _clock_arch(s0 + w * 0.42, s1 + w * 0.05, z0 + h * 0.08, z1 - h * 0.04, pointed)
+    clipped = [(min(a, s1 - w * 0.06), b) for a, b in far]
+    p.polygon(_clock_on(face, clipped, o), face.tone((150, 170, 186)))
+    _ledge(p, face, s0 - 0.08, s1 + 0.08, z0 + 0.04, 0.16, 0.12, sill)
+
+
+def _clock_spire(
+    p: Painter,
+    f: Frame,
+    uc: float,
+    vc: float,
+    half: float,
+    z0: float,
+    z1: float,
+    colour: RGB,
+    *,
+    sides: int = 8,
+    ribs: RGB | None = None,
+) -> list[tuple[Vec, Vec]]:
+    """A spire over (uc, vc) from `z0` to its point at `z1`: a pyramid of `sides` faces whose
+    flats stand `half` metres from its axis at the foot, each face turned to the viewer toned by
+    the light, its hips picked out in `ribs` if given. Returns the hips seen, foot and point."""
+    apex = (uc, vc, z1)
+    reach = half / math.cos(math.pi / sides)
+    base = [
+        (
+            uc + reach * math.cos(2 * math.pi * (k + 0.5) / sides),
+            vc + reach * math.sin(2 * math.pi * (k + 0.5) / sides),
+            z0,
+        )
+        for k in range(sides)
+    ]
+    seen: list[tuple[Vec, Vec]] = []
+    for k in range(sides):
+        a, b = base[k], base[(k + 1) % sides]
+        points = [a, b, apex]
+        n = _normal(points)
+        out = ((a[0] + b[0]) / 2 - uc, (a[1] + b[1]) / 2 - vc, 0.0)
+        if _dot(n, out) < 0:
+            n = (-n[0], -n[1], -n[2])
+        if _dot(n, TOWARDS) <= 0:
+            continue
+        _face(p, f, points, colour)
+        seen += [(a, apex), (b, apex)]
+    if ribs is not None:
+        for foot, point in seen:
+            _bar(p, f.at(*foot), f.at(*point), 0.07 * M, ribs)
+    return seen
+
+
+def _clock_prism(
+    p: Painter,
+    f: Frame,
+    uc: float,
+    vc: float,
+    half: float,
+    z0: float,
+    z1: float,
+    colour: RGB,
+    sides: int = 8,
+    dress: Callable[[Facet, float], None] | None = None,
+) -> None:
+    """An upright body of `sides` walls round (uc, vc), each flat `half` metres from its axis,
+    from `z0` up to `z1`: the walls turned to the viewer toned by the light and dressed by
+    `dress(facet, width)` if given."""
+    reach = half / math.cos(math.pi / sides)
+    corners = [
+        (
+            uc + reach * math.cos(2 * math.pi * (k + 0.5) / sides),
+            vc + reach * math.sin(2 * math.pi * (k + 0.5) / sides),
+        )
+        for k in range(sides)
+    ]
+    width = 2 * half * math.tan(math.pi / sides)
+    for k in range(sides):
+        (a0, b0), (a1, b1) = corners[k], corners[(k + 1) % sides]
+        du, dv = (a1 - a0) / width, (b1 - b0) / width
+        n = (dv, -du, 0.0)
+        if _dot(n, TOWARDS) <= 1e-6:
+            continue
+        facet = Facet(f, a0, b0, du, dv, _tone(n), n[0] < 0.5)
+        p.polygon(
+            [facet.at(0, z0), facet.at(width, z0), facet.at(width, z1), facet.at(0, z1)],
+            facet.tone(colour),
+        )
+        if dress is not None:
+            dress(facet, width)
+
+
+def _clock_dome(
+    p: Painter,
+    f: Frame,
+    uc: float,
+    vc: float,
+    z0: float,
+    r: float,
+    rise: float,
+    colour: RGB,
+    ribs: int = 8,
+    rib: RGB | None = None,
+) -> None:
+    """A dome over (uc, vc) springing `z0` up, `r` round and `rise` high, turned smooth with the
+    light catching it, and `ribs` ribs down it."""
+    steps = 7
+    profile = [
+        (rise * math.sin(math.pi / 2 * k / steps), max(0.02, r * math.cos(math.pi / 2 * k / steps)))
+        for k in range(steps + 1)
+    ]
+    _turned3(p, f, (uc, vc, z0), profile, colour)
+    for k in range(ribs):
+        phi = 2 * math.pi * k / ribs + math.pi / ribs
+        if math.cos(phi) - math.sin(phi) <= 0.2:
+            continue
+        line = [f.at(uc + rr * math.cos(phi), vc + rr * math.sin(phi), z0 + h) for h, rr in profile]
+        for a, b in pairwise(line):
+            _bar(p, a, b, 0.07 * M, rib or shade(colour, 0.72))
+
+
+def _clock_vane(p: Painter, f: Frame, u: float, v: float, z: float) -> None:
+    """A gilt ball on the point of a spire at (u, v, z) and over it an iron weathervane, its
+    arrow and feathered tail turned across the wind."""
+    tip = f.at(u, v, z + 0.15)
+    r = 0.16 * M
+    p.blob(tip[0] - r, tip[1] - r, tip[0] + r, tip[1] + r, CLOCK_GILT)
+    p.blob(
+        tip[0] - r * 0.7, tip[1] - r * 0.75, tip[0] - r * 0.05, tip[1] - r * 0.1, CLOCK_GILT_LIGHT
+    )
+    vane = f.at(u, v, z + 1.1)
+    _bar(p, tip, (vane[0], vane[1] - 0.3 * M), 0.05 * M, CLOCK_IRON)
+    arms = f.at(u, v, z + 0.65)
+    for du, dv in ((0.4, 0.0), (0.0, 0.4)):
+        _bar(
+            p, f.at(u - du, v - dv, z + 0.65), f.at(u + du, v + dv, z + 0.65), 0.04 * M, CLOCK_IRON
+        )
+    p.blob(
+        arms[0] - 0.06 * M, arms[1] - 0.06 * M, arms[0] + 0.06 * M, arms[1] + 0.06 * M, CLOCK_GILT
+    )
+    _bar(
+        p,
+        (vane[0] - 0.6 * M, vane[1] + 0.3 * M),
+        (vane[0] + 0.6 * M, vane[1] - 0.3 * M),
+        0.06 * M,
+        CLOCK_IRON,
+    )
+    head = (vane[0] + 0.6 * M, vane[1] - 0.3 * M)
+    p.polygon(
+        [head, (head[0] - 0.26 * M, head[1] - 0.04 * M), (head[0] - 0.14 * M, head[1] + 0.16 * M)],
+        CLOCK_IRON,
+    )
+    tail = (vane[0] - 0.6 * M, vane[1] + 0.3 * M)
+    p.polygon(
+        [
+            tail,
+            (tail[0] + 0.12 * M, tail[1] - 0.3 * M),
+            (tail[0] + 0.3 * M, tail[1] - 0.22 * M),
+            (tail[0] + 0.18 * M, tail[1] + 0.06 * M),
+        ],
+        CLOCK_GILT,
+    )
+
+
+def _clock_bracket(
+    p: Painter, f: Frame, u: float, v: float, z: float, reach: float, r: float
+) -> None:
+    """The watchmaker's sign: a round clock with a dial on both its faces hung square off the
+    lit wall at (u, v) from a scrolled iron bracket `z` up, `reach` out, its dial `r` round."""
+    out = Face(f, u, v - reach, False)
+    arm0, arm1 = f.at(u, v, z), f.at(u, v - reach - r * 0.3, z)
+    _bar(p, arm0, arm1, 0.09 * M, CLOCK_IRON)
+    stay = f.at(u, v, z - 0.9)
+    _bar(p, stay, f.at(u, v - reach * 0.75, z), 0.06 * M, CLOCK_IRON)
+    for k in range(6):
+        t = math.pi * k / 5
+        x, y = f.at(u, v - reach * 0.45 + 0.18 * math.cos(t), z - 0.3 + 0.18 * math.sin(t))
+        p.blob(x - 0.03 * M, y - 0.03 * M, x + 0.03 * M, y + 0.03 * M, CLOCK_IRON)
+    cz = z - 0.18 - r - 0.12
+    _bar(p, f.at(u, v - reach, z), f.at(u, v - reach, cz + r + 0.1), 0.05 * M, CLOCK_IRON)
+    case = _clock_ring(0, cz, r + r * 0.24, 24)
+    p.polygon([out.at(s, zz, -0.16) for s, zz in case], shade(CLOCK_DARK_WALNUT, 0.9))
+    for k in range(len(case)):
+        s, zz = case[k]
+        s2, z2 = case[(k + 1) % len(case)]
+        if math.atan2(zz - cz, s) < 0.3:
+            p.polygon(
+                [out.at(s, zz, -0.16), out.at(s2, z2, -0.16), out.at(s2, z2, 0), out.at(s, zz, 0)],
+                CLOCK_DARK_WALNUT,
+            )
+    p.polygon([out.at(s, zz) for s, zz in case], out.tone(CLOCK_WALNUT))
+    _clock_dial(p, out, 0, cz, r, 0.01)
+    x, y = out.at(0, cz + r + r * 0.24 + 0.05)
+    p.blob(x - 0.07 * M, y - 0.12 * M, x + 0.07 * M, y + 0.02 * M, CLOCK_GILT)
 
 
 def _clock_walls(p: Painter, f: Frame, rng: random.Random) -> tuple[Face, Face]:
@@ -384,42 +865,8 @@ def _clock_walls(p: Painter, f: Frame, rng: random.Random) -> tuple[Face, Face]:
     long, deep = u1 - u0, v1 - v0
     lit, side = _hall(p, f, CLOCK_SHOP, 0, CLOCK_HIGH, CLOCK_STONE, None)
     for face, width in ((lit, long), (side, deep)):
-        _pane(p, face, 0, width, 0, 0.42, shade(CLOCK_STONE, 0.78))
-        z, row = 0.42, 0
-        while z + 0.36 <= CLOCK_FLOOR:
-            s = -(0.4 if row % 2 else 0.0)
-            while s < width:
-                piece = rng.uniform(0.7, 1.1)
-                a, b = max(s, 0) + 0.03, min(s + piece, width) - 0.03
-                if b - a > 0.1 and rng.random() < 0.6:
-                    _pane(
-                        p,
-                        face,
-                        a,
-                        b,
-                        z + 0.03,
-                        z + 0.33,
-                        CLOCK_STONE,
-                        k=rng.choice((0.93, 0.97, 1.04)),
-                    )
-                if 0 < s + piece < width:
-                    _rod(
-                        p,
-                        face,
-                        (s + piece, z + 0.03),
-                        (s + piece, z + 0.33),
-                        0.03,
-                        shade(CLOCK_STONE, 0.84),
-                    )
-                s += piece
-            _rod(p, face, (0, z + 0.36), (width, z + 0.36), 0.03, shade(CLOCK_STONE, 0.84))
-            z, row = z + 0.36, row + 1
-        z, k = 0.42, 0
-        while z + 0.36 <= CLOCK_FLOOR:
-            wide = 0.5 if k % 2 == 0 else 0.3
-            _pane(p, face, 0, wide, z + 0.03, z + 0.33, CLOCK_DRESSED)
-            _pane(p, face, width - wide, width, z + 0.03, z + 0.33, CLOCK_DRESSED)
-            z, k = z + 0.36, k + 1
+        _pane(p, face, 0, width, 0, 0.42, CLOCK_PLINTH)
+        _clock_ashlar(p, face, width, 0.42, CLOCK_FLOOR, rng)
         _pane(p, face, 0, width, CLOCK_FLOOR, CLOCK_HIGH, CLOCK_WALNUT)
         s = 0.16
         while s < width - 0.05:
@@ -510,162 +957,89 @@ def _clock_shopfront(p: Painter, face: Face, s0: float, s1: float, rng: random.R
     _ledge(p, face, s0 - 0.3, s1 + 0.3, 2.74, 0.28, 0.14, CLOCK_WALNUT)
 
 
-def _clock_door(p: Painter, face: Face, s: float) -> None:
-    """A green panelled door with a glazed fanlight and a brass knob, in a stone surround."""
-    wide, tall = 1.05, 2.25
-    s0, s1 = s - wide / 2, s + wide / 2
-    _pane(p, face, s0 - 0.18, s1 + 0.18, 0.0, tall + 0.62, CLOCK_DRESSED)
-    _pane(p, face, s0, s1, 0.0, tall + 0.44, shade(CLOCK_STONE, 0.45))
-    _pane(p, face, s0 + 0.06, s1, 0.0, tall, CLOCK_GREEN)
-    for z0, z1 in ((0.18, 1.0), (1.18, 2.08)):
-        _pane(p, face, s0 + 0.16, s - 0.04, z0, z1, CLOCK_GREEN, k=0.82)
-        _pane(p, face, s + 0.06, s1 - 0.1, z0, z1, CLOCK_GREEN, k=0.82)
-    _cy_glazing(
-        p, face, s0 + 0.06, s1, tall + 0.06, tall + 0.42, CLOCK_GLASS, CLOCK_SASH, 3, 1, 0.05
-    )
-    x, y = face.at(s1 - 0.16, 1.1)
+def _clock_tower(p: Painter, f: Frame, rng: random.Random) -> None:
+    """The slender clock tower at the workshop's end: a shaft of honey ashlar on a plinth, quoined
+    in paler stone, with the shop door at its foot under a fanlight and narrow arched stair
+    lights up it; a clock stage jutting a little with a gilt-rimmed dial on both its faces; an
+    open belfry of round arches with a bronze bell; and a slender octagonal spire of green copper
+    with gilt ribs, a gilt ball and a weathervane."""
+    u0, u1, v0, v1 = CLOCK_TOWER
+    wide = u1 - u0
+    shaft, stage, cornice = 10.8, 13.8, 14.1
+    lit, side = _hall(p, f, CLOCK_TOWER, 0, shaft, CLOCK_STONE, None)
+    for face in (lit, side):
+        _pane(p, face, 0, wide, 0, 0.5, CLOCK_PLINTH)
+        _clock_ashlar(p, face, wide, 0.5, shaft, rng)
+        _ledge(p, face, -0.05, wide + 0.05, CLOCK_FLOOR + 0.06, 0.12, 0.14, CLOCK_DRESSED)
+        _ledge(p, face, -0.05, wide + 0.05, 0.55, 0.1, 0.12, CLOCK_DRESSED)
+    door = wide / 2
+    _clock_window(p, lit, door - 0.55, door + 0.55, 0.0, 2.95, glass=CLOCK_GLASS)
+    _pane(p, lit, door - 0.5, door + 0.5, 0.0, 2.3, CLOCK_GREEN, 0.01)
+    for z0, z1 in ((0.15, 1.0), (1.15, 2.15)):
+        _pane(p, lit, door - 0.42, door - 0.05, z0, z1, CLOCK_GREEN, 0.02, 0.82)
+        _pane(p, lit, door + 0.05, door + 0.42, z0, z1, CLOCK_GREEN, 0.02, 0.82)
+    _rod(p, lit, (door, 0.0), (door, 2.3), 0.04, shade(CLOCK_GREEN, 0.7), 0.02)
+    x, y = lit.at(door + 0.32, 1.1, 0.03)
     p.blob(x - 0.06 * M, y - 0.06 * M, x + 0.06 * M, y + 0.06 * M, CLOCK_BRASS)
-    _ledge(p, face, s0 - 0.25, s1 + 0.25, tall + 0.66, 0.16, 0.1, CLOCK_DRESSED)
-
-
-def _clock_belfry(p: Painter, f: Frame, roof: Roof) -> None:
-    """The bell-cote astride the ridge at the gable end: a walnut-boarded clock stage cut by the
-    roof with a dial on both its faces, a cornice, an open belfry of four posts with a brass bell
-    hung in it, and a green copper pyramid cap with a brass ball and a weathervane."""
-    _, u1, v0, v1 = CLOCK_SHOP
-    half = 1.1
-    uc, vc = u1 - 1.3, (v0 + v1) / 2
-    ground = (uc - half, uc + half, vc - half, vc + half)
-    ridge = CLOCK_HIGH + CLOCK_RISE
-    top = ridge + 2.45
-    lit, side = _cy_cut_box(p, f, ground, top, CLOCK_WALNUT, roof, None)
+    for face, s, z0 in ((lit, door, 4.3), (lit, door, 7.4), (side, wide / 2, 5.8)):
+        _clock_window(p, face, s - 0.32, s + 0.32, z0, z0 + 1.45)
+    _shadow(p, lit, 0, wide, shaft - 0.3, shaft, 0.25)
+    j = 0.15
+    ground = (u0 - j, u1 + j, v0 - j, v1 + j)
+    lit, side = _hall(p, f, ground, shaft, stage, CLOCK_STONE, None)
     for face in (lit, side):
-        s = 0.14
-        while s < 2 * half - 0.05:
-            _rod(
-                p,
-                face,
-                (s, roof.height(uc, vc) - 1.2),
-                (s, top - 0.05),
-                0.03,
-                shade(CLOCK_WALNUT, 0.74),
-            )
-            s += 0.2
-    for face in (lit, side):
-        for s in (0.0, 2 * half):
-            _rod(p, face, (s, ridge - 0.9), (s, top), 0.09, CLOCK_DARK_WALNUT)
-    for face in (lit, side):
-        _clock_dial(p, face, half, ridge + 1.2, 0.82, 0.03)
-    cornice = (uc - half - 0.14, uc + half + 0.14, vc - half - 0.14, vc + half + 0.14)
-    _hall(p, f, cornice, top, top + 0.16, CLOCK_DARK_WALNUT, shade(CLOCK_WALNUT, 1.05))
-    floor = top + 0.16
-    roof_foot = floor + 1.3
-    posts = [
-        (uc - half + 0.1, vc + half - 0.1),
-        (uc - half + 0.1, vc - half + 0.1),
-        (uc + half - 0.1, vc + half - 0.1),
-    ]
-    for pu, pv in posts:
-        _block(
-            p,
-            f,
-            _straight(pu, pv, floor),
-            (-0.08, 0.08),
-            (-0.08, 0.08),
-            (0, roof_foot - floor),
-            CLOCK_WALNUT,
-            None,
-            0.7,
-        )
-    _bar(
+        _clock_ashlar(p, face, wide + 2 * j, shaft, stage, rng, course=0.4)
+        _ledge(p, face, -0.08, wide + 2 * j + 0.08, shaft + 0.24, 0.16, 0.24, CLOCK_DRESSED)
+        _clock_dial(p, face, wide / 2 + j, (shaft + stage) / 2 + 0.1, 1.0, 0.04)
+    _ledge(p, lit, -0.25, wide + 2 * j + 0.25, cornice, 0.32, 0.3, CLOCK_DRESSED)
+    _ledge(p, side, -0.25, wide + 2 * j + 0.25, cornice, 0.32, 0.3, CLOCK_DRESSED)
+    _hall(
         p,
-        f.at(uc - half + 0.1, vc - 0.8, roof_foot - 0.3),
-        f.at(uc + half - 0.1, vc - 0.8, roof_foot - 0.3),
-        0.1 * M,
-        CLOCK_DARK_WALNUT,
+        f,
+        (u0 - j - 0.25, u1 + j + 0.25, v0 - j - 0.25, v1 + j + 0.25),
+        stage,
+        cornice,
+        CLOCK_DRESSED,
+        None,
     )
-    bx, by = f.at(uc - 0.25, vc - 0.8, roof_foot - 0.34)
-    mouth, tall = 0.36, 0.68
+    belfry = cornice + 2.0
+    lit, side = _hall(p, f, ground, cornice, belfry, CLOCK_STONE, shade(CLOCK_DRESSED, 1.05))
+    for face in (lit, side):
+        _pane(p, face, 0, wide + 2 * j, cornice, belfry, CLOCK_DRESSED)
+        _clock_opening(p, face, 0.5, wide + 2 * j - 0.5, cornice + 0.3, belfry - 0.25, False)
+    lit = Face(f, u0 - j, v0 - j, True)
+    bx, by = lit.at(wide / 2 + j, cornice + 1.5, -0.6)
     bell = [
         (bx - 0.12 * M, by),
         (bx + 0.12 * M, by),
-        (bx + 0.24 * M, by + tall * 0.55 * M),
-        (bx + mouth * M, by + tall * M),
-        (bx - mouth * M, by + tall * M),
-        (bx - 0.24 * M, by + tall * 0.55 * M),
+        (bx + 0.26 * M, by + 0.4 * M),
+        (bx + 0.36 * M, by + 0.7 * M),
+        (bx - 0.36 * M, by + 0.7 * M),
+        (bx - 0.26 * M, by + 0.4 * M),
     ]
-    p.polygon(bell, CLOCK_BRASS, shade(CLOCK_BRASS, 0.6))
-    p.polygon(
-        [
-            (bx + 0.05 * M, by),
-            (bx + 0.12 * M, by),
-            (bx + mouth * M, by + tall * M),
-            (bx + 0.12 * M, by + tall * M),
-        ],
-        shade(CLOCK_BRASS, 0.74),
-    )
-    p.blob(bx - 0.24 * M, by + 0.2 * M, bx - 0.12 * M, by + 0.6 * M, shade(CLOCK_BRASS, 1.25))
-    _block(
-        p,
-        f,
-        _straight(uc + half - 0.1, vc - half + 0.1, floor),
-        (-0.08, 0.08),
-        (-0.08, 0.08),
-        (0, roof_foot - floor),
-        CLOCK_WALNUT,
-        None,
-        0.7,
-    )
-    for face_u, face_v, lit_face in (
-        (uc - half - 0.05, vc - half - 0.05, True),
-        (uc + half + 0.05, vc - half - 0.05, False),
-    ):
-        face = Face(f, face_u, face_v, lit_face)
-        _rod(p, face, (0.1, floor + 0.42), (2 * half, floor + 0.42), 0.06, CLOCK_DARK_WALNUT)
-    eave = (uc - half - 0.22, uc + half + 0.22, vc - half - 0.22, vc + half + 0.22)
-    _hall(p, f, eave, roof_foot, roof_foot + 0.12, CLOCK_DARK_WALNUT, CLOCK_DARK_WALNUT)
-    a0, a1, b0, b1 = eave
-    z = roof_foot + 0.12
-    apex = (uc, vc, z + 1.8)
-    corners = [(a0, b1, z), (a1, b1, z), (a1, b0, z), (a0, b0, z)]
-    for k in range(4):
-        _face(p, f, [corners[k], corners[(k + 1) % 4], apex], CLOCK_COPPER, 0.7)
-    _bar(p, f.at(a0, b0, z), f.at(*apex), 0.05 * M, shade(CLOCK_COPPER, 1.25))
-    _bar(p, f.at(a1, b0, z), f.at(*apex), 0.05 * M, shade(CLOCK_COPPER, 0.8))
-    tip = f.at(uc, vc, apex[2] + 0.2)
-    p.blob(tip[0] - 0.14 * M, tip[1] - 0.14 * M, tip[0] + 0.14 * M, tip[1] + 0.14 * M, CLOCK_BRASS)
-    p.blob(
-        tip[0] - 0.09 * M,
-        tip[1] - 0.1 * M,
-        tip[0] - 0.01 * M,
-        tip[1] - 0.02 * M,
-        shade(CLOCK_BRASS, 1.3),
-    )
-    vane = f.at(uc, vc, apex[2] + 1.0)
-    _bar(p, tip, vane, 0.05 * M, (50, 46, 42))
-    _bar(
-        p,
-        (vane[0] - 0.5 * M, vane[1] + 0.25 * M),
-        (vane[0] + 0.5 * M, vane[1] - 0.25 * M),
-        0.06 * M,
-        (50, 46, 42),
-    )
-    p.polygon(
-        [
-            (vane[0] + 0.5 * M, vane[1] - 0.25 * M),
-            (vane[0] + 0.28 * M, vane[1] - 0.3 * M),
-            (vane[0] + 0.36 * M, vane[1] - 0.1 * M),
-        ],
-        (50, 46, 42),
-    )
-    p.polygon(
-        [
-            (vane[0] - 0.5 * M, vane[1] + 0.25 * M),
-            (vane[0] - 0.36 * M, vane[1] + 0.02 * M),
-            (vane[0] - 0.26 * M, vane[1] + 0.2 * M),
-        ],
-        (50, 46, 42),
-    )
+    p.polygon(bell, CLOCK_BRONZE)
+    p.blob(bx - 0.22 * M, by + 0.15 * M, bx - 0.08 * M, by + 0.6 * M, shade(CLOCK_BRONZE, 1.3))
+    cap = (u0 - j - 0.22, u1 + j + 0.22, v0 - j - 0.22, v1 + j + 0.22)
+    _hall(p, f, cap, belfry, belfry + 0.28, CLOCK_DRESSED, shade(CLOCK_DRESSED, 1.08))
+    uc, vc = (u0 + u1) / 2, (v0 + v1) / 2
+    for du, dv in ((-1, -1), (1, 1), (1, -1)):
+        pu, pv = uc + du * (wide / 2 + 0.05), vc + dv * (wide / 2 + 0.05)
+        _block(
+            p,
+            f,
+            _straight(pu, pv, belfry + 0.28),
+            (-0.2, 0.2),
+            (-0.2, 0.2),
+            (0, 0.5),
+            CLOCK_DRESSED,
+            shade(CLOCK_DRESSED, 1.08),
+        )
+        x, y = f.at(pu, pv, belfry + 0.95)
+        p.blob(x - 0.2 * M, y - 0.2 * M, x + 0.2 * M, y + 0.2 * M, CLOCK_GILT)
+        p.blob(x - 0.14 * M, y - 0.15 * M, x - 0.02 * M, y - 0.03 * M, CLOCK_GILT_LIGHT)
+    top = belfry + 0.28 + 7.2
+    _clock_spire(p, f, uc, vc, 1.25, belfry + 0.28, top, CLOCK_COPPER, ribs=shade(CLOCK_GILT, 0.95))
+    _clock_vane(p, f, uc, vc, top)
 
 
 def _clock_gable(p: Painter, wall: Wall) -> None:
@@ -728,33 +1102,6 @@ def _clock_cart(p: Painter, f: Frame, u: float, v: float) -> None:
         (196, 172, 128),
     )
     _cy_wheel(p, f, u + 0.2, v - 0.55, 0.48, wood)
-
-
-def _clock_garden(p: Painter, f: Frame, rng: random.Random) -> None:
-    """A little garden at the workshop's end: a bed of flowers along the wall in the grass."""
-    u0, _, v0, v1 = CLOCK_SHOP
-    _cy_ground(
-        p,
-        f,
-        [(0.6, v0 + 0.4), (u0 - 0.4, v0 + 0.4), (u0 - 0.4, v1 - 0.3), (0.6, v1 - 0.3)],
-        (92, 76, 56),
-    )
-    for _ in range(50):
-        u, v = rng.uniform(0.8, u0 - 0.6), rng.uniform(v0 + 0.6, v1 - 0.5)
-        x, y = f.at(u, v, 0.15)
-        p.blob(x - 0.2 * M, y - 0.14 * M, x + 0.2 * M, y + 0.12 * M, (58, 104, 48))
-    for _ in range(46):
-        u, v = rng.uniform(0.8, u0 - 0.6), rng.uniform(v0 + 0.6, v1 - 0.5)
-        x, y = f.at(u, v, 0.32)
-        r = 0.08 * M
-        p.blob(x - r, y - r, x + r, y + r, rng.choice(CLOCK_FLOWERS))
-    for u, v in ((1.4, 2.2), (2.2, 1.4)):
-        x, y = f.at(u, v)
-        p.blob(x - 0.5 * M, y - 1.1 * M, x + 0.5 * M, y + 0.1 * M, (70, 112, 52))
-        p.blob(x - 0.36 * M, y - 1.0 * M, x + 0.1 * M, y - 0.6 * M, (92, 136, 64))
-        for _ in range(5):
-            fx, fy = x + rng.uniform(-0.35, 0.35) * M, y - rng.uniform(0.2, 0.9) * M
-            p.blob(fx - 0.07 * M, fy - 0.07 * M, fx + 0.07 * M, fy + 0.07 * M, CLOCK_FLOWERS[2])
 
 
 def _clock_rooflight(p: Painter, f: Frame, slope: Slope, a: float, b: float) -> None:
@@ -904,72 +1251,41 @@ def _clock_chimney(p: Painter, f: Frame, roof: Roof) -> None:
 
 
 def clock_maker() -> Sprite:
-    """A watchmaker's workshop 12.6 by 6 m: a narrow two-storey house with a ground floor of
-    honey ashlar quoined in paler stone, a walnut shopfront glinting with brass clocks and a green
-    door, and over it a top shop of upright walnut boards lit along its whole length by one row of
-    eleven cream-framed windows of small panes for the fine work; slates over it, a stone stack
-    smoking at its back end, and on its gable a wooden bell-cote astride the ridge with a turret
-    clock on both its faces, a brass bell in its open belfry and a green copper cap with a
-    weathervane. Before it a gravel forecourt behind a white picket fence, with tubs of flowers by
-    the door, a gas lamp, a lady looking in at the shop window and the watchmaker in his leather
-    apron wheeling out a longcase clock on a handcart, and a flower garden at its end."""
+    """A watchmaker's workshop 10 by 6 m with a slender clock tower at its end: a ground floor of
+    honey ashlar with a walnut shopfront glinting with brass clocks, a top shop of walnut boards
+    lit along its length for the fine work, slates with roof lights over it, and a round clock
+    hung out on an iron bracket as the sign; the tower's dials, bell and green copper spire over
+    the street. A lady looking in at the window, the watchmaker wheeling out a longcase clock on a
+    handcart, a gas lamp and tubs of flowers by the door."""
     rng = random.Random(1731)
-    p = Painter(26, 22, (12.5, 14.5))
-    U, V = 17.6, 10.2
+    p = Painter(26, 36, (12.5, 28))
+    U, V = 16.4, 10.0
     f = _cy_frame(U / 2, V / 2)
-    u0, u1, v0, v1 = CLOCK_SHOP
-    door = u0 + 6.8
+    u0, _, v0, v1 = CLOCK_SHOP
+    tu0, tu1, tv0, tv1 = CLOCK_TOWER
     lay_ground(
         p,
         f,
-        [(u0 - 0.3, 0.3), (U - 0.3, 0.3), (U - 0.3, 7.6), (U - 1.6, v1), (u0 - 0.3, v1)],
+        [(u0 - 0.2, 0.6), (tu1 + 0.6, 0.6), (tu1 + 0.6, tv1 + 0.4), (u0 - 0.2, v0)],
         "gravel",
         seed=2,
     )
-    lay_ground(
-        p, f, [(u0, 1.4), (U - 1.2, 1.4), (U - 1.2, v1), (u0, v1)], "gravel", fray=1.2, seed=8
-    )
+    door = (tu0 + tu1) / 2
     lay_ground(
         p,
         f,
-        [(door - 0.8, 0.3), (door + 0.8, 0.3), (door + 0.8, v0), (door - 0.8, v0)],
+        [(door - 0.9, 0.4), (door + 0.9, 0.4), (door + 0.9, tv0), (door - 0.9, tv0)],
         "flagstones",
         kerb=True,
         seed=3,
     )
-    _clock_garden(p, f, rng)
-    _fence(p, f, (0.3, v1 - 0.1), (0.3, 0.3))
     _cy_shadow(p, f, CLOCK_SHOP, 2.4)
+    _cy_shadow(p, f, CLOCK_TOWER, 4.0, 0.25)
     lit, side = _clock_walls(p, f, rng)
-    _clock_ribbon(p, lit, 0.45, u1 - u0 - 0.45, 11)
-    _clock_shopfront(p, lit, 1.2, 5.3, rng)
-    _clock_door(p, lit, 6.8)
-    for s in (9.3, 11.3):
-        _casement(
-            p, lit, s, 0.95, 2.5, 1.15, CLOCK_STONE, CLOCK_SASH, glass=CLOCK_GLASS, bars="sash"
-        )
-    _casement(
-        p,
-        side,
-        (v1 - v0) / 2,
-        0.95,
-        2.45,
-        1.15,
-        CLOCK_STONE,
-        CLOCK_SASH,
-        glass=CLOCK_GLASS,
-        bars="sash",
-    )
-    _clock_ribbon(p, side, 1.1, v1 - v0 - 1.1, 3)
-    _hall(
-        p,
-        f,
-        (door - 0.8, door + 0.8, v0 - 0.5, v0),
-        0,
-        0.16,
-        CLOCK_DRESSED,
-        shade(CLOCK_DRESSED, 1.06),
-    )
+    _clock_ribbon(p, lit, 0.45, tu0 - u0 - 0.35, 10)
+    _clock_shopfront(p, lit, 0.9, 5.6, rng)
+    _casement(p, lit, 7.9, 0.95, 2.5, 1.15, CLOCK_STONE, CLOCK_SASH, glass=CLOCK_GLASS, bars="sash")
+    _clock_ribbon(p, side, tv1 - v0 + 0.5, v1 - v0 - 0.5, 2)
     front, back = _cy_gable(
         p,
         f,
@@ -983,17 +1299,18 @@ def clock_maker() -> Sprite:
         barge=CLOCK_DARK_WALNUT,
     )
     roof = Roof((front, back))
-    for a in (4.6, 6.9, 9.2):
+    for a in (2.4, 4.7, 7.0):
         _clock_rooflight(p, f, front, a, 1.75)
     _clock_chimney(p, f, roof)
-    _clock_belfry(p, f, roof)
-    for du, flower in ((-1.1, CLOCK_FLOWERS[0]), (1.1, CLOCK_FLOWERS[1])):
-        _clock_tub(p, f, door + du, v0 - 0.45, flower, rng)
+    _clock_bracket(p, f, u0 + 6.75, v0, 4.9, 1.25, 0.7)
+    _clock_tower(p, f, rng)
+    for du, flower in ((-1.15, CLOCK_FLOWERS[0]), (1.15, CLOCK_FLOWERS[1])):
+        _clock_tub(p, f, door + du, tv0 - 0.4, flower, rng)
     _cy_person(
         p,
         f,
-        5.6,
-        2.8,
+        3.9,
+        2.5,
         (128, 52, 64),
         skirt=(70, 84, 120),
         hat="bonnet",
@@ -1001,40 +1318,41 @@ def clock_maker() -> Sprite:
         hands=((-0.2, 1.0), (0.24, 1.05)),
         facing=-1,
     )
-    _clock_cart(p, f, 13.6, 2.0)
+    _clock_lamp(p, f, u0 - 0.6, 1.2)
+    _clock_cart(p, f, 10.2, 1.3)
     _cy_person(
         p,
         f,
-        11.2,
-        2.3,
+        7.7,
+        1.5,
         (54, 52, 60),
         sleeves=(236, 232, 220),
         apron=(128, 90, 58),
         hands=((0.36, 0.92), (0.5, 0.95)),
         facing=1,
     )
-    _clock_lamp(p, f, u0 - 0.9, 0.9)
-    _fence(p, f, (0.3, 0.3), (U - 0.3, 0.3), (door - 0.65 - 0.3, door + 0.65 - 0.3))
     return p.sprite()
 
 
 # The mirror maker.
 
-MIRROR_RENDER: RGB = (178, 186, 196)
-MIRROR_DRESSING: RGB = (214, 220, 226)
-MIRROR_PLINTH: RGB = (118, 126, 138)
-MIRROR_TRIM: RGB = (150, 186, 212)
-MIRROR_ZINC: RGB = (146, 156, 168)
-MIRROR_GLASS: RGB = (84, 108, 132)
+MIRROR_CREAM: RGB = (240, 232, 212)
+MIRROR_DRESSED: RGB = (248, 242, 226)
+MIRROR_STONE: RGB = (178, 170, 154)
+MIRROR_SLATE: RGB = (82, 88, 104)
+MIRROR_DOME: RGB = (178, 214, 236)
+MIRROR_DOOR: RGB = (66, 48, 40)
 MIRROR_SKY_TOP: RGB = (128, 182, 234)
 MIRROR_SKY_LOW: RGB = (228, 240, 250)
 MIRROR_EDGE: RGB = (112, 150, 148)
 MIRROR_TIMBER: RGB = (150, 116, 80)
 MIRROR_STRAW: RGB = (232, 212, 146)
 
-# The workshop's ground (u0, u1, v0, v1), its walls' height and its roof's rise.
-MIRROR_SHOP: Ground = (3.2, 14.2, 5.6, 12.0)
-MIRROR_HIGH, MIRROR_RISE = 5.8, 2.5
+# The hall's ground (u0, u1, v0, v1), its walls' height and its roof's rise, and which of the five
+# bays of its front the door stands in.
+MIRROR_SHOP: Ground = (2.6, 14.6, 4.2, 10.2)
+MIRROR_HIGH, MIRROR_RISE = 6.2, 2.6
+MIRROR_DOOR_BAY = 2
 
 
 def _mirror_mix(a: RGB, b: RGB, t: float) -> RGB:
@@ -1135,108 +1453,6 @@ def _mirror_rack(
         _mirror_pane(p, f, at, start, start + wide, 0.62, high, 0.1, tint)
 
 
-def _mirror_walls(p: Painter, f: Frame) -> tuple[Face, Face]:
-    """The workshop's walls rendered in silver grey and ruled like ashlar on a darker plinth,
-    with pale quoins and a band under the eaves."""
-    u0, u1, v0, v1 = MIRROR_SHOP
-    lit, side = _hall(p, f, MIRROR_SHOP, 0, MIRROR_HIGH, MIRROR_RENDER, None)
-    for face, width in ((lit, u1 - u0), (side, v1 - v0)):
-        _pane(p, face, 0, width, 0, 0.5, MIRROR_PLINTH)
-        _ledge(p, face, -0.02, width + 0.02, 0.52, 0.06, 0.08, MIRROR_DRESSING)
-        z, row = 0.52, 0
-        while z + 0.45 < MIRROR_HIGH - 0.4:
-            z += 0.45
-            _rod(p, face, (0.05, z), (width - 0.05, z), 0.025, shade(MIRROR_RENDER, 0.88))
-            s = 0.6 if row % 2 else 1.2
-            while s < width - 0.2:
-                _rod(p, face, (s, z - 0.45), (s, z), 0.025, shade(MIRROR_RENDER, 0.9))
-                s += 1.2
-            row += 1
-        z, k = 0.52, 0
-        while z + 0.45 <= MIRROR_HIGH - 0.4:
-            wide = 0.5 if k % 2 == 0 else 0.3
-            _pane(p, face, 0, wide, z + 0.03, z + 0.42, MIRROR_DRESSING)
-            _pane(p, face, width - wide, width, z + 0.03, z + 0.42, MIRROR_DRESSING)
-            z, k = z + 0.45, k + 1
-        _pane(p, face, 0, width, MIRROR_HIGH - 0.4, MIRROR_HIGH, MIRROR_TRIM)
-        _ledge(p, face, -0.05, width + 0.05, MIRROR_HIGH - 0.38, 0.1, 0.08, MIRROR_DRESSING)
-    _shadow(p, lit, 0, u1 - u0, MIRROR_HIGH - 0.45, MIRROR_HIGH, 0.3)
-    return lit, side
-
-
-def _mirror_window(p: Painter, face: Face, s: float, wide: float, z0: float, z1: float) -> None:
-    """A tall window of small panes in a pale blue frame, a dressed lintel and sill, and the
-    silvering tables glinting inside."""
-    s0, s1 = s - wide / 2, s + wide / 2
-    _pane(p, face, s0 - 0.12, s1 + 0.12, z1, z1 + 0.32, MIRROR_DRESSING)
-    _pane(p, face, s0, s1, z0, z1, shade(MIRROR_RENDER, 0.55))
-    _cy_glazing(p, face, s0 + 0.06, s1, z0, z1 - 0.02, MIRROR_GLASS, MIRROR_TRIM, 2, 5, 0.07)
-    _ledge(p, face, s0 - 0.14, s1 + 0.14, z0 + 0.02, 0.16, 0.1, MIRROR_DRESSING)
-
-
-def _mirror_doors(
-    p: Painter, face: Face, s: float, wide: float, tall: float, fanlight: bool
-) -> None:
-    """Pale blue double doors of upright boards in a dressed surround, with a fanlight over them
-    if `fanlight`."""
-    s0, s1 = s - wide / 2, s + wide / 2
-    top = tall + (0.5 if fanlight else 0)
-    _pane(p, face, s0 - 0.16, s1 + 0.16, 0, top + 0.16, MIRROR_DRESSING)
-    _pane(p, face, s0, s1, 0, top, shade(MIRROR_RENDER, 0.5))
-    _pane(p, face, s0 + 0.06, s1, 0, tall, MIRROR_TRIM)
-    k = 1
-    while s0 + 0.18 * k < s1 - 0.05:
-        _rod(
-            p,
-            face,
-            (s0 + 0.18 * k, 0.05),
-            (s0 + 0.18 * k, tall - 0.05),
-            0.025,
-            shade(MIRROR_TRIM, 0.78),
-        )
-        k += 1
-    _rod(p, face, (s, 0), (s, tall), 0.06, shade(MIRROR_TRIM, 0.6))
-    for z in (0.5, tall - 0.5):
-        _rod(p, face, (s0 + 0.08, z), (s1 - 0.04, z), 0.09, shade(MIRROR_TRIM, 0.86))
-    if fanlight:
-        _cy_glazing(p, face, s0 + 0.06, s1, tall + 0.06, top, MIRROR_GLASS, MIRROR_TRIM, 4, 1, 0.05)
-
-
-def _mirror_vent(p: Painter, f: Frame, roof: Roof) -> None:
-    """A louvred vent astride the ridge to carry off the fumes of the silvering: a box of pale
-    blue louvres cut by the roof under a little zinc gable."""
-    u0, u1, v0, v1 = MIRROR_SHOP
-    uc, vc = (u0 + u1) / 2 - 0.6, (v0 + v1) / 2
-    ridge = MIRROR_HIGH + MIRROR_RISE
-    ground = (uc - 1.1, uc + 1.1, vc - 0.6, vc + 0.6)
-    top = ridge + 0.85
-    lit, side = _cy_cut_box(p, f, ground, top, shade(MIRROR_TRIM, 0.9), roof, None)
-    for face, width in ((lit, 2.2), (side, 1.2)):
-        z = top - 0.16
-        while z > ridge - 0.5:
-            _rod(p, face, (0.05, z), (width - 0.05, z), 0.07, shade(MIRROR_TRIM, 0.55))
-            _rod(
-                p, face, (0.05, z - 0.06), (width - 0.05, z - 0.06), 0.03, shade(MIRROR_TRIM, 1.15)
-            )
-            z -= 0.17
-        for s in (0.05, width - 0.05):
-            _rod(p, face, (s, ridge - 0.6), (s, top), 0.08, MIRROR_DRESSING)
-    cap = (uc - 1.3, uc + 1.3, vc - 0.8, vc + 0.8)
-    _cy_gable(
-        p,
-        f,
-        cap,
-        top,
-        0.55,
-        MIRROR_ZINC,
-        MIRROR_TRIM,
-        random.Random(3),
-        cover="seam",
-        eave=0.0,
-        verge=0.0,
-    )
-
-
 def _mirror_crate(p: Painter, f: Frame, u: float, v: float, rng: random.Random) -> None:
     """A tall flat crate of pine for carrying panes, slatted, with straw sticking out of its top
     and the edges of the glass packed in it glinting between the slats."""
@@ -1314,95 +1530,311 @@ def _mirror_carried(p: Painter, f: Frame, u: float, v: float) -> None:
     )
 
 
+def _mirror_flash(p: Painter, x: float, y: float, r: float) -> None:
+    """The sun flashing off a mirror at (x, y): a soft glow and a four-pointed star of light `r`
+    across."""
+    p.soft([(x - r * 0.5, y - r * 0.5, x + r * 0.5, y + r * 0.5)], CY_SPARK, 0.7, r * 0.25)
+    for a, b in ((r, r * 0.11), (r * 0.42, r * 0.07)):
+        p.polygon([(x - a, y), (x, y - b), (x + a, y), (x, y + b)], CY_SPARK)
+        p.polygon([(x, y - a * 1.2), (x + b, y), (x, y + a * 1.2), (x - b, y)], CY_SPARK)
+
+
+def _mirror_glass(
+    p: Painter, face: Side, outline: Plane, o: float = 0.0, flash: float = 0.0
+) -> None:
+    """Mirror glass filling `outline` on a wall, a convex shape of points (s, z): the sky shining
+    in it from deep blue at its head to pale at its foot, a streak of glare across it, and with
+    `flash` the sun flashing off it in a star that big."""
+    window = _clock_on(face, outline, o)
+    s0, s1 = min(s for s, _ in outline), max(s for s, _ in outline)
+    z0, z1 = min(z for _, z in outline), max(z for _, z in outline)
+    bands = 7
+    for k in range(bands):
+        a, b = z0 + (z1 - z0) * k / bands, z0 + (z1 - z0) * (k + 1.1) / bands
+        colour = face.tone(_mirror_mix(MIRROR_SKY_LOW, MIRROR_SKY_TOP, (k + 0.5) / bands))
+        band = _clip(_clock_on(face, [(s0, a), (s1, a), (s1, b), (s0, b)], o), window)
+        if len(band) > 2:
+            p.polygon(band, colour)
+    w = s1 - s0
+    for t0, t1, alpha in ((0.1, 0.32, 0.6), (0.42, 0.5, 0.35)):
+        streak = [(s0 + w * t0, z0), (s0 + w * t1, z0), (s0 + w * (t1 + 0.55), z1)]
+        streak.append((s0 + w * (t0 + 0.55), z1))
+        piece = _clip(_clock_on(face, streak, o), window)
+        if len(piece) > 2:
+            p.glaze(piece, CY_SPARK, alpha)
+    if flash:
+        _mirror_flash(p, *face.at(s0 + w * 0.3, z1 - (z1 - z0) * 0.22, o + 0.02), flash * M)
+
+
+def _mirror_window(p: Painter, face: Side, s: float, wide: float, z0: float, z1: float) -> None:
+    """A tall round-headed window glazed with mirror glass in a gilt frame, gilt glazing bars and
+    a keystone over it."""
+    s0, s1 = s - wide / 2, s + wide / 2
+    p.polygon(
+        _clock_on(face, _clock_arch(s0 - 0.12, s1 + 0.12, z0 - 0.1, z1 + 0.12, False)),
+        face.tone(CLOCK_GILT),
+        face.tone(CLOCK_GILT_DARK),
+    )
+    outline = _clock_arch(s0, s1, z0, z1, False)
+    _mirror_glass(p, face, outline, 0.01)
+    spring = z1 - wide / 2
+    _rod(p, face, (s, z0), (s, z1), 0.05, CLOCK_GILT, 0.02)
+    for z in (z0 + (spring - z0) * 0.5, spring):
+        _rod(p, face, (s0, z), (s1, z), 0.05, CLOCK_GILT, 0.02)
+    _pane(p, face, s - 0.14, s + 0.14, z1 - 0.06, z1 + 0.3, MIRROR_DRESSED, 0.04)
+    _ledge(p, face, s0 - 0.18, s1 + 0.18, z0 + 0.02, 0.14, 0.1, MIRROR_DRESSED)
+
+
+def _mirror_pilaster(p: Painter, face: Side, s: float, z0: float, z1: float) -> None:
+    """A gilt pilaster on a wall at `s` from `z0` up to `z1`: a moulded base, a fluted shaft lit
+    down its left edge and a capital."""
+    half = 0.2
+    _pane(p, face, s - half, s + half, z0, z1, CLOCK_GILT, 0.08)
+    _rod(
+        p,
+        face,
+        (s - half + 0.04, z0 + 0.3),
+        (s - half + 0.04, z1 - 0.3),
+        0.06,
+        CLOCK_GILT_LIGHT,
+        0.09,
+    )
+    _rod(
+        p,
+        face,
+        (s + half - 0.03, z0 + 0.3),
+        (s + half - 0.03, z1 - 0.3),
+        0.05,
+        CLOCK_GILT_DARK,
+        0.09,
+    )
+    _rod(p, face, (s, z0 + 0.4), (s, z1 - 0.4), 0.03, CLOCK_GILT_DARK, 0.09)
+    _ledge(p, face, s - half - 0.08, s + half + 0.08, z0 + 0.3, 0.16, 0.3, CLOCK_GILT)
+    _ledge(p, face, s - half - 0.1, s + half + 0.1, z1, 0.2, 0.32, CLOCK_GILT)
+
+
+def _mirror_walls(p: Painter, f: Frame) -> tuple[Face, Face]:
+    """The hall's walls: cream render on a stone plinth, a gilt pilaster between every two bays,
+    a tall mirror-glazed window in each bay, and a frieze with a gilt band under a cornice."""
+    u0, u1, v0, v1 = MIRROR_SHOP
+    long, deep = u1 - u0, v1 - v0
+    lit, side = _hall(p, f, MIRROR_SHOP, 0, MIRROR_HIGH, MIRROR_CREAM, None)
+    top = MIRROR_HIGH - 0.9
+    for face, width, bays in ((lit, long, 5), (side, deep, 3)):
+        _pane(p, face, 0, width, 0, 0.55, MIRROR_STONE)
+        _ledge(p, face, -0.04, width + 0.04, 0.55, 0.1, 0.1, MIRROR_DRESSED)
+        z = 0.95
+        while z < top:
+            _rod(p, face, (0, z), (width, z), 0.025, shade(MIRROR_CREAM, 0.9))
+            z += 0.4
+        step = width / bays
+        for k in range(bays):
+            s = step * (k + 0.5)
+            if face.lit and k == MIRROR_DOOR_BAY:
+                continue
+            _mirror_window(p, face, s, min(1.2, step - 0.8), 1.1, top - 0.45)
+        for k in range(bays + 1):
+            _mirror_pilaster(p, face, min(max(step * k, 0.2), width - 0.2), 0.55, top)
+        _pane(p, face, 0, width, top, MIRROR_HIGH, MIRROR_DRESSED)
+        _rod(p, face, (0, top + 0.28), (width, top + 0.28), 0.14, CLOCK_GILT, 0.02)
+        _ledge(p, face, -0.18, width + 0.18, MIRROR_HIGH + 0.05, 0.3, 0.22, MIRROR_DRESSED)
+    _shadow(p, lit, 0, long, MIRROR_HIGH - 0.4, MIRROR_HIGH, 0.25)
+    return lit, side
+
+
+def _mirror_door(p: Painter, f: Frame, face: Face, s: float) -> None:
+    """The showroom door in the middle bay: gilt-panelled double doors of dark wood under a
+    mirror-glazed fanlight in a gilt arch, and stone steps up to it."""
+    wide, tall = 1.4, 2.7
+    s0, s1 = s - wide / 2, s + wide / 2
+    p.polygon(
+        _clock_on(
+            face, _clock_arch(s0 - 0.16, s1 + 0.16, 0.5, tall + 0.5 + wide / 2 + 0.16, False)
+        ),
+        face.tone(CLOCK_GILT),
+    )
+    _mirror_glass(p, face, _clock_arch(s0, s1, tall + 0.55, tall + 0.55 + wide / 2, False), 0.01)
+    _pane(p, face, s0, s1, 0.5, tall + 0.5, MIRROR_DOOR, 0.01)
+    for a, b in ((s0 + 0.1, s - 0.05), (s + 0.05, s1 - 0.1)):
+        for z0, z1 in ((0.7, 1.7), (1.9, tall + 0.35)):
+            _pane(p, face, a, b, z0, z1, MIRROR_DOOR, 0.02, 1.25)
+            _rod(p, face, (a, z1), (b, z1), 0.04, CLOCK_GILT, 0.03)
+    _rod(p, face, (s, 0.5), (s, tall + 0.5), 0.05, CLOCK_GILT, 0.03)
+    _steps(p, f, face, s0 - 0.3, s1 + 0.3, 0.5, 0.9, MIRROR_DRESSED)
+
+
+def _mirror_pediment(p: Painter, wall: Wall) -> None:
+    """The gable as a pediment: a gilt line along its raking cornice and a round window of mirror
+    glass in a gilt ring flashing the sun."""
+    face = wall.face
+    cs, cz = wall.width / 2, wall.base + (wall.apex - wall.base) * 0.4
+    _rod(
+        p,
+        face,
+        (0.25, wall.base + 0.12),
+        (wall.width - 0.25, wall.base + 0.12),
+        0.12,
+        CLOCK_GILT,
+        0.02,
+    )
+    p.polygon(_clock_on(face, _clock_ring(cs, cz, 0.78), 0.02), face.tone(CLOCK_GILT))
+    _mirror_glass(p, face, _clock_ring(cs, cz, 0.62, 20), 0.03, flash=1.3)
+
+
+def _mirror_dome(p: Painter, f: Frame, roof: Roof) -> None:
+    """The glazed dome astride the ridge over the middle of the hall: a curb of slates cut by the
+    roof, an octagonal drum of mirror-glazed lights between gilt posts, a dome of glass ribbed in
+    gilt with the sky shining in it, and a gilt finial."""
+    u0, u1, v0, v1 = MIRROR_SHOP
+    uc, vc = (u0 + u1) / 2, (v0 + v1) / 2
+    ridge = MIRROR_HIGH + MIRROR_RISE
+    base = ridge + 0.05
+    _cy_cut_box(
+        p,
+        f,
+        (uc - 1.2, uc + 1.2, vc - 1.2, vc + 1.2),
+        base,
+        shade(MIRROR_SLATE, 1.1),
+        roof,
+        shade(MIRROR_DRESSED, 1.05),
+    )
+
+    def drum(facet: Facet, width: float) -> None:
+        _mirror_glass(
+            p,
+            facet,
+            [
+                (0.12, base + 0.15),
+                (width - 0.12, base + 0.15),
+                (width - 0.12, base + 1.05),
+                (0.12, base + 1.05),
+            ],
+            0.01,
+        )
+        _rod(p, facet, (0.04, base), (0.04, base + 1.2), 0.08, CLOCK_GILT, 0.02)
+
+    _clock_prism(p, f, uc, vc, 1.1, base, base + 1.2, MIRROR_DRESSED, 8, drum)
+    _clock_prism(p, f, uc, vc, 1.22, base + 1.2, base + 1.4, CLOCK_GILT, 8)
+    _clock_dome(p, f, uc, vc, base + 1.4, 1.15, 1.35, MIRROR_DOME, rib=CLOCK_GILT)
+    x, y = f.at(uc - 0.45, vc - 0.45, base + 2.3)
+    p.glaze(
+        [
+            (x - 0.1 * M, y - 0.3 * M),
+            (x + 0.05 * M, y - 0.32 * M),
+            (x + 0.2 * M, y + 0.4 * M),
+            (x + 0.05 * M, y + 0.42 * M),
+        ],
+        CY_SPARK,
+        0.7,
+    )
+    tip = f.at(uc, vc, base + 2.75)
+    _bar(p, tip, (tip[0], tip[1] - 0.9 * M), 0.08 * M, CLOCK_GILT)
+    r = 0.16 * M
+    p.blob(tip[0] - r, tip[1] - 1.0 * M - r, tip[0] + r, tip[1] - 1.0 * M + r, CLOCK_GILT_LIGHT)
+
+
+def _mirror_framed(p: Painter, f: Frame, u: float, v: float, wide: float, high: float) -> None:
+    """A tall mirror in a carved gilt frame leant against a trestle at (u, v), its glass flashing
+    the sun."""
+    face = Face(f, u - wide / 2, v, True)
+    lean = 0.25
+    frame = [face.at(0, 0), face.at(wide, 0), face.at(wide, high, -lean), face.at(0, high, -lean)]
+    p.polygon(frame, CLOCK_GILT, CLOCK_GILT_DARK)
+    _bar(p, face.at(0.04, 0.1), face.at(0.04, high - 0.1, -lean), 0.06 * M, CLOCK_GILT_LIGHT)
+    head = [
+        face.at(wide * 0.2, high, -lean),
+        face.at(wide / 2, high + 0.3, -lean),
+        face.at(wide * 0.8, high, -lean),
+    ]
+    p.polygon(head, CLOCK_GILT)
+    inner = [(0.12, 0.14), (wide - 0.12, 0.14), (wide - 0.12, high - 0.14), (0.12, high - 0.14)]
+    leant = Face(f, u - wide / 2, v, True)
+    window = [leant.at(a, b, -lean * b / high) for a, b in inner]
+    bands = 6
+    for k in range(bands):
+        b0, b1 = 0.14 + (high - 0.28) * k / bands, 0.14 + (high - 0.28) * (k + 1.1) / bands
+        band = [leant.at(0.12, b0, -lean * b0 / high), leant.at(wide - 0.12, b0, -lean * b0 / high)]
+        band += [
+            leant.at(wide - 0.12, b1, -lean * b1 / high),
+            leant.at(0.12, b1, -lean * b1 / high),
+        ]
+        piece = _clip(band, window)
+        if len(piece) > 2:
+            p.polygon(piece, _mirror_mix(MIRROR_SKY_LOW, MIRROR_SKY_TOP, (k + 0.5) / bands))
+    p.glaze(
+        [
+            leant.at(0.2, 0.3),
+            leant.at(0.45, 0.3),
+            leant.at(wide - 0.2, high - 0.5, -lean),
+            leant.at(wide - 0.45, high - 0.5, -lean),
+        ],
+        CY_SPARK,
+        0.55,
+    )
+    _mirror_flash(p, *leant.at(wide * 0.35, high * 0.7, -lean * 0.7), 1.6 * M)
+
+
 def mirror_maker() -> Sprite:
-    """A silvering workshop 11 by 6.4 m rendered in silver grey and ruled like ashlar on a dark
-    plinth, under a zinc roof with a louvred vent astride its ridge for the fumes: tall windows of
-    small panes framed in pale blue down its side, pale blue double doors and a loading door in
-    its gable, a pale blue band under its eaves. In its paved yard panes of mirror glass lean in
-    two timber racks, catching the sky in bright cool reflections, two men in white aprons carry
-    a big pane across it, and slatted crates packed with straw stand by the door."""
+    """A mirror works 12 by 6 m built as a little palace of glass: a cream hall on a stone plinth
+    with a gilt pilaster between every two bays, tall round-headed windows glazed with mirror
+    glass that shine with the sky, a frieze with a gilt band, a slate roof with a glazed dome on an
+    octagonal drum astride its ridge, and a pediment with a round mirror window flashing the sun.
+    Before it a flagstone forecourt with gilt-panelled doors up steps, a gilt-framed mirror leant
+    by them flashing too, a rack of plain panes catching the sky, slatted crates packed in straw,
+    and two men in white aprons carrying a big pane between them."""
     rng = random.Random(2203)
-    p = Painter(27, 20, (13, 12))
-    U, V = 19.2, 12.4
+    p = Painter(26, 28, (13, 18))
+    U, V = 17.2, 11.0
     f = _cy_frame(U / 2, V / 2)
     u0, u1, v0, v1 = MIRROR_SHOP
+    door = (MIRROR_DOOR_BAY + 0.5) * (u1 - u0) / 5
     yard = [
-        (0.8, 0.3),
-        (U - 0.8, 0.3),
-        (U - 0.3, 1.2),
-        (U - 0.3, v1 - 0.4),
-        (U - 1.6, v1 + 0.4),
-        (u1, v1 + 0.4),
-        (u0 - 0.6, v0 - 0.2),
-        (1.2, v0 - 0.4),
-        (0.3, 3.6),
-        (0.3, 1.0),
+        (u0 - 1.6, 0.5),
+        (u1 + 1.4, 0.5),
+        (u1 + 1.4, v0 + 1.2),
+        (u1, v0),
+        (u0, v0),
+        (u0 - 1.6, v0 - 0.6),
     ]
     lay_ground(p, f, yard, "flagstones", kerb=True, seed=4)
     _mirror_rack(
         p,
         f,
-        lambda a, s, h: (U - 1.7 + s, v1 - 0.2 - a, h),
-        6.0,
-        [(0.3, 1.3, 2.1), (1.45, 1.1, 1.85), (2.45, 1.4, 2.2), (3.7, 1.2, 1.95), (4.75, 1.0, 1.7)],
+        lambda a, s, h: (u1 + 1.6 + s, v1 - 0.4 - a, h),
+        4.4,
+        [(0.25, 1.2, 2.0), (1.5, 1.3, 2.2), (2.9, 1.2, 1.9)],
         0.96,
     )
-    _cy_shadow(p, f, MIRROR_SHOP, 2.2)
-    lit, side = _mirror_walls(p, f)
-    for s in (1.4, 3.5, 5.6, 9.8):
-        _mirror_window(p, lit, s, 1.3, 0.95, 4.75)
-    _mirror_doors(p, lit, 7.7, 1.7, 2.8, True)
-    _mirror_doors(p, side, (v1 - v0) / 2, 2.4, 3.0, False)
+    _cy_shadow(p, f, MIRROR_SHOP, 2.4)
+    lit, _ = _mirror_walls(p, f)
+    _mirror_door(p, f, lit, door)
     front, back = _cy_gable(
         p,
         f,
         MIRROR_SHOP,
-        MIRROR_HIGH,
+        MIRROR_HIGH + 0.05,
         MIRROR_RISE,
-        MIRROR_ZINC,
-        MIRROR_RENDER,
+        MIRROR_SLATE,
+        MIRROR_CREAM,
         rng,
-        cover="seam",
-        dress=lambda wall: _mirror_lunette(p, wall),
-        barge=shade(MIRROR_TRIM, 0.8),
+        dress=lambda wall: _mirror_pediment(p, wall),
+        barge=MIRROR_DRESSED,
+        eave=0.3,
+        verge=0.25,
     )
-    _mirror_vent(p, f, Roof((front, back)))
-    _mirror_crate(p, f, u0 + 10.0, v0 - 0.6, rng)
-    _mirror_crate(p, f, u0 + 9.7, v0 - 1.2, rng)
+    _mirror_dome(p, f, Roof((front, back)))
+    _mirror_framed(p, f, u0 + door + 1.7, v0 - 1.0, 1.0, 2.2)
+    _mirror_crate(p, f, u1 - 0.6, v0 - 1.3, rng)
+    _mirror_crate(p, f, u1 + 0.2, v0 - 0.7, rng)
     _mirror_rack(
         p,
         f,
-        lambda a, s, h: (0.8 + a, 3.0 - s, h),
-        6.4,
-        [
-            (0.25, 1.2, 2.0),
-            (1.35, 1.4, 2.25),
-            (2.65, 1.05, 1.85),
-            (3.6, 1.4, 2.2),
-            (4.9, 1.2, 1.95),
-        ],
+        lambda a, s, h: (0.6 + a, 2.6 - s, h),
+        3.6,
+        [(0.2, 1.2, 2.0), (1.45, 1.3, 2.25)],
     )
-    _mirror_carried(p, f, 9.4, 2.0)
+    _mirror_carried(p, f, u0 + door - 1.6, 1.6)
     return p.sprite()
-
-
-def _mirror_lunette(p: Painter, wall: Wall) -> None:
-    """A half-round window of small panes framed in pale blue in the gable."""
-    face = wall.face
-    cs, cz, r = wall.width / 2, wall.base + 0.25, 0.85
-    arc = [
-        face.at(cs + (r + 0.14) * math.cos(t), cz + (r + 0.14) * math.sin(t))
-        for t in [math.pi * k / 12 for k in range(13)]
-    ]
-    p.polygon(arc, face.tone(MIRROR_DRESSING))
-    glass = [
-        face.at(cs + r * math.cos(t), cz + r * math.sin(t))
-        for t in [math.pi * k / 12 for k in range(13)]
-    ]
-    p.polygon(glass, face.tone(MIRROR_GLASS))
-    for t in (math.pi / 4, math.pi / 2, 3 * math.pi / 4):
-        _rod(p, face, (cs, cz), (cs + r * math.cos(t), cz + r * math.sin(t)), 0.06, MIRROR_TRIM)
-    _rod(p, face, (cs - r, cz), (cs + r, cz), 0.08, MIRROR_TRIM)
 
 
 # The builder's yard.
@@ -1412,75 +1844,14 @@ YARD_BRICK: RGB = (178, 78, 56)
 YARD_PINE: RGB = (204, 168, 112)
 YARD_CREOSOTE: RGB = (96, 72, 52)
 YARD_BOARDS: RGB = (150, 116, 80)
-YARD_FELT: RGB = (72, 76, 84)
 YARD_IRON: RGB = (150, 156, 160)
 YARD_CEMENT: RGB = (208, 206, 198)
 YARD_LIME: RGB = (236, 234, 226)
-YARD_GLASS: RGB = (170, 210, 220)
-YARD_ROPE: RGB = (176, 150, 106)
 YARD_DOOR: RGB = (56, 92, 66)
 YARD_SASH: RGB = (236, 230, 212)
-YARD_WINCH: RGB = (54, 76, 60)
-
 # The office's ground (u0, u1, v0, v1) and the lean-to's.
-YARD_OFFICE: Ground = (1.2, 6.2, 8.9, 12.9)
-YARD_LEAN_TO: Ground = (8.0, 19.0, 11.3, 13.8)
-
-
-def _yard_board_fence(
-    p: Painter,
-    f: Frame,
-    start: tuple[float, float],
-    end: tuple[float, float],
-    high: float,
-    rng: random.Random,
-) -> None:
-    """A close board fence `high` metres tall from `start` to `end` (u, v), seen from inside the
-    yard: upright creosoted boards, two rails and a post every 2.4 m."""
-    (u0, v0), (u1, v1) = start, end
-    lit = abs(u1 - u0) > abs(v1 - v0)
-    face = Face(f, u0, v0, True) if lit else Face(f, u0, v0, False)
-    long = abs(u1 - u0) if lit else abs(v1 - v0)
-    _pane(p, face, 0, long, 0, high, YARD_CREOSOTE)
-    s = 0.0
-    while s < long - 0.05:
-        if rng.random() < 0.4:
-            _pane(
-                p,
-                face,
-                s + 0.02,
-                min(s + 0.16, long),
-                0.02,
-                high - rng.uniform(0, 0.08),
-                YARD_CREOSOTE,
-                k=rng.choice((0.88, 1.1, 1.16)),
-            )
-        _rod(p, face, (s, 0), (s, high), 0.025, shade(YARD_CREOSOTE, 0.7))
-        s += 0.18
-    for z in (0.35, high - 0.35):
-        _rod(p, face, (0, z), (long, z), 0.12, shade(YARD_CREOSOTE, 1.18), 0.06)
-    s = 0.0
-    while s <= long + 0.01:
-        _rod(p, face, (s, 0), (s, high + 0.1), 0.16, shade(YARD_CREOSOTE, 0.85), 0.1)
-        s += 2.4
-
-
-def _yard_rail_fence(
-    p: Painter, f: Frame, start: tuple[float, float], end: tuple[float, float]
-) -> None:
-    """A post-and-rail fence of weathered timber 1.2 m high from `start` to `end` (u, v)."""
-    (u0, v0), (u1, v1) = start, end
-    long = math.hypot(u1 - u0, v1 - v0)
-    posts = max(2, round(long / 2.2) + 1)
-    post, rail = (112, 88, 62), (176, 150, 112)
-    lit = abs(u1 - u0) > abs(v1 - v0)
-    tone = 1.0 if lit else 0.8
-    for k in range(posts):
-        t = k / (posts - 1)
-        u, v = u0 + (u1 - u0) * t, v0 + (v1 - v0) * t
-        _bar(p, f.at(u, v), f.at(u, v, 1.25), 0.15 * M, shade(post, tone))
-    for z in (0.5, 1.05):
-        _bar(p, f.at(u0, v0, z), f.at(u1, v1, z), 0.09 * M, shade(rail, tone))
+YARD_OFFICE: Ground = (18.4, 25.4, 11.8, 16.6)
+YARD_LEAN_TO: Ground = (1.2, 12.2, 14.8, 17.3)
 
 
 def _yard_ladder(
@@ -1650,80 +2021,66 @@ def _yard_shovel(p: Painter, f: Frame, u: float, v: float, z: float) -> None:
 
 
 def _yard_office(p: Painter, f: Frame, rng: random.Random) -> None:
-    """The contractor's office: a weatherboarded hut on a brick footing under a felt roof, a sash
-    window and a green plank door up a step on its long side, a window in its end, a stovepipe
-    smoking, and a ladder leant against it."""
+    """The builder's office: a two-storey house of red brick on a blue-brick plinth under slates,
+    a long sign board across its front between its floors, sash windows with stone sills, a green
+    door under a fanlight up a step, a chimney smoking at its end and a ladder leant against it."""
     u0, u1, v0, v1 = YARD_OFFICE
-    high, rise = 2.9, 1.7
-    _cy_shadow(p, f, YARD_OFFICE, 1.6)
-    lit, side = _hall(p, f, YARD_OFFICE, 0, high, YARD_BOARDS, None)
-    for face, width in ((lit, u1 - u0), (side, v1 - v0)):
-        _pane(p, face, 0, width, 0, 0.35, YARD_BRICK, k=0.85)
-        _boarding(p, Wall(face, width, high), 0.35, high, YARD_BOARDS, rng)
-        for s in (0.06, width - 0.06):
-            _rod(p, face, (s, 0.35), (s, high), 0.12, shade(YARD_BOARDS, 1.1))
-    _shadow(p, lit, 0, u1 - u0, high - 0.35, high, 0.3)
-    _casement(p, lit, 1.5, 1.0, 2.2, 1.3, YARD_BOARDS, YARD_SASH, glass=(80, 104, 126), bars="sash")
-    _casement(
-        p,
-        side,
-        (v1 - v0) / 2,
-        1.1,
-        2.1,
-        1.0,
-        YARD_BOARDS,
-        YARD_SASH,
-        glass=(80, 104, 126),
-        bars="cross",
+    long, deep = u1 - u0, v1 - v0
+    high, rise = 5.6, 2.2
+    _cy_shadow(p, f, YARD_OFFICE, 3.0)
+    lit, side = _hall(p, f, YARD_OFFICE, 0, high, YARD_BRICK, None)
+    for face, width in ((lit, long), (side, deep)):
+        _pane(p, face, 0, width, 0, 0.45, (70, 72, 84))
+        z = 0.45
+        while z < high - 0.1:
+            _rod(p, face, (0, z), (width, z), 0.025, shade(YARD_BRICK, 0.8))
+            z += 0.3
+        _ledge(p, face, -0.04, width + 0.04, 2.9, 0.1, 0.16, YARD_LIME)
+    _shadow(p, lit, 0, long, high - 0.4, high, 0.3)
+    glass = (80, 104, 126)
+    for s in (1.2, 5.8):
+        _casement(p, lit, s, 0.9, 2.3, 1.1, YARD_BRICK, YARD_SASH, glass=glass, bars="sash")
+    for s in (1.2, 3.5, 5.8):
+        _casement(p, lit, s, 3.7, 5.1, 1.0, YARD_BRICK, YARD_SASH, glass=glass, bars="sash")
+    for z0, z1 in ((0.9, 2.3), (3.7, 5.1)):
+        _casement(p, side, deep / 2, z0, z1, 1.0, YARD_BRICK, YARD_SASH, glass=glass, bars="sash")
+    door = 3.5
+    _pane(p, lit, door - 0.6, door + 0.6, 0.0, 2.75, YARD_LIME)
+    _pane(p, lit, door - 0.5, door + 0.5, 0.0, 2.2, YARD_DOOR)
+    _cy_glazing(p, lit, door - 0.5, door + 0.5, 2.25, 2.65, glass, YARD_SASH, 3, 1, 0.05)
+    for z0, z1 in ((0.2, 1.0), (1.15, 2.0)):
+        _pane(p, lit, door - 0.38, door + 0.38, z0, z1, YARD_DOOR, 0.01, 0.82)
+    _hall(p, f, (u0 + door - 0.7, u0 + door + 0.7, v0 - 0.5, v0), 0, 0.22, YARD_LIME, YARD_LIME)
+    _yard_sign(p, lit, 0.3, long - 0.3, 3.0, 3.62)
+    front, back = _cy_gable(
+        p, f, YARD_OFFICE, high, rise, (78, 84, 98), YARD_BRICK, rng, eave=0.35, verge=0.25
     )
-    door = 3.7
-    _pane(p, lit, door - 0.55, door + 0.55, 0.35, 2.4, YARD_SASH)
-    _pane(p, lit, door - 0.45, door + 0.45, 0.35, 2.32, YARD_DOOR)
-    for k in range(1, 5):
-        s = door - 0.45 + 0.9 * k / 5
-        _rod(p, lit, (s, 0.38), (s, 2.3), 0.025, shade(YARD_DOOR, 0.7))
-    _rod(p, lit, (door - 0.42, 0.6), (door + 0.42, 2.1), 0.07, shade(YARD_DOOR, 0.86))
-    x, y = lit.at(door + 0.3, 1.35)
-    p.blob(x - 0.05 * M, y - 0.05 * M, x + 0.05 * M, y + 0.05 * M, (200, 170, 90))
-    _hall(
-        p,
-        f,
-        (u0 + door - 0.6, u0 + door + 0.6, v0 - 0.55, v0),
-        0,
-        0.32,
-        YARD_BRICK,
-        shade(YARD_BRICK, 1.08),
-    )
-    _cy_gable(
-        p,
-        f,
-        YARD_OFFICE,
-        high,
-        rise,
-        YARD_FELT,
-        YARD_BOARDS,
-        rng,
-        cover="seam",
-        eave=0.35,
-        verge=0.25,
-        barge=YARD_SASH,
-    )
-    px, py = u0 + 1.0, v0 + 2.8
-    zb = high + rise * 0.55
-    _cylinder(p, f, (px, py, zb - 0.6), (px, py, zb + 1.3), 0.1, (52, 52, 56), steps=10, gloss=0.2)
-    _cylinder(p, f, (px, py, zb + 1.3), (px, py, zb + 1.5), 0.2, (52, 52, 56), r1=0.05, steps=10)
-    x, y = f.at(px, py, zb + 1.7)
+    roof = Roof((front, back))
+    stack = (u0 + 0.6, u0 + 1.4, v0 + deep / 2 - 0.4, v0 + deep / 2 + 0.4)
+    _cy_cut_box(p, f, stack, high + rise + 0.9, YARD_BRICK, roof, shade(YARD_BRICK, 0.7))
+    for du in (0.2, 0.55):
+        _cylinder(
+            p,
+            f,
+            (stack[0] + du, stack[2] + 0.4, high + rise + 0.9),
+            (stack[0] + du, stack[2] + 0.4, high + rise + 1.3),
+            0.11,
+            (186, 100, 62),
+            cap=(52, 40, 36),
+            steps=10,
+        )
+    x, y = f.at(stack[0] + 0.55, stack[2] + 0.4, high + rise + 1.5)
     p.soft(
         [
             (x - 0.3 * M, y - 0.4 * M, x + 0.4 * M, y + 0.2 * M),
-            (x + 0.2 * M, y - 1.2 * M, x + 1.1 * M, y - 0.4 * M),
-            (x + 0.8 * M, y - 2.0 * M, x + 1.9 * M, y - 1.1 * M),
+            (x + 0.2 * M, y - 1.3 * M, x + 1.2 * M, y - 0.4 * M),
+            (x + 0.9 * M, y - 2.2 * M, x + 2.1 * M, y - 1.2 * M),
         ],
         (232, 232, 234),
         0.7,
         0.25,
     )
-    _yard_ladder(p, f, (u0 + 0.6, v0 - 1.0, 0), (u0 + 0.75, v0 - 0.08, high + 0.3), (0.45, 0))
+    _yard_ladder(p, f, (u1 + 1.3, v0 + 3.2, 0), (u1 + 0.08, v0 + 3.35, high + 0.3), (0, 0.45))
 
 
 def _yard_lean_to(p: Painter, f: Frame, rng: random.Random) -> None:
@@ -1839,246 +2196,6 @@ def _yard_hung_ladder(p: Painter, f: Frame, u0: float, u1: float, v: float, z: f
         s += 0.3
 
 
-def _yard_glass_crates(p: Painter, f: Frame, u: float, v: float) -> None:
-    """Two open crates of pine holding panes of window glass on edge, their edges glinting green
-    and the sky catching on them, by the office."""
-    for k, (du, dv) in enumerate(((0.0, 0.6), (0.5, -0.5))):
-        cu, cv = u + du, v + dv
-        _block(
-            p,
-            f,
-            _straight(cu, cv, 0),
-            (-0.8, 0.8),
-            (-0.35, 0.35),
-            (0, 0.12),
-            YARD_PINE,
-            shade(YARD_PINE, 1.05),
-        )
-        for j in range(5):
-            pv = cv + 0.25 - 0.12 * j
-            face = Face(f, cu - 0.72, pv, True)
-            top = 1.1 - 0.04 * ((j + k) % 2)
-            _pane(p, face, 0.0, 1.44, 0.12, top, YARD_GLASS, k=0.9 + 0.03 * j)
-            _rod(p, face, (0, top), (1.44, top), 0.04, (240, 250, 252))
-            _rod(p, face, (1.44, 0.12), (1.44, top), 0.03, (120, 170, 160))
-        front = Face(f, cu - 0.8, cv - 0.35, True)
-        for s in (0.05, 0.8, 1.55):
-            _rod(p, front, (s, 0.12), (s, 1.2), 0.1, YARD_PINE, 0.01)
-        for z in (0.35, 0.9):
-            _rod(p, front, (0, z), (1.6, z), 0.12, shade(YARD_PINE, 0.95), 0.02)
-        _rod(p, front, (0.05, 0.35), (1.55, 0.9), 0.07, shade(YARD_PINE, 0.9), 0.03)
-        x, y = front.at(0.4, 0.62, 0.0)
-        _bar(p, (x, y), (x + 0.35 * M, y - 0.2 * M), 0.05 * M, CY_SPARK)
-
-
-def _yard_poles(p: Painter, f: Frame, rng: random.Random) -> None:
-    """Scaffold poles: a row of them standing leant against the board fence at the yard's end,
-    and more lying on two trestles with scaffold boards stacked on them."""
-    for k in range(11):
-        v = 2.2 + 0.42 * k
-        top = 5.8 + rng.uniform(-0.6, 0.5)
-        tone = rng.choice((0.9, 1.0, 1.08))
-        _bar(p, f.at(1.05, v, 0), f.at(0.55, v + 0.1, top), 0.15 * M, shade((176, 140, 96), tone))
-    for k in range(4):
-        v = 2.4 + 1.3 * k
-        _bar(p, f.at(0.5, v, 1.3), f.at(0.5, v + 0.12, 1.42), 0.08 * M, YARD_ROPE)
-
-
-def _yard_trestled(
-    p: Painter, f: Frame, u0: float, u1: float, v: float, rng: random.Random
-) -> None:
-    """Poles and boards lying along u from `u0` to `u1` on two trestles at v."""
-    legs = (118, 90, 62)
-    for tu in (u0 + 1.0, u1 - 1.0):
-        for side in (-0.4, 0.4):
-            _bar(p, f.at(tu - 0.35, v + side, 0), f.at(tu, v + side * 0.6, 0.75), 0.1 * M, legs)
-            _bar(
-                p,
-                f.at(tu + 0.35, v + side, 0),
-                f.at(tu, v + side * 0.6, 0.75),
-                0.1 * M,
-                shade(legs, 0.85),
-            )
-        _bar(p, f.at(tu, v + 0.45, 0.78), f.at(tu, v - 0.45, 0.78), 0.12 * M, legs)
-    for k in range(6):
-        dv = 0.36 - 0.14 * k
-        z = 0.88 + 0.12 * (k % 2)
-        _bar(
-            p,
-            f.at(u0 + 0.1 * (k % 3), v + dv, z),
-            f.at(u1 - 0.1 * (k % 2), v + dv, z),
-            0.14 * M,
-            shade((176, 140, 96), rng.choice((0.92, 1.0, 1.06))),
-        )
-    for k in range(3):
-        _block(
-            p,
-            f,
-            _straight((u0 + u1) / 2 - 0.4, v, 1.02 + 0.06 * k),
-            (-1.9, 1.9),
-            (-0.12, 0.12),
-            (0, 0.05),
-            YARD_PINE,
-            shade(YARD_PINE, 1.1),
-            0.75,
-        )
-
-
-def _yard_derrick(
-    p: Painter, f: Frame, u: float, v: float, rng: random.Random
-) -> tuple[float, float]:
-    """A timber derrick at (u, v): a mast guyed to stakes, a boom swung out over the yard on a
-    topping rope, a green hand winch at the mast's foot, and a pallet of bricks hoisted on the
-    hook; returns where on the ground the load hangs over."""
-    mast = (u, v, 7.8)
-    tip = (u - 3.8, v - 2.6, 6.0)
-    for su, sv in ((u + 2.2, v + 4.2), (u - 3.2, v + 4.4), (u + 3.6, v - 0.6)):
-        _bar(p, f.at(*mast), f.at(su, sv, 0.3), 0.04 * M, YARD_ROPE)
-        _bar(p, f.at(su, sv, 0), f.at(su - 0.1, sv, 0.5), 0.1 * M, YARD_CREOSOTE)
-    timber = (214, 180, 126)
-    _block(
-        p,
-        f,
-        _straight(u, v, 0),
-        (-0.45, 0.45),
-        (-0.45, 0.45),
-        (0, 0.18),
-        shade(timber, 0.8),
-        timber,
-    )
-    _block(
-        p,
-        f,
-        _straight(u, v, 0.18),
-        (-0.21, 0.21),
-        (-0.21, 0.21),
-        (0, mast[2] - 0.18),
-        timber,
-        shade(timber, 1.1),
-        0.62,
-    )
-    _bar(p, f.at(u, v, mast[2] + 0.1), f.at(u, v, mast[2] - 0.05), 0.4 * M, YARD_CREOSOTE)
-    wx, wy = u + 0.15, v - 0.75
-    for du in (-0.32, 0.32):
-        _bar(p, f.at(wx + du, wy, 0), f.at(wx + du * 0.6, wy, 1.0), 0.09 * M, YARD_WINCH)
-    _cylinder(
-        p,
-        f,
-        (wx - 0.3, wy, 0.75),
-        (wx + 0.3, wy, 0.75),
-        0.18,
-        (150, 120, 84),
-        cap=YARD_WINCH,
-        steps=12,
-        gloss=0.15,
-    )
-    for k in range(4):
-        t = k / 4 * 2 * math.pi
-        _bar(
-            p,
-            f.at(wx - 0.28 + 0.07 * k, wy - 0.18 * math.cos(t), 0.75 + 0.18 * math.sin(t)),
-            f.at(wx - 0.24 + 0.07 * k, wy - 0.18 * math.cos(t + 1), 0.75 + 0.18 * math.sin(t + 1)),
-            0.03 * M,
-            YARD_ROPE,
-        )
-    _cylinder(
-        p,
-        f,
-        (wx + 0.3, wy, 0.75),
-        (wx + 0.42, wy, 0.75),
-        0.36,
-        YARD_WINCH,
-        cap=shade(YARD_WINCH, 1.3),
-        steps=14,
-    )
-    _bar(p, f.at(wx + 0.46, wy, 0.75), f.at(wx + 0.46, wy - 0.3, 1.15), 0.06 * M, (50, 50, 54))
-    _bar(
-        p,
-        f.at(wx + 0.46, wy - 0.3, 1.15),
-        f.at(wx + 0.75, wy - 0.3, 1.15),
-        0.06 * M,
-        (150, 112, 72),
-    )
-    _bar(p, f.at(wx, wy, 0.9), f.at(*tip), 0.03 * M, (70, 66, 60))
-    _bar(p, f.at(*mast), f.at(*tip), 0.035 * M, YARD_ROPE)
-    _bar(
-        p,
-        f.at(mast[0], mast[1], mast[2] - 0.1),
-        f.at(tip[0], tip[1], tip[2] + 0.05),
-        0.035 * M,
-        shade(YARD_ROPE, 0.85),
-    )
-    foot = (u - 0.25, v - 0.1, 0.7)
-    _bar(p, f.at(*foot), f.at(*tip), 0.4 * M, shade(timber, 0.62))
-    _bar(p, f.at(*foot), f.at(*tip), 0.3 * M, shade(timber, 0.9))
-    _bar(
-        p,
-        f.at(foot[0], foot[1], foot[2] + 0.06),
-        f.at(tip[0], tip[1], tip[2] + 0.06),
-        0.09 * M,
-        shade(timber, 1.1),
-    )
-    tx, ty = f.at(*tip)
-    p.blob(tx - 0.18 * M, ty - 0.1 * M, tx + 0.18 * M, ty + 0.3 * M, (52, 52, 56))
-    hook_z = 3.6
-    hook = f.at(tip[0], tip[1], hook_z)
-    _bar(p, (tx, ty + 0.2 * M), hook, 0.05 * M, (60, 58, 56))
-    p.blob(
-        hook[0] - 0.12 * M, hook[1] - 0.06 * M, hook[0] + 0.12 * M, hook[1] + 0.2 * M, (52, 52, 56)
-    )
-    lu, lv = tip[0], tip[1]
-    load_z = 2.1
-    for du, dv in ((-0.55, -0.45), (0.55, -0.45), (0.55, 0.45), (-0.55, 0.45)):
-        _bar(
-            p,
-            f.at(lu + du, lv + dv, load_z + 0.95),
-            f.at(lu, lv, hook_z - 0.1),
-            0.035 * M,
-            (60, 58, 56),
-        )
-    _block(
-        p,
-        f,
-        _straight(lu, lv, load_z),
-        (-0.6, 0.6),
-        (-0.5, 0.5),
-        (0, 0.13),
-        YARD_PINE,
-        shade(YARD_PINE, 1.05),
-    )
-    ground = (lu - 0.55, lu + 0.55, lv - 0.45, lv + 0.45)
-    lit, side = _hall(
-        p, f, ground, load_z + 0.13, load_z + 0.95, YARD_BRICK, shade(YARD_BRICK, 1.12)
-    )
-    for face, width in ((lit, 1.1), (side, 0.9)):
-        z = load_z + 0.13
-        while z < load_z + 0.9:
-            _rod(p, face, (0, z + 0.15), (width, z + 0.15), 0.03, shade(YARD_BRICK, 0.7))
-            z += 0.15
-        s = 0.12
-        while s < width:
-            _pane(
-                p,
-                face,
-                s,
-                min(s + 0.2, width),
-                load_z + 0.3,
-                load_z + 0.42,
-                YARD_BRICK,
-                k=rng.choice((0.88, 1.1)),
-            )
-            s += 0.48
-    for du, dv in ((-0.55, -0.45), (0.55, -0.45), (0.55, 0.45)):
-        _bar(
-            p,
-            f.at(lu + du, lv + dv, load_z + 0.95),
-            f.at(lu, lv, hook_z - 0.1),
-            0.035 * M,
-            (60, 58, 56),
-        )
-    return lu, lv
-
-
 def _yard_barrow(p: Painter, f: Frame, u: float, v: float, load: RGB) -> None:
     """A wooden wheelbarrow at (u, v), its wheel to the front along u, heaped with `load`."""
     wood = (142, 102, 64)
@@ -2177,48 +2294,6 @@ def _yard_hod(p: Painter, f: Frame, u: float, v: float) -> None:
         )
 
 
-def _yard_handcart(p: Painter, f: Frame, u: float, v: float) -> None:
-    """A two-wheeled handcart at (u, v) loaded with sacks of cement, its handles resting on the
-    ground towards -u."""
-    wood = (150, 112, 74)
-    _cy_wheel(p, f, u + 0.2, v + 0.62, 0.5, shade(wood, 0.85))
-    for side in (-0.48, 0.48):
-        _bar(
-            p,
-            f.at(u + 0.9, v - side, 0.62),
-            f.at(u - 2.0, v - side * 0.9, 0.05),
-            0.08 * M,
-            shade(wood, 0.85 if side < 0 else 1.0),
-        )
-    bed = [
-        (u - 0.9, v - 0.5, 0.52),
-        (u + 0.9, v - 0.5, 0.66),
-        (u + 0.9, v + 0.5, 0.66),
-        (u - 0.9, v + 0.5, 0.52),
-    ]
-    p.polygon([f.at(*q) for q in bed], shade(wood, 1.05))
-    p.polygon(
-        [
-            f.at(u - 0.9, v - 0.5, 0.52),
-            f.at(u + 0.9, v - 0.5, 0.66),
-            f.at(u + 0.9, v - 0.5, 0.56),
-            f.at(u - 0.9, v - 0.5, 0.42),
-        ],
-        shade(wood, 0.8),
-    )
-    for j, (du, dv, z) in enumerate(
-        (
-            (-0.4, 0.2, 0.62),
-            (0.4, 0.2, 0.68),
-            (-0.4, -0.25, 0.62),
-            (0.4, -0.25, 0.68),
-            (0.0, 0.0, 0.85),
-        )
-    ):
-        _yard_sack(p, f, u + du, v + dv, z, shade(YARD_CEMENT, 0.97 + 0.03 * (j % 2)))
-    _cy_wheel(p, f, u + 0.2, v - 0.62, 0.5, wood)
-
-
 def _yard_mortar(p: Painter, f: Frame, u: float, v: float) -> None:
     """A mortar box of boards on (u, v) with grey mortar in it and a larry leant across it."""
     wood = (130, 98, 66)
@@ -2234,30 +2309,6 @@ def _yard_mortar(p: Painter, f: Frame, u: float, v: float) -> None:
     )
     p.blob(*f.at(u - 0.4, v + 0.1, 0.36), *f.at(u + 0.3, v - 0.2, 0.26), (172, 172, 166))
     _bar(p, f.at(u + 0.2, v, 0.3), f.at(u + 1.3, v - 0.5, 1.2), 0.06 * M, (150, 112, 72))
-
-
-def _yard_pipes(p: Painter, f: Frame, u: float, v: float) -> None:
-    """Salt-glazed drain pipes stacked in a pyramid along v at (u, v), their sockets to the
-    viewer, brown and glossy."""
-    glaze = (150, 92, 52)
-    rows = ((0, 4), (1, 3), (2, 2))
-    for row, count in rows:
-        for k in range(count):
-            cv = v - 0.33 * (count - 1) + 0.66 * k
-            z = 0.3 + 0.56 * row
-            _cylinder(
-                p,
-                f,
-                (u - 0.9, cv, z),
-                (u + 0.9, cv, z),
-                0.3,
-                glaze,
-                cap=(70, 44, 30),
-                steps=14,
-                gloss=0.25,
-            )
-            x, y = f.at(u + 0.9, cv, z)
-            p.ellipse(x - 0.2 * M, y - 0.27 * M, x + 0.2 * M, y + 0.27 * M, (58, 38, 28))
 
 
 def _yard_slates(p: Painter, f: Frame, u: float, v: float) -> None:
@@ -2287,49 +2338,288 @@ def _yard_slates(p: Painter, f: Frame, u: float, v: float) -> None:
         )
 
 
+def _yard_sign(p: Painter, face: Face, s0: float, s1: float, z0: float, z1: float) -> None:
+    """The builder's name board across a wall from `s0` to `s1`: dark green boards in a moulded
+    cream frame and the name painted on it in cream capitals, which read from afar as two words."""
+    _pane(p, face, s0 - 0.1, s1 + 0.1, z0 - 0.08, z1 + 0.1, YARD_SASH, 0.06)
+    _pane(p, face, s0, s1, z0, z1, (34, 76, 54), 0.08)
+    letters = random.Random(31)
+    h0, h1 = z0 + (z1 - z0) * 0.24, z1 - (z1 - z0) * 0.24
+    mid = (h0 + h1) / 2
+    wide, gap = 0.22, 0.1
+    words = (6, 3, 4)
+    span = sum(words) * (wide + gap) + (len(words) - 1) * 0.25
+    s = (s0 + s1 - span) / 2
+    for count in words:
+        for _ in range(count):
+            _pane(p, face, s, s + wide, h0, h1, YARD_SASH, 0.1)
+            notch = letters.choice(
+                ((h0, mid - 0.03), (mid + 0.03, h1), None, (mid - 0.04, mid + 0.04))
+            )
+            if notch is not None:
+                side = letters.choice((0.0, wide * 0.45))
+                _pane(p, face, s + side, s + side + wide * 0.55, *notch, (34, 76, 54), 0.11)
+            s += wide + gap
+        s += 0.25
+
+
+def _yard_planks(p: Painter, f: Frame, u: float, v: float, long: float, rng: random.Random) -> None:
+    """A stack of sawn planks `long` metres along v at (u, v) on bearers, laid in layers with
+    sticks between them to dry, their ends pale and fresh-cut."""
+    pine = YARD_PINE
+    for side in (0.2, long - 0.2):
+        _block(
+            p, f, _straight(u, v + side, 0), (-0.75, 0.75), (-0.08, 0.08), (0, 0.18), YARD_CREOSOTE
+        )
+    z = 0.18
+    for layer in range(6):
+        for k in range(5):
+            a = -0.7 + 0.28 * k
+            tone = rng.choice((0.92, 1.0, 1.06))
+            _block(
+                p,
+                f,
+                _straight(u + a + 0.14, v, z),
+                (-0.13, 0.13),
+                (-long, 0),
+                (0, 0.06),
+                shade(pine, tone),
+                shade(pine, tone * 1.1),
+                0.8,
+            )
+        z += 0.06
+        if layer < 5:
+            for side in (0.3, long / 2, long - 0.3):
+                _block(
+                    p,
+                    f,
+                    _straight(u, v + side, z),
+                    (-0.75, 0.75),
+                    (-0.03, 0.03),
+                    (0, 0.04),
+                    shade(pine, 0.7),
+                )
+            z += 0.04
+
+
+def _yard_mixer(p: Painter, f: Frame, u: float, v: float) -> None:
+    """A concrete mixer of about 1910 at (u, v), along u: an iron chassis on four spoked wheels, a
+    little engine under a hood at its back, a tilted drum painted red with a band of blades round
+    its waist and its mouth open to the front, a chute under it and a skip on its frame."""
+    iron = (52, 60, 56)
+    red = (190, 70, 42)
+    _cy_wheel(p, f, u - 1.1, v + 0.7, 0.42, shade(iron, 0.9), 8)
+    _cy_wheel(p, f, u + 1.1, v + 0.7, 0.42, shade(iron, 0.9), 8)
+    _block(p, f, _straight(u, v, 0.45), (-1.6, 1.6), (-0.6, 0.6), (0, 0.16), iron, shade(iron, 1.2))
+    _block(
+        p,
+        f,
+        _straight(u + 1.1, v, 0.61),
+        (-0.55, 0.55),
+        (-0.5, 0.5),
+        (0, 0.9),
+        (54, 92, 66),
+        (70, 112, 82),
+    )
+    _cylinder(p, f, (u + 1.25, v + 0.2, 1.5), (u + 1.25, v + 0.2, 2.1), 0.07, (40, 40, 44), steps=8)
+    for side in (-0.45, 0.45):
+        _bar(p, f.at(u - 0.4, v - side, 0.61), f.at(u - 0.4, v - side, 1.55), 0.12 * M, iron)
+    _cylinder(
+        p, f, (u + 0.2, v, 1.75), (u - 0.45, v, 1.85), 0.65, red, r1=0.78, steps=16, gloss=0.18
+    )
+    _cylinder(
+        p,
+        f,
+        (u - 0.45, v, 1.85),
+        (u - 1.2, v, 2.15),
+        0.78,
+        red,
+        r1=0.38,
+        cap=(40, 34, 30),
+        steps=16,
+        gloss=0.18,
+    )
+    _cylinder(p, f, (u - 0.4, v, 1.84), (u - 0.52, v, 1.87), 0.82, (140, 140, 132), steps=16)
+    _bar(p, f.at(u - 1.3, v - 0.1, 1.5), f.at(u - 2.0, v - 0.4, 0.75), 0.3 * M, shade(iron, 1.3))
+    _block(
+        p,
+        f,
+        _straight(u + 0.5, v - 0.9, 0.61),
+        (-0.5, 0.5),
+        (-0.3, 0.3),
+        (0, 0.5),
+        shade(iron, 1.2),
+        YARD_SAND,
+    )
+    _cy_wheel(p, f, u - 1.1, v - 0.7, 0.42, iron, 8)
+    _cy_wheel(p, f, u + 1.1, v - 0.7, 0.42, iron, 8)
+
+
+def _yard_steam_shovel(p: Painter, f: Frame, u: float, v: float, rng: random.Random) -> None:
+    """A steam shovel at work at (u, v), its boom reaching out along -u: two crawler tracks, a
+    turntable, a house of green-painted iron with a curved roof, its boiler stack smoking at the
+    back, an A-frame, a riveted boom of red iron with a sheave at its head, the dipper stick
+    running down from it to a toothed bucket biting into the ground, and the hoist rope."""
+    iron = (40, 40, 44)
+    green = (52, 86, 64)
+    rust = (150, 62, 40)
+    for side in (-1.1, 1.1):
+        at = _straight(u, v + side, 0)
+        _block(p, f, at, (-2.6, 2.6), (-0.45, 0.45), (0, 0.95), iron, shade(iron, 1.3))
+        if side < 0:
+            face = Face(f, u - 2.6, v + side - 0.45, True)
+            for k in range(14):
+                s = 0.2 + 0.37 * k
+                _rod(p, face, (s, 0.08), (s, 0.87), 0.12, shade(iron, 1.5))
+            for s in (0.55, 2.6, 4.65):
+                x, y = face.at(s, 0.48)
+                p.blob(x - 0.3 * M, y - 0.3 * M, x + 0.3 * M, y + 0.3 * M, shade(iron, 1.8))
+    _cylinder(p, f, (u + 0.3, v, 0.95), (u + 0.3, v, 1.35), 1.5, shade(iron, 1.4), steps=16)
+    house = _straight(u + 0.6, v, 1.35)
+    _block(p, f, house, (-1.6, 2.6), (-1.4, 1.4), (0, 3.0), green, shade(green, 1.15))
+    side = Face(f, u - 1.0, v - 1.4, True)
+    for s, w in ((0.5, 0.9), (2.0, 1.1)):
+        _pane(p, side, s, s + w, 2.6, 3.7, (30, 32, 36))
+        _pane(p, side, s + 0.08, s + w - 0.08, 2.68, 3.62, (84, 110, 132), 0.01)
+    _pane(p, side, 0.0, 4.2, 1.35, 1.6, rust, 0.01)
+    _rod(p, side, (0.0, 4.32), (4.2, 4.32), 0.1, (30, 30, 34), 0.02)
+    roof = [
+        (u - 1.15, v - 1.55, 4.35),
+        (u + 3.35, v - 1.55, 4.35),
+        (u + 3.35, v, 4.9),
+        (u - 1.15, v, 4.9),
+    ]
+    p.polygon([f.at(*q) for q in roof], shade(green, 0.75))
+    back = [
+        (u - 1.15, v, 4.9),
+        (u + 3.35, v, 4.9),
+        (u + 3.35, v + 1.55, 4.35),
+        (u - 1.15, v + 1.55, 4.35),
+    ]
+    p.polygon([f.at(*q) for q in back], shade(green, 0.6))
+    _cylinder(
+        p, f, (u + 2.4, v + 0.2, 4.6), (u + 2.4, v + 0.2, 7.0), 0.28, iron, steps=12, gloss=0.2
+    )
+    _cylinder(
+        p,
+        f,
+        (u + 2.4, v + 0.2, 7.0),
+        (u + 2.4, v + 0.2, 7.25),
+        0.38,
+        iron,
+        r1=0.3,
+        cap=(20, 20, 22),
+        steps=12,
+    )
+    x, y = f.at(u + 2.4, v + 0.2, 7.6)
+    p.soft(
+        [
+            (x - 0.5 * M, y - 0.7 * M, x + 0.6 * M, y + 0.3 * M),
+            (x + 0.2 * M, y - 2.0 * M, x + 1.6 * M, y - 0.6 * M),
+            (x + 1.0 * M, y - 3.4 * M, x + 2.8 * M, y - 1.8 * M),
+        ],
+        (238, 238, 240),
+        0.8,
+        0.3,
+    )
+    foot = (u - 1.0, v, 2.2)
+    head = (u - 8.0, v, 8.4)
+    for dv, tone in ((0.3, 0.7), (-0.3, 1.0)):
+        a = (foot[0], foot[1] + dv, foot[2])
+        b = (head[0], head[1] + dv * 0.6, head[2])
+        _bar(p, f.at(*a), f.at(*b), 0.45 * M, shade(rust, tone))
+    for k in range(1, 9):
+        t = k / 9
+        q = (foot[0] + (head[0] - foot[0]) * t, foot[1] - 0.3, foot[2] + (head[2] - foot[2]) * t)
+        x, y = f.at(*q)
+        p.blob(x - 0.06 * M, y - 0.06 * M, x + 0.06 * M, y + 0.06 * M, shade(rust, 1.35))
+    frame_top = (u + 0.6, v, 6.6)
+    _bar(p, f.at(u - 0.6, v - 1.2, 4.3), f.at(*frame_top), 0.12 * M, iron)
+    _bar(p, f.at(u + 1.8, v - 1.2, 4.3), f.at(*frame_top), 0.12 * M, iron)
+    _bar(p, f.at(*frame_top), f.at(*head), 0.06 * M, (70, 66, 60))
+    _bar(p, f.at(*frame_top), f.at(head[0] + 0.4, head[1], head[2] - 0.2), 0.06 * M, (70, 66, 60))
+    x, y = f.at(*head)
+    p.blob(x - 0.4 * M, y - 0.4 * M, x + 0.4 * M, y + 0.4 * M, shade(iron, 1.3))
+    pivot = (u - 4.6, v - 0.45, 5.4)
+    bucket = (u - 6.6, v - 0.45, 0.9)
+    _bar(p, f.at(*pivot), f.at(*bucket), 0.34 * M, shade(iron, 1.6))
+    _bar(p, f.at(*head), f.at(bucket[0] - 0.3, bucket[1], bucket[2] + 0.9), 0.06 * M, (70, 66, 60))
+    _block(
+        p,
+        f,
+        _straight(bucket[0] - 0.4, bucket[1], bucket[2] - 0.8),
+        (-0.75, 0.75),
+        (-0.7, 0.7),
+        (0, 1.3),
+        shade(iron, 1.5),
+        (110, 90, 66),
+    )
+    edge = Face(f, bucket[0] - 1.15, bucket[1] - 0.7, True)
+    for k in range(5):
+        s = 0.15 + 0.3 * k
+        p.polygon(
+            [edge.at(s, 0.1), edge.at(s + 0.18, 0.1), edge.at(s + 0.09, -0.15)], (190, 190, 186)
+        )
+    for _ in range(6):
+        du, dv = rng.uniform(-1.6, 0.8), rng.uniform(-1.0, 1.0)
+        x, y = f.at(bucket[0] + du, bucket[1] + dv, 0.05)
+        p.blob(x - 0.2 * M, y - 0.12 * M, x + 0.2 * M, y + 0.12 * M, (104, 84, 60))
+
+
+def _yard_poles(p: Painter, f: Frame, rng: random.Random) -> None:
+    """Scaffold poles stood in a row against the lean-to's boarded end, a few ropes and putlogs
+    hung on them, and a bundle more lying at their feet."""
+    _, u1, v0, v1 = YARD_LEAN_TO
+    pole = (176, 140, 96)
+    for k in range(7):
+        v = v0 + 0.25 + (v1 - v0 - 0.5) * k / 6
+        top = 5.6 + rng.uniform(-0.5, 0.5)
+        tone = rng.choice((0.9, 1.0, 1.08))
+        _bar(p, f.at(u1 + 1.0, v, 0), f.at(u1 + 0.15, v + 0.1, top), 0.16 * M, shade(pole, tone))
+    for k in range(5):
+        a = u1 + 1.6 + 0.18 * k
+        _bar(
+            p, f.at(a, v0 - 0.4, 0.1), f.at(a, v1 + 0.4, 0.1), 0.15 * M, shade(pole, 0.9 + 0.04 * k)
+        )
+    _bar(
+        p, f.at(u1 + 0.6, v0 + 0.6, 2.4), f.at(u1 + 0.55, v0 + 1.6, 2.6), 0.08 * M, (176, 150, 106)
+    )
+
+
 def builders_yard() -> Sprite:
-    """A contractor's yard 21 by 14 m of trodden earth behind a creosoted board fence, open to the
-    road through a post-and-rail fence with a wide gate: at its back a weatherboarded office on a
-    brick footing with a felt roof and a smoking stovepipe, a ladder leant against it and the
-    foreman in his bowler at its door, and a lean-to of corrugated iron sheltering cement sacks on
-    pallets, casks of lime and planks, ladders hung along its front; scaffold poles stood against
-    the fence and more lying on trestles with boards; crates of glass panes; stacks of red bricks
-    and a pallet of slates; drain pipes; a heap of sand with a shovel in it and a mortar box; a
-    handcart of cement sacks; and a pale timber derrick guyed to stakes hoisting a pallet of
-    bricks from its hand winch, a workman at the crank and another steadying the load, a labourer
-    wheeling a barrow of bricks and another carrying a hod."""
+    """A builder's yard 27 by 18 m: a two-storey office of red brick with the builder's name on a
+    long board across its front and the foreman at its door; a lean-to of corrugated iron on posts
+    over cement in sacks, casks of lime and planks; a steam shovel digging out a foundation, its
+    stack smoking and its bucket biting into the earth beside a heap of spoil; a red drum concrete
+    mixer by heaps of sand and gravel, a labourer shovelling sand into it; neat cubes of red
+    bricks stacked on pallets in rows, a pallet of slates, stacks of sawn planks and scaffold poles
+    stood against the lean-to; a labourer wheeling a barrow of bricks and another carrying a hod,
+    all on trodden earth and gravel."""
     rng = random.Random(907)
-    p = Painter(29, 21, (14.5, 12.5))
-    U, V = 21.0, 14.0
+    p = Painter(44, 38, (22, 24))
+    U, V = 27.0, 18.0
     f = _cy_frame(U / 2, V / 2)
     lay_ground(
         p,
         f,
-        [(0.2, 0.2), (10.2, 0.2), (10.8, -1.4), (13.2, -1.4), (13.8, 0.2), (U - 0.2, 0.2)]
-        + [(U - 0.2, V - 0.2), (0.2, V - 0.2)],
+        [(0.8, 0.8), (U - 0.8, 0.6), (U - 0.4, 5.0), (U - 1.0, V - 2.4), (U - 5.0, V - 0.6)]
+        + [(8.0, V - 0.8), (0.8, V - 1.4), (0.4, 8.0)],
         "earth",
-        fray=0.5,
+        fray=1.2,
         seed=5,
     )
     lay_ground(
-        p,
-        f,
-        [(1.6, 1.6), (U - 1.6, 1.6), (U - 1.6, V - 1.6), (1.6, V - 1.6)],
-        "earth",
-        fray=2.0,
-        seed=6,
+        p, f, [(16.8, 10.2), (U - 0.6, 10.0), (U - 1.2, V - 0.8), (16.6, V - 0.6)], "gravel", seed=6
     )
-    lay_ground(p, f, _cy_oval(17.6, 3.6, 2.6, 1.9), "sand", seed=7)
-    _cy_soft(p, f, [(4.0, 4.2, 2.4), (14.0, 5.6, 1.0)], (186, 112, 86), 0.3)
-    _yard_board_fence(p, f, (0.2, V - 0.2), (U - 0.2, V - 0.2), 1.9, rng)
-    _yard_board_fence(p, f, (0.2, 0.2), (0.2, V - 0.2), 1.9, rng)
-    _yard_poles(p, f, rng)
+    lay_ground(p, f, _cy_oval(7.4, 8.0, 3.4, 2.6), "mud", seed=8)
+    lay_ground(p, f, _cy_oval(23.0, 4.0, 3.2, 3.0), "sand", seed=7)
     _yard_lean_to(p, f, rng)
+    _yard_poles(p, f, rng)
     _yard_office(p, f, rng)
     _cy_person(
         p,
         f,
-        YARD_OFFICE[0] + 3.7,
+        YARD_OFFICE[0] + 4.6,
         YARD_OFFICE[2] - 0.9,
         (52, 54, 62),
         legs=(52, 54, 62),
@@ -2338,85 +2628,45 @@ def builders_yard() -> Sprite:
         hands=((-0.3, 0.86), (0.2, 1.0)),
         facing=1,
     )
-    _yard_glass_crates(p, f, 7.9, 9.9)
-    _yard_pipes(p, f, U - 1.4, 9.6)
-    lu, lv = _yard_derrick(p, f, 17.6, 8.0, rng)
+    for k, pu in enumerate((1.4, 3.0)):
+        _yard_planks(p, f, pu, 8.6 + 0.5 * k, 5.4, rng)
+    _yard_heap(p, f, 5.4, 12.0, 1.8, 1.3, (118, 96, 70), rng)
+    _yard_steam_shovel(p, f, 13.6, 8.6, rng)
+    _yard_heap(p, f, 24.0, 7.4, 1.9, 1.5, (150, 146, 136), rng)
+    _yard_heap(p, f, 23.8, 3.2, 2.2, 1.7, YARD_SAND, rng)
+    _yard_shovel(p, f, 22.6, 3.4, 1.0)
+    for k in range(3):
+        for j in range(3 - k):
+            _yard_sack(p, f, 17.4 + 0.78 * j + 0.39 * k, 6.2, 0.15 + 0.22 * k, YARD_CEMENT)
+    _block(p, f, _straight(18.2, 6.2, 0), (-1.3, 1.3), (-0.45, 0.45), (0, 0.15), YARD_PINE)
+    _yard_mixer(p, f, 19.4, 3.0)
     _cy_person(
         p,
         f,
-        18.5,
-        7.1,
-        (96, 70, 52),
+        21.8,
+        1.8,
+        (110, 96, 78),
         sleeves=(230, 224, 210),
-        hands=((0.4, 1.12), (0.3, 1.05)),
-        facing=1,
-    )
-    _yard_trestled(p, f, 6.6, 12.6, 7.4, rng)
-    _cy_person(
-        p,
-        f,
-        lu + 0.9,
-        lv - 0.9,
-        (70, 80, 96),
-        sleeves=(230, 224, 210),
-        hands=((-0.4, 1.9), (-0.2, 1.7)),
+        legs=(70, 62, 56),
+        hands=((0.4, 0.5), (0.6, 0.9)),
         facing=-1,
     )
-    for bu, bv, h in (
-        (2.4, 5.6, 1.05),
-        (3.9, 5.6, 0.9),
-        (5.4, 5.6, 1.05),
-        (2.4, 4.0, 0.9),
-        (3.9, 4.0, 1.05),
-        (5.4, 4.0, 0.6),
-        (2.4, 2.4, 1.05),
-        (3.9, 2.4, 0.75),
-    ):
-        _yard_bricks(p, f, bu, bv, h, rng)
-    for _ in range(10):
-        bu, bv = rng.uniform(5.0, 9.0), rng.uniform(1.2, 3.2)
-        _block(
-            p,
-            f,
-            _straight(bu, bv, 0),
-            (-0.11, 0.11),
-            (-0.06, 0.06),
-            (0, 0.07),
-            shade(YARD_BRICK, rng.choice((0.9, 1.0, 1.1))),
-            None,
-            0.75,
-        )
-    _yard_slates(p, f, 7.4, 3.6)
-    _yard_hod(p, f, 7.8, 5.6)
-    _yard_heap(p, f, 18.4, 3.6, 1.5, 1.3, YARD_SAND, rng)
-    _yard_shovel(p, f, 18.0, 3.3, 0.9)
-    _yard_mortar(p, f, 15.6, 2.6)
-    _yard_handcart(p, f, 13.4, 3.4)
-    _yard_barrow(p, f, 9.4, 2.4, YARD_BRICK)
+    for bu in (1.8, 3.4, 5.0, 6.6):
+        for bv in (1.8, 3.4):
+            _yard_bricks(p, f, bu, bv, 1.05 if (bu + bv) % 3 else 0.8, rng)
+    _yard_slates(p, f, 8.4, 2.2)
+    _yard_barrow(p, f, 11.2, 2.6, YARD_BRICK)
     _cy_person(
         p,
         f,
-        8.1,
-        2.4,
+        9.9,
+        2.6,
         (110, 96, 78),
         sleeves=(230, 224, 210),
         legs=(70, 62, 56),
         hands=((0.32, 0.72), (0.42, 0.68)),
         facing=1,
     )
-    _yard_rail_fence(p, f, (0.2, 0.2), (10.4, 0.2))
-    _yard_rail_fence(p, f, (13.6, 0.2), (U - 0.2, 0.2))
-    _yard_rail_fence(p, f, (U - 0.2, 0.2), (U - 0.2, V - 0.2))
-    for gu in (10.4, 13.6):
-        _block(
-            p,
-            f,
-            _straight(gu, 0.2, 0),
-            (-0.14, 0.14),
-            (-0.14, 0.14),
-            (0, 1.6),
-            (112, 88, 62),
-            (140, 112, 80),
-            0.7,
-        )
+    _yard_hod(p, f, 13.4, 3.6)
+    _yard_mortar(p, f, 15.4, 2.2)
     return p.sprite()

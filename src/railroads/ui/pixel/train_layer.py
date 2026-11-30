@@ -9,6 +9,7 @@ import itertools
 import math
 import pickle
 import time
+import zlib
 from collections import OrderedDict
 from collections.abc import Container, Iterable, Mapping
 from dataclasses import dataclass
@@ -25,18 +26,17 @@ from railroads.sim.goods import Good
 from railroads.sim.grids import Cell
 from railroads.sim.railway import Railway
 from railroads.sim.signals import blocks_of
-from railroads.sim.trains import IN_SHED, Car, Point, Train
+from railroads.sim.trains import IN_SHED, Car, Engine, Point, Train
 from railroads.ui.iso_camera import PIXEL_CELL_WIDTH, IsoCamera, Vec2
 from railroads.ui.pixel.art.registry import Sprite
 from railroads.ui.pixel.models import HEIGHT_PER_WIDTH
 from railroads.ui.pixel.relief import MOST_LIFT
-from railroads.ui.pixel.track_art import TrackArt
+from railroads.ui.pixel.track_art import GUIDEWAY_LIFT, TrackArt
+from railroads.ui.pixel.train_scale import COUPLING, SCALE
 from railroads.ui.pixel.trains import (
-    COUPLING,
     DETAIL,
     ENGINES,
     HEADINGS,
-    SCALE,
     FinePainter,
     GrownTrainSprites,
     Look,
@@ -45,7 +45,7 @@ from railroads.ui.pixel.trains import (
     page_of,
     turned,
 )
-from railroads.ui.pixel.wagons import SECTION_GOODS, SECTION_HALF, car_half
+from railroads.ui.pixel.wagons import PLANE_PARTS, SECTION_GOODS, SECTION_HALF, car_half
 
 type Pixels = npt.NDArray[np.uint8]
 from railroads.ui.pixel.web_painter import page_workers
@@ -70,6 +70,9 @@ MINI = 1.0
 # cells: the rest is inside, cut away.
 NOSE_ROUND = 0.025
 PUFFS = 5
+# The radius in points of the biggest puff below which smoke is left out: zoomed far out, where
+# it would be a faint smudge under a pixel across.
+SMALLEST_SMOKE = 0.5
 # How many pieces' centre lines trains are placed on are kept at once (Lanes._curve_at).
 CURVES_KEPT = 4096
 # The most trains whose parts' places on their track are kept while they stand.
@@ -81,15 +84,13 @@ class Texture(Protocol):
 
 
 class TrainLayer:
-    def __init__(
-        self, world: PixelWorld, trains: Iterable[Train] = (), railway: Railway | None = None
-    ) -> None:
-        """A layer drawing trains on `world`, with the looks of `trains` on `railway` drawn up
-        front and the others drawn as they are wanted or as frames have time to spare."""
+    def __init__(self, world: PixelWorld, trains: Iterable[Train] = ()) -> None:
+        """A layer drawing trains on `world`, with the looks of `trains` drawn up front and the
+        others drawn as they are wanted or as frames have time to spare."""
         self.world = world
         matrix = world.projection.matrix.ravel()
         self._matrix = tuple(float(v) for v in matrix)
-        looks = (look for train in trains for look, _ in self._parts(train, railway))
+        looks = (look for train in trains for look, _ in self._parts(train))
         self.sprites = GrownTrainSprites(self._matrix, looks)
         # The sheet's texture, its size and the looks on it.
         self._sheet: Texture | None = None
@@ -109,6 +110,10 @@ class TrainLayer:
         # Where each train's parts were last moved to ride their track, while it stands.
         self._shifts: dict[
             int, tuple[list[Point], float, int, dict[Cell | None, int], dict[float, Point]]
+        ] = {}
+        # Where each train's parts were last placed on the map, while it stands.
+        self._places: dict[
+            int, tuple[list[Point], float, int, dict[float, tuple[Point, Point] | None]]
         ] = {}
 
     def draw(
@@ -134,25 +139,31 @@ class TrainLayer:
                     nose = self._nose(train.path[-2:], origin, scale)
                     seen.append((train, 0.0, (Look.ENGINE, train.engine), stalled, MINI, nose))
                 continue
-            for look, back in self._parts(train, railway):
+            for look, back in self._parts(train):
                 placed = self._placed(railway, train, back)
                 if placed is not None and not _in_shed(railway, train, placed[0]):
                     seen.append((train, back, look, placed, 1.0, None))
         hidden = self.world.underground_all(
             [part[3][0][0] for part in seen], [part[3][0][1] for part in seen]
         )
-        four_lanes = blocks_of(railway.constructions).lane_cells
+        four_lanes = {
+            guided: blocks_of(railway.constructions, guided).lane_cells for guided in (False, True)
+        }
         found = []
         # Each train's lanes, found once for all its parts.
         lanes_of: dict[int, dict[Cell | None, int]] = {}
         version = railway.constructions.railway_version
         for (train, back, look, placed, size, nose), under in zip(seen, hidden, strict=True):
             if not under:
+                guided = sim_trains.ENGINES[train.engine].maglev
                 lanes = lanes_of.get(id(train))
                 if lanes is None:
-                    lanes = lanes_of[id(train)] = self.lanes.of(train, four_lanes)
+                    lanes = lanes_of[id(train)] = self.lanes.of(train, four_lanes[guided])
                 shift = self._shift(train, back, lanes, version)
+                # How far up the picture the part rides over the ground: on a bridge or the
+                # track climbing to one, and a maglev on its guideway.
                 rise = 0.0 if nose is not None else self.lanes.rise(train.path, train.along - back)
+                rise += GUIDEWAY_LIFT if guided else 0.0
                 found.append((placed, shift, look, size, nose, rise))
         parts = []
         if found:
@@ -224,7 +235,25 @@ class TrainLayer:
     def _placed(self, railway: Railway, train: Train, back: float) -> tuple[Point, Point] | None:
         """Where on the map a point of the train `back` cells behind its front is, and which way
         it faces there, on the track drawn there (Lanes.placed); None for a point still inside
-        the station it left."""
+        the station it left. Kept while the train stands where it stood on the same path and the
+        track is as it was, as _shift is."""
+        if len(self._places) > SHIFTS_KEPT:
+            self._places.clear()
+        version = railway.constructions.railway_version
+        kept = self._places.get(id(train))
+        if (
+            kept is None
+            or kept[0] is not train.path
+            or kept[1] != train.along
+            or kept[2] != version
+        ):
+            kept = self._places[id(train)] = (train.path, train.along, version, {})
+        places = kept[3]
+        if back not in places:
+            places[back] = self._place(railway, train, back)
+        return places[back]
+
+    def _place(self, railway: Railway, train: Train, back: float) -> tuple[Point, Point] | None:
         placed = railway.position(train, back)
         if placed is None:
             return None
@@ -254,11 +283,11 @@ class TrainLayer:
         return shift
 
     @staticmethod
-    def _parts(train: Train, railway: Railway | None = None) -> list[tuple[object, float]]:
+    def _parts(train: Train) -> list[tuple[object, float]]:
         """Each part of the train and how far its middle is behind the train's front, in cells:
-        each car of the generation of wagons it is of on `railway`, or with none the one asked
-        for, up to the newest its engine pulls, and behind a maglev in the maglev's look, and
-        last the second engine at its back if it has one."""
+        each car of the generation it is built as, behind a maglev in the maglev's look, and last
+        the second engine at its back if it has one. They reach back as far as the train is long
+        (Train.length)."""
         model = ENGINES[train.engine]
         parts: list[tuple[object, float]] = [((Look.ENGINE, train.engine), model.half)]
         back = 2 * model.half
@@ -266,9 +295,9 @@ class TrainLayer:
             back += COUPLING + model.tender_half
             parts.append(((Look.TENDER, train.engine), back))
             back += model.tender_half
-        maglev = sim_trains.ENGINES[train.engine].maglev
-        for car in train.cars:
-            look, half = _car_look(railway, train, car, maglev)
+        engine = sim_trains.ENGINES[train.engine]
+        for index, car in enumerate(train.cars):
+            look, half = _car_look(car, engine, zlib.crc32(f"{train.name}/{index}".encode()))
             back += COUPLING + half
             parts.append((look, back))
             back += half
@@ -311,7 +340,10 @@ class TrainLayer:
     ) -> None:
         """Puffs of smoke rising from each chimney and drifting back over its train. The ground
         under every chimney and where every puff lies in the picture are worked out for all the
-        trains at once: on hills a lift takes nearly as long for one point as for many."""
+        trains at once: on hills a lift takes nearly as long for one point as for many. None
+        zoomed so far out that even the biggest puff has a radius under SMALLEST_SMOKE."""
+        if (1.5 + 4.0) * SCALE * scale < SMALLEST_SMOKE:
+            return
         chimneys = self._chimneys(railway, trains, lanes_of)
         if not chimneys:
             return
@@ -930,27 +962,21 @@ def train_picture(
     return np.asarray(canvas).copy()
 
 
-def _car_look(
-    railway: Railway | None, train: Train, car: Car, maglev: bool
-) -> tuple[object, float]:
-    """A car's look and half its length: behind a maglev a section in the maglev's own look, for
-    passengers, mail and dining; else the car for its good of its generation of wagons."""
-    if maglev and (car.dining or car.good in SECTION_GOODS):
+def _car_look(car: Car, engine: Engine, turn: int) -> tuple[object, float]:
+    """A car's look and half its length behind `engine`: behind a maglev a section in the
+    maglev's own look, for passengers, mail and dining; else the car for its good of the
+    generation it is built as, a full plane wagon carrying the part of PLANE_PARTS `turn` picks."""
+    if engine.maglev and (car.dining or car.good in SECTION_GOODS):
         if car.dining:
             return (Look.SECTION, Look.DINING), SECTION_HALF
         return (Look.SECTION, car.good, car.load > 0), SECTION_HALF
-    generation = _generation(railway, train, car)
+    generation = car.built_as(engine)
     half = car_half(Good.PASSENGERS if car.dining else car.good, generation)
-    look = (Look.DINING, generation) if car.dining else (car.good, car.load > 0, generation)
-    return look, half
-
-
-def _generation(railway: Railway | None, train: Train, car: Car) -> int:
-    """The generation of wagons a car of a train is of."""
-    if railway is not None:
-        return railway.car_generation(car.good, train.engine, car.generation)
-    top = sim_trains.ENGINES[train.engine].top_generation
-    return min(car.generation, top) if car.generation else top
+    if car.dining:
+        return (Look.DINING, generation), half
+    if car.good == Good.PLANES and car.load > 0:
+        return (car.good, True, PLANE_PARTS[turn % len(PLANE_PARTS)], generation), half
+    return (car.good, car.load > 0, generation), half
 
 
 def _in_stall(train: Train) -> tuple[Point, Point] | None:

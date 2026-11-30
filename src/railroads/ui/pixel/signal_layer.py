@@ -4,8 +4,8 @@ the right of the way trains pass it, topped with a white finial, with a red arm 
 end that reaches over towards the track. Its spectacle holds a red glass and a green one in front
 of the lamp: at danger the arm lies level and the lamp shows red; once the way past the signal is
 set for a train coming to it, the arm rises and the lamp shows green, the arm swinging and the
-light fading from one to the other. Beside a maglev guideway a signal is a slim grey steel post on
-a concrete footing with a black head lighting a red lamp over a green one instead. From far off
+light fading from one to the other. On a maglev guideway a signal is a slim grey steel post on
+the beam with a black head lighting a red lamp over a green one instead. From far off
 only the lamps show, as points of light that tell at a glance where trains wait."""
 
 import math
@@ -16,11 +16,19 @@ import numpy.typing as npt
 from imgui_bundle import imgui
 
 from railroads.sim.constructions import Constructions
+from railroads.sim.grids import Cell
 from railroads.sim.railway import Railway
-from railroads.sim.signals import SignalSpot, blocks_of, cleared_signals, occupied_signals
+from railroads.sim.signals import (
+    Blocks,
+    SignalSpot,
+    blocks_of,
+    cleared_signals,
+    occupied_signals,
+)
+from railroads.sim.trains import ENGINES, Point
 from railroads.ui.iso_camera import PIXEL_CELL_WIDTH, IsoCamera, Vec2
 from railroads.ui.pixel.models import HEIGHT_PER_WIDTH
-from railroads.ui.pixel.track_art import DOUBLE_SPACING, track_spread
+from railroads.ui.pixel.track_art import DOUBLE_SPACING, GUIDEWAY_LIFT, track_spread
 from railroads.ui.pixel.world import PixelWorld
 
 # How far to the side of the middle of the outer track a signal stands, in cells, beside single
@@ -82,20 +90,22 @@ class SignalLayer:
         self._clear: dict[tuple, float] = {}
         self._spread_for: tuple[list[SignalSpot], npt.NDArray[np.float64]] | None = None
         self._placed_for: tuple[list[SignalSpot], tuple[npt.NDArray[np.float64], ...]] | None = None
-        self._guided_for: tuple[list[SignalSpot], list[bool]] | None = None
+        self._spots_for: tuple[Blocks, Blocks, list[SignalSpot], list[bool]] | None = None
+        # The signals cleared and occupied, by rails and guideways, for the frame they were found
+        # on: the far and the near signals are drawn on the same frame.
+        self._states_for: tuple[int, dict[bool, set], dict[bool, set]] | None = None
 
-    def _guided(self, constructions: Constructions, spots: list[SignalSpot]) -> list[bool]:
-        """Whether each signal stands beside a maglev guideway: worked out again only when the
-        signals change."""
-        kept = self._guided_for
-        if kept is not None and kept[0] is spots:
-            return kept[1]
-        guided = []
-        for spot in spots:
-            pieces = constructions.track_at(spot.cell)
-            guided.append(bool(pieces) and all(piece.maglev for piece in pieces))
-        self._guided_for = (spots, guided)
-        return guided
+    def _spots(self, constructions: Constructions) -> tuple[list[SignalSpot], list[bool]]:
+        """The signals of the rails and of the maglev guideways, and whether each stands on a
+        guideway: worked out again only when the signals change."""
+        rails, guideways = blocks_of(constructions), blocks_of(constructions, guided=True)
+        kept = self._spots_for
+        if kept is not None and kept[0] is rails and kept[1] is guideways:
+            return kept[2], kept[3]
+        spots = rails.spots + guideways.spots
+        guided = [False] * len(rails.spots) + [True] * len(guideways.spots)
+        self._spots_for = (rails, guideways, spots, guided)
+        return spots, guided
 
     def _spreads(self, railway: Railway, spots: list[SignalSpot]) -> npt.NDArray[np.float64]:
         """How far the outer track lies from the middle of the track by each signal, in cells,
@@ -141,6 +151,24 @@ class SignalLayer:
         self._placed_for = (spots, placed)
         return placed
 
+    def _states(
+        self, railway: Railway
+    ) -> tuple[dict[bool, set[tuple[Cell, Point]]], dict[bool, set[tuple[Cell, Point]]]]:
+        """The signals cleared for a train and those whose block a train is in, by rails and
+        guideways, found once a frame."""
+        frame = imgui.get_frame_count()
+        kept = self._states_for
+        if kept is not None and kept[0] == frame:
+            return kept[1], kept[2]
+        cleared: dict[bool, set[tuple[Cell, Point]]] = {}
+        occupied: dict[bool, set[tuple[Cell, Point]]] = {}
+        for level in (False, True):
+            trains = [t for t in railway.trains if ENGINES[t.engine].maglev == level]
+            cleared[level] = cleared_signals(trains)
+            occupied[level] = occupied_signals(blocks_of(railway.constructions, level), trains)
+        self._states_for = (frame, cleared, occupied)
+        return cleared, occupied
+
     def draw(
         self,
         draw_list: imgui.ImDrawList,
@@ -152,7 +180,7 @@ class SignalLayer:
         """Draws the signals on the far side of their track from the viewer, to show behind the
         trains drawn next, or with `near` those on the near side, drawn after the trains so they
         show in front of them."""
-        spots = blocks_of(railway.constructions).spots
+        spots, guided = self._spots(railway.constructions)
         projection = self.world.projection
         scale = camera.pixel_scale or camera.cell_width / PIXEL_CELL_WIDTH
         per_cell = PIXEL_CELL_WIDTH * scale
@@ -167,7 +195,7 @@ class SignalLayer:
         side = (SIDE + self._spreads(railway, spots)) * PIXEL_CELL_WIDTH
         lift = self.world.elevation.lift(xs, ys) + rises
         sx = origin[0] + (ax - dy * side) * scale
-        sy = origin[1] + (ay + dx * side - lift) * scale
+        sy = origin[1] + (ay + dx * side - lift - np.where(guided, GUIDEWAY_LIFT, 0.0)) * scale
         size = imgui.get_io().display_size
         reach = MAST * per_cell * 2
         shown = (sx > -reach) & (sx < size.x + reach) & (sy > -reach) & (sy < size.y + 2 * reach)
@@ -176,8 +204,7 @@ class SignalLayer:
         if not indices.size:
             return
         hidden = self.world.underground_all(xs[indices].tolist(), ys[indices].tolist())
-        cleared = cleared_signals(railway.trains)
-        occupied = occupied_signals(blocks_of(railway.constructions), railway.trains)
+        cleared, occupied = self._states(railway)
         step = min(1.0, imgui.get_io().delta_time / SWING)
         up = float(np.hypot(*projection.matrix[:, 0])) * HEIGHT_PER_WIDTH * scale
         masts = per_cell >= MASTS_FROM
@@ -186,15 +213,14 @@ class SignalLayer:
             for k, under in zip(indices.tolist(), hidden, strict=True)
             if not under
         )
-        guided = self._guided(railway.constructions, spots)
         groups: list[tuple[Vec2, bool, list[Arm]]] = []
         for y, x, k in order:
-            spot = spots[k]
+            spot, level = spots[k], guided[k]
             key = (spot.cell, spot.at)
-            wanted = 1.0 if key in cleared or key not in occupied else 0.0
-            clear = self._clear.get(key, wanted)
+            wanted = 1.0 if key in cleared[level] or key not in occupied[level] else 0.0
+            clear = self._clear.get((level, *key), wanted)
             clear += max(-step, min(step, wanted - clear))
-            self._clear[key] = clear
+            self._clear[level, *key] = clear
             lamp = tuple(r + (g - r) * clear for r, g in zip(RED, GREEN, strict=True))
             if not masts:
                 _glow(draw_list, (x, y - MAST * up * 0.8), max(1.6, GLASS * per_cell), lamp)

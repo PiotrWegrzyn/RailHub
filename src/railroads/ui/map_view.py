@@ -4,7 +4,6 @@ compass and the minimap go over both."""
 
 import math
 from enum import Enum
-from functools import cache
 
 import numpy as np
 import numpy.typing as npt
@@ -42,7 +41,7 @@ from railroads.ui.goods_search import draw_cell_good, draw_goods_legend
 from railroads.ui.ground_picture import GroundLayout, GroundPictures, Pixels, cell_colors
 from railroads.ui.growth_window import GrowthWindow, draw_cell_odds, draw_legend
 from railroads.ui.hex_details import draw_hex_details, draw_shares
-from railroads.ui.hex_rows import HexDetails, recently_described
+from railroads.ui.hex_rows import HexDetails, details_title, recently_described
 from railroads.ui.iso_camera import LOOKS, PIXEL_CELL_WIDTH, ZOOM_CELL_WIDTHS, IsoCamera, Vec2
 from railroads.ui.land_offers import LandOffers
 from railroads.ui.map_input import MapInput
@@ -75,21 +74,12 @@ from railroads.ui.map_tools import MapTools
 from railroads.ui.minimap import FRAME_PAD, Minimap, MinimapLayout, view_corners
 from railroads.ui.ornate import DEEP, bar_buttons, frame_window, keep_in_front, ornate_window
 from railroads.ui.pixel.dots_shader import DotShader, dot_vertices
-from railroads.ui.pixel.gl_util import free_textures
-from railroads.ui.pixel.ground_shader import (
-    GroundShader,
-    Screen,
-    View,
-    cell_info,
-    screen_of,
-    view_of,
-)
 from railroads.ui.pixel.layer import PixelLayer
 from railroads.ui.pixel.relief import Elevation
 from railroads.ui.pixel.scenery import owned_tops
-from railroads.ui.pixel.sheet import ByteSheet, SpriteSheet
+from railroads.ui.pixel.shaded_ground import ShadedGround
+from railroads.ui.pixel.sheet import map_sheets
 from railroads.ui.pixel.signal_layer import SignalLayer
-from railroads.ui.pixel.stand_shader import StandShader
 from railroads.ui.pixel.track_preview import TrackPreview
 from railroads.ui.pixel.train_layer import TrainLayer, engine_picture
 from railroads.ui.pixel.world import PixelWorld
@@ -105,7 +95,7 @@ from railroads.ui.theme import BRASS, OVERLAY_FLAGS, SIDE_WINDOW_POS, rgba_u32, 
 BACKGROUND_COLOR = (0.08, 0.09, 0.11, 1.0)
 # How long the mouse rests on a station, in seconds, before its card shows.
 STATION_CARD_DELAY = 1.0
-DETAILS_SIZE = (460.0, 420.0)
+DETAILS_SIZE = (660.0, 420.0)
 SHARES_SIZE = (400.0, 400.0)
 # Stepping to a building found zooms in at least this far, so it can be seen.
 VISIT_ZOOM = ZOOM_CELL_WIDTHS.index(2 * PIXEL_CELL_WIDTH)
@@ -128,21 +118,6 @@ class Lens(Enum):
     TOWNS = "towns"
     GROWTH = "growth"
     GOODS = "goods"
-
-
-@cache
-def _sprite_sheet() -> SpriteSheet:
-    return SpriteSheet.load()
-
-
-@cache
-def _fine_sprite_sheet() -> SpriteSheet:
-    return SpriteSheet.load_fine()
-
-
-@cache
-def _finest_sprite_sheet() -> ByteSheet:
-    return SpriteSheet.load_finest()
 
 
 class OnGround:
@@ -204,13 +179,9 @@ class MapView:
         self._soft: tuple[int, Pixels] | None = None
         self._softening: Steps[tuple[int, Pixels]] | None = None
         self._soft_texture: tuple[int, hello_imgui.TextureGpu] | None = None
-        # The ground shader for the pixel map, once tried (railroads.ui.pixel.ground_shader), and
-        # how many times the cells' colours have changed, so it takes them up again.
-        self._shader: GroundShader | None = None
-        # The shaders standing what stands on the map over that ground, made with it
-        # (railroads.ui.pixel.stand_shader).
-        self._stand: StandShader | None = None
-        self._shader_tried = False
+        # The pixel map's ground as the graphics card draws it (railroads.ui.pixel.shaded_ground),
+        # and how many times the cells' colours have changed, so it takes them up again.
+        self._shaded: ShadedGround | None = None
         self._colors_version = 0
         # The shader drawing the building dots zoomed out, once tried.
         self._dots: DotShader | None = None
@@ -263,6 +234,9 @@ class MapView:
         self.land = LandOffers()
         # The cells the tutorial wants clicked, marked on the map (railroads.ui.spotlight).
         self.spotlit: list[Cell] = []
+        # Whether a window as big as the screen, such as the supply and demand boards, covers
+        # the map, which then shows no status strip in the gap above it.
+        self.covered = False
 
     @property
     def tile_map(self) -> TileMap:
@@ -305,10 +279,10 @@ class MapView:
             self._ground_picture,
             self._engine_picture,
         )
-        self.build.stations.draw(self.railway, self.look_at, self.open_station)
+        self.build.stations.draw(self.railway, self.visit, self.open_station)
         self.station_window.draw(
             self.railway,
-            self.look_at,
+            self.visit,
             self.growth.station_trade.measure_demand,
             self.tools.start_moving,
             self._built_station_preview,
@@ -316,7 +290,7 @@ class MapView:
             self.tools.start_adding_facility,
             self.buildings_changed,
         )
-        self.port_window.draw(self.growth, self.look_at, self.open_shares)
+        self.port_window.draw(self.growth, self.visit, self.open_shares)
         self.summaries.draw(*self._map_rect, self.look_at, self.railway.name_of)
         self.search.draw(self.growth, self.visit, self._view_center, self._good_picked)
         self.growth_window.draw(self.growth, self.visit, self._growth_picked)
@@ -330,7 +304,7 @@ class MapView:
         owners = self.growth.owners
         key = (owners.version, self.constructions.version)
         if self._tops_kept is None or self._tops_kept[0] != key:
-            self._tops_kept = (key, owned_tops(self.constructions, owners, _sprite_sheet()))
+            self._tops_kept = (key, owned_tops(self.constructions, owners, map_sheets()[0]))
         return self._tops_kept[1]
 
     @property
@@ -439,6 +413,17 @@ class MapView:
         self.station_window.station = station
         self.selected = None
 
+    def open_cell(self, cell: Cell) -> None:
+        """Opens what a left click on a cell with no station shows: a port's window, or the
+        cell's details."""
+        if self.growth.ports.kind_at(cell) is not None and not self.shows_growth():
+            self.port_window.cell = cell
+            self.selected = None
+        else:
+            self.selected = cell
+            self.port_window.cell = None
+        self.station_window.station = None
+
     def open_shares(self, cell: Cell, kind: BuildingKind) -> None:
         """Opens a cell's details with the shares window of a kind of building there."""
         self.selected = cell
@@ -463,9 +448,10 @@ class MapView:
         if self.selected is None:
             return
         imgui.set_next_window_pos(SIDE_WINDOW_POS, imgui.Cond_.first_use_ever.value)
-        imgui.set_next_window_size(DETAILS_SIZE, imgui.Cond_.first_use_ever.value)
+        imgui.set_next_window_size_constraints((DETAILS_SIZE[0], 0), (DETAILS_SIZE[0], 1e6))
         details = recently_described(self.growth, self.selected, self._satisfaction)
-        with ornate_window("Hex details", "details") as (expanded, still_open):
+        flags = imgui.WindowFlags_.always_auto_resize.value
+        with ornate_window(details_title(details), "details", flags) as (expanded, still_open):
             keep_in_front()
             if expanded:
                 pressed = draw_hex_details(details)
@@ -661,12 +647,15 @@ class MapView:
         draw_list.push_clip_rect(top_left, bottom_right, True)
         draw_list.add_rect_filled(top_left, bottom_right, rgba_u32(BACKGROUND_COLOR))
         if self.camera.pixel_scale:
-            shaded = self._draw_shaded_ground(draw_list, center, top_left, bottom_right)
+            ground = self._shaded_ground()
+            shaded = ground.draw(
+                draw_list, self.camera, center, top_left, bottom_right, self._colors_version
+            )
             if not shaded:
                 self._draw_ground(draw_list, center, self._ground_texture(False))
             layer = self.pixel_layer()
             layer.over_ground = shaded
-            layer.stand = self._stand.stand if shaded and self._stand is not None else None
+            layer.stand = ground.stand.stand if shaded and ground.stand is not None else None
             ready = layer.draw(
                 draw_list, self.camera, center, (top_left, bottom_right), ground_below=shaded
             )
@@ -997,7 +986,9 @@ class MapView:
 
     def _draw_status(self, draw_list: imgui.ImDrawList, top_left: Vec2, bottom_right: Vec2) -> None:
         """What is under the mouse, in a strip along the top of the map, and the card of the
-        hovered cell's buildings below it."""
+        hovered cell's buildings below it; nothing while a window covers the map."""
+        if self.covered or self.build.trains.open:
+            return
         over_minimap = self.input.over_minimap
         text = status_text(
             self.camera,
@@ -1064,7 +1055,7 @@ class MapView:
 
     def _train_layer(self) -> TrainLayer:
         if self._trains is None:
-            self._trains = TrainLayer(self.pixel_layer().world, self.railway.trains, self.railway)
+            self._trains = TrainLayer(self.pixel_layer().world, self.railway.trains)
         return self._trains
 
     def _engine_picture(self, engine: str, times: int) -> tuple[imgui.ImTextureRef, Vec2]:
@@ -1122,15 +1113,16 @@ class MapView:
         return self._pixels
 
     def _pixel_layer_steps(self) -> Steps[None]:
+        sheet, fine, finest = map_sheets()
         world = yield from PixelWorld.built(
             self.tile_map,
             self.constructions,
-            _sprite_sheet(),
+            sheet,
             self._look.angle_deg,
             self._look.cell_units,
-            fine=_fine_sprite_sheet(),
+            fine=fine,
             station_levels=self.railway.levels,
-            finest=_finest_sprite_sheet(),
+            finest=finest,
         )
         self._pixels = PixelLayer(world)
 
@@ -1151,52 +1143,10 @@ class MapView:
             self._pixels.refresh(self._pixels.world.buildings_changed(changed))
             self._colors_version += 1
 
-    def _draw_shaded_ground(
-        self, draw_list: imgui.ImDrawList, center: Vec2, top_left: Vec2, bottom_right: Vec2
-    ) -> bool:
-        """Draws the pixel map's ground with the shader, if it runs here; returns whether it
-        did."""
-        shader = self._ground_shader()
-        if shader is None:
-            return False
-        world = self.pixel_layer().world
-        if shader.cells_version != self._colors_version:
-            ground = world.ground
-            info = cell_info(
-                ground.biomes,
-                self.tile_map.deposits,
-                ground.hills,
-                ground.mountains,
-                ground.streams,
-            )
-            shader.set_cells(info, self._colors_version)
-        if shader.surfaces_version != self._colors_version:
-            shader.set_surfaces(world.ground, self._colors_version)
-        elevation = world.elevation
-        grades = elevation.grades
-        if shader.bed_version != grades:
-            shader.set_bed(elevation.bed, grades)
-        view, screen = self._shaded_view(center, top_left, bottom_right)
-        texture = shader.picture(view, screen, blend=True)
-        draw_list.add_image(imgui.ImTextureRef(texture), top_left, bottom_right)
-        free_textures()
-        return True
-
-    def _shaded_view(self, center: Vec2, top_left: Vec2, bottom_right: Vec2) -> tuple[View, Screen]:
-        """The art pixels of the pixel map showing in the map area, and where they go on screen."""
-        camera_pixel = self.pixel_layer().world.projection.to_pixels(
-            self.camera.center_x, self.camera.center_y
-        )
-        scale = self.camera.pixel_scale
-        origin = (
-            round(center[0] - float(camera_pixel[0]) * scale),
-            round(center[1] - float(camera_pixel[1]) * scale),
-        )
-        size = (bottom_right[0] - top_left[0], bottom_right[1] - top_left[1])
-        density = max(1, round(imgui.get_io().display_framebuffer_scale.x))
-        return view_of(origin, scale, top_left, size), screen_of(
-            origin, scale, top_left, size, density
-        )
+    def _shaded_ground(self) -> ShadedGround:
+        if self._shaded is None:
+            self._shaded = ShadedGround(self.pixel_layer().world)
+        return self._shaded
 
     def _draw_shaded_tints(
         self,
@@ -1209,7 +1159,7 @@ class MapView:
     ) -> bool:
         """Tints the cells in their packed colours with the shader, each pixel by the cell it
         shows, if it runs here and the cells are hexagons; returns whether it did."""
-        shader = self._ground_shader() if self.tile_map.grid.kind == "hex" else None
+        shader = self._shaded_ground().made() if self.tile_map.grid.kind == "hex" else None
         if shader is None:
             return False
         if shader.tints_version is not colors:
@@ -1223,7 +1173,7 @@ class MapView:
         flat = (a - e, b - e, c - f, d - f, e, f)
         raised = None
         if self.camera.pixel_scale:
-            raised = self._shaded_view(center, top_left, bottom_right)
+            raised = self._shaded_ground().view(self.camera, center, top_left, bottom_right)
         texture = shader.tinted(pixels, flat, raised)
         draw_list.add_image(imgui.ImTextureRef(texture), top_left, bottom_right)
         return True
@@ -1241,24 +1191,9 @@ class MapView:
         """Makes the shaders and the world's texture the first frame would, where the game is
         loaded on the frames of a real window: compiling them takes a frame of its own."""
         if hello_imgui.is_using_hello_imgui():
-            self._ground_shader()
+            self._shaded_ground().made()
             self._dot_shader()
             self.minimap.world_texture()
-
-    def _ground_shader(self) -> GroundShader | None:
-        """The ground shader, made the first time the pixel map shows in a real window."""
-        if not self._shader_tried:
-            self._shader_tried = True
-            if hello_imgui.is_using_hello_imgui():
-                world = self.pixel_layer().world
-                self._shader = GroundShader.make(
-                    world.projection,
-                    self.tile_map.grid.shape,
-                    world.ground.shading,
-                    world.elevation.heights,
-                )
-                self._stand = StandShader.make(self._shader, SpriteSheet.load_bytes)
-        return self._shader
 
     def _draw_ground(
         self, draw_list: imgui.ImDrawList, center: Vec2, texture: hello_imgui.TextureGpu

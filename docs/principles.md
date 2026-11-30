@@ -98,7 +98,12 @@ The ideas every change to the game should follow.
   lowest for picks not made, and no tile gets more than two levels above the lowest on its board.
 - As a year turns the game waits for the picks: production cards first, then consumption.
   Each level adds a flat share of the tile's base, not compounded, by good and period.
-- Every supply level also puts up buildings that make the tile's goods, each where it is likeliest
+- The two boards do different things: demand tiles open what is new, and supply tiles put
+  buildings on the map. A demand level opens new kinds of building, new needs of the buildings
+  already there and new ways of making things, each at the level the world reaches about when it
+  came about in history, such as nitrogen works when farms start to want fertiliser and gas for
+  coal at steel mills around 1970. Nothing opens by the calendar alone.
+- Every supply level puts up buildings that make the tile's goods, each where it is likeliest
   to come up: what the land gives several at a time, works one or two at a time in turn.
 - Supply raises only what a building makes and demand only what it takes, never both: more supply
   makes more from the same inputs, more demand takes more for as much.
@@ -133,9 +138,9 @@ The ideas every change to the game should follow.
 - A home that grows wants more of everything: its reward for growing is that it uses more.
 - Blocks of flats are the reward: they take a lot of the late goods, such as cars, appliances and
   cola; tenements take the same things, but less for each person living there.
-- Demand tiles open new buyers as they go up, so a level brings something more than its share:
-  cola for every home, cars and appliances first for tenements and a level later for houses,
-  leather for furniture makers' upholstery and later for car seats.
+- So a demand level brings something more than its share: cola for every home, cars and
+  appliances first for tenements and a level later for houses, leather for furniture makers'
+  upholstery and later for car seats.
 - A bonus input raises output but never replaces the main input.
 - A works that can make by more than one recipe shares one month between them, as a textile mill
   weaving silk into luxury goods makes that much less clothing: the dearer recipe goes first, as
@@ -180,7 +185,8 @@ The ideas every change to the game should follow.
 - Wheat and rice are what towns grow on: the most food for the least money, best baked into bread
   or fed to animals. Potatoes, fruit and grapes earn more a month and feed less.
 - Works grow by merging: three food makers of a kind become a big one and three big ones a mega
-  one; the harder processors merge two at a time.
+  one; the harder processors merge two at a time. A big works takes at least half its hex and a
+  mega one the whole hex.
 - Towns start from simple local food makers, such as bakeries, not from farms.
 - Venues, such as taverns and clubs, make the homes around them grow faster.
 - Builder's yards, fed with bricks, cement and glass, make the homes and works around them come up

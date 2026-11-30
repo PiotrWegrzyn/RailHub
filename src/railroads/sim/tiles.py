@@ -321,12 +321,21 @@ UNLOCKS: Mapping[tuple[BuildingKind, Need], tuple[Tile, int]] = MappingProxyType
             (kind, Need.LEATHER): (T.VEHICLES, 12)
             for kind in (K.CAR_FACTORY, K.BIG_CAR_FACTORY, K.MEGA_CAR_FACTORY)
         },
+        **{
+            (kind, Need.GAS): (T.OIL, 13)
+            for kind in (K.STEEL_MILL, K.BIG_STEEL_MILL, K.MEGA_STEEL_MILL)
+        },
     }
 )
 # The demand level of a tile from which a kind of works comes up: cola bottling plants once homes
-# start to want cola, saddlers once homes want more of what is made of textiles and leather.
+# start to want cola, saddlers once homes want more of what is made of textiles and leather,
+# nitrogen works once farms start to want fertiliser.
 KIND_OPENED_BY: Mapping[BuildingKind, tuple[Tile, int]] = MappingProxyType(
-    {K.COLA_BOTTLER: UNLOCKS[(K.HOUSE, Need.COLA)], K.SADDLER: (T.HOUSEHOLD, 7)}
+    {
+        K.COLA_BOTTLER: UNLOCKS[(K.HOUSE, Need.COLA)],
+        K.SADDLER: (T.HOUSEHOLD, 7),
+        K.NITROGEN_WORKS: UNLOCKS[(K.FARM, Need.FERTILISER)],
+    }
 )
 
 
@@ -449,7 +458,7 @@ SUPPLY_ORDERS: Mapping[Tile, Orders] = MappingProxyType(
         T.OIL: Orders(1, _one_by_one(K.OIL_WELL, K.REFINERY, K.GASWORKS)),
         T.STEEL: Orders(1, _one_by_one(K.IRON_MINE, K.STEEL_MILL)),
         T.MACHINES: Orders(1, _one_by_one(K.TOOL_WORKS, K.MACHINE_WORKS, K.GUN_FACTORY)),
-        T.CHEMICALS: Orders(1, _one_by_one(K.CHEMICAL_WORKS, K.CEMENT_WORKS)),
+        T.CHEMICALS: Orders(1, _one_by_one(K.CHEMICAL_WORKS, K.NITROGEN_WORKS, K.CEMENT_WORKS)),
         T.COPPER: Orders(1, _one_by_one(K.COPPER_MINE, K.RUBBER_PLANTATION)),
         T.VEHICLES: Orders(1, _one_by_one(K.CAR_FACTORY, K.PLANE_FACTORY, K.TANK_FACTORY)),
         T.MODERN: Orders(
@@ -597,6 +606,9 @@ class Tiles:
     )
     # How many times the boards' price every good fetches, as the game's difficulty sets it.
     markup: float = 1.0
+    # Whether everything the demand tiles open is open whatever their levels, as on the boards a
+    # sandbox begins on; the levels still open engines and bridges as they would.
+    all_open: bool = False
 
     @classmethod
     def until(cls, year: int) -> Tiles:
@@ -767,7 +779,7 @@ def opens(kind: BuildingKind, need: Need, year: int) -> bool:
     """Whether a kind of building takes a need in a year as far as the demand board goes: always,
     unless a tile opens it (UNLOCKS) and is not at its level yet."""
     unlock = UNLOCKS.get((kind, need))
-    if unlock is None:
+    if unlock is None or world().all_open:
         return True
     tile, level = unlock
     return of_year(year).demand.get(tile, 0) >= level
@@ -777,7 +789,7 @@ def kind_opened(kind: BuildingKind, year: int) -> bool:
     """Whether a kind of works can come up in a year as far as the demand board goes: always,
     unless a tile opens it (KIND_OPENED_BY) and is not at its level yet."""
     opened = KIND_OPENED_BY.get(kind)
-    if opened is None:
+    if opened is None or world().all_open:
         return True
     tile, level = opened
     return of_year(year).demand.get(tile, 0) >= level

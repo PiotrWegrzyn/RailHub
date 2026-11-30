@@ -5,7 +5,8 @@ gets a road along the edges of its cell that the slots it stands on face
 (railroads.ui.building_spots), and two such cells side by side share a road along their common
 edge. A loose piece of road joins the nearest other piece by the shortest way round the cells, at
 most JOIN_STEPS edges, along edges with land on both sides. Corners of hexes are kept as whole numbers (corner_key), so the corner two cells share is the
-same corner whichever cell it is worked out from."""
+same corner whichever cell it is worked out from. KeptRoads keeps the roads from one laying to the
+next and works out again only the clusters of pieces round the cells that changed."""
 
 import math
 from collections import deque
@@ -51,44 +52,255 @@ class Roads:
         return cls(np.zeros((0, 4)))
 
 
-def town_roads(constructions: Constructions) -> Roads:
-    """The roads of every town on the map."""
-    tile_map = constructions.tile_map
-    grid = tile_map.grid
-    if not isinstance(grid, HexGrid):
-        return Roads.none()
-    count = np.zeros(grid.shape, dtype=np.int32)
-    for building in _roaded(constructions):
-        count[building.cell] += 1
+class Passable:
+    """Whether a road may run along each edge of a hex, worked out as roads are first laid there
+    and kept from one laying of the roads to the next while the land stays the same, since it
+    depends on nothing else. Copies of the world painting elsewhere start without it."""
+
+    def __init__(self) -> None:
+        self._grid: HexGrid | None = None
+        self._land: npt.NDArray[np.bool_] | None = None
+        self._known: dict[Edge, bool] = {}
+
+    def of(self, grid: HexGrid, land: npt.NDArray[np.bool_]) -> dict[Edge, bool]:
+        """The edges known so far on this grid and land, forgotten if either changed."""
+        if self._grid != grid or self._land is None or not np.array_equal(self._land, land):
+            self._grid, self._land, self._known = grid, land.copy(), {}
+        return self._known
+
+    def __getstate__(self) -> dict[str, object]:
+        return {}
+
+    def __setstate__(self, state: dict[str, object]) -> None:
+        self._grid, self._land, self._known = None, None, {}
+
+
+def town_roads(constructions: Constructions, kept: KeptRoads | None = None) -> Roads:
+    """The roads of every town on the map, with `kept` holding what the last laying of them
+    worked out, so only what changed since is worked out again."""
+    return (KeptRoads() if kept is None else kept).laid(constructions)
+
+
+class KeptRoads:
+    """The roads as last laid, kept so the next laying works out again only the clusters of
+    pieces round the cells built in or cleared since.
+
+    A loose piece joins another by at most JOIN_STEPS passable edges, so all a piece's search
+    sees lies within JOIN_STEPS of it: the corners of other pieces, and those of joins other
+    pieces made, each within JOIN_STEPS of the piece that made it. Pieces more than
+    2 * JOIN_STEPS edges apart never touch each other's joins, so the pieces fall into clusters
+    joined the same way alone as among all the others. Copies of the world painting elsewhere
+    start without anything kept."""
+
+    def __init__(self) -> None:
+        self._reset()
+
+    def _reset(self) -> None:
+        self.passable = Passable()
+        self._constructions: Constructions | None = None
+        self._known: dict[Edge, bool] | None = None
+        self._version = -1
+        # The edges each cell with a road brings: those its buildings' slots face and those it
+        # shares with a cell beside it that has a road too, with how many cells bring each.
+        self._cell_edges: dict[Cell, frozenset[Edge]] = {}
+        self._base: dict[Edge, int] = {}
+        # Each cluster's own edges and its roads once joined, and the cluster of every corner of
+        # its own edges.
+        self._clusters: dict[int, tuple[set[Edge], set[Edge]]] = {}
+        self._cluster_of: dict[Corner, int] = {}
+        self._next = 0
+        self._rows: dict[Edge, tuple[float, float, float, float]] = {}
+        self._roads = Roads.none()
+
+    def __getstate__(self) -> dict[str, object]:
+        return {}
+
+    def __setstate__(self, state: dict[str, object]) -> None:
+        self._reset()
+
+    def laid(self, constructions: Constructions) -> Roads:
+        tile_map = constructions.tile_map
+        grid = tile_map.grid
+        if not isinstance(grid, HexGrid):
+            return Roads.none()
+        land = tile_map.terrain == Terrain.LAND
+        known = self.passable.of(grid, land)
+        changed = None
+        if self._constructions is constructions and self._known is known:
+            changed = constructions.changed_since(self._version)
+        if changed is None:
+            passable = self.passable
+            self._reset()
+            self.passable = passable
+            changed = {cell for cell, _ in constructions.cells()}
+        self._constructions, self._known = constructions, known
+        self._version = constructions.version
+        if changed:
+            self._update(constructions, grid, land, known, changed)
+        return self._roads
+
+    def _update(
+        self,
+        constructions: Constructions,
+        grid: HexGrid,
+        land: npt.NDArray[np.bool_],
+        known: dict[Edge, bool],
+        changed: set[Cell],
+    ) -> None:
+        cells = set(changed)
+        for cell in changed:
+            cells.update(grid.neighbours(*cell))
+        roaded = {cell for cell in cells if _has_road(constructions, cell)}
+        added: set[Edge] = set()
+        removed: set[Edge] = set()
+        for cell in cells:
+            before = self._cell_edges.pop(cell, frozenset())
+            after = (
+                _cell_edges(constructions, grid, cell, roaded) if cell in roaded else frozenset()
+            )
+            if after:
+                self._cell_edges[cell] = after
+            for edge in before - after:
+                left = self._base[edge] - 1
+                if left:
+                    self._base[edge] = left
+                else:
+                    del self._base[edge]
+                    removed.add(edge)
+            for edge in after - before:
+                if edge in self._base:
+                    self._base[edge] += 1
+                else:
+                    self._base[edge] = 1
+                    added.add(edge)
+        new = added - removed
+        gone = removed - added
+        if not new and not gone:
+            return
+        redone: set[int] = set()
+        for a, b in new | gone:
+            for corner in (a, b):
+                if corner in self._cluster_of:
+                    redone.add(self._cluster_of[corner])
+        if self._clusters:
+            for corner in _near({c for edge in new for c in edge}, 2 * JOIN_STEPS):
+                if corner in self._cluster_of:
+                    redone.add(self._cluster_of[corner])
+        edges = set(new)
+        for number in redone:
+            own, joined = self._clusters.pop(number)
+            edges |= own
+            for corner in {c for edge in own for c in edge}:
+                if self._cluster_of.get(corner) == number:
+                    del self._cluster_of[corner]
+            for edge in joined:
+                del self._rows[edge]
+        edges -= gone
+        for own in _clusters(edges):
+            number = self._next
+            self._next += 1
+            joined = _joined(own, grid, land, known)
+            self._clusters[number] = (own, joined)
+            for a, b in own:
+                self._cluster_of[a] = self._cluster_of[b] = number
+            for edge in joined:
+                self._rows[edge] = (*corner_point(edge[0]), *corner_point(edge[1]))
+        rows = self._rows
+        segments = np.array([rows[edge] for edge in sorted(rows)], dtype=np.float64)
+        self._roads = Roads(segments.reshape(-1, 4))
+
+
+def _has_road(constructions: Constructions, cell: Cell) -> bool:
+    return any(
+        isinstance(built, Building) and built.kind not in GROWN_FROM_LAND
+        for built in constructions.at(cell)
+    )
+
+
+def _cell_edges(
+    constructions: Constructions, grid: HexGrid, cell: Cell, roaded: set[Cell]
+) -> frozenset[Edge]:
+    """The edges `cell` brings: those its buildings' slots face, and those it shares with each
+    cell beside it in `roaded`."""
+    row, col = cell
+    corners = [corner_key(x, y) for x, y in grid.corners(row, col)]
     edges: set[Edge] = set()
-    for row, col in np.argwhere(count > 0).tolist():
-        cell = (row, col)
-        corners = [corner_key(x, y) for x, y in grid.corners(row, col)]
-        first = 0
-        for built in constructions.at(cell):
-            start, first = first, first + built.space
-            if not isinstance(built, Building) or built.kind in GROWN_FROM_LAND:
-                continue
-            for slot in range(start, start + built.space):
-                side = (slot + first_edge(row, col)) % CELL_SPACE
-                edges.add(_edge(corners[side], corners[(side + 1) % CELL_SPACE]))
-        for other in grid.neighbours(row, col):
-            if count[other] and cell < other:
-                shared = set(corners) & {corner_key(x, y) for x, y in grid.corners(*other)}
-                if len(shared) == 2:
-                    edges.add(_edge(*shared))
-    land = tile_map.terrain == Terrain.LAND
-    edges = _joined(edges, grid, land)
-    segments = np.array(
-        [(*corner_point(a), *corner_point(b)) for a, b in sorted(edges)], dtype=np.float64
-    ).reshape(-1, 4)
-    return Roads(segments)
+    first = 0
+    for built in constructions.at(cell):
+        start, first = first, first + built.space
+        if not isinstance(built, Building) or built.kind in GROWN_FROM_LAND:
+            continue
+        for slot in range(start, start + built.space):
+            side = (slot + first_edge(row, col)) % CELL_SPACE
+            edges.add(_edge(corners[side], corners[(side + 1) % CELL_SPACE]))
+    for other in grid.neighbours(row, col):
+        if other in roaded or _has_road(constructions, other):
+            shared = set(corners) & {corner_key(x, y) for x, y in grid.corners(*other)}
+            if len(shared) == 2:
+                edges.add(_edge(*shared))
+    return frozenset(edges)
 
 
-def _roaded(constructions: Constructions) -> Iterator[Building]:
-    for built in constructions:
-        if isinstance(built, Building) and built.kind not in GROWN_FROM_LAND:
-            yield built
+def _next_to(corner: Corner) -> Iterator[Corner]:
+    for dx, dy in _STEPS[corner[1] % 3]:
+        yield corner[0] + dx, corner[1] + dy
+
+
+def _near(corners: set[Corner], steps: int) -> set[Corner]:
+    """The corners at most `steps` edges from any of `corners`, over land or water alike."""
+    seen = set(corners)
+    edge = list(corners)
+    for _ in range(steps):
+        edge = [
+            there
+            for corner in edge
+            for there in _next_to(corner)
+            if there not in seen and not seen.add(there)
+        ]
+    return seen
+
+
+def _clusters(edges: set[Edge]) -> list[set[Edge]]:
+    """The edges split into clusters of pieces, no piece within 2 * JOIN_STEPS edges of a piece
+    in another cluster, counting edges over water too, so pieces that joins along passable
+    edges could bring together are surely in one cluster.
+
+    Every corner within JOIN_STEPS of a piece is marked with a piece nearest it, and two pieces
+    whose marks meet across an edge fall in one cluster: on a way of at most 2 * JOIN_STEPS
+    edges between two pieces every corner lies within JOIN_STEPS of one, and of each two corners
+    side by side on it one lies within JOIN_STEPS - 1, so its marks spread to the other."""
+    parent: dict[Corner, Corner] = {}
+
+    def find(corner: Corner) -> Corner:
+        while parent.setdefault(corner, corner) != corner:
+            parent[corner] = parent[parent[corner]]
+            corner = parent[corner]
+        return corner
+
+    for a, b in edges:
+        parent[find(a)] = find(b)
+    mark = {corner: find(corner) for corner in parent}
+    edge = list(mark)
+    for _ in range(JOIN_STEPS):
+        reached = []
+        for corner in edge:
+            x, y = corner
+            own = mark[corner]
+            for dx, dy in _STEPS[y % 3]:
+                there = (x + dx, y + dy)
+                other = mark.get(there)
+                if other is None:
+                    mark[there] = own
+                    reached.append(there)
+                elif other != own:
+                    one, two = find(other), find(own)
+                    if one != two:
+                        parent[one] = two
+        edge = reached
+    found: dict[Corner, set[Edge]] = {}
+    for a, b in edges:
+        found.setdefault(find(a), set()).add((a, b))
+    return list(found.values())
 
 
 def _edge(a: Corner, b: Corner) -> Edge:
@@ -133,13 +345,14 @@ def _passable(a: Corner, b: Corner, grid: HexGrid, land: npt.NDArray[np.bool_]) 
     return cells is not None and all(land[cell] for cell in cells)
 
 
-def _joined(edges: set[Edge], grid: HexGrid, land: npt.NDArray[np.bool_]) -> set[Edge]:
+def _joined(
+    edges: set[Edge], grid: HexGrid, land: npt.NDArray[np.bool_], known: dict[Edge, bool]
+) -> set[Edge]:
     """The roads with every loose piece joined to the nearest other piece, smallest first, by
     the shortest way along the edges of hexes with land on both sides, at most JOIN_STEPS
-    edges."""
+    edges; `known` holds the edges already found passable or not."""
     edges = set(edges)
     parent: dict[Corner, Corner] = {}
-    known: dict[Edge, bool] = {}
 
     def passable(a: Corner, b: Corner) -> bool:
         edge = _edge(a, b)

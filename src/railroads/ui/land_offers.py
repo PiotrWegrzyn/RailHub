@@ -83,6 +83,22 @@ class PlacePicture:
         return [self.uv(corner) for corner in lots.corners(lot)]
 
 
+@dataclass(frozen=True)
+class DrawnLot:
+    """A lot in sight as drawn from one camera: its corners on screen and on its picture (the
+    place's ground if `on_place`, else the world map), its chain's links (chain_links), and the
+    middle and size of its padlock."""
+
+    lot: Lot
+    offered: bool
+    on_place: bool
+    points: list[imgui.ImVec2]
+    uvs: list[imgui.ImVec2]
+    links: list[tuple[imgui.ImVec2, imgui.ImVec2, float]]
+    middle: Vec2
+    size: float
+
+
 def shown_lots(lots: Lots) -> list[tuple[Lot, bool]]:
     """Every lot not owned to draw, with whether it is on offer: those on offer, and those with
     cells in the map's gaps."""
@@ -106,6 +122,10 @@ class LandOffers:
     # Each lot's corners on the game's map and on the place's picture (lot_corners,
     # PlacePicture.uvs), kept while the lots shown are.
     _outlines: dict[Lot, tuple[list[Vec2], list[Vec2] | None]] = field(default_factory=dict)
+    # Each lot's corners on the world map's picture (world_uv), by the map and the lot.
+    _world_corners: dict[tuple[int, Lot], list[Vec2]] = field(default_factory=dict)
+    # The lots in sight as last drawn (_drawn), with the camera and lots they were found for.
+    _drawn_lots: tuple[tuple, list[DrawnLot]] | None = None
 
     def shown(self, lots: Lots) -> list[tuple[Lot, bool]]:
         """shown_lots, found again only once a lot is bought."""
@@ -127,6 +147,7 @@ class LandOffers:
         self.place = PlacePicture.of(place, lots)
         self._texture = None
         self._outlines = {}
+        self._drawn_lots = None
 
     def _place_texture(self) -> imgui.ImTextureRef | None:
         if self.place is None:
@@ -164,21 +185,10 @@ class LandOffers:
     ) -> None:
         price = lots.price()
         ground = self._place_texture()
-        low, high = draw_list.get_clip_rect_min(), draw_list.get_clip_rect_max()
-        seen = (low.x - LINK, low.y - LINK, high.x + LINK, high.y + LINK)
-        steel = (rgba_u32(STEEL_DARK), rgba_u32(STEEL))
-        for lot, offered in self.shown(lots):
-            plane, place_uvs = self._outline(lots, lot)
-            screen = [camera.to_screen(x, y, center) for x, y in plane]
-            if not reaches_box(screen, seen, TAG_REACH):
-                continue
-            if ground is None or place_uvs is None:
-                picture, uvs = world, [world_uv(tile_map, point) for point in plane]
-            else:
-                picture, uvs = ground, place_uvs
-            points = [imgui.ImVec2(*point) for point in screen]
-            corners = [imgui.ImVec2(*uv) for uv in uvs]
-            tint = rgba_u32(LAND_TINT)
+        tint, dark, light = rgba_u32(LAND_TINT), rgba_u32(STEEL_DARK), rgba_u32(STEEL)
+        for drawn in self._drawn(camera, center, draw_list, tile_map, lots, ground is not None):
+            picture = ground if drawn.on_place else world
+            points, corners = drawn.points, drawn.uvs
             for a, b, c, d in ((0, 1, 2, 3), (3, 4, 5, 0)):
                 draw_list.add_image_quad(
                     picture,
@@ -192,18 +202,81 @@ class LandOffers:
                     corners[d],
                     tint,
                 )
-            shade = HOVERED_SHADE if lot == self.hovered and offered else SHADE
+            shade = HOVERED_SHADE if drawn.lot == self.hovered and drawn.offered else SHADE
             draw_list.add_convex_poly_filled(points, rgba_u32(shade))
-            _draw_chain(draw_list, screen, seen, steel)
-            middle = (
-                sum(x for x, _ in screen) / len(screen),
-                sum(y for _, y in screen) / len(screen),
-            )
+            add = draw_list.add_ellipse
+            for at, radius, angle in drawn.links:
+                add(at, radius, dark, angle, 12, 3.2)
+                add(at, radius, light, angle, 12, 1.6)
+            _draw_padlock(draw_list, drawn.middle, drawn.size)
+            if drawn.offered:
+                _draw_price(draw_list, drawn.middle, drawn.size, dollars(price), cash >= price)
+
+    def _drawn(
+        self,
+        camera: IsoCamera,
+        center: Vec2,
+        draw_list: imgui.ImDrawList,
+        tile_map: TileMap,
+        lots: Lots,
+        on_place: bool,
+    ) -> list[DrawnLot]:
+        """The lots in sight as they are drawn from this camera, found again only once it moves."""
+        low, high = draw_list.get_clip_rect_min(), draw_list.get_clip_rect_max()
+        seen = (low.x - LINK, low.y - LINK, high.x + LINK, high.y + LINK)
+        shown = self.shown(lots)
+        key = (
+            camera.center_x,
+            camera.center_y,
+            camera.zoom_level,
+            camera.angle_deg,
+            camera.cell_units,
+            tuple(center),
+            seen,
+            id(tile_map),
+            on_place,
+            self._shown,
+        )
+        if self._drawn_lots is not None and self._drawn_lots[0] == key:
+            return self._drawn_lots[1]
+        outlines = [self._outline(lots, lot) for lot, _ in shown]
+        xs = np.array([[x for x, _ in plane] for plane, _ in outlines], dtype=np.float64)
+        ys = np.array([[y for _, y in plane] for plane, _ in outlines], dtype=np.float64)
+        screen_xs, screen_ys = camera.to_screen(xs, ys, center)
+        drawn = []
+        for (lot, offered), (plane, place_uvs), row_x, row_y in zip(
+            shown, outlines, screen_xs.tolist(), screen_ys.tolist(), strict=True
+        ):
+            screen = list(zip(row_x, row_y, strict=True))
+            if not reaches_box(screen, seen, TAG_REACH):
+                continue
+            if on_place and place_uvs is not None:
+                uvs, place = place_uvs, True
+            else:
+                uvs, place = self._world_uvs(tile_map, lot, plane), False
+            middle = (sum(row_x) / len(screen), sum(row_y) / len(screen))
             radius = math.dist(middle, screen[0])
-            size = min(max(radius * LOCK_SHARE * 2, LOCK_SIZE[0]), LOCK_SIZE[1])
-            _draw_padlock(draw_list, middle, size)
-            if offered:
-                _draw_price(draw_list, middle, size, dollars(price), cash >= price)
+            drawn.append(
+                DrawnLot(
+                    lot,
+                    offered,
+                    place,
+                    [imgui.ImVec2(*point) for point in screen],
+                    [imgui.ImVec2(*uv) for uv in uvs],
+                    chain_links(screen, seen),
+                    middle,
+                    min(max(radius * LOCK_SHARE * 2, LOCK_SIZE[0]), LOCK_SIZE[1]),
+                )
+            )
+        self._drawn_lots = (key, drawn)
+        return drawn
+
+    def _world_uvs(self, tile_map: TileMap, lot: Lot, plane: list[Vec2]) -> list[Vec2]:
+        key = (id(tile_map), lot)
+        uvs = self._world_corners.get(key)
+        if uvs is None:
+            uvs = self._world_corners[key] = [world_uv(tile_map, point) for point in plane]
+        return uvs
 
     def confirm(self, lots: Lots | None, finances: Finances) -> None:
         """The window asking to confirm buying the lot clicked."""
@@ -234,16 +307,17 @@ class LandOffers:
         imgui.end_popup()
 
 
-def _draw_chain(
-    draw_list: imgui.ImDrawList,
-    corners: list[Vec2],
-    seen: tuple[float, float, float, float],
-    colours: tuple[int, int],
-) -> None:
-    """A chain round the lot: links along each side, every other one seen edge on. Only the links
-    in the box `seen` (left, top, right, bottom) are drawn, each where it lies on its whole side,
-    in a dark and a light colour."""
-    dark, light = colours
+# A chain link's half sizes on screen, seen face on and edge on.
+LINK_RADII = (imgui.ImVec2(LINK * 0.55, LINK * 0.3), imgui.ImVec2(LINK * 0.55, LINK * 0.1))
+
+
+def chain_links(
+    corners: list[Vec2], seen: tuple[float, float, float, float]
+) -> list[tuple[imgui.ImVec2, imgui.ImVec2, float]]:
+    """A chain round the lot: links along each side, every other one seen edge on, as each link's
+    middle, half sizes and angle on screen. Only the links in the box `seen` (left, top, right,
+    bottom) are there, each where it lies on its whole side."""
+    links_found = []
     for start, end in zip(corners, corners[1:] + corners[:1], strict=True):
         length = math.dist(start, end)
         if length < LINK:
@@ -255,15 +329,13 @@ def _draw_chain(
         links = int(length / (LINK * 0.8))
         first = max(0, math.ceil(part[0] * links - 0.5))
         last = min(links - 1, math.floor(part[1] * links - 0.5))
+        x, y = start
+        dx, dy = end[0] - x, end[1] - y
         for index in range(first, last + 1):
             share = (index + 0.5) / links
-            at = imgui.ImVec2(
-                start[0] + (end[0] - start[0]) * share, start[1] + (end[1] - start[1]) * share
-            )
-            flat = index % 2 == 1
-            radius = imgui.ImVec2(LINK * 0.55, LINK * (0.1 if flat else 0.3))
-            draw_list.add_ellipse(at, radius, dark, angle, 12, 3.2)
-            draw_list.add_ellipse(at, radius, light, angle, 12, 1.6)
+            at = imgui.ImVec2(x + dx * share, y + dy * share)
+            links_found.append((at, LINK_RADII[index % 2], angle))
+    return links_found
 
 
 def reaches_box(points: list[Vec2], box: tuple[float, float, float, float], reach: float) -> bool:

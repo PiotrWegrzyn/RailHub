@@ -48,11 +48,11 @@ from railroads.ui.theme import (
     BRASS,
     GROWN,
     TEXT_DIM,
-    WINDOW_TOP,
     Rgba,
     color_u32,
     colored,
     draw_good_icon,
+    window_top,
 )
 from railroads.words import dollars
 
@@ -445,8 +445,9 @@ class TilesWindow:
             imgui.set_next_window_focus()
             self._drawn = True
         io = imgui.get_io()
-        imgui.set_next_window_pos((0.0, WINDOW_TOP))
-        imgui.set_next_window_size((io.display_size.x, io.display_size.y - WINDOW_TOP))
+        top = window_top()
+        imgui.set_next_window_pos((0.0, top))
+        imgui.set_next_window_size((io.display_size.x, io.display_size.y - top))
         imgui.push_style_color(imgui.Col_.window_bg, imgui.ImVec4(*DEEP))
         imgui.push_style_color(imgui.Col_.border, imgui.ImVec4(0, 0, 0, 0))
         imgui.push_style_var(imgui.StyleVar_.window_padding, imgui.ImVec2(24, 18))

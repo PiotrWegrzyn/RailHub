@@ -76,6 +76,12 @@ UP_LEFT = [(1, 1), (2, 1), (2, 2)]
 
 
 FIELD_STRIPES = 9
+# Crops other than wheat and maize grow along each stripe in FIELD_CLUMPS clumps a stripe's length,
+# each a round mass of leaves CLUMP_ROUND times as long along the row as it is across it, its rim
+# ruffled by noise over CLUMP_RUFFLE cells.
+FIELD_CLUMPS = 7.0
+CLUMP_ROUND = 3.08
+CLUMP_RUFFLE = 1 / 60
 
 
 # Groves of trees in rows over the ground of the cell: the ground, the trees, the colours of the
@@ -300,20 +306,18 @@ MUD = ((0.0, (52, 42, 30)), (0.5, (76, 62, 44)), (1.0, (102, 86, 62)))
 SAND_FLAT = ((0.0, (166, 140, 98)), (0.5, (202, 178, 130)), (1.0, (228, 210, 162)))
 SAND_RIPPLED = ((0.0, (150, 122, 84)), (0.5, (186, 158, 112)), (1.0, (216, 192, 146)))
 GRAVEL = ((0.0, (128, 98, 74)), (0.5, (160, 126, 96)), (1.0, (190, 158, 124)))
-# Each grassland, and how rare wild flowers are in it (1 for none).
+# Each grassland: its short grass, its rough grass and its bare patches.
 GRASSES = {
-    "meadow": (PASTURE, ROUGH, DRY, 0.997),
-    "savanna": (GOLDEN, DAMP, EARTH, 1.0),
-    "tundra": (MOSS, HEATH, LICHEN, 0.998),
-    "desert": (SAND_FLAT, SAND_RIPPLED, GRAVEL, 1.0),
-    "taiga": (BOREAL_MOSS, NEEDLES, OLD_SNOW, 1.0),
-    "jungle": (WET_GRASS, FERNS, MUD, 0.999),
+    "meadow": (PASTURE, ROUGH, DRY),
+    "savanna": (GOLDEN, DAMP, EARTH),
+    "tundra": (MOSS, HEATH, LICHEN),
+    "desert": (SAND_FLAT, SAND_RIPPLED, GRAVEL),
+    "taiga": (BOREAL_MOSS, NEEDLES, OLD_SNOW),
+    "jungle": (WET_GRASS, FERNS, MUD),
 }
 # Dunes in the desert catch the light this much more for the way they face it.
 DUNE_LIGHT = 0.11
 DUNE_STEP = 0.02
-# The colours of wild flowers in meadows.
-FLOWERS = np.array([(244, 240, 232), (246, 214, 80), (196, 130, 210), (226, 90, 70)], np.float32)
 # Woods are drawn as a canopy seen from above (Ground.canopy), lit the way the mountains are
 # (railroads.ui.pixel.relief): crowns about CROWN_GAP art pixels apart, each a dome CROWN_SIZE
 # art pixels across at most, conifers in their own darker greens, the roof they make rolling

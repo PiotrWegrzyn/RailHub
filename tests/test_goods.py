@@ -4,6 +4,7 @@ from railroads.sim.constructions import BuildingKind
 from railroads.sim.goods import FITS, Good, Need
 from railroads.sim.growth import ladder_open
 from railroads.sim.ladders import LADDERS
+from railroads.sim.tiles import Tiles, activate
 from railroads.sim.yearly import bonus_of, demands_of, makes_of, needs_of
 
 
@@ -54,3 +55,14 @@ def test_a_house_must_have_only_food_and_heating_and_takes_common_goods_as_a_bon
     assert set(bonus_of(BuildingKind.HOUSE, 2000)) == set(needs_of(BuildingKind.HOUSE, 2000)) - set(
         demands
     )
+
+
+@pytest.mark.parametrize(("year", "takes_gas"), [(1950, False), (1960, True)])
+def test_steel_mills_take_gas_in_place_of_coal_once_the_demand_for_oil_opens_it(
+    year: int, takes_gas: bool
+) -> None:
+    activate(Tiles.until(1960))
+
+    needs = needs_of(BuildingKind.STEEL_MILL, year)
+
+    assert (Need.GAS in needs) == takes_gas and Need.COAL in needs

@@ -6,8 +6,9 @@ price (railroads.sim.fuel_market) and what a unit of every tile's goods earns (r
 The year under way shows as it stands so far, with today's stations and population.
 """
 
+import bisect
 import math
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
 import numpy as np
@@ -23,7 +24,7 @@ from railroads.sim.goods import Good
 from railroads.sim.stats import History
 from railroads.sim.tiles import TILE_GOODS, Tile, Tiles
 from railroads.ui.ornate import begin_ornate, end_ornate
-from railroads.ui.theme import GOOD_COLORS, GROWN, WINDOW_TOP
+from railroads.ui.theme import GOOD_COLORS, GROWN, window_top
 from railroads.words import dollars
 
 WINDOW_SIZE = (720.0, 640.0)
@@ -177,19 +178,97 @@ def year_ticks(years: Sequence[float]) -> list[float]:
     return [float(year) for year in range(first, last + 1, step)]
 
 
-def _begin_year_plot(plot_id: str, height: float, unit: str, years: Sequence[float]) -> bool:
-    """Starts a plot the window's width over the `years` it shows, both axes fitted to what it
-    shows and the years marked by year_ticks; whether it is drawn (then end it with
-    implot.end_plot)."""
-    if not implot.begin_plot(plot_id, (-1.0, height)):
+def _begin_year_plot(
+    plot_id: str,
+    height: float,
+    unit: str,
+    years: Sequence[float],
+    values: Sequence[float] | None = None,
+    whole: bool = False,
+) -> bool:
+    """Starts a plot the window's width over the `years` it shows, fitted to them and marked by
+    year_ticks; with `values` its height runs from nothing (or the lowest value below it) to a
+    little over the highest, so a small change looks small, marked only at whole numbers if they
+    are counts (`whole`). Whether it is drawn (then end it with implot.end_plot)."""
+    if not implot.begin_plot(plot_id, (-1.0, height), implot.Flags_.no_mouse_text.value):
         return False
     flags = implot.AxisFlags_.auto_fit.value
-    implot.setup_axes("", unit, flags, flags)
+    implot.setup_axes("", unit, flags, 0 if values is not None else flags)
+    if values is not None:
+        low, high = from_nothing(values)
+        implot.setup_axis_limits(implot.ImAxis_.y1.value, low, high, implot.Cond_.always.value)
+        if whole:
+            steps = whole_ticks(high)
+            implot.setup_axis_ticks(
+                implot.ImAxis_.y1.value, steps, [f"{step:,.0f}" for step in steps]
+            )
     ticks = year_ticks(years)
     if ticks:
         labels = [f"{tick:.0f}" for tick in ticks]
         implot.setup_axis_ticks(implot.ImAxis_.x1.value, ticks, labels)
     return True
+
+
+# How far above its highest value a plot reaching up from nothing goes.
+HEADROOM = 1.1
+
+
+def from_nothing(values: Sequence[float]) -> tuple[float, float]:
+    """The height a plot of these values spans: from nothing, or the lowest below it, to a tenth
+    over the highest; one unit if they are all nothing."""
+    low = min(0.0, min(values, default=0.0))
+    high = max(0.0, max(values, default=0.0)) * HEADROOM
+    return low, high if high > low else low + 1.0
+
+
+# The most marks a plot of counts makes up its side.
+MOST_COUNT_TICKS = 6
+
+
+def whole_ticks(high: float) -> list[float]:
+    """Where a plot of counts reaching `high` marks its side: from nothing at round steps of 1,
+    2 or 5 times a power of ten, the smallest leaving no more than MOST_COUNT_TICKS marks."""
+    top = math.floor(high)
+    wanted = max(1.0, top / (MOST_COUNT_TICKS - 1))
+    power = 10 ** math.floor(math.log10(wanted))
+    step = next(m * power for m in (1, 2, 5, 10) if m * power >= wanted)
+    return [float(tick) for tick in range(0, top + 1, int(step))]
+
+
+def when_of(x: float, monthly: bool) -> str:
+    """The month, or the year, a point along a plot's year axis stands for."""
+    year = math.floor(x + 1e-6)
+    if not monthly:
+        return str(year)
+    month = min(MONTHS_PER_YEAR - 1, round((x - year) * MONTHS_PER_YEAR))
+    return f"{clock.MONTH_NAMES[month]} {year}"
+
+
+def _hover_values(
+    lines: Sequence[tuple[str, Sequence[float], Sequence[float]]],
+    shown: Callable[[float], str],
+    monthly: bool,
+) -> None:
+    """While the mouse is over the plot begun last, a tooltip with when it points at and each
+    line's value then: the last point at or before it."""
+    if not implot.is_plot_hovered():
+        return
+    x = implot.get_plot_mouse_pos().x
+    found = []
+    when = None
+    for name, xs, ys in lines:
+        at = bisect.bisect_right(list(xs), x + 1e-6) - 1
+        if at < 0:
+            continue
+        when = when or when_of(xs[at], monthly)
+        found.append(f"{name}: {shown(ys[at])}" if name else shown(ys[at]))
+    if when is None:
+        return
+    imgui.begin_tooltip()
+    imgui.text(when)
+    for line in found:
+        imgui.text_disabled(line)
+    imgui.end_tooltip()
 
 
 def _draw_fuel(market: FuelMarket) -> None:
@@ -202,13 +281,16 @@ def _draw_fuel(market: FuelMarket) -> None:
     imgui.text("Fuel prices, a unit")
     lines = {fuel: price_line(market.history[fuel]) for fuel in opened}
     years = [x for xs, _ in lines.values() for x in xs]
-    if _begin_year_plot("##fuel prices", PLOT_HEIGHT * 1.4, "$", years):
+    prices = [y for _, ys in lines.values() for y in ys]
+    if _begin_year_plot("##fuel prices", PLOT_HEIGHT * 1.4, "$", years, prices):
         for fuel, (xs, ys) in lines.items():
             implot.plot_line(
                 fuel.value.capitalize(),
                 np.array(xs, dtype=np.float64),
                 np.array(ys, dtype=np.float64),
             )
+        named = [(fuel.value, xs, ys) for fuel, (xs, ys) in lines.items()]
+        _hover_values(named, dollars_and_cents, monthly=True)
         implot.end_plot()
     for fuel in opened:
         imgui.separator_text(fuel.value.capitalize())
@@ -265,13 +347,17 @@ def _draw_prices(tiles: Tiles, year: int) -> None:
     )
     lines = {tile: tile_price_line(tiles, tile) for tile in tiles.of_year(year).supply}
     years = [x for xs, _ in lines.values() for x in xs]
-    if _begin_year_plot("##prices", PLOT_HEIGHT * 1.4, "%", years):
+    prices = [y for _, ys in lines.values() for y in ys]
+    if _begin_year_plot("##prices", PLOT_HEIGHT * 1.6, "%", years, prices):
+        implot.setup_legend(implot.Location_.east.value, implot.LegendFlags_.outside.value)
         for tile, (xs, ys) in lines.items():
             implot.plot_line(
                 tile.value.capitalize(),
                 np.array(xs, dtype=np.float64),
                 np.array(ys, dtype=np.float64),
             )
+        named = [(tile.value, xs, ys) for tile, (xs, ys) in lines.items()]
+        _hover_values(named, lambda value: f"{value:.0f}%", monthly=False)
         implot.end_plot()
     flags = imgui.TableFlags_.row_bg.value
     if imgui.begin_table("prices", 4, flags):
@@ -306,7 +392,7 @@ def _draw_worth(goal: Goal) -> None:
         return
     xs, ys = worth_line(goal)
     scale, unit = worth_unit(ys)
-    if not _begin_year_plot("##worth", PLOT_HEIGHT, unit, xs):
+    if not _begin_year_plot("##worth", PLOT_HEIGHT, unit, xs, [y / scale for y in ys]):
         return
     implot.setup_axis_format(implot.ImAxis_.y1.value, "%g")
     spec = implot.Spec(flags=implot.ItemFlags_.no_legend.value)
@@ -321,7 +407,12 @@ def _draw_worth(goal: Goal) -> None:
             flags=implot.ItemFlags_.no_legend.value | implot.ItemFlags_.no_fit.value,
         ),
     )
+    _hover_values([("", xs, ys)], dollars, monthly=True)
     implot.end_plot()
+
+
+def dollars_and_cents(amount: float) -> str:
+    return f"${amount:,.2f}"
 
 
 def worth_unit(values: list[float]) -> tuple[float, str]:
@@ -437,7 +528,7 @@ class ReportsWindow:
     ) -> None:
         if not self.open:
             return
-        imgui.set_next_window_pos((60.0, WINDOW_TOP), imgui.Cond_.first_use_ever.value)
+        imgui.set_next_window_pos((60.0, window_top()), imgui.Cond_.first_use_ever.value)
         imgui.set_next_window_size(WINDOW_SIZE, imgui.Cond_.first_use_ever.value)
         expanded, self.open = begin_ornate("Reports")
         if expanded and imgui.begin_tab_bar("reports"):
@@ -450,8 +541,10 @@ class ReportsWindow:
                 if finances is not None:
                     self._draw_books(finances, year)
                 self._draw_deliveries(shown)
-                self._draw_line("Stations owned", "stations", shown.station_years, shown.stations)
-                self._draw_line("Population", "population", shown.years, shown.population)
+                self._draw_line(
+                    "Stations owned", "stations", shown.station_years, shown.stations, "stations"
+                )
+                self._draw_line("Population", "population", shown.years, shown.population, "people")
                 imgui.end_tab_item()
             if fuel is not None and imgui.begin_tab_item("Fuel")[0]:
                 _draw_fuel(fuel)
@@ -464,6 +557,10 @@ class ReportsWindow:
 
     def _draw_deliveries(self, shown: Report) -> None:
         imgui.text("Cars delivered, by what they carried")
+        if not shown.goods:
+            imgui.text_disabled("No car has delivered anything yet.")
+            imgui.spacing()
+            return
         if not _begin_year_plot("##deliveries", PLOT_HEIGHT * 1.4, "cars", shown.delivery_years):
             return
         implot.setup_legend(implot.Location_.north_west.value, implot.LegendFlags_.outside.value)
@@ -488,11 +585,14 @@ class ReportsWindow:
             implot.pop_colormap()
         implot.end_plot()
 
-    def _draw_line(self, title: str, key: str, years: list[int], values: list[int]) -> None:
+    def _draw_line(
+        self, title: str, key: str, years: list[int], values: list[int], unit: str
+    ) -> None:
         imgui.text(title)
-        if not _begin_year_plot(f"##{key}", PLOT_HEIGHT, "", years):
+        if not _begin_year_plot(f"##{key}", PLOT_HEIGHT, "", years, values, whole=True):
             return
         xs = np.array(years, dtype=np.float64)
         ys = np.array(values, dtype=np.float64)
         implot.plot_stairs(title, xs, ys, implot.Spec(flags=implot.ItemFlags_.no_legend.value))
+        _hover_values([("", years, values)], lambda value: f"{value:,.0f} {unit}", monthly=False)
         implot.end_plot()
