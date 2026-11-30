@@ -46,6 +46,7 @@ from railroads.ui.ornate import (
 )
 from railroads.ui.theme import (
     BRASS,
+    DOT,
     GROWN,
     TEXT_DIM,
     Rgba,
@@ -75,8 +76,8 @@ EDGES = {Board.SUPPLY: SUPPLY_EDGE, Board.DEMAND: DEMAND_EDGE}
 TITLES = {Board.SUPPLY: "Production", Board.DEMAND: "Consumption"}
 WORDS = {Board.SUPPLY: "supply", Board.DEMAND: "demand"}
 HINTS = {
-    Board.SUPPLY: "More supply makes more of a tile's goods, and each unit earns less.",
-    Board.DEMAND: "More demand makes buyers take more of a tile's goods, and each unit earns more.",
+    Board.SUPPLY: "More of a tile's goods made, each unit earning less",
+    Board.DEMAND: "Buyers take more of a tile's goods, each unit earning more",
 }
 ICONS_SHOWN = 6
 # The kind of need a tile's goods meet, shown on its card for them where they are one.
@@ -244,15 +245,12 @@ def mark_tip(board: Board, tile: Tile, level: int) -> list[str]:
 def era_line(tiles: Tiles) -> str:
     """The era, its wagons and what the next one waits for."""
     wagons = ERAS[tiles.era - 1].wagons
-    line = f"Era {tiles.era}: wagons of generation {wagons}."
+    parts = [f"Era {tiles.era}", f"wagons of generation {wagons}"]
     if tiles.era < len(ERAS):
         coming = ERAS[tiles.era]
         low = min(tiles.supply.values())
-        line += (
-            f" The next era comes once every supply tile is at level {coming.level} "
-            f"(the lowest is at {low})."
-        )
-    return line
+        parts.append(f"next era with every supply tile at level {coming.level} (lowest {low})")
+    return DOT.join(parts)
 
 
 def can_confirm(tiles: Tiles, board: Board) -> bool:
@@ -484,8 +482,8 @@ class TilesWindow:
         notes = [era_line(tiles)]
         if self.choosing:
             notes.append(
-                f"The picks go up on 1 January {self.choosing}. No tile can be more than "
-                f"{MOST_APART} levels above the lowest on its board."
+                f"Picks go up on 1 January {self.choosing}{DOT}no tile more than "
+                f"{MOST_APART} levels above the lowest on its board"
             )
         for note in notes:
             line = imgui.get_cursor_screen_pos()

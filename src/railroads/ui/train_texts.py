@@ -114,8 +114,8 @@ def engine_summary(engine: Engine, per_cell: float | None = None) -> str:
         ),
         f"Pulls at most {most_pulled(engine)}",
         f"Up to speed in {engine.pickup:g} s",
-        f"Burns {fuel_use(engine, per_cell)}",
-        f"Range: {engine_range(engine)}",
+        f"Burns {fuel_use(engine, per_cell)} half loaded",
+        f"Range: {engine_range(engine)} between stops",
     ]
     lines.append(f"Pulls cars up to generation {engine.top_generation}")
     fares = fares_note(engine)

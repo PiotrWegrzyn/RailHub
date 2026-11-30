@@ -142,9 +142,9 @@ def test_the_reports_show_the_anger_and_when_it_cools() -> None:
 
     title, text = anger_lines(anger, 1851)
 
-    assert title == "Anger with the company: 3"
+    assert title == "Anger 3"
     assert "2.5 times" in text
-    assert "1 January 1855, to 1" in text
+    assert "falls to 1 on 1 January 1855" in text
 
 
 def test_the_reports_say_nobody_is_angry_before_any_building_is_moved() -> None:
@@ -152,7 +152,7 @@ def test_the_reports_say_nobody_is_angry_before_any_building_is_moved() -> None:
 
     title, text = anger_lines(anger, 1851)
 
-    assert title == "Anger with the company: 0"
+    assert title == "Anger 0"
     assert "1 times" not in text
     assert "cools" not in text
 

@@ -10,6 +10,7 @@ from functools import cache
 import numpy as np
 import numpy.typing as npt
 from imgui_bundle import hello_imgui, imgui
+from imgui_bundle import icons_fontawesome_4 as fa
 from PIL import Image, ImageDraw, ImageFilter
 
 from railroads.sim.amounts import EPSILON
@@ -41,6 +42,7 @@ from railroads.ui.ornate import hover_card
 from railroads.ui.pixel.layer import blown_up_texture
 from railroads.ui.search import BuildingSearch, pulse
 from railroads.ui.theme import (
+    DOT,
     MOODS,
     OVERLAY,
     TEXT,
@@ -71,12 +73,17 @@ LITTLE_SATISFIED_TINT = (1.0, 0.5, 0.1, 0.5)
 UNSATISFIED_TINT = (0.9, 0.12, 0.1, 0.5)
 # The edge drawn round a cell in which some kind of building gets nothing at all.
 STARVING_EDGE = (0.35, 0.02, 0.02, 0.95)
+# What the satisfaction lens's colours mean, as its legend shows them (theme.legend).
 MOODS_LEGEND = (
-    f"Share of what the buildings want: green 100%, yellow {HALF_SATISFIED:.0%}+, orange under"
-    f" {HALF_SATISFIED:.0%}, red nothing;"
-    " a dark edge where a building gets nothing."
+    (SATISFIED_TINT, "all", False),
+    (HALF_SATISFIED_TINT, f"{HALF_SATISFIED:.0%}+", False),
+    (LITTLE_SATISFIED_TINT, f"under {HALF_SATISFIED:.0%}", False),
+    (UNSATISFIED_TINT, "nothing", False),
+    (STARVING_EDGE, "a kind gets nothing", True),
 )
-TOWNS_LEGEND = "Towns: each colour is one town; passengers and mail only travel between towns."
+MOODS_TITLE = "Share of what buildings want"
+TOWNS_TITLE = "Towns: a colour each"
+TOWNS_NOTE = "Passengers and mail travel only between towns."
 # From this cell width the tint fills each cell's hexagon; further out it is a square.
 TINT_HEXES_FROM = 8
 # From this cell width, buildings found are outlined; further out each is a small square.
@@ -384,11 +391,6 @@ def draw_found_on_overview(
             draw_list.add_rect_filled((x - 1.5, y - 1.5), (x + 1.5, y + 1.5), mark)
 
 
-def with_legend(text: str, legend: str) -> str:
-    """The status strip's text with a lens's legend after it, as a sentence of its own."""
-    return f"{text} {legend}" if text.endswith((".", "!", "?")) else f"{text}. {legend}"
-
-
 def status_text(
     camera: IsoCamera,
     tile_map: TileMap,
@@ -397,30 +399,30 @@ def status_text(
     hovered: Cell | None,
     over_minimap: bool,
 ) -> str:
-    """What the status strip says: the zoom, and what is under the pointer."""
-    zoom = f"Zoom {camera.zoom_level + 1}/{len(ZOOM_CELL_WIDTHS)}"
-    if over_minimap:
-        return f"{zoom}. Click or drag on the map overview to look there, scroll to zoom it."
-    if hovered is None:
-        return f"{zoom}. Drag or hold the arrow keys to pan, scroll or -/+ to zoom."
+    """What the status strip says: the zoom, and what is under the pointer, in short parts."""
+    zoom = f"{fa.ICON_FA_SEARCH} {camera.zoom_level + 1}/{len(ZOOM_CELL_WIDTHS)}"
+    if over_minimap or hovered is None:
+        return zoom
     tile = tile_map.tile(hovered)
     row, col = hovered
-    hills = " hills" if tile.relief == Relief.HILLS else ""
-    hills += " with a minor river" if tile.stream else ""
-    built = _built_note(constructions, hovered)
+    land = biome_of(tile).name.title()
+    land += " hills" if tile.relief == Relief.HILLS else ""
+    land += ", minor river" if tile.stream else ""
+    parts = [zoom, land, *_built_notes(constructions, hovered)]
     level = int(satisfaction[row, col])
-    mood = f"; {Satisfaction(level).name.lower()}" if level >= 0 else ""
-    return f"{zoom}. {biome_of(tile).name.title()}{hills}{built}{mood}"
+    if level >= 0:
+        parts.append(Satisfaction(level).name.lower())
+    return DOT.join(parts)
 
 
-def _built_note(constructions: Constructions, cell: Cell) -> str:
+def _built_notes(constructions: Constructions, cell: Cell) -> list[str]:
     built = constructions.at(cell)
     if not built:
-        return ""
+        return []
     counts = Counter(_construction_name(construction, constructions) for construction in built)
     listed = ", ".join(times_over(name, n) for name, n in counts.items())
     left = constructions.space_left(cell)
-    return f"; {listed}, " + (f"room for {left} more" if left else "full")
+    return [listed, f"room for {left}" if left else "full"]
 
 
 def _construction_name(construction: Construction, constructions: Constructions) -> str:

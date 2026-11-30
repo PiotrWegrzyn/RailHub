@@ -3,7 +3,8 @@ windows share (toggle buttons, car chips, good swatches)."""
 
 import colorsys
 import json
-from collections.abc import Mapping
+import math
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from functools import cache
 
@@ -310,6 +311,63 @@ def colored(rgba: Rgba, text: str) -> None:
     imgui.text_colored(imgui.ImVec4(*rgba), text)
 
 
+# What the short parts of a line stand between, where a sentence would be too long.
+DOT = "  ·  "
+
+
+def more_tip(text: str) -> None:
+    """A faint (?) on the current line, saying `text` on hover: where a window keeps what it
+    explains in full, so its own lines stay short."""
+    imgui.same_line(0, 6)
+    imgui.text_disabled(fa.ICON_FA_QUESTION_CIRCLE)
+    tip(text)
+
+
+# How opaque a map colour is in a legend's swatch, whatever it is laid over the map with, and
+# the land a border's swatch is edged round, so a dark border shows on a dark window.
+SWATCH_ALPHA = 0.9
+SWATCH_GROUND = (0.45, 0.55, 0.32, 0.9)
+
+
+def draw_swatch(
+    draw_list: imgui.ImDrawList, centre: tuple[float, float], radius: float, rgba: Rgba, line: bool
+) -> None:
+    """A small hexagon, pointy end up as the map's cells stand, filled with a colour the map is
+    tinted with or, if `line`, only edged in it, as a border drawn on the map is."""
+    x, y = centre
+    corners = [
+        imgui.ImVec2(x + radius * math.cos(angle), y + radius * math.sin(angle))
+        for angle in (math.radians(60 * side - 90) for side in range(6))
+    ]
+    closed = imgui.ImDrawFlags_.closed.value
+    colour = rgba_u32((*rgba[:3], SWATCH_ALPHA))
+    if line:
+        draw_list.add_convex_poly_filled(corners, rgba_u32(SWATCH_GROUND))
+        draw_list.add_polyline(corners, colour, 2.5, closed)
+        return
+    draw_list.add_convex_poly_filled(corners, colour)
+    draw_list.add_polyline(corners, color_u32(BORDER), 1.0, closed)
+
+
+def legend(items: Sequence[tuple[Rgba, str, bool]], room: float = 0.0) -> None:
+    """What the map's colours mean, each a hexagon (draw_swatch) and a word, side by side on
+    the current line, running on to the next where wider than `room` (if given)."""
+    size = imgui.get_text_line_height()
+    left = imgui.get_cursor_pos_x()
+    for index, (rgba, label, line) in enumerate(items):
+        if index:
+            width = size + 4 + imgui.calc_text_size(label).x
+            imgui.same_line(0, 14)
+            if room and imgui.get_cursor_pos_x() + width > left + room:
+                imgui.new_line()
+        imgui.dummy((size, size))
+        low = imgui.get_item_rect_min()
+        centre = (low.x + size / 2, low.y + size / 2)
+        draw_swatch(imgui.get_window_draw_list(), centre, size * 0.45, rgba, line)
+        imgui.same_line(0, 4)
+        imgui.text_disabled(label)
+
+
 def rarity_rgba(tier: Tier) -> Rgba:
     """The colour of a rarity, the same everywhere in the game."""
     return (*(channel / 255 for channel in TIER_COLOURS[tier]), 1.0)
@@ -354,10 +412,10 @@ def main_button(label: str, size: tuple[float, float] = (0, 0)) -> bool:
     return clicked
 
 
-def danger_button(label: str) -> bool:
+def danger_button(label: str, size: tuple[float, float] = (0, 0)) -> bool:
     imgui.push_style_color(imgui.Col_.button, imgui.ImVec4(*DANGER))
     imgui.push_style_color(imgui.Col_.button_hovered, imgui.ImVec4(*DANGER_HOVER))
-    clicked = imgui.button(label)
+    clicked = imgui.button(label, size)
     imgui.pop_style_color(2)
     return clicked
 

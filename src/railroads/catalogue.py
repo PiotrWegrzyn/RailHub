@@ -34,15 +34,20 @@ from railroads.words import dollars, tonnes_text
 
 
 def fuel_use(engine: Engine, per_cell: float | None = None) -> str:
-    """How much fuel an engine burns a cell, and what that costs now if given."""
-    text = f"{engine.burn:.2g} {fuel_of(engine).value} a cell half loaded"
-    return text if per_cell is None else f"{text}, about {dollars(per_cell)} a cell now"
+    """How much fuel an engine burns a cell half loaded, and what that costs now if given."""
+    text = f"{engine.burn:.2g} {fuel_of(engine).value} a cell"
+    return text if per_cell is None else f"{text}, {fuel_cost(per_cell)}"
+
+
+def fuel_cost(per_cell: float) -> str:
+    """What an engine's fuel for a cell costs now."""
+    return f"about {dollars(per_cell)} a cell now"
 
 
 def engine_range(engine: Engine) -> str:
     """How far an engine runs on the fuel it takes on setting off."""
     if engine.tank:
-        return f"{engine.tank:.0f} cells between stops"
+        return f"{engine.tank:.0f} cells"
     return "As far as the wires go" if engine.electric else "As far as the guideway goes"
 
 
@@ -53,7 +58,7 @@ def cars_pulled(engine: Engine) -> str:
 
 def most_pulled(engine: Engine) -> str:
     """The most an engine pulls, and how much slower it runs pulling that."""
-    return f"{tonnes_text(engine.tonnes)} t, {SLOWDOWN[engine.kind]:.0%} slower at that"
+    return f"{tonnes_text(engine.tonnes)} t, {SLOWDOWN[engine.kind]:.0%} slower"
 
 
 def fares_note(engine: Engine) -> str | None:
@@ -61,7 +66,7 @@ def fares_note(engine: Engine) -> str | None:
     other engines."""
     if not engine.express:
         return None
-    return f"Passengers and mail only, passengers paying {engine.fare:g} times the fare"
+    return f"Passengers and mail only, {engine.fare:g} times the fare"
 
 
 def track_needed(engine: Engine) -> list[str]:
@@ -71,6 +76,18 @@ def track_needed(engine: Engine) -> list[str]:
         for track, needed in (("Electrified", engine.electric), ("Maglev", engine.maglev))
         if needed
     ]
+
+
+# What an engine's figures mean in full, for a tooltip on their labels.
+FIGURE_TIPS = {
+    "Pulls at most": "The heaviest train it pulls, and how much slower it runs pulling that",
+    "Up to speed in": "How long it takes to reach its top speed, whatever it pulls",
+    "Burns": "Fuel it burns for a cell half loaded: more fully loaded, less empty",
+    "Fuel costs": "What the fuel it burns for a cell half loaded costs at today's price",
+    "Range": "How far it runs between refuelling stops",
+    "Cars": "The newest generation of cars it pulls",
+    "On sale from": "The demand tile level that put it on sale",
+}
 
 
 def engine_figures(
@@ -90,10 +107,11 @@ def engine_figures(
         ("Pulls at most", most_pulled(engine)),
         ("Up to speed in", f"{engine.pickup:g} s"),
         ("Price", dollars(engine.price)),
-        ("Burns", fuel_use(engine, per_cell)),
+        ("Burns", fuel_use(engine)),
+        *([] if per_cell is None else [("Fuel costs", fuel_cost(per_cell))]),
         ("Range", engine_range(engine)),
     ]
-    figures.append(("Cars", f"Up to generation {engine.top_generation}"))
+    figures.append(("Cars", f"Generation {engine.top_generation} at most"))
     fares = fares_note(engine)
     if fares is not None:
         figures.append(("Fares", fares))

@@ -55,9 +55,12 @@ from railroads.ui.spotlight import spot
 from railroads.ui.stations_window import StationsWindow
 from railroads.ui.theme import (
     BRASS,
+    DOT,
     OVERLAY_FLAGS,
     Rgba,
     colored,
+    legend,
+    more_tip,
     rgba_u32,
     tip,
     toggle_button,
@@ -110,38 +113,24 @@ PRICED_TOOLS = STATION_TOOLS | {Tool.BULLDOZE, Tool.ADD_FACILITY}
 HILLS_PRICE = TRACK_PRICE * RELIEF_RULES[Relief.HILLS].price_factor
 BRIDGE_PRICE = TRACK_PRICE * BRIDGES[Bridge.WOOD].price_factor
 TUNNEL_PRICE = TRACK_PRICE * TUNNEL_RULES.price_factor
+# What a click with each tool does, in one short line under its buttons.
 HINTS = {
-    Tool.STATION: (
-        f"A station costs {dollars(STATION_PRICE)}, and clearing its cell what moving the buildings "
-        "there aside costs. Click a cell to build one. Orange: where it hands "
-        "goods out; pink: other stations; grey: shared; blue line: where it gathers goods. "
-        "Right click cancels."
-    ),
-    Tool.TRACK: (
-        "Click where the track starts, then where it goes; starting or ending on track joins it. "
-        "Laying it along your track widens or electrifies that. Right click cancels."
-    ),
-    Tool.BULLDOZE: ("Click a cell to clear it. One-off buildings stay. Right click cancels."),
-    Tool.ADD_PLATFORM: (
-        f"Click a free cell up to {PLATFORM_REACH} cells from the station for its new platform; "
-        "Q or the mouse wheel turns its track. Clearing the cell costs what moving the buildings "
-        "there aside does. Right click cancels."
-    ),
-    Tool.ADD_FACILITY: (
-        f"Click a cell up to {FACILITY_REACH} cells from the station or a platform for its "
-        "engine shed: it fills the cell, "
-        "taking the place of any track there with its own, which Q or the mouse wheel turns and "
-        "track is laid to as to a station; trains waiting for a load wait in it. "
-        "Clearing it costs what moving the buildings in the way aside does. Right click cancels."
-    ),
-    Tool.MOVE_STATION: (
-        f"Click where the station goes: {dollars(STATION_PRICE)} and clearing the cell. Its trains, "
-        "name and goods go with it; its level and storage start again. Right click cancels."
-    ),
+    Tool.STATION: "Click a cell to build a station.",
+    Tool.TRACK: "Click where the track starts, then where it goes.",
+    Tool.BULLDOZE: "Click a cell to clear it.",
+    Tool.ADD_PLATFORM: f"Click a free cell up to {PLATFORM_REACH} cells from the station.",
+    Tool.ADD_FACILITY: f"Click a cell up to {FACILITY_REACH} cells from the station.",
+    Tool.MOVE_STATION: "Click where the station goes.",
 }
-# What each tool's prices are, in a tooltip beside its hint.
-PRICES = {
+CANCEL = "Right click cancels."
+TURN = "Q or the mouse wheel turns its track."
+CLEARING = "Clearing a cell costs what moving the buildings there aside does."
+# The rest of what each tool does and what it costs, in a (?) beside its hint.
+DETAILS = {
+    Tool.STATION: f"A station costs {dollars(STATION_PRICE)}. {CLEARING} {TURN} {CANCEL}",
     Tool.TRACK: (
+        "Starting or ending on track joins it; laying it along your track widens or electrifies "
+        f"that. {CANCEL}\n\n"
         f"{dollars(TRACK_PRICE)} a cell on the flat, {dollars(HILLS_PRICE)} in hills, "
         f"{times(STREAM_FACTOR)} that across a minor river, {dollars(BRIDGE_PRICE)} a wooden "
         f"bridge and more for newer ones, {dollars(TUNNEL_PRICE)} a tunnel; double track "
@@ -154,6 +143,7 @@ PRICES = {
         "company, your own buildings excepted."
     ),
     Tool.BULLDOZE: (
+        f"One-off buildings stay. {CANCEL}\n\n"
         f"Homes from {dollars(DEMOLITION_PER_POINT[Points.POPULATION])}, fields "
         f"{dollars(DEMOLITION_PER_POINT[Points.FOOD])}, factories and mines from "
         f"{dollars(DEMOLITION_PER_POINT[Points.INDUSTRY])}, a skyscraper "
@@ -161,7 +151,24 @@ PRICES = {
         "again for each point of anger people feel at your company, and raising it; track "
         f"{share_of(TRACK_REMOVAL_SHARE)} of its price, a station {dollars(STATION_REMOVAL)}."
     ),
+    Tool.ADD_PLATFORM: f"{TURN} {CLEARING} {CANCEL}",
+    Tool.ADD_FACILITY: (
+        "An engine shed fills its cell, taking the place of any track there with its own, which "
+        "track is laid to as to a station; trains waiting for a load wait in it. "
+        f"{TURN} {CLEARING} {CANCEL}"
+    ),
+    Tool.MOVE_STATION: (
+        f"{dollars(STATION_PRICE)} and clearing the cell. Its trains, name and goods go with "
+        f"it; its level and storage start again. {TURN} {CLEARING} {CANCEL}"
+    ),
 }
+# What the colours a station's reach is shaded in mean, under the hint of the tools placing one.
+REACH_LEGEND = (
+    (COLLECTION_RING, "takes", True),
+    (FOCUS_FILL, "gives", False),
+    (OTHER_FILL, "station", False),
+    (SHARED_FILL, "shared", False),
+)
 TOOL_BUTTONS = (
     (Tool.STATION, f"{fa.ICON_FA_BUILDING}  Station", "Build a station (1)"),
     (Tool.TRACK, f"{fa.ICON_FA_ROAD}  Track", "Lay track (2)"),
@@ -405,12 +412,12 @@ class BuildMenu:
             colored(BRASS, self.message)
         if self.tool in HINTS:
             imgui.text_disabled(HINTS[self.tool])
-        if self.tool in PRICES:
-            imgui.text_disabled(f"{fa.ICON_FA_QUESTION_CIRCLE}  Prices")
-            tip(PRICES[self.tool])
+            more_tip(DETAILS[self.tool])
+        if self.tool in (Tool.STATION, Tool.MOVE_STATION):
+            legend(REACH_LEGEND)
         if self.tool == Tool.TRACK and self.preview is not None and self.preview_price is not None:
             moving = moving_note(self.preview_moved, self.preview_angering)
-            colored(BRASS, f"This track: {dollars(self.preview_price)}{moving}")
+            colored(BRASS, f"This track {dollars(self.preview_price)}{moving}")
         if self.hover_note and self.tool in PRICED_TOOLS:
             colored(BRASS, self.hover_note)
         imgui.pop_text_wrap_pos()
@@ -463,21 +470,21 @@ class BuildMenu:
 def moving_note(moved: int, angering: int) -> str:
     """What to add to a price about the buildings it moves aside, each not the player's own
     raising people's anger with the company."""
-    return _anger_note(moved, angering, "moving", "aside")
+    return _anger_note(moved, angering, "moved aside")
 
 
 def taking_down_note(taken: int, angering: int) -> str:
     """What to add to the bulldozer's price about the buildings it takes down, each not the
     player's own raising people's anger with the company."""
-    return _anger_note(taken, angering, "taking", "down")
+    return _anger_note(taken, angering, "taken down")
 
 
-def _anger_note(buildings: int, angering: int, doing: str, where: str) -> str:
+def _anger_note(buildings: int, angering: int, done: str) -> str:
     if not buildings:
         return ""
     many = "building" if buildings == 1 else "buildings"
-    anger = f" (anger +{angering * ANGER_PER_BUILDING})" if angering else ""
-    return f", {doing} {buildings} {many} {where}{anger}"
+    anger = f"{DOT}anger +{angering * ANGER_PER_BUILDING}" if angering else ""
+    return f"{DOT}{buildings} {many} {done}{anger}"
 
 
 def _vertical_rule() -> None:

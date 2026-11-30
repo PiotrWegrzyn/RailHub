@@ -12,6 +12,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
 import numpy as np
+from imgui_bundle import icons_fontawesome_4 as fa
 from imgui_bundle import imgui, implot
 
 from railroads.sim import clock
@@ -24,7 +25,19 @@ from railroads.sim.goods import Good
 from railroads.sim.stats import History
 from railroads.sim.tiles import TILE_GOODS, Tile, Tiles
 from railroads.ui.ornate import begin_ornate, end_ornate
-from railroads.ui.theme import GOOD_COLORS, GROWN, window_top
+from railroads.ui.theme import (
+    BRASS,
+    DOT,
+    GONE,
+    GOOD_COLORS,
+    GROWN,
+    TEXT,
+    TEXT_DIM,
+    Rgba,
+    colored,
+    tip,
+    window_top,
+)
 from railroads.words import dollars
 
 WINDOW_SIZE = (720.0, 640.0)
@@ -33,6 +46,8 @@ BAR_WIDTH = 0.8
 GOODS_COLORMAP = "Goods"
 GOODS = list(Good)
 MILLION = 1_000_000.0
+# How far amounts right-aligned in a table stand from their cell's right edge.
+CELL_MARGIN = 6.0
 # The most years a plot names along its axis.
 MOST_YEAR_TICKS = 10
 
@@ -295,20 +310,27 @@ def _draw_fuel(market: FuelMarket) -> None:
     for fuel in opened:
         imgui.separator_text(fuel.value.capitalize())
         last = market.history[fuel][-1]
+        bought = [
+            (
+                "Your trains this month",
+                f"{market.bought(fuel):,.0f} for {dollars(market.spent[fuel])}",
+            ),
+            (
+                "Of it at the market price"
+                if fuel == Fuel.ELECTRICITY
+                else "Of it from your stations",
+                f"{market.from_stations[fuel]:,.0f}",
+            ),
+            ("Your trains last month", f"{market.last_bought[fuel]:,.0f}"),
+        ]
         if imgui.begin_table(f"fuel {fuel.name}", 2):
-            for label, value in fuel_breakdown(fuel, last):
+            for label, value in [*fuel_breakdown(fuel, last), *bought]:
                 imgui.table_next_row()
                 imgui.table_next_column()
                 imgui.text_disabled(label)
                 imgui.table_next_column()
                 imgui.text(value)
             imgui.end_table()
-        imgui.text(
-            f"Your trains this month: {market.bought(fuel):,.0f} "
-            f"({market.from_stations[fuel]:,.0f} at the market price"
-            f"{'' if fuel == Fuel.ELECTRICITY else ' from stations'}), "
-            f"{dollars(market.spent[fuel])}; last month {market.last_bought[fuel]:,.0f}"
-        )
 
 
 def tile_price_line(tiles: Tiles, tile: Tile) -> tuple[list[float], list[float]]:
@@ -383,10 +405,10 @@ def _draw_worth(goal: Goal) -> None:
     """The company's worth each month against its target, in millions, or in thousands while it
     is worth less than a million; the chart fits the worth, the target showing once it is
     near."""
-    imgui.text(
-        f"Company worth, against the {goal.difficulty.value.lower()} target of "
-        f"{dollars(goal.target)} for 1 January {END_YEAR}"
-    )
+    imgui.text("Company worth")
+    imgui.same_line()
+    imgui.text_disabled(f"target {dollars(goal.target)} on 1 January {END_YEAR}")
+    tip(f"The {goal.difficulty.value.lower()} target: the green line")
     if not goal.values:
         imgui.text_disabled("Shown from the start of the next month")
         return
@@ -411,6 +433,14 @@ def _draw_worth(goal: Goal) -> None:
     implot.end_plot()
 
 
+def _right_aligned(text: str, colour: Rgba) -> None:
+    """Text in a colour against the right edge of its table cell, so amounts line up, clear of
+    the table's edge by CELL_MARGIN."""
+    room = imgui.get_content_region_avail().x - CELL_MARGIN
+    imgui.set_cursor_pos_x(imgui.get_cursor_pos_x() + room - imgui.calc_text_size(text).x)
+    colored(colour, text)
+
+
 def dollars_and_cents(amount: float) -> str:
     return f"${amount:,.2f}"
 
@@ -426,22 +456,23 @@ def worth_unit(values: list[float]) -> tuple[float, str]:
 def anger_lines(anger: Anger, year: int) -> list[str]:
     """What the reports say about people's anger with the company (railroads.sim.anger)."""
     if not anger.value:
-        return [
-            "Anger with the company: 0",
-            "Nobody is angry with the company yet: moving a building aside costs its plain price.",
-        ]
+        return ["Anger 0", "moving a building aside costs its plain price"]
     later = cooling_year(year + 1)
     text = (
-        f"Moving a building aside costs {anger.surcharge:g} times its price. Anger cools on "
-        f"1 January {later}, to {cooled(anger.value)}."
+        f"moving a building aside costs {anger.surcharge:g} times its price{DOT}falls to "
+        f"{cooled(anger.value)} on 1 January {later}"
     )
-    return [f"Anger with the company: {anger.value}", text]
+    return [f"Anger {anger.value}", text]
 
 
 def _draw_anger(anger: Anger, year: int) -> None:
     title, text = anger_lines(anger, year)
-    imgui.text(title)
-    imgui.text_wrapped(text)
+    imgui.text(f"{fa.ICON_FA_FROWN}  {title}")
+    tip("People's anger with your company, raised by every building of theirs it moves aside")
+    imgui.same_line()
+    imgui.push_text_wrap_pos(0.0)
+    imgui.text_disabled(text)
+    imgui.pop_text_wrap_pos()
     imgui.spacing()
 
 
@@ -466,23 +497,29 @@ class ReportsWindow:
         rows = books_rows([books for _, _, books in shown])
         if rows and imgui.begin_table("books", len(shown) + 1, imgui.TableFlags_.row_bg.value):
             imgui.table_setup_column("")
+            for _ in shown:
+                imgui.table_setup_column("")
+            imgui.table_next_row(imgui.TableRowFlags_.headers.value)
+            imgui.table_next_column()
             for index, (start, part, _) in enumerate(shown):
                 name = period_name(start, part, self.period)
-                imgui.table_setup_column(f"{name} so far" if index == len(shown) - 1 else name)
-            imgui.table_headers_row()
+                imgui.table_next_column()
+                _right_aligned(f"{name} so far" if index == len(shown) - 1 else name, TEXT_DIM)
             for what, amounts in rows:
                 imgui.table_next_row()
                 imgui.table_next_column()
                 imgui.text(what.capitalize())
                 for amount in amounts:
                     imgui.table_next_column()
-                    imgui.text(dollars(amount) if amount else "")
+                    if amount:
+                        _right_aligned(dollars(amount), GROWN if amount > 0 else TEXT)
             imgui.table_next_row()
             imgui.table_next_column()
-            imgui.text("Profit")
+            colored(BRASS, "Profit")
             for _, _, books in shown:
                 imgui.table_next_column()
-                imgui.text(dollars(sum(books.values())))
+                profit = sum(books.values())
+                _right_aligned(dollars(profit), BRASS if profit >= 0 else GONE)
             imgui.end_table()
         else:
             imgui.text_disabled("Nothing yet")
