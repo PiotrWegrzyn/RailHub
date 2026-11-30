@@ -28,6 +28,20 @@ class FrameBuffer:
     size: tuple[int, int]
 
 
+# Part of what a shader draws into, as glViewport takes it: x and y of its first pixel, width and
+# height.
+type Region = tuple[int, int, int, int]
+
+
+def cut_to(region: Region | None) -> None:
+    """Lets the draws that follow reach only `region` of what they draw into, or all of it."""
+    if region is None:
+        GL.glDisable(GL.GL_SCISSOR_TEST)
+    else:
+        GL.glEnable(GL.GL_SCISSOR_TEST)
+        GL.glScissor(*region)
+
+
 # Textures of chunks let go of since GL was last reached, deleted then: they can be let go of by
 # whichever thread drops the last hold on them, and GL is reached from the frames only.
 _UNWANTED: list[int] = []
@@ -176,3 +190,5 @@ def restore_gl_state(saved: tuple) -> None:
         GL.glEnable(GL.GL_BLEND)
     if scissor:
         GL.glEnable(GL.GL_SCISSOR_TEST)
+    else:
+        GL.glDisable(GL.GL_SCISSOR_TEST)
