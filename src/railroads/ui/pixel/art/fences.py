@@ -14,7 +14,7 @@ style cover all six: FENCE_SIDES, the edges a fence of each faces
 import math
 import random
 from collections.abc import Callable
-from functools import partial
+from functools import cache, partial
 
 from railroads.sim.grids import HEX_RADIUS
 from railroads.sim.ports import TIER_COLOURS, Tier
@@ -73,6 +73,7 @@ def fence_name(style: str, side: int, tier: Tier | None = None) -> str:
     return name if tier is None else f"{name}_{tier.value}"
 
 
+@cache
 def edge_ends(side: int) -> tuple[tuple[float, float], tuple[float, float], tuple[float, float]]:
     """Where a fence along `side` of a cell starts, ends and has its middle, on the plane in cells
     from the cell's centre."""
