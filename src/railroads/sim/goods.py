@@ -703,7 +703,7 @@ RECIPES: Mapping[BuildingKind, Recipe] = MappingProxyType(
             BuildingKind.TILE_WORKS: Recipe(
                 Good.STOVE_TILES, 20, {Need.CLAY: 0.5, Need.SAND: 0.25}
             ),
-            BuildingKind.FOUNDRY: Recipe(Good.CASTINGS, 25, {Need.IRON: 0.38, Need.SAND: 0.19}),
+            BuildingKind.FOUNDRY: Recipe(Good.CASTINGS, 5, {Need.IRON: 0.38, Need.SAND: 0.19}),
             BuildingKind.DAIRY: Recipe(Good.DAIRY, 70, {Need.MILK: 0.66}),
             BuildingKind.SAUSAGE_MAKER: Recipe(
                 Good.SAUSAGES, 150, {Need.MEAT: 0.4, Need.SALT: 0.2}

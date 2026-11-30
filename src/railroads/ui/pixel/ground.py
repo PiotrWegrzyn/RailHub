@@ -97,7 +97,6 @@ from railroads.ui.pixel.ground_palette import (
     FLAT_SHADOW,
     FLAT_WHEAT,
     FLOOR_FROM,
-    FLOWERS,
     FOOT_GAIN,
     FOOT_REACH,
     FOOT_SHADE,
@@ -1900,9 +1899,10 @@ def _meadow(
     grass: str = "meadow",
 ) -> FloatArray:
     """Grass at these points, by GRASSES: for a meadow pasture, rough grass and dry patches
-    blended softly, lit with the slopes, with a fine grain, blades in the rough grass and a few
-    wild flowers; savanna the same in its own kinds."""
-    short, tall, bare, rarity = GRASSES[grass]
+    blended softly, lit with the slopes, with a fine grain and blades in the rough grass; savanna
+    the same in its own kinds. Its flowers are finer than an art pixel, in the ground's texture
+    (railroads.ui.pixel.ground_texture)."""
+    short, tall, bare = GRASSES[grass]
     x, y = np.asarray(x, dtype=np.float32), np.asarray(y, dtype=np.float32)
     kind = noise(x, y, 0.55, 81) + 0.25 * (noise(x, y, 0.15, 85) - 0.5)
     t = 0.5 + 0.36 * (noise(x, y, 2.4, 41) - 0.5) + 0.14 * (noise(x, y, 0.4, 42) - 0.5) + light / 3
@@ -1921,11 +1921,6 @@ def _meadow(
     blade, tip = tall_grass & ~odd, tall_grass & odd
     rgb *= (1 - 0.14 * rough * blade + 0.1 * rough * tip)[:, None]
     rgb += ((table_hash(ix, iy, 84) - 0.5) * 8 + (noise(x, y, 0.03, 86) - 0.5) * 10)[:, None]
-    bloom = table_hash(ix, iy, 92) > rarity
-    if bloom.any():
-        bloom[bloom] = noise(x[bloom], y[bloom], 0.5, 91) > 0.6
-        flower = (table_hash(ix[bloom], iy[bloom], 93) * len(FLOWERS)).astype(np.int64)
-        rgb[bloom] = FLOWERS[flower]
     return rgb
 
 
