@@ -39,7 +39,6 @@ from railroads.sim.ports import (
 )
 from railroads.sim.rarity import WORTH_OVER_INPUTS
 from railroads.sim.tilemap import START_SHARE
-from railroads.sim.trade import SCARCE_WORTH
 from railroads.sim.trains import GENERATIONS, SLOWDOWN
 from railroads.ui.ornate import begin_ornate, end_ornate
 from railroads.ui.port_window import tier_dot
@@ -188,10 +187,10 @@ ENGINES_NOTE = (
 )
 GOODS_NOTE = (
     f"A good's freight is what carrying a unit of it earns: {FREIGHT_SHARE:.0%} of its market"
-    f" price, up to {SCARCE_WORTH:g} times that to a building that went short over the last"
-    " quarter, paid for everything your stations hand out, what trains brought and what they"
-    " gathered. Passengers and mail pay their freight times the share of demand left where they"
-    " get off. What your own buildings put into your stations is sold to them at the market price."
+    " price, paid for everything your stations hand out, what trains brought and what they"
+    " gathered; buildings take only what they are short of. Passengers and mail pay their freight"
+    " up to as many as the buildings around a stop send a month. What your own buildings put"
+    " into your stations is sold to them at the market price."
 )
 
 

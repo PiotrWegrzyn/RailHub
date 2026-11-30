@@ -2,8 +2,8 @@ import numpy as np
 import pytest
 
 from builders import flat_map, joined_stations
+from railroads.sim.clock import QUARTER
 from railroads.sim.constructions import Building, BuildingKind, Constructions, Track
-from railroads.sim.demand import DEMAND_PER_NEED
 from railroads.sim.economy import Economy
 from railroads.sim.finance import (
     CAR_TRIP_PRICE,
@@ -26,7 +26,7 @@ from railroads.sim.station_goods import (
     WAITING_STEP,
     StationGoods,
 )
-from railroads.sim.trade import SCARCE_WORTH, StationOrder
+from railroads.sim.trade import StationOrder
 from railroads.sim.trains import (
     BULK_CAR,
     CAR_CAPACITY,
@@ -368,8 +368,8 @@ def test_station_demand_is_twice_the_needs_of_buildings_in_its_inner_ring() -> N
     needs = needs_of(BuildingKind.HOUSE, growth.year)
     travellers = growth.station_trade.travellers_in(growth.station_trade.inner_ring((6, 20)))
     assert demand.capacity == pytest.approx(
-        {need: DEMAND_PER_NEED * inner_ring * amount for need, amount in needs.items()}
-        | {Need(good.value): DEMAND_PER_NEED * amount for good, amount in travellers.items()}
+        {need: inner_ring * amount for need, amount in needs.items()}
+        | {Need(good.value): amount for good, amount in travellers.items()}
     )
     assert demand.record(Need.FOOD).left == pytest.approx(demand.capacity[Need.FOOD])
 
@@ -390,7 +390,7 @@ def test_stations_send_passengers_by_the_points_around_them_and_half_as_much_mai
     demand = railway.station_demand((6, 20))
     assert goods.stockpile[Good.PASSENGERS] == pytest.approx(2 * 0.6 + 6 + 3)
     assert goods.stockpile[Good.MAIL] == 5
-    assert demand.capacity[Need.PASSENGERS] == pytest.approx(2 * 10.2)
+    assert demand.capacity[Need.PASSENGERS] == pytest.approx(10.2)
 
 
 def test_waiting_passengers_have_their_own_room_and_leave_freight_its_stockpile() -> None:
@@ -572,7 +572,7 @@ def test_goods_the_area_has_no_use_for_can_be_carried_on_by_another_train() -> N
     _, railway = joined_stations()
     goods = railway.station_goods((6, 3))
     goods.bring(Good.WHEAT, {(6, 20): BULK_CAR + 25.0})
-    railway.station_demand((6, 3)).capacity = {Need.FOOD: 40.0}
+    railway.station_demand((6, 3)).capacity = {Need.FOOD: 20.0}
     train = railway.buy()
     assert train is not None
     train.stops = [Stop((6, 3), [Good.WHEAT], wait_for_load=False), Stop((6, 20))]
@@ -588,7 +588,7 @@ def test_goods_the_area_wants_stay_for_it() -> None:
     _, railway = joined_stations()
     goods = railway.station_goods((6, 3))
     goods.bring(Good.WHEAT, {(6, 20): 4.0})
-    railway.station_demand((6, 3)).capacity = {Need.FOOD: 8.0}
+    railway.station_demand((6, 3)).capacity = {Need.FOOD: 4.0}
     train = railway.buy()
     assert train is not None
     train.stops = [Stop((6, 3), [Good.WHEAT], wait_for_load=False), Stop((6, 20))]
@@ -642,7 +642,7 @@ def test_gold_reaches_a_jeweller_through_a_hub_and_pays_the_moment_he_takes_it()
     assert (
         4 * freight_of(Good.GOLD)
         < railway.finances.month["cargo"]
-        <= SMALL_CAR * freight_of(Good.GOLD) * SCARCE_WORTH
+        <= SMALL_CAR * freight_of(Good.GOLD)
     )
 
 
@@ -717,6 +717,20 @@ def stations_with_houses(station: Cell, houses: int) -> tuple[Growth, Railway]:
     for _ in range(houses):
         growth.build(Building((station[0], station[1] + 1), BuildingKind.HOUSE))
     return growth, railway
+
+
+def test_a_unit_handed_out_earns_its_freight_however_short_the_building_was() -> None:
+    growth, railway = stations_with_houses((6, 20), 2)
+    growth.economy.months = [np.zeros(growth.economy.cells) for _ in range(QUARTER)]
+    railway.station_goods((6, 20)).bring(Good.WHEAT, {(6, 3): 60.0})
+
+    railway.hand_out_now((6, 20), Good.WHEAT)
+
+    taken = 60.0 - railway.station_goods((6, 20)).brought[Good.WHEAT]
+    assert taken > 0
+    assert railway.finances.month["cargo"] == pytest.approx(
+        taken * freight_of(Good.WHEAT) * railway.price_factor(Good.WHEAT)
+    )
 
 
 def test_a_trains_cargo_is_worth_what_the_buildings_at_its_destination_would_pay_for_it() -> None:
@@ -819,7 +833,7 @@ def test_coal_mined_near_a_station_heats_its_own_houses_before_waiting_for_train
     assert railway.station_goods((6, 20)).stockpile[Good.COAL] == pytest.approx(8.0)
 
 
-@pytest.mark.parametrize(("farm", "demand"), [(False, 24.0), (True, 2 * (12 - 10 * 13 / 21))])
+@pytest.mark.parametrize(("farm", "demand"), [(False, 12.0), (True, 12 - 10 * 13 / 21)])
 def test_a_station_wants_only_what_its_houses_were_left_short_of_by_the_farms_around(
     farm: bool, demand: float
 ) -> None:

@@ -43,7 +43,6 @@ from railroads.sim.trade import (
     StationOrder,
     Trade,
     input_stock,
-    worth_to,
 )
 from railroads.sim.yearly import makes_of, needs_of
 
@@ -134,6 +133,10 @@ class StationTrade:
             for good, amount in gathered.items():
                 goods.stockpile[good] = goods.stockpile.get(good, 0.0) + amount
         railway.fuel_month(trade, powered_points(self._growth))
+        for station, handed_for in trade.handed_for.items():
+            demand = railway.station_demand(station)
+            for (need, _), amount in handed_for.items():
+                demand.use(need, amount)
         yield
         capacity = {}
         stations = railway.stations()
@@ -153,9 +156,8 @@ class StationTrade:
             for good, amount in owned.items():
                 railway.sell_own(good, amount)
         for station, handed_for in trade.handed_for.items():
-            worths = trade.handed_worth.get(station, {})
-            for (need, good), amount in handed_for.items():
-                railway.pay_for(station, need, good, amount, worths.get((need, good), amount))
+            for (_, good), amount in handed_for.items():
+                railway.earn_freight(station, good, amount)
 
     def _short_after_local(
         self, station: Cell, needs: dict[Need, float], trade: Trade | None
@@ -198,10 +200,7 @@ class StationTrade:
             if not wants:
                 continue
             got, demand = self._share_out(cells, bounds, need, have, wants)
-            total = float(got.sum())
-            weighed = float((got * worth_to(economy.last_quarter()[cells])).sum())
-            rate = weighed / total if total > 0 else 1.0
-            if self._give(station, goods, need, good, total, rate) <= 0:
+            if self._give(station, goods, need, good, float(got.sum())) <= 0:
                 continue
             met = ratio(got, demand)
             for kind, want in wants.items():
@@ -217,23 +216,21 @@ class StationTrade:
                         taken[cell] = taken.get(cell, 0.0) + float(took[at])
 
     def would_take(self, station: Cell, cargo: list[tuple[Good, float]]) -> list[float]:
-        """What each load of cargo would be worth to the buildings around a station if a train
-        unloaded it there now, one load after another, changing nothing: the units they would
-        take at once, as hand_out_now hands them out, each weighed by what it is worth to the
-        building taking it (worth_to), what pay_for pays freight on. Passengers and mail and what
-        doesn't fit in the station are worth nothing here."""
+        """How much of each load of cargo the buildings around a station would take at once if a
+        train unloaded it there now, one load after another, changing nothing, as hand_out_now
+        hands it out: what pay_for pays freight on. Passengers and mail and what doesn't fit in
+        the station are taken by none here."""
         railway = self._growth.railway
         if railway is None:
             return [0.0 for _ in cargo]
         goods = railway.station_goods(station)
         cells, bounds = self._in_reach(station)
-        worth = worth_to(self._growth.economy.last_quarter()[cells])
         assigned: dict[Need, FloatArray] = {}
         room: dict[Good, float] = {}
-        weighed = []
+        taken = []
         for good, amount in cargo:
             if good in TRAVELLERS:
-                weighed.append(0.0)
+                taken.append(0.0)
                 continue
             have = min(amount, room.setdefault(good, goods.room(good)))
             room[good] -= have
@@ -252,9 +249,9 @@ class StationTrade:
                 )
                 assigned[need] = before + got
                 have -= float(got.sum())
-                units += float((got * worth).sum())
-            weighed.append(units)
-        return weighed
+                units += float(got.sum())
+            taken.append(units)
+        return taken
 
     def _in_reach(self, station: Cell) -> tuple[npt.NDArray[np.intp], tuple[int, ...]]:
         """The cells a station hands goods out to, nearest first, and where each distance
@@ -378,23 +375,22 @@ class StationTrade:
         return np.where(found, short[np.minimum(positions, trade.cells.size - 1)], np.inf)
 
     def _give(
-        self,
-        station: Cell,
-        goods: StationGoods,
-        need: Need,
-        good: Good,
-        want: float,
-        rate: float = 1.0,
+        self, station: Cell, goods: StationGoods, need: Need, good: Good, want: float
     ) -> float:
-        """Gives up to `want` of a good trains brought to a station, and pays its freight, each
-        unit worth `rate` to the buildings that took it; returns how much went."""
+        """Gives up to `want` of a good trains brought to a station, and pays its freight;
+        returns how much went."""
         railway = self._growth.railway
         assert railway is not None
         given = min(want, goods.brought.get(good, 0.0))
         if given > 0:
             goods.release(good, given)
-            railway.pay_for(station, need, good, given, given * rate)
+            railway.pay_for(station, need, good, given)
         return max(given, 0.0)
+
+    @property
+    def last_trade(self) -> Trade | None:
+        """The last month's trade, None before the first."""
+        return self._growth.last_trade
 
     @property
     def has_traded(self) -> bool:
@@ -551,6 +547,26 @@ class StationTrade:
                 gathers[good] = gathers.get(good, 0.0) + amount
                 short[Need(good.value)] = short.get(Need(good.value), 0.0) + amount
         return StationPreview(reached, _most_first(gathers), _most_first(short))
+
+    def made_around(self, station: Cell) -> dict[Good, tuple[float, float]]:
+        """What the buildings a station gathers from made of each good last month, and the most
+        they could make of it in a month; nothing before the first month's trade."""
+        railway, trade = self._growth.railway, self._growth.last_trade
+        if railway is None or trade is None or not trade.cells.size:
+            return {}
+        cells = self._within(station, railway.reach(station)[1]).cells
+        positions = np.searchsorted(trade.cells, cells)
+        last = trade.cells.size - 1
+        at = positions[(positions <= last) & (trade.cells[np.minimum(positions, last)] == cells)]
+        made: dict[Good, tuple[float, float]] = {}
+        for (kind, good), (given, most) in trade.goods_gave.items():
+            left = trade.goods_left.get((kind, good))
+            offered = float(given[at].sum()) + (0.0 if left is None else float(left[at].sum()))
+            top = float(most[at].sum())
+            if offered > 0 or top > 0:
+                before, before_top = made.get(good, (0.0, 0.0))
+                made[good] = (before + offered, before_top + top)
+        return made
 
     def travellers_in(self, cells: npt.NDArray[np.intp]) -> dict[Good, float]:
         """The passengers and mail the buildings in these cells send, and want, in a month."""

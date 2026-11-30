@@ -370,9 +370,6 @@ class MonthOfTrade:
         self.handed_for: dict[Cell, dict[tuple[Need, Good], float]] = {
             station: {} for station in stations
         }
-        self.handed_worth: dict[Cell, dict[tuple[Need, Good], float]] = {
-            station: {} for station in stations
-        }
         self.gathered: dict[Cell, dict[Good, float]] = {station: {} for station in stations}
         self.owned_brought: dict[Cell, dict[Good, float]] = {station: {} for station in stations}
         self.owned_sent: dict[tuple[BuildingKind, Good], FloatArray] = {}
@@ -570,17 +567,12 @@ class MonthOfTrade:
         sellers, buyers, bounds = self._station_pairs()
         left = brought.copy()
         short = demand - received
-        went, sent = distribute(sellers, buyers, bounds, left, short)
+        distribute(sellers, buyers, bounds, left, short)
         received[:] = demand - short
-        worth = np.bincount(
-            sellers[went], sent * self.worth_to[buyers[went]], minlength=brought.size
-        )
         gave = brought - left
         self.brought[row] = left
         for at in np.flatnonzero(gave > 0).tolist():
             station, given = self.station_cells[at], float(gave[at])
-            worths = self.handed_worth[station]
-            worths[(need, good)] = worths.get((need, good), 0.0) + float(worth[at])
             self.handed[station][good] = self.handed[station].get(good, 0.0) + given
             handed_for = self.handed_for[station]
             handed_for[(need, good)] = handed_for.get((need, good), 0.0) + given
@@ -1027,7 +1019,6 @@ class MonthOfTrade:
                 for good, above in self.worth_above.items()
             },
             self.owned_brought,
-            self.handed_worth,
             self.owned_sent,
             goods_left,
         )

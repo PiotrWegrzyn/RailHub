@@ -444,12 +444,12 @@ def need_exists(need: Need, year: int) -> bool:
     return NEED_YEARS.get(need, 0) <= year and era_come(need_era(need), year)
 
 
-# What carrying a unit of each good to a building that takes it earns, at full satisfaction
-# (freight_of); goods left out earn CARGO_PRICE. Their market price is MARKET_TIMES as much, and
-# freight FREIGHT_SHARE of that.
+# Each good's base figure; goods left out have CARGO_PRICE. Its market price is MARKET_TIMES as
+# much, and what carrying a unit of it to a building that takes it earns (freight_of)
+# FREIGHT_SHARE of that.
 CARGO_PRICE = 30.0
 MARKET_TIMES = 5.0
-FREIGHT_SHARE = 0.2
+FREIGHT_SHARE = 0.4
 
 PRICES: Mapping[Good, float] = MappingProxyType(
     {
@@ -558,7 +558,7 @@ def price_of(good: Good) -> float:
 
 def freight_of(good: Good) -> float:
     """What carrying a unit of a good to a building that takes it earns: FREIGHT_SHARE of its
-    market price, before what the buyer's satisfaction adds (railroads.sim.trade.worth_to)."""
+    market price, however short the building was."""
     return FREIGHT_SHARE * price_of(good)
 
 
