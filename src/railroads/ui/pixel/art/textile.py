@@ -954,13 +954,13 @@ def _textile_engine_house(
 ) -> None:
     """The engine house at the end of the mill, where the beam engine works: a tall block of
     gritstone whose gable faces the yard, with tall round-headed windows to light the engine, a
-    slate roof and a stone parapet on its gable."""
+    slate roof ending against the mill's wall at its back and a stone parapet on its gable."""
     u0, u1, v0, v1 = ground
     wide, deep = u1 - u0, v1 - v0
     e = 0.35
     k = rise / (wide / 2)
     top = ((0.0, wide / 2 + e), (deep, wide / 2 + e))
-    back = Slope((u0 - e, v1, high - e * k), (0, -1), (1, 0), k, deep, top)
+    back = Slope((u0, v1, high), (0, -1), (1, 0), k, deep, ((0.0, wide / 2), (deep, wide / 2)))
     _roof_plane(p, f, back, shade(TEXTILE_SLATE, 0.8), "slate", rng)
     lit, side = _hall(p, f, ground, 0, high, TEXTILE_STONE)
     for face, long in ((lit, wide), (side, deep)):
@@ -979,13 +979,14 @@ def _textile_boiler_house(
     p: Painter, f: Frame, ground: Ground, high: float, rise: float, rng: random.Random
 ) -> None:
     """The boiler house behind the engine house: a low block of gritstone under a slate roof whose
-    ridge runs back, a door to the stoke hole and soot all over it."""
+    ridge runs back, ending against the mill's wall, a door to the stoke hole and soot all over
+    it."""
     u0, u1, v0, v1 = ground
     wide, deep = u1 - u0, v1 - v0
     e = 0.3
     k = rise / (wide / 2)
     top = ((0.0, wide / 2 + e), (deep, wide / 2 + e))
-    back = Slope((u0 - e, v1, high - e * k), (0, -1), (1, 0), k, deep, top)
+    back = Slope((u0, v1, high), (0, -1), (1, 0), k, deep, ((0.0, wide / 2), (deep, wide / 2)))
     _roof_plane(p, f, back, shade(TEXTILE_SLATE, 0.8), "slate", rng)
     _, side = _hall(p, f, ground, 0, high, TEXTILE_STONE)
     _textile_dressed(p, side, deep, high, rng, 0.4, quoins=False, soot=1.6)
@@ -1158,14 +1159,16 @@ def _textile_mill_block(
     lights: int = 0,
     italian: bool = False,
     doors: tuple[float, ...] = (),
+    between: bool = False,
 ) -> tuple[Face, Face]:
     """The mill itself: storeys of gritstone with a window in every bay on every floor, under a
     slate roof with a parapet gable to the shaded side, or Italian fashion with round-headed
-    windows over a channelled ground floor, a bracketed cornice and a low hipped roof. Returns
+    windows over a channelled ground floor, a bracketed cornice and a low hipped roof; standing
+    `between` two taller blocks, its roof runs straight on to their walls at both ends. Returns
     its lit and shaded walls."""
     u0, u1, v0, v1 = ground
     long, deep = u1 - u0, v1 - v0
-    roof = _textile_hipped if italian else _textile_roof
+    roof = _textile_hipped if italian and not between else _textile_roof
     roof(p, f, ground, eaves, rise, "back", rng)
     lit, side = _hall(p, f, ground, 0, eaves, TEXTILE_STONE)
     bays = [1.25 + 2.5 * k for k in range(round(long / 2.5))]
@@ -1174,7 +1177,7 @@ def _textile_mill_block(
     _textile_storeys(p, f, lit, long, floors, eaves, bays, head, rng, skip, italian, italian, doors)
     _textile_storeys(p, f, side, deep, floors, eaves, side_bays, head, rng, (), italian, italian)
     roof(p, f, ground, eaves, rise, "front", rng, lights)
-    if not italian:
+    if not italian and not between:
         _textile_gable(p, side, deep, eaves, rise, rng)
     return lit, side
 
@@ -1491,17 +1494,17 @@ def mega_textile_mill() -> Sprite:
     _textile_campanile(p, f, -21.0, 18.0, 2.2, 44.0, rng)
     pavilion = (*floors, eaves)
     high = eaves + 3.3
-    _textile_mill_block(
-        p, f, (-17.0, -12.0, 12.0, 24.0), pavilion, high, 2.6, rng, "round", italian=True
-    )
+    west = (-17.0, -12.0, 12.0, 24.0)
+    _textile_mill_block(p, f, west, pavilion, high, 2.6, rng, "round", italian=True)
     middle = (-12.0, 10.5, 12.0, 24.0)
     _textile_mill_block(
-        p, f, middle, floors, eaves, 2.6, rng, "round", (6.25, 16.25), 3, True, (11.25,)
+        p, f, middle, floors, eaves, 2.2, rng, "round", (6.25, 16.25), 3, True, (11.25,), True
     )
+    _textile_hipped(p, f, west, high, 2.6, "front", rng)
     _textile_mill_block(
         p, f, (10.5, 15.5, 12.0, 24.0), pavilion, high, 2.6, rng, "round", italian=True
     )
-    _textile_shade(p, f, (15.5, 19.5, 13.5, 20.0), 1.5)
+    _textile_shade(p, f, (15.5, 19.5, 13.5, 20.0), 0.8)
     _textile_engine_house(p, f, (15.5, 19.5, 13.5, 20.0), 13.6, 2.4, rng, (1.6, 4.9))
     _textile_coal(p, f, 21.0, 11.6, 1.3, rng)
     _textile_lodge(p, f, (20.5, 29.0, 0.5, 8.5), rng)

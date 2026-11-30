@@ -1142,7 +1142,7 @@ PRINT_SMALL_OFFICE: Block = (0.0, 12.0, 0.0, 9.0)
 PRINT_SMALL_FLOORS = (0.5, 3.9, 7.0, 10.0)
 PRINT_SMALL_CORNICE = 13.2
 PRINT_SMALL_PARAPET = 14.0
-PRINT_SMALL_HALL: Block = (0.0, 21.0, 8.0, 19.0)
+PRINT_SMALL_HALL: Block = (0.0, 21.0, 9.0, 19.0)
 PRINT_SMALL_HALL_EAVES = 6.4
 PRINT_SMALL_TEETH = 3
 PRINT_SMALL_RISE = 1.9
@@ -1325,7 +1325,7 @@ def _print_small_ground(p: Painter, f: Frame) -> None:
     grounds.lay_ground(
         p,
         f,
-        [(12.2, -2.4), (19.5, -3.2), (21.8, 0.0), (22.0, 8.2), (12.2, 8.2)],
+        [(12.2, -2.4), (19.5, -3.2), (21.8, 0.0), (22.0, 9.2), (12.2, 9.2)],
         "setts",
         fray=0.7,
         seed=4,
@@ -1398,15 +1398,15 @@ def printing_works() -> Sprite:
         p,
         f,
         14.6,
-        7.7,
+        8.5,
         0.0,
         ["####/####/####", "####/####/####", "####/####/.###", ".###/.##./..#."],
         rng,
     )
     _print_bundles(
-        p, f, 19.2, 7.5, 0.0, ["###/###", "###/###", "##./###", ".#./##."], rng, turned=True
+        p, f, 19.2, 8.3, 0.0, ["###/###", "###/###", "##./###", ".#./##."], rng, turned=True
     )
-    _print_person(p, f, 19.8, 5.4, (70, 70, 84), load="bundle")
+    _print_person(p, f, 19.8, 6.2, (70, 70, 84), load="bundle")
     _, _, roof = _print_office(
         p,
         f,
@@ -1885,14 +1885,14 @@ PRINT_MEGA_ENTABLATURE = 15.0
 PRINT_MEGA_CORNICE = 19.0
 PRINT_MEGA_BALUSTRADE = 20.1
 PRINT_MEGA_TOWER: Block = (12.5, 18.5, 1.8, 7.8)
-PRINT_MEGA_HALL: Block = (29.0, 42.0, 6.0, 36.0)
+PRINT_MEGA_HALL: Block = (29.0, 42.0, 9.0, 39.0)
 PRINT_MEGA_HALL_EAVES = 12.0
 PRINT_MEGA_TEETH = 4
 PRINT_MEGA_RISE = 2.0
 PRINT_MEGA_BACK_HALL: Block = (4.0, 26.0, 15.0, 31.0)
 PRINT_MEGA_WAREHOUSE: Block = (5.0, 25.0, 34.0, 43.0)
 PRINT_MEGA_RAILS = 46.2
-PRINT_MEGA_CRANE = (9.2, 13.4)
+PRINT_MEGA_CRANE = (14.6, 18.4)
 PRINT_MEGA_DISPATCH = (35.0, 38.6)
 
 
@@ -2047,12 +2047,15 @@ def _print_urn(p: Painter, f: Frame, u: float, v: float, z: float) -> None:
     )
 
 
-def _print_mega_front(p: Painter, f: Frame, rng: random.Random) -> None:
-    """The grand front of Portland stone on the street, either side of its tower."""
+def _print_mega_front(p: Painter, f: Frame, rng: random.Random) -> tuple:
+    """The grand front of Portland stone on the street, either side of its tower, its domed
+    rotunda on the corner. Returns the state of `rng` its roof was laid with, so the roof right
+    of the tower can be laid again over the tower's foot (_print_mega_roof_east)."""
     u0, u1, v0, v1 = PRINT_MEGA_FRONT
     long, deep = u1 - u0, v1 - v0
+    state = rng.getstate()
     roof = _print_hip_roof(p, f, PRINT_MEGA_FRONT, PRINT_MEGA_CORNICE, 3.4, rng, eave=-0.35)
-    for su, sv in ((u0 + 4.0, v1 - 3.0), (u0 + 6.0, v0 + 3.4), (u1 - 3.6, v1 - 2.6)):
+    for su, sv in ((u0 + 4.0, v1 - 3.0), (u0 + 6.0, v0 + 3.4)):
         _stack(
             p,
             f,
@@ -2070,14 +2073,73 @@ def _print_mega_front(p: Painter, f: Frame, rng: random.Random) -> None:
         _print_title(
             p, lit, s0, s1, PRINT_MEGA_ENTABLATURE + 0.52, PRINT_MEGA_ENTABLATURE + 0.88, rng
         )
-    for s in (8.8, 15.2, long - 0.35):
+    uu, vv = lit.ground(8.8, 0.1)
+    _print_urn(p, f, uu, vv, PRINT_MEGA_BALUSTRADE + 0.2)
+    _print_rotunda(p, f, u0 + 1.3, v0 + 1.3, 2.3)
+    return state
+
+
+def _print_mega_roof_east(p: Painter, f: Frame, rng: random.Random, state: tuple) -> None:
+    """The slates of the palace roof right of the tower laid again over the tower's foot, so the
+    roof runs up against the tower's wall as it does in stone, with what stands on that roof:
+    a chimney stack, the urns on the balustrade and the lit sign with the paper's name."""
+    u0, u1, v0, v1 = PRINT_MEGA_FRONT
+    eaves, rise, eave = PRINT_MEGA_CORNICE, 3.4, -0.35
+    deep = v1 - v0
+    k = rise / (deep / 2)
+    ze = eaves - eave * k
+    h = deep / 2 + eave
+    run, wide = u1 - u0 + 2 * eave, deep + 2 * eave
+    front = Slope((u0 - eave, v0 - eave, ze), (1, 0), (0, 1), k, run, ())
+    right = Slope((u1 + eave, v0 - eave, ze), (0, 1), (-1, 0), k, wide, ())
+    cut = PRINT_MEGA_TOWER[1] - (u0 - eave)
+    low = 0.45
+    windows = [
+        (
+            front,
+            [(0.0, 0.0), (h, h), (run - h, h), (run, 0.0)],
+            [(cut, low), (run + 1, low), (run + 1, h + 1), (cut, h + 1)],
+        ),
+        (
+            right,
+            [(0.0, 0.0), (h, h), (wide, 0.0)],
+            [(-1.0, low), (wide + 1, low), (wide + 1, h + 1), (-1.0, h + 1)],
+        ),
+    ]
+    for plane, outline, keep in windows:
+        shown = _clip(outline, keep)
+        if len(shown) < 3:
+            continue
+        with _seen_through(p, [f.spot(plane.spot(a, b)) for a, b in shown]):
+            again = random.Random()
+            again.setstate(state)
+            _print_hip_roof(p, f, PRINT_MEGA_FRONT, eaves, rise, again, eave=eave)
+    roof = Roof(
+        (
+            front,
+            Slope((u1 + eave, v1 + eave, ze), (-1, 0), (0, -1), k, run, ()),
+            right,
+            Slope((u0 - eave, v1 + eave, ze), (0, -1), (1, 0), k, wide, ()),
+        )
+    )
+    _stack(
+        p,
+        f,
+        roof,
+        (u1 - 3.6, u1 - 3.0, v1 - 2.6, v1 - 1.0),
+        PRINT_MEGA_BALUSTRADE + 2.4,
+        shade(PRINT_PORTLAND, 0.95),
+        pots=3,
+        courses=False,
+    )
+    lit = Face(f, u0, v0, True)
+    for s in (15.2, u1 - u0 - 0.35):
         uu, vv = lit.ground(s, 0.1)
         _print_urn(p, f, uu, vv, PRINT_MEGA_BALUSTRADE + 0.2)
     sv = v0 + 2.6
     _print_sky_sign(
         p, f, (u0 + 15.4, u0 + 23.6), sv, lambda c: roof.height(c, sv), (22.0, 24.4), rng, lit=True
     )
-    _print_rotunda(p, f, u0 + 1.3, v0 + 1.3, 2.3)
 
 
 def _print_mega_tower(p: Painter, f: Frame, rng: random.Random) -> None:
@@ -2422,7 +2484,7 @@ def _print_reel_shed(p: Painter, f: Frame, rng: random.Random) -> None:
     """The reel store against the press hall's side: a slate lean-to on iron columns sheltering
     reels of newsprint stood on end two high."""
     u_wall = PRINT_MEGA_HALL[1]
-    v0, v1 = 22.2, 29.8
+    v0, v1 = 25.2, 32.8
     out = 2.6
     for vv in np.arange(v1 - 0.8, v0, -1.05):
         for uu in (u_wall + 0.7, u_wall + 1.75):
@@ -2455,10 +2517,10 @@ def _print_reel_shed(p: Painter, f: Frame, rng: random.Random) -> None:
 def _print_boiler_house(p: Painter, f: Frame, rng: random.Random) -> None:
     """The boiler house behind the press hall that raises steam for its presses: a low brick
     block under a parapet with arched windows and a door, its two iron flues smoking."""
-    block = (30.0, 39.0, 37.4, 42.4)
+    block = (30.0, 39.0, 40.4, 45.4)
     eaves = 6.2
     for fu in (32.6, 36.6):
-        _print_flue(p, f, fu, 40.6, eaves, 20.4)
+        _print_flue(p, f, fu, 43.6, eaves, 20.4)
     lit, side = _hall(p, f, block, 0, eaves, PRINT_BRICK, shade(PRINT_SLATE, 0.9))
     for face, long in ((lit, block[1] - block[0]), (side, block[3] - block[2])):
         _brickwork(p, Wall(face, long, eaves), 0.6, eaves, PRINT_BRICK, rng)
@@ -2619,15 +2681,15 @@ def _print_mega_ground(p: Painter, f: Frame) -> None:
     grounds.lay_ground(
         p,
         f,
-        [(u0 - 0.5, v0 - 3.6), (u1 + 0.6, v0 - 3.6), (u1 + 0.6, v0 + 0.2), (u0 - 0.5, v0 + 0.2)],
+        [(u0 + 0.5, v0 - 3.6), (u1 + 0.6, v0 - 3.6), (u1 + 0.6, v0 + 0.2), (u0 + 0.5, v0 + 0.2)],
         "flagstones",
         kerb=True,
         seed=23,
     )
-    hexagon = _print_hex(1.4)
+    hexagon = _print_hex(3.2)
     yard = _clip(hexagon, [(u1 + 0.8, -30.0), (80.0, -30.0), (80.0, 80.0), (u1 + 0.8, 80.0)])
     grounds.lay_ground(p, f, yard, "setts", fray=0.6, seed=24)
-    _print_siding(p, f, PRINT_MEGA_RAILS, 4.4, 38.4)
+    _print_siding(p, f, PRINT_MEGA_RAILS, 7.4, 35.6)
 
 
 def mega_printing_works() -> Sprite:
@@ -2647,8 +2709,9 @@ def mega_printing_works() -> Sprite:
     _print_boiler_house(p, f, rng)
     _print_warehouse(p, f, rng)
     _print_back_hall(p, f, rng)
-    _print_mega_front(p, f, rng)
+    state = _print_mega_front(p, f, rng)
     _print_mega_tower(p, f, rng)
+    _print_mega_roof_east(p, f, rng, state)
     _print_mega_hall(p, f, rng)
     _print_reel_shed(p, f, rng)
     rails = PRINT_MEGA_RAILS
@@ -2660,13 +2723,14 @@ def mega_printing_works() -> Sprite:
             _print_reel(p, f, (uu, vv, 0.5), "z", 0.48, 1.0)
             if vv > crane[0] + 1.0:
                 _print_reel(p, f, (uu, vv, 1.52), "z", 0.48, 1.0)
-    for wv in (28.4, 21.8, 15.2, 8.6):
+    for wv in (28.8, 22.2, 15.6, 9.0):
         _print_paper_wagon(p, f, rails, wv, rng)
-    hook = (rails, 11.3, 5.6)
-    _print_reel(p, f, (rails, 11.3, 5.0), "u", 0.5, 1.9)
-    _print_gantry_leg(p, f, rails + 3.2, crane, 8.6)
-    _print_gantry_top(p, f, (wall + 0.9, rails + 3.2), crane, 8.6, hook)
-    _print_person(p, f, wall + 2.4, 7.6, (88, 76, 64), hat=(60, 54, 48))
+    mid = (crane[0] + crane[1]) / 2
+    hook = (rails, mid, 5.6)
+    _print_reel(p, f, (rails, mid, 5.0), "u", 0.5, 1.9)
+    _print_gantry_leg(p, f, rails + 2.9, crane, 8.6)
+    _print_gantry_top(p, f, (wall + 0.9, rails + 2.9), crane, 8.6, hook)
+    _print_person(p, f, wall + 2.4, 12.4, (88, 76, 64), hat=(60, 54, 48))
     bay_a, bay_b = PRINT_MEGA_DISPATCH
     v_gable = PRINT_MEGA_HALL[2]
     _print_bundles(
@@ -2677,8 +2741,8 @@ def mega_printing_works() -> Sprite:
     _print_bundles(p, f, bay_a + 1.2, v_gable - 4.6, 0.0, ["##/##", "#./##"], rng)
     _print_person(p, f, bay_a + 1.8, v_gable - 5.4, (70, 70, 84), load="bundle")
     _print_motor_van(p, f, bay_b, v_gable - 6.4, rng, True, "-v")
-    _print_person(p, f, bay_b + 3.4, -1.8, (96, 84, 70), hat=(80, 70, 58), tall=1.4, load="paper")
-    _print_person(p, f, 30.6, -1.0, (84, 70, 60), hat=(70, 62, 52), tall=1.4, load="bag")
+    _print_person(p, f, bay_b + 3.0, 1.6, (96, 84, 70), hat=(80, 70, 58), tall=1.4, load="paper")
+    _print_person(p, f, 31.0, 1.2, (84, 70, 60), hat=(70, 62, 52), tall=1.4, load="bag")
     u0, v0 = PRINT_MEGA_FRONT[0], PRINT_MEGA_FRONT[2]
     for du in (1.0, 7.5, 16.5, 23.0):
         _print_lamp(p, f, u0 + du, v0 - 3.0)

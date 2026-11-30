@@ -881,18 +881,17 @@ def _cement_stage(p: Painter, f: Frame, part: str) -> None:
         _cement_box(
             p,
             f,
-            (u0 - 0.6, u1 + 0.6, v0 - 0.3, v1 + 0.3),
+            (u0 - 0.15, u1 + 0.6, v0 - 0.3, v1 + 0.3),
             (z - 0.4, z),
             CEMENT_TIMBER,
             (172, 150, 118),
         )
-        for s in np.arange(u0 - 0.4, u1 + 0.6, 0.55):
+        for s in np.arange(u0 + 0.1, u1 + 0.6, 0.55):
             _rod3(p, f, (s, v0 - 0.2, z + 0.01), (s, v1 + 0.2, z + 0.01), 0.03, (140, 120, 92))
-        _cement_rail_fence(p, f, (u0 - 0.5, v1 + 0.2, z), (u1 + 0.5, v1 + 0.2, z))
-        _cement_rail_fence(p, f, (u0 - 0.5, v0 - 0.2, z), (u0 - 0.5, v1 + 0.2, z))
+        _cement_rail_fence(p, f, (u0 + 0.1, v1 + 0.2, z), (u1 + 0.5, v1 + 0.2, z))
     else:
         _cement_rail_fence(p, f, (u1 + 0.5, v0 - 0.2, z), (u1 + 0.5, v1 + 0.2, z))
-        _cement_rail_fence(p, f, (u0 + 2.2, v0 - 0.2, z), (u1 + 0.5, v0 - 0.2, z))
+        _cement_rail_fence(p, f, (u0 + 0.1, v0 - 0.2, z), (u1 + 0.5, v0 - 0.2, z))
 
 
 def _cement_square_stack(
@@ -1011,18 +1010,15 @@ def _cement_mill_house(p: Painter, f: Frame, rng: random.Random) -> None:
     front, _ = _cement_gable_roof(p, f, SMALL_MILL, eave, 2.8, CEMENT_SLATE, rng, CEMENT_STOCK)
     _cement_roof_dust(p, f, front, 0.35)
     mid = (v0 + v1) / 2
-    _cement_box(
-        p, f, (u0 + 4.0, u0 + 7.0, mid - 0.7, mid + 0.7), (eave + 2.6, eave + 3.6), (204, 200, 190)
-    )
-    _cement_gable_roof(
+    _cement_vent(
         p,
         f,
-        (u0 + 4.0, u0 + 7.0, mid - 0.7, mid + 0.7),
-        eave + 3.6,
-        0.6,
-        CEMENT_SLATE,
+        (u0 + 4.0, u0 + 7.0, mid - 0.6, mid + 0.6),
+        eave + 2.8,
+        2.8 / ((v1 - v0) / 2),
+        eave + 3.5,
+        True,
         rng,
-        (204, 200, 190),
     )
 
 
@@ -1030,14 +1026,14 @@ def _cement_packing_shed(p: Painter, f: Frame, rng: random.Random) -> None:
     """An open-fronted packing shed at the bins' foot on a raised platform, its lean-to roof of
     corrugated iron on iron posts: a spout from the bins filling a sack on the scale, sacks of
     cement stacked high under its roof and out along the front of the platform."""
-    u0, u1, v0, v1 = 24.5, 32.0, 8.2, 11.6
+    u0, u1, v0, v1 = 25.7, 32.4, 7.6, 10.9
     deck = 0.8
     _cement_box(
         p, f, (u0 - 0.3, u1 + 0.3, v0 - 1.8, v1), (0, deck), (170, 164, 150), (196, 192, 182)
     )
     _rod3(p, f, (u0 - 0.3, v0 - 1.8, deck), (u1 + 0.3, v0 - 1.8, deck), 0.1, (120, 100, 80))
     _cement_box(p, f, (u1 - 0.4, u1, v0, v1), (deck, 4.6), CEMENT_STOCK)
-    _cement_sacks(p, f, u0 + 0.2, v1 - 1.6, deck, (4, 2, 5), True, rng)
+    _cement_sacks(p, f, u0 + 0.2, v1 - 1.5, deck, (4, 2, 5), True, rng)
     _rod3(p, f, (u0 + 5.4, v1 - 0.3, 5.0), (u0 + 5.4, v1 - 0.8, 2.1), 0.3, CEMENT_IRON)
     _cement_box(p, f, (u0 + 4.9, u0 + 5.9, v1 - 1.7, v1 - 0.6), (deck, deck + 0.4), CEMENT_IRON)
     _cement_sack(p, f, u0 + 5.4, v1 - 1.15, deck + 0.4, False, CEMENT_PAPER)
@@ -1057,8 +1053,8 @@ def _cement_packing_shed(p: Painter, f: Frame, rng: random.Random) -> None:
     _rod3(p, f, (u0 - 0.5, v0 - 0.3, 4.2), (u1 + 0.5, v0 - 0.3, 4.2), 0.12, (110, 110, 110))
     p.glaze([f.at(*q) for q in roof], CEMENT_DUST, 0.4)
     _cement_sacks(p, f, u0 + 0.1, v0 - 1.7, deck, (3, 2, 4), True, rng)
-    _cement_sacks(p, f, u0 + 3.0, v0 - 1.7, deck, (3, 1, 3), True, rng)
-    _cement_sacks(p, f, u0 + 5.6, v0 - 1.7, deck, (2, 2, 2), True, rng)
+    _cement_sacks(p, f, u0 + 2.8, v0 - 1.7, deck, (3, 1, 3), True, rng)
+    _cement_sacks(p, f, u0 + 5.2, v0 - 1.7, deck, (2, 2, 2), True, rng)
 
 
 def cement_works() -> Sprite:
@@ -1257,6 +1253,9 @@ def _cement_rotary_kiln(
             )
         e1 = _unit(_cross(w, (0.0, 0.0, 1.0)))
         e2 = _cross(w, e1)
+        if hi == v1:
+            _cement_tube_ring(p, f, axis(v1 - 0.04), w, r + 0.22, 0.32, (70, 68, 66))
+            _cement_tube_ring(p, f, axis(v1 - 0.04), w, r + 0.4, 0.1, (46, 44, 44))
         for t, wide, tone in ((1.75, 0.5, 0.96), (1.45, 0.35, 1.0)):
             n = _plus(_plus((0.0, 0.0, 0.0), e1, math.cos(t)), e2, math.sin(t))
             _rod3(
@@ -1481,19 +1480,47 @@ def _cement_hall(
                 v0 + (v1 - v0) / 2 - span / 2,
                 v0 + (v1 - v0) / 2 + span / 2,
             )
-        vlit, vside = _hall(p, f, vb, ridge - 0.4, ridge + 0.7, (200, 196, 186), None)
-        for face, length in ((vlit, vb[1] - vb[0]), (vside, vb[3] - vb[2])):
-            for k in range(3):
-                _rod(
-                    p,
-                    face,
-                    (0.1, ridge - 0.2 + 0.28 * k),
-                    (length - 0.1, ridge - 0.2 + 0.28 * k),
-                    0.07,
-                    (90, 88, 86),
-                )
-        _cement_gable_roof(p, f, vb, ridge + 0.7, 0.45, CEMENT_SLATE, rng, (200, 196, 186), along_u)
+        deep = (v1 - v0) if along_u else (u1 - u0)
+        _cement_vent(p, f, vb, ridge, rise / (deep / 2), ridge + 0.7, along_u, rng)
     return lit, side
+
+
+def _cement_vent(
+    p: Painter,
+    f: Frame,
+    ground: tuple[float, float, float, float],
+    ridge: float,
+    pitch: float,
+    top: float,
+    along_u: bool,
+    rng: random.Random,
+) -> None:
+    """A louvred ventilator astride a roof's ridge `ridge` up over `ground`, its walls standing on
+    the roof's two slopes of `pitch` and rising to `top`, under a little slate roof of its own."""
+    u0, u1, v0, v1 = ground
+    board = (200, 196, 186)
+    half = ((v1 - v0) if along_u else (u1 - u0)) / 2
+    foot = ridge - half * pitch
+    if along_u:
+        mid = (v0 + v1) / 2
+        flank = [(u0, v0, foot), (u1, v0, foot), (u1, v0, top), (u0, v0, top)]
+        end = [(u1, v0, foot), (u1, mid, ridge), (u1, v1, foot), (u1, v1, top), (u1, v0, top)]
+    else:
+        mid = (u0 + u1) / 2
+        end = [(u0, v0, foot), (mid, v0, ridge), (u1, v0, foot), (u1, v0, top), (u0, v0, top)]
+        flank = [(u1, v0, foot), (u1, v1, foot), (u1, v1, top), (u1, v0, top)]
+    for face in (flank, end):
+        _face(p, f, face, board, 0.75)
+    louvre = (90, 88, 86)
+    for k in range(3):
+        z = top - 0.15 - 0.22 * k
+        if along_u:
+            _rod3(p, f, (u0 + 0.1, v0, z), (u1 - 0.1, v0, z), 0.07, louvre)
+            _rod3(p, f, (u1, v0 + 0.1, z), (u1, v1 - 0.1, z), 0.07, shade(louvre, 0.85))
+        else:
+            _rod3(p, f, (u0 + 0.1, v0, z), (u1 - 0.1, v0, z), 0.07, louvre)
+            _rod3(p, f, (u1, v0 + 0.1, z), (u1, v1 - 0.1, z), 0.07, shade(louvre, 0.85))
+    _cement_gable_roof(p, f, ground, top, 0.45, CEMENT_SLATE, rng, board, along_u)
 
 
 def _cement_packing_house(
@@ -1607,7 +1634,7 @@ def big_cement_works() -> Sprite:
         9.5,
         4.0,
         rng,
-        lit_windows=(6.0, 8.5, 11.5),
+        lit_windows=(6.2, 13.0),
         side_windows=(2.0, 4.5, 7.0),
         lit_doors=(2.5,),
         floors=(1.0, 5.4),
@@ -1660,9 +1687,10 @@ def big_cement_works() -> Sprite:
 
 type Ground = list[tuple[float, float]]
 
-# How far out from its middle the works' ground may reach, in units of the sprite: half the width
-# of the cell's hexagon a little inside the fence the scenery puts up round a whole-cell works.
-CEMENT_HEX_HALF = 31.0
+# How far out from its middle the works' ground may reach, in units of the sprite: a little inside
+# the line the scenery keeps a whole-cell works' foot within (scenery.FOOT_REACH, 31 units out),
+# so its frayed edge stays off the road.
+CEMENT_HEX_HALF = 29.0
 
 
 def _cement_hexagon(half: float = CEMENT_HEX_HALF) -> Ground:
@@ -1967,7 +1995,7 @@ def _cement_siding(p: Painter, f: Frame, u: tuple[float, float], v: float) -> No
 
 
 MEGA_KILNS = (-12.5, -6.0)
-MEGA_KILN_V = (-19.0, 15.0)
+MEGA_KILN_V = (-19.9, 15.0)
 MEGA_KILN_Z = (3.8, 8.4)
 MEGA_MILL = (-22.0, -2.0, 15.0, 23.0)
 MEGA_FIRING = (-16.5, -2.0, -23.5, -19.6)
@@ -2030,7 +2058,7 @@ def mega_cement_works() -> Sprite:
     _cement_yard(
         p, f, [(-2.5, 11.5), (4.5, 11.5), (5.0, 15.0), (-2.0, 15.2)], "gravel", 0.3, 8, fray=0.6
     )
-    _cement_square_stack(p, f, -23.0, 21.0, (2.8, 1.8), 34.0, rng)
+    _cement_square_stack(p, f, -14.0, 25.0, (2.8, 1.8), 34.0, rng)
     _cement_hall(
         p,
         f,
@@ -2038,19 +2066,19 @@ def mega_cement_works() -> Sprite:
         11.0,
         4.5,
         rng,
-        lit_windows=(2.0, 4.6, 9.5, 12.0, 17.0),
+        lit_windows=(1.8, 7.0, 12.8, 18.8),
         side_windows=(2.0, 4.0, 6.0),
-        lit_doors=(7.0,),
+        lit_doors=(4.5,),
         floors=(1.0, 6.0),
         tall=2.6,
     )
     _cement_tower(p, f, (-1.5, 2.0, 15.5, 19.0), 27.0, rng)
-    _cement_bridge(p, f, (2.0, 9.0), 17.2, 23.6, rng)
-    _cement_trestle(p, f, 5.5, 17.2, 23.5, 1.8)
+    _cement_bridge(p, f, (2.0, 8.6), 17.2, 24.5, rng)
+    _cement_trestle(p, f, 5.3, 17.2, 24.4, 1.8)
     _cement_heap(p, f, (-25.0, -3.0), (5.0, 6.0), 5.0, LIMESTONE_LUMPS, rng, 0.24, 2.0)
     _cement_rails(p, f, (-17.5, -12.0), (-17.5, 15.0))
     _cement_rails(p, f, (-22.0, -10.0), (-17.5, -10.0))
-    _cement_conveyor(p, f, -21.0, (2.0, 15.0), (1.2, 9.8), (5.0, 9.5, 13.5), rng)
+    _cement_conveyor(p, f, -21.0, (3.2, 15.0), (0.6, 8.2), (6.0, 10.0, 13.6), rng)
     _cement_box(p, f, (-22.6, -19.4, 0.2, 3.2), (0, 2.6), (120, 112, 104), (96, 92, 88))
     for tv in (-4.0, 1.5, 7.0):
         _cement_tip_wagon(p, f, -17.5, tv, False, CEMENT_LIMESTONE, rng)

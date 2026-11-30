@@ -50,7 +50,7 @@ from railroads.ui.pixel.art.homes import (
     _round_band,
 )
 from railroads.ui.pixel.art.painter import LEAVES, RGB, TRUNK, Painter, Sprite, shade
-from railroads.ui.pixel.art.parts import METRE, _bar
+from railroads.ui.pixel.art.parts import METRE, SCALE, _bar
 
 type ApplGround = tuple[float, float, float, float]
 
@@ -1098,12 +1098,21 @@ def _appl_entrance(p: Painter, f: Frame, face: Face, s0: float, s1: float, high:
 
 
 def _appl_canopy(
-    p: Painter, f: Frame, face: Face, s0: float, s1: float, z: float, out: float
+    p: Painter,
+    f: Frame,
+    face: Face,
+    s0: float,
+    s1: float,
+    z: float,
+    out: float,
+    square_start: bool = False,
 ) -> None:
     """A thin slab of concrete cantilevered `out` from a wall over a door from `s0` to `s1`, its
-    front corners rounded, a jade line along its edge."""
+    front corners rounded, or its start left square where it meets another wall, a jade line
+    along its edge."""
     u0, u1, v0, v1 = face.jut(s0, s1, out)
-    radii = (out * 0.55, out * 0.55, 0.0, 0.0) if face.lit else (0.0, out * 0.55, out * 0.55, 0.0)
+    r = out * 0.55
+    radii = (0.0 if square_start else r, r, 0.0, 0.0) if face.lit else (0.0, r, r, 0.0)
     ground = (u0, u1, v0, v1)
     rnd = _appl_outline(ground, radii)
     _round_band(p, f, rnd, z, z + 0.22, APPL_RENDER)
@@ -1129,7 +1138,7 @@ def _appl_dock(
     p: Painter, f: Frame, u0: float, u1: float, v0: float, v1: float, high: float = 1.1
 ) -> None:
     """A loading dock of concrete along a wall from `u0` to `u1`, standing out from `v1` to `v0`,
-    `high` tall, a black rubber buffer along its edge and steps up at its left end."""
+    `high` tall, a black rubber buffer along its edge and steps up at its right end."""
     _block(
         p,
         f,
@@ -1153,13 +1162,13 @@ def _appl_dock(
             (40, 40, 42),
             None,
         )
-    for k in range(4):
+    for k in reversed(range(4)):
         h = high * (k + 1) / 5
         _block(
             p,
             f,
             _straight(0, 0),
-            (u0 - 1.2 + k * 0.3, u0),
+            (u1, u1 + 1.2 - k * 0.3),
             (-v1 + 0.2, -v1 + 1.3),
             (0, h),
             (178, 176, 168),
@@ -1383,8 +1392,8 @@ def appliance_factory() -> Sprite:
     _appl_flower_bed(p, f, 0.4, 3.2, -1.0, -0.1, rng)
     _appl_flower_bed(p, f, 8.2, 12.2, -1.0, -0.1, rng)
 
-    _appl_dock(p, f, 14.6, 20.8, 6.0, 7.5)
-    _appl_canopy(p, f, hall_lit, 12.9, 20.3, 4.0, 1.9)
+    _appl_dock(p, f, 15.0, 20.6, 6.0, 7.5)
+    _appl_canopy(p, f, hall_lit, 14.0, 19.8, 4.0, 1.9, square_start=True)
     _appl_goods_row(p, f, _straight(15.8, 6.9, 1.1), "Ff W")
     _appl_goods_row(p, f, _straight(19.0, 6.9, 1.1), "Fw")
     _appl_person(p, f, 18.4, 6.5, APPL_BROWN_COAT, z=1.1, arms="lift")
@@ -1392,7 +1401,7 @@ def appliance_factory() -> Sprite:
     _appl_coil(p, f, 22.6, 12.6)
     _appl_sheets(p, f, 21.5, 9.0, 6)
 
-    _appl_lorry(p, f, _straight(14.6, 4.6), APPL_LORRIES[0], _appl_load(p, f, "fFwW/Ffcf"))
+    _appl_lorry(p, f, _straight(15.4, 4.6), APPL_LORRIES[0], _appl_load(p, f, "fFwW/Ffcf"))
     _appl_sack_truck(p, f, 15.6, 0.9, APPL_OVERALLS, washer=False)
     _appl_goods_row(p, f, _straight(20.2, 0.6), "fW")
     _appl_person(p, f, 22.8, 1.2, APPL_WHITE_COAT, cap=None)
@@ -1430,19 +1439,19 @@ def big_appliance_factory() -> Sprite:
         kerb=True,
         seed=22,
     )
-    _appl_cast(p, f, (38.6, 45.6, 10.0, 23.0), 11)
+    _appl_cast(p, f, (39.0, 46.0, 10.0, 23.0), 11)
     _appl_sawtooth(p, f, (1.0, 39.0), (8.5, 26.0), 4, 5.6, 2.3, seed=12)
     hall_lit = Face(f, 1.0, 8.5, True)
     for s0 in (30.0, 33.4):
         _appl_roller_door(p, hall_lit, s0, s0 + 2.6, 0.0, 3.4, open_to=2.9 if s0 < 32 else None)
     _appl_band(p, hall_lit, 29.4, 37.6, 4.2, 5.0)
-    press, press_side = _appl_gabled_shop(p, f, (38.6, 45.6), (10.0, 23.0), 8.4, 2.3)
+    press, press_side = _appl_gabled_shop(p, f, (39.0, 46.0), (10.0, 23.0), 8.4, 2.3)
     _appl_band(p, press_side, 1.0, 12.0, 5.6, 7.0)
     _appl_roller_door(p, press, 1.6, 5.4, 0.0, 4.6, open_to=3.9)
     _appl_band(p, press, 0.8, 6.2, 6.0, 7.4)
     for cu, cv in ((44.6, 8.6), (44.8, 6.6), (44.8, 4.6)):
         _appl_coil(p, f, cu, cv, 0.64)
-    _appl_sheets(p, f, 39.0, 3.2, 7)
+    _appl_sheets(p, f, 38.0, 3.0, 7)
 
     ground = (0.0, 30.0, 0.0, 8.5)
     radii = (3.0, 3.0, 0.0, 0.0)
@@ -1472,10 +1481,10 @@ def big_appliance_factory() -> Sprite:
     for u in (9.4, 21.0):
         _appl_tree(p, f, u, -3.0, 5.2, rng)
 
-    _appl_dock(p, f, 30.2, 38.6, 7.0, 8.5)
-    _appl_canopy(p, f, hall_lit, 28.6, 38.0, 4.2, 2.0)
-    _appl_goods_row(p, f, _straight(31.2, 7.9, 1.1), "Ffw c F")
-    _appl_goods_row(p, f, _straight(35.8, 7.9, 1.1), "WwF")
+    _appl_dock(p, f, 30.0, 38.2, 7.0, 8.5)
+    _appl_canopy(p, f, hall_lit, 29.0, 37.2, 4.2, 2.0, square_start=True)
+    _appl_goods_row(p, f, _straight(30.6, 7.9, 1.1), "Ffw c F")
+    _appl_goods_row(p, f, _straight(35.6, 7.9, 1.1), "WwF")
     _appl_person(p, f, 34.6, 7.4, APPL_BROWN_COAT, z=1.1, arms="lift")
     _appl_lorry(p, f, _straight(30.4, 5.5), APPL_LORRIES[1], _appl_load(p, f, "fFwwc/Fffw"))
     _appl_lorry(
@@ -1563,10 +1572,17 @@ def _appl_warehouse(p: Painter, f: Frame, ground: ApplGround, high: float) -> Fa
     return lit
 
 
+# How far a whole-cell works' foot may reach from the middle of its cell towards each edge, in
+# painter units: the game's foot line (scenery.FOOT_REACH, 0.8) of a cell 32 pixels across.
+APPL_FOOT_HALF = 16 * 0.8 / SCALE
+APPL_FOOT_TOP = 32 / math.sqrt(3) * 0.5 * 0.8 / SCALE
+
+
 def _appl_hex(inset: float = 0.0) -> list[tuple[float, float]]:
-    """The corners of the cell's hexagon on the ground in metres (u, v) round its middle, `inset`
-    metres in from its edges: back, right top, right bottom, front, left bottom and left top."""
-    half, top = 32.6 - inset * M * 1.15, 32.6 * 0.577 - inset * M * 0.66
+    """The corners of the hexagon a whole-cell works' foot must stay inside, on the ground in
+    metres (u, v) round the middle of the cell, `inset` metres in from its edges: back, right top,
+    right bottom, front, left bottom and left top."""
+    half, top = APPL_FOOT_HALF - inset * M * 1.15, APPL_FOOT_TOP - inset * M * 0.66
     corners = [
         (0, -top),
         (half, -top / 2),
@@ -1581,7 +1597,7 @@ def _appl_hex(inset: float = 0.0) -> list[tuple[float, float]]:
 def _appl_within(
     outline: list[tuple[float, float]], inset: float = 2.0
 ) -> list[tuple[float, float]]:
-    """The part of `outline` (u, v) inside the cell's hexagon set `inset` metres in."""
+    """The part of `outline` (u, v) inside the foot line of the cell set `inset` metres in."""
     return _clip(outline, _appl_hex(inset))
 
 
@@ -1739,7 +1755,7 @@ def mega_appliance_factory() -> Sprite:
         f,
         _appl_within(
             [(12.6, -6.4), (17.0, -6.4), (17.0, -9.0), (34.0, -9.0), (34.0, -30.0), (12.6, -30.0)],
-            2.4,
+            1.0,
         ),
         "concrete",
         kerb=True,
@@ -1752,14 +1768,14 @@ def mega_appliance_factory() -> Sprite:
             [
                 (-7.0, -18.6),
                 (3.0, -18.6),
-                (6.2, -22.0),
-                (6.2, -30.4),
-                (3.0, -33.0),
-                (-7.0, -33.0),
-                (-10.2, -30.4),
-                (-10.2, -22.0),
+                (5.8, -21.4),
+                (5.8, -27.6),
+                (3.0, -30.4),
+                (-7.0, -30.4),
+                (-9.8, -27.6),
+                (-9.8, -21.4),
             ],
-            2.4,
+            1.0,
         ),
         "concrete",
         kerb=True,
@@ -1774,8 +1790,7 @@ def mega_appliance_factory() -> Sprite:
         seed=38,
     )
 
-    _appl_water_tower(p, f, -23.0, 19.0, 22.0)
-    _appl_shade(p, f, [(12.6, 22.0), (15.0, 23.0), (15.0, 27.0), (12.6, 27.0)], 0.3)
+    _appl_water_tower(p, f, -21.8, 17.6, 22.0)
     _appl_chimney(p, f, 10.5, 25.0, 33.0, 1.1)
     press, _ = _appl_pitched(p, f, (-19.0, 5.0), (15.0, 23.0), 9.6, 2.6)
     _appl_band(p, press, 1.0, 23.0, 7.0, 8.6, 1.3)
@@ -1790,9 +1805,8 @@ def mega_appliance_factory() -> Sprite:
 
     _appl_cast(p, f, (-21.0, 11.0, -6.5, 15.0), 8)
     _appl_sawtooth(p, f, (-21.0, 11.0), (-6.5, 15.0), 5, 5.8, 2.3, seed=33)
-    _appl_cast(p, f, (11.0, 28.0, -6.5, 11.0), 8)
-    whs = _appl_warehouse(p, f, (11.0, 28.0, -6.5, 11.0), 8.6)
-    for ru in (14.0, 18.0, 22.0):
+    whs = _appl_warehouse(p, f, (11.0, 26.0, -6.5, 11.0), 8.6)
+    for ru in (13.4, 17.4, 21.4):
         for rv in (-2.0, 2.5, 7.0):
             _appl_rooflight(p, f, ru, rv, 8.05)
 
@@ -1837,28 +1851,28 @@ def mega_appliance_factory() -> Sprite:
     for u, v in ((-13.0, -21.0), (-17.4, -20.0), (9.0, -21.0)):
         _appl_tree(p, f, u, v, 5.8, rng)
 
-    _appl_dock(p, f, 17.8, 27.0, -8.0, -6.5)
-    _appl_canopy(p, f, whs, 6.4, 16.6, 4.6, 2.3)
-    _appl_goods_row(p, f, _straight(18.6, -7.1, 1.1), "Ffw cF W")
-    _appl_goods_row(p, f, _straight(24.0, -7.1, 1.1), "wFfc")
-    _appl_person(p, f, 22.0, -7.4, APPL_BROWN_COAT, z=1.1, arms="lift")
-    _appl_person(p, f, 26.2, -7.4, APPL_BROWN_COAT, z=1.1)
-    _appl_lorry(p, f, _straight(18.0, -9.3), APPL_LORRIES[0], _appl_load(p, f, "fFwWf/fwcFf"))
-    for k, v in enumerate((-12.6, -13.8)):
-        _appl_goods_row(p, f, _straight(17.8, v), "fwf" if k else "FfW")
-    _appl_forklift(p, f, _appl_heading(21.4, -13.4, 20), (204, 140, 52))
+    _appl_dock(p, f, 17.0, 24.6, -8.0, -6.5)
+    _appl_canopy(p, f, whs, 6.0, 14.4, 4.6, 2.3, square_start=True)
+    _appl_goods_row(p, f, _straight(17.4, -7.1, 1.1), "Ffw cF")
+    _appl_goods_row(p, f, _straight(21.9, -7.1, 1.1), "wFf")
+    _appl_person(p, f, 21.8, -7.4, APPL_BROWN_COAT, z=1.1, arms="lift")
+    _appl_person(p, f, 24.2, -7.4, APPL_BROWN_COAT, z=1.1)
+    _appl_lorry(p, f, _straight(17.4, -9.3), APPL_LORRIES[0], _appl_load(p, f, "fFwWf/fwcFf"))
+    for k, v in enumerate((-12.4, -13.6)):
+        _appl_goods_row(p, f, _straight(17.6, v), "fwf" if k else "FfW")
+    _appl_forklift(p, f, _appl_heading(16.4, -17.2, 25), (204, 140, 52))
     _appl_lorry(
-        p, f, _appl_heading(25.2, -11.6, 90), APPL_LORRIES[1], _appl_load(p, f, "wWfF/fFww")
+        p, f, _appl_heading(22.6, -11.2, 90), APPL_LORRIES[1], _appl_load(p, f, "wWfF/fFww")
     )
-    _appl_lorry(p, f, _straight(15.0, -21.0), APPL_LORRIES[3], _appl_load(p, f, "fFf/wwF"))
-    _appl_sack_truck(p, f, 19.6, -16.6, APPL_OVERALLS, washer=False)
-    _appl_person(p, f, 23.0, -19.0, APPL_WHITE_COAT, cap=None)
-    _appl_person(p, f, 21.6, -17.6, APPL_BROWN_COAT)
+    _appl_lorry(p, f, _straight(12.4, -20.4), APPL_LORRIES[3], _appl_load(p, f, "fFf/wwF"))
+    _appl_sack_truck(p, f, 18.8, -17.2, APPL_OVERALLS, washer=False)
+    _appl_person(p, f, 20.6, -21.0, APPL_WHITE_COAT, cap=None)
+    _appl_person(p, f, 20.0, -15.6, APPL_BROWN_COAT)
 
-    _appl_fountain(p, f, -2.0, -26.0, 2.6)
-    for u, v in ((-9.4, -24.2), (5.4, -24.2), (-8.0, -31.0), (4.0, -31.0)):
+    _appl_fountain(p, f, -2.0, -24.8, 2.4)
+    for u, v in ((-9.0, -22.8), (5.0, -22.8), (-7.4, -28.6), (2.8, -27.0)):
         _appl_tree(p, f, u, v, 5.6, rng)
     _appl_person(p, f, -0.6, -20.6, (52, 56, 66), cap=(40, 40, 44))
-    _appl_person(p, f, -3.4, -21.4, (120, 60, 64), cap=None)
-    _appl_person(p, f, -5.8, -28.0, (70, 84, 66), cap=(56, 52, 48))
+    _appl_person(p, f, -3.4, -21.2, (120, 60, 64), cap=None)
+    _appl_person(p, f, -5.6, -26.8, (70, 84, 66), cap=(56, 52, 48))
     return p.sprite()

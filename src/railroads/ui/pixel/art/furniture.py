@@ -534,18 +534,21 @@ def _fur_gable(
     e: float = 0.4,
     g: float = 0.3,
     fascia: RGB = FUR_TRIM,
+    g0: float | None = None,
 ) -> Slope:
     """A gable roof over a block on `ground` whose ridge runs along its lit wall, its gable on the
     shaded end faced by `facing` and dressed by `gable`, with overhanging eaves and verges, a fascia
-    and gutter and bargeboards. Returns its front plane."""
+    and gutter and bargeboards. Its far end overhangs `g0`, nothing where it stands against another
+    building's wall. Returns its front plane."""
     u0, u1, v0, v1 = ground
     deep = v1 - v0
     k = rise / (deep / 2)
     ze = eave - e * k
-    run = (u1 - u0) + 2 * g
+    g0 = g if g0 is None else g0
+    run = (u1 - u0) + g0 + g
     top = ((0.0, deep / 2 + e), (run, deep / 2 + e))
     back = Slope((u1 + g, v1 + e, ze), (-1, 0), (0, -1), k, run, top)
-    front = Slope((u0 - g, v0 - e, ze), (1, 0), (0, 1), k, run, top)
+    front = Slope((u0 - g0, v0 - e, ze), (1, 0), (0, 1), k, run, top)
     _roof_plane(p, f, back, shade(roof, 0.62), cover, rng)
     end = Face(f, u1, v0, False)
     p.polygon(
@@ -1221,12 +1224,18 @@ def _fur_showroom(
 
 
 def _fur_shopfront(
-    p: Painter, f: Frame, ground: tuple[float, float, float, float], high: float, rng: random.Random
+    p: Painter,
+    f: Frame,
+    ground: tuple[float, float, float, float],
+    high: float,
+    meet: float,
+    rng: random.Random,
 ) -> None:
     """The showroom front built out along the foot of the works: a Victorian shopfront in deep
     green joinery, its plate glass lit on a settee, a wardrobe and a dining set, panelled stall
     risers under them, slender pilasters with cream consoles, a deep fascia lined in gold, a
-    recessed glazed door, and a lean-to slate roof with lights in it against the works' wall."""
+    recessed glazed door, and a lean-to slate roof with lights in it ending against the works'
+    wall at `meet`, under the sills of the windows over it."""
     u0, u1, v0, v1 = ground
     long, deep = u1 - u0, v1 - v0
     joinery = (40, 70, 56)
@@ -1279,8 +1288,8 @@ def _fur_shopfront(
         _pane(p, face, 0, width, fascia, high - 0.15, joinery, o=0.05)
         _rod(p, face, (0.3, fascia + 0.3), (width - 0.3, fascia + 0.3), 0.05, FUR_LINING, 0.06)
         _ledge(p, face, -0.15, width + 0.15, high, 0.35, 0.18, joinery)
-    k = 1.8 / deep
     e = 0.3
+    k = (meet - (high - 0.1)) / (deep + e)
     run = long + 0.3
     roof = Slope(
         (u0 - 0.15, v0 - e, high - 0.1), (1, 0), (0, 1), k, run, ((0.0, deep + e), (run, deep + e))
@@ -1290,13 +1299,14 @@ def _fur_shopfront(
         p, f, roof, [1.0 + 3.2 * n for n in range(round(long / 3.2))], 0.8, deep - 0.6, 1.8
     )
     end = Face(f, u1, v0, False)
-    p.polygon([end.at(0, high), end.at(deep, high), end.at(deep, high + 1.8)], end.tone(joinery))
+    p.polygon([end.at(0, high), end.at(deep, high), end.at(deep, meet)], end.tone(joinery))
 
 
 def _fur_engine_house(
     p: Painter, f: Frame, ground: tuple[float, float, float, float], eave: float, rng: random.Random
 ) -> None:
-    """The engine and boiler house: brick under slate, tall round-headed windows."""
+    """The engine and boiler house: brick under slate, tall round-headed windows, its roof
+    ending against the gable of the works it stands at."""
     u0, u1, v0, v1 = ground
     long, deep = u1 - u0, v1 - v0
     lit, side = _hall(p, f, ground, 0, eave, FUR_BRICK)
@@ -1318,6 +1328,7 @@ def _fur_engine_house(
         FUR_BRICK,
         rng,
         facing=lambda w: _brickwork(p, w, eave, eave + 2.6, FUR_BRICK, rng),
+        g0=0.0,
     )
 
 
@@ -1404,7 +1415,7 @@ def big_furniture_maker() -> Sprite:
     )
     _fur_rooflights(p, f, front, [2.0 + 3.6 * k for k in range(8)], 1.6, 3.6, 1.4)
     _fur_engine_house(p, f, BIG_ENGINE, 6.0, rng)
-    _fur_shopfront(p, f, BIG_SHOWROOM, 4.4, rng)
+    _fur_shopfront(p, f, BIG_SHOWROOM, 3.9, BIG_FLOORS[1] + 0.45, rng)
     _fur_shed(p, f, BIG_SHED, 5.0, 3.8, rng, (FUR_OAK, FUR_PINE, FUR_MAHOGANY, FUR_WALNUT))
     for u, v, n, wood in ((32.0, 0.6, 12, FUR_PINE), (38.6, 0.6, 9, FUR_OAK)):
         _fur_shade(
@@ -1451,12 +1462,14 @@ FUR_YEW: RGB = (44, 72, 44)
 MEGA_BACK = (-24.0, 12.0, 13.0, 24.0)
 MEGA_WING = (-26.0, -14.0, -10.0, 13.0)
 MEGA_EAVE = 14.2
+MEGA_WING_EAVE = 10.8
+MEGA_WING_RIDGE = 13.4
 MEGA_FLOORS = (0.6, 4.0, 7.4, 10.8)
 MEGA_TOWER = (-14.0, -8.0, 10.4, 13.0)
 MEGA_TOWER_TOP = 19.0
 MEGA_ENGINE = (12.0, 18.0, 14.0, 20.0)
-MEGA_KILNS = (16.0, 29.5, -2.0, 10.0)
-MEGA_PALAZZO = (-16.5, 3.5, -24.0, -16.0)
+MEGA_KILNS = (16.0, 29.2, -1.0, 10.5)
+MEGA_PALAZZO = (-15.0, 5.0, -23.0, -15.0)
 MEGA_SHED = (3.0, 15.0, -12.0, -6.5)
 
 
@@ -1475,18 +1488,21 @@ def _fur_gable_v(
     e: float = 0.4,
     g: float = 0.3,
     fascia: RGB = FUR_TRIM,
+    g1: float | None = None,
 ) -> Slope:
     """A slate gable roof over a block on `ground` whose ridge runs back along v, so its lit end
     rises into a gable faced by `facing` and dressed by `gable`, with bargeboards up its verge and
-    a gutter along its shaded eave. Returns its shaded plane."""
+    a gutter along its shaded eave. Its back end overhangs `g1`, nothing where it stands against
+    another building's wall. Returns its shaded plane."""
     u0, u1, v0, v1 = ground
     wide = u1 - u0
     k = rise / (wide / 2)
     ze = eave - e * k
-    run = (v1 - v0) + 2 * g
+    g1 = g if g1 is None else g1
+    run = (v1 - v0) + g + g1
     top = ((0.0, wide / 2 + e), (run, wide / 2 + e))
     right = Slope((u1 + e, v0 - g, ze), (0, 1), (-1, 0), k, run, top)
-    left = Slope((u0 - e, v1 + g, ze), (0, -1), (1, 0), k, run, top)
+    left = Slope((u0 - e, v1 + g1, ze), (0, -1), (1, 0), k, run, top)
     _roof_plane(p, f, left, shade(roof, 0.84), "slate", rng)
     face = Face(f, u0, v0, True)
     p.polygon(
@@ -1572,9 +1588,10 @@ def _fur_tower(
 
 
 def _fur_ranges(p: Painter, f: Frame, rng: random.Random) -> None:
-    """The manufactory: a back range and a wing running forward from it, four storeys of buff
-    stock brick banded and arched in red, windows lit on the benches, lights in the slates, a
-    stack of taking-in doors over the dock and a round window in the wing's gable."""
+    """The manufactory: a back range of four storeys and a wing of three running forward from it,
+    the wing's roof ending against the back range's wall under its eaves, in buff stock brick
+    banded and arched in red, windows lit on the benches, lights in the slates, a stack of
+    taking-in doors over the dock and round windows in the gables."""
     u0, u1, v0, v1 = MEGA_BACK
     long, deep = u1 - u0, v1 - v0
     lit, side = _hall(p, f, MEGA_BACK, 0, MEGA_EAVE, FUR_STOCK)
@@ -1601,26 +1618,29 @@ def _fur_ranges(p: Painter, f: Frame, rng: random.Random) -> None:
     _fur_rooflights(p, f, front, [17.5 + 3.4 * k for k in range(5)], 1.8, 4.2, 1.5)
     u0, u1, v0, v1 = MEGA_WING
     wide, long = u1 - u0, v1 - v0
-    end, side = _hall(p, f, MEGA_WING, 0, MEGA_EAVE, FUR_STOCK)
+    floors = MEGA_FLOORS[:3]
+    end, side = _hall(p, f, MEGA_WING, 0, MEGA_WING_EAVE, FUR_STOCK)
     _fur_brick_front(
-        p, side, long, MEGA_EAVE, MEGA_FLOORS, [1.6 + 2.9 * k for k in range(8)], 1.45, rng, **stock
+        p, side, long, MEGA_WING_EAVE, floors, [1.6 + 2.9 * k for k in range(8)], 1.45, rng, **stock
     )
     _fur_brick_front(
-        p, end, wide, MEGA_EAVE, MEGA_FLOORS, [1.8, 4.6, 7.4, 10.2], 1.45, rng, **stock
+        p, end, wide, MEGA_WING_EAVE, floors, [1.8, 4.6, 7.4, 10.2], 1.45, rng, **stock
     )
+    rise = MEGA_WING_RIDGE - MEGA_WING_EAVE
     roof = _fur_gable_v(
         p,
         f,
         MEGA_WING,
-        MEGA_EAVE,
-        5.0,
+        MEGA_WING_EAVE,
+        rise,
         FUR_SLATE,
         FUR_STOCK,
         rng,
-        facing=lambda w: _brickwork(p, w, MEGA_EAVE, MEGA_EAVE + 5.0, FUR_STOCK, rng),
-        gable=lambda face: _fur_oculus(p, face, wide / 2, MEGA_EAVE + 1.8, 1.0, FUR_STOCK),
+        facing=lambda w: _brickwork(p, w, MEGA_WING_EAVE, MEGA_WING_RIDGE, FUR_STOCK, rng),
+        gable=lambda face: _fur_oculus(p, face, wide / 2, MEGA_WING_EAVE + 0.95, 0.55, FUR_STOCK),
+        g1=0.0,
     )
-    _fur_rooflights(p, f, roof, [2.0 + 3.6 * k for k in range(6)], 1.8, 4.2, 1.5)
+    _fur_rooflights(p, f, roof, [2.0 + 3.6 * k for k in range(6)], 1.4, 3.8, 1.5)
 
 
 def _fur_portico(p: Painter, f: Frame, rng: random.Random) -> None:
@@ -1802,26 +1822,35 @@ def mega_furniture_maker() -> Sprite:
     p, f = _fur_canvas(0.0, 0.0, 80, 100, 34)
     court = [(-13.6, -15.4), (3.4, -15.4), (3.4, -5.0), (16.0, -4.0), (16.0, 12.8), (-13.6, 12.8)]
     grounds.lay_ground(p, f, court, "setts", seed=41)
-    yard = [(3.4, -28.6), (23.4, -23.4), (29.4, -3.0), (16.0, -3.0), (16.0, -5.0), (3.4, -5.0)]
+    yard = [
+        (5.6, -25.8),
+        (21.0, -22.0),
+        (27.0, -2.4),
+        (16.0, -2.4),
+        (16.0, -5.0),
+        (3.4, -5.0),
+        (3.4, -14.6),
+        (5.6, -14.6),
+    ]
     grounds.lay_ground(p, f, yard, "earth", seed=42)
     sweep = [
-        (-16.0, -24.6),
-        (3.2, -24.6),
-        (3.0, -29.2),
-        (-5.0, -31.6),
-        (-9.6, -32.0),
-        (-15.0, -26.6),
+        (-14.4, -23.6),
+        (5.0, -23.6),
+        (4.6, -26.6),
+        (-3.0, -28.8),
+        (-8.0, -29.0),
+        (-13.4, -25.6),
     ]
     grounds.lay_ground(p, f, sweep, "gravel", seed=43)
-    path = [(-9.5, -27.4), (-4.5, -27.4), (-4.8, -32.6), (-9.2, -32.6)]
+    path = [(-7.2, -26.2), (-2.8, -26.2), (-2.8, -29.0), (-7.2, -29.0)]
     grounds.lay_ground(p, f, path, "flagstones", kerb=True, seed=44)
     _fur_round_stack(p, f, 6.0, 27.6, 30.0)
     _fur_ranges(p, f, rng)
     _fur_engine_house(p, f, MEGA_ENGINE, 6.6, rng)
     _fur_tower(p, f, MEGA_TOWER, MEGA_TOWER_TOP, rng)
     middles = _fur_kilns(p, f, MEGA_KILNS, 3, 4.6, rng)
-    for u in middles:
-        _fur_rails(p, f, u, -15.0, MEGA_KILNS[2])
+    for u, end in zip(middles, (-15.0, -15.0, -8.4), strict=True):
+        _fur_rails(p, f, u, end, MEGA_KILNS[2])
     _fur_steam_chests(p, f, -12.4, -6.0)
     _fur_man(p, f, -10.2, -6.6)
     _fur_man(p, f, -9.0, -2.4, (200, 210, 224))
@@ -1863,35 +1892,34 @@ def mega_furniture_maker() -> Sprite:
     _fur_shed(p, f, MEGA_SHED, 4.8, 3.6, rng, (FUR_OAK, FUR_PINE, FUR_WALNUT, FUR_ASH))
     for k, u in enumerate(middles):
         if k != 1:
-            _fur_truck(p, f, u, -7.0 - 3.0 * k, (FUR_OAK, FUR_PINE, FUR_ASH)[k], 10, rng)
-    _fur_man(p, f, 24.6, -9.0, (226, 224, 214))
+            _fur_truck(p, f, u, (-7.0, 0.0, -6.0)[k], (FUR_OAK, FUR_PINE, FUR_ASH)[k], 10, rng)
+    _fur_man(p, f, 24.4, -7.8, (226, 224, 214))
     stacks = (
-        (4.2, -17.6, 12, FUR_PINE),
-        (10.4, -17.6, 10, FUR_OAK),
-        (4.2, -22.6, 9, FUR_WALNUT),
-        (10.4, -22.6, 13, FUR_PINE),
-        (16.6, -22.6, 11, FUR_ASH),
-        (6.2, -27.2, 10, FUR_OAK),
-        (12.4, -26.0, 12, FUR_PINE),
+        (6.2, -17.4, 12, FUR_PINE, 5.6),
+        (12.4, -17.4, 10, FUR_OAK, 5.6),
+        (6.2, -21.6, 9, FUR_WALNUT, 5.6),
+        (12.4, -21.6, 13, FUR_PINE, 5.6),
+        (18.6, -21.6, 11, FUR_ASH, 3.8),
+        (8.2, -25.2, 10, FUR_OAK, 5.4),
     )
-    for u, v, n, wood in stacks:
+    _fur_palazzo(p, f, rng)
+    for u, v in ((-9.4, -27.0), (-0.6, -26.8)):
+        _fur_yew(p, f, u, v)
+    for u, v, n, wood, long in stacks:
         _fur_shade(
             p,
             f,
             [
                 (u, v + 1.8),
-                (u + 5.6, v + 1.8),
-                (u + 6.8, v + 2.4),
-                (u + 6.8, v + 0.4),
+                (u + long, v + 1.8),
+                (u + long + 1.2, v + 2.4),
+                (u + long + 1.2, v + 0.4),
                 (u + 1.2, v),
             ],
             0.3,
         )
-        _fur_planks(p, f, u, v, 5.6, 1.8, n, wood, rng)
-    _fur_man(p, f, 17.0, -17.2, (226, 224, 214))
-    _fur_palazzo(p, f, rng)
-    for u, v in ((-11.4, -29.6), (-2.6, -29.0)):
-        _fur_yew(p, f, u, v)
+        _fur_planks(p, f, u, v, long, 1.8, n, wood, rng)
+    _fur_man(p, f, 18.6, -17.0, (226, 224, 214))
     return p.sprite()
 
 
@@ -1949,9 +1977,9 @@ def _fur_kilns(
     rng: random.Random,
 ) -> list[float]:
     """A row of `count` drying kilns side by side, each a long brick chamber under a low slate
-    gable, its iron doors at the front where the rails run in, one rolled open on the stacked
-    timber inside, and louvred cowls along its ridge drawing off the damp. Returns the middle of
-    each, along u."""
+    gable, the gables meeting in valleys over their shared walls, its iron doors at the front
+    where the rails run in, one rolled open on the stacked timber inside, and louvred cowls along
+    its ridge drawing off the damp. Returns the middle of each, along u."""
     u0, u1, v0, v1 = ground
     wide = (u1 - u0) / count
     rise = 1.4
@@ -1978,15 +2006,18 @@ def _fur_kilns(
             )
         gable = Face(f, a, v0, True)
         _brickwork(p, Wall(gable, b - a, eave, eave + rise), 0.4, eave + rise, FUR_BRICK, rng)
+        drop = 0.12 / 0.25
+        la, rb = (0.25 if k == 0 else 0.0), (0.25 if k == count - 1 else 0.0)
+        za, zb = eave - la * drop, eave - rb * drop
         _pane(p, gable, 0, b - a, 0, 0.4, shade(FUR_BRICK, 0.62))
         _face(
             p,
             f,
             [
-                (a - 0.25, v0 - 0.3, eave - 0.12),
+                (a - la, v0 - 0.3, za),
                 (c, v0 - 0.3, eave + rise + 0.05),
                 (c, v1 + 0.3, eave + rise + 0.05),
-                (a - 0.25, v1 + 0.3, eave - 0.12),
+                (a - la, v1 + 0.3, za),
             ],
             shade(FUR_SLATE, 1.08),
             0.7,
@@ -1996,8 +2027,8 @@ def _fur_kilns(
             f,
             [
                 (c, v0 - 0.3, eave + rise + 0.05),
-                (b + 0.25, v0 - 0.3, eave - 0.12),
-                (b + 0.25, v1 + 0.3, eave - 0.12),
+                (b + rb, v0 - 0.3, zb),
+                (b + rb, v1 + 0.3, zb),
                 (c, v1 + 0.3, eave + rise + 0.05),
             ],
             FUR_SLATE,
@@ -2014,7 +2045,7 @@ def _fur_kilns(
         _rod3(
             p,
             f,
-            (a - 0.2, v0 - 0.3, eave - 0.1),
+            (a - la, v0 - 0.3, za),
             (c, v0 - 0.3, eave + rise + 0.05),
             0.2,
             FUR_DRESSING,
@@ -2023,7 +2054,7 @@ def _fur_kilns(
             p,
             f,
             (c, v0 - 0.3, eave + rise + 0.05),
-            (b + 0.25, v0 - 0.3, eave - 0.12),
+            (b + rb, v0 - 0.3, zb),
             0.2,
             FUR_DRESSING,
         )
