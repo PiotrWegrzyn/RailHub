@@ -460,8 +460,8 @@ class TrackNetwork:
     ) -> list[int]:
         """The points a train that came in by `entry` can leave the cell by: either end of a
         station, the one it came in by too, turning round there; else the other end of each
-        piece of track, electrified if `electric` and maglev just when `maglev`, that starts
-        where it came in."""
+        piece of track, electrified if `electric`, that starts where it came in: its guideway for
+        a maglev, else its rails."""
         exits = self._memo().exits
         key = (cell, entry, electric, maglev)
         found = exits.get(key)
@@ -481,7 +481,7 @@ class TrackNetwork:
             if isinstance(piece, Track)
             and entry in piece.ends
             and (not electric or piece.electric)
-            and piece.maglev == maglev
+            and (piece.maglev if maglev else piece.rails)
         ]
 
     def leads(

@@ -999,15 +999,24 @@ class Railway:
     def run(self, months: float) -> None:
         """Moves every train on by this many months, in order of the right of way, each keeping
         on the way its signals set for it, the trains that asked first let on first
-        (railroads.sim.signals)."""
-        signals = Signals(self.network, self.trains)
+        (railroads.sim.signals): maglevs on the guideways, the rest on the rails under them,
+        neither ever holding up the other."""
+        signals = {
+            guided: Signals(
+                self.network,
+                [train for train in self.trains if ENGINES[train.engine].maglev == guided],
+                guided,
+            )
+            for guided in (False, True)
+        }
         queue = sorted(
             enumerate(self.trains),
             key=lambda pair: (not pair[1].first, not pair[1].asked, pair[1].asked, pair[0]),
         )
         for _, train in queue:
-            self._run(train, months, signals)
-            signals.leave(train)
+            own = signals[ENGINES[train.engine].maglev]
+            self._run(train, months, own)
+            own.leave(train)
 
     def route(
         self, start: Cell, end: Cell, electric: bool = False, maglev: bool = False

@@ -24,6 +24,7 @@ import numpy.typing as npt
 from PIL import Image, ImageDraw
 
 from railroads.sim.constructions import Constructions, Track, TrackWidth
+from railroads.sim.finance import guideway_beams
 from railroads.sim.grids import Cell, FloatArray, Grid
 from railroads.sim.steps import Steps, finish
 from railroads.sim.tilemap import Relief, TileMap
@@ -101,9 +102,17 @@ MAST_SIDE = 0.045
 MAST_GAP = 1.0
 MAST_HEIGHT = 3
 WIRE_HEIGHT = 2
-# Maglev track's concrete beam: how wide it is and how wide its darker edges, in cells.
+# Maglev track's concrete beam: how wide it is and how wide its darker edges, in cells; how high
+# over the ground its top runs and how deep it is, in art pixels, over the wires of electric track;
+# how far apart its pillars stand, in cells, and how wide each is, in cells.
 GUIDEWAY_WIDTH = 0.055
 GUIDEWAY_RIM = 0.008
+GUIDEWAY_LIFT = 7.0
+GUIDEWAY_DEPTH = 1.2
+PILLAR_GAP = 0.34
+PILLAR_WIDTH = 0.018
+# How far clear of the bed of the rails under a guideway the legs of its piers stand, in cells.
+PIER_CLEARANCE = 0.03
 
 
 @dataclass(frozen=True)
@@ -185,6 +194,10 @@ MAST: RGB = (96, 96, 104)
 GUIDEWAY: RGB = (196, 194, 188)
 GUIDEWAY_EDGE: RGB = (112, 110, 108)
 GUIDEWAY_GROOVE: RGB = (70, 72, 80)
+GUIDEWAY_SIDE: RGB = (150, 148, 142)
+PILLAR: RGB = (176, 174, 168)
+PILLAR_SHADED: RGB = (128, 126, 120)
+GUIDEWAY_SHADE = 70
 WIRE: RGB = (40, 40, 46)
 
 
@@ -194,17 +207,96 @@ def widened(pixels: float) -> float:
     return max(1.0, LEAST_BANK / (BANK * PIXEL_CELL_WIDTH * pixels))
 
 
-def _lay_guideway(
-    paint: Canvas, lanes: list[Path], lifts: list[float], cell: float, line: int
+def _lay_piers(
+    paint: Canvas, piers: tuple[Path, float], lifts: list[float], cell: float, s: int
 ) -> None:
-    """Maglev track: a pale concrete beam with darker edges and a groove down its middle where
-    rails and sleepers would be."""
+    """The piers of a guideway along a line, every PILLAR_GAP cells: a single pillar on the
+    line, or with a `straddle` a leg that far either side of it joined by a crosshead under the
+    beam, leaving out a leg that would stand in front of the rails as seen, so the pier reaches
+    over them from behind."""
+    line, straddle = piers
+    up = GUIDEWAY_LIFT * s
+    width = max(s, PILLAR_WIDTH * cell)
+    legs = [line] if not straddle else [_offset(line, straddle), _offset(line, -straddle)]
+    lengths = [_lengths(leg) for leg in legs]
+    middle = _lengths(line)
+    count = max(1, round(middle[-1] / (PILLAR_GAP * cell)))
+    for k in range(count):
+        share = (k + 0.5) / count
+        lift = float(np.interp(share * middle[-1], middle, lifts))
+        (cx, cy), _ = _point_at(line, middle, share * middle[-1])
+        tops = []
+        for leg, leg_lengths in zip(legs, lengths, strict=True):
+            (x, y), _ = _point_at(leg, leg_lengths, share * leg_lengths[-1])
+            if straddle and y - cy > width:
+                continue
+            foot, head = y - lift, y - lift - up + GUIDEWAY_DEPTH * s
+            paint.polygon(
+                [(x - width, head), (x, head), (x, foot), (x - width, foot)], fill=(*PILLAR, 255)
+            )
+            paint.polygon(
+                [(x, head), (x + width, head), (x + width, foot), (x, foot)],
+                fill=(*PILLAR_SHADED, 255),
+            )
+            tops.append((x, head))
+        if straddle and len(tops) == 1:
+            tops.append((cx, cy - lift - up + GUIDEWAY_DEPTH * s))
+        if len(tops) == 2:
+            (ax, ay), (bx, by) = sorted(tops)
+            paint.polygon(
+                [
+                    (ax - width, ay),
+                    (bx + width, by),
+                    (bx + width, by + width * 1.6),
+                    (ax - width, ay + width * 1.6),
+                ],
+                fill=(*PILLAR_SHADED, 255),
+            )
+
+
+def _beams(lanes: list[Path], beams: int) -> list[Path]:
+    """The lanes a guideway's beams run along: of track wider than its beams, those nearest
+    its middle."""
+    if len(lanes) <= beams:
+        return lanes
+    middle = _middle(lanes)
+    return sorted(lanes, key=lambda lane: math.dist(lane[0], middle[0]))[:beams]
+
+
+def _lay_guideway(
+    paint: Canvas,
+    lanes: list[Path],
+    lifts: list[float],
+    cell: float,
+    line: int,
+    s: int,
+    piers: tuple[Path, float] | None = None,
+) -> None:
+    """A maglev guideway high over the ground and any rails under it: a pale concrete beam over
+    each of its lanes with a darker side, darker edges and a groove down its middle, casting its
+    shadow on the ground below, on `piers` every PILLAR_GAP cells along their line: a single
+    pillar where they straddle nothing, else a frame of two legs either side of the rails with a
+    crosshead under the beam."""
+    up = GUIDEWAY_LIFT * s
+    deck = [lift + up for lift in lifts]
+    under = [lift + up - GUIDEWAY_DEPTH * s for lift in lifts]
+    half = GUIDEWAY_WIDTH / 2 * cell
     for lane in lanes:
-        edge = _raised_strip(lane, lifts, GUIDEWAY_WIDTH / 2 * cell)
+        cast = [(x + up * 0.6, y + up * 0.35) for x, y in lane]
+        paint.polygon(_raised_strip(cast, lifts, half), fill=(0, 0, 0, GUIDEWAY_SHADE))
+    if piers is not None:
+        _lay_piers(paint, piers, lifts, cell, s)
+    for lane in lanes:
+        side = _Strip(
+            _raised(_offset(lane, -half), deck) + _raised(_offset(lane, -half), under)[::-1]
+        )
+        paint.polygon(side, fill=(*GUIDEWAY_SIDE, 255))
+    for lane in lanes:
+        edge = _raised_strip(lane, deck, half)
         paint.polygon(edge, fill=(*GUIDEWAY_EDGE, 255))
         inner = (GUIDEWAY_WIDTH / 2 - GUIDEWAY_RIM) * cell
-        paint.polygon(_raised_strip(lane, lifts, inner), fill=(*GUIDEWAY, 255))
-        groove = _raised(lane, lifts)
+        paint.polygon(_raised_strip(lane, deck, inner), fill=(*GUIDEWAY, 255))
+        groove = _raised(lane, deck)
         paint.line(groove, fill=(*GUIDEWAY_GROOVE, 255), width=line, joint="curve")
 
 
@@ -870,6 +962,24 @@ class TrackArt:
             cast = [(x + FLYOVER_SHADOW * cell, y + FLYOVER_SHADOW * cell) for x, y in middle]
             paint.polygon(_raised_strip(cast, lifts, spread), fill=(0, 0, 0, FLYOVER_SHADE))
         self._lay_level(paint, shade, over, cell, wide, s, smoothing, card)
+        rail = max(1 if card else smoothing, round(LOOK.rail * GAUGE * wide))
+        guided = sorted(
+            (
+                item
+                for item in drawn
+                if item[0].piece.maglev and item[0].piece.bed != TrackBed.TUNNEL
+            ),
+            key=lambda item: float(np.mean([y for _, y in item[1]])),
+        )
+        for each, line, lanes, lifts in guided:
+            beams = _beams(lanes, guideway_beams(each.piece))
+            straddle = (
+                (_lane_spread(lanes, cell) + TRACK_BED / 2 + PIER_CLEARANCE) * wide
+                if each.piece.rails
+                else 0.0
+            )
+            piers = None if each.platform is not None else (line, straddle)
+            _lay_guideway(paint, beams, lifts, wide, rail, s, piers)
 
     def _lay_level(
         self,
@@ -905,14 +1015,14 @@ class TrackArt:
                     ramp = _raised_strip(lane, lifts, RAMP_WIDTH / 2 * wide)
                     paint.polygon(ramp, fill=(*RAMP_EARTH, 255))
         for each, _, lanes, lifts in ground:
-            if each.piece.bed == TrackBed.GROUND:
+            if each.piece.bed == TrackBed.GROUND and each.piece.rails:
                 for lane in lanes:
                     bank = _raised_strip(lane, lifts, BANK / 2 * wide)
                     paint.polygon(bank, fill=(*look.shoulder, 255))
         for each, line, lanes, lifts in ground:
             if each.platform is not None:
                 self._lay_platform(paint, line, lanes, lifts, each.platform, (cell, wide), s)
-        railed = [item for item in ground if not item[0].piece.maglev]
+        railed = [item for item in ground if item[0].piece.rails]
         for each, _, lanes, lifts in railed:
             if each.piece.bed == TrackBed.GROUND:
                 for lane in lanes:
@@ -921,9 +1031,6 @@ class TrackArt:
         rail = max(1 if card else smoothing, round(look.rail * GAUGE * wide))
         side = max(1, round(RAIL_SIDE * rail))
         shift = (SHADE_WAY[0] * SHADE_SHIFT * wide, SHADE_WAY[1] * SHADE_SHIFT * wide)
-        for each, _, lanes, lifts in ground:
-            if each.piece.maglev:
-                _lay_guideway(paint, lanes, lifts, wide, rail)
         sleepers = [
             sleeper
             for each, _, lanes, lifts in railed
@@ -1006,7 +1113,9 @@ class TrackArt:
                 measure.polygon(_arch(portal, s), fill=portal.lift / s)
             return
         half = (max(BANK, BRIDGE_WIDTH) / 2 + _lane_spread(lanes, cell) + SHADOW_REACH) * cell
-        rises = (0, (MAST_HEIGHT + 1) * s) if laid.piece.electric else (0,)
+        rises: tuple[float, ...] = (0, (MAST_HEIGHT + 1) * s) if laid.piece.electric else (0,)
+        if laid.piece.maglev:
+            rises = (*rises, GUIDEWAY_LIFT * s)
         if laid.piece.electric:
             half += MAST_SIDE * cell
         for (a, b), (la, lb) in zip(
@@ -1061,7 +1170,8 @@ class TrackArt:
     def _through_stations(self, near: tuple[int, int, int, int]) -> list[_Laid]:
         """The track through each station and added platform near the area, straight between its
         two ends with its platform beside it: double where double track comes in, electric where
-        electric track comes in at both ends, maglev where only maglev track comes in."""
+        electric track comes in at both ends, with rails where track with rails comes in and a
+        guideway over them where a guideway comes in."""
         laid = []
         for cell in self.constructions.every_station_cell():
             if not self._near(cell, near):
@@ -1072,15 +1182,16 @@ class TrackArt:
 
     def station_piece(self, cell: Cell) -> Track:
         """The track drawn through a station, straight between its two ends: double where
-        double track comes in, electric where electric track comes in at both ends, maglev where
-        only maglev track comes in."""
+        double track comes in, electric where electric track comes in at both ends, with rails
+        where track with rails comes in and a guideway over them where a guideway comes in."""
         run = self.constructions.station_ends(cell)
         joined = [_joined(self.constructions, cell, point) for point in run]
         electric = all(any(piece.electric for piece in found) for found in joined)
         coming_in = [piece for found in joined for piece in found]
-        maglev = bool(coming_in) and all(piece.maglev for piece in coming_in)
+        maglev = any(piece.maglev for piece in coming_in)
+        rails = not coming_in or any(piece.rails for piece in coming_in)
         width = max((piece.width for found in joined for piece in found), default=TrackWidth.SINGLE)
-        return Track(cell, run, width, TrackBed.GROUND, electric and not maglev, maglev)
+        return Track(cell, run, width, TrackBed.GROUND, electric and rails, maglev, rails=rails)
 
     def riding_side(self, piece: Track, share: float, forward: bool, lane: int = 0) -> float:
         """How far a train `share` of the way along the piece, from its first end to its

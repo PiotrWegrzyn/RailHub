@@ -685,23 +685,28 @@ def test_electric_track_hangs_wires_over_it(sheet: SpriteSheet) -> None:
     assert wired.any(axis=1)[: track_rows.min()].any()
 
 
-def test_maglev_track_is_a_beam_without_rails(sheet: SpriteSheet) -> None:
+def test_a_guideway_on_its_own_is_a_beam_without_rails(sheet: SpriteSheet) -> None:
     bare = track_chunk(sheet, [], resolution=FINEST)[1]
     plain = track_chunk(sheet, [Track((10, 3), (0, 6))], resolution=FINEST)[1]
 
-    guideway = track_chunk(sheet, [Track((10, 3), (0, 6), maglev=True)], resolution=FINEST)[1]
-
-    def rail_coloured(chunk: np.ndarray) -> int:
-        return int((np.abs(chunk[..., :3].astype(int) - LOOK.rail_head).max(axis=-1) < 12).sum())
-
-    def concrete(chunk: np.ndarray) -> int:
-        rgb = chunk[..., :3].astype(int)
-        grey = rgb.max(axis=-1) - rgb.min(axis=-1) < 16
-        return int((grey & (rgb.min(axis=-1) > 150) & (rgb.max(axis=-1) < 220)).sum())
+    alone = Track((10, 3), (0, 6), maglev=True, rails=False)
+    guideway = track_chunk(sheet, [alone], resolution=FINEST)[1]
+    over_rails = track_chunk(sheet, [Track((10, 3), (0, 6), maglev=True)], resolution=FINEST)[1]
 
     assert (guideway != bare).any()
-    assert rail_coloured(guideway) * 4 < rail_coloured(plain)
-    assert concrete(guideway) > 2 * concrete(plain)
+    assert _rail_coloured(guideway) * 4 < _rail_coloured(plain)
+    assert _rail_coloured(over_rails) * 2 > _rail_coloured(plain)
+    assert _concrete(guideway) > 2 * _concrete(plain)
+
+
+def _rail_coloured(chunk: np.ndarray) -> int:
+    return int((np.abs(chunk[..., :3].astype(int) - LOOK.rail_head).max(axis=-1) < 12).sum())
+
+
+def _concrete(chunk: np.ndarray) -> int:
+    rgb = chunk[..., :3].astype(int)
+    grey = rgb.max(axis=-1) - rgb.min(axis=-1) < 16
+    return int((grey & (rgb.min(axis=-1) > 150) & (rgb.max(axis=-1) < 220)).sum())
 
 
 def test_track_keeps_one_width_on_the_screen_whichever_way_it_runs(sheet: SpriteSheet) -> None:
@@ -717,9 +722,9 @@ def test_track_keeps_one_width_on_the_screen_whichever_way_it_runs(sheet: Sprite
 
 @pytest.mark.parametrize(
     ("kinds", "maglev"),
-    [((True, True), True), ((True, None), True), ((True, False), False), ((None, None), False)],
+    [((True, True), True), ((True, None), True), ((True, False), True), ((None, None), False)],
 )
-def test_a_station_shows_a_guideway_where_only_maglev_track_comes_in(
+def test_a_station_shows_a_guideway_where_a_guideway_comes_in(
     sheet: SpriteSheet, kinds: tuple[bool | None, bool | None], maglev: bool
 ) -> None:
     sides = ((10, 3), (10, 5))

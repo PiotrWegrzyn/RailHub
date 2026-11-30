@@ -234,12 +234,11 @@ def bridge_tip(bridge: Bridge) -> str:
 
 
 MAGLEV_TIP = (
-    f"A concrete guideway for maglev engines, which run on nothing else, and nothing else runs "
-    f"on it: {dollars(MAGLEV_TRACK_PRICE)} a cell more, {dollars(MAGLEV_TRACK_UPKEEP)} a month "
-    f"more ({TRACK_WIDTH_UPKEEP_FACTORS[TrackWidth.DOUBLE]:g} times that on double track, "
-    f"{TRACK_WIDTH_UPKEEP_FACTORS[TrackWidth.QUADRUPLE]:g} on quadruple). Laid over "
-    "your track it takes "
-    "the place of the rails."
+    "A concrete guideway on pillars for maglev engines, which run on nothing else, and nothing "
+    f"else runs on it: {dollars(MAGLEV_TRACK_PRICE)} a cell and {dollars(MAGLEV_TRACK_UPKEEP)} a "
+    "month for each beam, one on single track and two on double; it is never quadruple. Laid "
+    "along your track it stands above the rails, which other trains go on running on, and maglevs "
+    "and trains under them never wait for each other."
 )
 
 
@@ -338,7 +337,7 @@ class BuildMenu:
         if not self.quadruple_open and self.track_width == TrackWidth.QUADRUPLE:
             self.lay(TrackWidth.DOUBLE, self.electric, self.maglev)
         for width, label, tooltip in WIDTH_BUTTONS:
-            if width == TrackWidth.QUADRUPLE and not self.quadruple_open:
+            if width == TrackWidth.QUADRUPLE and (not self.quadruple_open or self.maglev):
                 continue
             if toggle_button(label, self.track_width == width, tooltip, (0, BUTTON_HEIGHT)):
                 self.lay(width, self.electric, self.maglev)
@@ -391,8 +390,11 @@ class BuildMenu:
         self.preview_to = None
 
     def lay(self, width: TrackWidth, electric: bool, maglev: bool = False) -> None:
-        """Sets what the track tool lays, and plans the previewed track again. Maglev track
-        carries no wires, so choosing one leaves out the other."""
+        """Sets what the track tool lays, and plans the previewed track again. A maglev guideway
+        carries no wires and is single or double, so choosing one leaves out wires and quadruple
+        track."""
+        if maglev and width == TrackWidth.QUADRUPLE:
+            width = TrackWidth.DOUBLE
         self.track_width, self.electric, self.maglev = width, electric and not maglev, maglev
         self.preview_to = None
 
@@ -665,11 +667,11 @@ def _track_lines(
         }[piece.width]
         for side in sides:
             lane = points if not side else lane_of(index, side)
+            if piece.rails:
+                lines.append((lane, shade(RAIL), max(1.0, width * 0.5)))
             if piece.maglev:
                 lines.append((lane, shade(GUIDEWAY_EDGE), width * 1.3))
                 lines.append((lane, shade(GUIDEWAY), width * 0.9))
-            else:
-                lines.append((lane, shade(RAIL), max(1.0, width * 0.5)))
     for piece, points in pieces:
         if piece.electric and piece.bed != TrackBed.TUNNEL:
             lifted = [imgui.ImVec2(point.x, point.y - width * 1.2) for point in points]
