@@ -97,11 +97,16 @@ TURNOUT_RADIUS = 0.6
 CROSSOVER_SLOPE = 4.0
 
 # Overhead wires on electric track: how far beside the track their masts stand and how far
-# apart, in cells, and how tall the masts are and how high the wires hang, in art pixels.
+# apart, in cells, and how tall the masts are and how high the wires hang, in art pixels; and how
+# thick the wires, the masts and the arms holding the wires over the track are, in cells, though
+# never thinner than a pixel of the screen.
 MAST_SIDE = 0.045
 MAST_GAP = 1.0
 MAST_HEIGHT = 3
 WIRE_HEIGHT = 2
+WIRE_WIDTH = 0.003
+MAST_WIDTH = 0.008
+ARM_WIDTH = 0.005
 # Maglev track's concrete beam: how wide it is and how wide its darker edges, in cells; how high
 # over the ground its top runs and how deep it is, in art pixels, over the wires of electric track;
 # how far apart its pillars stand, in cells, and how wide each is, in cells.
@@ -1245,7 +1250,7 @@ class TrackArt:
                     _lay_portal(paint, portal, s)
         for each, line, lanes, lifts in ground:
             if each.piece.electric:
-                self._hang_wires(paint, line, lanes, lifts, cell, s)
+                self._hang_wires(paint, line, lanes, lifts, (cell, wide), s, smoothing)
 
     def _flyover_deck(
         self,
@@ -1883,18 +1888,24 @@ class TrackArt:
         line: Path,
         lanes: list[Path],
         lifts: list[float],
-        cell: float,
+        cells: tuple[float, float],
         s: int,
+        smoothing: int,
     ) -> None:
         """A wire over each track, and masts at even steps along the piece on the far side of
-        it from the viewer, each with an arm reaching over the track to hold the wires."""
+        it from the viewer, each with an arm reaching over the track to hold the wires. `cells`
+        holds a cell's width on the picture and the width track's parts are measured by."""
+        cell, wide = cells
+        wire, mast, arm = (
+            max(smoothing, round(width * wide)) for width in (WIRE_WIDTH, MAST_WIDTH, ARM_WIDTH)
+        )
         lengths = _lengths(line)
         count = max(1, round(lengths[-1] / (MAST_GAP * cell)))
         for lane in lanes:
-            wire = [
+            hung = [
                 (x, y - lift - WIRE_HEIGHT * s) for (x, y), lift in zip(lane, lifts, strict=True)
             ]
-            paint.line(wire, fill=(*WIRE, 255), width=s)
+            paint.line(hung, fill=(*WIRE, 255), width=wire)
         for k in range(count):
             along = (k + 0.5) * lengths[-1] / count
             _, (ux, uy) = _point_at(line, lengths, along)
@@ -1910,8 +1921,8 @@ class TrackArt:
             near = (near[0], near[1] - lift)
             bx, by = back[0] + far[0] * MAST_SIDE * cell, back[1] + far[1] * MAST_SIDE * cell - lift
             top = (bx, by - MAST_HEIGHT * s)
-            paint.line([(bx, by), top], fill=(*MAST, 255), width=s)
-            paint.line([top, (near[0], near[1] - WIRE_HEIGHT * s)], fill=(*MAST, 255), width=s)
+            paint.line([(bx, by), top], fill=(*MAST, 255), width=mast)
+            paint.line([top, (near[0], near[1] - WIRE_HEIGHT * s)], fill=(*MAST, 255), width=arm)
 
 
 @dataclass(frozen=True)
