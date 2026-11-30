@@ -47,13 +47,13 @@ from railroads.ui.search import goods_of
 from railroads.ui.theme import (
     BRASS,
     LIST_TABLE_FLAGS,
-    WINDOW_TOP,
     building_name,
     colored,
     good_amount,
     good_icon,
     rarity_rgba,
     tip,
+    window_top,
 )
 from railroads.words import counted, dollars, share_of, tonnes_text
 
@@ -205,7 +205,7 @@ class HelpWindow:
             return
         display = imgui.get_io().display_size
         imgui.set_next_window_pos(
-            (display.x / 2, WINDOW_TOP), imgui.Cond_.first_use_ever.value, (0.5, 0.0)
+            (display.x / 2, window_top()), imgui.Cond_.first_use_ever.value, (0.5, 0.0)
         )
         imgui.set_next_window_size(WINDOW_SIZE, imgui.Cond_.first_use_ever.value)
         title = f"{fa.ICON_FA_QUESTION_CIRCLE}  Buildings, goods and engines###help"
@@ -487,6 +487,11 @@ _NO_MAKER = {Good.PASSENGERS: "every building", Good.MAIL: "every building"}
 _NO_BUYER = {Good.PASSENGERS: "every building", Good.MAIL: "every building"}
 
 
+def amount_text(amount: float) -> str:
+    """An amount a month as the tables show it: whole from ten up, else to two figures."""
+    return f"{amount:,.0f}" if amount >= 10 else f"{amount:.2g}"
+
+
 def _draw_makes(row: BuildingHelp) -> None:
     if row.kind in PORT_KINDS:
         imgui.text_disabled("goods drawn by tier, see Ports")
@@ -496,7 +501,7 @@ def _draw_makes(row: BuildingHelp) -> None:
     for index, (good, amount) in enumerate(row.makes):
         if index:
             imgui.same_line(0, 10)
-        good_amount(good, f"{amount:g}")
+        good_amount(good, amount_text(amount))
 
 
 def _draw_wants(row: BuildingHelp) -> None:
@@ -505,7 +510,7 @@ def _draw_wants(row: BuildingHelp) -> None:
     for index, (need, amount, since) in enumerate(row.wants):
         if index:
             imgui.same_line(0, 10)
-        good_amount(need, f"{amount:g}")
+        good_amount(need, amount_text(amount))
         if since:
             imgui.same_line(0, 2)
             imgui.text_disabled(f"({since})")
