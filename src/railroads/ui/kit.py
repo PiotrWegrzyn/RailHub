@@ -51,6 +51,8 @@ PAGE_ROUNDING = 12.0
 BUTTON_ROUNDING = 9.0
 BUTTON_PADDING = (12.0, 7.0)
 DRAWER_GAP = 6.0
+# The narrowest a drawer gets where the screen leaves little room beside its window.
+DRAWER_LEAST = 240.0
 BAR_INSET = 3.0
 BAR_PAD = 8.0
 TITLE_SCALE = 1.25
@@ -122,11 +124,13 @@ def begin_drawer(
     title: str, key: str, count: str, beside: tuple[imgui.ImVec2, imgui.ImVec2], width: float
 ) -> tuple[bool, bool]:
     """Begins a drawer sliding out of the right of a window standing `beside` (window_rect), level
-    with its top and as tall: `title` in spaced bone capitals with `count` after it and a round
+    with its top and as tall, `width` wide or as wide as the screen leaves room for: `title` in spaced bone capitals with `count` after it and a round
     button closing it. Returns whether it is shown and whether it stays open; end_drawer ends
     it."""
     pos, size = beside
-    imgui.set_next_window_pos((pos.x + size.x + DRAWER_GAP, pos.y), imgui.Cond_.always.value)
+    left = pos.x + size.x + DRAWER_GAP
+    width = max(DRAWER_LEAST, min(width, imgui.get_io().display_size.x - left - DRAWER_GAP))
+    imgui.set_next_window_pos((left, pos.y), imgui.Cond_.always.value)
     imgui.set_next_window_size((width, size.y), imgui.Cond_.always.value)
     flags = (
         imgui.WindowFlags_.no_resize.value
@@ -480,12 +484,13 @@ def dot(colour: Rgba, size: float | None = None) -> None:
     imgui.get_window_draw_list().add_circle_filled(centre, radius, rgba_u32(colour), 16)
 
 
-def bar(now: float, most: float, fill: Rgba) -> None:
-    """A bar as wide as the room left on the line, filled for `now` of `most` from the left, with
+def bar(now: float, most: float, fill: Rgba, width: float | None = None) -> None:
+    """A bar `width` wide, or as wide as the room left on the line, filled for `now` of `most` from
+    the left, with
     both amounts on it: `now` at its start, or just past a fill too short to hold it, and `most`
     at its end, in bone where the fill is under them and in ink and greyish brown where it is
     not."""
-    width = imgui.get_content_region_avail().x
+    width = imgui.get_content_region_avail().x if width is None else width
     height = imgui.get_frame_height()
     imgui.dummy((width, height))
     low = imgui.get_item_rect_min()
@@ -517,6 +522,47 @@ def bar(now: float, most: float, fill: Rgba) -> None:
         draw.add_text((start, line), rgba_u32(ink), shown)
         draw.add_text((end, line), rgba_u32(dim), whole)
         draw.pop_clip_rect()
+
+
+def meter(share: float, fill: Rgba, text: str, width: float | None = None) -> None:
+    """A bar `width` wide, or as wide as the room left on the line, filled for `share` from the
+    left (past 1 full), with `text` on it at its start, in bone over the fill and ink past it."""
+    room = imgui.get_content_region_avail().x if width is None else width
+    height = imgui.get_frame_height()
+    imgui.dummy((room, height))
+    low = imgui.get_item_rect_min()
+    top, bottom = low.y + BAR_INSET, low.y + height - BAR_INSET
+    right = low.x + room
+    rounding = (bottom - top) / 2
+    draw = imgui.get_window_draw_list()
+    draw.add_rect_filled((low.x, top), (right, bottom), rgba_u32(TRACK), rounding)
+    reach = low.x + room * min(max(share, 0.0), 1.0)
+    if reach > low.x:
+        draw.push_clip_rect((low.x, top), (reach, bottom), True)
+        draw.add_rect_filled((low.x, top), (right, bottom), rgba_u32(fill), rounding)
+        draw.pop_clip_rect()
+    line = low.y + (height - imgui.get_text_line_height()) / 2
+    for left, right_edge, colour in ((reach, right, INK), (low.x, reach, BONE)):
+        if right_edge <= left:
+            continue
+        draw.push_clip_rect((left, top), (right_edge, bottom), True)
+        draw.add_text((low.x + BAR_PAD, line), rgba_u32(colour), text)
+        draw.pop_clip_rect()
+
+
+def chip(text: str, what: str = "") -> None:
+    """A small beige chip on the line holding a short `text`, saying `what` it is on hover."""
+    size = imgui.calc_text_size(text)
+    pad = 8.0
+    height = imgui.get_frame_height() - 4
+    low = imgui.get_cursor_screen_pos()
+    imgui.dummy((size.x + 2 * pad, height))
+    draw = imgui.get_window_draw_list()
+    high = (low.x + size.x + 2 * pad, low.y + height)
+    draw.add_rect_filled(low, high, rgba_u32(BEIGE), height / 2)
+    draw.add_text((low.x + pad, low.y + (height - size.y) / 2), rgba_u32(INK), text)
+    if what:
+        tip(what)
 
 
 def none_mark() -> None:
