@@ -5,7 +5,7 @@ import json
 import zipfile
 from collections.abc import Sequence
 from dataclasses import dataclass
-from functools import cached_property
+from functools import cache, cached_property
 from pathlib import Path
 from typing import Self, overload
 
@@ -164,6 +164,13 @@ class ByteSheet:
     @cached_property
     def sizes(self) -> npt.NDArray[np.int64]:
         return np.array([[p.shape[1], p.shape[0]] for p in self.pixels], dtype=np.int64)
+
+
+@cache
+def map_sheets() -> tuple[SpriteSheet, SpriteSheet, ByteSheet]:
+    """The sheet every pixel map draws from, the same drawn finer and finest, loaded once for all
+    the maps shown: the one in play and the layout behind the main menu."""
+    return SpriteSheet.load(), SpriteSheet.load_fine(), SpriteSheet.load_finest()
 
 
 def sprite_name(index: int) -> str:
