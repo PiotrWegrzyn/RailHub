@@ -1,13 +1,19 @@
-"""What runs behind the main menu: a layout of its own filling the screen, drawn by the map's own
-layers, so its ground, buildings, track, signals and trains look as they do in play. A city stands
-round its station, with an engine shed beside it, on a double-track main line, which crosses a
-river on a stone bridge and meets a branch to the wooded hills in a triangle of junctions. Mega
-works stand by the river and mines in the hills. A single-track goods line crosses a stream on a
-wooden bridge to a village among the farms in front, and a maglev guideway comes down out of the
-hills, flies over both lines and crosses the stream on a concrete bridge. Trains of every era run
-on every line, between stations out of sight past the edges of the screen."""
+"""What runs behind the main menu: a layout of its own in YEAR filling the screen, drawn by the
+map's own layers, so its ground, buildings, track, signals and trains look as they do in play. A
+town on the sea stands round its big station, reached by four tracks, two skyscrapers among its
+blocks of flats, with a platform of the station and its engine shed turned to face the view, two
+mega works and a few small ones by the line, an airport, and a mega port and a refinery on the
+shore. A straight double-track line runs from the station past them to another among the farms
+and on out of sight, and a double-track line with the maglev's guideway on pillars over it sweeps
+along the wooded hills under the mountains, past a logging camp and a sawmill, across the main
+line and over a river on a concrete bridge. Trains run on the rails and maglevs on the guideway
+over them, to and from stations out of sight past the edges of the screen.
+
+In the browser the page shows a picture of the layout while the game loads (web/menu.webp, taken
+with web/index.html's &backdrop), and once the layout is drawn that picture fades into it."""
 
 import random
+import sys
 import time
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
@@ -38,6 +44,7 @@ from railroads.sim.trains import ENGINES, Engine, Kind, Power, Stop
 from railroads.ui.iso_camera import LOOKS, PIXEL_CELL_WIDTH, ZOOM_CELL_WIDTHS, IsoCamera
 from railroads.ui.ornate import DEEP
 from railroads.ui.pixel.layer import PixelLayer
+from railroads.ui.pixel.road_surfaces import motoring
 from railroads.ui.pixel.shaded_ground import ShadedGround
 from railroads.ui.pixel.sheet import map_sheets
 from railroads.ui.pixel.signal_layer import SignalLayer
@@ -49,163 +56,160 @@ ROWS, COLS = 44, 48
 # The ways track leaves a cell, by the track point it goes through (Grid.track_points): the
 # middle of one of the six edges, or the top or bottom corner.
 E, SE, S, SW, W, NW, N, NE = 0, 2, 3, 4, 6, 8, 9, 10
-# The row the main line runs along, and its stations: the city's, and one past each end of it.
+# The row the main line runs along, and its stations, the map growing newer from west to east:
+# one out of sight past the west end, the old town's and the farms', and the city's below the
+# line, the line turning down to it, with its platform on a spur off its far end, turned along
+# the spur.
 LINE = 24
-WEST, CITY, EAST = (LINE, 6), (LINE, 19), (LINE, 37)
-# Where the branch to the hills leaves the main line, its station past them, and where the
-# triangle's third side leaves the main line to meet it.
-BRANCH, NORTH, TRIANGLE = (LINE, 27), (6, 36), (LINE, 29)
-# Where the goods line to the farms leaves the main line, and the station it runs to.
-FARM_JUNCTION, FARMS = (LINE, 31), (32, 27)
-# The maglev's stations, past the hills and past the farms.
-MAGLEV_NORTH, MAGLEV_SOUTH = (6, 34), (40, 33)
+WEST, OLD_TOWN, FARMS, CITY = (LINE, 2), (LINE, 15), (LINE, 20), (26, 25)
+PLATFORM, PLATFORM_WAY = (27, 26), (NW, SE)
+CITY_LEVEL = 4
+FARMS_LEVEL = 2
+# The airport's station behind the city, and the station out of sight down the coast at the
+# other end of the line under the maglev's guideway.
+AIRPORT, COAST_END = (22, 30), (41, 17)
+AIRPORT_LEVEL = 2
 # Every station and the way its track runs through it.
 STATIONS: dict[Cell, tuple[int, int]] = {
     WEST: (E, W),
+    OLD_TOWN: (E, W),
+    FARMS: (E, W),
     CITY: (E, W),
-    EAST: (E, W),
-    NORTH: (SW, NE),
-    FARMS: (SW, NE),
-    MAGLEV_NORTH: (SW, NE),
-    MAGLEV_SOUTH: (SE, NW),
+    AIRPORT: (E, W),
+    COAST_END: (N, S),
 }
 # The lines, laid a piece of track to a cell: the first cell, the point track comes into it by,
-# the point it leaves each cell by in turn, how many tracks wide it is and whether it is maglev
-# guideway. The main line, from the west end to the city and on over the river to the east end,
-# and the spur off it into the city's engine shed; the branch, leaving it at one corner of the
-# triangle and going on into the hills, and the triangle's third side, meeting the branch at the
-# triangle's tip; the goods line to the farms, over the stream; and the maglev, coming down out of
-# the hills beside the branch, turning to fly straight over the main line and turning again to
-# cross the stream and fly over the goods line.
+# the point it leaves each cell by in turn, how many tracks wide it is and whether a maglev
+# guideway stands on pillars over its rails. The main line, two tracks from the west end through
+# the old town and the farms and down towards the city, four from the engine shed on; the spurs
+# into the engine shed and round from the city's station to its platform; and the line under the
+# guideway, from the airport across behind the city, turning down across the main line and over
+# the river, and on down the coast.
 LINES: tuple[tuple[Cell, int, tuple[int, ...], TrackWidth, bool], ...] = (
-    ((LINE, 7), W, (E,) * 12, TrackWidth.DOUBLE, False),
-    ((LINE, 20), W, (E,) * 17, TrackWidth.DOUBLE, False),
-    ((LINE, 20), W, (SE,), TrackWidth.SINGLE, False),
-    (BRANCH, W, (NE,) * 18, TrackWidth.DOUBLE, False),
-    (TRIANGLE, E, (NW, NW, NE), TrackWidth.DOUBLE, False),
-    (FARM_JUNCTION, E, (SW,) * 8, TrackWidth.SINGLE, False),
-    ((7, 33), NE, (SW,) * 15 + (S, S, SE) + (SE,) * 13, TrackWidth.SINGLE, True),
+    ((LINE, 3), W, (E,) * 12, TrackWidth.DOUBLE, False),
+    ((LINE, 16), W, (E,) * 4, TrackWidth.DOUBLE, False),
+    ((LINE, 21), W, (E, E, SE), TrackWidth.DOUBLE, False),
+    ((25, 23), NW, (SE, E), TrackWidth.QUADRUPLE, False),
+    ((25, 23), NE, (SE,), TrackWidth.SINGLE, False),
+    ((26, 26), W, (SE,), TrackWidth.SINGLE, False),
+    ((22, 29), E, (W,) * 6 + (SW,) * 11 + (S,) * 4, TrackWidth.DOUBLE, True),
 )
-CITY_LEVEL = 4
-FARMS_LEVEL = 2
-# The city station's engine shed, in the cell the spur off the main line runs into, and the way
-# its own track runs through it.
-SHED, SHED_WAY = (25, 20), (SE, NW)
-# The first row of the wooded hills along the back, and the first row of the plain in front of
-# them in each column, which comes further forward on the right.
-HILLS_FROM = 8
-FOOT = (18,) * 10 + (19,) * 6 + (18,) + (17,) * 8 + (18, 20) + (21,) * 7 + (20, 19) + (18,) * 12
-# How high the land stands, in metres: the plain, and the hills rising CLIMB more for every row
-# further back.
-PLAIN, HILLS, CLIMB = 200, 300, 30
-# The river's cells in each row, from where it comes out of the hills to the front edge.
-RIVER: dict[int, tuple[int, ...]] = {
-    17: (24,),
-    18: (24,),
-    19: (23,),
-    20: (24,),
-    21: (23,),
-    22: (24,),
-    23: (23,),
-    24: (23,),
-    25: (23,),
-    26: (23,),
-    27: (22,),
-    28: (23,),
-    29: (23,),
-    30: (24,),
-    31: (24,),
-    32: (24, 25),
-    33: (24,),
-    34: (24,),
-    35: (23,),
-    36: (23,),
-    37: (22,),
-    38: (23,),
-    39: (23,),
-    40: (24,),
-    41: (24,),
-    42: (24,),
-    43: (24,),
+# The city's engine shed, in the cell the spur off the main line runs into, and the way its own
+# track runs through it: its lead runs out towards the line, so its stalls face the view.
+SHED, SHED_WAY = (24, 24), (SW, NE)
+# The first row of the foothills under the mountains in each column, coming further down at
+# the sides, where the menu's panel does not hide them; how many rows of foothills there are
+# before the plain; how many rows of meadow lie under them before the woods, as trees on and
+# just under the slopes would be drawn stretched up them; and the first row of the plain clear
+# of woods in each column.
+FOOT = (
+    (15,) * 10
+    + (16, 16, 15, 15, 16, 16, 15, 15, 16, 16, 15)
+    + (14,) * 5
+    + (15, 16, 17, 17, 16, 15, 16, 17, 17, 16, 15, 15)
+    + (16, 16, 15, 15, 16, 16, 15, 15, 16, 16)
+)
+HILL_ROWS = 1
+MEADOW_ROWS = 2
+WOODS_FOOT = (22,) * 21 + (23,) * 3 + (22,) * 3 + (21,) * 21
+# How high the land stands, in metres: the plain by the sea, and the hills rising CLIMB more for
+# every row further back; the mountains rise on their own ridges (railroads.ui.pixel.relief).
+PLAIN, HILLS, CLIMB, MOUNTAINS = 40, 120, 40, 300
+# The sea, by the first column of sea in each row from where the coast comes into view.
+COAST: dict[int, int] = {
+    row: col
+    for row, col in zip(
+        range(20, ROWS),
+        (34, 33, 34, 32, 33, 31, 31, 29, 29, 28, 28) + (27, 28) * 6 + (27,),
+        strict=True,
+    )
 }
-# The stream joining the river from the east, from where it flows in up to where it comes out of
-# the hills.
-STREAM: tuple[Cell, ...] = (
-    (28, 24),
-    (28, 25),
-    (28, 26),
-    (28, 27),
-    (28, 28),
-    (28, 29),
-    (28, 30),
-    (27, 30),
-    (27, 31),
-    (27, 32),
-    (26, 33),
-    (26, 34),
-    (26, 35),
-    (26, 36),
-    (26, 37),
-    (26, 38),
-    (25, 38),
-    (24, 39),
-    (23, 39),
-    (22, 40),
-    (21, 40),
-    (20, 41),
-    (19, 41),
-    (18, 42),
+# The river, from its mouth on the sea to where it comes in from the west.
+RIVER: tuple[Cell, ...] = (
+    (31, 26),
+    (31, 25),
+    (31, 24),
+    (32, 24),
+    (32, 23),
+    (32, 22),
+    (33, 20),
+    (33, 19),
+    (33, 18),
+    (32, 18),
+    (32, 17),
+    (32, 16),
+    (33, 14),
+    (33, 13),
+    (33, 12),
+    (32, 12),
+    (32, 11),
+    (32, 10),
+    (33, 8),
+    (33, 7),
+    (33, 6),
+    (32, 6),
+    (32, 5),
+    (32, 4),
+    (33, 2),
+    (33, 1),
+    (33, 0),
 )
-# Woods in front, as (first row, last row, first column, last column).
-WOODS = ((35, 43, 0, 17), (34, 43, 32, 47), (27, 29, 39, 47))
-# The city round its station, by how many steps away from it each cell is: tall blocks in the
-# middle, tenements round them and houses at the edge, and the buildings standing out in it.
-CITY_STEPS = 5
+# The city round its station, by how many steps away from it each cell is: blocks of flats in
+# the middle, tenements round them and houses at the edge, with no more than tenements in front
+# of the line, where they would hide it; and the buildings standing out in it.
+CITY_STEPS = 3
 CITY_RINGS: tuple[tuple[BuildingKind, ...], ...] = (
-    (BuildingKind.SKYSCRAPER, BuildingKind.FLATS, BuildingKind.FLATS, BuildingKind.FLATS),
-    (BuildingKind.FLATS, BuildingKind.FLATS, BuildingKind.TENEMENT, BuildingKind.TENEMENT),
-    (BuildingKind.TENEMENT,) * 4 + (BuildingKind.HOUSE,) * 2,
-    (BuildingKind.TENEMENT,) + (BuildingKind.HOUSE,) * 4,
-    (BuildingKind.HOUSE,) * 3,
+    (BuildingKind.FLATS,) * 3,
+    (BuildingKind.FLATS, BuildingKind.TENEMENT, BuildingKind.TENEMENT, BuildingKind.TENEMENT),
+    (BuildingKind.TENEMENT, BuildingKind.HOUSE, BuildingKind.HOUSE, BuildingKind.HOUSE),
 )
 LANDMARKS: dict[Cell, tuple[BuildingKind, ...]] = {
-    (21, 19): (BuildingKind.CATHEDRAL,),
-    (21, 17): (BuildingKind.BASILICA,),
-    (22, 17): (BuildingKind.THEATRE,),
-    (26, 18): (BuildingKind.HOSPITAL,),
-    (20, 21): (BuildingKind.BREWERY, BuildingKind.BAKERY),
-    (27, 20): (BuildingKind.TEXTILE_MILL,),
-    (30, 19): (BuildingKind.MANOR,),
+    (25, 26): (BuildingKind.SKYSCRAPER, BuildingKind.FLATS),
+    (24, 26): (BuildingKind.SKYSCRAPER, BuildingKind.FLATS),
+    (25, 27): (BuildingKind.CATHEDRAL,),
+    (27, 23): (BuildingKind.THEATRE,),
 }
-# The mega works on both banks of the river by the main line.
+# The mega works by the city's station, the airport under its own station past the city with the
+# newest works round it, the mega port and the refinery on the shore, and the sawmill and the
+# logging camp in the woods behind the farms.
 WORKS: dict[Cell, tuple[BuildingKind, ...]] = {
-    (26, 22): (BuildingKind.MEGA_BREWERY,),
-    (26, 24): (BuildingKind.MEGA_STEEL_MILL,),
-    (27, 24): (BuildingKind.MEGA_CAR_FACTORY,),
-    (26, 25): (BuildingKind.MEGA_DAIRY,),
-    (27, 25): (BuildingKind.MEGA_GLASSWORKS,),
+    (25, 24): (BuildingKind.MEGA_FACTORY,),
+    (23, 25): (BuildingKind.MEGA_STEEL_MILL,),
+    (24, 30): (BuildingKind.AIRPORT,),
+    (23, 30): (BuildingKind.BIG_PLANE_FACTORY,),
+    (23, 31): (BuildingKind.ELECTRONICS_PLANT,),
+    (24, 31): (BuildingKind.CAR_FACTORY,),
+    (25, 29): (BuildingKind.APPLIANCE_FACTORY,),
+    (24, 29): (BuildingKind.PLASTICS_WORKS,),
+    (23, 29): (BuildingKind.GAS_POWER_PLANT,),
+    (28, 28): (BuildingKind.MEGA_PORT,),
+    (29, 27): (BuildingKind.REFINERY,),
+    (22, 20): (BuildingKind.SAWMILL, BuildingKind.HOUSE),
+    (20, 20): (BuildingKind.LOGGING_CAMP,),
 }
-# The village round the farms' station, the mining village by the triangle, a street on the
-# river's far bank, and the mines and the logging camp in the hills.
-VILLAGE: dict[Cell, tuple[BuildingKind, ...]] = {
-    (21, 29): (BuildingKind.TENEMENT, BuildingKind.TENEMENT, BuildingKind.HOUSE),
-    (22, 29): (BuildingKind.CHURCH, BuildingKind.HOUSE, BuildingKind.HOUSE, BuildingKind.HOUSE),
-    (22, 30): (BuildingKind.TENEMENT, BuildingKind.HOUSE, BuildingKind.HOUSE),
-    (23, 29): (BuildingKind.HOUSE, BuildingKind.HOUSE, BuildingKind.HOUSE),
-    (23, 30): (BuildingKind.BREWERY, BuildingKind.HOUSE, BuildingKind.HOUSE),
-    (23, 24): (BuildingKind.TENEMENT, BuildingKind.HOUSE, BuildingKind.HOUSE, BuildingKind.HOUSE),
-    (25, 24): (BuildingKind.BAKERY, BuildingKind.HOUSE, BuildingKind.HOUSE),
-    (31, 26): (BuildingKind.CHURCH, BuildingKind.HOUSE, BuildingKind.HOUSE),
-    (32, 26): (BuildingKind.DAIRY, BuildingKind.HOUSE, BuildingKind.HOUSE),
-    (33, 27): (BuildingKind.BAKERY, BuildingKind.HOUSE, BuildingKind.HOUSE),
-    (32, 28): (BuildingKind.MEAT_FACTORY, BuildingKind.HOUSE),
-    (31, 27): (BuildingKind.HOUSE, BuildingKind.HOUSE),
-    (16, 19): (BuildingKind.GOLD_MINE,),
-    (18, 26): (BuildingKind.MINE,),
-    (18, 13): (BuildingKind.LOGGING_CAMP,),
+# The old town round its station: houses round a church, with its tavern, bakery, dairy and
+# brewery.
+OLD_TOWN_BUILDINGS: dict[Cell, tuple[BuildingKind, ...]] = {
+    (23, 15): (BuildingKind.CHURCH, BuildingKind.HOUSE),
+    (23, 14): (BuildingKind.HOUSE,) * 3,
+    (25, 14): (BuildingKind.TAVERN, BuildingKind.HOUSE, BuildingKind.HOUSE),
+    (25, 15): (BuildingKind.BAKERY, BuildingKind.HOUSE),
+    (22, 15): (BuildingKind.DAIRY, BuildingKind.HOUSE),
+    (25, 16): (BuildingKind.BREWERY, BuildingKind.HOUSE),
+    (23, 16): (BuildingKind.HOUSE,) * 2,
+    (22, 14): (BuildingKind.HOUSE,) * 2,
+    (26, 14): (BuildingKind.HOUSE,) * 2,
+    (26, 15): (BuildingKind.HOUSE,),
+    (23, 13): (BuildingKind.HOUSE,),
 }
-# The first row of farms west and east of the river.
-FARMS_WEST, FARMS_EAST = 30, 26
+# Where the farms are: round the farms' station, as far as FARM_REACH cells, between the old
+# town and the city, by the columns they take in front of the line and behind it below the woods.
+FARM_REACH = 5
+FARMS_IN_FRONT = (17, 21)
+FARMS_BEHIND = (17, 21)
+# Woods on the plain in front, past the farms, as (first row, last row, first column, last
+# column).
+FRONT_WOODS = ((34, 43, 0, 25), (32, 43, 0, 13))
 FARM_KINDS = (
     BuildingKind.FARM,
     BuildingKind.POTATO_FARM,
@@ -218,15 +222,23 @@ FARM_KINDS = (
     BuildingKind.PIG_FARM,
     BuildingKind.FLAX_FIELD,
 )
-# The share of the cells in front left as meadow between the farms.
+# The share of the cells left as meadow between the farms.
 MEADOWS = 0.25
+# The trains, the newer the further east they run: old steam engines from the west end through
+# the old town, a diesel bringing the farms' goods to the city, a modern diesel between the farms
+# and the city and another on the line under the guideway, and maglevs over it. Each runs an
+# engine picked at random among those of its power and kind that came out in its years.
+OLD_STEAM = (1826, 1880)
+STEAM = (1850, 1915)
+DIESEL = (1945, 1990)
+MODERN = (1985, 2010)
 # The view: as close as the map's zoom levels go while showing SHOWN_COLS cells across, with the
 # middle of the layout, FOCUS, FOCUS_HEIGHT of the way down the screen.
-SHOWN_COLS = 14
+SHOWN_COLS = 18
 # The furthest out of the map's zoom levels the pixel art is drawn at, which the view never goes
 # past, however narrow the screen.
 PIXEL_ZOOM = ZOOM_CELL_WIDTHS.index(PIXEL_CELL_WIDTH)
-FOCUS = (LINE, 23)
+FOCUS = (25, 22)
 FOCUS_HEIGHT = 0.55
 # The trains start standing at their first stops, out of sight, so before the layout first
 # shows it runs ahead in steps of WARM_STEP seconds of play until a train's front is in the
@@ -234,7 +246,12 @@ FOCUS_HEIGHT = 0.55
 WARM_UP = 60.0
 WARM_STEP = 0.25
 IN_VIEW = 0.6
-HILL_GOODS = (Good.COAL, Good.GOLD, Good.LOGS, Good.LIMESTONE)
+# The year the layout stands in: late enough for its towns' streets to be asphalt with cars
+# parked along them.
+YEAR = 2000
+PEOPLE = (Good.PASSENGERS,)
+PASSENGER_KINDS = (Kind.PIONEER, Kind.LIGHT, Kind.GENERAL, Kind.EXPRESS)
+GOODS_KINDS = (Kind.GENERAL, Kind.HEAVY)
 FARM_GOODS = (Good.WHEAT, Good.CATTLE, Good.POTATOES, Good.MILK, Good.WOOL, Good.APPLES)
 # How long each frame spends putting the layout together before it first shows, and how long it
 # takes to come out of the dark once its ground and buildings are all drawn, so nothing on it is
@@ -251,27 +268,32 @@ VIGNETTE_DARK = 0.55
 
 
 def layout_map() -> TileMap:
-    """The layout's land: wooded hills along the back, a river coming out of them and running
-    to the front with a stream joining it, and fields and woods on the plain."""
+    """The layout's land: mountains along the back, wooded hills under them, and a plain running
+    down to the sea in the east, with a river coming across it from the west into the sea."""
     grid = HexGrid(rows=ROWS, cols=COLS, km_per_cell=2.0)
     shape = grid.shape
     rows, cols = np.indices(shape)
     foot = np.array(FOOT)[cols]
-    hills = (rows >= HILLS_FROM) & (rows < foot)
+    mountains = rows < foot
+    hills = ~mountains & (rows < foot + HILL_ROWS)
     relief = np.full(shape, Relief.FLAT, dtype=np.uint8)
+    relief[mountains] = Relief.MOUNTAINS
     relief[hills] = Relief.HILLS
-    noise = np.random.default_rng(5).integers(0, 60, shape)
-    height = np.where(rows < foot, HILLS + CLIMB * (foot - rows), PLAIN)
+    noise = np.random.default_rng(5).integers(0, 30, shape)
+    height = np.where(hills, HILLS + CLIMB * (foot + HILL_ROWS - rows), PLAIN)
+    height = np.where(mountains, MOUNTAINS, height)
     vegetation = np.full(shape, Vegetation.GRASS, dtype=np.uint8)
-    vegetation[hills] = Vegetation.FOREST
-    for first, last, west, east in WOODS:
+    woods = (rows >= foot + HILL_ROWS + MEADOW_ROWS) & (rows < np.array(WOODS_FOOT)[cols])
+    vegetation[woods] = Vegetation.FOREST
+    for first, last, west, east in FRONT_WOODS:
         vegetation[first : last + 1, west : east + 1] = Vegetation.FOREST
     terrain = np.full(shape, Terrain.LAND, dtype=np.uint8)
-    for row, river in RIVER.items():
-        for col in river:
-            terrain[row, col] = Terrain.RIVER
-    for cell in STREAM:
+    for row, coast in COAST.items():
+        terrain[row, coast:] = Terrain.SEA
+    for cell in RIVER:
         terrain[cell] = Terrain.RIVER
+    water = terrain != Terrain.LAND
+    height = np.where(water, 0, height)
     return TileMap(
         name="Layout",
         grid=grid,
@@ -279,41 +301,42 @@ def layout_map() -> TileMap:
         terrain=terrain,
         vegetation=vegetation,
         temperature=np.full(shape, Temperature.NORMAL, dtype=np.uint8),
-        height_m=(height + noise).astype(np.int16),
+        height_m=(height + noise * ~water).astype(np.int16),
         relief=relief,
     )
 
 
 def layout_game(rng: random.Random) -> Game:
-    """The layout as a game of its own: its stations, its lines with their junctions, bridges
-    and flyovers, the city's engine shed raised as high as it goes, the city, the villages, the
-    works and the farms, and trains of engines picked at random running on every line."""
-    game = Game(Constructions(layout_map()))
+    """The layout as a game of its own in YEAR: its stations, the city's raised to its level with
+    its platform and its engine shed, its lines, the old town, the city, the works and the farms,
+    and the trains, the newer the further east they run, on the rails and maglevs on the
+    guideway."""
+    game = Game(Constructions(layout_map()), start_year=YEAR)
     game.finances.cash = 1e12
     for station, ends in STATIONS.items():
         game.build_station(station, ends)
-    for cell, entry, exits, width, maglev in LINES:
-        _lay(game.constructions, cell, entry, exits, width, maglev)
     railway = game.railway
-    for station, level in ((CITY, CITY_LEVEL), (FARMS, FARMS_LEVEL)):
+    for station, level in ((CITY, CITY_LEVEL), (FARMS, FARMS_LEVEL), (AIRPORT, AIRPORT_LEVEL)):
         while railway.level(station) < level and railway.upgrade(station):
             pass
+    routes.add_platform(game.growth, CITY, PLATFORM, PLATFORM_WAY)
+    for cell, entry, exits, width, maglev in LINES:
+        _lay(game.constructions, cell, entry, exits, width, maglev)
     routes.add_facility(game.growth, CITY, Facility.ENGINE_SHED, SHED, SHED_WAY)
     while railway.shed_level(SHED) < SHED_LEVELS and railway.upgrade_shed(SHED):
         pass
-    _build_city(game.constructions)
+    _build_towns(game.constructions)
     _sow_farms(game.constructions, random.Random(3))
-    for stops, test, goods in (
-        ((WEST, CITY, EAST, CITY), _stopping, (Good.PASSENGERS,)),
-        ((EAST, CITY, WEST, CITY), _stopping, (Good.PASSENGERS,)),
-        ((CITY, NORTH), _stopping, (Good.PASSENGERS,)),
-        ((WEST, EAST), _express, (Good.PASSENGERS,)),
-        ((NORTH, EAST), _goods, HILL_GOODS),
-        ((FARMS, EAST), _goods, FARM_GOODS),
-        ((MAGLEV_NORTH, MAGLEV_SOUTH), _maglev, (Good.PASSENGERS,)),
-        ((MAGLEV_SOUTH, MAGLEV_NORTH), _maglev, (Good.PASSENGERS,)),
+    for stops, power, kinds, years, goods in (
+        ((WEST, OLD_TOWN, FARMS, OLD_TOWN), Power.STEAM, PASSENGER_KINDS, OLD_STEAM, PEOPLE),
+        ((WEST, CITY), Power.STEAM, GOODS_KINDS, STEAM, FARM_GOODS),
+        ((OLD_TOWN, CITY), Power.DIESEL, GOODS_KINDS, DIESEL, FARM_GOODS),
+        ((FARMS, CITY), Power.DIESEL, PASSENGER_KINDS, MODERN, PEOPLE),
+        ((COAST_END, AIRPORT), Power.DIESEL, PASSENGER_KINDS, MODERN, PEOPLE),
+        ((AIRPORT, COAST_END), Power.MAGLEV, (Kind.EXPRESS,), MODERN, PEOPLE),
+        ((COAST_END, AIRPORT), Power.MAGLEV, (Kind.EXPRESS,), MODERN, PEOPLE),
     ):
-        _run_train(railway, rng, stops, test, rng.choice(goods))
+        _run_train(railway, rng, stops, _engines(power, kinds, years), rng.choice(goods))
     return game
 
 
@@ -326,16 +349,15 @@ def _lay(
     maglev: bool,
 ) -> None:
     """Lays a line a piece to a cell from the point it comes into the first by, leaving each
-    by the next of `exits`: over water on the oldest kind of bridge that carries it, wood for one
-    track, stone for two and concrete for maglev guideway, which crosses track on a flyover."""
+    by the next of `exits`, over water on the oldest kind of bridge that carries it: a maglev
+    guideway on pillars over its rails on a concrete one."""
     grid = constructions.tile_map.grid
     bridge = next(kind for kind in Bridge if carries(kind, int(width), maglev=maglev))
     for exit in exits:
-        tile = constructions.tile_map.tile(cell)
-        if tile.terrain != Terrain.LAND or maglev and constructions.track_at(cell):
-            piece = Track(cell, (entry, exit), width, TrackBed.BRIDGE, maglev=maglev, bridge=bridge)
-        else:
-            piece = Track(cell, (entry, exit), width, maglev=maglev)
+        bed = TrackBed.GROUND
+        if constructions.tile_map.tile(cell).terrain != Terrain.LAND:
+            bed = TrackBed.BRIDGE
+        piece = Track(cell, (entry, exit), width, bed, maglev=maglev, bridge=bridge)
         problem = constructions.why_not(piece)
         assert problem is None, (piece, problem)
         constructions.build(piece)
@@ -350,55 +372,51 @@ def _build(constructions: Constructions, cell: Cell, kinds: Iterable[BuildingKin
             constructions.build(building)
 
 
-def _build_city(constructions: Constructions) -> None:
-    """The buildings standing out in the city, the works, the villages and what stands in the
-    hills, then the rest of the city west of the river round its station, its skyscrapers never
-    in front of the main line, where they would hide it."""
+def _build_towns(constructions: Constructions) -> None:
+    """The buildings standing out in the city, the works and the old town, then the rest of the
+    city round its station, nothing taller than tenements in front of the line."""
     grid = constructions.tile_map.grid
-    for cell, kinds in (LANDMARKS | WORKS | VILLAGE).items():
+    for cell, kinds in (LANDMARKS | WORKS | OLD_TOWN_BUILDINGS).items():
         _build(constructions, cell, kinds)
     near = grid.within(CITY, CITY_STEPS)
     for cell, steps in sorted(near.items(), key=lambda item: item[1]):
-        if steps and grid.center(*cell)[0] < min(RIVER[cell[0]]):
+        if steps:
             kinds = CITY_RINGS[steps - 1]
             if cell[0] > LINE:
-                kinds = tuple(kind for kind in kinds if kind != BuildingKind.SKYSCRAPER)
+                kinds = tuple(
+                    BuildingKind.TENEMENT if k == BuildingKind.FLATS else k for k in kinds
+                )
             _build(constructions, cell, kinds)
 
 
 def _sow_farms(constructions: Constructions, rng: random.Random) -> None:
-    """Farms of every kind over the plain in front, west and east of the river, with meadows
-    left between them."""
-    grid = constructions.tile_map.grid
+    """Farms of every kind round the farms' station, between the old town and the city in front
+    of the line and behind it below the woods, with meadows left between them."""
     vegetation = constructions.tile_map.vegetation
-    for row in range(min(FARMS_WEST, FARMS_EAST), ROWS):
-        for col in range(COLS):
-            east = grid.center(row, col)[0] > max(RIVER[row]) + 1
-            if row < (FARMS_EAST if east else FARMS_WEST):
-                continue
-            if vegetation[row, col] != Vegetation.GRASS or rng.random() < MEADOWS:
-                continue
-            _build(constructions, (row, col), (rng.choice(FARM_KINDS),))
+    for row, col in sorted(constructions.tile_map.grid.within(FARMS, FARM_REACH)):
+        west, east = FARMS_IN_FRONT if row > LINE else FARMS_BEHIND
+        if not west <= col <= east or (row < LINE and row < WOODS_FOOT[col]):
+            continue
+        if vegetation[row, col] != Vegetation.GRASS or rng.random() < MEADOWS:
+            continue
+        _build(constructions, (row, col), (rng.choice(FARM_KINDS),))
 
 
-def _stopping(engine: Engine) -> bool:
-    return engine.power in (Power.STEAM, Power.DIESEL) and engine.kind != Kind.HEAVY
+def _engines(
+    power: Power, kinds: tuple[Kind, ...], years: tuple[int, int]
+) -> Callable[[Engine], bool]:
+    """Whether an engine is of the power and one of the kinds, out in the years, and pulls cars
+    rather than being a railcar but for passengers."""
 
+    def fits(engine: Engine) -> bool:
+        return (
+            engine.power == power
+            and engine.kind in kinds
+            and years[0] <= engine.year <= years[1]
+            and (not engine.railcar or Kind.LIGHT in kinds)
+        )
 
-def _express(engine: Engine) -> bool:
-    return engine.power in (Power.STEAM, Power.DIESEL) and engine.kind == Kind.EXPRESS
-
-
-def _goods(engine: Engine) -> bool:
-    return (
-        engine.power in (Power.STEAM, Power.DIESEL)
-        and engine.kind in (Kind.GENERAL, Kind.HEAVY)
-        and not engine.railcar
-    )
-
-
-def _maglev(engine: Engine) -> bool:
-    return engine.power == Power.MAGLEV
+    return fits
 
 
 def _run_train(
@@ -469,6 +487,7 @@ class _Layout:
             fine=fine,
             station_levels=game.railway.levels,
             finest=finest,
+            motoring=motoring(game.growth.year),
         )
         yield
         trains = TrainLayer(world, game.railway.trains)
@@ -533,14 +552,25 @@ class MenuScene:
         layout.pixels.stand = stand.stand if shaded and stand is not None else None
         complete = layout.pixels.draw(draw_list, camera, center, board, ground_below=shaded)
         self._waited += seconds
-        if complete or self._waited > READY_AT_LATEST:
-            self._shown = min(1.0, self._shown + seconds / FADE_IN)
+        if self._shown < 1.0 and (complete or self._waited > READY_AT_LATEST):
+            self._shown = 1.0 if _page_fades() else min(1.0, self._shown + seconds / FADE_IN)
         layout.signals.draw(draw_list, railway, camera, center, near=False)
         layout.trains.draw(draw_list, railway, camera, center)
         layout.signals.draw(draw_list, railway, camera, center, near=True)
         if self._shown < 1.0:
             draw_list.add_rect_filled(low, high, color_u32((*DEEP[:3], 1.0 - self._shown)))
         _vignette(draw_list, low, high)
+
+
+def _page_fades() -> bool:
+    """Tells the web page the layout is drawn, so the picture of it the page shows while the game
+    loads fades into it (web/index.html); False where there is no such picture."""
+    if sys.platform != "emscripten":
+        return False
+    import js
+
+    drawn = getattr(js, "railroadsMenuDrawn", None)
+    return drawn is not None and bool(drawn())
 
 
 def _run_until_seen(railway: Railway, seen: tuple[float, float]) -> None:
