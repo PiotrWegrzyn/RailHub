@@ -17,12 +17,12 @@ from railroads.words import dollars
 
 START_CASH = 100_000.0
 # Track costs TRACK_PRICE per cell times its bed's cost factor (railroads.sim.track_rules), times
-# TRACK_WIDTH_FACTORS for as many tracks side by side as it has, or a maglev guideway
-# MAGLEV_TRACK_PRICE more before that. Wires cost each of its tracks as much again as
-# ELECTRIC_TRACK_FACTOR makes single electric track cost.
+# TRACK_WIDTH_FACTORS for as many tracks side by side as it has, and a maglev guideway
+# MAGLEV_TRACK_PRICE more for each of its beams, one or two (guideway_beams). Wires cost each of its
+# tracks as much again as ELECTRIC_TRACK_FACTOR makes single electric track cost.
 TRACK_PRICE = 600.0
 ELECTRIC_TRACK_FACTOR = 5.0
-MAGLEV_TRACK_PRICE = 4_000.0
+MAGLEV_TRACK_PRICE = 100_000.0
 TRACK_WIDTH_FACTORS: Mapping[TrackWidth, float] = MappingProxyType(
     {TrackWidth.SINGLE: 1.0, TrackWidth.DOUBLE: 3.0, TrackWidth.QUADRUPLE: 10.0}
 )
@@ -44,15 +44,15 @@ STORAGE_GROWTH = 2.0
 # STATION_UPKEEP_RISE a year, compounded, from the year play began.
 STATION_UPKEEP = (150.0, 400.0, 1_200.0, 3_500.0, 9_000.0)
 STATION_UPKEEP_RISE = 0.02
-# Every cell of track costs TRACK_UPKEEP a month, MAGLEV_TRACK_UPKEEP more where it is maglev,
-# that times TRACK_WIDTH_UPKEEP_FACTORS for as many tracks as it has, and ELECTRIC_TRACK_UPKEEP
-# more for each of its tracks where it is electric.
+# Every cell of track costs TRACK_UPKEEP a month times TRACK_WIDTH_UPKEEP_FACTORS for as many
+# tracks as it has, ELECTRIC_TRACK_UPKEEP more for each of its tracks where it is electric, and
+# MAGLEV_TRACK_UPKEEP more for each beam of its guideway.
 TRACK_UPKEEP = 2.0
 TRACK_WIDTH_UPKEEP_FACTORS: Mapping[TrackWidth, float] = MappingProxyType(
     {TrackWidth.SINGLE: 1.0, TrackWidth.DOUBLE: 2.0, TrackWidth.QUADRUPLE: 4.0}
 )
 ELECTRIC_TRACK_UPKEEP = 40.0
-MAGLEV_TRACK_UPKEEP = 60.0
+MAGLEV_TRACK_UPKEEP = 600.0
 
 
 def car_trip_price(places: float) -> float:
@@ -65,12 +65,18 @@ def storage_price(upgrades: int) -> float:
     return STORAGE_PRICE * STORAGE_GROWTH**upgrades
 
 
+def guideway_beams(piece: Track) -> int:
+    """How many beams a piece's maglev guideway has: one over single track, two over wider
+    track, none where it has no guideway."""
+    return min(int(piece.width), int(TrackWidth.DOUBLE)) if piece.maglev else 0
+
+
 def track_price(piece: Track, tile: Tile) -> float:
     """What laying this piece of track in this cell costs."""
     bed = TRACK_PRICE * track_rules_for(tile, piece.bed, piece.bridge).price_factor
-    guideway = MAGLEV_TRACK_PRICE if piece.maglev else 0.0
+    guideway = MAGLEV_TRACK_PRICE * guideway_beams(piece)
     wires = (ELECTRIC_TRACK_FACTOR - 1.0) * bed * int(piece.width) if piece.electric else 0.0
-    return (bed + guideway) * TRACK_WIDTH_FACTORS[piece.width] + wires
+    return bed * TRACK_WIDTH_FACTORS[piece.width] + wires + guideway
 
 
 def track_upkeep(pieces: Iterable[Track]) -> float:
@@ -78,9 +84,9 @@ def track_upkeep(pieces: Iterable[Track]) -> float:
     dearest piece in it."""
     dearest: dict[tuple[int, int], float] = {}
     for piece in pieces:
-        base = TRACK_UPKEEP + (MAGLEV_TRACK_UPKEEP if piece.maglev else 0.0)
         wires = ELECTRIC_TRACK_UPKEEP * int(piece.width) if piece.electric else 0.0
-        upkeep = base * TRACK_WIDTH_UPKEEP_FACTORS[piece.width] + wires
+        guideway = MAGLEV_TRACK_UPKEEP * guideway_beams(piece)
+        upkeep = TRACK_UPKEEP * TRACK_WIDTH_UPKEEP_FACTORS[piece.width] + wires + guideway
         dearest[piece.cell] = max(upkeep, dearest.get(piece.cell, 0.0))
     return sum(dearest.values())
 

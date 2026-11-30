@@ -43,7 +43,7 @@ import weakref
 from collections.abc import Iterable
 from dataclasses import dataclass, replace
 
-from railroads.sim.constructions import Constructions, TrackWidth
+from railroads.sim.constructions import Constructions, Track, TrackWidth
 from railroads.sim.grids import Cell, Grid
 from railroads.sim.track_network import TrackNetwork
 from railroads.sim.trains import ENGINES, Claim, Point, Train
@@ -119,25 +119,34 @@ def track_point(grid: Grid, cell: Cell, end: int) -> Point:
 
 class Blocks:
     """The blocks the track outside stations is cut into, and its signals, worked out once for
-    each state of the track."""
+    each state of the track: of its rails, or with `guided` of its maglev guideways, which stand
+    above the rails and are signalled apart from them."""
 
-    def __init__(self, constructions: Constructions) -> None:
+    def __init__(self, constructions: Constructions, guided: bool = False) -> None:
         self.version = constructions.railway_version
         grid = constructions.tile_map.grid
         stations = set(constructions.every_station_cell())
-        cells = sorted({piece.cell for piece in constructions.track()} - stations)
+        on_level: dict[Cell, tuple[Track, ...]] = {}
+        for piece in constructions.track():
+            if piece.maglev if guided else piece.rails:
+                on_level.setdefault(piece.cell, ())
+                on_level[piece.cell] += (piece,)
+
+        def track_at(cell: Cell) -> tuple[Track, ...]:
+            return on_level.get(cell, ())
+
+        cells = sorted(set(on_level) - stations)
         # A flyover belongs to the line it carries, not to the track under it: the cells are cut
         # into blocks by the track on the ground, and each flyover then joins the block of its
         # line on both sides (`over`), so no signal stands at it.
         flyovers = {
             cell: piece
             for cell in cells
-            for piece in constructions.track_at(cell)
-            if constructions.is_flyover(piece) and len(constructions.track_at(cell)) > 1
+            for piece in track_at(cell)
+            if constructions.is_flyover(piece) and len(track_at(cell)) > 1
         }
         pieces = {
-            cell: tuple(p for p in constructions.track_at(cell) if p is not flyovers.get(cell))
-            for cell in cells
+            cell: tuple(p for p in track_at(cell) if p is not flyovers.get(cell)) for cell in cells
         }
 
         def point(cell: Cell, end: int) -> Point:
@@ -152,7 +161,7 @@ class Blocks:
         self.levels: dict[Cell, dict[frozenset[Point], bool]] = {
             cell: {
                 frozenset(point(cell, end) for end in piece.ends): piece is flyover
-                for piece in constructions.track_at(cell)
+                for piece in track_at(cell)
             }
             for cell, flyover in flyovers.items()
         }
@@ -482,14 +491,16 @@ def _joined(start: Cell, links: dict[Cell, list[Cell]]) -> set[Cell]:
     return group
 
 
-_BLOCKS: weakref.WeakKeyDictionary[Constructions, Blocks] = weakref.WeakKeyDictionary()
+_BLOCKS: weakref.WeakKeyDictionary[Constructions, dict[bool, Blocks]] = weakref.WeakKeyDictionary()
 
 
-def blocks_of(constructions: Constructions) -> Blocks:
-    """The track's Blocks, worked out again once it changes."""
-    kept = _BLOCKS.get(constructions)
+def blocks_of(constructions: Constructions, guided: bool = False) -> Blocks:
+    """The Blocks of the track's rails, or with `guided` of its maglev guideways, worked out
+    again once it changes."""
+    levels = _BLOCKS.setdefault(constructions, {})
+    kept = levels.get(guided)
     if kept is None or kept.version != constructions.railway_version:
-        kept = _BLOCKS[constructions] = Blocks(constructions)
+        kept = levels[guided] = Blocks(constructions, guided)
     return kept
 
 
@@ -532,11 +543,14 @@ def passes(network: TrackNetwork, train: Train) -> list[Pass]:
 
 
 class Signals:
-    """The track each running train holds this moment, kept as trains are let on and move."""
+    """The track each running train holds this moment, kept as trains are let on and move: on
+    the rails, or with `guided` on the maglev guideways above them, where only maglevs run."""
 
-    def __init__(self, network: TrackNetwork, trains: Iterable[Train]) -> None:
+    def __init__(
+        self, network: TrackNetwork, trains: Iterable[Train], guided: bool = False
+    ) -> None:
         self.network = network
-        self.blocks = blocks_of(network.constructions)
+        self.blocks = blocks_of(network.constructions, guided)
         # Who holds track in each cell: the train, the points its way enters and leaves the cell
         # by, how far along its path it enters it, and the track of quadruple track it takes.
         self._held: dict[Cell, list[tuple[Train, Point, Point, float, int]]] = {}

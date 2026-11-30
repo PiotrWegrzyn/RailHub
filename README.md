@@ -374,8 +374,11 @@ Every cell has room for 6 units:
 - Single track takes 1 unit, double track 2 and quadruple track 4, so a cell with a double track still fits four
   houses. Either can be electric, with wires overhead that electric engines need: `Track.electric`
   says so for a piece, and `Constructions.electrified(cell)` for a cell (every piece in it, or
-  the piece between two given track points). Or it can be maglev (`Track.maglev`): a concrete
-  guideway with no rails or wires, which only maglev engines run on, and they on nothing else.
+  the piece between two given track points). It can also carry a maglev guideway (`Track.maglev`):
+  a concrete beam on pillars above its rails, one over single track and two over wider track,
+  which only maglev engines run on, and they on nothing else. Laid over rails it leaves them
+  (`Track.rails`), so other trains run on under it; laid on its own it has none. Maglevs and the
+  trains under them are signalled apart and never wait for each other.
 - Track lies on the ground (x2 cost across a minor river), on a bridge over a river or lake (x5
   cost), or in a tunnel through mountains (x8 cost).
 - A station fills its whole cell. Its own track runs straight through it one way (across,
@@ -1290,8 +1293,8 @@ own pixel art.
 | Super-heavy diesel | heavy freight | 2039 on | oil and fuel demand level 18 | diesel | 66 km/h | 25 s | 12 | $8,200,000 | 0.96 diesel fuel a cell half loaded | 200 cells | our own design |
 <!-- end table -->
 
-Electric engines run only on electrified track, and the maglev only on maglev track, which can be
-laid once it is on sale. A train's engine is chosen when it is bought. It can be upgraded later from the
+Electric engines run only on electrified track, and the maglev only on a maglev guideway, which can
+be laid once it is on sale. A train's engine is chosen when it is bought. It can be upgraded later from the
 Trains window to any newer engine of its line on sale, keeping its name, stops and cars, for the new
 engine's price less half the old one's, which is what selling it would give. The same menu upgrades
 every train of that line with an older engine at once, and no other, as many as the cash allows,
@@ -1351,7 +1354,8 @@ in hills, twice that across a minor river, $20,000 a cell of bridge and $40,000 
 double track 3 times as much as single and quadruple track, from era 3, 10 times; wires, only once
 an electric engine is on sale, cost each track 4 times a single track's price more, so a cell on the
 flat costs $1,800 double, $6,000 quadruple, $3,000 electric, $6,600 double and electric and $15,600
-quadruple and electric; maglev track $4,000 a cell more, with no wires. Quadruple track is two
+quadruple and electric; a maglev guideway $100,000 a cell for each beam, one over single track
+and two over double, never quadruple, with no wires. Quadruple track is two
 tracks each way: express engines and railcars take the inner, fast track first and other trains
 the outer, slow one, so two trains going the same way run side by side and a fast one passes a
 slow one. A station on quadruple track has four tracks through it round two island platforms, the
@@ -1383,7 +1387,8 @@ towers under a long glass shed, level 5 as a central station with a tall clock t
 sheds, and an added platform as a stone island under a long canopy. Every month each station costs
 $150 in upkeep at the first level, $400, $1,200, $3,500 and $9,000 at the next, rising 2% a
 year, compounded, from the year play began, and each cell of track $2,
-$40 more where it is electric, $60 more where it is maglev, twice as much where it is double and 4 times where it is quadruple, charged once a cell for
+twice as much where it is double and 4 times where it is quadruple, $40 more for each track where
+it is electric and $600 more for each beam of a maglev guideway, charged once a cell for
 the dearest track in it (`track_upkeep`). Building needs the cash for it, but upkeep is charged
 anyway and can run into debt, which bankrupts the company after six months (see The goal). The top bar shows the cash, with this month's and last month's books on hover, the Reports window the last and this month's, quarter's or year's books by what the money went on, and the
 build bar shows what the track under the mouse would cost. Route planning still weighs hills,
@@ -1489,7 +1494,8 @@ price. Where the way crosses track it crosses it in one cell, and running along 
 laid costs the planner half as much as new track, so it follows a line rather than laying a
 second one beside it. The track it runs along is widened or electrified to match, for the
 difference in price, so laying electric track along a line electrifies it, and laying maglev
-track along it turns its rails into a guideway; rails laid along a guideway leave it one. An open end with no
+track along it raises a guideway over its rails, which stay; rails laid along a guideway run
+under it. An open end with no
 track runs straight on across its cell. While placing a station, and when the
 mouse is over one, the cells it hands goods out to (1 cell around it at the first level) are shaded orange, the areas of
 other stations pink, cells two stations share grey and the stations themselves blue, with a blue
@@ -1542,8 +1548,10 @@ is two tracks side by side that close up where they run into single track, and s
 branching off double leaves from its outer track on that side. Electric track has a wire over
 each track and a mast beside it every cell, on its far side, reaching over to the wires. Zoomed
 out, trains and track are plain shapes: two rails for double track and a dark wire beside
-electric track. Maglev track is a pale concrete beam with darker edges and a groove down its
-middle instead of rails and sleepers, and a station shows it where only maglev track comes in.
+electric track. A maglev guideway is a pale concrete beam with a darker side, darker edges and a
+groove down its middle, on pillars high over the ground and any rails under it, casting its
+shadow below; maglevs ride on top of it, and a station shows it over its track where a guideway
+comes in. Its signals are colour lights on slim grey posts on the beam.
 
 At each stop a train unloads its cars, takes on that stop's cars and fills them from the station's
 stockpile. If the stop says to wait for a full load, it waits there until its cars are full, topping

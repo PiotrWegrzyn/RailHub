@@ -30,7 +30,7 @@ from railroads.ui.iso_camera import PIXEL_CELL_WIDTH, IsoCamera, Vec2
 from railroads.ui.pixel.art.registry import Sprite
 from railroads.ui.pixel.models import HEIGHT_PER_WIDTH
 from railroads.ui.pixel.relief import MOST_LIFT
-from railroads.ui.pixel.track_art import TrackArt
+from railroads.ui.pixel.track_art import GUIDEWAY_LIFT, TrackArt
 from railroads.ui.pixel.train_scale import COUPLING, SCALE
 from railroads.ui.pixel.trains import (
     DETAIL,
@@ -69,6 +69,9 @@ MINI = 1.0
 # cells: the rest is inside, cut away.
 NOSE_ROUND = 0.025
 PUFFS = 5
+# The radius in points of the biggest puff below which smoke is left out: zoomed far out, where
+# it would be a faint smudge under a pixel across.
+SMALLEST_SMOKE = 0.5
 # How many pieces' centre lines trains are placed on are kept at once (Lanes._curve_at).
 CURVES_KEPT = 4096
 # The most trains whose parts' places on their track are kept while they stand.
@@ -142,24 +145,30 @@ class TrainLayer:
         hidden = self.world.underground_all(
             [part[3][0][0] for part in seen], [part[3][0][1] for part in seen]
         )
-        four_lanes = blocks_of(railway.constructions).lane_cells
+        four_lanes = {
+            guided: blocks_of(railway.constructions, guided).lane_cells for guided in (False, True)
+        }
         found = []
+        # How far up the picture each part rides over the ground: a maglev on its guideway.
+        raised = []
         # Each train's lanes, found once for all its parts.
         lanes_of: dict[int, dict[Cell | None, int]] = {}
         version = railway.constructions.railway_version
         for (train, back, look, placed, size, nose), under in zip(seen, hidden, strict=True):
             if not under:
+                guided = sim_trains.ENGINES[train.engine].maglev
                 lanes = lanes_of.get(id(train))
                 if lanes is None:
-                    lanes = lanes_of[id(train)] = self.lanes.of(train, four_lanes)
+                    lanes = lanes_of[id(train)] = self.lanes.of(train, four_lanes[guided])
                 shift = self._shift(train, back, lanes, version)
                 found.append((placed, shift, look, size, nose))
+                raised.append(GUIDEWAY_LIFT if guided else 0.0)
         parts = []
         if found:
             xs = np.array([placed[0][0] for placed, *_ in found])
             ys = np.array([placed[0][1] for placed, *_ in found])
             ax, ay = projection.to_pixels(xs, ys)
-            ay = ay - self.world.elevation.lift(xs, ys)
+            ay = ay - self.world.elevation.lift(xs, ys) - np.array(raised)
             for k, (((_, _), (dx, dy)), shift, look, size, nose) in enumerate(found):
                 sx = origin[0] + round((float(ax[k]) + shift[0]) * snap) * scale / snap
                 sy = origin[1] + round((float(ay[k]) + shift[1]) * snap) * scale / snap
@@ -326,7 +335,10 @@ class TrainLayer:
     ) -> None:
         """Puffs of smoke rising from each chimney and drifting back over its train. The ground
         under every chimney and where every puff lies in the picture are worked out for all the
-        trains at once: on hills a lift takes nearly as long for one point as for many."""
+        trains at once: on hills a lift takes nearly as long for one point as for many. None
+        zoomed so far out that even the biggest puff has a radius under SMALLEST_SMOKE."""
+        if (1.5 + 4.0) * SCALE * scale < SMALLEST_SMOKE:
+            return
         chimneys = self._chimneys(railway, trains, lanes_of)
         if not chimneys:
             return

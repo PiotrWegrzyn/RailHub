@@ -1,7 +1,7 @@
 import pytest
 
 from builders import flat_map
-from railroads.sim.constructions import Constructions, Track
+from railroads.sim.constructions import Constructions, Track, TrackWidth
 from railroads.sim.finance import MAGLEV_TRACK_PRICE, TRACK_PRICE, track_upkeep
 from railroads.sim.game import Game
 from railroads.sim.growth import Growth
@@ -125,7 +125,7 @@ def test_maglev_track_carries_no_wires_even_if_asked_for_electric() -> None:
     assert all(piece.maglev and not piece.electric for piece in route.pieces)
 
 
-def test_a_guideway_laid_over_rails_takes_their_place() -> None:
+def test_a_guideway_laid_over_rails_stands_above_them() -> None:
     constructions = Constructions(flat_map())
     growth = Growth(constructions, GrowthRule(trades=False))
     rails = plan_route(constructions, WEST, (6, 12), electric=True)
@@ -138,10 +138,10 @@ def test_a_guideway_laid_over_rails_takes_their_place() -> None:
 
     pieces = constructions.track()
     assert len(pieces) == len(rails.pieces)
-    assert all(piece.maglev and not piece.electric for piece in pieces)
+    assert all(piece.maglev and piece.rails and piece.electric for piece in pieces)
 
 
-def test_rails_laid_along_a_guideway_leave_it_a_guideway() -> None:
+def test_rails_laid_along_a_guideway_run_under_it() -> None:
     constructions = Constructions(flat_map())
     growth = Growth(constructions, GrowthRule(trades=False))
     guideway = plan_route(constructions, WEST, (6, 12), maglev=True)
@@ -152,7 +152,67 @@ def test_rails_laid_along_a_guideway_leave_it_a_guideway() -> None:
     assert rails is not None
     lay_route(growth, rails)
 
-    assert all(piece.maglev and not piece.electric for piece in constructions.track())
+    assert all(piece.maglev and piece.rails for piece in constructions.track())
+
+
+def test_a_guideway_on_its_own_has_no_rails() -> None:
+    constructions = Constructions(flat_map())
+
+    route = plan_route(constructions, WEST, (6, 9), maglev=True)
+
+    assert route is not None
+    assert all(piece.maglev and not piece.rails for piece in route.pieces)
+
+
+def test_maglevs_and_trains_under_their_guideway_both_find_their_way() -> None:
+    constructions = Constructions(flat_map())
+    growth = Growth(constructions, GrowthRule(trades=False))
+    for cell in (WEST, EAST):
+        build_station(growth, cell)
+    for maglev in (False, True):
+        route = plan_route(constructions, WEST, EAST, maglev=maglev)
+        assert route is not None
+        lay_route(growth, route)
+    railway = Railway(constructions)
+
+    ways = [railway.route(WEST, EAST, maglev=maglev) for maglev in (False, True)]
+
+    assert all(way is not None for way in ways)
+
+
+def test_a_maglev_and_a_train_under_it_never_wait_for_each_other() -> None:
+    constructions = Constructions(flat_map())
+    growth = Growth(constructions, GrowthRule(trades=False))
+    for cell in (WEST, EAST):
+        build_station(growth, cell)
+    for maglev in (False, True):
+        route = plan_route(constructions, WEST, EAST, maglev=maglev)
+        assert route is not None
+        lay_route(growth, route)
+    railway = Railway(constructions)
+    maglev, planet = Train("Maglev 1", engine="maglev"), Train("Planet 1", engine="planet")
+    for train in (maglev, planet):
+        train.stops = [Stop(WEST), Stop(EAST)]
+        for stop in train.stops:
+            stop.wait_for_load = False
+        railway.trains.append(train)
+
+    statuses = set()
+    for _ in range(200):
+        railway.run(0.002)
+        statuses |= {maglev.status, planet.status}
+
+    assert maglev.arrivals >= 3 and planet.arrivals == 0
+    assert "Waiting at a signal" not in statuses
+
+
+def test_a_maglev_guideway_is_never_quadruple() -> None:
+    game = maglev_game(2040)
+
+    done = game.lay_track(WEST, (6, 9), TrackWidth.QUADRUPLE, maglev=True)
+
+    assert not done.ok
+    assert "single or double" in done.message
 
 
 def test_maglev_track_opens_with_the_maglev_engine() -> None:
