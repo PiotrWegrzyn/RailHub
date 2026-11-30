@@ -3,18 +3,22 @@ import math
 
 import pytest
 
-from builders import flat_map, layer
-from railroads.sim.constructions import Constructions, Track
+from builders import flat_map, layer, open_boards
+from railroads.sim.constructions import Constructions, Track, TrackWidth
 from railroads.sim.game import Game
+from railroads.sim.routes import Bridging, plan_route
 from railroads.sim.tilemap import Terrain
+from railroads.sim.tiles import activate
 from railroads.sim.track_rules import Bridge, TrackBed
 from railroads.sim.trains import Stop, Train
 from railroads.ui.pixel.projection import PixelProjection
-from railroads.ui.pixel.track_art import BRIDGE_RISE, TrackArt
+from railroads.ui.pixel.track_art import BRIDGE_RISE, FLYOVER_HOLD, TrackArt
 from railroads.ui.pixel.train_layer import Lanes
 
 WEST, EAST = (7, 2), (7, 16)
 RIVER = 9
+NORTH, SOUTH = (1, 9), (13, 9)
+CROSSING = (7, 9)
 
 
 def bridged() -> tuple[Game, TrackArt]:
@@ -28,6 +32,35 @@ def bridged() -> tuple[Game, TrackArt]:
     constructions = game.constructions
     projection = PixelProjection.of(constructions.tile_map.grid, 0.0, 1.0)
     return game, TrackArt(constructions.tile_map, constructions, projection)
+
+
+def flown_over() -> tuple[Game, TrackArt]:
+    game = Game(Constructions(flat_map(14, 20)))
+    game.finances.cash = 100_000_000.0
+    assert game.lay_track(WEST, EAST, TrackWidth.DOUBLE).ok
+    route = plan_route(
+        game.constructions, NORTH, SOUTH, TrackWidth.DOUBLE, bridging=Bridging(Bridge.STEEL)
+    )
+    activate(open_boards())
+    game.railway.year = 1950
+    assert game.lay_track(NORTH, SOUTH, TrackWidth.DOUBLE, planned=route, bridge=Bridge.STEEL).ok
+    constructions = game.constructions
+    projection = PixelProjection.of(constructions.tile_map.grid, 0.0, 1.0)
+    return game, TrackArt(constructions.tile_map, constructions, projection)
+
+
+def ramps_of(game: Game) -> list[tuple[Track, int]]:
+    """Each piece of track running onto the flyover at CROSSING and which of its ends does."""
+    constructions = game.constructions
+    grid = game.tile_map.grid
+    flyover = next(p for p in constructions.track_at(CROSSING) if constructions.is_flyover(p))
+    ramps = []
+    for point in flyover.ends:
+        beyond, entry = grid.track_exit(CROSSING, point)
+        for piece in constructions.track_at(beyond):
+            if entry in piece.ends:
+                ramps.append((piece, piece.ends.index(entry)))
+    return ramps
 
 
 def piece_in(game: Game, column: int) -> Track:
@@ -51,6 +84,26 @@ def test_track_beside_a_bridge_climbs_from_the_ground_to_its_deck() -> None:
     ends = sorted(track.rise_at(beside, share) for share in (0.0, 1.0))
 
     assert ends == [0.0, BRIDGE_RISE]
+
+
+def test_a_flyover_runs_on_at_its_full_height_over_part_of_the_track_beside_it() -> None:
+    game, track = flown_over()
+    ramps = ramps_of(game)
+    held = [FLYOVER_HOLD * 0.9 if end == 0 else 1 - FLYOVER_HOLD * 0.9 for _, end in ramps]
+
+    rises = [track.rise_at(ramp, share) for (ramp, _), share in zip(ramps, held, strict=True)]
+
+    assert len(ramps) == 2
+    assert rises == [BRIDGE_RISE] * 2
+
+
+def test_track_beside_a_flyover_comes_down_to_the_ground_at_its_far_end() -> None:
+    game, track = flown_over()
+    ramps = ramps_of(game)
+
+    rises = [track.rise_at(ramp, 1.0 if end == 0 else 0.0) for ramp, end in ramps]
+
+    assert rises == [0.0] * 2
 
 
 def test_track_away_from_a_bridge_lies_on_the_ground() -> None:
