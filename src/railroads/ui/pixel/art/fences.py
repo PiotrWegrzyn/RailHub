@@ -14,7 +14,7 @@ style cover all six: FENCE_SIDES, the edges a fence of each faces
 import math
 import random
 from collections.abc import Callable
-from functools import partial
+from functools import cache, partial
 
 from railroads.sim.grids import HEX_RADIUS
 from railroads.sim.ports import TIER_COLOURS, Tier
@@ -27,6 +27,10 @@ FENCE_SIDES = (0, 1, 2)
 # How far in from the edge of its cell a fence stands, in cells: past the road along it
 # (railroads.ui.pixel.ground_palette.ROAD_HALF) and its kerb.
 FENCE_INSET = 0.085
+# How far out from the middle of its cell a building's foot may reach, as a share of the way to
+# each edge: no further than its railing inside the road, FOOT_ROOM cells short of it.
+FOOT_ROOM = 0.015
+FOOT_REACH = 1 - 2 * (FENCE_INSET + FOOT_ROOM)
 # How many metres a cell is across at the scale of the buildings.
 CELL_METRES = PIXEL_CELL_WIDTH / SCALE / METRE
 # How much of a fence's length its gate takes, in the middle.
@@ -69,6 +73,7 @@ def fence_name(style: str, side: int, tier: Tier | None = None) -> str:
     return name if tier is None else f"{name}_{tier.value}"
 
 
+@cache
 def edge_ends(side: int) -> tuple[tuple[float, float], tuple[float, float], tuple[float, float]]:
     """Where a fence along `side` of a cell starts, ends and has its middle, on the plane in cells
     from the cell's centre."""

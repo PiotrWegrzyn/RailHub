@@ -30,7 +30,7 @@ from railroads.sim.rarity import RARITY
 from railroads.sim.sheds import lead_end
 from railroads.sim.steps import Steps, finish
 from railroads.sim.tilemap import Relief, Terrain, TileMap
-from railroads.sim.track_rules import TrackBed
+from railroads.sim.track_rules import Bridge, TrackBed
 from railroads.ui.biomes import Biome, biome_grid
 from railroads.ui.building_spots import (
     BuildingSpots,
@@ -42,10 +42,20 @@ from railroads.ui.building_spots import (
 )
 from railroads.ui.iso_camera import PIXEL_CELL_WIDTH
 from railroads.ui.pixel.art.facilities import SHED_HEADINGS, shed_sprite
-from railroads.ui.pixel.art.fences import FENCE_INSET, edge_ends, fence_name
+from railroads.ui.pixel.art.fences import FOOT_REACH, edge_ends, fence_name
 from railroads.ui.pixel.art.fillers import FILLER_ANCHORS, filler_kerbs
+from railroads.ui.pixel.art.parked_cars import CAR_COLOURS, car_heading, car_name
 from railroads.ui.pixel.art.ports import PORT_HEADINGS, port_sprite
+from railroads.ui.pixel.art.street_life import (
+    CAB_HORSES,
+    CAB_SIDES,
+    WALKER_LOOKS,
+    WALKERS,
+    cab_name,
+    walker_name,
+)
 from railroads.ui.pixel.ground_palette import (
+    ASPHALT_HALF,
     CAMP_TREE_GAP,
     CAMP_TREE_RING,
     CAMP_TREES,
@@ -54,18 +64,29 @@ from railroads.ui.pixel.ground_palette import (
     FIELD_KINDS,
     GROWN_FROM_LAND,
     IN_THE_WOODS,
+    KERB_WIDE,
     MILL_CLEARING,
+    PAVEMENT,
+    ROAD_METRES,
     YARD_LEAST,
     YARD_SHARE,
 )
+from railroads.ui.pixel.noise import table_hash
 from railroads.ui.pixel.projection import PixelProjection, hash01
 from railroads.ui.pixel.relief import Elevation
+from railroads.ui.pixel.road_surfaces import ASPHALT as PAVED
+from railroads.ui.pixel.road_surfaces import STREET
 from railroads.ui.pixel.sheet import SpriteSheet
 from railroads.ui.pixel.town_fillers import cell_sixths
+from railroads.ui.pixel.town_roads import cell_at_point, corner_key
 from railroads.ui.pixel.track_art import (
     BANK,
+    BANK_SLOPE,
     BRIDGE_WIDTH,
     PLATFORM_WIDTH,
+    TRUSS_MIDDLE,
+    Rise,
+    TrackArt,
     centre_line,
     station_house,
     station_line,
@@ -92,14 +113,10 @@ ROCK_CHANCE = 0.4
 TREE_SPREAD = 0.4
 
 
-# How far out from the middle of its cell a building's foot may reach, as a share of the way to
-# each edge: no further than its railing inside the road (railroads.ui.pixel.art.fences), FOOT_ROOM
-# cells short of it; and how far along the way from where it stands to the cell's middle it is
-# moved in turn until it fits.
-FOOT_ROOM = 0.015
 # How far out from a cell's middle the point just past one of its edges lies, in cells.
 BEYOND = 0.62
-FOOT_REACH = 1 - 2 * (FENCE_INSET + FOOT_ROOM)
+# How far along the way from where a building stands to its cell's middle it is moved in turn
+# until its foot fits inside its railing (railroads.ui.pixel.art.fences.FOOT_REACH).
 FIT_STEPS = np.linspace(0.0, 1.0, 6)
 # How opaque a sprite's pixel must be to count as part of what it shows.
 FOOT_ALPHA = 0.1
@@ -316,13 +333,8 @@ def _ports_facing(tile_map: TileMap, spots: BuildingSpots) -> dict[int, tuple[Ce
     return facing
 
 
-def platform_sprite(line: str | None = None) -> str:
-    """The sprite of a platform added to a station, turned like station_sprite."""
-    return "platform" if line is None else f"platform_{line}"
-
-
-# The highest level whose house a station shows: above it a station grows platforms, each with a
-# smaller house of its own, rather than a bigger house.
+# The highest level whose house a station shows: above it a station grows platforms rather than
+# a bigger house.
 HOUSE_LEVEL = 5
 
 
@@ -362,9 +374,12 @@ class Scenery:
         sheet: SpriteSheet,
         station_levels: Mapping[Cell, int] | None = None,
         elevation: Elevation | None = None,
+        roads: FloatArray | None = None,
     ) -> Self:
         return finish(
-            cls.of_steps(tile_map, constructions, projection, sheet, station_levels, elevation)
+            cls.of_steps(
+                tile_map, constructions, projection, sheet, station_levels, elevation, roads
+            )
         )
 
     @classmethod
@@ -376,9 +391,12 @@ class Scenery:
         sheet: SpriteSheet,
         station_levels: Mapping[Cell, int] | None = None,
         elevation: Elevation | None = None,
+        roads: FloatArray | None = None,
     ) -> Steps[Self]:
         """`of` a part at a time: the buildings by track are placed a few cells at a time the
-        first time, as a game loads, which takes long for a big railway."""
+        first time, as a game loads, which takes long for a big railway. With the table of the
+        town roads (railroads.ui.pixel.ground.Ground.road_table), cars stand parked along the
+        kerbs of their asphalt."""
         grid = tile_map.grid
         biomes = biome_grid(tile_map)
         built = np.zeros(grid.shape, dtype=bool)
@@ -429,12 +447,10 @@ class Scenery:
             sprites.append(
                 np.array(
                     [
-                        sheet.index(
-                            station_sprite(min(levels.get(cell, 1), HOUSE_LEVEL), line)
-                            if constructions.main_station(cell) == cell
-                            else platform_sprite(line)
-                        )
+                        sheet.index(station_sprite(min(level, HOUSE_LEVEL) - (main != cell), line))
                         for cell in stations
+                        for main in [constructions.main_station(cell) or cell]
+                        for level in [levels.get(main, 1)]
                         for line in [station_line(constructions, cell) if turned else None]
                     ]
                 )
@@ -508,6 +524,7 @@ class Scenery:
             lambda: _fences(constructions, projection, sheet),
             lambda: _camp_trees(grid, projection, sheet, biomes, *camps),
             lambda: _fillers(constructions, projection, sheet),
+            lambda: _kerbside(roads, tile_map, projection, sheet),
         ):
             yield
             extra_x, extra_y, extra, extra_depth = extras()
@@ -516,6 +533,7 @@ class Scenery:
             under = np.concatenate([under, np.zeros(len(extra), dtype=bool)])
             depth = np.concatenate([depth, extra_depth])
         yield
+        under |= _under_raised(constructions, projection, sheet, (px, py), sprite)
         lift = np.zeros(px.shape, dtype=np.int64)
         if elevation is not None and px.size:
             x, y = projection.to_plane(px, py)
@@ -550,8 +568,9 @@ def _fences(
     constructions: Constructions, projection: PixelProjection, sheet: SpriteSheet
 ) -> tuple[IntArray, IntArray, IntArray, FloatArray]:
     """The fences round every building but UNFENCED ones, in the style of its kind (fence_style),
-    one along each edge of its cell that the slots it takes face, inside the road there, and none
-    where track leaves the cell, where water lies beyond the edge or in a station's cell. The edge
+    and round every engine shed, in iron, one along each edge of its cell that the slots it takes
+    face, inside the road there, and none where track or a shed's lead leaves the cell, where
+    water lies beyond the edge or in a station's cell. The edge
     nearest the viewer has the gate, in the colour of the building's rarity. Where each stands in art pixels, its sprite, and how far down the picture its cell's
     middle lies, which orders it with the rest of its cell."""
     grid = constructions.tile_map.grid
@@ -560,11 +579,10 @@ def _fences(
     names: list[str] = []
     middles: list[tuple[float, float]] = []
     if isinstance(grid, HexGrid):
-        terrain = constructions.tile_map.terrain
+        land = (constructions.tile_map.terrain == Terrain.LAND).tolist()
 
         def land_at(row: int, col: int) -> bool:
-            inside = 0 <= row < grid.rows and 0 <= col < grid.cols
-            return inside and terrain[row, col] == Terrain.LAND
+            return 0 <= row < grid.rows and 0 <= col < grid.cols and land[row][col]
 
         stations = set(constructions.every_station_cell())
         steps = grid.track_steps() / 2
@@ -582,38 +600,158 @@ def _fences(
             first = 0
             for one in built:
                 start, first = first, first + one.space
-                if not isinstance(one, Building) or one.kind in UNFENCED:
+                passes = crossed
+                if isinstance(one, Annex):
+                    style, rarity = "iron", None
+                    lx, ly = grid.track_points()[lead_end(constructions, cell)]
+                    passes = [*crossed, (cx + float(lx), cy + float(ly))]
+                elif isinstance(one, Building) and one.kind not in UNFENCED:
+                    style, rarity = fence_style(one.kind), RARITY.get(one.kind)
+                else:
                     continue
                 sides = []
                 for slot in range(start, start + one.space):
                     side = (slot + first_edge(row, col)) % CELL_SPACE
                     a, b = corners[side], corners[(side + 1) % CELL_SPACE]
                     ends = (a, b, ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2))
-                    if any(math.dist(q, e) < 0.05 for q in crossed for e in ends):
+                    if any(math.dist(q, e) < 0.05 for q in passes for e in ends):
                         continue
                     turn = math.radians(60 * side)
-                    beyond = grid.cell_at(
+                    beyond = cell_at_point(
                         cx + BEYOND * math.cos(turn), cy + BEYOND * math.sin(turn)
                     )
-                    if land_at(int(beyond[0]), int(beyond[1])):
+                    if land_at(*beyond):
                         sides.append(side)
                 if not sides:
                     continue
                 gate = max(sides, key=lambda side: edge_ends(side)[2][::-1])
-                style = fence_style(one.kind)
                 for side in sides:
                     mx, my = edge_ends(side)[2]
                     xs.append(cx + mx)
                     ys.append(cy + my)
-                    names.append(
-                        fence_name(style, side, RARITY.get(one.kind) if side == gate else None)
-                    )
+                    names.append(fence_name(style, side, rarity if side == gate else None))
                     middles.append((cx, cy))
     px, py = projection.to_pixels(np.array(xs), np.array(ys))
     centre = np.array(middles, dtype=np.float64).reshape(-1, 2)
     depth = projection.to_pixels(centre[:, 0], centre[:, 1])[1]
     sprites = np.array([sheet.index(name) for name in names], dtype=np.int64)
     return np.rint(px).astype(np.int64), np.rint(py).astype(np.int64), sprites, depth
+
+
+# Cars park along the kerbs of asphalt, a car's room CAR_ROOM metres long, CAR_SHARE of them
+# taken on either side of the road, each CAR_FROM_KERB metres out from its kerb to its middle,
+# and none within CAR_CLEAR metres of where roads meet; cabs wait at the kerbs of the streets that
+# run aslant (CAB_SIDES) the same way, in rooms CAB_ROOM long, CAB_SHARE of them taken, CAB_FARES
+# of them carrying a couple. A gas lamp stands on the pavement of every street halfway along it,
+# LAMP_IN metres in from the kerb, and people walk on WALKER_SHARE of them, a quarter of the way
+# from either end, in the middle of the pavement.
+CAR_ROOM = 6.2
+CAR_SHARE = 0.3
+CAR_FROM_KERB = 1.25
+CAR_CLEAR = 8.0
+CAB_ROOM = 12.0
+CAB_SHARE = 0.12
+CAB_FROM_KERB = 1.9
+CAB_FARES = 0.5
+LAMP_IN = 0.6
+WALKER_SHARE = 0.45
+# Each stands on a whole art pixel, over three metres across, so it moves up to SNAP metres along
+# its road, in steps of SNAP_STEP, to where that pixel falls nearest its place across the road,
+# and is left out where none falls within SNAP_MISS metres of it: a cab stays off the pavement
+# and a lamp on it.
+SNAP = 2.5
+SNAP_STEP = 0.25
+SNAP_MISS = 0.8
+
+
+def _kerbside(
+    roads: FloatArray | None, tile_map: TileMap, projection: PixelProjection, sheet: SpriteSheet
+) -> tuple[IntArray, IntArray, IntArray, FloatArray]:
+    """The cars parked along the kerbs of asphalt and the cabs waiting at those of streets in
+    the road table `roads` (railroads.ui.pixel.ground.Ground.road_table), and the lamps and the
+    people out walking on the pavements of streets, on land. Each is there or not, and looks as
+    it does, by a random number of the road's ends, which keeps it where it stands while the town
+    round it changes; cars and cabs face the way the traffic on their side goes. Where each
+    stands in art pixels, its sprite, and how far down the picture it stands, which orders it
+    between the cells either side of its road."""
+    places: list[tuple[float, float, float, float, float, float, float]] = []
+    names: list[str] = []
+    kerb_at = ASPHALT_HALF * ROAD_METRES - KERB_WIDE
+    lamp_out = (ASPHALT_HALF * ROAD_METRES + LAMP_IN) / ROAD_METRES
+    walk_out = ASPHALT_HALF + PAVEMENT / 2
+    colours = list(CAR_COLOURS)
+    horses = list(CAB_HORSES)
+    for x0, y0, x1, y1, kind, *_ in [] if roads is None else roads.tolist():
+        if kind not in (PAVED, STREET):
+            continue
+        length = math.hypot(x1 - x0, y1 - y0)
+        ux, uy = (x1 - x0) / length, (y1 - y0) / length
+        stands: list[tuple[float, float, str]] = []
+        side = round(math.degrees(math.atan2(-ux, uy)) / 60) % 3
+        ahead = car_heading(side, 0)
+        (a0, a1), (b0, b1) = corner_key(x0, y0), corner_key(x1, y1)
+        seed = a0 * 31 + a1 * 17 + b0 * 13 + b1 * 7
+        metres = length * ROAD_METRES
+        if kind == PAVED:
+            room_size, share, out = CAR_ROOM, CAR_SHARE, kerb_at - CAR_FROM_KERB
+        else:
+            room_size, share, out = CAB_ROOM, CAB_SHARE, kerb_at - CAB_FROM_KERB
+            if side not in CAB_SIDES:
+                share = 0.0
+        for room in range(int(metres // room_size)):
+            along = (room + 0.5) * room_size
+            if along < CAR_CLEAR or along > metres - CAR_CLEAR:
+                continue
+            for kerb in (1, -1):
+                spot = room * 2 + (kerb > 0)
+                if float(table_hash(seed, spot, 211)) >= share:
+                    continue
+                pick = float(table_hash(seed, spot, 212))
+                way = 1 if (ux * ahead[0] + uy * ahead[1]) * kerb > 0 else -1
+                facing = 0 if way > 0 else 1
+                if kind == PAVED:
+                    name = car_name(colours[int(pick * len(colours))], side, facing)
+                else:
+                    fare = int(float(table_hash(seed, spot, 213)) < CAB_FARES)
+                    name = cab_name(horses[int(pick * len(horses))], fare, side, facing)
+                stands.append((along, out / ROAD_METRES * kerb, name))
+        if kind == STREET:
+            kerb = 1 if float(table_hash(seed, 0, 214)) < 0.5 else -1
+            stands.append((metres / 2, lamp_out * kerb, "street_lamp"))
+            if float(table_hash(seed, 0, 215)) < WALKER_SHARE:
+                along = metres * (0.25 if float(table_hash(seed, 0, 216)) < 0.5 else 0.75)
+                kerb = 1 if float(table_hash(seed, 0, 217)) < 0.5 else -1
+                who = WALKERS[int(float(table_hash(seed, 0, 218)) * len(WALKERS))]
+                look = WALKER_LOOKS[int(float(table_hash(seed, 0, 219)) * len(WALKER_LOOKS))]
+                stands.append((along, walk_out * kerb, walker_name(who, look)))
+        for along, aside, name in stands:
+            places.append((x0, y0, ux, uy, along / ROAD_METRES, aside, length))
+            names.append(name)
+    px, py, miss = _snapped(np.array(places, dtype=np.float64).reshape(-1, 7), projection)
+    x, y = projection.to_plane(px, py)
+    rows, cols = tile_map.grid.cell_on_map(x, y)
+    kept = (tile_map.terrain[rows, cols] == Terrain.LAND) & (miss * ROAD_METRES <= SNAP_MISS)
+    sprites = np.array([sheet.index(name) for name in names], dtype=np.int64)[kept]
+    return px[kept].astype(np.int64), py[kept].astype(np.int64), sprites, py[kept]
+
+
+def _snapped(
+    places: FloatArray, projection: PixelProjection
+) -> tuple[FloatArray, FloatArray, FloatArray]:
+    """The whole art pixels things stand on, each place a row of where its road starts, the way
+    it runs, how far along it and how far to its left the thing stands, and how long the road is,
+    in cells: the pixel, up to SNAP metres along the road from the place, nearest it across the
+    road, and how far across the road from the place it lies, in cells."""
+    x0, y0, ux, uy, along, aside, length = (places[:, n : n + 1] for n in range(7))
+    shifts = np.arange(-SNAP, SNAP + SNAP_STEP / 2, SNAP_STEP) / ROAD_METRES
+    t = np.clip(along + shifts, 0.0, length)
+    px, py = projection.to_pixels(x0 + ux * t - uy * aside, y0 + uy * t + ux * aside)
+    px, py = np.rint(px), np.rint(py)
+    x, y = projection.to_plane(px, py)
+    off = (y - y0) * ux - (x - x0) * uy - aside
+    best = np.argmin(np.abs(off) + np.abs(t - along) * 1e-3, axis=1)
+    rows = np.arange(len(places))
+    return px[rows, best], py[rows, best], np.abs(off[rows, best])
 
 
 # How much earlier than the rest of its cell the ground of its sixths is drawn, in art pixels
@@ -777,7 +915,7 @@ def _off_track(
     ends after each PLACED_STEP cells whose buildings were placed again."""
     px, py = at
     under = np.zeros(len(px), dtype=bool)
-    near = _track_near(constructions)
+    near = _track_near(constructions, projection)
     if not near:
         return under
     grid = constructions.tile_map.grid
@@ -825,31 +963,86 @@ _KNOWN: weakref.WeakKeyDictionary[Constructions, dict[Cell, tuple]] = weakref.We
 
 # The track near each cell (_track_near) for each Constructions, with the railway version it was
 # found for.
-_NEAR: KeptFor[Constructions, dict[Cell, tuple[tuple[Track, bool], ...]]] = KeptFor(weak=True)
+_NEAR: KeptFor[Constructions, dict[Cell, tuple[Near, ...]]] = KeptFor(weak=True)
 
 
-def _track_near(constructions: Constructions) -> dict[Cell, tuple[tuple[Track, bool], ...]]:
-    """The track drawn in or next to each cell, each piece with whether it runs through a
-    station, with its platform beside it. Track in tunnels is out of sight and left out. Found
-    again only once track or stations changed."""
+# A piece of track near a cell: whether it runs through a station, with its platform beside it,
+# and how high over the ground it runs (TrackArt.rise_ends).
+type Near = tuple[Track, bool, Rise]
 
-    def near() -> dict[Cell, tuple[tuple[Track, bool], ...]]:
+
+def _track_near(
+    constructions: Constructions, projection: PixelProjection
+) -> dict[Cell, tuple[Near, ...]]:
+    """The track drawn in or next to each cell (Near). Track in tunnels is out of sight and left
+    out. Found again only once track or stations changed."""
+
+    def near() -> dict[Cell, tuple[Near, ...]]:
         grid = constructions.tile_map.grid
-        pieces = [(piece, False) for piece in constructions.track() if piece.bed != TrackBed.TUNNEL]
+        art = TrackArt(constructions.tile_map, constructions, projection)
+        pieces = [
+            (piece, False, art.rise_ends(piece))
+            for piece in constructions.track()
+            if piece.bed != TrackBed.TUNNEL
+        ]
         pieces += [
             (
                 Track(cell, constructions.station_ends(cell), station_width(constructions, cell)),
                 True,
+                Rise(0.0, 0.0),
             )
             for cell in constructions.every_station_cell()
         ]
-        found: dict[Cell, list[tuple[Track, bool]]] = {}
-        for piece, station in pieces:
-            for cell in (piece.cell, *grid.neighbours(*piece.cell)):
-                found.setdefault(cell, []).append((piece, station))
+        found: dict[Cell, list[Near]] = {}
+        for each in pieces:
+            for cell in (each[0].cell, *grid.neighbours(*each[0].cell)):
+                found.setdefault(cell, []).append(each)
         return {cell: tuple(each) for cell, each in found.items()}
 
     return _NEAR.get(constructions, constructions.railway_version, near)
+
+
+def _under_raised(
+    constructions: Constructions,
+    projection: PixelProjection,
+    sheet: SpriteSheet,
+    at: tuple[IntArray, IntArray],
+    sprite: IntArray,
+) -> BoolGrid:
+    """Which of the things standing where `at` holds are drawn under track raised over the
+    ground round them, on a bridge or the embankment up to it: what hides any of that track, and
+    what stands behind it and reaches up into the embankment or bridge carrying it, which hides
+    its foot rather than it stand on them (_track_masks)."""
+    px, py = at
+    under = np.zeros(len(px), dtype=bool)
+    raised = {
+        cell: kept
+        for cell, near in _track_near(constructions, projection).items()
+        if (kept := tuple(each for each in near if each[2].first or each[2].second))
+    }
+    if not raised or not len(px):
+        return under
+    grid = constructions.tile_map.grid
+    rows, cols = grid.cell_at(*projection.to_plane(px, py))
+    rows, cols = np.asarray(rows), np.asarray(cols)
+    corners = np.array([projection.to_pixels(*c) for c in grid.corners(0, 0)])
+    half = int(np.ceil(np.ptp(corners, axis=0).max())) + int(sheet.sizes.max()) + 1
+    for cell, pieces in raised.items():
+        found = np.flatnonzero((rows == cell[0]) & (cols == cell[1]))
+        if not found.size:
+            continue
+        rails, body, behind = _track_masks(grid, projection, cell, pieces, half, 0.0)
+        cx, cy = (int(np.rint(v)) for v in projection.to_pixels(*grid.center(*cell)))
+        for i in found.tolist():
+            index = int(sprite[i])
+            mask = (sheet.pixels[index][..., 3] > 0).astype(np.float32)
+            anchor = sheet.anchors[index]
+            dx, dy = int(px[i]) - cx, int(py[i]) - cy
+            hidden = behind[half + dy, half + dx] > 0
+            under[i] = _covered(rails, mask, anchor, half, dx, dy) > 0 or (
+                hidden and _covered(body, mask, anchor, half, dx, dy) > 0
+            )
+    return under
 
 
 def _placed_off_track(
@@ -857,7 +1050,7 @@ def _placed_off_track(
     projection: PixelProjection,
     sheet: SpriteSheet,
     cell: Cell,
-    pieces: tuple[tuple[Track, bool], ...],
+    pieces: tuple[Near, ...],
     wanted: tuple[Standing, ...],
 ) -> list[tuple[int, int, bool]]:
     """Where each building wanted where it is in a cell near track stands, in pixels from the
@@ -873,7 +1066,7 @@ def _placed_off_track(
     sx, sy = np.ceil(np.ptp(corners, axis=0) / 2).astype(int).tolist()
     half = 2 * max(sx, sy) + int(sheet.sizes.max()) + 1
     track = _track_mask(grid, projection, cell, pieces, half, TRACK_MARGIN)
-    bare = _track_mask(grid, projection, cell, pieces, half, 0.0)
+    bare = _track_masks(grid, projection, cell, pieces, half, 0.0)[0]
     crowded = np.zeros_like(track)
     masks = {
         index: (sheet.pixels[index][..., 3] > HIDING_ALPHA).astype(np.float32)
@@ -927,29 +1120,63 @@ def _track_mask(
     grid: Grid,
     projection: PixelProjection,
     cell: Cell,
-    pieces: tuple[tuple[Track, bool], ...],
+    pieces: tuple[Near, ...],
     half: int,
     margin: float,
 ) -> FloatArray:
-    """Where the track lies round a cell in the picture, as 1 where it does and 0 elsewhere,
-    over 2 * `half` pixels each way with the pixel nearest the cell's middle at (`half`,
-    `half`): as wide as its bank, both tracks of double track, a bridge's deck or a station's
-    platform reach, and `margin` pixels more either side."""
+    """Where the track and what carries it lie round a cell in the picture (_track_masks), as 1
+    where they do and 0 elsewhere."""
+    rails, body, _ = _track_masks(grid, projection, cell, pieces, half, margin)
+    return np.maximum(rails, body)
+
+
+def _track_masks(
+    grid: Grid,
+    projection: PixelProjection,
+    cell: Cell,
+    pieces: tuple[Near, ...],
+    half: int,
+    margin: float,
+) -> tuple[FloatArray, FloatArray, FloatArray]:
+    """Where the track lies round a cell in the picture, over 2 * `half` pixels each way with the
+    pixel nearest the cell's middle at (`half`, `half`), each as 1 where it does and 0
+    elsewhere: the track itself, as wide as its bank, both tracks of double track, a bridge's
+    deck or a station's platform reach, and `margin` pixels more either side, at the height it
+    runs at; where it runs raised, on a bridge or an embankment, what carries it, from the ground
+    up to its deck and a steel bridge's truss over it; and the ground under that and behind it,
+    which it hides."""
     cx, cy = projection.to_pixels(*grid.center(*cell))
     left, top = np.rint(cx) - half + 0.5, np.rint(cy) - half + 0.5
     steps = grid.track_steps()
-    image = Image.new("L", (2 * half, 2 * half))
-    paint = ImageDraw.Draw(image)
-    for piece, station in pieces:
-        side = (BRIDGE_WIDTH if piece.bed == TrackBed.BRIDGE else BANK) / 2
+    images = [Image.new("L", (2 * half, 2 * half)) for _ in range(3)]
+    rails, body, behind = (ImageDraw.Draw(image) for image in images)
+    for piece, station, rise in pieces:
+        bridge = piece.bed == TrackBed.BRIDGE
+        side = (BRIDGE_WIDTH if bridge else BANK) / 2
         side += track_spread(piece, station)
         side += PLATFORM_WIDTH if station else 0.0
         line = centre_line(grid, steps, projection.matrix, piece, side * PIXEL_CELL_WIDTH)
         x, y = projection.to_pixels(*np.array(line).T)
-        width = round(2 * (side * PIXEL_CELL_WIDTH + margin))
-        points = list(zip((x - left).tolist(), (y - top).tolist(), strict=True))
-        paint.line(points, fill=255, width=width, joint="curve")
-    return (np.asarray(image) > 0).astype(np.float32)
+        x, y = x - left, y - top
+        width = 2 * (side * PIXEL_CELL_WIDTH + margin)
+        ground = list(zip(x.tolist(), y.tolist(), strict=True))
+        if not rise.first and not rise.second:
+            rails.line(ground, fill=255, width=round(width), joint="curve")
+            continue
+        along = np.concatenate([[0.0], np.cumsum(np.hypot(*np.diff(np.array(line).T)))])
+        up = np.array([rise.at(share) for share in along / (along[-1] or 1.0)])
+        deck = list(zip(x.tolist(), (y - up).tolist(), strict=True))
+        rails.line(deck, fill=255, width=round(width), joint="curve")
+        up += TRUSS_MIDDLE if bridge and piece.bridge == Bridge.STEEL else 0.0
+        over = list(zip(x.tolist(), (y - up).tolist(), strict=True))
+        foot = width + 2 * BANK_SLOPE * float(up.max())
+        body.polygon(ground + over[::-1], fill=255)
+        body.line(over, fill=255, width=round(width), joint="curve")
+        body.line(ground, fill=255, width=round(foot), joint="curve")
+        near_foot = [(a, b + foot / 2) for a, b in ground]
+        behind.polygon(near_foot + [(a, b - 2 * half) for a, b in ground[::-1]], fill=255)
+    masks = [(np.asarray(image) > 0).astype(np.float32) for image in images]
+    return masks[0], masks[1], masks[2]
 
 
 def _place(

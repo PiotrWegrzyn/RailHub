@@ -33,12 +33,14 @@ from railroads.sim.towns import Towns
 from railroads.sim.track_rules import TrackBed, bed_name
 from railroads.sim.trade import HALF_SATISFIED, Satisfaction, Trade
 from railroads.sim.yearly import makes_of, needs_of
+from railroads.ui import kit
 from railroads.ui.biomes import biome_of
 from railroads.ui.build_menu import reach_border
 from railroads.ui.hex_rows import mood_text, recently_described
 from railroads.ui.iso_camera import PIXEL_CELL_WIDTH, ZOOM_CELL_WIDTHS, IsoCamera, Vec2
 from railroads.ui.minimap import MinimapLayout
 from railroads.ui.ornate import hover_card
+from railroads.ui.palette import BONE
 from railroads.ui.pixel.layer import blown_up_texture
 from railroads.ui.search import BuildingSearch, pulse
 from railroads.ui.theme import (
@@ -447,21 +449,19 @@ def _construction_name(construction: Construction, constructions: Constructions)
 
 
 def draw_status(draw_list: imgui.ImDrawList, top_left: Vec2, bottom_right: Vec2, text: str) -> Vec2:
-    """The status text in a strip along the top of the map, running on to more lines where it
+    """The status text on a strip of walnut along the top of the map, running on to more lines where it
     is wider than the map leaves room for beside the compass; returns where the space below it
     starts."""
     x, y = top_left[0] + STATUS_MARGIN, top_left[1] + STATUS_MARGIN
     room = max(40.0, bottom_right[0] - STATUS_COMPASS_ROOM - x - 2 * STATUS_PADDING)
     size = imgui.calc_text_size(text, wrap_width=room)
     right = x + size.x + 2 * STATUS_PADDING
-    draw_list.add_rect_filled(
-        (x, y), (right, y + size.y + 2 * STATUS_PADDING * 0.6), color_u32(OVERLAY), 6.0
-    )
+    kit.wood_rect(draw_list, (x, y), (right, y + size.y + 2 * STATUS_PADDING * 0.6), 6.0, fill=True)
     draw_list.add_text(
         imgui.get_font(),
         imgui.get_font_size(),
         (x + STATUS_PADDING, y + STATUS_PADDING * 0.6),
-        color_u32(TEXT),
+        color_u32(BONE),
         text,
         room,
     )

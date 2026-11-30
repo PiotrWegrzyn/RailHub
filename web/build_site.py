@@ -1,5 +1,6 @@
 """Builds the game as a static web site that needs no other server: the page, the web worker that
-paints the map (painter.js), the game's wheel, Pyodide with numpy, Pillow, micropip and
+paints the map (painter.js), the picture of the layout behind the main menu the page shows while
+the game loads (menu.webp), the game's wheel, Pyodide with numpy, Pillow, micropip and
 imgui-bundle beside it, and the world's map data (world/), of which a game downloads only the few
 files its map needs. Downloads are kept in a cache, so only the first build fetches them.
 
@@ -95,7 +96,8 @@ def build() -> None:
     version = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["version"]
     wheel = SITE / "wheels" / f"railroads-{version}-py3-none-any.whl"
     sprites = set_aside_sprites(wheel, SITE / "sprites")
-    first = [*(SITE / "pyodide").iterdir(), *(SITE / "wheels").glob("*.whl")]
+    shutil.copy(WEB / "menu.webp", SITE / "menu.webp")
+    first = [*(SITE / "pyodide").iterdir(), *(SITE / "wheels").glob("*.whl"), SITE / "menu.webp"]
     load_bytes = str(sum(path.stat().st_size for path in first))
     for name in ("index.html", "painter.js", "measure.py"):
         text = (WEB / name).read_text().replace("__VERSION__", version)

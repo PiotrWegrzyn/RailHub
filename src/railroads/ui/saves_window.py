@@ -82,7 +82,7 @@ class SavesWindow:
             ((width - WINDOW_SIZE[0]) / 2, window_top()), imgui.Cond_.appearing.value
         )
         imgui.set_next_window_size(WINDOW_SIZE, imgui.Cond_.appearing.value)
-        expanded, self.open = begin_ornate("Save and load")
+        expanded, self.open = begin_ornate(f"{fa.ICON_FA_SAVE}  Save and load###Save and load")
         request = None
         if expanded and imgui.begin_tab_bar("saves tabs"):
             if imgui.begin_tab_item("Save")[0]:

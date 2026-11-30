@@ -4,21 +4,23 @@ engine shed of each level after a real one of its size and era, the doors of its
 trains stand in them (railroads.sim.sheds), round its turntable and by its lead track:
 
 - level 1, a small timber shed of three roads under three slate gables with louvred smoke vents
-  along their ridges and a brick fitters' lean-to, a timber coaling stage, a water crane, an ash
-  pit and a hand-turned turntable;
+  along their ridges and a brick fitters' lean-to, a timber coaling stage, a timber water tank on
+  its trestle, a water crane, an enginemen's cabin, an ash pit and a hand-turned turntable;
 - level 2, a brick half-roundhouse of six stalls behind round-arched doorways with fanlights,
   louvred vents along its ridge, a smoke jack over every stall and rooflights behind, a brick
   water tower under an open iron tank, a brick coal stage with its hand cranes, a water crane,
   an ash pit and an engine waiting on an open road off the turntable;
 - level 3, a full roundhouse of nine stalls behind wide glazed doors, a clerestory round its
   roof, tall smoke jacks and rows of rooflights, an office and stores at its ends, a concrete
-  coaling tower over the lead, a big water tank on a steel trestle and an electric turntable
-  under its gallows;
+  coaling tower over an open road of its own off the turntable, a water tank on a steel trestle
+  and an electric turntable under its gallows;
 
-engines standing in some stalls and on the turntable, coal heaps, ash, lamps and stacks of
+tank engines standing in some stalls and on the turntable, tubs of ash, lamps and stacks of
 sleepers about them, and, once the station puts one up, a sand drying house with its raised
 sand bin and pipe over the lead; drawn turned towards each way its lead can run
-(SHED_HEADINGS). Cattle pens, no longer put on the map, are a small fenced pen and shed.
+(SHED_HEADINGS). It fills its cell as a building taking the whole cell does, inside the road and
+railing round it (YARD_END), and nothing tall stands near enough to the turntable to hide it or
+the stalls' doors from any way. Cattle pens, no longer put on the map, are a small fenced pen and shed.
 
 Models are in cells, u and v across the ground and z up; their parts are built in metres and
 scaled to cells (M, H)."""
@@ -52,6 +54,7 @@ from railroads.ui.pixel.art.built import (
     walls,
     wide,
 )
+from railroads.ui.pixel.art.fences import FOOT_REACH
 from railroads.ui.pixel.art.painter import RGB, Sprite, shade
 from railroads.ui.pixel.art.parts import METRE, SCALE
 from railroads.ui.pixel.art.stations import STONE, TIMBER, TIMBER_TRIM
@@ -85,7 +88,6 @@ WATER: RGB = (40, 56, 66)
 CONCRETE: RGB = (176, 172, 162)
 STAIN: RGB = (128, 124, 116)
 COAL: RGB = (26, 26, 30)
-COAL_GLINT: RGB = (70, 72, 80)
 ASH: RGB = (134, 130, 124)
 CINDERS: RGB = (104, 98, 88)
 WORN: RGB = (88, 82, 74)
@@ -120,6 +122,10 @@ RAIL_HEAD: RGB = (236, 232, 218)
 # (railroads.sim.sheds): where its lead track ends, at the edge of its cell, where track laid to it
 # joins.
 LEAD_END = 0.5 / ROUNDHOUSE_SIZE
+# How far out from the middle of its cell the shed's yard reaches, in its own cells: no further
+# than a building's foot, inside the railing round the cell; its lead's rails alone run on to the
+# edge.
+YARD_END = FOOT_REACH / 2 / ROUNDHOUSE_SIZE - 0.015
 # The ways an engine shed is drawn turned, its lead track running that way on the map, in
 # degrees from the map's x axis: every way a cell beside it lies on hexes and on squares.
 SHED_HEADINGS = tuple(range(0, 360, 30))
@@ -154,9 +160,20 @@ SHED_FRONT = TURNTABLE[0] - STALL_FROM * (1 + math.cos(STALL_HEADINGS[1] - STALL
 # How far apart its three roads are at their doors, in metres.
 ROADS = DOORS * math.sin(STALL_HEADINGS[1] - STALL_HEADINGS[0])
 # How long the first level's shed is, in metres.
-SHED_LENGTH = 26.0
-# Where each level's sand drying house stands by the lead, along u.
-SAND_HOUSE = {1: 0.236, 2: 0.236, 3: 0.124}
+SHED_LENGTH = 15.0
+# Where the sand drying house stands by the lead, along u: out by the edge of the cell, where it
+# hides nothing of the turntable or the stalls' doors.
+SAND_HOUSE = 0.28
+# The third level's open road off the turntable to its coaling tower, at its angle from the lead,
+# and how far the road runs from the turntable's middle and the tower stands; and where its water
+# tank stands, at its angle and distance from the turntable's middle: both off to the sides of
+# the lead by the edge of the yard, low enough to hide nothing of the turntable from any way.
+COAL_ROAD = math.radians(40)
+COAL_ROAD_END = 0.345
+COALING_TOWER = 0.272
+WATER_TANK = (math.radians(-45), 0.3)
+# Where the second level's water tower stands, the same way, beside its last stall.
+WATER_TOWER = (math.radians(-80), 0.285)
 # The stalls an engine stands in at each level, among those trains take last.
 PARKED = {1: (5,), 2: (2, 7), 3: (0, 7, 8)}
 
@@ -472,24 +489,17 @@ def _puffs(
         lathe(m, u + 0.7 * k * size, v - 0.5 * k * size, profile, color, sides=12)
 
 
-def _locomotive(tender: bool) -> Model:
-    """A black steam engine in metres, its front buffers at u = 0 and the rest of it behind
-    along -u: a six-coupled tank engine, or with `tender` a bigger engine with outside cylinders
-    and its tender; red buffer beams, a smokebox and chimney at the front, a brass dome and
-    safety valve, a cab with windows and an arched roof, its wheels coupled by rods."""
+def _locomotive() -> Model:
+    """A black six-coupled tank engine in metres, its front buffers at u = 0 and the rest of it
+    behind along -u, short enough for the stalls and the turntable: red buffer beams, a smokebox
+    and chimney at the front, a brass dome and safety valve, side tanks, a cab with windows and
+    an arched roof and a bunker of coal behind it, its wheels coupled by rods."""
     m = Model()
-    if tender:
-        frames, plate, back = (-11.2, -0.65), 1.4, -11.2
-        wheels, radius = (-3.9, -5.9, -7.9), 0.82
-        smokebox, boiler, middle = (-2.0, -0.75), (-7.6, -2.0), 2.45
-        chimney, crown, steam_dome, valve = -1.35, 3.95, -4.4, -6.9
-        cab, roof = (-10.6, -7.6), 3.65
-    else:
-        frames, plate, back = (-9.15, -0.65), 1.35, -9.15
-        wheels, radius = (-2.6, -4.6, -6.6), 0.68
-        smokebox, boiler, middle = (-1.65, -0.65), (-5.6, -1.65), 2.3
-        chimney, crown, steam_dome, valve = -1.15, 3.75, -3.6, -5.2
-        cab, roof = (-8.0, -5.6), 3.45
+    frames, plate, back = (-9.15, -0.65), 1.35, -9.15
+    wheels, radius = (-2.6, -4.6, -6.6), 0.68
+    smokebox, boiler, middle = (-1.65, -0.65), (-5.6, -1.65), 2.3
+    chimney, crown, steam_dome, valve = -1.15, 3.75, -3.6, -5.2
+    cab, roof = (-8.0, -5.6), 3.45
     m.box(frames, (-0.95, 0.95), (0.45, plate - 0.1), ENGINE)
     m.box(frames, (-1.42, 1.42), (plate - 0.1, plate), ENGINE)
     _buffer_beam(m, -0.45, 1.0, plate)
@@ -499,34 +509,24 @@ def _locomotive(tender: bool) -> Model:
     with m.fine():
         for side in ((0.86, 0.92), (-0.92, -0.86)):
             m.box((wheels[-1], wheels[0]), side, (radius - 0.06, radius + 0.06), STEEL)
-    if tender:
-        m.cylinder_across(-1.7, 0.45, 0.47, (0.7, 0.84), WHEEL, shade(WHEEL, 1.25))
-        m.cylinder_across(-1.7, 0.45, 0.47, (-0.84, -0.7), WHEEL, shade(WHEEL, 1.25))
-        for side in (1.12, -1.12):
-            begin = len(m.faces)
-            m.cylinder_along((-2.7, -1.05), 0.36, 1.05, ENGINE, shade(ENGINE, 1.3))
-            m.move(begin, 0.0, side)
-            with m.fine():
-                _rod(m, (-2.7, side * 0.94, 1.0), (-5.9, side * 0.94, radius + 0.1), 0.05, STEEL)
     m.box((smokebox[0] + 0.1, smokebox[1] - 0.1), (-0.6, 0.6), (plate, middle - 0.3), SMOKEBOX)
-    m.cylinder_along(smokebox, 0.06 + (0.8 if tender else 0.72), middle, SMOKEBOX, (52, 52, 56))
-    m.cylinder_along(boiler, 0.8 if tender else 0.72, middle, ENGINE, ENGINE)
+    m.cylinder_along(smokebox, 0.78, middle, SMOKEBOX, (52, 52, 56))
+    m.cylinder_along(boiler, 0.72, middle, ENGINE, ENGINE)
     with m.fine():
         for at in (boiler[0] + 0.8, (boiler[0] + boiler[1]) / 2, boiler[1] - 0.6):
-            m.cylinder_along((at - 0.05, at + 0.05), 0.84 if tender else 0.76, middle, BRASS)
+            m.cylinder_along((at - 0.05, at + 0.05), 0.76, middle, BRASS)
         handle = smokebox[1] + 0.02
         m.box((handle, handle + 0.04), (-0.05, 0.05), (middle - 0.35, middle + 0.35), STEEL)
-    top = middle + (0.8 if tender else 0.72)
+    top = middle + 0.72
     upright(m, chimney, 0.0, 0.27, (top - 0.1, crown - 0.15), ENGINE)
     upright(m, chimney, 0.0, 0.33, (crown - 0.15, crown), ENGINE)
     upright(m, steam_dome, 0.0, 0.4, (top - 0.1, top + 0.3), BRASS)
     dome(m, steam_dome, 0.0, 0.4, (top + 0.3, top + 0.55), BRASS)
     upright(m, valve, 0.0, 0.17, (top - 0.1, top + 0.45), BRASS)
-    if not tender:
-        for side in ((0.82, 1.42), (-1.42, -0.82)):
-            m.box((-5.4, -1.9), side, (plate, 2.75), ENGINE)
-        with m.fine():
-            m.panel((-4.0, -3.2), (1.95, 2.3), 1.425, BRASS)
+    for side in ((0.82, 1.42), (-1.42, -0.82)):
+        m.box((-5.4, -1.9), side, (plate, 2.75), ENGINE)
+    with m.fine():
+        m.panel((-4.0, -3.2), (1.95, 2.3), 1.425, BRASS)
     m.box(cab, (-1.42, 1.42), (plate, roof), ENGINE)
     with m.fine():
         m.panel((cab[0] + 0.5, cab[1] - 0.5), (plate + 0.95, roof - 0.35), 1.425, INSIDE)
@@ -539,23 +539,9 @@ def _locomotive(tender: bool) -> Model:
             )
         m.panel((cab[0] + 0.2, cab[1] - 0.2), (plate + 0.05, plate + 0.2), 1.43, BUFFER_BEAM)
     m.vault((cab[0] - 0.15, cab[1] + 0.12), 1.5, (roof, roof + 0.3), ENGINE)
-    if tender:
-        tail = -18.4
-        m.box((tail, -11.5), (-0.95, 0.95), (0.4, 1.15), ENGINE)
-        for at in (-12.6, -14.9, -17.2):
-            for side in ((0.7, 0.84), (-0.84, -0.7)):
-                m.cylinder_across(at, 0.55, 0.57, side, WHEEL, shade(WHEEL, 1.25))
-        m.box((tail, -11.6), (-1.42, 1.42), (1.15, 3.0), ENGINE)
-        m.box((-14.2, -11.7), (-1.25, 1.25), (2.9, 3.1), COAL)
-        _lumps(m, -12.9, 0.0, 1.2, 0.5, 3.0)
-        with m.fine():
-            upright(m, -17.0, 0.0, 0.32, (3.0, 3.25), ENGINE)
-            m.panel((-17.6, -12.4), (2.1, 2.3), 1.425, BUFFER_BEAM)
-        _buffer_beam(m, tail - 0.2, -1.0, 1.25)
-    else:
-        m.box((back, cab[0]), (-1.42, 1.42), (plate, 2.9), ENGINE)
-        m.box((back + 0.15, cab[0] - 0.1), (-1.28, 1.28), (2.9, 3.05), COAL)
-        _buffer_beam(m, back - 0.2, -1.0, plate)
+    m.box((back, cab[0]), (-1.42, 1.42), (plate, 2.9), ENGINE)
+    m.box((back + 0.15, cab[0] - 0.1), (-1.28, 1.28), (2.9, 3.05), COAL)
+    _buffer_beam(m, back - 0.2, -1.0, plate)
     with m.fine():
         for side in (-0.55, 0.55):
             m.box((-0.62, -0.46), (side - 0.12, side + 0.12), (plate, plate + 0.32), FRAME_WHITE)
@@ -579,20 +565,18 @@ def _buffer_beam(m: Model, face: float, way: float, plate: float) -> None:
 
 
 def _lamp(m: Model, u: float, v: float, tall_lamp: bool = False) -> None:
-    """A yard lamp on a post, in metres: a gas lantern on a cast post with a ladder bar, or a
-    tall electric lamp."""
+    """A yard lamp straight up on a post, in metres, round about its post so it looks the same
+    from every way: a gas lantern under a cap on a cast post, or a tall electric lamp under its
+    shade."""
     high = 7.5 if tall_lamp else 3.6
     upright(m, u, v, 0.14, (0.0, 0.5), IRON_GREEN)
     upright(m, u, v, 0.08, (0.5, high), IRON_GREEN)
     if tall_lamp:
-        _rod(m, (u, v, high), (u + 1.0, v, high + 0.2), 0.05, IRON_GREEN)
-        m.box((u + 0.8, u + 1.3), (v - 0.2, v + 0.2), (high - 0.05, high + 0.25), LAMP)
+        upright(m, u, v, 0.2, (high - 0.25, high), LAMP)
+        cone(m, u, v, 0.42, 0.25, IRON_GREEN, high)
         return
-    _rod(m, (u, v - 0.4, high - 0.4), (u, v + 0.4, high - 0.4), 0.035, IRON_GREEN)
-    m.box((u - 0.2, u + 0.2), (v - 0.2, v + 0.2), (high, high + 0.45), LAMP)
-    begin = len(m.faces)
-    m.spire(0.0, 0.26, (high + 0.45, high + 0.75), IRON_GREEN)
-    m.move(begin, u, v)
+    lathe(m, u, v, [(high, 0.16), (high + 0.45, 0.22)], LAMP)
+    cone(m, u, v, 0.3, 0.3, IRON_GREEN, high + 0.45)
 
 
 def _sleeper_stack(m: Model, u: float, v: float, layers: int, angle: float = 0.0) -> None:
@@ -621,12 +605,8 @@ def _drum(m: Model, u: float, v: float, color: RGB) -> None:
 def _heap(
     m: Model, u: float, v: float, radius: float, high: float, color: RGB, base: float = 0.0
 ) -> None:
-    """A heap in metres `radius` round and `high` on (u, v), its foot `base` up: coal and ash
-    piled in rough lumps rising in tiers to a crown, sand a cone with smaller heaps about its
-    flanks."""
-    if color in (COAL, ASH):
-        _lumps(m, u, v, radius, high, base, color)
-        return
+    """A heap of sand in metres `radius` round and `high` on (u, v), its foot `base` up: a cone
+    with smaller heaps about its flanks."""
     cone(m, u, v, radius, high, color, base)
     for k in range(5):
         a = 2 * math.pi * k / 5 + 0.4
@@ -639,29 +619,6 @@ def _heap(
             shade(color, 1.12 if k % 2 else 0.92),
             base,
         )
-
-
-def _lumps(
-    m: Model, u: float, v: float, radius: float, high: float, base: float, color: RGB = COAL
-) -> None:
-    """Coal or ash clinker heaped in rough lumps, each tier of them higher and nearer the
-    middle, some of the coal glinting."""
-    lump = radius * 0.22
-    tiers = 4
-    for k in range(tiers):
-        reach = radius * (1 - k / tiers) - lump
-        top = base + high * (k + 1) / tiers
-        count = max(3, round(2 * math.pi * reach / (1.5 * lump))) if reach > lump else 1
-        for j in range(count):
-            a = 2 * math.pi * (j + 0.37 * k) / count
-            jitter = ((j * 7 + k * 3) % 5) / 4
-            size = lump * (0.8 + 0.4 * jitter)
-            glint = color == COAL and (j * 5 + k) % 7 == 0
-            tone = COAL_GLINT if glint else shade(color, 0.9 + 0.2 * jitter)
-            part = Model()
-            part.box((-size, size), (-size * 0.75, size * 0.75), (base, top - 0.12 * jitter), tone)
-            at = (u + reach * math.cos(a), v + reach * math.sin(a)) if count > 1 else (u, v)
-            _turned_into(m, part, a * 1.7 + j, *at)
 
 
 def _water_crane(m: Model, u: float, v: float, reach: float) -> None:
@@ -826,8 +783,7 @@ def _turntable(level: int) -> Model:
         m.box((-0.2, 0.2), (-2.2, 2.2), (6.1, 6.45), IRON)
         upright(m, 0.0, 0.0, 0.3, (6.45, 7.1), IRON)
         dome(m, 0.0, 0.0, 0.3, (7.1, 7.3), IRON)
-    engine = _locomotive(level > 1)
-    _turned_into(m, engine, 0.0, 9.55 if level > 1 else 4.9, 0.0)
+    _turned_into(m, _locomotive(), 0.0, 4.9, 0.0)
     return m
 
 
@@ -840,7 +796,7 @@ def _shed_one() -> Model:
     m = Model()
     length, half, eaves, ridge = SHED_LENGTH, 1.5 * ROADS, 5.6, 9.0
     pitch = (ridge - eaves) / (ROADS / 2)
-    door, door_high = 2.1, 5.0
+    door, door_high = min(2.1, ROADS / 2 - 0.4), 5.0
     m.footprints.append(((0.0, length), (-half, half)))
     front = _Wall((0.0, -half), (0.0, half), (-1.0, 0.0))
     back = _Wall((length, -half), (length, half), (1.0, 0.0))
@@ -926,8 +882,8 @@ def _shed_one() -> Model:
                 (-0.75, -0.45), (road - 0.18, road + 0.18), (door_high + 0.1, door_high + 0.5), LAMP
             )
     for side in sides:
-        for k in range(5):
-            at = 3.4 + k * 4.8
+        for k in range(3):
+            at = length * (k + 0.5) / 3
             _window(side, m, (at - 0.75, at + 0.75), (2.1, 3.9), (3, 3))
     for k, road in enumerate(roads):
         edge = 0.45 if k in (0, 2) else 0.0
@@ -1009,7 +965,7 @@ def _lean_to(m: Model, length: float, half: float) -> None:
     """A brick fitters' lean-to against the shed's -v side, in metres: a slate roof falling from
     the shed's wall, windows and a door, and a chimney with a pot."""
     near, far, low, high = -half, -half - 4.2, 3.5, 5.1
-    start, stop = 5.0, 15.0
+    start, stop = length / 3, length - 1.0
     m.footprints.append(((start, stop), (far, near)))
     m.box((start, stop), (far, near), (0.0, low), SOOT_BRICK)
     _quad(
@@ -1049,8 +1005,8 @@ def _lean_to(m: Model, length: float, half: float) -> None:
 
 def _coaling_stage() -> Model:
     """The first level's coaling stage in metres, along +u beside track along u at v = 0: a
-    timber platform on posts at the height of a tender, heaped with coal and baskets of it, a
-    timber jib crane swinging a basket over the track, and the coal stack behind on the ground."""
+    timber platform on posts at the height of a tender with baskets of coal along its edge, and
+    a timber jib crane swinging a basket over the track."""
     m = Model()
     start, stop, near, far, deck = 0.0, 11.0, 2.3, 6.3, 1.5
     m.footprints.append(((start, stop), (near, far)))
@@ -1066,8 +1022,6 @@ def _coaling_stage() -> Model:
         for k in range(5):
             at = start + 0.4 + k * 0.5
             m.box((at - 0.25, at + 0.25), (far + 0.05, far + 0.6), (0.0, deck * (5 - k) / 5), DECK)
-    _heap(m, 2.6, 4.7, 1.5, 1.0, COAL, deck)
-    _heap(m, 6.0, 4.9, 1.8, 1.2, COAL, deck)
     for at in (3.8, 4.6, 7.8, 8.6):
         upright(m, at, near + 0.45, 0.32, (deck, deck + 0.5), WICKER)
         dome(m, at, near + 0.45, 0.3, (deck + 0.5, deck + 0.68), COAL)
@@ -1081,15 +1035,65 @@ def _coaling_stage() -> Model:
         _rod(m, (post[0], -0.3, deck + 4.0), (post[0], -0.3, deck + 2.6), 0.02, IRON)
     upright(m, post[0], -0.3, 0.35, (deck + 2.1, deck + 2.6), WICKER)
     dome(m, post[0], -0.3, 0.33, (deck + 2.6, deck + 2.75), COAL)
-    _heap(m, 4.0, 8.6, 2.6, 1.6, COAL)
-    _heap(m, 8.3, 8.4, 2.0, 1.1, COAL)
+    return m
+
+
+def _timber_tank() -> Model:
+    """The first level's water tank in metres, its middle at the origin: a round tank of tarred
+    timber staves bound with iron hoops under a low slate cone, on a braced trestle of four timber
+    legs, with a ladder up its side."""
+    m = Model()
+    radius, low, high, legs = 2.2, 3.6, 5.8, 1.6
+    for du in (-legs, legs):
+        for dv in (-legs, legs):
+            m.box((du - 0.18, du + 0.18), (dv - 0.18, dv + 0.18), (0.0, low), POST)
+    with m.fine():
+        for du in (-legs, legs):
+            _rod(m, (du, -legs, 0.3), (du, legs, low - 0.3), 0.07, POST)
+            _rod(m, (du, legs, 0.3), (du, -legs, low - 0.3), 0.07, POST)
+        for dv in (-legs, legs):
+            _rod(m, (-legs, dv, 0.3), (legs, dv, low - 0.3), 0.07, POST)
+            _rod(m, (legs, dv, 0.3), (-legs, dv, low - 0.3), 0.07, POST)
+    m.box((-legs - 0.4, legs + 0.4), (-legs - 0.4, legs + 0.4), (low - 0.3, low), DECK)
+    lathe(m, 0.0, 0.0, [(low, radius), (high, radius)], BATTEN)
+    lathe(
+        m,
+        0.0,
+        0.0,
+        [(high, radius + 0.15), (high + 0.12, radius + 0.15), (high + 0.9, 0.3), (high + 1.0, 0.0)],
+        SLATE,
+    )
+    with m.fine():
+        for z in (low + 0.45, low + 1.2, high - 0.35):
+            lathe(m, 0.0, 0.0, [(z, radius + 0.04), (z + 0.08, radius + 0.04)], IRON, cap=None)
+        for rail in (-0.25, 0.25):
+            _rod(m, (radius + 0.9, rail, 0.0), (radius + 0.1, rail, high), 0.03, IRON)
+        for k in range(1, 14):
+            t = k / 14
+            u = radius + 0.9 - 0.8 * t
+            _rod(m, (u, -0.25, high * t), (u, 0.25, high * t), 0.02, IRON)
+    return m
+
+
+def _cabin() -> Model:
+    """A small timber cabin in metres, its middle at the origin, where enginemen wait between
+    turns: boarded walls on a brick plinth under a slate roof, a door and a window on its +v side
+    and a smoking stove pipe."""
+    m = Model()
+    walls(m, (-2.0, 2.0), (-1.5, 1.5), 2.6, BOARDS, STONE)
+    _gable(m, (-2.0, 2.0), (-1.5, 1.5), (2.6, 3.7), SLATE, 0.25)
+    face = _Wall((-2.0, 1.5), (2.0, 1.5), (0.0, 1.0))
+    face.rect(m, (0.5, 1.5), (0.1, 2.1), DOOR_GREEN)
+    _window(face, m, (2.3, 3.3), (1.0, 2.0), (2, 2))
+    upright(m, -1.2, -0.6, 0.1, (3.0, 4.6), ENGINE)
+    _puffs(m, -1.2, -0.6, 4.7, 2, 0.35)
     return m
 
 
 def _brick_coal_stage() -> Model:
     """The second level's coal stage in metres, along +u beside track along u at v = 0: a brick
-    platform heaped with coal, a coalmen's brick cabin at its end, iron coal tubs at its edge,
-    two hand cranes over the track and the coal stack behind it."""
+    platform, a coalmen's brick cabin standing on its far end, iron tubs of coal at its edge and
+    two hand cranes over the track."""
     m = Model()
     start, stop, near, far, deck = 0.0, 13.0, 2.2, 6.4, 1.8
     m.footprints.append(((start, stop), (near, far)))
@@ -1100,9 +1104,6 @@ def _brick_coal_stage() -> Model:
         for k in range(1, 6):
             at = (stop - start) * k / 6
             face.rect(m, (at - 0.25, at + 0.25), (0.0, deck - 0.2), SOOTED, 0.04)
-    _heap(m, 3.0, 4.6, 1.8, 1.2, COAL, deck)
-    _heap(m, 7.0, 4.8, 2.0, 1.4, COAL, deck)
-    _heap(m, 9.8, 4.0, 1.3, 0.8, COAL, deck)
     for at in (1.6, 5.2, 8.8, 12.0):
         m.box((at - 0.45, at + 0.45), (near + 0.15, near + 0.85), (deck, deck + 0.75), IRON)
         m.box((at - 0.38, at + 0.38), (near + 0.22, near + 0.78), (deck + 0.75, deck + 0.85), COAL)
@@ -1113,6 +1114,9 @@ def _brick_coal_stage() -> Model:
     door.rect(hut, (0.9, 2.1), (0.05, 2.1), DOOR_GREEN)
     _window(_Wall((0.0, -1.5), (3.0, -1.5), (0.0, -1.0)), hut, (1.0, 2.0), (1.0, 2.0), (2, 2))
     upright(hut, 2.2, 0.7, 0.12, (3.0, 4.4), ENGINE)
+    hut.faces = [
+        replace(face, corners=[(a, b, c + deck) for a, b, c in face.corners]) for face in hut.faces
+    ]
     _turned_into(m, hut, 0.0, stop - 3.2, far - 1.6)
     for post in (3.2, 9.8):
         m.box((post - 0.14, post + 0.14), (near + 0.2, near + 0.5), (deck, deck + 3.4), IRON_GREEN)
@@ -1121,8 +1125,6 @@ def _brick_coal_stage() -> Model:
         with m.fine():
             _rod(m, (post, -0.4, deck + 3.0), (post, -0.4, deck + 1.9), 0.02, IRON)
         m.box((post - 0.35, post + 0.35), (-0.75, -0.05), (deck + 1.4, deck + 1.9), IRON)
-    _heap(m, 4.5, 9.0, 2.6, 1.7, COAL)
-    _heap(m, 9.5, 8.8, 2.2, 1.3, COAL)
     return m
 
 
@@ -1139,7 +1141,7 @@ def _sand_house() -> Model:
     face = _Wall((-3.2, near), (3.2, near), (0.0, 1.0))
     face.rect(m, (1.1, 2.4), (0.15, 2.5), DOOR_GREEN)
     face.rect(m, (0.95, 2.55), (2.5, 2.7), DRESSING)
-    _window(face, m, (-2.3, -0.9), (1.2, 2.5), (2, 2), head=0.3)
+    _window(face, m, (4.0, 5.4), (1.2, 2.5), (2, 2), head=0.3)
     end = _Wall((-3.2, near), (-3.2, far), (-1.0, 0.0))
     _window(end, m, (1.4, 2.6), (1.2, 2.5), (2, 2), head=0.3)
     upright(m, 1.9, far + 1.0, 0.2, (4.0, 8.0), ENGINE)
@@ -1193,7 +1195,7 @@ def _water_tower() -> Model:
     an open tank of flanged iron plates full of water, with a ladder and a level gauge, its pipe
     down to the ground."""
     m = Model()
-    half, base, tank = 3.2, 7.4, 3.2
+    half, base, tank = 3.2, 5.6, 2.6
     walls(m, (-half, half), (-half, half), base, SOOT_BRICK, STONE)
     for wall in (
         _Wall((-half, -half), (half, -half), (0.0, -1.0)),
@@ -1203,13 +1205,13 @@ def _water_tower() -> Model:
     ):
         span = 2 * half
         for edge in (0.0, span - 0.45):
-            for k in range(8):
+            for k in range(6):
                 z = 0.4 + k * 0.85
                 wide_quoin = 0.45 if k % 2 else 0.3
                 s0 = edge if edge == 0.0 else span - wide_quoin
                 wall.rect(m, (s0, s0 + wide_quoin), (z, z + 0.42), DRESSING, 0.05)
         wall.rect(m, (0.0, span), (base - 0.5, base), DRESSING, 0.06)
-        _window(wall, m, (half - 0.6, half + 0.6), (3.6, 5.2), (2, 3), head=0.6)
+        _window(wall, m, (half - 0.6, half + 0.6), (3.2, 4.6), (2, 3), head=0.6)
     door = _Wall((half, -half), (half, half), (1.0, 0.0))
     door.rect(m, (half - 0.7, half + 0.7), (0.15, 2.6), DOOR_GREEN, 0.1)
     door.rect(m, (half - 0.85, half + 0.85), (2.6, 2.8), DRESSING, 0.1)
@@ -1439,10 +1441,10 @@ def _rooflights(
                 )
 
 
-def _parked(m: Model, tender: bool) -> None:
-    """An engine standing in a stall, its front just inside the doors, in metres in the stall's
-    frame."""
-    _turned_into(m, _locomotive(tender), math.pi, 0.7, 0.0)
+def _parked(m: Model) -> None:
+    """A tank engine standing in a stall, its front just inside the doors, in metres in the
+    stall's frame."""
+    _turned_into(m, _locomotive(), math.pi, 0.7, 0.0)
 
 
 def _arched_bay(ends: tuple[bool, bool], engine: bool, smoking: bool) -> Model:
@@ -1452,9 +1454,9 @@ def _arched_bay(ends: tuple[bool, bool], engine: bool, smoking: bool) -> Model:
     pitched slate roof with a louvred smoke vent along its ridge, a smoke jack over where an
     engine's chimney stands and a rooflight behind, and round-headed windows in its back wall."""
     m = Model()
-    front_high, ridge_at, ridge_high, back_high = 7.4, 11.0, 10.6, 6.6
-    half, spring = 2.15, 4.4
+    front_high, ridge_at, ridge_high, back_high = 7.4, 0.42 * DEPTH, 10.6, 6.6
     w0, w1 = DOORS * SPREAD, BACKS * SPREAD
+    half, spring = min(2.15, w0 - 0.65), 4.4
     m.footprints.append(((0.0, DEPTH), (-w1, w1)))
     profile = [(-0.5, front_high - 0.15), (ridge_at, ridge_high), (DEPTH + 0.5, back_high - 0.15)]
     wall_profile = [(0.0, front_high), (ridge_at, ridge_high - 0.15), (DEPTH, back_high)]
@@ -1596,7 +1598,7 @@ def _arched_bay(ends: tuple[bool, bool], engine: bool, smoking: bool) -> Model:
         for at in (w1 - 2.6, w1 + 2.6):
             back.rect(m, (at - 0.08, at + 0.08), (0.0, back_high - 0.1), ENGINE, 0.12)
     if engine:
-        _parked(m, tender=True)
+        _parked(m)
     return m
 
 
@@ -1608,10 +1610,10 @@ def _glazed_bay(ends: tuple[bool, bool], engine: bool, smoking: bool) -> Model:
     windows in its back wall."""
     m = Model()
     front_high, back_high = 7.8, 7.4
-    low_at, high_at, crest = 8.0, 15.0, 11.5
+    low_at, high_at, crest = 0.3 * DEPTH, 0.57 * DEPTH, 0.44 * DEPTH
     clear_low, clear_high, crest_high = 10.2, 11.8, 12.3
-    half, opening = 2.35, 5.6
     w0, w1 = DOORS * SPREAD, BACKS * SPREAD
+    half, opening = min(2.35, w0 - 0.5), 5.6
     m.footprints.append(((0.0, DEPTH), (-w1, w1)))
     profile = [
         (-0.5, front_high - 0.15),
@@ -1736,7 +1738,7 @@ def _glazed_bay(ends: tuple[bool, bool], engine: bool, smoking: bool) -> Model:
     with m.fine():
         back.rect(m, (w1 - 0.08, w1 + 0.08), (0.0, back_high - 0.1), ENGINE, 0.12)
     if engine:
-        _parked(m, tender=True)
+        _parked(m)
     return m
 
 
@@ -1829,9 +1831,9 @@ def _drum_on(m: Model, u: float, v: float, z: float, color: RGB) -> None:
 def _coaling_tower() -> Model:
     """The third level's coaling tower in metres, over track along u through the origin: a
     concrete bunker on four legs the engines run under, chutes over the track at both ends, a
-    skip hoist up its side to the house on top, and the coal heaped at its foot."""
+    skip hoist up its side to the house on top."""
     m = Model()
-    legs, bunker_low, bunker_high, house_high = 2.6, 6.4, 15.6, 18.6
+    legs, bunker_low, bunker_high, house_high = 2.6, 4.8, 8.0, 9.8
     for du in (-legs, legs):
         for dv in (-3.4, 3.4):
             m.box((du - 0.4, du + 0.4), (dv - 0.4, dv + 0.4), (0.0, bunker_low), CONCRETE)
@@ -1858,7 +1860,7 @@ def _coaling_tower() -> Model:
                 side,
                 m,
                 (at - 0.6, at + 0.6),
-                (bunker_high + 1.0, house_high - 0.6),
+                (bunker_high + 0.7, house_high - 0.4),
                 (2, 2),
                 frame=FRAME_WHITE,
                 sill=None,
@@ -1901,21 +1903,19 @@ def _coaling_tower() -> Model:
     shaft = (5.2, 6.8)
     for du in (-0.9, 0.9):
         for dv in shaft:
-            m.box((du - 0.12, du + 0.12), (dv - 0.12, dv + 0.12), (0.0, house_high + 1.2), IRON)
+            m.box((du - 0.12, du + 0.12), (dv - 0.12, dv + 0.12), (0.0, house_high + 0.6), IRON)
     with m.fine():
         for k in range(1, 12):
-            z = (house_high + 1.2) * k / 12
+            z = (house_high + 0.6) * k / 12
             for dv in shaft:
                 _rod(m, (-0.9, dv, z - 0.8), (0.9, dv, z), 0.04, IRON)
             for du in (-0.9, 0.9):
                 m.box((du - 0.05, du + 0.05), shaft, (z - 0.04, z + 0.04), IRON)
-    m.box((-1.1, 1.1), (4.4, 7.0), (house_high + 1.2, house_high + 2.6), (122, 88, 56))
-    m.box((-1.3, 1.3), (4.2, 7.2), (house_high + 2.6, house_high + 2.8), RIDGE)
+    m.box((-1.1, 1.1), (4.4, 7.0), (house_high + 0.6, house_high + 1.8), (122, 88, 56))
+    m.box((-1.3, 1.3), (4.2, 7.2), (house_high + 1.8, house_high + 2.0), RIDGE)
     m.box((-0.75, 0.75), (5.4, 6.6), (6.0, 7.6), IRON)
     m.box((-1.8, 1.8), (5.0, 7.4), (0.0, 0.6), CONCRETE)
     _flat(m, [(-1.6, 5.2), (1.6, 5.2), (1.6, 7.2), (-1.6, 7.2)], INSIDE, 0.1)
-    _heap(m, 0.0, 10.2, 2.8, 1.7, COAL)
-    _heap(m, 3.4, 9.0, 1.8, 1.0, COAL)
     m.footprints.append(((-3.2, 3.2), (-4.0, 4.0)))
     return m
 
@@ -1925,7 +1925,7 @@ def _water_tank() -> Model:
     tank under a conical roof on a trestle of braced steel legs, with a walkway round its foot,
     a ladder up and its pipe down the middle."""
     m = Model()
-    radius, low, high = 4.6, 9.2, 15.0
+    radius, low, high = 3.6, 4.0, 7.0
     legs = [
         (radius * 0.8 * math.cos(a), radius * 0.8 * math.sin(a))
         for a in (math.pi / 4 + k * math.pi / 2 for k in range(4))
@@ -1937,12 +1937,12 @@ def _water_tank() -> Model:
         )
     with m.fine():
         for (ua, va), (ub, vb) in zip(legs, legs[1:] + legs[:1], strict=True):
-            for z0, z1 in ((0.6, 4.8), (4.8, 9.0)):
+            for z0, z1 in ((0.6, low / 2), (low / 2, low - 0.2)):
                 ta, tb = 1.12 - 0.12 * z0 / low, 1.12 - 0.12 * z1 / low
                 _rod(m, (ua * ta, va * ta, z0), (ub * tb, vb * tb, z1), 0.06, IRON)
                 _rod(m, (ub * ta, vb * ta, z0), (ua * tb, va * tb, z1), 0.06, IRON)
-            t = 1.12 - 0.12 * 4.8 / low
-            _rod(m, (ua * t, va * t, 4.8), (ub * t, vb * t, 4.8), 0.07, IRON)
+            t = 1.06
+            _rod(m, (ua * t, va * t, low / 2), (ub * t, vb * t, low / 2), 0.07, IRON)
     upright(m, 0.0, 0.0, 0.5, (0.0, low), IRON)
     lathe(m, 0.0, 0.0, [(low - 0.4, radius + 0.7), (low, radius + 0.7)], IRON, cap=None)
     lathe(m, 0.0, 0.0, [(low, radius), (high, radius)], TANK_IRON)
@@ -2000,7 +2000,7 @@ def _yard(m: Model, level: int) -> None:
     _disc(m, TURNTABLE, reach, CINDERS, 0.0002, 40)
     _flat(
         m,
-        [(TURNTABLE[0], -0.075), (LEAD_END, -0.075), (LEAD_END, 0.085), (TURNTABLE[0], 0.085)],
+        [(TURNTABLE[0], -0.07), (YARD_END, -0.07), (YARD_END, 0.07), (TURNTABLE[0], 0.07)],
         CINDERS,
         0.0002,
     )
@@ -2070,15 +2070,17 @@ def _depot_one(m: Model) -> None:
     shed = _shed_one()
     for k in PARKED[1]:
         road = -_round(STALL_HEADINGS[k], STALL_FROM)[1] / M
-        _turned_into(shed, _locomotive(True), math.pi, 0.8, road)
+        _turned_into(shed, _locomotive(), math.pi, 0.8, road)
     _put(m, shed, math.pi, (SHED_FRONT, 0.0), shadow=True)
     _put(m, _coaling_stage(), 0.0, (0.135, 0.0))
     things = Model()
     _water_crane(things, 0.0, -2.9, 2.9)
     _put(m, things, 0.0, (0.122, 0.0))
-    _ash_heap(m, (0.098, -0.042))
-    _lamps(m, [(0.062, 0.105), (0.062, -0.1), (0.25, 0.06)], tall_lamp=False)
-    _odds(m, [(-0.2, -0.12, "sleepers"), (-0.16, -0.115, "drums"), (-0.31, -0.11, "sleepers")])
+    _ash_tubs(m, (0.098, -0.042))
+    _put(m, _timber_tank(), 0.0, (-0.235, 0.17))
+    _put(m, _cabin(), 0.0, (0.17, -0.16))
+    _lamps(m, [(0.062, 0.105), (0.062, -0.1), (0.3, 0.05)], tall_lamp=False)
+    _odds(m, [(-0.27, -0.165, "sleepers"), (-0.13, 0.12, "drums")])
 
 
 def _depot_two(m: Model) -> None:
@@ -2088,20 +2090,16 @@ def _depot_two(m: Model) -> None:
         angle = STALL_HEADINGS[k]
         bay = _arched_bay((k == built[0], k == built[-1]), k in PARKED[2], k == 4)
         _put(m, bay, angle, _round(angle, STALL_FROM), shadow=True)
-    _put(m, _water_tower(), 0.0, (0.06, -0.205))
+    _put(m, _water_tower(), 0.0, _round(*WATER_TOWER))
     _put(m, _brick_coal_stage(), 0.0, (0.122, 0.0))
     things = Model()
     _water_crane(things, 0.0, -2.9, 2.9)
     _put(m, things, 0.0, (0.142, 0.0))
-    _ash_heap(m, (0.098, -0.042))
+    _ash_tubs(m, (0.098, -0.042))
     road = math.radians(98)
-    _track(m, _round(road, TURNTABLE_RADIUS), _round(road, 0.27))
-    stop = Model()
-    stop.box((-0.6, 0.0), (-1.4, 1.4), (0.0, 1.2), POST)
-    stop.box((-0.6, -0.3), (-1.5, 1.5), (0.7, 1.1), BUFFER_BEAM)
-    _put(m, stop, road, _round(road, 0.272))
-    _put(m, _locomotive(False), road + math.pi, _round(road, 0.172))
-    _lamps(m, [(0.064, 0.11), (0.064, -0.105), (0.26, 0.07)], tall_lamp=False)
+    _open_road(m, road, 0.3)
+    _put(m, _locomotive(), road + math.pi, _round(road, 0.172))
+    _lamps(m, [(0.064, 0.11), (0.064, -0.105), (0.3, 0.055)], tall_lamp=False)
     _odds(m, [(0.02, 0.19, "sleepers"), (0.05, 0.245, "sleepers"), (0.12, -0.13, "drums")])
 
 
@@ -2117,20 +2115,31 @@ def _depot_three(m: Model) -> None:
     corner = STALL_FROM / math.cos(half)
     _put(m, _office(), last, _round(last, corner))
     _put(m, _stores(), first, _round(first, corner))
-    _put(m, _coaling_tower(), 0.0, (0.218, 0.0))
-    _put(m, _water_tank(), 0.0, (0.185, 0.152))
+    _open_road(m, COAL_ROAD, COAL_ROAD_END)
+    _put(m, _coaling_tower(), COAL_ROAD + math.pi, _round(COAL_ROAD, COALING_TOWER))
+    _put(m, _water_tank(), 0.0, _round(*WATER_TANK))
     things = Model()
     _water_crane(things, 0.0, -2.9, 2.9)
     _put(m, things, 0.0, (0.168, 0.0))
-    _ash_heap(m, (0.1, 0.045))
-    _lamps(m, [(0.07, 0.115), (0.07, -0.11), (0.262, -0.06)], tall_lamp=True)
-    _odds(m, [(0.228, 0.1, "sleepers"), (0.205, -0.115, "drums")])
+    _ash_tubs(m, (0.1, 0.045))
+    _lamps(m, [(0.07, 0.115), (0.07, -0.11), (0.22, -0.045)], tall_lamp=True)
+    _odds(m, [(0.13, -0.2, "drums")])
 
 
-def _ash_heap(m: Model, at: Point) -> None:
-    """A heap of ash raked out of fireboxes by the ash pit, with two tubs of it."""
+def _open_road(m: Model, angle: float, end: float) -> None:
+    """An open road off the turntable at `angle`, running out to `end` from its middle, in
+    cells, on cinders, with a buffer stop at its end."""
+    _strip(m, _round(angle, TURNTABLE_RADIUS), _round(angle, end + 0.01), 0.03, CINDERS, 0.0002)
+    _track(m, _round(angle, TURNTABLE_RADIUS), _round(angle, end))
+    stop = Model()
+    stop.box((-0.6, 0.0), (-1.4, 1.4), (0.0, 1.2), POST)
+    stop.box((-0.6, -0.3), (-1.5, 1.5), (0.7, 1.1), BUFFER_BEAM)
+    _put(m, stop, angle, _round(angle, end + 0.002))
+
+
+def _ash_tubs(m: Model, at: Point) -> None:
+    """Two tubs of ash raked out of fireboxes, by the ash pit."""
     part = Model()
-    _heap(part, 0.0, 0.0, 1.8, 1.1, ASH)
     _ash_tub(part, 2.2, 1.4)
     _ash_tub(part, -1.9, 1.9)
     _put(m, part, 0.0, at)
@@ -2170,7 +2179,7 @@ def roundhouse(level: int = 3, sanded: bool = True) -> Model:
     bridge = {1: 0.0, 2: STALL_HEADINGS[5], 3: STALL_HEADINGS[3]}[level]
     _put(m, _turntable(level), bridge, TURNTABLE)
     if sanded:
-        _put(m, _sand_house(), 0.0, (SAND_HOUSE[level], 0.0))
+        _put(m, _sand_house(), 0.0, (SAND_HOUSE, 0.0))
     return m
 
 
@@ -2201,7 +2210,7 @@ FACILITIES: dict[str, Callable[[], Sprite]] = {
     shed_sprite(heading, level, sanded): modelled(
         partial(roundhouse, level, sanded),
         across=ROUNDHOUSE_SIZE,
-        shadow=0.7,
+        shadow=0.36,
         heading=math.radians(heading),
     )
     for level in BUILT

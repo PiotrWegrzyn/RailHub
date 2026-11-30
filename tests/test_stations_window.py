@@ -105,7 +105,7 @@ def test_a_good_wider_than_the_column_still_shows_on_its_own_line() -> None:
     assert placed == [(0.0, 0), (0.0, 1)]
 
 
-def test_a_station_draws_an_icon_for_each_good_it_holds_and_each_traveller_waiting(
+def test_a_station_draws_the_fullest_goods_icon_by_its_bar_then_one_for_each_good_and_traveller(
     gui: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     railway = many_stations()
@@ -121,7 +121,7 @@ def test_a_station_draws_an_icon_for_each_good_it_holds_and_each_traveller_waiti
 
     draw_frames(window, railway, 1)
 
-    assert drawn == [Good.POTATOES, Good.COAL, Good.PASSENGERS]
+    assert drawn == [Good.POTATOES, Good.POTATOES, Good.COAL, Good.PASSENGERS]
 
 
 def test_goods_that_dont_fit_on_a_line_leave_room_for_how_many_more_there_are() -> None:

@@ -567,7 +567,7 @@ class ReportsWindow:
             return
         imgui.set_next_window_pos((60.0, window_top()), imgui.Cond_.first_use_ever.value)
         imgui.set_next_window_size(WINDOW_SIZE, imgui.Cond_.first_use_ever.value)
-        expanded, self.open = begin_ornate("Reports")
+        expanded, self.open = begin_ornate(f"{fa.ICON_FA_CHART_BAR}  Reports###Reports")
         if expanded and imgui.begin_tab_bar("reports"):
             if imgui.begin_tab_item("Overview")[0]:
                 shown = report(history, year, stations, population, begun)

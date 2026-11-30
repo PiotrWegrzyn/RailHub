@@ -29,6 +29,7 @@ from railroads.sim.station_trade import StationPreview
 from railroads.sim.steps import Steps, finish
 from railroads.sim.tilemap import TileMap
 from railroads.sim.year_caches import boards_changed
+from railroads.ui import kit
 from railroads.ui.build_menu import (
     BuildMenu,
     Tool,
@@ -36,7 +37,7 @@ from railroads.ui.build_menu import (
     draw_track,
 )
 from railroads.ui.building_spots import BuildingSpots
-from railroads.ui.buildings import dot_looks, draw_building_dots
+from railroads.ui.buildings import draw_building_dots
 from railroads.ui.goods_search import draw_cell_good, draw_goods_legend
 from railroads.ui.ground_picture import GroundLayout, GroundPictures, Pixels, cell_colors
 from railroads.ui.growth_window import GrowthWindow, draw_cell_odds, draw_legend
@@ -73,10 +74,13 @@ from railroads.ui.map_overlays import (
 )
 from railroads.ui.map_tools import MapTools
 from railroads.ui.minimap import FRAME_PAD, Minimap, MinimapLayout, view_corners
-from railroads.ui.ornate import DEEP, bar_buttons, frame_window, keep_in_front, ornate_window
-from railroads.ui.pixel.dots_shader import DotShader, dot_vertices
+from railroads.ui.ornate import keep_in_front
+from railroads.ui.palette import WALNUT
+from railroads.ui.pixel.dots_shader import DotShader, dot_vertices, icon_looks
+from railroads.ui.pixel.far_shader import FarShader, cell_kinds
 from railroads.ui.pixel.layer import PixelLayer
 from railroads.ui.pixel.relief import Elevation
+from railroads.ui.pixel.road_surfaces import motoring
 from railroads.ui.pixel.scenery import owned_tops
 from railroads.ui.pixel.shaded_ground import ShadedGround
 from railroads.ui.pixel.sheet import map_sheets
@@ -93,6 +97,7 @@ from railroads.ui.station_window import StationWindow, draw_station_card
 from railroads.ui.summaries_panel import SummariesPanel
 from railroads.ui.theme import (
     BRASS,
+    DOT,
     OVERLAY_FLAGS,
     SIDE_WINDOW_POS,
     legend,
@@ -194,6 +199,9 @@ class MapView:
         # The shader drawing the building dots zoomed out, once tried.
         self._dots: DotShader | None = None
         self._dots_tried = False
+        # The shader drawing the zoomed-out ground as a board of cells, once tried.
+        self._far: FarShader | None = None
+        self._far_tried = False
         self.hovered: Cell | None = None
         # The art pixel last looked up under the mouse and the ground point showing there, as the
         # mouse often rests while frames go on.
@@ -386,10 +394,10 @@ class MapView:
             imgui.Cond_.always.value,
             (1.0, 1.0),
         )
-        imgui.push_style_color(imgui.Col_.window_bg, imgui.ImVec4(*DEEP))
+        imgui.push_style_color(imgui.Col_.window_bg, imgui.ImVec4(*WALNUT))
         imgui.begin("##lenslegend", flags=OVERLAY_FLAGS | imgui.WindowFlags_.no_move.value)
         imgui.pop_style_color()
-        frame_window()
+        kit.draw_wood()
 
     def _draw_moods_legend(self) -> None:
         """What the satisfaction lens's colours mean, over the map above the lens buttons."""
@@ -487,30 +495,38 @@ class MapView:
             return
         imgui.set_next_window_pos(SIDE_WINDOW_POS, imgui.Cond_.first_use_ever.value)
         imgui.set_next_window_size_constraints((DETAILS_SIZE[0], 0), (DETAILS_SIZE[0], 1e6))
-        details = recently_described(self.growth, self.selected, self._satisfaction)
+        cell = self.selected
+        details = recently_described(self.growth, cell, self._satisfaction)
         flags = imgui.WindowFlags_.always_auto_resize.value
-        with ornate_window(details_title(details), "details", flags) as (expanded, still_open):
-            keep_in_front()
-            if expanded:
-                pressed = draw_hex_details(details)
-                if pressed is not None:
-                    self.shares_of = (self.selected, pressed)
-                    self._bought = ""
-                if (good := self._goods_lens()) is not None:
-                    draw_cell_good(self.growth, good, self.selected)
-                draw_cell_odds(
-                    self.growth, self.growth_window.odds, self.selected, self._growth_lens()
-                )
+        expanded, still_open = kit.begin_window(
+            f"{details_title(details)}###details",
+            fa.ICON_FA_MAP_MARKER,
+            flags,
+            subtitle=f"{details.title}{DOT}{details.land}",
+            buttons=[(fa.ICON_FA_CROSSHAIRS, "Look at it on the map", lambda: self.visit(cell))],
+        )
+        keep_in_front()
+        if expanded:
+            pressed = draw_hex_details(details)
+            if pressed is not None:
+                self.shares_of = (cell, pressed)
+                self._bought = ""
+            if (good := self._goods_lens()) is not None:
+                draw_cell_good(self.growth, good, cell)
+            draw_cell_odds(self.growth, self.growth_window.odds, cell, self._growth_lens())
+        beside = kit.window_rect()
+        kit.end_window()
         if not still_open:
             self.selected = None
             self.shares_of = None
             self._bought = ""
             return
-        self._draw_shares(details)
+        if expanded:
+            self._draw_shares(details, beside)
 
-    def _draw_shares(self, details: HexDetails) -> None:
-        """The shares window of the kind of building in the selected cell whose Shares button
-        was pressed, beside the details."""
+    def _draw_shares(self, details: HexDetails, beside: tuple[imgui.ImVec2, imgui.ImVec2]) -> None:
+        """The shares of the kind of building in the selected cell whose Shares button was
+        pressed, in a drawer sliding out of the details' side."""
         cell = self.selected
         if self.shares_of is None or self.shares_of[0] != cell:
             self.shares_of = None
@@ -519,14 +535,11 @@ class MapView:
         if cell is None or row is None or row.kind is None:
             self.shares_of = None
             return
-        imgui.set_next_window_pos(
-            (SIDE_WINDOW_POS[0] + DETAILS_SIZE[0] + 8, SIDE_WINDOW_POS[1]),
-            imgui.Cond_.first_use_ever.value,
-        )
-        imgui.set_next_window_size(SHARES_SIZE, imgui.Cond_.first_use_ever.value)
-        with ornate_window("Shares", "shares") as (expanded, still_open):
-            keep_in_front()
-            if expanded:
+        count = f"{row.owned:,} of {row.total:,}"
+        shown, still_open = kit.begin_drawer("Shares", "shares", count, beside, SHARES_SIZE[0])
+        keep_in_front()
+        try:
+            if shown:
                 pressed = draw_shares(row, f"{cell[0]}, {cell[1]}")
                 if pressed is not None:
                     owners = self.growth.owners
@@ -538,6 +551,8 @@ class MapView:
                     self._bought = said or f"You own {held:,} shares of the {kind.value}s here"
                 if self._bought:
                     imgui.text_disabled(self._bought)
+        finally:
+            kit.end_drawer()
         if not still_open:
             self.shares_of = None
             self._bought = ""
@@ -569,7 +584,11 @@ class MapView:
                 yield
                 self._textures.pop(with_lines, None)
                 self._ground_texture(with_lines)
-        if not changed:
+        motor = motoring(self.growth.year)
+        resurfaced = self._pixels is not None and self._pixels.world.ground.motoring != motor
+        if self._pixels is not None:
+            self._pixels.world.ground.motoring = motor
+        if not changed and not resurfaced:
             return
         yield
         self._spots_kept = BuildingSpots.of(self.constructions)
@@ -836,13 +855,41 @@ class MapView:
         drawn_lines = cell_width >= self._look.drawn_lines_from
         baked_from = self._look.baked_lines_from
         baked_lines = not drawn_lines and baked_from is not None and cell_width >= baked_from
-        self._draw_ground(draw_list, center, self._ground_texture(baked_lines))
+        if not self._draw_board(draw_list, center, top_left, bottom_right):
+            self._draw_ground(draw_list, center, self._ground_texture(baked_lines))
         if drawn_lines:
             visible = visible_area(self.camera, center, top_left, bottom_right)
             draw_grid_lines(draw_list, self.camera, self.tile_map.grid, center, visible)
         if not self._draw_shaded_dots(draw_list, center, top_left, bottom_right):
             clip = (top_left, bottom_right)
             draw_building_dots(draw_list, self.camera, center, clip, self._spots)
+
+    def _draw_board(
+        self, draw_list: imgui.ImDrawList, center: Vec2, top_left: Vec2, bottom_right: Vec2
+    ) -> bool:
+        """Draws the ground as a board of cells with the graphics card, if it can here, into a
+        texture laid on whole device pixels; returns whether it did."""
+        shader = self._far_shader()
+        if shader is None:
+            return False
+        if shader.cells_version != self._ground_version:
+            kinds = cell_kinds(self.tile_map)
+            shader.set_cells(self._ground_colors(), kinds, self._ground_version)
+        density = imgui.get_io().display_framebuffer_scale.x
+        left, top = math.floor(top_left[0] * density), math.floor(top_left[1] * density)
+        right = math.ceil(bottom_right[0] * density)
+        bottom = math.ceil(bottom_right[1] * density)
+        corner = (left / density, top / density)
+        e, f = self.camera.to_screen(0.0, 0.0, center)
+        a, c = self.camera.to_screen(1.0, 0.0, center)
+        b, d = self.camera.to_screen(0.0, 1.0, center)
+        to_screen = (a - e, b - e, c - f, d - f, e - corner[0], f - corner[1])
+        light = self.camera.map_direction(*LIGHT_ON_SCREEN)
+        texture = shader.draw((right - left, bottom - top), to_screen, density, light)
+        draw_list.add_image(
+            imgui.ImTextureRef(texture), corner, (right / density, bottom / density)
+        )
+        return True
 
     def _draw_shaded_dots(
         self, draw_list: imgui.ImDrawList, center: Vec2, top_left: Vec2, bottom_right: Vec2
@@ -854,7 +901,8 @@ class MapView:
             return False
         spots = self._spots
         if shader.dots_version is not spots:
-            shader.set_dots(dot_vertices(spots.x, spots.y, *dot_looks(spots)), spots)
+            radii, colours = icon_looks(list(spots.kinds))
+            shader.set_dots(dot_vertices(spots.x, spots.y, radii, colours), spots)
         density = imgui.get_io().display_framebuffer_scale.x
         left, top = math.floor(top_left[0] * density), math.floor(top_left[1] * density)
         right = math.ceil(bottom_right[0] * density)
@@ -899,13 +947,13 @@ class MapView:
             height = imgui.get_frame_height() + 2 * imgui.get_style().window_padding.y
             imgui.set_next_window_size((edge - left + 2 * FRAME_PAD, height))
             flags &= ~imgui.WindowFlags_.always_auto_resize.value
-        imgui.push_style_color(imgui.Col_.window_bg, imgui.ImVec4(*DEEP))
+        imgui.push_style_color(imgui.Col_.window_bg, imgui.ImVec4(*WALNUT))
         imgui.push_style_color(imgui.Col_.border, imgui.ImVec4(0, 0, 0, 0))
         imgui.begin("##lenses", flags=flags)
         imgui.pop_style_color(2)
         self._lenses_top = imgui.get_window_pos().y
-        frame_window()
-        with bar_buttons():
+        kit.draw_wood()
+        with kit.wood_buttons():
             self._draw_lens_buttons(self._minimap_span is not None)
         imgui.end()
 
@@ -1160,6 +1208,7 @@ class MapView:
             fine=fine,
             station_levels=self.railway.levels,
             finest=finest,
+            motoring=motoring(self.growth.year),
         )
         self._pixels = PixelLayer(world)
 
@@ -1177,6 +1226,7 @@ class MapView:
         if self.search.open:
             self.search.refresh(self.growth)
         if self._pixels is not None:
+            self._pixels.world.ground.motoring = motoring(self.growth.year)
             self._pixels.refresh(self._pixels.world.buildings_changed(changed))
             self._colors_version += 1
 
@@ -1214,6 +1264,14 @@ class MapView:
         texture = shader.tinted(pixels, flat, raised)
         draw_list.add_image(imgui.ImTextureRef(texture), top_left, bottom_right)
         return True
+
+    def _far_shader(self) -> FarShader | None:
+        """The board's shader, made the first time the map shows zoomed out in a real window."""
+        if not self._far_tried:
+            self._far_tried = True
+            if hello_imgui.is_using_hello_imgui():
+                self._far = FarShader.make()
+        return self._far
 
     def _dot_shader(self) -> DotShader | None:
         """The building dots' shader, made the first time the map shows zoomed out in a real

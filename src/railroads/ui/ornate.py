@@ -6,18 +6,19 @@ tiles for a figure and its label."""
 from collections.abc import Iterator
 from contextlib import contextmanager
 
-from imgui_bundle import icons_fontawesome_4 as fa
 from imgui_bundle import imgui
 
 from railroads.sim.goods import Good, Need
+from railroads.ui import palette
 from railroads.ui.theme import (
     BRASS,
-    OVERLAY,
     OVERLAY_FLAGS,
+    PAGE_COLOURS,
     TEXT_DIM,
     Rgba,
     color_u32,
     draw_good_icon,
+    on_page,
 )
 
 # The windows' ground: solid, so no name on the map below shows through.
@@ -33,12 +34,12 @@ BRACKET = 14.0
 # The room between the letters of titles and section headings.
 SPACING = 1.6
 TITLE_SCALE = 1.2
-# The room at least on each side of a title, for its rules and its close cross.
-TITLE_ROOM = 48.0
 BADGE = 26.0
 
 
 def _fade(colour: tuple[float, float, float], alpha: float) -> int:
+    if on_page():
+        colour = palette.BRONZE[:3]
     return color_u32((*colour, alpha))
 
 
@@ -86,41 +87,31 @@ SCROLL_FLAGS = (
 # window's padding and glowing frame, and the least it is let shrink to.
 BODY_MARGIN = 24.0
 BODY_LEAST = 120.0
-# Whether each ornate window begun and not yet ended opened its body, innermost last.
-_bodies: list[bool] = []
+PAGE_COLOURS.update(
+    {
+        DEEP: palette.CREAM,
+        CARD: palette.FACE,
+        CARD_HEAD: palette.BEIGE,
+        EDGE: palette.HAIRLINE,
+        TRACK: palette.TRACK,
+    }
+)
+# The first character of the icon font, so a title starting with an icon shows it in its tile.
+ICONS_FROM = 0xF000
 
 
 def begin_ornate(title: str, flags: int = 0) -> tuple[bool, bool]:
-    """Begins a window without imgui's title bar, framed in glowing brass with corner brackets,
-    its title (the part before any "###", which keys it) centred over it in spaced capitals and a
-    close cross in its corner. Both stay put at the top: what the window holds goes in a body
-    under them, which scrolls on its own. Returns whether it is expanded and whether it stays
-    open; end_ornate ends it."""
+    """Begins a window of the style kit (railroads.ui.kit.begin_window): its title, the part
+    before any "###", which keys it, at its top with a close cross, an icon it starts with in its
+    tile, and what it holds on a cream page under them, scrolling on its own. Returns whether it
+    is expanded and whether it stays open; end_ornate ends it."""
+    from railroads.ui import kit
+
     label, _, key = title.partition("###")
-    key = key or label
-    imgui.push_style_color(imgui.Col_.window_bg, imgui.ImVec4(*DEEP))
-    imgui.push_style_color(imgui.Col_.border, imgui.ImVec4(0, 0, 0, 0))
-    imgui.push_style_var(imgui.StyleVar_.window_padding, imgui.ImVec2(16, 12))
-    own = (flags & ~SCROLL_FLAGS) | imgui.WindowFlags_.no_title_bar.value
-    own |= imgui.WindowFlags_.no_scrollbar.value | imgui.WindowFlags_.no_scroll_with_mouse.value
-    expanded, _ = imgui.begin(f"{label}###{key}", None, own)
-    imgui.pop_style_var()
-    imgui.pop_style_color(2)
-    still_open = True
-    if expanded:
-        _frame()
-        still_open = _title(label)
-        # A window sizing itself to what it holds keeps the width it is given, and its body
-        # as tall as what is in it but no lower than the screen's bottom edge, scrolling past
-        # that.
-        sizes_itself = flags & imgui.WindowFlags_.always_auto_resize.value
-        body = imgui.ChildFlags_.auto_resize_y.value if sizes_itself else 0
-        if sizes_itself:
-            room = body_room(imgui.get_cursor_screen_pos().y, imgui.get_io().display_size.y)
-            imgui.set_next_window_size_constraints((0.0, 0.0), (1e6, room))
-        imgui.begin_child(f"##body{key}", (0, 0), body, flags & SCROLL_FLAGS)
-    _bodies.append(bool(expanded))
-    return bool(expanded), still_open
+    icon = ""
+    if label and ord(label[0]) >= ICONS_FROM:
+        icon, label = label[0], label[1:].strip()
+    return kit.begin_window(f"{label}###{key or label}", icon, flags)
 
 
 def body_room(top: float, screen_height: float) -> float:
@@ -145,10 +136,10 @@ def above_footer(key: str, footer: float) -> Iterator[None]:
 
 
 def end_ornate() -> None:
-    """Ends the window begin_ornate began, and its body."""
-    if _bodies.pop():
-        imgui.end_child()
-    imgui.end()
+    """Ends the window begin_ornate began, and its page."""
+    from railroads.ui import kit
+
+    kit.end_window()
 
 
 def _frame() -> None:
@@ -190,29 +181,6 @@ def frame_rect(
     draw_list.pop_clip_rect()
 
 
-def _title(title: str) -> bool:
-    """The window's title centred over it in spaced capitals between fading rules, with a close
-    cross at the right; returns False once the cross is pressed."""
-    draw_list = imgui.get_window_draw_list()
-    text = title.upper()
-    left = imgui.get_cursor_screen_pos()
-    height = imgui.get_font_size() * TITLE_SCALE
-    wide = spaced(text, TITLE_SCALE)
-    width = max(imgui.get_content_region_avail().x, wide + 2 * TITLE_ROOM)
-    start = left.x + (width - wide) / 2
-    spaced_text(draw_list, (start, left.y), text, BRASS, TITLE_SCALE)
-    middle = left.y + height / 2 + 1
-    rule(draw_list, left.x + 18, start - 10, middle, fade_left=True)
-    rule(draw_list, start + wide + 10, left.x + width - 26, middle, fade_left=False)
-    imgui.dummy((width - 18, height))
-    imgui.same_line(0, 0)
-    imgui.push_style_color(imgui.Col_.button, imgui.ImVec4(0, 0, 0, 0))
-    closed = imgui.small_button(fa.ICON_FA_TIMES)
-    imgui.pop_style_color()
-    imgui.spacing()
-    return not closed
-
-
 def rule(
     draw_list: imgui.ImDrawList, left: float, right: float, y: float, *, fade_left: bool
 ) -> None:
@@ -234,17 +202,25 @@ def section(text: str) -> None:
     width = imgui.get_content_region_avail().x
     label = text.upper()
     wide = spaced(label, 0.9)
-    spaced_text(draw_list, (low.x, low.y), label, BRASS, 0.9)
+    page = on_page()
+    spaced_text(draw_list, (low.x, low.y), label, palette.MUTED if page else BRASS, 0.9)
     middle = low.y + imgui.get_font_size() * 0.45 + 1
-    rule(draw_list, low.x + wide + 8, low.x + width, middle, fade_left=False)
+    if page:
+        hairline = color_u32(palette.HAIRLINE)
+        draw_list.add_line((low.x + wide + 8, middle), (low.x + width, middle), hairline, 1.0)
+    else:
+        rule(draw_list, low.x + wide + 8, low.x + width, middle, fade_left=False)
     imgui.dummy((width, imgui.get_font_size()))
 
 
 @contextmanager
 def card(key: str, highlight: bool = False) -> Iterator[None]:
     """A card: a brown panel with a brass edge, brighter for the one picked."""
-    imgui.push_style_color(imgui.Col_.child_bg, imgui.ImVec4(*CARD))
+    page = on_page()
+    imgui.push_style_color(imgui.Col_.child_bg, imgui.ImVec4(*(palette.FACE if page else CARD)))
     edge = (*GLOW, 0.95) if highlight else EDGE
+    if page:
+        edge = palette.BRONZE if highlight else palette.HAIRLINE
     imgui.push_style_color(imgui.Col_.border, imgui.ImVec4(*edge))
     imgui.push_style_var(imgui.StyleVar_.window_padding, imgui.ImVec2(10, 8))
     flags = (
@@ -328,10 +304,15 @@ def frame_window() -> None:
 
 @contextmanager
 def bar_buttons() -> Iterator[None]:
-    """Buttons drawn as dark brown plates with a thin brass edge, as on the bars."""
-    imgui.push_style_color(imgui.Col_.button, imgui.ImVec4(*CARD))
-    imgui.push_style_color(imgui.Col_.button_hovered, imgui.ImVec4(*CARD_HEAD))
-    imgui.push_style_color(imgui.Col_.border, imgui.ImVec4(*EDGE))
+    """Buttons drawn as dark brown plates with a thin brass edge, as on the bars; on a page cream
+    with a bronze rim, as the kit's buttons are."""
+    page = on_page()
+    face = palette.FACE if page else CARD
+    hovered = palette.FACE_HOVER if page else CARD_HEAD
+    edge = palette.BRONZE if page else EDGE
+    imgui.push_style_color(imgui.Col_.button, imgui.ImVec4(*face))
+    imgui.push_style_color(imgui.Col_.button_hovered, imgui.ImVec4(*hovered))
+    imgui.push_style_color(imgui.Col_.border, imgui.ImVec4(*edge))
     imgui.push_style_var(imgui.StyleVar_.frame_border_size, 1.0)
     imgui.push_style_var(imgui.StyleVar_.frame_rounding, 4.0)
     try:
@@ -385,13 +366,18 @@ def keep_in_front() -> None:
 def hover_card(
     name: str, top_left: tuple[float, float], width: float | None = None
 ) -> Iterator[bool]:
-    """A card laid over the map at `top_left` that takes no clicks, `width` wide if given; yields
-    whether it is shown."""
+    """A cream card with a bronze edge laid over the map at `top_left` that takes no clicks,
+    `width` wide if given, written on in ink; yields whether it is shown."""
+    from railroads.ui import kit
+
     imgui.set_next_window_pos(top_left)
-    imgui.set_next_window_bg_alpha(OVERLAY[3])
     if width is not None:
         imgui.set_next_window_size_constraints((width, 0), (width, 1e6))
-    try:
-        yield imgui.begin(name, None, OVERLAY_FLAGS | imgui.WindowFlags_.no_inputs.value)[0]
-    finally:
-        imgui.end()
+    with kit.on_cream():
+        imgui.push_style_var(imgui.StyleVar_.window_border_size, 1.5)
+        imgui.push_style_var(imgui.StyleVar_.window_rounding, kit.PAGE_ROUNDING)
+        try:
+            yield imgui.begin(name, None, OVERLAY_FLAGS | imgui.WindowFlags_.no_inputs.value)[0]
+        finally:
+            imgui.end()
+            imgui.pop_style_var(2)

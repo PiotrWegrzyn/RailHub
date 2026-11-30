@@ -18,44 +18,27 @@ from imgui_bundle import imgui
 
 from railroads.ui.glyphs import Glyph, draw_glyph
 from railroads.ui.ornate import SCROLL_FLAGS, body_room, spaced, spaced_text
-from railroads.ui.theme import Rgba, rgba_u32, tip
-
-
-def from_hex(code: str, alpha: float = 1.0) -> Rgba:
-    """A colour written as #RRGGBB, as the principles name it."""
-    value = int(code.lstrip("#"), 16)
-    return ((value >> 16) / 255, (value >> 8 & 0xFF) / 255, (value & 0xFF) / 255, alpha)
-
-
-# The palette (docs/principles.md, Windows).
-WALNUT = from_hex("#4E3324")
-BRONZE = from_hex("#A98057")
-BRONZE_LIGHT = from_hex("#D6B083")
-BRONZE_DARK = from_hex("#765639")
-GUNMETAL = from_hex("#2D2F32")
-GUNMETAL_LIGHT = from_hex("#45484D")
-CREAM = from_hex("#EFE6DA")
-MARBLE = from_hex("#ECE7E0")
-BEIGE = from_hex("#E2D4C1")
-INK = from_hex("#26231F")
-MUTED = from_hex("#8A7562")
-BONE = from_hex("#F4EADC")
-CHERRY = from_hex("#A63D2C")
-OLIVE = from_hex("#5F7F45")
-# Shades of the palette the pieces draw with: a button's face and its face under the mouse, a
-# bar's track, a hairline between rows, the wood's flutes and the bone of a window's second line.
-FACE = from_hex("#F8F3EC")
-FACE_HOVER = from_hex("#FDFAF5")
-TRACK = from_hex("#E4D8C7")
-HAIRLINE = from_hex("#E0D3C0")
-FLUTE_LIGHT = (1.0, 0.886, 0.745, 0.07)
-FLUTE_DARK = (0.0, 0.0, 0.0, 0.2)
-BONE_DIM = from_hex("#DCCAB2")
-# What the bars of a station's stockpile, supply and demand are filled with: gunmetal for what
-# it holds, blue as the ring it gathers from for what is made, bronze for what was taken.
-HELD_FILL = GUNMETAL_LIGHT
-MADE_FILL = from_hex("#4A6FA5")
-MET_FILL = BRONZE
+from railroads.ui.palette import (
+    BEIGE,
+    BONE,
+    BONE_DIM,
+    BRONZE,
+    BRONZE_DARK,
+    BRONZE_LIGHT,
+    CREAM,
+    FACE,
+    FACE_HOVER,
+    FLUTE_DARK,
+    FLUTE_LIGHT,
+    GUNMETAL,
+    GUNMETAL_LIGHT,
+    HAIRLINE,
+    INK,
+    MUTED,
+    TRACK,
+    WALNUT,
+)
+from railroads.ui.theme import Rgba, enter_page, leave_page, rgba_u32, tip
 
 # Sizes: the round buttons, the tile with the window's icon, how far apart the flutes are, the
 # rounding of the window, its page and buttons, how far a drawer stands from its window, and how
@@ -66,8 +49,12 @@ FLUTE = 6.0
 WINDOW_ROUNDING = 14.0
 PAGE_ROUNDING = 12.0
 BUTTON_ROUNDING = 9.0
+# The rounding of a page's fields, boxes and lists, less than a button's so a tick box stays square.
+FRAME_ROUNDING = 5.0
 BUTTON_PADDING = (12.0, 7.0)
 DRAWER_GAP = 6.0
+# The narrowest a drawer gets where the screen leaves little room beside its window.
+DRAWER_LEAST = 240.0
 BAR_INSET = 3.0
 BAR_PAD = 8.0
 TITLE_SCALE = 1.25
@@ -122,6 +109,7 @@ def end_window() -> None:
         imgui.end_child()
         imgui.pop_style_color(shown.colours)
         imgui.pop_style_var(shown.variables)
+        leave_page()
     imgui.end()
 
 
@@ -138,11 +126,13 @@ def begin_drawer(
     title: str, key: str, count: str, beside: tuple[imgui.ImVec2, imgui.ImVec2], width: float
 ) -> tuple[bool, bool]:
     """Begins a drawer sliding out of the right of a window standing `beside` (window_rect), level
-    with its top and as tall: `title` in spaced bone capitals with `count` after it and a round
+    with its top and as tall, `width` wide or as wide as the screen leaves room for: `title` in spaced bone capitals with `count` after it and a round
     button closing it. Returns whether it is shown and whether it stays open; end_drawer ends
     it."""
     pos, size = beside
-    imgui.set_next_window_pos((pos.x + size.x + DRAWER_GAP, pos.y), imgui.Cond_.always.value)
+    left = pos.x + size.x + DRAWER_GAP
+    width = max(DRAWER_LEAST, min(width, imgui.get_io().display_size.x - left - DRAWER_GAP))
+    imgui.set_next_window_pos((left, pos.y), imgui.Cond_.always.value)
     imgui.set_next_window_size((width, size.y), imgui.Cond_.always.value)
     flags = (
         imgui.WindowFlags_.no_resize.value
@@ -185,22 +175,63 @@ def _begin_wood(title: str, flags: int) -> bool:
 
 def _draw_wood() -> None:
     """The window's flutes, upright stripes of light and shade, and its bronze rim."""
-    draw = imgui.get_window_draw_list()
     low, size = imgui.get_window_pos(), imgui.get_window_size()
-    high = (low.x + size.x, low.y + size.y)
+    wood_rect(imgui.get_window_draw_list(), low, (low.x + size.x, low.y + size.y), WINDOW_ROUNDING)
+
+
+def draw_wood() -> None:
+    """Fluted walnut with a bronze rim over the whole of the window being drawn, for a bar or a
+    panel of the map's own drawn as imgui windows."""
+    _draw_wood()
+
+
+def wood_rect(
+    draw: imgui.ImDrawList,
+    low: tuple[float, float] | imgui.ImVec2,
+    high: tuple[float, float] | imgui.ImVec2,
+    rounding: float,
+    corners: int = 0,
+    fill: bool = False,
+) -> None:
+    """Fluted walnut with a bronze rim over a rectangle on the screen, filled with walnut first
+    if `fill`, rounded at the `corners` given (all by default)."""
+    low = (low[0], low[1])
+    high = (high[0], high[1])
+    if fill:
+        draw.add_rect_filled(low, high, rgba_u32(WALNUT), rounding, corners)
     draw.push_clip_rect(low, high, True)
-    x = low.x + 2
+    x = low[0] + 2
     light, dark = rgba_u32(FLUTE_LIGHT), rgba_u32(FLUTE_DARK)
     while x < high[0]:
-        draw.add_line((x, low.y), (x, high[1]), light, 1.5)
-        draw.add_line((x + 3.5, low.y), (x + 3.5, high[1]), dark, 2.0)
+        draw.add_line((x, low[1]), (x, high[1]), light, 1.5)
+        draw.add_line((x + 3.5, low[1]), (x + 3.5, high[1]), dark, 2.0)
         x += FLUTE
     draw.pop_clip_rect()
-    draw.add_rect(low, high, rgba_u32((0.1, 0.07, 0.05, 1.0)), WINDOW_ROUNDING, thickness=3.0)
-    inner = (low.x + 1.5, low.y + 1.5)
-    draw.add_rect(
-        inner, (high[0] - 1.5, high[1] - 1.5), rgba_u32(BRONZE), WINDOW_ROUNDING, thickness=1.5
-    )
+    draw.add_rect(low, high, rgba_u32((0.1, 0.07, 0.05, 1.0)), rounding, 3.0, corners)
+    inner_low, inner_high = (low[0] + 1.5, low[1] + 1.5), (high[0] - 1.5, high[1] - 1.5)
+    draw.add_rect(inner_low, inner_high, rgba_u32(BRONZE), rounding, 1.5, corners)
+
+
+@contextmanager
+def wood_buttons() -> Iterator[None]:
+    """Buttons on the wood of a bar: gunmetal plates with a thin bronze rim and bone letters."""
+    colours = {
+        imgui.Col_.button: GUNMETAL,
+        imgui.Col_.button_hovered: GUNMETAL_LIGHT,
+        imgui.Col_.button_active: BRONZE_DARK,
+        imgui.Col_.border: BRONZE_DARK,
+        imgui.Col_.text: BONE,
+        imgui.Col_.text_disabled: BONE_DIM,
+    }
+    for index, colour in colours.items():
+        imgui.push_style_color(index, imgui.ImVec4(*colour))
+    imgui.push_style_var(imgui.StyleVar_.frame_border_size, 1.0)
+    imgui.push_style_var(imgui.StyleVar_.frame_rounding, 6.0)
+    try:
+        yield
+    finally:
+        imgui.pop_style_var(2)
+        imgui.pop_style_color(len(colours))
 
 
 def _head(
@@ -216,14 +247,18 @@ def _head(
     draw = imgui.get_window_draw_list()
     low = imgui.get_cursor_screen_pos()
     width = imgui.get_content_region_avail().x
-    tile_high = (low.x + TILE, low.y + TILE)
-    draw.add_rect_filled(low, tile_high, rgba_u32(GUNMETAL), 10.0)
-    draw.add_rect(low, tile_high, rgba_u32(BRONZE_DARK), 10.0, thickness=1.0)
-    glyph = imgui.calc_text_size(icon)
-    middle = (low.x + TILE / 2, low.y + TILE / 2)
-    draw.add_text((middle[0] - glyph.x / 2, middle[1] - glyph.y / 2), rgba_u32(BONE), icon)
-    left = low.x + TILE + 12
-    spaced_text(draw, (left, low.y + 1), label.upper(), BONE, TITLE_SCALE)
+    left = low.x + 4
+    if icon:
+        tile_high = (low.x + TILE, low.y + TILE)
+        draw.add_rect_filled(low, tile_high, rgba_u32(GUNMETAL), 10.0)
+        draw.add_rect(low, tile_high, rgba_u32(BRONZE_DARK), 10.0, thickness=1.0)
+        glyph = imgui.calc_text_size(icon)
+        middle = (low.x + TILE / 2, low.y + TILE / 2)
+        draw.add_text((middle[0] - glyph.x / 2, middle[1] - glyph.y / 2), rgba_u32(BONE), icon)
+        left = low.x + TILE + 12
+    second = lamps is not None or bool(subtitle)
+    title_top = low.y + 1 if second else low.y + (TILE - imgui.get_font_size() * TITLE_SCALE) / 2
+    spaced_text(draw, (left, title_top), label.upper(), BONE, TITLE_SCALE)
     line = low.y + imgui.get_font_size() * TITLE_SCALE + 6
     if lamps is not None:
         lit, total = lamps
@@ -249,12 +284,12 @@ def _head(
     return not closed
 
 
-def _begin_page(key: str, flags: int, fill: bool = False) -> _Shown:
-    """Begins the cream page with a bronze edge holding what a window shows, its colours set for
-    ink on cream; a self-sizing window's page grows with what it holds down to the screen's
-    bottom edge and scrolls past that, a drawer's fills the drawer."""
-    colours = {
+def _page_style() -> tuple[int, int]:
+    """Pushes the colours and sizes of a cream page, ink on cream, and starts drawing on a page
+    (railroads.ui.theme.enter_page); returns how many colours and sizes it pushed."""
+    colours: dict[int, Rgba] = {
         imgui.Col_.child_bg: CREAM,
+        imgui.Col_.window_bg: FACE,
         imgui.Col_.border: BRONZE,
         imgui.Col_.text: INK,
         imgui.Col_.text_disabled: MUTED,
@@ -276,6 +311,24 @@ def _begin_page(key: str, flags: int, fill: bool = False) -> _Shown:
         imgui.Col_.scrollbar_grab_hovered: BRONZE,
         imgui.Col_.scrollbar_grab_active: BRONZE_DARK,
         imgui.Col_.check_mark: INK,
+        imgui.Col_.popup_bg: FACE,
+        imgui.Col_.frame_bg_hovered: TRACK,
+        imgui.Col_.frame_bg_active: TRACK,
+        imgui.Col_.slider_grab: BRONZE,
+        imgui.Col_.slider_grab_active: BRONZE_DARK,
+        imgui.Col_.tab: BEIGE,
+        imgui.Col_.tab_hovered: FACE_HOVER,
+        imgui.Col_.tab_selected: FACE,
+        imgui.Col_.tab_selected_overline: BRONZE,
+        imgui.Col_.tab_dimmed: BEIGE,
+        imgui.Col_.tab_dimmed_selected: FACE,
+        imgui.Col_.tab_dimmed_selected_overline: BRONZE,
+        imgui.Col_.text_selected_bg: (*BRONZE[:3], 0.35),
+        imgui.Col_.plot_histogram: BRONZE,
+        imgui.Col_.plot_lines: BRONZE_DARK,
+        imgui.Col_.resize_grip_hovered: BRONZE,
+        imgui.Col_.resize_grip_active: BRONZE_DARK,
+        imgui.Col_.nav_cursor: BRONZE,
     }
     for index, colour in colours.items():
         imgui.push_style_color(index, imgui.ImVec4(*colour))
@@ -283,18 +336,61 @@ def _begin_page(key: str, flags: int, fill: bool = False) -> _Shown:
         (imgui.StyleVar_.child_rounding, PAGE_ROUNDING),
         (imgui.StyleVar_.child_border_size, 2.0),
         (imgui.StyleVar_.window_padding, imgui.ImVec2(14, 12)),
-        (imgui.StyleVar_.frame_rounding, BUTTON_ROUNDING),
+        (imgui.StyleVar_.frame_rounding, FRAME_ROUNDING),
         (imgui.StyleVar_.frame_border_size, 1.5),
     )
     for variable, value in variables:
         imgui.push_style_var(variable, value)
+    enter_page()
+    return len(colours), len(variables)
+
+
+def _begin_page(key: str, flags: int, fill: bool = False) -> _Shown:
+    """Begins the cream page with a bronze edge holding what a window shows, its colours set for
+    ink on cream; a self-sizing window's page grows with what it holds down to the screen's
+    bottom edge and scrolls past that, a drawer's fills the drawer."""
     child = imgui.ChildFlags_.borders.value | imgui.ChildFlags_.always_use_window_padding.value
     if not fill and flags & imgui.WindowFlags_.always_auto_resize.value:
         room = body_room(imgui.get_cursor_screen_pos().y, imgui.get_io().display_size.y)
         imgui.set_next_window_size_constraints((0.0, 0.0), (1e6, room))
         child |= imgui.ChildFlags_.auto_resize_y.value
+    colours, variables = _page_style()
     imgui.begin_child(f"##page{key}", (0, 0), child, flags & SCROLL_FLAGS)
-    return _Shown(True, len(colours), len(variables))
+    return _Shown(True, colours, variables)
+
+
+@contextmanager
+def on_cream() -> Iterator[None]:
+    """Ink-on-cream colours, as a window's page has them, for a card begun while they hold: a
+    hover card on the map, say."""
+    colours, variables = _page_style()
+    try:
+        yield
+    finally:
+        leave_page()
+        imgui.pop_style_var(variables)
+        imgui.pop_style_color(colours)
+
+
+@contextmanager
+def page_on_wood(margin: float = 10.0) -> Iterator[None]:
+    """For a window laying itself out rather than begun with begin_window, such as a screen
+    filling the display: its fluted wood and bronze rim, and a cream page with a bronze edge
+    filling it `margin` inside, drawn on in ink while what it holds is drawn."""
+    _draw_wood()
+    draw = imgui.get_window_draw_list()
+    low, size = imgui.get_window_pos(), imgui.get_window_size()
+    page_low = (low.x + margin, low.y + margin)
+    page_high = (low.x + size.x - margin, low.y + size.y - margin)
+    draw.add_rect_filled(page_low, page_high, rgba_u32(CREAM), PAGE_ROUNDING)
+    draw.add_rect(page_low, page_high, rgba_u32(BRONZE), PAGE_ROUNDING, thickness=2.0)
+    colours, variables = _page_style()
+    try:
+        yield
+    finally:
+        leave_page()
+        imgui.pop_style_var(variables)
+        imgui.pop_style_color(colours)
 
 
 def section(text: str) -> None:
@@ -390,12 +486,13 @@ def dot(colour: Rgba, size: float | None = None) -> None:
     imgui.get_window_draw_list().add_circle_filled(centre, radius, rgba_u32(colour), 16)
 
 
-def bar(now: float, most: float, fill: Rgba) -> None:
-    """A bar as wide as the room left on the line, filled for `now` of `most` from the left, with
+def bar(now: float, most: float, fill: Rgba, width: float | None = None) -> None:
+    """A bar `width` wide, or as wide as the room left on the line, filled for `now` of `most` from
+    the left, with
     both amounts on it: `now` at its start, or just past a fill too short to hold it, and `most`
     at its end, in bone where the fill is under them and in ink and greyish brown where it is
     not."""
-    width = imgui.get_content_region_avail().x
+    width = imgui.get_content_region_avail().x if width is None else width
     height = imgui.get_frame_height()
     imgui.dummy((width, height))
     low = imgui.get_item_rect_min()
@@ -427,6 +524,47 @@ def bar(now: float, most: float, fill: Rgba) -> None:
         draw.add_text((start, line), rgba_u32(ink), shown)
         draw.add_text((end, line), rgba_u32(dim), whole)
         draw.pop_clip_rect()
+
+
+def meter(share: float, fill: Rgba, text: str, width: float | None = None) -> None:
+    """A bar `width` wide, or as wide as the room left on the line, filled for `share` from the
+    left (past 1 full), with `text` on it at its start, in bone over the fill and ink past it."""
+    room = imgui.get_content_region_avail().x if width is None else width
+    height = imgui.get_frame_height()
+    imgui.dummy((room, height))
+    low = imgui.get_item_rect_min()
+    top, bottom = low.y + BAR_INSET, low.y + height - BAR_INSET
+    right = low.x + room
+    rounding = (bottom - top) / 2
+    draw = imgui.get_window_draw_list()
+    draw.add_rect_filled((low.x, top), (right, bottom), rgba_u32(TRACK), rounding)
+    reach = low.x + room * min(max(share, 0.0), 1.0)
+    if reach > low.x:
+        draw.push_clip_rect((low.x, top), (reach, bottom), True)
+        draw.add_rect_filled((low.x, top), (right, bottom), rgba_u32(fill), rounding)
+        draw.pop_clip_rect()
+    line = low.y + (height - imgui.get_text_line_height()) / 2
+    for left, right_edge, colour in ((reach, right, INK), (low.x, reach, BONE)):
+        if right_edge <= left:
+            continue
+        draw.push_clip_rect((left, top), (right_edge, bottom), True)
+        draw.add_text((low.x + BAR_PAD, line), rgba_u32(colour), text)
+        draw.pop_clip_rect()
+
+
+def chip(text: str, what: str = "") -> None:
+    """A small beige chip on the line holding a short `text`, saying `what` it is on hover."""
+    size = imgui.calc_text_size(text)
+    pad = 8.0
+    height = imgui.get_frame_height() - 4
+    low = imgui.get_cursor_screen_pos()
+    imgui.dummy((size.x + 2 * pad, height))
+    draw = imgui.get_window_draw_list()
+    high = (low.x + size.x + 2 * pad, low.y + height)
+    draw.add_rect_filled(low, high, rgba_u32(BEIGE), height / 2)
+    draw.add_text((low.x + pad, low.y + (height - size.y) / 2), rgba_u32(INK), text)
+    if what:
+        tip(what)
 
 
 def none_mark() -> None:
