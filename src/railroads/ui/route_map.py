@@ -26,6 +26,7 @@ from railroads.sim.grids import Cell
 from railroads.sim.railway import Railway
 from railroads.sim.steps import Steps
 from railroads.sim.trains import Stop, Train
+from railroads.ui import kit
 from railroads.ui.demand_view import draw_wants
 from railroads.ui.iso_camera import Vec2
 from railroads.ui.minimap import Panel
@@ -45,6 +46,8 @@ from railroads.words import either
 # How many times as close as the whole map the map can show.
 MOST_ZOOM = 24.0
 ZOOM_STEP = 1.25
+# How big the zoom buttons are.
+ZOOM = 24.0
 # How far, in pixels, from a station's spot a click still picks it.
 PICK_REACH = 9.0
 # How long, in seconds, the mouse rests on a station before its summary shows, and how many of
@@ -465,13 +468,15 @@ class RouteMap:
     def _draw_buttons(self, marks: Mapping[Cell, Marks], adding: bool) -> int:
         """The zoom buttons and a line on what the map shows; returns the zoom steps pressed."""
         steps = 0
-        if imgui.small_button(f"{fa.ICON_FA_SEARCH_PLUS}##zoom in"):
+        if kit.round_button(
+            fa.ICON_FA_SEARCH_PLUS, "##zoom in", "Zoom in, or turn the wheel over the map", ZOOM
+        ):
             steps = 2
-        tip("Zoom in, or turn the wheel over the map")
-        imgui.same_line(0, 3)
-        if imgui.small_button(f"{fa.ICON_FA_SEARCH_MINUS}##zoom out"):
+        imgui.same_line(0, 4)
+        if kit.round_button(
+            fa.ICON_FA_SEARCH_MINUS, "##zoom out", "Zoom out; drag the map to move it", ZOOM
+        ):
             steps = -2
-        tip("Zoom out; drag the map to move it")
         imgui.same_line(0, 10)
         if self.good is None:
             if adding:
