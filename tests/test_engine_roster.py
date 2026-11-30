@@ -216,7 +216,7 @@ def test_an_electric_does_not_end_the_sale_of_the_engine_it_would_replace() -> N
     assert {"pacific", "boxcab"} <= set(engines)
 
 
-def test_every_engine_is_opened_by_a_demand_tile_level() -> None:
+def test_every_engine_is_opened_by_a_supply_tile_level() -> None:
     opened = set(OPENED_BY)
 
     engines = set(ENGINES)
@@ -224,11 +224,11 @@ def test_every_engine_is_opened_by_a_demand_tile_level() -> None:
     assert opened == engines
 
 
-def test_an_engine_goes_on_sale_once_its_demand_tile_reaches_its_level() -> None:
+def test_an_engine_goes_on_sale_once_its_supply_tile_reaches_its_level() -> None:
     railway = line()
     tile, level = OPENED_BY["mogul"]
     railway.year = next(
-        year for year in range(1804, 2050) if of_year(year).demand.get(tile, 0) >= level
+        year for year in range(1804, 2050) if of_year(year).supply.get(tile, 0) >= level
     )
 
     sale = "mogul" in line_at(railway.year - 1).engines(), "mogul" in railway.engines()
@@ -834,7 +834,7 @@ def line_at(year: int) -> Railway:
 
 def opened_in(name: str) -> int:
     tile, level = OPENED_BY[name]
-    return next(year for year in range(1804, 2051) if of_year(year).demand.get(tile, 0) >= level)
+    return next(year for year in range(1804, 2051) if of_year(year).supply.get(tile, 0) >= level)
 
 
 def test_a_train_s_cars_grow_at_its_next_stop_once_newer_wagons_come(

@@ -204,17 +204,19 @@ def card_icons(tile: Tile) -> tuple[Good | Need | General, ...]:
 
 
 def orders_line(tile: Tile, level: int) -> str:
-    """What a supply level of a tile puts up on the map (SUPPLY_ORDERS); "" for nothing."""
+    """What a supply level of a tile puts up on the map (SUPPLY_ORDERS), or closes; "" for
+    nothing."""
     orders = SUPPLY_ORDERS[tile]
-    named: dict[str, int] = {}
-    for lot in orders.at(level)[: orders.each]:
-        name = lot[0].value if len(lot) == 1 else f"{tile.value} maker of any kind"
-        named[name] = named.get(name, 0) + 1
-    if not named:
+    kinds = list(dict.fromkeys(kind.value for kind in orders.pool))
+    closing = orders.closing(level)
+    if closing:
+        return f"Closes {closing} × {' or '.join(kinds)}"
+    many = orders.draws(level)
+    if not many or not kinds:
         return ""
-    return "Puts up " + ", ".join(
-        name if many == 1 else f"{many} × {name}" for name, many in named.items()
-    )
+    if len(kinds) == 1:
+        return f"Puts up {kinds[0]}" if many == 1 else f"Puts up {many} × {kinds[0]}"
+    return f"Puts up {many} drawn by rarity from {len(kinds)} kinds"
 
 
 def freight_line(card: Card, good: Good | None = None) -> str:

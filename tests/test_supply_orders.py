@@ -2,14 +2,16 @@ from dataclasses import replace
 
 import numpy as np
 import pytest
-from growing import only
+from growing import build, only
 
 from builders import flat_map
 from railroads.sim.constructions import BuildingKind, Constructions
 from railroads.sim.events import orders_ended
 from railroads.sim.growth import Growth
 from railroads.sim.ladders import LADDERS
-from railroads.sim.tiles import SUPPLY_ORDERS, Tile, of_year
+from railroads.sim.ports import Tier
+from railroads.sim.rarity import RARITY, colour_shares
+from railroads.sim.tiles import COAL_WINDS_DOWN, SUPPLY_ORDERS, Tile, of_year
 
 (MINES,) = [ladder for ladder in LADDERS if ladder.kinds[0] == BuildingKind.MINE]
 UNLIKELY_MINES = replace(MINES, base=1e-9, from_year=0)
@@ -49,25 +51,46 @@ def test_land_bought_puts_up_only_its_share_of_what_supply_levels_order() -> Non
     assert grown == 0
 
 
-def test_steel_levels_put_up_an_iron_mine_and_a_steel_mill_in_turn() -> None:
-    orders = SUPPLY_ORDERS[Tile.STEEL]
+def test_a_tile_draws_mostly_commons_and_never_gives_a_rarer_colour_more_than_its_cap() -> None:
+    shares = colour_shares(SUPPLY_ORDERS[Tile.LUXURIES].pool)
 
-    lots = [orders.at(level)[: orders.each] for level in (11, 12, 13)]
-
-    assert lots == [
-        [(BuildingKind.IRON_MINE,)],
-        [(BuildingKind.STEEL_MILL,)],
-        [(BuildingKind.IRON_MINE,)],
-    ]
+    assert shares[Tier.COMMON] > 0.5
+    assert shares[Tier.RARE] <= 0.3 and shares[Tier.EPIC] <= 0.07 and shares[Tier.LEGENDARY] <= 0.03
+    assert sum(shares.values()) == pytest.approx(1.0)
 
 
-def test_a_food_level_starts_where_the_one_before_ended() -> None:
-    orders = SUPPLY_ORDERS[Tile.FOOD]
+def test_each_rare_crop_comes_up_less_often_than_each_common_one() -> None:
+    pool = SUPPLY_ORDERS[Tile.FARMING].pool
+    shares = colour_shares(pool)
+    many = {tier: sum(1 for kind in pool if RARITY[kind] == tier) for tier in shares}
 
-    first, second = orders.at(1)[:2], orders.at(2)[:2]
+    each = {tier: shares[tier] / many[tier] for tier in shares}
 
-    assert orders.at(1)[2:4] == second
-    assert first != second
+    assert each[Tier.COMMON] > each[Tier.RARE] > each[Tier.EPIC]
+
+
+def test_coal_levels_close_two_mines_instead_of_putting_one_up_once_coal_winds_down() -> None:
+    orders = SUPPLY_ORDERS[Tile.COAL]
+
+    before, after = COAL_WINDS_DOWN - 1, COAL_WINDS_DOWN
+
+    assert (orders.draws(before), orders.closing(before)) == (1, 0)
+    assert (orders.draws(after), orders.closing(after)) == (0, 2)
+
+
+def test_the_coal_level_coal_winds_down_at_pulls_down_two_mines() -> None:
+    year = next(
+        year for year in range(1850, 2051) if of_year(year).supply[Tile.COAL] >= COAL_WINDS_DOWN
+    )
+    constructions = Constructions(flat_map())
+    build(constructions, (5, 5), BuildingKind.MINE, 2)
+    build(constructions, (6, 9), BuildingKind.MINE, 3)
+    growth = Growth(constructions, only(UNLIKELY_MINES), start_year=year - 1)
+
+    for _ in range(12):
+        growth.month(np.random.default_rng(0))
+
+    assert int(growth.count(BuildingKind.MINE).sum()) == 3
 
 
 def test_the_internet_ends_the_printing_works_mail_levels_put_up() -> None:
@@ -78,10 +101,9 @@ def test_the_internet_ends_the_printing_works_mail_levels_put_up() -> None:
     assert (before, after) == (False, True)
 
 
-def test_a_farming_level_puts_up_two_farms_drawn_from_every_kind() -> None:
+def test_a_farming_level_puts_up_five_farms() -> None:
     orders = SUPPLY_ORDERS[Tile.FARMING]
 
-    lots = orders.at(11)[: orders.each]
+    many = orders.draws(11)
 
-    assert len(lots) == 2
-    assert BuildingKind.FARM in lots[0] and BuildingKind.VINEYARD in lots[1]
+    assert many == 5
