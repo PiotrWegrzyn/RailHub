@@ -1,13 +1,19 @@
-"""The railings round the sixths of a cell a works stands on: black iron on a low stone plinth,
-inside the road along the cell's edge, with a gate on the edge nearest the viewer whose ironwork
-and finials are painted in the colour of the works' rarity (railroads.sim.rarity), so a works
-shows its rarity at its gate and nowhere else.
+"""The fences round the sixths of a cell a building stands on, inside the road along the cell's
+edge, with a gate on the edge nearest the viewer painted in the colour of the building's rarity
+(railroads.sim.rarity), so every building shows its rarity at its gate and nowhere else.
 
-A railing runs along one edge of a hex. Opposite edges run the same way, so three drawings cover
-all six: FENCE_SIDES, the edges a railing of each faces (railroads.sim.grids.HexGrid.corners),
-each anchored on the middle of its edge."""
+Each kind of building has the fence that suits it (FENCE_STYLES): black iron railings on a low
+stone plinth round works, shops and churches, a white picket fence round a house, a low brick wall
+with a railing round a tenement, a clipped hedge round a block of flats, a steel balustrade round
+a skyscraper, and a timber post-and-rail fence with a field gate round what grows from the land.
+
+A fence runs along one edge of a hex. Opposite edges run the same way, so three drawings of each
+style cover all six: FENCE_SIDES, the edges a fence of each faces
+(railroads.sim.grids.HexGrid.corners), each anchored on the middle of its edge."""
 
 import math
+import random
+from collections.abc import Callable
 from functools import partial
 
 from railroads.sim.grids import HEX_RADIUS
@@ -18,12 +24,34 @@ from railroads.ui.pixel.art.parts import METRE, SCALE, _bar
 from railroads.ui.pixel.projection import RGB, Point
 
 FENCE_SIDES = (0, 1, 2)
-# How far in from the edge of its cell a railing stands, in cells: past the road along it
+# How far in from the edge of its cell a fence stands, in cells: past the road along it
 # (railroads.ui.pixel.ground_palette.ROAD_HALF) and its kerb.
 FENCE_INSET = 0.085
 # How many metres a cell is across at the scale of the buildings.
 CELL_METRES = PIXEL_CELL_WIDTH / SCALE / METRE
+# How much of a fence's length its gate takes, in the middle.
+GATE_SHARE = 0.11
+# How tall the tallest fence stands with its gate, in metres, which sizes every fence's sprite.
+TALLEST = 4.0
 
+# How brightly the face of a fence along each of FENCE_SIDES is lit, facing the light from the
+# upper left or away from it.
+FACE_LIGHT = (0.9, 0.78, 1.0)
+
+IRON: RGB = (38, 42, 40)
+STONE: RGB = (178, 172, 160)
+COPING: RGB = (206, 200, 188)
+PICKET: RGB = (236, 234, 224)
+BRICK: RGB = (150, 74, 54)
+MORTAR: RGB = (186, 170, 150)
+HEDGE: RGB = (44, 78, 34)
+HEDGE_TOP: RGB = (128, 162, 70)
+STEEL: RGB = (150, 156, 162)
+CONCRETE: RGB = (176, 176, 170)
+TIMBER: RGB = (150, 126, 96)
+
+# The iron railing: its plinth, railing and piers, in metres, a bar every BAR_EVERY metres and a
+# thicker post every POST_EVERY bars.
 PLINTH = 0.45
 RAILING = 1.7
 PIER = 2.3
@@ -31,26 +59,19 @@ GATE_PIER = 2.9
 FINIAL = 0.55
 BAR_EVERY = 0.32
 POST_EVERY = 8
-GATE_SHARE = 0.11
-
-# How brightly the plinth of a railing along each of FENCE_SIDES is lit, facing the light from
-# the upper left or away from it.
-FACE_LIGHT = (0.9, 0.78, 1.0)
-
-IRON: RGB = (38, 42, 40)
-STONE: RGB = (178, 172, 160)
-COPING: RGB = (206, 200, 188)
 
 
-def fence_name(side: int, tier: Tier | None = None) -> str:
-    """The sprite of the railing along `side` of a cell, with a gate in `tier`'s colour if given."""
+def fence_name(style: str, side: int, tier: Tier | None = None) -> str:
+    """The sprite of a fence of `style` along `side` of a cell, with a gate in `tier`'s colour if
+    given."""
     side %= 3
-    return f"fence_{side}" if tier is None else f"fence_{side}_{tier.value}"
+    name = f"fence_{style}_{side}"
+    return name if tier is None else f"{name}_{tier.value}"
 
 
 def edge_ends(side: int) -> tuple[tuple[float, float], tuple[float, float], tuple[float, float]]:
-    """Where a railing along `side` of a cell starts, ends and has its middle, on the plane in
-    cells from the cell's centre."""
+    """Where a fence along `side` of a cell starts, ends and has its middle, on the plane in cells
+    from the cell's centre."""
     out = (0.5 - FENCE_INSET) / math.cos(math.pi / 6)
     middle = 0.5 - FENCE_INSET
     turn = math.radians(60 * side)
@@ -63,32 +84,59 @@ def _units(x: float, y: float) -> Point:
     return x * PIXEL_CELL_WIDTH / SCALE, y * PIXEL_CELL_WIDTH * TILT / SCALE
 
 
-def railing(side: int, tier: Tier | None = None) -> Sprite:
-    """The railing along `side` of a cell, a stone pier at either end, with a gate in the middle
-    in `tier`'s colour if given, anchored on the middle of its foot."""
-    a, b, middle = edge_ends(side)
-    start = _units(a[0] - middle[0], a[1] - middle[1])
-    end = _units(b[0] - middle[0], b[1] - middle[1])
-    length = HEX_RADIUS * (1 - FENCE_INSET / 0.5) * CELL_METRES
-    width = abs(end[0] - start[0]) + 12
-    height = abs(end[1] - start[1]) + (GATE_PIER + FINIAL + 1) * METRE + 6
-    p = Painter(width, height, (width / 2, height - abs(end[1] - start[1]) / 2 - 3))
-    if start[1] > end[1]:
-        start, end = end, start
-    _draw(p, start, end, length, tier, FACE_LIGHT[side % 3])
-    return p.sprite()
-
-
 def _along(a: Point, b: Point, t: float, up: float = 0.0) -> Point:
     return a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - up * METRE
 
 
-def _draw(p: Painter, a: Point, b: Point, length: float, tier: Tier | None, light: float) -> None:
+def _wall(
+    p: Painter, a: Point, b: Point, t0: float, t1: float, z0: float, z1: float, c: RGB
+) -> None:
+    """A flat face standing along the fence from `t0` to `t1` of its length, `z0` to `z1` metres
+    up."""
+    p.polygon(
+        [_along(a, b, t0, z0), _along(a, b, t1, z0), _along(a, b, t1, z1), _along(a, b, t0, z1)], c
+    )
+
+
+def _post(p: Painter, foot: Point, high: float, half: float, colour: RGB, cap: RGB | None) -> None:
+    """A square post `high` metres tall and `half` metres either side of its middle, lit on the
+    left, with a cap of `cap` on top."""
     m = METRE
-    face = shade(STONE, light)
-    p.polygon([a, b, _along(a, b, 1, PLINTH), _along(a, b, 0, PLINTH)], face)
+    x, y = foot
+    w = half * m
+    p.polygon(
+        [(x - w, y), (x, y + w / 2), (x, y + w / 2 - high * m), (x - w, y - high * m)], colour
+    )
+    p.polygon(
+        [(x, y + w / 2), (x + w, y), (x + w, y - high * m), (x, y + w / 2 - high * m)],
+        shade(colour, 0.78),
+    )
+    top = y - high * m
+    p.polygon(
+        [(x - w * 1.2, top), (x, top - w * 0.6), (x + w * 1.2, top), (x, top + w * 0.6)],
+        shade(colour, 1.12),
+    )
+    if cap is not None:
+        r = 0.27 * m
+        p.blob(x - r, top - 2 * r - w * 0.3, x + r, top - w * 0.3, cap)
+        p.blob(
+            x - r * 0.45,
+            top - 1.8 * r - w * 0.3,
+            x - r * 0.05,
+            top - 1.3 * r - w * 0.3,
+            shade(cap, 1.35),
+        )
+
+
+def _gate(tier: Tier | None) -> tuple[float, float]:
+    return (0.5 - GATE_SHARE / 2, 0.5 + GATE_SHARE / 2) if tier is not None else (2.0, 2.0)
+
+
+def _iron(p: Painter, a: Point, b: Point, length: float, tier: Tier | None, light: float) -> None:
+    m = METRE
+    _wall(p, a, b, 0, 1, 0, PLINTH, shade(STONE, light))
     _bar(p, _along(a, b, 0, PLINTH), _along(a, b, 1, PLINTH), 0.12 * m, COPING)
-    gate = (0.5 - GATE_SHARE / 2, 0.5 + GATE_SHARE / 2) if tier is not None else (2.0, 2.0)
+    gate = _gate(tier)
     paint = TIER_COLOURS[tier] if tier is not None else IRON
     bars = max(2, round(length / BAR_EVERY))
     for k in range(bars + 1):
@@ -102,48 +150,211 @@ def _draw(p: Painter, a: Point, b: Point, length: float, tier: Tier | None, ligh
             if t1 > t0 and t0 < 1:
                 _bar(p, _along(a, b, t0, lift), _along(a, b, min(t1, 1.0), lift), 0.1 * m, colour)
     for t in (0.0, 1.0):
-        _pier(p, _along(a, b, t), PIER, None)
+        _post(p, _along(a, b, t), PIER, 0.32, STONE, None)
     if tier is not None:
         for t in gate:
-            _pier(p, _along(a, b, t), GATE_PIER, paint)
+            _post(p, _along(a, b, t), GATE_PIER, 0.32, STONE, paint)
 
 
-def _pier(p: Painter, foot: Point, high: float, finial: RGB | None) -> None:
+def _picket(p: Painter, a: Point, b: Point, length: float, tier: Tier | None, light: float) -> None:
     m = METRE
-    x, y = foot
-    half = 0.32 * m
-    p.polygon(
-        [(x - half, y), (x, y + half / 2), (x, y + half / 2 - high * m), (x - half, y - high * m)],
-        STONE,
-    )
-    p.polygon(
-        [(x, y + half / 2), (x + half, y), (x + half, y - high * m), (x, y + half / 2 - high * m)],
-        shade(STONE, 0.78),
-    )
-    top = y - high * m
-    p.polygon(
-        [
-            (x - half * 1.2, top),
-            (x, top - half * 0.6),
-            (x + half * 1.2, top),
-            (x, top + half * 0.6),
-        ],
-        COPING,
-    )
-    if finial is not None:
-        r = FINIAL * m / 2
-        p.blob(x - r, top - 2 * r - half * 0.3, x + r, top - half * 0.3, finial)
-        p.blob(
-            x - r * 0.45,
-            top - 1.8 * r - half * 0.3,
-            x - r * 0.05,
-            top - 1.3 * r - half * 0.3,
-            shade(finial, 1.35),
+    gate = _gate(tier)
+    paint = TIER_COLOURS[tier] if tier is not None else PICKET
+    rng = random.Random(7)
+    for lift in (0.3, 0.8):
+        _bar(p, _along(a, b, 0, lift), _along(a, b, 1, lift), 0.07 * m, shade(PICKET, 0.82 * light))
+    pickets = max(2, round(length / 0.34))
+    for k in range(pickets + 1):
+        t = k / pickets
+        inside = gate[0] < t < gate[1]
+        colour = shade(paint if inside else PICKET, light * rng.uniform(0.94, 1.04))
+        x, y = _along(a, b, t)
+        tall = 1.05 if inside else 0.95
+        p.polygon(
+            [
+                (x - 0.055 * m, y),
+                (x + 0.055 * m, y),
+                (x + 0.055 * m, y - tall * m),
+                (x, y - (tall + 0.12) * m),
+                (x - 0.055 * m, y - tall * m),
+            ],
+            colour,
+        )
+    for t in range(11):
+        foot = _along(a, b, t / 10)
+        _post(p, foot, 1.1, 0.09, shade(PICKET, light), None)
+    if tier is not None:
+        for t in gate:
+            _post(p, _along(a, b, t), 1.4, 0.13, PICKET, paint)
+
+
+def _brick(p: Painter, a: Point, b: Point, length: float, tier: Tier | None, light: float) -> None:
+    m = METRE
+    gate = _gate(tier)
+    paint = TIER_COLOURS[tier] if tier is not None else IRON
+    for t0, t1 in ((0.0, min(gate[0], 1.0)), (min(gate[1], 1.0), 1.0)):
+        if t1 <= t0:
+            continue
+        _wall(p, a, b, t0, t1, 0, 0.9, shade(BRICK, light))
+        courses = 6
+        for c in range(1, courses):
+            z = 0.9 * c / courses
+            _bar(p, _along(a, b, t0, z), _along(a, b, t1, z), 0.025 * m, shade(MORTAR, light * 0.9))
+        _bar(p, _along(a, b, t0, 0.9), _along(a, b, t1, 0.9), 0.14 * m, COPING)
+        bars = max(2, round(length * (t1 - t0) / 0.3))
+        for k in range(bars + 1):
+            t = t0 + (t1 - t0) * k / bars
+            _bar(p, _along(a, b, t, 0.9), _along(a, b, t, 1.5), 0.06 * m, IRON)
+        _bar(p, _along(a, b, t0, 1.45), _along(a, b, t1, 1.45), 0.07 * m, IRON)
+    if tier is not None:
+        bars = 6
+        for k in range(bars + 1):
+            t = gate[0] + (gate[1] - gate[0]) * k / bars
+            _bar(p, _along(a, b, t, 0.05), _along(a, b, t, 1.6), 0.07 * m, shade(paint, 0.85))
+        for lift in (0.4, 1.5):
+            _bar(p, _along(a, b, gate[0], lift), _along(a, b, gate[1], lift), 0.08 * m, paint)
+    for t in (0.0, 1.0, *([t for t in gate] if tier is not None else [])):
+        _post(
+            p, _along(a, b, t), 1.8, 0.28, BRICK, paint if tier is not None and 0 < t < 1 else None
         )
 
 
+def _hedge(p: Painter, a: Point, b: Point, length: float, tier: Tier | None, light: float) -> None:
+    m = METRE
+    gate = _gate(tier)
+    paint = TIER_COLOURS[tier] if tier is not None else IRON
+    rng = random.Random(11)
+    for t0, t1 in ((0.0, min(gate[0], 1.0)), (min(gate[1], 1.0), 1.0)):
+        if t1 <= t0:
+            continue
+        _bar(p, _along(a, b, t0, 0.0), _along(a, b, t1, 0.0), 0.5 * m, (24, 34, 22))
+        _wall(p, a, b, t0, t1, 0, 1.5, shade(HEDGE, light))
+        _bar(p, _along(a, b, t0, 1.5), _along(a, b, t1, 1.5), 0.7 * m, shade(HEDGE_TOP, light))
+        bumps = max(2, round(length * (t1 - t0) / 0.4))
+        for k in range(bumps):
+            t = t0 + (t1 - t0) * (k + rng.random()) / bumps
+            x, y = _along(a, b, t, rng.uniform(0.25, 1.4))
+            r = rng.uniform(0.12, 0.22) * m
+            leaf = shade(HEDGE_TOP if rng.random() < 0.5 else HEDGE, light * rng.uniform(0.9, 1.15))
+            p.blob(x - r, y - r / 2, x + r, y + r / 2, leaf)
+    if tier is not None:
+        bars = 6
+        for k in range(bars + 1):
+            t = gate[0] + (gate[1] - gate[0]) * k / bars
+            _bar(p, _along(a, b, t, 0.05), _along(a, b, t, 1.35), 0.07 * m, shade(paint, 0.85))
+        for lift in (0.35, 1.3):
+            _bar(p, _along(a, b, gate[0], lift), _along(a, b, gate[1], lift), 0.08 * m, paint)
+        for t in gate:
+            _post(p, _along(a, b, t), 1.7, 0.26, STONE, paint)
+
+
+def _steel(p: Painter, a: Point, b: Point, length: float, tier: Tier | None, light: float) -> None:
+    m = METRE
+    gate = _gate(tier)
+    paint = TIER_COLOURS[tier] if tier is not None else STEEL
+    _wall(p, a, b, 0, 1, 0, 0.25, shade(CONCRETE, light))
+    posts = max(2, round(length / 1.6))
+    for k in range(posts + 1):
+        t = k / posts
+        if gate[0] < t < gate[1]:
+            continue
+        _bar(p, _along(a, b, t, 0.25), _along(a, b, t, 1.35), 0.09 * m, shade(STEEL, 0.8))
+    for t0, t1 in ((0.0, min(gate[0], 1.0)), (min(gate[1], 1.0), 1.0)):
+        if t1 <= t0:
+            continue
+        p.glaze(
+            [
+                _along(a, b, t0, 0.3),
+                _along(a, b, t1, 0.3),
+                _along(a, b, t1, 1.25),
+                _along(a, b, t0, 1.25),
+            ],
+            (170, 200, 214),
+            0.35,
+        )
+        _bar(p, _along(a, b, t0, 1.35), _along(a, b, t1, 1.35), 0.08 * m, shade(STEEL, 1.15))
+    if tier is not None:
+        _wall(p, a, b, gate[0], gate[1], 0.25, 1.4, shade(paint, light))
+        for lift in (0.6, 1.0):
+            _bar(
+                p,
+                _along(a, b, gate[0], lift),
+                _along(a, b, gate[1], lift),
+                0.05 * m,
+                shade(paint, 0.7),
+            )
+        for t in gate:
+            _post(p, _along(a, b, t), 1.9, 0.2, shade(STEEL, 0.9), None)
+
+
+def _rail(p: Painter, a: Point, b: Point, length: float, tier: Tier | None, light: float) -> None:
+    m = METRE
+    gate = _gate(tier)
+    paint = TIER_COLOURS[tier] if tier is not None else TIMBER
+    rng = random.Random(5)
+    for t0, t1 in ((0.0, min(gate[0], 1.0)), (min(gate[1], 1.0), 1.0)):
+        if t1 <= t0:
+            continue
+        for lift in (0.55, 1.05):
+            _bar(
+                p,
+                _along(a, b, t0, lift),
+                _along(a, b, t1, lift),
+                0.16 * m,
+                shade(TIMBER, light * 1.1),
+            )
+    posts = max(2, round(length / 2.6))
+    for k in range(posts + 1):
+        t = k / posts
+        if gate[0] < t < gate[1]:
+            continue
+        _post(
+            p,
+            _along(a, b, t),
+            1.25 * rng.uniform(0.94, 1.04),
+            0.14,
+            shade(TIMBER, light * 0.9),
+            None,
+        )
+    if tier is not None:
+        for lift in (0.25, 0.5, 0.75, 1.0, 1.2):
+            _bar(p, _along(a, b, gate[0], lift), _along(a, b, gate[1], lift), 0.07 * m, paint)
+        _bar(
+            p, _along(a, b, gate[0], 0.25), _along(a, b, gate[1], 1.2), 0.07 * m, shade(paint, 0.85)
+        )
+        for t in gate:
+            _post(p, _along(a, b, t), 1.45, 0.13, TIMBER, paint)
+
+
+STYLES: dict[str, Callable[[Painter, Point, Point, float, Tier | None, float], None]] = {
+    "iron": _iron,
+    "picket": _picket,
+    "brick": _brick,
+    "hedge": _hedge,
+    "steel": _steel,
+    "rail": _rail,
+}
+
+
+def fence(style: str, side: int, tier: Tier | None = None) -> Sprite:
+    """The fence of `style` along `side` of a cell, with a gate in the middle in `tier`'s colour if
+    given, anchored on the middle of its foot."""
+    a, b, middle = edge_ends(side)
+    start = _units(a[0] - middle[0], a[1] - middle[1])
+    end = _units(b[0] - middle[0], b[1] - middle[1])
+    length = HEX_RADIUS * (1 - FENCE_INSET / 0.5) * CELL_METRES
+    width = abs(end[0] - start[0]) + 12
+    height = abs(end[1] - start[1]) + TALLEST * METRE + 6
+    p = Painter(width, height, (width / 2, height - abs(end[1] - start[1]) / 2 - 3))
+    if start[1] > end[1]:
+        start, end = end, start
+    STYLES[style](p, start, end, length, tier, FACE_LIGHT[side % 3])
+    return p.sprite()
+
+
 FENCES = {
-    fence_name(side, tier): partial(railing, side, tier)
+    fence_name(style, side, tier): partial(fence, style, side, tier)
+    for style in STYLES
     for side in FENCE_SIDES
     for tier in (None, *Tier)
 }

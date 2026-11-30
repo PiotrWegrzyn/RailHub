@@ -270,6 +270,8 @@ class Game:
             return Outcome("Maglev track needs a maglev engine on sale.")
         if electric and not self.railway.electric_open:
             return Outcome("Electric track needs an electric engine on sale.")
+        if maglev and width == TrackWidth.QUADRUPLE:
+            return Outcome("A maglev guideway is single or double.")
         if width == TrackWidth.QUADRUPLE and not self.railway.quadruple_open:
             return Outcome(f"Quadruple track comes with era {QUADRUPLE_ERA}.")
         if bridge is not None and bridge not in self.railway.bridges_open:

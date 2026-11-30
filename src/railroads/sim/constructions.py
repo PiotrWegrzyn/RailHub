@@ -503,8 +503,10 @@ STATION_RELIEF = _OFF_MOUNTAINS
 class Track:
     """A piece of track inside one cell, between two of its track points; it joins the pieces
     in the cells those points lead to (see `Grid.track_exit`). Electric track has overhead
-    wires along it, which electric engines need. Maglev track is a concrete guideway instead of
-    rails: only maglev engines run on it, and they run on nothing else. Track on a bridge is
+    wires along it, which electric engines need. Maglev track carries a concrete guideway on
+    pillars above it: only maglev engines run on the guideway, and they run on nothing else.
+    Laid over rails it leaves them where they are (`rails`), so other trains run on under it,
+    and the two never meet; laid on its own it has no rails. Track on a bridge is
     carried by a bridge of its `bridge` kind; a bridge on land is a flyover over the track in its
     cell, which it never joins."""
 
@@ -515,6 +517,7 @@ class Track:
     electric: bool = False
     maglev: bool = False
     bridge: Bridge = Bridge.WOOD
+    rails: bool = True
 
     def __post_init__(self) -> None:
         start, end = sorted(self.ends)

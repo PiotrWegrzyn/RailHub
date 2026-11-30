@@ -130,10 +130,11 @@ def _sheep_resampled(points: list[Ground], step: float) -> list[tuple[float, flo
     return out
 
 
-# The hexagon the farm's outer wall follows, in painter units round the anchor: its half width
-# and the height of its top corner over the anchor, a little inside the most a whole-cell works
-# may reach, so the wall runs level with the roads along the cell's edges.
-SHEEP_HALF = 31.4
+# The hexagon the farm's land fills, in painter units round the anchor: its half width and the
+# height of its top corner over the anchor, inside the fence the game draws along the cell's
+# edges and the foot line within it (railroads.ui.pixel.scenery), where the walls across the
+# fields end.
+SHEEP_HALF = 29.8
 SHEEP_TOP = SHEEP_HALF * 0.577
 
 
@@ -1243,12 +1244,12 @@ def _sheep_cart(p: Painter, f: Frame, u: float, v: float) -> None:
 
 
 def sheep_farm() -> Sprite:
-    """A hill sheep farm sitting in the green hills, filling its cell: the land's own grass
-    walled round in grey fieldstone along the cell's six edges and parted by dry-stone walls
-    that wander the same ways across it into irregular fields, with a round stone fold in one of
-    them, gates of silvered oak hung on stone posts, and rank grass and gorse along their feet;
-    the grass trodden to mud at the gates and round the stone trough, the yard trodden bare and
-    the ruts of a cart track running in through the field gate from the land beyond. At
+    """A hill sheep farm sitting in the green hills, filling its cell: the land's own grass inside
+    the game's fence, parted by dry-stone walls of grey fieldstone that wander across it the ways
+    of the cell's edges into irregular fields, with a round stone fold in one of them, gates of
+    silvered oak hung on stone posts, and rank grass and gorse along their feet; the grass
+    trodden to mud at the gates and round the stone trough, the yard trodden bare and the ruts
+    of a cart track running in from the edge of the land. At
     its back the farmstead in a row: the long fieldstone farmhouse under blue slate, the open
     shearing shed with ewes penned in hurdles before it and a shearer clipping one out on a
     board in the yard, and the thatched wool barn, woolpacks stacked by its cart doors and
@@ -1263,15 +1264,12 @@ def sheep_farm() -> Sprite:
     half, top = SHEEP_HALF, SHEEP_TOP
 
     def edge(x: float) -> float:
-        """How low on the screen the outer wall's lower edges run at `x`."""
+        """How low on the screen the lower edges of the farm's land run at `x`."""
         return top - abs(x) * top / 2 / half
 
     def wall(points: list[Point], wander: float = 0.0, high: float = 1.3) -> SheepWall:
         return SheepWall(_sheep_course(f, points, stone, wander), stone, high=high)
 
-    corners = [(0.0, top), (half, top / 2), (half, -top / 2), (0.0, -top)]
-    corners += [(-half, -top / 2), (-half, top / 2)]
-    ring = wall([(-22.2, edge(-22.2)), *corners, (-25.4, edge(-25.4))])
     yard_a = wall([(-26.35, -10.52), (-6.6, -4.81)], 0.25)
     yard_b = wall([(-3.5, -3.91), (6.0, -1.17)], 0.25)
     yard_c = wall([(9.1, -0.27), (11.8, 0.51), (11.8, 5.0), (28.6, edge(28.6))], 0.25)
@@ -1292,9 +1290,8 @@ def sheep_farm() -> Sprite:
         closed=True,
         high=1.2,
     )
-    walls = [ring, yard_a, yard_b, yard_c, split_a, split_b, cross_a, cross_b, fold]
+    walls = [yard_a, yard_b, yard_c, split_a, split_b, cross_a, cross_b, fold]
     gates = (
-        ((ring.at(ring.line[-1][2]), ring.at(0.0)), -0.9),
         ((yard_a.at(yard_a.line[-1][2]), yard_b.at(0.0)), 0.0),
         ((yard_b.at(yard_b.line[-1][2]), yard_c.at(0.0)), 0.0),
         ((split_a.at(split_a.line[-1][2]), split_b.at(0.0)), 1.0),
@@ -1302,12 +1299,9 @@ def sheep_farm() -> Sprite:
     )
 
     trodden = random.Random(7)
-    track = [(-23.8, 11.25), (-21.0, 6.0), (-17.5, 1.0), (-12.5, -2.2), (-5.0, -4.4), (0.6, -5.8)]
+    track = [(-23.1, 9.9), (-21.0, 6.0), (-17.5, 1.0), (-12.5, -2.2), (-5.0, -4.4), (0.6, -5.8)]
     for k, off in enumerate((-0.55, 0.55)):
         _sheep_worn(p, _sheep_strip(f, track, 0.9, off), "earth", 0.9, 20 + k, 0.4)
-        _sheep_worn(
-            p, _sheep_strip(f, [(-23.8, 11.25), (-25.0, 13.8)], 0.7, off), "earth", 0.5, 22 + k, 0.5
-        )
     lay(
         p,
         [
@@ -1329,25 +1323,19 @@ def sheep_farm() -> Sprite:
     )
     for k, (x, y, r) in enumerate(((-0.8, -8.2, 1.4), (13.6, 2.8, 1.8), (5.2, -5.6, 1.8))):
         _sheep_worn(p, _sheep_patch(f, x, y, r, trodden), "mud", 0.85, 30 + k, 0.6)
-    for k, ((hinge, latch), _) in enumerate(gates):
+    for k, ((hinge, latch), _) in enumerate(gates, 1):
         x, y = f.at((hinge[0] + latch[0]) / 2, (hinge[1] + latch[1]) / 2)
         _sheep_worn(p, _sheep_patch(f, x, y, 2.2, trodden), "mud", 0.8, 40 + k, 0.7)
     _sheep_worn(p, _sheep_patch(f, -10.4, -3.6, 2.6, trodden), "mud", 0.85, 50, 0.8)
     _sheep_worn(p, _sheep_patch(f, *f.at(*fold_at), 2.4, trodden), "earth", 0.6, 51, 0.8)
     for each in walls:
         each.cast(p, f)
-
-    def behind(g: Ground) -> bool:
-        return f.at(*g)[1] < -top / 2 + 0.5
-
-    for _, draw in sorted(ring.items(p, f, behind), key=lambda t: t[0]):
-        draw()
     _sheep_farmhouse(p, f, 2.0, 34.4, rng)
     _sheep_shearing_shed(p, f, 17.0, 35.4, rng)
-    _sheep_wool_barn(p, f, 27.0, 33.0, rng)
+    _sheep_wool_barn(p, f, 26.8, 33.0, rng)
 
-    things: list[Item] = ring.items(p, f, lambda g: not behind(g))
-    for each in walls[1:]:
+    things: list[Item] = []
+    for each in walls:
         things += each.items(p, f)
     for gate, swing in gates:
         (u0, v0), (u1, v1) = gate

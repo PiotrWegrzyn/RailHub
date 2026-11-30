@@ -97,6 +97,8 @@ TREE_SPREAD = 0.4
 # cells short of it; and how far along the way from where it stands to the cell's middle it is
 # moved in turn until it fits.
 FOOT_ROOM = 0.015
+# How far out from a cell's middle the point just past one of its edges lies, in cells.
+BEYOND = 0.62
 FOOT_REACH = 1 - 2 * (FENCE_INSET + FOOT_ROOM)
 FIT_STEPS = np.linspace(0.0, 1.0, 6)
 # How opaque a sprite's pixel must be to count as part of what it shows.
@@ -525,18 +527,32 @@ class Scenery:
         return len(self.x)
 
 
-# What stands in no railing (railroads.ui.pixel.art.fences): homes, ports, and what grows from the
-# land, which keeps its own ground.
-UNFENCED = frozenset((*VARIED_SPRITES, *PORT_KINDS)) | GROWN_FROM_LAND
+# The fence round each kind of building (railroads.ui.pixel.art.fences): each kind of home its
+# own, what grows from the land a timber one, and everything else iron railings; and what stands
+# in no fence at all, the camps deep in the woods.
+HOME_FENCES = {
+    BuildingKind.HOUSE: "picket",
+    BuildingKind.TENEMENT: "brick",
+    BuildingKind.FLATS: "hedge",
+    BuildingKind.SKYSCRAPER: "steel",
+}
+UNFENCED = frozenset(IN_THE_WOODS)
+
+
+def fence_style(kind: BuildingKind) -> str:
+    """The style of the fence round a building of `kind`."""
+    if kind in HOME_FENCES:
+        return HOME_FENCES[kind]
+    return "rail" if kind in GROWN_FROM_LAND else "iron"
 
 
 def _fences(
     constructions: Constructions, projection: PixelProjection, sheet: SpriteSheet
 ) -> tuple[IntArray, IntArray, IntArray, FloatArray]:
-    """The railings round every building but UNFENCED ones, one along each edge of its cell that
-    the slots it takes face, inside the road there, and none where track leaves the cell or in a
-    station's cell. The edge nearest the viewer has the gate, in the colour of the building's
-    rarity. Where each stands in art pixels, its sprite, and how far down the picture its cell's
+    """The fences round every building but UNFENCED ones, in the style of its kind (fence_style),
+    one along each edge of its cell that the slots it takes face, inside the road there, and none
+    where track leaves the cell, where water lies beyond the edge or in a station's cell. The edge
+    nearest the viewer has the gate, in the colour of the building's rarity. Where each stands in art pixels, its sprite, and how far down the picture its cell's
     middle lies, which orders it with the rest of its cell."""
     grid = constructions.tile_map.grid
     xs: list[float] = []
@@ -544,6 +560,12 @@ def _fences(
     names: list[str] = []
     middles: list[tuple[float, float]] = []
     if isinstance(grid, HexGrid):
+        terrain = constructions.tile_map.terrain
+
+        def land_at(row: int, col: int) -> bool:
+            inside = 0 <= row < grid.rows and 0 <= col < grid.cols
+            return inside and terrain[row, col] == Terrain.LAND
+
         stations = set(constructions.every_station_cell())
         steps = grid.track_steps() / 2
         for cell, built in constructions.cells():
@@ -567,16 +589,25 @@ def _fences(
                     side = (slot + first_edge(row, col)) % CELL_SPACE
                     a, b = corners[side], corners[(side + 1) % CELL_SPACE]
                     ends = (a, b, ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2))
-                    if not any(math.dist(q, e) < 0.05 for q in crossed for e in ends):
+                    if any(math.dist(q, e) < 0.05 for q in crossed for e in ends):
+                        continue
+                    turn = math.radians(60 * side)
+                    beyond = grid.cell_at(
+                        cx + BEYOND * math.cos(turn), cy + BEYOND * math.sin(turn)
+                    )
+                    if land_at(int(beyond[0]), int(beyond[1])):
                         sides.append(side)
                 if not sides:
                     continue
                 gate = max(sides, key=lambda side: edge_ends(side)[2][::-1])
+                style = fence_style(one.kind)
                 for side in sides:
                     mx, my = edge_ends(side)[2]
                     xs.append(cx + mx)
                     ys.append(cy + my)
-                    names.append(fence_name(side, RARITY.get(one.kind) if side == gate else None))
+                    names.append(
+                        fence_name(style, side, RARITY.get(one.kind) if side == gate else None)
+                    )
                     middles.append((cx, cy))
     px, py = projection.to_pixels(np.array(xs), np.array(ys))
     centre = np.array(middles, dtype=np.float64).reshape(-1, 2)

@@ -10,18 +10,30 @@ from itertools import pairwise
 from railroads.ui.pixel.art import grounds
 from railroads.ui.pixel.art.arms_and_rails import (
     _block,
+    _clip,
     _face,
     _straight,
 )
 from railroads.ui.pixel.art.clocks_and_yard import (
+    CLOCK_BRASS,
     CLOCK_COPPER,
     CLOCK_DARK,
+    CLOCK_DARK_WALNUT,
     CLOCK_GILT,
     CLOCK_GILT_DARK,
     CLOCK_GILT_LIGHT,
     CLOCK_GLASS,
     CLOCK_PLINTH,
     CLOCK_SASH,
+    CLOCK_WALNUT,
+    CY_SPARK,
+    MIRROR_CREAM,
+    MIRROR_DOME,
+    MIRROR_DRESSED,
+    MIRROR_SKY_LOW,
+    MIRROR_SKY_TOP,
+    MIRROR_SLATE,
+    MIRROR_STONE,
     Facet,
     Ground,
     Side,
@@ -38,25 +50,38 @@ from railroads.ui.pixel.art.clocks_and_yard import (
     _clock_ring,
     _clock_rooflight,
     _clock_spire,
+    _clock_tub,
     _clock_window,
+    _cy_cut_box,
     _cy_frame,
     _cy_gable,
+    _cy_glazing,
     _cy_person,
     _cy_shadow,
     _cy_wheel,
     _mirror_carried,
     _mirror_crate,
+    _mirror_door,
     _mirror_flash,
     _mirror_framed,
+    _mirror_glass,
+    _mirror_mix,
+    _mirror_pediment,
+    _mirror_pilaster,
     _mirror_rack,
+    _yard_barrow,
 )
+from railroads.ui.pixel.art.clocks_and_yard import _mirror_window as _cy_mirror_window
 from railroads.ui.pixel.art.homes import (
     Face,
     Frame,
+    Roof,
     Slope,
     Wall,
+    _bed,
     _casement,
     _hall,
+    _hedge,
     _ledge,
     _pane,
     _rod,
@@ -70,7 +95,6 @@ from railroads.ui.pixel.art.industry import (
     STEEL_ORE,
     _door,
     _footing,
-    _ring,
     _roof_rows,
     _steel_bessemer,
     _steel_bins,
@@ -90,8 +114,10 @@ from railroads.ui.pixel.art.industry import (
     _steel_teeming,
 )
 from railroads.ui.pixel.art.painter import (
+    LEAVES,
     RGB,
     SLATE,
+    TRUNK,
     Painter,
     Point,
     Sprite,
@@ -107,7 +133,6 @@ from railroads.ui.pixel.art.parts import (
     _on_wall,
     _patch,
     _plinth,
-    _turned,
 )
 
 MIRROR_WALL: RGB = (234, 228, 216)
@@ -1250,42 +1275,476 @@ def _mega_dray(p: Painter, f: Frame, u: float, v: float) -> None:
     _cy_wheel(p, f, u + 1.2, v - 0.8, 0.5, wood)
 
 
-def mega_clock_maker() -> Sprite:
-    """A great clock works in Victorian Gothic: a clock tower of honey stone 75 m to the point
-    of its spire, panelled in tiers of blind arches between corner shafts, a great dial on both
-    its faces in a square gilt frame, an open belfry of pointed arches and a steep cast-iron
-    spire with gilt crockets; beside it a long Gothic workshop hall of buttressed bays with
-    pointed windows, a pierced parapet with pinnacles, a steep slate roof with iron cresting and
-    a lead fleche, and a gable end with a rose window. Before them a flagstone forecourt with
-    gas lamps, people, and a dray carrying out a new tower dial."""
-    rng = random.Random(1733)
-    p = Painter(60, 86, (30, 70))
-    U, V = 50.0, 21.0
-    f = _cy_frame(U / 2, V / 2)
-    u0, u1, v0, v1 = MEGA_HALL
-    tu0, tu1, tv0, _ = MEGA_TOWER
-    grounds.lay_ground(
-        p,
-        f,
+# How far out from its middle a whole-cell works may stand, in units of the sprite: half the width
+# of the cell's hexagon at the line its feet must stay inside (scenery.FOOT_REACH).
+MEGA_HEX_HALF = 31.0
+# Where in the clock works' own metres the middle of its cell falls; the showroom and the brass
+# foundry (u0, u1, v0, v1) and the floral clock in metres round that middle.
+MEGA_MIDDLE = (27.0, -2.0)
+MEGA_SHOWROOM: Ground = (6.0, 20.0, -15.0, -6.0)
+MEGA_FOUNDRY: Ground = (21.0, 27.0, 0.5, 8.5)
+MEGA_FLORAL = (-6.5, -16.5)
+MEGA_FLOWERS: tuple[RGB, ...] = ((214, 40, 52), (240, 176, 48), (232, 128, 184), (246, 244, 236))
+
+
+def _mega_hexagon(half: float = MEGA_HEX_HALF) -> list[tuple[float, float]]:
+    """The cell's hexagon `half` units out from its middle, as corners (u, v) in metres."""
+    top = half / math.sqrt(3)
+    corners = (
+        (0, -top),
+        (half, -top / 2),
+        (half, top / 2),
+        (0, top),
+        (-half, top / 2),
+        (-half, -top / 2),
+    )
+    out = []
+    for x, y in corners:
+        a, b = x / M, 2 * y / M
+        out.append(((a + b) / 2, (a - b) / 2))
+    return out
+
+
+def _mega_yard(
+    p: Painter,
+    g: Frame,
+    corners: list[tuple[float, float]],
+    surface: str,
+    seed: int,
+    *,
+    kerb: bool = False,
+    fray: float = 0.6,
+    half: float = 28.6,
+) -> None:
+    """Lays `surface` over `corners` (u, v round the cell's middle) cut to the cell's hexagon
+    `half` units out, so it ends parallel to the roads round the cell."""
+    cut = _clip(list(corners), _mega_hexagon(half))
+    if len(cut) > 2:
+        grounds.lay_ground(p, g, cut, surface, kerb=kerb, fray=fray, seed=seed)
+
+
+def _mega_cast(p: Painter, g: Frame, ground: Ground, reach: float, k: float = 0.26) -> None:
+    """The shadow a block on `ground` (round the cell's middle) casts `reach` metres beyond its
+    shaded wall, cut where the cell ends."""
+    u0, u1, v0, v1 = ground
+    corners = [
+        (u0, v0),
+        (u1, v0),
+        (u1 + reach, v0 + reach * 0.5),
+        (u1 + reach, v1 + reach * 0.5),
+        (u0 + reach, v1 + reach * 0.5),
+        (u0, v1),
+    ]
+    cut = _clip(corners, _mega_hexagon(30.4))
+    if len(cut) > 2:
+        p.glaze([g.at(u, v) for u, v in cut], (20, 18, 30), k)
+
+
+def _mega_shifted(ground: Ground) -> Ground:
+    """A ground in the clock works' own metres moved to round the middle of its cell."""
+    u0, u1, v0, v1 = ground
+    mu, mv = MEGA_MIDDLE
+    return u0 - mu, u1 - mu, v0 - mv, v1 - mv
+
+
+def _mega_tree(p: Painter, g: Frame, u: float, v: float, high: float, rng: random.Random) -> None:
+    """A lime tree `high` metres tall at (u, v): a grey-brown trunk forking into a tall rounded
+    crown of clumped leaves lit from the top left, its shadow thrown on the grass."""
+    dark, mid, light = LEAVES[rng.randrange(len(LEAVES))]
+    x, y = g.at(u, v)
+    r = high * 0.3 * M
+    p.soft([(x - r * 0.5, y - r * 0.3, x + r * 1.6, y + r * 0.45)], (20, 30, 20), 0.35, 0.3)
+    _bar(p, (x, y), (x, y - high * 0.5 * M), 0.26 * M, TRUNK)
+    _bar(p, (x, y - high * 0.35 * M), (x - 0.5 * M, y - high * 0.55 * M), 0.14 * M, TRUNK)
+    cy = y - high * 0.66 * M
+    p.blob(x - r, cy - r * 1.2, x + r, cy + r * 0.95, dark)
+    for _ in range(7):
+        dx, dy = rng.uniform(-0.6, 0.4) * r, rng.uniform(-0.95, 0.25) * r
+        s = rng.uniform(0.4, 0.58) * r
+        p.blob(x + dx - s, cy + dy - s, x + dx + s, cy + dy + s * 0.9, mid)
+    for _ in range(4):
+        dx, dy = rng.uniform(-0.65, 0.05) * r, rng.uniform(-1.05, -0.35) * r
+        s = rng.uniform(0.22, 0.34) * r
+        p.blob(x + dx - s, cy + dy - s, x + dx + s, cy + dy + s * 0.8, light)
+
+
+def _mega_floral_clock(p: Painter, g: Frame, u: float, v: float, r: float) -> None:
+    """A floral clock laid out in the garden `r` metres round at (u, v): a kerb of honey stone, a
+    border of red begonias, a face of silver-green carpet bedding with the hours marked in white
+    and gold flowers, and two iron hands painted black and tipped in gilt standing over it."""
+    rng = random.Random(1903)
+    right, up = (1 / math.sqrt(2), 1 / math.sqrt(2)), (-1 / math.sqrt(2), 1 / math.sqrt(2))
+
+    def at(rr: float, hour: float, z: float) -> Point:
+        t = math.radians(90 - 30 * hour)
+        a, b = rr * math.cos(t), rr * math.sin(t)
+        return g.at(u + a * right[0] + b * up[0], v + a * right[1] + b * up[1], z)
+
+    def ring(rr: float, z: float) -> list[Point]:
+        return [at(rr, k / 4, z) for k in range(48)]
+
+    p.polygon(ring(r + 0.35, 0.0), shade(GOTHIC_DRESSED, 0.8))
+    p.polygon(ring(r + 0.25, 0.16), GOTHIC_DRESSED)
+    p.polygon(ring(r, 0.18), (60, 92, 48))
+    for k in range(70):
+        x, y = at(r - 0.35 + rng.uniform(-0.2, 0.2), k * 12 / 70, 0.3)
+        s = rng.uniform(0.12, 0.2) * M
+        tone = shade(MEGA_FLOWERS[0], rng.uniform(0.85, 1.15))
+        p.blob(x - s, y - s * 0.7, x + s, y + s * 0.5, tone)
+    carpet = (126, 160, 112)
+    p.polygon(ring(r - 0.75, 0.2), carpet)
+    for _ in range(90):
+        x, y = at(rng.uniform(0.0, r - 0.9), rng.uniform(0, 12), 0.22)
+        s = 0.1 * M
+        p.blob(x - s, y - s * 0.6, x + s, y + s * 0.6, shade(carpet, rng.choice((0.85, 1.12))))
+    for h in range(12):
+        big = h % 3 == 0
+        colour = CLOCK_GILT_LIGHT if big else (248, 246, 238)
+        for dr in (-0.25, 0.0, 0.25) if big else (-0.15, 0.15):
+            x, y = at(r - 1.25 + dr, h, 0.26)
+            s = 0.18 * M
+            p.blob(x - s, y - s * 0.7, x + s, y + s * 0.6, colour)
+    for hour, reach, wide in ((10.2, r - 2.0, 0.28), (2.0, r - 1.2, 0.2)):
+        tip = at(reach, hour, 0.5)
+        _bar(p, at(0, 0, 0.5), tip, wide * M, CLOCK_DARK)
+        p.blob(tip[0] - 0.14 * M, tip[1] - 0.1 * M, tip[0] + 0.14 * M, tip[1] + 0.1 * M, CLOCK_GILT)
+    x, y = at(0, 0, 0.55)
+    p.blob(x - 0.3 * M, y - 0.2 * M, x + 0.3 * M, y + 0.15 * M, CLOCK_GILT)
+    p.blob(x - 0.15 * M, y - 0.16 * M, x + 0.05 * M, y - 0.02 * M, CLOCK_GILT_LIGHT)
+
+
+def _mega_bench(p: Painter, g: Frame, u: float, v: float) -> None:
+    """A garden bench of green-painted slats on iron ends along u at (u, v)."""
+    green, iron = (54, 92, 64), (40, 42, 44)
+    for du in (-0.65, 0.65):
+        _bar(p, g.at(u + du, v - 0.2, 0.0), g.at(u + du, v - 0.2, 0.45), 0.06 * M, iron)
+        _bar(p, g.at(u + du, v + 0.2, 0.0), g.at(u + du, v + 0.25, 0.9), 0.06 * M, iron)
+    for dv, z in ((-0.2, 0.45), (-0.05, 0.45), (0.1, 0.45), (0.22, 0.65), (0.24, 0.82)):
+        _bar(p, g.at(u - 0.75, v + dv, z), g.at(u + 0.75, v + dv, z), 0.08 * M, green)
+
+
+def _mega_quarter(p: Painter, g: Frame, qu: int, qv: int, rng: random.Random) -> None:
+    """A quarter of the garden on the side `qu`, `qv` of its middle: a lawn framed on its two
+    outer sides by a low hedge of box with a border of flowers inside it."""
+    cu, cv = MEGA_FLORAL
+    a0, a1 = sorted((cu + qu * 1.8, cu + qu * 7.6))
+    b0, b1 = sorted((cv + qv * 1.8, cv + qv * 7.6))
+    hedge_u = (a1 - 0.6, a1) if qu > 0 else (a0, a0 + 0.6)
+    hedge_v = (b1 - 0.6, b1) if qv > 0 else (b0, b0 + 0.6)
+    bed_u = (a1 - 1.9, a1 - 0.8) if qu > 0 else (a0 + 0.8, a0 + 1.9)
+    bed_v = (b1 - 1.9, b1 - 0.8) if qv > 0 else (b0 + 0.8, b0 + 1.9)
+    flower = MEGA_FLOWERS[(qu + 1 + qv + 1) % len(MEGA_FLOWERS)]
+    hedges = [(*hedge_u, b0, b1), (a0, a1, *hedge_v)]
+    beds = [(*bed_u, b0 + 0.8, b1 - 0.8), (a0 + 0.8, a1 - 0.8, *bed_v)]
+    if qv > 0 or qu < 0:
+        for ground in hedges:
+            _hedge(p, g, ground, 0.7, rng)
+        for ground in beds:
+            _bed(p, g, ground, flower, rng)
+    else:
+        for ground in beds:
+            _bed(p, g, ground, flower, rng)
+        for ground in hedges:
+            _hedge(p, g, ground, 0.7, rng)
+
+
+def _mega_garden(p: Painter, g: Frame, rng: random.Random) -> None:
+    """The works' garden before the tower: gravel walks crossing at a floral clock, lawns framed
+    by low box hedges and borders of flowers in its four quarters, benches along the walks, lime
+    trees at its edges, a couple strolling and the gardener at his barrow."""
+    cu, cv = MEGA_FLORAL
+    walks = (
         [
-            (tu0 - 1.4, 0.6),
-            (u1 + 1.2, 0.6),
-            (u1 + 1.2, v1 + 0.8),
-            (u1 - 1.0, v1 + 0.8),
-            (u0, v0),
-            (tu1, tv0 - 0.5),
-            (tu0 - 1.4, tv0 - 0.5),
+            (cu - 13.0, cv - 0.8),
+            (cu + 14.0, cv - 0.8),
+            (cu + 14.0, cv + 0.8),
+            (cu - 13.0, cv + 0.8),
+        ],
+        [
+            (cu - 0.8, cv - 13.0),
+            (cu + 0.8, cv - 13.0),
+            (cu + 0.8, -1.8),
+            (cu - 0.8, -1.8),
+        ],
+        [
+            (cu + 5.0 * math.cos(k * math.pi / 16), cv + 5.0 * math.sin(k * math.pi / 16))
+            for k in range(32)
+        ],
+    )
+    a, b = 8.3, 9.7
+    border = (
+        [(cu - b, cv - b), (cu + b, cv - b), (cu + b, cv - a), (cu - b, cv - a)],
+        [(cu - b, cv + a), (cu + b, cv + a), (cu + b, cv + b), (cu - b, cv + b)],
+        [(cu - b, cv - b), (cu - a, cv - b), (cu - a, cv + b), (cu - b, cv + b)],
+        [(cu + a, cv - b), (cu + b, cv - b), (cu + b, cv + b), (cu + a, cv + b)],
+    )
+    for k, walk in enumerate((*walks, *border)):
+        _mega_yard(p, g, walk, "gravel", 41 + k, fray=0.4)
+    trees = ((cu - 11.2, cv + 8.6, 8.5), (cu - 12.4, cv + 1.6, 7.5), (cu - 3.0, cv - 11.2, 7.0))
+    for tu, tv, high in trees[:2]:
+        _mega_tree(p, g, tu, tv, high, rng)
+    for qu, qv in ((-1, 1), (-1, -1), (1, 1)):
+        _mega_quarter(p, g, qu, qv, rng)
+    _mega_floral_clock(p, g, cu, cv, 3.6)
+    _mega_quarter(p, g, 1, -1, rng)
+    _mega_bench(p, g, cu - 3.2, cv + 6.0)
+    _mega_bench(p, g, cu + 3.2, cv + 6.0)
+    _cy_person(
+        p, g, cu + 1.8, cv - 3.6, (40, 40, 48), hat="bowler", hat_colour=(30, 30, 34), facing=-1
+    )
+    _cy_person(
+        p,
+        g,
+        cu + 2.6,
+        cv - 4.0,
+        (96, 52, 92),
+        skirt=(70, 54, 110),
+        hat="bonnet",
+        hat_colour=(236, 226, 200),
+        facing=-1,
+    )
+    _yard_barrow(p, g, cu - 6.0, cv - 1.2, (120, 92, 60))
+    _cy_person(
+        p,
+        g,
+        cu - 7.6,
+        cv - 1.4,
+        (88, 96, 70),
+        apron=(150, 130, 96),
+        facing=1,
+        hands=((0.3, 0.7), (0.4, 0.7)),
+    )
+    for tu, tv, high in trees[2:]:
+        _mega_tree(p, g, tu, tv, high, rng)
+
+
+def _mega_showroom(p: Painter, g: Frame, rng: random.Random) -> None:
+    """The showroom: one lofty storey of honey stone between buttresses, tall pointed windows
+    full of clocks on show (longcase clocks of walnut and bracket clocks on a shelf), a gabled
+    porch with steps up to its door, a pierced parapet, a steep slate roof with lucarnes and a
+    lead fleche, and a traceried window under a rose in its gable end."""
+    u0, u1, v0, v1 = MEGA_SHOWROOM
+    long, deep = u1 - u0, v1 - v0
+    wall, rise = 7.6, 4.8
+    _mega_cast(p, g, MEGA_SHOWROOM, 5.0)
+    lit, side = _hall(p, g, MEGA_SHOWROOM, 0, wall, GOTHIC_STONE, None)
+    for face, width in ((lit, long), (side, deep)):
+        _pane(p, face, 0, width, 0, 0.9, GOTHIC_SHADE)
+        _clock_ashlar(p, face, width, 0.9, wall, rng, GOTHIC_STONE, course=0.5, quoins=None)
+        _ledge(p, face, 0, width, 0.9, 0.12, 0.16, GOTHIC_DRESSED)
+    bays, door = 4, 1
+    step = long / bays
+    for k in range(bays):
+        s = step * (k + 0.5)
+        if k == door:
+            continue
+        _gothic_window(p, lit, s - 1.15, s + 1.15, 1.3, 6.8, lights=2, glass=(70, 62, 58))
+        for j, ds in enumerate((-0.55, 0.55)):
+            _pane(p, lit, s + ds - 0.24, s + ds + 0.24, 1.3, 3.9 - 0.3 * j, CLOCK_WALNUT, 0.01)
+            _clock_dial(p, lit, s + ds, 3.4 - 0.3 * j, 0.2, 0.02, time=(10 - 3 * j, 10))
+        _rod(p, lit, (s - 1.0, 4.4), (s + 1.0, 4.4), 0.08, CLOCK_DARK_WALNUT, 0.01)
+        for ds in (-0.6, 0.05, 0.65):
+            _clock_dial(p, lit, s + ds, 4.75, 0.24, 0.02, time=(rng.randrange(12), 50))
+        glare = [(s - 1.0, 1.4), (s - 0.6, 1.4), (s + 0.5, 6.0), (s + 0.1, 6.0)]
+        p.glaze(_clock_on(lit, glare, 0.02), CY_SPARK, 0.18)
+    for k in range(1, bays):
+        _gothic_buttress(p, g, lit, step * k, wall - 0.2, GOTHIC_STONE)
+    ds = deep / 2
+    _gothic_window(p, side, ds - 2.0, ds + 2.0, 1.6, 7.0, lights=3)
+    _shadow(p, lit, 0, long, wall - 0.4, wall, 0.25)
+    apex = wall + rise + 0.5
+    gable = [side.at(-0.1, wall - 0.05), side.at(deep + 0.1, wall - 0.05), side.at(ds, apex)]
+    front = Slope((u0, v0, wall), (1, 0), (0, 1), rise / ds, long, ((0.0, ds), (long, ds)))
+    back = Slope((u1, v1, wall), (-1, 0), (0, -1), rise / ds, long, ((0.0, ds), (long, ds)))
+    _roof_plane(p, g, back, shade(GOTHIC_SLATE, 0.62), "slate", rng)
+    p.polygon(gable, side.tone(GOTHIC_STONE))
+    _clock_ashlar_triangle(p, side, deep, wall, apex, rng)
+    rz = wall + 1.9
+    p.polygon(_clock_on(side, _clock_ring(ds, rz, 0.9), 0.02), side.tone(GOTHIC_DRESSED))
+    p.polygon(_clock_on(side, _clock_ring(ds, rz, 0.7), 0.03), side.tone(CLOCK_GLASS))
+    _roof_plane(p, g, front, GOTHIC_SLATE, "slate", rng)
+    for q0, q1 in (((-0.3, wall), (ds, apex)), ((ds, apex), (deep + 0.3, wall))):
+        _rod(p, side, q0, q1, 0.45, GOTHIC_DRESSED, 0.0)
+    for a in (2.5, long - 2.5):
+        _gothic_lucarne(p, g, front, a, 2.0)
+    um, vm = (u0 + u1) / 2, (v0 + v1) / 2
+    ridge = wall + rise
+    _clock_prism(p, g, um, vm, 0.7, ridge - 0.3, ridge + 1.6, GOTHIC_LEAD, 8)
+    _clock_spire(p, g, um, vm, 0.8, ridge + 1.6, ridge + 5.2, GOTHIC_LEAD, ribs=CLOCK_GILT)
+    x, y = g.at(um, vm, ridge + 5.2)
+    _bar(p, (x, y), (x, y - 0.8 * M), 0.08 * M, CLOCK_GILT)
+    face = Face(g, u0, v0 - 0.1, True)
+    _gothic_parapet(p, face, 0, long, wall, 0.8, GOTHIC_DRESSED, shade(GOTHIC_SLATE, 0.9))
+    _mega_porch(p, g, lit, step * door + 0.6, step * (door + 1) - 0.6, rng)
+
+
+def _mega_porch(p: Painter, g: Frame, lit: Face, s0: float, s1: float, rng: random.Random) -> None:
+    """A gabled porch of honey stone jutting from the showroom's front from `s0` to `s1` along
+    it: a pointed doorway with green doors, a steep slate gablet edged in gilt, and steps."""
+    pu0, pv0 = lit.ground(s0, 2.0)
+    pu1, _ = lit.ground(s1)
+    v0 = lit.v
+    plit, pside = _hall(p, g, (pu0, pu1, pv0, v0), 0, 4.4, GOTHIC_STONE, None)
+    pw = pu1 - pu0
+    for fc, width in ((plit, pw), (pside, 2.0)):
+        _clock_ashlar(p, fc, width, 0.0, 4.4, rng, GOTHIC_STONE, course=0.5, quoins=None)
+    doorway = _clock_arch(pw / 2 - 0.85, pw / 2 + 0.85, 0.0, 3.4, True)
+    p.polygon(_clock_on(plit, doorway), plit.tone(shade(GOTHIC_STONE, 0.45)))
+    _pane(p, plit, pw / 2 - 0.6, pw / 2 + 0.6, 0.4, 2.6, GRAND_GREEN, 0.01)
+    pz = 4.3 + pw * 0.7
+    for edge, tone in ((pu0 - 0.15, 1.1), (pu1 + 0.15, 0.78)):
+        plane = [
+            g.at(edge, pv0 - 0.15, 4.3),
+            g.at(pu0 + pw / 2, pv0 - 0.15, pz),
+            g.at(pu0 + pw / 2, v0 + 0.5, pz),
+            g.at(edge, v0 + 0.5, 4.3),
+        ]
+        p.polygon(plane, shade(GOTHIC_SLATE, tone))
+    gable = [plit.at(-0.15, 4.3), plit.at(pw + 0.15, 4.3), plit.at(pw / 2, pz)]
+    p.polygon(gable, plit.tone(GOTHIC_DRESSED))
+    for q0, q1 in (((-0.15, 4.3), (pw / 2, pz)), ((pw / 2, pz), (pw + 0.15, 4.3))):
+        _rod(p, plit, q0, q1, 0.3, CLOCK_GILT, 0.02)
+    _steps(p, g, plit, pw / 2 - 1.0, pw / 2 + 1.0, 0.45, 0.8, GOTHIC_DRESSED)
+
+
+def _mega_foundry(p: Painter, g: Frame, rng: random.Random) -> None:
+    """The brass foundry behind the forecourt where wheels, bells and bezels are cast: a low
+    shed of honey stone under slates, its wide door open on the glow of the furnace, a square
+    stone chimney with a wisp of smoke, and brass ingots and a moulder by its door."""
+    u0, u1, v0, v1 = MEGA_FOUNDRY
+    long, deep = u1 - u0, v1 - v0
+    wall = 4.4
+    _mega_cast(p, g, MEGA_FOUNDRY, 3.0)
+    lit, side = _hall(p, g, MEGA_FOUNDRY, 0, wall, GOTHIC_STONE, None)
+    for face, width in ((lit, long), (side, deep)):
+        _pane(p, face, 0, width, 0, 0.6, GOTHIC_SHADE)
+        _clock_ashlar(
+            p, face, width, 0.6, wall, rng, GOTHIC_STONE, course=0.5, quoins=GOTHIC_DRESSED
+        )
+    door = _clock_arch(long / 2 - 1.3, long / 2 + 1.3, 0.0, 3.4, False)
+    p.polygon(_clock_on(lit, door), lit.tone((60, 40, 30)))
+    x, y = lit.at(long / 2, 1.0)
+    p.soft([(x - 1.0 * M, y - 1.2 * M, x + 1.0 * M, y + 0.6 * M)], (255, 170, 70), 0.55, 0.4)
+    for s in (0.9, long - 0.9):
+        _gothic_window(p, lit, s - 0.4, s + 0.4, 1.4, 3.4, lights=1)
+    for s in (2.0, 6.0):
+        _gothic_window(p, side, s - 0.45, s + 0.45, 1.4, 3.5, lights=1)
+    _cy_gable(
+        p,
+        g,
+        MEGA_FOUNDRY,
+        wall,
+        2.6,
+        GOTHIC_SLATE,
+        GOTHIC_STONE,
+        rng,
+        eave=0.3,
+        verge=0.25,
+        barge=GOTHIC_DRESSED,
+    )
+    cu, cv = u0 + 1.4, v1 - 1.6
+    stack = _straight(cu, cv)
+    _block(p, g, stack, (-0.55, 0.55), (-0.55, 0.55), (0.0, 11.0), GOTHIC_STONE, GOTHIC_DRESSED)
+    _block(p, g, stack, (-0.7, 0.7), (-0.7, 0.7), (10.4, 10.9), GOTHIC_DRESSED, GOTHIC_DRESSED)
+    _block(p, g, stack, (-0.45, 0.45), (-0.45, 0.45), (10.9, 11.1), CLOCK_DARK, (30, 26, 26))
+    x, y = g.at(cu, cv, 11.2)
+    p.soft(
+        [
+            (x - 0.5 * M, y - 1.4 * M, x + 0.6 * M, y),
+            (x + 0.2 * M, y - 2.8 * M, x + 1.6 * M, y - 1.2 * M),
+        ],
+        (200, 196, 198),
+        0.7,
+        0.3,
+    )
+    for k in range(4):
+        _block(
+            p,
+            g,
+            _straight(u0 + 1.0 + 0.5 * k, v0 - 1.4),
+            (-0.2, 0.2),
+            (-0.35, 0.35),
+            (0.0, 0.25),
+            CLOCK_BRASS,
+            shade(CLOCK_BRASS, 1.15),
+        )
+    _cy_person(p, g, u0 + 4.6, v0 - 1.2, (70, 64, 58), apron=(110, 84, 60), facing=-1)
+
+
+def mega_clock_maker() -> Sprite:
+    """A great clock works in Victorian Gothic filling its cell: a clock tower of honey stone
+    75 m to the point of its spire, panelled in tiers of blind arches between corner shafts, a
+    great dial on both its faces in a square gilt frame, an open belfry of pointed arches and a
+    steep cast-iron spire with gilt crockets; beside it a long Gothic workshop hall of buttressed
+    bays with a pierced parapet, a steep slate roof with iron cresting and a lead fleche, and a
+    gable end with a rose window. Before them a flagstone forecourt with gas lamps, people, and a
+    dray carrying out a new tower dial; at its side the showroom, a lofty Gothic hall with
+    clocks in its pointed windows, a gabled porch and a lead fleche; beyond the hall's end the
+    brass foundry with its stone chimney; and before the tower the works' garden of gravel
+    walks and box hedges round a floral clock, with lime trees, benches and people strolling."""
+    rng = random.Random(1733)
+    p = Painter(74, 110, (37, 88))
+    f = _cy_frame(*MEGA_MIDDLE)
+    g = _cy_frame(0.0, 0.0)
+    tower, hall = _mega_shifted(MEGA_TOWER), _mega_shifted(MEGA_HALL)
+    su0, su1, sv0, sv1 = MEGA_SHOWROOM
+    fu0, fu1, fv0, fv1 = MEGA_FOUNDRY
+    cu, _ = MEGA_FLORAL
+    _mega_yard(
+        p,
+        g,
+        [
+            (tower[0] - 1.6, tower[2]),
+            (hall[0], tower[2]),
+            (hall[0], hall[2]),
+            (hall[1] + 1.2, hall[2]),
+            (hall[1] + 1.2, -1.6),
+            (su0 - 1.0, -1.6),
+            (su0 - 1.0, sv1 + 0.8),
+            (cu + 1.4, sv1 + 0.8),
+            (cu + 1.4, -2.4),
+            (tower[0] - 1.6, -2.4),
         ],
         "flagstones",
+        31,
         kerb=True,
-        seed=31,
     )
-    _cy_shadow(p, f, MEGA_TOWER, 9.0, 0.24)
+    _mega_yard(
+        p,
+        g,
+        [
+            (su0 - 1.0, sv1 + 0.8),
+            (su0 + 1.0, sv1 + 0.8),
+            (su0 + 1.0, sv0 - 3.6),
+            (su1 + 1.0, sv0 - 3.6),
+            (su1 + 1.0, sv0),
+            (su0 - 1.0, sv0),
+        ],
+        "flagstones",
+        32,
+        kerb=True,
+    )
+    _mega_yard(
+        p,
+        g,
+        [
+            (fu0 - 1.0, fv0 - 2.6),
+            (fu1 + 1.0, fv0 - 2.6),
+            (fu1 + 1.0, fv1 + 0.8),
+            (fu0 - 1.0, fv1 + 0.8),
+        ],
+        "setts",
+        33,
+    )
+    _mega_cast(p, g, tower, 9.0, 0.24)
     _mega_tower(p, f, rng)
     _mega_tower_corners(p, f, rng)
-    _cy_shadow(p, f, MEGA_HALL, 7.0, 0.26)
+    _mega_cast(p, g, hall, 7.0)
     _mega_hall(p, f, rng)
-    for u in (tu1 + 1.2, u0 + 12.0, u0 + 23.0):
+    _mega_foundry(p, g, rng)
+    u0, _, _, _ = MEGA_HALL
+    _, tu1, _, _ = MEGA_TOWER
+    for u in (tu1 + 1.2, u0 + 12.0, u0 + 23.0, u0 + 33.0):
         _clock_lamp(p, f, u, 1.4)
     _cy_person(p, f, tu1 - 1.5, 2.2, (40, 40, 48), hat="bowler", hat_colour=(30, 30, 34), facing=1)
     _cy_person(
@@ -1311,6 +1770,25 @@ def mega_clock_maker() -> Sprite:
         facing=1,
     )
     _cy_person(p, f, u0 + 21.0, 1.6, (60, 74, 110), facing=-1)
+    _mega_garden(p, g, rng)
+    _mega_showroom(p, g, rng)
+    for u, flower in ((su0 + 1.2, MEGA_FLOWERS[0]), (su1 - 1.2, MEGA_FLOWERS[1])):
+        _clock_tub(p, g, u, sv0 - 1.2, flower, rng)
+    _cy_person(
+        p,
+        g,
+        su0 + 6.0,
+        sv0 - 2.6,
+        (52, 60, 92),
+        skirt=(40, 46, 80),
+        hat="bonnet",
+        hat_colour=(236, 226, 200),
+        facing=1,
+    )
+    _cy_person(
+        p, g, su0 + 7.0, sv0 - 2.2, (36, 36, 40), hat="bowler", hat_colour=(26, 26, 30), facing=-1
+    )
+    _cy_person(p, g, su0 + 10.5, sv0 - 2.8, (120, 96, 70), facing=1)
     return p.sprite()
 
 
@@ -1377,57 +1855,490 @@ def big_mirror_maker() -> Sprite:
     return p.sprite()
 
 
-def mega_mirror_maker() -> Sprite:
-    """A hall of mirrors: a long pale palace of a works whose front is a row of tall arched mirrors
-    between gilt pilasters, under a slate roof crowned with a glass dome banded in gold, with a
-    glasshouse wing behind and glints all over it; before it crates of panes packed in straw, a
-    rack of plain panes catching the sky, a gilt-framed mirror flashing the sun and two men
-    carrying a big pane between them."""
-    p = Painter(52, 50, (26, 37))
-    foot = _footing(-2, 1, 24, 9)
-    _show_ground(p, foot, "flagstones", (5.2, 2.2, 0.4), True, 104)
-    p.shadow(20, 5)
-    _glasshouse(p, 12, -6, 10, 7, 6)
-    top = p.hall(-2, 1, 24, 9, 12, MIRROR_WALL, None)
-    left, front, right, _ = top
-    _plinth(p, top, 12, MIRROR_WALL)
-    steps = 7
-    for k in range(steps):
-        t = (k + 0.5) / steps
-        _mirror_window(p, left, front, t, 0.042, (2.4, 10))
-        if k:
-            p.line(
-                [_on_wall(left, front, k / steps, 1), _on_wall(left, front, k / steps, 11)], GILT
-            )
-    for t in (0.3, 0.7):
-        _mirror_window(p, front, right, t, 0.1, (2.4, 9.5))
-    _bands(p, left, front, right, 0.6, GILT, shade(GILT, 0.8))
-    p.gable(top, 5, SLATE, MIRROR_WALL)
-    _roof_rows(p, top, 5, SLATE, (0.25, 0.5, 0.75))
-    dx, dy = _on_wall(left, right, 0.5, -3.5)
-    _turned(
-        p, dx, dy, [(0, 4.5), (2.5, 4.3), (5, 3), (6.5, 1.2)], GLASSHOUSE, shade(GLASSHOUSE, 1.1)
+# The great mirror works' palace, glass hall and silvering sheds (u0, u1, v0, v1), in metres round
+# the middle of its cell, with the palace's walls' height and roof's rise and the glass hall's.
+MIRROR_PALACE: Ground = (-16.0, 12.0, 10.0, 20.0)
+PALACE_HIGH, PALACE_RISE = 11.6, 3.6
+MIRROR_VAULT: Ground = (-27.0, -5.0, -8.0, 2.0)
+VAULT_WALL = 4.2
+MIRROR_SHEDS: Ground = (7.0, 25.0, -11.0, 3.0)
+SHED_HIGH, SHED_RISE = 4.8, 2.6
+VAULT_FRAME: RGB = (236, 236, 228)
+VAULT_GLASS: RGB = (170, 206, 226)
+
+
+def _mega_palace_front(
+    p: Painter, face: Face, width: float, count: int, skip: tuple[int, ...] = ()
+) -> None:
+    """A front of the palace `width` across in `count` bays: a stone plinth, rusticated cream
+    render, a tall round-headed window of mirror glass in every bay but those in `skip` with a
+    shorter one over it, a gilt pilaster of the giant order between every two bays, a string
+    course banded in gilt, and a frieze with a gilt band under the cornice."""
+    high = PALACE_HIGH
+    top = high - 1.1
+    _pane(p, face, 0, width, 0, 0.7, MIRROR_STONE)
+    _ledge(p, face, -0.04, width + 0.04, 0.7, 0.1, 0.1, MIRROR_DRESSED)
+    z = 1.1
+    while z < 6.4:
+        _rod(p, face, (0, z), (width, z), 0.025, shade(MIRROR_CREAM, 0.9))
+        z += 0.45
+    step = width / count
+    for k in range(count):
+        if k in skip:
+            continue
+        s = step * (k + 0.5)
+        wide = min(1.6, step - 1.1)
+        _cy_mirror_window(p, face, s, wide, 1.4, 6.0)
+        _cy_mirror_window(p, face, s, wide * 0.8, 7.4, top - 0.4)
+    _ledge(p, face, -0.04, width + 0.04, 6.75, 0.16, 0.2, MIRROR_DRESSED)
+    _rod(p, face, (0, 6.62), (width, 6.62), 0.1, CLOCK_GILT, 0.17)
+    for k in range(count + 1):
+        _mirror_pilaster(p, face, min(max(step * k, 0.2), width - 0.2), 0.7, top)
+    _pane(p, face, 0, width, top, high, MIRROR_DRESSED)
+    _rod(p, face, (0, top + 0.35), (width, top + 0.35), 0.16, CLOCK_GILT, 0.02)
+    _ledge(p, face, -0.2, width + 0.2, high + 0.05, 0.34, 0.26, MIRROR_DRESSED)
+
+
+def _mega_palace(p: Painter, g: Frame, rng: random.Random) -> None:
+    """The palace of the works, where mirrors are silvered, framed and shown: a cream hall 28 m
+    long and 12 m high on a stone plinth, two tiers of round-headed windows glazed with mirror
+    glass shining with the sky between gilt pilasters of the giant order, a frieze with a gilt
+    band under a cornice, a frontispiece of three bays standing forward in its middle with
+    gilt-panelled doors up steps under a pediment holding a round mirror window, a slate roof
+    with a pediment over its end, and a great glazed dome banded in gold on its ridge."""
+    u0, u1, v0, v1 = MIRROR_PALACE
+    long, deep = u1 - u0, v1 - v0
+    high = PALACE_HIGH
+    bays, door = 9, 4
+    step = long / bays
+    _mega_cast(p, g, MIRROR_PALACE, 7.0)
+    lit, side = _hall(p, g, MIRROR_PALACE, 0, high, MIRROR_CREAM, None)
+    _mega_palace_front(p, lit, long, bays, (door - 1, door, door + 1))
+    _mega_palace_front(p, side, deep, 3)
+    _shadow(p, lit, 0, long, high - 0.45, high, 0.25)
+    out = 0.9
+    a, b = u0 + step * (door - 1), u0 + step * (door + 2)
+    plit, pside = _hall(p, g, (a, b, v0 - out, v0), 0, high, MIRROR_CREAM, None)
+    _mega_palace_front(p, plit, b - a, 3, (1,))
+    _mega_palace_front(p, pside, out, 1, (0,))
+    _shadow(p, plit, 0, b - a, high - 0.45, high, 0.25)
+    _mirror_door(p, g, plit, (b - a) / 2)
+    _cy_mirror_window(p, plit, (b - a) / 2, 1.3, 7.4, high - 1.5)
+    eave, verge = 0.35, 0.3
+    front, back = _cy_gable(
+        p,
+        g,
+        MIRROR_PALACE,
+        high + 0.05,
+        PALACE_RISE,
+        MIRROR_SLATE,
+        MIRROR_CREAM,
+        rng,
+        dress=lambda wall: _mirror_pediment(p, wall),
+        barge=MIRROR_DRESSED,
+        eave=eave,
+        verge=verge,
     )
-    for h in (0.5, 2.5):
-        _ring(p, dx, dy - h, 4.4, GILT)
-    p.line([(dx, dy - 7), (dx, dy - 10)], GILT)
-    _mirror_flash(p, dx, dy - 10.5, 1.2)
-    p.line([(dx - 2.5, dy - 2), (dx - 1, dy - 5)], GLINT)
-    for x, y in ((10, -16), (20, -6), (-12, -6)):
-        _mirror_flash(p, x, y, 1.4)
-    f = Frame(*foot[0])
-    rng = random.Random(2205)
+    roof = Roof((front, back))
+    um, rise = (a + b) / 2, 2.4
+    base = high + 0.3
+    apex = base + rise
+    meet = v0 - eave + (apex + 0.1 - front.origin[2]) / front.pitch
+    foot = v0 - eave + (base - front.origin[2]) / front.pitch
+    for edge, tone in ((a - 0.25, 1.0), (b + 0.25, 0.7)):
+        plane = [
+            g.at(edge, v0 - out - 0.3, base),
+            g.at(um, v0 - out - 0.3, apex + 0.1),
+            g.at(um, meet, apex + 0.1),
+            g.at(edge, foot, base),
+        ]
+        p.polygon(plane, shade(MIRROR_SLATE, tone), shade(MIRROR_SLATE, 0.6))
+    pface = Face(g, a, v0 - out, True)
+    w = b - a
+    p.polygon(
+        [pface.at(0, base - 0.25), pface.at(w, base - 0.25), pface.at(w / 2, apex)],
+        pface.tone(MIRROR_CREAM),
+    )
+    _rod(p, pface, (0.3, base), (w - 0.3, base), 0.14, CLOCK_GILT, 0.02)
+    for q0, q1 in (
+        ((-0.3, base - 0.1), (w / 2, apex + 0.05)),
+        ((w / 2, apex + 0.05), (w + 0.3, base - 0.1)),
+    ):
+        _rod(p, pface, q0, q1, 0.34, MIRROR_DRESSED, 0.05)
+        _rod(p, pface, (q0[0], q0[1] + 0.14), (q1[0], q1[1] + 0.14), 0.08, CLOCK_GILT, 0.08)
+    cz = base + rise * 0.38
+    p.polygon(_clock_on(pface, _clock_ring(w / 2, cz, 0.72), 0.02), pface.tone(CLOCK_GILT))
+    _mirror_glass(p, pface, _clock_ring(w / 2, cz, 0.56, 20), 0.03, flash=1.4)
+    x, y = pface.at(w / 2, apex + 0.1)
+    _bar(p, (x, y), (x, y - 0.8 * M), 0.1 * M, CLOCK_GILT)
+    p.blob(x - 0.2 * M, y - 1.05 * M, x + 0.2 * M, y - 0.7 * M, CLOCK_GILT_LIGHT)
+    uc, vc = (u0 + u1) / 2, (v0 + v1) / 2
+    base = high + PALACE_RISE + 0.05
+    _cy_cut_box(
+        p,
+        g,
+        (uc - 2.7, uc + 2.7, vc - 2.7, vc + 2.7),
+        base,
+        shade(MIRROR_SLATE, 1.1),
+        roof,
+        shade(MIRROR_DRESSED, 1.05),
+    )
+
+    def drum(facet: Facet, width: float) -> None:
+        glass = [(0.15, base + 0.3), (width - 0.15, base + 0.3)]
+        glass += [(width - 0.15, base + 2.1), (0.15, base + 2.1)]
+        _mirror_glass(p, facet, glass, 0.01)
+        _rod(p, facet, (0.05, base), (0.05, base + 2.4), 0.12, CLOCK_GILT, 0.02)
+
+    _clock_prism(p, g, uc, vc, 2.6, base, base + 2.4, MIRROR_DRESSED, 8, drum)
+    _clock_prism(p, g, uc, vc, 2.8, base + 2.4, base + 2.75, CLOCK_GILT, 8)
+    _clock_dome(p, g, uc, vc, base + 2.75, 2.7, 3.1, MIRROR_DOME, rib=CLOCK_GILT)
+    x, y = g.at(uc - 1.0, vc - 1.0, base + 4.4)
+    p.glaze(
+        [
+            (x - 0.25 * M, y - 0.6 * M),
+            (x + 0.1 * M, y - 0.65 * M),
+            (x + 0.45 * M, y + 0.9 * M),
+            (x + 0.1 * M, y + 0.92 * M),
+        ],
+        CY_SPARK,
+        0.7,
+    )
+    _clock_prism(p, g, uc, vc, 0.55, base + 5.7, base + 6.5, MIRROR_DRESSED, 8)
+    _clock_dome(p, g, uc, vc, base + 6.5, 0.6, 0.6, CLOCK_GILT)
+    tip = g.at(uc, vc, base + 7.1)
+    _bar(p, tip, (tip[0], tip[1] - 1.1 * M), 0.09 * M, CLOCK_GILT)
+    _mirror_flash(p, tip[0], tip[1] - 1.2 * M, 1.3)
+
+
+def _mega_vault(p: Painter, g: Frame, rng: random.Random) -> None:
+    """The grinding and polishing hall, built like a crystal palace: walls of glass in white
+    cast-iron frames on a stone plinth, and over them a barrel vault of glass on white iron
+    ribs, the sky shining in it and its end closed by a great fan of glass; its doors open on
+    the benches where the plates are ground."""
+    u0, u1, v0, v1 = MIRROR_VAULT
+    long, deep = u1 - u0, v1 - v0
+    wall, r = VAULT_WALL, (v1 - v0) / 2
+    vc = (v0 + v1) / 2
+    _mega_cast(p, g, MIRROR_VAULT, 6.0)
+    steps = 12
+
+    def at(t: float) -> tuple[float, float]:
+        return vc - r * math.cos(t), wall + r * math.sin(t)
+
+    turns = [math.pi * k / steps for k in range(steps + 1)]
+    for t0, t1 in pairwise(turns[steps // 2 :]):
+        (a0, z0), (a1, z1) = at(t0), at(t1)
+        p.polygon(
+            [g.at(u0, a0, z0), g.at(u1, a0, z0), g.at(u1, a1, z1), g.at(u0, a1, z1)],
+            shade(VAULT_GLASS, 0.74),
+        )
+    lit, side = _hall(p, g, MIRROR_VAULT, 0, wall, VAULT_FRAME, None)
+    for face, width, bay in ((lit, long, 2.75), (side, deep, 2.5)):
+        _pane(p, face, 0, width, 0, 0.7, MIRROR_STONE)
+        _ledge(p, face, -0.04, width + 0.04, 0.7, 0.1, 0.1, MIRROR_DRESSED)
+        count = round(width / bay)
+        step = width / count
+        for k in range(count):
+            a = step * k
+            if face.lit and k in (3, 4):
+                continue
+            _cy_glazing(
+                p, face, a + 0.12, a + step - 0.12, 0.8, wall - 0.15, VAULT_GLASS, VAULT_FRAME, 2, 3
+            )
+        for k in range(count + 1):
+            _rod(p, face, (step * k, 0.7), (step * k, wall), 0.18, VAULT_FRAME)
+        _rod(p, face, (0, wall - 0.08), (width, wall - 0.08), 0.2, VAULT_FRAME)
+    step = long / round(long / 2.75)
+    _pane(p, lit, step * 3 + 0.2, step * 5 - 0.2, 0.0, 3.4, (70, 78, 84))
+    _pane(p, lit, step * 3 + 0.3, step * 5 - 0.3, 0.0, 3.3, (96, 104, 108))
+    for k in range(5):
+        x, y = lit.at(step * 3 + 0.8 + 0.85 * k, 1.0, 0.0)
+        p.blob(x - 0.25 * M, y - 0.1 * M, x + 0.25 * M, y + 0.08 * M, (196, 212, 220))
+    for s, leaf in ((step * 3 + 0.2, -1), (step * 5 - 0.2, 1)):
+        door = [lit.at(s, 0.0), lit.at(s, 3.4), lit.at(s + leaf * 0.6, 3.4, 1.0)]
+        door.append(lit.at(s + leaf * 0.6, 0.0, 1.0))
+        p.polygon(door, lit.tone(VAULT_FRAME, 0.9))
+        _rod(p, lit, (s + leaf * 0.3, 0.2), (s + leaf * 0.3, 3.2), 0.05, (150, 156, 160), 0.5)
+    lunette = [(deep / 2 - r * math.cos(t), wall + r * math.sin(t)) for t in turns]
+    p.polygon(_clock_on(side, lunette), side.tone(VAULT_FRAME))
+    inner = [(deep / 2 - (r - 0.25) * math.cos(t), wall + (r - 0.25) * math.sin(t)) for t in turns]
+    bands = 6
+    for k in range(bands):
+        z0, z1 = wall + r * k / bands, wall + r * (k + 1.1) / bands
+        band = _clip(
+            _clock_on(side, [(0, z0), (deep, z0), (deep, z1), (0, z1)]), _clock_on(side, inner)
+        )
+        if len(band) > 2:
+            colour = _mirror_mix(MIRROR_SKY_LOW, MIRROR_SKY_TOP, (k + 0.5) / bands)
+            p.polygon(band, side.tone(colour))
+    for t in turns[1:-1:2]:
+        _rod(
+            p,
+            side,
+            (deep / 2, wall),
+            (deep / 2 - r * math.cos(t), wall + r * math.sin(t)),
+            0.08,
+            VAULT_FRAME,
+        )
+    for rr in (r * 0.45, r - 0.12):
+        ring = [(deep / 2 - rr * math.cos(t), wall + rr * math.sin(t)) for t in turns]
+        for q0, q1 in pairwise(ring):
+            _rod(p, side, q0, q1, 0.1, VAULT_FRAME)
+    for k, (t0, t1) in enumerate(pairwise(turns[: steps // 2 + 1])):
+        (a0, z0), (a1, z1) = at(t0), at(t1)
+        mid = (t0 + t1) / 2
+        light = 0.9 + 0.3 * math.sin(mid) + 0.12 * math.cos(mid)
+        colour = shade(_mirror_mix(MIRROR_SKY_LOW, VAULT_GLASS, 0.3 + 0.5 * k / steps), light)
+        p.polygon([g.at(u0, a0, z0), g.at(u1, a0, z0), g.at(u1, a1, z1), g.at(u0, a1, z1)], colour)
+        _bar(p, g.at(u0, a0, z0), g.at(u1, a0, z0), 0.06 * M, VAULT_FRAME)
+    for k in range(int(long / 1.4) + 1):
+        u = u0 + min(long, 1.4 * k)
+        rib = [g.at(u, *at(t)) for t in turns[: steps // 2 + 1]]
+        for a, b in pairwise(rib):
+            _bar(p, a, b, (0.12 if k % 2 == 0 else 0.06) * M, VAULT_FRAME)
+    glare = [g.at(u0 + 3.0, *at(0.5)), g.at(u0 + 6.0, *at(0.5)), g.at(u0 + 9.5, *at(1.3))]
+    glare.append(g.at(u0 + 6.5, *at(1.3)))
+    p.glaze(glare, CY_SPARK, 0.4)
+    _bar(p, g.at(u0, vc, wall + r), g.at(u1, vc, wall + r), 0.14 * M, VAULT_FRAME)
+    x, y = g.at(u1, vc, wall + r)
+    _bar(p, (x, y), (x, y - 1.2 * M), 0.08 * M, CLOCK_GILT)
+    p.blob(x - 0.18 * M, y - 1.4 * M, x + 0.18 * M, y - 1.05 * M, CLOCK_GILT_LIGHT)
+
+
+def _mega_lantern(p: Painter, g: Frame, u0: float, u1: float, v: float, z: float) -> None:
+    """A louvred vent along a ridge from `u0` to `u1` at `v`, `z` up, letting the silvering
+    rooms' warm air out: slatted cream sides under a little slate roof."""
+    lit, _ = _hall(p, g, (u0, u1, v - 0.55, v + 0.55), z, z + 0.75, MIRROR_DRESSED, None)
+    s = 0.15
+    while s < u1 - u0:
+        _rod(p, lit, (s - 0.08, z + 0.1), (s + 0.08, z + 0.65), 0.05, shade(MIRROR_STONE, 0.8))
+        s += 0.22
+    _face(
+        p,
+        g,
+        [(u0 - 0.15, v - 0.75, z + 0.75), (u1 + 0.15, v - 0.75, z + 0.75)]
+        + [(u1 + 0.15, v, z + 1.15), (u0 - 0.15, v, z + 1.15)],
+        MIRROR_SLATE,
+        0.6,
+    )
+    _face(
+        p,
+        g,
+        [
+            (u1 + 0.15, v - 0.75, z + 0.75),
+            (u1 + 0.15, v, z + 1.15),
+            (u1 + 0.15, v + 0.75, z + 0.75),
+        ],
+        MIRROR_SLATE,
+        0.6,
+    )
+
+
+def _mega_silvering(p: Painter, g: Frame, rng: random.Random) -> None:
+    """The silvering sheds, two spans under twin slate roofs: cream walls on a stone plinth, tall
+    windows and wide doors along their front, a round window in each gable, louvred vents along
+    both ridges and the iron flue of the stove that warms the silvering tables smoking."""
+    u0, u1, v0, v1 = MIRROR_SHEDS
+    long, deep = u1 - u0, v1 - v0
+    mid = (v0 + v1) / 2
+    high, rise = SHED_HIGH, SHED_RISE
+    _mega_cast(p, g, MIRROR_SHEDS, 4.0)
+    lit, side = _hall(p, g, MIRROR_SHEDS, 0, high, MIRROR_CREAM, None)
+    for face, width in ((lit, long), (side, deep)):
+        _pane(p, face, 0, width, 0, 0.6, MIRROR_STONE)
+        _ledge(p, face, -0.04, width + 0.04, 0.6, 0.1, 0.1, MIRROR_DRESSED)
+        _pane(p, face, 0, width, high - 0.5, high, MIRROR_DRESSED)
+    doors = (4.5, 13.5)
+    for k in range(9):
+        s = 1.0 + 2.0 * k
+        if any(abs(s - d) < 1.2 for d in doors):
+            continue
+        _casement(p, lit, s, 1.2, 3.6, 1.0, MIRROR_CREAM, MIRROR_DRESSED, bars="sash", rng=rng)
+    for d in doors:
+        _pane(p, lit, d - 1.2, d + 1.2, 0.0, 3.4, shade(MIRROR_CREAM, 0.6))
+        _pane(p, lit, d - 1.05, d + 1.05, 0.0, 3.3, (82, 74, 66))
+        x, y = lit.at(d, 0.9, 0.0)
+        p.soft([(x - 0.9 * M, y - 0.9 * M, x + 0.9 * M, y + 0.5 * M)], (250, 222, 160), 0.3, 0.4)
+        _pane(p, lit, d - 0.8, d + 0.8, 0.9, 1.0, (196, 204, 210))
+        _rod(p, lit, (d - 1.2, 3.4), (d + 1.2, 3.4), 0.18, MIRROR_DRESSED)
+    for s in (1.6, 5.4, 8.6, 12.4):
+        _casement(p, side, s, 1.2, 3.6, 0.9, MIRROR_CREAM, MIRROR_DRESSED, bars="sash", rng=rng)
+    _shadow(p, lit, 0, long, high - 0.4, high, 0.22)
+
+    def gable(wall: Wall) -> None:
+        face = wall.face
+        cs, cz = wall.width / 2, wall.base + (wall.apex - wall.base) * 0.42
+        p.polygon(_clock_on(face, _clock_ring(cs, cz, 0.5), 0.02), face.tone(CLOCK_GILT))
+        _mirror_glass(p, face, _clock_ring(cs, cz, 0.38, 16), 0.03)
+
+    for span in ((u0, u1, mid, v1), (u0, u1, v0, mid)):
+        _cy_gable(
+            p,
+            g,
+            span,
+            high + 0.05,
+            rise,
+            MIRROR_SLATE,
+            MIRROR_CREAM,
+            rng,
+            dress=gable,
+            barge=MIRROR_DRESSED,
+            eave=0.3,
+            verge=0.25,
+        )
+        vm = (span[2] + span[3]) / 2
+        for a in (3.0, 10.5):
+            _mega_lantern(p, g, u0 + a, u0 + a + 4.0, vm, high + rise - 0.15)
+    fu, fv = u0 + 16.0, v1 - 1.6
+    z = high + rise * 0.4
+    _bar(p, g.at(fu, fv, z), g.at(fu, fv, high + rise + 2.6), 0.32 * M, (58, 60, 64))
+    _bar(p, g.at(fu, fv, high + rise + 2.6), g.at(fu, fv, high + rise + 2.8), 0.5 * M, (40, 42, 46))
+    x, y = g.at(fu, fv, high + rise + 2.9)
+    p.soft(
+        [
+            (x - 0.4 * M, y - 1.2 * M, x + 0.5 * M, y),
+            (x + 0.1 * M, y - 2.4 * M, x + 1.4 * M, y - 1.0 * M),
+        ],
+        (214, 212, 214),
+        0.65,
+        0.3,
+    )
+
+
+def _mega_pane_dray(p: Painter, g: Frame, u: float, v: float, rng: random.Random) -> None:
+    """A flat dray at (u, v) along u with an A-frame rack of plates of mirror glass roped on it,
+    its shafts down on the setts."""
+    wood = (150, 112, 74)
+    _cy_wheel(p, g, u - 1.4, v + 0.85, 0.55, shade(wood, 0.85))
+    _cy_wheel(p, g, u + 1.4, v + 0.85, 0.55, shade(wood, 0.85))
+    _block(
+        p, g, _straight(u, v, 0.7), (-2.1, 2.1), (-0.85, 0.85), (0, 0.16), wood, shade(wood, 1.1)
+    )
+    for dv in (-0.5, 0.5):
+        _bar(
+            p, g.at(u + 2.1, v + dv, 0.78), g.at(u + 4.4, v + dv, 0.05), 0.08 * M, shade(wood, 0.8)
+        )
     _mirror_rack(
         p,
-        f,
-        lambda a, s, h: (19.0 + a, -4.4 - s, h),
-        5.6,
-        [(0.2, 1.2, 2.0), (1.5, 1.4, 2.25), (3.0, 1.2, 1.9), (4.3, 1.2, 2.1)],
+        g,
+        lambda a, s, h: (u - 1.9 + a, v - s * 0.5, 0.86 + h * 0.8),
+        3.8,
+        [(0.2, 1.1, 1.8), (1.4, 1.1, 1.9), (2.6, 1.0, 1.7)],
+        0.98,
     )
-    for u, v in ((3.2, -2.6), (4.0, -3.4), (5.6, -2.4)):
-        _mirror_crate(p, f, u, v, rng)
-    _mirror_carried(p, f, 10.5, -3.6)
-    _mirror_framed(p, f, 28.4, -2.2, 1.0, 2.3)
+    _cy_wheel(p, g, u - 1.4, v - 0.9, 0.55, wood)
+    _cy_wheel(p, g, u + 1.4, v - 0.9, 0.55, wood)
+
+
+def _mega_sand(p: Painter, g: Frame, u: float, v: float, r: float, rng: random.Random) -> None:
+    """A heap of grinding sand `r` round at (u, v), lit on its left, with a shovel in it."""
+    sand = (222, 198, 140)
+    for k in range(5, 0, -1):
+        rr = r * k / 5
+        x, y = g.at(u, v, (5 - k) * 0.28)
+        tone = shade(sand, 0.86 + 0.05 * (5 - k))
+        p.blob(x - rr * M, y - rr * 0.5 * M, x + rr * M, y + rr * 0.5 * M, tone)
+    x, y = g.at(u - r * 0.3, v - r * 0.2, 1.1)
+    p.blob(x - 0.4 * r * M, y - 0.2 * r * M, x + 0.1 * r * M, y + 0.1 * r * M, shade(sand, 1.12))
+    _bar(p, g.at(u + 0.3, v - 0.2, 1.0), g.at(u + 0.9, v - 0.5, 2.1), 0.07 * M, (120, 90, 60))
+
+
+def mega_mirror_maker() -> Sprite:
+    """A great mirror works filling its cell, built like a crystal palace: at its back the
+    palace where plates are silvered, framed and shown, a cream hall 28 m long with tall
+    round-headed windows of mirror glass between gilt pilasters, a pediment with a round mirror
+    window flashing the sun and a great glazed dome banded in gold on its ridge; to one side the
+    grinding hall, glass walls in white iron under a barrel vault of glass with a fan of glass
+    closing its end and heaps of grinding sand by its doors; to the other the silvering sheds
+    under twin roofs with louvred vents and a smoking stove flue. Before them a forecourt of
+    flagstones where two men carry a big pane and a gilt-framed mirror flashes, and a stock yard
+    of setts with racks of plates catching the sky, crates packed in straw and a dray loaded
+    with panes."""
+    rng = random.Random(2205)
+    p = Painter(74, 50, (37, 30))
+    g = _cy_frame(0.0, 0.0)
+    pu0, pu1, pv0, _ = MIRROR_PALACE
+    vu0, vu1, vv0, vv1 = MIRROR_VAULT
+    su0, su1, sv0, sv1 = MIRROR_SHEDS
+    _mega_yard(
+        p,
+        g,
+        [(vu0 + 1.4, vv1 + 0.6), (vu0 + 1.4, pv0), (pu1 + 1.0, pv0), (pu1 + 1.0, sv1 + 0.6)]
+        + [(su0 - 0.6, sv1 + 0.6), (su0 - 0.6, vv1 + 0.6)],
+        "flagstones",
+        51,
+        kerb=True,
+    )
+    _mega_yard(
+        p,
+        g,
+        [(vu1 + 0.6, vv1 + 0.6), (su0 - 0.6, vv1 + 0.6), (su0 - 0.6, sv0 - 0.6)]
+        + [(su1 + 0.6, sv0 - 0.6), (su1 + 0.6, sv0 - 6.4), (14.0, -20.6), (-2.0, -22.0)]
+        + [(-12.0, -22.4), (-22.0, -15.6), (vu0 + 2.0, vv0 - 0.6), (vu1 + 0.6, vv0 - 0.6)],
+        "setts",
+        52,
+    )
+    _mega_palace(p, g, rng)
+    _mega_vault(p, g, rng)
+    _mega_silvering(p, g, rng)
+    _mirror_framed(p, g, pu0 + 17.6, pv0 - 1.6, 1.1, 2.4)
+    _mirror_carried(p, g, pu0 + 9.0, pv0 - 3.4)
+    _cy_person(
+        p, g, pu0 + 13.0, pv0 - 2.4, (40, 40, 48), hat="bowler", hat_colour=(30, 30, 34), facing=1
+    )
+    _cy_person(
+        p,
+        g,
+        pu0 + 13.8,
+        pv0 - 2.8,
+        (96, 60, 110),
+        skirt=(60, 50, 96),
+        hat="bonnet",
+        hat_colour=(236, 226, 200),
+        facing=-1,
+    )
+    for u, v in ((-1.5, -6.0), (-2.3, -6.8), (-0.7, -7.2)):
+        _mirror_crate(p, g, u, v, rng)
+    _mega_sand(p, g, vu0 + 4.0, vv0 - 2.6, 1.8, rng)
+    _mega_sand(p, g, vu0 + 7.4, vv0 - 2.2, 1.3, rng)
+    _cy_person(
+        p,
+        g,
+        vu0 + 10.0,
+        vv0 - 1.6,
+        (70, 74, 86),
+        sleeves=(232, 230, 222),
+        apron=(236, 234, 226),
+        facing=1,
+    )
+    racks = ((-18.0, -12.4), (-11.5, -12.4), (-5.0, -12.4), (-14.0, -17.8), (-7.5, -17.8))
+    for k, (u, v) in enumerate(racks):
+        _mirror_rack(
+            p,
+            g,
+            lambda a, s, h, u=u, v=v: (u + a, v - s, h),
+            5.2,
+            [(0.2, 1.2, 2.0), (1.5, 1.4, 2.25), (3.0, 1.2, 1.9), (4.2, 0.9, 2.1)][: 3 + k % 2],
+            0.96 + 0.02 * k,
+        )
+    for u, v in ((5.0, -15.4), (5.8, -16.2), (6.6, -15.2)):
+        _mirror_crate(p, g, u, v, rng)
+    for k, u in enumerate((su0 + 2.2, su0 + 11.2)):
+        _mirror_rack(
+            p,
+            g,
+            lambda a, s, h, u=u: (u + a, sv0 - 1.7 - s, h),
+            3.0,
+            [(0.2, 1.2, 2.0), (1.6, 1.2, 2.1)],
+            1.02 - 0.03 * k,
+        )
+    _mega_pane_dray(p, g, 12.0, -17.2, rng)
+    _cy_person(
+        p, g, 9.0, -18.0, (88, 70, 58), sleeves=(232, 230, 222), apron=(236, 234, 226), facing=1
+    )
+    _mirror_carried(p, g, 1.4, -18.6)
+    _mirror_flash(p, *g.at(pu0 + 17.9, pv0 - 1.8, 1.8), 1.6)
     return p.sprite()
 
 
