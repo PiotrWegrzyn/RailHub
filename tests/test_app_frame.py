@@ -38,6 +38,7 @@ from railroads.ui.main_menu import MENU_WIDTH, PANEL_PAD, MainMenu, Page
 from railroads.ui.map_view import STATION_CARD_DELAY, VISIT_ZOOM, Lens, MapView
 from railroads.ui.route_map import soften
 from railroads.ui.station_window import draw_station_card
+from railroads.ui.top_bar import pause_plate
 from railroads.ui.waiting_screen import WORK
 from railroads.ui.web_setup import PageSetup
 from railroads.ui.workers import FrameWorker
@@ -1154,18 +1155,21 @@ def test_a_banner_over_the_map_says_so_while_time_stands_still(
     assert bool(drawn) == paused
 
 
-def test_the_pause_banner_stays_off_the_trains_window_that_covers_the_map(
+def test_the_pause_plate_shows_over_the_trains_window_hanging_above_where_it_opens(
     context: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     app = made_app()
     app.clock.paused = True
     app.view.build.trains.open = True
-    drawn: list[object] = []
+    drawn: list[tuple[tuple[float, float], tuple[float, float]]] = []
     monkeypatch.setattr(app_module, "draw_pause_banner", lambda *corners: drawn.append(corners))
 
     frame(app)
 
-    assert drawn == []
+    trains = imgui.internal.find_window_by_name("Trains###trains")
+    assert len(drawn) == 1
+    assert trains is not None
+    assert trains.pos.y >= pause_plate(*drawn[0])[1][1]
 
 
 def test_a_new_game_begins_with_time_standing_still() -> None:

@@ -31,6 +31,7 @@ from railroads.ui.pixel.art import (
 from railroads.ui.pixel.art.air_and_sushi import airport, sushi_hut
 from railroads.ui.pixel.art.aircraft import plane_factory
 from railroads.ui.pixel.art.arms_and_rails import gun_factory, railway_works
+from railroads.ui.pixel.art.bakeries import bakery, big_bakery, mega_bakery
 from railroads.ui.pixel.art.churches import basilica, cathedral, church, st_peters
 from railroads.ui.pixel.art.clocks_and_yard import builders_yard, clock_maker, mirror_maker
 from railroads.ui.pixel.art.collieries import (
@@ -153,14 +154,7 @@ from railroads.ui.pixel.art.painter import (
 from railroads.ui.pixel.art.parts import SCALE
 from railroads.ui.pixel.art.ports import PORTS
 from railroads.ui.pixel.art.power_plants import diesel_power_plant, gas_power_plant, power_plant
-from railroads.ui.pixel.art.provisions import (
-    bakery,
-    big_bakery,
-    big_dairy,
-    dairy,
-    mega_bakery,
-    mega_dairy,
-)
+from railroads.ui.pixel.art.provisions import big_dairy, dairy, mega_dairy
 from railroads.ui.pixel.art.sericulture import silk_farm
 from railroads.ui.pixel.art.sheep_farm import sheep_farm
 from railroads.ui.pixel.art.shipyards import shipyard

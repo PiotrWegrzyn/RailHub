@@ -11,7 +11,7 @@ from railroads.sim.goods import Good
 from railroads.sim.grids import Cell
 from railroads.sim.railway import Railway
 from railroads.sim.station_goods import StationGoods
-from railroads.ui.demand_view import draw_demand
+from railroads.ui.demand_view import draw_demand_line
 from railroads.ui.ornate import begin_ornate, end_ornate
 from railroads.ui.theme import (
     BRASS_DARK,
@@ -24,6 +24,8 @@ from railroads.ui.theme import (
 
 WINDOW_SIZE = (860.0, 180.0)
 ROW_HEIGHT = 28.0
+# The room in the window above its first row: its title and the table's heads.
+HEADER_ROOM = 84.0
 # How much of the screen's bottom the window leaves free for the build bar.
 BUILD_BAR_ROOM = 80.0
 # A good's icon in the Goods and Waiting columns, as small as those of a schedule's cargo, the
@@ -34,6 +36,13 @@ GOOD_GAP = 6.0
 LINE_GAP = 2.0
 # The least of a good the station holds for it to show.
 SHOWN_AMOUNT = 0.5
+
+
+def window_height(stations: int, room: float) -> float:
+    """How tall the window opens: tall enough for a row of each station, but no taller than
+    `room`, nor shorter than WINDOW_SIZE allows."""
+    rows = HEADER_ROOM + max(1, stations) * (ROW_HEIGHT + 2 * imgui.get_style().cell_padding.y)
+    return max(WINDOW_SIZE[1], min(rows, room))
 
 
 def window_place(width: float, height: float) -> tuple[float, float]:
@@ -74,8 +83,9 @@ def places(widths: list[float], room: float) -> list[tuple[float, int]]:
 
 
 def draw_good_counts(goods: Mapping[Good, float], empty: str, hint: str) -> None:
-    """Goods each as a small icon and how much of it, as a schedule's cargo shows, on as many
-    lines as the column needs; `hint` says where the amounts are counted."""
+    """Goods each as a small icon and how much of it, as a schedule's cargo shows, the most
+    first on one line, those that don't fit counted after them and listed on hover; `hint` says
+    where the amounts are counted."""
     shown = counted(goods)
     if not shown:
         imgui.align_text_to_frame_padding()
@@ -86,8 +96,11 @@ def draw_good_counts(goods: Mapping[Good, float], empty: str, hint: str) -> None
     text = imgui.get_text_line_height()
     widths = [GOOD_ICON + AMOUNT_GAP + imgui.calc_text_size(f"{n}").x for _, n in shown]
     room = imgui.get_content_region_avail().x
+    fitting = fitting_on_a_line(widths, room)
     draw_list = imgui.get_window_draw_list()
-    for (good, count), (x, line) in zip(shown, places(widths, room), strict=True):
+    for (good, count), (x, line) in zip(
+        shown[:fitting], places(widths[:fitting], room), strict=True
+    ):
         y = top + line * (max(frame, GOOD_ICON) + LINE_GAP)
         imgui.set_cursor_pos((left + x + GOOD_ICON + AMOUNT_GAP, y + (frame - text) / 2))
         imgui.text_disabled(f"{count}")
@@ -95,6 +108,29 @@ def draw_good_counts(goods: Mapping[Good, float], empty: str, hint: str) -> None
         imgui.dummy((GOOD_ICON, GOOD_ICON))
         draw_good_icon(draw_list, good, imgui.get_item_rect_min(), GOOD_ICON)
         tip(f"{good.value}: {count} {hint}")
+    if fitting < len(shown):
+        x = sum(widths[:fitting]) + GOOD_GAP * fitting
+        imgui.set_cursor_pos((left + x, top + (frame - text) / 2))
+        imgui.text_disabled(f"+{len(shown) - fitting}")
+        tip("\n".join(f"{good.value}: {count} {hint}" for good, count in shown[fitting:]))
+
+
+# Room kept at a line's end for how many more goods there are than fit on it.
+MORE_ROOM = 28.0
+
+
+def fitting_on_a_line(widths: list[float], room: float) -> int:
+    """How many of a run of goods this wide fit on one line this wide, with room for a count of
+    the rest after them if not all do."""
+    if sum(widths) + GOOD_GAP * (len(widths) - 1) <= room:
+        return len(widths)
+    used, fitting = 0.0, 0
+    for width in widths:
+        if used + width > room - MORE_ROOM:
+            break
+        used += width + GOOD_GAP
+        fitting += 1
+    return max(1, fitting)
 
 
 def look_at_button(station: Cell, look_at: Callable[[Cell], None]) -> None:
@@ -123,7 +159,12 @@ class StationsWindow:
         imgui.set_next_window_pos(
             window_place(display.x, display.y), imgui.Cond_.first_use_ever.value
         )
-        imgui.set_next_window_size(WINDOW_SIZE, imgui.Cond_.first_use_ever.value)
+        top = window_place(display.x, display.y)[1]
+        count = len(railway.stations())
+        imgui.set_next_window_size(
+            (WINDOW_SIZE[0], window_height(count, display.y - top - BUILD_BAR_ROOM)),
+            imgui.Cond_.appearing.value,
+        )
         expanded, self.open = begin_ornate(f"{fa.ICON_FA_BUILDING}  Stations###stations")
         if expanded:
             stations = railway.stations()
@@ -185,7 +226,7 @@ class StationsWindow:
         draw_good_counts(goods.waiting(), "nobody", "waiting for a train")
         bottom = max(bottom, imgui.get_item_rect_max().y)
         imgui.table_next_column()
-        draw_demand(railway.station_demand(station))
+        draw_demand_line(railway.station_demand(station))
         bottom = max(bottom, imgui.get_item_rect_max().y)
         imgui.table_next_column()
         look_at_button(station, look_at)
