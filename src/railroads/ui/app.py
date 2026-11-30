@@ -194,16 +194,12 @@ class App:
             # the tiles for a new year.
             goal.watch(self.game.finances.cash)
             self._let_time_pass(min(imgui.get_io().delta_time, MOST_SECONDS_A_FRAME))
+        # Nothing may change the game while a month is half done, so a click or a key finishes
+        # the month at once and is then taken as on any other frame.
+        while self._turning is not None and _player_acts():
+            self._turn_once()
         busy = self._turning is not None
-        # While a month is half done nothing may change the game, so every control is off for
-        # those few frames, without greying out.
-        imgui.push_style_var(imgui.StyleVar_.disabled_alpha.value, 1.0)
-        imgui.begin_disabled(busy)
-        try:
-            self._draw()
-        finally:
-            imgui.end_disabled()
-            imgui.pop_style_var()
+        self._draw()
         # Frames come slowly while the player only watches; an autosave written a little each
         # frame is finished at full speed instead.
         writing = self._autosaving is not None and isinstance(WRITER, FrameWorker)
@@ -792,6 +788,15 @@ class Shell:
         size = imgui.calc_text_size(text)
         imgui.text_colored(colour, text)
         return Label(corner.x, corner.y, size.x, size.y, imgui.get_color_u32(colour), text)
+
+
+def _player_acts() -> bool:
+    """Whether a mouse button or a key is down or let go on this frame."""
+    buttons = range(imgui.MouseButton_.count)
+    if any(imgui.is_mouse_down(button) or imgui.is_mouse_released(button) for button in buttons):
+        return True
+    keys = range(imgui.Key.named_key_begin, imgui.Key.named_key_end)
+    return any(imgui.is_key_down(imgui.Key(key)) for key in keys)
 
 
 def _over_ground() -> bool:
