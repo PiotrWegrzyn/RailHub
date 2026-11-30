@@ -39,6 +39,7 @@ ORIGINS: dict[str, tuple[tuple[str, str], ...]] = {
     "boxcab": (("Boxcab electric (type)", "Boxcab"),),
     "railbus": (("Railbus (type)", "Railbus"), ("Uerdingen railbus", "Uerdingen_railbus")),
     "streamliner": (("Streamliner (type)", "Streamliner"), ("LNER Class A4", "LNER_Class_A4")),
+    "ty2": (("PKP class Ty2 (DRB Class 52), 1943: Ty2-559 at AGH, Kraków", "DRB_Class_52"),),
     "big_boy": (("Union Pacific Big Boy, 1941", "Union_Pacific_Big_Boy"),),
     "mixed_diesel": (("EMD F7", "EMD_F7"),),
     "heavy_diesel": (("EMD SD40-2", "EMD_SD40-2"),),

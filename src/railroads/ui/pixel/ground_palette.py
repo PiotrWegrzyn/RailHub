@@ -10,6 +10,8 @@ import numpy as np
 from railroads.sim.constructions import BuildingKind
 from railroads.sim.goods import MAKES, RECIPES
 from railroads.ui.biomes import Biome
+from railroads.ui.iso_camera import PIXEL_CELL_WIDTH
+from railroads.ui.pixel.art.parts import METRE, SCALE
 from railroads.ui.pixel.projection import RGB
 from railroads.ui.pixel.relief import (
     SHADOW_TINT,
@@ -521,6 +523,9 @@ FELLED_EDGE = 0.55
 # wavers by ROAD_WAVER cells with noise of ROAD_WAVER_SIZE cells and softens over ROAD_SOFT.
 GROWN_FROM_LAND = frozenset(kind for kind in MAKES if kind not in RECIPES)
 ROAD_SETTS = np.array((158, 150, 134), dtype=np.float32)
+# The setts of streets (railroads.ui.pixel.road_surfaces.STREET): darker granite, which their
+# light kerbs and flagged pavements frame.
+STREET_SETTS = np.array((118, 116, 112), dtype=np.float32)
 ROAD_KERB_COLOUR = np.array((116, 108, 94), dtype=np.float32)
 ROAD_HALF = 0.06
 ROAD_KERB = 0.012
@@ -528,9 +533,49 @@ ROAD_SOFT = 0.008
 ROAD_JOINT = 0.16
 ROAD_WAVER = 0.02
 ROAD_WAVER_SIZE = 0.08
-# How far past the line of a road its cobbles may reach in the picture, in
+# How far past the line of a road its cobbles, tracks or pavements may reach in the picture, in
 # art pixels.
 ROAD_REACH = 4.0
+# Roads are surfaced by the people round them (railroads.ui.pixel.road_surfaces): setts as above,
+# or dirt tracks and asphalt, worked out at every pixel of the screen so their ruts and lines stay
+# sharp, measured in metres on the ground (ROAD_METRES to a cell) with textures in the plane.
+ROAD_METRES = PIXEL_CELL_WIDTH / (METRE * SCALE)
+# A dirt track: trodden earth TRACK_HALF cells either side of its line, frayed into the grass by
+# TRACK_FRAY cells of noise, with two ruts RUT_FROM_MIDDLE metres either side of its middle and
+# about RUT_WIDE metres wide, grass down its middle up to GRASS_MIDDLE metres out, the odd puddle
+# in the ruts and tufts of grass along its edges.
+TRACK_HALF = 0.042
+TRACK_FRAY = 0.012
+TRACK_EARTH = np.array((152, 126, 90), dtype=np.float32)
+TRACK_DRY = np.array((176, 154, 116), dtype=np.float32)
+TRACK_RUT = np.array((96, 76, 52), dtype=np.float32)
+TRACK_PUDDLE = np.array((122, 132, 130), dtype=np.float32)
+RUT_FROM_MIDDLE = 1.15
+RUT_WIDE = 0.38
+GRASS_MIDDLE = (0.35, 0.75)
+# Asphalt: a carriageway up to ASPHALT_HALF cells either side of its line, the last KERB_WIDE
+# metres of it a stone kerb with a gutter in its shade, then PAVEMENT cells of flagstones FLAG
+# metres along and across. White lines LINE_HALF metres either side of their middles run
+# EDGE_LINE metres in from each kerb, and a dashed one down the middle, DASH metres of paint to
+# every DASH_EVERY, stopping short of where roads meet; a line never gets thinner than
+# LINE_LEAST of a pixel, so it reads from afar. The asphalt is patched in places PATCH metres
+# along and across.
+ASPHALT_HALF = 0.06
+PAVEMENT = 0.022
+KERB_WIDE = 0.46
+ASPHALT = np.array((91, 91, 93), dtype=np.float32)
+ROAD_PAINT = np.array((222, 220, 208), dtype=np.float32)
+KERB_STONE = np.array((190, 186, 176), dtype=np.float32)
+GUTTER = np.array((120, 118, 112), dtype=np.float32)
+PAVING = np.array((180, 172, 154), dtype=np.float32)
+PAVING_JOINT = np.array((122, 116, 102), dtype=np.float32)
+FLAG = (1.2, 1.0)
+EDGE_LINE = 0.55
+LINE_HALF = 0.22
+LINE_LEAST = 0.35
+DASH = 3.0
+DASH_EVERY = 6.0
+PATCH = (2.6, 1.8)
 # How dark the grass in a tree's shade gets, and how far the shade reaches from its foot, in art
 # pixels across and down.
 TREE_SHADE = 0.24
