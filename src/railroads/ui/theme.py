@@ -281,7 +281,7 @@ def apply_theme() -> None:
         imgui.Col_.text_disabled: TEXT_DIM,
         imgui.Col_.window_bg: PANEL,
         imgui.Col_.child_bg: (0.0, 0.0, 0.0, 0.0),
-        imgui.Col_.popup_bg: (0.13, 0.11, 0.1, 0.98),
+        imgui.Col_.popup_bg: (*palette.WALNUT[:3], 0.98),
         imgui.Col_.border: BORDER,
         imgui.Col_.frame_bg: FRAME,
         imgui.Col_.frame_bg_hovered: FRAME_HOVER,

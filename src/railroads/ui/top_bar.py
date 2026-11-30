@@ -21,7 +21,6 @@ from railroads.ui.theme import (
     GROWN,
     color_u32,
     colored,
-    danger_button,
     plate_reaches,
     tip,
     toggle_button,
@@ -36,7 +35,8 @@ WINDOW_BUTTON_WIDTH = 30.0
 # Below this window width the bar leaves out the target and the view's buttons (the wheel, M, W
 # and F still do their work), so the speeds and the window buttons fit.
 COMPACT_WIDTH = 1100.0
-LEAVE_POPUP = "Leave this game?"
+LEAVE_POPUP = "Leave this game?###leave"
+LEAVE_WIDTH = 400.0
 # How much larger than the text around it the plate over a paused game is written, and the room
 # beside and above and below its text.
 PAUSE_SCALE = 1.1
@@ -159,10 +159,18 @@ def pause_plate(
 
 
 def draw_pause_banner(top_left: tuple[float, float], bottom_right: tuple[float, float]) -> None:
-    """The plate saying time stands still (pause_plate), in front of everything and above where
-    big windows open (theme.window_top), so it covers none of their titles."""
-    draw_list = imgui.get_foreground_draw_list()
+    """The plate saying time stands still (pause_plate), in front of every window but under the
+    tooltips, taking no clicks, and above where big windows open (theme.window_top), so it covers
+    none of their titles."""
     low, high = pause_plate(top_left, bottom_right)
+    imgui.set_next_window_pos(low)
+    imgui.set_next_window_size((high[0] - low[0], high[1] - low[1]))
+    imgui.push_style_var(imgui.StyleVar_.window_padding, imgui.ImVec2(0, 0))
+    imgui.push_style_var(imgui.StyleVar_.window_border_size, 0.0)
+    imgui.begin("##pause plate", None, PLATE_FLAGS)
+    imgui.pop_style_var(2)
+    imgui.internal.bring_window_to_display_front(imgui.internal.get_current_window())
+    draw_list = imgui.get_window_draw_list()
     kit.wood_rect(draw_list, low, high, 6.0, imgui.ImDrawFlags_.round_bottom.value, True)
     draw_list.add_text(
         imgui.get_font(),
@@ -171,6 +179,18 @@ def draw_pause_banner(top_left: tuple[float, float], bottom_right: tuple[float, 
         color_u32(BRASS),
         PAUSE_TEXT,
     )
+    imgui.end()
+
+
+# The pause plate's window: no frame or background of its own, and the mouse passes through it.
+PLATE_FLAGS = (
+    imgui.WindowFlags_.no_decoration.value
+    | imgui.WindowFlags_.no_background.value
+    | imgui.WindowFlags_.no_inputs.value
+    | imgui.WindowFlags_.no_saved_settings.value
+    | imgui.WindowFlags_.no_focus_on_appearing.value
+    | imgui.WindowFlags_.no_nav.value
+)
 
 
 def date_width() -> float:
@@ -180,16 +200,18 @@ def date_width() -> float:
 
 def draw_leave_popup(app: App) -> None:
     """Asks before leaving the game for the main menu."""
-    if not imgui.begin_popup_modal(LEAVE_POPUP, None, imgui.WindowFlags_.always_auto_resize)[0]:
+    shown, still_open = kit.begin_dialog(LEAVE_POPUP, fa.ICON_FA_HOME, LEAVE_WIDTH)
+    if not shown:
         return
-    imgui.text("Anything since your last save or autosave will be lost.")
-    if danger_button("Leave for the main menu"):
+    imgui.text_wrapped("Anything since your last save or autosave will be lost.")
+    imgui.spacing()
+    if kit.danger_button("Leave for the main menu"):
         app.menu_wanted = True
         imgui.close_current_popup()
     imgui.same_line()
-    if imgui.button("Stay") or imgui.is_key_pressed(imgui.Key.escape):
+    if kit.button("Stay") or imgui.is_key_pressed(imgui.Key.escape) or not still_open:
         imgui.close_current_popup()
-    imgui.end_popup()
+    kit.end_dialog()
 
 
 def draw_money(finances: Finances) -> None:

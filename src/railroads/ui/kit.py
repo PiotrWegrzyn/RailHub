@@ -7,7 +7,8 @@ its right with the close cross last, and what it holds on a cream page with a br
 scrolling under the title (begin_window, end_window). On the page, ink on cream: section heads,
 bars with their amounts on them, bronze-rimmed cream buttons, help marks and rows opening more
 with an arrow. Beside a window a drawer slides out level with its top, like the next page of a
-book (begin_drawer, end_drawer)."""
+book (begin_drawer, end_drawer), and a question the game waits on, such as buying land, stands
+in the middle of the screen over the dimmed map (begin_dialog, end_dialog)."""
 
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
@@ -25,6 +26,9 @@ from railroads.ui.palette import (
     BRONZE,
     BRONZE_DARK,
     BRONZE_LIGHT,
+    CHERRY,
+    CHERRY_DARK,
+    CHERRY_HOVER,
     CREAM,
     FACE,
     FACE_HOVER,
@@ -71,6 +75,8 @@ class _Shown:
 
 
 _shown: list[_Shown] = []
+# How dark the map goes under a dialog.
+DIM = (0.08, 0.05, 0.03, 0.45)
 # Where the kit window begun last stands on the screen and how big it is.
 _rect: list[tuple[imgui.ImVec2, imgui.ImVec2]] = []
 
@@ -104,13 +110,66 @@ def begin_window(
 
 def end_window() -> None:
     """Ends the kit window or drawer begin_window or begin_drawer began, and its page."""
+    _end_page()
+    imgui.end()
+
+
+def _end_page() -> None:
     shown = _shown.pop()
     if shown.page:
         imgui.end_child()
         imgui.pop_style_color(shown.colours)
         imgui.pop_style_var(shown.variables)
         leave_page()
-    imgui.end()
+
+
+def begin_dialog(title: str, icon: str, width: float) -> tuple[bool, bool]:
+    """Begins a kit window in the middle of the screen over the dimmed map, which waits for it:
+    imgui's modal popup named `title`, opened with imgui.open_popup(title) and showing the part
+    of it before any "###", `width` wide and as tall as what it holds. Returns whether it is shown
+    and whether it stays open, False once its cross is pressed; end_dialog ends it if shown."""
+    label, _, key = title.partition("###")
+    imgui.set_next_window_size((width, 0.0))
+    imgui.push_style_color(imgui.Col_.popup_bg, imgui.ImVec4(*WALNUT))
+    imgui.push_style_color(imgui.Col_.border, imgui.ImVec4(0, 0, 0, 0))
+    imgui.push_style_color(imgui.Col_.modal_window_dim_bg, imgui.ImVec4(*DIM))
+    imgui.push_style_var(imgui.StyleVar_.window_padding, imgui.ImVec2(10, 10))
+    imgui.push_style_var(imgui.StyleVar_.window_rounding, WINDOW_ROUNDING)
+    flags = (
+        imgui.WindowFlags_.no_title_bar.value
+        | imgui.WindowFlags_.no_move.value
+        | imgui.WindowFlags_.no_resize.value
+        | imgui.WindowFlags_.no_scrollbar.value
+        | imgui.WindowFlags_.no_saved_settings.value
+    )
+    shown = imgui.begin_popup_modal(title, None, flags)[0]
+    imgui.pop_style_var(2)
+    imgui.pop_style_color(3)
+    if not shown:
+        return False, True
+    _draw_wood()
+    still_open = _head(label, icon, None, "", (), key or label)
+    _shown.append(_begin_page(key or label, imgui.WindowFlags_.always_auto_resize.value))
+    return True, still_open
+
+
+def end_dialog() -> None:
+    """Ends the dialog begin_dialog began and showed, and its page."""
+    _end_page()
+    imgui.end_popup()
+
+
+def dialog_buttons(main: str, other: str, can: bool = True) -> tuple[bool, bool]:
+    """A dialog's two buttons on a line at the bottom of its page, the main one first, which
+    Enter presses too, and the other, which Escape presses; the main one greyed out unless `can`.
+    Returns whether each was pressed."""
+    imgui.spacing()
+    imgui.begin_disabled(not can)
+    first = button(main, main=True) or (can and imgui.is_key_pressed(imgui.Key.enter))
+    imgui.end_disabled()
+    imgui.same_line()
+    second = button(other) or imgui.is_key_pressed(imgui.Key.escape)
+    return first, second
 
 
 end_drawer = end_window
@@ -258,7 +317,10 @@ def _head(
         left = low.x + TILE + 12
     second = lamps is not None or bool(subtitle)
     title_top = low.y + 1 if second else low.y + (TILE - imgui.get_font_size() * TITLE_SCALE) / 2
-    spaced_text(draw, (left, title_top), label.upper(), BONE, TITLE_SCALE)
+    right = low.x + width - ROUND
+    room = right - len(buttons) * (ROUND + 8) - 10 - left
+    text, scale = fitted_title(label.upper(), room)
+    spaced_text(draw, (left, title_top), text, BONE, scale)
     line = low.y + imgui.get_font_size() * TITLE_SCALE + 6
     if lamps is not None:
         lit, total = lamps
@@ -271,7 +333,6 @@ def _head(
         left += total * (2 * radius + 3) + 6
     if subtitle:
         draw.add_text((left, line), rgba_u32(BONE_DIM), subtitle)
-    right = low.x + width - ROUND
     imgui.set_cursor_screen_pos((right, low.y + (TILE - ROUND) / 2))
     closed = round_button(fa.ICON_FA_TIMES, f"##close {key}", "Close")
     for number, (glyph_text, what, action) in enumerate(reversed(buttons)):
@@ -282,6 +343,23 @@ def _head(
             action()
     imgui.set_cursor_screen_pos((low.x, low.y + TILE + 10))
     return not closed
+
+
+# The smallest a title shrinks to before it is cut short.
+TITLE_SCALES = (TITLE_SCALE, 1.1, 1.0)
+
+
+def fitted_title(text: str, room: float) -> tuple[str, float]:
+    """A title in spaced capitals and the scale to draw it at so it fits in `room` before the
+    round buttons: as large as fits, and cut short with dots if it doesn't fit at the
+    smallest."""
+    for scale in TITLE_SCALES:
+        if spaced(text, scale) <= room:
+            return text, scale
+    smallest = TITLE_SCALES[-1]
+    while text and spaced(f"{text}...", smallest) > room:
+        text = text[:-1]
+    return f"{text.rstrip()}...", smallest
 
 
 def _page_style() -> tuple[int, int]:
@@ -425,6 +503,20 @@ def button(label: str, size: tuple[float, float] = (0.0, 0.0), main: bool = Fals
     """A cream button with a bronze rim, a thicker one if it is the window's `main` button."""
     with _button_style(main):
         return imgui.button(label, size)
+
+
+def danger_button(label: str, size: tuple[float, float] = (0.0, 0.0)) -> bool:
+    """A button doing what can't be undone, such as leaving a game: cherry with bone letters, as
+    big as a cream one."""
+    with _button_style(main=False):
+        imgui.push_style_color(imgui.Col_.button, imgui.ImVec4(*CHERRY))
+        imgui.push_style_color(imgui.Col_.button_hovered, imgui.ImVec4(*CHERRY_HOVER))
+        imgui.push_style_color(imgui.Col_.button_active, imgui.ImVec4(*CHERRY_HOVER))
+        imgui.push_style_color(imgui.Col_.border, imgui.ImVec4(*CHERRY_DARK))
+        imgui.push_style_color(imgui.Col_.text, imgui.ImVec4(*BONE))
+        clicked = imgui.button(label, size)
+        imgui.pop_style_color(5)
+    return clicked
 
 
 def button_height() -> float:

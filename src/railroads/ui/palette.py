@@ -35,6 +35,9 @@ HAIRLINE = from_hex("#E0D3C0")
 FLUTE_LIGHT = (1.0, 0.886, 0.745, 0.07)
 FLUTE_DARK = (0.0, 0.0, 0.0, 0.2)
 BONE_DIM = from_hex("#DCCAB2")
+# A cherry button's face under the mouse and its rim.
+CHERRY_HOVER = from_hex("#B8493A")
+CHERRY_DARK = from_hex("#74291E")
 # What the bars of a station's stockpile, supply and demand are filled with: gunmetal for what
 # it holds, blue as the ring it gathers from for what is made, bronze for what was taken.
 HELD_FILL = GUNMETAL_LIGHT

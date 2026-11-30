@@ -45,7 +45,7 @@ from railroads.ui.ornate import (
     spaced,
     spaced_text,
 )
-from railroads.ui.palette import CREAM, OLIVE, WALNUT, from_hex
+from railroads.ui.palette import BRONZE_LIGHT, CREAM, GUNMETAL, OLIVE, WALNUT, from_hex
 from railroads.ui.theme import (
     BRASS,
     DOT,
@@ -76,9 +76,6 @@ SUPPLY_EDGE: Rgba = (0.86, 0.36, 0.42, 1.0)
 DEMAND_EDGE: Rgba = (0.46, 0.8, 0.42, 1.0)
 SHADE: Rgba = (0.0, 0.0, 0.0, 0.62)
 EDGES = {Board.SUPPLY: SUPPLY_EDGE, Board.DEMAND: DEMAND_EDGE}
-PAGE_COLOURS.update(
-    {SUPPLY_EDGE: from_hex("#B23F4C"), DEMAND_EDGE: OLIVE, SHADE: (*CREAM[:3], 0.72)}
-)
 TITLES = {Board.SUPPLY: "Production", Board.DEMAND: "Consumption"}
 WORDS = {Board.SUPPLY: "supply", Board.DEMAND: "demand"}
 HINTS = {
@@ -104,6 +101,15 @@ MARK_TALL = 1 / 10
 MARK_REACHED: Rgba = (0.98, 0.84, 0.42, 1.0)
 MARK_AHEAD: Rgba = (0.34, 0.33, 0.32, 1.0)
 MARK_INK: Rgba = (0.16, 0.11, 0.06, 1.0)
+PAGE_COLOURS.update(
+    {
+        SUPPLY_EDGE: from_hex("#B23F4C"),
+        DEMAND_EDGE: OLIVE,
+        SHADE: (*CREAM[:3], 0.72),
+        MARK_REACHED: BRONZE_LIGHT,
+        MARK_AHEAD: GUNMETAL,
+    }
+)
 
 
 @dataclass(frozen=True)
