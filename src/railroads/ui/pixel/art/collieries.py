@@ -10,11 +10,13 @@ the right, `v` along the shaded walls, towards the back on the right, and `z` up
 import itertools
 import math
 from collections.abc import Callable
+from typing import Literal
 
 import numpy as np
-from PIL import ImageChops
+from PIL import ImageChops, ImageDraw
 
 from railroads.ui.pixel.art.commerce import GOLD, _diamond, _glint
+from railroads.ui.pixel.art.grounds import lay
 from railroads.ui.pixel.art.industry import (
     DRESSING,
     MILL_BRICK,
@@ -52,7 +54,6 @@ from railroads.ui.pixel.art.parts import (
 
 RAIL: RGB = (150, 148, 152)
 SLEEPER: RGB = (84, 66, 50)
-BALLAST: RGB = (112, 104, 94)
 TUB: RGB = (96, 84, 76)
 WHEEL: RGB = (34, 32, 34)
 ROPE: RGB = (44, 42, 44)
@@ -61,6 +62,10 @@ PLANKS: RGB = (128, 96, 66)
 
 # Where the light falls on the land from, as (u, v, z): from above, over the lit walls' side.
 SUN = np.array((-0.3, -0.6, 1.0)) / np.linalg.norm((-0.3, -0.6, 1.0))
+# How much light level land gets, against which a slope of the map's own ground is shaded.
+LEVEL_LIGHT = 0.62 + 0.42 * float(SUN[2])
+# What a paint gives for land the map's own grass grows on (_land): it is left bare, only shaded.
+BARE: Literal["bare"] = "bare"
 
 
 def _p(u: float, v: float, z: float = 0.0) -> Point:
@@ -97,22 +102,19 @@ def _block(
     return p.hall(x, y, length * m, depth * m, high * m, wall, roof)
 
 
-def _ground(p: Painter, corners: list[tuple[float, float]], colour: RGB) -> None:
-    """A flat patch of ground through the (u, v) `corners`."""
-    p.polygon([_p(u, v) for u, v in corners], colour)
-
-
-def _yard(
-    p: Painter, patches: list[tuple[float, float, float, float]], colour: RGB, alpha: float = 0.9
+def _laid_yard(
+    p: Painter, patches: list[tuple[float, float, float, float]], surface: str, seed: int = 0
 ) -> None:
-    """Trodden or dusty ground melting into the land round it: an oval for every (u, v, half
-    across, half deep) of `patches`, in metres."""
+    """A mine's yard of `surface` (grounds.SURFACES) frayed into the grass round it: an oval for
+    every (u, v, half across, half deep) of `patches`, in metres."""
     m = METRE
-    blobs = []
     for u, v, half_u, half_v in patches:
         x, y = _p(u, v)
-        blobs.append((x - half_u * m, y - half_v * m / 2, x + half_u * m, y + half_v * m / 2))
-    p.soft(blobs, colour, alpha, 1.2 * m)
+        oval = [
+            (x + half_u * m * math.cos(t), y + half_v * m / 2 * math.sin(t))
+            for t in np.linspace(0, 2 * math.pi, 41)[:-1]
+        ]
+        lay(p, oval, surface, seed=seed)
 
 
 def _rails(
@@ -120,25 +122,27 @@ def _rails(
     a: tuple[float, float],
     b: tuple[float, float],
     gauge: float = 1.435,
-    ballast: RGB | None = BALLAST,
+    ballast: str | None = "cinders",
 ) -> None:
     """A track from (u, v) `a` to `b`: two rails `gauge` metres apart on sleepers, bedded in
-    `ballast` if given."""
+    a `ballast` surface (grounds.SURFACES) if given."""
     (au, av), (bu, bv) = a, b
     long = math.hypot(bu - au, bv - av)
     nu, nv = -(bv - av) / long, (bu - au) / long
     half = gauge / 2
     if ballast is not None:
-        bed = half + 1.1
-        _ground(
+        bed = half + 1.0
+        lay(
             p,
             [
-                (au + nu * bed, av + nv * bed),
-                (bu + nu * bed, bv + nv * bed),
-                (bu - nu * bed, bv - nv * bed),
-                (au - nu * bed, av - nv * bed),
+                _p(au + nu * bed, av + nv * bed),
+                _p(bu + nu * bed, bv + nv * bed),
+                _p(bu - nu * bed, bv - nv * bed),
+                _p(au - nu * bed, av - nv * bed),
             ],
             ballast,
+            fray=0.25,
+            seed=9,
         )
     tie = half + 0.45
     for k in range(int(long / 0.8)):
@@ -487,14 +491,14 @@ def coal_mine() -> Sprite:
     back to a red-brick winding-engine house with tall round-headed windows and the miners' sign
     in its gable, a boiler house and a tall smoking chimney behind, tubs of coal running on a
     gantry to a timber screening shed over the siding where a wagon is loaded with black coal, a
-    black spoil heap behind it all, a lamp room, and a cinder yard dark with coal dust."""
+    black spoil heap behind it all, a lamp room, and a yard of trodden earth dark with cinders."""
     m = METRE
     p = Painter(52, 60, (26, 44))
     coal, glint = (38, 36, 40), (120, 122, 132)
     spoil = (62, 58, 60)
     brick = shade(MILL_BRICK, 0.92)
-    _yard(p, [(-8, 2, 18, 14), (6, -6, 16, 12), (2, 14, 12, 8)], (128, 116, 98), 0.9)
-    _yard(p, [(11, -6, 4, 12), (-1, -4, 4, 6), (-2, 10, 7, 4)], (70, 66, 64), 0.6)
+    _laid_yard(p, [(-8, 2, 18, 14), (6, -6, 16, 12), (2, 14, 12, 8)], "earth")
+    _laid_yard(p, [(11, -6, 4, 12), (-1, -4, 4, 6), (-2, 10, 7, 4)], "cinders", 1)
     _cone(p, -4, 18, 10, 11, spoil, shade(spoil, 1.25))
     _cone(p, 4, 17, 5, 5, shade(spoil, 0.9), shade(spoil, 1.2))
     trestle = (70, 60, 52)
@@ -728,8 +732,13 @@ def iron_mine() -> Sprite:
     stone = (184, 160, 120)
     iron = (98, 102, 110)
     rust = (138, 92, 70)
-    _yard(p, [(-6, 2, 18, 14), (6, -6, 16, 12), (-2, 14, 10, 8)], (150, 126, 102), 0.88)
-    _yard(p, [(4, -10, 7, 5), (13, -2, 4, 10), (-2, 13, 5, 6)], (118, 90, 76), 0.55)
+    _laid_yard(p, [(-6, 2, 18, 14), (6, -6, 16, 12), (-2, 14, 10, 8)], "earth")
+    _laid_yard(p, [(4, -10, 7, 5), (13, -2, 4, 10), (-2, 13, 5, 6)], "cinders", 1)
+    stains = []
+    for u, v, half_u, half_v in ((-4, -6, 6, 5), (3, 3, 7, 6), (-8, 6, 5, 4), (9, -9, 5, 4)):
+        x, y = _p(u, v)
+        stains.append((x - half_u * m, y - half_v * m / 2, x + half_u * m, y + half_v * m / 2))
+    p.soft(stains, (142, 84, 60), 0.32, 1.0 * m)
     deck = (112, 86, 60)
     for dv in (6, 11, 17, 21):
         _beam(p, (-4.6, dv, 0), (-4.6, dv, 8.6), 0.35, shade(deck, 0.8))
@@ -858,13 +867,17 @@ def _land(
     p: Painter,
     area: tuple[float, float, float, float],
     height: Callable[[float, float], float],
-    paint: Callable[[float, float, float, float], RGB | None],
+    paint: Callable[[float, float, float, float], RGB | Literal["bare"] | None],
     step: float = 1.0,
 ) -> None:
     """Land shaped by `height`, the metres up at every (u, v), over `area` (from u, to u, from
     v, to v), in cells `step` metres a side painted from the back forward: each in the colour
     `paint` gives it from its middle's u, v, height and steepness, lit by the sun (SUN), or left
-    out where it gives none."""
+    out where it gives none. Where it gives BARE the map's own grass shows through the cell,
+    darkened or brightened as the slope turns from the sun or to it, and hides what is behind."""
+    k = fineness()
+    ax, ay = p.anchor
+    draw = ImageDraw.Draw(p.image)
     u0, u1, v0, v1 = area
     us = np.arange(u0, u1 + step / 2, step)
     vs = np.arange(v0, v1 + step / 2, step)
@@ -884,14 +897,26 @@ def _land(
             continue
         normal = np.array((-du, -dv, 1.0))
         light = 0.62 + 0.42 * float(normal @ SUN) / float(np.linalg.norm(normal))
-        tone = shade(colour, light)
         corners = [
             _p(us[i], vs[j], z00),
             _p(us[i + 1], vs[j], z10),
             _p(us[i + 1], vs[j + 1], z11),
             _p(us[i], vs[j + 1], z01),
         ]
+        if colour == BARE:
+            veil = _bare_veil(light / LEVEL_LIGHT)
+            draw.polygon([(ax + x * k, ay + y * k) for x, y in corners], veil, veil)
+            continue
+        tone = shade(colour, light)
         p.polygon(corners, tone, tone)
+
+
+def _bare_veil(tone: float) -> tuple[int, int, int, int]:
+    """What a cell of bare land is drawn as over the map's grass: a see-through shadow where its
+    slope gets `tone` of the light level land gets below 1, a faint warm light above it."""
+    if tone < 1:
+        return 18, 22, 14, round(255 * min(0.6, (1 - tone) * 2.6))
+    return 255, 238, 160, round(255 * min(0.18, (tone - 1) * 3))
 
 
 def _sunk(p: Painter, opening: list[Point], dig: Callable[[Painter], None]) -> None:
@@ -1063,7 +1088,6 @@ def copper_mine() -> Sprite:
     verdigris = (96, 160, 136)
     copper = (218, 130, 70)
     rock, ledge = (180, 106, 64), (206, 158, 112)
-    grass, scrub = (112, 136, 70), (82, 106, 54)
     stone = (170, 156, 130)
     wall = (212, 194, 158)
     hill_u, hill_v, pit_u, pit_v = -9.0, 10.0, -9.0, 6.0
@@ -1087,7 +1111,7 @@ def copper_mine() -> Sprite:
                 return level
         return z
 
-    def paint(u: float, v: float, z: float, slope: float) -> RGB | None:
+    def paint(u: float, v: float, z: float, slope: float) -> RGB | Literal["bare"] | None:
         if z < 0.2:
             return None
         for tu, tv, length, depth, _ in terraces:
@@ -1098,11 +1122,11 @@ def copper_mine() -> Sprite:
             if slope < 0.9:
                 return shade(ledge, grain)
             return shade(malachite if _swell(u * 2.3, v * 1.9, 3) > 0.72 else rock, grain)
-        if _swell(u * 1.3, v * 1.1, 3) > 0.6 and z > 2:
-            return shade(scrub, grain)
-        return shade(grass, grain)
+        if cut(u, v) < hill(u, v) + 0.8 + 0.6 * _swell(u * 2, v * 2, 2):
+            return shade(ledge, grain * 0.92)
+        return BARE
 
-    _yard(p, [(-4, -6, 16, 10), (10, -8, 12, 10), (-9, 2, 6, 6)], (184, 146, 104), 0.9)
+    _laid_yard(p, [(-4, -6, 16, 10), (10, -8, 12, 10), (-9, 2, 6, 6), (-9, 6, 5, 5)], "earth")
     _stack(p, -4, 24, 40, shade(MILL_BRICK, 0.95), DRESSING, (214, 208, 170))
     _land(p, (-28, 14, -10, 30), height, paint, 0.25)
     for fu, fv in ((-22, 4), (-19, -1.5), (-14, 20), (-8, 22), (-23, 12)):
@@ -1120,7 +1144,7 @@ def copper_mine() -> Sprite:
     _cone(p, -4, -11, 3.6, 3.2, ore, shade(ore, 1.2))
     _cone(p, -10, -14, 2.8, 2.4, malachite, shade(malachite, 1.2))
     _cone(p, 0, -15, 2.2, 1.8, shade(ore, 0.9))
-    _rails(p, (19, 6), (19, -16))
+    _rails(p, (19, 6), (19, -16), ballast="gravel")
     _shed(p, 3, 13, 9, 7, 5.0, 2.4, wall, verdigris, 7.0, (0.25, 0.5, 0.75))
     _shed(p, 8, 6, 9, 7, 5.0, 2.4, wall, verdigris, 3.6, (0.25, 0.5, 0.75))
     smelter = _block(p, 12, -2, 9, 7, 6.0, shade(MILL_BRICK, 1.02), None)
@@ -1520,7 +1544,6 @@ def gold_mine() -> Sprite:
     shingle = (214, 164, 58)
     tailings = (214, 204, 176)
     water = (104, 156, 196)
-    grass, scrub = (112, 136, 70), (82, 106, 54)
     rock = (150, 136, 116)
     quartz = (222, 218, 206)
     gold = (236, 190, 64)
@@ -1541,7 +1564,7 @@ def gold_mine() -> Sprite:
             return 0.0
         return hill(u, v)
 
-    def paint(u: float, v: float, z: float, slope: float) -> RGB | None:
+    def paint(u: float, v: float, z: float, slope: float) -> RGB | Literal["bare"] | None:
         if z < 0.2:
             return None
         for lu, lv, length, depth, _ in levels:
@@ -1550,17 +1573,10 @@ def gold_mine() -> Sprite:
         grain = 1 + 0.025 * _speckle(u, v) + 0.04 * _swell(u, v, 3)
         if abs(u - adit_u) <= 3.4 and v <= adit_v + 2 and slope > 0.9:
             return shade(rock, grain)
-        if _swell(u * 1.3, v * 1.1, 3) > 0.6 and z > 2:
-            return shade(scrub, grain)
-        return shade(grass, grain)
+        return BARE
 
-    _yard(
-        p,
-        [(-4, 0, 16, 12), (12, 0, 9, 8), (8, -12, 9, 7), (adit_u, -6, 4, 6)],
-        (170, 150, 112),
-        0.85,
-    )
-    _yard(p, [(12, 2, 7, 8), (17, 0, 5, 6), (10, -2, 5, 4)], tailings, 0.95)
+    _laid_yard(p, [(-4, 0, 16, 12), (12, 0, 9, 8), (8, -12, 9, 7), (adit_u, -6, 4, 6)], "earth")
+    _laid_yard(p, [(12, 2, 7, 8), (17, 0, 5, 6), (10, -2, 5, 4)], "sand", 2)
     for a, b in (((13, 4), (15, 6.5)), ((15, 6.5), (19, 3.5))):
         _beam(p, (*a, 0), (*b, 0), 0.5, shade(water, 1.1))
         for t in (0.3, 0.7):
@@ -1735,7 +1751,7 @@ def diamond_mine() -> Sprite:
     p = Painter(50, 56, (25, 36))
     yellow, blue = (196, 172, 116), (108, 128, 150)
     blue_ledge, floor = (140, 158, 176), (80, 94, 112)
-    dust = (190, 184, 164)
+
     pool = (64, 112, 132)
     ice = (206, 236, 250)
     pale_blue = (150, 174, 194)
@@ -1767,16 +1783,15 @@ def diamond_mine() -> Sprite:
             return ice
         return shade(blue, grain)
 
-    _yard(p, [(cu, cv, rim + 7, rim + 7), (3, -14, 10, 7)], dust, 0.85)
+    _laid_yard(p, [(cu, cv, rim + 7, rim + 7), (3, -14, 10, 7)], "earth")
     ring = [
         _p(cu + (rim + 2.6) * math.cos(t), cv + (rim + 2.6) * math.sin(t))
         for t in np.linspace(0, 2 * math.pi, 49)
     ]
-    p.polygon(ring, shade(dust, 0.96))
+    lay(p, ring, "gravel", fray=0.5, seed=3)
     opening = [
         _p(cu + rim * math.cos(t), cv + rim * math.sin(t)) for t in np.linspace(0, 2 * math.pi, 49)
     ]
-    p.polygon(opening, shade(dust, 1.04))
     hu, hv, high = cu - rim * 0.72 - 1.4, cv + rim * 0.72 + 1.4, 15.0
     stagings = (
         (cu - 1, cv + rim + 1.5, 7.0),
@@ -1824,7 +1839,7 @@ def diamond_mine() -> Sprite:
     _sheave(p, hu, hv, high + 2.0, 1.6, (70, 74, 82), spokes=6)
     for top, ground, _ in ropes:
         _beam(p, top, ground, 0.07, (40, 40, 44))
-    _ground(p, [(-3, -19), (6, -19), (6, -12), (-3, -12)], shade(dust, 0.9))
+    lay(p, [_p(-3, -19), _p(6, -19), _p(6, -12), _p(-3, -12)], "gravel", seed=4)
     for row in range(3):
         for k in range(4):
             _cone(

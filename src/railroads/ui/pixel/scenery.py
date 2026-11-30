@@ -13,17 +13,20 @@ from PIL import Image, ImageDraw
 
 from railroads.kept import KeptFor
 from railroads.sim.constructions import (
+    CELL_SPACE,
     GREW_FROM,
     PORT_KINDS,
     Annex,
+    Building,
     BuildingKind,
     Constructions,
     Facility,
     Track,
     TrackWidth,
 )
-from railroads.sim.grids import BoolGrid, Cell, FloatArray, Grid, IntArray
+from railroads.sim.grids import BoolGrid, Cell, FloatArray, Grid, HexGrid, IntArray
 from railroads.sim.ownership import Owners
+from railroads.sim.rarity import RARITY
 from railroads.sim.sheds import lead_end
 from railroads.sim.steps import Steps, finish
 from railroads.sim.tilemap import Relief, Terrain, TileMap
@@ -39,11 +42,26 @@ from railroads.ui.building_spots import (
 )
 from railroads.ui.iso_camera import PIXEL_CELL_WIDTH
 from railroads.ui.pixel.art.facilities import SHED_HEADINGS, shed_sprite
+from railroads.ui.pixel.art.fences import FENCE_INSET, edge_ends, fence_name
+from railroads.ui.pixel.art.fillers import FILLER_ANCHORS, filler_kerbs
 from railroads.ui.pixel.art.ports import PORT_HEADINGS, port_sprite
-from railroads.ui.pixel.ground_palette import FIELD_KINDS
+from railroads.ui.pixel.ground_palette import (
+    CAMP_TREE_GAP,
+    CAMP_TREE_RING,
+    CAMP_TREES,
+    CLEARING_DEPTH,
+    CLEARING_DROP,
+    FIELD_KINDS,
+    GROWN_FROM_LAND,
+    IN_THE_WOODS,
+    MILL_CLEARING,
+    YARD_LEAST,
+    YARD_SHARE,
+)
 from railroads.ui.pixel.projection import PixelProjection, hash01
 from railroads.ui.pixel.relief import Elevation
 from railroads.ui.pixel.sheet import SpriteSheet
+from railroads.ui.pixel.town_fillers import cell_sixths
 from railroads.ui.pixel.track_art import (
     BANK,
     BRIDGE_WIDTH,
@@ -74,9 +92,12 @@ ROCK_CHANCE = 0.4
 TREE_SPREAD = 0.4
 
 
-# How far a building's foot may reach past the edge of its cell, in pixels, and how far along
-# the way from where it stands to the cell's middle it is moved in turn until it fits.
-CELL_SLACK = 1.0
+# How far out from the middle of its cell a building's foot may reach, as a share of the way to
+# each edge: no further than its railing inside the road (railroads.ui.pixel.art.fences), FOOT_ROOM
+# cells short of it; and how far along the way from where it stands to the cell's middle it is
+# moved in turn until it fits.
+FOOT_ROOM = 0.015
+FOOT_REACH = 1 - 2 * (FENCE_INSET + FOOT_ROOM)
 FIT_STEPS = np.linspace(0.0, 1.0, 6)
 # How opaque a sprite's pixel must be to count as part of what it shows.
 FOOT_ALPHA = 0.1
@@ -478,6 +499,15 @@ class Scenery:
         under = yield from _off_track(
             constructions, projection, sheet, (px, py), sprite, before, cells
         )
+        for extra_x, extra_y, extra, extra_depth in (
+            _fences(constructions, projection, sheet),
+            _camp_trees(grid, projection, sheet, biomes, (px, py), sprite),
+            _fillers(constructions, projection, sheet),
+        ):
+            px, py = np.concatenate([px, extra_x]), np.concatenate([py, extra_y])
+            sprite = np.concatenate([sprite, extra])
+            under = np.concatenate([under, np.zeros(len(extra), dtype=bool)])
+            depth = np.concatenate([depth, extra_depth])
         lift = np.zeros(px.shape, dtype=np.int64)
         if elevation is not None and px.size:
             x, y = projection.to_plane(px, py)
@@ -489,6 +519,162 @@ class Scenery:
         return len(self.x)
 
 
+# What stands in no railing (railroads.ui.pixel.art.fences): homes, ports, and what grows from the
+# land, which keeps its own ground.
+UNFENCED = frozenset((*VARIED_SPRITES, *PORT_KINDS)) | GROWN_FROM_LAND
+
+
+def _fences(
+    constructions: Constructions, projection: PixelProjection, sheet: SpriteSheet
+) -> tuple[IntArray, IntArray, IntArray, FloatArray]:
+    """The railings round every building but UNFENCED ones, one along each edge of its cell that
+    the slots it takes face, inside the road there, and none where track leaves the cell or in a
+    station's cell. The edge nearest the viewer has the gate, in the colour of the building's
+    rarity. Where each stands in art pixels, its sprite, and how far down the picture its cell's
+    middle lies, which orders it with the rest of its cell."""
+    grid = constructions.tile_map.grid
+    xs: list[float] = []
+    ys: list[float] = []
+    names: list[str] = []
+    middles: list[tuple[float, float]] = []
+    if isinstance(grid, HexGrid):
+        stations = set(constructions.every_station_cell())
+        steps = grid.track_steps() / 2
+        for cell, built in constructions.cells():
+            if cell in stations:
+                continue
+            row, col = cell
+            cx, cy = (float(v) for v in grid.center(row, col))
+            crossed = [
+                (cx + float(steps[point][0]), cy + float(steps[point][1]))
+                for piece in constructions.track_at(cell)
+                for point in piece.ends
+            ]
+            corners = grid.corners(row, col)
+            first = 0
+            for one in built:
+                start, first = first, first + one.space
+                if not isinstance(one, Building) or one.kind in UNFENCED:
+                    continue
+                sides = []
+                for slot in range(start, start + one.space):
+                    side = (slot + first_edge(row, col)) % CELL_SPACE
+                    a, b = corners[side], corners[(side + 1) % CELL_SPACE]
+                    ends = (a, b, ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2))
+                    if not any(math.dist(q, e) < 0.05 for q in crossed for e in ends):
+                        sides.append(side)
+                if not sides:
+                    continue
+                gate = max(sides, key=lambda side: edge_ends(side)[2][::-1])
+                for side in sides:
+                    mx, my = edge_ends(side)[2]
+                    xs.append(cx + mx)
+                    ys.append(cy + my)
+                    names.append(fence_name(side, RARITY.get(one.kind) if side == gate else None))
+                    middles.append((cx, cy))
+    px, py = projection.to_pixels(np.array(xs), np.array(ys))
+    centre = np.array(middles, dtype=np.float64).reshape(-1, 2)
+    depth = projection.to_pixels(centre[:, 0], centre[:, 1])[1]
+    sprites = np.array([sheet.index(name) for name in names], dtype=np.int64)
+    return np.rint(px).astype(np.int64), np.rint(py).astype(np.int64), sprites, depth
+
+
+# How much earlier than the rest of its cell the ground of its sixths is drawn, in art pixels
+# down the picture, so everything in the cell stands on it; and the sixths that are ground alone.
+GROUND_FIRST = 0.5
+BARE_GROUND = ("lawn", "setts")
+
+
+def _fillers(
+    constructions: Constructions, projection: PixelProjection, sheet: SpriteSheet
+) -> tuple[IntArray, IntArray, IntArray, FloatArray]:
+    """What fills the sixths of town cells and the ground under the sixths buildings stand on
+    (railroads.ui.pixel.town_fillers): each sixth's ground and the kerbs between paved and other
+    ground drawn before the rest of its cell, and what stands on a filler with it. Each module
+    stands on its wedge's anchor (FILLER_ANCHORS) from the pixel nearest its cell's middle, so the
+    modules of a cell join. Where each stands in art pixels, its sprite, and how far down the
+    picture its cell's middle lies, less GROUND_FIRST for what lies on the ground."""
+    grid = constructions.tile_map.grid
+    xs: list[int] = []
+    ys: list[int] = []
+    names: list[int] = []
+    depths: list[float] = []
+    for cell, kinds in cell_sixths(constructions).items():
+        cx, cy = (float(v) for v in projection.to_pixels(*grid.center(*cell)))
+        x, y = round(cx), round(cy)
+        placed: list[tuple[int, int, str, float]] = []
+        for side, kind in enumerate(kinds):
+            if kind is None:
+                continue
+            ax, ay = FILLER_ANCHORS[side]
+            if kind in BARE_GROUND:
+                placed.append((x + ax, y + ay, f"filler_{kind}_{side}", cy - GROUND_FIRST))
+                continue
+            placed.append((x + ax, y + ay, f"filler_{kind}_{side}_ground", cy - GROUND_FIRST))
+            placed.append((x + ax, y + ay, f"filler_{kind}_{side}", cy))
+        placed += [(x, y, name, cy - GROUND_FIRST / 2) for name in filler_kerbs(kinds)]
+        for px, py, name, depth in placed:
+            xs.append(px)
+            ys.append(py)
+            names.append(sheet.index(name))
+            depths.append(depth)
+    return (
+        np.array(xs, dtype=np.int64),
+        np.array(ys, dtype=np.int64),
+        np.array(names, dtype=np.int64),
+        np.array(depths, dtype=np.float64),
+    )
+
+
+# Which trees stand round a camp in the woods, by the biome it stands in.
+CAMP_TREE_KINDS = {Biome.TAIGA: "pine", Biome.TUNDRA: "pine", Biome.SAVANNA: "acacia"}
+
+
+def _camp_trees(
+    grid: Grid,
+    projection: PixelProjection,
+    sheet: SpriteSheet,
+    biomes: IntArray,
+    at: tuple[IntArray, IntArray],
+    sprites: IntArray,
+) -> tuple[IntArray, IntArray, IntArray, FloatArray]:
+    """The trees standing round each camp in the woods (IN_THE_WOODS) inside its clearing
+    (railroads.ui.pixel.ground.Ground.clearings), CAMP_TREES of them on a ring between the shares
+    CAMP_TREE_RING of its reach, leaving the front of the camp open (CAMP_TREE_GAP). Where each
+    stands in art pixels, its sprite, and how far down the picture its cell's middle lies."""
+    camps = np.isin(sprites, [sheet.index(BUILDING_SPRITES[kind]) for kind in IN_THE_WOODS])
+    xs: list[float] = []
+    ys: list[float] = []
+    names: list[int] = []
+    camp_x, camp_y, camp_looks = at[0][camps].tolist(), at[1][camps].tolist(), sprites[camps]
+    for x, y, look in zip(camp_x, camp_y, camp_looks.tolist(), strict=True):
+        reach = max(YARD_LEAST, float(sheet.sizes[look, 0]) * YARD_SHARE) * MILL_CLEARING
+        row, col = (int(v) for v in grid.cell_at(*projection.to_plane(x, y)))
+        row, col = min(max(row, 0), grid.rows - 1), min(max(col, 0), grid.cols - 1)
+        kind = CAMP_TREE_KINDS.get(Biome(int(biomes[row, col])), "leafy")
+        looks = np.array(sheet.variants(kind), dtype=np.int64)
+        k = np.arange(CAMP_TREES)
+        here = (np.full(CAMP_TREES, x), np.full(CAMP_TREES, y))
+        turn = 2 * math.pi * (k + hash01(*here, k, 11)) / CAMP_TREES
+        low, high = CAMP_TREE_RING
+        out = reach * (low + (high - low) * hash01(*here, k, 12))
+        keep = np.abs(np.remainder(turn - math.pi / 2 + math.pi, 2 * math.pi) - math.pi)
+        keep = keep >= CAMP_TREE_GAP
+        xs += (x + out * np.cos(turn))[keep].tolist()
+        ys += (y + CLEARING_DROP + out * np.sin(turn) * CLEARING_DEPTH)[keep].tolist()
+        picks = (hash01(*here, k, 13) * len(looks)).astype(np.int64) % len(looks)
+        names += looks[picks][keep].tolist()
+    tx, ty = np.array(xs, dtype=np.float64), np.array(ys, dtype=np.float64)
+    rows, cols = grid.cell_at(*projection.to_plane(tx, ty))
+    depth = projection.to_pixels(*grid.center(np.asarray(rows), np.asarray(cols)))[1]
+    return (
+        np.rint(tx).astype(np.int64),
+        np.rint(ty).astype(np.int64),
+        np.array(names, dtype=np.int64),
+        np.asarray(depth, dtype=np.float64),
+    )
+
+
 def _inside_cells(
     grid: Grid,
     projection: PixelProjection,
@@ -498,13 +684,13 @@ def _inside_cells(
     sprite: IntArray,
 ) -> tuple[FloatArray, FloatArray]:
     """Where in the picture buildings standing at (x, y) on the map are drawn so the foot of each
-    stays inside its cell (_feet): moved no further than it must towards the middle of its cell,
-    and all the way if even there it does not fit."""
+    stays inside its cell's railing (_feet, FOOT_REACH): moved no further than it must towards the
+    middle of its cell, and all the way if even there it does not fit."""
     rows, cols = grid.cell_at(x, y)
     px, py = projection.to_pixels(x, y)
     cx, cy = projection.to_pixels(*grid.center(rows, cols))
     outward, reach = _cell_edges(grid, projection)
-    reach = reach + CELL_SLACK
+    reach = reach * FOOT_REACH
     unique, which = np.unique(sprite, return_inverse=True)
     feet = _feet(sheet, unique)[which]
     away = np.stack([px - cx, py - cy], axis=1)
@@ -668,7 +854,7 @@ def _placed_off_track(
         mask, anchor = masks[index], sheet.anchors[index]
         hidden = _covering(track, mask, anchor, half, (sx, sy))
         crowding = _covering(crowded, mask, anchor, half, (sx, sy))
-        reached = (offsets[:, :, None, :] - middle + foot) @ outward.T - reach - CELL_SLACK
+        reached = (offsets[:, :, None, :] - middle + foot) @ outward.T - reach * FOOT_REACH
         out = np.clip(reached, 0, None).sum(axis=(2, 3))
         moved = np.hypot(offsets[..., 0] - dx, offsets[..., 1] - dy)
         cost = HIDE_COST * hidden + OUT_COST * out + CROWD_COST * crowding + MOVE_COST * moved

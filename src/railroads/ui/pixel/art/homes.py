@@ -37,7 +37,6 @@ from railroads.ui.pixel.art.parts import (
     SILL,
     _bar,
     _on_wall,
-    _ridge,
     _turned,
 )
 
@@ -82,15 +81,6 @@ CURTAINS: tuple[RGB | None, ...] = (None, None, (222, 220, 210), (218, 206, 184)
 type Spot = tuple[float, float, float]
 
 
-def _chimney_on(p: Painter, top: Top, rise: float, along: float, tall: float = 2) -> None:
-    """A brick chimney with a dark cap standing on the ridge, `along` of the way to its front."""
-    ridge_back, ridge_front = _ridge(top, rise)
-    x = ridge_back[0] + (ridge_front[0] - ridge_back[0]) * along
-    y = ridge_back[1] + (ridge_front[1] - ridge_back[1]) * along
-    p.rect(x - 1, y - tall, x, y + 1, BRICK)
-    p.line([(x - 1, y - tall - 1), (x, y - tall - 1)], shade(BRICK, 0.55))
-
-
 def _foot(p: Painter, top: Top, height: float) -> None:
     """A dark line of shaded earth where a box's two front walls meet the ground."""
     left, front, right, _ = top
@@ -116,27 +106,6 @@ def _doorstep(
     out = [(far[0] + dx, far[1] + dy), (near[0] + dx, near[1] + dy)]
     p.polygon([near, far, *out], fill, shade(fill, 0.6))
     p.line([(x, y + 0.6) for x, y in out], shade(fill, 0.62))
-
-
-def _worn(
-    p: Painter,
-    a: Point,
-    b: Point,
-    span: tuple[float, float],
-    height: float,
-    reach: float = 3,
-    fill: RGB = TRODDEN,
-) -> None:
-    """A patch of trodden earth or paving spreading `reach` out over the ground before the wall
-    under the edge from `a` to `b`, from `span[0]` to `span[1]` of the way along it."""
-    near, far = _on_wall(a, b, span[0], height), _on_wall(a, b, span[1], height)
-    spread = (far[0] - near[0]) * 0.25, (far[1] - near[1]) * 0.25
-    dx, dy = _outward(a, b, reach)
-    out = [
-        (far[0] + spread[0] + dx, far[1] + spread[1] + dy),
-        (near[0] - spread[0] + dx, near[1] - spread[1] + dy),
-    ]
-    p.polygon([near, far, *out], fill)
 
 
 @dataclass(frozen=True)

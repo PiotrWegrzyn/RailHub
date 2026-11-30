@@ -42,6 +42,13 @@ FINE_SHADES = 24
 FINE_DARK, FINE_LIGHT = 0.62, 1.1
 SHINE, SHINE_POWER = 0.4, 24
 LOW_DARK, LOW_HEIGHT = 0.25, 0.08
+# Polished metal close up mirrors what is round it, tinted by its own colour: where the view
+# bounces up off it the sky, brightest at the horizon, and where it bounces down the layout's
+# grass; its highlight from the light shines GLINT times as bright again for each part polish.
+HORIZON: RGB = (252, 250, 244)
+SKY: RGB = (204, 216, 230)
+GROUND: RGB = (104, 116, 84)
+GLINT = 1.5
 # Whether models built now keep their fine details: those built for the far zooms leave them out.
 _KEEP_FINE = [True]
 
@@ -65,7 +72,8 @@ def without_fine() -> Iterator[None]:
 class Face:
     """A flat face of a model; a `fine` one is a small detail drawn only when the model is drawn
     big enough to show it, a `finest` one only when it is drawn bigger still, at the closest
-    zooms, and a `coarse` one stands in for fine ones when it is not."""
+    zooms, and a `coarse` one stands in for fine ones when it is not. A `polish`ed one is
+    metal that close up mirrors that share of what is round it, from 0 for paint to 1."""
 
     corners: list[Vec3]
     color: RGB
@@ -73,6 +81,7 @@ class Face:
     fine: bool = False
     coarse: bool = False
     finest: bool = False
+    polish: float = 0.0
 
     def drawn(self, fine: bool, finest: bool = False) -> bool:
         """Whether the face is drawn when the model is drawn with its fine details or not, and
@@ -123,18 +132,25 @@ class Model:
         self.faces[start:] = [replace(face, finest=True) for face in self.faces[start:]]
 
     @contextmanager
+    def polished(self, polish: float) -> Iterator[None]:
+        """Marks every face added within as metal mirroring `polish` of what is round it."""
+        start = len(self.faces)
+        yield
+        self.faces[start:] = [replace(face, polish=polish) for face in self.faces[start:]]
+
+    @contextmanager
     def coarse(self) -> Iterator[None]:
         """Marks every face added within as standing in for fine details far out."""
         start = len(self.faces)
         yield
         self.faces[start:] = [replace(face, coarse=True) for face in self.faces[start:]]
 
-    def rounded(self, build: Callable[[int], None]) -> None:
+    def rounded(self, build: Callable[[int], None], sides: int = FINE_CYLINDER_SIDES) -> None:
         """Builds a round part with `build` given how many sides to give it: CYLINDER_SIDES for
-        far out, and when the model keeps fine details, once more at FINE_CYLINDER_SIDES drawn
-        only close up."""
+        far out, and when the model keeps fine details, once more at `sides` drawn only close
+        up."""
         if self.within_fine:
-            build(FINE_CYLINDER_SIDES)
+            build(sides)
             return
         if not _KEEP_FINE[-1]:
             with self.coarse():
@@ -143,7 +159,7 @@ class Model:
         with self.coarse():
             build(CYLINDER_SIDES)
         with self.fine():
-            build(FINE_CYLINDER_SIDES)
+            build(sides)
 
     def move(self, start: int, u: float, v: float) -> None:
         """Moves the faces added since there were `start` of them `u` along and `v` across."""
@@ -216,11 +232,18 @@ class Model:
         )
 
     def cylinder_along(
-        self, u: tuple[float, float], radius: float, z: float, color: RGB, cap: RGB | None = None
+        self,
+        u: tuple[float, float],
+        radius: float,
+        z: float,
+        color: RGB,
+        cap: RGB | None = None,
+        sides: int = FINE_CYLINDER_SIDES,
     ) -> None:
-        """A cylinder lying along the track, its middle `z` above the rails."""
+        """A cylinder lying along the track, its middle `z` above the rails, `sides` sided up
+        close."""
         if not self.skipping:
-            self.rounded(lambda sides: self._cylinder_along(u, radius, z, color, cap, sides))
+            self.rounded(lambda n: self._cylinder_along(u, radius, z, color, cap, n), sides)
 
     def _cylinder_along(
         self,
@@ -254,12 +277,19 @@ class Model:
         self.faces.append(Face([(u0, a, z + b) for a, b in reversed(ring)], end, (-1, 0, 0)))
 
     def cylinder_across(
-        self, u: float, radius: float, z: float, v: tuple[float, float], color: RGB, cap: RGB
+        self,
+        u: float,
+        radius: float,
+        z: float,
+        v: tuple[float, float],
+        color: RGB,
+        cap: RGB,
+        sides: int = FINE_CYLINDER_SIDES,
     ) -> None:
         """A cylinder lying across the track, like a wheel, its middle `z` above the rails at
-        `u`, from `v[0]` to `v[1]`."""
+        `u`, from `v[0]` to `v[1]`, `sides` sided up close."""
         if not self.skipping:
-            self.rounded(lambda sides: self._cylinder_across(u, radius, z, v, color, cap, sides))
+            self.rounded(lambda n: self._cylinder_across(u, radius, z, v, color, cap, n), sides)
 
     def _cylinder_across(
         self,
@@ -292,10 +322,17 @@ class Model:
         self.faces.append(Face([(a, v1, b) for a, b in ring], cap, (0, 1, 0)))
         self.faces.append(Face([(a, v0, b) for a, b in reversed(ring)], cap, (0, -1, 0)))
 
-    def cylinder_up(self, u: float, radius: float, z: tuple[float, float], color: RGB) -> None:
-        """A cylinder standing up, like a chimney."""
+    def cylinder_up(
+        self,
+        u: float,
+        radius: float,
+        z: tuple[float, float],
+        color: RGB,
+        sides: int = FINE_CYLINDER_SIDES,
+    ) -> None:
+        """A cylinder standing up, like a chimney, `sides` sided up close."""
         if not self.skipping:
-            self.rounded(lambda sides: self._cylinder_up(u, radius, z, color, sides))
+            self.rounded(lambda n: self._cylinder_up(u, radius, z, color, n), sides)
 
     def _cylinder_up(
         self, u: float, radius: float, z: tuple[float, float], color: RGB, sides: int
@@ -659,15 +696,36 @@ def fine_shades(
     lit: npt.NDArray[np.float64],
     shine: npt.NDArray[np.float64],
     low: npt.NDArray[np.float64],
+    polish: npt.NDArray[np.float64] | None = None,
+    mirror: npt.NDArray[np.float64] | None = None,
 ) -> list[list[int]]:
     """Faces' colours shaded close up: by how much each faces the light (`lit`, 0 to 1) and the
-    way halfway between the light and the viewer (`shine`), and how high its middle is (`low`)."""
+    way halfway between the light and the viewer (`shine`), and how high its middle is (`low`);
+    polished ones mixed with what they mirror, by how high up the view bounces off them
+    (`mirror`, -1 to 1)."""
     level = np.floor(lit * (FINE_SHADES - 1) + 0.5) / (FINE_SHADES - 1)
-    factor = FINE_DARK + (FINE_LIGHT - FINE_DARK) * level
-    factor = factor * (1 - LOW_DARK * np.clip(1 - low / LOW_HEIGHT, 0, 1))
+    shadow = 1 - LOW_DARK * np.clip(1 - low / LOW_HEIGHT, 0, 1)
+    factor = (FINE_DARK + (FINE_LIGHT - FINE_DARK) * level) * shadow
     glint = SHINE * np.clip(shine, 0, 1) ** SHINE_POWER
-    rgb = np.clip(np.rint(colors * factor[:, None] + 255 * glint[:, None]), 0, 255)
+    rgb = colors * factor[:, None]
+    if polish is not None and mirror is not None and polish.any():
+        mirrored = _mirrored(colors, mirror) * shadow[:, None]
+        rgb = rgb + polish[:, None] * (mirrored - rgb)
+        glint = glint * (1 + GLINT * polish)
+    rgb = np.clip(np.rint(rgb + 255 * glint[:, None]), 0, 255)
     return rgb.astype(np.int64).tolist()
+
+
+def _mirrored(
+    colors: npt.NDArray[np.float64], mirror: npt.NDArray[np.float64]
+) -> npt.NDArray[np.float64]:
+    """What polished faces of `colors` mirror where the view bounces `mirror` up off them: the
+    sky from the horizon up, or the grass below it, tinted by the metal's colour."""
+    horizon, sky, ground = (np.array(c, dtype=np.float64) for c in (HORIZON, SKY, GROUND))
+    up = np.sqrt(np.clip(mirror, 0, 1))[:, None]
+    seen = np.where(mirror[:, None] >= 0, horizon + (sky - horizon) * up, ground)
+    tint = colors / np.maximum(colors.max(axis=1, keepdims=True), 1)
+    return seen * tint
 
 
 def halfway(light: npt.NDArray[np.float64], view: npt.NDArray[np.float64]):
@@ -728,7 +786,8 @@ def draw_model(
     drawn = []
     for face, depth in zip(faces, depths, strict=True):
         normal = np.array(world(face.normal))
-        if along(normal, view) <= 1e-6:
+        facing = along(normal, view)
+        if facing <= 1e-6:
             continue
         points = [world(c) for c in face.corners]
         lit = float(np.clip(along(normal, light), 0, 1))
@@ -739,6 +798,8 @@ def draw_model(
                 np.array([lit]),
                 np.array([along(normal, shine_way)]),
                 np.array([low]),
+                np.array([face.polish]),
+                np.array([2 * facing * normal[2] - view[2]]),
             )
             color = (rgb[0], rgb[1], rgb[2])
         else:

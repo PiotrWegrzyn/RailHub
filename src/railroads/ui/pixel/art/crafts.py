@@ -11,15 +11,14 @@ from itertools import (
 
 import numpy as np
 
+from railroads.ui.pixel.art import grounds
 from railroads.ui.pixel.art.churches import (
     _ribs,
 )
 from railroads.ui.pixel.art.commerce import (
-    PAVING,
     _lamp_post,
 )
 from railroads.ui.pixel.art.homes import (
-    _chimney_on,
     _foot,
     _outward,
 )
@@ -29,6 +28,8 @@ from railroads.ui.pixel.art.industry import (
     _bed,
     _footing,
     _mill_window,
+    _oil_hull,
+    _oval_ground,
     _round_head,
     _spoked_wheel,
     _stains,
@@ -36,9 +37,7 @@ from railroads.ui.pixel.art.industry import (
 )
 from railroads.ui.pixel.art.painter import (
     BRICK,
-    GLASS,
     LEAVES,
-    METAL,
     RGB,
     TIMBER,
     TRUNK,
@@ -68,26 +67,12 @@ from railroads.ui.pixel.art.parts import (
     _tiles,
     _turned,
     _vault,
-    _window,
     _windows,
 )
 
 MOLTEN: RGB = (240, 128, 36)
 
 SLATE: RGB = (88, 84, 92)
-
-
-def _shop(p: Painter, x: float, y: float, wall: RGB, roof: RGB, sign: RGB) -> None:
-    """A small workshop: a door, a window, a sign over the door, a tiled roof and a chimney."""
-    top = p.box(x, y, 5, 4, wall, None)
-    left, front, right, _ = top
-    _patch(p, left, front, (0.45, 0.65), (1.3, 4), DOOR)
-    _window(p, front, right, (0.3, 0.6), 1.0, shade(WINDOW, 0.8))
-    p.line([_on_wall(left, front, 0.35, 0.8), _on_wall(left, front, 0.75, 0.8)], sign)
-    _foot(p, top, 4)
-    p.gable(top, 3, roof, wall)
-    _tiles(p, top, 3, roof)
-    _chimney_on(p, top, 3, 0.3, 1.4)
 
 
 WOOD_SMOKE: RGB = (220, 220, 226)
@@ -221,8 +206,6 @@ CREAM_GLAZE: RGB = (242, 232, 204)
 GREENWARE: RGB = (224, 212, 188)
 
 CLAY: RGB = (156, 150, 140)
-
-BEATEN_EARTH: RGB = (180, 160, 122)
 
 PLANK: RGB = (150, 112, 74)
 
@@ -361,8 +344,8 @@ def potter() -> Sprite:
     def at(u: float, v: float) -> Point:
         return _iso(0, 0, (u - 9) * m, (v - 5.5) * m)
 
-    p.polygon(
-        [at(-1, 0), at(19.5, 0), at(19.5, 12), at(10, 12), at(10, 4.5), at(-1, 4.5)], BEATEN_EARTH
+    grounds.lay(
+        p, [at(-1, 0), at(19.5, 0), at(19.5, 12), at(10, 12), at(10, 4.5), at(-1, 4.5)], "earth"
     )
     _craft_bottle_kiln(p, *at(13.5, 9.5))
     _craft_log_pile(p, *at(17.6, 8), 2.4 * m, 1.4 * m)
@@ -430,8 +413,6 @@ CREAM_CLAY: RGB = (232, 212, 162)
 OFFICE_WALL: RGB = (236, 226, 204)
 
 WORKS_BRICK: RGB = (164, 84, 58)
-
-WORKS_YARD: RGB = (148, 132, 104)
 
 
 def _craft_open_shed(
@@ -584,8 +565,7 @@ def _craft_pug_mill(p: Painter, x: float, y: float) -> None:
     across and 1.7 m tall full of clay, an iron shaft standing out of it with a long sweep for the
     horse, a ring of trodden clay round it and a wad of kneaded clay pushed out at its foot."""
     m = METRE
-    p.blob(x - 4.4 * m, y - 2.2 * m, x + 4.4 * m, y + 2.2 * m, (136, 118, 90))
-    p.blob(x - 3.4 * m, y - 1.7 * m, x + 3.4 * m, y + 1.7 * m, WORKS_YARD)
+    grounds.lay(p, _oval_ground(x, y, 4.4 * m), "mud", fray=0.4)
     tub = (140, 102, 68)
     _turned(p, x, y, [(0, 0.8 * m), (1.7 * m, 0.75 * m)], tub, CREAM_CLAY)
     for h in (0.35 * m, 1.3 * m):
@@ -646,11 +626,7 @@ def tile_works() -> Sprite:
     def at(u: float, v: float) -> Point:
         return _iso(0, 0, (u - 14.5) * m, (v - 7.5) * m)
 
-    p.polygon(
-        [at(-0.5, -1), at(29.5, -1), at(29.5, 15.5), at(-0.5, 15.5)],
-        WORKS_YARD,
-        shade(WORKS_YARD, 0.85),
-    )
+    grounds.lay(p, [at(-0.5, -1), at(29.5, -1), at(29.5, 15.5), at(-0.5, 15.5)], "earth")
     _tall_chimney(p, *at(23.5, 16.5), 26 * m)
     _craft_open_shed(p, *at(9, 12), 18 * m, 6 * m, 3.2 * m, 2.2 * m)
     _craft_kiln_block(p, *at(25, 12))
@@ -692,8 +668,6 @@ WHITE_HOT: RGB = (255, 238, 176)
 MOULDING_SAND: RGB = (206, 174, 122)
 
 BLACK_SAND: RGB = (76, 70, 64)
-
-FOUNDRY_YARD: RGB = (124, 114, 100)
 
 FURNACE_GLOW: RGB = (150, 88, 56)
 
@@ -1020,10 +994,10 @@ def foundry() -> Sprite:
     def at(u: float, v: float) -> Point:
         return _iso(0, 0, (u - 14.5) * m, (v - 7.5) * m)
 
-    p.polygon(
+    grounds.lay(
+        p,
         [at(-0.5, -1), at(29, -1), at(29, 8), at(25, 8), at(25, 15.5), at(-0.5, 15.5)],
-        FOUNDRY_YARD,
-        shade(FOUNDRY_YARD, 0.85),
+        "cinders",
     )
     length, depth, high = 18 * m, 9 * m, 7 * m
     top = p.hall(*at(9, 10.5), length, depth, high, SOOTED_BRICK, None)
@@ -1303,8 +1277,8 @@ def sausage_maker() -> Sprite:
     def at(u: float, v: float) -> Point:
         return _iso(0, 0, (u - 8) * m, (v - 5.5) * m)
 
-    p.polygon([at(9, 4), at(17.5, 4), at(17.5, 12), at(9, 12)], YARD, shade(YARD, 0.85))
-    p.polygon([at(-1.5, 1), at(10.5, 1), at(10.5, 4), at(-1.5, 4)], COBBLES, shade(COBBLES, 0.85))
+    grounds.lay(p, [at(9, 4), at(17.5, 4), at(17.5, 12), at(9, 12)], "earth")
+    grounds.lay(p, [at(-1.5, 1), at(10.5, 1), at(10.5, 4), at(-1.5, 4)], "setts", kerb=True)
     high = 5.6 * m
     top = p.hall(*at(4.5, 7.5), 9 * m, 7 * m, high, BUTCHER_PLASTER, None)
     left, front, right, _ = top
@@ -1349,7 +1323,7 @@ def sausage_maker() -> Sprite:
     _craft_log_pile(p, *at(14, 6.8), 3.4 * m, 1.6 * m)
     pen = (at(10.5, -0.5), at(18.5, -0.5), at(18.5, 5), at(10.5, 5))
     near_left, near_right, far_right, far_left = pen
-    p.polygon(list(pen), MUD, shade(MUD, 0.8))
+    grounds.lay(p, list(pen), "mud", fray=0.3)
     wx, wy = at(13.5, 1.8)
     p.soft([(wx - 2.2 * m, wy - 0.9 * m, wx + 2.2 * m, wy + 0.9 * m)], shade(MUD, 0.8), 0.7, 0.6)
     _fence(p, near_left, far_left, METRE)
@@ -1362,21 +1336,6 @@ def sausage_maker() -> Sprite:
     _fence(p, near_left, near_right, METRE)
     _fence(p, near_right, far_right, METRE)
     return p.sprite()
-
-
-def _luxury_shop(sign: RGB, goods: RGB) -> Painter:
-    p = Painter(26, 26, (14, 20))
-    p.shadow(8, 2.5)
-    top = p.box(0, 0, 5, 6, (214, 200, 176), None)
-    left, front, right, _ = top
-    _patch(p, left, front, (0.15, 0.85), (2, 4.6), shade(WINDOW, 0.9))
-    for f in (0.3, 0.55):
-        p.point(*_on_wall(left, front, f, 3.4), goods)
-    _patch(p, left, front, (0.15, 0.85), (5, 5.8), sign)
-    _window(p, front, right, (0.3, 0.6), 1.2, shade(WINDOW, 0.8))
-    _foot(p, top, 6)
-    p.gable(top, 3, SLATE, (214, 200, 176))
-    return p
 
 
 WEAVE_PLASTER: RGB = (236, 218, 182)
@@ -1392,8 +1351,6 @@ WEAVE_SAFFRON: RGB = (236, 174, 50)
 WEAVE_CREAM: RGB = (244, 232, 206)
 
 WEAVE_TIMBER: RGB = (112, 78, 52)
-
-WEAVE_YARD: RGB = (170, 150, 116)
 
 WEAVE_RUGS: tuple[tuple[RGB, RGB, RGB], ...] = (
     (WEAVE_MADDER, WEAVE_INDIGO, WEAVE_SAFFRON),
@@ -1678,7 +1635,7 @@ def carpet_weaver() -> Sprite:
     long = 16.5
     length, depth, high, rise = long * m, 8.5 * m, 8.2 * m, 3.6 * m
     wall, roof, pole = WEAVE_PLASTER, WEAVE_ROOF, (108, 80, 54)
-    p.polygon([at(16.8, -3.2), at(25.6, -3.2), at(25.6, 9.8), at(16.8, 9.8)], WEAVE_YARD)
+    grounds.lay(p, [at(16.8, -3.2), at(25.6, -3.2), at(25.6, 9.8), at(16.8, 9.8)], "earth")
     for (u, v, r), colour in zip(
         ((18.8, 2.3, 1.3), (21.3, 2.5, 1.5), (23.6, 2.1, 1.1), (20.6, 0.1, 0.9)),
         (WEAVE_MADDER, WEAVE_INDIGO, WEAVE_SAFFRON, WEAVE_INDIGO),
@@ -1829,37 +1786,9 @@ def carpet_weaver() -> Sprite:
     return p.sprite()
 
 
-def clock_maker() -> Sprite:
-    """A townhouse shop with a brass sign and a clock face showing in its window, under a little
-    brass clock turret with a big white face and a gilt spire, the colours of its clocks."""
-    brass = (190, 150, 68)
-    p = _luxury_shop(brass, (232, 190, 70))
-    p.rect(-2.5, -15, 2.5, -9, brass)
-    p.polygon([(-3.2, -15), (0, -19), (3.2, -15)], (214, 176, 80), shade(brass, 0.6))
-    p.ellipse(-2, -14.4, 2, -10.4, (246, 244, 236))
-    p.line([(0, -12.4), (0, -14)], (30, 30, 34))
-    p.line([(0, -12.4), (1.2, -12.4)], (30, 30, 34))
-    return p.sprite()
-
-
-def mirror_maker() -> Sprite:
-    """A townhouse shop with a gilded sign and mirrors glinting in its window, and tall mirrors
-    in gilt frames leant against its wall glinting in the sun."""
-    p = _luxury_shop((200, 160, 60), GLASS)
-    gilt = (214, 170, 60)
-    for x, y in ((-9, 1), (-6, 2.5)):
-        p.rect(x - 1.6, y - 6, x + 1.6, y, gilt)
-        p.rect(x - 0.8, y - 5.2, x + 0.8, y - 0.8, (176, 214, 236))
-        p.line([(x - 0.6, y - 2), (x + 0.6, y - 4.4)], (250, 252, 255))
-    p.point(-10.5, -6.5, (255, 255, 255))
-    return p.sprite()
-
-
 MANOR_ROOF: RGB = (158, 72, 54)
 
 SHUTTER: RGB = (58, 96, 70)
-
-LAWN: RGB = (104, 156, 74)
 
 GRAVEL: RGB = (214, 204, 178)
 
@@ -1914,7 +1843,7 @@ def _lime(p: Painter, x: float, y: float, k: int = 0) -> None:
     leaves heaped in lumps, lit on its top left."""
     m = METRE
     dark, mid, light = LEAVES[k % len(LEAVES)]
-    p.blob(x - 2.6 * m, y - 0.8 * m, x + 3 * m, y + 1 * m, (62, 90, 44), 150)
+    p.soft([(x - 2.6 * m, y - 0.8 * m, x + 3 * m, y + 1 * m)], (0, 0, 0), 0.3, 0.3)
     _bar(p, (x, y), (x, y - 3.6 * m), 0.5 * m, TRUNK)
     p.blob(x - 3 * m, y - 9.2 * m, x + 3 * m, y - 3 * m, dark)
     for dx, dy, r, colour in (
@@ -1946,11 +1875,12 @@ def manor() -> Sprite:
 
     _lime(p, *at(-2.5, 8), 1)
     _lime(p, *at(21, 9), 0)
-    p.blob(*at(1.5, -8.8), *at(16.5, -8.8), GRAVEL)
     gx, gy = at(9, -7)
-    p.blob(gx - 7.4 * m, gy - 3.7 * m, gx + 7.4 * m, gy + 3.7 * m, GRAVEL)
-    p.blob(gx - 4.6 * m, gy - 2.3 * m, gx + 4.6 * m, gy + 2.3 * m, LAWN)
-    p.blob(gx - 2 * m, gy - 1 * m, gx + 2 * m, gy + 1 * m, (94, 74, 54))
+    drive = _oil_hull(_oval_ground(gx, gy, 7.4 * m, 32) + _oval_ground(*at(9, -8.8), 7.5 * m, 32))
+    lawn = _oval_ground(gx, gy, 4.6 * m, 32)
+    around = [lawn[(16 - k) % 32] for k in range(33)]
+    grounds.lay(p, [*drive, drive[0], *around, drive[0]], "gravel", kerb=True)
+    grounds.lay(p, _oval_ground(gx, gy, 2 * m), "earth", fray=0.3)
     for k, (dx, dy) in enumerate(
         ((-1.2, -0.2), (0, -0.6), (1.2, -0.2), (-0.6, 0.4), (0.6, 0.4), (0, 0))
     ):
@@ -1961,7 +1891,7 @@ def manor() -> Sprite:
             gy + (dy + 0.3) * m,
             BLOOMS[k % 3],
         )
-    p.polygon([at(8, 0), at(10, 0), at(10, -3), at(8, -3)], GRAVEL)
+    grounds.lay(p, [at(8, 0.5), at(10, 0.5), at(10, -3.2), at(8, -3.2)], "gravel", fray=0.4)
     p.shadow(12, 3.5, 3)
     high = 5.5 * m
     top = p.hall(*at(9, 5), 18 * m, 10 * m, high, WHITEWASH, None)
@@ -2114,7 +2044,12 @@ def theatre() -> Sprite:
         return _iso(0, 0, (u - 7) * m, (v - 9) * m)
 
     wall, high = THEATRE_WALL, 13 * m
-    p.polygon([at(-5, -8), at(20, -8), at(20, 18), at(18, 18), at(18, 0), at(-5, 0)], PAVING)
+    grounds.lay(
+        p,
+        [at(-5, -8), at(20, -8), at(20, 18), at(18, 18), at(18, 0), at(-5, 0)],
+        "flagstones",
+        kerb=True,
+    )
     p.shadow(15, 5, 4)
     fly = p.hall(*at(9, 21.5), 14 * m, 7 * m, 18 * m, wall, None)
     _plinth(p, fly, 18 * m, wall, 0.8 * m)
@@ -2223,101 +2158,10 @@ def theatre() -> Sprite:
     return p.sprite()
 
 
-def hospital() -> Sprite:
-    """A long whitewashed hospital of two storeys with rows of windows, a red cross over its
-    door and a flag on its roof."""
-    p = Painter(32, 28, (15, 20))
-    p.shadow(13, 3.5)
-    top = p.hall(0, 0, 20, 8, 8, WHITEWASH, None)
-    left, front, _, _ = top
-    for f in (0.1, 0.22, 0.34, 0.66, 0.78, 0.9):
-        for height in ((2, 3.4), (5, 6.4)):
-            _patch(p, left, front, (f - 0.03, f + 0.03), height, GLASS)
-    _patch(p, left, front, (0.45, 0.55), (1.5, 4.5), DOOR)
-    x, y = _on_wall(left, front, 0.5, 6.4)
-    p.rect(x - 1.5, y - 0.5, x + 1.5, y + 0.5, (200, 40, 40))
-    p.rect(x - 0.5, y - 1.5, x + 0.5, y + 1.5, (200, 40, 40))
-    _foot(p, top, 8)
-    p.gable(top, 3, SLATE, WHITEWASH)
-    p.line([(8, -14), (8, -8)], METAL)
-    p.rect(8, -14, 11, -12, (200, 40, 40))
-    return p.sprite()
-
-
 # The dark timber, pale plaster and black tiles of the workshops of East Asia.
 DARK_TIMBER: RGB = (112, 82, 58)
 
 PLASTER: RGB = (236, 230, 214)
-
-BLACK_TILE: RGB = (58, 60, 68)
-
-
-def _vat(p: Painter, x: float, y: float, half: float = 2.5, tall: float = 4) -> None:
-    """A big wooden vat standing on (x, y), bound with two hoops of split bamboo."""
-    wood: RGB = (150, 104, 62)
-    p.rect(x - half, y - tall, x + half, y, wood)
-    p.ellipse(x - half, y - tall - 1, x + half, y - tall + 1, shade(wood, 0.62))
-    for drop in (1, tall - 1):
-        p.line([(x - half, y - drop), (x + half, y - drop)], (176, 160, 96))
-
-
-def soy_sauce_brewery() -> Sprite:
-    """A dark-timbered brewhouse under black tiles, with big hooped vats of soy mash at its side
-    and a cedar ball for a sign over its door."""
-    p = Painter(28, 26, (13, 19))
-    p.shadow(11, 3)
-    _shop(p, -2, 0, DARK_TIMBER, BLACK_TILE, (236, 226, 200))
-    _vat(p, 7, 4)
-    _vat(p, 10.5, 2, 2, 3.5)
-    p.blob(-6.5, -2.5, -4.5, -0.5, (96, 112, 52))
-    return p.sprite()
-
-
-def tofu_maker() -> Sprite:
-    """A small plastered tofu shop with a dark sign, steam rising from its chimney, and white
-    blocks of tofu soaking in a tub of water by its door."""
-    p = Painter(24, 24, (11, 18))
-    p.shadow(9, 2.5)
-    _shop(p, -1, 0, PLASTER, BLACK_TILE, (60, 50, 44))
-    p.blob(3, -13, 6, -10, (232, 234, 238))
-    p.blob(4, -16, 7, -13, (220, 222, 228))
-    tub: RGB = (150, 104, 62)
-    p.ellipse(-10, 1, -4, 4, tub)
-    p.ellipse(-9, 1.4, -5, 3.2, (150, 196, 220))
-    for x in (-8.2, -6.6):
-        p.rect(x, 1.8, x + 1, 2.6, (250, 248, 238))
-    return p.sprite()
-
-
-def miso_maker() -> Sprite:
-    """A storehouse washed the warm brown of miso, on a dark skirt, where it ripens, its tubs of it
-    weighted down with stones outside and a sack of rice by the door."""
-    p = Painter(26, 24, (12, 18))
-    p.shadow(10, 2.5)
-    _shop(p, -1, 0, (196, 146, 92), BLACK_TILE, (150, 104, 62))
-    for x, y in ((-9, 3), (-5.5, 4.5)):
-        _vat(p, x, y, 2, 2.5)
-        p.blob(x - 1.2, y - 4, x + 1.2, y - 2.4, (150, 150, 146))
-    p.ellipse(7, 2, 10, 5, (226, 216, 190))
-    return p.sprite()
-
-
-def fish_dryer() -> Sprite:
-    """A boarded shed by the shore with racks of split fish hung out to dry on poles before it."""
-    p = Painter(28, 22, (13, 16))
-    p.shadow(11, 2.5)
-    _shop(p, 3, -1, (140, 110, 80), SLATE, (110, 140, 170))
-    pole: RGB = (120, 84, 50)
-    fish: RGB = (190, 196, 200)
-    for x0, y0 in ((-12, 0), (-6, 3)):
-        p.line([(x0, y0), (x0, y0 - 6)], pole)
-        p.line([(x0 + 5, y0 + 2.5), (x0 + 5, y0 - 3.5)], pole)
-        p.line([(x0, y0 - 6), (x0 + 5, y0 - 3.5)], shade(pole, 1.2))
-        for k in range(4):
-            fx, fy = x0 + 0.8 + 1.2 * k, y0 - 5.4 + 0.6 * k
-            p.line([(fx, fy), (fx, fy + 2.4)], fish if k % 2 else shade(fish, 0.8))
-    return p.sprite()
-
 
 ROOF: RGB = (150, 70, 52)
 
@@ -2338,10 +2182,6 @@ SADDLER_TILE: RGB = (96, 64, 52)
 SADDLER_BOARDS: RGB = (96, 68, 50)
 
 SADDLER_LAMPLIT: RGB = (232, 196, 128)
-
-SADDLER_COBBLES: RGB = (150, 142, 128)
-
-SADDLER_PAVING: RGB = (186, 180, 166)
 
 SADDLER_IRON: RGB = (44, 42, 44)
 
@@ -3097,13 +2937,8 @@ def saddler() -> Sprite:
         return x, y - z * m
 
     wall = SADDLER_RENDER
-    p.polygon([at(-0.6, -2.4), at(10, -2.4), at(10, 0), at(-0.6, 0)], SADDLER_PAVING)
-    p.polygon([at(10, -3.4), at(21.4, -3.4), at(21.4, 3.5), at(10, 3.5)], SADDLER_COBBLES)
-    for k in range(1, 6):
-        v = -3.4 + 6.9 * k / 6
-        _bar(p, at(10, v), at(21.4, v), 0.05 * m, shade(SADDLER_COBBLES, 0.85))
-    for u in (2.5, 5, 7.5):
-        _bar(p, at(u, -2.4), at(u, 0), 0.05 * m, shade(SADDLER_PAVING, 0.85))
+    grounds.lay(p, [at(10, -3.4), at(21.4, -3.4), at(21.4, 3.5), at(10, 3.5)], "setts")
+    grounds.lay(p, [at(-0.6, -2.4), at(10, -2.4), at(10, 0), at(-0.6, 0)], "flagstones", kerb=True)
     p.shadow(11, 4, 2)
     length, depth, high, rise = 10 * m, 9 * m, 7.2 * m, 4.6 * m
     foot = _footing(*at(5, 4.5), length, depth)

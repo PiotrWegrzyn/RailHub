@@ -27,6 +27,7 @@ from railroads.ui.pixel.art.arms_and_rails import (
     _straight,
     _turned3,
 )
+from railroads.ui.pixel.art.grounds import lay_ground
 from railroads.ui.pixel.art.homes import (
     SHADED,
     Face,
@@ -62,7 +63,6 @@ PIANO_IRON: RGB = (34, 34, 38)
 PIANO_PANE: RGB = (196, 222, 232)
 PIANO_MARBLE: RGB = (242, 238, 226)
 PIANO_CARPET: RGB = (150, 34, 42)
-PIANO_PAVING: RGB = (176, 168, 152)
 PIANO_SAWDUST: RGB = (196, 170, 124)
 PIANO_SPRUCE: RGB = (224, 196, 140)
 PIANO_MAPLE: RGB = (232, 214, 172)
@@ -862,7 +862,19 @@ def _piano_timber_yard(p: Painter, f: Frame, rng: random.Random) -> None:
     """The timber yard beside the works: planks of spruce for soundboards, maple and mahogany
     stacked to season for years in rows on a ground of trodden sawdust, with alleys between."""
     u0, u1, v0, v1 = 26.6, 36.4, -0.8, 12.4
-    _flat(p, f, [(u0, v0, 0), (u1, v0, 0), (u1, v1, 0), (u0, v1, 0)], PIANO_SAWDUST)
+    lay_ground(p, f, [(u0 - 0.4, v0), (u1, v0), (u1, v1), (u0 - 0.4, v1)], "earth", seed=5)
+    spots = [
+        (28.5, 2.0, 2.6),
+        (33.5, 1.8, 2.4),
+        (29.8, 6.4, 2.8),
+        (34.2, 6.8, 2.2),
+        (31.0, 10.6, 2.4),
+    ]
+    blobs = []
+    for u, v, r in spots:
+        x, y = f.at(u, v)
+        blobs.append((x - r * METRE, y - r * METRE / 2, x + r * METRE, y + r * METRE / 2))
+    p.soft(blobs, PIANO_SAWDUST, 0.5, 0.8 * METRE)
     for _ in range(14):
         u, v = 27 + rng.uniform(0, 9), rng.uniform(-0.5, 12)
         _rod3(p, f, (u, v, 0), (u + rng.uniform(0.8, 1.6), v, 0), 0.08, shade(PIANO_SAWDUST, 0.88))
@@ -874,16 +886,8 @@ def _piano_timber_yard(p: Painter, f: Frame, rng: random.Random) -> None:
 
 
 def _piano_ground(p: Painter, f: Frame) -> None:
-    """The forecourt of the works paved in grey setts, worn paler where the drays turn in."""
-    edge = shade(PIANO_PAVING, 0.7)
-    _flat(p, f, [(-0.6, -7.0, 0), (26.6, -7.0, 0), (26.6, 12.4, 0), (-0.6, 12.4, 0)], edge)
-    _flat(p, f, [(-0.4, -6.8, 0), (26.6, -6.8, 0), (26.6, 12.4, 0), (-0.4, 12.4, 0)], PIANO_PAVING)
-    for k in range(1, 12):
-        v = -6.8 + k * 0.56
-        _rod3(p, f, (-0.4, v, 0), (26.6, v, 0), 0.03, shade(PIANO_PAVING, 0.88))
-    for k in range(1, 48):
-        u = -0.4 + k * 0.56
-        _rod3(p, f, (u, -6.8, 0), (u, -0.2, 0), 0.02, shade(PIANO_PAVING, 0.93))
+    """The forecourt of the works paved in grey setts before its front, where the drays turn in."""
+    lay_ground(p, f, [(-0.4, -6.8), (26.6, -6.8), (26.6, 1.0), (-0.4, 1.0)], "setts")
 
 
 def _lux_lamp(p: Painter, f: Frame, u: float, v: float, glass: RGB = PIANO_GLOW) -> None:
@@ -1046,8 +1050,6 @@ FASHION_BLUSH: RGB = (226, 150, 164)
 FASHION_GLOW: RGB = (252, 238, 212)
 FASHION_GLASS: RGB = (52, 62, 80)
 FASHION_SKYLIGHT: RGB = (178, 204, 220)
-FASHION_PAVEMENT: RGB = (204, 196, 180)
-FASHION_SETTS: RGB = (132, 128, 124)
 FASHION_VELVET: RGB = (176, 60, 86)
 FASHION_SKIN: RGB = (240, 218, 200)
 # The silks of the gowns in the windows: blush, ivory, champagne, lilac, powder blue and rose.
@@ -1770,7 +1772,7 @@ def fashion_house() -> Sprite:
         (FASHION_U + 3.6, FASHION_V + 0.5),
         (-0.5, FASHION_V + 0.5),
     ]
-    _flat(p, f, [(u, v, 0) for u, v in edge], FASHION_SETTS)
+    lay_ground(p, f, edge, "setts", seed=3)
     walk = [
         (-0.3, -2.6),
         (FASHION_U - FASHION_CUT + 1.1, -2.6),
@@ -1778,28 +1780,7 @@ def fashion_house() -> Sprite:
         (FASHION_U + 2.6, FASHION_V + 0.3),
         (-0.3, FASHION_V + 0.3),
     ]
-    _flat(p, f, [(u, v, 0.15) for u, v in walk], FASHION_PAVEMENT)
-    for (a0, b0), (a1, b1) in pairwise(walk[:4]):
-        _face(
-            p,
-            f,
-            [(a0, b0, 0.0), (a1, b1, 0.0), (a1, b1, 0.15), (a0, b0, 0.15)],
-            shade(FASHION_PAVEMENT, 0.9),
-            0.7,
-        )
-    for k in range(1, 20):
-        u = -0.3 + k * 1.0
-        if u < FASHION_U - FASHION_CUT:
-            _rod3(p, f, (u, -2.6, 0.16), (u, 0.0, 0.16), 0.03, shade(FASHION_PAVEMENT, 0.9))
-    for k in range(-5, 0):
-        _rod3(
-            p,
-            f,
-            (-0.5, k + 0.3, 0.01),
-            (FASHION_U, k + 0.3, 0.01),
-            0.03,
-            shade(FASHION_SETTS, 0.85),
-        )
+    lay_ground(p, f, walk, "flagstones", kerb=True, seed=4)
     _flat(
         p,
         f,
@@ -1843,7 +1824,6 @@ CHOC_GLASS: RGB = (50, 56, 66)
 CHOC_GLOW: RGB = (246, 196, 120)
 CHOC_HAZE: RGB = (168, 122, 86)
 CHOC_JUTE: RGB = (190, 160, 112)
-CHOC_YARD: RGB = (172, 160, 140)
 CHOC_COPPER: RGB = (196, 112, 62)
 # The boxes of chocolates in the shop window: gold foil, red, cream, brown and rose.
 CHOC_BOXES: tuple[RGB, ...] = (
@@ -2425,18 +2405,17 @@ def chocolate_factory() -> Sprite:
     p = Painter(40, 40, (19, 28))
     cu, cv = 14.0, 3.0
     f = Frame(-(cu + cv) * METRE, -(cu - cv) * METRE / 2)
-    yard = [(-0.6, -4.0, 0), (31.0, -4.0, 0), (31.0, 10.4, 0), (-0.6, 10.4, 0)]
-    _flat(p, f, yard, shade(CHOC_YARD, 0.8))
-    _flat(p, f, [(-0.4, -3.8, 0), (30.8, -3.8, 0), (30.8, 10.4, 0), (-0.4, 10.4, 0)], CHOC_YARD)
-    for k in range(1, 7):
-        _rod3(
-            p,
-            f,
-            (-0.4, -3.8 + k * 0.56, 0),
-            (30.8, -3.8 + k * 0.56, 0),
-            0.03,
-            shade(CHOC_YARD, 0.9),
-        )
+    yard = [
+        (-0.4, -3.6),
+        (24.0, -3.8),
+        (30.6, -3.4),
+        (30.8, 6.0),
+        (27.4, 9.0),
+        (24.6, 7.4),
+        (24.6, 1.0),
+        (-0.4, 1.0),
+    ]
+    lay_ground(p, f, yard, "setts", seed=6)
     u0, u1, v0, v1 = CHOC_BLOCK
     high = CHOC_EAVES
     _choc_roof(p, f, CHOC_BLOCK, high, CHOC_RISE, "back", rng)

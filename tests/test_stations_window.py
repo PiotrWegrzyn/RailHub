@@ -16,6 +16,7 @@ from railroads.ui.stations_window import (
     WINDOW_SIZE,
     StationsWindow,
     counted,
+    fitting_on_a_line,
     places,
     window_place,
 )
@@ -121,3 +122,11 @@ def test_a_station_draws_an_icon_for_each_good_it_holds_and_each_traveller_waiti
     draw_frames(window, railway, 1)
 
     assert drawn == [Good.POTATOES, Good.COAL, Good.PASSENGERS]
+
+
+def test_goods_that_dont_fit_on_a_line_leave_room_for_how_many_more_there_are() -> None:
+    widths = [30.0] * 5
+
+    every, some = fitting_on_a_line(widths, 200.0), fitting_on_a_line(widths, 120.0)
+
+    assert (every, some) == (5, 2)

@@ -381,8 +381,8 @@ MINK_FARMS = Ladder(
     crowded_at=FARMS_CROWDED_OUT,
 )
 
-# Mulberries for the silkworms grow only where it is warm: never in the cold, the forest or
-# the desert.
+# Mulberries for the silkworms grow only where it is warm, never in the cold, the forest or
+# the desert, and seldom: epic, two to five to a map.
 SILK_FARMS = Ladder(
     kinds=(BuildingKind.SILK_FARM,),
     crowded_at=FARMS_CROWDED_OUT,
@@ -392,7 +392,7 @@ SILK_FARMS = Ladder(
         temperature={Temperature.COLD: 0.0, Temperature.NORMAL: 0.6, Temperature.HOT: 1.0},
         open_field=OPEN_FIELD,
     ),
-    base=1.5,
+    base=0.03,
 )
 
 # Oranges want hot, green land: not the desert, not the jungle, as much on the flat as on hills.
@@ -412,7 +412,7 @@ ORANGE_FARMS = Ladder(
 )
 
 # Vines grow on warm, sunny hillsides, less on the flat, never in the cold, the forest or the
-# desert: a little rarer than orange farms on their land.
+# desert: rare, a handful to a map.
 VINEYARDS = Ladder(
     kinds=(BuildingKind.VINEYARD,),
     crowded_at=FARMS_CROWDED_OUT,
@@ -423,7 +423,7 @@ VINEYARDS = Ladder(
         water={Terrain.RIVER: 1.5, Terrain.LAKE: 1.5},
         open_field=OPEN_FIELD,
     ),
-    base=1.2,
+    base=0.1,
 )
 
 # Sugar grows on open, flat land wherever it is not cold: beet in mild lands, cane in hot ones.

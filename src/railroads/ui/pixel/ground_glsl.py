@@ -317,7 +317,6 @@ uniform highp sampler2D relief;
 const vec3 RAMPS[@RAMP_COUNT@] = vec3[@RAMP_COUNT@](@RAMPS@);
 const float BAYER[16] = float[16](@BAYER@);
 const int TUFT_ROWS[6] = int[6](@TUFT_ROWS@);
-const vec3 FLOWERS[4] = vec3[4](@FLOWERS@);
 const vec3 SPECKS[@SPECK_COUNT@] = vec3[@SPECK_COUNT@](@SPECKS@);
 
 int fdiv(int a, int b) {
@@ -409,7 +408,6 @@ vec3 ramp(float t, vec3 c0, vec3 c1, vec3 c2) {
 
 vec3 grass(vec2 p, int ix, int iy, float lit, int kind_of_grass) {
     vec3 s0, s1, s2, t0, t1, t2, b0, b1, b2;
-    float rarity;
     if (kind_of_grass == 0) {
         @MEADOW_RAMPS@
     } else if (kind_of_grass == 1) {
@@ -435,9 +433,6 @@ vec3 grass(vec2 p, int ix, int iy, float lit, int kind_of_grass) {
     float tip = (!even && hash(ix, fdiv(iy + 1, 2), 83) > 0.72) ? 1.0 : 0.0;
     rgb *= 1.0 - 0.14 * rough * blade + 0.1 * rough * tip;
     rgb += (hash(ix, iy, 84) - 0.5) * 8.0 + (@N_03_86@ - 0.5) * 10.0;
-    if (@N_5_91@ > 0.6 && hash(ix, iy, 92) > rarity) {
-        rgb = FLOWERS[int(hash(ix, iy, 93) * 4.0)];
-    }
     return rgb;
 }
 
@@ -665,16 +660,29 @@ const vec3 FLOWER_COLOURS[@FLOWER_COUNT@] = vec3[@FLOWER_COUNT@](@FLOWER_COLOURS
 vec4 flower(vec2 p, float pixels) {
     vec2 size = vec2(@FLOWER_GAP@);
     ivec2 g = ivec2(floor(p / size));
-    if (square_hash(g, size, 61) >= @FLOWER_SHARE@) return vec4(0.0);
     vec2 c = (vec2(g) + 0.25 + 0.5 * vec2(square_hash(g, size, 62), square_hash(g, size, 63)))
         * size;
-    float radius = @FLOWER_SIZE@ / 2.0 * (0.7 + 0.3 * square_hash(g, size, 64));
-    int pick = min(int(square_hash(g, size, 65) * float(@FLOWER_COUNT@)), @FLOWER_COUNT@ - 1);
-    float d = length(vec2(p.x - c.x, (p.y - c.y) * 1.4)) / radius;
-    float edge = 1.0 / (radius * max(pixels, 1e-6));
-    float cover = clamp((1.0 - d) / edge, 0.0, 1.0) * visible(@FLOWER_SIZE@, pixels);
-    float lit = 1.08 - 0.25 * clamp((p.x - c.x + p.y - c.y) / radius, -1.0, 1.0);
-    return vec4(d < 0.38 ? @FLOWER_EYE@ : FLOWER_COLOURS[pick] * lit, cover);
+    float clovered = smoothstep(@CLOVER_FROM@, @CLOVER_FROM@ + 0.1, layer(c, @CLOVER@));
+    float drift = smoothstep(0.45, 0.8, layer(c, @FLOWER_DRIFTS@));
+    if (square_hash(g, size, 61) >= @FLOWER_SHARE@ * drift + @CLOVER_BLOOM@ * clovered) {
+        return vec4(0.0);
+    }
+    float radius = @FLOWER_SIZE@ / 2.0 * (0.7 + 0.3 * square_hash(g, size, 64)) * pixels;
+    float reach = max(radius, @FLOWER_SPECK@ / 2.0);
+    float d = length(vec2(p.x - c.x, (p.y - c.y) * 1.4)) * pixels;
+    float faint = (radius / reach) * (radius / reach)
+        * smoothstep(@FLOWER_SPECK@ / 6.0, @FLOWER_SPECK@ / 3.0, radius);
+    float cover = clamp(reach + 0.5 - d, 0.0, 1.0) * faint;
+    vec2 beds = vec2(@FLOWER_BEDS@);
+    float kind = square_hash(g, size, 66) < 0.75
+        ? square_hash(ivec2(floor(c / beds)), beds, 67) : square_hash(g, size, 65);
+    int pick = min(int(kind * float(@FLOWER_COUNT@)), @FLOWER_COUNT@ - 1);
+    if (clovered > 0.5) pick = square_hash(g, size, 65) < 0.6 ? 0 : 2;
+    return vec4(FLOWER_COLOURS[pick] * (0.9 + 0.2 * square_hash(g, size, 68)), cover);
+}
+float clover(vec2 p, float pixels) {
+    float cover = smoothstep(@CLOVER_FROM@, @CLOVER_FROM@ + 0.1, layer(p, @CLOVER@));
+    return @CLOVER_MEAN@ + visible(1.0 / @CLOVER@.x, pixels) * (cover - @CLOVER_MEAN@);
 }
 float pebbles(vec2 p) {
     vec2 size = vec2(@PEBBLE_GAP@);
@@ -713,25 +721,37 @@ vec3 laid(vec3 rgb, vec2 p, float pixels, bool bare, bool crops) {
     float wet = rgb.b - max(rgb.r, rgb.g);
     vec3 tufts = vec3(1.5, 1.5, 0.0);
     float grain = layer(p, vec3(4.0, 4.0, 0.0));
-    float bump = layer(p + vec2(0.3, 0.0), tufts) - layer(p - vec2(0.3, 0.0), tufts);
-    float light = clamp(1.0 - bump * 0.5, 0.78, 1.22);
     float shade_by = (0.76 + 0.1 * grain + 0.14 * layer(p, tufts) + 0.1 * layer(p, vec3(0.625, 0.625, 0.0)))
         * (1.0 + 0.12 * smoothstep(0.75, 0.9, layer(p, vec3(3.5, 3.5, 41.0))));
     shade_by *= 1.0 + 0.12 * visible(1.0 / @CRUMBS@.x, pixels) * (layer(p, @CRUMBS@) - 0.5);
-    float factor = shade_by * light;
+    float bump = layer(p + vec2(0.3, 0.0), tufts) - layer(p - vec2(0.3, 0.0), tufts);
+    float factor;
     if (green > 0.0) {
-        factor *= 1.0 - 0.2 * smoothstep(0.62, 0.8, layer(p, vec3(5.0, 1.125, 17.0)));
+        vec2 lean = vec2(@TUSSOCK_LEAN@);
+        float hump = layer(p + lean, @TUSSOCKS@) - layer(p - lean, @TUSSOCKS@);
+        hump *= visible(1.0 / @TUSSOCKS@.x, pixels);
+        float lit = clamp(1.0 - (bump * @GRASS_RELIEF@ + hump) * 0.5, 0.78, 1.22);
+        float streaks = @STROKE_MEAN@ + visible(1.0 / @STROKES@.x, pixels)
+            * (smoothstep(0.62, 0.8, layer(p, @STROKES@)) - @STROKE_MEAN@);
+        factor = shade_by * (1.0 - 0.2 * streaks) * lit;
     } else {
+        factor = shade_by * clamp(1.0 - bump * 0.5, 0.78, 1.22);
         if (bare) {
             factor *= 1.0 + 0.22 * visible(0.2, pixels) * (pebbles(p) - (@PEBBLE_MEAN@));
         }
         factor = 1.0 + (factor - 1.0) * 0.7;
     }
+    bool lush = bare && green > @FLOWER_GREEN@;
+    float clovered = lush ? clover(p, pixels) : 0.0;
     bool grows = green > 0.0 || (crops && min(rgb.r, rgb.g) - rgb.b > @RIPE@);
     if ((bare || crops) && grows) {
         float more = 1.0;
-@BLADE_LAYERS@
-        factor *= more;
+        if (crops) {
+@CROP_BLADE_LAYERS@
+        } else {
+@GRASS_BLADE_LAYERS@
+        }
+        factor *= 1.0 + (more - 1.0) * (1.0 - @CLOVER_HUSH@ * clovered);
     }
     if (wet > 0.02) {
         factor = 1.0 + (factor - 1.0) * 0.25;
@@ -743,7 +763,8 @@ vec3 laid(vec3 rgb, vec2 p, float pixels, bool bare, bool crops) {
         }
     }
     rgb *= factor;
-    if (bare && green > @FLOWER_GREEN@) {
+    if (lush) {
+        rgb *= mix(vec3(1.0), @CLOVER_TINT@, clovered - @CLOVER_MEAN@);
         vec4 bloom = flower(p, pixels);
         rgb = mix(rgb, bloom.rgb, bloom.a);
     }
@@ -850,7 +871,7 @@ void main() {
     }
     for (int i = 0; i < mill_count && wooded; i++) {
         vec4 mill = texelFetch(mills, ivec2(i, 0), 0);
-        vec2 off = (vec2(art) + 0.5 - mill.xy) / vec2(mill.z, mill.z * 0.5);
+        vec2 off = (vec2(art) + 0.5 - mill.xy) / vec2(mill.z, mill.z * @CLEARING_DEPTH@);
         float bays = (@N_BAYS@ - 0.5) * @CLEARING_WOBBLE@;
         float fray = table_hash(art.x, art.y, int(mill.w)) * @CLEARING_FRAY@;
         if (length(off) + bays + fray < 1.0) wooded = false;
@@ -913,8 +934,8 @@ void main() {
 """
 
 
-# Groves and herds (Ground._plant), which the woods' pass leaves out and the chunk's texture lays
-# finely (DRESS): their tables, and the grove or herd at plane point `p`, art point `q`.
+# Groves (Ground._plant), which the woods' pass leaves out and the chunk's texture lays
+# finely (DRESS): their tables, and the grove at plane point `p`, art point `q`.
 GROVES = """const vec3 GROVE_GROUND[@GROVE_COUNT@] = vec3[@GROVE_COUNT@](@GROVE_GROUND@);
 const vec3 GROVE_TREE[@GROVE_COUNT@] = vec3[@GROVE_COUNT@](@GROVE_TREE@);
 const vec3 GROVE_FRUIT[@FRUIT_COUNT@] = vec3[@FRUIT_COUNT@](@GROVE_FRUIT@);
@@ -922,78 +943,9 @@ const int GROVE_FRUIT_FROM[@GROVE_COUNT@] = int[@GROVE_COUNT@](@GROVE_FRUIT_FROM
 const int GROVE_FRUITS[@GROVE_COUNT@] = int[@GROVE_COUNT@](@GROVE_FRUITS@);
 const float GROVE_ROWS[@GROVE_COUNT@] = float[@GROVE_COUNT@](@GROVE_ROWS@);
 const float GROVE_CROWN[@GROVE_COUNT@] = float[@GROVE_COUNT@](@GROVE_CROWN@);
-const float GROVE_HERD[@GROVE_COUNT@] = float[@GROVE_COUNT@](@GROVE_HERD@);
-const float GROVE_GAP[@GROVE_COUNT@] = float[@GROVE_COUNT@](@GROVE_GAP@);
-const float GROVE_FLOCK[@GROVE_COUNT@] = float[@GROVE_COUNT@](@GROVE_FLOCK@);
-const vec3 GROVE_TRODDEN[@GROVE_COUNT@] = vec3[@GROVE_COUNT@](@GROVE_TRODDEN@);
-const float GROVE_SHELTER[@GROVE_COUNT@] = float[@GROVE_COUNT@](@GROVE_SHELTER@);
-const vec3 GROVE_ROOF[@GROVE_COUNT@] = vec3[@GROVE_COUNT@](@GROVE_ROOF@);
-
-// Where in its square `flock` art pixels a side the group of a herd gathers (_flock_centre).
-vec2 flock_centre(ivec2 f, float flock) {
-    return (vec2(f) + 0.5 + (vec2(table_hash(f.x, f.y, 95), table_hash(f.x, f.y, 97)) - 0.5) * 0.3)
-        * flock;
-}
-
-// A herd (herd_parts) at art point `q`: its ground, the trodden patch its group stands on, a
-// shadow, an animal's body or head, or the group's shelter.
-vec4 herd(vec2 q, ivec2 pixel, int grove, float fade) {
-    float grain = 1.0 + 0.12 * (table_hash(pixel.x, pixel.y, 23) - 0.5);
-    vec3 colour = GROVE_GROUND[grove] * grain;
-    float cover = fade * @GROVE_FLOOR@;
-    float flock = GROVE_FLOCK[grove] * @ART_METRE@;
-    float reach = @HERD_PATCH@ * flock / 2.0;
-    ivec2 f = ivec2(floor(q / flock));
-    vec2 centre = flock_centre(f, flock);
-    vec2 e = (q - centre) / vec2(reach, reach * 0.7);
-    float wobble = 1.0 + 0.15 * sin(3.0 * atan(e.y, e.x) + 6.283 * table_hash(f.x, f.y, 96));
-    if (dot(e, e) < wobble * wobble) {
-        colour = GROVE_TRODDEN[grove] * grain;
-        cover = min(fade * 2.0, 1.0);
-    }
-    float long_half = GROVE_SHELTER[grove] * @ART_METRE@ / 2.0;
-    vec2 s = (q - centre + vec2(0.0, 0.45 * reach * 0.7)) / long_half;
-    if (abs(s.x - 0.25) < 1.0 && abs(s.y - 0.3) < 0.55) {
-        colour = @SHADOW_COLOUR@;
-        cover = fade * @GROVE_SHADOW@;
-    }
-    float gap = GROVE_GAP[grove] * @ART_METRE@;
-    float half_length = GROVE_HERD[grove] * @ART_METRE@ / 2.0;
-    ivec2 g = ivec2(floor(q / gap));
-    vec2 middle = (vec2(g) + 0.5) * gap;
-    vec2 home = (middle - flock_centre(ivec2(floor(middle / flock)), flock))
-        / vec2(reach, reach * 0.7);
-    if (dot(home, home) < 0.7 && table_hash(g.x, g.y, 91) < @HERD_SHARE@) {
-        vec2 jitter = vec2(table_hash(g.x, g.y, 92), table_hash(g.x, g.y, 93)) - 0.5;
-        vec2 d = (q - middle - jitter * 0.5 * gap) / half_length;
-        float facing = table_hash(g.x, g.y, 94) > 0.5 ? 1.0 : -1.0;
-        vec2 shade = vec2(d.x - 0.2, (d.y - 0.45) / 0.35);
-        if (dot(shade, shade) < 1.0) {
-            colour = @SHADOW_COLOUR@;
-            cover = fade * @GROVE_SHADOW@;
-        }
-        vec2 body = vec2(d.x, d.y / 0.5);
-        if (dot(body, body) < 1.0) {
-            colour = GROVE_TREE[grove] * clamp(0.85 - 0.4 * d.y, 0.6, 1.1);
-            cover = min(fade * 3.0, 1.0);
-        }
-        vec2 head = vec2(d.x - facing * 0.95, d.y + 0.3);
-        if (dot(head, head) < 0.38 * 0.38) {
-            colour = GROVE_FRUIT[GROVE_FRUIT_FROM[grove]] * 0.95;
-            cover = min(fade * 3.0, 1.0);
-        }
-    }
-    if (abs(s.x) < 1.0 && abs(s.y) < 0.5) {
-        float arch = (s.y + 0.1) / 0.6;
-        colour = GROVE_ROOF[grove] * (0.7 + 0.5 * sqrt(clamp(1.0 - arch * arch, 0.0, 1.0)));
-        cover = min(fade * 3.0, 1.0);
-    }
-    return vec4(colour, cover);
-}
 
 // A grove of trees in rows (Ground._plant), with how fully it covers the ground.
 vec4 plant(vec2 p, vec2 q, ivec2 pixel, vec4 at, int grove, float fade) {
-    if (GROVE_HERD[grove] > 0.0) return herd(q, pixel, grove, fade);
     vec2 uv = (p - at.zw) * GROVE_ROWS[grove] + 0.5;
     vec2 d = uv - roundEven(uv);
     float crown = GROVE_CROWN[grove];
@@ -1221,8 +1173,8 @@ int plot_at(vec2 p) {
     return -1;
 }
 
-// Lays the field at picture point `q`, if any, lit by the slope it lies on (`lit`); groves and
-// herds the chunk's texture lays (DRESS).
+// Lays the field at picture point `q`, if any, lit by the slope it lies on (`lit`); groves the
+// chunk's texture lays (DRESS).
 void lay_fields(vec2 q, ivec2 texel, float lit, inout vec4 layer) {
     vec2 p = to_plane * (q + projection_origin);
     int i = plot_at(p);
@@ -1237,7 +1189,7 @@ void lay_fields(vec2 q, ivec2 texel, float lit, inout vec4 layer) {
     lay(layer, clamp(colour, 0.0, 255.0) / 255.0, fade);
 }
 
-// What DRESS needs to lay the grove or herd at picture point `q`, if any: how its plains and
+// What DRESS needs to lay the grove at picture point `q`, if any: how its plains and
 // slope light it, and its place in `plots` plus how fully it covers the ground.
 vec4 grove_at(vec2 q, ivec2 texel, float lit) {
     vec2 p = to_plane * (q + projection_origin);
@@ -1292,7 +1244,7 @@ void lay_yards(ivec2 texel, inout vec4 layer) {
     for (int i = 0; i < yard_count; i++) {
         vec4 yard = texelFetch(yards, ivec2(i, 0), 0);
         vec2 c = (yard.xy - vec2(chunk_origin)) * float(k);
-        float rx = yard.z * float(k), ry = rx / 2.0;
+        float rx = yard.z * float(k), ry = rx * @CLEARING_DEPTH@;
         ivec2 low = ivec2(int(c.x - rx) - 1, int(c.y - ry) - 1);
         ivec2 high = ivec2(int(c.x + rx) + 2, int(c.y + ry) + 2);
         if (any(lessThan(texel, low)) || any(greaterThanEqual(texel, high))) continue;
@@ -1300,48 +1252,22 @@ void lay_yards(ivec2 texel, inout vec4 layer) {
         float d = length((f - c) / vec2(rx, ry));
         float fray = table_hash(texel.x / k, texel.y / k, seed) * 0.35;
         float cover = clamp((1.0 - d - fray * 0.6) * 4.0, 0.0, 1.0);
-        int kind = int(yard.w);
-        vec3 colour = YARD_COLOURS[kind];
-        if (kind == @COTTAGE@) {
-            colour *= 0.9 + 0.2 * table_hash(texel.x, texel.y, 31);
-            vec2 uv = (f - c) / float(k);
-            if (uv.x > @GARDEN_LEFT@ && uv.x < @GARDEN_RIGHT@ && uv.y > @GARDEN_TOP@
-                    && uv.y < @GARDEN_BOTTOM@) {
-                colour = @SOIL@ * 0.95;
-                bool row = mod(floor((uv.y - @GARDEN_TOP@) * @GARDEN_ROWS@), 2.0) == 0.0;
-                if (row && table_hash(texel.x, texel.y, 32) > 0.25) {
-                    colour = @GARDEN_LEAVES@ * (0.9 + 0.3 * table_hash(texel.x, texel.y, 33));
-                }
-                cover = 1.0;
-            }
-        } else if (kind == @PAVED@ || kind == @FLAGSTONES@) {
-            int stone = (kind == @PAVED@ ? 2 : 3) * k;
-            colour *= 0.92 + 0.12 * table_hash(texel.x / stone, texel.y / k, 34);
-            if ((texel.x / stone + texel.y / k) % 3 == 0 && table_hash(texel.x, texel.y, 35) > 0.5) {
-                colour *= 0.88;
-            }
-        } else if (kind == @FELLED@) {
-            colour *= 0.9 + 0.2 * table_hash(texel.x, texel.y, 36);
-            float tuft = table_hash(texel.x, texel.y, 44);
-            if (tuft > 0.8) colour = @FELLED_LIGHT@;
-            if (tuft < 0.15) colour = @FELLED_DARK@;
-            vec2 q = vec2(chunk_origin) + f / float(k);
-            float moss = clamp((@N_MOSS@ - 0.5) * 3.0, 0.0, 0.8);
-            float litter = clamp((@N_LITTER@ - 0.6) * 3.0, 0.0, 0.75);
-            float earth = clamp((@N_EARTH@ - 0.68) * 3.0, 0.0, 0.7);
-            float fronds = clamp(@N_FRONDS@ * 2.5 - 0.6, 0.0, 1.0);
-            float bracken = clamp((d - @FELLED_EDGE@) * 4.0, 0.0, 1.0) * fronds;
-            colour += (@FELLED_MOSS@ - colour) * moss;
-            colour += (@FELLED_LITTER@ - colour) * litter;
-            colour += (@FELLED_EARTH@ - colour) * earth;
-            vec3 tufts = @FELLED_BRACKEN@ * (0.75 + 0.5 * table_hash(texel.x, texel.y, 47));
-            colour += (tufts - colour) * bracken;
-        } else if (kind == @SPOIL@) {
-            colour *= 0.8 + 0.35 * table_hash(texel.x, texel.y, 38);
-            if (table_hash(texel.x / k, texel.y / k, 39) > 0.9) colour = vec3(150.0, 144.0, 134.0);
-        } else {
-            colour *= 0.86 + 0.24 * table_hash(texel.x, texel.y, 36);
-        }
+        vec3 colour = YARD_COLOURS[int(yard.w)];
+        colour *= 0.9 + 0.2 * table_hash(texel.x, texel.y, 36);
+        float tuft = table_hash(texel.x, texel.y, 44);
+        if (tuft > 0.8) colour = @FELLED_LIGHT@;
+        if (tuft < 0.15) colour = @FELLED_DARK@;
+        vec2 q = vec2(chunk_origin) + f / float(k);
+        float moss = clamp((@N_MOSS@ - 0.5) * 3.0, 0.0, 0.8);
+        float litter = clamp((@N_LITTER@ - 0.6) * 3.0, 0.0, 0.75);
+        float earth = clamp((@N_EARTH@ - 0.68) * 3.0, 0.0, 0.7);
+        float fronds = clamp(@N_FRONDS@ * 2.5 - 0.6, 0.0, 1.0);
+        float bracken = clamp((d - @FELLED_EDGE@) * 4.0, 0.0, 1.0) * fronds;
+        colour += (@FELLED_MOSS@ - colour) * moss;
+        colour += (@FELLED_LITTER@ - colour) * litter;
+        colour += (@FELLED_EARTH@ - colour) * earth;
+        vec3 tufts = @FELLED_BRACKEN@ * (0.75 + 0.5 * table_hash(texel.x, texel.y, 47));
+        colour += (tufts - colour) * bracken;
         lay(layer, colour / 255.0, cover);
     }
 }
@@ -1707,7 +1633,7 @@ vec4 surface_at(vec2 at) {
     return mix(a, b, t.y);
 }
 
-// Lays the grove or herd (GROVES) at art point `at` from the chunk's corner under `shown`, worked
+// Lays the grove (GROVES) at art point `at` from the chunk's corner under `shown`, worked
 // out at this pixel, lit and covering the ground as the woods' pass found (CANOPY, `grove_at`).
 vec4 under_grove(vec2 at, vec4 shown) {
     ivec2 last = textureSize(groves, 0) - 1;
@@ -1790,12 +1716,11 @@ def _bits(biomes: tuple[Biome, ...]) -> int:
 
 
 def _grass_ramps(name: str) -> str:
-    short, tall, bare, rarity = cpu.GRASSES[name]
+    short, tall, bare = cpu.GRASSES[name]
     lines = []
     for prefix, stops in (("s", short), ("t", tall), ("b", bare)):
         assert [at for at, _ in stops] == [0.0, 0.5, 1.0]
         lines += [f"{prefix}{i} = {_vec3(colour)};" for i, (_, colour) in enumerate(stops)]
-    lines.append(f"rarity = {glsl_number(rarity)};")
     return " ".join(lines)
 
 
@@ -1846,7 +1771,6 @@ def fragment_source() -> str:
         "RAMPS": ", ".join(ramps),
         "BAYER": ", ".join(glsl_number(v) for v in cpu.BAYER.ravel()),
         "TUFT_ROWS": ", ".join(str(row) for row in tuft_rows),
-        "FLOWERS": ", ".join(_vec3(f) for f in cpu.FLOWERS),
         "SPECK_COUNT": str(len(cpu.DEPOSIT_SPECKS)),
         "SPECKS": ", ".join(_vec3(s) for s in cpu.DEPOSIT_SPECKS),
         "LAST_WATER": str(max(int(b) for b in cpu.WATER)),
@@ -1907,7 +1831,6 @@ def fragment_source() -> str:
         "N_4_42": _noise(0.4, 42),
         "N_45_82": _noise(0.45, 82),
         "N_03_86": _noise(0.03, 86),
-        "N_5_91": _noise(0.5, 91),
         "W_7_211": _noise(0.7, 211, "q"),
         "W_7_212": _noise(0.7, 212, "q"),
         "W_2_213": _noise(0.2, 213, "q"),
@@ -1995,6 +1918,7 @@ def woods_source() -> str:
         "PEAK_GAIN": glsl_number(relief.PEAK_GAIN),
         "PEAK_FROM": glsl_number(relief.PEAK_FROM),
         "BARE_ABOVE": glsl_number(cpu.BARE_ABOVE),
+        "CLEARING_DEPTH": glsl_number(cpu.CLEARING_DEPTH),
         "CLEARING_FRAY": glsl_number(cpu.CLEARING_FRAY),
         "CLEARING_WOBBLE": glsl_number(cpu.CLEARING_WOBBLE),
         "N_BAYS": _noise(cpu.CLEARING_BAYS, 44, "(vec2(art) + 0.5)"),
@@ -2034,23 +1958,10 @@ def _fields_names() -> dict[str, str]:
         "GROVE_FRUITS": ", ".join(str(len(grove.fruit)) for grove in groves),
         "GROVE_ROWS": ", ".join(glsl_number(grove.rows) for grove in groves),
         "GROVE_CROWN": ", ".join(glsl_number(grove.crown) for grove in groves),
-        "GROVE_HERD": ", ".join(glsl_number(grove.herd) for grove in groves),
-        "GROVE_GAP": ", ".join(glsl_number(grove.gap) for grove in groves),
-        "GROVE_FLOCK": ", ".join(glsl_number(grove.flock) for grove in groves),
-        "GROVE_TRODDEN": ", ".join(_vec3(grove.trodden) for grove in groves),
-        "GROVE_SHELTER": ", ".join(glsl_number(grove.shelter) for grove in groves),
-        "GROVE_ROOF": ", ".join(_vec3(grove.roof) for grove in groves),
-        "HERD_PATCH": glsl_number(cpu.HERD_PATCH),
-        "ART_METRE": glsl_number(cpu.ART_METRE),
-        "HERD_SHARE": glsl_number(cpu.HERD_SHARE),
         "GROVES_FROM": str(1 + len(cpu.CROP_ROWS)),
         "YARD_COUNT": str(len(yards)),
+        "CLEARING_DEPTH": glsl_number(cpu.CLEARING_DEPTH),
         "YARD_COLOURS": ", ".join(_vec3(colour) for colour in cpu.YARD_COLOURS.values()),
-        "COTTAGE": str(yards.index("cottage")),
-        "PAVED": str(yards.index("paved")),
-        "FLAGSTONES": str(yards.index("flagstones")),
-        "SPOIL": str(yards.index("spoil")),
-        "FELLED": str(yards.index("felled")),
         "FELLED_LIGHT": _vec3(cpu.FELLED_FLOCK[0]),
         "FELLED_DARK": _vec3(cpu.FELLED_FLOCK[1]),
         "FELLED_MOSS": _vec3(cpu.FELLED_MOSS),
@@ -2102,16 +2013,9 @@ def _fields_names() -> dict[str, str]:
         "SAUCER_CIRCLE": glsl_number(cpu.SAUCER_CIRCLE),
         "MAIZE_HIGH": glsl_number(cpu.MAIZE_HIGH),
         "FLAT_MAIZE": _vec3(cpu.FLAT_MAIZE),
-        "SOIL": _vec3(cpu.SOIL),
         "SOIL_DARK": _vec3(cpu.SOIL_DARK),
         "GROVE_FLOOR": glsl_number(cpu.GROVE_FLOOR),
         "GROVE_SHADOW": glsl_number(cpu.GROVE_SHADOW),
-        "GARDEN_LEAVES": _vec3(cpu.GARDEN_LEAVES),
-        **{
-            f"GARDEN_{side}": glsl_number(edge)
-            for side, edge in zip(("LEFT", "RIGHT", "TOP", "BOTTOM"), cpu.GARDEN, strict=True)
-        },
-        "GARDEN_ROWS": glsl_number(cpu.GARDEN_ROWS),
         "ROAD_SETTS": _vec3(cpu.ROAD_SETTS),
         "ROAD_KERB_COLOUR": _vec3(cpu.ROAD_KERB_COLOUR),
         "ROAD_JOINT": glsl_number(cpu.ROAD_JOINT),
@@ -2213,7 +2117,7 @@ def canopy_source() -> str:
 
 def dress_source() -> str:
     """The shader laying a chunk over its woods (DRESS), with Elevation's numbers and those of
-    groves and herds written in."""
+    groves written in."""
     names = _fields_names() | {
         "FINE": str(FINE),
         "SHADOW_COLOUR": _vec3(cpu.SHADOW_COLOUR),
@@ -2227,25 +2131,44 @@ def dress_source() -> str:
 
 def _texture_names() -> dict[str, str]:
     """The numbers of railroads.ui.pixel.ground_texture written into TEXTURE."""
-    blades = "\n".join(
-        f"        more += {glsl_number(strength)} * visible({glsl_number(width)}, pixels)"
-        f" * (blades(p, {glsl_number(width)}, {glsl_number(height)}, {seed}) - {glsl_number(mean)});"
-        for (width, height, strength, seed), mean in zip(
-            texture.BLADES, texture.blade_means(), strict=True
+
+    def blade_layers(sizes: tuple[tuple[float, float, float, int], ...], crops: bool) -> str:
+        return "\n".join(
+            f"            more += {glsl_number(strength)}"
+            f" * visible({glsl_number(height)}, pixels)"
+            f" * (blades(p, {glsl_number(width)}, {glsl_number(height)}, {seed})"
+            f" - {glsl_number(mean)});"
+            for (width, height, strength, seed), mean in zip(
+                sizes, texture.blade_means(crops), strict=True
+            )
         )
-    )
+
     return {
         "PERIOD": glsl_number(texture.PERIOD),
         "CRUMBS": _vec3(texture.CRUMBS),
         "SWELLS": _vec3(texture.SWELLS),
-        "BLADE_LAYERS": blades,
+        "STROKES": _vec3(texture.STROKES),
+        "STROKE_MEAN": glsl_number(texture.stroke_mean()),
+        "TUSSOCKS": _vec3(texture.TUSSOCKS),
+        "TUSSOCK_LEAN": glsl_number(texture.TUSSOCK_LEAN),
+        "GRASS_RELIEF": glsl_number(texture.GRASS_RELIEF),
+        "GRASS_BLADE_LAYERS": blade_layers(texture.GRASS_BLADES, False),
+        "CROP_BLADE_LAYERS": blade_layers(texture.CROP_BLADES, True),
         "BLADE_GAP": glsl_number(texture.BLADE_GAP),
         "FLOWER_GAP": glsl_number(texture.FLOWER_GAP),
         "FLOWER_SHARE": glsl_number(texture.FLOWER_SHARE),
         "FLOWER_SIZE": glsl_number(texture.FLOWER_SIZE),
+        "FLOWER_DRIFTS": _vec3(texture.FLOWER_DRIFTS),
+        "FLOWER_BEDS": glsl_number(texture.FLOWER_BEDS),
+        "FLOWER_SPECK": glsl_number(texture.FLOWER_SPECK),
         "FLOWER_COUNT": str(len(texture.FLOWER_COLOURS)),
         "FLOWER_COLOURS": ", ".join(_vec3(c) for c in texture.FLOWER_COLOURS),
-        "FLOWER_EYE": _vec3(texture.FLOWER_EYE),
+        "CLOVER": _vec3(texture.CLOVER),
+        "CLOVER_FROM": glsl_number(texture.CLOVER_FROM),
+        "CLOVER_TINT": _vec3(texture.CLOVER_TINT),
+        "CLOVER_HUSH": glsl_number(texture.CLOVER_HUSH),
+        "CLOVER_BLOOM": glsl_number(texture.CLOVER_BLOOM),
+        "CLOVER_MEAN": glsl_number(texture.clover_mean()),
         "FLOWER_GREEN": glsl_number(texture.FLOWER_GREEN),
         "RIPE": glsl_number(texture.RIPE),
         "PEBBLE_GAP": glsl_number(texture.PEBBLE_GAP),

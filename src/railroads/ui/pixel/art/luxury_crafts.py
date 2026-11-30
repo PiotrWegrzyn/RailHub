@@ -23,6 +23,7 @@ from collections.abc import Callable
 from itertools import pairwise
 
 import numpy as np
+from PIL import ImageDraw
 
 from railroads.ui.pixel.art.arms_and_rails import (
     TOWARDS,
@@ -35,6 +36,7 @@ from railroads.ui.pixel.art.arms_and_rails import (
     _turned3,
 )
 from railroads.ui.pixel.art.commerce import _glint
+from railroads.ui.pixel.art.grounds import lay_ground
 from railroads.ui.pixel.art.homes import (
     SOIL,
     Face,
@@ -53,7 +55,7 @@ from railroads.ui.pixel.art.homes import (
     _roof_plane,
     _shadow,
 )
-from railroads.ui.pixel.art.painter import RGB, Painter, Point, Sprite, shade
+from railroads.ui.pixel.art.painter import RGB, Painter, Point, Sprite, fineness, shade
 from railroads.ui.pixel.art.parts import METRE, _bar
 
 M = METRE
@@ -69,6 +71,15 @@ def _lux_frame(u: float, v: float) -> Frame:
 def _lux_ground(p: Painter, f: Frame, corners: list[tuple[float, float]], colour: RGB) -> None:
     """A flat patch of ground through `corners` (u, v)."""
     p.polygon([f.at(u, v) for u, v in corners], colour)
+
+
+def _lux_bare(p: Painter, f: Frame, corners: list[tuple[float, float]]) -> None:
+    """Clears the sprite through `corners` (u, v) down to nothing, so the map's own grass shows
+    there: a lawn inside a paved court."""
+    k = fineness()
+    ax, ay = p.anchor
+    outline = [(ax + x * k, ay + y * k) for x, y in (f.at(u, v) for u, v in corners)]
+    ImageDraw.Draw(p.image).polygon(outline, fill=(0, 0, 0, 0))
 
 
 def _lux_dust(
@@ -237,7 +248,6 @@ SCULPT_LIMESTONE: RGB = (230, 222, 200)
 SCULPT_DRESSED: RGB = (244, 240, 228)
 SCULPT_MARBLE: RGB = (248, 247, 242)
 SCULPT_VEIN: RGB = (160, 166, 174)
-SCULPT_GRAVEL: RGB = (172, 166, 148)
 SCULPT_DUST: RGB = (240, 236, 226)
 SCULPT_RUBBLE: RGB = (192, 184, 164)
 SCULPT_PLINTH: RGB = (196, 194, 186)
@@ -871,7 +881,10 @@ def sculptor() -> Sprite:
     p = Painter(34, 34, (17, 22))
     f = _lux_frame(10.5, 6.5)
     U, V = 21.0, 13.0
-    _lux_ground(p, f, [(0, 0), (U, 0), (U, V), (0, V)], SCULPT_GRAVEL)
+    lay_ground(
+        p, f, [(0.3, 0.4), (U - 0.3, 0.4), (U - 0.3, V - 0.2), (0.3, V - 0.2)], "gravel", fray=0.3
+    )
+    lay_ground(p, f, [(11.8, -1.6), (15.6, -1.4), (15.8, 0.6), (11.6, 0.6)], "gravel", seed=1)
     _lux_dust(
         p,
         f,
@@ -924,8 +937,6 @@ CRYSTAL_DUSK: RGB = (120, 104, 86)
 CRYSTAL_FLAME: RGB = (255, 244, 206)
 CRYSTAL_HOT: RGB = (236, 248, 255)
 CRYSTAL_GLOW: RGB = (150, 206, 246)
-CRYSTAL_PAVING: RGB = (196, 198, 196)
-CRYSTAL_GRAVEL: RGB = (176, 176, 168)
 CRYSTAL_PINE: RGB = (206, 170, 112)
 CRYSTAL_STRAW: RGB = (226, 198, 118)
 CRYSTAL_CUTTER: RGB = (60, 62, 74)
@@ -1458,15 +1469,14 @@ def _crystal_topiary(p: Painter, f: Frame, u: float, v: float) -> None:
 
 
 def _crystal_lawn(p: Painter, f: Frame, ground: Ground, rng: random.Random) -> None:
-    """A lawn edged with a low clipped hedge of box."""
+    """A lawn of the map's own grass cut out of the paving, edged with a low clipped hedge of
+    box."""
     u0, u1, v0, v1 = ground
-    _lux_ground(p, f, [(u0, v0), (u1, v0), (u1, v1), (u0, v1)], (104, 148, 72))
-    k, u = 0, u0
-    while u < u1:
-        if k % 2:
-            b = min(u + 0.7, u1)
-            _lux_ground(p, f, [(u, v0), (b, v0), (b, v1), (u, v1)], (114, 158, 80))
-        u, k = u + 0.7, k + 1
+    _lux_bare(
+        p,
+        f,
+        [(u0 + 0.1, v0 + 0.1), (u1 - 0.1, v0 + 0.1), (u1 - 0.1, v1 - 0.1), (u0 + 0.1, v1 - 0.1)],
+    )
     _hedge(p, f, (u0, u1, v1 - 0.3, v1), 0.4, rng)
     _hedge(p, f, (u0, u0 + 0.3, v0, v1 - 0.3), 0.4, rng)
     _hedge(p, f, (u1 - 0.3, u1, v0, v1 - 0.3), 0.4, rng)
@@ -1507,22 +1517,30 @@ def crystal_glassworks() -> Sprite:
     rng = random.Random(9151)
     p = Painter(40, 40, (20, 26))
     f = _lux_frame(11.5, 7.0)
-    U, V = 23.0, 14.0
-    _lux_ground(p, f, [(0, 0), (U, 0), (U, V), (0, V)], CRYSTAL_GRAVEL)
-    _lux_ground(p, f, [(1.0, 1.5), (16.5, 1.5), (16.5, 6.0), (1.0, 6.0)], CRYSTAL_PAVING)
-    for k in range(1, 16):
-        _bar(p, f.at(1.0 + k, 1.5), f.at(1.0 + k, 6.0), 0.03 * M, shade(CRYSTAL_PAVING, 0.88))
-    for k in range(1, 5):
-        _bar(
-            p,
-            f.at(1.0, 1.5 + k * 0.9),
-            f.at(16.5, 1.5 + k * 0.9),
-            0.03 * M,
-            shade(CRYSTAL_PAVING, 0.88),
-        )
+    lay_ground(
+        p,
+        f,
+        [(16.4, 1.8), (21.4, 1.6), (22.4, 7.0), (22.0, 13.0), (16.6, 13.2), (16.0, 6.4)],
+        "gravel",
+    )
+    lay_ground(
+        p,
+        f,
+        [
+            (1.0, 1.5),
+            (8.2, 1.5),
+            (8.2, 0.0),
+            (9.8, 0.0),
+            (9.8, 1.5),
+            (16.5, 1.5),
+            (16.5, 6.2),
+            (1.0, 6.2),
+        ],
+        "flagstones",
+        kerb=True,
+    )
     _crystal_furnace(p, f, 19.5, 10.5, rng)
     _crystal_hall(p, f, (2.0, 16.0, 6.0, 13.0), rng)
-    _lux_ground(p, f, [(8.2, 0.0), (9.8, 0.0), (9.8, 1.5), (8.2, 1.5)], CRYSTAL_PAVING)
     _crystal_lawn(p, f, (1.4, 7.6, 1.0, 5.0), rng)
     _crystal_lawn(p, f, (10.4, 13.2, 1.0, 4.0), rng)
     for u, v in ((7.0, 5.5), (11.0, 5.5)):
@@ -1548,8 +1566,6 @@ PERFUME_SLATE: RGB = (120, 108, 136)
 PERFUME_STONE: RGB = (190, 168, 160)
 PERFUME_WHITE: RGB = (246, 242, 234)
 PERFUME_GOLD: RGB = (232, 186, 70)
-PERFUME_GRAVEL: RGB = (212, 198, 168)
-PERFUME_PATH: RGB = (228, 218, 194)
 PERFUME_TILE: RGB = (196, 120, 84)
 PERFUME_COPPER: RGB = (216, 116, 50)
 PERFUME_FLAGS: RGB = (220, 212, 196)
@@ -2304,12 +2320,18 @@ def perfumery() -> Sprite:
     rng = random.Random(2203)
     p = Painter(40, 40, (20, 26))
     f = _lux_frame(10.75, 6.8)
-    U, V = 21.5, 13.6
-    _lux_ground(p, f, [(0, 0), (U, 0), (U, V), (0, V)], PERFUME_GRAVEL)
+    U = 21.5
+    lay_ground(
+        p,
+        f,
+        [(16.4, 0.8), (21.0, 0.4), (U + 0.2, 6.0), (U - 0.2, 11.8), (17.4, 12.6), (16.4, 7.0)],
+        "gravel",
+    )
+    lay_ground(p, f, [(2.5, 6.0), (16.4, 6.0), (16.4, 7.6), (2.5, 7.6)], "gravel", fray=0.3)
+    lay_ground(p, f, [(2.5, 0.6), (16.0, 0.6), (16.0, 6.2), (2.5, 6.2)], "earth", fray=0.2, seed=2)
+    lay_ground(p, f, [(6.4, -1.4), (7.6, -1.4), (7.6, 6.8), (6.4, 6.8)], "gravel", fray=0.4)
     _perfume_house(p, f, (2.5, 11.5, 6.8, 13.2), rng)
     _perfume_glasshouse(p, f, (11.5, 17.3, 7.4, 12.6), rng)
-    _lux_ground(p, f, [(2.5, 0.6), (16.0, 0.6), (16.0, 6.2), (2.5, 6.2)], (120, 96, 66))
-    _lux_ground(p, f, [(6.4, 0.2), (7.6, 0.2), (7.6, 6.8), (6.4, 6.8)], PERFUME_PATH)
     _perfume_wall(p, f, (2.1, 2.5, 0.6, 6.2), rng)
     _perfume_jasmine(p, f, 2.8, 6.2, 5.8, rng)
     _perfume_jasmine(p, f, 7.8, 15.6, 5.8, rng)
