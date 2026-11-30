@@ -2565,9 +2565,9 @@ PUDDLE: RGB = (112, 128, 132)
 NETTLE: RGB = (48, 76, 36)
 DOCK: RGB = (78, 104, 48)
 ROUGH_SEED = 19
-# How much of the rough ground is worn bare at the cell's middle and out at its edges, and how far
-# out from the middle the wear thins, in metres.
-ROUGH_BARE = (0.66, 0.4, 30.0)
+# How much of the rough ground is worn bare, and how much more or less of it in broad stretches
+# here and there.
+ROUGH_BARE = (0.45, 0.16)
 # How far in from the road's edge nettles and docks grow thick, in metres, and how big their clumps
 # and the docks' rosettes of leaves are.
 WEEDS = 7.0
@@ -2588,9 +2588,9 @@ def _fill_relief(X, Y, scale: float, seed: int):
 def _fill_rough_colour(X, Y, seed: int = ROUGH_SEED):
     """The rough ground of a poor yard at points of the plane, fixed to the plane like the lawn:
     long grass in lit tussocks, green going to straw in drifts, trodden through to bare earth in
-    patches, the more the nearer the cell's middle, with ragged edges where the blades reach in;
-    dried mud cracked in the low places of the bare earth and puddles in the lowest, dark at their
-    rims and pale with the sky; and along the road's edge clumps of nettles and docks, lit on their
+    patches scattered over it, thicker in some stretches than others, with ragged edges where the
+    blades reach in; dried mud cracked in the low places of the bare earth and puddles in the
+    lowest, dark at their rims and pale with the sky; and along the road's edge clumps of nettles and docks, lit on their
     upper left and casting their shadows down to the right."""
     hump, lit = _fill_relief(X, Y, 1.2, seed)
     drift = noise(X, Y, 6.0, seed + 1)
@@ -2607,8 +2607,8 @@ def _fill_rough_colour(X, Y, seed: int = ROUGH_SEED):
         shown = _fill_hash(column, blade, seed + 5 + n) > 0.3
         k = k + np.where(shown, (0.5 - (run - blade)) * strength * 2, -strength * 0.3)
     col = grass * k[..., None]
-    middle, edge, reach = ROUGH_BARE
-    share = edge + (middle - edge) * np.clip(1 - np.hypot(X, Y) / reach, 0, 1)
+    mean, swing = ROUGH_BARE
+    share = mean + swing * (noise(X, Y, 15.0, seed + 24) - 0.5) * 2
     wear = noise(X, Y, 5.0, seed + 7) * 0.65 + noise(X, Y, 1.4, seed + 8) * 0.35
     sd, _ = _fill_hex_in(X, Y)
     share = share * np.clip(sd / WEEDS, 0.5, 1)
@@ -2625,10 +2625,10 @@ def _fill_rough_colour(X, Y, seed: int = ROUGH_SEED):
     earth = earth + (dried - earth) * mud[..., None]
     col = col + (earth - col) * bare[..., None]
     low = noise(X * 0.5, Y * 1.2, 2.2, seed + 15)
-    wet = np.clip((deep - 0.08) * 10, 0, 1) * np.clip((0.3 - low) * 12, 0, 1)
+    wet = np.clip((deep - 0.12) * 10, 0, 1) * np.clip((0.26 - low) * 12, 0, 1)
     col = col * (1 - 0.3 * wet)[..., None]
-    pool = np.clip((deep - 0.17) * 12, 0, 1) * np.clip((0.22 - low) * 30, 0, 1)
-    sky = 0.84 + 0.3 * np.clip((0.22 - low) * 5, 0, 1) + 0.1 * (ground_hump - 0.5)
+    pool = np.clip((deep - 0.22) * 12, 0, 1) * np.clip((0.19 - low) * 30, 0, 1)
+    sky = 0.84 + 0.3 * np.clip((0.19 - low) * 5, 0, 1) + 0.1 * (ground_hump - 0.5)
     water = np.asarray(PUDDLE, np.float32) * sky[..., None]
     col = col + (water - col) * pool[..., None]
     rank = np.clip(1 - (sd - 0.5) / WEEDS, 0, 1)
@@ -3591,6 +3591,13 @@ def _fill_vegetables(cv: _FillCanvas, w: _FillWedge, rng: random.Random) -> None
 YARD_BIG = ("shed", "privy", "goat", "patch", "washing")
 YARD_SMALL = ("woodpile", "hens", "junk", "block", "barrel")
 YARD_FENCES = ("wattle", "pickets")
+# The odds and ends lying about a poor yard besides, a few of them in every wedge: a stack of old
+# boards, a bucket, a sawhorse, a stray hen or two and a small heap of muck or dug earth.
+YARD_BITS = ("boards", "bucket", "sawhorse", "hen", "heap")
+# How far out from the cell's middle a poor yard keeps clear for the buildings of its other sixths,
+# and how far in from the fence its paths are worn before they fade out, in metres.
+YARD_CLEAR = 16.0
+YARD_PATH = 14.0
 # How wide the gap for a yard's gate is, in metres.
 YARD_GATE = 2.6
 # The timber of a poor yard gone silver-grey in the weather, its bark, its wattle of woven hazel,
@@ -3886,21 +3893,23 @@ def _fill_coop(X: float, Y: float, along: float, rng: random.Random) -> _FillThi
     return _fill_painted(X, Y, draw, 2, 2, 2)
 
 
-def _fill_yard_hens(X: float, Y: float, rng: random.Random, n: int) -> _FillThing:
-    """Hens scratching about the yard, pecking, looking up or dust-bathing in a scrape, and
-    sometimes the cockerel, drawn twice their size like every farm animal (railroads.ui.pixel.art
-    .herds.hen)."""
+def _fill_yard_hens(
+    X: float, Y: float, rng: random.Random, n: int, spread: float = 1.0
+) -> _FillThing:
+    """Hens scratching about the yard `spread` times the usual few metres round, pecking, looking
+    up or dust-bathing in a scrape, and sometimes the cockerel, drawn twice their size like every
+    farm animal (railroads.ui.pixel.art.herds.hen)."""
     birds = [
         (
-            rng.uniform(-2.2, 2.2),
-            rng.uniform(-1.6, 1.6),
+            rng.uniform(-2.2, 2.2) * spread,
+            rng.uniform(-1.6, 1.6) * spread,
             rng.choice((RUSSET_HEN, WHITE_HEN, BLACK_HEN, GOLDEN_HEN, SPECKLED_HEN, SUSSEX_HEN)),
             rng.choice(("peck", "peck", "stand", "dust")),
             rng.uniform(0, math.tau),
         )
         for _ in range(n)
     ]
-    if rng.random() < 0.5:
+    if n > 2 and rng.random() < 0.5:
         birds[0] = (*birds[0][:2], COCKEREL, "cock", birds[0][4])
     seed = rng.randrange(1 << 16)
 
@@ -4677,22 +4686,39 @@ def _fill_rickety_fence(a, b, rng: random.Random, look: str, gaps=()) -> list[_F
     return out
 
 
+def _fill_worn_path(cv: _FillCanvas, w: _FillWedge, pts, width: float) -> None:
+    """A footpath trodden into the rough ground along `pts` from the gate, its edges ragged where
+    the grass reaches in, narrowing and fading out towards its end where the feet that wore it
+    spread over the yard; cut off where the wedge's ground ends."""
+    xs = [q[0] for q in pts]
+    ys = [q[1] for q in pts]
+    pad = width + 1.0
+    sl, X, Y = cv.region(min(xs) - pad, max(xs) + pad, min(ys) - pad, max(ys) + pad)
+    d, along = _fill_seg_dist(X, Y, pts)
+    fade = np.clip((1 - along / _fill_length(pts)) / 0.5, 0, 1)
+    half = width / 2 * (0.5 + 0.5 * fade)
+    ragged = (_fill_tufts(X, Y, ROUGH_SEED + 30) - 0.5) * 0.9
+    cover = np.clip((half - d) / 0.3 + ragged + 0.5, 0, 1) * fade**0.7
+    cover = cover * _fill_soft(w.ground_sd(X, Y), 0.08)
+    tex = _fill_earth_colour(X, Y, ROUGH_EARTH, WALK_SEED)
+    cv.lay(cover, tex * (0.9 + 0.1 * fade)[..., None], sl, base=True)
+
+
 def _fill_yard(cv: _FillCanvas, w: _FillWedge, rng: random.Random) -> None:
     """A poor smallholding's yard on rough ground behind a rickety fence of wattle or grey pickets
-    with a gap for its sagging gate, a path trodden in from it: in each wedge, by its side
-    (_fill_yard_plan), one big thing, a lean-to shed of grey boards under rusty corrugated iron, a
-    sagging privy, a goat tethered to a stake, a weedy vegetable patch gone to seed or washing on
-    a line between two poles, and two small ones, a woodpile, hens scratching by their coop, a heap
-    of junk, a chopping block with its axe in it or a rain barrel, and often a third of these; now
-    and then an old tree and someone about, and scrub grown up along the fence (SCRUB)."""
+    with a gap for its sagging gate: in each wedge, by its side (_fill_yard_plan), one big thing, a
+    lean-to shed of grey boards under rusty corrugated iron, a sagging privy, a goat tethered to a
+    stake, a weedy vegetable patch gone to seed or washing on a line between two poles, a short
+    path worn in from the gate bending towards it; two small ones, a woodpile, hens scratching by
+    their coop, a heap of junk, a chopping block with its axe in it or a rain barrel, and often a
+    third of these; odds and ends (YARD_BITS) lying about; now and then an old tree and someone
+    about, and scrub grown up thick along the fence (SCRUB). The middle of the cell, out to
+    YARD_CLEAR, is left free for the buildings of its other sixths."""
     fence, big, *small = _fill_yard_plan()[w.side]
     _fill_ground_rough(cv, w)
     along = math.degrees(math.atan2(w.ty, w.tx))
-    inner = rng.uniform(12, 15)
-    path = _fill_curve(
-        w.point(w.reach + 0.4, 0.0), w.point(inner, rng.uniform(-2, 2)), rng.uniform(-2.5, 2.5)
-    )
-    _fill_lay_path(cv, w, path, 1.5, ROUGH_EARTH, soft=0.7, gravel=False)
+    gate = w.point(w.reach + 0.4, 0.0)
+    path = [gate, w.point(w.wall - YARD_PATH, 0.0)]
     taken: list[Circle] = [(*w.point(w.wall, 0.0), 3.0)]
 
     def clear(X: float, Y: float, need: float = 1.6) -> bool:
@@ -4706,12 +4732,15 @@ def _fill_yard(cv: _FillCanvas, w: _FillWedge, rng: random.Random) -> None:
             r * 2 + 1.5,
             taken,
             lambda X, Y: (
-                clear(X, Y, r + 1.4) and lo < w.local(X, Y)[0] < hi and not w.hides(X, Y, 0.25)
+                clear(X, Y, r + 1.4)
+                and max(lo, YARD_CLEAR) < w.local(X, Y)[0] < hi
+                and not w.hides(X, Y, 0.25)
             ),
         )
         return found[0] if found else None
 
     hut = None
+    target = None
     if big == "patch":
         s = rng.choice((-1, 1))
         rho1 = w.wall - 2.4
@@ -4722,31 +4751,53 @@ def _fill_yard(cv: _FillCanvas, w: _FillWedge, rng: random.Random) -> None:
         _fill_weedy_patch(cv, w, rect, rng)
         for q in _fill_rect_points(w, rect, 0.6):
             taken.append((q[0], q[1], 1.6))
-        mid = w.point((rho0 + rho1) / 2, (rect[2] + rect[3]) / 2)
-        taken.append((mid[0], mid[1], (rect[3] - rect[2]) / 2 + 0.6))
+        target = w.point(rho0 - 1.0, (rect[2] + rect[3]) / 2)
+        taken.append(
+            (*w.point((rho0 + rho1) / 2, (rect[2] + rect[3]) / 2), (lam1 - lam0) / 2 + 0.6)
+        )
     elif big == "washing":
-        q = spot(2.6, 16, w.wall - 6)
-        if q:
-            cv.add(_fill_laundry(*q, along + rng.uniform(-25, 25), rng, DRAB_WASH))
-            taken.append((q[0], q[1], 3.0))
+        target = spot(2.6, 18, w.wall - 6)
+        if target:
+            cv.add(_fill_laundry(*target, along + rng.uniform(-25, 25), rng, DRAB_WASH))
+            taken.append((*target, 3.0))
     elif big == "goat":
-        q = spot(2.8, 15, w.wall - 5)
-        if q:
-            _fill_patch(cv, q[0], q[1], 2.6, 2.2, ROUGH_EARTH, False, 0.5)
-            cv.add(_fill_tethered_goat(*q, rng))
-            taken.append((q[0], q[1], 3.2))
+        target = spot(2.8, 18, w.wall - 5)
+        if target:
+            _fill_patch(cv, *target, 2.6, 2.2, ROUGH_EARTH, False, 0.5)
+            cv.add(_fill_tethered_goat(*target, rng))
+            taken.append((*target, 3.2))
     else:
         size = 2.4 if big == "shed" else 1.2
-        q = spot(size, 15, w.wall - 4)
-        if q:
+        target = spot(size, 18, w.wall - 4)
+        if target:
             turn = along + rng.uniform(-12, 12)
-            _fill_shadow(cv, q[0], q[1], size + 0.6, size * 0.8, 0.26)
+            _fill_shadow(cv, *target, size + 0.6, size * 0.8, 0.26)
             if big == "shed":
-                cv.add(_fill_lean_to(*q, turn, rng))
+                cv.add(_fill_lean_to(*target, turn, rng))
             else:
-                cv.add(_fill_privy(*q, turn, rng))
-            taken.append((q[0], q[1], size + 0.8))
-            hut = (q, turn, (3.4, 2.3) if big == "shed" else (1.25, 1.35))
+                cv.add(_fill_privy(*target, turn, rng))
+            taken.append((*target, size + 0.8))
+            hut = (target, turn, (3.4, 2.3) if big == "shed" else (1.25, 1.35))
+    inward = (-w.nx, -w.ny)
+    reach = rng.uniform(0.85, 1.0) * YARD_PATH
+    way = inward
+    if target is not None:
+        tx, ty = target[0] - gate[0], target[1] - gate[1]
+        far = math.hypot(tx, ty) or 1.0
+        bx, by = inward[0] * 0.6 + tx / far * 0.4, inward[1] * 0.6 + ty / far * 0.4
+        way = (bx / math.hypot(bx, by), by / math.hypot(bx, by))
+        reach = min(reach, max(6.0, far - 3.0))
+    end = (gate[0] + way[0] * reach, gate[1] + way[1] * reach)
+    if not w.inside(*end, 1.5):
+        end = w.point(w.local(*end)[0], 0.0)
+    bend = rng.uniform(0.6, 1.6)
+    if target is not None:
+        cross = (end[0] - gate[0]) * (target[1] - gate[1]) - (end[1] - gate[1]) * (
+            target[0] - gate[0]
+        )
+        bend = math.copysign(bend, cross)
+    path = _fill_curve(gate, end, bend)
+    _fill_worn_path(cv, w, path, 1.5)
     if rng.random() < 0.6:
         small.append(rng.choice([s for s in YARD_SMALL if s not in small]))
     for thing in small:
@@ -4763,7 +4814,7 @@ def _fill_yard(cv: _FillCanvas, w: _FillWedge, rng: random.Random) -> None:
                 cv.add(_fill_rain_barrel(*q))
                 continue
         r = {"woodpile": 1.6, "hens": 2.6, "junk": 2.4, "block": 1.2, "barrel": 0.6}[thing]
-        q = spot(r, 10, w.wall - 2.5)
+        q = spot(r, 0, w.wall - 2.5)
         if q is None:
             continue
         taken.append((q[0], q[1], r + 0.5))
@@ -4786,21 +4837,161 @@ def _fill_yard(cv: _FillCanvas, w: _FillWedge, rng: random.Random) -> None:
         else:
             cv.add(_fill_rain_barrel(*q))
     if rng.random() < 0.5:
-        q = spot(3.5, 14, w.wall - 7)
+        q = spot(3.5, 0, w.wall - 7)
         if q:
             cv.add(_fill_tree_at(cv, w, rng, *q, "leafy", rng.uniform(0.5, 0.7)))
+    bits = rng.sample(YARD_BITS, rng.randint(3, 4)) + [rng.choice(YARD_BITS)]
+    for bit in bits:
+        r = {"boards": 1.3, "bucket": 0.3, "sawhorse": 0.9, "hen": 0.8, "heap": 0.8}[bit]
+        q = spot(r, 0, w.wall - 1.8)
+        if q is None:
+            continue
+        turn = along + rng.uniform(-30, 30)
+        if bit == "boards":
+            _fill_shadow(cv, *q, 1.4, 0.5, 0.2)
+            cv.add(_fill_board_stack(*q, turn, rng))
+        elif bit == "bucket":
+            cv.add(_fill_bucket(*q, rng))
+        elif bit == "sawhorse":
+            _fill_chips(cv, *q, 0.9)
+            cv.add(_fill_sawhorse(*q, turn, rng))
+        elif bit == "hen":
+            cv.add(_fill_yard_hens(*q, rng, rng.randint(1, 2), 0.4))
+        else:
+            cv.add(_fill_heap(*q, rng, rng.random() < 0.5))
     if rng.random() < 0.5:
-        for q in w.scatter(rng, 1, 3.0, 2.0, taken, lambda X, Y: clear(X, Y, 1.0)):
+        for q in w.scatter(
+            rng, 1, 3.0, 2.0, taken, lambda X, Y: clear(X, Y, 1.0) and w.local(X, Y)[0] > YARD_CLEAR
+        ):
             cv.add(_fill_person(*q, rng, rng.choice(("woman", "man", "child"))))
     a, b, gaps = _fill_wall(cv, w, rng, fence, YARD_GATE, _fill_rickety_fence)
-    for q in _fill_along_wall(w, a, b, gaps, 1.4, (1.8, 5.0), rng):
-        size = rng.uniform(0.5, 1.1)
-        if not w.inside(*q, size) or any(
-            math.hypot(q[0] - x, q[1] - y) < r + size for x, y, r in taken
-        ):
-            continue
+    for q in _fill_along_wall(w, a, b, gaps, 1.5, (1.2, 2.8), rng):
         greens, flowers = rng.choice(SCRUB)
-        cv.add(_fill_bush(cv, rng, *q, size, greens, flowers))
+        for _ in range(rng.randint(2, 3)):
+            size = rng.uniform(0.7, 1.3)
+            c = (
+                q[0] + w.tx * rng.uniform(-0.7, 0.7) - w.nx * rng.uniform(-0.3, 0.6),
+                q[1] + w.ty * rng.uniform(-0.7, 0.7) - w.ny * rng.uniform(-0.3, 0.6),
+            )
+            if not w.inside(*c, size) or any(
+                math.hypot(c[0] - x, c[1] - y) < r + size for x, y, r in taken
+            ):
+                continue
+            cv.add(_fill_bush(cv, rng, *c, size, greens, flowers))
+
+
+def _fill_board_stack(X: float, Y: float, along: float, rng: random.Random) -> _FillThing:
+    """A stack of old boards on two bearers, none quite square on the one below, grey with the
+    weather."""
+    ux, uy = _fill_unit(along)
+    boards = [
+        (
+            rng.uniform(-0.15, 0.15),
+            rng.uniform(-0.12, 0.12),
+            along + rng.uniform(-8, 8),
+            rng.uniform(1.8, 2.6),
+            rng.uniform(0.85, 1.1),
+        )
+        for _ in range(rng.randint(5, 8))
+    ]
+
+    def draw(p: Painter, at_) -> None:
+        for s in (-0.7, 0.7):
+            c = (X + ux * s, Y + uy * s)
+            _fill_prism(
+                p, at_, _fill_rect(*c, along + 90, 0.7, 0.12), 0, 0.1, BARK, shade(BARK, 1.1)
+            )
+        for i, (dx, dy, turn, long, tone) in enumerate(boards):
+            z = 0.1 + i * 0.035
+            top = shade(GREY_BOARDS, tone * 1.06)
+            _fill_prism(
+                p, at_, _fill_rect(X + dx, Y + dy, turn, long, 0.22), z, z + 0.035, GREY_BOARDS, top
+            )
+
+    return _fill_painted(X, Y, draw, 2, 1, 1.2)
+
+
+def _fill_bucket(X: float, Y: float, rng: random.Random) -> _FillThing:
+    """A bucket of galvanised tin or of wooden staves, dark inside, its handle up."""
+    colour = TIN if rng.random() < 0.6 else (128, 94, 60)
+
+    def draw(p: Painter, at_) -> None:
+        _fill_cylinder(p, at_, X, Y, 0.16, 0, 0.3, colour, None, n=12)
+        p.polygon([at_(*c, 0.3) for c in _fill_disc(X, Y, 0.16, 12)], shade(colour, 0.45))
+        arc = [
+            at_(X + 0.16 * math.cos(t), Y, 0.3 + 0.14 * math.sin(t))
+            for t in np.linspace(0, math.pi, 7)
+        ]
+        for q0, q1 in pairwise(arc):
+            _bar(p, q0, q1, 0.025 * M, (70, 72, 74))
+
+    return _fill_painted(X, Y, draw, 0.6, 0.7, 0.4)
+
+
+def _fill_sawhorse(X: float, Y: float, along: float, rng: random.Random) -> _FillThing:
+    """A sawhorse of two crossed pairs of legs with a log laid in their crotch, half sawn
+    through, the bow saw left standing in the cut."""
+    ux, uy = _fill_unit(along)
+    vx, vy = -uy, ux
+    cut = rng.uniform(-0.3, 0.3)
+
+    def P(s: float, t: float) -> tuple[float, float]:
+        return (X + ux * s + vx * t, Y + uy * s + vy * t)
+
+    def legs(p: Painter, at_, s: float) -> None:
+        for t in (-1, 1):
+            a, b = at_(*P(s, t * 0.32), 0), at_(*P(s, -t * 0.22), 0.9)
+            _bar(p, a, b, 0.07 * M, shade(SPLIT_WOOD, 0.62))
+
+    def draw(p: Painter, at_) -> None:
+        ends = sorted((-0.4, 0.4), key=lambda s: P(s, 0)[1])
+        legs(p, at_, ends[0])
+        _bar(p, at_(*P(-0.4, 0), 0.35), at_(*P(0.4, 0), 0.35), 0.06 * M, shade(SPLIT_WOOD, 0.55))
+        a, b = at_(*P(-0.85, 0), 0.82), at_(*P(0.85, 0), 0.82)
+        _bar(p, a, b, 0.24 * M, BARK)
+        _bar(p, (a[0], a[1] - 0.07 * M), (b[0], b[1] - 0.07 * M), 0.06 * M, shade(BARK, 1.3))
+        end = a if a[1] > b[1] else b
+        p.blob(
+            end[0] - 0.12 * M, end[1] - 0.12 * M, end[0] + 0.12 * M, end[1] + 0.12 * M, SPLIT_WOOD
+        )
+        blade = (at_(*P(cut, 0), 0.75), at_(*P(cut, 0), 1.25))
+        _bar(p, *blade, 0.02 * M, (170, 172, 174))
+        frame = at_(*P(cut + 0.5, 0), 1.0)
+        _bar(p, blade[1], frame, 0.04 * M, (150, 110, 70))
+        _bar(p, blade[0], frame, 0.04 * M, (150, 110, 70))
+        legs(p, at_, ends[1])
+
+    return _fill_painted(X, Y, draw, 1.5, 1.6, 1)
+
+
+def _fill_heap(X: float, Y: float, rng: random.Random, dung: bool) -> _FillThing:
+    """A small heap of muck forked out of the hen house, dark, with straw in it, or of earth dug
+    out, a spade left stuck in it; lit on its upper left."""
+    colour = (84, 64, 46) if dung else (128, 102, 72)
+    specks = [(rng.uniform(-0.5, 0.5), rng.uniform(0.05, 0.4)) for _ in range(10)]
+
+    def draw(p: Painter, at_) -> None:
+        x, y = at_(X, Y)
+        m = M
+        p.blob(x - 0.75 * m, y - 0.35 * m, x + 0.8 * m, y + 0.25 * m, shade(colour, 0.7))
+        p.blob(x - 0.6 * m, y - 0.5 * m, x + 0.55 * m, y + 0.1 * m, colour)
+        p.blob(x - 0.45 * m, y - 0.55 * m, x + 0.2 * m, y - 0.15 * m, shade(colour, 1.18))
+        if dung:
+            for dx, dz in specks:
+                fx, fy = x + dx * m, y - dz * m
+                _bar(
+                    p,
+                    (fx - 0.06 * m, fy),
+                    (fx + 0.06 * m, fy - 0.02 * m),
+                    0.03 * m,
+                    (206, 178, 108),
+                )
+        else:
+            _bar(p, at_(X + 0.15, Y, 0.25), at_(X + 0.3, Y, 1.05), 0.05 * M, (170, 136, 90))
+            hx, hy = at_(X + 0.31, Y, 1.08)
+            _bar(p, (hx - 0.08 * M, hy), (hx + 0.08 * M, hy), 0.04 * M, (150, 116, 76))
+
+    return _fill_painted(X, Y, draw, 1.2, 1.4, 0.6)
 
 
 def _fill_chips(cv: _FillCanvas, X: float, Y: float, r: float) -> None:

@@ -520,23 +520,33 @@ class Scenery:
             constructions, projection, sheet, (px, py), sprite, before, cells
         )
         camps = (px, py), sprite
+        plots = cell_sixths(constructions)
+        level_x, level_y = px.astype(np.float64), py.astype(np.float64)
+        for at, cell in enumerate(cells):
+            if cell in plots:
+                level_x[before + at], level_y[before + at] = projection.to_pixels(
+                    *grid.center(*cell)
+                )
         for extras in (
             lambda: _fences(constructions, projection, sheet),
             lambda: _camp_trees(grid, projection, sheet, biomes, *camps),
-            lambda: _fillers(constructions, projection, sheet),
+            lambda: _fillers(constructions, projection, sheet, plots),
             lambda: _kerbside(roads, tile_map, projection, sheet),
         ):
             yield
-            extra_x, extra_y, extra, extra_depth = extras()
+            extra_x, extra_y, extra, extra_depth, *level = extras()
             px, py = np.concatenate([px, extra_x]), np.concatenate([py, extra_y])
             sprite = np.concatenate([sprite, extra])
             under = np.concatenate([under, np.zeros(len(extra), dtype=bool)])
             depth = np.concatenate([depth, extra_depth])
+            at_x, at_y = level[0] if level else (extra_x, extra_y)
+            level_x = np.concatenate([level_x, np.asarray(at_x, dtype=np.float64)])
+            level_y = np.concatenate([level_y, np.asarray(at_y, dtype=np.float64)])
         yield
         under |= _under_raised(constructions, projection, sheet, (px, py), sprite)
         lift = np.zeros(px.shape, dtype=np.int64)
         if elevation is not None and px.size:
-            x, y = projection.to_plane(px, py)
+            x, y = projection.to_plane(level_x, level_y)
             lift = np.rint(elevation.lift(x, y)).astype(np.int64)
         order = np.lexsort((px, py, np.round(depth, 6)))
         return cls(px[order], py[order], sprite[order], lift[order], under[order])
@@ -566,15 +576,16 @@ def fence_style(kind: BuildingKind) -> str:
 
 def _fences(
     constructions: Constructions, projection: PixelProjection, sheet: SpriteSheet
-) -> tuple[IntArray, IntArray, IntArray, FloatArray]:
+) -> tuple[IntArray, IntArray, IntArray, FloatArray, tuple[FloatArray, FloatArray]]:
     """The fences round every building but UNFENCED ones, in the style of its kind (fence_style),
     and round every engine shed, in iron, one along each edge of its cell that the slots it takes
     face, inside the road there, and none where track or a shed's lead leaves the cell, where
     water lies beyond the edge or in a station's cell. The edge nearest the viewer has the gate,
     in the colour of the building's rarity. Each stands on its side's anchor (FENCE_ANCHORS) from
     the pixel nearest its cell's middle, so the fences of a cell meet at its corners. Where each
-    stands in art pixels, its sprite, and how far down the picture its cell's middle lies, which
-    orders it with the rest of its cell."""
+    stands in art pixels, its sprite, how far down the picture its cell's middle lies, which
+    orders it with the rest of its cell, and where that middle is, which the ground under it is
+    lifted by, so the fences of a cell on a slope lie level and still meet."""
     grid = constructions.tile_map.grid
     xs: list[int] = []
     ys: list[int] = []
@@ -635,9 +646,9 @@ def _fences(
                     names.append(fence_name(style, side, rarity if side == gate else None))
                     middles.append((cx, cy))
     centre = np.array(middles, dtype=np.float64).reshape(-1, 2)
-    depth = projection.to_pixels(centre[:, 0], centre[:, 1])[1]
+    level = projection.to_pixels(centre[:, 0], centre[:, 1])
     sprites = np.array([sheet.index(name) for name in names], dtype=np.int64)
-    return np.array(xs, dtype=np.int64), np.array(ys, dtype=np.int64), sprites, depth
+    return np.array(xs, dtype=np.int64), np.array(ys, dtype=np.int64), sprites, level[1], level
 
 
 # Cars park along the kerbs of asphalt, a car's room CAR_ROOM metres long, CAR_SHARE of them
@@ -763,20 +774,26 @@ BARE_GROUND = ("lawn", "setts", "rough")
 
 
 def _fillers(
-    constructions: Constructions, projection: PixelProjection, sheet: SpriteSheet
-) -> tuple[IntArray, IntArray, IntArray, FloatArray]:
+    constructions: Constructions,
+    projection: PixelProjection,
+    sheet: SpriteSheet,
+    plots: dict[Cell, list[str | None]] | None = None,
+) -> tuple[IntArray, IntArray, IntArray, FloatArray, tuple[FloatArray, FloatArray]]:
     """What fills the sixths of town cells and the ground under the sixths buildings stand on
     (railroads.ui.pixel.town_fillers): each sixth's ground and the kerbs between paved and other
     ground drawn before the rest of its cell, and what stands on a filler with it. Each module
     stands on its wedge's anchor (FILLER_ANCHORS) from the pixel nearest its cell's middle, so the
-    modules of a cell join. Where each stands in art pixels, its sprite, and how far down the
-    picture its cell's middle lies, less GROUND_FIRST for what lies on the ground."""
+    modules of a cell join. Where each stands in art pixels, its sprite, how far down the
+    picture its cell's middle lies, less GROUND_FIRST for what lies on the ground, and where its
+    cell's middle is, which the ground is lifted by under all of the cell's plot (`plots`, by
+    default cell_sixths), so a plot on a slope lies level."""
     grid = constructions.tile_map.grid
     xs: list[int] = []
     ys: list[int] = []
     names: list[int] = []
     depths: list[float] = []
-    for cell, kinds in cell_sixths(constructions).items():
+    middles: list[tuple[float, float]] = []
+    for cell, kinds in (cell_sixths(constructions) if plots is None else plots).items():
         cx, cy = (float(v) for v in projection.to_pixels(*grid.center(*cell)))
         x, y = round(cx), round(cy)
         placed: list[tuple[int, int, str, float]] = []
@@ -795,11 +812,14 @@ def _fillers(
             ys.append(py)
             names.append(sheet.index(name))
             depths.append(depth)
+            middles.append((cx, cy))
+    middle = np.array(middles, dtype=np.float64).reshape(-1, 2)
     return (
         np.array(xs, dtype=np.int64),
         np.array(ys, dtype=np.int64),
         np.array(names, dtype=np.int64),
         np.array(depths, dtype=np.float64),
+        (middle[:, 0], middle[:, 1]),
     )
 
 
