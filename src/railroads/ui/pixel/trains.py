@@ -156,6 +156,26 @@ BARK: tuple[RGB, ...] = (
 )
 SAWN: tuple[RGB, ...] = ((218, 164, 118), (204, 148, 104), (228, 180, 132))
 WOOD_SHADOW: RGB = (78, 48, 36)
+UP_YELLOW: RGB = (226, 186, 72)
+SP_WHITE: RGB = (224, 224, 216)
+# Heavy freight colours: boxcar oxide red and a dark slate blue-grey, each with a darker roof.
+UP_DARK_GREY: RGB = (72, 74, 78)
+UP_LIGHT_GREY: RGB = (176, 178, 174)
+UP_RED: RGB = (170, 36, 30)
+OXIDE_RED: RGB = (126, 50, 36)
+OXIDE_ROOF: RGB = (84, 34, 26)
+SLATE: RGB = (60, 78, 104)
+SLATE_ROOF: RGB = (40, 52, 70)
+# Engines in service get dirty: grime off the track browns every face low down, the more the
+# nearer the rails, and on a steam engine soot dulls every face turned up, the more near the
+# chimney. Polished metal, glass and lamps are kept clean.
+GRIME: RGB = (84, 72, 58)
+SOOT_FALL: RGB = (38, 36, 36)
+GRIME_HEIGHT = 0.16
+GRIME_SHARE = 0.6
+SOOT_SHARE = 0.35
+SOOT_NEAR = 0.35
+SOOT_REACH = 0.25
 # Letters painted on tenders, each rows of dots from the top, seven rows tall.
 GLYPHS: dict[str, tuple[str, ...]] = {
     "W": ("X...X", "X...X", "X...X", "X.X.X", "X.X.X", "XX.XX", "X...X"),
@@ -164,6 +184,16 @@ GLYPHS: dict[str, tuple[str, ...]] = {
     "N": ("X...X", "XX..X", "XX..X", "X.X.X", "X..XX", "X..XX", "X...X"),
     "E": ("XXXXX", "X....", "X....", "XXXX.", "X....", "X....", "XXXXX"),
     "T": ("XXXXX", "..X..", "..X..", "..X..", "..X..", "..X..", "..X.."),
+    "S": (".XXXX", "X....", "X....", ".XXX.", "....X", "....X", "XXXX."),
+    "O": (".XXX.", "X...X", "X...X", "X...X", "X...X", "X...X", ".XXX."),
+    "U": ("X...X", "X...X", "X...X", "X...X", "X...X", "X...X", ".XXX."),
+    "H": ("X...X", "X...X", "X...X", "XXXXX", "X...X", "X...X", "X...X"),
+    "C": (".XXXX", "X....", "X....", "X....", "X....", "X....", ".XXXX"),
+    "I": ("XXX", ".X.", ".X.", ".X.", ".X.", ".X.", "XXX"),
+    "F": ("XXXXX", "X....", "X....", "XXXX.", "X....", "X....", "X...."),
+    "D": ("XXXX.", "X...X", "X...X", "X...X", "X...X", "X...X", "XXXX."),
+    "G": (".XXXX", "X....", "X....", "X..XX", "X...X", "X...X", ".XXX."),
+    " ": ("..", "..", "..", "..", "..", "..", ".."),
     "A": (".XXX.", "X...X", "X...X", "XXXXX", "X...X", "X...X", "X...X"),
     "R": ("XXXX.", "X...X", "X...X", "XXXX.", "X.X..", "X..X.", "X...X"),
     "&": (".XX..", "X..X.", "X.X..", ".X...", "X.X.X", "X..X.", ".XX.X"),
@@ -913,6 +943,29 @@ class Pioneer:
             m.box((0.155, 0.165), (v0 + 0.006, v1 - 0.006), (0.05, high), STEEL)
 
 
+@dataclass(frozen=True)
+class Band:
+    """A band of `color` along the sides of a cab and its tender between heights `z`, edged above
+    and below with a thin `stripe`."""
+
+    color: RGB
+    stripe: RGB
+    z: tuple[float, float]
+
+
+def _band(m: Model, u: tuple[float, float], v: float, band: Band) -> None:
+    """Up close `band` painted on both sides `v` out from the middle, from `u[0]` to `u[1]`."""
+    if not keeping_fine():
+        return
+    (low, high), edge = band.z, 0.0035
+    with m.fine():
+        for side in (v, -v):
+            out = 1.0 if side > 0 else -1.0
+            parts.plate(m, u, band.z, side, band.color)
+            for z in ((high - edge, high), (low, low + edge)):
+                parts.plate(m, u, z, side + out * parts.LAYER, band.stripe)
+
+
 class Stack(Enum):
     """The shape of a steam engine's chimney: a tall one with a capped top, the Great Western's
     copper-topped one, a plain pipe, a wood burner's balloon, a coal burner's diamond spark
@@ -1087,7 +1140,8 @@ class Steam:
     trailing wheels `small_wheels`, the cylinders' covers `cylinder_head`, the domes' drums
     `dome_drum` under tops of `dome_color`, the running board's `edge`, and plates on the
     smokebox door and the boiler's sides of `door_plate` and `name_plate` rimmed in brass; and
-    the splashers may be only open `fenders`."""
+    the splashers may be only open `fenders`. A `camelback` carries its driver's cab astride the
+    boiler ahead of a wide firebox, its fireman under a roof at the back."""
 
     half: float
     body: RGB
@@ -1151,6 +1205,8 @@ class Steam:
     edge: RGB | None = None
     door_plate: RGB | None = None
     name_plate: RGB | None = None
+    camelback: float = 0.0
+    band: Band | None = None
 
     @property
     def front(self) -> float:
@@ -1199,12 +1255,60 @@ class Steam:
         self._front_end(m)
         if self.tanks or self.bunker:
             self._tanks(m)
-        self._cab(m)
+        if self.camelback:
+            self._camel_cabs(m)
+        else:
+            self._cab(m)
         self._motion(m)
         if keeping_fine():
             with m.finest():
                 self._finest(m)
         return m
+
+    def _camel_cabs(self, m: Model) -> None:
+        """A camelback's two cabs: the driver's astride the boiler just ahead of the wide
+        firebox, boarded, with tall windows each side and at the front and a rounded roof, and
+        the fireman's at the back, a roof on posts over the deck behind the firebox."""
+        u0 = self.cab_front + self.belpaire - 0.012
+        u1 = u0 + self.camelback
+        color = self.cab_color or self.body
+        eave, wide = self.top + 0.07, 0.1
+        m.body((u0, u1), (-wide, wide), (self.deck, eave), color)
+        with m.coarse():
+            m.box(
+                (u0 - 0.012, u1 + 0.012),
+                (-wide - 0.01, wide + 0.01),
+                (eave, eave + 0.018),
+                self.roof,
+            )
+        with m.fine():
+            m.vault((u0 - 0.012, u1 + 0.012), wide + 0.01, (eave - 0.002, eave + 0.026), self.roof)
+        waist = self.top - 0.01
+        window = (u0 + 0.014, u1 - 0.014)
+        with m.coarse():
+            m.panel(window, (waist, eave - 0.016), wide + 0.0006, WINDOW)
+        parts.window_frames(
+            m, window, (waist, eave - 0.016), wide + 0.0006, shade(color, 1.3), WINDOW, 2
+        )
+        if keeping_fine():
+            with m.fine():
+                for v in ((0.03, 0.08), (-0.08, -0.03)):
+                    parts.front_plate(m, u1 + 0.0006, v, (waist, eave - 0.018), WINDOW)
+                for v in (wide + 0.0008, -wide - 0.0008):
+                    for k in range(1, 6):
+                        at = u0 + (u1 - u0) * k / 6
+                        parts.plate(
+                            m,
+                            (at - 0.0012, at + 0.0012),
+                            (self.deck + 0.01, waist - 0.008),
+                            v,
+                            shade(color, 0.72),
+                        )
+        back, front = self.cab_back, self.cab_front
+        shelter = self.top + 0.03
+        for v in (0.088, -0.088):
+            m.box((back + 0.004, back + 0.012), (v - 0.004, v + 0.004), (self.deck, shelter), color)
+        m.box((back - 0.008, front + 0.012), (-0.1, 0.1), (shelter, shelter + 0.008), self.roof)
 
     def _chassis(self, m: Model) -> None:
         """The frames, the wheels and the splashers over those rising above the running
@@ -1318,9 +1422,10 @@ class Steam:
         barrel_back = cab_front - 0.01
         if self.belpaire:
             box_front = cab_front + self.belpaire
+            wide = 0.1 if self.camelback else r + 0.002
             m.body(
                 (cab_front - 0.01, box_front),
-                (-r - 0.002, r + 0.002),
+                (-wide, wide),
                 (z - r * 0.6, top + 0.006),
                 self.body,
             )
@@ -1796,6 +1901,8 @@ class Steam:
         color = self.cab_color or self.body
         wide = 0.094 if style in (CabStyle.WOODEN, CabStyle.STEEL) else 0.09
         m.body((back + 0.002, front), (-wide, wide), (self.deck, eave), color)
+        if self.band is not None:
+            _band(m, (back + 0.014, front - 0.012), wide + 0.0006, self.band)
         overhang = 0.026 if style in (CabStyle.WOODEN, CabStyle.STEEL) else 0.014
         with m.coarse():
             m.box(
@@ -2959,8 +3066,12 @@ class Tender:
     trucks: bool = False
     truck_frames: RGB | None = None
     lettering: str | None = None
+    lettering_color: RGB = BRASS
+    lettering_outline: RGB | None = None
     lattice: RGB | None = None
     rail: RGB | None = None
+    oil: bool = False
+    band: Band | None = None
 
     def model(self) -> Model:
         m = Model()
@@ -2995,6 +3106,13 @@ class Tender:
                 m.box((0.07, h - 0.02), (-w + 0.015, w - 0.015), (top, top + 0.035), self.load)
         elif self.load == LOG:
             _cordwood(m, (-h + 0.03, h - 0.02), top, w - 0.006)
+        elif self.oil:
+            m.box(
+                (-h + 0.008, h - 0.008),
+                (-w + 0.004, w - 0.004),
+                (top - 0.004, top + 0.008),
+                self.body,
+            )
         else:
             _coal_heap(m, (-h + 0.075, h - 0.02), w - 0.012, top, self.load)
         self._fine(m)
@@ -3137,7 +3255,20 @@ class Tender:
         if self.lining is not None:
             _lining(m, (-h + 0.014, h - 0.014), (0.072, top - 0.014), w + 0.0006, self.lining)
         if self.lettering is not None:
-            _letters(m, self.lettering, (0.0, (0.072 + top - 0.014) / 2), w + 0.0012, BRASS)
+            columns = sum(len(GLYPHS[c][0]) for c in self.lettering) + len(self.lettering) - 1
+            dot = min(0.0068, (2 * h - 0.07) / columns)
+            middle = (0.0, (0.072 + top - 0.014) / 2)
+            _letters(
+                m,
+                self.lettering,
+                middle,
+                w + 0.0012,
+                self.lettering_color,
+                dot,
+                self.lettering_outline,
+            )
+        if self.band is not None:
+            _band(m, (-h + 0.01, h - 0.01), w + 0.0006, self.band)
         if self.lattice is not None:
             self._lattice(m, self.lattice)
         if self.rail is not None:
@@ -3162,8 +3293,20 @@ class Tender:
                 for u in (-h + 0.05, -h + 0.12, 0.02):
                     m.cylinder_along((u - 0.004, u + 0.004), 0.05, top + 0.048, BLACK_IRON)
             return
-        with m.fine():
-            _coal_rails(m, (-h + 0.06, h), w, top, self.body)
+        if self.oil:
+            with m.fine():
+                hatch = h * 0.35
+                m.cylinder_up(hatch, 0.024, (top + 0.008, top + 0.018), shade(self.body, 1.3), 16)
+                m.cylinder_up(hatch, 0.016, (top + 0.018, top + 0.022), shade(self.body, 1.5), 12)
+                for v in (w - 0.006, -w + 0.006):
+                    start = len(m.faces)
+                    m.cylinder_along(
+                        (-h + 0.02, h - 0.02), 0.0025, top + 0.02, parts.BRIGHT, None, 8
+                    )
+                    m.move(start, 0.0, v)
+        else:
+            with m.fine():
+                _coal_rails(m, (-h + 0.06, h), w, top, self.body)
         if self.load != LOG:
             with m.fine():
                 m.box(
@@ -3250,11 +3393,17 @@ def _coal_rails(m: Model, u: tuple[float, float], half: float, top: float, color
 
 
 def _letters(
-    m: Model, text: str, at: tuple[float, float], v: float, color: RGB, dot: float = 0.0068
+    m: Model,
+    text: str,
+    at: tuple[float, float],
+    v: float,
+    color: RGB,
+    dot: float = 0.0068,
+    outline: RGB | None = None,
 ) -> None:
     """`text` painted in GLYPHS on both sides of the model `v` out, centred at `at` (u, z),
     reading from the back on the left side and from the front on the right, each letter seven
-    dots of `dot` tall and a dot apart."""
+    dots of `dot` tall and a dot apart, and with an `outline` a third of a dot wide round it."""
     if not keeping_fine():
         return
     middle, height = at
@@ -3273,8 +3422,19 @@ def _letters(
                         a = (column + k - columns / 2) * dot
                         b = a + run * dot
                         u = (a, b) if side > 0 else (-b, -a)
+                        lift = v
+                        if outline is not None:
+                            rim = dot / 3
+                            parts.plate(
+                                m,
+                                (middle + u[0] - rim, middle + u[1] + rim),
+                                (z1 - dot - rim, z1 + rim),
+                                side * v,
+                                outline,
+                            )
+                            lift = v + parts.LAYER
                         parts.plate(
-                            m, (middle + u[0], middle + u[1]), (z1 - dot, z1), side * v, color
+                            m, (middle + u[0], middle + u[1]), (z1 - dot, z1), side * lift, color
                         )
                 column += len(rows[0]) + 1
 
@@ -4071,10 +4231,55 @@ class EngineModel:
 
 # Bare metal and glossy paint, and how much of what is round them they mirror up close.
 SHINY: dict[RGB, float] = {BRASS: 0.45, COPPER: 0.4, GLOSS_BLACK: 0.14}
+# What weathering leaves clean: glass, lamps and the sooty mouths of chimneys.
+CLEAN: frozenset[RGB] = frozenset(
+    {WINDOW, LIT_WINDOW, GLASS, LENS, SOOT, parts.LAMP, parts.TAIL_LAMP, LAMP_WHITE}
+)
 
 
-def _shiny(make: Callable[[], Model]) -> Callable[[], Model]:
-    """Builds a model with `make`, its faces of SHINY colours polished."""
+def _mix(a: RGB, b: RGB, share: float) -> RGB:
+    """`a` with `share` of the way to `b`."""
+    return (
+        round(a[0] + (b[0] - a[0]) * share),
+        round(a[1] + (b[1] - a[1]) * share),
+        round(a[2] + (b[2] - a[2]) * share),
+    )
+
+
+def _weathered(m: Model, chimney: tuple[float, float] | None) -> None:
+    """Dirties an engine's model as service does, in eighths: grime browning every face low down,
+    from none at GRIME_HEIGHT to GRIME_SHARE at the rails, and with a chimney soot on every face
+    turned up, SOOT_SHARE of it and SOOT_NEAR more beside the chimney, fading out SOOT_REACH
+    along. Polished faces and CLEAN colours stay as they are."""
+    mixed: dict[tuple[RGB, int, int], RGB] = {}
+    faces = []
+    for face in m.faces:
+        if face.polish or face.color in CLEAN:
+            faces.append(face)
+            continue
+        count = len(face.corners)
+        height = sum(c[2] for c in face.corners) / count
+        grime = round(8 * GRIME_SHARE * max(0.0, 1.0 - height / GRIME_HEIGHT))
+        soot = 0
+        if chimney is not None and face.normal[2] > 0.3:
+            along = abs(sum(c[0] for c in face.corners) / count - chimney[0])
+            near = max(0.0, 1.0 - along / SOOT_REACH)
+            soot = round(8 * (SOOT_SHARE + SOOT_NEAR * near))
+        if not grime and not soot:
+            faces.append(face)
+            continue
+        key = (face.color, grime, soot)
+        if key not in mixed:
+            mixed[key] = _mix(_mix(face.color, GRIME, grime / 8), SOOT_FALL, soot / 8)
+        faces.append(replace(face, color=mixed[key]))
+    m.faces = faces
+
+
+def _finished(
+    make: Callable[[], Model], chimney: tuple[float, float] | None = None, weathered: bool = True
+) -> Callable[[], Model]:
+    """Builds a model with `make`, its faces of SHINY colours polished and, unless kept clean,
+    weathered round its `chimney`."""
 
     def build() -> Model:
         m = make()
@@ -4082,6 +4287,8 @@ def _shiny(make: Callable[[], Model]) -> Callable[[], Model]:
             replace(face, polish=SHINY[face.color]) if face.color in SHINY else face
             for face in m.faces
         ]
+        if weathered:
+            _weathered(m, chimney)
         return m
 
     return build
@@ -4090,11 +4297,13 @@ def _shiny(make: Callable[[], Model]) -> Callable[[], Model]:
 def _entry(
     engine: Pioneer | Steam | Streamlined | SideTank | PlanetType | Unit,
     tender: Tender | Turned | None = None,
+    weathered: bool = True,
 ) -> EngineModel:
+    look = _finished(engine.model, engine.chimney, weathered)
     if tender is None:
-        return EngineModel(_shiny(engine.model), engine.half, chimney=engine.chimney)
+        return EngineModel(look, engine.half, chimney=engine.chimney)
     return EngineModel(
-        _shiny(engine.model), engine.half, _shiny(tender.model), tender.half, engine.chimney
+        look, engine.half, _finished(tender.model, None, weathered), tender.half, engine.chimney
     )
 
 
@@ -4102,7 +4311,7 @@ def _pair(unit: Unit) -> EngineModel:
     """A unit with a second one turned round at the back of its train, behind its cars, so a
     nose leads whichever way it runs."""
     tail = Turned(unit)
-    return replace(_entry(unit), tail=_shiny(tail.model), tail_half=tail.half)
+    return replace(_entry(unit), tail=_finished(tail.model), tail_half=tail.half)
 
 
 def _twin(unit: Unit) -> EngineModel:
@@ -4240,7 +4449,7 @@ ENGINES: dict[str, EngineModel] = {
             rail=BRASS,
         ),
     ),
-    "tank": _entry(SideTank(0.3, BRIGHT_BLUE, LINING_RED, (0.15, 0.04, -0.07))),
+    "tank": _entry(SideTank(0.3, BRIGHT_BLUE, LINING_RED, (0.15, 0.04, -0.07)), weathered=False),
     "goods": _entry(
         Steam(
             0.38,
@@ -4379,7 +4588,7 @@ ENGINES: dict[str, EngineModel] = {
             smokebox=BLACK_IRON,
             cylinder=RUSSIA_IRON,
             domes=(0.1, -0.05),
-            dome_color=MOGUL_GREEN,
+            dome_color=BRASS,
             stack=0.14,
             chimney_style=Stack.DIAMOND,
             lamps=Lamps.OIL,
@@ -4463,8 +4672,8 @@ ENGINES: dict[str, EngineModel] = {
     "mallet": _entry(
         Steam(
             0.52,
-            BLACK_IRON,
-            BLACK_IRON,
+            SLATE,
+            SLATE_ROOF,
             ((0.27, 0.18, 0.09), (-0.07, -0.16, -0.25)),
             0.042,
             BLACK_IRON,
@@ -4474,10 +4683,10 @@ ENGINES: dict[str, EngineModel] = {
             cab=0.21,
             cab_style=CabStyle.STEEL,
             smokebox=(84, 84, 92),
-            cylinder=BLACK_IRON,
-            trim=(70, 70, 76),
+            cylinder=SLATE,
+            trim=SLATE_ROOF,
             domes=(0.04, -0.12),
-            dome_color=BLACK_IRON,
+            dome_color=SLATE,
             stack=0.07,
             chimney_style=Stack.SHORT,
             lamps=Lamps.ELECTRIC,
@@ -4491,12 +4700,15 @@ ENGINES: dict[str, EngineModel] = {
         ),
         Tender(
             0.28,
-            BLACK_IRON,
+            SLATE,
             (0.2, 0.12, -0.12, -0.2),
             top=0.24,
             trim=None,
             trucks=True,
             wheel=BLACK_IRON,
+            oil=True,
+            lettering="SOUTHERN PACIFIC",
+            lettering_color=SP_WHITE,
         ),
     ),
     "pacific": _entry(
@@ -4570,8 +4782,8 @@ ENGINES: dict[str, EngineModel] = {
     "big_boy": _entry(
         Steam(
             0.6,
-            BLACK_IRON,
-            BLACK_IRON,
+            UP_DARK_GREY,
+            shade(UP_DARK_GREY, 0.75),
             ((0.3, 0.21, 0.12, 0.03), (-0.145, -0.235, -0.325, -0.415)),
             0.045,
             BLACK_IRON,
@@ -4582,11 +4794,11 @@ ENGINES: dict[str, EngineModel] = {
             cab_style=CabStyle.STEEL,
             smokebox=UP_GRAPHITE,
             smokebox_length=0.26,
-            cylinder=BLACK_IRON,
-            trim=(64, 64, 70),
+            cylinder=UP_DARK_GREY,
+            trim=shade(UP_DARK_GREY, 0.8),
             domes=(0.08, -0.08),
             dome=(0.04, 0.045),
-            dome_color=BLACK_IRON,
+            dome_color=UP_DARK_GREY,
             stack=0.06,
             chimney_style=Stack.SHORT,
             lamps=Lamps.ELECTRIC,
@@ -4595,16 +4807,22 @@ ENGINES: dict[str, EngineModel] = {
             pumps=True,
             walschaerts=True,
             beam=BLACK_IRON,
+            edge=UP_YELLOW,
+            band=Band(UP_LIGHT_GREY, UP_YELLOW, (0.13, 0.19)),
         ),
         Tender(
             0.36,
-            BLACK_IRON,
+            UP_DARK_GREY,
             (0.28, 0.19, 0.1, -0.1, -0.19, -0.28),
             top=0.26,
             trim=None,
             width=0.092,
             trucks=True,
             wheel=BLACK_IRON,
+            lettering="UNION PACIFIC",
+            lettering_color=UP_YELLOW,
+            lettering_outline=UP_RED,
+            band=Band(UP_LIGHT_GREY, UP_YELLOW, (0.13, 0.19)),
         ),
     ),
     "mixed_diesel": _entry(
@@ -4713,36 +4931,39 @@ ENGINES: dict[str, EngineModel] = {
     "consolidation": _entry(
         Steam(
             0.46,
-            RUSSIA_IRON,
-            BLACK_IRON,
+            OXIDE_RED,
+            OXIDE_ROOF,
             ((0.2, 0.09, -0.02, -0.13),),
             0.046,
             BLACK_IRON,
             leading=(0.335,),
             radius=0.08,
-            cab=0.22,
-            cab_color=BLACK_IRON,
+            cab=0.09,
+            cab_color=OXIDE_RED,
             cab_style=CabStyle.WOODEN,
             smokebox=BLACK_IRON,
-            cylinder=BLACK_IRON,
-            domes=(0.12, -0.04),
-            dome_color=BLACK_IRON,
+            cylinder=OXIDE_RED,
+            domes=(0.16, 0.02),
+            dome_color=OXIDE_RED,
             stack=0.11,
             lamps=Lamps.OIL,
             cowcatcher=BLACK_IRON,
-            bell=0.045,
+            bell=0.09,
             pumps=True,
             trim=BRASS,
             bands=4,
+            belpaire=0.18,
+            camelback=0.13,
         ),
         Tender(
             0.27,
-            BLACK_IRON,
+            OXIDE_RED,
             (0.19, 0.11, -0.11, -0.19),
             top=0.22,
             trim=None,
             trucks=True,
             wheel=BLACK_IRON,
+            lettering="READING",
         ),
     ),
     "ten_wheeler": _entry(
