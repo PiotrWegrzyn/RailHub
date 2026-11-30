@@ -119,7 +119,7 @@ class PortWindow:
         imgui.same_line(right - imgui.calc_text_size(label).x - 2 * kit.BUTTON_PADDING[0])
         if kit.button(f"{label}##port shares"):
             shares(cell, kind)
-        section("Gives")
+        section("Supply")
         for slot in port.gives:
             _good_row(slot.good, slot.tier, f"{ports.amount(slot):,.0f} a month", _source(slot))
         for good, landed in port.landed.items():
@@ -127,7 +127,7 @@ class PortWindow:
                 _good_row(good, None, f"{landed:,.0f} landed", "by ship")
         if not port.gives and not port.landed:
             imgui.text_disabled("Nothing")
-        section("Takes")
+        section("Demand")
         for slot in port.takes:
             _good_row(slot.good, slot.tier, f"{ports.amount(slot):,.0f} a month", _source(slot))
         for good in port.ships:
