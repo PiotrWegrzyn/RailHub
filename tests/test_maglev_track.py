@@ -57,6 +57,29 @@ def test_nothing_but_a_maglev_runs_on_maglev_track() -> None:
     assert railway.route(WEST, EAST) is not None
 
 
+def test_stations_joined_only_by_a_guideway_count_as_joined() -> None:
+    railway = two_lines()
+
+    connected = railway.connected()
+
+    assert connected == {WEST, EAST, (2, 3), (2, 20)}
+
+
+def test_rails_running_on_as_a_guideway_join_no_stations() -> None:
+    constructions = Constructions(flat_map())
+    growth = Growth(constructions, GrowthRule(trades=False))
+    build_station(growth, WEST)
+    build_station(growth, EAST)
+    for start, end, maglev in ((WEST, (6, 12), False), ((6, 12), EAST, True)):
+        route = plan_route(constructions, start, end, maglev=maglev)
+        assert route is not None
+        lay_route(growth, route)
+
+    connected = Railway(constructions).connected()
+
+    assert connected == set()
+
+
 def test_a_maglev_without_a_guideway_says_so() -> None:
     railway = two_lines()
     train = Train("Maglev 1", engine="maglev")
