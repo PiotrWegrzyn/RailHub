@@ -9,13 +9,16 @@ from screens import gui_context
 from railroads.sim.constructions import Building, BuildingKind, Constructions, Track, TrackWidth
 from railroads.sim.geo import Bounds
 from railroads.sim.grids import Grid, HexGrid, SquareGrid
+from railroads.sim.ports import TIER_COLOURS
+from railroads.sim.rarity import RARITY
 from railroads.sim.tilemap import Relief, Temperature, Terrain, TileMap, Vegetation
 from railroads.ui import building_spots
 from railroads.ui.build_menu import _parallel_lines, draw_track
 from railroads.ui.building_spots import BuildingSpots, Plot, plots_of
 from railroads.ui.buildings import DOTS, dot_looks, draw_building_dots
 from railroads.ui.iso_camera import IsoCamera
-from railroads.ui.pixel.dots_shader import dot_vertices
+from railroads.ui.pixel import dots_shader
+from railroads.ui.pixel.dots_shader import dot_vertices, icon_looks
 
 
 def make_constructions(grid_type: type[Grid] = HexGrid) -> Constructions:
@@ -136,6 +139,24 @@ def test_each_building_dot_is_two_triangles_at_its_spot_in_its_kinds_colour() ->
     assert {tuple(corner) for corner in first["corner"]} == {(-1, -1), (1, -1), (1, 1), (-1, 1)}
     assert np.allclose(first["radius"], radius)
     assert (first["tint"] == (*rgb, 255)).all()
+
+
+@pytest.mark.parametrize(
+    ("kind", "glyph"),
+    [
+        (BuildingKind.TENEMENT, dots_shader.HOME),
+        (BuildingKind.FARM, dots_shader.FARM),
+        (BuildingKind.IRON_MINE, dots_shader.MINE),
+        (BuildingKind.BAKERY, dots_shader.WORKS),
+        (BuildingKind.CHURCH, dots_shader.OTHER),
+    ],
+)
+def test_a_badge_shows_its_buildings_rarity_and_kind(kind: BuildingKind, glyph: int) -> None:
+    radii, colours = icon_looks([kind])
+
+    assert tuple(colours[0, :3]) == TIER_COLOURS[RARITY[kind]]
+    assert 255 - colours[0, 3] == glyph
+    assert radii[0] == dots_shader.ICON
 
 
 def test_a_field_covers_its_whole_cell() -> None:
