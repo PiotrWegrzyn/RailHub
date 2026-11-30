@@ -3,15 +3,15 @@ roof, with a striped awning over its shop window, a domed bread oven and a tall 
 a dairy is whitewashed with a blue roof and blue trim, milk churns out front and cows in a fenced
 yard beside it."""
 
+import math
+
+from railroads.ui.pixel.art.grounds import lay
 from railroads.ui.pixel.art.industry import (
-    _bed,
     _door,
-    _footing,
     _ring,
     _roof_rows,
     _sack,
     _smoking_chimney,
-    _track,
     _window,
 )
 from railroads.ui.pixel.art.painter import (
@@ -48,6 +48,24 @@ DAIRY_BLUE: RGB = (58, 104, 178)
 CHURN: RGB = (204, 208, 216)
 HIDE: RGB = (242, 240, 234)
 PATCH: RGB = (40, 36, 36)
+
+
+def _apron(p: Painter, outline: list[Point], surface: str) -> None:
+    """`surface` laid where the trade works round a shop or dairy, over `outline` rounded off,
+    its edge frayed into the grass; its corners behind the walls are hidden by them."""
+    for _ in range(3):
+        outline = [
+            q
+            for a, b in zip(outline, outline[1:] + outline[:1], strict=True)
+            for q in (
+                (0.75 * a[0] + 0.25 * b[0], 0.75 * a[1] + 0.25 * b[1]),
+                (0.25 * a[0] + 0.75 * b[0], 0.25 * a[1] + 0.75 * b[1]),
+            )
+        ]
+    lay(p, outline, surface, fray=0.6, seed=7)
+
+
+_ROUND = [2 * math.pi * k / 28 for k in range(28)]
 
 
 def _awning(p: Painter, a: Point, b: Point, span: tuple[float, float], drop: float) -> None:
@@ -113,11 +131,26 @@ def _bakery_front(p: Painter, top: Top, height: float, span: tuple[float, float]
 def bakery() -> Sprite:
     """A honey-coloured baker's house under a red roof, a striped awning over its window of loaves,
     a gold loaf hung by the door, a domed bread oven glowing beside it and a tall chimney smoking."""
-    p = Painter(26, 34, (12, 27))
-    foot = _footing(0, 0, 7, 7)
-    _bed(p, foot, margin=1)
+    p = Painter(26, 36, (12, 27))
+    _apron(
+        p,
+        [
+            (-7.6, -0.4),
+            (-10.2, 1.8),
+            (-10.4, 4.2),
+            (-7.6, 5.8),
+            (-3.6, 6.6),
+            (0.4, 6.4),
+            (4.4, 5.8),
+            (8.8, 5.4),
+            (11.6, 3.6),
+            (11.0, 1.0),
+            (7.4, -0.4),
+            (0.0, -2.0),
+        ],
+        "earth",
+    )
     p.shadow(10, 3)
-    _track(p, foot[0], foot[1], (0.64, 0.86), 3, (190, 172, 136), ruts=False)
     top = p.box(0, 0, 7, 5.5, CRUST, None)
     left, front, right, _ = top
     _bakery_front(p, top, 5.5, (0.06, 0.56))
@@ -135,10 +168,25 @@ def big_bakery() -> Sprite:
     """A long two-storey bakery under a red roof, its whole shop front under a striped awning,
     two oven chimneys smoking, a gold loaf on its ridge and flour sacks piled by the door."""
     p = Painter(36, 44, (17, 34))
-    foot = _footing(0, 0, 16, 8)
-    _bed(p, foot)
+    _apron(
+        p,
+        [
+            (-12.6, -2.2),
+            (-15.8, 0.6),
+            (-16.4, 3.4),
+            (-13.6, 5.6),
+            (-8.0, 7.4),
+            (-2.0, 8.8),
+            (3.8, 9.0),
+            (9.0, 8.0),
+            (15.4, 6.0),
+            (16.0, 3.0),
+            (13.0, 1.6),
+            (4.0, -2.0),
+        ],
+        "setts",
+    )
     p.shadow(14, 4)
-    _track(p, foot[0], foot[1], (0.72, 0.88), 4, (190, 172, 136), ruts=False)
     top = p.hall(0, 0, 16, 8, 10, CRUST, None)
     left, front, right, _ = top
     _bakery_front(p, top, 10, (0.04, 0.66))
@@ -159,13 +207,29 @@ def mega_bakery() -> Sprite:
     """A great bread works: a long honey-coloured hall with rows of windows and a shop under a
     striped awning at its end, three smoking oven stacks, two white flour silos behind it, a big
     gold loaf over the door and flour sacks stacked out front."""
-    p = Painter(48, 52, (24, 40))
+    p = Painter(48, 54, (24, 40))
     for x, y in ((9, -9), (15, -6)):
         _silo(p, x, y, 16, MILK, BAKERY_ROOF)
-    foot = _footing(-2, 0, 22, 10)
-    _bed(p, foot)
+    _apron(
+        p,
+        [
+            (-18.6, -3.2),
+            (-23.0, 0.6),
+            (-23.4, 3.8),
+            (-20.0, 6.0),
+            (-12.0, 8.2),
+            (-4.0, 10.2),
+            (2.0, 11.4),
+            (8.6, 11.6),
+            (13.0, 9.6),
+            (17.6, 6.4),
+            (18.4, 3.4),
+            (14.6, 2.6),
+            (0.0, -3.0),
+        ],
+        "setts",
+    )
     p.shadow(19, 5)
-    _track(p, foot[0], foot[1], (0.78, 0.92), 5, (190, 172, 136), ruts=False)
     top = p.hall(-2, 0, 22, 10, 10, CRUST, None)
     left, front, right, _ = top
     _plinth(p, top, 10, CRUST)
@@ -206,10 +270,17 @@ def _churns(p: Painter, x: float, y: float, count: int) -> None:
 
 
 def _cow_yard(p: Painter, x: float, y: float, half: float, cows: tuple[Point, ...]) -> None:
-    """A fenced yard of trodden grass centred at (x, y) with black-and-white cows in it, one at
-    each of `cows`, drawn twice their size (BEAST)."""
+    """A fenced yard of trodden earth centred at (x, y), muddy round its middle, with
+    black-and-white cows in it, one at each of `cows`, drawn twice their size (BEAST)."""
+    left, back, right, near = _paddock(x, y, half - 0.6)
+    lay(p, [left, back, right, near], "earth", fray=0.5, seed=3)
+    lay(
+        p,
+        [(x + half * 0.5 * math.cos(a), y + half * 0.24 * math.sin(a)) for a in _ROUND],
+        "mud",
+        seed=4,
+    )
     left, back, right, near = _paddock(x, y, half)
-    p.polygon([left, back, right, near], (118, 150, 70))
     _fence(p, left, back, METRE)
     _fence(p, back, right, METRE)
     for k, (cx, cy) in enumerate(sorted(cows, key=lambda cow: cow[1])):
@@ -239,10 +310,23 @@ def _milk_sign(p: Painter, a: Point, b: Point, t: float, drop: float, half: floa
 def dairy() -> Sprite:
     """A whitewashed dairy under a blue roof with blue trim and door, a blue sign with a drop of
     milk, a row of milk churns by its door and two cows in a fenced yard beside it."""
-    p = Painter(32, 26, (17, 19))
+    p = Painter(32, 28, (17, 19))
     _cow_yard(p, -9, 1, 6.5, ((-9, 0), (-6, 2.5)))
-    foot = _footing(4, -1, 6, 6)
-    _bed(p, foot, margin=1)
+    _apron(
+        p,
+        [
+            (-2.4, -1.0),
+            (-3.0, 1.4),
+            (-0.8, 3.6),
+            (3.4, 5.6),
+            (7.6, 6.6),
+            (11.6, 5.6),
+            (12.8, 3.2),
+            (10.8, -0.6),
+            (4.0, -2.0),
+        ],
+        "earth",
+    )
     p.shadow(9, 2.5, 2)
     top = p.box(4, -1, 6, 6, WHITEWASH, None)
     left, front, right, _ = top
@@ -259,11 +343,25 @@ def dairy() -> Sprite:
 def big_dairy() -> Sprite:
     """A long whitewashed dairy hall under a blue roof with blue trim and doors, a white milk tank
     banded in blue behind it, churns lined up out front and three cows in a fenced yard."""
-    p = Painter(40, 36, (21, 26))
+    p = Painter(40, 40, (21, 26))
     _silo(p, 10, -6, 13, MILK, DAIRY_BLUE)
     _cow_yard(p, -11, 2, 8, ((-13, 1), (-9, -1), (-9, 4)))
-    foot = _footing(4, 0, 14, 7)
-    _bed(p, foot)
+    _apron(
+        p,
+        [
+            (-6.8, -1.6),
+            (-7.4, 1.0),
+            (-4.4, 4.2),
+            (0.8, 7.6),
+            (4.6, 10.4),
+            (10.2, 10.8),
+            (14.6, 8.0),
+            (17.0, 4.4),
+            (15.4, 1.4),
+            (4.0, -2.0),
+        ],
+        "gravel",
+    )
     p.shadow(12, 3.5)
     top = p.hall(4, 0, 14, 7, 8, WHITEWASH, None)
     left, front, right, _ = top
@@ -283,12 +381,26 @@ def mega_dairy() -> Sprite:
     """A great creamery: a long whitewashed hall under a blue roof with rows of windows, a big blue
     sign with a drop of milk, three tall white milk tanks banded in blue, churns stacked on the
     loading ramp and cows in a fenced yard."""
-    p = Painter(48, 46, (24, 34))
+    p = Painter(48, 50, (24, 34))
     for x, y in ((6, -11), (11, -9), (16, -6)):
         _silo(p, x, y, 20, MILK, DAIRY_BLUE)
     _cow_yard(p, -14, 4, 8, ((-16, 3), (-12, 1), (-12, 6)))
-    foot = _footing(2, 0, 20, 9)
-    _bed(p, foot)
+    _apron(
+        p,
+        [
+            (-12.8, -2.6),
+            (-5.0, 1.0),
+            (-4.6, 5.8),
+            (-1.6, 9.8),
+            (3.8, 12.8),
+            (9.6, 12.6),
+            (14.6, 9.6),
+            (19.0, 5.6),
+            (17.6, 2.4),
+            (4.0, -2.0),
+        ],
+        "gravel",
+    )
     p.shadow(17, 4.5)
     top = p.hall(2, 0, 20, 9, 10, WHITEWASH, None)
     left, front, right, _ = top

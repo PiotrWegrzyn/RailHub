@@ -12,6 +12,7 @@ from itertools import pairwise
 
 import numpy as np
 
+from railroads.ui.pixel.art import grounds
 from railroads.ui.pixel.art.homes import (
     Face,
     Frame,
@@ -44,7 +45,6 @@ GAS_GLASS: RGB = (42, 50, 60)
 GAS_LOUVRE: RGB = (58, 54, 54)
 GAS_COAL: RGB = (42, 40, 44)
 GAS_COKE: RGB = (104, 102, 100)
-GAS_ASH_YARD: RGB = (104, 98, 90)
 GAS_COAL_DUST: RGB = (64, 60, 60)
 GAS_PIPE: RGB = (56, 60, 64)
 GAS_CONDENSER_IRON: RGB = (90, 94, 98)
@@ -1163,10 +1163,10 @@ def _gas_wagon(p: Painter, f: Frame, u: float, v: float, rng: random.Random) -> 
 
 
 def _gas_yard(p: Painter, f: Frame, outline: list[tuple[float, float]], rng: random.Random) -> None:
-    """The ground of a gasworks: ash and cinders trodden hard over `outline`, darkened with coal
-    dust in patches."""
+    """The ground of a gasworks: ash and cinders trodden hard over `outline`, frayed into the
+    grass at its edge and darkened with coal dust in patches."""
     m = METRE
-    p.polygon([f.at(u, v) for u, v in outline], GAS_ASH_YARD)
+    grounds.lay_ground(p, f, outline, "cinders", seed=len(outline))
     cu = sum(u for u, _ in outline) / len(outline)
     cv = sum(v for _, v in outline) / len(outline)
     blobs = []

@@ -2,12 +2,11 @@
 clock towers with gilded domes, halls of mirrors under a glass dome, and steelworks of blast
 furnaces and converters throwing fire."""
 
+from railroads.ui.pixel.art import grounds
 from railroads.ui.pixel.art.industry import (
     STEEL_COKE,
-    STEEL_GROUND,
     STEEL_LIME,
     STEEL_ORE,
-    _bed,
     _door,
     _footing,
     _ring,
@@ -98,6 +97,24 @@ def _clock_tower(p: Painter, x: float, y: float, half: float, tall: float, face:
     return top
 
 
+def _show_ground(
+    p: Painter,
+    foot: Top,
+    surface: str,
+    reach: tuple[float, float, float],
+    kerb: bool = False,
+    seed: int = 0,
+) -> None:
+    """Lays `surface` round a block's foot, drawn before the block: `reach` gives how far it runs
+    out past the lit wall, past the shaded wall and past the two back walls."""
+    left, front, right, _ = foot
+    lit, shaded, back = reach
+    length, depth = front[0] - left[0], right[0] - front[0]
+    corners = [(-back, -lit), (length + shaded, -lit), (length + shaded, depth + back)]
+    corners.append((-back, depth + back))
+    grounds.lay(p, [_iso(*left, u, v) for u, v in corners], surface, kerb=kerb, seed=seed)
+
+
 def _pocket_watch(p: Painter, x: float, y: float) -> None:
     """A big gold pocket watch hung from a bracket at (x, y) as a sign."""
     p.line([(x, y), (x - 3, y)], HANDS)
@@ -110,10 +127,10 @@ def big_clock_maker() -> Sprite:
     a big pocket watch hung out as a sign, and a square clock tower behind it under a copper
     spire."""
     p = Painter(36, 50, (17, 40))
+    foot = _footing(0, 0, 14, 7)
+    _show_ground(p, foot, "flagstones", (3.6, 2.2, 0.4), True, 101)
     p.shadow(13, 3.5)
     _clock_tower(p, 2, -5, 3.4, 22, 1.9)
-    foot = _footing(0, 0, 14, 7)
-    _bed(p, foot)
     top = p.hall(0, 0, 14, 7, 9, STONE_WALL, None)
     left, front, right, _ = top
     _plinth(p, top, 9, STONE_WALL)
@@ -133,12 +150,14 @@ def big_clock_maker() -> Sprite:
 def mega_clock_maker() -> Sprite:
     """A grand watch manufactory: a long stone hall of three storeys of windows under a slate roof
     with green trim, and a tall clock tower before its middle with big clocks on its walls and a
-    gilded dome, its foot set in a garden with a gravel path."""
+    gilded dome and a gravel path leading to its door."""
     p = Painter(50, 62, (25, 50))
-    p.blob(-14, 1, 4, 9, (120, 168, 84))
-    p.shadow(19, 5)
     foot = _footing(0, 0, 24, 9)
-    _bed(p, foot)
+    _show_ground(p, foot, "flagstones", (2.0, 2.0, 0.4), True, 102)
+    gx, gy = _on_wall(foot[0], foot[1], 0.42, 0)
+    path = [(gx - 2.4, gy + 0.8), (gx + 2.4, gy + 3.2), (gx - 6, gy + 8.4), (gx - 10.6, gy + 6.2)]
+    grounds.lay(p, path, "gravel", fray=0.4, seed=102)
+    p.shadow(19, 5)
     top = p.hall(0, 0, 24, 9, 12, STONE_WALL, None)
     left, front, right, _ = top
     _plinth(p, top, 12, STONE_WALL)
@@ -149,10 +168,6 @@ def mega_clock_maker() -> Sprite:
     _bands(p, left, front, right, 0.6, GREEN, shade(GREEN, 0.8))
     p.gable(top, 5, SLATE, STONE_WALL)
     _roof_rows(p, top, 5, SLATE, (0.25, 0.5, 0.75))
-    gx, gy = _on_wall(foot[0], foot[1], 0.42, 0)
-    p.polygon(
-        [(gx - 2, gy + 1), (gx + 2, gy + 3), (gx - 6, gy + 8), (gx - 10, gy + 6)], (206, 196, 170)
-    )
     tower = _clock_tower(p, gx, gy + 1.5, 4, 30, 2.6)
     tl, tf, tr, _ = tower
     _door(p, tl, tf, (0.3, 0.7), 26, 30, GREEN)
@@ -202,10 +217,10 @@ def big_mirror_maker() -> Sprite:
     """A pale mirror works with a row of tall arched mirrors in gilt frames for a front, a gilded
     cornice, a glasshouse workshop beside it, and mirrors leant outside glinting in the sun."""
     p = Painter(38, 36, (18, 26))
+    foot = _footing(-1, 1, 14, 7)
+    _show_ground(p, foot, "flagstones", (6.8, 2.4, 0.4), True, 103)
     p.shadow(14, 3.5)
     _glasshouse(p, 10, -3, 7, 6, 5)
-    foot = _footing(-1, 1, 14, 7)
-    _bed(p, foot)
     top = p.hall(-1, 1, 14, 7, 9, MIRROR_WALL, None)
     left, front, right, _ = top
     _plinth(p, top, 9, MIRROR_WALL)
@@ -228,10 +243,10 @@ def mega_mirror_maker() -> Sprite:
     between gilt pilasters, under a slate roof crowned with a glass dome banded in gold, with a
     glasshouse wing behind, a cart of mirrors at its door and glints all over it."""
     p = Painter(52, 50, (26, 37))
+    foot = _footing(-2, 1, 24, 9)
+    _show_ground(p, foot, "flagstones", (5.2, 2.2, 0.4), True, 104)
     p.shadow(20, 5)
     _glasshouse(p, 12, -6, 10, 7, 6)
-    foot = _footing(-2, 1, 24, 9)
-    _bed(p, foot)
     top = p.hall(-2, 1, 24, 9, 12, MIRROR_WALL, None)
     left, front, right, _ = top
     _plinth(p, top, 12, MIRROR_WALL)
@@ -288,7 +303,7 @@ def big_steel_mill() -> Sprite:
         return x, y - z * m
 
     ground = [(-2, 1), (8, -7.5), (60, -7.5), (58, 12), (44, 28), (10, 28), (-6, 14)]
-    p.polygon([at(u, v) for u, v in ground], STEEL_GROUND)
+    grounds.lay(p, [at(u, v) for u, v in ground], "cinders", seed=105)
     p.soft([(*at(-4, 10), *at(16, 0))], shade(STEEL_ORE, 0.9), 0.35, 1.5)
     p.shadow(22, 6, 2)
     for u in (21, 28, 35):
@@ -345,7 +360,7 @@ def mega_steel_mill() -> Sprite:
         return _iso(0, 0, (u - 28) * m, (v - 10) * m)
 
     ground = [(-6, 4), (6, -8), (64, -8), (62, 12), (40, 32), (0, 32), (-9, 18)]
-    p.polygon([at(u, v) for u, v in ground], STEEL_GROUND)
+    grounds.lay(p, [at(u, v) for u, v in ground], "cinders", seed=106)
     p.soft([(*at(-6, 12), *at(12, 2))], shade(STEEL_ORE, 0.9), 0.35, 1.5)
     p.shadow(25, 7, 1)
     for u in (12, 18, 24, 30):

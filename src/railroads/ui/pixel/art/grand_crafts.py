@@ -8,6 +8,9 @@ import math
 from collections.abc import Callable
 from itertools import pairwise
 
+import numpy as np
+
+from railroads.ui.pixel.art import grounds
 from railroads.ui.pixel.art.commerce import _lamp_post
 from railroads.ui.pixel.art.crafts import (
     BUCKLE,
@@ -16,13 +19,11 @@ from railroads.ui.pixel.art.crafts import (
     SADDLE_TAN,
     SADDLER_BAY,
     SADDLER_BRICK,
-    SADDLER_COBBLES,
     SADDLER_GLASS,
     SADDLER_GREEN,
     SADDLER_IRON,
     SADDLER_LACQUER,
     SADDLER_LAMPLIT,
-    SADDLER_PAVING,
     SADDLER_SIGN,
     SADDLER_SLATE,
     SADDLER_STONE,
@@ -36,7 +37,6 @@ from railroads.ui.pixel.art.crafts import (
     WEAVE_RUGS,
     WEAVE_SAFFRON,
     WEAVE_TIMBER,
-    WEAVE_YARD,
     _broken_roof,
     _hip,
     _saddle_arcade,
@@ -73,17 +73,14 @@ from railroads.ui.pixel.art.industry import (
     SHOE_SLATE,
     SHOE_TRIM,
     SMOKE,
-    SOIL,
     TAN_HIDES,
     TAN_LIME,
     TAN_LIQUORS,
-    TAN_MUD,
     TAN_OAK,
     TAN_OCHRE,
     TAN_ROOF,
     TAN_SLAT,
     _anvil,
-    _bed,
     _bundle,
     _chair,
     _chimney,
@@ -120,7 +117,6 @@ from railroads.ui.pixel.art.industry import (
     _tan_frame,
     _tan_louvres,
     _tan_pit,
-    _track,
     _window,
 )
 from railroads.ui.pixel.art.painter import (
@@ -163,8 +159,6 @@ CLOTH_BALE: RGB = (232, 220, 196)
 
 GOLD: RGB = (232, 190, 80)
 
-PAVING: RGB = (176, 170, 158)
-
 BOARD: RGB = (226, 190, 134)
 JOINER_ROOF: RGB = (98, 74, 58)
 SAWDUST: RGB = (222, 196, 140)
@@ -173,7 +167,6 @@ LEG: RGB = (110, 80, 56)
 PAPER_WALL: RGB = (192, 168, 136)
 PAPER_ROOF: RGB = (100, 86, 80)
 WATER: RGB = (84, 140, 196)
-BANK: RGB = (96, 88, 62)
 WHEEL: RGB = (98, 72, 50)
 FOAM: RGB = (226, 238, 244)
 ROLL: RGB = (240, 240, 234)
@@ -189,7 +182,6 @@ MASTHEAD: RGB = (170, 40, 40)
 
 FORGE_WALL: RGB = (92, 84, 82)
 FORGE_ROOF: RGB = (60, 60, 68)
-FORGE_GROUND: RGB = (62, 58, 56)
 GLOW: RGB = (238, 132, 40)
 HOT: RGB = (255, 208, 112)
 COAL: RGB = (48, 46, 50)
@@ -200,7 +192,6 @@ HANDLE: RGB = (150, 112, 74)
 ENGINE_ROOF: RGB = (82, 84, 96)
 BRASS: RGB = (222, 180, 74)
 CRANE: RGB = (214, 168, 40)
-GRAVEL: RGB = (140, 134, 120)
 CASTING: RGB = (88, 90, 98)
 RAIL: RGB = (96, 92, 90)
 SLEEPER: RGB = (110, 84, 60)
@@ -208,8 +199,89 @@ DOORWAY_PRESS: RGB = (54, 46, 48)
 METAL_GREEN: RGB = (60, 100, 80)
 
 
+def _crafts_lay(
+    p: Painter,
+    at: Callable[[float, float], Point],
+    corners: list[tuple[float, float]],
+    surface: str,
+    seed: int = 0,
+    cut: float = 3.0,
+    kerb: bool = False,
+) -> None:
+    """Lays `surface` over the ground inside `corners`, placed on the ground by `at`, every corner
+    cut `cut` of their units back so the yard follows the work rather than a ruled outline."""
+    outline = []
+    for k, (u, v) in enumerate(corners):
+        for nu, nv in (corners[k - 1], corners[(k + 1) % len(corners)]):
+            t = min(cut / max(math.hypot(nu - u, nv - v), 1e-6), 0.4)
+            outline.append(at(u + (nu - u) * t, v + (nv - v) * t))
+    grounds.lay(p, outline, surface, kerb=kerb, seed=seed)
+
+
+def _crafts_oval(left: float, top: float, right: float, bottom: float) -> list[Point]:
+    """Points round the oval on the ground filling the box from (left, top) to (right, bottom)."""
+    x, y, a, b = (left + right) / 2, (top + bottom) / 2, (right - left) / 2, (bottom - top) / 2
+    return [
+        (x + a * math.cos(t), y + b * math.sin(t)) for t in np.linspace(0, 2 * math.pi, 25)[:-1]
+    ]
+
+
+def _crafts_flat(x: float, y: float) -> Point:
+    """A spot on the ground given in painter units, for _crafts_lay."""
+    return x, y
+
+
+def _crafts_bed(p: Painter, foot: Top, surface: str, margin: float, seed: int = 0) -> None:
+    """Lays `surface` round a block's foot `margin` units out past its walls, its edge frayed into
+    the grass; drawn before the block."""
+    left, front, right, back = foot
+    outline = [
+        (left[0] - 2 * margin, left[1]),
+        (back[0], back[1] - margin),
+        (right[0] + 2 * margin, right[1]),
+        (front[0], front[1] + margin),
+    ]
+    grounds.lay(p, outline, surface, seed=seed)
+
+
+def _crafts_path(
+    p: Painter,
+    a: Point,
+    b: Point,
+    span: tuple[float, float],
+    length: float,
+    surface: str,
+    seed: int = 0,
+) -> None:
+    """A way of `surface` leading `length` units out across the ground from a door at `span` along
+    the foot of the wall from ground corner `a` to `b`, widening as it goes."""
+    out = (-1 if b[1] > a[1] else 1, 0.5)
+    t0, t1 = span
+    flare = 0.25 * length / max(1.0, math.dist(a, b))
+
+    def away(t: float, k: float) -> Point:
+        x, y = _on_wall(a, b, t, 0)
+        return x + out[0] * k, y + out[1] * k
+
+    outline = [away(t0, -1), away(t1, -1), away(t1 + flare, length), away(t0 - flare, length)]
+    grounds.lay(p, outline, surface, fray=0.6, seed=seed)
+
+
 def _rails(p: Painter, a: Point, b: Point, ties: int = 6) -> None:
-    """A short rail siding on sleepers across the ground from `a` to `b`."""
+    """A short rail siding on sleepers in a bed of ballast across the ground from `a` to `b`."""
+    across = (1.6, 0.8) if (b[0] - a[0]) * (b[1] - a[1]) < 0 else (1.6, -0.8)
+    grounds.lay(
+        p,
+        [
+            (a[0] - across[0], a[1] - across[1]),
+            (b[0] - across[0], b[1] - across[1]),
+            (b[0] + across[0], b[1] + across[1]),
+            (a[0] + across[0], a[1] + across[1]),
+        ],
+        "gravel",
+        fray=0.3,
+        seed=58,
+    )
     for k in range(ties + 1):
         x, y = _on_wall(a, b, k / ties, 0)
         p.line([(x - 1, y - 0.5), (x + 1, y + 0.5)], SLEEPER)
@@ -325,10 +397,11 @@ def big_textile_mill() -> Sprite:
     cloth by the door."""
     p = Painter(52, 74, (25, 56))
     mill_foot, shed_foot = _footing(-4, -3, 22, 9), _footing(11, 6, 12, 9)
-    _bed(p, mill_foot)
-    _bed(p, shed_foot)
+    _crafts_bed(p, mill_foot, "setts", 2.2, 51)
+    _crafts_bed(p, shed_foot, "setts", 1.2, 51)
+    _crafts_lay(p, _crafts_flat, [(-14, 1), (-4, -4), (10, 4), (6, 15), (-4, 12)], "setts", 51, 3)
     p.shadow(20, 5, reach=4)
-    _track(p, shed_foot[1], shed_foot[2], (0.35, 0.7), 3)
+    _crafts_path(p, shed_foot[1], shed_foot[2], (0.3, 0.75), 5, "setts", 51)
     cap = _chimney(p, 15, -3, -42, shade(MILL_WALL, 0.92))
     _ring(p, 15, -3 + (cap + 3) * 0.45, 1.5, shade(MILL_WALL, 0.7))
     _smoke(p, 16, cap - 3, puffs=3)
@@ -353,10 +426,11 @@ def mega_textile_mill() -> Sprite:
     every dye hung out to dry in rows before it and bales of cloth stacked by the door."""
     p = Painter(64, 82, (31, 62))
     mill_foot, shed_foot = _footing(-6, -5, 28, 10), _footing(18, 5, 12, 11)
-    _bed(p, mill_foot)
-    _bed(p, shed_foot)
+    _crafts_bed(p, mill_foot, "setts", 2.4, 52)
+    _crafts_bed(p, shed_foot, "setts", 1.45, 52)
+    _crafts_lay(p, _crafts_flat, [(-12, -2), (0, -6), (16, 5), (12, 18), (0, 14)], "setts", 52, 3)
     p.shadow(25, 6, reach=4)
-    _track(p, shed_foot[1], shed_foot[2], (0.3, 0.6), 3)
+    _crafts_path(p, shed_foot[1], shed_foot[2], (0.25, 0.65), 5, "setts", 52)
     for x, foot, tall in ((14, -10, 38), (22, -6, 40)):
         cap = _chimney(p, x, foot, foot - tall, shade(MILL_WALL, 0.92))
         _ring(p, x, foot - (foot - cap) * 0.4, 1.5, shade(MILL_WALL, 0.7))
@@ -380,15 +454,18 @@ def mega_textile_mill() -> Sprite:
     return p.sprite()
 
 
-def _pavement(p: Painter, foot: Top, joints: int) -> None:
-    _bed(p, foot, PAVING, 2.4)
-    _bed(p, foot, SOIL, 0.8)
-    for k in range(1, joints):
-        t = k / joints
-        p.line(
-            [_on_wall(foot[0], foot[1], t, 0.8), _on_wall(foot[0], foot[1], t, 2.2)],
-            shade(PAVING, 0.8),
-        )
+def _pavement(p: Painter, foot: Top) -> None:
+    """A pavement of flags kerbed along the street round a block's foot, drawn before the
+    block."""
+    left, front, right, back = foot
+    out = 2.4
+    outline = [
+        (left[0] - 2 * out, left[1]),
+        (back[0], back[1] - out),
+        (right[0] + 2 * out, right[1]),
+        (front[0], front[1] + out),
+    ]
+    grounds.lay(p, outline, "flagstones", kerb=True, seed=53)
 
 
 DYE_BRICK: RGB = (176, 96, 70)
@@ -574,7 +651,7 @@ def big_carpet_weaver() -> Sprite:
         x, y = at(u, v)
         return x, y - z * m
 
-    p.polygon([at(8, -7), at(39, -7), at(39, 13), at(8, 13)], WEAVE_YARD)
+    _crafts_lay(p, at, [(8, -7), (39, -7), (39, 14), (8, 14)], "setts", 54)
     for (u, v, r), colour in zip(
         ((28.6, -1.2, 1.4), (31.4, -1.6, 1.6), (34.4, -1.0, 1.2), (24, 6, 1.0)),
         (WEAVE_MADDER, WEAVE_INDIGO, WEAVE_SAFFRON, WEAVE_INDIGO),
@@ -585,8 +662,6 @@ def big_carpet_weaver() -> Sprite:
     p.shadow(21, 6, 3)
     wall, roof = WEAVE_PLASTER, WEAVE_ROOF
     length, depth, high, rise = 28 * m, 9 * m, 11.6 * m, 4.0 * m
-    foot = _footing(*at(22, 17.5), length, depth)
-    _bed(p, foot, margin=0.6)
     top = p.hall(*at(22, 17.5), length, depth, high, wall, None)
     left, front, right, _ = top
     _plinth(p, top, high, wall, 0.6 * m)
@@ -761,12 +836,10 @@ def mega_carpet_weaver() -> Sprite:
         return x, y - z * m
 
     wall, roof = WEAVE_PLASTER, WEAVE_ROOF
-    paving = (188, 180, 164)
-    p.polygon([at(-1, -7.5), at(35.5, -7.5), at(35.5, 0), at(-1, 0)], paving)
-    for k in range(1, 6):
-        v = -7.5 + 7.5 * k / 6
-        _bar(p, at(-1, v), at(35.5, v), 0.05 * m, shade(paving, 0.88))
-    p.polygon([at(35.5, -8.5), at(51, -8.5), at(51, 12), at(35.5, 12)], WEAVE_YARD)
+    _crafts_lay(
+        p, at, [(-1, -7.5), (35.5, -7.5), (35.5, 0.5), (-1, 0.5)], "flagstones", 55, 1, True
+    )
+    _crafts_lay(p, at, [(35.5, -8.5), (51, -8.5), (51, 13), (35.5, 13)], "setts", 55)
     for (u, v, r), colour in zip(
         ((39.4, -3.4, 1.4), (42.2, -3.8, 1.6), (45.0, -3.3, 1.3), (47.8, -3.6, 1.2)),
         (WEAVE_MADDER, WEAVE_INDIGO, WEAVE_SAFFRON, WEAVE_MADDER),
@@ -821,7 +894,6 @@ def mega_carpet_weaver() -> Sprite:
     def wing(u0: float, u1: float) -> None:
         length, depth = (u1 - u0) * m, 12 * m
         bays = round((u1 - u0) / 3.4)
-        _bed(p, _footing(*at((u0 + u1) / 2, 6), length, depth), margin=0.6)
         top = p.hall(*at((u0 + u1) / 2, 6), length, depth, high, wall, None)
         left, front, right, _ = top
         _plinth(p, top, high, wall, 0.7 * m)
@@ -881,7 +953,6 @@ def mega_carpet_weaver() -> Sprite:
 
     wing(0, 13.4)
     plen, tall = 9.2 * m, 16.4 * m
-    _bed(p, _footing(*at(18, 4.5), plen, 15 * m), margin=0.6)
     pav = p.hall(*at(18, 4.5), plen, 15 * m, tall, wall, None)
     p_left, p_front, p_right, _ = pav
     _plinth(p, pav, tall, wall, 0.7 * m)
@@ -956,7 +1027,6 @@ def _leather_loft_block(
     `hipped`, with `vents` louvred vents on its ridge. Returns the corners of the beamhouse's
     top."""
     m = METRE
-    _bed(p, _footing(x, y, length, depth), margin=0.6)
     beam = p.hall(x, y, length, depth, low, TAN_OCHRE, None)
     left, front, _, _ = beam
     _plinth(p, beam, low, TAN_OCHRE, 0.6 * m)
@@ -1075,7 +1145,7 @@ def big_tannery() -> Sprite:
     def at(u: float, v: float) -> Point:
         return _iso(0, 0, (u - 22) * m, (v - 2) * m)
 
-    p.polygon([at(-1, -11), at(37, -11), at(37, 6), at(-1, 6)], TAN_MUD)
+    _crafts_lay(p, at, [(-1, -11), (37, -11), (37, 7), (-1, 7)], "mud", 56)
     lx, ly = at(2.0, -4.0)
     p.soft([(lx - 4 * m, ly - 2 * m, lx + 4 * m, ly + 2 * m)], TAN_LIME, 0.35, 0.6)
     p.shadow(20, 6, 3)
@@ -1143,7 +1213,7 @@ def mega_tannery() -> Sprite:
         x, y = at(u, v)
         return x, y - z * m
 
-    p.polygon([at(-1, -8), at(48, -8), at(48, 8), at(-1, 8)], TAN_MUD)
+    _crafts_lay(p, at, [(-1, -8), (48, -8), (48, 9), (-1, 9)], "mud", 57)
     water, stone = (78, 120, 150), (150, 142, 128)
     p.polygon([at(52, -6), at(55.5, -6), at(55.5, 12), at(52, 12)], stone)
     p.polygon([at(52.5, -6), at(55, -6), at(55, 12), at(52.5, 12)], water)
@@ -1289,8 +1359,7 @@ def big_shoe_factory() -> Sprite:
         return x, y - z * m
 
     wall = SHOE_BRICK
-    paving = (160, 150, 134)
-    p.polygon([at(-12, -4.5), at(42, -4.5), at(42, 2), at(-12, 2)], paving)
+    _crafts_lay(p, at, [(-12, -4.5), (42, -4.5), (42, 3), (-12, 3)], "setts", 59, 2)
     p.shadow(22, 7, 3)
     _shoe_stack(p, *at(37, 19), 42 * m)
     store = p.hall(*at(-8, 9), 12 * m, 10 * m, 11.5 * m, shade(wall, 0.94), None)
@@ -1330,7 +1399,6 @@ def big_shoe_factory() -> Sprite:
     )
     _tan_cart(p, *at(-7.5, 2.6))
     length, depth, high, rise = 38 * m, 12 * m, 17.4 * m, 3.2 * m
-    _bed(p, _footing(*at(19, 12), length, depth), margin=0.6)
     top = p.hall(*at(19, 12), length, depth, high, wall, None)
     _leather_front(p, top, length, depth, high, 4, 12, 4)
     p.gable(top, rise, SHOE_SLATE, wall)
@@ -1426,7 +1494,6 @@ def _leather_grid(
     top."""
     m = METRE
     high = floors * storey + 0.8 * m
-    _bed(p, _footing(x, y, length, depth), margin=0.6)
     top = p.hall(x, y, length, depth, high, SHOE_BRICK, (92, 88, 90))
     left, front, right, back = top
     for a, b, size, tone in ((left, front, length, 1.0), (front, right, depth, 0.78)):
@@ -1527,8 +1594,13 @@ def _leather_rails(
     """A siding of standard gauge along the lit walls from `u[0]` to `u[1]` at `v`, where `at`
     places a spot on the ground: timber sleepers on ballast under two steel rails."""
     m = METRE
-    ballast = (140, 132, 120)
-    p.polygon([at(u[0], v - 1.6), at(u[1], v - 1.6), at(u[1], v + 1.6), at(u[0], v + 1.6)], ballast)
+    grounds.lay(
+        p,
+        [at(u[0], v - 1.6), at(u[1], v - 1.6), at(u[1], v + 1.6), at(u[0], v + 1.6)],
+        "gravel",
+        fray=0.3,
+        seed=61,
+    )
     for k in range(int((u[1] - u[0]) / 0.7)):
         uu = u[0] + 0.35 + 0.7 * k
         _bar(p, at(uu, v - 1.25), at(uu, v + 1.25), 0.22 * m, (104, 82, 62))
@@ -1554,8 +1626,7 @@ def mega_shoe_factory() -> Sprite:
         x, y = at(u, v)
         return x, y - z * m
 
-    paving = (176, 170, 160)
-    p.polygon([at(0, -7.5), at(50, -7.5), at(50, 2), at(0, 2)], paving)
+    _crafts_lay(p, at, [(0, -7.5), (50, -7.5), (50, 3), (0, 3)], "concrete", 60, 1.5, True)
     p.shadow(26, 8, 3)
     _shoe_stack(p, *at(6, 33), 56 * m)
     _leather_grid(p, *at(18, 25), 36 * m, 12 * m, 6, 4.0 * m)
@@ -1630,10 +1701,9 @@ def big_furniture_maker() -> Sprite:
     stacked on bearers, heaps of sawdust and a table, chair and wardrobe stood out by the door."""
     p = Painter(50, 48, (23, 34))
     foot = _footing(-4, -2, 16, 8)
-    _bed(p, foot)
-    p.blob(2, -6, 24, 4, SOIL)
+    grounds.lay(p, _crafts_oval(2, -6, 24, 4), "earth", seed=62)
     p.shadow(18, 4)
-    _track(p, foot[0], foot[1], (0.62, 0.86), 3)
+    _crafts_path(p, foot[0], foot[1], (0.58, 0.9), 7, "earth", 62)
     for x, y, h in ((14, -6, 5), (17, -1, 4), (10, 2, 3)):
         _boards(p, x, y, 8, 3, h)
     top = p.hall(-4, -2, 16, 8, 11, JOINER_WALL, None)
@@ -1670,10 +1740,9 @@ def mega_furniture_maker() -> Sprite:
     finished tables, chairs and wardrobes out front by a cart."""
     p = Painter(64, 76, (32, 60))
     foot = _footing(-6, -4, 24, 10)
-    _bed(p, foot)
-    p.blob(4, -12, 30, 6, SOIL)
+    grounds.lay(p, _crafts_oval(4, -12, 30, 6), "earth", seed=63)
     p.shadow(24, 5)
-    _track(p, foot[0], foot[1], (0.78, 0.94), 3.5)
+    _crafts_path(p, foot[0], foot[1], (0.74, 0.98), 8, "earth", 63)
     _smoking_chimney(p, 2, -14, -44, shade(BRICK, 0.85), smoke=STEAM)
     kiln = p.box(16, -10, 4, 16, shade(JOINER_WALL, 0.9), None)
     _plank_walls(p, kiln, 16)
@@ -1712,14 +1781,17 @@ def mega_furniture_maker() -> Sprite:
 def _river(p: Painter, a: Point, b: Point, width: float) -> None:
     """A stream between muddy banks flowing over the ground from `a` to `b`, `width` across."""
     (ax, ay), (bx, by) = a, b
-    p.polygon(
+    grounds.lay(
+        p,
         [
             (ax - 1, ay - width / 2 - 1),
             (bx + 1, by - width / 2),
             (bx - 1, by + width / 2 + 1.5),
             (ax - 1, ay + width / 2 + 1),
         ],
-        BANK,
+        "mud",
+        fray=0.4,
+        seed=64,
     )
     p.polygon(
         [
@@ -1795,10 +1867,9 @@ def big_paper_mill() -> Sprite:
     p = Painter(54, 68, (27, 54))
     _river(p, (-25, -6), (2, 7.5), 5)
     foot = _footing(1, -6, 18, 9)
-    _bed(p, foot)
-    p.blob(10, 2, 24, 10, (120, 96, 66))
+    grounds.lay(p, _crafts_oval(8, 1, 25, 11), "earth", seed=65)
     p.shadow(16, 4)
-    _track(p, foot[1], foot[2], (0.4, 0.65), 4)
+    _crafts_path(p, foot[1], foot[2], (0.35, 0.7), 6, "earth", 65)
     _smoking_chimney(p, 11, -8, -38)
     top = _paper_mill_hall(p, 1, -6, 18, 9, 10, 2)
     left, front, _, _ = top
@@ -1822,10 +1893,9 @@ def mega_paper_mill() -> Sprite:
     among scattered bark."""
     p = Painter(64, 80, (32, 64))
     _river(p, (-30, -8), (2, 9), 6)
-    foot = _footing(-1, -8, 24, 10)
-    _bed(p, foot)
-    _bed(p, _footing(16, -12, 12, 9))
-    p.blob(8, 2, 30, 14, (120, 96, 66))
+    grounds.lay(p, _crafts_oval(6, 1, 31, 15), "earth", seed=66)
+    mh_foot = _footing(16, -6, 12, 8)
+    _crafts_path(p, mh_foot[1], mh_foot[2], (0.25, 0.65), 6, "earth", 66)
     p.shadow(22, 5)
     for x, foot_y, tall in ((4, -18, 34), (24, -12, 34)):
         _smoking_chimney(p, x, foot_y, foot_y - tall)
@@ -1846,7 +1916,6 @@ def mega_paper_mill() -> Sprite:
     _windows(p, mh[0], mh[1], (0.2, 0.4, 0.6, 0.8), (2.5,), 4, arch=shade(PAPER_WALL, 1.2))
     _windows(p, mh[1], mh[2], (0.3, 0.7), (2.5,), 4, shade(WINDOW, 0.8))
     _sawtooth(p, mh, 3, 3, PAPER_ROOF, GLAZING, PAPER_WALL)
-    _track(p, mh[1], (mh[1][0] + 8, mh[1][1] - 4), (0.3, 0.6), 4)
     top = _paper_mill_hall(p, -1, -8, 24, 10, 13, 3)
     left, front, _, _ = top
     p.gable(top, 6, PAPER_ROOF, PAPER_WALL)
@@ -1925,10 +1994,9 @@ def big_printing_works() -> Sprite:
     barrels by a stain of spilt ink."""
     p = Painter(48, 54, (23, 38))
     foot = _footing(-2, -1, 16, 9)
-    _pavement(p, foot, 5)
-    _bed(p, _footing(14, -2, 8, 7))
+    _crafts_bed(p, _footing(14, -2, 8, 7), "setts", 2.0, 67)
+    _pavement(p, foot)
     p.shadow(15, 4)
-    _track(p, foot[0], foot[1], (0.62, 0.8), 2.6, shade(PAVING, 0.9), ruts=False)
     _oil(p, 10, 8, 1.6)
     annex = p.hall(14, -2, 8, 7, 6, PRESS_WALL, None)
     _plinth(p, annex, 6, PRESS_WALL)
@@ -1960,10 +2028,9 @@ def mega_printing_works() -> Sprite:
     bundles of papers stacked high and carts waiting to take them away."""
     p = Painter(64, 74, (32, 52))
     foot = _footing(-4, -3, 24, 10)
-    _pavement(p, foot, 7)
-    _bed(p, _footing(18, -4, 12, 9))
+    _crafts_bed(p, _footing(18, -4, 12, 9), "setts", 2.2, 68)
+    _pavement(p, foot)
     p.shadow(22, 5)
-    _track(p, foot[0], foot[1], (0.7, 0.84), 3, shade(PAVING, 0.9), ruts=False)
     _oil(p, 14, 12, 1.8)
     hall = p.hall(18, -4, 12, 9, 8, PRESS_WALL, None)
     _plinth(p, hall, 8, PRESS_WALL)
@@ -2061,11 +2128,12 @@ def big_tool_works() -> Sprite:
     finished shovels and picks and a pile of iron bars."""
     p = Painter(48, 58, (24, 42))
     foot = _footing(-3, -2, 18, 9)
-    _bed(p, foot, FORGE_GROUND, 1.6)
-    _bed(p, _footing(13, -5, 7, 6), FORGE_GROUND, 1.4)
+    _crafts_bed(p, foot, "cinders", 1.6, 69)
+    _crafts_bed(p, _footing(13, -5, 7, 6), "cinders", 1.4, 69)
+    grounds.lay(p, _crafts_oval(-21, 0, -9, 8), "cinders", seed=69)
     _spill(p, -15, 4, 3.5, COAL)
     p.shadow(17, 4)
-    _track(p, foot[0], foot[1], (0.62, 0.86), 3, (96, 88, 82))
+    _crafts_path(p, foot[0], foot[1], (0.58, 0.9), 5, "cinders", 69)
     shed = p.hall(13, -5, 7, 6, 5, shade(FORGE_WALL, 1.1), None)
     _patch(p, shed[1], shed[2], (0.25, 0.75), (1.5, 5), GLOW)
     _patch(p, shed[1], shed[2], (0.4, 0.6), (3, 5), HOT)
@@ -2099,10 +2167,10 @@ def mega_tool_works() -> Sprite:
     piles of iron bars."""
     p = Painter(62, 76, (31, 56))
     foot = _footing(-6, -5, 26, 10)
-    _bed(p, foot, FORGE_GROUND, 2)
-    _bed(p, _footing(14, -10, 8, 8), FORGE_GROUND, 1.4)
-    p.blob(-28, 1, -8, 11, FORGE_GROUND)
-    p.blob(-14, 7, 6, 16, FORGE_GROUND)
+    _crafts_bed(p, foot, "cinders", 2, 70)
+    _crafts_bed(p, _footing(14, -10, 8, 8), "cinders", 1.4, 70)
+    grounds.lay(p, _crafts_oval(-28, 1, -8, 11), "cinders", seed=70)
+    grounds.lay(p, _crafts_oval(-14, 7, 6, 16), "cinders", seed=70)
     _spill(p, -22, 5, 4.5, COAL)
     p.shadow(23, 5)
     for k, x in enumerate((-12, -2, 8)):
@@ -2230,9 +2298,7 @@ def big_machine_works() -> Sprite:
     boiler lying on blocks, with pipes piled up and oil stains."""
     p = Painter(54, 70, (26, 54))
     foot = _footing(-6, -3, 20, 10)
-    _bed(p, foot)
-    _bed(p, _footing(12, -9, 10, 7))
-    p.polygon([(4, 9), (17, 2.5), (26, 7), (13, 13.5)], GRAVEL)
+    _crafts_lay(p, _crafts_flat, [(3, 9), (17, 2), (27, 7), (13, 14)], "gravel", 71, 3)
     p.shadow(20, 5)
     _smoking_chimney(p, 2, -14, -40, shade(BRICK, 0.85))
     shop = p.hall(12, -9, 10, 7, 7, shade(BRICK, 0.95), None)
@@ -2240,7 +2306,7 @@ def big_machine_works() -> Sprite:
     _windows(p, shop[0], shop[1], (0.25, 0.5, 0.75), (2.4,), 3, arch=shade(BRICK, 1.3))
     _door(p, shop[1], shop[2], (0.25, 0.75), 2.6, 7, (58, 48, 44))
     p.gable(shop, 3, ENGINE_ROOF, BRICK)
-    _track(p, foot[0], foot[1], (0.82, 0.96), 4)
+    _crafts_path(p, foot[0], foot[1], (0.8, 0.98), 6, "gravel", 71)
     for dx, dy in ((0, 0), (7, -3.5)):
         p.line([(6 + dx, 10 + dy), (12 + dx, 13 + dy)], RAIL)
     _oil(p, 17, 8, 1.4)
@@ -2266,14 +2332,13 @@ def mega_machine_works() -> Sprite:
     new locomotive out front on a rail siding, a boiler lying on blocks and pipes piled up."""
     p = Painter(64, 80, (31, 60))
     foot = _footing(-8, -6, 28, 11)
-    _bed(p, foot)
-    p.polygon([(-2, 10), (16, 1), (31, 8.5), (13, 17.5)], GRAVEL)
+    _crafts_lay(p, _crafts_flat, [(-3, 10), (16, 0.5), (32, 8.5), (13, 18)], "gravel", 72, 3)
     p.shadow(25, 6)
     for x, foot_y, tall in ((6, -18, 30), (12, -15, 32)):
         cap = _chimney(p, x, foot_y, foot_y - tall, shade(BRICK, 0.85))
         _ring(p, x, foot_y - (foot_y - cap) * 0.4, 1.5, shade(BRICK, 0.6))
         _smoke(p, x + 1, cap - 3, SMOKE, 3)
-    _track(p, foot[0], foot[1], (0.86, 0.97), 4)
+    _crafts_path(p, foot[0], foot[1], (0.84, 0.99), 6, "gravel", 72)
     _oil(p, 20, 12, 1.6)
     _oil(p, 8, 10, 1.2)
     top = _engine_hall(p, -8, -6, 28, 11, 15)
@@ -2321,16 +2386,10 @@ def big_saddler() -> Sprite:
         x, y = at(u, v)
         return x, y - z * m
 
-    p.polygon([at(8, -7.5), at(31, -7.5), at(31, 10), at(8, 10)], SADDLER_COBBLES)
-    for k in range(1, 9):
-        v = -7.5 + 17.5 * k / 9
-        _bar(p, at(8, v), at(31, v), 0.05 * m, shade(SADDLER_COBBLES, 0.86))
-    _bar(p, at(19, -7.5), at(19, 10), 0.6 * m, shade(SADDLER_COBBLES, 0.8))
+    _crafts_lay(p, at, [(8, -7.5), (31, -7.5), (31, 11), (8, 11)], "setts", 73, 2)
     p.shadow(19, 6, 3)
     wall, high, rise = SADDLER_STUCCO, 8.4 * m, 4.4 * m
     _saddle_stack(p, *up(8.6, 15, 8.4 + 2.6), 1.4 * m, 4.4 * m, SADDLER_BRICK)
-    foot = _footing(*at(19.5, 15), 23 * m, 10 * m)
-    _bed(p, foot, margin=0.6)
     top = p.hall(*at(19.5, 15), 23 * m, 10 * m, high, wall, None)
     left, front, right, _ = top
     length = 23 * m
@@ -2497,23 +2556,16 @@ def mega_saddler() -> Sprite:
         return x, y - z * m
 
     stone, glass = SADDLER_STONE, SADDLER_GLASS
-    p.polygon(
-        [
-            at(-1, -8.5),
-            at(23.5, -8.5),
-            at(23.5, -3),
-            at(49.5, -3),
-            at(49.5, 15),
-            at(44.5, 15),
-            at(44.5, 0),
-            at(-1, 0),
-        ],
-        SADDLER_PAVING,
+    _crafts_lay(
+        p,
+        at,
+        [(-1, -8.5), (23.5, -8.5), (23.5, -3), (44.5, -3), (44.5, 0.5), (-1, 0.5)],
+        "flagstones",
+        74,
+        1,
+        True,
     )
-    for k in range(1, 7):
-        v = -8.5 + 8.5 * k / 7
-        _bar(p, at(-1, v), at(23.5 if v < -3 else 44.5, v), 0.05 * m, shade(SADDLER_PAVING, 0.88))
-    p.polygon([at(44.5, 0), at(49.5, 0), at(49.5, 15), at(44.5, 15)], SADDLER_COBBLES)
+    _crafts_lay(p, at, [(44, -3), (49.5, -3), (49.5, 16), (44, 16)], "setts", 74, 1.5)
     p.shadow(25, 7, 3)
     works = p.hall(*at(35.5, 19.5), 19 * m, 9 * m, 6 * m, SADDLER_BRICK, None)
     _, w_front, w_right, _ = works
@@ -2554,8 +2606,6 @@ def mega_saddler() -> Sprite:
         0.4,
     )
     length, depth, high = 22 * m, 13 * m, 14 * m
-    foot = _footing(*at(11, 6.5), length, depth)
-    _bed(p, foot, margin=0.6)
     top = p.hall(*at(11, 6.5), length, depth, high, stone, None)
     left, front, right, _ = top
     for a, b, size, tone, bays in ((left, front, length, 1.0, 6), (front, right, depth, 0.78, 3)):

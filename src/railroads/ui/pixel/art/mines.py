@@ -6,8 +6,9 @@ import random
 from collections.abc import Callable
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw
 
+from railroads.ui.pixel.art import grounds
 from railroads.ui.pixel.art.collieries import (
     _beam,
     _block,
@@ -18,21 +19,14 @@ from railroads.ui.pixel.art.collieries import (
     _rails,
     _speckle,
     _swell,
-    _yard,
 )
 from railroads.ui.pixel.art.commerce import _planks
 from railroads.ui.pixel.art.farms import (
-    FOOTING,
-    WORN,
     _boards,
     _chimney,
     _door,
-    _footing,
     _plinth,
-    _ruts,
     _strewn,
-    _track,
-    _worn,
 )
 from railroads.ui.pixel.art.furs_and_cocoa import (
     CAST,
@@ -57,7 +51,13 @@ from railroads.ui.pixel.art.homes import (
     _pane,
     _rod,
 )
-from railroads.ui.pixel.art.industry import _food_cart, _food_horse
+from railroads.ui.pixel.art.industry import (
+    GROUND_TONES,
+    _food_cart,
+    _food_horse,
+    _oil_hull,
+    _oval_ground,
+)
 from railroads.ui.pixel.art.nature import grown_tree
 from railroads.ui.pixel.art.painter import (
     BARREL,
@@ -92,6 +92,51 @@ from railroads.ui.pixel.art.parts import (
 
 RAIL: RGB = (138, 136, 144)
 SLEEPER: RGB = (92, 70, 50)
+RUT: RGB = (98, 80, 56)
+
+
+def _mine_ellipse(
+    left: float, top: float, right: float, bottom: float, count: int = 20
+) -> list[Point]:
+    """Points round the oval on the ground filling the box from (left, top) to (right, bottom)."""
+    x, y, rx, ry = (left + right) / 2, (top + bottom) / 2, (right - left) / 2, (bottom - top) / 2
+    return [
+        (x + rx * math.cos(a), y + ry * math.sin(a))
+        for a in np.linspace(0, 2 * math.pi, count + 1)[:-1]
+    ]
+
+
+def _mine_path(
+    p: Painter, points: list[Point], wide: float = 1, surface: str = "earth", ruts: bool = False
+) -> None:
+    """A trodden way of `surface` `wide` across along the ground through `points`, its edges
+    frayed into the grass, with two cart ruts worn into it if `ruts`."""
+    for a, b in itertools.pairwise(points):
+        ends = [*_oval_ground(*a, wide, 12), *_oval_ground(*b, wide, 12)]
+        grounds.lay(p, _oil_hull(ends), surface, fray=0.4, seed=5)
+    if ruts:
+        for side in (-0.7, 0.7):
+            p.line([(x + side, y + side / 3) for x, y in points], RUT)
+
+
+def _mine_footing(p: Painter, top: Top, height: float, reach: float = 1) -> None:
+    """The damp shade on the ground where both walls of a block `height` high stand in it,
+    `reach` times as wide as round a big block."""
+    left, front, right, _ = top
+    (lx, ly), (fx, fy), (rx, ry) = ((x, y + height) for x, y in (left, front, right))
+    out, low, deep = 0.8 * reach, 0.6 * reach, 1.1 * reach
+    p.glaze(
+        [
+            (lx - out, ly),
+            (fx, fy),
+            (rx + out, ry),
+            (rx + out, ry + low),
+            (fx, fy + deep),
+            (lx - out, ly + low),
+        ],
+        (34, 30, 22),
+        0.3,
+    )
 
 
 def sawmill() -> Sprite:
@@ -100,18 +145,18 @@ def sawmill() -> Sprite:
     sawdust and a pile of sawn planks."""
     p = Painter(28, 24, (13, 19))
     sawdust = (222, 194, 140)
-    _ruts(p, [(5, 3.2), (9, 4.4), (13, 5.4)])
-    _track(p, [(-5.2, 3), (-6, 4.6), (-5.4, 6)])
-    _worn(p, -5.2, 3, 2.2)
-    p.blob(-2.4, 1.8, 6.4, 6, WORN)
+    _mine_path(p, [(5, 3.2), (9, 4.4), (13, 5.4)], 1.4, ruts=True)
+    _mine_path(p, [(-5.2, 3), (-6, 4.6), (-5.4, 6)])
+    grounds.lay(p, _oval_ground(-5.2, 3, 2.2), "earth", fray=0.5)
+    grounds.lay(p, _mine_ellipse(-2.4, 1.8, 6.4, 6), "earth", fray=0.5)
     p.blob(-1, 2.4, 5.4, 5.4, shade(sawdust, 0.92))
-    p.blob(2.6, 0.2, 14.4, 3.4, FOOTING)
-    p.blob(-11.4, 1.6, -3.6, 5, FOOTING)
+    grounds.lay(p, _mine_ellipse(2.6, 0.2, 14.4, 3.4), "earth", fray=0.5)
+    grounds.lay(p, _mine_ellipse(-11.4, 1.6, -3.6, 5), "earth", fray=0.5)
     p.shadow(11, 3)
     roof = (96, 84, 70)
     top = p.box(-3, 0, 7, 6, TIMBER, None)
     left, front, right, _ = top
-    _footing(p, top, 6)
+    _mine_footing(p, top, 6)
     _boards(p, top, TIMBER, (1.5, 3, 4.5))
     _plinth(p, top, TIMBER, 6)
     _window(p, left, front, (0.12, 0.3), 1.2)
@@ -1152,216 +1197,6 @@ def logging_camp() -> Sprite:
     return p.sprite()
 
 
-OIL_BLACK: RGB = (34, 30, 30)
-OILY_EARTH: RGB = (112, 96, 76)
-DERRICK: RGB = (104, 80, 60)
-TANK_WOOD: RGB = (132, 92, 58)
-GOLD: RGB = (226, 180, 70)
-
-
-def _oil_drop(p: Painter, x: float, y: float, size: float) -> None:
-    """A drop of black oil `size` units tall with its foot at (x, y), rimmed in gold, with a
-    golden glint on its left."""
-    for grow, colour in ((1.18, GOLD), (1.0, OIL_BLACK)):
-        s = size * grow
-        cy = y - size * 0.36
-        p.blob(x - 0.36 * s, cy - 0.36 * s, x + 0.36 * s, cy + 0.36 * s, colour)
-        p.polygon(
-            [(x - 0.33 * s, cy - 0.12 * s), (x + 0.33 * s, cy - 0.12 * s), (x, cy - 0.66 * s)],
-            colour,
-        )
-    _bar(
-        p, (x - 0.16 * size, y - 0.25 * size), (x - 0.2 * size, y - 0.48 * size), 0.08 * size, GOLD
-    )
-
-
-def _oil_puddle(p: Painter, x: float, y: float, half: float) -> None:
-    """A puddle of spilt crude `half` across on the ground at (x, y), black with a dull sheen."""
-    p.blob(x - half, y - half / 2, x + half, y + half / 2, OIL_BLACK)
-    p.blob(x - half * 0.5, y - half * 0.25, x - half * 0.05, y - half * 0.05, (70, 64, 84))
-
-
-def _derrick(p: Painter, x: float, y: float, tall: float) -> None:
-    """A timber oil derrick `tall` units high over a well at (x, y): a plank floor, four raking
-    legs braced crosswise storey by storey and blackened with oil at their feet, a crown block
-    at its top, and beside it a walking beam rocking on a samson post, worked by a pitman rod
-    from a band wheel."""
-    m = METRE
-    p.hall(x, y, 4.6 * m, 4.6 * m, 0.3 * m, shade(DERRICK, 0.9), shade(DERRICK, 1.1))
-    _oil_puddle(p, x - 0.4 * m, y - 0.5 * m, 1 * m)
-    storeys = tuple(np.linspace(0, 1, max(3, round(tall / m / 5)) + 1))
-    _trestle(
-        p,
-        _corners(x, y - 0.3 * m, 3.6 * m, 3.6 * m),
-        _corners(x, y, 1 * m, 1 * m, tall),
-        storeys,
-        DERRICK,
-    )
-    p.hall(x, y - tall, 1.5 * m, 1.5 * m, 0.7 * m, shade(DERRICK, 0.8), shade(DERRICK, 1.15))
-    _bar(p, (x, y - 0.3 * m), (x, y - 1.6 * m), 0.3 * m, (60, 58, 60))
-    post = _iso(x, y, 3.4 * m, 0)
-    for side in (-0.5, 0.5):
-        foot = _iso(*post, 0, side * m)
-        _bar(p, foot, (post[0], post[1] - 3.6 * m), 0.22 * m, shade(DERRICK, 0.85))
-    beam_near, beam_far = (x, y - 3.4 * m), _iso(post[0], post[1] - 3.9 * m, 3 * m, 0)
-    _bar(p, beam_near, beam_far, 0.4 * m, shade(DERRICK, 1.05))
-    _bar(p, (x, y - 3.4 * m), (x, y - 1.6 * m), 0.08 * m, (60, 58, 60))
-    wx, wy = _iso(post[0], post[1], 3.4 * m, 0)
-    _bar(p, beam_far, (wx + 0.3 * m, wy - 1.4 * m), 0.14 * m, shade(DERRICK, 0.8))
-    r = 1.2 * m
-    p.ellipse(wx - r, wy - 1.4 * m - r, wx + r, wy - 1.4 * m + r, shade(DERRICK, 0.75))
-    p.blob(
-        wx - 0.7 * r,
-        wy - 1.4 * m - 0.7 * r,
-        wx + 0.7 * r,
-        wy - 1.4 * m + 0.7 * r,
-        shade(DERRICK, 0.55),
-    )
-    p.blob(
-        wx - 0.15 * r,
-        wy - 1.4 * m - 0.15 * r,
-        wx + 0.15 * r,
-        wy - 1.4 * m + 0.15 * r,
-        shade(DERRICK, 1.1),
-    )
-
-
-def _wood_tank(p: Painter, x: float, y: float, r: float, tall: float) -> None:
-    """A round wooden storage tank `r` across and `tall` high on (x, y): upright staves bound
-    with three iron hoops, lit on its left, under a low conical roof of tarred boards."""
-    m = METRE
-    split = math.acos(1 / 3)
-    front = [(x + r * math.cos(a), y + r / 2 * math.sin(a)) for a in np.linspace(math.pi, 0, 13)]
-    lit = [pt for pt in front if pt[0] <= x + r / 3 + 1e-6]
-    dark = [pt for pt in front if pt[0] >= x + r / 3 - 1e-6]
-    p.polygon([(x - r, y - tall), *lit, (x + r / 3, y - tall + r / 2 * math.sin(split))], TANK_WOOD)
-    p.polygon(
-        [(x + r / 3, y - tall + r / 2 * math.sin(split)), *dark, (x + r, y - tall)],
-        shade(TANK_WOOD, 0.74),
-    )
-    for k in range(1, 8):
-        a = math.pi * k / 8
-        sx, sy = x + r * math.cos(a), y + r / 2 * math.sin(a)
-        _bar(
-            p, (sx, sy), (sx, sy - tall), 0.04 * m, shade(TANK_WOOD, 0.8 if sx < x + r / 3 else 0.6)
-        )
-    for f in (0.15, 0.5, 0.85):
-        _bar_line = [(px, py - tall * f) for px, py in front]
-        for a, b in itertools.pairwise(_bar_line):
-            _bar(p, a, b, 0.1 * m, (52, 50, 54))
-    roof = [
-        (x + r * 1.06 * math.cos(a), y - tall + r * 0.53 * math.sin(a))
-        for a in np.linspace(math.pi, 0, 13)
-    ]
-    apex = (x, y - tall - r * 0.45)
-    p.polygon([*roof, apex], (58, 52, 50))
-    p.polygon([roof[0], *roof[:7], apex], (70, 64, 60))
-
-
-def _oil_barrels(p: Painter, x: float, y: float, count: int) -> None:
-    """A row of `count` wooden oil barrels 0.9 m high standing along the lit walls from (x, y),
-    each bound with two hoops and stained black at its top."""
-    m = METRE
-    for k in range(count):
-        bx, by = _iso(x, y, k * 0.75 * m, 0)
-        r, tall = 0.32 * m, 0.9 * m
-        p.polygon(
-            [
-                (bx - r, by - tall),
-                (bx + r, by - tall),
-                (bx + r * 1.1, by - tall / 2),
-                (bx + r, by),
-                (bx - r, by),
-                (bx - r * 1.1, by - tall / 2),
-            ],
-            BARREL,
-        )
-        p.polygon(
-            [
-                (bx + r / 3, by - tall),
-                (bx + r, by - tall),
-                (bx + r * 1.1, by - tall / 2),
-                (bx + r, by),
-                (bx + r / 3, by),
-            ],
-            shade(BARREL, 0.75),
-        )
-        for f in (0.22, 0.78):
-            _bar(
-                p,
-                (bx - r * 1.05, by - tall * f),
-                (bx + r * 1.05, by - tall * f),
-                0.06 * m,
-                (50, 44, 40),
-            )
-        p.blob(bx - r, by - tall - r / 2, bx + r, by - tall + r / 2, (60, 50, 44))
-
-
-def _engine_house(p: Painter, x: float, y: float) -> None:
-    """A boarded engine house 6 by 4 m with a door, a window and a sign of a black-gold drop of
-    oil, and a tall iron stack smoking dark from its boiler."""
-    m = METRE
-    wall, high = (126, 104, 82), 3.4 * m
-    sx, sy = _iso(x, y, 0.5 * m, 3.4 * m)
-    _bar(p, (sx, sy), (sx, sy - 11 * m), 0.5 * m, (52, 50, 52))
-    _bar(p, (sx - 0.12 * m, sy), (sx - 0.12 * m, sy - 11 * m), 0.12 * m, (84, 82, 84))
-    for k, (dx, dy, rr) in enumerate(((0.6, -12.2, 1.1), (1.6, -13.8, 1.5))):
-        p.blob(
-            sx + (dx - rr) * m,
-            sy + (dy - rr) * m,
-            sx + (dx + rr) * m,
-            sy + (dy + rr) * m,
-            shade((120, 116, 118), 1 + 0.08 * k),
-        )
-    top = p.hall(x, y, 6 * m, 4 * m, high, wall, None)
-    left, front, right, _ = top
-    _footing(p, top, high, reach=0.7)
-    for a, b, tone in ((left, front, 0.8), (front, right, 0.62)):
-        for t in np.linspace(0.05, 0.95, 12):
-            _bar(p, _on_wall(a, b, t, 0), _on_wall(a, b, t, high), 0.04 * m, shade(wall, tone))
-    _patch(p, left, front, (0.58, 0.82), (1 * m, high), (58, 48, 42))
-    _patch(p, left, front, (0.12, 0.34), (0.9 * m, 1.9 * m), WINDOW)
-    _patch(p, left, front, (0.39, 0.53), (0.45 * m, 1.75 * m), (236, 226, 196))
-    dx, dy = _on_wall(left, front, 0.46, 1.6 * m)
-    _oil_drop(p, dx, dy, 1 * m)
-    p.gable(top, 1.4 * m, (62, 58, 56), wall)
-    _tiles(p, top, 1.4 * m, (62, 58, 56), (0.5,))
-
-
-def oil_well() -> Sprite:
-    """A small early oil field on trodden earth soaked black in puddles: four timber derricks of
-    different heights standing close together, each with its walking beam rocking on a samson
-    post beside it, a boarded engine house with a tall iron stack smoking and a sign
-    of a black-gold drop of oil, a short run of pipe on trestles to three round wooden storage
-    tanks bound with hoops, and a row of oil barrels."""
-    m = METRE
-    p = Painter(38, 36, (21, 26))
-
-    def at(u: float, v: float) -> Point:
-        return _iso(0, 0, (u - 8) * m, (v - 4) * m)
-
-    _ground(p, [(at(6, 6), 13), (at(-3, -2), 6), (at(17, 2), 7), (at(9, -7), 7)], OILY_EARTH)
-    for (u, v), half in (((3, 3), 1.6), ((12, 7), 1.2), ((-1, 5), 1), ((9, -4), 1.4)):
-        _oil_puddle(p, *at(u, v), half * m)
-    _derrick(p, *at(8, 13), 25 * m)
-    _derrick(p, *at(0, 9), 21 * m)
-    _derrick(p, *at(15, 9), 18 * m)
-    for k, ((u, v), r, tall) in enumerate(
-        (((-6, 1), 2.2, 3.2), ((-6.5, -4.5), 2, 2.8), ((-1.5, -6), 1.8, 2.6))
-    ):
-        _wood_tank(p, *at(u, v), r * m, (tall + 0.1 * k) * m)
-    for (u0, v0), (u1, v1) in ((((4, -0.5)), (-3.5, -0.5)), ((-3.5, -0.5), (-3.5, -4))):
-        a, b = at(u0, v0), at(u1, v1)
-        for t in (0.25, 0.75):
-            tx, ty = _on_wall(a, b, t, 0)
-            _bar(p, (tx, ty), (tx, ty - 0.6 * m), 0.18 * m, shade(DERRICK, 0.8))
-        _bar(p, (a[0], a[1] - 0.7 * m), (b[0], b[1] - 0.7 * m), 0.24 * m, (52, 50, 54))
-    _derrick(p, *at(6, 2), 16 * m)
-    _engine_house(p, *at(17, 1))
-    _oil_barrels(p, *at(5, -8), 6)
-    return p.sprite()
-
-
 def _corners(x: float, y: float, length: float, depth: float, z: float = 0) -> Top:
     """The left, front, right and back corners of an oblong `length` by `depth` centred on the
     ground at (x, y), raised `z` above it, as Painter.hall lays them."""
@@ -1394,28 +1229,49 @@ def _shrunk(rim: list[Point], share: float) -> list[Point]:
     return [(x + (cx - x) * share, y + (cy - y) * share) for x, y in rim]
 
 
+def _pit_ground(p: Painter, outline: list[Point], surface: str) -> None:
+    """`surface` laid over the polygon `outline` right to its edge, as the lip of the ground over
+    the near side of a pit, matching the ground laid round it."""
+    k = fineness()
+    ax, ay = p.anchor
+    mask = Image.new("L", p.image.size, 0)
+    ImageDraw.Draw(mask).polygon([(ax + x * k, ay + y * k) for x, y in outline], fill=255)
+    box = mask.getbbox()
+    if box is None:
+        return
+    x0, y0, x1, y1 = box
+    py, px = np.mgrid[y0:y1, x0:x1].astype(np.float32)
+    x = (px + 0.5 - ax) / (k * METRE)
+    y = (py + 0.5 - ay) / (k * METRE)
+    rgb, _ = grounds.SURFACES[surface]((x + 2 * y) / 2, (x - 2 * y) / 2, 0)
+    alpha = np.asarray(mask.crop(box), np.float32)
+    layer = Image.new("RGBA", p.image.size, (0, 0, 0, 0))
+    layer.paste(Image.fromarray(np.dstack([np.clip(rgb, 0, 255), alpha]).astype(np.uint8)), box[:2])
+    p.image.alpha_composite(layer)
+
+
 def _dug(
     p: Painter,
     rims: list[list[Point]],
     depths: list[float],
     slopes: list[float],
-    colours: tuple[RGB, RGB, RGB],
+    colours: tuple[RGB, RGB],
+    ground: str,
 ) -> None:
-    """A hole dug in steps into flat ground. Each step is cut from its edge on the ground plan,
-    `rims[k]`, `depths[k]` units down, its face sloping in `slopes[k]` of the way to its middle,
-    to a bench of the next step; the last is the floor. Only the far faces show, lit by how they
-    face the light and banded with layers, over benches lit from above; the ground before the
-    hole, in `colours[2]`, hides what lies under its near edge. `colours` are the faces, the
-    benches and the ground round the hole."""
-    face, bench, ground = colours
+    """A hole dug in steps into flat ground of `ground`. Each step is cut from its edge on the
+    ground plan, `rims[k]`, `depths[k]` units down, its face sloping in `slopes[k]` of the way to
+    its middle, to a bench of the next step; the last is the floor. Only the far faces show, lit
+    by how they face the light and banded with layers, over benches lit from above; the ground
+    before the hole hides what lies under its near edge. `colours` are the faces and the benches."""
+    face, bench = colours
     m = METRE
     total = sum(depths)
-    p.soft(
-        [(x - total * 1.4, y - total * 0.2, x + total * 1.4, y + total * 1.3) for x, y in rims[0]],
-        ground,
-        1,
-        0.5,
-    )
+    spoil = [
+        (x + dx * total, y + dy * total)
+        for x, y in rims[0]
+        for dx, dy in ((-1.4, 0.55), (0, -0.2), (1.4, 0.55), (0, 1.3))
+    ]
+    grounds.lay(p, _oil_hull(spoil), ground)
     drop = 0.0
     for rim, depth, slope in zip(rims, depths, slopes, strict=True):
         top = [(x, y + drop) for x, y in rim]
@@ -1450,8 +1306,8 @@ def _dug(
         if nx * (cx - (a[0] + b[0]) / 2) + ny * (cy - (a[1] + b[1]) / 2) < 0:
             nx, ny = -nx, -ny
         if ny < 0:
-            p.polygon([a, b, (b[0], b[1] + drop + 0.2), (a[0], a[1] + drop + 0.2)], ground)
-            _bar(p, a, b, 0.14 * m, shade(ground, 1.12))
+            _pit_ground(p, [a, b, (b[0], b[1] + drop + 0.2), (a[0], a[1] + drop + 0.2)], ground)
+            _bar(p, a, b, 0.14 * m, shade(GROUND_TONES[ground], 1.12))
 
 
 def _rails_m(p: Painter, a: Point, b: Point, across: Point) -> None:
@@ -1529,7 +1385,7 @@ def _hut(
     length, depth, high = (s * m for s in size)
     top = p.hall(x, y, length, depth, high, wall, None)
     left, front, right, _ = top
-    _footing(p, top, high, reach=0.6)
+    _mine_footing(p, top, high, reach=0.6)
     for a, b, tone in ((left, front, 0.8), (front, right, 0.62)):
         for drop in (0.6 * m, 1.2 * m, 1.8 * m):
             _bar(p, _on_wall(a, b, 0, drop), _on_wall(a, b, 1, drop), 0.05 * m, shade(wall, tone))
@@ -1638,19 +1494,11 @@ def _cone(p: Painter, x: float, y: float, r: float, tall: float, colour: RGB) ->
     )
 
 
-def _ground(p: Painter, spots: list[tuple[Point, float]], colour: RGB) -> None:
-    """Bare ground of `colour` spread over the grass round each of `spots`, an oval `half`
-    across, solid in its middle and soft at its rim."""
-    m = METRE
-    p.soft(
-        [
-            (x - half * m, y - half * m / 2, x + half * m, y + half * m / 2)
-            for (x, y), half in spots
-        ],
-        colour,
-        1,
-        0.5,
-    )
+def _ground(p: Painter, spots: list[tuple[Point, float]], surface: str) -> None:
+    """Bare ground of `surface` spread over the grass round each of `spots`, an oval `half`
+    metres across, its rim frayed into the grass."""
+    for (x, y), half in spots:
+        grounds.lay(p, _oval_ground(x, y, half * METRE, 28), surface)
 
 
 CLAY_WET: RGB = (164, 84, 52)
@@ -2000,7 +1848,7 @@ def clay_pit() -> Sprite:
             (at(21.5, 6), 5),
             (at(6, 21), 8),
         ],
-        CLAY_GROUND,
+        "earth",
     )
     rim = _outline(at, 10, 6, 10, 8, 4)
     first = _outline(at, 10.6, 6.6, 7.6, 6.2, 9)
@@ -2011,7 +1859,8 @@ def clay_pit() -> Sprite:
         [rim, first, second, floor],
         [1.4 * m, 1.2 * m, 1.3 * m, 0.4 * m],
         [0.05, 0.05, 0.08, 0.15],
-        (CLAY_WET, CLAY_OCHRE, CLAY_GROUND),
+        (CLAY_WET, CLAY_OCHRE),
+        "earth",
     )
     for (u, v, depth), r in (
         ((11, 7.5, 4.3), 2.2),
@@ -2061,7 +1910,6 @@ def clay_pit() -> Sprite:
 SALT: RGB = (240, 238, 234)
 PINK_SALT: RGB = (232, 190, 196)
 GREY_SALT: RGB = (204, 202, 200)
-SALT_YARD: RGB = (170, 160, 140)
 SHINGLE: RGB = (86, 74, 66)
 TILE_RED: RGB = (172, 82, 60)
 
@@ -2219,7 +2067,7 @@ def _winding_house(p: Painter, x: float, y: float) -> Top:
     high = 4.5 * m
     top = p.hall(x, y, 8 * m, 6 * m, high, WHITEWASH, None)
     left, front, right, _ = top
-    _footing(p, top, high, reach=0.8)
+    _mine_footing(p, top, high, reach=0.8)
     _plinth(p, top, WHITEWASH, high, 0.6 * m)
     _patch(p, left, front, (0, 1), (0, 0.3 * m), shade(WHITEWASH, 0.82))
     _patch(p, front, right, (0, 1), (0, 0.3 * m), shade(WHITEWASH, 0.62))
@@ -2255,7 +2103,7 @@ def _boiling_house(p: Painter, x: float, y: float) -> None:
     wall, high = (150, 132, 110), 4 * m
     top = p.hall(x, y, 9 * m, 5 * m, high, wall, None)
     left, front, right, _ = top
-    _footing(p, top, high, reach=0.8)
+    _mine_footing(p, top, high, reach=0.8)
     for a, b, tone in ((left, front, 0.82), (front, right, 0.64)):
         for t in np.linspace(0.05, 0.95, 14):
             _bar(p, _on_wall(a, b, t, 0), _on_wall(a, b, t, high), 0.05 * m, shade(wall, tone))
@@ -2298,7 +2146,7 @@ def salt_works() -> Sprite:
     def at(u: float, v: float) -> Point:
         return _iso(0, 0, (u - 10) * m, (v - 5) * m)
 
-    _ground(p, [(at(8, 2), 10), (at(2, -3), 7), (at(17, 4), 8), (at(-3, 9), 7)], SALT_YARD)
+    _ground(p, [(at(8, 2), 10), (at(2, -3), 7), (at(17, 4), 8), (at(-3, 9), 7)], "gravel")
     p.soft([(*_iso(*at(1, -3), -3 * m, 0), *_iso(*at(4, -1), 0, 0))], (214, 210, 200), 0.8, 0.8)
     _boiling_house(p, *at(-3.5, 9.5))
     wheel = _shaft_tower(p, *at(8, 6))
@@ -2312,6 +2160,14 @@ def salt_works() -> Sprite:
     for u, v in ((11.5, -2.5), (12.8, -1.8), (12, -4)):
         _salt_block(p, *at(u, v))
     return p.sprite()
+
+
+def _quarry_oval(u: float, v: float, half_u: float, half_v: float) -> list[Point]:
+    """Points round an oval on the quarry's ground at (u, v) metres, `half_u` across and `half_v`
+    deep."""
+    x, y = _p(u, v)
+    m = METRE
+    return _mine_ellipse(x - half_u * m, y - half_v * m / 2, x + half_u * m, y + half_v * m / 2)
 
 
 def _quarry_lumps(p: Painter, spots: list[tuple[float, float, float, float]], rock: RGB) -> None:
@@ -2842,13 +2698,10 @@ def limestone_quarry() -> Sprite:
             return shade(dry, grain)
         return shade(grass, grain)
 
-    _yard(p, [(0, -6, 14, 9), (-8, -9, 7, 5), (9, -4, 6, 6)], dust, 0.92)
-    _yard(
-        p,
-        [(6.0, -9.5, 1.2, 0.8), (8.0, -12.0, 1.2, 0.8), (10.0, -14.5, 1.1, 0.7)],
-        shade(dust, 0.86),
-        0.6,
-    )
+    for patch in ((0, -6, 14, 9), (-8, -9, 7, 5), (9, -4, 6, 6)):
+        grounds.lay(p, _quarry_oval(*patch), "gravel")
+    for patch in ((6.0, -9.5, 1.2, 0.8), (8.0, -12.0, 1.2, 0.8), (10.0, -14.5, 1.1, 0.7)):
+        p.glaze(_quarry_oval(*patch), shade(dust, 0.7), 0.35)
     _land(p, (-22, 13, -6, 21), height, paint, 0.25)
     ledges = (lift, 2 * lift)
     for k in (2, 1, 0):
@@ -2904,7 +2757,6 @@ def limestone_quarry() -> Sprite:
 
 SAND: RGB = (232, 204, 138)
 SAND_BENCH: RGB = (240, 218, 162)
-SAND_GROUND: RGB = (206, 184, 128)
 TUFT: RGB = (96, 132, 62)
 
 
@@ -3031,7 +2883,7 @@ def sand_pit() -> Sprite:
     _ground(
         p,
         [(at(11, 6), 13), (at(23, 1), 7), (at(2, -2), 7), (at(4, 14), 6), (at(20, 12), 6)],
-        SAND_GROUND,
+        "sand",
     )
     rim = _outline(at, 10.5, 6.5, 10.5, 8.5, 2)
     second = _outline(at, 10.8, 6.8, 7.2, 5.6, 5)
@@ -3041,7 +2893,8 @@ def sand_pit() -> Sprite:
         [rim, second, floor],
         [1.6 * m, 1.6 * m, 0.3 * m],
         [0.16, 0.18, 0.2],
-        (SAND, SAND_BENCH, SAND_GROUND),
+        (SAND, SAND_BENCH),
+        "sand",
     )
     wx, wy = at(10.5, 7.5)
     p.blob(wx - 1.8 * m, wy + 2.6 * m, wx + 2.2 * m, wy + 3.8 * m, (118, 160, 186))

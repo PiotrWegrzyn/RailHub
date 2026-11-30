@@ -13,6 +13,7 @@ from itertools import pairwise
 import numpy as np
 from PIL import Image, ImageChops, ImageDraw
 
+from railroads.ui.pixel.art import grounds
 from railroads.ui.pixel.art.homes import Face, Frame, _ledge
 from railroads.ui.pixel.art.painter import RGB, Painter, Point, Sprite, shade
 from railroads.ui.pixel.art.parts import METRE, _bar
@@ -353,7 +354,6 @@ RW_WINDOW: RGB = (62, 80, 102)
 RW_DARK: RGB = (38, 34, 36)
 RW_IRON: RGB = (58, 62, 66)
 RW_DOOR: RGB = (40, 82, 58)
-CINDER: RGB = (124, 116, 104)
 BALLAST: RGB = (140, 134, 124)
 SLEEPER: RGB = (88, 68, 52)
 RAIL: RGB = (168, 170, 176)
@@ -681,15 +681,39 @@ def _bay_arch(u0: float, u1: float, z: float, rise: float, steps: int = 14) -> O
     ]
 
 
+# The cell's hexagon in units of the sprite: half its width, as far out as a whole-cell works
+# may reach, and the share of it the cinders of the yard fill.
+RW_HALF = 32.6
+RW_YARD = 0.965
+
+
+def _rw_hexagon(k: float = RW_YARD) -> list[Point]:
+    """The cell's hexagon round the middle of the works, `k` times its full size."""
+    half = RW_HALF * k
+    top = half / math.sqrt(3)
+    return [
+        (0, -top),
+        (half, -top / 2),
+        (half, top / 2),
+        (0, top),
+        (-half, top / 2),
+        (-half, -top / 2),
+    ]
+
+
 def _rw_ground(p: Painter, f: Frame) -> None:
-    """The works' yard of trodden cinders over the whole cell, darker at its rim."""
-    _flat(
-        p, f, [(0.0, 0.0, 0), (44.0, 0.0, 0), (44.0, 44.0, 0), (0.0, 44.0, 0)], shade(CINDER, 0.86)
-    )
-    _flat(p, f, [(0.6, 0.6, 0), (43.4, 0.6, 0), (43.4, 43.4, 0), (0.6, 43.4, 0)], CINDER)
-    for u, v, r in ((6, 12.5, 1.4), (27, 2.2, 1.1), (41, 20, 1.0), (18, 13.2, 0.9)):
-        x, y = f.at(u, v)
-        p.blob(x - r * M, y - r * M / 2, x + r * M, y + r * M / 2, shade(CINDER, 0.8))
+    """The works' yard of trodden cinders filling the cell's hexagon, its edges along the roads
+    round the cell."""
+    grounds.lay(p, _rw_hexagon(), "cinders", seed=7)
+
+
+def _rw_reach(f: Frame, at: Local, a: float, step: float, half: float = 1.6) -> float:
+    """How far a road along local metres `at` from `a` runs out, `step` at a time, with its bed
+    `half` metres either side still on the yard."""
+    yard = _rw_hexagon()
+    while all(len(_clip([f.at(*at(a + step, s, 0))] * 3, yard)) for s in (-half, half)):
+        a += step
+    return a
 
 
 def _rw_traverser_pit(p: Painter, f: Frame) -> None:
@@ -814,8 +838,10 @@ def _rw_roads(p: Painter, f: Frame) -> None:
     """The roads of the yard: the siding the new engine stands on, the line out past the
     turntable, and a short road from the traverser into each bay of the shop."""
     cu, cv = TURNTABLE
-    _rails(p, f, _straight(0.0, SIDING_V), 0.5, cu - TURNTABLE_R - 0.1)
-    _rails(p, f, _across(cu, cv - TURNTABLE_R - 0.1), 0, cv - TURNTABLE_R - 0.6)
+    siding = _straight(0.0, SIDING_V)
+    _rails(p, f, siding, _rw_reach(f, siding, 0.5, -0.5), cu - TURNTABLE_R - 0.1)
+    out = _across(cu, cv - TURNTABLE_R - 0.1)
+    _rails(p, f, out, 0, _rw_reach(f, out, cv - TURNTABLE_R - 0.6, 0.5))
     _rails(p, f, _across(cu, PIT_V[0] - 0.1), 0, PIT_V[0] - 0.4 - (cv + TURNTABLE_R) + 0.4)
     width = (SHOP_U[1] - SHOP_U[0]) / SHOP_BAYS
     for k in range(SHOP_BAYS):
@@ -2024,28 +2050,22 @@ def _flag(p: Painter, f: Frame, top: Vec, long: float, high: float, colour: RGB 
     )
 
 
-def _ground(
-    p: Painter,
-    f: Frame,
-    u: tuple[float, float],
-    v: tuple[float, float],
-    colour: RGB,
-    rim: float = 0.6,
+def _ars_walled_yard(
+    p: Painter, f: Frame, u: tuple[float, float], v: tuple[float, float], gate: float
 ) -> None:
-    """A level yard of `colour` over the ground from `u` to `v`, its edge a little darker."""
+    """The gravel yard inside an arsenal's walls from `u` to `v`, the grass of the map growing in
+    along their feet, and a short gravel way in from the road to the gate at `gate` along its
+    front wall."""
     (u0, u1), (v0, v1) = u, v
-    _flat(p, f, [(u0, v0, 0), (u1, v0, 0), (u1, v1, 0), (u0, v1, 0)], shade(colour, 0.86))
-    _flat(
-        p,
-        f,
-        [
-            (u0 + rim, v0 + rim, 0),
-            (u1 - rim, v0 + rim, 0),
-            (u1 - rim, v1 - rim, 0),
-            (u0 + rim, v1 - rim, 0),
-        ],
-        colour,
-    )
+    inside = [
+        (u0 + 1.2, v0 + 1.2),
+        (u1 - 1.2, v0 + 1.2),
+        (u1 - 1.2, v1 - 1.2),
+        (u0 + 1.2, v1 - 1.2),
+    ]
+    grounds.lay_ground(p, f, inside, "gravel", seed=21)
+    way = [(gate - 3.0, v0 - 1.8), (gate + 3.0, v0 - 1.8), (gate + 3.2, v0 + 3.0)]
+    grounds.lay_ground(p, f, [*way, (gate - 3.2, v0 + 3.0)], "gravel", fray=0.5, seed=22)
 
 
 def _narrow_gauge(p: Painter, f: Frame, u0: float, u1: float, v: float) -> None:
@@ -2067,11 +2087,12 @@ def _narrow_gauge(p: Painter, f: Frame, u0: float, u1: float, v: float) -> None:
         _rod3(p, f, (u0, v + dv, 0.06), (u1, v + dv, 0.06), 0.08, RAIL)
 
 
-def _patch(
-    p: Painter, f: Frame, u: tuple[float, float], v: tuple[float, float], colour: RGB
+def _ars_range(
+    p: Painter, f: Frame, u: tuple[float, float], v: tuple[float, float], seed: int = 0
 ) -> None:
+    """The trodden earth of a proving range from `u` to `v` before its butt."""
     (u0, u1), (v0, v1) = u, v
-    _flat(p, f, [(u0, v0, 0), (u1, v0, 0), (u1, v1, 0), (u0, v1, 0)], colour)
+    grounds.lay_ground(p, f, [(u0, v0), (u1, v0), (u1, v1), (u0, v1)], "earth", fray=0.6, seed=seed)
 
 
 def gun_factory() -> Sprite:
@@ -2083,9 +2104,10 @@ def gun_factory() -> Sprite:
     p = Painter(48, 44, (24, 28))
     cu, cv = 16.5, 11.5
     f = Frame(-(cu + cv) * M, -(cu - cv) * M / 2)
-    _ground(p, f, (0.0, 33.0), (0.0, 23.5), GRAVEL)
-    _patch(p, f, (4.5, 15.5), (1.2, 8.0), shade(EARTH, 1.12))
-    _patch(p, f, (23.0, 33.0), (14.8, 17.2), shade(GRAVEL, 0.88))
+    yard = [(17.0, 0.9), (29.5, 0.9), (32.6, 4.0), (32.6, 17.4), (30.0, 18.6), (23.5, 18.6)]
+    yard += [(23.5, 11.0), (1.2, 11.0), (1.2, 9.6), (16.5, 9.2)]
+    grounds.lay_ground(p, f, yard, "gravel", seed=3)
+    _ars_range(p, f, (4.0, 15.6), (0.8, 8.6), 4)
     _gun_shop(p, f, (1.0, 23.0), (10.0, 22.0), (5.5, 8.6, 10.6), 6, 9)
     _proof_butt(p, f, (0.3, 5.0), (0.6, 8.6), 3.2)
     _narrow_gauge(p, f, 23.0, 33.0, 16.0)
@@ -2552,8 +2574,8 @@ def big_gun_factory() -> Sprite:
     cu, cv = 21.0, 17.0
     f = Frame(-(cu + cv) * M, -(cu - cv) * M / 2)
     u0, u1, v0, v1 = 0.0, 42.0, 0.0, 34.0
-    _ground(p, f, (u0, u1), (v0, v1), GRAVEL, 0.4)
-    _patch(p, f, (5.0, 14.5), (5.0, 14.2), shade(EARTH, 1.12))
+    _ars_walled_yard(p, f, (u0, u1), (v0, v1), 22.5)
+    _ars_range(p, f, (5.0, 14.5), (5.0, 14.2), 5)
     _wall_run(p, f, (u0 + 0.3, v1 - 0.3, 0), (u1 - 0.3, v1 - 0.3, 0))
     _wall_run(p, f, (u0 + 0.3, v0 + 0.3, 0), (u0 + 0.3, v1 - 0.3, 0))
     _square_stack(p, f, 34.6, 32.0, 1.6, 13.0)
@@ -2868,8 +2890,8 @@ def mega_gun_factory() -> Sprite:
     cu, cv = 22.5, 18.0
     f = Frame(-(cu + cv) * M, -(cu - cv) * M / 2)
     u0, u1, v0, v1 = 0.0, 45.0, 0.0, 36.0
-    _ground(p, f, (u0, u1), (v0, v1), GRAVEL, 0.4)
-    _patch(p, f, (6.5, 30.0), (3.2, 10.0), shade(EARTH, 1.12))
+    _ars_walled_yard(p, f, (u0, u1), (v0, v1), 37.6)
+    _ars_range(p, f, (6.5, 30.0), (3.2, 10.0), 6)
     _wall_run(p, f, (u0 + 0.3, v1 - 0.3, 0), (u1 - 0.3, v1 - 0.3, 0))
     _wall_run(p, f, (u0 + 0.3, v0 + 0.3, 0), (u0 + 0.3, v1 - 0.3, 0))
     for su in (36.0, 40.5):

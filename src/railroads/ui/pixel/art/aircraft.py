@@ -8,6 +8,7 @@ from dataclasses import dataclass, replace
 
 from PIL import ImageChops
 
+from railroads.ui.pixel.art import grounds
 from railroads.ui.pixel.art.homes import Face, Frame, _ledge, _pane, _rod
 from railroads.ui.pixel.art.painter import RGB, Painter, Point, Sprite, fineness, shade
 from railroads.ui.pixel.art.parts import METRE, _bar
@@ -880,10 +881,9 @@ def _air_fin(a: Airframe, pose: AirPose, livery: Livery) -> list[Facet]:
 # How far the ground of an aircraft works reaches either way from the middle of its cell, in
 # painter units: 27.6 art pixels across at SCALE, inside the road round the cell.
 AIR_PLATE_HALF = 33.0
+# How far in the taxiways and runways reach, a share of the plate's size.
+AIR_YARD_K = 0.97
 
-AIR_GRASS: RGB = (100, 138, 70)
-AIR_CONCRETE: RGB = (188, 184, 174)
-AIR_TARMAC: RGB = (92, 94, 98)
 AIR_TYRE_MARK: RGB = (58, 58, 60)
 AIR_LINE_YELLOW: RGB = (232, 192, 56)
 AIR_LINE_WHITE: RGB = (238, 238, 232)
@@ -920,60 +920,44 @@ def _air_within(points: Sequence[tuple[float, float]], k: float = 1.0) -> list[t
     return [(q[0], q[1]) for q in out]
 
 
-def _air_plate(p: Painter, colour: RGB) -> list[Point]:
-    """The hexagonal ground of the works with a dark lip under its front edges; its outline."""
-    outline = [AIR_SITE.at(u, v) for u, v in _air_hexagon()]
-    p.polygon([(x, y + 0.5 * METRE) for x, y in outline], shade(colour, 0.62))
-    p.polygon(outline, colour)
+def _air_yard(inset: Sequence[float]) -> list[Point]:
+    """The ground of the works inside the hexagon of its cell, in painter units: each of its six
+    edges, from the upper right one on round the cell, moved `inset` units in, so the edges of the
+    yard run along the roads round the cell."""
+    half = AIR_PLATE_HALF
+    top = half / math.sqrt(3)
+    corners = [(0, -top), (half, -top / 2), (half, top / 2), (0, top), (-half, top / 2)]
+    corners.append((-half, -top / 2))
+    shape: list[P3] = [(-2 * half, -2 * half, 0), (2 * half, -2 * half, 0)]
+    shape += [(2 * half, 2 * half, 0), (-2 * half, 2 * half, 0)]
+    for (x0, y0), (x1, y1), d in zip(corners, [*corners[1:], corners[0]], inset, strict=True):
+        long = math.dist((x0, y0), (x1, y1))
+        nx, ny = (y0 - y1) / long, (x1 - x0) / long
+
+        def keep(
+            q: P3, x0: float = x0, y0: float = y0, nx: float = nx, ny: float = ny, d: float = d
+        ) -> float:
+            return (q[0] - x0) * nx + (q[1] - y0) * ny - d
+
+        shape = _air_clipped(shape, keep)
+    return [(q[0], q[1]) for q in shape]
+
+
+def _air_apron(p: Painter, inset: Sequence[float], seed: int = 0) -> list[Point]:
+    """The concrete apron of the works, kerbed, over the hexagon of its cell set `inset` in; its
+    outline."""
+    outline = _air_yard(inset)
+    grounds.lay(p, outline, "concrete", kerb=True, seed=seed)
     return outline
 
 
-def _air_mown(
-    p: Painter, area: Sequence[tuple[float, float]], colour: RGB, step: float = 3.0
-) -> None:
-    """Grass over `area` mown in stripes running along u, light and dark by turns."""
-    _air_flat(p, _air_within(area), colour)
-    vs = [v for _, v in area]
-    v = min(vs)
-    while v < max(vs):
-        stripe = _air_within(_air_box_clip(area, v, v + step / 2))
-        if stripe:
-            _air_flat(p, stripe, shade(colour, 1.07))
-        v += step
-
-
-def _air_box_clip(
-    area: Sequence[tuple[float, float]], v0: float, v1: float
-) -> list[tuple[float, float]]:
-    """The part of the outline `area` (u, v) between `v0` and `v1`."""
-    points = [(u, v, 0.0) for u, v in area]
-    points = _air_clipped(points, lambda q: q[1] - v0)
-    points = _air_clipped(points, lambda q: v1 - q[1]) if len(points) >= 3 else []
-    return [(q[0], q[1]) for q in points]
-
-
-def _air_slabs(
-    p: Painter, area: Sequence[tuple[float, float]], colour: RGB, step: float = 5.0
-) -> None:
-    """Concrete laid in slabs over `area`, the joints between them showing."""
-    shape = _air_within(area)
-    if not shape:
-        return
-    _air_flat(p, shape, colour)
-    us, vs = [u for u, _ in shape], [v for _, v in shape]
-    joint = shade(colour, 0.9)
-    u = math.floor(min(us) / step) * step
-    while u <= max(us):
-        seg = _air_segment_in(shape, (u, min(vs) - 1), (u, max(vs) + 1), 0.4)
-        if seg:
-            _bar(p, AIR_SITE.at(*seg[0]), AIR_SITE.at(*seg[1]), 0.12 * METRE, joint)
-        u += step
-    v = math.floor(min(vs) / step) * step
-    while v <= max(vs):
-        seg = _air_segment_in(shape, (min(us) - 1, v), (max(us) + 1, v), 0.4)
-        if seg:
-            _bar(p, AIR_SITE.at(*seg[0]), AIR_SITE.at(*seg[1]), 0.12 * METRE, joint)
-        v += step
+def _air_inside(q: Point, shape: Sequence[Point]) -> bool:
+    """Whether the point `q` of the sprite lies inside the convex outline `shape`."""
+    sides = [
+        (b[0] - a[0]) * (q[1] - a[1]) - (b[1] - a[1]) * (q[0] - a[0])
+        for a, b in zip(shape, [*shape[1:], shape[0]], strict=True)
+    ]
+    return all(s >= 0 for s in sides) or all(s <= 0 for s in sides)
 
 
 def _air_segment_in(
@@ -1020,8 +1004,10 @@ def _air_arc_mark(
     a1: float,
     wide: float,
     colour: RGB,
+    within: Sequence[Point] | None = None,
 ) -> None:
-    """A curved mark on the ground, such as a tyre's skid or a painted turn, round `centre`."""
+    """A curved mark on the ground, such as a tyre's skid or a painted turn, round `centre`,
+    kept to the outline `within` if given."""
     steps = 10
     points = [
         AIR_SITE.at(
@@ -1031,7 +1017,8 @@ def _air_arc_mark(
         for k in range(steps + 1)
     ]
     for a, b in itertools.pairwise(points):
-        _bar(p, a, b, wide * METRE, colour)
+        if within is None or (_air_inside(a, within) and _air_inside(b, within)):
+            _bar(p, a, b, wide * METRE, colour)
 
 
 def _air_stain(p: Painter, u: float, v: float, r: float, colour: RGB = (96, 96, 98)) -> None:
@@ -1877,16 +1864,15 @@ def plane_factory() -> Sprite:
     standing on the concrete apron by its red fuel bowser, a biplane on the grass field, the
     white watch office with its glazed control room and an orange windsock."""
     p = Painter(72, 76, (36, 52))
-    outline = _air_plate(p, AIR_GRASS)
-    _air_mown(p, _air_hexagon(), AIR_GRASS)
-    _air_slabs(p, [(-4, 5), (50, 5), (50, 60), (-4, 60)], AIR_CONCRETE)
+    outline = [AIR_SITE.at(u, v) for u, v in _air_hexagon()]
+    apron = _air_apron(p, (1.5, 1.5, 1.5, 3.0, 10.5, 1.5))
     for (cu, cv), r, a0, a1 in (
         ((20, 8), 9, 160, 250),
         ((30, 12), 6, 200, 290),
         ((10, 14), 7, 280, 350),
     ):
-        _air_arc_mark(p, (cu, cv), r, a0, a1, 0.3, AIR_TYRE_MARK)
-        _air_arc_mark(p, (cu + 0.4, cv + 0.5), r, a0 + 6, a1 - 12, 0.22, AIR_TYRE_MARK)
+        _air_arc_mark(p, (cu, cv), r, a0, a1, 0.3, AIR_TYRE_MARK, apron)
+        _air_arc_mark(p, (cu + 0.4, cv + 0.5), r, a0 + 6, a1 - 12, 0.22, AIR_TYRE_MARK, apron)
     _bar(p, AIR_SITE.at(13, 21.5), AIR_SITE.at(13, 5.2), 0.3 * METRE, AIR_LINE_YELLOW)
     _bar(p, AIR_SITE.at(38, 27.5), AIR_SITE.at(38, 5.2), 0.3 * METRE, AIR_LINE_YELLOW)
     for u, v, r in ((15, 17, 1.6), (33, 9, 1.4), (40, 14, 1.0), (6, 10, 1.2)):
@@ -2214,17 +2200,17 @@ def _air_tower_1950(p: Painter, u0: float, u1: float, v0: float, v1: float) -> N
 
 
 def _air_taxiway(p: Painter, edge: tuple[tuple[float, float], tuple[float, float]]) -> None:
-    """A taxiway along the works' front edge: asphalt on a grass verge, a yellow line down its
-    middle and blue lamps along its sides."""
+    """A taxiway along the works' front edge: kerbed asphalt with the grass of the map either
+    side, a yellow line down its middle and blue lamps along its sides."""
     near, far = 1.6, 8.0
-    _air_strip(p, edge, near, far, AIR_TARMAC)
+    _air_strip(p, edge, near, far)
     (u0, v0), (u1, v1) = edge
     long = math.dist(edge[0], edge[1])
     du, dv = (u1 - u0) / long, (v1 - v0) / long
     nu, nv = -dv, du
     if (22.5 - u0) * nu + (22.5 - v0) * nv < 0:
         nu, nv = -nu, -nv
-    hexagon = _air_within([(-40, -40), (90, -40), (90, 90), (-40, 90)], 0.99)
+    hexagon = _air_within([(-40, -40), (90, -40), (90, 90), (-40, 90)], AIR_YARD_K - 0.01)
     mid = (near + far) / 2
     seg = _air_segment_in(
         hexagon,
@@ -2250,11 +2236,9 @@ def big_plane_factory() -> Sprite:
     another airliner on the apron by its fuel bowser and tug, a control tower with a slanted
     glass cab, and a taxiway along the front."""
     p = Painter(72, 82, (36, 58))
-    outline = _air_plate(p, AIR_GRASS)
     hexagon = _air_hexagon()
-    _air_mown(p, hexagon, AIR_GRASS)
-    _air_slabs(p, [(-14, 6), (60, 6), (60, 60), (-14, 60)], AIR_CONCRETE, 6.0)
-    _air_slabs(p, [(4, -2), (34, -2), (34, 8), (4, 8)], AIR_CONCRETE, 6.0)
+    outline = [AIR_SITE.at(u, v) for u, v in hexagon]
+    apron = _air_apron(p, (1.5, 1.5, 1.5, 6.0, 1.5, 1.5), seed=1)
     _air_taxiway(p, (hexagon[3], hexagon[4]))
     hangar = Hangar(-1, 31, 24, 48, 10, 6, 8.5, beam=2.4, leaves=4, band=AIR_SKY_BLUE, sign=6.0)
     for u0, v0, u1, v1 in ((15, 24, 15, 2), (40.5, 15.5, 40.5, 6)):
@@ -2264,8 +2248,8 @@ def big_plane_factory() -> Sprite:
         ((8, 16), 6, 250, 330),
         ((30, 4), 6, 180, 250),
     ):
-        _air_arc_mark(p, (cu, cv), r, a0, a1, 0.3, AIR_TYRE_MARK)
-        _air_arc_mark(p, (cu + 0.5, cv + 0.6), r, a0 + 5, a1 - 10, 0.25, AIR_TYRE_MARK)
+        _air_arc_mark(p, (cu, cv), r, a0, a1, 0.3, AIR_TYRE_MARK, apron)
+        _air_arc_mark(p, (cu + 0.5, cv + 0.6), r, a0 + 5, a1 - 10, 0.25, AIR_TYRE_MARK, apron)
     for u, v, r in ((18, 14, 1.6), (30, 10, 1.3), (6, 9, 1.1)):
         _air_stain(p, u, v, r)
     inside = (TURBOPROP, AirPose(15, 29.5, -90, 2.3), TURBOPROP_LIVERY)
@@ -2334,10 +2318,10 @@ def _air_strip(
     edge: tuple[tuple[float, float], tuple[float, float]],
     near: float,
     far: float,
-    colour: RGB,
+    surface: str = "asphalt",
 ) -> list[tuple[float, float]]:
-    """A band of ground along the straight `edge` (u, v) from `near` to `far` metres in from it,
-    kept to the works' ground; its outline."""
+    """A band of kerbed `surface` laid along the straight `edge` (u, v) from `near` to `far`
+    metres in from it, kept to the works' ground; its outline."""
     (u0, v0), (u1, v1) = edge
     long = math.dist(edge[0], edge[1])
     nu, nv = -(v1 - v0) / long, (u1 - u0) / long
@@ -2348,9 +2332,9 @@ def _air_strip(
     b = (u1 + du * 10 + nu * near, v1 + dv * 10 + nv * near)
     c = (u1 + du * 10 + nu * far, v1 + dv * 10 + nv * far)
     d = (u0 - du * 10 + nu * far, v0 - dv * 10 + nv * far)
-    shape = _air_within([a, b, c, d])
+    shape = _air_within([a, b, c, d], AIR_YARD_K)
     if shape:
-        _air_flat(p, shape, colour)
+        grounds.lay(p, [AIR_SITE.at(u, v) for u, v in shape], surface, kerb=True)
     return shape
 
 
@@ -2358,15 +2342,14 @@ def _air_runway(p: Painter, edge: tuple[tuple[float, float], tuple[float, float]
     """A stretch of runway along the works' front edge: dark asphalt with white side lines, a
     dashed centre line and the bars of a threshold at its end."""
     near, far = 1.2, 9.5
-    _air_strip(p, edge, near - 1.2, far + 1.2, (128, 140, 96))
-    _air_strip(p, edge, near, far, AIR_TARMAC)
+    _air_strip(p, edge, near, far)
     (u0, v0), (u1, v1) = edge
     long = math.dist(edge[0], edge[1])
     du, dv = (u1 - u0) / long, (v1 - v0) / long
     nu, nv = -dv, du
     if (22.5 - u0) * nu + (22.5 - v0) * nv < 0:
         nu, nv = -nu, -nv
-    hexagon = _air_within([(-40, -40), (90, -40), (90, 90), (-40, 90)], 0.99)
+    hexagon = _air_within([(-40, -40), (90, -40), (90, 90), (-40, 90)], AIR_YARD_K - 0.01)
 
     def line(off: float, t0: float, t1: float, wide: float) -> None:
         a = (u0 + du * t0 + nu * off, v0 + dv * t0 + nv * off)
@@ -2393,9 +2376,9 @@ def mega_plane_factory() -> Sprite:
     tug, the other filling from a tanker; a control tower with a wide glass cab, a pair of white
     fuel tanks, and a stretch of runway along the front."""
     p = Painter(72, 92, (36, 66))
-    outline = _air_plate(p, AIR_GRASS)
     hexagon = _air_hexagon()
-    _air_slabs(p, _air_hexagon(0.96), (196, 196, 190), 7.5)
+    outline = [AIR_SITE.at(u, v) for u, v in hexagon]
+    apron = _air_apron(p, (1.2, 1.2, 1.2, 7.0, 1.2, 1.2), seed=2)
     _air_runway(p, (hexagon[3], hexagon[4]))
     hall = Hangar(
         -2,
@@ -2420,8 +2403,8 @@ def mega_plane_factory() -> Sprite:
         ((6, 18), 6, 260, 330),
         ((40, 20), 7, 180, 260),
     ):
-        _air_arc_mark(p, (cu, cv), r, a0, a1, 0.3, AIR_TYRE_MARK)
-        _air_arc_mark(p, (cu + 0.5, cv + 0.6), r, a0 + 5, a1 - 10, 0.25, AIR_TYRE_MARK)
+        _air_arc_mark(p, (cu, cv), r, a0, a1, 0.3, AIR_TYRE_MARK, apron)
+        _air_arc_mark(p, (cu + 0.5, cv + 0.6), r, a0 + 5, a1 - 10, 0.25, AIR_TYRE_MARK, apron)
     for u, v, r in ((20, 14, 1.8), (36, 9, 1.4), (8, 8, 1.2), (28, 22, 1.5)):
         _air_stain(p, u, v, r)
     inside = (JET, AirPose(19.5, 32.5, -90, 2.9), JET_LIVERY)

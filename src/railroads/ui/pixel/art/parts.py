@@ -437,14 +437,3 @@ def _fence(p: Painter, a: Point, b: Point, metre: float | None = None) -> None:
         _bar(p, (px, py), (px, py - 1.2 * m), 0.14 * m, post)
     for drop in (0.55, 1.05):
         _bar(p, _on_wall(a, b, 0, -drop * m), _on_wall(a, b, 1, -drop * m), 0.09 * m, rail)
-
-
-def _plate(p: Painter, fill: RGB, half: float = 21, sides: int = 4) -> None:
-    """The paved or planted ground of a site filling its whole cell: a slab with a dark lip, a
-    diamond when it has four `sides` and nearly an oval when it has many."""
-    rim = [
-        (half * math.cos(a), half / 2 * math.sin(a))
-        for a in np.linspace(0, 2 * math.pi, sides + 1)[:-1]
-    ]
-    p.polygon([(x, y + 1) for x, y in rim], shade(fill, 0.68))
-    p.polygon(rim, fill, shade(fill, 0.85))
