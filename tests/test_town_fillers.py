@@ -113,3 +113,24 @@ def test_a_business_counts_as_many_people_as_a_works_of_as_many_points() -> None
     people = people_of(business), people_of(works)
 
     assert people[0] == people[1] > 0
+
+
+def test_a_clay_pit_in_a_town_lies_on_the_town_s_setts() -> None:
+    constructions = Constructions(flat_map())
+    for cell in (WORKS, *constructions.tile_map.grid.neighbours(*WORKS)[:2]):
+        constructions.build(Building(cell, BuildingKind.TENEMENT))
+    constructions.build(Building(WORKS, BuildingKind.CLAY_PIT))
+
+    ground = cell_sixths(constructions)[WORKS]
+
+    taken = sum(one.space for one in constructions.at(WORKS))
+    assert ground.count("setts") == taken
+
+
+def test_a_clay_pit_on_its_own_keeps_the_land_s_own_ground() -> None:
+    constructions = Constructions(flat_map())
+    constructions.build(Building(WORKS, BuildingKind.CLAY_PIT))
+
+    sixths = cell_sixths(constructions)
+
+    assert WORKS not in sixths
