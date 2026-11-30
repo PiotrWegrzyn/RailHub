@@ -26,12 +26,19 @@ from railroads.sim.goods import Good
 from railroads.sim.grids import Cell
 from railroads.sim.railway import Railway
 from railroads.sim.signals import blocks_of
+from railroads.sim.track_rules import TrackBed
 from railroads.sim.trains import IN_SHED, Car, Engine, Point, Train
 from railroads.ui.iso_camera import PIXEL_CELL_WIDTH, IsoCamera, Vec2
 from railroads.ui.pixel.art.painter import Sprite
 from railroads.ui.pixel.models import HEIGHT_PER_WIDTH
+from railroads.ui.pixel.projection import Path
 from railroads.ui.pixel.relief import MOST_LIFT
-from railroads.ui.pixel.track_art import GUIDEWAY_LIFT, TrackArt
+from railroads.ui.pixel.track_art import (
+    GUIDEWAY_GROOVE,
+    GUIDEWAY_LIFT,
+    GuidewayCover,
+    TrackArt,
+)
 from railroads.ui.pixel.train_scale import COUPLING, SCALE
 from railroads.ui.pixel.trains import (
     DETAIL,
@@ -85,6 +92,11 @@ SMALLEST_SMOKE = 0.5
 CURVES_KEPT = 4096
 # The most trains whose parts' places on their track are kept while they stand.
 SHIFTS_KEPT = 4096
+# How far up the screen, in art pixels, the ground under a guideway may lie above the ground
+# under a part of a train for the guideway to stand in front of it: as far as the tracks of
+# double track lie apart. And how many guideway pieces' beams are kept drawn at once.
+COVER_SLACK = 2.0
+COVERS_KEPT = 512
 
 
 class Texture(Protocol):
@@ -121,6 +133,10 @@ class TrainLayer:
         ] = {}
         # When each train, by name, first had the pictures of all its parts, to come into sight.
         self._appeared: dict[str, float] = {}
+        # The pieces of maglev guideway by cell, for the railway version they were found for,
+        # and their beams as drawn at each zoom.
+        self._guideways_kept: tuple[int, dict[Cell, list[Track]]] = (-1, {})
+        self._covers: dict[tuple[Track, float, int], GuidewayCover] = {}
         # Where each train's parts were last placed on the map, while it stands.
         self._places: dict[
             int, tuple[list[Point], float, int, dict[float, tuple[Point, Point] | None]]
@@ -187,7 +203,7 @@ class TrainLayer:
                 )
                 rise += GUIDEWAY_LIFT if guided else 0.0
                 ends = None if nose is not None else _ends(placed, slope)
-                found.append((placed, shift, look, size, nose, rise, alpha, ends))
+                found.append((placed, shift, look, size, nose, rise, alpha, guided, ends))
         parts = []
         if found:
             ends = [part[-1] for part in found]
@@ -201,16 +217,17 @@ class TrainLayer:
             count = len(found)
             tilts = _tilts(ends, ax[count:], ay[count:], lifts[count:])
             ay = ay[:count] - lifts[:count]
-            for k, (((_, _), (dx, dy)), shift, look, size, nose, rise, alpha, _) in enumerate(
-                found
-            ):
+            for k, (placed, shift, look, size, nose, rise, alpha, guided, _) in enumerate(found):
+                (dx, dy) = placed[1]
                 sx = origin[0] + round((float(ax[k]) + shift[0]) * snap) * scale / snap
                 sy = origin[1] + round((float(ay[k]) + shift[1] - rise) * snap) * scale / snap
-                order = (sy + rise * scale, rise)
+                order = (guided, sy + rise * scale, rise)
                 heading = math.atan2(dy, dx)
-                parts.append((order, sy, sx, look, heading, size, nose, alpha, tilts[k]))
+                part = (order, sy, sx, look, heading, size, nose, alpha, tilts[k], placed[0])
+                parts.append(part)
         # Back to front by where each part stands over the ground, so a train on a bridge is
-        # drawn after the ground under it, and over a train passing under it.
+        # drawn after the ground under it, and over a train passing under it; maglevs last, over
+        # the guideways drawn again over the trains passing under them.
         parts.sort(key=lambda part: part[0])
         wanted = {part[3] for part in parts}
         for look in wanted:
@@ -219,7 +236,13 @@ class TrainLayer:
         sheet: Texture | None = None
         refs: dict[int, imgui.ImTextureRef] = {}
         opaque = imgui.color_convert_float4_to_u32(imgui.ImVec4(1.0, 1.0, 1.0, 1.0))
-        for _, sy, sx, look, heading, size, nose, alpha, tilt in parts:
+        # The ground and trains on the ground drawn so far, for the guideways over them.
+        under: list[tuple[tuple[float, float, float, float], float, Point]] = []
+        covered = False
+        for order, sy, sx, look, heading, size, nose, alpha, tilt, point in parts:
+            if order[0] and not covered:
+                covered = True
+                self._cover(draw_list, railway, under, origin, scale, density)
             page, fine = (None, factor) if factor == 1 else self._page_or_nearest(look, factor)
             if page is None:
                 px, py, w, h, anchor_x, anchor_y = self.sprites.place(look, heading)
@@ -246,13 +269,11 @@ class TrainLayer:
                 if alpha >= 1.0
                 else imgui.color_convert_float4_to_u32(imgui.ImVec4(1.0, 1.0, 1.0, alpha))
             )
+            corners = [(left, top), (right, top), (right, bottom), (left, bottom)]
             if tilt is None:
                 draw_list.add_image(ref, (left, top), (right, bottom), uv0, uv1, color)
             else:
-                corners = [
-                    _tilted(tilt, sx, sy, x, y)
-                    for x, y in ((left, top), (right, top), (right, bottom), (left, bottom))
-                ]
+                corners = [_tilted(tilt, sx, sy, x, y) for x, y in corners]
                 draw_list.add_image_quad(
                     ref,
                     *corners,
@@ -264,9 +285,72 @@ class TrainLayer:
                 )
             if nose is not None:
                 draw_list.pop_clip_rect()
+            if not order[0] and order[2] < GUIDEWAY_LIFT:
+                across, down = [x for x, _ in corners], [y for _, y in corners]
+                box = (min(across), min(down), max(across), max(down))
+                under.append((box, order[1], point))
+        if not covered:
+            self._cover(draw_list, railway, under, origin, scale, density)
         self._let_go(drawn)
         self._smoke(draw_list, railway, in_sight, origin, scale, lanes_of)
         self.sprites.draw_ahead(self._paging_until)
+
+    def _cover(
+        self,
+        draw_list: imgui.ImDrawList,
+        railway: Railway,
+        under: list[tuple[tuple[float, float, float, float], float, Point]],
+        origin: tuple[int, int],
+        scale: float,
+        density: int,
+    ) -> None:
+        """Draws again the beams of the maglev guideways standing in front of the parts of trains
+        drawn so far, each part's `box` on the screen, how far down the screen the ground under
+        it lies and where on the map it is: over the rails under a guideway, or crossing under
+        it, the beams hide a train as they hide the rails, and only maglevs ride over them. A
+        guideway further up the map than the part stands behind it."""
+        guideways = self._guideways(railway)
+        if not under or not guideways:
+            return
+        grid = self.lanes.track.tile_map.grid
+        behind = COVER_SLACK * scale
+        ox, oy = origin
+        for (left, top, right, bottom), ground, (x, y) in under:
+            row, col = grid.cell_at(x, y)
+            cell = (int(row), int(col))
+            for near in (cell, *grid.neighbours(*cell)):
+                for piece in guideways.get(near, ()):
+                    cover = self._covering(piece, scale, density)
+                    if not in_front(cover.ground, (left - ox, right - ox), ground - oy, behind):
+                        continue
+                    draw_list.push_clip_rect((left, top), (right, bottom), True)
+                    _draw_cover(draw_list, cover, origin)
+                    draw_list.pop_clip_rect()
+
+    def _guideways(self, railway: Railway) -> dict[Cell, list[Track]]:
+        """The pieces of maglev guideway in each cell, outside tunnels and stations, worked out
+        again only when the track changes."""
+        constructions = railway.constructions
+        version = constructions.railway_version
+        if self._guideways_kept[0] != version:
+            found: dict[Cell, list[Track]] = {}
+            for piece in constructions.track():
+                if piece.maglev and piece.bed != TrackBed.TUNNEL:
+                    found.setdefault(piece.cell, []).append(piece)
+            self._guideways_kept = (version, found)
+            self._covers.clear()
+        return self._guideways_kept[1]
+
+    def _covering(self, piece: Track, scale: float, density: int) -> GuidewayCover:
+        """The piece's guideway as the map draws it at this zoom (TrackArt.guideway_cover), kept
+        while the track is as it was."""
+        key = (piece, scale, density)
+        cover = self._covers.get(key)
+        if cover is None:
+            if len(self._covers) > COVERS_KEPT:
+                self._covers.clear()
+            cover = self._covers[key] = self.lanes.track.guideway_cover(piece, scale, density)
+        return cover
 
     def _pictured(self, train: Train, factor: int, now: float) -> bool:
         """Whether every part of the train has its picture at this zoom, or at the nearest zoom
@@ -588,6 +672,42 @@ class TrainLayer:
                 break
             if key not in drawn:
                 held -= self._pages.pop(key).bytes
+
+
+def in_front(line: Path, across: tuple[float, float], ground: float, behind: float) -> bool:
+    """Whether a guideway whose beams stand over `line` on the ground, as drawn on the screen,
+    stands in front of a part of a train drawn `across` the screen between two points over
+    ground `ground` down it: somewhere across the part, the ground under the guideway lies no
+    more than `behind` further up the screen than the ground under the part. A guideway the
+    part crosses under, or runs under, stands in front of it; one beside it further up the map
+    stands behind it."""
+    left, right = across
+    return any(left <= x <= right and y >= ground - behind for x, y in line)
+
+
+def _draw_cover(draw_list: imgui.ImDrawList, cover: GuidewayCover, origin: tuple[int, int]) -> None:
+    """Draws a guideway's beams (TrackArt.guideway_cover) from the screen's art origin `origin`:
+    each strip as the quads between its two sides, then the grooves along them."""
+    ox, oy = origin
+    for strip, colour in cover.strips:
+        fill = _u32(colour)
+        half = len(strip) // 2
+        one, other = strip[:half], strip[half:][::-1]
+        for k in range(half - 1):
+            (ax, ay), (bx, by) = one[k], one[k + 1]
+            (cx, cy), (dx, dy) = other[k + 1], other[k]
+            draw_list.add_quad_filled(
+                (ax + ox, ay + oy), (bx + ox, by + oy), (cx + ox, cy + oy), (dx + ox, dy + oy), fill
+            )
+    groove = _u32(GUIDEWAY_GROOVE)
+    for line in cover.grooves:
+        points = [imgui.ImVec2(x + ox, y + oy) for x, y in line]
+        draw_list.add_polyline(points, groove, cover.groove_width, 0)
+
+
+def _u32(colour: tuple[int, int, int]) -> int:
+    red, green, blue = colour
+    return imgui.color_convert_float4_to_u32(imgui.ImVec4(red / 255, green / 255, blue / 255, 1.0))
 
 
 def _packed(channels: list[npt.NDArray[np.float64]]) -> npt.NDArray[np.uint32]:

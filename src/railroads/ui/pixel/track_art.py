@@ -387,6 +387,34 @@ def _lay_guideway(
         paint.line(groove, fill=(*GUIDEWAY_GROOVE, 255), width=line, joint="curve")
 
 
+@dataclass(frozen=True)
+class GuidewayCover:
+    """A guideway's beams as the map draws them (TrackArt.guideway_cover): strips of concrete,
+    each its points down one side and back up the other with its colour, the grooves down their
+    middles and how wide they are, and the line on the ground the beams stand over."""
+
+    strips: tuple[tuple[Path, RGB], ...]
+    grooves: tuple[Path, ...]
+    groove_width: float
+    ground: Path
+
+
+class _Cover:
+    """Keeps what _lay_guideway paints solid: its beams' strips and grooves, not the see-through
+    shadows it casts."""
+
+    def __init__(self) -> None:
+        self.strips: list[tuple[Path, RGB]] = []
+        self.grooves: list[Path] = []
+
+    def polygon(self, xy: Sequence[Point], fill: tuple[int, ...], **_: object) -> None:
+        if fill[3] == 255:
+            self.strips.append((list(xy), (fill[0], fill[1], fill[2])))
+
+    def line(self, xy: Sequence[Point], **_: object) -> None:
+        self.grooves.append(list(xy))
+
+
 def _offset(path: Path, side: float | list[float]) -> Path:
     """The path moved `side` to its left, by one amount or by one for each of its points,
     joined at each bend where the moved lines meet."""
@@ -1438,6 +1466,30 @@ class TrackArt:
         rails = not coming_in or any(piece.rails for piece in coming_in)
         width = max((piece.width for found in joined for piece in found), default=TrackWidth.SINGLE)
         return Track(cell, run, width, TrackBed.GROUND, electric and rails, maglev, rails=rails)
+
+    def guideway_cover(self, piece: Track, s: float, density: float = 1.0) -> GuidewayCover:
+        """A piece's maglev guideway as the map draws it, `s` points to an art pixel from the
+        art origin, `density` screen pixels to a point: the beams and their grooves, without
+        the piers and shadows standing on the ground, and the line along the ground the beams
+        stand over, for trains passing under it to be drawn under it (railroads.ui.pixel.
+        train_layer)."""
+        laid = self._laid(piece)
+        xs, ys = self._placed_line(laid)
+        lifts = self._lifted_line(laid) if self.elevation is not None else [0.0] * len(xs)
+        rises = self._rise_line(laid)
+        if rises is not None:
+            lifts = [lift + rise for lift, rise in zip(lifts, rises, strict=True)]
+        line = [(x * s, y * s) for x, y in zip(xs, ys, strict=True)]
+        lifts = [lift * s for lift in lifts]
+        cell = PIXEL_CELL_WIDTH * s
+        wide = cell * widened(s * density)
+        lanes = [_offset(line, [side * cell for side in sides]) for sides in laid.sides]
+        beams = _beams(lanes, guideway_beams(piece))
+        groove = max(1.0 / density, LOOK.rail * GAUGE * wide)
+        cover = _Cover()
+        _lay_guideway(cover, beams, lifts, wide, groove, s)  # type: ignore[arg-type]
+        ground = [(x, y - lift) for (x, y), lift in zip(line, lifts, strict=True)]
+        return GuidewayCover(tuple(cover.strips), tuple(cover.grooves), groove, ground)
 
     def rise_at(self, piece: Track, share: float) -> float:
         """How many art pixels over the ground a piece's track runs `share` of the way along it
