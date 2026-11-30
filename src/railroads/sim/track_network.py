@@ -182,25 +182,28 @@ class TrackNetwork:
 
     def _next_station(self, start: Cell, stations: set[Cell]) -> Cell | None:
         """Another station track leads to from this one, by any of its platforms, if there is
-        any."""
+        any: along rails or along maglev guideway, never from one onto the other, as no train
+        runs on both."""
         constructions = self.constructions
         grid = constructions.tile_map.grid
-        frontier: list[tuple[Cell, int | None]] = [
-            (cell, None) for cell in constructions.station_cells(start)
+        frontier: list[tuple[Cell, int | None, bool]] = [
+            (cell, None, maglev)
+            for cell in constructions.station_cells(start)
+            for maglev in (False, True)
         ]
         seen = set(frontier)
         while frontier:
-            cell, entry = frontier.pop()
-            for exit_point in self._exits(cell, entry):
+            cell, entry, maglev = frontier.pop()
+            for exit_point in self._exits(cell, entry, maglev=maglev):
                 nxt, nxt_entry = self._track_exit(cell, exit_point)
                 if not grid.contains(*nxt) or not self._joins(nxt, nxt_entry):
                     continue
                 main = constructions.main_station(nxt)
                 if main is not None and main in stations and main != start:
                     return main
-                if (nxt, nxt_entry) not in seen:
-                    seen.add((nxt, nxt_entry))
-                    frontier.append((nxt, nxt_entry))
+                if (nxt, nxt_entry, maglev) not in seen:
+                    seen.add((nxt, nxt_entry, maglev))
+                    frontier.append((nxt, nxt_entry, maglev))
         return None
 
     def route(
