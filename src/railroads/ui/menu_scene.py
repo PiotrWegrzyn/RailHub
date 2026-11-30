@@ -454,7 +454,7 @@ class _Layout:
             station_levels=game.railway.levels,
             finest=finest,
         )
-        trains = TrainLayer(world, game.railway.trains, game.railway)
+        trains = TrainLayer(world, game.railway.trains)
         return cls(game, PixelLayer(world), ShadedGround(world), trains, SignalLayer(world))
 
 

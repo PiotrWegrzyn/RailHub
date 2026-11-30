@@ -17,9 +17,16 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from railroads.sim.goods import Good
-from railroads.sim.trains import GENERATIONS
+from railroads.sim.trains import (
+    CAR_LENGTHS,
+    COACH_LENGTHS,
+    GENERATIONS,
+    SECTION_LENGTH,
+    car_length,
+)
 from railroads.ui.pixel import train_parts as parts
 from railroads.ui.pixel.models import RGB, Face, Model, keeping_fine, shade
+from railroads.ui.pixel.train_scale import COUPLING, SCALE
 
 FRAME: RGB = (34, 32, 34)
 OLD_FRAME: RGB = (70, 52, 40)
@@ -168,14 +175,19 @@ GAUGE = 0.075
 PLANK_SHADES = (1.0, 0.92, 0.97, 0.88, 1.02, 0.94, 0.9, 0.98)
 
 
+def _half(length: float) -> float:
+    """Half the length, buffers apart, in model cells, of a car `length` cells long on the map with
+    its coupling."""
+    return (length / SCALE - COUPLING) / 2
+
+
 @dataclass(frozen=True)
 class Era:
-    """How the cars of one generation are built: half a freight car's length and a coach's, the
-    radius of their wheels, whether they ride on bogies, are built of wood or steel and run on
-    spoked wheels, whether their buffers are dumb blocks of timber, and how high a van stands."""
+    """How the cars of one generation are built: the radius of their wheels, whether they ride on
+    bogies, are built of wood or steel and run on spoked wheels, whether their buffers are dumb
+    blocks of timber, how high a van stands, and half a goods wagon's length and a coach's, as
+    long as the simulation's cars of that generation."""
 
-    half: float
-    coach_half: float
     wheel: float
     bogies: bool
     wood: bool
@@ -185,6 +197,14 @@ class Era:
     # Coaches' paint: body, band, and roof.
     livery: tuple[RGB, RGB, RGB]
     generation: int
+
+    @property
+    def half(self) -> float:
+        return _half(CAR_LENGTHS[self.generation - 1])
+
+    @property
+    def coach_half(self) -> float:
+        return _half(COACH_LENGTHS[self.generation - 1])
 
     @property
     def floor(self) -> float:
@@ -203,8 +223,6 @@ class Era:
 # The wagons of each generation, from the pioneers' to today's.
 ERAS: dict[int, Era] = {
     1: Era(
-        half=0.16,
-        coach_half=0.21,
         wheel=0.028,
         bogies=False,
         wood=True,
@@ -215,8 +233,6 @@ ERAS: dict[int, Era] = {
         generation=1,
     ),
     2: Era(
-        half=0.19,
-        coach_half=0.25,
         wheel=0.03,
         bogies=False,
         wood=True,
@@ -227,8 +243,6 @@ ERAS: dict[int, Era] = {
         generation=2,
     ),
     3: Era(
-        half=0.22,
-        coach_half=0.31,
         wheel=0.032,
         bogies=False,
         wood=True,
@@ -239,8 +253,6 @@ ERAS: dict[int, Era] = {
         generation=3,
     ),
     4: Era(
-        half=0.25,
-        coach_half=0.42,
         wheel=0.034,
         bogies=False,
         wood=True,
@@ -251,8 +263,6 @@ ERAS: dict[int, Era] = {
         generation=4,
     ),
     5: Era(
-        half=0.3,
-        coach_half=0.47,
         wheel=0.034,
         bogies=False,
         wood=False,
@@ -263,8 +273,6 @@ ERAS: dict[int, Era] = {
         generation=5,
     ),
     6: Era(
-        half=0.4,
-        coach_half=0.51,
         wheel=0.034,
         bogies=True,
         wood=False,
@@ -275,8 +283,6 @@ ERAS: dict[int, Era] = {
         generation=6,
     ),
     7: Era(
-        half=0.47,
-        coach_half=0.55,
         wheel=0.034,
         bogies=True,
         wood=False,
@@ -293,15 +299,14 @@ assert set(ERAS) == set(range(1, GENERATIONS + 1))
 # The goods a maglev's sections carry, and the size of a section: half its length, half its width
 # and how high its sides stand, as the maglev's own.
 SECTION_GOODS = frozenset({Good.PASSENGERS, Good.MAIL})
-SECTION_HALF = 0.5
+SECTION_HALF = _half(SECTION_LENGTH)
 SECTION_WIDE = 0.085
 SECTION_TOP = 0.22
 
 
 def car_half(good: Good, generation: int) -> float:
     """Half the length of a car for a good of a generation, buffers apart, in model cells."""
-    era = ERAS[generation]
-    return era.coach_half if good in (Good.PASSENGERS, Good.MAIL) else era.half
+    return _half(car_length(good, generation))
 
 
 def car(good: Good, full: bool, generation: int) -> Model:
