@@ -74,7 +74,7 @@ from railroads.ui.map_overlays import (
 )
 from railroads.ui.map_tools import MapTools
 from railroads.ui.minimap import FRAME_PAD, Minimap, MinimapLayout, view_corners
-from railroads.ui.ornate import keep_in_front, ornate_window
+from railroads.ui.ornate import keep_in_front
 from railroads.ui.palette import WALNUT
 from railroads.ui.pixel.dots_shader import DotShader, dot_vertices, icon_looks
 from railroads.ui.pixel.far_shader import FarShader, cell_kinds
@@ -97,6 +97,7 @@ from railroads.ui.station_window import StationWindow, draw_station_card
 from railroads.ui.summaries_panel import SummariesPanel
 from railroads.ui.theme import (
     BRASS,
+    DOT,
     OVERLAY_FLAGS,
     SIDE_WINDOW_POS,
     legend,
@@ -494,30 +495,38 @@ class MapView:
             return
         imgui.set_next_window_pos(SIDE_WINDOW_POS, imgui.Cond_.first_use_ever.value)
         imgui.set_next_window_size_constraints((DETAILS_SIZE[0], 0), (DETAILS_SIZE[0], 1e6))
-        details = recently_described(self.growth, self.selected, self._satisfaction)
+        cell = self.selected
+        details = recently_described(self.growth, cell, self._satisfaction)
         flags = imgui.WindowFlags_.always_auto_resize.value
-        with ornate_window(details_title(details), "details", flags) as (expanded, still_open):
-            keep_in_front()
-            if expanded:
-                pressed = draw_hex_details(details)
-                if pressed is not None:
-                    self.shares_of = (self.selected, pressed)
-                    self._bought = ""
-                if (good := self._goods_lens()) is not None:
-                    draw_cell_good(self.growth, good, self.selected)
-                draw_cell_odds(
-                    self.growth, self.growth_window.odds, self.selected, self._growth_lens()
-                )
+        expanded, still_open = kit.begin_window(
+            f"{details_title(details)}###details",
+            fa.ICON_FA_MAP_MARKER,
+            flags,
+            subtitle=f"{details.title}{DOT}{details.land}",
+            buttons=[(fa.ICON_FA_CROSSHAIRS, "Look at it on the map", lambda: self.visit(cell))],
+        )
+        keep_in_front()
+        if expanded:
+            pressed = draw_hex_details(details)
+            if pressed is not None:
+                self.shares_of = (cell, pressed)
+                self._bought = ""
+            if (good := self._goods_lens()) is not None:
+                draw_cell_good(self.growth, good, cell)
+            draw_cell_odds(self.growth, self.growth_window.odds, cell, self._growth_lens())
+        beside = kit.window_rect()
+        kit.end_window()
         if not still_open:
             self.selected = None
             self.shares_of = None
             self._bought = ""
             return
-        self._draw_shares(details)
+        if expanded:
+            self._draw_shares(details, beside)
 
-    def _draw_shares(self, details: HexDetails) -> None:
-        """The shares window of the kind of building in the selected cell whose Shares button
-        was pressed, beside the details."""
+    def _draw_shares(self, details: HexDetails, beside: tuple[imgui.ImVec2, imgui.ImVec2]) -> None:
+        """The shares of the kind of building in the selected cell whose Shares button was
+        pressed, in a drawer sliding out of the details' side."""
         cell = self.selected
         if self.shares_of is None or self.shares_of[0] != cell:
             self.shares_of = None
@@ -526,14 +535,11 @@ class MapView:
         if cell is None or row is None or row.kind is None:
             self.shares_of = None
             return
-        imgui.set_next_window_pos(
-            (SIDE_WINDOW_POS[0] + DETAILS_SIZE[0] + 8, SIDE_WINDOW_POS[1]),
-            imgui.Cond_.first_use_ever.value,
-        )
-        imgui.set_next_window_size(SHARES_SIZE, imgui.Cond_.first_use_ever.value)
-        with ornate_window("Shares", "shares") as (expanded, still_open):
-            keep_in_front()
-            if expanded:
+        count = f"{row.owned:,} of {row.total:,}"
+        shown, still_open = kit.begin_drawer("Shares", "shares", count, beside, SHARES_SIZE[0])
+        keep_in_front()
+        try:
+            if shown:
                 pressed = draw_shares(row, f"{cell[0]}, {cell[1]}")
                 if pressed is not None:
                     owners = self.growth.owners
@@ -545,6 +551,8 @@ class MapView:
                     self._bought = said or f"You own {held:,} shares of the {kind.value}s here"
                 if self._bought:
                     imgui.text_disabled(self._bought)
+        finally:
+            kit.end_drawer()
         if not still_open:
             self.shares_of = None
             self._bought = ""
