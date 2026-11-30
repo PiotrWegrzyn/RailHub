@@ -1334,7 +1334,7 @@ vec3 kerbed(vec3 colour, float out_, float u, float v, vec2 feet) {
     return mix(colour, flags, paved);
 }
 
-float paved_cover(float distance) {
+float paved_cover(vec2 p, float distance) {
     float waver = (@N_WAVER@ - 0.5) * @ROAD_WAVER@ * 0.3;
     return clamp((@PAVED_OUTER@ + waver - distance) / (@ROAD_SOFT@ * 0.6), 0.0, 1.0);
 }
@@ -1348,14 +1348,14 @@ vec4 asphalt_at(vec2 p, vec2 m, vec4 near, vec2 feet, bool dashed) {
     float lines = ink(out_ - (@KERB@ - @EDGE_LINE@), @LINE_HALF@, feet.x);
     if (dashed) lines = max(lines, ink(abs(v), @LINE_HALF@, feet.x));
     colour = kerbed(mix(colour, @ROAD_PAINT@, lines), out_, u, v, feet);
-    return vec4(colour, paved_cover(near.x));
+    return vec4(colour, paved_cover(p, near.x));
 }
 
-vec4 street_at(vec4 near, vec2 feet) {
+vec4 street_at(vec2 p, vec4 near, vec2 feet) {
     float out_ = near.x * @ROAD_METRES@;
     vec3 colour = kerbed(@STREET_SETTS@, out_, near.z * @ROAD_METRES@, near.y * @ROAD_METRES@, feet);
     float from_kerb = clamp((out_ - @KERB@) / feet.x + 0.5, 0.0, 1.0);
-    return vec4(colour, paved_cover(near.x) * from_kerb);
+    return vec4(colour, paved_cover(p, near.x) * from_kerb);
 }
 
 // The colour (0 to 255) of the track, a street's kerb and pavement or the asphalt at plane
@@ -1371,7 +1371,7 @@ vec4 fine_road(vec2 p, vec4 near, int i, float pixels) {
         abs(dot(n, to_plane[0])) + abs(dot(n, to_plane[1])),
         abs(dot(u, to_plane[0])) + abs(dot(u, to_plane[1]))
     ) / pixels * @ROAD_METRES@;
-    if (int(about.x) == @STREET@) return street_at(near, feet);
+    if (int(about.x) == @STREET@) return street_at(p, near, feet);
     float metres = near.z * @ROAD_METRES@;
     float clear = @ASPHALT_HALF@ * @ROAD_METRES@ + 1.0;
     bool dashed = mod(metres, @DASH_EVERY@) < @DASH@

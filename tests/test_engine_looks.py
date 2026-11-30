@@ -10,7 +10,7 @@ from railroads.sim.trains import ENGINES as ROSTER
 from railroads.ui.pixel.projection import PixelProjection
 from railroads.ui.pixel.train_layer import TrainLayer, engine_picture
 from railroads.ui.pixel.train_scale import COUPLING, SCALE
-from railroads.ui.pixel.trains import ENGINES, MODELS, Look, train_sprites
+from railroads.ui.pixel.trains import ENGINES, MODELS, Look, engine_look, train_sprites
 from railroads.ui.pixel.wagons import PLANE_PARTS, car_half
 
 
@@ -212,3 +212,54 @@ def test_an_engine_pictured_finer_is_as_many_times_as_big_with_more_colours() ->
     assert len(np.unique(fine.reshape(-1, 4), axis=0)) > len(
         np.unique(coarse.reshape(-1, 4), axis=0)
     )
+
+
+def test_every_livery_an_engine_comes_in_has_a_look() -> None:
+    liveries = [
+        (name, livery) for name, model in ENGINES.items() for livery, _, _ in model.liveries
+    ]
+
+    looks = [(Look.ENGINE, name, livery) for name, livery in liveries]
+
+    assert liveries
+    assert all(look in MODELS for look in looks)
+
+
+def test_about_a_quarter_of_sm42s_come_yellow() -> None:
+    names = [f"Diesel {number}" for number in range(1, 801)]
+
+    yellow = [
+        name for name in names if engine_look("sm42", name) == (Look.ENGINE, "sm42", "yellow")
+    ]
+
+    assert 0.2 < len(yellow) / len(names) < 0.3
+
+
+def test_a_train_keeps_the_livery_its_name_picks() -> None:
+    names = [f"Diesel {number}" for number in range(1, 41)]
+
+    picked, again = [engine_look("sm42", n) for n in names], [engine_look("sm42", n) for n in names]
+
+    assert picked == again
+    assert {(Look.ENGINE, "sm42"), (Look.ENGINE, "sm42", "yellow")} == set(picked)
+
+
+def test_a_train_is_drawn_in_the_livery_its_name_picks() -> None:
+    name = next(
+        f"Diesel {number}"
+        for number in range(1, 100)
+        if engine_look("sm42", f"Diesel {number}") != (Look.ENGINE, "sm42")
+    )
+    train = Train(name, engine="sm42")
+
+    (look, _), *_ = TrainLayer._parts(train)
+
+    assert look == (Look.ENGINE, "sm42", "yellow")
+
+
+def test_an_engine_with_no_other_liveries_always_wears_its_own() -> None:
+    names = [f"Steam engine {number}" for number in range(1, 41)]
+
+    looks = {engine_look("planet", name) for name in names}
+
+    assert looks == {(Look.ENGINE, "planet")}

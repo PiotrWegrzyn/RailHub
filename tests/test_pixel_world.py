@@ -1,5 +1,6 @@
 import json
 import pickle
+from dataclasses import replace
 
 import numpy as np
 import pytest
@@ -20,6 +21,7 @@ from railroads.sim.constructions import (
 )
 from railroads.sim.grids import Cell, Grid, HexGrid, SquareGrid
 from railroads.sim.tilemap import Relief, Temperature, Terrain, TileMap, Vegetation
+from railroads.sim.track_rules import Bridge, TrackBed
 from railroads.ui.iso_camera import PIXEL_CELL_WIDTH, TILT
 from railroads.ui.pixel import track_art
 from railroads.ui.pixel.art.painter import WALLS
@@ -455,6 +457,32 @@ def test_a_building_with_no_room_clear_of_the_track_is_drawn_under_it(sheet: Spr
     assert world.scenery.under_track.sum() == 1
     assert solid.sum() > 0
     assert np.abs(drawn[rows, columns, :3][solid] - shown).max() <= 1
+
+
+def test_buildings_beside_a_bridge_never_stand_on_the_track_climbing_to_it(
+    sheet: SpriteSheet,
+) -> None:
+    land = make_tile_map()
+    terrain = land.terrain.copy()
+    terrain[10, 5] = Terrain.RIVER
+    tile_map = replace(land, terrain=terrain)
+    constructions = Constructions(tile_map)
+    for _ in range(4):
+        constructions.build(Building((10, 4), BuildingKind.TENEMENT))
+    for col in (3, 4, 6):
+        constructions.build(Track((10, col), (0, 6), TrackWidth.DOUBLE))
+    constructions.build(
+        Track((10, 5), (0, 6), TrackWidth.DOUBLE, TrackBed.BRIDGE, bridge=Bridge.STONE)
+    )
+
+    world = PixelWorld(tile_map, constructions, sheet, *PLAIN_LOOKS[HexGrid])
+
+    homes = np.flatnonzero(np.isin(world.scenery.sprite, sheet.variants("tenement")))
+    over_track = [
+        track_hidden(world, sheet, int(i)) > 0 and not world.scenery.under_track[i] for i in homes
+    ]
+    assert len(homes) == 4
+    assert over_track == [False] * 4
 
 
 def test_laying_track_through_a_town_moves_its_buildings_off_it(sheet: SpriteSheet) -> None:
