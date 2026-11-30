@@ -32,17 +32,17 @@ def draw_station_preview(preview: StationPreview, top_left: Vec2) -> None:
             draw_preview_body(preview)
 
 
-def draw_preview_body(preview: StationPreview, built: bool = False) -> None:
-    """What a station reaches, worded for one about to be built or, if `built`, one standing:
-    first what it gathers and what the buildings around are short of, so the player sees what
-    of it the station hands out on the spot and what is left for trains to bring or take."""
-    colored(BRASS, "It gathers each month" if built else "A station here would gather each month")
+def draw_preview_body(preview: StationPreview) -> None:
+    """What a station about to be built reaches: first what it gathers and what the buildings
+    around are short of, so the player sees what of it the station hands out on the spot and
+    what is left for trains to bring or take."""
+    colored(BRASS, "Takes a month")
     goods_inline(preview.gathers, "nothing left over around")
     imgui.spacing()
-    colored(BRASS, "Short around it each month")
+    colored(BRASS, "Short around it, a month")
     goods_inline(preview.short, "nothing")
     imgui.spacing()
-    colored(BRASS, "It hands goods out to" if built else "A station here hands goods out to")
+    colored(BRASS, "Gives to")
     lines = preview_lines(preview)
     if not lines:
         imgui.text_disabled("no buildings")

@@ -397,7 +397,9 @@ def draw_cell_odds(growth: Growth, odds: GrowthOdds, cell: Cell, lens: Ladder | 
                 _bullet(reason)
         if instead is not None:
             _wrapped(TEXT_DIM, instead)
-    section("Likeliest new buildings here")
+    imgui.spacing()
+    if not imgui.collapsing_header(f"May come up here ({len(shown.likeliest)})###likeliest"):
+        return
     if not shown.likeliest:
         imgui.text_disabled("Nothing can come up here now.")
     for name, chance in shown.likeliest:

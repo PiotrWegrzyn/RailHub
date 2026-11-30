@@ -9,11 +9,8 @@ from PIL import Image, ImageDraw, ImageFilter
 from railroads.ui.pixel.art import grounds
 from railroads.ui.pixel.art.painter import (
     BRICK,
-    HIVE,
     RGB,
     STONE,
-    THATCH,
-    TRUNK,
     WINDOW,
     Painter,
     Point,
@@ -37,7 +34,6 @@ from railroads.ui.pixel.art.parts import (
 from railroads.ui.pixel.noise import noise
 
 CRATE: RGB = (156, 108, 62)
-SACK: RGB = (192, 162, 112)
 WICKER: RGB = (176, 132, 76)
 WATER: RGB = (92, 148, 196)
 SHADE: RGB = (24, 22, 30)
@@ -183,19 +179,6 @@ def _settled(p: Painter, top: Top, height: float, reach: float = 1) -> None:
     )
 
 
-def _shaded(p: Painter, left: float, top: float, right: float, bottom: float) -> None:
-    """The shade on the ground in the oval (left, top, right, bottom) under something round."""
-    cx, cy, rx, ry = (left + right) / 2, (top + bottom) / 2, (right - left) / 2, (bottom - top) / 2
-    p.glaze(
-        [
-            (cx + rx * math.cos(t), cy + ry * math.sin(t))
-            for t in (i * math.pi / 8 for i in range(16))
-        ],
-        SHADE,
-        0.3,
-    )
-
-
 def _strewn(p: Painter, x: float, y: float, half: float, colour: RGB, count: int = 5) -> None:
     """`count` bits of `colour` dropped on the ground round (x, y), up to `half` away."""
     for k, (u, v) in enumerate(_SCATTER[:count]):
@@ -249,22 +232,6 @@ def _crate(p: Painter, x: float, y: float, load: RGB, half: float = 0.6 * METRE)
     left, front, _, _ = p.box(x, y, half, half, CRATE, load)
     _band(p, left, front, half / 2, shade(CRATE, 0.7))
     p.point(x - half / 2, y - half - 0.2, shade(load, 1.3))
-
-
-def _sack(
-    p: Painter,
-    x: float,
-    y: float,
-    fill: RGB = SACK,
-    tall: float = 1.2 * METRE,
-    half: float = 0.4 * METRE,
-) -> None:
-    """A full sack standing on (x, y), tied off at its neck."""
-    p.ellipse(x - half, y - tall, x + half, y, fill)
-    p.line(
-        [(x - half * 0.4, y - tall * 0.75), (x + half * 0.4, y - tall * 0.75)], shade(fill, 0.55)
-    )
-    p.point(x, y - tall, shade(fill, 0.5))
 
 
 def _basket(p: Painter, x: float, y: float, load: RGB) -> None:
@@ -455,170 +422,6 @@ def fishery() -> Sprite:
     _boat(p, 8.2, 4.0, 7, 2.2, (240, 236, 226), (186, 52, 44))
     for bx, by in ((-11.6, 4.4), (-10.2, 5.2), (-10.8, 3.6)):
         _crate(p, bx, by, silver)
-    return p.sprite()
-
-
-def beekeeper() -> Sprite:
-    """Coiled straw hives on wooden stands in a meadow of flowers, the grass worn bare under
-    each and a path trodden in among them, with bees about them and jars of honey on a plank."""
-    p = Painter(28, 18, (14, 11))
-    _path(p, [(-9, 4.6), (-4, 3.2), (-1.4, 1.2)], 0.8, 0.45)
-    flowers = ((240, 226, 120), (238, 238, 232), (214, 120, 160))
-    for k, (x, y) in enumerate(((-9, 0), (-3, -3), (4, -5), (9, -2), (3, 4), (-8, 2), (8, 2.5))):
-        p.point(x, y, flowers[k % 3])
-    stand = (122, 90, 60)
-    hives = ((0, -2), (-6, 1), (6, 1), (0, 4))
-    for x, y in hives:
-        _bare(p, x + 0.2, y + 0.4, 2.2, 0.5)
-    for x, y in hives:
-        p.point(x - 2, y, stand)
-        p.point(x + 2, y, stand)
-        p.line([(x - 3, y - 0.5), (x + 3, y - 0.5)], shade(stand, 1.2))
-        p.ellipse(x - 2.5, y - 6.5, x + 2.5, y - 0.5, HIVE)
-        coil = shade(HIVE, 0.72)
-        p.line([(x - 2, y - 2.5), (x + 2, y - 2.5)], coil)
-        p.line([(x - 2, y - 4.3), (x + 2, y - 4.3)], coil)
-        p.point(x - 1, y - 5.5, shade(HIVE, 1.15))
-        p.point(x, y - 1.5, shade(HIVE, 0.4))
-    for x, y in ((-3, -7), (4, -9), (9, -4), (-9, -3)):
-        p.point(x, y, (54, 44, 30))
-    honey = (214, 150, 40)
-    p.hall(9.8, 4.4, 5, 1.4, 0.8, shade(stand, 1.2), shade(stand, 1.4))
-    for x, y in ((8.6, 4.4), (11, 3.2)):
-        p.rect(x - 1, y - 2, x + 1, y, honey)
-        p.point(x - 0.5, y - 1.5, shade(honey, 1.3))
-        p.line([(x - 1, y - 2.5), (x + 1, y - 2.5)], SILL)
-    return p.sprite()
-
-
-def incense_grove() -> Sprite:
-    """Gnarled resin trees on stony pale ground, each rooted in a darker hollow, their bark cut
-    and weeping tears of resin that drip on the ground, and a basket of gathered resin at the
-    end of a trodden path."""
-    p = Painter(28, 20, (14, 13))
-    trees = ((6, -1), (-6, 0), (0, 3))
-    _laid(p, [(x - 2.6, y - 1.0, x + 3.2, y + 1.4) for x, y in trees], "gravel", 0.7, 0.3)
-    _path(p, [(-6, 1.4), (0, 4.6), (6.4, 4.4)], 0.8, 0.45)
-    for x, y in ((-10, 0), (9, -2), (-3, 4), (3, -4)):
-        p.point(x, y, shade(STONE, 0.9))
-        p.point(x + 1, y, shade(STONE, 0.66))
-    leaf = (108, 124, 76)
-    resin = (236, 222, 170)
-    for x, y in trees:
-        _shaded(p, x - 2.0, y - 0.6, x + 2.6, y + 1.0)
-        p.line([(x - 1.4, y + 0.4), (x + 0.4, y)], shade(TRUNK, 0.8))
-        p.line([(x + 1, y), (x + 2.4, y + 0.6)], shade(TRUNK, 0.6))
-        p.line([(x + 1, y), (x, y - 3), (x + 2, y - 5)], shade(TRUNK, 0.7))
-        p.line([(x, y), (x - 1, y - 3), (x + 1, y - 5)], TRUNK)
-        p.line([(x - 1, y - 3), (x - 3, y - 6)], TRUNK)
-        p.line([(x + 1, y - 5), (x + 3, y - 7)], TRUNK)
-        p.blob(x - 5, y - 8, x - 1, y - 5, shade(leaf, 0.8))
-        p.blob(x - 3, y - 9, x + 3, y - 5, leaf)
-        p.blob(x - 1, y - 10, x + 4, y - 7, shade(leaf, 1.2))
-        p.point(x - 2, y - 8, (200, 160, 210))
-        p.point(x, y - 2, resin)
-        p.point(x - 1, y - 4, resin)
-        p.point(x - 1.6, y + 0.8, resin)
-    _basket(p, 8, 4.5, resin)
-    return p.sprite()
-
-
-def rice_paddy() -> Sprite:
-    """A farmhouse of the rice lands 10 by 6 m: white plaster framed in dark timber on a stone
-    plinth, a low wooden veranda along its front, a steep, thick thatched roof with a dark ridge,
-    and sheaves of rice hung to dry on a bamboo rack beside it, the paddies themselves flooded
-    over the cell round it (railroads.ui.pixel.world)."""
-    p = Painter(28, 22, (13, 15))
-    m = METRE
-    p.shadow(7, 2.5)
-    wall, plaster = (92, 66, 46), (232, 222, 196)
-    long, deep, high, rise = 10 * m, 6 * m, 2.8 * m, 3.8 * m
-    top = p.hall(0, -1, long, deep, high, wall, None)
-    left, front, right, _ = top
-    _settled(p, top, high, reach=0.6)
-    for t0, t1 in ((0.06, 0.3), (0.62, 0.94)):
-        _patch(p, left, front, (t0, t1), (0.3 * m, high - 0.5 * m), plaster)
-    _patch(p, left, front, (0.38, 0.54), (0.5 * m, high), (58, 42, 32))
-    _patch(p, front, right, (0.12, 0.88), (0.3 * m, high - 0.5 * m), shade(plaster, 0.8))
-    deck = (150, 112, 72)
-    a, b = (left[0], left[1] + high), (front[0], front[1] + high)
-    out = 0.9 * m
-    p.polygon(
-        [a, b, (b[0] - out, b[1] + out / 2), (a[0] - out, a[1] + out / 2)], deck, shade(deck, 0.6)
-    )
-    p.gable(top, rise, THATCH, wall)
-    _tiles(p, top, rise, THATCH, (0.3, 0.6))
-    ridge_back, ridge_front = _ridge(top, rise)
-    p.line([ridge_back, ridge_front], (70, 58, 44))
-    p.line(
-        [(ridge_back[0], ridge_back[1] + 0.3), (ridge_front[0], ridge_front[1] + 0.3)], (70, 58, 44)
-    )
-    pole, straw = (150, 134, 84), (214, 186, 104)
-    gx, gy = right[0] + 1.4, right[1] + high + 1.6
-    ends = ((gx, gy), (gx + 4 * m, gy - 2 * m))
-    for x, y in ends:
-        p.line([(x, y), (x, y - 2 * m)], pole)
-    p.line([(ends[0][0], ends[0][1] - 1.8 * m), (ends[1][0], ends[1][1] - 1.8 * m)], pole)
-    for k in range(7):
-        x, y = _along(
-            (ends[0][0], ends[0][1] - 1.8 * m), (ends[1][0], ends[1][1] - 1.8 * m), (k + 0.5) / 7
-        )
-        p.line([(x, y), (x, y + 1.2 * m)], straw if k % 2 else shade(straw, 0.82))
-    for x, y in ((-6.4, 3.4), (-5.2, 4.2)):
-        p.ellipse(x - 0.6 * m, y - 0.8 * m, x + 0.6 * m, y, WICKER)
-        p.blob(x - 0.4 * m, y - 1.0 * m, x + 0.4 * m, y - 0.6 * m, straw)
-    return p.sprite()
-
-
-def _farmhouse(p: Painter, x: float, y: float) -> Top:
-    """A small dark-timbered farmhouse of East Asia 9 by 6 m standing on (x, y), with plastered
-    panels and a door under a steep thatched roof."""
-    m = METRE
-    wall, high, rise = (112, 82, 58), 2.8 * m, 3.4 * m
-    top = p.hall(x, y, 9 * m, 6 * m, high, wall, None)
-    left, front, right, _ = top
-    _settled(p, top, high)
-    plaster = (226, 214, 186)
-    _patch(p, left, front, (0.1, 0.4), (0.4 * m, high - 0.6 * m), plaster)
-    _patch(p, left, front, (0.52, 0.72), (high - 2 * m, high), (58, 42, 32))
-    _patch(p, front, right, (0.3, 0.7), (0.4 * m, high - 0.8 * m), shade(plaster, 0.78))
-    p.gable(top, rise, THATCH, wall)
-    _tiles(p, top, rise, THATCH, (0.35, 0.7))
-    return top
-
-
-def soy_field() -> Sprite:
-    """Rows of bushy soybean plants with pale pods behind a small thatched farmhouse, and sacks
-    of beans at its door."""
-    p = Painter(30, 24, (14, 16))
-    leaf = (92, 150, 58)
-    for row in range(4):
-        x0, y0 = -11.5 + 1.6 * row, 1 - 0.8 * row
-        for k in range(5):
-            x, y = x0 + 2 * k, y0 + k
-            p.blob(x - 1, y - 1.6, x + 1, y, leaf if (k + row) % 2 else shade(leaf, 1.15))
-            p.point(x, y - 0.6, (214, 206, 140))
-    p.shadow(7, 2.5)
-    _farmhouse(p, 5, -2)
-    for x, y in ((8, 4), (10.5, 3)):
-        _sack(p, x, y, (210, 190, 130))
-    return p.sprite()
-
-
-def tea_plantation() -> Sprite:
-    """Rounded rows of clipped tea bushes on a slope, a picker's basket among them and a small
-    thatched drying house above."""
-    p = Painter(30, 24, (14, 16))
-    p.shadow(6, 2)
-    _farmhouse(p, 6, -5)
-    bush = (62, 128, 56)
-    for row in range(3):
-        x0, y0 = -13 + 2 * row, 0 + 1.6 * row
-        for k in range(4):
-            x, y = x0 + 3.2 * k, y0 + 1.6 * k - 1.2 * row
-            p.blob(x - 1.8, y - 2.2, x + 1.8, y + 0.4, bush)
-            p.blob(x - 1.2, y - 2.2, x + 0.6, y - 1.2, shade(bush, 1.3))
-    _basket(p, 3, 6, (120, 170, 80))
     return p.sprite()
 
 

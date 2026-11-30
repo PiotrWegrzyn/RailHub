@@ -694,6 +694,7 @@ ENGINES: dict[str, Engine] = {
         pull=380.0,
         fare=2.0,
     ),
+    "ty2": Engine("Ty2 2-10-0", 1939, 0.65, 6, 350_000.0, H, pickup=38.0, tank=55.0, pull=313.0),
     "big_boy": Engine(
         "Big articulated", 1940, 0.7, 7, 610_000.0, H, pickup=35.0, tank=60.0, pull=365.0
     ),
@@ -891,6 +892,7 @@ ENGINE_LENGTHS: dict[str, float] = {
     "railbus": 0.162,
     "suburban": 0.216,
     "streamliner": 0.454,
+    "ty2": 0.486,
     "big_boy": 0.529,
     "mikado": 0.454,
     "diesel_railcar": 0.216,
@@ -946,6 +948,7 @@ OPENED_BY: Mapping[str, tuple[Tile, int]] = MappingProxyType(
         "railbus": (Tile.FARMING, 12),
         "suburban": (Tile.HOUSEHOLD, 12),
         "streamliner": (Tile.PASSENGERS, 12),
+        "ty2": (Tile.COAL, 12),
         "big_boy": (Tile.COAL, 13),
         "mikado": (Tile.COAL, 13),
         "diesel_railcar": (Tile.FARMING, 13),

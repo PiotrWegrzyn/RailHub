@@ -54,10 +54,11 @@ The ideas every change to the game should follow.
 - The player earns only when buildings take goods out of the player's stations. Goods handed out
   on their own earn nothing, so the money comes from what the player adds to the local economy:
   a station is an investment.
-- Value comes from scarcity, not distance. Everything a station hands out earns its freight, a
-  fifth of the good's market price, what trains brought and what the station gathered alike, up to
-  three times that the less satisfied the building that took it was over the last quarter.
-  Passengers and mail pay their freight times the share of the station's demand left.
+- Value comes from scarcity, not distance: buildings take from a station only what they are short
+  of. Everything a station hands out earns its freight, a fifth of the good's market price, one
+  price for every unit, what trains brought and what the station gathered alike. Passengers and
+  mail pay their freight up to as many as the buildings around a station send a month, and
+  nothing past that.
 - Buildings hand out what they make to the buildings around them on their own, everywhere on the
   map, the nearest first, up to six cells away. Nothing is lost on the way, but the further a buyer
   is, the less of the maker's month it can take, by the Fibonacci numbers: all of it in the same
@@ -348,3 +349,16 @@ The ideas every change to the game should follow.
 - A window shows no numbers that tell the player nothing at that moment.
 - A pause always shows, readably, at the top in the middle of the screen.
 - The game says why something stands still: a train waiting for a way says so.
+- Windows are furniture of the layout's control room, in one palette: fluted walnut (#4E3324)
+  for frames, headers and the top bar; beryllium bronze (#A98057) for the rims of windows and
+  buttons, level lamps and arrows; gunmetal (#2D2F32) for icons, the close cross and small round
+  buttons; cream (#EFE6DA) inside windows and on buttons, over a faint marble (#ECE7E0); beige
+  (#E2D4C1) for chips, icon pads and bars' tracks. Text is ink (#26231F) on cream, greyish brown
+  (#8A7562) for what matters less and bone (#F4EADC) on wood. Cherry (#A63D2C) marks a loss or a
+  warning and olive (#5F7F45) a gain, sparingly. Every other colour means something in the game,
+  such as rarity, a town or a station's reach, and keeps it.
+- Every window is built from the same ready pieces: its frame and title, buttons, bars, help
+  marks and side drawers, so windows look alike and a change to a piece changes them all.
+- What a window can open beside it, such as a station's facilities, slides out of its side as a
+  drawer, level with its top, like the next page of a book.
+- A figure that needs explaining gets a (?) beside it that explains it on hover.

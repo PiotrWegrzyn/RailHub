@@ -20,7 +20,7 @@ from PIL import Image, ImageFilter
 from railroads.kept import Kept
 from railroads.sim.clock import QUARTER
 from railroads.sim.constructions import TrackWidth
-from railroads.sim.demand import DEMAND_PER_NEED, StationDemand
+from railroads.sim.demand import StationDemand
 from railroads.sim.goods import FITS, Good, Need
 from railroads.sim.grids import Cell
 from railroads.sim.railway import Railway
@@ -225,9 +225,9 @@ def needed(demand: StationDemand, good: Good) -> tuple[float, float]:
     for need, capacity in demand.capacity.items():
         if good in FITS[need]:
             if need in GENERAL_NEEDS:
-                general += capacity / DEMAND_PER_NEED
+                general += capacity
             else:
-                special += capacity / DEMAND_PER_NEED
+                special += capacity
     return general, special
 
 

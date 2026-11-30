@@ -11,9 +11,10 @@ lone house make no town of it; and when no track or station runs through it. Wha
 follows the people round it, in itself and its six neighbours, by the population the game counts
 for each home and INDUSTRY_PEOPLE for every point of industry a works gives
 (railroads.sim.ladders.POINTS): gardens or vegetable plots (VEGETABLE_SHARE) below PARK_FROM,
-parks from it, squares from SQUARE_FROM, and each town's market in its busiest cell with room
-for it, if that reaches MARKET_FROM. So works in a town stand on setts, and a works out among the
-fields on a lawn.
+parks from it, squares from SQUARE_FROM, and a market from MARKET_FROM in a cell with room for
+it where no neighbour with room for one is busier, ties going to the cell that comes first. So
+what a cell gets depends only on the cells round it, works in a town stand on setts, and a works
+out among the fields on a lawn.
 Buildings outside such cells stand on a lawn too, unless they grow from the land or are ports,
 which keep their own ground."""
 
@@ -104,8 +105,8 @@ def building_grounds(
 
 def town_levels(constructions: Constructions) -> dict[Cell, str]:
     """The kind of filler each town cell dense enough for them takes, by the people round it,
-    full cells too, whose buildings stand on the ground of their kind; each town's market goes
-    to its busiest cell with room for it."""
+    full cells too, whose buildings stand on the ground of their kind; a market goes to a cell
+    with room for it busier than every neighbour with room for one."""
     grid = constructions.tile_map.grid
     if not isinstance(grid, HexGrid):
         return {}
@@ -123,27 +124,30 @@ def town_levels(constructions: Constructions) -> dict[Cell, str]:
         cell: sum(people_of(one.kind) for one in buildings) for cell, buildings in built.items()
     }
     stations = set(constructions.every_station_cell())
+    crowds: dict[Cell, int] = {}
+    for cell, many in people.items():
+        if not many or cell in stations or constructions.track_at(cell):
+            continue
+        near = [cell, *grid.neighbours(*cell)]
+        if sum(other in townish for other in near) >= DENSE_NEIGHBOURHOOD:
+            crowds[cell] = sum(people.get(other, 0) for other in near)
+    markets = {
+        cell: (crowd, _first(cell))
+        for cell, crowd in crowds.items()
+        if crowd >= MARKET_FROM and used[cell] < CELL_SPACE
+    }
     levels: dict[Cell, str] = {}
-    for town in _towns(grid, {cell for cell, many in people.items() if many}):
-        ranked = []
-        for cell in town:
-            near = [cell, *grid.neighbours(*cell)]
-            if sum(other in townish for other in near) < DENSE_NEIGHBOURHOOD:
-                continue
-            if cell in stations or constructions.track_at(cell):
-                continue
-            ranked.append((sum(people.get(other, 0) for other in near), cell))
-        ranked.sort(reverse=True)
-        roomy = [cell for crowd, cell in ranked if used[cell] < CELL_SPACE and crowd >= MARKET_FROM]
-        for crowd, cell in ranked:
-            if roomy and cell == roomy[0]:
-                levels[cell] = "market"
-            elif crowd >= SQUARE_FROM:
-                levels[cell] = "square"
-            elif crowd >= PARK_FROM:
-                levels[cell] = "park"
-            else:
-                levels[cell] = "garden"
+    for cell, crowd in crowds.items():
+        if cell in markets and all(
+            markets[cell] > markets[other] for other in grid.neighbours(*cell) if other in markets
+        ):
+            levels[cell] = "market"
+        elif crowd >= SQUARE_FROM:
+            levels[cell] = "square"
+        elif crowd >= PARK_FROM:
+            levels[cell] = "park"
+        else:
+            levels[cell] = "garden"
     return levels
 
 
@@ -160,20 +164,6 @@ def people_of(kind: BuildingKind) -> int:
     )
 
 
-def _towns(grid: HexGrid, homes: set[Cell]) -> list[list[Cell]]:
-    """The groups of neighbouring cells among `homes`, each in a steady order."""
-    towns, seen = [], set()
-    for start in sorted(homes):
-        if start in seen:
-            continue
-        town, todo = [], [start]
-        seen.add(start)
-        while todo:
-            cell = todo.pop()
-            town.append(cell)
-            for other in grid.neighbours(*cell):
-                if other in homes and other not in seen:
-                    seen.add(other)
-                    todo.append(other)
-        towns.append(sorted(town))
-    return towns
+def _first(cell: Cell) -> tuple[int, int]:
+    """How a cell ranks among cells as busy: the one nearer the map's top left first."""
+    return -cell[0], -cell[1]

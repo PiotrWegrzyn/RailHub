@@ -1,16 +1,18 @@
 """The table of trains in the trains window, like a mail program's list of mail: a row a train
 with a box picking it for upgrading or selling with others, its engine's picture framed by its
 category, its name over where it is heading or why it stands, its schedule and the cars it pulls
-now with how full each is; a filter over it by schedule, and a click on a column's head sorts by
-it."""
+now with how full each is; filters over it by schedule and by a station called at, and a click on
+a column's head sorts by it."""
 
 import math
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
+from imgui_bundle import icons_fontawesome_4 as fa
 from imgui_bundle import imgui
 
 from railroads.sim.goods import Good
+from railroads.sim.grids import Cell
 from railroads.sim.railway import NO_WAY_ON, Railway
 from railroads.sim.train_names import Category, category
 from railroads.sim.trains import Car, Cargo, Train, unit_name
@@ -189,6 +191,8 @@ def engine_icon(picture: EnginePicture, train: Train) -> None:
 class TrainTable:
     # The schedule whose trains it shows, by name; None for every train.
     schedule: str | None = None
+    # The station whose trains it shows, those calling there; None for every train.
+    station: Cell | None = None
     # The column sorted by and whether from the top down.
     sorted_by: int = TRAIN
     descending: bool = False
@@ -197,15 +201,25 @@ class TrainTable:
     shown: list[str] = field(default_factory=list)
 
     def keeps(self, row: Row) -> bool:
+        if self.station is not None and all(stop.cell != self.station for stop in row.train.stops):
+            return False
         return self.schedule is None or row.train.schedule == self.schedule
 
     def draw_filter(self, railway: Railway) -> None:
-        """A list showing only the trains of one schedule."""
+        """A list showing only the trains of one schedule, and while only those calling at a
+        station show, its name with a cross showing them all again."""
         schedules = railway.schedules
         chosen = None if self.schedule is None else schedules.named(self.schedule)
         if chosen is None:
             self.schedule = None
-        imgui.set_next_item_width(220)
+        station = ""
+        width = 220.0
+        if self.station is not None:
+            station = f"{fa.ICON_FA_BUILDING}  {railway.name_of(self.station)}  {fa.ICON_FA_TIMES}"
+            room = imgui.get_content_region_avail().x - imgui.get_style().item_spacing.x
+            chip = imgui.calc_text_size(station).x + 2 * imgui.get_style().frame_padding.x
+            width = min(width, max(120.0, room - chip))
+        imgui.set_next_item_width(width)
         if imgui.begin_combo(
             "##schedule filter", ANY if chosen is None else schedules.title(chosen)
         ):
@@ -217,6 +231,11 @@ class TrainTable:
                     self.schedule = schedule.name
             imgui.end_combo()
         tip("Show only the trains of one schedule")
+        if station:
+            imgui.same_line()
+            if imgui.button(station):
+                self.station = None
+            tip("Showing only the trains calling at this station: click to show them all")
 
     def draw(
         self,

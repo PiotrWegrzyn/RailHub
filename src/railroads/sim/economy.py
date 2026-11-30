@@ -346,6 +346,8 @@ class MonthOfTrade:
             for need in self.wanted[kind]:
                 self.wanting.setdefault(need, []).append(kind)
         self.zero = np.zeros(cells.size)
+        # What each kind wants of each need it is not stocking in a month, worked out as served.
+        self.monthly: dict[tuple[BuildingKind, Need], FloatArray] = {}
         self.station_pairs: _Pairs | None = None
         # What a unit handed out on its own is worth to each cell, times its price, and per good
         # how much more than its price what each cell handed out was worth in all.
@@ -406,9 +408,6 @@ class MonthOfTrade:
         self.handed_for: dict[Cell, dict[tuple[Need, Good], float]] = {
             station: {} for station in stations
         }
-        self.handed_worth: dict[Cell, dict[tuple[Need, Good], float]] = {
-            station: {} for station in stations
-        }
         self.gathered: dict[Cell, dict[Good, float]] = {station: {} for station in stations}
         self.owned_brought: dict[Cell, dict[Good, float]] = {station: {} for station in stations}
         self.owned_sent: dict[tuple[BuildingKind, Good], FloatArray] = {}
@@ -460,7 +459,9 @@ class MonthOfTrade:
                     input_stock(kind, need, self.economy.year) * n - self.stock[(kind, need)], 0.0
                 )
             else:
-                wants[kind] = self._count_for(kind, need) * self._amount(kind, need)
+                wants[kind] = self.monthly[(kind, need)] = self._count_for(
+                    kind, need
+                ) * self._amount(kind, need)
                 if kind in self.by_cell and need in self.cell_stores:
                     wants[kind] = wants[kind] + n * self.cell_stores[need]
         return wants
@@ -608,17 +609,12 @@ class MonthOfTrade:
         sellers, buyers, bounds = self._station_pairs()
         left = brought.copy()
         short = demand - received
-        went, sent = distribute(sellers, buyers, bounds, left, short)
+        distribute(sellers, buyers, bounds, left, short)
         received[:] = demand - short
-        worth = np.bincount(
-            sellers[went], sent * self.worth_to[buyers[went]], minlength=brought.size
-        )
         gave = brought - left
         self.brought[row] = left
         for at in np.flatnonzero(gave > 0).tolist():
             station, given = self.station_cells[at], float(gave[at])
-            worths = self.handed_worth[station]
-            worths[(need, good)] = worths.get((need, good), 0.0) + float(worth[at])
             self.handed[station][good] = self.handed[station].get(good, 0.0) + given
             handed_for = self.handed_for[station]
             handed_for[(need, good)] = handed_for.get((need, good), 0.0) + given
@@ -979,7 +975,9 @@ class MonthOfTrade:
     def _went(self, good: Good) -> FloatArray:
         """The share of all of a good on offer that went, to buildings or stations, in each
         cell."""
-        return np.minimum(ratio(self.sold[good], self.offered[good]), 1.0)
+        offered = self.offered[good]
+        went = np.divide(self.sold[good], offered, out=np.zeros(offered.size), where=offered > 0)
+        return np.minimum(went, 1.0, out=went)
 
     def _settle(self) -> Steps[Trade]:
         """Counts what every building got and gave, uses up the inputs of what the processors
@@ -991,7 +989,9 @@ class MonthOfTrade:
         bonus: dict[BuildingKind, FloatArray] = {}
         goods_got = {}
         for (kind, need), received in self.received.items():
-            wanted = self._count_for(kind, need) * self._amount(kind, need)
+            wanted = self.monthly.get((kind, need))
+            if wanted is None:
+                wanted = self._count_for(kind, need) * self._amount(kind, need)
             stored = self.zero
             if kind in self.by_cell and need in self.cell_stores:
                 stored = self.count[kind] * self.cell_stores[need]
@@ -1070,7 +1070,6 @@ class MonthOfTrade:
                 for good, above in self.worth_above.items()
             },
             self.owned_brought,
-            self.handed_worth,
             self.owned_sent,
             goods_left,
         )

@@ -946,6 +946,7 @@ const int GROVE_FRUIT_FROM[@GROVE_COUNT@] = int[@GROVE_COUNT@](@GROVE_FRUIT_FROM
 const int GROVE_FRUITS[@GROVE_COUNT@] = int[@GROVE_COUNT@](@GROVE_FRUITS@);
 const float GROVE_ROWS[@GROVE_COUNT@] = float[@GROVE_COUNT@](@GROVE_ROWS@);
 const float GROVE_CROWN[@GROVE_COUNT@] = float[@GROVE_COUNT@](@GROVE_CROWN@);
+const bool GROVE_HEDGE[@GROVE_COUNT@] = bool[@GROVE_COUNT@](@GROVE_HEDGE@);
 const vec2 FARMSTEADS[@EDGES@] = vec2[@EDGES@](@FARMSTEADS@);
 const vec2 FARM_WAYS[@EDGES@] = vec2[@EDGES@](@FARM_WAYS@);
 
@@ -962,6 +963,7 @@ bool in_clearing(vec2 d, float grow) {
 vec4 plant(vec2 p, vec2 q, ivec2 pixel, vec4 at, int grove, float fade) {
     vec2 uv = (p - at.zw) * GROVE_ROWS[grove] + 0.5;
     vec2 d = uv - roundEven(uv);
+    if (GROVE_HEDGE[grove]) d.x = 0.0;
     vec2 farmstead = FARMSTEADS[(int(at.x) * 7 + int(at.y) * 13) % @EDGES@];
     vec2 tree = (roundEven(uv) - 0.5) / GROVE_ROWS[grove] - farmstead;
     bool planted = !in_clearing(tree, GROVE_CROWN[grove] / GROVE_ROWS[grove]);
@@ -977,7 +979,11 @@ vec4 plant(vec2 p, vec2 q, ivec2 pixel, vec4 at, int grove, float fade) {
         float lit = clamp(0.82 + 0.3 * (-(d.x + d.y) / max(crown, 1e-6)), 0.62, 1.22);
         colour = clamp(GROVE_TREE[grove] * (lit * grain), 0.0, 255.0);
         cover = min(fade * 3.0, 1.0);
-        if (table_hash(pixel.x, pixel.y, 21) > 0.82) {
+        if (GROVE_HEDGE[grove]) {
+            float top = 1.0 - smoothstep(-0.35, 0.1, d.y / max(crown, 1e-6));
+            vec3 flush = GROVE_FRUIT[GROVE_FRUIT_FROM[grove]];
+            colour = mix(colour, flush * grain, top * (0.35 + 0.4 * @N_FLUSH@));
+        } else if (table_hash(pixel.x, pixel.y, 21) > 0.82) {
             int pick = int(table_hash(pixel.x, pixel.y, 22) * float(GROVE_FRUITS[grove]));
             colour = GROVE_FRUIT[GROVE_FRUIT_FROM[grove] + pick];
         }
@@ -1000,6 +1006,138 @@ const vec3 CROP_SOIL[@CROP_COUNT@] = vec3[@CROP_COUNT@](@CROP_SOIL@);
 const vec2 FIELD_MIDDLES[@EDGES@] = vec2[@EDGES@](@FIELD_MIDDLES@);
 const vec3 CROP_CIRCLES[@CIRCLE_COUNT@] = vec3[@CIRCLE_COUNT@](@CROP_CIRCLES@);
 const vec3 CROP_PATHS[@PATH_COUNT@] = vec3[@PATH_COUNT@](@CROP_PATHS@);
+
+const int CROP_LOOK[@CROP_COUNT@] = int[@CROP_COUNT@](@CROP_LOOK@);
+const float PI = 3.141592653589793;
+
+// How far `p` lies from the segment from `a` to `b`, and how far along it the nearest point is.
+float to_segment(vec2 p, vec2 a, vec2 b, out float t) {
+    vec2 d = b - a;
+    t = clamp(dot(p - a, d) / dot(d, d), 0.0, 1.0);
+    return length(p - a - t * d);
+}
+
+// Round masses of leaves along a row (ground._masses): `per` to a stripe's length, `size` across
+// or more, around `centre` across the row, `seed` telling apart rows of them sharing a stripe:
+// how fully they cover the point, how it is shaded, and the random number of the mass on it.
+vec3 masses(float fu, float line, float w, float per, float round_, float ruffle, float size,
+            float centre, int seed) {
+    float lump = w * per;
+    float cover = 0.0, shaded = 0.0, tone = 0.0;
+    int row = int(line) * 3 + seed;
+    for (int dc = -1; dc <= 1; dc++) {
+        int cell = int(floor(lump)) + dc;
+        float cx = float(cell) + 0.5 + 0.35 * (table_hash(cell, row, 88) - 0.5);
+        float cy = centre + 0.12 * (table_hash(cell, row, 89) - 0.5);
+        float r = size * (1.0 + 0.4 * table_hash(cell, row, 90));
+        vec2 d = vec2((lump - cx) / per * round_, fu - cy);
+        float c = 1.0 - smoothstep(r - 0.03, r + 0.03, length(d) + ruffle);
+        if (c > cover) {
+            shaded = clamp(0.5 + (d.x + d.y) / (2.0 * r), 0.0, 1.0);
+            tone = table_hash(cell, row, 94);
+            cover = c;
+        }
+    }
+    return vec3(cover, shaded, tone);
+}
+
+// A crop in rows at plane point `p` and picture point `q`, `fu` across its row `line` and `w`
+// stripes along it, at screen pixel `pixel` (ground.crop_look).
+vec3 crop_look(vec2 p, vec2 q, float fu, float line, float w, ivec2 pixel, float grain, int crop) {
+    vec3 plant = CROP_PLANT[crop], soil = CROP_SOIL[crop];
+    int look = CROP_LOOK[crop];
+    float ruffle = @N_RUFFLE@ * 0.06;
+    float furrow = (1.0 - smoothstep(0.0, 0.2, fu)) + smoothstep(0.85, 1.0, fu);
+    if (look == 0) {
+        vec3 colour = soil * ((0.7 + 0.4 * cos((fu - 0.5) * PI)) * (1.0 + 0.1 * grain));
+        vec3 m = masses(fu, line, w, @FIELD_CLUMPS@, @CLUMP_ROUND@, ruffle, 0.26, 0.45, 0);
+        colour = mix(colour, plant * ((1.25 - 0.55 * m.y) * (1.0 + 0.16 * grain)), m.x);
+        if (m.x > 0.6 && m.y < 0.6 && table_hash(pixel.x / 2, pixel.y / 2, 96) > 0.93) {
+            colour = table_hash(pixel.x, pixel.y, 97) > 0.5 ? @FLOWER_WHITE@ : @FLOWER_LILAC@;
+        }
+        return colour;
+    }
+    if (look == 1) {
+        vec3 colour = mix(soil * (1.0 + 0.12 * grain), @SOIL_DARK@, 0.55 * furrow);
+        vec3 best = vec3(0.0);
+        for (int k = 0; k < 3; k++) {
+            vec3 m = masses(fu, line, w, 14.0, 2.0, 0.0, 0.13, 0.32 + 0.18 * float(k), k);
+            if (m.x > best.x) best = m;
+        }
+        vec3 leaf = mix(plant, @SOY_YELLOW@, smoothstep(0.6, 0.95, best.z) * 0.85);
+        leaf *= (1.25 - 0.55 * best.y) * (1.0 + 0.1 * grain);
+        return mix(colour, leaf, best.x);
+    }
+    if (look == 2) {
+        float sky = smoothstep(0.35, 0.85, @N_SKY@);
+        vec3 colour = mix(soil, @PADDY_SKY@, sky * 0.75) * (1.0 + 0.04 * grain);
+        vec2 g = q * @RICE_TUFTS@;
+        float cover = 0.0, tip = 0.0, mirrored = 0.0;
+        for (int dy = 0; dy <= 1; dy++) {
+            int cy = int(floor(g.y)) + dy, cx = int(floor(g.x));
+            float hx = table_hash(cx, cy, 92);
+            vec2 l = g - vec2(float(cx) + 0.5 + (hx - 0.5) * 0.15, float(cy) + 0.75);
+            for (int k = 0; k < 4; k++) {
+                float t = (float(k) - 1.5) / 1.5;
+                float tall = 0.55 + 0.25 * table_hash(cx * 4 + k, cy, 93);
+                float along;
+                float d = to_segment(l, vec2(0.04 * t, 0.0), vec2(0.16 * t, -tall), along);
+                float c = 1.0 - smoothstep(0.05, 0.1, d);
+                if (c > cover) {
+                    tip = along;
+                    cover = c;
+                }
+                float under;
+                float dr = to_segment(l, vec2(0.04 * t, 0.0), vec2(0.12 * t, 0.3), under);
+                mirrored = max(mirrored, 1.0 - smoothstep(0.04, 0.08, dr));
+            }
+        }
+        colour = mix(colour, mix(colour, plant * 0.5, 0.5), mirrored * (1.0 - cover));
+        vec3 leaf = mix(plant * 0.62, mix(plant, @RICE_TIP@, 0.2), tip) * (1.0 + 0.1 * grain);
+        colour = mix(colour, leaf, cover);
+        if (mod(line, 3.0) == 0.0 && fu < 0.06) colour = @PADDY_BUND@ * (1.0 + 0.15 * grain);
+        return colour;
+    }
+    if (look == 3) {
+        vec3 colour = mix(soil, @FLAX_STEM@, @N_STEMS@ * 0.6) * (1.0 + 0.1 * grain);
+        float streak = table_hash(int(floor(q.x * 13.0)), int(floor(q.y * 5.6)), 99);
+        colour *= 0.94 + 0.12 * streak;
+        vec2 g = q * vec2(@FLAX_FLOWERS@, 2.0 * @FLAX_FLOWERS@);
+        ivec2 c = ivec2(floor(g));
+        float h = table_hash(c.x, c.y, 100);
+        float j = table_hash(c.x, c.y, 101) * 0.4 - 0.2;
+        float d = length(vec2(g.x - float(c.x) - 0.5 - j, (g.y - float(c.y) - 0.5) * 0.7));
+        if (h > 0.4 && d < 0.3) {
+            vec3 petal = h > 0.96 ? @FLOWER_WHITE@ : plant;
+            colour = petal * (1.1 - 0.5 * clamp(d * 2.0, 0.0, 1.0));
+        }
+        return mix(colour, colour * 0.78, 1.0 - smoothstep(0.0, 0.06, fu));
+    }
+    if (look == 4) {
+        vec3 colour = mix(soil * (1.0 + 0.12 * grain), @SOIL_DARK@, 0.5 * furrow);
+        vec3 m = masses(fu, line, w, @FIELD_CLUMPS@, @CLUMP_ROUND@, ruffle, 0.3, 0.5, 0);
+        colour = mix(colour, plant * ((1.2 - 0.5 * m.y) * (1.0 + 0.14 * grain)), m.x);
+        vec2 g = q * vec2(@COTTON_BOLLS@, 2.0 * @COTTON_BOLLS@);
+        ivec2 c = ivec2(floor(g));
+        float h = table_hash(c.x, c.y, 101);
+        float j = table_hash(c.x, c.y, 102) * 0.3 - 0.15;
+        vec2 d = vec2(g.x - float(c.x) - 0.5 - j, (g.y - float(c.y) - 0.5) * 0.8);
+        if (h > 0.5 && length(d) < 0.3 && m.x > 0.4) {
+            colour = @COTTON_BOLL@ * (1.08 - 0.5 * clamp((d.x + d.y) / 0.6 + 0.5, 0.0, 1.0));
+        }
+        return colour;
+    }
+    vec3 colour = mix(soil, plant, (1.0 - smoothstep(0.2, 0.95, fu)) * 0.85);
+    for (int side = 0; side < 2; side++) {
+        float a = fu + line + (side == 0 ? 1.5 : -1.5) * w;
+        float k = floor(a * 6.0);
+        float off = table_hash(int(k), int(line), 102 + side);
+        if (abs(fract(a * 6.0 + off) - 0.5) < 0.12) colour *= 1.1 + 0.15 * (off - 0.5);
+    }
+    colour *= 1.0 + 0.1 * grain;
+    vec3 stalk = mod(floor(w * 40.0), 2.0) == 0.0 ? @CANE_STALK@ : soil * 0.7;
+    return mix(colour, stalk, 1.0 - smoothstep(0.0, 0.12, fu));
+}
 
 // Tall rows of maize (railroads.ui.pixel.ground.maize).
 vec3 maize(float fu, float line, float w, ivec2 pixel, bool facing) {
@@ -1100,7 +1238,7 @@ vec3 press_maize(vec3 sown, vec2 d, float w) {
 
 // A field of crops in rows (Ground._sow): wheat on a farm (`crop` below 0), or another crop;
 // one wheat or maize field in EASTER_EGG_ODDS holds its surprise in its open middle.
-vec3 sow(vec2 p, ivec2 pixel, vec4 at, int crop) {
+vec3 sow(vec2 p, vec2 q, ivec2 pixel, vec4 at, int crop) {
     int pick = int(at.x) * 7 + int(at.y) * 13;
     vec2 off = p - at.zw;
     vec2 rows = pick % 2 != 0 ? off : off.yx;
@@ -1121,28 +1259,7 @@ vec3 sow(vec2 p, ivec2 pixel, vec4 at, int crop) {
     } else if (crop == @MAIZE@) {
         sown = maize(fu, line, w, pixel, pick % 2 == 0) * (1.0 + 0.12 * grain);
     } else {
-        vec3 plant = CROP_PLANT[crop];
-        sown = CROP_SOIL[crop] * (1.0 + 0.12 * grain);
-        float furrow = (1.0 - smoothstep(0.0, 0.2, fu)) + smoothstep(0.85, 1.0, fu);
-        sown = mix(sown, @SOIL_DARK@, 0.55 * furrow);
-        float lump = w * @FIELD_CLUMPS@;
-        float ruffle = @N_RUFFLE@ * 0.06;
-        float cover = 0.0, shaded = 0.0;
-        for (int dc = -1; dc <= 1; dc++) {
-            int cell = int(floor(lump)) + dc;
-            float cx = float(cell) + 0.5 + 0.35 * (table_hash(cell, int(line), 88) - 0.5);
-            float cy = 0.52 + 0.16 * (table_hash(cell, int(line), 89) - 0.5);
-            float r = 0.3 + 0.16 * table_hash(cell, int(line), 90);
-            vec2 d = vec2((lump - cx) / @FIELD_CLUMPS@ * @CLUMP_ROUND@, fu - cy);
-            float c = 1.0 - smoothstep(r - 0.03, r + 0.03, length(d) + ruffle);
-            if (c > cover) {
-                shaded = clamp(0.5 + (d.x + d.y) / (2.0 * r), 0.0, 1.0);
-                cover = c;
-            }
-        }
-        vec3 leaf = plant * ((1.22 - 0.5 * shaded) * (1.0 + 0.14 * grain));
-        if (table_hash(pixel.x, pixel.y, 82) > 0.9) leaf *= 1.18;
-        sown = mix(sown, leaf, cover);
+        sown = crop_look(p, q, fu, line, w, pixel, grain, crop);
     }
     int row = int(at.x), col = int(at.y);
     if ((crop < 0 || crop == @MAIZE@) && table_hash(row, col, @EGG_SEED@) > @EGG_FROM@) {
@@ -1850,7 +1967,7 @@ vec4 under_grove(vec2 at, vec4 shown) {
     ivec2 pixel = ivec2(floor(q * float(@FINE@)));
     ivec2 screen = ivec2(floor(q * float(k * times)));
     vec4 laid = kind >= @GROVES_FROM@ ? plant(p, q, pixel, plot, kind - @GROVES_FROM@, fade)
-                                      : vec4(sow(p, screen, plot, kind - 1), fade);
+                                      : vec4(sow(p, q, screen, plot, kind - 1), fade);
     vec3 colour = clamp(laid.rgb * here.rgb, 0.0, 255.0) / 255.0;
     return shown + vec4(colour * laid.a, laid.a) * (1.0 - shown.a);
 }
@@ -2192,9 +2309,28 @@ def _fields_names() -> dict[str, str]:
             _vec2((math.cos(farmstead_turn(edge)), math.sin(farmstead_turn(edge))))
             for edge in range(CELL_SPACE)
         ),
+        "GROVE_HEDGE": ", ".join("true" if grove.hedge else "false" for grove in groves),
+        "N_FLUSH": _noise(palette.HEDGE_FLUSH_SCALE, 106),
         "HEADLAND_FROM": glsl_number(
             building_spots.FARMSTEAD_OUT - building_spots.FARMSTEAD_HEADLAND
         ),
+        "CROP_LOOK": ", ".join(
+            str(palette.CROP_LOOKS.index(palette.CROP_LOOK[kind])) for kind in cpu.CROP_ROWS
+        ),
+        "FLOWER_WHITE": _vec3(palette.POTATO_FLOWERS[0]),
+        "FLOWER_LILAC": _vec3(palette.POTATO_FLOWERS[1]),
+        "SOY_YELLOW": _vec3(palette.SOY_YELLOW),
+        "PADDY_SKY": _vec3(palette.PADDY_SKY),
+        "PADDY_BUND": _vec3(palette.PADDY_BUND),
+        "RICE_TIP": _vec3(palette.RICE_TIP),
+        "FLAX_STEM": _vec3(palette.FLAX_STEM),
+        "COTTON_BOLL": _vec3(palette.COTTON_BOLL),
+        "CANE_STALK": _vec3(palette.CANE_STALK),
+        "RICE_TUFTS": glsl_number(palette.RICE_TUFTS),
+        "FLAX_FLOWERS": glsl_number(palette.FLAX_FLOWERS),
+        "COTTON_BOLLS": glsl_number(palette.COTTON_BOLLS),
+        "N_SKY": _noise(palette.PADDY_SKY_SCALE, 31),
+        "N_STEMS": _noise(palette.FLAX_STEM_SCALE, 98),
         "FIELD_CLUMPS": glsl_number(cpu.FIELD_CLUMPS),
         "CLUMP_ROUND": glsl_number(cpu.CLUMP_ROUND),
         "N_RUFFLE": _noise(cpu.CLUMP_RUFFLE, 91),
