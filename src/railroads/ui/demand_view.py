@@ -12,6 +12,8 @@ from railroads.ui.theme import (
     BRASS,
     BRASS_DARK,
     ICON_SIZE,
+    TEXT,
+    TEXT_DIM,
     color_u32,
     draw_good_icon,
     good_icon,
@@ -58,7 +60,60 @@ def draw_demand(demand: StationDemand) -> None:
         _draw_coins(coins_for(record.share), colors)
         imgui.end_group()
         if imgui.is_item_hovered():
-            _demand_tooltip(demand, need, record)
+            demand_tooltip(demand, need, record)
+
+
+# How much of a need's demand has to be left for it to show in brass, and in plain text; less
+# shows dim.
+WELL_LEFT = 2 / 3
+SOME_LEFT = 1 / 3
+# The room a need takes on draw_demand_line besides its amount, and kept at the line's end for how
+# many more there are than fit.
+LINE_NEED = ICON_SIZE + 10.0
+LINE_MORE = 28.0
+
+
+def share_colour(share: float) -> tuple[float, float, float, float]:
+    """The colour of an amount of demand left by its share of the whole: brass while most of it
+    is left, dim once little is."""
+    return BRASS if share >= WELL_LEFT else TEXT if share >= SOME_LEFT else TEXT_DIM
+
+
+def draw_demand_line(demand: StationDemand) -> None:
+    """What the buildings around a station still take, on one line: the need taken most of
+    first, each as its icon and the amount left, brighter the more of its demand is left; those
+    that don't fit counted at the end and listed on hover."""
+    wanted = wants_in_order(demand)
+    if not wanted:
+        imgui.align_text_to_frame_padding()
+        imgui.text_disabled("none")
+        return
+    room = imgui.get_content_region_avail().x
+    used = 0.0
+    for number, (need, record) in enumerate(wanted):
+        width = LINE_NEED + imgui.calc_text_size(f"{record.left:.0f}").x
+        last = number == len(wanted) - 1
+        if used + width > room - (0 if last else LINE_MORE):
+            imgui.same_line(0, 4)
+            imgui.align_text_to_frame_padding()
+            imgui.text_disabled(f"+{len(wanted) - number}")
+            if imgui.is_item_hovered():
+                imgui.begin_tooltip()
+                for other, left in wanted[number:]:
+                    imgui.text(f"{other.value}: takes about {left.left:.0f} more")
+                imgui.end_tooltip()
+            return
+        if number:
+            imgui.same_line(0, 6)
+        imgui.begin_group()
+        imgui.align_text_to_frame_padding()
+        good_icon(need)
+        imgui.same_line(0, 2)
+        imgui.text_colored(imgui.ImVec4(*share_colour(record.share)), f"{record.left:.0f}")
+        imgui.end_group()
+        if imgui.is_item_hovered():
+            demand_tooltip(demand, need, record)
+        used += width + 6
 
 
 def wants_in_order(demand: StationDemand) -> list[tuple[Need, DemandRecord]]:
@@ -99,7 +154,7 @@ def draw_needs(demand: StationDemand, needs: list[Need], per_row: int | None = N
         imgui.text(f"{record.left:.0f}")
         imgui.end_group()
         if imgui.is_item_hovered():
-            _demand_tooltip(demand, need, record)
+            demand_tooltip(demand, need, record)
 
 
 def _draw_pile(need: Need | Good, count: int) -> None:
@@ -161,7 +216,8 @@ def demand_lines(need: Need, record: DemandRecord) -> list[str]:
     return lines
 
 
-def _demand_tooltip(demand: StationDemand, need: Need, record: DemandRecord) -> None:
+def demand_tooltip(demand: StationDemand, need: Need, record: DemandRecord) -> None:
+    """How much of a need's demand is left at a station and what a unit delivered for it earns."""
     imgui.begin_tooltip()
     imgui.text(
         f"{need.value}: takes about {record.left:.0f} more, {record.share:.0%} of demand left"

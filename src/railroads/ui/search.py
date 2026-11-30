@@ -212,7 +212,7 @@ class BuildingSearch:
             moved = self.step(-1)
         imgui.same_line()
         imgui.align_text_to_frame_padding()
-        imgui.text("-" if self.index is None else f"{self.index + 1:,} of {total:,}")
+        imgui.text(f"- of {total:,}" if self.index is None else f"{self.index + 1:,} of {total:,}")
         imgui.same_line()
         if imgui.button(f"{fa.ICON_FA_ARROW_RIGHT}##next", (44, 0)):
             moved = self.step(1)

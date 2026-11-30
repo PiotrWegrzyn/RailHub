@@ -42,7 +42,7 @@ from railroads.ui.goods_search import draw_cell_good, draw_goods_legend
 from railroads.ui.ground_picture import GroundLayout, GroundPictures, Pixels, cell_colors
 from railroads.ui.growth_window import GrowthWindow, draw_cell_odds, draw_legend
 from railroads.ui.hex_details import draw_hex_details, draw_shares
-from railroads.ui.hex_rows import HexDetails, recently_described
+from railroads.ui.hex_rows import HexDetails, details_title, recently_described
 from railroads.ui.iso_camera import LOOKS, PIXEL_CELL_WIDTH, ZOOM_CELL_WIDTHS, IsoCamera, Vec2
 from railroads.ui.land_offers import LandOffers
 from railroads.ui.map_input import MapInput
@@ -105,7 +105,7 @@ from railroads.ui.theme import BRASS, OVERLAY_FLAGS, SIDE_WINDOW_POS, rgba_u32, 
 BACKGROUND_COLOR = (0.08, 0.09, 0.11, 1.0)
 # How long the mouse rests on a station, in seconds, before its card shows.
 STATION_CARD_DELAY = 1.0
-DETAILS_SIZE = (460.0, 420.0)
+DETAILS_SIZE = (660.0, 420.0)
 SHARES_SIZE = (400.0, 400.0)
 # Stepping to a building found zooms in at least this far, so it can be seen.
 VISIT_ZOOM = ZOOM_CELL_WIDTHS.index(2 * PIXEL_CELL_WIDTH)
@@ -263,6 +263,9 @@ class MapView:
         self.land = LandOffers()
         # The cells the tutorial wants clicked, marked on the map (railroads.ui.spotlight).
         self.spotlit: list[Cell] = []
+        # Whether a window as big as the screen, such as the supply and demand boards, covers
+        # the map, which then shows no status strip in the gap above it.
+        self.covered = False
 
     @property
     def tile_map(self) -> TileMap:
@@ -305,10 +308,10 @@ class MapView:
             self._ground_picture,
             self._engine_picture,
         )
-        self.build.stations.draw(self.railway, self.look_at, self.open_station)
+        self.build.stations.draw(self.railway, self.visit, self.open_station)
         self.station_window.draw(
             self.railway,
-            self.look_at,
+            self.visit,
             self.growth.station_trade.measure_demand,
             self.tools.start_moving,
             self._built_station_preview,
@@ -316,7 +319,7 @@ class MapView:
             self.tools.start_adding_facility,
             self.buildings_changed,
         )
-        self.port_window.draw(self.growth, self.look_at, self.open_shares)
+        self.port_window.draw(self.growth, self.visit, self.open_shares)
         self.summaries.draw(*self._map_rect, self.look_at, self.railway.name_of)
         self.search.draw(self.growth, self.visit, self._view_center, self._good_picked)
         self.growth_window.draw(self.growth, self.visit, self._growth_picked)
@@ -439,6 +442,17 @@ class MapView:
         self.station_window.station = station
         self.selected = None
 
+    def open_cell(self, cell: Cell) -> None:
+        """Opens what a left click on a cell with no station shows: a port's window, or the
+        cell's details."""
+        if self.growth.ports.kind_at(cell) is not None and not self.shows_growth():
+            self.port_window.cell = cell
+            self.selected = None
+        else:
+            self.selected = cell
+            self.port_window.cell = None
+        self.station_window.station = None
+
     def open_shares(self, cell: Cell, kind: BuildingKind) -> None:
         """Opens a cell's details with the shares window of a kind of building there."""
         self.selected = cell
@@ -463,9 +477,10 @@ class MapView:
         if self.selected is None:
             return
         imgui.set_next_window_pos(SIDE_WINDOW_POS, imgui.Cond_.first_use_ever.value)
-        imgui.set_next_window_size(DETAILS_SIZE, imgui.Cond_.first_use_ever.value)
+        imgui.set_next_window_size_constraints((DETAILS_SIZE[0], 0), (DETAILS_SIZE[0], 1e6))
         details = recently_described(self.growth, self.selected, self._satisfaction)
-        with ornate_window("Hex details", "details") as (expanded, still_open):
+        flags = imgui.WindowFlags_.always_auto_resize.value
+        with ornate_window(details_title(details), "details", flags) as (expanded, still_open):
             keep_in_front()
             if expanded:
                 pressed = draw_hex_details(details)
@@ -997,7 +1012,9 @@ class MapView:
 
     def _draw_status(self, draw_list: imgui.ImDrawList, top_left: Vec2, bottom_right: Vec2) -> None:
         """What is under the mouse, in a strip along the top of the map, and the card of the
-        hovered cell's buildings below it."""
+        hovered cell's buildings below it; nothing while a window covers the map."""
+        if self.covered or self.build.trains.open:
+            return
         over_minimap = self.input.over_minimap
         text = status_text(
             self.camera,
