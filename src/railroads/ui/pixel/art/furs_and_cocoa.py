@@ -7,6 +7,7 @@ import random
 from collections.abc import Callable
 from itertools import pairwise
 
+from railroads.ui.pixel.art import grounds
 from railroads.ui.pixel.art.farms import _laid
 from railroads.ui.pixel.art.homes import (
     FIELDSTONE,
@@ -31,6 +32,17 @@ from railroads.ui.pixel.art.homes import (
 )
 from railroads.ui.pixel.art.painter import RGB, WINDOW, Painter, Point, Sprite, shade
 from railroads.ui.pixel.art.parts import BEAST, METRE, _bar, _turned
+from railroads.ui.pixel.art.yards import (
+    LEFT_WING,
+    SITE,
+    by_left,
+    by_right,
+    clear_of,
+    left_wing,
+    right_wing,
+    standing,
+    yard,
+)
 
 M = METRE
 
@@ -178,6 +190,53 @@ def _gable_roof(
     )
     _band(p, f, [front.spot(0, 0), front.spot(run, 0)], 0.14, shade(edge, 0.9))
     return Roof((front, back))
+
+
+def _end_on_roof(
+    p: Painter,
+    f: Frame,
+    long: float,
+    deep: float,
+    high: float,
+    rise: float,
+    roof: RGB,
+    cover: str,
+    gable: RGB,
+    rng: random.Random,
+    *,
+    eave: float = 0.35,
+    verge: float = 0.3,
+    dress_gable: Callable[[Wall], None] | None = None,
+    board: RGB | None = None,
+) -> Roof:
+    """A gable roof over a block `long` by `deep` with walls `high`, its ridge `rise` over them
+    running back from its lit wall, which rises into the gable, so its eaves run along the
+    shaded wall: the far plane, the gable, filled with `gable` and dressed by
+    `dress_gable(wall)`, the near plane with its capping and a bargeboard up the verge."""
+    k = rise / (long / 2)
+    ze, zt = high - eave * k, high + rise
+    run, reach = deep + 2 * verge, long / 2 + eave
+    top = ((0, reach), (run, reach))
+    near = Slope((long + eave, -verge, ze), (0, 1), (-1, 0), k, run, top)
+    far = Slope((-eave, deep + verge, ze), (0, -1), (1, 0), k, run, top)
+    end = Face(f, 0, 0, True)
+    _roof_plane(p, f, far, shade(roof, 0.9), cover, rng)
+    p.polygon(
+        [end.at(0, high - 0.05), end.at(long, high - 0.05), end.at(long / 2, zt)], end.tone(gable)
+    )
+    wall = Wall(end, long, high, zt)
+    if dress_gable is not None:
+        dress_gable(wall)
+    _verge_shadow(p, wall)
+    _strip(p, f, far, run - verge, run, shade(roof, 0.9))
+    _roof_plane(p, f, near, shade(roof, SHADED), cover, rng)
+    _caps(p, f, near, shade(roof, SHADED))
+    edge = board or shade(roof, 0.55)
+    _band(
+        p, f, [(-eave, -verge, ze), (long / 2, -verge, zt), (long + eave, -verge, ze)], 0.18, edge
+    )
+    _band(p, f, [near.spot(0, 0), near.spot(run, 0)], 0.14, shade(edge, 0.9 * SHADED))
+    return Roof((near, far))
 
 
 # The trapper's camp ------------------------------------------------------------------------
@@ -655,7 +714,7 @@ def _stilt_cache(p: Painter, f: Frame, u: float, v: float, rng: random.Random) -
     2.6 m high wrapped in tin so nothing can climb them, and a pole ladder leaning against it."""
     long, deep, legs, high, rise = 1.9, 1.6, 2.6, 1.25, 0.9
     _cast(p, f, (u, u + long, v, v + deep), legs + high, 0.3)
-    g = Frame(*f.at(u, v))
+    g = f.moved(u, v)
     for du, dv in (
         (0.15, deep - 0.15),
         (long - 0.15, deep - 0.15),
@@ -916,7 +975,7 @@ def _mink_shed(p: Painter, f: Frame, u: float, v: float, long: float, rng: rando
     on posts over a row of wire pens with their nest boxes along each side and a feeding alley
     between them, its end open on the alley."""
     deep, eave, rise, legs = 3.6, 1.75, 0.9, 0.55
-    g = Frame(*f.at(u, v))
+    g = f.moved(u, v)
     _cast(p, f, (u, u + long, v, v + deep), eave + rise * 0.5, 0.35)
     a = g.at
     p.polygon([a(0, 0.95), a(long, 0.95), a(long, deep - 1.0), a(0, deep - 1.0)], shade(SAND, 0.68))
@@ -966,7 +1025,7 @@ def _ranch_house(p: Painter, f: Frame, u: float, v: float, rng: random.Random) -
     footing, white corner boards and window frames, a brown-stained door under a little hood,
     a plastered chimney stack and a roof of brown shingles."""
     long, deep, high, rise = 7.5, 6.5, 3.9, 3.3
-    g = Frame(*f.at(u, v))
+    g = f.moved(u, v)
     _cast(p, g, (0, long, 0, deep), high + rise * 0.6)
     lit, side = _hall(p, g, (0, long, 0, deep), 0, high, CREAM_BOARDS)
     for face, width in ((lit, long), (side, deep)):
@@ -1022,7 +1081,7 @@ def _feed_house(p: Painter, f: Frame, u: float, v: float, rng: random.Random) ->
     of brown-stained boards and battens, double doors, a stovepipe from its boiler and a roof
     of rusty iron, with fish barrels standing by it."""
     long, deep, high, rise = 5.5, 4.5, 3.0, 1.6
-    g = Frame(*f.at(u, v))
+    g = f.moved(u, v)
     _cast(p, g, (0, long, 0, deep), high + rise * 0.6)
     lit, side = _hall(p, g, (0, long, 0, deep), 0, high, STAIN)
     for face, width in ((lit, long), (side, deep)):
@@ -1150,7 +1209,7 @@ def _fazenda(p: Painter, f: Frame, u: float, v: float, rng: random.Random) -> No
     veranda along its front on white posts, floored with terracotta, a striped hammock slung
     across it."""
     long, deep, high, rise, floor = 11.0, 7.5, 5.0, 2.5, 0.8
-    g = Frame(*f.at(u, v))
+    g = f.moved(u, v)
     _cast(p, g, (0, long, -2.2, deep), high + rise * 0.6)
     lit, side = _hall(p, g, (0, long, 0, deep), 0, high, OCHRE)
     for face, width in ((lit, long), (side, deep)):
@@ -1297,7 +1356,7 @@ def _sliding_roof(
     """The roof of a drying platform, a gable of zinc sheets 2.3 m over its floor on a light
     timber frame with little iron wheels that run on the rails, from `u` along them."""
     deep = v1 - v0
-    g = Frame(*f.at(u, v0, base))
+    g = Frame(*f.at(u, v0, base), f.turn)
     eave, rise = 2.3, 1.0
     lit = Face(g, 0, 0, True)
     end = Face(g, long, 0, False)
@@ -1331,7 +1390,7 @@ def _barcaca(p: Painter, f: Frame, u: float, v: float, rng: random.Random, rolle
     to 7 m past its end, and its roof on wheels, rolled `rolled` metres back along them off the
     beans to let the sun at them."""
     long, deep, base = 7.0, 4.0, 1.0
-    g = Frame(*f.at(u, v))
+    g = f.moved(u, v)
     _cast(p, g, (-long, long, 0, deep), base + 2.5 * (rolled < long), 0.2)
     rails = (0.25, deep - 0.25)
     for rv in rails:
@@ -1356,6 +1415,79 @@ def _barcaca(p: Painter, f: Frame, u: float, v: float, rng: random.Random, rolle
     _bar(p, g.at(-long, rails[0], base), g.at(0.2, rails[0], base), 0.08 * M, (88, 86, 86))
     if rolled < long:
         _sliding_roof(p, g, -rolled, 0, deep, long, base, rng)
+
+
+def _sliding_roof_back(
+    p: Painter,
+    f: Frame,
+    v: float,
+    u0: float,
+    u1: float,
+    long: float,
+    base: float,
+    rng: random.Random,
+) -> None:
+    """_sliding_roof for a platform whose rails run back along v: its gable at its near end, its
+    wheels along its side, from `v` back along them."""
+    deep = u1 - u0
+    g = Frame(*f.at(u0, v, base), f.turn)
+    eave, rise = 2.3, 1.0
+    end = Face(g, 0, 0, True)
+    side = Face(g, deep, 0, False)
+    for face, width in ((side, long), (end, deep)):
+        for s in (0.1, width / 2, width - 0.1) if face is side else (0.1, width - 0.1):
+            _rod(p, face, (s, 0.12), (s, eave), 0.12, shade(DECK, 0.95))
+        _rod(p, face, (0, eave - 0.1), (width, eave - 0.1), 0.12, shade(DECK, 0.9))
+    for s in (0.3, long - 0.3):
+        x, y = side.at(s, 0.1)
+        p.ellipse(x - 0.14 * M, y - 0.14 * M, x + 0.14 * M, y + 0.14 * M, (60, 58, 58))
+    _end_on_roof(
+        p,
+        g,
+        deep,
+        long,
+        eave,
+        rise,
+        ZINC,
+        "seam",
+        shade(DECK, 0.9),
+        rng,
+        eave=0.35,
+        verge=0.3,
+        board=shade(DECK, 0.8),
+    )
+
+
+def _barcaca_back(p: Painter, f: Frame, u: float, v: float, rng: random.Random) -> None:
+    """A barcaca whose floor of boards 4 by 6 m and rails run back along v, so it can stand along
+    the far edge of a yard: its rails running on to 6 m past its back end on trestles, and its
+    roof on wheels rolled back along them off the beans to let the sun at them."""
+    long, deep, base = 6.0, 4.0, 1.0
+    g = f.moved(u, v)
+    _cast(p, g, (0, deep, 0, 2 * long), base + 2.5, 0.2)
+    rails = (0.25, deep - 0.25)
+    for ru in rails:
+        for k in range(4):
+            s = long + 0.4 + k * (long - 0.8) / 3
+            x, y = g.at(ru, s)
+            _bar(p, (x, y), (x, y - (base - 0.05) * M), 0.14 * M, shade(DECK, 0.8))
+    _bar(
+        p, g.at(rails[0], long - 0.2, base), g.at(rails[0], 2 * long, base), 0.08 * M, (88, 86, 86)
+    )
+    _sliding_roof_back(p, g, long + 0.2, 0, deep, long, base, rng)
+    end, side = _hall(p, g, (0, deep, 0, long), 0, base, shade(DECK, 0.85), shade(DECK, 0.9))
+    for face, width in ((end, deep), (side, long)):
+        s = 0.2
+        while s < width:
+            _rod(p, face, (s, 0), (s, base - 0.15), 0.14, shade(DECK, 0.7))
+            s += 1.6
+        _pane(p, face, 0, width, base - 0.2, base, DECK)
+    _beans(p, g, (0.15, deep - 0.15, 0.15, long - 0.15), base + 0.02, rng)
+    for face, width in ((end, deep), (side, long)):
+        _pane(p, face, 0, width, base, base + 0.18, shade(DECK, 1.08))
+    _bar(
+        p, g.at(rails[1], long - 0.2, base), g.at(rails[1], 2 * long, base), 0.08 * M, (88, 86, 86)
+    )
 
 
 def _sacks(p: Painter, f: Frame, spots: list[tuple[float, float]]) -> None:
@@ -1601,23 +1733,20 @@ def _shade_tree(p: Painter, x: float, y: float, tall: float, rng: random.Random)
 
 
 def cocoa_plantation() -> Sprite:
-    """A cocoa fazenda in the tropics: a limewashed house under a hipped roof of red tiles with
-    a veranda along its front and a hammock slung across it; before it two barcacas, platforms
-    of boards where the beans dry, one with its roof rolled back along its rails off a floor of
-    reddish-brown beans raked in ridges, the other roofed over against the rain; jute sacks of
-    cocoa by the steps, and round it cocoa trees with yellow, orange and red pods hanging from
-    their trunks, under a tall shade tree."""
+    """A cocoa fazenda in the tropics round a yard open to its trees: in the corner a limewashed
+    house under a hipped roof of red tiles with a veranda along its front and a hammock slung
+    across it; along the other edge a barcaca, the platform of boards where the beans dry, its
+    roof rolled back along its rails off a floor of reddish-brown beans raked in ridges; jute
+    sacks of cocoa by the steps, and cocoa trees with yellow, orange and red pods hanging from
+    their trunks, a tall shade tree beyond the house."""
     rng = random.Random(5)
     p = Painter(52, 46, (26, 32))
-    f = Frame(*Frame(0, 0).at(-2.5, -3.0))
-    _trodden(p, f, [(8.9, 2.2, 1.5), (12.7, 2.6, 1.5), (10.8, 1.9, 1.1)], 0.55)
-    _shade_tree(p, *f.at(-6.0, 16.0), 17.0, rng)
-    for u, v, tall in ((-10.5, 10.0, 7.0), (-2.0, 13.5, 7.5), (7.0, 15.5, 7.0), (17.0, 13.0, 7.5)):
-        _cocoa_tree(p, *f.at(u, v), tall, rng)
-    _barcaca(p, f, 1.0, 5.0, rng, 0.0)
-    _fazenda(p, f, 9.5, 5.8, rng)
-    _barcaca(p, f, 1.0, -1.2, rng, 7.2)
-    _sacks(p, f, [(12.4, 2.2), (13.0, 2.7), (13.6, 2.1), (12.9, 1.6), (14.2, 2.8)])
-    for u, v, tall in ((23.5, 7.0, 7.0), (-12.5, 1.5, 7.0), (24.0, -5.0, 7.5), (-4.5, -6.5, 7.0)):
-        _cocoa_tree(p, *f.at(u, v), tall, rng)
+    f = SITE
+    trodden = ((-3, 10), (2, 10.5), (4, 12.5), (2, 15.3), (-2, 15.3), (-4, 12.5))
+    grounds.lay_ground(p, f, [yard(x, y) for x, y in trodden], "earth", fray=0.7, seed=5)
+    _barcaca_back(p, standing(left_wing(12.0, clear_of(9.7) + 1.0), LEFT_WING), 0, 0, rng)
+    _fazenda(p, f, *right_wing(7.5), rng)
+    _cocoa_tree(p, *f.at(*by_left(9.0, 3.0)), 7.0, rng)
+    _shade_tree(p, *f.at(*by_right(13.0, 3.0)), 15.0, rng)
+    _sacks(p, f, [by_right(a, i) for a, i in ((5.6, 10.4), (6.2, 10.8), (6.8, 10.3), (6.1, 11.4))])
     return p.sprite()

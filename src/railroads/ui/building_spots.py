@@ -28,18 +28,14 @@ from railroads.ui.pixel.track_art import DOUBLE_SPACING
 
 SLOT_RADIUS = 0.3
 # How far from its cell's middle a farmstead stands at the back of the field filling its cell,
-# in cells, and how far either side of straight back it may stand, in radians.
+# in cells, and how far either side of straight back it may stand, in radians: straight back, in
+# the top corner of the hex, its buildings along the two edges meeting there.
 FARMSTEAD_OUT = 0.42
-FARMSTEAD_SWING = 0.7
-# How far round its farmstead a field filling its cell keeps clear, in cells: either side of it,
-# behind it and in front of it, the yard the farmstead's buildings stand round, so they stand on
-# their own ground rather than on the crop. Its rounded corners reach out to the ends of the
-# wings; a grove keeps the crowns of its trees out of it too.
-FARMSTEAD_CLEARING = (0.22, 0.14, 0.11)
-# How far in front of its farmstead a field of crops in rows begins, in cells: at a straight
-# headland square to the way the farmstead stands from the cell's middle, all behind it left to
-# the farmyard.
-FARMSTEAD_HEADLAND = 0.1
+FARMSTEAD_SWING = 0.0
+# How far in front of its farmstead a field or grove begins, in cells: at a straight headland
+# square to the way the farmstead stands from the cell's middle, all behind it left to the
+# farmyard.
+FARMSTEAD_HEADLAND = 0.14
 # How far from its cell's middle the open middle of a field filling its cell lies, in cells,
 # straight across the cell from its farmstead.
 FIELD_MIDDLE_OUT = 0.14
@@ -239,15 +235,6 @@ def farmstead_offset(edge: int) -> tuple[float, float]:
     in a cell whose first slot faces `edge` (first_edge)."""
     turn = farmstead_turn(edge)
     return FARMSTEAD_OUT * math.cos(turn), FARMSTEAD_OUT * math.sin(turn)
-
-
-def in_clearing(dx: FloatArray, dy: FloatArray, grow: float = 0.0) -> npt.NDArray[np.bool_]:
-    """Which points (`dx`, `dy`) cells from their farmstead lie in the yard its field keeps clear
-    round it (FARMSTEAD_CLEARING), grown by `grow` cells: a rounded oblong, wider than deep."""
-    across, behind, ahead = FARMSTEAD_CLEARING
-    deep = np.where(dy < 0, behind, ahead) + np.float32(grow)
-    rx, ry = dx / np.float32(across + grow), dy / deep
-    return rx**4 + ry**4 < 1
 
 
 def behind_headland(dx: FloatArray, dy: FloatArray, edge: int) -> npt.NDArray[np.bool_]:

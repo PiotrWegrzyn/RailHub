@@ -1,14 +1,15 @@
-"""Warm-country farmsteads at the back of their fields and groves (railroads.ui.building_spots),
-each a yard open to its field between two wings, built like models on a layout and measured in
-metres by the house (parts.METRE): a cotton farm with its gin house and screw press, an orange
-finca with its packing arcade and water tank, a sugar estate with its windmill and boiling house,
-a banana farm with its packing shed, and a date grower's house of mud brick in an oasis."""
+"""Warm-country farmsteads at the head of their fields and groves (railroads.ui.building_spots),
+their wings along the edges of the hex (railroads.ui.pixel.art.yards), built like models on a
+layout and measured in metres by the house (parts.METRE): a cotton farm with its gin house and
+screw press, an orange finca with its packing arcade and water tank, a sugar estate with its
+windmill and boiling house, a banana farm's lone packing shed, and a date grower's house of mud
+brick in an oasis."""
 
 import math
 import random
 
 from railroads.ui.pixel.art import grounds
-from railroads.ui.pixel.art.estates import CAST, SITE, WHITE, _end_on_roof, _worn
+from railroads.ui.pixel.art.estates import CAST, WHITE, _end_on_roof, _worn
 from railroads.ui.pixel.art.farms import _basket, _palm
 from railroads.ui.pixel.art.furs_and_cocoa import _cast, _disc, _gable_roof, _oval_glaze
 from railroads.ui.pixel.art.homes import (
@@ -32,6 +33,18 @@ from railroads.ui.pixel.art.homes import (
 from railroads.ui.pixel.art.homesteads import _wheel
 from railroads.ui.pixel.art.painter import RGB, Painter, Sprite, shade
 from railroads.ui.pixel.art.parts import BEAST, METRE, _bar, _turned
+from railroads.ui.pixel.art.yards import (
+    LEFT_WING,
+    RIGHT_WING,
+    SITE,
+    by_left,
+    by_right,
+    clear_of,
+    left_wing,
+    right_wing,
+    standing,
+    yard,
+)
 
 M = METRE
 
@@ -60,13 +73,15 @@ def _arcade(
         p.polygon(arc, face.tone(colour))
 
 
-def _dogtrot_house(p: Painter, f: Frame, u: float, v: float, rng: random.Random) -> None:
+def _dogtrot_house(
+    p: Painter, f: Frame, u: float, v: float, rng: random.Random, turn: float = 0.0
+) -> None:
     """The cotton grower's dogtrot house 5.5 by 12 m: two pens of grey weathered boards with an
     open passage between them under one roof of shingles, a porch along its front turned to the
     yard on slim posts, and a fieldstone chimney rising up the outside of its gable."""
     long, deep, high, rise = 5.5, 12.0, 3.0, 2.6
     pen, trot = 4.5, 3.0
-    g = Frame(*f.at(u, v))
+    g = Frame(*f.at(u, v), f.turn + turn)
     _cast(p, g, (0, long, 0, deep), high + rise * 0.6)
     inner, side = _hall(p, g, (0, long, pen + trot, deep), 0, high, SILVER_BOARD)
     for face, width in ((inner, long), (side, deep - pen - trot)):
@@ -124,12 +139,14 @@ def _dogtrot_house(p: Painter, f: Frame, u: float, v: float, rng: random.Random)
     _rubble(p, Wall(stone, 1.4, high + rise + 0.8), 0, high + rise + 0.8, rng)
 
 
-def _gin_house(p: Painter, f: Frame, u: float, v: float, rng: random.Random) -> None:
+def _gin_house(
+    p: Painter, f: Frame, u: float, v: float, rng: random.Random, turn: float = 0.0
+) -> None:
     """The gin house 10 by 6 m, two storeys of weathered boards on brick piers: below, the
     horse walk under the floor; above, where the gin stands, a loft door with seed cotton
     spilling from it and a hoist beam, under a roof of tin."""
     long, deep, high, rise, lift = 10.0, 6.0, 6.2, 2.4, 1.0
-    g = Frame(*f.at(u, v))
+    g = Frame(*f.at(u, v), f.turn + turn)
     _cast(p, g, (0, long, 0, deep), high + rise * 0.6)
     for su in (0.2, long / 2, long - 0.2):
         for sv in (deep - 0.2, 0.2):
@@ -193,7 +210,7 @@ def _screw_press(p: Painter, f: Frame, u: float, v: float, rng: random.Random) -
     the lint is pressed into bales, the great wooden screw rising out of its top through a cap
     of shingles, and the two long sweeps slanting down from the screw to where the mules walk
     round it."""
-    g = Frame(*f.at(u, v))
+    g = f.moved(u, v)
     _cast(p, g, (0, 2.0, 0, 2.0), 8.0, 0.15)
     box = (0.2, 1.8, 0.2, 1.8)
     for su, sv in ((0, 0), (2.0, 0), (0, 2.0), (2.0, 2.0)):
@@ -236,7 +253,7 @@ def _cotton_bales(p: Painter, f: Frame, spots: list[tuple[float, float, int]]) -
     """Pressed bales of cotton wrapped in burlap and bound with iron ties, standing on end, two
     high at some of `spots` (u, v, stacked)."""
     for u, v, stacked in sorted(spots, key=lambda s: s[0] - s[1]):
-        g = Frame(*f.at(u, v))
+        g = f.moved(u, v)
         for level in range(stacked):
             z = level * 1.35
             lit, side = _hall(p, g, (0, 0.9, 0, 0.55), z, z + 1.3, BURLAP, shade(BURLAP, 1.1))
@@ -273,7 +290,7 @@ def _cotton_scale(p: Painter, f: Frame, u: float, v: float) -> None:
 
 def _cotton_wagon(p: Painter, f: Frame, u: float, v: float, rng: random.Random) -> None:
     """A wagon with high board sides heaped over them with seed cotton fresh from the field."""
-    g = Frame(*f.at(u, v))
+    g = f.moved(u, v)
     long, wide = 3.6, 1.7
     _cast(p, g, (0, long, 0, wide), 2.2, 0.2)
     lit, _ = _hall(p, g, (0, long, 0, wide), 0.8, 1.7, (126, 96, 66), COTTON)
@@ -292,36 +309,25 @@ def _cotton_wagon(p: Painter, f: Frame, u: float, v: float, rng: random.Random) 
 
 
 def cotton_farm() -> Sprite:
-    """A cotton farm round a yard open to its field: on one side the dogtrot house of grey
+    """A cotton farm round a yard open to its field: along one edge the dogtrot house of grey
     weathered boards, two pens under one roof with an open passage between them, a porch
-    along its front and a fieldstone chimney up its gable; on the other the two-storey gin
+    along its front and a fieldstone chimney up its gable; in the corner the two-storey gin
     house on brick piers with seed cotton spilling from its loft door; in the yard the tall
     timber screw press with its long sweeps, bales of cotton in burlap, a weighing tripod with
     a basket of cotton on its scale and a wagon heaped with seed cotton."""
     rng = random.Random(1859)
     p = Painter(64, 56, (32, 40))
     f = SITE
-    _worn(
-        p,
-        [
-            (-2.6, -8.0),
-            (-1.4, -4.0),
-            (-0.6, 0.6),
-            (2.6, 2.0),
-            (7.4, 2.0),
-            (8.0, -0.6),
-            (5.4, -3.6),
-            (1.6, -6.6),
-            (-0.6, -8.8),
-        ],
-        41,
+    trodden = ((-6, 10), (-1, 8.5), (5, 9.5), (7, 12), (2, 15.3), (-2, 15.3), (-6.5, 13))
+    _worn(p, [yard(x, y) for x, y in trodden], 41)
+    _gin_house(p, f, *right_wing(6.0), rng, RIGHT_WING)
+    _cotton_bales(
+        p, standing(by_right(1.5, 7.0), RIGHT_WING), [(0, -0.6, 2), (1.0, -0.6, 1), (0.2, -1.5, 1)]
     )
-    _gin_house(p, f, -0.5, 3.0, rng)
-    _dogtrot_house(p, f, -8.5, -12.0, rng)
-    _cotton_bales(p, f, [(0.4, 1.3, 2), (1.4, 1.3, 1), (0.6, 0.4, 1)])
-    _screw_press(p, f, 4.2, -2.8, rng)
-    _cotton_wagon(p, f, -1.6, -7.2, rng)
-    _cotton_scale(p, f, 7.6, -0.6)
+    _dogtrot_house(p, f, *left_wing(12.0, clear_of(6.0) + 1.0), rng, LEFT_WING)
+    _cotton_wagon(p, standing(by_right(5.0, 9.0), RIGHT_WING), 0, 0, rng)
+    _screw_press(p, f, *yard(-4.5, 12.0), rng)
+    _cotton_scale(p, f, *yard(7.5, 12.5))
     return p.sprite()
 
 
@@ -340,7 +346,7 @@ def _orange_crates(
 ) -> None:
     """Stacks of slatted crates of oranges, `count` high at each (u, v, count), back to front."""
     for u, v, count in sorted(stacks, key=lambda s: s[0] - s[1]):
-        g = Frame(*f.at(u, v))
+        g = f.moved(u, v)
         for k in range(count):
             z = k * 0.36
             lit, side = _hall(
@@ -362,12 +368,14 @@ def _orange_crates(
                     p.blob(x - r, y - r, x + r, y + r, shade(ORANGE, rng.uniform(0.9, 1.1)))
 
 
-def _finca_house(p: Painter, f: Frame, u: float, v: float, rng: random.Random) -> None:
+def _finca_house(
+    p: Painter, f: Frame, u: float, v: float, rng: random.Random, turn: float = 0.0
+) -> None:
     """The finca 12 by 7 m: two storeys of whitewash, an arcade of three round arches along its
     ground floor turned to the yard, its upper windows framed in ochre with green shutters, a
     roof of terracotta pantiles and a little bell gable on its ridge."""
     long, deep, high, rise = 12.0, 7.0, 6.2, 2.4
-    g = Frame(*f.at(u, v))
+    g = Frame(*f.at(u, v), f.turn + turn)
     _cast(p, g, (0, long, 0, deep), high + rise * 0.6)
     lit, side = _hall(p, g, (0, long, 0, deep), 0, high, FINCA_WHITE)
     for face, width in ((lit, long), (side, deep)):
@@ -425,12 +433,14 @@ def _finca_house(p: Painter, f: Frame, u: float, v: float, rng: random.Random) -
     p.blob(x - 0.22 * M, y - 0.3 * M, x + 0.22 * M, y + 0.2 * M, (176, 136, 60))
 
 
-def _packing_arcade(p: Painter, f: Frame, u: float, v: float, rng: random.Random) -> None:
+def _packing_arcade(
+    p: Painter, f: Frame, u: float, v: float, rng: random.Random, turn: float = 0.0
+) -> None:
     """The packing house 5.5 by 10 m, whitewashed, open to the yard along its side through four
     round arches on square piers onto crates of oranges and the sorting table, under a roof of
     terracotta pantiles running back from its gable."""
     long, deep, high, rise = 5.5, 10.0, 4.0, 2.0
-    g = Frame(*f.at(u, v))
+    g = Frame(*f.at(u, v), f.turn + turn)
     _cast(p, g, (0, long, 0, deep), high + rise * 0.6)
     back = Face(g, 0, 0, False)
     _pane(p, back, 0, deep, 0, high, shade(FINCA_WHITE, 0.82))
@@ -482,7 +492,7 @@ def _packing_arcade(p: Painter, f: Frame, u: float, v: float, rng: random.Random
 def _alberca(p: Painter, f: Frame, u: float, v: float, rng: random.Random) -> None:
     """The alberca, a square tank of whitewashed stone a metre high holding the water for the
     grove, its channel running off along the ground to the trees with a little sluice in it."""
-    g = Frame(*f.at(u, v))
+    g = f.moved(u, v)
     size, high = 3.2, 1.0
     _cast(p, g, (0, size, 0, size), high, 0.4)
     lit, side = _hall(p, g, (0, size, 0, size), 0, high, TANK_STONE, TANK_STONE)
@@ -521,14 +531,14 @@ def _alberca(p: Painter, f: Frame, u: float, v: float, rng: random.Random) -> No
 
 def _crate_cart(p: Painter, f: Frame, u: float, v: float, rng: random.Random) -> None:
     """A two-wheeled cart painted blue loaded with crates of oranges, its shafts down."""
-    g = Frame(*f.at(u, v))
+    g = f.moved(u, v)
     long, wide = 2.6, 1.5
     blue = (70, 104, 150)
     _cast(p, g, (0, long, 0, wide), 1.8, 0.2)
     lit, _ = _hall(p, g, (0, long, 0, wide), 0.7, 0.9, blue, shade(CRATE_WOOD, 0.9))
     _orange_crates(
         p,
-        Frame(*g.at(0.1, 0.1, 0.9)),
+        g.moved(0.1, 0.1),
         [(0.0, 0.0, 2), (0.7, 0.0, 2), (1.4, 0.0, 1), (0.0, 0.5, 1), (0.7, 0.5, 2)],
         rng,
     )
@@ -538,37 +548,27 @@ def _crate_cart(p: Painter, f: Frame, u: float, v: float, rng: random.Random) ->
 
 
 def orange_finca() -> Sprite:
-    """An orange finca round a yard open to its grove: on one side the finca, two storeys of
-    whitewash with an arcade along its ground floor, ochre-framed windows with green shutters
-    and a bell gable on its roof of terracotta pantiles; on the other the packing house open to
-    the yard through round arches onto crates of oranges; in the yard the alberca tank of water
-    with its channel running off to the trees, crates of oranges stacked and a blue cart loaded
-    with them."""
+    """An orange finca round a yard open to its grove: in the corner the finca, two storeys of
+    whitewash with an arcade along its ground floor, ochre-framed windows with green shutters and a
+    bell gable on its roof of terracotta pantiles; along the other edge the packing house open to
+    the yard through round arches onto crates of oranges; in the yard the alberca tank of water with
+    its channel running off to the trees, crates of oranges stacked and a blue cart loaded with
+    them."""
     rng = random.Random(1872)
     p = Painter(64, 54, (32, 38))
     f = SITE
-    _worn(
-        p,
-        [
-            (-2.6, -8.0),
-            (-1.4, -4.0),
-            (-0.6, 0.8),
-            (2.6, 2.0),
-            (7.4, 2.0),
-            (8.0, -0.6),
-            (5.4, -3.6),
-            (1.6, -6.6),
-            (-0.6, -8.8),
-        ],
-        43,
-    )
-    _finca_house(p, f, -1.0, 3.0, rng)
-    _packing_arcade(p, f, -8.5, -11.0, rng)
-    _alberca(p, f, 3.0, -3.6, rng)
+    trodden = ((-7, 11), (-2, 9), (4, 9.5), (6, 12), (2, 15.3), (-2, 15.3), (-7, 13.5))
+    _worn(p, [yard(x, y) for x, y in trodden], 43)
+    _finca_house(p, f, *right_wing(7.0), rng, RIGHT_WING)
+    _packing_arcade(p, f, *left_wing(10.0, clear_of(7.0) + 1.0), rng, LEFT_WING)
     _orange_crates(
-        p, f, [(-2.4, -3.0, 3), (-2.4, -2.3, 2), (-1.7, -2.6, 3), (0.2, 1.6, 2), (0.9, 1.6, 3)], rng
+        p,
+        standing(by_left(14.0, 6.2), RIGHT_WING),
+        [(0, 0, 3), (0, -0.7, 2), (0.7, -0.35, 3), (2.6, -0.2, 2), (3.3, -0.2, 3)],
+        rng,
     )
-    _crate_cart(p, f, -1.4, -7.6, rng)
+    _alberca(p, standing(yard(-2.5, 10.5), RIGHT_WING), 0, 0, rng)
+    _crate_cart(p, standing(by_right(6.0, 8.6), RIGHT_WING), 0, 0, rng)
     return p.sprite()
 
 
@@ -631,13 +631,15 @@ def _sugar_mill(p: Painter, f: Frame, u: float, v: float, rng: random.Random) ->
     _bar(p, (tail_x, tail_y), (x + 3.2 * M, y - 1.0 * M), 0.12 * M, (92, 74, 56))
 
 
-def _boiling_house(p: Painter, f: Frame, u: float, v: float, rng: random.Random) -> None:
+def _boiling_house(
+    p: Painter, f: Frame, u: float, v: float, rng: random.Random, turn: float = 0.0
+) -> None:
     """The boiling house 6 by 12 m of rough stone under a roof of shingles, open along its side
     to the yard between stone piers on the train of copper pans set in their masonry bench,
     steaming with the boiling cane juice, and its tall square chimney of stone at its far end
     trailing smoke."""
     long, deep, high, rise = 6.0, 12.0, 3.8, 2.4
-    g = Frame(*f.at(u, v))
+    g = Frame(*f.at(u, v), f.turn + turn)
     _cast(p, g, (0, long, 0, deep), high + rise * 0.6)
     _hall(
         p,
@@ -742,7 +744,7 @@ def _hogsheads(p: Painter, f: Frame, spots: list[tuple[float, float]]) -> None:
 def _cane_cart(p: Painter, f: Frame, u: float, v: float, rng: random.Random) -> None:
     """A two-wheeled cart piled with bundles of cut sugar cane, the stalks sticking out over its
     tail, its shafts on the ground."""
-    g = Frame(*f.at(u, v))
+    g = f.moved(u, v)
     long, wide = 3.0, 1.6
     _cast(p, g, (0, long, 0, wide), 1.8, 0.2)
     lit, _ = _hall(p, g, (0, long, 0, wide), 0.75, 0.95, (128, 96, 66), shade(CANE, 0.8))
@@ -765,9 +767,9 @@ def _cane_cart(p: Painter, f: Frame, u: float, v: float, rng: random.Random) -> 
 
 
 def sugar_estate() -> Sprite:
-    """A sugar estate round a yard open to its cane: on one side the boiling house of rough
+    """A sugar estate round a yard open to its cane: in the corner the boiling house of rough
     stone open to the yard on its train of steaming copper pans, its tall square chimney
-    trailing smoke; on the other the round stone windmill that crushes the cane, its cap turned
+    trailing smoke; across the yard the round stone windmill that crushes the cane, its cap turned
     into the wind and two of its four sails spread with canvas; in the yard a cart piled with
     cut cane, a heap of crushed cane drying for the fires and hogsheads of brown sugar."""
     rng = random.Random(1834)
@@ -788,130 +790,24 @@ def sugar_estate() -> Sprite:
         ],
         47,
     )
-    _sugar_mill(p, f, 5.0, 7.0, rng)
-    _boiling_house(p, f, -9.0, -11.0, rng)
-    x, y = f.at(5.4, -1.4)
+    _sugar_mill(p, f, *by_right(9.0, 4.0), rng)
+    _boiling_house(p, f, *left_wing(12.0), rng, LEFT_WING)
+    x, y = f.at(*yard(9.0, 12.5))
     p.blob(x - 1.8 * M, y - 0.9 * M, x + 1.8 * M, y + 0.5 * M, shade(BAGASSE, 0.85))
     p.blob(x - 1.4 * M, y - 1.2 * M, x + 1.0 * M, y - 0.2 * M, BAGASSE)
     for _ in range(12):
         bx, by = x + rng.uniform(-1.6, 1.6) * M, y + rng.uniform(-0.9, 0.3) * M
         p.line([(bx, by), (bx + 0.3 * M, by - 0.1 * M)], shade(BAGASSE, 0.7))
-    _hogsheads(p, f, [(0.4, 1.2), (1.4, 1.2), (0.9, 0.4), (2.4, 1.0)])
-    _cane_cart(p, f, -1.0, -6.8, rng)
+    _hogsheads(p, f, [by_left(a, i) for a, i in ((7.0, 7.0), (6.0, 7.0), (6.6, 7.8), (4.6, 7.2))])
+    _cane_cart(p, standing(yard(-2.0, 12.0), RIGHT_WING), 0, 0, rng)
     return p.sprite()
 
 
-BANANA_YELLOW: RGB = (232, 206, 116)
 RED_TIN: RGB = (168, 70, 54)
 GREEN_STEM: RGB = (104, 150, 60)
 BANANA_LEAF: RGB = (78, 140, 62)
 RAIL: RGB = (70, 66, 62)
 SLEEPER: RGB = (104, 84, 64)
-
-
-def _stilt_house(p: Painter, f: Frame, u: float, v: float, rng: random.Random) -> None:
-    """The foreman's house 6 by 10 m raised 1.6 m on posts against the wet, its boards painted
-    banana yellow with white trim, a veranda along its front turned to the yard with a white
-    railing and steps down, and a roof of red-painted tin."""
-    long, deep, high, rise, lift = 6.0, 10.0, 3.0, 2.0, 1.6
-    g = Frame(*f.at(u, v))
-    _cast(p, g, (0, long, 0, deep), lift + high + rise * 0.6)
-    for su in (0.3, long - 0.3):
-        for sv in (0.3, deep / 2, deep - 0.3):
-            _hall(
-                p,
-                g,
-                (su - 0.15, su + 0.15, sv - 0.15, sv + 0.15),
-                0,
-                lift,
-                (96, 76, 58),
-                (96, 76, 58),
-            )
-    out = 2.0
-    for sv in (0.3, deep / 3, 2 * deep / 3, deep - 0.3):
-        _hall(
-            p,
-            g,
-            (long + out - 0.3, long + out - 0.1, sv - 0.1, sv + 0.1),
-            0,
-            lift,
-            (96, 76, 58),
-            (96, 76, 58),
-        )
-    gable, front = _hall(p, g, (0, long, 0, deep), lift, lift + high, BANANA_YELLOW)
-    for face, width in ((gable, long), (front, deep)):
-        _boarding(p, Wall(face, width, lift + high), lift, lift + high, BANANA_YELLOW, rng)
-        for s0, s1 in ((0, 0.15), (width - 0.15, width)):
-            _pane(p, face, s0, s1, lift, lift + high, WHITE, k=0.95)
-    for s in (1.6, 3.6, 6.6, 8.4):
-        _casement(
-            p,
-            front,
-            s,
-            lift + 0.8,
-            lift + 2.3,
-            0.9,
-            BANANA_YELLOW,
-            WHITE,
-            bars="cross",
-            shutters=shade(GREEN_STEM, 0.8),
-        )
-    _door(p, front, 5.1, 1.0, lift, 2.2, BANANA_YELLOW, (110, 80, 56), WHITE)
-    _casement(
-        p,
-        gable,
-        long / 2,
-        lift + 0.8,
-        lift + 2.3,
-        0.9,
-        BANANA_YELLOW,
-        WHITE,
-        bars="cross",
-        shutters=shade(GREEN_STEM, 0.8),
-    )
-    _hall(p, g, (long, long + out, 0, deep), lift - 0.15, lift, (140, 112, 80), (172, 142, 102))
-    rail = Face(g, long + out - 0.15, 0, False)
-    for sv in [0.2 + 0.3 * k for k in range(int(deep / 0.3))]:
-        if abs(sv - 5.1) > 0.8:
-            _rod(p, rail, (sv, lift), (sv, lift + 0.8), 0.04, WHITE)
-    _rod(p, rail, (0, lift + 0.8), (deep, lift + 0.8), 0.08, WHITE)
-    for sv in (0.15, deep / 3, 2 * deep / 3, deep - 0.15):
-        _rod(p, rail, (sv, lift), (sv, lift + high - 0.3), 0.12, WHITE)
-    for k in range(6):
-        z = lift * (k + 1) / 6
-        _hall(
-            p,
-            g,
-            (long + out + 0.3 * (5 - k), long + out + 0.3 * (6 - k), 4.4, 5.8),
-            0,
-            z,
-            (140, 112, 80),
-            (172, 142, 102),
-        )
-    lean = Slope(
-        (long + out + 0.3, -0.3, lift + high - 0.5),
-        (0, 1),
-        (-1, 0),
-        0.2,
-        deep + 0.6,
-        ((0.0, out + 0.3), (deep + 0.6, out + 0.3)),
-    )
-    _roof_plane(p, g, lean, shade(RED_TIN, SHADED * 1.05), "seam", rng)
-    _end_on_roof(
-        p,
-        g,
-        long,
-        deep,
-        lift + high,
-        rise,
-        RED_TIN,
-        "seam",
-        BANANA_YELLOW,
-        rng,
-        eave=0.4,
-        verge=0.3,
-        board=WHITE,
-    )
 
 
 def _banana_stem(p: Painter, x: float, y: float, hang: bool, rng: random.Random) -> None:
@@ -939,12 +835,14 @@ def _banana_stem(p: Painter, x: float, y: float, hang: bool, rng: random.Random)
             p.blob(hx - 0.12 * M, y - 0.5 * M, hx, y - 0.3 * M, shade(GREEN_STEM, 1.2))
 
 
-def _packing_shed(p: Painter, f: Frame, u: float, v: float, rng: random.Random) -> None:
+def _packing_shed(
+    p: Painter, f: Frame, u: float, v: float, rng: random.Random, turn: float = 0.0
+) -> None:
     """The packing shed 10 by 5.5 m under a roof of red-painted tin on tall posts, its floor a
     loading deck at the height of a wagon bed, hung along its front with stems of green bananas
     and stacked with them, a narrow-gauge track running along it out to the front."""
     long, deep, high, rise, deck = 10.0, 5.5, 4.4, 1.6, 1.1
-    g = Frame(*f.at(u, v))
+    g = Frame(*f.at(u, v), f.turn + turn)
     _cast(p, g, (0, long, 0, deep), high + rise * 0.6)
     _hall(p, g, (0.2, long - 0.2, 0.2, deep - 0.2), 0, deck, (120, 96, 70), (156, 126, 90))
     floor = Face(g, 0.2, 0.2, True)
@@ -982,7 +880,7 @@ def _packing_shed(p: Painter, f: Frame, u: float, v: float, rng: random.Random) 
         _bar(p, a(su, sv0 - 0.65), a(su, sv0 + 0.65), 0.18 * M, SLEEPER)
     for dv in (-0.45, 0.45):
         _bar(p, a(-0.8, sv0 + dv, 0.08), a(12.0, sv0 + dv, 0.08), 0.06 * M, RAIL)
-    wagon = Frame(*a(6.6, sv0 - 0.7))
+    wagon = g.moved(6.6, sv0 - 0.7)
     lit, _ = _hall(p, wagon, (0, 2.6, 0, 1.4), 0.45, 0.7, (88, 80, 72), (122, 104, 80))
     for s in (0.5, 2.1):
         _disc(p, lit, s, 0.3, 0.28, (54, 52, 50), 0.02)
@@ -992,32 +890,18 @@ def _packing_shed(p: Painter, f: Frame, u: float, v: float, rng: random.Random) 
 
 
 def banana_farm() -> Sprite:
-    """A banana farm round a yard open to its plants: on one side the foreman's house raised
-    on posts, its boards banana yellow with a veranda along its front under red-painted tin; on
-    the other the packing shed, its loading deck hung and stacked with stems of green bananas,
-    and a narrow-gauge track along it with a little flat wagon loaded with stems."""
+    """A banana farm's packing shed standing alone at the head of its plants, the foreman
+    living in the company town: its loading deck hung and stacked with stems of green bananas
+    under red-painted tin, a narrow-gauge track along it with a little flat wagon loaded with
+    stems, and before it stems laid on banana leaves waiting to be packed."""
     rng = random.Random(1899)
     p = Painter(64, 56, (32, 40))
     f = SITE
-    _worn(
-        p,
-        [
-            (-2.6, -8.0),
-            (-1.4, -4.0),
-            (-0.6, 0.0),
-            (2.6, 0.4),
-            (7.4, 0.4),
-            (8.0, -1.2),
-            (5.4, -3.6),
-            (1.6, -6.6),
-            (-0.6, -8.8),
-        ],
-        53,
-    )
-    _packing_shed(p, f, -0.5, 3.4, rng)
-    _stilt_house(p, f, -9.5, -11.0, rng)
-    for su, sv in ((1.6, -5.2), (2.4, -5.0), (3.2, -5.4), (2.0, -6.0)):
-        x, y = f.at(su, sv)
+    trodden = ((-1, 9), (5, 9), (8, 11), (5, 15.3), (1, 15.3), (-2, 12))
+    _worn(p, [yard(x, y) for x, y in trodden], 53)
+    _packing_shed(p, f, *right_wing(5.5, 3.0), rng, RIGHT_WING)
+    for a, i in ((4.6, 8.4), (5.6, 8.2), (6.6, 8.6), (5.2, 9.4)):
+        x, y = f.at(*by_right(a, i))
         p.polygon(
             [(x - 0.9 * M, y), (x, y - 0.3 * M), (x + 1.0 * M, y + 0.1 * M), (x, y + 0.4 * M)],
             BANANA_LEAF,
@@ -1070,13 +954,15 @@ def _date_mats(
             p.blob(x - r, y - r * 0.6, x + r, y + r * 0.6, shade(DATES, rng.uniform(0.8, 1.25)))
 
 
-def _adobe_house(p: Painter, f: Frame, u: float, v: float, rng: random.Random) -> None:
+def _adobe_house(
+    p: Painter, f: Frame, u: float, v: float, rng: random.Random, turn: float = 0.0
+) -> None:
     """The date grower's house 6 by 9 m of mud brick smoothed with mud plaster, its flat roof
     behind a parapet with merlons at its corners and the ends of its palm-trunk beams sticking
     out under it, small grilled windows, a blue door turned to the yard and dates drying on
     mats on its roof."""
     long, deep, high = 6.0, 9.0, 4.2
-    g = Frame(*f.at(u, v))
+    g = Frame(*f.at(u, v), f.turn + turn)
     _cast(p, g, (0, long, 0, deep), high + 0.8)
     gable, front = _hall(p, g, (0, long, 0, deep), 0, high, ADOBE, ADOBE_LIGHT)
     for face, width in ((gable, long), (front, deep)):
@@ -1122,10 +1008,12 @@ def _adobe_house(p: Painter, f: Frame, u: float, v: float, rng: random.Random) -
     _parapet(p, g, (0, long, 0, deep), high)
 
 
-def _date_store(p: Painter, f: Frame, u: float, v: float, rng: random.Random) -> None:
+def _date_store(
+    p: Painter, f: Frame, u: float, v: float, rng: random.Random, turn: float = 0.0
+) -> None:
     """The date store, a tower of mud brick 4.5 m square and 8 m high with slits for air, its
     top crowned with merlons, and beside it a lower storeroom with a plank door to the yard."""
-    g = Frame(*f.at(u, v))
+    g = Frame(*f.at(u, v), f.turn + turn)
     _cast(p, g, (0, 9.0, 0, 4.5), 8.0)
     low_lit, _ = _hall(p, g, (0, 4.5, 0.4, 4.5), 0, 3.4, ADOBE, ADOBE_LIGHT)
     _door(
@@ -1206,38 +1094,22 @@ def _draw_well(p: Painter, f: Frame, u: float, v: float) -> None:
 
 
 def date_oasis() -> Sprite:
-    """A date grower's place round a sandy yard open to the palms: on one side the house of mud
+    """A date grower's place round a sandy yard open to the palms: in the corner the house of mud
     brick, its flat roof behind a parapet with merlons and dates drying on mats on it, the ends
-    of its palm-trunk beams sticking out and a blue door to the yard; on the other the tall date
-    store with slits for air; in the yard a well with its pulley, baskets of dates, a camel
-    couched under its striped blanket and two date palms."""
+    of its palm-trunk beams sticking out and a blue door to the yard; along the other edge the
+    tall date store with slits for air; in the yard a well with its pulley, baskets of dates and
+    a camel couched under its striped blanket, and a date palm at either end."""
     rng = random.Random(1849)
     p = Painter(64, 62, (32, 46))
     f = SITE
-    grounds.lay_ground(
-        p,
-        f,
-        [
-            (-2.6, -8.6),
-            (-1.0, -3.6),
-            (0.0, 1.6),
-            (3.6, 2.6),
-            (8.6, 2.6),
-            (9.0, -0.6),
-            (6.4, -4.0),
-            (2.0, -7.6),
-            (-0.6, -9.4),
-        ],
-        "sand",
-        fray=0.7,
-        seed=59,
-    )
-    _palm(p, *f.at(-12.6, -3.4), 9.5, 1.0, DATES)
-    _palm(p, *f.at(10.6, 9.6), 10.0, -1.0, DATES)
-    _date_store(p, f, -0.6, 3.6, rng)
-    _adobe_house(p, f, -9.2, -10.6, rng)
-    _draw_well(p, f, 4.6, -1.0)
-    for su, sv in ((0.4, -2.4), (1.0, -2.0)):
-        _basket(p, *f.at(su, sv), DATES)
-    _camel(p, *f.at(2.0, -6.4))
+    sand = ((-9, 7), (-3, 4), (3, 5), (9, 8), (10, 12.5), (5, 15.3), (-4, 15.3), (-10, 12))
+    grounds.lay_ground(p, f, [yard(x, y) for x, y in sand], "sand", fray=0.7, seed=59)
+    _adobe_house(p, f, *left_wing(9.0), rng, LEFT_WING)
+    _palm(p, *f.at(*by_left(12.5, 3.0)), 9.5, 1.0, DATES)
+    _date_store(p, f, *right_wing(4.5, clear_of(6.0) + 1.0), rng, RIGHT_WING)
+    _draw_well(p, f, *yard(2.0, 10.5))
+    for x, y in ((6.5, 12.0), (7.1, 12.4)):
+        _basket(p, *f.at(*yard(x, y)), DATES)
+    _palm(p, *f.at(*by_right(19.5, 2.5)), 10.0, -1.0, DATES)
+    _camel(p, *f.at(*yard(-3.0, 12.5)))
     return p.sprite()
