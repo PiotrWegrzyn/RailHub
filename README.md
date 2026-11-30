@@ -1064,7 +1064,7 @@ that has not hosted yet, at least 10 hexes from every earlier host, and wants 30
 and 120 newspapers and sends 1,200 passengers.
 
 Some works are so big that they too fill a whole hex: car, tank and aircraft factories, mega
-factories, refineries, power plants and shipyards.
+factories, refineries, power plants, shipyards and airports, which need room for their runway.
 
 ### History
 
