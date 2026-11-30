@@ -867,17 +867,18 @@ def _rails(p: Painter, v: float) -> None:
     """The crane's rail on its concrete beam across the yard at `v`."""
     m = METRE
     p.polygon(
-        [_at(0.5, v - 0.7), _at(QUAY - 0.5, v - 0.7), _at(QUAY - 0.5, v + 0.7), _at(0.5, v + 0.7)],
+        [_at(3.0, v - 0.7), _at(QUAY - 0.5, v - 0.7), _at(QUAY - 0.5, v + 0.7), _at(3.0, v + 0.7)],
         shade(CONCRETE, 0.92),
     )
     for dv in (-0.25, 0.25):
-        _bar(p, _at(0.5, v + dv), _at(QUAY - 0.5, v + dv), 0.12 * m, (150, 150, 156))
+        _bar(p, _at(3.0, v + dv), _at(QUAY - 0.5, v + dv), 0.12 * m, (150, 150, 156))
 
 
-# The hexagon of the cell the yard fills, in units of the sprite: half its width, as far out as
-# a whole-cell works may reach, and how far in from its edges the yard and the basin end.
-SHIPYARD_HALF = 32.6
-SHIPYARD_INSET = 1.0
+# The hexagon of the cell the yard fills, in units of the sprite: half its width, out to the
+# game's foot line inside its fence (railroads.ui.pixel.scenery.FOOT_REACH), and how far in from
+# its edges the yard and the basin end.
+SHIPYARD_HALF = 31.0
+SHIPYARD_INSET = 0.4
 
 
 def _shipyard_edges(inset: float = SHIPYARD_INSET) -> list[tuple[float, float, float]]:
