@@ -10,9 +10,10 @@ from imgui_bundle import imgui
 
 from railroads.sim.clock import MONTH_NAMES, SPEEDS
 from railroads.sim.finance import Finances
+from railroads.ui import kit
 from railroads.ui.goal_view import draw_worth
 from railroads.ui.map_input import key_pressed
-from railroads.ui.ornate import DEEP, band, bar_buttons, diamond, frame_rect, spaced, spaced_text
+from railroads.ui.ornate import diamond, spaced, spaced_text
 from railroads.ui.spotlight import spot
 from railroads.ui.theme import (
     BRASS,
@@ -44,18 +45,18 @@ PAUSE_RISE = 4.0
 
 
 def draw_top_bar(app: App) -> None:
-    """The bar on a dark band edged in brass, its groups set apart by diamonds."""
+    """The bar on a band of fluted walnut edged in bronze, its groups set apart by diamonds."""
     draw_list = imgui.get_window_draw_list()
     top = imgui.get_cursor_screen_pos().y
     draw_list.channels_split(2)
     draw_list.channels_set_current(1)
-    with bar_buttons():
+    with kit.wood_buttons():
         _draw_top_bar(app)
     draw_list.channels_set_current(0)
     pad = imgui.get_style().window_padding.y
     low = imgui.get_window_pos()
     bottom = top + imgui.get_frame_height() + pad - 2
-    band(draw_list, low, imgui.ImVec2(low.x + imgui.get_window_width(), bottom))
+    kit.wood_rect(draw_list, low, (low.x + imgui.get_window_width(), bottom), 0.0, fill=True)
     draw_list.channels_merge()
     plate_reaches(pause_plate((low.x, bottom), (low.x, bottom))[1][1])
 
@@ -162,10 +163,7 @@ def draw_pause_banner(top_left: tuple[float, float], bottom_right: tuple[float, 
     big windows open (theme.window_top), so it covers none of their titles."""
     draw_list = imgui.get_foreground_draw_list()
     low, high = pause_plate(top_left, bottom_right)
-    draw_list.add_rect_filled(
-        low, high, color_u32(DEEP), 6.0, imgui.ImDrawFlags_.round_bottom.value
-    )
-    frame_rect(draw_list, imgui.ImVec2(*low), imgui.ImVec2(*high), 6.0, bracket=6.0)
+    kit.wood_rect(draw_list, low, high, 6.0, imgui.ImDrawFlags_.round_bottom.value, True)
     draw_list.add_text(
         imgui.get_font(),
         imgui.get_font_size() * PAUSE_SCALE,

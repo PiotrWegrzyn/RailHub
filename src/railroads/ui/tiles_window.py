@@ -34,8 +34,9 @@ from railroads.sim.tiles import (
     supply_step,
     unlocks_of,
 )
+from railroads.ui import kit
 from railroads.ui.ornate import (
-    DEEP,
+    CARD,
     EDGE,
     GLOW,
     bar_buttons,
@@ -44,10 +45,12 @@ from railroads.ui.ornate import (
     spaced,
     spaced_text,
 )
+from railroads.ui.palette import CREAM, OLIVE, WALNUT, from_hex
 from railroads.ui.theme import (
     BRASS,
     DOT,
     GROWN,
+    PAGE_COLOURS,
     TEXT_DIM,
     Rgba,
     color_u32,
@@ -73,6 +76,9 @@ SUPPLY_EDGE: Rgba = (0.86, 0.36, 0.42, 1.0)
 DEMAND_EDGE: Rgba = (0.46, 0.8, 0.42, 1.0)
 SHADE: Rgba = (0.0, 0.0, 0.0, 0.62)
 EDGES = {Board.SUPPLY: SUPPLY_EDGE, Board.DEMAND: DEMAND_EDGE}
+PAGE_COLOURS.update(
+    {SUPPLY_EDGE: from_hex("#B23F4C"), DEMAND_EDGE: OLIVE, SHADE: (*CREAM[:3], 0.72)}
+)
 TITLES = {Board.SUPPLY: "Production", Board.DEMAND: "Consumption"}
 WORDS = {Board.SUPPLY: "supply", Board.DEMAND: "demand"}
 HINTS = {
@@ -446,7 +452,7 @@ class TilesWindow:
         top = window_top()
         imgui.set_next_window_pos((0.0, top))
         imgui.set_next_window_size((io.display_size.x, io.display_size.y - top))
-        imgui.push_style_color(imgui.Col_.window_bg, imgui.ImVec4(*DEEP))
+        imgui.push_style_color(imgui.Col_.window_bg, imgui.ImVec4(*WALNUT))
         imgui.push_style_color(imgui.Col_.border, imgui.ImVec4(0, 0, 0, 0))
         imgui.push_style_var(imgui.StyleVar_.window_padding, imgui.ImVec2(24, 18))
         flags = (
@@ -459,14 +465,8 @@ class TilesWindow:
             | imgui.WindowFlags_.no_scroll_with_mouse.value
         )
         if imgui.begin("##supply_and_demand", None, flags)[0]:
-            low, size = imgui.get_window_pos(), imgui.get_window_size()
-            frame_rect(
-                imgui.get_window_draw_list(),
-                imgui.ImVec2(low.x + 6, low.y + 6),
-                imgui.ImVec2(low.x + size.x - 6, low.y + size.y - 6),
-                4.0,
-            )
-            self._draw_screen(tiles)
+            with kit.page_on_wood(8.0):
+                self._draw_screen(tiles)
         imgui.end()
         imgui.pop_style_var()
         imgui.pop_style_color(2)
@@ -573,7 +573,7 @@ class TilesWindow:
         hovered = imgui.is_item_hovered()
         pickable = picking and (card.can_pick or card.picked)
         draw_list = imgui.get_window_draw_list()
-        draw_list.add_rect_filled(low, high, color_u32(DEEP), 6.0)
+        draw_list.add_rect_filled(low, high, color_u32(CARD), 6.0)
         draw_list.add_rect_filled_multi_color(
             imgui.ImVec2(low.x + 1, low.y + 1),
             imgui.ImVec2(high.x - 1, low.y + 40 * scale),

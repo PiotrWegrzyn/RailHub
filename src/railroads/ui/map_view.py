@@ -29,6 +29,7 @@ from railroads.sim.station_trade import StationPreview
 from railroads.sim.steps import Steps, finish
 from railroads.sim.tilemap import TileMap
 from railroads.sim.year_caches import boards_changed
+from railroads.ui import kit
 from railroads.ui.build_menu import (
     BuildMenu,
     Tool,
@@ -73,7 +74,8 @@ from railroads.ui.map_overlays import (
 )
 from railroads.ui.map_tools import MapTools
 from railroads.ui.minimap import FRAME_PAD, Minimap, MinimapLayout, view_corners
-from railroads.ui.ornate import DEEP, bar_buttons, frame_window, keep_in_front, ornate_window
+from railroads.ui.ornate import keep_in_front, ornate_window
+from railroads.ui.palette import WALNUT
 from railroads.ui.pixel.dots_shader import DotShader, dot_vertices
 from railroads.ui.pixel.layer import PixelLayer
 from railroads.ui.pixel.relief import Elevation
@@ -387,10 +389,10 @@ class MapView:
             imgui.Cond_.always.value,
             (1.0, 1.0),
         )
-        imgui.push_style_color(imgui.Col_.window_bg, imgui.ImVec4(*DEEP))
+        imgui.push_style_color(imgui.Col_.window_bg, imgui.ImVec4(*WALNUT))
         imgui.begin("##lenslegend", flags=OVERLAY_FLAGS | imgui.WindowFlags_.no_move.value)
         imgui.pop_style_color()
-        frame_window()
+        kit.draw_wood()
 
     def _draw_moods_legend(self) -> None:
         """What the satisfaction lens's colours mean, over the map above the lens buttons."""
@@ -904,13 +906,13 @@ class MapView:
             height = imgui.get_frame_height() + 2 * imgui.get_style().window_padding.y
             imgui.set_next_window_size((edge - left + 2 * FRAME_PAD, height))
             flags &= ~imgui.WindowFlags_.always_auto_resize.value
-        imgui.push_style_color(imgui.Col_.window_bg, imgui.ImVec4(*DEEP))
+        imgui.push_style_color(imgui.Col_.window_bg, imgui.ImVec4(*WALNUT))
         imgui.push_style_color(imgui.Col_.border, imgui.ImVec4(0, 0, 0, 0))
         imgui.begin("##lenses", flags=flags)
         imgui.pop_style_color(2)
         self._lenses_top = imgui.get_window_pos().y
-        frame_window()
-        with bar_buttons():
+        kit.draw_wood()
+        with kit.wood_buttons():
             self._draw_lens_buttons(self._minimap_span is not None)
         imgui.end()
 
