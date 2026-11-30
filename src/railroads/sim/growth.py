@@ -163,6 +163,28 @@ def ladder_open(ladder: Ladder, year: int) -> bool:
     return ladder.from_year <= year and era_come(kind_era(kind), year) and kind_opened(kind, year)
 
 
+_PEOPLE_GIVEN: dict[
+    int, tuple[Mapping[BuildingKind, tuple[Points, int]], tuple[tuple[BuildingKind, int], ...]]
+] = {}
+
+
+def _people_given(
+    points: Mapping[BuildingKind, tuple[Points, int]],
+) -> tuple[tuple[BuildingKind, int], ...]:
+    """Every kind giving population points with these points, and how many, worked out once."""
+    kept = _PEOPLE_GIVEN.get(id(points))
+    if kept is not None and kept[0] is points:
+        return kept[1]
+    given = tuple(
+        (kind, value)
+        for kind in points
+        for gives_what, value in gives(kind, points)
+        if gives_what == Points.POPULATION
+    )
+    _PEOPLE_GIVEN[id(points)] = (points, given)
+    return given
+
+
 @year_cached
 def makers_of(good: Good, year: int) -> frozenset[BuildingKind]:
     """Every kind of building that makes a good in a given year."""
@@ -307,6 +329,8 @@ class Growth:
         for built in constructions:
             if isinstance(built, Building) and built.kind in self._counts:
                 self._counts[built.kind][built.cell] += 1
+        # How many buildings of each kind stand on the map.
+        self._built = {kind: int(count.sum()) for kind, count in self._counts.items()}
         # How many buildings of any kind stand in each cell.
         self._occupied = sum(self._counts.values(), start=np.zeros(grid.shape, dtype=np.int64))
         self.towns = Towns(grid, tile_map.terrain == Terrain.RIVER)
@@ -386,6 +410,7 @@ class Growth:
 
     def __setstate__(self, state: dict[str, object]) -> None:
         self.__dict__.update(state)
+        self._built = {kind: int(count.sum()) for kind, count in self._counts.items()}
         self._stack()
         self._reckon_everywhere()
 
@@ -497,7 +522,7 @@ class Growth:
         self.ports.sync()
         yield
         self.last_trade = yield from self.economy.trade_steps(
-            self.counts,
+            {kind: count for kind, count in self._counts.items() if self._built[kind]},
             self.station_trade.orders(),
             np.flatnonzero(self._occupied),
             self.owners.first_for_stations(),
@@ -602,18 +627,27 @@ class Growth:
         served[Points.POPULATION] *= 1.0 + LIVELY_GROWTH * self._near_best(trade, VENUES)
         emptied = np.setdiff1d(self._traded, trade.cells, assume_unique=True)
         self._traded = trade.cells
+        moved_cells: dict[Channel, npt.NDArray[np.intp]] = {}
+        every = np.concatenate([trade.cells, emptied])
+        none_left = np.zeros(emptied.size)
         for points, here in served.items():
             old = self._served[points]
-            now = np.concatenate([here, np.zeros(emptied.size)])
-            every = np.concatenate([trade.cells, emptied])
+            now = np.concatenate([here, none_left])
             moved = now != old[every]
             if not moved.any():
                 continue
             cells = every[moved]
             old[cells] = now[moved]
-            for place in self._places:
-                if points in self._served_by(self._breeding(place)):
-                    self._reckon(place, cells)
+            moved_cells[points] = cells
+        if not moved_cells:
+            return
+        for place in self._places:
+            by = self._served_by(self._breeding(place))
+            parts = [cells for points, cells in moved_cells.items() if points in by]
+            if parts:
+                self._reckon(
+                    place, parts[0] if len(parts) == 1 else np.unique(np.concatenate(parts))
+                )
 
     def _near_best(self, trade: Trade, kinds: tuple[BuildingKind, ...]) -> FloatArray:
         """For each traded cell, the best share of what they need that the buildings of these
@@ -659,7 +693,7 @@ class Growth:
         for ladder in self.rule.ladders:
             for small, big in reversed(list(pairwise(ladder.kinds))):
                 rise = ladder.rises.get(small)
-                if rise is None or (rise.only_one and self._counts[big].any()):
+                if rise is None or not self._built[small] or (rise.only_one and self._built[big]):
                     continue
                 people = self._nearby[Points.POPULATION]
                 ready = np.argwhere((self._counts[small] > 0) & (people >= rise.people)).tolist()
@@ -698,11 +732,13 @@ class Growth:
             for ladder in (*LADDERS, *self.rule.ladders)
             if ladder.crowded_at is not None
         }
+        rows, cols = np.divmod(np.flatnonzero(self._occupied), self._grid.cols)
         for kind, most in crowded_at.items():
             fields = self._counts.get(kind)
-            if fields is None:
+            if fields is None or not self._built[kind]:
                 continue
-            for row, col in np.argwhere((fields > 0) & (people >= most)).tolist():
+            crowded = (fields[rows, cols] > 0) & (people[rows, cols] >= most)
+            for row, col in zip(rows[crowded].tolist(), cols[crowded].tolist(), strict=True):
                 self._pull_down((row, col), kind, int(fields[row, col]))
                 changed.add((row, col))
         return changed
@@ -828,12 +864,7 @@ class Growth:
 
     def population(self) -> int:
         """The population points of the whole map."""
-        return sum(
-            value * int(self._counts[kind].sum())
-            for kind in self.rule.points
-            for given, value in gives(kind, self.rule.points)
-            if given == Points.POPULATION
-        )
+        return sum(value * self._built[kind] for kind, value in _people_given(self.rule.points))
 
     def nearby(self, points: Channel = Points.POPULATION) -> IntArray:
         """The points of one kind, or of one ladder, in each cell's neighbourhood."""
@@ -1241,7 +1272,7 @@ class Growth:
         stands_for = 1
         total = 0
         for kind in ladder.kinds:
-            total += stands_for * int(self._counts[kind].sum())
+            total += stands_for * self._built[kind]
             merge = ladder.merges.get(kind)
             stands_for *= merge.pulled_down if merge is not None else 1
         return total
@@ -1259,8 +1290,7 @@ class Growth:
             self._stood, self._stood_month = {}, self._months
         stood = self._stood.get(kind)
         if stood is None:
-            counts = self._counts.get(kind)
-            stood = self._stood[kind] = counts is not None and bool(counts.any())
+            stood = self._stood[kind] = self._built.get(kind, 0) > 0
         return stood
 
     def _not_open(self, ladder: Ladder, cell: Cell, rng: np.random.Generator) -> bool:
@@ -1443,6 +1473,7 @@ class Growth:
         if self._log is not None:
             self._log[(cell, kind)] = self._log.get((cell, kind), 0) + how_many
         self._counts[kind][cell] += how_many
+        self._built[kind] += how_many
         self._occupied[cell] += how_many
         starving = self._starving
         if starving is not None and kind in starving and not self._counts[kind][cell]:
