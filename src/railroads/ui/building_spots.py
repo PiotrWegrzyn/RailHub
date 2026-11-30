@@ -31,10 +31,15 @@ SLOT_RADIUS = 0.3
 # in cells, and how far either side of straight back it may stand, in radians.
 FARMSTEAD_OUT = 0.42
 FARMSTEAD_SWING = 0.7
-# How far round its farmstead a grove filling its cell keeps clear of trees, in cells: either
-# side of it, behind it and in front of it, so the farmstead stands in its own clearing at the
-# back of its trees rather than on them.
-FARMSTEAD_CLEARING = (0.32, 0.2, 0.2)
+# How far round its farmstead a field filling its cell keeps clear, in cells: either side of it,
+# behind it and in front of it, the yard the farmstead's buildings stand round, so they stand on
+# their own ground rather than on the crop. Its rounded corners reach out to the ends of the
+# wings; a grove keeps the crowns of its trees out of it too.
+FARMSTEAD_CLEARING = (0.22, 0.14, 0.11)
+# How far in front of its farmstead a field of crops in rows begins, in cells: at a straight
+# headland square to the way the farmstead stands from the cell's middle, all behind it left to
+# the farmyard.
+FARMSTEAD_HEADLAND = 0.1
 # How far from its cell's middle the open middle of a field filling its cell lies, in cells,
 # straight across the cell from its farmstead.
 FIELD_MIDDLE_OUT = 0.14
@@ -236,12 +241,22 @@ def farmstead_offset(edge: int) -> tuple[float, float]:
     return FARMSTEAD_OUT * math.cos(turn), FARMSTEAD_OUT * math.sin(turn)
 
 
-def in_clearing(dx: FloatArray, dy: FloatArray) -> npt.NDArray[np.bool_]:
-    """Which trees, standing (`dx`, `dy`) cells from their farmstead, fall in the clearing a
-    grove leaves round it (FARMSTEAD_CLEARING)."""
+def in_clearing(dx: FloatArray, dy: FloatArray, grow: float = 0.0) -> npt.NDArray[np.bool_]:
+    """Which points (`dx`, `dy`) cells from their farmstead lie in the yard its field keeps clear
+    round it (FARMSTEAD_CLEARING), grown by `grow` cells: a rounded oblong, wider than deep."""
     across, behind, ahead = FARMSTEAD_CLEARING
-    deep = np.where(dy < 0, behind, ahead)
-    return (dx / across) ** 2 + (dy / deep) ** 2 < 1
+    deep = np.where(dy < 0, behind, ahead) + np.float32(grow)
+    rx, ry = dx / np.float32(across + grow), dy / deep
+    return rx**4 + ry**4 < 1
+
+
+def behind_headland(dx: FloatArray, dy: FloatArray, edge: int) -> npt.NDArray[np.bool_]:
+    """Which points (`dx`, `dy`) cells from the middle of a cell whose first slot faces `edge`
+    (first_edge) lie behind the headland of its field of crops, on the farmstead's side
+    (FARMSTEAD_HEADLAND)."""
+    turn = farmstead_turn(edge)
+    toward = dx * np.float32(math.cos(turn)) + dy * np.float32(math.sin(turn))
+    return toward > np.float32(FARMSTEAD_OUT - FARMSTEAD_HEADLAND)
 
 
 def field_middle(edge: int) -> tuple[float, float]:
