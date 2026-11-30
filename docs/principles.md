@@ -180,7 +180,8 @@ The ideas every change to the game should follow.
 - Wheat and rice are what towns grow on: the most food for the least money, best baked into bread
   or fed to animals. Potatoes, fruit and grapes earn more a month and feed less.
 - Works grow by merging: three food makers of a kind become a big one and three big ones a mega
-  one; the harder processors merge two at a time.
+  one; the harder processors merge two at a time. A big works takes at least half its hex and a
+  mega one the whole hex.
 - Towns start from simple local food makers, such as bakeries, not from farms.
 - Venues, such as taverns and clubs, make the homes around them grow faster.
 - Builder's yards, fed with bricks, cement and glass, make the homes and works around them come up
