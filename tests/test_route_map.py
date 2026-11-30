@@ -8,7 +8,6 @@ from screens import FakeTexture, gui_context
 from builders import joined_stations
 from railroads.sim.clock import QUARTER
 from railroads.sim.constructions import Building, BuildingKind
-from railroads.sim.demand import DEMAND_PER_NEED
 from railroads.sim.goods import Good, Need
 from railroads.sim.steps import finish
 from railroads.sim.trains import Stop
@@ -88,8 +87,8 @@ def test_grain_wanted_by_homes_and_a_bakery_is_both_a_general_and_a_special_need
 
     general, special = needed(demand, Good.WHEAT)
 
-    assert general == pytest.approx(100.0 / DEMAND_PER_NEED)
-    assert special == pytest.approx(300.0 / DEMAND_PER_NEED)
+    assert general == pytest.approx(100.0)
+    assert special == pytest.approx(300.0)
 
 
 def test_mail_wanted_and_sent_at_a_station_is_a_general_need_and_made_there() -> None:
@@ -99,7 +98,7 @@ def test_mail_wanted_and_sent_at_a_station_is_a_general_need_and_made_there() ->
 
     marks = marks_at(railway, Good.MAIL, made)
 
-    assert marks == {(6, 3): Marks(general=30.0 / DEMAND_PER_NEED, made=LEAST_MADE + 5)}
+    assert marks == {(6, 3): Marks(general=30.0, made=LEAST_MADE + 5)}
 
 
 def test_a_supplier_wanting_a_little_of_its_good_takes_the_lightest_shade_of_both() -> None:

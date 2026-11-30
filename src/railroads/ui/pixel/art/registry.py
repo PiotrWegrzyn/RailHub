@@ -56,6 +56,7 @@ from railroads.ui.pixel.art.aircraft import plane_factory
 from railroads.ui.pixel.art.airfield import airport
 from railroads.ui.pixel.art.appliances import appliance_factory
 from railroads.ui.pixel.art.arms_and_rails import gun_factory, railway_works
+from railroads.ui.pixel.art.asian_farms import rice_farm, soy_farm, tea_estate
 from railroads.ui.pixel.art.bakeries import bakery, big_bakery, mega_bakery
 from railroads.ui.pixel.art.cars import car_factory
 from railroads.ui.pixel.art.cement import cement_works
@@ -90,12 +91,7 @@ from railroads.ui.pixel.art.electronics import electronics_plant
 from railroads.ui.pixel.art.estates import coffee_plantation, orchard, rubber_plantation
 from railroads.ui.pixel.art.facilities import FACILITIES
 from railroads.ui.pixel.art.farms import (
-    beekeeper,
     fishery,
-    incense_grove,
-    rice_paddy,
-    soy_field,
-    tea_plantation,
 )
 from railroads.ui.pixel.art.fences import FENCES
 from railroads.ui.pixel.art.fillers import FILLERS
@@ -187,6 +183,7 @@ from railroads.ui.pixel.art.showpieces import (
     mega_mirror_maker,
 )
 from railroads.ui.pixel.art.silver_and_mint import mint, silver_mine
+from railroads.ui.pixel.art.small_holdings import beekeeper, incense_grove
 from railroads.ui.pixel.art.soy_and_miso import miso_maker, soy_sauce_brewery
 from railroads.ui.pixel.art.space_and_pear import pear_hq, space_center
 from railroads.ui.pixel.art.stations import SQUARE_STATIONS, TURNED_STATIONS
@@ -335,11 +332,11 @@ SPRITES: dict[str, Callable[[], Sprite]] = {
     "limestone_quarry": limestone_quarry,
     "sand_pit": sand_pit,
     "potato_farm": potato_farm,
-    "rice_paddy": rice_paddy,
-    "soy_field": soy_field,
+    "rice_paddy": rice_farm,
+    "soy_field": soy_farm,
     "maize_field": maize_field,
     "flying_saucer": flying_saucer,
-    "tea_plantation": tea_plantation,
+    "tea_plantation": tea_estate,
     "soy_sauce_brewery": soy_sauce_brewery,
     "tofu_maker": tofu_maker,
     "miso_maker": miso_maker,

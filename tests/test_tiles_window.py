@@ -78,7 +78,7 @@ def test_the_screen_says_what_the_next_era_waits_for() -> None:
 
     line = era_line(tiles)
 
-    assert line.startswith("Era 2: wagons of generation 2.")
+    assert line.startswith("Era 2  ·  wagons of generation 2  ·  next era")
     assert "level 14" in line
 
 

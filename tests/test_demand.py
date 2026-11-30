@@ -1,51 +1,49 @@
 import pytest
 
-from railroads.sim.demand import (
-    DEMAND_PER_NEED,
-    StationDemand,
-    capacity_of,
-)
+from railroads.sim.demand import StationDemand, capacity_of
 from railroads.sim.goods import FITS, Good, Need, freight_of
 
 
-def test_demand_capacity_is_twice_what_the_buildings_need() -> None:
+def test_demand_is_what_the_buildings_need_a_month() -> None:
     capacity = capacity_of({Need.FOOD: 10.0, Need.GOODS: 0.0})
 
-    assert capacity == {Need.FOOD: 20.0}
+    assert capacity == {Need.FOOD: 10.0}
 
 
-def test_the_first_unit_to_a_town_nobody_feeds_earns_the_full_price() -> None:
-    demand = StationDemand(capacity={Need.FOOD: 20.0})
+def test_each_one_getting_off_earns_the_full_freight_while_demand_lasts() -> None:
+    demand = StationDemand(capacity={Need.PASSENGERS: 20.0})
 
-    earned = demand.deliver(Good.WHEAT, 1.0)
+    earned = demand.deliver(Good.PASSENGERS, 5.0)
 
-    assert earned == pytest.approx(freight_of(Good.WHEAT))
-
-
-def test_each_unit_earns_at_the_share_of_demand_left_as_it_is_taken() -> None:
-    demand = StationDemand(capacity={Need.FOOD: 4.0})
-
-    earned = demand.pay(Need.FOOD, Good.WHEAT, 2.5)
-
-    shares = [1.0, (4.0 - 1 / 3) / 4.0, (4.0 - 2 / 3) / 4.0]
-    assert earned == pytest.approx(freight_of(Good.WHEAT) * (shares[0] + shares[1] + shares[2] / 2))
-    assert demand.used[Need.FOOD] == [2.5]
+    assert earned == pytest.approx(5.0 * freight_of(Good.PASSENGERS))
 
 
-def test_a_flooded_station_recovers_its_demand_over_three_months() -> None:
-    demand = StationDemand(capacity={Need.FOOD: 20.0})
-    demand.deliver(Good.WHEAT, 60.0)
-    shares = [demand.record(Need.FOOD).share]
+def test_those_past_the_months_demand_earn_nothing() -> None:
+    demand = StationDemand(capacity={Need.PASSENGERS: 20.0})
 
-    for _ in range(3):
-        demand.turn_month({Need.FOOD: 20.0})
-        shares.append(demand.record(Need.FOOD).share)
+    earned = demand.deliver(Good.PASSENGERS, 30.0)
 
-    assert shares[0] == 0.0
-    assert shares[1] == pytest.approx(0.0)
-    assert shares[2] == pytest.approx(0.0)
-    assert shares[3] == pytest.approx(1.0)
-    assert demand.last_month[Need.FOOD].left == pytest.approx(0.0)
+    assert earned == pytest.approx(20.0 * freight_of(Good.PASSENGERS))
+    assert demand.record(Need.PASSENGERS).left == 0.0
+
+
+def test_a_new_month_brings_the_demand_back() -> None:
+    demand = StationDemand(capacity={Need.PASSENGERS: 20.0})
+    demand.deliver(Good.PASSENGERS, 30.0)
+
+    demand.turn_month({Need.PASSENGERS: 20.0})
+
+    assert demand.record(Need.PASSENGERS).left == 20.0
+    assert demand.last_month[Need.PASSENGERS].left == 0.0
+
+
+def test_what_was_used_up_this_month_counts_as_met() -> None:
+    demand = StationDemand(capacity={Need.FOOD: 10.0})
+
+    demand.use(Need.FOOD, 4.0)
+
+    assert demand.record(Need.FOOD).met == 4.0
+    assert demand.record(Need.FOOD).left == 6.0
 
 
 def test_goods_nobody_around_wants_earn_nothing() -> None:
@@ -56,13 +54,12 @@ def test_goods_nobody_around_wants_earn_nothing() -> None:
     assert earned == 0.0
 
 
-def test_apples_sell_as_food_or_fruit_whichever_is_wanted_more() -> None:
+def test_a_load_meeting_two_needs_fills_the_one_with_more_left_first() -> None:
     demand = StationDemand(capacity={Need.FOOD: 20.0, Need.FRUIT: 4.0})
 
-    demand.deliver(Good.APPLES, 2.0)
+    demand.deliver(Good.APPLES, 22.0)
 
-    assert demand.used[Need.FOOD] == [1.0]
-    assert demand.used[Need.FRUIT] == [1.0]
+    assert demand.used == {Need.FOOD: 20.0, Need.FRUIT: 2.0}
 
 
 def test_wheat_never_counts_as_fruit() -> None:
@@ -75,7 +72,7 @@ def test_wheat_never_counts_as_fruit() -> None:
 
 def test_cargo_is_worth_what_delivering_it_would_earn_without_using_the_demand_up() -> None:
     demand = StationDemand(capacity_of({Need.PASSENGERS: 30.0}))
-    used = {need: list(months) for need, months in demand.used.items()}
+    used = dict(demand.used)
 
     worth = demand.worth([(Good.PASSENGERS, 20.0)])
 
@@ -83,12 +80,13 @@ def test_cargo_is_worth_what_delivering_it_would_earn_without_using_the_demand_u
     assert worth == [pytest.approx(demand.deliver(Good.PASSENGERS, 20.0))]
 
 
-def test_loads_of_one_good_share_the_demand_left_for_it() -> None:
-    demand = StationDemand(capacity_of({Need.COAL: 30.0}))
+def test_a_second_load_earns_only_what_the_first_left_of_the_demand() -> None:
+    demand = StationDemand(capacity_of({Need.MAIL: 30.0}))
 
-    first, second = demand.worth([(Good.COAL, 30.0), (Good.COAL, 30.0)])
+    first, second = demand.worth([(Good.MAIL, 20.0), (Good.MAIL, 20.0)])
 
-    assert 0 < second < first
+    assert first == pytest.approx(20.0 * freight_of(Good.MAIL))
+    assert second == pytest.approx(10.0 * freight_of(Good.MAIL))
 
 
 def test_a_good_is_wanted_as_much_as_all_the_needs_it_meets_together() -> None:
@@ -98,6 +96,5 @@ def test_a_good_is_wanted_as_much_as_all_the_needs_it_meets_together() -> None:
     wanted = {good: demand.monthly_want(good) for good in Good}
 
     assert wanted == {
-        good: sum(c for need, c in demand.capacity.items() if good in FITS[need]) / DEMAND_PER_NEED
-        for good in Good
+        good: sum(c for need, c in demand.capacity.items() if good in FITS[need]) for good in Good
     }

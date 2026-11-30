@@ -20,7 +20,8 @@ from railroads.ui.theme import (
     draw_good_icon,
 )
 
-DEEP = (0.065, 0.05, 0.04, 0.97)
+# The windows' ground: solid, so no name on the map below shows through.
+DEEP = (0.065, 0.05, 0.04, 1.0)
 CARD = (0.12, 0.093, 0.07, 1.0)
 CARD_HEAD = (0.17, 0.125, 0.085, 1.0)
 EDGE = (0.5, 0.36, 0.19, 0.85)

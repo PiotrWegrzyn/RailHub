@@ -26,7 +26,6 @@ from railroads.sim.ownership import (
 )
 from railroads.sim.reach import LOCAL_REACH
 from railroads.sim.tiles import DEMAND_PICKS, SUPPLY_PICKS
-from railroads.sim.trade import SCARCE_WORTH
 
 RANDOM_JOKES = ("Random bullshit coming!",)
 JOKE_SECONDS = 5.0
@@ -53,8 +52,8 @@ TIPS = (
     "Hexagons are bestagons!",
     "Goods earn only when buildings take them out of your stations.",
     (
-        f"Freight earns {FREIGHT_SHARE:.0%} of a good's market price,"
-        f" up to {SCARCE_WORTH:g} times that where buildings go short."
+        f"Freight earns {FREIGHT_SHARE:.0%} of a good's market price"
+        " for every unit buildings take out of your stations."
     ),
     "Stations hand out to your own buildings first.",
     (

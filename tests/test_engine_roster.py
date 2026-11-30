@@ -605,7 +605,7 @@ def test_an_express_tells_it_takes_only_passengers_and_has_a_dining_car() -> Non
     assert "Burns 1.1 electricity a cell" in summary
     assert "As far as the wires go" in summary
     assert "6 coaches and a dining car" in summary
-    assert "Passengers and mail only, passengers paying 2 times the fare" in summary
+    assert "Passengers and mail only, 2 times the fare" in summary
     assert "electrified track only" in summary
 
 

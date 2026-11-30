@@ -23,7 +23,7 @@ from railroads.sim.schedules import Schedule
 from railroads.sim.steps import finish
 from railroads.sim.tilemap import LAYERS
 from railroads.sim.tiles import activate
-from railroads.sim.trade import BONUS_PER_GOOD, SCARCE_WORTH
+from railroads.sim.trade import BONUS_PER_GOOD
 from railroads.sim.trains import Stop, Train
 from railroads.tutorial.game import make_tutorial
 from railroads.tutorial.place import (
@@ -454,7 +454,7 @@ def test_the_tutorial_window_comes_back_onto_a_screen_that_shrank(context: None)
 
 def test_the_tutorial_gives_the_numbers_the_game_has() -> None:
     numbers = [
-        f"{FREIGHT_SHARE:.0%} of a good's market price, up to {SCARCE_WORTH:g} times",
+        f"{FREIGHT_SHARE:.0%} of a good's market price for every unit a building takes",
         f"add {BONUS_PER_GOOD:.0%} each",
         f"{SHARES:,} shares, bought {SHARE_LOTS} at a time",
         f"sold {HOLD_MONTHS // 12} years after",
