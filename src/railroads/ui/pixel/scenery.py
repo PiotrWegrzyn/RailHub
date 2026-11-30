@@ -78,7 +78,7 @@ from railroads.ui.pixel.road_surfaces import ASPHALT as PAVED
 from railroads.ui.pixel.road_surfaces import STREET
 from railroads.ui.pixel.sheet import SpriteSheet
 from railroads.ui.pixel.town_fillers import cell_sixths
-from railroads.ui.pixel.town_roads import corner_key
+from railroads.ui.pixel.town_roads import cell_at_point, corner_key
 from railroads.ui.pixel.track_art import (
     BANK,
     BANK_SLOPE,
@@ -586,11 +586,10 @@ def _fences(
     names: list[str] = []
     middles: list[tuple[float, float]] = []
     if isinstance(grid, HexGrid):
-        terrain = constructions.tile_map.terrain
+        land = (constructions.tile_map.terrain == Terrain.LAND).tolist()
 
         def land_at(row: int, col: int) -> bool:
-            inside = 0 <= row < grid.rows and 0 <= col < grid.cols
-            return inside and terrain[row, col] == Terrain.LAND
+            return 0 <= row < grid.rows and 0 <= col < grid.cols and land[row][col]
 
         stations = set(constructions.every_station_cell())
         steps = grid.track_steps() / 2
@@ -625,10 +624,10 @@ def _fences(
                     if any(math.dist(q, e) < 0.05 for q in passes for e in ends):
                         continue
                     turn = math.radians(60 * side)
-                    beyond = grid.cell_at(
+                    beyond = cell_at_point(
                         cx + BEYOND * math.cos(turn), cy + BEYOND * math.sin(turn)
                     )
-                    if land_at(int(beyond[0]), int(beyond[1])):
+                    if land_at(*beyond):
                         sides.append(side)
                 if not sides:
                     continue
