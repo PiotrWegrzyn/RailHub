@@ -5,8 +5,9 @@ buildings stand on, the same as the fillers round them: a mown lawn, or setts wh
 are squares or the market.
 
 A town is a group of neighbouring cells with homes. A cell of it gets fillers in its empty
-sixths when at least DENSE_NEIGHBOURHOOD of the seven cells round it, itself among them, have
-buildings, and no track or station runs through it. What it gets follows the people living round
+sixths when at least DENSE_NEIGHBOURHOOD of the seven cells round it, itself among them, hold a
+building of the town, anything but what grows from the land, so fields and farms round a lone
+house make no town of it; and when no track or station runs through it. What it gets follows the people living round
 it, in itself and its six neighbours, by the population the game counts for each home
 (railroads.sim.ladders.POINTS): gardens or vegetable plots (VEGETABLE_SHARE) below PARK_FROM,
 parks from it, squares from SQUARE_FROM, and each town's market in its busiest cell with room
@@ -101,6 +102,11 @@ def town_levels(constructions: Constructions) -> dict[Cell, str]:
     for cell, standing in constructions.cells():
         used[cell] = sum(one.space for one in standing)
         built[cell] = [one for one in standing if isinstance(one, Building)]
+    townish = {
+        cell
+        for cell, buildings in built.items()
+        if any(one.kind not in GROWN_FROM_LAND for one in buildings)
+    }
     people = {
         cell: sum(
             count
@@ -117,7 +123,7 @@ def town_levels(constructions: Constructions) -> dict[Cell, str]:
         ranked = []
         for cell in town:
             near = [cell, *grid.neighbours(*cell)]
-            if sum(bool(built.get(other)) for other in near) < DENSE_NEIGHBOURHOOD:
+            if sum(other in townish for other in near) < DENSE_NEIGHBOURHOOD:
                 continue
             if cell in stations or constructions.track_at(cell):
                 continue
