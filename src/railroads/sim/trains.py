@@ -743,6 +743,9 @@ ENGINES: dict[str, Engine] = {
         railcar=True,
         pull=365.0,
     ),
+    "sm42": Engine(
+        "SM42 shunter", 1963, 1.5, 3, 52_000.0, L, DIESEL, pickup=2.0, tank=90.0, pull=130.0
+    ),
     "bullet": Engine(
         "Bullet train", 1964, 3.5, 6, 2_750_000.0, X, ELECTRIC, pickup=7.0, pull=640.0, fare=2.0
     ),
@@ -896,6 +899,7 @@ ENGINE_LENGTHS: dict[str, float] = {
     "big_boy": 0.529,
     "mikado": 0.454,
     "diesel_railcar": 0.216,
+    "sm42": 0.227,
     "mixed_diesel": 0.227,
     "express": 0.227,
     "heavy_diesel": 0.259,
@@ -952,6 +956,7 @@ OPENED_BY: Mapping[str, tuple[Tile, int]] = MappingProxyType(
         "big_boy": (Tile.COAL, 13),
         "mikado": (Tile.COAL, 13),
         "diesel_railcar": (Tile.FARMING, 13),
+        "sm42": (Tile.FARMING, 14),
         "mixed_diesel": (Tile.OIL, 13),
         "express": (Tile.COPPER, 13),
         "heavy_diesel": (Tile.OIL, 14),

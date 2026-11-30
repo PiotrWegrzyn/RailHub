@@ -30,7 +30,7 @@ from railroads.sim.rarity import RARITY
 from railroads.sim.sheds import lead_end
 from railroads.sim.steps import Steps, finish
 from railroads.sim.tilemap import Relief, Terrain, TileMap
-from railroads.sim.track_rules import TrackBed
+from railroads.sim.track_rules import Bridge, TrackBed
 from railroads.ui.biomes import Biome, biome_grid
 from railroads.ui.building_spots import (
     BuildingSpots,
@@ -81,8 +81,12 @@ from railroads.ui.pixel.town_fillers import cell_sixths
 from railroads.ui.pixel.town_roads import corner_key
 from railroads.ui.pixel.track_art import (
     BANK,
+    BANK_SLOPE,
     BRIDGE_WIDTH,
     PLATFORM_WIDTH,
+    TRUSS_MIDDLE,
+    Rise,
+    TrackArt,
     centre_line,
     station_house,
     station_line,
@@ -536,6 +540,7 @@ class Scenery:
             under = np.concatenate([under, np.zeros(len(extra), dtype=bool)])
             depth = np.concatenate([depth, extra_depth])
         yield
+        under |= _under_raised(constructions, projection, sheet, (px, py), sprite)
         lift = np.zeros(px.shape, dtype=np.int64)
         if elevation is not None and px.size:
             x, y = projection.to_plane(px, py)
@@ -918,7 +923,7 @@ def _off_track(
     ends after each PLACED_STEP cells whose buildings were placed again."""
     px, py = at
     under = np.zeros(len(px), dtype=bool)
-    near = _track_near(constructions)
+    near = _track_near(constructions, projection)
     if not near:
         return under
     grid = constructions.tile_map.grid
@@ -966,31 +971,86 @@ _KNOWN: weakref.WeakKeyDictionary[Constructions, dict[Cell, tuple]] = weakref.We
 
 # The track near each cell (_track_near) for each Constructions, with the railway version it was
 # found for.
-_NEAR: KeptFor[Constructions, dict[Cell, tuple[tuple[Track, bool], ...]]] = KeptFor(weak=True)
+_NEAR: KeptFor[Constructions, dict[Cell, tuple[Near, ...]]] = KeptFor(weak=True)
 
 
-def _track_near(constructions: Constructions) -> dict[Cell, tuple[tuple[Track, bool], ...]]:
-    """The track drawn in or next to each cell, each piece with whether it runs through a
-    station, with its platform beside it. Track in tunnels is out of sight and left out. Found
-    again only once track or stations changed."""
+# A piece of track near a cell: whether it runs through a station, with its platform beside it,
+# and how high over the ground it runs (TrackArt.rise_ends).
+type Near = tuple[Track, bool, Rise]
 
-    def near() -> dict[Cell, tuple[tuple[Track, bool], ...]]:
+
+def _track_near(
+    constructions: Constructions, projection: PixelProjection
+) -> dict[Cell, tuple[Near, ...]]:
+    """The track drawn in or next to each cell (Near). Track in tunnels is out of sight and left
+    out. Found again only once track or stations changed."""
+
+    def near() -> dict[Cell, tuple[Near, ...]]:
         grid = constructions.tile_map.grid
-        pieces = [(piece, False) for piece in constructions.track() if piece.bed != TrackBed.TUNNEL]
+        art = TrackArt(constructions.tile_map, constructions, projection)
+        pieces = [
+            (piece, False, art.rise_ends(piece))
+            for piece in constructions.track()
+            if piece.bed != TrackBed.TUNNEL
+        ]
         pieces += [
             (
                 Track(cell, constructions.station_ends(cell), station_width(constructions, cell)),
                 True,
+                Rise(0.0, 0.0),
             )
             for cell in constructions.every_station_cell()
         ]
-        found: dict[Cell, list[tuple[Track, bool]]] = {}
-        for piece, station in pieces:
-            for cell in (piece.cell, *grid.neighbours(*piece.cell)):
-                found.setdefault(cell, []).append((piece, station))
+        found: dict[Cell, list[Near]] = {}
+        for each in pieces:
+            for cell in (each[0].cell, *grid.neighbours(*each[0].cell)):
+                found.setdefault(cell, []).append(each)
         return {cell: tuple(each) for cell, each in found.items()}
 
     return _NEAR.get(constructions, constructions.railway_version, near)
+
+
+def _under_raised(
+    constructions: Constructions,
+    projection: PixelProjection,
+    sheet: SpriteSheet,
+    at: tuple[IntArray, IntArray],
+    sprite: IntArray,
+) -> BoolGrid:
+    """Which of the things standing where `at` holds are drawn under track raised over the
+    ground round them, on a bridge or the embankment up to it: what hides any of that track, and
+    what stands behind it and reaches up into the embankment or bridge carrying it, which hides
+    its foot rather than it stand on them (_track_masks)."""
+    px, py = at
+    under = np.zeros(len(px), dtype=bool)
+    raised = {
+        cell: kept
+        for cell, near in _track_near(constructions, projection).items()
+        if (kept := tuple(each for each in near if each[2].first or each[2].second))
+    }
+    if not raised or not len(px):
+        return under
+    grid = constructions.tile_map.grid
+    rows, cols = grid.cell_at(*projection.to_plane(px, py))
+    rows, cols = np.asarray(rows), np.asarray(cols)
+    corners = np.array([projection.to_pixels(*c) for c in grid.corners(0, 0)])
+    half = int(np.ceil(np.ptp(corners, axis=0).max())) + int(sheet.sizes.max()) + 1
+    for cell, pieces in raised.items():
+        found = np.flatnonzero((rows == cell[0]) & (cols == cell[1]))
+        if not found.size:
+            continue
+        rails, body, behind = _track_masks(grid, projection, cell, pieces, half, 0.0)
+        cx, cy = (int(np.rint(v)) for v in projection.to_pixels(*grid.center(*cell)))
+        for i in found.tolist():
+            index = int(sprite[i])
+            mask = (sheet.pixels[index][..., 3] > 0).astype(np.float32)
+            anchor = sheet.anchors[index]
+            dx, dy = int(px[i]) - cx, int(py[i]) - cy
+            hidden = behind[half + dy, half + dx] > 0
+            under[i] = _covered(rails, mask, anchor, half, dx, dy) > 0 or (
+                hidden and _covered(body, mask, anchor, half, dx, dy) > 0
+            )
+    return under
 
 
 def _placed_off_track(
@@ -998,7 +1058,7 @@ def _placed_off_track(
     projection: PixelProjection,
     sheet: SpriteSheet,
     cell: Cell,
-    pieces: tuple[tuple[Track, bool], ...],
+    pieces: tuple[Near, ...],
     wanted: tuple[Standing, ...],
 ) -> list[tuple[int, int, bool]]:
     """Where each building wanted where it is in a cell near track stands, in pixels from the
@@ -1014,7 +1074,7 @@ def _placed_off_track(
     sx, sy = np.ceil(np.ptp(corners, axis=0) / 2).astype(int).tolist()
     half = 2 * max(sx, sy) + int(sheet.sizes.max()) + 1
     track = _track_mask(grid, projection, cell, pieces, half, TRACK_MARGIN)
-    bare = _track_mask(grid, projection, cell, pieces, half, 0.0)
+    bare = _track_masks(grid, projection, cell, pieces, half, 0.0)[0]
     crowded = np.zeros_like(track)
     masks = {
         index: (sheet.pixels[index][..., 3] > HIDING_ALPHA).astype(np.float32)
@@ -1068,29 +1128,63 @@ def _track_mask(
     grid: Grid,
     projection: PixelProjection,
     cell: Cell,
-    pieces: tuple[tuple[Track, bool], ...],
+    pieces: tuple[Near, ...],
     half: int,
     margin: float,
 ) -> FloatArray:
-    """Where the track lies round a cell in the picture, as 1 where it does and 0 elsewhere,
-    over 2 * `half` pixels each way with the pixel nearest the cell's middle at (`half`,
-    `half`): as wide as its bank, both tracks of double track, a bridge's deck or a station's
-    platform reach, and `margin` pixels more either side."""
+    """Where the track and what carries it lie round a cell in the picture (_track_masks), as 1
+    where they do and 0 elsewhere."""
+    rails, body, _ = _track_masks(grid, projection, cell, pieces, half, margin)
+    return np.maximum(rails, body)
+
+
+def _track_masks(
+    grid: Grid,
+    projection: PixelProjection,
+    cell: Cell,
+    pieces: tuple[Near, ...],
+    half: int,
+    margin: float,
+) -> tuple[FloatArray, FloatArray, FloatArray]:
+    """Where the track lies round a cell in the picture, over 2 * `half` pixels each way with the
+    pixel nearest the cell's middle at (`half`, `half`), each as 1 where it does and 0
+    elsewhere: the track itself, as wide as its bank, both tracks of double track, a bridge's
+    deck or a station's platform reach, and `margin` pixels more either side, at the height it
+    runs at; where it runs raised, on a bridge or an embankment, what carries it, from the ground
+    up to its deck and a steel bridge's truss over it; and the ground under that and behind it,
+    which it hides."""
     cx, cy = projection.to_pixels(*grid.center(*cell))
     left, top = np.rint(cx) - half + 0.5, np.rint(cy) - half + 0.5
     steps = grid.track_steps()
-    image = Image.new("L", (2 * half, 2 * half))
-    paint = ImageDraw.Draw(image)
-    for piece, station in pieces:
-        side = (BRIDGE_WIDTH if piece.bed == TrackBed.BRIDGE else BANK) / 2
+    images = [Image.new("L", (2 * half, 2 * half)) for _ in range(3)]
+    rails, body, behind = (ImageDraw.Draw(image) for image in images)
+    for piece, station, rise in pieces:
+        bridge = piece.bed == TrackBed.BRIDGE
+        side = (BRIDGE_WIDTH if bridge else BANK) / 2
         side += track_spread(piece, station)
         side += PLATFORM_WIDTH if station else 0.0
         line = centre_line(grid, steps, projection.matrix, piece, side * PIXEL_CELL_WIDTH)
         x, y = projection.to_pixels(*np.array(line).T)
-        width = round(2 * (side * PIXEL_CELL_WIDTH + margin))
-        points = list(zip((x - left).tolist(), (y - top).tolist(), strict=True))
-        paint.line(points, fill=255, width=width, joint="curve")
-    return (np.asarray(image) > 0).astype(np.float32)
+        x, y = x - left, y - top
+        width = 2 * (side * PIXEL_CELL_WIDTH + margin)
+        ground = list(zip(x.tolist(), y.tolist(), strict=True))
+        if not rise.first and not rise.second:
+            rails.line(ground, fill=255, width=round(width), joint="curve")
+            continue
+        along = np.concatenate([[0.0], np.cumsum(np.hypot(*np.diff(np.array(line).T)))])
+        up = np.array([rise.at(share) for share in along / (along[-1] or 1.0)])
+        deck = list(zip(x.tolist(), (y - up).tolist(), strict=True))
+        rails.line(deck, fill=255, width=round(width), joint="curve")
+        up += TRUSS_MIDDLE if bridge and piece.bridge == Bridge.STEEL else 0.0
+        over = list(zip(x.tolist(), (y - up).tolist(), strict=True))
+        foot = width + 2 * BANK_SLOPE * float(up.max())
+        body.polygon(ground + over[::-1], fill=255)
+        body.line(over, fill=255, width=round(width), joint="curve")
+        body.line(ground, fill=255, width=round(foot), joint="curve")
+        near_foot = [(a, b + foot / 2) for a, b in ground]
+        behind.polygon(near_foot + [(a, b - 2 * half) for a, b in ground[::-1]], fill=255)
+    masks = [(np.asarray(image) > 0).astype(np.float32) for image in images]
+    return masks[0], masks[1], masks[2]
 
 
 def _place(
