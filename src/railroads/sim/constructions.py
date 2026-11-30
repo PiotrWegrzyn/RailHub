@@ -77,6 +77,7 @@ class BuildingKind(Keyed):
     ST_PETERS = "St. Peter's Basilica"
     REFINERY = "refinery"
     CHEMICAL_WORKS = "chemical works"
+    NITROGEN_WORKS = "nitrogen works"
     ELECTRONICS_PLANT = "electronics plant"
     CAR_FACTORY = "car factory"
     CAR_DEALER = "car dealer"
@@ -421,6 +422,7 @@ BUILDING_RULES: dict[BuildingKind, BuildingRules] = {
             BuildingKind.TOOL_WORKS,
             BuildingKind.WINERY,
             BuildingKind.CHEMICAL_WORKS,
+            BuildingKind.NITROGEN_WORKS,
             BuildingKind.ELECTRONICS_PLANT,
             BuildingKind.CAR_DEALER,
             BuildingKind.JEWELLER,

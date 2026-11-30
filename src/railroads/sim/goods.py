@@ -597,7 +597,8 @@ class Recipe:
     boost_most more (boosts), and how much of each every unit it makes takes for that; and the
     inputs another can stand in for (swaps), with how many times as much every unit of the
     other inputs makes with it: plastic for glass at a juice works makes twice the juice from
-    the same fruit. Boosts in `takes_more` let it take in more instead, up to so much more
+    the same fruit, and a swap may start only in a later year (swaps_from): gas for coal at a
+    steel mill once ore can be reduced with gas. Boosts in `takes_more` let it take in more instead, up to so much more
     each, making as much from every unit of its inputs: machinery lets a sawmill saw twice the
     logs, chemicals let a paper mill pulp twice the wood chips. What else every unit made leaves
     over it offers too (also): the wood chips of the planks a sawmill saws. A works that can
@@ -614,6 +615,7 @@ class Recipe:
     takes_more: Mapping[Need, float] = field(default_factory=dict)
     also: Mapping[Good, float] = field(default_factory=dict)
     other: Recipe | None = None
+    swaps_from: Mapping[Need, int] = field(default_factory=dict)
 
     def inputs(self, year: int) -> Mapping[Need, float]:
         """What every unit takes in a given year: an input whose need starts later is left out
@@ -621,12 +623,13 @@ class Recipe:
         return _inputs(self, year)
 
     def swaps_in(self, year: int) -> dict[Need, tuple[Need, float]]:
-        """The swaps of inputs there are in a given year: both needs must have started."""
+        """The swaps of inputs there are in a given year: both needs must have started, and the
+        swap's own year must have come."""
         inputs = self.inputs(year)
         return {
             need: (swap, times)
             for need, (swap, times) in self.swaps.items()
-            if need in inputs and need_exists(swap, year)
+            if need in inputs and need_exists(swap, year) and self.swaps_from.get(swap, 0) <= year
         }
 
     def takes(self, year: int) -> set[Need]:
@@ -693,6 +696,9 @@ def _with_merged(recipes: dict[BuildingKind, Recipe]) -> dict[BuildingKind, Reci
     return merged
 
 
+# The year steel mills start to reduce ore with gas in place of coal.
+GAS_REDUCTION_YEAR = 1970
+
 # A sawmill saws a plank from every log, up to SAWMILL_MOST a month, and leaves a load of wood
 # chips over from every LOGS_A_CHIP.
 SAWMILL_MOST = 25
@@ -701,7 +707,13 @@ LOGS_A_CHIP = 5
 RECIPES: Mapping[BuildingKind, Recipe] = MappingProxyType(
     _with_merged(
         {
-            BuildingKind.STEEL_MILL: Recipe(Good.STEEL, 30, {Need.IRON: 1.25, Need.COAL: 2.5}),
+            BuildingKind.STEEL_MILL: Recipe(
+                Good.STEEL,
+                30,
+                {Need.IRON: 1.25, Need.COAL: 2.5},
+                swaps={Need.COAL: (Need.GAS, 1.0)},
+                swaps_from={Need.GAS: GAS_REDUCTION_YEAR},
+            ),
             BuildingKind.POTTER: Recipe(Good.POTS, 25, {Need.CLAY: 0.5}),
             BuildingKind.TILE_WORKS: Recipe(
                 Good.STOVE_TILES, 20, {Need.CLAY: 0.5, Need.SAND: 0.25}
@@ -828,12 +840,12 @@ RECIPES: Mapping[BuildingKind, Recipe] = MappingProxyType(
                 {Need.CASTINGS: 0.05},
                 boost_most=CASTINGS_BOOST,
             ),
-            BuildingKind.BRICKWORKS: Recipe(Good.BRICKS, 13, {Need.CLAY: 4.3}, {Need.COAL: 1.0}),
+            BuildingKind.BRICKWORKS: Recipe(Good.BRICKS, 13, {Need.CLAY: 4.3}, {Need.HEATING: 1.0}),
             BuildingKind.CEMENT_WORKS: Recipe(
-                Good.CEMENT, 9, {Need.LIMESTONE: 5.0}, {Need.COAL: 1.0}
+                Good.CEMENT, 9, {Need.LIMESTONE: 5.0}, {Need.HEATING: 1.0}
             ),
             BuildingKind.GLASSWORKS: Recipe(
-                Good.GLASS, 40, {Need.SAND: 0.5}, {Need.COAL: 0.25, Need.LIMESTONE: 0.25}
+                Good.GLASS, 40, {Need.SAND: 0.5}, {Need.HEATING: 0.25, Need.LIMESTONE: 0.25}
             ),
             BuildingKind.BREWERY: Recipe(Good.BEER, 22, {Need.HOPS: 1 / 3}, {Need.BARRELS: 0.1}),
             BuildingKind.DISTILLERY: Recipe(Good.VODKA, 2, {Need.POTATOES: 5.0}, {Need.GLASS: 0.4}),
@@ -853,6 +865,7 @@ RECIPES: Mapping[BuildingKind, Recipe] = MappingProxyType(
             BuildingKind.SHOE_FACTORY: Recipe(
                 Good.SHOES, 12, {Need.LEATHER: 1.2}, {Need.WAX: 0.5}, boost_most=WAX_BOOST
             ),
+            BuildingKind.NITROGEN_WORKS: Recipe(Good.FERTILISER, 60, {Need.GAS: 1.0}),
             BuildingKind.PLASTICS_WORKS: Recipe(
                 Good.PLASTICS, 60, {Need.OIL: 0.5, Need.CHEMICALS: 0.5}
             ),
@@ -877,7 +890,7 @@ RECIPES: Mapping[BuildingKind, Recipe] = MappingProxyType(
             ),
             BuildingKind.GASWORKS: Recipe(Good.GAS, 40, {Need.COAL: 0.5}),
             BuildingKind.PORCELAIN_WORKS: Recipe(
-                Good.PORCELAIN, 20, {Need.CLAY: 2.1}, {Need.COAL: 0.25}
+                Good.PORCELAIN, 20, {Need.CLAY: 2.1}, {Need.HEATING: 0.25}
             ),
             BuildingKind.SAWMILL: Recipe(
                 Good.PLANKS,
@@ -1216,9 +1229,11 @@ _PIPELINE: tuple[Need | BuildingKind, ...] = (
     Need.BOILER_FUEL,
     BuildingKind.CHEMICAL_WORKS,
     Need.CHEMICALS,
+    BuildingKind.NITROGEN_WORKS,
     Need.FERTILISER,
     BuildingKind.PLASTICS_WORKS,
     Need.PLASTICS,
+    Need.HEATING,
     BuildingKind.BRICKWORKS,
     Need.BRICKS,
     BuildingKind.CEMENT_WORKS,
@@ -1267,7 +1282,6 @@ _PIPELINE: tuple[Need | BuildingKind, ...] = (
     Need.TANKS,
     BuildingKind.PLANE_FACTORY,
     Need.PLANES,
-    Need.HEATING,
     BuildingKind.BREWERY,
     Need.BEER,
     Need.POTATOES,
@@ -1348,8 +1362,10 @@ BONUS_NEEDS = frozenset(
 
 def need_year(kind: BuildingKind, need: Need) -> int:
     """The year a kind of building starts to need something: once there is any of it, and its
-    own year for that need if it has one."""
-    return max(NEED_YEARS.get(need, 0), KIND_NEED_YEARS.get((kind, need), 0))
+    own year for that need if it has one, such as the year its recipe lets it stand in."""
+    recipe = RECIPES.get(kind)
+    swap = 0 if recipe is None else recipe.swaps_from.get(need, 0)
+    return max(NEED_YEARS.get(need, 0), KIND_NEED_YEARS.get((kind, need), 0), swap)
 
 
 # Homes need food, common goods and heating to live, more of each the bigger they grow; everything

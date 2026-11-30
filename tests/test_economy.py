@@ -420,6 +420,8 @@ def test_farms_take_limestone_machinery_fertiliser_and_diesel_as_their_demand_ti
     [
         (BuildingKind.BRICKWORKS, {"CLAY": 43.0}, Good.BRICKS, 10.0),
         (BuildingKind.BRICKWORKS, {"CLAY": 43.0, "COAL": 10.0}, Good.BRICKS, 20.0),
+        (BuildingKind.BRICKWORKS, {"CLAY": 43.0, "LOGS": 10.0}, Good.BRICKS, 20.0),
+        (BuildingKind.NITROGEN_WORKS, {"GAS": 30.0}, Good.FERTILISER, 30.0),
         (BuildingKind.TANNERY, {"CATTLE": 10.0}, Good.LEATHER, 20.0),
         (BuildingKind.SHOE_FACTORY, {"LEATHER": 6.0}, Good.SHOES, 5.0),
         (BuildingKind.GLASSWORKS, {"SAND": 10.0}, Good.GLASS, 20.0),
