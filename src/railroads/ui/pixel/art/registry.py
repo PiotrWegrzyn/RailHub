@@ -57,11 +57,11 @@ from railroads.ui.pixel.art.crafts import (
     theatre,
     tile_works,
 )
+from railroads.ui.pixel.art.estates import coffee_plantation, orchard, rubber_plantation
 from railroads.ui.pixel.art.facilities import FACILITIES
 from railroads.ui.pixel.art.farms import (
     bananas,
     beekeeper,
-    coffee_plantation,
     cotton_field,
     date_palms,
     farm,
@@ -70,10 +70,8 @@ from railroads.ui.pixel.art.farms import (
     hop_garden,
     incense_grove,
     orange_farm,
-    orchard,
     potato_farm,
     rice_paddy,
-    rubber_plantation,
     soy_field,
     sugar,
     tea_plantation,
