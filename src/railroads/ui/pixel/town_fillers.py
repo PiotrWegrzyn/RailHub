@@ -1,14 +1,13 @@
-"""What fills the empty sixths of town cells, so a town reads as a model town rather than houses
-dotted over a meadow: gardens, parks, squares with a fountain and a market
-(railroads.ui.pixel.art.fillers), one module to a sixth; and the ground under the sixths
-buildings stand on, the same as the fillers round them: a mown lawn, or setts where the fillers
-are squares or the market.
+"""What fills the empty sixths of town cells, so every cell with a building of a town reads as a
+whole hexagon of a model town rather than houses dotted over a meadow: gardens, parks, squares
+with a fountain and a market (railroads.ui.pixel.art.fillers), one module to a sixth; and the
+ground under the sixths buildings stand on, the same as the fillers round them: a mown lawn,
+setts where the fillers are squares or the market, or rough ground in a poor yard.
 
-A town is a group of neighbouring cells with homes or works. A cell of it gets fillers in its
-empty sixths when at least DENSE_NEIGHBOURHOOD of the seven cells round it, itself among them,
-hold a building of the town, anything but what grows from the land, so fields and farms round a
-lone house make no town of it; and when no track or station runs through it. What it gets
-follows the people round it, in itself and its six neighbours, by the population the game counts
+Every cell holding a building that does not grow from the land, with no track or station through
+it, gets fillers in its empty sixths. Where fewer than DENSE_NEIGHBOURHOOD of the seven cells
+round it, itself among them, hold such a building, it is a poor yard ("yard"), so fields and
+farms round a lone house make no town of it. Otherwise what it gets follows the people round it, in itself and its six neighbours, by the population the game counts
 for each home and INDUSTRY_PEOPLE for every point of industry a works gives
 (railroads.sim.ladders.POINTS): gardens or vegetable plots (VEGETABLE_SHARE) below PARK_FROM,
 parks from it, squares from SQUARE_FROM, and a market from MARKET_FROM in a cell with room for
@@ -16,9 +15,8 @@ it where no neighbour with room for one is busier, ties going to the cell that c
 what a cell gets depends only on the cells round it, works in a town stand on setts, and a works
 out among the fields on a lawn. An engine shed fills its cell as a building does and stands on
 the same ground, by the people round it if the town is dense round it, though it is no part of
-the town itself.
-Buildings outside such cells stand on a lawn too, unless they grow from the land or are ports,
-which keep their own ground."""
+the town itself, and on a lawn where it is not. What grows from the land and ports keep their
+own ground."""
 
 from railroads.sim.constructions import (
     CELL_SPACE,
@@ -47,16 +45,18 @@ INDUSTRY_PEOPLE = 3
 # (VEGETABLE_SEED).
 VEGETABLE_SHARE = 0.5
 VEGETABLE_SEED = 91
-# The fillers whose cells are paved, so the buildings among them stand on setts.
+# The fillers whose cells are paved, so the buildings among them stand on setts; and the poor yard
+# of a cell too sparse for a town, whose buildings stand on rough ground.
 PAVED = ("square", "market")
+YARD = "yard"
 # What keeps its own ground and stands on no lawn or setts.
 OWN_GROUND = frozenset(PORT_KINDS) | GROWN_FROM_LAND
 
 
 def cell_sixths(constructions: Constructions) -> dict[Cell, list[str | None]]:
     """What each sixth of every cell with fillers or ground under its buildings holds, by the
-    edge of the cell it faces: a kind of filler, "lawn" or "setts" under a building, or None
-    where the map's own ground shows."""
+    edge of the cell it faces: a kind of filler, "lawn", "setts" or "rough" under a building, or
+    None where the map's own ground shows."""
     sixths: dict[Cell, list[str | None]] = {}
     levels = town_levels(constructions)
     for cell, side, kind in (
@@ -93,7 +93,8 @@ def building_grounds(
     for cell, standing in constructions.cells():
         if cell in stations or constructions.track_at(cell):
             continue
-        ground = "setts" if levels.get(cell) in PAVED else "lawn"
+        level = levels.get(cell)
+        ground = "setts" if level in PAVED else "rough" if level == YARD else "lawn"
         edge = first_edge(*cell)
         first = 0
         for one in standing:
@@ -107,10 +108,10 @@ def building_grounds(
 
 
 def town_levels(constructions: Constructions) -> dict[Cell, str]:
-    """The kind of filler each town cell dense enough for them takes, by the people round it,
-    full cells too, whose buildings stand on the ground of their kind, and every engine shed's
-    cell the town is as dense round; a market goes to a cell with room for it busier than every
-    neighbour with room for one."""
+    """The kind of filler each town cell takes, full cells too, whose buildings stand on the
+    ground of their kind: a poor yard where too few cells round it are the town's, else by the
+    people round it, a market going to a cell with room for it busier than every neighbour with
+    room for one; and every engine shed's cell the town is dense round."""
     grid = constructions.tile_map.grid
     if not isinstance(grid, HexGrid):
         return {}
@@ -129,18 +130,20 @@ def town_levels(constructions: Constructions) -> dict[Cell, str]:
     }
     stations = set(constructions.every_station_cell())
     crowds: dict[Cell, int] = {}
-    for cell, many in people.items():
-        if not many or cell in stations or constructions.track_at(cell):
+    levels: dict[Cell, str] = {}
+    for cell in townish:
+        if cell in stations or constructions.track_at(cell):
             continue
         near = [cell, *grid.neighbours(*cell)]
         if sum(other in townish for other in near) >= DENSE_NEIGHBOURHOOD:
             crowds[cell] = sum(people.get(other, 0) for other in near)
+        else:
+            levels[cell] = YARD
     markets = {
         cell: (crowd, _first(cell))
         for cell, crowd in crowds.items()
         if crowd >= MARKET_FROM and used[cell] < CELL_SPACE
     }
-    levels: dict[Cell, str] = {}
     for cell, crowd in crowds.items():
         if cell in markets and all(
             markets[cell] > markets[other] for other in grid.neighbours(*cell) if other in markets
