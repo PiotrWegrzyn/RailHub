@@ -215,10 +215,11 @@ class MapTools:
                 return
             quote = game.facility_quote(build.moving, build.facility, cell)
             name = build.facility.value.capitalize()
+            price = dollars(game.railway.facility_price(build.facility))
             build.hover_note = (
                 f"Not here: {quote.problem}"
                 if quote.price is None
-                else f"{name} here"
+                else f"{name} here for {price}"
                 + (
                     f"{DOT}clearing {dollars(quote.price)}{moving_note(quote.moved, quote.angering)}"
                     if quote.price

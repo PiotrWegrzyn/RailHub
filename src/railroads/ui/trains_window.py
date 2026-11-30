@@ -177,6 +177,13 @@ class TrainsWindow:
         monthly and the stop cards ask every frame."""
         return self._supplied.get(station, lambda: supplies(station))
 
+    def show_calling_at(self, station: Cell) -> None:
+        """Opens on the list of trains, showing only those calling at a station."""
+        self.open = True
+        self.table.station = station
+        self.table.schedule = None
+        self._pick_tab = TRAINS
+
     def draw(
         self,
         railway: Railway,

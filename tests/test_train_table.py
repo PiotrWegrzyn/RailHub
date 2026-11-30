@@ -35,6 +35,26 @@ def test_the_schedule_filter_keeps_only_that_schedules_trains() -> None:
     assert kept == [True, False]
 
 
+def test_the_station_filter_keeps_only_the_trains_calling_there() -> None:
+    calling = Train("a", stops=[Stop((6, 3)), Stop((6, 20))])
+    elsewhere = Train("b", stops=[Stop((6, 20)), Stop((6, 27))])
+    table = TrainTable(station=(6, 3))
+
+    kept = [table.keeps(Row(train, train.name)) for train in (calling, elsewhere)]
+
+    assert kept == [True, False]
+
+
+def test_the_station_filter_and_the_schedule_filter_both_apply() -> None:
+    calling = Train("a", schedule="Schedule 1", stops=[Stop((6, 3))])
+    other = Train("b", schedule="Schedule 2", stops=[Stop((6, 3))])
+    table = TrainTable(schedule="Schedule 1", station=(6, 3))
+
+    kept = [table.keeps(Row(train, train.name)) for train in (calling, other)]
+
+    assert kept == [True, False]
+
+
 def test_sorting_by_name_ignores_case_and_can_run_from_the_bottom_up() -> None:
     rows = [row("b"), row("A"), row("c")]
 
