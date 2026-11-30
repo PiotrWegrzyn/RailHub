@@ -14,9 +14,9 @@ from railroads.mapgen.world import WorldLand
 from railroads.sim.geo import Bounds
 from railroads.sim.grids import Cell
 from railroads.sim.tilemap import TileMap
+from railroads.ui import kit
 from railroads.ui.iso_camera import IsoCamera, Vec2
-from railroads.ui.ornate import DEEP, frame_rect
-from railroads.ui.theme import color_u32, rgba_u32
+from railroads.ui.theme import rgba_u32
 
 # How far the frame round each map stands out past the map itself.
 FRAME_PAD = 4.0
@@ -272,9 +272,8 @@ def view_corners(camera: IsoCamera, center: Vec2, top_left: Vec2, bottom_right: 
 
 
 def _frame(draw_list: imgui.ImDrawList, panel: Panel) -> None:
-    """A dark plate under a map, framed in glowing brass with brackets at its corners."""
+    """A plate of fluted walnut with a bronze rim under a map."""
     pad = FRAME_PAD
     low = imgui.ImVec2(panel.left - pad, panel.top - pad)
     high = imgui.ImVec2(panel.right + pad, panel.bottom + pad)
-    draw_list.add_rect_filled(low, high, color_u32(DEEP), 4.0)
-    frame_rect(draw_list, low, high, 4.0, bracket=10.0)
+    kit.wood_rect(draw_list, low, high, 6.0, fill=True)
