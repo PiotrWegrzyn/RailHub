@@ -44,6 +44,7 @@ from railroads.ui.theme import (
     BRASS,
     BRASS_DARK,
     CHIP_SIZE,
+    DOT,
     GONE,
     OFFER_SIZE,
     caption_room,
@@ -100,9 +101,11 @@ HEAD_BUTTONS_WIDTH = 330.0
 NAME_ROOM = 60.0
 # The share of the space beside the chosen train's stop cards the map takes.
 MAP_SHARE = 0.45
-# How far from a stop card's right edge its top line's buttons start: the one waiting for a full
-# load, the arrows moving the stop and the one removing it.
-HEAD_BUTTONS = 100.0
+# How far from a stop card's right edge its top line's buttons start: the ones making it a stop
+# only for fuel and waiting for a full load, the arrows moving the stop and the one removing it,
+# each this far from the next.
+HEAD_STEP = 28.0
+HEAD_BUTTONS = 4 * HEAD_STEP + 30.0
 # Where a stop card's rows start, after their labels.
 CARD_LABEL = 130.0
 # How often, in seconds, what a train's cargo is worth is worked out again.
@@ -484,7 +487,7 @@ class TrainsWindow:
         to the game."""
         if schedule.manual:
             imgui.align_text_to_frame_padding()
-            imgui.text_disabled("Refuelling stops set by hand")
+            imgui.text_disabled(f"{fa.ICON_FA_FIRE}  Refuelling stops by hand")
             imgui.same_line()
             if imgui.small_button("Let the game set them"):
                 railway.schedules.set_manual(schedule, False)
@@ -495,11 +498,11 @@ class TrainsWindow:
             return
         if schedule.tank:
             imgui.text_disabled(
-                f"Refuelling stops set by the game for trains carrying fuel for "
+                f"{fa.ICON_FA_FIRE}  Refuelling stops by the game{DOT}fuel for "
                 f"{schedule.tank:.0f} cells"
             )
         else:
-            imgui.text_disabled("Refuelling stops set by the game: none are needed now")
+            imgui.text_disabled(f"{fa.ICON_FA_FIRE}  Refuelling stops by the game{DOT}none needed")
         tip(
             "The fewest stations on the way for its weakest train that can make the round,\n"
             "planned again whenever its stops, its trains or the track change.\n"
@@ -562,40 +565,48 @@ class TrainsWindow:
             self.maximized = twice
 
     def _draw_picked(self, railway: Railway) -> None:
-        """While trains are picked, how many, and buttons upgrading or selling them all at once
-        and picking none; before any is, a hint in their place, so the table doesn't move down
-        under the mouse as the first is picked."""
+        """At the end of the top line: how many trains are ticked, and buttons upgrading or
+        selling them all at once, dimmed until one is (the box in the table's head ticks
+        them all)."""
         names = {train.name for train in railway.trains}
         self.table.picked &= names
         picked = [train for train in railway.trains if train.name in self.table.picked]
-        imgui.align_text_to_frame_padding()
-        if not picked:
-            imgui.text_disabled("Tick trains to upgrade or sell several at once")
-            return
-        colored(BRASS, f"{len(picked)} picked")
-        imgui.same_line(0, 14)
         upgrades = sorted(
             {name for train in picked for name in railway.engine_upgrades(train)},
             key=lambda name: (ENGINES[name].year, name),
         )
+        resale = sum(ENGINES[train.engine].price * TRAIN_RESALE for train in picked)
+        count = f"{len(picked)} picked" if picked else ""
+        square = imgui.get_frame_height()
+        gap = imgui.get_style().item_spacing.x
+        width = 2 * square + gap + (imgui.calc_text_size(count).x + gap if count else 0)
+        imgui.same_line()
+        imgui.set_cursor_pos_x(
+            imgui.get_cursor_pos_x() + max(0.0, imgui.get_content_region_avail().x - width)
+        )
+        if count:
+            imgui.align_text_to_frame_padding()
+            colored(BRASS, count)
+            imgui.same_line()
+        none = "Tick trains to upgrade or sell several at once"
         imgui.begin_disabled(not upgrades)
-        if imgui.small_button(f"{fa.ICON_FA_ARROW_UP}  Upgrade"):
+        if imgui.button(f"{fa.ICON_FA_ARROW_UP}##upgrade picked", (square, 0)):
             imgui.open_popup("upgrade picked")
         imgui.end_disabled()
         tip(
-            "Swap the engines of the trains picked for a newer one of their line"
+            none
+            if not picked
+            else "Swap the engines of the trains picked for a newer one of their line"
             if upgrades
             else "No newer engine is on sale for the trains picked",
             disabled=True,
         )
         imgui.same_line()
-        resale = sum(ENGINES[train.engine].price * TRAIN_RESALE for train in picked)
-        if danger_button(f"{fa.ICON_FA_TRASH}  Sell"):
+        imgui.begin_disabled(not picked)
+        if danger_button(f"{fa.ICON_FA_TRASH}##sell picked", (square, 0)):
             imgui.open_popup("sell picked")
-        tip(f"Sell the trains picked for {dollars(resale)}", disabled=True)
-        imgui.same_line()
-        if imgui.small_button("Pick none"):
-            self.table.picked.clear()
+        imgui.end_disabled()
+        tip(f"Sell the trains picked for {dollars(resale)}" if picked else none, disabled=True)
         if imgui.begin_popup("upgrade picked"):
             for name in upgrades:
                 trains = [train for train in picked if name in railway.engine_upgrades(train)]
@@ -696,7 +707,9 @@ class TrainsWindow:
             self.chosen = None
             return
         upgrade_menu(railway, train)
-        imgui.text_disabled(f"{ENGINES[train.engine].title} - {shown_status(train.status, titles)}")
+        imgui.text_disabled(
+            f"{ENGINES[train.engine].title}{DOT}{shown_status(train.status, titles)}"
+        )
         schedule = railway.schedules.of(train)
         if schedule is not None:
             self._draw_schedule_line(railway, train, schedule)
@@ -713,7 +726,7 @@ class TrainsWindow:
             self._draw_pulling(railway, train, worths, destination, onward)
         else:
             _draw_tiles(railway, ride, onward)
-            if imgui.tree_node_ex(f"The ride's bill and the cars pulled now###bill{train.name}"):
+            if imgui.tree_node_ex(f"The ride's bill and cars###bill{train.name}"):
                 self._draw_pulling(railway, train, worths, destination, onward)
                 self._draw_ride(ride, onward)
                 imgui.tree_pop()
@@ -911,7 +924,7 @@ class TrainsWindow:
                 self._draw_last_ride(index, railway.name_of(following.cell))
                 self._draw_offers(railway, train, index, stop, demand, supplies)
                 imgui.align_text_to_frame_padding()
-                imgui.text_disabled(f"{railway.name_of(following.cell)} wants")
+                _text_before(f"{railway.name_of(following.cell)} wants", CARD_LABEL, dim=True)
                 imgui.same_line(CARD_LABEL)
                 offers, _ = self._offers(railway, train, index, stop, supplies)
                 goods = [offer.good for offer in sort_offers(offers, demand, self.by_wanted)]
@@ -956,7 +969,17 @@ class TrainsWindow:
                 else f"{len(stop.cars)} {plural('car', len(stop.cars))} to {following}"
             )
             _note_before(note, right - HEAD_BUTTONS)
-        imgui.same_line(right - HEAD_BUTTONS + 4)
+        imgui.same_line(right - HEAD_STEP * 4 - 22)
+        if _small_toggle(f"{fa.ICON_FA_FIRE}##refuel", stop.refuel_only):
+            self._set_by_hand(railway, stop)
+            stop.refuel_only = not stop.refuel_only
+        tip(
+            "Only refuels here: on. Its cars ride on with their goods, passengers and mail"
+            if stop.refuel_only
+            else "Only refuel here: off. Click for a way longer than the engine carries fuel "
+            "for: the train only takes on fuel here and goes on with its cars"
+        )
+        imgui.same_line(right - HEAD_STEP * 3 - 22)
         imgui.begin_disabled(stop.refuel_only)
         if _small_toggle(f"{fa.ICON_FA_HOURGLASS_HALF}##wait", stop.wait_for_load):
             stop.wait_for_load = not stop.wait_for_load
@@ -973,8 +996,8 @@ class TrainsWindow:
         )
         moved = False
         for step, icon, left, tip_text in (
-            (-1, fa.ICON_FA_ARROW_UP, 70, "Call here one stop earlier"),
-            (1, fa.ICON_FA_ARROW_DOWN, 46, "Call here one stop later"),
+            (-1, fa.ICON_FA_ARROW_UP, HEAD_STEP * 2 + 22, "Call here one stop earlier"),
+            (1, fa.ICON_FA_ARROW_DOWN, HEAD_STEP + 22, "Call here one stop later"),
         ):
             imgui.same_line(right - left)
             other = index + step
@@ -1014,20 +1037,13 @@ class TrainsWindow:
         if self._editing is not None and any(stop.auto for stop in stops):
             railway.schedules.set_manual(self._editing, True)
 
-    def _draw_refuel(self, railway: Railway, stop: Stop, following: Stop) -> bool:
-        """The checkbox making a stop one the train only refuels at, for a leg longer than its
-        fuel lasts, and what that means; returns whether the stop is one."""
-        changed, refuel_only = imgui.checkbox("Only refuel here", stop.refuel_only)
-        if changed:
-            self._set_by_hand(railway, stop)
-            stop.refuel_only = refuel_only
-        tip(
-            "For a way longer than the engine carries fuel for: the train only takes on fuel\n"
-            "here and goes on with its cars, taking its passengers and mail through"
-        )
+    @staticmethod
+    def _draw_refuel(railway: Railway, stop: Stop, following: Stop) -> bool:
+        """For a stop the train only refuels at (the flame on its top line), that its cars
+        ride on; returns whether the stop is one."""
         if stop.refuel_only:
             imgui.text_disabled(
-                f"Unloads and loads nothing here: its cars ride on to "
+                f"{fa.ICON_FA_FIRE}  Only refuels: its cars ride on to "
                 f"{railway.name_of(following.cell)}"
             )
         return stop.refuel_only
@@ -1036,7 +1052,7 @@ class TrainsWindow:
         self, railway: Railway, train: Train, index: int, stop: Stop, onward: str
     ) -> None:
         imgui.align_text_to_frame_padding()
-        imgui.text_disabled(f"Cars to {onward}")
+        _text_before(f"Cars to {onward}", CARD_LABEL, dim=True)
         imgui.same_line(CARD_LABEL)
         most = self._most_cars(railway, train)
         left = imgui.get_cursor_pos_x()
@@ -1494,17 +1510,18 @@ def _small_toggle(label: str, on: bool) -> bool:
     return clicked
 
 
-def _text_before(text: str, limit: float) -> None:
-    """Text on the current line cut short with an ellipsis where it would run past `limit`,
-    named in full on hover once cut."""
+def _text_before(text: str, limit: float, dim: bool = False) -> None:
+    """Text on the current line, `dim` if asked, cut short with an ellipsis where it would run
+    past `limit`, named in full on hover once cut."""
+    write = imgui.text_disabled if dim else imgui.text
     room = limit - 8 - imgui.get_cursor_pos_x()
     if imgui.calc_text_size(text).x <= room:
-        imgui.text(text)
+        write(text)
         return
     shown = text
     while len(shown) > 1 and imgui.calc_text_size(shown + "...").x > room:
         shown = shown[:-1]
-    imgui.text(shown.rstrip() + "...")
+    write(shown.rstrip() + "...")
     tip(text)
 
 

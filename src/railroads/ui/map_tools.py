@@ -8,12 +8,11 @@ from typing import TYPE_CHECKING
 from imgui_bundle import imgui
 
 from railroads.sim.constructions import Facility, Track
-from railroads.sim.facilities import REACH as FACILITY_REACH
 from railroads.sim.grids import Cell
-from railroads.sim.railway import PLATFORM_REACH
 from railroads.sim.routes import Route, plan_route_steps, station_way
 from railroads.sim.steps import Steps, finish
 from railroads.ui.build_menu import PRICED_TOOLS, Tool, moving_note, taking_down_note
+from railroads.ui.theme import DOT
 from railroads.words import dollars
 
 if TYPE_CHECKING:
@@ -157,27 +156,21 @@ class MapTools:
         build = self._view.build
         build.choose(Tool.ADD_FACILITY)
         build.moving, build.facility = station, facility
-        build.say(
-            f"Click a cell up to {FACILITY_REACH} cells from the station for its {facility.value}; "
-            "Q or the mouse wheel turns it."
-        )
+        build.say(f"Where does the {facility.value} go?")
 
     def start_adding_platform(self, station: Cell) -> None:
         """Lets the next click choose where a station's new platform goes."""
         build = self._view.build
         build.choose(Tool.ADD_PLATFORM)
         build.moving = station
-        build.say(
-            f"Click a free cell up to {PLATFORM_REACH} cells from the station for its new platform; "
-            "Q or the mouse wheel turns it."
-        )
+        build.say("Where does the new platform go?")
 
     def start_moving(self, station: Cell) -> None:
         """Lets the next click choose where a station goes."""
         build = self._view.build
         build.choose(Tool.MOVE_STATION)
         build.moving = station
-        build.say("Click where the station goes.")
+        build.say("Where does the station go?")
 
     def station_ways(self) -> list[tuple[int, int]]:
         """Every way a station's track can run through its cell, turning round in order."""
@@ -212,7 +205,7 @@ class MapTools:
             build.hover_note = (
                 ""
                 if clearing.price is None
-                else f"Clearing this cell: {dollars(clearing.price)}"
+                else f"Clearing {dollars(clearing.price)}"
                 f"{taking_down_note(clearing.moved, clearing.angering)}"
             )
             return
@@ -223,38 +216,38 @@ class MapTools:
             quote = game.facility_quote(build.moving, build.facility, cell)
             name = build.facility.value.capitalize()
             build.hover_note = (
-                f"{name} can't go here: {quote.problem}."
+                f"Not here: {quote.problem}"
                 if quote.price is None
                 else f"{name} here"
                 + (
-                    f": {dollars(quote.price)} to clear the cell{moving_note(quote.moved, quote.angering)}."
+                    f"{DOT}clearing {dollars(quote.price)}{moving_note(quote.moved, quote.angering)}"
                     if quote.price
-                    else "."
+                    else ""
                 )
             )
             return
         if build.tool == Tool.ADD_PLATFORM:
             platform = game.platform_quote(cell)
             build.hover_note = (
-                f"A platform can't go here: {platform.problem}."
+                f"Not here: {platform.problem}"
                 if platform.price is None and platform.problem
-                else "A platform can't go here."
+                else "Not here"
                 if platform.price is None
-                else f"New platform here: {dollars(platform.price)}"
-                f"{moving_note(platform.moved, platform.angering)}. Q or the mouse wheel turns it."
+                else f"Platform {dollars(platform.price)}"
+                f"{moving_note(platform.moved, platform.angering)}"
             )
             return
         quote = game.station_quote(cell)
         build.hover_note = (
-            f"A station can't go here: {quote.problem}."
+            f"Not here: {quote.problem}"
             if quote.price is None
-            else f"Here: {dollars(quote.price)}"
+            else f"Station {dollars(quote.price)}"
             + (
-                f" ({dollars(quote.site)} of it clearing the cell{moving_note(quote.moved, quote.angering)})"
+                f"{DOT}{dollars(quote.site)} of it clearing"
+                f"{moving_note(quote.moved, quote.angering)}"
                 if quote.site
                 else ""
             )
-            + ". Q or the mouse wheel turns it."
         )
 
     def _planned(self, cell: Cell) -> Route | None:

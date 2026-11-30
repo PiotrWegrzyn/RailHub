@@ -32,7 +32,8 @@ from railroads.sim.railway import MAX_LEVEL, PLATFORM_REACH, REACH_LEVEL, Railwa
 from railroads.sim.station_goods import STORAGE_STEP, WAITING_STEP, StationGoods
 from railroads.sim.station_trade import StationPreview
 from railroads.sim.trains import amount_of
-from railroads.ui.demand_view import demand_tooltip, draw_demand, share_colour
+from railroads.ui.build_menu import COLLECTION_RING, FOCUS_FILL
+from railroads.ui.demand_view import demand_tooltip, draw_demand_line, share_colour
 from railroads.ui.ornate import (
     above_footer,
     begin_ornate,
@@ -54,7 +55,9 @@ from railroads.ui.theme import (
     colored,
     good_icon,
     goods_inline,
+    legend,
     main_button,
+    more_tip,
     rgba_u32,
     tip,
     town_tint,
@@ -63,7 +66,8 @@ from railroads.words import dollars, plural
 
 WINDOW_WIDTH = 460.0
 UNJOINED = "Not joined by track to another station: it gathers and hands out nothing"
-LABEL_WIDTH = 64.0
+# Where a line goes on after the icon heading it.
+LABEL_WIDTH = 30.0
 
 
 # The goods table's columns: their heads and widths, the name's stretching over what is left.
@@ -148,12 +152,17 @@ class StationWindow:
         level = railway.level(station)
         delivery, collection = railway.reach(station)
         imgui.align_text_to_frame_padding()
-        colored(BRASS, f"Level {level} of {MAX_LEVEL}")
-        imgui.same_line()
-        imgui.text_disabled(
-            f"hands out within {delivery} {plural('cell', delivery)}, gathers within {collection}"
-        )
-        imgui.same_line()
+        colored(BRASS, f"Level {level}/{MAX_LEVEL}")
+        for rgba, cells, line, does in (
+            (COLLECTION_RING, collection, True, "Takes goods from buildings"),
+            (FOCUS_FILL, delivery, False, "Gives goods to buildings"),
+        ):
+            imgui.same_line(0, 16)
+            imgui.begin_group()
+            legend([(rgba, f"{cells} {plural('cell', cells)}", line)])
+            imgui.end_group()
+            tip(f"{does} within {cells} {plural('cell', cells)}")
+        imgui.same_line(0, 16)
         look_at_button(station, look_at)
         if warning := station_warning(railway, station):
             imgui.push_text_wrap_pos(0.0)
@@ -166,10 +175,9 @@ class StationWindow:
             for train in railway.trains
             if any(s.cell == station for s in train.stops)
         ]
-        imgui.text_disabled("Trains")
-        imgui.same_line(LABEL_WIDTH)
+        _label(fa.ICON_FA_TRAIN, "Trains calling here")
         imgui.push_text_wrap_pos(0.0)
-        imgui.text(", ".join(calling) if calling else "none call here yet")
+        imgui.text(", ".join(calling) if calling else "none yet")
         imgui.pop_text_wrap_pos()
 
     def _draw_goods(self, railway: Railway, station: Cell, gathers: Mapping[Good, float]) -> None:
@@ -319,7 +327,7 @@ def _amount_cell(column: int, amount: float, colour: Rgba) -> None:
 def _draw_reached(preview: StationPreview) -> None:
     """The kinds of buildings the station hands goods out to, folded away at first."""
     lines = preview_lines(preview)
-    label = f"Hands goods out to {len(lines)} kinds of buildings###reached"
+    label = f"Gives to {len(lines)} kinds of buildings###reached"
     if imgui.collapsing_header(label):
         for line in lines:
             imgui.bullet_text(line)
@@ -394,21 +402,15 @@ def draw_station_summary(railway: Railway, station: Cell) -> None:
     """What the station holds and how much of it it can, who waits there and what its town
     still wants: in the station window, and on the map once the mouse rests on the station."""
     goods = railway.station_goods(station)
-    imgui.text_disabled("Stockpile")
-    imgui.same_line(LABEL_WIDTH)
+    _label(fa.ICON_FA_CUBES, f"Its stockpile: up to {goods.limit:,.0f} of each good")
     goods_inline(goods.freight(), "empty")
-    imgui.dummy((LABEL_WIDTH, 0))
-    imgui.same_line(LABEL_WIDTH)
-    imgui.text_disabled(f"holds up to {goods.limit:,.0f} of each good")
-    imgui.text_disabled("Waiting")
-    imgui.same_line(LABEL_WIDTH)
+    _label(
+        fa.ICON_FA_HOURGLASS_HALF,
+        f"Waiting: up to {goods.waiting_limit:,.0f} passengers and as much mail",
+    )
     goods_inline(goods.waiting(), "nobody")
-    imgui.dummy((LABEL_WIDTH, 0))
-    imgui.same_line(LABEL_WIDTH)
-    imgui.text_disabled(f"up to {goods.waiting_limit:,.0f} passengers and as much mail")
-    imgui.text_disabled("Demand left")
-    imgui.same_line(LABEL_WIDTH)
-    draw_demand(railway.station_demand(station))
+    _label(fa.ICON_FA_SHOPPING_BASKET, "What the buildings around are still short of")
+    draw_demand_line(railway.station_demand(station))
 
 
 def draw_station_card(railway: Railway, station: Cell, top_left: tuple[float, float]) -> None:
@@ -546,14 +548,20 @@ def _priced_button(
     return clicked
 
 
+def _label(icon: str, what: str) -> None:
+    """A dim icon heading a line, saying on hover what the line holds."""
+    imgui.text_disabled(icon)
+    tip(what)
+    imgui.same_line(LABEL_WIDTH)
+
+
 def _draw_town(railway: Railway, station: Cell) -> None:
     """The town the station belongs to, in its colour on the Towns lens, and the stations of the
     player's in the same town, which passengers and mail don't travel between."""
-    imgui.text_disabled("Town")
-    imgui.same_line(LABEL_WIDTH)
+    _label(fa.ICON_FA_USERS, "Its town")
     town = railway.town_of(station)
     if not town:
-        imgui.text("none: nobody here sends passengers")
+        imgui.text("no town: nobody here sends passengers")
         return
     low = imgui.get_cursor_screen_pos()
     side = imgui.get_text_line_height()
@@ -568,7 +576,7 @@ def _draw_town(railway: Railway, station: Cell) -> None:
         if other != station and railway.town_of(other) == town
     ]
     imgui.text(f"shared with {', '.join(others)}" if others else "its own")
-    tip(
+    more_tip(
         "Passengers and mail only board for a stop in another town, so two stations in one "
         "town can't carry them to each other"
     )

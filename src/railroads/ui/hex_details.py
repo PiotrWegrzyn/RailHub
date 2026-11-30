@@ -25,6 +25,7 @@ from railroads.ui.ornate import badge, bar, card, section
 from railroads.ui.spotlight import spot
 from railroads.ui.theme import (
     BRASS,
+    DOT,
     GONE,
     GROWN,
     ICON_SIZE,
@@ -33,8 +34,10 @@ from railroads.ui.theme import (
     building_name,
     color_u32,
     colored,
+    draw_good_icon,
     good_amount,
     good_icon,
+    icon_name,
     tip,
 )
 from railroads.words import dollars
@@ -52,8 +55,8 @@ def draw_hex_details(details: HexDetails) -> BuildingKind | None:
     imgui.pop_text_wrap_pos()
     tip(f"Cell {details.cell[0]}, {details.cell[1]} on the map")
     if details.points:
-        summary = ", ".join(f"{name} {here} / {nearby}" for name, here, nearby in details.points)
-        if imgui.tree_node_ex(f"Points: {summary}###points"):
+        summary = DOT.join(f"{name} {here}/{nearby}" for name, here, nearby in details.points)
+        if imgui.tree_node_ex(f"Points  {summary}###points"):
             imgui.text_disabled("here / neighbourhood")
             for name, here, nearby in details.points:
                 imgui.bullet_text(f"{name}: {here} / {nearby}")
@@ -136,18 +139,17 @@ def _draw_card_inside(row: BuildingRow) -> bool:
     boosting = {part.good for recipe in row.recipes for part in recipe.boosts}
     extras = [flow for flow in row.bonus_got if flow.good not in boosting]
     if extras:
-        _draw_goods("Bonus", "got", BONUS_TIP, extras)
+        _draw_bonus_strip(extras)
     held = [(need, amount) for need, amount in row.stock if amount >= NONE]
     if held:
-        imgui.text_disabled("Held, waiting to be used:")
+        imgui.text_disabled("Held")
+        tip("What it holds, waiting to be used")
         for need, amount in held:
             imgui.same_line(0, 8)
             good_icon(need)
             imgui.same_line(0, 3)
             imgui.text(f"{need.value} {amount:,.0f}")
-    if row.price is None:
-        imgui.text_disabled("Not for sale")
-    else:
+    if row.price is not None:
         imgui.align_text_to_frame_padding()
         if row.owned:
             imgui.text(f"Yours: {row.owned:,} of {row.total:,} shares")
@@ -177,12 +179,14 @@ NONE = 0.5
 
 
 def amount_text(done: float, wanted: float) -> str:
-    """How much of something there was out of how much: to a tenth below ten, whole above."""
+    """How much of something there was out of how much: to a tenth below ten, whole above, a
+    whole number with no tenths."""
 
     def shown(value: float) -> str:
-        return f"{value:,.1f}" if value < 10 else f"{value:,.0f}"
+        text = f"{value:,.1f}" if value < 10 else f"{value:,.0f}"
+        return text.removesuffix(".0")
 
-    return f"{shown(done)} of {shown(wanted)}"
+    return f"{shown(done)}/{shown(wanted)}"
 
 
 def _draw_recipes(row: BuildingRow) -> None:
@@ -512,6 +516,41 @@ def _draw_goods(title: str, measure: str, meaning: str, flows: list[Flow]) -> No
         imgui.table_next_column()
         _right_aligned(amount_text(flow.done, flow.wanted), TEXT_DIM)
     imgui.end_table()
+
+
+# How big a bonus good's icon is in a card's strip of them, the gap between two, and how tall
+# the bar under each filled by how much of the good came.
+BONUS_ICON = 24.0
+BONUS_GAP = 8.0
+BONUS_BAR = 3.0
+BAR_TRACK = (0.25, 0.21, 0.17, 1.0)
+
+
+def _draw_bonus_strip(flows: list[Flow]) -> None:
+    """The bonus goods a building can do without, as a strip of icons, each over a bar filled by
+    how much of what it wanted of the good came last month, the amounts on hover: a home's long
+    list of comforts read at a glance."""
+    imgui.text_disabled("Bonus")
+    tip(f"Last month: {BONUS_TIP}")
+    room = imgui.get_content_region_avail().x
+    per_row = max(1, int((room + BONUS_GAP) // (BONUS_ICON + BONUS_GAP)))
+    draw_list = imgui.get_window_draw_list()
+    for index, flow in enumerate(flows):
+        if index % per_row:
+            imgui.same_line(0, BONUS_GAP)
+        imgui.dummy((BONUS_ICON, BONUS_ICON + BONUS_BAR + 2))
+        low = imgui.get_item_rect_min()
+        draw_good_icon(draw_list, flow.good, (low.x, low.y), BONUS_ICON)
+        top = low.y + BONUS_ICON + 2
+        share = min(1.0, flow.done / flow.wanted) if flow.wanted else 0.0
+        draw_list.add_rect_filled(
+            (low.x, top), (low.x + BONUS_ICON, top + BONUS_BAR), color_u32(BAR_TRACK)
+        )
+        if share > 0:
+            draw_list.add_rect_filled(
+                (low.x, top), (low.x + BONUS_ICON * share, top + BONUS_BAR), color_u32(GROWN)
+            )
+        tip(f"{icon_name(flow.good)}\n{amount_text(flow.done, flow.wanted)} a month")
 
 
 def mood_colour(row: BuildingRow) -> tuple[float, float, float, float]:

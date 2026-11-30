@@ -209,10 +209,14 @@ def describe(
         )
     return HexDetails(
         title=biome_of(tile).name.replace("_", " ").capitalize(),
-        land=(
-            f"{tile.relief.name.lower()}, {tile.vegetation.name.lower()}, "
-            f"{tile.temperature.name.lower()} climate, {tile.height_m} m up"
-            + _deposit_note(tile_map, cell)
+        land="  ·  ".join(
+            (
+                tile.relief.name.lower(),
+                tile.vegetation.name.lower(),
+                f"{tile.temperature.name.lower()} climate",
+                f"{tile.height_m} m",
+                *_deposit_note(tile_map, cell),
+            )
         ),
         cell=cell,
         satisfaction=Satisfaction(level).name.lower() if level >= 0 else "nothing trades here",
@@ -351,11 +355,11 @@ def mood_text(row: BuildingRow) -> str:
     return f"{row.satisfaction} {row.percent:.0%}"
 
 
-def _deposit_note(tile_map: TileMap, cell: Cell) -> str:
+def _deposit_note(tile_map: TileMap, cell: Cell) -> tuple[str, ...]:
     """Names the deposit under a cell, if there is one."""
     if tile_map.deposits is None or tile_map.deposits[cell] in (Deposit.NONE, Deposit.GARRISON):
-        return ""
-    return f"; {Deposit(int(tile_map.deposits[cell])).name.lower()} deposit"
+        return ()
+    return (f"{Deposit(int(tile_map.deposits[cell])).name.lower()} deposit",)
 
 
 def _stock(growth: Growth, kind: BuildingKind, flat: int) -> list[tuple[Need, float]]:
