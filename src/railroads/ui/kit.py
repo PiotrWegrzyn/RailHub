@@ -567,6 +567,55 @@ def chip(text: str, what: str = "") -> None:
         tip(what)
 
 
+def stat_tile(icon: str, label: str, value: str, width: float, what: str = "") -> None:
+    """A figure on a small card `width` wide: a round gunmetal pad with its icon, its label small
+    and greyish over its value in ink, cut short at the card's edge, all of it and `what` it
+    means on hover."""
+    line = imgui.get_text_line_height()
+    height = 2 * line + 16
+    low = imgui.get_cursor_screen_pos()
+    imgui.dummy((width, height))
+    draw = imgui.get_window_draw_list()
+    high = (low.x + width, low.y + height)
+    draw.add_rect_filled(low, high, rgba_u32(FACE), 8.0)
+    draw.add_rect(low, high, rgba_u32(HAIRLINE), 8.0, thickness=1.0)
+    pad = 26.0
+    centre = (low.x + 8 + pad / 2, low.y + height / 2)
+    draw.add_circle_filled(centre, pad / 2, rgba_u32(GUNMETAL), 24)
+    glyph = imgui.calc_text_size(icon)
+    draw.add_text((centre[0] - glyph.x / 2, centre[1] - glyph.y / 2), rgba_u32(BONE), icon)
+    left = low.x + 16 + pad
+    draw.push_clip_rect((left, low.y), (high[0] - 6, high[1]), True)
+    draw.add_text((left, low.y + 7), rgba_u32(MUTED), label)
+    draw.add_text((left, low.y + 9 + line), rgba_u32(INK), value)
+    draw.pop_clip_rect()
+    if imgui.is_item_hovered():
+        imgui.begin_tooltip()
+        imgui.text(f"{label}: {value}")
+        if what:
+            imgui.push_text_wrap_pos(imgui.get_font_size() * 30)
+            imgui.text_disabled(what)
+            imgui.pop_text_wrap_pos()
+        imgui.end_tooltip()
+
+
+def showcase(low: tuple[float, float], high: tuple[float, float]) -> None:
+    """A display case for a model: a beige ground with a bronze rim and a lighter floor along its
+    foot, the model drawn on it after."""
+    draw = imgui.get_window_draw_list()
+    draw.add_rect_filled(low, high, rgba_u32(BEIGE), 10.0)
+    floor = high[1] - (high[1] - low[1]) * 0.28
+    draw.add_rect_filled_multi_color(
+        (low[0] + 2, floor),
+        (high[0] - 2, high[1] - 2),
+        rgba_u32((*TRACK[:3], 0.0)),
+        rgba_u32((*TRACK[:3], 0.0)),
+        rgba_u32(TRACK),
+        rgba_u32(TRACK),
+    )
+    draw.add_rect(low, high, rgba_u32(BRONZE), 10.0, thickness=2.0)
+
+
 def none_mark() -> None:
     """A greyish dash in the middle of the room left on the line, for nothing to show."""
     room = imgui.get_content_region_avail().x
