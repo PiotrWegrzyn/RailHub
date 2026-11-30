@@ -5,7 +5,7 @@ from builders import flat_map
 from railroads.sim.constructions import Building, BuildingKind, Constructions
 from railroads.sim.grids import Cell
 from railroads.ui.pixel import town_roads as town_roads_module
-from railroads.ui.pixel.town_roads import Passable, Roads, corner_key, town_roads
+from railroads.ui.pixel.town_roads import KeptRoads, Passable, Roads, corner_key, town_roads
 
 
 def built(*placed: tuple[Cell, BuildingKind]) -> Constructions:
@@ -85,15 +85,37 @@ def test_loose_pieces_of_road_join_round_the_cells(monkeypatch: pytest.MonkeyPat
     assert pieces(joined) == 1
 
 
-def test_roads_laid_with_what_an_earlier_laying_knew_match_roads_laid_afresh() -> None:
+def test_roads_laid_with_what_an_earlier_laying_kept_match_roads_laid_afresh() -> None:
     constructions = built(((4, 4), BuildingKind.HOUSE), ((4, 7), BuildingKind.HOUSE))
-    passable = Passable()
-    town_roads(constructions, passable)
+    kept = KeptRoads()
+    town_roads(constructions, kept)
     constructions.build(Building((6, 5), BuildingKind.FACTORY))
 
-    kept = town_roads(constructions, passable)
+    roads = town_roads(constructions, kept)
 
-    assert np.array_equal(kept.segments, town_roads(constructions).segments)
+    assert np.array_equal(roads.segments, town_roads(constructions).segments)
+
+
+def test_kept_roads_follow_buildings_put_up_and_cleared_away_many_times() -> None:
+    rng = np.random.default_rng(3)
+    constructions = built()
+    kept = KeptRoads()
+    standing: list[Building] = []
+    same = []
+    for _ in range(30):
+        for _ in range(int(rng.integers(1, 6))):
+            if standing and rng.random() < 0.4:
+                constructions.remove(standing.pop(int(rng.integers(len(standing)))))
+            else:
+                cell = (int(rng.integers(2, 14)), int(rng.integers(2, 14)))
+                building = Building(cell, BuildingKind.HOUSE)
+                if constructions.why_not(building) is None:
+                    constructions.build(building)
+                    standing.append(building)
+        roads = town_roads(constructions, kept)
+        same.append(np.array_equal(roads.segments, town_roads(constructions).segments))
+
+    assert all(same)
 
 
 def test_what_is_known_of_the_edges_is_forgotten_once_the_land_changes() -> None:
