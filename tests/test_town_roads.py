@@ -1,10 +1,11 @@
+import numpy as np
 import pytest
 
 from builders import flat_map
 from railroads.sim.constructions import Building, BuildingKind, Constructions
 from railroads.sim.grids import Cell
 from railroads.ui.pixel import town_roads as town_roads_module
-from railroads.ui.pixel.town_roads import Roads, corner_key, town_roads
+from railroads.ui.pixel.town_roads import Passable, Roads, corner_key, town_roads
 
 
 def built(*placed: tuple[Cell, BuildingKind]) -> Constructions:
@@ -82,3 +83,26 @@ def test_loose_pieces_of_road_join_round_the_cells(monkeypatch: pytest.MonkeyPat
 
     assert pieces(apart) > 1
     assert pieces(joined) == 1
+
+
+def test_roads_laid_with_what_an_earlier_laying_knew_match_roads_laid_afresh() -> None:
+    constructions = built(((4, 4), BuildingKind.HOUSE), ((4, 7), BuildingKind.HOUSE))
+    passable = Passable()
+    town_roads(constructions, passable)
+    constructions.build(Building((6, 5), BuildingKind.FACTORY))
+
+    kept = town_roads(constructions, passable)
+
+    assert np.array_equal(kept.segments, town_roads(constructions).segments)
+
+
+def test_what_is_known_of_the_edges_is_forgotten_once_the_land_changes() -> None:
+    grid = flat_map().grid
+    land = np.ones(grid.shape, dtype=bool)
+    passable = Passable()
+    passable.of(grid, land)[((0, 0), (1, 1))] = True
+    land[0, 0] = False
+
+    known = passable.of(grid, land)
+
+    assert known == {}

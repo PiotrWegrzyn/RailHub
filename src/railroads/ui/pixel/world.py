@@ -190,9 +190,9 @@ class PixelWorld:
     def buildings_changed_steps(self, cells: Iterable[Cell]) -> Steps[set[tuple[int, int]]]:
         """buildings_changed in steps, nothing changing the world between them."""
         self._grade()
-        self.ground.refresh()
+        yield from self.ground.refresh_steps()
         yield
-        self.scenery = Scenery.of(
+        self.scenery = yield from Scenery.of_steps(
             self.tile_map,
             self.constructions,
             self.projection,
