@@ -133,7 +133,7 @@ from railroads.sim.tiles import (
 from railroads.sim.towns import Towns
 from railroads.sim.trade import BONUS_PER_GOOD, Trade, levels_of
 from railroads.sim.year_caches import year_cached
-from railroads.sim.yearly import demands_of, makes_of
+from railroads.sim.yearly import demands_of, makes_of, swaps_of
 
 if TYPE_CHECKING:
     from railroads.sim.happenings import Happenings
@@ -177,7 +177,7 @@ def inputs_of(kind: BuildingKind, year: int) -> tuple[frozenset[BuildingKind], .
     boosts are no main input, and an input another can stand in for is met by either."""
     recipe = RECIPES.get(kind)
     if recipe is not None:
-        swaps = recipe.swaps_in(year)
+        swaps = swaps_of(kind, recipe, year)
         needs = [
             (need, *(swaps[need][:1] if need in swaps else ())) for need in recipe.inputs(year)
         ]
