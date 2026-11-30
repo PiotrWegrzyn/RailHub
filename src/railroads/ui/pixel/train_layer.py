@@ -65,6 +65,11 @@ PAGES_BUDGET = 128 * 1024 * 1024
 PAGES_TIME = 0.006
 # How long a train takes to come into sight once the pictures of all its parts are ready.
 TRAIN_FADE = 0.5
+# How far either side of a part's middle, in cells, the ground's height is looked at to tilt the
+# part's picture to the slope it stands on, and how far either side of a point on a piece of
+# track, as a share of the piece, the track's height over the ground is to find how it climbs.
+TILT_REACH = 0.05
+CLIMB_STEP = 0.01
 # How big the engine of a train standing in an engine shed's stall is drawn, as a share of its size
 # on the line: drawn at the houses' scale it fits its stall (railroads.sim.sheds) as it is.
 MINI = 1.0
@@ -173,20 +178,35 @@ class TrainLayer:
                 alpha = min(1.0, (now - self._appeared[train.name]) / TRAIN_FADE)
                 # How far up the picture the part rides over the ground: on a bridge or the
                 # track climbing to one, and a maglev on its guideway.
-                rise = 0.0 if nose is not None else self.lanes.rise(train.path, train.along - back)
+                rise, slope = (
+                    (0.0, 0.0)
+                    if nose is not None
+                    else self.lanes.climb(train.path, train.along - back)
+                )
                 rise += GUIDEWAY_LIFT if guided else 0.0
-                found.append((placed, shift, look, size, nose, rise, alpha))
+                ends = None if nose is not None else _ends(placed, slope)
+                found.append((placed, shift, look, size, nose, rise, alpha, ends))
         parts = []
         if found:
-            xs = np.array([placed[0][0] for placed, *_ in found])
-            ys = np.array([placed[0][1] for placed, *_ in found])
+            ends = [part[-1] for part in found]
+            points = [placed[0] for placed, *_ in found] + [
+                point for end in ends if end is not None for point in end[:2]
+            ]
+            xs = np.array([point[0] for point in points])
+            ys = np.array([point[1] for point in points])
             ax, ay = projection.to_pixels(xs, ys)
-            ay = ay - self.world.elevation.lift(xs, ys)
-            for k, (((_, _), (dx, dy)), shift, look, size, nose, rise, alpha) in enumerate(found):
+            lifts = self.world.elevation.lift(xs, ys)
+            count = len(found)
+            tilts = _tilts(ends, ax[count:], ay[count:], lifts[count:])
+            ay = ay[:count] - lifts[:count]
+            for k, (((_, _), (dx, dy)), shift, look, size, nose, rise, alpha, _) in enumerate(
+                found
+            ):
                 sx = origin[0] + round((float(ax[k]) + shift[0]) * snap) * scale / snap
                 sy = origin[1] + round((float(ay[k]) + shift[1] - rise) * snap) * scale / snap
                 order = (sy + rise * scale, rise)
-                parts.append((order, sy, sx, look, math.atan2(dy, dx), size, nose, alpha))
+                heading = math.atan2(dy, dx)
+                parts.append((order, sy, sx, look, heading, size, nose, alpha, tilts[k]))
         # Back to front by where each part stands over the ground, so a train on a bridge is
         # drawn after the ground under it, and over a train passing under it.
         parts.sort(key=lambda part: part[0])
@@ -194,7 +214,7 @@ class TrainLayer:
         for look in wanted:
             self.sprites.draw(look)
         drawn: set[tuple[object, int]] = set()
-        for _, sy, sx, look, heading, size, nose, alpha in parts:
+        for _, sy, sx, look, heading, size, nose, alpha, tilt in parts:
             page, fine = (None, factor) if factor == 1 else self._page_or_nearest(look, factor)
             if page is None:
                 px, py, w, h, anchor_x, anchor_y = self.sprites.place(look, heading)
@@ -212,14 +232,32 @@ class TrainLayer:
             top = sy - anchor_y * per
             if nose is not None:
                 draw_list.push_clip_rect(*nose, True)
-            draw_list.add_image(
-                imgui.ImTextureRef(texture.texture_id()),
-                (left, top),
-                (left + w * per, top + h * per),
-                (px / width, py / height),
-                ((px + w) / width, (py + h) / height),
-                imgui.color_convert_float4_to_u32(imgui.ImVec4(1.0, 1.0, 1.0, alpha)),
-            )
+            right, bottom = left + w * per, top + h * per
+            uv0, uv1 = (px / width, py / height), ((px + w) / width, (py + h) / height)
+            color = imgui.color_convert_float4_to_u32(imgui.ImVec4(1.0, 1.0, 1.0, alpha))
+            if tilt is None:
+                draw_list.add_image(
+                    imgui.ImTextureRef(texture.texture_id()),
+                    (left, top),
+                    (right, bottom),
+                    uv0,
+                    uv1,
+                    color,
+                )
+            else:
+                corners = [
+                    _tilted(tilt, sx, sy, x, y)
+                    for x, y in ((left, top), (right, top), (right, bottom), (left, bottom))
+                ]
+                draw_list.add_image_quad(
+                    imgui.ImTextureRef(texture.texture_id()),
+                    *corners,
+                    uv0,
+                    (uv1[0], uv0[1]),
+                    uv1,
+                    (uv0[0], uv1[1]),
+                    color,
+                )
             if nose is not None:
                 draw_list.pop_clip_rect()
         self._let_go(drawn)
@@ -658,6 +696,23 @@ class Lanes:
         assert stretch.piece is not None
         return self.track.rise_at(stretch.piece, share)
 
+    def climb(self, path: list[Point], along: float) -> tuple[float, float]:
+        """How many art pixels over the ground the track a point `along` cells into the path
+        lies on runs there (rise), and how many more it runs for each cell further along the
+        path: climbing to a bridge, or down from one."""
+        found = self._on_piece(path, along)
+        if found is None:
+            return 0.0, 0.0
+        stretch, share, forward = found
+        assert stretch.piece is not None
+        rise = self.track.rise_at(stretch.piece, share)
+        low, high = max(0.0, share - CLIMB_STEP), min(1.0, share + CLIMB_STEP)
+        per_share = (
+            self.track.rise_at(stretch.piece, high) - self.track.rise_at(stretch.piece, low)
+        ) / (high - low)
+        first, second = stretch.halves
+        return rise, per_share / (first + second) * (1.0 if forward else -1.0)
+
     def placed(self, path: list[Point], along: float) -> tuple[Point, Point] | None:
         """Where on the map a point `along` cells into the path lies on the track drawn there,
         and which way it goes: on its piece's centre line, which turns round the middle of its
@@ -998,6 +1053,72 @@ def train_picture(
         spot = (round(left) - low_x, round(top) - low_y)
         canvas.alpha_composite(part, spot)
     return np.asarray(canvas).copy()
+
+
+def _ends(placed: tuple[Point, Point], slope: float) -> tuple[Point, Point, float]:
+    """Where on the map the points TILT_REACH cells ahead of and behind a part's middle lie, along
+    the way it faces there, and how much higher in art pixels its track runs over the ground
+    ahead than behind, `slope` art pixels for each cell."""
+    (x, y), (dx, dy) = placed
+    length = math.hypot(dx, dy) or 1.0
+    ux, uy = dx / length * TILT_REACH, dy / length * TILT_REACH
+    return (x + ux, y + uy), (x - ux, y - uy), slope * 2 * TILT_REACH
+
+
+def _tilts(
+    ends: list[tuple[Point, Point, float] | None],
+    px: npt.NDArray[np.float64],
+    py: npt.NDArray[np.float64],
+    lifts: npt.NDArray[np.float64],
+) -> list[tuple[float, float, float, float] | None]:
+    """How each part's picture is turned to the slope its track climbs (_tilted), from how much
+    higher the track lies ahead of it than behind (_ends), on a bridge's ramp and over hills
+    alike, given where in the picture the known ends lie, `px` and `py`, two to a part, and how
+    far the ground lifts them: the picture turned whole, as the line between its ends turns in
+    the picture, and lengthened or shortened along that line as that line is, which is all it
+    does where the track runs up or down the screen. None where it lies level."""
+    tilts: list[tuple[float, float, float, float] | None] = []
+    n = 0
+    for end in ends:
+        if end is None:
+            tilts.append(None)
+            continue
+        climb = end[2] + float(lifts[n] - lifts[n + 1])
+        across, down = float(px[n] - px[n + 1]), float(py[n] - py[n + 1])
+        n += 2
+        level = math.hypot(across, down)
+        if abs(climb) < 1e-6 or level < 1e-9:
+            tilts.append(None)
+            continue
+        raised = math.hypot(across, down - climb)
+        turn = math.atan2(down - climb, across) - math.atan2(down, across)
+        turn = (turn + math.pi) % (2 * math.pi) - math.pi
+        if abs(turn) > math.pi / 2:
+            tilts.append(None)
+            continue
+        longer = min(1.6, max(0.6, raised / level)) - 1.0
+        ex, ey = across / level, down / level
+        cos, sin = math.cos(turn), math.sin(turn)
+        s11, s12, s22 = 1.0 + longer * ex * ex, longer * ex * ey, 1.0 + longer * ey * ey
+        tilts.append(
+            (
+                cos * s11 - sin * s12,
+                cos * s12 - sin * s22,
+                sin * s11 + cos * s12,
+                sin * s12 + cos * s22,
+            )
+        )
+    return tilts
+
+
+def _tilted(
+    tilt: tuple[float, float, float, float], sx: float, sy: float, x: float, y: float
+) -> Vec2:
+    """A corner of a part's picture at `x`, `y` on the screen, turned to the slope it climbs
+    about the part's middle at `sx`, `sy`, by `tilt` as _tilts works it out."""
+    a, b, c, d = tilt
+    dx, dy = x - sx, y - sy
+    return (sx + a * dx + b * dy, sy + c * dx + d * dy)
 
 
 def _car_look(car: Car, engine: Engine, turn: int) -> tuple[object, float]:
