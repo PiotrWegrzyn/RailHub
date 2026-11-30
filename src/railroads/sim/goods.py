@@ -1070,8 +1070,8 @@ _NEEDS: Mapping[BuildingKind, Mapping[Need, float]] = MappingProxyType(
         BuildingKind.LOGGING_CAMP: {Need.MACHINERY: 3},
         BuildingKind.RAILWAY_WORKS: {Need.STEEL: 120, Need.CASTINGS: 4},
         BuildingKind.POWER_PLANT: {Need.COAL: 100},
-        BuildingKind.DIESEL_POWER_PLANT: {Need.FUEL: 5_000},
-        BuildingKind.GAS_POWER_PLANT: {Need.GAS: 1_500},
+        BuildingKind.DIESEL_POWER_PLANT: {Need.FUEL: 60},
+        BuildingKind.GAS_POWER_PLANT: {Need.GAS: 250},
         BuildingKind.SPACE_CENTER: {Need.ELECTRONICS: 200, Need.FUEL: 600, Need.FOOD: 200},
         BuildingKind.PEAR_HQ: {Need.ELECTRONICS: 300, Need.FOOD: 600},
         BuildingKind.GIGAFACTORY: {
