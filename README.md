@@ -646,13 +646,13 @@ window (H) lists the same.
 | Incense grove | 10 incense |  |  |
 | Trapper | 2 furs |  |  |
 | Mink farm (1900) | 2 furs |  |  |
-| Silk farm | 3 silk |  |  |
+| Silk farm | 13 silk |  |  |
 | Cocoa plantation | 5 cocoa |  |  |
 | Potato farm (1600) | 6 potatoes |  | 1.2 fuel (from oil and fuel demand 11) |
 | Rice paddy | 13 rice |  | 1.2 fuel (from oil and fuel demand 11) |
 | Soy field | 6 soybeans |  | 1.2 fuel (from oil and fuel demand 11) |
 | Maize field | 13 maize |  | 1.2 fuel (from oil and fuel demand 11) |
-| Tea plantation | 12 tea |  |  |
+| Tea plantation | 3.5 tea |  |  |
 | Tofu maker | 40 tofu | 16 soybeans |  |
 | Miso maker | 40 miso | 7.2 soybeans, 4.4 rice, 2.92 salt |  |
 | Fish drying shed | 40 dried fish | 16 fish, 4 salt |  |
@@ -676,7 +676,7 @@ window (H) lists the same.
 | Iron mine (era 2) | 15 iron ore |  | 1.5 machinery (from machines and tools demand 8), 3 fuel (from oil and fuel demand 11) |
 | Copper mine (era 4) | 19 copper |  | 3 fuel (from oil and fuel demand 11) |
 | Gold mine | 6 gold |  | 1.2 fuel (from oil and fuel demand 11) |
-| Diamond mine | 6 diamonds |  | 1.2 fuel (from oil and fuel demand 11) |
+| Diamond mine | 2 diamonds |  | 1.2 fuel (from oil and fuel demand 11) |
 | Silver mine | 8 silver |  |  |
 | Oil well (era 2) | 50 oil, 15 gas |  |  |
 | Salt works | 36 salt |  | 3 fuel (from oil and fuel demand 11) |
@@ -689,7 +689,7 @@ window (H) lists the same.
 | Mega port |  |  | 25 fuel (from era 2) |
 | Factory (1780) | 20 goods | 6.667 planks, 6.667 steel (from era 2) | 2 paper (from mail and press demand 10), 1 bricks, 1 cement (from era 3) |
 | Big factory (1780) | 60 goods | 20 steel (from era 2), 20 copper (from era 4) | 6 paper (from mail and press demand 10), 3 bricks, 3 cement (from era 3) |
-| Mega factory (1780) | 170 goods | 56.67 steel (from era 2), 28.33 copper (from era 4), 28.33 machinery (from era 3) | 17 paper (from mail and press demand 10), 8 bricks, 8 cement (from era 3) |
+| Mega factory (1780) | 170 goods | 47.6 steel (from era 2), 23.8 copper (from era 4), 23.8 machinery (from era 3) | 17 paper (from mail and press demand 10), 8 bricks, 8 cement (from era 3) |
 | Cannery (1810) | 200 cans | 60 fruit, 20 steel (from era 2) |  |
 | Textile mill (1780) | 25 clothes, 6 luxury goods | 62.5 fibre, 9 silk |  |
 | Furniture maker | 12 furniture | 13.2 planks | 6 wax, 6 leather (from textiles and household demand 9) |
@@ -708,7 +708,7 @@ window (H) lists the same.
 | Tank factory (era 5) | 12 tanks | 72 steel (from era 2), 24 fuel (from era 2) |  |
 | Aircraft factory (era 5) | 12 planes | 36 steel (from era 2), 12 copper (from era 4), 12 fuel (from era 2), 12 electronics (from era 6) |  |
 | Steel mill (era 2) | 30 steel | 37.5 iron ore (from era 2), 75 coal (from 1700), 75 gas (from oil and fuel demand 13) |  |
-| Shipyard | 20 goods | 13.33 steel (from era 2), 6.667 planks |  |
+| Shipyard | 20 goods | 10.8 steel (from era 2), 5.4 planks |  |
 | Sawmill | 25 planks, 5 wood chips | 25 logs | 3 machinery (from era 3), 2 fuel (from oil and fuel demand 11) |
 | Soy sauce brewery | 17 soy sauce | 5.1 soybeans, 5.1 wheat, 2.04 salt |  |
 | Gasworks (era 2) | 40 gas | 20 coal (from 1700) |  |
@@ -726,8 +726,8 @@ window (H) lists the same.
 | Sake brewery | 10 sake | 20 rice |  |
 | Tannery | 25 leather | 12.5 livestock | 6.25 limestone |
 | Shoe factory (1850) | 12 shoes | 14.4 leather | 6 wax |
-| Plastics works (era 6) | 60 plastics | 30 oil (from era 2), 30 chemicals (from era 3) |  |
-| Appliance factory (era 6) | 20 appliances | 20 steel (from era 2), 10 copper (from era 4), 10 plastics (from era 6), 5 electronics (from era 6) |  |
+| Plastics works (era 6) | 60 plastics | 21 oil (from era 2), 21 chemicals (from era 3) |  |
+| Appliance factory (era 6) | 20 appliances | 6.4 steel (from era 2), 3.2 copper (from era 4), 3.2 plastics (from era 6), 1.6 electronics (from era 6) |  |
 | Paper mill (1150) | 60 paper | 11.4 wood chips | 15 chemicals (from era 3) |
 | Printing works (1600) | 300 newspapers | 60 paper (from 1150) |  |
 | Sugar refinery (1800) | 10 refined sugar | 9 sugar | 6.667 heating, 1 paper (from 1150), 1 limestone |
@@ -740,7 +740,7 @@ window (H) lists the same.
 | Juice works (1870) | 60 juice | 24.6 fruit, 24.6 glass, 12.3 plastics (from era 6) | 3 refined sugar (from 1800) |
 | Big juice works (1870) | 225 juice | 92.25 fruit, 92.25 glass, 46.12 plastics (from era 6) | 11.25 refined sugar (from 1800) |
 | Mega juice works (1870) | 843.8 juice | 345.9 fruit, 345.9 glass, 173 plastics (from era 6) | 42.19 refined sugar (from 1800) |
-| Cola bottling plant | 60 cola | 11.4 refined sugar (from 1800), 4.44 chemicals (from era 3), 2.22 coffee (from 1700) | 12 glass |
+| Cola bottling plant | 60 cola | 9.18 refined sugar (from 1800), 3.6 chemicals (from era 3), 1.8 coffee (from 1700) | 12 glass |
 | Big steel mill (era 2) | 75 steel | 93.75 iron ore (from era 2), 187.5 coal (from 1700), 187.5 gas (from oil and fuel demand 13) |  |
 | Mega steel mill (era 2) | 187.5 steel | 234.4 iron ore (from era 2), 468.8 coal (from 1700), 468.8 gas (from oil and fuel demand 13) |  |
 | Big potter | 62.5 pots | 31.25 clay |  |
@@ -799,10 +799,10 @@ window (H) lists the same.
 | Mega butcher (1600) | 984.4 meat | 423.3 animals |  |
 | Big shoe factory (1850) | 30 shoes | 36 leather | 15 wax |
 | Mega shoe factory (1850) | 75 shoes | 90 leather | 37.5 wax |
-| Big plastics works (era 6) | 150 plastics | 75 oil (from era 2), 75 chemicals (from era 3) |  |
-| Mega plastics works (era 6) | 375 plastics | 187.5 oil (from era 2), 187.5 chemicals (from era 3) |  |
-| Big appliance factory (era 6) | 50 appliances | 50 steel (from era 2), 25 copper (from era 4), 25 plastics (from era 6), 12.5 electronics (from era 6) |  |
-| Mega appliance factory (era 6) | 125 appliances | 125 steel (from era 2), 62.5 copper (from era 4), 62.5 plastics (from era 6), 31.25 electronics (from era 6) |  |
+| Big plastics works (era 6) | 150 plastics | 52.5 oil (from era 2), 52.5 chemicals (from era 3) |  |
+| Mega plastics works (era 6) | 375 plastics | 131.2 oil (from era 2), 131.2 chemicals (from era 3) |  |
+| Big appliance factory (era 6) | 50 appliances | 16 steel (from era 2), 8 copper (from era 4), 8 plastics (from era 6), 4 electronics (from era 6) |  |
+| Mega appliance factory (era 6) | 125 appliances | 40 steel (from era 2), 20 copper (from era 4), 20 plastics (from era 6), 10 electronics (from era 6) |  |
 | Big paper mill (1150) | 150 paper | 28.5 wood chips | 37.5 chemicals (from era 3) |
 | Mega paper mill (1150) | 375 paper | 71.25 wood chips | 93.75 chemicals (from era 3) |
 | Big printing works (1600) | 750 newspapers | 150 paper (from 1150) |  |
@@ -826,7 +826,7 @@ window (H) lists the same.
 | Saddler | 3 luxury goods | 12 leather |  |
 | Manor |  | 60 food, 6 heating, 4 wine, 1.3 luxury goods (from 1700) | 2 furniture, 3 cola (from food and drink demand 13) |
 | Theatre |  | 6 clothes (from 1780), 3 glass, 3 paper (from 1150) | 3 wax, 1 luxury goods (from 1700) |
-| Hospital (1850) |  | 30 food, 3 heating, 6 chemicals (from era 3), 3 glass | 6 wax |
+| Hospital (1850) |  | 185 food, 18 heating, 37 chemicals (from era 3), 18 glass | 37 wax |
 | Space center |  | 200 electronics (from era 6), 600 fuel (from era 2), 200 food |  |
 | Pear Company headquarters |  | 300 electronics (from era 6), 600 food |  |
 | Royal palace |  | 120 food, 30 wine, 12 porcelain | 12 furniture, 12 wax |
@@ -835,12 +835,12 @@ window (H) lists the same.
 | Film studio |  | 30 chemicals (from era 3), 30 clothes (from 1780), 20 electronics (from era 6) |  |
 | Amusement park |  | 120 food, 30 fuel (from era 2) | 60 beer |
 | Olympic stadium |  | 300 food | 120 beer, 120 newspapers (from 1600) |
-| Tavern |  | 14 alcohol | 12 food |
+| Tavern |  | 23 alcohol | 19 food |
 | Department store (1950) |  | 1.6 clothes (from 1780), 1.6 shoes (from 1850), 3 porcelain, 6 appliances (from era 6) | 0.81 furniture |
 | Hotel (1900) |  | 50 food, 1.7 wine | 6 beer, 6 newspapers (from 1600), 0.55 luxury goods (from 1700) |
 | Club (1900) |  | 50 alcohol | 3 chemicals (from era 3) |
 | Sushi hut |  | 40 fish, 40 rice | 6 soy sauce |
-| Builder's yard |  | 2 bricks, 2 cement (from era 3), 6 glass | 20 planks |
+| Builder's yard |  | 4 bricks, 4 cement (from era 3), 12 glass | 40 planks |
 | Filling station (1920) |  | 2.4 fuel (from era 2) |  |
 | Big carpet weaver (1700) | 7.5 luxury goods | 30 fibre |  |
 | Mega carpet weaver (1700) | 18.75 luxury goods | 75 fibre |  |
@@ -881,9 +881,9 @@ newspapers are never drawn.
 | Tier | Worth a month | Goods, units a month |
 |---|---|---|
 | Common | $600 | wheat 113.2, logs 46.15, potatoes 37.5, rice 113.2, chickens 46.15, milk 46.15, apples 28.57, bananas 28.57, dates 28.57, oranges 28.57, sugar 22.22, fish 28.57, sand 54.55, soybeans 37.5, maize 113.2, tofu 37.5, bricks 4.615, meat 46.15, dairy products 37.5, planks 30, wood chips 30, coal 30, gas 30, clay 80, limestone 54.55, miso 24, cement 1.538, steel 3.75 |
-| Rare | $2,400 | refined sugar 36.92, sausages 80, fertiliser 72.73, barrels 57.14, salt 72.73, iron ore 92.31, cans 60, wool 60, grapes 88.89, fuel 60, soy sauce 80, hops 100, glass 57.14, paper 75, juice 38.71, oil 68.57, cotton 58.54, flax 52.17, chemicals 30, leather 45.28, stove tiles 40, copper 40, wax 40, castings 28.24, incense 22.86, steel 15 |
-| Epic | $4,800 | rubber 84.21, tea 60, plastics 60, coffee 106.7, furniture 22.86, beer 505.3, porcelain 96, clothes 32, sake 150, shoes 15, electronics 14.55, goods 16, vodka 20, tools 16, wine 5.647, guns 19.2, machinery 10.21, appliances 7.385, luxury goods 7.385, steel 30 |
-| Legendary | $10,000 | gold 28.57, diamonds 2.5, cars 1, tanks 0.5882, planes 0.4 |
+| Rare | $2,400 | refined sugar 32, sausages 80, fertiliser 72.73, barrels 57.14, salt 72.73, iron ore 92.31, cans 60, wool 60, grapes 88.89, fuel 60, soy sauce 80, hops 100, glass 57.14, paper 75, juice 38.71, oil 68.57, cotton 58.54, flax 52.17, chemicals 30, leather 45.28, stove tiles 40, copper 40, wax 40, castings 28.24, incense 22.86, steel 15 |
+| Epic | $4,800 | rubber 84.21, tea 80, plastics 48, coffee 106.7, furniture 22.86, beer 505.3, porcelain 96, clothes 32, sake 150, shoes 15, electronics 14.55, goods 16, vodka 20, tools 16, wine 5.647, guns 19.2, machinery 10.21, appliances 5.926, luxury goods 7.385, steel 30 |
+| Legendary | $10,000 | gold 28.57, diamonds 10, cars 1, tanks 0.5882, planes 0.4 |
 <!-- end table -->
 
 A port the player controls can ship goods to another port they control: an ordinary port one
@@ -1276,11 +1276,12 @@ own pixel art.
 | Ty2 2-10-0 | heavy freight | 1939–1940 (then the Big articulated) | coal demand level 12 | steam | 39 km/h | 38 s | 6 | $350,000 | 1.5 coal | 55 cells | [PKP class Ty2 (DRB Class 52), 1943: Ty2-559 at AGH, Kraków](https://en.wikipedia.org/wiki/DRB_Class_52) |
 | Big articulated | heavy freight | 1940–1960 (then the Heavy diesel) | coal demand level 13 | steam | 42 km/h | 35 s | 7 | $610,000 | 1.8 coal | 60 cells | [Union Pacific Big Boy, 1941](https://en.wikipedia.org/wiki/Union_Pacific_Big_Boy) |
 | Mikado 2-8-2 | general | 1944–1950 (then the Mixed-traffic diesel) | coal demand level 13 | steam | 72 km/h | 8 s | 6 | $405,000 | 1.5 coal | 60 cells | [PKP class Pt47](https://en.wikipedia.org/wiki/PKP_class_Pt47), [2-8-2 Mikado (type)](https://en.wikipedia.org/wiki/2-8-2) |
-| Diesel railcar | light | 1947–1981 (then the Sprinter unit) | farming demand level 13 | diesel | 78 km/h | 2 s | 3 | $34,000 | 0.12 diesel fuel | 80 cells | [Budd Rail Diesel Car](https://en.wikipedia.org/wiki/Budd_Rail_Diesel_Car) |
+| Diesel railcar | light | 1947–1963 (then the SM42 shunter) | farming demand level 13 | diesel | 78 km/h | 2 s | 3 | $34,000 | 0.12 diesel fuel | 80 cells | [Budd Rail Diesel Car](https://en.wikipedia.org/wiki/Budd_Rail_Diesel_Car) |
 | Mixed-traffic diesel | general | 1950–1971 (then the Universal diesel) | oil and fuel demand level 13 | diesel | 78 km/h | 7 s | 6 | $610,000 | 0.6 diesel fuel | 100 cells | [EMD F7](https://en.wikipedia.org/wiki/EMD_F7) |
 | Universal electric | general | 1958–1992 (then the Modern electric) | copper and rubber demand level 13 | electric | 144 km/h | 5 s | 7 | $2,400,000 | 1.1 electricity | - | [DB Class 103](https://en.wikipedia.org/wiki/DB_Class_103) |
 | Heavy diesel | heavy freight | 1960–1988 (then the Twin-unit diesel) | oil and fuel demand level 14 | diesel | 54 km/h | 30 s | 8 | $1,800,000 | 0.8 diesel fuel | 100 cells | [EMD SD40-2](https://en.wikipedia.org/wiki/EMD_SD40-2) |
 | Electric multiple unit | light | 1961–2001 (then the Modern electric unit) | textiles and household demand level 14 | electric | 108 km/h | 1.2 s | 4 | $60,000 | 0.3 electricity | - | [PKP class EN57](https://en.wikipedia.org/wiki/PKP_class_EN57) |
+| SM42 shunter | light | 1963–1981 (then the Sprinter unit) | farming demand level 14 | diesel | 90 km/h | 2 s | 3 | $52,000 | 0.15 diesel fuel | 90 cells | [PKP class SM42 (Fablok 6D), 1963](https://en.wikipedia.org/wiki/PKP_class_SM42) |
 | Bullet train | express | 1964–1985 (then the High-speed electric) | passengers demand level 14 | electric | 210 km/h | 7 s | 6 + dining car | $2,750,000 | 1.1 electricity | - | [0 Series Shinkansen, 1964](https://en.wikipedia.org/wiki/0_Series_Shinkansen) |
 | Universal diesel | general | 1971–2002 (then the Modern diesel) | oil and fuel demand level 14 | diesel | 105 km/h | 6 s | 7 | $1,800,000 | 0.7 diesel fuel | 120 cells | [PKP class SU46](https://en.wikipedia.org/wiki/PKP_class_SU46) |
 | Sprinter unit | light | 1981–1998 (then the Light diesel unit) | farming demand level 15 | diesel | 96 km/h | 2 s | 3 | $81,000 | 0.15 diesel fuel | 100 cells | [British Rail Class 150](https://en.wikipedia.org/wiki/British_Rail_Class_150) |
@@ -1424,9 +1425,9 @@ what buildings' shares cost show the marked-up prices.
 |---|---|
 | $10 or less | bread 3, maize 5.3, rice 5.3, wheat 5.3, clay 7.5, beer 9.5 |
 | $11-20 | limestone 11, sand 11, chickens 13, logs 13, meat 13, milk 13, newspapers 15.5, dairy products 16, eggs 16, potatoes 16, soybeans 16, tofu 16, pots 18, coal 20, gas 20, planks 20, wood chips 20 |
-| $21-40 | apples 21, bananas 21, cocoa 21, dates 21, fish 21, oranges 21, hops 24, miso 25, iron ore 26, dried fish 27, grapes 27, honey 27, sugar 27, pigs 30, sausages 30, soy sauce 30, paper 32, sake 32, fertiliser 33, salt 33, sheep 33, oil 35, cans 40, cattle 40, fuel 40, silk 40, wool 40 |
-| $41-200 | cotton 41, barrels 42, glass 42, coffee 45, flax 46, porcelain 50, furs 53, leather 53, rubber 57, copper 60, stove tiles 60, wax 60, juice 62, cola 65, refined sugar 65, chemicals 80, plastics 80, tea 80, castings 85, incense 105, bricks 130, silver 130, clothes 150, steel 160 |
-| over $200 | furniture 210, vodka 240, guns 250, goods 300, tools 300, shoes 320, electronics 330, gold 350, cement 390, machinery 470, appliances 650, luxury goods 650, wine 850, diamonds 4,000, cars 1e+04, tanks 1.7e+04, planes 2.5e+04 |
+| $21-40 | apples 21, bananas 21, cocoa 21, dates 21, fish 21, oranges 21, hops 24, miso 25, iron ore 26, dried fish 27, grapes 27, honey 27, sugar 27, pigs 30, sausages 30, soy sauce 30, paper 32, sake 32, fertiliser 33, salt 33, sheep 33, oil 35, cans 40, cattle 40, fuel 40, wool 40 |
+| $41-200 | cotton 41, barrels 42, glass 42, coffee 45, flax 46, porcelain 50, silk 50, furs 53, leather 53, rubber 57, copper 60, stove tiles 60, tea 60, wax 60, juice 62, cola 65, refined sugar 75, chemicals 80, castings 85, plastics 100, incense 105, bricks 130, silver 130, clothes 150, steel 160 |
+| over $200 | furniture 210, vodka 240, guns 250, goods 300, tools 300, shoes 320, electronics 330, gold 350, cement 390, machinery 470, luxury goods 650, appliances 810, wine 850, diamonds 1,000, cars 1e+04, tanks 1.7e+04, planes 2.5e+04 |
 <!-- end table -->
 
 Passengers pay $15 and mail $40, as they get off the train. A good is worth nothing where no

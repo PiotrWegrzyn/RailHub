@@ -1,9 +1,10 @@
 import numpy as np
 import pytest
 
-from builders import flat_map
-from railroads.sim.constructions import Building, BuildingKind, Constructions
+from builders import flat_map, joined_stations
+from railroads.sim.constructions import Building, BuildingKind, Constructions, Facility
 from railroads.sim.grids import Cell
+from railroads.sim.routes import add_facility
 from railroads.ui.pixel import town_roads as town_roads_module
 from railroads.ui.pixel.town_roads import KeptRoads, Passable, Roads, corner_key, town_roads
 
@@ -128,3 +129,13 @@ def test_what_is_known_of_the_edges_is_forgotten_once_the_land_changes() -> None
     known = passable.of(grid, land)
 
     assert known == {}
+
+
+def test_an_engine_shed_gets_a_road_along_every_edge_of_its_cell() -> None:
+    growth, railway = joined_stations()
+    railway.levels[(6, 3)] = 3
+    add_facility(growth, (6, 3), Facility.ENGINE_SHED, (6, 2), (0, 6))
+
+    roads = town_roads(growth.constructions)
+
+    assert edges_of_cell(growth.constructions, (6, 2)) <= edges_of(roads)

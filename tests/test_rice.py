@@ -11,7 +11,7 @@ from railroads.sim.breeding import VENUES
 from railroads.sim.constructions import BuildingKind, Constructions
 from railroads.sim.economy import Economy
 from railroads.sim.geo import Bounds
-from railroads.sim.goods import FITS, Good, Need
+from railroads.sim.goods import FITS, NEEDS, Good, Need
 from railroads.sim.growth import Growth
 from railroads.sim.ladders import (
     RICE_PADDIES,
@@ -156,4 +156,6 @@ def test_a_tavern_takes_sake_for_its_alcohol() -> None:
     trade = economy.trade(placed, holding(SAKE=200.0))
 
     poured, _ = trade.goods_got[(BuildingKind.TAVERN, Need.ALCOHOL)]
-    assert poured[position(trade, economy, (8, 8))] == pytest.approx(14.0)
+    assert poured[position(trade, economy, (8, 8))] == pytest.approx(
+        NEEDS[BuildingKind.TAVERN][Need.ALCOHOL]
+    )

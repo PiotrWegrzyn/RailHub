@@ -210,7 +210,10 @@ class TrainsWindow:
             | imgui.WindowFlags_.no_collapse.value
             | imgui.WindowFlags_.no_saved_settings.value
         )
-        with ornate_window("Trains", "trains", flags) as (expanded, still_open):
+        with ornate_window(f"{fa.ICON_FA_TRAIN}  Trains", "trains", flags) as (
+            expanded,
+            still_open,
+        ):
             if expanded:
                 self._draw_tabs(railway, supplies, ground, picture)
         self.open = still_open

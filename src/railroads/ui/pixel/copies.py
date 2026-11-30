@@ -103,6 +103,7 @@ def update_message(world: PixelWorld, seen: Seen) -> bytes | None:
         update["constructions"] = {k: v for k, v in constructions.items() if k != "tile_map"}
         update["vegetation"] = world.tile_map.vegetation
         update["station_levels"] = dict(world.station_levels)
+        update["motoring"] = world.ground.motoring
     if not update:
         return None
     return pickle.dumps(update, protocol=pickle.HIGHEST_PROTOCOL)
@@ -139,6 +140,7 @@ class WorldCopy:
             vegetation.setflags(write=False)
             object.__setattr__(world.tile_map, "vegetation", vegetation)
             world.station_levels = update["station_levels"]
+            world.ground.motoring = update["motoring"]
             world.buildings_changed(())
 
     def paint(self, number: int, drawing: Drawing) -> Rgba | None:

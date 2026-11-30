@@ -202,6 +202,7 @@ from railroads.ui.pixel.ground_palette import (
     SPARKLE_MIX,
     SPARKLE_SHARE,
     STAND_SPAN,
+    STREET_SETTS,
     SWIRL_SPOKES,
     SWIRL_TWIST,
     TAIGA_FLOOR,
@@ -249,6 +250,28 @@ from railroads.ui.pixel.relief import (
     sample,
     smooth,
 )
+from railroads.ui.pixel.road_paint import (
+    FINE_MARGIN,
+    JOIN_END,
+    JOIN_START,
+    KIND,
+    OUTER,
+    WIDEST,
+    asphalt,
+    dashes,
+    feet_of,
+    nearest_roads,
+    street,
+    track,
+)
+from railroads.ui.pixel.road_surfaces import (
+    ASPHALT,
+    DIRT,
+    SETTS,
+    STREET,
+    RoadSurfaces,
+    road_surfaces,
+)
 from railroads.ui.pixel.streams import (
     BANK_WIDTH,
     HALF_WIDTH,
@@ -271,11 +294,15 @@ class Ground:
         projection: PixelProjection,
         angle_deg: float,
         elevation: Elevation,
+        motoring: bool = False,
     ) -> None:
         self.tile_map = tile_map
         self.constructions = constructions
         self.projection = projection
         self.elevation = elevation
+        # Whether the streets of towns are asphalt yet (railroads.ui.pixel.road_surfaces.motoring),
+        # set by the world as the years go by.
+        self.motoring = motoring
         self._biomes = biome_grid(tile_map)
         land = tile_map.terrain == Terrain.LAND
         self._land = land
@@ -339,7 +366,17 @@ class Ground:
         self._woods = np.where(built, CLEARING, woods).astype(np.float32)
         yield
         self.roads = town_roads(self.constructions, self._kept_roads)
+        self.surfaces = road_surfaces(self.constructions, self.roads, self.motoring)
+        self.road_table = _road_table(self.roads, self.surfaces)
         self._road_boxes = _road_boxes(self.roads, self.projection)
+        before = getattr(self, "_surfaced", {})
+        self._surfaced = dict(
+            zip(map(tuple, self.roads.segments.tolist()), self.surfaces.kinds.tolist(), strict=True)
+        )
+        resurfaced = [
+            edge for edge, kind in self._surfaced.items() if before.get(edge, kind) != kind
+        ]
+        self.resurfaced = np.array(resurfaced, dtype=np.float64).reshape(-1, 4)
         yield
         grid = self.tile_map.grid
         self._plots = plots_of(self.constructions, FIELD_KINDS)
@@ -801,22 +838,84 @@ class Ground:
     def _lay_roads(
         self, canvas: FloatArray, left: int, top: int, k: int, shown: BoolArray | None
     ) -> None:
-        """Lays the cobbled roads of towns (railroads.ui.pixel.town_roads) over a picture of the ground from (`left`, `top`), `k`
-        pixels to an art pixel, off the minor rivers, on land."""
+        """Lays the cobbled roads of towns (railroads.ui.pixel.town_roads) over a picture of the
+        ground from (`left`, `top`), `k` pixels to an art pixel, off the minor rivers, on land:
+        where the nearest road is surfaced with setts or is a street
+        (railroads.ui.pixel.road_surfaces)."""
         rows, cols = canvas.shape[0] // k, canvas.shape[1] // k
-        segments = near_roads(self.roads, self._road_boxes, (left, top), (cols, rows))
-        if not len(segments):
+        table = near_roads(self.road_table, self._road_boxes, (left, top), (cols, rows))
+        if not np.isin(table[:, KIND], (SETTS, STREET)).any():
             return
         x, y, flat, ix, iy = self._patch_points((0, rows * k, 0, cols * k), left, top, k, None)
-        cover, kerb = road_cover(x, y, segments)
+        cover, kerb, street = road_cover(x, y, table)
         if not (cover > 0).any():
             return
         cover *= _on_map(canvas, shown)
         cover *= self._off_streams(x, y, flat)
         cover *= self._land.ravel()[flat]
         colour = road_colour(ix, iy, k)
+        colour[street] *= STREET_SETTS / ROAD_SETTS
         colour[kerb] = ROAD_KERB_COLOUR
         _over(canvas, colour / 255, cover)
+
+    def fine_roads(
+        self, canvas: FloatArray, left: int, top: int, k: int, shown: BoolArray | None = None
+    ) -> None:
+        """Lays the dirt tracks, the kerbs and pavements of streets and the asphalt of towns
+        (railroads.ui.pixel.road_paint) over a picture from (`left`, `top`), `k` pixels to an art
+        pixel, worked out at each of its pixels near them, off the minor rivers, on land, where
+        the picture shows the map."""
+        rows, cols = canvas.shape[0] // k, canvas.shape[1] // k
+        table = near_roads(self.road_table, self._road_boxes, (left, top), (cols, rows))
+        if not (table[:, KIND] != SETTS).any():
+            return
+        reach = WIDEST + FINE_MARGIN
+        x, y, _, _, _ = self._patch_points((0, rows, 0, cols), left, top, 1, None)
+        distance, _, _, which = nearest_roads(x, y, table, reach)
+        kinds = table[which, KIND]
+        outer = np.where(kinds == DIRT, OUTER[DIRT], OUTER[STREET]) + FINE_MARGIN
+        art_rows, art_cols = np.nonzero((kinds != SETTS) & (distance < outer))
+        if not art_rows.size:
+            return
+        sub_rows, sub_cols = np.divmod(np.arange(k * k), k)
+        fy = (art_rows[:, None] * k + sub_rows).ravel()
+        fx = (art_cols[:, None] * k + sub_cols).ravel()
+        x, y = self.projection.to_plane(left + (fx + 0.5) / k, top + (fy + 0.5) / k)
+        distance, across, along, which = nearest_roads(x, y, table, reach)
+        kinds = table[which, KIND]
+        colour = np.zeros((len(fx), 3), dtype=np.float32)
+        cover = np.zeros(len(fx), dtype=np.float32)
+        dirt = kinds == DIRT
+        if dirt.any():
+            colour[dirt], cover[dirt] = track(x[dirt], y[dirt], distance[dirt], across[dirt])
+        to_plane = np.linalg.inv(self.projection.matrix)
+        paved = kinds == ASPHALT
+        if paved.any():
+            row = which[paved]
+            start, end = table[row, :2], table[row, 2:4]
+            length = np.hypot(*(end - start).T)
+            painted = dashes(
+                along[paved], length, table[row, JOIN_START] > 0, table[row, JOIN_END] > 0
+            )
+            feet = feet_of(table, row, to_plane, k)
+            colour[paved], cover[paved] = asphalt(
+                x[paved], y[paved], distance[paved], across[paved], along[paved], feet, painted
+            )
+        kerbed = kinds == STREET
+        if kerbed.any():
+            feet = feet_of(table, which[kerbed], to_plane, k)
+            colour[kerbed], cover[kerbed] = street(
+                x[kerbed], y[kerbed], distance[kerbed], across[kerbed], along[kerbed], feet
+            )
+        grid = self.tile_map.grid
+        cell_rows, cell_cols = grid.cell_on_map(x, y)
+        flat = cell_rows * grid.cols + cell_cols
+        cover *= self._off_streams(x, y, flat)
+        cover *= self._land.ravel()[flat]
+        cover *= _on_map(canvas, shown)[fy, fx]
+        laid = cover[:, None]
+        canvas[fy, fx, :3] = canvas[fy, fx, :3] * (1 - laid) + colour / 255 * laid
+        canvas[fy, fx, 3] = canvas[fy, fx, 3] * (1 - cover) + cover
 
     def _yard(
         self,
@@ -1703,6 +1802,17 @@ def _shrunk(inside: BoolArray) -> BoolArray:
     return both
 
 
+def _road_table(roads: Roads, surfaces: RoadSurfaces) -> FloatArray:
+    """Each town road as a row of where it starts and ends on the plane, what it is surfaced
+    with and whether other roads meet it at its start and at its end
+    (railroads.ui.pixel.road_paint.KIND, JOIN_START, JOIN_END), and a spare place."""
+    table = np.zeros((len(roads.segments), 8))
+    table[:, :4] = roads.segments
+    table[:, KIND] = surfaces.kinds
+    table[:, JOIN_START : JOIN_END + 1] = surfaces.joins
+    return table
+
+
 def _road_boxes(roads: Roads, projection: PixelProjection) -> FloatArray:
     """The box each road covers in the picture (Ground.road_boxes)."""
     ax, ay = projection.to_pixels(roads.segments[:, 0], roads.segments[:, 1])
@@ -1720,35 +1830,37 @@ def _road_boxes(roads: Roads, projection: PixelProjection) -> FloatArray:
 
 
 def near_roads(
-    roads: Roads,
+    table: FloatArray,
     boxes: FloatArray,
     origin: tuple[int, int],
     size: tuple[int, int],
 ) -> FloatArray:
-    """The roads whose boxes (Ground.road_boxes) reach the art pixels `size` across
-    and down from `origin`."""
+    """The rows of the road table (Ground.road_table) whose boxes (Ground.road_boxes) reach the
+    art pixels `size` across and down from `origin`."""
     left, top = origin
     right, bottom = left + size[0], top + size[1]
 
     near = (boxes[:, 0] < right) & (boxes[:, 2] > left)
     near &= (boxes[:, 1] < bottom) & (boxes[:, 3] > top)
-    return roads.segments[near]
+    return table[near]
 
 
 def road_cover(
-    x: FloatArray, y: FloatArray, segments: FloatArray
-) -> tuple[FloatArray, npt.NDArray[np.bool_]]:
-    """How fully the roads cover each plane point, and where their kerb lies."""
-    distance = np.full(x.shape, np.inf)
-    for x0, y0, x1, y1 in segments.tolist():
-        dx, dy = x1 - x0, y1 - y0
-        t = np.clip(((x - x0) * dx + (y - y0) * dy) / (dx * dx + dy * dy), 0, 1)
-        np.minimum(distance, np.hypot(x - x0 - t * dx, y - y0 - t * dy), out=distance)
+    x: FloatArray, y: FloatArray, table: FloatArray
+) -> tuple[FloatArray, npt.NDArray[np.bool_], npt.NDArray[np.bool_]]:
+    """How fully the setts of the roads in `table` (Ground.road_table) cover each plane point,
+    where the nearest road is surfaced with them or is a street, where their kerb lies and where
+    they are a street's: a street's run straight and in full to where its kerb
+    (railroads.ui.pixel.road_paint) lies over them."""
+    distance, _, _, which = nearest_roads(x, y, table, ROAD_HALF + ROAD_WAVER)
+    kinds = table[which, KIND]
     fx, fy = x.astype(np.float32), y.astype(np.float32)
     waver = (noise(fx, fy, ROAD_WAVER_SIZE, 95) - 0.5) * ROAD_WAVER
+    waver = np.where(kinds == STREET, ROAD_SOFT, waver)
     cover = np.clip((ROAD_HALF + waver - distance) / ROAD_SOFT, 0, 1)
-    kerb = distance > ROAD_HALF + waver - ROAD_KERB
-    return cover.astype(np.float32), kerb
+    cover *= np.isin(kinds, (SETTS, STREET))
+    kerb = (distance > ROAD_HALF + waver - ROAD_KERB) & (kinds == SETTS)
+    return cover.astype(np.float32), kerb, kinds == STREET
 
 
 def road_colour(ix: IntArray, iy: IntArray, k: int) -> FloatArray:

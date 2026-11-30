@@ -1,6 +1,6 @@
 import pytest
 
-from railroads.ui.kit import BRONZE, CREAM, WALNUT, from_hex
+from railroads.ui.palette import BRONZE, CREAM, WALNUT, from_hex
 
 
 def test_a_colour_is_read_from_its_hex_code() -> None:

@@ -15,6 +15,10 @@ Query parameters:
                               many as the device seems to have room for; 0 paints on the frames
     ?play                     skip the first screen (Play online or download) and start the game;
                               args and measure skip it too
+    ?backdrop                 the layout behind the main menu alone, with no menu and no picture
+                              of it over it, to take that picture: menu.webp, shown while the game
+                              loads and faded into the layout once it is drawn
+                              (railroads.ui.menu_scene)
 -->
 <html lang="en">
 <head>
@@ -25,58 +29,88 @@ Query parameters:
         html, body { width: 100%; height: 100%; margin: 0; background: #222; font-family: sans-serif; }
         #canvas { display: block; width: 100%; height: 100%; user-select: none; -webkit-user-select: none;
                   -webkit-user-drag: none; touch-action: none; }
-        #loader { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
-                  background: #222; color: #eee; white-space: pre; }
+        #backdrop { position: fixed; inset: 0; z-index: 1; pointer-events: none;
+                    background: #1c1a17 url(menu.webp) 50% 55% / cover no-repeat;
+                    transition: opacity 0.6s ease-in; }
+        #loader { position: fixed; inset: 0; z-index: 1; display: flex; align-items: center;
+                  justify-content: center; color: #eee; white-space: pre; text-shadow: 0 1px 4px #000; }
+        #landing:not([hidden]) ~ #loader { display: none; }
         #version { position: fixed; right: 10px; bottom: 8px; color: #888; font-size: 12px; z-index: 3; }
-        #landing { position: fixed; inset: 0; z-index: 2; display: flex; align-items: center;
-                   justify-content: center; background: #1c1a17; color: #ddd; }
+        #landing { position: fixed; inset: 0; z-index: 2; display: flex; align-items: flex-start;
+                   justify-content: center; padding-top: 7vh; box-sizing: border-box; color: #ddd; }
         #landing[hidden] { display: none; }
-        #landing .panel { width: min(420px, calc(100% - 32px)); text-align: center; }
-        #landing h1 { margin: 0 0 28px; color: #dba852; font-size: 40px; font-weight: 600; }
+        /* The windows' style (docs/principles.md, Windows; railroads.ui.kit): fluted walnut
+           with a bronze rim, the name in spaced bone capitals on it, and a cream page with a
+           bronze edge holding cream buttons with bronze rims, ink on cream. */
+        #landing { --walnut: #4E3324; --bronze: #A98057; --bronze-dark: #765639; --cream: #EFE6DA;
+                   --face: #F8F3EC; --face-hover: #FDFAF5; --ink: #26231F; --muted: #8A7562;
+                   --bone: #F4EADC; --bone-dim: #DCCAB2; --gunmetal: #2D2F32;
+                   --gunmetal-light: #45484D; --beige: #E2D4C1; }
+        #landing .wood { background: var(--walnut) repeating-linear-gradient(90deg,
+                   transparent 0 2px, rgba(255, 226, 190, 0.07) 2px 3.5px, transparent 3.5px 5.5px,
+                   rgba(0, 0, 0, 0.2) 5.5px 7.5px, transparent 7.5px 8px);
+                   background-size: 6px 100%; border: 1.5px solid var(--bronze);
+                   box-shadow: 0 0 0 3px #1a120d, 0 10px 40px rgba(0, 0, 0, 0.6); }
+        #landing .panel { width: min(468px, calc(100% - 32px)); box-sizing: border-box; padding: 12px;
+                   border-radius: 14px; text-align: center; }
+        #landing h1 { display: flex; align-items: center; gap: 14px; margin: 6px 2px 16px;
+                   color: var(--bone); font-size: 30px; font-weight: 600; letter-spacing: 0.3em;
+                   text-transform: uppercase; }
+        #landing h1::before, #landing h1::after { content: ""; flex: 1; height: 1.5px;
+                   background: var(--bronze); }
+        #landing h1::after { margin-left: -0.3em; }
+        #landing .page { padding: 16px; background: var(--cream); border: 2px solid var(--bronze);
+                   border-radius: 12px; color: var(--ink); }
         #landing button, #landing .download { display: block; box-sizing: border-box; width: 100%;
-                   padding: 14px; border: 0; border-radius: 6px; font: inherit; font-size: 18px;
-                   cursor: pointer; text-decoration: none; }
-        #landing button { background: #dba852; color: #1c1a17; font-weight: 600; }
-        #landing button:hover { background: #e8bb68; }
-        #landing .status { min-height: 1.2em; margin: 8px 0 6px; color: #888; font-size: 13px; }
-        #landing .tip { min-height: 1.2em; margin: 0 0 30px; color: #6f6a62; font-size: 13px; }
+                   padding: 12px; border: 1.5px solid var(--bronze); border-radius: 9px; font: inherit;
+                   font-size: 17px; cursor: pointer; text-decoration: none; }
+        #landing button { background: var(--face); color: var(--ink); border-width: 2.5px;
+                   font-weight: 600; }
+        #landing button:hover { background: var(--face-hover); }
+        #landing button:active { background: var(--beige); }
+        #landing .status { min-height: 1.2em; margin: 10px 0 4px; color: var(--muted); font-size: 13px; }
+        #landing .tip { min-height: 1.2em; margin: 0; color: var(--muted); font-size: 13px; }
         #landing .get { position: absolute; top: 16px; right: 16px; width: min(260px, calc(100% - 32px));
                    text-align: center; font-size: 13px; }
         #landing .get .download { padding: 8px; font-size: 14px; }
         #landing .get:not([open]) { width: auto; }
         @media (max-width: 640px) {
-            #landing { flex-direction: column; }
+            #landing { flex-direction: column; align-items: center; }
             #landing .get { position: static; margin-top: 24px; }
         }
-        #landing .get > summary { list-style: none; cursor: pointer; padding: 8px 12px; background: #0d0c0b;
-                   color: #dba852; border: 1px solid #dba852; border-radius: 6px; font-weight: 600; }
+        #landing .get > summary { list-style: none; cursor: pointer; padding: 8px 14px;
+                   background: var(--gunmetal); color: var(--bone); border: 1px solid var(--bronze-dark);
+                   border-radius: 6px; font-weight: 600; }
+        #landing .get > summary:hover { background: var(--gunmetal-light); }
         #landing .get > summary::-webkit-details-marker { display: none; }
         #landing .get > summary::after { content: " \25BE"; }
         #landing .get[open] > summary { border-radius: 6px 6px 0 0; }
         #landing .get[open] > summary::after { content: " \25B4"; }
-        #landing .get .drop { padding: 10px; background: #0d0c0b; border: 1px solid #dba852;
-                   border-top: 0; border-radius: 0 0 6px 6px; }
-        #landing .download { background: #2a2622; color: #dba852; }
-        #landing .download:hover { background: #35302a; }
-        #landing .needs { margin: 6px 0 0; color: #888; font-size: 13px; }
-        #landing .others { margin: 8px 0 0; font-size: 13px; color: #888; }
-        #landing a { color: #dba852; }
-        #landing .mac-help { margin: 10px 0 0; color: #aaa; font-size: 13px; text-align: left; }
-        #landing .mac-help summary { color: #dba852; text-align: center; cursor: pointer; }
+        #landing .get .drop { padding: 10px; background: var(--cream); color: var(--ink);
+                   border: 2px solid var(--bronze); border-top: 0; border-radius: 0 0 9px 9px; }
+        #landing .download { background: var(--face); color: var(--ink); }
+        #landing .download:hover { background: var(--face-hover); }
+        #landing .needs { margin: 6px 0 0; color: var(--muted); font-size: 13px; }
+        #landing .others { margin: 8px 0 0; font-size: 13px; color: var(--muted); }
+        #landing a { color: var(--bronze-dark); }
+        #landing .mac-help { margin: 10px 0 0; color: var(--ink); font-size: 13px; text-align: left; }
+        #landing .mac-help summary { color: var(--bronze-dark); text-align: center; cursor: pointer; }
         #landing .mac-help ol { margin: 8px 0 0; padding-left: 20px; }
         #landing .mac-help li { margin: 4px 0; }
-        #landing .mac-help code { display: block; margin: 6px 0; padding: 6px 8px; background: #2a2622;
-                   color: #dba852; border-radius: 4px; user-select: all; overflow-wrap: anywhere; }
-        #landing .fine { margin: 12px 0 0; color: #777; font-size: 11px; }
+        #landing .mac-help code { display: block; margin: 6px 0; padding: 6px 8px; background: var(--beige);
+                   color: var(--ink); border-radius: 4px; user-select: all; overflow-wrap: anywhere; }
+        #landing .fine { margin: 12px 0 0; color: var(--muted); font-size: 11px; }
     </style>
 </head>
 <body>
 <div id="landing" hidden>
-    <div class="panel">
+    <div class="panel wood">
         <h1>RailHub</h1>
-        <button id="play">Play online</button>
-        <p class="status" id="landing-status">Turning cogs (0%)...</p>
-        <p class="tip" id="landing-tip"></p>
+        <div class="page">
+            <button id="play">Play online</button>
+            <p class="status" id="landing-status">Turning cogs (0%)...</p>
+            <p class="tip" id="landing-tip"></p>
+        </div>
     </div>
     <details class="get">
         <summary>Download</summary>
@@ -99,6 +133,7 @@ Query parameters:
         </div>
     </details>
 </div>
+<div id="backdrop"></div>
 <div id="loader">Turning cogs (0%)...</div>
 <div id="version">v__VERSION__</div>
 <canvas id="canvas" tabindex="0"></canvas>
@@ -148,6 +183,18 @@ Query parameters:
     }
 
     const loader = document.getElementById("loader");
+    // The picture of the layout behind the main menu, shown while the game loads and faded into
+    // the layout once the menu has drawn it (railroads.ui.menu_scene), which then draws no dark
+    // of its own to come out of; and the loader with it. A game that opens on no menu lets it go
+    // as it starts.
+    const backdrop = document.getElementById("backdrop");
+    window.railroadsMenuDrawn = () => {
+        if (!backdrop.isConnected || backdrop.style.opacity === "0") return false;
+        backdrop.style.opacity = "0";
+        backdrop.addEventListener("transitionend", () => backdrop.remove(), { once: true });
+        loader.remove();
+        return true;
+    };
     const landingStatus = document.getElementById("landing-status");
     const timings = {};
     const mark = (stage) => { timings[stage] = Math.round(performance.now()); };
@@ -433,13 +480,16 @@ Query parameters:
     async function main() {
         const query = new URLSearchParams(location.search);
         const measure = query.has("measure");
+        const layoutOnly = query.has("backdrop");
+        const toMenu = !measure && !query.has("args") && !layoutOnly;
+        if (!toMenu) backdrop.remove();
         const args = (query.get("args") ?? (measure ? "--poland --seed 7" : "")).split(" ").filter(Boolean);
         const canvas = document.getElementById("canvas");
         canvas.addEventListener("contextmenu", event => event.preventDefault());
         document.addEventListener("dragstart", event => event.preventDefault());
         canvas.addEventListener("selectstart", event => event.preventDefault());
         const chosen = new Promise(play => {
-            if (measure || query.has("args") || query.has("play")) play();
+            if (!toMenu || query.has("play")) play();
             else showLanding(play);
         });
 
@@ -487,7 +537,8 @@ Query parameters:
         mark("python_start");
         pyodide.runPython(code);
         mark("app_started");
-        loader.remove();
+        if (backdrop.isConnected) loader.textContent = "Setting out the layout...";
+        else loader.remove();
         document.getElementById("version").remove();
         requestAnimationFrame(() => {
             mark("first_frame");
@@ -500,6 +551,7 @@ Query parameters:
     }
     main().catch(error => {
         clearInterval(progress);
+        backdrop.remove();
         loader.style.background = "#922";
         loader.textContent = "Error: " + (error?.message || error);
         console.error(error);
