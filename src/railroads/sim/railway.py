@@ -60,6 +60,7 @@ from railroads.sim.facilities import (
 )
 from railroads.sim.facilities import LEVEL as FACILITY_LEVEL
 from railroads.sim.facilities import USES as FACILITY_USES
+from railroads.sim.facilities import price as facility_price_at
 from railroads.sim.finance import (
     LEVEL_PRICES,
     STATION_UPKEEP,
@@ -908,19 +909,21 @@ class Railway:
         return None if shed is None else self.constructions.shed_at(shed)
 
     def put_up(self, station: Cell, facility: Facility) -> bool:
-        """Puts up a facility that stands in the station itself, if it is high enough for it
-        and has none of the kind, a sand tower by its engine shed, which it needs (BY_SHED); it
-        costs nothing until its month is paid for."""
+        """Puts up a facility that stands in the station itself for its price (facility_price),
+        if it is high enough for it, has none of the kind and the cash is there, a sand tower by
+        its engine shed, which it needs (BY_SHED)."""
         if (
             facility in PLACED
             or self.level(station) < FACILITY_LEVEL[facility]
             or facility in self.facilities_at(station)
         ):
             return False
-        if facility in BY_SHED:
-            shed = self._shed_annex(station)
-            if shed is None:
-                return False
+        shed = self._shed_annex(station) if facility in BY_SHED else None
+        if facility in BY_SHED and shed is None:
+            return False
+        if not self.finances.pay(self.facility_price(facility), "facilities"):
+            return False
+        if shed is not None:
             self.constructions.remove(shed)
             self.constructions.build(replace(shed, sand_tower=True))
             return True
@@ -942,6 +945,11 @@ class Railway:
         """What a unit of a good fetches on the market now, as the boards price it: what the
         player's own buildings sell it for (sell_own) and their facilities pay for it."""
         return price_of(good) * self.tiles.of_year(self.year).price(good)
+
+    def facility_price(self, facility: Facility) -> float:
+        """What putting a facility up costs now (railroads.sim.facilities.price)."""
+        good, _ = FACILITY_USES[facility]
+        return facility_price_at(facility, self.market_price(good))
 
     def facility_cost(self, station: Cell, facility: Facility) -> float:
         """What a month of a facility beside a station costs with what the station holds now."""

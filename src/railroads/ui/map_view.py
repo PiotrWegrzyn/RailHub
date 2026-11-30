@@ -297,6 +297,7 @@ class MapView:
             self.tools.start_adding_platform,
             self.tools.start_adding_facility,
             self.buildings_changed,
+            self.show_trains_at,
         )
         self.port_window.draw(self.growth, self.visit, self.open_shares)
         self.summaries.draw(*self._map_rect, self.look_at, self.railway.name_of)
@@ -436,6 +437,14 @@ class MapView:
         self.summaries.open = None
         if self.search.open:
             self.search.close()
+
+    def show_trains_at(self, station: Cell) -> None:
+        """Opens the trains window on the list of the trains calling at a station, putting the
+        tool away as opening it does, and closes the station window standing in front of it."""
+        if not self.build.trains.open:
+            self.build.toggle_trains()
+        self.build.trains.show_calling_at(station)
+        self.station_window.station = None
 
     def open_station(self, station: Cell) -> None:
         """Opens a station's details in place of any cell's."""

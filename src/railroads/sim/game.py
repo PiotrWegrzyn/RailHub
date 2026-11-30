@@ -365,20 +365,22 @@ class Game:
         cell: Cell,
         ends: tuple[int, int] | None = None,
     ) -> Outcome:
-        """Puts up a facility beside a station for what clearing its cell costs; from then on it
-        costs a month of what it uses (railroads.sim.facilities). An engine shed's track runs
-        between `ends`."""
+        """Puts up a facility beside a station for its price and what clearing its cell costs;
+        from then on it costs a month of what it uses (railroads.sim.facilities). An engine
+        shed's track runs between `ends`."""
         name = facility.value.capitalize()
         quote = self.facility_quote(station, facility, cell)
         if quote.price is None:
             return Outcome(f"{name} can't go there: {quote.problem}.")
-        if short := self.finances.short_of(quote.price, "Clearing it"):
+        bought = self.railway.facility_price(facility)
+        if short := self.finances.short_of(bought + quote.price, "Putting it up"):
             return Outcome(short)
         changed = routes.add_facility(self.growth, station, facility, cell, ends)
+        self.finances.spend(bought, "facilities")
         if quote.price:
             self.finances.spend(quote.price, "demolition")
-        price = f" for {dollars(quote.price)}" if quote.price else ""
-        return Outcome(f"{name} put up{price}.{self._angered(quote)}", changed, ok=True)
+        price = dollars(bought + quote.price)
+        return Outcome(f"{name} put up for {price}.{self._angered(quote)}", changed, ok=True)
 
     def move_station(self, old: Cell, new: Cell, ends: tuple[int, int] | None = None) -> Outcome:
         """Moves a station, its track running between `ends` in its new cell, keeping its

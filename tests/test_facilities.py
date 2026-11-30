@@ -5,6 +5,7 @@ from railroads.sim.constructions import Building, BuildingKind
 from railroads.sim.demolition import bulldoze
 from railroads.sim.facilities import (
     DELIVERED_SHARE,
+    PRICE_MONTHS,
     USES,
     WAREHOUSE_ROOM,
     Facility,
@@ -114,6 +115,28 @@ def test_the_other_facilities_go_in_the_station_itself_and_not_on_the_map(
     assert (placed.ok, put_up) == (False, True)
     assert game.constructions.at(BESIDE) == ()
     assert game.railway.facilities_at(STATION) == {facility}
+
+
+def test_putting_a_facility_up_costs_a_year_of_what_it_uses_at_the_market_price() -> None:
+    _, railway = joined_stations()
+    cash = railway.finances.cash
+    good, amount = USES[Facility.POST_OFFICE]
+
+    railway.put_up(STATION, Facility.POST_OFFICE)
+
+    assert cash - railway.finances.cash == pytest.approx(
+        PRICE_MONTHS * amount * railway.market_price(good)
+    )
+
+
+def test_a_facility_is_not_put_up_without_the_cash_for_it() -> None:
+    _, railway = joined_stations()
+    railway.finances.cash = railway.facility_price(Facility.POST_OFFICE) - 1.0
+
+    put_up = railway.put_up(STATION, Facility.POST_OFFICE)
+
+    assert put_up is False
+    assert railway.facilities_at(STATION) == set()
 
 
 def test_closing_a_facility_in_the_station_stops_its_cost() -> None:
