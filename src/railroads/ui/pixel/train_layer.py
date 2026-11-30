@@ -41,6 +41,7 @@ from railroads.ui.pixel.trains import (
     GrownTrainSprites,
     Look,
     TrainSprites,
+    engine_look,
     fine_pictures,
     page_of,
     turned,
@@ -152,7 +153,8 @@ class TrainLayer:
                 stalled = _in_stall(train)
                 if stalled is not None:
                     nose = self._nose(train.path[-2:], origin, scale)
-                    seen.append((train, 0.0, (Look.ENGINE, train.engine), stalled, MINI, nose))
+                    look = engine_look(train.engine, train.name)
+                    seen.append((train, 0.0, look, stalled, MINI, nose))
                 continue
             for look, back in self._parts(train):
                 placed = self._placed(railway, train, back)
@@ -365,7 +367,7 @@ class TrainLayer:
         the second engine at its back if it has one. They reach back as far as the train is long
         (Train.length)."""
         model = ENGINES[train.engine]
-        parts: list[tuple[object, float]] = [((Look.ENGINE, train.engine), model.half)]
+        parts: list[tuple[object, float]] = [(engine_look(train.engine, train.name), model.half)]
         back = 2 * model.half
         if model.tender is not None:
             back += COUPLING + model.tender_half
