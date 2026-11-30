@@ -88,7 +88,15 @@ from railroads.sim.trade import (
     worth_to,
 )
 from railroads.sim.year_caches import year_cached
-from railroads.sim.yearly import bonus_of, bonus_part, boosts_of, makes_of, needs_of
+from railroads.sim.yearly import (
+    bonus_of,
+    bonus_part,
+    boosts_of,
+    makes_of,
+    needs_of,
+    swaps_of,
+    takes_of,
+)
 
 # About how long a month's trade works before it pauses for the next frame.
 STEP_SECONDS = 0.008
@@ -265,7 +273,7 @@ def wants_of(kind: BuildingKind, year: int) -> frozenset[Need]:
     if recipe is None:
         return frozenset(needs_of(kind, year))
     return (
-        frozenset(recipe.takes(year))
+        frozenset(takes_of(kind, recipe, year))
         | frozenset(boosts_of(kind, year))
         | frozenset(bonus_of(kind, year))
     )
@@ -886,9 +894,9 @@ class MonthOfTrade:
             room = room * left_of_month
         extra = room - base
         left = {need: self.stock[(kind, need)].copy() for need in inputs}
-        uses = {need: self.zero.copy() for need in recipe.takes(year)}
+        uses = {need: self.zero.copy() for need in takes_of(kind, recipe, year)}
         can = self.zero.copy()
-        for swapped, (swap, times) in recipe.swaps_in(year).items():
+        for swapped, (swap, times) in swaps_of(kind, recipe, year).items():
             made = room.copy()
             for need, per_unit in inputs.items():
                 held = self.stock[(kind, swap)] if need == swapped else left[need]

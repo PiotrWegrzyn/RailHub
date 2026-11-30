@@ -107,6 +107,10 @@ class TrainLayer:
         self._shifts: dict[
             int, tuple[list[Point], float, int, dict[Cell | None, int], dict[float, Point]]
         ] = {}
+        # Where each train's parts were last placed on the map, while it stands.
+        self._places: dict[
+            int, tuple[list[Point], float, int, dict[float, tuple[Point, Point] | None]]
+        ] = {}
 
     def draw(
         self, draw_list: imgui.ImDrawList, railway: Railway, camera: IsoCamera, center: Vec2
@@ -217,7 +221,25 @@ class TrainLayer:
     def _placed(self, railway: Railway, train: Train, back: float) -> tuple[Point, Point] | None:
         """Where on the map a point of the train `back` cells behind its front is, and which way
         it faces there, on the track drawn there (Lanes.placed); None for a point still inside
-        the station it left."""
+        the station it left. Kept while the train stands where it stood on the same path and the
+        track is as it was, as _shift is."""
+        if len(self._places) > SHIFTS_KEPT:
+            self._places.clear()
+        version = railway.constructions.railway_version
+        kept = self._places.get(id(train))
+        if (
+            kept is None
+            or kept[0] is not train.path
+            or kept[1] != train.along
+            or kept[2] != version
+        ):
+            kept = self._places[id(train)] = (train.path, train.along, version, {})
+        places = kept[3]
+        if back not in places:
+            places[back] = self._place(railway, train, back)
+        return places[back]
+
+    def _place(self, railway: Railway, train: Train, back: float) -> tuple[Point, Point] | None:
         placed = railway.position(train, back)
         if placed is None:
             return None
