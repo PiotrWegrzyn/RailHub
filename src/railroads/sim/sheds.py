@@ -17,11 +17,12 @@ from railroads.sim.constructions import Constructions
 from railroads.sim.grids import Cell
 from railroads.sim.trains import Point
 
-# How much bigger the roundhouse is drawn than built, a cell across between opposite sides, so its
-# stalls hold a small engine each and it spills a little past its cell; where its turntable lies
+# How much bigger the roundhouse is drawn than built, a cell across between opposite sides, so it
+# fills its cell inside the road and railing round it, as a building taking the whole cell does,
+# and its stalls still hold a small engine each; where its turntable lies
 # and how big it is, at which headings its stalls stand
 # round it, how far out their doors are and how far their backs.
-ROUNDHOUSE_SIZE = 1.8
+ROUNDHOUSE_SIZE = 1.1
 TURNTABLE = (-0.02, 0.0)
 TURNTABLE_RADIUS = 0.09
 STALL_HEADINGS = tuple(math.radians(a) for a in range(84, 277, 24))

@@ -234,7 +234,7 @@ class GroundShader:
         self._woodland = new_texture()
         self._trees = np.zeros((0, 2), dtype=np.float32)
         self._clearings = np.zeros((0, 4), dtype=np.float32)
-        self._roads = cpu.Roads.none()
+        self._roads = np.zeros((0, 8))
         self._road_boxes = np.zeros((0, 4))
         self._plots = np.zeros((0, 10), dtype=np.float32)
         self._yards = np.zeros((0, 4), dtype=np.float32)
@@ -245,6 +245,8 @@ class GroundShader:
         self._canopy = RenderTarget(floats=True)
         self._groves = RenderTarget(floats=True)
         self._chunk_plots = 0
+        self._chunk_roads = 0
+        self._chunk_road_count = 0
 
     @classmethod
     def make(
@@ -443,7 +445,7 @@ class GroundShader:
         the roads of towns."""
         GL.glDeleteTextures(1, [self._woodland])
         self._woodland = _floats(np.pad(ground.woodland, ((0, 0), (0, 0), (0, 2))))
-        self._roads = ground.roads
+        self._roads = ground.road_table
         self._road_boxes = ground.road_boxes
         self._trees = np.stack(ground.trees, axis=-1).astype(np.float32).reshape(-1, 2)
         xs, feet, reaches = (np.asarray(values, dtype=np.float64) for values in ground.clearings)
@@ -524,22 +526,23 @@ class GroundShader:
             "woodland": ("1i", (9,)),
         }
         if self._chunk_plots:
-            GL.glDeleteTextures(1, [self._chunk_plots])
+            GL.glDeleteTextures(2, [self._chunk_plots, self._chunk_roads])
         self._chunk_plots = _floats(_columns(plots))
         listed = _floats(_row(yards))
-        lines = _floats(_row(roads.astype(np.float32)))
+        self._chunk_roads = _floats(_columns(roads.astype(np.float32)))
+        self._chunk_road_count = len(roads)
         textures = (
             self._wooded.texture,
             self._edges.texture,
             self._chunk_plots,
             listed,
-            lines,
+            self._chunk_roads,
             self._woodland,
         )
         inputs = (self._cells, self._light, self._table, self._chunk_relief.texture, *textures)
         self._run(self._canopy, self._programs.canopy, uniforms | {"mode": ("1i", (0,))}, inputs)
         self._run(self._groves, self._programs.canopy, uniforms | {"mode": ("1i", (1,))}, inputs)
-        GL.glDeleteTextures(2, [listed, lines])
+        GL.glDeleteTextures(1, [listed])
 
     def dress_onto(self, target: RenderTarget, chunk: tuple[int, int], k: int, times: int) -> None:
         """Draws what `lay_surfaces` worked out for a chunk into `target`, premultiplied by its
@@ -561,6 +564,8 @@ class GroundShader:
             "groves": ("1i", (3,)),
             "plots": ("1i", (4,)),
             "table": ("1i", (5,)),
+            "roads": ("1i", (6,)),
+            "road_count": ("1i", (self._chunk_road_count,)),
         } | self._plane_uniforms()
         inputs = (
             self._canopy.texture,
@@ -569,6 +574,7 @@ class GroundShader:
             self._groves.texture,
             self._chunk_plots,
             self._table,
+            self._chunk_roads,
         )
         self._run(target, self._programs.dress, uniforms, inputs)
 

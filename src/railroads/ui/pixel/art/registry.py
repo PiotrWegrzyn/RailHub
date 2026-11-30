@@ -156,6 +156,7 @@ from railroads.ui.pixel.art.painter import (
 )
 from railroads.ui.pixel.art.palace_and_spa import royal_palace, spa_resort
 from railroads.ui.pixel.art.paper import paper_mill
+from railroads.ui.pixel.art.parked_cars import PARKED_CARS
 from railroads.ui.pixel.art.parts import SCALE
 from railroads.ui.pixel.art.plantations import (
     banana_farm,
@@ -186,6 +187,7 @@ from railroads.ui.pixel.art.small_holdings import beekeeper, incense_grove
 from railroads.ui.pixel.art.soy_and_miso import miso_maker, soy_sauce_brewery
 from railroads.ui.pixel.art.space_and_pear import pear_hq, space_center
 from railroads.ui.pixel.art.stations import SQUARE_STATIONS, TURNED_STATIONS
+from railroads.ui.pixel.art.street_life import STREET_LIFE
 from railroads.ui.pixel.art.studio_and_giga import film_studio, gigafactory
 from railroads.ui.pixel.art.tank_works import tank_factory
 from railroads.ui.pixel.art.textile import textile_mill
@@ -217,7 +219,7 @@ TREE_SCALES = {"pine_": 1.0, "leafy_": 1.0, "acacia_": 1.0}
 HOMES = ("house", "tenement", "flats", "skyscraper")
 
 # What stands on the map at the scale of the buildings but is not one.
-AT_HOUSE_SCALE = ("flying_saucer", *FENCES, *FILLERS)
+AT_HOUSE_SCALE = ("flying_saucer", *FENCES, *FILLERS, *PARKED_CARS, *STREET_LIFE)
 
 # Ports fill their cell to its edges and reach out of it over the water
 # (railroads.ui.pixel.art.ports), drawn to the cell at a scale of their own.
@@ -385,7 +387,7 @@ SPRITES: dict[str, Callable[[], Sprite]] = {
 # from (draw_sheets): every resolution sheets are drawn at divides it.
 MASTER_RESOLUTION = 24
 
-SPRITES |= FACILITIES | PORTS | FENCES | FILLERS
+SPRITES |= FACILITIES | PORTS | FENCES | FILLERS | PARKED_CARS | STREET_LIFE
 
 # Big and mega works drawn as buildings of their own, by trade.
 for _module in (
