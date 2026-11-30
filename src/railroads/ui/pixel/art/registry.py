@@ -91,9 +91,7 @@ from railroads.ui.pixel.art.electronics import electronics_plant
 from railroads.ui.pixel.art.estates import coffee_plantation, orchard, rubber_plantation
 from railroads.ui.pixel.art.facilities import FACILITIES
 from railroads.ui.pixel.art.farms import (
-    beekeeper,
     fishery,
-    incense_grove,
 )
 from railroads.ui.pixel.art.fences import FENCES
 from railroads.ui.pixel.art.fillers import FILLERS
@@ -184,6 +182,7 @@ from railroads.ui.pixel.art.showpieces import (
     mega_mirror_maker,
 )
 from railroads.ui.pixel.art.silver_and_mint import mint, silver_mine
+from railroads.ui.pixel.art.small_holdings import beekeeper, incense_grove
 from railroads.ui.pixel.art.soy_and_miso import miso_maker, soy_sauce_brewery
 from railroads.ui.pixel.art.space_and_pear import pear_hq, space_center
 from railroads.ui.pixel.art.stations import SQUARE_STATIONS, TURNED_STATIONS
