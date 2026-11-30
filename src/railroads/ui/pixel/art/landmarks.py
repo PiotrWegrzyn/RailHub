@@ -1,10 +1,13 @@
 """The one-off buildings a game may get (railroads.sim.novelties)."""
 
 import math
+from collections.abc import Sequence
 
 import numpy as np
+from PIL import Image, ImageChops, ImageDraw
 
-from railroads.ui.pixel.art.homes import SOIL, _doorstep, _foot, _worn
+from railroads.ui.pixel.art import grounds
+from railroads.ui.pixel.art.homes import SOIL, _doorstep, _foot, _outward
 from railroads.ui.pixel.art.painter import (
     CAR_COLOURS,
     CHURCH_ROOF,
@@ -21,6 +24,7 @@ from railroads.ui.pixel.art.painter import (
     Painter,
     Point,
     Sprite,
+    fineness,
     shade,
 )
 from railroads.ui.pixel.art.parts import (
@@ -33,7 +37,6 @@ from railroads.ui.pixel.art.parts import (
     _on_wall,
     _pale_plinth,
     _patch,
-    _plate,
     _portal,
     _tiles,
     _turned,
@@ -43,9 +46,74 @@ from railroads.ui.pixel.art.parts import (
 
 LAMP: RGB = (250, 236, 170)
 
-PAVING: RGB = (196, 190, 176)
+# The dark line where the olympic stadium's bowl meets its concourse.
+STADIUM_FOOT: RGB = (108, 104, 97)
 
-GRAVEL: RGB = (214, 206, 176)
+# The hedges round the beds of a formal garden.
+HEDGE: RGB = (70, 120, 56)
+
+
+def _lm_hex(half: float, x: float = 0.0, y: float = 0.0) -> list[Point]:
+    """The corners of a hexagon on the ground `half` units either side of (x, y), its edges
+    running along the roads round the cell."""
+    top = half / math.sqrt(3)
+    return [
+        (x, y - top),
+        (x + half, y - top / 2),
+        (x + half, y + top / 2),
+        (x, y + top),
+        (x - half, y + top / 2),
+        (x - half, y - top / 2),
+    ]
+
+
+def _lm_cut(shape: Sequence[Point], convex: Sequence[Point]) -> list[Point]:
+    """The part of the outline `shape` inside the outline `convex`, whose corners run clockwise
+    on the screen."""
+    out = list(shape)
+    for (x0, y0), (x1, y1) in zip(convex, [*convex[1:], convex[0]], strict=True):
+        points, out = out, []
+        for a, b in zip(points, [*points[1:], points[0]], strict=True):
+            ka = (x1 - x0) * (a[1] - y0) - (y1 - y0) * (a[0] - x0)
+            kb = (x1 - x0) * (b[1] - y0) - (y1 - y0) * (b[0] - x0)
+            if ka >= 0:
+                out.append(a)
+            if (ka >= 0) != (kb >= 0):
+                t = ka / (ka - kb)
+                out.append((a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t))
+        if len(out) < 3:
+            return []
+    return out
+
+
+def _lm_bare(p: Painter, shape: Sequence[Point]) -> None:
+    """Clears what is drawn over the outline `shape`, so the map's own grass shows there."""
+    k = fineness()
+    ax, ay = p.anchor
+    hole = Image.new("L", p.image.size, 0)
+    ImageDraw.Draw(hole).polygon([(ax + x * k, ay + y * k) for x, y in shape], fill=255)
+    p.image.putalpha(ImageChops.subtract(p.image.getchannel("A"), hole))
+
+
+def _lm_path(
+    p: Painter,
+    a: Point,
+    b: Point,
+    span: tuple[float, float],
+    height: float,
+    reach: float,
+    surface: str,
+) -> None:
+    """A path of `surface` spreading `reach` out over the ground before the wall under the edge
+    from `a` to `b`, from `span[0]` to `span[1]` of the way along it."""
+    near, far = _on_wall(a, b, span[0], height), _on_wall(a, b, span[1], height)
+    spread = (far[0] - near[0]) * 0.25, (far[1] - near[1]) * 0.25
+    dx, dy = _outward(a, b, reach)
+    out = [
+        (far[0] + spread[0] + dx, far[1] + spread[1] + dy),
+        (near[0] - spread[0] + dx, near[1] - spread[1] + dy),
+    ]
+    grounds.lay(p, [near, far, *out], surface, fray=0.4, seed=9)
 
 
 def _lamp(p: Painter, x: float, y: float, height: float = 5) -> None:
@@ -110,7 +178,7 @@ def space_center() -> Sprite:
     flame trench, beside a red gantry tower; a huge vehicle assembly hall with a striped door and
     a flag painted on; and a low mission-control building with a door and a dish."""
     p = Painter(50, 52, (24, 40))
-    _plate(p, (184, 182, 176))
+    grounds.lay(p, _lm_hex(20.5), "concrete", kerb=True, seed=1)
     p.line([_iso(0, 0, -2, 4), _iso(0, 0, 5, 4)], (150, 148, 142))
     vab = p.hall(*_iso(0, 0, -6, 4), 8, 8, 22, (224, 226, 230), (178, 182, 190))
     _pale_plinth(p, vab, 22, (224, 226, 230))
@@ -170,12 +238,13 @@ def pear_hq() -> Sprite:
     """A modern campus: a great ring of glass offices with solar panels all round its roof,
     around a wooded park, with paths out to the trees all round it."""
     p = Painter(50, 38, (24, 24))
-    _plate(p, (112, 160, 80), 20, 24)
-    gravel = (214, 206, 176)
     for a in (0.35, math.pi / 2 + 0.25, math.pi - 0.35):
-        p.polygon(
+        grounds.lay(
+            p,
             _oval(0, 0, 14, 0, a - 0.09, a + 0.09, 3) + _oval(0, 0, 19.5, 0, a + 0.07, a - 0.07, 3),
-            gravel,
+            "concrete",
+            kerb=True,
+            seed=2,
         )
     for x, y in ((-16, -2), (-9, -7), (0, -9), (9, -7), (16, -2)):
         _tree(p, x, y)
@@ -183,10 +252,7 @@ def pear_hq() -> Sprite:
     roof, glass = (226, 230, 232), (120, 176, 204)
     p.polygon(_oval(0, 0, big, h, 0, 2 * math.pi, 33), roof, shade(roof, 0.7))
     p.polygon(_oval(0, 0, small, h, 0, 2 * math.pi, 25), shade(glass, 0.72))
-    p.polygon(
-        _oval(0, 0, small, 0, math.pi, 2 * math.pi) + _oval(0, 0, small, h, 0, math.pi),
-        (98, 152, 70),
-    )
+    _lm_bare(p, _oval(0, 0, small, 0, math.pi, 2 * math.pi) + _oval(0, 0, small, h, 0, math.pi))
     for x, y in ((-5, -2), (1, -3), (5, -1), (-1, -0.5)):
         _tree(p, x, y, 2)
     p.polygon(
@@ -220,22 +286,25 @@ def pear_hq() -> Sprite:
 def royal_palace() -> Sprite:
     """A baroque royal palace: long symmetrical wings with rows of tall arched windows under a
     roof with chimneys, end pavilions and a central pavilion with a pediment over steps under a
-    green dome, behind a formal garden with a gravel walk and a fountain, closed off by railings
-    with a gate."""
+    green dome, behind a formal garden of lawns in low hedges on gravel with a flagstone walk and
+    a fountain, closed off by railings with a gate."""
     p = Painter(50, 40, (24, 27))
-    _plate(p, (206, 198, 166))
-    p.polygon(
+    grounds.lay(p, _lm_hex(21), "gravel", kerb=True, seed=3)
+    grounds.lay(
+        p,
         [_iso(0, 0, u, v) for u, v in ((-1.3, -10), (1.3, -10), (1.3, 1), (-1.3, 1))],
-        (226, 220, 196),
+        "flagstones",
+        kerb=True,
+        seed=4,
     )
-    hedge, bed = (70, 120, 56), (98, 154, 72)
     for u in (-6, 6):
         corners = [
             _iso(0, 0, u + du, -5 + dv)
             for du, dv in ((-3.5, -3.5), (3.5, -3.5), (3.5, 3.5), (-3.5, 3.5))
         ]
-        p.polygon(corners, bed, hedge)
-        p.line([_iso(0, 0, u - 3.5, -5), _iso(0, 0, u + 3.5, -5)], hedge)
+        _lm_bare(p, corners)
+        p.line([*corners, corners[0]], HEDGE)
+        p.line([_iso(0, 0, u - 3.5, -5), _iso(0, 0, u + 3.5, -5)], HEDGE)
     fx, fy = _iso(0, 0, 0, -5)
     p.ellipse(fx - 3, fy - 1.5, fx + 3, fy + 1.5, (96, 160, 206))
     p.line([(fx, fy), (fx, fy - 4)], (226, 240, 250))
@@ -300,16 +369,22 @@ def salt_cathedral() -> Sprite:
     the shaft and a headframe wheel, white heaps of salt, a mine cart of salt on rails, and a
     little white chapel with a cross marking the cathedral carved in the salt below."""
     p = Painter(50, 46, (24, 34))
-    _plate(p, (178, 172, 154))
+    grounds.lay(p, _lm_hex(20.5), "earth", seed=5)
     timber, shingle = (138, 98, 62), (92, 70, 54)
     wx, wy = _iso(0, 0, 4, 8)
     frame = (74, 64, 58)
     p.line([(wx - 3, wy), (wx, wy - 22), (wx + 3, wy)], frame)
     p.line([(wx - 2, wy - 8), (wx + 2, wy - 8)], frame)
     p.ellipse(wx - 3, wy - 26, wx + 3, wy - 20, frame)
-    p.blob(wx - 1.5, wy - 24.5, wx + 1.5, wy - 21.5, (178, 172, 154))
+    _lm_bare(
+        p,
+        [
+            (wx + 1.5 * math.cos(a), wy - 23 + 1.5 * math.sin(a))
+            for a in np.linspace(0, 2 * math.pi, 17)[:-1]
+        ],
+    )
     house = p.hall(*_iso(0, 0, -3, 3), 12, 7, 6, timber, None)
-    _worn(p, house[0], house[1], (0.45, 0.72), 6, 4)
+    _lm_path(p, house[0], house[1], (0.45, 0.72), 6, 4, "gravel")
     for k in range(1, 12):
         t = k / 12
         p.line(
@@ -345,7 +420,7 @@ def salt_cathedral() -> Sprite:
     cx, cy = (cart[0][0] + cart[2][0]) / 2, (cart[0][1] + cart[2][1]) / 2
     p.blob(cx - 2, cy - 1.5, cx + 2, cy + 1, white)
     cx, cy = _iso(0, 0, -7, -6)
-    _worn(p, (cx - 3, cy - 4), (cx, cy - 2.5), (0.3, 0.7), 4, 3.5, GRAVEL)
+    _lm_path(p, (cx - 3, cy - 4), (cx, cy - 2.5), (0.3, 0.7), 4, 3.5, "gravel")
     chapel = p.box(cx, cy, 3, 4, WHITEWASH, None)
     p.gable(chapel, 3, CHURCH_ROOF, WHITEWASH)
     _pale_plinth(p, chapel, 4, WHITEWASH, 0.6)
@@ -362,9 +437,7 @@ def spa_resort() -> Sprite:
     long colonnade for taking the waters, a pool with a fountain, benches and lamps beside it,
     and a small park of trees."""
     p = Painter(50, 40, (24, 27))
-    _plate(p, (114, 162, 82))
-    gravel = (214, 206, 176)
-    p.polygon([_iso(0, 0, u, v) for u, v in ((-8, -9.5), (8, -9.5), (8, 0), (-8, 0))], gravel)
+    grounds.lay(p, _lm_hex(12.5, *_iso(0, 0, 0, -4.5)), "flagstones", kerb=True, seed=6)
     for u, v in ((-9.5, 9), (9.5, 9), (-9.5, 3)):
         _tree(p, *_iso(0, 0, u, v))
     cream = (242, 234, 216)
@@ -413,7 +486,7 @@ def worlds_fair() -> Sprite:
     barrel-vaulted glass roofs, its taller middle crowned with flags, with lamps and visitors on
     the square before its door."""
     p = Painter(50, 46, (24, 32))
-    _plate(p, (206, 200, 186))
+    grounds.lay(p, _lm_hex(21), "flagstones", kerb=True, seed=7)
     wall, roof, iron = (184, 220, 234), (214, 236, 244), (86, 98, 118)
     main = p.hall(0, 0, 21, 9, 8, wall, None)
     for k in range(1, 7):
@@ -461,11 +534,8 @@ def amusement_park() -> Sprite:
     loop with cars on it, a carousel, striped stalls along its paths, a bunch of balloons and
     visitors."""
     p = Painter(50, 50, (24, 37))
-    _plate(p, (116, 164, 84))
-    gravel = (214, 206, 176)
-    p.polygon(
-        [_iso(0, 0, u, v) for u, v in ((-10.5, -2), (10.5, -2), (10.5, -4), (-10.5, -4))], gravel
-    )
+    midway = [_iso(0, 0, u, v) for u, v in ((-30, -2), (30, -2), (30, -30), (-30, -30))]
+    grounds.lay(p, _lm_cut(midway, _lm_hex(21)), "flagstones", kerb=True, seed=8)
     rail, post = (214, 56, 56), (236, 236, 232)
     track = [(-1, 9, 2), (2, 9, 10), (4, 9, 3), (6, 8, 3), (8, 6, 7), (10, 3, 2), (9, 0, 2)]
     points = []
@@ -548,13 +618,7 @@ def olympic_stadium() -> Sprite:
     the flame burning in a cauldron on a tall stand."""
     p = Painter(52, 44, (25, 30))
     big, small, h = 20, 12, 7
-    p.polygon(_oval(0, 0.5, big + 2.5, 0, 0, 2 * math.pi, 41), PAVING, shade(PAVING, 0.8))
-    for a in (math.pi / 2 - 0.5, math.pi / 2 + 0.5):
-        p.polygon(
-            _oval(0, 0.5, big, 0, a - 0.12, a + 0.12, 3)
-            + _oval(0, 0.5, big + 4, 0, a + 0.08, a - 0.08, 3),
-            PAVING,
-        )
+    grounds.lay(p, _lm_hex(23.5, 0, 0.5), "concrete", kerb=True, seed=10)
     stand, seats = (196, 196, 202), ((198, 64, 60), (64, 96, 176))
     p.polygon(_oval(0, 0, big, h, 0, 2 * math.pi, 41), stand, shade(stand, 0.7))
     for k in range(1, 6):
@@ -595,7 +659,7 @@ def olympic_stadium() -> Sprite:
         ax, ay = big * math.cos(a), big / 2 * math.sin(a)
         p.line([(ax, ay - 1), (ax, ay - 3)], (70, 70, 80))
     p.line(_oval(0, 0, big, h, 0, math.pi, 25), shade(stand, 1.15))
-    p.line(_oval(0, 0.6, big, 0, 0.15, math.pi - 0.15, 25), shade(PAVING, 0.55))
+    p.line(_oval(0, 0.6, big, 0, 0.15, math.pi - 0.15, 25), STADIUM_FOOT)
     for angle in (0.7, math.pi - 0.7):
         mast(angle)
     cx, cy = -big - 1, -h

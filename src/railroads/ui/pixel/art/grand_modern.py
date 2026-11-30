@@ -5,21 +5,22 @@ lined up outside, and the arms works: gun shops with their proving range, armour
 round a churned-up proving ground and aircraft hangars on a runway."""
 
 import math
+from collections.abc import Callable
 
 import numpy as np
+from PIL import ImageDraw
 
+from railroads.ui.pixel.art import grounds
 from railroads.ui.pixel.art.industry import (
     OIL_ALUMINIUM,
     OIL_AMBER,
     OIL_BLACK,
     OIL_KEROSENE,
-    OIL_PAD,
     OIL_PIPES,
     OIL_RUST,
     OIL_STEEL,
     OIL_WAGON,
     OIL_WEATHERED,
-    _bed,
     _car,
     _door,
     _drum,
@@ -38,13 +39,11 @@ from railroads.ui.pixel.art.industry import (
     _oil_siding,
     _oil_sphere,
     _oil_wagon,
-    _oil_yard,
     _ring,
     _sack,
     _sawtooth,
     _smoke,
     _stains,
-    _track,
 )
 from railroads.ui.pixel.art.painter import (
     CAR_COLOURS,
@@ -59,6 +58,7 @@ from railroads.ui.pixel.art.painter import (
     Point,
     Sprite,
     Top,
+    fineness,
     shade,
 )
 from railroads.ui.pixel.art.parts import (
@@ -69,7 +69,6 @@ from railroads.ui.pixel.art.parts import (
     _iso,
     _on_wall,
     _patch,
-    _plate,
     _plinth,
     _turned,
     _vault,
@@ -83,12 +82,10 @@ VALVE: RGB = (206, 60, 50)
 FLAME: RGB = (246, 150, 40)
 WHITE_HOT: RGB = (255, 220, 120)
 STEAM: RGB = (236, 236, 240)
-BALLAST: RGB = (128, 120, 108)
 SLEEPER: RGB = (96, 74, 56)
 RAIL: RGB = (58, 58, 64)
 WAGON: RGB = (112, 112, 120)
 
-CHEM_PAD: RGB = (156, 156, 148)
 CHEM_BODY: RGB = (208, 214, 198)
 CHEM_GREEN: RGB = (104, 176, 84)
 FUMES: tuple[RGB, RGB] = ((146, 204, 96), (178, 222, 120))
@@ -100,12 +97,111 @@ DRUM_YELLOW: RGB = (236, 196, 60)
 PLASTIC_WHITE: RGB = (232, 234, 236)
 PLASTIC_RED: RGB = (214, 58, 54)
 PLASTIC_BLUE: RGB = (64, 108, 196)
-PLASTIC_PAD: RGB = (170, 170, 164)
+
+
+# The cell's hexagon a whole-cell works stands in, from the anchor to its corners at the sides
+# and at the top and bottom, in painter units: its edges are where the roads run.
+MODERN_CELL_HALF = 32.6
+MODERN_CELL_TOP = MODERN_CELL_HALF * 0.577
+
+
+def _modern_cell(inset: float) -> list[Point]:
+    """The corners of the cell's hexagon `inset` metres in from its edges, in painter units: back,
+    right top, right bottom, front, left bottom and left top."""
+    half = MODERN_CELL_HALF - inset * METRE * 1.15
+    top = MODERN_CELL_TOP - inset * METRE * 0.66
+    return [
+        (0, -top),
+        (half, -top / 2),
+        (half, top / 2),
+        (0, top),
+        (-half, top / 2),
+        (-half, -top / 2),
+    ]
+
+
+def _modern_flat(x: float, y: float) -> Point:
+    """A spot on the ground given in painter units."""
+    return x, y
+
+
+def _modern_oval(left: float, top: float, right: float, bottom: float) -> list[Point]:
+    """Points round the oval on the ground filling the box from (left, top) to (right, bottom)."""
+    x, y, a, b = (left + right) / 2, (top + bottom) / 2, (right - left) / 2, (bottom - top) / 2
+    return [
+        (x + a * math.cos(t), y + b * math.sin(t)) for t in np.linspace(0, 2 * math.pi, 25)[:-1]
+    ]
+
+
+def _modern_iso(u: float, v: float) -> Point:
+    """A spot on the ground `u` painter units along the lit walls and `v` along the shaded ones."""
+    return _iso(0, 0, u, v)
+
+
+def _modern_lay(
+    p: Painter,
+    at: Callable[[float, float], Point],
+    corners: list[tuple[float, float]],
+    surface: str,
+    seed: int = 0,
+    cut: float = 3.0,
+    kerb: bool = True,
+) -> None:
+    """Lays `surface` over the ground inside `corners`, placed on the ground by `at`, kerbed unless
+    `kerb` is false, every corner cut `cut` of their units back."""
+    outline = []
+    for k, (u, v) in enumerate(corners):
+        for nu, nv in (corners[k - 1], corners[(k + 1) % len(corners)]):
+            t = min(cut / max(math.hypot(nu - u, nv - v), 1e-6), 0.4)
+            outline.append(at(u + (nu - u) * t, v + (nv - v) * t))
+    grounds.lay(p, outline, surface, kerb=kerb, seed=seed)
+
+
+def _modern_apron(p: Painter, foot: Top, surface: str, margin: float, seed: int = 0) -> None:
+    """A kerbed apron of `surface` round a block's foot, `margin` units out past its walls; drawn
+    before the block."""
+    left, front, right, back = foot
+    outline = [
+        (left[0] - 2 * margin, left[1]),
+        (back[0], back[1] - margin),
+        (right[0] + 2 * margin, right[1]),
+        (front[0], front[1] + margin),
+    ]
+    grounds.lay(p, outline, surface, kerb=True, seed=seed)
+
+
+def _modern_path(
+    p: Painter, a: Point, b: Point, span: tuple[float, float], length: float, seed: int = 0
+) -> None:
+    """A kerbed concrete way leading `length` units out across the ground from a door at `span`
+    along the foot of the wall from ground corner `a` to `b`."""
+    out = (-1 if b[1] > a[1] else 1, 0.5)
+    t0, t1 = span
+
+    def away(t: float, k: float) -> Point:
+        x, y = _on_wall(a, b, t, 0)
+        return x + out[0] * k, y + out[1] * k
+
+    outline = [away(t0, -1), away(t1, -1), away(t1, length), away(t0, length)]
+    grounds.lay(p, outline, "concrete", kerb=True, seed=seed)
+
+
+def _modern_clear(p: Painter, outline: list[Point]) -> None:
+    """Clears the sprite back to bare ground over `outline`, so the map's own grass shows there."""
+    k = fineness()
+    ax, ay = p.anchor
+    ImageDraw.Draw(p.image).polygon([(ax + x * k, ay + y * k) for x, y in outline], (0, 0, 0, 0))
 
 
 def _siding(p: Painter, u0: float, u1: float, v: float) -> None:
     """A railway siding on ballast running along the lit walls from `u0` to `u1` at `v`."""
-    p.polygon([_iso(0, 0, u, v + dv) for u, dv in ((u0, -1), (u1, -1), (u1, 1), (u0, 1))], BALLAST)
+    grounds.lay(
+        p,
+        [_iso(0, 0, u, v + dv) for u, dv in ((u0, -1), (u1, -1), (u1, 1), (u0, 1))],
+        "gravel",
+        fray=0.3,
+        seed=81,
+    )
     u = u0 + 0.5
     while u < u1:
         p.line([_iso(0, 0, u, v - 0.8), _iso(0, 0, u, v + 0.8)], SLEEPER)
@@ -172,14 +268,14 @@ def big_refinery() -> Sprite:
     banded amber; a loading rack with its amber lamp over three of four tank wagons on its
     siding; and a flare burning at the back."""
     m = METRE
-    p = Painter(64, 88, (32, 64))
+    p = Painter(68, 88, (34, 64))
 
     def at(u: float, v: float) -> Point:
         return _iso(0, 0, (u - 19.5) * m, (v - 17) * m)
 
-    _oil_yard(p, [at(0, 0), at(39, 0), at(39, 34), at(0, 34)])
-    for u0, v0, u1, v1 in ((19, 13, 38, 33.5), (17, 5, 32, 13)):
-        p.polygon([at(u0, v0), at(u1, v0), at(u1, v1), at(u0, v1)], OIL_PAD, shade(OIL_PAD, 0.8))
+    grounds.lay(p, _modern_cell(0.6), "gravel", kerb=True, seed=82)
+    _modern_lay(p, at, [(19, 13), (38, 13), (38, 33.5), (19, 33.5)], "concrete", 82, 1.5)
+    _modern_lay(p, at, [(17, 5), (32, 5), (32, 13.5), (17, 13.5)], "concrete", 82, 1.5)
     for u, v, r in ((20, 7, 1.6), (33, 26, 1.2), (16, 31, 1.4), (37, 5.5, 1.3), (27, 15, 1.1)):
         _oil(p, *at(u, v), r * m)
     _oil_flare(p, *at(5, 32), 36)
@@ -238,9 +334,11 @@ def mega_refinery() -> Sprite:
     def at(u: float, v: float) -> Point:
         return _iso(0, 0, (u - 21.5) * m, (v - 19) * m)
 
-    _oil_yard(p, [at(0, 0), at(43, 0), at(43, 38), at(0, 38)])
-    for u0, v0, u1, v1 in ((19.5, 12.5, 42.5, 37.5), (16.5, 5, 33, 12.5)):
-        p.polygon([at(u0, v0), at(u1, v0), at(u1, v1), at(u0, v1)], OIL_PAD, shade(OIL_PAD, 0.8))
+    grounds.lay(p, _modern_cell(0.6), "gravel", kerb=True, seed=83)
+    _modern_lay(
+        p, at, [(19.5, 12.5), (42.5, 12.5), (42.5, 37.5), (19.5, 37.5)], "concrete", 83, 1.5
+    )
+    _modern_lay(p, at, [(16.5, 5), (33, 5), (33, 13), (16.5, 13)], "concrete", 83, 1.5)
     for u, v, r in ((21, 6.5, 1.6), (36, 29, 1.3), (17, 35, 1.4), (41, 4.5, 1.3), (28, 14, 1.2)):
         _oil(p, *at(u, v), r * m)
     _oil_flare(p, *at(3, 36), 44)
@@ -341,8 +439,10 @@ def _reactor(p: Painter, x: float, y: float, r: float, tall: float) -> None:
 
 
 def _drums(p: Painter, x: float, y: float, colours: tuple[RGB, ...]) -> None:
-    """Drums of chemicals standing in a staggered row from (x, y) on a stained patch."""
-    p.blob(x - 2, y - 0.5, x + 2.6 * len(colours), y + 2.5, (130, 150, 90))
+    """Drums of chemicals standing in a staggered row from (x, y) on a stained concrete patch."""
+    right = x + 2.6 * len(colours)
+    grounds.lay(p, _modern_oval(x - 3, y - 1, right + 1, y + 3), "concrete", kerb=True, seed=94)
+    p.soft([(x - 1.5, y - 0.2, right - 0.5, y + 2.2)], (130, 150, 90), 0.5, 0.5)
     for k, colour in enumerate(colours):
         _drum(p, x + 2.4 * k, y + 1.2 * (k % 2), colour)
 
@@ -367,9 +467,8 @@ def big_chemical_works() -> Sprite:
     grey pipes with a red valve, a lab block with green-lit windows, drums of chemicals and two
     red-banded vent stacks breathing green fumes."""
     p = Painter(46, 60, (22, 48))
-    p.polygon([(-21, -4), (2, -15), (21, -4), (-1, 8)], CHEM_PAD, shade(CHEM_PAD, 0.8))
-    for x0, y0, x1, y1 in ((-8, -6, -2, -3), (10, 2, 15, 4.5), (-15, -3, -10, -1)):
-        p.blob(x0, y0, x1, y1, (142, 168, 92))
+    _modern_lay(p, _modern_flat, [(-21, -4), (2, -15), (21, -4), (-1, 8)], "concrete", 84, 3)
+    p.soft([(-8, -6, -2, -3), (10, 2, 15, 4.5), (-15, -3, -10, -1)], (142, 168, 92), 0.55, 0.5)
     p.shadow(19, 5)
     _vent(p, 14, -6, 30)
     _vent(p, -2, -13, 22, 2)
@@ -386,8 +485,8 @@ def big_chemical_works() -> Sprite:
     p.line([(-15, -4.8), (9, -4.8)], shade(METAL, 0.85))
     p.ellipse(-7, -8, -5, -6, VALVE)
     _green_tank(p, 8, 3, 2.5, 8)
+    _modern_path(p, *_footing(-6, 5, 12, 5)[:2], (0.7, 0.88), 3, 84)
     _lab(p, -6, 5, 12, 5, 7)
-    _track(p, *_footing(-6, 5, 12, 5)[:2], (0.7, 0.88), 3, ruts=False)
     _drums(p, -17, 6, (DRUM_BLUE, DRUM_YELLOW, DRUM_BLUE, DRUM_YELLOW))
     for x, y in ((9, 8), (11.5, 7)):
         _drum(p, x, y, DRUM_BLUE)
@@ -400,12 +499,9 @@ def mega_chemical_works() -> Sprite:
     yellow and grey pipes with red valves, a flare and three red-banded vent stacks breathing green
     fumes, a lab block with green-lit windows, drums of chemicals and tank wagons on the siding."""
     p = Painter(59, 65, (29, 48))
-    pad = [_iso(0, 0, u, v) for u, v in ((-14, -14), (14, -14), (14, 14), (-14, 14))]
-    p.polygon([(x, y + 1) for x, y in pad], shade(CHEM_PAD, 0.68))
-    p.polygon(pad, CHEM_PAD, shade(CHEM_PAD, 0.8))
-    for u, v in ((-6, -4), (8, 2), (-4, 6), (3, -9)):
-        x, y = _iso(0, 0, u, v)
-        p.blob(x - 3, y - 1.2, x + 3, y + 1.4, (142, 168, 92))
+    _modern_lay(p, _modern_iso, [(-14, -14), (14, -14), (14, 14), (-14, 14)], "concrete", 85, 3)
+    stains = [_iso(0, 0, u, v) for u, v in ((-6, -4), (8, 2), (-4, 6), (3, -9))]
+    p.soft([(x - 3, y - 1.2, x + 3, y + 1.4) for x, y in stains], (142, 168, 92), 0.55, 0.5)
     _flare(p, *_iso(0, 0, 13, 13), 38, 0.8)
     for u, v, tall in ((8, 13, 34), (-4, 13, 28), (12, 9, 26)):
         _vent(p, *_iso(0, 0, u, v), tall)
@@ -493,12 +589,12 @@ def big_plastics_works() -> Sprite:
     running between them, a tall red-banded stack smoking, and drums and sacks of pellets outside
     with pellets spilt round them."""
     p = Painter(45, 61, (21, 49))
-    p.polygon([(-2, -4), (10, -10), (21, 0), (9, 6)], PLASTIC_PAD, shade(PLASTIC_PAD, 0.8))
+    _modern_lay(p, _modern_flat, [(-2, -4), (10, -10), (21, 0), (9, 6)], "concrete", 86, 2)
     foot = _footing(-6, 3, 14, 8)
-    _bed(p, foot)
-    p.blob(-18, 7, -10, 9.6, (110, 116, 84))
+    _modern_apron(p, foot, "concrete", 1.2, 86)
+    grounds.lay(p, _modern_oval(-19, 6, -9, 10.6), "concrete", kerb=True, seed=86)
     p.shadow(19, 5)
-    _track(p, foot[1], foot[2], (0.3, 0.7), 3.5)
+    _modern_path(p, foot[1], foot[2], (0.3, 0.7), 4, 86)
     _plastic_stack(p, 0, -6, 34)
     for k, (x, y) in enumerate(((7, -8), (11, -6), (15, -4))):
         _silo(p, x, y, 2.4, 18, (PLASTIC_RED, PLASTIC_BLUE)[k % 2])
@@ -522,9 +618,7 @@ def mega_plastics_works() -> Sprite:
     everywhere, a lorry at the door and drums, sacks of pellets and stacks of red, blue and yellow
     crates outside."""
     p = Painter(59, 75, (29, 58))
-    pad = [_iso(0, 0, u, v) for u, v in ((-14, -14), (14, -14), (14, 14), (-14, 14))]
-    p.polygon([(x, y + 1) for x, y in pad], shade(PLASTIC_PAD, 0.68))
-    p.polygon(pad, PLASTIC_PAD, shade(PLASTIC_PAD, 0.8))
+    _modern_lay(p, _modern_iso, [(-14, -14), (14, -14), (14, 14), (-14, 14)], "concrete", 87, 3)
     for u, v in ((-4, 8), (9, -3)):
         _oil(p, *_iso(0, 0, u, v), 1.2)
     for u, v, tall in ((-4, 13, 40), (2, 13.5, 34)):
@@ -593,8 +687,6 @@ EL_WALL: RGB = (226, 232, 236)
 EL_GLASS: RGB = (84, 176, 206)
 EL_ACCENT: RGB = (80, 216, 222)
 EL_ROOF: RGB = (172, 180, 190)
-PAVING: RGB = (186, 188, 184)
-LAWN: RGB = (86, 150, 64)
 DISH: RGB = (236, 238, 240)
 TOWER_GLASS: RGB = (118, 194, 222)
 
@@ -669,11 +761,10 @@ def big_electronics_plant() -> Sprite:
     parked by it."""
     p = Painter(48, 42, (24, 30))
     foot = _footing(-2, 2, 18, 10)
-    _bed(p, foot, PAVING, 1.6)
-    _bed(p, _footing(10, -5, 12, 7), PAVING, 1.6)
-    p.blob(-21, 2, -9, 9, LAWN)
+    _modern_apron(p, foot, "concrete", 1.6, 88)
+    _modern_apron(p, _footing(10, -5, 12, 7), "concrete", 1.6, 88)
     p.shadow(18, 5)
-    _track(p, foot[0], foot[1], (0.35, 0.55), 4, PAVING, ruts=False)
+    _modern_path(p, foot[0], foot[1], (0.35, 0.55), 4, 88)
     for k, (x, y) in enumerate(((-19, 4), (-14, 1.5))):
         _tree(p, x, y, k)
     wing = p.hall(10, -5, 12, 7, 7, EL_WALL, EL_ROOF)
@@ -701,10 +792,14 @@ def mega_electronics_plant() -> Sprite:
     aerial mast, two long white clean-room wings banded in glass with rows of fans on their roofs
     and a big dish, a lawn with a pond, trees and a row of flags, and a car park of staff cars."""
     p = Painter(59, 71, (29, 54))
-    plate = [_iso(0, 0, u, v) for u, v in ((-14, -14), (14, -14), (14, 14), (-14, 14))]
-    p.polygon([(x, y + 1) for x, y in plate], shade(PAVING, 0.7))
-    p.polygon(plate, PAVING, shade(PAVING, 0.85))
-    p.polygon([_iso(0, 0, u, v) for u, v in ((-13, -13), (-1, -13), (-1, -6), (-13, -6))], LAWN)
+    _modern_lay(
+        p,
+        _modern_iso,
+        [(-1, -14), (14, -14), (14, 14), (-14, 14), (-14, -6), (-1, -6)],
+        "concrete",
+        89,
+        2,
+    )
     x, y = _iso(0, 0, -6, -10)
     p.blob(x - 4, y - 1.5, x + 4, y + 2, (98, 126, 146))
     p.line([(x - 2, y), (x + 1, y - 0.5)], (170, 200, 220))
@@ -745,7 +840,6 @@ def mega_electronics_plant() -> Sprite:
 
 AP_WALL: RGB = (216, 220, 224)
 AP_STRIPE: RGB = (64, 116, 196)
-AP_APRON: RGB = (180, 180, 174)
 AP_DOOR: RGB = (170, 174, 180)
 AP_GLASS: RGB = (110, 160, 200)
 AP_ROOF: RGB = (150, 160, 174)
@@ -839,11 +933,10 @@ def big_appliance_factory() -> Sprite:
     outside in white."""
     p = Painter(47, 40, (23, 27))
     foot = _footing(-1, 0, 22, 9)
-    _bed(p, foot, AP_APRON, 2.4)
-    _bed(p, foot, (120, 120, 116), 0.7)
-    _bed(p, _footing(10, -7, 10, 8), AP_APRON, 1.2)
+    _modern_apron(p, foot, "concrete", 2.4, 90)
+    _modern_apron(p, _footing(10, -7, 10, 8), "concrete", 1.2, 90)
     p.shadow(19, 5)
-    _track(p, foot[0], foot[1], (0.55, 0.95), 6, AP_APRON)
+    _modern_path(p, foot[0], foot[1], (0.55, 0.95), 6, 90)
     _oil(p, -6, 5, 1.2)
     store = _appliance_hall(p, 10, -7, 10, 8, 14)
     _windows(p, store[0], store[1], (0.2, 0.4, 0.6, 0.8), (3, 7), 2, AP_GLASS)
@@ -875,7 +968,7 @@ def mega_appliance_factory() -> Sprite:
     and a washing machine, plant boxes on the roofs, two lorries backed up to the doors and rows
     of fridges and washing machines lined up outside in white."""
     p = Painter(59, 46, (29, 29))
-    _plate(p, AP_APRON, 28)
+    _modern_lay(p, _modern_iso, [(-14, -14), (14, -14), (14, 14), (-14, 14)], "concrete", 91, 4)
     for u, v in ((-6, -9), (4, -11)):
         _oil(p, *_iso(0, 0, u, v), 1.2)
     store = _appliance_hall(p, *_iso(0, 0, 4, 9), 18, 9, 18)
@@ -908,7 +1001,7 @@ def mega_appliance_factory() -> Sprite:
     return p.sprite()
 
 
-CAR_LOT: RGB = (166, 166, 162)
+LOT_LINE: RGB = (226, 226, 220)
 CAR_WALL: RGB = (156, 160, 170)
 CAR_VAULT: RGB = (98, 108, 130)
 CAR_SAW: RGB = (104, 110, 126)
@@ -969,20 +1062,16 @@ def big_car_factory() -> Sprite:
     """A bigger car works filling its cell: a long assembly hall under an arched roof with a band
     of mullioned glass and a red sign on its end, a sawtoothed press shop and a tall paint shop
     with steaming stacks behind, and three rows of new cars parked on the lot out front."""
-    p = Painter(51, 49, (25, 34))
-    _plate(p, CAR_LOT, 24)
-    under = shade(CAR_LOT, 0.76)
-    _bed(p, _footing(*_iso(0, 0, 5, 9.5), 12, 5), under, 0.8)
-    _bed(p, _footing(*_iso(0, 0, -6, 9), 9, 5), under, 0.8)
-    _bed(p, _footing(*_iso(0, 0, 0, 2), 24, 8), under, 0.8)
+    p = Painter(68, 54, (34, 34))
+    grounds.lay(p, _modern_cell(0.6), "concrete", kerb=True, seed=92)
     for u in (-12, -8.5, -5, -1.5, 2, 5.5, 9, 12):
-        p.line([_iso(0, 0, u, -4.4), _iso(0, 0, u, -11.8)], shade(CAR_LOT, 1.1))
+        p.line([_iso(0, 0, u, -4.4), _iso(0, 0, u, -11.8)], LOT_LINE)
     for u, v in ((-4.8, -7), (2.4, -5.6), (9, -9)):
         _oil(p, *_iso(0, 0, u, v), 1.1)
     _paint_shop(p, *_iso(0, 0, -6, 9), 9, 5, 9)
     _press_shop(p, *_iso(0, 0, 5, 9.5), 12, 5, 7)
     _assembly_hall(p, *_iso(0, 0, 0, 2), 24, 8, 8, True)
-    p.line([_iso(0, 0, -12, -3.6), _iso(0, 0, 12, -3.6)], shade(CAR_LOT, 1.15))
+    p.line([_iso(0, 0, -12, -3.6), _iso(0, 0, 12, -3.6)], LOT_LINE)
     for row, v in enumerate((-5.5, -8.3, -11.1)):
         _cars(p, -11 + row, v, 7 - row, 2 * row)
     return p.sprite()
@@ -1001,20 +1090,18 @@ def mega_car_factory() -> Sprite:
     and a red sign, a sawtoothed press shop and a paint shop with steaming stacks behind, a tall
     red sign on a pylon, an oval test track with cars lapping it, and a big car park full of new
     cars."""
-    p = Painter(61, 57, (30, 40))
-    _plate(p, CAR_LOT, 29)
+    p = Painter(68, 61, (34, 40))
+    grounds.lay(p, _modern_cell(0.6), "concrete", kerb=True, seed=93)
     cu, cv = 7.5, -8.6
-    p.polygon(_oval(cu, cv, 6.4, 5.4), (84, 86, 92))
-    p.polygon(_oval(cu, cv, 3.8, 2.8), (118, 150, 70))
+    grounds.lay(p, _oval(cu, cv, 6.4, 5.4), "asphalt", kerb=True, seed=93)
+    infield = _oval(cu, cv, 3.8, 2.8)
+    _modern_clear(p, infield)
+    p.line(infield, grounds.KERB_STONE)
     mid = _oval(cu, cv, 5.1, 4.1)
     for k in range(0, 24, 2):
         p.line([mid[k], mid[k + 1]], (230, 230, 226))
     for u in (-14, -11, -8, -5, -2):
-        p.line([_iso(0, 0, u, -3.8), _iso(0, 0, u, -14)], shade(CAR_LOT, 1.1))
-    under = shade(CAR_LOT, 0.76)
-    halls = (((-8, 11.5), 10, 5), ((5, 12), 16, 5), ((0, 6.5), 26, 6), ((0, 0), 26, 6))
-    for (u, v), length, depth in halls:
-        _bed(p, _footing(*_iso(0, 0, u, v), length, depth), under, 0.8)
+        p.line([_iso(0, 0, u, -3.8), _iso(0, 0, u, -14)], LOT_LINE)
     _paint_shop(p, *_iso(0, 0, -8, 11.5), 10, 5, 12)
     _press_shop(p, *_iso(0, 0, 5, 12), 16, 5, 9)
     _assembly_hall(p, *_iso(0, 0, 0, 6.5), 26, 6, 11, False)

@@ -7,6 +7,7 @@ import random
 from collections.abc import Callable
 from itertools import pairwise
 
+from railroads.ui.pixel.art.farms import _laid
 from railroads.ui.pixel.art.homes import (
     FIELDSTONE,
     SHADED,
@@ -55,7 +56,6 @@ PITCH: RGB = (60, 46, 38)
 SPLIT: RGB = (206, 178, 128)
 BARK: RGB = (98, 80, 62)
 TRAP_IRON: RGB = (70, 70, 74)
-TRODDEN: RGB = (128, 112, 82)
 NEEDLES: tuple[RGB, RGB, RGB] = ((30, 52, 38), (44, 72, 50), (66, 96, 64))
 SMOKE: RGB = (222, 222, 226)
 
@@ -85,6 +85,19 @@ def _patches(
         x, y = f.at(u, v)
         blobs.append((x - wide * M, y - deep * M / 2, x + wide * M, y + deep * M / 2))
     p.soft(blobs, colour, alpha, 1.0)
+
+
+def _trodden(
+    p: Painter, f: Frame, spots: list[tuple[float, float, float]], strength: float
+) -> None:
+    """Earth trodden bare round each of `spots` (u, v, r): rounds `r` metres across feathered
+    into the land (farms._laid)."""
+    blobs = []
+    for u, v, r in spots:
+        x, y = f.at(u, v)
+        w = r * math.sqrt(2) * M
+        blobs.append((x - w, y - w / 2, x + w, y + w / 2))
+    _laid(p, blobs, "earth", strength)
 
 
 def _oval_glaze(
@@ -749,10 +762,19 @@ def trapper() -> Sprite:
     rng = random.Random(7)
     p = Painter(50, 40, (25, 27))
     f = Frame(*Frame(0, 0).at(-3.0, -2.0))
-    _patches(
-        p, f, [(2.0, 1.5, 9.0, 7.0), (-4.0, -2.5, 6.0, 4.0), (6.5, -4.0, 4.5, 3.0)], TRODDEN, 0.55
+    _trodden(
+        p,
+        f,
+        [
+            (3.0, -1.4, 2.4),
+            (-0.6, -2.0, 2.0),
+            (-4.6, -2.6, 2.2),
+            (-7.2, 0.8, 1.6),
+            (8.6, -1.8, 1.8),
+            (5.6, -4.4, 1.6),
+        ],
+        0.6,
     )
-    _patches(p, f, [(1.5, -2.2, 3.0, 2.0), (-2.5, -3.6, 3.0, 1.6)], shade(TRODDEN, 0.88), 0.6)
     trees = [
         (-2.5, 10.5, 18.0, 6.0),
         (4.5, 11.0, 21.0, 6.8),
@@ -1085,7 +1107,6 @@ PODS: tuple[RGB, ...] = (
     (132, 160, 60),
 )
 CANOPY: tuple[RGB, RGB, RGB] = ((40, 74, 38), (60, 102, 48), (98, 140, 70))
-RED_SOIL: RGB = (150, 96, 64)
 
 
 def _hip_roof(
@@ -1589,7 +1610,7 @@ def cocoa_plantation() -> Sprite:
     rng = random.Random(5)
     p = Painter(52, 46, (26, 32))
     f = Frame(*Frame(0, 0).at(-2.5, -3.0))
-    _patches(p, f, [(1.0, 1.5, 10.0, 7.0), (9.0, 6.0, 7.0, 4.0)], RED_SOIL, 0.45)
+    _trodden(p, f, [(8.9, 2.2, 1.5), (12.7, 2.6, 1.5), (10.8, 1.9, 1.1)], 0.55)
     _shade_tree(p, *f.at(-6.0, 16.0), 17.0, rng)
     for u, v, tall in ((-10.5, 10.0, 7.0), (-2.0, 13.5, 7.5), (7.0, 15.5, 7.0), (17.0, 13.0, 7.5)):
         _cocoa_tree(p, *f.at(u, v), tall, rng)

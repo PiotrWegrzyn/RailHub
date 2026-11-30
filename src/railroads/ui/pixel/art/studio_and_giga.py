@@ -8,22 +8,33 @@ import random
 from collections.abc import Sequence
 from itertools import pairwise
 
+from PIL import Image, ImageChops, ImageDraw
+
+from railroads.ui.pixel.art import grounds
 from railroads.ui.pixel.art.aircraft import (
     AIR_SITE,
     EYE,
     _air_cast,
+    _air_clipped,
     _air_hexagon,
     _air_lit,
-    _air_mown,
     _air_normal,
-    _air_plate,
     _air_segment_in,
     _air_thrown,
     _air_within,
 )
 from railroads.ui.pixel.art.arms_and_rails import _cylinder, _round, _straight
 from railroads.ui.pixel.art.luxury_houses import _lux_horse
-from railroads.ui.pixel.art.painter import LEAVES, RGB, TRUNK, Painter, Point, Sprite, shade
+from railroads.ui.pixel.art.painter import (
+    LEAVES,
+    RGB,
+    TRUNK,
+    Painter,
+    Point,
+    Sprite,
+    fineness,
+    shade,
+)
 from railroads.ui.pixel.art.parts import METRE, _bar
 
 type P3 = tuple[float, float, float]
@@ -217,15 +228,85 @@ def _sg_inside(u: float, v: float, margin: float = 0.0) -> bool:
     return abs(x) <= 33 - margin and abs(y) <= top - abs(x) * top / 66 - margin
 
 
-def _sg_strip(
-    p: Painter, a: tuple[float, float], b: tuple[float, float], wide: float, colour: RGB
+def _sg_site(*insets: float) -> list[tuple[float, float]]:
+    """The cell's hexagonal ground (u, v) with each of its edges set in by its `insets` metres:
+    back right, right, front right, front left, left and back left. Its edges run along the
+    roads round the cell."""
+    hexagon = _air_hexagon()
+    shape = [(u, v, 0.0) for u, v in hexagon]
+    for (u0, v0), (u1, v1), inset in zip(hexagon, [*hexagon[1:], hexagon[0]], insets, strict=True):
+        long = math.hypot(u1 - u0, v1 - v0)
+        nu, nv = (v1 - v0) / long, (u0 - u1) / long
+
+        def keep(
+            q: P3, nu: float = nu, nv: float = nv, d: float = nu * u0 + nv * v0 + inset
+        ) -> float:
+            return nu * q[0] + nv * q[1] - d
+
+        shape = _air_clipped(shape, keep)
+    return [(q[0], q[1]) for q in shape]
+
+
+def _sg_cut(
+    shape: Sequence[tuple[float, float]], site: Sequence[tuple[float, float]]
+) -> list[tuple[float, float]]:
+    """The part of the flat outline `shape` (u, v) inside the convex outline `site`."""
+    out = [(u, v, 0.0) for u, v in shape]
+    for (u0, v0), (u1, v1) in zip(site, [*site[1:], site[0]], strict=True):
+
+        def keep(q: P3, u0: float = u0, v0: float = v0, u1: float = u1, v1: float = v1) -> float:
+            return (v1 - v0) * (q[0] - u0) - (u1 - u0) * (q[1] - v0)
+
+        out = _air_clipped(out, keep)
+        if len(out) < 3:
+            return []
+    return [(q[0], q[1]) for q in out]
+
+
+def _sg_lay(
+    p: Painter,
+    shape: Sequence[tuple[float, float]],
+    surface: str,
+    *,
+    kerb: bool = False,
+    fray: float = grounds.FRAY,
+    seed: int = 0,
 ) -> None:
-    """A strip of ground `wide` metres across from `a` to `b`, kept to the cell."""
+    """`surface` laid over the flat outline `shape` (u, v), if anything is left of it."""
+    if len(shape) >= 3:
+        grounds.lay_ground(p, AIR_SITE, shape, surface, kerb=kerb, fray=fray, seed=seed)
+
+
+def _sg_bed(p: Painter, shape: Sequence[tuple[float, float]]) -> None:
+    """A bed of the map's own grass kept in a paved yard over the flat outline `shape` (u, v):
+    the paving cleared from it and a kerb laid round it."""
+    if len(shape) < 3:
+        return
+    k = fineness()
+    ax, ay = p.anchor
+    hole = Image.new("L", p.image.size, 0)
+    ImageDraw.Draw(hole).polygon(
+        [(ax + x * k, ay + y * k) for x, y in (_sg_at(u, v) for u, v in shape)], fill=255
+    )
+    p.image.putalpha(ImageChops.subtract(p.image.getchannel("A"), hole))
+    for a, b in zip(shape, [*shape[1:], shape[0]], strict=True):
+        _bar(p, _sg_at(*a), _sg_at(*b), grounds.KERB * M, grounds.KERB_STONE)
+
+
+def _sg_box_uv(u0: float, u1: float, v0: float, v1: float) -> list[tuple[float, float]]:
+    return [(u0, v0), (u1, v0), (u1, v1), (u0, v1)]
+
+
+def _sg_strip(
+    p: Painter, a: tuple[float, float], b: tuple[float, float], wide: float, surface: str
+) -> None:
+    """A strip of `surface` `wide` metres across from `a` to `b`, kept to the cell, its edges
+    frayed a little."""
     (ua, va), (ub, vb) = a, b
     length = math.hypot(ub - ua, vb - va) or 1.0
     nu, nv = -(vb - va) / length * wide / 2, (ub - ua) / length * wide / 2
     shape = [(ua + nu, va + nv), (ub + nu, vb + nv), (ub - nu, vb - nv), (ua - nu, va - nv)]
-    _sg_flat(p, _air_within(shape), colour)
+    _sg_lay(p, _air_within(shape, 0.97), surface, fray=0.3, seed=7)
 
 
 def _sg_line(
@@ -243,8 +324,7 @@ def _sg_rails(p: Painter, a: tuple[float, float], b: tuple[float, float]) -> Non
     (ua, va), (ub, vb) = a, b
     length = math.hypot(ub - ua, vb - va)
     du, dv = (ub - ua) / length, (vb - va) / length
-    _sg_strip(p, a, b, 3.4, (148, 142, 130))
-    _sg_strip(p, a, b, 2.6, (132, 126, 116))
+    _sg_strip(p, a, b, 3.4, "gravel")
     t = 0.35
     while t < length:
         cu, cv = ua + du * t, va + dv * t
@@ -331,9 +411,7 @@ GIGA_CELL_LINE: RGB = (82, 106, 152)
 GIGA_SILVER: RGB = (204, 210, 218)
 GIGA_STEEL: RGB = (112, 118, 128)
 GIGA_GLASS: RGB = (52, 70, 92)
-GIGA_ASPHALT: RGB = (86, 88, 92)
 GIGA_CONCRETE: RGB = (198, 196, 190)
-GIGA_GRASS: RGB = (100, 140, 70)
 GIGA_LINE: RGB = (232, 232, 228)
 GIGA_RED: RGB = (206, 26, 34)
 GIGA_FRAME: RGB = (72, 76, 84)
@@ -401,14 +479,15 @@ def _giga_ev(
 
 
 def _giga_ground(p: Painter) -> list[Point]:
-    """The hexagonal ground: mown grass at its rim, an apron of concrete round the hall, the car
-    park in asphalt with its bays marked, and the road down its side."""
-    outline = _air_plate(p, GIGA_GRASS)
-    _air_mown(p, _air_hexagon(), GIGA_GRASS)
-    _sg_flat(p, _air_within([(-6, 16), (58, 16), (58, 60), (-6, 60)], 0.95), GIGA_CONCRETE)
-    _sg_flat(p, _air_within([(31, -4), (58, -4), (58, 60), (31, 60)], 0.95), GIGA_CONCRETE)
-    park = _air_within([(-1, -8.4), (31, -8.4), (31, 17.2), (-1, 17.2)], 0.9)
-    _sg_flat(p, park, GIGA_ASPHALT)
+    """The ground: an apron of concrete round the hall inside a kerb, a bed of grass kept
+    under the trees by its end, the car park in asphalt with its bays marked, and the road down
+    its side; the outline the shadows fall in."""
+    site = _sg_site(1.6, 1.6, 1.6, 3.1, 1.6, 1.6)
+    apron = [(-20, 16), (31, 16), (31, -20), (70, -20), (70, 70), (-20, 70)]
+    _sg_lay(p, _sg_cut(apron, site), "concrete", kerb=True, seed=1)
+    _sg_bed(p, _sg_cut(_sg_box_uv(-20, -2.6, 16, 70), site))
+    park = _sg_cut(_sg_box_uv(-1, 31, -8.4, 17.2), _sg_site(3.1, 3.1, 3.1, 3.1, 3.1, 3.1))
+    _sg_lay(p, park, "asphalt", kerb=True, seed=2)
     for va, vb in ((-7.8, -3.0), (-2.6, 2.2), (6.8, 11.6), (12.0, 16.8)):
         u = 0.0
         while u <= 31:
@@ -422,10 +501,10 @@ def _giga_ground(p: Painter) -> list[Point]:
             _sg_rod(p, (*seg[0], 0), (*seg[1], 0), 0.08, shade(GIGA_LINE, 0.9))
     for u in (4.0, 12.0, 20.0, 28.0):
         _sg_line(p, (u - 1.2, 4.5), (u + 1.2, 4.5), 0, 0.16, GIGA_LINE)
-    _sg_flat(p, _air_within([(31.5, -4), (36.5, -4), (36.5, 46), (31.5, 46)]), GIGA_ASPHALT)
+    _sg_lay(p, _sg_cut(_sg_box_uv(31.5, 36.5, -4, 46), site), "asphalt", kerb=True, seed=2)
     for v in (-2, 4, 10, 16, 22, 28, 34, 40):
         _sg_line(p, (34, v), (34, v + 3), 0, 0.12, GIGA_LINE)
-    return outline
+    return [_sg_at(u, v) for u, v in _air_hexagon(0.97)]
 
 
 def _giga_wall(p: Painter) -> None:
@@ -638,7 +717,9 @@ def _giga_process(p: Painter) -> None:
     """The process plant beside the hall's shaded end: three slim stainless columns of
     different heights and a domed tank, a great square duct carried over from the hall's roof
     to them, and a rack of pipes in red, yellow and silver along the road."""
-    _sg_flat(p, _air_within([(37, 24), (46.5, 24), (46.5, 46), (37, 46)]), (176, 174, 168))
+    _sg_lay(
+        p, _sg_cut(_sg_box_uv(37, 46.5, 24, 46), _air_hexagon(0.95)), "concrete", kerb=True, seed=3
+    )
     _sg_turned(
         p,
         41.6,
@@ -676,7 +757,9 @@ def _giga_process(p: Painter) -> None:
 
 def _giga_packs(p: Painter) -> None:
     """Rows of white battery cabinets, the works' own storage, on a gravel pad by the road."""
-    _sg_flat(p, _air_within([(37.5, 9), (46.5, 9), (46.5, 22.5), (37.5, 22.5)]), (176, 172, 162))
+    _sg_lay(
+        p, _sg_cut(_sg_box_uv(37.5, 46.5, 9, 22.5), _air_hexagon(0.95)), "gravel", kerb=True, seed=4
+    )
     for va in (19.5, 15.0, 10.5):
         for ua in (38.2, 42.0):
             _sg_box(p, ua, ua + 3.1, va, va + 1.7, 0.0, 2.5, GIGA_WHITE, (232, 234, 238), edge=0.84)
@@ -898,9 +981,7 @@ STUDIO_STUCCO: RGB = (234, 222, 196)
 STUDIO_TRIM: RGB = (204, 186, 152)
 STUDIO_ROOF: RGB = (150, 156, 158)
 STUDIO_DOOR: RGB = (104, 116, 104)
-STUDIO_PAVING: RGB = (178, 174, 166)
-STUDIO_DIRT: RGB = (198, 170, 122)
-STUDIO_GRASS: RGB = (102, 142, 70)
+STUDIO_RUT: RGB = (112, 90, 62)
 STUDIO_TILE: RGB = (184, 92, 60)
 STUDIO_PLYWOOD: RGB = (206, 180, 136)
 STUDIO_BATTEN: RGB = (160, 122, 82)
@@ -1856,27 +1937,19 @@ def _studio_trailer(p: Painter, u: float, v: float, heading: float, skin: RGB, s
 
 
 def _studio_ground(p: Painter) -> list[Point]:
-    """The lot: lawn at its rim, paved streets between the stages, the sandy backlot street with
-    its wheel ruts, and the drive in from the gate."""
-    outline = _air_plate(p, STUDIO_GRASS)
-    _air_mown(p, _air_hexagon(), STUDIO_GRASS)
-    _sg_flat(p, _air_within([(-8, 19.5), (60, 19.5), (60, 60), (-8, 60)], 0.95), STUDIO_PAVING)
-    _sg_flat(p, _air_within([(36, -2), (60, -2), (60, 60), (36, 60)], 0.95), STUDIO_PAVING)
-    _sg_flat(p, _air_within([(0, 2), (37, 2), (37, 19.5), (0, 19.5)], 0.95), STUDIO_DIRT)
-    _sg_flat(
-        p,
-        _air_within([(22, -3.5), (37, -3.5), (37, 2.5), (22, 2.5)], 0.95),
-        shade(STUDIO_DIRT, 0.96),
-    )
+    """The lot: concrete streets between the stages inside a kerb, the dusty backlot of sand
+    with the wheel ruts of its street, frayed into the grass, and the asphalt drive in from the
+    gate; the outline the shadows fall in."""
+    site = _sg_site(1.6, 1.6, 1.6, 1.6, 1.6, 3.0)
+    streets = [(-20, 19.5), (36, 19.5), (36, -2), (70, -2), (70, 70), (-20, 70)]
+    _sg_lay(p, _sg_cut(streets, site), "concrete", kerb=True, seed=5)
+    _sg_lay(p, _sg_cut(_sg_box_uv(-20, 37, -20, 19.5), site), "sand", fray=0.6, seed=6)
     for v in (7.6, 8.8, 11.2, 12.4):
-        _sg_line(p, (1, v), (36, v), 0, 0.18, shade(STUDIO_DIRT, 0.9))
-    drive = (150, 148, 144)
-    _sg_flat(p, _air_within([(36, 6.4), (60, 6.4), (60, 10.6), (36, 10.6)]), drive)
-    _sg_line(p, (36, 6.4), (60, 6.4), 0, 0.14, (206, 202, 192))
-    _sg_line(p, (36, 10.6), (60, 10.6), 0, 0.14, (206, 202, 192))
+        _sg_line(p, (1, v), (36, v), 0, 0.18, STUDIO_RUT)
+    _sg_lay(p, _sg_cut(_sg_box_uv(36, 70, 6.4, 10.6), site), "asphalt", kerb=True, seed=7)
     for u in (-2, 5, 12, 19, 26):
         _sg_line(p, (u, 22.2), (u + 3, 22.2), 0, 0.12, (220, 216, 204))
-    return outline
+    return [_sg_at(u, v) for u, v in _air_hexagon(0.97)]
 
 
 def _studio_gate(p: Painter) -> None:

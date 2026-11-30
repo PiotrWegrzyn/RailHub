@@ -4,7 +4,8 @@ import math
 
 import numpy as np
 
-from railroads.ui.pixel.art.homes import _foot, _worn
+from railroads.ui.pixel.art import grounds
+from railroads.ui.pixel.art.homes import _foot, _outward
 from railroads.ui.pixel.art.painter import (
     CHURCH_ROOF,
     CHURCH_WALL,
@@ -34,9 +35,8 @@ from railroads.ui.pixel.art.parts import (
     _windows,
 )
 
-GRAVEL: RGB = (204, 194, 168)
-FLAGS: RGB = (190, 184, 170)
 YEW: RGB = (40, 82, 46)
+GRAVE_EARTH: RGB = (112, 94, 68)
 
 
 def _lerp(a: Point, b: Point, f: float) -> Point:
@@ -75,7 +75,7 @@ def _courses(
 def _grave(p: Painter, x: float, y: float, cross: bool = False) -> None:
     """A headstone, or a stone cross, over a low mound of earth."""
     stone = (196, 192, 184)
-    p.blob(x - 1.5, y - 0.5, x + 1.5, y + 1, (84, 112, 52))
+    p.blob(x - 1.5, y - 0.5, x + 1.5, y + 1, GRAVE_EARTH)
     if cross:
         p.line([(x, y), (x, y - 3)], stone)
         p.line([(x - 1, y - 2), (x + 1, y - 2)], stone)
@@ -89,18 +89,16 @@ def _forecourt(
     p: Painter, a: Point, b: Point, span: tuple[float, float], height: float, reach: float
 ) -> None:
     """Flagstones laid on the ground before a door in the wall under the edge from `a` to `b`,
-    with joints across them."""
-    _worn(p, a, b, span, height, reach, FLAGS)
-    for f in (0.4, 0.75):
-        near = _on_wall(a, b, span[0] - 0.25 * (span[1] - span[0]) * f, height)
-        far = _on_wall(a, b, span[1] + 0.25 * (span[1] - span[0]) * f, height)
-        p.line(
-            [
-                (near[0] - reach * f, near[1] + reach * f / 2),
-                (far[0] - reach * f, far[1] + reach * f / 2),
-            ],
-            shade(FLAGS, 0.85),
-        )
+    from `span[0]` to `span[1]` of the way along it and widening as they spread `reach` out over
+    the ground, ending at a stone kerb."""
+    near, far = _on_wall(a, b, span[0], height), _on_wall(a, b, span[1], height)
+    spread = (far[0] - near[0]) * 0.25, (far[1] - near[1]) * 0.25
+    dx, dy = _outward(a, b, reach)
+    out = [
+        (far[0] + spread[0] + dx, far[1] + spread[1] + dy),
+        (near[0] - spread[0] + dx, near[1] - spread[1] + dy),
+    ]
+    grounds.lay(p, [near, far, *out], "flagstones", kerb=True)
 
 
 def _yew(p: Painter, x: float, y: float, height: float = 5) -> None:
@@ -194,7 +192,7 @@ def church() -> Sprite:
     _tiles(p, top, 6, CHURCH_ROOF, (0.25, 0.5, 0.75))
     tower = _tower(p, 4, 2.5, 3.5, 14, 11, SLATE, WHITEWASH)
     _portal(p, tower[0], tower[1], (0.3, 0.7), 14, 4)
-    _worn(p, tower[0], tower[1], (0.3, 0.7), 14, 5.5, GRAVEL)
+    _forecourt(p, tower[0], tower[1], (0.3, 0.7), 14, 5.5)
     _steps(p, tower[0], tower[1], (0.25, 0.75), 14)
     _rose(p, *_on_wall(tower[0], tower[1], 0.5, 7), 1)
     return p.sprite()

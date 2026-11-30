@@ -2,15 +2,14 @@
 
 import numpy as np
 
-from railroads.ui.pixel.art.churches import _ribs
-from railroads.ui.pixel.art.homes import _doorstep, _foot, _outward, _worn
+from railroads.ui.pixel.art import grounds
+from railroads.ui.pixel.art.churches import _forecourt, _ribs
+from railroads.ui.pixel.art.homes import _doorstep, _foot, _outward
 from railroads.ui.pixel.art.painter import (
     BARREL,
-    BRICK,
     CAR_COLOURS,
     DOORWAY,
     RGB,
-    STONE,
     TIMBER,
     VERDIGRIS,
     WINDOW,
@@ -20,23 +19,18 @@ from railroads.ui.pixel.art.painter import (
     shade,
 )
 from railroads.ui.pixel.art.parts import (
-    DOOR,
     LIT,
     METRE,
     _band,
     _bands,
     _bar,
-    _fence,
     _flag,
     _gable_across,
     _iso,
     _on_wall,
-    _paddock,
     _pale_plinth,
     _patch,
-    _tiles,
     _turned,
-    _windows,
 )
 
 PAVING: RGB = (190, 184, 170)
@@ -157,7 +151,12 @@ def car_dealer() -> Sprite:
         return _iso(0, 0, (u - 10) * m, (v - 4) * m)
 
     high = 6 * m
-    p.polygon([at(-2, -9), at(23, -9), at(23, 14), at(20, 14), at(20, 0), at(-2, 0)], PAVING)
+    grounds.lay(
+        p,
+        [at(-2, -9), at(23, -9), at(23, 14), at(20, 14), at(20, 0), at(-2, 0)],
+        "asphalt",
+        kerb=True,
+    )
     for u in range(0, 23, 4):
         _bar(p, at(u, -9), at(u, -6.5), 0.12 * m, (246, 244, 238))
     p.shadow(13, 4, 3)
@@ -343,7 +342,7 @@ def jeweller() -> Sprite:
     m = METRE
     p = Painter(26, 30, (13, 21))
     high = 9 * m
-    _worn(p, (-6, -high), (0, 3 - high), (-0.05, 1.05), high, 3, PAVING)
+    _forecourt(p, (-6, -high), (0, 3 - high), (-0.05, 1.05), high, 3)
     p.shadow(9, 3)
     top = p.box(0, 0, 6, high, JEWEL_FRONT, (50, 54, 72))
     left, front, right, _ = top
@@ -405,42 +404,6 @@ def jeweller() -> Sprite:
     _diamond(p, 0, sy - 1.4 * m - 0.9 * 4.4 * m, 4.4 * m)
     _glint(p, 1.8 * m, sy - 4.6 * m, 0.6 * m)
     _street_clock(p, *_out(left, front, 0.12, high, 2.2))
-    return p.sprite()
-
-
-def tavern() -> Sprite:
-    """A half-timbered inn on a stone plinth with a lit window, a door under a lantern, a sign hung
-    from a bracket, a beer barrel by the door, and a tiled roof with a smoking chimney."""
-    p = Painter(25, 26, (12, 20))
-    p.shadow(9, 3)
-    wall, beam = (234, 222, 192), (92, 64, 44)
-    _worn(p, (-7, -7), (0, -3.5), (0.5, 0.95), 7, 4)
-    top = p.box(0, 0, 7, 7, wall, None)
-    left, front, right, _ = top
-    for a, b in ((left, front), (front, right)):
-        for t in (0, 0.5, 1):
-            p.line([_on_wall(a, b, t, 0), _on_wall(a, b, t, 7)], beam)
-        _band(p, a, b, 3.5, beam)
-        p.line([_on_wall(a, b, 0, 0.5), _on_wall(a, b, 0.5, 3.5)], beam)
-    _pale_plinth(p, top, 7, STONE, 1)
-    _patch(p, left, front, (0.1, 0.38), (4.4, 5.8), LIT)
-    p.line([_on_wall(left, front, 0.24, 4.4), _on_wall(left, front, 0.24, 5.8)], beam)
-    _patch(p, left, front, (0.66, 0.88), (1.2, 2.6), WINDOW)
-    _patch(p, front, right, (0.64, 0.86), (1.2, 2.6), shade(WINDOW, 0.75))
-    _patch(p, front, right, (0.12, 0.36), (4.4, 5.8), shade(LIT, 0.8))
-    _patch(p, left, front, (0.6, 0.84), (4, 7), (70, 48, 34))
-    p.point(*_on_wall(left, front, 0.72, 3.2), (250, 214, 96))
-    _foot(p, top, 7)
-    _doorstep(p, left, front, (0.58, 0.86), 7, shade(STONE, 1.15))
-    roof = (126, 74, 54)
-    p.gable(top, 5, roof, wall)
-    _tiles(p, top, 5, roof)
-    p.rect(1, -14, 2.5, -10, shade(STONE, 0.8))
-    p.blob(1.5, -17, 4, -14.5, (214, 214, 218))
-    p.line([(-7, -5), (-10, -5)], (52, 48, 46))
-    p.rect(-11, -4, -8, -1, (170, 46, 42))
-    p.point(-10, -3, (240, 200, 90))
-    _cask(p, *_out(left, front, 0.44, 7, 1.8))
     return p.sprite()
 
 
@@ -523,7 +486,7 @@ def department_store() -> Sprite:
     p = Painter(32, 44, (16, 33))
     p.shadow(11, 3.5)
     wall = STORE_STONE
-    _worn(p, (-10, -13), (0, -8), (-0.05, 1.05), 13, 2.5, PAVING)
+    _forecourt(p, (-10, -13), (0, -8), (-0.05, 1.05), 13, 2.5)
     top = p.box(0, 0, 10, 13, wall, (128, 118, 124))
     left, front, right, _ = top
     display = (252, 238, 206)
@@ -588,69 +551,6 @@ def department_store() -> Sprite:
     return p.sprite()
 
 
-def hotel() -> Sprite:
-    """A tall, elegant hotel: a rusticated ground floor with a canopy over its door and a potted
-    tree, rows of windows with a few lit, a cornice, a mansard roof with lit dormers and chimneys,
-    and its name lit up down a sign at the corner."""
-    p = Painter(27, 46, (12, 37))
-    p.shadow(8, 3, reach=6)
-    wall, slate = (226, 198, 176), (84, 88, 104)
-    s, height = 7, 22
-    _worn(p, (-s, -height), (0, s / 2 - height), (-0.05, 1.05), height, 3, PAVING)
-    top = p.box(0, 0, s, height, wall, None)
-    left, front, right, _ = top
-    _patch(p, left, front, (0, 1), (18.6, height), shade(wall, 0.88))
-    _patch(p, front, right, (0, 1), (18.6, height), shade(wall, 0.68))
-    _pale_plinth(p, top, height, wall, 0.8)
-    for a, b, tone in ((left, front, 0.75), (front, right, 0.58)):
-        for drop in (19.8, 21):
-            _band(p, a, b, drop, shade(wall, tone))
-    lit_spots = {(0.45, 5), (0.92, 11), (0.2, 14), (0.7, 2)}
-    for drop in tuple(2 + 3 * f for f in range(6)):
-        for t in (0.2, 0.45, 0.7, 0.92):
-            colour = LIT if (t, drop) in lit_spots else WINDOW
-            _windows(p, left, front, (t,), (drop,), 2, colour)
-    _windows(
-        p,
-        front,
-        right,
-        (0.25, 0.5, 0.75),
-        tuple(2 + 3 * f for f in range(6)),
-        2,
-        shade(WINDOW, 0.75),
-    )
-    _windows(p, front, right, (0.5,), (19.5,), 1.5, shade(LIT, 0.75))
-    for a, b, tone in ((left, front, 1.15), (front, right, 0.9)):
-        _band(p, a, b, 0.6, shade(wall, tone))
-        _band(p, a, b, 18.4, shade(wall, tone))
-    p.box(0, -height, s - 1, 3, slate, shade(slate, 0.8))
-    for x in (-3, 0, 3):
-        p.point(x, -height - 1 + abs(x) * 0.5, (236, 214, 140))
-    for x in (-3, 3):
-        p.rect(x - 0.7, -height - 5.8, x + 0.7, -height - 4, shade(BRICK, 0.85))
-    _patch(p, left, front, (0.42, 0.62), (19, 22), (70, 52, 44))
-    p.point(*_on_wall(left, front, 0.52, 20), LIT)
-    awning = (170, 44, 48)
-    _foot(p, top, height)
-    _worn(p, left, front, (0.45, 0.59), height, 3, awning)
-    _doorstep(p, left, front, (0.38, 0.66), height, shade(PAVING, 1.1))
-    a, b = _on_wall(left, front, 0.36, 18), _on_wall(left, front, 0.68, 18)
-    p.polygon([a, b, (b[0] - 3, b[1] + 2), (a[0] - 3, a[1] + 2)], awning, shade(awning, 0.6))
-    p.line([(a[0] - 3, a[1] + 2), (b[0] - 3, b[1] + 2)], (240, 214, 120))
-    p.line([(a[0] - 3, a[1] + 2), (a[0] - 3, a[1] + 5)], (60, 56, 54))
-    p.line([(b[0] - 3, b[1] + 2), (b[0] - 3, b[1] + 5)], (60, 56, 54))
-    for t in (0.14, 0.88):
-        x, y = _on_wall(left, front, t, 22)
-        x, y = x - 1.5, y + 1
-        p.rect(x - 0.5, y - 1, x + 0.5, y, (140, 96, 70))
-        p.blob(x - 1.2, y - 3.4, x + 1.2, y - 0.8, (54, 108, 44))
-    sign = (40, 48, 92)
-    p.rect(-9, -19, -7, -8, sign)
-    for y in (-17, -15, -13, -11):
-        p.point(-8, y, (250, 214, 96))
-    return p.sprite()
-
-
 RUT: RGB = (142, 138, 128)
 # The paving under a lot, the colour of the paved yards round town buildings
 # (railroads.ui.pixel.ground_palette.YARD_COLOURS).
@@ -659,25 +559,12 @@ GRAVEL: RGB = (186, 180, 166)
 SACK: RGB = (214, 210, 198)
 PANE: RGB = (156, 200, 216)
 SAND: RGB = (222, 196, 132)
-CART: RGB = (150, 70, 52)
 
 
 def _seam(p: Painter, a: Point, b: Point, drop: float, colour: RGB) -> None:
     """A thin line right along the wall under the edge from `a` to `b`, `drop` down it, as fine
     at every size as the thing it is drawn on."""
     _bar(p, _on_wall(a, b, 0, drop), _on_wall(a, b, 1, drop), 0.07 * METRE, colour)
-
-
-def _pallet(p: Painter, x: float, y: float, tall: float, load: RGB, layers: int) -> None:
-    """A pallet a metre square standing on (x, y) with a load `tall` metres high on it in
-    `layers` layers, the pallet's timber showing at its foot."""
-    m = METRE
-    p.hall(x, y, m, m, 0.15 * m, shade(TIMBER, 0.85), None)
-    left, front, right, _ = p.hall(x, y - 0.15 * m, m, m, tall * m, load, shade(load, 1.12))
-    for k in range(1, layers):
-        drop = tall * m * k / layers
-        _seam(p, left, front, drop, shade(load, 0.68))
-        _seam(p, front, right, drop, shade(load, 0.55))
 
 
 def _planks(p: Painter, x: float, y: float, long: float, high: float) -> None:
@@ -711,169 +598,7 @@ def _planks(p: Painter, x: float, y: float, long: float, high: float) -> None:
         )
 
 
-def _sand(p: Painter, x: float, y: float, half: float, tall: float) -> None:
-    """A heap of building sand `half` across and `tall` high on (x, y), its top rounded and its
-    left side lit."""
-    h, t = half, tall
-    top = [(x - 0.45 * h, y - 0.8 * t), (x - 0.15 * h, y - t), (x + 0.2 * h, y - 0.95 * t)]
-    rim = [(x - h, y), *top, (x + 0.55 * h, y - 0.7 * t), (x + h, y), (x, y + 0.4 * h)]
-    p.polygon(rim, shade(SAND, 0.8), shade(SAND, 0.6))
-    p.polygon([(x - h, y), *top, (x + 0.1 * h, y + 0.36 * h)], SAND)
-    p.blob(x - 0.55 * h, y - 0.85 * t, x - 0.15 * h, y - 0.6 * t, shade(SAND, 1.1))
-
-
-def _glass_rack(p: Painter, x: float, y: float) -> None:
-    """An A-frame rack 3 m long with panes of glass leaning on both its sides, at (x, y)."""
-    m = METRE
-    long, tall = 3 * m, 2 * m
-    a, b = (x - long / 2, y - long / 4), (x + long / 2, y + long / 4)
-    _bar(p, (a[0] + 0.35 * m, a[1] - 0.2 * m), (a[0], a[1] - tall), 0.14 * m, TIMBER)
-    for lean, tone in ((-0.35, 0.82), (0.35, 1.0)):
-        p.polygon(
-            [
-                (a[0] + lean * m, a[1]),
-                (b[0] + lean * m, b[1]),
-                (b[0], b[1] - tall * 0.95),
-                (a[0], a[1] - tall * 0.95),
-            ],
-            shade(PANE, tone),
-            shade(PANE, 0.62),
-        )
-    for t in (0.2, 0.55):
-        sx, sy = a[0] + long * t, a[1] + long * t / 2
-        _bar(
-            p,
-            (sx + 0.1 * m, sy - tall * 0.25),
-            (sx + 0.5 * m, sy - tall * 0.7),
-            0.08 * m,
-            (238, 248, 252),
-        )
-    _bar(p, (b[0] - 0.35 * m, b[1] - 0.2 * m), (b[0], b[1] - tall), 0.14 * m, TIMBER)
-    _bar(p, (b[0] + 0.35 * m, b[1] - 0.2 * m), (b[0], b[1] - tall), 0.14 * m, shade(TIMBER, 0.8))
-
-
-def _hand_cart(p: Painter, x: float, y: float) -> None:
-    """A two-wheeled builder's hand cart 1.8 m long at (x, y), its shafts down on the ground."""
-    m = METRE
-    left, front, _, _ = p.hall(x, y - 0.6 * m, 1.8 * m, 1.1 * m, 0.4 * m, CART, shade(TIMBER, 0.9))
-    _bar(p, left, (left[0] - 1.3 * m, left[1] + 1.5 * m), 0.12 * m, shade(TIMBER, 0.75))
-    wx, wy = front[0] - 0.5 * m, front[1] + 0.1 * m
-    p.ellipse(wx - 0.45 * m, wy - 0.45 * m, wx + 0.45 * m, wy + 0.55 * m, (54, 50, 48))
-
-
-def _ruts(p: Painter, a: Point, b: Point) -> None:
-    """The two wheel ruts carts have worn into the ground from `a` to `b`, a cart's width
-    apart."""
-    m = METRE
-    (ax, ay), (bx, by) = a, b
-    length = ((bx - ax) ** 2 + (2 * (by - ay)) ** 2) ** 0.5 or 1.0
-    dx, dy = -(by - ay) * 2 / length * 0.7 * m, (bx - ax) / length * 0.35 * m
-    for side in (-1, 1):
-        _bar(p, (ax + side * dx, ay + side * dy), (bx + side * dx, by + side * dy), 0.3 * m, RUT)
-
-
 def _spill(p: Painter, x: float, y: float, half: float, colour: RGB) -> None:
     """A flat patch of something spilt or tipped on the ground at (x, y), `half` across."""
     p.blob(x - half, y - half / 2, x + half, y + half / 2, colour)
     p.blob(x - half * 0.5, y - half * 0.3, x + half * 0.2, y + half * 0.05, shade(colour, 1.06))
-
-
-def _apron(p: Painter, half: float) -> None:
-    """The paving a lot stands on, an oval `half` across and half that down, solid in its
-    middle and thinning out towards its uneven rim, so the ground round it shows through and
-    the slabs give out into the grass."""
-    for share, alpha in ((1.0, 50), (0.92, 100), (0.84, 160), (0.76, 220), (0.7, 255)):
-        reach = half * share
-        p.blob(-reach, -reach / 2, reach, reach / 2, APRON, alpha)
-    for k, (u, v) in enumerate(_RIM):
-        x, y = u * half * 0.86, v * half * 0.43
-        size = half * (0.1 + 0.03 * (k % 3))
-        p.blob(x - size, y - size / 2, x + size, y + size / 2, APRON, 120)
-
-
-# Where an apron's rim reaches out, as shares of its half width across and half height down.
-_RIM = (
-    (-0.96, 0.18),
-    (-0.7, -0.66),
-    (-0.2, -0.95),
-    (0.42, -0.86),
-    (0.9, -0.36),
-    (0.88, 0.42),
-    (0.4, 0.88),
-    (-0.3, 0.92),
-    (-0.82, 0.5),
-)
-
-
-def builders_yard() -> Sprite:
-    """A builder's yard behind a post-and-rail fence on a paved lot: a boarded timber store
-    12 by 6 m with planks and sacks in its open front, a small office with a yellow sign,
-    pallets of bricks and of cement sacks, stacks of sawn planks, a rack of glass panes, a heap
-    of sand and a hand cart, wheel ruts worn through its gate, all at their true size beside
-    the houses."""
-    p = Painter(30, 22, (15, 14))
-    m = METRE
-    _apron(p, 13.6)
-    yard = _paddock(0, 0, 9.6)
-    left_corner, back_corner, right_corner, front_corner = yard
-    for x, y, half in ((-2.4, 2.7, 1.9), (4.4, 1.9, 2), (-6.2, 0.6, 1.4)):
-        _spill(p, x, y, half, GRAVEL)
-    _spill(p, 2.2, -1.4, 2.2, shade(SAND, 0.94))
-    gate = 0.42
-    middle = _on_wall(left_corner, front_corner, gate + 0.09, 0)
-    _ruts(p, (middle[0] - 4.2, middle[1] + 2.1), (middle[0] + 4, middle[1] - 2))
-    _fence(p, left_corner, back_corner, m)
-    _fence(p, back_corner, right_corner, m)
-    _sand(p, 1.6, -2.5, 1.9, 1.5)
-    office = (226, 216, 190)
-    top = p.hall(4.9, -1.2, 5 * m, 4.5 * m, 2.7 * m, office, None)
-    left, front, right, _ = top
-    _foot(p, top, 2.7 * m)
-    _patch(p, left, front, (0.58, 0.8), (0.6 * m, 2.7 * m), DOOR)
-    _patch(p, left, front, (0.15, 0.42), (0.6 * m, 1.5 * m), WINDOW)
-    _patch(p, front, right, (0.3, 0.7), (0.6 * m, 1.5 * m), shade(WINDOW, 0.8))
-    p.gable(top, 1.4 * m, (150, 60, 46), office)
-    _patch(p, left, front, (0.1, 0.9), (-0.9 * m, 0.1 * m), (236, 194, 60))
-    store = (156, 118, 82)
-    high = 3.4 * m
-    top = p.hall(-2.5, -0.9, 12 * m, 6 * m, high, store, None)
-    left, front, right, _ = top
-    _foot(p, top, high)
-    for k in range(1, 7):
-        _bar(
-            p,
-            _on_wall(front, right, k / 7, 0),
-            _on_wall(front, right, k / 7, high),
-            0.1 * m,
-            shade(store, 0.62),
-        )
-    _patch(p, left, front, (0.08, 0.92), (0.5 * m, high), DOORWAY)
-    for k in range(4):
-        drop = high - (0.5 + 0.45 * k) * m
-        _patch(p, left, front, (0.12, 0.6), (drop - 0.35 * m, drop), shade(PLANK, 1 - 0.06 * k))
-    _patch(p, left, front, (0.66, 0.88), (2 * m, high), shade(SACK, 0.8))
-    for t in (0.08, 0.5, 0.92):
-        _bar(
-            p,
-            _on_wall(left, front, t, 0),
-            _on_wall(left, front, t, high),
-            0.18 * m,
-            shade(store, 0.75),
-        )
-    roof = (92, 96, 104)
-    p.gable(top, 1.8 * m, roof, store)
-    _tiles(p, top, 1.8 * m, roof, (0.5,))
-    _hand_cart(p, 1.9, 0.8)
-    _planks(p, 5.8, 1.2, 6, 1.2)
-    _planks(p, 3.6, 2.6, 5, 0.8)
-    for row, col, tall in ((0, 0, 2), (0, 1, 2), (0, 2, 1), (1, 0, 2), (1, 1, 1), (1, 2, 1)):
-        bx = -5.9 + (col + row) * 1.15 * m
-        by = 0.7 + (col - row) * 0.58 * m
-        _pallet(p, bx, by, tall, BRICK, 2 * tall)
-    for k, tall in enumerate((1.2, 0.9, 1.2)):
-        _pallet(p, -3.2 + k * 1.15 * m, 2.6 + k * 0.58 * m, tall, SACK, round(tall / 0.3))
-    _glass_rack(p, 0.6, 2.4)
-    _fence(p, left_corner, _on_wall(left_corner, front_corner, gate, 0), m)
-    _fence(p, _on_wall(left_corner, front_corner, gate + 0.18, 0), front_corner, m)
-    _fence(p, front_corner, right_corner, m)
-    return p.sprite()

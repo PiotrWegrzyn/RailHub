@@ -3,6 +3,10 @@
 import itertools
 import math
 
+import numpy as np
+from PIL import Image, ImageDraw, ImageFilter
+
+from railroads.ui.pixel.art import grounds
 from railroads.ui.pixel.art.painter import (
     BRICK,
     FRUIT,
@@ -18,10 +22,10 @@ from railroads.ui.pixel.art.painter import (
     Point,
     Sprite,
     Top,
+    fineness,
     shade,
 )
 from railroads.ui.pixel.art.parts import (
-    BEAST,
     DOOR,
     METRE,
     SILL,
@@ -29,7 +33,6 @@ from railroads.ui.pixel.art.parts import (
     _bands,
     _fence,
     _heap,
-    _legs,
     _on_wall,
     _paddock,
     _patch,
@@ -38,6 +41,7 @@ from railroads.ui.pixel.art.parts import (
     _turned,
     _window,
 )
+from railroads.ui.pixel.noise import noise
 
 CRATE: RGB = (156, 108, 62)
 SACK: RGB = (192, 162, 112)
@@ -48,6 +52,7 @@ EARTH: RGB = (146, 124, 84)
 WORN: RGB = (120, 128, 70)
 MUD: RGB = (96, 76, 54)
 FOOTING: RGB = (62, 70, 40)
+SHADE: RGB = (24, 22, 30)
 
 _SCATTER: tuple[Point, ...] = (
     (-0.9, 0.2),
@@ -58,6 +63,157 @@ _SCATTER: tuple[Point, ...] = (
     (0.3, 0.1),
     (-1.1, -0.2),
 )
+
+
+def _ground_texture(
+    p: Painter,
+    mask: Image.Image,
+    at: tuple[int, int],
+    surface: str,
+    strength: float,
+    soft: bool,
+    seed: int,
+) -> None:
+    """`surface` (railroads.ui.pixel.art.grounds) painted `strength` opaque over the pixels of
+    `mask`, which covers the sprite from the pixel `at`: hard to its edges, or, if `soft`,
+    feathered raggedly into the land at its rim with tufts of the land's grass left standing
+    in it."""
+    box = mask.getbbox()
+    if box is None:
+        return
+    k = fineness()
+    ax, ay = p.anchor
+    left, top = at[0] + box[0], at[1] + box[1]
+    py, px = np.mgrid[top : at[1] + box[3], left : at[0] + box[2]].astype(np.float32)
+    x, y = (px + 0.5 - ax) / (k * METRE), (py + 0.5 - ay) / (k * METRE)
+    u, v = (x + 2 * y) / 2, (x - 2 * y) / 2
+    rgb, tufts = grounds.SURFACES[surface](u, v, seed)
+    cover = np.asarray(mask.crop(box), dtype=np.float32) / 255
+    if soft:
+        wobble = noise(u, v, 0.8, seed + 41) * 0.6 + noise(u, v, 0.3, seed + 42) * 0.4 - 0.5
+        cover = np.clip((cover - 0.2 + wobble * 0.5) * 2.4, 0, 1) * (1 - tufts)
+    pixels = np.dstack([np.clip(rgb, 0, 255), cover * strength * 255]).astype(np.uint8)
+    p.image.alpha_composite(Image.fromarray(pixels, "RGBA"), (left, top))
+
+
+def _ground_mask(
+    p: Painter,
+    blobs: list[tuple[float, float, float, float]],
+    outlines: tuple[list[Point], ...],
+    pad: float,
+) -> tuple[Image.Image, tuple[int, int]] | None:
+    """A mask of the ellipses `blobs` (left, top, right, bottom) and polygons `outlines` over
+    the part of the sprite they cover, `pad` pixels round it, and the pixel it starts at."""
+    k = fineness()
+    ax, ay = p.anchor
+    xs = [x for left, _, right, _ in blobs for x in (left, right)]
+    xs += [x for outline in outlines for x, _ in outline]
+    ys = [y for _, top, _, bottom in blobs for y in (top, bottom)]
+    ys += [y for outline in outlines for _, y in outline]
+    if not xs:
+        return None
+    x0, y0 = max(0, int(ax + min(xs) * k - pad)), max(0, int(ay + min(ys) * k - pad))
+    x1 = min(p.image.width, int(ax + max(xs) * k + pad) + 1)
+    y1 = min(p.image.height, int(ay + max(ys) * k + pad) + 1)
+    if x1 <= x0 or y1 <= y0:
+        return None
+    mask = Image.new("L", (x1 - x0, y1 - y0), 0)
+    draw = ImageDraw.Draw(mask)
+    ox, oy = ax - x0, ay - y0
+    for left, top, right, bottom in blobs:
+        draw.ellipse((ox + left * k, oy + top * k, ox + right * k, oy + bottom * k), fill=255)
+    for outline in outlines:
+        draw.polygon([(ox + x * k, oy + y * k) for x, y in outline], fill=255)
+    return mask, (x0, y0)
+
+
+def _laid(
+    p: Painter,
+    blobs: list[tuple[float, float, float, float]],
+    surface: str,
+    strength: float = 1.0,
+    blur: float = 0.5,
+    seed: int = 3,
+    outlines: tuple[list[Point], ...] = (),
+) -> None:
+    """`surface` (railroads.ui.pixel.art.grounds) laid soft over the ellipses `blobs` (left,
+    top, right, bottom) and the polygons `outlines`, as Painter.soft lays a colour: ground
+    trodden bare or churned to mud, its rim feathered `blur` metres raggedly into the land with
+    tufts of the land's grass left standing in it, `strength` opaque so the land shows through a
+    thin one."""
+    radius = blur * METRE * fineness()
+    shape = _ground_mask(p, blobs, outlines, radius * 3 + 2)
+    if shape is not None:
+        mask, at = shape
+        _ground_texture(
+            p, mask.filter(ImageFilter.GaussianBlur(radius)), at, surface, strength, True, seed
+        )
+
+
+def _floored(p: Painter, outline: list[Point], surface: str, seed: int = 3) -> None:
+    """`surface` (railroads.ui.pixel.art.grounds) laid hard to the edges of `outline`, such as
+    the floor of a pen between its walls or a drying floor."""
+    shape = _ground_mask(p, [], (outline,), 1)
+    if shape is not None:
+        _ground_texture(p, *shape, surface, 1.0, False, seed)
+
+
+def _bare(p: Painter, x: float, y: float, half: float, strength: float = 0.55) -> None:
+    """Earth trodden bare on the ground round (x, y), `half` across, feathered into the land."""
+    _laid(p, [(x - half, y - half / 2, x + half, y + half / 2)], "earth", strength)
+
+
+def _path(p: Painter, points: list[Point], wide: float = 1, strength: float = 0.5) -> None:
+    """A path of trodden earth `wide` across along the ground through `points`, feathered into
+    the land."""
+    blobs = []
+    for (x0, y0), (x1, y1) in itertools.pairwise(points):
+        steps = max(1, round(math.hypot(x1 - x0, y1 - y0) / 0.5))
+        for i in range(steps + 1):
+            x, y = x0 + (x1 - x0) * i / steps, y0 + (y1 - y0) * i / steps
+            blobs.append((x - wide * 0.7, y - wide * 0.35, x + wide * 0.7, y + wide * 0.35))
+    _laid(p, blobs, "earth", strength, 0.3)
+
+
+def _cart_track(p: Painter, points: list[Point]) -> None:
+    """A short cart track along the ground through `points`: trodden earth with two darker
+    ruts in it."""
+    _path(p, points, 1.3)
+    for side in (-0.7, 0.7):
+        p.line([(x + side, y + side / 3) for x, y in points], shade(EARTH, 0.72))
+
+
+def _settled(p: Painter, top: Top, height: float, reach: float = 1) -> None:
+    """The shade on the ground along the foot of both walls of a block `height` high, where it
+    stands in the land, `reach` times as wide as round a big block; the land shows through it."""
+    left, front, right, _ = top
+    (lx, ly), (fx, fy), (rx, ry) = ((x, y + height) for x, y in (left, front, right))
+    out, low, deep = 0.8 * reach, 0.6 * reach, 1.1 * reach
+    p.glaze(
+        [
+            (lx - out, ly),
+            (fx, fy),
+            (rx + out, ry),
+            (rx + out, ry + low),
+            (fx, fy + deep),
+            (lx - out, ly + low),
+        ],
+        SHADE,
+        0.3,
+    )
+
+
+def _shaded(p: Painter, left: float, top: float, right: float, bottom: float) -> None:
+    """The shade on the ground in the oval (left, top, right, bottom) under something round."""
+    cx, cy, rx, ry = (left + right) / 2, (top + bottom) / 2, (right - left) / 2, (bottom - top) / 2
+    p.glaze(
+        [
+            (cx + rx * math.cos(t), cy + ry * math.sin(t))
+            for t in (i * math.pi / 8 for i in range(16))
+        ],
+        SHADE,
+        0.3,
+    )
 
 
 def _footing(p: Painter, top: Top, height: float, colour: RGB = FOOTING, reach: float = 1) -> None:
@@ -86,13 +242,6 @@ def _stack(p: Painter, x: float, y: float, half: float, tall: float, colour: RGB
     p.blob(x - half * 0.7, y - tall, x, y - tall * 0.6, shade(colour, 1.12))
 
 
-def _worn(p: Painter, x: float, y: float, half: float, colour: RGB = EARTH) -> None:
-    """A patch of bare trodden earth on the ground at (x, y), `half` across, its rim worn
-    into the grass."""
-    p.blob(x - half, y - half / 2, x + half, y + half / 2, WORN)
-    p.blob(x - half * 0.68, y - half * 0.3, x + half * 0.68, y + half * 0.3, colour)
-
-
 def _track(p: Painter, points: list[Point], wide: float = 1, colour: RGB = EARTH) -> None:
     """A trodden track `wide` across along the ground through `points`."""
     for rim, w in ((WORN, wide), (colour, wide * 0.55)):
@@ -101,13 +250,6 @@ def _track(p: Painter, points: list[Point], wide: float = 1, colour: RGB = EARTH
             for i in range(steps + 1):
                 x, y = x0 + (x1 - x0) * i / steps, y0 + (y1 - y0) * i / steps
                 p.blob(x - w, y - w / 2, x + w, y + w / 2, rim)
-
-
-def _ruts(p: Painter, points: list[Point], colour: RGB = EARTH) -> None:
-    """A cart track along the ground through `points`: worn earth with two darker ruts."""
-    _track(p, points, 1.4, colour)
-    for side in (-0.7, 0.7):
-        p.line([(x + side, y + side / 3) for x, y in points], shade(colour, 0.72))
 
 
 def _strewn(p: Painter, x: float, y: float, half: float, colour: RGB, count: int = 5) -> None:
@@ -192,35 +334,6 @@ def _basket(p: Painter, x: float, y: float, load: RGB) -> None:
     p.point(x - 0.5 * h, y - 1.75 * h, shade(load, 1.3))
 
 
-def _sheep(p: Painter, x: float, y: float, facing: int = 1, metre: float = METRE) -> None:
-    """A sheep grazing at (x, y), 1.3 m long: a thick fleece, a dark face and dark legs."""
-    m, f = metre, facing
-    face: RGB = (54, 48, 46)
-    half, high, belly = 0.6 * m, 0.85 * m, 0.35 * m
-    p.blob(x - 1.2 * half, y - 0.18 * m, x + 1.2 * half, y + 0.22 * m, (70, 98, 44))
-    _legs(p, x, y, half * 0.85, belly, m, face)
-    p.blob(x - half, y - high, x + half, y - belly + 0.08 * m, WOOL)
-    p.blob(
-        x - 0.8 * half, y - high + 0.02 * m, x + 0.4 * half, y - high + 0.3 * m, shade(WOOL, 1.06)
-    )
-    p.blob(
-        x - 0.85 * half,
-        y - belly - 0.2 * m,
-        x + 0.85 * half,
-        y - belly + 0.08 * m,
-        shade(WOOL, 0.85),
-    )
-    hx = x + f * (half + 0.08 * m)
-    p.blob(hx - 0.18 * m, y - high + 0.22 * m, hx + 0.18 * m, y - belly + 0.05 * m, face)
-    p.blob(
-        hx - f * 0.12 * m - 0.08 * m,
-        y - high + 0.24 * m,
-        hx - f * 0.12 * m + 0.08 * m,
-        y - high + 0.34 * m,
-        face,
-    )
-
-
 def _arc(p: Painter, x: float, y: float, half: float, colour: RGB) -> None:
     """The near half of a ring `half` wide round an upright axis at (x, y)."""
     p.line(
@@ -239,14 +352,14 @@ def farm() -> Sprite:
     p = Painter(22, 22, (9, 17))
     barn = (172, 62, 46)
     hay = (220, 186, 96)
-    _ruts(p, [(-4.6, 3.4), (-4.2, 4.8), (-3.4, 6)])
-    _worn(p, -4.8, 3.6, 3.4)
+    _cart_track(p, [(-4.6, 3.4), (-4.2, 4.8), (-3.6, 5.8)])
+    _bare(p, -4.6, 3.0, 2.4)
     _strewn(p, -8.2, 3.6, 2.4, hay, 6)
     p.shadow(8, 3)
     _heap(p, -8, 3, 2, 3, hay)
     top = p.box(-1, 0, 7, 4.5, barn, None)
     left, front, right, _ = top
-    _footing(p, top, 4.5)
+    _settled(p, top, 4.5)
     _patch(p, left, front, (0, 1), (3.8, 4.5), shade(barn, 0.65))
     _patch(p, left, front, (0.3, 0.72), (1, 4.5), shade(barn, 0.6))
     trim = (232, 226, 210)
@@ -259,7 +372,7 @@ def farm() -> Sprite:
     gx, gy = (front[0] + right[0]) / 2, (front[1] + right[1]) / 2 - 1.5
     p.rect(gx - 1, gy - 1, gx, gy, (60, 36, 28))
     silo = (210, 208, 200)
-    p.blob(6.2, -0.2, 11, 2, FOOTING)
+    _shaded(p, 6.2, -0.2, 11, 2)
     _turned(p, 8.5, 1, [(0, 1.8), (12, 1.8)], silo)
     for h in (3.5, 7, 10.5):
         _arc(p, 8.5, 1 - h, 1.8, shade(silo, 0.7))
@@ -277,14 +390,14 @@ def orchard(fruit: list[RGB] = FRUIT) -> Sprite:
     beside it with windfalls about them and a basket of it by the door, where a path runs off;
     the trees themselves are planted on the ground (railroads.ui.pixel.world)."""
     p = Painter(22, 20, (9, 15))
-    _track(p, [(-4.4, 2.6), (-4.6, 4.4), (-3.8, 6)])
-    _worn(p, -4.4, 2.8, 2.4)
-    _worn(p, 9.4, 2.2, 3.4)
+    _path(p, [(-4.4, 2.6), (-4.6, 4.4), (-4.0, 5.6)])
+    _bare(p, -4.4, 2.8, 2.0)
+    _bare(p, 9.4, 2.0, 2.6)
     p.shadow(8, 3)
     wall, roof = (226, 208, 166), (124, 82, 54)
     top = p.box(-1, 0, 7, 5, wall, None)
     left, front, right, _ = top
-    _footing(p, top, 5)
+    _settled(p, top, 5)
     _plinth(p, top, wall, 5)
     _window(p, left, front, (0.12, 0.3), 1)
     _door(p, left, front, (0.48, 0.64), 1.3, 5)
@@ -377,16 +490,17 @@ def date_palms() -> Sprite:
     curving ringed trunks under crowns of long arching fronds hung with bunches of dates, a
     fallen frond and a basket of picked dates."""
     p = Painter(32, 26, (16, 20))
-    sand = (214, 192, 134)
-    damp = shade(sand, 0.82)
-    p.polygon([(-14, 0), (0, 7), (14, 0), (0, -7)], sand, shade(sand, 0.86))
-    for x, y in ((-6, 4), (5, -3), (11, 1), (-11, -0.5)):
-        p.point(x, y, shade(sand, 1.08))
-    p.polygon([(-12, 0.2), (-1, 5.7), (0.5, 5.2), (-10.5, -0.3)], damp)
+    basins = ((1, -3), (-5, 1), (7.5, 1.5))
+    _laid(p, [(x - 2.6, y - 1.2, x + 2.6, y + 1.4) for x, y in basins], "sand", 0.8, 0.3)
+    _laid(
+        p,
+        [(x - 1.6, y - 0.6, x + 1.6, y + 0.7) for x, y in basins],
+        "mud",
+        0.65,
+        0.2,
+        outlines=([(-11.9, -0.1), (-0.9, 5.9), (0.1, 5.4), (-10.9, -0.6)],),
+    )
     p.line([(-11.2, 0.2), (-0.6, 5.5)], WATER)
-    for x, y in ((1, -3), (-5, 1), (7.5, 1.5)):
-        p.blob(x - 2.6, y - 1.1, x + 2.6, y + 1.3, damp)
-        p.blob(x - 1.6, y - 0.6, x + 1.6, y + 0.7, shade(sand, 0.74))
     date = (190, 104, 40)
     _palm(p, 1, -3, 15, 0.8, date)
     _palm(p, -5, 1, 11.5, -2.4, date)
@@ -421,16 +535,13 @@ def bananas() -> Sprite:
     over yellow bunches and red flower buds, a trodden path between the rows and a crate of cut
     bunches on it."""
     p = Painter(32, 22, (16, 14))
-    p.polygon([(-14, 0), (0, 7), (14, 0), (0, -7)], (74, 120, 48), (60, 100, 40))
-    _track(p, [(-12, 2.2), (-3, 3.6), (4, 3.4), (9.5, 4.6)], 0.9)
     stem, leaf = (110, 128, 60), (66, 140, 54)
     yellow = (236, 206, 64)
-    soil = (92, 82, 52)
     plants = [
         (-10 + 7 * col + 3 * row, 3.5 * row - 1.5 * col) for row in range(2) for col in range(3)
     ]
+    _laid(p, [(x - 2, y - 0.6, x + 2.6, y + 1.2) for x, y in plants], "earth", 0.75, 0.3)
     for x, y in sorted(plants, key=lambda q: q[1]):
-        p.blob(x - 2, y - 0.6, x + 2.6, y + 1.2, soil)
         p.polygon([(x - 0.6, y), (x - 0.4, y - 5), (x + 0.9, y - 5), (x + 1.1, y)], stem)
         p.line([(x + 0.6, y), (x + 0.6, y - 5)], shade(stem, 0.7))
         cx, cy = x + 0.3, y - 5
@@ -441,7 +552,7 @@ def bananas() -> Sprite:
         p.point(x + 1.6, y - 1.4, (170, 52, 70))
         _leaf(p, cx, cy, (4.5, 1), 1.6, shade(leaf, 0.9))
         _leaf(p, cx, cy, (2.2, -4), 1, shade(leaf, 1.12))
-    _worn(p, 5.6, 5.6, 2.6)
+    _bare(p, 5.4, 5.4, 1.8)
     _crate(p, 5, 5.2, yellow)
     p.point(4, 2.6, (96, 120, 52))
     return p.sprite()
@@ -453,8 +564,7 @@ def sugar() -> Sprite:
     left lying about."""
     p = Painter(30, 18, (15, 11))
     ground = (132, 112, 72)
-    p.polygon([(-13, 0), (0, 6), (13, 0), (0, -6)], ground, shade(ground, 0.85))
-    _track(p, [(-8, 3.6), (0, 5.2), (11, 3)], 1.2, shade(EARTH, 1.06))
+    _bare(p, 7.6, 3.6, 2.0)
     cane = (118, 176, 82)
     for row in range(4):
         x0, y0 = -12 + 2 * row, -1 + 2 * row
@@ -514,9 +624,8 @@ def fishery() -> Sprite:
     drawn up on the shingle by a little jetty running out into the water."""
     p = Painter(34, 26, (16, 17))
     m = METRE
-    shingle = (198, 184, 146)
-    p.polygon([(-2, 8), (8, 2.5), (17, -1.5), (17, 8)], shingle)
-    p.polygon([(6, 8), (15, 1.2), (17, 0.6), (17, 8)], shade(shingle, 0.82))
+    _laid(p, [], "sand", 0.95, 0.4, outlines=([(-2, 8.6), (8, 2.5), (17, -1.5), (17, 8.6)],))
+    p.glaze([(6, 8.6), (15, 1.2), (17, 0.6), (17, 8.6)], (96, 84, 62), 0.3)
     p.polygon([(9, 8), (17, 1.6), (17, 8)], WATER)
     p.line([(9.5, 7.6), (17, 1.5)], (226, 236, 238))
     p.line([(12.4, 6.4), (16, 3.6)], shade(WATER, 1.25))
@@ -530,8 +639,8 @@ def fishery() -> Sprite:
         )
     for jx, jy in ((12.0, 3.4), (15.2, 5.0)):
         p.line([(jx, jy), (jx, jy + 1.4)], shade(plank, 0.6))
-    _track(p, [(-8, 3.0), (-5.5, 4.6), (-1.5, 5.4), (2, 5)])
-    _worn(p, -8, 3.2, 2.4)
+    _path(p, [(-8, 3.0), (-5.5, 4.6), (-1.5, 5.4), (2, 5)], 0.9)
+    _bare(p, -8, 3.2, 1.8)
     p.shadow(10, 3)
     pole, net = (92, 70, 48), (78, 70, 60)
     for x0, y0 in ((-15.2, 1.4),):
@@ -560,7 +669,7 @@ def fishery() -> Sprite:
     long, deep, high, rise = 8 * m, 6 * m, 3 * m, 2.6 * m
     top = p.hall(-4, -1, long, deep, high, wall, None)
     left, front, right, _ = top
-    _footing(p, top, high, reach=0.6)
+    _settled(p, top, high, reach=0.6)
     _boards(p, top, wall, (high / 3, high * 2 / 3))
     _plinth(p, top, wall, high, 0.4 * m)
     _patch(p, left, front, (0, 1), (0, 0.25 * m), trim)
@@ -592,74 +701,6 @@ def fishery() -> Sprite:
     _boat(p, 8.2, 4.0, 7, 2.2, (240, 236, 226), (186, 52, 44))
     for bx, by in ((-11.6, 4.4), (-10.2, 5.2), (-10.8, 3.6)):
         _crate(p, bx, by, silver)
-    return p.sprite()
-
-
-def pasture() -> Sprite:
-    """A sheep farm: a shepherd's long fieldstone house 12 by 6 m under thatch, his home with a
-    chimney at one end and the sheep's shed with its wide boarded door at the other, bales of
-    wool by the door, and beside it a fold walled in dry stone round a hay rack and a trough,
-    where white sheep with dark faces stand, drawn twice their size (BEAST); the rest of the
-    flock grazes the pasture round it (railroads.ui.pixel.ground_palette.GROVES)."""
-    p = Painter(40, 30, (20, 21))
-    m, b = METRE, BEAST
-    x, y, long, deep, high, rise = 5.0, -2.5, 12 * m, 6 * m, 3 * m, 3.2 * m
-    wall = (178, 172, 156)
-    p.shadow(11, 3)
-    top = p.hall(x, y, long, deep, high, wall, None)
-    left, front, right, _ = top
-    _footing(p, top, high, reach=0.5)
-    for k in range(18):
-        t, drop = (0.5 + k * 0.618) % 1, 0.3 * m + (0.5 + k * 0.382) % 1 * (high - 0.6 * m)
-        p.point(*_on_wall(left, front, t, drop), shade(wall, 0.78 if k % 2 else 1.12))
-    _plinth(p, top, wall, high, 0.4 * m)
-    _patch(p, left, front, (0.08, 0.4), (high - 2.4 * m, high), (122, 92, 64))
-    p.line(
-        [_on_wall(left, front, 0.24, high - 2.4 * m), _on_wall(left, front, 0.24, high)],
-        (96, 72, 50),
-    )
-    _window(p, left, front, (0.56, 0.66), 0.8 * m)
-    _door(p, left, front, (0.74, 0.84), high - 2 * m, high, shade(DOOR, 0.9))
-    _window(p, left, front, (0.88, 0.96), 0.8 * m)
-    _window(p, front, right, (0.35, 0.6), 0.8 * m, shade(WINDOW, 0.8))
-    p.gable(top, rise, THATCH, wall)
-    _tiles(p, top, rise, THATCH, (0.3, 0.6))
-    _chimney(p, top, rise, 0.85, 1.6, STONE)
-    for wx, wy in (
-        (right[0] + 1.3, right[1] + high + 0.9),
-        (right[0] + 2.5, right[1] + high + 0.3),
-    ):
-        p.ellipse(wx - 0.7 * m, wy - 1.1 * m, wx + 0.7 * m, wy, WOOL)
-        p.line([(wx - 0.5 * m, wy - 0.55 * m), (wx + 0.5 * m, wy - 0.55 * m)], shade(WOOL, 0.7))
-    fold = _paddock(-8.5, 3.2, 8.5)
-    fl, fb, fr, fn = fold
-    stone, low = (150, 146, 136), 0.8 * m
-    _ground(p, fold, (128, 158, 78))
-    p.soft([(-12, 1.5, -5, 5.5)], (140, 132, 96), 0.45, 1.2)
-    _low_wall(p, fl, fb, low, stone)
-    _low_wall(p, fb, fr, low, stone)
-    hay = (214, 184, 100)
-    sheep = (
-        (-11.6, 2.6, 1),
-        (-7.2, 1.6, -1),
-        (-5.0, 3.2, -1),
-        (-9.4, 4.0, 1),
-        (-12.6, 4.4, 1),
-        (-6.8, 4.9, -1),
-        (-9.6, 6.0, 1),
-    )
-    things = [(sy, k) for k, (_, sy, _) in enumerate(sheep)] + [(0.9, -1), (4.6, -2)]
-    for _, key in sorted(things):
-        if key == -1:
-            p.hall(-9.4, 0.9, 2.4 * m, 1 * m, 1.2 * m, (122, 90, 60), hay)
-            p.blob(-10.6, -0.7, -8.2, 0.1, hay)
-        elif key == -2:
-            _trough(p, -3.6, 4.6, 2, WATER)
-        else:
-            sx, sy, facing = sheep[key]
-            _sheep(p, sx, sy, facing, b)
-    _low_wall(p, fl, fn, low, stone)
-    _low_wall(p, fn, fr, low, stone)
     return p.sprite()
 
 
@@ -713,7 +754,7 @@ def cotton_field() -> Sprite:
     long, deep, high, rise = 12 * m, 7 * m, 4.2 * m, 3 * m
     top = p.hall(1, -1.5, long, deep, high, wall, None)
     left, front, right, _ = top
-    _footing(p, top, high, reach=0.6)
+    _settled(p, top, high, reach=0.6)
     _boards(p, top, wall, (high / 3, high * 2 / 3))
     _plinth(p, top, wall, high, 0.4 * m)
     _patch(p, left, front, (0.36, 0.64), (high - 3.2 * m, high), (70, 56, 46))
@@ -756,7 +797,7 @@ def vineyard() -> Sprite:
     long, deep, high, rise = 11 * m, 7 * m, 4.6 * m, 2.6 * m
     top = p.hall(1, -1.5, long, deep, high, wall, None)
     left, front, right, _ = top
-    _footing(p, top, high, reach=0.6)
+    _settled(p, top, high, reach=0.6)
     for k in range(16):
         t, drop = (0.5 + k * 0.618) % 1, 0.4 * m + (0.5 + k * 0.382) % 1 * (high - 0.8 * m)
         p.point(*_on_wall(left, front, t, drop), shade(wall, 0.86))
@@ -798,9 +839,8 @@ def coffee_plantation() -> Sprite:
     by the door; the coffee bushes grow over the cell round it."""
     p = Painter(32, 24, (16, 16))
     m = METRE
-    terrace = (208, 198, 180)
     corners = _paddock(-8, 2.6, 8)
-    _ground(p, corners, terrace)
+    _floored(p, list(corners), "flagstones")
     tl, tb, tr, tn = corners
     for k in range(7):
         t0, t1 = (k + 0.15) / 7, (k + 0.85) / 7
@@ -816,7 +856,7 @@ def coffee_plantation() -> Sprite:
     long, deep, high, rise = 12 * m, 7 * m, 3.8 * m, 2.6 * m
     top = p.hall(4, -2.6, long, deep, high, wall, None)
     left, front, right, _ = top
-    _footing(p, top, high, reach=0.6)
+    _settled(p, top, high, reach=0.6)
     _plinth(p, top, wall, high, 0.5 * m)
     for t in (0.12, 0.3, 0.7, 0.88):
         _patch(p, left, front, (t - 0.05, t + 0.05), (0.7 * m, 2.6 * m), frame)
@@ -936,7 +976,7 @@ def orange_farm() -> Sprite:
     long, deep, high, rise = 12 * m, 7 * m, 4.2 * m, 2.4 * m
     top = p.hall(1, -1.5, long, deep, high, wall, None)
     left, front, right, _ = top
-    _footing(p, top, high, reach=0.6)
+    _settled(p, top, high, reach=0.6)
     _plinth(
         p,
         top,
@@ -980,15 +1020,14 @@ def beekeeper() -> Sprite:
     """Coiled straw hives on wooden stands in a meadow of flowers, the grass worn bare under
     each and a path trodden in among them, with bees about them and jars of honey on a plank."""
     p = Painter(28, 18, (14, 11))
-    p.polygon([(-12, 0), (0, 6), (12, 0), (0, -6)], (128, 168, 84), (104, 142, 70))
-    _track(p, [(-9, 4.6), (-4, 3.2), (-1.4, 1.2)], 0.9)
+    _path(p, [(-9, 4.6), (-4, 3.2), (-1.4, 1.2)], 0.8, 0.45)
     flowers = ((240, 226, 120), (238, 238, 232), (214, 120, 160))
     for k, (x, y) in enumerate(((-9, 0), (-3, -3), (4, -5), (9, -2), (3, 4), (-8, 2), (8, 2.5))):
         p.point(x, y, flowers[k % 3])
     stand = (122, 90, 60)
     hives = ((0, -2), (-6, 1), (6, 1), (0, 4))
     for x, y in hives:
-        _worn(p, x + 0.2, y + 0.4, 3.2)
+        _bare(p, x + 0.2, y + 0.4, 2.2, 0.5)
     for x, y in hives:
         p.point(x - 2, y, stand)
         p.point(x + 2, y, stand)
@@ -1015,16 +1054,16 @@ def incense_grove() -> Sprite:
     and weeping tears of resin that drip on the ground, and a basket of gathered resin at the
     end of a trodden path."""
     p = Painter(28, 20, (14, 13))
-    ground = (190, 170, 130)
-    p.polygon([(-12, 0), (0, 6), (12, 0), (0, -6)], ground, shade(ground, 0.84))
-    _track(p, [(-6, 1.4), (0, 4.6), (6.4, 4.4)], 0.9, shade(ground, 1.08))
+    trees = ((6, -1), (-6, 0), (0, 3))
+    _laid(p, [(x - 2.6, y - 1.0, x + 3.2, y + 1.4) for x, y in trees], "gravel", 0.7, 0.3)
+    _path(p, [(-6, 1.4), (0, 4.6), (6.4, 4.4)], 0.8, 0.45)
     for x, y in ((-10, 0), (9, -2), (-3, 4), (3, -4)):
         p.point(x, y, shade(STONE, 0.9))
         p.point(x + 1, y, shade(STONE, 0.66))
     leaf = (108, 124, 76)
     resin = (236, 222, 170)
-    for x, y in ((6, -1), (-6, 0), (0, 3)):
-        p.blob(x - 2.4, y - 0.8, x + 3, y + 1.2, shade(ground, 0.76))
+    for x, y in trees:
+        _shaded(p, x - 2.0, y - 0.6, x + 2.6, y + 1.0)
         p.line([(x - 1.4, y + 0.4), (x + 0.4, y)], shade(TRUNK, 0.8))
         p.line([(x + 1, y), (x + 2.4, y + 0.6)], shade(TRUNK, 0.6))
         p.line([(x + 1, y), (x, y - 3), (x + 2, y - 5)], shade(TRUNK, 0.7))
@@ -1048,16 +1087,16 @@ def potato_farm() -> Sprite:
     door."""
     p = Painter(22, 18, (11, 12))
     m = METRE
-    _track(p, [(-2.6, 1.6), (-1.4, 3.6), (0.4, 6.5)])
-    _worn(p, -2.6, 1.8, 2)
-    _worn(p, 5, 2.2, 3)
+    _path(p, [(-2.6, 1.6), (-1.6, 3.4), (-0.6, 5.0)])
+    _bare(p, -2.6, 1.8, 1.8)
+    _bare(p, 5, 2.0, 2.2)
     p.shadow(7, 2.5)
     wall = (172, 166, 150)
     tuber = (150, 104, 58)
     long, deep, high, rise = 9 * m, 6 * m, 3.4 * m, 3.2 * m
     top = p.hall(-2, -1, long, deep, high, wall, None)
     left, front, right, _ = top
-    _footing(p, top, high)
+    _settled(p, top, high)
     for t, drop in ((0.15, 0.7), (0.4, 2), (0.85, 1.4), (0.6, 0.4)):
         p.point(*_on_wall(left, front, t, drop), shade(wall, 0.75))
     _plinth(p, top, wall, high, 0.5 * m)
@@ -1068,7 +1107,6 @@ def potato_farm() -> Sprite:
     _tiles(p, top, rise, THATCH, (0.25, 0.5, 0.75))
     _chimney(p, top, rise, 0.7, 1.4, STONE)
     soil = (112, 86, 58)
-    p.polygon([(-9, 1.5), (-3.5, 4.2), (-5.8, 5.4), (-11.3, 2.7)], soil, shade(soil, 0.7))
     for row in range(2):
         x0, y0 = -10 - 1.0 * row, 2.4 + 0.5 * row
         p.line([(x0 - 0.3, y0 - 0.2), (x0 + 5.8, y0 + 2.9)], shade(soil, 1.3))
@@ -1096,7 +1134,7 @@ def rice_paddy() -> Sprite:
     long, deep, high, rise = 10 * m, 6 * m, 2.8 * m, 3.8 * m
     top = p.hall(0, -1, long, deep, high, wall, None)
     left, front, right, _ = top
-    _footing(p, top, high, reach=0.6)
+    _settled(p, top, high, reach=0.6)
     for t0, t1 in ((0.06, 0.3), (0.62, 0.94)):
         _patch(p, left, front, (t0, t1), (0.3 * m, high - 0.5 * m), plaster)
     _patch(p, left, front, (0.38, 0.54), (0.5 * m, high), (58, 42, 32))
@@ -1138,7 +1176,7 @@ def _farmhouse(p: Painter, x: float, y: float) -> Top:
     wall, high, rise = (112, 82, 58), 2.8 * m, 3.4 * m
     top = p.hall(x, y, 9 * m, 6 * m, high, wall, None)
     left, front, right, _ = top
-    _footing(p, top, high)
+    _settled(p, top, high)
     plaster = (226, 214, 186)
     _patch(p, left, front, (0.1, 0.4), (0.4 * m, high - 0.6 * m), plaster)
     _patch(p, left, front, (0.52, 0.72), (high - 2 * m, high), (58, 42, 32))
@@ -1152,8 +1190,6 @@ def soy_field() -> Sprite:
     """Rows of bushy soybean plants with pale pods behind a small thatched farmhouse, and sacks
     of beans at its door."""
     p = Painter(30, 24, (14, 16))
-    soil = (126, 100, 66)
-    p.polygon([(-13, 1), (-2, 6.5), (4, 3.5), (-7, -2)], soil, shade(soil, 0.7))
     leaf = (92, 150, 58)
     for row in range(4):
         x0, y0 = -11.5 + 1.6 * row, 1 - 0.8 * row
@@ -1190,17 +1226,6 @@ def _along(a: Point, b: Point, t: float) -> Point:
     return a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t
 
 
-def _low_wall(p: Painter, a: Point, b: Point, high: float, colour: RGB) -> None:
-    """A low wall `high` tall standing on the ground from `a` to `b`, with a lighter coping."""
-    p.polygon([a, b, (b[0], b[1] - high), (a[0], a[1] - high)], colour, shade(colour, 0.6))
-    p.line([(a[0], a[1] - high), (b[0], b[1] - high)], shade(colour, 1.12))
-
-
-def _ground(p: Painter, corners: Top, colour: RGB) -> None:
-    """The ground of a yard between its fences, `colour` with a darker rim."""
-    p.polygon(list(corners), colour, shade(colour, 0.85))
-
-
 def _bales(p: Painter, spots: tuple[Point, ...]) -> None:
     """Round bales of hay standing on their ends at `spots`."""
     hay = (220, 186, 96)
@@ -1211,29 +1236,18 @@ def _bales(p: Painter, spots: tuple[Point, ...]) -> None:
         p.line([(x - 0.6 * m, y - 0.4 * m), (x + 0.6 * m, y - 0.4 * m)], shade(hay, 0.75))
 
 
-def _trough(p: Painter, x: float, y: float, long: float, fill: RGB) -> None:
-    """A wooden trough `long` metres long full of `fill`."""
-    m = METRE
-    p.hall(x, y, long * m, 0.7 * m, 0.6 * m, (122, 90, 60), fill)
-
-
 def flax_field() -> Sprite:
     """A small whitewashed cottage on a plinth with a door, windows with sills, a tiled roof and
     a chimney, a strip of blue-flowered flax before it, and sheaves of flax stood up in stooks to
     dry beside it."""
     p = Painter(28, 24, (13, 16))
-    stubble = (178, 168, 106)
-    p.polygon([(-2.5, -0.5), (8, -5.5), (15.5, -1.5), (5, 4)], stubble, shade(stubble, 0.85))
-    for k in range(1, 4):
-        u, v = 7.5 * k / 4, 3.75 * k / 4
-        p.line([(-2.5 + u, -0.5 + v), (8 + u, -5.5 + v)], shade(stubble, 0.8))
-    _track(p, [(-7.4, 1.4), (-5.6, 3), (-2, 4.6), (1, 8)])
-    _worn(p, -7.6, 1.8, 2.2)
+    _path(p, [(-7.4, 1.4), (-5.6, 3), (-3.6, 4.2)])
+    _bare(p, -7.6, 1.8, 1.8)
     p.shadow(10, 3)
     roof = (128, 96, 70)
     top = p.box(-6, -1, 5, 4, WHITEWASH, None)
     left, front, right, _ = top
-    _footing(p, top, 4)
+    _settled(p, top, 4)
     _plinth(p, top, WHITEWASH, 4, 0.8)
     _window(p, left, front, (0.18, 0.4), 1)
     _door(p, left, front, (0.6, 0.8), 1.2, 4, (92, 70, 52))
@@ -1242,14 +1256,17 @@ def flax_field() -> Sprite:
     _tiles(p, top, 3, roof, (0.5,))
     _chimney(p, top, 3, 0.75, 1.2)
     blue = (110, 140, 230)
-    p.polygon([(-11, 3), (-3, 7), (-5, 8), (-13, 4)], (88, 128, 84), (66, 100, 60))
     for k in range(5):
-        p.point(-11.5 + 1.8 * k, 3.2 + 0.9 * k, blue)
-        p.point(-12.2 + 1.8 * k, 4.6 + 0.9 * k, shade(blue, 1.15))
+        for x, y, tone in (
+            (-11.5 + 1.8 * k, 3.2 + 0.9 * k, 1.0),
+            (-12.2 + 1.8 * k, 4.6 + 0.9 * k, 1.15),
+        ):
+            p.blob(x - 0.9, y - 0.9, x + 1.4, y + 1.0, shade((88, 128, 84), tone * 0.9))
+            p.point(x, y, shade(blue, tone))
     straw = (204, 188, 120)
     stooks = [(1 + 4 * col + 2 * row, -1 + 4 * row - col) for row in range(2) for col in range(3)]
     for x, y in sorted(stooks, key=lambda q: q[1]):
-        p.blob(x - 1.6, y - 0.2, x + 2.8, y + 1.6, shade(stubble, 0.62))
+        _shaded(p, x - 1.6, y - 0.2, x + 2.8, y + 1.6)
         p.polygon([(x - 2, y), (x, y - 6), (x, y + 1)], straw, shade(straw, 0.6))
         p.polygon([(x, y - 6), (x + 2, y), (x, y + 1)], shade(straw, 0.78), shade(straw, 0.55))
         p.line([(x - 1, y - 3), (x + 1, y - 3)], (128, 104, 60))
@@ -1268,11 +1285,12 @@ def hop_garden() -> Sprite:
     pole, bine = (122, 96, 66), (88, 152, 58)
     cone = (180, 214, 112)
     tall = 6 * m
+    hills = [(-11 + 4 * k - 4 * r, -3 + 2 * k + 2 * r) for r in range(2) for k in range(3)]
+    _laid(p, [(x - 1.4, y - 0.4, x + 1.4, y + 0.8) for x, y in hills], "earth", 0.8, 0.2)
     for r in range(2):
         poles = [(-11 + 4 * k - 4 * r, -3 + 2 * k + 2 * r) for k in range(3)]
         tops = [(x, y - tall) for x, y in poles]
         for (x, y), (tx, ty) in zip(poles, tops, strict=True):
-            p.blob(x - 1.4, y - 0.4, x + 1.4, y + 0.8, (98, 80, 54))
             p.line([(x, y), (tx, ty)], pole)
             p.line([(x - 0.6, y - 0.6), (x - 0.6, y - 0.8 * tall)], bine)
             p.line([(x + 0.6, y - 0.4), (x + 0.6, y - 0.9 * tall)], shade(bine, 0.85))
@@ -1283,11 +1301,11 @@ def hop_garden() -> Sprite:
             middle = (x0 + x1) / 2, (y0 + y1) / 2
             p.line([(x0 + 0.6, y0 + 1), (middle[0], middle[1] + 1.8), (x1 - 0.6, y1 + 1)], bine)
             p.point(middle[0], middle[1] + 2.2, cone)
-    _worn(p, 5, 3, 4)
-    _track(p, [(1.6, 4.4), (1, 6.4), (0.6, 8.5)])
+    _bare(p, 6.0, 2.8, 2.4)
+    _path(p, [(1.6, 4.4), (1.2, 5.8), (1.0, 6.8)])
     oast, kiln, cowl = (176, 92, 64), (110, 76, 64), (244, 242, 236)
     ox, oy, radius, wall, roof = 8.0, 0.0, 2.5 * m, 6 * m, 4.5 * m
-    p.blob(ox - radius - 1, oy - 1.2, ox + radius + 1, oy + 1.8, FOOTING)
+    _shaded(p, ox - radius - 1, oy - 1.2, ox + radius + 1, oy + 1.8)
     _turned(p, ox, oy, [(0, radius), (wall, radius)], oast)
     for h in (wall / 3, 2 * wall / 3):
         _arc(p, ox, oy - h, radius, shade(oast, 0.8))
@@ -1313,7 +1331,7 @@ def hop_garden() -> Sprite:
     high = 3.2 * m
     stow = p.box(3.4, 3.8, 3 * m, high, store, None)
     left, front, right, _ = stow
-    _footing(p, stow, high)
+    _settled(p, stow, high)
     _plinth(p, stow, store, high, 0.4 * m)
     _door(p, left, front, (0.3, 0.6), high - 2 * m, high)
     _window(p, front, right, (0.35, 0.65), 0.7 * m, shade(WINDOW, 0.8))

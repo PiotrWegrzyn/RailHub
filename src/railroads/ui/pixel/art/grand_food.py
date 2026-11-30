@@ -1,7 +1,7 @@
 """Big and mega wineries, breweries, distilleries, sake breweries, canneries, sugar refineries,
 meat works, sausage makers and cooperages, each drawn as a building of its own: a cream château
 with round towers among terraced vines, a honey-brick brewery of brew towers and copper kettle
-houses crowned with a gilt sheaf, a whitewashed distillery of pagoda kilns, copper stills and
+houses crowned with a foaming beer mug, a whitewashed distillery of pagoda kilns, copper stills and
 bonded warehouses, a walled sake brewery of white kura and great cedar vats, a cannery quarter
 round a water tank made like a tin can, a red-brick refinery banded in sugar white and blue among
 its beet, a brick slaughterhouse with a white cold store, a sausage works with smokehouses, and a
@@ -15,10 +15,10 @@ from collections.abc import (
 
 import numpy as np
 
+from railroads.ui.pixel.art import grounds
 from railroads.ui.pixel.art.crafts import (
     BUTCHER_PLASTER,
     BUTCHER_ROOF,
-    COBBLES,
     IRON,
     SHOP_GLOW,
     STRIPES,
@@ -40,9 +40,6 @@ from railroads.ui.pixel.art.crafts import (
 )
 from railroads.ui.pixel.art.crafts import (
     OAK as CRAFT_OAK,
-)
-from railroads.ui.pixel.art.crafts import (
-    YARD as CRAFT_YARD,
 )
 from railroads.ui.pixel.art.industry import (
     BREW_BRICK,
@@ -69,7 +66,6 @@ from railroads.ui.pixel.art.industry import (
     FOOD_TIN,
     FOOD_TOMATO,
     GILT,
-    GRAVEL,
     HOP,
     KETTLE,
     LATTICE,
@@ -81,7 +77,6 @@ from railroads.ui.pixel.art.industry import (
     OAK,
     PLASTER,
     PUDDLE,
-    SETTS,
     STILL_SLATE,
     STRAW,
     SUGAR_BEET,
@@ -96,11 +91,8 @@ from railroads.ui.pixel.art.industry import (
     WHISKY,
     WINE,
     WINE_ROOF,
-    YARD,
-    _bed,
     _brew_dray,
     _brew_louvres,
-    _brew_sheaf,
     _brew_sign,
     _brew_wheel,
     _brew_window,
@@ -115,6 +107,7 @@ from railroads.ui.pixel.art.industry import (
     _cask_straw,
     _cold_door,
     _cooper_shavings,
+    _drink_mug,
     _food_basket,
     _food_cart,
     _food_cases,
@@ -209,6 +202,28 @@ def _cart(p: Painter, x: float, y: float, load: tuple[RGB, ...] = ()) -> None:
     p.point(x + 0.3, y - 1, shade(TIMBER, 1.2))
 
 
+def _food_lay(
+    p: Painter,
+    at: Callable[[float, float], Point],
+    corners: list[tuple[float, float]],
+    surface: str,
+    seed: int = 0,
+    cut: float = 3.0,
+    kerb: bool = False,
+) -> None:
+    """Lays `surface` over the ground inside `corners`, (u, v) in metres of the sprite's ground
+    frame `at`, every corner cut `cut` metres back so the yard follows the work rather than a
+    ruled outline."""
+    outline = []
+    for k, (u, v) in enumerate(corners):
+        for nu, nv in (corners[k - 1], corners[(k + 1) % len(corners)]):
+            t = min(cut / max(math.hypot(nu - u, nv - v), 1e-6), 0.4)
+            outline.append(at(u + (nu - u) * t, v + (nv - v) * t))
+        if math.hypot(*np.subtract(outline[-1], outline[-2])) < 1e-6:
+            outline.pop()
+    grounds.lay(p, outline, surface, kerb=kerb, seed=seed)
+
+
 def big_winery() -> Sprite:
     """A winery grown into a château: a two-storey house of cream stone under a hipped wine-red
     roof with dormers, its windows between wine-red shutters and its door up steps under a
@@ -221,7 +236,7 @@ def big_winery() -> Sprite:
     def at(u: float, v: float) -> Point:
         return _iso(0, 0, (u - 9) * m, (v - 3) * m)
 
-    p.polygon([at(-1, -5), at(25, -5), at(25, 4), at(-1, 4)], (206, 192, 160))
+    _food_lay(p, at, [(-1, -5), (25, -5), (25, 4), (-1, 4)], "gravel", 21)
     p.shadow(18, 5, 5)
     for k, v in enumerate((9.5, 7, 4.5, 2, -0.5, -3)):
         _wine_vines(p, *at(-15 + 0.5 * (k % 2), v), 7)
@@ -252,7 +267,7 @@ def mega_winery() -> Sprite:
 
     for v, high in ((18.5, 5.4), (13.3, 3.6), (8.1, 1.8)):
         _drink_terrace(p, *at(-10, v), 16, high, 2)
-    p.polygon([at(-1, -6), at(27, -6), at(27, 4), at(-1, 4)], (206, 192, 160))
+    _food_lay(p, at, [(-1, -6), (27, -6), (27, 4), (-1, 4)], "gravel", 22)
     p.shadow(22, 6, 6)
     for k, v in enumerate((3, 0.5, -2, -4.5)):
         _wine_vines(p, *at(-17 + 0.5 * (k % 2), v), 6)
@@ -273,7 +288,8 @@ def mega_winery() -> Sprite:
 def big_brewery() -> Sprite:
     """A brewery grown into a works of honey brick: a long brewhouse 24 by 10 m with four copper
     kettles gleaming through its tall arched windows and a vapour stack steaming on its ridge, a
-    brew tower 20 m high crowned with a gilt sheaf of barley, a square malt kiln under a white
+    brew tower 20 m high crowned with a great mug of beer foaming over its rim, a square malt
+    kiln under a white
     cowl, a hop-green sign by the door, two drays loaded with casks in the cobbled yard, and a
     cooperage yard with a cooper's shop, casks being raised and long stacks of oak casks."""
     m = METRE
@@ -282,13 +298,12 @@ def big_brewery() -> Sprite:
     def at(u: float, v: float) -> Point:
         return _iso(0, 0, (u - 10) * m, (v - 2) * m)
 
-    p.polygon([at(-10, -8), at(24, -8), at(36, -3), at(36, 13), at(22, 13), at(-10, 2)], SETTS)
-    _bed(p, _footing(*at(4, 8), 24 * m, 10 * m), margin=0.8)
+    _food_lay(p, at, [(-10, -8), (24, -8), (36, -3), (36, 13), (22, 13), (-10, 3)], "setts", 23)
     p.shadow(20, 6, 5)
     _drink_kiln(p, *at(-12.5, 8.5), 7, 9, BREW_BRICK, MALT_TILE, HOP, pagoda=False)
     house = _drink_brewhouse(p, *at(4, 8), 24, 10, 11, 4)
     _drink_cooper_shed(p, *at(30, 9.5), 9, 6, 4.5)
-    _drink_tower(p, *at(19.25, 7.5), 6.5, 7, 20, 3.2)
+    _drink_tower(p, *at(19.25, 7.5), 6.5, 7, 20, 4.0)
     _brew_sign(p, *_on_wall(house[0], house[1], 0.012, 2.4 * m))
     _cask_staves(p, *at(26, 2.5), 8)
     _cask_staves(p, *at(26, 4.2), 6)
@@ -307,18 +322,17 @@ def big_brewery() -> Sprite:
 def mega_brewery() -> Sprite:
     """A great brewery of honey brick spread along its own siding: twin malt kilns under white
     cowls, a brewhouse with three copper kettles gleaming through its arched windows, a grand
-    brew tower 26 m high under a copper-domed cupola carrying a great gilt sheaf of barley, a
-    kettle house whose copper hoods rise through its roof letting off steam, a second brew tower
-    with a gilt sheaf, drays in the cobbled yard, a cooperage yard of long cask stacks, and cask
-    wagons lined in gold waiting on the siding."""
+    brew tower 26 m high under a copper-domed cupola carrying a great mug of beer foaming over
+    its rim, a kettle house whose copper hoods rise through its roof letting off steam, a second
+    brew tower crowned with a smaller mug, drays in the cobbled yard, a cooperage yard of long
+    cask stacks, and cask wagons lined in gold waiting on the siding."""
     m = METRE
     p = Painter(72, 76, (34, 50))
 
     def at(u: float, v: float) -> Point:
         return _iso(0, 0, (u - 10) * m, (v - 2) * m)
 
-    p.polygon([at(-16, -7), at(42, -7), at(42, 13), at(30, 13), at(-16, 1)], SETTS)
-    _bed(p, _footing(*at(10, 8), 52 * m, 10 * m), margin=0.8)
+    _food_lay(p, at, [(-16, -7), (42, -7), (42, 13), (30, 13), (-16, 3)], "setts", 24)
     p.shadow(26, 7, 6)
     for v in (11.5, 4.5):
         _drink_kiln(p, *at(-19.5, v), 6.5, 9, BREW_BRICK, MALT_TILE, HOP, pagoda=False)
@@ -350,12 +364,12 @@ def mega_brewery() -> Sprite:
     for t in (0.2, 0.5, 0.8):
         dx, dy = _on_roof(kettle, 4 * m, t, 0.75)
         _drink_copper_dome(p, dx, dy + 0.6 * m, 2.2)
-    _drink_tower(p, *at(36, 8), 6, 6.5, 20, 2.6)
+    _drink_tower(p, *at(36, 8), 6, 6.5, 20, 3.4)
     grand = at(8, 8)
     apex = _drink_tower(p, *grand, 8, 8, 26, 0)
     g_left, g_front = _footing(*grand, 8 * m, 8 * m)[:2]
     _drink_clock(p, _drink_up(*g_left, 26), _drink_up(*g_front, 26), 0.5, 5.4 * m, 1.5)
-    _drink_cupola(p, apex[0], apex[1] + 1.2 * m, 7)
+    _drink_cupola(p, apex[0], apex[1] + 1.2 * m, 6.0)
     _brew_sign(p, *_on_wall(house[0], house[1], 0.012, 2.4 * m))
     for k, rows in enumerate(((9, 8, 7), (8, 7, 6))):
         _cask_stack(p, *at(31 + 1.4 * k, -0.2 - 2.4 * k), rows)
@@ -380,7 +394,7 @@ def big_distillery() -> Sprite:
     def at(u: float, v: float) -> Point:
         return _iso(0, 0, (u - 7) * m, (v - 2) * m)
 
-    p.polygon([at(-15, -9), at(31, -9), at(31, 3), at(-15, 3)], GRAVEL)
+    _food_lay(p, at, [(-15, -9), (31, -9), (31, 3), (-15, 3)], "gravel", 26)
     p.shadow(20, 6, 5)
     _drink_kiln(p, *at(-9, 9), 6, 8, WHITEWASH, STILL_SLATE, WHISKY, pagoda=True)
     _drink_malt_barn(p, *at(3, 8.5), 18, 7, 7)
@@ -409,7 +423,7 @@ def mega_distillery() -> Sprite:
     def at(u: float, v: float) -> Point:
         return _iso(0, 0, (u - 8) * m, (v - 2) * m)
 
-    p.polygon([at(-15, -9.5), at(39, -9.5), at(39, 10), at(-15, 1)], GRAVEL)
+    _food_lay(p, at, [(-15, -9.5), (39, -9.5), (39, 10), (-15, 2)], "gravel", 27)
     p.shadow(24, 7, 6)
     for u in (-12, -5):
         _drink_kiln(p, *at(u, 12), 6.5, 9, WHITEWASH, STILL_SLATE, WHISKY, pagoda=True)
@@ -428,8 +442,6 @@ def mega_distillery() -> Sprite:
     return p.sprite()
 
 
-BALLAST: RGB = (138, 130, 120)
-
 RAIL: RGB = (90, 88, 92)
 
 SLEEPER: RGB = (96, 70, 50)
@@ -440,14 +452,17 @@ def _rails(p: Painter, start: Point, end: Point) -> None:
     sleepers."""
     (x0, y0), (x1, y1) = start, end
     gauge = (1.4, 0.7) if (x1 - x0) * (y1 - y0) < 0 else (-1.4, 0.7)
-    p.polygon(
+    grounds.lay(
+        p,
         [
             (x0 - gauge[0] * 0.6, y0 - gauge[1] * 0.6),
             (x1 - gauge[0] * 0.6, y1 - gauge[1] * 0.6),
             (x1 + gauge[0] * 1.6, y1 + gauge[1] * 1.6),
             (x0 + gauge[0] * 1.6, y0 + gauge[1] * 1.6),
         ],
-        BALLAST,
+        "gravel",
+        fray=0.3,
+        seed=28,
     )
     steps = round(abs(x1 - x0) / 2)
     for k in range(steps + 1):
@@ -948,12 +963,7 @@ def big_food_plant() -> Sprite:
         x, y = at(u, v)
         return x, y - z * m
 
-    p.polygon(
-        [at(-11, 6), at(-11, 18), at(36, 23), at(40, 19), at(40, -8.5), at(-1, -8.5)],
-        FOOD_SETTS,
-    )
-    for cu, cv, lu, dv in ((-5.5, 12.5, 9, 9), (10, 11, 20, 12), (28, 12, 12, 18)):
-        _bed(p, _footing(*at(cu, cv), lu * m, dv * m))
+    _food_lay(p, at, [(-11, 6), (-11, 18), (36, 23), (40, 19), (40, -8.5), (-1, -8.5)], "setts", 29)
     p.shadow(20, 6, 6)
     _food_can_shop(p, *at(-5.5, 12.5), 9, 9)
     _food_hall(p, *at(10, 11), 20, 12, 9, 1, True)
@@ -1001,13 +1011,13 @@ def mega_food_plant() -> Sprite:
         x, y = at(u, v)
         return x, y - z * m
 
-    p.polygon(
-        [at(-14, -1), at(-14, 10), at(0, 25), at(36, 25), at(40, 21), at(40, -11), at(-3, -11)],
-        FOOD_SETTS,
+    _food_lay(
+        p,
+        at,
+        [(-14, -1), (-14, 10), (0, 25), (36, 25), (40, 21), (40, -11), (-3, -11)],
+        "setts",
+        30,
     )
-    for k in range(3):
-        _bed(p, _footing(*at(5.5 + 12 * k, 14), 11 * m, 20 * m))
-    _bed(p, _footing(*at(-6.6, 4), 11.4 * m, 9 * m))
     p.shadow(24, 7, 6)
     for k, high in enumerate((9.0, 11.0, 9.0)):
         _food_gable_hall(p, *at(5.5 + 12 * k, 14), 11, 20, high, k == 1)
@@ -1376,16 +1386,8 @@ def big_sugar_refinery() -> Sprite:
     def at(u: float, v: float) -> Point:
         return _iso(0, 0, (u - 17) * m, (v - 2) * m)
 
-    p.polygon(
-        [at(-7.5, 0), at(-0.5, -11.5), at(44.5, -11.5), at(44.5, 9.5), at(-7.5, 9.5)], SUGAR_GROUND
-    )
-    for cu, cv, lu, dv in (
-        (14, 6, 28, 12),
-        (-3.5, 3.5, 7, 7),
-        (31.5, 3.5, 7, 7),
-        (39.5, 4.5, 9, 9),
-    ):
-        _bed(p, _footing(*at(cu, cv), lu * m, dv * m))
+    _food_lay(p, at, [(-7.5, 0), (-0.5, -11.5), (14, -11.5), (14, 9.5), (-7.5, 9.5)], "earth", 31)
+    _food_lay(p, at, [(12, -11.5), (44.5, -11.5), (44.5, 9.5), (12, 9.5)], "setts", 31)
     p.shadow(20, 7, 6)
     _sugar_stack(p, *at(9, 15.5), 56 * m)
     _sugar_char_house(p, *at(-3.5, 3.5), 7, 26)
@@ -1431,12 +1433,8 @@ def mega_sugar_refinery() -> Sprite:
         x, y = at(u, v)
         return x, y - z * m
 
-    p.polygon(
-        [at(-12, 3), at(-12, -4), at(-4, -15), at(40, -15), at(40, 13), at(-12, 16)],
-        SUGAR_GROUND,
-    )
-    for cu, cv, lu, dv in ((-6, 10, 12, 12), (12, 6, 24, 12), (27.5, 3.5, 7, 7), (35.5, 8, 9, 12)):
-        _bed(p, _footing(*at(cu, cv), lu * m, dv * m))
+    _food_lay(p, at, [(-12, 3), (-12, -4), (-4, -15), (8, -15), (8, 16), (-12, 16)], "earth", 32)
+    _food_lay(p, at, [(6, -15), (40, -15), (40, 13), (6, 13)], "setts", 32)
     p.shadow(22, 8, 6)
     _sugar_stack(p, *at(6, 17.5), 60 * m)
     _sugar_stack(p, *at(33, 16.5), 52 * m)
@@ -1468,8 +1466,6 @@ def mega_sugar_refinery() -> Sprite:
 
 
 MEAT_ROOF: RGB = (86, 80, 88)
-
-MUD: RGB = (112, 94, 66)
 
 HAM: RGB = (196, 76, 66)
 
@@ -1627,7 +1623,7 @@ def _meat_lairs(p: Painter, x: float, y: float, pens: int, beasts: tuple[int, ..
         return _iso(x, y, u * m, v * m)
 
     width = pens * 6
-    p.polygon([at(0, 0), at(width, 0), at(width, 8), at(0, 8)], MUD)
+    grounds.lay(p, [at(0, 0), at(width, 0), at(width, 8), at(0, 8)], "mud", fray=0.5, seed=33)
     for k in range(pens * 3):
         u, v = 1 + (k * 2.3) % (width - 1.5), 1.2 + (k * 1.7) % 4.6
         sx, sy = at(u, v)
@@ -1904,9 +1900,7 @@ def big_meat_factory() -> Sprite:
     def at(u: float, v: float) -> Point:
         return _iso(0, 0, (u - 18) * m, (v - 4) * m)
 
-    p.polygon([at(18, -9), at(44, -9), at(44, 0), at(18, 0)], (150, 140, 126))
-    for (u, v), length, depth in (((9, 4.5), 20, 9), ((26, 11), 8, 18), ((37, 6), 10, 9)):
-        _bed(p, _footing(*at(u, v), length * m, depth * m), margin=0.6)
+    _food_lay(p, at, [(18, -9), (44, -9), (44, 1.5), (18, 1.5)], "setts", 34)
     p.shadow(22, 5.5, 2)
     _meat_hall(p, *at(26, 11), (8 * m, 18 * m, 9 * m), (1,))
     hall = _meat_hall(p, *at(9, 4.5), (20 * m, 9 * m, 9 * m), (1, 4))
@@ -1934,14 +1928,7 @@ def mega_meat_factory() -> Sprite:
     def at(u: float, v: float) -> Point:
         return _iso(0, 0, (u - 22) * m, (v - 4) * m)
 
-    p.polygon([at(17, -10), at(54, -10), at(54, 0), at(17, 0)], (150, 140, 126))
-    for (u, v), length, depth in (
-        ((7, 5), 14, 10),
-        ((25, 5), 18, 10),
-        ((41, 6), 10, 12),
-        ((49.5, 5), 5, 10),
-    ):
-        _bed(p, _footing(*at(u, v), length * m, depth * m), margin=0.6)
+    _food_lay(p, at, [(17, -10), (54, -10), (54, 1), (17, 1)], "setts", 35)
     p.shadow(25, 6, 2)
     _meat_cold_store(p, *at(49.5, 5), (5 * m, 10 * m, 7 * m), 1)
     _meat_cold_store(p, *at(41, 6), (10 * m, 12 * m, 18 * m), 2)
@@ -1968,8 +1955,8 @@ def big_sausage_maker() -> Sprite:
     def at(u: float, v: float) -> Point:
         return _iso(0, 0, (u - 20) * m, (v - 12) * m)
 
-    p.polygon([at(-1, -2), at(41, -2), at(41, 26), at(-1, 26)], COBBLES, shade(COBBLES, 0.85))
-    p.polygon([at(15, 0), at(41, 0), at(41, 15), at(15, 15)], CRAFT_YARD)
+    _food_lay(p, at, [(-1, -2), (14, -2), (14, 10), (-1, 10)], "setts", 36, 2.0)
+    _food_lay(p, at, [(14, -1.5), (41, -1.5), (41, 17), (14, 17)], "earth", 36)
     _craft_curing_hall(p, *at(16, 20.5), 22 * m, 9 * m, 7 * m)
     _craft_smokehouse(p, *at(31.5, 22), 7)
     _craft_smokehouse(p, *at(37, 22), 7)
@@ -1978,7 +1965,7 @@ def big_sausage_maker() -> Sprite:
     _meat_wagon(p, *at(23, 9))
     pen = (at(30, 2), at(40, 2), at(40, 11), at(30, 11))
     near_left, near_right, far_right, far_left = pen
-    p.polygon(list(pen), MUD, shade(MUD, 0.8))
+    grounds.lay(p, list(pen), "mud", fray=0.4, seed=37)
     _fence(p, near_left, far_left, METRE)
     _fence(p, far_left, far_right, METRE)
     _craft_sty(p, *at(38, 9.5))
@@ -2012,8 +1999,8 @@ def mega_sausage_maker() -> Sprite:
         x, y = at(u, v)
         return x, y - z * m
 
-    p.polygon([at(0, -2), at(47.5, -2), at(47.5, 30.5), at(0, 30.5)], COBBLES, shade(COBBLES, 0.85))
-    p.polygon([at(18, 0), at(47.5, 0), at(47.5, 18), at(18, 18)], CRAFT_YARD)
+    _food_lay(p, at, [(0, -2), (17, -2), (17, 13), (0, 13)], "setts", 38, 2.0)
+    _food_lay(p, at, [(17, -1.5), (47.5, -1.5), (47.5, 20), (17, 20)], "earth", 38)
     _craft_curing_hall(p, *at(22, 25.5), 34 * m, 9 * m, 8 * m)
     for u in (11, 18, 25, 32):
         _craft_smokehouse(p, *at(u, 18.5), 10)
@@ -2023,7 +2010,7 @@ def mega_sausage_maker() -> Sprite:
     _meat_wagon(p, *at(30.5, 7.5))
     pen = (at(37, 2), at(47, 2), at(47, 12), at(37, 12))
     near_left, near_right, far_right, far_left = pen
-    p.polygon(list(pen), MUD, shade(MUD, 0.8))
+    grounds.lay(p, list(pen), "mud", fray=0.4, seed=39)
     _fence(p, near_left, far_left, METRE)
     _fence(p, far_left, far_right, METRE)
     _craft_sty(p, *at(45, 10.5))
@@ -2052,7 +2039,7 @@ def big_barrel_maker() -> Sprite:
     def at(u: float, v: float) -> Point:
         return _iso(0, 0, (u - 8) * m, (v - 3) * m)
 
-    p.polygon([at(-16, -6), at(31, -6), at(31, 4), at(-6, 4), at(-6, 10), at(-16, 10)], YARD)
+    _food_lay(p, at, [(-16, -6), (31, -6), (31, 4), (-6, 4), (-6, 10), (-16, 10)], "earth", 40)
     _cooper_shavings(
         p, [at(u, v) for u, v in ((6, 2), (8.4, 0.4), (19, -1), (21.5, -3.4), (3, -0.6), (12, 2.6))]
     )
@@ -2087,7 +2074,7 @@ def mega_barrel_maker() -> Sprite:
     def at(u: float, v: float) -> Point:
         return _iso(0, 0, (u - 9) * m, (v - 2) * m)
 
-    p.polygon([at(-18, -7), at(36, -7), at(36, 4), at(-6, 4), at(-6, 11), at(-18, 11)], YARD)
+    _food_lay(p, at, [(-18, -7), (36, -7), (36, 4), (-6, 4), (-6, 11), (-18, 11)], "earth", 41)
     _cooper_shavings(
         p,
         [
@@ -2121,8 +2108,6 @@ def mega_barrel_maker() -> Sprite:
 
 
 COWL_WHITE: RGB = (240, 236, 226)
-
-SIDING: RGB = (150, 146, 138)
 
 SLEEPERS: RGB = (92, 70, 52)
 
@@ -2326,12 +2311,12 @@ def _drink_brewhouse(
 
 
 def _drink_tower(
-    p: Painter, x: float, y: float, wide: float, deep: float, tall: float, sheaf: float
+    p: Painter, x: float, y: float, wide: float, deep: float, tall: float, mug: float
 ) -> Point:
     """A brew tower of honey brick `wide` by `deep` metres and `tall` to its eaves on (x, y):
     cream quoins and string courses, a window on every floor, a louvred cooling floor at its top,
     a hop-green cask door at its foot, and a pyramid of malt-brown tiles crowned by a gilt ball,
-    with a gilt sheaf of barley `sheaf` metres tall on it if `sheaf`. Returns the apex."""
+    with a mug of beer `mug` metres tall on it if `mug`. Returns the apex."""
     m = METRE
     wide_u, deep_u, tall_u = wide * m, deep * m, tall * m
     top = p.hall(x, y, wide_u, deep_u, tall_u, BREW_BRICK, None)
@@ -2371,8 +2356,8 @@ def _drink_tower(
     )
     apex = _drink_pyramid(p, top, max(3.5, wide * 0.6) * m, MALT_TILE)
     p.ellipse(apex[0] - 0.35 * m, apex[1] - 0.6 * m, apex[0] + 0.35 * m, apex[1] + 0.1 * m, GILT)
-    if sheaf:
-        _brew_sheaf(p, apex[0], apex[1] - 0.4 * m, sheaf * m)
+    if mug:
+        _drink_mug(p, apex[0], apex[1] - 0.3 * m, mug * m)
     return apex
 
 
@@ -2406,10 +2391,9 @@ def _drink_copper_dome(p: Painter, x: float, y: float, r: float) -> None:
     _drink_steam(p, x, y - r * m - 2.2 * m, 2)
 
 
-def _drink_cupola(p: Painter, x: float, y: float, sheaf: float) -> None:
+def _drink_cupola(p: Painter, x: float, y: float, mug: float) -> None:
     """A cream cupola on a tower's apex at (x, y): a round drum of arched openings on a moulded
-    base under a copper dome, carrying a great gilt sheaf of barley `sheaf` metres tall on a gilt
-    ball."""
+    base under a copper dome, carrying a great mug of beer `mug` metres tall on a gilt ball."""
     m = METRE
     _turned(p, x, y + 0.6 * m, [(0, 2.2 * m), (0.7 * m, 2.2 * m)], shade(FOAM, 0.9), FOAM)
     _turned(p, x, y, [(0, 1.8 * m), (3 * m, 1.8 * m)], FOAM)
@@ -2426,7 +2410,7 @@ def _drink_cupola(p: Painter, x: float, y: float, sheaf: float) -> None:
     )
     p.blob(x - 1.2 * m, y - 4.8 * m, x - 0.5 * m, y - 4.1 * m, shade(KETTLE, 1.35))
     p.ellipse(x - 0.45 * m, y - 6.1 * m, x + 0.45 * m, y - 5.2 * m, GILT)
-    _brew_sheaf(p, x, y - 5.8 * m, sheaf * m)
+    _drink_mug(p, x, y - 5.7 * m, mug * m)
 
 
 def _drink_clock(p: Painter, a: Point, b: Point, t: float, drop: float, r: float) -> None:
@@ -2444,14 +2428,17 @@ def _drink_siding(p: Painter, x: float, y: float, length: float) -> None:
     """A railway siding `length` metres long running along the lit walls from (x, y): grey
     ballast, sleepers every 0.7 m and two steel rails at standard gauge."""
     m = METRE
-    p.polygon(
+    grounds.lay(
+        p,
         [
             _cask_at(x, y, 0, 1.5),
             _cask_at(x, y, length, 1.5),
             _cask_at(x, y, length, -1.5),
             _cask_at(x, y, 0, -1.5),
         ],
-        SIDING,
+        "gravel",
+        fray=0.3,
+        seed=25,
     )
     for u in np.arange(0.35, length, 0.7):
         _bar(p, _cask_at(x, y, u, 1.15), _cask_at(x, y, u, -1.15), 0.22 * m, SLEEPERS)
@@ -2918,12 +2905,13 @@ def _drink_chateau(
 
 def _drink_terrace(p: Painter, x: float, y: float, length: float, high: float, rows: int) -> None:
     """A terrace of vines `length` metres long cut into a hillside on (x, y): a stone retaining
-    wall `high` metres tall in front of a grassy step 2.6 m deep planted with `rows` rows of
+    wall `high` metres tall in front of an earthen step 2.6 m deep planted with `rows` rows of
     vines along it."""
     m = METRE
     depth = 2.6 * rows
-    top = p.hall(x, y, length * m, depth * m, high * m, STONE, shade(TURF, 0.9))
+    top = p.hall(x, y, length * m, depth * m, high * m, STONE, None)
     left, front, right, back = top
+    grounds.lay(p, list(top), "earth", kerb=True, seed=44)
     for k in range(1, max(2, round(high / 0.6))):
         _band(p, left, front, k * 0.6 * m, shade(STONE, 0.84))
     _bar(
@@ -3339,9 +3327,7 @@ def big_sake_brewery() -> Sprite:
     def at(u: float, v: float) -> Point:
         return _iso(0, 0, (u - 10) * m, (v - 3) * m)
 
-    p.polygon(
-        [at(-11, -6), at(34, -6), at(34, 3), at(20, 3), at(20, 5.5), at(-11, 5.5)], (204, 196, 176)
-    )
+    _food_lay(p, at, [(-11, -6), (34, -6), (34, 3), (20, 3), (20, 5.5), (-11, 5.5)], "gravel", 42)
     p.shadow(18, 5, 4)
     _drink_kura(p, *at(9, 9.5), 20, 7, 7)
     _drink_kura(p, *at(27.5, 6.5), 13, 7, 6.5, door=False)
@@ -3418,7 +3404,7 @@ def mega_sake_brewery() -> Sprite:
     def at(u: float, v: float) -> Point:
         return _iso(0, 0, (u - 10) * m, (v - 3) * m)
 
-    p.polygon([at(-15, -9), at(36, -9), at(36, 6), at(-15, 6)], (204, 196, 176))
+    _food_lay(p, at, [(-15, -9), (36, -9), (36, 6), (-15, 6)], "gravel", 43)
     p.shadow(22, 6, 5)
     _drink_kura(p, *at(10, 11), 24, 8, 9.5)
     _drink_kura(p, *at(30, 8), 11, 7, 7, door=False)

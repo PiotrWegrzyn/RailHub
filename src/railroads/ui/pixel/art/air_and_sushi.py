@@ -13,6 +13,7 @@ import random
 from collections.abc import Sequence
 from dataclasses import dataclass
 
+from railroads.ui.pixel.art import grounds
 from railroads.ui.pixel.art.aircraft import (
     AIR_SITE,
     EYE,
@@ -25,7 +26,6 @@ from railroads.ui.pixel.art.aircraft import (
     _air_cast,
     _air_clipped,
     _air_dot,
-    _air_flat,
     _air_parts,
     _air_prism,
     _air_radius,
@@ -56,9 +56,6 @@ type P3 = tuple[float, float, float]
 AP_PLANE = (29.5, 25.5)
 AP_REACH = (AP_PLANE[0] + AP_PLANE[1] - 41.4, AP_PLANE[0] + AP_PLANE[1] + 21.6)
 
-AP_CONCRETE: RGB = (200, 198, 190)
-AP_ASPHALT: RGB = (88, 90, 94)
-AP_KERB: RGB = (214, 212, 204)
 AP_YELLOW: RGB = (236, 194, 52)
 AP_RED: RGB = (200, 52, 48)
 AP_WHITE: RGB = (240, 240, 236)
@@ -142,10 +139,14 @@ def _ap_kept(points: Sequence[tuple[float, float]], trim: float = 0.0) -> list[t
     return [(q[0], q[1]) for q in shape] if len(shape) >= 3 else []
 
 
-def _ap_flat(p: Painter, points: Sequence[tuple[float, float]], colour: RGB) -> list:
+def _ap_lay(
+    p: Painter, points: Sequence[tuple[float, float]], surface: str, seed: int = 0
+) -> list[tuple[float, float]]:
+    """`surface` laid inside a kerb over the part of the flat outline `points` (u, v) inside the
+    airport's reach; that part."""
     shape = _ap_kept(points)
     if shape:
-        _air_flat(p, shape, colour)
+        grounds.lay_ground(p, AIR_SITE, shape, surface, kerb=True, seed=seed)
     return shape
 
 
@@ -191,57 +192,35 @@ def _ap_light(p: Painter, u: float, v: float, colour: RGB = AP_BLUE_LIGHT) -> No
     )
 
 
-def _ap_slab_joints(
-    p: Painter, shape: Sequence[tuple[float, float]], step: float, colour: RGB
-) -> None:
-    """The joints between the concrete slabs over the convex `shape` (u, v)."""
-    if not shape:
-        return
-    us, vs = [u for u, _ in shape], [v for _, v in shape]
-    joint = shade(colour, 0.92)
-    u = math.floor(min(us) / step) * step
-    while u <= max(us):
-        seg = _air_segment_in(shape, (u, min(vs) - 1), (u, max(vs) + 1), 0.2)
-        if seg:
-            _bar(p, _ap_at(*seg[0]), _ap_at(*seg[1]), 0.1 * M, joint)
-        u += step
-    v = math.floor(min(vs) / step) * step
-    while v <= max(vs):
-        seg = _air_segment_in(shape, (min(us) - 1, v), (max(us) + 1, v), 0.2)
-        if seg:
-            _bar(p, _ap_at(*seg[0]), _ap_at(*seg[1]), 0.1 * M, joint)
-        v += step
-
-
 def _ap_ground(p: Painter, t: Terminal) -> None:
-    """The apron of slabbed concrete before the terminal's airside wall, its stand marked out
-    with a yellow lead-in line and stop bars, a red box where the jet bridge works and red
-    wingtip lines; a service road under the roof's brim; and a short taxi lane of asphalt
-    behind the stand, its centre line yellow and its edge lit in blue."""
+    """The apron of slabbed concrete inside its kerb before the terminal's airside wall, its
+    stand marked out with a yellow lead-in line and stop bars, a red box where the jet bridge
+    works and red wingtip lines; an asphalt service road under the roof's brim; and a short taxi
+    lane of asphalt behind the stand, its centre line yellow and its edge lit in blue."""
     up, vp = AP_PLANE
-    main = _ap_flat(
-        p,
-        [(t.u1, t.v0 - 0.6), (up + 15.5, t.v0 - 0.6), (up + 15.5, vp + 16.5), (t.u1, vp + 16.5)],
-        AP_CONCRETE,
-    )
-    front = _ap_flat(
+    lane_in, lane_out = up + 15.5, up + 20.5
+    _ap_lay(
         p,
         [
+            (t.u1, vp + 16.5),
+            (t.u1, t.v0 - 0.6),
+            (t.u1 + 11.8, t.v0 - 0.6),
             (t.u1 + 11.8, vp - 16.5),
             (up + 8.0, vp - 16.5),
-            (up + 15.5, vp - 9.0),
-            (up + 15.5, t.v0 - 0.6),
-            (t.u1 + 11.8, t.v0 - 0.6),
+            (lane_in, vp - 9.0),
+            (lane_out, vp - 4.0),
+            (lane_out, vp + 12),
+            (lane_in, vp + 12),
+            (lane_in, vp + 16.5),
         ],
-        AP_CONCRETE,
+        "concrete",
+        seed=1,
     )
-    _ap_slab_joints(p, main, 5.0, AP_CONCRETE)
-    _ap_slab_joints(p, front, 5.0, AP_CONCRETE)
-    lane_in, lane_out = up + 15.5, up + 20.5
-    lane = _ap_flat(
+    lane = _ap_lay(
         p,
         [(lane_in, vp - 9.0), (lane_out, vp - 4.0), (lane_out, vp + 12), (lane_in, vp + 12)],
-        AP_ASPHALT,
+        "asphalt",
+        seed=2,
     )
     for u, colour, wide in (
         ((lane_in + lane_out) / 2, AP_YELLOW, 0.25),
@@ -251,7 +230,7 @@ def _ap_ground(p: Painter, t: Terminal) -> None:
         seg = _air_segment_in(lane, (u, vp - 20), (u, vp + 20), 0.2)
         if seg:
             _ap_line(p, seg[0], seg[1], wide, colour)
-    _ap_flat(
+    _ap_lay(
         p,
         [
             (t.u1, t.v0 - 0.6),
@@ -259,7 +238,8 @@ def _ap_ground(p: Painter, t: Terminal) -> None:
             (t.u1 + 2.6, t.v1 + 1.5),
             (t.u1, t.v1 + 1.5),
         ],
-        shade(AP_CONCRETE, 0.92),
+        "asphalt",
+        seed=3,
     )
     _ap_dashes(p, (t.u1 + 2.6, t.v0 + 0.4), (t.u1 + 2.6, t.v1 + 1.0), 1.2, 0.8, 0.14, AP_WHITE)
     _ap_line(p, (up - 13.4, vp), ((lane_in + lane_out) / 2, vp), 0.25, AP_YELLOW)
@@ -732,11 +712,13 @@ def _ap_car_park(p: Painter, t: Terminal, rng: random.Random) -> None:
     at its far corner."""
     u0, u1 = t.u1 + 0.5, t.u1 + 11.4
     v0 = AP_REACH[0] + 0.5 - u0
-    _ap_flat(
-        p, [(t.u0 + 1.5, t.v0 - 1.8), (u1, t.v0 - 1.8), (u1, t.v0), (t.u0 + 1.5, t.v0)], AP_KERB
+    _ap_lay(
+        p,
+        [(t.u0 + 1.5, t.v0 - 1.8), (u1, t.v0 - 1.8), (u1, t.v0), (t.u0 + 1.5, t.v0)],
+        "concrete",
+        seed=4,
     )
-    _ap_flat(p, [(u0, v0), (u1, v0), (u1, t.v0 - 1.8), (u0, t.v0 - 1.8)], AP_ASPHALT)
-    _ap_line(p, (u0, t.v0 - 1.85), (u1, t.v0 - 1.85), 0.12, shade(AP_KERB, 0.7))
+    _ap_lay(p, [(u0, v0), (u1, v0), (u1, t.v0 - 1.8), (u0, t.v0 - 1.8)], "asphalt", seed=5)
     row = v0 + 5.0
     _ap_dashes(p, (u0 + 0.5, row + 1.7), (u1 - 0.5, row + 1.7), 1.0, 0.8, 0.12, AP_WHITE)
     bays = 4
@@ -891,7 +873,7 @@ SU_PLASTER: RGB = (236, 230, 214)
 SU_GLOW: RGB = (252, 226, 168)
 SU_KAWARA: RGB = (74, 78, 90)
 SU_GRANITE: RGB = (170, 168, 160)
-SU_GRAVEL: RGB = (206, 200, 186)
+SU_RAKED: RGB = (184, 178, 164)
 SU_NOREN: RGB = (246, 244, 238)
 SU_LANTERN: RGB = (228, 54, 42)
 SU_SALMON: RGB = (244, 138, 108)
@@ -1340,6 +1322,20 @@ def _su_koinobori(p: Painter, u: float, v: float, high: float) -> None:
     _su_carp(p, (u, v), high - 3.3, 2.7, (204, 44, 48), (246, 220, 200), heading - 6)
 
 
+def _su_yard(u0: float, u1: float, v0: float, v1: float, cut: float) -> list[tuple[float, float]]:
+    """The yard over u0..u1, v0..v1 with its corners cut `cut` metres back."""
+    return [
+        (u0 + cut, v0),
+        (u1 - cut, v0),
+        (u1, v0 + cut),
+        (u1, v1 - cut),
+        (u1 - cut, v1),
+        (u0 + cut, v1),
+        (u0, v1 - cut),
+        (u0, v0 + cut),
+    ]
+
+
 def sushi_hut() -> Sprite:
     """A small Japanese sushi house of dark timber on a granite plinth under a roof of grey
     kawara tiles, its eaves sweeping up at the corners and its ridge ending in raised tiles: a
@@ -1351,18 +1347,13 @@ def sushi_hut() -> Sprite:
     rng = random.Random(5)
     p = Painter(44, 44, (22, 30))
     h = Hut(18.2, 27.2, 20.6, 27.0)
-    yard = [
-        (h.u0 - 1.4, h.v0 - 3.2),
-        (h.u1 + 2.6, h.v0 - 3.2),
-        (h.u1 + 2.6, h.v1 + 0.6),
-        (h.u0 - 1.4, h.v1 + 0.6),
-    ]
-    _air_flat(p, yard, SU_GRAVEL)
+    yard = _su_yard(h.u0 - 1.4, h.u1 + 2.6, h.v0 - 3.2, h.v1 + 0.6, 1.1)
+    grounds.lay_ground(p, AIR_SITE, yard, "gravel", kerb=True, seed=8)
     for k in range(1, 8):
         v = h.v0 - 3.2 + 0.4 * k
-        _bar(p, _ap_at(h.u0 - 1.3, v), _ap_at(h.u1 + 2.5, v), 0.04 * M, shade(SU_GRAVEL, 0.9))
-    for a, b in itertools.pairwise([yard[3], yard[0], yard[1], yard[2]]):
-        _bar(p, _ap_at(*a), _ap_at(*b), 0.16 * M, (128, 124, 116))
+        seg = _air_segment_in(yard, (h.u0 - 2, v), (h.u1 + 3, v), 0.15)
+        if seg:
+            _bar(p, _ap_at(*seg[0]), _ap_at(*seg[1]), 0.04 * M, SU_RAKED)
     mid = h.u0 + (SU_DOOR[0] + SU_DOOR[1]) / 2
     for su, sv, r in (
         (mid, h.v0 - 0.6, 0.42),
@@ -1370,8 +1361,8 @@ def sushi_hut() -> Sprite:
         (mid + 0.1, h.v0 - 2.4, 0.36),
     ):
         x, y = _ap_at(su, sv)
-        p.blob(x - r * M, y - r * M * 0.45, x + r * M, y + r * M * 0.6, (112, 110, 106))
-        p.blob(x - r * M, y - r * M * 0.55, x + r * M, y + r * M * 0.45, (142, 140, 134))
+        p.blob(x - r * M, y - r * M * 0.45, x + r * M, y + r * M * 0.6, (118, 116, 110))
+        p.blob(x - r * M, y - r * M * 0.55, x + r * M, y + r * M * 0.45, (178, 176, 168))
     body = [(u, v, z) for u in (h.u0, h.u1) for v in (h.v0, h.v1) for z in (0, h.ridge)]
     _air_cast(p, [_ap_at(u, v) for u, v in yard], [_air_thrown(body)], 0.3)
     _su_bamboo(p, h.u0 - 0.6, h.v1 - 0.6, rng, 7)

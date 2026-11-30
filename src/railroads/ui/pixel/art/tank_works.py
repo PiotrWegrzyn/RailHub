@@ -13,6 +13,7 @@ from functools import partial
 
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
+from railroads.ui.pixel.art import grounds
 from railroads.ui.pixel.art.painter import RGB, Painter, Point, Sprite, fineness, shade
 from railroads.ui.pixel.art.parts import METRE, _bar
 
@@ -32,8 +33,6 @@ TANK_BROWN: RGB = (110, 86, 58)
 TANK_BLACK: RGB = (50, 56, 40)
 TANK_MUD: RGB = (116, 92, 62)
 TANK_WET_MUD: RGB = (88, 70, 50)
-TANK_GROUND: RGB = (156, 148, 116)
-TANK_APRON: RGB = (160, 158, 148)
 TANK_CONCRETE: RGB = (182, 178, 166)
 TANK_GUNMETAL: RGB = (80, 86, 92)
 TANK_NORTH_LIGHT: RGB = (136, 164, 176)
@@ -322,9 +321,8 @@ class _TankScene:
         self.items.append(_TankItem(box, draw, cast, bias))
 
     def render(self, p: Painter) -> None:
-        self.flats[0](p)
         layer = _tank_layer(p)
-        for draw in self.flats[1:]:
+        for draw in self.flats:
             draw(layer)
         _tank_merge(p, layer, [_tank_at(u, v) for u, v in self.plate])
         self._shadows(p)
@@ -1077,16 +1075,65 @@ def _tank_ground_of(face: Callable[[float, float, float], Point], s: float) -> t
     return (a + b) / 2, (a - b) / 2
 
 
-def _tank_plate(scene: _TankScene, ground: list[tuple[float, float]]) -> None:
-    """The works' ground filling its hexagon: a slab of trodden earth with a dark lip."""
+# How far in from the edges of the cell the yard's ground ends, in metres: inside the fence
+# (0.9 m in), its frayed edge reaching out to it.
+TANK_YARD_INSET = 1.4
 
-    def draw(p: Painter) -> None:
-        p.polygon(
-            [(x, y + 0.7) for x, y in (_tank_at(u, v) for u, v in ground)], shade(TANK_GROUND, 0.6)
-        )
-        _tank_flat(p, ground, TANK_GROUND)
 
-    scene.flat(draw)
+def _tank_clip(
+    points: list[tuple[float, float]], within: list[tuple[float, float]]
+) -> list[tuple[float, float]]:
+    """The part of the outline `points` (u, v) inside the convex outline `within`."""
+    edges = list(zip(within, within[1:] + within[:1], strict=True))
+    turn = math.copysign(1, sum(a[0] * b[1] - b[0] * a[1] for a, b in edges))
+    out = list(points)
+    for (u0, v0), (u1, v1) in edges:
+        sides = [turn * ((u1 - u0) * (q[1] - v0) - (v1 - v0) * (q[0] - u0)) for q in out]
+        kept: list[tuple[float, float]] = []
+        for k, a in enumerate(out):
+            b, sa, sb = out[(k + 1) % len(out)], sides[k], sides[(k + 1) % len(out)]
+            if sa >= 0:
+                kept.append(a)
+            if (sa >= 0) != (sb >= 0):
+                t = sa / (sa - sb)
+                kept.append((a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t))
+        out = kept
+        if len(out) < 3:
+            return []
+    return out
+
+
+def _tank_lay(
+    p: Painter,
+    points: list[tuple[float, float]],
+    surface: str,
+    *,
+    kerb: bool = False,
+    fray: float = grounds.FRAY,
+    seed: int = 0,
+    within: float = TANK_YARD_INSET,
+) -> None:
+    """`surface` laid over the ground inside `points` (u, v), kept `within` metres in from the
+    edges of the cell."""
+    shape = _tank_clip(points, _tank_ground(within))
+    if shape:
+        outline = [_tank_at(u, v) for u, v in shape]
+        grounds.lay(p, outline, surface, kerb=kerb, fray=fray, seed=seed)
+
+
+def _tank_unlay(p: Painter, points: list[tuple[float, float]], soft: float = 0.5) -> None:
+    """Lifts the ground laid inside `points` (u, v), so the grass of the map shows there, its
+    edge softened `soft` metres."""
+    mask = Image.new("L", p.image.size, 0)
+    ImageDraw.Draw(mask).polygon(_tank_pixels(p, [_tank_at(u, v) for u, v in points]), fill=255)
+    mask = mask.filter(ImageFilter.GaussianBlur(soft * M * fineness()))
+    keep = ImageChops.invert(mask)
+    p.image.putalpha(ImageChops.multiply(p.image.getchannel("A"), keep))
+
+
+def _tank_yard(scene: _TankScene, seed: int) -> None:
+    """The works' yard of earth trodden by tanks, filling its hexagon inside the fence."""
+    scene.flat(lambda p: _tank_lay(p, _tank_ground(TANK_YARD_INSET), "earth", seed=seed))
 
 
 def _tank_oval(
@@ -1149,21 +1196,16 @@ def _tank_test_track(
     rv: float,
     turn: float,
     seed: int,
-    inner: RGB = (112, 136, 70),
 ) -> list[tuple[float, float]]:
     """A muddy test track round an oval, 6 m wide, churned into ruts with puddles standing in
-    them, rough grass inside it; returns points along its middle."""
+    them, the grass of the map inside it; returns points along its middle."""
     middle = _tank_oval(cu, cv, ru, rv, turn)
-    outer = _tank_oval(cu, cv, ru + 3.2, rv + 3.2, turn)
-    hole = _tank_oval(cu, cv, ru - 3.2, rv - 3.2, turn)
     rng = random.Random(seed)
 
     def draw(p: Painter) -> None:
-        _tank_flat(p, _tank_oval(cu, cv, ru + 3.8, rv + 3.8, turn), shade(TANK_MUD, 1.12))
-        _tank_flat(p, outer, TANK_MUD)
+        _tank_lay(p, _tank_oval(cu, cv, ru + 3.4, rv + 3.4, turn), "mud", fray=0.4, seed=seed)
+        _tank_unlay(p, _tank_oval(cu, cv, ru - 3.5, rv - 3.5, turn), 0.3)
         _tank_ruts(p, middle, TANK_WET_MUD)
-        _tank_flat(p, hole, shade(TANK_MUD, 1.12))
-        _tank_flat(p, _tank_oval(cu, cv, ru - 3.8, rv - 3.8, turn), inner)
         for k in range(0, len(middle), 7):
             u, v = middle[(k + seed) % len(middle)]
             _tank_puddle(
@@ -1182,21 +1224,6 @@ def _tank_test_track(
             p.blob(
                 x - r, y - r / 2, x + r, y + r / 2, shade(TANK_MUD, rng.choice((0.7, 0.85, 1.2)))
             )
-        for _ in range(30):
-            a = rng.uniform(0, math.tau)
-            r = rng.uniform(0, 0.8)
-            u = cu + (ru - 4.5) * r * math.cos(a)
-            v = cv + (rv - 4.5) * r * math.sin(a)
-            c, s = math.cos(turn), math.sin(turn)
-            du, dv = u - cu, v - cv
-            x, y = _tank_at(cu + du * c - dv * s, cv + du * s + dv * c)
-            p.blob(
-                x - 0.4 * M,
-                y - 0.3 * M,
-                x + 0.4 * M,
-                y + 0.1 * M,
-                shade(inner, rng.choice((0.8, 1.15))),
-            )
 
     scene.flat(draw)
     return middle
@@ -1211,10 +1238,8 @@ def _tank_test_lane(
     start, high = hump
 
     def draw(p: Painter) -> None:
-        _tank_flat(
-            p, [(u - 4.2, v0), (u + 4.2, v0), (u + 4.2, v1), (u - 4.2, v1)], shade(TANK_MUD, 1.12)
-        )
-        _tank_flat(p, [(u - 3.5, v0), (u + 3.5, v0), (u + 3.5, v1), (u - 3.5, v1)], TANK_MUD)
+        lane = [(u - 3.8, v0), (u + 3.8, v0), (u + 3.8, v1), (u - 3.8, v1)]
+        _tank_lay(p, lane, "mud", fray=0.6, seed=seed)
         _tank_ruts(p, [(u, v0 + 0.5), (u, v1 - 0.5)], TANK_WET_MUD, closed=False)
         for k in range(4):
             vv = v0 + (v1 - v0) * (k + 0.5) / 4
@@ -1931,10 +1956,14 @@ def _tank_crates(scene: _TankScene, u: float, v: float, rows: tuple[int, ...]) -
 
 
 def _tank_road(
-    scene: _TankScene, points: list[tuple[float, float]], colour: RGB = TANK_APRON
+    scene: _TankScene,
+    points: list[tuple[float, float]],
+    seed: int = 0,
+    within: float = TANK_YARD_INSET,
 ) -> None:
-    """A patch of concrete or another hard surface through `points` on the ground."""
-    scene.flat(lambda p: _tank_flat(p, points, colour))
+    """An apron or road of kerbed concrete through `points` on the ground, kept `within` metres
+    in from the edges of the cell: the way in through the gate runs out to the road round it."""
+    scene.flat(lambda p: _tank_lay(p, points, "concrete", kerb=True, seed=seed, within=within))
 
 
 def _tank_walkway(scene: _TankScene, u0: float, u1: float, v: float) -> None:
@@ -2226,16 +2255,13 @@ def _tank_trench(scene: _TankScene, u0: float, u1: float, v0: float, v1: float, 
     rng = random.Random(seed)
 
     def draw(p: Painter) -> None:
-        _tank_flat(
-            p,
-            [
-                (u0 - 1.2, v0 - 1.2),
-                (u1 + 1.2, v0 - 1.2),
-                (u1 + 1.2, v1 + 1.2),
-                (u0 - 1.2, v1 + 1.2),
-            ],
-            TANK_WET_MUD,
-        )
+        bank = [
+            (u0 - 1.2, v0 - 1.2),
+            (u1 + 1.2, v0 - 1.2),
+            (u1 + 1.2, v1 + 1.2),
+            (u0 - 1.2, v1 + 1.2),
+        ]
+        _tank_lay(p, bank, "mud", fray=0.4, seed=seed)
         _tank_flat(p, [(u0, v0), (u1, v0), (u1, v1), (u0, v1)], shade(TANK_WET_MUD, 0.7))
         p.polygon(
             [_tank_at(u0, v1), _tank_at(u1, v1), _tank_at(u1, v1, -1.0), _tank_at(u0, v1, -1.0)],
@@ -2415,9 +2441,9 @@ def tank_factory() -> Sprite:
     p = Painter(72, 84, (36, 56))
     ground = _tank_ground(0.4)
     scene = _TankScene(ground)
-    _tank_plate(scene, ground)
+    _tank_yard(scene, 1)
     _tank_road(scene, [(-17, -3), (20, -3), (20, 10), (-17, 10)])
-    _tank_road(scene, [(-4.6, -36), (3.4, -36), (3.4, -3), (-4.6, -3)])
+    _tank_road(scene, [(-4.6, -36), (3.4, -36), (3.4, -3), (-4.6, -3)], 2, 0.4)
     line = _tank_test_track(scene, 17, -10, 8.5, 12.5, 0.0, 7)
 
     def on_line(q: Painter, u: float, v: float) -> None:
@@ -2473,12 +2499,14 @@ def big_tank_factory() -> Sprite:
     p = Painter(72, 84, (36, 56))
     ground = _tank_ground(0.4)
     scene = _TankScene(ground)
-    _tank_plate(scene, ground)
+    _tank_yard(scene, 3)
     _tank_road(scene, [(-13, -9), (19, -9), (19, 9), (-13, 9)])
-    _tank_road(scene, [(-30, -19.5), (-8, -19.5), (-8, -9), (-13, -9), (-13, -13.5), (-30, -13.5)])
     _tank_road(
-        scene, [(-29.5, -13), (-13.5, -13), (-13.5, 7.5), (-29.5, 7.5)], shade(TANK_CONCRETE, 0.92)
+        scene,
+        [(-30, -19.5), (-8, -19.5), (-8, -9), (-13, -9), (-13, -13.5), (-30, -13.5)],
+        seed=2,
     )
+    _tank_road(scene, [(-29.5, -13), (-13.5, -13), (-13.5, 7.5), (-29.5, 7.5)], seed=4)
 
     def on_line(q: Painter, u: float, v: float) -> None:
         _tank_model(q, u - 2.0, v + 3.9, -math.pi / 2, shade(TANK_OLIVE, 0.7), mud=0, seed=9)
@@ -2510,7 +2538,7 @@ def big_tank_factory() -> Sprite:
     _tank_put(scene, 19.3, -22.0, math.pi, z=1.3, seed=6, mud=0.0)
     _tank_test_lane(scene, 24.0, -17.0, -3.0, (-15.5, 1.6), 5)
     _tank_churning(scene, [(24.0, -7.0), (24.0, -8.0)], 0, 8, z=0.8, pitch=0.33)
-    _tank_road(scene, [(18, -2.5), (36, -2.5), (36, 3.5), (18, 3.5)])
+    _tank_road(scene, [(18, -2.5), (36, -2.5), (36, 3.5), (18, 3.5)], 5, 0.4)
     fence = _tank_ground(0.9)
     gate = _tank_on_edge(fence[2], fence[3], 0.25)
     _tank_gate(scene, *gate, (fence[3][0] - fence[2][0], fence[3][1] - fence[2][1]))
@@ -2538,13 +2566,14 @@ def mega_tank_factory() -> Sprite:
     p = Painter(72, 92, (36, 64))
     ground = _tank_ground(0.4)
     scene = _TankScene(ground)
-    _tank_plate(scene, ground)
-    _tank_road(scene, [(-36, -3), (20, -3), (20, 4), (-36, 4)])
-    _tank_road(scene, [(-19, -19.5), (19, -19.5), (19, -13.5), (-19, -13.5)])
+    _tank_yard(scene, 5)
+    _tank_road(scene, [(-36, -3), (20, -3), (20, 4), (-36, 4)], 0, 0.4)
+    _tank_road(scene, [(-19, -19.5), (19, -19.5), (19, -13.5), (-19, -13.5)], seed=2)
 
     def mud(p: Painter) -> None:
         rng = random.Random(3)
-        _tank_flat(p, [(17, -19.5), (40, -19.5), (40, 12), (19, 12), (19, -3), (17, -3)], TANK_MUD)
+        ground = [(17, -19.5), (40, -19.5), (40, 12), (19, 12), (19, -3), (17, -3)]
+        _tank_lay(p, ground, "mud", seed=3)
         for k in range(4):
             u0 = 19 + k * 3.2
             _tank_ruts(
