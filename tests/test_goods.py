@@ -57,11 +57,11 @@ def test_a_house_must_have_only_food_and_heating_and_takes_common_goods_as_a_bon
     )
 
 
-@pytest.mark.parametrize(("year", "takes_gas"), [(1900, False), (1910, True)])
+@pytest.mark.parametrize(("year", "takes_gas"), [(1950, False), (1960, True)])
 def test_steel_mills_take_gas_in_place_of_coal_once_the_demand_for_oil_opens_it(
     year: int, takes_gas: bool
 ) -> None:
-    activate(Tiles.until(1910))
+    activate(Tiles.until(1960))
 
     needs = needs_of(BuildingKind.STEEL_MILL, year)
 

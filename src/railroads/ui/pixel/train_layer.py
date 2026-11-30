@@ -9,6 +9,7 @@ import itertools
 import math
 import pickle
 import time
+import zlib
 from collections import OrderedDict
 from collections.abc import Container, Iterable, Mapping
 from dataclasses import dataclass
@@ -44,7 +45,7 @@ from railroads.ui.pixel.trains import (
     page_of,
     turned,
 )
-from railroads.ui.pixel.wagons import SECTION_GOODS, SECTION_HALF, car_half
+from railroads.ui.pixel.wagons import PLANE_PARTS, SECTION_GOODS, SECTION_HALF, car_half
 
 type Pixels = npt.NDArray[np.uint8]
 from railroads.ui.pixel.web_painter import page_workers
@@ -291,8 +292,8 @@ class TrainLayer:
             parts.append(((Look.TENDER, train.engine), back))
             back += model.tender_half
         engine = sim_trains.ENGINES[train.engine]
-        for car in train.cars:
-            look, half = _car_look(car, engine)
+        for index, car in enumerate(train.cars):
+            look, half = _car_look(car, engine, zlib.crc32(f"{train.name}/{index}".encode()))
             back += COUPLING + half
             parts.append((look, back))
             back += half
@@ -943,18 +944,21 @@ def train_picture(
     return np.asarray(canvas).copy()
 
 
-def _car_look(car: Car, engine: Engine) -> tuple[object, float]:
+def _car_look(car: Car, engine: Engine, turn: int) -> tuple[object, float]:
     """A car's look and half its length behind `engine`: behind a maglev a section in the
     maglev's own look, for passengers, mail and dining; else the car for its good of the
-    generation it is built as."""
+    generation it is built as, a full plane wagon carrying the part of PLANE_PARTS `turn` picks."""
     if engine.maglev and (car.dining or car.good in SECTION_GOODS):
         if car.dining:
             return (Look.SECTION, Look.DINING), SECTION_HALF
         return (Look.SECTION, car.good, car.load > 0), SECTION_HALF
     generation = car.built_as(engine)
     half = car_half(Good.PASSENGERS if car.dining else car.good, generation)
-    look = (Look.DINING, generation) if car.dining else (car.good, car.load > 0, generation)
-    return look, half
+    if car.dining:
+        return (Look.DINING, generation), half
+    if car.good == Good.PLANES and car.load > 0:
+        return (car.good, True, PLANE_PARTS[turn % len(PLANE_PARTS)], generation), half
+    return (car.good, car.load > 0, generation), half
 
 
 def _in_stall(train: Train) -> tuple[Point, Point] | None:
