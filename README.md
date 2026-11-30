@@ -440,8 +440,8 @@ than dry land unless a row names it:
 | Cocoa plantation | 0.0000006 + (0.0000006 + 0.0000018 per satisfied point) | food, population | fewer than 5 population |  | none on barren, none on grass, none in mountains, none in the cold, none in the mild, by river x2, by lake x2, empty flat grass x10 |
 | Trapper | 0.0000002 + (0.0000002 + 0.0000006 per satisfied point) | food, population |  | 1 a cell, 2 a neighbourhood | none on barren, none on grass, none in mountains, mild x0.3, none in the hot |
 | Mink farm | 0.0000001 + (0.0000001 + 0.0000003 per satisfied point) | food, population | fewer than 5 population | from 1900 | none on barren, forest x0.2, none in mountains, none in the hot, empty flat grass x10 |
-| Silk farm | 0.00000015 + (0.00000015 + 0.00000045 per satisfied point) | food, population | fewer than 5 population |  | none on barren, none on forest, none in mountains, none in the cold, mild x0.6, hot x1, empty flat grass x10 |
-| Vineyard | 0.00000012 + (0.00000012 + 0.00000036 per satisfied point) | food, population | fewer than 5 population |  | none on barren, none on forest, flat x0.5, hills x1.5, none in mountains, none in the cold, mild x0.8, hot x1, by river x1.5, by lake x1.5, empty flat grass x10 |
+| Silk farm | 0.000000003 + (0.000000003 + 0.000000009 per satisfied point) | food, population | fewer than 5 population |  | none on barren, none on forest, none in mountains, none in the cold, mild x0.6, hot x1, empty flat grass x10 |
+| Vineyard | 0.00000001 + (0.00000001 + 0.00000003 per satisfied point) | food, population | fewer than 5 population |  | none on barren, none on forest, flat x0.5, hills x1.5, none in mountains, none in the cold, mild x0.8, hot x1, by river x1.5, by lake x1.5, empty flat grass x10 |
 | Sugar field | 0.000000088 + (0.000000088 + 0.00000026 per satisfied point) | food, population | fewer than 5 population |  | barren x0.05, forest x0.02, hills x0.6, none in mountains, none in the cold, mild x0.6, hot x1, by river x3, by lake x2, empty flat grass x10 |
 | Mine | 0.0000025 + (0.0000025 + 0.0000076 per satisfied point (mine x10, ore x0.1)) | population, industry x0.1, mine x10 |  | from 1700, 2 a cell, 8 a neighbourhood | forest x0.6, grass x0.8, flat x0.01, hills x0.4, mountains x1, cold x0.8, beside mountains x3 |
 | Iron mine | 0.000000054 + (0.000000054 + 0.00000016 per satisfied point (iron mine x10, ore x0.1)) | population, industry x0.1, iron mine x10 |  | 1 a cell, 2 a neighbourhood | forest x0.6, grass x0.8, flat x0.01, hills x0.4, mountains x1, cold x0.8, beside mountains x3 |
@@ -631,7 +631,7 @@ window (H) lists the same.
 | Orange farm | 5 oranges |  |  |
 | Banana plantation | 6 bananas |  |  |
 | Sugar field | 2 sugar |  |  |
-| Bakery | 70 bread | 23.33 wheat | 1.4 refined sugar (from 1800), 1.4 cocoa |
+| Bakery | 70 bread | 23.33 wheat | 3 refined sugar (from 1800), 3 cocoa |
 | Fishery | 5 fish |  | 1.2 fuel (from era 2) |
 | Sheep farm | 2.1 wool, 1 sheep |  | 11 feed (from farming demand 2), 0.5 machinery (from machines and tools demand 10) |
 | Cotton field | 25 cotton |  |  |
@@ -660,8 +660,8 @@ window (H) lists the same.
 | Hop garden | 11 hops |  |  |
 | Big sausage maker (1850) | 562.5 sausages | 225 meat, 112.5 salt |  |
 | Mega sausage maker (1850) | 2,109 sausages | 843.8 meat, 421.9 salt |  |
-| Big bakery | 262.5 bread | 87.5 wheat | 5.25 refined sugar (from 1800), 5.25 cocoa |
-| Mega bakery | 984.4 bread | 328.1 wheat | 19.69 refined sugar (from 1800), 19.69 cocoa |
+| Big bakery | 262.5 bread | 87.5 wheat | 11.25 refined sugar (from 1800), 11.25 cocoa |
+| Mega bakery | 984.4 bread | 328.1 wheat | 42.19 refined sugar (from 1800), 42.19 cocoa |
 | Big tofu maker | 150 tofu | 60 soybeans |  |
 | Mega tofu maker | 562.5 tofu | 225 soybeans |  |
 | Big miso maker | 150 miso | 27 soybeans, 16.5 rice, 10.95 salt |  |
@@ -695,24 +695,24 @@ window (H) lists the same.
 | Refinery (era 2) | 600 fuel | 600 oil (from era 2) |  |
 | Chemical works (era 3) | 60 chemicals, 30 fertiliser | 26.4 salt, 26.4 boiler fuel | 15 limestone |
 | Electronics plant (era 6) | 30 electronics | 14.4 copper (from era 4), 14.4 chemicals (from era 3) | 1.5 silver |
-| Car factory (era 4) | 12 cars | 46.8 steel (from era 2), 19.2 fuel (from era 2) | 12 leather (from vehicles demand 12) |
+| Car factory (era 4) | 12 cars | 39.6 steel (from era 2), 16.32 fuel (from era 2) | 12 leather (from vehicles demand 12), 2.4 castings (from 1800) |
 | Crystal glassworks (1700) | 2 luxury goods | 5 glass, 2.5 sand |  |
 | Piano factory (1820) | 4 luxury goods | 2.28 planks, 1.12 castings (from 1800), 0.56 fibre |  |
 | Chocolate factory (1830) | 1 luxury goods | 2.2 cocoa, 1.1 refined sugar (from 1800), 1.1 milk |  |
 | Gun factory (era 3) | 60 guns | 32.4 steel (from era 2), 16.2 planks |  |
 | Tank factory (era 5) | 12 tanks | 72 steel (from era 2), 24 fuel (from era 2) |  |
 | Aircraft factory (era 5) | 12 planes | 36 steel (from era 2), 12 copper (from era 4), 12 fuel (from era 2), 12 electronics (from era 6) |  |
-| Steel mill (era 2) | 120 steel | 150 iron ore (from era 2), 300 coal (from 1700) |  |
+| Steel mill (era 2) | 30 steel | 37.5 iron ore (from era 2), 75 coal (from 1700) |  |
 | Shipyard | 20 goods | 13.33 steel (from era 2), 6.667 planks |  |
 | Sawmill | 25 planks, 5 wood chips | 25 logs | 3 machinery (from era 3), 2 fuel (from oil and fuel demand 11) |
 | Soy sauce brewery | 17 soy sauce | 5.1 soybeans, 5.1 wheat, 2.04 salt |  |
 | Gasworks (era 2) | 120 gas | 60 coal (from 1700) |  |
 | Potter | 25 pots | 12.5 clay |  |
 | Tile works | 20 stove tiles | 10 clay, 5 sand |  |
-| Foundry (1800) | 25 castings | 9.5 iron ore (from era 2), 4.75 sand |  |
+| Foundry (1800) | 5 castings | 1.9 iron ore (from era 2), 0.95 sand |  |
 | Dairy | 70 dairy products | 46.2 milk |  |
-| Railway works |  | 120 steel (from era 2) |  |
-| Machine works (era 3) | 25 machinery | 25 steel (from era 2), 12.5 copper (from era 4) |  |
+| Railway works |  | 120 steel (from era 2) | 4 castings (from 1800) |
+| Machine works (era 3) | 25 machinery | 18.75 steel (from era 2), 9.375 copper (from era 4) | 1.25 castings (from 1800) |
 | Brickworks | 13 bricks | 55.9 clay | 13 coal (from 1700) |
 | Cement works (era 3) | 9 cement | 45 limestone | 9 coal (from 1700) |
 | Glassworks | 40 glass | 20 sand | 10 coal (from 1700), 10 limestone |
@@ -736,14 +736,14 @@ window (H) lists the same.
 | Big juice works (1870) | 225 juice | 92.25 fruit, 92.25 glass, 46.12 plastics (from era 6) | 11.25 refined sugar (from 1800) |
 | Mega juice works (1870) | 843.8 juice | 345.9 fruit, 345.9 glass, 173 plastics (from era 6) | 42.19 refined sugar (from 1800) |
 | Cola bottling plant | 60 cola | 11.4 refined sugar (from 1800), 4.44 chemicals (from era 3), 2.22 coffee (from 1700) | 12 glass |
-| Big steel mill (era 2) | 300 steel | 375 iron ore (from era 2), 750 coal (from 1700) |  |
-| Mega steel mill (era 2) | 750 steel | 937.5 iron ore (from era 2), 1,875 coal (from 1700) |  |
+| Big steel mill (era 2) | 75 steel | 93.75 iron ore (from era 2), 187.5 coal (from 1700) |  |
+| Mega steel mill (era 2) | 187.5 steel | 234.4 iron ore (from era 2), 468.8 coal (from 1700) |  |
 | Big potter | 62.5 pots | 31.25 clay |  |
 | Mega potter | 156.2 pots | 78.12 clay |  |
 | Big tile works | 50 stove tiles | 25 clay, 12.5 sand |  |
 | Mega tile works | 125 stove tiles | 62.5 clay, 31.25 sand |  |
-| Big foundry (1800) | 62.5 castings | 23.75 iron ore (from era 2), 11.88 sand |  |
-| Mega foundry (1800) | 156.2 castings | 59.38 iron ore (from era 2), 29.69 sand |  |
+| Big foundry (1800) | 12.5 castings | 4.75 iron ore (from era 2), 2.375 sand |  |
+| Mega foundry (1800) | 31.25 castings | 11.88 iron ore (from era 2), 5.938 sand |  |
 | Big dairy | 262.5 dairy products | 173.2 milk |  |
 | Mega dairy | 984.4 dairy products | 649.7 milk |  |
 | Big gun factory (era 3) | 150 guns | 81 steel (from era 2), 40.5 planks |  |
@@ -770,10 +770,10 @@ window (H) lists the same.
 | Mega chemical works (era 3) | 375 chemicals, 187.5 fertiliser | 165 salt, 165 boiler fuel | 93.75 limestone |
 | Big electronics plant (era 6) | 75 electronics | 36 copper (from era 4), 36 chemicals (from era 3) | 3.75 silver |
 | Mega electronics plant (era 6) | 187.5 electronics | 90 copper (from era 4), 90 chemicals (from era 3) | 9.375 silver |
-| Big car factory (era 4) | 30 cars | 117 steel (from era 2), 48 fuel (from era 2) | 30 leather (from vehicles demand 12) |
-| Mega car factory (era 4) | 75 cars | 292.5 steel (from era 2), 120 fuel (from era 2) | 75 leather (from vehicles demand 12) |
-| Big machine works (era 3) | 62.5 machinery | 62.5 steel (from era 2), 31.25 copper (from era 4) |  |
-| Mega machine works (era 3) | 156.2 machinery | 156.2 steel (from era 2), 78.12 copper (from era 4) |  |
+| Big car factory (era 4) | 30 cars | 99 steel (from era 2), 40.8 fuel (from era 2) | 30 leather (from vehicles demand 12), 6 castings (from 1800) |
+| Mega car factory (era 4) | 75 cars | 247.5 steel (from era 2), 102 fuel (from era 2) | 75 leather (from vehicles demand 12), 15 castings (from 1800) |
+| Big machine works (era 3) | 62.5 machinery | 46.88 steel (from era 2), 23.44 copper (from era 4) | 3.125 castings (from 1800) |
+| Mega machine works (era 3) | 156.2 machinery | 117.2 steel (from era 2), 58.59 copper (from era 4) | 7.812 castings (from 1800) |
 | Big brickworks | 32.5 bricks | 139.8 clay | 32.5 coal (from 1700) |
 | Mega brickworks | 81.25 bricks | 349.4 clay | 81.25 coal (from 1700) |
 | Big cement works (era 3) | 22.5 cement | 112.5 limestone | 22.5 coal (from 1700) |
@@ -1251,19 +1251,19 @@ own pixel art.
 | Lion | pioneer | 1834–1840 (then the Planet steam engine) | coal demand level 5 | steam | 27 km/h | 35 s | 2 | $8,000 | 0.5 coal a cell half loaded | 12 cells | [LMR 57 Lion, 1838](https://en.wikipedia.org/wiki/LMR_57_Lion) |
 | Tank engine | light | 1837–1859 (then the 0-6-2 tank engine) | farming demand level 5 | steam | 24 km/h | 3 s | 2 | $3,000 | 0.25 coal a cell half loaded | 13 cells | [Tank locomotive (type)](https://en.wikipedia.org/wiki/Tank_locomotive) |
 | Planet steam engine | general | 1840–1856 (then the American 4-4-0) | coal demand level 6 | steam | 30 km/h | 12 s | 3 | $10,000 | 0.75 coal a cell half loaded | 21 cells | [Planet, 1830](https://en.wikipedia.org/wiki/Planet_(locomotive)) |
-| Goods engine | heavy freight | 1853–1865 (then the Mogul freight engine) | coal demand level 7 | steam | 21 km/h | 50 s | 4 | $15,000 | 1 coal a cell half loaded | 20 cells | [0-6-0 goods engine (type)](https://en.wikipedia.org/wiki/0-6-0) |
+| Goods engine | heavy freight | 1853–1865 (then the Mogul freight engine) | coal demand level 7 | steam | 21 km/h | 50 s | 4 | $15,000 | 1 coal a cell half loaded | 20 cells | [LNWR DX Goods, 1858](https://en.wikipedia.org/wiki/LNWR_DX_Goods_class), [0-6-0 goods engine (type)](https://en.wikipedia.org/wiki/0-6-0) |
 | American 4-4-0 | general | 1856–1880 (then the Ten-wheeler 4-6-0) | wood demand level 7 | steam | 42 km/h | 11 s | 4 | $15,000 | 1 wood a cell half loaded | 25 cells | [4-4-0 American (type)](https://en.wikipedia.org/wiki/4-4-0), [The General, 1855](https://en.wikipedia.org/wiki/The_General_(locomotive)) |
 | Single-driver express | express | 1858–1900 (then the Atlantic express) | passengers demand level 7 | steam | 60 km/h | 12 s | 3 + dining car | $17,000 | 1 coal a cell half loaded | 30 cells | [GNR Stirling 4-2-2, 1870](https://en.wikipedia.org/wiki/GNR_Stirling_4-2-2) |
-| 0-6-2 tank engine | light | 1859–1882 (then the Branch-line tank engine) | farming demand level 7 | steam | 33 km/h | 3 s | 2 | $5,000 | 0.25 coal a cell half loaded | 16 cells | [0-6-2 tank engine (type)](https://en.wikipedia.org/wiki/0-6-2) |
+| 0-6-2 tank engine | light | 1859–1882 (then the Branch-line tank engine) | farming demand level 7 | steam | 33 km/h | 3 s | 2 | $5,000 | 0.25 coal a cell half loaded | 16 cells | [GWR 5600 Class, 1924](https://en.wikipedia.org/wiki/GWR_5600_Class), [0-6-2 tank engine (type)](https://en.wikipedia.org/wiki/0-6-2) |
 | Mogul freight engine | heavy freight | 1865–1880 (then the Consolidation 2-8-0) | coal demand level 8 | steam | 27 km/h | 45 s | 5 | $22,000 | 1 coal a cell half loaded | 30 cells | [2-6-0 Mogul (type)](https://en.wikipedia.org/wiki/2-6-0) |
 | Consolidation 2-8-0 | heavy freight | 1880–1905 (then the Mallet articulated) | coal demand level 9 | steam | 30 km/h | 42 s | 6 | $68,000 | 1.5 coal a cell half loaded | 40 cells | [2-8-0 Consolidation (type)](https://en.wikipedia.org/wiki/2-8-0) |
-| Ten-wheeler 4-6-0 | general | 1880–1910 (then the Pacific engine) | coal demand level 9 | steam | 51 km/h | 10 s | 5 | $45,000 | 1.2 coal a cell half loaded | 35 cells | [4-6-0 Ten-wheeler (type)](https://en.wikipedia.org/wiki/4-6-0) |
+| Ten-wheeler 4-6-0 | general | 1880–1910 (then the Pacific engine) | coal demand level 9 | steam | 51 km/h | 10 s | 5 | $45,000 | 1.2 coal a cell half loaded | 35 cells | [LMS Jubilee Class, 1934](https://en.wikipedia.org/wiki/LMS_Jubilee_Class), [4-6-0 Ten-wheeler (type)](https://en.wikipedia.org/wiki/4-6-0) |
 | Branch-line tank engine | light | 1882–1899 (then the Steam railmotor) | farming demand level 9 | steam | 39 km/h | 3 s | 3 | $9,000 | 0.38 coal a cell half loaded | 18 cells | [Prussian T 3](https://en.wikipedia.org/wiki/Prussian_T_3) |
 | Steam railmotor | light | 1899–1931 (then the Railbus) | farming demand level 10 | steam | 45 km/h | 2.5 s | 3 | $16,000 | 0.38 coal a cell half loaded | 25 cells | [GWR steam rail motors](https://en.wikipedia.org/wiki/GWR_steam_rail_motors) |
-| Atlantic express | express | 1900–1935 (then the Streamliner) | passengers demand level 10 | steam | 90 km/h | 10 s | 4 + dining car | $155,000 | 1.2 coal a cell half loaded | 50 cells | [4-4-2 Atlantic (type)](https://en.wikipedia.org/wiki/4-4-2_(locomotive)) |
+| Atlantic express | express | 1900–1935 (then the Streamliner) | passengers demand level 10 | steam | 90 km/h | 10 s | 4 + dining car | $155,000 | 1.2 coal a cell half loaded | 50 cells | [GCR Class 8B, 1903](https://en.wikipedia.org/wiki/GCR_Class_8B), [4-4-2 Atlantic (type)](https://en.wikipedia.org/wiki/4-4-2_(locomotive)) |
 | Interurban car | light | 1902–1932 (then the Suburban electric unit) | textiles and household demand level 10 | electric | 54 km/h | 1.5 s | 2 | $20,000 | 0.15 electricity a cell half loaded | - | [Interurban (type)](https://en.wikipedia.org/wiki/Interurban) |
 | Mallet articulated | heavy freight | 1905–1940 (then the Big articulated) | coal demand level 11 | steam | 36 km/h | 40 s | 6 | $200,000 | 1.5 coal a cell half loaded | 50 cells | [Mallet locomotive (type)](https://en.wikipedia.org/wiki/Mallet_locomotive) |
-| Pacific engine | general | 1910–1944 (then the Mikado 2-8-2) | coal demand level 11 | steam | 60 km/h | 9 s | 5 | $135,000 | 1.2 coal a cell half loaded | 50 cells | [4-6-2 Pacific (type)](https://en.wikipedia.org/wiki/4-6-2) |
+| Pacific engine | general | 1910–1944 (then the Mikado 2-8-2) | coal demand level 11 | steam | 60 km/h | 9 s | 5 | $135,000 | 1.2 coal a cell half loaded | 50 cells | [LNER A3 Flying Scotsman, 1923](https://en.wikipedia.org/wiki/LNER_Class_A3_4472_Flying_Scotsman), [4-6-2 Pacific (type)](https://en.wikipedia.org/wiki/4-6-2) |
 | Boxcab electric | general | 1925–1958 (then the Universal electric) | copper and rubber demand level 11 | electric | 96 km/h | 6 s | 5 | $270,000 | 0.75 electricity a cell half loaded | - | [Boxcab electric (type)](https://en.wikipedia.org/wiki/Boxcab) |
 | Railbus | light | 1931–1947 (then the Diesel railcar) | farming demand level 12 | diesel | 60 km/h | 2 s | 3 | $27,000 | 0.15 diesel fuel a cell half loaded | 60 cells | [Railbus (type)](https://en.wikipedia.org/wiki/Railbus), [Uerdingen railbus](https://en.wikipedia.org/wiki/Uerdingen_railbus) |
 | Suburban electric unit | light | 1932–1961 (then the Electric multiple unit) | textiles and household demand level 12 | electric | 78 km/h | 1.5 s | 3 | $35,000 | 0.22 electricity a cell half loaded | - | [DRG Class ET 167](https://en.wikipedia.org/wiki/DRG_Class_ET_167) |

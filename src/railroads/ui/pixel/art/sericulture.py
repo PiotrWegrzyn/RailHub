@@ -9,13 +9,14 @@ import math
 import random
 from itertools import pairwise
 
+from railroads.ui.pixel.art.farms import _floored
 from railroads.ui.pixel.art.furs_and_cocoa import (
     CAST,
     _cast,
     _foliage,
     _gable_roof,
     _oval_glaze,
-    _patches,
+    _trodden,
 )
 from railroads.ui.pixel.art.homes import (
     Face,
@@ -61,7 +62,6 @@ COPPER: RGB = (196, 116, 66)
 HEARTH: RGB = (176, 150, 124)
 IRON: RGB = (64, 64, 68)
 STEAM: RGB = (236, 236, 240)
-YARD: RGB = (170, 150, 108)
 
 
 def _silk_vent(p: Painter, face: Face, s: float, z: float, wide: float, tall: float) -> None:
@@ -299,7 +299,7 @@ def _rearing_shed(p: Painter, f: Frame, u: float, v: float, rng: random.Random) 
     g = Frame(*f.at(u, v))
     _cast(p, g, (0, long, -1.0, deep), eave + rise * 0.5)
     a = g.at
-    p.polygon([a(0, 0), a(long, 0), a(long, deep), a(0, deep)], shade(YARD, 0.8))
+    _floored(p, [a(0, 0), a(long, 0), a(long, deep), a(0, deep)], "earth", 7)
     back = Face(g, 0, deep, True)
     _pane(p, back, 0, long, 0, eave, shade(RACK_WOOD, 0.55))
     s = 0.3
@@ -852,7 +852,12 @@ def silk_farm() -> Sprite:
     rng = random.Random(7)
     p = Painter(56, 48, (28, 34))
     f = Frame(*Frame(0, 0).at(-4.0, -2.5))
-    _patches(p, f, [(5.0, -2.5, 10.0, 4.5), (-9.0, 0.5, 6.0, 4.0)], YARD, 0.45)
+    _trodden(
+        p,
+        f,
+        [(4.6, -1.5, 2.0), (2.0, -3.2, 1.6), (7.0, -2.4, 1.6), (-3.4, 1.2, 1.5), (-9.0, -0.6, 1.4)],
+        0.55,
+    )
     _mulberry(p, *f.at(-12.0, 11.0), 5.6, rng)
     _mulberry(p, *f.at(-1.0, 13.0), 5.4, rng)
     _mulberry(p, *f.at(4.0, 15.0), 5.8, rng)

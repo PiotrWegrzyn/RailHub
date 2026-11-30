@@ -13,7 +13,13 @@ from railroads.ui.train_table import (
     sort_rows,
     train_rows,
 )
-from railroads.ui.trains_window import LEAST_LIST, LEAST_TRAIN, SPLIT_WIDTH, list_width
+from railroads.ui.trains_window import (
+    LEAST_LIST,
+    LEAST_TRAIN,
+    LIST_SHARE,
+    SPLIT_WIDTH,
+    list_width,
+)
 
 
 def row(title: str, schedule: str = "", carrying: tuple[tuple[Good, float], ...] = ()) -> Row:
@@ -89,7 +95,7 @@ def test_a_running_train_is_heading_to_its_next_stop_and_says_when_only_to_refue
 
     headings = (heading_of(railway, train, {}), heading_of(railway, standing, {}))
 
-    assert headings == (f"{railway.name_of((6, 20))} to refuel", "Loading at Warka")
+    assert headings == (f"to {railway.name_of((6, 20))} to refuel", "Loading at Warka")
 
 
 def test_the_table_is_dragged_no_narrower_than_its_least_nor_crowding_the_train_beside() -> None:
@@ -103,7 +109,7 @@ def test_the_table_is_dragged_no_narrower_than_its_least_nor_crowding_the_train_
 
     assert narrow == LEAST_LIST
     assert wide == room - LEAST_TRAIN - SPLIT_WIDTH
-    assert untouched == room / 2
+    assert untouched == room * LIST_SHARE
 
 
 def test_a_row_shows_every_car_the_train_pulls_now() -> None:

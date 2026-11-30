@@ -289,9 +289,9 @@ def test_inputs_wait_in_a_stockpile_of_two_months_until_the_other_input_comes() 
     placed = counts(tile_map, ((8, 8), BuildingKind.STEEL_MILL, 1))
 
     for _ in range(3):
-        economy.trade(placed, holding(COAL=400.0))
+        economy.trade(placed, holding(COAL=100.0))
 
-    assert economy.stock[(BuildingKind.STEEL_MILL, Need.COAL)][flat(economy, (8, 8))] == 600.0
+    assert economy.stock[(BuildingKind.STEEL_MILL, Need.COAL)][flat(economy, (8, 8))] == 150.0
 
 
 def test_nine_fruit_and_three_steel_make_thirty_cans() -> None:
@@ -859,7 +859,7 @@ def test_plastic_bottles_only_once_there_is_plastic_in_its_era() -> None:
     assert trade.gathered[STATION].get(Good.JUICE, 0.0) == 0.0
 
 
-@pytest.mark.parametrize(("sweets", "bread"), [(0.0, 15.0), (0.3, 22.5)])
+@pytest.mark.parametrize(("sweets", "bread"), [(0.0, 15.0), (1.0, 22.5)])
 def test_refined_sugar_and_cocoa_let_a_bakery_bake_half_as_much_bread_again(
     sweets: float, bread: float
 ) -> None:

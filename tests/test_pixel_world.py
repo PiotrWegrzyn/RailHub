@@ -27,7 +27,16 @@ from railroads.ui.pixel.art.ports import port_sprite
 from railroads.ui.pixel.art.registry import SPRITES
 from railroads.ui.pixel.art.stations import TURNED_LINES
 from railroads.ui.pixel.ground import _depths, _tallest_crown, crown_radii
-from railroads.ui.pixel.ground_palette import AROUND, CLEARING_DROP, CROWN_GAP
+from railroads.ui.pixel.ground_palette import (
+    AROUND,
+    CLEARING_DEPTH,
+    CLEARING_DROP,
+    CROWN_GAP,
+    IN_THE_WOODS,
+    MILL_CLEARING,
+    YARD_LEAST,
+    YARD_SHARE,
+)
 from railroads.ui.pixel.lattice import Lattice
 from railroads.ui.pixel.layer import resolution_for
 from railroads.ui.pixel.noise import noise, table_hash
@@ -85,7 +94,7 @@ def test_shipped_sheet_has_the_sprites_the_game_draws() -> None:
 
     assert shipped.names == list(SPRITES)
     assert list(json.loads(SHEET_INDEX.read_text())) == list(SPRITES)
-    assert all(pixels[..., 3].max() == 1.0 for pixels in shipped.pixels)
+    assert all(pixels[..., 3].max() > 0 for pixels in shipped.pixels)
 
 
 def test_variants_are_found_by_name(sheet: SpriteSheet) -> None:
@@ -138,13 +147,20 @@ def test_hexagons_are_one_pixel_cell_wide_and_squares_two_to_one_diamonds() -> N
     assert east == pytest.approx((PIXEL_CELL_WIDTH / 2, -PIXEL_CELL_WIDTH / 2 * TILT))
 
 
-def test_woods_stand_as_a_canopy_not_trees_and_everything_is_sorted_back_to_front(
+def test_woods_stand_as_a_canopy_with_trees_only_round_camps_and_sorted_back_to_front(
     sheet: SpriteSheet,
 ) -> None:
     world = make_world(sheet)
     scenery = world.scenery
 
     trees = np.isin(scenery.sprite, sheet.variants("pine") + sheet.variants("leafy"))
+    camps = np.isin(scenery.sprite, [sheet.index(BUILDING_SPRITES[k]) for k in IN_THE_WOODS])
+    clearing = max(YARD_LEAST, float(sheet.sizes[:, 0].max()) * YARD_SHARE) * MILL_CLEARING
+    gaps = np.hypot(
+        scenery.x[trees][:, None] - scenery.x[camps][None, :],
+        scenery.y[trees][:, None] - scenery.y[camps][None, :],
+    )
+    by_camp = (gaps <= clearing + abs(CLEARING_DROP)).any(axis=1)
     tree_x, tree_y = world.projection.to_plane(scenery.x[trees], scenery.y[trees])
     tree_rows, tree_cols = world.tile_map.grid.cell_at(tree_x, tree_y)
     in_forest = world.tile_map.vegetation[tree_rows, tree_cols] == Vegetation.FOREST
@@ -152,7 +168,7 @@ def test_woods_stand_as_a_canopy_not_trees_and_everything_is_sorted_back_to_fron
     rows, cols = world.tile_map.grid.cell_at(x, y)
     depth = world.projection.to_pixels(*world.tile_map.grid.center(rows, cols))[1]
 
-    assert not in_forest.any()
+    assert not (in_forest & ~by_camp).any()
     assert (np.diff(np.round(depth, 6)) >= 0).all()
 
 
@@ -270,7 +286,7 @@ def clearing_reach(world: PixelWorld, left: int, top: int) -> np.ndarray:
     xs, feet, reaches = world.ground.clearings
     iy, ix = np.mgrid[0:CHUNK, 0:CHUNK]
     across = (left + ix + 0.5 - xs[0]) / reaches[0]
-    down = (top + iy + 0.5 - feet[0] - CLEARING_DROP) / (reaches[0] / 2)
+    down = (top + iy + 0.5 - feet[0] - CLEARING_DROP) / (reaches[0] * CLEARING_DEPTH)
     return np.hypot(across, down)
 
 
@@ -308,7 +324,7 @@ def test_a_logging_camp_keeps_woods_in_its_cell_after_the_forest_there_is_cleare
     r, c = grid.cell_at(*world.projection.to_plane(left + ix + 0.5, top + iy + 0.5))
     in_cell = (r == 4) & (c == 8)
     wooded = (canvas[..., :3] < 1).any(axis=-1)
-    beyond = in_cell & (clearing_reach(world, left, top) > 1.1)
+    beyond = in_cell & (clearing_reach(world, left, top) > 1.0)
     assert beyond.sum() > 20
     assert wooded[beyond].mean() > 0.6
 

@@ -9,12 +9,12 @@ from the front edge (0) to the back, z up from the yard. The ship, its hull cut 
 which way they face (_facet), is laid out in metres of its own (_ship)."""
 
 import math
-import random
 from itertools import pairwise
 
 import numpy as np
 from PIL import Image, ImageChops, ImageDraw
 
+from railroads.ui.pixel.art import grounds
 from railroads.ui.pixel.art.commerce import _planks
 from railroads.ui.pixel.art.homes import Face, Frame, _hall, _ledge, _pane, _rod
 from railroads.ui.pixel.art.painter import RGB, Painter, Point, Sprite, fineness, shade
@@ -77,8 +77,6 @@ CRANE_DARK: RGB = (50, 48, 50)
 CRANE_BLACK: RGB = (46, 46, 50)
 CABLE: RGB = (48, 46, 46)
 CONCRETE: RGB = (172, 168, 158)
-CINDERS: RGB = (128, 124, 116)
-BOARD: RGB = (92, 86, 78)
 WATER: RGB = (66, 112, 146)
 QUAY_STONE: RGB = (150, 144, 132)
 COPING: RGB = (196, 190, 178)
@@ -212,7 +210,7 @@ def _cast(p: Painter, points: list[Vec], k: float = 0.32) -> None:
     layer = _layer(p)
     layer.polygon([_at(u, v) for u, v in _hull2d(ground)], (24, 22, 30))
     layer.image.putalpha(layer.image.getchannel("A").point(lambda a: round(a * k)))
-    _lay(p, layer, [_at(0, 0), _at(QUAY, 0), _at(QUAY, YARD[1]), _at(0, YARD[1])])
+    _lay(p, layer, _shipyard_yard(0.0))
 
 
 def _hull2d(points: list[tuple[float, float]]) -> list[tuple[float, float]]:
@@ -876,61 +874,110 @@ def _rails(p: Painter, v: float) -> None:
         _bar(p, _at(0.5, v + dv), _at(QUAY - 0.5, v + dv), 0.12 * m, (150, 150, 156))
 
 
+# The hexagon of the cell the yard fills, in units of the sprite: half its width, as far out as
+# a whole-cell works may reach, and how far in from its edges the yard and the basin end.
+SHIPYARD_HALF = 32.6
+SHIPYARD_INSET = 1.0
+
+
+def _shipyard_edges(inset: float = SHIPYARD_INSET) -> list[tuple[float, float, float]]:
+    """The six edges of the cell's hexagon, `inset` units in, each as (a, b, c): a point (x, y)
+    of the sprite lies inside it where a x + b y is at least c."""
+    half = SHIPYARD_HALF
+    top = half / math.sqrt(3)
+    corners = [(0, -top), (half, -top / 2), (half, top / 2), (0, top), (-half, top / 2)]
+    corners.append((-half, -top / 2))
+    edges = []
+    for (x0, y0), (x1, y1) in zip(corners, [*corners[1:], corners[0]], strict=True):
+        long = math.dist((x0, y0), (x1, y1))
+        a, b = (y0 - y1) / long, (x1 - x0) / long
+        edges.append((a, b, a * x0 + b * y0 + inset))
+    return edges
+
+
+def _shipyard_cut(points: list[Point], a: float, b: float, c: float) -> list[Point]:
+    """The part of the outline `points` where a x + b y is at least c."""
+    out: list[Point] = []
+    for (x0, y0), (x1, y1) in zip(points, [*points[1:], points[0]], strict=True):
+        s0, s1 = a * x0 + b * y0 - c, a * x1 + b * y1 - c
+        if s0 >= 0:
+            out.append((x0, y0))
+        if (s0 >= 0) != (s1 >= 0):
+            t = s0 / (s0 - s1)
+            out.append((x0 + (x1 - x0) * t, y0 + (y1 - y0) * t))
+    return out
+
+
+def _shipyard_hexagon(inset: float = SHIPYARD_INSET) -> list[Point]:
+    """The cell's hexagon `inset` units in from its edges."""
+    shape: list[Point] = [(-40, -40), (40, -40), (40, 40), (-40, 40)]
+    for edge in _shipyard_edges(inset):
+        shape = _shipyard_cut(shape, *edge)
+    return shape
+
+
+def _shipyard_along_u(u: float, z: float = 0.0) -> tuple[float, float, float]:
+    """The edge (a, b, c) of the ground beyond `u` along the yard, seen `z` up: a point of the
+    sprite lies on the yard's side of it where a x + b y is at least c."""
+    x, y = _at(u, 0, z)
+    return -1.0, -2.0, -(x + 2 * y)
+
+
+def _shipyard_yard(beyond: float = 0.5) -> list[Point]:
+    """The yard: the cell's hexagon set in, as far as `beyond` metres past the quay's edge."""
+    return _shipyard_cut(_shipyard_hexagon(), *_shipyard_along_u(QUAY + beyond))
+
+
+def _shipyard_basin() -> list[Point]:
+    """The water of the basin, from the foot of the quay out to the cell's hexagon set in."""
+    a, b, c = _shipyard_along_u(QUAY, -WATER_DOWN)
+    return _shipyard_cut(_shipyard_hexagon(), -a, -b, -c)
+
+
+def _shipyard_span(u: float, z: float = 0.0) -> tuple[float, float]:
+    """How far along v a line across the yard at `u`, `z` up, runs inside the cell's hexagon
+    set in."""
+    lo, hi = -99.0, 99.0
+    (x0, y0), (x1, y1) = _at(u, 0, z), _at(u, 1, z)
+    for a, b, c in _shipyard_edges():
+        base, slope = a * x0 + b * y0 - c, a * (x1 - x0) + b * (y1 - y0)
+        if slope > 0:
+            lo = max(lo, -base / slope)
+        elif slope < 0:
+            hi = min(hi, -base / slope)
+    return lo, hi
+
+
 def _ground(p: Painter) -> None:
-    """The yard's base: cinders with a concrete slipway down the middle into the basin, the
-    basin's water below its quay, the stone face of the quay and a dark lip round the board."""
+    """The yard's base: granite setts filling the cell's hexagon, a concrete slipway down its
+    middle into the basin, and the basin's water below the stone face of its quay, edged with
+    stone coping out to the edge of the cell."""
     m = METRE
-    lu, lv = YARD
-    lip = 0.9
-    low = -WATER_DOWN - lip
-    p.polygon(
-        [_at(0, 0, 0), _at(QUAY, 0, 0), _at(QUAY, 0, -lip), _at(0, 0, -lip)], shade(BOARD, 1.0)
-    )
-    p.polygon(
-        [_at(QUAY, 0, -WATER_DOWN), _at(lu, 0, -WATER_DOWN), _at(lu, 0, low), _at(QUAY, 0, low)],
-        shade(BOARD, 1.0),
-    )
-    p.polygon(
-        [_at(lu, 0, -WATER_DOWN), _at(lu, lv, -WATER_DOWN), _at(lu, lv, low), _at(lu, 0, low)],
-        shade(BOARD, 0.78),
-    )
-    p.polygon([_at(0, 0), _at(QUAY, 0), _at(QUAY, lv), _at(0, lv)], CINDERS)
-    p.polygon(
-        [
-            _at(QUAY, 0, -WATER_DOWN),
-            _at(lu, 0, -WATER_DOWN),
-            _at(lu, lv, -WATER_DOWN),
-            _at(QUAY, lv, -WATER_DOWN),
-        ],
-        WATER,
-    )
-    for v0, v1 in ((0, SLIP_V - SLIP_HALF), (SLIP_V + SLIP_HALF, lv)):
-        p.polygon(
-            [
-                _at(QUAY, v0, 0),
-                _at(QUAY, v1, 0),
-                _at(QUAY, v1, -WATER_DOWN),
-                _at(QUAY, v0, -WATER_DOWN),
-            ],
-            shade(QUAY_STONE, 0.72),
-        )
-        for z in (-0.45, -0.9):
-            _bar(p, _at(QUAY, v0, z), _at(QUAY, v1, z), 0.06 * m, shade(QUAY_STONE, 0.55))
-        _bar(p, _at(QUAY - 0.25, v0, 0.02), _at(QUAY - 0.25, v1, 0.02), 0.5 * m, COPING)
-    rng = random.Random(11)
-    for _ in range(260):
-        u, v = rng.uniform(0.4, QUAY - 0.4), rng.uniform(0.3, lv - 0.3)
-        x, y = _at(u, v)
-        r = rng.uniform(0.12, 0.3) * m
-        p.blob(
-            x - r, y - r / 2, x + r, y + r / 2, shade(CINDERS, rng.choice((0.82, 0.9, 1.1, 1.16)))
-        )
+    lu = YARD[0]
+    grounds.lay(p, _shipyard_yard(), "setts", kerb=True, seed=11)
     s0, s1 = SLIP_V - SLIP_HALF, SLIP_V + SLIP_HALF
-    p.polygon([_at(0, s0), _at(QUAY, s0), _at(QUAY, s1), _at(0, s1)], CONCRETE)
-    for u in np.arange(4.5, QUAY, 4.5):
-        _bar(p, _at(u, s0), _at(u, s1), 0.08 * m, shade(CONCRETE, 0.84))
-    for v in (s0 + 0.6, s1 - 0.6):
-        _bar(p, _at(0.2, v), _at(QUAY, v), 0.08 * m, shade(CONCRETE, 0.86))
+    slip = [_at(0, s0), _at(QUAY, s0), _at(QUAY, s1), _at(0, s1)]
+    grounds.lay(p, slip, "concrete", kerb=True, seed=12)
+    basin = _shipyard_basin()
+    p.polygon(basin, WATER)
+    near = _shipyard_along_u(QUAY, -WATER_DOWN)
+    for a, b in zip(basin, [*basin[1:], basin[0]], strict=True):
+        if max(abs(near[0] * x + near[1] * y - near[2]) for x, y in (a, b)) > 0.05:
+            _bar(p, a, b, 0.5 * m, COPING)
+    lo, hi = _shipyard_span(QUAY)
+    for v0, v1 in ((lo, s0), (s1, hi)):
+        face = [_at(QUAY, v0, 0), _at(QUAY, v1, 0), _at(QUAY, v1, -WATER_DOWN)]
+        face.append(_at(QUAY, v0, -WATER_DOWN))
+        for edge in _shipyard_edges():
+            face = _shipyard_cut(face, *edge)
+        p.polygon(face, shade(QUAY_STONE, 0.72))
+        for u, z, wide, colour in (
+            (QUAY, -0.45, 0.06, shade(QUAY_STONE, 0.55)),
+            (QUAY, -0.9, 0.06, shade(QUAY_STONE, 0.55)),
+            (QUAY - 0.25, 0.02, 0.5, COPING),
+        ):
+            a, b = _shipyard_span(u, z)
+            _bar(p, _at(u, max(v0, a), z), _at(u, min(v1, b), z), wide * m, colour)
     for u, v, r in ((33.5, 5.0, 0.9), (22.0, 6.2, 0.7), (11.0, 28.0, 0.8)):
         x, y = _at(u, v)
         p.blob(x - r * 1.6 * m, y - r * 0.5 * m, x + r * 1.6 * m, y + r * 0.5 * m, (62, 60, 62))

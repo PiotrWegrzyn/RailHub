@@ -8,6 +8,7 @@ import math
 from collections.abc import Callable
 from itertools import pairwise
 
+from railroads.ui.pixel.art import grounds
 from railroads.ui.pixel.art.commerce import _lamp_post
 from railroads.ui.pixel.art.crafts import (
     BUCKLE,
@@ -16,13 +17,11 @@ from railroads.ui.pixel.art.crafts import (
     SADDLE_TAN,
     SADDLER_BAY,
     SADDLER_BRICK,
-    SADDLER_COBBLES,
     SADDLER_GLASS,
     SADDLER_GREEN,
     SADDLER_IRON,
     SADDLER_LACQUER,
     SADDLER_LAMPLIT,
-    SADDLER_PAVING,
     SADDLER_SIGN,
     SADDLER_SLATE,
     SADDLER_STONE,
@@ -36,7 +35,6 @@ from railroads.ui.pixel.art.crafts import (
     WEAVE_RUGS,
     WEAVE_SAFFRON,
     WEAVE_TIMBER,
-    WEAVE_YARD,
     _broken_roof,
     _hip,
     _saddle_arcade,
@@ -72,14 +70,11 @@ from railroads.ui.pixel.art.industry import (
     TAN_HIDES,
     TAN_LIME,
     TAN_LIQUORS,
-    TAN_MUD,
     TAN_OAK,
     TAN_OCHRE,
     TAN_ROOF,
     TAN_SLAT,
-    _bed,
     _crates,
-    _footing,
     _north_lights,
     _on_roof,
     _round_head,
@@ -118,6 +113,26 @@ from railroads.ui.pixel.art.parts import (
     _turned,
     _vault,
 )
+
+
+def _crafts_lay(
+    p: Painter,
+    at: Callable[[float, float], Point],
+    corners: list[tuple[float, float]],
+    surface: str,
+    seed: int = 0,
+    cut: float = 3.0,
+    kerb: bool = False,
+) -> None:
+    """Lays `surface` over the ground inside `corners`, placed on the ground by `at`, every corner
+    cut `cut` of their units back so the yard follows the work rather than a ruled outline."""
+    outline = []
+    for k, (u, v) in enumerate(corners):
+        for nu, nv in (corners[k - 1], corners[(k + 1) % len(corners)]):
+            t = min(cut / max(math.hypot(nu - u, nv - v), 1e-6), 0.4)
+            outline.append(at(u + (nu - u) * t, v + (nv - v) * t))
+    grounds.lay(p, outline, surface, kerb=kerb, seed=seed)
+
 
 DYE_BRICK: RGB = (176, 96, 70)
 
@@ -302,7 +317,7 @@ def big_carpet_weaver() -> Sprite:
         x, y = at(u, v)
         return x, y - z * m
 
-    p.polygon([at(8, -7), at(39, -7), at(39, 13), at(8, 13)], WEAVE_YARD)
+    _crafts_lay(p, at, [(8, -7), (39, -7), (39, 14), (8, 14)], "setts", 54)
     for (u, v, r), colour in zip(
         ((28.6, -1.2, 1.4), (31.4, -1.6, 1.6), (34.4, -1.0, 1.2), (24, 6, 1.0)),
         (WEAVE_MADDER, WEAVE_INDIGO, WEAVE_SAFFRON, WEAVE_INDIGO),
@@ -313,8 +328,6 @@ def big_carpet_weaver() -> Sprite:
     p.shadow(21, 6, 3)
     wall, roof = WEAVE_PLASTER, WEAVE_ROOF
     length, depth, high, rise = 28 * m, 9 * m, 11.6 * m, 4.0 * m
-    foot = _footing(*at(22, 17.5), length, depth)
-    _bed(p, foot, margin=0.6)
     top = p.hall(*at(22, 17.5), length, depth, high, wall, None)
     left, front, right, _ = top
     _plinth(p, top, high, wall, 0.6 * m)
@@ -489,12 +502,10 @@ def mega_carpet_weaver() -> Sprite:
         return x, y - z * m
 
     wall, roof = WEAVE_PLASTER, WEAVE_ROOF
-    paving = (188, 180, 164)
-    p.polygon([at(-1, -7.5), at(35.5, -7.5), at(35.5, 0), at(-1, 0)], paving)
-    for k in range(1, 6):
-        v = -7.5 + 7.5 * k / 6
-        _bar(p, at(-1, v), at(35.5, v), 0.05 * m, shade(paving, 0.88))
-    p.polygon([at(35.5, -8.5), at(51, -8.5), at(51, 12), at(35.5, 12)], WEAVE_YARD)
+    _crafts_lay(
+        p, at, [(-1, -7.5), (35.5, -7.5), (35.5, 0.5), (-1, 0.5)], "flagstones", 55, 1, True
+    )
+    _crafts_lay(p, at, [(35.5, -8.5), (51, -8.5), (51, 13), (35.5, 13)], "setts", 55)
     for (u, v, r), colour in zip(
         ((39.4, -3.4, 1.4), (42.2, -3.8, 1.6), (45.0, -3.3, 1.3), (47.8, -3.6, 1.2)),
         (WEAVE_MADDER, WEAVE_INDIGO, WEAVE_SAFFRON, WEAVE_MADDER),
@@ -549,7 +560,6 @@ def mega_carpet_weaver() -> Sprite:
     def wing(u0: float, u1: float) -> None:
         length, depth = (u1 - u0) * m, 12 * m
         bays = round((u1 - u0) / 3.4)
-        _bed(p, _footing(*at((u0 + u1) / 2, 6), length, depth), margin=0.6)
         top = p.hall(*at((u0 + u1) / 2, 6), length, depth, high, wall, None)
         left, front, right, _ = top
         _plinth(p, top, high, wall, 0.7 * m)
@@ -609,7 +619,6 @@ def mega_carpet_weaver() -> Sprite:
 
     wing(0, 13.4)
     plen, tall = 9.2 * m, 16.4 * m
-    _bed(p, _footing(*at(18, 4.5), plen, 15 * m), margin=0.6)
     pav = p.hall(*at(18, 4.5), plen, 15 * m, tall, wall, None)
     p_left, p_front, p_right, _ = pav
     _plinth(p, pav, tall, wall, 0.7 * m)
@@ -684,7 +693,6 @@ def _leather_loft_block(
     `hipped`, with `vents` louvred vents on its ridge. Returns the corners of the beamhouse's
     top."""
     m = METRE
-    _bed(p, _footing(x, y, length, depth), margin=0.6)
     beam = p.hall(x, y, length, depth, low, TAN_OCHRE, None)
     left, front, _, _ = beam
     _plinth(p, beam, low, TAN_OCHRE, 0.6 * m)
@@ -803,7 +811,7 @@ def big_tannery() -> Sprite:
     def at(u: float, v: float) -> Point:
         return _iso(0, 0, (u - 22) * m, (v - 2) * m)
 
-    p.polygon([at(-1, -11), at(37, -11), at(37, 6), at(-1, 6)], TAN_MUD)
+    _crafts_lay(p, at, [(-1, -11), (37, -11), (37, 7), (-1, 7)], "mud", 56)
     lx, ly = at(2.0, -4.0)
     p.soft([(lx - 4 * m, ly - 2 * m, lx + 4 * m, ly + 2 * m)], TAN_LIME, 0.35, 0.6)
     p.shadow(20, 6, 3)
@@ -871,7 +879,7 @@ def mega_tannery() -> Sprite:
         x, y = at(u, v)
         return x, y - z * m
 
-    p.polygon([at(-1, -8), at(48, -8), at(48, 8), at(-1, 8)], TAN_MUD)
+    _crafts_lay(p, at, [(-1, -8), (48, -8), (48, 9), (-1, 9)], "mud", 57)
     water, stone = (78, 120, 150), (150, 142, 128)
     p.polygon([at(52, -6), at(55.5, -6), at(55.5, 12), at(52, 12)], stone)
     p.polygon([at(52.5, -6), at(55, -6), at(55, 12), at(52.5, 12)], water)
@@ -1017,8 +1025,7 @@ def big_shoe_factory() -> Sprite:
         return x, y - z * m
 
     wall = SHOE_BRICK
-    paving = (160, 150, 134)
-    p.polygon([at(-12, -4.5), at(42, -4.5), at(42, 2), at(-12, 2)], paving)
+    _crafts_lay(p, at, [(-12, -4.5), (42, -4.5), (42, 3), (-12, 3)], "setts", 59, 2)
     p.shadow(22, 7, 3)
     _shoe_stack(p, *at(37, 19), 42 * m)
     store = p.hall(*at(-8, 9), 12 * m, 10 * m, 11.5 * m, shade(wall, 0.94), None)
@@ -1058,7 +1065,6 @@ def big_shoe_factory() -> Sprite:
     )
     _tan_cart(p, *at(-7.5, 2.6))
     length, depth, high, rise = 38 * m, 12 * m, 17.4 * m, 3.2 * m
-    _bed(p, _footing(*at(19, 12), length, depth), margin=0.6)
     top = p.hall(*at(19, 12), length, depth, high, wall, None)
     _leather_front(p, top, length, depth, high, 4, 12, 4)
     p.gable(top, rise, SHOE_SLATE, wall)
@@ -1154,7 +1160,6 @@ def _leather_grid(
     top."""
     m = METRE
     high = floors * storey + 0.8 * m
-    _bed(p, _footing(x, y, length, depth), margin=0.6)
     top = p.hall(x, y, length, depth, high, SHOE_BRICK, (92, 88, 90))
     left, front, right, back = top
     for a, b, size, tone in ((left, front, length, 1.0), (front, right, depth, 0.78)):
@@ -1255,8 +1260,13 @@ def _leather_rails(
     """A siding of standard gauge along the lit walls from `u[0]` to `u[1]` at `v`, where `at`
     places a spot on the ground: timber sleepers on ballast under two steel rails."""
     m = METRE
-    ballast = (140, 132, 120)
-    p.polygon([at(u[0], v - 1.6), at(u[1], v - 1.6), at(u[1], v + 1.6), at(u[0], v + 1.6)], ballast)
+    grounds.lay(
+        p,
+        [at(u[0], v - 1.6), at(u[1], v - 1.6), at(u[1], v + 1.6), at(u[0], v + 1.6)],
+        "gravel",
+        fray=0.3,
+        seed=61,
+    )
     for k in range(int((u[1] - u[0]) / 0.7)):
         uu = u[0] + 0.35 + 0.7 * k
         _bar(p, at(uu, v - 1.25), at(uu, v + 1.25), 0.22 * m, (104, 82, 62))
@@ -1282,8 +1292,7 @@ def mega_shoe_factory() -> Sprite:
         x, y = at(u, v)
         return x, y - z * m
 
-    paving = (176, 170, 160)
-    p.polygon([at(0, -7.5), at(50, -7.5), at(50, 2), at(0, 2)], paving)
+    _crafts_lay(p, at, [(0, -7.5), (50, -7.5), (50, 3), (0, 3)], "concrete", 60, 1.5, True)
     p.shadow(26, 8, 3)
     _shoe_stack(p, *at(6, 33), 56 * m)
     _leather_grid(p, *at(18, 25), 36 * m, 12 * m, 6, 4.0 * m)
@@ -1348,16 +1357,10 @@ def big_saddler() -> Sprite:
         x, y = at(u, v)
         return x, y - z * m
 
-    p.polygon([at(8, -7.5), at(31, -7.5), at(31, 10), at(8, 10)], SADDLER_COBBLES)
-    for k in range(1, 9):
-        v = -7.5 + 17.5 * k / 9
-        _bar(p, at(8, v), at(31, v), 0.05 * m, shade(SADDLER_COBBLES, 0.86))
-    _bar(p, at(19, -7.5), at(19, 10), 0.6 * m, shade(SADDLER_COBBLES, 0.8))
+    _crafts_lay(p, at, [(8, -7.5), (31, -7.5), (31, 11), (8, 11)], "setts", 73, 2)
     p.shadow(19, 6, 3)
     wall, high, rise = SADDLER_STUCCO, 8.4 * m, 4.4 * m
     _saddle_stack(p, *up(8.6, 15, 8.4 + 2.6), 1.4 * m, 4.4 * m, SADDLER_BRICK)
-    foot = _footing(*at(19.5, 15), 23 * m, 10 * m)
-    _bed(p, foot, margin=0.6)
     top = p.hall(*at(19.5, 15), 23 * m, 10 * m, high, wall, None)
     left, front, right, _ = top
     length = 23 * m
@@ -1524,23 +1527,16 @@ def mega_saddler() -> Sprite:
         return x, y - z * m
 
     stone, glass = SADDLER_STONE, SADDLER_GLASS
-    p.polygon(
-        [
-            at(-1, -8.5),
-            at(23.5, -8.5),
-            at(23.5, -3),
-            at(49.5, -3),
-            at(49.5, 15),
-            at(44.5, 15),
-            at(44.5, 0),
-            at(-1, 0),
-        ],
-        SADDLER_PAVING,
+    _crafts_lay(
+        p,
+        at,
+        [(-1, -8.5), (23.5, -8.5), (23.5, -3), (44.5, -3), (44.5, 0.5), (-1, 0.5)],
+        "flagstones",
+        74,
+        1,
+        True,
     )
-    for k in range(1, 7):
-        v = -8.5 + 8.5 * k / 7
-        _bar(p, at(-1, v), at(23.5 if v < -3 else 44.5, v), 0.05 * m, shade(SADDLER_PAVING, 0.88))
-    p.polygon([at(44.5, 0), at(49.5, 0), at(49.5, 15), at(44.5, 15)], SADDLER_COBBLES)
+    _crafts_lay(p, at, [(44, -3), (49.5, -3), (49.5, 16), (44, 16)], "setts", 74, 1.5)
     p.shadow(25, 7, 3)
     works = p.hall(*at(35.5, 19.5), 19 * m, 9 * m, 6 * m, SADDLER_BRICK, None)
     _, w_front, w_right, _ = works
@@ -1581,8 +1577,6 @@ def mega_saddler() -> Sprite:
         0.4,
     )
     length, depth, high = 22 * m, 13 * m, 14 * m
-    foot = _footing(*at(11, 6.5), length, depth)
-    _bed(p, foot, margin=0.6)
     top = p.hall(*at(11, 6.5), length, depth, high, stone, None)
     left, front, right, _ = top
     for a, b, size, tone, bays in ((left, front, length, 1.0, 6), (front, right, depth, 0.78, 3)):

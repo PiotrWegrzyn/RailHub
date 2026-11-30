@@ -18,6 +18,7 @@ press hall with an octagonal stack and an armoured strongbox van at the strongro
 import math
 import random
 from itertools import pairwise
+from typing import Literal
 
 import numpy as np
 
@@ -28,9 +29,18 @@ from railroads.ui.pixel.art.arms_and_rails import (
     _tone,
     _turned3,
 )
-from railroads.ui.pixel.art.collieries import _land, _sheave, _speckle, _swell, _tub
+from railroads.ui.pixel.art.collieries import (
+    BARE,
+    _laid_yard,
+    _land,
+    _sheave,
+    _speckle,
+    _swell,
+    _tub,
+)
 from railroads.ui.pixel.art.commerce import _glint
 from railroads.ui.pixel.art.gas_works import _gas_disc, _gas_drum, _gas_heap, _gas_lamp
+from railroads.ui.pixel.art.grounds import lay_ground
 from railroads.ui.pixel.art.homes import (
     Face,
     Frame,
@@ -61,7 +71,6 @@ SILVER_SHINE: RGB = (252, 253, 255)
 SILVER_GALENA: RGB = (92, 100, 118)
 SILVER_SLIME: RGB = (170, 172, 168)
 SILVER_TARN: RGB = (148, 166, 180)
-SILVER_YARD: RGB = (134, 130, 120)
 SILVER_DUST: RGB = (88, 92, 102)
 SILVER_BRICK: RGB = (128, 72, 58)
 SILVER_BLUE_BRICK: RGB = (70, 74, 90)
@@ -72,7 +81,6 @@ SILVER_SMOKE: RGB = (206, 204, 188)
 SILVER_TIMBER: RGB = (112, 88, 64)
 SILVER_FUME_LAND: RGB = (132, 126, 112)
 SILVER_HEATH: RGB = (116, 112, 84)
-SILVER_GRASS: RGB = (108, 136, 72)
 
 # Where the smelter's stack stands on the crest of the spur behind the works, and how the spur
 # rises round it: its crest (u, v), its reach across the view (along u + v) and into it (along
@@ -91,10 +99,10 @@ def _silver_hill(u: float, v: float) -> float:
     return high * rise * (1 + 0.12 * _swell(u * 1.3, v * 1.1, 4) + 0.06 * _swell(u, v, 2))
 
 
-def _silver_hill_paint(u: float, v: float, z: float, slope: float) -> RGB | None:
-    """The spur's colour: grass on its foot, brown heath higher up, bare grey earth near its crest
-    where the smelter's fumes have killed all growth, and grey rocks breaking through its
-    steeper slopes."""
+def _silver_hill_paint(u: float, v: float, z: float, slope: float) -> RGB | Literal["bare"] | None:
+    """The spur's colour: the map's own grass on its foot, brown heath higher up, bare grey earth
+    near its crest where the smelter's fumes have killed all growth, and grey rocks breaking
+    through its steeper slopes."""
     if z < 0.1:
         return None
     grain = 1 + 0.03 * _speckle(u, v) + 0.05 * _swell(u * 1.7, v * 1.4, 3)
@@ -102,7 +110,7 @@ def _silver_hill_paint(u: float, v: float, z: float, slope: float) -> RGB | None
         return shade(SILVER_GRANITE, 0.92 * grain)
     wave = 0.6 * _swell(u * 1.1, v * 1.3, 3.5)
     if z < 1.4 + wave:
-        return shade(SILVER_GRASS, grain)
+        return BARE
     if z < 3.2 + wave:
         return shade(SILVER_HEATH, grain)
     return shade(SILVER_FUME_LAND, grain)
@@ -1463,12 +1471,7 @@ def silver_mine() -> Sprite:
     p = Painter(56, 76, (28, 46))
     f = Frame(0, 0)
     m = METRE
-    yard = [(-6, 1, 15, 13), (2, -6, 12, 9), (-10, -10, 8, 6), (7, 0, 8, 8)]
-    blobs = []
-    for u, v, half_u, half_v in yard:
-        x, y = f.at(u, v)
-        blobs.append((x - half_u * m, y - half_v * m / 2, x + half_u * m, y + half_v * m / 2))
-    p.soft(blobs, SILVER_YARD, 0.9, 1.2 * m)
+    _laid_yard(p, [(-6, 1, 15, 13), (2, -6, 12, 9), (-10, -10, 8, 6), (7, 0, 8, 8)], "gravel")
     dust = []
     for u, v, r in ((-11, -9, 4), (-3, 0, 3.5), (2.5, 0.5, 3)):
         x, y = f.at(u, v)
@@ -1532,7 +1535,7 @@ MINT_IRON: RGB = (38, 40, 46)
 MINT_BRONZE: RGB = (118, 84, 50)
 MINT_ASHLAR: RGB = (204, 196, 176)
 MINT_PAVING: RGB = (200, 194, 180)
-MINT_SETTS: RGB = (130, 126, 118)
+MINT_GUTTER: RGB = (176, 172, 162)
 MINT_VAN: RGB = (36, 66, 54)
 MINT_SMOKE: RGB = (220, 220, 222)
 MINT_FIRE: RGB = (252, 160, 70)
@@ -1715,26 +1718,19 @@ def _mint_porter(p: Painter, f: Frame, u: float, v: float) -> None:
     _bar(p, (x - 0.32 * m, y - 1.2 * m), (x + 0.34 * m, y - 1.2 * m), 0.08 * m, coat)
 
 
-def _mint_setts(p: Painter, f: Frame, ground: tuple[float, float, float, float]) -> None:
-    """The yard paved in granite setts laid in rows across it, a gutter of flat stones down its
-    middle."""
-    m = METRE
+def _mint_gutter(p: Painter, f: Frame, ground: tuple[float, float, float, float]) -> None:
+    """A gutter of flat pale stones down the middle of a yard of setts (u0, u1, v0, v1)."""
     u0, u1, v0, v1 = ground
-    p.polygon([f.at(u0, v0), f.at(u1, v0), f.at(u1, v1), f.at(u0, v1)], MINT_SETTS)
-    v = v0 + 0.35
-    row = 0
-    while v < v1:
-        _bar(p, f.at(u0, v), f.at(u1, v), 0.04 * m, shade(MINT_SETTS, 0.8))
-        u = u0 + (0.3 if row % 2 else 0.0)
-        while u < u1:
-            _bar(p, f.at(u, v - 0.35), f.at(u, v), 0.03 * m, shade(MINT_SETTS, 0.84))
-            u += 0.6
-        v += 0.35
-        row += 1
     um = (u0 + u1) / 2 + 1.0
-    p.polygon(
-        [f.at(um - 0.3, v0), f.at(um + 0.3, v0), f.at(um + 0.3, v1), f.at(um - 0.3, v1)],
-        shade(MINT_SETTS, 1.12),
+    p.glaze(
+        [
+            f.at(um - 0.3, v0 + 0.3),
+            f.at(um + 0.3, v0 + 0.3),
+            f.at(um + 0.3, v1),
+            f.at(um - 0.3, v1),
+        ],
+        MINT_GUTTER,
+        0.55,
     )
 
 
@@ -2726,20 +2722,11 @@ def mint() -> Sprite:
     p = Painter(56, 48, (28, 32))
     f = Frame(-1.2, 0)
     _, u1, v0, v1 = MINT_PALACE
-    p.polygon(
-        [
-            f.at(MINT_AXIS - 8.5, -9.6),
-            f.at(MINT_AXIS + 8.5, -9.6),
-            f.at(MINT_AXIS + 8.5, v0),
-            f.at(MINT_AXIS - 8.5, v0),
-        ],
-        MINT_PAVING,
-    )
-    for k in range(1, 9):
-        uu = MINT_AXIS - 8.5 + 17.0 * k / 9
-        _bar(p, f.at(uu, -9.6), f.at(uu, v0), 0.04 * METRE, shade(MINT_PAVING, 0.86))
-    _mint_setts(p, f, (u1, 17.0, -6.0, 4.0))
-    _mint_setts(p, f, (u1, 8.0, 4.0, 11.0))
+    forecourt = [(MINT_AXIS - 8.5, -9.6), (MINT_AXIS + 8.5, -9.6), (MINT_AXIS + 8.5, v0 + 0.4)]
+    lay_ground(p, f, [*forecourt, (MINT_AXIS - 8.5, v0 + 0.4)], "flagstones", kerb=True, seed=5)
+    yard = [(u1 - 0.4, -6.0), (17.0, -6.0), (17.0, 4.0), (8.0, 4.0), (8.0, 11.0), (u1 - 0.4, 11.0)]
+    lay_ground(p, f, yard, "setts", kerb=True, seed=6)
+    _mint_gutter(p, f, (u1, 17.0, -6.0, 4.0))
     _mint_stack(p, f, 9.0, 13.5, 30, rng)
     lit, _ = _mint_palace(p, f, MINT_PALACE, rng)
     _mint_dome(p, f, MINT_AXIS, (v0 + v1) / 2 + 0.5, MINT_HIGH + 1.05)

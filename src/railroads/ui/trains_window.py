@@ -42,10 +42,10 @@ from railroads.ui.station_offers import Offer, Supplies, goods_to_load
 from railroads.ui.theme import (
     BORDER,
     BRASS,
+    BRASS_DARK,
     CHIP_SIZE,
     GONE,
     OFFER_SIZE,
-    WINDOW_TOP,
     caption_room,
     caption_under,
     car_chip,
@@ -57,6 +57,7 @@ from railroads.ui.theme import (
     next_good_slot,
     offer_chip,
     tip,
+    window_top,
 )
 from railroads.ui.train_table import (
     ICON_BOX,
@@ -86,7 +87,9 @@ from railroads.words import dollars, plural, share_of, tonnes_text
 
 # The share of the window the table of trains takes at first, the least it can be dragged to and
 # the least it leaves the chosen train beside it.
-LIST_SHARE = 0.5
+LIST_SHARE = 0.55
+# The share of the window the list of schedules takes, leaving the stop cards more room.
+SCHEDULES_SHARE = 0.38
 LEAST_LIST = 420.0
 LEAST_TRAIN = 700.0
 # How wide the bar between the table and the chosen train is, which drags the split.
@@ -97,9 +100,9 @@ HEAD_BUTTONS_WIDTH = 330.0
 NAME_ROOM = 60.0
 # The share of the space beside the chosen train's stop cards the map takes.
 MAP_SHARE = 0.45
-# How far from a stop card's right edge its top line's buttons start: the Wait for full load
-# box, the arrows moving the stop and the one removing it.
-HEAD_BUTTONS = 236.0
+# How far from a stop card's right edge its top line's buttons start: the one waiting for a full
+# load, the arrows moving the stop and the one removing it.
+HEAD_BUTTONS = 100.0
 # Where a stop card's rows start, after their labels.
 CARD_LABEL = 130.0
 # How often, in seconds, what a train's cargo is worth is worked out again.
@@ -188,8 +191,9 @@ class TrainsWindow:
             imgui.set_next_window_focus()
             self._drawn = True
         display = imgui.get_io().display_size
-        imgui.set_next_window_pos((0.0, WINDOW_TOP))
-        imgui.set_next_window_size((display.x, display.y - WINDOW_TOP))
+        top = window_top()
+        imgui.set_next_window_pos((0.0, top))
+        imgui.set_next_window_size((display.x, display.y - top))
         flags = (
             imgui.WindowFlags_.no_move.value
             | imgui.WindowFlags_.no_resize.value
@@ -287,7 +291,9 @@ class TrainsWindow:
         if schedule is None and schedules.all:
             schedule = schedules.all[0]
             self.chosen_schedule = schedule.name
-        width = list_width(imgui.get_content_region_avail().x, self.schedules_width)
+        width = list_width(
+            imgui.get_content_region_avail().x, self.schedules_width, SCHEDULES_SHARE
+        )
         imgui.begin_child("schedules", (width, 0))
         self._draw_schedule_list(railway, schedule)
         imgui.end_child()
@@ -556,19 +562,17 @@ class TrainsWindow:
             self.maximized = twice
 
     def _draw_picked(self, railway: Railway) -> None:
-        """Buttons picking every train shown or none, and upgrading or selling the trains
-        picked all at once."""
+        """While trains are picked, how many, and buttons upgrading or selling them all at once
+        and picking none; before any is, a hint in their place, so the table doesn't move down
+        under the mouse as the first is picked."""
         names = {train.name for train in railway.trains}
         self.table.picked &= names
         picked = [train for train in railway.trains if train.name in self.table.picked]
-        if imgui.small_button("Pick all shown"):
-            self.table.picked |= set(self.table.shown)
-        imgui.same_line()
-        imgui.begin_disabled(not picked)
-        if imgui.small_button("Pick none"):
-            self.table.picked.clear()
-        imgui.same_line(0, 14)
-        imgui.text_disabled(f"{len(picked)} picked")
+        imgui.align_text_to_frame_padding()
+        if not picked:
+            imgui.text_disabled("Tick trains to upgrade or sell several at once")
+            return
+        colored(BRASS, f"{len(picked)} picked")
         imgui.same_line(0, 14)
         upgrades = sorted(
             {name for train in picked for name in railway.engine_upgrades(train)},
@@ -589,7 +593,9 @@ class TrainsWindow:
         if danger_button(f"{fa.ICON_FA_TRASH}  Sell"):
             imgui.open_popup("sell picked")
         tip(f"Sell the trains picked for {dollars(resale)}", disabled=True)
-        imgui.end_disabled()
+        imgui.same_line()
+        if imgui.small_button("Pick none"):
+            self.table.picked.clear()
         if imgui.begin_popup("upgrade picked"):
             for name in upgrades:
                 trains = [train for train in picked if name in railway.engine_upgrades(train)]
@@ -811,13 +817,16 @@ class TrainsWindow:
     def _draw_sort_choice(self) -> None:
         """Which order the goods to load at each stop and those the next stop wants come in,
         the same in both."""
+        imgui.align_text_to_frame_padding()
         imgui.text_disabled("Goods by")
         imgui.same_line()
-        if imgui.radio_button("what the next stop wants most", self.by_wanted):
+        if _small_toggle("wanted next", self.by_wanted):
             self.by_wanted = True
-        imgui.same_line()
-        if imgui.radio_button("what waits here most", not self.by_wanted):
+        tip("The goods the next stop wants most first")
+        imgui.same_line(0, 2)
+        if _small_toggle("waiting here", not self.by_wanted):
             self.by_wanted = False
+        tip("The goods the most of waits here first")
 
     def _draw_stops(
         self,
@@ -936,7 +945,7 @@ class TrainsWindow:
         imgui.align_text_to_frame_padding()
         imgui.text_disabled(f"{index + 1}")
         imgui.same_line(0, 10)
-        imgui.text(railway.name_of(stop.cell))
+        _text_before(railway.name_of(stop.cell), right - HEAD_BUTTONS)
         if stop.auto:
             tip("The game put this refuelling stop in; changing it sets them all by hand")
         if not opened and len(train.stops) > 1:
@@ -947,14 +956,19 @@ class TrainsWindow:
                 else f"{len(stop.cars)} {plural('car', len(stop.cars))} to {following}"
             )
             _note_before(note, right - HEAD_BUTTONS)
-        imgui.same_line(right - HEAD_BUTTONS)
+        imgui.same_line(right - HEAD_BUTTONS + 4)
         imgui.begin_disabled(stop.refuel_only)
-        _, stop.wait_for_load = imgui.checkbox("Wait for full load", stop.wait_for_load)
+        if _small_toggle(f"{fa.ICON_FA_HOURGLASS_HALF}##wait", stop.wait_for_load):
+            stop.wait_for_load = not stop.wait_for_load
         imgui.end_disabled()
         tip(
             "It only refuels here, so it doesn't wait for a load"
             if stop.refuel_only
-            else "Wait here, up to a month, for every car to fill",
+            else "Waits here, up to a month, for every car to fill: on. Click to leave with "
+            "what is ready"
+            if stop.wait_for_load
+            else "Waits for a full load: off, it leaves with what is ready. Click to wait here, "
+            "up to a month, for every car to fill",
             disabled=True,
         )
         moved = False
@@ -1432,11 +1446,11 @@ def _draw_split(width: float) -> float | None:
     return dragged
 
 
-def list_width(room: float, dragged: float | None) -> float:
+def list_width(room: float, dragged: float | None, share: float = LIST_SHARE) -> float:
     """How wide the table of trains is in a window this wide: as the player dragged it, or
-    LIST_SHARE of it, but never under LEAST_LIST nor leaving the chosen train under
+    `share` of it, but never under LEAST_LIST nor leaving the chosen train under
     LEAST_TRAIN, unless the window is too narrow for both."""
-    wanted = room * LIST_SHARE if dragged is None else dragged
+    wanted = room * share if dragged is None else dragged
     return max(min(wanted, room - LEAST_TRAIN - SPLIT_WIDTH), min(LEAST_LIST, room / 2))
 
 
@@ -1466,6 +1480,32 @@ def _draw_tiles(railway: Railway, ride: Ride, onward: str) -> None:
             imgui.same_line(0, gap)
         tile(label, signed(amount), BRASS if amount >= 0 else GONE, width)
         tip(hint + upkeep)
+
+
+def _small_toggle(label: str, on: bool) -> bool:
+    """A small button lit in brass while `on`; returns whether it was clicked."""
+    if on:
+        imgui.push_style_color(imgui.Col_.button, imgui.ImVec4(*BRASS_DARK))
+        imgui.push_style_color(imgui.Col_.button_hovered, imgui.ImVec4(*BRASS))
+        imgui.push_style_color(imgui.Col_.text, imgui.ImVec4(0.12, 0.09, 0.05, 1.0))
+    clicked = imgui.small_button(label)
+    if on:
+        imgui.pop_style_color(3)
+    return clicked
+
+
+def _text_before(text: str, limit: float) -> None:
+    """Text on the current line cut short with an ellipsis where it would run past `limit`,
+    named in full on hover once cut."""
+    room = limit - 8 - imgui.get_cursor_pos_x()
+    if imgui.calc_text_size(text).x <= room:
+        imgui.text(text)
+        return
+    shown = text
+    while len(shown) > 1 and imgui.calc_text_size(shown + "...").x > room:
+        shown = shown[:-1]
+    imgui.text(shown.rstrip() + "...")
+    tip(text)
 
 
 def _note_before(note: str, limit: float) -> None:

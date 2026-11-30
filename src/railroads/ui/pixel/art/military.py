@@ -12,7 +12,9 @@ from collections.abc import Callable
 from itertools import pairwise
 
 import numpy as np
+from PIL import ImageDraw
 
+from railroads.ui.pixel.art import grounds
 from railroads.ui.pixel.art.arms_and_rails import (
     BRASS,
     TOWARDS,
@@ -43,7 +45,7 @@ from railroads.ui.pixel.art.arms_and_rails import (
     _wheel,
 )
 from railroads.ui.pixel.art.homes import Face, Frame, _ledge, _pane, _rod, _shadow
-from railroads.ui.pixel.art.painter import MILITARY_FLAG, RGB, Painter, Sprite, shade
+from railroads.ui.pixel.art.painter import MILITARY_FLAG, RGB, Painter, Sprite, fineness, shade
 from railroads.ui.pixel.art.parts import METRE, _bar
 
 M = METRE
@@ -670,15 +672,10 @@ def outpost() -> Sprite:
     p = Painter(38, 40, (19, 26))
     cu, cv = 12.0, 10.0
     f = Frame(-(cu + cv) * M, -(cu - cv) * M / 2)
-    _flat(p, f, [(0.4, 0.4, 0), (23.6, 0.4, 0), (23.6, 19.6, 0), (0.4, 19.6, 0)], YARD)
-    _tufts(p, f, [(0.6, 0.6, 0), (23.4, 0.6, 0), (23.4, 19.4, 0), (0.6, 19.4, 0)], YARD, 3, 45)
+    yard = [(0.4, 0.4), (23.6, 0.4), (23.6, 17.2), (12.6, 17.2), (12.6, 19.6), (4.4, 19.6)]
+    grounds.lay_ground(p, f, [*yard, (4.4, 15.6), (0.4, 15.6)], "earth")
     _trodden(p, f, [(9.2, 0.0), (9.2, 5.0), (8.6, 10.6)], 0.9, shade(YARD, 0.8))
     _trodden(p, f, [(9.2, 5.0), (17.5, 7.0)], 0.6, shade(YARD, 0.85))
-    for strip in (
-        [(0.6, 15.6, 0), (4.4, 15.6, 0), (4.4, 19.4, 0), (0.6, 19.4, 0)],
-        [(12.6, 17.2, 0), (23.4, 17.2, 0), (23.4, 19.4, 0), (12.6, 19.4, 0)],
-    ):
-        _tufts(p, f, strip, TURF, 11, 40)
     _palisade(p, f, (0.4, 19.6), (23.6, 19.6), 2.9)
     _palisade(p, f, (0.4, 0.6), (0.4, 19.6), 2.9)
     p.glaze([f.at(0.4, 0.6), f.at(1.5, 0.6), f.at(1.5, 19.6), f.at(0.4, 19.6)], (30, 26, 20), 0.25)
@@ -732,7 +729,6 @@ ARMY_WALL: RGB = (204, 186, 138)
 ARMY_TRIM: RGB = (234, 226, 204)
 WALL_STONE: RGB = (176, 162, 126)
 COPING: RGB = (214, 206, 186)
-PARADE: RGB = (176, 172, 160)
 LORRY: RGB = (92, 100, 60)
 TYRE: RGB = (36, 36, 38)
 CONCRETE: RGB = (178, 176, 168)
@@ -1172,19 +1168,8 @@ def _parade(p: Painter, f: Frame, u: tuple[float, float], v: tuple[float, float]
     """A parade ground of rolled gravel from `u` to `v`, edged in stone, with white lines marking
     where the ranks fall in."""
     (u0, u1), (v0, v1) = u, v
-    _flat(
-        p,
-        f,
-        [
-            (u0 - 0.3, v0 - 0.3, 0),
-            (u1 + 0.3, v0 - 0.3, 0),
-            (u1 + 0.3, v1 + 0.3, 0),
-            (u0 - 0.3, v1 + 0.3, 0),
-        ],
-        shade(PARADE, 0.82),
-    )
-    _flat(p, f, [(u0, v0, 0), (u1, v0, 0), (u1, v1, 0), (u0, v1, 0)], PARADE)
-    _tufts(p, f, [(u0, v0, 0), (u1, v0, 0), (u1, v1, 0), (u0, v1, 0)], PARADE, 41, 30)
+    edge = [(u0 - 0.3, v0 - 0.3), (u1 + 0.3, v0 - 0.3), (u1 + 0.3, v1 + 0.3), (u0 - 0.3, v1 + 0.3)]
+    grounds.lay_ground(p, f, edge, "gravel", kerb=True)
     for vv in np.arange(v0 + 1.5, v1 - 0.5, 1.2):
         _rod3(p, f, (u0 + 1.0, vv, 0), (u0 + 1.6, vv, 0), 0.08, (236, 234, 226))
 
@@ -1218,8 +1203,8 @@ def base() -> Sprite:
     f = Frame(-(cu + cv) * M, -(cu - cv) * M / 2)
     lo_u, hi_u, lo_v, hi_v = 2.5, 29.5, 2.5, 24.5
     wall = 2.3
-    _flat(p, f, [(lo_u, lo_v, 0), (hi_u, lo_v, 0), (hi_u, hi_v, 0), (lo_u, hi_v, 0)], YARD)
-    _tufts(p, f, [(lo_u, lo_v, 0), (hi_u, lo_v, 0), (hi_u, hi_v, 0), (lo_u, hi_v, 0)], YARD, 51, 60)
+    grounds.lay_ground(p, f, [(lo_u, lo_v), (hi_u, lo_v), (hi_u, hi_v), (lo_u, hi_v)], "earth")
+    grounds.lay_ground(p, f, [(16.0, -1.2), (19.0, -1.2), (19.0, 3.0), (16.0, 3.0)], "earth")
     _trodden(p, f, [(17.5, 0.0), (17.5, 6.0)], 1.4, shade(YARD, 0.86))
     _parade(p, f, (11.0, 21.4), (6.8, 16.0))
     _bastion(p, f, (lo_u, hi_v), (-1, 1), wall + 0.4)
@@ -1312,8 +1297,6 @@ LEADS: RGB = (106, 112, 110)
 VERDIGRIS: RGB = (96, 152, 132)
 GILT: RGB = (228, 188, 82)
 BRONZE: RGB = (86, 102, 84)
-LAWN: RGB = (100, 142, 64)
-FORECOURT: RGB = (196, 186, 160)
 STAFF_CAR: RGB = (30, 32, 36)
 CHROME: RGB = (204, 208, 214)
 YEW: RGB = (44, 84, 46)
@@ -2186,6 +2169,15 @@ def _flowers(
 HEDGE: RGB = (54, 98, 46)
 
 
+def _bare(p: Painter, f: Frame, corners: list[tuple[float, float]]) -> None:
+    """Clears what is drawn inside `corners` (u, v in metres of the frame `f`), so the map's
+    own grass shows there, as on the lawn ringed by a kerb."""
+    k = fineness()
+    ax, ay = p.anchor
+    outline = [(ax + x * k, ay + y * k) for x, y in (f.at(u, v) for u, v in corners)]
+    ImageDraw.Draw(p.image).polygon(outline, fill=(0, 0, 0, 0))
+
+
 def headquarters() -> Sprite:
     """The headquarters of the army: a great building of pale stone three storeys tall with a
     rusticated ground floor and rows of arched and pedimented windows, a mansard roof of olive
@@ -2200,42 +2192,23 @@ def headquarters() -> Sprite:
     cu, cv = 17.0, 14.5
     f = Frame(-(cu + cv) * M, -(cu - cv) * M / 2)
     front = 1.9
-    _flat(
-        p, f, [(10.6, 0.3, 0), (23.4, 0.3, 0), (23.4, front, 0), (10.6, front, 0)], (172, 168, 158)
+    grounds.lay_ground(
+        p, f, [(10.6, 0.3), (23.4, 0.3), (23.4, front), (10.6, front)], "flagstones", kerb=True
     )
-    _flat(p, f, [(0.6, front, 0), (33.4, front, 0), (33.4, 28.4, 0), (0.6, 28.4, 0)], LAWN)
-    _tufts(
-        p,
-        f,
-        [(0.8, front + 0.2, 0), (33.2, front + 0.2, 0), (33.2, 28.2, 0), (0.8, 28.2, 0)],
-        LAWN,
-        61,
-        80,
-    )
-    _flat(
-        p,
-        f,
-        [(5.0, 3.0, 0), (30.2, 3.0, 0), (30.2, 12.0, 0), (5.0, 12.0, 0)],
-        shade(FORECOURT, 0.85),
-    )
-    _flat(p, f, [(5.3, 3.3, 0), (29.9, 3.3, 0), (29.9, 11.7, 0), (5.3, 11.7, 0)], FORECOURT)
-    _flat(p, f, [(14.8, front, 0), (19.2, front, 0), (19.2, 3.3, 0), (14.8, 3.3, 0)], FORECOURT)
-    _tufts(
-        p, f, [(5.3, 3.3, 0), (29.9, 3.3, 0), (29.9, 11.7, 0), (5.3, 11.7, 0)], FORECOURT, 62, 50
-    )
+    forecourt = [(5.0, 3.0), (14.8, 3.0), (14.8, front), (19.2, front), (19.2, 3.0), (30.2, 3.0)]
+    grounds.lay_ground(p, f, [*forecourt, (30.2, 12.0), (5.0, 12.0)], "flagstones", kerb=True)
     rim = [
         (17.0 + 4.05 * math.cos(t), 7.0 + 2.55 * math.sin(t), 0.0)
         for t in np.linspace(0, 2 * math.pi, 29)[:-1]
     ]
     _flat(p, f, rim, (180, 176, 166))
-    _flat(
+    _bare(
         p,
         f,
         [
-            (17.0 + 3.8 * math.cos(t), 7.0 + 2.3 * math.sin(t), 0.0)
+            (17.0 + 3.8 * math.cos(t), 7.0 + 2.3 * math.sin(t))
             for t in np.linspace(0, 2 * math.pi, 29)[:-1]
         ],
-        LAWN,
     )
     _railings(p, f, (0.6, front), (0.6, 28.4))
     _railings(p, f, (0.6, 28.4), (33.4, 28.4))

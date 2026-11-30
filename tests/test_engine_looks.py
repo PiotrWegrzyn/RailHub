@@ -83,7 +83,19 @@ def test_cars_behind_a_maglev_are_drawn_in_its_own_look() -> None:
         (Look.SECTION, Look.DINING),
         (Look.SECTION, Good.PASSENGERS, True),
         (Look.SECTION, Good.MAIL, False),
+        (Look.TAIL, "maglev"),
     ]
+
+
+def test_a_maglev_runs_with_a_second_one_turned_round_behind_its_cars() -> None:
+    train = Train("Maglev", engine="maglev")
+    train.cars = [Car(Good.PASSENGERS) for _ in range(2)]
+
+    parts = TrainLayer._parts(train)
+
+    (last, last_back), (_, car_back) = parts[-1], parts[-2]
+    assert last == (Look.TAIL, "maglev")
+    assert last_back > car_back
 
 
 def test_a_train_of_newer_wagons_is_longer() -> None:

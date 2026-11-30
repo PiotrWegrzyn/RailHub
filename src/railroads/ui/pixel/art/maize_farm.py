@@ -9,6 +9,7 @@ import itertools
 import math
 import random
 
+from railroads.ui.pixel.art.farms import _laid
 from railroads.ui.pixel.art.homes import (
     SHADED,
     Face,
@@ -63,7 +64,6 @@ STOCK_WATER: RGB = (92, 124, 140)
 WAGON_RED: RGB = (156, 60, 44)
 WHEEL_OCHRE: RGB = (204, 152, 64)
 FURROW: RGB = (128, 104, 70)
-RUT: RGB = (104, 86, 60)
 BURLAP: RGB = (196, 170, 120)
 CAST_SHADE: RGB = (24, 22, 30)
 BLACK: RGB = (0, 0, 0)
@@ -84,14 +84,15 @@ def _cast_shadow(
     )
 
 
-def _worn_ground(p: Painter, spots: list[tuple[float, float, float, float]]) -> None:
-    """Patches of ground worn bare round (u, v), `wide` across and `deep` back (u, v, wide,
-    deep), melting into the land round them."""
+def _worn_ground(p: Painter, spots: list[tuple[float, float, float]]) -> None:
+    """Earth worn bare round each of `spots` (u, v, r), `r` metres across, melting into the land
+    round it (farms._laid)."""
     blobs = []
-    for u, v, wide, deep in spots:
+    for u, v, r in spots:
         x, y = MAIZE_SITE.at(u, v)
-        blobs.append((x - wide * M, y - deep * M / 2, x + wide * M, y + deep * M / 2))
-    p.soft(blobs, (132, 112, 78), 0.55, 1.0)
+        w = r * math.sqrt(2) * M
+        blobs.append((x - w, y - w / 2, x + w, y + w / 2))
+    _laid(p, blobs, "earth", 0.55)
 
 
 def _gothic_window(p: Painter, face: Face, s: float, z0: float, z1: float, wide: float) -> None:
@@ -576,16 +577,10 @@ def _maize_plant(p: Painter, x: float, y: float, tall: float, rng: random.Random
 
 
 def _maize_rows(p: Painter, rows: list[tuple[float, float, float]], rng: random.Random) -> None:
-    """Rows of maize on a strip of ridged soil, each running along the lit walls at `v` from
-    `u0` to `u1` (v, u0, u1), a plant every half metre, the shade deep among the stalks and each
-    row casting its shadow to the right."""
+    """Rows of maize on ridges of soil, each running along the lit walls at `v` from `u0` to `u1`
+    (v, u0, u1), a plant every half metre, the shade deep among the stalks and each row casting
+    its shadow to the right."""
     a = MAIZE_SITE.at
-    blobs = []
-    for v, u0, u1 in rows:
-        for k in range(6):
-            x, y = a(u0 + (u1 - u0) * k / 5, v)
-            blobs.append((x - 1.4 * M, y - 0.9 * M, x + 1.4 * M, y + 0.9 * M))
-    p.soft(blobs, FURROW, 0.9, 0.6)
     for v, u0, u1 in rows:
         _bar(p, a(u0 - 0.5, v - 0.45), a(u1 + 0.5, v - 0.45), 0.22 * M, shade(FURROW, 0.8))
         _bar(p, a(u0 - 0.5, v + 0.02), a(u1 + 0.5, v + 0.02), 0.2 * M, shade(FURROW, 1.12))
@@ -639,14 +634,14 @@ def _cart_ruts(p: Painter, points: list[tuple[float, float]]) -> None:
     """A cart track over the ground through `points` (u, v): two dark ruts worn into it,
     softened at their edges."""
     a = MAIZE_SITE.at
+    blobs = []
     for side in (-0.55, 0.55):
-        blobs = []
         for (u0, v0), (u1, v1) in itertools.pairwise(points):
             steps = max(1, round(math.hypot(u1 - u0, v1 - v0) / 0.3))
             for i in range(steps + 1):
                 x, y = a(u0 + (u1 - u0) * i / steps, v0 + (v1 - v0) * i / steps + side)
-                blobs.append((x - 0.25 * M, y - 0.12 * M, x + 0.25 * M, y + 0.12 * M))
-        p.soft(blobs, RUT, 0.55, 0.3)
+                blobs.append((x - 0.3 * M, y - 0.15 * M, x + 0.3 * M, y + 0.15 * M))
+    _laid(p, blobs, "mud", 0.45, 0.2)
 
 
 def _windpump(p: Painter, u: float, v: float) -> None:
@@ -742,7 +737,7 @@ def maize_field() -> Sprite:
     tasselled in pale gold, watched over by a scarecrow."""
     p = Painter(48, 34, (24, 24))
     rng = random.Random(1205)
-    _worn_ground(p, [(2.0, -1.0, 7, 4), (9, 2, 6, 3)])
+    _worn_ground(p, [(-1.2, -1.6, 1.4), (2.6, 0.6, 1.5), (7.0, 1.4, 1.4), (11.2, 3.2, 1.2)])
     _cart_ruts(p, [(13.5, 3.6), (16, 3.2), (19, 2.2)])
     _windpump(p, 3.5, 6.8)
     _corn_belt_house(p, -8, 1.5, rng)
