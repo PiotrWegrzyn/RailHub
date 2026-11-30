@@ -85,18 +85,13 @@ from railroads.ui.pixel.art.farms import (
     beekeeper,
     cotton_field,
     date_palms,
-    farm,
     fishery,
-    flax_field,
-    hop_garden,
     incense_grove,
     orange_farm,
-    potato_farm,
     rice_paddy,
     soy_field,
     sugar,
     tea_plantation,
-    vineyard,
 )
 from railroads.ui.pixel.art.fences import FENCES
 from railroads.ui.pixel.art.fillers import FILLERS
@@ -107,6 +102,13 @@ from railroads.ui.pixel.art.gas_works import gasworks
 from railroads.ui.pixel.art.grown import grown
 from railroads.ui.pixel.art.herds import cattle_ranch, chicken_farm, mink_farm, pig_farm
 from railroads.ui.pixel.art.homes import TOWERS, flats, house, skyscraper, tenement
+from railroads.ui.pixel.art.homesteads import (
+    flax_farm,
+    hop_farm,
+    potato_farm,
+    vineyard_farm,
+    wheat_farm,
+)
 from railroads.ui.pixel.art.industry import (
     big_factory,
     brewery,
@@ -228,7 +230,7 @@ SPRITES: dict[str, Callable[[], Sprite]] = {
     },
     **{f"flats_{i}": (lambda i=i: flats(FLAT_WALLS[i], i)) for i in range(len(FLAT_WALLS))},
     **{f"skyscraper_{i}": (lambda i=i: skyscraper(i)) for i in range(len(TOWERS))},
-    "farm": farm,
+    "farm": wheat_farm,
     "factory": factory,
     "big_factory": big_factory,
     "mega_factory": mega_factory,
@@ -257,7 +259,7 @@ SPRITES: dict[str, Callable[[], Sprite]] = {
     "fishery": fishery,
     "sheep_farm": sheep_farm,
     "cotton_field": cotton_field,
-    "vineyard": vineyard,
+    "vineyard": vineyard_farm,
     "coffee_plantation": coffee_plantation,
     "rubber_plantation": rubber_plantation,
     "textile_mill": textile_mill,
@@ -335,8 +337,8 @@ SPRITES: dict[str, Callable[[], Sprite]] = {
     "cattle_ranch": cattle_ranch,
     "pig_farm": pig_farm,
     "chicken_farm": chicken_farm,
-    "flax_field": flax_field,
-    "hop_garden": hop_garden,
+    "flax_field": flax_farm,
+    "hop_garden": hop_farm,
     "machine_works": machine_works,
     "brickworks": brickworks,
     "cement_works": cement_works,

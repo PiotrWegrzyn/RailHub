@@ -25,7 +25,7 @@ from railroads.sim.points import Points
 from railroads.sim.railway import Railway
 from railroads.sim.routes import build_station, lay_route, plan_route
 from railroads.sim.tilemap import Relief, Temperature, Terrain, TileMap, Vegetation
-from railroads.sim.tiles import FIRST_YEAR, KIND_OPENED_BY, UNLOCKS, Tile, Tiles, Year
+from railroads.sim.tiles import FIRST_YEAR, Tile, Tiles, Year
 from railroads.sim.trains import Stop
 from railroads.ui import web_setup
 from railroads.version import VERSION
@@ -89,18 +89,9 @@ def _world_years() -> dict[int, Year]:
 
 def open_boards() -> Tiles:
     """Boards on which every good is made and wanted at its base and earns its base price, and
-    every buyer a demand tile opens is open, from the first year of the boards; the levels, which
-    open engines and bridges, and the eras come as they do when the lowest tiles always go up,
-    a demand tile's at least as high as the highest buyer it opens."""
+    everything a demand tile opens is open, from the first year of the boards; the levels, which
+    open engines and bridges, and the eras come as they do when the lowest tiles always go up."""
     return boards_with()
-
-
-def _buyers_open(levels: dict[Tile, int]) -> dict[Tile, int]:
-    """Demand levels raised to open every buyer a demand tile opens (railroads.sim.tiles)."""
-    opened = {**levels}
-    for tile, level in (*UNLOCKS.values(), *KIND_OPENED_BY.values()):
-        opened[tile] = max(opened.get(tile, 0), level)
-    return opened
 
 
 def boards_with(
@@ -112,13 +103,14 @@ def boards_with(
     tiles.years = {
         year: Year(
             world[year].supply,
-            MappingProxyType(_buyers_open(dict(world[year].demand))),
+            world[year].demand,
             MappingProxyType(made or {}),
             MappingProxyType(wanted or {}),
             world[year].era,
         )
         for year in range(FIRST_YEAR, END_YEAR + 100)
     }
+    tiles.all_open = True
     return tiles
 
 
