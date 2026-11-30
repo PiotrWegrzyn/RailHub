@@ -682,9 +682,10 @@ def _bay_arch(u0: float, u1: float, z: float, rise: float, steps: int = 14) -> O
 
 
 # The cell's hexagon in units of the sprite: half its width, as far out as a whole-cell works
-# may reach, and the share of it the cinders of the yard fill.
+# may reach, and the share of it the cinders of the yard fill, their frayed edge reaching out to
+# the game's foot line inside its fence (railroads.ui.pixel.scenery.FOOT_REACH).
 RW_HALF = 32.6
-RW_YARD = 0.965
+RW_YARD = 0.905
 
 
 def _rw_hexagon(k: float = RW_YARD) -> list[Point]:
@@ -703,7 +704,7 @@ def _rw_hexagon(k: float = RW_YARD) -> list[Point]:
 
 def _rw_ground(p: Painter, f: Frame) -> None:
     """The works' yard of trodden cinders filling the cell's hexagon, its edges along the roads
-    round the cell."""
+    round the cell, inside the game's fence."""
     grounds.lay(p, _rw_hexagon(), "cinders", seed=7)
 
 
