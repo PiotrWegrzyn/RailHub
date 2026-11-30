@@ -69,6 +69,9 @@ MINI = 1.0
 # cells: the rest is inside, cut away.
 NOSE_ROUND = 0.025
 PUFFS = 5
+# The radius in points of the biggest puff below which smoke is left out: zoomed far out, where
+# it would be a faint smudge under a pixel across.
+SMALLEST_SMOKE = 0.5
 # How many pieces' centre lines trains are placed on are kept at once (Lanes._curve_at).
 CURVES_KEPT = 4096
 # The most trains whose parts' places on their track are kept while they stand.
@@ -326,7 +329,10 @@ class TrainLayer:
     ) -> None:
         """Puffs of smoke rising from each chimney and drifting back over its train. The ground
         under every chimney and where every puff lies in the picture are worked out for all the
-        trains at once: on hills a lift takes nearly as long for one point as for many."""
+        trains at once: on hills a lift takes nearly as long for one point as for many. None
+        zoomed so far out that even the biggest puff has a radius under SMALLEST_SMOKE."""
+        if (1.5 + 4.0) * SCALE * scale < SMALLEST_SMOKE:
+            return
         chimneys = self._chimneys(railway, trains, lanes_of)
         if not chimneys:
             return
