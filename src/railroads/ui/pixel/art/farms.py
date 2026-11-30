@@ -10,12 +10,10 @@ from railroads.ui.pixel.art import grounds
 from railroads.ui.pixel.art.painter import (
     BRICK,
     HIVE,
-    METAL,
     RGB,
     STONE,
     THATCH,
     TRUNK,
-    WHITEWASH,
     WINDOW,
     Painter,
     Point,
@@ -30,13 +28,10 @@ from railroads.ui.pixel.art.parts import (
     SILL,
     _band,
     _bands,
-    _fence,
-    _heap,
     _on_wall,
     _patch,
     _ridge,
     _tiles,
-    _turned,
     _window,
 )
 from railroads.ui.pixel.noise import noise
@@ -44,12 +39,7 @@ from railroads.ui.pixel.noise import noise
 CRATE: RGB = (156, 108, 62)
 SACK: RGB = (192, 162, 112)
 WICKER: RGB = (176, 132, 76)
-WOOL: RGB = (240, 236, 224)
 WATER: RGB = (92, 148, 196)
-EARTH: RGB = (146, 124, 84)
-WORN: RGB = (120, 128, 70)
-MUD: RGB = (96, 76, 54)
-FOOTING: RGB = (62, 70, 40)
 SHADE: RGB = (24, 22, 30)
 
 _SCATTER: tuple[Point, ...] = (
@@ -173,14 +163,6 @@ def _path(p: Painter, points: list[Point], wide: float = 1, strength: float = 0.
     _laid(p, blobs, "earth", strength, 0.3)
 
 
-def _cart_track(p: Painter, points: list[Point]) -> None:
-    """A short cart track along the ground through `points`: trodden earth with two darker
-    ruts in it."""
-    _path(p, points, 1.3)
-    for side in (-0.7, 0.7):
-        p.line([(x + side, y + side / 3) for x, y in points], shade(EARTH, 0.72))
-
-
 def _settled(p: Painter, top: Top, height: float, reach: float = 1) -> None:
     """The shade on the ground along the foot of both walls of a block `height` high, where it
     stands in the land, `reach` times as wide as round a big block; the land shows through it."""
@@ -212,42 +194,6 @@ def _shaded(p: Painter, left: float, top: float, right: float, bottom: float) ->
         SHADE,
         0.3,
     )
-
-
-def _footing(p: Painter, top: Top, height: float, colour: RGB = FOOTING, reach: float = 1) -> None:
-    """A dark damp strip on the ground where both walls of a block `height` high stand in it,
-    `reach` times as wide as round a big block."""
-    left, front, right, _ = top
-    (lx, ly), (fx, fy), (rx, ry) = ((x, y + height) for x, y in (left, front, right))
-    out, low, deep = 0.8 * reach, 0.6 * reach, 1.1 * reach
-    p.polygon(
-        [
-            (lx - out, ly),
-            (fx, fy),
-            (rx + out, ry),
-            (rx + out, ry + low),
-            (fx, fy + deep),
-            (lx - out, ly + low),
-        ],
-        colour,
-    )
-
-
-def _stack(p: Painter, x: float, y: float, half: float, tall: float, colour: RGB) -> None:
-    """A rounded haystack `half` across and `tall` high standing on (x, y), lit on the left."""
-    p.blob(x - half, y - tall, x + half, y + half * 0.3, shade(colour, 0.78))
-    p.blob(x - half, y - tall, x + half * 0.35, y, colour)
-    p.blob(x - half * 0.7, y - tall, x, y - tall * 0.6, shade(colour, 1.12))
-
-
-def _track(p: Painter, points: list[Point], wide: float = 1, colour: RGB = EARTH) -> None:
-    """A trodden track `wide` across along the ground through `points`."""
-    for rim, w in ((WORN, wide), (colour, wide * 0.55)):
-        for (x0, y0), (x1, y1) in itertools.pairwise(points):
-            steps = max(1, round(math.hypot(x1 - x0, y1 - y0) / 0.8))
-            for i in range(steps + 1):
-                x, y = x0 + (x1 - x0) * i / steps, y0 + (y1 - y0) * i / steps
-                p.blob(x - w, y - w / 2, x + w, y + w / 2, rim)
 
 
 def _strewn(p: Painter, x: float, y: float, half: float, colour: RGB, count: int = 5) -> None:
@@ -330,56 +276,6 @@ def _basket(p: Painter, x: float, y: float, load: RGB) -> None:
     )
     p.line([(x - 0.9 * h, y - 0.6 * h), (x + 0.9 * h, y - 0.6 * h)], shade(WICKER, 0.7))
     p.point(x - 0.5 * h, y - 1.75 * h, shade(load, 1.3))
-
-
-def _arc(p: Painter, x: float, y: float, half: float, colour: RGB) -> None:
-    """The near half of a ring `half` wide round an upright axis at (x, y)."""
-    p.line(
-        [
-            (x + half * math.cos(a / 6 * math.pi), y + half / 2 * math.sin(a / 6 * math.pi))
-            for a in range(7)
-        ],
-        colour,
-    )
-
-
-def farm() -> Sprite:
-    """A farm: a red barn with cross-braced doors and a hayloft door under its roof, a round silo
-    with hoops and a ladder, a haystack shedding straw and a bit of fence, with the yard trodden
-    bare before the barn doors and a cart track running off from it."""
-    p = Painter(22, 22, (9, 17))
-    barn = (172, 62, 46)
-    hay = (220, 186, 96)
-    _cart_track(p, [(-4.6, 3.4), (-4.2, 4.8), (-3.6, 5.8)])
-    _bare(p, -4.6, 3.0, 2.4)
-    _strewn(p, -8.2, 3.6, 2.4, hay, 6)
-    p.shadow(8, 3)
-    _heap(p, -8, 3, 2, 3, hay)
-    top = p.box(-1, 0, 7, 4.5, barn, None)
-    left, front, right, _ = top
-    _settled(p, top, 4.5)
-    _patch(p, left, front, (0, 1), (3.8, 4.5), shade(barn, 0.65))
-    _patch(p, left, front, (0.3, 0.72), (1, 4.5), shade(barn, 0.6))
-    trim = (232, 226, 210)
-    door = [_on_wall(left, front, t, d) for t, d in ((0.3, 1), (0.72, 1), (0.72, 4.5), (0.3, 4.5))]
-    p.line([door[0], door[1], door[2], door[3], door[0]], trim)
-    p.line([door[0], door[2]], trim)
-    p.line([door[1], door[3]], trim)
-    _patch(p, front, right, (0.2, 0.4), (1.4, 2.6), shade(barn, 0.45))
-    p.gable(top, 4, (112, 98, 84), barn)
-    gx, gy = (front[0] + right[0]) / 2, (front[1] + right[1]) / 2 - 1.5
-    p.rect(gx - 1, gy - 1, gx, gy, (60, 36, 28))
-    silo = (210, 208, 200)
-    _shaded(p, 6.2, -0.2, 11, 2)
-    _turned(p, 8.5, 1, [(0, 1.8), (12, 1.8)], silo)
-    for h in (3.5, 7, 10.5):
-        _arc(p, 8.5, 1 - h, 1.8, shade(silo, 0.7))
-    _turned(p, 8.5, -11, [(0, 1.8), (1.2, 1.5), (2.2, 0.8), (2.7, 0)], METAL)
-    p.line([(9.8, 1), (9.8, -10)], shade(METAL, 0.62))
-    for y in (-2, -5, -8):
-        p.point(10.3, y, shade(METAL, 0.62))
-    _fence(p, (1, 6), (8, 2.5))
-    return p.sprite()
 
 
 def _frond(p: Painter, x: float, y: float, reach: Point, arch: float, tone: float) -> None:
@@ -689,19 +585,6 @@ def _bale(p: Painter, x: float, y: float, cloth: RGB, band: RGB) -> None:
         p.line([_on_wall(left, front, t, 0), _on_wall(left, front, t, 1 * m)], band)
 
 
-def _cask(p: Painter, x: float, y: float) -> None:
-    """A wine cask 1.2 m long lying on its side at (x, y), its head to the front."""
-    m = METRE
-    wood, hoop = (138, 88, 52), (70, 60, 56)
-    p.polygon(
-        [(x - 0.8 * m, y - 1.2 * m), (x, y - 0.8 * m), (x, y), (x - 0.8 * m, y - 0.4 * m)],
-        shade(wood, 0.8),
-    )
-    p.ellipse(x - 0.4 * m, y - 0.95 * m, x + 0.4 * m, y + 0.05 * m, wood)
-    p.ellipse(x - 0.25 * m, y - 0.75 * m, x + 0.25 * m, y - 0.15 * m, shade(wood, 1.15))
-    p.line([(x - 0.55 * m, y - 1.05 * m), (x - 0.55 * m, y - 0.3 * m)], hoop)
-
-
 def cotton_field() -> Sprite:
     """A cotton gin house 12 by 7 m of whitewashed boards under a grey shingle roof, its wide
     door open, a loading beam over the loft door in its gable, pressed bales of cotton in burlap
@@ -742,52 +625,6 @@ def cotton_field() -> Sprite:
         p.ellipse(cx - 0.5 * m, wy - 0.2, cx + 0.5 * m, wy + 0.6 * m, (70, 52, 38))
     for x, y in ((-5, 5.2), (-4, 4.4), (6.5, 5.4), (-11.5, 5.4)):
         p.point(x, y, cotton)
-    return p.sprite()
-
-
-def vineyard() -> Sprite:
-    """A winegrower's house 11 by 7 m of pale stone under a wine-red roof, wine-red shutters at its
-    windows, a vine trained over a pergola before its door hung with dark grapes, an arched
-    cellar door in its gable, casks of wine lying by it and a wooden basket press; the vines
-    themselves grow in rows over the cell round it."""
-    p = Painter(30, 24, (14, 16))
-    m = METRE
-    p.shadow(9, 3)
-    wall, roof = (234, 218, 190), (124, 40, 62)
-    long, deep, high, rise = 11 * m, 7 * m, 4.6 * m, 2.6 * m
-    top = p.hall(1, -1.5, long, deep, high, wall, None)
-    left, front, right, _ = top
-    _settled(p, top, high, reach=0.6)
-    for k in range(16):
-        t, drop = (0.5 + k * 0.618) % 1, 0.4 * m + (0.5 + k * 0.382) % 1 * (high - 0.8 * m)
-        p.point(*_on_wall(left, front, t, drop), shade(wall, 0.86))
-    _plinth(p, top, wall, high, 0.4 * m)
-    shutter = (122, 42, 62)
-    for t in (0.12, 0.3, 0.7, 0.88):
-        _window(p, left, front, (t - 0.04, t + 0.04), 0.8 * m)
-        _patch(p, left, front, (t - 0.07, t - 0.045), (0.8 * m, 2.4 * m), shutter)
-        _patch(p, left, front, (t + 0.045, t + 0.07), (0.8 * m, 2.4 * m), shutter)
-    _door(p, left, front, (0.46, 0.56), high - 2.2 * m, high, (96, 64, 44))
-    _arches(p, front, right, ((0.36, 0.64),), high - 2.4 * m, high)
-    p.gable(top, rise, roof, wall)
-    _tiles(p, top, rise, roof, (0.3, 0.6))
-    _chimney(p, top, rise, 0.25, 1.2, shade(wall, 0.9))
-    gx, gy = _ground_of(_along(left, front, 0.51), high)
-    post, leaf, grape = (110, 82, 56), (82, 134, 56), (88, 40, 92)
-    for dx in (-1.6, 1.4):
-        p.line([(gx + dx, gy + 1.6), (gx + dx, gy - 1.2)], post)
-    p.blob(gx - 2.6, gy - 2.0, gx + 2.4, gy - 0.8, leaf)
-    p.blob(gx - 2.0, gy - 2.4, gx + 1.2, gy - 1.6, shade(leaf, 1.15))
-    for dx in (-1.6, -0.4, 0.8, 1.8):
-        p.blob(gx + dx - 0.3, gy - 1.0, gx + dx + 0.3, gy - 0.2, grape)
-    cx, cy = _ground_of(right, high)
-    for dx, dy in ((0.8, 1.2), (2.0, 1.8), (1.4, 0.4)):
-        _cask(p, cx + dx, cy + dy)
-    px, py = -9.0, 3.4
-    _turned(p, px, py, [(0, 0.8 * m), (1.1 * m, 0.8 * m)], (150, 106, 66))
-    p.line([(px, py - 1.1 * m), (px, py - 2.2 * m)], (70, 66, 62))
-    p.line([(px - 0.6 * m, py - 2.0 * m), (px + 0.6 * m, py - 2.0 * m)], (70, 66, 62))
-    _basket(p, -6.6, 5.0, grape)
     return p.sprite()
 
 
@@ -908,47 +745,6 @@ def incense_grove() -> Sprite:
     return p.sprite()
 
 
-def potato_farm() -> Sprite:
-    """A low fieldstone cottage 9 by 6 m on a plinth, with a window, a door and a stone chimney
-    under ridged thatch, rows of potato plants before it and sacks and a crate of potatoes by its
-    door."""
-    p = Painter(22, 18, (11, 12))
-    m = METRE
-    _path(p, [(-2.6, 1.6), (-1.6, 3.4), (-0.6, 5.0)])
-    _bare(p, -2.6, 1.8, 1.8)
-    _bare(p, 5, 2.0, 2.2)
-    p.shadow(7, 2.5)
-    wall = (172, 166, 150)
-    tuber = (150, 104, 58)
-    long, deep, high, rise = 9 * m, 6 * m, 3.4 * m, 3.2 * m
-    top = p.hall(-2, -1, long, deep, high, wall, None)
-    left, front, right, _ = top
-    _settled(p, top, high)
-    for t, drop in ((0.15, 0.7), (0.4, 2), (0.85, 1.4), (0.6, 0.4)):
-        p.point(*_on_wall(left, front, t, drop), shade(wall, 0.75))
-    _plinth(p, top, wall, high, 0.5 * m)
-    _window(p, left, front, (0.18, 0.32), 0.7 * m)
-    _door(p, left, front, (0.55, 0.72), high - 2 * m, high, (80, 62, 48))
-    _window(p, front, right, (0.4, 0.62), 0.7 * m, shade(WINDOW, 0.8))
-    p.gable(top, rise, THATCH, wall)
-    _tiles(p, top, rise, THATCH, (0.25, 0.5, 0.75))
-    _chimney(p, top, rise, 0.7, 1.4, STONE)
-    soil = (112, 86, 58)
-    for row in range(2):
-        x0, y0 = -10 - 1.0 * row, 2.4 + 0.5 * row
-        p.line([(x0 - 0.3, y0 - 0.2), (x0 + 5.8, y0 + 2.9)], shade(soil, 1.3))
-        p.line([(x0 + 0.3, y0 + 0.7), (x0 + 6, y0 + 3.5)], shade(soil, 0.68))
-        for k in range(4):
-            px, py = x0 + 1.4 * k, y0 + 0.7 * k
-            p.blob(px, py - 0.8, px + 1.2, py, (84, 132, 56))
-    for x, y in ((4.6, 0.6), (3.2, 2.4), (5.6, 2.6)):
-        _sack(p, x, y, SACK)
-    _crate(p, 7.6, 2.6, tuber)
-    for x, y in ((2, 4), (2.8, 4.6), (4, 4.4), (-6.6, 5.4), (-4, 4.8)):
-        p.point(x, y, tuber)
-    return p.sprite()
-
-
 def rice_paddy() -> Sprite:
     """A farmhouse of the rice lands 10 by 6 m: white plaster framed in dark timber on a stone
     plinth, a low wooden veranda along its front, a steep, thick thatched roof with a dark ridge,
@@ -1051,122 +847,3 @@ def tea_plantation() -> Sprite:
 def _along(a: Point, b: Point, t: float) -> Point:
     """The point `t` of the way from `a` to `b`."""
     return a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t
-
-
-def _bales(p: Painter, spots: tuple[Point, ...]) -> None:
-    """Round bales of hay standing on their ends at `spots`."""
-    hay = (220, 186, 96)
-    m = METRE
-    for x, y in spots:
-        p.ellipse(x - 0.9 * m, y - 1.4 * m, x + 0.9 * m, y, hay)
-        p.blob(x - 0.5 * m, y - 1.2 * m, x + 0.2 * m, y - 0.5 * m, shade(hay, 1.12))
-        p.line([(x - 0.6 * m, y - 0.4 * m), (x + 0.6 * m, y - 0.4 * m)], shade(hay, 0.75))
-
-
-def flax_field() -> Sprite:
-    """A small whitewashed cottage on a plinth with a door, windows with sills, a tiled roof and
-    a chimney, a strip of blue-flowered flax before it, and sheaves of flax stood up in stooks to
-    dry beside it."""
-    p = Painter(28, 24, (13, 16))
-    _path(p, [(-7.4, 1.4), (-5.6, 3), (-3.6, 4.2)])
-    _bare(p, -7.6, 1.8, 1.8)
-    p.shadow(10, 3)
-    roof = (128, 96, 70)
-    top = p.box(-6, -1, 5, 4, WHITEWASH, None)
-    left, front, right, _ = top
-    _settled(p, top, 4)
-    _plinth(p, top, WHITEWASH, 4, 0.8)
-    _window(p, left, front, (0.18, 0.4), 1)
-    _door(p, left, front, (0.6, 0.8), 1.2, 4, (92, 70, 52))
-    _window(p, front, right, (0.4, 0.65), 1, shade(WINDOW, 0.8))
-    p.gable(top, 3, roof, WHITEWASH)
-    _tiles(p, top, 3, roof, (0.5,))
-    _chimney(p, top, 3, 0.75, 1.2)
-    blue = (110, 140, 230)
-    for k in range(5):
-        for x, y, tone in (
-            (-11.5 + 1.8 * k, 3.2 + 0.9 * k, 1.0),
-            (-12.2 + 1.8 * k, 4.6 + 0.9 * k, 1.15),
-        ):
-            p.blob(x - 0.9, y - 0.9, x + 1.4, y + 1.0, shade((88, 128, 84), tone * 0.9))
-            p.point(x, y, shade(blue, tone))
-    straw = (204, 188, 120)
-    stooks = [(1 + 4 * col + 2 * row, -1 + 4 * row - col) for row in range(2) for col in range(3)]
-    for x, y in sorted(stooks, key=lambda q: q[1]):
-        _shaded(p, x - 1.6, y - 0.2, x + 2.8, y + 1.6)
-        p.polygon([(x - 2, y), (x, y - 6), (x, y + 1)], straw, shade(straw, 0.6))
-        p.polygon([(x, y - 6), (x + 2, y), (x, y + 1)], shade(straw, 0.78), shade(straw, 0.55))
-        p.line([(x - 1, y - 3), (x + 1, y - 3)], (128, 104, 60))
-        p.point(x - 1, y - 6, shade(straw, 1.15))
-    for x, y in ((2, 6), (11, 6)):
-        p.point(x, y, blue)
-    return p.sprite()
-
-
-def hop_garden() -> Sprite:
-    """Hop poles 6 m tall strung with wires and green bines hung with cones, a round brick oast
-    house 5 m across with a tiled kiln roof, a door and a white cowl, a boarded store beside it,
-    and hop pockets and a basket of picked hops."""
-    p = Painter(30, 26, (15, 19))
-    m = METRE
-    pole, bine = (122, 96, 66), (88, 152, 58)
-    cone = (180, 214, 112)
-    tall = 6 * m
-    hills = [(-11 + 4 * k - 4 * r, -3 + 2 * k + 2 * r) for r in range(2) for k in range(3)]
-    _laid(p, [(x - 1.4, y - 0.4, x + 1.4, y + 0.8) for x, y in hills], "earth", 0.8, 0.2)
-    for r in range(2):
-        poles = [(-11 + 4 * k - 4 * r, -3 + 2 * k + 2 * r) for k in range(3)]
-        tops = [(x, y - tall) for x, y in poles]
-        for (x, y), (tx, ty) in zip(poles, tops, strict=True):
-            p.line([(x, y), (tx, ty)], pole)
-            p.line([(x - 0.6, y - 0.6), (x - 0.6, y - 0.8 * tall)], bine)
-            p.line([(x + 0.6, y - 0.4), (x + 0.6, y - 0.9 * tall)], shade(bine, 0.85))
-            for k in range(3):
-                p.point(x + (k % 2) * 1.2 - 0.6, y - 1.2 - 1.1 * k, cone)
-        p.line(tops, (70, 64, 58))
-        for (x0, y0), (x1, y1) in itertools.pairwise(tops):
-            middle = (x0 + x1) / 2, (y0 + y1) / 2
-            p.line([(x0 + 0.6, y0 + 1), (middle[0], middle[1] + 1.8), (x1 - 0.6, y1 + 1)], bine)
-            p.point(middle[0], middle[1] + 2.2, cone)
-    _bare(p, 6.0, 2.8, 2.4)
-    _path(p, [(1.6, 4.4), (1.2, 5.8), (1.0, 6.8)])
-    oast, kiln, cowl = (176, 92, 64), (110, 76, 64), (244, 242, 236)
-    ox, oy, radius, wall, roof = 8.0, 0.0, 2.5 * m, 6 * m, 4.5 * m
-    _shaded(p, ox - radius - 1, oy - 1.2, ox + radius + 1, oy + 1.8)
-    _turned(p, ox, oy, [(0, radius), (wall, radius)], oast)
-    for h in (wall / 3, 2 * wall / 3):
-        _arc(p, ox, oy - h, radius, shade(oast, 0.8))
-    p.rect(ox - 1.2, oy - 0.9, ox - 0.3, oy + 0.9, (60, 40, 34))
-    _turned(p, ox, oy - wall, [(0, radius + 0.2), (roof, 0.3)], kiln)
-    for h in (roof / 3, 2 * roof / 3):
-        _arc(p, ox, oy - wall - h, radius + 0.2 - (radius - 0.1) * h / roof, shade(kiln, 0.75))
-    cx, cy = ox, oy - wall - roof
-    p.polygon(
-        [
-            (cx - 0.6, cy + 0.2),
-            (cx - 0.6, cy - 1.2),
-            (cx + 0.5, cy - 1.9),
-            (cx + 1, cy - 0.9),
-            (cx + 0.5, cy + 0.2),
-        ],
-        cowl,
-        shade(cowl, 0.6),
-    )
-    p.line([(cx + 1, cy - 1.4), (cx + 2, cy - 1.9)], cowl)
-    p.point(cx + 0.4, cy - 0.9, shade(cowl, 0.45))
-    store = (228, 222, 206)
-    high = 3.2 * m
-    stow = p.box(3.4, 3.8, 3 * m, high, store, None)
-    left, front, right, _ = stow
-    _settled(p, stow, high)
-    _plinth(p, stow, store, high, 0.4 * m)
-    _door(p, left, front, (0.3, 0.6), high - 2 * m, high)
-    _window(p, front, right, (0.35, 0.65), 0.7 * m, shade(WINDOW, 0.8))
-    p.gable(stow, 2.2 * m, (112, 82, 66), store)
-    _tiles(p, stow, 2.2 * m, (112, 82, 66), (0.5,))
-    pocket = (214, 200, 168)
-    for x, y in ((10.8, 4.2), (12.4, 3.5)):
-        p.ellipse(x - 0.45 * m, y - 2 * m, x + 0.45 * m, y, pocket)
-        p.line([(x - 0.35 * m, y - m), (x + 0.35 * m, y - m)], shade(pocket, 0.65))
-    _basket(p, -4, 5.5, cone)
-    return p.sprite()
