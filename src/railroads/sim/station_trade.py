@@ -14,7 +14,7 @@ import numpy.typing as npt
 
 from railroads.sim.amounts import EPSILON, divided, ratio
 from railroads.sim.constructions import PORT_KINDS, BuildingKind
-from railroads.sim.demand import StationDemand, capacity_of
+from railroads.sim.demand import capacity_of
 from railroads.sim.economy import distribute, wants_of
 from railroads.sim.events import travel_factor
 from railroads.sim.facilities import USES as FACILITY_USES
@@ -414,10 +414,17 @@ class StationTrade:
                 lacking = amount - goods.held(good)
                 if lacking > 0:
                     short[Need(good.value)] = short.get(Need(good.value), 0.0) + lacking
+        for need, amount in self._short_in(self.inner_ring(station)).items():
+            short[need] = short.get(need, 0.0) + amount
+        return short
+
+    def _short_in(self, ring: npt.NDArray[np.intp]) -> dict[Need, float]:
+        """What the buildings in these cells are still short of this month, need by need: what
+        last month's trade left them wanting, less what they took since."""
+        short: dict[Need, float] = {}
         trade = self._growth.last_trade
         if trade is None or not trade.cells.size:
             return short
-        ring = self.inner_ring(station)
         positions = np.searchsorted(trade.cells, ring)
         inside = (positions < trade.cells.size) & (
             trade.cells[np.minimum(positions, trade.cells.size - 1)] == ring
@@ -432,6 +439,24 @@ class StationTrade:
             if lacking.sum() > 0:
                 short[need] = short.get(need, 0.0) + float(lacking.sum())
         return short
+
+    def _left_in(self, cells: npt.NDArray[np.intp]) -> dict[Good, float]:
+        """What the buildings in these cells made last month that nothing took, good by good:
+        what a station standing among them would gather."""
+        trade = self._growth.last_trade
+        left: dict[Good, float] = {}
+        if trade is None or not trade.cells.size:
+            return left
+        positions = np.searchsorted(trade.cells, cells)
+        inside = (positions < trade.cells.size) & (
+            trade.cells[np.minimum(positions, trade.cells.size - 1)] == cells
+        )
+        positions = positions[inside]
+        for (_, good), unsold in trade.goods_left.items():
+            amount = float(unsold[positions].sum())
+            if amount > 0:
+                left[good] = left.get(good, 0.0) + amount
+        return left
 
     def measure_demand(self, station: Cell) -> None:
         """Sets a new station's demand capacity from the buildings around it now, so cargo pays
@@ -501,11 +526,13 @@ class StationTrade:
         platforms: tuple[Cell, ...] = (),
     ) -> StationPreview:
         """What a station in a cell reaches, by default a first-level one built there: the
-        points of each kind of building it hands goods out to, what they want of it each month,
-        and what the buildings it gathers from make each month with the passengers and mail sent
-        from around it; all before any of it is traded. A station reaches out from its platforms
-        as well as its own cell."""
-        grid, counts, year = self._growth.grid, self._growth.counts, self._growth.year
+        points of each kind of building it hands goods out to; what it gathers each month, for a
+        station standing what it gathered last month, else what the buildings it would gather
+        from had left over that nothing took, with the passengers and mail sent from around it;
+        and what the buildings it hands goods out to are still short of after last month's
+        trade, with the passengers and mail they want to send. A station reaches out from its
+        platforms as well as its own cell."""
+        grid, counts = self._growth.grid, self._growth.counts
         ring = flat_within_any(grid, (cell, *platforms), hand_out).cells
         around = {kind: int(count.ravel()[ring].sum()) for kind, count in counts.items()}
         around = {kind: many for kind, many in around.items() if many}
@@ -513,22 +540,17 @@ class StationTrade:
         reached = [(kind, many, *points[kind]) for kind, many in around.items() if kind in points]
         reached.sort(key=lambda row: -row[1] * row[3])
         travellers = self._travellers(around)
-        wanted = capacity_of(self._needs_in(around, lambda: ring) | as_needs(travellers))
-        gathered = flat_within_any(grid, (cell, *platforms), gather).cells
-        made: dict[Good, float] = {}
-        for kind, count in counts.items():
-            many = float(count.ravel()[gathered].sum())
-            if not many:
-                continue
-            for good, amount in makes_of(kind, year).items():
-                made[good] = made.get(good, 0.0) + amount * many
-        if any(counts[kind].ravel()[gathered].any() for kind in PORT_KINDS):
-            for good, amount in self._growth.ports.gives_in(gathered).items():
-                made[good] = made.get(good, 0.0) + amount
+        trade = self._growth.last_trade
+        if trade is not None and cell in trade.gathered:
+            gathers = {good: amount for good, amount in trade.gathered[cell].items() if amount}
+        else:
+            gathers = self._left_in(flat_within_any(grid, (cell, *platforms), gather).cells)
+        short = self._short_in(ring)
         for good, amount in travellers.items():
             if amount > 0:
-                made[good] = made.get(good, 0.0) + amount
-        return StationPreview(reached, StationDemand(wanted), made)
+                gathers[good] = gathers.get(good, 0.0) + amount
+                short[Need(good.value)] = short.get(Need(good.value), 0.0) + amount
+        return StationPreview(reached, _most_first(gathers), _most_first(short))
 
     def travellers_in(self, cells: npt.NDArray[np.intp]) -> dict[Good, float]:
         """The passengers and mail the buildings in these cells send, and want, in a month."""
@@ -641,10 +663,15 @@ class StationPreview:
     # Each kind of building it would hand goods out to: how many, the kind of points they give
     # and how many each, the most points first.
     reached: list[tuple[BuildingKind, int, Points, int]]
-    # What they would want of it each month.
-    demand: StationDemand
-    # What the buildings it would gather from make each month, with the passengers and mail.
-    made: dict[Good, float]
+    # What it gathers each month to send on, with the passengers and mail.
+    gathers: dict[Good, float]
+    # What the buildings it hands out to are still short of each month, with the passengers and
+    # mail they send.
+    short: dict[Need, float]
+
+
+def _most_first[K](amounts: dict[K, float]) -> dict[K, float]:
+    return dict(sorted(amounts.items(), key=lambda item: -item[1]))
 
 
 def as_needs(travellers: dict[Good, float]) -> dict[Need, float]:

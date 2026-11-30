@@ -8,6 +8,7 @@ from PIL import Image
 
 from railroads.sim.goods import Good
 from railroads.sim.grids import HexGrid
+from railroads.sim.trains import GENERATIONS
 from railroads.ui.iso_camera import LOOKS, GridLook
 from railroads.ui.pixel.models import SHADES, Model, draw_model, shade, without_fine
 from railroads.ui.pixel.projection import PixelProjection
@@ -21,19 +22,23 @@ from railroads.ui.pixel.trains import (
     Look,
     TrainSprites,
     fine_pictures,
+    generation_of,
     train_sprites,
 )
+from railroads.ui.pixel.wagons import HOPPERS
 
 # Between them built of every kind of face: boxes, plates, cylinders lying and standing, slopes,
-# noses and logs moved across their car. On the tank wagon some faces lie equally far back, so
-# which is painted last hangs on their depths being summed exactly as draw_model sums them.
+# noses, lofts and logs moved across their car. On the tank wagon some faces lie equally far back,
+# so which is painted last hangs on their depths being summed exactly as draw_model sums them.
 EVERY_KIND_OF_FACE = {
     "planet": (Look.ENGINE, "planet"),
     "express": (Look.ENGINE, "express"),
     "pacific tender": (Look.TENDER, "pacific"),
-    "logs": (Good.LOGS, True),
-    "oil": (Good.OIL, True),
-    "tank wagon": (Good.TANKS, True),
+    "logs": (Good.LOGS, True, 2),
+    "oil": (Good.OIL, True, 4),
+    "tank wagon": (Good.TANKS, True, 5),
+    "compartment coach": (Good.PASSENGERS, True, 2),
+    "maglev section": (Look.SECTION, Good.PASSENGERS, True),
 }
 
 
@@ -60,7 +65,7 @@ def test_every_engine_and_car_is_drawn_for_every_heading() -> None:
 def test_a_car_running_east_is_longer_than_it_is_tall_and_outlined() -> None:
     sprites = train_sprites(tuple(float(v) for v in projection().matrix.ravel()))
 
-    pixels = picture(sprites, (Good.GOODS, True), 0)
+    pixels = picture(sprites, (Good.GOODS, True, 4), 0)
 
     solid = pixels[..., 3] > 0
     rows, cols = np.nonzero(solid)
@@ -68,13 +73,18 @@ def test_a_car_running_east_is_longer_than_it_is_tall_and_outlined() -> None:
     assert tuple(pixels[rows.min(), cols[rows == rows.min()][0], :3]) == (22, 18, 18)
 
 
-def test_a_full_coal_car_shows_its_load() -> None:
+@pytest.mark.parametrize("generation", range(1, GENERATIONS + 1))
+def test_a_full_coal_car_shows_its_load(generation: int) -> None:
     sprites = train_sprites(tuple(float(v) for v in projection().matrix.ravel()))
 
-    empty = picture(sprites, (Good.COAL, False), 0)
-    full = picture(sprites, (Good.COAL, True), 0)
+    _, load = HOPPERS[Good.COAL]
+    coal = {shade(load, level) for level in SHADES}
 
-    assert (full[..., 3] > 0).sum() > (empty[..., 3] > 0).sum()
+    empty = Image.fromarray(picture(sprites, (Good.COAL, False, generation), 0))
+    full = Image.fromarray(picture(sprites, (Good.COAL, True, generation), 0))
+
+    assert coal & colours(full)
+    assert not coal & colours(empty)
 
 
 @pytest.mark.parametrize("grid_look", LOOKS.values(), ids=LOOKS.keys())
@@ -121,10 +131,10 @@ def test_fine_pictures_are_the_pictures_draw_model_draws_fine(look: object) -> N
 def test_fine_pictures_are_as_many_times_as_big_as_the_sheets() -> None:
     key = tuple(float(v) for v in projection().matrix.ravel())
     sprites = train_sprites(key)
-    sheet = Image.fromarray(picture(sprites, (Good.COAL, True), 0))
+    sheet = Image.fromarray(picture(sprites, (Good.COAL, True, 4), 0))
     left, top, right, bottom = sheet.getchannel("A").getbbox()
 
-    (fine,) = fine_pictures(key, (Good.COAL, True), 4, (0,))
+    (fine,) = fine_pictures(key, (Good.COAL, True, 4), 4, (0,))
 
     fine_left, fine_top, fine_right, fine_bottom = fine.image.getchannel("A").getbbox()
     assert 3 * (right - left) < fine_right - fine_left < 4.5 * (right - left)
@@ -202,11 +212,12 @@ def test_every_full_car_carries_more_than_a_bare_frame(good: Good) -> None:
     frame.box((-0.24, 0.24), (-0.07, 0.07), (0.035, 0.06), (0, 0, 0))
     frame.wheels([0.17, -0.17], 0.035, (0, 0, 0), 0.075)
 
-    full = MODELS[(good, True)]()
+    cars = [MODELS[(good, True, generation)]() for generation in range(1, GENERATIONS + 1)]
 
-    assert len([face for face in full.faces if not face.fine]) > len(
-        [face for face in frame.faces if not face.fine]
-    )
+    for full in cars:
+        assert len([face for face in full.faces if not face.fine]) > len(
+            [face for face in frame.faces if not face.fine]
+        )
 
 
 @pytest.mark.parametrize("look", [(Look.ENGINE, "pacific"), (Look.ENGINE, "heavy_diesel")])
@@ -245,9 +256,9 @@ def test_a_look_is_drawn_when_it_is_first_placed() -> None:
     key = tuple(float(v) for v in projection().matrix.ravel())
     grown = GrownTrainSprites(key)
 
-    x, y, width, height, _, _ = grown.place((Good.COAL, True), 0.0)
+    x, y, width, height, _, _ = grown.place((Good.COAL, True, 4), 0.0)
 
-    assert grown.has((Good.COAL, True))
+    assert grown.has((Good.COAL, True, 4))
     assert y + height <= grown.height
     assert grown.image[y : y + height, x : x + width, 3].any()
 
@@ -261,5 +272,27 @@ def test_looks_are_drawn_ahead_only_while_there_is_time() -> None:
     all_ahead.draw_ahead(math.inf)
 
     assert not none_ahead.places
-    assert {look for look, _ in all_ahead.places} == set(MODELS)
-    assert all_ahead.height <= MAX_TEXTURE
+    assert {look for look, _ in all_ahead.places} == {
+        look for look in MODELS if generation_of(look) is None
+    }
+
+
+def test_the_cars_of_a_generation_of_wagons_are_drawn_ahead_once_one_of_them_is_wanted() -> None:
+    key = tuple(float(v) for v in projection().matrix.ravel())
+    grown = GrownTrainSprites(key, [(Good.COAL, True, 3)])
+
+    grown.draw_ahead(math.inf)
+
+    looks = {look for look, _ in grown.places}
+    assert {generation_of(look) for look in looks} == {None, 3}
+    assert looks >= {look for look in MODELS if generation_of(look) == 3}
+
+
+def test_every_look_drawn_ahead_fits_in_one_texture() -> None:
+    key = tuple(float(v) for v in projection().matrix.ravel())
+    grown = GrownTrainSprites(key, [(Good.COAL, True, n) for n in range(1, GENERATIONS + 1)])
+
+    grown.draw_ahead(math.inf)
+
+    assert {look for look, _ in grown.places} == set(MODELS)
+    assert grown.height <= MAX_TEXTURE

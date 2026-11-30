@@ -4,8 +4,9 @@ the right of the way trains pass it, topped with a white finial, with a red arm 
 end that reaches over towards the track. Its spectacle holds a red glass and a green one in front
 of the lamp: at danger the arm lies level and the lamp shows red; once the way past the signal is
 set for a train coming to it, the arm rises and the lamp shows green, the arm swinging and the
-light fading from one to the other. From far off only the lamps show, as points of light that tell
-at a glance where trains wait."""
+light fading from one to the other. Beside a maglev guideway a signal is a slim grey steel post on
+a concrete footing with a black head lighting a red lamp over a green one instead. From far off
+only the lamps show, as points of light that tell at a glance where trains wait."""
 
 import math
 from functools import cache
@@ -14,6 +15,7 @@ import numpy as np
 import numpy.typing as npt
 from imgui_bundle import imgui
 
+from railroads.sim.constructions import Constructions
 from railroads.sim.railway import Railway
 from railroads.sim.signals import SignalSpot, blocks_of, cleared_signals, occupied_signals
 from railroads.ui.iso_camera import PIXEL_CELL_WIDTH, IsoCamera, Vec2
@@ -54,6 +56,12 @@ OUTLINE = (0.09, 0.08, 0.08)
 FOOTING = (0.14, 0.16, 0.22)
 RIM = (0.72, 0.73, 0.75)
 SHADOW = (0.0, 0.0, 0.0, 0.28)
+# A colour-light signal beside a maglev guideway: its post, footing and head.
+POST = (0.66, 0.68, 0.7)
+POST_SHADED = (0.46, 0.48, 0.5)
+CONCRETE = (0.74, 0.73, 0.7)
+HEAD = (0.12, 0.13, 0.14)
+HEAD_RIM = (0.3, 0.31, 0.33)
 
 
 # A semaphore arm: how clear it shows, from 0 at danger to 1 clear, whether it reaches towards the
@@ -74,6 +82,20 @@ class SignalLayer:
         self._clear: dict[tuple, float] = {}
         self._spread_for: tuple[list[SignalSpot], npt.NDArray[np.float64]] | None = None
         self._placed_for: tuple[list[SignalSpot], tuple[npt.NDArray[np.float64], ...]] | None = None
+        self._guided_for: tuple[list[SignalSpot], list[bool]] | None = None
+
+    def _guided(self, constructions: Constructions, spots: list[SignalSpot]) -> list[bool]:
+        """Whether each signal stands beside a maglev guideway: worked out again only when the
+        signals change."""
+        kept = self._guided_for
+        if kept is not None and kept[0] is spots:
+            return kept[1]
+        guided = []
+        for spot in spots:
+            pieces = constructions.track_at(spot.cell)
+            guided.append(bool(pieces) and all(piece.maglev for piece in pieces))
+        self._guided_for = (spots, guided)
+        return guided
 
     def _spreads(self, railway: Railway, spots: list[SignalSpot]) -> npt.NDArray[np.float64]:
         """How far the outer track lies from the middle of the track by each signal, in cells,
@@ -160,7 +182,8 @@ class SignalLayer:
             for k, under in zip(indices.tolist(), hidden, strict=True)
             if not under
         )
-        groups: list[tuple[Vec2, list[Arm]]] = []
+        guided = self._guided(railway.constructions, spots)
+        groups: list[tuple[Vec2, bool, list[Arm]]] = []
         for y, x, k in order:
             spot = spots[k]
             key = (spot.cell, spot.at)
@@ -176,17 +199,19 @@ class SignalLayer:
             near = next(
                 (
                     arms
-                    for (gx, gy), arms in groups
-                    if len(arms) < MOST_ARMS and math.hypot(gx - x, gy - y) < SHARED * per_cell
+                    for (gx, gy), kind, arms in groups
+                    if kind == guided[k]
+                    and len(arms) < MOST_ARMS
+                    and math.hypot(gx - x, gy - y) < SHARED * per_cell
                 ),
                 None,
             )
             if near is None:
-                groups.append(((x, y), [arm]))
+                groups.append(((x, y), guided[k], [arm]))
             else:
                 near.append(arm)
-        for foot, arms in groups:
-            _semaphore(draw_list, foot, per_cell, up, arms)
+        for foot, kind, arms in groups:
+            (_colour_light if kind else _semaphore)(draw_list, foot, per_cell, up, arms)
 
 
 def _semaphore(
@@ -225,6 +250,70 @@ def _semaphore(
     draw_list.add_circle_filled((x, top - finial * 0.6), finial, _u32(WHITE))
     for index, (clear, towards, lamp) in enumerate(arms):
         _arm(draw_list, (x, top + band * (0.6 + 1.6 * index)), per_cell, line, clear, towards, lamp)
+
+
+def _colour_light(
+    draw_list: imgui.ImDrawList,
+    foot: Vec2,
+    per_cell: float,
+    up: float,
+    arms: list[Arm],
+) -> None:
+    """One colour-light signal standing at `foot` on the screen beside a maglev guideway: a
+    slim grey post on a concrete footing with a black head for each signal, the first at the
+    top, each lighting its red lamp over its green one as clear as it shows."""
+    x, y = foot
+    line = max(1.0, 0.005 * per_cell)
+    draw_list.add_ellipse_filled(
+        (x + 0.04 * per_cell, y + 0.006 * per_cell),
+        (0.05 * per_cell, 0.016 * per_cell),
+        _u32(SHADOW),
+    )
+    base = 0.016 * per_cell
+    draw_list.add_rect_filled(
+        (x - base - line, y - 0.03 * up - line), (x + base + line, y + line), _u32(OUTLINE)
+    )
+    draw_list.add_rect_filled((x - base, y - 0.03 * up), (x, y), _u32(CONCRETE))
+    draw_list.add_rect_filled((x, y - 0.03 * up), (x + base, y), _u32(WHITE_SHADED))
+    top = y - MAST * up
+    half = max(0.7, MAST_WIDTH * per_cell * 0.4)
+    draw_list.add_rect_filled(
+        (x - half - line, top), (x + half + line, y - 0.03 * up), _u32(OUTLINE)
+    )
+    draw_list.add_rect_filled((x - half, top), (x, y - 0.03 * up), _u32(POST))
+    draw_list.add_rect_filled((x, top), (x + half, y - 0.03 * up), _u32(POST_SHADED))
+    glass = max(1.1, GLASS * per_cell)
+    width, height = glass * 1.9, glass * 4.6
+    for index, (clear, towards, _lamp) in enumerate(arms):
+        cx = x + towards * (half + width * 0.9)
+        cy = top + height * 0.55 + index * height * 1.15
+        corner = glass * 0.7
+        draw_list.add_rect_filled(
+            (cx - width - line, cy - height / 2 - line),
+            (cx + width + line, cy + height / 2 + line),
+            _u32(OUTLINE),
+            corner,
+        )
+        draw_list.add_rect_filled(
+            (cx - width, cy - height / 2), (cx + width, cy + height / 2), _u32(HEAD), corner
+        )
+        draw_list.add_rect_filled(
+            (cx - width, cy - height / 2),
+            (cx - width * 0.55, cy + height / 2),
+            _u32(HEAD_RIM),
+            corner,
+        )
+        draw_list.add_line((x, cy), (cx - towards * width, cy), _u32(OUTLINE), line * 1.6)
+        for offset, color, lit in ((-1.0, RED, 1.0 - clear), (1.0, GREEN, clear)):
+            centre = (cx, cy + offset * glass * 1.15)
+            draw_list.add_circle_filled(centre, glass, _u32(tuple(c * 0.3 for c in color)))
+            if lit > 0.05:
+                _glow(
+                    draw_list,
+                    centre,
+                    glass * 0.95,
+                    tuple(c * lit + 0.3 * c * (1 - lit) for c in color),
+                )
 
 
 def _arm(

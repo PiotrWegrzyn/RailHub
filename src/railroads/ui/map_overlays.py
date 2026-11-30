@@ -13,7 +13,15 @@ from imgui_bundle import hello_imgui, imgui
 from PIL import Image, ImageDraw, ImageFilter
 
 from railroads.sim.amounts import EPSILON
-from railroads.sim.constructions import Annex, Building, Construction, Constructions, Station, Track
+from railroads.sim.constructions import (
+    Annex,
+    Building,
+    BuildingKind,
+    Construction,
+    Constructions,
+    Station,
+    Track,
+)
 from railroads.sim.goods import HANDED_OUT
 from railroads.sim.grids import HEX_RADIUS, HEX_ROW_STEP, Cell, FloatArray, Grid
 from railroads.sim.growth import Growth
@@ -37,6 +45,7 @@ from railroads.ui.theme import (
     OVERLAY,
     TEXT,
     Rgba,
+    building_name,
     color_u32,
     colored,
     good_icon,
@@ -469,7 +478,7 @@ def draw_hovered_buildings(
     with hover_card("##hovered buildings", top_left) as shown:
         if shown:
             for row in rows:
-                imgui.text(times_over(row.name, row.count))
+                building_name(BuildingKind(row.name), times_over(row.name, row.count))
                 if row.satisfaction in MOODS:
                     imgui.same_line(0, 8)
                     colored(MOODS[row.satisfaction], mood_text(row))
