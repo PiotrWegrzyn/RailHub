@@ -49,8 +49,10 @@ from railroads.sim.track_rules import (
     Bridge,
     TrackBed,
 )
+from railroads.ui import kit
 from railroads.ui.iso_camera import IsoCamera, Vec2
-from railroads.ui.ornate import DEEP, bar_buttons, diamond, frame_window
+from railroads.ui.ornate import diamond
+from railroads.ui.palette import WALNUT
 from railroads.ui.spotlight import spot
 from railroads.ui.stations_window import StationsWindow
 from railroads.ui.theme import (
@@ -303,12 +305,12 @@ class BuildMenu:
         flags = OVERLAY_FLAGS | imgui.WindowFlags_.no_move.value
         imgui.push_style_var(imgui.StyleVar_.window_rounding.value, 12.0)
         imgui.push_style_var(imgui.StyleVar_.window_padding.value, imgui.ImVec2(10, 8))
-        imgui.push_style_color(imgui.Col_.window_bg, imgui.ImVec4(*DEEP))
+        imgui.push_style_color(imgui.Col_.window_bg, imgui.ImVec4(*WALNUT))
         imgui.push_style_color(imgui.Col_.border, imgui.ImVec4(0, 0, 0, 0))
         imgui.begin("##build bar", flags=flags)
         imgui.pop_style_color(2)
-        frame_window()
-        with bar_buttons():
+        kit.draw_wood()
+        with kit.wood_buttons():
             self._draw_bar()
         imgui.end()
         imgui.pop_style_var(2)

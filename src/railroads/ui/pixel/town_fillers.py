@@ -14,13 +14,16 @@ for each home and INDUSTRY_PEOPLE for every point of industry a works gives
 parks from it, squares from SQUARE_FROM, and a market from MARKET_FROM in a cell with room for
 it where no neighbour with room for one is busier, ties going to the cell that comes first. So
 what a cell gets depends only on the cells round it, works in a town stand on setts, and a works
-out among the fields on a lawn.
+out among the fields on a lawn. An engine shed fills its cell as a building does and stands on
+the same ground, by the people round it if the town is dense round it, though it is no part of
+the town itself.
 Buildings outside such cells stand on a lawn too, unless they grow from the land or are ports,
 which keep their own ground."""
 
 from railroads.sim.constructions import (
     CELL_SPACE,
     PORT_KINDS,
+    Annex,
     Building,
     BuildingKind,
     Constructions,
@@ -82,9 +85,9 @@ def town_fillers(
 def building_grounds(
     constructions: Constructions, levels: dict[Cell, str]
 ) -> list[tuple[Cell, int, str]]:
-    """The ground under every sixth a building stands on, but for what keeps its own ground
-    (OWN_GROUND) and cells with track or a station: its cell, the edge its sixth faces, and
-    "setts" among paved fillers (PAVED, by the town cells' `levels`) or "lawn"."""
+    """The ground under every sixth a building or an engine shed stands on, but for what keeps
+    its own ground (OWN_GROUND) and cells with track or a station: its cell, the edge its sixth
+    faces, and "setts" among paved fillers (PAVED, by the town cells' `levels`) or "lawn"."""
     stations = set(constructions.every_station_cell())
     grounds = []
     for cell, standing in constructions.cells():
@@ -95,7 +98,7 @@ def building_grounds(
         first = 0
         for one in standing:
             start, first = first, first + one.space
-            if isinstance(one, Building) and one.kind not in OWN_GROUND:
+            if isinstance(one, Annex) or isinstance(one, Building) and one.kind not in OWN_GROUND:
                 grounds += [
                     (cell, (slot + edge) % CELL_SPACE, ground)
                     for slot in range(start, start + one.space)
@@ -105,8 +108,9 @@ def building_grounds(
 
 def town_levels(constructions: Constructions) -> dict[Cell, str]:
     """The kind of filler each town cell dense enough for them takes, by the people round it,
-    full cells too, whose buildings stand on the ground of their kind; a market goes to a cell
-    with room for it busier than every neighbour with room for one."""
+    full cells too, whose buildings stand on the ground of their kind, and every engine shed's
+    cell the town is as dense round; a market goes to a cell with room for it busier than every
+    neighbour with room for one."""
     grid = constructions.tile_map.grid
     if not isinstance(grid, HexGrid):
         return {}
@@ -121,7 +125,7 @@ def town_levels(constructions: Constructions) -> dict[Cell, str]:
         if any(one.kind not in GROWN_FROM_LAND for one in buildings)
     }
     people = {
-        cell: sum(_people(one.kind) for one in buildings) for cell, buildings in built.items()
+        cell: sum(people_of(one.kind) for one in buildings) for cell, buildings in built.items()
     }
     stations = set(constructions.every_station_cell())
     crowds: dict[Cell, int] = {}
@@ -142,16 +146,25 @@ def town_levels(constructions: Constructions) -> dict[Cell, str]:
             markets[cell] > markets[other] for other in grid.neighbours(*cell) if other in markets
         ):
             levels[cell] = "market"
-        elif crowd >= SQUARE_FROM:
-            levels[cell] = "square"
-        elif crowd >= PARK_FROM:
-            levels[cell] = "park"
         else:
-            levels[cell] = "garden"
+            levels[cell] = _filler(crowd)
+    for annex in constructions.every_annex():
+        near = [annex.cell, *grid.neighbours(*annex.cell)]
+        if sum(other in townish for other in near) >= DENSE_NEIGHBOURHOOD:
+            levels[annex.cell] = _filler(sum(people.get(other, 0) for other in near))
     return levels
 
 
-def _people(kind: BuildingKind) -> int:
+def _filler(crowd: int) -> str:
+    """The kind of filler a town cell with `crowd` people round it takes, short of a market."""
+    if crowd >= SQUARE_FROM:
+        return "square"
+    if crowd >= PARK_FROM:
+        return "park"
+    return "garden"
+
+
+def people_of(kind: BuildingKind) -> int:
     """How many people a building counts as in its town: its population if it is a home, and
     INDUSTRY_PEOPLE for every point of industry it gives."""
     return sum(

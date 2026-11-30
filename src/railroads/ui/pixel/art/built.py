@@ -192,9 +192,11 @@ def walls(
         low = 0.014
     m.box(u, v, (low, height), color)
     with m.fine():
-        (u0, u1), (v0, v1) = u, v
-        for side in (v0 - 0.0006, v1 + 0.0006):
-            m.panel((u0, u1), (0.0, 0.004), side, SOIL)
+        if not m.skipping:
+            (u0, u1), (v0, v1) = u, v
+            for side, out in ((v0 - 0.0006, -1.0), (v1 + 0.0006, 1.0)):
+                corners = [(u0, side, 0.0), (u1, side, 0.0), (u1, side, 0.004), (u0, side, 0.004)]
+                m.faces.append(Face(corners, SOIL, (0.0, out, 0.0)))
 
 
 def gable_roof(

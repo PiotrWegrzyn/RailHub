@@ -24,6 +24,7 @@ from railroads.sim.grids import FloatArray, Grid
 from railroads.ui.iso_camera import LOOKS
 from railroads.ui.pixel.projection import CHUNK, ChunkPlacement, PixelProjection, Rgba
 from railroads.ui.pixel.relief import Heights
+from railroads.ui.pixel.road_surfaces import motoring
 from railroads.ui.pixel.sheet import SpriteSheet
 from railroads.ui.pixel.world import PixelWorld
 
@@ -128,7 +129,14 @@ class HistoryPictures:
         if world is None or world.constructions is not constructions:
             tile_map = constructions.tile_map
             look = LOOKS[tile_map.grid.kind]
-            world = PixelWorld(tile_map, constructions, _sheet(), look.angle_deg, look.cell_units)
+            world = PixelWorld(
+                tile_map,
+                constructions,
+                _sheet(),
+                look.angle_deg,
+                look.cell_units,
+                motoring=motoring(year),
+            )
             self._world = world
             ground = GroundLook(
                 world.projection,
@@ -141,6 +149,7 @@ class HistoryPictures:
                 world.ground.streams,
             )
         else:
+            world.ground.motoring = motoring(year)
             world.buildings_changed(())
         pixels, origin = middle_picture(world, self.size, self.over_ground)
         if not self.over_ground:
