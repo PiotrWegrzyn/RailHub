@@ -998,8 +998,19 @@ def _heaped(m: Model, h: float, top: float, load: RGB, rise: float = 0.035) -> N
         m.box(inside, (-WIDE + 0.01, WIDE - 0.01), (top - 0.005, top + rise * 0.45), load)
         m.box((inside[0] + 0.04, inside[1] - 0.04), (-0.045, 0.045), (top, top + rise * 0.85), load)
     with m.fine():
-        m.box(inside, (-WIDE + 0.008, WIDE - 0.008), (top - 0.02, top + 0.004), shade(load, 0.75))
+        for a, b in _lengths(inside):
+            m.box(
+                (a, b), (-WIDE + 0.008, WIDE - 0.008), (top - 0.02, top + 0.004), shade(load, 0.75)
+            )
     parts.lumps(m, inside, (-WIDE + 0.008, WIDE - 0.008), top, load, 0.02, rise)
+
+
+def _lengths(u: tuple[float, float], longest: float = 0.06) -> list[tuple[float, float]]:
+    """`u` cut into equal lengths no longer than `longest`: a long flat part drawn as short ones,
+    so the small parts lying on it are painted after each, not hidden under one painted late."""
+    u0, u1 = u
+    count = max(1, math.ceil((u1 - u0) / longest))
+    return [(u0 + (u1 - u0) * k / count, u0 + (u1 - u0) * (k + 1) / count) for k in range(count)]
 
 
 # Open wagons and hoppers ---------------------------------------------------------------------
@@ -1033,12 +1044,8 @@ def _hopper_body(m: Model, e: Era, h: float, color: RGB) -> None:
     inner = h - 0.2
     low = 0.032
     m.body((-h, h), (-WIDE, WIDE), (floor, top), color, round=0.004)
-    m.box(
-        (-h + 0.012, h - 0.012),
-        (-WIDE + 0.008, WIDE - 0.008),
-        (top, top + 0.0015),
-        shade(color, 0.4),
-    )
+    for a, b in _lengths((-h + 0.012, h - 0.012)):
+        m.box((a, b), (-WIDE + 0.008, WIDE - 0.008), (top, top + 0.0015), shade(color, 0.4))
     for sign in (1.0, -1.0):
         outline = [
             (sign * inner, floor + 0.001),
