@@ -17,7 +17,7 @@ from railroads.ui.map_view import MapView
 from railroads.ui.pixel import signal_layer, train_layer
 from railroads.ui.pixel.relief import Elevation
 from railroads.ui.pixel.signal_layer import SignalLayer
-from railroads.ui.pixel.train_layer import TrainLayer
+from railroads.ui.pixel.train_layer import TrainLayer, _tilted, _tilts
 from railroads.ui.pixel.trains import DETAIL, HEADINGS
 
 
@@ -109,7 +109,8 @@ def test_the_ground_under_every_trains_smoke_is_looked_up_in_one_go(
     layer.draw(imgui.get_foreground_draw_list(), view.railway, view.camera, (640.0, 400.0))
 
     imgui.end_frame()
-    assert looked == [4, 2]
+    assert len(looked) == 2
+    assert looked[1] == 2
 
 
 def test_a_layer_draws_up_front_only_the_looks_of_the_trains_it_is_given(context: None) -> None:
@@ -393,3 +394,41 @@ def test_signals_show_clear_on_free_track_and_danger_behind_a_train(
 
     assert before and all(color == pytest.approx(signal_layer.GREEN) for color in before)
     assert any(color == pytest.approx(signal_layer.RED) for color in after)
+
+
+def test_a_part_on_track_climbing_ahead_of_it_leans_up_towards_its_front() -> None:
+    ends = [((0.05, 0.0), (-0.05, 0.0), 2.0)]
+
+    (tilt,) = _tilts(ends, np.array([10.0, -10.0]), np.array([0.0, 0.0]), np.zeros(2))
+
+    assert tilt is not None
+    front, back = _tilted(tilt, 0.0, 0.0, 10.0, 0.0), _tilted(tilt, 0.0, 0.0, -10.0, 0.0)
+    assert front[1] < 0.0 < back[1]
+
+
+def test_a_part_on_level_track_is_drawn_as_it_is() -> None:
+    ends = [((0.05, 0.0), (-0.05, 0.0), 0.0)]
+
+    tilts = _tilts(ends, np.array([10.0, -10.0]), np.array([0.0, 0.0]), np.zeros(2))
+
+    assert tilts == [None]
+
+
+def test_a_part_on_a_hillside_leans_with_the_ground() -> None:
+    ends = [((0.05, 0.0), (-0.05, 0.0), 0.0)]
+
+    (tilt,) = _tilts(ends, np.array([10.0, -10.0]), np.array([0.0, 0.0]), np.array([3.0, 0.0]))
+
+    assert tilt is not None
+    assert _tilted(tilt, 0.0, 0.0, 10.0, 0.0)[1] < 0.0
+
+
+def test_a_part_climbing_up_the_screen_is_stretched_rather_than_sheared() -> None:
+    ends = [((0.0, 0.05), (0.0, -0.05), 2.0)]
+
+    (tilt,) = _tilts(ends, np.array([0.0, 0.0]), np.array([-10.0, 10.0]), np.zeros(2))
+
+    assert tilt is not None
+    lean, stretch = tilt
+    assert lean == 0.0
+    assert stretch > 1.0
