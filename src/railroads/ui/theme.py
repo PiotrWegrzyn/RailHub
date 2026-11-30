@@ -1,5 +1,7 @@
-"""The look of every window: warm dark panels with brass highlights, and the small widgets the
-windows share (toggle buttons, car chips, good swatches)."""
+"""The look of the map's bars and cards, warm dark panels with brass highlights, and the small
+widgets the windows share (toggle buttons, car chips, good swatches). On a window's cream page
+(railroads.ui.kit) the dark style's colours turn to the palette's (page_colour), so a widget drawn
+in brass or light text there shows in bronze or ink."""
 
 import colorsys
 import json
@@ -18,6 +20,7 @@ from railroads.sim.goods import FITS, General, Good, Need
 from railroads.sim.ports import TIER_COLOURS, Tier
 from railroads.sim.rarity import RARITY
 from railroads.sim.trains import car_size, unit_label
+from railroads.ui import palette
 from railroads.ui.pixel.good_icons import ICON_PIXELS, ICONS_INDEX, ICONS_PNG
 from railroads.ui.pixel.layer import blown_up_texture
 
@@ -45,6 +48,63 @@ MOODS: dict[str, Rgba] = {
 }
 GROWN = (0.56, 0.8, 0.4, 1.0)
 GONE = (0.92, 0.46, 0.36, 1.0)
+
+# The dark style's colours as they read on a window's cream page.
+PAGE_COLOURS: dict[Rgba, Rgba] = {
+    TEXT: palette.INK,
+    TEXT_DIM: palette.MUTED,
+    BRASS: palette.BRONZE_DARK,
+    BRASS_DARK: palette.BRONZE,
+    PANEL: palette.CREAM,
+    PANEL_LIGHT: palette.FACE,
+    FRAME: palette.TRACK,
+    FRAME_HOVER: palette.BEIGE,
+    FRAME_ACTIVE: palette.BEIGE,
+    BORDER: palette.HAIRLINE,
+    DANGER: palette.CHERRY,
+    DANGER_HOVER: palette.from_hex("#BF5242"),
+    OVERLAY: palette.CREAM,
+    GROWN: palette.OLIVE,
+    GONE: palette.CHERRY,
+    MOODS["thriving"]: palette.OLIVE,
+    MOODS["content"]: palette.from_hex("#9C7A22"),
+    MOODS["short"]: palette.from_hex("#B8642A"),
+    MOODS["unsatisfied"]: palette.CHERRY,
+    **{
+        (*(channel / 255 for channel in TIER_COLOURS[tier]), 1.0): palette.from_hex(dark)
+        for tier, dark in (
+            (Tier.COMMON, "#3B8A40"),
+            (Tier.RARE, "#2F67BF"),
+            (Tier.EPIC, "#8442B8"),
+            (Tier.LEGENDARY, "#A8780F"),
+        )
+    },
+}
+# Whether what is drawn now goes on a window's cream page, innermost last.
+_pages: list[bool] = []
+
+
+def enter_page(on: bool = True) -> None:
+    """Starts drawing on a window's cream page, or `on` False, off it again inside one."""
+    _pages.append(on)
+
+
+def leave_page() -> None:
+    _pages.pop()
+
+
+def on_page() -> bool:
+    """Whether what is drawn now goes on a window's cream page."""
+    return bool(_pages) and _pages[-1]
+
+
+def page_colour(rgba: Rgba) -> Rgba:
+    """A colour as it reads where it is drawn: the dark style's turned to the palette's on a
+    window's cream page, any other as it is."""
+    if not on_page():
+        return rgba
+    return PAGE_COLOURS.get(tuple(rgba), rgba)
+
 
 # The colour of each good, as cars, swatches and loads show it.
 GOOD_COLORS: Mapping[Good, Rgba] = {
@@ -263,7 +323,7 @@ def apply_theme() -> None:
 
 
 def color_u32(rgba: Rgba) -> int:
-    return imgui.get_color_u32(imgui.ImVec4(*rgba))
+    return imgui.get_color_u32(imgui.ImVec4(*page_colour(rgba)))
 
 
 # How strongly the town lens tints each town's land, and the step between towns' hues.
@@ -281,7 +341,7 @@ def town_tint(town: int, alpha: float = TOWN_TINT_ALPHA) -> Rgba:
 
 def rgba_u32(rgba: Rgba) -> int:
     """A colour packed for a draw list as it is, leaving out the style's alpha."""
-    return imgui.color_convert_float4_to_u32(imgui.ImVec4(*rgba))
+    return imgui.color_convert_float4_to_u32(imgui.ImVec4(*page_colour(rgba)))
 
 
 def left_of_cards(screen_width: float, window_width: float) -> float:
@@ -307,8 +367,8 @@ def tip(text: str, *, disabled: bool = False) -> None:
 
 
 def colored(rgba: Rgba, text: str) -> None:
-    """A line of text in a colour of its own."""
-    imgui.text_colored(imgui.ImVec4(*rgba), text)
+    """A line of text in a colour of its own (page_colour)."""
+    imgui.text_colored(imgui.ImVec4(*page_colour(rgba)), text)
 
 
 # What the short parts of a line stand between, where a sentence would be too long.
@@ -376,8 +436,9 @@ def rarity_rgba(tier: Tier) -> Rgba:
 def rarity_name_u32(kind: BuildingKind, bright: bool = True) -> int:
     """The colour of a building's name drawn straight on a draw list: its rarity's, faded where
     it stands for something that is not there."""
-    red, green, blue, _ = rarity_rgba(RARITY[kind])
-    return color_u32((red, green, blue, 1.0 if bright else 0.45))
+    red, green, blue, _ = page_colour(rarity_rgba(RARITY[kind]))
+    faded = 0.6 if on_page() else 0.45
+    return imgui.get_color_u32(imgui.ImVec4(red, green, blue, 1.0 if bright else faded))
 
 
 def building_name(kind: BuildingKind, text: str | None = None) -> None:
@@ -389,11 +450,16 @@ def building_name(kind: BuildingKind, text: str | None = None) -> None:
 def toggle_button(
     label: str, on: bool, tooltip: str = "", size: tuple[float, float] = (0, 0)
 ) -> bool:
-    """A button lit in brass while `on`; returns whether it was clicked."""
+    """A button lit in brass while `on`, on a page in bronze with bone letters; returns whether
+    it was clicked."""
     if on:
-        imgui.push_style_color(imgui.Col_.button, imgui.ImVec4(*BRASS_DARK))
-        imgui.push_style_color(imgui.Col_.button_hovered, imgui.ImVec4(*BRASS))
-        imgui.push_style_color(imgui.Col_.text, imgui.ImVec4(0.12, 0.09, 0.05, 1.0))
+        page = on_page()
+        lit = palette.BRONZE if page else BRASS_DARK
+        hovered = palette.BRONZE_LIGHT if page else BRASS
+        letters = palette.BONE if page else (0.12, 0.09, 0.05, 1.0)
+        imgui.push_style_color(imgui.Col_.button, imgui.ImVec4(*lit))
+        imgui.push_style_color(imgui.Col_.button_hovered, imgui.ImVec4(*hovered))
+        imgui.push_style_color(imgui.Col_.text, imgui.ImVec4(*letters))
     clicked = imgui.button(label, size)
     if on:
         imgui.pop_style_color(3)
@@ -403,7 +469,15 @@ def toggle_button(
 
 
 def main_button(label: str, size: tuple[float, float] = (0, 0)) -> bool:
-    """A window's main button, such as Buy or Load, in brass; returns whether it was clicked."""
+    """A window's main button, such as Buy or Load, in brass, on a page cream with a thick bronze
+    rim; returns whether it was clicked."""
+    if on_page():
+        imgui.push_style_color(imgui.Col_.border, imgui.ImVec4(*palette.BRONZE))
+        imgui.push_style_var(imgui.StyleVar_.frame_border_size, 2.5)
+        clicked = imgui.button(label, size)
+        imgui.pop_style_var()
+        imgui.pop_style_color()
+        return clicked
     imgui.push_style_color(imgui.Col_.button, imgui.ImVec4(*BRASS_DARK))
     imgui.push_style_color(imgui.Col_.button_hovered, imgui.ImVec4(*BRASS))
     imgui.push_style_color(imgui.Col_.text, imgui.ImVec4(0.12, 0.09, 0.05, 1.0))
@@ -413,10 +487,13 @@ def main_button(label: str, size: tuple[float, float] = (0, 0)) -> bool:
 
 
 def danger_button(label: str, size: tuple[float, float] = (0, 0)) -> bool:
-    imgui.push_style_color(imgui.Col_.button, imgui.ImVec4(*DANGER))
-    imgui.push_style_color(imgui.Col_.button_hovered, imgui.ImVec4(*DANGER_HOVER))
+    """A button doing something that can't be undone, such as selling, in red, cherry on a page
+    with bone letters."""
+    imgui.push_style_color(imgui.Col_.button, imgui.ImVec4(*page_colour(DANGER)))
+    imgui.push_style_color(imgui.Col_.button_hovered, imgui.ImVec4(*page_colour(DANGER_HOVER)))
+    imgui.push_style_color(imgui.Col_.text, imgui.ImVec4(*(palette.BONE if on_page() else TEXT)))
     clicked = imgui.button(label, size)
-    imgui.pop_style_color(2)
+    imgui.pop_style_color(3)
     return clicked
 
 
