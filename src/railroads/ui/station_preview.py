@@ -1,12 +1,12 @@
-"""What a station reaches (railroads.sim.station_trade.StationPreview): the points of each kind of
-building it hands goods out to, what they want of it each month and what is made around it. A card
+"""What a station reaches (railroads.sim.station_trade.StationPreview): what it gathers each month
+from what the buildings around had left over, what the buildings it hands out to are still short
+of, and the points of each kind of building it hands goods out to. A card
 in the map's top left below the status strip shows it while a station is being placed, and the
 station window shows it for a station built."""
 
 from imgui_bundle import imgui
 
 from railroads.sim.station_trade import StationPreview
-from railroads.ui.demand_view import draw_demand
 from railroads.ui.iso_camera import Vec2
 from railroads.ui.ornate import hover_card
 from railroads.ui.theme import BRASS, colored, goods_inline
@@ -33,18 +33,18 @@ def draw_station_preview(preview: StationPreview, top_left: Vec2) -> None:
 
 
 def draw_preview_body(preview: StationPreview, built: bool = False) -> None:
-    """What a station reaches, worded for one about to be built or, if `built`, one standing."""
-    heading = "It hands goods out to" if built else "A station here hands goods out to"
-    colored(BRASS, heading)
+    """What a station reaches, worded for one about to be built or, if `built`, one standing:
+    first what it gathers and what the buildings around are short of, so the player sees what
+    of it the station hands out on the spot and what is left for trains to bring or take."""
+    colored(BRASS, "It gathers each month" if built else "A station here would gather each month")
+    goods_inline(preview.gathers, "nothing left over around")
+    imgui.spacing()
+    colored(BRASS, "Short around it each month")
+    goods_inline(preview.short, "nothing")
+    imgui.spacing()
+    colored(BRASS, "It hands goods out to" if built else "A station here hands goods out to")
     lines = preview_lines(preview)
     if not lines:
         imgui.text_disabled("no buildings")
     for line in lines:
         imgui.text(line)
-    imgui.spacing()
-    wanted = "They want each month" if built else "They would want each month"
-    colored(BRASS, wanted)
-    draw_demand(preview.demand)
-    imgui.spacing()
-    colored(BRASS, "Made around it each month")
-    goods_inline(preview.made, "nothing")

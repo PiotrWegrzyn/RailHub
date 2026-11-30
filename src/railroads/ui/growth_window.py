@@ -33,8 +33,10 @@ from railroads.ui.theme import (
     TEXT,
     TEXT_DIM,
     Rgba,
+    building_name,
     color_u32,
     colored,
+    rarity_name_u32,
     rgba_u32,
 )
 
@@ -226,7 +228,7 @@ class GrowthWindow:
         imgui.end_child()
 
     def _draw_picked(self, odds: LadderOdds, visit: Callable[[Cell], None]) -> None:
-        imgui.text(odds.ladder.name.capitalize())
+        building_name(odds.ladder.kinds[0], odds.ladder.name.capitalize())
         imgui.same_line()
         imgui.text_disabled(f"{odds.standing:,} standing, {per_year_text(odds.per_year)}")
         if odds.why_none is not None:
@@ -270,7 +272,7 @@ def _draw_row(odds: LadderOdds) -> None:
     text_y = low.y + (ROW_HEIGHT - imgui.get_text_line_height()) / 2
     growing = odds.per_year > 0
     draw_list.add_text(
-        (low.x + 4, text_y), color_u32(TEXT if growing else TEXT_DIM), odds.ladder.name
+        (low.x + 4, text_y), rarity_name_u32(odds.ladder.kinds[0], growing), odds.ladder.name
     )
     number = f"{odds.standing:,}"
     draw_list.add_text((low.x + 170, text_y), color_u32(TEXT_DIM), number)
