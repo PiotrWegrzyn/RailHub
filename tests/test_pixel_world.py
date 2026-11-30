@@ -361,13 +361,9 @@ def test_a_port_is_drawn_with_its_pier_running_out_towards_the_water(sheet: Spri
     assert sheet.index(port_sprite("big_port", 180)) in scenery.sprite.tolist()
 
 
-def test_a_mega_works_sharing_its_cell_stands_with_its_foot_inside_the_cell(
-    sheet: SpriteSheet,
-) -> None:
+def test_a_mega_works_stands_with_its_foot_inside_its_cell(sheet: SpriteSheet) -> None:
     tile_map = make_tile_map()
     constructions = Constructions(tile_map)
-    for _ in range(2):
-        constructions.build(Building((10, 4), BuildingKind.HOUSE))
     constructions.build(Building((10, 4), BuildingKind.MEGA_TEXTILE_MILL))
     projection = PixelProjection.of(tile_map.grid, *GAME_LOOK)
     mega = sheet.index(BUILDING_SPRITES[BuildingKind.MEGA_TEXTILE_MILL])

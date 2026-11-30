@@ -557,7 +557,8 @@ flats. A home that merges gathers as many people as it houses from the homes up 
 the smallest first and the nearest first: a block of flats takes 16 houses before it takes a
 tenement, so the kind it grew from stays standing while smaller homes are left. Works merge with
 their kind up to 2 hexes away: three factories make a big factory and three big factories a mega
-factory; two ports make a big port and two big ports a mega port. On a town turn, a neighbourhood with six blocks of flats puts up a skyscraper instead, as
+factory; two ports make a big port and two big ports a mega port. A big works takes at least half
+its hex and a mega works the whole hex, pulling down what else stands there. On a town turn, a neighbourhood with six blocks of flats puts up a skyscraper instead, as
 houses merge into tenements: a business centre that takes half its hex, worth 10 corporate points,
 25 population points and 3 industry points. It gathers its 25 people the same way, from houses
 first, then tenements and only then blocks of flats, so the flats around it stay; skyscrapers are

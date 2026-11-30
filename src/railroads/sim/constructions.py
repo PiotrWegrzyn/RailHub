@@ -484,9 +484,9 @@ GREW_FROM: dict[BuildingKind, BuildingKind] = {
     grown: kind for kind, kinds in MERGED.items() for grown in kinds
 }
 
-# How much of a cell big and mega works take at least: half of it, and two thirds.
+# How much of a cell big and mega works take at least: half of it, and all of it.
 BIG_SPACE = CELL_SPACE // 2
-MEGA_SPACE = CELL_SPACE * 2 // 3
+MEGA_SPACE = CELL_SPACE
 
 for _grown, _kind in GREW_FROM.items():
     _least = BIG_SPACE if _grown.name.startswith("BIG_") else MEGA_SPACE
