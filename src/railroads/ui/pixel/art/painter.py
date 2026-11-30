@@ -291,7 +291,7 @@ class Painter:
         the right, and a flat top in the roof colour if one is given. Returns the top corners:
         left, front, right and back."""
         s = half_width
-        return self._prism(
+        return self.prism(
             (x - s, y), (x, y + s / 2), (x + s, y), (x, y - s / 2), height, wall, roof
         )
 
@@ -311,9 +311,9 @@ class Painter:
         left = (front[0] - length, front[1] - length / 2)
         right = (front[0] + depth, front[1] - depth / 2)
         back = (left[0] + depth, left[1] - depth / 2)
-        return self._prism(left, front, right, back, height, wall, roof)
+        return self.prism(left, front, right, back, height, wall, roof)
 
-    def _prism(
+    def prism(
         self,
         left: Point,
         front: Point,

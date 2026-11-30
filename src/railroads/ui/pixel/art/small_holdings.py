@@ -5,11 +5,12 @@ frankincense grove with its dry-stone hut and the resin sorted on mats."""
 import math
 import random
 
-from railroads.ui.pixel.art.estates import CAST, SITE, WHITE, _end_on_roof, _worn
+from railroads.ui.pixel.art.estates import CAST, WHITE, _end_on_roof, _worn
 from railroads.ui.pixel.art.furs_and_cocoa import _cast, _oval_glaze
 from railroads.ui.pixel.art.homes import Face, Frame, Wall, _hall, _pane, _rod, _rubble, _shadow
 from railroads.ui.pixel.art.painter import RGB, Painter, Sprite, shade
 from railroads.ui.pixel.art.parts import BEAST, METRE, _bar, _turned
+from railroads.ui.pixel.art.yards import SITE
 
 M = METRE
 
