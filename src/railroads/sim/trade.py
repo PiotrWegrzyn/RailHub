@@ -211,6 +211,9 @@ def hand_outs_of(trade: Trade) -> HandOuts | None:
 # What Trade.share works out, by the trade's id and kinds, while the trade lasts: a trade is
 # saved with the game, so it keeps none of it itself.
 _SHARES: dict[int, dict[tuple[BuildingKind, ...], tuple[FloatArray, npt.NDArray[np.bool_]]]] = {}
+# Per kind, how much its buildings in each cell want and the share of it they got, by the trade's
+# id while the trade lasts, for every share of kinds it is among.
+_OWN: dict[int, dict[BuildingKind, tuple[FloatArray, FloatArray]]] = {}
 
 
 @dataclass(frozen=True)
@@ -290,15 +293,27 @@ class Trade:
         for kind in kinds:
             if kind not in self.got:
                 continue
-            wanted = self.needed[kind] + self.could_make[kind]
-            done = self.got[kind] + self.gave[kind]
-            own = ratio(done, wanted)
-            if kind in self.bonus:
-                own = own * (1.0 + self.bonus_per_good * self.bonus[kind])
+            wanted, own = self._own(kind)
             total += wanted * own
             weight += wanted
         wanting = weight > 0
         found = kept[kinds] = (divided(total, weight), wanting)
+        return found
+
+    def _own(self, kind: BuildingKind) -> tuple[FloatArray, FloatArray]:
+        """How much the buildings of a kind in each cell want, and the share of it they got with
+        their bonus goods, worked out once for each trade and kind and kept in _OWN."""
+        kept = _OWN.get(id(self))
+        if kept is None:
+            kept = _OWN[id(self)] = {}
+            weakref.finalize(self, _OWN.pop, id(self), None)
+        found = kept.get(kind)
+        if found is None:
+            wanted = self.needed[kind] + self.could_make[kind]
+            own = ratio(self.got[kind] + self.gave[kind], wanted)
+            if kind in self.bonus:
+                own = own * (1.0 + self.bonus_per_good * self.bonus[kind])
+            found = kept[kind] = (wanted, own)
         return found
 
     def levels(self, kinds: tuple[BuildingKind, ...] | None = None) -> npt.NDArray[np.int8]:

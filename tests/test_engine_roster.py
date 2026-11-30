@@ -751,6 +751,21 @@ def test_a_stop_can_ask_for_an_older_smaller_and_lighter_car() -> None:
     )
 
 
+def test_cars_made_ready_at_a_stop_are_built_as_the_generation_asked_or_the_newest() -> None:
+    railway = line()
+    railway.year = 1850
+    train = railway.buy()
+    assert train is not None
+    train.stops = [Stop(WEST), Stop(EAST)]
+    railway.add_car(train, train.stops[0], Good.COAL, 1)
+    railway.add_car(train, train.stops[0], Good.COAL)
+
+    railway.calls.arrive(train, train.stops[0])
+
+    older, newest = train.cars
+    assert (older.built, newest.built) == (1, railway.car_generation(Good.COAL, train.engine))
+
+
 def test_older_cars_weigh_less_full_than_the_newest() -> None:
     railway = line()
     railway.year = 1850
@@ -846,6 +861,30 @@ def test_a_train_s_cars_grow_at_its_next_stop_once_newer_wagons_come(
     assert ENGINES["american"].top_generation >= 3
     assert after == {good: car_size(good, 3) for good in after}
     assert after[Good.COAL] > before[Good.COAL]
+
+
+def test_a_train_grows_longer_at_its_next_stop_once_newer_wagons_come(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    railway = line()
+    (train,) = planets_on_the_line(railway, 1)
+    railway.swap_engine(train, "american")
+    train.stops = [Stop(WEST, [Good.COAL]), Stop(EAST, [Good.COAL])]
+    for _ in range(20_000):
+        railway.run(0.001)
+        if train.arrivals:
+            break
+    before = train.length
+    monkeypatch.setattr(railway, "wagon_era", lambda: 3)
+    arrivals = train.arrivals
+
+    for _ in range(20_000):
+        railway.run(0.001)
+        if train.arrivals > arrivals:
+            break
+
+    assert [car.built for car in train.cars] == [3]
+    assert train.length > before
 
 
 def test_an_upgrade_tells_its_cars_stay_today_s_size_until_newer_wagons_come(

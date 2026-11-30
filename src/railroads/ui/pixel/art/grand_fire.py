@@ -9,9 +9,6 @@ from collections.abc import Callable
 import numpy as np
 
 from railroads.ui.pixel.art import grounds
-from railroads.ui.pixel.art.commerce import (
-    _lamp_post,
-)
 from railroads.ui.pixel.art.crafts import (
     BLACK_SAND,
     CAST_IRON,
@@ -34,7 +31,6 @@ from railroads.ui.pixel.art.crafts import (
     SOOTED_BRICK,
     STOVE_GREEN,
     TILE_WHITE,
-    _column,
     _craft_arch,
     _craft_band,
     _craft_beam,
@@ -62,7 +58,6 @@ from railroads.ui.pixel.art.crafts import (
     _craft_tile_stack,
     _craft_ware_stall,
     _craft_wheelset,
-    _hip,
 )
 from railroads.ui.pixel.art.homes import (
     _outward,
@@ -81,11 +76,9 @@ from railroads.ui.pixel.art.industry import (
     GLASS_GREEN,
     GLASS_SEA,
     PUDDLE,
-    SMOKE,
     _brick_hack,
     _brick_pallet,
     _brick_tub,
-    _crate,
     _footing,
     _girders,
     _glass_baskets,
@@ -99,17 +92,10 @@ from railroads.ui.pixel.art.industry import (
     _glass_panes,
     _mill_window,
     _on_roof,
-    _ring,
     _roof_rows,
     _round_head,
-    _sack,
     _skylight,
-    _smoke,
-    _smoking_chimney,
-    _spill,
-    _stains,
     _tall_chimney,
-    _window,
 )
 from railroads.ui.pixel.art.painter import (
     CHIMNEY_SHARE,
@@ -124,12 +110,8 @@ from railroads.ui.pixel.art.painter import (
     shade,
 )
 from railroads.ui.pixel.art.parts import (
-    DOOR,
     METRE,
-    _band,
     _bar,
-    _gable_across,
-    _heap,
     _iso,
     _on_wall,
     _patch,
@@ -137,40 +119,7 @@ from railroads.ui.pixel.art.parts import (
     _ridge,
     _tiles,
     _turned,
-    _vault,
-    _windows,
 )
-
-STEAM: RGB = (238, 238, 242)
-
-WHITE_HOT: RGB = (255, 226, 120)
-
-RAIL: RGB = (92, 92, 100)
-
-WAGON: RGB = (104, 74, 54)
-
-OVEN_ROOF: RGB = (70, 66, 64)
-
-OVEN_DOOR: RGB = (40, 36, 36)
-
-QUENCH: RGB = (146, 138, 126)
-
-COKE: RGB = (70, 70, 76)
-
-COAL: RGB = (46, 44, 50)
-
-CONCRETE: RGB = (176, 172, 162)
-
-TANK: RGB = (110, 118, 112)
-
-
-def _mid(a: Point, b: Point) -> Point:
-    return (a[0] + b[0]) / 2, (a[1] + b[1]) / 2
-
-
-def _out(point: Point, reach: float) -> Point:
-    """The point `reach` out over the ground from a lit wall's foot at `point`, towards the eye."""
-    return point[0] - reach, point[1] + reach / 2
 
 
 def _fire_ground(
@@ -223,57 +172,6 @@ def _fire_ballast(p: Painter, a: Point, b: Point, near: float, far: float) -> No
     )
 
 
-def _fire_path(
-    p: Painter,
-    a: Point,
-    b: Point,
-    span: tuple[float, float],
-    length: float,
-    surface: str,
-    seed: int = 0,
-) -> None:
-    """A way of `surface` leading `length` units out across the ground from a door at `span` along
-    the foot of the wall from ground corner `a` to `b`, widening as it goes."""
-    out = (-1 if b[1] > a[1] else 1, 0.5)
-    t0, t1 = span
-    flare = 0.25 * length / max(1.0, math.dist(a, b))
-
-    def away(t: float, k: float) -> Point:
-        x, y = _on_wall(a, b, t, 0)
-        return x + out[0] * k, y + out[1] * k
-
-    outline = [away(t0, -1), away(t1, -1), away(t1 + flare, length), away(t0 - flare, length)]
-    grounds.lay(p, outline, surface, seed=seed)
-
-
-def _rails(p: Painter, a: Point, b: Point) -> None:
-    """A railway siding on a bed of ballast along the ground from `a` to `b`, which run the way
-    lit walls do, with its sleepers across and two rails along it."""
-    _fire_ballast(p, a, b, 0, 3)
-    steps = max(2, round(abs(b[0] - a[0]) / 1.6))
-    for k in range(steps + 1):
-        t = k / steps
-        x, y = a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t
-        p.line([_out((x, y), 0.4), _out((x, y), 2.6)], shade(TIMBER, 0.6))
-    for reach in (0.9, 2.1):
-        p.line([_out(a, reach), _out(b, reach)], RAIL)
-
-
-def _wagon(p: Painter, x: float, y: float, load: RGB, glowing: bool = False) -> None:
-    """An open railway wagon standing on rails at (x, y), heaped with `load`, glowing if hot."""
-    top = p.hall(x, y, 6, 2.6, 2.2, WAGON, None)
-    left, front, right, back = top
-    _band(p, left, front, 1.1, shade(WAGON, 0.7))
-    p.polygon([left, front, right, back], load, shade(load, 0.7))
-    p.blob(*_mid(left, back), *_mid(front, right), shade(load, 1.15))
-    if glowing:
-        for t in (0.3, 0.6):
-            p.point(*_on_wall(left, front, t, -0.6), WHITE_HOT)
-    for t in (0.2, 0.8):
-        wx, wy = _on_wall(left, front, t, 2.2)
-        p.blob(wx - 0.8, wy - 0.6, wx + 0.8, wy + 0.8, OVEN_DOOR)
-
-
 def big_foundry() -> Sprite:
     """An iron foundry grown large: a long casting hall of soot-stained red brick with a louvred
     monitor along its slate ridge and arched windows glowing, two great doors open on ladles
@@ -319,83 +217,6 @@ def big_foundry() -> Sprite:
     return p.sprite()
 
 
-def mega_foundry() -> Sprite:
-    """A great iron works of founders: two casting halls of soot-stained red brick one behind the
-    other under slate roofs with louvred monitors, arched windows glowing and great doors open on
-    ladles pouring; three riveted cupola furnaces in a row on one long charging floor, tapping and
-    throwing sparks; heaps of moulding sand by stacked moulding boxes; and a crane yard spanned by
-    two iron travelling cranes on rails, one tipping a great ladle to pour a white-hot stream
-    into a casting pit sunk in the yard, glowing and throwing sparks, the other carrying a new
-    bell, over a yard of castings: a flywheel stood on edge, bells, railway wheels, girders and
-    pipes."""
-    m = METRE
-    p = Painter(66, 50, (33, 34))
-
-    def at(u: float, v: float) -> Point:
-        return _iso(0, 0, (u - 23.5) * m, (v - 15) * m)
-
-    _fire_ground(
-        p,
-        at,
-        [(0.5, 0.5, 13.5, 12.5), (14, -1.2, 47.5, 11.5), (11, 9, 27, 12.5), (27, 9, 47.5, 30.5)],
-        "cinders",
-        4,
-    )
-    _fire_casting_hall(p, *at(15, 26.5), 30 * m, 9 * m, 9.5 * m)
-    _craft_cupola(p, *at(35, 27.5))
-    _craft_cupola(p, *at(35, 23))
-    _fire_casting_hall(p, *at(13, 16), 26 * m, 10 * m, 8 * m, (0.26, 0.62))
-    _craft_cupola(p, *at(35, 18.5))
-    for u, v, half, tall, colour in (
-        (2.5, 8, 2.4, 2.0, MOULDING_SAND),
-        (6, 6, 1.8, 1.4, BLACK_SAND),
-        (2.5, 3.5, 1.8, 1.4, MOULDING_SAND),
-        (6.5, 2, 1.4, 1.1, BLACK_SAND),
-    ):
-        _craft_mound(p, *at(u, v), half * m, tall * m, colour)
-    for u, v, layers in ((10, 9, 3), (11.5, 7.3, 2), (10, 4.5, 3), (11.5, 2.8, 2)):
-        _craft_flasks(p, *at(u, v), layers)
-    for v in (9.5, 0):
-        _fire_crane_rail(p, at(15, v), at(47, v))
-    hook = _fire_gantry(p, at(24, 0), at(24, 9.5), 8.5 * m, 0.5)
-    lip = _fire_great_ladle(p, *hook, 1.3)
-    _fire_casting_pit(p, *at(22.5, 4.0), lip)
-    _fire_gantry_leg(p, *at(24, 0), 8.5 * m)
-    hook = _fire_gantry(p, at(38, 0), at(38, 9.5), 8.5 * m, 0.6)
-    _craft_cogwheel(p, *_iso(*at(31, 7), 0, -2.4 * m), 2.2 * m, 22)
-    _girders(p, *at(43.5, 7.5), 6, 4)
-    _craft_bell(p, *at(33, 3))
-    _craft_wheelset(p, *at(29, 3.5))
-    _craft_wheelset(p, *at(30.5, 2.2))
-    _craft_pipes(p, *at(44, 3.5), 4)
-    _fire_hung_bell(p, *hook, 2.4 * m)
-    _fire_gantry_leg(p, *at(38, 0), 8.5 * m)
-    for u in (16, 18):
-        _lamp_post(p, *at(u, -0.8), 4.2)
-    return p.sprite()
-
-
-RETORT_ROOF: RGB = (90, 76, 70)
-
-GIRDER: RGB = (120, 122, 130)
-
-
-def _arc(x: float, y: float, r: float, start: float, end: float, steps: int) -> list[Point]:
-    """Points round the ground ring of radius `r` about (x, y) from angle `start` to `end`."""
-    return [
-        (
-            x + r * math.cos(start + (end - start) * k / steps),
-            y + r / 2 * math.sin(start + (end - start) * k / steps),
-        )
-        for k in range(steps + 1)
-    ]
-
-
-GLOW: RGB = (240, 132, 40)
-
-BRIGHT: RGB = (255, 214, 120)
-
-
 def big_glassworks() -> Sprite:
     """A big glassworks round two English glass cones of brick, 26 and 22 m high, hooped with
     iron and sooted at their smoking tops, their furnace mouths glowing with gathers of molten
@@ -434,88 +255,6 @@ def big_glassworks() -> Sprite:
     )
     _glass_baskets(p, *at(30, -6), (GLASS_AMBER, GLASS_GREEN, GLASS_COBALT))
     return p.sprite()
-
-
-def mega_glassworks() -> Sprite:
-    """A great glassworks round three English glass cones of brick, the middle one 28 m high,
-    each hooped with iron, sooted at its smoking top and glowing at its furnace mouth with gathers
-    of molten glass drawn out on blowpipes; a long brick glasshouse joining them under a roof
-    glazed in aqua with a glass lantern along its ridge, its arched windows glowing; a smaller
-    glazed glasshouse behind; two long lehr sheds with amber windows and aqua skylights; a
-    packing house with a show window of coloured glass and a blue glass globe lamp; and a yard
-    of big racks of window panes glinting aqua and sea green, crates and baskets of bottles in
-    green, amber and cobalt, rows of carboys in wicker, and heaps of coloured cullet."""
-    m = METRE
-    p = Painter(64, 62, (31, 45))
-
-    def at(u: float, v: float) -> Point:
-        return _iso(0, 0, (u - 25) * m, (v - 9) * m)
-
-    _fire_ovals(
-        p,
-        [
-            (at(22, 7), 16),
-            (at(6, -2), 8),
-            (at(42, 3), 10),
-            (at(44, 15), 8),
-            (at(16, 21), 8),
-            (at(30, -5), 8),
-        ],
-        "gravel",
-        6,
-    )
-    _glass_house(p, *at(12, 21), (10 * m, 6 * m, 6 * m))
-    _glass_cone(p, *at(26, 20), 8 * m, 28 * m)
-    _glass_cone(p, *at(41, 23.5), 6.5 * m, 22 * m)
-    _glass_lehr(p, *at(45, 13), 16 * m, 5 * m)
-    _glass_cone(p, *at(7, 9), 7 * m, 24 * m)
-    _glass_house(p, *at(26, 8), (22 * m, 9 * m, 7.5 * m))
-    _glass_lehr(p, *at(45, 6), 16 * m, 5 * m)
-    _glass_packing(p, *at(40, -3), 9 * m, 5 * m)
-    _glass_cullet(p, *at(-3, 2), 3.4 * m, 2.8 * m, (GLASS_AQUA, GLASS_SEA, GLASS_GREEN))
-    _glass_cullet(p, *at(0, -2.5), 2.6 * m, 2 * m, (GLASS_COBALT, GLASS_AMBER, GLASS_AQUA))
-    for u, v in ((9.5, -3.6), (15, -4.4), (20.5, -5.2), (26, -6)):
-        _glass_panes(p, *at(u, v), 4.5, 2.8)
-    _glass_crates(
-        p, *at(29, -2.6), (GLASS_GREEN, GLASS_AMBER, GLASS_COBALT, GLASS_GREEN, GLASS_AMBER)
-    )
-    _glass_crates(p, *at(29.6, -4.2), (GLASS_COBALT, GLASS_GREEN, GLASS_AMBER, GLASS_COBALT))
-    _glass_carboys(
-        p,
-        *at(29.5, -6.6),
-        (GLASS_GREEN, GLASS_AMBER, GLASS_GREEN, GLASS_COBALT, GLASS_AMBER, GLASS_GREEN),
-    )
-    _glass_baskets(p, *at(36.5, -6.6), (GLASS_AMBER, GLASS_GREEN, GLASS_COBALT))
-    return p.sprite()
-
-
-def _bottle_oven(
-    p: Painter,
-    x: float,
-    y: float,
-    s: float,
-    colour: RGB,
-    glowing: bool = False,
-    smoking: bool = True,
-    hoop: RGB | None = None,
-) -> None:
-    """A brick bottle oven `s` times the size of the small one standing on (x, y), its neck sooted,
-    bound with iron hoops if `hoop` is given, its firing mouth glowing if `glowing`."""
-    profile = [(0, 4.5 * s), (4 * s, 5 * s), (8 * s, 4 * s), (11 * s, 2 * s), (13 * s, 1.8 * s)]
-    _turned(p, x, y, profile, colour, (60, 46, 42))
-    if hoop is not None:
-        for h, half in ((3, 4.9), (6.5, 4.6)):
-            _ring(p, x, y - h * s, half * s, hoop)
-    else:
-        _ring(p, x, y - 4 * s, 5 * s, shade(colour, 0.75))
-    p.line([(x - 1.5 * s, y - 12.5 * s), (x + 1.5 * s, y - 12.5 * s)], shade(colour, 0.5))
-    mouth = (60, 40, 34)
-    p.rect(x - 2.2 * s, y - 3.2 * s, x - 0.4 * s, y + 0.4, mouth)
-    if glowing:
-        p.blob(x - 2 * s, y - 2.6 * s, x - 0.6 * s, y, GLOW)
-        p.point(x - 1.4 * s, y - 1.2 * s, BRIGHT)
-    if smoking:
-        _smoke(p, x + 0.5, y - 13 * s - 2.5, SMOKE, 3)
 
 
 def big_tile_works() -> Sprite:
@@ -567,92 +306,6 @@ def big_tile_works() -> Sprite:
     return p.sprite()
 
 
-def mega_tile_works() -> Sprite:
-    """A great tile works: its house on the street a palace of tiles three storeys high, faced all
-    over in blue and white with a great tiled picture of a ship in full sail across its front,
-    under a green glazed roof laid with amber diamonds and a corner tower capped by a green
-    glazed dome and a gilt finial; behind it three long drying sheds open to the wind with racks
-    of raw tiles, three vaulted brick kilns glowing at their mouths beside two square brick
-    stacks, a glazing shop with tubs of glaze and racks of blue, green, white and amber tiles
-    before it, hacks, a heap of cream clay by a horse-turned pug mill, and a stockyard of red
-    roof tiles and green stove tiles."""
-    m = METRE
-    p = Painter(66, 52, (33, 36))
-
-    def at(u: float, v: float) -> Point:
-        return _iso(0, 0, (u - 22) * m, (v - 15) * m)
-
-    def up(u: float, v: float, z: float) -> Point:
-        x, y = at(u, v)
-        return x, y - z * m
-
-    _fire_ground(
-        p,
-        at,
-        [(-0.5, -0.5, 14, 4.5), (-0.5, 6, 44.5, 13), (24, 4, 44.5, 31.5), (20, 10, 34, 20)],
-        "earth",
-        8,
-    )
-    _fire_ground(p, at, [(13, -2.8, 36, 1.5)], "flagstones", 8, 1.0, True)
-    for v in (28.5, 21):
-        _craft_open_shed(p, *at(10, v), 20 * m, 6 * m, 3.2 * m, 2.2 * m)
-    _fire_square_stack(p, *at(41.5, 28.5), 34 * m)
-    _craft_kiln_block(p, *at(28, 27.5))
-    _craft_kiln_block(p, *at(37, 27.5))
-    _fire_square_stack(p, *at(41.5, 19), 30 * m)
-    _craft_kiln_block(p, *at(36, 18.5))
-    _craft_open_shed(p, *at(10, 13.5), 20 * m, 6 * m, 3.2 * m, 2.2 * m)
-    _craft_mound(p, *at(27, 17), 2.8 * m, 2.4 * m, CREAM_CLAY)
-    _craft_pug_mill(p, *at(26, 11.5))
-    _fire_glazing_shop(p, *at(6, 5), 12 * m, 5.5 * m)
-    _fire_tile_rack(p, *at(3.5, 0.8), 5 * m, (COBALT, TILE_WHITE, STOVE_GREEN, GLAZE_AMBER))
-    _fire_tile_rack(p, *at(9.5, 0.8), 5 * m, (STOVE_GREEN, TILE_WHITE, COBALT, TILE_WHITE))
-    for v in (9.6, 7.8):
-        _craft_hack(p, *at(17, v), 7 * m)
-    for u, v, colour, high in (
-        (36, 10.5, ROOF_TILE, 1.2),
-        (38.5, 10.5, ROOF_TILE, 1.5),
-        (41, 10.5, STOVE_GREEN, 1.0),
-        (36.5, 8, STOVE_GREEN, 1.3),
-        (39, 8, ROOF_TILE, 0.9),
-        (41.5, 8, ROOF_TILE, 1.4),
-        (37, 5.5, ROOF_TILE, 1.1),
-        (39.5, 5.5, STOVE_GREEN, 1.2),
-        (42, 5.5, ROOF_TILE, 1.3),
-    ):
-        _craft_tile_stack(p, *at(u, v), colour, high * m)
-    house = _fire_tiled_house(p, *at(24, 3.5), 16 * m, 8 * m, 3, True)
-    _fire_glazed_roof(p, house, 4 * m, STOVE_GREEN, GLAZE_AMBER)
-    tower = p.hall(*at(31, 0.5), 4 * m, 4 * m, 13.6 * m, TILE_WHITE, None)
-    _fire_tile_facade(p, tower[0], tower[1], 4 * m, (0, 13.6 * m))
-    _fire_tile_facade(p, tower[1], tower[2], 4 * m, (0, 13.6 * m))
-    _plinth(p, tower, 13.6 * m, COBALT, 0.6 * m)
-    _craft_band(p, tower, 0.35 * m, 0.5 * m, STOVE_GREEN)
-    for f in range(3):
-        head = f * 3.6 * m + 1.4 * m
-        for a, b, glass in ((tower[0], tower[1], WINDOW), (tower[1], tower[2], shade(WINDOW, 0.8))):
-            _craft_casement(p, a, b, 4 * m, 0.5, 1.1 * m, (head, head + 1.8 * m), glass, COBALT)
-    dx, dy = up(33, 2.5, 13.6)
-    dome = [
-        (0, 2.4 * m),
-        (0.4 * m, 2.4 * m),
-        (1.4 * m, 2.2 * m),
-        (2.4 * m, 1.6 * m),
-        (3.2 * m, 0.8 * m),
-        (3.6 * m, 0),
-    ]
-    _turned(p, dx, dy + 1.0 * m, [(0, 2.5 * m), (1.0 * m, 2.5 * m)], TILE_WHITE)
-    _craft_hoop(p, dx, dy + 0.5 * m, 2.5 * m, 0.4 * m, COBALT)
-    _turned(p, dx, dy, dome, STOVE_GREEN)
-    for h, half in ((1.0 * m, 2.25 * m), (2.0 * m, 1.85 * m)):
-        _craft_hoop(p, dx, dy - h, half, 0.15 * m, GLAZE_AMBER)
-    _bar(p, (dx, dy - 3.5 * m), (dx, dy - 5.0 * m), 0.18 * m, GILT)
-    p.blob(dx - 0.35 * m, dy - 5.3 * m, dx + 0.35 * m, dy - 4.6 * m, GILT)
-    for u in (17, 30.5):
-        _lamp_post(p, *at(u, -2), 4)
-    return p.sprite()
-
-
 def big_potter() -> Sprite:
     """A pottery works round its yard, a potbank: a long throwing shed washed cream under
     terracotta pantiles with skylights for the throwers, three brick bottle kilns of different
@@ -700,235 +353,7 @@ def big_potter() -> Sprite:
     return p.sprite()
 
 
-def mega_potter() -> Sprite:
-    """A famous pottery: on the street its showroom of blue ware, 22 by 8 m and 9 m high in cream
-    stucco banded with cobalt tiles, six tall round-headed windows in gilt frames shelved with
-    cobalt plates and vases, a portico of four white columns under a pediment crowned by a great
-    blue-and-white urn with gilt handles, and lamps before it; behind it a potbank of two
-    throwing sheds lit by skylights, five brick bottle kilns smoking over the roofs with saggars
-    and coal heaped among them, boards of unfired pots drying in the yard by a heap of clay, and a
-    ware warehouse with a hoist and crates of packed ware."""
-    m = METRE
-    p = Painter(66, 50, (33, 33))
-
-    def at(u: float, v: float) -> Point:
-        return _iso(0, 0, (u - 24) * m, (v - 14) * m)
-
-    def up(u: float, v: float, z: float) -> Point:
-        x, y = at(u, v)
-        return x, y - z * m
-
-    _fire_ground(
-        p,
-        at,
-        [(0.5, 2.5, 13, 13.5), (11, 9, 48, 21), (20, 14, 48, 29), (36, 0, 48, 12)],
-        "earth",
-        10,
-    )
-    _fire_ground(p, at, [(11, -3.5, 37, 1)], "flagstones", 10, 1.0, True)
-    _fire_pot_range(p, *at(10, 25), 20 * m, 6 * m, 4.6 * m, 3.2 * m, (0.25, 0.75), True)
-    _craft_bottle_kiln(p, *at(26, 27), 1.45)
-    _craft_bottle_kiln(p, *at(34, 28), 1.2)
-    _fire_pot_range(p, *at(5, 15), 8 * m, 10 * m, 4.6 * m, 3.2 * m, (0.5,), True)
-    _craft_bottle_kiln(p, *at(42, 25), 1.35)
-    _craft_mound(p, *at(47, 21), 2.2 * m, 1.6 * m, KILN_COAL)
-    for u, v, tall in ((24.5, 18.5, 5), (25.7, 17.8, 4), (23.6, 17.4, 3), (36, 19, 5)):
-        _fire_saggars(p, *at(u, v), tall)
-    _craft_bottle_kiln(p, *at(30.5, 20.5), 1.25)
-    _craft_bottle_kiln(p, *at(41, 16.5), 1.1)
-    _craft_mound(p, *at(15, 16), 2.0 * m, 1.6 * m, CLAY)
-    for v in (11.5, 9.7, 7.9, 6.1, 4.3):
-        _craft_drying_board(p, *at(5.5, v), 9 * m, 13)
-    high = 7.6 * m
-    store = _fire_pot_range(p, *at(43, 7), 11 * m, 7 * m, high, 3.6 * m, (0.3,))
-    _fire_hoist(p, store[0], store[1], 0.75, high, 2)
-    _fire_crates(p, *at(44, 1.5), (3, 2, 1))
-    high, length, deep = 9 * m, 22 * m, 8 * m
-    top = p.hall(*at(24, 5), length, deep, high, SHOWROOM_WALL, None)
-    left, front, right, _ = top
-    _plinth(p, top, high, shade(SHOWROOM_WALL, 0.8), 0.8 * m)
-    _craft_band(p, top, 0.5 * m, 0.6 * m, COBALT)
-    _craft_band(p, top, 0.9 * m, 0.12 * m, GILT)
-    _craft_band(p, top, high - 0.95 * m, 0.25 * m, COBALT)
-    for k in range(1, 30):
-        if k % 2:
-            _craft_beam(
-                p, left, front, (k / 30, 0.25 * m), (k / 30, 0.75 * m), 0.28 * m, CREAM_GLAZE
-            )
-    for t in (0.1, 0.27, 0.73, 0.9):
-        _fire_blue_window(p, left, front, length, t, (1.8 * m, high - 1.0 * m))
-    for t in (0.25, 0.75):
-        _fire_blue_window(p, front, right, deep, t, (1.8 * m, high - 1.0 * m))
-    _patch(p, left, front, (0.4, 0.6), (1.4 * m, high), shade(SHOWROOM_WALL, 0.8))
-    _patch(p, left, front, (0.46, 0.54), (4.2 * m, high), DOOR)
-    p.polygon(_round_head(left, front, length, 0.5, 1.8 * m, 3.9 * m, high), GILT)
-    p.polygon(_round_head(left, front, length, 0.5, 1.5 * m, 4.1 * m, high), (70, 52, 40))
-    _patch(p, left, front, (0.48, 0.52), (4.6 * m, 6.6 * m), SHOP_GLOW)
-    _hip(p, top, 3.2 * m, 0.25, SHOWROOM_ROOF, (0.35, 0.7))
-    step = shade(SHOWROOM_WALL, 0.9)
-    p.hall(*at(24, -1.6), 8.4 * m, 3 * m, 0.6 * m, step, shade(step, 1.06))
-    for v in (-0.6, -2.6):
-        for u in (20.6, 22.9, 25.1, 27.4) if v < -1 else (20.6, 27.4):
-            _column(p, *up(u, v, 0.6), 6.6 * m)
-    ent = p.hall(*up(24, -1.6, 7.2), 8.4 * m, 3 * m, 1.3 * m, SHOWROOM_WALL, None)
-    e_left, e_front, _, _ = ent
-    _craft_band(p, ent, 0.45 * m, 0.35 * m, COBALT)
-    _gable_across(p, ent, 2.4 * m, SHOWROOM_ROOF, SHOWROOM_WALL)
-    ox, oy = _on_wall(e_left, e_front, 0.5, -0.8 * m)
-    p.ellipse(ox - 0.5 * m, oy - 0.5 * m, ox + 0.5 * m, oy + 0.5 * m, COBALT)
-    _fire_urn(p, *_on_wall(e_left, e_front, 0.5, -2.3 * m), 4.6 * m)
-    for u in (15.5, 32.5):
-        _lamp_post(p, *at(u, -2.6), 4)
-    for u, v, tall, colour in ((13, -1.6, 1.3, COBALT), (34.8, -1.6, 1.3, COBALT)):
-        _craft_pot(p, *at(u, v), tall * m, colour, True)
-    return p.sprite()
-
-
-OVEN: RGB = (172, 116, 86)
-
-HOOP: RGB = (70, 60, 58)
-
-CREAM: RGB = (230, 218, 192)
-
-CHINA_ROOF: RGB = (122, 88, 70)
-
-CHINA: RGB = (246, 246, 250)
-
-BLUE: RGB = (54, 86, 176)
-
-FRAME: RGB = (120, 88, 58)
-
-SHARD: RGB = (220, 220, 226)
-
 SAGGAR: RGB = (198, 168, 132)
-
-
-def _ware_racks(p: Painter, x: float, y: float, length: float, rows: int = 2) -> None:
-    """Open racks running the lit way from (x, y), their shelves set with blue-and-white ware."""
-    a, b = (x, y), (x + length, y + length / 2)
-    for t in (0, 1):
-        px, py = _on_wall(a, b, t, 0)
-        p.line([(px, py), (px, py - 3 * rows - 1)], FRAME)
-    for r in range(rows):
-        d = -1 - 3 * r
-        _band(p, a, b, d, FRAME)
-        items = max(3, round(length / 2))
-        for k in range(items):
-            px, py = _on_wall(a, b, (k + 0.5) / items, d - 0.4)
-            p.line([(px, py), (px, py - 1)], CHINA if k % 2 else BLUE)
-
-
-def _saggars(p: Painter, x: float, y: float, tall: int) -> None:
-    """A column of round fireclay saggars stacked `tall` high on (x, y)."""
-    for k in range(tall):
-        cy = y - 1.3 * k
-        p.ellipse(x - 1.6, cy - 1.6, x + 1.6, cy, SAGGAR)
-
-
-def _shards(p: Painter, x: float, y: float, half: float) -> None:
-    """A heap of broken china, flecked blue."""
-    _spill(p, x, y, half, SHARD)
-    _heap(p, x, y, half, half * 0.75, SHARD)
-    for dx, dy in ((-1, -0.6), (1, 0.4), (-half, 0.6)):
-        p.point(x + dx, y + dy, BLUE)
-
-
-def _vase(p: Painter, x: float, y: float, s: float = 1) -> None:
-    """A tall blue-and-white vase standing on (x, y)."""
-    _turned(
-        p,
-        x,
-        y,
-        [(0, 0.9 * s), (2 * s, 1.8 * s), (4 * s, 1.2 * s), (5 * s, 0.7 * s), (5.6 * s, 1 * s)],
-        CHINA,
-        shade(BLUE, 0.7),
-    )
-    _ring(p, x, y - 2 * s, 1.8 * s, BLUE)
-    _ring(p, x, y - 3.2 * s, 1.5 * s, BLUE)
-
-
-def _china_crates(p: Painter, x: float, y: float, count: int) -> None:
-    for k in range(count):
-        cx, cy = x + 3 * k, y - 1.5 * k
-        _crate(p, cx, cy)
-        p.point(cx - 1, cy - 2.5, (226, 196, 120))
-
-
-def _porcelain_range(
-    p: Painter, x: float, y: float, length: float, depth: float, height: float, storeys: int
-) -> Top:
-    """A cream potbank workshop range under a brown roof with a blue name board under its eaves
-    and rows of windows."""
-    top = p.hall(x, y, length, depth, height, CREAM, None)
-    left, front, right, _ = top
-    _plinth(p, top, height, CREAM)
-    _stains(p, front, right, height, (0.15, 0.85), shade(CREAM, 0.6), 1.2)
-    spans = tuple((k + 0.5) / 7 for k in range(7))
-    for k in range(storeys):
-        _windows(p, left, front, spans, (2.6 + 3.4 * k,), 2, WINDOW, shade(CREAM, 1.1))
-    _patch(p, left, front, (0.15, 0.85), (0.6, 1.8), BLUE)
-    for t in (0.3, 0.5, 0.7):
-        p.point(*_on_wall(left, front, t, 1), CHINA)
-    _window(p, front, right, (0.3, 0.7), 2.6, shade(WINDOW, 0.85))
-    p.gable(top, 4, CHINA_ROOF, CREAM)
-    _roof_rows(p, top, 4, CHINA_ROOF)
-    return top
-
-
-def big_porcelain_works() -> Sprite:
-    """A cluster of three brick bottle ovens bound with iron hoops, one glowing at its firing mouth,
-    behind a two-storey cream workshop with a blue name board, blue-and-white ware set out on
-    racks, stacks of saggars, a heap of broken shards and crates packed for shipping."""
-    p = Painter(50, 54, (24, 42))
-    ovens = ((-12, -6, 1.1, False), (-3, -11, 1.3, False), (6, -9, 1.05, False))
-    _fire_ovals(p, [((x, y), 8 * s) for x, y, s, _ in ovens] + [((-14, 4), 7)], "earth", 13)
-    for x, y, s, glow in ovens:
-        _bottle_oven(p, x, y, s, OVEN, glow, True, HOOP)
-    p.shadow(20, 5)
-    foot = _footing(9, 1, 14, 7)
-    _fire_path(p, foot[1], foot[2], (0.3, 0.75), 6, "earth", 13)
-    _porcelain_range(p, 9, 1, 14, 7, 8, 2)
-    _bottle_oven(p, -16, 2, 0.9, OVEN, True, False, HOOP)
-    _ware_racks(p, -12, 4, 9)
-    for x, y in ((-20, 7), (-18, 8.5)):
-        _saggars(p, x, y, 3)
-    _shards(p, 2, 9, 2)
-    _china_crates(p, 14, 10, 2)
-    return p.sprite()
-
-
-def mega_porcelain_works() -> Sprite:
-    """A great potbank: six brick bottle ovens bound with iron hoops clustered round a long cream
-    workshop range, two glowing at their mouths and the rest smoking, an arched gateway under a
-    pediment crowned with a great blue-and-white vase, racks of blue-and-white ware, columns of
-    stacked saggars, heaps of shards and crates packed for shipping."""
-    p = Painter(64, 66, (32, 50))
-    ovens = ((-14, -13, 1.25), (-1, -17, 1.5), (12, -14, 1.3), (22, -6, 1.05))
-    _fire_ovals(
-        p, [((x, y), 8 * s) for x, y, s in ovens] + [((-22, 6), 8), ((-16, 10), 6)], "earth", 14
-    )
-    for x, y, s in ovens:
-        _bottle_oven(p, x, y, s, OVEN, x == 12, True, HOOP)
-    p.shadow(27, 6)
-    foot = _footing(1, 2, 24, 8)
-    _fire_path(p, foot[0], foot[1], (0.38, 0.62), 7, "setts", 14)
-    top = _porcelain_range(p, 1, 2, 24, 8, 9, 2)
-    left, front, _, _ = top
-    _patch(p, left, front, (0.44, 0.56), (4.2, 9), DOORWAY)
-    _patch(p, left, front, (0.42, 0.58), (3, 4.2), shade(CREAM, 1.08))
-    a, b = _on_wall(left, front, 0.4, 0), _on_wall(left, front, 0.6, 0)
-    peak = _on_wall(left, front, 0.5, -4)
-    p.polygon([a, b, peak], CREAM, shade(CREAM, 0.6))
-    p.point(*_on_wall(left, front, 0.5, -1.5), BLUE)
-    _vase(p, peak[0], peak[1] + 0.5, 0.9)
-    _bottle_oven(p, -22, 0, 1.1, OVEN, True, True, HOOP)
-    _ware_racks(p, -24, 6, 10)
-    _ware_racks(p, -14, 10.5, 8, 1)
-    for x, y, tall in ((-27, 8, 4), (-25, 9.5, 3), (-28.5, 10, 2)):
-        _saggars(p, x, y, tall)
-    _shards(p, 6, 12, 2.2)
-    _china_crates(p, 16, 12, 3)
-    return p.sprite()
 
 
 def big_brickworks() -> Sprite:
@@ -964,187 +389,6 @@ def big_brickworks() -> Sprite:
     _fire_siding(p, at(-1, -1), at(41, -1))
     for u in (24, 31, 38):
         _fire_brick_wagon(p, *at(u, -1))
-    return p.sprite()
-
-
-def mega_brickworks() -> Sprite:
-    """A great brickworks of two Hoffmann ring kilns side by side, each 30 m long, their sooty
-    ovals pierced by arched wickets glowing here and there, their feeding floors under pantiled
-    roofs on posts and their two tall chimneys smoking; a deep clay pit dug in benches where a
-    steam navvy bites into the clay face and tipping tubs wait on a narrow-gauge tramway; long
-    open sheds over hacks of cream green bricks; pallets of fired red and orange bricks; and a
-    railway siding along the front where a train of open wagons is loaded with bricks."""
-    m = METRE
-    p = Painter(66, 58, (33, 40))
-
-    def at(u: float, v: float) -> Point:
-        return _iso(0, 0, (u - 23.5) * m, (v - 14.5) * m)
-
-    _fire_ground(
-        p, at, [(0.5, -2.8, 46.5, 1.5), (14, -1, 46.5, 7.5), (0.5, 1, 19.5, 14)], "earth", 16
-    )
-    _fire_clay_pit(p, *at(7.5, 21.5), 14, 17)
-    _fire_ring_kiln(p, *at(30.5, 24.5), 30, 46 * m)
-    _fire_navvy(p, *at(10, 19.5))
-    _fire_narrow_gauge(p, at(1, 12.5), at(18, 12.5))
-    for u in (8, 10.1, 12.2):
-        _brick_tub(p, *at(u, 12.5))
-    _fire_ring_kiln(p, *at(30.5, 12), 30, 46 * m)
-    for v in (8.5, 4):
-        _fire_hack_shed(p, *at(9, v), 17)
-    pallets = [
-        (u, v, BRICK_FIRED if (u + v) % 3 else BRICK_ORANGE)
-        for u in (22, 24, 26, 28)
-        for v in (2.5, 5)
-    ]
-    for u, v, colour in sorted(pallets, key=lambda e: e[0] - e[1]):
-        _brick_pallet(p, *at(u, v), colour)
-    for v in (2.5, 5):
-        _brick_hack(p, *at(39, v), 12, 1.4, 1.3)
-    _fire_siding(p, at(0, -1.2), at(47, -1.2))
-    for u in (20, 27, 34, 41):
-        _fire_brick_wagon(p, *at(u, -1.2))
-    return p.sprite()
-
-
-CEMENT: RGB = (190, 188, 182)
-
-CEMENT_DUST: RGB = (214, 212, 206)
-
-CEMENT_GROUND: RGB = (176, 174, 164)
-
-TUBE: RGB = (134, 128, 120)
-
-LIMESTONE: RGB = (222, 216, 198)
-
-
-def _cement_silo(p: Painter, x: float, y: float, tall: float) -> None:
-    """A tall round grey silo banded at its foot and twice up its height."""
-    _turned(p, x, y, [(0, 2.5), (tall, 2.5)], CEMENT, shade(CEMENT, 1.1))
-    for h in (tall * 0.3, tall * 0.7):
-        _ring(p, x, y - h, 2.5, shade(CEMENT, 0.75))
-    _ring(p, x, y - 0.8, 2.5, shade(CEMENT, 0.62))
-
-
-def _preheater(p: Painter, x: float, y: float, half: float, tall: float) -> Top:
-    """A windowed concrete preheater tower in storeys, a door at its foot and a stack on top
-    throwing a plume of dust."""
-    grey = shade(CEMENT, 0.9)
-    tower = p.box(x, y, half, tall, grey, shade(CEMENT, 0.75))
-    left, front, right, _ = tower
-    storeys = round(tall / 5)
-    for k in range(1, storeys + 1):
-        drop = tall * k / (storeys + 0.4)
-        _band(p, left, front, drop, shade(CEMENT, 0.6))
-        p.point(*_on_wall(left, front, 0.5, drop - 2.5), WINDOW)
-        p.point(*_on_wall(front, right, 0.5, drop - 2.5), shade(WINDOW, 0.8))
-    _plinth(p, tower, tall, grey)
-    _patch(p, front, right, (0.3, 0.7), (tall - 2.5, tall), DOORWAY)
-    cx, cy = _mid(left, right)
-    p.rect(cx - 1, cy - 4, cx + 1, cy, shade(CEMENT, 0.7))
-    _smoke(p, cx, cy - 7, CEMENT_DUST, 3)
-    return tower
-
-
-def _rotary_kiln(p: Painter, a: Point, b: Point, lift: float) -> None:
-    """A long rotary kiln tube on piers sloping from its firing end at `a` up to `b`, `lift` off
-    the ground, banded with its tyres and glowing at its firing end."""
-    for t in (0.12, 0.45, 0.78):
-        px, py = _on_wall(a, b, t, 0)
-        p.blob(px - 2, py - 0.5, px + 2, py + 1.5, shade(CEMENT_GROUND, 0.8))
-        p.rect(px - 1, py - lift + 0.5, px + 1, py + 1, shade(CEMENT, 0.8))
-    p.polygon(
-        [
-            (a[0], a[1] - lift - 3),
-            (b[0], b[1] - lift - 5),
-            (b[0], b[1] - lift),
-            (a[0], a[1] - lift),
-        ],
-        TUBE,
-        shade(TUBE, 0.55),
-    )
-    p.line([(a[0], a[1] - lift - 3), (b[0], b[1] - lift - 5)], shade(TUBE, 1.3))
-    for t in (0.12, 0.45, 0.78):
-        px, py = _on_wall(a, b, t, -lift)
-        p.line([(px, py - 3 - 2 * t), (px, py)], shade(TUBE, 0.6))
-    p.ellipse(a[0] - 2, a[1] - lift - 3.5, a[0] + 1, a[1] - lift + 0.5, shade(TUBE, 0.8))
-    p.blob(a[0] - 1.5, a[1] - lift - 2.5, a[0] + 0.5, a[1] - lift - 0.5, GLOW)
-    p.point(a[0] - 1, a[1] - lift - 1.8, BRIGHT)
-
-
-def _clinker_store(p: Painter, x: float, y: float, length: float, depth: float) -> None:
-    """A long grey clinker store under a ribbed barrel-vault roof, its end open."""
-    top = p.hall(x, y, length, depth, 4, shade(CEMENT, 0.92), None)
-    left, front, right, _ = top
-    _plinth(p, top, 4, shade(CEMENT, 0.92))
-    _windows(p, left, front, (0.2, 0.4, 0.6, 0.8), (1.2,), 1, shade(WINDOW, 1.1))
-    _vault(p, top, 3, shade(CEMENT, 0.8), shade(CEMENT, 0.92))
-    _patch(p, front, right, (0.25, 0.75), (1.5, 4), DOORWAY)
-
-
-def _dust(p: Painter, spots: tuple[tuple[float, float, float], ...]) -> None:
-    p.soft([(x - r, y - r / 2, x + r, y + r / 2) for x, y, r in spots], CEMENT_DUST, 0.75, 0.6)
-
-
-def big_cement_works() -> Sprite:
-    """A cement works on ground whitened by its dust: four banded grey silos joined by a conveyor
-    to a tall windowed preheater tower throwing a plume of dust, a long rotary kiln tube on piers
-    glowing at its firing end, a barrel-vaulted clinker store, a heap of limestone and bags of
-    cement."""
-    p = Painter(54, 67, (27, 52))
-    grounds.lay(
-        p,
-        [(-24, 2), (-8, -13), (21, -11), (24, 4), (6, 12), (-17, 10.5)],
-        "concrete",
-        kerb=True,
-        seed=17,
-    )
-    p.shadow(22, 6)
-    _preheater(p, 13, -8, 4, 28)
-    for k in range(4):
-        _cement_silo(p, -4 - 4 * k, -10 + 2 * k, 19)
-    p.line([(-16, -29), (9, -32)], shade(CEMENT, 0.55))
-    p.line([(-16, -28), (9, -31)], shade(CEMENT, 0.8))
-    _rotary_kiln(p, (-16, 8), (8, -4), 4)
-    _clinker_store(p, 15, 5, 10, 5)
-    _heap(p, -19, -2, 3, 2.5, LIMESTONE)
-    _dust(p, ((-18, 7, 2), (-14, 10, 1.5), (-20, 4, 1.5)))
-    for x, y in ((2, 10), (5, 9), (3.5, 7.8)):
-        _sack(p, x, y, (200, 198, 190))
-    return p.sprite()
-
-
-def mega_cement_works() -> Sprite:
-    """A great cement works on ground whitened by its dust: a row of six banded grey silos, two
-    tall windowed preheater towers throwing dust, a tall concrete stack, two long rotary kilns on
-    piers glowing at their firing ends, a barrel-vaulted clinker store, heaps of limestone and a
-    train of cement wagons on the siding."""
-    p = Painter(64, 80, (31, 60))
-    grounds.lay(
-        p,
-        [(-29, 2), (-10, -19), (25, -15), (30, 6), (9, 17.5), (-21, 14)],
-        "concrete",
-        kerb=True,
-        seed=18,
-    )
-    p.shadow(27, 7)
-    _smoking_chimney(p, 25, -8, -46, shade(CEMENT, 0.85), smoke=CEMENT_DUST, close=True)
-    _preheater(p, 18, -10, 4, 27)
-    _preheater(p, 10, -13, 4, 31)
-    for k in range(6):
-        _cement_silo(p, -2 - 4 * k, -16 + 2 * k, 22)
-    p.line([(-22, -35), (6, -41)], shade(CEMENT, 0.55))
-    p.line([(-22, -34), (6, -40)], shade(CEMENT, 0.8))
-    _rotary_kiln(p, (-22, 2), (4, -11), 4)
-    _rotary_kiln(p, (-10, 9), (16, -4), 4)
-    _clinker_store(p, 19, 7, 11, 5)
-    _heap(p, -26, -1, 3.5, 3, LIMESTONE)
-    _dust(p, ((-22, 5, 2), (-14, 11, 2), (-18, 8, 1.5)))
-    a, b = (-10, 8.5), (6, 16.5)
-    _rails(p, a, b)
-    for t in (0.3, 0.7):
-        x, y = _out(_on_wall(a, b, t, 0), 1.5)
-        _wagon(p, x, y, CEMENT)
     return p.sprite()
 
 

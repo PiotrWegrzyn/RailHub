@@ -10,7 +10,7 @@ from railroads.sim.constructions import Constructions, TrackWidth
 from railroads.sim.game import Game
 from railroads.sim.goods import Good
 from railroads.sim.grids import HexGrid
-from railroads.sim.trains import Car, Stop, Train
+from railroads.sim.trains import ENGINES, Car, Stop, Train
 from railroads.ui import map_view
 from railroads.ui.iso_camera import ZOOM_CELL_WIDTHS
 from railroads.ui.map_view import MapView
@@ -117,11 +117,9 @@ def test_a_layer_draws_up_front_only_the_looks_of_the_trains_it_is_given(context
     train = view.railway.buy()
     assert train is not None
 
-    layer = TrainLayer(view.pixel_layer().world, view.railway.trains, view.railway)
+    layer = TrainLayer(view.pixel_layer().world, view.railway.trains)
 
-    assert {look for look, _ in layer.sprites.places} == {
-        look for look, _ in layer._parts(train, view.railway)
-    }
+    assert {look for look, _ in layer.sprites.places} == {look for look, _ in layer._parts(train)}
 
 
 def test_the_sheet_goes_to_the_graphics_card_again_only_for_a_look_not_on_it(
@@ -152,9 +150,8 @@ def test_the_sheet_goes_to_the_graphics_card_again_only_for_a_look_not_on_it(
     drawn()
 
     assert len(uploads) == 2
-    assert (Good.COAL, False, view.railway.car_generation(Good.COAL, train.engine)) in (
-        layer._sheet_looks
-    )
+    generation = train.cars[0].built_as(ENGINES[train.engine])
+    assert (Good.COAL, False, generation) in layer._sheet_looks
 
 
 def test_no_zoom_on_any_screen_makes_a_train_texture_bigger_than_every_graphics_card_takes(
@@ -236,11 +233,7 @@ def test_up_close_a_train_far_off_the_screen_is_not_drawn(
     parted: list[str] = []
     parts = TrainLayer._parts
     monkeypatch.setattr(
-        TrainLayer,
-        "_parts",
-        staticmethod(
-            lambda train, railway=None: parted.append(train.name) or parts(train, railway)
-        ),
+        TrainLayer, "_parts", staticmethod(lambda train: parted.append(train.name) or parts(train))
     )
     imgui.new_frame()
 
@@ -279,7 +272,7 @@ def test_up_close_the_pictures_are_drawn_as_many_times_as_fine_as_the_sheet(
     assert (times - 1.5) * width < fine_width < (times + 0.5) * width
 
 
-def test_up_close_looks_not_drawn_fine_in_a_frames_time_show_from_the_sheet_till_later(
+def test_up_close_a_train_waits_out_of_sight_until_all_its_fine_pictures_are_drawn(
     context: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     view, train = train_up_close()
@@ -288,15 +281,16 @@ def test_up_close_looks_not_drawn_fine_in_a_frames_time_show_from_the_sheet_till
     imgui.new_frame()
     layer.draw(imgui.get_foreground_draw_list(), view.railway, view.camera, (640.0, 400.0))
     imgui.end_frame()
-    pages_in_no_time = len(layer._pages)
+    appeared_in_no_time = train.name in layer._appeared
     monkeypatch.setattr(train_layer, "PAGES_TIME", 1.0)
     imgui.new_frame()
 
     layer.draw(imgui.get_foreground_draw_list(), view.railway, view.camera, (640.0, 400.0))
 
     imgui.end_frame()
-    assert pages_in_no_time == 0
-    assert layer._sheet is not None
+    assert not appeared_in_no_time
+    assert layer._sheet is None
+    assert train.name in layer._appeared
     assert len(layer._pages) == len({look for look, _ in layer._parts(train)})
 
 

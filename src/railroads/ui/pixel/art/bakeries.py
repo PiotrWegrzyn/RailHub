@@ -14,7 +14,7 @@ from itertools import pairwise
 
 import numpy as np
 
-from railroads.ui.pixel.art.arms_and_rails import _cylinder, _face, _rod3
+from railroads.ui.pixel.art.arms_and_rails import _clip, _cylinder, _face, _rod3
 from railroads.ui.pixel.art.grounds import lay_ground
 from railroads.ui.pixel.art.homes import (
     OAK,
@@ -1969,103 +1969,192 @@ def _gilt_loaf(p: Painter, f: Frame, centre: Spot3, long: float, wide: float, hi
             )
 
 
-def mega_bakery() -> Sprite:
-    """A great bread works 52 by 22 m: a long four-storey works of red brick with buff bands and
-    rows of tall arched windows warm with light, its corner shop under a striped awning, a giant
-    gilt loaf on its roof and louvred vents breathing steam; along its front a dock under an iron
-    canopy where a fleet of bread vans stands loading; at its end four concrete flour silos under
-    a boarded elevator house, a covered conveyor bridging to the works, and a siding with flour
-    wagons beside them; behind it a tall round boiler chimney smoking."""
-    rng = random.Random(1896)
-    p = Painter(80, 92, (36, 62))
-    f = _frame(22.0, 4.0)
-    works = (0.0, 34.0, 0.0, 13.0)
-    eave, rise = 14.0, 3.4
-    lay_ground(
-        p,
-        f,
-        [
-            (-1.0, -0.2),
-            (35.0, -0.2),
-            (36.0, -1.5),
-            (50.6, -2.6),
-            (50.8, 16.0),
-            (46.5, 16.4),
-            (36.0, 13.4),
-            (34.6, -0.4),
-            (30.0, -6.4),
-            (0.0, -6.4),
-            (-1.2, -3.0),
-        ],
-        "setts",
-        fray=0.5,
-        seed=31,
+# How far out from its middle a whole-cell works may stand, in units of the sprite: half the width
+# of the cell's hexagon at the line its feet must stay inside (scenery.FOOT_REACH).
+BAKE_HEX_HALF = 31.0
+# The great bread works' mill tower, bakehouse, silo house, stables and shop (u0, u1, v0, v1),
+# in metres round the middle of the cell.
+BAKE_MILL: Ground = (-21.5, -14.0, 9.4, 20.6)
+BAKE_WORKS: Ground = (-14.0, 13.0, 10.0, 22.0)
+BAKE_SILO_HOUSE: Ground = (15.0, 23.4, 9.0, 17.4)
+BAKE_STABLES: Ground = (-23.0, -5.0, -14.5, -6.5)
+BAKE_SHOP: Ground = (3.0, 15.0, -23.5, -16.5)
+BAKE_SIDING_U = 25.2
+BAKE_HAY: RGB = (210, 184, 106)
+
+
+def _bake_hexagon(half: float = BAKE_HEX_HALF) -> list[tuple[float, float]]:
+    """The cell's hexagon `half` units out from its middle, as corners (u, v) in metres."""
+    top = half / math.sqrt(3)
+    corners = (
+        (0, -top),
+        (half, -top / 2),
+        (half, top / 2),
+        (0, top),
+        (-half, top / 2),
+        (-half, -top / 2),
     )
-    _siding(p, f, 49.0, -3.0, 15.0)
-    chimney_foot = (6.0, 18.5)
-    _cylinder(
+    out = []
+    for x, y in corners:
+        a, b = x / M, 2 * y / M
+        out.append(((a + b) / 2, (a - b) / 2))
+    return out
+
+
+def _bake_cast(p: Painter, f: Frame, ground: Ground, reach: float, k: float = 0.28) -> None:
+    """The shadow a block on `ground` casts `reach` metres beyond its shaded wall (_cast), cut
+    where the cell ends."""
+    u0, u1, v0, v1 = ground
+    corners = [
+        (u0, v0),
+        (u1, v0),
+        (u1 + reach, v0 + reach * 0.5),
+        (u1 + reach, v1 + reach * 0.5),
+        (u0 + reach, v1 + reach * 0.5),
+        (u0, v1),
+    ]
+    cut = _clip(corners, _bake_hexagon(30.4))
+    if len(cut) > 2:
+        p.glaze([f.at(u, v) for u, v in cut], (20, 18, 30), k)
+
+
+def _bake_yard(
+    p: Painter,
+    f: Frame,
+    corners: list[tuple[float, float]],
+    surface: str,
+    seed: int,
+    *,
+    kerb: bool = False,
+    fray: float = 0.6,
+    half: float = 28.6,
+) -> None:
+    """Lays `surface` over `corners` (u, v) cut to the cell's hexagon `half` units out, so the
+    ground ends parallel to the roads round the cell."""
+    cut = _clip(list(corners), _bake_hexagon(half))
+    if len(cut) > 2:
+        lay_ground(p, f, cut, surface, kerb=kerb, fray=fray, seed=seed)
+
+
+def _bake_storeys(
+    p: Painter,
+    face: Face,
+    width: float,
+    eave: float,
+    floors: tuple[float, ...],
+    axes: tuple[float, ...],
+    wide: float,
+    rng: random.Random,
+    *,
+    skip: tuple[float, ...] = (),
+) -> None:
+    """Red brick walls up to `eave` with a band of buff brick at every floor of `floors`, a row of
+    arched windows warm with light on each floor but the first at `axes` (none at `skip`), and a
+    buff frieze under a cornice."""
+    _brickwork(p, Wall(face, width, eave), 0.4, eave, BAKE_DRESSING, rng)
+    _pane(p, face, 0, width, 0, 0.45, shade(BAKE_DRESSING, 0.78))
+    for z in floors[1:]:
+        _pane(p, face, 0, width, z - 0.18, z + 0.18, BAKE_BUFF)
+    for z0, z1 in pairwise((*floors, eave - 0.6)):
+        if z0 == floors[0]:
+            continue
+        for s in axes:
+            if s in skip:
+                continue
+            top = z1 - 0.75
+            _casement(
+                p,
+                face,
+                s,
+                z0 + 0.75,
+                top,
+                wide,
+                BAKE_DRESSING,
+                BAKE_CREAM,
+                glass=(236, 178, 96),
+                bars="cross",
+                rng=rng,
+            )
+            _arch_head(p, face, s, wide, top, BAKE_BUFF)
+    _pane(p, face, 0, width, eave - 0.6, eave, BAKE_BUFF)
+    _ledge(p, face, -0.1, width + 0.1, eave, 0.3, 0.3, shade(BAKE_BUFF, 0.95))
+
+
+def _bake_mill(p: Painter, f: Frame, rng: random.Random) -> tuple[Face, float, float]:
+    """The mill tower at the works' end: six storeys of red brick banded in buff, rows of arched
+    windows, loading doors one over another up its front to a boarded lucam under the eaves with
+    a miller in its door, a cart arch at its foot, and a steep slate roof with a round window in
+    its gable; returns its front and where along it and how high its jib hangs."""
+    u0, u1, v0, v1 = BAKE_MILL
+    long, deep = u1 - u0, v1 - v0
+    eave, rise = 24.8, 3.8
+    floors = (0.0, 3.8, 7.3, 10.8, 14.3, 17.8, 21.3)
+    _bake_cast(p, f, BAKE_MILL, 8.0)
+    lit, side = _hall(p, f, BAKE_MILL, 0, eave, BAKE_DRESSING, None)
+    door = long / 2
+    _bake_storeys(p, lit, long, eave, floors, (1.4, door, long - 1.4), 1.0, rng, skip=(door,))
+    _bake_storeys(p, side, deep, eave, floors, (1.7, 4.2, 7.0, 9.5), 1.1, rng)
+    for z0 in floors[1:-1]:
+        _door(p, lit, door, 1.3, z0 + 0.3, 2.3, BAKE_DRESSING, BAKE_GREEN, BAKE_CREAM, planks=True)
+        _arch_head(p, lit, door, 1.3, z0 + 2.6, BAKE_BUFF)
+    _pane(p, lit, door - 1.5, door + 1.5, 0, 3.3, shade(BAKE_DRESSING, 0.5))
+    _pane(p, lit, door - 1.3, door + 1.3, 0, 3.1, (40, 34, 30))
+    gx, gy = lit.at(door, 0.2, 0.0)
+    p.soft([(gx - 0.8 * M, gy - 1.5 * M, gx + 0.8 * M, gy - 0.2 * M)], BAKE_GLOW, 0.25, 0.4)
+    _arch_head(p, lit, door, 2.6, 3.1, BAKE_BUFF)
+    _shadow(p, lit, 0, long, eave - 0.8, eave, 0.25)
+    _shadow(p, side, 0, deep, eave - 0.8, eave, 0.25)
+
+    def gable(wall: Wall) -> None:
+        _brickwork(p, wall, eave, eave + rise, BAKE_DRESSING, rng)
+        x, y = wall.face.at(wall.width / 2, eave + 1.5)
+        p.ellipse(x - 0.7 * M, y - 1.0 * M, x + 0.7 * M, y + 1.0 * M, BAKE_BUFF)
+        p.ellipse(x - 0.5 * M, y - 0.75 * M, x + 0.5 * M, y + 0.75 * M, WINDOW_DARK)
+
+    _ridge_roof(
         p,
         f,
-        (*chimney_foot, 0.0),
-        (*chimney_foot, 30.0),
-        1.5,
+        BAKE_MILL,
+        eave,
+        rise,
+        BAKE_SLATE,
         BAKE_DRESSING,
-        r1=1.05,
-        steps=18,
-        gloss=0.08,
+        rng,
+        cover="slate",
+        overhang=0.5,
+        board=(70, 66, 64),
+        gable=gable,
     )
-    for z in (27.5, 29.4):
-        _cylinder(
-            p,
-            f,
-            (*chimney_foot, z),
-            (*chimney_foot, z + 0.5),
-            1.25,
-            shade(BAKE_DRESSING, 1.1),
-            steps=18,
-        )
-    _cylinder(p, f, (*chimney_foot, 29.9), (*chimney_foot, 30.4), 1.15, BAKE_SOOT, steps=18)
-    cx, cy = f.at(*chimney_foot, 30.5)
-    _flue_smoke(p, cx, cy, 1.1, (168, 164, 166))
-    _cast(p, f, works, 6.0)
-    lit, side = _hall(p, f, works, 0, eave, BAKE_DRESSING, None)
-    bays = [2.0 + 4.25 * k for k in range(8)]
-    for face, width, axes in ((lit, 34.0, bays), (side, 13.0, (2.5, 6.5, 10.5))):
-        _brickwork(p, Wall(face, width, eave), 0.4, eave, BAKE_DRESSING, rng)
-        _bands(p, face, width, ())
-        for z in (4.2, 7.6, 11.0):
-            _pane(p, face, 0, width, z - 0.2, z + 0.2, BAKE_BUFF)
-        for s in [a - 2.12 for a in axes[1:]]:
-            _pane(p, face, s - 0.25, s + 0.25, 0.4, eave - 0.6, shade(BAKE_DRESSING, 1.08))
-        for z0 in (4.9, 8.3, 11.6):
-            for s in axes:
-                _casement(
-                    p,
-                    face,
-                    s,
-                    z0,
-                    z0 + 2.0,
-                    1.9,
-                    BAKE_DRESSING,
-                    BAKE_CREAM,
-                    glass=(236, 178, 96),
-                    bars="cross",
-                    rng=rng,
-                )
-                _arch_head(p, face, s, 1.9, z0 + 2.0, BAKE_BUFF)
-        _pane(p, face, 0, width, eave - 0.6, eave, BAKE_BUFF)
-        _ledge(p, face, -0.1, width + 0.1, eave, 0.3, 0.3, shade(BAKE_BUFF, 0.95))
-    _plate_front(p, f, lit, 0.5, 6.5, (3.5,), rng)
-    _awning(p, f, lit, 0.3, 6.8, 3.75, 1.5, 0.6)
-    for s in bays[2:]:
+    jib_s, jib_z = _lucam(p, f, lit, door - 1.2, door + 1.2, eave - 3.2, eave + 0.6, 1.4, rng)
+    return lit, jib_s, jib_z
+
+
+def _bake_works(p: Painter, f: Frame, rng: random.Random) -> None:
+    """The great bakehouse: four storeys of red brick 25 by 12 m with buff bands and rows of tall
+    arched windows warm with light, the ovens glowing through the ground floor behind a loading
+    dock, a slate roof with louvred vents breathing steam and a giant gilt loaf on an iron stand
+    on its ridge."""
+    u0, u1, v0, v1 = BAKE_WORKS
+    long, deep = u1 - u0, v1 - v0
+    eave, rise = 14.0, 3.4
+    floors = (0.0, 4.2, 7.6, 11.0)
+    bays = tuple(2.2 + 4.5 * k for k in range(6))
+    _bake_cast(p, f, BAKE_WORKS, 6.0)
+    lit, side = _hall(p, f, BAKE_WORKS, 0, eave, BAKE_DRESSING, None)
+    _bake_storeys(p, lit, long, eave, floors, bays, 1.9, rng)
+    _bake_storeys(p, side, deep, eave, floors, (2.0, 6.0, 10.0), 1.9, rng)
+    for s in bays[1:]:
         _pane(p, lit, s - 1.3, s + 1.3, 0.9, 3.6, (60, 40, 30))
         _pane(p, lit, s - 1.1, s + 1.1, 0.9, 3.4, BAKE_GLOW, k=0.95)
+        _arch_head(p, lit, s, 2.6, 3.6, BAKE_BUFF)
         gx, gy = lit.at(s, 0.0, 1.4)
         p.soft([(gx - 1.3 * M, gy - 0.5 * M, gx + 1.3 * M, gy + 0.5 * M)], BAKE_GLOW, 0.22, 0.4)
+    _door(p, lit, bays[0], 1.3, 0.0, 2.8, BAKE_DRESSING, BAKE_GREEN, BAKE_CREAM, fanlight=True)
+    _arch_head(p, lit, bays[0], 1.5, 3.55, BAKE_BUFF)
     _casement(
         p,
         side,
-        6.5,
+        6.0,
         1.0,
         3.0,
         1.9,
@@ -2075,25 +2164,8 @@ def mega_bakery() -> Sprite:
         bars="cross",
         rng=rng,
     )
-    _shadow(p, lit, 0, 34.0, eave - 0.8, eave, 0.25)
-    _shadow(p, side, 0, 13.0, eave - 0.8, eave, 0.25)
-    dock = (8.5, 34.0, -1.6, 0.0)
-    _hall(p, f, dock, 0, 1.0, shade(BAKE_DRESSING, 0.85), (150, 146, 138))
-    for k, s in enumerate(bays[2:]):
-        if k % 2 == 0:
-            _tray_rack(p, f, s - 0.6, -0.8, rng)
-    for s in bays[3::2]:
-        _figure(
-            p,
-            f,
-            s + 0.8,
-            -0.9,
-            BAKE_WHITE,
-            legs=(200, 198, 190),
-            head="baker",
-            apron=(236, 234, 228),
-            z=1.0,
-        )
+    _shadow(p, lit, 0, long, eave - 0.8, eave, 0.25)
+    _shadow(p, side, 0, deep, eave - 0.8, eave, 0.25)
 
     def gable(wall: Wall) -> None:
         _brickwork(p, wall, eave, eave + rise, BAKE_DRESSING, rng)
@@ -2101,7 +2173,7 @@ def mega_bakery() -> Sprite:
     roof = _ridge_roof(
         p,
         f,
-        works,
+        BAKE_WORKS,
         eave + 0.3,
         rise,
         BAKE_SLATE,
@@ -2112,87 +2184,412 @@ def mega_bakery() -> Sprite:
         board=(70, 66, 64),
         gable=gable,
     )
-    for u0, u1 in ((15.0, 21.0), (24.0, 30.0)):
-        _lantern_vent(p, f, u0, u1, 6.5, eave + 0.3 + rise - 0.2, rng)
-        _steam(p, *f.at((u0 + u1) / 2, 6.5, eave + rise + 1.4), 1.2)
-    a = f.at
+    vm = (v0 + v1) / 2
+    for a, b in ((13.0, 17.5), (19.0, 23.5)):
+        _lantern_vent(p, f, u0 + a, u0 + b, vm, eave + 0.3 + rise - 0.2, rng)
+        _steam(p, *f.at(u0 + (a + b) / 2, vm, eave + rise + 1.4), 1.1)
     stand = eave + 0.3 + rise
-    for su in (5.0, 8.0, 11.0):
-        for sv in (5.6, 7.4):
+    for su in (u0 + 3.5, u0 + 6.5, u0 + 9.5):
+        for sv in (vm - 0.9, vm + 0.9):
             _rod3(p, f, (su, sv, roof.height(su, sv) - 0.2), (su, sv, stand + 1.2), 0.14, BAKE_IRON)
-    for sv in (5.6, 7.4):
-        _rod3(p, f, (5.0, sv, stand + 1.2), (11.0, sv, stand + 1.2), 0.1, BAKE_IRON)
-        _rod3(p, f, (5.0, sv, stand + 0.2), (8.0, sv, stand + 1.2), 0.06, BAKE_IRON)
-        _rod3(p, f, (8.0, sv, stand + 1.2), (11.0, sv, stand + 0.2), 0.06, BAKE_IRON)
-    _gilt_loaf(p, f, (8.0, 6.5, stand + 1.2), 9.5, 3.6, 2.7)
-    canopy = [(8.5, 0.0, 4.6), (34.0, 0.0, 4.6), (34.0, -3.0, 4.1), (8.5, -3.0, 4.1)]
-    for s in (8.7, 17.2, 25.7, 33.8):
-        _rod3(p, f, (s, -2.85, 0), (s, -2.85, 4.1), 0.14, (54, 60, 58))
-    vans = (
-        (10.6, -4.6, BAKE_VAN, BAKE_BAY),
-        (17.8, -4.4, (46, 70, 54), (150, 110, 70)),
-        (25.0, -4.6, BAKE_VAN, (60, 50, 44)),
-    )
-    _figure(
-        p,
-        f,
-        2.0,
-        -2.4,
-        (126, 70, 82),
-        head="bonnet",
-        hat=(236, 230, 214),
-        skirt=True,
-        basket=True,
-        facing=-1,
-    )
-    _figure(p, f, 3.4, -1.6, (52, 56, 70), head="top")
-    _figure(
-        p,
-        f,
-        5.0,
-        -2.6,
-        (92, 110, 150),
-        head="bonnet",
-        hat=(236, 230, 214),
-        skirt=True,
-        apron=(232, 228, 216),
-    )
-    _figure(p, f, 6.6, -1.8, (150, 120, 84), head="cap")
-    p.polygon([a(*q) for q in canopy], (110, 120, 116), (64, 70, 66))
+    for sv in (vm - 0.9, vm + 0.9):
+        _rod3(p, f, (u0 + 3.5, sv, stand + 1.2), (u0 + 9.5, sv, stand + 1.2), 0.1, BAKE_IRON)
+        _rod3(p, f, (u0 + 3.5, sv, stand + 0.2), (u0 + 6.5, sv, stand + 1.2), 0.06, BAKE_IRON)
+        _rod3(p, f, (u0 + 6.5, sv, stand + 1.2), (u0 + 9.5, sv, stand + 0.2), 0.06, BAKE_IRON)
+    _gilt_loaf(p, f, (u0 + 6.5, vm, stand + 1.2), 9.5, 3.6, 2.7)
+
+
+def _bake_dock(p: Painter, f: Frame, rng: random.Random) -> None:
+    """The loading dock along the bakehouse's front under an iron canopy, racks of trays of
+    loaves on it and bakers in white carrying them out to the bread vans drawn up before it."""
+    u0, u1, v0, _ = BAKE_WORKS
+    a0 = u0 + 5.0
+    _hall(p, f, (a0, u1, v0 - 1.6, v0), 0, 1.0, shade(BAKE_DRESSING, 0.85), (150, 146, 138))
+    for u in (a0 + 2.0, a0 + 6.6, a0 + 11.2, a0 + 15.8, a0 + 20.4):
+        _tray_rack(p, f, u, v0 - 0.8, rng)
+    for u in (a0 + 4.3, a0 + 13.5):
+        _figure(
+            p,
+            f,
+            u,
+            v0 - 0.9,
+            BAKE_WHITE,
+            legs=(200, 198, 190),
+            head="baker",
+            apron=(236, 234, 228),
+            z=1.0,
+        )
+    canopy = [(a0, v0, 4.6), (u1, v0, 4.6), (u1, v0 - 3.0, 4.1), (a0, v0 - 3.0, 4.1)]
+    for u in np.linspace(a0 + 0.2, u1 - 0.2, 4):
+        _rod3(p, f, (u, v0 - 2.85, 0), (u, v0 - 2.85, 4.1), 0.14, (54, 60, 58))
+    p.polygon([f.at(*q) for q in canopy], (110, 120, 116), (64, 70, 66))
     for k in range(1, 18):
-        t = 8.5 + 25.5 * k / 18
-        _bar(p, a(t, 0.0, 4.6), a(t, -3.0, 4.1), 0.05 * M, (90, 100, 96))
+        t = a0 + (u1 - a0) * k / 18
+        _bar(p, f.at(t, v0, 4.6), f.at(t, v0 - 3.0, 4.1), 0.05 * M, (90, 100, 96))
     _face(
         p,
         f,
-        [(8.5, -3.0, 4.1), (34.0, -3.0, 4.1), (34.0, -3.0, 3.8), (8.5, -3.0, 3.8)],
+        [(a0, v0 - 3.0, 4.1), (u1, v0 - 3.0, 4.1), (u1, v0 - 3.0, 3.8), (a0, v0 - 3.0, 3.8)],
         (150, 160, 154),
     )
-    for vu, vv, body, coat in vans:
-        _bread_van(p, f, vu, vv, body, rng, horse=coat)
-    spots = [(39.0, 5.5), (43.6, 5.5), (39.0, 10.1), (43.6, 10.1)]
-    _hall(p, f, (36.6, 46.0, 3.1, 12.5), 0, 2.2, BAKE_CONCRETE, shade(BAKE_CONCRETE, 1.04))
-    _silos(p, f, [(u, v) for u, v in spots], 2.25, 21.0, rng)
-    _headhouse(p, f, (37.6, 45.0, 4.2, 11.4), 22.0, 25.2, rng)
-    gallery = (34.0, 37.6, 6.6, 8.6)
+    vans = (
+        (a0 - 0.6, BAKE_VAN, BAKE_BAY),
+        (a0 + 6.3, (46, 70, 54), (150, 110, 70)),
+        (a0 + 13.2, BAKE_VAN, (60, 50, 44)),
+    )
+    for u, body, coat in vans:
+        _bread_van(p, f, u, v0 - 4.6, body, rng, horse=coat)
+
+
+def _bake_silos(p: Painter, f: Frame, rng: random.Random) -> None:
+    """Four concrete flour silos on a plinth at the bakehouse's end under a boarded elevator
+    house, a covered gallery bridging to the bakehouse, and spouts reaching out over the siding
+    to fill them from the wagons."""
+    u0, u1, v0, v1 = BAKE_SILO_HOUSE
+    eave = 14.0
+    gallery = (BAKE_WORKS[1], u0 + 0.6, v1 - 2.6, v1 - 0.6)
     lit_g, _ = _hall(p, f, gallery, eave + 1.4, eave + 3.4, (196, 186, 164), None)
-    for s in np.linspace(0.4, 3.2, 5):
+    for s in np.linspace(0.3, gallery[1] - gallery[0] - 0.3, 5):
         _rod(p, lit_g, (s, eave + 1.5), (s, eave + 3.3), 0.06, (150, 140, 120))
     _face(
         p,
         f,
         [
-            (33.8, 6.4, eave + 3.4),
-            (37.8, 6.4, eave + 3.4),
-            (37.8, 7.6, eave + 4.0),
-            (33.8, 7.6, eave + 4.0),
+            (gallery[0] - 0.2, gallery[2] - 0.2, eave + 3.4),
+            (gallery[1], gallery[2] - 0.2, eave + 3.4),
+            (gallery[1], (gallery[2] + gallery[3]) / 2, eave + 4.0),
+            (gallery[0] - 0.2, (gallery[2] + gallery[3]) / 2, eave + 4.0),
         ],
         BAKE_SLATE,
     )
-    _rod3(p, f, (45.4, 5.5, 6.0), (47.8, 5.5, 4.4), 0.35, (150, 146, 140))
-    _flour_wagon(p, f, 49.0, 9.0, 15.0, rng)
-    _flour_wagon(p, f, 49.0, 1.6, 7.6, rng)
-    _rod3(p, f, (47.8, 5.5, 4.4), (48.6, 5.5, 4.0), 0.3, (150, 146, 140))
-    _figure(p, f, 47.4, 0.6, (70, 80, 96), head="cap")
-    _gilt_pretzel(p, lit, 7.4, 4.6, 2.0, 2.6)
+    _bake_cast(p, f, BAKE_SILO_HOUSE, 7.0)
+    _hall(p, f, BAKE_SILO_HOUSE, 0, 2.2, BAKE_CONCRETE, shade(BAKE_CONCRETE, 1.04))
+    spots = [(u0 + 2.2, v0 + 2.2), (u0 + 6.2, v0 + 2.2), (u0 + 2.2, v0 + 6.2), (u0 + 6.2, v0 + 6.2)]
+    _silos(p, f, spots, 1.95, 21.0, rng)
+    _headhouse(p, f, (u0 + 0.9, u1 - 0.9, v0 + 0.9, v1 - 0.9), 22.0, 25.2, rng)
+    for v in (v0 + 2.2, v0 + 6.2):
+        _rod3(p, f, (u1 - 0.6, v, 5.0), (u1 + 0.6, v - 0.4, 4.6), 0.34, (150, 146, 140))
+        _rod3(
+            p,
+            f,
+            (u1 + 0.6, v - 0.4, 4.6),
+            (BAKE_SIDING_U - 0.3, v - 0.6, 4.1),
+            0.26,
+            (150, 146, 140),
+        )
+
+
+def _bake_stables(p: Painter, f: Frame, rng: random.Random) -> None:
+    """The works' stables for the van horses: a long two-storey range of red brick, a row of
+    green stable doors with their tops open and a horse looking out of every other one, small
+    windows between, hay loft doors over them with hay showing, and a slate roof with two
+    louvred ventilators on its ridge."""
+    u0, u1, v0, v1 = BAKE_STABLES
+    long, deep = u1 - u0, v1 - v0
+    eave, rise = 6.4, 3.0
+    _bake_cast(p, f, BAKE_STABLES, 4.0)
+    lit, side = _hall(p, f, BAKE_STABLES, 0, eave, BAKE_DRESSING, None)
+    for face, width in ((lit, long), (side, deep)):
+        _brickwork(p, Wall(face, width, eave), 0.4, eave, BAKE_DRESSING, rng)
+        _pane(p, face, 0, width, 0, 0.4, shade(BAKE_DRESSING, 0.78))
+        _pane(p, face, 0, width, 3.2, 3.45, BAKE_BUFF)
+        _pane(p, face, 0, width, eave - 0.4, eave, BAKE_BUFF)
+    coats = ((122, 78, 46), (60, 50, 44), (150, 110, 70), (40, 34, 32))
+    doors = [1.5 + 3.0 * k for k in range(6)]
+    for k, s in enumerate(doors):
+        _pane(p, lit, s - 0.7, s + 0.7, 0, 2.5, shade(BAKE_DRESSING, 0.5))
+        _pane(p, lit, s - 0.6, s + 0.6, 0, 1.3, BAKE_GREEN)
+        _rod(p, lit, (s - 0.55, 0.15), (s + 0.55, 1.2), 0.08, shade(BAKE_GREEN, 0.75))
+        _pane(p, lit, s - 0.6, s + 0.6, 1.3, 2.4, (34, 28, 26))
+        _arch_head(p, lit, s, 1.4, 2.5, BAKE_BUFF)
+        if k % 2 == 0:
+            coat = coats[(k // 2) % len(coats)]
+            neck = [lit.at(s - 0.3, 1.35, 0.0), lit.at(s + 0.25, 1.35, 0.0)]
+            neck += [lit.at(s + 0.2, 2.15, 0.35), lit.at(s - 0.15, 2.25, 0.2)]
+            p.polygon(neck, lit.tone(coat))
+            head = [lit.at(s - 0.2, 2.3, 0.2), lit.at(s + 0.22, 2.2, 0.4)]
+            head += [lit.at(s + 0.15, 1.65, 0.85), lit.at(s - 0.05, 1.6, 0.8)]
+            p.polygon(head, lit.tone(coat, 1.1))
+            _rod(p, lit, (s - 0.12, 2.3), (s - 0.05, 2.5), 0.08, shade(coat, 0.8), 0.25)
+            _rod(p, lit, (s - 0.3, 1.5), (s - 0.15, 2.2), 0.1, shade(coat, 0.55), 0.1)
+        if k < len(doors) - 1:
+            _casement(
+                p, lit, s + 1.5, 1.4, 2.4, 0.6, BAKE_DRESSING, BAKE_CREAM, bars="cross", rng=rng
+            )
+    for s in (doors[1] + 1.5, doors[4] - 1.5):
+        _pane(p, lit, s - 0.7, s + 0.7, 3.6, 5.7, shade(BAKE_DRESSING, 0.5))
+        _pane(p, lit, s - 0.6, s + 0.6, 3.6, 5.6, (52, 42, 30))
+        heap = [(-0.6, 3.6), (0.6, 3.6), (0.6, 4.3), (0.35, 4.62), (0.05, 4.42), (-0.25, 4.8)]
+        p.polygon([lit.at(s + a, z, 0.03) for a, z in [*heap, (-0.6, 4.45)]], lit.tone(BAKE_HAY))
+        for a, z in pairwise(heap[2:]):
+            _rod(
+                p,
+                lit,
+                (s + a[0], a[1] - 0.06),
+                (s + z[0], z[1] - 0.06),
+                0.1,
+                shade(BAKE_HAY, 1.2),
+                0.04,
+            )
+        for k in range(7):
+            a = s - 0.5 + 0.16 * k
+            tip = (a + rng.uniform(-0.15, 0.15), 3.6 - rng.uniform(0.25, 0.55))
+            _rod(p, lit, (a, 3.7), tip, 0.05, shade(BAKE_HAY, rng.choice((0.85, 1.0, 1.15))), 0.08)
+        leaf = [lit.at(s - 0.6, 3.65), lit.at(s - 0.6, 5.55), lit.at(s - 0.9, 5.55, 0.6)]
+        leaf.append(lit.at(s - 0.9, 3.65, 0.6))
+        p.polygon(leaf, lit.tone(BAKE_GREEN, 0.9))
+    for s in (doors[0], doors[2] + 1.5, doors[5]):
+        _casement(p, lit, s, 4.0, 5.3, 0.7, BAKE_DRESSING, BAKE_CREAM, bars="cross", rng=rng)
+    _pane(p, side, deep / 2 - 1.3, deep / 2 + 1.3, 0, 3.0, shade(BAKE_DRESSING, 0.5))
+    _pane(p, side, deep / 2 - 1.15, deep / 2 + 1.15, 0, 2.9, (40, 34, 30))
+    _arch_head(p, side, deep / 2, 2.3, 2.9, BAKE_BUFF)
+    _casement(p, side, deep / 2, 4.0, 5.4, 0.8, BAKE_DRESSING, BAKE_CREAM, bars="cross", rng=rng)
+    _shadow(p, lit, 0, long, eave - 0.6, eave, 0.25)
+
+    def gable(wall: Wall) -> None:
+        _brickwork(p, wall, eave, eave + rise, BAKE_DRESSING, rng)
+
+    _ridge_roof(
+        p,
+        f,
+        BAKE_STABLES,
+        eave,
+        rise,
+        BAKE_SLATE,
+        BAKE_DRESSING,
+        rng,
+        cover="slate",
+        board=(70, 66, 64),
+        gable=gable,
+    )
+    vm = (v0 + v1) / 2
+    for a in (4.0, 12.0):
+        _lantern_vent(p, f, u0 + a, u0 + a + 2.2, vm, eave + rise - 0.2, rng)
+
+
+def _bake_shop(p: Painter, f: Frame, rng: random.Random) -> None:
+    """The works' shop and counting house by the gate: two storeys of buff brick banded in red
+    under a red tiled roof, a plate glass shop front heaped with bread under a striped awning,
+    the gilt pretzel hung beside it, and the counting house door at its end."""
+    u0, u1, v0, v1 = BAKE_SHOP
+    long, deep = u1 - u0, v1 - v0
+    eave, rise = 7.6, 3.4
+    _bake_cast(p, f, BAKE_SHOP, 4.0)
+    lit, side = _hall(p, f, BAKE_SHOP, 0, eave, BAKE_BUFF, None)
+    for face, width in ((lit, long), (side, deep)):
+        _brickwork(p, Wall(face, width, eave), 0.5, eave, BAKE_BUFF, rng)
+        _bands(p, face, width, (4.0, eave - 0.3))
+        _pane(p, face, 0, width, 0, 0.5, shade(BAKE_DRESSING, 0.85))
+    _plate_front(p, f, lit, 0.6, 8.0, (4.3,), rng)
+    _sash_row(p, lit, (1.4, 3.3, 5.2, 7.1, 10.3), 4.6, 6.6, 1.0, BAKE_BUFF, rng)
+    _door(p, lit, 10.3, 1.1, 0.0, 2.7, BAKE_BUFF, BAKE_GREEN, BAKE_CREAM, fanlight=True)
+    _steps(p, f, lit, 9.6, 11.0, 0.36, 0.6)
+    _sash_row(p, side, (1.5, 3.5, 5.5), 1.0, 3.0, 1.0, BAKE_BUFF, rng)
+    _sash_row(p, side, (1.5, 3.5, 5.5), 4.6, 6.6, 1.0, BAKE_BUFF, rng)
+    _shadow(p, lit, 0, long, eave - 0.6, eave, 0.25)
+    _shadow(p, side, 0, deep, eave - 0.6, eave, 0.25)
+
+    def gable(wall: Wall) -> None:
+        _brickwork(p, wall, eave, eave + rise, BAKE_BUFF, rng)
+
+    roof = _ridge_roof(
+        p,
+        f,
+        BAKE_SHOP,
+        eave,
+        rise,
+        BAKE_TILES,
+        BAKE_BUFF,
+        rng,
+        cover="plain",
+        board=shade(BAKE_DRESSING, 0.7),
+        gable=gable,
+    )
+    _lichen(p, f, roof.planes[0], rng, 10)
+    _stack(
+        p,
+        f,
+        roof,
+        (u0 + 2.0, u0 + 2.9, v0 + 3.0, v0 + 3.9),
+        eave + rise + 1.0,
+        BAKE_DRESSING,
+        pots=2,
+    )
+    _stack(
+        p,
+        f,
+        roof,
+        (u1 - 2.6, u1 - 1.7, v0 + 3.0, v0 + 3.9),
+        eave + rise + 1.0,
+        BAKE_DRESSING,
+        pots=2,
+    )
+    _awning(p, f, lit, 0.4, 8.2, 3.75, 1.5, 0.6)
+    _gilt_pretzel(p, lit, 8.9, 4.3, 2.0, 2.8)
+
+
+def _bake_trough(p: Painter, f: Frame, u: float, v: float) -> None:
+    """A stone horse trough 2.4 m long at (u, v), full of water with the sky in it, and an iron
+    pump at its end."""
+    stone = (176, 170, 158)
+    _hall(p, f, (u - 1.2, u + 1.2, v - 0.4, v + 0.4), 0, 0.7, stone, None)
+    a = f.at
+    p.polygon(
+        [a(u - 1.05, v - 0.27, 0.62), a(u + 1.05, v - 0.27, 0.62)]
+        + [a(u + 1.05, v + 0.27, 0.62), a(u - 1.05, v + 0.27, 0.62)],
+        (96, 128, 146),
+    )
+    _bar(p, a(u - 0.9, v - 0.1, 0.63), a(u - 0.1, v + 0.2, 0.63), 0.06 * M, (176, 204, 220))
+    _rod3(p, f, (u + 1.5, v, 0.0), (u + 1.5, v, 1.4), 0.2, BAKE_IRON)
+    _rod3(p, f, (u + 1.5, v, 1.2), (u + 1.15, v, 1.0), 0.08, BAKE_IRON)
+    _rod3(p, f, (u + 1.5, v, 1.4), (u + 1.9, v - 0.2, 1.7), 0.06, BAKE_IRON)
+
+
+def _bake_rick(p: Painter, f: Frame, u: float, v: float, rng: random.Random) -> None:
+    """A round rick of hay for the van horses at (u, v), its sides combed down in straw and its
+    top thatched to a point, a ladder leant on it."""
+    hay = BAKE_HAY
+    _cylinder(p, f, (u, v, 0.0), (u, v, 2.6), 1.7, hay, r1=1.85, steps=20)
+    for _ in range(40):
+        t_ = rng.uniform(-2.4, 0.9)
+        z = rng.uniform(0.2, 2.4)
+        x, y = f.at(u + 1.75 * math.cos(t_), v + 1.75 * math.sin(t_), z)
+        tone = shade(hay, rng.choice((0.8, 0.9, 1.1, 1.18)))
+        _bar(p, (x, y), (x + rng.uniform(-0.1, 0.1) * M, y + 0.35 * M), 0.05 * M, tone)
+    _cylinder(p, f, (u, v, 2.6), (u, v, 4.8), 2.0, (176, 150, 92), r1=0.15, steps=20)
+    _rod3(p, f, (u, v, 4.6), (u, v, 5.2), 0.12, (120, 100, 70))
+    _rod3(p, f, (u + 1.3, v - 1.6, 0.0), (u + 0.7, v - 1.0, 3.0), 0.08, BAKE_WOOD)
+    _rod3(p, f, (u + 1.7, v - 1.2, 0.0), (u + 1.1, v - 0.6, 3.0), 0.08, BAKE_WOOD)
+    for z in np.linspace(0.4, 2.7, 6):
+        k = z / 3.0
+        _rod3(
+            p,
+            f,
+            (u + 1.3 - 0.6 * k, v - 1.6 + 0.6 * k, z),
+            (u + 1.7 - 0.6 * k, v - 1.2 + 0.6 * k, z),
+            0.06,
+            BAKE_WOOD,
+        )
+
+
+def _bake_parked_van(
+    p: Painter, f: Frame, u: float, v: float, body: RGB, rng: random.Random
+) -> None:
+    """A bread van standing in the van yard out of harness, its shafts down on the setts."""
+    for dv in (-0.45, 0.45):
+        _rod3(p, f, (u + 3.4, v + dv, 1.0), (u + 5.6, v + dv, 0.05), 0.07, BAKE_WOOD)
+    _bread_van(p, f, u, v, body, rng, horse=None)
+
+
+def mega_bakery() -> Sprite:
+    """A great bread works filling its cell: at its back a bakehouse of four storeys in red brick
+    banded in buff, its ovens glowing through the ground floor, rows of tall arched windows over
+    them, louvred vents breathing steam and a giant gilt loaf on its roof; at its end a mill tower
+    of seven storeys with loading doors climbing its front to a lucam whose jib hoists a sack
+    off a dray; before its other end four concrete flour silos under a boarded elevator house fed
+    by a leg from a siding where flour wagons wait along the cell's edge; a round boiler chimney
+    smoking behind. Before the bakehouse a dock under an iron canopy where bread vans draw up for
+    the trays, a van yard of setts with the fleet standing out of harness, the stables for the
+    van horses with heads looking out of their doors and a horse at the trough, and by the gate
+    the works' shop under its striped awning with a crowd before it and the gilt pretzel hung
+    out."""
+    rng = random.Random(1896)
+    p = Painter(76, 76, (38, 56))
+    f = _frame(0.0, 0.0)
+    su = BAKE_SIDING_U
+    _bake_yard(
+        p,
+        f,
+        [
+            (-24.5, -6.0),
+            (-24.5, 10.4),
+            (-14.2, 10.4),
+            (-14.2, 10.0),
+            (14.8, 10.0),
+            (14.8, 8.8),
+            (su - 1.6, 8.8),
+            (su - 1.6, -10.0),
+            (15.6, -16.3),
+            (3.0, -16.3),
+            (-4.6, -7.0),
+            (-4.6, -6.0),
+        ],
+        "setts",
+        31,
+    )
+    _bake_yard(p, f, [(-4.8, -7.4), (3.2, -16.6), (3.2, -32.0), (-4.8, -32.0)], "setts", 32)
+    _bake_yard(
+        p,
+        f,
+        [(2.4, -23.4), (15.8, -23.4), (15.8, -26.4), (2.4, -26.4)],
+        "flagstones",
+        33,
+        kerb=True,
+        fray=0.0,
+    )
+    _bake_yard(
+        p, f, [(-23.6, -14.2), (-4.8, -14.2), (-4.8, -19.6), (-23.6, -19.6)], "earth", 34, fray=0.8
+    )
+    _bake_yard(p, f, [(-8.0, 22.4), (-1.0, 22.4), (-1.0, 28.0), (-8.0, 28.0)], "cinders", 35)
+    _siding(p, f, su, -8.6, 12.0)
+    chimney = (-4.5, 25.0)
+    _cylinder(
+        p, f, (*chimney, 0.0), (*chimney, 30.0), 1.5, BAKE_DRESSING, r1=1.05, steps=18, gloss=0.08
+    )
+    for z in (27.5, 29.4):
+        _cylinder(
+            p, f, (*chimney, z), (*chimney, z + 0.5), 1.25, shade(BAKE_DRESSING, 1.1), steps=18
+        )
+    _cylinder(p, f, (*chimney, 29.9), (*chimney, 30.4), 1.15, BAKE_SOOT, steps=18)
+    _flue_smoke(p, *f.at(*chimney, 30.5), 1.0, (168, 164, 166))
+    mill, jib_s, jib_z = _bake_mill(p, f, rng)
+    _bake_works(p, f, rng)
+    _bake_dock(p, f, rng)
+    _bake_silos(p, f, rng)
+    _flour_wagon(p, f, su, 5.6, 11.6, rng)
+    _flour_wagon(p, f, su, -1.4, 4.6, rng)
+    _flour_wagon(p, f, su, -8.4, -2.4, rng)
+    _handcart(p, f, su - 2.7, 1.0, 6, rng)
+    _figure(p, f, su - 2.5, -0.8, (110, 96, 80), head="cap", facing=-1)
+    u0, _, v0, _ = BAKE_MILL
+    _dray(p, f, u0 + 1.9, v0 - 2.0, 8, rng)
+    _figure(p, f, u0 + 6.6, v0 - 3.3, (92, 84, 70), head="cap", facing=-1)
+    _jib(p, f, mill, jib_s, jib_z, 2.0, jib_z - 2.6, rng)
+    _bake_rick(p, f, -27.0, 6.0, rng)
+    for k, body in enumerate((BAKE_VAN, (46, 70, 54), BAKE_VAN, BAKE_VAN)):
+        _bake_parked_van(p, f, 14.4, 3.2 - 2.6 * k, body, rng)
+    _bake_stables(p, f, rng)
+    _bake_trough(p, f, -17.0, -17.2)
+    _horse(p, f, -14.2, -16.6, (122, 78, 46), socks=True)
+    _figure(p, f, -11.8, -17.1, (70, 64, 58), head="cap", facing=-1)
+    _horse(p, f, -8.0, -0.6, (60, 50, 44))
+    _figure(p, f, -5.6, -1.2, (52, 56, 70), head="cap", facing=-1)
+    _handcart(p, f, 1.5, -5.0, 5, rng)
+    _figure(p, f, 4.0, -2.4, BAKE_WHITE, legs=(200, 198, 190), head="baker", apron=(236, 234, 228))
+    _bread_van(p, f, 4.5, -9.0, (46, 70, 54), rng, horse=BAKE_BAY)
+    _bake_shop(p, f, rng)
+    crowd = (
+        ((4.0, -24.6), (126, 70, 82), "bonnet", True),
+        ((5.1, -24.0), (52, 56, 70), "top", False),
+        ((6.3, -25.0), (92, 110, 150), "bonnet", True),
+        ((7.6, -24.2), (150, 120, 84), "cap", False),
+        ((9.0, -24.8), (140, 60, 56), "bonnet", True),
+        ((11.4, -24.3), (64, 84, 66), "bonnet", True),
+        ((13.4, -24.9), (46, 44, 52), "top", False),
+    )
+    for (cu, cv), coat, head, skirt in sorted(crowd, key=lambda c: c[0][0] - c[0][1]):
+        _figure(
+            p,
+            f,
+            cu,
+            cv,
+            coat,
+            head=head,
+            hat=(236, 230, 214) if head == "bonnet" else (40, 36, 36),
+            skirt=skirt,
+            apron=(232, 228, 216) if skirt and rng.random() < 0.5 else None,
+            basket=skirt and rng.random() < 0.6,
+            facing=-1 if rng.random() < 0.5 else 1,
+        )
+    _bread_basket(p, f, 2.2, -24.2)
     return p.sprite()

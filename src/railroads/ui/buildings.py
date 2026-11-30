@@ -70,6 +70,7 @@ DOTS: dict[BuildingKind, tuple[RGB, float]] = {
     BuildingKind.WINERY: ((142, 26, 66), 0.14),
     BuildingKind.REFINERY: ((208, 188, 66), 0.16),
     BuildingKind.CHEMICAL_WORKS: ((142, 214, 102), 0.16),
+    BuildingKind.NITROGEN_WORKS: ((204, 184, 140), 0.16),
     BuildingKind.ELECTRONICS_PLANT: ((76, 214, 220), 0.16),
     BuildingKind.CAR_FACTORY: ((230, 76, 128), 0.18),
     BuildingKind.CAR_DEALER: ((250, 120, 170), 0.16),
