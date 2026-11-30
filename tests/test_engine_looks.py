@@ -11,7 +11,7 @@ from railroads.ui.pixel.projection import PixelProjection
 from railroads.ui.pixel.train_layer import TrainLayer, engine_picture
 from railroads.ui.pixel.train_scale import COUPLING, SCALE
 from railroads.ui.pixel.trains import ENGINES, MODELS, Look, train_sprites
-from railroads.ui.pixel.wagons import car_half
+from railroads.ui.pixel.wagons import PLANE_PARTS, car_half
 
 
 def sheet_key() -> tuple[float, ...]:
@@ -105,6 +105,32 @@ def test_an_express_leads_its_coaches_with_the_dining_car() -> None:
         (Look.DINING, generation),
         (Good.PASSENGERS, True, generation),
     ]
+
+
+def plane_train() -> Train:
+    train = Train("Aircraft works", engine="universal_diesel")
+    train.cars = [Car(Good.PLANES, load=1.0) for _ in range(12)]
+    return train
+
+
+def test_plane_wagons_along_a_train_carry_one_part_or_another() -> None:
+    train = plane_train()
+
+    looks = [look for look, _ in TrainLayer._parts(train)][1:]
+
+    parts = {look[2] for look in looks}
+    assert parts <= set(PLANE_PARTS)
+    assert len(parts) > 1
+    assert all(look in MODELS for look in looks)
+
+
+def test_a_plane_wagon_keeps_its_part_from_one_frame_to_the_next() -> None:
+    train = plane_train()
+    first = TrainLayer._parts(train)
+
+    again = TrainLayer._parts(train)
+
+    assert again == first
 
 
 def test_cars_behind_a_maglev_are_drawn_in_its_own_look() -> None:
