@@ -1,0 +1,88 @@
+import itertools
+import math
+
+import pytest
+
+from builders import flat_map, layer
+from railroads.sim.constructions import Constructions, Track
+from railroads.sim.game import Game
+from railroads.sim.tilemap import Terrain
+from railroads.sim.track_rules import Bridge, TrackBed
+from railroads.sim.trains import Stop, Train
+from railroads.ui.pixel.projection import PixelProjection
+from railroads.ui.pixel.track_art import BRIDGE_RISE, TrackArt
+from railroads.ui.pixel.train_layer import Lanes
+
+WEST, EAST = (7, 2), (7, 16)
+RIVER = 9
+
+
+def bridged() -> tuple[Game, TrackArt]:
+    terrain = layer(14, 20, Terrain.LAND)
+    terrain[:, RIVER] = Terrain.RIVER
+    game = Game(Constructions(flat_map(14, 20, terrain=terrain)))
+    game.finances.cash = 100_000_000.0
+    game.build_station(WEST)
+    game.build_station(EAST)
+    assert game.lay_track(WEST, EAST, bridge=Bridge.WOOD).ok
+    constructions = game.constructions
+    projection = PixelProjection.of(constructions.tile_map.grid, 0.0, 1.0)
+    return game, TrackArt(constructions.tile_map, constructions, projection)
+
+
+def piece_in(game: Game, column: int) -> Track:
+    return next(piece for piece in game.constructions.track() if piece.cell[1] == column)
+
+
+def test_a_bridge_carries_its_track_high_over_the_river() -> None:
+    game, track = bridged()
+    bridge = piece_in(game, RIVER)
+
+    rises = [track.rise_at(bridge, share) for share in (0.0, 0.5, 1.0)]
+
+    assert bridge.bed == TrackBed.BRIDGE
+    assert rises == [BRIDGE_RISE] * 3
+
+
+def test_track_beside_a_bridge_climbs_from_the_ground_to_its_deck() -> None:
+    game, track = bridged()
+    beside = piece_in(game, RIVER + 1)
+
+    ends = sorted(track.rise_at(beside, share) for share in (0.0, 1.0))
+
+    assert ends == [0.0, BRIDGE_RISE]
+
+
+def test_track_away_from_a_bridge_lies_on_the_ground() -> None:
+    game, track = bridged()
+    away = piece_in(game, RIVER + 3)
+
+    rises = [track.rise_at(away, share) for share in (0.0, 0.5, 1.0)]
+
+    assert rises == [0.0] * 3
+
+
+def test_a_train_crossing_a_bridge_rides_on_its_deck() -> None:
+    game, track = bridged()
+    train = Train("Test", stops=[Stop(WEST), Stop(EAST)])
+    way = game.railway.route(WEST, EAST)
+    assert way is not None
+    train.path = way[0]
+    halfway = sum(math.dist(a, b) for a, b in itertools.pairwise(train.path)) / 2
+
+    rise = Lanes(track).rise(train.path, halfway)
+
+    assert rise == pytest.approx(BRIDGE_RISE)
+
+
+def test_a_bridge_is_drawn_standing_up_over_the_river() -> None:
+    game, track = bridged()
+    bridge = piece_in(game, RIVER)
+    grid = game.tile_map.grid
+    x, y = (int(v) for v in track.projection.to_pixels(*grid.center(*bridge.cell)))
+    left, top = x - 32, y - 32
+
+    picture = track.layer([bridge], left, top, 64, 64)
+
+    deck = picture[32 - round(BRIDGE_RISE), 32, 3]
+    assert deck > 0.5
