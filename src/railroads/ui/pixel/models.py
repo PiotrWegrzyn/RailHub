@@ -45,6 +45,7 @@ LOW_DARK, LOW_HEIGHT = 0.25, 0.08
 # Polished metal close up mirrors what is round it, tinted by its own colour: where the view
 # bounces up off it the sky, brightest at the horizon, and where it bounces down the layout's
 # grass; its highlight from the light shines GLINT times as bright again for each part polish.
+# Matte paint, of a polish below 0, loses that share of the highlight paint catches.
 HORIZON: RGB = (252, 250, 244)
 SKY: RGB = (204, 216, 230)
 GROUND: RGB = (104, 116, 84)
@@ -73,7 +74,8 @@ class Face:
     """A flat face of a model; a `fine` one is a small detail drawn only when the model is drawn
     big enough to show it, a `finest` one only when it is drawn bigger still, at the closest
     zooms, and a `coarse` one stands in for fine ones when it is not. A `polish`ed one is
-    metal that close up mirrors that share of what is round it, from 0 for paint to 1."""
+    metal that close up mirrors that share of what is round it, from 0 for paint to 1; one below
+    0 is matte, catching that share less of the highlight paint catches, none at -1."""
 
     corners: list[Vec3]
     color: RGB
@@ -133,7 +135,8 @@ class Model:
 
     @contextmanager
     def polished(self, polish: float) -> Iterator[None]:
-        """Marks every face added within as metal mirroring `polish` of what is round it."""
+        """Marks every face added within as metal mirroring `polish` of what is round it, or
+        below 0 as matte."""
         start = len(self.faces)
         yield
         self.faces[start:] = [replace(face, polish=polish) for face in self.faces[start:]]
@@ -189,9 +192,12 @@ class Model:
         z: tuple[float, float],
         color: RGB,
         round: float = BODY_ROUND,
+        longest: float | None = None,
     ) -> None:
         """A box far out; up close the same box with its top edges rounded `round` over and its
-        upright corners and ends' top edges cut back a little, like a pressed or planked body."""
+        upright corners and ends' top edges cut back a little, like a pressed or planked body,
+        and with `longest` its faces cut into lengths no longer than that along the track, so
+        what lies on its top, such as a load, is painted after the part it lies on."""
         if self.skipping:
             return
         with self.coarse():
@@ -202,10 +208,12 @@ class Model:
         r = min(round, (v1 - v0) / 3, (z1 - z0) / 3)
         cut = min(r * 0.6, (u1 - u0) / 6)
         middle = ((u0 + u1) / 2, (v0 + v1) / 2, (z0 + z1) / 2)
+        span = (u1 - cut) - (u0 + cut)
+        count = max(1, math.ceil(span / longest)) if longest else 1
+        full = _rounded_section(v0, v1, z0, z1, r)
         sections = [
             (u0, _rounded_section(v0 + cut, v1 - cut, z0, z1 - cut, r)),
-            (u0 + cut, _rounded_section(v0, v1, z0, z1, r)),
-            (u1 - cut, _rounded_section(v0, v1, z0, z1, r)),
+            *((u0 + cut + span * k / count, full) for k in range(count + 1)),
             (u1, _rounded_section(v0 + cut, v1 - cut, z0, z1 - cut, r)),
         ]
         with self.fine():
@@ -702,16 +710,17 @@ def fine_shades(
     """Faces' colours shaded close up: by how much each faces the light (`lit`, 0 to 1) and the
     way halfway between the light and the viewer (`shine`), and how high its middle is (`low`);
     polished ones mixed with what they mirror, by how high up the view bounces off them
-    (`mirror`, -1 to 1)."""
+    (`mirror`, -1 to 1), and matte ones, of a `polish` below 0, catching less highlight."""
     level = np.floor(lit * (FINE_SHADES - 1) + 0.5) / (FINE_SHADES - 1)
     shadow = 1 - LOW_DARK * np.clip(1 - low / LOW_HEIGHT, 0, 1)
     factor = (FINE_DARK + (FINE_LIGHT - FINE_DARK) * level) * shadow
     glint = SHINE * np.clip(shine, 0, 1) ** SHINE_POWER
     rgb = colors * factor[:, None]
     if polish is not None and mirror is not None and polish.any():
+        metal = np.clip(polish, 0, 1)
         mirrored = _mirrored(colors, mirror) * shadow[:, None]
-        rgb = rgb + polish[:, None] * (mirrored - rgb)
-        glint = glint * (1 + GLINT * polish)
+        rgb = rgb + metal[:, None] * (mirrored - rgb)
+        glint = glint * np.where(polish > 0, 1 + GLINT * polish, 1 + np.clip(polish, -1, 0))
     rgb = np.clip(np.rint(rgb + 255 * glint[:, None]), 0, 255)
     return rgb.astype(np.int64).tolist()
 
