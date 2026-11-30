@@ -3,6 +3,7 @@ import pytest
 
 from builders import flat_map
 from railroads.sim.constructions import (
+    BUILT_LOG,
     CELL_SPACE,
     RAILWAY_LOG,
     Building,
@@ -306,6 +307,33 @@ def test_track_branching_off_track_in_its_cell_takes_only_the_room_its_widest_pi
 
     assert problem is None
     assert constructions.space_left((6, 6)) == CELL_SPACE - 4
+
+
+def test_constructions_tell_the_cells_built_in_or_cleared_since_a_version() -> None:
+    constructions = Constructions(flat_map())
+    house = Building((4, 4), BuildingKind.HOUSE)
+    constructions.build(house)
+    before = constructions.version
+    constructions.build(Track((2, 3), (0, 6)))
+    constructions.remove(house)
+
+    changed = constructions.changed_since(before)
+
+    assert changed == {(2, 3), (4, 4)}
+    assert constructions.changed_since(constructions.version) == set()
+
+
+def test_constructions_cannot_tell_what_changed_further_back_than_they_keep() -> None:
+    constructions = Constructions(flat_map())
+    before = constructions.version
+    for _ in range(BUILT_LOG // 2 + 1):
+        piece = Track((2, 3), (0, 6))
+        constructions.build(piece)
+        constructions.remove(piece)
+
+    changed = constructions.changed_since(before)
+
+    assert changed is None
 
 
 def test_the_railway_tells_the_cells_it_changed_in_since_a_version() -> None:
