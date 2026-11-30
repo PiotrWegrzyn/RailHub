@@ -204,6 +204,9 @@ GOOD_COLORS: Mapping[Good, Rgba] = {
 }
 CAR_EMPTY = (0.17, 0.15, 0.13, 1.0)
 CAR_LOADED = (0.62, 0.45, 0.2, 0.75)
+PAGE_COLOURS.update(
+    {CAR_EMPTY: palette.from_hex("#D9CAB4"), CAR_LOADED: (*palette.BRONZE[:3], 0.75)}
+)
 CHIP_SIZE = (24.0, 28.0)
 CHIP_ICON = 20.0
 # On-screen size of a good's icon; the texture holds each icon this many times over, so that the
