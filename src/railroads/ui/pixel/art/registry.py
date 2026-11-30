@@ -131,6 +131,7 @@ from railroads.ui.pixel.art.industry import (
     sugar_refinery,
     tannery,
     winery,
+    works,
 )
 from railroads.ui.pixel.art.luxury_crafts import crystal_glassworks, perfumery, sculptor
 from railroads.ui.pixel.art.luxury_houses import chocolate_factory, fashion_house, piano_factory
@@ -273,6 +274,7 @@ SPRITES: dict[str, Callable[[], Sprite]] = {
     "winery": winery,
     "refinery": refinery,
     "chemical_works": chemical_works,
+    "nitrogen_works": lambda: works((210, 190, 146), (140, 124, 92), (238, 232, 214), 1),
     "electronics_plant": electronics_plant,
     "car_factory": car_factory,
     "car_dealer": car_dealer,

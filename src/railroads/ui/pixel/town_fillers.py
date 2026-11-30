@@ -50,15 +50,22 @@ def cell_sixths(constructions: Constructions) -> dict[Cell, list[str | None]]:
     edge of the cell it faces: a kind of filler, "lawn" or "setts" under a building, or None
     where the map's own ground shows."""
     sixths: dict[Cell, list[str | None]] = {}
-    for cell, side, kind in (*town_fillers(constructions), *building_grounds(constructions)):
+    levels = town_levels(constructions)
+    for cell, side, kind in (
+        *town_fillers(constructions, levels),
+        *building_grounds(constructions, levels),
+    ):
         sixths.setdefault(cell, [None] * CELL_SPACE)[side] = kind
     return sixths
 
 
-def town_fillers(constructions: Constructions) -> list[tuple[Cell, int, str]]:
-    """Every filler on the map: its cell, the edge of the cell its sixth faces, and its kind."""
+def town_fillers(
+    constructions: Constructions, levels: dict[Cell, str]
+) -> list[tuple[Cell, int, str]]:
+    """Every filler on the map, from the town cells' `levels` (town_levels): its cell, the edge
+    of the cell its sixth faces, and its kind."""
     fillers = []
-    for cell, kind in town_levels(constructions).items():
+    for cell, kind in levels.items():
         if kind == "garden" and table_hash(*cell, VEGETABLE_SEED) < VEGETABLE_SHARE:
             kind = "vegetables"
         used = sum(one.space for one in constructions.at(cell))
@@ -67,11 +74,12 @@ def town_fillers(constructions: Constructions) -> list[tuple[Cell, int, str]]:
     return fillers
 
 
-def building_grounds(constructions: Constructions) -> list[tuple[Cell, int, str]]:
+def building_grounds(
+    constructions: Constructions, levels: dict[Cell, str]
+) -> list[tuple[Cell, int, str]]:
     """The ground under every sixth a building stands on, but for what keeps its own ground
     (OWN_GROUND) and cells with track or a station: its cell, the edge its sixth faces, and
-    "setts" among paved fillers (PAVED) or "lawn"."""
-    levels = town_levels(constructions)
+    "setts" among paved fillers (PAVED, by the town cells' `levels`) or "lawn"."""
     stations = set(constructions.every_station_cell())
     grounds = []
     for cell, standing in constructions.cells():
