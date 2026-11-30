@@ -423,12 +423,22 @@ def test_a_part_on_a_hillside_leans_with_the_ground() -> None:
     assert _tilted(tilt, 0.0, 0.0, 10.0, 0.0)[1] < 0.0
 
 
-def test_a_part_climbing_up_the_screen_is_stretched_rather_than_sheared() -> None:
+def test_a_part_on_a_slope_across_the_screen_is_turned_whole_not_bent() -> None:
+    ends = [((0.05, 0.0), (-0.05, 0.0), 2.0)]
+
+    (tilt,) = _tilts(ends, np.array([10.0, -10.0]), np.array([0.0, 0.0]), np.zeros(2))
+
+    assert tilt is not None
+    above = _tilted(tilt, 0.0, 0.0, 0.0, -10.0)
+    assert above[0] < 0.0
+
+
+def test_a_part_climbing_up_the_screen_is_drawn_longer_along_it_not_turned() -> None:
     ends = [((0.0, 0.05), (0.0, -0.05), 2.0)]
 
     (tilt,) = _tilts(ends, np.array([0.0, 0.0]), np.array([-10.0, 10.0]), np.zeros(2))
 
     assert tilt is not None
-    lean, stretch = tilt
-    assert lean == 0.0
-    assert stretch > 1.0
+    a, b, c, d = tilt
+    assert (a, b, c) == pytest.approx((1.0, 0.0, 0.0))
+    assert d > 1.0
