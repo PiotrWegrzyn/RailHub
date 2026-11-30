@@ -1,0 +1,155 @@
+"""What fills the empty sixths of town cells, so a town reads as a model town rather than houses
+dotted over a meadow: gardens, parks, squares with a fountain and a market
+(railroads.ui.pixel.art.fillers), one module to a sixth; and the ground under the sixths
+buildings stand on, the same as the fillers round them: a mown lawn, or setts where the fillers
+are squares or the market.
+
+A town is a group of neighbouring cells with homes. A cell of it gets fillers in its empty
+sixths when at least DENSE_NEIGHBOURHOOD of the seven cells round it, itself among them, have
+buildings, and no track or station runs through it. What it gets follows the people living round
+it, in itself and its six neighbours, by the population the game counts for each home
+(railroads.sim.ladders.POINTS): gardens or vegetable plots (VEGETABLE_SHARE) below PARK_FROM,
+parks from it, squares from SQUARE_FROM, and each town's market in its busiest cell with room
+for it, if that reaches MARKET_FROM.
+Buildings outside such cells stand on a lawn too, unless they grow from the land or are ports,
+which keep their own ground."""
+
+from railroads.sim.constructions import (
+    CELL_SPACE,
+    PORT_KINDS,
+    Building,
+    BuildingKind,
+    Constructions,
+)
+from railroads.sim.grids import Cell, HexGrid
+from railroads.sim.ladders import Points, gives
+from railroads.ui.building_spots import first_edge
+from railroads.ui.pixel.ground_palette import GROWN_FROM_LAND
+from railroads.ui.pixel.noise import table_hash
+
+HOMES = frozenset(
+    (BuildingKind.HOUSE, BuildingKind.TENEMENT, BuildingKind.FLATS, BuildingKind.SKYSCRAPER)
+)
+DENSE_NEIGHBOURHOOD = 3
+PARK_FROM = 10
+SQUARE_FROM = 14
+MARKET_FROM = 14
+# The share of garden cells grown as vegetable plots instead, picked by each cell's random number
+# (VEGETABLE_SEED).
+VEGETABLE_SHARE = 0.5
+VEGETABLE_SEED = 91
+# The fillers whose cells are paved, so the buildings among them stand on setts.
+PAVED = ("square", "market")
+# What keeps its own ground and stands on no lawn or setts.
+OWN_GROUND = frozenset(PORT_KINDS) | GROWN_FROM_LAND
+
+
+def cell_sixths(constructions: Constructions) -> dict[Cell, list[str | None]]:
+    """What each sixth of every cell with fillers or ground under its buildings holds, by the
+    edge of the cell it faces: a kind of filler, "lawn" or "setts" under a building, or None
+    where the map's own ground shows."""
+    sixths: dict[Cell, list[str | None]] = {}
+    for cell, side, kind in (*town_fillers(constructions), *building_grounds(constructions)):
+        sixths.setdefault(cell, [None] * CELL_SPACE)[side] = kind
+    return sixths
+
+
+def town_fillers(constructions: Constructions) -> list[tuple[Cell, int, str]]:
+    """Every filler on the map: its cell, the edge of the cell its sixth faces, and its kind."""
+    fillers = []
+    for cell, kind in town_levels(constructions).items():
+        if kind == "garden" and table_hash(*cell, VEGETABLE_SEED) < VEGETABLE_SHARE:
+            kind = "vegetables"
+        used = sum(one.space for one in constructions.at(cell))
+        edge = first_edge(*cell)
+        fillers += [(cell, (slot + edge) % CELL_SPACE, kind) for slot in range(used, CELL_SPACE)]
+    return fillers
+
+
+def building_grounds(constructions: Constructions) -> list[tuple[Cell, int, str]]:
+    """The ground under every sixth a building stands on, but for what keeps its own ground
+    (OWN_GROUND) and cells with track or a station: its cell, the edge its sixth faces, and
+    "setts" among paved fillers (PAVED) or "lawn"."""
+    levels = town_levels(constructions)
+    stations = set(constructions.every_station_cell())
+    grounds = []
+    for cell, standing in constructions.cells():
+        if cell in stations or constructions.track_at(cell):
+            continue
+        ground = "setts" if levels.get(cell) in PAVED else "lawn"
+        edge = first_edge(*cell)
+        first = 0
+        for one in standing:
+            start, first = first, first + one.space
+            if isinstance(one, Building) and one.kind not in OWN_GROUND:
+                grounds += [
+                    (cell, (slot + edge) % CELL_SPACE, ground)
+                    for slot in range(start, start + one.space)
+                ]
+    return grounds
+
+
+def town_levels(constructions: Constructions) -> dict[Cell, str]:
+    """The kind of filler each town cell dense enough for them takes, by the people round it,
+    full cells too, whose buildings stand on the ground of their kind; each town's market goes
+    to its busiest cell with room for it."""
+    grid = constructions.tile_map.grid
+    if not isinstance(grid, HexGrid):
+        return {}
+    built: dict[Cell, list[Building]] = {}
+    used: dict[Cell, int] = {}
+    for cell, standing in constructions.cells():
+        used[cell] = sum(one.space for one in standing)
+        built[cell] = [one for one in standing if isinstance(one, Building)]
+    people = {
+        cell: sum(
+            count
+            for one in buildings
+            if one.kind in HOMES
+            for points, count in gives(one.kind)
+            if points == Points.POPULATION
+        )
+        for cell, buildings in built.items()
+    }
+    stations = set(constructions.every_station_cell())
+    levels: dict[Cell, str] = {}
+    for town in _towns(grid, {cell for cell, many in people.items() if many}):
+        ranked = []
+        for cell in town:
+            near = [cell, *grid.neighbours(*cell)]
+            if sum(bool(built.get(other)) for other in near) < DENSE_NEIGHBOURHOOD:
+                continue
+            if cell in stations or constructions.track_at(cell):
+                continue
+            ranked.append((sum(people.get(other, 0) for other in near), cell))
+        ranked.sort(reverse=True)
+        roomy = [cell for crowd, cell in ranked if used[cell] < CELL_SPACE and crowd >= MARKET_FROM]
+        for crowd, cell in ranked:
+            if roomy and cell == roomy[0]:
+                levels[cell] = "market"
+            elif crowd >= SQUARE_FROM:
+                levels[cell] = "square"
+            elif crowd >= PARK_FROM:
+                levels[cell] = "park"
+            else:
+                levels[cell] = "garden"
+    return levels
+
+
+def _towns(grid: HexGrid, homes: set[Cell]) -> list[list[Cell]]:
+    """The groups of neighbouring cells among `homes`, each in a steady order."""
+    towns, seen = [], set()
+    for start in sorted(homes):
+        if start in seen:
+            continue
+        town, todo = [], [start]
+        seen.add(start)
+        while todo:
+            cell = todo.pop()
+            town.append(cell)
+            for other in grid.neighbours(*cell):
+                if other in homes and other not in seen:
+                    seen.add(other)
+                    todo.append(other)
+        towns.append(sorted(town))
+    return towns
