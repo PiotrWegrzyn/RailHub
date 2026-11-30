@@ -770,7 +770,7 @@ def _snapped(
 # How much earlier than the rest of its cell the ground of its sixths is drawn, in art pixels
 # down the picture, so everything in the cell stands on it; and the sixths that are ground alone.
 GROUND_FIRST = 0.5
-BARE_GROUND = ("lawn", "setts", "rough")
+BARE_GROUND = ("lawn", "setts")
 
 
 def _fillers(
