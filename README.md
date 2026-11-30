@@ -708,7 +708,7 @@ window (H) lists the same.
 | Gasworks (era 2) | 120 gas | 60 coal (from 1700) |  |
 | Potter | 25 pots | 12.5 clay |  |
 | Tile works | 20 stove tiles | 10 clay, 5 sand |  |
-| Foundry (1800) | 25 castings | 9.5 iron ore (from era 2), 4.75 sand |  |
+| Foundry (1800) | 5 castings | 1.9 iron ore (from era 2), 0.95 sand |  |
 | Dairy | 70 dairy products | 46.2 milk |  |
 | Railway works |  | 120 steel (from era 2) |  |
 | Machine works (era 3) | 25 machinery | 25 steel (from era 2), 12.5 copper (from era 4) |  |
@@ -741,8 +741,8 @@ window (H) lists the same.
 | Mega potter | 156.2 pots | 78.12 clay |  |
 | Big tile works | 50 stove tiles | 25 clay, 12.5 sand |  |
 | Mega tile works | 125 stove tiles | 62.5 clay, 31.25 sand |  |
-| Big foundry (1800) | 62.5 castings | 23.75 iron ore (from era 2), 11.88 sand |  |
-| Mega foundry (1800) | 156.2 castings | 59.38 iron ore (from era 2), 29.69 sand |  |
+| Big foundry (1800) | 12.5 castings | 4.75 iron ore (from era 2), 2.375 sand |  |
+| Mega foundry (1800) | 31.25 castings | 11.88 iron ore (from era 2), 5.938 sand |  |
 | Big dairy | 262.5 dairy products | 173.2 milk |  |
 | Mega dairy | 984.4 dairy products | 649.7 milk |  |
 | Big gun factory (era 3) | 150 guns | 81 steel (from era 2), 40.5 planks |  |
