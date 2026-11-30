@@ -44,7 +44,9 @@ from railroads.ui.pixel.gl_util import (
     GL,
     HEADER,
     FrameBuffer,
+    Region,
     RenderTarget,
+    cut_to,
     gl_program,
     new_texture,
     restore_gl_state,
@@ -418,9 +420,15 @@ class GroundShader:
             self._shown = shown
         return self._screen.texture
 
-    def blow_up_onto(self, target: RenderTarget, pixels: npt.NDArray[np.uint8], times: int) -> None:
+    def blow_up_onto(
+        self,
+        target: RenderTarget,
+        pixels: npt.NDArray[np.uint8],
+        times: int,
+        region: Region | None = None,
+    ) -> None:
         """Draws a chunk's RGBA pixels into `target`, premultiplied by their alpha, each
-        repeated `times` times each way."""
+        repeated `times` times each way; with `region` only into those of its pixels."""
         small = new_texture()
         rows, cols = pixels.shape[:2]
         data = np.ascontiguousarray(pixels)
@@ -435,7 +443,7 @@ class GroundShader:
             "premultiply": ("1i", (1,)),
             "art": ("1i", (0,)),
         }
-        self._run(target, self._programs.blow_up, uniforms, (small,))
+        self._run(target, self._programs.blow_up, uniforms, (small,), region)
         GL.glDeleteTextures(1, [small])
 
     def set_surfaces(self, ground: cpu.Ground, version: object) -> None:
@@ -544,11 +552,19 @@ class GroundShader:
         self._run(self._groves, self._programs.canopy, uniforms | {"mode": ("1i", (1,))}, inputs)
         GL.glDeleteTextures(1, [listed])
 
-    def dress_onto(self, target: RenderTarget, chunk: tuple[int, int], k: int, times: int) -> None:
+    def dress_onto(
+        self,
+        target: RenderTarget,
+        chunk: tuple[int, int],
+        k: int,
+        times: int,
+        region: Region | None = None,
+    ) -> None:
         """Draws what `lay_surfaces` worked out for a chunk into `target`, premultiplied by its
         alpha, raised with the ground where it rises and laid with the ground's texture finely,
         crops out of the reach of crowns with blades, groves worked out at every pixel
-        under it: `k` pixels to an art pixel, blown up `times` times each way (DRESS)."""
+        under it: `k` pixels to an art pixel, blown up `times` times each way (DRESS); with
+        `region` only into those of its pixels."""
         left, top = chunk[0] * CHUNK, chunk[1] * CHUNK
         uniforms = {
             "chunk_origin": ("2i", (left, top)),
@@ -576,7 +592,7 @@ class GroundShader:
             self._table,
             self._chunk_roads,
         )
-        self._run(target, self._programs.dress, uniforms, inputs)
+        self._run(target, self._programs.dress, uniforms, inputs, region)
 
     def chunk_inputs(self, chunk: tuple[int, int]) -> ChunkInputs:
         """What `lay_surfaces` last worked out that what stands on a chunk reads: its raised
@@ -621,14 +637,16 @@ class GroundShader:
         program: int,
         uniforms: dict[str, tuple[str, tuple]],
         inputs: tuple[int, ...],
+        region: Region | None = None,
     ) -> None:
-        """Draws `program` over the whole of `target`, reading `inputs` from texture units 0 on."""
+        """Draws `program` over the whole of `target`, or only `region` of it, reading `inputs`
+        from texture units 0 on."""
         saved = saved_gl_state()
         try:
             GL.glBindFramebuffer(GL.GL_FRAMEBUFFER, target.framebuffer)
             GL.glViewport(0, 0, *target.size)
             GL.glDisable(GL.GL_BLEND)
-            GL.glDisable(GL.GL_SCISSOR_TEST)
+            cut_to(region)
             use(program, uniforms, inputs)
             GL.glBindVertexArray(self._vao)
             GL.glDrawArrays(GL.GL_TRIANGLE_STRIP, 0, 4)

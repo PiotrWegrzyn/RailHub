@@ -35,7 +35,9 @@ from railroads.ui.pixel.gl_util import (
     HEADER,
     ChunkTexture,
     FrameBuffer,
+    Region,
     RenderTarget,
+    cut_to,
     free_textures,
     gl_program,
     new_texture,
@@ -428,6 +430,29 @@ def standing(
     return Standing(sprite[order].astype(np.int64), corner, size, len(under))
 
 
+def around(parts: tuple[Box, ...], span: int) -> Region | None:
+    """The smallest region of a chunk's texture `span` pixels each way holding all these parts
+    of it; None for the whole of it, or for no parts, which stand for the whole."""
+    if not parts:
+        return None
+    left = min(part[0] for part in parts)
+    top = min(part[1] for part in parts)
+    right = max(part[0] + part[2] for part in parts)
+    bottom = max(part[1] + part[3] for part in parts)
+    if (left, top, right, bottom) == (0, 0, span, span):
+        return None
+    return left, top, right - left, bottom - top
+
+
+def _overlap(one: Box, other: Box) -> bool:
+    return (
+        one[0] < other[0] + other[2]
+        and other[0] < one[0] + one[2]
+        and one[1] < other[1] + other[3]
+        and other[1] < one[1] + one[3]
+    )
+
+
 def tiles(span: int, quality: int, box: tuple[float, float, float, float]) -> list[tuple]:
     """The parts of a chunk `span` pixels each way the track is drawn finely in, one at a time,
     each no bigger than a PAGE once `quality` times finer: as left, top, width and height in the
@@ -582,24 +607,26 @@ class StandShader:
         pixels to an art pixel and blown up to `scale`, or `ground` if the CPU drew it, with
         everything in `scenery` standing in the chunk and the track (`track`, as
         TrackShapes.packed) over it. The whole of it, or each of its `parts` (boxes of its
-        pixels: left, top, width and height) a texture of its own."""
+        pixels: left, top, width and height) a texture of its own, the graphics card drawing
+        only the pixels round them."""
         free_textures()
         pages = self.pages(sheet_for(scale))
         span = CHUNK * scale
         times = scale // k
+        region = around(parts, span)
         ground_shader = self._ground
         ground_shader.lay_surfaces(chunk, k)
         self._made.fit(span, span)
         if ground is None:
-            ground_shader.dress_onto(self._made, chunk, k, times)
+            ground_shader.dress_onto(self._made, chunk, k, times, region)
         else:
-            ground_shader.blow_up_onto(self._made, ground, span // ground.shape[1])
+            ground_shader.blow_up_onto(self._made, ground, span // ground.shape[1], region)
         laid = standing_in(pages, scenery, chunk, scale)
-        self._stand_sprites(laid, span, 0, laid.under)
+        self._stand_sprites(laid, span, 0, laid.under, region)
         shapes = TrackShapes.unpacked(track)
         if len(shapes.triangles):
-            self._lay_track(shapes, span, ground_shader.chunk_inputs(chunk))
-        self._stand_sprites(laid, span, laid.under, len(laid.sprite))
+            self._lay_track(shapes, span, ground_shader.chunk_inputs(chunk), region)
+        self._stand_sprites(laid, span, laid.under, len(laid.sprite), region)
         return [self._finished(box) for box in parts or ((0, 0, span, span),)]
 
     def pages(self, density: int) -> _Pages:
@@ -613,7 +640,9 @@ class StandShader:
         self._pages.move_to_end(density)
         return pages
 
-    def _stand_sprites(self, laid: _Laid, span: int, first: int, last: int) -> None:
+    def _stand_sprites(
+        self, laid: _Laid, span: int, first: int, last: int, region: Region | None
+    ) -> None:
         if first == last:
             return
         vertices, runs = laid.vertices[first * 6 : last * 6], laid.runs(first, last)
@@ -629,16 +658,22 @@ class StandShader:
                 self._sprites,
                 (start, count),
                 (GL_FUNC_ADD, GL_ONE, GL_ONE_MINUS_SRC_ALPHA),
+                region,
             )
 
-    def _lay_track(self, shapes: TrackShapes, span: int, inputs: ChunkInputs) -> None:
+    def _lay_track(
+        self, shapes: TrackShapes, span: int, inputs: ChunkInputs, region: Region | None
+    ) -> None:
         q = shapes.quality
         corners = shapes.triangles[:, :2] / q
         box = (*corners.min(axis=0), *corners.max(axis=0))
+        laid = tiles(span, q, box)
+        if region is not None:
+            laid = [tile for tile in laid if _overlap(tile, region)]
         self._shapes.fill(shapes.triangles)
         self._lifts.fill(shapes.lifts)
         add = (GL_FUNC_ADD, GL_ONE, GL_ONE_MINUS_SRC_ALPHA)
-        for left, top, width, height in tiles(span, q, box):
+        for left, top, width, height in laid:
             fine = (0, 0, width * q, height * q)
             place = {
                 "origin": ("2f", (float(left * q), float(top * q))),
@@ -694,6 +729,7 @@ class StandShader:
                 None,
                 (0, 4),
                 add,
+                region,
             )
 
     def _finished(self, box: Box) -> ChunkTexture:
@@ -749,15 +785,17 @@ class StandShader:
         geometry: _Geometry | None,
         vertices: tuple[int, int],
         blend: tuple[int, int, int] | None,
+        region: Region | None = None,
     ) -> None:
         """Draws `vertices` (first and count) of `geometry` as triangles with `program` into
         `viewport` of `target`, or the whole viewport without geometry, blended by `blend`
-        (equation, source and destination factors) or over what is there."""
+        (equation, source and destination factors) or over what is there; with `region` only
+        into those of its pixels."""
         saved = saved_gl_state()
         try:
             GL.glBindFramebuffer(GL.GL_FRAMEBUFFER, target.framebuffer)
             GL.glViewport(*viewport)
-            GL.glDisable(GL.GL_SCISSOR_TEST)
+            cut_to(region)
             if blend is None:
                 GL.glDisable(GL.GL_BLEND)
             else:
