@@ -215,6 +215,7 @@ class GrowthWindow:
         height = -FOOTER_HEIGHT if self.ladder is not None else 0.0
         imgui.begin_child("growthrows", (0, height), imgui.ChildFlags_.borders.value)
         _wrapped(TEXT_DIM, "New ones the map may get; pick one to see where on the map.")
+        _draw_headings()
         for odds in rows:
             picked = odds.ladder is self.ladder
             if imgui.selectable(f"##{odds.ladder.name}", picked, 0, (0, ROW_HEIGHT))[0]:
@@ -265,6 +266,22 @@ def _row_tip(odds: LadderOdds) -> str:
     return "\n".join(lines)
 
 
+def _draw_headings() -> None:
+    """The list's heads over its columns: the kind, how many stand and how many come up a year."""
+    imgui.dummy((imgui.get_content_region_avail().x, imgui.get_text_line_height()))
+    low, high = imgui.get_item_rect_min(), imgui.get_item_rect_max()
+    draw_list = imgui.get_window_draw_list()
+    colour = color_u32(BRASS)
+    draw_list.add_text((low.x + 4, low.y), colour, "Building")
+    draw_list.add_text((low.x + STANDING_X, low.y), colour, "Standing")
+    rate = "New a year"
+    draw_list.add_text((high.x - imgui.calc_text_size(rate).x - 6, low.y), colour, rate)
+
+
+# Where the number standing starts along a row.
+STANDING_X = 170.0
+
+
 def _draw_row(odds: LadderOdds) -> None:
     """Draws a row over its selectable: the kind's name, how many stand and how many a year."""
     low, high = imgui.get_item_rect_min(), imgui.get_item_rect_max()
@@ -275,7 +292,7 @@ def _draw_row(odds: LadderOdds) -> None:
         (low.x + 4, text_y), rarity_name_u32(odds.ladder.kinds[0], growing), odds.ladder.name
     )
     number = f"{odds.standing:,}"
-    draw_list.add_text((low.x + 170, text_y), color_u32(TEXT_DIM), number)
+    draw_list.add_text((low.x + STANDING_X, text_y), color_u32(TEXT_DIM), number)
     rate = _short_rate(odds.per_year)
     width = imgui.calc_text_size(rate).x
     colour = GROWN if growing else TEXT_DIM

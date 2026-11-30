@@ -13,11 +13,14 @@ from railroads.ui.reports_window import (
     MOST_YEAR_TICKS,
     ReportsWindow,
     books_rows,
+    from_nothing,
     period_name,
     price_rows,
     profits,
     report,
     tile_price_line,
+    when_of,
+    whole_ticks,
     worth_line,
     worth_unit,
     year_ticks,
@@ -240,3 +243,28 @@ def test_a_plot_with_nothing_yet_names_no_years() -> None:
     ticks = year_ticks([])
 
     assert ticks == []
+
+
+def test_a_plot_reaches_up_from_nothing_to_a_little_over_its_highest_value() -> None:
+    rising, falling, flat = (
+        from_nothing([4.81, 4.82]),
+        from_nothing([-3.0, 2.0]),
+        from_nothing([0.0]),
+    )
+
+    assert rising == pytest.approx((0.0, 4.82 * 1.1))
+    assert falling == pytest.approx((-3.0, 2.2))
+    assert flat == (0.0, 1.0)
+
+
+def test_counts_are_marked_at_round_whole_numbers_from_nothing() -> None:
+    few, many = whole_ticks(4.4), whole_ticks(2130.0)
+
+    assert few == [0.0, 1.0, 2.0, 3.0, 4.0]
+    assert many == [0.0, 500.0, 1000.0, 1500.0, 2000.0]
+
+
+def test_a_point_on_the_year_axis_reads_as_its_month_or_its_year() -> None:
+    june, year = when_of(1850 + 5 / 12, monthly=True), when_of(1851.0, monthly=False)
+
+    assert (june, year) == ("June 1850", "1851")

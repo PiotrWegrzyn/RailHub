@@ -698,12 +698,12 @@ LOGS_A_CHIP = 5
 RECIPES: Mapping[BuildingKind, Recipe] = MappingProxyType(
     _with_merged(
         {
-            BuildingKind.STEEL_MILL: Recipe(Good.STEEL, 120, {Need.IRON: 1.25, Need.COAL: 2.5}),
+            BuildingKind.STEEL_MILL: Recipe(Good.STEEL, 30, {Need.IRON: 1.25, Need.COAL: 2.5}),
             BuildingKind.POTTER: Recipe(Good.POTS, 25, {Need.CLAY: 0.5}),
             BuildingKind.TILE_WORKS: Recipe(
                 Good.STOVE_TILES, 20, {Need.CLAY: 0.5, Need.SAND: 0.25}
             ),
-            BuildingKind.FOUNDRY: Recipe(Good.CASTINGS, 25, {Need.IRON: 0.38, Need.SAND: 0.19}),
+            BuildingKind.FOUNDRY: Recipe(Good.CASTINGS, 5, {Need.IRON: 0.38, Need.SAND: 0.19}),
             BuildingKind.DAIRY: Recipe(Good.DAIRY, 70, {Need.MILK: 0.66}),
             BuildingKind.SAUSAGE_MAKER: Recipe(
                 Good.SAUSAGES, 150, {Need.MEAT: 0.4, Need.SALT: 0.2}

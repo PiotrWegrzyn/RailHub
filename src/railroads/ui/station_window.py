@@ -3,12 +3,13 @@ and wants, what it reaches, as placing it shows (railroads.ui.station_preview), 
 call there, buttons to raise its level or add storage, and the facilities beside it with what
 each costs a month and buttons to put up the others."""
 
-from collections.abc import Callable
-from dataclasses import dataclass
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, replace
 
 from imgui_bundle import icons_fontawesome_4 as fa
 from imgui_bundle import imgui
 
+from railroads.sim.demand import StationDemand
 from railroads.sim.facilities import (
     BY_SHED,
     DELIVERED_SHARE,
@@ -25,36 +26,74 @@ from railroads.sim.facilities import LEVEL as FACILITY_LEVEL
 from railroads.sim.facilities import REACH as FACILITY_REACH
 from railroads.sim.facilities import USES as FACILITY_USES
 from railroads.sim.finance import STATION_PRICE
+from railroads.sim.goods import TRAVELLERS, Good, Need
 from railroads.sim.grids import Cell
 from railroads.sim.railway import MAX_LEVEL, PLATFORM_REACH, REACH_LEVEL, Railway
-from railroads.sim.station_goods import STORAGE_STEP, WAITING_STEP
+from railroads.sim.station_goods import STORAGE_STEP, WAITING_STEP, StationGoods
 from railroads.sim.station_trade import StationPreview
 from railroads.sim.trains import amount_of
-from railroads.ui.demand_view import draw_demand
-from railroads.ui.ornate import begin_ornate, end_ornate, hover_card, keep_in_front
-from railroads.ui.station_preview import draw_preview_body
-from railroads.ui.stations_window import look_at_button
+from railroads.ui.demand_view import demand_tooltip, draw_demand, share_colour
+from railroads.ui.ornate import (
+    above_footer,
+    begin_ornate,
+    end_ornate,
+    hover_card,
+    keep_in_front,
+    section,
+)
+from railroads.ui.station_preview import preview_lines
+from railroads.ui.stations_window import SHOWN_AMOUNT, look_at_button
 from railroads.ui.theme import (
     BRASS,
     GONE,
+    LIST_TABLE_FLAGS,
     SIDE_WINDOW_POS,
+    TEXT,
+    TEXT_DIM,
+    Rgba,
     colored,
+    good_icon,
     goods_inline,
+    main_button,
     rgba_u32,
     tip,
     town_tint,
 )
-from railroads.words import dollars
+from railroads.words import dollars, plural
 
 WINDOW_WIDTH = 460.0
 UNJOINED = "Not joined by track to another station: it gathers and hands out nothing"
-LABEL_WIDTH = 140.0
+LABEL_WIDTH = 64.0
+
+
+# The goods table's columns: their heads and widths, the name's stretching over what is left.
+GOODS_COLUMNS = (
+    ("Good", 1.0),
+    ("Here", 60.0),
+    ("Gathers", 64.0),
+    ("Short", 60.0),
+)
+NAME, HERE, GATHERS, SHORT = range(len(GOODS_COLUMNS))
+# How many rows of goods the table shows before it scrolls.
+GOODS_ROWS = 10
+GOODS_TIPS = (
+    "",
+    "In the station now: freight in its stockpile, passengers and mail waiting for a train",
+    "What it gathers each month from what the buildings around had left over, to send on",
+    (
+        "What the buildings it hands out to are still short of this month, after what is made "
+        "around them: the brighter, the more of their demand is left and the more a unit earns"
+    ),
+)
 
 
 @dataclass
 class StationWindow:
     # The station shown, if the window is open.
     station: Cell | None = None
+    # The column the goods table is sorted by and whether from the top down.
+    sorted_by: int = SHORT
+    descending: bool = True
 
     def draw(
         self,
@@ -70,7 +109,8 @@ class StationWindow:
         """`preview` says what a station reaches (StationTrade.preview);
         `add_platform` lets the player choose where a platform goes, which raising a station to
         a level that allows one does at once, `add_facility` where a facility goes, and `rebuilt`
-        redraws the cells where what is built changed, as raising an engine shed does."""
+        redraws the cells where what is built changed, as raising an engine shed does. Its
+        buttons raising, enlarging and moving the station stay in view at its foot."""
         station = self.station
         if station is None:
             return
@@ -90,82 +130,264 @@ class StationWindow:
                 if railway.platforms_left(cell):
                     add_platform(cell)
 
-            self._draw_body(railway, station, look_at, raised, preview)
-            _draw_facilities(railway, station, add_facility, rebuilt)
-            left = railway.platforms_left(station)
-            if left:
-                label = f"{fa.ICON_FA_PLUS}  Add a platform beside it ({left} to add)"
-                if imgui.button(label):
-                    add_platform(station)
-                tip(
-                    "Its own way through lets lines come in from another side;\n"
-                    "trains cross to it inside the station"
-                )
-            label = (
-                f"{fa.ICON_FA_ARROWS_ALT}  Move it, keeping its trains  {dollars(STATION_PRICE)}+"
-            )
-            if _priced_button(label, railway.finances.can_afford(STATION_PRICE)):
-                move(station)
+            with above_footer("##station body", _footer_height(railway, station)):
+                gathers = {} if preview is None else preview(station).gathers
+                self._draw_body(railway, station, look_at)
+                self._draw_goods(railway, station, gathers)
+                if preview is not None:
+                    _draw_reached(preview(station))
+                _draw_facilities(railway, station, add_facility, rebuilt)
+            _draw_footer(railway, station, raised, move, add_platform)
         end_ornate()
         if not still_open:
             self.station = None
 
     @staticmethod
-    def _draw_body(
-        railway: Railway,
-        station: Cell,
-        look_at: Callable[[Cell], None],
-        upgraded: Callable[[Cell], None],
-        preview: Callable[[Cell], StationPreview] | None,
-    ) -> None:
+    def _draw_body(railway: Railway, station: Cell, look_at: Callable[[Cell], None]) -> None:
+        """The station's level and reach, any warning, its town and the trains calling."""
         level = railway.level(station)
         delivery, collection = railway.reach(station)
         imgui.align_text_to_frame_padding()
         colored(BRASS, f"Level {level} of {MAX_LEVEL}")
         imgui.same_line()
-        imgui.text_disabled(f"hands out within {delivery} cells, gathers within {collection}")
+        imgui.text_disabled(
+            f"hands out within {delivery} {plural('cell', delivery)}, gathers within {collection}"
+        )
         imgui.same_line()
         look_at_button(station, look_at)
         if warning := station_warning(railway, station):
             imgui.push_text_wrap_pos(0.0)
             colored(GONE, f"{fa.ICON_FA_EXCLAMATION_TRIANGLE}  {warning}")
             imgui.pop_text_wrap_pos()
-        imgui.separator()
-        draw_station_summary(railway, station)
-        if preview is not None:
-            imgui.separator()
-            draw_preview_body(preview(station), built=True)
-        imgui.separator()
+        _draw_town(railway, station)
         titles = railway.titles()
         calling = [
             titles[train.name]
             for train in railway.trains
             if any(s.cell == station for s in train.stops)
         ]
-        imgui.text_disabled("Trains calling")
+        imgui.text_disabled("Trains")
         imgui.same_line(LABEL_WIDTH)
-        imgui.text(", ".join(calling) if calling else "none")
-        _draw_town(railway, station)
-        imgui.separator()
-        price = railway.upgrade_price(station)
-        if price is None:
-            imgui.text_disabled("At the top level")
-        else:
-            label = f"{fa.ICON_FA_ARROW_UP}  Level {level + 1}  {dollars(price)}"
-            detail = (
-                f"Hands out within {delivery + 1} cells, gathers within {collection + 1}"
-                if level < REACH_LEVEL
-                else f"A platform more, up to {PLATFORM_REACH} cells away, handing out and "
-                f"gathering as far round it as the station does"
+        imgui.push_text_wrap_pos(0.0)
+        imgui.text(", ".join(calling) if calling else "none call here yet")
+        imgui.pop_text_wrap_pos()
+
+    def _draw_goods(self, railway: Railway, station: Cell, gathers: Mapping[Good, float]) -> None:
+        """The goods table: a row for each good the station holds, the buildings around make or
+        want, with how much of it is here, it gathers and is still short; a click on a column's head
+        sorts by it, by what is still short at first."""
+        section("Goods")
+        goods = railway.station_goods(station)
+        rows = goods_rows(goods, railway.station_demand(station), gathers)
+        if not rows:
+            imgui.text_disabled("Nothing is gathered or wanted around it.")
+            return
+        flags = (
+            LIST_TABLE_FLAGS
+            | imgui.TableFlags_.sortable.value
+            | imgui.TableFlags_.borders_outer_h.value
+        )
+        pitch = imgui.get_frame_height() + 2 * imgui.get_style().cell_padding.y
+        header = imgui.get_text_line_height() + 2 * imgui.get_style().cell_padding.y
+        height = header + min(len(rows), GOODS_ROWS) * pitch + 2
+        if not imgui.begin_table("goods", len(GOODS_COLUMNS), flags, (0.0, height)):
+            return
+        imgui.table_setup_scroll_freeze(0, 1)
+        for number, (title, width) in enumerate(GOODS_COLUMNS):
+            own = (
+                imgui.TableColumnFlags_.width_stretch.value
+                if number == NAME
+                else imgui.TableColumnFlags_.width_fixed.value
+                | imgui.TableColumnFlags_.prefer_sort_descending.value
             )
-            affordable = railway.finances.can_afford(price)
-            if _priced_button(label, affordable, detail) and railway.upgrade(station):
-                upgraded(station)
-        storage_price = railway.storage_price(station)
-        storage = f"{fa.ICON_FA_PLUS}  Storage  {dollars(storage_price)}"
-        detail = f"+{STORAGE_STEP} of each good, +{WAITING_STEP} passengers and mail"
-        if _priced_button(storage, railway.finances.can_afford(storage_price), detail):
-            railway.add_storage(station)
+            if number == SHORT:
+                own |= imgui.TableColumnFlags_.default_sort.value
+            imgui.table_setup_column(title, own, width)
+        _goods_headers(goods)
+        specs = imgui.table_get_sort_specs()
+        if specs is not None and specs.specs_count:
+            spec = specs.get_specs(0)
+            self.sorted_by = spec.column_index
+            self.descending = spec.get_sort_direction() == imgui.SortDirection.descending
+        demand = railway.station_demand(station)
+        for row in sort_goods(rows, self.sorted_by, self.descending):
+            _goods_row(row, demand)
+        imgui.end_table()
+
+
+@dataclass(frozen=True)
+class GoodsRow:
+    """A good in the goods table, or a need the buildings around have, such as food, which any
+    good of its kind meets: how much the station holds of it and whether that is all it holds,
+    how much it gathers each month, and how much the buildings around are short of
+    each month and still this month."""
+
+    key: Good | Need
+    here: float = 0.0
+    full: bool = False
+    gathered: float = 0.0
+    wanted: float = 0.0
+    short: float = 0.0
+
+
+def goods_rows(
+    goods: StationGoods, demand: StationDemand, gathers: Mapping[Good, float]
+) -> list[GoodsRow]:
+    """A row for each good held or gathered and each need wanted, a good and the need of its own
+    name sharing one."""
+    rows: dict[Good | Need, GoodsRow] = {}
+
+    def key_of(good: Good) -> Good | Need:
+        try:
+            return Need(good.value)
+        except ValueError:
+            return good
+
+    for good, amount in {**goods.freight(), **goods.waiting()}.items():
+        if amount >= SHOWN_AMOUNT:
+            limit = goods.waiting_limit if good in TRAVELLERS else goods.limit
+            key = key_of(good)
+            rows[key] = GoodsRow(key, here=amount, full=amount >= limit - SHOWN_AMOUNT)
+    for good, amount in gathers.items():
+        if amount >= SHOWN_AMOUNT:
+            key = key_of(good)
+            rows[key] = replace(rows.get(key, GoodsRow(key)), gathered=amount)
+    for need, capacity in demand.capacity.items():
+        if capacity >= SHOWN_AMOUNT:
+            record = demand.record(need)
+            rows[need] = replace(rows.get(need, GoodsRow(need)), wanted=capacity, short=record.left)
+    return list(rows.values())
+
+
+def sort_goods(rows: list[GoodsRow], column: int, descending: bool) -> list[GoodsRow]:
+    """Rows sorted by a column, names alphabetically, ties by name."""
+    by_name = sorted(rows, key=lambda row: row.key.value)
+    keys: dict[int, Callable[[GoodsRow], object]] = {
+        NAME: lambda row: row.key.value,
+        HERE: lambda row: row.here,
+        GATHERS: lambda row: row.gathered,
+        SHORT: lambda row: row.short,
+    }
+    return sorted(by_name, key=keys.get(column, keys[SHORT]), reverse=descending)
+
+
+def _goods_headers(goods: StationGoods) -> None:
+    """The goods table's heads, each saying what its column counts on hover."""
+    imgui.table_next_row(imgui.TableRowFlags_.headers.value)
+    for number, (title, _) in enumerate(GOODS_COLUMNS):
+        imgui.table_set_column_index(number)
+        imgui.table_header(title)
+        if GOODS_TIPS[number]:
+            extra = ""
+            if number == HERE:
+                extra = (
+                    f". It holds up to {goods.limit:,.0f} of each good and "
+                    f"{goods.waiting_limit:,.0f} passengers and as much mail"
+                )
+            tip(GOODS_TIPS[number] + extra)
+
+
+def _goods_row(row: GoodsRow, demand: StationDemand) -> None:
+    imgui.table_next_row()
+    imgui.table_set_column_index(NAME)
+    imgui.align_text_to_frame_padding()
+    good_icon(row.key)
+    imgui.same_line(0, 6)
+    imgui.text(row.key.value)
+    _amount_cell(HERE, row.here, GONE if row.full else TEXT)
+    if row.full:
+        tip("All it can hold: more storage lets it gather more")
+    _amount_cell(GATHERS, row.gathered, TEXT)
+    if isinstance(row.key, Need) and row.wanted:
+        _amount_cell(SHORT, row.short, share_colour(row.short / row.wanted))
+        if imgui.is_item_hovered():
+            demand_tooltip(demand, row.key, demand.record(row.key))
+    else:
+        _amount_cell(SHORT, 0.0, TEXT)
+
+
+def _amount_cell(column: int, amount: float, colour: Rgba) -> None:
+    """An amount right-aligned in its cell, or a dim dash for none."""
+    imgui.table_set_column_index(column)
+    text = f"{amount:,.0f}" if amount >= SHOWN_AMOUNT else "-"
+    room = imgui.get_content_region_avail().x
+    imgui.set_cursor_pos_x(imgui.get_cursor_pos_x() + room - imgui.calc_text_size(text).x)
+    imgui.align_text_to_frame_padding()
+    colored(colour if amount >= SHOWN_AMOUNT else TEXT_DIM, text)
+
+
+def _draw_reached(preview: StationPreview) -> None:
+    """The kinds of buildings the station hands goods out to, folded away at first."""
+    lines = preview_lines(preview)
+    label = f"Hands goods out to {len(lines)} kinds of buildings###reached"
+    if imgui.collapsing_header(label):
+        for line in lines:
+            imgui.bullet_text(line)
+        if not lines:
+            imgui.text_disabled("no buildings")
+
+
+def _footer_height(railway: Railway, station: Cell) -> float:
+    """How tall the buttons at the window's foot are, a row more while a platform can be added."""
+    rows = 2 if railway.platforms_left(station) else 1
+    style = imgui.get_style()
+    return rows * imgui.get_frame_height_with_spacing() + style.item_spacing.y + 1
+
+
+def _draw_footer(
+    railway: Railway,
+    station: Cell,
+    upgraded: Callable[[Cell], None],
+    move: Callable[[Cell], None],
+    add_platform: Callable[[Cell], None],
+) -> None:
+    """The station's main buttons, always in view: raising its level, adding storage, moving it
+    and, while it can have one more, adding a platform."""
+    imgui.separator()
+    level = railway.level(station)
+    delivery, collection = railway.reach(station)
+    width = (imgui.get_content_region_avail().x - 2 * imgui.get_style().item_spacing.x) / 3
+    price = railway.upgrade_price(station)
+    if price is None:
+        imgui.begin_disabled()
+        imgui.button("At the top level", (width, 0))
+        imgui.end_disabled()
+    else:
+        label = f"{fa.ICON_FA_ARROW_UP}  Level {level + 1}  {dollars(price)}"
+        detail = (
+            f"Hands out within {delivery + 1} cells, gathers within {collection + 1}"
+            if level < REACH_LEVEL
+            else f"A platform more, up to {PLATFORM_REACH} cells away, handing out and "
+            f"gathering as far round it as the station does"
+        )
+        affordable = railway.finances.can_afford(price)
+        if _priced_button(label, affordable, detail, width, main=True) and railway.upgrade(station):
+            upgraded(station)
+    imgui.same_line()
+    goods = railway.station_goods(station)
+    storage_price = railway.storage_price(station)
+    storage = f"{fa.ICON_FA_PLUS}  Storage  {dollars(storage_price)}"
+    detail = (
+        f"+{STORAGE_STEP} of each good, +{WAITING_STEP} passengers and mail; it holds "
+        f"{goods.limit:,.0f} of each good and {goods.waiting_limit:,.0f} passengers now"
+    )
+    if _priced_button(storage, railway.finances.can_afford(storage_price), detail, width):
+        railway.add_storage(station)
+    imgui.same_line()
+    label = f"{fa.ICON_FA_ARROWS_ALT}  Move  {dollars(STATION_PRICE)}+"
+    if _priced_button(
+        label, railway.finances.can_afford(STATION_PRICE), "Move it, keeping its trains", width
+    ):
+        move(station)
+    left = railway.platforms_left(station)
+    if left:
+        label = f"{fa.ICON_FA_PLUS}  Add a platform beside it ({left} to add)"
+        if imgui.button(label, (-1, 0)):
+            add_platform(station)
+        tip(
+            "Its own way through lets lines come in from another side;\n"
+            "trains cross to it inside the station"
+        )
 
 
 def draw_station_summary(railway: Railway, station: Cell) -> None:
@@ -227,8 +449,10 @@ def _draw_facilities(
     station itself with a button to close them, and a button for each of the others: those
     standing beside the station let the player choose their cell on the map, the rest go up
     in the station at once."""
-    imgui.separator()
-    imgui.text_disabled("Facilities")
+    built = railway.facilities_at(station)
+    opened = imgui.collapsing_header(
+        f"Facilities  {len(built)} of {len(FACILITY_USES)}###facilities"
+    )
     tip(
         "None costs anything to put up, but every month each uses a good and pays the market "
         f"price for it: {DELIVERED_SHARE:.0%} of that for what the station holds, gathered or "
@@ -236,7 +460,8 @@ def _draw_facilities(
         "track of its own; the "
         "others go in the station itself"
     )
-    built = railway.facilities_at(station)
+    if not opened:
+        return
     level = railway.level(station)
     for facility, (good, amount) in FACILITY_USES.items():
         name = facility.value.capitalize()
@@ -259,6 +484,10 @@ def _draw_facilities(
         needed = FACILITY_LEVEL[facility]
         no_shed = facility in BY_SHED and Facility.ENGINE_SHED not in built
         label = f"{fa.ICON_FA_PLUS}  {name}  {dollars(cost)} a month"
+        if level < needed:
+            label = f"{name}  from level {needed}"
+        elif no_shed:
+            label = f"{name}  after an engine shed"
         imgui.begin_disabled(level < needed or no_shed)
         clicked = imgui.button(label, (-1, 0))
         imgui.end_disabled()
@@ -300,11 +529,13 @@ def _draw_shed_level(railway: Railway, station: Cell, rebuilt: Callable[[set[Cel
         rebuilt({shed})
 
 
-def _priced_button(label: str, affordable: bool, detail: str = "") -> bool:
-    """A button as wide as the window naming what it buys and its price, with what it does in
-    its tooltip, so it fits however narrow the window is."""
+def _priced_button(
+    label: str, affordable: bool, detail: str = "", width: float = -1, main: bool = False
+) -> bool:
+    """A button `width` wide, or as wide as the window, naming what it buys and its price, with
+    what it does in its tooltip; in brass if it is the window's `main` one."""
     imgui.begin_disabled(not affordable)
-    clicked = imgui.button(label, (-1, 0))
+    clicked = main_button(label, (width, 0)) if main else imgui.button(label, (width, 0))
     imgui.end_disabled()
     if imgui.is_item_hovered(imgui.HoveredFlags_.allow_when_disabled.value):
         lines = [detail] if detail else []
