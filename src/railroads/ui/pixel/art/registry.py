@@ -81,6 +81,7 @@ from railroads.ui.pixel.art.farms import (
 )
 from railroads.ui.pixel.art.fences import FENCES
 from railroads.ui.pixel.art.fillers import FILLERS
+from railroads.ui.pixel.art.fun_and_games import amusement_park, olympic_stadium
 from railroads.ui.pixel.art.furs_and_cocoa import cocoa_plantation, trapper
 from railroads.ui.pixel.art.gas_works import gasworks
 from railroads.ui.pixel.art.grown import grown
@@ -119,16 +120,6 @@ from railroads.ui.pixel.art.industry import (
     tool_works,
     winery,
 )
-from railroads.ui.pixel.art.landmarks import (
-    amusement_park,
-    olympic_stadium,
-    pear_hq,
-    royal_palace,
-    salt_cathedral,
-    spa_resort,
-    space_center,
-    worlds_fair,
-)
 from railroads.ui.pixel.art.luxury_crafts import crystal_glassworks, perfumery, sculptor
 from railroads.ui.pixel.art.luxury_houses import chocolate_factory, fashion_house, piano_factory
 from railroads.ui.pixel.art.maize_farm import flying_saucer, maize_field
@@ -154,10 +145,12 @@ from railroads.ui.pixel.art.painter import (
     drawn_at,
     shade,
 )
+from railroads.ui.pixel.art.palace_and_spa import royal_palace, spa_resort
 from railroads.ui.pixel.art.parts import SCALE
 from railroads.ui.pixel.art.ports import PORTS
 from railroads.ui.pixel.art.power_plants import diesel_power_plant, gas_power_plant, power_plant
 from railroads.ui.pixel.art.provisions import big_dairy, dairy, mega_dairy
+from railroads.ui.pixel.art.salt_and_fair import salt_cathedral, worlds_fair
 from railroads.ui.pixel.art.sericulture import silk_farm
 from railroads.ui.pixel.art.sheep_farm import sheep_farm
 from railroads.ui.pixel.art.shipyards import shipyard
@@ -171,6 +164,7 @@ from railroads.ui.pixel.art.showpieces import (
 )
 from railroads.ui.pixel.art.silver_and_mint import mint, silver_mine
 from railroads.ui.pixel.art.soy_and_miso import miso_maker, soy_sauce_brewery
+from railroads.ui.pixel.art.space_and_pear import pear_hq, space_center
 from railroads.ui.pixel.art.stations import SQUARE_STATIONS, TURNED_STATIONS
 from railroads.ui.pixel.art.studio_and_giga import film_studio, gigafactory
 from railroads.ui.pixel.art.tank_works import tank_factory
