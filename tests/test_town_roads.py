@@ -5,6 +5,7 @@ from builders import flat_map, joined_stations
 from railroads.sim.constructions import Building, BuildingKind, Constructions, Facility
 from railroads.sim.grids import Cell
 from railroads.sim.routes import add_facility
+from railroads.sim.tilemap import Terrain
 from railroads.ui.pixel import town_roads as town_roads_module
 from railroads.ui.pixel.town_roads import KeptRoads, Passable, Roads, corner_key, town_roads
 
@@ -50,20 +51,32 @@ def test_two_homes_side_by_side_share_a_road_along_their_common_edge() -> None:
     assert shared <= edges_of(roads)
 
 
-def test_a_works_gets_a_road_along_every_edge_its_slots_face() -> None:
+def test_a_works_gets_a_road_all_round_its_cell() -> None:
     constructions = built(((4, 4), BuildingKind.FACTORY), ((4, 5), BuildingKind.HOUSE))
 
     roads = town_roads(constructions)
 
-    assert len(edges_of_cell(constructions, (4, 4)) & edges_of(roads)) >= 3
+    assert edges_of_cell(constructions, (4, 4)) <= edges_of(roads)
 
 
-def test_a_building_standing_alone_gets_a_road_along_the_edges_its_slots_face() -> None:
-    constructions = built(((4, 4), BuildingKind.FACTORY))
+def test_a_lone_house_gets_a_road_all_round_its_cell() -> None:
+    constructions = built(((4, 4), BuildingKind.HOUSE))
 
     roads = town_roads(constructions)
 
-    assert len(edges_of_cell(constructions, (4, 4)) & edges_of(roads)) >= 3
+    assert edges_of_cell(constructions, (4, 4)) <= edges_of(roads)
+
+
+def test_no_road_runs_along_an_edge_against_water() -> None:
+    terrain = np.full((12, 30), Terrain.LAND, dtype=np.uint8)
+    terrain[4, 5] = Terrain.LAKE
+    constructions = Constructions(flat_map(terrain=terrain))
+    constructions.build(Building((4, 4), BuildingKind.HOUSE))
+
+    roads = town_roads(constructions)
+
+    shore = edges_of_cell(constructions, (4, 4)) & edges_of_cell(constructions, (4, 5))
+    assert not shore & edges_of(roads)
 
 
 def test_what_grows_from_the_land_gets_no_road() -> None:
@@ -75,7 +88,7 @@ def test_what_grows_from_the_land_gets_no_road() -> None:
 
 
 def test_loose_pieces_of_road_join_round_the_cells(monkeypatch: pytest.MonkeyPatch) -> None:
-    constructions = built(((4, 4), BuildingKind.HOUSE), ((4, 5), BuildingKind.HOUSE))
+    constructions = built(((4, 4), BuildingKind.HOUSE), ((4, 6), BuildingKind.HOUSE))
     monkeypatch.setattr(town_roads_module, "JOIN_STEPS", 0)
     apart = town_roads(constructions)
     monkeypatch.undo()

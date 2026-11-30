@@ -1,9 +1,9 @@
 """The cobbled roads of towns: where they run over the map's plane.
 
-Everything that does not grow from the land (GROWN_FROM_LAND: homes, works, shops, churches, ports),
-and an engine shed, which fills its cell as a building does, gets a road along the edges of its cell that the slots it stands on face
-(railroads.ui.building_spots), and two such cells side by side share a road along their common
-edge. A loose piece of road joins the nearest other piece by the shortest way round the cells, at
+A cell holding anything that does not grow from the land (GROWN_FROM_LAND: homes, works, shops,
+churches, ports) or an engine shed, which fills its cell as a building does, gets a road along
+every edge it shares with a cell of land, all round it, so it reads as a whole hexagon; two such
+cells side by side share the road along their common edge. A loose piece of road joins the nearest other piece by the shortest way round the cells, at
 most JOIN_STEPS edges, along edges with land on both sides. Corners of hexes are kept as whole numbers (corner_key), so the corner two cells share is the
 same corner whichever cell it is worked out from. KeptRoads keeps the roads from one laying to the
 next and works out again only the clusters of pieces round the cells that changed."""
@@ -16,10 +16,9 @@ from dataclasses import dataclass
 import numpy as np
 import numpy.typing as npt
 
-from railroads.sim.constructions import CELL_SPACE, Annex, Building, Construction, Constructions
+from railroads.sim.constructions import Annex, Building, Construction, Constructions
 from railroads.sim.grids import HEX_RADIUS, Cell, HexGrid
 from railroads.sim.tilemap import Terrain
-from railroads.ui.building_spots import first_edge
 from railroads.ui.pixel.ground_palette import GROWN_FROM_LAND
 
 JOIN_STEPS = 4
@@ -225,21 +224,16 @@ def _has_road(constructions: Constructions, cell: Cell) -> bool:
 def _cell_edges(
     constructions: Constructions, grid: HexGrid, cell: Cell, roaded: set[Cell]
 ) -> frozenset[Edge]:
-    """The edges `cell` brings: those its buildings' slots face, and those it shares with each
-    cell beside it in `roaded`."""
+    """The edges `cell` brings: if it has a road, every edge it shares with a cell of land, and
+    else those it shares with each cell beside it in `roaded`."""
     row, col = cell
     corners = [corner_key(x, y) for x, y in grid.corners(row, col)]
     edges: set[Edge] = set()
-    first = 0
-    for built in constructions.at(cell):
-        start, first = first, first + built.space
-        if not _roaded(built):
-            continue
-        for slot in range(start, start + built.space):
-            side = (slot + first_edge(row, col)) % CELL_SPACE
-            edges.add(_edge(corners[side], corners[(side + 1) % CELL_SPACE]))
+    own = _has_road(constructions, cell)
+    terrain = constructions.tile_map.terrain
     for other in grid.neighbours(row, col):
-        if other in roaded or _has_road(constructions, other):
+        land = terrain[other] == Terrain.LAND
+        if own and land or other in roaded or _has_road(constructions, other):
             shared = set(corners) & {corner_key(x, y) for x, y in grid.corners(*other)}
             if len(shared) == 2:
                 edges.add(_edge(*shared))

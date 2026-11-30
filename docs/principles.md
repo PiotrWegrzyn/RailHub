@@ -299,9 +299,12 @@ The ideas every change to the game should follow.
   stand turned along their track. The art is our own.
 - A building stands on the land it works with: a logging camp among trees.
 - Buildings fill a cell's six sixths in a ring, each sixth facing one edge of the hex.
-- Everything that does not grow from the land (homes, works, shops, churches, ports) gets a cobbled
-  road along the edges of the sixths it stands on; such cells side by side share a road along
-  their common edge, and a loose piece of road joins the rest by the shortest way round the cells.
+- A town is made of whole hexagons, never loose triangles. A cell with anything that does not grow
+  from the land (homes, works, shops, churches, ports) gets a road all round it, along every edge
+  it shares with land, and its empty sixths are filled: gardens, parks, squares and markets by
+  the people round it, or a poor yard where too few cells round it are built up. Such cells side
+  by side share a road along their common edge, and a loose piece of road joins the rest by the
+  shortest way round the cells.
   Fields, farms, mines, quarries and logging camps keep their own ground and no road. Track and
   stations never lay a road.
 - Every kind of building is recognisable at a glance from a middle zoom and never looks like a

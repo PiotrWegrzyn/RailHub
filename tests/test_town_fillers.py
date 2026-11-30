@@ -23,12 +23,21 @@ def test_a_works_among_homes_stands_on_setts() -> None:
     assert set(ground) == {"setts"}
 
 
-def test_a_works_among_fields_stands_on_a_lawn() -> None:
+def test_a_works_among_fields_stands_in_a_poor_yard() -> None:
     constructions = _built(BuildingKind.FARM)
 
     ground = cell_sixths(constructions)[WORKS]
 
-    assert set(ground) == {"lawn"}
+    assert set(ground) == {"rough"}
+
+
+def test_a_lone_house_fills_its_whole_cell() -> None:
+    constructions = Constructions(flat_map())
+    constructions.build(Building(WORKS, BuildingKind.HOUSE))
+
+    sixths = cell_sixths(constructions)[WORKS]
+
+    assert None not in sixths
 
 
 def test_each_busy_block_of_a_town_has_its_own_market() -> None:
