@@ -9,10 +9,8 @@ from PIL import Image, ImageDraw, ImageFilter
 from railroads.ui.pixel.art import grounds
 from railroads.ui.pixel.art.painter import (
     BRICK,
-    HIVE,
     RGB,
     STONE,
-    TRUNK,
     WINDOW,
     Painter,
     Point,
@@ -175,19 +173,6 @@ def _settled(p: Painter, top: Top, height: float, reach: float = 1) -> None:
             (rx + out, ry + low),
             (fx, fy + deep),
             (lx - out, ly + low),
-        ],
-        SHADE,
-        0.3,
-    )
-
-
-def _shaded(p: Painter, left: float, top: float, right: float, bottom: float) -> None:
-    """The shade on the ground in the oval (left, top, right, bottom) under something round."""
-    cx, cy, rx, ry = (left + right) / 2, (top + bottom) / 2, (right - left) / 2, (bottom - top) / 2
-    p.glaze(
-        [
-            (cx + rx * math.cos(t), cy + ry * math.sin(t))
-            for t in (i * math.pi / 8 for i in range(16))
         ],
         SHADE,
         0.3,
@@ -437,71 +422,6 @@ def fishery() -> Sprite:
     _boat(p, 8.2, 4.0, 7, 2.2, (240, 236, 226), (186, 52, 44))
     for bx, by in ((-11.6, 4.4), (-10.2, 5.2), (-10.8, 3.6)):
         _crate(p, bx, by, silver)
-    return p.sprite()
-
-
-def beekeeper() -> Sprite:
-    """Coiled straw hives on wooden stands in a meadow of flowers, the grass worn bare under
-    each and a path trodden in among them, with bees about them and jars of honey on a plank."""
-    p = Painter(28, 18, (14, 11))
-    _path(p, [(-9, 4.6), (-4, 3.2), (-1.4, 1.2)], 0.8, 0.45)
-    flowers = ((240, 226, 120), (238, 238, 232), (214, 120, 160))
-    for k, (x, y) in enumerate(((-9, 0), (-3, -3), (4, -5), (9, -2), (3, 4), (-8, 2), (8, 2.5))):
-        p.point(x, y, flowers[k % 3])
-    stand = (122, 90, 60)
-    hives = ((0, -2), (-6, 1), (6, 1), (0, 4))
-    for x, y in hives:
-        _bare(p, x + 0.2, y + 0.4, 2.2, 0.5)
-    for x, y in hives:
-        p.point(x - 2, y, stand)
-        p.point(x + 2, y, stand)
-        p.line([(x - 3, y - 0.5), (x + 3, y - 0.5)], shade(stand, 1.2))
-        p.ellipse(x - 2.5, y - 6.5, x + 2.5, y - 0.5, HIVE)
-        coil = shade(HIVE, 0.72)
-        p.line([(x - 2, y - 2.5), (x + 2, y - 2.5)], coil)
-        p.line([(x - 2, y - 4.3), (x + 2, y - 4.3)], coil)
-        p.point(x - 1, y - 5.5, shade(HIVE, 1.15))
-        p.point(x, y - 1.5, shade(HIVE, 0.4))
-    for x, y in ((-3, -7), (4, -9), (9, -4), (-9, -3)):
-        p.point(x, y, (54, 44, 30))
-    honey = (214, 150, 40)
-    p.hall(9.8, 4.4, 5, 1.4, 0.8, shade(stand, 1.2), shade(stand, 1.4))
-    for x, y in ((8.6, 4.4), (11, 3.2)):
-        p.rect(x - 1, y - 2, x + 1, y, honey)
-        p.point(x - 0.5, y - 1.5, shade(honey, 1.3))
-        p.line([(x - 1, y - 2.5), (x + 1, y - 2.5)], SILL)
-    return p.sprite()
-
-
-def incense_grove() -> Sprite:
-    """Gnarled resin trees on stony pale ground, each rooted in a darker hollow, their bark cut
-    and weeping tears of resin that drip on the ground, and a basket of gathered resin at the
-    end of a trodden path."""
-    p = Painter(28, 20, (14, 13))
-    trees = ((6, -1), (-6, 0), (0, 3))
-    _laid(p, [(x - 2.6, y - 1.0, x + 3.2, y + 1.4) for x, y in trees], "gravel", 0.7, 0.3)
-    _path(p, [(-6, 1.4), (0, 4.6), (6.4, 4.4)], 0.8, 0.45)
-    for x, y in ((-10, 0), (9, -2), (-3, 4), (3, -4)):
-        p.point(x, y, shade(STONE, 0.9))
-        p.point(x + 1, y, shade(STONE, 0.66))
-    leaf = (108, 124, 76)
-    resin = (236, 222, 170)
-    for x, y in trees:
-        _shaded(p, x - 2.0, y - 0.6, x + 2.6, y + 1.0)
-        p.line([(x - 1.4, y + 0.4), (x + 0.4, y)], shade(TRUNK, 0.8))
-        p.line([(x + 1, y), (x + 2.4, y + 0.6)], shade(TRUNK, 0.6))
-        p.line([(x + 1, y), (x, y - 3), (x + 2, y - 5)], shade(TRUNK, 0.7))
-        p.line([(x, y), (x - 1, y - 3), (x + 1, y - 5)], TRUNK)
-        p.line([(x - 1, y - 3), (x - 3, y - 6)], TRUNK)
-        p.line([(x + 1, y - 5), (x + 3, y - 7)], TRUNK)
-        p.blob(x - 5, y - 8, x - 1, y - 5, shade(leaf, 0.8))
-        p.blob(x - 3, y - 9, x + 3, y - 5, leaf)
-        p.blob(x - 1, y - 10, x + 4, y - 7, shade(leaf, 1.2))
-        p.point(x - 2, y - 8, (200, 160, 210))
-        p.point(x, y - 2, resin)
-        p.point(x - 1, y - 4, resin)
-        p.point(x - 1.6, y + 0.8, resin)
-    _basket(p, 8, 4.5, resin)
     return p.sprite()
 
 
