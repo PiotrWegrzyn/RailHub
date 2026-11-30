@@ -31,6 +31,10 @@ SLOT_RADIUS = 0.3
 # in cells, and how far either side of straight back it may stand, in radians.
 FARMSTEAD_OUT = 0.42
 FARMSTEAD_SWING = 0.7
+# How far round its farmstead a grove filling its cell keeps clear of trees, in cells: either
+# side of it, behind it and in front of it, so the farmstead stands in its own clearing at the
+# back of its trees rather than on them.
+FARMSTEAD_CLEARING = (0.32, 0.2, 0.2)
 # How far from its cell's middle the open middle of a field filling its cell lies, in cells,
 # straight across the cell from its farmstead.
 FIELD_MIDDLE_OUT = 0.14
@@ -103,9 +107,9 @@ def _cell_spots(
         if not isinstance(one, Building):
             continue
         if one.kind in at_back:
-            turn = farmstead_turn(first_edge(row, col))
-            x.append(center_x + FARMSTEAD_OUT * math.cos(turn))
-            y.append(center_y + FARMSTEAD_OUT * math.sin(turn))
+            dx, dy = farmstead_offset(first_edge(row, col))
+            x.append(center_x + dx)
+            y.append(center_y + dy)
         else:
             slots = np.arange(start, start + one.space) + 0.5
             angles = _cell_turn(row, col) + 2 * math.pi * slots / CELL_SPACE
@@ -223,6 +227,21 @@ def farmstead_turn(edge: int) -> float:
     radians, in a cell whose first slot faces `edge` (first_edge): about straight back, swung up
     to FARMSTEAD_SWING either way from cell to cell."""
     return -math.pi / 2 + FARMSTEAD_SWING * math.sin(_edge_turn(edge) * 37)
+
+
+def farmstead_offset(edge: int) -> tuple[float, float]:
+    """Where the farmstead of a field filling its cell stands from the cell's middle, in cells,
+    in a cell whose first slot faces `edge` (first_edge)."""
+    turn = farmstead_turn(edge)
+    return FARMSTEAD_OUT * math.cos(turn), FARMSTEAD_OUT * math.sin(turn)
+
+
+def in_clearing(dx: FloatArray, dy: FloatArray) -> npt.NDArray[np.bool_]:
+    """Which trees, standing (`dx`, `dy`) cells from their farmstead, fall in the clearing a
+    grove leaves round it (FARMSTEAD_CLEARING)."""
+    across, behind, ahead = FARMSTEAD_CLEARING
+    deep = np.where(dy < 0, behind, ahead)
+    return (dx / across) ** 2 + (dy / deep) ** 2 < 1
 
 
 def field_middle(edge: int) -> tuple[float, float]:
