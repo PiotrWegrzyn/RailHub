@@ -11,6 +11,7 @@ from dataclasses import dataclass, field, replace
 import numpy as np
 import numpy.typing as npt
 
+from railroads.sim import tiles
 from railroads.sim.amounts import EPSILON
 from railroads.sim.clock import MONTHS_PER_YEAR
 from railroads.sim.constructions import (
@@ -23,7 +24,8 @@ from railroads.sim.constructions import (
     Track,
 )
 from railroads.sim.economy import wants_of
-from railroads.sim.goods import BONUS_PART, RECIPES, Good, Need
+from railroads.sim.events import rise_of
+from railroads.sim.goods import BONUS_PART, RECIPES, Good, Need, Recipe
 from railroads.sim.grids import Cell, FloatArray
 from railroads.sim.growth import Growth
 from railroads.sim.ledger import Takings
@@ -56,6 +58,7 @@ class Flow:
 
 @dataclass(frozen=True)
 class HexDetails:
+    # The land's kind, and what it is like.
     title: str
     land: str
     satisfaction: str
@@ -66,6 +69,17 @@ class HexDetails:
     # Where what the buildings here made went last month: each good, to whom and how much, the
     # most first.
     handed: list[tuple[Good, str, float]] = field(default_factory=list)
+    cell: Cell = (0, 0)
+
+
+def details_title(details: HexDetails) -> str:
+    """The details window's title: the kinds of building in the cell, two at the most, or the
+    land's kind with none built."""
+    names = [row.name for row in details.buildings]
+    if not names:
+        return details.title
+    shown = " and ".join(names[:2])
+    return shown if len(names) <= 2 else f"{shown} +{len(names) - 2}"
 
 
 # How long the player must hold shares before they may sell them.
@@ -135,9 +149,15 @@ def describe(
         bonus_got: list[Flow] = []
         gave: list[Flow] = []
         stock: list[tuple[Need, float]] = []
+        unsold: dict[Good, float] = {}
         mood = "-"
         percent = None
         if trade is not None and position is not None and kind in trade.got:
+            unsold = {
+                good: float(left[position])
+                for (of, good), left in trade.goods_left.items()
+                if of == kind
+            }
             extra = {**bonus_of(kind, growth.year), **boosts_of(kind, growth.year)}
             flows = _per_good(trade.goods_got, kind, position)
             got = [flow for flow in flows if flow.good not in extra]
@@ -183,15 +203,18 @@ def describe(
                 growth.owners.total(cell, kind),
                 growth.ledger.last_year(kind, flat),
                 growth.ledger.forecast(kind, flat),
+                recipe_rows(kind, growth.year, count, got, gave, bonus_got, unsold, dict(stock)),
+                recipe_formulas(kind, growth.year),
             )
         )
     return HexDetails(
-        title=f"Cell {cell[0]}, {cell[1]}: {biome_of(tile).name.title()}",
+        title=biome_of(tile).name.replace("_", " ").capitalize(),
         land=(
-            f"{tile.terrain.name.lower()}, {tile.relief.name.lower()}, "
-            f"{tile.vegetation.name.lower()}, {tile.temperature.name.lower()}, {tile.height_m} m"
+            f"{tile.relief.name.lower()}, {tile.vegetation.name.lower()}, "
+            f"{tile.temperature.name.lower()} climate, {tile.height_m} m up"
             + _deposit_note(tile_map, cell)
         ),
+        cell=cell,
         satisfaction=Satisfaction(level).name.lower() if level >= 0 else "nothing trades here",
         points=points,
         buildings=rows,
@@ -466,6 +489,181 @@ def _other(construction: Construction, growth: Growth) -> str:
 
 
 @dataclass(frozen=True)
+class Part:
+    """A good going into a recipe or coming out of it, on a building's card: how much of it a
+    month at full output, and how it went last month, None before any trade."""
+
+    good: Good | Need
+    amount: float
+    flow: Flow | None = None
+    # Whether it can stand in for the input before it, as plastic for glass.
+    instead: bool = False
+    # Of a good made, how much of what it made last month nobody took; of an input, how much of
+    # it the works hold, waiting to be used.
+    unsold: float = 0.0
+    held: float = 0.0
+
+    @property
+    def made(self) -> float:
+        """How much of a good made it made last month: what was taken and what nobody took."""
+        return (0.0 if self.flow is None else self.flow.done) + self.unsold
+
+
+@dataclass(frozen=True)
+class RecipeRow:
+    """One way a works makes something: what goes in, what comes out, and the inputs it can do
+    without that make it make more."""
+
+    inputs: list[Part]
+    outputs: list[Part]
+    boosts: list[Part] = field(default_factory=list)
+
+
+def recipe_chain(recipe: Recipe | None) -> list[Recipe]:
+    """A works' recipes in the order it makes by them: another recipe it has (Recipe.other)
+    before its own, as it makes by that first and by its own in the time left."""
+    chain: list[Recipe] = []
+    while recipe is not None:
+        chain.insert(0, recipe)
+        recipe = recipe.other
+    return chain
+
+
+def recipe_rows(
+    kind: BuildingKind,
+    year: int,
+    count: int,
+    got: list[Flow],
+    gave: list[Flow],
+    bonus_got: list[Flow] | None = None,
+    unsold: Mapping[Good, float] | None = None,
+    stock: Mapping[Need, float] | None = None,
+) -> list[RecipeRow]:
+    """Each recipe of `count` works of a kind, what goes in and comes out of it with how it went
+    last month (`got`, `gave` and `bonus_got`, as the card has them), what of each good made
+    nobody took (`unsold`) and what they hold of each input (`stock`)."""
+    came = {flow.good: flow for flow in [*got, *(bonus_got or [])]}
+    went = {flow.good: flow for flow in gave}
+    left = unsold or {}
+    held = stock or {}
+
+    def taken(need: Need, amount: float, instead: bool = False) -> Part:
+        return Part(need, amount, came.get(need), instead, held=held.get(need, 0.0))
+
+    def given(good: Good, amount: float) -> Part:
+        return Part(good, amount, went.get(good), unsold=left.get(good, 0.0))
+
+    rows = []
+    for recipe in recipe_chain(RECIPES.get(kind)):
+        most = recipe.most * count
+        swaps = recipe.swaps_in(year)
+        inputs = []
+        for need, per_unit in recipe.inputs(year).items():
+            inputs.append(taken(need, most * per_unit))
+            if need in swaps:
+                swap, times = swaps[need]
+                inputs.append(taken(swap, most * per_unit / times, instead=True))
+        outputs = [given(recipe.makes, most)]
+        outputs += [given(good, most * share) for good, share in recipe.also.items()]
+        open_now = boosts_of(kind, year)
+        boosts = [
+            taken(need, most * per_unit)
+            for need, per_unit in recipe.boosts.items()
+            if need in open_now
+        ]
+        rows.append(RecipeRow(inputs, outputs, boosts))
+    return rows
+
+
+@dataclass(frozen=True)
+class Formula:
+    """One way a works can make its goods, as amounts: so much of each input in, so much of each
+    good out, and what it says beside it, such as how much more a bonus good makes."""
+
+    inputs: list[tuple[float, Need]]
+    outputs: list[tuple[float, Good]]
+    note: str = ""
+
+
+# The most units of a good a formula counts looking for whole amounts of every input, and how
+# many it counts where no number that small gives them.
+MOST_BATCH = 20
+ROUND_BATCH = 10
+
+
+def batch_of(amounts: list[float]) -> int:
+    """How many units of a good to write a recipe for: the fewest, up to MOST_BATCH, for which
+    every input it takes is a whole number, else ROUND_BATCH."""
+    for units in range(1, MOST_BATCH + 1):
+        if all(
+            round(units * amount) >= 1 and abs(units * amount - round(units * amount)) < 1e-3
+            for amount in amounts
+        ):
+            return units
+    return ROUND_BATCH
+
+
+def percent(share: float) -> str:
+    """A share as a signed percentage, to a tenth where it is not whole."""
+    value = share * 100
+    return f"{value:+.0f}%" if abs(value - round(value)) < 0.05 else f"{value:+.1f}%"
+
+
+def recipe_formulas(kind: BuildingKind, year: int) -> list[list[Formula]]:
+    """Every recipe of a kind of works, in the order it makes by them, written out as formulas:
+    what it takes for some whole number of units of its good; that with each bonus good it can
+    do without, which makes it make more from as much, or take in more a month; with all of
+    them; and with an input standing in for another (goods.Recipe)."""
+    open_now = boosts_of(kind, year)
+    recipes = []
+    for recipe in recipe_chain(RECIPES.get(kind)):
+        made = tiles.of_year(year).make_factor(recipe.makes)
+        per_unit = {
+            need: amount * rise_of(kind, need, year) / made
+            for need, amount in recipe.inputs(year).items()
+        }
+        per_bonus = {
+            need: amount * rise_of(kind, need, year) / made
+            for need, amount in recipe.boosts.items()
+            if need in open_now
+        }
+        if not per_unit:
+            continue
+        units = batch_of([*per_unit.values(), *recipe.also.values()])
+        taken = [(units * amount, need) for need, amount in per_unit.items()]
+
+        def making(
+            times: float, recipe: Recipe = recipe, units: int = units
+        ) -> list[tuple[float, Good]]:
+            return [(units * times, recipe.makes)] + [
+                (units * times * share, good) for good, share in recipe.also.items()
+            ]
+
+        formulas = [Formula(taken, making(1.0))]
+        for swapped, (swap, times) in recipe.swaps_in(year).items():
+            instead = [(amount, swap if need == swapped else need) for amount, need in taken]
+            formulas.append(
+                Formula(instead, making(times), f"{swap.value} instead of {swapped.value}")
+            )
+        more = [need for need in per_bonus if need not in recipe.takes_more]
+        for need, amount in per_bonus.items():
+            bonus = [*taken, (units * amount, need)]
+            if need in recipe.takes_more:
+                room = 1 + recipe.takes_more[need]
+                note = f"bonus: takes in up to {room:g} times as much a month"
+                formulas.append(Formula(bonus, making(1.0), note))
+            else:
+                share = recipe.boost_most / len(more)
+                formulas.append(Formula(bonus, making(1.0 + share), f"bonus: {percent(share)}"))
+        if len(more) > 1:
+            every = [*taken, *((units * per_bonus[need], need) for need in more)]
+            note = f"bonus: {percent(recipe.boost_most)}"
+            formulas.append(Formula(every, making(1.0 + recipe.boost_most), note))
+        recipes.append(formulas)
+    return recipes
+
+
+@dataclass(frozen=True)
 class BuildingRow:
     name: str
     count: int
@@ -495,6 +693,10 @@ class BuildingRow:
     total: int = 0
     last_year: Takings | None = None
     forecast: Takings | None = None
+    # A works' recipes, in the order it makes by them, and each written out as formulas; none
+    # for a building that makes nothing from what it takes.
+    recipes: list[RecipeRow] = field(default_factory=list)
+    formulas: list[list[Formula]] = field(default_factory=list)
 
     @property
     def held_back(self) -> int:
