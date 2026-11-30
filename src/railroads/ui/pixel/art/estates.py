@@ -1,23 +1,28 @@
-"""Estates at the back of their groves (railroads.ui.building_spots), built like models on a
-layout and measured in metres by the house (parts.METRE): a fruit farm with a red-roofed
-farmhouse, a pear trained flat on its gable, a tarred fruit store, a cider press and crates of
-apples."""
+"""Estates at the head of their groves (railroads.ui.building_spots), their wings along the
+edges of the hex (railroads.ui.pixel.art.yards), built like models on a layout and measured in
+metres by the house (parts.METRE): a fruit farm with a red-roofed farmhouse, a pear trained flat
+on its gable, a tarred fruit store, a brick dovecote, a cider press and crates of apples; a
+coffee estate with its planter's house, pulping house and drying terraces; and a rubber estate
+with its tapper's shed and smokehouse."""
 
 import math
 import random
-from collections.abc import Callable
 
 from railroads.ui.pixel.art import grounds
 from railroads.ui.pixel.art.farms import _floored
-from railroads.ui.pixel.art.furs_and_cocoa import _cast, _disc, _foliage, _gable_roof, _oval_glaze
+from railroads.ui.pixel.art.furs_and_cocoa import (
+    _cast,
+    _disc,
+    _end_on_roof,
+    _foliage,
+    _gable_roof,
+    _oval_glaze,
+)
 from railroads.ui.pixel.art.homes import (
-    SHADED,
     Face,
     Frame,
-    Roof,
     Slope,
     Wall,
-    _band,
     _boarding,
     _brickwork,
     _caps,
@@ -29,17 +34,27 @@ from railroads.ui.pixel.art.homes import (
     _pane,
     _rod,
     _roof_plane,
+    _rubble,
     _shadow,
     _stack,
-    _strip,
-    _verge_shadow,
 )
 from railroads.ui.pixel.art.painter import RGB, Painter, Sprite, shade
 from railroads.ui.pixel.art.parts import METRE, _bar, _turned
+from railroads.ui.pixel.art.yards import (
+    INSET,
+    LEFT_WING,
+    RIGHT_WING,
+    SITE,
+    by_left,
+    by_right,
+    clear_of,
+    left_wing,
+    right_wing,
+    standing,
+    yard,
+)
 
 M = METRE
-SITE = Frame(0, 0)
-
 CAST: RGB = (24, 22, 30)
 WHITE: RGB = (242, 240, 232)
 OAK: RGB = (112, 82, 54)
@@ -154,60 +169,15 @@ def _espalier(
     p.blob(x - 0.2 * M, y - 0.2 * M, x + 0.2 * M, y + 0.1 * M, face.tone(APPLE_LEAVES[1]))
 
 
-def _end_on_roof(
-    p: Painter,
-    f: Frame,
-    long: float,
-    deep: float,
-    high: float,
-    rise: float,
-    roof: RGB,
-    cover: str,
-    gable: RGB,
-    rng: random.Random,
-    *,
-    eave: float = 0.35,
-    verge: float = 0.3,
-    dress_gable: Callable[[Wall], None] | None = None,
-    board: RGB | None = None,
-) -> Roof:
-    """A gable roof over a block `long` by `deep` with walls `high`, its ridge `rise` over them
-    running back from its lit wall, which rises into the gable, so its eaves run along the
-    shaded wall: the far plane, the gable, filled with `gable` and dressed by
-    `dress_gable(wall)`, the near plane with its capping and a bargeboard up the verge."""
-    k = rise / (long / 2)
-    ze, zt = high - eave * k, high + rise
-    run, reach = deep + 2 * verge, long / 2 + eave
-    top = ((0, reach), (run, reach))
-    near = Slope((long + eave, -verge, ze), (0, 1), (-1, 0), k, run, top)
-    far = Slope((-eave, deep + verge, ze), (0, -1), (1, 0), k, run, top)
-    end = Face(f, 0, 0, True)
-    _roof_plane(p, f, far, shade(roof, 0.9), cover, rng)
-    p.polygon(
-        [end.at(0, high - 0.05), end.at(long, high - 0.05), end.at(long / 2, zt)], end.tone(gable)
-    )
-    wall = Wall(end, long, high, zt)
-    if dress_gable is not None:
-        dress_gable(wall)
-    _verge_shadow(p, wall)
-    _strip(p, f, far, run - verge, run, shade(roof, 0.9))
-    _roof_plane(p, f, near, shade(roof, SHADED), cover, rng)
-    _caps(p, f, near, shade(roof, SHADED))
-    edge = board or shade(roof, 0.55)
-    _band(
-        p, f, [(-eave, -verge, ze), (long / 2, -verge, zt), (long + eave, -verge, ze)], 0.18, edge
-    )
-    _band(p, f, [near.spot(0, 0), near.spot(run, 0)], 0.14, shade(edge, 0.9 * SHADED))
-    return Roof((near, far))
-
-
-def _fruit_farmhouse(p: Painter, f: Frame, u: float, v: float, rng: random.Random) -> None:
+def _fruit_farmhouse(
+    p: Painter, f: Frame, u: float, v: float, rng: random.Random, turn: float = 0.0
+) -> None:
     """The fruit grower's house 6.5 by 9 m, two storeys of cream limewash on a brick plinth, its
     front with white sashes and an orchard-green door under a tiled hood turned to the yard, a
     steep roof of red plain tiles running back from its gable, a brick stack at each end of its
     ridge, and a pear trained flat over the gable."""
     long, deep, high, rise = 6.5, 9.0, 5.6, 3.4
-    g = Frame(*f.at(u, v))
+    g = Frame(*f.at(u, v), f.turn + turn)
     _cast(p, g, (0, long, 0, deep), high + rise * 0.6)
     gable, front = _hall(p, g, (0, long, 0, deep), 0, high, CREAM)
     for face, width in ((gable, long), (front, deep)):
@@ -259,12 +229,14 @@ def _fruit_farmhouse(p: Painter, f: Frame, u: float, v: float, rng: random.Rando
         )
 
 
-def _fruit_store(p: Painter, f: Frame, u: float, v: float, rng: random.Random) -> None:
+def _fruit_store(
+    p: Painter, f: Frame, u: float, v: float, rng: random.Random, turn: float = 0.0
+) -> None:
     """The fruit store 11 by 6 m: tarred weatherboards on a brick plinth, louvred vents to keep
     the apples cool, its wide doors folded back white on a floor stacked with crates, a loft
     door and hoist beam in its gable, under a weathered roof of red tiles."""
     long, deep, high, rise = 11.0, 6.0, 3.8, 3.4
-    g = Frame(*f.at(u, v))
+    g = Frame(*f.at(u, v), f.turn + turn)
     _cast(p, g, (0, long, 0, deep), high + rise * 0.6)
     lit, side = _hall(p, g, (0, long, 0, deep), 0, high, TAR)
     for face, width in ((lit, long), (side, deep)):
@@ -385,7 +357,7 @@ def _cider_press(p: Painter, f: Frame, u: float, v: float, rng: random.Random) -
     and a spout, a cheese of pomace and straw stacked on it under a pressing board, two posts
     and a head beam holding the iron screw with its bar, a tub catching the cider at the spout
     and a heap of spent pomace."""
-    g = Frame(*f.at(u, v))
+    g = f.moved(u, v)
     _cast(p, g, (0, 1.6, 0, 1.6), 2.6)
     _hall(p, g, (0, 1.6, 0, 1.6), 0, 0.7, OAK, shade(OAK, 1.12))
     _hall(p, g, (0.05, 1.55, 0.05, 1.55), 0.7, 0.78, shade(OAK, 0.9), shade(CIDER, 0.72))
@@ -434,7 +406,7 @@ def _cider_press(p: Painter, f: Frame, u: float, v: float, rng: random.Random) -
 def _handcart(p: Painter, f: Frame, u: float, v: float, rng: random.Random) -> None:
     """A two-wheeled handcart with its left corner at (u, v), its shafts down on the ground
     to the front, loaded with crates of apples."""
-    g = Frame(*f.at(u, v))
+    g = f.moved(u, v)
     green = (72, 112, 64)
     bed = (0, 1.8, 0, 1.1)
     _hall(p, g, bed, 0.55, 0.75, green, shade(CRATE, 0.9))
@@ -497,59 +469,100 @@ def _apple_tree(p: Painter, x: float, y: float, tall: float, rng: random.Random)
         p.blob(ax - s * 0.7, ay - s * 0.8, ax - s * 0.1, ay - s * 0.2, shade(colour, 1.4))
 
 
+DOVE: RGB = (236, 236, 228)
+
+
+def _dovecote(
+    p: Painter, f: Frame, u: float, v: float, rng: random.Random, turn: float = 0.0
+) -> None:
+    """A dovecote 2.6 m square and 5 m to its eaves, of the red brick of the house's plinth under
+    a pyramid of red plain tiles crowned by a little white lantern where the doves fly in, rows
+    of nesting holes up its walls with a stone ledge under each, and white doves sitting on the
+    ledges."""
+    side, high, rise, eave = 2.6, 5.0, 1.7, 0.3
+    g = Frame(*f.at(u, v), f.turn + turn)
+    _cast(p, g, (0, side, 0, side), high + rise)
+    lit, shaded = _hall(p, g, (0, side, 0, side), 0, high, PLINTH_BRICK)
+    for face in (lit, shaded):
+        _brickwork(p, Wall(face, side, high), 0, high, PLINTH_BRICK, rng)
+        for z in (3.1, 4.0):
+            for s in (0.5, 1.1, 1.7, 2.3):
+                _pane(p, face, s - 0.12, s + 0.12, z, z + 0.32, (34, 28, 26))
+            _ledge(p, face, 0.2, side - 0.2, z - 0.04, 0.05, 0.1, (176, 160, 140))
+    _pane(p, lit, 0.9, 1.7, 0, 1.7, OAK)
+    _pane(p, lit, 0.95, 1.65, 0.05, 1.62, shade(OAK, 1.12))
+    k = rise / (side / 2)
+    ze = high - eave * k
+    run, reach = side + 2 * eave, side / 2 + eave
+    hips = ((0.0, 0.0), (reach, reach), (run - reach, reach), (run, 0.0))
+    ends = ((0.0, 0.0), (reach, reach), (run, 0.0))
+    front = Slope((-eave, -eave, ze), (1, 0), (0, 1), k, run, hips)
+    right = Slope((side + eave, -eave, ze), (0, 1), (-1, 0), k, run, ends)
+    _roof_plane(p, g, right, shade(ROOF_RED, 0.8), "plain", rng)
+    _roof_plane(p, g, front, ROOF_RED, "plain", rng)
+    _caps(p, g, front, shade(ROOF_RED, 0.9))
+    _caps(p, g, right, shade(ROOF_RED, 0.72))
+    c0, c1, base = side / 2 - 0.3, side / 2 + 0.3, high + rise - 0.5
+    lantern, _ = _hall(p, g, (c0, c1, c0, c1), base, base + 0.55, WHITE)
+    _pane(p, lantern, 0.15, 0.45, base + 0.12, base + 0.42, (34, 28, 26))
+    tip = g.at(side / 2, side / 2, base + 1.0)
+    p.polygon(
+        [g.at(c0 - 0.1, c0 - 0.1, base + 0.55), g.at(c1 + 0.1, c0 - 0.1, base + 0.55), tip],
+        ROOF_RED,
+    )
+    p.polygon(
+        [g.at(c1 + 0.1, c0 - 0.1, base + 0.55), g.at(c1 + 0.1, c1 + 0.1, base + 0.55), tip],
+        shade(ROOF_RED, 0.8),
+    )
+    for face, s, z in ((lit, 0.7, 3.1), (lit, 1.9, 4.0), (shaded, 1.2, 3.1), (shaded, 2.0, 4.0)):
+        x, y = face.at(s, z - 0.02, 0.12)
+        p.blob(x - 0.15 * M, y - 0.17 * M, x + 0.11 * M, y, DOVE)
+        p.blob(x + 0.04 * M, y - 0.27 * M, x + 0.16 * M, y - 0.13 * M, DOVE)
+        p.blob(x - 0.15 * M, y - 0.08 * M, x - 0.02 * M, y, shade(DOVE, 0.8))
+
+
 def orchard() -> Sprite:
-    """A fruit farm round a yard open to its orchard: on one side the farmhouse, two storeys
+    """A fruit farm round a yard open to its orchard: in the corner the farmhouse, two storeys
     of cream limewash under a steep roof of red tiles with a pear trained flat over its gable
-    and a front garden behind a white picket fence, on the other a long fruit store of tarred
+    and a front garden behind a white picket fence, and a brick dovecote beyond it with doves
+    on its ledges; along the other edge a long fruit store of tarred
     weatherboards with its white doors folded back on stacked crates and picking ladders leant
     on it; in the yard a cider press with a cheese of pomace and straw under its screw and a
     tub of cider at its spout, stacks of crates of red and green apples and yellow pears, a
-    handcart of them and baskets, and old apple trees in fruit round it."""
+    handcart of them and baskets, and an old apple tree in fruit at either end."""
     rng = random.Random(1850)
     p = Painter(64, 46, (32, 30))
     f = SITE
-    _worn(
-        p,
-        [
-            (-2.6, -6.4),
-            (-1.4, -3.4),
-            (-0.6, 1.2),
-            (3.0, 2.6),
-            (6.4, 2.6),
-            (7.4, 1.2),
-            (6.6, -2.4),
-            (3.4, -4.8),
-            (0.6, -6.6),
-        ],
-        3,
-    )
-    _apple_tree(p, *f.at(-6.5, 6.0), 6.5, rng)
-    _apple_tree(p, *f.at(-11.5, -2.0), 5.5, rng)
-    _fruit_store(p, f, -0.5, 3.0, rng)
-    _fruit_farmhouse(p, f, -9.5, -9.5, rng)
-    _front_garden(p, Face(f, -3.0, -9.5, False), 0.4, 8.6, 1.6, 4.5, rng)
+    trodden = ((-1, 9), (1.5, 9), (9.5, 11.5), (10, 13.5), (3, 15.3), (-0.5, 15.3), (-2, 11))
+    _worn(p, [yard(x, y) for x, y in trodden], 3)
+    _apple_tree(p, *f.at(*by_left(16.0, 2.5)), 5.5, rng)
+    _dovecote(p, standing(by_left(13.6, 0.8), LEFT_WING), 0, 0, rng)
+    house = standing(left_wing(9.0), LEFT_WING)
+    _fruit_farmhouse(p, house, 0, 0, rng)
+    _front_garden(p, Face(house, 6.5, 0, False), 0.4, 6.8, 1.6, 4.5, rng)
+    _fruit_store(p, f, *right_wing(6.0, clear_of(6.5) + 1.0), rng, RIGHT_WING)
     _crates(
         p,
-        f,
+        standing(by_right(10.0, 6.0), RIGHT_WING),
         [
-            (0.0, 1.9, 3),
-            (0.7, 1.9, 3),
-            (1.4, 1.9, 2),
-            (0.0, 1.3, 2),
-            (0.7, 1.3, 3),
-            (0.3, 0.6, 1),
-            (7.4, 1.6, 2),
-            (8.1, 1.6, 1),
+            (0.0, -0.9, 3),
+            (0.7, -0.9, 3),
+            (1.4, -0.9, 2),
+            (0.0, -1.5, 2),
+            (0.7, -1.5, 3),
+            (0.3, -2.2, 1),
+            (6.4, -1.1, 2),
+            (7.1, -1.1, 1),
         ],
         rng,
     )
-    _cider_press(p, f, 3.4, -2.4, rng)
-    _handcart(p, f, 1.6, -6.2, rng)
-    for (bu, bv), fruit in zip(
-        ((-1.2, -5.6), (-0.9, -4.9), (5.8, -1.2)), (APPLES[0], PEAR, APPLES[2]), strict=True
+    _cider_press(p, standing(yard(-7.0, 11.5), LEFT_WING), 0, 0, rng)
+    _handcart(p, standing(yard(4.5, 13.0), RIGHT_WING), 0, 0, rng)
+    for (x, y), fruit in zip(
+        ((-4.4, 13.2), (-3.8, 13.6), (7.5, 14.0)), (APPLES[0], PEAR, APPLES[2]), strict=True
     ):
-        _basket(p, f, bu, bv, fruit)
-    _apple_tree(p, *f.at(12.5, 6.5), 6.0, rng)
+        _basket(p, f, *yard(x, y), fruit)
+    _apple_tree(p, *f.at(*by_right(22.0, 3.0)), 6.0, rng)
     return p.sprite()
 
 
@@ -571,13 +584,15 @@ CROWNSHAFT: RGB = (92, 140, 70)
 PALM_FROND: tuple[RGB, RGB] = ((60, 112, 52), (112, 162, 78))
 
 
-def _planters_house(p: Painter, f: Frame, u: float, v: float, rng: random.Random) -> None:
+def _planters_house(
+    p: Painter, f: Frame, u: float, v: float, rng: random.Random, turn: float = 0.0
+) -> None:
     """The planter's house 12 by 7 m, two storeys limewashed white on a fieldstone plinth,
     every window and door framed in coffee brown, tall windows upstairs opening onto little iron
     balconies, a double door up two steps under a balcony, a cornice under the eaves and a roof
     of red pantiles with a round window in its gable."""
     long, deep, high, rise = 12.0, 7.0, 6.6, 3.0
-    g = Frame(*f.at(u, v))
+    g = Frame(*f.at(u, v), f.turn + turn)
     _cast(p, g, (0, long, 0, deep), high + rise * 0.6)
     lit, side = _hall(p, g, (0, long, 0, deep), 0, high, LIMEWASH)
     for face, width in ((lit, long), (side, deep)):
@@ -825,13 +840,15 @@ def _water_wheel(p: Painter, face: Face, s: float, z: float, radius: float, o: f
         p.line([(x, y), (x1, y1)], shade(WATER, 1.3))
 
 
-def _pulping_house(p: Painter, f: Frame, u: float, v: float, rng: random.Random) -> None:
+def _pulping_house(
+    p: Painter, f: Frame, u: float, v: float, rng: random.Random, turn: float = 0.0
+) -> None:
     """The pulping house 5 by 7 m under a roof of red pantiles, open along its side to the yard
     on coffee-brown posts over the green iron pulper and its hopper heaped with red cherries; on
-    its gable an overshot water wheel turned by a wooden flume on trestles, and a channel
-    carrying the water off under it."""
+    its gable an overshot water wheel turned by a wooden flume on trestles from a stone pier the
+    water rises in, and a channel carrying the water off under it."""
     long, deep, high, rise = 5.0, 7.0, 3.6, 2.0
-    g = Frame(*f.at(u, v))
+    g = Frame(*f.at(u, v), f.turn + turn)
     _cast(p, g, (0, long, 0, deep), high + rise)
     back = Face(g, 0, 0, False)
     _pane(p, back, 0, deep, 0, high, shade(COFFEE, 1.2))
@@ -885,32 +902,35 @@ def _pulping_house(p: Painter, f: Frame, u: float, v: float, rng: random.Random)
     wheel_s, wheel_o, radius = long / 2, 1.0, 1.6
     race = [
         g.at(wheel_s - 0.5, -wheel_o - 0.6),
-        g.at(long + 3.4, -wheel_o - 0.6),
-        g.at(long + 3.4, -wheel_o + 0.6),
+        g.at(long + 1.0, -wheel_o - 0.6),
+        g.at(long + 1.0, -wheel_o + 0.6),
         g.at(wheel_s - 0.5, -wheel_o + 0.6),
     ]
     p.polygon(race, (150, 144, 132), shade((150, 144, 132), 0.6))
     p.polygon(
         [
             g.at(wheel_s - 0.3, -wheel_o - 0.4),
-            g.at(long + 3.2, -wheel_o - 0.4),
-            g.at(long + 3.2, -wheel_o + 0.4),
+            g.at(long + 0.9, -wheel_o - 0.4),
+            g.at(long + 0.9, -wheel_o + 0.4),
             g.at(wheel_s - 0.3, -wheel_o + 0.4),
         ],
         shade(WATER, 0.85),
     )
-    _bar(p, g.at(wheel_s, -wheel_o), g.at(long + 3.0, -wheel_o), 0.08 * M, shade(WATER, 1.3))
+    _bar(p, g.at(wheel_s, -wheel_o), g.at(long + 0.8, -wheel_o), 0.08 * M, shade(WATER, 1.3))
     _water_wheel(p, gable, wheel_s, 1.8, radius, wheel_o)
-    for k in range(4):
-        tu = -6.0 + k * 2.0
+    for tu in (-2.0, -0.4):
         foot = g.at(tu, -wheel_o)
         top = g.at(tu, -wheel_o, 3.6)
         _bar(p, (foot[0] - 0.3 * M, foot[1] + 0.15 * M), top, 0.1 * M, shade(FLUME, 0.8))
         _bar(p, (foot[0] + 0.3 * M, foot[1] - 0.15 * M), top, 0.1 * M, shade(FLUME, 0.7))
-    _bar(p, g.at(-6.6, -wheel_o, 3.75), g.at(wheel_s - 0.2, -wheel_o, 3.75), 0.5 * M, FLUME)
+    pier = (-3.9, -3.0, -wheel_o - 0.45, -wheel_o + 0.45)
+    lit, side = _hall(p, g, pier, 0, 3.9, (150, 144, 132))
+    for face, width in ((lit, 0.9), (side, 0.9)):
+        _rubble(p, Wall(face, width, 3.9), 0, 3.9, rng)
+    _bar(p, g.at(-3.3, -wheel_o, 3.75), g.at(wheel_s - 0.2, -wheel_o, 3.75), 0.5 * M, FLUME)
     _bar(
         p,
-        g.at(-6.6, -wheel_o + 0.15, 3.85),
+        g.at(-3.3, -wheel_o + 0.15, 3.85),
         g.at(wheel_s - 0.3, -wheel_o + 0.15, 3.85),
         0.2 * M,
         shade(WATER, 0.95),
@@ -991,41 +1011,30 @@ def _quad(
 
 
 def coffee_plantation() -> Sprite:
-    """A coffee fazenda round a yard open to its coffee: on one side the planter's house, two
+    """A coffee fazenda round a yard open to its coffee: in the corner the planter's house, two
     storeys of white limewash framed in coffee brown with iron balconies and a roof of red
-    pantiles, a royal palm at either end of it; on the other the pulping house, open to the
-    yard over the pulper and its hopper of cherries, with a water wheel on its gable turned by
-    a flume on trestles; in the yard two brick terreiros where the coffee dries in the sun,
-    raked out in long ridges, the red cherries just picked, half-dried and black, and pale
-    hulled parchment, a heap covered against the night and a rake on them, and sacks of coffee
-    piled by the pulping house."""
+    pantiles; along the other edge the pulping house, open to the yard over the pulper and its
+    hopper of cherries, with a water wheel on its gable turned by a flume on trestles; two brick
+    terreiros where the coffee dries in the sun, raked out in long ridges, one before the house
+    with the red cherries just picked and half-dried, one beyond it with black and pale hulled
+    parchment, a heap covered against the night and a rake on them; sacks of coffee piled by the
+    pulping house, and a royal palm at either end."""
     rng = random.Random(1727)
     p = Painter(64, 50, (32, 32))
     f = SITE
-    _worn(
-        p,
-        [
-            (-2.6, -8.4),
-            (-1.6, -6.4),
-            (-1.8, 1.4),
-            (0.4, 2.8),
-            (4.8, 2.4),
-            (5.2, 1.8),
-            (-0.6, 0.8),
-            (-1.2, -7.0),
-            (-2.4, -9.6),
-        ],
-        11,
-    )
-    _royal_palm(p, *f.at(-2.4, 4.6), 15.0, rng)
-    _planters_house(p, f, -1.0, 3.0, rng)
-    _pulping_house(p, f, -8.0, -9.0, rng)
-    _terrace(p, f, (-1.5, 4.5, -6.5, 0.5), (CHERRY, DRYING, CHERRY, DRYING, CHERRY), rng)
-    _terrace(p, f, (5.2, 10.2, -2.6, 1.6), (DRIED, PARCHMENT, DRIED, PARCHMENT), rng)
-    _covered_heap(p, f, 8.6, -0.4)
-    _rodo(p, f, 1.4, -3.6)
-    _coffee_sacks(p, f, -2.6, -2.4, (3, 2, 1))
-    _royal_palm(p, *f.at(12.4, 1.6), 14.0, rng)
+    trodden = ((-7, 10), (-4, 9.5), (-2.5, 12), (-3, 15.3), (-6, 15.3), (-8, 13))
+    _worn(p, [yard(x, y) for x, y in trodden], 11)
+    _planters_house(p, f, *right_wing(7.0), rng, RIGHT_WING)
+    drying = standing(by_right(13.0, 1.0), RIGHT_WING)
+    _terrace(p, drying, (0, 4.0, -4.0, 0), (DRIED, PARCHMENT, DRIED, PARCHMENT), rng)
+    _covered_heap(p, drying, 2.4, -1.8)
+    _pulping_house(p, f, *left_wing(7.0, clear_of(7.0) + 0.5, inset=INSET + 1.5), rng, LEFT_WING)
+    _royal_palm(p, *f.at(*by_left(18.5, 2.5)), 15.0, rng)
+    fresh = standing(by_right(1.0, 8.0), RIGHT_WING)
+    _terrace(p, fresh, (0, 5.0, -4.5, 0), (CHERRY, DRYING, CHERRY, DRYING, CHERRY), rng)
+    _rodo(p, fresh, 1.0, -2.6)
+    _coffee_sacks(p, standing(yard(-8.0, 11.5), RIGHT_WING), 0, 0, (3, 2, 1))
+    _royal_palm(p, *f.at(*by_right(19.5, 2.5)), 14.0, rng)
     return p.sprite()
 
 
@@ -1058,12 +1067,14 @@ def _smoke(p: Painter, x: float, y: float, rng: random.Random) -> None:
         )
 
 
-def _smokehouse(p: Painter, f: Frame, u: float, v: float, rng: random.Random) -> None:
+def _smokehouse(
+    p: Painter, f: Frame, u: float, v: float, rng: random.Random, turn: float = 0.0
+) -> None:
     """The smokehouse 5 by 4.5 m where the sheets cure: walls of planks blackened by years of
     smoke on a brick foot, a firebox door glowing at its foot, a shuttered door over a ramp, a
     steep roof of rusty iron and along its ridge a louvred vent leaking smoke."""
     long, deep, high, rise = 5.0, 4.5, 4.6, 2.4
-    g = Frame(*f.at(u, v))
+    g = Frame(*f.at(u, v), f.turn + turn)
     _cast(p, g, (0, long, 0, deep), high + rise)
     lit, side = _hall(p, g, (0, long, 0, deep), 0, high, SOOT)
     for face, width in ((lit, long), (side, deep)):
@@ -1151,7 +1162,7 @@ def _smokehouse(p: Painter, f: Frame, u: float, v: float, rng: random.Random) ->
 def _firewood(p: Painter, f: Frame, u: float, v: float, long: float, rows: int) -> None:
     """A stack of split rubberwood for the smokehouse fire, `long` metres along v from (u, v),
     `rows` logs high, their cut ends to the front."""
-    g = Frame(*f.at(u, v))
+    g = f.moved(u, v)
     high = rows * 0.24
     _, side = _hall(p, g, (0, 0.9, 0, long), 0, high, shade(FIREWOOD, 0.8), shade(FIREWOOD, 0.9))
     for row in range(rows):
@@ -1171,7 +1182,7 @@ def _sheet_rack(
     """A rack of bamboo poles `long` metres along u from (u, v), two bars deep, with sheets of
     rubber folded over each bar to dry a hand apart, their lower edges ragged and ribbed by the
     mangle."""
-    g = Frame(*f.at(u, v))
+    g = f.moved(u, v)
     face = Face(g, 0, 0, True)
     for o in (-0.9, 0.0):
         for s in (0.0, long):
@@ -1220,7 +1231,7 @@ def _latex_pail(p: Painter, f: Frame, u: float, v: float) -> None:
 def _mangle(p: Painter, f: Frame, u: float, v: float) -> None:
     """The hand mangle that presses the curdled latex into sheets: two iron rollers in a cast
     iron frame on a timber bench, a spoked flywheel and its crank at the side."""
-    g = Frame(*f.at(u, v))
+    g = f.moved(u, v)
     _hall(p, g, (0, 1.4, 0, 0.8), 0, 0.8, shade(FIREWOOD, 0.85), shade(FIREWOOD, 1.05))
     _hall(p, g, (0.4, 1.0, 0.1, 0.7), 0.8, 1.35, IRON, shade(IRON, 1.3))
     for z in (0.95, 1.2):
@@ -1249,13 +1260,15 @@ def _mangle(p: Painter, f: Frame, u: float, v: float) -> None:
     p.polygon(sheet, FRESH_SHEET, shade(FRESH_SHEET, 0.7))
 
 
-def _tappers_shed(p: Painter, f: Frame, u: float, v: float, rng: random.Random) -> None:
+def _tappers_shed(
+    p: Painter, f: Frame, u: float, v: float, rng: random.Random, turn: float = 0.0
+) -> None:
     """The tappers' shed 5 by 9 m under a low gable of rusty iron, open along its side to the
     yard on timber posts, boarded at its back and its gable: a long bench of aluminium pans
     where the latex sets white, and jars of acid on the floor."""
     long, deep, high, rise = 5.0, 9.0, 3.4, 1.4
     timber = (122, 96, 70)
-    g = Frame(*f.at(u, v))
+    g = Frame(*f.at(u, v), f.turn + turn)
     _cast(p, g, (0, long, 0, deep), high + rise * 0.6)
     back = Face(g, 0, 0, False)
     _pane(p, back, 0, deep, 0, high, timber)
@@ -1347,41 +1360,26 @@ def _rubber_tree(p: Painter, x: float, y: float, tall: float, rng: random.Random
 
 
 def rubber_plantation() -> Sprite:
-    """A rubber estate round a yard open to its trees: on one side the tappers' shed, open to
+    """A rubber estate round a yard open to its trees: in the corner the tappers' shed, open to
     the yard over a bench of pans where the latex sets white, pails of latex lined up before it
     and the mangle that presses the sheets; on the other the smokehouse, blackened planks on a
     brick foot under a rusty iron roof, its firebox glowing and smoke leaking from the vent
-    along its ridge, firewood stacked at its side; racks of fresh cream sheets and of cured
+    along its ridge, firewood stacked beyond the tappers' shed; racks of fresh cream sheets and of cured
     amber ones hung to dry in the yard, and rubber trees tapped down to the cups catching their
     latex."""
     rng = random.Random(1876)
     p = Painter(64, 50, (32, 34))
     f = SITE
-    _worn(
-        p,
-        [
-            (-2.4, -8.6),
-            (-1.2, -5.0),
-            (-0.6, -0.6),
-            (1.6, 2.4),
-            (4.6, 2.6),
-            (8.0, 1.8),
-            (8.4, -0.6),
-            (3.6, -1.8),
-            (0.4, -5.6),
-            (-1.0, -9.4),
-        ],
-        13,
-    )
-    _rubber_tree(p, *f.at(-5.0, 6.0), 9.0, rng)
-    _rubber_tree(p, *f.at(-11.0, -3.0), 8.0, rng)
-    _firewood(p, f, 6.3, 3.6, 3.4, 5)
-    _smokehouse(p, f, 1.0, 3.0, rng)
-    _tappers_shed(p, f, -8.0, -10.0, rng)
+    trodden = ((-4, 8.5), (0, 7.5), (5, 9.5), (6, 12.5), (2, 15.3), (-1.5, 15.3), (-4.5, 12))
+    _worn(p, [yard(x, y) for x, y in trodden], 13)
+    _tappers_shed(p, f, *left_wing(9.0), rng, LEFT_WING)
+    _firewood(p, standing(by_left(14.0, 1.0), LEFT_WING), 0, 0, 3.4, 5)
+    _smokehouse(p, f, *right_wing(4.5, clear_of(5.0) + 1.0), rng, RIGHT_WING)
+    _rubber_tree(p, *f.at(*by_right(15.0, 3.0)), 8.5, rng)
+    _rubber_tree(p, *f.at(*by_left(16.5, 3.0)), 9.0, rng)
+    _mangle(p, standing(by_left(7.5, 6.2), LEFT_WING), 0, 0)
     for k in range(5):
-        _latex_pail(p, f, -2.4, -4.0 + 0.7 * k)
-    _sheet_rack(p, f, -0.6, -3.0, 4.2, FRESH_SHEET, rng)
-    _sheet_rack(p, f, 6.8, 0.4, 3.6, SMOKED_SHEET, rng)
-    _mangle(p, f, -2.0, -8.0)
-    _rubber_tree(p, *f.at(11.0, 8.5), 8.5, rng)
+        _latex_pail(p, f, *by_left(5.3 - 0.7 * k, 6.0))
+    _sheet_rack(p, standing(by_right(7.0, 6.5), RIGHT_WING), 0, 0, 3.6, SMOKED_SHEET, rng)
+    _sheet_rack(p, standing(by_right(2.0, 8.0), RIGHT_WING), 0, 0, 4.2, FRESH_SHEET, rng)
     return p.sprite()

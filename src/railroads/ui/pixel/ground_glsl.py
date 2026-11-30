@@ -10,7 +10,7 @@ from railroads.sim.constructions import CELL_SPACE, BuildingKind
 from railroads.sim.tilemap import Deposit
 from railroads.ui import building_spots
 from railroads.ui.biomes import Biome
-from railroads.ui.building_spots import farmstead_offset, farmstead_turn, field_middle
+from railroads.ui.building_spots import farmstead_turn, field_middle
 from railroads.ui.iso_camera import TILT
 from railroads.ui.pixel import ground as cpu
 from railroads.ui.pixel import ground_palette as palette
@@ -947,26 +947,22 @@ const int GROVE_FRUITS[@GROVE_COUNT@] = int[@GROVE_COUNT@](@GROVE_FRUITS@);
 const float GROVE_ROWS[@GROVE_COUNT@] = float[@GROVE_COUNT@](@GROVE_ROWS@);
 const float GROVE_CROWN[@GROVE_COUNT@] = float[@GROVE_COUNT@](@GROVE_CROWN@);
 const bool GROVE_HEDGE[@GROVE_COUNT@] = bool[@GROVE_COUNT@](@GROVE_HEDGE@);
-const vec2 FARMSTEADS[@EDGES@] = vec2[@EDGES@](@FARMSTEADS@);
+const vec2 ROW_WAYS[2] = vec2[2](@ROW_WAYS@);
 const vec2 FARM_WAYS[@EDGES@] = vec2[@EDGES@](@FARM_WAYS@);
 
-// Whether a point `d` cells from its farmstead lies in the yard its field keeps clear round it,
-// grown by `grow` cells (in_clearing).
-bool in_clearing(vec2 d, float grow) {
-    vec2 reach = vec2(@CLEARING_ACROSS@, d.y < 0.0 ? @CLEARING_BEHIND@ : @CLEARING_AHEAD@) + grow;
-    vec2 r = d / reach;
-    r *= r;
-    return dot(r, r) < 1.0;
-}
 
 // A grove of trees in rows (Ground._plant), with how fully it covers the ground.
 vec4 plant(vec2 p, vec2 q, ivec2 pixel, vec4 at, int grove, float fade) {
-    vec2 uv = (p - at.zw) * GROVE_ROWS[grove] + 0.5;
-    vec2 d = uv - roundEven(uv);
-    if (GROVE_HEDGE[grove]) d.x = 0.0;
-    vec2 farmstead = FARMSTEADS[(int(at.x) * 7 + int(at.y) * 13) % @EDGES@];
-    vec2 tree = (roundEven(uv) - 0.5) / GROVE_ROWS[grove] - farmstead;
-    bool planted = !in_clearing(tree, GROVE_CROWN[grove] / GROVE_ROWS[grove]);
+    vec2 along = ROW_WAYS[0], across = vec2(-ROW_WAYS[0].y, ROW_WAYS[0].x);
+    vec2 off = p - at.zw;
+    vec2 uv = vec2(dot(off, along), dot(off, across)) * GROVE_ROWS[grove] + 0.5;
+    vec2 cell = uv - roundEven(uv);
+    if (GROVE_HEDGE[grove]) cell.x = 0.0;
+    vec2 d = cell.x * along + cell.y * across;
+    vec2 spot = (roundEven(uv) - 0.5) / GROVE_ROWS[grove];
+    vec2 tree = spot.x * along + spot.y * across;
+    vec2 way = FARM_WAYS[(int(at.x) * 7 + int(at.y) * 13) % @EDGES@];
+    bool planted = dot(tree, way) <= @HEADLAND_FROM@ - GROVE_CROWN[grove] / GROVE_ROWS[grove];
     float crown = planted ? GROVE_CROWN[grove] : -1.0;
     float grain = 1.0 + 0.12 * (table_hash(pixel.x, pixel.y, 23) - 0.5);
     vec3 colour = GROVE_GROUND[grove] * grain;
@@ -1241,8 +1237,9 @@ vec3 press_maize(vec3 sown, vec2 d, float w) {
 vec3 sow(vec2 p, vec2 q, ivec2 pixel, vec4 at, int crop) {
     int pick = int(at.x) * 7 + int(at.y) * 13;
     vec2 off = p - at.zw;
-    vec2 rows = pick % 2 != 0 ? off : off.yx;
-    float u = rows.x * @FIELD_STRIPES@, w = rows.y * @FIELD_STRIPES@;
+    vec2 along = ROW_WAYS[pick % 2];
+    float u = dot(off, vec2(-along.y, along.x)) * @FIELD_STRIPES@;
+    float w = dot(off, along) * @FIELD_STRIPES@;
     float grain = table_hash(pixel.x, pixel.y, 71) - 0.5;
     float line = floor(u);
     float fu = u - line;
@@ -1257,7 +1254,7 @@ vec3 sow(vec2 p, vec2 q, ivec2 pixel, vec4 at, int crop) {
             sown = mix(sown, @WHEAT_EARS@, 0.6);
         }
     } else if (crop == @MAIZE@) {
-        sown = maize(fu, line, w, pixel, pick % 2 == 0) * (1.0 + 0.12 * grain);
+        sown = maize(fu, line, w, pixel, true) * (1.0 + 0.12 * grain);
     } else {
         sown = crop_look(p, q, fu, line, w, pixel, grain, crop);
     }
@@ -2132,7 +2129,7 @@ def _fields_names() -> dict[str, str]:
         "MAIZE_HUSK": _vec3(cpu.MAIZE_HUSK),
         "EDGES": str(CELL_SPACE),
         "FIELD_MIDDLES": ", ".join(_vec2(field_middle(edge)) for edge in range(CELL_SPACE)),
-        "FARMSTEADS": ", ".join(_vec2(farmstead_offset(edge)) for edge in range(CELL_SPACE)),
+        "ROW_WAYS": ", ".join(_vec2((math.cos(t), math.sin(t))) for t in palette.ROW_TURNS),
         "FARM_WAYS": ", ".join(
             _vec2((math.cos(farmstead_turn(edge)), math.sin(farmstead_turn(edge))))
             for edge in range(CELL_SPACE)
@@ -2162,9 +2159,6 @@ def _fields_names() -> dict[str, str]:
         "FIELD_CLUMPS": glsl_number(cpu.FIELD_CLUMPS),
         "CLUMP_ROUND": glsl_number(cpu.CLUMP_ROUND),
         "N_RUFFLE": _noise(cpu.CLUMP_RUFFLE, 91),
-        "CLEARING_ACROSS": glsl_number(building_spots.FARMSTEAD_CLEARING[0]),
-        "CLEARING_BEHIND": glsl_number(building_spots.FARMSTEAD_CLEARING[1]),
-        "CLEARING_AHEAD": glsl_number(building_spots.FARMSTEAD_CLEARING[2]),
         "EGG_SEED": str(building_spots.EASTER_EGG_SEED),
         "EGG_PATH_SEED": str(building_spots.EASTER_EGG_SEED + 1),
         "EGG_FROM": glsl_number(1 - 1 / building_spots.EASTER_EGG_ODDS),
