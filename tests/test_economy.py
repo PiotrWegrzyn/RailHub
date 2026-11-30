@@ -641,8 +641,8 @@ def test_houses_heat_with_logs_or_coal(fuel: str) -> None:
     ("kind", "need", "wanted"),
     [
         (BuildingKind.POWER_PLANT, Need.COAL, 100.0),
-        (BuildingKind.DIESEL_POWER_PLANT, Need.FUEL, 5_000.0),
-        (BuildingKind.GAS_POWER_PLANT, Need.GAS, 1_500.0),
+        (BuildingKind.DIESEL_POWER_PLANT, Need.FUEL, 60.0),
+        (BuildingKind.GAS_POWER_PLANT, Need.GAS, 250.0),
     ],
 )
 def test_each_kind_of_power_plant_burns_only_its_own_fuel(
