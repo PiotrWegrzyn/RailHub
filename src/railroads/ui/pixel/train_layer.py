@@ -152,24 +152,28 @@ class TrainLayer:
                 if lanes is None:
                     lanes = lanes_of[id(train)] = self.lanes.of(train, four_lanes)
                 shift = self._shift(train, back, lanes, version)
-                found.append((placed, shift, look, size, nose))
+                rise = 0.0 if nose is not None else self.lanes.rise(train.path, train.along - back)
+                found.append((placed, shift, look, size, nose, rise))
         parts = []
         if found:
             xs = np.array([placed[0][0] for placed, *_ in found])
             ys = np.array([placed[0][1] for placed, *_ in found])
             ax, ay = projection.to_pixels(xs, ys)
             ay = ay - self.world.elevation.lift(xs, ys)
-            for k, (((_, _), (dx, dy)), shift, look, size, nose) in enumerate(found):
+            for k, (((_, _), (dx, dy)), shift, look, size, nose, rise) in enumerate(found):
                 sx = origin[0] + round((float(ax[k]) + shift[0]) * snap) * scale / snap
-                sy = origin[1] + round((float(ay[k]) + shift[1]) * snap) * scale / snap
-                parts.append((sy, sx, look, math.atan2(dy, dx), size, nose))
+                sy = origin[1] + round((float(ay[k]) + shift[1] - rise) * snap) * scale / snap
+                order = (sy + rise * scale, rise)
+                parts.append((order, sy, sx, look, math.atan2(dy, dx), size, nose))
+        # Back to front by where each part stands over the ground, so a train on a bridge is
+        # drawn after the ground under it, and over a train passing under it.
         parts.sort(key=lambda part: part[0])
-        wanted = {part[2] for part in parts}
+        wanted = {part[3] for part in parts}
         for look in wanted:
             self.sprites.draw(look)
         drawn: set[tuple[object, int]] = set()
         self._paging_until = time.perf_counter() + PAGES_TIME
-        for sy, sx, look, heading, size, nose in parts:
+        for _, sy, sx, look, heading, size, nose in parts:
             page, fine = (None, factor) if factor == 1 else self._page_or_nearest(look, factor)
             if page is None:
                 px, py, w, h, anchor_x, anchor_y = self.sprites.place(look, heading)
@@ -333,9 +337,10 @@ class TrainLayer:
         shift_x = np.array([chimney.shift[0] for chimney in chimneys])[index]
         shift_y = np.array([chimney.shift[1] for chimney in chimneys])[index]
         height = np.array([chimney.height for chimney in chimneys])[index]
+        bridged = np.array([chimney.rise for chimney in chimneys])[index]
         sx = origin[0] + (ax + shift_x) * scale
         rise = (height + age * 0.35 * SCALE) * up
-        sy = origin[1] + (ay + shift_y - np.asarray(lifts)[index] - rise) * scale
+        sy = origin[1] + (ay + shift_y - np.asarray(lifts)[index] - bridged - rise) * scale
         radius = (1.5 + age * 4.0) * SCALE * scale
         colours = _packed(
             [dark + (thin - dark) * age for dark, thin in zip(SMOKE, THIN_SMOKE, strict=True)]
@@ -375,7 +380,8 @@ class TrainLayer:
                 lanes = lanes_of[id(train)] = self.lanes.of(train, four_lanes)
             shift = self._shift(train, back, lanes, railway.constructions.railway_version)
             phase = (train.along * 6.0) % 1.0
-            chimneys.append(_Chimney(x, y, dx, dy, shift, model.chimney[1] * SCALE, phase))
+            rise = self.lanes.rise(train.path, train.along - back)
+            chimneys.append(_Chimney(x, y, dx, dy, shift, model.chimney[1] * SCALE, phase, rise))
         return chimneys
 
     def _blown_up_by(self, device_scale: int) -> int:
@@ -498,8 +504,9 @@ class _Page:
 @dataclass(frozen=True, slots=True)
 class _Chimney:
     """A train's chimney: where it is on the map, which way the train runs, how far across the
-    picture the train is moved onto its track, how high the chimney stands in model cells, and
-    how far along its cycle the smoke is."""
+    picture the train is moved onto its track, how high the chimney stands in model cells, how
+    far along its cycle the smoke is, and how many art pixels over the ground its track runs
+    there, on a bridge."""
 
     x: float
     y: float
@@ -508,6 +515,7 @@ class _Chimney:
     shift: Point
     height: float
     phase: float
+    rise: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -569,6 +577,16 @@ class Lanes:
             row, col = self.track.tile_map.grid.cell_at(*path[0])
             kept = self._starts[id(path)] = (path, (int(row), int(col)))
         return kept[1]
+
+    def rise(self, path: list[Point], along: float) -> float:
+        """How many art pixels over the ground the track a point `along` cells into the path
+        lies on runs there (TrackArt.rise_at): on a bridge, or climbing to one."""
+        found = self._on_piece(path, along)
+        if found is None:
+            return 0.0
+        stretch, share, _ = found
+        assert stretch.piece is not None
+        return self.track.rise_at(stretch.piece, share)
 
     def placed(self, path: list[Point], along: float) -> tuple[Point, Point] | None:
         """Where on the map a point `along` cells into the path lies on the track drawn there,

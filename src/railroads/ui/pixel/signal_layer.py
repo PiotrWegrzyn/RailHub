@@ -117,8 +117,10 @@ class SignalLayer:
         return spreads
 
     def _placed(self, spots: list[SignalSpot]) -> tuple[npt.NDArray[np.float64], ...]:
-        """Where each signal stands on the map and in the picture, and the way it faces in the
-        picture as a unit vector: worked out again only when the signals change."""
+        """Where each signal stands on the map and in the picture, the way it faces in the
+        picture as a unit vector, and how many art pixels over the ground its track runs there,
+        on a bridge or the embankment up to one: worked out again only when the signals
+        change."""
         kept = self._placed_for
         if kept is not None and kept[0] is spots:
             return kept[1]
@@ -133,7 +135,9 @@ class SignalLayer:
         dx, dy = bx - ax, by - ay
         way = np.hypot(dx, dy)
         way[way == 0] = 1.0
-        placed = (xs, ys, ax, ay, dx / way, dy / way)
+        track = self.world.track
+        rises = np.array([track.rise_at_edge(spot.cell, spot.at) for spot in spots])
+        placed = (xs, ys, ax, ay, dx / way, dy / way, rises)
         self._placed_for = (spots, placed)
         return placed
 
@@ -159,9 +163,9 @@ class SignalLayer:
             center[0] - float(camera_pixel[0]) * scale,
             center[1] - float(camera_pixel[1]) * scale,
         )
-        xs, ys, ax, ay, dx, dy = self._placed(spots)
+        xs, ys, ax, ay, dx, dy, rises = self._placed(spots)
         side = (SIDE + self._spreads(railway, spots)) * PIXEL_CELL_WIDTH
-        lift = self.world.elevation.lift(xs, ys)
+        lift = self.world.elevation.lift(xs, ys) + rises
         sx = origin[0] + (ax - dy * side) * scale
         sy = origin[1] + (ay + dx * side - lift) * scale
         size = imgui.get_io().display_size
