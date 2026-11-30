@@ -24,12 +24,15 @@ from railroads.ui.pixel.art import (
     grand_fire,
     grand_food,
     grand_modern,
+    soy_and_miso,
     tank_works,
+    tofu_and_fish,
 )
 from railroads.ui.pixel.art.air_and_sushi import airport, sushi_hut
 from railroads.ui.pixel.art.aircraft import plane_factory
 from railroads.ui.pixel.art.arms_and_rails import gun_factory, railway_works
 from railroads.ui.pixel.art.churches import basilica, cathedral, church, st_peters
+from railroads.ui.pixel.art.clocks_and_yard import builders_yard, clock_maker, mirror_maker
 from railroads.ui.pixel.art.collieries import (
     coal_mine,
     copper_mine,
@@ -38,29 +41,19 @@ from railroads.ui.pixel.art.collieries import (
     iron_mine,
 )
 from railroads.ui.pixel.art.commerce import (
-    builders_yard,
     car_dealer,
     department_store,
-    hotel,
     jeweller,
-    tavern,
 )
 from railroads.ui.pixel.art.crafts import (
     carpet_weaver,
-    clock_maker,
-    fish_dryer,
     foundry,
-    hospital,
     manor,
-    mirror_maker,
-    miso_maker,
     potter,
     saddler,
     sausage_maker,
-    soy_sauce_brewery,
     theatre,
     tile_works,
-    tofu_maker,
 )
 from railroads.ui.pixel.art.facilities import FACILITIES
 from railroads.ui.pixel.art.farms import (
@@ -76,7 +69,6 @@ from railroads.ui.pixel.art.farms import (
     incense_grove,
     orange_farm,
     orchard,
-    pasture,
     potato_farm,
     rice_paddy,
     rubber_plantation,
@@ -85,6 +77,8 @@ from railroads.ui.pixel.art.farms import (
     tea_plantation,
     vineyard,
 )
+from railroads.ui.pixel.art.fences import FENCES
+from railroads.ui.pixel.art.fillers import FILLERS
 from railroads.ui.pixel.art.furs_and_cocoa import cocoa_plantation, trapper
 from railroads.ui.pixel.art.gas_works import gasworks
 from railroads.ui.pixel.art.grown import grown
@@ -100,13 +94,11 @@ from railroads.ui.pixel.art.industry import (
     cement_works,
     chemical_works,
     cola_bottler,
-    diesel_power_plant,
     distillery,
     electronics_plant,
     factory,
     food_plant,
     furniture_maker,
-    gas_power_plant,
     glassworks,
     machine_works,
     meat_factory,
@@ -114,7 +106,6 @@ from railroads.ui.pixel.art.industry import (
     paper_mill,
     plastics_works,
     porcelain_works,
-    power_plant,
     printing_works,
     refinery,
     sake_brewery,
@@ -144,12 +135,12 @@ from railroads.ui.pixel.art.mines import (
     clay_pit,
     limestone_quarry,
     logging_camp,
-    oil_well,
     salt_works,
     sand_pit,
     sawmill,
 )
 from railroads.ui.pixel.art.nature import rocks, woods_tree
+from railroads.ui.pixel.art.oil_field import oil_well
 from railroads.ui.pixel.art.painter import (
     FLAT_WALLS,
     ROOFS,
@@ -163,6 +154,7 @@ from railroads.ui.pixel.art.painter import (
 )
 from railroads.ui.pixel.art.parts import SCALE
 from railroads.ui.pixel.art.ports import PORTS
+from railroads.ui.pixel.art.power_plants import diesel_power_plant, gas_power_plant, power_plant
 from railroads.ui.pixel.art.provisions import (
     bakery,
     big_bakery,
@@ -172,6 +164,7 @@ from railroads.ui.pixel.art.provisions import (
     mega_dairy,
 )
 from railroads.ui.pixel.art.sericulture import silk_farm
+from railroads.ui.pixel.art.sheep_farm import sheep_farm
 from railroads.ui.pixel.art.shipyards import shipyard
 from railroads.ui.pixel.art.showpieces import (
     big_clock_maker,
@@ -182,9 +175,12 @@ from railroads.ui.pixel.art.showpieces import (
     mega_steel_mill,
 )
 from railroads.ui.pixel.art.silver_and_mint import mint, silver_mine
+from railroads.ui.pixel.art.soy_and_miso import miso_maker, soy_sauce_brewery
 from railroads.ui.pixel.art.stations import SQUARE_STATIONS, TURNED_STATIONS
 from railroads.ui.pixel.art.studio_and_giga import film_studio, gigafactory
 from railroads.ui.pixel.art.tank_works import tank_factory
+from railroads.ui.pixel.art.tofu_and_fish import fish_dryer, tofu_maker
+from railroads.ui.pixel.art.town_services import hospital, hotel, tavern
 
 __all__ = [
     "SPRITES",
@@ -210,7 +206,7 @@ TREE_SCALES = {"pine_": 1.0, "leafy_": 1.0, "acacia_": 1.0}
 HOMES = ("house", "tenement", "flats", "skyscraper")
 
 # What stands on the map at the scale of the buildings but is not one.
-AT_HOUSE_SCALE = ("flying_saucer",)
+AT_HOUSE_SCALE = ("flying_saucer", *FENCES, *FILLERS)
 
 # Ports fill their cell to its edges and reach out of it over the water
 # (railroads.ui.pixel.art.ports), drawn to the cell at a scale of their own.
@@ -257,7 +253,7 @@ SPRITES: dict[str, Callable[[], Sprite]] = {
     "oil_well": oil_well,
     "salt_works": salt_works,
     "fishery": fishery,
-    "sheep_farm": pasture,
+    "sheep_farm": sheep_farm,
     "cotton_field": cotton_field,
     "vineyard": vineyard,
     "coffee_plantation": coffee_plantation,
@@ -379,7 +375,7 @@ SPRITES: dict[str, Callable[[], Sprite]] = {
 # from (draw_sheets): every resolution sheets are drawn at divides it.
 MASTER_RESOLUTION = 24
 
-SPRITES |= FACILITIES | PORTS
+SPRITES |= FACILITIES | PORTS | FENCES | FILLERS
 
 # Big and mega works drawn as buildings of their own, by trade.
 for _module in (
@@ -391,6 +387,8 @@ for _module in (
     aircraft,
     tank_works,
     arms_and_rails,
+    soy_and_miso,
+    tofu_and_fish,
 ):
     SPRITES |= {
         name: draw
