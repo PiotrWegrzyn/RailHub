@@ -61,7 +61,7 @@ from railroads.ui.pixel.art.homes import (
 )
 from railroads.ui.pixel.art.luxury_houses import _lux_horse, _lux_wheel
 from railroads.ui.pixel.art.painter import RGB, Painter, Sprite, shade
-from railroads.ui.pixel.art.parts import METRE, _bar
+from railroads.ui.pixel.art.parts import METRE, SCALE, _bar
 
 type Vec = tuple[float, float, float]
 type Local = Callable[[float, float, float], Vec]
@@ -100,10 +100,12 @@ MW_MOLESKIN: RGB = (122, 104, 82)
 MW_SKIN: RGB = (226, 184, 152)
 MW_SHADOW: RGB = (20, 18, 30)
 
-# The cell a whole-cell works fills, in units of the sprite about its anchor: half its width and
-# how far its top corner stands above its middle (registry.MOST_WIDTH, tank_works._tank_ground).
-MW_HEX_HALF = 32.6
-MW_HEX_TOP = MW_HEX_HALF * 0.577
+# The line the foot of a whole-cell works stays inside, clear of the road and the railing along
+# its cell's edges (scenery.FOOT_REACH of the way out to the edges of a cell 32 pixels wide at the
+# map's scale), in units of the sprite about its anchor: half its width and how far its top
+# corner stands above its middle.
+MW_FOOT_HALF = 0.8 * 16 / SCALE
+MW_FOOT_TOP = MW_FOOT_HALF * 0.577
 
 
 def _mw_frame(
@@ -1328,7 +1330,7 @@ def big_machine_works() -> Sprite:
     )
     _mw_shade(p, f, [(9.0, 10.0), (11.5, 11.0), (11.5, 20.5), (9.0, 20.0)], 0.3)
     _mw_timber_shop(p, f, (0.5, 9.0), (10.5, 20.0), 6.8, 3.4, rng)
-    for k, (pu, pv) in enumerate(((3.0, 8.4), (4.6, 8.8))):
+    for k, (pu, pv) in enumerate(((9.6, 11.6), (9.7, 13.1))):
         _block(
             p,
             f,
@@ -1370,7 +1372,7 @@ def big_machine_works() -> Sprite:
     _mw_fitter(p, f, 30.0, 5.6, MW_OVERALLS, MW_MOLESKIN, "reach")
     _mw_fitter(p, f, 39.6, 5.8, MW_MOLESKIN, (60, 58, 64), "reach", -1)
     _mw_fitter(p, f, 19.0, 13.0, MW_OVERALLS, (48, 58, 92))
-    _mw_fitter(p, f, 6.0, 9.2, (190, 186, 172), MW_MOLESKIN)
+    _mw_fitter(p, f, 6.6, 9.9, (190, 186, 172), MW_MOLESKIN)
     return p.sprite()
 
 
@@ -1465,7 +1467,6 @@ def _mw_office(
     apex = high + 0.2 + 2.4
     tri = [(0.0, high + 0.2), (6.0, high + 0.2), (3.0, apex)]
     pv = v0 - 0.7
-    _mw_clock_turret(p, f, mid, v0 + 2.2, high + rise - 0.6, high + rise + 3.4)
     meet = v0 - eave + (apex - ze) / k
     foot = v0 - eave + (high + 0.2 - ze) / k
     c = bay[0] + 3.0
@@ -1500,6 +1501,15 @@ def _mw_office(
         [(3.0 + (s - 3.0) * 0.7, high + 1.15 + (z - high - 1.15) * 0.7) for s, z in oculus],
         MW_WINDOW,
     )
+
+    def roof(uu: float, vv: float) -> float:
+        z = ze + (vv - v0 + eave) * k
+        reach = abs(uu - c)
+        if reach <= 3.15 and vv <= meet:
+            z = max(z, apex - (apex - high - 0.2) * reach / 3.15)
+        return z
+
+    _mw_clock_turret(p, f, mid, v0 + 2.2, high + rise + 3.4, roof)
     _turned3(
         p,
         f,
@@ -1514,14 +1524,25 @@ def _mw_office(
         p.blob(x - 0.2 * M, y - 0.3 * M, x + 0.2 * M, y + 0.3 * M, (250, 226, 150))
 
 
-def _mw_clock_turret(p: Painter, f: Frame, u: float, v: float, z0: float, z1: float) -> None:
-    """The works clock: a square turret of ashlar rising out of a roof at (u, v) from `z0` to
-    `z1`, a white clock face with a brass rim on its two faces to the viewer under a cornice, and
-    over it a lead dome, a gilt ball and a weather vane."""
+def _mw_clock_turret(
+    p: Painter, f: Frame, u: float, v: float, z1: float, roof: Callable[[float, float], float]
+) -> None:
+    """The works clock: a square turret of ashlar rising up to `z1` out of a roof at (u, v), its
+    walls ending on the roof under them (`roof` gives its height over any (u, v)), a white clock
+    face with a brass rim on its two faces to the viewer under a cornice, and over it a lead dome,
+    a gilt ball and a weather vane."""
     at = _straight(0, 0)
     side = 1.4
-    _block(p, f, at, (u - side, u + side), (-v - side, -v + side), (z0, z1), MW_ASHLAR, None, 0.78)
-    for face in (Face(f, u - side, v - side, True), Face(f, u + side, v - side, False)):
+    ua, ub, va, vb = u - side, u + side, v - side, v + side
+    steps = np.linspace(0, 1, 9)
+    lit = [(ua, va, z1), (ub, va, z1)]
+    lit += [(ub + (ua - ub) * t, va, roof(ub + (ua - ub) * t, va)) for t in steps]
+    _face(p, f, lit, MW_ASHLAR, 0.78)
+    shaded = [(ub, va, z1), (ub, vb, z1)]
+    shaded += [(ub, vb + (va - vb) * t, roof(ub, vb + (va - vb) * t)) for t in steps]
+    _face(p, f, shaded, MW_ASHLAR, 0.78)
+    z0 = max(roof(uu, vv) for uu in (ua, u, ub) for vv in (va, vb)) + 0.1
+    for face in (Face(f, ua, va, True), Face(f, ub, va, False)):
         for s in (0.18, 2 * side - 0.18):
             _pane(p, face, s - 0.18, s + 0.18, z0, z1 - 0.3, MW_ASHLAR, k=1.07)
         _clock(p, face, side, z1 - 1.45, 0.88)
@@ -1759,23 +1780,24 @@ def _mw_foundry(p: Painter, f: Frame, u0: float, v0: float) -> None:
 
 
 def _mw_hex(inset: float) -> list[tuple[float, float]]:
-    """The corners of the cell's hexagon on the ground about the anchor, `inset` metres in from
-    its edges, in metres (u, v): back, right top, right bottom, front, left bottom, left top."""
-    half, top = MW_HEX_HALF - inset * M * 1.15, MW_HEX_TOP - inset * M * 0.66
+    """The corners of the hexagon the works' foot stays inside, `inset` metres in from its edges,
+    in metres (u, v) about the anchor: back, right top, right bottom, front, left bottom, left
+    top."""
+    half, top = MW_FOOT_HALF - inset * M * 1.15, MW_FOOT_TOP - inset * M * 0.66
     corners = [(0, -top), (half, -top / 2), (half, top / 2), (0, top), (-half, top / 2)]
     corners.append((-half, -top / 2))
     return [((x / M + 2 * y / M) / 2, (x / M - 2 * y / M) / 2) for x, y in corners]
 
 
 def _mw_inside(points: list[tuple[float, float]], inset: float) -> list[tuple[float, float]]:
-    """The part of the ground inside `points` that lies within the cell, `inset` in from it."""
+    """The part of the ground inside `points` within the works' foot line, `inset` in from it."""
     return _clip(points, _mw_hex(inset))
 
 
 def _mw_lay(
     p: Painter, f: Frame, points: list[tuple[float, float]], surface: str, seed: int
 ) -> None:
-    lay_ground(p, f, _mw_inside(points, 1.2), surface, seed=seed)
+    lay_ground(p, f, _mw_inside(points, 1.9), surface, seed=seed)
 
 
 def mega_machine_works() -> Sprite:
@@ -1801,7 +1823,7 @@ def mega_machine_works() -> Sprite:
     _mw_lay(p, f, [(-6.0, -27.0), (24.0, -27.0), (24.0, -21.0), (-6.0, -21.0)], "setts", 34)
     _mw_lay(p, f, [(-30.0, -8.0), (-20.0, -8.0), (-20.0, -3.6), (-30.0, -3.6)], "earth", 35)
     _mw_shade(p, f, [(20.0, -2.5), (24.0, -0.5), (24.0, 12.0), (20.0, 16.0)], 0.38)
-    for su, sv, tall in ((-9.0, 21.5, 26.0), (1.0, 23.0, 28.0), (11.0, 21.0, 24.0)):
+    for su, sv, tall in ((-9.0, 21.5, 26.0), (1.0, 22.0, 28.0), (11.0, 21.0, 24.0)):
         _mw_stack(p, f, su, sv, tall, 0.8)
     _mw_foundry(p, f, -30.5, -6.0)
     _mw_erecting_shop(
@@ -1819,20 +1841,20 @@ def mega_machine_works() -> Sprite:
         lambda end: _mw_hall_gable(p, end, 18.0),
         lambda face, mid: _mw_hall_gloom(p, face, mid),
     )
-    _rails(p, f, _straight(20.0, track_v), 0.0, 12.6, bed=False)
+    _rails(p, f, _straight(20.0, track_v), 0.0, 10.4, bed=False)
 
     def engine() -> None:
-        _mw_engine(p, f, _straight(23.6, track_v + 0.5, 0.55), 2.55)
+        _mw_engine(p, f, _straight(22.0, track_v + 0.5, 0.55), 2.55)
 
-    _mw_wagon(p, f, _straight(22.0, track_v), 10.0, engine)
-    _mw_fitter(p, f, 24.0, 4.0, MW_OVERALLS, MW_MOLESKIN, "point")
-    _mw_fitter(p, f, 30.5, 4.6, MW_MOLESKIN, (60, 58, 64), "stand", -1)
+    _mw_wagon(p, f, _straight(20.4, track_v), 9.6, engine)
+    _mw_fitter(p, f, 22.6, 4.0, MW_OVERALLS, MW_MOLESKIN, "point")
+    _mw_fitter(p, f, 28.2, 3.8, MW_MOLESKIN, (60, 58, 64), "stand", -1)
     for rail in (-17.5, -5.5):
-        _rod3(p, f, (-6.0, rail, 0.08), (17.5, rail, 0.08), 0.16, (150, 152, 158))
+        _rod3(p, f, (-4.0, rail, 0.08), (17.5, rail, 0.08), 0.16, (150, 152, 158))
 
     def stock() -> None:
-        _mw_plates(p, f, -4.0, -8.5, 8, 3.2)
-        _mw_bars(p, f, -5.0, -14.5, 6.5, False)
+        _mw_plates(p, f, -3.0, -8.6, 8, 3.2)
+        _mw_bars(p, f, -3.6, -14.5, 6.0, False)
         _mw_bars(p, f, 8.5, -7.2, 6.0, True)
         _mw_ingots(p, f, 10.5, -13.0, (4, 3, 4, 3, 2))
         _mw_plates(p, f, 10.0, -9.8, 5, 2.8)
@@ -1849,8 +1871,8 @@ def mega_machine_works() -> Sprite:
         light = shade(MW_PLATE, 1.1)
         _block(p, f, at, (2.8, 5.2), (10.8, 12.2), (4.25, 4.45), shade(MW_PLATE, 0.92), light, 0.6)
 
-    _mw_shade(p, f, [(-21.0, -17.0), (-18.5, -15.0), (-18.5, -6.0), (-21.0, -8.0)], 0.3)
-    _mw_office(p, f, (-24.0, -5.5), (-16.0, -8.0), rng)
+    _mw_shade(p, f, [(-4.5, -16.5), (-2.4, -15.0), (-2.4, -7.0), (-4.5, -8.0)], 0.3)
+    _mw_office(p, f, (-23.0, -4.5), (-16.0, -8.0), rng)
     _mw_gantry(p, f, 4.0, (-17.5, -5.5), 10.5, stock, 6.2, hung)
     for cu in (13.5, 18.0):
         at = _straight(0, 0)
@@ -1866,6 +1888,6 @@ def mega_machine_works() -> Sprite:
 
     _mw_trolley(p, f, _straight(2.0, -24.0), 4.4, copper)
     _lux_horse(p, f, _straight(9.6, -24.0), (150, 104, 66), (60, 44, 34))
-    _mw_fitter(p, f, 11.2, -25.6, MW_MOLESKIN, (60, 58, 64), "point")
-    _mw_fitter(p, f, -14.6, -19.0, (40, 40, 46), (40, 40, 46))
+    _mw_fitter(p, f, 11.4, -24.8, MW_MOLESKIN, (60, 58, 64), "point")
+    _mw_fitter(p, f, -13.6, -19.0, (40, 40, 46), (40, 40, 46))
     return p.sprite()

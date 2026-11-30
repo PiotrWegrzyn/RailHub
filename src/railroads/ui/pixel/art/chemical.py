@@ -192,12 +192,24 @@ def _chem_stain(
 
 
 def _chem_smoke(
-    p: Painter, f: Frame, top: Vec, size: float, colour: RGB = CHEM_SMOKE, alpha: float = 0.78
+    p: Painter,
+    f: Frame,
+    top: Vec,
+    size: float,
+    colour: RGB = CHEM_SMOKE,
+    alpha: float = 0.78,
+    reach: float = 1.0,
 ) -> None:
-    """Smoke curling up and away to the right from a mouth at `top`."""
+    """Smoke curling up and away to the right from a mouth at `top`, drifting `reach` as far as
+    usual."""
     x, y = f.at(*top)
     blobs = [
-        (x + (dx - r) * M, y + (dy - r) * M, x + (dx + r) * M, y + (dy + r) * M)
+        (
+            x + (dx * reach - r) * M,
+            y + (dy - r) * M,
+            x + (dx * reach + r) * M,
+            y + (dy + r) * M,
+        )
         for dx, dy, r in (
             (0.1, -0.5, 0.55 * size),
             (0.7, -1.5, 0.8 * size),
@@ -405,17 +417,21 @@ def _chem_shed(
     decorate: Callable[[Face, Face], None],
     wall: RGB = CHEM_BRICK,
     roof: RGB = CHEM_SLATE,
+    butt: bool = False,
 ) -> None:
     """A brick shed from `u` to `v`, its ridge along u, its gable end on the shaded side, under a
-    slate roof `rise` over its eaves `high` up. `decorate` dresses its lit wall and gable."""
+    slate roof `rise` over its eaves `high` up. `decorate` dresses its lit wall and gable. With
+    `butt` its far gable is a party wall against a taller building, its roof ending flush there."""
     (u0, u1), (v0, v1) = u, v
     long, deep = u1 - u0, v1 - v0
     eave, over = 0.4, 0.3
+    far = 0.0 if butt else over
     k = rise / (deep / 2)
     span = deep / 2 + eave
     ze = high - eave * k
-    top = ((0.0, span), (long + 2 * over, span))
-    back = Slope((u1 + over, v1 + eave, ze), (-1, 0), (0, -1), k, long + 2 * over, top)
+    run = long + over + far
+    top = ((0.0, span), (run, span))
+    back = Slope((u1 + far, v1 + eave, ze), (-1, 0), (0, -1), k, run, top)
     _roof_plane(p, f, back, shade(roof, 0.74), "slate", rng)
     lit, end = Face(f, u0, v0, True), Face(f, u1, v0, False)
     p.polygon([lit.at(0, 0), lit.at(long, 0), lit.at(long, high), lit.at(0, high)], wall)
@@ -429,12 +445,13 @@ def _chem_shed(
     decorate(lit, end)
     _chem_soot(p, lit, long, high, rng)
     _shadow(p, lit, 0, long, high - 0.5, high, 0.35)
-    front = Slope((u0 - over, v0 - eave, ze), (1, 0), (0, 1), k, long + 2 * over, top)
+    front = Slope((u0 - over, v0 - eave, ze), (1, 0), (0, 1), k, run, top)
     _roof_plane(p, f, front, shade(roof, 1.04), "slate", rng)
     _caps(p, f, front, shade(roof, 0.86))
-    verge = [(u1 + over, v0 - eave, ze), (u1 + over, (v0 + v1) / 2, high + rise)]
-    verge.append((u1 + over, v1 + eave, ze))
-    _line3(p, f, verge, 0.14, shade(roof, 0.6))
+    if not butt:
+        verge = [(u1 + over, v0 - eave, ze), (u1 + over, (v0 + v1) / 2, high + rise)]
+        verge.append((u1 + over, v1 + eave, ze))
+        _line3(p, f, verge, 0.14, shade(roof, 0.6))
 
 
 def _chem_soot(p: Painter, face: Face, long: float, high: float, rng: random.Random) -> None:
@@ -471,10 +488,12 @@ def _chem_furnace_house(
     high: float,
     rise: float,
     rng: random.Random,
+    butt: bool = False,
 ) -> list[Vec]:
     """The salt-cake furnace house: a long brick shed under slate, a row of small iron furnace
     doors low along its lit wall under its windows, one glowing, cart doors in its gable and
-    two iron flues smoking through its roof. Returns the mouths of the flues."""
+    two iron flues smoking through its roof; with `butt` its far gable a party wall against the
+    chamber house. Returns the mouths of the flues."""
     (u0, u1), (v0, v1) = u, v
     long, deep = u1 - u0, v1 - v0
     bays = max(2, round(long / 2.6))
@@ -491,7 +510,7 @@ def _chem_furnace_house(
         _chem_door(p, end, deep / 2 - 1.2, 2.4, 3.0)
         _chem_window(p, end, deep / 2 - 0.5, high + 0.2, 1.0, 1.0)
 
-    _chem_shed(p, f, u, v, high, rise, rng, dress)
+    _chem_shed(p, f, u, v, high, rise, rng, dress, butt=butt)
     mid = (v0 + v1) / 2
     ridge = high + rise
     return [
@@ -574,7 +593,7 @@ def _chem_chamber_house(
         _chem_box(
             p,
             f,
-            (u0 + s - 0.35, u0 + s + 0.35),
+            (max(u0, u0 + s - 0.35), u0 + s + 0.35),
             (v0 - 0.15, v0 + 0.55),
             (0, pier),
             CHEM_BRICK,
@@ -605,9 +624,9 @@ def _chem_chamber_house(
     front = Slope((u0 - over, v0 - eave, ze), (1, 0), (0, 1), k, long + 2 * over, top)
     _roof_plane(p, f, front, shade(CHEM_SLATE, 0.98), "slate", rng)
     _caps(p, f, front, shade(CHEM_LEAD, 0.95))
-    verge = [(u1 + over, v0 - eave, ze), (u1 + over, (v0 + v1) / 2, high + rise)]
-    verge.append((u1 + over, v1 + eave, ze))
-    _line3(p, f, verge, 0.14, shade(CHEM_SLATE, 0.6))
+    for end in (u0 - over, u1 + over):
+        verge = [(end, v0 - eave, ze), (end, (v0 + v1) / 2, high + rise), (end, v1 + eave, ze)]
+        _line3(p, f, verge, 0.14, shade(CHEM_SLATE, 0.6))
 
 
 def _chem_stair(p: Painter, f: Frame, u: float, v: float, high: float) -> None:
@@ -1611,7 +1630,7 @@ def chemical_works() -> Sprite:
     _chem_stain(p, f, [(26.5, 12.0, 3.2), (23.0, 10.5, 2.5), (28.5, 16.5, 2.4)], 0.32)
     stack = _chem_chimney(p, f, 5.0, 20.0, 25.0, 2.6, rng)
     _chem_shade(p, f, [(13.0, 11.0), (15.5, 12.0), (15.5, 19.5), (13.0, 18.5)], 0.25)
-    flues = _chem_furnace_house(p, f, (1.5, 13.0), (11.5, 18.0), 5.0, 2.6, rng)
+    flues = _chem_furnace_house(p, f, (1.5, 13.0), (11.5, 18.0), 5.0, 2.6, rng, butt=True)
     _chem_shade(p, f, [(24.5, 10.5), (28.0, 12.0), (28.0, 19.0), (24.5, 19.0)], 0.3)
     _chem_chamber_house(p, f, (13.0, 24.0), (11.0, 18.5), 2.4, 8.4, 1.7, rng)
     pipe = _chem_tower(p, f, 27.0, 15.0, 2.5, 17.5, rng)
@@ -1628,11 +1647,9 @@ def chemical_works() -> Sprite:
     _chem_box(p, f, (27.6, 29.4), (10.0, 11.4), (0, 0.7), CHEM_LEAD_DARK, (92, 100, 72))
     top = _chem_htank(p, f, 21.0, 8.6, 5.4, 1.0, rng)
     _chem_pipe(p, f, [top, (top[0], top[1], 4.0), (top[0], 11.0, 4.0)], 0.13, CHEM_LEAD)
-    _chem_mound(
-        p, f, (8.0, 15.0 - 9.5), (4.0, 2.6), 2.6, CHEM_SALT, rng, grain=shade(CHEM_SALT, 0.82)
-    )
+    _chem_mound(p, f, (7.0, 5.4), (3.6, 2.4), 2.6, CHEM_SALT, rng, grain=shade(CHEM_SALT, 0.82))
     _chem_mound(p, f, (2.8, 10.0), (1.4, 1.0), 0.9, CHEM_COAL, rng, lumps=24, lump=0.2)
-    _chem_mound(p, f, (12.0, 5.0), (1.9, 1.7), 1.6, CHEM_LIME, rng, lumps=40, lump=0.3)
+    _chem_mound(p, f, (12.6, 4.8), (1.7, 1.5), 1.6, CHEM_LIME, rng, lumps=40, lump=0.3)
     _chem_man(p, f, 5.2, 2.6, pose="shovel")
     _chem_carboys(p, f, 15.6, 6.6, 6, 3, (2, 2, 1), rng)
     _chem_dray(p, f, 18.0, 3.0, rng)
@@ -1670,7 +1687,7 @@ def big_chemical_works() -> Sprite:
         towers.append(_chem_tower(p, f, 27.0 + 5.8 * k, 24.6, 2.5, tall, rng, brick))
     _chem_gallery(p, f, (25.2, 40.6), 22.4, 11.6)
     _chem_shade(p, f, [(13.0, 13.5), (15.5, 14.5), (15.5, 22.5), (13.0, 21.5)], 0.25)
-    flues = _chem_furnace_house(p, f, (1.0, 13.0), (13.5, 21.5), 5.4, 2.8, rng)
+    flues = _chem_furnace_house(p, f, (1.0, 13.0), (13.5, 21.5), 5.4, 2.8, rng, butt=True)
     _chem_shade(p, f, [(26.5, 13.0), (29.5, 14.5), (29.5, 21.5), (26.5, 21.5)], 0.3)
     _chem_chamber_house(p, f, (13.0, 26.5), (13.0, 21.0), 2.6, 9.0, 1.8, rng)
     _chem_pipe(p, f, [(24.0, 22.4, 11.9), (24.0, 17.0, 11.9), (24.0, 17.0, 10.6)], 0.17, CHEM_LEAD)
@@ -1694,7 +1711,7 @@ def big_chemical_works() -> Sprite:
     _chem_carboys(p, f, 27.4, 8.8, 8, 3, (2, 2, 1), rng)
     _chem_wagon(p, f, 34.5, 3.0, rng)
     _chem_man(p, f, 33.0, 6.0, CHEM_SHIRT, CHEM_CORDUROY, "carry")
-    _chem_dray(p, f, 19.0, 2.2, rng)
+    _chem_dray(p, f, 17.5, 1.8, rng)
     _chem_man(p, f, 26.2, 5.6, (150, 140, 120), CHEM_MOLESKIN)
     for mouth in kilns:
         _chem_smoke(p, f, mouth, 0.7, CHEM_VAPOUR, 0.45)
@@ -1709,7 +1726,7 @@ def big_chemical_works() -> Sprite:
 def mega_chemical_works() -> Sprite:
     """A great chemical works of the 1900s filling its whole cell: a long office front of red
     brick and stone with a clock turret on its ridge, over a forecourt of flags; behind it a
-    bleach house, a furnace house and two lead chamber houses on brick piers; a row of six tall
+    bleach house, a furnace house and two lead chamber houses on brick piers; a row of five tall
     absorption towers along the back linked by a gallery of pipes that bridges down into the
     chamber roofs; a great octagonal stack over it all; big riveted tanks upright and lying, and
     a forest of lead and stoneware pipes on trestles; a bank of lime kilns; long heaps of salt
@@ -1737,7 +1754,16 @@ def mega_chemical_works() -> Sprite:
     lay_ground(
         p,
         f,
-        [(28.5, -4.5), (44.0, -2.6), (45.5, 3.0), (44.5, 8.0), (36.0, 8.6), (28.5, 5.5)],
+        [
+            (28.5, -4.0),
+            (42.5, -2.4),
+            (44.0, 3.0),
+            (43.5, 8.0),
+            (36.0, 8.6),
+            (25.0, 8.2),
+            (25.0, 5.0),
+            (28.5, 4.5),
+        ],
         "setts",
         seed=31,
     )
@@ -1750,30 +1776,29 @@ def mega_chemical_works() -> Sprite:
     lay_ground(p, f, [(-2.0, 33.5), (8.0, 34.0), (8.0, 44.5), (-1.0, 44.5)], "cinders", seed=35)
     _chem_stain(p, f, [(38.0, 28.0, 5.0), (40.0, 18.0, 4.0), (4.0, 40.0, 3.0)], 0.32)
     stack = _chem_chimney(p, f, 2.5, 41.0, 46.0, 4.2, rng)
-    _chem_mound(p, f, (5.5, 39.0), (2.0, 1.6), 1.4, CHEM_COAL, rng, lumps=40, lump=0.24)
+    _chem_mound(p, f, (5.6, 36.8), (1.6, 1.2), 1.3, CHEM_COAL, rng, lumps=34, lump=0.24)
     row = (
-        (9.0, 24.0, True),
-        (14.8, 28.5, False),
-        (20.6, 26.5, False),
-        (26.4, 29.5, False),
-        (32.2, 27.0, False),
-        (38.0, 23.5, True),
+        (9.5, 24.5, True),
+        (15.6, 28.5, False),
+        (21.7, 26.5, False),
+        (27.8, 29.5, False),
+        (33.9, 25.0, True),
     )
-    towers = [_chem_tower(p, f, u, 41.4, 2.7, tall, rng, brick) for u, tall, brick in row]
-    _chem_gallery(p, f, (7.0, 40.2), 39.0, 16.5)
+    towers = [_chem_tower(p, f, u, 41.0, 2.7, tall, rng, brick) for u, tall, brick in row]
+    _chem_gallery(p, f, (7.6, 35.8), 38.6, 16.5)
     _chem_shade(p, f, [(34.0, 29.0), (37.0, 30.5), (37.0, 37.5), (34.0, 37.5)], 0.3)
     _chem_chamber_house(p, f, (8.0, 34.0), (30.0, 37.0), 2.8, 10.5, 1.7, rng)
     for u in (12.0, 23.5):
-        _chem_pipe(p, f, [(u, 39.0, 16.8), (u, 33.5, 16.8), (u, 33.5, 12.2)], 0.18, CHEM_LEAD)
-    flues = _chem_furnace_house(p, f, (-3.5, 7.5), (20.5, 33.0), 6.0, 3.0, rng)
+        _chem_pipe(p, f, [(u, 38.6, 16.8), (u, 33.5, 16.8), (u, 33.5, 12.2)], 0.18, CHEM_LEAD)
+    flues = _chem_furnace_house(p, f, (-3.5, 7.2), (20.5, 33.0), 6.0, 3.0, rng)
     _chem_shade(p, f, [(34.0, 21.0), (37.0, 22.5), (37.0, 29.5), (34.0, 29.5)], 0.3)
     _chem_chamber_house(p, f, (8.0, 34.0), (21.5, 28.5), 2.8, 10.5, 1.7, rng)
     for u in (17.5, 29.0):
-        _chem_pipe(p, f, [(u, 39.0, 16.8), (u, 25.0, 16.8), (u, 25.0, 12.2)], 0.18, CHEM_STONEWARE)
-    vt1 = _chem_vtank(p, f, 41.0, 31.5, 3.0, 7.5, CHEM_OXIDE)
-    _chem_mound(p, f, (46.0, 31.0), (2.6, 4.2), 3.0, CHEM_WASTE, rng, lumps=50, lump=0.34)
-    vt3 = _chem_vtank(p, f, 47.0, 21.5, 1.8, 4.6, CHEM_OXIDE)
-    vt2 = _chem_vtank(p, f, 42.5, 22.5, 2.6, 6.0, (98, 100, 106))
+        _chem_pipe(p, f, [(u, 38.6, 16.8), (u, 25.0, 16.8), (u, 25.0, 12.2)], 0.18, CHEM_STONEWARE)
+    vt1 = _chem_vtank(p, f, 40.8, 31.0, 3.0, 7.5, CHEM_OXIDE)
+    _chem_mound(p, f, (46.0, 26.6), (1.8, 2.8), 2.6, CHEM_WASTE, rng, lumps=36, lump=0.32)
+    vt3 = _chem_vtank(p, f, 46.6, 17.4, 1.6, 4.4, CHEM_OXIDE)
+    vt2 = _chem_vtank(p, f, 41.4, 22.0, 2.6, 6.0, (98, 100, 106))
     _chem_trestles(
         p,
         f,
@@ -1782,30 +1807,30 @@ def mega_chemical_works() -> Sprite:
         6.0,
         [(0.0, 0.22, CHEM_LEAD), (0.6, 0.17, CHEM_STONEWARE), (-0.6, 0.17, CHEM_LEAD_DARK)],
     )
-    for t in (vt1, vt2):
-        _chem_pipe(p, f, [(t[0] - 2.4, t[1], 6.4), (36.5, t[1], 6.4)], 0.16, CHEM_LEAD)
-    _chem_pipe(p, f, [(vt3[0] - 1.7, vt3[1], 4.2), (vt2[0] + 2.5, vt3[1], 4.2)], 0.13, CHEM_LEAD)
+    for t, r in ((vt1, 3.0), (vt2, 2.6)):
+        _chem_pipe(p, f, [(t[0] - r, t[1], 6.4), (36.5, t[1], 6.4)], 0.16, CHEM_LEAD)
+    _chem_pipe(p, f, [(vt3[0] - 1.6, 18.4, 4.2), (43.2, 18.4, 4.2)], 0.13, CHEM_LEAD)
     _chem_pipe(p, f, [(34.0, 25.0, 6.4), (35.6, 25.0, 6.4)], 0.2, CHEM_LEAD)
     _chem_pipe(p, f, [(34.0, 32.5, 7.0), (35.6, 32.5, 7.0)], 0.2, CHEM_STONEWARE)
     _chem_shade(p, f, [(30.0, 11.0), (33.0, 12.5), (33.0, 19.5), (30.0, 19.5)], 0.25)
     bleach = _chem_furnace_house(p, f, (9.0, 30.0), (11.5, 19.0), 5.6, 2.6, rng)
-    t1 = _chem_htank(p, f, 37.0, 17.5, 8.0, 1.45, rng)
+    t1 = _chem_htank(p, f, 38.2, 17.5, 6.0, 1.45, rng)
     _chem_pipe(p, f, [t1, (t1[0], t1[1], 6.4), (36.5, t1[1], 6.4)], 0.15, CHEM_LEAD)
     _chem_trestles(
-        p, f, (38.0, 13.0), (47.0, 13.0), 4.6, [(0.0, 0.18, CHEM_LEAD), (0.5, 0.14, CHEM_STONEWARE)]
+        p, f, (38.0, 14.6), (44.5, 14.6), 4.6, [(0.0, 0.18, CHEM_LEAD), (0.5, 0.14, CHEM_STONEWARE)]
     )
     kilns = _chem_lime_kilns(p, f, 37.0, 7.6, 2, rng)
     _chem_mound(p, f, (33.5, 10.6), (2.4, 1.6), 1.5, CHEM_LIME, rng, lumps=50, lump=0.3)
     _chem_mound(p, f, (-2.0, 12.5), (3.0, 5.6), 3.0, CHEM_SALT, rng, grain=shade(CHEM_SALT, 0.82))
-    _chem_mound(p, f, (3.6, 4.6), (2.0, 1.6), 1.6, CHEM_SALT, rng, grain=shade(CHEM_SALT, 0.82))
+    _chem_mound(p, f, (3.0, 5.6), (1.8, 1.4), 1.6, CHEM_SALT, rng, grain=shade(CHEM_SALT, 0.82))
     _chem_man(p, f, 2.0, 8.6, pose="shovel")
     _chem_man(p, f, 4.0, 1.8, (150, 140, 120), CHEM_CORDUROY)
     _chem_office(p, f, (5.0, 27.5), (-3.0, 3.5), rng, turret=True)
-    _chem_siding(p, f, 28.5, 44.5, 0.8)
+    _chem_siding(p, f, 28.5, 43.4, 0.8)
     _chem_wagon(p, f, 30.0, 0.8, rng)
     _chem_wagon(p, f, 36.2, 0.8, rng)
     _chem_carboys(p, f, 33.0, 4.4, 8, 3, (3, 2, 1), rng)
-    _chem_dray(p, f, 27.5, 6.0, rng)
+    _chem_dray(p, f, 25.8, 6.8, rng)
     _chem_man(p, f, 38.6, 3.4, CHEM_SHIRT, CHEM_CORDUROY, "carry")
     _chem_man(p, f, 42.6, 4.0, (150, 140, 120), CHEM_MOLESKIN)
     _chem_man(p, f, 29.0, 3.2, CHEM_SHIRT, CHEM_MOLESKIN, "carry")
@@ -1817,6 +1842,6 @@ def mega_chemical_works() -> Sprite:
     for mouth in (*flues, *bleach):
         _chem_smoke(p, f, mouth, 0.55, CHEM_SMOKE, 0.5)
     for t, (u, _, _) in zip(towers, row, strict=True):
-        _chem_smoke(p, f, (u, 41.4, t[2] + 2.6), 0.5, CHEM_VAPOUR, 0.35)
+        _chem_smoke(p, f, (u, 41.0, t[2] + 2.6), 0.45, CHEM_VAPOUR, 0.35, 0.5)
     _chem_smoke(p, f, stack, 1.8)
     return _chem_sprite(p)

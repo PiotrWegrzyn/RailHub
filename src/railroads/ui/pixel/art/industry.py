@@ -6561,46 +6561,6 @@ def _works_office(p: Painter, x: float, y: float, length: float, depth: float) -
     _works_pyramid(p, tower, 3.6 * m)
 
 
-def mega_factory() -> Sprite:
-    """A whole works quarter: a four-storey red-brick office block with a pediment over its
-    entrance and a clock tower rising from its roof, three long halls under north-light roofs
-    of glazed teeth with rows of round-headed windows under cream arches and arched loading
-    doors with hoists, two tall round chimneys smoking, a brick water tower carrying a riveted
-    iron tank, a siding along the front with vans and open wagons of crated goods, and crates
-    and girders stacked in the yard."""
-    m = METRE
-    p = Painter(66, 66, (33, 46))
-
-    def at(u: float, v: float) -> Point:
-        return _iso(0, 0, (u - 24) * m, (v - 9) * m)
-
-    grounds.lay(p, [at(2, -10), at(55, -10), at(55, 0), at(2, 0)], "cinders")
-    halls = (
-        ((13, 21), (26, 12, 10), 7, 3),
-        ((35, 22), (10, 12, 10), 3, 1),
-        ((38, 6.5), (28, 13, 10.5), 8, 2),
-    )
-    for (u, v), (length, depth, _), _, _ in halls:
-        _bed(p, _footing(*at(u, v), length * m, depth * m), margin=0.6)
-    _bed(p, _footing(*at(11, 6), 22 * m, 12 * m), margin=0.6)
-    p.shadow(26, 7, 3)
-    _works_water_tower(p, *at(27.5, 31))
-    for (u, v), (length, depth, high), teeth, door in halls[:2]:
-        _works_hall(p, *at(u, v), (length * m, depth * m, high * m), teeth, door)
-    _tall_chimney(p, *at(28, 14), 70 * m, 1.45)
-    _tall_chimney(p, *at(47, 15), 62 * m, 1.3)
-    _works_office(p, *at(11, 6), 22 * m, 12 * m)
-    (u, v), (length, depth, high), teeth, door = halls[2]
-    _works_hall(p, *at(u, v), (length * m, depth * m, high * m), teeth, door)
-    _works_siding(p, at(3, -7), at(54, -7))
-    for u, covered in ((10, True), (19, False), (28, True)):
-        _works_wagon(p, *at(u, -7), covered)
-    _crates(p, *at(38, -3), (3, 2, 1))
-    _crates(p, *at(42.5, -2.7), (2, 2))
-    _girders(p, *at(49, -3), 6, 3)
-    return p.sprite()
-
-
 OIL_STEEL: RGB = (88, 92, 100)
 OIL_CRUDE: RGB = (64, 62, 64)
 OIL_RUST: RGB = (150, 84, 50)

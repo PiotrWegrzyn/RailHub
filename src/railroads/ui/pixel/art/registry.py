@@ -31,6 +31,15 @@ from railroads.ui.pixel.art import (
     grand_food,
     grand_modern,
     machines,
+    mega_carpet_saddle,
+    mega_cellars,
+    mega_clay,
+    mega_dairy_tofu,
+    mega_drinks,
+    mega_fire,
+    mega_food,
+    mega_leather,
+    mega_soy_factory,
     oil_refinery,
     paper,
     plastics,
@@ -116,7 +125,6 @@ from railroads.ui.pixel.art.industry import (
     food_plant,
     glassworks,
     meat_factory,
-    mega_factory,
     sake_brewery,
     shoe_factory,
     steel_mill,
@@ -128,6 +136,7 @@ from railroads.ui.pixel.art.luxury_crafts import crystal_glassworks, perfumery, 
 from railroads.ui.pixel.art.luxury_houses import chocolate_factory, fashion_house, piano_factory
 from railroads.ui.pixel.art.machines import machine_works
 from railroads.ui.pixel.art.maize_farm import flying_saucer, maize_field
+from railroads.ui.pixel.art.mega_soy_factory import mega_factory
 from railroads.ui.pixel.art.military import base, headquarters, outpost
 from railroads.ui.pixel.art.mines import (
     clay_pit,
@@ -159,7 +168,7 @@ from railroads.ui.pixel.art.porcelain import porcelain_works
 from railroads.ui.pixel.art.ports import PORTS
 from railroads.ui.pixel.art.power_plants import diesel_power_plant, gas_power_plant, power_plant
 from railroads.ui.pixel.art.printing import printing_works
-from railroads.ui.pixel.art.provisions import big_dairy, dairy, mega_dairy
+from railroads.ui.pixel.art.provisions import big_dairy, dairy
 from railroads.ui.pixel.art.salt_and_fair import salt_cathedral, worlds_fair
 from railroads.ui.pixel.art.sericulture import silk_farm
 from railroads.ui.pixel.art.sheep_farm import sheep_farm
@@ -170,7 +179,6 @@ from railroads.ui.pixel.art.showpieces import (
     big_steel_mill,
     mega_clock_maker,
     mega_mirror_maker,
-    mega_steel_mill,
 )
 from railroads.ui.pixel.art.silver_and_mint import mint, silver_mine
 from railroads.ui.pixel.art.soy_and_miso import miso_maker, soy_sauce_brewery
@@ -299,7 +307,6 @@ SPRITES: dict[str, Callable[[], Sprite]] = {
     "foundry": foundry,
     "dairy": dairy,
     "big_dairy": big_dairy,
-    "mega_dairy": mega_dairy,
     "sausage_maker": sausage_maker,
     "carpet_weaver": carpet_weaver,
     "clock_maker": clock_maker,
@@ -315,7 +322,6 @@ SPRITES: dict[str, Callable[[], Sprite]] = {
     "railway_works": railway_works,
     "steel_mill": steel_mill,
     "big_steel_mill": big_steel_mill,
-    "mega_steel_mill": mega_steel_mill,
     "shipyard": shipyard,
     "clay_pit": clay_pit,
     "limestone_quarry": limestone_quarry,
@@ -404,6 +410,15 @@ for _module in (
     oil_refinery,
     porcelain,
     cement,
+    mega_cellars,
+    mega_drinks,
+    mega_fire,
+    mega_soy_factory,
+    mega_leather,
+    mega_clay,
+    mega_food,
+    mega_dairy_tofu,
+    mega_carpet_saddle,
 ):
     SPRITES |= {
         name: draw

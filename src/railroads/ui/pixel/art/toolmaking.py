@@ -1461,7 +1461,7 @@ def big_tool_works() -> Sprite:
     p, f = _tool_canvas(18.0, 15.0, 44, 64, 34)
     melt = (5.0, 37.0, 23.0, 30.0)
     wing = (0.0, 7.5, 6.0, 23.0)
-    hull = (29.0, 36.0, 6.0, 22.6)
+    hull = (29.0, 36.0, 6.0, 21.6)
     lay_ground(
         p,
         f,
@@ -1534,8 +1534,8 @@ def big_tool_works() -> Sprite:
     _tool_person(p, f, 22.0, 14.0, apron=None, shirt=(160, 148, 124), arm="shoulder")
     _tool_stone_pile(p, f, 26.4, 10.4, 3)
     _tool_stone_pile(p, f, 24.6, 9.6, 1)
-    _tool_iron_flue(p, f, 34.6, 21.4, 3.0, 11.0)
-    _tool_smoke(p, f, 34.6, 21.4, 11.3, 0.45, 2)
+    _tool_iron_flue(p, f, 34.6, 20.6, 3.0, 11.0)
+    _tool_smoke(p, f, 34.6, 20.6, 11.3, 0.45, 2)
     lit, side = _tool_walls(p, f, rng, hull, 3.8)
     _tool_window(p, side, 1.8, 1.0, 3.1, 2.0, 4, 3)
     _tool_window(p, side, 5.8, 1.0, 3.1, 2.0, 4, 3)
@@ -2446,7 +2446,7 @@ def mega_tool_works() -> Sprite:
     p, f = _tool_canvas(0.0, 0.0, 37, 36, 25)
     _, right_back, right_front, front, left_front, _ = _tool_hex(2.6)
     office = (-14.0, 18.0, -21.0, -12.0)
-    melt = (-18.0, 19.0, 16.0, 23.0)
+    melt = (-18.0, 17.0, 16.0, 23.0)
     wing = (-24.0, -16.0, -11.0, 14.0)
     hull = (15.5, 23.0, 8.0, 14.6)
     shed = (15.0, 24.0, -10.0, 6.0)
@@ -2505,7 +2505,7 @@ def mega_tool_works() -> Sprite:
         "earth",
         seed=35,
     )
-    stacks = list(np.arange(-16.0, 18.0, 3.0))
+    stacks = list(np.arange(-16.0, 16.0, 3.0))
     for k, u in enumerate(stacks):
         _tool_crucible_stack(p, f, u, 22.3, 5.4, 12.6 + 0.25 * (k % 3 == 1), rng)
     for k, u in enumerate(stacks):
@@ -2522,7 +2522,7 @@ def mega_tool_works() -> Sprite:
     _tool_window(p, side, 2.2, 1.2, 4.8, 1.5, 3, 5)
     _tool_window(p, side, 4.8, 1.2, 4.8, 1.5, 3, 5)
     _tool_roof_u(p, f, rng, melt, 5.8, 2.6)
-    _tool_louvre(p, f, -10.0, 15.0, 19.5, 8.4, 1.2)
+    _tool_louvre(p, f, -10.0, 13.0, 19.5, 8.4, 1.2)
     _tool_pots(p, f, -9.0, 13.6, 2, 7)
     _tool_pots(p, f, 6.5, 13.6, 2, 6)
     _tool_heap(p, f, 12.4, 13.4, 1.3, 1.0, TOOL_COKE, rng)

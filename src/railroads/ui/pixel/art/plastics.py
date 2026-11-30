@@ -631,8 +631,18 @@ def _pl_hall(
     for s in (q - u0 for q in posts[1:-1:2]):
         _rod(p, lit, (s + 0.35, 0.2), (s + 0.35, eave - 0.1), 0.1, (120, 124, 126), 0.12)
     for k in reversed(range(spans)):
+        eaves = (0.4 if k == 0 else 0.0, 0.4 if k == spans - 1 else 0.0)
         _pl_roof(
-            p, f, u, (edges[k], edges[k + 1]), eave, rise, clerestory, fans if k == 0 else (), rng
+            p,
+            f,
+            u,
+            (edges[k], edges[k + 1]),
+            eave,
+            rise,
+            clerestory,
+            fans if k == 0 else (),
+            rng,
+            eaves,
         )
     return lit, gable
 
@@ -647,20 +657,22 @@ def _pl_roof(
     clerestory: tuple[float, float] | None,
     fans: tuple[float, ...],
     rng: random.Random,
+    eaves: tuple[float, float] = (0.4, 0.4),
 ) -> None:
-    """The shallow roof of the shop: corrugated sheeting with rooflights, overhanging its walls
-    on a thin fascia, a glazed clerestory along its ridge and mushroom fans on it."""
+    """The shallow roof of the shop: corrugated sheeting with rooflights, overhanging its front
+    and back walls `eaves` metres on a thin fascia (none where it meets the next span in a valley
+    gutter), a glazed clerestory along its ridge and mushroom fans on it."""
     (u0, u1), (v0, v1) = u, v
     vm = (v0 + v1) / 2
     top = eave + rise
-    over = 0.4
-    drop = rise * over / (vm - v0)
+    over, over_back = eaves
+    drop, drop_back = rise * over / (vm - v0), rise * over_back / (v1 - vm)
     e0, e1 = u0 - 0.3, u1 + 0.3
     back = [
         (e0, vm, top),
         (e1, vm, top),
-        (e1, v1 + over, eave - drop),
-        (e0, v1 + over, eave - drop),
+        (e1, v1 + over_back, eave - drop_back),
+        (e0, v1 + over_back, eave - drop_back),
     ]
     front = [
         (e0, v0 - over, eave - drop),
@@ -675,7 +687,7 @@ def _pl_roof(
         return (a, v0 - over + (vm - v0 + over) * t, eave - drop + (top - eave + drop) * t)
 
     def on_back(a: float, t: float) -> Vec:
-        return (a, vm + (v1 + over - vm) * t, top - (top - eave + drop) * t)
+        return (a, vm + (v1 + over_back - vm) * t, top - (top - eave + drop_back) * t)
 
     a = e0 + 0.3
     while a < e1:
@@ -698,24 +710,25 @@ def _pl_roof(
         [
             (e1, v0 - over, eave - drop),
             (e1, vm, top),
-            (e1, v1 + over, eave - drop),
-            (e1, v1 + over, eave - drop - 0.25),
+            (e1, v1 + over_back, eave - drop_back),
+            (e1, v1 + over_back, eave - drop_back - 0.25),
             (e1, vm, top - 0.25),
             (e1, v0 - over, eave - drop - 0.25),
         ],
         shade(PL_CONCRETE, 0.9),
     )
-    _face(
-        p,
-        f,
-        [
-            (e0, v0 - over, eave - drop),
-            (e1, v0 - over, eave - drop),
-            (e1, v0 - over, eave - drop - 0.28),
-            (e0, v0 - over, eave - drop - 0.28),
-        ],
-        PL_CONCRETE,
-    )
+    if over > 0:
+        _face(
+            p,
+            f,
+            [
+                (e0, v0 - over, eave - drop),
+                (e1, v0 - over, eave - drop),
+                (e1, v0 - over, eave - drop - 0.28),
+                (e0, v0 - over, eave - drop - 0.28),
+            ],
+            PL_CONCRETE,
+        )
     if clerestory is not None:
         c0, c1 = clerestory
         half, high = min(1.6, (vm - v0) * 0.3), 1.3
@@ -841,7 +854,7 @@ def _pl_office(
     high = floors * storey + 0.5
     if stair:
         sv0, out = v0 + 1.2, 2.8
-        _pl_box(p, f, (u0 - out, u0 + 0.2), (sv0, sv0 + 3.0), (0, high + 1.2), PL_RENDER, None, 0.7)
+        _pl_box(p, f, (u0 - out, u0), (sv0, sv0 + 3.0), (0, high + 1.2), PL_RENDER, None, 0.7)
         front = Face(f, u0 - out, sv0, True)
         _pane(p, front, 0.4, 2.4, 0.6, high + 0.6, PL_SASH, 0.02)
         _pane(p, front, 0.52, 2.28, 0.7, high + 0.5, shade(PL_GLASS, 1.25), 0.02)
@@ -852,7 +865,7 @@ def _pl_office(
         _pl_box(
             p,
             f,
-            (u0 - out - 0.2, u0 + 0.4),
+            (u0 - out - 0.2, u0 + 0.2),
             (sv0 - 0.2, sv0 + 3.2),
             (high + 1.2, high + 1.45),
             PL_CONCRETE,
@@ -889,7 +902,7 @@ def _pl_office(
     _pl_box(
         p,
         f,
-        (u0 - 0.4, u1 + 0.4),
+        (u0 if stair else u0 - 0.4, u1 + 0.4),
         (v0 - 0.4, v1 + 0.4),
         (high, high + 0.3),
         PL_CONCRETE,
@@ -1580,7 +1593,7 @@ def plastics_works() -> Sprite:
         0.13,
         PL_PIPE,
     )
-    _pl_pipe(p, f, [(5.5, 17.2, 15.9), (5.5, 12.0, 15.9), (5.5, 10.0, 7.6)], 0.12, PL_PIPE)
+    _pl_pipe(p, f, [(5.5, 17.2, 15.9), (5.5, 12.4, 15.9), (5.5, 10.4, 7.4)], 0.12, PL_PIPE)
     _pl_hall(
         p,
         f,
@@ -1704,7 +1717,8 @@ def big_plastics_works() -> Sprite:
         0.15,
         PL_PIPE,
     )
-    _pl_pipe(p, f, [(4.0, 20.7, 18.4), (4.0, 15.0, 18.4), (4.0, 12.0, 9.4)], 0.13, PL_PIPE)
+    _pl_pipe(p, f, [(4.0, 20.7, 18.4), (4.0, 15.0, 18.4), (4.0, 12.4, 8.5)], 0.13, PL_PIPE)
+    _pl_office(p, f, (-9.2, -1.0), (1.0, 9.6), 2, rng, entrance=0.45)
     _pl_hall(
         p,
         f,
@@ -1718,7 +1732,6 @@ def big_plastics_works() -> Sprite:
         doors=((19.8, 22.8, 3.2), (24.6, 27.6, None), (29.4, 32.4, 2.6)),
         fans=(6.0, 11.0, 16.0),
     )
-    _pl_office(p, f, (-9.0, -0.6), (1.0, 9.6), 2, rng, entrance=0.45)
     _rails(p, f, _straight(-1.0, -4.2), 0.0, 16.0)
     _pl_box(p, f, (-1.2, -0.4), (-5.2, -3.2), (0, 1.1), (90, 70, 52), (110, 86, 64), 0.7)
     _pl_unloader(p, f, 5.2, -1.9)
@@ -1778,8 +1791,8 @@ def mega_plastics_works() -> Sprite:
             (-0.6, -6.0),
             (18.2, -6.0),
             (18.2, -11.4),
-            (26.8, -11.4),
-            (25.2, -18.8),
+            (26.2, -11.4),
+            (24.4, -18.8),
             (17.4, -18.8),
             (17.4, -16.4),
             (-0.6, -16.4),
@@ -1810,10 +1823,9 @@ def mega_plastics_works() -> Sprite:
     lay_ground(p, f, [(-21.8, 13.8), (7.4, 13.8), (7.4, 18.2), (-21.8, 18.2)], "gravel", seed=17)
     lay_ground(p, f, [(-8.4, 23.2), (-3.6, 23.2), (-3.6, 27.8), (-8.4, 27.8)], "gravel", seed=14)
     lay_ground(
-        p, f, [(-30.8, -10.8), (-23.6, -10.8), (-23.6, -1.4), (-30.4, -1.4)], "concrete", seed=18
+        p, f, [(-29.8, -10.6), (-23.0, -10.6), (-23.0, -1.4), (-29.6, -1.4)], "concrete", seed=18
     )
     _pl_shade(p, f, [(20.0, -6.0), (22.5, -5.0), (22.5, 11.0), (20.0, 10.0)], 0.28)
-    _pl_shade(p, f, [(27.2, -11.2), (29.0, -10.4), (29.0, -3.4), (27.2, -4.0)], 0.28)
     _pl_flare(p, f, -6.0, 25.5, 31.0)
     for k in range(8):
         _pl_silo(
@@ -1864,20 +1876,14 @@ def mega_plastics_works() -> Sprite:
         loop_inside,
         stair="lit",
     )
-    _pl_bridge(
-        p,
-        f,
-        [(7.2, 16.0), (10.0, 16.0)],
-        20.4,
-        ((0.18, PL_PIPE, False), (0.24, PL_ALUMINIUM, True)),
-        2.8,
-    )
+    _pl_pipe(p, f, [(7.0, 15.6, 20.8), (10.2, 15.6, 20.8)], 0.18, PL_PIPE)
+    _pl_pipe(p, f, [(7.0, 16.4, 20.9), (10.2, 16.4, 20.9)], 0.24, PL_ALUMINIUM, lagged=True)
     _pl_pipe(p, f, [(11.0, 16.4, 33.0), (11.0, 16.0, 22.0)], 0.16, PL_PIPE)
-    _pl_cooling_tower(p, f, (-30.0, -24.2), (-10.2, -1.8), 2)
+    _pl_cooling_tower(p, f, (-29.2, -23.6), (-10.0, -1.8), 2)
     _pl_bridge(
         p,
         f,
-        [(-22.8, -11.6), (-22.8, 12.4), (9.6, 12.4)],
+        [(-21.7, -11.6), (-21.7, 12.4), (9.6, 12.4)],
         6.2,
         ((0.2, PL_ALUMINIUM, True), (0.14, PL_PIPE, False), (0.11, (150, 60, 50), False)),
     )
@@ -1924,18 +1930,18 @@ def mega_plastics_works() -> Sprite:
         3.0,
     )
     _pl_rig(p, f, (21.0, 27.6), (4.4, 11.2), (0.0, 5.4), cascade_inside, stair="lit")
-    for u in (-19.4, -15.7, -12.0):
+    for u in (-18.8, -15.1, -11.4):
         _pl_bullet(p, f, u, (-14.4, -8.6), 1.45)
-    _pl_catwalk(p, f, (-20.6, -11.0), -11.5, 3.95)
+    _pl_catwalk(p, f, (-20.0, -10.4), -11.5, 3.95)
     _pl_pipe(
         p,
         f,
-        [(-12.0, -11.5, 4.9), (-12.0, -11.5, 5.6), (-22.8, -11.5, 5.6), (-22.8, -11.5, 6.4)],
+        [(-11.4, -11.5, 4.9), (-11.4, -11.5, 5.6), (-21.7, -11.5, 5.6), (-21.7, -11.5, 6.4)],
         0.13,
         PL_PIPE,
     )
-    _pl_pipe(p, f, [(-9.2, -22.4, 0.6), (-9.2, -16.0, 0.6), (-19.4, -16.0, 0.6)], 0.13, PL_PIPE)
-    for u in (-19.4, -15.7, -12.0):
+    _pl_pipe(p, f, [(-9.2, -22.4, 0.6), (-9.2, -16.0, 0.6), (-18.8, -16.0, 0.6)], 0.13, PL_PIPE)
+    for u in (-18.8, -15.1, -11.4):
         _pl_pipe(p, f, [(u, -16.0, 0.6), (u, -15.5, 1.4)], 0.1, PL_PIPE)
     _rails(p, f, _straight(-13.0, -25.6), 0.0, 21.8)
     _pl_box(p, f, (-13.2, -12.4), (-26.6, -24.6), (0, 1.1), (90, 70, 52), (110, 86, 64), 0.7)
@@ -1986,7 +1992,7 @@ def mega_plastics_works() -> Sprite:
         ],
         rng,
     )
-    _pl_office(p, f, (21.6, 27.0), (-11.2, -4.0), 4, rng, entrance=0.5, stair=True)
+    _pl_office(p, f, (21.0, 26.2), (-11.0, -4.0), 4, rng, entrance=0.5, stair=True)
     _pl_car(p, f, _across(19.2, -16.0), (120, 46, 44))
     _pl_car(p, f, _across(21.4, -16.2), (70, 96, 120))
     _pl_car(p, f, _across(23.6, -16.0), (214, 206, 178))

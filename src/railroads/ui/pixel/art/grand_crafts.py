@@ -9,7 +9,6 @@ from collections.abc import Callable
 from itertools import pairwise
 
 from railroads.ui.pixel.art import grounds
-from railroads.ui.pixel.art.commerce import _lamp_post
 from railroads.ui.pixel.art.crafts import (
     BUCKLE,
     GILT,
@@ -17,10 +16,7 @@ from railroads.ui.pixel.art.crafts import (
     SADDLE_TAN,
     SADDLER_BAY,
     SADDLER_BRICK,
-    SADDLER_GLASS,
-    SADDLER_GREEN,
     SADDLER_IRON,
-    SADDLER_LACQUER,
     SADDLER_LAMPLIT,
     SADDLER_SIGN,
     SADDLER_SLATE,
@@ -35,17 +31,12 @@ from railroads.ui.pixel.art.crafts import (
     WEAVE_RUGS,
     WEAVE_SAFFRON,
     WEAVE_TIMBER,
-    _broken_roof,
     _hip,
-    _saddle_arcade,
-    _saddle_balconette,
     _saddle_bench_window,
     _saddle_bridles,
-    _saddle_carriage,
     _saddle_collar,
     _saddle_cupola,
     _saddle_display,
-    _saddle_head,
     _saddle_horse,
     _saddle_sash,
     _saddle_stable_door,
@@ -56,7 +47,6 @@ from railroads.ui.pixel.art.crafts import (
     _weave_chimney,
     _weave_hanging,
     _weave_loom,
-    _weave_rug,
     _weave_skeins,
     _weave_vat,
 )
@@ -75,7 +65,6 @@ from railroads.ui.pixel.art.industry import (
     TAN_ROOF,
     TAN_SLAT,
     _crates,
-    _north_lights,
     _on_roof,
     _round_head,
     _shoe_boot,
@@ -111,7 +100,6 @@ from railroads.ui.pixel.art.parts import (
     _ridge,
     _tiles,
     _turned,
-    _vault,
 )
 
 
@@ -463,218 +451,6 @@ def big_carpet_weaver() -> Sprite:
     return p.sprite()
 
 
-def _weave_roll(p: Painter, x: float, y: float, long: float, colours: tuple[RGB, RGB, RGB]) -> None:
-    """A carpet rolled up and lying along the lit walls on (x, y), `long` units long and half a
-    metre thick: its back showing along the roll and its far end a spiral of border and field."""
-    m = METRE
-    r = 0.25 * m
-    field, border, _ = colours
-    end = _iso(x, y, long, 0)
-    p.polygon(
-        [(x, y), end, (end[0], end[1] - 2 * r), (x, y - 2 * r)],
-        shade(border, 0.8),
-        shade(border, 0.5),
-    )
-    _bar(p, (x, y - 1.5 * r), (end[0], end[1] - 1.5 * r), 0.1 * m, shade(border, 1.15))
-    p.ellipse(end[0] - r * 0.8, end[1] - 2 * r, end[0] + r * 0.8, end[1], border)
-    p.blob(end[0] - r * 0.5, end[1] - 1.6 * r, end[0] + r * 0.5, end[1] - 0.4 * r, field)
-    p.blob(end[0] - r * 0.2, end[1] - 1.2 * r, end[0] + r * 0.2, end[1] - 0.8 * r, border)
-
-
-def mega_carpet_weaver() -> Sprite:
-    """A grand carpet house, the palace of a carpet manufactory. Its front, 34 by 12 m, is of
-    cream plaster between madder pilasters under hipped madder-red roofs: three storeys of
-    indigo-framed windows, a carpet thrown over the balcony of every window of the first floor,
-    and in the middle a pavilion of four storeys under a tall roof crowned by the bell turret,
-    down whose front hangs one great showpiece carpet, bordered and medallioned, two floors
-    high. Behind it the loom hall under a glazed north-light roof; beside it the brick dye works
-    steaming from its louvred ridges over a yard of dye vats, racks of red, indigo and saffron
-    wool and carpets airing on a line; and on the paved forecourt between lamp posts a wagon
-    loaded with rolled carpets."""
-    m = METRE
-    p = Painter(66, 42, (33, 27))
-
-    def at(u: float, v: float) -> Point:
-        return _iso(0, 0, (u - 26.5) * m, (v - 3.5) * m)
-
-    def up(u: float, v: float, z: float) -> Point:
-        x, y = at(u, v)
-        return x, y - z * m
-
-    wall, roof = WEAVE_PLASTER, WEAVE_ROOF
-    _crafts_lay(
-        p, at, [(-1, -7.5), (35.5, -7.5), (35.5, 0.5), (-1, 0.5)], "flagstones", 55, 1, True
-    )
-    _crafts_lay(p, at, [(35.5, -8.5), (51, -8.5), (51, 13), (35.5, 13)], "setts", 55)
-    for (u, v, r), colour in zip(
-        ((39.4, -3.4, 1.4), (42.2, -3.8, 1.6), (45.0, -3.3, 1.3), (47.8, -3.6, 1.2)),
-        (WEAVE_MADDER, WEAVE_INDIGO, WEAVE_SAFFRON, WEAVE_MADDER),
-        strict=True,
-    ):
-        x, y = at(u, v)
-        p.blob(x - r * m, y - r * m / 2, x + r * m, y + r * m / 2, shade(colour, 0.8), 90)
-    p.shadow(25, 7, 3)
-    hall = p.hall(*at(34, 20.5), 20 * m, 11 * m, 6.5 * m, DYE_BRICK, None)
-    _plinth(p, hall, 6.5 * m, DYE_BRICK, 0.5 * m)
-    for k in range(4):
-        t = (k + 0.5) / 4
-        _patch(p, hall[1], hall[2], (t - 0.08, t + 0.08), (1.2 * m, 5.0 * m), shade(WINDOW, 0.8))
-    _north_lights(p, hall, 6, 2.6 * m, (96, 90, 98), DYE_BRICK)
-    dye = p.hall(*at(43, 5.5), 10 * m, 11 * m, 5 * m, DYE_BRICK, None)
-    d_left, d_front, d_right, _ = dye
-    _plinth(p, dye, 5 * m, DYE_BRICK, 0.5 * m)
-    for t in (0.2, 0.5, 0.8):
-        p.polygon(
-            _round_head(d_left, d_front, 10 * m, t, 1.8 * m, 1.2 * m, 3.8 * m), (236, 206, 150)
-        )
-        p.polygon(_round_head(d_left, d_front, 10 * m, t, 1.4 * m, 1.4 * m, 3.7 * m), (60, 46, 42))
-        x, y = _on_wall(d_left, d_front, t, 3.7 * m)
-        p.blob(x - 0.5 * m, y - 0.6 * m, x + 0.5 * m, y, (230, 130, 50))
-    for t in (0.25, 0.75):
-        _patch(p, d_front, d_right, (t - 0.08, t + 0.08), (1.2 * m, 3.6 * m), shade(WINDOW, 0.8))
-    p.gable(dye, 2.4 * m, (110, 104, 108), DYE_BRICK)
-    _tiles(p, dye, 2.4 * m, (110, 104, 108))
-    _weave_vent(p, dye, 2.4 * m, 0.28, 3.0 * m, (110, 104, 108))
-    _weave_vent(p, dye, 2.4 * m, 0.72, 3.0 * m, (110, 104, 108))
-    for v0 in (-1.2,):
-        for u in (37.2, 49.2):
-            _bar(p, at(u, v0), up(u, v0, 2.7), 0.14 * m, (108, 80, 54))
-        _bar(p, up(37.0, v0, 2.65), up(49.4, v0, 2.65), 0.1 * m, (130, 96, 64))
-        _weave_skeins(
-            p,
-            up(37.4, v0, 2.65),
-            up(49.0, v0, 2.65),
-            24,
-            1.3 * m,
-            (WEAVE_MADDER, WEAVE_SAFFRON, WEAVE_INDIGO, (196, 70, 52), (60, 120, 90)),
-        )
-    for (u, v), liquor in zip(
-        ((39.4, -4.0), (42.2, -4.4), (45.0, -3.9), (47.8, -4.2)),
-        ((150, 30, 40), (36, 44, 104), (226, 160, 40), (150, 30, 40)),
-        strict=True,
-    ):
-        _weave_vat(p, *at(u, v), liquor)
-    _weave_line(p, at, (37.0, 50.0), -7.2, 3.0, ((37.6, 3.6, 0), (41.6, 3.2, 2), (45.4, 3.8, 1)))
-    high = 12.4 * m
-
-    def wing(u0: float, u1: float) -> None:
-        length, depth = (u1 - u0) * m, 12 * m
-        bays = round((u1 - u0) / 3.4)
-        top = p.hall(*at((u0 + u1) / 2, 6), length, depth, high, wall, None)
-        left, front, right, _ = top
-        _plinth(p, top, high, wall, 0.7 * m)
-        for a, b, size, count, tone in (
-            (left, front, length, bays, 1.0),
-            (front, right, depth, 3, 0.78),
-        ):
-            for z in (4.4, 8.6):
-                _patch(
-                    p,
-                    a,
-                    b,
-                    (0, 1),
-                    (high - (z + 0.3) * m, high - z * m),
-                    shade(WEAVE_SAFFRON, 0.92 * tone),
-                )
-            _patch(p, a, b, (0, 1), (0, 0.6 * m), shade(WEAVE_CREAM, 0.95 * tone))
-            for k in range(count + 1):
-                t = k / count
-                _bar(
-                    p,
-                    _on_wall(a, b, t, 0.6 * m),
-                    _on_wall(a, b, t, high - 0.7 * m),
-                    0.5 * m,
-                    shade(WEAVE_MADDER, 0.9 * tone),
-                )
-            for k in range(count):
-                t = (k + 0.5) / count
-                p.polygon(
-                    _round_head(a, b, size, t, 1.8 * m, high - 3.6 * m, high - 0.9 * m),
-                    shade(WEAVE_INDIGO, tone),
-                )
-                p.polygon(
-                    _round_head(a, b, size, t, 1.4 * m, high - 3.4 * m, high - 1.0 * m),
-                    shade(WINDOW, 1.05 * tone),
-                )
-                _weave_sash(p, a, b, size, t, (high - 7.9 * m, high - 5.2 * m), tone)
-                _weave_sash(p, a, b, size, t, (high - 11.6 * m, high - 9.6 * m), tone)
-        for k in range(bays):
-            t = (k + 0.5) / bays
-            x0, y0 = _on_wall(left, front, t - 1.2 * m / length, high - 5.0 * m)
-            x1, y1 = _on_wall(left, front, t + 1.2 * m / length, high - 5.0 * m)
-            p.polygon(
-                [(x0, y0), (x1, y1), _iso(x1, y1, 0, -0.8 * m), _iso(x0, y0, 0, -0.8 * m)],
-                shade(WEAVE_CREAM, 0.92),
-            )
-            hx, hy = _iso(x0, y0 - 1.0 * m, 0.1 * m, -0.8 * m)
-            _bar(p, (hx - 0.05 * m, hy - 0.05 * m), _iso(hx, hy, 2.3 * m, 0), 0.1 * m, (52, 46, 44))
-            _weave_hanging(
-                p, hx, hy, 2.2 * m, 1.7 * m, WEAVE_RUGS[(k + round(u0)) % len(WEAVE_RUGS)]
-            )
-        _hip(p, top, 4.4 * m, 0.3, roof, (0.33, 0.66))
-        rb, rf = _ridge(top, 4.4 * m)
-        x, y = _on_wall(rb, rf, 0.5, 0.8 * m)
-        p.hall(x, y + 0.4 * m, 1.0 * m, 1.0 * m, 2.4 * m, wall, None)
-        p.hall(x, y - 2.0 * m, 1.4 * m, 1.4 * m, 0.3 * m, shade(WEAVE_MADDER, 0.9), (50, 40, 40))
-
-    wing(0, 13.4)
-    plen, tall = 9.2 * m, 16.4 * m
-    pav = p.hall(*at(18, 4.5), plen, 15 * m, tall, wall, None)
-    p_left, p_front, p_right, _ = pav
-    _plinth(p, pav, tall, wall, 0.7 * m)
-    for a, b, tone in ((p_left, p_front, 1.0), (p_front, p_right, 0.78)):
-        for t in (0, 1):
-            _bar(
-                p,
-                _on_wall(a, b, t, 0.6 * m),
-                _on_wall(a, b, t, tall),
-                0.7 * m,
-                shade(WEAVE_MADDER, 0.9 * tone),
-            )
-        _patch(p, a, b, (0, 1), (0, 0.6 * m), shade(WEAVE_CREAM, 0.95 * tone))
-        _patch(p, a, b, (0, 1), (tall - 4.7 * m, tall - 4.4 * m), shade(WEAVE_SAFFRON, 0.92 * tone))
-    for t in (0.1, 0.45, 0.8):
-        _weave_sash(p, p_front, p_right, 15 * m, t, (0.9 * m, 2.9 * m), 0.78)
-    p.polygon(
-        _round_head(p_left, p_front, plen, 0.5, 3.4 * m, tall - 4.2 * m, tall),
-        shade(WEAVE_MADDER, 0.9),
-    )
-    p.polygon(
-        _round_head(p_left, p_front, plen, 0.5, 2.8 * m, tall - 3.9 * m, tall), (236, 206, 140)
-    )
-    _patch(p, p_left, p_front, (0.37, 0.63), (tall - 2.6 * m, tall), WEAVE_INDIGO)
-    _bar(
-        p,
-        _on_wall(p_left, p_front, 0.5, tall - 2.6 * m),
-        _on_wall(p_left, p_front, 0.5, tall),
-        0.08 * m,
-        GILT,
-    )
-    rug_w, rug_l = 6.6 * m, 9.6 * m
-
-    def face(s: float, d: float) -> Point:
-        return _on_wall(p_left, p_front, (plen - rug_w) / 2 / plen + s / plen, 1.0 * m + d)
-
-    _bar(p, face(-0.3 * m, -0.1 * m), face(rug_w + 0.3 * m, -0.1 * m), 0.2 * m, GILT)
-    _weave_rug(p, face, rug_w, rug_l, (WEAVE_MADDER, WEAVE_INDIGO, WEAVE_SAFFRON))
-    _hip(p, pav, 5.0 * m, 0.42, roof, (0.33, 0.66))
-    rb, rf = _ridge(pav, 5.0 * m)
-    _weave_belfry(p, *_on_wall(rb, rf, 0.5, 0), wall, roof)
-    wing(22.6, 34)
-    for u in (1.0, 33.0):
-        _lamp_post(p, *at(u, -2.6), 4.5, 2)
-    wx, wy = at(24.0, -5.6)
-    bed = p.hall(wx, wy - 1.6 * m, 5.4 * m, 2.4 * m, 0.4 * m, (128, 92, 60), (150, 112, 74))
-    for k in range(3):
-        for j in range(2 - (k // 2)):
-            rx, ry = _iso(bed[0][0], bed[0][1], 0.3 * m, (0.4 + 0.75 * k) * m)
-            _weave_roll(p, rx, ry - j * 0.5 * m, 4.8 * m, WEAVE_RUGS[(k + j) % 4])
-    for t in (0.2, 0.8):
-        _spoked_wheel(p, *_on_wall(bed[0], bed[1], t, 0.6 * m + 0.4 * m), 0.8 * m)
-    _saddle_horse(p, *_iso(wx, wy, -5.0 * m, 0), SADDLER_BAY, -1, None)
-    return p.sprite()
-
-
 def _leather_loft_block(
     p: Painter,
     x: float,
@@ -859,81 +635,6 @@ def _leather_wheel(p: Painter, x: float, y: float, r: float) -> None:
     p.blob(x - 0.3 * m, y - 0.3 * m, x + 0.3 * m, y + 0.3 * m, (50, 46, 44))
     wx, wy = rim(-math.pi / 2)
     p.soft([(wx - 1.6 * m, wy - 0.6 * m, wx + 1.6 * m, wy + 0.6 * m)], (236, 244, 248), 0.8, 0.3)
-
-
-def mega_tannery() -> Sprite:
-    """A great leather works. In the middle stands its drying tower, a beamhouse of
-    ochre-washed walls under four storeys of louvred oak drying lofts with hides hanging behind
-    the slats, crowned by louvred vents; behind it the long beamhouse under a louvred lantern,
-    and beside it the two-loft tan house. Before them three long rows of tanning pits kerbed in
-    oak, the first milky with lime beside its white heaps, carts of raw hides waiting, two
-    staggered rows of hides stretched in oak frames, and on the mill race the bark mill, its
-    undershot waterwheel turning, with heaps of oak bark round it."""
-    m = METRE
-    p = Painter(66, 46, (33, 30))
-
-    def at(u: float, v: float) -> Point:
-        return _iso(0, 0, (u - 27) * m, (v - 2) * m)
-
-    def up(u: float, v: float, z: float) -> Point:
-        x, y = at(u, v)
-        return x, y - z * m
-
-    _crafts_lay(p, at, [(-1, -8), (48, -8), (48, 9), (-1, 9)], "mud", 57)
-    water, stone = (78, 120, 150), (150, 142, 128)
-    p.polygon([at(52, -6), at(55.5, -6), at(55.5, 12), at(52, 12)], stone)
-    p.polygon([at(52.5, -6), at(55, -6), at(55, 12), at(52.5, 12)], water)
-    for v in (-4, 2, 8):
-        _bar(p, at(53.1, v), at(53.1, v + 2.4), 0.08 * m, shade(water, 1.3))
-    lx, ly = at(3.0, -5.0)
-    p.soft([(lx - 4 * m, ly - 2 * m, lx + 4 * m, ly + 2 * m)], TAN_LIME, 0.4, 0.6)
-    p.shadow(24, 7, 3)
-    beam = p.hall(*at(14, 20), 28 * m, 10 * m, 5 * m, TAN_OCHRE, None)
-    _plinth(p, beam, 5 * m, TAN_OCHRE, 0.6 * m)
-    p.gable(beam, 3.2 * m, TAN_ROOF, TAN_OCHRE)
-    _tiles(p, beam, 3.2 * m, TAN_ROOF, (0.3, 0.6))
-    rb, rf = _ridge(beam, 3.2 * m)
-    lantern = p.hall(*_on_wall(rb, rf, 0.5, 0.5 * m), 22 * m, 2.2 * m, 1.5 * m, (40, 32, 28), None)
-    for a, b, tone in ((lantern[0], lantern[1], 1.0), (lantern[1], lantern[2], 0.78)):
-        for r in range(3):
-            d = (0.2 + 0.35 * r) * m
-            _patch(p, a, b, (0, 1), (d, d + 0.18 * m), shade(TAN_SLAT, tone * 1.1))
-    p.gable(lantern, 0.8 * m, shade(TAN_ROOF, 0.9), (40, 32, 28))
-    house = _leather_loft_block(p, *at(10, 9), 18 * m, 9 * m, 4.2 * m, 2, 4.0 * m, 2)
-    _leather_doors(p, house[0], house[1], 18 * m, (0.15, 0.65), 4.2 * m, (0.35, 0.47, 0.85))
-    tower = _leather_loft_block(p, *at(29, 10), 13 * m, 11 * m, 4.6 * m, 4, 6.0 * m, 1, hipped=True)
-    _leather_doors(p, tower[0], tower[1], 13 * m, (0.5,), 4.6 * m, (0.18, 0.82))
-    _patch(p, tower[1], tower[2], (0.35, 0.65), (1.0 * m, 4.6 * m), (52, 40, 34))
-    for (u, v), half in (((39, 16), 3.2), ((42.5, 12.5), 2.6), ((45.5, 15.5), 2.4)):
-        _tan_bark(p, *at(u, v), half * m, half * m)
-    mill = p.hall(*at(47.5, 4), 8 * m, 8 * m, 6 * m, TAN_OCHRE, None)
-    m_left, m_front, m_right, _ = mill
-    _plinth(p, mill, 6 * m, TAN_OCHRE, 0.6 * m)
-    _stains(p, m_front, m_right, 6 * m, (0.2, 0.5, 0.8), shade(TAN_OCHRE, 0.6), 1.6 * m)
-    p.polygon(_round_head(m_left, m_front, 8 * m, 0.4, 2.6 * m, 2.8 * m, 6 * m), (52, 40, 34))
-    _patch(p, m_left, m_front, (0.7, 0.86), (1.2 * m, 2.6 * m), (52, 44, 40))
-    _patch(p, m_front, m_right, (0.4, 0.6), (1.0 * m, 2.6 * m), (52, 44, 40))
-    p.gable(mill, 3.4 * m, TAN_ROOF, TAN_OCHRE)
-    _tiles(p, mill, 3.4 * m, TAN_ROOF, (0.33, 0.66))
-    _leather_wheel(p, *up(53.8, 4, 2.6), 3.2 * m)
-    _tan_bark(p, *at(42.5, -1.5), 2.4 * m, 2.2 * m)
-    for k in range(3):
-        for j in range(9):
-            u0 = 1.0 + 3.1 * j
-            liquor = TAN_LIME if j < 2 else TAN_LIQUORS[(j + k) % 3]
-            v0 = 2.6 - 2.7 * k
-            _tan_pit(p, at, (u0, u0 + 2.3), (v0, v0 + 1.7), liquor)
-    for u, v in ((1.0, -6.8), (3.6, -7.6)):
-        hx, hy = at(u, v)
-        p.blob(hx - 1.6 * m, hy - 1.2 * m, hx + 1.6 * m, hy + 0.4 * m, shade(TAN_LIME, 0.92))
-        p.blob(hx - 1.0 * m, hy - 1.4 * m, hx + 0.6 * m, hy - 0.6 * m, TAN_LIME)
-    _tan_cart(p, *at(3.6, 5.6))
-    _tan_cart(p, *at(15.6, 5.6))
-    for row, (u0, v0) in enumerate(((31.0, -9.0), (35.0, -9.6))):
-        for k in range(5):
-            u, v = u0 + 1.5 * k, v0 + 2.6 * k
-            _tan_frame(p, *at(u, v), 3.4 * m, 3.6 * m, TAN_HIDES[(k + row) % 3])
-    return p.sprite()
 
 
 def _leather_front(
@@ -1274,68 +975,6 @@ def _leather_rails(
         _bar(p, at(u[0], v + side), at(u[1], v + side), 0.1 * m, (70, 70, 76))
 
 
-def mega_shoe_factory() -> Sprite:
-    """A shoe-factory quarter of the modern age. Two long works of five storeys, frames of pale
-    concrete on a grid of bays filled with red brick and wide steel windows, the stitching rooms
-    lit behind every one, flat roofs set with roof lights; between them at the corner the works'
-    headquarters, a tower of thirteen storeys on the same grid, its corner a band of oxblood and a
-    great gilt boot standing on its roof. A square stack smokes behind. Along the front a
-    siding runs past the dispatch platform, cartons and crates of shoes stacked on it and goods
-    wagons in the works' oxblood loading at it."""
-    m = METRE
-    p = Painter(70, 72, (35, 54))
-
-    def at(u: float, v: float) -> Point:
-        return _iso(0, 0, (u - 25) * m, (v - 8) * m)
-
-    def up(u: float, v: float, z: float) -> Point:
-        x, y = at(u, v)
-        return x, y - z * m
-
-    _crafts_lay(p, at, [(0, -7.5), (50, -7.5), (50, 3), (0, 3)], "concrete", 60, 1.5, True)
-    p.shadow(26, 8, 3)
-    _shoe_stack(p, *at(6, 33), 56 * m)
-    _leather_grid(p, *at(18, 25), 36 * m, 12 * m, 6, 4.0 * m)
-    _leather_grid(p, *at(18, 9), 36 * m, 12 * m, 5, 4.0 * m)
-    tower = _leather_grid(p, *at(44, 10), 11 * m, 11 * m, 13, 3.6 * m)
-    t_left, t_front, t_right, _ = tower
-    high = 13 * 3.6 * m + 0.8 * m
-    _bar(
-        p,
-        _on_wall(t_front, t_right, 0.0, 0),
-        _on_wall(t_front, t_right, 0.0, high),
-        1.2 * m,
-        OXBLOOD,
-    )
-    for k in range(12):
-        d = 0.8 * m + 3.6 * m * k + 1.0 * m
-        _patch(p, t_left, t_front, (0.96, 1.0), (d, d + 1.6 * m), GILT)
-    cx = (t_left[0] + t_right[0]) / 2
-    cy = (t_left[1] + t_right[1]) / 2
-    p.hall(
-        cx + 1.2 * m,
-        cy + 1.2 * m,
-        4.0 * m,
-        3.0 * m,
-        3.0 * m,
-        SHOE_CONCRETE,
-        shade(SHOE_CONCRETE, 1.05),
-    )
-    p.hall(cx, cy - 0.2 * m, 3.4 * m, 3.4 * m, 0.8 * m, OXBLOOD, shade(OXBLOOD, 1.2))
-    _shoe_boot(p, cx, cy - 1.0 * m, 7.5 * m)
-    p.hall(*at(20, -0.8), 38 * m, 3.4 * m, 1.1 * m, SHOE_CONCRETE, shade(SHOE_CONCRETE, 0.9))
-    _shoe_cartons(p, *up(4.0, -0.4, 1.1), 3, 3, 4)
-    _crates(p, *up(8.0, -0.8, 1.1), (3, 2))
-    _shoe_cartons(p, *up(13.0, -0.4, 1.1), 4, 3, 5)
-    _shoe_cartons(p, *up(31.0, -0.4, 1.1), 3, 3, 3)
-    _crates(p, *up(35.0, -0.8, 1.1), (2, 1))
-    _leather_rails(p, at, (0, 50), -5.0)
-    _leather_wagon(p, *at(9.5, -5.0), OXBLOOD)
-    _leather_wagon(p, *at(20.5, -5.0), shade(OXBLOOD, 1.1))
-    _leather_wagon(p, *at(36.5, -5.0), OXBLOOD)
-    return p.sprite()
-
-
 def big_saddler() -> Sprite:
     """A whole saddlery round a cobbled stable yard. At its back a saddle-tan stucco house of
     two storeys and an attic, 22 by 10 m, under a tiled roof between brick gable stacks: an
@@ -1502,317 +1141,4 @@ def big_saddler() -> Sprite:
         p.blob(
             bx - 0.18 * m, by - 0.52 * m, bx + 0.02 * m, by - 0.3 * m, shade(SADDLER_STONE, 1.12)
         )
-    return p.sprite()
-
-
-def mega_saddler() -> Sprite:
-    """A great leather goods house with its carriage works. The house is a palace of trade in
-    pale limestone, 22 by 13 m, every storey different: a rusticated ground floor of round-headed
-    shop windows framed in oxblood and brass showing saddles, trunks and bridles in the
-    lamplight under a glass marquise over its doors; a piano nobile of tall arched windows on
-    wrought-iron balconies; a floor of square workroom windows; a cornice and balustrade, and
-    over them a slate mansard of round dormers, its middle rising to a pediment that carries a
-    great gilt horse's head. Beside it a carriage showroom of iron and glass under a glazed
-    vault, broughams standing in it; behind, a brick carriage works under a lantern roof with
-    its smithy's iron stack smoking, and wheels leaning in the wheelwright's yard. On the paved
-    forecourt between lamp posts a black brougham waits with a horse in polished harness."""
-    m = METRE
-    p = Painter(66, 44, (33, 29))
-
-    def at(u: float, v: float) -> Point:
-        return _iso(0, 0, (u - 25.75) * m, (v - 4.25) * m)
-
-    def up(u: float, v: float, z: float) -> Point:
-        x, y = at(u, v)
-        return x, y - z * m
-
-    stone, glass = SADDLER_STONE, SADDLER_GLASS
-    _crafts_lay(
-        p,
-        at,
-        [(-1, -8.5), (23.5, -8.5), (23.5, -3), (44.5, -3), (44.5, 0.5), (-1, 0.5)],
-        "flagstones",
-        74,
-        1,
-        True,
-    )
-    _crafts_lay(p, at, [(44, -3), (49.5, -3), (49.5, 16), (44, 16)], "setts", 74, 1.5)
-    p.shadow(25, 7, 3)
-    works = p.hall(*at(35.5, 19.5), 19 * m, 9 * m, 6 * m, SADDLER_BRICK, None)
-    _, w_front, w_right, _ = works
-    _plinth(p, works, 6 * m, SADDLER_BRICK, 0.5 * m)
-    p.polygon(
-        _round_head(w_front, w_right, 9 * m, 0.5, 4.2 * m, 0.9 * m, 6 * m), shade(stone, 0.78)
-    )
-    p.polygon(_round_head(w_front, w_right, 9 * m, 0.5, 3.6 * m, 1.2 * m, 6 * m), (40, 32, 30))
-    p.gable(works, 2.8 * m, SADDLER_SLATE, SADDLER_BRICK)
-    rb, rf = _ridge(works, 2.8 * m)
-    lantern = p.hall(
-        *_on_wall(rb, rf, 0.5, 0.5 * m), 14 * m, 2.4 * m, 1.6 * m, shade(stone, 0.9), None
-    )
-    for a, b, tone in ((lantern[0], lantern[1], 1.0), (lantern[1], lantern[2], 0.78)):
-        _patch(p, a, b, (0.03, 0.97), (0.3 * m, 1.2 * m), shade(glass, 0.8 * tone))
-    p.gable(lantern, 0.9 * m, SADDLER_SLATE, shade(stone, 0.9))
-    sx, sy = up(41.5, 22.5, 0)
-    _turned(p, sx, sy, [(0, 0.45 * m), (13 * m, 0.38 * m)], SADDLER_IRON)
-    for k in (0.35, 0.7):
-        _bar(
-            p,
-            (sx - 0.4 * m, sy - 13 * m * k),
-            (sx + 0.4 * m, sy - 13 * m * k + 0.2 * m),
-            0.1 * m,
-            (70, 66, 66),
-        )
-    p.polygon(
-        [(sx - 0.7 * m, sy - 13 * m), (sx + 0.7 * m, sy - 13 * m), (sx, sy - 13.8 * m)],
-        SADDLER_IRON,
-    )
-    p.soft(
-        [
-            (sx - 0.6 * m, sy - 16 * m, sx + 1.4 * m, sy - 14 * m),
-            (sx + 0.4 * m, sy - 18.4 * m, sx + 3.2 * m, sy - 15.8 * m),
-        ],
-        (200, 198, 202),
-        0.75,
-        0.4,
-    )
-    length, depth, high = 22 * m, 13 * m, 14 * m
-    top = p.hall(*at(11, 6.5), length, depth, high, stone, None)
-    left, front, right, _ = top
-    for a, b, size, tone, bays in ((left, front, length, 1.0, 6), (front, right, depth, 0.78, 3)):
-        for k in range(8):
-            d = high - 0.65 * m * (k + 1)
-            _bar(p, _on_wall(a, b, 0, d), _on_wall(a, b, 1, d), 0.06 * m, shade(stone, 0.78 * tone))
-        _patch(p, a, b, (0, 1), (high - 5.8 * m, high - 5.1 * m), shade(OXBLOOD, tone))
-        _patch(p, a, b, (0, 1), (high - 5.1 * m, high - 4.9 * m), shade(BUCKLE, tone))
-        for k in range(bays * 4):
-            t = (k + 0.5) / (bays * 4)
-            if k % 4 in (1, 2):
-                _patch(
-                    p,
-                    a,
-                    b,
-                    (t - 0.25 / (bays * 4), t + 0.25 / (bays * 4)),
-                    (high - 5.6 * m, high - 5.3 * m),
-                    shade(GILT, tone),
-                )
-        for d0, d1, tone2 in (
-            (0, 0.9 * m, 1.06),
-            (4.3 * m, 4.6 * m, 1.04),
-            (high - 8.6 * m, high - 8.3 * m, 1.04),
-        ):
-            _patch(p, a, b, (0, 1), (d0, d1), shade(stone, tone * tone2))
-        for k in range(bays):
-            t = (k + 0.5) / bays
-            entrance = a is left and k == 3
-            if not entrance:
-                _saddle_arcade(
-                    p, a, b, size, t, 2.4 * m, (high - 4.4 * m, high - 0.2 * m), k % 3, tone
-                )
-            p.polygon(
-                _round_head(a, b, size, t, 1.7 * m, high - 8.4 * m, high - 5.9 * m),
-                shade(stone, 0.86 * tone),
-            )
-            p.polygon(
-                _round_head(a, b, size, t, 1.4 * m, high - 8.2 * m, high - 6.0 * m),
-                shade(WINDOW, tone),
-            )
-            _bar(
-                p,
-                _on_wall(a, b, t, high - 7.6 * m),
-                _on_wall(a, b, t, high - 6.0 * m),
-                0.06 * m,
-                shade(stone, tone),
-            )
-            _saddle_balconette(p, a, b, size, t, 1.9 * m, high - 6.0 * m, tone)
-            _patch(
-                p,
-                a,
-                b,
-                (t - 0.65 * m / size, t + 0.65 * m / size),
-                (1.4 * m, 3.0 * m),
-                shade(stone, 0.86 * tone),
-            )
-            _patch(
-                p,
-                a,
-                b,
-                (t - 0.5 * m / size, t + 0.5 * m / size),
-                (1.55 * m, 2.9 * m),
-                shade(WINDOW, tone),
-            )
-    t = 3.5 / 6
-    p.polygon(
-        _round_head(left, front, length, t, 2.8 * m, high - 4.6 * m, high), shade(OXBLOOD, 0.9)
-    )
-    p.polygon(_round_head(left, front, length, t, 2.2 * m, high - 4.2 * m, high), SADDLER_LAMPLIT)
-    _patch(p, left, front, (t - 0.045, t + 0.045), (high - 2.6 * m, high), shade(OXBLOOD, 0.7))
-    _bar(
-        p,
-        _on_wall(left, front, t, high - 2.6 * m),
-        _on_wall(left, front, t, high),
-        0.06 * m,
-        BUCKLE,
-    )
-    marquise = [
-        _on_wall(left, front, t - 0.09, high - 4.8 * m),
-        _on_wall(left, front, t + 0.09, high - 4.8 * m),
-    ]
-    outer = [_iso(px, py, 0, -2.4 * m) for px, py in marquise]
-    p.polygon(
-        [
-            marquise[0],
-            marquise[1],
-            (outer[1][0], outer[1][1] + 0.4 * m),
-            (outer[0][0], outer[0][1] + 0.4 * m),
-        ],
-        shade(glass, 1.05),
-        SADDLER_IRON,
-    )
-    _bar(
-        p,
-        (outer[0][0], outer[0][1] + 0.4 * m),
-        (outer[1][0], outer[1][1] + 0.4 * m),
-        0.14 * m,
-        SADDLER_IRON,
-    )
-    for px, py in outer:
-        _bar(p, (px, py + 0.4 * m), (px, py + 0.4 * m + 0.6 * m), 0.06 * m, SADDLER_IRON)
-    _patch(p, left, front, (0, 1), (0, 0.5 * m), shade(stone, 1.05))
-    _patch(p, front, right, (0, 1), (0, 0.5 * m), shade(stone, 0.8))
-    for a, b, tone in ((left, front, 1.0), (front, right, 0.78)):
-        _patch(p, a, b, (0, 1), (-0.6 * m, 0), shade(stone, 0.62 * tone))
-        _bar(
-            p,
-            _on_wall(a, b, 0, -0.6 * m),
-            _on_wall(a, b, 1, -0.6 * m),
-            0.22 * m,
-            shade(stone, 1.05 * tone),
-        )
-        for k in range(45):
-            s = (k + 0.5) / 45
-            _bar(
-                p,
-                _on_wall(a, b, s, -0.6 * m),
-                _on_wall(a, b, s, 0),
-                0.12 * m,
-                shade(stone, 0.9 * tone),
-            )
-    roof_top = tuple((px, py - 0.6 * m) for px, py in (left, front, right, top[3]))
-    inner = _broken_roof(p, roof_top, 3.4 * m, 1.3 * m, 1.2 * m, 0.2, SADDLER_SLATE)
-    cx = (inner[0][0] + inner[2][0]) / 2
-    cy = (inner[0][1] + inner[2][1]) / 2
-    for along in (-6.5, 6.5):
-        fx, fy = _iso(cx, cy, along * m, 0.6 * m)
-        p.hall(fx, fy, 1.1 * m, 0.8 * m, 2.6 * m, stone, None)
-        p.hall(fx, fy - 2.6 * m, 1.5 * m, 1.2 * m, 0.35 * m, shade(stone, 1.06), shade(stone, 1.1))
-        p.hall(fx, fy - 2.95 * m, 0.9 * m, 0.6 * m, 0.3 * m, shade(stone, 0.9), (44, 38, 38))
-    for k in range(6):
-        if k == 3:
-            continue
-        s = (k + 0.5) / 6
-        dx, dy = _on_wall(
-            _on_wall(roof_top[0], inner[0], 0.5, 0), _on_wall(roof_top[1], inner[1], 0.5, 0), s, 0
-        )
-        dormer = p.hall(dx, dy + 0.5 * m, 1.6 * m, 1.2 * m, 1.8 * m, stone, None)
-        d_left, d_front, d_right, d_back = dormer
-        p.polygon(
-            _round_head(d_left, d_front, 1.6 * m, 0.5, 0.9 * m, 0.25 * m, 1.6 * m),
-            shade(WINDOW, 1.05),
-        )
-        crown = _on_wall(d_left, d_front, 0.5, -0.55 * m)
-        p.polygon(
-            [d_left, crown, d_front, d_right, (crown[0] + 1.2 * m, crown[1] - 0.6 * m), d_back],
-            shade(SADDLER_SLATE, 1.15),
-            shade(SADDLER_SLATE, 0.6),
-        )
-        _bar(p, d_left, crown, 0.12 * m, shade(stone, 1.04))
-        _bar(p, crown, d_front, 0.12 * m, shade(stone, 1.04))
-    pa, pb = _on_wall(left, front, 3.0 / 6, -0.6 * m), _on_wall(left, front, 4.0 / 6, -0.6 * m)
-    apex = ((pa[0] + pb[0]) / 2, (pa[1] + pb[1]) / 2 - 2.4 * m)
-    p.polygon(
-        [
-            (pa[0], pa[1] + 0.6 * m),
-            (pb[0], pb[1] + 0.6 * m),
-            (pb[0], pb[1] - 0.6 * m),
-            apex,
-            (pa[0], pa[1] - 0.6 * m),
-        ],
-        stone,
-        shade(stone, 0.6),
-    )
-    p.polygon(
-        [
-            (pa[0] + 0.5 * m, pa[1] - 0.3 * m),
-            (pb[0] - 0.5 * m, pb[1] - 0.3 * m),
-            (apex[0], apex[1] + 0.6 * m),
-        ],
-        shade(stone, 0.86),
-    )
-    _patch(p, left, front, (3.15 / 6, 3.85 / 6), (-0.4 * m, 0.4 * m), OXBLOOD)
-    for k in range(5):
-        s = 3.2 / 6 + k * 0.12 / 6
-        _patch(p, left, front, (s + 0.01 / 6, s + 0.07 / 6), (-0.25 * m, 0.25 * m), GILT)
-    p.hall(apex[0], apex[1] + 0.2 * m, 1.6 * m, 1.6 * m, 0.8 * m, stone, shade(stone, 1.05))
-    _saddle_head(p, apex[0], apex[1] - 0.55 * m, 4.0 * m)
-    show = p.hall(*at(34.5, 7.5), 20 * m, 11 * m, 7 * m, SADDLER_GREEN, None)
-    h_left, h_front, h_right, _ = show
-    for a, b, tone in ((h_left, h_front, 1.0), (h_front, h_right, 0.78)):
-        _patch(p, a, b, (0, 1), (0.6 * m, 6.4 * m), shade((156, 128, 96), tone))
-        _patch(p, a, b, (0, 1), (0.6 * m, 2.4 * m), shade(glass, 0.9 * tone))
-        _patch(p, a, b, (0, 1), (5.2 * m, 6.4 * m), shade(SADDLER_LAMPLIT, 0.85 * tone))
-    for s, coat in ((4.5, OXBLOOD), (12.5, SADDLER_LACQUER)):
-        cx, cy = _on_wall(h_left, h_front, s / 20, 6.6 * m)
-        body = shade(coat, 1.0)
-        p.polygon(
-            [
-                (cx - 1.6 * m, cy - 1.2 * m),
-                (cx - 1.7 * m, cy - 3.6 * m),
-                (cx + 1.4 * m, cy - 3.6 * m),
-                (cx + 1.8 * m, cy - 2.0 * m),
-                (cx + 1.6 * m, cy - 1.2 * m),
-            ],
-            body,
-        )
-        p.polygon(
-            [
-                (cx - 1.2 * m, cy - 3.3 * m),
-                (cx - 0.2 * m, cy - 3.3 * m),
-                (cx - 0.2 * m, cy - 2.5 * m),
-                (cx - 1.2 * m, cy - 2.5 * m),
-            ],
-            (120, 140, 150),
-        )
-        _spoked_wheel(p, cx - 1.2 * m, cy - 1.0 * m, 1.0 * m)
-        _spoked_wheel(p, cx + 1.4 * m, cy - 0.8 * m, 0.8 * m)
-    for a, b, panes, tone in ((h_left, h_front, 14, 1.0), (h_front, h_right, 7, 0.78)):
-        for k in range(panes + 1):
-            t = k / panes
-            _bar(
-                p,
-                _on_wall(a, b, t, 0),
-                _on_wall(a, b, t, 7 * m),
-                0.18 * m,
-                shade(SADDLER_GREEN, tone),
-            )
-        for d in (0.6, 2.4, 5.2):
-            _bar(
-                p,
-                _on_wall(a, b, 0, d * m),
-                _on_wall(a, b, 1, d * m),
-                0.12 * m,
-                shade(SADDLER_GREEN, tone),
-            )
-        _patch(p, a, b, (0, 1), (6.4 * m, 7 * m), shade(SADDLER_GREEN, 0.9 * tone))
-        _patch(p, a, b, (0, 1), (0, 0.4 * m), shade(stone, 0.8 * tone))
-    _vault(
-        p, show, 3.2 * m, glass, SADDLER_GREEN, tuple(k / 10 for k in range(1, 10)), SADDLER_GREEN
-    )
-    for u in (1.0, 21.0):
-        _lamp_post(p, *at(u, -2.2), 4.5, 2)
-    _saddle_carriage(p, *at(8.0, -4.8), (62, 40, 32))
-    for u, v in ((46.0, 4.0), (46.6, 6.2), (47.2, 8.4)):
-        wx, wy = up(u, v, 1.1)
-        _spoked_wheel(p, wx, wy, 1.1 * m)
-    _saddle_trestle(p, *at(47.5, 11.5), SADDLE_TAN)
     return p.sprite()

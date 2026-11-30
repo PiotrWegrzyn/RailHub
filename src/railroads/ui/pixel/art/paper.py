@@ -8,7 +8,7 @@ dray. The big mill adds a long machine hall for a Fourdrinier paper machine, ven
 its ridge, two riveted pulp digesters on their walkway and a great chip heap. The mega mill is a
 great paper works filling its whole cell: a chip conveyor climbing to the feed loft over four
 digesters, the old mill grown two tiers of drying louvres and fed from its mill pond, two long
-machine halls, a stack of its own and a yard of reels with its drive running out to the road."""
+machine halls, a stack of its own and a yard of reels with its drive down to the gate."""
 
 import math
 import random
@@ -379,18 +379,21 @@ def _paper_roof(
     rng: random.Random,
     part: str = "both",
     verge: float = 0.35,
+    end_verge: float | None = None,
 ) -> tuple[Slope, Slope]:
     """A slate roof with its ridge along `block` (u0, u1, v0, v1), its eaves `eave` up and its
-    ridge `rise` over them; its back slope or its front slope with the capping on its ridge, or
-    both. Returns the front and back slopes."""
+    ridge `rise` over them, overhanging its gables by `verge` (at its shaded end by `end_verge`
+    if given, none where it ends against a taller wall); its back slope or its front slope with
+    the capping on its ridge, or both. Returns the front and back slopes."""
     u0, u1, v0, v1 = block
     deep = v1 - v0
     e = 0.4
     k = rise / (deep / 2)
     ze = eave - e * k
-    long = u1 - u0 + 2 * verge
+    end = verge if end_verge is None else end_verge
+    long = u1 - u0 + verge + end
     top = ((0.0, deep / 2 + e), (long, deep / 2 + e))
-    back = Slope((u1 + verge, v1 + e, ze), (-1, 0), (0, -1), k, long, top)
+    back = Slope((u1 + end, v1 + e, ze), (-1, 0), (0, -1), k, long, top)
     front = Slope((u0 - verge, v0 - e, ze), (1, 0), (0, 1), k, long, top)
     if part in ("back", "both"):
         _roof_plane(p, f, back, shade(colour, 0.66), "slate", rng)
@@ -1147,7 +1150,9 @@ def _paper_pulp_house(
     a door and a window in its lit wall, and a stone stack for the vat fire smoking on its ridge."""
     u0, u1, v0, v1 = block
     eaves, rise = 3.4, 2.4
-    front, _ = _paper_roof(p, f, block, eaves, rise, PAPER_SLATE, rng, "back", verge=0.3)
+    front, _ = _paper_roof(
+        p, f, block, eaves, rise, PAPER_SLATE, rng, "back", verge=0.3, end_verge=0.0
+    )
     lit, _side = _hall(p, f, block, 0, eaves, PAPER_STONE, None)
     _paper_stonework(p, lit, 0, u1 - u0, 0, eaves, shade(PAPER_STONE, 0.95), rng)
     _paper_quoins(p, lit, 0, 0, eaves, True)
@@ -1839,13 +1844,19 @@ def _paper_feed_loft(
     v: tuple[float, float],
     z: float,
     rng: random.Random,
+    under: Callable[[], None] | None = None,
+    before: Callable[[], None] | None = None,
 ) -> None:
     """The boarded feed loft over the digesters' heads `z` up, where the conveyor tips the chips
-    into them: tarred boards on iron columns, louvres along its side, a slate roof."""
+    into them: tarred boards on iron columns, louvres along its side, a slate roof. What stands
+    under it (`under`) is drawn before its walls, what meets its front under the eaves (`before`)
+    before its roof."""
     (u0, u1), (v0, v1) = u, v
     high = 2.6
     for uu in (u0 + 0.2, u1 - 0.2):
         _rod3(p, f, (uu, v0 + 0.2, 0), (uu, v0 + 0.2, z), 0.24, PAPER_IRON)
+    if under is not None:
+        under()
     lit, side = _hall(p, f, (u0, u1, v0, v1), z, z + high, PAPER_TAR, None)
     _paper_louvres(p, lit, 0, u1 - u0, z, z + high, max(2, round((u1 - u0) / 2.2)))
     _paper_louvres(p, side, 0, v1 - v0, z, z + high, 1)
@@ -1858,6 +1869,8 @@ def _paper_feed_loft(
         side.at((v1 - v0) / 2, z + high + 1.4),
     ]
     p.polygon(gable, side.tone(PAPER_TAR))
+    if before is not None:
+        before()
     _paper_verge(p, f, front, back, PAPER_SLATE, PAPER_FRAME)
     _roof_plane(p, f, front, PAPER_SLATE, "slate", rng)
     _caps(p, f, front, shade(PAPER_SLATE, 0.9))
@@ -2063,10 +2076,10 @@ def mega_paper_mill() -> Sprite:
     wheel still turning in the race fed from the mill pond, where a weeping willow leans over the
     water, lilies float and ducks swim; two long machine halls under louvred lanterns venting
     steam; a tall buff brick stack of its own smoking behind; and before the halls a yard of reels
-    standing in rows and piled in pyramids, drays loading and the drive running out to the road."""
+    standing in rows and piled in pyramids, drays loading and the drive running down to the gate."""
     rng = random.Random(1897)
     p, f = _paper_canvas(76, 104, (38, 66), (0.0, 0.0))
-    _, _, _, front, left_bottom, _ = _paper_hex(0.3)
+    _, _, _, front, left_bottom, _ = _paper_hex(3.3)
     u0, u1, v0, v1 = MEGA_MILL
 
     def on(a: tuple[float, float], b: tuple[float, float], t: float) -> tuple[float, float]:
@@ -2078,8 +2091,8 @@ def mega_paper_mill() -> Sprite:
         f,
         [
             (4.5, -9.6),
-            (27.0, -9.6),
-            (24.6, -19.0),
+            (26.4, -9.6),
+            (23.4, -18.4),
             gate_a,
             gate_b,
             (3.5, -20.0),
@@ -2105,11 +2118,16 @@ def mega_paper_mill() -> Sprite:
         fray=0.6,
     )
     _paper_stack(p, f, -1.0, 14.5, 32.0, 1.4, 0.95, 1.3)
-    _paper_feed_loft(p, f, (-25.0, -6.5), (12.6, 16.6), 10.8, rng)
-    for uu in (-22.0, -18.0, -14.0, -10.0):
-        _paper_digester(p, f, uu, 14.6, 1.7, 7.8, 2.4, goose=False)
-    _paper_walkway(p, f, (-25.0, -6.5), (11.7, 12.6), 5.8)
-    _paper_conveyor(p, f, -24.2, (-1.6, 1.0), (12.6, 10.8))
+
+    def digesters() -> None:
+        for uu in (-22.0, -18.0, -14.0, -10.0):
+            _paper_digester(p, f, uu, 14.6, 1.7, 7.8, 2.4, goose=False)
+        _paper_walkway(p, f, (-25.0, -6.5), (11.7, 12.6), 5.8)
+
+    def conveyor() -> None:
+        _paper_conveyor(p, f, -24.2, (-1.6, 1.0), (12.6, 10.9))
+
+    _paper_feed_loft(p, f, (-25.0, -6.5), (12.6, 16.6), 10.8, rng, digesters, conveyor)
     _paper_heap(p, f, (-24.6, -5.8), (4.4, 4.2), 4.2, PAPER_CHIPS, rng, 420)
     _paper_barrow(p, f, -19.4, -10.2)
     _paper_person(p, f, -21.0, -9.6, (176, 164, 140), shovel=True)

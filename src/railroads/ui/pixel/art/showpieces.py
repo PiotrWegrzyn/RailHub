@@ -74,7 +74,6 @@ from railroads.ui.pixel.art.industry import (
     _roof_rows,
     _steel_bessemer,
     _steel_bins,
-    _steel_cooling_bed,
     _steel_dust_catcher,
     _steel_flat,
     _steel_furnace,
@@ -85,13 +84,10 @@ from railroads.ui.pixel.art.industry import (
     _steel_ingots,
     _steel_shed,
     _steel_siding,
-    _steel_slag,
     _steel_stack,
     _steel_stock,
     _steel_stove,
     _steel_teeming,
-    _steel_trestle,
-    _tall_chimney,
 )
 from railroads.ui.pixel.art.painter import (
     RGB,
@@ -1492,64 +1488,4 @@ def big_steel_mill() -> Sprite:
     _steel_teeming(p, *at(24, -5.5))
     _steel_ingots(p, *at(50.5, -5.5), 3)
     _steel_flat(p, *at(57, -5.5))
-    return p.sprite()
-
-
-def mega_steel_mill() -> Sprite:
-    """A great integrated steelworks: a row of three blast furnaces of light riveted steel with
-    their headgears and arching uptakes, six domed hot-blast stoves and four steel stacks smoking
-    behind them, each furnace fed by a skip incline from a grid of stock bins under a high-line
-    trestle where hopper wagons tip their ore and coke, a slag tip glowing where a pot is
-    tipped down it, a Bessemer shop of three red brick bays open on converters blowing fire and
-    showering sparks or pouring into a ladle, a long rolling mill under a rust-red roof with a
-    glazed clerestory and its tall brick chimney, its door glowing over red-hot ingots and a
-    cooling bed of fresh rails, and a busy siding in front: hot-metal cars, ingots teemed from a
-    ladle, a wagon of rails and a stack of blue-grey beams."""
-    m = METRE
-    p = Painter(64, 80, (33, 46))
-
-    def at(u: float, v: float) -> Point:
-        return _iso(0, 0, (u - 28) * m, (v - 10) * m)
-
-    ground = [(-6, 4), (6, -8), (64, -8), (62, 12), (40, 32), (0, 32), (-9, 18)]
-    grounds.lay(p, [at(u, v) for u, v in ground], "cinders", seed=106)
-    p.soft([(*at(-6, 12), *at(12, 2))], shade(STEEL_ORE, 0.9), 0.35, 1.5)
-    p.shadow(25, 7, 1)
-    for u in (12, 18, 24, 30):
-        _steel_stack(p, *at(u, 30), 50 * m)
-    for u in (16, 21, 26, 31, 36, 41):
-        _steel_stove(p, *at(u, 25), 15 * m, 2.8 * m)
-    dusts = [_steel_dust_catcher(p, *at(u, 22)) for u in (5.5, 16, 26.5)]
-    heads = []
-    for u, dust in zip((0, 10.5, 21), dusts, strict=True):
-        fx, fy = at(u, 18.5)
-        heads.append((fy, _steel_furnace(p, fx, fy, 19 * m, 4.6 * m, dust)))
-    for (fy, head), u in zip(heads, (0, 9.5, 19), strict=True):
-        under = (head[0], fy - 1.5 * m)
-        _steel_incline(p, at(u, 12.4), under, under[1] - head[1], _iso(0, 0, 1.7 * m, 0))
-    deck = _steel_trestle(p, *at(-4, 14.2), 24, 6)
-    for k, load in enumerate((STEEL_ORE, STEEL_COKE, STEEL_ORE)):
-        _steel_hopper(p, *_iso(deck[0], deck[1], (k - 1) * 7 * m, 0), load)
-    _steel_slag(p, *at(-6, 9), 4.5 * m, 5.5 * m)
-    _steel_bins(
-        p,
-        *at(-2.5, 12.4),
-        (
-            (STEEL_ORE, STEEL_COKE, STEEL_ORE, STEEL_LIME, STEEL_ORE),
-            (STEEL_COKE, STEEL_ORE, STEEL_LIME, STEEL_COKE, STEEL_ORE),
-        ),
-    )
-    for k, u in enumerate((24, 30, 36)):
-        _steel_bessemer(p, *at(u, 5), 6 * m, 10 * m, 10.5 * m, 6 + k, pouring=k == 1)
-    sx, sy = at(56, 15)
-    _tall_chimney(p, sx, sy, 52 * m)
-    _steel_shed(p, *at(51, 5.5), 24 * m, 11 * m, 9.5 * m, 3.4 * m, 0.7)
-    _steel_stock(p, *at(41.5, -1.8), 5, 2.2, 3)
-    _steel_cooling_bed(p, *at(49.5, -2.1), 9, 6)
-    _steel_siding(p, *at(5, -5.5), 60)
-    for u in (9.5, 15):
-        _steel_hot_car(p, *at(u, -5.5))
-    _steel_teeming(p, *at(28, -5.5))
-    _steel_flat(p, *at(46, -5.5))
-    _steel_ingots(p, *at(56, -5.5), 3)
     return p.sprite()

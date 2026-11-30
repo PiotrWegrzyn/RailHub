@@ -2798,7 +2798,7 @@ def car_factory() -> Sprite:
         doors=((12.5, 4.6, 4.2),),
         inside=_car_rolling_out(CAR_PAINTS[4], -math.pi / 2),
     )
-    _car_shed(scene, (6, 13, 7, 16), 5.6, 2, 2, end_doors=((4.0, 3.6, 3.6),))
+    _car_shed(scene, (6, 13, 7, 16), 4.4, 2, 2, end_doors=((4.0, 3.4, 3.4),))
     _car_power(scene, (-21, -13.5, 0.0, 8.0), 7.0, 2, 17.0, 4)
     _car_circuit(
         scene, 10, -8, 4.0, 2.6, 5.6, 0.0, 6, (("straight", 9.0, -0.5), ("left", 215.0, 0.5))
@@ -2810,7 +2810,7 @@ def car_factory() -> Sprite:
     _car_steel_stack(scene, -19.5, -3.4, 7)
     _car_pump(scene, 4.6, -0.6)
     _car_lodge(scene, 20.0, 23.0, 3.4, 6.4)
-    _car_people(scene, [(2.2, 2.0), (-3.0, 2.8), (3.5, -9.0), (-16.5, -3.6), (21.5, 2.0)], 9)
+    _car_people(scene, [(2.2, 2.0), (-3.0, 2.8), (-1.0, -10.4), (-16.5, -3.6), (21.5, 2.0)], 9)
     _car_tree(scene, -22.0, -8.0, 9.0, 1)
     _car_tree(scene, 18.0, 12.0, 8.0, 2)
     scene.render(p)
@@ -2884,10 +2884,10 @@ def big_car_factory() -> Sprite:
     _car_rows(scene, -14.0, 2.4, (1, 0), 8, -math.pi / 2, 32, skip=(3,))
     _car_rows(scene, -9.0, -2.8, (1, 0), 5, -math.pi / 2, 33)
     _car_put(scene, 17.0, -4.5, -math.pi / 2, CAR_PAINTS[4])
-    _car_siding(scene, -12.5, 14.0, -23.5, 28)
-    _car_steel_wagon(scene, -9.0, -23.5, CAR_OXIDE, "sheets", 1)
-    _car_steel_wagon(scene, -2.4, -23.5, CAR_WAGON_GREY, "bars", 2)
-    _car_car_flat(scene, 7.2, -23.5, 3)
+    _car_siding(scene, -13.6, 14.2, -23.5, 28)
+    _car_steel_wagon(scene, -10.2, -23.5, CAR_OXIDE, "sheets", 1)
+    _car_steel_wagon(scene, -3.4, -23.5, CAR_WAGON_GREY, "bars", 2)
+    _car_car_flat(scene, 6.9, -23.5, 3)
     _car_fuel_tank(scene, -24.0, -18.5, -8.6)
     _car_steel_stack(scene, -22.0, -14.0, 29)
     _car_pump(scene, 10.6, -4.6)
@@ -2896,12 +2896,12 @@ def big_car_factory() -> Sprite:
     _car_lamp(scene, -16.5, 1.0)
     _car_people(
         scene,
-        [(9.0, 0.2), (-15.5, -1.0), (16.0, -5.0), (-4.0, -23.5 - 1.6), (3.5, -21.0), (-20.0, -5.5)],
+        [(9.0, 0.2), (-15.5, -1.0), (15.2, -5.6), (-4.0, -23.5 - 1.6), (9.4, -4.4), (-20.0, -5.5)],
         34,
     )
     _car_tree(scene, -22.0, 13.0, 10.0, 35)
     _car_tree(scene, 24.0, 9.0, 9.0, 36)
-    _car_tree(scene, -14.0, -19.0, 9.0, 37)
+    _car_tree(scene, -15.5, -18.0, 9.0, 37)
     scene.render(p)
     return p.sprite()
 
@@ -2958,7 +2958,7 @@ def mega_car_factory() -> Sprite:
         bay=4.0,
         vents=((-12.5, 1.0), (-9.5, 1.0), (-12.5, 4.0), (-9.5, 4.0)),
     )
-    _car_stack_item(scene, -16.6, 8.0, 0.95, 25.0, (112, 34, 42), (226, 214, 180), 48)
+    _car_stack_item(scene, -16.3, 7.95, 0.95, 25.0, (112, 34, 42), (226, 214, 180), 48)
     _car_circuit(
         scene,
         0.0,
@@ -2981,19 +2981,19 @@ def mega_car_factory() -> Sprite:
     _car_put_lorry(scene, 12.0, 0.2, 0.0, (40, 60, 92), "cars", 4)
     for row, v in enumerate((-13.0, -17.6)):
         _car_rows(scene, 17.4, v, (1, 0), 3, -math.pi / 2, 52 + row)
-    _car_siding(scene, -13.0, 13.5, -23.0, 53)
-    _car_car_flat(scene, -6.0, -23.0, 54)
-    _car_car_flat(scene, 7.0, -23.0, 55)
+    _car_siding(scene, -14.0, 14.2, -23.0, 53)
+    _car_car_flat(scene, -7.0, -23.0, 54)
+    _car_car_flat(scene, 6.9, -23.0, 55)
     _car_steel_stack(scene, -23.5, -11.5, 56, 8)
     _car_pump(scene, 14.6, 4.0)
     _car_lamp(scene, 15.0, -2.0)
     _car_lamp(scene, -6.0, -2.2)
     _car_people(
         scene,
-        [(4.0, 4.5), (-5.0, 3.0), (20.0, -10.0), (-20.0, -10.5), (13.0, -1.0), (1.5, -20.5)],
+        [(4.0, 4.5), (-5.0, 3.0), (20.0, -10.0), (-20.0, -10.5), (13.6, -2.8), (1.5, -20.0)],
         57,
     )
-    _car_tree(scene, 23.0, 13.5, 9.0, 58)
-    _car_tree(scene, -12.0, -19.5, 8.0, 59)
+    _car_tree(scene, 19.5, 16.5, 9.0, 58)
+    _car_tree(scene, -17.0, -16.0, 8.0, 59)
     scene.render(p)
     return p.sprite()

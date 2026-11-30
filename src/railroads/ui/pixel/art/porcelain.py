@@ -523,26 +523,31 @@ def _porcelain_roof(
     part: str,
     rng: random.Random,
     ridge: str = "u",
+    ends: tuple[float, float] = (0.35, 0.35),
 ) -> Slope:
     """The slate roof of a block with its ridge along u or along v: its back plane, or its front
-    plane with lead on the ridge. Returns the front plane."""
+    plane with lead on the ridge, its verges jutting `ends` past the block's two ends along the
+    ridge, none where an end stands against another building's wall. Returns the front plane."""
     u0, u1, v0, v1 = ground
     e = 0.35
+    e0, e1 = ends
     if ridge == "u":
         deep, long = v1 - v0, u1 - u0
         k = rise / (deep / 2)
         ze = eaves - e * k
-        top = ((0.0, deep / 2 + e), (long + 2 * e, deep / 2 + e))
-        front = Slope((u0 - e, v0 - e, ze), (1, 0), (0, 1), k, long + 2 * e, top)
-        back = Slope((u1 + e, v1 + e, ze), (-1, 0), (0, -1), k, long + 2 * e, top)
+        length = long + e0 + e1
+        top = ((0.0, deep / 2 + e), (length, deep / 2 + e))
+        front = Slope((u0 - e0, v0 - e, ze), (1, 0), (0, 1), k, length, top)
+        back = Slope((u1 + e1, v1 + e, ze), (-1, 0), (0, -1), k, length, top)
         back_tone = 0.7
     else:
         deep, long = u1 - u0, v1 - v0
         k = rise / (deep / 2)
         ze = eaves - e * k
-        top = ((0.0, deep / 2 + e), (long + 2 * e, deep / 2 + e))
-        front = Slope((u1 + e, v0 - e, ze), (0, 1), (-1, 0), k, long + 2 * e, top)
-        back = Slope((u0 - e, v1 + e, ze), (0, -1), (1, 0), k, long + 2 * e, top)
+        length = long + e0 + e1
+        top = ((0.0, deep / 2 + e), (length, deep / 2 + e))
+        front = Slope((u1 + e, v0 - e0, ze), (0, 1), (-1, 0), k, length, top)
+        back = Slope((u0 - e, v1 + e1, ze), (0, -1), (1, 0), k, length, top)
         back_tone = 0.9
     if part == "back":
         _roof_plane(p, f, back, shade(PORCELAIN_SLATE, back_tone), "slate", rng)
@@ -551,7 +556,7 @@ def _porcelain_roof(
         p, f, front, PORCELAIN_SLATE if ridge == "u" else shade(PORCELAIN_SLATE, 0.84), "slate", rng
     )
     _caps(p, f, front, PORCELAIN_LEAD)
-    a, b = front.spot(0, deep / 2 + e), front.spot(long + 2 * e, deep / 2 + e)
+    a, b = front.spot(0, deep / 2 + e), front.spot(length, deep / 2 + e)
     _rod3(p, f, a, b, 0.16, shade(PORCELAIN_LEAD, 1.15))
     return front
 
@@ -626,14 +631,16 @@ def _porcelain_range(
     head: str = "segment",
     band: bool = False,
     stacks: tuple[float, ...] = (),
+    ends: tuple[float, float] = (0.35, 0.35),
 ) -> tuple[Face, Face, Slope]:
     """A potbank's range of workshops of brick under a slate roof: a window in every bay on every
     floor but those in `skip`, the shadow of its eaves on its walls, a stone band at every floor
-    if `band`, a brick gable at its end and chimney stacks along its ridge at `stacks`. Returns
-    its lit and shaded walls and its front roof plane."""
+    if `band`, a brick gable at its end and chimney stacks along its ridge at `stacks`, its verges
+    jutting `ends` past its two ends. Returns its lit and shaded walls and its front roof
+    plane."""
     u0, u1, v0, v1 = ground
     long, deep = u1 - u0, v1 - v0
-    _porcelain_roof(p, f, ground, eaves, rise, "back", rng, ridge)
+    _porcelain_roof(p, f, ground, eaves, rise, "back", rng, ridge, ends)
     lit, side = _hall(p, f, ground, 0, eaves, PORCELAIN_BRICK)
     for face, wide, bays, gone in ((lit, long, lit_bays, skip), (side, deep, side_bays, side_skip)):
         _porcelain_brick_wall(p, face, wide, eaves, rng)
@@ -655,7 +662,7 @@ def _porcelain_range(
         _porcelain_gable(p, side, deep, eaves, rise, rng)
     else:
         _porcelain_gable(p, lit, long, eaves, rise, rng)
-    front = _porcelain_roof(p, f, ground, eaves, rise, "front", rng, ridge)
+    front = _porcelain_roof(p, f, ground, eaves, rise, "front", rng, ridge, ends)
     for a in stacks:
         if ridge == "u":
             _porcelain_stack(p, f, u0 + a, (v0 + v1) / 2, eaves + rise - 0.6, eaves + rise + 1.2)
@@ -1865,26 +1872,28 @@ def big_porcelain_works() -> Sprite:
     _porcelain_range(
         p,
         f,
-        (0.0, 31.0, 21.0, 26.5),
+        (-5.5, 29.0, 21.0, 26.5),
         (0.4, 3.3),
         6.6,
         2.4,
         rng,
-        [1.0 + 1.9 * k for k in range(16)],
+        [1.0 + 1.9 * k for k in range(18)],
         [1.4, 4.0],
         stacks=(5.0, 15.0, 25.0),
     )
-    _porcelain_range(p, f, (-5.5, 0.0, 7.0, 26.5), (0.4, 3.3), 6.4, 2.3, rng, [], [], ridge="v")
-    _porcelain_chimney(p, f, 31.0, 22.4, 15.0, 1.3, rng)
+    _porcelain_range(
+        p, f, (-5.5, 0.0, 7.0, 21.0), (0.35,), 4.6, 1.6, rng, [], [], ridge="v", ends=(0.35, 0.0)
+    )
+    _porcelain_chimney(p, f, 30.6, 22.6, 15.0, 1.3, rng)
     _porcelain_oven(p, f, 7.0, 14.0, 3.1, 12.4, rng, False, 0)
     _porcelain_oven(p, f, 15.5, 12.8, 3.3, 13.0, rng, True, 3, -0.3)
     _porcelain_mill_house(
-        p, f, (24.0, 30.0, 14.5, 21.0), 7.0, rng, [1.5, 3.0, 4.5], [1.6, 3.25, 4.9]
+        p, f, (23.5, 29.5, 12.5, 19.0), 7.0, rng, [1.5, 3.0, 4.5], [1.6, 3.25, 4.9]
     )
     _porcelain_slip_house(
         p,
         f,
-        (31.0, 36.0, 11.0, 24.0),
+        (32.0, 37.0, 11.0, 24.0),
         3.8,
         1.8,
         rng,
@@ -1905,6 +1914,7 @@ def big_porcelain_works() -> Sprite:
         [],
         band=True,
         stacks=(2.5,),
+        ends=(0.35, 0.0),
     )
     _porcelain_pavilion(
         p,
@@ -1931,6 +1941,7 @@ def big_porcelain_works() -> Sprite:
         [1.6, 4.2],
         band=True,
         stacks=(6.0,),
+        ends=(0.0, 0.35),
     )
     _porcelain_door(p, side, 5.0, 1.0, 2.2, False)
     _porcelain_clay_heap(p, f, 34.0, 8.6, 1.3, rng)
@@ -1966,7 +1977,7 @@ def mega_porcelain_works() -> Sprite:
     grounds.lay_ground(
         p,
         f,
-        [(-18.5, -21.0), (18.5, -21.0), (19.5, -23.2), (8.0, -26.5), (-8.5, -29.5), (-17.0, -25.0)],
+        [(-16.4, -21.0), (18.5, -21.0), (19.5, -23.2), (8.0, -26.5), (-8.5, -29.5), (-13.6, -24.4)],
         "flagstones",
         seed=22,
     )
@@ -1997,37 +2008,38 @@ def mega_porcelain_works() -> Sprite:
     _porcelain_range(
         p,
         f,
-        (-17.0, 19.0, 15.0, 21.0),
+        (-19.0, 19.0, 15.0, 21.0),
         (0.4, 3.4, 6.4),
         9.4,
         2.8,
         rng,
-        [1.0 + 1.9 * k for k in range(19)],
+        [1.0 + 1.9 * k for k in range(20)],
         [1.5, 4.5],
-        stacks=(5.0, 15.0, 25.0, 33.0),
+        stacks=(7.0, 17.0, 27.0, 35.0),
         band=True,
     )
     _porcelain_range(
         p,
         f,
-        (-21.0, -15.0, -13.0, 15.0),
+        (-19.0, -14.0, -13.0, 15.0),
         (0.4, 3.4),
-        7.0,
-        2.4,
+        6.8,
+        2.2,
         rng,
         [],
         [],
         ridge="v",
         stacks=(8.0, 20.0),
+        ends=(0.0, 0.0),
     )
-    _porcelain_oven(p, f, -11.6, -5.5, 3.2, 12.8, rng, False, 0)
-    _porcelain_shraff(p, f, -13.2, 12.8, 1.5, rng)
+    _porcelain_oven(p, f, -10.4, -6.0, 3.2, 12.8, rng, False, 0)
+    _porcelain_shraff(p, f, -11.8, 13.2, 1.4, rng)
     for k, u in enumerate((-12.6, -9.4, -6.2, -3.0)):
         colour = PORCELAIN_CHINA if k % 2 else PORCELAIN_GREENWARE
         _porcelain_ware_stand(p, f, u, 10.8, 2.6, rng, colour)
     _porcelain_hand(p, f, -1.6, 9.0, 0, rng, "board")
     _porcelain_hand(p, f, -6.4, 9.2, 2, rng, woman=True)
-    _porcelain_cart(p, f, -14.2, 7.4, rng, 6)
+    _porcelain_cart(p, f, -13.2, 7.4, rng, 6)
     _porcelain_bungs(p, f, -8.8, 3.0, (6, 7, 5, 6, 7), rng)
     _porcelain_chimney(p, f, 18.6, 12.4, 16.0, 1.4, rng)
     _porcelain_oven(p, f, -3.5, 1.5, 3.4, 13.4, rng, True, 3, -0.3)
@@ -2071,6 +2083,7 @@ def mega_porcelain_works() -> Sprite:
         band=True,
         head="stone",
         stacks=(2.0,),
+        ends=(0.35, 0.0),
     )
     _porcelain_tower(
         p, f, (-10.0, -4.4, -22.2, -16.6), 22.0, rng, (0.5, 5.4, 11.0, 16.2), (3.2, 4.6)
@@ -2088,6 +2101,7 @@ def mega_porcelain_works() -> Sprite:
         band=True,
         head="stone",
         stacks=(9.0,),
+        ends=(0.0, 0.35),
     )
     _porcelain_showroom(
         p, f, (7.0, 18.0, -20.5, -12.5), 8.0, rng, [1.8, 3.9, 7.1, 9.2], [1.6, 4.0, 6.4], 5.5
@@ -2098,7 +2112,7 @@ def mega_porcelain_works() -> Sprite:
         _porcelain_crate(p, f, u, v, 0.0, rng, o)
     _porcelain_hand(p, f, 0.8, -24.4, 2, rng, "china")
     _porcelain_hand(p, f, -13.6, -23.8, 1, rng, woman=True)
-    _porcelain_ware_stand(p, f, -17.4, -23.4, 2.8, rng, PORCELAIN_CHINA)
+    _porcelain_ware_stand(p, f, -16.2, -23.0, 2.8, rng, PORCELAIN_CHINA)
     _porcelain_cart(p, f, -13.0, -27.0, rng, 6)
     _porcelain_cart(p, f, 3.0, -25.0, rng, 5)
     _porcelain_hand(p, f, 9.6, -23.0, 3, rng, woman=True)

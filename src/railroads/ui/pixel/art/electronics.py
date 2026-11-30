@@ -1378,14 +1378,14 @@ def big_electronics_plant() -> Sprite:
     _el_shutter(p, end_hall, 5.0, 3.2, 2.9, 1.2)
     _el_shutter(p, end_hall, 10.0, 3.2, 2.9, 1.2)
     _el_dock(p, f, end_hall, 1.6, 12.4, 2.2)
-    _el_drum(p, f, 27.2, 22.8, 0.8, (0.0, 1.0))
+    _el_drum(p, f, 27.2, 24.3, 0.8, (0.0, 1.0))
     _el_drum(p, f, 29.2, 23.2, 0.8, (1.0, 0.0))
     _el_drum(p, f, 31.0, 22.0, 0.7, (1.0, 0.0))
     for k, (bu, bv) in enumerate(((33.0, 19.8), (33.8, 20.0), (34.6, 19.6), (33.4, 19.0))):
         _el_barrel(p, f, bu, bv, (EL_CHEMICAL, (208, 186, 70), EL_CHEMICAL, EL_CHEMICAL)[k])
     _el_pallet(p, f, 26.5, 21.0, 1.2, 2, False, rng)
     _el_pallet(p, f, 26.5, 18.4, 1.2, 3, True, rng)
-    _el_pallet(p, f, 26.5, 12.4, 1.2, 3, True, rng)
+    _el_pallet(p, f, 26.5, 12.8, 1.2, 3, True, rng)
     _el_person(p, f, 27.6, 14.0, EL_OVERALLS, carrying=True, z=1.2)
     _el_forklift(p, f, 30.6, 18.8, 0.0, rng)
     _el_lorry(p, f, 32.2, 15.6, 0.0, (40, 70, 58), (226, 222, 206))
@@ -1646,7 +1646,7 @@ def mega_electronics_plant() -> Sprite:
     tower = (-22.0, 2.0, 10.0, 21.0)
     lab = (-10.0, 20.0, -2.0, 8.0)
     wing = (-28.0, -18.0, -10.0, 6.0)
-    hall = (4.0, 18.0, 10.0, 22.0)
+    hall = (3.0, 16.0, 10.0, 22.0)
     saucer = (-10.0, -13.0)
     _el_lay(p, f, [(12.0, -6.6), (24.4, -6.6), (24.4, -17.6), (12.0, -17.6)], "asphalt", 51)
     _el_lay(p, f, [(16.4, -17.6), (19.6, -17.6), (19.6, -30.0), (16.4, -30.0)], "asphalt", 52)
@@ -1659,7 +1659,7 @@ def mega_electronics_plant() -> Sprite:
     _el_lay(p, f, ring, "concrete", 56)
     _el_lay(p, f, [(-18.0, -2.0), (-10.0, -2.0), (-10.0, -4.4), (-18.0, -4.4)], "concrete", 57)
     _el_lay(
-        p, f, [(18.0, 9.6), (27.0, 9.6), (27.0, 14.6), (22.0, 20.6), (18.0, 22.6)], "asphalt", 58
+        p, f, [(16.0, 9.6), (26.6, 9.6), (26.6, 14.6), (21.4, 20.6), (16.0, 22.6)], "asphalt", 58
     )
     _el_bays(p, f, 12.4, 23.2, -6.9, -11.0, 2.7)
     _el_bays(p, f, 12.4, 23.2, -13.2, -17.3, 2.7)
@@ -1680,13 +1680,13 @@ def mega_electronics_plant() -> Sprite:
     _el_shutter(p, end_hall, 2.8, 3.0, 2.9, 1.2)
     _el_shutter(p, end_hall, 7.4, 3.0, 2.9, 1.2)
     _el_dock(p, f, end_hall, 0.6, 10.6, 2.2)
-    _el_drum(p, f, 19.2, 20.6, 0.75, (1.0, 0.0))
-    for k, (bu, bv) in enumerate(((21.0, 17.6), (21.8, 17.2), (21.2, 16.6))):
+    _el_drum(p, f, 20.6, 18.9, 0.7, (1.0, 0.0))
+    for k, (bu, bv) in enumerate(((19.2, 17.4), (20.0, 17.0), (19.4, 16.4))):
         _el_barrel(p, f, bu, bv, (EL_CHEMICAL, (208, 186, 70), EL_CHEMICAL)[k])
-    _el_pallet(p, f, 18.5, 17.8, 1.2, 3, True, rng)
-    _el_pallet(p, f, 18.5, 15.6, 1.2, 2, False, rng)
-    _el_person(p, f, 19.4, 14.4, EL_OVERALLS, carrying=True, z=1.2)
-    _el_lorry(p, f, 22.2, 12.4, 0.0, (40, 70, 58), (226, 222, 206))
+    _el_pallet(p, f, 16.5, 17.8, 1.2, 3, True, rng)
+    _el_pallet(p, f, 16.5, 15.6, 1.2, 2, False, rng)
+    _el_person(p, f, 17.4, 14.4, EL_OVERALLS, carrying=True, z=1.2)
+    _el_lorry(p, f, 22.0, 12.4, 0.0, (40, 70, 58), (226, 222, 206))
 
     def roof_of(ground: tuple[float, float, float, float]) -> Callable[[float], None]:
         u0, u1, v0, v1 = ground
