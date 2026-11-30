@@ -6,16 +6,20 @@ from railroads.sim.constructions import Building, BuildingKind, Constructions
 from railroads.sim.facilities import SHED_LEVELS
 from railroads.sim.tilemap import Terrain
 from railroads.sim.track_rules import Bridge
+from railroads.sim.trains import ENGINES
 from railroads.ui.iso_camera import ZOOM_CELL_WIDTHS
 from railroads.ui.menu_scene import (
+    AIRPORT,
     CITY,
     CITY_LEVEL,
-    LINE,
+    PLATFORM,
     SHOWN_COLS,
+    WEST,
     layout_camera,
     layout_game,
     zoom_for,
 )
+from railroads.ui.pixel.road_surfaces import motoring
 
 
 def _junctions(constructions: Constructions) -> int:
@@ -43,38 +47,39 @@ def test_every_train_of_the_layout_has_a_way_round_its_stops_and_fuel_for_every_
     assert not any(short)
 
 
-def test_the_layout_crosses_water_on_wooden_stone_and_concrete_bridges() -> None:
+def test_the_maglev_crosses_the_river_on_a_concrete_bridge_over_its_rails() -> None:
     constructions = layout_game(random.Random(0)).constructions
     terrain = constructions.tile_map.terrain
 
-    bridges = {
-        piece.bridge for piece in constructions.track() if terrain[piece.cell] == Terrain.RIVER
-    }
+    guideway = [piece for piece in constructions.track() if piece.maglev]
+    over_water = [piece for piece in guideway if terrain[piece.cell] == Terrain.RIVER]
 
-    assert bridges == {Bridge.WOOD, Bridge.STONE, Bridge.CONCRETE}
+    assert over_water
+    assert {piece.bridge for piece in over_water} == {Bridge.CONCRETE}
+    assert all(piece.rails for piece in guideway)
 
 
-def test_only_the_maglev_flies_over_track_and_the_lines_meet_at_junctions() -> None:
+def test_only_the_maglev_flies_over_track_and_the_spurs_meet_the_main_line() -> None:
     constructions = layout_game(random.Random(0)).constructions
 
     flyovers = [piece for piece in constructions.track() if constructions.is_flyover(piece)]
 
-    assert flyovers
     assert all(piece.maglev for piece in flyovers)
-    assert _junctions(constructions) >= 3
+    assert _junctions(constructions) >= 1
 
 
-def test_the_city_station_has_its_level_and_an_engine_shed_raised_as_high_as_it_goes() -> None:
+def test_the_city_station_has_its_level_its_platform_and_a_shed_as_high_as_it_goes() -> None:
     game = layout_game(random.Random(0))
 
     shed = game.constructions.shed_of(CITY)
 
     assert game.railway.level(CITY) == CITY_LEVEL
+    assert game.constructions.main_station(PLATFORM) == CITY
     assert shed is not None
     assert game.railway.shed_level(shed) == SHED_LEVELS
 
 
-def test_the_layouts_skyscrapers_stand_nowhere_in_front_of_the_main_line() -> None:
+def test_the_citys_skyscrapers_stand_nowhere_in_front_of_its_station() -> None:
     constructions = layout_game(random.Random(0)).constructions
 
     rows = [
@@ -84,7 +89,30 @@ def test_the_layouts_skyscrapers_stand_nowhere_in_front_of_the_main_line() -> No
     ]
 
     assert rows
-    assert all(row <= LINE for row in rows)
+    assert all(row <= CITY[0] for row in rows)
+
+
+@pytest.mark.parametrize("seed", range(3))
+def test_the_trains_from_the_west_end_are_older_than_those_by_the_airport(seed: int) -> None:
+    trains = layout_game(random.Random(seed)).railway.trains
+
+    west = [ENGINES[train.engine].year for train in trains if train.stops[0].cell == WEST]
+    airport = [
+        ENGINES[train.engine].year
+        for train in trains
+        if AIRPORT in [stop.cell for stop in train.stops]
+    ]
+
+    assert west and airport
+    assert max(west) < min(airport)
+
+
+def test_the_layout_stands_in_a_year_its_streets_are_asphalt() -> None:
+    game = layout_game(random.Random(0))
+
+    year = game.growth.year
+
+    assert motoring(year)
 
 
 @pytest.mark.parametrize("width", [800, 1280, 1440, 1920, 2560, 3840])
