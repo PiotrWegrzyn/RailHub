@@ -63,6 +63,8 @@ MAX_TEXTURE = 4096
 PAGE_WIDTH = 256
 PAGES_BUDGET = 128 * 1024 * 1024
 PAGES_TIME = 0.006
+# How long a train takes to come into sight once the pictures of all its parts are ready.
+TRAIN_FADE = 0.5
 # How big the engine of a train standing in an engine shed's stall is drawn, as a share of its size
 # on the line: drawn at the houses' scale it fits its stall (railroads.sim.sheds) as it is.
 MINI = 1.0
@@ -111,6 +113,8 @@ class TrainLayer:
         self._shifts: dict[
             int, tuple[list[Point], float, int, dict[Cell | None, int], dict[float, Point]]
         ] = {}
+        # When each train, by name, first had the pictures of all its parts, to come into sight.
+        self._appeared: dict[str, float] = {}
         # Where each train's parts were last placed on the map, while it stands.
         self._places: dict[
             int, tuple[list[Point], float, int, dict[float, tuple[Point, Point] | None]]
@@ -130,7 +134,13 @@ class TrainLayer:
         factor = self._blown_up_by(int(scale * density))
         per_pixel = scale / DETAIL
         snap = DETAIL * factor
-        in_sight = self._in_sight(railway, origin, scale)
+        now = time.perf_counter()
+        self._paging_until = now + PAGES_TIME
+        in_sight = [
+            train
+            for train in self._in_sight(railway, origin, scale)
+            if self._pictured(train, factor, now)
+        ]
         seen = []
         for train in in_sight:
             if train.shed == IN_SHED:
@@ -160,22 +170,23 @@ class TrainLayer:
                 if lanes is None:
                     lanes = lanes_of[id(train)] = self.lanes.of(train, four_lanes[guided])
                 shift = self._shift(train, back, lanes, version)
+                alpha = min(1.0, (now - self._appeared[train.name]) / TRAIN_FADE)
                 # How far up the picture the part rides over the ground: on a bridge or the
                 # track climbing to one, and a maglev on its guideway.
                 rise = 0.0 if nose is not None else self.lanes.rise(train.path, train.along - back)
                 rise += GUIDEWAY_LIFT if guided else 0.0
-                found.append((placed, shift, look, size, nose, rise))
+                found.append((placed, shift, look, size, nose, rise, alpha))
         parts = []
         if found:
             xs = np.array([placed[0][0] for placed, *_ in found])
             ys = np.array([placed[0][1] for placed, *_ in found])
             ax, ay = projection.to_pixels(xs, ys)
             ay = ay - self.world.elevation.lift(xs, ys)
-            for k, (((_, _), (dx, dy)), shift, look, size, nose, rise) in enumerate(found):
+            for k, (((_, _), (dx, dy)), shift, look, size, nose, rise, alpha) in enumerate(found):
                 sx = origin[0] + round((float(ax[k]) + shift[0]) * snap) * scale / snap
                 sy = origin[1] + round((float(ay[k]) + shift[1] - rise) * snap) * scale / snap
                 order = (sy + rise * scale, rise)
-                parts.append((order, sy, sx, look, math.atan2(dy, dx), size, nose))
+                parts.append((order, sy, sx, look, math.atan2(dy, dx), size, nose, alpha))
         # Back to front by where each part stands over the ground, so a train on a bridge is
         # drawn after the ground under it, and over a train passing under it.
         parts.sort(key=lambda part: part[0])
@@ -183,8 +194,7 @@ class TrainLayer:
         for look in wanted:
             self.sprites.draw(look)
         drawn: set[tuple[object, int]] = set()
-        self._paging_until = time.perf_counter() + PAGES_TIME
-        for _, sy, sx, look, heading, size, nose in parts:
+        for _, sy, sx, look, heading, size, nose, alpha in parts:
             page, fine = (None, factor) if factor == 1 else self._page_or_nearest(look, factor)
             if page is None:
                 px, py, w, h, anchor_x, anchor_y = self.sprites.place(look, heading)
@@ -208,12 +218,40 @@ class TrainLayer:
                 (left + w * per, top + h * per),
                 (px / width, py / height),
                 ((px + w) / width, (py + h) / height),
+                imgui.color_convert_float4_to_u32(imgui.ImVec4(1.0, 1.0, 1.0, alpha)),
             )
             if nose is not None:
                 draw_list.pop_clip_rect()
         self._let_go(drawn)
         self._smoke(draw_list, railway, in_sight, origin, scale, lanes_of)
         self.sprites.draw_ahead(self._paging_until)
+
+    def _pictured(self, train: Train, factor: int, now: float) -> bool:
+        """Whether every part of the train has its picture at this zoom, or at the nearest zoom
+        drawn, never the coarse sheet blown up: a train first shows once they all do, coming
+        into sight over TRAIN_FADE, so it is never seen changing its look. Asks for the
+        pictures it lacks."""
+        if train.name not in self._appeared:
+            if factor > 1:
+                pages = [self._page_or_nearest(look, factor)[0] for look, _ in self._parts(train)]
+                if None in pages:
+                    return False
+            self._appeared[train.name] = now
+        return True
+
+    def pages_ready(self, trains: Iterable[Train], camera: IsoCamera) -> bool:
+        """Whether every look of these trains has its page as fine as this zoom wants, asking
+        for those it lacks (as many as the frame's PAGES_TIME allows on this thread), so trains
+        can first show with the pictures they keep."""
+        scale = camera.pixel_scale or camera.cell_width / PIXEL_CELL_WIDTH
+        density = max(1, round(imgui.get_io().display_framebuffer_scale.x))
+        factor = self._blown_up_by(int(scale * density))
+        if factor == 1:
+            return True
+        self._paging_until = time.perf_counter() + PAGES_TIME
+        looks = {look for train in trains for look, _ in self._parts(train)}
+        pages = [self._page(look, factor) for look in looks]
+        return None not in pages
 
     def _nose(self, way: list[Point], origin: tuple[int, int], scale: float) -> tuple[Vec2, Vec2]:
         """The part of the screen the front of a train standing in an engine shed's stall shows

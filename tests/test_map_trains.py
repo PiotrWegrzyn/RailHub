@@ -272,7 +272,7 @@ def test_up_close_the_pictures_are_drawn_as_many_times_as_fine_as_the_sheet(
     assert (times - 1.5) * width < fine_width < (times + 0.5) * width
 
 
-def test_up_close_looks_not_drawn_fine_in_a_frames_time_show_from_the_sheet_till_later(
+def test_up_close_a_train_waits_out_of_sight_until_all_its_fine_pictures_are_drawn(
     context: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     view, train = train_up_close()
@@ -281,15 +281,16 @@ def test_up_close_looks_not_drawn_fine_in_a_frames_time_show_from_the_sheet_till
     imgui.new_frame()
     layer.draw(imgui.get_foreground_draw_list(), view.railway, view.camera, (640.0, 400.0))
     imgui.end_frame()
-    pages_in_no_time = len(layer._pages)
+    appeared_in_no_time = train.name in layer._appeared
     monkeypatch.setattr(train_layer, "PAGES_TIME", 1.0)
     imgui.new_frame()
 
     layer.draw(imgui.get_foreground_draw_list(), view.railway, view.camera, (640.0, 400.0))
 
     imgui.end_frame()
-    assert pages_in_no_time == 0
-    assert layer._sheet is not None
+    assert not appeared_in_no_time
+    assert layer._sheet is None
+    assert train.name in layer._appeared
     assert len(layer._pages) == len({look for look, _ in layer._parts(train)})
 
 

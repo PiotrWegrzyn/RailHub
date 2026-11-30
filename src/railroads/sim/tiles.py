@@ -824,15 +824,18 @@ KIND_ERAS: Mapping[BuildingKind, int] = MappingProxyType(
 )
 
 
+@cache
 def good_era(good: Good) -> int:
     return GOOD_ERAS.get(good, TILE_ERAS[TILE_OF[good]])
 
 
+@cache
 def need_era(need: Need) -> int:
     """The era a need comes in: that of the first good meeting it."""
     return min(good_era(good) for good in FITS[need])
 
 
+@cache
 def kind_era(kind: BuildingKind) -> int:
     """The era a kind of building comes in: that of the first good it makes, or of the last it
     must buy if it is there only for those, or its own (KIND_ERAS); the first era for the rest."""
