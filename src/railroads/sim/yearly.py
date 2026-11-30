@@ -25,6 +25,7 @@ from railroads.sim.goods import (
     WORKS_BONUSES,
     Good,
     Need,
+    Recipe,
     good_exists,
     need_exists,
     need_year,
@@ -45,6 +46,25 @@ def makes_of(kind: BuildingKind, year: int) -> Mapping[Good, float]:
             if KIND_GOOD_YEARS.get((kind, good), 0) <= year and good_exists(good, year)
         }
     )
+
+
+def swaps_of(kind: BuildingKind, recipe: Recipe, year: int) -> dict[Need, tuple[Need, float]]:
+    """The inputs that can stand in for others in a kind's recipe in a year: those whose need
+    has started and is open to that kind (need_open), such as gas for coal at a steel mill once
+    the demand for oil and fuel opens it."""
+    return {
+        need: (swap, times)
+        for need, (swap, times) in recipe.swaps_in(year).items()
+        if need_open(kind, swap, year)
+    }
+
+
+def takes_of(kind: BuildingKind, recipe: Recipe, year: int) -> set[Need]:
+    """Every input a kind takes by its recipe in a year, those standing in for others and those
+    of its other recipe included."""
+    other = set() if recipe.other is None else takes_of(kind, recipe.other, year)
+    swaps = {swap for swap, _ in swaps_of(kind, recipe, year).values()}
+    return set(recipe.inputs(year)) | swaps | other
 
 
 def need_open(kind: BuildingKind, need: Need, year: int) -> bool:

@@ -321,12 +321,21 @@ UNLOCKS: Mapping[tuple[BuildingKind, Need], tuple[Tile, int]] = MappingProxyType
             (kind, Need.LEATHER): (T.VEHICLES, 12)
             for kind in (K.CAR_FACTORY, K.BIG_CAR_FACTORY, K.MEGA_CAR_FACTORY)
         },
+        **{
+            (kind, Need.GAS): (T.OIL, 10)
+            for kind in (K.STEEL_MILL, K.BIG_STEEL_MILL, K.MEGA_STEEL_MILL)
+        },
     }
 )
 # The demand level of a tile from which a kind of works comes up: cola bottling plants once homes
-# start to want cola, saddlers once homes want more of what is made of textiles and leather.
+# start to want cola, saddlers once homes want more of what is made of textiles and leather,
+# nitrogen works once farms start to want fertiliser.
 KIND_OPENED_BY: Mapping[BuildingKind, tuple[Tile, int]] = MappingProxyType(
-    {K.COLA_BOTTLER: UNLOCKS[(K.HOUSE, Need.COLA)], K.SADDLER: (T.HOUSEHOLD, 7)}
+    {
+        K.COLA_BOTTLER: UNLOCKS[(K.HOUSE, Need.COLA)],
+        K.SADDLER: (T.HOUSEHOLD, 7),
+        K.NITROGEN_WORKS: UNLOCKS[(K.FARM, Need.FERTILISER)],
+    }
 )
 
 
