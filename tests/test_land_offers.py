@@ -1,13 +1,17 @@
 import math
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
 
 from builders import flat_map
 from railroads.sim.lots import Lots
+from railroads.ui.iso_camera import IsoCamera
 from railroads.ui.land_offers import (
+    LINK_RADII,
     LandOffers,
     PlacePicture,
+    chain_links,
     lot_corners,
     lot_under,
     reaches_box,
@@ -146,3 +150,46 @@ def test_a_lot_just_off_the_screen_is_drawn_for_its_tag_to_show() -> None:
     near = reaches_box([(120.0, 40.0), (160.0, 60.0), (140.0, 80.0)], box, 50.0)
 
     assert near
+
+
+class ScreenBox:
+    def get_clip_rect_min(self) -> SimpleNamespace:
+        return SimpleNamespace(x=0.0, y=0.0)
+
+    def get_clip_rect_max(self) -> SimpleNamespace:
+        return SimpleNamespace(x=1280.0, y=800.0)
+
+
+def test_a_chain_has_links_along_each_side_every_other_one_edge_on() -> None:
+    corners = [(0.0, 0.0), (88.0, 0.0), (88.0, 88.0), (0.0, 88.0)]
+
+    links = chain_links(corners, (-50.0, -50.0, 200.0, 200.0))
+
+    assert len(links) == 40
+    assert (links[0][0].x, links[0][0].y) == pytest.approx((4.4, 0.0))
+    assert [radius for _, radius, _ in links[:2]] == list(LINK_RADII)
+    assert links[10][2] == pytest.approx(math.pi / 2)
+
+
+def test_a_chain_has_only_the_links_on_the_screen() -> None:
+    corners = [(0.0, 0.0), (88.0, 0.0), (88.0, 88.0), (0.0, 88.0)]
+
+    links = chain_links(corners, (40.0, -5.0, 200.0, 5.0))
+
+    assert sorted(round(at.x) for at, _, _ in links) == [48, 57, 66, 75, 84, 88]
+
+
+def test_the_lots_in_sight_are_found_again_only_once_the_camera_moves() -> None:
+    tile_map = flat_map(80, 70)
+    lots = Lots.around_middle(tile_map)
+    land = LandOffers()
+    camera = IsoCamera(40.0, 35.0, angle_deg=0.0, cell_units=1.0)
+    found = land._drawn(camera, (640.0, 400.0), ScreenBox(), tile_map, lots, False)
+    still = land._drawn(camera, (640.0, 400.0), ScreenBox(), tile_map, lots, False)
+
+    camera.pan(10.0, 0.0)
+    moved = land._drawn(camera, (640.0, 400.0), ScreenBox(), tile_map, lots, False)
+
+    assert still is found
+    assert moved is not found
+    assert moved[0].points[0].x == pytest.approx(found[0].points[0].x + 10.0, abs=1e-3)

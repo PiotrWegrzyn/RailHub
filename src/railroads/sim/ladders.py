@@ -114,6 +114,7 @@ _POINTS: dict[BuildingKind, tuple[Points, int]] = {
     BuildingKind.WINERY: (Points.INDUSTRY, 2),
     BuildingKind.REFINERY: (Points.INDUSTRY, 3),
     BuildingKind.CHEMICAL_WORKS: (Points.INDUSTRY, 3),
+    BuildingKind.NITROGEN_WORKS: (Points.INDUSTRY, 3),
     BuildingKind.ELECTRONICS_PLANT: (Points.INDUSTRY, 3),
     BuildingKind.CAR_FACTORY: (Points.INDUSTRY, 5),
     BuildingKind.GUN_FACTORY: (Points.INDUSTRY, 3),
@@ -1089,6 +1090,9 @@ WORKS = (
     _works(BuildingKind.BARREL_MAKER, {}, base=0.25, starving_years=250),
     _works(BuildingKind.TOOL_WORKS, {IND: 2}, 0, base=1.62),
     _works(BuildingKind.CHEMICAL_WORKS, {IND: 3}, 0, 20_000, base=3.6),
+    # Nitrogen works fix the air's nitrogen with gas into fertiliser, once farms want it
+    # (railroads.sim.tiles.KIND_OPENED_BY).
+    _works(BuildingKind.NITROGEN_WORKS, {IND: 3}, 0, 8_000, base=12),
     _works(BuildingKind.REFINERY, {}, 0, 10_000, base=3.15),
     _works(BuildingKind.CAR_FACTORY, {IND: 6}, 0, 40_000, base=36),
     _works(BuildingKind.ELECTRONICS_PLANT, {IND: 3}, 0, 30_000, base=3.6),

@@ -14,14 +14,18 @@ import numpy.typing as npt
 
 from railroads.sim.constructions import Building, BuildingKind, Constructions
 from railroads.sim.grids import Cell, FloatArray, Grid, HexGrid, IntArray
+from railroads.sim.steps import Steps, finish
 from railroads.sim.tilemap import Deposit, Relief, Terrain, TileMap
 from railroads.ui.biomes import Biome, biome_grid
 from railroads.ui.building_spots import (
     EASTER_EGG_SEED,
     Plot,
+    behind_headland,
     easter_egg,
+    farmstead_offset,
     field_middle,
     first_edge,
+    in_clearing,
     plots_of,
 )
 from railroads.ui.pixel.ground_palette import (
@@ -49,6 +53,8 @@ from railroads.ui.pixel.ground_palette import (
     CLUMP_EDGE,
     CLUMP_GAP,
     CLUMP_LIGHT,
+    CLUMP_ROUND,
+    CLUMP_RUFFLE,
     CLUMP_SIZE,
     CONIFER_CROWNS,
     CONIFER_POINTS,
@@ -85,6 +91,7 @@ from railroads.ui.pixel.ground_palette import (
     FELLED_LITTER,
     FELLED_MOSS,
     FELLED_PATCH,
+    FIELD_CLUMPS,
     FIELD_FEATHER,
     FIELD_FRAY,
     FIELD_FRAY_SIZE,
@@ -95,7 +102,6 @@ from railroads.ui.pixel.ground_palette import (
     FLAT_SHADOW,
     FLAT_WHEAT,
     FLOOR_FROM,
-    FLOWERS,
     FOOT_GAIN,
     FOOT_REACH,
     FOOT_SHADE,
@@ -234,7 +240,7 @@ from railroads.ui.pixel.streams import (
     stream_distance,
     stream_links,
 )
-from railroads.ui.pixel.town_roads import Roads, town_roads
+from railroads.ui.pixel.town_roads import KeptRoads, Roads, town_roads
 
 
 class Ground:
@@ -282,10 +288,15 @@ class Ground:
         self.ramps = np.zeros((len(Biome), 4, 3), dtype=np.float32)
         for biome, ramp in RAMPS.items():
             self.ramps[biome] = ramp
+        self._kept_roads = KeptRoads()
         self.refresh()
 
     def refresh(self) -> None:
         """Works out the biomes and fields again after buildings or forests changed."""
+        finish(self.refresh_steps())
+
+    def refresh_steps(self) -> Steps[None]:
+        """refresh in steps, the town roads in one of their own."""
         self._biomes = biome_grid(self.tile_map)
         # Cells with another biome or mountains within two rings of cells round them, whose
         # pixels may take them: those unlike a cell round them, and those beside such a cell.
@@ -309,8 +320,10 @@ class Ground:
         # 0 for open land, and CLEARING where anything else is built, so the woods give it room.
         woods = np.isin(self._biomes, WOODS) | woodland
         self._woods = np.where(built, CLEARING, woods).astype(np.float32)
-        self.roads = town_roads(self.constructions)
+        yield
+        self.roads = town_roads(self.constructions, self._kept_roads)
         self._road_boxes = _road_boxes(self.roads, self.projection)
+        yield
         grid = self.tile_map.grid
         self._plots = plots_of(self.constructions, FIELD_KINDS)
         # Where each kind's fields sit in the picture, to find those near a block quickly.
@@ -1191,7 +1204,8 @@ class Ground:
         pixels to an art pixel, ploughed into the ground rather than laid on it: a farm grows
         wheat, maize grows in tall dense rows (maize), other crops grow in rows, lit on the side
         towards the light, with darker soil in the furrows, the whole lit and tinted like the
-        plains round it (_natural) and fading into the grass at a frayed edge. One wheat or maize
+        plains round it (_natural) and fading into the grass at a frayed edge, which runs round
+        the headland in front of its farmstead (building_spots.behind_headland). One wheat or maize
         field in EASTER_EGG_ODDS has its open middle flattened: crop circles in the wheat, a disc
         under a flying saucer in the maize. Returns how fully each pixel of the block the field
         covers."""
@@ -1199,6 +1213,7 @@ class Ground:
         row, col = plot.cell
         fx, fy = grid.center(row, col)
         field = (cells == row * grid.cols + col) & plot.covers(x - fx, y - fy)
+        field &= ~behind_headland(x - np.float32(fx), y - np.float32(fy), first_edge(row, col))
         cover = np.zeros(field.shape, dtype=np.float32)
         if not field.any():
             return cover
@@ -1212,29 +1227,17 @@ class Ground:
         fu = u - line
         out = np.empty((u.size, 3), dtype=np.float32)
         if crop is None:
-            out[:] = np.where((line % 2 == 0)[:, None], WHEAT, WHEAT_DARK)
-            out[fu < 0.2] = WHEAT_LIGHT
-            out[fu > 0.88] = WHEAT_DARK * 0.86
-            out *= 1 + 0.14 * grain
-            out[(table_hash(px, py, 72) > 0.72) & (fu > 0.3) & (fu < 0.85)] = WHEAT_EARS
+            base = np.where((line % 2 == 0)[:, None], WHEAT, WHEAT_DARK).astype(np.float32)
+            out[:] = base + (WHEAT_LIGHT - base) * (0.9 * (1 - _smooth(0, 0.35, fu)))[:, None]
+            out += (WHEAT_DARK * 0.8 - out) * _smooth(0.75, 1, fu)[:, None]
+            stalks = table_hash(np.floor(w * 40).astype(np.int64), line, 73) - 0.5
+            out *= (1 + 0.1 * stalks)[:, None] + 0.1 * grain
+            ears = (table_hash(px, py, 72) > 0.8) & (fu > 0.25) & (fu < 0.8)
+            out[ears] += (WHEAT_EARS - out[ears]) * 0.6
         elif crop == BuildingKind.MAIZE_FIELD:
             out[:] = maize(fu, line, w, px, py, pick % 2 == 0) * (1 + 0.12 * grain)
         else:
-            plant_rgb, ground_rgb = CROP_ROWS[crop]
-            soil = np.array(ground_rgb, dtype=np.float32) * 0.8 + SOIL * 0.2
-            plant = np.array(plant_rgb, dtype=np.float32)
-            light = np.minimum(plant * 1.18, 255)
-            out[:] = soil * (1 + 0.16 * grain)
-            out[fu < 0.12] = SOIL_DARK
-            lump = w * 2.2
-            bushes = table_hash(np.floor(lump).astype(np.int64), line, 81) > 0.18
-            round_ = np.hypot(fu - 0.5, (lump - np.floor(lump) - 0.5) * 0.7) < 0.34
-            bush = round_ & bushes
-            out[bush] = plant * (1 + 0.1 * grain[bush])
-            out[bush & (fu < 0.42)] = light
-            out[bush & (fu > 0.66)] = plant * 0.7
-            leaf = bush & (table_hash(px, py, 82) > 0.86)
-            out[leaf] = light * 1.08
+            out[:] = _clumps(crop, fu, line, w, gx, gy, px, py, grain)
         if crop in (None, BuildingKind.MAIZE_FIELD) and easter_egg(row, col):
             mx, my = field_middle(first_edge(row, col))
             dx, dy = gx - np.float32(fx + mx), gy - np.float32(fy + my)
@@ -1271,8 +1274,9 @@ class Ground:
         """Lays a grove of trees in rows over the half of a cell an orchard, date palms or
         plantation takes up: each crown lit on the side towards the light, with its shadow on
         the ground beside it, and some bearing fruit, over ground of the grove's own colour
-        laid thinly over the grass, the whole lit and tinted like the plains round it. Returns
-        how fully each pixel of the block the grove covers."""
+        laid thinly over the grass, the whole lit and tinted like the plains round it, but no
+        tree in the clearing round its farmstead (building_spots.in_clearing). Returns how
+        fully each pixel of the block the grove covers."""
         grid = self.tile_map.grid
         row, col = plot.cell
         fx, fy = grid.center(row, col)
@@ -1290,11 +1294,17 @@ class Ground:
         u = (x[ground] - fx) * grove.rows + 0.5
         v = (y[ground] - fy) * grove.rows + 0.5
         du, dv = u - np.round(u), v - np.round(v)
+        sx, sy = farmstead_offset(first_edge(row, col))
+        planted = ~in_clearing(
+            (np.round(u) - 0.5) / grove.rows - np.float32(sx),
+            (np.round(v) - 0.5) / grove.rows - np.float32(sy),
+            grove.crown / grove.rows,
+        )
         near = np.hypot(du, dv)
-        shadow = np.hypot(du - 0.12, dv - 0.1) < grove.crown
+        shadow = (np.hypot(du - 0.12, dv - 0.1) < grove.crown) & planted
         colors[shadow] = SHADOW_COLOUR
         here[shadow] = fade[shadow] * GROVE_SHADOW
-        tree = near < grove.crown
+        tree = (near < grove.crown) & planted
         leaves = np.array(grove.tree, dtype=np.float32)
         towards = -(du + dv) / max(grove.crown, 1e-6)
         lit = np.clip(0.82 + 0.3 * towards, 0.62, 1.22)
@@ -1308,6 +1318,60 @@ class Ground:
         rgb[ground] = colors
         cover[ground] = here
         return cover
+
+
+def _smooth(edge0: float, edge1: float, x: Floats) -> Floats:
+    """GLSL's smoothstep: 0 up to `edge0`, 1 from `edge1`, eased between."""
+    s = np.clip((x - np.float32(edge0)) / np.float32(edge1 - edge0), 0, 1)
+    return s * s * (3 - 2 * s)
+
+
+def _clumps(
+    crop: BuildingKind,
+    fu: Floats,
+    line: IntArray,
+    w: Floats,
+    x: Floats,
+    y: Floats,
+    px: IntArray,
+    py: IntArray,
+    grain: FloatArray,
+) -> FloatArray:
+    """The colours of a crop grown in clumps along its rows at `fu` across its rows (0 to 1 a
+    row), in row `line`, `w` stripes along it, at plane points (`x`, `y`) and pixel places `px`,
+    `py`: soil darkening into the furrows either side, and FIELD_CLUMPS round masses of leaves
+    a stripe's length, of many sizes and a little out of line, their rims ruffled, each lit on
+    the side towards the light and flecked with leaves catching it."""
+    plant_rgb, ground_rgb = CROP_ROWS[crop]
+    soil = np.array(ground_rgb, dtype=np.float32) * 0.8 + SOIL * 0.2
+    plant = np.array(plant_rgb, dtype=np.float32)
+    out = soil * (1 + 0.12 * grain)
+    furrow = (1 - _smooth(0, 0.2, fu)) + _smooth(0.85, 1, fu)
+    out += (SOIL_DARK - out) * (0.55 * furrow)[:, None]
+    lump = w * np.float32(FIELD_CLUMPS)
+    ruffle = noise(x, y, CLUMP_RUFFLE, 91) * np.float32(0.06)
+    cover = np.zeros(fu.shape, dtype=np.float32)
+    shaded = np.zeros(fu.shape, dtype=np.float32)
+    for step in (-1, 0, 1):
+        cell = np.floor(lump).astype(np.int64) + step
+        cx = cell + 0.5 + 0.35 * (table_hash(cell, line, 88) - 0.5)
+        cy = 0.52 + 0.16 * (table_hash(cell, line, 89) - 0.5)
+        r = 0.3 + 0.16 * table_hash(cell, line, 90)
+        dx = (lump - cx) / np.float32(FIELD_CLUMPS) * np.float32(CLUMP_ROUND)
+        dy = fu - cy
+        c = 1 - _smooth_each(r - 0.03, r + 0.03, np.hypot(dx, dy) + ruffle)
+        nearer = c > cover
+        shaded = np.where(nearer, np.clip(0.5 + (dx + dy) / (2 * r), 0, 1), shaded)
+        cover = np.maximum(cover, c)
+    leaf = plant * ((1.22 - 0.5 * shaded)[:, None] * (1 + 0.14 * grain))
+    leaf[table_hash(px, py, 82) > 0.9] *= 1.18
+    return out + (leaf - out) * cover[:, None]
+
+
+def _smooth_each(edge0: Floats, edge1: Floats, x: Floats) -> Floats:
+    """smoothstep with edges that differ from point to point."""
+    s = np.clip((x - edge0) / (edge1 - edge0), 0, 1)
+    return s * s * (3 - 2 * s)
 
 
 def maize(
@@ -1892,9 +1956,10 @@ def _meadow(
     grass: str = "meadow",
 ) -> FloatArray:
     """Grass at these points, by GRASSES: for a meadow pasture, rough grass and dry patches
-    blended softly, lit with the slopes, with a fine grain, blades in the rough grass and a few
-    wild flowers; savanna the same in its own kinds."""
-    short, tall, bare, rarity = GRASSES[grass]
+    blended softly, lit with the slopes, with a fine grain and blades in the rough grass; savanna
+    the same in its own kinds. Its flowers are finer than an art pixel, in the ground's texture
+    (railroads.ui.pixel.ground_texture)."""
+    short, tall, bare = GRASSES[grass]
     x, y = np.asarray(x, dtype=np.float32), np.asarray(y, dtype=np.float32)
     kind = noise(x, y, 0.55, 81) + 0.25 * (noise(x, y, 0.15, 85) - 0.5)
     t = 0.5 + 0.36 * (noise(x, y, 2.4, 41) - 0.5) + 0.14 * (noise(x, y, 0.4, 42) - 0.5) + light / 3
@@ -1913,11 +1978,6 @@ def _meadow(
     blade, tip = tall_grass & ~odd, tall_grass & odd
     rgb *= (1 - 0.14 * rough * blade + 0.1 * rough * tip)[:, None]
     rgb += ((table_hash(ix, iy, 84) - 0.5) * 8 + (noise(x, y, 0.03, 86) - 0.5) * 10)[:, None]
-    bloom = table_hash(ix, iy, 92) > rarity
-    if bloom.any():
-        bloom[bloom] = noise(x[bloom], y[bloom], 0.5, 91) > 0.6
-        flower = (table_hash(ix[bloom], iy[bloom], 93) * len(FLOWERS)).astype(np.int64)
-        rgb[bloom] = FLOWERS[flower]
     return rgb
 
 

@@ -49,6 +49,11 @@ from railroads.ui.pixel.art.parts import METRE, _bar
 type P3 = tuple[float, float, float]
 
 M = METRE
+# The share of the cell's hexagon (aircraft._air_hexagon) that anything on the ground of a power
+# station keeps to: the game's foot line inside its fence (railroads.ui.pixel.scenery.FOOT_REACH),
+# less a little room; and how far in from the hexagon's rim that leaves, in painter units.
+PW_FOOT_K = 0.925
+PW_ROOM = 33.0 * (1 - PW_FOOT_K)
 
 
 # Solids -----------------------------------------------------------------------------------
@@ -339,14 +344,14 @@ def _pw_strip(
     length = math.hypot(ub - ua, vb - va) or 1.0
     nu, nv = -(vb - va) / length * wide / 2, (ub - ua) / length * wide / 2
     shape = [(ua + nu, va + nv), (ub + nu, vb + nv), (ub - nu, vb - nv), (ua - nu, va - nv)]
-    _pw_lay(p, _air_within(shape, 0.97), surface, fray=0.3, seed=7)
+    _pw_lay(p, _air_within(shape, PW_FOOT_K - 0.015), surface, fray=0.3, seed=7)
 
 
 def _pw_line(
     p: Painter, a: tuple[float, float], b: tuple[float, float], z: float, wide: float, colour: RGB
 ) -> None:
     """A line `z` up from `a` to `b` over the ground, kept to the cell."""
-    seg = _air_segment_in(_air_hexagon(0.97), a, b, 0.2)
+    seg = _air_segment_in(_air_hexagon(PW_FOOT_K), a, b, 0.2)
     if seg:
         _pw_rod(p, (*seg[0], z), (*seg[1], z), wide, colour)
 
@@ -362,7 +367,7 @@ def _pw_rails(p: Painter, a: tuple[float, float], b: tuple[float, float]) -> Non
     while t < length:
         cu, cv = ua + du * t, va + dv * t
         ends = [(cu - dv * 1.3, cv + du * 1.3), (cu + dv * 1.3, cv - du * 1.3)]
-        if all(_pw_inside(*q, 0.8) for q in ends):
+        if all(_pw_inside(*q, PW_ROOM + 0.8) for q in ends):
             _pw_rod(p, (*ends[0], 0.03), (*ends[1], 0.03), 0.26, (84, 66, 52))
         t += 0.7
     for s in (-0.72, 0.72):
@@ -723,7 +728,7 @@ def _pw_palisade(
 ) -> None:
     """A steel palisade fence `high` metres tall from `a` to `b`, kept to the cell: close pales
     with pointed tops on two rails, and posts every 2.5 m."""
-    seg = _air_segment_in(_air_hexagon(0.96), a, b, 0.1)
+    seg = _air_segment_in(_air_hexagon(PW_FOOT_K), a, b, 0.1)
     if not seg:
         return
     (ua, va), (ub, vb) = seg
@@ -747,7 +752,7 @@ def _pw_mesh_fence(
 ) -> None:
     """A chain-link fence `high` metres tall from `a` to `b`, kept to the cell: a see-through
     mesh on posts every 3 m with a wire along its top."""
-    seg = _air_segment_in(_air_hexagon(0.96), a, b, 0.1)
+    seg = _air_segment_in(_air_hexagon(PW_FOOT_K), a, b, 0.1)
     if not seg:
         return
     (ua, va), (ub, vb) = seg
@@ -967,7 +972,7 @@ PW_COAL_BOILER_TOP = 22.0
 # radius at the foot, height).
 PW_COAL_TOWERS = ((2.5, 37.5, 6.6, 26.0), (-1.0, 22.5, 6.2, 24.0))
 PW_COAL_CHIMNEYS = ((22.0, 30.5, 1.7, 33.0), (29.0, 31.5, 1.9, 38.0), (35.5, 29.5, 1.5, 28.0))
-PW_COAL_SIDING_V = -4.4
+PW_COAL_SIDING_V = -3.9
 PW_COAL_CRANE_V = 10.0
 # The coal conveyor gallery from the hopper house up to the bunker bay, foot to head.
 PW_COAL_GALLERY = ((15.2, -0.8, 6.2), (20.4, 18.5, 23.2))
@@ -977,7 +982,7 @@ def _pw_coal_ground(p: Painter, rng: random.Random) -> list[Point]:
     """The ground: the works yard of cinders black with coal dust round the stockpile, frayed
     into the grass at its rim, setts along the halls and for the road by the siding, and the
     gravel of the switchyard; the outline the shadows fall in."""
-    yard = _pw_site(9.0, 3.0, 2.6, 2.0, 1.2, 3.4)
+    yard = _pw_site(9.0, 3.1, 3.1, 3.1, 3.1, 3.4)
     _pw_lay(p, yard, "cinders", seed=1)
     for _ in range(40):
         u, v = rng.uniform(0, 46), rng.uniform(-6, 48)
@@ -988,7 +993,7 @@ def _pw_coal_ground(p: Painter, rng: random.Random) -> list[Point]:
             if _pw_in(yard, u, v, 2.5):
                 p.soft([(x - r, y - r / 2, x + r, y + r / 2)], ash, 0.35, 0.3)
     x, y = _pw_at(6.5, 10)
-    p.soft([(x - 9 * M, y - 6 * M, x + 11 * M, y + 7 * M)], (44, 42, 44), 0.6, 0.8)
+    p.soft([(x - 6.5 * M, y - 6 * M, x + 11 * M, y + 7 * M)], (44, 42, 44), 0.6, 0.8)
     x, y = _pw_at(15, -3)
     p.soft([(x - 6 * M, y - 2.5 * M, x + 9 * M, y + 3 * M)], (52, 50, 52), 0.5, 0.8)
     _pw_lay(p, _pw_cut(_pw_box_uv(14.5, 43.0, 3.0, 28.5), yard), "setts", fray=0.5, seed=2)
@@ -1001,7 +1006,7 @@ def _pw_coal_ground(p: Painter, rng: random.Random) -> list[Point]:
             size, tone = rng.uniform(0.1, 0.2), rng.choice((0.85, 1.12))
             if _pw_in(switchyard, u, v, 0.5):
                 _pw_speck(p, u, v, 0.0, size, shade(PW_COAL_GRAVEL, tone))
-    return [_pw_at(u, v) for u, v in _air_hexagon(0.97)]
+    return [_pw_at(u, v) for u, v in _air_hexagon(PW_FOOT_K)]
 
 
 def _pw_coal_cooling_tower(
@@ -1535,7 +1540,7 @@ def _pw_coal_conveyor(p: Painter) -> None:
 def _pw_coal_hopper_house(p: Painter) -> None:
     """The hopper house straddling the siding where wagons drop their coal: brick under a slate
     roof, an arched way through its end for the wagons and the conveyor rising from its back."""
-    u0, u1, v0, v1 = 11.0, 18.5, -7.0, -0.8
+    u0, u1, v0, v1 = 11.6, 19.1, -7.0, -0.8
     zt, rid = 5.0, 7.2
     vm = (v0 + v1) / 2
     brick = shade(PW_COAL_BRICK, 1.02)
@@ -1596,9 +1601,9 @@ def _pw_coal_yard(p: Painter, rng: random.Random) -> None:
         _pw_line(p, (uu - 0.5, -1.5), (uu - 0.5, 21.0), 0.1, 0.14, (150, 152, 156))
         _pw_line(p, (uu + 0.5, -1.5), (uu + 0.5, 21.0), 0.1, 0.14, (150, 152, 156))
     heaps = [
-        (5.5, 1.5, 4.0, 3.6),
+        (7.2, 3.6, 4.0, 3.6),
         (8.5, 4.0, 3.8, 3.2),
-        (4.6, 5.5, 4.6, 4.8),
+        (5.4, 5.6, 4.6, 4.8),
         (8.0, 9.0, 4.2, 4.2),
         (4.2, 11.5, 4.4, 5.4),
         (7.8, 14.5, 4.4, 4.6),
@@ -1611,14 +1616,10 @@ def _pw_coal_yard(p: Painter, rng: random.Random) -> None:
     for _ in range(200):
         u, v = rng.uniform(1.5, 10.5), rng.uniform(-1, 20)
         if _pw_inside(u, v, 1.0):
-            _pw_speck(
-                p,
-                u,
-                v,
-                rng.uniform(0.3, 3.6),
-                rng.uniform(0.06, 0.12),
-                rng.choice(((78, 80, 88), (58, 60, 66), (100, 102, 112))),
-            )
+            z, size = rng.uniform(0.3, 3.6), rng.uniform(0.06, 0.12)
+            colour = rng.choice(((78, 80, 88), (58, 60, 66), (100, 102, 112)))
+            if _pw_inside(u, v, PW_ROOM + 1.0):
+                _pw_speck(p, u, v, z, size, colour)
 
 
 def _pw_coal_crane(p: Painter, rng: random.Random) -> None:
@@ -1900,10 +1901,10 @@ def _pw_coal_switchyard(p: Painter) -> list[P3]:
                 0.2,
                 (60, 58, 56),
             )
-        tops += _pw_transformer(p, 46.3, vv, 3.0, 3.4, 3.8, grey)
+        tops += _pw_transformer(p, 45.4, vv, 3.0, 3.4, 3.8, grey)
         for k in range(3):
             _pw_wire(p, (end + 0.6, vv - 1.2 + 0.8 * k, 6.4), tops[-3 + k], 0.25, wire)
-    g1 = _pw_gantry(p, 17.5, 44.8, 51.2, 10.0, steel, porcelain)
+    g1 = _pw_gantry(p, 17.5, 44.8, 50.3, 10.0, steel, porcelain)
     for k in range(3):
         _pw_wire(p, tops[k], g1[k], 0.3, wire)
         _pw_wire(p, tops[3 + k], g1[k], 0.2, wire)
@@ -1926,29 +1927,11 @@ def _pw_coal_switchyard(p: Painter) -> list[P3]:
 
 
 def _pw_coal_fences(p: Painter) -> None:
-    """The palisade between the switchyard and the works, and the wire fence round its far
+    """The palisade between the switchyard and the works; the game's fence closes its far
     sides along the rim of the cell."""
     green = (78, 96, 86)
     _pw_palisade(p, (44.0, 16.0), (44.0, 40.5), 2.0, green)
     _pw_palisade(p, (44.0, 40.5), (46.0, 40.5), 2.0, green)
-    k = 0.92
-    corners = [(22.5 + (u - 22.5) * k, 22.5 + (v - 22.5) * k) for u, v in _air_hexagon()]
-    front, right = corners[3], corners[2]
-    _pw_mesh_fence(
-        p,
-        (front[0] + (right[0] - front[0]) * 0.13, front[1] + (right[1] - front[1]) * 0.13),
-        right,
-        2.0,
-        (150, 156, 156),
-    )
-    back = corners[1]
-    _pw_mesh_fence(
-        p,
-        right,
-        (right[0] + (back[0] - right[0]) * 0.4, right[1] + (back[1] - right[1]) * 0.4),
-        2.0,
-        (150, 156, 156),
-    )
 
 
 def power_plant() -> Sprite:
@@ -1968,8 +1951,8 @@ def power_plant() -> Sprite:
         _pw_cube(u0, u1, v0, v1, 0, PW_COAL_RIDGE),
         _pw_cube(b0, b1, c0, c1, 0, PW_COAL_BOILER_TOP + 5),
         _pw_cube(0.2, 15.0, PW_COAL_CRANE_V - 1, PW_COAL_CRANE_V + 1, 9, 12),
-        _pw_cube(11.0, 18.5, -7.0, -0.8, 0, 7),
-        _pw_cube(44.5, 47.5, 6, 14, 0, 5),
+        _pw_cube(11.6, 19.1, -7.0, -0.8, 0, 7),
+        _pw_cube(43.6, 46.6, 6, 14, 0, 5),
     ]
     for u, v, r, h in PW_COAL_TOWERS:
         solids.append(_pw_round_solid(u, v, [(0, r), (h * 0.76, r * 0.6), (h, r * 0.66)]))
@@ -1996,7 +1979,7 @@ def power_plant() -> Sprite:
     for k, (u, v, r, h) in enumerate(PW_COAL_CHIMNEYS):
         _pw_coal_chimney(p, u, v, r, h)
         if k == 1:
-            hangs = _pw_pylon(p, 42.5, 41.5, 20.0, PW_COAL_STEEL, ((14.0, 3.0), (17.5, 2.4)))
+            hangs = _pw_pylon(p, 41.7, 40.7, 20.0, PW_COAL_STEEL, ((14.0, 3.0), (17.5, 2.4)))
     _pw_coal_workshop(p)
     _pw_coal_boiler_house(p)
     _pw_coal_turbine_hall(p, rng)
@@ -2057,7 +2040,7 @@ def _pw_diesel_ground(p: Painter, rng: random.Random) -> list[Point]:
     """The ground: a yard of gravel stained with oil inside a kerb, a concrete floor in the bund
     under the tanks, asphalt for the road and the car park, and the transformer yard kerbed off;
     the outline the shadows fall in."""
-    yard = _pw_site(2.4, 2.8, 2.8, 2.8, 1.6, 3.0)
+    yard = _pw_site(2.4, 2.8, 2.8, 2.8, 2.4, 3.0)
     _pw_lay(p, yard, "gravel", kerb=True, seed=4)
     b0, b1, c0, c1 = PW_DIESEL_BUND
     _pw_lay(p, _pw_cut(_pw_box_uv(b0, b1, c0, c1), yard), "concrete", kerb=True, seed=5)
@@ -2085,7 +2068,7 @@ def _pw_diesel_ground(p: Painter, rng: random.Random) -> list[Point]:
     ):
         x, y = _pw_at(u, v)
         p.soft([(x - r * M, y - r * M / 2, x + r * M, y + r * M / 2)], (58, 54, 50), 0.45, 0.4)
-    return [_pw_at(u, v) for u, v in _air_hexagon(0.97)]
+    return [_pw_at(u, v) for u, v in _air_hexagon(PW_FOOT_K)]
 
 
 def _pw_diesel_tank(
@@ -2768,16 +2751,6 @@ def diesel_power_plant() -> Sprite:
         2.0,
         (150, 156, 156),
     )
-    _pw_mesh_fence(
-        p,
-        (
-            corners[3][0] + (corners[2][0] - corners[3][0]) * 0.18,
-            corners[3][1] + (corners[2][1] - corners[3][1]) * 0.18,
-        ),
-        corners[2],
-        2.0,
-        (150, 156, 156),
-    )
     _pw_diesel_cars(p)
     _pw_lorry(p, 26.0, 2.3, True, (120, 40, 36), PW_DIESEL_AMBER, tank=True)
     for u, v, coat, arm in (
@@ -2816,7 +2789,7 @@ PW_GAS_HALL_TOP = 15.0
 PW_GAS_BOILERS = ((18.0, 26.0, 23.0, 36.5), (31.0, 39.0, 23.0, 36.5))
 PW_GAS_BOILER_TOP = 25.0
 PW_GAS_STACKS = ((22.0, 40.0, 1.7, 40.0), (35.0, 40.0, 1.7, 40.0))
-PW_GAS_SPHERES = ((3.0, 7.0, 3.8), (9.6, 13.6, 3.8))
+PW_GAS_SPHERES = ((2.3, 10.4, 3.8), (9.6, 13.6, 3.8))
 
 
 def _pw_gas_ground(p: Painter, rng: random.Random) -> list[Point]:
@@ -2851,7 +2824,7 @@ def _pw_gas_ground(p: Painter, rng: random.Random) -> list[Point]:
                 _pw_speck(p, u, v, 0.0, size, shade((170, 168, 160), tone))
     for u0, u1, v0, v1 in ((15.0, 41.5, 6.6, 8.6), (-4.0, 4.0, 35.5, 40.0)):
         _pw_bed(p, _pw_cut(_pw_box_uv(u0, u1, v0, v1), yard))
-    return [_pw_at(u, v) for u, v in _air_hexagon(0.97)]
+    return [_pw_at(u, v) for u, v in _air_hexagon(PW_FOOT_K)]
 
 
 def _pw_gas_hall(p: Painter) -> None:
@@ -3274,14 +3247,14 @@ def _pw_gas_receiving(p: Painter) -> None:
     row of valves and filter vessels to the meters, a kiosk, and the pipe on to the spheres and
     the hall on low sleepers."""
     yellow = PW_GAS_YELLOW
-    _pw_pipe(p, (5.0, -3.0, 0.0), (5.0, -3.0, 1.2), 0.35, yellow, 0.3, 10)
-    _pw_pipe(p, (5.0, -3.0, 1.2), (14.5, -3.0, 1.2), 0.35, yellow, 0.3, 10)
-    for uu in (7.0, 9.5, 12.0):
+    _pw_pipe(p, (8.0, -3.0, 0.0), (8.0, -3.0, 1.2), 0.35, yellow, 0.3, 10)
+    _pw_pipe(p, (8.0, -3.0, 1.2), (17.5, -3.0, 1.2), 0.35, yellow, 0.3, 10)
+    for uu in (10.0, 12.5, 15.0):
         _pw_box(p, uu - 0.3, uu + 0.3, -3.6, -2.4, 0.0, 0.8, (140, 140, 140), edge=0.8)
         _pw_rod(p, (uu, -3.0, 1.55), (uu, -3.0, 2.4), 0.08, (60, 60, 60))
         x, y = _pw_at(uu, -3.0, 2.5)
         p.blob(x - 0.45 * M, y - 0.15 * M, x + 0.45 * M, y + 0.15 * M, (190, 40, 36))
-    for uu in (8.2, 10.8):
+    for uu in (11.2, 13.8):
         _pw_turned(
             p,
             uu,
@@ -3293,14 +3266,14 @@ def _pw_gas_receiving(p: Painter) -> None:
             steps=12,
         )
         _pw_pipe(p, (uu, -2.6, 1.2), (uu, -1.2, 1.2), 0.2, yellow, 0.3, 8)
-    _pw_box(p, 13.0, 15.8, -1.2, 1.2, 0.0, 2.6, PW_GAS_WHITE, (150, 156, 162), edge=0.8)
-    kiosk = Face(AIR_SITE, 13.0, -1.2, True)
+    _pw_box(p, 16.0, 18.8, -1.2, 1.2, 0.0, 2.6, PW_GAS_WHITE, (150, 156, 162), edge=0.8)
+    kiosk = Face(AIR_SITE, 16.0, -1.2, True)
     _pw_patch(p, kiosk, [(0.9, 0.0), (1.9, 0.0), (1.9, 2.1), (0.9, 2.1)], PW_GAS_BLUE)
     _pw_patch(p, kiosk, [(0.2, 1.6), (0.7, 1.6), (0.7, 2.2), (0.2, 2.2)], PW_GAS_YELLOW)
     for vv in (-2.0, 0.0, 2.0, 4.0, 6.0):
-        _pw_box(p, 15.9, 16.6, vv - 0.15, vv + 0.15, 0.0, 0.4, PW_GAS_CONCRETE, edge=0.85)
-    _pw_pipe(p, (14.5, -3.0, 1.2), (16.2, -3.0, 0.6), 0.3, yellow, 0.3, 10)
-    _pw_pipe(p, (16.2, -3.0, 0.6), (16.2, PW_GAS_HALL[2], 0.6), 0.3, yellow, 0.3, 10)
+        _pw_box(p, 18.9, 19.6, vv - 0.15, vv + 0.15, 0.0, 0.4, PW_GAS_CONCRETE, edge=0.85)
+    _pw_pipe(p, (17.5, -3.0, 1.2), (19.2, -3.0, 0.6), 0.3, yellow, 0.3, 10)
+    _pw_pipe(p, (19.2, -3.0, 0.6), (19.2, PW_GAS_HALL[2], 0.6), 0.3, yellow, 0.3, 10)
 
 
 def _pw_gas_office(p: Painter) -> None:
@@ -3380,17 +3353,17 @@ def _pw_gas_switchyard(p: Painter) -> list[P3]:
     end = PW_GAS_HALL[1]
     walls = (9.5, 15.0, 20.5)
     for vv in walls[:1]:
-        _pw_box(p, 43.0, 50.0, vv - 0.25, vv + 0.25, 0, 7.0, PW_GAS_CONCRETE, edge=0.85)
+        _pw_box(p, 41.8, 48.8, vv - 0.25, vv + 0.25, 0, 7.0, PW_GAS_CONCRETE, edge=0.85)
     tops = []
     for vv in (12.25, 17.75):
-        _pw_box(p, 43.0, 50.0, vv - 2.5, vv + 2.5, 0, 0.3, (186, 184, 178))
-        tops.append(_pw_transformer(p, 46.0, vv, 3.6, 3.4, 4.6, grey))
+        _pw_box(p, 41.8, 48.8, vv - 2.5, vv + 2.5, 0, 0.3, (186, 184, 178))
+        tops.append(_pw_transformer(p, 44.8, vv, 3.6, 3.4, 4.6, grey))
         for k in range(3):
             _pw_rod(
                 p, (end, vv - 1.0 + k, 9.5), (end + 1.6, vv - 1.0 + k, 9.5), 0.3, (110, 116, 120)
             )
-            _pw_wire(p, (end + 1.6, vv - 1.0 + k, 9.5), (44.9 + 0.9 * k, vv - 0.5, 7.3), 0.2, wire)
-        _pw_box(p, 43.0, 50.0, vv + 2.5, vv + 3.0, 0, 7.0, PW_GAS_CONCRETE, edge=0.85)
+            _pw_wire(p, (end + 1.6, vv - 1.0 + k, 9.5), (43.7 + 0.9 * k, vv - 0.5, 7.3), 0.2, wire)
+        _pw_box(p, 41.8, 48.8, vv + 2.5, vv + 3.0, 0, 7.0, PW_GAS_CONCRETE, edge=0.85)
     steel = (172, 178, 184)
 
     def portal(v: float, ua: float, ub: float, high: float) -> list[P3]:
@@ -3454,7 +3427,7 @@ def gas_power_plant() -> Sprite:
     solids = [
         _pw_cube(u0 - 3, u1, v0, v1, 0, PW_GAS_HALL_TOP + 4),
         _pw_cube(-2.0, 8.5, 24.0, 33.0, 0, 8.0),
-        _pw_cube(43.0, 50.0, 9.5, 20.5, 0, 7.0),
+        _pw_cube(41.8, 48.8, 9.5, 20.5, 0, 7.0),
     ]
     for b0, b1, c0, c1 in PW_GAS_BOILERS:
         solids.append(_pw_cube(b0, b1, c0, c1, 0, PW_GAS_BOILER_TOP + 3))
@@ -3466,7 +3439,7 @@ def gas_power_plant() -> Sprite:
     for k, (u, v, h, slim) in enumerate(
         (
             (22.0, 52.0, 7.0, False),
-            (40.0, 46.0, 8.0, True),
+            (38.0, 45.0, 8.0, True),
             (-6.0, 26.0, 7.0, False),
             (-3.0, 38.0, 6.5, False),
             (0.0, 42.0, 7.5, True),
@@ -3474,7 +3447,7 @@ def gas_power_plant() -> Sprite:
     ):
         if _pw_inside(u, v, 2.0):
             _pw_tree(p, u, v, h, rng, k, slim)
-    ends = _pw_pylon(p, 34.0, 50.0, 20.0, (150, 156, 160), ((14.0, 3.0), (17.5, 2.4)))
+    ends = _pw_pylon(p, 33.2, 49.2, 20.0, (150, 156, 160), ((14.0, 3.0), (17.5, 2.4)))
     _pw_gas_tank(p, 27.5, 47.0, 2.4, 6.5, PW_GAS_PALE)
     _pw_gas_tank(p, 40.0, 40.5, 2.8, 8.0, PW_GAS_WHITE)
     for k, ((_, _, _, c1), (su, sv, sr, sh)) in enumerate(
@@ -3506,8 +3479,8 @@ def gas_power_plant() -> Sprite:
         )
     _pw_mesh_fence(p, (43.0, 22.5), (43.0, 36.0), 2.2, (96, 128, 104))
     _pw_mesh_fence(p, (43.0, 36.0), (52.0, 36.0), 2.2, (96, 128, 104))
-    _pw_mesh_fence(p, (4.0, -5.0), (16.0, -5.0), 2.0, (96, 128, 104))
-    _pw_mesh_fence(p, (4.0, -5.0), (4.0, 1.5), 2.0, (96, 128, 104))
+    _pw_mesh_fence(p, (7.0, -5.0), (19.0, -5.0), 2.0, (96, 128, 104))
+    _pw_mesh_fence(p, (7.0, -5.0), (7.0, 1.5), 2.0, (96, 128, 104))
     for u, v, paint in (
         (20.5, 4.2, (236, 236, 238)),
         (23.2, 4.2, (40, 44, 52)),
@@ -3544,8 +3517,8 @@ def gas_power_plant() -> Sprite:
     )
     _pw_wheels(p, False, (3.6, 6.4), 30.15, 0.38)
     for u, v, coat, arm in (
-        (14.0, -1.6, (232, 120, 40), 0.0),
-        (12.0, 0.4, (232, 120, 40), 0.6),
+        (17.0, -1.6, (232, 120, 40), 0.0),
+        (15.0, 0.4, (232, 120, 40), 0.6),
         (31.0, 7.6, (60, 80, 130), 0.0),
         (42.4, 23.0, (232, 120, 40), 0.0),
         (17.6, 7.2, (60, 80, 130), 0.0),

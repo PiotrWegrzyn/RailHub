@@ -255,6 +255,7 @@ class App:
             self.escape()
         self._point_the_way()
         draw_top_bar(self)
+        self.view.covered = bool(self.tiles.open or self.tiles.choosing)
         self.view.gui()
         self.help.draw()
         self.tiles.draw(self.view.railway.tiles)
@@ -275,7 +276,7 @@ class App:
             )
         self._draw_saves()
         draw_goal_news(self)
-        if self.clock.paused and not (self.tiles.choosing or self.view.build.trains.open):
+        if self.clock.paused and not self.tiles.choosing:
             draw_pause_banner(*self.view.map_rect)
         if self.tutorial is not None:
             goal = self.game.goal

@@ -129,6 +129,20 @@ def body_room(top: float, screen_height: float) -> float:
     return max(BODY_LEAST, screen_height - top - BODY_MARGIN)
 
 
+@contextmanager
+def above_footer(key: str, footer: float) -> Iterator[None]:
+    """A part of a self-sizing ornate window as tall as what it holds, but ending `footer` above
+    the lowest its body may reach and scrolling past that, so a row of buttons drawn after it
+    stays in view at the window's foot."""
+    room = body_room(imgui.get_cursor_screen_pos().y, imgui.get_io().display_size.y) - footer
+    imgui.set_next_window_size_constraints((0.0, 0.0), (1e6, max(BODY_LEAST, room)))
+    imgui.begin_child(key, (0, 0), imgui.ChildFlags_.auto_resize_y.value)
+    try:
+        yield
+    finally:
+        imgui.end_child()
+
+
 def end_ornate() -> None:
     """Ends the window begin_ornate began, and its body."""
     if _bodies.pop():

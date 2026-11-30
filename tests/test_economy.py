@@ -289,9 +289,9 @@ def test_inputs_wait_in_a_stockpile_of_two_months_until_the_other_input_comes() 
     placed = counts(tile_map, ((8, 8), BuildingKind.STEEL_MILL, 1))
 
     for _ in range(3):
-        economy.trade(placed, holding(COAL=400.0))
+        economy.trade(placed, holding(COAL=100.0))
 
-    assert economy.stock[(BuildingKind.STEEL_MILL, Need.COAL)][flat(economy, (8, 8))] == 600.0
+    assert economy.stock[(BuildingKind.STEEL_MILL, Need.COAL)][flat(economy, (8, 8))] == 150.0
 
 
 def test_nine_fruit_and_three_steel_make_thirty_cans() -> None:
@@ -420,6 +420,8 @@ def test_farms_take_limestone_machinery_fertiliser_and_diesel_as_their_demand_ti
     [
         (BuildingKind.BRICKWORKS, {"CLAY": 43.0}, Good.BRICKS, 10.0),
         (BuildingKind.BRICKWORKS, {"CLAY": 43.0, "COAL": 10.0}, Good.BRICKS, 20.0),
+        (BuildingKind.BRICKWORKS, {"CLAY": 43.0, "LOGS": 10.0}, Good.BRICKS, 20.0),
+        (BuildingKind.NITROGEN_WORKS, {"GAS": 30.0}, Good.FERTILISER, 30.0),
         (BuildingKind.TANNERY, {"CATTLE": 10.0}, Good.LEATHER, 20.0),
         (BuildingKind.SHOE_FACTORY, {"LEATHER": 6.0}, Good.SHOES, 5.0),
         (BuildingKind.GLASSWORKS, {"SAND": 10.0}, Good.GLASS, 20.0),
@@ -640,9 +642,9 @@ def test_houses_heat_with_logs_or_coal(fuel: str) -> None:
 @pytest.mark.parametrize(
     ("kind", "need", "wanted"),
     [
-        (BuildingKind.POWER_PLANT, Need.COAL, 600.0),
-        (BuildingKind.DIESEL_POWER_PLANT, Need.FUEL, 5_000.0),
-        (BuildingKind.GAS_POWER_PLANT, Need.GAS, 1_500.0),
+        (BuildingKind.POWER_PLANT, Need.COAL, 100.0),
+        (BuildingKind.DIESEL_POWER_PLANT, Need.FUEL, 60.0),
+        (BuildingKind.GAS_POWER_PLANT, Need.GAS, 250.0),
     ],
 )
 def test_each_kind_of_power_plant_burns_only_its_own_fuel(
@@ -789,9 +791,9 @@ def test_gasworks_make_town_gas_out_of_coal() -> None:
     economy = Economy(tile_map)
     placed = counts(tile_map, ((8, 8), BuildingKind.GASWORKS, 1))
 
-    trade = economy.trade(placed, holding(1000.0, COAL=50.0))
+    trade = economy.trade(placed, holding(1000.0, COAL=15.0))
 
-    assert trade.gathered[STATION][Good.GAS] == pytest.approx(100.0)
+    assert trade.gathered[STATION][Good.GAS] == pytest.approx(30.0)
 
 
 def test_food_taken_at_a_station_after_its_need_was_served_counts_for_the_next_month(

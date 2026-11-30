@@ -374,8 +374,11 @@ Every cell has room for 6 units:
 - Single track takes 1 unit, double track 2 and quadruple track 4, so a cell with a double track still fits four
   houses. Either can be electric, with wires overhead that electric engines need: `Track.electric`
   says so for a piece, and `Constructions.electrified(cell)` for a cell (every piece in it, or
-  the piece between two given track points). Or it can be maglev (`Track.maglev`): a concrete
-  guideway with no rails or wires, which only maglev engines run on, and they on nothing else.
+  the piece between two given track points). It can also carry a maglev guideway (`Track.maglev`):
+  a concrete beam on pillars above its rails, one over single track and two over wider track,
+  which only maglev engines run on, and they on nothing else. Laid over rails it leaves them
+  (`Track.rails`), so other trains run on under it; laid on its own it has none. Maglevs and the
+  trains under them are signalled apart and never wait for each other.
 - Track lies on the ground (x2 cost across a minor river), on a bridge over a river or lake (x5
   cost), or in a tunnel through mountains (x8 cost).
 - A station fills its whole cell. Its own track runs straight through it one way (across,
@@ -469,6 +472,7 @@ than dry land unless a row names it:
 | Barrel maker, big barrel maker, mega barrel maker | 0.000000025 + (0.000000025 + 0.000000075 per satisfied point (barrel maker x10, industry x0.1)) | population, industry x0.1, barrel maker x10 |  |  | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
 | Tool works, big tool works, mega tool works | 0.00000016 + (0.00000016 + 0.00000049 per satisfied point (tool works x10, industry x0.1)) | population, industry x0.1, tool works x10 | 2 industry |  | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
 | Chemical works, big chemical works, mega chemical works | 0.00000036 + (0.00000036 + 0.0000011 per satisfied point (chemical works x10, industry x0.1)) | industry x0.15, chemical works x15; kept off by population | 3 industry | one per 20,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
+| Nitrogen works | 0.0000012 + (0.0000012 + 0.0000036 per satisfied point (nitrogen works x10, industry x0.1)) | industry x0.15, nitrogen works x15; kept off by population | 3 industry | one per 8,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
 | Refinery, big refinery, mega refinery | 0.00000032 + (0.00000032 + 0.00000095 per satisfied point) | ore, trade x2 |  | one per 10,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
 | Car factory, big car factory, mega car factory | 0.0000036 + (0.0000036 + 0.000011 per satisfied point (car factory x10, industry x0.1)) | population, industry x0.1, car factory x10 | 6 industry | one per 40,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
 | Electronics plant, big electronics plant, mega electronics plant | 0.00000036 + (0.00000036 + 0.0000011 per satisfied point (electronics plant x10, industry x0.1)) | population, industry x0.1, electronics plant x10 | 3 industry | one per 30,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
@@ -557,7 +561,8 @@ flats. A home that merges gathers as many people as it houses from the homes up 
 the smallest first and the nearest first: a block of flats takes 16 houses before it takes a
 tenement, so the kind it grew from stays standing while smaller homes are left. Works merge with
 their kind up to 2 hexes away: three factories make a big factory and three big factories a mega
-factory; two ports make a big port and two big ports a mega port. On a town turn, a neighbourhood with six blocks of flats puts up a skyscraper instead, as
+factory; two ports make a big port and two big ports a mega port. A big works takes at least half
+its hex and a mega works the whole hex, pulling down what else stands there. On a town turn, a neighbourhood with six blocks of flats puts up a skyscraper instead, as
 houses merge into tenements: a business centre that takes half its hex, worth 10 corporate points,
 25 population points and 3 industry points. It gathers its 25 people the same way, from houses
 first, then tenements and only then blocks of flats, so the flats around it stay; skyscrapers are
@@ -693,28 +698,29 @@ window (H) lists the same.
 | Barrel maker | 25 barrels | 12.25 planks |  |
 | Refinery (era 2) | 600 fuel | 600 oil (from era 2) |  |
 | Chemical works (era 3) | 60 chemicals, 30 fertiliser | 26.4 salt, 26.4 boiler fuel | 15 limestone |
+| Nitrogen works (era 3) | 60 fertiliser | 60 gas (from era 2) |  |
 | Electronics plant (era 6) | 30 electronics | 14.4 copper (from era 4), 14.4 chemicals (from era 3) | 1.5 silver |
-| Car factory (era 4) | 12 cars | 46.8 steel (from era 2), 19.2 fuel (from era 2) | 12 leather (from vehicles demand 12) |
+| Car factory (era 4) | 12 cars | 39.6 steel (from era 2), 16.32 fuel (from era 2) | 12 leather (from vehicles demand 12), 2.4 castings (from 1800) |
 | Crystal glassworks (1700) | 2 luxury goods | 5 glass, 2.5 sand |  |
 | Piano factory (1820) | 4 luxury goods | 2.28 planks, 1.12 castings (from 1800), 0.56 fibre |  |
 | Chocolate factory (1830) | 1 luxury goods | 2.2 cocoa, 1.1 refined sugar (from 1800), 1.1 milk |  |
 | Gun factory (era 3) | 60 guns | 32.4 steel (from era 2), 16.2 planks |  |
 | Tank factory (era 5) | 12 tanks | 72 steel (from era 2), 24 fuel (from era 2) |  |
 | Aircraft factory (era 5) | 12 planes | 36 steel (from era 2), 12 copper (from era 4), 12 fuel (from era 2), 12 electronics (from era 6) |  |
-| Steel mill (era 2) | 120 steel | 150 iron ore (from era 2), 300 coal (from 1700) |  |
+| Steel mill (era 2) | 30 steel | 37.5 iron ore (from era 2), 75 coal (from 1700), 75 gas (from oil and fuel demand 13) |  |
 | Shipyard | 20 goods | 13.33 steel (from era 2), 6.667 planks |  |
 | Sawmill | 25 planks, 5 wood chips | 25 logs | 3 machinery (from era 3), 2 fuel (from oil and fuel demand 11) |
 | Soy sauce brewery | 17 soy sauce | 5.1 soybeans, 5.1 wheat, 2.04 salt |  |
-| Gasworks (era 2) | 120 gas | 60 coal (from 1700) |  |
+| Gasworks (era 2) | 40 gas | 20 coal (from 1700) |  |
 | Potter | 25 pots | 12.5 clay |  |
 | Tile works | 20 stove tiles | 10 clay, 5 sand |  |
-| Foundry (1800) | 25 castings | 9.5 iron ore (from era 2), 4.75 sand |  |
+| Foundry (1800) | 5 castings | 1.9 iron ore (from era 2), 0.95 sand |  |
 | Dairy | 70 dairy products | 46.2 milk |  |
-| Railway works |  | 120 steel (from era 2) |  |
-| Machine works (era 3) | 25 machinery | 25 steel (from era 2), 12.5 copper (from era 4) |  |
-| Brickworks | 13 bricks | 55.9 clay | 13 coal (from 1700) |
-| Cement works (era 3) | 9 cement | 45 limestone | 9 coal (from 1700) |
-| Glassworks | 40 glass | 20 sand | 10 coal (from 1700), 10 limestone |
+| Railway works |  | 120 steel (from era 2) | 4 castings (from 1800) |
+| Machine works (era 3) | 25 machinery | 18.75 steel (from era 2), 9.375 copper (from era 4) | 1.25 castings (from 1800) |
+| Brickworks | 13 bricks | 55.9 clay | 13 heating |
+| Cement works (era 3) | 9 cement | 45 limestone | 9 heating |
+| Glassworks | 40 glass | 20 sand | 10 heating, 10 limestone |
 | Brewery | 22 beer | 7.333 hops | 2.2 barrels (from wood demand 4) |
 | Distillery (1600) | 2 vodka | 10 potatoes | 0.8 glass |
 | Sake brewery | 10 sake | 20 rice |  |
@@ -725,24 +731,24 @@ window (H) lists the same.
 | Paper mill (1150) | 60 paper | 11.4 wood chips | 15 chemicals (from era 3) |
 | Printing works (1600) | 300 newspapers | 60 paper (from 1150) |  |
 | Sugar refinery (1800) | 10 refined sugar | 9 sugar | 6.667 heating, 1 paper (from 1150), 1 limestone |
-| Porcelain works (1710) | 20 porcelain | 42 clay | 5 coal (from 1700) |
+| Porcelain works (1710) | 20 porcelain | 42 clay | 5 heating |
 | Butcher (1600) | 70 meat | 30.1 animals |  |
-| Power plant (era 3) |  | 600 coal (from 1700) |  |
-| Diesel power plant (era 5) |  | 5,000 fuel (from era 2) |  |
-| Gas power plant (era 6) |  | 1,500 gas (from era 2) |  |
+| Power plant (era 3) |  | 100 coal (from 1700) |  |
+| Diesel power plant (era 5) |  | 60 fuel (from era 2) |  |
+| Gas power plant (era 6) |  | 250 gas (from era 2) |  |
 | Battery gigafactory |  | 200 chemicals (from era 3), 120 electronics (from era 6), 120 steel (from era 2) | 200 copper (from era 4) |
 | Juice works (1870) | 60 juice | 24.6 fruit, 24.6 glass, 12.3 plastics (from era 6) | 3 refined sugar (from 1800) |
 | Big juice works (1870) | 225 juice | 92.25 fruit, 92.25 glass, 46.12 plastics (from era 6) | 11.25 refined sugar (from 1800) |
 | Mega juice works (1870) | 843.8 juice | 345.9 fruit, 345.9 glass, 173 plastics (from era 6) | 42.19 refined sugar (from 1800) |
 | Cola bottling plant | 60 cola | 11.4 refined sugar (from 1800), 4.44 chemicals (from era 3), 2.22 coffee (from 1700) | 12 glass |
-| Big steel mill (era 2) | 300 steel | 375 iron ore (from era 2), 750 coal (from 1700) |  |
-| Mega steel mill (era 2) | 750 steel | 937.5 iron ore (from era 2), 1,875 coal (from 1700) |  |
+| Big steel mill (era 2) | 75 steel | 93.75 iron ore (from era 2), 187.5 coal (from 1700), 187.5 gas (from oil and fuel demand 13) |  |
+| Mega steel mill (era 2) | 187.5 steel | 234.4 iron ore (from era 2), 468.8 coal (from 1700), 468.8 gas (from oil and fuel demand 13) |  |
 | Big potter | 62.5 pots | 31.25 clay |  |
 | Mega potter | 156.2 pots | 78.12 clay |  |
 | Big tile works | 50 stove tiles | 25 clay, 12.5 sand |  |
 | Mega tile works | 125 stove tiles | 62.5 clay, 31.25 sand |  |
-| Big foundry (1800) | 62.5 castings | 23.75 iron ore (from era 2), 11.88 sand |  |
-| Mega foundry (1800) | 156.2 castings | 59.38 iron ore (from era 2), 29.69 sand |  |
+| Big foundry (1800) | 12.5 castings | 4.75 iron ore (from era 2), 2.375 sand |  |
+| Mega foundry (1800) | 31.25 castings | 11.88 iron ore (from era 2), 5.938 sand |  |
 | Big dairy | 262.5 dairy products | 173.2 milk |  |
 | Mega dairy | 984.4 dairy products | 649.7 milk |  |
 | Big gun factory (era 3) | 150 guns | 81 steel (from era 2), 40.5 planks |  |
@@ -769,16 +775,16 @@ window (H) lists the same.
 | Mega chemical works (era 3) | 375 chemicals, 187.5 fertiliser | 165 salt, 165 boiler fuel | 93.75 limestone |
 | Big electronics plant (era 6) | 75 electronics | 36 copper (from era 4), 36 chemicals (from era 3) | 3.75 silver |
 | Mega electronics plant (era 6) | 187.5 electronics | 90 copper (from era 4), 90 chemicals (from era 3) | 9.375 silver |
-| Big car factory (era 4) | 30 cars | 117 steel (from era 2), 48 fuel (from era 2) | 30 leather (from vehicles demand 12) |
-| Mega car factory (era 4) | 75 cars | 292.5 steel (from era 2), 120 fuel (from era 2) | 75 leather (from vehicles demand 12) |
-| Big machine works (era 3) | 62.5 machinery | 62.5 steel (from era 2), 31.25 copper (from era 4) |  |
-| Mega machine works (era 3) | 156.2 machinery | 156.2 steel (from era 2), 78.12 copper (from era 4) |  |
-| Big brickworks | 32.5 bricks | 139.8 clay | 32.5 coal (from 1700) |
-| Mega brickworks | 81.25 bricks | 349.4 clay | 81.25 coal (from 1700) |
-| Big cement works (era 3) | 22.5 cement | 112.5 limestone | 22.5 coal (from 1700) |
-| Mega cement works (era 3) | 56.25 cement | 281.2 limestone | 56.25 coal (from 1700) |
-| Big glassworks | 100 glass | 50 sand | 25 coal (from 1700), 25 limestone |
-| Mega glassworks | 250 glass | 125 sand | 62.5 coal (from 1700), 62.5 limestone |
+| Big car factory (era 4) | 30 cars | 99 steel (from era 2), 40.8 fuel (from era 2) | 30 leather (from vehicles demand 12), 6 castings (from 1800) |
+| Mega car factory (era 4) | 75 cars | 247.5 steel (from era 2), 102 fuel (from era 2) | 75 leather (from vehicles demand 12), 15 castings (from 1800) |
+| Big machine works (era 3) | 62.5 machinery | 46.88 steel (from era 2), 23.44 copper (from era 4) | 3.125 castings (from 1800) |
+| Mega machine works (era 3) | 156.2 machinery | 117.2 steel (from era 2), 58.59 copper (from era 4) | 7.812 castings (from 1800) |
+| Big brickworks | 32.5 bricks | 139.8 clay | 32.5 heating |
+| Mega brickworks | 81.25 bricks | 349.4 clay | 81.25 heating |
+| Big cement works (era 3) | 22.5 cement | 112.5 limestone | 22.5 heating |
+| Mega cement works (era 3) | 56.25 cement | 281.2 limestone | 56.25 heating |
+| Big glassworks | 100 glass | 50 sand | 25 heating, 25 limestone |
+| Mega glassworks | 250 glass | 125 sand | 62.5 heating, 62.5 limestone |
 | Big brewery | 55 beer | 18.33 hops | 5.5 barrels (from wood demand 4) |
 | Mega brewery | 137.5 beer | 45.83 hops | 13.75 barrels (from wood demand 4) |
 | Big distillery (1600) | 5 vodka | 25 potatoes | 2 glass |
@@ -803,10 +809,10 @@ window (H) lists the same.
 | Mega printing works (1600) | 1,875 newspapers | 375 paper (from 1150) |  |
 | Big sugar refinery (1800) | 25 refined sugar | 22.5 sugar | 16.67 heating, 2.5 paper (from 1150), 2.5 limestone |
 | Mega sugar refinery (1800) | 62.5 refined sugar | 56.25 sugar | 41.67 heating, 6.25 paper (from 1150), 6.25 limestone |
-| Big gasworks (era 2) | 300 gas | 150 coal (from 1700) |  |
-| Mega gasworks (era 2) | 750 gas | 375 coal (from 1700) |  |
-| Big porcelain works (1710) | 50 porcelain | 105 clay | 12.5 coal (from 1700) |
-| Mega porcelain works (1710) | 125 porcelain | 262.5 clay | 31.25 coal (from 1700) |
+| Big gasworks (era 2) | 100 gas | 50 coal (from 1700) |  |
+| Mega gasworks (era 2) | 250 gas | 125 coal (from 1700) |  |
+| Big porcelain works (1710) | 50 porcelain | 105 clay | 12.5 heating |
+| Mega porcelain works (1710) | 125 porcelain | 262.5 clay | 31.25 heating |
 | Skyscraper |  | 15 goods, 3 clothes (from 1780), 8.8 wine, 12 fuel (from era 2), 20 electronics (from era 6), 6 glass, 4.4 cement (from era 3), 12 paper (from 1150), 3 appliances (from era 6), 1.2 porcelain, 1.2 luxury goods (from 1700) | 6 hot drinks (from 1700), 3 furniture, 12 newspapers (from 1600) |
 | Car dealer (era 4) |  | 12 cars (from era 4) | 6 rubber (from era 4) |
 | Jeweller | 10 luxury goods | 10 precious metals |  |
@@ -1064,7 +1070,7 @@ that has not hosted yet, at least 10 hexes from every earlier host, and wants 30
 and 120 newspapers and sends 1,200 passengers.
 
 Some works are so big that they too fill a whole hex: car, tank and aircraft factories, mega
-factories, refineries, power plants and shipyards.
+factories, refineries, power plants, shipyards and airports, which need room for their runway.
 
 ### History
 
@@ -1287,8 +1293,8 @@ own pixel art.
 | Super-heavy diesel | heavy freight | 2039 on | oil and fuel demand level 18 | diesel | 66 km/h | 25 s | 12 | $8,200,000 | 0.96 diesel fuel a cell half loaded | 200 cells | our own design |
 <!-- end table -->
 
-Electric engines run only on electrified track, and the maglev only on maglev track, which can be
-laid once it is on sale. A train's engine is chosen when it is bought. It can be upgraded later from the
+Electric engines run only on electrified track, and the maglev only on a maglev guideway, which can
+be laid once it is on sale. A train's engine is chosen when it is bought. It can be upgraded later from the
 Trains window to any newer engine of its line on sale, keeping its name, stops and cars, for the new
 engine's price less half the old one's, which is what selling it would give. The same menu upgrades
 every train of that line with an older engine at once, and no other, as many as the cash allows,
@@ -1348,7 +1354,8 @@ in hills, twice that across a minor river, $20,000 a cell of bridge and $40,000 
 double track 3 times as much as single and quadruple track, from era 3, 10 times; wires, only once
 an electric engine is on sale, cost each track 4 times a single track's price more, so a cell on the
 flat costs $1,800 double, $6,000 quadruple, $3,000 electric, $6,600 double and electric and $15,600
-quadruple and electric; maglev track $4,000 a cell more, with no wires. Quadruple track is two
+quadruple and electric; a maglev guideway $100,000 a cell for each beam, one over single track
+and two over double, never quadruple, with no wires. Quadruple track is two
 tracks each way: express engines and railcars take the inner, fast track first and other trains
 the outer, slow one, so two trains going the same way run side by side and a fast one passes a
 slow one. A station on quadruple track has four tracks through it round two island platforms, the
@@ -1380,7 +1387,8 @@ towers under a long glass shed, level 5 as a central station with a tall clock t
 sheds, and an added platform as a stone island under a long canopy. Every month each station costs
 $150 in upkeep at the first level, $400, $1,200, $3,500 and $9,000 at the next, rising 2% a
 year, compounded, from the year play began, and each cell of track $2,
-$40 more where it is electric, $60 more where it is maglev, twice as much where it is double and 4 times where it is quadruple, charged once a cell for
+twice as much where it is double and 4 times where it is quadruple, $40 more for each track where
+it is electric and $600 more for each beam of a maglev guideway, charged once a cell for
 the dearest track in it (`track_upkeep`). Building needs the cash for it, but upkeep is charged
 anyway and can run into debt, which bankrupts the company after six months (see The goal). The top bar shows the cash, with this month's and last month's books on hover, the Reports window the last and this month's, quarter's or year's books by what the money went on, and the
 build bar shows what the track under the mouse would cost. Route planning still weighs hills,
@@ -1486,7 +1494,8 @@ price. Where the way crosses track it crosses it in one cell, and running along 
 laid costs the planner half as much as new track, so it follows a line rather than laying a
 second one beside it. The track it runs along is widened or electrified to match, for the
 difference in price, so laying electric track along a line electrifies it, and laying maglev
-track along it turns its rails into a guideway; rails laid along a guideway leave it one. An open end with no
+track along it raises a guideway over its rails, which stay; rails laid along a guideway run
+under it. An open end with no
 track runs straight on across its cell. While placing a station, and when the
 mouse is over one, the cells it hands goods out to (1 cell around it at the first level) are shaded orange, the areas of
 other stations pink, cells two stations share grey and the stations themselves blue, with a blue
@@ -1539,8 +1548,10 @@ is two tracks side by side that close up where they run into single track, and s
 branching off double leaves from its outer track on that side. Electric track has a wire over
 each track and a mast beside it every cell, on its far side, reaching over to the wires. Zoomed
 out, trains and track are plain shapes: two rails for double track and a dark wire beside
-electric track. Maglev track is a pale concrete beam with darker edges and a groove down its
-middle instead of rails and sleepers, and a station shows it where only maglev track comes in.
+electric track. A maglev guideway is a pale concrete beam with a darker side, darker edges and a
+groove down its middle, on pillars high over the ground and any rails under it, casting its
+shadow below; maglevs ride on top of it, and a station shows it over its track where a guideway
+comes in. Its signals are colour lights on slim grey posts on the beam.
 
 At each stop a train unloads its cars, takes on that stop's cars and fills them from the station's
 stockpile. If the stop says to wait for a full load, it waits there until its cars are full, topping

@@ -276,7 +276,7 @@ def test_a_train_waits_for_another_crossing_its_line_and_both_get_through() -> N
 
 def test_a_train_too_long_for_a_station_on_the_way_never_meets_another_there() -> None:
     railway = line(TrackWidth.SINGLE, (6, 11))
-    coal = [Good.COAL] * 3
+    coal = [Good.COAL] * 14
     long = Train("Long", stops=[Stop(WEST, cars=coal), Stop(EAST, cars=coal)])
     short = Train("Short", stops=[Stop(EAST), Stop(WEST)])
     railway.trains.extend([long, short])

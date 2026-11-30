@@ -5,11 +5,13 @@ import pytest
 
 from railroads.sim.goods import Good
 from railroads.sim.grids import HexGrid
+from railroads.sim.trains import ENGINE_LENGTHS, GENERATIONS, Car, Power, Train
 from railroads.sim.trains import ENGINES as ROSTER
-from railroads.sim.trains import GENERATIONS, Car, Power, Train
 from railroads.ui.pixel.projection import PixelProjection
 from railroads.ui.pixel.train_layer import TrainLayer, engine_picture
+from railroads.ui.pixel.train_scale import COUPLING, SCALE
 from railroads.ui.pixel.trains import ENGINES, MODELS, Look, train_sprites
+from railroads.ui.pixel.wagons import PLANE_PARTS, car_half
 
 
 def sheet_key() -> tuple[float, ...]:
@@ -21,6 +23,43 @@ def test_every_engine_that_can_be_bought_has_a_look() -> None:
     looks = set(ENGINES)
 
     assert looks == set(ROSTER)
+
+
+@pytest.mark.parametrize("name", list(ROSTER))
+def test_every_engine_is_drawn_as_long_as_the_simulation_counts_it(name: str) -> None:
+    model = ENGINES[name]
+
+    units = 2 * model.half
+    if model.tender is not None:
+        units += COUPLING + 2 * model.tender_half
+    if model.tail is not None:
+        units += COUPLING + 2 * model.tail_half
+
+    assert units * SCALE == pytest.approx(ENGINE_LENGTHS[name], abs=0.0006)
+
+
+def test_a_train_is_drawn_as_long_as_the_simulation_counts_it() -> None:
+    train = Train("Goods", engine="pacific")
+    train.cars = [Car(Good.COAL, generation=n) for n in (1, 2, 3)] + [Car(Good.PASSENGERS)]
+
+    look, middle = TrainLayer._parts(train)[-1]
+
+    generation = train.cars[-1].built_as(ROSTER["pacific"])
+    assert look == (Good.PASSENGERS, False, generation)
+    end = middle + car_half(Good.PASSENGERS, generation) * SCALE
+    assert end == pytest.approx(train.length, abs=0.001)
+
+
+def test_a_maglev_with_a_power_car_at_its_back_is_drawn_as_long_as_the_simulation_counts_it() -> (
+    None
+):
+    train = Train("Maglev", engine="maglev")
+    train.cars = [Car(Good.PASSENGERS, dining=True)] + [Car(Good.PASSENGERS) for _ in range(4)]
+
+    look, middle = TrainLayer._parts(train)[-1]
+
+    assert look == (Look.TAIL, "maglev")
+    assert middle + ENGINES["maglev"].tail_half * SCALE == pytest.approx(train.length, abs=0.001)
 
 
 def test_steam_engines_and_only_they_have_a_chimney() -> None:
@@ -66,6 +105,32 @@ def test_an_express_leads_its_coaches_with_the_dining_car() -> None:
         (Look.DINING, generation),
         (Good.PASSENGERS, True, generation),
     ]
+
+
+def plane_train() -> Train:
+    train = Train("Aircraft works", engine="universal_diesel")
+    train.cars = [Car(Good.PLANES, load=1.0) for _ in range(12)]
+    return train
+
+
+def test_plane_wagons_along_a_train_carry_one_part_or_another() -> None:
+    train = plane_train()
+
+    looks = [look for look, _ in TrainLayer._parts(train)][1:]
+
+    parts = {look[2] for look in looks}
+    assert parts <= set(PLANE_PARTS)
+    assert len(parts) > 1
+    assert all(look in MODELS for look in looks)
+
+
+def test_a_plane_wagon_keeps_its_part_from_one_frame_to_the_next() -> None:
+    train = plane_train()
+    first = TrainLayer._parts(train)
+
+    again = TrainLayer._parts(train)
+
+    assert again == first
 
 
 def test_cars_behind_a_maglev_are_drawn_in_its_own_look() -> None:
