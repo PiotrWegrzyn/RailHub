@@ -40,6 +40,11 @@ from railroads.ui.pixel.art.parts import METRE, _bar
 type P3 = tuple[float, float, float]
 
 M = METRE
+# The share of the cell's hexagon (aircraft._air_hexagon) that anything on the ground of these
+# works keeps to: the game's foot line inside its fence (railroads.ui.pixel.scenery.FOOT_REACH),
+# less a little room; and how far in from the hexagon's rim that leaves, in painter units.
+SG_FOOT_K = 0.925
+SG_ROOM = 33.0 * (1 - SG_FOOT_K)
 
 
 # Solids -----------------------------------------------------------------------------------
@@ -306,14 +311,14 @@ def _sg_strip(
     length = math.hypot(ub - ua, vb - va) or 1.0
     nu, nv = -(vb - va) / length * wide / 2, (ub - ua) / length * wide / 2
     shape = [(ua + nu, va + nv), (ub + nu, vb + nv), (ub - nu, vb - nv), (ua - nu, va - nv)]
-    _sg_lay(p, _air_within(shape, 0.97), surface, fray=0.3, seed=7)
+    _sg_lay(p, _air_within(shape, SG_FOOT_K - 0.015), surface, fray=0.3, seed=7)
 
 
 def _sg_line(
     p: Painter, a: tuple[float, float], b: tuple[float, float], z: float, wide: float, colour: RGB
 ) -> None:
     """A line `z` up from `a` to `b` over the ground, kept to the cell."""
-    seg = _air_segment_in(_air_hexagon(), a, b, 0.3)
+    seg = _air_segment_in(_air_hexagon(SG_FOOT_K), a, b, 0.3)
     if seg:
         _sg_rod(p, (*seg[0], z), (*seg[1], z), wide, colour)
 
@@ -329,7 +334,7 @@ def _sg_rails(p: Painter, a: tuple[float, float], b: tuple[float, float]) -> Non
     while t < length:
         cu, cv = ua + du * t, va + dv * t
         ends = [(cu - dv * 1.3, cv + du * 1.3), (cu + dv * 1.3, cv - du * 1.3)]
-        if all(_sg_inside(*q, 0.3) for q in ends):
+        if all(_sg_inside(*q, SG_ROOM + 0.3) for q in ends):
             _sg_rod(p, (*ends[0], 0.03), (*ends[1], 0.03), 0.24, (96, 76, 58))
         t += 0.7
     for s in (-0.72, 0.72):
@@ -430,7 +435,7 @@ GIGA_CAR_PAINTS: tuple[RGB, ...] = (
 # The great hall: its ground, its eave in front and the top of its roof at the back.
 GIGA_HALL = (-2.0, 36.0, 18.5, 46.0)
 GIGA_EAVE, GIGA_TOP = 10.0, 13.0
-GIGA_SIDING_U = 48.6
+GIGA_SIDING_U = 47.2
 
 
 def _giga_roof_z(v: float) -> float:
@@ -482,7 +487,7 @@ def _giga_ground(p: Painter) -> list[Point]:
     """The ground: an apron of concrete round the hall inside a kerb, a bed of grass kept
     under the trees by its end, the car park in asphalt with its bays marked, and the road down
     its side; the outline the shadows fall in."""
-    site = _sg_site(1.6, 1.6, 1.6, 3.1, 1.6, 1.6)
+    site = _sg_site(2.3, 2.3, 2.3, 3.1, 2.3, 2.3)
     apron = [(-20, 16), (31, 16), (31, -20), (70, -20), (70, 70), (-20, 70)]
     _sg_lay(p, _sg_cut(apron, site), "concrete", kerb=True, seed=1)
     _sg_bed(p, _sg_cut(_sg_box_uv(-20, -2.6, 16, 70), site))
@@ -504,7 +509,7 @@ def _giga_ground(p: Painter) -> list[Point]:
     _sg_lay(p, _sg_cut(_sg_box_uv(31.5, 36.5, -4, 46), site), "asphalt", kerb=True, seed=2)
     for v in (-2, 4, 10, 16, 22, 28, 34, 40):
         _sg_line(p, (34, v), (34, v + 3), 0, 0.12, GIGA_LINE)
-    return [_sg_at(u, v) for u, v in _air_hexagon(0.97)]
+    return [_sg_at(u, v) for u, v in _air_hexagon(SG_FOOT_K)]
 
 
 def _giga_wall(p: Painter) -> None:
@@ -718,7 +723,11 @@ def _giga_process(p: Painter) -> None:
     different heights and a domed tank, a great square duct carried over from the hall's roof
     to them, and a rack of pipes in red, yellow and silver along the road."""
     _sg_lay(
-        p, _sg_cut(_sg_box_uv(37, 46.5, 24, 46), _air_hexagon(0.95)), "concrete", kerb=True, seed=3
+        p,
+        _sg_cut(_sg_box_uv(37, 45.5, 24, 46), _air_hexagon(SG_FOOT_K)),
+        "concrete",
+        kerb=True,
+        seed=3,
     )
     _sg_turned(
         p,
@@ -742,7 +751,7 @@ def _giga_process(p: Painter) -> None:
     _giga_column(p, 41.8, 38.4, 1.15, 17.0)
     _sg_rod(p, (40.6, 39.3, 14.2), (40.6, 39.3, 0.4), 0.26, GIGA_STEEL)
     _giga_column(p, 42.6, 33.8, 1.3, 13.5)
-    rack = (45.2, 25.0, 42.0)
+    rack = (44.8, 25.0, 39.6)
     for vv in (rack[1], (rack[1] + rack[2]) / 2, rack[2]):
         _sg_rod(p, (rack[0] - 0.6, vv, 0.0), (rack[0] - 0.6, vv, 4.6), 0.2, GIGA_STEEL)
         _sg_rod(p, (rack[0] + 0.6, vv, 0.0), (rack[0] + 0.6, vv, 4.6), 0.2, GIGA_STEEL)
@@ -758,7 +767,11 @@ def _giga_process(p: Painter) -> None:
 def _giga_packs(p: Painter) -> None:
     """Rows of white battery cabinets, the works' own storage, on a gravel pad by the road."""
     _sg_lay(
-        p, _sg_cut(_sg_box_uv(37.5, 46.5, 9, 22.5), _air_hexagon(0.95)), "gravel", kerb=True, seed=4
+        p,
+        _sg_cut(_sg_box_uv(37.5, 45.5, 9, 22.5), _air_hexagon(SG_FOOT_K)),
+        "gravel",
+        kerb=True,
+        seed=4,
     )
     for va in (19.5, 15.0, 10.5):
         for ua in (38.2, 42.0):
@@ -916,7 +929,8 @@ def _giga_car_park(p: Painter, rng: random.Random) -> None:
                 (u + 1.0, vb - 0.1),
                 (u - 1.0, vb - 0.1),
             ]
-            if all(_sg_inside(cu, cv, 0.5) for cu, cv in corners) and rng.random() > 0.08:
+            filled = all(_sg_inside(cu, cv, 0.5) for cu, cv in corners) and rng.random() > 0.08
+            if filled and all(_sg_inside(cu, cv, SG_ROOM + 0.5) for cu, cv in corners):
                 spots.append((u, (va + vb) / 2))
             u += 2.6
     spots.sort(key=lambda s: s[0] - s[1])
@@ -945,12 +959,12 @@ def gigafactory() -> Sprite:
             _sg_cube(41.4, 43.8, 32.6, 35.0, 0, 14.5),
             _sg_cube(39.4, 43.8, 26.2, 30.6, 0, 8.6),
             _sg_cube(38, 46, 10, 21, 0, 2.5),
-            _sg_cube(-6.9, -5.7, 15.8, 17.0, 0, 20),
-            _sg_cube(GIGA_SIDING_U - 1.4, GIGA_SIDING_U + 1.4, 5, 36, 0, 5),
+            _sg_cube(-5.6, -4.4, 17.0, 18.2, 0, 20),
+            _sg_cube(GIGA_SIDING_U - 1.4, GIGA_SIDING_U + 1.4, 5.5, 37.1, 0, 5),
         ],
     )
     _sg_rails(p, (GIGA_SIDING_U, -6.0), (GIGA_SIDING_U, 44.0))
-    _sg_box(p, GIGA_SIDING_U - 1.2, GIGA_SIDING_U + 1.2, 37.6, 38.4, 0.0, 1.2, (196, 50, 44))
+    _sg_box(p, GIGA_SIDING_U - 1.0, GIGA_SIDING_U + 1.0, 37.3, 37.9, 0.0, 1.2, (196, 50, 44))
     _giga_turbine(p, -3.0, 45.0, 24.0, 9.0, 0.5, 0.5)
     _giga_turbine(p, 18.0, 52.0, 24.0, 9.0, 0.5, 1.4)
     trees = [
@@ -965,14 +979,14 @@ def gigafactory() -> Sprite:
     _giga_roof(p)
     _giga_process(p)
     _giga_packs(p)
-    _giga_carrier(p, GIGA_SIDING_U, 28.0, rng)
-    _giga_carrier(p, GIGA_SIDING_U, 12.2, rng)
+    _giga_carrier(p, GIGA_SIDING_U, 29.6, rng)
+    _giga_carrier(p, GIGA_SIDING_U, 13.0, rng)
     _giga_car_park(p, rng)
     _giga_carport(p)
     for k, (u, v) in enumerate(trees):
         if u - v >= -30:
             _sg_tree(p, u, v, 6.0, rng, k)
-    _giga_turbine(p, -6.3, 16.4, 20.0, 8.0, 0.35, 2.4)
+    _giga_turbine(p, -5.0, 17.6, 20.0, 8.0, 0.35, 2.4)
     return p.sprite()
 
 
@@ -1940,24 +1954,25 @@ def _studio_ground(p: Painter) -> list[Point]:
     """The lot: concrete streets between the stages inside a kerb, the dusty backlot of sand
     with the wheel ruts of its street, frayed into the grass, and the asphalt drive in from the
     gate; the outline the shadows fall in."""
-    site = _sg_site(1.6, 1.6, 1.6, 1.6, 1.6, 3.0)
+    site = _sg_site(2.3, 2.3, 2.3, 2.3, 2.3, 3.0)
     streets = [(-20, 19.5), (36, 19.5), (36, -2), (70, -2), (70, 70), (-20, 70)]
     _sg_lay(p, _sg_cut(streets, site), "concrete", kerb=True, seed=5)
-    _sg_lay(p, _sg_cut(_sg_box_uv(-20, 37, -20, 19.5), site), "sand", fray=0.6, seed=6)
+    backlot = _sg_site(2.3, 2.3, 2.9, 2.9, 2.9, 3.0)
+    _sg_lay(p, _sg_cut(_sg_box_uv(-20, 37, -20, 19.5), backlot), "sand", fray=0.6, seed=6)
     for v in (7.6, 8.8, 11.2, 12.4):
         _sg_line(p, (1, v), (36, v), 0, 0.18, STUDIO_RUT)
     _sg_lay(p, _sg_cut(_sg_box_uv(36, 70, 6.4, 10.6), site), "asphalt", kerb=True, seed=7)
     for u in (-2, 5, 12, 19, 26):
         _sg_line(p, (u, 22.2), (u + 3, 22.2), 0, 0.12, (220, 216, 204))
-    return [_sg_at(u, v) for u, v in _air_hexagon(0.97)]
+    return [_sg_at(u, v) for u, v in _air_hexagon(SG_FOOT_K)]
 
 
 def _studio_gate(p: Painter) -> None:
     """The studio's grand gate on the drive: two tall pillars of cream stucco with tiled caps,
     gilt urns and lanterns, a wrought-iron arch between them crowned by a gold star, its iron
     gates swung open, and a low wall with a tiled coping running off either side."""
-    u = 48.0
-    for va, vb in ((1.8, 5.4), (11.6, 16.5)):
+    u = 46.4
+    for va, vb in ((2.2, 5.4), (11.6, 16.5)):
         _sg_box(p, u - 0.3, u + 0.3, va, vb, 0.0, 2.2, STUDIO_STUCCO, edge=0.84)
         _sg_box(p, u - 0.42, u + 0.42, va - 0.1, vb + 0.1, 2.2, 2.5, STUDIO_TILE, edge=0.8)
     for pv in (6.0, 11.0):
@@ -2019,7 +2034,7 @@ def _studio_gate(p: Painter) -> None:
 def _studio_gatehouse(p: Painter) -> None:
     """The gatekeeper's lodge inside the gate: cream stucco under a red tiled hip roof, a window
     on the drive and a door."""
-    u0, u1, v0, v1 = 43.4, 46.4, 12.2, 15.0
+    u0, u1, v0, v1 = 41.8, 44.8, 12.2, 15.0
     _sg_box(p, u0, u1, v0, v1, 0.0, 2.8, STUDIO_STUCCO, edge=0.84)
     _sg_face(
         p,
@@ -2223,17 +2238,17 @@ def film_studio() -> Sprite:
         _sg_cube(u0, u1, v0, v1, 0, STUDIO_WALL + STUDIO_RISE * 0.6)
         for u0, u1, v0, v1 in STUDIO_STAGES
     ]
-    solids += [_sg_cube(-8.5, -3.5, 12.5, 17.5, 0, 21.0)]
+    solids += [_sg_cube(-8.0, -3.0, 12.5, 17.5, 0, 21.0)]
     solids += [_sg_cube(1.5, 24.0, STUDIO_FRONTS_V, STUDIO_FRONTS_V + 5, 0, 6.0)]
     solids += [_sg_cube(25.0, 35.5, STUDIO_FRONTS_V, STUDIO_FRONTS_V + 3, 0, 10.0)]
     solids += [_sg_cube(26.0, 37.0, STUDIO_FLATS_V, STUDIO_FLATS_V + 0.4, 0, 8.0)]
     _sg_shadows(p, outline, solids)
-    for k, (u, v) in enumerate(((-6, 30), (-5, 37), (4, 48), (40, 47), (46, 40))):
+    for k, (u, v) in enumerate(((-6, 30), (-5, 37), (4, 48), (38.5, 45), (45, 38.5))):
         if _sg_inside(u, v, 1.5):
             _sg_tree(p, u, v, 7.0, rng, k)
     for u0, u1, v0, v1 in STUDIO_STAGES:
         _studio_stage(p, u0, u1, v0, v1)
-    _studio_water_tower(p, -6.0, 15.0)
+    _studio_water_tower(p, -5.5, 15.0)
     _studio_scene_dock(p)
     fronts = (
         (1.5, 8.5, 6.5, 8.0, (150, 86, 62), (226, 214, 186), 2),
@@ -2247,7 +2262,7 @@ def film_studio() -> Sprite:
     _studio_ny_front(p, 30.5, 35.5, STUDIO_FRONTS_V, 9.0, (172, 92, 66), (232, 222, 200))
     _studio_trailer(p, 40.0, 21.5, math.pi / 2, (214, 218, 224), False)
     _studio_trailer(p, 44.5, 23.0, math.pi / 2, (236, 228, 206), True)
-    _studio_vintage_car(p, 41.0, 15.0, STUDIO_CAR_PAINTS[0], math.pi / 2)
+    _studio_vintage_car(p, 39.4, 15.0, STUDIO_CAR_PAINTS[0], math.pi / 2)
     _studio_beam(p, 9.0, 7.0, 4.0, (6.5, 12.6))
     _studio_beam(p, 3.0, 7.0, 4.2, (5.0, 12.8))
     _lux_horse(p, AIR_SITE, _straight(3.4, 12.2), (110, 70, 46), (40, 32, 28))
@@ -2267,7 +2282,7 @@ def film_studio() -> Sprite:
     _studio_brownstone(p, 33.6, 37.4, STUDIO_FLATS_V, 7.0, (140, 110, 90), rng)
     _studio_gatehouse(p)
     _studio_vintage_car(p, 40.0, 8.5, STUDIO_CAR_PAINTS[1], math.pi)
-    _studio_palm(p, 47.6, 17.6, 13.5, -0.4, rng)
+    _studio_palm(p, 46.0, 17.6, 13.5, -0.4, rng)
     _studio_gate(p)
-    _studio_palm(p, 46.6, 2.2, 12.5, 0.5, rng)
+    _studio_palm(p, 45.0, 2.2, 12.5, 0.5, rng)
     return p.sprite()

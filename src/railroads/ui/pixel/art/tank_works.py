@@ -1075,9 +1075,12 @@ def _tank_ground_of(face: Callable[[float, float, float], Point], s: float) -> t
     return (a + b) / 2, (a - b) / 2
 
 
-# How far in from the edges of the cell the yard's ground ends, in metres: inside the fence
-# (0.9 m in), its frayed edge reaching out to it.
-TANK_YARD_INSET = 1.4
+# How far in from the edges of the cell a works' foot may reach, in metres: the game's foot line
+# inside its fence (railroads.ui.pixel.scenery.FOOT_REACH), where kerbed roads end and past which
+# nothing on the ground is drawn; and where the yard's ground ends, its frayed edge reaching out to
+# that line.
+TANK_FOOT = 2.0
+TANK_YARD_INSET = 3.0
 
 
 def _tank_clip(
@@ -1132,7 +1135,7 @@ def _tank_unlay(p: Painter, points: list[tuple[float, float]], soft: float = 0.5
 
 
 def _tank_yard(scene: _TankScene, seed: int) -> None:
-    """The works' yard of earth trodden by tanks, filling its hexagon inside the fence."""
+    """The works' yard of earth trodden by tanks, filling its hexagon inside the game's fence."""
     scene.flat(lambda p: _tank_lay(p, _tank_ground(TANK_YARD_INSET), "earth", seed=seed))
 
 
@@ -1668,26 +1671,15 @@ def _tank_sentry(p: Painter, u: float, v: float, coat: RGB = (84, 92, 58)) -> No
 def _tank_gate(
     scene: _TankScene, u: float, v: float, along: tuple[float, float], wide: float = 7.5
 ) -> None:
-    """A guarded gate in the fence at (u, v), the fence running `along` there: concrete gate
-    posts either side of the road, a red and white barrier lowered across it just inside, a
-    sentry box with a pitched roof beside it and a sentry standing by."""
+    """A guarded way in at (u, v) on the edge of the works, the edge running `along` there: a red
+    and white barrier lowered across the road just inside, a sentry box with a pitched roof
+    beside it and a sentry standing by."""
     du, dv = along
     length = math.hypot(du, dv)
     du, dv = du / length, dv / length
     nu, nv = -dv, du
     if nu * -u + nv * -v < 0:
         nu, nv = -nu, -nv
-    for side in (-1, 1):
-        pu, pv = u + side * du * (wide / 2 + 0.5), v + side * dv * (wide / 2 + 0.5)
-        scene.put(
-            (pu - 0.5, pu + 0.5, pv - 0.5, pv + 0.5, 0, 3.0),
-            lambda p, pu=pu, pv=pv: _tank_block(
-                p,
-                (pu - 0.5, pu + 0.5, pv - 0.5, pv + 0.5, 0, 3.0),
-                TANK_CONCRETE,
-                shade(TANK_CONCRETE, 1.1),
-            ),
-        )
     bu, bv = u - du * (wide / 2 + 0.2) + nu * 1.6, v - dv * (wide / 2 + 0.2) + nv * 1.6
     eu, ev = bu + du * (wide + 0.2), bv + dv * (wide + 0.2)
 
@@ -1739,54 +1731,6 @@ def _tank_gate(
         _tank_sentry(p, su + 1.9, sv - 1.6)
 
     scene.put((su - 1.3, su + 2.4, sv - 2.0, sv + 1.3, 0, 3.3), sentry)
-
-
-def _tank_fence(
-    scene: _TankScene,
-    ground: list[tuple[float, float]],
-    gaps: list[tuple[float, float, float]] = (),
-) -> None:
-    """A security fence round the works on the edge of its ground: steel posts every 3 m, chain
-    link between them and barbed wire along the top, left open `half` either side of each of
-    `gaps` (u, v, half) on it."""
-    for (u0, v0), (u1, v1) in zip(ground, ground[1:] + ground[:1], strict=True):
-        length = math.hypot(u1 - u0, v1 - v0)
-        runs = [(0.0, 1.0)]
-        for gu, gv, half in gaps:
-            t = ((gu - u0) * (u1 - u0) + (gv - v0) * (v1 - v0)) / length**2
-            off = abs((u1 - u0) * (gv - v0) - (v1 - v0) * (gu - u0)) / length
-            if 0 < t < 1 and off < 2.5:
-                runs = [(0.0, t - half / length), (t + half / length, 1.0)]
-        for r0, r1 in runs:
-            count = max(1, round((r1 - r0) * length / 3))
-            for k in range(count):
-                t0, t1 = r0 + (r1 - r0) * k / count, r0 + (r1 - r0) * (k + 1) / count
-                a = (u0 + (u1 - u0) * t0, v0 + (v1 - v0) * t0)
-                b = (u0 + (u1 - u0) * t1, v0 + (v1 - v0) * t1)
-                last = k == count - 1
-
-                def panel(
-                    p: Painter,
-                    a: tuple[float, float] = a,
-                    b: tuple[float, float] = b,
-                    last: bool = last,
-                ) -> None:
-                    mesh = [
-                        _tank_at(*a, 0.1),
-                        _tank_at(*b, 0.1),
-                        _tank_at(*b, 2.2),
-                        _tank_at(*a, 2.2),
-                    ]
-                    layer = _tank_layer(p)
-                    layer.polygon(mesh, (70, 74, 70))
-                    _tank_merge(p, layer, None, 0.28)
-                    for z in (0.15, 2.2, 2.45, 2.7):
-                        _tank_hair(p, [_tank_at(*a, z), _tank_at(*b, z)], (66, 68, 66))
-                    for q in (a, b) if last else (a,):
-                        _bar(p, _tank_at(*q), _tank_at(*q, 2.75), 0.1 * M, (92, 96, 98))
-
-                us, vs = (a[0], b[0]), (a[1], b[1])
-                scene.put((min(us), max(us) + 0.05, min(vs), max(vs) + 0.05, 0, 2.8), panel, False)
 
 
 def _tank_on_edge(a: tuple[float, float], b: tuple[float, float], t: float) -> tuple[float, float]:
@@ -2436,14 +2380,14 @@ def tank_factory() -> Sprite:
     L, both of corrugated sheeting painted in olive, khaki, brown and black camouflage under
     sawtooth roofs of glazed ridges, the great doors of the long one open on a tank on the line
     with the next rolling out onto the apron, a new tank churning round a muddy test track,
-    two diesel tanks at a fuel point, a few spruces, and a fence round it all with a guarded
-    gate and the office by it, flying a red flag."""
+    two diesel tanks at a fuel point, a few spruces, and a guarded way in with the office by it,
+    flying a red flag."""
     p = Painter(72, 84, (36, 56))
-    ground = _tank_ground(0.4)
+    ground = _tank_ground(TANK_FOOT)
     scene = _TankScene(ground)
     _tank_yard(scene, 1)
     _tank_road(scene, [(-17, -3), (20, -3), (20, 10), (-17, 10)])
-    _tank_road(scene, [(-4.6, -36), (3.4, -36), (3.4, -3), (-4.6, -3)], 2, 0.4)
+    _tank_road(scene, [(-4.6, -36), (3.4, -36), (3.4, -3), (-4.6, -3)], 2, TANK_FOOT)
     line = _tank_test_track(scene, 17, -10, 8.5, 12.5, 0.0, 7)
 
     def on_line(q: Painter, u: float, v: float) -> None:
@@ -2451,7 +2395,7 @@ def tank_factory() -> Sprite:
 
     _tank_hall(
         scene,
-        (-22, 18, 10, 24),
+        (-23.2, 16.8, 10, 24),
         11,
         6,
         11,
@@ -2471,17 +2415,16 @@ def tank_factory() -> Sprite:
             q, u - 3.7, v + 2.0, 0.0, shade(TANK_OLIVE, 0.7), mud=0, seed=2
         ),
     )
-    _tank_put(scene, 8, 6.2, -math.pi / 2, seed=3, mud=0.0)
+    _tank_put(scene, 6.8, 6.2, -math.pi / 2, seed=3, mud=0.0)
     _tank_churning(scene, line, 30, 4)
-    _tank_fuel_point(scene, 24, 11)
-    _tank_office(scene, -17, -9, -25, -18)
-    fence = _tank_ground(0.9)
-    gate = _tank_on_edge(fence[4], fence[3], 0.25)
-    _tank_gate(scene, *gate, (fence[3][0] - fence[4][0], fence[3][1] - fence[4][1]))
+    _tank_fuel_point(scene, 22, 9.4)
+    _tank_office(scene, -15.5, -7.5, -25, -18)
+    edge = _tank_ground(0.9)
+    gate = _tank_on_edge(edge[4], edge[3], 0.25)
+    _tank_gate(scene, *gate, (edge[3][0] - edge[4][0], edge[3][1] - edge[4][1]))
     _tank_drums(scene, -14, -8, 2, 3)
     _tank_crates(scene, 2, -2, (3, 2))
-    _tank_fence(scene, fence, [(*gate, 4.3)])
-    _tank_walkway(scene, -16.5, 18, 8.6)
+    _tank_walkway(scene, -16.5, 16.8, 8.6)
     for k, (u, v) in enumerate(((-23.0, -15.0), (-20.0, -18.0), (29.0, 1.5), (5.5, -26.3))):
         _tank_pine(scene, u, v, 10.0 + 1.5 * (k % 2), k)
     scene.render(p)
@@ -2495,9 +2438,9 @@ def big_tank_factory() -> Sprite:
     hulls and turrets in grey primer, three new tanks lined up on the apron under floodlights,
     one in desert khaki, a siding where tanks stand chained down on flat wagons by a concrete
     end-loading ramp with the next tank waiting on it, a straight muddy test lane with a tank
-    climbing its earth hump, and a fence round it all with a guarded gate."""
+    climbing its earth hump, and a guarded way in."""
     p = Painter(72, 84, (36, 56))
-    ground = _tank_ground(0.4)
+    ground = _tank_ground(TANK_FOOT)
     scene = _TankScene(ground)
     _tank_yard(scene, 3)
     _tank_road(scene, [(-13, -9), (19, -9), (19, 9), (-13, 9)])
@@ -2513,7 +2456,7 @@ def big_tank_factory() -> Sprite:
 
     _tank_hall(
         scene,
-        (-21, 19, 9, 23),
+        (-22.2, 17.8, 9, 23),
         12.5,
         7,
         31,
@@ -2525,30 +2468,29 @@ def big_tank_factory() -> Sprite:
         _tank_hull_on_blocks(scene, u, v, heading, 3)
     for u, v in ((-16.8, -8.5), (-16.8, -3.5), (-16.8, 1.5)):
         _tank_turret_on_stand(scene, u, v, math.pi, 4)
-    _tank_put(scene, 12, 5.2, -math.pi / 2, seed=3, mud=0.0)
+    _tank_put(scene, 10.8, 5.2, -math.pi / 2, seed=3, mud=0.0)
     for k, u in enumerate((-8, -0.5, 7)):
         _tank_put(
             scene, u, -3.5, -math.pi / 2, TANK_SAND if k == 1 else TANK_OLIVE, seed=10 + k, mud=0.0
         )
-    _tank_siding(scene, -14, 15.2, -22.0)
-    _tank_buffer_stop(scene, -14, -22.0)
-    _tank_flat_wagon(scene, -6.4, -22.0, "tank", 1)
-    _tank_flat_wagon(scene, 8.4, -22.0, "tank", 2)
-    _tank_loading_ramp(scene, 24.5, 15.8, -22.0)
-    _tank_put(scene, 19.3, -22.0, math.pi, z=1.3, seed=6, mud=0.0)
-    _tank_test_lane(scene, 24.0, -17.0, -3.0, (-15.5, 1.6), 5)
-    _tank_churning(scene, [(24.0, -7.0), (24.0, -8.0)], 0, 8, z=0.8, pitch=0.33)
-    _tank_road(scene, [(18, -2.5), (36, -2.5), (36, 3.5), (18, 3.5)], 5, 0.4)
-    fence = _tank_ground(0.9)
-    gate = _tank_on_edge(fence[2], fence[3], 0.25)
-    _tank_gate(scene, *gate, (fence[3][0] - fence[2][0], fence[3][1] - fence[2][1]))
+    _tank_siding(scene, -14, 15.2, -21.0)
+    _tank_buffer_stop(scene, -14, -21.0)
+    _tank_flat_wagon(scene, -6.4, -21.0, "tank", 1)
+    _tank_flat_wagon(scene, 8.4, -21.0, "tank", 2)
+    _tank_loading_ramp(scene, 23.5, 15.8, -21.0)
+    _tank_put(scene, 19.3, -21.0, math.pi, z=1.3, seed=6, mud=0.0)
+    _tank_test_lane(scene, 22.5, -17.0, -3.0, (-13.5, 1.6), 5)
+    _tank_churning(scene, [(22.5, -5.0), (22.5, -6.0)], 0, 8, z=0.8, pitch=0.33)
+    _tank_road(scene, [(18, -2.5), (36, -2.5), (36, 3.5), (18, 3.5)], 5, TANK_FOOT)
+    edge = _tank_ground(0.9)
+    gate = _tank_on_edge(edge[2], edge[3], 0.25)
+    _tank_gate(scene, *gate, (edge[3][0] - edge[2][0], edge[3][1] - edge[2][1]))
     _tank_drums(scene, -10, 3, 2, 2)
     _tank_crates(scene, 13.5, -8, (3, 2, 1))
-    _tank_fence(scene, fence, [(*gate, 4.3)])
-    _tank_walkway(scene, -12.5, 19, 7.6)
+    _tank_walkway(scene, -12.5, 17.8, 7.6)
     _tank_floodlight(scene, -11.5, -8.0)
     _tank_floodlight(scene, 17.0, -6.5)
-    for k, (u, v) in enumerate(((30.5, 6.0), (-9.5, -28.5))):
+    for k, (u, v) in enumerate(((29.5, 5.5), (-9.5, -28.5))):
         _tank_pine(scene, u, v, 10.5, k + 3)
     scene.render(p)
     return p.sprite()
@@ -2561,13 +2503,13 @@ def mega_tank_factory() -> Sprite:
     on tanks on the line; a column of new tanks, one in desert khaki, rolling to the siding
     where an ochre gantry lowers one onto a flat wagon beside another chained down; a test
     ground of churned mud where a tank climbs a steep earth ramp nose to the sky and another
-    wades through a water trench pushing a bow wave; floodlights, guard towers and a gate in the
-    fence round it all."""
+    wades through a water trench pushing a bow wave; floodlights, guard towers and a guarded way
+    in."""
     p = Painter(72, 92, (36, 64))
-    ground = _tank_ground(0.4)
+    ground = _tank_ground(TANK_FOOT)
     scene = _TankScene(ground)
     _tank_yard(scene, 5)
-    _tank_road(scene, [(-36, -3), (20, -3), (20, 4), (-36, 4)], 0, 0.4)
+    _tank_road(scene, [(-36, -3), (20, -3), (20, 4), (-36, 4)], 0, TANK_FOOT)
     _tank_road(scene, [(-19, -19.5), (19, -19.5), (19, -13.5), (-19, -13.5)], seed=2)
 
     def mud(p: Painter) -> None:
@@ -2602,7 +2544,7 @@ def mega_tank_factory() -> Sprite:
 
     _tank_hall(
         scene,
-        (-22, 18, 4, 10),
+        (-24.5, 15.5, 4, 10),
         10,
         8,
         41,
@@ -2611,32 +2553,31 @@ def mega_tank_factory() -> Sprite:
         rise=1.9,
         line=on_line,
     )
-    _tank_nave(scene, (-22, 18, 10, 19), 17, 3.6, 51, 10, _TankDoor(4.5, 6.8, 8.0), on_nave)
-    _tank_hall(scene, (-22, 18, 19, 24), 10, 8, 61, (), (), rise=1.9)
-    _tank_put(scene, 10, 0.2, -math.pi / 2, seed=13, mud=0.0)
-    _tank_put(scene, 21.9, 14.5, 0.0, seed=14, mud=0.1)
+    _tank_nave(scene, (-24.5, 15.5, 10, 19), 17, 3.6, 51, 10, _TankDoor(4.5, 6.8, 8.0), on_nave)
+    _tank_hall(scene, (-24.5, 15.5, 19, 24), 10, 8, 61, (), (), rise=1.9)
+    _tank_put(scene, 7.5, 0.2, -math.pi / 2, seed=13, mud=0.0)
+    _tank_put(scene, 19.4, 14.5, 0.0, seed=14, mud=0.1)
     for k, u in enumerate((-12.0, -3.0, 6.0, 15.0)):
         _tank_put(
             scene, u, -16.5, math.pi, TANK_SAND if k == 2 else TANK_OLIVE, seed=20 + k, mud=0.15
         )
-    _tank_siding(scene, -16.5, 16, -25.3)
-    _tank_buffer_stop(scene, -16.5, -25.3)
-    _tank_flat_wagon(scene, -8.4, -25.3, "none", 1)
-    _tank_flat_wagon(scene, 6.6, -25.3, "tank", 2)
-    _tank_gantry(scene, -15, -1.5, -28.6, -21.4, -8.4, 9.5, -25.3, "tank")
+    _tank_siding(scene, -15.6, 16, -23.8)
+    _tank_buffer_stop(scene, -15.6, -23.8)
+    _tank_flat_wagon(scene, -7.8, -23.8, "none", 1)
+    _tank_flat_wagon(scene, 7.0, -23.8, "tank", 2)
+    _tank_gantry(scene, -13.0, 0.5, -27.1, -19.9, -7.8, 9.5, -23.8, "tank")
     _tank_embankment(scene, 24.5, -3.0, 3.5, 3.2)
     _tank_churning(scene, [(24.5, 0.25), (24.5, 1.25)], 0, 31, z=1.6, pitch=0.457)
     _tank_trench(scene, 17.5, 28.3, -11.5, -7.0, 7)
     _tank_fording(scene, 22.5, -9.2, -math.pi / 2, 32)
-    _tank_watchtower(scene, -21.5, -18.0)
-    _tank_watchtower(scene, 29.8, 2.6)
-    fence = _tank_ground(0.9)
-    gate = _tank_on_edge(fence[5], fence[0], 0.3)
-    _tank_gate(scene, *gate, (fence[0][0] - fence[5][0], fence[0][1] - fence[5][1]))
+    _tank_watchtower(scene, -20.0, -16.5)
+    _tank_watchtower(scene, 28.0, 3.5)
+    edge = _tank_ground(0.9)
+    gate = _tank_on_edge(edge[5], edge[0], 0.3)
+    _tank_gate(scene, *gate, (edge[0][0] - edge[5][0], edge[0][1] - edge[5][1]))
     _tank_crates(scene, -14, -7.5, (3, 2))
     _tank_drums(scene, 13.5, -8.5, 2, 3)
-    _tank_fence(scene, fence, [(*gate, 4.3)])
-    _tank_walkway(scene, -21.5, 18, 3.4)
+    _tank_walkway(scene, -24, 15.5, 3.4)
     _tank_floodlight(scene, -19.5, -10.5)
     _tank_floodlight(scene, 16.5, -10.5)
     scene.render(p)

@@ -1317,7 +1317,9 @@ def mega_gasworks() -> Sprite:
     at the gate."""
     rng = random.Random(47)
     p = Painter(104, 140, (52, 96))
-    f = Frame(-38.5 * METRE, 0)
+    # The works drawn a little up and left of the middle of its cell, so its front keeps inside
+    # the game's fence round the cell (railroads.ui.pixel.scenery.FOOT_REACH).
+    f = Frame(-38.5 * METRE - 2.0, -1.6)
     _gas_yard(
         p,
         f,
@@ -1325,16 +1327,16 @@ def mega_gasworks() -> Sprite:
             (-6, 8),
             (3, -1),
             (12, -10),
-            (22, -12),
-            (40, -7.5),
-            (50, 1),
-            (54, 13),
+            (22, -10),
+            (39, -5.5),
+            (47, 3),
+            (50, 13.5),
             (50, 24),
             (37, 37),
-            (20, 50),
-            (0, 50),
-            (-8, 38),
-            (-9, 18),
+            (20.5, 46),
+            (5.5, 42.5),
+            (-1.5, 34),
+            (-6, 18),
         ],
         rng,
     )
@@ -1347,29 +1349,29 @@ def mega_gasworks() -> Sprite:
             (28, 34, 8.5),
             (32, 10, 9),
             (14, -3, 5),
-            (51, 17, 3),
-            (52, 11, 3),
+            (49.0, 18.5, 3),
+            (50.0, 21.5, 3),
         ],
     )
     _gas_holder(p, f, 5, 33, 11.0, (6.6, 6.5, 6.3, 6.0), [9.6, 19.2, 28.8, 38.4], 16)
     _gas_spiral_holder(p, f, 28, 34, 7.8, 7.0, (6.0, 5.8, 3.4), 12)
-    _gas_scrubber(p, f, 50.5, 19.0, 1.5, 12.5)
-    _gas_condenser(p, f, 49.0, 12.5, 3, 7.5)
+    _gas_condenser(p, f, 47.0, 22.5, 3, 7.5)
+    _gas_scrubber(p, f, 48.5, 20.5, 1.5, 12.5)
     _gas_spiral_holder(p, f, 4, 10, 7.8, 7.0, (6.2, 6.0, 5.8), 12, GAS_GUIDE_GREEN, GAS_BELL_GREY)
     _gas_retort_house(
         p, f, (16.5, 46.5, 2.0, 15.0), 13.0, 5.0, 10, rng, doors=(2, 5, 8), end_door=6.5
     )
-    _gas_coal(p, f, 49.6, 6.6, 2.4, 2.6, 2.4, rng)
-    _gas_flare(p, f, 50.5, 1.5, 5.5)
-    _gas_siding(p, f, 20.0, 46.0, -2.6)
+    _gas_coal(p, f, 48.1, 12.0, 1.5, 2.4, 2.0, rng)
+    _gas_flare(p, f, 47.6, 4.0, 5.5)
+    _gas_siding(p, f, 20.0, 45.0, -2.6)
     for u in (25.5, 33.0, 40.5):
         _gas_wagon(p, f, u, -2.6, rng)
     _gas_pipe(p, f, [(14.0, 1.5, 0.6), (14.0, 3.5, 0.6), (11.5, 3.5, 0.6), (11.5, 3.5, 1.6)], 0.6)
     _gas_purifiers(p, f, 10.0, -2.2, 2)
     _gas_purifiers(p, f, 10.0, -6.8, 2)
     _gas_gantry(p, f, (9.2, 18.7, -7.8, 2.0), 6.0, GAS_GUIDE_GREEN)
-    _gas_coke(p, f, 25.5, -9.0, 3.2, 2.4, 2.4, rng)
-    _gas_barrow(p, f, 29.5, -10.2)
+    _gas_coke(p, f, 25.5, -7.4, 3.2, 2.4, 2.4, rng)
+    _gas_barrow(p, f, 29.0, -8.4)
     _gas_coke(p, f, 19.5, -9.6, 2.0, 1.6, 1.6, rng)
     _gas_lamp(p, f, 14.5, -9.5)
     _gas_lamp(p, f, 34.0, -7.5)
