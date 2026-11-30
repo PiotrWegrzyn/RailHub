@@ -245,7 +245,7 @@ def draw_shares(row: BuildingRow, where: str) -> tuple[bool, int] | None:
                 tip(hint)
             for value in (last, forecast):
                 imgui.table_next_column()
-                if tip:
+                if hint:
                     imgui.text(value)
                 else:
                     colored(BRASS, value)

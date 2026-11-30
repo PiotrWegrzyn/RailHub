@@ -1258,3 +1258,34 @@ def test_a_frame_that_comes_an_hour_late_lets_only_a_moment_of_play_pass(context
 
     assert app.clock.months == 0
     assert app.clock.seconds == pytest.approx(app_module.MOST_SECONDS_A_FRAME * app.clock.speed)
+
+
+def test_a_click_while_a_month_is_half_done_finishes_the_month_first(
+    context: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(app_module, "MONTH_FRAME_SECONDS", 0.0)
+    app = made_app()
+    app.clock.seconds = app.clock.seconds_per_month - 0.001
+    frame(app)
+    turning = app._turning is not None
+
+    imgui.get_io().add_mouse_button_event(0, True)
+    frame(app)
+
+    assert turning
+    assert app._turning is None
+
+
+def test_a_disabled_control_is_greyed_out(context: None, monkeypatch: pytest.MonkeyPatch) -> None:
+    app = made_app()
+    alphas: list[float] = []
+
+    def draw_disabled() -> None:
+        imgui.begin_disabled(True)
+        alphas.append(imgui.get_style().alpha)
+        imgui.end_disabled()
+
+    monkeypatch.setattr(app.help, "draw", draw_disabled)
+    frame(app)
+
+    assert alphas == [pytest.approx(imgui.get_style().disabled_alpha)]
