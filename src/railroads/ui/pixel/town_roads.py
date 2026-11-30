@@ -314,7 +314,7 @@ def _cells_beside(a: Corner, b: Corner, grid: HexGrid) -> tuple[Cell, Cell] | No
     dx, dy = bx - ax, by - ay
     length = math.hypot(dx, dy)
     nx, ny = -dy / length * 0.1, dx / length * 0.1
-    one, two = _cell_at(mx + nx, my + ny), _cell_at(mx - nx, my - ny)
+    one, two = cell_at_point(mx + nx, my + ny), cell_at_point(mx - nx, my - ny)
     if one == two:
         return None
     for cell in (one, two):
@@ -325,7 +325,7 @@ def _cells_beside(a: Corner, b: Corner, grid: HexGrid) -> tuple[Cell, Cell] | No
     return one, two
 
 
-def _cell_at(x: float, y: float) -> Cell:
+def cell_at_point(x: float, y: float) -> Cell:
     """HexGrid.cell_at for one point, without numpy, which is many times slower for one."""
     px, py = x - 0.5, y - HEX_RADIUS
     q, r = px - py / math.sqrt(3), py * 2 / math.sqrt(3)

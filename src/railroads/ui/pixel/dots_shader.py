@@ -1,16 +1,14 @@
-"""The zoomed-out map's building dots drawn by the graphics card: every building's dot is two
-triangles in one buffer, handed over once each time the buildings change, and the dots on screen
-are drawn into a texture the size of the map area in a single call whenever the view moves. imgui
-would take a call for each dot, and with thousands of buildings on screen those calls took most
-of a zoomed-out frame.
-
-Each dot covers the same device pixels as imgui's filled rectangle of the same corners
-(railroads.ui.buildings.draw_building_dots), in the same order, so the map looks the same. Where
-the window smooths the edges of what it draws (the browser's canvas does), a pixel a dot's edge
-crosses takes as much of the dot's colour as the dot covers of it, as there.
+"""The zoomed-out map's buildings drawn by the graphics card, each as a round badge like a map's
+key: its face in the colour of its kind of building, its rim in the colour of its rarity, and a
+glyph for its kind once it is big enough to read (icon_looks). Every building's badge is two
+triangles in one buffer, handed over once each time the buildings change, and the badges on
+screen are drawn into a texture the size of the map area in a single call whenever the view
+moves. imgui would take a call for each, and with thousands of buildings on screen those calls
+took most of a zoomed-out frame.
 
 It reaches OpenGL as the ground shader does (railroads.ui.pixel.ground_shader), and DotShader.make
-returns None where that can't run, for the map to draw the dots one by one."""
+returns None where that can't run, for the map to draw the buildings as dots one by one
+(railroads.ui.buildings.draw_building_dots)."""
 
 import ctypes
 import sys
@@ -18,6 +16,10 @@ import sys
 import numpy as np
 import numpy.typing as npt
 
+from railroads.sim import goods
+from railroads.sim.constructions import BuildingKind
+from railroads.sim.ports import TIER_COLOURS
+from railroads.sim.rarity import RARITY
 from railroads.ui.pixel.gl_util import (
     GL,
     HEADER,
@@ -28,6 +30,7 @@ from railroads.ui.pixel.gl_util import (
     uniform,
 )
 from railroads.ui.pixel.ground_glsl import VERTEX as WHOLE_TARGET
+from railroads.ui.pixel.ground_glsl import glsl_number
 
 VERTEX = """layout(location = 0) in vec2 place;
 layout(location = 1) in vec2 corner;
@@ -41,28 +44,106 @@ uniform vec2 size;
 uniform float fringe;
 out vec4 shade;
 flat out vec4 box;
+flat out int shape;
 void main() {
+    shape = int(round((1.0 - tint.a) * 255.0));
     float half_size = max(1.0, unit * radius);
     vec2 middle = to_screen * place + origin;
     box = vec4(middle - half_size, middle + half_size) * density;
-    vec2 pixel = (middle + corner * half_size) * density + corner * fringe;
+    vec2 pixel = (middle + corner * half_size) * density + corner * max(fringe, 1.0);
     gl_Position = vec4(pixel / size * 2.0 - 1.0, 0.0, 1.0);
-    shade = tint;
+    shade = vec4(tint.rgb, 1.0);
 }
 """
 
 FRAGMENT = """in vec4 shade;
 flat in vec4 box;
+flat in int shape;
 uniform float fringe;
 out vec4 colour;
-void main() {
-    float cover = 1.0;
-    if (fringe > 0.0) {
-        vec2 low = floor(gl_FragCoord.xy);
-        vec2 inside = clamp(min(box.zw, low + 1.0) - max(box.xy, low), 0.0, 1.0);
-        cover = inside.x * inside.y;
+const vec3 KINDS[@KIND_COUNT@] = vec3[@KIND_COUNT@](@KIND_COLOURS@);
+
+const float PI = 3.14159265;
+
+bool in_box(vec2 p, vec2 middle, vec2 half_size) {
+    return all(lessThan(abs(p - middle), half_size));
+}
+bool in_segment(vec2 p, vec2 a, vec2 b, float half_width) {
+    vec2 ab = b - a;
+    float t = clamp(dot(p - a, ab) / dot(ab, ab), 0.0, 1.0);
+    return length(p - a - ab * t) < half_width;
+}
+bool in_ellipse(vec2 p, vec2 middle, vec2 radii, float turn) {
+    vec2 q = p - middle;
+    q = vec2(cos(turn) * q.x + sin(turn) * q.y, -sin(turn) * q.x + cos(turn) * q.y) / radii;
+    return dot(q, q) < 1.0;
+}
+
+// Whether the point `p` of a badge (its middle at 0, its edge half a unit away) lies on the
+// glyph of its kind of building: a house for homes, a sprouting plant for farms, a pick for
+// mines, a works under its sawtooth roof with its chimney for works and a star for the rest.
+bool on_glyph(vec2 p) {
+    if (shape == @HOME@) {
+        bool roof = p.y > -0.27 && p.y < -0.01 && abs(p.x) < 0.27 * (p.y + 0.27) / 0.26;
+        return roof || in_box(p, vec2(0.0, 0.1), vec2(0.17, 0.12));
     }
-    colour = vec4(shade.rgb * cover, cover);
+    if (shape == @FARM@) {
+        return in_segment(p, vec2(0.0, 0.27), vec2(0.0, -0.2), 0.045)
+            || in_ellipse(p, vec2(-0.12, -0.02), vec2(0.13, 0.065), 0.6)
+            || in_ellipse(p, vec2(0.12, -0.12), vec2(0.13, 0.065), -0.6);
+    }
+    if (shape == @MINE@) {
+        vec2 top = vec2(0.08, -0.1);
+        vec2 along = normalize(vec2(0.33, -0.36));
+        vec2 across = vec2(-along.y, along.x);
+        vec2 q = p - top;
+        float a = dot(q, across);
+        float b = dot(q, along);
+        bool head = abs(b + 1.1 * a * a - 0.02) < 0.05 && abs(a) < 0.3;
+        return head || in_segment(p, vec2(-0.22, 0.26), top, 0.045);
+    }
+    if (shape == @WORKS@) {
+        if (in_box(p, vec2(0.17, -0.12), vec2(0.045, 0.15))) return true;
+        if (abs(p.x) > 0.27 || p.y > 0.24) return false;
+        float roof = 0.02 - 0.14 * fract((p.x + 0.27) / 0.18);
+        return p.y > roof;
+    }
+    float a = atan(p.x, -p.y);
+    float sector = 2.0 * PI / 5.0;
+    float f = abs(mod(a + sector / 2.0, sector) - sector / 2.0);
+    vec2 q = length(p) * vec2(cos(f), sin(f));
+    vec2 tip = vec2(0.3, 0.0);
+    vec2 notch = 0.13 * vec2(cos(sector / 2.0), sin(sector / 2.0));
+    vec2 edge = notch - tip;
+    return edge.x * (q.y - tip.y) - edge.y * (q.x - tip.x) >= 0.0 || length(p) < 0.12;
+}
+
+void main() {
+    vec2 size = box.zw - box.xy;
+    vec3 rarity = shade.rgb;
+    vec2 middle = (box.xy + box.zw) * 0.5;
+    float radius = size.x * 0.5;
+    vec2 at = gl_FragCoord.xy - middle;
+    float cover = clamp(radius + 0.5 - length(at), 0.0, 1.0);
+    float shadow = clamp(radius + 0.5 - length(at - vec2(1.0)), 0.0, 1.0) * @SHADOW@;
+    vec3 face = KINDS[shape];
+    vec3 rgb = face;
+    if (size.x >= @RINGED_FROM@) {
+        float rim = max(@THINNEST_RIM@, size.x * @RIM@);
+        float ring = clamp(length(at) - (radius - rim) + 0.5, 0.0, 1.0);
+        float edge = clamp(length(at) - (radius - 0.8) + 0.5, 0.0, 1.0);
+        rgb = mix(mix(face, rarity, ring), rarity * 0.45, edge);
+    }
+    if (size.x >= @GLYPHS_FROM@) {
+        float on = 0.0;
+        for (int i = 0; i < 4; i++) {
+            vec2 offset = vec2(i % 2 == 0 ? -0.25 : 0.25, i < 2 ? -0.25 : 0.25);
+            if (on_glyph((at + offset) / size.x)) on += 0.25;
+        }
+        float light = dot(face, vec3(0.3, 0.59, 0.11));
+        rgb = mix(rgb, light > 0.6 ? face * @GLYPH@ : vec3(0.98, 0.96, 0.9), on);
+    }
+    colour = vec4(rgb * cover, cover + shadow * (1.0 - cover));
 }
 """
 
@@ -83,6 +164,47 @@ VERTEX_KIND = np.dtype(
     [("place", np.float32, 2), ("corner", np.float32, 2), ("radius", np.float32),
      ("tint", np.uint8, 4)]
 )  # fmt: skip
+# What each building is drawn as when zoomed out: a badge ICON cells either way of it, its face in
+# the colour of its kind (KIND_COLOURS), rimmed in the colour of its rarity (railroads.sim.rarity)
+# RIM of its width and at least THINNEST_RIM pixels, with a glyph for its kind, white on a dark
+# face and GLYPH as dark as a light one. Its kind is kept in its colour's alpha (255 less it):
+# homes under a house, farms (what grows on the land) under a plant, mines (what is dug from it)
+# under a pick, works under a works and the rest, the buildings that only take, under a star. A
+# badge less than RINGED_FROM device pixels across is a dot in its kind's colour, and shows its
+# glyph from GLYPHS_FROM; each casts a shadow SHADOW dark a pixel down and to the right.
+HOME, FARM, MINE, WORKS, OTHER = range(5)
+KIND_COLOURS = (
+    (196, 72, 56),
+    (232, 206, 132),
+    (84, 82, 92),
+    (232, 128, 46),
+    (244, 240, 230),
+)
+ICON = 0.23
+RIM = 0.17
+THINNEST_RIM = 1.5
+GLYPH = 0.3
+RINGED_FROM = 4.0
+GLYPHS_FROM = 8.0
+SHADOW = 0.35
+# Homes, by the tier of their roofs, and what is dug from the ground rather than grown on it.
+HOMES = frozenset((*goods.HOMES, BuildingKind.SKYSCRAPER))
+DUG = frozenset(
+    (
+        BuildingKind.MINE,
+        BuildingKind.IRON_MINE,
+        BuildingKind.COPPER_MINE,
+        BuildingKind.GOLD_MINE,
+        BuildingKind.SILVER_MINE,
+        BuildingKind.DIAMOND_MINE,
+        BuildingKind.OIL_WELL,
+        BuildingKind.SALT_WORKS,
+        BuildingKind.SALT_CATHEDRAL,
+        BuildingKind.CLAY_PIT,
+        BuildingKind.SAND_PIT,
+        BuildingKind.LIMESTONE_QUARRY,
+    )
+)
 # The corners of a dot's two triangles.
 CORNERS = np.array([(-1, -1), (1, -1), (1, 1), (-1, -1), (1, 1), (-1, 1)], dtype=np.float32)
 GL_TRIANGLES = 0x0004
@@ -92,6 +214,26 @@ GL_ONE_MINUS_SRC_ALPHA = 0x0303
 GL_COLOR_BUFFER_BIT = 0x4000
 GL_SAMPLES = 0x80A9
 GL_DYNAMIC_DRAW = 0x88E8
+
+
+def icon_of(kind: BuildingKind) -> int:
+    """The glyph on a building's badge."""
+    if kind in HOMES:
+        return HOME
+    if kind in goods.RECIPES:
+        return WORKS
+    if kind in goods.MAKES:
+        return MINE if kind in DUG else FARM
+    return OTHER
+
+
+def icon_looks(kinds: list[BuildingKind]) -> tuple[npt.NDArray[np.float64], npt.NDArray[np.uint8]]:
+    """Each building's badge size in cells and its RGBA: the colour of its rarity, its glyph in
+    the alpha."""
+    colours = np.array(
+        [(*TIER_COLOURS[RARITY[kind]], 255 - icon_of(kind)) for kind in kinds], dtype=np.uint8
+    ).reshape(-1, 4)
+    return np.full(len(kinds), ICON), colours
 
 
 def dot_vertices(
@@ -110,6 +252,29 @@ def dot_vertices(
     vertices["radius"] = np.asarray(radii, dtype=np.float32)[:, None]
     vertices["tint"] = np.asarray(colours, dtype=np.uint8)[:, None, :]
     return vertices.reshape(-1)
+
+
+def _named(source: str) -> str:
+    names = {
+        "HOME": str(HOME),
+        "FARM": str(FARM),
+        "MINE": str(MINE),
+        "WORKS": str(WORKS),
+        "RINGED_FROM": glsl_number(RINGED_FROM),
+        "GLYPHS_FROM": glsl_number(GLYPHS_FROM),
+        "SHADOW": glsl_number(SHADOW),
+        "RIM": glsl_number(RIM),
+        "THINNEST_RIM": glsl_number(THINNEST_RIM),
+        "KIND_COUNT": str(len(KIND_COLOURS)),
+        "KIND_COLOURS": ", ".join(
+            f"vec3({', '.join(glsl_number(v / 255) for v in rgb)})" for rgb in KIND_COLOURS
+        ),
+        "GLYPH": glsl_number(GLYPH),
+    }
+    for name, value in names.items():
+        source = source.replace(f"@{name}@", value)
+    assert "@" not in source
+    return source
 
 
 class DotShader:
@@ -158,7 +323,7 @@ class DotShader:
         try:
             # The browser's canvas smooths edges, though GL says its framebuffer has no samples.
             smooth = sys.platform == "emscripten" or int(GL.glGetIntegerv(GL_SAMPLES)) > 1
-            dots = gl_program(HEADER + VERTEX, HEADER + FRAGMENT)
+            dots = gl_program(HEADER + _named(VERTEX), HEADER + _named(FRAGMENT))
             unmultiply = gl_program(HEADER + WHOLE_TARGET, HEADER + UNMULTIPLY)
             return cls(dots, unmultiply, smooth)
         except Exception:  # noqa: BLE001 - any GL failure means drawing the dots with imgui

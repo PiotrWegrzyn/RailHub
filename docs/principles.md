@@ -160,20 +160,20 @@ The ideas every change to the game should follow.
   in how many more units it makes, counted only where each unit meets a need on its own (food,
   drink, heating, common goods), plus those in how much more they are worth, plus half of those in
   how many fewer cars they fill, plus a quarter of those in how far its trade (below) is above
-  $1,000 a month, or minus where it is below. A common work gets about one doubling, a rare one
+  $1,330 a month, or minus where it is below. A common work gets about one doubling, a rare one
   two, an epic one three and a legendary one four: a multiplier earns a little more than it takes,
   a concentrator about three times as much.
 - What the railway earns on is a building's trade: the worth of all it takes and all it gives in a
   month at full output, at 1850 prices, the same measure for a farm that only gives, a works that
   takes and gives and a power plant that only takes. Its rarity sets how big it may be: up to about
-  $2,500 for a common building, $7,500 for a rare one, $20,000 for an epic one and more for a
+  $3,300 for a common building, $10,000 for a rare one, $26,700 for an epic one and more for a
   legendary one. Trade is an advantage like any other: a building with few others, like digging a
   hole and filling it again, makes up for them with a big trade, and a bakery's small trade is made
   up for by the food it multiplies.
 - A building with only one side, a raw producer that only gives or a buyer that only takes, is
   weighed by that side: one doubling for needing nothing brought or giving nothing back, plus half
-  of those in how far its trade is above $400 a month, plus half of those in how far a full car of
-  its goods is worth more than $3,000. The bonus goods it takes count in its trade. So a power
+  of those in how far its trade is above $530 a month, plus half of those in how far a full car of
+  its goods is worth more than $4,000. The bonus goods it takes count in its trade. So a power
   plant swallowing one dear good by the trainload is a great buyer and a house wanting a little of
   everything a poor one.
 - Every building loses half a doubling for every doubling of the kinds of goods it must be

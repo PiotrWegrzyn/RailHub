@@ -21,8 +21,10 @@ from railroads.sim.company import (
 )
 from railroads.sim.lots import START_LOTS
 from railroads.sim.tilemap import START_SHARE
+from railroads.ui import kit
 from railroads.ui.menu_scene import MenuScene
-from railroads.ui.ornate import DEEP, EDGE, GLOW, bar_buttons, frame_rect, rule, spaced, spaced_text
+from railroads.ui.ornate import spaced, spaced_text
+from railroads.ui.palette import BONE, BRONZE, WALNUT
 from railroads.ui.save_files import (
     IN_BROWSER,
     BrowserFiles,
@@ -31,7 +33,7 @@ from railroads.ui.save_files import (
     save_files,
 )
 from railroads.ui.saves_window import draw_save_list
-from railroads.ui.theme import BRASS, GONE, TEXT, TEXT_DIM, color_u32, colored, tip
+from railroads.ui.theme import BRASS, GONE, colored, rgba_u32, tip
 from railroads.version import VERSION
 from railroads.words import counted, dollars
 
@@ -41,28 +43,20 @@ CASH_STEP = 10_000
 MOST_CASH = 10_000_000
 SEEDS = 1_000_000
 GAME_TITLE_SCALE = 2.0
-# The room on the title's brass plate round the name: at its ends and above and below it.
-PLATE_SIDE = 40.0
-PLATE_EDGE = 12.0
-PLATE_RIM = (0.3, 0.19, 0.07, 1.0)
-PLATE_FACE = (0.74, 0.54, 0.25, 1.0)
-PLATE_SHEEN = (0.95, 0.78, 0.46, 0.45)
-PLATE_SHADE = (0.35, 0.22, 0.08, 0.35)
-PLATE_BEAD = (0.4, 0.26, 0.09, 0.9)
-PLATE_LIT = (1.0, 0.9, 0.66, 0.55)
-PLATE_SUNK = (0.2, 0.12, 0.05, 1.0)
-ENAMEL = (0.1, 0.075, 0.06, 0.96)
-ENAMEL_SHEEN = (1.0, 0.92, 0.8, 0.035)
-ENAMEL_LIT = (1.0, 0.85, 0.6, 0.12)
-TEXT_SOFT = (0.86, 0.8, 0.71, 1.0)
-# The room round the menu inside its frame, and the panel behind it.
-PANEL_PAD = 20.0
+# The room round the game's name on the wood, above and below it, and how far its bronze lines
+# stand from it.
+TITLE_EDGE = 10.0
+TITLE_GAP = 14.0
+# The menu's frame, as the windows' (railroads.ui.kit): fluted walnut WOOD_PAD round a cream page
+# with PAGE_PAD inside it round the menu.
+WOOD_PAD = 12.0
+PAGE_PAD = 16.0
+PANEL_PAD = WOOD_PAD + PAGE_PAD
 # The share of the screen from its top in the middle of which the panel stands, as far as it
 # fits, over the back of the layout behind it.
 PANEL_SPACE = 0.4
 # How fast the menu grows or shrinks to what it holds: the share of the way a second.
 MENU_EASING = 14.0
-PANEL_BG = (DEEP[0], DEEP[1], DEEP[2], 0.94)
 
 Page = Literal["main", "new", "load"]
 
@@ -186,72 +180,68 @@ class MainMenu:
         width, height = imgui.get_window_size()
         low = imgui.get_window_pos()
         self.scene.draw(low, imgui.ImVec2(low.x + width, low.y + height))
+        if _layout_only():
+            return None
         top = max(16.0, (height * PANEL_SPACE - self._height) / 2)
         imgui.set_cursor_pos(((width - MENU_WIDTH) / 2 - PANEL_PAD, top))
-        # A child window of the menu's width, so headers and lines end where the buttons do.
-        imgui.push_style_color(imgui.Col_.child_bg, imgui.ImVec4(*PANEL_BG))
-        imgui.push_style_var(imgui.StyleVar_.window_padding, imgui.ImVec2(PANEL_PAD, PANEL_PAD))
-        flags = imgui.ChildFlags_.always_use_window_padding.value
-        if not self._shown:
-            flags |= imgui.ChildFlags_.auto_resize_y.value
         no_scroll = (
             imgui.WindowFlags_.no_scrollbar.value | imgui.WindowFlags_.no_scroll_with_mouse.value
         )
+        imgui.push_style_color(imgui.Col_.child_bg, imgui.ImVec4(*WALNUT))
+        imgui.push_style_var(imgui.StyleVar_.child_rounding, kit.WINDOW_ROUNDING)
+        imgui.push_style_var(imgui.StyleVar_.window_padding, imgui.ImVec2(WOOD_PAD, WOOD_PAD))
+        flags = imgui.ChildFlags_.always_use_window_padding.value
+        if not self._shown:
+            flags |= imgui.ChildFlags_.auto_resize_y.value
         imgui.begin_child("##menu", (MENU_WIDTH + 2 * PANEL_PAD, self._shown), flags, no_scroll)
-        imgui.pop_style_var()
-        imgui.push_item_width(MENU_WIDTH)
+        kit.draw_wood()
         _draw_title()
-        imgui.spacing()
-        if self.error:
-            imgui.push_text_wrap_pos(imgui.get_cursor_pos_x() + MENU_WIDTH)
-            colored(GONE, self.error)
-            imgui.pop_text_wrap_pos()
-        imgui.spacing()
-        with bar_buttons():
+        # The page as wide as the menu and its margins, as tall as what it holds.
+        imgui.push_style_var(imgui.StyleVar_.window_padding, imgui.ImVec2(PAGE_PAD, PAGE_PAD))
+        page = (
+            imgui.ChildFlags_.always_use_window_padding.value
+            | imgui.ChildFlags_.auto_resize_y.value
+        )
+        imgui.begin_child("##menu page", (MENU_WIDTH + 2 * PAGE_PAD, 0), page, no_scroll)
+        imgui.pop_style_var()
+        with kit.page_on_wood(0.0):
+            imgui.push_item_width(MENU_WIDTH)
+            if self.error:
+                imgui.push_text_wrap_pos(imgui.get_cursor_pos_x() + MENU_WIDTH)
+                colored(GONE, self.error)
+                imgui.pop_text_wrap_pos()
+                imgui.spacing()
             choice = {"main": self._draw_main, "new": self._draw_new, "load": self._draw_load}[
                 self.page
             ]()
-        imgui.pop_item_width()
-        content = imgui.get_cursor_pos_y() - imgui.get_style().item_spacing.y + PANEL_PAD
+            imgui.pop_item_width()
         imgui.end_child()
+        content = imgui.get_cursor_pos_y() - imgui.get_style().item_spacing.y + WOOD_PAD
+        imgui.end_child()
+        imgui.pop_style_var(2)
         imgui.pop_style_color()
         self._shown = grown_towards(self._shown, content, imgui.get_io().delta_time)
         if self.page == "main" or not self._height:
             self._height = content
-        frame_rect(
-            imgui.get_window_draw_list(),
-            imgui.get_item_rect_min(),
-            imgui.get_item_rect_max(),
-            imgui.get_style().child_rounding,
-        )
         draw_version()
         return choice
 
-    def _button(self, label: str, icon: str = "") -> bool:
-        return plaque(label, icon, MENU_WIDTH)
+    def _button(self, label: str, icon: str = "", main: bool = False) -> bool:
+        """A kit button the width of the menu, its icon before its label, with the thicker rim
+        of a page's main button if `main`."""
+        return kit.button(f"{icon}  {label}", (MENU_WIDTH, BUTTON_HEIGHT), main=main)
 
     def _fold(self, label: str) -> bool:
-        """A heading the width of the menu, in spaced capitals with a caret and a fading rule,
-        that opens or folds away what follows it; returns whether it is open."""
+        """A row the width of the menu that opens or folds away what follows it; returns
+        whether it is open."""
         opened = label in self._unfolded
-        height = imgui.get_frame_height()
-        if imgui.invisible_button(f"##fold{label}", (MENU_WIDTH, height)):
+        if kit.arrow_row(label, f"##fold{label}", opened=opened):
             self._unfolded ^= {label}
             opened = not opened
-        low = imgui.get_item_rect_min()
-        draw_list = imgui.get_window_draw_list()
-        caret = fa.ICON_FA_CARET_DOWN if opened else fa.ICON_FA_CARET_RIGHT
-        top = low.y + (height - imgui.get_font_size()) / 2
-        colour = BRASS if opened or imgui.is_item_hovered() else TEXT_DIM
-        draw_list.add_text((low.x, top), color_u32(colour), caret)
-        name = label.upper()
-        spaced_text(draw_list, (low.x + 16, top), name, colour, 0.9)
-        end = low.x + 16 + spaced(name, 0.9) + 10
-        rule(draw_list, end, low.x + MENU_WIDTH, low.y + height / 2, fade_left=False)
         return opened
 
     def _draw_main(self) -> MenuChoice | None:
-        if self._button("New game", fa.ICON_FA_PLAY):
+        if self._button("New game", fa.ICON_FA_PLAY, main=True):
             self.go_to("new")
         if self._button("Tutorial", fa.ICON_FA_GRADUATION_CAP):
             self.error = ""
@@ -303,14 +293,9 @@ class MainMenu:
             self._draw_advanced()
         if self._fold("Cheats"):
             self._draw_cheats()
+        imgui.separator()
         imgui.spacing()
-        at = imgui.get_cursor_screen_pos()
-        middle = at.y + 2
-        draw_list = imgui.get_window_draw_list()
-        rule(draw_list, at.x, at.x + MENU_WIDTH / 2, middle, fade_left=True)
-        rule(draw_list, at.x + MENU_WIDTH / 2, at.x + MENU_WIDTH, middle, fade_left=False)
-        imgui.dummy((MENU_WIDTH, 6))
-        if self._button("Start", fa.ICON_FA_PLAY):
+        if self._button("Start", fa.ICON_FA_PLAY, main=True):
             self.error = ""
             return NewGameChoice(self.settings())
         if self._button("Back", fa.ICON_FA_ARROW_LEFT):
@@ -394,7 +379,7 @@ class MainMenu:
             imgui.pop_text_wrap_pos()
         imgui.text_disabled(f"Saves are kept in {self.saves.folder}")
         imgui.begin_disabled(not loadable)
-        clicked = self._button("Load", fa.ICON_FA_FOLDER_OPEN)
+        clicked = self._button("Load", fa.ICON_FA_FOLDER_OPEN, main=True)
         imgui.end_disabled()
         if self._button("Back", fa.ICON_FA_ARROW_LEFT):
             self.go_to("main")
@@ -404,105 +389,34 @@ class MainMenu:
         return None
 
 
+def _layout_only() -> bool:
+    """Whether the web page asked for the layout behind the menu alone (web/index.html's
+    &backdrop), to take the picture of it the page shows while the game loads."""
+    if not IN_BROWSER:
+        return False
+    import js
+
+    return "backdrop" in str(js.location.search)
+
+
 def _draw_title() -> None:
-    """The game's name cast on a brass plate, as a builder's plate on an engine: a rounded plate
-    with a raised rim and a rivet at each end, the name sunk into it in spaced capitals, between
-    fading rules."""
+    """The game's name on the wood above the menu's page, in spaced bone capitals as the windows'
+    titles (railroads.ui.kit), between bronze lines."""
     draw_list = imgui.get_window_draw_list()
     at = imgui.get_cursor_screen_pos()
+    width = imgui.get_content_region_avail().x
     name = "RAILHUB"
     wide = spaced(name, GAME_TITLE_SCALE)
-    text_height = imgui.get_font_size() * GAME_TITLE_SCALE
-    plate_width = wide + 2 * PLATE_SIDE
-    plate_height = text_height + 2 * PLATE_EDGE
-    left = at.x + (MENU_WIDTH - plate_width) / 2
-    low = imgui.ImVec2(left, at.y)
-    high = imgui.ImVec2(left + plate_width, at.y + plate_height)
-    _draw_plate(draw_list, low, high)
-    text_left = left + PLATE_SIDE
-    text_top = at.y + PLATE_EDGE + 1
-    spaced_text(draw_list, (text_left, text_top + 1), name, PLATE_LIT, GAME_TITLE_SCALE)
-    spaced_text(draw_list, (text_left, text_top), name, PLATE_SUNK, GAME_TITLE_SCALE)
-    middle = at.y + plate_height / 2
-    rule(draw_list, at.x, left - 12, middle, fade_left=True)
-    rule(draw_list, left + plate_width + 12, at.x + MENU_WIDTH, middle, fade_left=False)
-    imgui.dummy((MENU_WIDTH, plate_height + 6))
-
-
-def _draw_plate(draw_list: imgui.ImDrawList, low: imgui.ImVec2, high: imgui.ImVec2) -> None:
-    """A cast brass plate: its shadow, a dark rim, a face lit from above, a raised bead round it
-    and a rivet at each end."""
-    rounding = (high.y - low.y) / 2
-    draw_list.add_rect_filled(low + (0, 3), high + (0, 3), color_u32((0, 0, 0, 0.55)), rounding)
-    draw_list.add_rect_filled(low, high, color_u32(PLATE_RIM), rounding)
-    inner_low, inner_high = low + (2, 2), high - (2, 2)
-    draw_list.add_rect_filled(inner_low, inner_high, color_u32(PLATE_FACE), rounding - 2)
-    middle = (inner_low.y + inner_high.y) / 2
-    top_flags = imgui.ImDrawFlags_.round_top.value
-    draw_list.add_rect_filled(
-        inner_low, (inner_high.x, middle), color_u32(PLATE_SHEEN), rounding - 2, top_flags
-    )
-    bottom_flags = imgui.ImDrawFlags_.round_bottom.value
-    draw_list.add_rect_filled(
-        (inner_low.x, middle + (inner_high.y - middle) * 0.35),
-        inner_high,
-        color_u32(PLATE_SHADE),
-        rounding - 2,
-        bottom_flags,
-    )
-    draw_list.add_rect(
-        low + (5, 5), high - (5, 5), color_u32(PLATE_BEAD), rounding - 5, thickness=1.5
-    )
-    draw_list.add_rect(low + (6, 6), high - (4, 4), color_u32(PLATE_LIT), rounding - 5)
-    for x in (low.x + rounding, high.x - rounding):
-        centre = (x, (low.y + high.y) / 2)
-        draw_list.add_circle_filled(centre, 4.0, color_u32(PLATE_RIM))
-        draw_list.add_circle_filled((centre[0] - 0.8, centre[1] - 0.8), 2.6, color_u32(PLATE_FACE))
-        draw_list.add_circle_filled((centre[0] - 1.2, centre[1] - 1.4), 1.0, color_u32(PLATE_LIT))
-
-
-def plaque(label: str, icon: str, width: float) -> bool:
-    """A button drawn as a dark enamel plaque edged in brass, its label in cream after its icon
-    in brass; under the mouse it lights up warm and a small brass hexagon marks it, and pressed
-    it sinks. Returns whether it was clicked."""
-    clicked = imgui.invisible_button(f"##{label}", (width, BUTTON_HEIGHT))
-    hovered, held = imgui.is_item_hovered(), imgui.is_item_active()
-    low, high = imgui.get_item_rect_min(), imgui.get_item_rect_max()
-    draw_list = imgui.get_window_draw_list()
-    rounding = 5.0
-    draw_list.add_rect_filled(low + (0, 2), high + (0, 2), color_u32((0, 0, 0, 0.4)), rounding)
-    draw_list.add_rect_filled(low, high, color_u32(ENAMEL), rounding)
-    top_flags = imgui.ImDrawFlags_.round_top.value
-    middle = (low.y + high.y) / 2
-    draw_list.add_rect_filled(low, (high.x, middle), color_u32(ENAMEL_SHEEN), rounding, top_flags)
-    if hovered:
-        glow = (color_u32((*GLOW, a)) for a in (0.05, 0.05, 0.2, 0.2))
-        draw_list.add_rect_filled_multi_color(low + (1, 1), high - (1, 1), *glow)
-    edge = (*GLOW, 0.95) if hovered else EDGE
-    draw_list.add_rect(low, high, color_u32(edge), rounding)
+    tall = imgui.get_font_size() * GAME_TITLE_SCALE
+    left = at.x + (width - wide) / 2
+    spaced_text(draw_list, (left, at.y + TITLE_EDGE), name, BONE, GAME_TITLE_SCALE)
+    middle = at.y + TITLE_EDGE + tall / 2
+    line = rgba_u32(BRONZE)
+    draw_list.add_line((at.x + TITLE_GAP, middle), (left - TITLE_GAP, middle), line, 1.5)
     draw_list.add_line(
-        (low.x + rounding, low.y + 1.5), (high.x - rounding, low.y + 1.5), color_u32(ENAMEL_LIT)
+        (left + wide + TITLE_GAP, middle), (at.x + width - TITLE_GAP, middle), line, 1.5
     )
-    sunk = 1.0 if held else 0.0
-    gap = 9.0
-    icon_width = imgui.calc_text_size(icon).x if icon else 0.0
-    text_width = imgui.calc_text_size(label).x
-    wide = icon_width + (gap if icon else 0.0) + text_width
-    x = low.x + (width - wide) / 2
-    y = low.y + (BUTTON_HEIGHT - imgui.get_font_size()) / 2 + sunk
-    if icon:
-        draw_list.add_text((x, y), color_u32(BRASS), icon)
-        x += icon_width + gap
-    draw_list.add_text((x, y), color_u32(TEXT if hovered else TEXT_SOFT), label)
-    if hovered:
-        _hexagon(draw_list, (low.x + 18, middle + sunk), 5.0)
-        _hexagon(draw_list, (high.x - 18, middle + sunk), 5.0)
-    return clicked
-
-
-def _hexagon(draw_list: imgui.ImDrawList, centre: tuple[float, float], radius: float) -> None:
-    """A small brass hexagon, pointed at the top like the map's cells."""
-    draw_list.add_ngon_filled(centre, radius, color_u32(BRASS), 6)
+    imgui.dummy((width, tall + 2 * TITLE_EDGE))
 
 
 def grown_towards(shown: float, wanted: float, seconds: float) -> float:
