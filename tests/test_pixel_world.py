@@ -44,7 +44,7 @@ from railroads.ui.pixel.layer import resolution_for
 from railroads.ui.pixel.noise import noise, table_hash
 from railroads.ui.pixel.projection import CHUNK, ChunkPlacement, PixelProjection, hash01
 from railroads.ui.pixel.relief import MOST_LIFT, raycast
-from railroads.ui.pixel.scenery import BUILDING_SPRITES, Scenery
+from railroads.ui.pixel.scenery import BUILDING_SPRITES, Scenery, lies_flat
 from railroads.ui.pixel.sheet import FINE, FINEST, SHEET_INDEX, SpriteSheet
 from railroads.ui.pixel.track_art import (
     GAUGE,
@@ -56,7 +56,7 @@ from railroads.ui.pixel.track_art import (
     _triangles,
 )
 from railroads.ui.pixel.track_preview import ghost
-from railroads.ui.pixel.world import CLOSE, PixelWorld
+from railroads.ui.pixel.world import CLOSE, HIDDEN_BEYOND, PixelWorld
 
 GAME_LOOK = (-45.0, float(np.sqrt(2)))
 
@@ -1286,6 +1286,156 @@ def test_a_raised_chunk_drawn_over_ground_leaves_its_ground_and_lifts_what_lies_
     assert (over[..., 3] == 0).mean() > 0.5
     assert drawn.any()
     assert np.percentile(difference, 99) <= 2
+
+
+def test_only_the_ground_of_town_plots_and_the_kerbs_between_them_lie_flat(
+    sheet: SpriteSheet,
+) -> None:
+    names = sheet.names
+
+    flat = {name for name, lying in zip(names, lies_flat(sheet), strict=True) if lying}
+
+    assert {"filler_garden_0_ground", "filler_lawn_0", "filler_setts_0", "filler_kerb_0"} <= flat
+    assert flat.isdisjoint({"filler_garden_0", "house_0", "pine_0"})
+    assert all(name.startswith("filler_") for name in flat)
+
+
+def plot_chunk(world: PixelWorld) -> tuple[int, int]:
+    """The corner of the chunk the first sprite lying flat on the ground stands in."""
+    at = int(np.flatnonzero(world.scenery.flat)[0])
+    return int(world.scenery.x[at]) // CHUNK * CHUNK, int(world.scenery.y[at]) // CHUNK * CHUNK
+
+
+def test_only_what_stands_where_a_mountain_stands_in_front_of_it_is_behind_peaks(
+    sheet: SpriteSheet,
+) -> None:
+    plain = make_world(sheet)
+    tile_map = make_tile_map(mountains_from_col=6)
+    constructions = Constructions(tile_map)
+    for _ in range(3):
+        constructions.build(Building((10, 4), BuildingKind.HOUSE))
+
+    below = PixelWorld(tile_map, constructions, sheet, *PLAIN_LOOKS[HexGrid])
+
+    house = np.isin(below.scenery.sprite, sheet.variants("house"))
+    assert not plain.scenery.behind_peaks.any()
+    assert below.scenery.behind_peaks[below.scenery.flat].any()
+    assert below.scenery.behind_peaks[house].any()
+
+
+# Where lone_sprite stands its sprite, in art pixels of the first chunk.
+LONE_AT = (64, 128)
+
+
+def lone_sprite(sheet: SpriteSheet, name: str, behind_peaks: bool = True) -> PixelWorld:
+    """A world whose only sprite is `name`, on level ground at LONE_AT."""
+    world = make_world(sheet)
+    world.scenery = Scenery(
+        x=np.array([LONE_AT[0]]),
+        y=np.array([LONE_AT[1]]),
+        sprite=np.array([sheet.index(name)]),
+        lift=np.array([0]),
+        under_track=np.array([False]),
+        flat=lies_flat(sheet)[[sheet.index(name)]],
+        behind_peaks=np.array([behind_peaks]),
+    )
+    return world
+
+
+def stood(world: PixelWorld, seen: np.ndarray | None = None) -> np.ndarray:
+    canvas = np.zeros((CHUNK, CHUNK, 4))
+    world._stand_scenery(canvas, 0, 0, 1, seen=seen)
+    return canvas
+
+
+@pytest.mark.parametrize(("seen", "shown"), [(HIDDEN_BEYOND, True), (HIDDEN_BEYOND + 1, False)])
+def test_what_lies_flat_behind_peaks_hides_where_ground_further_down_than_it_shows(
+    sheet: SpriteSheet, seen: float, shown: bool
+) -> None:
+    world = lone_sprite(sheet, "filler_garden_0_ground")
+    whole = stood(world)
+
+    canvas = stood(world, np.full((CHUNK, CHUNK), seen))
+
+    assert whole.any()
+    assert np.array_equal(canvas, whole) == shown
+    assert canvas.any() == shown
+
+
+@pytest.mark.parametrize("name", ["house_0", "leafy_0", "fence_picket_1", "filler_garden_0"])
+def test_what_stands_behind_peaks_hides_where_ground_further_down_than_its_foot_shows(
+    sheet: SpriteSheet, name: str
+) -> None:
+    world = lone_sprite(sheet, name)
+    whole = stood(world)
+    rises = 6
+    foot = LONE_AT[1]
+    cut = foot - rises + 1
+
+    canvas = stood(world, np.full((CHUNK, CHUNK), HIDDEN_BEYOND + rises))
+
+    np.testing.assert_array_equal(canvas[:cut], whole[:cut])
+    assert not canvas[cut:].any()
+    assert whole[cut:].any()
+
+
+def test_raised_ground_hides_nothing_not_behind_peaks(sheet: SpriteSheet) -> None:
+    world = lone_sprite(sheet, "house_0", behind_peaks=False)
+    whole = stood(world)
+
+    canvas = stood(world, np.full((CHUNK, CHUNK), float(MOST_LIFT)))
+
+    np.testing.assert_array_equal(canvas, whole)
+
+
+def town_behind_a_ridge(sheet: SpriteSheet) -> PixelWorld:
+    """A house in a cell behind a ridge of mountains, which rises over its plot."""
+    grid = HexGrid(rows=9, cols=9, km_per_cell=2.0)
+    relief = np.full(grid.shape, Relief.FLAT, dtype=np.uint8)
+    heights = np.zeros(grid.shape, dtype=np.int16)
+    relief[4:7, 2:7] = Relief.MOUNTAINS
+    heights[4:7, 2:7] = 600
+    tile_map = flat_map(grid=grid, height_m=heights, relief=relief)
+    constructions = Constructions(tile_map)
+    constructions.build(Building((2, 3), BuildingKind.HOUSE))
+    return PixelWorld(tile_map, constructions, sheet, *PLAIN_LOOKS[HexGrid])
+
+
+def covered_by(world: PixelWorld, kind: str, left: int, top: int) -> np.ndarray:
+    """Which pixels of a chunk from (`left`, `top`) the standing sprites of `kind` in the
+    world's scenery cover, drawn one pixel to an art pixel."""
+    scenery, sheet = world.scenery, world.sheet
+    covered = np.zeros((CHUNK, CHUNK), dtype=bool)
+    of_kind = np.char.startswith(np.array(sheet.names)[scenery.sprite], kind)
+    for at in np.flatnonzero(of_kind & ~scenery.flat):
+        sprite = int(scenery.sprite[at])
+        x0 = int(scenery.x[at]) - left - int(sheet.anchors[sprite, 0])
+        y0 = int(scenery.y[at] - scenery.lift[at]) - top - int(sheet.anchors[sprite, 1])
+        w, h = (int(v) for v in sheet.sizes[sprite])
+        covered[max(y0, 0) : max(y0 + h, 0), max(x0, 0) : max(x0 + w, 0)] = True
+    return covered
+
+
+@pytest.mark.parametrize("kind", ["filler_garden_", "house_", "fence_"])
+def test_a_ridge_in_front_of_a_town_cell_hides_its_plot_and_what_stands_on_it_where_it_rises(
+    sheet: SpriteSheet, kind: str
+) -> None:
+    world = town_behind_a_ridge(sheet)
+    unhidden = town_behind_a_ridge(sheet)
+    unhidden.scenery = replace(
+        unhidden.scenery, behind_peaks=np.zeros_like(unhidden.scenery.behind_peaks)
+    )
+    left, top = plot_chunk(world)
+    raised = world.elevation.area(left, top, CHUNK, CHUNK + MOST_LIFT)
+    assert raised is not None
+    seen = raycast(raised.lift, CHUNK, CHUNK)
+    lift = int(world.scenery.lift[world.scenery.behind_peaks].min())
+
+    drawn = world.render(left // CHUNK, top // CHUNK)
+
+    changed = (drawn != unhidden.render(left // CHUNK, top // CHUNK)).any(axis=-1)
+    assert seen[changed].min() > lift + HIDDEN_BEYOND
+    assert changed[covered_by(world, kind, left, top)].sum() > 3
 
 
 @pytest.mark.parametrize("resolution", [FINE, FINEST])

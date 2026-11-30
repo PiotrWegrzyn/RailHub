@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 import numpy as np
 import pytest
 from screens import DrawnSheets
@@ -11,6 +13,7 @@ from railroads.ui.pixel.stand_shader import (
     StandShader,
     lift_source,
     sheet_for,
+    sprite_source,
     standing,
     tiles,
     track_source,
@@ -75,6 +78,24 @@ def test_the_sprites_standing_in_a_chunk_are_those_the_cpu_stands_there_in_its_o
     assert len(stood) > 3
 
 
+def test_the_sprites_standing_in_a_chunk_tell_how_peaks_in_front_may_hide_each() -> None:
+    sheet = SpriteSheet.load()
+    world = make_world(sheet)
+    count = len(world.scenery)
+    numbered = replace(world.scenery, lift=np.arange(count), behind_peaks=np.arange(count) % 3 > 0)
+    at = int(np.flatnonzero(numbered.flat)[0])
+    chunk = (int(numbered.x[at]) // CHUNK, int(numbered.y[at] - at) // CHUNK)
+
+    found = standing(numbered, sheet.sizes, sheet.anchors, chunk, 1, 1)
+
+    np.testing.assert_array_equal(found.sprite, numbered.sprite[found.lift])
+    np.testing.assert_array_equal(found.flat, numbered.flat[found.lift])
+    np.testing.assert_array_equal(found.behind, numbered.behind_peaks[found.lift])
+    np.testing.assert_array_equal(found.foot, numbered.y[found.lift] - found.lift)
+    assert found.flat.any() and not found.flat.all()
+    assert found.behind.any() and not found.behind.all()
+
+
 def test_sprites_blown_up_cover_as_many_pixels_more_from_the_same_corner_scaled() -> None:
     world = make_world(SpriteSheet.load())
     drawn = world.sheet
@@ -99,8 +120,10 @@ def test_track_is_drawn_finely_only_in_the_parts_of_a_chunk_it_crosses() -> None
     assert sum(width * height for _, _, width, height in every) == span * span
 
 
-def test_the_track_shaders_have_every_number_of_the_cpu_relief_written_in() -> None:
-    sources = [track_source(), lift_source()]
+def test_the_shaders_hiding_behind_raised_ground_have_every_number_of_the_cpu_relief_written_in() -> (
+    None
+):
+    sources = [track_source(), lift_source(), sprite_source()]
 
     assert all("@" not in source for source in sources)
 

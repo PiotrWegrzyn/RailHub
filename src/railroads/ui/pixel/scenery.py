@@ -40,7 +40,7 @@ from railroads.ui.building_spots import (
     first_edge,
     plots_of,
 )
-from railroads.ui.iso_camera import PIXEL_CELL_WIDTH
+from railroads.ui.iso_camera import PIXEL_CELL_WIDTH, TILT
 from railroads.ui.pixel.art.facilities import SHED_HEADINGS, shed_sprite
 from railroads.ui.pixel.art.fences import FENCE_ANCHORS, FOOT_REACH, edge_ends, fence_name
 from railroads.ui.pixel.art.fillers import FILLER_ANCHORS, filler_kerbs
@@ -73,7 +73,7 @@ from railroads.ui.pixel.ground_palette import (
 )
 from railroads.ui.pixel.noise import table_hash
 from railroads.ui.pixel.projection import PixelProjection, hash01
-from railroads.ui.pixel.relief import Elevation
+from railroads.ui.pixel.relief import MOST_LIFT, Elevation
 from railroads.ui.pixel.road_surfaces import ASPHALT as PAVED
 from railroads.ui.pixel.road_surfaces import STREET
 from railroads.ui.pixel.sheet import SpriteSheet
@@ -355,15 +355,20 @@ class Scenery:
     middle of the cell each stands in lies from the viewer, and within a cell by where it stands,
     so what stands in a cell nearer the viewer, such as a station house wider than its cell, is
     drawn over what stands in the cells behind. For each: where it stands in art pixels, which
-    sprite it is, how many art pixels the ground under it is lifted, and whether it is drawn
+    sprite it is, how many art pixels the ground under it is lifted, whether it is drawn
     under the track, as a building that cannot stand clear of the track is, so the track shows
-    over it."""
+    over it, whether it lies flat on the ground (lies_flat) rather than stands on it, and whether
+    it stands behind peaks (_peaks_before), so raised ground in front of it hides it as it hides
+    track: what lies flat where the ground showing lies further down the map than it does, and
+    what stands where it lies further down than its foot."""
 
     x: IntArray
     y: IntArray
     sprite: IntArray
     lift: IntArray
     under_track: BoolGrid
+    flat: BoolGrid
+    behind_peaks: BoolGrid
 
     @classmethod
     def of(
@@ -549,7 +554,18 @@ class Scenery:
             x, y = projection.to_plane(level_x, level_y)
             lift = np.rint(elevation.lift(x, y)).astype(np.int64)
         order = np.lexsort((px, py, np.round(depth, 6)))
-        return cls(px[order], py[order], sprite[order], lift[order], under[order])
+        flat = lies_flat(sheet)[sprite]
+        rows, cols = grid.cell_at(*projection.to_plane(level_x, level_y))
+        behind = _peaks_before(tile_map, np.asarray(rows), np.asarray(cols))
+        return cls(
+            px[order],
+            py[order],
+            sprite[order],
+            lift[order],
+            under[order],
+            flat[order],
+            behind[order],
+        )
 
     def __len__(self) -> int:
         return len(self.x)
@@ -771,6 +787,41 @@ def _snapped(
 # down the picture, so everything in the cell stands on it; and the sixths that are ground alone.
 GROUND_FIRST = 0.5
 BARE_GROUND = ("lawn", "setts")
+
+
+# How many rows of cells down the map a mountain may stand from a cell and still rise over it on
+# the picture, as far as the ground is ever lifted (relief.MOST_LIFT).
+PEAKS_REACH = math.ceil(MOST_LIFT / (PIXEL_CELL_WIDTH * TILT * math.sqrt(3) / 2))
+
+
+def _peaks_before(tile_map: TileMap, rows: IntArray, cols: IntArray) -> BoolGrid:
+    """Whether a mountain stands within PEAKS_REACH rows in front of each of these cells, down
+    the map and as far either side, so that only there what stands in them is hidden behind
+    raised ground, which costs the graphics card a look along the ground for every pixel."""
+    high = (tile_map.relief == Relief.MOUNTAINS).astype(np.int64)
+    total = np.zeros((high.shape[0] + 1, high.shape[1] + 1), dtype=np.int64)
+    total[1:, 1:] = high.cumsum(0).cumsum(1)
+    last_row, last_col = high.shape
+    top = np.clip(rows, 0, last_row)
+    bottom = np.clip(rows + PEAKS_REACH + 1, 0, last_row)
+    left = np.clip(cols - PEAKS_REACH, 0, last_col)
+    right = np.clip(cols + PEAKS_REACH + 1, 0, last_col)
+    found = total[bottom, right] - total[top, right] - total[bottom, left] + total[top, left]
+    return found > 0
+
+
+def lies_flat(sheet: SpriteSheet) -> BoolGrid:
+    """Which of a sheet's sprites lie flat on the ground rather than stand on it: the ground of
+    the sixths of town cells and the kerbs between them (_fillers)."""
+    bare = tuple(f"filler_{kind}_" for kind in BARE_GROUND)
+    return np.array(
+        [
+            name.startswith((*bare, "filler_kerb_"))
+            or (name.startswith("filler_") and name.endswith("_ground"))
+            for name in sheet.names
+        ],
+        dtype=bool,
+    )
 
 
 def _fillers(

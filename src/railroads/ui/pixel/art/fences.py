@@ -88,11 +88,11 @@ def edge_ends(side: int) -> tuple[tuple[float, float], tuple[float, float], tupl
 
 
 # Where each side's fence is anchored, in art pixels across and down from its cell's middle: the
-# middle of the edge it runs along, rounded.
+# pixel the middle of the edge it runs along lies in, so a fence seen end on still covers it.
 FENCE_ANCHORS: dict[int, tuple[int, int]] = {
     side: (
-        round(edge_ends(side)[2][0] * PIXEL_CELL_WIDTH),
-        round(edge_ends(side)[2][1] * PIXEL_CELL_WIDTH * TILT),
+        math.floor(edge_ends(side)[2][0] * PIXEL_CELL_WIDTH),
+        math.floor(edge_ends(side)[2][1] * PIXEL_CELL_WIDTH * TILT),
     )
     for side in FENCE_SIDES
 }
