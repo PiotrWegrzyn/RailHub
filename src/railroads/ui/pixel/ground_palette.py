@@ -76,10 +76,17 @@ UP_LEFT = [(1, 1), (2, 1), (2, 2)]
 
 
 FIELD_STRIPES = 9
+# Crops other than wheat and maize grow along each stripe in FIELD_CLUMPS clumps a stripe's length,
+# each a round mass of leaves CLUMP_ROUND times as long along the row as it is across it, its rim
+# ruffled by noise over CLUMP_RUFFLE cells.
+FIELD_CLUMPS = 7.0
+CLUMP_ROUND = 3.08
+CLUMP_RUFFLE = 1 / 60
 
 
 # Groves of trees in rows over the ground of the cell: the ground, the trees, the colours of the
-# fruit some of them bear, how many rows a cell each way and how big each crown is.
+# fruit some of them bear, how many rows a cell each way and how big each crown is; a `hedge` is
+# clipped into long rows of flat-topped hedges, as tea is, rather than grown into round crowns.
 @dataclass(frozen=True)
 class Grove:
     ground: RGB
@@ -87,6 +94,7 @@ class Grove:
     fruit: tuple[RGB, ...]
     rows: int
     crown: float
+    hedge: bool = False
 
 
 GROVES: dict[BuildingKind, Grove] = {
@@ -100,7 +108,9 @@ GROVES: dict[BuildingKind, Grove] = {
     BuildingKind.COFFEE_PLANTATION: Grove((96, 120, 62), (40, 86, 44), ((190, 52, 44),), 7, 0.36),
     BuildingKind.RUBBER_PLANTATION: Grove((70, 104, 56), (36, 72, 40), ((226, 224, 210),), 5, 0.38),
     BuildingKind.HOP_GARDEN: Grove((150, 140, 96), (72, 132, 50), ((170, 214, 110),), 7, 0.34),
-    BuildingKind.TEA_PLANTATION: Grove((128, 150, 80), (56, 120, 52), ((120, 176, 80),), 6, 0.3),
+    BuildingKind.TEA_PLANTATION: Grove(
+        (128, 150, 80), (56, 120, 52), ((150, 196, 96),), 6, 0.3, hedge=True
+    ),
     BuildingKind.COCOA_PLANTATION: Grove(
         (104, 100, 58), (38, 80, 40), ((236, 192, 58), (224, 128, 40), (190, 54, 40)), 6, 0.4
     ),
@@ -124,14 +134,51 @@ MAIZE_PLANTS = 3
 
 # Crops in rows, like a farm's furrows.
 CROP_ROWS: dict[BuildingKind, tuple[RGB, RGB]] = {
-    BuildingKind.SUGAR: ((156, 200, 100), (118, 162, 74)),
-    BuildingKind.COTTON_FIELD: ((238, 236, 226), (150, 172, 100)),
-    BuildingKind.POTATO_FARM: ((150, 120, 80), (96, 140, 64)),
-    BuildingKind.RICE_PADDY: ((112, 184, 72), (104, 150, 170)),
-    BuildingKind.SOY_FIELD: ((104, 156, 62), (134, 108, 72)),
+    BuildingKind.SUGAR: ((156, 200, 100), (70, 112, 52)),
+    BuildingKind.COTTON_FIELD: ((70, 112, 58), (140, 118, 84)),
+    BuildingKind.POTATO_FARM: ((84, 128, 60), (150, 120, 80)),
+    BuildingKind.RICE_PADDY: ((132, 200, 76), (92, 134, 152)),
+    BuildingKind.SOY_FIELD: ((100, 152, 60), (134, 108, 72)),
     BuildingKind.MAIZE_FIELD: (MAIZE_TOP, MAIZE_LEAF),
-    BuildingKind.FLAX_FIELD: ((140, 166, 226), (130, 160, 90)),
+    BuildingKind.FLAX_FIELD: ((132, 160, 228), (104, 138, 78)),
 }
+
+# How each crop in rows looks, every one its own plant (railroads.ui.pixel.ground.crop_look): leafy
+# haulms on earthed-up ridges flowering white and lilac, round leaflets yellowing here and there,
+# tufts of rice standing in the flooded paddy between low bunds, fine stems starred with flowers,
+# bushes hung with white bolls, or tall cane with its long leaves crossing. Maize has its own rows
+# (MAIZE_TOP and the rest).
+CROP_LOOKS = ("haulms", "leaflets", "paddy", "flowers", "bolls", "cane")
+CROP_LOOK: dict[BuildingKind, str] = {
+    BuildingKind.SUGAR: "cane",
+    BuildingKind.COTTON_FIELD: "bolls",
+    BuildingKind.POTATO_FARM: "haulms",
+    BuildingKind.RICE_PADDY: "paddy",
+    BuildingKind.SOY_FIELD: "leaflets",
+    BuildingKind.MAIZE_FIELD: "haulms",
+    BuildingKind.FLAX_FIELD: "flowers",
+}
+# Their other colours: the flowers of potatoes, the yellowing of soy, the sky in the paddy's water,
+# its bunds and the tips of its blades, the flax's stems, cotton's bolls and the cane's stalks.
+POTATO_FLOWERS: tuple[RGB, RGB] = ((236, 232, 240), (196, 166, 222))
+SOY_YELLOW: RGB = (188, 178, 82)
+PADDY_SKY: RGB = (190, 214, 220)
+PADDY_BUND: RGB = (96, 88, 62)
+RICE_TIP: RGB = (214, 222, 132)
+FLAX_STEM: RGB = (128, 162, 88)
+COTTON_BOLL: RGB = (246, 244, 236)
+CANE_STALK: RGB = (140, 110, 88)
+# Rice stands in tufts RICE_TUFTS to an art pixel each way, flax flowers FLAX_FLOWERS across and
+# twice as many up, cotton bolls COTTON_BOLLS across.
+RICE_TUFTS = 1.3
+FLAX_FLOWERS = 3.7
+COTTON_BOLLS = 4.4
+# The sky shows in the paddy's water in patches over PADDY_SKY_SCALE cells; flax's stems shade
+# from green to grey-green over FLAX_STEM_SCALE cells.
+PADDY_SKY_SCALE = 0.05
+FLAX_STEM_SCALE = 0.01
+# A hedge's clipped top is flushed with young leaves in patches over HEDGE_FLUSH_SCALE cells.
+HEDGE_FLUSH_SCALE = 0.02
 
 
 FIELD_KINDS = (BuildingKind.FARM, *CROP_ROWS, *GROVES)

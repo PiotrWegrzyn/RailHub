@@ -401,9 +401,21 @@ def full_tonnes(good: Good, capacity: float, generation: int = BASE_GENERATION) 
     return tare_of(good, generation) + capacity * unit_tonnes(good)
 
 
-# About how long an engine with its tender, and each car, are on the map, in cells.
-ENGINE_LENGTH = 0.8
-CAR_LENGTH = 0.42
+# How long each generation of wagons' cars are on the map, their coupling included, in cells:
+# goods wagons, from the first short four-wheelers to today's long bogie cars, and passenger
+# coaches and mail vans, longer than the goods wagons of their day; and the sections a maglev's
+# passengers and mail ride in.
+CAR_LENGTHS = (0.097, 0.113, 0.13, 0.146, 0.173, 0.227, 0.265)
+COACH_LENGTHS = (0.124, 0.146, 0.178, 0.238, 0.265, 0.286, 0.308)
+SECTION_LENGTH = 0.281
+
+
+def car_length(good: Good, generation: int, maglev: bool = False) -> float:
+    """How long a car for a good of a generation of wagons is on the map, in cells: a coach for
+    passengers and mail, behind a maglev one of its sections."""
+    if good in (Good.PASSENGERS, Good.MAIL):
+        return SECTION_LENGTH if maglev else COACH_LENGTHS[generation - 1]
+    return CAR_LENGTHS[generation - 1]
 
 
 class Kind(Keyed):
@@ -850,6 +862,55 @@ ENGINES: dict[str, Engine] = {
     ),
 }
 
+# How long each engine is on the map, in cells: with its tender, and with the second engine at
+# the back of its train if it has one.
+ENGINE_LENGTHS: dict[str, float] = {
+    "penydarren": 0.13,
+    "catch_me": 0.135,
+    "salamanca": 0.146,
+    "puffing_billy": 0.265,
+    "locomotion": 0.265,
+    "rocket": 0.259,
+    "lion": 0.292,
+    "tank": 0.162,
+    "planet": 0.302,
+    "goods": 0.346,
+    "american": 0.356,
+    "single": 0.356,
+    "light_tank": 0.216,
+    "mogul": 0.373,
+    "consolidation": 0.405,
+    "ten_wheeler": 0.378,
+    "branch_tank": 0.216,
+    "railmotor": 0.216,
+    "atlantic": 0.4,
+    "interurban": 0.184,
+    "mallet": 0.443,
+    "pacific": 0.421,
+    "boxcab": 0.194,
+    "railbus": 0.162,
+    "suburban": 0.216,
+    "streamliner": 0.454,
+    "big_boy": 0.529,
+    "mikado": 0.454,
+    "diesel_railcar": 0.216,
+    "mixed_diesel": 0.227,
+    "express": 0.227,
+    "heavy_diesel": 0.259,
+    "emu": 0.238,
+    "bullet": 0.27,
+    "universal_diesel": 0.248,
+    "sprinter": 0.227,
+    "high_speed": 0.292,
+    "twin_diesel": 0.551,
+    "modern_electric": 0.248,
+    "light_unit": 0.227,
+    "modern_unit": 0.238,
+    "modern_diesel": 0.259,
+    "maglev": 0.724,
+    "super_diesel": 0.356,
+}
+
 
 # The demand tile and level that open each engine for sale (railroads.sim.tiles): the level its
 # tile first reaches nearest the engine's year when the world goes at its own pace. The pioneers
@@ -954,12 +1015,23 @@ class Car:
     tare: float = 0.0
     # The generation of cars the stop asked for it in; 0 for the newest its engine pulls.
     generation: int = 0
+    # The generation it is built as when it was last made ready at a stop: the one asked for, or
+    # the newest its engine pulled then; 0 until a railway makes it ready.
+    built: int = 0
 
     def __post_init__(self) -> None:
         if not self.capacity:
             self.capacity = car_size(self.good)
         if not self.tare:
             self.tare = tare_of(self.good)
+
+    def built_as(self, engine: Engine) -> int:
+        """The generation it is built as behind `engine`: as it was last made ready at a stop,
+        or else the one asked for up to the newest the engine pulls."""
+        if self.built:
+            return self.built
+        newest = engine.top_generation
+        return min(self.generation, newest) if self.generation else newest
 
     @property
     def cargo(self) -> Cargo:
@@ -1064,6 +1136,10 @@ class Train:
     # The cells outside stations the path crosses, with the path they were worked out for
     # (railroads.sim.signals.passes).
     path_passes: tuple[list[Point], list[Pass]] | None = None
+    # How long it is (length), with the engine and the cars it was worked out for.
+    length_kept: tuple[str, list[Car], float] | None = field(
+        default=None, repr=False, compare=False
+    )
     along: float = 0.0
     status: str = "Waiting for stops"
     engine: str = FIRST_ENGINE
@@ -1148,8 +1224,18 @@ class Train:
 
     @property
     def length(self) -> float:
-        """How long the train is on the map, engine and cars, in cells."""
-        return ENGINE_LENGTH + CAR_LENGTH * len(self.cars)
+        """How long the train is on the map, its engine and each car of the generation it is
+        built as, in cells; worked out again only once it has other cars or another engine, as
+        trains ask many times a frame."""
+        kept = self.length_kept
+        if kept is not None and kept[0] == self.engine and kept[1] is self.cars:
+            return kept[2]
+        engine = ENGINES[self.engine]
+        length = ENGINE_LENGTHS[self.engine] + sum(
+            car_length(car.good, car.built_as(engine), engine.maglev) for car in self.cars
+        )
+        self.length_kept = (self.engine, self.cars, length)
+        return length
 
     def speed_up(self, months: float, pickup: float) -> float:
         """Picks up speed for `months`, evenly from a stand to full speed in `pickup` months;

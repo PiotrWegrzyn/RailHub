@@ -35,7 +35,7 @@ from railroads.sim.station_trade import MEETS
 from railroads.sim.tilemap import Deposit, TileMap
 from railroads.sim.track_rules import bed_name
 from railroads.sim.trade import Satisfaction, Trade, hand_outs_of
-from railroads.sim.yearly import bonus_of, boosts_of, demands_of, makes_of
+from railroads.sim.yearly import bonus_of, boosts_of, demands_of, makes_of, swaps_of
 from railroads.ui.biomes import biome_of
 from railroads.words import dollars
 
@@ -560,7 +560,7 @@ def recipe_rows(
     rows = []
     for recipe in recipe_chain(RECIPES.get(kind)):
         most = recipe.most * count
-        swaps = recipe.swaps_in(year)
+        swaps = swaps_of(kind, recipe, year)
         inputs = []
         for need, per_unit in recipe.inputs(year).items():
             inputs.append(taken(need, most * per_unit))
@@ -644,7 +644,7 @@ def recipe_formulas(kind: BuildingKind, year: int) -> list[list[Formula]]:
             ]
 
         formulas = [Formula(taken, making(1.0))]
-        for swapped, (swap, times) in recipe.swaps_in(year).items():
+        for swapped, (swap, times) in swaps_of(kind, recipe, year).items():
             instead = [(amount, swap if need == swapped else need) for amount, need in taken]
             formulas.append(
                 Formula(instead, making(times), f"{swap.value} instead of {swapped.value}")

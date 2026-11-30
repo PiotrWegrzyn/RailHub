@@ -24,6 +24,8 @@ TURN_SLACK_DEG = 1e-6
 
 # How many of the railway's last changes Constructions keeps the cells of.
 RAILWAY_LOG = 512
+# How many of the last things built or removed anywhere Constructions keeps the cells of.
+BUILT_LOG = 4096
 
 
 class TrackWidth(IntEnum):
@@ -77,6 +79,7 @@ class BuildingKind(Keyed):
     ST_PETERS = "St. Peter's Basilica"
     REFINERY = "refinery"
     CHEMICAL_WORKS = "chemical works"
+    NITROGEN_WORKS = "nitrogen works"
     ELECTRONICS_PLANT = "electronics plant"
     CAR_FACTORY = "car factory"
     CAR_DEALER = "car dealer"
@@ -390,6 +393,7 @@ BUILDING_RULES: dict[BuildingKind, BuildingRules] = {
             BuildingKind.CAR_FACTORY,
             BuildingKind.TANK_FACTORY,
             BuildingKind.PLANE_FACTORY,
+            BuildingKind.AIRPORT,
             BuildingKind.SPACE_CENTER,
             BuildingKind.PEAR_HQ,
             BuildingKind.GIGAFACTORY,
@@ -420,6 +424,7 @@ BUILDING_RULES: dict[BuildingKind, BuildingRules] = {
             BuildingKind.TOOL_WORKS,
             BuildingKind.WINERY,
             BuildingKind.CHEMICAL_WORKS,
+            BuildingKind.NITROGEN_WORKS,
             BuildingKind.ELECTRONICS_PLANT,
             BuildingKind.CAR_DEALER,
             BuildingKind.JEWELLER,
@@ -434,7 +439,6 @@ BUILDING_RULES: dict[BuildingKind, BuildingRules] = {
             BuildingKind.BASE,
             BuildingKind.HEADQUARTERS,
             BuildingKind.GUN_FACTORY,
-            BuildingKind.AIRPORT,
             BuildingKind.BARREL_MAKER,
             BuildingKind.BEEKEEPER,
             BuildingKind.INCENSE_GROVE,
@@ -484,9 +488,9 @@ GREW_FROM: dict[BuildingKind, BuildingKind] = {
     grown: kind for kind, kinds in MERGED.items() for grown in kinds
 }
 
-# How much of a cell big and mega works take at least: half of it, and two thirds.
+# How much of a cell big and mega works take at least: half of it, and all of it.
 BIG_SPACE = CELL_SPACE // 2
-MEGA_SPACE = CELL_SPACE * 2 // 3
+MEGA_SPACE = CELL_SPACE
 
 for _grown, _kind in GREW_FROM.items():
     _least = BIG_SPACE if _grown.name.startswith("BIG_") else MEGA_SPACE
@@ -501,8 +505,10 @@ STATION_RELIEF = _OFF_MOUNTAINS
 class Track:
     """A piece of track inside one cell, between two of its track points; it joins the pieces
     in the cells those points lead to (see `Grid.track_exit`). Electric track has overhead
-    wires along it, which electric engines need. Maglev track is a concrete guideway instead of
-    rails: only maglev engines run on it, and they run on nothing else. Track on a bridge is
+    wires along it, which electric engines need. Maglev track carries a concrete guideway on
+    pillars above it: only maglev engines run on the guideway, and they run on nothing else.
+    Laid over rails it leaves them where they are (`rails`), so other trains run on under it,
+    and the two never meet; laid on its own it has no rails. Track on a bridge is
     carried by a bridge of its `bridge` kind; a bridge on land is a flyover over the track in its
     cell, which it never joins."""
 
@@ -513,6 +519,7 @@ class Track:
     electric: bool = False
     maglev: bool = False
     bridge: Bridge = Bridge.WOOD
+    rails: bool = True
 
     def __post_init__(self) -> None:
         start, end = sorted(self.ends)
@@ -634,6 +641,9 @@ class Constructions:
         self._railway_log: list[tuple[int, Cell]] = []
         # A count that goes up whenever anything is built or removed.
         self.version = 0
+        # The cell each of the last few things built or removed was in, with the version it
+        # brought, so what is kept about the buildings can be worked out again only round them.
+        self._built_log: list[tuple[int, Cell]] = []
 
     def __getstate__(self) -> dict[str, object]:
         """What a saved game keeps of what is built: each building as its kind alone, in its
@@ -826,7 +836,7 @@ class Constructions:
         if (problem := self.why_not(construction)) is not None:
             raise CannotBuild(problem)
         self._cells.setdefault(construction.cell, []).append(construction)
-        self.version += 1
+        self._changed(construction.cell)
         self._index(construction, 1)
 
     def remove(self, construction: Construction) -> None:
@@ -836,8 +846,25 @@ class Constructions:
         built.remove(construction)
         if not built:
             del self._cells[construction.cell]
-        self.version += 1
+        self._changed(construction.cell)
         self._index(construction, -1)
+
+    def _changed(self, cell: Cell) -> None:
+        self.version += 1
+        log = self.__dict__.setdefault("_built_log", [])
+        log.append((self.version, cell))
+        if len(log) > BUILT_LOG:
+            del log[: len(log) - BUILT_LOG]
+
+    def changed_since(self, version: int) -> set[Cell] | None:
+        """The cells something was built or removed in since `version`; None if that is further
+        back than the last BUILT_LOG changes, or everything moved onto another map since."""
+        if version == self.version:
+            return set()
+        log = self.__dict__.get("_built_log", [])
+        if version < 0 or not log or log[0][0] > version + 1 or log[-1][0] != self.version:
+            return None
+        return {cell for at, cell in log if at > version}
 
     def _index(self, construction: Construction, change: int) -> None:
         match construction:

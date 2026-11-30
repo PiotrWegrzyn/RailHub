@@ -97,6 +97,8 @@ TREE_SPREAD = 0.4
 # cells short of it; and how far along the way from where it stands to the cell's middle it is
 # moved in turn until it fits.
 FOOT_ROOM = 0.015
+# How far out from a cell's middle the point just past one of its edges lies, in cells.
+BEYOND = 0.62
 FOOT_REACH = 1 - 2 * (FENCE_INSET + FOOT_ROOM)
 FIT_STEPS = np.linspace(0.0, 1.0, 6)
 # How opaque a sprite's pixel must be to count as part of what it shows.
@@ -157,6 +159,7 @@ BUILDING_SPRITES = {
     BuildingKind.WINERY: "winery",
     BuildingKind.REFINERY: "refinery",
     BuildingKind.CHEMICAL_WORKS: "chemical_works",
+    BuildingKind.NITROGEN_WORKS: "nitrogen_works",
     BuildingKind.ELECTRONICS_PLANT: "electronics_plant",
     BuildingKind.CAR_FACTORY: "car_factory",
     BuildingKind.CAR_DEALER: "car_dealer",
@@ -445,6 +448,7 @@ class Scenery:
             xs.append(np.array([x for x, _, _ in annexes], dtype=np.float64))
             ys.append(np.array([y for _, y, _ in annexes], dtype=np.float64))
             sprites.append(np.array([sheet.index(name) for _, _, name in annexes]))
+        yield
         spots = BuildingSpots.of(constructions, frozenset(FIELD_KINDS))
         looks = {kind: sheet.variants(name) for kind, name in VARIED_SPRITES.items()}
         built_looks = np.array(
@@ -499,15 +503,19 @@ class Scenery:
         under = yield from _off_track(
             constructions, projection, sheet, (px, py), sprite, before, cells
         )
-        for extra_x, extra_y, extra, extra_depth in (
-            _fences(constructions, projection, sheet),
-            _camp_trees(grid, projection, sheet, biomes, (px, py), sprite),
-            _fillers(constructions, projection, sheet),
+        camps = (px, py), sprite
+        for extras in (
+            lambda: _fences(constructions, projection, sheet),
+            lambda: _camp_trees(grid, projection, sheet, biomes, *camps),
+            lambda: _fillers(constructions, projection, sheet),
         ):
+            yield
+            extra_x, extra_y, extra, extra_depth = extras()
             px, py = np.concatenate([px, extra_x]), np.concatenate([py, extra_y])
             sprite = np.concatenate([sprite, extra])
             under = np.concatenate([under, np.zeros(len(extra), dtype=bool)])
             depth = np.concatenate([depth, extra_depth])
+        yield
         lift = np.zeros(px.shape, dtype=np.int64)
         if elevation is not None and px.size:
             x, y = projection.to_plane(px, py)
@@ -519,18 +527,32 @@ class Scenery:
         return len(self.x)
 
 
-# What stands in no railing (railroads.ui.pixel.art.fences): homes, ports, and what grows from the
-# land, which keeps its own ground.
-UNFENCED = frozenset((*VARIED_SPRITES, *PORT_KINDS)) | GROWN_FROM_LAND
+# The fence round each kind of building (railroads.ui.pixel.art.fences): each kind of home its
+# own, what grows from the land a timber one, and everything else iron railings; and what stands
+# in no fence at all, the camps deep in the woods.
+HOME_FENCES = {
+    BuildingKind.HOUSE: "picket",
+    BuildingKind.TENEMENT: "brick",
+    BuildingKind.FLATS: "hedge",
+    BuildingKind.SKYSCRAPER: "steel",
+}
+UNFENCED = frozenset(IN_THE_WOODS)
+
+
+def fence_style(kind: BuildingKind) -> str:
+    """The style of the fence round a building of `kind`."""
+    if kind in HOME_FENCES:
+        return HOME_FENCES[kind]
+    return "rail" if kind in GROWN_FROM_LAND else "iron"
 
 
 def _fences(
     constructions: Constructions, projection: PixelProjection, sheet: SpriteSheet
 ) -> tuple[IntArray, IntArray, IntArray, FloatArray]:
-    """The railings round every building but UNFENCED ones, one along each edge of its cell that
-    the slots it takes face, inside the road there, and none where track leaves the cell or in a
-    station's cell. The edge nearest the viewer has the gate, in the colour of the building's
-    rarity. Where each stands in art pixels, its sprite, and how far down the picture its cell's
+    """The fences round every building but UNFENCED ones, in the style of its kind (fence_style),
+    one along each edge of its cell that the slots it takes face, inside the road there, and none
+    where track leaves the cell, where water lies beyond the edge or in a station's cell. The edge
+    nearest the viewer has the gate, in the colour of the building's rarity. Where each stands in art pixels, its sprite, and how far down the picture its cell's
     middle lies, which orders it with the rest of its cell."""
     grid = constructions.tile_map.grid
     xs: list[float] = []
@@ -538,6 +560,12 @@ def _fences(
     names: list[str] = []
     middles: list[tuple[float, float]] = []
     if isinstance(grid, HexGrid):
+        terrain = constructions.tile_map.terrain
+
+        def land_at(row: int, col: int) -> bool:
+            inside = 0 <= row < grid.rows and 0 <= col < grid.cols
+            return inside and terrain[row, col] == Terrain.LAND
+
         stations = set(constructions.every_station_cell())
         steps = grid.track_steps() / 2
         for cell, built in constructions.cells():
@@ -561,16 +589,25 @@ def _fences(
                     side = (slot + first_edge(row, col)) % CELL_SPACE
                     a, b = corners[side], corners[(side + 1) % CELL_SPACE]
                     ends = (a, b, ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2))
-                    if not any(math.dist(q, e) < 0.05 for q in crossed for e in ends):
+                    if any(math.dist(q, e) < 0.05 for q in crossed for e in ends):
+                        continue
+                    turn = math.radians(60 * side)
+                    beyond = grid.cell_at(
+                        cx + BEYOND * math.cos(turn), cy + BEYOND * math.sin(turn)
+                    )
+                    if land_at(int(beyond[0]), int(beyond[1])):
                         sides.append(side)
                 if not sides:
                     continue
                 gate = max(sides, key=lambda side: edge_ends(side)[2][::-1])
+                style = fence_style(one.kind)
                 for side in sides:
                     mx, my = edge_ends(side)[2]
                     xs.append(cx + mx)
                     ys.append(cy + my)
-                    names.append(fence_name(side, RARITY.get(one.kind) if side == gate else None))
+                    names.append(
+                        fence_name(style, side, RARITY.get(one.kind) if side == gate else None)
+                    )
                     middles.append((cx, cy))
     px, py = projection.to_pixels(np.array(xs), np.array(ys))
     centre = np.array(middles, dtype=np.float64).reshape(-1, 2)
@@ -643,34 +680,39 @@ def _camp_trees(
     CAMP_TREE_RING of its reach, leaving the front of the camp open (CAMP_TREE_GAP). Where each
     stands in art pixels, its sprite, and how far down the picture its cell's middle lies."""
     camps = np.isin(sprites, [sheet.index(BUILDING_SPRITES[kind]) for kind in IN_THE_WOODS])
-    xs: list[float] = []
-    ys: list[float] = []
-    names: list[int] = []
-    camp_x, camp_y, camp_looks = at[0][camps].tolist(), at[1][camps].tolist(), sprites[camps]
-    for x, y, look in zip(camp_x, camp_y, camp_looks.tolist(), strict=True):
-        reach = max(YARD_LEAST, float(sheet.sizes[look, 0]) * YARD_SHARE) * MILL_CLEARING
-        row, col = (int(v) for v in grid.cell_at(*projection.to_plane(x, y)))
-        row, col = min(max(row, 0), grid.rows - 1), min(max(col, 0), grid.cols - 1)
-        kind = CAMP_TREE_KINDS.get(Biome(int(biomes[row, col])), "leafy")
-        looks = np.array(sheet.variants(kind), dtype=np.int64)
-        k = np.arange(CAMP_TREES)
-        here = (np.full(CAMP_TREES, x), np.full(CAMP_TREES, y))
-        turn = 2 * math.pi * (k + hash01(*here, k, 11)) / CAMP_TREES
-        low, high = CAMP_TREE_RING
-        out = reach * (low + (high - low) * hash01(*here, k, 12))
-        keep = np.abs(np.remainder(turn - math.pi / 2 + math.pi, 2 * math.pi) - math.pi)
-        keep = keep >= CAMP_TREE_GAP
-        xs += (x + out * np.cos(turn))[keep].tolist()
-        ys += (y + CLEARING_DROP + out * np.sin(turn) * CLEARING_DEPTH)[keep].tolist()
-        picks = (hash01(*here, k, 13) * len(looks)).astype(np.int64) % len(looks)
-        names += looks[picks][keep].tolist()
-    tx, ty = np.array(xs, dtype=np.float64), np.array(ys, dtype=np.float64)
+    camp_x, camp_y, camp_looks = at[0][camps], at[1][camps], sprites[camps]
+    reach = (
+        np.maximum(YARD_LEAST, sheet.sizes[camp_looks, 0].astype(np.float64) * YARD_SHARE)
+        * MILL_CLEARING
+    )
+    rows, cols = grid.cell_at(*projection.to_plane(camp_x, camp_y))
+    rows = np.clip(np.asarray(rows, dtype=np.int64), 0, grid.rows - 1)
+    cols = np.clip(np.asarray(cols, dtype=np.int64), 0, grid.cols - 1)
+    kinds = [CAMP_TREE_KINDS.get(Biome(int(biome)), "leafy") for biome in biomes[rows, cols]]
+    looks = {kind: np.array(sheet.variants(kind), dtype=np.int64) for kind in set(kinds)}
+    many = np.array([len(looks[kind]) for kind in kinds], dtype=np.int64)[:, None]
+    k = np.arange(CAMP_TREES)[None, :]
+    here = (camp_x[:, None], camp_y[:, None])
+    turn = 2 * math.pi * (k + hash01(*here, k, 11)) / CAMP_TREES
+    low, high = CAMP_TREE_RING
+    out = reach[:, None] * (low + (high - low) * hash01(*here, k, 12))
+    keep = np.abs(np.remainder(turn - math.pi / 2 + math.pi, 2 * math.pi) - math.pi)
+    keep = keep >= CAMP_TREE_GAP
+    picks = (hash01(*here, k, 13) * many).astype(np.int64) % many
+    looked = np.zeros(picks.shape, dtype=np.int64)
+    for kind, variants in looks.items():
+        mine = np.array([one == kind for one in kinds], dtype=bool)
+        looked[mine] = variants[picks[mine]]
+    xs = (here[0] + out * np.cos(turn))[keep]
+    ys = (here[1] + CLEARING_DROP + out * np.sin(turn) * CLEARING_DEPTH)[keep]
+    names = looked[keep]
+    tx, ty = xs.astype(np.float64), ys.astype(np.float64)
     rows, cols = grid.cell_at(*projection.to_plane(tx, ty))
     depth = projection.to_pixels(*grid.center(np.asarray(rows), np.asarray(cols)))[1]
     return (
         np.rint(tx).astype(np.int64),
         np.rint(ty).astype(np.int64),
-        np.array(names, dtype=np.int64),
+        names,
         np.asarray(depth, dtype=np.float64),
     )
 

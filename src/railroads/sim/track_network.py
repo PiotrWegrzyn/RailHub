@@ -182,25 +182,28 @@ class TrackNetwork:
 
     def _next_station(self, start: Cell, stations: set[Cell]) -> Cell | None:
         """Another station track leads to from this one, by any of its platforms, if there is
-        any."""
+        any: along rails or along maglev guideway, never from one onto the other, as no train
+        runs on both."""
         constructions = self.constructions
         grid = constructions.tile_map.grid
-        frontier: list[tuple[Cell, int | None]] = [
-            (cell, None) for cell in constructions.station_cells(start)
+        frontier: list[tuple[Cell, int | None, bool]] = [
+            (cell, None, maglev)
+            for cell in constructions.station_cells(start)
+            for maglev in (False, True)
         ]
         seen = set(frontier)
         while frontier:
-            cell, entry = frontier.pop()
-            for exit_point in self._exits(cell, entry):
+            cell, entry, maglev = frontier.pop()
+            for exit_point in self._exits(cell, entry, maglev=maglev):
                 nxt, nxt_entry = self._track_exit(cell, exit_point)
                 if not grid.contains(*nxt) or not self._joins(nxt, nxt_entry):
                     continue
                 main = constructions.main_station(nxt)
                 if main is not None and main in stations and main != start:
                     return main
-                if (nxt, nxt_entry) not in seen:
-                    seen.add((nxt, nxt_entry))
-                    frontier.append((nxt, nxt_entry))
+                if (nxt, nxt_entry, maglev) not in seen:
+                    seen.add((nxt, nxt_entry, maglev))
+                    frontier.append((nxt, nxt_entry, maglev))
         return None
 
     def route(
@@ -457,8 +460,8 @@ class TrackNetwork:
     ) -> list[int]:
         """The points a train that came in by `entry` can leave the cell by: either end of a
         station, the one it came in by too, turning round there; else the other end of each
-        piece of track, electrified if `electric` and maglev just when `maglev`, that starts
-        where it came in."""
+        piece of track, electrified if `electric`, that starts where it came in: its guideway for
+        a maglev, else its rails."""
         exits = self._memo().exits
         key = (cell, entry, electric, maglev)
         found = exits.get(key)
@@ -478,7 +481,7 @@ class TrackNetwork:
             if isinstance(piece, Track)
             and entry in piece.ends
             and (not electric or piece.electric)
-            and piece.maglev == maglev
+            and (piece.maglev if maglev else piece.rails)
         ]
 
     def leads(

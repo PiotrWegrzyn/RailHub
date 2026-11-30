@@ -585,6 +585,9 @@ PACKAGING_MOST = 0.5
 WAX_BOOST = 0.25
 # Car works upholster their seats with leather, which makes them make up to this much more.
 SEATS_BOOST = 0.25
+# Machine and car works build on cast frames and engine blocks, which make them make up to this
+# much more; car works share it with the leather for their seats.
+CASTINGS_BOOST = 0.25
 
 
 @dataclass(frozen=True, slots=True)
@@ -698,12 +701,17 @@ LOGS_A_CHIP = 5
 RECIPES: Mapping[BuildingKind, Recipe] = MappingProxyType(
     _with_merged(
         {
-            BuildingKind.STEEL_MILL: Recipe(Good.STEEL, 30, {Need.IRON: 1.25, Need.COAL: 2.5}),
+            BuildingKind.STEEL_MILL: Recipe(
+                Good.STEEL,
+                30,
+                {Need.IRON: 1.25, Need.COAL: 2.5},
+                swaps={Need.COAL: (Need.GAS, 1.0)},
+            ),
             BuildingKind.POTTER: Recipe(Good.POTS, 25, {Need.CLAY: 0.5}),
             BuildingKind.TILE_WORKS: Recipe(
                 Good.STOVE_TILES, 20, {Need.CLAY: 0.5, Need.SAND: 0.25}
             ),
-            BuildingKind.FOUNDRY: Recipe(Good.CASTINGS, 25, {Need.IRON: 0.38, Need.SAND: 0.19}),
+            BuildingKind.FOUNDRY: Recipe(Good.CASTINGS, 5, {Need.IRON: 0.38, Need.SAND: 0.19}),
             BuildingKind.DAIRY: Recipe(Good.DAIRY, 70, {Need.MILK: 0.66}),
             BuildingKind.SAUSAGE_MAKER: Recipe(
                 Good.SAUSAGES, 150, {Need.MEAT: 0.4, Need.SALT: 0.2}
@@ -814,19 +822,23 @@ RECIPES: Mapping[BuildingKind, Recipe] = MappingProxyType(
             BuildingKind.CAR_FACTORY: Recipe(
                 Good.CARS,
                 12,
-                {Need.STEEL: 3.9, Need.FUEL: 1.6},
-                {Need.LEATHER: 1.0},
-                boost_most=SEATS_BOOST,
+                {Need.STEEL: 3.3, Need.FUEL: 1.36},
+                {Need.LEATHER: 1.0, Need.CASTINGS: 0.2},
+                boost_most=SEATS_BOOST + CASTINGS_BOOST,
             ),
             BuildingKind.MACHINE_WORKS: Recipe(
-                Good.MACHINERY, 25, {Need.STEEL: 1.0, Need.COPPER: 0.5}
+                Good.MACHINERY,
+                25,
+                {Need.STEEL: 0.75, Need.COPPER: 0.375},
+                {Need.CASTINGS: 0.05},
+                boost_most=CASTINGS_BOOST,
             ),
-            BuildingKind.BRICKWORKS: Recipe(Good.BRICKS, 13, {Need.CLAY: 4.3}, {Need.COAL: 1.0}),
+            BuildingKind.BRICKWORKS: Recipe(Good.BRICKS, 13, {Need.CLAY: 4.3}, {Need.HEATING: 1.0}),
             BuildingKind.CEMENT_WORKS: Recipe(
-                Good.CEMENT, 9, {Need.LIMESTONE: 5.0}, {Need.COAL: 1.0}
+                Good.CEMENT, 9, {Need.LIMESTONE: 5.0}, {Need.HEATING: 1.0}
             ),
             BuildingKind.GLASSWORKS: Recipe(
-                Good.GLASS, 40, {Need.SAND: 0.5}, {Need.COAL: 0.25, Need.LIMESTONE: 0.25}
+                Good.GLASS, 40, {Need.SAND: 0.5}, {Need.HEATING: 0.25, Need.LIMESTONE: 0.25}
             ),
             BuildingKind.BREWERY: Recipe(Good.BEER, 22, {Need.HOPS: 1 / 3}, {Need.BARRELS: 0.1}),
             BuildingKind.DISTILLERY: Recipe(Good.VODKA, 2, {Need.POTATOES: 5.0}, {Need.GLASS: 0.4}),
@@ -846,6 +858,7 @@ RECIPES: Mapping[BuildingKind, Recipe] = MappingProxyType(
             BuildingKind.SHOE_FACTORY: Recipe(
                 Good.SHOES, 12, {Need.LEATHER: 1.2}, {Need.WAX: 0.5}, boost_most=WAX_BOOST
             ),
+            BuildingKind.NITROGEN_WORKS: Recipe(Good.FERTILISER, 60, {Need.GAS: 1.0}),
             BuildingKind.PLASTICS_WORKS: Recipe(
                 Good.PLASTICS, 60, {Need.OIL: 0.5, Need.CHEMICALS: 0.5}
             ),
@@ -868,9 +881,9 @@ RECIPES: Mapping[BuildingKind, Recipe] = MappingProxyType(
                 {Need.SUGAR: 0.9},
                 {Need.HEATING: 40 / 60, Need.PAPER: 0.1, Need.LIMESTONE: 0.1},
             ),
-            BuildingKind.GASWORKS: Recipe(Good.GAS, 120, {Need.COAL: 0.5}),
+            BuildingKind.GASWORKS: Recipe(Good.GAS, 40, {Need.COAL: 0.5}),
             BuildingKind.PORCELAIN_WORKS: Recipe(
-                Good.PORCELAIN, 20, {Need.CLAY: 2.1}, {Need.COAL: 0.25}
+                Good.PORCELAIN, 20, {Need.CLAY: 2.1}, {Need.HEATING: 0.25}
             ),
             BuildingKind.SAWMILL: Recipe(
                 Good.PLANKS,
@@ -1061,10 +1074,10 @@ _NEEDS: Mapping[BuildingKind, Mapping[Need, float]] = MappingProxyType(
         BuildingKind.MINE: {Need.PLANKS: 6, Need.MACHINERY: 1.5},
         BuildingKind.IRON_MINE: {Need.MACHINERY: 1.5},
         BuildingKind.LOGGING_CAMP: {Need.MACHINERY: 3},
-        BuildingKind.RAILWAY_WORKS: {Need.STEEL: 120},
-        BuildingKind.POWER_PLANT: {Need.COAL: 600},
-        BuildingKind.DIESEL_POWER_PLANT: {Need.FUEL: 5_000},
-        BuildingKind.GAS_POWER_PLANT: {Need.GAS: 1_500},
+        BuildingKind.RAILWAY_WORKS: {Need.STEEL: 120, Need.CASTINGS: 4},
+        BuildingKind.POWER_PLANT: {Need.COAL: 100},
+        BuildingKind.DIESEL_POWER_PLANT: {Need.FUEL: 60},
+        BuildingKind.GAS_POWER_PLANT: {Need.GAS: 250},
         BuildingKind.SPACE_CENTER: {Need.ELECTRONICS: 200, Need.FUEL: 600, Need.FOOD: 200},
         BuildingKind.PEAR_HQ: {Need.ELECTRONICS: 300, Need.FOOD: 600},
         BuildingKind.GIGAFACTORY: {
@@ -1209,9 +1222,11 @@ _PIPELINE: tuple[Need | BuildingKind, ...] = (
     Need.BOILER_FUEL,
     BuildingKind.CHEMICAL_WORKS,
     Need.CHEMICALS,
+    BuildingKind.NITROGEN_WORKS,
     Need.FERTILISER,
     BuildingKind.PLASTICS_WORKS,
     Need.PLASTICS,
+    Need.HEATING,
     BuildingKind.BRICKWORKS,
     Need.BRICKS,
     BuildingKind.CEMENT_WORKS,
@@ -1260,7 +1275,6 @@ _PIPELINE: tuple[Need | BuildingKind, ...] = (
     Need.TANKS,
     BuildingKind.PLANE_FACTORY,
     Need.PLANES,
-    Need.HEATING,
     BuildingKind.BREWERY,
     Need.BEER,
     Need.POTATOES,
@@ -1383,5 +1397,6 @@ KIND_BONUSES: Mapping[BuildingKind, frozenset[Need]] = MappingProxyType(
         BuildingKind.HOSPITAL: frozenset({Need.WAX}),
         BuildingKind.HOTEL: frozenset({Need.LUXURIES}),
         BuildingKind.MINT: frozenset({Need.PAPER}),
+        BuildingKind.RAILWAY_WORKS: frozenset({Need.CASTINGS}),
     }
 )
