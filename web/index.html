@@ -497,6 +497,19 @@ Query parameters:
         const wheel = fetched(GAME_WHEEL);
         const imgui = fetched(IMGUI_BUNDLE);
         for (const file of [wheel, imgui]) file.catch(() => {});
+        // The painting and setup workers start as the page opens, their Pythons coming up
+        // alongside the page's own, so they paint the menu's layout from its first frames.
+        // Without them the game paints the map on its frames.
+        const memory = () => window.pyodide._module.HEAPU8;
+        const workers = (async () => {
+            try {
+                const started = workerStarter(await wheel);
+                window.railroadsPainters = new Painters(paintersWanted(query), memory, started);
+                window.railroadsSetup = new Setup(memory, started);
+            } catch (error) {
+                console.error("The painting workers could not start:", error);
+            }
+        })();
         const pyodide = await loadPyodide({ indexURL: new URL("pyodide/", location.href).href });
         window.pyodide = pyodide;
         mark("pyodide");
@@ -517,17 +530,7 @@ Query parameters:
         await stage(100);
         await chosen;
         bringSprites(pyodide);
-        // Started once the page has fetched what they load too, so they find it cached, and only
-        // for play here, not for a visit that ends in a download. Without them the game paints
-        // the map on its frames.
-        try {
-            const memory = () => pyodide._module.HEAPU8;
-            const started = workerStarter(await wheel);
-            window.railroadsPainters = new Painters(paintersWanted(query), memory, started);
-            window.railroadsSetup = new Setup(memory, started);
-        } catch (error) {
-            console.error("The painting workers could not start:", error);
-        }
+        await workers;
 
         const code = measure
             ? await (await fetch(query.get("measure") || "measure.py")).text()

@@ -1,22 +1,21 @@
 """A silk farm, measured in metres by the house (parts.METRE): a magnanerie, the tall ivory
-rearing house of the silk country, its floors of silkworm racks aired through rows of small
-windows and louvred vents and a louvred lantern along its ridge; an open shed of racks of reed
-trays, the worms on their mulberry leaves; baskets of white and golden cocoons by the door; a
-woman reeling silk at a steaming basin; skeins of raw silk hung to dry; and the pollarded
-mulberry trees whose leaves feed the worms, one being stripped into baskets."""
+rearing house of the silk country, standing alone in the corner of its yard (yards), its floors
+of silkworm racks aired through rows of small windows and louvred vents and a louvred lantern
+along its ridge; baskets of white and golden cocoons by the door; a woman reeling silk at a
+steaming basin; skeins of raw silk hung to dry; and the pollarded mulberry trees whose leaves
+feed the worms, one being stripped into baskets."""
 
 import math
 import random
 from itertools import pairwise
 
-from railroads.ui.pixel.art.farms import _floored
+from railroads.ui.pixel.art import grounds
 from railroads.ui.pixel.art.furs_and_cocoa import (
     CAST,
     _cast,
     _foliage,
     _gable_roof,
     _oval_glaze,
-    _trodden,
 )
 from railroads.ui.pixel.art.homes import (
     Face,
@@ -33,6 +32,15 @@ from railroads.ui.pixel.art.homes import (
 )
 from railroads.ui.pixel.art.painter import RGB, Painter, Point, Sprite, shade
 from railroads.ui.pixel.art.parts import METRE, _bar, _turned
+from railroads.ui.pixel.art.yards import (
+    RIGHT_WING,
+    SITE,
+    by_left,
+    by_right,
+    right_wing,
+    standing,
+    yard,
+)
 
 M = METRE
 
@@ -143,7 +151,7 @@ def _magnanerie(p: Painter, f: Frame, u: float, v: float, rng: random.Random) ->
     clay tiles."""
     long, deep, high, rise = 12.0, 7.0, 8.6, 2.6
     floors = (0.0, 3.0, 5.8)
-    g = Frame(*f.at(u, v))
+    g = f.moved(u, v)
     _cast(p, g, (0, long, -2.5, deep), high + rise * 0.6)
     lit, side = _hall(p, g, (0, long, 0, deep), 0, high, IVORY_WASH)
     for face, width in ((lit, long), (side, deep)):
@@ -270,72 +278,6 @@ def _tray_tier(
     lit = Face(f, u0, v0, True)
     _pane(p, lit, 0, u1 - u0, z - 0.07, z + 0.03, shade(REED, dim))
     _rod(p, lit, (0, z + 0.02), (u1 - u0, z + 0.02), 0.025, shade(REED, dim * 1.12))
-
-
-def _tray_rack(
-    p: Painter, f: Frame, u0: float, u1: float, v0: float, v1: float, rng: random.Random
-) -> None:
-    """A rack of reed trays from `u0` to `u1` and `v0` to `v1` on a frame of poles, six tiers
-    from the floor to over a man's head: the worms feeding on leaves on the lower tiers, the
-    brushwood of their cocoons on the top one."""
-    tiers = [0.35 + 0.38 * k for k in range(6)]
-    top = tiers[-1] + 0.25
-    back = Face(f, u0, v1, True)
-    posts = [0.05, (u1 - u0) / 2, u1 - u0 - 0.05]
-    for s in posts:
-        _rod(p, back, (s, 0), (s, top), 0.08, shade(RACK_WOOD, 0.8))
-    for k, z in enumerate(tiers):
-        _tray_tier(p, f, u0, u1, v0, v1, z, rng, k == len(tiers) - 1)
-    front = Face(f, u0, v0, True)
-    for s in posts:
-        _rod(p, front, (s, 0), (s, top), 0.09, RACK_WOOD)
-
-
-def _rearing_shed(p: Painter, f: Frame, u: float, v: float, rng: random.Random) -> None:
-    """An open-sided shed 8 by 4.4 m where the worms are reared in summer: two racks of reed
-    trays on an earth floor under a roof of old clay tiles on timber posts, closed by a boarded
-    wall at its back and its far end."""
-    long, deep, eave, rise = 8.0, 4.4, 3.0, 1.3
-    g = Frame(*f.at(u, v))
-    _cast(p, g, (0, long, -1.0, deep), eave + rise * 0.5)
-    a = g.at
-    _floored(p, [a(0, 0), a(long, 0), a(long, deep), a(0, deep)], "earth", 7)
-    back = Face(g, 0, deep, True)
-    _pane(p, back, 0, long, 0, eave, shade(RACK_WOOD, 0.55))
-    s = 0.3
-    while s < long:
-        _rod(p, back, (s, 0), (s, eave), 0.04, shade(RACK_WOOD, 0.45))
-        s += 0.3
-    left = Face(g, 0, 0, False)
-    p.polygon(
-        [left.at(0, 0), left.at(deep, 0), left.at(deep, eave), left.at(0, eave)],
-        shade(RACK_WOOD, 0.62),
-    )
-    _tray_rack(p, g, 0.4, long - 0.4, 2.7, 3.9, rng)
-    _tray_rack(p, g, 0.4, long - 0.4, 0.7, 1.9, rng)
-    lit = Face(g, 0, 0, True)
-    for s in (0.1, long / 2, long - 0.1):
-        _rod(p, lit, (s, 0), (s, eave), 0.2, RACK_WOOD)
-    end = Face(g, long, 0, False)
-    for s in (0.1, deep - 0.1):
-        _rod(p, end, (s, 0), (s, eave), 0.2, RACK_WOOD)
-    _rod(p, lit, (0, eave - 0.1), (long, eave - 0.1), 0.18, shade(RACK_WOOD, 0.9))
-    _rod(p, end, (0, eave - 0.1), (deep, eave - 0.1), 0.18, shade(RACK_WOOD, 0.9))
-    _gable_roof(
-        p,
-        g,
-        long,
-        deep,
-        eave,
-        rise,
-        FADED_TILE,
-        "pantile",
-        shade(RACK_WOOD, 0.85),
-        rng,
-        eave=0.4,
-        verge=0.3,
-        board=shade(RACK_WOOD, 0.7),
-    )
 
 
 def _cocoon_basket(
@@ -596,7 +538,7 @@ def _reeling_basin(p: Painter, f: Frame, u: float, v: float, rng: random.Random)
     """Where the silk is reeled: a hearth of stone 1.5 by 1 m, its copper basin of steaming
     water with cocoons bobbing in it, a little copper boiler beside it under an iron flue, a
     woman reeling at it, and the wooden reel behind her, wound with raw silk."""
-    g = Frame(*f.at(u, v))
+    g = f.moved(u, v)
     a = g.at
     long, deep, high = 1.5, 1.0, 0.85
     _cast(p, g, (0, long, 0, deep), high, 0.3)
@@ -808,7 +750,7 @@ def _orchard_ladder(p: Painter, foot: Point, top: Point) -> None:
 def _sorting_table(p: Painter, f: Frame, u: float, v: float, rng: random.Random) -> None:
     """A trestle table 2.6 by 1.1 m where the cocoons are sorted, its rimmed top spread with
     them, white and golden."""
-    g = Frame(*f.at(u, v))
+    g = f.moved(u, v)
     long, deep, high = 2.6, 1.1, 0.8
     _cast(p, g, (0, long, 0, deep), high, 0.35)
     back = Face(g, 0, deep - 0.1, True)
@@ -843,45 +785,38 @@ def _sorting_table(p: Painter, f: Frame, u: float, v: float, rng: random.Random)
 
 
 def silk_farm() -> Sprite:
-    """A silk farm in the warm south: a tall magnanerie washed ivory, its rearing floors aired
-    through rows of small shuttered windows and louvred vents and a louvred lantern along its
-    ridge; an open shed of racks of reed trays where the worms feed on mulberry leaves; baskets
-    heaped with white and golden cocoons by its door; a woman reeling silk at a steaming copper
-    basin by a little boiler; skeins of raw silk drying on poles; and round it pollarded
-    mulberry trees, one with a ladder in it being stripped of its leaves into baskets."""
+    """A silk farm in the warm south, its magnanerie alone in the corner of the yard: tall and
+    washed ivory, its rearing floors aired through rows of small shuttered windows and louvred
+    vents and a louvred lantern along its ridge; baskets heaped with white and golden cocoons by
+    its door; a woman reeling silk at a steaming copper basin by a little boiler; skeins of raw
+    silk drying on poles beyond it; and along the other edge pollarded mulberry trees, one with
+    a ladder in it being stripped of its leaves into baskets."""
     rng = random.Random(7)
     p = Painter(56, 48, (28, 34))
-    f = Frame(*Frame(0, 0).at(-4.0, -2.5))
-    _trodden(
-        p,
-        f,
-        [(4.6, -1.5, 2.0), (2.0, -3.2, 1.6), (7.0, -2.4, 1.6), (-3.4, 1.2, 1.5), (-9.0, -0.6, 1.4)],
-        0.55,
-    )
-    _mulberry(p, *f.at(-12.0, 11.0), 5.6, rng)
-    _mulberry(p, *f.at(-1.0, 13.0), 5.4, rng)
-    _mulberry(p, *f.at(4.0, 15.0), 5.8, rng)
-    _mulberry(p, *f.at(18.5, 3.5), 5.6, rng)
-    _rearing_shed(p, f, -15.0, 0.6, rng)
-    _magnanerie(p, f, 0.0, 0.0, rng)
-    _reeling_basin(p, f, 1.0, -3.8, rng)
-    _sorting_table(p, f, 3.9, -2.6, rng)
-    for bu, bv, gold in (
-        (4.6, -1.0, 0.1),
-        (7.4, -1.1, 0.85),
-        (8.3, -1.8, 0.15),
-        (7.3, -2.6, 0.2),
-        (5.0, -4.3, 0.9),
-        (6.2, -4.6, 0.1),
-    ):
-        _cocoon_basket(p, *f.at(bu, bv), 0.5, gold, rng)
-    _skein_line(p, f, 10.0, 15.0, -3.2, rng)
-    _skein_line(p, f, 10.6, 15.6, -4.9, rng)
-    x, y = f.at(-9.0, -6.0)
+    f = SITE
+    trodden = ((-2, 10), (3, 9.5), (9, 10.5), (9.5, 12.5), (4, 15.3), (0, 15.3), (-3, 12.5))
+    grounds.lay_ground(p, f, [yard(x, y) for x, y in trodden], "earth", fray=0.7, seed=7)
+    _magnanerie(p, f, *right_wing(7.0), rng)
+    x, y = f.at(*by_left(13.0, 3.0))
     _mulberry(p, x, y, 5.6, rng, stripped=0.4)
     _orchard_ladder(p, (x - 1.5 * M, y + 0.3 * M), (x - 0.5 * M, y - 3.0 * M))
     _leaf_picker(p, x - 0.95 * M, y - 1.4 * M)
-    for bu, bv in ((-7.0, -7.4), (-6.2, -6.8)):
-        _leaf_basket(p, *f.at(bu, bv), rng)
-    _mulberry(p, *f.at(15.5, -2.0), 5.4, rng)
+    for a, i in ((12.0, 5.6), (11.2, 6.2)):
+        _leaf_basket(p, *f.at(*by_left(a, i)), rng)
+    _mulberry(p, *f.at(*by_left(18.5, 3.0)), 5.4, rng)
+    _reeling_basin(p, standing(by_right(3.0, 11.0), RIGHT_WING), 0, 0, rng)
+    _sorting_table(p, standing(by_right(6.2, 11.2), RIGHT_WING), 0, 0, rng)
+    for a, i, gold in (
+        (8.8, 10.2, 0.1),
+        (9.6, 10.4, 0.85),
+        (10.4, 10.1, 0.15),
+        (9.4, 11.1, 0.2),
+        (3.2, 12.6, 0.9),
+        (4.2, 12.9, 0.1),
+    ):
+        _cocoon_basket(p, *f.at(*by_right(a, i)), 0.5, gold, rng)
+    skeins = standing(by_right(13.0, 6.6), RIGHT_WING)
+    _skein_line(p, skeins, 0.0, 4.0, 0.0, rng)
+    _skein_line(p, skeins, 0.4, 3.4, -1.6, rng)
+    _mulberry(p, *f.at(*by_left(12.0, 9.5)), 5.4, rng)
     return p.sprite()

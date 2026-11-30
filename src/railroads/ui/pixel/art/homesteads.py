@@ -1,13 +1,14 @@
-"""Farmsteads at the back of their fields (railroads.ui.building_spots), each a yard open to its
-field between two wings, built like models on a layout and measured in metres by the house
-(parts.METRE): a wheat farm with its thatched barn, granary on staddle stones and corn ricks; a
-potato farm with its clamp; a flax farm with its retting pond; a hop farm with its oast house;
-and a winegrower's house with its beam press."""
+"""Farmsteads at the head of their fields (railroads.ui.building_spots), their wings along the
+edges of the hex (railroads.ui.pixel.art.yards), built like models on a layout and measured in
+metres by the house (parts.METRE): a wheat farm with its thatched barn, granary on staddle stones
+and corn ricks; a potato grower's longhouse with its clamp; a flax farm's lone drying shed with
+its retting pond; a hop farm with its oast house; and a winegrower's yard closed on three sides
+by the house, the press house and the barrel store."""
 
 import math
 import random
 
-from railroads.ui.pixel.art.estates import CAST, SITE, WHITE, _end_on_roof, _worn
+from railroads.ui.pixel.art.estates import CAST, WHITE, _end_on_roof, _worn
 from railroads.ui.pixel.art.furs_and_cocoa import _cast, _disc, _gable_roof, _oval_glaze
 from railroads.ui.pixel.art.homes import (
     Face,
@@ -31,6 +32,17 @@ from railroads.ui.pixel.art.homes import (
 )
 from railroads.ui.pixel.art.painter import RGB, Painter, Sprite, shade
 from railroads.ui.pixel.art.parts import METRE, _bar, _turned
+from railroads.ui.pixel.art.yards import (
+    LEFT_WING,
+    RIGHT_WING,
+    SIDE_WING,
+    SITE,
+    clear_of,
+    left_wing,
+    right_wing,
+    standing,
+    yard,
+)
 
 M = METRE
 
@@ -142,7 +154,7 @@ def _granary(p: Painter, f: Frame, u: float, v: float, rng: random.Random) -> No
     """A granary 3 by 3.5 m of weatherboards raised on nine staddle stones, under a hipped roof
     of red tiles, its door on its side with a loose stone step before it."""
     long, deep, lift, high = 3.0, 3.5, 0.6, 2.4
-    g = Frame(*f.at(u, v))
+    g = f.moved(u, v)
     _cast(p, g, (0, long, 0, deep), lift + high + 1.4)
     for su in (0.2, long / 2, long - 0.2):
         for sv in (deep - 0.2, deep / 2, 0.2):
@@ -208,7 +220,7 @@ def _rick(p: Painter, f: Frame, u: float, v: float, rng: random.Random) -> None:
 def _harvest_wagon(p: Painter, f: Frame, u: float, v: float, rng: random.Random) -> None:
     """A harvest wagon with its body painted blue and its wheels red, 4 m long, its side rails on
     turned spindles, heaped with sheaves of wheat, its shafts resting on the ground."""
-    g = Frame(*f.at(u, v))
+    g = f.moved(u, v)
     long, wide = 4.0, 1.6
     _cast(p, g, (0, long, 0, wide), 1.8, 0.2)
     far = Face(g, 0, wide, True)
@@ -238,12 +250,14 @@ def _harvest_wagon(p: Painter, f: Frame, u: float, v: float, rng: random.Random)
         _bar(p, g.at(-0.1, dv, 0.95), g.at(-2.2, dv, 0.05), 0.08 * M, shade(WAGON_BLUE, 0.9))
 
 
-def _wheat_farmhouse(p: Painter, f: Frame, u: float, v: float, rng: random.Random) -> None:
+def _wheat_farmhouse(
+    p: Painter, f: Frame, u: float, v: float, rng: random.Random, turn: float = 0.0
+) -> None:
     """The farmhouse 6 by 9 m, two storeys of soft red brick under a slate roof, white sashes
     in arches of rubbed brick, a green door in a pedimented case turned to the yard, and a tall
     stack at each end of its ridge."""
     long, deep, high, rise = 6.0, 9.0, 5.8, 3.2
-    g = Frame(*f.at(u, v))
+    g = Frame(*f.at(u, v), f.turn + turn)
     _cast(p, g, (0, long, 0, deep), high + rise * 0.6)
     gable, front = _hall(p, g, (0, long, 0, deep), 0, high, FARM_BRICK)
     for face, width in ((gable, long), (front, deep)):
@@ -295,12 +309,14 @@ def _wheat_farmhouse(p: Painter, f: Frame, u: float, v: float, rng: random.Rando
         )
 
 
-def _threshing_barn(p: Painter, f: Frame, u: float, v: float, rng: random.Random) -> None:
+def _threshing_barn(
+    p: Painter, f: Frame, u: float, v: float, rng: random.Random, turn: float = 0.0
+) -> None:
     """The threshing barn 13 by 7 m of weathered oak boards on a brick foot under a deep roof of
     golden wheat thatch, a tall gabled porch in the middle of its front with its cart doors
     folded back on the threshing floor and the sheaves stacked in the bays either side."""
     long, deep, high, rise = 13.0, 7.0, 4.0, 4.4
-    g = Frame(*f.at(u, v))
+    g = Frame(*f.at(u, v), f.turn + turn)
     _cast(p, g, (0, long, 0, deep), high + rise * 0.6)
     lit, side = _hall(p, g, (0, long, 0, deep), 0, high, BARN_BOARD)
     for face, width in ((lit, long), (side, deep)):
@@ -355,7 +371,7 @@ def _threshing_barn(p: Painter, f: Frame, u: float, v: float, rng: random.Random
     _thatch(p, g, roof.planes[0], THATCH_GOLD, rng)
     _thatched_ridge(p, g, roof.planes[0], THATCH_GOLD)
     s0, s1, out, ph = long / 2 - 2.2, long / 2 + 2.2, 2.4, 5.2
-    porch = Frame(*g.at(s0, -out))
+    porch = g.moved(s0, -out)
     p_lit, p_side = _hall(p, porch, (0, s1 - s0, 0, out), 0, ph, BARN_BOARD)
     for face, width in ((p_lit, s1 - s0), (p_side, out)):
         _pane(p, face, 0, width, 0, 0.6, FARM_BRICK)
@@ -399,35 +415,31 @@ def _threshing_barn(p: Painter, f: Frame, u: float, v: float, rng: random.Random
 
 
 def wheat_farm() -> Sprite:
-    """A wheat farm round a yard open to its field: on one side the farmhouse of soft red brick
-    under slate, on the other the long threshing barn of weathered oak under golden thatch with
-    its tall porch open on the threshing floor; behind them two round corn ricks thatched on
-    staddle stones, and in the yard a granary raised on staddle stones and a blue harvest wagon
-    with red wheels heaped with sheaves."""
+    """A wheat farm round a yard open to its field: along one edge the farmhouse of soft red
+    brick under slate, along the other the long threshing barn of weathered oak under golden
+    thatch with its tall porch open on the threshing floor and beyond it a granary raised on
+    staddle stones; a round corn rick thatched on staddle stones at the end of each, and before
+    the porch a blue harvest wagon with red wheels heaped with sheaves."""
     rng = random.Random(1851)
     p = Painter(64, 52, (32, 36))
     f = SITE
-    _worn(
-        p,
-        [
-            (-2.6, -8.0),
-            (-1.4, -4.0),
-            (-0.6, 0.2),
-            (2.0, 1.4),
-            (6.4, 1.6),
-            (8.6, 0.6),
-            (7.4, -2.8),
-            (3.6, -5.6),
-            (0.4, -8.6),
-        ],
-        17,
+    trodden = (
+        (-9.5, 11),
+        (-3, 9.5),
+        (1.5, 9),
+        (3, 11.5),
+        (0.5, 15.3),
+        (-2.5, 15.3),
+        (-4, 14),
+        (-9, 14),
     )
-    _rick(p, f, -6.0, 7.0, rng)
-    _threshing_barn(p, f, -1.0, 3.0, rng)
-    _wheat_farmhouse(p, f, -9.0, -10.0, rng)
-    _harvest_wagon(p, f, -1.8, -5.2, rng)
-    _granary(p, f, 5.6, -2.2, rng)
-    _rick(p, f, 14.0, 3.6, rng)
+    _worn(p, [yard(x, y) for x, y in trodden], 17)
+    _threshing_barn(p, f, *right_wing(7.0), rng, RIGHT_WING)
+    _granary(p, standing(right_wing(3.5, 14.5), RIGHT_WING), 0, 0, rng)
+    _rick(p, f, *yard(16.9, 12.6), rng)
+    _harvest_wagon(p, standing(right_wing(9.6, 8.5), RIGHT_WING), 0, 0, rng)
+    _wheat_farmhouse(p, f, *left_wing(9.0, clear_of(7.0) + 1.0), rng, LEFT_WING)
+    _rick(p, f, *yard(-16.2, 12.8), rng)
     return p.sprite()
 
 
@@ -440,12 +452,16 @@ SACKCLOTH: RGB = (186, 160, 116)
 FIELD_STONE: RGB = (150, 142, 128)
 
 
-def _potato_cottage(p: Painter, f: Frame, u: float, v: float, rng: random.Random) -> None:
-    """The potato grower's cottage 5 by 10 m, one storey of lime-white walls over a band of
-    blue wash at their foot, small windows framed in blue, a plank door turned to the yard and a
-    steep roof of wooden shingles with a white chimney on its ridge."""
-    long, deep, high, rise = 5.0, 10.0, 2.8, 3.4
-    g = Frame(*f.at(u, v))
+def _longhouse(
+    p: Painter, f: Frame, u: float, v: float, rng: random.Random, turn: float = 0.0
+) -> None:
+    """The potato grower's longhouse 6 by 17 m, the family and their cattle under one steep
+    roof of wooden shingles: lime-white walls over a band of blue wash at their foot, at its back
+    end the dwelling with small windows framed in blue and a white chimney on the ridge, then the
+    cross passage with its plank door, and at its front end the byre with its wide stable doors,
+    slit vents and a loft door in its gable."""
+    long, deep, high, rise = 6.0, 17.0, 2.8, 3.6
+    g = Frame(*f.at(u, v), f.turn + turn)
     _cast(p, g, (0, long, 0, deep), high + rise * 0.6)
     gable, front = _hall(p, g, (0, long, 0, deep), 0, high, LIME_WHITE)
     for face, width in ((gable, long), (front, deep)):
@@ -454,14 +470,16 @@ def _potato_cottage(p: Painter, f: Frame, u: float, v: float, rng: random.Random
         for _ in range(int(width * 1.5)):
             s0, z0 = rng.uniform(0.2, width - 0.4), rng.uniform(0.9, high - 0.3)
             _pane(p, face, s0, s0 + rng.uniform(0.2, 0.5), z0, z0 + 0.06, LIME_WHITE, k=0.92)
-    door = 5.2
-    for s in (1.4, 3.3, 7.2, 8.9):
+    for s in (11.4, 13.3, 15.4):
         _casement(p, front, s, 1.0, 2.1, 0.7, LIME_WHITE, DADO_BLUE, bars="cross")
-    _door(p, front, door, 0.95, 0.0, 2.1, LIME_WHITE, (104, 80, 58), DADO_BLUE, planks=True)
-    _casement(p, gable, long / 2, 1.0, 2.1, 0.7, LIME_WHITE, DADO_BLUE, bars="cross")
+    _door(p, front, 9.4, 0.95, 0.0, 2.1, LIME_WHITE, (104, 80, 58), DADO_BLUE, planks=True)
+    _door(p, front, 4.4, 1.9, 0.0, 2.3, LIME_WHITE, (96, 74, 54), DADO_BLUE, planks=True)
+    for s in (1.4, 2.4, 6.6, 7.4):
+        _pane(p, front, s, s + 0.14, 1.3, 2.1, (52, 44, 40))
+    _pane(p, gable, 1.0, 1.14, 1.3, 2.1, (52, 44, 40))
 
     def loft(wall: Wall) -> None:
-        _pane(p, wall.face, long / 2 - 0.5, long / 2 + 0.5, high + 0.9, high + 1.7, (60, 48, 40))
+        _pane(p, wall.face, long / 2 - 0.55, long / 2 + 0.55, high + 0.6, high + 1.6, (60, 48, 40))
         s = 0.25
         while s < long:
             top = wall.top(s)
@@ -488,59 +506,11 @@ def _potato_cottage(p: Painter, f: Frame, u: float, v: float, rng: random.Random
         p,
         g,
         roof,
-        (long / 2 - 0.4, long / 2 + 0.4, deep / 2 - 0.4, deep / 2 + 0.4),
+        (long / 2 - 0.4, long / 2 + 0.4, 12.0, 12.8),
         high + rise + 0.8,
         LIME_WHITE,
         cap=shade(LIME_WHITE, 0.8),
         courses=False,
-    )
-
-
-def _potato_store(p: Painter, f: Frame, u: float, v: float, rng: random.Random) -> None:
-    """The potato store 9 by 5.5 m, its cellar walls of rough fieldstone dug half into the
-    ground with a low door to the yard, planks above them and a half-hipped roof of shingles,
-    a loft door in its gable."""
-    long, deep, high, rise = 9.0, 5.5, 3.2, 2.8
-    g = Frame(*f.at(u, v))
-    _cast(p, g, (0, long, 0, deep), high + rise * 0.6)
-    lit, side = _hall(p, g, (0, long, 0, deep), 0, high, FIELD_STONE)
-    for face, width in ((lit, long), (side, deep)):
-        _rubble(p, Wall(face, width, 1.8), 0, 1.8, rng)
-        _pane(p, face, 0, width, 1.8, high, (120, 92, 66))
-        s = 0.2
-        while s < width:
-            _rod(p, face, (s, 1.8), (s, high), 0.04, (96, 72, 52))
-            s += 0.28
-    _pane(p, lit, 3.8, 5.6, 0, 1.6, (44, 36, 32))
-    _ledge(p, lit, 3.7, 5.7, 1.7, 0.12, 0.14, shade(FIELD_STONE, 1.1))
-    for z in (0.5, 1.1):
-        _rod(p, lit, (3.85, z), (5.55, z), 0.06, (96, 72, 52), 0.02)
-    _pane(p, lit, 1.4, 2.2, 2.2, 2.8, (44, 36, 32))
-    _pane(p, lit, 7.0, 7.8, 2.2, 2.8, (44, 36, 32))
-
-    def loft(wall: Wall) -> None:
-        s = 0.2
-        while s < deep:
-            top = wall.top(s)
-            if top > high + 0.1:
-                _rod(p, wall.face, (s, high), (s, top - 0.05), 0.04, (96, 72, 52))
-            s += 0.28
-        _pane(p, wall.face, deep / 2 - 0.5, deep / 2 + 0.5, high + 0.3, high + 1.4, (44, 36, 32))
-
-    _gable_roof(
-        p,
-        g,
-        long,
-        deep,
-        high,
-        rise,
-        shade(SHINGLE, 0.92),
-        "plain",
-        (120, 92, 66),
-        rng,
-        eave=0.45,
-        verge=0.3,
-        dress_gable=loft,
     )
 
 
@@ -549,7 +519,7 @@ def _clamp(p: Painter, f: Frame, u: float, v: float, long: float, rng: random.Ra
     2.4 m wide and 1.3 m high, thatched over with straw and banked with earth, the straw showing
     along its foot and in tufts standing up through its ridge to let it breathe."""
     wide, high = 2.4, 1.3
-    g = Frame(*f.at(u, v))
+    g = f.moved(u, v)
     _cast(p, g, (0, long, 0, wide), high, 0.4)
     a = g.at
     steps = 8
@@ -614,7 +584,7 @@ def _well_sweep(p: Painter, f: Frame, u: float, v: float) -> None:
     """A well with a sweep: a square curb of planks over the shaft, a forked post beside it
     holding a long pole on a pivot, a stone weight on its short end and a bucket hung by a rod
     from its long end over the well."""
-    g = Frame(*f.at(u, v))
+    g = f.moved(u, v)
     wood = (128, 98, 68)
     _cast(p, g, (0, 1.2, 0, 1.2), 1.0, 0.3)
     lit, side = _hall(p, g, (0, 1.2, 0, 1.2), 0, 0.9, wood, (40, 44, 52))
@@ -642,7 +612,7 @@ def _well_sweep(p: Painter, f: Frame, u: float, v: float) -> None:
 def _potato_cart(p: Painter, f: Frame, u: float, v: float, rng: random.Random) -> None:
     """A two-wheeled tip cart with a box body of planks heaped with potatoes, tipped back a
     little on its axle, its shafts propped on a trestle."""
-    g = Frame(*f.at(u, v))
+    g = f.moved(u, v)
     long, wide = 2.2, 1.4
     _cast(p, g, (0, long, 0, wide), 1.4, 0.2)
     lit, _ = _hall(p, g, (0, long, 0, wide), 0.5, 1.15, (132, 98, 66), shade(POTATO, 0.8))
@@ -709,41 +679,27 @@ def _potato_basket(p: Painter, f: Frame, u: float, v: float, rng: random.Random)
 
 
 def potato_farm() -> Sprite:
-    """A potato farm round a yard open to its field: on one side the cottage, lime-white over
-    a foot of blue wash under a steep roof of shingles, on the other the potato store with its
-    cellar of fieldstone dug half into the ground; in the yard a long clamp of potatoes thatched
-    with straw and banked with earth, a tip cart heaped with them, sacks and baskets of them and
-    a well with its sweep."""
+    """A potato farm at the head of its field: along one edge the longhouse, the family and
+    their cattle under one steep roof of shingles, lime-white over a foot of blue wash; along the
+    other a long clamp of potatoes thatched with straw and banked with earth; in the yard a tip
+    cart heaped with them, sacks and baskets of them and a well with its sweep."""
     rng = random.Random(1845)
     p = Painter(64, 50, (32, 34))
     f = SITE
-    _worn(
-        p,
-        [
-            (-2.6, -8.0),
-            (-1.4, -4.0),
-            (-0.6, 0.6),
-            (2.6, 2.0),
-            (6.6, 2.0),
-            (7.4, 0.0),
-            (5.4, -2.6),
-            (1.6, -5.6),
-            (-0.6, -8.8),
-        ],
-        19,
+    trodden = ((-3, 8.5), (0, 9), (2, 12), (0, 15.3), (-3, 15.3), (-8, 13.5), (-9, 12), (-5, 10.5))
+    _worn(p, [yard(x, y) for x, y in trodden], 19)
+    _clamp(p, standing(right_wing(3.4, 8.0), RIGHT_WING), 0, 0, 7.0, rng)
+    _well_sweep(p, f, *yard(1.5, 8.0))
+    _longhouse(p, f, *left_wing(17.0), rng, LEFT_WING)
+    _potato_cart(p, standing(right_wing(6.8, 9.5), RIGHT_WING), 0, 0, rng)
+    _potato_sacks(
+        p, f, [yard(x, y) for x, y in ((-2.0, 10.2), (-1.4, 10.6), (-0.8, 10.3), (-1.5, 9.8))]
     )
-    _potato_store(p, f, -0.5, 3.0, rng)
-    _potato_cottage(p, f, -8.0, -10.0, rng)
-    _clamp(p, f, 2.2, -4.0, 5.0, rng)
-    _potato_cart(p, f, 1.0, -0.4, rng)
-    _well_sweep(p, f, 5.6, -3.6)
-    _potato_sacks(p, f, [(4.4, 1.6), (5.0, 1.8), (5.6, 1.5), (4.9, 1.1)])
-    for u, v in ((-2.2, -6.0), (-1.8, -6.8)):
-        _potato_basket(p, f, u, v, rng)
+    for x, y in ((6.5, 11.5), (7.3, 11.8)):
+        _potato_basket(p, f, *yard(x, y), rng)
     return p.sprite()
 
 
-FLAX_BLUE: RGB = (96, 128, 196)
 FLAX_STRAW: RGB = (206, 192, 140)
 RETTED: RGB = (150, 136, 100)
 LINEN: RGB = (214, 208, 188)
@@ -751,79 +707,14 @@ POND: RGB = (86, 112, 104)
 DARK_TILE: RGB = (128, 70, 58)
 
 
-def _flax_house(p: Painter, f: Frame, u: float, v: float, rng: random.Random) -> None:
-    """The flax grower's house 6 by 9.5 m, a storey and a half of whitewash on a tarred foot
-    under a steep roof of blue-grey slate, its windows shuttered in the blue of flax flowers,
-    a half door turned to the yard and a loft door with a hoist beam in its gable."""
-    long, deep, high, rise = 6.0, 9.5, 3.4, 4.0
-    g = Frame(*f.at(u, v))
-    _cast(p, g, (0, long, 0, deep), high + rise * 0.6)
-    gable, front = _hall(p, g, (0, long, 0, deep), 0, high, WHITE)
-    for face, width in ((gable, long), (front, deep)):
-        _pane(p, face, 0, width, 0, 0.45, (52, 50, 50))
-        for _ in range(int(width * 1.4)):
-            s0, z0 = rng.uniform(0.2, width - 0.4), rng.uniform(0.6, high - 0.3)
-            _pane(p, face, s0, s0 + 0.05, z0 - rng.uniform(0.3, 0.8), z0, WHITE, k=0.92)
-    door = 4.8
-    for s in (1.4, 3.2, 6.6, 8.3):
-        _casement(p, front, s, 1.1, 2.5, 0.8, WHITE, WHITE, bars="cross", shutters=FLAX_BLUE)
-    _door(p, front, door, 1.0, 0.0, 2.3, WHITE, FLAX_BLUE, shade(WHITE, 0.9), planks=True)
-    _rod(p, front, (door - 0.42, 1.15), (door + 0.42, 1.15), 0.08, shade(FLAX_BLUE, 0.7), 0.03)
-    _casement(p, gable, long / 2, 1.1, 2.5, 0.8, WHITE, WHITE, bars="cross", shutters=FLAX_BLUE)
-
-    def loft(wall: Wall) -> None:
-        face = wall.face
-        _pane(p, face, long / 2 - 0.55, long / 2 + 0.55, high + 0.5, high + 1.9, (52, 48, 46))
-        _pane(p, face, long / 2 - 0.55, long / 2 - 0.05, high + 0.5, high + 1.9, FLAX_BLUE, 0.05)
-        _bar(
-            p,
-            face.at(long / 2, high + 2.5),
-            face.at(long / 2, high + 2.5, 1.1),
-            0.14 * M,
-            (110, 82, 58),
-        )
-        _bar(
-            p,
-            face.at(long / 2, high + 2.45, 1.0),
-            face.at(long / 2, high + 1.0, 1.0),
-            0.03 * M,
-            (70, 66, 60),
-        )
-
-    roof = _end_on_roof(
-        p,
-        g,
-        long,
-        deep,
-        high,
-        rise,
-        SLATE_ROOF,
-        "slate",
-        WHITE,
-        rng,
-        eave=0.4,
-        verge=0.25,
-        dress_gable=loft,
-        board=shade(WHITE, 0.85),
-    )
-    _stack(
-        p,
-        g,
-        roof,
-        (long / 2 - 0.35, long / 2 + 0.35, deep - 1.2, deep - 0.5),
-        high + rise + 0.9,
-        WHITE,
-        cap=(70, 72, 78),
-        courses=False,
-    )
-
-
-def _flax_shed(p: Painter, f: Frame, u: float, v: float, rng: random.Random) -> None:
+def _flax_shed(
+    p: Painter, f: Frame, u: float, v: float, rng: random.Random, turn: float = 0.0
+) -> None:
     """The drying shed 10 by 5 m where the retted flax dries before it is broken and scutched:
     walls of spaced boards the wind blows through on a brick foot, wide doors open on bundles
     of flax stood up inside, under a roof of dark tiles."""
     long, deep, high, rise = 10.0, 5.0, 3.6, 2.6
-    g = Frame(*f.at(u, v))
+    g = Frame(*f.at(u, v), f.turn + turn)
     _cast(p, g, (0, long, 0, deep), high + rise * 0.6)
     lit, side = _hall(p, g, (0, long, 0, deep), 0, high, (52, 44, 38))
     inside = Face(g, 0, 1.6, True)
@@ -885,7 +776,7 @@ def _retting_pond(p: Painter, f: Frame, u: float, v: float, rng: random.Random) 
     """A retting pond 5 by 2.6 m dug in the yard and edged with stones, bundles of flax laid
     to soak in its brown water weighted down with stones and boards."""
     long, wide = 5.0, 2.6
-    a = Frame(*f.at(u, v)).at
+    a = f.moved(u, v).at
     rim = [a(0, 0), a(long, 0), a(long, wide), a(0, wide)]
     p.polygon(rim, shade(FIELD_STONE, 0.9), shade(FIELD_STONE, 0.6))
     p.polygon(
@@ -953,7 +844,7 @@ def _flax_stooks(
 def _flax_brake(p: Painter, f: Frame, u: float, v: float) -> None:
     """A flax brake: a trestle of oak with a hinged beam that is brought down on the dried
     stalks to break them, a bundle laid across it and broken shives on the ground."""
-    g = Frame(*f.at(u, v))
+    g = f.moved(u, v)
     oak = (122, 92, 62)
     lit, _ = _hall(p, g, (0, 2.0, 0, 0.35), 0.6, 0.85, oak, shade(oak, 1.15))
     for s in (0.2, 1.8):
@@ -968,7 +859,7 @@ def _flax_brake(p: Painter, f: Frame, u: float, v: float) -> None:
 
 def _linen_hanks(p: Painter, f: Frame, u: float, v: float) -> None:
     """A rail on two posts hung with hanks of scutched flax, silvery blond, ready for spinning."""
-    g = Frame(*f.at(u, v))
+    g = f.moved(u, v)
     face = Face(g, 0, 0, True)
     wood = (120, 92, 64)
     for s in (0.0, 2.4):
@@ -984,36 +875,27 @@ def _linen_hanks(p: Painter, f: Frame, u: float, v: float) -> None:
         _rod(p, face, (s - 0.1, 1.55), (s + 0.12, 1.55), 0.03, shade(LINEN, 0.7))
 
 
+# Where the stooks of a flax farm stand: (metres down the hex's top-left edge from the corner,
+# metres in from it).
+STOOKS = ((4.0, 2.4), (6.2, 2.6), (8.4, 2.4), (10.6, 2.6), (5.0, 4.4), (7.3, 4.6), (9.6, 4.4))
+
+
 def flax_farm() -> Sprite:
-    """A flax farm round a yard open to its blue-flowered field: on one side the house, a storey
-    and a half of whitewash under blue-grey slate with shutters in the blue of flax flowers, on
-    the other the drying shed of spaced boards open on bundles of flax; in the yard the retting
-    pond where the flax soaks under boards and stones, stooks of it drying, a brake for
-    breaking it and a rail hung with hanks of the silvery fibre."""
+    """A flax farm's drying shed standing alone at the head of its blue-flowered field, the
+    grower living in the village: the shed of spaced boards open on bundles of flax along one
+    edge of the field, stooks of flax drying in rows along the other, and between them the
+    retting pond where the flax soaks under boards and stones, a brake for breaking it and a rail
+    hung with hanks of the silvery fibre."""
     rng = random.Random(1836)
     p = Painter(64, 52, (32, 36))
     f = SITE
-    _worn(
-        p,
-        [
-            (-2.6, -8.0),
-            (-1.4, -4.0),
-            (-0.8, 0.4),
-            (2.6, 1.8),
-            (6.6, 1.8),
-            (7.0, -0.2),
-            (3.0, -1.4),
-            (0.4, -5.6),
-            (-0.6, -8.8),
-        ],
-        23,
-    )
-    _flax_shed(p, f, -0.5, 3.0, rng)
-    _flax_house(p, f, -9.0, -10.0, rng)
-    _linen_hanks(p, f, 3.4, 1.4)
-    _retting_pond(p, f, 0.6, -5.4, rng)
-    _flax_brake(p, f, 6.0, -0.4)
-    _flax_stooks(p, f, [(7.4, -3.4), (8.6, -2.8), (7.0, -4.8), (8.2, -4.4), (9.4, -3.6)], rng)
+    trodden = ((3.5, 7.5), (7.5, 9.5), (6.5, 12), (3.5, 15.3), (0.5, 15.3), (1.5, 11), (2.5, 9))
+    _worn(p, [yard(x, y) for x, y in trodden], 23)
+    _flax_stooks(p, f, [yard(-0.866 * a + 0.5 * i, 0.5 * a + 0.866 * i) for a, i in STOOKS], rng)
+    _flax_shed(p, f, *right_wing(5.0), rng, RIGHT_WING)
+    _linen_hanks(p, standing(right_wing(6.4, 7.0), RIGHT_WING), 0, 0)
+    _retting_pond(p, standing(right_wing(9.8, 0.5), RIGHT_WING), 0, 0, rng)
+    _flax_brake(p, standing(yard(-4.5, 12.5), RIGHT_WING), 0, 0)
     return p.sprite()
 
 
@@ -1097,13 +979,15 @@ def _kiln(p: Painter, x: float, y: float, rng: random.Random) -> None:
     )
 
 
-def _oast_house(p: Painter, f: Frame, u: float, v: float, rng: random.Random) -> None:
+def _oast_house(
+    p: Painter, f: Frame, u: float, v: float, rng: random.Random, turn: float = 0.0
+) -> None:
     """The oast house: a stowage 9 by 6 m where the dried hops cool and are pressed into
     pockets, its ground floor of red brick, its upper floor of white weatherboards with a
     loading door and hoist turned to the yard, under red peg tiles, and at its end the round
     kiln with its white cowl."""
     long, deep, high, rise = 9.0, 6.0, 5.6, 3.2
-    g = Frame(*f.at(u, v))
+    g = Frame(*f.at(u, v), f.turn + turn)
     _cast(p, g, (0, long, 0, deep), high + rise * 0.6)
     lit, side = _hall(p, g, (0, long, 0, deep), 0, high, OAST_BOARD)
     for face, width in ((lit, long), (side, deep)):
@@ -1137,12 +1021,14 @@ def _oast_house(p: Painter, f: Frame, u: float, v: float, rng: random.Random) ->
     _kiln(p, *g.at(long + 2.4, deep / 2 + 0.3), rng)
 
 
-def _tile_hung_house(p: Painter, f: Frame, u: float, v: float, rng: random.Random) -> None:
+def _tile_hung_house(
+    p: Painter, f: Frame, u: float, v: float, rng: random.Random, turn: float = 0.0
+) -> None:
     """The hop farmer's house 6 by 8.5 m: a ground floor of red brick, its upper storey hung
     with rounded red tiles, white casements, a door under a little tiled hood turned to the
     yard, and a roof of red peg tiles with a stack at its back."""
     long, deep, high, rise = 6.0, 8.5, 5.4, 3.4
-    g = Frame(*f.at(u, v))
+    g = Frame(*f.at(u, v), f.turn + turn)
     _cast(p, g, (0, long, 0, deep), high + rise * 0.6)
     gable, front = _hall(p, g, (0, long, 0, deep), 0, high, KILN_BRICK)
     for face, width in ((gable, long), (front, deep)):
@@ -1228,7 +1114,7 @@ def _hop_pockets(p: Painter, f: Frame, spots: list[tuple[float, float]]) -> None
 def _hop_bin(p: Painter, f: Frame, u: float, v: float, rng: random.Random) -> None:
     """A hop bin: a sacking cradle 2.6 m long slung in a frame of poles, heaped with picked
     green hops."""
-    g = Frame(*f.at(u, v))
+    g = f.moved(u, v)
     a = g.at
     wood = (140, 112, 78)
     long, wide = 2.6, 0.9
@@ -1268,34 +1154,23 @@ def _pole_stack(p: Painter, f: Frame, u: float, v: float, rng: random.Random) ->
 
 
 def hop_farm() -> Sprite:
-    """A hop farm round a yard open to its hop garden: on one side the farmhouse, red brick
+    """A hop farm round a yard open to its hop garden: in the corner the farmhouse, red brick
     below and hung with red tiles above, on the other the oast house, a stowage of red brick and
     white weatherboards with its hoist over the yard and at its end the round kiln of red brick
-    under a cone of tiles topped by its white cowl; in the yard hop pockets stood by the stowage
-    door, a bin of picked hops and a tall cone of spare poles."""
+    under a cone of tiles topped by its white cowl; hop pockets stood by the stowage door, a bin
+    of picked hops in the yard and a tall cone of spare poles beyond the house."""
     rng = random.Random(1878)
     p = Painter(66, 60, (32, 44))
     f = SITE
-    _worn(
-        p,
-        [
-            (-2.6, -8.0),
-            (-1.4, -4.0),
-            (-0.6, 0.6),
-            (2.6, 2.0),
-            (6.6, 2.0),
-            (7.4, 0.0),
-            (5.4, -2.6),
-            (1.6, -5.6),
-            (-0.6, -8.8),
-        ],
-        29,
+    trodden = ((-1, 7), (2.5, 7.5), (7.5, 10), (7.5, 12.5), (3, 15.3), (0, 15.3), (-2, 10))
+    _worn(p, [yard(x, y) for x, y in trodden], 29)
+    _tile_hung_house(p, f, *left_wing(8.5), rng, LEFT_WING)
+    _pole_stack(p, f, *yard(-9.0, 8.6), rng)
+    _oast_house(p, f, *right_wing(6.0, clear_of(6.0) + 1.0), rng, RIGHT_WING)
+    _hop_pockets(
+        p, f, [yard(x, y) for x, y in ((8.6, 11.0), (9.3, 11.3), (10.0, 11.6), (9.0, 11.9))]
     )
-    _pole_stack(p, f, -5.0, 5.5, rng)
-    _oast_house(p, f, -1.0, 3.0, rng)
-    _tile_hung_house(p, f, -9.0, -9.5, rng)
-    _hop_pockets(p, f, [(2.6, 2.0), (3.2, 2.1), (3.8, 1.9), (3.0, 1.4)])
-    _hop_bin(p, f, 1.0, -4.0, rng)
+    _hop_bin(p, standing(yard(-2.5, 11.0), RIGHT_WING), 0, 0, rng)
     return p.sprite()
 
 
@@ -1336,13 +1211,15 @@ def _vine_on_wall(
         s += 0.22
 
 
-def _vigneron_house(p: Painter, f: Frame, u: float, v: float, rng: random.Random) -> None:
+def _vigneron_house(
+    p: Painter, f: Frame, u: float, v: float, rng: random.Random, turn: float = 0.0
+) -> None:
     """The winegrower's house 11 by 6.5 m, two storeys of pale limestone with dressed quoins,
     shutters of wine red, a vine trained along its front, a stone stair climbing the front to a
     landing under a little roof at the door of the upper floor, the arched cellar door under it,
     and a roof of terracotta pantiles."""
     long, deep, high, rise = 11.0, 6.5, 6.0, 2.6
-    g = Frame(*f.at(u, v))
+    g = Frame(*f.at(u, v), f.turn + turn)
     _cast(p, g, (0, long, 0, deep), high + rise * 0.6)
     lit, side = _hall(p, g, (0, long, 0, deep), 0, high, LIMESTONE)
     for face, width in ((lit, long), (side, deep)):
@@ -1407,6 +1284,75 @@ def _vigneron_house(p: Painter, f: Frame, u: float, v: float, rng: random.Random
     _shadow(p, lit, 0, long, high - 0.5, high, 0.24)
 
 
+def _cask(p: Painter, x: float, y: float) -> None:
+    """A wine cask a metre long lying on its side with its head to the viewer at (x, y), its oak
+    staves bound with black iron hoops."""
+    r, back = 0.42 * M, 0.5 * M
+    oak = (138, 98, 64)
+    p.polygon(
+        [(x - r, y - r), (x - r, y - r - back), (x + r, y - r - back), (x + r, y - r)],
+        shade(oak, 0.8),
+    )
+    p.ellipse(x - r, y - 2 * r - back, x + r, y - back, shade(oak, 0.72))
+    p.ellipse(x - r, y - 2 * r, x + r, y, oak)
+    p.ellipse(x - r * 0.78, y - r * 1.78, x + r * 0.78, y - r * 0.22, shade(oak, 1.12))
+    p.line([(x - r * 0.6, y - r), (x + r * 0.6, y - r)], shade(oak, 0.7))
+    p.ellipse(x - 0.06 * M, y - r - 0.06 * M, x + 0.06 * M, y - r + 0.06 * M, (40, 36, 34))
+
+
+def _barrel_store(
+    p: Painter, f: Frame, u: float, v: float, rng: random.Random, turn: float = 0.0
+) -> None:
+    """The barrel store 6.5 by 5 m, its gable end turned to the field: pale limestone with
+    dressed quoins under terracotta pantiles, a wide arched door of wine-red boards in its gable
+    with a round window over it, and casks lying on a stone chock before it."""
+    long, deep, high, rise = 6.5, 5.0, 3.6, 2.2
+    g = Frame(*f.at(u, v), f.turn + turn)
+    _cast(p, g, (0, long, 0, deep), high + rise * 0.6)
+    lit, gable = _hall(p, g, (0, long, 0, deep), 0, high, LIMESTONE)
+    for face, width in ((lit, long), (gable, deep)):
+        for z in [0.3 + 0.6 * k for k in range(6)]:
+            for s0 in (0.0, width - 0.45):
+                off = 0.15 if int(z / 0.6) % 2 else 0
+                a0 = s0 if s0 == 0 else s0 - off
+                _pane(p, face, a0, a0 + 0.45 + off, z, z + 0.5, shade(LIMESTONE, 1.06))
+        for _ in range(int(width * 2)):
+            s0, z0 = rng.uniform(0.5, width - 0.9), rng.uniform(0.3, high - 0.4)
+            _pane(p, face, s0, s0 + rng.uniform(0.3, 0.6), z0, z0 + 0.25, LIMESTONE, k=0.94)
+    door = deep / 2
+    _pane(p, gable, door - 1.0, door + 1.0, 0, 1.9, WINE_SHUTTER)
+    x, y = gable.at(door, 1.9)
+    p.ellipse(x - 1.0 * M, y - 0.7 * M, x + 1.0 * M, y + 0.6 * M, gable.tone(WINE_SHUTTER))
+    for s in (door - 0.5, door, door + 0.5):
+        _rod(p, gable, (s, 0.05), (s, 2.3 if s == door else 2.1), 0.03, shade(WINE_SHUTTER, 0.7))
+    _ledge(p, gable, door - 1.15, door + 1.15, 0, 0.08, 0.3, shade(LIMESTONE, 0.9))
+
+    def oculus(wall: Wall) -> None:
+        cx, cy = wall.face.at(deep / 2, high + 0.8)
+        p.ellipse(cx - 0.42 * M, cy - 0.42 * M, cx + 0.42 * M, cy + 0.42 * M, shade(LIMESTONE, 1.1))
+        p.ellipse(cx - 0.28 * M, cy - 0.28 * M, cx + 0.28 * M, cy + 0.28 * M, (44, 40, 44))
+
+    _gable_roof(
+        p,
+        g,
+        long,
+        deep,
+        high + 0.1,
+        rise,
+        TERRACOTTA_ROOF,
+        "pantile",
+        LIMESTONE,
+        rng,
+        eave=0.4,
+        verge=0.25,
+        board=shade(LIMESTONE, 0.9),
+        dress_gable=oculus,
+    )
+    _hall(p, g, (long + 0.5, long + 1.3, 0.4, deep - 0.4), 0, 0.2, (170, 162, 146), (186, 178, 162))
+    for k in range(3):
+        _cask(p, *g.at(long + 0.9, 0.9 + 1.6 * k, 0.15))
+
+
 def _beam_press(p: Painter, g: Frame, rng: random.Random) -> None:
     """A beam press inside the press house: a stone basin with the purple cake of crushed
     grapes in it under boards and blocks, the great oak beam running over it from its pivot
@@ -1437,11 +1383,13 @@ def _beam_press(p: Painter, g: Frame, rng: random.Random) -> None:
     )
 
 
-def _press_house(p: Painter, f: Frame, u: float, v: float, rng: random.Random) -> None:
+def _press_house(
+    p: Painter, f: Frame, u: float, v: float, rng: random.Random, turn: float = 0.0
+) -> None:
     """The press house 5 by 8 m of rough stone under terracotta pantiles, open to the yard
     between stone piers on its beam press, a gable with an oculus to the vines."""
     long, deep, high, rise = 5.0, 8.0, 4.0, 2.2
-    g = Frame(*f.at(u, v))
+    g = Frame(*f.at(u, v), f.turn + turn)
     _cast(p, g, (0, long, 0, deep), high + rise * 0.6)
     back = Face(g, 0, 0, False)
     _pane(p, back, 0, deep, 0, high, shade(LIMESTONE, 0.86))
@@ -1501,7 +1449,7 @@ def _grape_tub(p: Painter, x: float, y: float, rng: random.Random, big: float = 
 
 def _vintage_cart(p: Painter, f: Frame, u: float, v: float, rng: random.Random) -> None:
     """A two-wheeled vintage cart carrying a great tub heaped with the grapes, its shafts down."""
-    g = Frame(*f.at(u, v))
+    g = f.moved(u, v)
     long, wide = 2.4, 1.5
     _cast(p, g, (0, long, 0, wide), 1.8, 0.2)
     wood = (138, 104, 70)
@@ -1545,34 +1493,23 @@ def _hotte(p: Painter, f: Frame, u: float, v: float, rng: random.Random) -> None
 
 
 def vineyard_farm() -> Sprite:
-    """A winegrower's place round a yard open to the vines: on one side the house, two storeys
-    of pale limestone with wine-red shutters and a vine along its front, a stone stair to the
-    door of its upper floor with the arched cellar door under it, under terracotta pantiles; on
-    the other the stone press house open to the yard on its great beam press; in the yard a
-    cart with a tub heaped with grapes, harvest tubs and the pickers' tall baskets."""
+    """A winegrower's yard closed on three sides, open to the vines: along one edge the house,
+    two storeys of pale limestone with wine-red shutters and a vine along its front, a stone
+    stair to the door of its upper floor with the arched cellar door under it, under terracotta
+    pantiles; along the other the stone press house open to the yard on its great beam press,
+    and from its end the barrel store running down to the field with its gable to it; in the
+    yard a cart with a tub heaped with grapes, harvest tubs and the pickers' tall baskets."""
     rng = random.Random(1855)
     p = Painter(64, 52, (32, 36))
     f = SITE
-    _worn(
-        p,
-        [
-            (-2.6, -8.0),
-            (-1.4, -4.0),
-            (-0.6, 0.4),
-            (2.6, 1.8),
-            (7.6, 1.8),
-            (8.4, 0.0),
-            (5.4, -2.6),
-            (1.6, -5.6),
-            (-0.6, -8.8),
-        ],
-        31,
-    )
-    _vigneron_house(p, f, -1.0, 3.0, rng)
-    _press_house(p, f, -8.0, -10.0, rng)
-    _vintage_cart(p, f, 0.8, -4.6, rng)
-    for u, v in ((-1.8, -2.2), (-1.4, -1.4)):
-        _grape_tub(p, *f.at(u, v), rng)
-    for u, v in ((4.6, -1.2), (5.2, -1.6), (5.0, -0.6)):
-        _hotte(p, f, u, v, rng)
+    trodden = ((-4, 8.5), (1, 8.5), (5, 11), (4, 15.3), (-3, 15.3), (-4.3, 12))
+    _worn(p, [yard(x, y) for x, y in trodden], 31)
+    _press_house(p, f, *left_wing(8.0), rng, LEFT_WING)
+    _vigneron_house(p, f, *right_wing(6.5, clear_of(5.0) + 1.0), rng, RIGHT_WING)
+    _barrel_store(p, standing(yard(-9.4, 8.4), SIDE_WING), 0, 0, rng)
+    for x, y in ((-2.5, 10.0), (-1.8, 10.5)):
+        _grape_tub(p, *f.at(*yard(x, y)), rng)
+    _vintage_cart(p, standing(yard(0.5, 11.0), RIGHT_WING), 0, 0, rng)
+    for x, y in ((4.5, 13.0), (5.1, 12.7), (4.9, 13.5)):
+        _hotte(p, f, *yard(x, y), rng)
     return p.sprite()

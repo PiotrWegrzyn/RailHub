@@ -9,6 +9,7 @@ import itertools
 import math
 import random
 
+from railroads.ui.pixel.art import grounds
 from railroads.ui.pixel.art.farms import _laid
 from railroads.ui.pixel.art.homes import (
     SHADED,
@@ -35,12 +36,20 @@ from railroads.ui.pixel.art.homes import _door as _front_door
 from railroads.ui.pixel.art.homes import _stack as _chimney_stack
 from railroads.ui.pixel.art.painter import BRICK, RGB, WINDOW, Painter, Point, Sprite, shade
 from railroads.ui.pixel.art.parts import METRE, _bar, _turned
+from railroads.ui.pixel.art.yards import (
+    RIGHT_WING,
+    SITE,
+    by_left,
+    by_right,
+    right_wing,
+    standing,
+    yard,
+)
 
 M = METRE
 
 # The ground of the maize farmstead in metres: `u` along the lit walls, `v` back along the shaded
 # ones, its spot at the back of the field at (0, 0).
-MAIZE_SITE = Frame(0, 0)
 
 CLAPBOARD: RGB = (234, 220, 168)
 WHITE_TRIM: RGB = (248, 246, 238)
@@ -50,13 +59,7 @@ PORCH_ROOF: RGB = (74, 106, 74)
 PORCH_DECK: RGB = (150, 150, 140)
 FOUNDATION: RGB = (150, 92, 70)
 COB: RGB = (232, 176, 44)
-CRIB_SLAT: RGB = (170, 154, 124)
-CRIB_TIN: RGB = (166, 170, 174)
-PIER: RGB = (178, 174, 164)
 LATH: RGB = (140, 120, 96)
-MAIZE_STALK: RGB = (88, 132, 54)
-MAIZE_LEAF: RGB = (66, 124, 46)
-TASSEL: RGB = (224, 206, 132)
 HUSK: RGB = (190, 200, 120)
 SILK: RGB = (150, 92, 50)
 GALVANISED: RGB = (168, 172, 176)
@@ -70,29 +73,18 @@ BLACK: RGB = (0, 0, 0)
 
 
 def _cast_shadow(
-    p: Painter, ground: tuple[float, float, float, float], high: float, k: float = 0.22
+    p: Painter, site: Frame, ground: tuple[float, float, float, float], high: float, k: float = 0.22
 ) -> None:
     """The shadow a block `high` metres tall on `ground` (u0, u1, v0, v1) casts over the ground
     away from the light, to the right."""
     u0, u1, v0, v1 = ground
     d = high * k
-    a = MAIZE_SITE.at
+    a = site.at
     p.glaze(
         [a(u0, v0), a(u1, v0), a(u1 + d, v0 + d), a(u1 + d, v1 + d), a(u0 + d, v1 + d), a(u0, v1)],
         CAST_SHADE,
         0.28,
     )
-
-
-def _worn_ground(p: Painter, spots: list[tuple[float, float, float]]) -> None:
-    """Earth worn bare round each of `spots` (u, v, r), `r` metres across, melting into the land
-    round it (farms._laid)."""
-    blobs = []
-    for u, v, r in spots:
-        x, y = MAIZE_SITE.at(u, v)
-        w = r * math.sqrt(2) * M
-        blobs.append((x - w, y - w / 2, x + w, y + w / 2))
-    _laid(p, blobs, "earth", 0.55)
 
 
 def _gothic_window(p: Painter, face: Face, s: float, z0: float, z1: float, wide: float) -> None:
@@ -122,17 +114,17 @@ def _gothic_window(p: Painter, face: Face, s: float, z0: float, z1: float, wide:
     _ledge(p, face, s - h - 0.1, s + h + 0.1, z0, 0.12, 0.07, WHITE_TRIM)
 
 
-def _corn_belt_house(p: Painter, u: float, v: float, rng: random.Random) -> None:
+def _corn_belt_house(p: Painter, site: Frame, u: float, v: float, rng: random.Random) -> None:
     """A Corn Belt farmhouse 9.5 by 6 m with its left corner at (u, v): two storeys of straw
     clapboard on a brick foundation, white corner boards, sash windows with green shutters, a
     gable roof of grey shingles with a steep cross gable over the door holding a pointed Gothic
     window, a brick stack inside each gable and a porch along its front on white posts, under a
     green tin roof."""
-    f = Frame(*MAIZE_SITE.at(u, v))
+    f = site.moved(u, v)
     long, deep, high, rise = 9.5, 6.0, 5.6, 3.0
     floor = 0.75
     door = long / 2
-    _cast_shadow(p, (u, u + long, v, v + deep), high + rise * 0.6)
+    _cast_shadow(p, site, (u, u + long, v, v + deep), high + rise * 0.6)
     lit, side = _hall(p, f, (0, long, 0, deep), 0, high, CLAPBOARD)
     for face, width in ((lit, long), (side, deep)):
         _boarding(p, Wall(face, width, high), floor, high, CLAPBOARD, rng)
@@ -289,120 +281,6 @@ def _house_porch(
     )
 
 
-def _crib_wall(
-    p: Painter,
-    face: Face,
-    width: float,
-    low: float,
-    high: float,
-    flare: float,
-    rng: random.Random,
-) -> None:
-    """A wall of a corn crib `width` metres long from its floor `low` up to its eaves `high`,
-    leaning out `flare` at the top: golden cobs packed behind horizontal slats with gaps between
-    them, nailed to studs, with a sill and a plate."""
-    deep = width
-
-    def at(s: float, z: float) -> Point:
-        o = flare * (z - low) / (high - low)
-        if face.lit:
-            return face.at(s, z, o)
-        return face.at(s * (deep + 2 * o) / deep - o, z, o)
-
-    p.polygon([at(0, low), at(width, low), at(width, high), at(0, high)], face.tone(COB, 0.9))
-    for _ in range(int(width * (high - low) * 16)):
-        x, y = at(rng.uniform(0.05, width - 0.05), rng.uniform(low + 0.05, high - 0.05))
-        r = rng.uniform(0.06, 0.11) * M
-        tone = rng.choice((0.84, 0.94, 1.0, 1.08, 1.16))
-        p.blob(x - r, y - r * 0.7, x + r, y + r * 0.7, face.tone(COB, tone))
-    z = low + 0.1
-    while z < high - 0.05:
-        _bar(p, at(0, z), at(width, z), 0.07 * M, face.tone(CRIB_SLAT))
-        z += 0.28
-    studs = [0.08, width - 0.08] + ([width / 4, width / 2, 3 * width / 4] if face.lit else [])
-    for s in studs:
-        _bar(p, at(s, low), at(s, high), 0.14 * M, face.tone(CRIB_SLAT, 0.94))
-    _bar(p, at(0, high - 0.08), at(width, high - 0.08), 0.18 * M, face.tone(CRIB_SLAT, 0.9))
-    _bar(p, at(0, low + 0.06), at(width, low + 0.06), 0.14 * M, face.tone(CRIB_SLAT, 0.8))
-
-
-def _corn_crib(p: Painter, u: float, v: float, rng: random.Random) -> None:
-    """A Corn Belt corn crib 10 by 2.6 m with its left corner at (u, v): a slatted timber bin on
-    concrete piers, its walls flaring out as they rise so the rain runs off, golden cobs packed
-    behind the slats up to the eaves, a plank door and a hatch in its end, and a low gable roof
-    of galvanised corrugated iron streaked with rust."""
-    f = Frame(*MAIZE_SITE.at(u, v))
-    long, deep, low, high, flare, rise = 10.0, 2.6, 0.6, 5.0, 0.5, 1.2
-    _cast_shadow(p, (u, u + long, v, v + deep), high + rise * 0.5)
-    a = f.at
-    piers = [0.2 + (long - 0.4) * k / 5 for k in range(6)]
-    for s in piers:
-        _hall(p, f, (s - 0.18, s + 0.18, deep - 0.4, deep - 0.05), 0, low, PIER, shade(PIER, 1.1))
-    p.polygon(
-        [a(0, 0.2, low), a(long, 0.2, low), a(long, deep - 0.2, low), a(0, deep - 0.2, low)],
-        (60, 52, 44),
-    )
-    for s in piers:
-        _hall(p, f, (s - 0.18, s + 0.18, 0.05, 0.4), 0, low, PIER, shade(PIER, 1.1))
-    side = Face(f, long, 0, False)
-    _crib_wall(p, Face(f, 0, 0, True), long, low, high, flare, rng)
-    _crib_wall(p, side, deep, low, high, flare, rng)
-
-    def end(s: float, z: float) -> Point:
-        o = flare * (z - low) / (high - low)
-        return side.at(s * (deep + 2 * o) / deep - o, z, o)
-
-    door = [end(0.5, low + 0.05), end(1.7, low + 0.05), end(1.7, low + 2.2), end(0.5, low + 2.2)]
-    p.polygon(door, side.tone(CRIB_SLAT, 1.02), side.tone(CRIB_SLAT, 0.7))
-    for s in (0.8, 1.1, 1.4):
-        _bar(p, end(s, low + 0.1), end(s, low + 2.15), 0.03 * M, side.tone(CRIB_SLAT, 0.75))
-    _bar(p, end(0.55, low + 0.3), end(1.65, low + 1.95), 0.08 * M, side.tone(CRIB_SLAT, 0.85))
-    eave = 0.35
-    half = deep / 2 + flare + eave
-    ze = high - 0.05
-    zt = ze + rise
-    run = long + 0.6
-    ridge = ((0, half), (run, half))
-    front = Slope((-0.3, -flare - eave, ze), (1, 0), (0, 1), rise / half, run, ridge)
-    back = Slope((long + 0.3, deep + flare + eave, ze), (-1, 0), (0, -1), rise / half, run, ridge)
-    _roof_plane(p, f, back, shade(CRIB_TIN, 0.6), "seam", rng)
-    gable = [
-        side.at(-flare, high, flare),
-        side.at(deep + flare, high, flare),
-        side.at(deep / 2, zt - 0.1, flare),
-    ]
-    p.polygon(gable, side.tone(CRIB_SLAT))
-    hatch = [
-        side.at(deep / 2 - 0.4, high + 0.1, flare),
-        side.at(deep / 2 + 0.4, high + 0.1, flare),
-        side.at(deep / 2 + 0.4, high + 0.7, flare),
-        side.at(deep / 2 - 0.4, high + 0.7, flare),
-    ]
-    p.polygon(hatch, (52, 44, 36))
-    _roof_plane(p, f, front, CRIB_TIN, "seam", rng)
-    for _ in range(6):
-        along = rng.uniform(0.5, run - 0.5)
-        streak = [
-            f.spot(front.spot(along - 0.12, 0.05)),
-            f.spot(front.spot(along + 0.12, 0.05)),
-            f.spot(front.spot(along + 0.05, rng.uniform(0.6, 1.5))),
-        ]
-        p.glaze(streak, (160, 92, 52), 0.45)
-    _bar(
-        p,
-        f.spot(front.spot(0, half)),
-        f.spot(front.spot(run, half)),
-        0.14 * M,
-        shade(CRIB_TIN, 1.2),
-    )
-    verge = [
-        (long + 0.3, -flare - eave, ze),
-        (long + 0.3, deep / 2, zt),
-        (long + 0.3, deep + flare + eave, ze),
-    ]
-    _fascia(p, f, verge, 0.12, shade(CRIB_TIN, 0.7))
-
-
 def _cob_heap(
     p: Painter, x: float, y: float, wide: float, tall: float, rng: random.Random, deep: float = 0.5
 ) -> None:
@@ -438,12 +316,12 @@ def _cob_heap(
             p.blob(cx + dx - r0, cy + dy - r0, cx + dx + r0, cy + dy + r0, (214, 196, 150))
 
 
-def _round_crib(p: Painter, u: float, v: float, rng: random.Random) -> None:
+def _round_crib(p: Painter, site: Frame, u: float, v: float, rng: random.Random) -> None:
     """A round crib 4 m across standing at (u, v): a ring of weathered snow fence 2.4 m high
     wired round three posts, golden cobs showing between its laths, heaped up over its top in a
     mound of cobs."""
     radius, high = 2.0, 2.4
-    x, y = MAIZE_SITE.at(u, v)
+    x, y = site.at(u, v)
     rx, ry = radius * M, radius * M / 2
 
     def ring(z: float, t0: float = 0, turns: float = 1, steps: int = 16) -> list[Point]:
@@ -477,21 +355,23 @@ def _round_crib(p: Painter, u: float, v: float, rng: random.Random) -> None:
     _cob_heap(p, x, y - high * M, 2 * radius + 0.1, 1.4, rng)
 
 
-def _dropped_cobs(p: Painter, spots: list[tuple[float, float]], rng: random.Random) -> None:
+def _dropped_cobs(
+    p: Painter, site: Frame, spots: list[tuple[float, float]], rng: random.Random
+) -> None:
     """A few cobs dropped on the ground round each of `spots` (u, v)."""
     for u, v in spots:
         for _ in range(5):
-            x, y = MAIZE_SITE.at(u + rng.uniform(-0.9, 0.9), v + rng.uniform(-0.6, 0.6))
+            x, y = site.at(u + rng.uniform(-0.9, 0.9), v + rng.uniform(-0.6, 0.6))
             turn = rng.uniform(0, math.pi)
             dx, dy = math.cos(turn) * 0.1 * M, math.sin(turn) * 0.05 * M
             tone = rng.choice((0.9, 1.05))
             _bar(p, (x - dx, y - dy), (x + dx, y + dy), 0.07 * M, shade(COB, tone))
 
 
-def _wagon_wheel(p: Painter, u: float, v: float, radius: float, paint: RGB) -> None:
+def _wagon_wheel(p: Painter, site: Frame, u: float, v: float, radius: float, paint: RGB) -> None:
     """A spoked wagon wheel `radius` metres standing along the lit walls at (u, v): a painted
     felloe and twelve spokes in an iron tyre round a dark hub."""
-    a = MAIZE_SITE.at
+    a = site.at
 
     def rim(r: float, t: float) -> Point:
         return a(u + r * math.cos(t), v, radius + r * math.sin(t))
@@ -507,16 +387,16 @@ def _wagon_wheel(p: Painter, u: float, v: float, radius: float, paint: RGB) -> N
     p.blob(hub[0] - r0, hub[1] - r0, hub[0] + r0, hub[1] + r0, (60, 58, 56))
 
 
-def _cob_wagon(p: Painter, u: float, v: float, rng: random.Random) -> None:
+def _cob_wagon(p: Painter, site: Frame, u: float, v: float, rng: random.Random) -> None:
     """A farm wagon 3.6 m long with its back left corner at (u, v): a red box of boards on four
     spoked wheels painted ochre with iron tyres, heaped over its sides with golden cobs, its
     tongue down on the ground."""
-    a = MAIZE_SITE.at
+    a = site.at
     long, wide, floor, sides = 3.6, 1.5, 0.95, 0.6
-    _cast_shadow(p, (u, u + long, v, v + wide), 1.6)
+    _cast_shadow(p, site, (u, u + long, v, v + wide), 1.6)
     wheels = ((u + 0.7, 0.55), (u + long - 0.6, 0.45))
     for uu, r in wheels:
-        _wagon_wheel(p, uu, v + wide + 0.1, r, shade(WHEEL_OCHRE, 0.7))
+        _wagon_wheel(p, site, uu, v + wide + 0.1, r, shade(WHEEL_OCHRE, 0.7))
     _bar(p, a(u + 0.7, v + 0.2, 0.55), a(u + long - 0.6, v + 0.2, 0.45), 0.12 * M, (60, 50, 44))
     f = Frame(*a(u, v))
     lit, side = _hall(p, f, (0, long, 0, wide), floor, floor + sides, WAGON_RED, None)
@@ -532,82 +412,15 @@ def _cob_wagon(p: Painter, u: float, v: float, rng: random.Random) -> None:
     _bar(p, lit.at(0, top), lit.at(long, top), 0.07 * M, shade(WAGON_RED, 1.15))
     _bar(p, side.at(0, top), side.at(wide, top), 0.07 * M, shade(WAGON_RED, 0.95))
     for uu, r in wheels:
-        _wagon_wheel(p, uu, v - 0.1, r, WHEEL_OCHRE)
+        _wagon_wheel(p, site, uu, v - 0.1, r, WHEEL_OCHRE)
     tongue = a(u + long, v + wide / 2, 0.55), a(u + long + 2.0, v + wide / 2 - 0.2, 0.05)
     _bar(p, *tongue, 0.1 * M, (120, 92, 64))
 
 
-def _maize_plant(p: Painter, x: float, y: float, tall: float, rng: random.Random) -> None:
-    """A maize plant `tall` metres high standing at (x, y) on the screen: a stalk with long
-    leaves arching up and out either side of it and drooping at their tips, lit on the left and
-    above, a cob in its pale husk with a tuft of silk, and a pale golden tassel at its top."""
-    top = y - tall * M
-    _bar(p, (x, y), (x, top + 0.25 * M), 0.08 * M, shade(MAIZE_STALK, 0.95))
-    _bar(p, (x - 0.02 * M, y), (x - 0.02 * M, top + 0.3 * M), 0.025 * M, shade(MAIZE_STALK, 1.25))
-    leaves = 9
-    for k in range(leaves):
-        t = 0.14 + 0.72 * k / leaves + rng.uniform(-0.03, 0.03)
-        side = (1 if k % 2 else -1) * rng.choice((1, 1, 1, -1))
-        out = side * rng.uniform(0.6, 1.0)
-        depth = rng.uniform(-0.25, 0.25)
-        length = (0.85 - 0.35 * t) * rng.uniform(0.85, 1.1)
-        lift = rng.uniform(0.45, 0.7)
-        tone = (1.0 - 0.18 * out + 0.22 * (t - 0.5)) * rng.uniform(0.93, 1.07)
-        bx, by = x, y - tall * t * M
-        blade = []
-        for i in range(6):
-            w = i / 5
-            rise = lift * math.sin(w * math.pi * 0.7) - 0.45 * w**2.5
-            blade.append((bx + out * 0.62 * length * w * M, by + (depth * w - rise) * length * M))
-        for i, (p0, p1) in enumerate(itertools.pairwise(blade)):
-            _bar(p, p0, p1, (0.12 - 0.018 * i) * M, shade(MAIZE_LEAF, tone))
-        _bar(p, blade[1], blade[3], 0.025 * M, shade(MAIZE_LEAF, tone * 1.22))
-    ear = y - tall * 0.44 * M
-    tip = (x + rng.choice((-1, 1)) * 0.13 * M, ear - 0.24 * M)
-    _bar(p, (x, ear), tip, 0.11 * M, HUSK)
-    _bar(p, (x, ear), tip, 0.035 * M, shade(HUSK, 1.15))
-    p.blob(tip[0] - 0.045 * M, tip[1] - 0.06 * M, tip[0] + 0.045 * M, tip[1] + 0.02 * M, SILK)
-    head = top + 0.3 * M
-    _bar(p, (x, head), (x, top - 0.05 * M), 0.045 * M, TASSEL)
-    for k in range(4):
-        turn = math.pi / 2 + (k - 1.5) * 0.55
-        start = (x, head - (0.06 + 0.05 * k) * M)
-        end = (x + math.cos(turn) * 0.26 * M, start[1] - math.sin(turn) * 0.16 * M + 0.1 * M)
-        _bar(p, start, end, 0.03 * M, shade(TASSEL, 1.04 - 0.07 * k))
-
-
-def _maize_rows(p: Painter, rows: list[tuple[float, float, float]], rng: random.Random) -> None:
-    """Rows of maize on ridges of soil, each running along the lit walls at `v` from `u0` to `u1`
-    (v, u0, u1), a plant every half metre, the shade deep among the stalks and each row casting
-    its shadow to the right."""
-    a = MAIZE_SITE.at
-    for v, u0, u1 in rows:
-        _bar(p, a(u0 - 0.5, v - 0.45), a(u1 + 0.5, v - 0.45), 0.22 * M, shade(FURROW, 0.8))
-        _bar(p, a(u0 - 0.5, v + 0.02), a(u1 + 0.5, v + 0.02), 0.2 * M, shade(FURROW, 1.12))
-    for v, u0, u1 in rows:
-        shadow = [a(u0, v + 0.2), a(u1, v + 0.2), a(u1 + 1.1, v + 1.3), a(u0 + 1.1, v + 1.3)]
-        p.glaze(shadow, CAST_SHADE, 0.22)
-    for v, u0, u1 in sorted(rows, reverse=True):
-        core = [
-            a(u0 + 0.1, v, 0.25),
-            a(u1 - 0.1, v, 0.25),
-            a(u1 - 0.1, v, 1.6),
-            a(u0 + 0.1, v, 1.6),
-        ]
-        p.polygon(core, shade(MAIZE_LEAF, 0.4))
-        plants = []
-        u = u0 + rng.uniform(0, 0.15)
-        while u < u1:
-            plants.append((u, v + rng.uniform(-0.06, 0.06)))
-            u += 0.48 + rng.uniform(-0.06, 0.06)
-        for u, vv in sorted(plants, key=lambda spot: spot[0] - spot[1]):
-            _maize_plant(p, *a(u, vv), rng.uniform(2.15, 2.55), rng)
-
-
-def _scarecrow(p: Painter, u: float, v: float) -> None:
+def _scarecrow(p: Painter, site: Frame, u: float, v: float) -> None:
     """A scarecrow 1.9 m tall standing at (u, v) on a post: arms out on a crossbar in a faded
     red shirt, blue overalls, straw sticking out at its cuffs and a battered straw hat."""
-    a = MAIZE_SITE.at
+    a = site.at
     post, shirt, overalls, straw = (112, 86, 60), (178, 60, 48), (64, 86, 130), (222, 196, 112)
     x, y = a(u, v)
     p.blob(x - 0.2 * M, y - 0.06 * M, x + 0.5 * M, y + 0.1 * M, CAST_SHADE, 80)
@@ -630,10 +443,10 @@ def _scarecrow(p: Painter, u: float, v: float) -> None:
     p.blob(x - 0.13 * M, y - 2.0 * M, x + 0.13 * M, y - 1.8 * M, shade(straw, 0.9))
 
 
-def _cart_ruts(p: Painter, points: list[tuple[float, float]]) -> None:
+def _cart_ruts(p: Painter, site: Frame, points: list[tuple[float, float]]) -> None:
     """A cart track over the ground through `points` (u, v): two dark ruts worn into it,
     softened at their edges."""
-    a = MAIZE_SITE.at
+    a = site.at
     blobs = []
     for side in (-0.55, 0.55):
         for (u0, v0), (u1, v1) in itertools.pairwise(points):
@@ -644,11 +457,11 @@ def _cart_ruts(p: Painter, points: list[tuple[float, float]]) -> None:
     _laid(p, blobs, "mud", 0.45, 0.2)
 
 
-def _windpump(p: Painter, u: float, v: float) -> None:
+def _windpump(p: Painter, site: Frame, u: float, v: float) -> None:
     """A windmill water pump on a lattice steel tower 9 m tall standing at (u, v): four legs
     tapering up to its head, braced crosswise, a wheel of eighteen sheet-steel sails turned to
     the wind with its tail vane behind, and the pump rod down its middle."""
-    a = MAIZE_SITE.at
+    a = site.at
     base, head, tall = 1.2, 0.3, 9.0
     corners = [(-1, -1), (1, -1), (1, 1), (-1, 1)]
 
@@ -690,10 +503,10 @@ def _windpump(p: Painter, u: float, v: float) -> None:
     p.blob(hub[0] - r0, hub[1] - r0, hub[0] + r0, hub[1] + r0, (70, 70, 72))
 
 
-def _stock_tank(p: Painter, u: float, v: float, pump: tuple[float, float]) -> None:
+def _stock_tank(p: Painter, site: Frame, u: float, v: float, pump: tuple[float, float]) -> None:
     """A round galvanised stock tank 2.2 m across standing at (u, v), full to its rim with
     water, which a pipe brings from the pump at `pump` (u, v)."""
-    a = MAIZE_SITE.at
+    a = site.at
     x, y = a(u, v)
     radius, high = 1.1 * M, 0.7 * M
     p.blob(x - radius, y - radius * 0.3, x + radius * 1.6, y + radius * 0.6, CAST_SHADE, 70)
@@ -716,12 +529,12 @@ def _stock_tank(p: Painter, u: float, v: float, pump: tuple[float, float]) -> No
     _bar(p, a(*pump, 0.3), a(*pump, 1.0), 0.16 * M, (96, 96, 98))
 
 
-def _grain_sacks(p: Painter, spots: list[tuple[float, float]]) -> None:
+def _grain_sacks(p: Painter, site: Frame, spots: list[tuple[float, float]]) -> None:
     """Burlap sacks of shelled maize standing at each of `spots` (u, v), tied off at their
     necks."""
     w, h = 0.36 * M, 0.95 * M
     for u, v in sorted(spots, key=lambda spot: spot[0] - spot[1]):
-        x, y = MAIZE_SITE.at(u, v)
+        x, y = site.at(u, v)
         p.blob(x - w * 1.3, y - 0.12 * M, x + w * 1.6, y + 0.18 * M, CAST_SHADE, 70)
         p.ellipse(x - w, y - h, x + w, y + 0.05 * M, BURLAP)
         p.blob(x - w * 0.7, y - h * 0.9, x - w * 0.05, y - h * 0.3, shade(BURLAP, 1.1))
@@ -729,27 +542,25 @@ def _grain_sacks(p: Painter, spots: list[tuple[float, float]]) -> None:
 
 
 def maize_field() -> Sprite:
-    """A maize farmstead of the Corn Belt at the back of its field: a two-storey farmhouse of
-    straw clapboard with a porch and a Gothic cross gable, a windmill pump over its stock tank, a
-    long slatted corn crib on piers packed with golden cobs, a round crib heaped over its top
-    with cobs, a red wagon heaped with cobs with its track running off into the field, sacks of
-    shelled maize by the porch steps, and four rows of standing maize, taller than a man and
-    tasselled in pale gold, watched over by a scarecrow."""
-    p = Painter(48, 34, (24, 24))
+    """A maize farmstead of the Corn Belt at the head of its field, the house alone in the
+    corner: a two-storey farmhouse of straw clapboard with a porch and a Gothic cross gable; along
+    the other edge a windmill pump over its stock tank and a round crib heaped over its top with
+    cobs; a red wagon heaped with cobs with its track running off into the field, sacks of
+    shelled maize by the porch steps, and out in the maize a scarecrow."""
+    p = Painter(64, 50, (32, 34))
     rng = random.Random(1205)
-    _worn_ground(p, [(-1.2, -1.6, 1.4), (2.6, 0.6, 1.5), (7.0, 1.4, 1.4), (11.2, 3.2, 1.2)])
-    _cart_ruts(p, [(13.5, 3.6), (16, 3.2), (19, 2.2)])
-    _windpump(p, 3.5, 6.8)
-    _corn_belt_house(p, -8, 1.5, rng)
-    _corn_crib(p, 5.5, 7.0, rng)
-    _stock_tank(p, 5.0, 4.6, (3.5, 6.8))
-    rows = [(-5.0, -10.5, -3.6), (-6.0, -11.5, -4.2), (-7.0, -11.2, -5.0), (-8.0, -10.4, -6.2)]
-    _maize_rows(p, rows, rng)
-    _scarecrow(p, -4.4, -8.8)
-    _grain_sacks(p, [(-1.6, -2.2), (-1.0, -2.6), (-2.2, -2.9)])
-    _round_crib(p, 4.5, 2.0, rng)
-    _dropped_cobs(p, [(6.0, -0.6), (9.0, 1.4)], rng)
-    _cob_wagon(p, 9.5, 2.8, rng)
+    f = SITE
+    trodden = ((-3, 9.5), (3, 9.5), (5.5, 11.5), (3, 15.3), (-1, 15.3), (-4, 12.5))
+    grounds.lay_ground(p, f, [yard(x, y) for x, y in trodden], "earth", fray=0.7, seed=1205)
+    _cart_ruts(p, f, [yard(x, y) for x, y in ((0.5, 13.0), (1.2, 14.2), (2.2, 15.3))])
+    _corn_belt_house(p, standing(right_wing(6.0), RIGHT_WING), 0, 0, rng)
+    _windpump(p, f, *by_left(12.0, 3.5))
+    _stock_tank(p, f, *by_left(13.5, 6.0), by_left(12.0, 3.5))
+    _round_crib(p, f, *by_left(17.0, 3.0), rng)
+    _grain_sacks(p, f, [by_right(a, i) for a, i in ((4.0, 9.2), (4.6, 9.5), (3.5, 9.6))])
+    _dropped_cobs(p, f, [by_left(a, i) for a, i in ((15.0, 6.0), (16.5, 7.0))], rng)
+    _cob_wagon(p, standing(yard(-1.5, 11.0), RIGHT_WING), 0, 0, rng)
+    _scarecrow(p, f, *yard(-7.0, 18.5))
     return p.sprite()
 
 
