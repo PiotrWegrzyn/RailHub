@@ -13,26 +13,23 @@ from imgui_bundle import imgui
 from railroads.sim.grids import Cell
 from railroads.sim.happenings import Headline
 from railroads.sim.summaries import MonthSummary
+from railroads.ui import kit
 from railroads.ui.iso_camera import Vec2
-from railroads.ui.ornate import begin_ornate, end_ornate
+from railroads.ui.palette import BONE, BONE_DIM, BRONZE_LIGHT
 from railroads.ui.stations_window import look_at_button
 from railroads.ui.theme import (
-    BORDER,
-    BRASS,
     CARDS_WIDTH,
     GONE,
     GROWN,
     OVERLAY_FLAGS,
-    PANEL,
     SIDE_WINDOW_TOP,
-    TEXT,
-    TEXT_DIM,
-    color_u32,
     colored,
+    rgba_u32,
 )
 
 CARD_SIZE = (250.0, 50.0)
 CARD_GAP = 6.0
+CARD_ROUNDING = 8.0
 CARDS_TOP = 70.0
 MOST_CARDS = 5
 KEPT = 24
@@ -101,20 +98,20 @@ class SummariesPanel:
         low, high = imgui.get_item_rect_min(), imgui.get_item_rect_max()
         draw_list = imgui.get_window_draw_list()
         picked = summary is self.open
-        draw_list.add_rect_filled(low, high, color_u32(PANEL), 7.0)
-        edge = BRASS if hovered or picked else BORDER
-        draw_list.add_rect(low, high, color_u32(edge), 7.0, 1.0)
+        kit.wood_rect(draw_list, low, high, CARD_ROUNDING, fill=True)
+        if hovered or picked:
+            draw_list.add_rect(low, high, rgba_u32(BRONZE_LIGHT), CARD_ROUNDING, thickness=2.0)
         if not note.seen:
             draw_list.add_rect_filled(
-                (low.x + 4, low.y + 8), (low.x + 7, high.y - 8), color_u32(BRASS), 2.0
+                (low.x + 5, low.y + 9), (low.x + 8, high.y - 9), rgba_u32(BRONZE_LIGHT), 2.0
             )
         icon, line = _card_lines(summary)
         draw_list.add_text(
             (low.x + 16, low.y + 7),
-            color_u32(BRASS if not note.seen else TEXT),
+            rgba_u32(BRONZE_LIGHT if not note.seen else BONE),
             f"{icon}  {summary.date}",
         )
-        draw_list.add_text((low.x + 16, low.y + 27), color_u32(TEXT_DIM), line)
+        draw_list.add_text((low.x + 16, low.y + 27), rgba_u32(BONE_DIM), line)
         if hovered:
             imgui.set_tooltip("Click to see what changed; right click to dismiss")
         if clicked:
@@ -135,16 +132,18 @@ class SummariesPanel:
         imgui.set_next_window_size_constraints((WINDOW_WIDTH, 0), (WINDOW_WIDTH, WINDOW_MAX_HEIGHT))
         flags = imgui.WindowFlags_.always_auto_resize.value
         if isinstance(summary, Headline):
-            title = f"{fa.ICON_FA_NEWSPAPER}  {summary.date}: {summary.title}###summary"
-            expanded, still_open = begin_ornate(title, flags)
+            expanded, still_open = kit.begin_window(
+                f"{summary.title}###summary", fa.ICON_FA_NEWSPAPER, flags, subtitle=summary.date
+            )
             if expanded:
                 _draw_headline(summary)
-            end_ornate()
+            kit.end_window()
             if not still_open:
                 self.open = None
             return
-        title = f"{fa.ICON_FA_HOME}  {summary.date} near your stations###summary"
-        expanded, still_open = begin_ornate(title, flags)
+        expanded, still_open = kit.begin_window(
+            "Near your stations###summary", fa.ICON_FA_HOME, flags, subtitle=summary.date
+        )
         if expanded:
             imgui.text_disabled("Outlined on the map. What changed within reach of:")
             for station in summary.stations:
@@ -160,7 +159,7 @@ class SummariesPanel:
                     imgui.same_line()
                     imgui.text(kind.value)
                 imgui.pop_id()
-        end_ornate()
+        kit.end_window()
         if not still_open:
             self.open = None
 
