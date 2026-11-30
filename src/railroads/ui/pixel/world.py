@@ -31,11 +31,11 @@ from railroads.ui.pixel.ground_palette import (
     CANOPY_REACH,
     CLEARING_DROP,
     FELLED_REACH,
-    FIELD_KINDS,
     IN_THE_WOODS,
     MILL_CLEARING,
     OVERHANG,
-    YARD_REACH,
+    YARD_LEAST,
+    YARD_SHARE,
 )
 from railroads.ui.pixel.ground_texture import textured
 from railroads.ui.pixel.lattice import Lattice
@@ -243,15 +243,9 @@ class PixelWorld:
             self.scenery.x[trees].astype(np.float32),
             self.scenery.y[trees].astype(np.float32),
         )
-        farmsteads = {BUILDING_SPRITES[kind] for kind in FIELD_KINDS if kind in BUILDING_SPRITES}
-        kinds = np.array(
-            ["farmyard" if name in farmsteads else _yard_of(name) for name in self.sheet.names]
-        )
+        kinds = np.array([_yard_of(name) for name in self.sheet.names])
         reaches = np.array(
-            [
-                YARD_REACH.get(kind, max(6.0, float(width) * YARD_SHARE))
-                for kind, width in zip(kinds, self.sheet.sizes[:, 0], strict=True)
-            ],
+            [max(YARD_LEAST, float(width) * YARD_SHARE) for width in self.sheet.sizes[:, 0]],
             dtype=np.float32,
         )
         yards = kinds[self.scenery.sprite]
@@ -781,91 +775,15 @@ class _Unpacked(Sequence[npt.NDArray[np.float32]]):
         return {"_bytes": self._bytes, "_premultiply": self._premultiply, "_made": {}}
 
 
-# Sprites that stand in no yard of their own: trees, rocks, stations and their facilities, which
-# stand by their track, ports, which lay their own ground over their whole cell, and the farms
-# that keep animals, which stand on their grazing with their own yards drawn round them.
-UNYARDED = (
-    "pine_",
-    "leafy_",
-    "acacia_",
-    "rocks",
-    "station",
-    "platform",
-    "engine_shed",
-    "cattle_pens",
-    "port",
-    "big_port",
-    "mega_port",
-    "cattle_ranch",
-    "pig_farm",
-    "chicken_farm",
-    "sheep_farm",
-    "mink_farm",
-    "flying_saucer",
-)
-
-
-# How far the ground round a building reaches, as a share of its sprite's width.
-YARD_SHARE = 0.55
-CHURCHES = ("church", "basilica", "cathedral", "st_peters")
-LANDMARKS = (
-    "royal_palace",
-    "spa_resort",
-    "worlds_fair",
-    "pear_hq",
-    "gigafactory",
-    "space_center",
-    "film_studio",
-    "amusement_park",
-    "olympic_stadium",
-    "salt_cathedral",
-)
-TOWN = (
-    "tenement_",
-    "flats_",
-    "skyscraper",
-    "tavern",
-    "department_store",
-    "hotel",
-    "car_dealer",
-    "jeweller",
-    "headquarters",
-    "airport",
-    "builders_yard",
-)
-DIGGINGS = (
-    "mine",
-    "oil_well",
-    "salt_works",
-    "clay_pit",
-    "limestone_quarry",
-    "sand_pit",
-    "outpost",
-    "base",
-)
-
 # Sprites of what fells the woods round it and stands on their trodden floor.
 FELLED = ("logging_camp",)
 
 
 def _yard_of(name: str) -> str:
-    """What ground lies round the building a sprite shows (railroads.ui.pixel.ground.YARD_COLOURS),
-    or nothing for what stands in no yard (UNYARDED)."""
-    if name.startswith("house_"):
-        return "cottage"
-    if name.startswith(TOWN):
-        return "paved"
-    if name in CHURCHES or name in LANDMARKS:
-        return "flagstones"
-    if name.endswith(DIGGINGS) or name in DIGGINGS:
-        return "spoil"
-    if name in ("date_palms",):
-        return "sand"
-    if name in FELLED:
-        return "felled"
-    if name.startswith(UNYARDED):
-        return ""
-    return "worn"
+    """What ground the ground shader lays round the building a sprite shows
+    (railroads.ui.pixel.ground.YARD_COLOURS): only the trodden floor of the woods a logging camp
+    fells. Every other building lays its own ground in its sprite, on the map's own grass."""
+    return "felled" if name in FELLED else ""
 
 
 def _blend(canvas: FloatArray, sprite: npt.NDArray[np.float32], x: int, y: int) -> None:

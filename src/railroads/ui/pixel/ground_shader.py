@@ -458,7 +458,7 @@ class GroundShader:
         """Works out what lies on a chunk's ground, `k` pixels to an art pixel (no finer than
         SURFACES_FINEST): its raised ground (RELIEF), where woods cover it (WOODS) and how far
         round them their crowns reach (EDGES), the woods, the shade of trees, fields and yards
-        over it (CANOPY), and where its groves and herds lie and how they are lit (CANOPY's
+        over it (CANOPY), and where its groves lie and how they are lit (CANOPY's
         second mode), for `dress_onto` to lay and for what stands on it to read (`chunk_inputs`)."""
         drawn = min(k, SURFACES_FINEST)
         left, top = chunk[0] * CHUNK, chunk[1] * CHUNK
@@ -544,7 +544,7 @@ class GroundShader:
     def dress_onto(self, target: RenderTarget, chunk: tuple[int, int], k: int, times: int) -> None:
         """Draws what `lay_surfaces` worked out for a chunk into `target`, premultiplied by its
         alpha, raised with the ground where it rises and laid with the ground's texture finely,
-        crops out of the reach of crowns with blades, groves and herds worked out at every pixel
+        crops out of the reach of crowns with blades, groves worked out at every pixel
         under it: `k` pixels to an art pixel, blown up `times` times each way (DRESS)."""
         left, top = chunk[0] * CHUNK, chunk[1] * CHUNK
         uniforms = {

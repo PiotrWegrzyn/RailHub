@@ -10,8 +10,6 @@ import numpy as np
 from railroads.sim.constructions import BuildingKind
 from railroads.sim.goods import MAKES, RECIPES
 from railroads.ui.biomes import Biome
-from railroads.ui.pixel.art.parts import METRE as SPRITE_METRE
-from railroads.ui.pixel.art.parts import SCALE as SPRITE_SCALE
 from railroads.ui.pixel.projection import RGB
 from railroads.ui.pixel.relief import (
     SHADOW_TINT,
@@ -80,20 +78,8 @@ UP_LEFT = [(1, 1), (2, 1), (2, 2)]
 FIELD_STRIPES = 9
 
 
-# A metre in art pixels, as the sprites measure it by the house: railroads.ui.pixel.art.parts.METRE
-# painter units, each SPRITE_SCALE art pixels in a building's sprite.
-ART_METRE = SPRITE_METRE * SPRITE_SCALE
-
-
 # Groves of trees in rows over the ground of the cell: the ground, the trees, the colours of the
-# fruit some of them bear, how many rows a cell each way and how big each crown is. A herd is a
-# grove of animals instead, twice their true size as the farms draw them
-# (railroads.ui.pixel.art.parts.BEAST): each `herd` metres long with its head in the colour of
-# its fruit. They gather in groups, one to a square `flock` metres a side, on a patch
-# of `trodden` ground HERD_PATCH of that square across round a hay rack `shelter` metres long
-# with a roof of the `roof` colour, that marks from afar what grazes there. In the patch the
-# animals stand one to a square `gap` metres a side in HERD_SHARE of them, anywhere in its middle
-# half and facing either way.
+# fruit some of them bear, how many rows a cell each way and how big each crown is.
 @dataclass(frozen=True)
 class Grove:
     ground: RGB
@@ -101,16 +87,6 @@ class Grove:
     fruit: tuple[RGB, ...]
     rows: int
     crown: float
-    herd: float = 0.0
-    gap: float = 0.0
-    flock: float = 0.0
-    trodden: RGB = (0, 0, 0)
-    shelter: float = 0.0
-    roof: RGB = (0, 0, 0)
-
-
-HERD_SHARE = 0.6
-HERD_PATCH = 0.6
 
 
 GROVES: dict[BuildingKind, Grove] = {
@@ -123,19 +99,6 @@ GROVES: dict[BuildingKind, Grove] = {
     BuildingKind.VINEYARD: Grove((150, 150, 90), (70, 110, 50), ((104, 50, 124),), 8, 0.3),
     BuildingKind.COFFEE_PLANTATION: Grove((96, 120, 62), (40, 86, 44), ((190, 52, 44),), 7, 0.36),
     BuildingKind.RUBBER_PLANTATION: Grove((70, 104, 56), (36, 72, 40), ((226, 224, 210),), 5, 0.38),
-    BuildingKind.SHEEP_FARM: Grove(
-        (140, 182, 86),
-        (238, 234, 222),
-        ((60, 56, 54),),
-        4,
-        0.2,
-        herd=2.6,
-        gap=4.8,
-        flock=28.0,
-        trodden=(156, 164, 100),
-        shelter=3.0,
-        roof=(206, 176, 92),
-    ),
     BuildingKind.HOP_GARDEN: Grove((150, 140, 96), (72, 132, 50), ((170, 214, 110),), 7, 0.34),
     BuildingKind.TEA_PLANTATION: Grove((128, 150, 80), (56, 120, 52), ((120, 176, 80),), 6, 0.3),
     BuildingKind.COCOA_PLANTATION: Grove(
@@ -451,15 +414,27 @@ BARE_ABOVE = 0.3
 BARE_MARGIN = 1e-4
 CLEARING = -4.0
 # Logging camps and trappers' camps stand in the woods: their cells keep their trees round a
-# clearing felled for the camp, an oval MILL_CLEARING of its yard's reach across and half that
-# down, its middle CLEARING_DROP art pixels below the camp's foot, so it stands on the clearing's
+# clearing felled for the camp, an oval MILL_CLEARING of its yard's reach across and CLEARING_DEPTH
+# of that down, deeper than a circle on the ground so the whole camp stands in it, its middle
+# CLEARING_DROP art pixels below the camp's foot, so it stands on the clearing's
 # floor with room before it, where the crowns of the trees in front would reach over it, and
 # behind it, where the front row of the woods shows its trunks; its edge winds in and out by up
 # to half CLEARING_WOBBLE of its reach in bays about CLEARING_BAYS art pixels across, and frays by
 # up to CLEARING_FRAY of it.
 IN_THE_WOODS = (BuildingKind.LOGGING_CAMP, BuildingKind.TRAPPER)
-MILL_CLEARING = 1.25
-CLEARING_DROP = -0.5
+# How far the ground round a building reaches, as a share of its sprite's width, at least
+# YARD_LEAST art pixels.
+YARD_SHARE = 0.55
+YARD_LEAST = 6.0
+# Trees stand round a camp in the woods inside its clearing, CAMP_TREES of them spread round it
+# between the shares CAMP_TREE_RING of the clearing's reach out from its middle, none within
+# CAMP_TREE_GAP radians of straight in front of it, so the camp shows between them.
+CAMP_TREES = 9
+CAMP_TREE_RING = (0.72, 0.92)
+CAMP_TREE_GAP = 0.6
+MILL_CLEARING = 1.4
+CLEARING_DROP = -3.0
+CLEARING_DEPTH = 0.62
 CLEARING_WOBBLE = 0.12
 CLEARING_BAYS = 4.0
 CLEARING_FRAY = 0.1
@@ -474,24 +449,11 @@ AROUND = (
     (0.22, -0.39),
     (-0.22, -0.39),
 )
-# The ground round buildings, so they stand in it rather than on untouched grass: trodden earth
-# round a cottage with a vegetable garden beside it and round a farmstead at the back of its
-# field, paving round town buildings and flagstones round churches and landmarks, spoil round
-# mines and pits, sand under palms, the dark trodden floor of the woods felled round logging
-# camps, and worn earth round works and every other building. Each is
-# an oval its building's reach across and half that down, its edge frayed; a cottage's and a
-# farmstead's reach is fixed.
-YARD_REACH = {"cottage": 6.0, "farmyard": 11.0}
-YARD_COLOURS = {
-    "cottage": (150, 128, 88),
-    "farmyard": (150, 128, 88),
-    "paved": (168, 164, 152),
-    "flagstones": (182, 176, 160),
-    "worn": (142, 122, 88),
-    "spoil": (118, 102, 84),
-    "sand": (214, 192, 134),
-    "felled": (86, 100, 54),
-}
+# The ground laid round a building by the ground itself rather than its sprite: only the dark
+# trodden floor of the woods felled round a logging camp, an oval its building's reach across and
+# half that down, its edge frayed. Every other building lays its own ground in its sprite
+# (railroads.ui.pixel.art.grounds), on the map's own grass.
+YARD_COLOURS = {"felled": (86, 100, 54)}
 # The floor of a logging camp's clearing, reaching FELLED_REACH times as far as the clearing so
 # it runs on under the crowns round it, flocked like the scenery of a model layout: grass
 # trampled short and flecked with lighter and darker tufts (FELLED_FLOCK), in patches about
@@ -506,7 +468,7 @@ FELLED_BRACKEN = np.array((128, 140, 60), dtype=np.float32)
 FELLED_REACH = 1.15
 FELLED_PATCH = 1.6
 FELLED_EDGE = 0.55
-# What grows from the land (fields, farms, groves, herds, mines, pits, quarries, wells, logging
+# What grows from the land (fields, farms, groves, mines, pits, quarries, wells, logging
 # camps, fisheries) keeps its cell's own ground; everything else gets cobbled roads
 # (railroads.ui.pixel.town_roads): setts ROAD_HALF cells either side of the road's line, a kerb
 # ROAD_KERB of it at its sides, cobbles an art pixel each way laid half a cobble along each row,
@@ -524,12 +486,6 @@ ROAD_WAVER_SIZE = 0.08
 # How far past the line of a road its cobbles may reach in the picture, in
 # art pixels.
 ROAD_REACH = 4.0
-GARDEN_LEAVES = np.array((84, 132, 52), dtype=np.float32)
-# Where a cottage's vegetable garden lies from the middle of its yard, in art pixels: from the
-# first to the second across, and from the third to the fourth down; and how many rows of
-# leaves it holds to an art pixel down.
-GARDEN = (1.0, 4.6, -2.4, -0.4)
-GARDEN_ROWS = 2.0
 # How dark the grass in a tree's shade gets, and how far the shade reaches from its foot, in art
 # pixels across and down.
 TREE_SHADE = 0.24

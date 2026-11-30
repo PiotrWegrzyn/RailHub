@@ -27,7 +27,6 @@ from railroads.ui.building_spots import (
 from railroads.ui.pixel.ground_palette import (
     APRON,
     AROUND,
-    ART_METRE,
     BANK_SHADE,
     BARE_ABOVE,
     BARE_MARGIN,
@@ -43,6 +42,7 @@ from railroads.ui.pixel.ground_palette import (
     CIRCLES_TURN,
     CLEARING,
     CLEARING_BAYS,
+    CLEARING_DEPTH,
     CLEARING_DROP,
     CLEARING_FRAY,
     CLEARING_WOBBLE,
@@ -101,9 +101,6 @@ from railroads.ui.pixel.ground_palette import (
     FOOT_SHADE,
     FOOT_TINT,
     FURTHER,
-    GARDEN,
-    GARDEN_LEAVES,
-    GARDEN_ROWS,
     GOLDEN_GREENS,
     GRASSES,
     GRASSY,
@@ -111,8 +108,6 @@ from railroads.ui.pixel.ground_palette import (
     GROVE_FLOOR,
     GROVE_SHADOW,
     GROVES,
-    HERD_PATCH,
-    HERD_SHARE,
     HILL_LIFT,
     HOLLOW_DARK,
     HOLLOWS,
@@ -805,7 +800,7 @@ class Ground:
         origin: tuple[int, int] = (0, 0),
     ) -> None:
         rx = reach * k
-        ry = rx / 2
+        ry = rx * CLEARING_DEPTH
         x0, x1 = max(int(cx - rx) - 1, 0), min(int(cx + rx) + 2, canvas.shape[1])
         y0, y1 = max(int(cy - ry) - 1, 0), min(int(cy + ry) + 2, canvas.shape[0])
         if x0 >= x1 or y0 >= y1:
@@ -816,47 +811,22 @@ class Ground:
         fray = table_hash(fx // max(k, 1), fy // max(k, 1), seed) * 0.35
         cover = np.clip((1.0 - d - fray * 0.6) * 4, 0, 1)
         base = np.array(YARD_COLOURS[kind], dtype=np.float32)
-        if kind == "cottage":
-            colour = base * (0.9 + 0.2 * table_hash(fx, fy, 31))[..., None]
-            u = (fx + 0.5 - cx) / k
-            v = (fy + 0.5 - cy) / k
-            left, right, top, bottom = GARDEN
-            garden = (u > left) & (u < right) & (v > top) & (v < bottom)
-            colour[garden] = SOIL * 0.95
-            rows = garden & (np.floor((v - top) * GARDEN_ROWS) % 2 == 0)
-            leaves = rows & (table_hash(fx, fy, 32) > 0.25)
-            colour[leaves] = (
-                GARDEN_LEAVES * (0.9 + 0.3 * table_hash(fx[leaves], fy[leaves], 33))[:, None]
-            )
-            cover = np.maximum(cover, garden.astype(np.float32))
-        elif kind in ("paved", "flagstones"):
-            size = 2 if kind == "paved" else 3
-            colour = base * (0.92 + 0.12 * table_hash(fx // (size * k), fy // k, 34))[..., None]
-            joints = ((fx // (size * k)) + (fy // k)) % 3 == 0
-            colour[joints & (table_hash(fx, fy, 35) > 0.5)] *= 0.88
-        elif kind == "felled":
-            colour = base * (0.9 + 0.2 * table_hash(fx, fy, 36))[..., None]
-            tuft = table_hash(fx, fy, 44)
-            colour[tuft > 0.8] = FELLED_FLOCK[0]
-            colour[tuft < 0.15] = FELLED_FLOCK[1]
-            qx = (origin[0] + (fx + 0.5) / k).astype(np.float32)
-            qy = (origin[1] + (fy + 0.5) / k).astype(np.float32)
-            moss = np.clip((noise(qx, qy, FELLED_PATCH * 1.7, 42) - 0.5) * 3, 0, 0.8)
-            litter = np.clip((noise(qx, qy, FELLED_PATCH, 41) - 0.6) * 3, 0, 0.75)
-            earth = np.clip((noise(qx, qy, FELLED_PATCH * 1.3, 45) - 0.68) * 3, 0, 0.7)
-            fronds = np.clip(noise(qx, qy, FELLED_PATCH * 0.8, 46) * 2.5 - 0.6, 0, 1)
-            bracken = np.clip((d - FELLED_EDGE) * 4, 0, 1) * fronds
-            colour += (FELLED_MOSS - colour) * moss[..., None]
-            colour += (FELLED_LITTER - colour) * litter[..., None]
-            colour += (FELLED_EARTH - colour) * earth[..., None]
-            tufts = FELLED_BRACKEN * (0.75 + 0.5 * table_hash(fx, fy, 47))[..., None]
-            colour += (tufts - colour) * bracken[..., None]
-        elif kind == "spoil":
-            colour = base * (0.8 + 0.35 * table_hash(fx, fy, 38))[..., None]
-            stones = table_hash(fx // max(k, 1), fy // max(k, 1), 39) > 0.9
-            colour[stones] = np.array((150, 144, 134), dtype=np.float32)
-        else:
-            colour = base * (0.86 + 0.24 * table_hash(fx, fy, 36))[..., None]
+        colour = base * (0.9 + 0.2 * table_hash(fx, fy, 36))[..., None]
+        tuft = table_hash(fx, fy, 44)
+        colour[tuft > 0.8] = FELLED_FLOCK[0]
+        colour[tuft < 0.15] = FELLED_FLOCK[1]
+        qx = (origin[0] + (fx + 0.5) / k).astype(np.float32)
+        qy = (origin[1] + (fy + 0.5) / k).astype(np.float32)
+        moss = np.clip((noise(qx, qy, FELLED_PATCH * 1.7, 42) - 0.5) * 3, 0, 0.8)
+        litter = np.clip((noise(qx, qy, FELLED_PATCH, 41) - 0.6) * 3, 0, 0.75)
+        earth = np.clip((noise(qx, qy, FELLED_PATCH * 1.3, 45) - 0.68) * 3, 0, 0.7)
+        fronds = np.clip(noise(qx, qy, FELLED_PATCH * 0.8, 46) * 2.5 - 0.6, 0, 1)
+        bracken = np.clip((d - FELLED_EDGE) * 4, 0, 1) * fronds
+        colour += (FELLED_MOSS - colour) * moss[..., None]
+        colour += (FELLED_LITTER - colour) * litter[..., None]
+        colour += (FELLED_EARTH - colour) * earth[..., None]
+        tufts = FELLED_BRACKEN * (0.75 + 0.5 * table_hash(fx, fy, 47))[..., None]
+        colour += (tufts - colour) * bracken[..., None]
         cover *= shown[y0:y1, x0:x1]
         _over(canvas[y0:y1, x0:x1], colour / 255, cover)
 
@@ -1085,7 +1055,7 @@ class Ground:
         for cx, foot, rx in zip(
             xs[near].tolist(), ys[near].tolist(), reaches[near].tolist(), strict=True
         ):
-            cy, ry = foot + CLEARING_DROP, rx / 2
+            cy, ry = foot + CLEARING_DROP, rx * CLEARING_DEPTH
             x0, x1 = max(int(cx - rx * grow) - 1, left), min(int(cx + rx * grow) + 2, left + cols)
             y0, y1 = max(int(cy - ry * grow) - 1, top), min(int(cy + ry * grow) + 2, top + rows)
             if x0 >= x1 or y0 >= y1:
@@ -1317,24 +1287,6 @@ class Ground:
         gx, gy = x[ground].astype(np.float32), y[ground].astype(np.float32)
         fade = self._feathered(ground, gx, gy, k)
         here = fade * GROVE_FLOOR
-        if grove.herd:
-            part, lit = herd_parts((px + 0.5) / k, (py + 0.5) / k, grove)
-            trodden = part == 4
-            colors[trodden] = np.array(grove.trodden, dtype=np.float32) * grain[trodden, None]
-            here[trodden] = np.minimum(fade[trodden] * 2, 1)
-            colors[part == 1] = SHADOW_COLOUR
-            here[part == 1] = fade[part == 1] * GROVE_SHADOW
-            body = part == 2
-            colors[body] = np.array(grove.tree, dtype=np.float32) * lit[body, None]
-            colors[part == 3] = np.array(grove.fruit[0], dtype=np.float32) * 0.95
-            roof = part == 5
-            colors[roof] = np.array(grove.roof, dtype=np.float32) * lit[roof, None]
-            solid = (part == 2) | (part == 3) | roof
-            here[solid] = np.minimum(fade[solid] * 3, 1)
-            colors *= self._natural(x[ground], y[ground])
-            rgb[ground] = colors
-            cover[ground] = here
-            return cover
         u = (x[ground] - fx) * grove.rows + 0.5
         v = (y[ground] - fy) * grove.rows + 0.5
         du, dv = u - np.round(u), v - np.round(v)
@@ -1480,54 +1432,6 @@ def _press_maize(out: FloatArray, dx: Floats, dy: Floats, w: Floats) -> None:
         leaf = np.array(MAIZE_LEAF, dtype=np.float32)
         stalks = 0.85 + 0.3 * (np.floor(w * MAIZE_PLANTS * 2) % 2)
         out[wall] = leaf * ((0.5 + 0.55 * up) * stalks)[wall, None]
-
-
-def herd_parts(qx: FloatArray, qy: FloatArray, grove: Grove) -> tuple[IntArray, FloatArray]:
-    """What of a herd shows at art points (qx, qy): 0 its ground, 1 a shadow, 2 an animal's body
-    or 3 its head, 4 the trodden patch its group stands on or 5 the group's shelter, with how lit
-    a body or shelter is there, lighter on top and a shelter rounded like an ark."""
-    flock = grove.flock * ART_METRE
-    reach = HERD_PATCH * flock / 2
-    fx, fy = np.floor(qx / flock).astype(np.int64), np.floor(qy / flock).astype(np.int64)
-    centre_x, centre_y = _flock_centre(fx, fy, flock)
-    across, along = (qx - centre_x) / reach, (qy - centre_y) / (reach * 0.7)
-    wobble = 1 + 0.15 * np.sin(3 * np.arctan2(along, across) + 6.283 * table_hash(fx, fy, 96))
-    part = np.zeros(np.shape(qx), dtype=np.int64)
-    part[across * across + along * along < wobble * wobble] = 4
-    long = grove.shelter * ART_METRE / 2
-    sx, sy = (qx - centre_x) / long, (qy - centre_y + 0.45 * reach * 0.7) / long
-    part[(np.abs(sx - 0.25) < 1) & (np.abs(sy - 0.3) < 0.55)] = 1
-    gap = grove.gap * ART_METRE
-    half = grove.herd * ART_METRE / 2
-    gx, gy = np.floor(qx / gap).astype(np.int64), np.floor(qy / gap).astype(np.int64)
-    middle_x, middle_y = (gx + 0.5) * gap, (gy + 0.5) * gap
-    home_x, home_y = _flock_centre(
-        np.floor(middle_x / flock).astype(np.int64),
-        np.floor(middle_y / flock).astype(np.int64),
-        flock,
-    )
-    inside = ((middle_x - home_x) / reach) ** 2 + ((middle_y - home_y) / (reach * 0.7)) ** 2 < 0.7
-    there = inside & (table_hash(gx, gy, 91) < HERD_SHARE)
-    cx = middle_x + (table_hash(gx, gy, 92) - 0.5) * 0.5 * gap
-    cy = middle_y + (table_hash(gx, gy, 93) - 0.5) * 0.5 * gap
-    facing = np.where(table_hash(gx, gy, 94) > 0.5, 1.0, -1.0)
-    dx, dy = (qx - cx) / half, (qy - cy) / half
-    part[((dx - 0.2) ** 2 + ((dy - 0.45) / 0.35) ** 2 < 1) & there] = 1
-    part[(dx * dx + (dy / 0.5) ** 2 < 1) & there] = 2
-    part[((dx - facing * 0.95) ** 2 + (dy + 0.3) ** 2 < 0.38**2) & there] = 3
-    roofed = (np.abs(sx) < 1) & (np.abs(sy) < 0.5)
-    part[roofed] = 5
-    arch = 0.7 + 0.5 * np.sqrt(np.clip(1 - ((sy + 0.1) / 0.6) ** 2, 0, 1))
-    lit = np.where(roofed, arch, np.clip(0.85 - 0.4 * dy, 0.6, 1.1))
-    return part, lit
-
-
-def _flock_centre(fx: IntArray, fy: IntArray, flock: float) -> tuple[FloatArray, FloatArray]:
-    """Where in its square `flock` art pixels a side the group of a herd gathers."""
-    return (
-        (fx + 0.5 + (table_hash(fx, fy, 95) - 0.5) * 0.3) * flock,
-        (fy + 0.5 + (table_hash(fx, fy, 97) - 0.5) * 0.3) * flock,
-    )
 
 
 def _depths(field: BoolArray, most: int) -> npt.NDArray[np.int16]:
