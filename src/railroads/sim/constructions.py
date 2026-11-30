@@ -571,7 +571,6 @@ class Facility(Keyed):
     SAND_TOWER = "sand tower"
     POST_OFFICE = "post office"
     REFRESHMENT_ROOM = "refreshment room"
-    MARKET_HALL = "market hall"
     CATTLE_PENS = "cattle pens"
     WAREHOUSE = "warehouse"
 
