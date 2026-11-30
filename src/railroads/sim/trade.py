@@ -250,9 +250,6 @@ class Trade:
     # Per station, what it took of the player's share of their own buildings' goods, to hand
     # out as if a train had brought it.
     owned_brought: Mapping[Cell, Mapping[Good, float]] = field(default_factory=dict)
-    # Per station, what it handed out by need and good, each unit counted by what it was worth to
-    # the building that took it (worth_to): what freight pays for.
-    handed_worth: Mapping[Cell, Mapping[tuple[Need, Good], float]] = field(default_factory=dict)
     # Per kind of building and good, what of the player's share of it each cell sent into the
     # stations around.
     owned_sent: Mapping[tuple[BuildingKind, Good], FloatArray] = field(default_factory=dict)

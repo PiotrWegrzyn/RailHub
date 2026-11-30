@@ -3,7 +3,6 @@ import pytest
 
 from railroads.sim.goods import FREIGHT_SHARE
 from railroads.sim.ownership import LOT, SHARES
-from railroads.sim.trade import SCARCE_WORTH
 from railroads.ui.waiting_screen import (
     HEX_RADIUS,
     JOKE_SECONDS,
@@ -85,7 +84,7 @@ def test_each_wait_shows_the_tips_in_its_own_order() -> None:
 
 
 def test_the_tips_give_the_freight_and_share_figures_the_game_uses() -> None:
-    freight = f"Freight earns {FREIGHT_SHARE:.0%} of a good's market price, up to {SCARCE_WORTH:g}"
+    freight = f"Freight earns {FREIGHT_SHARE:.0%} of a good's market price for every unit"
     shares = f"Every {LOT} shares put {LOT / SHARES:.0%} of a building's output into your stations"
 
     text = " ".join(TIPS)

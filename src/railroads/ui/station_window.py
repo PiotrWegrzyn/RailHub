@@ -4,7 +4,7 @@ call there, buttons to raise its level or add storage, and the facilities beside
 each costs a month and buttons to put up the others."""
 
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 
 from imgui_bundle import icons_fontawesome_4 as fa
 from imgui_bundle import imgui
@@ -33,7 +33,7 @@ from railroads.sim.station_goods import STORAGE_STEP, WAITING_STEP, StationGoods
 from railroads.sim.station_trade import StationPreview
 from railroads.sim.trains import amount_of
 from railroads.ui.build_menu import COLLECTION_RING, FOCUS_FILL
-from railroads.ui.demand_view import demand_tooltip, draw_demand_line, share_colour
+from railroads.ui.demand_view import demand_tooltip, draw_demand_line
 from railroads.ui.ornate import (
     above_footer,
     begin_ornate,
@@ -46,6 +46,8 @@ from railroads.ui.station_preview import preview_lines
 from railroads.ui.stations_window import SHOWN_AMOUNT, look_at_button
 from railroads.ui.theme import (
     BRASS,
+    BRASS_DARK,
+    FRAME,
     GONE,
     LIST_TABLE_FLAGS,
     SIDE_WINDOW_POS,
@@ -64,7 +66,7 @@ from railroads.ui.theme import (
 )
 from railroads.words import dollars, plural
 
-WINDOW_WIDTH = 460.0
+WINDOW_WIDTH = 560.0
 UNJOINED = "Not joined by track to another station: it gathers and hands out nothing"
 # Where a line goes on after the icon heading it.
 LABEL_WIDTH = 30.0
@@ -73,22 +75,36 @@ LABEL_WIDTH = 30.0
 # The goods table's columns: their heads and widths, the name's stretching over what is left.
 GOODS_COLUMNS = (
     ("Good", 1.0),
-    ("Here", 60.0),
-    ("Gathers", 64.0),
-    ("Short", 60.0),
+    ("Stockpile", 104.0),
+    ("Supply", 104.0),
+    ("Demand", 104.0),
 )
-NAME, HERE, GATHERS, SHORT = range(len(GOODS_COLUMNS))
+NAME, STOCKPILE, SUPPLY, DEMAND = range(len(GOODS_COLUMNS))
 # How many rows of goods the table shows before it scrolls.
 GOODS_ROWS = 10
 GOODS_TIPS = (
     "",
-    "In the station now: freight in its stockpile, passengers and mail waiting for a train",
-    "What it gathers each month from what the buildings around had left over, to send on",
     (
-        "What the buildings it hands out to are still short of this month, after what is made "
-        "around them: the brighter, the more of their demand is left and the more a unit earns"
+        "What it holds now, of the most it can: freight trains brought or it gathered, "
+        "passengers and mail waiting for a train"
+    ),
+    (
+        "What the buildings it gathers from made of it last month, of the most they could make: "
+        "what the buildings around them don't take it gathers to send on"
+    ),
+    (
+        "What the buildings it hands out to took of it this month, of what they want a month: "
+        "what they were left short of after what is made around them, and the passengers and "
+        "mail they send. Each unit they take earns its freight"
     ),
 )
+# The fill of the stockpile's bars, the supply's, blue as the ring it gathers from, and the
+# demand's, how far inside its row a bar is drawn and how far in from a bar's ends its amounts stand.
+HELD_FILL = (0.42, 0.44, 0.47, 1.0)
+MADE_FILL = (0.3, 0.42, 0.62, 1.0)
+MET_FILL = BRASS_DARK
+BAR_INSET = 3.0
+BAR_PAD = 7.0
 
 
 @dataclass
@@ -96,8 +112,12 @@ class StationWindow:
     # The station shown, if the window is open.
     station: Cell | None = None
     # The column the goods table is sorted by and whether from the top down.
-    sorted_by: int = SHORT
+    sorted_by: int = DEMAND
     descending: bool = True
+    # What the buildings around the station shown made last month and could make, kept with the
+    # station and the month's trade it was worked out for.
+    _made: dict[Good, tuple[float, float]] = field(default_factory=dict)
+    _made_for: tuple[Cell, object] | None = None
 
     def draw(
         self,
@@ -135,9 +155,8 @@ class StationWindow:
                     add_platform(cell)
 
             with above_footer("##station body", _footer_height(railway, station)):
-                gathers = {} if preview is None else preview(station).gathers
                 self._draw_body(railway, station, look_at)
-                self._draw_goods(railway, station, gathers)
+                self._draw_goods(railway, station)
                 if preview is not None:
                     _draw_reached(preview(station))
                 _draw_facilities(railway, station, add_facility, rebuilt)
@@ -180,15 +199,18 @@ class StationWindow:
         imgui.text(", ".join(calling) if calling else "none yet")
         imgui.pop_text_wrap_pos()
 
-    def _draw_goods(self, railway: Railway, station: Cell, gathers: Mapping[Good, float]) -> None:
-        """The goods table: a row for each good the station holds, the buildings around make or
-        want, with how much of it is here, it gathers and is still short; a click on a column's head
-        sorts by it, by what is still short at first."""
+    def _draw_goods(self, railway: Railway, station: Cell) -> None:
+        """The goods table: a row for each good the station holds and each need the buildings
+        around have, with a bar for how much it holds of the most it can and one for how much they
+        took this month of what they want a month; a click on a column's head sorts by it, by
+        what they still want at first."""
         section("Goods")
         goods = railway.station_goods(station)
-        rows = goods_rows(goods, railway.station_demand(station), gathers)
+        rows = goods_rows(
+            goods, railway.station_demand(station), self._made_around(railway, station)
+        )
         if not rows:
-            imgui.text_disabled("Nothing is gathered or wanted around it.")
+            imgui.text_disabled("Nothing is held or wanted around it.")
             return
         flags = (
             LIST_TABLE_FLAGS
@@ -208,7 +230,7 @@ class StationWindow:
                 else imgui.TableColumnFlags_.width_fixed.value
                 | imgui.TableColumnFlags_.prefer_sort_descending.value
             )
-            if number == SHORT:
+            if number == DEMAND:
                 own |= imgui.TableColumnFlags_.default_sort.value
             imgui.table_setup_column(title, own, width)
         _goods_headers(goods)
@@ -222,27 +244,48 @@ class StationWindow:
             _goods_row(row, demand)
         imgui.end_table()
 
+    def _made_around(self, railway: Railway, station: Cell) -> dict[Good, tuple[float, float]]:
+        """What the buildings a station gathers from made last month and could make, worked out
+        once a month (StationTrade.made_around)."""
+        trade = railway.station_trade
+        if trade is None:
+            return {}
+        if (
+            self._made_for is None
+            or self._made_for[0] != station
+            or self._made_for[1] is not trade.last_trade
+        ):
+            self._made = trade.made_around(station)
+            self._made_for = (station, trade.last_trade)
+        return self._made
+
 
 @dataclass(frozen=True)
 class GoodsRow:
     """A good in the goods table, or a need the buildings around have, such as food, which any
-    good of its kind meets: how much the station holds of it and whether that is all it holds,
-    how much it gathers each month, and how much the buildings around are short of
-    each month and still this month."""
+    good of its kind meets: how much the station holds of it and the most it can, how much the
+    buildings it gathers from made of it last month and could make, and how much the buildings
+    it hands out to took of it this month and want a month."""
 
     key: Good | Need
-    here: float = 0.0
-    full: bool = False
-    gathered: float = 0.0
+    held: float = 0.0
+    limit: float = 0.0
+    made: float = 0.0
+    could_make: float = 0.0
+    met: float = 0.0
     wanted: float = 0.0
-    short: float = 0.0
+
+    @property
+    def left(self) -> float:
+        """How much more of it the buildings around take this month."""
+        return max(0.0, self.wanted - self.met)
 
 
 def goods_rows(
-    goods: StationGoods, demand: StationDemand, gathers: Mapping[Good, float]
+    goods: StationGoods, demand: StationDemand, made: Mapping[Good, tuple[float, float]]
 ) -> list[GoodsRow]:
-    """A row for each good held or gathered and each need wanted, a good and the need of its own
-    name sharing one."""
+    """A row for each good held, made around or wanted, also what was only left here, a good
+    and the need of its own name sharing one."""
     rows: dict[Good | Need, GoodsRow] = {}
 
     def key_of(good: Good) -> Good | Need:
@@ -255,28 +298,29 @@ def goods_rows(
         if amount >= SHOWN_AMOUNT:
             limit = goods.waiting_limit if good in TRAVELLERS else goods.limit
             key = key_of(good)
-            rows[key] = GoodsRow(key, here=amount, full=amount >= limit - SHOWN_AMOUNT)
-    for good, amount in gathers.items():
-        if amount >= SHOWN_AMOUNT:
+            rows[key] = GoodsRow(key, held=amount, limit=limit)
+    for good, (amount, most) in made.items():
+        if most >= SHOWN_AMOUNT:
             key = key_of(good)
-            rows[key] = replace(rows.get(key, GoodsRow(key)), gathered=amount)
+            rows[key] = replace(rows.get(key, GoodsRow(key)), made=amount, could_make=most)
     for need, capacity in demand.capacity.items():
         if capacity >= SHOWN_AMOUNT:
             record = demand.record(need)
-            rows[need] = replace(rows.get(need, GoodsRow(need)), wanted=capacity, short=record.left)
+            rows[need] = replace(rows.get(need, GoodsRow(need)), met=record.met, wanted=capacity)
     return list(rows.values())
 
 
 def sort_goods(rows: list[GoodsRow], column: int, descending: bool) -> list[GoodsRow]:
-    """Rows sorted by a column, names alphabetically, ties by name."""
+    """Rows sorted by a column, names alphabetically, the stockpile by what it holds, the supply
+    by what was made and the demand by what is still wanted this month; ties by name."""
     by_name = sorted(rows, key=lambda row: row.key.value)
     keys: dict[int, Callable[[GoodsRow], object]] = {
         NAME: lambda row: row.key.value,
-        HERE: lambda row: row.here,
-        GATHERS: lambda row: row.gathered,
-        SHORT: lambda row: row.short,
+        STOCKPILE: lambda row: row.held,
+        SUPPLY: lambda row: row.made,
+        DEMAND: lambda row: row.left,
     }
-    return sorted(by_name, key=keys.get(column, keys[SHORT]), reverse=descending)
+    return sorted(by_name, key=keys.get(column, keys[DEMAND]), reverse=descending)
 
 
 def _goods_headers(goods: StationGoods) -> None:
@@ -287,7 +331,7 @@ def _goods_headers(goods: StationGoods) -> None:
         imgui.table_header(title)
         if GOODS_TIPS[number]:
             extra = ""
-            if number == HERE:
+            if number == STOCKPILE:
                 extra = (
                     f". It holds up to {goods.limit:,.0f} of each good and "
                     f"{goods.waiting_limit:,.0f} passengers and as much mail"
@@ -302,26 +346,57 @@ def _goods_row(row: GoodsRow, demand: StationDemand) -> None:
     good_icon(row.key)
     imgui.same_line(0, 6)
     imgui.text(row.key.value)
-    _amount_cell(HERE, row.here, GONE if row.full else TEXT)
-    if row.full:
-        tip("All it can hold: more storage lets it gather more")
-    _amount_cell(GATHERS, row.gathered, TEXT)
+    imgui.table_set_column_index(STOCKPILE)
+    if row.limit:
+        _bar(row.held, row.limit, HELD_FILL)
+        if row.held >= row.limit - SHOWN_AMOUNT:
+            tip("All it can hold: more storage lets it gather more")
+    else:
+        _none()
+    imgui.table_set_column_index(SUPPLY)
+    if row.could_make:
+        _bar(row.made, row.could_make, MADE_FILL)
+    else:
+        _none()
+    imgui.table_set_column_index(DEMAND)
     if isinstance(row.key, Need) and row.wanted:
-        _amount_cell(SHORT, row.short, share_colour(row.short / row.wanted))
+        _bar(row.met, row.wanted, MET_FILL)
         if imgui.is_item_hovered():
             demand_tooltip(demand, row.key, demand.record(row.key))
     else:
-        _amount_cell(SHORT, 0.0, TEXT)
+        _none()
 
 
-def _amount_cell(column: int, amount: float, colour: Rgba) -> None:
-    """An amount right-aligned in its cell, or a dim dash for none."""
-    imgui.table_set_column_index(column)
-    text = f"{amount:,.0f}" if amount >= SHOWN_AMOUNT else "-"
+def _bar(now: float, most: float, fill: Rgba) -> None:
+    """A bar as wide as its cell, filled for `now` of `most`, with both amounts on it: `now` at
+    its start and `most` at its end, dim while the fill doesn't reach it."""
+    width = imgui.get_content_region_avail().x
+    height = imgui.get_frame_height()
+    imgui.dummy((width, height))
+    low = imgui.get_item_rect_min()
+    top, bottom = low.y + BAR_INSET, low.y + height - BAR_INSET
+    right = low.x + width
+    rounding = (bottom - top) / 2
+    draw = imgui.get_window_draw_list()
+    draw.add_rect_filled((low.x, top), (right, bottom), rgba_u32(FRAME), rounding)
+    reach = low.x + width * min(max(now / most, 0.0), 1.0) if most > 0 else low.x
+    if reach > low.x:
+        draw.push_clip_rect((low.x, top), (reach, bottom), True)
+        draw.add_rect_filled((low.x, top), (right, bottom), rgba_u32(fill), rounding)
+        draw.pop_clip_rect()
+    line = low.y + (height - imgui.get_text_line_height()) / 2
+    whole = f"{most:,.0f}"
+    end = right - BAR_PAD - imgui.calc_text_size(whole).x
+    draw.add_text((low.x + BAR_PAD, line), rgba_u32(TEXT), f"{now:,.0f}")
+    draw.add_text((end, line), rgba_u32(TEXT if reach > end else TEXT_DIM), whole)
+
+
+def _none() -> None:
+    """A dim dash in the middle of its cell, for nothing held or wanted."""
     room = imgui.get_content_region_avail().x
-    imgui.set_cursor_pos_x(imgui.get_cursor_pos_x() + room - imgui.calc_text_size(text).x)
+    imgui.set_cursor_pos_x(imgui.get_cursor_pos_x() + (room - imgui.calc_text_size("-").x) / 2)
     imgui.align_text_to_frame_padding()
-    colored(colour if amount >= SHOWN_AMOUNT else TEXT_DIM, text)
+    imgui.text_disabled("-")
 
 
 def _draw_reached(preview: StationPreview) -> None:

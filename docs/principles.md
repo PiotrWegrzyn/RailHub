@@ -54,10 +54,11 @@ The ideas every change to the game should follow.
 - The player earns only when buildings take goods out of the player's stations. Goods handed out
   on their own earn nothing, so the money comes from what the player adds to the local economy:
   a station is an investment.
-- Value comes from scarcity, not distance. Everything a station hands out earns its freight, a
-  fifth of the good's market price, what trains brought and what the station gathered alike, up to
-  three times that the less satisfied the building that took it was over the last quarter.
-  Passengers and mail pay their freight times the share of the station's demand left.
+- Value comes from scarcity, not distance: buildings take from a station only what they are short
+  of. Everything a station hands out earns its freight, two fifths of the good's market price, one
+  price for every unit, what trains brought and what the station gathered alike. Passengers and
+  mail pay their freight up to as many as the buildings around a station send a month, and
+  nothing past that.
 - Buildings hand out what they make to the buildings around them on their own, everywhere on the
   map, the nearest first, up to six cells away. Nothing is lost on the way, but the further a buyer
   is, the less of the maker's month it can take, by the Fibonacci numbers: all of it in the same
