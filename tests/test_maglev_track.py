@@ -215,6 +215,33 @@ def test_a_maglev_guideway_is_never_quadruple() -> None:
     assert "single or double" in done.message
 
 
+def test_a_guideway_over_quadruple_track_is_refused_with_its_reason() -> None:
+    game = maglev_game(2040)
+    rails = plan_route(game.constructions, WEST, (6, 9), TrackWidth.QUADRUPLE)
+    assert rails is not None
+    lay_route(game.growth, rails)
+    cash = game.finances.cash
+
+    done = game.lay_track(WEST, (6, 9), TrackWidth.DOUBLE, maglev=True)
+
+    assert not done.ok
+    assert "quadruple" in done.message
+    assert game.finances.cash == cash
+    assert not any(piece.maglev for piece in game.constructions.track())
+
+
+def test_quadruple_track_along_a_guideway_is_refused_with_its_reason() -> None:
+    game = maglev_game(2040)
+    game.lay_track(WEST, (6, 9), TrackWidth.DOUBLE, maglev=True)
+    laid = game.constructions.track()
+
+    done = game.lay_track(WEST, (6, 9), TrackWidth.QUADRUPLE)
+
+    assert not done.ok
+    assert "quadruple" in done.message
+    assert game.constructions.track() == laid
+
+
 def test_maglev_track_opens_with_the_maglev_engine() -> None:
     early = maglev_game(1995)
     ready = maglev_game(2040)

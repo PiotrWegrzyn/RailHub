@@ -618,6 +618,12 @@ class CannotBuild(ValueError):
 
 # Why nothing can be built on land the player has not bought (railroads.sim.lots).
 LOCKED = "That land isn't yours: buy it first"
+# Why a maglev guideway is never quadruple, and so never stands over quadruple track: it has a
+# beam for each way, over the two middle tracks at most.
+GUIDEWAY_WIDTHS = "A maglev guideway is single or double"
+GUIDEWAY_OVER_QUADRUPLE = (
+    "A maglev guideway is single or double, so it can't stand over quadruple track."
+)
 
 
 class Constructions:
@@ -927,6 +933,8 @@ class Constructions:
             return "Track runs across edges, or straight up and down through corners"
         if grid.track_turn(start, end) > MAX_TURN_DEG + TURN_SLACK_DEG:
             return f"Track can turn at most {MAX_TURN_DEG:g} degrees in one cell"
+        if track.maglev and track.width == TrackWidth.QUADRUPLE:
+            return GUIDEWAY_WIDTHS
         if (problem := self._bed_problem(track.cell, track.bed, track.bridge)) is not None:
             return problem
         if track.bed == TrackBed.BRIDGE and (problem := self._bridge_problem(track)) is not None:
