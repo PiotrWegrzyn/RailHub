@@ -298,6 +298,13 @@ def rarity_rgba(tier: Tier) -> Rgba:
     return (*(channel / 255 for channel in TIER_COLOURS[tier]), 1.0)
 
 
+def rarity_name_u32(kind: BuildingKind, bright: bool = True) -> int:
+    """The colour of a building's name drawn straight on a draw list: its rarity's, faded where
+    it stands for something that is not there."""
+    red, green, blue, _ = rarity_rgba(RARITY[kind])
+    return color_u32((red, green, blue, 1.0 if bright else 0.45))
+
+
 def building_name(kind: BuildingKind, text: str | None = None) -> None:
     """A building's name, or `text` for it, in the colour of its rarity, named on hover."""
     colored(rarity_rgba(RARITY[kind]), kind.value if text is None else text)

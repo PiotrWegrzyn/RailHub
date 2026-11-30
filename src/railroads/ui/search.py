@@ -19,7 +19,14 @@ from railroads.sim.growth import Growth
 from railroads.ui.goods_search import GoodsSearch
 from railroads.ui.iso_camera import Vec2
 from railroads.ui.ornate import begin_ornate, end_ornate
-from railroads.ui.theme import SIDE_WINDOW_POS, TEXT, TEXT_DIM, color_u32, draw_good_icon
+from railroads.ui.theme import (
+    SIDE_WINDOW_POS,
+    TEXT_DIM,
+    building_name,
+    color_u32,
+    draw_good_icon,
+    rarity_name_u32,
+)
 
 WINDOW_SIZE = (400.0, 560.0)
 ROW_HEIGHT = 24.0
@@ -196,7 +203,7 @@ class BuildingSearch:
         assert self.kind is not None
         total = len(self.cells)
         where = "none on the map" if not total else f"{total:,} outlined on the map"
-        imgui.text(self.kind.value.capitalize())
+        building_name(self.kind, self.kind.value.capitalize())
         imgui.same_line()
         imgui.text_disabled(where)
         imgui.begin_disabled(not total)
@@ -225,7 +232,7 @@ def _draw_row(kind: BuildingKind, count: int) -> None:
     draw_list = imgui.get_window_draw_list()
     text_y = low.y + (ROW_HEIGHT - imgui.get_text_line_height()) / 2
     icon_y = low.y + (ROW_HEIGHT - ROW_ICON) / 2
-    color = color_u32(TEXT if count else TEXT_DIM)
+    color = rarity_name_u32(kind, count > 0)
     goods = list(MAKES.get(kind, {})) or list(NEEDS.get(kind, {}))
     for index, good in enumerate(goods[:MOST_ROW_ICONS]):
         draw_good_icon(draw_list, good, (low.x + 2 + index * (ROW_ICON + 1), icon_y), ROW_ICON)
