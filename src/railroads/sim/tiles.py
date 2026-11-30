@@ -449,7 +449,7 @@ SUPPLY_ORDERS: Mapping[Tile, Orders] = MappingProxyType(
         T.OIL: Orders(1, _one_by_one(K.OIL_WELL, K.REFINERY, K.GASWORKS)),
         T.STEEL: Orders(1, _one_by_one(K.IRON_MINE, K.STEEL_MILL)),
         T.MACHINES: Orders(1, _one_by_one(K.TOOL_WORKS, K.MACHINE_WORKS, K.GUN_FACTORY)),
-        T.CHEMICALS: Orders(1, _one_by_one(K.CHEMICAL_WORKS, K.CEMENT_WORKS)),
+        T.CHEMICALS: Orders(1, _one_by_one(K.CHEMICAL_WORKS, K.NITROGEN_WORKS, K.CEMENT_WORKS)),
         T.COPPER: Orders(1, _one_by_one(K.COPPER_MINE, K.RUBBER_PLANTATION)),
         T.VEHICLES: Orders(1, _one_by_one(K.CAR_FACTORY, K.PLANE_FACTORY, K.TANK_FACTORY)),
         T.MODERN: Orders(

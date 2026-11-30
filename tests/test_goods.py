@@ -54,3 +54,10 @@ def test_a_house_must_have_only_food_and_heating_and_takes_common_goods_as_a_bon
     assert set(bonus_of(BuildingKind.HOUSE, 2000)) == set(needs_of(BuildingKind.HOUSE, 2000)) - set(
         demands
     )
+
+
+@pytest.mark.parametrize(("year", "takes_gas"), [(1969, False), (1970, True)])
+def test_steel_mills_take_gas_in_place_of_coal_from_1970(year: int, takes_gas: bool) -> None:
+    needs = needs_of(BuildingKind.STEEL_MILL, year)
+
+    assert (Need.GAS in needs) == takes_gas and Need.COAL in needs
