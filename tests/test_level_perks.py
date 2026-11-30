@@ -23,7 +23,7 @@ def test_a_demand_level_that_opens_buyers_says_who_takes_what() -> None:
 
 
 def test_a_level_that_only_adds_its_share_brings_nothing_special() -> None:
-    supply, demand = perks(Board.SUPPLY, Tile.COAL, 10), perks(Board.DEMAND, Tile.COAL, 12)
+    supply, demand = perks(Board.SUPPLY, Tile.COAL, 10), perks(Board.DEMAND, Tile.COAL, 14)
 
     assert (supply, demand) == ([], [])
 
