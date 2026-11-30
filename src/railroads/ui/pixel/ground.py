@@ -20,8 +20,10 @@ from railroads.ui.building_spots import (
     EASTER_EGG_SEED,
     Plot,
     easter_egg,
+    farmstead_offset,
     field_middle,
     first_edge,
+    in_clearing,
     plots_of,
 )
 from railroads.ui.pixel.ground_palette import (
@@ -1270,8 +1272,9 @@ class Ground:
         """Lays a grove of trees in rows over the half of a cell an orchard, date palms or
         plantation takes up: each crown lit on the side towards the light, with its shadow on
         the ground beside it, and some bearing fruit, over ground of the grove's own colour
-        laid thinly over the grass, the whole lit and tinted like the plains round it. Returns
-        how fully each pixel of the block the grove covers."""
+        laid thinly over the grass, the whole lit and tinted like the plains round it, but no
+        tree in the clearing round its farmstead (building_spots.in_clearing). Returns how
+        fully each pixel of the block the grove covers."""
         grid = self.tile_map.grid
         row, col = plot.cell
         fx, fy = grid.center(row, col)
@@ -1289,11 +1292,16 @@ class Ground:
         u = (x[ground] - fx) * grove.rows + 0.5
         v = (y[ground] - fy) * grove.rows + 0.5
         du, dv = u - np.round(u), v - np.round(v)
+        sx, sy = farmstead_offset(first_edge(row, col))
+        planted = ~in_clearing(
+            (np.round(u) - 0.5) / grove.rows - np.float32(sx),
+            (np.round(v) - 0.5) / grove.rows - np.float32(sy),
+        )
         near = np.hypot(du, dv)
-        shadow = np.hypot(du - 0.12, dv - 0.1) < grove.crown
+        shadow = (np.hypot(du - 0.12, dv - 0.1) < grove.crown) & planted
         colors[shadow] = SHADOW_COLOUR
         here[shadow] = fade[shadow] * GROVE_SHADOW
-        tree = near < grove.crown
+        tree = (near < grove.crown) & planted
         leaves = np.array(grove.tree, dtype=np.float32)
         towards = -(du + dv) / max(grove.crown, 1e-6)
         lit = np.clip(0.82 + 0.3 * towards, 0.62, 1.22)

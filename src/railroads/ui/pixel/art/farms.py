@@ -9,7 +9,6 @@ from PIL import Image, ImageDraw, ImageFilter
 from railroads.ui.pixel.art import grounds
 from railroads.ui.pixel.art.painter import (
     BRICK,
-    FRUIT,
     HIVE,
     METAL,
     RGB,
@@ -34,7 +33,6 @@ from railroads.ui.pixel.art.parts import (
     _fence,
     _heap,
     _on_wall,
-    _paddock,
     _patch,
     _ridge,
     _tiles,
@@ -381,44 +379,6 @@ def farm() -> Sprite:
     for y in (-2, -5, -8):
         p.point(10.3, y, shade(METAL, 0.62))
     _fence(p, (1, 6), (8, 2.5))
-    return p.sprite()
-
-
-def orchard(fruit: list[RGB] = FRUIT) -> Sprite:
-    """A fruit grower's cottage on a plinth, with a door, windows with sills, a tiled roof and a
-    chimney, a picking ladder leant on its wall, crates of the fruit stacked on trodden earth
-    beside it with windfalls about them and a basket of it by the door, where a path runs off;
-    the trees themselves are planted on the ground (railroads.ui.pixel.world)."""
-    p = Painter(22, 20, (9, 15))
-    _path(p, [(-4.4, 2.6), (-4.6, 4.4), (-4.0, 5.6)])
-    _bare(p, -4.4, 2.8, 2.0)
-    _bare(p, 9.4, 2.0, 2.6)
-    p.shadow(8, 3)
-    wall, roof = (226, 208, 166), (124, 82, 54)
-    top = p.box(-1, 0, 7, 5, wall, None)
-    left, front, right, _ = top
-    _settled(p, top, 5)
-    _plinth(p, top, wall, 5)
-    _window(p, left, front, (0.12, 0.3), 1)
-    _door(p, left, front, (0.48, 0.64), 1.3, 5)
-    _window(p, left, front, (0.78, 0.94), 1)
-    _window(p, front, right, (0.35, 0.62), 1, shade(WINDOW, 0.8))
-    p.gable(top, 4, roof, wall)
-    _tiles(p, top, 4, roof)
-    _chimney(p, top, 4, 0.3)
-    ladder = (200, 164, 108)
-    foot, head = _on_wall(front, right, 0.12, 5.8), _on_wall(front, right, 0.2, 0.6)
-    for side in (0, 1.3):
-        p.line([(foot[0] + side, foot[1] - side / 2), (head[0] + side, head[1] - side / 2)], ladder)
-    for k in (0.3, 0.6):
-        x, y = foot[0] + (head[0] - foot[0]) * k, foot[1] + (head[1] - foot[1]) * k
-        p.line([(x, y), (x + 1.3, y - 0.65)], shade(ladder, 0.8))
-    _crate(p, 10.5, 1, fruit[1 % len(fruit)])
-    _crate(p, 8.5, 2.6, fruit[0])
-    _crate(p, 8.5, 1, fruit[2 % len(fruit)])
-    for k, (x, y) in enumerate(((11.5, 3.2), (6.4, 3.6), (12.4, 1.8), (-2.6, 4.4))):
-        p.point(x, y, fruit[k % len(fruit)])
-    _basket(p, -6.5, 4.4, fruit[0])
     return p.sprite()
 
 
@@ -828,139 +788,6 @@ def vineyard() -> Sprite:
     p.line([(px, py - 1.1 * m), (px, py - 2.2 * m)], (70, 66, 62))
     p.line([(px - 0.6 * m, py - 2.0 * m), (px + 0.6 * m, py - 2.0 * m)], (70, 66, 62))
     _basket(p, -6.6, 5.0, grape)
-    return p.sprite()
-
-
-def coffee_plantation() -> Sprite:
-    """A coffee planter's house 12 by 7 m, washed the colour of milky coffee with dark coffee-brown
-    window frames under a cherry-red tile
-    roof, a shady veranda along its front, and before it a paved drying terrace where the red
-    coffee cherries and brown beans lie spread in rows to dry, a rake on them, and sacks of coffee
-    by the door; the coffee bushes grow over the cell round it."""
-    p = Painter(32, 24, (16, 16))
-    m = METRE
-    corners = _paddock(-8, 2.6, 8)
-    _floored(p, list(corners), "flagstones")
-    tl, tb, tr, tn = corners
-    for k in range(7):
-        t0, t1 = (k + 0.15) / 7, (k + 0.85) / 7
-        a0, a1 = _along(tl, tb, t0), _along(tl, tb, t1)
-        b0, b1 = _along(tn, tr, t0), _along(tn, tr, t1)
-        colour = ((156, 50, 40), (112, 70, 46), (170, 70, 46))[k % 3]
-        p.polygon([a0, a1, b1, b0], colour, shade(colour, 0.85))
-    rx, ry = -6.4, 3.0
-    p.line([(rx, ry), (rx + 1.8, ry - 0.9)], (150, 112, 70))
-    p.line([(rx - 0.4, ry + 0.2), (rx + 0.4, ry - 0.2)], (110, 84, 56))
-    p.shadow(9, 3)
-    wall, roof, frame = (228, 202, 166), (168, 70, 50), (96, 60, 40)
-    long, deep, high, rise = 12 * m, 7 * m, 3.8 * m, 2.6 * m
-    top = p.hall(4, -2.6, long, deep, high, wall, None)
-    left, front, right, _ = top
-    _settled(p, top, high, reach=0.6)
-    _plinth(p, top, wall, high, 0.5 * m)
-    for t in (0.12, 0.3, 0.7, 0.88):
-        _patch(p, left, front, (t - 0.05, t + 0.05), (0.7 * m, 2.6 * m), frame)
-        _patch(p, left, front, (t - 0.035, t + 0.035), (0.9 * m, 2.5 * m), shade(WINDOW, 0.9))
-    _door(p, left, front, (0.46, 0.56), high - 2.4 * m, high, frame)
-    _window(p, front, right, (0.35, 0.65), 0.8 * m, shade(WINDOW, 0.8))
-    p.gable(top, rise, roof, wall)
-    _tiles(p, top, rise, roof, (0.35, 0.7))
-    a, b = _ground_of(left, high), _ground_of(front, high)
-    eave = 2.6 * m
-    out = 1.8 * m
-    shade_roof = shade(roof, 0.9)
-    p.polygon(
-        [
-            (a[0], a[1] - eave),
-            (b[0], b[1] - eave),
-            (b[0] - out, b[1] - eave + out / 2),
-            (a[0] - out, a[1] - eave + out / 2),
-        ],
-        shade_roof,
-        shade(roof, 0.6),
-    )
-    for t in (0.02, 0.35, 0.65, 0.98):
-        x, y = _along(a, b, t)
-        p.line([(x - out, y + out / 2), (x - out, y + out / 2 - eave)], (240, 236, 226))
-    sx, sy = _ground_of(right, high)
-    for dx, dy in ((0.8, 1.0), (1.8, 1.6), (0.9, 2.2)):
-        _sack(p, sx + dx, sy + dy, (176, 146, 104))
-    return p.sprite()
-
-
-def rubber_plantation() -> Sprite:
-    """A rubber planter's bungalow 10 by 8 m raised on posts, of pale timber with wide eaves under
-    a rusty iron roof, a ladder up to its door, and beside it an open drying shed under a palm
-    thatch where cream sheets of rubber hang on poles to cure, with latex pails stood by it; the
-    rubber trees grow in rows over the cell round it."""
-    p = Painter(32, 26, (16, 18))
-    m = METRE
-    p.shadow(9, 3)
-    stilts, wall, roof = 1.4 * m, (206, 176, 128), (150, 92, 62)
-    long, deep, high, rise = 10 * m, 8 * m, 3.0 * m, 2.6 * m
-    x, y = 4.5, -2.4
-    top = p.hall(x, y - stilts, long, deep, high, wall, None)
-    left, front, right, _ = top
-    for corner in (left, front, right):
-        gx, gy = _ground_of(corner, high + stilts)
-        p.line([(gx, gy), (gx, gy - stilts)], (92, 70, 50))
-    gx, gy = _ground_of(_along(left, front, 0.5), high + stilts)
-    p.line([(gx, gy), (gx, gy - stilts)], (92, 70, 50))
-    _boards(p, top, wall, (high / 2,))
-    for t in (0.15, 0.32, 0.68, 0.85):
-        _patch(p, left, front, (t - 0.05, t + 0.05), (0.6 * m, 1.9 * m), (74, 56, 40))
-    _door(p, left, front, (0.46, 0.56), high - 2.2 * m, high, (90, 62, 42))
-    lx, ly = _ground_of(_along(left, front, 0.51), high)
-    p.line([(lx, ly), (lx - 1.0 * m, ly + stilts + 0.2)], (150, 112, 70))
-    p.line([(lx + 0.7 * m, ly - 0.3 * m), (lx - 0.3 * m, ly + stilts - 0.1)], (150, 112, 70))
-    _window(p, front, right, (0.3, 0.7), 0.6 * m, shade(WINDOW, 0.8))
-    p.gable(top, rise, roof, wall)
-    _tiles(p, top, rise, roof, (0.3, 0.6))
-    shed_x, shed_y = -8.6, 2.6
-    thatch = (176, 150, 92)
-    sheet = (238, 224, 180)
-    reach, tall = 4.6, 3 * m
-    for px, py in (
-        (shed_x - reach, shed_y),
-        (shed_x + reach, shed_y),
-        (shed_x, shed_y + reach / 2),
-    ):
-        p.line([(px, py), (px, py - tall)], (96, 74, 50))
-    for row in range(2):
-        for k in range(4):
-            hx = shed_x - 3.0 + 2.0 * k - 1.0 * row
-            hy = shed_y - 0.6 + 1.0 * k * 0.5 + 0.9 * row
-            p.line([(hx - 0.9, hy - tall + 0.6), (hx + 0.9, hy - tall + 0.1)], (110, 84, 56))
-            p.polygon(
-                [
-                    (hx - 0.8, hy - tall + 0.6),
-                    (hx + 0.8, hy - tall + 0.2),
-                    (hx + 0.8, hy - 1.0),
-                    (hx - 0.8, hy - 0.6),
-                ],
-                shade(sheet, 1 - 0.04 * k - 0.08 * row),
-                shade(sheet, 0.78),
-            )
-    rx, ry = shed_x, shed_y - tall
-    p.polygon(
-        [
-            (rx - reach - 0.6, ry),
-            (rx, ry - reach / 2 - 0.3),
-            (rx + reach + 0.6, ry),
-            (rx, ry + reach / 2 + 0.3),
-        ],
-        thatch,
-        shade(thatch, 0.7),
-    )
-    p.line([(rx - reach - 0.6, ry), (rx + reach + 0.6, ry)], shade(thatch, 1.15))
-    for dx in (-1.2, -0.2):
-        _turned(
-            p,
-            shed_x + reach + 1.6 + dx,
-            shed_y + 2.2,
-            [(0, 0.3 * m), (0.6 * m, 0.35 * m)],
-            (176, 180, 184),
-        )
     return p.sprite()
 
 
