@@ -630,7 +630,7 @@ window (H) lists the same.
 | Orange farm | 5 oranges |  |  |
 | Banana plantation | 6 bananas |  |  |
 | Sugar field | 2 sugar |  |  |
-| Bakery | 70 bread | 23.33 wheat | 1.4 refined sugar (from 1800), 1.4 cocoa |
+| Bakery | 70 bread | 23.33 wheat | 3 refined sugar (from 1800), 3 cocoa |
 | Fishery | 5 fish |  | 1.2 fuel (from era 2) |
 | Sheep farm | 2.1 wool, 1 sheep |  | 11 feed (from farming demand 2), 0.5 machinery (from machines and tools demand 10) |
 | Cotton field | 25 cotton |  |  |
@@ -659,8 +659,8 @@ window (H) lists the same.
 | Hop garden | 11 hops |  |  |
 | Big sausage maker (1850) | 562.5 sausages | 225 meat, 112.5 salt |  |
 | Mega sausage maker (1850) | 2,109 sausages | 843.8 meat, 421.9 salt |  |
-| Big bakery | 262.5 bread | 87.5 wheat | 5.25 refined sugar (from 1800), 5.25 cocoa |
-| Mega bakery | 984.4 bread | 328.1 wheat | 19.69 refined sugar (from 1800), 19.69 cocoa |
+| Big bakery | 262.5 bread | 87.5 wheat | 11.25 refined sugar (from 1800), 11.25 cocoa |
+| Mega bakery | 984.4 bread | 328.1 wheat | 42.19 refined sugar (from 1800), 42.19 cocoa |
 | Big tofu maker | 150 tofu | 60 soybeans |  |
 | Mega tofu maker | 562.5 tofu | 225 soybeans |  |
 | Big miso maker | 150 miso | 27 soybeans, 16.5 rice, 10.95 salt |  |

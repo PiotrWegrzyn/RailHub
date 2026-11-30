@@ -859,7 +859,7 @@ def test_plastic_bottles_only_once_there_is_plastic_in_its_era() -> None:
     assert trade.gathered[STATION].get(Good.JUICE, 0.0) == 0.0
 
 
-@pytest.mark.parametrize(("sweets", "bread"), [(0.0, 15.0), (0.3, 22.5)])
+@pytest.mark.parametrize(("sweets", "bread"), [(0.0, 15.0), (1.0, 22.5)])
 def test_refined_sugar_and_cocoa_let_a_bakery_bake_half_as_much_bread_again(
     sweets: float, bread: float
 ) -> None:

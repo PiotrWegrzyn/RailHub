@@ -743,7 +743,7 @@ RECIPES: Mapping[BuildingKind, Recipe] = MappingProxyType(
                 Good.BREAD,
                 70,
                 {Need.WHEAT: 1 / 3},
-                {Need.REFINED_SUGAR: 0.02, Need.COCOA: 0.02},
+                {Need.REFINED_SUGAR: 3 / 70, Need.COCOA: 3 / 70},
                 boost_most=0.5,
             ),
             BuildingKind.JUICE_WORKS: Recipe(
