@@ -217,11 +217,9 @@ def buffers(
         else:
             end -= out * 0.012
         for v in (-0.05, 0.05):
+            start = len(m.faces)
             m.cylinder_along(tuple(sorted((end + out * 0.012, end + out * 0.03))), 0.008, z, IRON)
-            m.faces[-12:] = [
-                Face([(c[0], c[1] + v, c[2]) for c in f.corners], f.color, f.normal)
-                for f in m.faces[-12:]
-            ]
+            m.move(start, 0.0, v)
             front_ring(m, end + out * 0.032, z, 0.016, heads, v, 12)
         m.box(
             tuple(sorted((end + out * 0.012, end + out * 0.028))),
