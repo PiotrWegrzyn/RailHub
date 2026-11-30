@@ -875,7 +875,7 @@ RECIPES: Mapping[BuildingKind, Recipe] = MappingProxyType(
                 {Need.SUGAR: 0.9},
                 {Need.HEATING: 40 / 60, Need.PAPER: 0.1, Need.LIMESTONE: 0.1},
             ),
-            BuildingKind.GASWORKS: Recipe(Good.GAS, 120, {Need.COAL: 0.5}),
+            BuildingKind.GASWORKS: Recipe(Good.GAS, 40, {Need.COAL: 0.5}),
             BuildingKind.PORCELAIN_WORKS: Recipe(
                 Good.PORCELAIN, 20, {Need.CLAY: 2.1}, {Need.COAL: 0.25}
             ),
@@ -1069,7 +1069,7 @@ _NEEDS: Mapping[BuildingKind, Mapping[Need, float]] = MappingProxyType(
         BuildingKind.IRON_MINE: {Need.MACHINERY: 1.5},
         BuildingKind.LOGGING_CAMP: {Need.MACHINERY: 3},
         BuildingKind.RAILWAY_WORKS: {Need.STEEL: 120, Need.CASTINGS: 4},
-        BuildingKind.POWER_PLANT: {Need.COAL: 600},
+        BuildingKind.POWER_PLANT: {Need.COAL: 100},
         BuildingKind.DIESEL_POWER_PLANT: {Need.FUEL: 5_000},
         BuildingKind.GAS_POWER_PLANT: {Need.GAS: 1_500},
         BuildingKind.SPACE_CENTER: {Need.ELECTRONICS: 200, Need.FUEL: 600, Need.FOOD: 200},
