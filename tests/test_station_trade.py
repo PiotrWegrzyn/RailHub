@@ -2,7 +2,6 @@ import pytest
 
 from builders import boards_with, flat_map, joined_stations, open_boards
 from railroads.sim.constructions import Building, BuildingKind, Constructions
-from railroads.sim.demand import DEMAND_PER_NEED
 from railroads.sim.goods import MAKES, Good, Need
 from railroads.sim.growth import Growth
 from railroads.sim.ladders import PASSENGERS_PER_POINT, GrowthRule
@@ -12,7 +11,7 @@ from railroads.sim.routes import build_station
 from railroads.sim.tiles import Tile, activate
 from railroads.sim.trade import input_stock
 
-A_HOUSE = DEMAND_PER_NEED * PASSENGERS_PER_POINT[Points.POPULATION]
+A_HOUSE = PASSENGERS_PER_POINT[Points.POPULATION]
 
 
 def close_stations() -> tuple[Growth, Railway]:

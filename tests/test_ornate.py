@@ -45,7 +45,8 @@ def test_a_windows_title_and_close_cross_stay_at_its_top_while_what_it_holds_scr
 
 
 def titled_windows() -> list[str]:
-    """Every window begun with imgui.begin and a title of its own, outside ornate.py."""
+    """Every window begun with imgui.begin and a title of its own, outside ornate.py and kit.py,
+    the two that begin windows with their title and close cross."""
     titled = []
     for path in UI.rglob("*.py"):
         tree = ast.parse(path.read_text())
@@ -61,7 +62,7 @@ def titled_windows() -> list[str]:
                 continue
             name = call.args[0]
             hidden = isinstance(name, ast.Constant) and str(name.value).startswith("##")
-            if not hidden and path.name != "ornate.py":
+            if not hidden and path.name not in ("ornate.py", "kit.py"):
                 titled.append(f"{path.name}:{call.lineno}")
     return titled
 

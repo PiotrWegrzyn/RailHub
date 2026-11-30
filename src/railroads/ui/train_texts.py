@@ -11,7 +11,6 @@ from railroads.catalogue import (
 from railroads.sim.amounts import EPSILON
 from railroads.sim.goods import Good
 from railroads.sim.railway import NO_WAY_ON, Railway, Ride
-from railroads.sim.trade import SCARCE_WORTH
 from railroads.sim.trains import (
     ENGINES,
     Engine,
@@ -22,9 +21,9 @@ from railroads.words import dollars, tonnes_text
 
 # How a cargo's worth at a stop is worked out, as freight is paid there.
 CARGO_WORTH = (
-    "Goods earn their freight for what the buildings around would take at once, up to "
-    f"{SCARCE_WORTH:g} times as much where they went short; the rest waits at the station. "
-    "Passengers and mail pay by the demand left there."
+    "Goods earn their freight for what the buildings around would take at once; the rest "
+    "waits at the station. Passengers and mail pay theirs up to as many as the buildings "
+    "around want a month."
 )
 
 
@@ -114,8 +113,8 @@ def engine_summary(engine: Engine, per_cell: float | None = None) -> str:
         ),
         f"Pulls at most {most_pulled(engine)}",
         f"Up to speed in {engine.pickup:g} s",
-        f"Burns {fuel_use(engine, per_cell)}",
-        f"Range: {engine_range(engine)}",
+        f"Burns {fuel_use(engine, per_cell)} half loaded",
+        f"Range: {engine_range(engine)} between stops",
     ]
     lines.append(f"Pulls cars up to generation {engine.top_generation}")
     fares = fares_note(engine)

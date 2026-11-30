@@ -9,7 +9,6 @@ from railroads.catalogue import engine_figures
 from railroads.sim.demand import StationDemand
 from railroads.sim.goods import General, Good, Need
 from railroads.sim.railway import Railway, Ride
-from railroads.sim.trade import SCARCE_WORTH
 from railroads.sim.trains import ENGINES, OPENED_BY, Car, Stop, Train
 from railroads.ui import buy_train
 from railroads.ui.station_offers import Offer
@@ -190,7 +189,7 @@ def test_an_express_shows_its_dining_car_and_dearer_fares_among_its_figures() ->
     pulls, fares = figures["Pulls up to"], figures["Fares"]
 
     assert pulls.endswith("coaches and a dining car")
-    assert fares == "Passengers and mail only, passengers paying 2 times the fare"
+    assert fares == "Passengers and mail only, 2 times the fare"
 
 
 def test_an_engines_figures_show_the_fuel_it_burns_and_how_far_it_runs_between_stops() -> None:
@@ -198,8 +197,9 @@ def test_an_engines_figures_show_the_fuel_it_burns_and_how_far_it_runs_between_s
 
     figures = dict(engine_figures(engine, 1.75))
 
-    assert figures["Burns"] == "0.75 coal a cell half loaded, about $2 a cell now"
-    assert figures["Range"] == "21 cells between stops"
+    assert figures["Burns"] == "0.75 coal a cell"
+    assert figures["Fuel costs"] == "about $2 a cell now"
+    assert figures["Range"] == "21 cells"
 
 
 def test_an_engines_figures_say_which_demand_level_put_it_on_sale_and_when_it_was_first_built() -> (
@@ -286,9 +286,7 @@ def test_stop_cards_scrolled_out_of_sight_are_not_drawn(
     assert 0 < len(drawn) < len(train.stops)
 
 
-def test_the_cargo_line_says_goods_earn_freight_for_what_buildings_take_up_to_the_scarce_worth() -> (
-    None
-):
+def test_the_cargo_line_says_goods_earn_freight_for_what_buildings_take() -> None:
     ride = Ride(
         cells=10.0, cargo=120.0, fuel=5.0, loaded_cars=3.0, empty_cars=0.0, loaded=1, empty=0
     )
@@ -296,8 +294,8 @@ def test_the_cargo_line_says_goods_earn_freight_for_what_buildings_take_up_to_th
     label, amount, tip = ride_rows(ride)[0]
 
     assert (label, amount) == ("Cargo", 120.0)
-    assert f"up to {SCARCE_WORTH:g} times as much" in tip
     assert "what the buildings around would take at once" in tip
+    assert "the rest waits at the station" in tip
 
 
 def test_a_stop_card_stays_open_when_its_first_car_is_added(gui: None) -> None:

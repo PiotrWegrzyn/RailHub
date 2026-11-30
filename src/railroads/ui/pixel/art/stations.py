@@ -22,6 +22,9 @@ own era and size, not the one before it grown:
    with a copper spire, wings of arches ending in domed pavilions, and great arched train sheds
    of iron and glass along the platform either side of the concourse.
 
+On the platform of every level stands its station master, facing the track: drawn twice his true
+size, as farm animals are, as at his true size he could not be read from the middle zooms.
+
 Nothing reaches over the track: trains are drawn over all the scenery, so a station stops at the
 edge of its platform. On hexes each is drawn turned along the track through it; on squares
 turned as the other buildings are.
@@ -29,6 +32,7 @@ turned as the other buildings are.
 Models are built in metres, u along the track, v across it towards the track and z up, and drawn
 in cells (_in_cells)."""
 
+import itertools
 import math
 from collections.abc import Callable
 from dataclasses import replace
@@ -82,6 +86,19 @@ POSTERS: tuple[RGB, ...] = ((206, 70, 54), (236, 196, 76), (70, 120, 180), (236,
 TRUNKS: tuple[RGB, ...] = ((120, 70, 44), (60, 74, 110), (150, 130, 96), (110, 44, 40))
 FLOWERS: tuple[RGB, ...] = ((214, 60, 64), (240, 200, 70), (226, 120, 170))
 LEAVES: RGB = (76, 120, 58)
+# The station master's dress and face, painted as a layout's model figure is.
+COAT: RGB = (40, 38, 44)
+WAISTCOAT: RGB = (222, 206, 164)
+SHIRT: RGB = (240, 238, 230)
+TIE: RGB = (58, 46, 56)
+TROUSERS: RGB = (138, 138, 144)
+BOOTS: RGB = (30, 28, 30)
+SKIN: RGB = (226, 184, 152)
+WHISKERS: RGB = (128, 116, 104)
+HAT: RGB = (32, 31, 36)
+HAT_BAND: RGB = (58, 56, 64)
+# How many times his true size the station master is drawn, so he reads from the middle zooms.
+STATIONMASTER_SCALE = 2.0
 # The paving of a platform and its forecourt, lighter than the track art's platform
 # (railroads.ui.pixel.art.painter.PLATFORM) as lying low it is drawn in the shade of the ground.
 PAVING: RGB = (236, 230, 216)
@@ -1118,6 +1135,165 @@ def _signal_box(m: Model, u: float, v: float) -> None:
     m.box((w[0] - 1.1, w[0]), (d[1] - 1.0, d[1]), (0.0, 4.3), TIMBER_TRIM)
 
 
+def _turned(
+    m: Model,
+    u: float,
+    v: float,
+    profile: list[tuple[float, float]],
+    paint: Callable[[float, float], RGB],
+    depth: float = 1.0,
+    sides: int = 24,
+) -> None:
+    """A round body on an upright axis at (u, v), `depth` times as deep across the track as it
+    is wide, its radius at each height from its foot up in `profile`, painted like a model figure:
+    each face in `paint(off, z)` by how far round from its front, towards the track, it faces and
+    how high its middle is."""
+    if m.skipping:
+        return
+    for (z0, r0), (z1, r1) in itertools.pairwise(profile):
+        slope = math.atan2(r0 - r1, z1 - z0)
+        for k in range(sides):
+            a0 = math.pi / 2 + 2 * math.pi * (k - 0.5) / sides
+            a1 = a0 + 2 * math.pi / sides
+            mid = (a0 + a1) / 2
+            nu = math.cos(mid) * math.cos(slope)
+            nv = math.sin(mid) * math.cos(slope) / depth
+            nz = math.sin(slope)
+            length = math.sqrt(nu * nu + nv * nv + nz * nz)
+            corners = [
+                (u + r0 * math.cos(a0), v + r0 * depth * math.sin(a0), z0),
+                (u + r0 * math.cos(a1), v + r0 * depth * math.sin(a1), z0),
+                (u + r1 * math.cos(a1), v + r1 * depth * math.sin(a1), z1),
+                (u + r1 * math.cos(a0), v + r1 * depth * math.sin(a0), z1),
+            ]
+            if r1 < 1e-6:
+                corners = corners[:3]
+            off = abs(math.remainder(mid - math.pi / 2, 2 * math.pi))
+            m.faces.append(
+                Face(corners, paint(off, (z0 + z1) / 2), (nu / length, nv / length, nz / length))
+            )
+
+
+def _limb(
+    m: Model,
+    a: tuple[float, float, float],
+    b: tuple[float, float, float],
+    radius: float,
+    color: RGB,
+    sides: int = 8,
+) -> None:
+    """A round limb from `a` to `b`, like an arm in its sleeve."""
+    if m.skipping:
+        return
+    axis = np.subtract(b, a)
+    axis = axis / np.linalg.norm(axis)
+    side = np.cross(axis, (0.0, 0.0, 1.0))
+    if np.linalg.norm(side) < 1e-6:
+        side = np.array((1.0, 0.0, 0.0))
+    side = side / np.linalg.norm(side)
+    other = np.cross(axis, side)
+    for k in range(sides):
+        t0, t1 = 2 * math.pi * k / sides, 2 * math.pi * (k + 1) / sides
+        ways = [side * math.cos(t) + other * math.sin(t) for t in (t0, t1)]
+        corners = [
+            tuple(float(c) for c in np.add(end, way * radius))
+            for end, way in ((a, ways[0]), (a, ways[1]), (b, ways[1]), (b, ways[0]))
+        ]
+        normal = side * math.cos((t0 + t1) / 2) + other * math.sin((t0 + t1) / 2)
+        m.faces.append(Face(corners, color, (float(normal[0]), float(normal[1]), float(normal[2]))))
+
+
+def _stationmaster(m: Model, u: float, v: float) -> None:
+    """The station master standing on the platform at (u, v), facing the track: a stout
+    Victorian gentleman STATIONMASTER_SCALE times his size, as a painted model figure of a
+    layout, in a silk top hat, a black frock coat buttoned at the waist over a buff waistcoat, a
+    white collar and a dark tie, grey trousers and black boots, with greying side whiskers."""
+
+    def body(off: float, z: float) -> RGB:
+        if z > 1.36 and off < 0.3:
+            return TIE if off < 0.14 and z < 1.42 else SHIRT
+        if 0.98 < z < 1.36 and off < (0.3 if z > 1.12 else 0.14):
+            return WAISTCOAT
+        if z < 0.8 and off < 0.14:
+            return TROUSERS
+        return COAT
+
+    def head(off: float, z: float) -> RGB:
+        if off > 2.0 or (off > 1.1 and z < 1.66):
+            return WHISKERS
+        return SKIN
+
+    def hat(off: float, z: float) -> RGB:
+        return HAT_BAND if z < 1.75 else HAT
+
+    start = len(m.faces)
+    with m.fine():
+        for side in (-1.0, 1.0):
+            m.box(
+                (u + side * 0.1 - 0.055, u + side * 0.1 + 0.055),
+                (v - 0.05, v + 0.14),
+                (0.0, 0.09),
+                BOOTS,
+            )
+            lathe(m, u + side * 0.1, v, [(0.06, 0.08), (0.6, 0.088)], TROUSERS, sides=8)
+        _turned(
+            m,
+            u,
+            v,
+            [
+                (0.52, 0.215),
+                (0.62, 0.21),
+                (0.85, 0.215),
+                (1.0, 0.245),
+                (1.12, 0.25),
+                (1.25, 0.235),
+                (1.36, 0.215),
+                (1.41, 0.2),
+                (1.44, 0.14),
+                (1.47, 0.06),
+            ],
+            body,
+            0.78,
+        )
+        for side in (-1.0, 1.0):
+            shoulder = (u + side * 0.18, v - 0.01, 1.34)
+            wrist = (u + side * 0.28, v + 0.03, 0.86)
+            _limb(m, shoulder, wrist, 0.065, COAT)
+            lathe(m, u + side * 0.18, v - 0.01, [(1.3, 0.072), (1.37, 0.06), (1.41, 0.0)], COAT)
+            m.box(
+                (wrist[0] - 0.04, wrist[0] + 0.04),
+                (wrist[1] - 0.04, wrist[1] + 0.05),
+                (0.76, 0.87),
+                SKIN,
+            )
+        _turned(
+            m,
+            u,
+            v + 0.01,
+            [(1.47, 0.06), (1.51, 0.085), (1.57, 0.1), (1.64, 0.1), (1.69, 0.088), (1.72, 0.06)],
+            head,
+            0.92,
+            12,
+        )
+        _turned(m, u, v + 0.01, [(1.69, 0.17), (1.71, 0.17), (1.71, 0.0)], lambda *_: HAT, 0.86, 16)
+        _turned(
+            m,
+            u,
+            v + 0.01,
+            [(1.71, 0.105), (1.8, 0.1), (1.9, 0.108), (1.9, 0.0)],
+            hat,
+            0.88,
+            12,
+        )
+    k = STATIONMASTER_SCALE
+    m.faces[start:] = [
+        replace(
+            face, corners=[(u + (a - u) * k, v + (b - v) * k, c * k) for a, b, c in face.corners]
+        )
+        for face in m.faces[start:]
+    ]
+
+
 def _dormer(
     m: Model, u: float, v: float, z: float, roof: RGB, wall: RGB, glass: RGB = PANE
 ) -> None:
@@ -1354,6 +1530,7 @@ def wooden_halt() -> Model:
     _flowers(m, 5.7, front + 0.3, 1)
     _pickets(m, (-11.5, -6.5), front - 0.4)
     _pickets(m, (9.4, 16.5), front - 0.4)
+    _stationmaster(m, -1.0, -1.2)
     return _in_cells(m)
 
 
@@ -1439,6 +1616,7 @@ def brick_station() -> Model:
     _trolley(m, 10.4, front + 2.0)
     _water_crane(m, -21.0, -1.6)
     _flowers(m, -12.3, front + 0.4, 2)
+    _stationmaster(m, 4.2, -1.3)
     return _in_cells(m)
 
 
@@ -1508,6 +1686,7 @@ def town_station() -> Model:
     _trolley(m, -22.6, front + 3.0)
     _name_board(m, -28.2, front + 0.3, 1.8)
     _signal_box(m, 27.6, front - 2.0)
+    _stationmaster(m, 1.6, -1.4)
     return _in_cells(m)
 
 
@@ -1597,6 +1776,7 @@ def city_station() -> Model:
     _kiosk(m, -2.4, -3.6)
     _trolley(m, 2.6, -3.3, 4)
     _name_board(m, 0.0, -1.6, 1.6)
+    _stationmaster(m, 7.6, -1.3)
     return _in_cells(m)
 
 
@@ -1697,6 +1877,7 @@ def grand_central() -> Model:
     _kiosk(m, -3.6, -3.4)
     _trolley(m, 3.4, -3.0, 4)
     _name_board(m, 0.4, -1.9, 1.6)
+    _stationmaster(m, -7.6, -1.3)
     return _in_cells(m)
 
 
