@@ -4,14 +4,16 @@ dotted over a meadow: gardens, parks, squares with a fountain and a market
 buildings stand on, the same as the fillers round them: a mown lawn, or setts where the fillers
 are squares or the market.
 
-A town is a group of neighbouring cells with homes. A cell of it gets fillers in its empty
-sixths when at least DENSE_NEIGHBOURHOOD of the seven cells round it, itself among them, hold a
-building of the town, anything but what grows from the land, so fields and farms round a lone
-house make no town of it; and when no track or station runs through it. What it gets follows the people living round
-it, in itself and its six neighbours, by the population the game counts for each home
+A town is a group of neighbouring cells with homes or works. A cell of it gets fillers in its
+empty sixths when at least DENSE_NEIGHBOURHOOD of the seven cells round it, itself among them,
+hold a building of the town, anything but what grows from the land, so fields and farms round a
+lone house make no town of it; and when no track or station runs through it. What it gets
+follows the people round it, in itself and its six neighbours, by the population the game counts
+for each home and INDUSTRY_PEOPLE for every point of industry a works gives
 (railroads.sim.ladders.POINTS): gardens or vegetable plots (VEGETABLE_SHARE) below PARK_FROM,
 parks from it, squares from SQUARE_FROM, and each town's market in its busiest cell with room
-for it, if that reaches MARKET_FROM.
+for it, if that reaches MARKET_FROM. So works in a town stand on setts, and a works out among the
+fields on a lawn.
 Buildings outside such cells stand on a lawn too, unless they grow from the land or are ports,
 which keep their own ground."""
 
@@ -35,6 +37,8 @@ DENSE_NEIGHBOURHOOD = 3
 PARK_FROM = 10
 SQUARE_FROM = 14
 MARKET_FROM = 14
+# How many people each point of industry a works gives counts as.
+INDUSTRY_PEOPLE = 3
 # The share of garden cells grown as vegetable plots instead, picked by each cell's random number
 # (VEGETABLE_SEED).
 VEGETABLE_SHARE = 0.5
@@ -116,14 +120,7 @@ def town_levels(constructions: Constructions) -> dict[Cell, str]:
         if any(one.kind not in GROWN_FROM_LAND for one in buildings)
     }
     people = {
-        cell: sum(
-            count
-            for one in buildings
-            if one.kind in HOMES
-            for points, count in gives(one.kind)
-            if points == Points.POPULATION
-        )
-        for cell, buildings in built.items()
+        cell: sum(_people(one.kind) for one in buildings) for cell, buildings in built.items()
     }
     stations = set(constructions.every_station_cell())
     levels: dict[Cell, str] = {}
@@ -148,6 +145,19 @@ def town_levels(constructions: Constructions) -> dict[Cell, str]:
             else:
                 levels[cell] = "garden"
     return levels
+
+
+def _people(kind: BuildingKind) -> int:
+    """How many people a building counts as in its town: its population if it is a home, and
+    INDUSTRY_PEOPLE for every point of industry it gives."""
+    return sum(
+        count
+        if points == Points.POPULATION and kind in HOMES
+        else INDUSTRY_PEOPLE * count
+        if points == Points.INDUSTRY
+        else 0
+        for points, count in gives(kind)
+    )
 
 
 def _towns(grid: HexGrid, homes: set[Cell]) -> list[list[Cell]]:
