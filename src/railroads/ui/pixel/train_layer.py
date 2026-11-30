@@ -1070,12 +1070,14 @@ def _tilts(
     px: npt.NDArray[np.float64],
     py: npt.NDArray[np.float64],
     lifts: npt.NDArray[np.float64],
-) -> list[tuple[float, float] | None]:
-    """How each part's picture is tilted to the slope its track climbs (_tilted), from how much
+) -> list[tuple[float, float, float, float] | None]:
+    """How each part's picture is turned to the slope its track climbs (_tilted), from how much
     higher the track lies ahead of it than behind (_ends), on a bridge's ramp and over hills
     alike, given where in the picture the known ends lie, `px` and `py`, two to a part, and how
-    far the ground lifts them: None where it lies level."""
-    tilts: list[tuple[float, float] | None] = []
+    far the ground lifts them: the picture turned whole, as the line between its ends turns in
+    the picture, and lengthened or shortened along that line as that line is, which is all it
+    does where the track runs up or down the screen. None where it lies level."""
+    tilts: list[tuple[float, float, float, float] | None] = []
     n = 0
     for end in ends:
         if end is None:
@@ -1084,22 +1086,39 @@ def _tilts(
         climb = end[2] + float(lifts[n] - lifts[n + 1])
         across, down = float(px[n] - px[n + 1]), float(py[n] - py[n + 1])
         n += 2
-        if abs(climb) < 1e-6:
+        level = math.hypot(across, down)
+        if abs(climb) < 1e-6 or level < 1e-9:
             tilts.append(None)
-        elif abs(across) >= 0.5 * abs(down):
-            tilts.append((-climb / across, 1.0))
-        else:
-            tilts.append((0.0, min(1.4, max(0.6, (down - climb) / down))))
+            continue
+        raised = math.hypot(across, down - climb)
+        turn = math.atan2(down - climb, across) - math.atan2(down, across)
+        turn = (turn + math.pi) % (2 * math.pi) - math.pi
+        if abs(turn) > math.pi / 2:
+            tilts.append(None)
+            continue
+        longer = min(1.6, max(0.6, raised / level)) - 1.0
+        ex, ey = across / level, down / level
+        cos, sin = math.cos(turn), math.sin(turn)
+        s11, s12, s22 = 1.0 + longer * ex * ex, longer * ex * ey, 1.0 + longer * ey * ey
+        tilts.append(
+            (
+                cos * s11 - sin * s12,
+                cos * s12 - sin * s22,
+                sin * s11 + cos * s12,
+                sin * s12 + cos * s22,
+            )
+        )
     return tilts
 
 
-def _tilted(tilt: tuple[float, float], sx: float, sy: float, x: float, y: float) -> Vec2:
-    """A corner of a part's picture at `x`, `y` on the screen, tilted about the part's middle at
-    `sx`, `sy` to the slope it climbs: sheared up `tilt[0]` of how far it lies across the screen
-    from the middle where the track runs across the screen, or stretched up and down `tilt[1]`
-    times where it runs up or down it."""
-    lean, stretch = tilt
-    return (x, sy + (y - sy) * stretch + lean * (x - sx))
+def _tilted(
+    tilt: tuple[float, float, float, float], sx: float, sy: float, x: float, y: float
+) -> Vec2:
+    """A corner of a part's picture at `x`, `y` on the screen, turned to the slope it climbs
+    about the part's middle at `sx`, `sy`, by `tilt` as _tilts works it out."""
+    a, b, c, d = tilt
+    dx, dy = x - sx, y - sy
+    return (sx + a * dx + b * dy, sy + c * dx + d * dy)
 
 
 def _car_look(car: Car, engine: Engine, turn: int) -> tuple[object, float]:
