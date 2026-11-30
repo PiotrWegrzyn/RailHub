@@ -4,12 +4,13 @@ one, and a tab to load any save, autosaves included."""
 from dataclasses import dataclass, field
 from typing import Literal
 
+from imgui_bundle import icons_fontawesome_4 as fa
 from imgui_bundle import imgui
 
 from railroads.saves import SaveInfo, Saves, name_problem
 from railroads.ui.ornate import begin_ornate, end_ornate
 from railroads.ui.save_files import BrowserFiles, DesktopFiles, draw_file_buttons, save_files
-from railroads.ui.theme import BRASS, GONE, WINDOW_TOP, colored
+from railroads.ui.theme import BRASS, GONE, colored, main_button, window_top
 
 WINDOW_SIZE = (560.0, 420.0)
 LIST_HEIGHT = 240.0
@@ -78,7 +79,7 @@ class SavesWindow:
             return None
         width = imgui.get_io().display_size.x
         imgui.set_next_window_pos(
-            ((width - WINDOW_SIZE[0]) / 2, WINDOW_TOP), imgui.Cond_.appearing.value
+            ((width - WINDOW_SIZE[0]) / 2, window_top()), imgui.Cond_.appearing.value
         )
         imgui.set_next_window_size(WINDOW_SIZE, imgui.Cond_.appearing.value)
         expanded, self.open = begin_ornate("Save and load")
@@ -109,7 +110,7 @@ class SavesWindow:
         imgui.same_line()
         label = "Overwrite" if not problem and saves.exists(self.name) else "Save"
         imgui.begin_disabled(problem is not None)
-        clicked = imgui.button(label, (-1, 0))
+        clicked = main_button(label, (-1, 0))
         imgui.end_disabled()
         if problem and self.name:
             colored(GONE, problem)
@@ -123,7 +124,7 @@ class SavesWindow:
         self.selected, chosen = draw_save_list(self.listing, self.selected)
         loadable = any(info.name == self.selected and info.problem is None for info in self.listing)
         imgui.begin_disabled(not loadable)
-        clicked = imgui.button("Load", (-1, 0))
+        clicked = main_button(f"{fa.ICON_FA_FOLDER_OPEN}  Load", (-1, 0))
         imgui.end_disabled()
         message = draw_file_buttons(
             self.files,

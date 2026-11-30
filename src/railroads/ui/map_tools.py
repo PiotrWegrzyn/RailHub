@@ -63,6 +63,8 @@ class MapTools:
                     station = annex.station
                 if station is not None:
                     view.open_station(station)
+                else:
+                    view.open_cell(cell)
             case Tool.STATION:
                 done = game.build_station(cell, self.station_ends(cell))
                 if self._said(done):
