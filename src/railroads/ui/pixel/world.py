@@ -441,9 +441,9 @@ class PixelWorld:
             canvas = raise_picture(canvas, offset, resolution, crossings(raised.lift, offset))
             if resolution > 1:
                 textured(canvas, left, top, resolution, bare=True)
-            self._stand_scenery(canvas, left, top, resolution, under_track=True)
+            self._stand_scenery(canvas, left, top, resolution, True, offset, resolution)
             self._lay_lifted_track(canvas, left, top, resolution, offset, resolution)
-        self._stand_scenery(canvas, left, top, resolution)
+        self._stand_scenery(canvas, left, top, resolution, False, offset, resolution)
         return _finished(canvas)
 
     def _surfaces(
@@ -531,9 +531,9 @@ class PixelWorld:
             if surfaces:
                 textured(canvas, left, top, k)
             on_map = on_map.repeat(k, axis=0).repeat(k, axis=1)
-        self._stand_scenery(canvas, left, top, k, under_track=True)
+        self._stand_scenery(canvas, left, top, k, True, offset, k)
         self._lay_lifted_track(canvas, left, top, k, offset, k, on_map)
-        self._stand_scenery(canvas, left, top, k)
+        self._stand_scenery(canvas, left, top, k, False, offset, k)
         return _finished(canvas)
 
     def _over(
@@ -621,9 +621,10 @@ class PixelWorld:
         canvas = raise_picture(canvas, offset, 1, crossings(raised.lift, offset))
         textured(canvas, left, top, k, bare=True)
         if standing:
-            self._stand_scenery(canvas, left, top, k, under_track=True)
-            self._lay_lifted_track(canvas, left, top, k, offset / k)
-            self._stand_scenery(canvas, left, top, k)
+            seen = offset / k
+            self._stand_scenery(canvas, left, top, k, True, seen)
+            self._lay_lifted_track(canvas, left, top, k, seen)
+            self._stand_scenery(canvas, left, top, k, False, seen)
         return _finished(canvas)
 
     def track_shapes(self, chunk_x: int, chunk_y: int, scale: int) -> Rgba:
@@ -728,11 +729,21 @@ class PixelWorld:
             under[..., 3:] = under[..., 3:] * (1 - alpha) + alpha
 
     def _stand_scenery(
-        self, canvas: FloatArray, left: int, top: int, resolution: int, under_track: bool = False
+        self,
+        canvas: FloatArray,
+        left: int,
+        top: int,
+        resolution: int,
+        under_track: bool = False,
+        seen: FloatArray | None = None,
+        blow: int = 1,
     ) -> None:
         """Stands what stands on the ground in the chunk on it, back to front: with
         `under_track` only what is drawn under the track (Scenery.under_track), and otherwise the
-        rest."""
+        rest. Over raised ground, what stands behind peaks (Scenery.behind_peaks) shows only
+        where the ground shown, `seen` art pixels further down the map in each pixel (of a
+        picture `blow` times coarser than the chunk's), is not in front of it (_in_sight), as
+        track does (_lay_lifted_track)."""
         sheet = max(k for k in self._sprites if resolution % k == 0)
         times = resolution // sheet
         scenery, drawn, k = self.scenery, self._sprites[sheet], resolution
@@ -746,7 +757,12 @@ class PixelWorld:
             pixels = drawn.premultiplied[int(scenery.sprite[i])]
             if times > 1:
                 pixels = pixels.repeat(times, axis=0).repeat(times, axis=1)
-            _blend(canvas, pixels, int(x0[i]), int(y0[i]))
+            x, y = int(x0[i]), int(y0[i])
+            if seen is not None and scenery.behind_peaks[i]:
+                lift = float(scenery.lift[i])
+                foot = None if scenery.flat[i] else float(scenery.y[i] - top) - lift
+                pixels = _in_sight(pixels, (x, y), (seen, blow, k), lift, foot)
+            _blend(canvas, pixels, x, y)
 
     def planned_track(
         self, pieces: list[Track], left: int, top: int, width: int, height: int, resolution: int
@@ -839,6 +855,34 @@ def _yard_of(name: str) -> str:
     (railroads.ui.pixel.ground.YARD_COLOURS): only the trodden floor of the woods a logging camp
     fells. Every other building lays its own ground in its sprite, on the map's own grass."""
     return "felled" if name in FELLED else ""
+
+
+def _in_sight(
+    sprite: npt.NDArray[np.float32],
+    corner: tuple[int, int],
+    ground: tuple[FloatArray, int, int],
+    lift: float,
+    foot: float | None,
+) -> npt.NDArray[np.float32]:
+    """A premultiplied RGBA sprite on ground lifted `lift` art pixels, with its top-left corner
+    at `corner` in a chunk's picture `k` pixels to an art pixel, clear where raised ground in
+    front of it hides it, the ground shown lying `seen` art pixels further down the map in each
+    pixel of a picture `blow` times coarser (`ground`: seen, blow and k). A sprite lying flat is
+    hidden where that ground lies more than HIDDEN_BEYOND further down than the sprite is lifted;
+    one standing on its `foot`, the row of the chunk its anchor shows at, in art pixels, is
+    hidden above it where that ground lies more than HIDDEN_BEYOND further down the map than its
+    foot, and below it lies flat, as what reaches in front of its foot lies on the ground there."""
+    seen, blow, k = ground
+    x, y = corner
+    h, w = sprite.shape[:2]
+    rows = np.arange(y, y + h) // blow
+    down = np.clip(rows, 0, seen.shape[0] - 1)
+    across = np.clip(np.arange(x, x + w) // blow, 0, seen.shape[1] - 1)
+    reach = np.full(h, lift + HIDDEN_BEYOND)
+    if foot is not None:
+        reach += np.maximum(foot - rows * blow / k, 0.0)
+    shown = seen[down[:, None], across[None, :]] <= reach[:, None]
+    return sprite * shown[..., None]
 
 
 def _blend(canvas: FloatArray, sprite: npt.NDArray[np.float32], x: int, y: int) -> None:

@@ -18,7 +18,9 @@ The track is laid out by the CPU, away from the frames, as triangles (TrackArt.s
 the graphics card draws a few times finer than shown and averages down, as the CPU averages its
 picture of the track, and hides behind raised ground in front of it as the CPU does
 (PixelWorld._lay_lifted_track): where the ground showing lies further down the map than the
-track is lifted, by more than HIDDEN_BEYOND."""
+track is lifted, by more than HIDDEN_BEYOND. Sprites behind peaks (Scenery.behind_peaks) hide
+behind raised ground the same way, as the CPU hides them (PixelWorld._in_sight): what lies flat
+by how far it is lifted, and what stands by where its foot is."""
 
 import ctypes
 from collections import OrderedDict
@@ -82,22 +84,56 @@ GL_MAX = 0x8008
 GL_COLOR_BUFFER_BIT = 0x4000
 GL_DYNAMIC_DRAW = 0x88E8
 
+# What a sprite's vertices tell SPRITE of one behind peaks: that it lies flat or stands.
+BEHIND_FLAT = 1.0
+BEHIND_STANDING = 2.0
+
 SPRITE_VERTEX = """layout(location = 0) in vec2 corner;
 layout(location = 1) in vec2 texel;
+layout(location = 2) in vec3 ground;
 uniform vec2 size;
 out vec2 at;
+flat out vec3 behind;
 void main() {
     at = texel;
+    behind = ground;
     gl_Position = vec4(corner / size * 2.0 - 1.0, 0.0, 1.0);
 }
 """
 
-# A sprite's pixel under each screen pixel, premultiplied by its alpha, to lay over the chunk.
+# A sprite's pixel under each screen pixel, premultiplied by its alpha, to lay over the chunk; of
+# a sprite behind peaks, none where raised ground in front hides it, as TRACK hides the track
+# (PixelWorld._in_sight). `behind` holds whether it is behind peaks (BEHIND_FLAT lying flat,
+# BEHIND_STANDING standing, 0 not), how many art pixels it is lifted and the row of art pixels
+# its foot shows at: a pixel is hidden where the ground showing lies further down the map than
+# the sprite is lifted, plus how far above its foot the pixel lies for what stands, by more than
+# HIDDEN_BEYOND.
 SPRITE = """in vec2 at;
+flat in vec3 behind;
 out vec4 colour;
+uniform int scale;
+uniform ivec2 chunk_origin;
+uniform ivec2 relief_origin;
+uniform float metres_per_pixel;
 uniform highp sampler2D page;
+uniform highp sampler2D relief;
+
+float lift_at(ivec2 art) {
+    float rise = texelFetch(relief, art - relief_origin, 0).x;
+    return clamp(rise / metres_per_pixel * @EXAGGERATION@ * @TILT@, 0.0, @MOST_LIFT@);
+}
+
 void main() {
     vec4 pixel = texelFetch(page, ivec2(floor(at)), 0);
+    if (behind.x > 0.5 && pixel.a > 0.0) {
+        ivec2 art = chunk_origin + ivec2(floor(gl_FragCoord.xy)) / scale;
+        float reach = behind.y + @HIDDEN_BEYOND@;
+        if (behind.x > 1.5) reach += max(behind.z - float(art.y), 0.0);
+        for (int d = @MOST_LIFT_ROWS@; d > 0; d--) {
+            if (float(d) <= reach) break;
+            if (floor(lift_at(art + ivec2(0, d))) >= float(d)) discard;
+        }
+    }
     colour = vec4(pixel.rgb * pixel.a, pixel.a);
 }
 """
@@ -380,6 +416,11 @@ def track_source() -> str:
     return fill_names(TRACK)
 
 
+def sprite_source() -> str:
+    """The shader laying sprites, hiding those behind peaks behind raised ground (SPRITE)."""
+    return fill_names(SPRITE)
+
+
 def lift_source() -> str:
     return fill_names(LIFT)
 
@@ -396,12 +437,18 @@ def sheet_for(scale: int, densities: tuple[int, ...] | None = None) -> int:
 class Standing:
     """The sprites standing in a chunk, back to front, with those drawn under the track first:
     each one's sprite, the corner of its box in the chunk's pixels, and its width and height
-    there, and how many of them stand under the track."""
+    there, how many of them stand under the track, and for each whether it lies flat on the
+    ground, whether it stands behind peaks, how many art pixels it is lifted (Scenery.flat,
+    Scenery.behind_peaks and Scenery.lift) and the row of art pixels its foot shows at."""
 
     sprite: npt.NDArray[np.int64]
     corner: npt.NDArray[np.int64]
     size: npt.NDArray[np.int64]
     under: int
+    flat: npt.NDArray[np.bool_]
+    behind: npt.NDArray[np.bool_]
+    lift: npt.NDArray[np.int64]
+    foot: npt.NDArray[np.int64]
 
 
 def standing(
@@ -425,7 +472,18 @@ def standing(
     order = np.concatenate([under, np.flatnonzero(over & ~scenery.under_track)])
     corner = np.stack([x0[order], y0[order]], axis=-1).astype(np.int64)
     size = np.stack([w[order], h[order]], axis=-1).astype(np.int64)
-    return Standing(sprite[order].astype(np.int64), corner, size, len(under))
+    lift = scenery.lift[order].astype(np.int64)
+    foot = scenery.y[order].astype(np.int64) - lift
+    return Standing(
+        sprite[order].astype(np.int64),
+        corner,
+        size,
+        len(under),
+        scenery.flat[order],
+        scenery.behind_peaks[order],
+        lift,
+        foot,
+    )
 
 
 def tiles(span: int, quality: int, box: tuple[float, float, float, float]) -> list[tuple]:
@@ -541,7 +599,7 @@ class StandShader:
         self._fine = RenderTarget()
         self._heights = RenderTarget()
         self._out = GL.glGenFramebuffers(1)
-        self._sprites = _Geometry((2, 2))
+        self._sprites = _Geometry((2, 2, 3))
         self._shapes = _Geometry((2, 4, 3))
         self._lifts = _Geometry((2, 1))
 
@@ -555,7 +613,7 @@ class StandShader:
             return None
         try:
             programs = _Programs(
-                gl_program(HEADER + SPRITE_VERTEX, HEADER + SPRITE),
+                gl_program(HEADER + SPRITE_VERTEX, HEADER + sprite_source()),
                 gl_program(HEADER + SHAPE_VERTEX, HEADER + shape_source()),
                 gl_program(HEADER + LIFT_VERTEX, HEADER + lift_source()),
                 gl_program(HEADER + VERTEX, HEADER + track_source()),
@@ -594,12 +652,13 @@ class StandShader:
             ground_shader.dress_onto(self._made, chunk, k, times)
         else:
             ground_shader.blow_up_onto(self._made, ground, span // ground.shape[1])
+        inputs = ground_shader.chunk_inputs(chunk)
         laid = standing_in(pages, scenery, chunk, scale)
-        self._stand_sprites(laid, span, 0, laid.under)
+        self._stand_sprites(laid, span, scale, inputs, 0, laid.under)
         shapes = TrackShapes.unpacked(track)
         if len(shapes.triangles):
-            self._lay_track(shapes, span, ground_shader.chunk_inputs(chunk))
-        self._stand_sprites(laid, span, laid.under, len(laid.sprite))
+            self._lay_track(shapes, span, inputs)
+        self._stand_sprites(laid, span, scale, inputs, laid.under, len(laid.sprite))
         return [self._finished(box) for box in parts or ((0, 0, span, span),)]
 
     def pages(self, density: int) -> _Pages:
@@ -613,19 +672,29 @@ class StandShader:
         self._pages.move_to_end(density)
         return pages
 
-    def _stand_sprites(self, laid: _Laid, span: int, first: int, last: int) -> None:
+    def _stand_sprites(
+        self, laid: _Laid, span: int, scale: int, inputs: ChunkInputs, first: int, last: int
+    ) -> None:
         if first == last:
             return
         vertices, runs = laid.vertices[first * 6 : last * 6], laid.runs(first, last)
         self._sprites.fill(vertices)
-        uniforms = {"size": ("2f", (float(span), float(span))), "page": ("1i", (0,))}
+        uniforms = {
+            "size": ("2f", (float(span), float(span))),
+            "scale": ("1i", (scale,)),
+            "chunk_origin": ("2i", inputs.chunk_origin),
+            "relief_origin": ("2i", inputs.relief_origin),
+            "metres_per_pixel": ("1f", (inputs.metres_per_pixel,)),
+            "page": ("1i", (0,)),
+            "relief": ("1i", (1,)),
+        }
         for start, count, texture in runs:
             self._draw(
                 FrameBuffer(self._made.framebuffer, (span, span)),
                 (0, 0, span, span),
                 self._programs.sprite,
                 uniforms,
-                (texture,),
+                (texture, inputs.relief),
                 self._sprites,
                 (start, count),
                 (GL_FUNC_ADD, GL_ONE, GL_ONE_MINUS_SRC_ALPHA),
@@ -779,8 +848,8 @@ class StandShader:
 
 @dataclass(frozen=True)
 class _Laid:
-    """The sprites standing in a chunk (Standing) as the quads drawing them, six vertices each,
-    with the page each is on."""
+    """The sprites standing in a chunk (Standing) as the quads drawing them, six vertices each
+    (SPRITE_VERTEX), with the page each is on."""
 
     vertices: npt.NDArray[np.float32]
     textures: list[int]
@@ -807,7 +876,7 @@ def standing_in(pages: _Pages, scenery: Scenery, chunk: tuple[int, int], scale: 
     sheet = pages.sheet
     laid = standing(scenery, sheet.sizes, sheet.anchors, chunk, scale, scale // sheet_for(scale))
     places = [pages.place(int(sprite)) for sprite in laid.sprite]
-    vertices = np.zeros((len(places) * 6, 4), dtype=np.float32)
+    vertices = np.zeros((len(places) * 6, 7), dtype=np.float32)
     if places:
         x0, y0 = laid.corner[:, 0], laid.corner[:, 1]
         x1, y1 = x0 + laid.size[:, 0], y0 + laid.size[:, 1]
@@ -817,7 +886,8 @@ def standing_in(pages: _Pages, scenery: Scenery, chunk: tuple[int, int], scale: 
         u1, v1 = u0 + sizes[:, 0], v0 + sizes[:, 1]
         corners = [(x0, y0, u0, v0), (x1, y0, u1, v0), (x1, y1, u1, v1)]
         corners += [(x0, y0, u0, v0), (x1, y1, u1, v1), (x0, y1, u0, v1)]
+        behind = np.where(laid.flat, BEHIND_FLAT, BEHIND_STANDING) * laid.behind
         for n, values in enumerate(corners):
-            vertices[n::6] = np.stack(values, axis=-1)
+            vertices[n::6] = np.stack([*values, behind, laid.lift, laid.foot], axis=-1)
     textures = [pages.textures[place[0]] for place in places]
     return _Laid(vertices, textures, laid.under, laid.sprite)
