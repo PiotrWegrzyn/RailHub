@@ -37,7 +37,7 @@ from railroads.ui.build_menu import (
     draw_track,
 )
 from railroads.ui.building_spots import BuildingSpots
-from railroads.ui.buildings import dot_looks, draw_building_dots
+from railroads.ui.buildings import draw_building_dots
 from railroads.ui.goods_search import draw_cell_good, draw_goods_legend
 from railroads.ui.ground_picture import GroundLayout, GroundPictures, Pixels, cell_colors
 from railroads.ui.growth_window import GrowthWindow, draw_cell_odds, draw_legend
@@ -76,7 +76,8 @@ from railroads.ui.map_tools import MapTools
 from railroads.ui.minimap import FRAME_PAD, Minimap, MinimapLayout, view_corners
 from railroads.ui.ornate import keep_in_front, ornate_window
 from railroads.ui.palette import WALNUT
-from railroads.ui.pixel.dots_shader import DotShader, dot_vertices
+from railroads.ui.pixel.dots_shader import DotShader, dot_vertices, icon_looks
+from railroads.ui.pixel.far_shader import FarShader, cell_kinds
 from railroads.ui.pixel.layer import PixelLayer
 from railroads.ui.pixel.relief import Elevation
 from railroads.ui.pixel.road_surfaces import motoring
@@ -197,6 +198,9 @@ class MapView:
         # The shader drawing the building dots zoomed out, once tried.
         self._dots: DotShader | None = None
         self._dots_tried = False
+        # The shader drawing the zoomed-out ground as a board of cells, once tried.
+        self._far: FarShader | None = None
+        self._far_tried = False
         self.hovered: Cell | None = None
         # The art pixel last looked up under the mouse and the ground point showing there, as the
         # mouse often rests while frames go on.
@@ -843,13 +847,41 @@ class MapView:
         drawn_lines = cell_width >= self._look.drawn_lines_from
         baked_from = self._look.baked_lines_from
         baked_lines = not drawn_lines and baked_from is not None and cell_width >= baked_from
-        self._draw_ground(draw_list, center, self._ground_texture(baked_lines))
+        if not self._draw_board(draw_list, center, top_left, bottom_right):
+            self._draw_ground(draw_list, center, self._ground_texture(baked_lines))
         if drawn_lines:
             visible = visible_area(self.camera, center, top_left, bottom_right)
             draw_grid_lines(draw_list, self.camera, self.tile_map.grid, center, visible)
         if not self._draw_shaded_dots(draw_list, center, top_left, bottom_right):
             clip = (top_left, bottom_right)
             draw_building_dots(draw_list, self.camera, center, clip, self._spots)
+
+    def _draw_board(
+        self, draw_list: imgui.ImDrawList, center: Vec2, top_left: Vec2, bottom_right: Vec2
+    ) -> bool:
+        """Draws the ground as a board of cells with the graphics card, if it can here, into a
+        texture laid on whole device pixels; returns whether it did."""
+        shader = self._far_shader()
+        if shader is None:
+            return False
+        if shader.cells_version != self._ground_version:
+            kinds = cell_kinds(self.tile_map)
+            shader.set_cells(self._ground_colors(), kinds, self._ground_version)
+        density = imgui.get_io().display_framebuffer_scale.x
+        left, top = math.floor(top_left[0] * density), math.floor(top_left[1] * density)
+        right = math.ceil(bottom_right[0] * density)
+        bottom = math.ceil(bottom_right[1] * density)
+        corner = (left / density, top / density)
+        e, f = self.camera.to_screen(0.0, 0.0, center)
+        a, c = self.camera.to_screen(1.0, 0.0, center)
+        b, d = self.camera.to_screen(0.0, 1.0, center)
+        to_screen = (a - e, b - e, c - f, d - f, e - corner[0], f - corner[1])
+        light = self.camera.map_direction(*LIGHT_ON_SCREEN)
+        texture = shader.draw((right - left, bottom - top), to_screen, density, light)
+        draw_list.add_image(
+            imgui.ImTextureRef(texture), corner, (right / density, bottom / density)
+        )
+        return True
 
     def _draw_shaded_dots(
         self, draw_list: imgui.ImDrawList, center: Vec2, top_left: Vec2, bottom_right: Vec2
@@ -861,7 +893,8 @@ class MapView:
             return False
         spots = self._spots
         if shader.dots_version is not spots:
-            shader.set_dots(dot_vertices(spots.x, spots.y, *dot_looks(spots)), spots)
+            radii, colours = icon_looks(list(spots.kinds))
+            shader.set_dots(dot_vertices(spots.x, spots.y, radii, colours), spots)
         density = imgui.get_io().display_framebuffer_scale.x
         left, top = math.floor(top_left[0] * density), math.floor(top_left[1] * density)
         right = math.ceil(bottom_right[0] * density)
@@ -1223,6 +1256,14 @@ class MapView:
         texture = shader.tinted(pixels, flat, raised)
         draw_list.add_image(imgui.ImTextureRef(texture), top_left, bottom_right)
         return True
+
+    def _far_shader(self) -> FarShader | None:
+        """The board's shader, made the first time the map shows zoomed out in a real window."""
+        if not self._far_tried:
+            self._far_tried = True
+            if hello_imgui.is_using_hello_imgui():
+                self._far = FarShader.make()
+        return self._far
 
     def _dot_shader(self) -> DotShader | None:
         """The building dots' shader, made the first time the map shows zoomed out in a real
