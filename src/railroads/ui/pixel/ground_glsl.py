@@ -8,7 +8,7 @@ from railroads.sim.constructions import CELL_SPACE, BuildingKind
 from railroads.sim.tilemap import Deposit
 from railroads.ui import building_spots
 from railroads.ui.biomes import Biome
-from railroads.ui.building_spots import field_middle
+from railroads.ui.building_spots import farmstead_offset, field_middle
 from railroads.ui.iso_camera import TILT
 from railroads.ui.pixel import ground as cpu
 from railroads.ui.pixel import ground_texture as texture
@@ -922,12 +922,22 @@ const int GROVE_FRUIT_FROM[@GROVE_COUNT@] = int[@GROVE_COUNT@](@GROVE_FRUIT_FROM
 const int GROVE_FRUITS[@GROVE_COUNT@] = int[@GROVE_COUNT@](@GROVE_FRUITS@);
 const float GROVE_ROWS[@GROVE_COUNT@] = float[@GROVE_COUNT@](@GROVE_ROWS@);
 const float GROVE_CROWN[@GROVE_COUNT@] = float[@GROVE_COUNT@](@GROVE_CROWN@);
+const vec2 FARMSTEADS[@EDGES@] = vec2[@EDGES@](@FARMSTEADS@);
+
+// Whether a tree `d` cells from its farmstead falls in the clearing round it (in_clearing).
+bool in_clearing(vec2 d) {
+    vec2 reach = vec2(@CLEARING_ACROSS@, d.y < 0.0 ? @CLEARING_BEHIND@ : @CLEARING_AHEAD@);
+    vec2 r = d / reach;
+    return dot(r, r) < 1.0;
+}
 
 // A grove of trees in rows (Ground._plant), with how fully it covers the ground.
 vec4 plant(vec2 p, vec2 q, ivec2 pixel, vec4 at, int grove, float fade) {
     vec2 uv = (p - at.zw) * GROVE_ROWS[grove] + 0.5;
     vec2 d = uv - roundEven(uv);
-    float crown = GROVE_CROWN[grove];
+    vec2 farmstead = FARMSTEADS[(int(at.x) * 7 + int(at.y) * 13) % @EDGES@];
+    bool planted = !in_clearing((roundEven(uv) - 0.5) / GROVE_ROWS[grove] - farmstead);
+    float crown = planted ? GROVE_CROWN[grove] : -1.0;
     float grain = 1.0 + 0.12 * (table_hash(pixel.x, pixel.y, 23) - 0.5);
     vec3 colour = GROVE_GROUND[grove] * grain;
     float cover = fade * @GROVE_FLOOR@;
@@ -1974,6 +1984,10 @@ def _fields_names() -> dict[str, str]:
         "MAIZE_HUSK": _vec3(cpu.MAIZE_HUSK),
         "EDGES": str(CELL_SPACE),
         "FIELD_MIDDLES": ", ".join(_vec2(field_middle(edge)) for edge in range(CELL_SPACE)),
+        "FARMSTEADS": ", ".join(_vec2(farmstead_offset(edge)) for edge in range(CELL_SPACE)),
+        "CLEARING_ACROSS": glsl_number(building_spots.FARMSTEAD_CLEARING[0]),
+        "CLEARING_BEHIND": glsl_number(building_spots.FARMSTEAD_CLEARING[1]),
+        "CLEARING_AHEAD": glsl_number(building_spots.FARMSTEAD_CLEARING[2]),
         "EGG_SEED": str(building_spots.EASTER_EGG_SEED),
         "EGG_PATH_SEED": str(building_spots.EASTER_EGG_SEED + 1),
         "EGG_FROM": glsl_number(1 - 1 / building_spots.EASTER_EGG_ODDS),
