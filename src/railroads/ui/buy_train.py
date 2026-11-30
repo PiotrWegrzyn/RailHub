@@ -5,11 +5,12 @@ bought here sets off at once and the screen closes."""
 
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from itertools import zip_longest
 
 from imgui_bundle import icons_fontawesome_4 as fa
 from imgui_bundle import imgui
 
-from railroads.catalogue import engine_figures
+from railroads.catalogue import cars_pulled, engine_figures
 from railroads.sim.railway import Railway
 from railroads.sim.schedules import Schedule
 from railroads.sim.trains import (
@@ -21,17 +22,17 @@ from railroads.sim.trains import (
 from railroads.ui.iso_camera import Vec2
 from railroads.ui.ornate import begin_ornate, end_ornate
 from railroads.ui.spotlight import spot
-from railroads.ui.theme import BRASS, GONE, TEXT_DIM, color_u32, colored, tip
+from railroads.ui.theme import BRASS, GONE, TEXT, TEXT_DIM, color_u32, colored, main_button, tip
 from railroads.words import dollars
 
-SCREEN_SIZE = (860.0, 560.0)
-ENGINES_WIDTH = 250.0
+SCREEN_SIZE = (900.0, 610.0)
+ENGINES_WIDTH = 270.0
 # How tall the engine's picture may be drawn, and how many times its art pixels it is blown up
 # at the most.
-PICTURE_HEIGHT = 190.0
-MOST_BLOW_UP = 8
-# Where the values in the table of an engine's figures start, after their labels.
-FIGURES_LABEL = 130.0
+PICTURE_HEIGHT = 220.0
+MOST_BLOW_UP = 12
+# How wide the labels in the table of an engine's figures are, in each of its two columns.
+FIGURES_LABEL = 110.0
 PICTURE_BACK = (0.08, 0.07, 0.06, 1.0)
 
 # An engine's picture (railroads.ui.pixel.train_layer.engine_picture) as a texture drawn so many
@@ -105,16 +106,27 @@ class BuyScreen:
         return bought
 
     def _engine_row(self, railway: Railway, name: str, summary: Summary) -> None:
+        """An engine in the list: its name and price over its speed, the cars it pulls and how
+        far it runs, so engines compare without picking each."""
         engine = ENGINES[name]
-        if imgui.selectable(f"{engine.title}##{name}", self.engine == name)[0]:
+        height = 2 * imgui.get_text_line_height() + 6
+        if imgui.selectable(f"##{name}", self.engine == name, 0, (0, height))[0]:
             self.engine = name
         spot(f"engine:{name}")
         tip(summary(engine, railway.fuel_cost(name)))
+        low, high = imgui.get_item_rect_min(), imgui.get_item_rect_max()
+        draw_list = imgui.get_window_draw_list()
         price = dollars(engine.price)
         affordable = railway.finances.can_afford(engine.price)
-        right = imgui.get_item_rect_max().x - imgui.calc_text_size(price).x - 4
-        color = color_u32(BRASS if affordable else TEXT_DIM)
-        imgui.get_window_draw_list().add_text((right, imgui.get_item_rect_min().y), color, price)
+        top = low.y + 3
+        draw_list.add_text((low.x + 4, top), color_u32(TEXT), engine.title)
+        right = high.x - imgui.calc_text_size(price).x - 4
+        draw_list.add_text((right, top), color_u32(BRASS if affordable else TEXT_DIM), price)
+        range_text = f"{engine.tank:.0f} cells" if engine.tank else "no fuel stops"
+        line = f"{engine.kmh:.0f} km/h  -  {cars_pulled(engine)}  -  {range_text}"
+        draw_list.add_text(
+            (low.x + 4, top + imgui.get_text_line_height()), color_u32(TEXT_DIM), line
+        )
 
     def _draw_engine(self, railway: Railway, name: str, picture: EnginePicture) -> str | None:
         """The engine picked: its picture and figures, which scroll on their own, over the
@@ -123,10 +135,12 @@ class BuyScreen:
         schedules = railway.schedules
         schedule = None if self.schedule is None else schedules.named(self.schedule)
         cannot = "" if schedule is None else self.cannot_run(railway, schedule, name)
+        warning = f"{fa.ICON_FA_EXCLAMATION_TRIANGLE}  It would stand: {cannot}"
         style = imgui.get_style()
         footer = 2 * imgui.get_frame_height_with_spacing() + style.item_spacing.y
         if cannot:
-            footer += imgui.get_text_line_height_with_spacing()
+            room = imgui.get_content_region_avail().x
+            footer += imgui.calc_text_size(warning, wrap_width=room).y + style.item_spacing.y
         imgui.begin_child("figures", (0, -footer))
         self._draw_figures(railway, name, picture)
         imgui.end_child()
@@ -149,10 +163,12 @@ class BuyScreen:
             imgui.end_combo()
         tip("The schedule it runs: its stops and the cars taken on at each, shared by its trains")
         if cannot:
-            colored(GONE, f"{fa.ICON_FA_EXCLAMATION_TRIANGLE}  It would stand: {cannot}")
+            imgui.push_text_wrap_pos(0.0)
+            colored(GONE, warning)
+            imgui.pop_text_wrap_pos()
         affordable = railway.finances.can_afford(engine.price)
         imgui.begin_disabled(not affordable)
-        clicked = imgui.button(f"{fa.ICON_FA_SHOPPING_CART}  Buy for {dollars(engine.price)}")
+        clicked = main_button(f"{fa.ICON_FA_SHOPPING_CART}  Buy for {dollars(engine.price)}")
         spot("buy_engine")
         imgui.end_disabled()
         if not affordable:
@@ -183,10 +199,28 @@ class BuyScreen:
         imgui.text(engine.title)
         imgui.pop_style_color()
         imgui.separator()
-        for label, value in engine_figures(engine, railway.fuel_cost(name), OPENED_BY.get(name)):
-            imgui.text_disabled(label)
-            imgui.same_line(FIGURES_LABEL)
-            imgui.text(value)
+        figures = engine_figures(engine, railway.fuel_cost(name), OPENED_BY.get(name))
+        flags = imgui.TableFlags_.sizing_stretch_prop.value
+        if not imgui.begin_table("figures", 4, flags):
+            return
+        fixed = imgui.TableColumnFlags_.width_fixed.value
+        stretch = imgui.TableColumnFlags_.width_stretch.value
+        for _ in range(2):
+            imgui.table_setup_column("label", fixed, FIGURES_LABEL)
+            imgui.table_setup_column("value", stretch, 1.0)
+        half = (len(figures) + 1) // 2
+        for left, right in zip_longest(figures[:half], figures[half:]):
+            imgui.table_next_row()
+            for figure in (left, right):
+                imgui.table_next_column()
+                if figure is not None:
+                    imgui.text_disabled(figure[0])
+                imgui.table_next_column()
+                if figure is not None:
+                    imgui.push_text_wrap_pos(0.0)
+                    imgui.text(figure[1])
+                    imgui.pop_text_wrap_pos()
+        imgui.end_table()
 
     @staticmethod
     def _draw_picture(name: str, picture: EnginePicture) -> None:

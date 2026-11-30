@@ -6,7 +6,7 @@ import pytest
 from builders import flat_map
 from railroads.sim.constructions import Building, BuildingKind, Constructions, Station
 from railroads.sim.game import Game
-from railroads.sim.goods import Good, Need
+from railroads.sim.goods import RECIPES, Good, Need
 from railroads.sim.grids import Cell, HexGrid
 from railroads.sim.growth import Growth
 from railroads.sim.ladders import GrowthRule
@@ -18,13 +18,20 @@ from railroads.sim.tilemap import Terrain, TileMap
 from railroads.sim.trade import Satisfaction
 from railroads.sim.yearly import bonus_of
 from railroads.ui import hex_rows
+from railroads.ui.biomes import biome_of
+from railroads.ui.hex_details import recipe_notes
 from railroads.ui.hex_rows import (
+    ROUND_BATCH,
     BuildingRow,
     Flow,
     HexDetails,
+    Part,
+    batch_of,
     describe,
     mood_text,
     recently_described,
+    recipe_formulas,
+    recipe_rows,
     result_lines,
     sell_lots,
     share_lines,
@@ -85,7 +92,8 @@ def test_details_of_an_empty_cell_show_its_land_and_nearby_points() -> None:
     assert details.buildings == []
     assert details.others == ["station"]
     assert details.satisfaction == "nothing trades here"
-    assert details.title.startswith("Cell 5, 6")
+    assert details.title == biome_of(constructions.tile_map.tile((5, 6))).name.capitalize()
+    assert details.cell == (5, 6)
 
 
 def test_a_tenement_must_have_half_its_food_common_goods_and_heating_and_takes_the_rest_as_bonus() -> (
@@ -309,3 +317,65 @@ def test_a_farm_says_it_handed_wheat_to_a_port_taking_it() -> None:
     handed = describe(growth, (5, 2)).handed
 
     assert [(good, to) for good, to, _ in handed] == [(Good.WHEAT, "port at 5, 1")]
+
+
+def test_a_works_card_pairs_each_recipes_inputs_with_what_they_make_the_one_made_first_on_top() -> (
+    None
+):
+    recipe = RECIPES[BuildingKind.TEXTILE_MILL]
+    assert recipe.other is not None
+
+    rows = recipe_rows(BuildingKind.TEXTILE_MILL, 1850, 1, [], [])
+
+    pairs = [([part.good for part in row.inputs], row.outputs[0].good) for row in rows]
+    assert pairs == [
+        (list(recipe.other.per_unit), recipe.other.makes),
+        (list(recipe.per_unit), recipe.makes),
+    ]
+
+
+def test_a_recipe_takes_what_it_got_and_held_and_says_what_it_made_that_nobody_took() -> None:
+    got = [Flow(Need.WHEAT, 2.0, 10.0)]
+    gave = [Flow(Good.BREAD, 0.0, 30.0)]
+
+    row = recipe_rows(
+        BuildingKind.BAKERY, 1850, 1, got, gave, unsold={Good.BREAD: 6.0}, stock={Need.WHEAT: 4.0}
+    )[0]
+
+    wheat, bread = row.inputs[0], row.outputs[0]
+    assert (wheat.flow, wheat.held) == (got[0], 4.0)
+    assert (bread.flow, bread.made) == (gave[0], 6.0)
+    assert recipe_notes(row.inputs, row.outputs) == [
+        "Nobody near took its bread last month: it made 6, none was taken."
+    ]
+
+
+def test_a_recipe_names_every_input_it_got_none_of_when_it_made_nothing() -> None:
+    inputs = [
+        Part(Need.IRON, 150.0, Flow(Need.IRON, 0.0, 150.0)),
+        Part(Need.COAL, 300.0, Flow(Need.COAL, 0.0, 300.0)),
+    ]
+    outputs = [Part(Good.STEEL, 120.0, Flow(Good.STEEL, 0.0, 120.0))]
+
+    notes = recipe_notes(inputs, outputs)
+
+    assert notes == ["No iron ore or coal came last month, so it made no steel."]
+
+
+def test_written_out_recipes_take_whole_amounts_where_few_units_allow_or_count_ten() -> None:
+    thirds, quarters, awkward = batch_of([1 / 3]), batch_of([1.25, 2.5]), batch_of([0.41])
+
+    assert (thirds, quarters, awkward) == (3, 4, ROUND_BATCH)
+
+
+def test_each_bonus_good_makes_its_share_more_and_all_of_them_together_the_most_more() -> None:
+    recipe = RECIPES[BuildingKind.BAKERY]
+    bonuses = len(recipe.boosts)
+
+    formulas = recipe_formulas(BuildingKind.BAKERY, 1850)[0]
+
+    base, *each, every = (formula.outputs[0][0] for formula in formulas)
+    assert len(each) == bonuses
+    assert each == pytest.approx([base * (1 + recipe.boost_most / bonuses)] * bonuses)
+    assert every == pytest.approx(base * (1 + recipe.boost_most))
+    assert all(formula.inputs[0] == formulas[0].inputs[0] for formula in formulas)
