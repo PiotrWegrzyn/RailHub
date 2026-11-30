@@ -729,8 +729,8 @@ window (H) lists the same.
 | Porcelain works (1710) | 20 porcelain | 42 clay | 5 coal (from 1700) |
 | Butcher (1600) | 70 meat | 30.1 animals |  |
 | Power plant (era 3) |  | 100 coal (from 1700) |  |
-| Diesel power plant (era 5) |  | 5,000 fuel (from era 2) |  |
-| Gas power plant (era 6) |  | 1,500 gas (from era 2) |  |
+| Diesel power plant (era 5) |  | 60 fuel (from era 2) |  |
+| Gas power plant (era 6) |  | 250 gas (from era 2) |  |
 | Battery gigafactory |  | 200 chemicals (from era 3), 120 electronics (from era 6), 120 steel (from era 2) | 200 copper (from era 4) |
 | Juice works (1870) | 60 juice | 24.6 fruit, 24.6 glass, 12.3 plastics (from era 6) | 3 refined sugar (from 1800) |
 | Big juice works (1870) | 225 juice | 92.25 fruit, 92.25 glass, 46.12 plastics (from era 6) | 11.25 refined sugar (from 1800) |
