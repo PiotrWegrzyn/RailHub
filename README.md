@@ -701,7 +701,7 @@ window (H) lists the same.
 | Gun factory (era 3) | 60 guns | 32.4 steel (from era 2), 16.2 planks |  |
 | Tank factory (era 5) | 12 tanks | 72 steel (from era 2), 24 fuel (from era 2) |  |
 | Aircraft factory (era 5) | 12 planes | 36 steel (from era 2), 12 copper (from era 4), 12 fuel (from era 2), 12 electronics (from era 6) |  |
-| Steel mill (era 2) | 120 steel | 150 iron ore (from era 2), 300 coal (from 1700) |  |
+| Steel mill (era 2) | 30 steel | 37.5 iron ore (from era 2), 75 coal (from 1700) |  |
 | Shipyard | 20 goods | 13.33 steel (from era 2), 6.667 planks |  |
 | Sawmill | 25 planks, 5 wood chips | 25 logs | 3 machinery (from era 3), 2 fuel (from oil and fuel demand 11) |
 | Soy sauce brewery | 17 soy sauce | 5.1 soybeans, 5.1 wheat, 2.04 salt |  |
@@ -735,8 +735,8 @@ window (H) lists the same.
 | Big juice works (1870) | 225 juice | 92.25 fruit, 92.25 glass, 46.12 plastics (from era 6) | 11.25 refined sugar (from 1800) |
 | Mega juice works (1870) | 843.8 juice | 345.9 fruit, 345.9 glass, 173 plastics (from era 6) | 42.19 refined sugar (from 1800) |
 | Cola bottling plant | 60 cola | 11.4 refined sugar (from 1800), 4.44 chemicals (from era 3), 2.22 coffee (from 1700) | 12 glass |
-| Big steel mill (era 2) | 300 steel | 375 iron ore (from era 2), 750 coal (from 1700) |  |
-| Mega steel mill (era 2) | 750 steel | 937.5 iron ore (from era 2), 1,875 coal (from 1700) |  |
+| Big steel mill (era 2) | 75 steel | 93.75 iron ore (from era 2), 187.5 coal (from 1700) |  |
+| Mega steel mill (era 2) | 187.5 steel | 234.4 iron ore (from era 2), 468.8 coal (from 1700) |  |
 | Big potter | 62.5 pots | 31.25 clay |  |
 | Mega potter | 156.2 pots | 78.12 clay |  |
 | Big tile works | 50 stove tiles | 25 clay, 12.5 sand |  |
