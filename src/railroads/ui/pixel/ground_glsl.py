@@ -317,7 +317,6 @@ uniform highp sampler2D relief;
 const vec3 RAMPS[@RAMP_COUNT@] = vec3[@RAMP_COUNT@](@RAMPS@);
 const float BAYER[16] = float[16](@BAYER@);
 const int TUFT_ROWS[6] = int[6](@TUFT_ROWS@);
-const vec3 FLOWERS[4] = vec3[4](@FLOWERS@);
 const vec3 SPECKS[@SPECK_COUNT@] = vec3[@SPECK_COUNT@](@SPECKS@);
 
 int fdiv(int a, int b) {
@@ -409,7 +408,6 @@ vec3 ramp(float t, vec3 c0, vec3 c1, vec3 c2) {
 
 vec3 grass(vec2 p, int ix, int iy, float lit, int kind_of_grass) {
     vec3 s0, s1, s2, t0, t1, t2, b0, b1, b2;
-    float rarity;
     if (kind_of_grass == 0) {
         @MEADOW_RAMPS@
     } else if (kind_of_grass == 1) {
@@ -435,9 +433,6 @@ vec3 grass(vec2 p, int ix, int iy, float lit, int kind_of_grass) {
     float tip = (!even && hash(ix, fdiv(iy + 1, 2), 83) > 0.72) ? 1.0 : 0.0;
     rgb *= 1.0 - 0.14 * rough * blade + 0.1 * rough * tip;
     rgb += (hash(ix, iy, 84) - 0.5) * 8.0 + (@N_03_86@ - 0.5) * 10.0;
-    if (@N_5_91@ > 0.6 && hash(ix, iy, 92) > rarity) {
-        rgb = FLOWERS[int(hash(ix, iy, 93) * 4.0)];
-    }
     return rgb;
 }
 
@@ -665,16 +660,29 @@ const vec3 FLOWER_COLOURS[@FLOWER_COUNT@] = vec3[@FLOWER_COUNT@](@FLOWER_COLOURS
 vec4 flower(vec2 p, float pixels) {
     vec2 size = vec2(@FLOWER_GAP@);
     ivec2 g = ivec2(floor(p / size));
-    if (square_hash(g, size, 61) >= @FLOWER_SHARE@) return vec4(0.0);
     vec2 c = (vec2(g) + 0.25 + 0.5 * vec2(square_hash(g, size, 62), square_hash(g, size, 63)))
         * size;
-    float radius = @FLOWER_SIZE@ / 2.0 * (0.7 + 0.3 * square_hash(g, size, 64));
-    int pick = min(int(square_hash(g, size, 65) * float(@FLOWER_COUNT@)), @FLOWER_COUNT@ - 1);
-    float d = length(vec2(p.x - c.x, (p.y - c.y) * 1.4)) / radius;
-    float edge = 1.0 / (radius * max(pixels, 1e-6));
-    float cover = clamp((1.0 - d) / edge, 0.0, 1.0) * visible(@FLOWER_SIZE@, pixels);
-    float lit = 1.08 - 0.25 * clamp((p.x - c.x + p.y - c.y) / radius, -1.0, 1.0);
-    return vec4(d < 0.38 ? @FLOWER_EYE@ : FLOWER_COLOURS[pick] * lit, cover);
+    float clovered = smoothstep(@CLOVER_FROM@, @CLOVER_FROM@ + 0.1, layer(c, @CLOVER@));
+    float drift = smoothstep(0.45, 0.8, layer(c, @FLOWER_DRIFTS@));
+    if (square_hash(g, size, 61) >= @FLOWER_SHARE@ * drift + @CLOVER_BLOOM@ * clovered) {
+        return vec4(0.0);
+    }
+    float radius = @FLOWER_SIZE@ / 2.0 * (0.7 + 0.3 * square_hash(g, size, 64)) * pixels;
+    float reach = max(radius, @FLOWER_SPECK@ / 2.0);
+    float d = length(vec2(p.x - c.x, (p.y - c.y) * 1.4)) * pixels;
+    float faint = (radius / reach) * (radius / reach)
+        * smoothstep(@FLOWER_SPECK@ / 6.0, @FLOWER_SPECK@ / 3.0, radius);
+    float cover = clamp(reach + 0.5 - d, 0.0, 1.0) * faint;
+    vec2 beds = vec2(@FLOWER_BEDS@);
+    float kind = square_hash(g, size, 66) < 0.75
+        ? square_hash(ivec2(floor(c / beds)), beds, 67) : square_hash(g, size, 65);
+    int pick = min(int(kind * float(@FLOWER_COUNT@)), @FLOWER_COUNT@ - 1);
+    if (clovered > 0.5) pick = square_hash(g, size, 65) < 0.6 ? 0 : 2;
+    return vec4(FLOWER_COLOURS[pick] * (0.9 + 0.2 * square_hash(g, size, 68)), cover);
+}
+float clover(vec2 p, float pixels) {
+    float cover = smoothstep(@CLOVER_FROM@, @CLOVER_FROM@ + 0.1, layer(p, @CLOVER@));
+    return @CLOVER_MEAN@ + visible(1.0 / @CLOVER@.x, pixels) * (cover - @CLOVER_MEAN@);
 }
 float pebbles(vec2 p) {
     vec2 size = vec2(@PEBBLE_GAP@);
@@ -713,25 +721,37 @@ vec3 laid(vec3 rgb, vec2 p, float pixels, bool bare, bool crops) {
     float wet = rgb.b - max(rgb.r, rgb.g);
     vec3 tufts = vec3(1.5, 1.5, 0.0);
     float grain = layer(p, vec3(4.0, 4.0, 0.0));
-    float bump = layer(p + vec2(0.3, 0.0), tufts) - layer(p - vec2(0.3, 0.0), tufts);
-    float light = clamp(1.0 - bump * 0.5, 0.78, 1.22);
     float shade_by = (0.76 + 0.1 * grain + 0.14 * layer(p, tufts) + 0.1 * layer(p, vec3(0.625, 0.625, 0.0)))
         * (1.0 + 0.12 * smoothstep(0.75, 0.9, layer(p, vec3(3.5, 3.5, 41.0))));
     shade_by *= 1.0 + 0.12 * visible(1.0 / @CRUMBS@.x, pixels) * (layer(p, @CRUMBS@) - 0.5);
-    float factor = shade_by * light;
+    float bump = layer(p + vec2(0.3, 0.0), tufts) - layer(p - vec2(0.3, 0.0), tufts);
+    float factor;
     if (green > 0.0) {
-        factor *= 1.0 - 0.2 * smoothstep(0.62, 0.8, layer(p, vec3(5.0, 1.125, 17.0)));
+        vec2 lean = vec2(@TUSSOCK_LEAN@);
+        float hump = layer(p + lean, @TUSSOCKS@) - layer(p - lean, @TUSSOCKS@);
+        hump *= visible(1.0 / @TUSSOCKS@.x, pixels);
+        float lit = clamp(1.0 - (bump * @GRASS_RELIEF@ + hump) * 0.5, 0.78, 1.22);
+        float streaks = @STROKE_MEAN@ + visible(1.0 / @STROKES@.x, pixels)
+            * (smoothstep(0.62, 0.8, layer(p, @STROKES@)) - @STROKE_MEAN@);
+        factor = shade_by * (1.0 - 0.2 * streaks) * lit;
     } else {
+        factor = shade_by * clamp(1.0 - bump * 0.5, 0.78, 1.22);
         if (bare) {
             factor *= 1.0 + 0.22 * visible(0.2, pixels) * (pebbles(p) - (@PEBBLE_MEAN@));
         }
         factor = 1.0 + (factor - 1.0) * 0.7;
     }
+    bool lush = bare && green > @FLOWER_GREEN@;
+    float clovered = lush ? clover(p, pixels) : 0.0;
     bool grows = green > 0.0 || (crops && min(rgb.r, rgb.g) - rgb.b > @RIPE@);
     if ((bare || crops) && grows) {
         float more = 1.0;
-@BLADE_LAYERS@
-        factor *= more;
+        if (crops) {
+@CROP_BLADE_LAYERS@
+        } else {
+@GRASS_BLADE_LAYERS@
+        }
+        factor *= 1.0 + (more - 1.0) * (1.0 - @CLOVER_HUSH@ * clovered);
     }
     if (wet > 0.02) {
         factor = 1.0 + (factor - 1.0) * 0.25;
@@ -743,7 +763,8 @@ vec3 laid(vec3 rgb, vec2 p, float pixels, bool bare, bool crops) {
         }
     }
     rgb *= factor;
-    if (bare && green > @FLOWER_GREEN@) {
+    if (lush) {
+        rgb *= mix(vec3(1.0), @CLOVER_TINT@, clovered - @CLOVER_MEAN@);
         vec4 bloom = flower(p, pixels);
         rgb = mix(rgb, bloom.rgb, bloom.a);
     }
@@ -1695,12 +1716,11 @@ def _bits(biomes: tuple[Biome, ...]) -> int:
 
 
 def _grass_ramps(name: str) -> str:
-    short, tall, bare, rarity = cpu.GRASSES[name]
+    short, tall, bare = cpu.GRASSES[name]
     lines = []
     for prefix, stops in (("s", short), ("t", tall), ("b", bare)):
         assert [at for at, _ in stops] == [0.0, 0.5, 1.0]
         lines += [f"{prefix}{i} = {_vec3(colour)};" for i, (_, colour) in enumerate(stops)]
-    lines.append(f"rarity = {glsl_number(rarity)};")
     return " ".join(lines)
 
 
@@ -1751,7 +1771,6 @@ def fragment_source() -> str:
         "RAMPS": ", ".join(ramps),
         "BAYER": ", ".join(glsl_number(v) for v in cpu.BAYER.ravel()),
         "TUFT_ROWS": ", ".join(str(row) for row in tuft_rows),
-        "FLOWERS": ", ".join(_vec3(f) for f in cpu.FLOWERS),
         "SPECK_COUNT": str(len(cpu.DEPOSIT_SPECKS)),
         "SPECKS": ", ".join(_vec3(s) for s in cpu.DEPOSIT_SPECKS),
         "LAST_WATER": str(max(int(b) for b in cpu.WATER)),
@@ -1812,7 +1831,6 @@ def fragment_source() -> str:
         "N_4_42": _noise(0.4, 42),
         "N_45_82": _noise(0.45, 82),
         "N_03_86": _noise(0.03, 86),
-        "N_5_91": _noise(0.5, 91),
         "W_7_211": _noise(0.7, 211, "q"),
         "W_7_212": _noise(0.7, 212, "q"),
         "W_2_213": _noise(0.2, 213, "q"),
@@ -2113,25 +2131,44 @@ def dress_source() -> str:
 
 def _texture_names() -> dict[str, str]:
     """The numbers of railroads.ui.pixel.ground_texture written into TEXTURE."""
-    blades = "\n".join(
-        f"        more += {glsl_number(strength)} * visible({glsl_number(width)}, pixels)"
-        f" * (blades(p, {glsl_number(width)}, {glsl_number(height)}, {seed}) - {glsl_number(mean)});"
-        for (width, height, strength, seed), mean in zip(
-            texture.BLADES, texture.blade_means(), strict=True
+
+    def blade_layers(sizes: tuple[tuple[float, float, float, int], ...], crops: bool) -> str:
+        return "\n".join(
+            f"            more += {glsl_number(strength)}"
+            f" * visible({glsl_number(height)}, pixels)"
+            f" * (blades(p, {glsl_number(width)}, {glsl_number(height)}, {seed})"
+            f" - {glsl_number(mean)});"
+            for (width, height, strength, seed), mean in zip(
+                sizes, texture.blade_means(crops), strict=True
+            )
         )
-    )
+
     return {
         "PERIOD": glsl_number(texture.PERIOD),
         "CRUMBS": _vec3(texture.CRUMBS),
         "SWELLS": _vec3(texture.SWELLS),
-        "BLADE_LAYERS": blades,
+        "STROKES": _vec3(texture.STROKES),
+        "STROKE_MEAN": glsl_number(texture.stroke_mean()),
+        "TUSSOCKS": _vec3(texture.TUSSOCKS),
+        "TUSSOCK_LEAN": glsl_number(texture.TUSSOCK_LEAN),
+        "GRASS_RELIEF": glsl_number(texture.GRASS_RELIEF),
+        "GRASS_BLADE_LAYERS": blade_layers(texture.GRASS_BLADES, False),
+        "CROP_BLADE_LAYERS": blade_layers(texture.CROP_BLADES, True),
         "BLADE_GAP": glsl_number(texture.BLADE_GAP),
         "FLOWER_GAP": glsl_number(texture.FLOWER_GAP),
         "FLOWER_SHARE": glsl_number(texture.FLOWER_SHARE),
         "FLOWER_SIZE": glsl_number(texture.FLOWER_SIZE),
+        "FLOWER_DRIFTS": _vec3(texture.FLOWER_DRIFTS),
+        "FLOWER_BEDS": glsl_number(texture.FLOWER_BEDS),
+        "FLOWER_SPECK": glsl_number(texture.FLOWER_SPECK),
         "FLOWER_COUNT": str(len(texture.FLOWER_COLOURS)),
         "FLOWER_COLOURS": ", ".join(_vec3(c) for c in texture.FLOWER_COLOURS),
-        "FLOWER_EYE": _vec3(texture.FLOWER_EYE),
+        "CLOVER": _vec3(texture.CLOVER),
+        "CLOVER_FROM": glsl_number(texture.CLOVER_FROM),
+        "CLOVER_TINT": _vec3(texture.CLOVER_TINT),
+        "CLOVER_HUSH": glsl_number(texture.CLOVER_HUSH),
+        "CLOVER_BLOOM": glsl_number(texture.CLOVER_BLOOM),
+        "CLOVER_MEAN": glsl_number(texture.clover_mean()),
         "FLOWER_GREEN": glsl_number(texture.FLOWER_GREEN),
         "RIPE": glsl_number(texture.RIPE),
         "PEBBLE_GAP": glsl_number(texture.PEBBLE_GAP),
