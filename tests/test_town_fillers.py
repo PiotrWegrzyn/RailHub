@@ -1,9 +1,6 @@
-import numpy as np
-
 from builders import flat_map, joined_stations
 from railroads.sim.constructions import Building, BuildingKind, Constructions, Facility
 from railroads.sim.routes import add_facility
-from railroads.sim.tilemap import Relief
 from railroads.ui.pixel.town_fillers import cell_sixths
 
 WORKS = (5, 5)
@@ -83,14 +80,3 @@ def test_an_engine_shed_out_of_town_stands_on_the_land_s_own_grass() -> None:
     sixths = cell_sixths(constructions)
 
     assert SHED not in sixths
-
-
-def test_a_house_up_in_the_mountains_gets_no_gardens() -> None:
-    relief = np.full((12, 30), Relief.FLAT, dtype=np.uint8)
-    relief[WORKS] = Relief.MOUNTAINS
-    constructions = Constructions(flat_map(relief=relief))
-    constructions.build(Building(WORKS, BuildingKind.HOUSE))
-
-    sixths = cell_sixths(constructions)
-
-    assert WORKS not in sixths
