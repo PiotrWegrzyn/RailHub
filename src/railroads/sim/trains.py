@@ -471,7 +471,7 @@ BURN_ALONE = 0.5
 class Engine:
     """An engine model: the year it was built in history, how fast it runs against the Planet,
     how many cars it pulls (an express's coaches, without its dining car), what it costs, what it
-    is for and what drives it; it can be bought once a demand tile reaches a level (OPENED_BY).
+    is for and what drives it; it can be bought once a supply tile reaches a level (OPENED_BY).
     Electric engines run only on electrified track. Once a newer engine of its line can be bought, it is
     no longer sold (railroads.sim.railway.Railway.engines)."""
 
@@ -918,7 +918,7 @@ ENGINE_LENGTHS: dict[str, float] = {
 }
 
 
-# The demand tile and level that open each engine for sale (railroads.sim.tiles): the level its
+# The supply tile and level that open each engine for sale (railroads.sim.tiles): the level its
 # tile first reaches nearest the engine's year when the world goes at its own pace. The pioneers
 # come by turns with coal and passengers; general steam and heavy freight engines with coal, the
 # wood-burning American with wood, expresses with passengers, light engines of branch lines with
@@ -926,52 +926,52 @@ ENGINE_LENGTHS: dict[str, float] = {
 # and electrics with copper.
 OPENED_BY: Mapping[str, tuple[Tile, int]] = MappingProxyType(
     {
-        "penydarren": (Tile.COAL, 2),
-        "catch_me": (Tile.PASSENGERS, 2),
-        "salamanca": (Tile.COAL, 3),
-        "puffing_billy": (Tile.PASSENGERS, 3),
-        "locomotion": (Tile.COAL, 4),
-        "rocket": (Tile.PASSENGERS, 4),
-        "lion": (Tile.COAL, 5),
-        "tank": (Tile.FARMING, 5),
-        "planet": (Tile.COAL, 6),
-        "goods": (Tile.COAL, 7),
-        "american": (Tile.WOOD, 7),
-        "single": (Tile.PASSENGERS, 7),
-        "light_tank": (Tile.FARMING, 7),
-        "mogul": (Tile.COAL, 8),
-        "consolidation": (Tile.COAL, 9),
-        "ten_wheeler": (Tile.COAL, 9),
-        "branch_tank": (Tile.FARMING, 9),
-        "railmotor": (Tile.FARMING, 10),
-        "atlantic": (Tile.PASSENGERS, 10),
-        "interurban": (Tile.HOUSEHOLD, 10),
-        "mallet": (Tile.COAL, 11),
-        "pacific": (Tile.COAL, 11),
-        "boxcab": (Tile.COPPER, 11),
-        "railbus": (Tile.FARMING, 12),
-        "suburban": (Tile.HOUSEHOLD, 12),
-        "streamliner": (Tile.PASSENGERS, 12),
-        "ty2": (Tile.COAL, 12),
-        "big_boy": (Tile.COAL, 13),
-        "mikado": (Tile.COAL, 13),
-        "diesel_railcar": (Tile.FARMING, 13),
-        "sm42": (Tile.FARMING, 14),
-        "mixed_diesel": (Tile.OIL, 13),
-        "express": (Tile.COPPER, 13),
-        "heavy_diesel": (Tile.OIL, 14),
-        "emu": (Tile.HOUSEHOLD, 14),
-        "bullet": (Tile.PASSENGERS, 14),
-        "universal_diesel": (Tile.OIL, 14),
-        "sprinter": (Tile.FARMING, 15),
-        "high_speed": (Tile.PASSENGERS, 15),
-        "twin_diesel": (Tile.OIL, 15),
-        "modern_electric": (Tile.COPPER, 15),
-        "light_unit": (Tile.FARMING, 16),
-        "modern_unit": (Tile.HOUSEHOLD, 16),
-        "modern_diesel": (Tile.OIL, 16),
-        "maglev": (Tile.PASSENGERS, 16),
-        "super_diesel": (Tile.OIL, 18),
+        "penydarren": (Tile.COAL, 1),
+        "catch_me": (Tile.PASSENGERS, 3),
+        "salamanca": (Tile.COAL, 4),
+        "puffing_billy": (Tile.PASSENGERS, 5),
+        "locomotion": (Tile.COAL, 6),
+        "rocket": (Tile.PASSENGERS, 7),
+        "lion": (Tile.COAL, 8),
+        "tank": (Tile.FARMING, 8),
+        "planet": (Tile.COAL, 10),
+        "goods": (Tile.COAL, 12),
+        "american": (Tile.WOOD, 12),
+        "single": (Tile.PASSENGERS, 13),
+        "light_tank": (Tile.FARMING, 12),
+        "mogul": (Tile.COAL, 14),
+        "consolidation": (Tile.COAL, 16),
+        "ten_wheeler": (Tile.COAL, 16),
+        "branch_tank": (Tile.FARMING, 16),
+        "railmotor": (Tile.FARMING, 18),
+        "atlantic": (Tile.PASSENGERS, 19),
+        "interurban": (Tile.HOUSEHOLD, 19),
+        "mallet": (Tile.COAL, 20),
+        "pacific": (Tile.COAL, 20),
+        "boxcab": (Tile.COPPER, 21),
+        "railbus": (Tile.FARMING, 23),
+        "suburban": (Tile.HOUSEHOLD, 23),
+        "streamliner": (Tile.PASSENGERS, 23),
+        "ty2": (Tile.COAL, 22),
+        "big_boy": (Tile.COAL, 24),
+        "mikado": (Tile.COAL, 24),
+        "diesel_railcar": (Tile.FARMING, 25),
+        "sm42": (Tile.FARMING, 27),
+        "mixed_diesel": (Tile.OIL, 25),
+        "express": (Tile.COPPER, 25),
+        "heavy_diesel": (Tile.OIL, 27),
+        "emu": (Tile.HOUSEHOLD, 27),
+        "bullet": (Tile.PASSENGERS, 27),
+        "universal_diesel": (Tile.OIL, 27),
+        "sprinter": (Tile.FARMING, 29),
+        "high_speed": (Tile.PASSENGERS, 29),
+        "twin_diesel": (Tile.OIL, 29),
+        "modern_electric": (Tile.COPPER, 29),
+        "light_unit": (Tile.FARMING, 31),
+        "modern_unit": (Tile.HOUSEHOLD, 31),
+        "modern_diesel": (Tile.OIL, 31),
+        "maglev": (Tile.PASSENGERS, 31),
+        "super_diesel": (Tile.OIL, 35),
     }
 )
 

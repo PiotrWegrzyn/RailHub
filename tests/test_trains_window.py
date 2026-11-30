@@ -202,12 +202,12 @@ def test_an_engines_figures_show_the_fuel_it_burns_and_how_far_it_runs_between_s
     assert figures["Range"] == "21 cells"
 
 
-def test_an_engines_figures_say_which_demand_level_put_it_on_sale_and_when_it_was_first_built() -> (
+def test_an_engines_figures_say_which_supply_level_put_it_on_sale_and_when_it_was_first_built() -> (
     None
 ):
     figures = dict(engine_figures(ENGINES["goods"], opened=OPENED_BY["goods"]))
 
-    assert figures["On sale from"] == "Coal demand 7"
+    assert figures["On sale from"] == "Coal supply 12"
     assert figures["First built"] == str(ENGINES["goods"].year)
 
 

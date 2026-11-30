@@ -5,7 +5,7 @@ from imgui_bundle import hello_imgui, imgui
 from screens import FakeTexture, gui_context
 
 from railroads.sim.goods import General, Good, freight_of
-from railroads.sim.tiles import ERAS, Board, Tile, Tiles
+from railroads.sim.tiles import COAL_WINDS_DOWN, ERAS, Board, Tile, Tiles
 from railroads.ui.tiles_window import (
     CARD_GAP,
     CARD_TALL,
@@ -196,15 +196,15 @@ def test_supply_marks_reach_twice_as_far_ahead_as_demand_ones() -> None:
 
 
 def test_a_mark_tells_what_its_level_adds_and_brings() -> None:
-    lines = mark_tip(Board.DEMAND, Tile.FARMING, 7)
+    lines = mark_tip(Board.SUPPLY, Tile.FARMING, 12)
 
-    assert lines == ["Level 7: +31% demand", "New engine for sale: 0-6-2 tank engine"]
+    assert lines == ["Level 12: +9% supply", "New engine for sale: 0-6-2 tank engine"]
 
 
-def test_a_wood_card_tells_its_next_level_puts_up_two_logging_camps_and_a_sawmill() -> None:
+def test_a_wood_card_tells_its_next_level_puts_up_three_drawn_from_its_kinds() -> None:
     line = orders_line(Tile.WOOD, 12)
 
-    assert line == "Puts up 2 × logging camp, sawmill"
+    assert line == "Puts up 3 drawn by rarity from 3 kinds"
 
 
 def test_a_card_shows_the_need_its_goods_meet_where_they_are_one() -> None:
@@ -213,7 +213,7 @@ def test_a_card_shows_the_need_its_goods_meet_where_they_are_one() -> None:
     assert (food, coal) == ((General.PROCESSED_FOOD,), (Good.COAL,))
 
 
-def test_a_farming_card_tells_its_next_level_puts_up_two_of_any_kind() -> None:
-    line = orders_line(Tile.FARMING, 11)
+def test_a_coal_card_tells_its_level_closes_two_mines_once_coal_winds_down() -> None:
+    lines = orders_line(Tile.COAL, COAL_WINDS_DOWN - 1), orders_line(Tile.COAL, COAL_WINDS_DOWN)
 
-    assert line == "Puts up 2 × farming maker of any kind"
+    assert lines == ("Puts up mine", "Closes 2 × mine")
