@@ -45,7 +45,7 @@ from railroads.ui.pixel.models import (
     without_fine,
 )
 from railroads.ui.pixel.train_scale import SCALE
-from railroads.ui.pixel.wagons import SECTION_GOODS, car, dining, section
+from railroads.ui.pixel.wagons import PLANE_PARTS, SECTION_GOODS, car, dining, plane_part, section
 
 type Points = tuple[FloatArray, FloatArray, FloatArray]
 
@@ -5497,7 +5497,8 @@ ENGINES: dict[str, EngineModel] = {
 
 
 # Every look: each engine and tender, each car for a good, loaded or not, and each dining car, of
-# every generation of wagons, and the sections in a maglev's look its cars take behind it.
+# every generation of wagons, each part a full plane wagon may carry, and the sections in a
+# maglev's look its cars take behind it.
 MODELS: dict[object, Callable[[], Model]] = {
     **{(Look.ENGINE, name): model.engine for name, model in ENGINES.items()},
     **{(Look.TENDER, name): model.tender for name, model in ENGINES.items() if model.tender},
@@ -5511,6 +5512,11 @@ MODELS: dict[object, Callable[[], Model]] = {
         for generation in range(1, GENERATIONS + 1)
         for good in Good
         for full in (True, False)
+    },
+    **{
+        (Good.PLANES, True, part, generation): (lambda p=part, n=generation: plane_part(p, n))
+        for generation in range(1, GENERATIONS + 1)
+        for part in PLANE_PARTS
     },
     (Look.SECTION, Look.DINING): lambda: section(None, True),
     **{
