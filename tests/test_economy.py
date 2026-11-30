@@ -420,6 +420,8 @@ def test_farms_take_limestone_machinery_fertiliser_and_diesel_as_their_demand_ti
     [
         (BuildingKind.BRICKWORKS, {"CLAY": 43.0}, Good.BRICKS, 10.0),
         (BuildingKind.BRICKWORKS, {"CLAY": 43.0, "COAL": 10.0}, Good.BRICKS, 20.0),
+        (BuildingKind.BRICKWORKS, {"CLAY": 43.0, "LOGS": 10.0}, Good.BRICKS, 20.0),
+        (BuildingKind.NITROGEN_WORKS, {"GAS": 30.0}, Good.FERTILISER, 30.0),
         (BuildingKind.TANNERY, {"CATTLE": 10.0}, Good.LEATHER, 20.0),
         (BuildingKind.SHOE_FACTORY, {"LEATHER": 6.0}, Good.SHOES, 5.0),
         (BuildingKind.GLASSWORKS, {"SAND": 10.0}, Good.GLASS, 20.0),
@@ -641,8 +643,8 @@ def test_houses_heat_with_logs_or_coal(fuel: str) -> None:
     ("kind", "need", "wanted"),
     [
         (BuildingKind.POWER_PLANT, Need.COAL, 100.0),
-        (BuildingKind.DIESEL_POWER_PLANT, Need.FUEL, 5_000.0),
-        (BuildingKind.GAS_POWER_PLANT, Need.GAS, 1_500.0),
+        (BuildingKind.DIESEL_POWER_PLANT, Need.FUEL, 60.0),
+        (BuildingKind.GAS_POWER_PLANT, Need.GAS, 250.0),
     ],
 )
 def test_each_kind_of_power_plant_burns_only_its_own_fuel(

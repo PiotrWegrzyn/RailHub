@@ -87,6 +87,7 @@ DRAWN_BY_KIND: Mapping[BuildingKind, Mapping[Channel, float]] = MappingProxyType
         },
         BuildingKind.SAUSAGE_MAKER: {Points.POPULATION: 1.0},
         BuildingKind.CHEMICAL_WORKS: {Points.INDUSTRY: 1.5},
+        BuildingKind.NITROGEN_WORKS: {Points.INDUSTRY: 1.5},
         BuildingKind.CEMENT_WORKS: {Points.INDUSTRY: 1.5},
         BuildingKind.GASWORKS: {Points.INDUSTRY: 1.0},
         BuildingKind.DAIRY: {Points.POPULATION: 2.0, Points.INDUSTRY: 1.0},
@@ -102,6 +103,7 @@ SHUNNED_BY: Mapping[BuildingKind, Mapping[Points, float]] = MappingProxyType(
         for kind in (
             BuildingKind.STEEL_MILL,
             BuildingKind.CHEMICAL_WORKS,
+            BuildingKind.NITROGEN_WORKS,
             BuildingKind.CEMENT_WORKS,
             BuildingKind.GASWORKS,
         )

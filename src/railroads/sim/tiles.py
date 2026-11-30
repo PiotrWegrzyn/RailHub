@@ -321,12 +321,21 @@ UNLOCKS: Mapping[tuple[BuildingKind, Need], tuple[Tile, int]] = MappingProxyType
             (kind, Need.LEATHER): (T.VEHICLES, 12)
             for kind in (K.CAR_FACTORY, K.BIG_CAR_FACTORY, K.MEGA_CAR_FACTORY)
         },
+        **{
+            (kind, Need.GAS): (T.OIL, 10)
+            for kind in (K.STEEL_MILL, K.BIG_STEEL_MILL, K.MEGA_STEEL_MILL)
+        },
     }
 )
 # The demand level of a tile from which a kind of works comes up: cola bottling plants once homes
-# start to want cola, saddlers once homes want more of what is made of textiles and leather.
+# start to want cola, saddlers once homes want more of what is made of textiles and leather,
+# nitrogen works once farms start to want fertiliser.
 KIND_OPENED_BY: Mapping[BuildingKind, tuple[Tile, int]] = MappingProxyType(
-    {K.COLA_BOTTLER: UNLOCKS[(K.HOUSE, Need.COLA)], K.SADDLER: (T.HOUSEHOLD, 7)}
+    {
+        K.COLA_BOTTLER: UNLOCKS[(K.HOUSE, Need.COLA)],
+        K.SADDLER: (T.HOUSEHOLD, 7),
+        K.NITROGEN_WORKS: UNLOCKS[(K.FARM, Need.FERTILISER)],
+    }
 )
 
 
@@ -449,7 +458,7 @@ SUPPLY_ORDERS: Mapping[Tile, Orders] = MappingProxyType(
         T.OIL: Orders(1, _one_by_one(K.OIL_WELL, K.REFINERY, K.GASWORKS)),
         T.STEEL: Orders(1, _one_by_one(K.IRON_MINE, K.STEEL_MILL)),
         T.MACHINES: Orders(1, _one_by_one(K.TOOL_WORKS, K.MACHINE_WORKS, K.GUN_FACTORY)),
-        T.CHEMICALS: Orders(1, _one_by_one(K.CHEMICAL_WORKS, K.CEMENT_WORKS)),
+        T.CHEMICALS: Orders(1, _one_by_one(K.CHEMICAL_WORKS, K.NITROGEN_WORKS, K.CEMENT_WORKS)),
         T.COPPER: Orders(1, _one_by_one(K.COPPER_MINE, K.RUBBER_PLANTATION)),
         T.VEHICLES: Orders(1, _one_by_one(K.CAR_FACTORY, K.PLANE_FACTORY, K.TANK_FACTORY)),
         T.MODERN: Orders(

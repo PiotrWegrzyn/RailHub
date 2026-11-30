@@ -77,6 +77,7 @@ class BuildingKind(Keyed):
     ST_PETERS = "St. Peter's Basilica"
     REFINERY = "refinery"
     CHEMICAL_WORKS = "chemical works"
+    NITROGEN_WORKS = "nitrogen works"
     ELECTRONICS_PLANT = "electronics plant"
     CAR_FACTORY = "car factory"
     CAR_DEALER = "car dealer"
@@ -421,6 +422,7 @@ BUILDING_RULES: dict[BuildingKind, BuildingRules] = {
             BuildingKind.TOOL_WORKS,
             BuildingKind.WINERY,
             BuildingKind.CHEMICAL_WORKS,
+            BuildingKind.NITROGEN_WORKS,
             BuildingKind.ELECTRONICS_PLANT,
             BuildingKind.CAR_DEALER,
             BuildingKind.JEWELLER,
@@ -484,9 +486,9 @@ GREW_FROM: dict[BuildingKind, BuildingKind] = {
     grown: kind for kind, kinds in MERGED.items() for grown in kinds
 }
 
-# How much of a cell big and mega works take at least: half of it, and two thirds.
+# How much of a cell big and mega works take at least: half of it, and all of it.
 BIG_SPACE = CELL_SPACE // 2
-MEGA_SPACE = CELL_SPACE * 2 // 3
+MEGA_SPACE = CELL_SPACE
 
 for _grown, _kind in GREW_FROM.items():
     _least = BIG_SPACE if _grown.name.startswith("BIG_") else MEGA_SPACE
