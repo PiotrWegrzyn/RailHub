@@ -157,6 +157,7 @@ BUILDING_SPRITES = {
     BuildingKind.WINERY: "winery",
     BuildingKind.REFINERY: "refinery",
     BuildingKind.CHEMICAL_WORKS: "chemical_works",
+    BuildingKind.NITROGEN_WORKS: "nitrogen_works",
     BuildingKind.ELECTRONICS_PLANT: "electronics_plant",
     BuildingKind.CAR_FACTORY: "car_factory",
     BuildingKind.CAR_DEALER: "car_dealer",

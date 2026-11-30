@@ -65,6 +65,7 @@ _RARITY: dict[B, Tier] = {
     B.CATHEDRAL: L,
     B.REFINERY: R,
     B.CHEMICAL_WORKS: R,
+    B.NITROGEN_WORKS: R,
     B.ELECTRONICS_PLANT: E,
     B.CAR_FACTORY: E,
     B.CAR_DEALER: E,
