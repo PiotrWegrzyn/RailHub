@@ -253,7 +253,8 @@ class TrainLayer:
     def _parts(train: Train, railway: Railway | None = None) -> list[tuple[object, float]]:
         """Each part of the train and how far its middle is behind the train's front, in cells:
         each car of the generation of wagons it is of on `railway`, or with none the one asked
-        for, up to the newest its engine pulls, and behind a maglev in the maglev's look."""
+        for, up to the newest its engine pulls, and behind a maglev in the maglev's look, and
+        last the second engine at its back if it has one."""
         model = ENGINES[train.engine]
         parts: list[tuple[object, float]] = [((Look.ENGINE, train.engine), model.half)]
         back = 2 * model.half
@@ -267,6 +268,8 @@ class TrainLayer:
             back += COUPLING + half
             parts.append((look, back))
             back += half
+        if model.tail is not None:
+            parts.append(((Look.TAIL, train.engine), back + COUPLING + model.tail_half))
         return [(look, middle * SCALE) for look, middle in parts]
 
     def _in_sight(self, railway: Railway, origin: tuple[int, int], scale: float) -> list[Train]:
