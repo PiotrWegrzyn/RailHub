@@ -91,6 +91,9 @@ class SignalLayer:
         self._spread_for: tuple[list[SignalSpot], npt.NDArray[np.float64]] | None = None
         self._placed_for: tuple[list[SignalSpot], tuple[npt.NDArray[np.float64], ...]] | None = None
         self._spots_for: tuple[Blocks, Blocks, list[SignalSpot], list[bool]] | None = None
+        # The signals cleared and occupied, by rails and guideways, for the frame they were found
+        # on: the far and the near signals are drawn on the same frame.
+        self._states_for: tuple[int, dict[bool, set], dict[bool, set]] | None = None
 
     def _spots(self, constructions: Constructions) -> tuple[list[SignalSpot], list[bool]]:
         """The signals of the rails and of the maglev guideways, and whether each stands on a
@@ -144,6 +147,24 @@ class SignalLayer:
         self._placed_for = (spots, placed)
         return placed
 
+    def _states(
+        self, railway: Railway
+    ) -> tuple[dict[bool, set[tuple[Cell, Point]]], dict[bool, set[tuple[Cell, Point]]]]:
+        """The signals cleared for a train and those whose block a train is in, by rails and
+        guideways, found once a frame."""
+        frame = imgui.get_frame_count()
+        kept = self._states_for
+        if kept is not None and kept[0] == frame:
+            return kept[1], kept[2]
+        cleared: dict[bool, set[tuple[Cell, Point]]] = {}
+        occupied: dict[bool, set[tuple[Cell, Point]]] = {}
+        for level in (False, True):
+            trains = [t for t in railway.trains if ENGINES[t.engine].maglev == level]
+            cleared[level] = cleared_signals(trains)
+            occupied[level] = occupied_signals(blocks_of(railway.constructions, level), trains)
+        self._states_for = (frame, cleared, occupied)
+        return cleared, occupied
+
     def draw(
         self,
         draw_list: imgui.ImDrawList,
@@ -179,12 +200,7 @@ class SignalLayer:
         if not indices.size:
             return
         hidden = self.world.underground_all(xs[indices].tolist(), ys[indices].tolist())
-        cleared: dict[bool, set[tuple[Cell, Point]]] = {}
-        occupied: dict[bool, set[tuple[Cell, Point]]] = {}
-        for level in (False, True):
-            trains = [t for t in railway.trains if ENGINES[t.engine].maglev == level]
-            cleared[level] = cleared_signals(trains)
-            occupied[level] = occupied_signals(blocks_of(railway.constructions, level), trains)
+        cleared, occupied = self._states(railway)
         step = min(1.0, imgui.get_io().delta_time / SWING)
         up = float(np.hypot(*projection.matrix[:, 0])) * HEIGHT_PER_WIDTH * scale
         masts = per_cell >= MASTS_FROM
