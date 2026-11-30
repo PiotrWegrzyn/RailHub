@@ -19,13 +19,14 @@ from railroads.sim.tilemap import Deposit, Relief, Terrain, TileMap
 from railroads.ui.biomes import Biome, biome_grid
 from railroads.ui.building_spots import (
     EASTER_EGG_SEED,
+    FARMSTEAD_HEADLAND,
+    FARMSTEAD_OUT,
     Plot,
     behind_headland,
     easter_egg,
-    farmstead_offset,
+    farmstead_turn,
     field_middle,
     first_edge,
-    in_clearing,
     plots_of,
 )
 from railroads.ui.pixel.ground_palette import (
@@ -180,6 +181,7 @@ from railroads.ui.pixel.ground_palette import (
     ROLL_RANGE,
     ROLL_SPAN,
     ROLL_STEP,
+    ROW_TURNS,
     SAND,
     SAUCER_CIRCLE,
     SHADE_REACH,
@@ -1332,8 +1334,10 @@ class Ground:
         if not field.any():
             return cover
         pick = row * 7 + col * 13
-        across, along = (x - fx, y - fy) if pick % 2 else (y - fy, x - fx)
-        u, w = across[field] * FIELD_STRIPES, along[field] * FIELD_STRIPES
+        turn = ROW_TURNS[pick % 2]
+        ax, ay = np.float32(math.cos(turn)), np.float32(math.sin(turn))
+        dx, dy = x[field] - np.float32(fx), y[field] - np.float32(fy)
+        u, w = (dy * ax - dx * ay) * FIELD_STRIPES, (dx * ax + dy * ay) * FIELD_STRIPES
         px, py = ix[field], iy[field]
         grain = (table_hash(px, py, 71) - 0.5)[:, None]
         gx, gy = x[field].astype(np.float32), y[field].astype(np.float32)
@@ -1349,7 +1353,7 @@ class Ground:
             ears = (table_hash(px, py, 72) > 0.8) & (fu > 0.25) & (fu < 0.8)
             out[ears] += (WHEAT_EARS - out[ears]) * 0.6
         elif crop == BuildingKind.MAIZE_FIELD:
-            out[:] = maize(fu, line, w, px, py, pick % 2 == 0) * (1 + 0.12 * grain)
+            out[:] = maize(fu, line, w, px, py, True) * (1 + 0.12 * grain)
         else:
             qx, qy = (px + np.float32(0.5)) / k, (py + np.float32(0.5)) / k
             out[:] = crop_look(crop, fu, line, w, gx, gy, qx, qy, px, py, grain)
@@ -1390,7 +1394,8 @@ class Ground:
         plantation takes up: each crown lit on the side towards the light, with its shadow on
         the ground beside it, and some bearing fruit, over ground of the grove's own colour
         laid thinly over the grass, the whole lit and tinted like the plains round it, but no
-        tree in the clearing round its farmstead (building_spots.in_clearing). Returns how
+        tree behind the headland in front of its farmstead (FARMSTEAD_HEADLAND), the rows running
+        along an edge of the hex in step with the farmstead (ROW_TURNS). Returns how
         fully each pixel of the block the grove covers."""
         grid = self.tile_map.grid
         row, col = plot.cell
@@ -1406,17 +1411,20 @@ class Ground:
         gx, gy = x[ground].astype(np.float32), y[ground].astype(np.float32)
         fade = self._feathered(ground, gx, gy, k)
         here = fade * GROVE_FLOOR
-        u = (x[ground] - fx) * grove.rows + 0.5
-        v = (y[ground] - fy) * grove.rows + 0.5
-        du, dv = u - np.round(u), v - np.round(v)
+        ax, ay = np.float32(math.cos(ROW_TURNS[0])), np.float32(math.sin(ROW_TURNS[0]))
+        ox, oy = x[ground] - np.float32(fx), y[ground] - np.float32(fy)
+        u = (ox * ax + oy * ay) * grove.rows + 0.5
+        v = (oy * ax - ox * ay) * grove.rows + 0.5
+        cu, cv = u - np.round(u), v - np.round(v)
         if grove.hedge:
-            du = np.zeros_like(du)
-        sx, sy = farmstead_offset(first_edge(row, col))
-        planted = ~in_clearing(
-            (np.round(u) - 0.5) / grove.rows - np.float32(sx),
-            (np.round(v) - 0.5) / grove.rows - np.float32(sy),
-            grove.crown / grove.rows,
-        )
+            cu = np.zeros_like(cu)
+        du, dv = cu * ax - cv * ay, cu * ay + cv * ax
+        su, sv = (np.round(u) - 0.5) / grove.rows, (np.round(v) - 0.5) / grove.rows
+        tx, ty = su * ax - sv * ay, su * ay + sv * ax
+        turn = farmstead_turn(first_edge(row, col))
+        toward = tx * np.float32(math.cos(turn)) + ty * np.float32(math.sin(turn))
+        reach = FARMSTEAD_OUT - FARMSTEAD_HEADLAND - grove.crown / grove.rows
+        planted = toward <= np.float32(reach)
         near = np.hypot(du, dv)
         shadow = (np.hypot(du - 0.12, dv - 0.1) < grove.crown) & planted
         colors[shadow] = SHADOW_COLOUR

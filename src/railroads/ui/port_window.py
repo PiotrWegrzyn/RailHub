@@ -23,9 +23,9 @@ from railroads.sim.ports import (
     Slot,
     Tier,
 )
-from railroads.ui.ornate import begin_ornate, end_ornate, keep_in_front, section
-from railroads.ui.stations_window import look_at_button
-from railroads.ui.theme import BRASS, SIDE_WINDOW_POS, colored, good_icon, rgba_u32, tip
+from railroads.ui import kit
+from railroads.ui.ornate import keep_in_front, section
+from railroads.ui.theme import SIDE_WINDOW_POS, good_icon, rgba_u32, tip
 
 WINDOW_WIDTH = 440.0
 AMOUNT_AT = 190.0
@@ -83,12 +83,17 @@ class PortWindow:
         imgui.set_next_window_pos(SIDE_WINDOW_POS, imgui.Cond_.first_use_ever.value)
         imgui.set_next_window_size_constraints((WINDOW_WIDTH, 0), (WINDOW_WIDTH, 2000))
         flags = imgui.WindowFlags_.always_auto_resize.value
-        title = f"{fa.ICON_FA_ANCHOR}  {port_name(growth, cell)}###port"
-        expanded, still_open = begin_ornate(title, flags)
+        expanded, still_open = kit.begin_window(
+            f"{port_name(growth, cell)}###port",
+            fa.ICON_FA_ANCHOR,
+            flags,
+            lamps=(PORT_KINDS.index(kind) + 1, len(PORT_KINDS)),
+            buttons=[(fa.ICON_FA_CROSSHAIRS, "Look at it on the map", lambda: look_at(cell))],
+        )
         keep_in_front()
         if expanded:
             self._draw_body(growth, cell, kind, port, look_at, shares)
-        end_ornate()
+        kit.end_window()
         if not still_open:
             self.cell = None
 
@@ -102,19 +107,19 @@ class PortWindow:
         shares: Callable[[Cell, BuildingKind], None],
     ) -> None:
         ports = growth.ports
-        imgui.align_text_to_frame_padding()
-        colored(BRASS, f"Level {PORT_KINDS.index(kind) + 1} of {len(PORT_KINDS)}")
-        imgui.same_line()
         imgui.text_disabled(MERGES_INTO[kind])
-        imgui.same_line()
-        look_at_button(cell, look_at)
         held = int(growth.owners.shares(kind)[cell])
+        right = imgui.get_cursor_pos_x() + imgui.get_content_region_avail().x
         imgui.align_text_to_frame_padding()
-        imgui.text_disabled(f"You own {held} of {SHARES} shares")
-        imgui.same_line()
-        if imgui.small_button(f"{fa.ICON_FA_CHART_PIE}  Shares"):
+        if held:
+            imgui.text(f"Yours: {held:,} of {SHARES:,} shares")
+        else:
+            imgui.text_disabled(f"{SHARES:,} shares, none yours")
+        label = "Shares"
+        imgui.same_line(right - imgui.calc_text_size(label).x - 2 * kit.BUTTON_PADDING[0])
+        if kit.button(f"{label}##port shares"):
             shares(cell, kind)
-        section("Gives")
+        section("Supply")
         for slot in port.gives:
             _good_row(slot.good, slot.tier, f"{ports.amount(slot):,.0f} a month", _source(slot))
         for good, landed in port.landed.items():
@@ -122,7 +127,7 @@ class PortWindow:
                 _good_row(good, None, f"{landed:,.0f} landed", "by ship")
         if not port.gives and not port.landed:
             imgui.text_disabled("Nothing")
-        section("Takes")
+        section("Demand")
         for slot in port.takes:
             _good_row(slot.good, slot.tier, f"{ports.amount(slot):,.0f} a month", _source(slot))
         for good in port.ships:
@@ -144,7 +149,7 @@ class PortWindow:
         choices = growth.ports.pick_choices()
         picked = port.pick
         label = "none" if picked is None else f"{picked.good.value} ({picked.tier.value})"
-        imgui.set_next_item_width(WINDOW_WIDTH - 40)
+        imgui.set_next_item_width(-1)
         if imgui.begin_combo("##pick", label):
             if imgui.selectable("none", picked is None)[0]:
                 growth.ports.pick(cell, None)
@@ -167,9 +172,8 @@ class PortWindow:
             imgui.same_line()
             imgui.text(f"{good.value} to {port_name(growth, to)}")
             imgui.same_line()
-            if imgui.small_button(f"{fa.ICON_FA_TIMES}##stop{good.value}"):
+            if kit.round_button(fa.ICON_FA_TIMES, f"##stop{good.value}", "Stop shipping it", 24.0):
                 ports.ship(cell, good, None)
-            tip("Stop shipping it")
         targets = [other for other in ports.controlled() if other != cell]
         if not targets:
             imgui.text_disabled("Control another port to ship goods to it")
@@ -178,14 +182,18 @@ class PortWindow:
             goods = [good for good in ports.ship_choices() if good not in port.ships]
             self._good = min(self._good, len(goods) - 1)
             self._target = min(self._target, len(targets) - 1)
-            imgui.set_next_item_width(150)
+            ship = f"{fa.ICON_FA_SHIP}  Ship"
+            spacing = imgui.get_style().item_spacing.x
+            button = imgui.calc_text_size(ship).x + 2 * kit.BUTTON_PADDING[0]
+            combo = (imgui.get_content_region_avail().x - button - 2 * spacing) / 2
+            imgui.set_next_item_width(combo)
             _, self._good = imgui.combo("##ship good", self._good, [g.value for g in goods])
             imgui.same_line()
-            imgui.set_next_item_width(170)
+            imgui.set_next_item_width(combo)
             names = [port_name(growth, other) for other in targets]
             _, self._target = imgui.combo("##ship to", self._target, names)
             imgui.same_line()
-            if imgui.button(f"{fa.ICON_FA_SHIP}  Ship"):
+            if kit.button(ship, main=True):
                 said = ports.ship(cell, goods[self._good], targets[self._target])
                 self._said = said or ""
             tip(

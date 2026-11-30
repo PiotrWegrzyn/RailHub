@@ -11,10 +11,11 @@ from railroads.sim.goods import Good
 from railroads.sim.grids import Cell
 from railroads.sim.railway import Railway
 from railroads.sim.station_goods import StationGoods
+from railroads.ui import kit
 from railroads.ui.demand_view import draw_demand_line
 from railroads.ui.ornate import begin_ornate, end_ornate
+from railroads.ui.palette import HELD_FILL
 from railroads.ui.theme import (
-    BRASS_DARK,
     LIST_TABLE_FLAGS,
     SIDE_WINDOW_TOP,
     draw_good_icon,
@@ -36,6 +37,8 @@ GOOD_GAP = 6.0
 LINE_GAP = 2.0
 # The least of a good the station holds for it to show.
 SHOWN_AMOUNT = 0.5
+# How wide the stockpile's bar is with its good's icon.
+STOCK_WIDTH = 150.0
 
 
 def window_height(stations: int, room: float) -> float:
@@ -53,14 +56,18 @@ def window_place(width: float, height: float) -> tuple[float, float]:
     return x, max(8.0, y)
 
 
-def stock_bar(goods: StationGoods, size: tuple[float, float]) -> None:
-    """A stockpile bar filled as far as the fullest kind of freight, against the most of each
-    the station holds."""
+def stock_bar(goods: StationGoods, width: float) -> None:
+    """The icon of the kind of freight the station holds most of and a stockpile bar, `width`
+    wide in all, filled as far as that kind against the most of each the station holds."""
     good, held = goods.fullest
-    label = f"{held:.0f}/{goods.limit:.0f}" + (f" {good.value}" if good else "")
-    imgui.push_style_color(imgui.Col_.plot_histogram, imgui.ImVec4(*BRASS_DARK))
-    imgui.progress_bar(min(1.0, held / goods.limit), size, label)
-    imgui.pop_style_color()
+    imgui.dummy((GOOD_ICON, imgui.get_frame_height()))
+    if good is not None:
+        low = imgui.get_item_rect_min()
+        top = low.y + (imgui.get_frame_height() - GOOD_ICON) / 2
+        draw_good_icon(imgui.get_window_draw_list(), good, (low.x, top), GOOD_ICON)
+        tip(f"Most of all it holds {good.value}")
+    imgui.same_line(0, 4)
+    kit.bar(held, goods.limit, HELD_FILL, width - GOOD_ICON - 4)
 
 
 def counted(goods: Mapping[Good, float]) -> list[tuple[Good, int]]:
@@ -134,10 +141,9 @@ def fitting_on_a_line(widths: list[float], room: float) -> int:
 
 
 def look_at_button(station: Cell, look_at: Callable[[Cell], None]) -> None:
-    """A small crosshair button that turns the map to the station."""
-    if imgui.small_button(fa.ICON_FA_CROSSHAIRS):
+    """A small round crosshair button that turns the map to the station."""
+    if kit.round_button(fa.ICON_FA_CROSSHAIRS, f"##look{station}", "Look at this station", 24.0):
         look_at(station)
-    tip("Look at this station")
 
 
 @dataclass
@@ -218,7 +224,7 @@ class StationsWindow:
             open_station(station)
         tip("Open this station's details")
         imgui.table_next_column()
-        stock_bar(goods, (110, 0))
+        stock_bar(goods, STOCK_WIDTH)
         imgui.table_next_column()
         draw_good_counts(goods.freight(), "empty", "in the stockpile")
         bottom = max(bottom, imgui.get_item_rect_max().y)

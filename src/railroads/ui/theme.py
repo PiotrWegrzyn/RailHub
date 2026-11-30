@@ -204,6 +204,9 @@ GOOD_COLORS: Mapping[Good, Rgba] = {
 }
 CAR_EMPTY = (0.17, 0.15, 0.13, 1.0)
 CAR_LOADED = (0.62, 0.45, 0.2, 0.75)
+PAGE_COLOURS.update(
+    {CAR_EMPTY: palette.from_hex("#D9CAB4"), CAR_LOADED: (*palette.BRONZE[:3], 0.75)}
+)
 CHIP_SIZE = (24.0, 28.0)
 CHIP_ICON = 20.0
 # On-screen size of a good's icon; the texture holds each icon this many times over, so that the
@@ -278,7 +281,7 @@ def apply_theme() -> None:
         imgui.Col_.text_disabled: TEXT_DIM,
         imgui.Col_.window_bg: PANEL,
         imgui.Col_.child_bg: (0.0, 0.0, 0.0, 0.0),
-        imgui.Col_.popup_bg: (0.13, 0.11, 0.1, 0.98),
+        imgui.Col_.popup_bg: (*palette.WALNUT[:3], 0.98),
         imgui.Col_.border: BORDER,
         imgui.Col_.frame_bg: FRAME,
         imgui.Col_.frame_bg_hovered: FRAME_HOVER,

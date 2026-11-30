@@ -67,13 +67,16 @@ COLUMNS = (
     Column("Train", 3.0, stretch=True),
     Column("Schedule", 1.2, stretch=True),
     Column("Last round", 78.0),
-    Column("Cars", 110.0),
+    Column("Cars", 0.0),
 )
 PICK, TRAIN, SCHEDULE, LAST_ROUND, CARRYING = range(len(COLUMNS))
 LAST_ROUND_TIP = (
     "What its last whole round earned: its cargo's worth where it was unloaded,\n"
     "less its fuel and car trips"
 )
+# The room a column's head leaves after its title for the arrow showing the table is sorted by
+# it.
+SORT_ARROW = 20.0
 # The least of a good a train carries for it to count among what it carries.
 SHOWN_LOAD = 0.5
 
@@ -275,7 +278,11 @@ class TrainTable:
                 own |= imgui.TableColumnFlags_.default_sort.value
             if number == PICK:
                 own |= imgui.TableColumnFlags_.no_sort.value
-            imgui.table_setup_column(column.title, own, column.width)
+            width = column.width
+            if number == CARRYING:
+                own |= imgui.TableColumnFlags_.no_resize.value
+                width = cars_width(rows)
+            imgui.table_setup_column(column.title, own, width)
         imgui.table_set_column_enabled(PICK, picking)
         imgui.table_set_column_enabled(SCHEDULE, schedules)
         self._draw_headers(picking)
@@ -342,13 +349,13 @@ class TrainTable:
         line = imgui.get_text_line_height()
         text_left = low.x + ICON_BOX[0] + 10
         top = low.y + (TRAIN_ROW_HEIGHT - 2 * line) / 2
-        draw_list.push_clip_rect((text_left, low.y), (left + room, low.y + TRAIN_ROW_HEIGHT), True)
-        draw_list.add_text((text_left, top), color_u32(BRASS if chosen else TEXT), row.title)
+        width = left + room - text_left - 4
+        title, heading = shortened(row.title, width), shortened(row.heading, width)
+        draw_list.add_text((text_left, top), color_u32(BRASS if chosen else TEXT), title)
         status = GONE if row.stuck else TEXT_DIM
-        draw_list.add_text((text_left, top + line), color_u32(status), row.heading)
-        draw_list.pop_clip_rect()
-        if imgui.is_item_hovered() and imgui.calc_text_size(row.heading).x > room - ICON_BOX[0]:
-            imgui.set_tooltip(row.heading)
+        draw_list.add_text((text_left, top + line), color_u32(status), heading)
+        if imgui.is_item_hovered() and (title, heading) != (row.title, row.heading):
+            imgui.set_tooltip(f"{row.title}\n{row.heading}")
         if picking:
             imgui.table_set_column_index(PICK)
             imgui.set_cursor_pos_y(
@@ -362,7 +369,12 @@ class TrainTable:
                 else:
                     self.picked.discard(name)
             tip("Pick it to upgrade or sell with the other trains picked")
-        _cell(SCHEDULE, row.schedule or "-", TEXT_DIM)
+        if imgui.table_set_column_index(SCHEDULE):
+            schedule = row.schedule or "-"
+            shown = shortened(schedule, imgui.get_content_region_avail().x)
+            _cell(SCHEDULE, shown, TEXT_DIM)
+            if shown != schedule:
+                tip(schedule)
         if row.last_round is None:
             _cell(LAST_ROUND, "-", TEXT_DIM)
         else:
@@ -408,6 +420,24 @@ def _cell(column: int, text: str, colour: tuple[float, float, float, float] | No
         imgui.text(text)
     else:
         colored(colour, text)
+
+
+def shortened(text: str, room: float) -> str:
+    """The text as it fits in `room`: whole, or cut short with dots."""
+    if imgui.calc_text_size(text).x <= room:
+        return text
+    while len(text) > 1 and imgui.calc_text_size(f"{text}...").x > room:
+        text = text[:-1]
+    return f"{text.rstrip()}..."
+
+
+def cars_width(rows: list[Row]) -> float:
+    """How wide the column of the cars trains pull is: as wide as the longest train's cars, or
+    its head and the words for none if wider, leaving the rest of the table to the names."""
+    most = max((len(row.wagons) for row in rows), default=0)
+    wagons = most * WAGON[0] + max(most - 1, 0) * WAGON_GAP
+    head = imgui.calc_text_size(COLUMNS[CARRYING].title).x + SORT_ARROW
+    return max(wagons, head, imgui.calc_text_size("no cars").x)
 
 
 def _draw_wagons(wagons: tuple[Car, ...]) -> None:

@@ -78,6 +78,9 @@ UP_LEFT = [(1, 1), (2, 1), (2, 2)]
 
 
 FIELD_STRIPES = 9
+# Which ways a field's rows and a grove's trees run on the ground, in radians: along one of the
+# two edges of the hex that meet behind the field, in step with the farmstead's wings there.
+ROW_TURNS = (math.pi / 6, 5 * math.pi / 6)
 # Crops other than wheat and maize grow along each stripe in FIELD_CLUMPS clumps a stripe's length,
 # each a round mass of leaves CLUMP_ROUND times as long along the row as it is across it, its rim
 # ruffled by noise over CLUMP_RUFFLE cells.

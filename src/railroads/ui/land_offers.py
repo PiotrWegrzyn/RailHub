@@ -10,17 +10,20 @@ from dataclasses import dataclass, field
 
 import numpy as np
 from imgui_bundle import hello_imgui, imgui
+from imgui_bundle import icons_fontawesome_4 as fa
 
 from railroads.sim.finance import Finances
 from railroads.sim.grids import HEX_RADIUS, HEX_ROW_STEP
 from railroads.sim.lots import Lot, Lots
 from railroads.sim.tilemap import TileMap
+from railroads.ui import kit
 from railroads.ui.ground_picture import cell_colors
 from railroads.ui.iso_camera import IsoCamera, Vec2
 from railroads.ui.theme import BRASS, BRASS_DARK, GONE, OVERLAY, colored, rgba_u32
 from railroads.words import dollars
 
-CONFIRM_POPUP = "Buy land?"
+CONFIRM_POPUP = "Buy land###buy land"
+CONFIRM_WIDTH = 380.0
 # How the world map is shown under a lot, and the shade over it, lighter on the one hovered.
 LAND_TINT = (0.82, 0.82, 0.82, 1.0)
 SHADE = (0.05, 0.04, 0.03, 0.42)
@@ -282,29 +285,29 @@ class LandOffers:
         """The window asking to confirm buying the lot clicked."""
         if self.asked is not None and not imgui.is_popup_open(CONFIRM_POPUP):
             imgui.open_popup(CONFIRM_POPUP)
-        flags = imgui.WindowFlags_.always_auto_resize.value
-        if not imgui.begin_popup_modal(CONFIRM_POPUP, None, flags)[0]:
+        shown, still_open = kit.begin_dialog(CONFIRM_POPUP, fa.ICON_FA_MAP, CONFIRM_WIDTH)
+        if not shown:
             return
         if lots is None or self.asked is None:
             imgui.close_current_popup()
-            imgui.end_popup()
+            kit.end_dialog()
             return
         price = lots.price()
-        imgui.text(f"Do you confirm buying this land for {dollars(price)}?")
-        imgui.text_disabled("It grows up to this year first, as the rest of the map did.")
+        imgui.text_wrapped(
+            f"This land costs {dollars(price)}. It grows up to this year first, as the rest of "
+            "the map did."
+        )
         afford = finances.can_afford(price)
         if not afford:
             colored(GONE, f"You have {dollars(finances.cash)}.")
-        imgui.begin_disabled(not afford)
-        if imgui.button("Buy"):
+        buy, cancel = kit.dialog_buttons(f"Buy for {dollars(price)}", "Cancel", afford)
+        if buy:
             self.wanted, self.asked = self.asked, None
             imgui.close_current_popup()
-        imgui.end_disabled()
-        imgui.same_line()
-        if imgui.button("Cancel") or imgui.is_key_pressed(imgui.Key.escape):
+        elif cancel or not still_open:
             self.asked = None
             imgui.close_current_popup()
-        imgui.end_popup()
+        kit.end_dialog()
 
 
 # A chain link's half sizes on screen, seen face on and edge on.

@@ -5,7 +5,7 @@ and supply levels put it up less often. Measured on the maps of 1950 (docs/propo
 set by hand; big and mega works are as rare as the works they grew from, one-off buildings
 legendary."""
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from types import MappingProxyType
 
 from railroads.sim.constructions import GREW_FROM, ONE_OFFS
@@ -154,3 +154,33 @@ RARITY: Mapping[B, Tier] = MappingProxyType(
 
 # How many times what a works takes its goods are worth, as a guide to pricing them, by rarity.
 WORTH_OVER_INPUTS: Mapping[Tier, float] = MappingProxyType({C: 1.5, R: 2.0, E: 3.0, L: 5.0})
+
+
+# How likely a supply level draws each building of its pool, by its rarity
+# (railroads.sim.tiles.SUPPLY_ORDERS), and the most of the draws a rarer colour may take however
+# many of its buildings the pool holds; what it would take over that goes to the commoner ones.
+DRAW_WEIGHTS: Mapping[Tier, float] = MappingProxyType({C: 10, R: 4, E: 1, L: 0.4})
+DRAW_CAPS: Mapping[Tier, float] = MappingProxyType({R: 0.3, E: 0.07, L: 0.03})
+COMMONEST_FIRST = (C, R, E, L)
+
+
+def colour_shares(pool: Iterable[B]) -> dict[Tier, float]:
+    """The share of a supply tile's draws each rarity in its pool gets: every building its
+    colour's weight (DRAW_WEIGHTS), a rarer colour no more than its cap (DRAW_CAPS), the rest
+    shared by the commoner colours as they were."""
+    weights: dict[Tier, float] = {}
+    for kind in pool:
+        tier = RARITY[kind]
+        weights[tier] = weights.get(tier, 0.0) + DRAW_WEIGHTS[tier]
+    total = sum(weights.values())
+    shares = {tier: weight / total for tier, weight in weights.items()}
+    for tier in reversed(COMMONEST_FIRST[1:]):
+        over = shares.get(tier, 0.0) - DRAW_CAPS[tier]
+        commoner = [t for t in COMMONEST_FIRST[: COMMONEST_FIRST.index(tier)] if t in shares]
+        if over <= 0 or not commoner:
+            continue
+        shares[tier] = DRAW_CAPS[tier]
+        held = sum(shares[t] for t in commoner)
+        for t in commoner:
+            shares[t] += over * shares[t] / held
+    return shares

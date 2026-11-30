@@ -15,7 +15,7 @@ level below takes away its share of the years before (BEFORE_BASE).
 Once every supply tile reaches the level of the next era (ERAS), the era comes with the next
 generation of wagons and its new tiles, on both boards at the lowest level on that board. A
 good, the buildings that make it and those there only to buy it come into the game with its era:
-its tile's, or a later one of its own (GOOD_ERAS).
+its tile's, or one of its own (GOOD_ERAS): silver and gold were dug long before steel came.
 
 What a unit of a tile's goods earns is its PRICE LIST: (demand ÷ supply) ** PRICE_POWER of its
 base, worked out from the levels alone, so it changes only when a tile goes up a level, and the
@@ -69,7 +69,7 @@ G = Good
 TILE_GOODS: Mapping[Tile, tuple[Good, ...]] = MappingProxyType(
     {
         Tile.COAL: (G.COAL,),
-        Tile.ORE: (G.CLAY, G.LIMESTONE, G.SAND, G.SALT, G.SILVER),
+        Tile.ORE: (G.CLAY, G.LIMESTONE, G.SAND, G.SALT),
         Tile.WOOD: (G.LOGS, G.PLANKS, G.WOOD_CHIPS, G.BARRELS),
         Tile.FARMING: (
             G.WHEAT,
@@ -126,9 +126,9 @@ TILE_GOODS: Mapping[Tile, tuple[Good, ...]] = MappingProxyType(
         ),
         Tile.PASSENGERS: (G.PASSENGERS,),
         Tile.MAIL: (G.MAIL, G.PAPER, G.NEWSPAPERS),
-        Tile.LUXURIES: (G.GOLD, G.DIAMONDS, G.INCENSE, G.LUXURIES, G.PORCELAIN, G.FURS, G.SILK),
+        Tile.LUXURIES: (G.DIAMONDS, G.INCENSE, G.LUXURIES, G.PORCELAIN, G.FURS, G.SILK),
         Tile.OIL: (G.OIL, G.FUEL, G.GAS),
-        Tile.STEEL: (G.STEEL, G.IRON),
+        Tile.STEEL: (G.STEEL, G.IRON, G.SILVER, G.GOLD),
         Tile.MACHINES: (G.TOOLS, G.MACHINERY, G.GUNS),
         Tile.CHEMICALS: (G.CHEMICALS, G.CEMENT, G.FERTILISER),
         Tile.COPPER: (G.COPPER, G.RUBBER),
@@ -222,10 +222,11 @@ BEFORE_BASE: Mapping[Tile, tuple[float, float]] = MappingProxyType(
 # The supply level each period begins at; a level counts in the last period begun below it.
 PERIODS = (1, 8, 14, 17, 21, 25, 30)
 # The share of its base every supply level above it adds to a tile, by period: about eight times
-# its base by 2050, more a level later on, so that its price falls evenly against demand.
+# its base by 2050, more a level later on, so that its price falls evenly against demand; coal
+# winds down in the last period, every level making less (COAL_WINDS_DOWN).
 SUPPLY_STEPS: Mapping[Tile, tuple[float, ...]] = MappingProxyType(
     {
-        T.COAL: (0.0, 0.12, 0.14, 0.18, 0.23, 0.31, 0.51),
+        T.COAL: (0.0, 0.12, 0.14, 0.18, 0.23, 0.31, -0.25),
         T.ORE: (0.0, 0.12, 0.14, 0.18, 0.23, 0.31, 0.51),
         T.WOOD: (0.0, 0.09, 0.14, 0.18, 0.23, 0.31, 0.51),
         T.FARMING: (0.0, 0.09, 0.14, 0.18, 0.23, 0.31, 0.51),
@@ -339,26 +340,6 @@ KIND_OPENED_BY: Mapping[BuildingKind, tuple[Tile, int]] = MappingProxyType(
 )
 
 
-@dataclass(frozen=True, slots=True)
-class Orders:
-    """What every level a supply tile goes up puts up on the map (railroads.sim.growth): `each`
-    of the lots on its list, round and round from where its level leaves off, so a level
-    starts where the one before ended. A lot is one building of one of its kinds, drawn by
-    how likely each is to come up on the map now."""
-
-    each: int
-    lots: tuple[tuple[BuildingKind, ...], ...]
-
-    def at(self, level: int) -> list[tuple[BuildingKind, ...]]:
-        """The lots the level a tile reaches puts up, in order; the ones after them follow if
-        any of these can't come up."""
-        if not self.lots:
-            return []
-        first = (level - 1) * self.each
-        many = max(len(self.lots), self.each)
-        return [self.lots[(first + step) % len(self.lots)] for step in range(many)]
-
-
 _FARMING = (
     K.FARM,
     K.POTATO_FARM,
@@ -379,7 +360,6 @@ _FARMING = (
 )
 _ANIMALS = (K.CATTLE_RANCH, K.PIG_FARM, K.SHEEP_FARM, K.CHICKEN_FARM, K.FISHERY)
 _LUXURIES = (
-    K.GOLD_MINE,
     K.DIAMOND_MINE,
     K.INCENSE_GROVE,
     K.CARPET_WEAVER,
@@ -400,23 +380,44 @@ _LUXURIES = (
 )
 
 
-def _one_by_one(*kinds: BuildingKind) -> tuple[tuple[BuildingKind, ...], ...]:
-    return tuple((kind,) for kind in kinds)
+@dataclass(frozen=True, slots=True)
+class Orders:
+    """What every level a supply tile goes up puts up on the map (railroads.sim.growth): `each`
+    buildings drawn from its pool by rarity (railroads.sim.rarity.colour_shares), a kind listed
+    twice twice as likely; from level `closes_from` on it puts up none and closes `closes` of
+    the pool's buildings instead."""
+
+    each: int
+    pool: tuple[BuildingKind, ...]
+    closes_from: int | None = None
+    closes: int = 0
+
+    def closing(self, level: int) -> int:
+        """How many of the pool's buildings a level the tile reaches closes."""
+        return self.closes if self.closes_from is not None and level >= self.closes_from else 0
+
+    def draws(self, level: int) -> int:
+        """How many buildings a level the tile reaches puts up."""
+        return 0 if self.closing(level) else self.each
 
 
-# What a supply level of each tile puts up: one of every raw producer of ore and stone, two
-# logging camps and a sawmill, two farms or two herds drawn from all of them, a luxury of any
-# kind, and the works of the other tiles in turn, food and household two at a time.
+# The coal supply level from which coal winds down, about 2000: every level from it closes two
+# mines rather than opening one, and makes less coal (SUPPLY_STEPS).
+COAL_WINDS_DOWN = 31
+
+# What a supply level of each tile puts up, drawn from its pool by rarity: a coal mine until coal
+# winds down, four of the raw producers of ore and stone, three of wood, five farms, two herds,
+# food and household makers or mail works two at a time and one of every other tile's.
 SUPPLY_ORDERS: Mapping[Tile, Orders] = MappingProxyType(
     {
-        T.COAL: Orders(1, _one_by_one(K.MINE)),
-        T.ORE: Orders(4, _one_by_one(K.CLAY_PIT, K.LIMESTONE_QUARRY, K.SAND_PIT, K.SALT_WORKS)),
-        T.WOOD: Orders(3, _one_by_one(K.LOGGING_CAMP, K.LOGGING_CAMP, K.SAWMILL)),
-        T.FARMING: Orders(2, (_FARMING,)),
-        T.ANIMALS: Orders(2, (_ANIMALS,)),
+        T.COAL: Orders(1, (K.MINE,), closes_from=COAL_WINDS_DOWN, closes=2),
+        T.ORE: Orders(4, (K.CLAY_PIT, K.LIMESTONE_QUARRY, K.SAND_PIT, K.SALT_WORKS)),
+        T.WOOD: Orders(3, (K.LOGGING_CAMP, K.LOGGING_CAMP, K.SAWMILL, K.BARREL_MAKER)),
+        T.FARMING: Orders(5, _FARMING),
+        T.ANIMALS: Orders(2, _ANIMALS),
         T.FOOD: Orders(
             2,
-            _one_by_one(
+            (
                 K.BAKERY,
                 K.MEAT_FACTORY,
                 K.DAIRY,
@@ -438,7 +439,7 @@ SUPPLY_ORDERS: Mapping[Tile, Orders] = MappingProxyType(
         ),
         T.HOUSEHOLD: Orders(
             2,
-            _one_by_one(
+            (
                 K.COTTON_FIELD,
                 K.TEXTILE_MILL,
                 K.BRICKWORKS,
@@ -450,29 +451,26 @@ SUPPLY_ORDERS: Mapping[Tile, Orders] = MappingProxyType(
                 K.TILE_WORKS,
                 K.FOUNDRY,
                 K.FACTORY,
+                K.SHIPYARD,
             ),
         ),
         T.PASSENGERS: Orders(0, ()),
-        T.MAIL: Orders(2, _one_by_one(K.PAPER_MILL, K.PRINTING_WORKS)),
-        T.LUXURIES: Orders(1, (_LUXURIES,)),
-        T.OIL: Orders(1, _one_by_one(K.OIL_WELL, K.REFINERY, K.GASWORKS)),
-        T.STEEL: Orders(1, _one_by_one(K.IRON_MINE, K.STEEL_MILL)),
-        T.MACHINES: Orders(1, _one_by_one(K.TOOL_WORKS, K.MACHINE_WORKS, K.GUN_FACTORY)),
-        T.CHEMICALS: Orders(1, _one_by_one(K.CHEMICAL_WORKS, K.NITROGEN_WORKS, K.CEMENT_WORKS)),
-        T.COPPER: Orders(1, _one_by_one(K.COPPER_MINE, K.RUBBER_PLANTATION)),
-        T.VEHICLES: Orders(1, _one_by_one(K.CAR_FACTORY, K.PLANE_FACTORY, K.TANK_FACTORY)),
-        T.MODERN: Orders(
-            1, _one_by_one(K.PLASTICS_WORKS, K.APPLIANCE_FACTORY, K.ELECTRONICS_PLANT)
-        ),
+        T.MAIL: Orders(2, (K.PAPER_MILL, K.PRINTING_WORKS)),
+        T.LUXURIES: Orders(1, _LUXURIES),
+        T.OIL: Orders(1, (K.OIL_WELL, K.REFINERY, K.GASWORKS)),
+        T.STEEL: Orders(1, (K.IRON_MINE, K.STEEL_MILL, K.SILVER_MINE, K.GOLD_MINE)),
+        T.MACHINES: Orders(1, (K.TOOL_WORKS, K.MACHINE_WORKS, K.GUN_FACTORY)),
+        T.CHEMICALS: Orders(1, (K.CHEMICAL_WORKS, K.NITROGEN_WORKS, K.CEMENT_WORKS)),
+        T.COPPER: Orders(1, (K.COPPER_MINE, K.RUBBER_PLANTATION)),
+        T.VEHICLES: Orders(1, (K.CAR_FACTORY, K.PLANE_FACTORY, K.TANK_FACTORY)),
+        T.MODERN: Orders(1, (K.PLASTICS_WORKS, K.APPLIANCE_FACTORY, K.ELECTRONICS_PLANT)),
     }
 )
 
 
 def ordered_kinds() -> frozenset[BuildingKind]:
     """Every kind of building some supply level puts up."""
-    return frozenset(
-        kind for orders in SUPPLY_ORDERS.values() for lot in orders.lots for kind in lot
-    )
+    return frozenset(kind for orders in SUPPLY_ORDERS.values() for kind in orders.pool)
 
 
 # The tile level on a board each kind of bridge after wood is built from: stone once ore and stone
@@ -814,7 +812,7 @@ def opened_from(kind: BuildingKind, need: Need) -> str:
 TILE_ERAS: Mapping[Tile, int] = MappingProxyType(
     {tile: number for number, era in enumerate(ERAS, 1) for tile in era.tiles}
 )
-GOOD_ERAS: Mapping[Good, int] = MappingProxyType({G.PLANES: 5, G.TANKS: 5})
+GOOD_ERAS: Mapping[Good, int] = MappingProxyType({G.PLANES: 5, G.TANKS: 5, G.SILVER: 1, G.GOLD: 1})
 # Buildings there only to buy a later era's goods, which come in with them.
 ERA_BUYERS = frozenset({K.CAR_DEALER})
 # Kinds of building that come in an era of their own: coal power plants with the third, diesel
