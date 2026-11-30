@@ -640,7 +640,7 @@ def test_houses_heat_with_logs_or_coal(fuel: str) -> None:
 @pytest.mark.parametrize(
     ("kind", "need", "wanted"),
     [
-        (BuildingKind.POWER_PLANT, Need.COAL, 600.0),
+        (BuildingKind.POWER_PLANT, Need.COAL, 100.0),
         (BuildingKind.DIESEL_POWER_PLANT, Need.FUEL, 5_000.0),
         (BuildingKind.GAS_POWER_PLANT, Need.GAS, 1_500.0),
     ],
@@ -789,9 +789,9 @@ def test_gasworks_make_town_gas_out_of_coal() -> None:
     economy = Economy(tile_map)
     placed = counts(tile_map, ((8, 8), BuildingKind.GASWORKS, 1))
 
-    trade = economy.trade(placed, holding(1000.0, COAL=50.0))
+    trade = economy.trade(placed, holding(1000.0, COAL=15.0))
 
-    assert trade.gathered[STATION][Good.GAS] == pytest.approx(100.0)
+    assert trade.gathered[STATION][Good.GAS] == pytest.approx(30.0)
 
 
 def test_food_taken_at_a_station_after_its_need_was_served_counts_for_the_next_month(
