@@ -40,6 +40,7 @@ from railroads.ui import kit
 from railroads.ui.demand_view import demand_tooltip, draw_demand_line
 from railroads.ui.glyphs import Glyph
 from railroads.ui.ornate import above_footer, hover_card, keep_in_front
+from railroads.ui.palette import CHERRY, HELD_FILL, MADE_FILL, MET_FILL, MUTED
 from railroads.ui.station_preview import preview_lines
 from railroads.ui.stations_window import SHOWN_AMOUNT
 from railroads.ui.theme import (
@@ -291,7 +292,7 @@ def _draw_lines(railway: Railway, station: Cell, show_trains: Callable[[Cell], N
     of the player's sharing it, and a button showing the trains calling there."""
     if warning := station_warning(railway, station):
         imgui.push_text_wrap_pos(0.0)
-        imgui.push_style_color(imgui.Col_.text, imgui.ImVec4(*kit.CHERRY))
+        imgui.push_style_color(imgui.Col_.text, imgui.ImVec4(*CHERRY))
         imgui.text(f"{fa.ICON_FA_EXCLAMATION_TRIANGLE}  {warning}")
         imgui.pop_style_color()
         imgui.pop_text_wrap_pos()
@@ -395,7 +396,7 @@ def _goods_headers(goods: StationGoods) -> None:
     """The goods table's heads in greyish capitals, each saying what its column counts on
     hover."""
     imgui.table_next_row(imgui.TableRowFlags_.headers.value)
-    imgui.push_style_color(imgui.Col_.text, imgui.ImVec4(*kit.MUTED))
+    imgui.push_style_color(imgui.Col_.text, imgui.ImVec4(*MUTED))
     for number, (title, _) in enumerate(GOODS_COLUMNS):
         imgui.table_set_column_index(number)
         imgui.table_header(title.upper() if number else title)
@@ -419,19 +420,19 @@ def _goods_row(row: GoodsRow, demand: StationDemand) -> None:
     imgui.text(row.key.value)
     imgui.table_set_column_index(STOCKPILE)
     if row.limit:
-        kit.bar(row.held, row.limit, kit.HELD_FILL)
+        kit.bar(row.held, row.limit, HELD_FILL)
         if row.held >= row.limit - SHOWN_AMOUNT:
             tip("All it can hold: more storage lets it gather more")
     else:
         kit.none_mark()
     imgui.table_set_column_index(SUPPLY)
     if row.could_make:
-        kit.bar(row.made, row.could_make, kit.MADE_FILL)
+        kit.bar(row.made, row.could_make, MADE_FILL)
     else:
         kit.none_mark()
     imgui.table_set_column_index(DEMAND)
     if isinstance(row.key, Need) and row.wanted:
-        kit.bar(row.met, row.wanted, kit.MET_FILL)
+        kit.bar(row.met, row.wanted, MET_FILL)
         if imgui.is_item_hovered():
             demand_tooltip(demand, row.key, demand.record(row.key))
     else:
