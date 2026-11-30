@@ -90,16 +90,11 @@ from railroads.ui.pixel.art.electronics import electronics_plant
 from railroads.ui.pixel.art.estates import coffee_plantation, orchard, rubber_plantation
 from railroads.ui.pixel.art.facilities import FACILITIES
 from railroads.ui.pixel.art.farms import (
-    bananas,
     beekeeper,
-    cotton_field,
-    date_palms,
     fishery,
     incense_grove,
-    orange_farm,
     rice_paddy,
     soy_field,
-    sugar,
     tea_plantation,
 )
 from railroads.ui.pixel.art.fences import FENCES
@@ -166,6 +161,13 @@ from railroads.ui.pixel.art.painter import (
 from railroads.ui.pixel.art.palace_and_spa import royal_palace, spa_resort
 from railroads.ui.pixel.art.paper import paper_mill
 from railroads.ui.pixel.art.parts import SCALE
+from railroads.ui.pixel.art.plantations import (
+    banana_farm,
+    cotton_farm,
+    date_oasis,
+    orange_finca,
+    sugar_estate,
+)
 from railroads.ui.pixel.art.plastics import plastics_works
 from railroads.ui.pixel.art.porcelain import porcelain_works
 from railroads.ui.pixel.art.ports import PORTS
@@ -266,7 +268,7 @@ SPRITES: dict[str, Callable[[], Sprite]] = {
     "salt_works": salt_works,
     "fishery": fishery,
     "sheep_farm": sheep_farm,
-    "cotton_field": cotton_field,
+    "cotton_field": cotton_farm,
     "vineyard": vineyard_farm,
     "coffee_plantation": coffee_plantation,
     "rubber_plantation": rubber_plantation,
@@ -281,7 +283,7 @@ SPRITES: dict[str, Callable[[], Sprite]] = {
     "car_factory": car_factory,
     "car_dealer": car_dealer,
     "jeweller": jeweller,
-    "orange_farm": orange_farm,
+    "orange_farm": orange_finca,
     "outpost": outpost,
     "base": base,
     "headquarters": headquarters,
@@ -296,9 +298,9 @@ SPRITES: dict[str, Callable[[], Sprite]] = {
     "gun_factory": gun_factory,
     "tank_factory": tank_factory,
     "plane_factory": plane_factory,
-    "date_palms": date_palms,
-    "bananas": bananas,
-    "sugar": sugar,
+    "date_palms": date_oasis,
+    "bananas": banana_farm,
+    "sugar": sugar_estate,
     **SQUARE_STATIONS,
     **TURNED_STATIONS,
     "food_plant": food_plant,
