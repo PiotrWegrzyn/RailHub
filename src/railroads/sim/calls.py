@@ -68,8 +68,9 @@ class StationCalls:
                     self._railway.hand_out_now(stop.cell, car.good)
             aboard = self._next_cars(aboard, wanted, train.engine)
         coach = self._railway.car_tare(Good.PASSENGERS, train.engine)
+        built = self._railway.car_generation(Good.PASSENGERS, train.engine)
         express = ENGINES[train.engine].express
-        dining = [Car(Good.PASSENGERS, dining=True, tare=coach)] if express else []
+        dining = [Car(Good.PASSENGERS, dining=True, tare=coach, built=built)] if express else []
         train.cars = dining + aboard
         train.loaded_at = stop.cell
         train.sanded = Facility.SAND_TOWER in working
@@ -139,6 +140,7 @@ class StationCalls:
                 railway = self._railway
                 car.capacity = railway.car_capacity(car.good, engine, car.general, asked)
                 car.tare = railway.car_tare(car.good, engine, asked)
+                car.built = railway.car_generation(car.good, engine, asked)
                 kept.append(car)
         return kept, left
 
@@ -152,12 +154,14 @@ class StationCalls:
                 general=cargo,
                 tare=railway.car_tare(good, engine, asked),
                 generation=asked,
+                built=railway.car_generation(good, engine, asked),
             )
         return Car(
             cargo,
             capacity=railway.car_capacity(cargo, engine, asked=asked),
             tare=railway.car_tare(cargo, engine, asked),
             generation=asked,
+            built=railway.car_generation(cargo, engine, asked),
         )
 
     def _swap_cars(
