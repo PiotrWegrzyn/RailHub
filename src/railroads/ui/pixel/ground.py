@@ -240,7 +240,7 @@ from railroads.ui.pixel.streams import (
     stream_distance,
     stream_links,
 )
-from railroads.ui.pixel.town_roads import Passable, Roads, town_roads
+from railroads.ui.pixel.town_roads import KeptRoads, Roads, town_roads
 
 
 class Ground:
@@ -288,7 +288,7 @@ class Ground:
         self.ramps = np.zeros((len(Biome), 4, 3), dtype=np.float32)
         for biome, ramp in RAMPS.items():
             self.ramps[biome] = ramp
-        self._passable = Passable()
+        self._kept_roads = KeptRoads()
         self.refresh()
 
     def refresh(self) -> None:
@@ -321,7 +321,7 @@ class Ground:
         woods = np.isin(self._biomes, WOODS) | woodland
         self._woods = np.where(built, CLEARING, woods).astype(np.float32)
         yield
-        self.roads = town_roads(self.constructions, self._passable)
+        self.roads = town_roads(self.constructions, self._kept_roads)
         self._road_boxes = _road_boxes(self.roads, self.projection)
         yield
         grid = self.tile_map.grid
