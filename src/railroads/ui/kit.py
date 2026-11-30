@@ -49,6 +49,8 @@ FLUTE = 6.0
 WINDOW_ROUNDING = 14.0
 PAGE_ROUNDING = 12.0
 BUTTON_ROUNDING = 9.0
+# The rounding of a page's fields, boxes and lists, less than a button's so a tick box stays square.
+FRAME_ROUNDING = 5.0
 BUTTON_PADDING = (12.0, 7.0)
 DRAWER_GAP = 6.0
 # The narrowest a drawer gets where the screen leaves little room beside its window.
@@ -334,7 +336,7 @@ def _page_style() -> tuple[int, int]:
         (imgui.StyleVar_.child_rounding, PAGE_ROUNDING),
         (imgui.StyleVar_.child_border_size, 2.0),
         (imgui.StyleVar_.window_padding, imgui.ImVec2(14, 12)),
-        (imgui.StyleVar_.frame_rounding, BUTTON_ROUNDING),
+        (imgui.StyleVar_.frame_rounding, FRAME_ROUNDING),
         (imgui.StyleVar_.frame_border_size, 1.5),
     )
     for variable, value in variables:

@@ -19,6 +19,7 @@ from railroads.sim.trains import (
     Engine,
     Kind,
 )
+from railroads.ui import palette
 from railroads.ui.iso_camera import Vec2
 from railroads.ui.ornate import begin_ornate, end_ornate
 from railroads.ui.spotlight import spot
@@ -26,6 +27,7 @@ from railroads.ui.theme import (
     BRASS,
     DOT,
     GONE,
+    PAGE_COLOURS,
     TEXT,
     TEXT_DIM,
     color_u32,
@@ -44,6 +46,7 @@ MOST_BLOW_UP = 12
 # How wide the labels in the table of an engine's figures are, in each of its two columns.
 FIGURES_LABEL = 110.0
 PICTURE_BACK = (0.08, 0.07, 0.06, 1.0)
+PAGE_COLOURS[PICTURE_BACK] = palette.from_hex("#DDD0BC")
 
 # An engine's picture (railroads.ui.pixel.train_layer.engine_picture) as a texture drawn so many
 # times as fine each way, and its size in the sprite sheet's pixels.
