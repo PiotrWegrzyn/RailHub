@@ -469,6 +469,7 @@ than dry land unless a row names it:
 | Barrel maker, big barrel maker, mega barrel maker | 0.000000025 + (0.000000025 + 0.000000075 per satisfied point (barrel maker x10, industry x0.1)) | population, industry x0.1, barrel maker x10 |  |  | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
 | Tool works, big tool works, mega tool works | 0.00000016 + (0.00000016 + 0.00000049 per satisfied point (tool works x10, industry x0.1)) | population, industry x0.1, tool works x10 | 2 industry |  | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
 | Chemical works, big chemical works, mega chemical works | 0.00000036 + (0.00000036 + 0.0000011 per satisfied point (chemical works x10, industry x0.1)) | industry x0.15, chemical works x15; kept off by population | 3 industry | one per 20,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
+| Nitrogen works | 0.0000012 + (0.0000012 + 0.0000036 per satisfied point (nitrogen works x10, industry x0.1)) | industry x0.15, nitrogen works x15; kept off by population | 3 industry | from 1913, one per 8,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
 | Refinery, big refinery, mega refinery | 0.00000032 + (0.00000032 + 0.00000095 per satisfied point) | ore, trade x2 |  | one per 10,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
 | Car factory, big car factory, mega car factory | 0.0000036 + (0.0000036 + 0.000011 per satisfied point (car factory x10, industry x0.1)) | population, industry x0.1, car factory x10 | 6 industry | one per 40,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
 | Electronics plant, big electronics plant, mega electronics plant | 0.00000036 + (0.00000036 + 0.0000011 per satisfied point (electronics plant x10, industry x0.1)) | population, industry x0.1, electronics plant x10 | 3 industry | one per 30,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
@@ -694,6 +695,7 @@ window (H) lists the same.
 | Barrel maker | 25 barrels | 12.25 planks |  |
 | Refinery (era 2) | 600 fuel | 600 oil (from era 2) |  |
 | Chemical works (era 3) | 60 chemicals, 30 fertiliser | 26.4 salt, 26.4 boiler fuel | 15 limestone |
+| Nitrogen works (era 3) | 60 fertiliser | 60 gas (from era 2) |  |
 | Electronics plant (era 6) | 30 electronics | 14.4 copper (from era 4), 14.4 chemicals (from era 3) | 1.5 silver |
 | Car factory (era 4) | 12 cars | 39.6 steel (from era 2), 16.32 fuel (from era 2) | 12 leather (from vehicles demand 12), 2.4 castings (from 1800) |
 | Crystal glassworks (1700) | 2 luxury goods | 5 glass, 2.5 sand |  |
@@ -702,7 +704,7 @@ window (H) lists the same.
 | Gun factory (era 3) | 60 guns | 32.4 steel (from era 2), 16.2 planks |  |
 | Tank factory (era 5) | 12 tanks | 72 steel (from era 2), 24 fuel (from era 2) |  |
 | Aircraft factory (era 5) | 12 planes | 36 steel (from era 2), 12 copper (from era 4), 12 fuel (from era 2), 12 electronics (from era 6) |  |
-| Steel mill (era 2) | 30 steel | 37.5 iron ore (from era 2), 75 coal (from 1700) |  |
+| Steel mill (era 2) | 30 steel | 37.5 iron ore (from era 2), 75 coal (from 1700), 75 gas (from era 2) |  |
 | Shipyard | 20 goods | 13.33 steel (from era 2), 6.667 planks |  |
 | Sawmill | 25 planks, 5 wood chips | 25 logs | 3 machinery (from era 3), 2 fuel (from oil and fuel demand 11) |
 | Soy sauce brewery | 17 soy sauce | 5.1 soybeans, 5.1 wheat, 2.04 salt |  |
@@ -713,9 +715,9 @@ window (H) lists the same.
 | Dairy | 70 dairy products | 46.2 milk |  |
 | Railway works |  | 120 steel (from era 2) | 4 castings (from 1800) |
 | Machine works (era 3) | 25 machinery | 18.75 steel (from era 2), 9.375 copper (from era 4) | 1.25 castings (from 1800) |
-| Brickworks | 13 bricks | 55.9 clay | 13 coal (from 1700) |
-| Cement works (era 3) | 9 cement | 45 limestone | 9 coal (from 1700) |
-| Glassworks | 40 glass | 20 sand | 10 coal (from 1700), 10 limestone |
+| Brickworks | 13 bricks | 55.9 clay | 13 heating |
+| Cement works (era 3) | 9 cement | 45 limestone | 9 heating |
+| Glassworks | 40 glass | 20 sand | 10 heating, 10 limestone |
 | Brewery | 22 beer | 7.333 hops | 2.2 barrels (from wood demand 4) |
 | Distillery (1600) | 2 vodka | 10 potatoes | 0.8 glass |
 | Sake brewery | 10 sake | 20 rice |  |
@@ -726,18 +728,18 @@ window (H) lists the same.
 | Paper mill (1150) | 60 paper | 11.4 wood chips | 15 chemicals (from era 3) |
 | Printing works (1600) | 300 newspapers | 60 paper (from 1150) |  |
 | Sugar refinery (1800) | 10 refined sugar | 9 sugar | 6.667 heating, 1 paper (from 1150), 1 limestone |
-| Porcelain works (1710) | 20 porcelain | 42 clay | 5 coal (from 1700) |
+| Porcelain works (1710) | 20 porcelain | 42 clay | 5 heating |
 | Butcher (1600) | 70 meat | 30.1 animals |  |
 | Power plant (era 3) |  | 100 coal (from 1700) |  |
-| Diesel power plant (era 5) |  | 5,000 fuel (from era 2) |  |
-| Gas power plant (era 6) |  | 1,500 gas (from era 2) |  |
+| Diesel power plant (era 5) |  | 60 fuel (from era 2) |  |
+| Gas power plant (era 6) |  | 250 gas (from era 2) |  |
 | Battery gigafactory |  | 200 chemicals (from era 3), 120 electronics (from era 6), 120 steel (from era 2) | 200 copper (from era 4) |
 | Juice works (1870) | 60 juice | 24.6 fruit, 24.6 glass, 12.3 plastics (from era 6) | 3 refined sugar (from 1800) |
 | Big juice works (1870) | 225 juice | 92.25 fruit, 92.25 glass, 46.12 plastics (from era 6) | 11.25 refined sugar (from 1800) |
 | Mega juice works (1870) | 843.8 juice | 345.9 fruit, 345.9 glass, 173 plastics (from era 6) | 42.19 refined sugar (from 1800) |
 | Cola bottling plant | 60 cola | 11.4 refined sugar (from 1800), 4.44 chemicals (from era 3), 2.22 coffee (from 1700) | 12 glass |
-| Big steel mill (era 2) | 75 steel | 93.75 iron ore (from era 2), 187.5 coal (from 1700) |  |
-| Mega steel mill (era 2) | 187.5 steel | 234.4 iron ore (from era 2), 468.8 coal (from 1700) |  |
+| Big steel mill (era 2) | 75 steel | 93.75 iron ore (from era 2), 187.5 coal (from 1700), 187.5 gas (from era 2) |  |
+| Mega steel mill (era 2) | 187.5 steel | 234.4 iron ore (from era 2), 468.8 coal (from 1700), 468.8 gas (from era 2) |  |
 | Big potter | 62.5 pots | 31.25 clay |  |
 | Mega potter | 156.2 pots | 78.12 clay |  |
 | Big tile works | 50 stove tiles | 25 clay, 12.5 sand |  |
@@ -774,12 +776,12 @@ window (H) lists the same.
 | Mega car factory (era 4) | 75 cars | 247.5 steel (from era 2), 102 fuel (from era 2) | 75 leather (from vehicles demand 12), 15 castings (from 1800) |
 | Big machine works (era 3) | 62.5 machinery | 46.88 steel (from era 2), 23.44 copper (from era 4) | 3.125 castings (from 1800) |
 | Mega machine works (era 3) | 156.2 machinery | 117.2 steel (from era 2), 58.59 copper (from era 4) | 7.812 castings (from 1800) |
-| Big brickworks | 32.5 bricks | 139.8 clay | 32.5 coal (from 1700) |
-| Mega brickworks | 81.25 bricks | 349.4 clay | 81.25 coal (from 1700) |
-| Big cement works (era 3) | 22.5 cement | 112.5 limestone | 22.5 coal (from 1700) |
-| Mega cement works (era 3) | 56.25 cement | 281.2 limestone | 56.25 coal (from 1700) |
-| Big glassworks | 100 glass | 50 sand | 25 coal (from 1700), 25 limestone |
-| Mega glassworks | 250 glass | 125 sand | 62.5 coal (from 1700), 62.5 limestone |
+| Big brickworks | 32.5 bricks | 139.8 clay | 32.5 heating |
+| Mega brickworks | 81.25 bricks | 349.4 clay | 81.25 heating |
+| Big cement works (era 3) | 22.5 cement | 112.5 limestone | 22.5 heating |
+| Mega cement works (era 3) | 56.25 cement | 281.2 limestone | 56.25 heating |
+| Big glassworks | 100 glass | 50 sand | 25 heating, 25 limestone |
+| Mega glassworks | 250 glass | 125 sand | 62.5 heating, 62.5 limestone |
 | Big brewery | 55 beer | 18.33 hops | 5.5 barrels (from wood demand 4) |
 | Mega brewery | 137.5 beer | 45.83 hops | 13.75 barrels (from wood demand 4) |
 | Big distillery (1600) | 5 vodka | 25 potatoes | 2 glass |
@@ -806,8 +808,8 @@ window (H) lists the same.
 | Mega sugar refinery (1800) | 62.5 refined sugar | 56.25 sugar | 41.67 heating, 6.25 paper (from 1150), 6.25 limestone |
 | Big gasworks (era 2) | 100 gas | 50 coal (from 1700) |  |
 | Mega gasworks (era 2) | 250 gas | 125 coal (from 1700) |  |
-| Big porcelain works (1710) | 50 porcelain | 105 clay | 12.5 coal (from 1700) |
-| Mega porcelain works (1710) | 125 porcelain | 262.5 clay | 31.25 coal (from 1700) |
+| Big porcelain works (1710) | 50 porcelain | 105 clay | 12.5 heating |
+| Mega porcelain works (1710) | 125 porcelain | 262.5 clay | 31.25 heating |
 | Skyscraper |  | 15 goods, 3 clothes (from 1780), 8.8 wine, 12 fuel (from era 2), 20 electronics (from era 6), 6 glass, 4.4 cement (from era 3), 12 paper (from 1150), 3 appliances (from era 6), 1.2 porcelain, 1.2 luxury goods (from 1700) | 6 hot drinks (from 1700), 3 furniture, 12 newspapers (from 1600) |
 | Car dealer (era 4) |  | 12 cars (from era 4) | 6 rubber (from era 4) |
 | Jeweller | 10 luxury goods | 10 precious metals |  |
