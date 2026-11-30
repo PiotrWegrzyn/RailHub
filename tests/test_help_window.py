@@ -4,7 +4,7 @@ from railroads.catalogue import building_help, engine_help, good_help
 from railroads.sim.clock import HISTORY_START
 from railroads.sim.company import BOOK_SHARE
 from railroads.sim.constructions import BuildingKind
-from railroads.sim.goods import FREIGHT_SHARE, Good, Need
+from railroads.sim.goods import FREIGHT_SHARE, Good, Need, price_of
 from railroads.sim.lots import Lots
 from railroads.sim.ports import Tier
 from railroads.sim.trains import ENGINES, car_size
@@ -61,7 +61,10 @@ def test_the_help_gives_the_market_price_and_freight_of_every_good() -> None:
     prices = {row.good: (row.price, row.freight) for row in good_help()}
 
     assert set(prices) == set(Good)
-    assert prices[Good.INCENSE] == (pytest.approx(386), pytest.approx(386 * FREIGHT_SHARE))
+    assert prices[Good.INCENSE] == (
+        pytest.approx(price_of(Good.INCENSE)),
+        pytest.approx(price_of(Good.INCENSE) * FREIGHT_SHARE),
+    )
 
 
 def test_the_help_says_who_makes_and_wants_a_good() -> None:

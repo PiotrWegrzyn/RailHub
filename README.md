@@ -880,10 +880,10 @@ newspapers are never drawn.
 <!-- table: ports -->
 | Tier | Worth a month | Goods, units a month |
 |---|---|---|
-| Common | $600 | wheat 150, logs 60, potatoes 50, rice 150, chickens 60, milk 60, apples 37.5, bananas 37.5, dates 37.5, oranges 37.5, sugar 30, fish 37.5, sand 71.43, soybeans 50, maize 150, tofu 50, bricks 6.303, meat 62.5, dairy products 50, planks 40, wood chips 40, coal 40, gas 40, clay 107.1, limestone 71.43, miso 31.91, cement 2.062, steel 5.042 |
-| Rare | $2,400 | refined sugar 48, sausages 109.1, fertiliser 96, barrels 76.92, salt 96, iron ore 123.7, cans 80, wool 80, grapes 120, fuel 80, soy sauce 106.2, hops 133.3, glass 75.47, paper 100, juice 51.5, oil 90.91, cotton 77.42, flax 68.97, chemicals 40.61, leather 60, stove tiles 52.75, copper 53.33, wax 53.1, castings 38.4, incense 31.09, steel 20.17 |
-| Epic | $4,800 | rubber 111.6, tea 80, plastics 80, coffee 142, furniture 30.77, beer 666.7, porcelain 131.1, clothes 43.64, sake 200, shoes 19.83, electronics 19.2, goods 21.15, vodka 26.67, tools 21.62, wine 7.5, guns 25.67, machinery 13.64, appliances 9.6, luxury goods 9.6, steel 40.34 |
-| Legendary | $10,000 | gold 38.46, diamonds 3.333, cars 1.333, tanks 0.7937, planes 0.5263 |
+| Common | $600 | wheat 113.2, logs 46.15, potatoes 37.5, rice 113.2, chickens 46.15, milk 46.15, apples 28.57, bananas 28.57, dates 28.57, oranges 28.57, sugar 22.22, fish 28.57, sand 54.55, soybeans 37.5, maize 113.2, tofu 37.5, bricks 4.615, meat 46.15, dairy products 37.5, planks 30, wood chips 30, coal 30, gas 30, clay 80, limestone 54.55, miso 24, cement 1.538, steel 3.75 |
+| Rare | $2,400 | refined sugar 36.92, sausages 80, fertiliser 72.73, barrels 57.14, salt 72.73, iron ore 92.31, cans 60, wool 60, grapes 88.89, fuel 60, soy sauce 80, hops 100, glass 57.14, paper 75, juice 38.71, oil 68.57, cotton 58.54, flax 52.17, chemicals 30, leather 45.28, stove tiles 40, copper 40, wax 40, castings 28.24, incense 22.86, steel 15 |
+| Epic | $4,800 | rubber 84.21, tea 60, plastics 60, coffee 106.7, furniture 22.86, beer 505.3, porcelain 96, clothes 32, sake 150, shoes 15, electronics 14.55, goods 16, vodka 20, tools 16, wine 5.647, guns 19.2, machinery 10.21, appliances 7.385, luxury goods 7.385, steel 30 |
+| Legendary | $10,000 | gold 28.57, diamonds 2.5, cars 1, tanks 0.5882, planes 0.4 |
 <!-- end table -->
 
 A port the player controls can ship goods to another port they control: an ordinary port one
@@ -1395,8 +1395,8 @@ build bar shows what the track under the mouse would cost. Route planning still 
 bridges and tunnels lightly, so it stays quick; click a point in between to steer track round a
 river.
 
-Every good has a market price, two and a half times the figure in the table below. Freight earns
-two fifths of it, the figure in the table, for each unit buildings take out of a station: what trains brought
+Every good has a market price, five times the figure in the table below. Freight earns a fifth of
+it, the figure in the table, for each unit buildings take out of a station: what trains brought
 there and what the station gathered itself alike, one price however short the building was
 (`railroads.sim.railway`). Buildings take only what they are short of; the rest waits in the
 station. Each station keeps its demand (`railroads.sim.demand`): every month what the buildings in
@@ -1421,11 +1421,11 @@ what buildings' shares cost show the marked-up prices.
 <!-- table: freight -->
 | Freight a unit | Goods |
 |---|---|
-| $10 or less | bread 4.4, maize 8, rice 8, wheat 8 |
-| $11-20 | clay 11.2, beer 14.4, limestone 16.8, sand 16.8, meat 19.2, chickens 20, logs 20, milk 20 |
-| $21-40 | newspapers 23.2, dairy products 24, eggs 24, potatoes 24, soybeans 24, tofu 24, pots 26.4, coal 30, gas 30, planks 30, wood chips 30, apples 32, bananas 32, cocoa 32, dates 32, fish 32, oranges 32, hops 36, miso 37.6, iron ore 38.8, dried fish 40, grapes 40, honey 40, sugar 40 |
-| $41-200 | pigs 44, sausages 44, soy sauce 45.2, paper 48, sake 48, fertiliser 50, salt 50, sheep 50, oil 52.8, cans 60, cattle 60, fuel 60, silk 60, wool 60, cotton 62, barrels 62.4, glass 63.6, coffee 67.6, flax 69.6, porcelain 73.2, furs 80, leather 80, rubber 86, copper 90, wax 90.4, stove tiles 91, juice 93.2, cola 100, refined sugar 100, chemicals 118.2, plastics 120, tea 120, castings 125, incense 154.4, bricks 190.4, silver 200 |
-| over $200 | clothes 220, steel 238, furniture 312, vodka 360, guns 374, tools 444, goods 454, shoes 484, electronics 500, gold 520, cement 582, machinery 704, appliances 1,000, luxury goods 1,000, wine 1,280, diamonds 6,000, cars 1.5e+04, tanks 2.52e+04, planes 3.8e+04 |
+| $10 or less | bread 3, maize 5.3, rice 5.3, wheat 5.3, clay 7.5, beer 9.5 |
+| $11-20 | limestone 11, sand 11, chickens 13, logs 13, meat 13, milk 13, newspapers 15.5, dairy products 16, eggs 16, potatoes 16, soybeans 16, tofu 16, pots 18, coal 20, gas 20, planks 20, wood chips 20 |
+| $21-40 | apples 21, bananas 21, cocoa 21, dates 21, fish 21, oranges 21, hops 24, miso 25, iron ore 26, dried fish 27, grapes 27, honey 27, sugar 27, pigs 30, sausages 30, soy sauce 30, paper 32, sake 32, fertiliser 33, salt 33, sheep 33, oil 35, cans 40, cattle 40, fuel 40, silk 40, wool 40 |
+| $41-200 | cotton 41, barrels 42, glass 42, coffee 45, flax 46, porcelain 50, furs 53, leather 53, rubber 57, copper 60, stove tiles 60, wax 60, juice 62, cola 65, refined sugar 65, chemicals 80, plastics 80, tea 80, castings 85, incense 105, bricks 130, silver 130, clothes 150, steel 160 |
+| over $200 | furniture 210, vodka 240, guns 250, goods 300, tools 300, shoes 320, electronics 330, gold 350, cement 390, machinery 470, appliances 650, luxury goods 650, wine 850, diamonds 4,000, cars 1e+04, tanks 1.7e+04, planes 2.5e+04 |
 <!-- end table -->
 
 Passengers pay $15 and mail $40, as they get off the train. A good is worth nothing where no
