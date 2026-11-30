@@ -28,8 +28,9 @@ from railroads.ui.pixel.art import (
     tank_works,
     tofu_and_fish,
 )
-from railroads.ui.pixel.art.air_and_sushi import airport, sushi_hut
+from railroads.ui.pixel.art.air_and_sushi import sushi_hut
 from railroads.ui.pixel.art.aircraft import plane_factory
+from railroads.ui.pixel.art.airfield import airport
 from railroads.ui.pixel.art.arms_and_rails import gun_factory, railway_works
 from railroads.ui.pixel.art.bakeries import bakery, big_bakery, mega_bakery
 from railroads.ui.pixel.art.churches import basilica, cathedral, church, st_peters
