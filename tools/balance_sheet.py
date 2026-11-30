@@ -233,7 +233,7 @@ def weight(kind: BuildingKind) -> float | None:
         return None
     if given + took <= 0:
         return None
-    return 1 + 0.5 * log2((given + took) / 400) + 0.5 * log2(car / 3000) + kinds_penalty(len(taken))
+    return 1 + 0.5 * log2((given + took) / 530) + 0.5 * log2(car / 4000) + kinds_penalty(len(taken))
 
 
 def works_weight(recipe: Recipe) -> float:
@@ -249,7 +249,7 @@ def works_weight(recipe: Recipe) -> float:
         (0.75 * log2(more) if recipe.makes in NEEDED else 0)
         + log2(dearer)
         + 0.5 * log2(fewer_cars)
-        + 0.25 * log2(trade / 1000)
+        + 0.25 * log2(trade / 1330)
         + kinds_penalty(kinds)
         - 0.5 * top
     )
