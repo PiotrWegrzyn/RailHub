@@ -333,13 +333,8 @@ def _ports_facing(tile_map: TileMap, spots: BuildingSpots) -> dict[int, tuple[Ce
     return facing
 
 
-def platform_sprite(line: str | None = None) -> str:
-    """The sprite of a platform added to a station, turned like station_sprite."""
-    return "platform" if line is None else f"platform_{line}"
-
-
-# The highest level whose house a station shows: above it a station grows platforms, each with a
-# smaller house of its own, rather than a bigger house.
+# The highest level whose house a station shows: above it a station grows platforms rather than
+# a bigger house.
 HOUSE_LEVEL = 5
 
 
@@ -452,12 +447,10 @@ class Scenery:
             sprites.append(
                 np.array(
                     [
-                        sheet.index(
-                            station_sprite(min(levels.get(cell, 1), HOUSE_LEVEL), line)
-                            if constructions.main_station(cell) == cell
-                            else platform_sprite(line)
-                        )
+                        sheet.index(station_sprite(min(level, HOUSE_LEVEL) - (main != cell), line))
                         for cell in stations
+                        for main in [constructions.main_station(cell) or cell]
+                        for level in [levels.get(main, 1)]
                         for line in [station_line(constructions, cell) if turned else None]
                     ]
                 )
