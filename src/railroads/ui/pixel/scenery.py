@@ -42,7 +42,7 @@ from railroads.ui.building_spots import (
 )
 from railroads.ui.iso_camera import PIXEL_CELL_WIDTH
 from railroads.ui.pixel.art.facilities import SHED_HEADINGS, shed_sprite
-from railroads.ui.pixel.art.fences import FENCE_INSET, edge_ends, fence_name
+from railroads.ui.pixel.art.fences import FENCE_ANCHORS, FENCE_INSET, edge_ends, fence_name
 from railroads.ui.pixel.art.fillers import FILLER_ANCHORS, filler_kerbs
 from railroads.ui.pixel.art.ports import PORT_HEADINGS, port_sprite
 from railroads.ui.pixel.ground_palette import (
@@ -552,11 +552,13 @@ def _fences(
     """The fences round every building but UNFENCED ones, in the style of its kind (fence_style),
     one along each edge of its cell that the slots it takes face, inside the road there, and none
     where track leaves the cell, where water lies beyond the edge or in a station's cell. The edge
-    nearest the viewer has the gate, in the colour of the building's rarity. Where each stands in art pixels, its sprite, and how far down the picture its cell's
-    middle lies, which orders it with the rest of its cell."""
+    nearest the viewer has the gate, in the colour of the building's rarity. Each stands on its
+    side's anchor (FENCE_ANCHORS) from the pixel nearest its cell's middle, so the fences of a
+    cell meet at its corners. Where each stands in art pixels, its sprite, and how far down the
+    picture its cell's middle lies, which orders it with the rest of its cell."""
     grid = constructions.tile_map.grid
-    xs: list[float] = []
-    ys: list[float] = []
+    xs: list[int] = []
+    ys: list[int] = []
     names: list[str] = []
     middles: list[tuple[float, float]] = []
     if isinstance(grid, HexGrid):
@@ -601,19 +603,19 @@ def _fences(
                     continue
                 gate = max(sides, key=lambda side: edge_ends(side)[2][::-1])
                 style = fence_style(one.kind)
+                px, py = (round(float(v)) for v in projection.to_pixels(cx, cy))
                 for side in sides:
-                    mx, my = edge_ends(side)[2]
-                    xs.append(cx + mx)
-                    ys.append(cy + my)
+                    ax, ay = FENCE_ANCHORS[side]
+                    xs.append(px + ax)
+                    ys.append(py + ay)
                     names.append(
                         fence_name(style, side, RARITY.get(one.kind) if side == gate else None)
                     )
                     middles.append((cx, cy))
-    px, py = projection.to_pixels(np.array(xs), np.array(ys))
     centre = np.array(middles, dtype=np.float64).reshape(-1, 2)
     depth = projection.to_pixels(centre[:, 0], centre[:, 1])[1]
     sprites = np.array([sheet.index(name) for name in names], dtype=np.int64)
-    return np.rint(px).astype(np.int64), np.rint(py).astype(np.int64), sprites, depth
+    return np.array(xs, dtype=np.int64), np.array(ys, dtype=np.int64), sprites, depth
 
 
 # How much earlier than the rest of its cell the ground of its sixths is drawn, in art pixels

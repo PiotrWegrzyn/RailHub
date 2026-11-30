@@ -1942,14 +1942,6 @@ def _garden(p: Painter, f: Frame, item: tuple[str | float, ...], rng: random.Ran
         _bench(p, lit, n[0])
     elif name == "logs":
         _woodpile(p, f, n[0], n[1])
-    elif name == "picket":
-        _fence(p, f, (n[0], n[2]), (n[1], n[2]), (n[3] - n[0], n[4] - n[0]))
-    elif name == "side_picket":
-        _fence(p, f, (n[0], n[1]), (n[0], n[2]))
-    elif name == "hedge":
-        _hedge(p, f, (n[0], n[1], n[2] - 0.55, n[2]), 0.85, rng)
-    elif name == "wall":
-        _drystone(p, f, (n[0], n[1], n[2] - 0.45, n[2]), 0.7, rng)
     elif name == "pots":
         for k, flower in enumerate((GERANIUM, PETUNIA, MARIGOLD)):
             _pot(p, f, n[0] + 0.45 * k, n[1] - 0.12 * (k % 2), flower, rng)
@@ -2164,11 +2156,7 @@ HOUSE_LOOKS: tuple[HouseLook, ...] = (
         chimneys=((0.5, 4.0), (7.5, 4.0)),
         stack="brick",
         dressing=(176, 170, 158),
-        garden=(
-            ("picket", -0.6, 9.2, -2.4, 3.3, 4.7),
-            ("side_picket", 9.2, -2.4, 3.0),
-            ("path", 4.0, -1.0, 1.4),
-        ),
+        garden=(("path", 4.0, -1.0, 1.4),),
     ),
     HouseLook(
         facing="timber",
@@ -2193,7 +2181,7 @@ HOUSE_LOOKS: tuple[HouseLook, ...] = (
         door=(70, 96, 70),
         porch="gabled",
         chimneys=((4.0, 5.6),),
-        garden=(("hedge", 0.4, 7.0, -1.25),),
+        garden=(("pots", 0.6, -0.6),),
     ),
     HouseLook(
         roof="hip",
@@ -2232,7 +2220,7 @@ HOUSE_LOOKS: tuple[HouseLook, ...] = (
         stack="outside",
         loft=False,
         dressing=(150, 144, 132),
-        garden=(("wall", 0.0, 3.1, -1.5), ("wall", 4.9, 7.6, -1.5), ("barrow", 9.4, 1.6)),
+        garden=(("barrow", 9.4, 1.6),),
     ),
     HouseLook(
         roof="half_hip",
@@ -2327,11 +2315,7 @@ HOUSE_LOOKS: tuple[HouseLook, ...] = (
         chimneys=((1.2, 4.0),),
         stack="brick",
         dressing=(168, 162, 150),
-        garden=(
-            ("picket", -0.6, 9.2, -2.4, 3.3, 4.7),
-            ("side_picket", 9.2, -2.4, 3.0),
-            ("path", 4.0, -1.0, 1.4),
-        ),
+        garden=(("path", 4.0, -1.0, 1.4),),
     ),
     HouseLook(
         facing="timber",
@@ -2348,7 +2332,7 @@ HOUSE_LOOKS: tuple[HouseLook, ...] = (
         chimneys=((4.0, 5.6),),
         stack="plaster",
         dressing=(156, 148, 136),
-        garden=(("hedge", 0.4, 7.0, -1.25),),
+        garden=(("pots", 0.6, -0.6),),
     ),
     HouseLook(
         facing="stone",
@@ -2362,7 +2346,7 @@ HOUSE_LOOKS: tuple[HouseLook, ...] = (
         chimneys=((2.7, 4.0), (5.3, 4.0)),
         loft=False,
         dressing=(146, 140, 128),
-        garden=(("wall", 0.0, 3.1, -1.5), ("wall", 4.9, 7.6, -1.5), ("laundry", 9.4, 0.6, 5.4)),
+        garden=(("laundry", 9.4, 0.6, 5.4),),
     ),
     HouseLook(
         facing="boards",

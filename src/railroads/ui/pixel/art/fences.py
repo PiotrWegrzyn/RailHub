@@ -7,9 +7,11 @@ stone plinth round works, shops and churches, a white picket fence round a house
 with a railing round a tenement, a clipped hedge round a block of flats, a steel balustrade round
 a skyscraper, and a timber post-and-rail fence with a field gate round what grows from the land.
 
-A fence runs along one edge of a hex. Opposite edges run the same way, so three drawings of each
-style cover all six: FENCE_SIDES, the edges a fence of each faces
-(railroads.sim.grids.HexGrid.corners), each anchored on the middle of its edge."""
+A fence runs along one edge of a hex, one drawing of each style for each of the six
+(FENCE_SIDES, railroads.sim.grids.HexGrid.corners). Each is anchored on the middle of its edge
+rounded to whole art pixels from the cell's middle (FENCE_ANCHORS) and drawn from there to the
+edge's very corners, so the fences of a cell share its grid of pixels at every zoom and meet at
+its corners."""
 
 import math
 import random
@@ -23,7 +25,7 @@ from railroads.ui.pixel.art.painter import Painter, Sprite, shade
 from railroads.ui.pixel.art.parts import METRE, SCALE, _bar
 from railroads.ui.pixel.projection import RGB, Point
 
-FENCE_SIDES = (0, 1, 2)
+FENCE_SIDES = tuple(range(6))
 # How far in from the edge of its cell a fence stands, in cells: past the road along it
 # (railroads.ui.pixel.ground_palette.ROAD_HALF) and its kerb.
 FENCE_INSET = 0.085
@@ -64,7 +66,7 @@ POST_EVERY = 8
 def fence_name(style: str, side: int, tier: Tier | None = None) -> str:
     """The sprite of a fence of `style` along `side` of a cell, with a gate in `tier`'s colour if
     given."""
-    side %= 3
+    side %= len(FENCE_SIDES)
     name = f"fence_{style}_{side}"
     return name if tier is None else f"{name}_{tier.value}"
 
@@ -78,6 +80,17 @@ def edge_ends(side: int) -> tuple[tuple[float, float], tuple[float, float], tupl
     a = (out * math.cos(turn - math.pi / 6), out * math.sin(turn - math.pi / 6))
     b = (out * math.cos(turn + math.pi / 6), out * math.sin(turn + math.pi / 6))
     return a, b, (middle * math.cos(turn), middle * math.sin(turn))
+
+
+# Where each side's fence is anchored, in art pixels across and down from its cell's middle: the
+# middle of the edge it runs along, rounded.
+FENCE_ANCHORS: dict[int, tuple[int, int]] = {
+    side: (
+        round(edge_ends(side)[2][0] * PIXEL_CELL_WIDTH),
+        round(edge_ends(side)[2][1] * PIXEL_CELL_WIDTH * TILT),
+    )
+    for side in FENCE_SIDES
+}
 
 
 def _units(x: float, y: float) -> Point:
@@ -338,14 +351,18 @@ STYLES: dict[str, Callable[[Painter, Point, Point, float, Tier | None, float], N
 
 def fence(style: str, side: int, tier: Tier | None = None) -> Sprite:
     """The fence of `style` along `side` of a cell, with a gate in the middle in `tier`'s colour if
-    given, anchored on the middle of its foot."""
-    a, b, middle = edge_ends(side)
-    start = _units(a[0] - middle[0], a[1] - middle[1])
-    end = _units(b[0] - middle[0], b[1] - middle[1])
+    given, anchored at FENCE_ANCHORS[side]."""
+    a, b, _ = edge_ends(side)
+    ax, ay = FENCE_ANCHORS[side]
+    x0, y0 = ax / PIXEL_CELL_WIDTH, ay / (PIXEL_CELL_WIDTH * TILT)
+    start = _units(a[0] - x0, a[1] - y0)
+    end = _units(b[0] - x0, b[1] - y0)
     length = HEX_RADIUS * (1 - FENCE_INSET / 0.5) * CELL_METRES
-    width = abs(end[0] - start[0]) + 12
-    height = abs(end[1] - start[1]) + TALLEST * METRE + 6
-    p = Painter(width, height, (width / 2, height - abs(end[1] - start[1]) / 2 - 3))
+    left = min(start[0], end[0]) - 6
+    top = min(start[1], end[1]) - TALLEST * METRE - 3
+    right = max(start[0], end[0]) + 6
+    bottom = max(start[1], end[1]) + 3
+    p = Painter(right - left, bottom - top, (-left, -top))
     if start[1] > end[1]:
         start, end = end, start
     STYLES[style](p, start, end, length, tier, FACE_LIGHT[side % 3])
