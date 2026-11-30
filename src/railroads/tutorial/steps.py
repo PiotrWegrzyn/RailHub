@@ -20,7 +20,7 @@ from railroads.sim.ownership import HOLD_MONTHS, LOTS, SHARES
 from railroads.sim.points import Points
 from railroads.sim.railway import PLATFORM_LEVEL, PLATFORM_REACH, QUADRUPLE_ERA, REACH_LEVEL
 from railroads.sim.reach import LOCAL_REACH
-from railroads.sim.trade import BONUS_PER_GOOD, COLLECTION_RADIUS, SCARCE_WORTH
+from railroads.sim.trade import BONUS_PER_GOOD, COLLECTION_RADIUS
 from railroads.sim.trains import ENGINES, FIRST_ENGINE, Stop
 from railroads.tutorial.place import ASHFORD_STATION, BROOKBY_STATION, SHOWN_FARM
 from railroads.words import dollars, share_of
@@ -268,9 +268,9 @@ STEPS: tuple[Step, ...] = (
                 "them, so the towns you serve grow and want more."
             ),
             (
-                f"Freight pays {FREIGHT_SHARE:.0%} of a good's market price, up to {SCARCE_WORTH:g} "
-                "times that to a building that got nothing last quarter. Bring goods where they "
-                "are missing."
+                f"Freight pays {FREIGHT_SHARE:.0%} of a good's market price for every unit a "
+                "building takes, and buildings take only what they are short of. Bring goods "
+                "where they are missing."
             ),
         ),
         "Turn on the Satisfaction lens above the minimap, or hold Shift.",

@@ -10,7 +10,7 @@ from itertools import zip_longest
 from imgui_bundle import icons_fontawesome_4 as fa
 from imgui_bundle import imgui
 
-from railroads.catalogue import cars_pulled, engine_figures
+from railroads.catalogue import FIGURE_TIPS, cars_pulled, engine_figures
 from railroads.sim.railway import Railway
 from railroads.sim.schedules import Schedule
 from railroads.sim.trains import (
@@ -22,7 +22,17 @@ from railroads.sim.trains import (
 from railroads.ui.iso_camera import Vec2
 from railroads.ui.ornate import begin_ornate, end_ornate
 from railroads.ui.spotlight import spot
-from railroads.ui.theme import BRASS, GONE, TEXT, TEXT_DIM, color_u32, colored, main_button, tip
+from railroads.ui.theme import (
+    BRASS,
+    DOT,
+    GONE,
+    TEXT,
+    TEXT_DIM,
+    color_u32,
+    colored,
+    main_button,
+    tip,
+)
 from railroads.words import dollars
 
 SCREEN_SIZE = (900.0, 610.0)
@@ -75,6 +85,7 @@ class BuyScreen:
         )
         imgui.set_next_window_size(SCREEN_SIZE, imgui.Cond_.first_use_ever.value)
         title = f"{fa.ICON_FA_PLUS}  Buy a train###buy train"
+        imgui.set_next_window_bg_alpha(1.0)
         expanded, self.open = begin_ornate(title, imgui.WindowFlags_.no_collapse.value)
         bought = None
         if expanded:
@@ -123,7 +134,7 @@ class BuyScreen:
         right = high.x - imgui.calc_text_size(price).x - 4
         draw_list.add_text((right, top), color_u32(BRASS if affordable else TEXT_DIM), price)
         range_text = f"{engine.tank:.0f} cells" if engine.tank else "no fuel stops"
-        line = f"{engine.kmh:.0f} km/h  -  {cars_pulled(engine)}  -  {range_text}"
+        line = DOT.join((f"{engine.kmh:.0f} km/h", cars_pulled(engine), range_text))
         draw_list.add_text(
             (low.x + 4, top + imgui.get_text_line_height()), color_u32(TEXT_DIM), line
         )
@@ -135,7 +146,7 @@ class BuyScreen:
         schedules = railway.schedules
         schedule = None if self.schedule is None else schedules.named(self.schedule)
         cannot = "" if schedule is None else self.cannot_run(railway, schedule, name)
-        warning = f"{fa.ICON_FA_EXCLAMATION_TRIANGLE}  It would stand: {cannot}"
+        warning = f"{fa.ICON_FA_EXCLAMATION_TRIANGLE}  Would stand: {cannot}"
         style = imgui.get_style()
         footer = 2 * imgui.get_frame_height_with_spacing() + style.item_spacing.y
         if cannot:
@@ -215,6 +226,8 @@ class BuyScreen:
                 imgui.table_next_column()
                 if figure is not None:
                     imgui.text_disabled(figure[0])
+                    if figure[0] in FIGURE_TIPS:
+                        tip(FIGURE_TIPS[figure[0]])
                 imgui.table_next_column()
                 if figure is not None:
                     imgui.push_text_wrap_pos(0.0)

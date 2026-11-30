@@ -47,8 +47,10 @@ from railroads.ui.land_offers import LandOffers
 from railroads.ui.map_input import MapInput
 from railroads.ui.map_overlays import (
     MOODS_LEGEND,
+    MOODS_TITLE,
     SELECTED_COLOR,
-    TOWNS_LEGEND,
+    TOWNS_NOTE,
+    TOWNS_TITLE,
     cell_moods,
     consumers_in_reach,
     draw_compass,
@@ -68,7 +70,6 @@ from railroads.ui.map_overlays import (
     tint_colours,
     town_cells,
     visible_area,
-    with_legend,
 )
 from railroads.ui.map_tools import MapTools
 from railroads.ui.minimap import FRAME_PAD, Minimap, MinimapLayout, view_corners
@@ -90,7 +91,14 @@ from railroads.ui.spotlight import pulsing_brass, spot
 from railroads.ui.station_preview import draw_station_preview
 from railroads.ui.station_window import StationWindow, draw_station_card
 from railroads.ui.summaries_panel import SummariesPanel
-from railroads.ui.theme import BRASS, OVERLAY_FLAGS, SIDE_WINDOW_POS, rgba_u32, toggle_button
+from railroads.ui.theme import (
+    BRASS,
+    OVERLAY_FLAGS,
+    SIDE_WINDOW_POS,
+    legend,
+    rgba_u32,
+    toggle_button,
+)
 
 BACKGROUND_COLOR = (0.08, 0.09, 0.11, 1.0)
 # How long the mouse rests on a station, in seconds, before its card shows.
@@ -289,6 +297,7 @@ class MapView:
             self.tools.start_adding_platform,
             self.tools.start_adding_facility,
             self.buildings_changed,
+            self.show_trains_at,
         )
         self.port_window.draw(self.growth, self.visit, self.open_shares)
         self.summaries.draw(*self._map_rect, self.look_at, self.railway.name_of)
@@ -296,6 +305,8 @@ class MapView:
         self.growth_window.draw(self.growth, self.visit, self._growth_picked)
         self._draw_growth_legend()
         self._draw_goods_legend()
+        self._draw_moods_legend()
+        self._draw_towns_legend()
         self.land.confirm(self.game.lots, self.game.finances)
 
     def _owned_tops(self) -> list[tuple[float, float, float, bool]]:
@@ -380,6 +391,25 @@ class MapView:
         imgui.pop_style_color()
         frame_window()
 
+    def _draw_moods_legend(self) -> None:
+        """What the satisfaction lens's colours mean, over the map above the lens buttons."""
+        if not self._showing_moods() or self.covered or self._lenses_top is None:
+            return
+        self._begin_legend()
+        imgui.text(MOODS_TITLE)
+        legend(MOODS_LEGEND[:-1])
+        legend(MOODS_LEGEND[-1:])
+        imgui.end()
+
+    def _draw_towns_legend(self) -> None:
+        """What the towns lens's colours mean, over the map above the lens buttons."""
+        if self.lens != Lens.TOWNS or self.covered or self._lenses_top is None:
+            return
+        self._begin_legend()
+        imgui.text(TOWNS_TITLE)
+        imgui.text_disabled(TOWNS_NOTE)
+        imgui.end()
+
     def _growth_lens(self) -> Ladder | None:
         """The kind of building the growth lens shows, if it is on with one picked."""
         return self.growth_window.ladder if self.lens == Lens.GROWTH else None
@@ -407,6 +437,14 @@ class MapView:
         self.summaries.open = None
         if self.search.open:
             self.search.close()
+
+    def show_trains_at(self, station: Cell) -> None:
+        """Opens the trains window on the list of the trains calling at a station, putting the
+        tool away as opening it does, and closes the station window standing in front of it."""
+        if not self.build.trains.open:
+            self.build.toggle_trains()
+        self.build.trains.show_calling_at(station)
+        self.station_window.station = None
 
     def open_station(self, station: Cell) -> None:
         """Opens a station's details in place of any cell's."""
@@ -998,18 +1036,8 @@ class MapView:
             self.hovered,
             over_minimap,
         )
-        if self._showing_moods():
-            text = with_legend(text, MOODS_LEGEND)
-        elif self.lens == Lens.TOWNS:
-            text = with_legend(text, TOWNS_LEGEND)
-        elif (good := self._goods_lens()) is not None:
-            text = with_legend(
-                text, f"Goods: where {good.value} is made (purple) and wanted (red)."
-            )
-        elif (ladder := self._growth_lens()) is not None:
-            text = with_legend(text, f"Growth: the chance of a {ladder.name} a year.")
         below = draw_status(draw_list, top_left, bottom_right, text)
-        if self.hovered is None or over_minimap:
+        if self.hovered is None or over_minimap or self._side_window_open():
             return
         if self.build.tool in (Tool.STATION, Tool.MOVE_STATION):
             draw_station_preview(self._station_preview(self.hovered), below)
@@ -1019,6 +1047,15 @@ class MapView:
             draw_station_card(self.railway, station, below)
         else:
             draw_hovered_buildings(self.growth, self.hovered, below, self._satisfaction)
+
+    def _side_window_open(self) -> bool:
+        """Whether a window stands where the hovered cell's card would go: a station's, a
+        port's or a cell's details."""
+        return (
+            self.station_window.station is not None
+            or self.port_window.cell is not None
+            or self.selected is not None
+        )
 
     def rested_station(self, now: float) -> Cell | None:
         """The station under the mouse once it has rested there STATION_CARD_DELAY seconds."""

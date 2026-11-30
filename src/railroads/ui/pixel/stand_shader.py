@@ -50,7 +50,10 @@ from railroads.ui.pixel.scenery import Scenery
 from railroads.ui.pixel.sheet import ByteSheet, drawn_densities
 from railroads.ui.pixel.track_art import (
     BALLAST,
+    GRASS,
     LOOK,
+    MASONRY,
+    PAINT,
     RUST,
     SHOULDER,
     STEEL,
@@ -128,7 +131,10 @@ void main() {
 # between the sleepers; the bed and its shoulders fall away at their edges, and the shoulders fray
 # into the grass with weeds growing on them. Each sleeper's timber is its own shade with a grain
 # along it and bevelled edges; the rails' feet are rusty, and their heads catch the light on the
-# side facing it.
+# side facing it. Bridges are built of stone blocks laid in courses, each block its own shade, with
+# darker mortar between them, of timber, or of steel and concrete painted matte and weathered in
+# streaks running down them; the embankments up to them are grassed in tufts, darker towards
+# their foot.
 SHAPE = """in vec4 painted;
 in vec2 at;
 in float across;
@@ -208,6 +214,26 @@ void main() {
         float speck = hash(ivec2(floor(art * 40.0)), 5u);
         rgb *= (0.8 + 0.4 * seed) * (0.9 + 0.18 * stripe) * (0.94 + 0.1 * speck);
         rgb *= 1.0 + 0.3 * bevel;
+    } else if (made == @MASONRY@) {
+        vec2 grain = art * @BLOCKS@;
+        float course = floor(grain.y);
+        float x = grain.x + 0.5 * mod(course, 2.0);
+        ivec2 block = ivec2(int(floor(x)), int(course));
+        vec2 inside = vec2(fract(x), fract(grain.y));
+        float joint = max(
+            1.0 - smoothstep(0.0, 0.1, min(inside.x, 1.0 - inside.x)),
+            1.0 - smoothstep(0.0, 0.16, min(inside.y, 1.0 - inside.y)));
+        float speck = hash(ivec2(floor(art * 20.0)), 12u);
+        rgb *= (0.86 + 0.24 * hash(block, 11u)) * (1.0 - 0.3 * joint) * (0.95 + 0.1 * speck);
+    } else if (made == @GRASS@) {
+        float blade = hash(ivec2(floor(art * vec2(8.0, 12.0))), 13u);
+        float tuft = hash(ivec2(floor(art * 1.5)), 14u);
+        rgb *= (0.74 + 0.42 * blade) * (0.86 + 0.24 * tuft) * (0.92 + 0.08 * across);
+        if (hash(ivec2(floor(art * 3.0)), 17u) > 0.9) rgb = mix(rgb, @WEED@ * 1.3, 0.5);
+    } else if (made == @PAINT@) {
+        float speck = hash(ivec2(floor(art * 14.0)), 15u);
+        float streak = hash(ivec2(floor(art * vec2(4.0, 0.7))), 16u);
+        rgb *= (0.95 + 0.08 * speck) * (0.93 + 0.09 * streak);
     } else if (made == @RUST@) {
         rgb *= (0.85 + 0.3 * hash(ivec2(floor(art * 16.0)), 6u)) * (1.0 + 0.25 * toward);
     } else if (made == @STEEL@) {
@@ -216,6 +242,8 @@ void main() {
     colour = vec4(rgb * alpha, alpha);
 }
 """
+# How many stone blocks of a bridge lie along an art pixel and how many courses of them up it.
+BLOCKS = (1.6, 2.8)
 # How many patches of the shoulders weeds may grow in along an art pixel, and their colour; the
 # colour rusty stones take; and where the light comes from, as a way across the screen.
 WEED_GRAIN = 3.0
@@ -321,6 +349,10 @@ def shape_source() -> str:
         "BALLAST": str(BALLAST),
         "SHOULDER": str(SHOULDER),
         "TIMBER": str(TIMBER),
+        "MASONRY": str(MASONRY),
+        "GRASS": str(GRASS),
+        "PAINT": str(PAINT),
+        "BLOCKS": "vec2({}, {})".format(*map(glsl_number, BLOCKS)),
         "RUST": str(RUST),
         "STEEL": str(STEEL),
         "STONES": glsl_number(look.stones),

@@ -31,6 +31,21 @@ def test_a_works_among_fields_stands_on_a_lawn() -> None:
     assert set(ground) == {"lawn"}
 
 
+def test_each_busy_block_of_a_town_has_its_own_market() -> None:
+    constructions = Constructions(flat_map())
+    grid = constructions.tile_map.grid
+    blocks = ((5, 4), (5, 20))
+    for middle in blocks:
+        for cell in (middle, *grid.neighbours(*middle)):
+            constructions.build(Building(cell, BuildingKind.TENEMENT))
+    for col in range(6, 19):
+        constructions.build(Building((5, col), BuildingKind.HOUSE))
+
+    sixths = cell_sixths(constructions)
+
+    assert all("market" in sixths[middle] for middle in blocks)
+
+
 def _shed(around: BuildingKind | None) -> Constructions:
     growth, railway = joined_stations()
     railway.levels[STATION] = 3

@@ -31,6 +31,7 @@ from railroads.sim.geo import Bounds
 from railroads.sim.goods import Good
 from railroads.sim.grids import Cell, HexGrid
 from railroads.sim.railway import Railway
+from railroads.sim.steps import Steps, finish
 from railroads.sim.tilemap import Relief, Temperature, Terrain, TileMap, Vegetation
 from railroads.sim.track_rules import Bridge, TrackBed, carries
 from railroads.sim.trains import ENGINES, Engine, Kind, Power, Stop
@@ -235,6 +236,14 @@ WARM_STEP = 0.25
 IN_VIEW = 0.6
 HILL_GOODS = (Good.COAL, Good.GOLD, Good.LOGS, Good.LIMESTONE)
 FARM_GOODS = (Good.WHEAT, Good.CATTLE, Good.POTATOES, Good.MILK, Good.WOOL, Good.APPLES)
+# How long each frame spends putting the layout together before it first shows, and how long it
+# takes to come out of the dark once its ground and buildings are all drawn, so nothing on it is
+# seen being drawn; each train comes into sight once its pictures are ready
+# (railroads.ui.pixel.train_layer.TRAIN_FADE).
+BUILD_SECONDS = 0.012
+FADE_IN = 0.6
+# How long the layout waits for all of that at most before it comes out of the dark anyway.
+READY_AT_LATEST = 4.0
 # How far the screen's edges fade into the dark, as a share of its width and height, and how
 # dark they get.
 VIGNETTE = 0.18
@@ -441,10 +450,17 @@ class _Layout:
 
     @classmethod
     def made(cls, rng: random.Random) -> _Layout:
+        return finish(cls.made_steps(rng))
+
+    @classmethod
+    def made_steps(cls, rng: random.Random) -> Steps[_Layout]:
+        """made a part at a time, so the menu keeps drawing frames while it is put together."""
         game = layout_game(rng)
+        yield
         look = LOOKS["hex"]
         sheet, fine, finest = map_sheets()
-        world = PixelWorld(
+        yield
+        world = yield from PixelWorld.built(
             game.tile_map,
             game.constructions,
             sheet,
@@ -454,6 +470,7 @@ class _Layout:
             station_levels=game.railway.levels,
             finest=finest,
         )
+        yield
         trains = TrainLayer(world, game.railway.trains)
         return cls(game, PixelLayer(world), ShadedGround(world), trains, SignalLayer(world))
 
@@ -464,10 +481,17 @@ class MenuScene:
     camera: IsoCamera = field(default_factory=layout_camera)
     _layout: _Layout | None = None
     _last: float | None = None
+    # The layout being put together a part at a time, and how far it has come out of the dark.
+    _building: Steps[_Layout] | None = None
+    _shown: float = 0.0
+    _waited: float = 0.0
+    _pictured: bool = False
 
     def draw(self, low: imgui.ImVec2, high: imgui.ImVec2) -> None:
         """Draws the layout filling the rectangle, its trains moved on by the time since the
-        last frame, fading into the dark at the edges."""
+        last frame, fading into the dark at the edges. It is put together BUILD_SECONDS a
+        frame, the dark showing meanwhile, and comes out of the dark over FADE_IN once its
+        ground and its buildings are drawn."""
         now = time.monotonic()
         seconds = 0.0 if self._last is None else min(now - self._last, 0.1)
         self._last = now
@@ -475,30 +499,48 @@ class MenuScene:
         center = (low.x + width / 2, low.y + height * FOCUS_HEIGHT)
         camera = self.camera
         camera.zoom_level = zoom_for(width)
+        draw_list = imgui.get_window_draw_list()
+        draw_list.add_rect_filled(low, high, color_u32(DEEP))
+        hello_imgui.request_refresh()
         if self._layout is None:
-            self._layout = _Layout.made(self.rng)
-            margin = width * (1 - IN_VIEW) / 2
-            seen = (
-                camera.to_plane(low.x + margin, center[1], center)[0],
-                camera.to_plane(high.x - margin, center[1], center)[0],
-            )
-            _run_until_seen(self._layout.game.railway, seen)
+            if self._building is None:
+                self._building = _Layout.made_steps(self.rng)
+            began = time.perf_counter()
+            try:
+                while time.perf_counter() - began < BUILD_SECONDS:
+                    next(self._building)
+            except StopIteration as done:
+                self._layout, self._building = done.value, None
+                margin = width * (1 - IN_VIEW) / 2
+                seen = (
+                    camera.to_plane(low.x + margin, center[1], center)[0],
+                    camera.to_plane(high.x - margin, center[1], center)[0],
+                )
+                _run_until_seen(self._layout.game.railway, seen)
+            _vignette(draw_list, low, high)
+            return
         layout = self._layout
         railway = layout.game.railway
         railway.run(seconds / SECONDS_PER_MONTH)
-        draw_list = imgui.get_window_draw_list()
-        draw_list.add_rect_filled(low, high, color_u32(DEEP))
+        # Every train's pictures are asked for before the chunks, so they are drawn first and
+        # ready before the trains come into sight.
+        if not self._pictured:
+            self._pictured = layout.trains.pages_ready(railway.trains, camera)
         board = ((low.x, low.y), (high.x, high.y))
         shaded = layout.ground.draw(draw_list, camera, center, *board, 0)
         stand = layout.ground.stand
         layout.pixels.over_ground = shaded
         layout.pixels.stand = stand.stand if shaded and stand is not None else None
-        layout.pixels.draw(draw_list, camera, center, board, ground_below=shaded)
+        complete = layout.pixels.draw(draw_list, camera, center, board, ground_below=shaded)
+        self._waited += seconds
+        if complete or self._waited > READY_AT_LATEST:
+            self._shown = min(1.0, self._shown + seconds / FADE_IN)
         layout.signals.draw(draw_list, railway, camera, center, near=False)
         layout.trains.draw(draw_list, railway, camera, center)
         layout.signals.draw(draw_list, railway, camera, center, near=True)
+        if self._shown < 1.0:
+            draw_list.add_rect_filled(low, high, color_u32((*DEEP[:3], 1.0 - self._shown)))
         _vignette(draw_list, low, high)
-        hello_imgui.request_refresh()
 
 
 def _run_until_seen(railway: Railway, seen: tuple[float, float]) -> None:

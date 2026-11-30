@@ -1,40 +1,16 @@
-import pytest
-
-from railroads.sim.demand import DemandRecord, StationDemand
+from railroads.sim.demand import StationDemand
 from railroads.sim.goods import HANDED_OUT, Good, Need, freight_of
-from railroads.sim.trade import SCARCE_WORTH
-from railroads.ui.demand_view import coins_for, demand_lines, needs_of, wants_in_order
+from railroads.ui.demand_view import demand_lines, needs_of, wants_in_order
 from railroads.words import dollars
 
 
-@pytest.mark.parametrize(
-    ("share", "coins"), [(1.0, 3), (0.7, 3), (0.5, 2), (0.34, 2), (0.2, 1), (0.05, 1), (0.01, 0)]
-)
-def test_coins_show_how_much_of_the_demand_is_left(share: float, coins: int) -> None:
-    shown = coins_for(share)
-
-    assert shown == coins
-
-
 def test_the_food_tooltip_prices_every_food_by_its_freight_the_dearest_first() -> None:
-    record = DemandRecord(capacity=100.0, left=50.0)
+    lines = demand_lines(Need.FOOD)
 
-    lines = demand_lines(Need.FOOD, record)
-
-    named = [line.split()[0] for line in lines[2:]]
+    named = [line.split()[0] for line in lines[1:]]
     assert named[0] == HANDED_OUT[Need.FOOD][0].value.split()[0]
-    assert len(lines) == 2 + len(HANDED_OUT[Need.FOOD])
-    assert dollars(freight_of(Good.WHEAT)) in next(line for line in lines if "wheat" in line)
-
-
-def test_the_food_tooltip_says_freight_pays_up_to_the_scarce_worth() -> None:
-    record = DemandRecord(capacity=100.0, left=50.0)
-
-    lines = demand_lines(Need.FOOD, record)
-    wheat = next(line for line in lines if "wheat" in line)
-
-    assert f"up to {SCARCE_WORTH:g}x" in lines[0]
-    assert wheat.endswith(dollars(freight_of(Good.WHEAT) * SCARCE_WORTH))
+    assert len(lines) == 1 + len(HANDED_OUT[Need.FOOD])
+    assert next(line for line in lines if "wheat" in line).endswith(dollars(freight_of(Good.WHEAT)))
 
 
 def test_the_wants_come_the_one_taken_most_of_first_leaving_out_those_not_wanted() -> None:
@@ -45,12 +21,12 @@ def test_the_wants_come_the_one_taken_most_of_first_leaving_out_those_not_wanted
     assert wanted == [Need(Good.PASSENGERS.value), Need.FOOD]
 
 
-def test_the_passenger_tooltip_prices_one_at_the_share_of_demand_left() -> None:
-    record = DemandRecord(capacity=100.0, left=50.0)
+def test_the_passenger_tooltip_prices_one_at_its_full_freight() -> None:
+    lines = demand_lines(Need(Good.PASSENGERS.value))
 
-    lines = demand_lines(Need(Good.PASSENGERS.value), record)
-
-    assert lines == [f"Each one getting off now earns {dollars(freight_of(Good.PASSENGERS) * 0.5)}"]
+    assert lines == [
+        f"Each one getting off earns {dollars(freight_of(Good.PASSENGERS))} while more are wanted"
+    ]
 
 
 def test_the_needs_of_goods_are_their_categories_once_each_in_the_order_of_the_goods() -> None:

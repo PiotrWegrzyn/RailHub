@@ -137,36 +137,59 @@ def distribute(
     # Supply and shortfalls only shrink, so a pair with nothing to give or want at the start
     # never trades: leave those out once, and every distance left with none of the rest.
     alive = np.flatnonzero((short[buyers] > EPSILON) & (supply[sellers] > EPSILON))
+    if not alive.size:
+        return np.zeros(0, dtype=np.intp), np.zeros(0)
+    # The sellers and buyers left, numbered among themselves, so every sum runs over them alone.
+    selling, seller_at = _numbered(sellers[alive], supply.size)
+    buying, buyer_at = _numbered(buyers[alive], short.size)
+    left, wants = supply[selling], short[buying]
+    month = None if falloff is None else falloff[0][selling]
     for ring, (start, end) in enumerate(pairwise(np.searchsorted(alive, bounds).tolist())):
         if start == end:
             continue
-        pairs = alive[start:end]
-        seller, buyer = sellers[pairs], buyers[pairs]
-        wanting = short[buyer]
-        live = (wanting > EPSILON) & (supply[seller] > EPSILON)
+        seller, buyer = seller_at[start:end], buyer_at[start:end]
+        wanting = wants[buyer]
+        live = (wanting > EPSILON) & (left[seller] > EPSILON)
         if not live.any():
             continue
-        pairs, seller, buyer, wanting = pairs[live], seller[live], buyer[live], wanting[live]
-        before = None if used is None else used[pairs]
-        share = wanting / np.bincount(seller, wanting, minlength=supply.size)[seller]
-        sent = supply[seller] * share
-        if falloff is not None:
-            month, shares = falloff
-            cap = month[seller] * shares[ring]
-            if before is not None:
-                cap = np.maximum(cap - before, 0.0)
+        pairs, seller, buyer, wanting = (
+            alive[start:end][live],
+            seller[live],
+            buyer[live],
+            wanting[live],
+        )
+        share = wanting / np.bincount(seller, wanting, minlength=left.size)[seller]
+        sent = left[seller] * share
+        if month is not None:
+            cap = month[seller] * falloff[1][ring]
+            if used is not None:
+                cap = np.maximum(cap - used[pairs], 0.0)
             sent = np.minimum(sent, cap)
-        arriving = np.bincount(buyer, sent, minlength=short.size)[buyer]
-        sent *= np.minimum(1.0, short[buyer] / np.maximum(arriving, 1e-12))
-        supply -= np.bincount(seller, sent, minlength=supply.size)
-        short -= np.bincount(buyer, sent, minlength=short.size)
+        arriving = np.bincount(buyer, sent, minlength=wants.size)[buyer]
+        sent *= np.minimum(1.0, wants[buyer] / np.maximum(arriving, 1e-12))
+        left -= np.bincount(seller, sent, minlength=left.size)
+        wants -= np.bincount(buyer, sent, minlength=wants.size)
         went.append(pairs)
         amounts.append(sent)
-        if supply.max() <= EPSILON or short.max() <= EPSILON:
+        if left.max() <= EPSILON or wants.max() <= EPSILON:
             break
+    supply[selling] = left
+    short[buying] = wants
     if not went:
         return np.zeros(0, dtype=np.intp), np.zeros(0)
     return np.concatenate(went), np.concatenate(amounts)
+
+
+def _numbered(
+    values: npt.NDArray[np.intp], size: int
+) -> tuple[npt.NDArray[np.intp], npt.NDArray[np.intp]]:
+    """The values, below `size`, each once in order, and where each value stands among them."""
+    seen = np.zeros(size, dtype=bool)
+    seen[values] = True
+    found = np.flatnonzero(seen)
+    number = np.empty(size, dtype=np.intp)
+    number[found] = np.arange(found.size)
+    return found, number[values]
 
 
 class Economy:
@@ -317,7 +340,14 @@ class MonthOfTrade:
         self.wanted = {kind: wants_of(kind, economy.year) for kind in self.count}
         for kind in self.by_cell & set(self.count):
             self.wanted[kind] = self.wanted[kind] | set(self.cell_takes) | set(self.cell_stores)
+        # The kinds wanting each need, in the order of count.
+        self.wanting: dict[Need, list[BuildingKind]] = {}
+        for kind in self.count:
+            for need in self.wanted[kind]:
+                self.wanting.setdefault(need, []).append(kind)
         self.zero = np.zeros(cells.size)
+        # What each kind wants of each need it is not stocking in a month, worked out as served.
+        self.monthly: dict[tuple[BuildingKind, Need], FloatArray] = {}
         self.station_pairs: _Pairs | None = None
         # What a unit handed out on its own is worth to each cell, times its price, and per good
         # how much more than its price what each cell handed out was worth in all.
@@ -378,9 +408,6 @@ class MonthOfTrade:
         self.handed_for: dict[Cell, dict[tuple[Need, Good], float]] = {
             station: {} for station in stations
         }
-        self.handed_worth: dict[Cell, dict[tuple[Need, Good], float]] = {
-            station: {} for station in stations
-        }
         self.gathered: dict[Cell, dict[Good, float]] = {station: {} for station in stations}
         self.owned_brought: dict[Cell, dict[Good, float]] = {station: {} for station in stations}
         self.owned_sent: dict[tuple[BuildingKind, Good], FloatArray] = {}
@@ -399,11 +426,12 @@ class MonthOfTrade:
         self.stock = {
             (kind, need): np.minimum(
                 economy.stock[(kind, need)][cells],
-                input_stock(kind, need, economy.year) * self.count.get(kind, self.zero),
+                input_stock(kind, need, economy.year) * self.count[kind],
             )
             if (kind, need) in economy.stock
             else np.zeros(cells.size)
             for kind, need in STOCKPILES
+            if kind in self.count
         }
         yield
         paused = time.perf_counter()
@@ -424,15 +452,16 @@ class MonthOfTrade:
         """What each kind wants of a need: consumers what they use in a month, processors the
         room left in their stockpile."""
         wants = {}
-        for kind, n in self.count.items():
-            if need not in self.wanted[kind]:
-                continue
+        for kind in self.wanting.get(need, ()):
+            n = self.count[kind]
             if (kind, need) in STOCKED:
                 wants[kind] = np.maximum(
                     input_stock(kind, need, self.economy.year) * n - self.stock[(kind, need)], 0.0
                 )
             else:
-                wants[kind] = self._count_for(kind, need) * self._amount(kind, need)
+                wants[kind] = self.monthly[(kind, need)] = self._count_for(
+                    kind, need
+                ) * self._amount(kind, need)
                 if kind in self.by_cell and need in self.cell_stores:
                     wants[kind] = wants[kind] + n * self.cell_stores[need]
         return wants
@@ -571,6 +600,8 @@ class MonthOfTrade:
     def _hand_out(self, need: Need, good: Good, demand: FloatArray, received: FloatArray) -> None:
         """Lets every station hand out what trains brought of a good to the buildings within its
         delivery radius still short of it, the nearest first."""
+        if not self.stations:
+            return
         row = GOOD_AT[good]
         brought = self.brought[row]
         if not (brought > EPSILON).any():
@@ -578,17 +609,12 @@ class MonthOfTrade:
         sellers, buyers, bounds = self._station_pairs()
         left = brought.copy()
         short = demand - received
-        went, sent = distribute(sellers, buyers, bounds, left, short)
+        distribute(sellers, buyers, bounds, left, short)
         received[:] = demand - short
-        worth = np.bincount(
-            sellers[went], sent * self.worth_to[buyers[went]], minlength=brought.size
-        )
         gave = brought - left
         self.brought[row] = left
         for at in np.flatnonzero(gave > 0).tolist():
             station, given = self.station_cells[at], float(gave[at])
-            worths = self.handed_worth[station]
-            worths[(need, good)] = worths.get((need, good), 0.0) + float(worth[at])
             self.handed[station][good] = self.handed[station].get(good, 0.0) + given
             handed_for = self.handed_for[station]
             handed_for[(need, good)] = handed_for.get((need, good), 0.0) + given
@@ -697,6 +723,8 @@ class MonthOfTrade:
         if good in self.first_gathered:
             return
         self.first_gathered.add(good)
+        if not self.owned_made:
+            return
         left = self.zero.copy()
         parts: dict[BuildingKind, FloatArray] = {}
         for (kind, made), mine in self.owned_made.items():
@@ -803,9 +831,11 @@ class MonthOfTrade:
     def _gather(self) -> None:
         """Lets the stations take the spare units of every good no building took into their
         stockpiles, for trains."""
-        goods = [good for good in Good if self.offered[good].any()]
         near = self._gather_pairs()[0]
-        if not goods or not near.size:
+        if not near.size:
+            return
+        goods = [good for good in Good if self.offered[good].any()]
+        if not goods:
             return
         offered = np.stack([self.offered[good][near] for good in goods])
         spare = np.maximum(offered - np.stack([self.sold[good][near] for good in goods]), 0.0)
@@ -945,7 +975,9 @@ class MonthOfTrade:
     def _went(self, good: Good) -> FloatArray:
         """The share of all of a good on offer that went, to buildings or stations, in each
         cell."""
-        return np.minimum(ratio(self.sold[good], self.offered[good]), 1.0)
+        offered = self.offered[good]
+        went = np.divide(self.sold[good], offered, out=np.zeros(offered.size), where=offered > 0)
+        return np.minimum(went, 1.0, out=went)
 
     def _settle(self) -> Steps[Trade]:
         """Counts what every building got and gave, uses up the inputs of what the processors
@@ -957,7 +989,9 @@ class MonthOfTrade:
         bonus: dict[BuildingKind, FloatArray] = {}
         goods_got = {}
         for (kind, need), received in self.received.items():
-            wanted = self._count_for(kind, need) * self._amount(kind, need)
+            wanted = self.monthly.get((kind, need))
+            if wanted is None:
+                wanted = self._count_for(kind, need) * self._amount(kind, need)
             stored = self.zero
             if kind in self.by_cell and need in self.cell_stores:
                 stored = self.count[kind] * self.cell_stores[need]
@@ -1008,8 +1042,9 @@ class MonthOfTrade:
                     self.stock[key] = np.maximum(self.stock[key] - went * amount, 0.0)
         yield
         stockpiles = self.economy.stock
-        for key, held in self.stock.items():
-            if not held.any():
+        for key in STOCKPILES:
+            held = self.stock.get(key)
+            if held is None or not held.any():
                 stockpiles.pop(key, None)
                 continue
             stock = stockpiles[key]
@@ -1035,7 +1070,6 @@ class MonthOfTrade:
                 for good, above in self.worth_above.items()
             },
             self.owned_brought,
-            self.handed_worth,
             self.owned_sent,
             goods_left,
         )

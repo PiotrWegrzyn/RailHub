@@ -4,10 +4,9 @@ from railroads.catalogue import building_help, engine_help, good_help
 from railroads.sim.clock import HISTORY_START
 from railroads.sim.company import BOOK_SHARE
 from railroads.sim.constructions import BuildingKind
-from railroads.sim.goods import FREIGHT_SHARE, Good, Need
+from railroads.sim.goods import FREIGHT_SHARE, Good, Need, price_of
 from railroads.sim.lots import Lots
 from railroads.sim.ports import Tier
-from railroads.sim.trade import SCARCE_WORTH
 from railroads.sim.trains import ENGINES, car_size
 from railroads.ui.help_window import GOAL_HELP, GOODS_NOTE, MAP_HELP
 from railroads.words import dollars
@@ -62,7 +61,10 @@ def test_the_help_gives_the_market_price_and_freight_of_every_good() -> None:
     prices = {row.good: (row.price, row.freight) for row in good_help()}
 
     assert set(prices) == set(Good)
-    assert prices[Good.INCENSE] == (pytest.approx(386), pytest.approx(77.2))
+    assert prices[Good.INCENSE] == (
+        pytest.approx(price_of(Good.INCENSE)),
+        pytest.approx(price_of(Good.INCENSE) * FREIGHT_SHARE),
+    )
 
 
 def test_the_help_says_who_makes_and_wants_a_good() -> None:
@@ -139,15 +141,13 @@ def test_the_map_help_names_the_prices_the_first_three_lots_cost() -> None:
     assert f"from the year {HISTORY_START}" in text
 
 
-def test_the_goods_help_gives_freight_as_a_share_of_the_market_price_up_to_the_scarce_worth() -> (
-    None
-):
-    share, most = f"{FREIGHT_SHARE:.0%}", f"{SCARCE_WORTH:g}"
+def test_the_goods_help_gives_freight_as_a_share_of_the_market_price_for_what_is_short() -> None:
+    share = f"{FREIGHT_SHARE:.0%}"
 
     text = GOODS_NOTE
 
     assert f"{share} of its market price" in text
-    assert f"up to {most} times that" in text
+    assert "buildings take only what they are short of" in text
 
 
 def test_the_goal_help_counts_stations_track_and_trains_at_the_book_share() -> None:

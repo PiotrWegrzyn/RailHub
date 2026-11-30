@@ -60,6 +60,7 @@ from railroads.sim.facilities import (
 )
 from railroads.sim.facilities import LEVEL as FACILITY_LEVEL
 from railroads.sim.facilities import USES as FACILITY_USES
+from railroads.sim.facilities import price as facility_price_at
 from railroads.sim.finance import (
     LEVEL_PRICES,
     STATION_UPKEEP,
@@ -727,17 +728,17 @@ class Railway:
     def worth_at(self, station: Cell, cargo: list[tuple[Good, float]]) -> list[float]:
         """What each load of cargo would earn if a train unloaded it at a station now, one after
         another, as it would be paid, with the station's facilities:
-        passengers and mail their freight at the share of demand left as they get off; goods
-        their freight for each unit the buildings around would take at once, times what it is
-        worth to the building taking it (railroads.sim.station_trade.StationTrade.would_take)."""
+        passengers and mail their freight for each one the month's demand still takes as they
+        get off; goods their freight for each unit the buildings around would take at once
+        (railroads.sim.station_trade.StationTrade.would_take)."""
         travellers = [(good, amount) for good, amount in cargo if good in TRAVELLERS]
         fares = iter(self.station_demand(station).worth(travellers))
         trade = self.station_trade
         taken = iter([0.0 for _ in cargo] if trade is None else trade.would_take(station, cargo))
         earned = []
         for good, _ in cargo:
-            weighed = next(taken)
-            base = next(fares) if good in TRAVELLERS else freight_of(good) * weighed
+            units = next(taken)
+            base = next(fares) if good in TRAVELLERS else freight_of(good) * units
             earned.append(base * self.price_factor(good) * self.facility_pay(station, good))
         return earned
 
@@ -790,17 +791,17 @@ class Railway:
         if self.station_trade is not None:
             self.station_trade.hand_out_now(station, good)
 
-    def pay_for(
-        self, station: Cell, need: Need, good: Good, amount: float, worth: float | None = None
-    ) -> None:
-        """Pays the freight for cargo trains brought that the buildings around a station took: its
-        freight (freight_of) for each unit,
-        times what it was worth to the building that took it (`worth`, the units counted by
-        railroads.sim.trade.worth_to; the units themselves if not given), with the
-        station's facilities. Uses up that much of the station's demand."""
+    def pay_for(self, station: Cell, need: Need, good: Good, amount: float) -> None:
+        """Pays the freight for cargo the buildings around a station took (earn_freight) and uses
+        up that much of the station's demand."""
         self.station_demand(station).use(need, amount)
-        weighed = amount if worth is None else worth
-        earned = freight_of(good) * weighed * self.price_factor(good)
+        self.earn_freight(station, good, amount)
+
+    def earn_freight(self, station: Cell, good: Good, amount: float) -> None:
+        """Pays the freight for this much of a good the buildings around a station took: its
+        freight (freight_of) for each unit, one price however short they were, with the
+        station's facilities."""
+        earned = freight_of(good) * amount * self.price_factor(good)
         earned *= self.facility_pay(station, good)
         self.finances.earn(earned, "cargo")
 
@@ -908,19 +909,21 @@ class Railway:
         return None if shed is None else self.constructions.shed_at(shed)
 
     def put_up(self, station: Cell, facility: Facility) -> bool:
-        """Puts up a facility that stands in the station itself, if it is high enough for it
-        and has none of the kind, a sand tower by its engine shed, which it needs (BY_SHED); it
-        costs nothing until its month is paid for."""
+        """Puts up a facility that stands in the station itself for its price (facility_price),
+        if it is high enough for it, has none of the kind and the cash is there, a sand tower by
+        its engine shed, which it needs (BY_SHED)."""
         if (
             facility in PLACED
             or self.level(station) < FACILITY_LEVEL[facility]
             or facility in self.facilities_at(station)
         ):
             return False
-        if facility in BY_SHED:
-            shed = self._shed_annex(station)
-            if shed is None:
-                return False
+        shed = self._shed_annex(station) if facility in BY_SHED else None
+        if facility in BY_SHED and shed is None:
+            return False
+        if not self.finances.pay(self.facility_price(facility), "facilities"):
+            return False
+        if shed is not None:
             self.constructions.remove(shed)
             self.constructions.build(replace(shed, sand_tower=True))
             return True
@@ -942,6 +945,11 @@ class Railway:
         """What a unit of a good fetches on the market now, as the boards price it: what the
         player's own buildings sell it for (sell_own) and their facilities pay for it."""
         return price_of(good) * self.tiles.of_year(self.year).price(good)
+
+    def facility_price(self, facility: Facility) -> float:
+        """What putting a facility up costs now (railroads.sim.facilities.price)."""
+        good, _ = FACILITY_USES[facility]
+        return facility_price_at(facility, self.market_price(good))
 
     def facility_cost(self, station: Cell, facility: Facility) -> float:
         """What a month of a facility beside a station costs with what the station holds now."""
