@@ -111,12 +111,12 @@ def test_the_help_says_until_when_an_engine_is_sold(name: str, sold_until) -> No
     assert row.sold_until == sold_until
 
 
-def test_the_help_gives_the_demand_tile_level_that_opens_an_engine() -> None:
+def test_the_help_gives_the_supply_tile_level_that_opens_an_engine() -> None:
     row = engine_row("pacific")
 
     opened = row.opened_by
 
-    assert opened == "coal demand level 11"
+    assert opened == "coal supply level 20"
 
 
 def test_only_the_super_heavy_diesel_is_drawn_after_no_real_engine() -> None:

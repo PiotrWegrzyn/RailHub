@@ -62,6 +62,7 @@ A new map runs this for MONTHS_BEFORE_PLAY before play starts; in play it carrie
 every few minutes.
 """
 
+from collections import Counter
 from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
@@ -113,9 +114,10 @@ from railroads.sim.ledger import Ledger
 from railroads.sim.move import Move
 from railroads.sim.ownership import Owners
 from railroads.sim.points import Points
-from railroads.sim.ports import Ports
+from railroads.sim.ports import Ports, Tier
 from railroads.sim.power_plants import build_power_plants
 from railroads.sim.railway import Railway
+from railroads.sim.rarity import COMMONEST_FIRST, RARITY, colour_shares
 from railroads.sim.room import Room
 from railroads.sim.station_trade import StationTrade
 from railroads.sim.stats import History
@@ -125,6 +127,7 @@ from railroads.sim.tilemap import REFERENCE_LAND, Relief, Terrain, TileMap, Vege
 from railroads.sim.tiles import (
     KIND_OPENED_BY,
     SUPPLY_ORDERS,
+    Tile,
     era_come,
     kind_era,
     kind_opened,
@@ -309,6 +312,10 @@ class Growth:
     # The last year whose supply levels have put up what they order (_order); None before the
     # first.
     _ordered_year: int | None = None
+    # The kinds supply levels have put up or found open, and the tiles that have ordered: a kind
+    # of a tile's pool that opens later is put up for sure by the tile's next level (_order).
+    _known: frozenset[BuildingKind] = frozenset()
+    _ordering_tiles: frozenset[Tile] = frozenset()
 
     def __init__(
         self,
@@ -1166,7 +1173,8 @@ class Growth:
 
     def _order(self, rng: np.random.Generator) -> set[Cell]:
         """Puts up what every supply level a tile went up since the last time asked orders
-        (railroads.sim.tiles.SUPPLY_ORDERS), level by level; returns the cells that changed."""
+        (railroads.sim.tiles.SUPPLY_ORDERS), level by level, or closes what it closes; returns
+        the cells that changed."""
         last = self.year - 1 if self._ordered_year is None else self._ordered_year
         self._ordered_year = self.year
         changed: set[Cell] = set()
@@ -1174,41 +1182,73 @@ class Growth:
             before, after = of_year(year - 1).supply, of_year(year).supply
             for tile, level in after.items():
                 for reached in range(before.get(tile, level) + 1, level + 1):
-                    changed |= self._put_up(
-                        SUPPLY_ORDERS[tile].each, SUPPLY_ORDERS[tile].at(reached), rng
-                    )
+                    orders = SUPPLY_ORDERS[tile]
+                    changed |= self._put_up(tile, orders.draws(reached), rng)
+                    changed |= self._close(orders.pool, orders.closing(reached), rng)
         return changed
 
-    def _put_up(
-        self, many: int, lots: list[tuple[BuildingKind, ...]], rng: np.random.Generator
-    ) -> set[Cell]:
-        """Puts up the first `many` of these lots that can come up, each a building of one of its
-        kinds drawn by how likely each is on the map, in a cell drawn by its chances there; on
-        land bought, each only at the rule's share (GrowthRule.orders_share). Returns the cells
-        that changed."""
+    def _put_up(self, tile: Tile, many: int, rng: np.random.Generator) -> set[Cell]:
+        """Puts up `many` buildings of a supply tile's pool: first a kind of it that has opened
+        since its last level, for sure, then the rest drawn by rarity (colour_shares), within a
+        colour by how likely each kind is on the map, in a cell drawn by its chances there. A kind
+        that can't come up gives its chance to the others of its colour, or a colour none of
+        whose kinds can to the commoner ones. On land bought, each comes up only at the rule's
+        share (GrowthRule.orders_share). Returns the cells that changed."""
+        pool = SUPPLY_ORDERS[tile].pool
+        places = {kind: place for kind in pool if (place := self._orderable(kind)) is not None}
         changed: set[Cell] = set()
-        for lot in lots:
+        if tile not in self._ordering_tiles:
+            self._ordering_tiles |= {tile}
+            self._known |= set(places)
+        for kind in [kind for kind in places if kind not in self._known]:
             if many == 0:
                 break
-            places = [place for kind in lot if (place := self._orderable(kind)) is not None]
-            weights = [float(place.chances[place.cells].sum()) for place in places]
-            while places:
-                total = sum(weights)
-                if total <= 0:
-                    break
-                index = int(rng.choice(len(places), p=np.array(weights) / total))
-                place = places.pop(index)
-                weights.pop(index)
-                cell = self._drawn(place, rng)
-                if cell is None:
-                    continue
+            cell = self._drawn(places[kind], rng)
+            if cell is not None:
                 many -= 1
-                if rng.random() < self.rule.orders_share:
-                    kind = place.ladder.kinds[0]
-                    self.constructions.build(Building(cell, kind))
-                    self.add(cell, kind, 1)
-                    changed.add(cell)
+                changed |= self._ordered(places[kind], cell, rng)
+        shares = colour_shares(pool)
+        copies = Counter(pool)
+        while many > 0 and places:
+            kind = _drawn_kind(shares, copies, places, rng)
+            cell = self._drawn(places[kind], rng)
+            if cell is None:
+                del places[kind]
+                continue
+            many -= 1
+            changed |= self._ordered(places[kind], cell, rng)
+        return changed
+
+    def _ordered(self, place: _Place, cell: Cell, rng: np.random.Generator) -> set[Cell]:
+        """Puts up a building a supply level ordered, on land bought only at the rule's share;
+        returns the cell if it came up."""
+        kind = place.ladder.kinds[0]
+        self._known |= {kind}
+        if rng.random() >= self.rule.orders_share:
+            return set()
+        self.constructions.build(Building(cell, kind))
+        self.add(cell, kind, 1)
+        return {cell}
+
+    def _close(
+        self, pool: tuple[BuildingKind, ...], many: int, rng: np.random.Generator
+    ) -> set[Cell]:
+        """Closes `many` buildings of a supply tile's pool, picked at random, the player's last
+        in their cells; returns the cells that changed."""
+        changed: set[Cell] = set()
+        for _ in range(many):
+            standing = [
+                (kind, index)
+                for kind in dict.fromkeys(pool)
+                if kind in self._counts
+                for index in np.flatnonzero(self._counts[kind]).tolist()
+            ]
+            if not standing:
                 break
+            kind, index = standing[int(rng.integers(len(standing)))]
+            cell = divmod(index, self._grid.cols)
+            self._pull_down(cell, kind, 1)
+            changed.add(cell)
         return changed
 
     def _orderable(self, kind: BuildingKind) -> _Place | None:
@@ -1572,3 +1612,36 @@ class Growth:
         for place in growth._places:
             place.highest = float(place.chances.max()) if place.chances.size else 0.0
         return growth
+
+
+def _drawn_kind(
+    shares: Mapping[Tier, float],
+    copies: Counter[BuildingKind],
+    places: Mapping[BuildingKind, _Place],
+    rng: np.random.Generator,
+) -> BuildingKind:
+    """A kind of a supply tile's pool drawn by rarity among those that can come up: a colour by
+    its share, a colour with none of them giving its share to the nearest commoner colour with
+    some (or the nearest rarer), then a kind of it by how many times the pool lists it and how
+    likely it is on the map."""
+    by_colour: dict[Tier, list[BuildingKind]] = {}
+    for kind in places:
+        by_colour.setdefault(RARITY[kind], []).append(kind)
+    held = {tier: 0.0 for tier in by_colour}
+    for tier, share in shares.items():
+        at = COMMONEST_FIRST.index(tier)
+        nearest = sorted(
+            by_colour,
+            key=lambda t: (COMMONEST_FIRST.index(t) > at, abs(COMMONEST_FIRST.index(t) - at)),
+        )
+        held[nearest[0]] += share
+    tiers = list(held)
+    weights = np.array([held[tier] for tier in tiers])
+    tier = tiers[int(rng.choice(len(tiers), p=weights / weights.sum()))]
+    kinds = by_colour[tier]
+    fits = np.array(
+        [copies[kind] * float(places[kind].chances[places[kind].cells].sum()) for kind in kinds]
+    )
+    if fits.sum() <= 0:
+        fits = np.array([float(copies[kind]) for kind in kinds])
+    return kinds[int(rng.choice(len(kinds), p=fits / fits.sum()))]

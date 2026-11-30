@@ -9,6 +9,7 @@ from railroads.sim.goods import MAKES, Good, Need
 from railroads.sim.tiles import (
     BASE_LEVELS,
     BENCHMARK_YEAR,
+    COAL_WINDS_DOWN,
     FIRST_YEAR,
     TILE_GOODS,
     TILE_OF,
@@ -100,21 +101,39 @@ def test_every_good_earns_its_base_price_before_the_first_year_of_the_boards() -
     assert earned == 1.0
 
 
-def test_every_tile_makes_about_eight_and_is_wanted_about_five_times_its_base_by_2050() -> None:
+def test_every_tile_but_coal_makes_about_eight_and_all_are_wanted_about_five_times_by_2050() -> (
+    None
+):
     boards = Tiles.until(2050).of_year(2050)
 
     made, wanted = boards.made, boards.wanted
 
-    assert made == {tile: pytest.approx(8.0, abs=0.1) for tile in Tile}
+    assert {tile: made[tile] for tile in Tile if tile != Tile.COAL} == {
+        tile: pytest.approx(8.0, abs=0.1) for tile in Tile if tile != Tile.COAL
+    }
     assert wanted == {tile: pytest.approx(5.0, abs=0.1) for tile in Tile}
 
 
-def test_every_good_earns_about_seven_tenths_of_its_base_price_by_2050() -> None:
+def test_every_good_but_coal_earns_about_seven_tenths_of_its_base_price_by_2050() -> None:
     boards = Tiles.until(2050).of_year(2050)
 
-    earned = {tile: boards.price(TILE_GOODS[tile][0]) for tile in Tile}
+    earned = {tile: boards.price(TILE_GOODS[tile][0]) for tile in Tile if tile != Tile.COAL}
 
-    assert earned == {tile: pytest.approx(0.686, abs=0.01) for tile in Tile}
+    assert earned == {tile: pytest.approx(0.686, abs=0.01) for tile in earned}
+
+
+def test_coal_makes_less_and_earns_more_every_level_once_it_winds_down() -> None:
+    tiles = Tiles.until(2050)
+    first = next(
+        year
+        for year in sorted(tiles.years)
+        if tiles.of_year(year).supply[Tile.COAL] >= COAL_WINDS_DOWN
+    )
+
+    before, after = tiles.of_year(first - 1), tiles.of_year(2050)
+
+    assert after.made[Tile.COAL] < before.made[Tile.COAL]
+    assert after.price(Good.COAL) > before.price(Good.COAL)
 
 
 def test_the_picked_tiles_go_up_on_1_january_and_the_lowest_for_picks_not_made() -> None:

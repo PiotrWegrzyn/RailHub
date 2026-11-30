@@ -1,7 +1,7 @@
 """The help window: every building with what it makes and wants in a month and how rare it is,
 every good with what it earns, who makes and wants it and what a car of it holds and is worth,
 every engine with what it can do, when and with
-which demand level it is sold, and the real engines it is drawn after, how towns work, the target
+which supply level it is sold, and the real engines it is drawn after, how towns work, the target
 set for the company and going bankrupt, and why a game starts on a quarter of its place."""
 
 from dataclasses import dataclass
@@ -179,7 +179,7 @@ RARITY_HELP = (
     ),
 )
 ENGINES_NOTE = (
-    "An engine is sold once its demand tile reaches its level on the supply and demand boards (Y),"
+    "An engine is sold once its supply tile reaches its level on the supply and demand boards (Y),"
     " until a newer one of its line comes: steam and heavy freight engines with coal, the"
     " wood-burning American with wood, expresses with passengers, light engines with farming,"
     " electric railcars with textiles and household, other diesels with oil and electrics with"

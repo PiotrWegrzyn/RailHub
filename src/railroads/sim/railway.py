@@ -295,7 +295,7 @@ class Railway:
         return tuple(bridge for bridge in Bridge if boards.bridge_open(bridge, self.year))
 
     def engines(self) -> list[str]:
-        """The engines the player can buy now: those whose demand tile has reached its level
+        """The engines the player can buy now: those whose supply tile has reached its level
         (engine_open), but not those a newer one of their line has replaced (Engine.replaces)."""
         opened = [name for name in ENGINES if self.engine_open(name)]
         return [
@@ -305,10 +305,10 @@ class Railway:
         ]
 
     def engine_open(self, name: str) -> bool:
-        """Whether an engine is on sale: once its demand tile has reached its level in the boards
+        """Whether an engine is on sale: once its supply tile has reached its level in the boards
         in play (railroads.sim.trains.OPENED_BY)."""
         tile, level = OPENED_BY[name]
-        return boards.of_year(self.year).demand.get(tile, 0) >= level
+        return boards.of_year(self.year).supply.get(tile, 0) >= level
 
     def can_carry(self, train: Train, cargo: Cargo) -> bool:
         """Whether a train's engine takes cars of a good: an express takes only passengers and
