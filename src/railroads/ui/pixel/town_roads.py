@@ -51,8 +51,32 @@ class Roads:
         return cls(np.zeros((0, 4)))
 
 
-def town_roads(constructions: Constructions) -> Roads:
-    """The roads of every town on the map."""
+class Passable:
+    """Whether a road may run along each edge of a hex, worked out as roads are first laid there
+    and kept from one laying of the roads to the next while the land stays the same, since it
+    depends on nothing else. Copies of the world painting elsewhere start without it."""
+
+    def __init__(self) -> None:
+        self._grid: HexGrid | None = None
+        self._land: npt.NDArray[np.bool_] | None = None
+        self._known: dict[Edge, bool] = {}
+
+    def of(self, grid: HexGrid, land: npt.NDArray[np.bool_]) -> dict[Edge, bool]:
+        """The edges known so far on this grid and land, forgotten if either changed."""
+        if self._grid != grid or self._land is None or not np.array_equal(self._land, land):
+            self._grid, self._land, self._known = grid, land.copy(), {}
+        return self._known
+
+    def __getstate__(self) -> dict[str, object]:
+        return {}
+
+    def __setstate__(self, state: dict[str, object]) -> None:
+        self._grid, self._land, self._known = None, None, {}
+
+
+def town_roads(constructions: Constructions, passable: Passable | None = None) -> Roads:
+    """The roads of every town on the map, with `passable` keeping what it knows of the edges
+    for the next time."""
     tile_map = constructions.tile_map
     grid = tile_map.grid
     if not isinstance(grid, HexGrid):
@@ -78,7 +102,8 @@ def town_roads(constructions: Constructions) -> Roads:
                 if len(shared) == 2:
                     edges.add(_edge(*shared))
     land = tile_map.terrain == Terrain.LAND
-    edges = _joined(edges, grid, land)
+    known = (Passable() if passable is None else passable).of(grid, land)
+    edges = _joined(edges, grid, land, known)
     segments = np.array(
         [(*corner_point(a), *corner_point(b)) for a, b in sorted(edges)], dtype=np.float64
     ).reshape(-1, 4)
@@ -133,13 +158,14 @@ def _passable(a: Corner, b: Corner, grid: HexGrid, land: npt.NDArray[np.bool_]) 
     return cells is not None and all(land[cell] for cell in cells)
 
 
-def _joined(edges: set[Edge], grid: HexGrid, land: npt.NDArray[np.bool_]) -> set[Edge]:
+def _joined(
+    edges: set[Edge], grid: HexGrid, land: npt.NDArray[np.bool_], known: dict[Edge, bool]
+) -> set[Edge]:
     """The roads with every loose piece joined to the nearest other piece, smallest first, by
     the shortest way along the edges of hexes with land on both sides, at most JOIN_STEPS
-    edges."""
+    edges; `known` holds the edges already found passable or not."""
     edges = set(edges)
     parent: dict[Corner, Corner] = {}
-    known: dict[Edge, bool] = {}
 
     def passable(a: Corner, b: Corner) -> bool:
         edge = _edge(a, b)
