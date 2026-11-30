@@ -881,8 +881,11 @@ def _air_fin(a: Airframe, pose: AirPose, livery: Livery) -> list[Facet]:
 # How far the ground of an aircraft works reaches either way from the middle of its cell, in
 # painter units: 27.6 art pixels across at SCALE, inside the road round the cell.
 AIR_PLATE_HALF = 33.0
-# How far in the taxiways and runways reach, a share of the plate's size.
-AIR_YARD_K = 0.97
+# How far out anything on the ground of the works may reach, a share of the plate's size: the
+# game's foot line inside its fence (railroads.ui.pixel.scenery.FOOT_REACH), less a little room.
+# Taxiways, runways and shadows are kept inside it.
+AIR_FOOT_K = 0.925
+AIR_YARD_K = AIR_FOOT_K
 
 AIR_TYRE_MARK: RGB = (58, 58, 60)
 AIR_LINE_YELLOW: RGB = (232, 192, 56)
@@ -1864,8 +1867,8 @@ def plane_factory() -> Sprite:
     standing on the concrete apron by its red fuel bowser, a biplane on the grass field, the
     white watch office with its glazed control room and an orange windsock."""
     p = Painter(72, 76, (36, 52))
-    outline = [AIR_SITE.at(u, v) for u, v in _air_hexagon()]
-    apron = _air_apron(p, (1.5, 1.5, 1.5, 3.0, 10.5, 1.5))
+    outline = [AIR_SITE.at(u, v) for u, v in _air_hexagon(AIR_FOOT_K)]
+    apron = _air_apron(p, (1.5, 2.4, 1.5, 3.0, 10.5, 1.5))
     for (cu, cv), r, a0, a1 in (
         ((20, 8), 9, 160, 250),
         ((30, 12), 6, 200, 290),
@@ -1874,11 +1877,11 @@ def plane_factory() -> Sprite:
         _air_arc_mark(p, (cu, cv), r, a0, a1, 0.3, AIR_TYRE_MARK, apron)
         _air_arc_mark(p, (cu + 0.4, cv + 0.5), r, a0 + 6, a1 - 12, 0.22, AIR_TYRE_MARK, apron)
     _bar(p, AIR_SITE.at(13, 21.5), AIR_SITE.at(13, 5.2), 0.3 * METRE, AIR_LINE_YELLOW)
-    _bar(p, AIR_SITE.at(38, 27.5), AIR_SITE.at(38, 5.2), 0.3 * METRE, AIR_LINE_YELLOW)
+    _bar(p, AIR_SITE.at(36.5, 25.0), AIR_SITE.at(36.5, 5.2), 0.3 * METRE, AIR_LINE_YELLOW)
     for u, v, r in ((15, 17, 1.6), (33, 9, 1.4), (40, 14, 1.0), (6, 10, 1.2)):
         _air_stain(p, u, v, r)
     h1 = Hangar(0, 26, 22, 48, 8, 5.5, 7)
-    h2 = Hangar(30, 46, 28, 43, 6.5, 4, 5.5, leaves=2)
+    h2 = Hangar(28.5, 44.5, 25.5, 40.5, 6.5, 4, 5.5, leaves=2)
     inside = (AIRLINER_1930, AirPose(13, 27.5, -90, 1.7, 9), Livery())
     out = (AIRLINER_1930, AirPose(33, 13, -78, 1.7, 9), Livery())
     biplane = (
@@ -1893,7 +1896,7 @@ def plane_factory() -> Sprite:
         ),
     )
     bowser = _air_bowser(_air_beside(out[1], 5.5, -8.5, 100))
-    office = (48.5, 54.5, 23, 31)
+    office = (46, 52, 23, 31)
     _air_shadows(
         p,
         outline,
@@ -1906,7 +1909,7 @@ def plane_factory() -> Sprite:
     )
     _air_hangar(p, h1, lambda: _air_aircraft(p, *inside, keep=lambda q: q[1] - h1.v0))
     _air_aircraft(p, *inside, keep=lambda q: h1.v0 - q[1])
-    built = AirPose(38, 37, -90, 1.7)
+    built = AirPose(36.5, 34.5, -90, 1.7)
 
     def on_trestles() -> None:
         for x in (-4.5, 2.5):
@@ -2202,7 +2205,7 @@ def _air_tower_1950(p: Painter, u0: float, u1: float, v0: float, v1: float) -> N
 def _air_taxiway(p: Painter, edge: tuple[tuple[float, float], tuple[float, float]]) -> None:
     """A taxiway along the works' front edge: kerbed asphalt with the grass of the map either
     side, a yellow line down its middle and blue lamps along its sides."""
-    near, far = 1.6, 8.0
+    near, far = 3.6, 9.0
     _air_strip(p, edge, near, far)
     (u0, v0), (u1, v1) = edge
     long = math.dist(edge[0], edge[1])
@@ -2237,11 +2240,11 @@ def big_plane_factory() -> Sprite:
     glass cab, and a taxiway along the front."""
     p = Painter(72, 82, (36, 58))
     hexagon = _air_hexagon()
-    outline = [AIR_SITE.at(u, v) for u, v in hexagon]
-    apron = _air_apron(p, (1.5, 1.5, 1.5, 6.0, 1.5, 1.5), seed=1)
+    outline = [AIR_SITE.at(u, v) for u, v in _air_hexagon(AIR_FOOT_K)]
+    apron = _air_apron(p, (1.5, 2.4, 1.5, 6.6, 2.4, 1.5), seed=1)
     _air_taxiway(p, (hexagon[3], hexagon[4]))
     hangar = Hangar(-1, 31, 24, 48, 10, 6, 8.5, beam=2.4, leaves=4, band=AIR_SKY_BLUE, sign=6.0)
-    for u0, v0, u1, v1 in ((15, 24, 15, 2), (40.5, 15.5, 40.5, 6)):
+    for u0, v0, u1, v1 in ((15, 24, 15, 2), (40.5, 12.1, 40.5, 4)):
         _bar(p, AIR_SITE.at(u0, v0), AIR_SITE.at(u1, v1), 0.3 * METRE, AIR_LINE_YELLOW)
     for (cu, cv), r, a0, a1 in (
         ((24, 12), 8, 150, 230),
@@ -2256,9 +2259,9 @@ def big_plane_factory() -> Sprite:
     out = (TURBOPROP, AirPose(17, 7, -58, 2.3), TURBOPROP_LIVERY)
     bowser = _air_bowser(AirPose(30.5, 13, -150, 0))
     tug = _air_tug(AirPose(5, 2, -20, 0), (236, 196, 50))
-    hall = (34.5, 47.5, 15.5, 41.5, 8.0)
-    tower = (-7.2, -1.4, 10.5, 16.5)
-    line = AirPose(44.9, 28.5, 90, 1.9)
+    hall = (34.5, 47.5, 12.1, 38.1, 8.0)
+    tower = (-5.2, 0.6, 11, 17)
+    line = AirPose(44.9, 25.1, 90, 1.9)
     _air_shadows(
         p,
         outline,
@@ -2296,7 +2299,7 @@ def big_plane_factory() -> Sprite:
     _air_aircraft(p, *out)
     for group in tug:
         _air_show(p, group)
-    _air_windsock(p, 50, 8, 20)
+    _air_windsock(p, 47, 9, 20)
     return p.sprite()
 
 
@@ -2341,7 +2344,7 @@ def _air_strip(
 def _air_runway(p: Painter, edge: tuple[tuple[float, float], tuple[float, float]]) -> None:
     """A stretch of runway along the works' front edge: dark asphalt with white side lines, a
     dashed centre line and the bars of a threshold at its end."""
-    near, far = 1.2, 9.5
+    near, far = 3.2, 10.5
     _air_strip(p, edge, near, far)
     (u0, v0), (u1, v1) = edge
     long = math.dist(edge[0], edge[1])
@@ -2377,12 +2380,12 @@ def mega_plane_factory() -> Sprite:
     fuel tanks, and a stretch of runway along the front."""
     p = Painter(72, 92, (36, 66))
     hexagon = _air_hexagon()
-    outline = [AIR_SITE.at(u, v) for u, v in hexagon]
-    apron = _air_apron(p, (1.2, 1.2, 1.2, 7.0, 1.2, 1.2), seed=2)
+    outline = [AIR_SITE.at(u, v) for u, v in _air_hexagon(AIR_FOOT_K)]
+    apron = _air_apron(p, (1.4, 2.4, 1.4, 7.4, 2.4, 1.4), seed=2)
     _air_runway(p, (hexagon[3], hexagon[4]))
     hall = Hangar(
-        -2,
-        41,
+        -5.5,
+        37.5,
         27,
         48,
         18,
@@ -2396,7 +2399,7 @@ def mega_plane_factory() -> Sprite:
         offices=2,
         sign=8,
     )
-    for u0, v0, u1, v1 in ((14.4, 27, 14.4, 6), (34, 18, 34, 6)):
+    for u0, v0, u1, v1 in ((10.9, 27, 10.9, 6), (34, 18, 34, 6)):
         _bar(p, AIR_SITE.at(u0, v0), AIR_SITE.at(u1, v1), 0.3 * METRE, AIR_LINE_YELLOW)
     for (cu, cv), r, a0, a1 in (
         ((24, 10), 9, 150, 230),
@@ -2407,14 +2410,14 @@ def mega_plane_factory() -> Sprite:
         _air_arc_mark(p, (cu + 0.5, cv + 0.6), r, a0 + 5, a1 - 10, 0.25, AIR_TYRE_MARK, apron)
     for u, v, r in ((20, 14, 1.8), (36, 9, 1.4), (8, 8, 1.2), (28, 22, 1.5)):
         _air_stain(p, u, v, r)
-    inside = (JET, AirPose(19.5, 32.5, -90, 2.9), JET_LIVERY)
+    inside = (JET, AirPose(16, 32.5, -90, 2.9), JET_LIVERY)
     jet = (JET, AirPose(24, 9.5, -22, 2.9), JET_LIVERY)
     stairs = _air_stairs(_air_beside(jet[1], 10.6, -5.5, 90), 3.6)
     tug = _air_tug(_air_beside(jet[1], 20.2, 0, 180))
     tanker = _air_tanker(AirPose(3, 7, 20, 0))
-    tower_at = (50, 30)
-    ops = (44.5, 54, 22, 34)
-    tanks = ((-6.5, 13.5, 3.0), (-5.0, 21.0, 2.6))
+    tower_at = (47, 29.5)
+    ops = (41.5, 51, 21.5, 33.5)
+    tanks = ((-4.6, 13.5, 3.0), (-5.0, 21.0, 2.6))
     _air_shadows(
         p,
         outline,

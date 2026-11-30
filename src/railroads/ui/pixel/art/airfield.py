@@ -75,17 +75,18 @@ type P3 = tuple[float, float, float]
 
 # The ground of the airport in metres (a, b) from the middle of its cell: `a` across the screen
 # to the right, `b` down it towards the eye. The cell reaches APH_HALF either way across and its
-# corners APH_CORNER up and down, inside the roads round it; the paved ground keeps APH_K of
+# corners APH_CORNER up and down, inside the roads round it; the paved ground and the shadows keep
+# APH_K of that, inside the game's fence and the foot line within it (railroads.ui.pixel.scenery)
 # that.
 APH_HALF = 33.0 / (ROOT2 * M)
 APH_CORNER = APH_HALF * 2 / math.sqrt(3)
-APH_K = 0.965
+APH_K = 0.925
 
 # The runway (a0, a1, b0, b1) across the front of the cell, the parallel taxiway behind it with
 # its links (a0, a1) to the runway's ends and to the apron, and the front edge of the apron.
-APH_RUNWAY = (-24.6, 24.6, 11.4, 20.4)
-APH_TAXIWAY = (-23.4, 23.4, 5.3, 8.7)
-APH_RUNWAY_LINKS = ((-23.4, -19.4), (19.4, 23.4))
+APH_RUNWAY = (-23.0, 23.0, 11.4, 19.6)
+APH_TAXIWAY = (-23.0, 23.0, 5.3, 8.7)
+APH_RUNWAY_LINKS = ((-23.0, -19.0), (19.0, 23.0))
 APH_APRON_LINKS = ((-13.0, -9.0), (14.8, 18.8))
 APH_APRON_EDGE = 3.4
 
@@ -304,7 +305,7 @@ def _aph_approach_lights(p: Painter) -> None:
     along its centre line, rising a little as they go out, with a wider crossbar."""
     a0, a1, b0, b1 = APH_RUNWAY
     mid = (b0 + b1) / 2
-    limit = APH_HALF * 0.955
+    limit = APH_HALF * APH_K - 0.8
     for end, along in ((a0, -1), (a1, 1)):
         a = end + along * 1.3
         k = 0
@@ -614,7 +615,7 @@ def _aph_landside(p: Painter, t: Terminal) -> tuple[float, float, float, float]:
     from the edge of the cell; the car park's (u0, u1, v0, v1)."""
     walk = (t.v0 - 1.8, t.v0)
     lane = (walk[0] - 3.6, walk[0])
-    park = (t.u0 + 2.6, t.u1 + 2.8, 2.4, lane[0])
+    park = (t.u0 + 5.1, t.u1 + 5.3, 2.4, lane[0])
     road = (park[0] + 3.0, park[0] + 6.6)
     _aph_lay_uv(p, _aph_box(t.u0 + 0.4, t.u1 + 0.4, walk[0], walk[1]), "flagstones", 4)
     _aph_lay_uv(p, _aph_box(t.u0 + 1.2, t.u1 + 10.8, lane[0], lane[1]), "asphalt", 5)
@@ -647,7 +648,7 @@ def _aph_landside_life(
     ):
         _aph_crew(p, u, v, coat, (50, 50, 56))
     _ap_fence(p, (t.u1 + 0.6, t.v0 - 1.2), (t.u1 + 14.6, t.v0 - 1.2))
-    for u, v, high in ((-5.0, 12.6, 6.5), (-2.4, 8.8, 5.6), (-0.9, 5.0, 6.2)):
+    for u, v, high in ((-2.5, 12.6, 6.5), (0.1, 8.8, 5.6), (1.6, 5.0, 6.2)):
         _ap_tree(p, u, v, rng, high)
     u0, u1, v0, v1 = park
     picks = list(AP_CAR_COLOURS) * 2
@@ -662,18 +663,6 @@ def _aph_landside_life(
     for k, pose in enumerate(sorted(cars, key=lambda c: c.v - c.u, reverse=True)):
         _ap_show_groups(p, _ap_car(pose, picks[k]))
     _ap_show_groups(p, _ap_bus(AirPose(t.u1 + 5.6, t.v0 - 3.6, 0, 0)))
-
-
-def _aph_perimeter(p: Painter) -> None:
-    """The airfield's fence along the two near edges of the cell, where the roads run."""
-    k = 0.985
-    corners = [
-        (-APH_HALF * k, APH_CORNER * k / 2),
-        (0.0, APH_CORNER * k),
-        (APH_HALF * k, APH_CORNER * k / 2),
-    ]
-    for s, e in itertools.pairwise(corners):
-        _ap_fence(p, _aph_uv(*s), _aph_uv(*e))
 
 
 # The airport ------------------------------------------------------------------------------
@@ -698,7 +687,7 @@ def airport() -> Sprite:
     cab1 = AirPose(gate.u - 11.2, gate.v - 3.65, 90, 2.4)
     cab2 = AirPose(rot2[0] + 4.2, rot2[1] - 3.6, -35, 3.4)
     tower = (t.u0 + 6.4, t.v1 + 5.6, 30.0)
-    hangar = Hangar(30.2, 38.0, 42.0, 49.8, 6.4, 2.2, 5.4, beam=1.0, leaves=2, sign=2.6)
+    hangar = Hangar(29.0, 36.8, 40.8, 48.6, 6.4, 2.2, 5.4, beam=1.0, leaves=2, sign=2.6)
     run = AirPose(*_aph_uv(-4.5, 15.3), _aph_heading(-1, 0), 3.4, 9.0)
     light = AirPose(*_aph_uv(19.3, 6.0), _aph_heading(0.64, 0.77), 1.1)
     tug = _air_tug(AirPose(gate.u - 15.4, gate.v + 4.6, 160, 0))
@@ -706,7 +695,7 @@ def airport() -> Sprite:
     tanker = _air_tanker(tanker_pose)
     belt = _ap_belt_loader(AirPose(gate.u + 7.0, gate.v - 4.9, 90, 0), 1.7)
     train = _ap_baggage_train(AirPose(gate.u + 5.5, gate.v - 9.6, 0, 0), 2)
-    service = _air_tug(AirPose(36.4, 39.2, 250, 0), (236, 236, 232))
+    service = _air_tug(AirPose(35.2, 38.0, 250, 0), (236, 236, 232))
     stairs = _air_stairs(AirPose(14.2, 48.6, 0, 0), 3.4)
     parked = _ap_baggage_train(AirPose(19.6, 51.4, -90, 0), 2)
     vehicles = [tug, tanker, belt, train, service, stairs, parked]
@@ -720,7 +709,7 @@ def airport() -> Sprite:
     park = _aph_landside(p, t)
     _aph_stand(p, gate, t)
 
-    outline = [AIR_SITE.at(u, v) for u, v in _air_hexagon(1.0)]
+    outline = [AIR_SITE.at(u, v) for u, v in _air_hexagon(APH_K)]
     roof = [(u, v, t.roof(u)) for u in _aph_steps(t.ua, t.ub, 8) for v in (t.v0 - 0.8, t.v1 + 0.5)]
     roof += [(t.ua, v, 0.0) for v in (t.v0, t.v1)] + [(t.ub, v, 0.0) for v in (t.v0, t.v1)]
     mast = [(tower[0] + du, tower[1] + dv, z) for du in (-2, 2) for dv in (-2, 2) for z in (0, 33)]
@@ -767,5 +756,4 @@ def airport() -> Sprite:
     _aph_runway_lights(p, True)
     _aph_papi(p, 12.0, APH_RUNWAY[3] + 1.4)
     _air_windsock(p, *_aph_uv(27.6, 11.0), 200)
-    _aph_perimeter(p)
     return p.sprite()
