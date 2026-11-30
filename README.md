@@ -706,7 +706,7 @@ window (H) lists the same.
 | Shipyard | 20 goods | 13.33 steel (from era 2), 6.667 planks |  |
 | Sawmill | 25 planks, 5 wood chips | 25 logs | 3 machinery (from era 3), 2 fuel (from oil and fuel demand 11) |
 | Soy sauce brewery | 17 soy sauce | 5.1 soybeans, 5.1 wheat, 2.04 salt |  |
-| Gasworks (era 2) | 120 gas | 60 coal (from 1700) |  |
+| Gasworks (era 2) | 40 gas | 20 coal (from 1700) |  |
 | Potter | 25 pots | 12.5 clay |  |
 | Tile works | 20 stove tiles | 10 clay, 5 sand |  |
 | Foundry (1800) | 5 castings | 1.9 iron ore (from era 2), 0.95 sand |  |
@@ -728,7 +728,7 @@ window (H) lists the same.
 | Sugar refinery (1800) | 10 refined sugar | 9 sugar | 6.667 heating, 1 paper (from 1150), 1 limestone |
 | Porcelain works (1710) | 20 porcelain | 42 clay | 5 coal (from 1700) |
 | Butcher (1600) | 70 meat | 30.1 animals |  |
-| Power plant (era 3) |  | 600 coal (from 1700) |  |
+| Power plant (era 3) |  | 100 coal (from 1700) |  |
 | Diesel power plant (era 5) |  | 5,000 fuel (from era 2) |  |
 | Gas power plant (era 6) |  | 1,500 gas (from era 2) |  |
 | Battery gigafactory |  | 200 chemicals (from era 3), 120 electronics (from era 6), 120 steel (from era 2) | 200 copper (from era 4) |
@@ -804,8 +804,8 @@ window (H) lists the same.
 | Mega printing works (1600) | 1,875 newspapers | 375 paper (from 1150) |  |
 | Big sugar refinery (1800) | 25 refined sugar | 22.5 sugar | 16.67 heating, 2.5 paper (from 1150), 2.5 limestone |
 | Mega sugar refinery (1800) | 62.5 refined sugar | 56.25 sugar | 41.67 heating, 6.25 paper (from 1150), 6.25 limestone |
-| Big gasworks (era 2) | 300 gas | 150 coal (from 1700) |  |
-| Mega gasworks (era 2) | 750 gas | 375 coal (from 1700) |  |
+| Big gasworks (era 2) | 100 gas | 50 coal (from 1700) |  |
+| Mega gasworks (era 2) | 250 gas | 125 coal (from 1700) |  |
 | Big porcelain works (1710) | 50 porcelain | 105 clay | 12.5 coal (from 1700) |
 | Mega porcelain works (1710) | 125 porcelain | 262.5 clay | 31.25 coal (from 1700) |
 | Skyscraper |  | 15 goods, 3 clothes (from 1780), 8.8 wine, 12 fuel (from era 2), 20 electronics (from era 6), 6 glass, 4.4 cement (from era 3), 12 paper (from 1150), 3 appliances (from era 6), 1.2 porcelain, 1.2 luxury goods (from 1700) | 6 hot drinks (from 1700), 3 furniture, 12 newspapers (from 1600) |
@@ -1065,7 +1065,7 @@ that has not hosted yet, at least 10 hexes from every earlier host, and wants 30
 and 120 newspapers and sends 1,200 passengers.
 
 Some works are so big that they too fill a whole hex: car, tank and aircraft factories, mega
-factories, refineries, power plants and shipyards.
+factories, refineries, power plants, shipyards and airports, which need room for their runway.
 
 ### History
 
