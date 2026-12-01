@@ -305,8 +305,10 @@ The ideas every change to the game should follow.
   no track joins it, the first track laid to it turns it to come in straight, from its side too.
   Once track joins it, its way never changes and other track joins it only at its two ends: track
   laid against its side runs on round into one of them.
-- Track is dark and distinct, the same width whichever way it runs, and readable at every zoom. On
-  hills and mountains it rises with the ground on a smoothed bed, with no spikes at bends.
+- Track is dark and distinct and readable at every zoom, and lies in the same perspective as
+  everything else: running across the picture it shows narrower than running up it, its ballast
+  bed a little above the ground. On hills and mountains it rises with the ground on a smoothed
+  bed, with no spikes at bends.
 - Of what is underground, only the entrances are drawn: tunnel portals.
 - The perspective is consistent, as in Railroad Tycoon 2: track lies under the trees and stations
   stand turned along their track. The art is our own.

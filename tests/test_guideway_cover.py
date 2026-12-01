@@ -9,7 +9,7 @@ from railroads.sim.growth import Growth
 from railroads.sim.ladders import GrowthRule
 from railroads.sim.railway import Railway
 from railroads.sim.routes import build_station, lay_route, plan_route
-from railroads.ui.iso_camera import PIXEL_CELL_WIDTH
+from railroads.ui.iso_camera import PIXEL_CELL_WIDTH, TILT
 from railroads.ui.pixel.projection import PixelProjection
 from railroads.ui.pixel.track_art import DOUBLE_SPACING, GUIDEWAY, TrackArt
 from railroads.ui.pixel.train_layer import COVER_SLACK, Lanes, in_front
@@ -115,4 +115,4 @@ def test_a_maglev_over_quadruple_track_rides_a_beam_of_its_guideway(lane: int) -
 
     shift = Lanes(track.guideways()).sideways(path, halfway, {None: lane})
 
-    assert math.hypot(*shift) == pytest.approx(DOUBLE_SPACING / 2 * PIXEL_CELL_WIDTH)
+    assert math.hypot(*shift) == pytest.approx(DOUBLE_SPACING / 2 * PIXEL_CELL_WIDTH * TILT)

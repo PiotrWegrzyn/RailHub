@@ -17,7 +17,7 @@ from railroads.ui.map_view import MapView
 from railroads.ui.pixel import signal_layer, train_layer
 from railroads.ui.pixel.relief import Elevation
 from railroads.ui.pixel.signal_layer import SignalLayer
-from railroads.ui.pixel.train_layer import TrainLayer, _tilted, _tilts
+from railroads.ui.pixel.train_layer import TrainLayer, _on_track, _tilted, _tilts
 from railroads.ui.pixel.trains import DETAIL, HEADINGS
 
 
@@ -442,3 +442,36 @@ def test_a_part_climbing_up_the_screen_is_drawn_longer_along_it_not_turned() -> 
     a, b, c, d = tilt
     assert (a, b, c) == pytest.approx((1.0, 0.0, 0.0))
     assert d > 1.0
+
+
+CAME_IN = [(0.0, 0.0), (1.0, 0.0), (2.0, 0.0)]
+
+
+def coming_out(path: list[tuple[float, float]], cleared: float = 5.0) -> Train:
+    train = Train("Leaving", path=path, along=0.3, came_by=(CAME_IN, 2.0))
+    train.cleared = cleared
+    return train
+
+
+def test_a_train_coming_out_of_a_stop_the_way_it_came_has_its_cars_on_the_way_it_came_by() -> None:
+    train = coming_out([(2.0, 0.0), (3.0, 0.0), (4.0, 0.0)])
+
+    track = _on_track(train, 1.0)
+
+    assert track == (CAME_IN, pytest.approx(1.3))
+
+
+def test_a_train_turning_back_in_a_stop_keeps_its_cars_inside_it() -> None:
+    train = coming_out([(2.0, 0.0), (1.0, 0.0), (0.0, 0.0)])
+
+    track = _on_track(train, 1.0)
+
+    assert track is None
+
+
+def test_a_train_waiting_for_its_way_out_of_a_stop_keeps_its_cars_inside_it() -> None:
+    train = coming_out([(2.0, 0.0), (3.0, 0.0), (4.0, 0.0)], cleared=0.0)
+
+    track = _on_track(train, 1.0)
+
+    assert track is None

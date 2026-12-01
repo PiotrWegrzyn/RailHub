@@ -10,13 +10,13 @@ from railroads.sim.ladders import GrowthRule
 from railroads.sim.railway import Railway
 from railroads.sim.routes import build_station, lay_route, plan_route
 from railroads.sim.trains import Stop, Train
-from railroads.ui.iso_camera import PIXEL_CELL_WIDTH
+from railroads.ui.iso_camera import PIXEL_CELL_WIDTH, TILT
 from railroads.ui.pixel.projection import PixelProjection
 from railroads.ui.pixel.track_art import DOUBLE_SPACING, ISLAND_TRACKS, QUADRUPLE_OUTER, TrackArt
 from railroads.ui.pixel.train_layer import Lanes, lanes_of
 
 WEST, EAST = (6, 3), (6, 20)
-FULL = DOUBLE_SPACING / 2 * PIXEL_CELL_WIDTH
+FULL = DOUBLE_SPACING / 2 * PIXEL_CELL_WIDTH * TILT
 
 
 def line(width: TrackWidth) -> tuple[Railway, TrackArt]:
@@ -148,7 +148,9 @@ def test_single_track_branching_off_quadruple_track_joins_all_four_of_its_tracks
     )
 
 
-@pytest.mark.parametrize(("lane", "off"), [(0, FULL), (1, QUADRUPLE_OUTER * PIXEL_CELL_WIDTH)])
+@pytest.mark.parametrize(
+    ("lane", "off"), [(0, FULL), (1, QUADRUPLE_OUTER * PIXEL_CELL_WIDTH * TILT)]
+)
 def test_a_train_on_quadruple_track_rides_the_inner_track_fast_and_the_outer_one_slow(
     lane: int, off: float
 ) -> None:
@@ -178,7 +180,9 @@ def test_quadruple_track_closes_its_outer_tracks_onto_the_inner_ones_where_it_me
     sides = track._sides_at(piece, [0.0, 0.5, 1.0])
 
     meeting_double, middle, onward = ([lane[k] for lane in sides] for k in range(3))
-    assert {round(abs(side), 2) for side in middle} == {DOUBLE_SPACING / 2, QUADRUPLE_OUTER}
+    assert sorted({round(abs(side), 4) for side in middle}) == pytest.approx(
+        [DOUBLE_SPACING / 2, QUADRUPLE_OUTER]
+    )
     half = DOUBLE_SPACING / 2
     assert sorted(meeting_double + onward) == pytest.approx(
         sorted([-half, -half, half, half] + [-QUADRUPLE_OUTER, -half, half, QUADRUPLE_OUTER])
@@ -334,7 +338,7 @@ def test_double_track_closes_up_where_the_track_next_door_becomes_single() -> No
     constructions.build(Track((6, 12), beside.ends, TrackWidth.SINGLE))
     after = track.riding_side(here, toward, True)
 
-    assert before == pytest.approx(FULL / PIXEL_CELL_WIDTH)
+    assert before == pytest.approx(DOUBLE_SPACING / 2)
     assert after == pytest.approx(0.0)
 
 
