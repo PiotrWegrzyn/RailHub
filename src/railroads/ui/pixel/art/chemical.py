@@ -28,7 +28,6 @@ import numpy as np
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 from railroads.ui.pixel.art.arms_and_rails import (
-    TOWARDS,
     _block,
     _cylinder,
     _dot,
@@ -38,6 +37,7 @@ from railroads.ui.pixel.art.arms_and_rails import (
     _normal,
     _rod3,
     _straight,
+    _towards,
     _turned3,
 )
 from railroads.ui.pixel.art.grounds import lay_ground
@@ -288,7 +288,7 @@ def _chem_mound(
         for k in range(len(lo)):
             quad = [lo[k], lo[(k + 1) % len(lo)], hi[(k + 1) % len(lo)], hi[k]]
             n = _normal(quad)
-            if _dot(n, TOWARDS) < 0:
+            if _dot(n, _towards()) < 0:
                 n = (-n[0], -n[1], -n[2])
             if n[2] < 0:
                 continue
@@ -312,7 +312,7 @@ def _chem_mound(
         n = _normal(quad)
         if n[2] < 0:
             n = (-n[0], -n[1], -n[2])
-        if _dot(n, TOWARDS) <= 0.05:
+        if _dot(n, _towards()) <= 0.05:
             continue
         lit = 0.86 + 0.14 * n[2] - 0.12 * n[0] - (0.14 * n[1] if n[1] < 0 else 0.4 * n[1])
         spots.append((q[0] - q[1] + q[2], q, lit))

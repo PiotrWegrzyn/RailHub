@@ -26,13 +26,13 @@ import numpy as np
 from PIL import ImageDraw
 
 from railroads.ui.pixel.art.arms_and_rails import (
-    TOWARDS,
     _block,
     _cylinder,
     _dot,
     _face,
     _normal,
     _straight,
+    _towards,
     _turned3,
 )
 from railroads.ui.pixel.art.commerce import _glint
@@ -1298,7 +1298,7 @@ def _crystal_furnace(p: Painter, f: Frame, u: float, v: float, rng: random.Rando
     for k in range(sides):
         (ua, va), (ub, vb) = ring[k], ring[(k + 1) % sides]
         n = (vb - va, -(ub - ua), 0.0)
-        if _dot(n, TOWARDS) <= 0:
+        if _dot(n, _towards()) <= 0:
             continue
         quad = [(ua, va, 0), (ub, vb, 0), (ub, vb, high), (ua, va, high)]
         _face(p, f, quad, CRYSTAL_STUCCO, 0.7)
@@ -1355,7 +1355,7 @@ def _crystal_furnace(p: Painter, f: Frame, u: float, v: float, rng: random.Rando
         n = _normal(tri)
         if n[2] < 0:
             n = (-n[0], -n[1], -n[2])
-        if _dot(n, TOWARDS) <= 0:
+        if _dot(n, _towards()) <= 0:
             continue
         _face(p, f, tri, CRYSTAL_ZINC, 0.75)
         mid = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, high - 0.1)

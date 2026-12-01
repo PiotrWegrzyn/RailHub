@@ -23,7 +23,6 @@ import numpy as np
 
 from railroads.ui.pixel.art import grounds
 from railroads.ui.pixel.art.arms_and_rails import (
-    TOWARDS,
     _block,
     _cylinder,
     _dot,
@@ -32,6 +31,7 @@ from railroads.ui.pixel.art.arms_and_rails import (
     _rod3,
     _seen_through,
     _tone,
+    _towards,
 )
 from railroads.ui.pixel.art.homes import (
     SHADED,
@@ -266,7 +266,7 @@ def _cola_crates(
         centre = at((pa + qa) / 2, (ps + qs) / 2, high / 2)
         if _dot(n, _minus(centre, middle)) < 0:
             n = (-n[0], -n[1], -n[2])
-        if _dot(n, TOWARDS) <= 1e-9:
+        if _dot(n, _towards()) <= 1e-9:
             continue
         k = _tone(n)
         p.polygon([f.at(*q) for q in quad], shade(paint, k), shade(paint, k * 0.6))

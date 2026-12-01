@@ -92,9 +92,13 @@ def _foot(p: Painter, top: Top, height: float) -> None:
 
 def _outward(a: Point, b: Point, reach: float) -> Point:
     """How far to move over the ground to go `reach` straight out from the wall under the edge
-    from `a` to `b`, lit or shaded."""
-    across = abs(b[0] - a[0]) or 1
-    return -2 * reach * (b[1] - a[1]) / across, reach / 2
+    from `a` to `b`, lit or shaded, `reach` being how far across that takes a wall's corner
+    unturned; worked out on the ground, so it holds for a wall turned any way on it, even one
+    seen edge on (turned_on_ground)."""
+    along_x, along_y = b[0] - a[0], 2 * (b[1] - a[1])
+    length = math.hypot(along_x, along_y) or 1.0
+    out = reach * math.sqrt(2) / length
+    return -along_y * out, along_x * out / 2
 
 
 def _doorstep(

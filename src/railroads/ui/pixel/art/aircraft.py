@@ -10,7 +10,7 @@ from PIL import ImageChops
 
 from railroads.ui.pixel.art import grounds
 from railroads.ui.pixel.art.homes import Face, Frame, _ledge, _pane, _rod
-from railroads.ui.pixel.art.painter import RGB, Painter, Point, Sprite, fineness, shade
+from railroads.ui.pixel.art.painter import RGB, Painter, Point, Sprite, fineness, ground_turn, shade
 from railroads.ui.pixel.art.parts import METRE, _bar
 
 type P3 = tuple[float, float, float]
@@ -22,6 +22,16 @@ AIR_SITE = Frame(-45 * METRE, 0)
 # The way to the eye, and the half-way between it and the light, in (u, v, z).
 EYE: P3 = (1.0, -1.0, 1.0)
 GLINT: P3 = (0.096, -0.704, 0.704)
+
+
+def _air_eye() -> P3:
+    """The way to the eye as the models drawn now stand turned on the ground (turned_on_ground):
+    EYE turned back by as much, so the facets in view of a turned model are the ones drawn."""
+    turn = math.radians(ground_turn())
+    if not turn:
+        return EYE
+    return (math.sin(turn) + math.cos(turn), math.sin(turn) - math.cos(turn), 1.0)
+
 
 # How far a metre of height throws its shadow over the ground, along u and v.
 AIR_THROW = (0.3, 0.55)
@@ -106,8 +116,8 @@ def _air_facing(panel: Facet) -> P3 | None:
             < 0
         ):
             n = (-n[0], -n[1], -n[2])
-        return n if _air_dot(n, EYE) > 0 else None
-    return n if _air_dot(n, EYE) >= 0 else (-n[0], -n[1], -n[2])
+        return n if _air_dot(n, _air_eye()) > 0 else None
+    return n if _air_dot(n, _air_eye()) >= 0 else (-n[0], -n[1], -n[2])
 
 
 def _air_show(p: Painter, panels: Sequence[Facet], ordered: bool = True) -> None:
@@ -117,7 +127,7 @@ def _air_show(p: Painter, panels: Sequence[Facet], ordered: bool = True) -> None
         n = _air_facing(panel)
         if n is None:
             continue
-        depth = _air_dot(_air_middle(panel.points), EYE) if ordered else k
+        depth = _air_dot(_air_middle(panel.points), _air_eye()) if ordered else k
         shown.append((depth, k, panel, n))
     shown.sort(key=lambda item: (item[0], item[1]))
     for _, _, panel, n in shown:
@@ -206,7 +216,7 @@ class AirPose:
     def side(self, y: float) -> float:
         """How much the side of the aircraft `y` points to (left 1, right -1) faces the eye."""
         h = math.radians(self.heading)
-        return _air_dot((-math.sin(h) * y, math.cos(h) * y, 0.0), EYE)
+        return _air_dot((-math.sin(h) * y, math.cos(h) * y, 0.0), _air_eye())
 
 
 @dataclass(frozen=True)
@@ -1625,7 +1635,7 @@ def _air_tower(p: Painter, u: float, v: float, high: float) -> None:
     for k in range(8):
         t = 2 * math.pi * k / 8 + 0.2
         cu, cv = u + 1.75 * math.cos(t), v + 1.75 * math.sin(t)
-        if _air_dot((math.cos(t), math.sin(t), 0), EYE) > 0.2:
+        if _air_dot((math.cos(t), math.sin(t), 0), _air_eye()) > 0.2:
             _bar(
                 p,
                 AIR_SITE.at(cu, cv, 0.5),
@@ -1646,7 +1656,7 @@ def _air_tower(p: Painter, u: float, v: float, high: float) -> None:
             (u + 3.0 * math.cos(t), v + 3.0 * math.sin(t)),
             (u + 3.6 * math.cos(t), v + 3.6 * math.sin(t)),
         )
-        if _air_dot((math.cos(t), math.sin(t), 0), EYE) > 0:
+        if _air_dot((math.cos(t), math.sin(t), 0), _air_eye()) > 0:
             _bar(
                 p,
                 AIR_SITE.at(*a, high - 0.8),
@@ -1696,7 +1706,7 @@ def _air_fuel_tank(p: Painter, u: float, v: float, r: float, high: float) -> Non
         b = (u + r * 1.03 * math.cos(t1), v + r * 1.03 * math.sin(t1), high * (k + 1) / steps)
         c = (u + r * 1.16 * math.cos(t1), v + r * 1.16 * math.sin(t1), high * (k + 1) / steps)
         d = (u + r * 1.16 * math.cos(t0), v + r * 1.16 * math.sin(t0), high * k / steps)
-        if _air_dot((math.cos(t0), math.sin(t0), 0), EYE) > 0:
+        if _air_dot((math.cos(t0), math.sin(t0), 0), _air_eye()) > 0:
             p.polygon(
                 [AIR_SITE.at(*a), AIR_SITE.at(*b), AIR_SITE.at(*c), AIR_SITE.at(*d)],
                 (120, 124, 130),

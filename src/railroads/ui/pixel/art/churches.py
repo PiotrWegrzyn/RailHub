@@ -36,7 +36,6 @@ import numpy as np
 
 from railroads.ui.pixel.art import grounds
 from railroads.ui.pixel.art.arms_and_rails import (
-    TOWARDS,
     _cylinder,
     _dot,
     _face,
@@ -45,6 +44,7 @@ from railroads.ui.pixel.art.arms_and_rails import (
     _rod3,
     _seen_through,
     _tone,
+    _towards,
 )
 from railroads.ui.pixel.art.homes import (
     Face,
@@ -141,7 +141,7 @@ def _ch_solid(
         n = _normal(face)
         if _dot(n, _minus(_ch_centre(face), centre)) < 0:
             n = (-n[0], -n[1], -n[2])
-        if _dot(n, TOWARDS) <= 1e-9:
+        if _dot(n, _towards()) <= 1e-9:
             continue
         tone = shade(colour, _tone(n) * k)
         p.polygon([f.at(*q) for q in face], tone, None if edge is None else shade(tone, edge))
@@ -494,7 +494,7 @@ class _ChPanel:
         self.n = (self.d[1], -self.d[0])
         self.k = _tone((self.n[0], self.n[1], 0.0))
         self.lit = self.n[1] < -abs(self.n[0]) * 0.4
-        self.seen = _dot((self.n[0], self.n[1], 0.0), TOWARDS) > 1e-6
+        self.seen = _dot((self.n[0], self.n[1], 0.0), _towards()) > 1e-6
 
     def p3(self, s: float, z: float, o: float = 0.0) -> Vec:
         return (

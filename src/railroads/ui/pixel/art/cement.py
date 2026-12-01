@@ -24,7 +24,6 @@ from PIL import Image, ImageDraw, ImageFilter
 
 from railroads.ui.pixel.art import grounds
 from railroads.ui.pixel.art.arms_and_rails import (
-    TOWARDS,
     _arched,
     _block,
     _cross,
@@ -37,6 +36,7 @@ from railroads.ui.pixel.art.arms_and_rails import (
     _rod3,
     _straight,
     _tone,
+    _towards,
     _unit,
 )
 from railroads.ui.pixel.art.homes import (
@@ -445,9 +445,9 @@ def _cement_heap(
             n = _normal(quad)
             if n[2] < 0:
                 n = (-n[0], -n[1], -n[2])
-            if _dot(n, TOWARDS) <= 0:
+            if _dot(n, _towards()) <= 0:
                 continue
-            facets.append((sum(_dot(q, TOWARDS) for q in quad) / len(quad), quad, n))
+            facets.append((sum(_dot(q, _towards()) for q in quad) / len(quad), quad, n))
     shown = []
     for _, quad, n in sorted(facets, key=lambda item: item[0]):
         tone = 1.0 + (_tone(n) - 0.93) * 2.0
@@ -1145,7 +1145,7 @@ def _cement_tube_ring(
     points = []
     for t in np.linspace(0, 2 * math.pi, 37):
         n = _plus(_plus((0.0, 0.0, 0.0), e1, math.cos(t)), e2, math.sin(t))
-        points.append((_plus(centre, n, r), _dot(n, TOWARDS) > 0.02))
+        points.append((_plus(centre, n, r), _dot(n, _towards()) > 0.02))
     for (q0, s0), (q1, s1) in pairwise(points):
         if s0 and s1:
             _rod3(p, f, q0, q1, wide, colour)

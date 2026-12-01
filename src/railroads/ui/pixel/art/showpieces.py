@@ -1,7 +1,6 @@
-"""Big and mega clock makers, mirror makers and steel mills, each drawn as a building of its own:
-a clock manufactory with a domed clock tower and a great Gothic clock works whose tower rises over
-everything round it, halls of mirrors under a glass dome, and steelworks of blast furnaces and
-converters throwing fire."""
+"""Big and mega clock makers and mirror makers, each drawn as a building of its own: a clock
+manufactory with a domed clock tower and a great Gothic clock works whose tower rises over
+everything round it, and halls of mirrors under a glass dome."""
 
 import math
 import random
@@ -90,28 +89,9 @@ from railroads.ui.pixel.art.homes import (
     _steps,
 )
 from railroads.ui.pixel.art.industry import (
-    STEEL_COKE,
-    STEEL_LIME,
-    STEEL_ORE,
     _door,
     _footing,
     _roof_rows,
-    _steel_bessemer,
-    _steel_bins,
-    _steel_dust_catcher,
-    _steel_flat,
-    _steel_furnace,
-    _steel_hopper,
-    _steel_hot_blast,
-    _steel_hot_car,
-    _steel_incline,
-    _steel_ingots,
-    _steel_shed,
-    _steel_siding,
-    _steel_stack,
-    _steel_stock,
-    _steel_stove,
-    _steel_teeming,
 )
 from railroads.ui.pixel.art.painter import (
     LEAVES,
@@ -2339,64 +2319,4 @@ def mega_mirror_maker() -> Sprite:
     )
     _mirror_carried(p, g, 1.4, -18.6)
     _mirror_flash(p, *g.at(pu0 + 17.9, pv0 - 1.8, 1.8), 1.6)
-    return p.sprite()
-
-
-def big_steel_mill() -> Sprite:
-    """A steelworks grown from the ironworks: two blast furnaces of light riveted steel with their
-    headgears and arching uptakes, each fed by a skip incline from a grid of stock bins heaped
-    with ore, coke and limestone where hopper wagons stand on the siding behind, a downcomer
-    falling to the dust catcher, four domed hot-blast stoves on their main and three steel stacks
-    smoking, two red brick Bessemer sheds open on a converter blowing fire and sparks and another
-    pouring its steel into a ladle, a long rolling mill under a rust-red roof with a glazed
-    clerestory, its door glowing over a bogie of red-hot ingots, and on the siding in front a
-    hot-metal car, ingots teemed from a ladle, a wagon of rails and stacks of blue-grey beams."""
-    m = METRE
-    p = Painter(58, 70, (29, 42))
-
-    def at(u: float, v: float) -> Point:
-        return _iso(0, 0, (u - 26) * m, (v - 9) * m)
-
-    def up(u: float, v: float, z: float) -> Point:
-        x, y = at(u, v)
-        return x, y - z * m
-
-    ground = [(-2, 1), (8, -7.5), (60, -7.5), (58, 12), (44, 28), (10, 28), (-6, 14)]
-    grounds.lay(p, [at(u, v) for u, v in ground], "cinders", seed=105)
-    p.soft([(*at(-4, 10), *at(16, 0))], shade(STEEL_ORE, 0.9), 0.35, 1.5)
-    p.shadow(22, 6, 2)
-    for u in (21, 28, 35):
-        _steel_stack(p, *at(u, 26.5), 48 * m)
-    dust = _steel_dust_catcher(p, *at(21.5, 21))
-    heads = []
-    for u in (4.5, 15.5):
-        fx, fy = at(u, 17.5)
-        heads.append((fy, _steel_furnace(p, fx, fy, 19 * m, 4.6 * m, dust)))
-    for u in (27, 32.5, 38, 43.5):
-        _steel_stove(p, *at(u, 19.5), 15 * m, 2.9 * m)
-    _steel_hot_blast(p, [up(44, 16, 7), up(18.5, 16, 7), up(17, 16, 8.2)])
-    _steel_siding(p, *at(-6, 13.5), 24)
-    for u, load in ((-1, STEEL_ORE), (6, STEEL_COKE), (13, STEEL_ORE)):
-        _steel_hopper(p, *at(u, 13.5), load)
-    for (fy, head), u in zip(heads, (3.5, 13), strict=True):
-        under = (head[0], fy - 1.5 * m)
-        _steel_incline(p, at(u, 10.6), under, under[1] - head[1], _iso(0, 0, 1.7 * m, 0))
-    _steel_bins(
-        p,
-        *at(-1.5, 10.6),
-        (
-            (STEEL_ORE, STEEL_COKE, STEEL_ORE, STEEL_LIME),
-            (STEEL_COKE, STEEL_ORE, STEEL_LIME, STEEL_COKE),
-        ),
-    )
-    _steel_bessemer(p, *at(20.5, 5), 7 * m, 10 * m, 10 * m, 4)
-    _steel_bessemer(p, *at(27.5, 5), 7 * m, 10 * m, 10 * m, 5, pouring=True)
-    _steel_shed(p, *at(44.5, 5.5), 25 * m, 11 * m, 9 * m, 3.3 * m, 0.72)
-    for u in (38, 46.5):
-        _steel_stock(p, *at(u, -1.8), 7.5, 2.2, 3)
-    _steel_siding(p, *at(7, -5.5), 55)
-    _steel_hot_car(p, *at(12, -5.5))
-    _steel_teeming(p, *at(24, -5.5))
-    _steel_ingots(p, *at(50.5, -5.5), 3)
-    _steel_flat(p, *at(57, -5.5))
     return p.sprite()

@@ -16,7 +16,6 @@ import numpy as np
 
 from railroads.ui.pixel.art import grounds
 from railroads.ui.pixel.art.arms_and_rails import (
-    TOWARDS,
     _beam,
     _block,
     _clip,
@@ -31,6 +30,7 @@ from railroads.ui.pixel.art.arms_and_rails import (
     _seen_through,
     _straight,
     _tone,
+    _towards,
     _turned3,
     _wheel,
 )
@@ -545,7 +545,7 @@ def _oil_boiler(p: Painter, f: Frame, u: tuple[float, float], v: float) -> Point
     )
     for uk in np.linspace(u0 + 0.6, u1 - 0.5, 4):
         ring = _round((uk, v, 1.95), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0), 0.8, 16)
-        seen = [q for q in ring if _dot((0.0, q[1] - v, q[2] - 1.95), TOWARDS) > -0.1]
+        seen = [q for q in ring if _dot((0.0, q[1] - v, q[2] - 1.95), _towards()) > -0.1]
         _line3(p, f, seen, 0.05, shade(RIG_IRON, 0.7))
     _turned3(p, f, (u0 + 1.6, v, 2.6), [(0, 0.3), (0.5, 0.3), (0.62, 0.18)], shell, cap=shell)
     _cylinder(p, f, (u0 + 1.6, v, 3.2), (u0 + 1.6, v, 3.55), 0.06, RIG_BRASS, steps=6)
@@ -675,16 +675,16 @@ def _oil_cask(p: Painter, f: Frame, a: Vec, b: Vec, wood: RGB) -> None:
     mid = tuple((a[i] + b[i]) / 2 for i in range(3))
     halves = [(a, mid, 0.27, 0.32), (mid, b, 0.32, 0.27)]
     w = tuple(b[i] - a[i] for i in range(3))
-    if _dot(w, TOWARDS) < 0:
+    if _dot(w, _towards()) < 0:
         halves.reverse()
     for q0, q1, r0, r1 in halves:
         _cylinder(p, f, q0, q1, r0, wood, r1=r1, steps=10, gloss=0.15)
-    head = a if _dot(w, TOWARDS) < 0 else b
+    head = a if _dot(w, _towards()) < 0 else b
     _flat(p, f, _oil_disc(head, w, 0.2), shade(wood, 1.12))
     for t in (0.16, 0.84):
         q = tuple(a[i] + w[i] * t for i in range(3))
         ring = _oil_disc(q, w, 0.31)
-        seen = [c for c in ring if _dot(tuple(c[i] - q[i] for i in range(3)), TOWARDS) > -0.05]
+        seen = [c for c in ring if _dot(tuple(c[i] - q[i] for i in range(3)), _towards()) > -0.05]
         _line3(p, f, seen, 0.06, RIG_HOOP)
 
 
@@ -718,7 +718,7 @@ def _oil_cone(
         n = _normal([a, b, apex])
         if n[2] < 0:
             n = (-n[0], -n[1], -n[2])
-        if _dot(n, TOWARDS) <= 0:
+        if _dot(n, _towards()) <= 0:
             continue
         tone = shade(colour, _tone(n))
         p.polygon([f.at(*a), f.at(*b), f.at(*apex)], tone)

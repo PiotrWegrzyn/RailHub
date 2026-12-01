@@ -27,7 +27,6 @@ from dataclasses import dataclass
 from itertools import pairwise
 
 from railroads.ui.pixel.art.arms_and_rails import (
-    TOWARDS,
     _block,
     _clip,
     _cylinder,
@@ -36,6 +35,7 @@ from railroads.ui.pixel.art.arms_and_rails import (
     _normal,
     _straight,
     _tone,
+    _towards,
     _turned3,
 )
 from railroads.ui.pixel.art.grounds import lay_ground
@@ -705,7 +705,7 @@ def _clock_spire(
         out = ((a[0] + b[0]) / 2 - uc, (a[1] + b[1]) / 2 - vc, 0.0)
         if _dot(n, out) < 0:
             n = (-n[0], -n[1], -n[2])
-        if _dot(n, TOWARDS) <= 0:
+        if _dot(n, _towards()) <= 0:
             continue
         _face(p, f, points, colour)
         seen += [(a, apex), (b, apex)]
@@ -743,7 +743,7 @@ def _clock_prism(
         (a0, b0), (a1, b1) = corners[k], corners[(k + 1) % sides]
         du, dv = (a1 - a0) / width, (b1 - b0) / width
         n = (dv, -du, 0.0)
-        if _dot(n, TOWARDS) <= 1e-6:
+        if _dot(n, _towards()) <= 1e-6:
             continue
         facet = Facet(f, a0, b0, du, dv, _tone(n), n[0] < 0.5)
         p.polygon(
