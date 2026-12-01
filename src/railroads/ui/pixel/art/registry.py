@@ -102,6 +102,7 @@ from railroads.ui.pixel.art.farms import (
 )
 from railroads.ui.pixel.art.fences import FENCES
 from railroads.ui.pixel.art.fillers import FILLERS
+from railroads.ui.pixel.art.filling_station import filling_station
 from railroads.ui.pixel.art.fun_and_games import amusement_park, olympic_stadium
 from railroads.ui.pixel.art.furniture import furniture_maker
 from railroads.ui.pixel.art.furs_and_cocoa import cocoa_plantation, trapper
@@ -290,6 +291,7 @@ SPRITES: dict[str, Callable[[], Sprite]] = {
     "electronics_plant": electronics_plant,
     "car_factory": car_factory,
     "car_dealer": car_dealer,
+    "filling_station": filling_station,
     "jeweller": jeweller,
     "orange_farm": orange_finca,
     "outpost": outpost,
