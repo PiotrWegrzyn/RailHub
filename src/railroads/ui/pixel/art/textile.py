@@ -1255,7 +1255,7 @@ def big_textile_mill() -> Sprite:
     yard += [(16.8, -7.0), (10.6, -7.0), (2.0, -6.6), (0.2, -4.0)]
     grounds.lay_ground(p, f, yard, "setts", seed=11)
     grounds.lay_ground(
-        p, f, [(-8.0, -4.6), (-4.4, -4.6), (-4.0, -6.6), (-7.8, -6.8)], "earth", seed=12
+        p, f, [(-12.2, -4.2), (-4.4, -4.6), (-4.0, -6.6), (-12.0, -7.8)], "earth", seed=12
     )
     grounds.lay_ground(
         p, f, [(31.4, 6.4), (34.0, 6.6), (33.8, 9.2), (31.4, 9.6)], "cinders", seed=13
