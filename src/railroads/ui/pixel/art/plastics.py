@@ -24,7 +24,6 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 from railroads.ui.pixel.art.arms_and_rails import (
-    TOWARDS,
     _across,
     _block,
     _cylinder,
@@ -38,6 +37,7 @@ from railroads.ui.pixel.art.arms_and_rails import (
     _round,
     _straight,
     _tone,
+    _towards,
     _unit,
 )
 from railroads.ui.pixel.art.grounds import lay_ground
@@ -168,7 +168,7 @@ def _pl_revolve(
             t0, t1 = turns[k], turns[k + 1]
             tm = (t0 + t1) / 2
             n = _unit((math.cos(tm) * dh, math.sin(tm) * dh, -dr))
-            if _dot(n, TOWARDS) <= 0:
+            if _dot(n, _towards()) <= 0:
                 continue
             tone = _tone(n) + sheen * _pl_glint(tm) * (1 - abs(n[2]))
             quad = [
@@ -1641,7 +1641,7 @@ def _pl_bins_load(
 
     def load(at: Local) -> None:
         colours = (PL_RED, PL_YELLOW, PL_BLUE, PL_GREEN, PL_WHITE)
-        for a, s, k in sorted(spots, key=lambda q: _dot(at(q[0], q[1], 0), TOWARDS)):
+        for a, s, k in sorted(spots, key=lambda q: _dot(at(q[0], q[1], 0), _towards())):
             u, v, z = at(a, s, 1.05)
             _pl_octabin(p, f, u, v, colours[k], z)
 
@@ -1657,42 +1657,40 @@ def big_plastics_works() -> Sprite:
     office of white render with ribbon windows over teal spandrels; and a tank wagon of feedstock
     at its unloading stand on the siding, its pipe climbing over the shop to the tower."""
     rng = random.Random(1957)
-    p, f = _pl_frame(80, 84, (40, 58), (18.0, 11.0))
+    p, f = _pl_frame(80, 84, (40, 58), (15.0, 9.2))
     lay_ground(
         p,
         f,
         [
-            (-9.5, -1.0),
-            (-1.0, -1.0),
-            (-1.0, -6.0),
-            (33.0, -6.0),
-            (37.5, -2.0),
-            (37.5, 15.0),
-            (34.0, 15.0),
-            (34.0, 4.0),
-            (0.0, 4.0),
-            (0.0, 10.5),
-            (-9.5, 10.5),
+            (-5.6, 1.6),
+            (-4.6, 0.6),
+            (35.4, 0.6),
+            (36.4, 1.6),
+            (36.4, 17.0),
+            (25.0, 17.0),
+            (25.0, 6.0),
+            (0.0, 6.0),
+            (0.0, 13.4),
+            (-5.6, 13.4),
         ],
         "concrete",
         kerb=True,
         seed=8,
     )
-    lay_ground(p, f, [(20.0, 18.5), (31.5, 18.5), (31.5, 28.0), (20.0, 28.0)], "concrete", seed=9)
-    _pl_shade(p, f, [(34.0, 4.0), (36.5, 5.0), (36.5, 18.0), (34.0, 17.0)], 0.3)
+    _pl_shade(p, f, [(24.5, 6.0), (26.5, 7.0), (26.5, 15.6), (24.5, 15.0)], 0.3)
     for k, su in enumerate((4.0, 7.6, 11.2, 14.8)):
         _pl_silo(
-            p, f, su, 21.5, 1.6, 4.6, 13.0, ladder=k == 3, weathered=(0.97, 1.0, 0.94, 1.02)[k]
+            p, f, su, 17.5, 1.6, 4.6, 13.0, ladder=k == 3, weathered=(0.97, 1.0, 0.94, 1.02)[k]
         )
-    _pl_catwalk(p, f, (2.4, 16.4), 21.5, 18.1)
-    reactors = [PlVessel(24.0, 25.0, 1.4, 1.6, 16.7), PlVessel(28.0, 25.0, 1.2, 6.6, 16.5)]
-    exchanger = (23.0, 30.0, 21.6, 11.2)
+    _pl_catwalk(p, f, (2.4, 16.4), 17.5, 18.1)
+    reactors = [PlVessel(28.5, 13.0, 1.4, 1.6, 16.7), PlVessel(32.5, 13.0, 1.2, 6.6, 16.5)]
+    exchanger = (27.5, 34.5, 9.6, 11.2)
 
     def inside(za: float, zb: float) -> None:
         for r in reactors:
             r.slice(p, f, za, zb)
         if zb == math.inf:
-            _pl_worker(p, f, 26.2, 21.4, PL_COAT, (70, 74, 82), z=16.0)
+            _pl_worker(p, f, 30.7, 9.4, PL_COAT, (70, 74, 82), z=16.0)
         if za <= exchanger[3] < zb:
             u0, u1, v, z = exchanger
             _cylinder(
@@ -1709,65 +1707,65 @@ def big_plastics_works() -> Sprite:
             for a in (u0 + 0.6, u1 - 0.6):
                 _pl_hoop(p, f, (a, v, z), 0.6, shade(PL_STAINLESS, 0.7))
 
-    _pl_rig(p, f, (21.5, 30.5), (20.0, 28.0), (0.0, 5.4, 10.6, 16.0), inside, stair="side")
+    _pl_rig(p, f, (26.0, 35.0), (8.0, 16.0), (0.0, 5.4, 10.6, 16.0), inside, stair="side")
     _pl_pipe(
         p,
         f,
-        [(23.5, 25.0, 18.2), (23.5, 22.6, 19.4), (17.0, 21.5, 19.4), (15.6, 21.5, 18.4)],
+        [(28.0, 13.0, 18.2), (28.0, 16.4, 19.4), (17.0, 17.5, 19.4), (15.6, 17.5, 18.4)],
         0.15,
         PL_PIPE,
     )
-    _pl_pipe(p, f, [(4.0, 20.7, 18.4), (4.0, 15.0, 18.4), (4.0, 12.4, 8.5)], 0.13, PL_PIPE)
-    _pl_office(p, f, (-9.2, -1.0), (1.0, 9.6), 2, rng, entrance=0.45)
+    _pl_pipe(p, f, [(4.0, 16.7, 18.4), (4.0, 13.6, 18.4), (4.0, 12.0, 8.0)], 0.13, PL_PIPE)
+    _pl_office(p, f, (-5.4, -0.6), (6.4, 13.0), 2, rng, entrance=0.45)
     _pl_hall(
         p,
         f,
-        (0.0, 34.0),
-        (4.0, 17.0),
+        (0.0, 24.5),
+        (6.0, 15.0),
         6.6,
         rng,
         rise=1.5,
         bay=4.9,
-        clerestory=(3.0, 31.0),
-        doors=((19.8, 22.8, 3.2), (24.6, 27.6, None), (29.4, 32.4, 2.6)),
-        fans=(6.0, 11.0, 16.0),
+        clerestory=(2.5, 22.0),
+        doors=((10.0, 13.0, 3.2), (14.9, 17.9, None), (19.8, 22.8, 2.6)),
+        fans=(5.0, 10.0, 15.0),
     )
-    _rails(p, f, _straight(-1.0, -4.2), 0.0, 16.0)
-    _pl_box(p, f, (-1.2, -0.4), (-5.2, -3.2), (0, 1.1), (90, 70, 52), (110, 86, 64), 0.7)
-    _pl_unloader(p, f, 5.2, -1.9)
-    _pl_tank_wagon(p, f, _straight(1.0, -4.2))
-    _pl_unloader_arm(p, f, 5.2, -1.9, (5.2, -4.2))
-    _pl_dock(p, f, (18.6, 33.0), 4.0, 3.2)
-    for u, v, k in ((25.4, 2.6, 0), (26.8, 2.6, 3), (28.6, 2.6, 1), (30.0, 2.6, 4), (26.1, 1.4, 2)):
+    _rails(p, f, _straight(-4.6, 2.4), 0.0, 14.6)
+    _pl_box(p, f, (-4.8, -4.0), (1.4, 3.4), (0, 1.1), (90, 70, 52), (110, 86, 64), 0.7)
+    _pl_unloader(p, f, 0.6, 4.7)
+    _pl_tank_wagon(p, f, _straight(-3.6, 2.4))
+    _pl_unloader_arm(p, f, 0.6, 4.7, (0.6, 2.4))
+    _pl_dock(p, f, (11.5, 24.2), 6.0, 2.8)
+    for u, v, k in ((22.4, 5.6, 0), (23.8, 5.6, 3), (23.1, 4.4, 2)):
         _pl_octabin(p, f, u, v, (PL_RED, PL_YELLOW, PL_BLUE, PL_GREEN, PL_WHITE)[k], 1.2)
-    for u, k in ((20.0, 0), (21.4, 2)):
+    for u, k in ((16.6, 0), (18.0, 2)):
         x0 = u
-        _pl_crates(p, f, x0, 2.6, (PL_RED, PL_YELLOW, PL_BLUE)[k], 5, 1.2)
-        _pl_crates(p, f, x0 + 0.65, 2.6, (PL_RED, PL_YELLOW, PL_BLUE)[(k + 1) % 3], 4, 1.2)
+        _pl_crates(p, f, x0, 5.4, (PL_RED, PL_YELLOW, PL_BLUE)[k], 5, 1.2)
+        _pl_crates(p, f, x0 + 0.65, 5.4, (PL_RED, PL_YELLOW, PL_BLUE)[(k + 1) % 3], 4, 1.2)
     _pl_lorry(
         p,
         f,
-        _straight(25.0, -1.2),
+        _straight(22.4, 2.0),
         _pl_bins_load(p, f, [(-3.0, -0.5, 0), (-3.0, 0.55, 2), (-1.7, -0.5, 1), (-1.7, 0.55, 3)]),
     )
-    _pl_forklift(p, f, _across(23.4, 1.6, 1.2), PL_YELLOW)
+    _pl_forklift(p, f, _across(20.8, 4.8, 1.2), PL_YELLOW)
     _pl_goods(
         p,
         f,
         [
-            (35.2, 9.6, "sack", 0),
-            (35.2, 11.0, "sack", 2),
-            (36.4, 10.2, "sack", 4),
-            (36.2, 7.6, "bucket", 0),
-            (36.7, 7.2, "bucket", 1),
-            (36.4, 6.6, "bucket", 2),
+            (27.2, 5.4, "sack", 0),
+            (27.2, 6.8, "sack", 2),
+            (28.4, 6.0, "sack", 4),
+            (28.2, 3.4, "bucket", 0),
+            (28.7, 3.0, "bucket", 1),
+            (28.4, 2.4, "bucket", 2),
         ],
         rng,
     )
-    _pl_worker(p, f, 17.6, 0.4, PL_COAT, (70, 74, 82))
-    _pl_worker(p, f, 21.6, -3.0, PL_OVERALLS, cap=(60, 64, 70))
-    _pl_worker(p, f, 7.0, -1.6, PL_OVERALLS, cap=(60, 64, 70))
-    _pl_worker(p, f, -5.0, -0.4, (64, 64, 72), (50, 50, 56))
+    _pl_worker(p, f, 13.4, 2.4, PL_COAT, (70, 74, 82))
+    _pl_worker(p, f, 26.4, 3.4, PL_OVERALLS, cap=(60, 64, 70))
+    _pl_worker(p, f, 7.0, 4.6, PL_OVERALLS, cap=(60, 64, 70))
+    _pl_worker(p, f, 1.1, 4.9, (64, 64, 72), (50, 50, 56), z=3.8)
     return p.sprite()
 
 

@@ -23,7 +23,6 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 from railroads.ui.pixel.art.arms_and_rails import (
-    TOWARDS,
     _arched,
     _beam,
     _block,
@@ -41,6 +40,7 @@ from railroads.ui.pixel.art.arms_and_rails import (
     _rod3,
     _straight,
     _tone,
+    _towards,
     _turned3,
     _unit,
     _wheel,
@@ -611,7 +611,7 @@ def _mw_flywheel(
         _flat(p, f, [ob[k], ob[k + 1], ib[k + 1], ib[k]], shade(paint, side * 0.45))
     for k in range(n):
         inward = way((ts[k] + ts[k + 1]) / 2, -1.0)
-        if _dot(inward, TOWARDS) > 0:
+        if _dot(inward, _towards()) > 0:
             _flat(p, f, [ib[k], ib[k + 1], if_[k + 1], if_[k]], shade(paint, _tone(inward) * 0.7))
     hub = _plus(centre, axis, -wide * 0.4)
     for k in range(spokes):
@@ -631,7 +631,7 @@ def _mw_flywheel(
             _line3(p, f, edge, 0.03, shade(paint, side * 0.62))
     for k in range(n):
         out = way((ts[k] + ts[k + 1]) / 2)
-        if _dot(out, TOWARDS) > 0:
+        if _dot(out, _towards()) > 0:
             _flat(p, f, [ob[k], ob[k + 1], of_[k + 1], of_[k]], shade(MW_STEEL, _tone(out)))
     for k in range(n):
         _flat(p, f, [of_[k], of_[k + 1], if_[k + 1], if_[k]], shade(paint, side))
@@ -718,7 +718,7 @@ def _mw_boiler(p: Painter, f: Frame, at: Local, a: tuple[float, float], z: float
     )
     end = at(a1 + 0.01, 0, z)
     ea = _unit(_minus(at(1, 0, 0), at(0, 0, 0)))
-    if _dot(ea, TOWARDS) > 0:
+    if _dot(ea, _towards()) > 0:
         for side in (-0.42, 0.42):
             _flat(p, f, _mw_disc(_plus(end, es, side * r), es, (0, 0, 1), 0.36 * r, 14), MW_DARK)
         _flat(
@@ -1092,7 +1092,7 @@ def _mw_small_gloom(face: Face, mid: float, p: Painter) -> None:
 
 
 def machine_works() -> Sprite:
-    """An engineer's shop: a shop of blue engineering brick dressed in buff, 22 by 11 m, tall
+    """An engineer's shop: a shop of blue engineering brick dressed in buff, 10 by 8 m, tall
     round-headed iron windows between pilasters, a green slate roof with a band of patent glazing
     and a glazed lantern along its ridge between parapet gables, its great doors of oxide red
     folded back in its gable, and its office leaning on its far end with a chimney of two pots; a
@@ -1105,46 +1105,46 @@ def machine_works() -> Sprite:
     lay_ground(
         p,
         f,
-        [(25.5, 13.5), (34.0, 13.0), (44.0, 15.0), (44.5, 20.0), (34.0, 21.5), (25.5, 21.5)],
+        [(22.0, 12.0), (28.0, 11.0), (33.5, 14.0), (31.0, 18.0), (26.0, 20.0), (22.0, 20.0)],
         "setts",
         seed=3,
     )
     lay_ground(
-        p, f, [(2.0, 5.0), (15.0, 5.5), (18.0, 8.5), (18.5, 11.8), (2.5, 11.8)], "earth", seed=5
+        p, f, [(12.0, 6.0), (20.0, 5.5), (23.0, 9.0), (22.0, 12.6), (11.0, 12.6)], "earth", seed=5
     )
-    _mw_shade(p, f, [(26.0, 12.0), (29.0, 13.5), (29.0, 24.0), (26.0, 23.0)], 0.35)
-    _mw_stack(p, f, 22.0, 26.0, 15.5, 0.5)
-    _mw_office_lean_to(p, f, (0.6, 4.0), (12.6, 19.0), rng)
+    _mw_shade(p, f, [(22.0, 12.5), (25.0, 13.5), (25.0, 21.5), (22.0, 21.0)], 0.35)
+    _mw_stack(p, f, 19.0, 21.0, 13.5, 0.5)
+    _mw_office_lean_to(p, f, (9.2, 12.0), (14.0, 20.0), rng)
     _mw_erecting_shop(
         p,
         f,
-        (4.0, 26.0),
-        (12.0, 23.0),
+        (12.0, 22.0),
+        (13.0, 21.0),
         6.6,
         3.8,
         rng,
-        5,
+        3,
         (4.0, 4.6),
         (2.6, 1.6),
         ((1.4, 4.6),),
         lambda end: _mw_bulls_eye(p, end, 5.5, 7.6, 0.75),
         lambda face, mid: _mw_small_gloom(face, mid, p),
     )
-    _mw_bars(p, f, 3.0, 9.6, 5.0, False)
-    _mw_bars(p, f, 9.0, 9.8, 4.0, True)
-    _mw_plates(p, f, 4.0, 6.5, 6)
-    _mw_ingots(p, f, 10.5, 6.4, (3, 3, 2))
-    _mw_castings(p, f, 12.5, 10.2)
-    _mw_fitter(p, f, 14.0, 7.0, MW_OVERALLS, MW_MOLESKIN)
+    _mw_bars(p, f, 12.5, 10.6, 4.0, False)
+    _mw_bars(p, f, 17.5, 10.8, 3.5, True)
+    _mw_plates(p, f, 13.5, 7.5, 5)
+    _mw_ingots(p, f, 18.5, 7.6, (3, 3, 2))
+    _mw_castings(p, f, 21.0, 10.2)
+    _mw_fitter(p, f, 21.5, 7.0, MW_OVERALLS, MW_MOLESKIN)
 
     def engine() -> None:
-        _mw_engine(p, f, _straight(30.6, 17.6, 0.75), 1.65)
+        _mw_engine(p, f, _straight(23.6, 16.1, 0.75), 1.65)
 
-    _mw_trolley(p, f, _straight(30.0, 17.5), 5.4, engine)
-    _lux_horse(p, f, _straight(38.6, 17.5), (118, 76, 46), (40, 32, 28))
-    _lux_horse(p, f, _straight(41.8, 17.5), (64, 52, 44), (30, 26, 24))
-    _mw_fitter(p, f, 42.5, 15.6, MW_MOLESKIN, (60, 58, 64), "point")
-    _mw_fitter(p, f, 28.0, 15.0, MW_OVERALLS, (48, 58, 92))
+    _mw_trolley(p, f, _straight(23.0, 16.0), 5.4, engine)
+    _lux_horse(p, f, _straight(29.4, 16.0), (118, 76, 46), (40, 32, 28))
+    _lux_horse(p, f, _straight(32.4, 16.0), (64, 52, 44), (30, 26, 24))
+    _mw_fitter(p, f, 33.0, 14.2, MW_MOLESKIN, (60, 58, 64), "point")
+    _mw_fitter(p, f, 22.6, 14.0, MW_OVERALLS, (48, 58, 92))
     return p.sprite()
 
 
@@ -1290,47 +1290,42 @@ def _mw_slung(p: Painter, f: Frame, centre: Vec, hook: float, spread: float) -> 
 
 def big_machine_works() -> Sprite:
     """An engineering works: an erecting shop of blue engineering brick dressed in buff, 30 by
-    14 m, with two tiers of tall round-headed windows between pilasters, green slates with a band
+    10 m, with two tiers of tall round-headed windows between pilasters, green slates with a band
     of patent glazing and a glazed lantern along its ridge between parapet gables and its great
     doors in the gable; a pattern shop of cream weatherboard with its hooded hoist; a riveted iron
-    stack on guy wires; and in the yard a Scotch derrick of timber with its stiff legs on cribs of
-    iron weights, lowering a new mill engine in machine green with its crimson flywheel onto a
-    trolley wagon on the siding, fitters steadying it, a new Lancashire boiler in red lead on
-    timber chocks, and steel plates, bars and copper stacked about."""
+    stack on guy wires behind it; and in the yard a Scotch derrick of timber with its stiff legs
+    on cribs of iron weights, lowering a new mill engine in machine green with its crimson
+    flywheel onto a trolley wagon on the siding, fitters steadying it, a new Lancashire boiler in
+    red lead on timber chocks, and steel plates, bars and copper stacked along the shop."""
     rng = random.Random(1867)
-    p, f = _mw_frame(80, 76, (40, 50), (24.0, 20.0))
-    lay_ground(p, f, [(41.0, 23.5), (46.5, 24.0), (47.5, 32.5), (41.0, 33.0)], "setts", seed=11)
-    lay_ground(
-        p,
-        f,
-        [(9.5, 10.5), (26.0, 10.5), (33.0, 12.0), (40.0, 15.0), (40.5, 20.8), (10.0, 20.8)],
-        "cinders",
-        seed=12,
-    )
-    lay_ground(p, f, [(3.0, 6.0), (48.0, 6.0), (48.5, 10.2), (2.5, 10.2)], "gravel", seed=13)
-    lay_ground(p, f, [(-0.5, 5.5), (4.0, 6.0), (6.0, 9.6), (0.5, 9.8)], "earth", seed=14)
-    _mw_shade(p, f, [(41.0, 20.0), (44.5, 22.0), (44.5, 31.0), (41.0, 35.0)], 0.35)
-    _mw_stack(p, f, 31.0, 38.5, 20.0, 0.62)
+    p, f = _mw_frame(80, 76, (40, 50), (23.0, 21.0))
+    lay_ground(p, f, [(41.0, 22.0), (43.8, 22.4), (44.0, 29.6), (41.0, 30.4)], "setts", seed=11)
+    lay_ground(p, f, [(10.6, 16.8), (40.6, 16.8), (40.8, 21.0), (10.6, 21.0)], "cinders", seed=12)
+    lay_ground(p, f, [(10.8, 12.9), (43.0, 12.9), (43.6, 16.9), (10.8, 16.9)], "gravel", seed=13)
+    lay_ground(p, f, [(2.5, 21.0), (10.6, 21.0), (10.6, 24.0), (3.0, 25.0)], "earth", seed=14)
+    _mw_shade(p, f, [(41.0, 21.0), (43.4, 22.4), (43.4, 29.8), (41.0, 31.0)], 0.35)
+    _mw_stack(p, f, 6.0, 23.0, 20.0, 0.62)
     _mw_erecting_shop(
         p,
         f,
         (11.0, 41.0),
-        (21.0, 35.0),
+        (21.0, 31.0),
         8.6,
-        4.8,
+        3.4,
         rng,
         6,
-        (4.8, 6.0),
-        (3.2, 2.0),
+        (4.4, 6.0),
+        (2.4, 1.6),
         ((1.3, 3.6), (5.0, 7.1)),
-        lambda end: _mw_bulls_eye(p, end, 7.0, 10.0, 1.0),
+        lambda end: _mw_bulls_eye(p, end, 5.0, 9.8, 0.9),
         lambda face, mid: _mw_gloom(
             p, face, mid, 1.6, [(-1.0, 0.4, 3.4, MW_GREEN), (1.2, 0.2, 2.0, MW_RED_LEAD)]
         ),
     )
-    _mw_shade(p, f, [(9.0, 10.0), (11.5, 11.0), (11.5, 20.5), (9.0, 20.0)], 0.3)
-    _mw_timber_shop(p, f, (0.5, 9.0), (10.5, 20.0), 6.8, 3.4, rng)
-    for k, (pu, pv) in enumerate(((9.6, 11.6), (9.7, 13.1))):
+    _mw_shade(p, f, [(10.5, 13.0), (12.4, 13.8), (12.4, 20.6), (10.5, 20.4)], 0.3)
+    _mw_timber_shop(p, f, (2.0, 10.5), (12.9, 20.4), 6.8, 3.4, rng)
+    _rails(p, f, _straight(10.8, 15.4), 0.0, 32.6, bed=False)
+    for k, (pu, pv) in enumerate(((10.9, 19.9), (11.0, 18.7))):
         _block(
             p,
             f,
@@ -1342,37 +1337,35 @@ def big_machine_works() -> Sprite:
             shade(MW_PINE, 1.06),
             0.72,
         )
-    _mw_plates(p, f, 12.0, 15.0, 7, 3.0)
-    _mw_bars(p, f, 12.5, 18.6, 6.0, False)
-    _mw_bars(p, f, 19.5, 18.8, 5.0, True)
-    _mw_ingots(p, f, 16.5, 14.0, (4, 3, 4, 2))
-    _mw_castings(p, f, 33.5, 19.2)
-    _rails(p, f, _straight(3.0, 8.0), 0.0, 45.0, bed=False)
-
-    for cu in (26.0, 31.5):
+    _mw_plates(p, f, 21.2, 19.2, 7, 3.0)
+    _mw_ingots(p, f, 25.0, 19.4, (4, 3, 4, 2))
+    _mw_bars(p, f, 27.4, 19.4, 4.6, True)
+    _mw_castings(p, f, 32.8, 19.4)
+    for cu in (13.6, 18.6):
         _block(
             p,
             f,
             _straight(0, 0),
             (cu - 0.3, cu + 0.3),
-            (-16.6 - 1.0, -16.6 + 1.0),
+            (-18.8 - 1.0, -18.8 + 1.0),
             (0, 0.55),
             MW_OAK,
             shade(MW_OAK, 1.1),
             0.7,
         )
-    _mw_boiler(p, f, _straight(25.0, 16.6), (0.0, 7.5), 1.55, 1.05)
+    _mw_boiler(p, f, _straight(12.6, 18.8), (0.0, 7.5), 1.55, 1.05)
+    _mw_bars(p, f, 13.0, 13.4, 5.6, False)
 
     def engine() -> None:
-        _mw_engine(p, f, _straight(30.6, 8.3, 0.55), 1.8)
-        _mw_slung(p, f, (33.0, 8.3, 2.2), 4.8, 3.0)
+        _mw_engine(p, f, _straight(28.6, 15.7, 0.55), 1.8)
+        _mw_slung(p, f, (31.0, 15.7, 2.2), 4.8, 3.0)
 
-    _mw_derrick(p, f, (40.0, 15.0), 15.0, ((49.0, 15.0), (41.0, 4.6)), (33.0, 8.6, 12.0), 4.8)
-    _mw_wagon(p, f, _straight(28.0, 8.0), 11.0, engine)
-    _mw_fitter(p, f, 30.0, 5.6, MW_OVERALLS, MW_MOLESKIN, "reach")
-    _mw_fitter(p, f, 39.6, 5.8, MW_MOLESKIN, (60, 58, 64), "reach", -1)
-    _mw_fitter(p, f, 19.0, 13.0, MW_OVERALLS, (48, 58, 92))
-    _mw_fitter(p, f, 6.6, 9.9, (190, 186, 172), MW_MOLESKIN)
+    _mw_derrick(p, f, (39.0, 18.6), 14.0, ((44.2, 18.6), (38.6, 13.2)), (31.0, 15.7, 11.0), 4.8)
+    _mw_wagon(p, f, _straight(26.0, 15.4), 11.0, engine)
+    _mw_fitter(p, f, 28.6, 13.1, MW_OVERALLS, MW_MOLESKIN, "reach")
+    _mw_fitter(p, f, 35.4, 13.2, MW_MOLESKIN, (60, 58, 64), "reach", -1)
+    _mw_fitter(p, f, 24.0, 17.6, MW_OVERALLS, (48, 58, 92))
+    _mw_fitter(p, f, 11.6, 16.4, (190, 186, 172), MW_MOLESKIN)
     return p.sprite()
 
 

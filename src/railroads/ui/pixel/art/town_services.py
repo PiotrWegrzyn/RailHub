@@ -2344,14 +2344,14 @@ def _inn_stable(p: Painter, f: Frame, ground: Ground, rng: random.Random) -> Non
             z += 0.25
         _pane(p, face, 0, long, 0, 0.5, INN_BRICK, k=0.9)
     deep = v1 - v0
-    for s in (1.6, 5.0):
+    for s in (1.3, deep - 1.1):
         _pane(p, side, s - 0.65, s + 0.65, 0.5, 2.4, (150, 104, 58))
         _pane(p, side, s - 0.55, s + 0.55, 1.4, 2.3, (34, 28, 26))
         for k in range(4):
             ss = s - 0.55 + 0.275 * (k + 0.5)
             _rod(p, side, (ss, 0.55), (ss, 1.35), 0.03, shade((150, 104, 58), 0.7))
         _rod(p, side, (s - 0.6, 1.38), (s + 0.6, 1.38), 0.08, shade((150, 104, 58), 0.85))
-    hx, hv = u1, v0 + 1.6
+    hx, hv = u1, v0 + 1.3
 
     def horse(a: float, s: float, h: float) -> tuple[float, float, float]:
         return (hx + a, hv + s, h)
@@ -2368,8 +2368,6 @@ def _inn_stable(p: Painter, f: Frame, ground: Ground, rng: random.Random) -> Non
     p.blob(*f.at(*horse(0.8, 0.0, 1.8)), *f.at(*horse(1.0, 0.0, 1.62)), (120, 110, 110))
     _rod3(p, f, horse(0.25, 0.0, 2.4), horse(0.3, 0.0, 2.6), 0.07, shade(coat, 0.8))
     _rod3(p, f, horse(0.05, 0.0, 2.25), horse(0.1, 0.0, 1.5), 0.12, (150, 146, 140))
-    _pane(p, side, deep - 1.6, deep - 0.8, 1.6, 2.4, (48, 44, 46))
-    _rod(p, side, (deep - 1.2, 1.6), (deep - 1.2, 2.4), 0.05, INN_OAK)
     eave, verge = 0.35, 0.3
     half = (u1 - u0) / 2
     rise = 3.2
@@ -2477,7 +2475,7 @@ def _inn_yard(p: Painter, f: Frame, ground: Ground) -> None:
 
 
 def tavern() -> Sprite:
-    """A coaching inn on a site 24 by 25 m: a long house 18 m long whose upper floor of close-set
+    """A coaching inn on a site 24 by 21 m: a long house 18 m long whose upper floor of close-set
     dark oak studs and amber plaster juts over a ground floor of warm brick, under an old roof of
     clay tiles with lichen on it, two gabled dormers, a pair of diagonal shafts on its ridge and
     a great chimney breast up its gable; a carriage arch through it to the yard, a lit bow
@@ -2487,11 +2485,11 @@ def tavern() -> Sprite:
     hay loft under a hoist; at the front a brewer's dray loaded with casks."""
     rng = random.Random(1784)
     p = Painter(48, 50, (24, 34))
-    f = _ts_frame(12.0, 12.5)
+    f = _ts_frame(11.7, 12.2)
     _inn_yard(p, f, (1.2, 22.4, 3.8, 10.4))
-    _ts_worn(p, f, [(8.0, 17.0), (22.0, 17.0), (22.0, 24.5), (8.0, 24.5)], "setts", 8)
+    _ts_worn(p, f, [(9.0, 17.0), (21.2, 17.0), (21.2, 20.6), (9.0, 20.6)], "setts", 8)
     _ts_tree(p, f, 4.0, 22.5, rng, 10.0, (64, 100, 44))
-    _inn_stable(p, f, (15.0, 21.0, 17.0, 24.5), rng)
+    _inn_stable(p, f, (15.4, 20.4, 17.0, 21.2), rng)
     ground = (1.0, 19.0, 10.0, 17.0)
     low, high, jetty = 3.3, 6.7, 0.55
     _ts_cast(p, f, ground, 4.0)

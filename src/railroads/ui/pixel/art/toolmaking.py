@@ -1455,37 +1455,29 @@ def big_tool_works() -> Sprite:
     the left a two-storey forge and finishing shop, its counting house at the front, its forges
     glowing into the yard and the long windows of the little mesters over them; on the right the
     grinding hull with spare grindstones leant on its wall and its boiler's iron flue; a brick
-    wall and gate piers across the front, a cart of steel bars coming in through the gate, steel
+    wall and gate piers across the front, a cart of steel bars just in through the gate, steel
     bars on trestles, crates of new spades and scythes and smiths about the yard."""
     rng = random.Random(1850)
     p, f = _tool_canvas(18.0, 15.0, 44, 64, 34)
-    melt = (5.0, 37.0, 23.0, 30.0)
-    wing = (0.0, 7.5, 6.0, 23.0)
-    hull = (29.0, 36.0, 6.0, 21.6)
+    melt = (5.0, 37.0, 17.5, 24.5)
+    wing = (0.0, 7.5, 7.0, 17.5)
+    hull = (29.0, 36.0, 7.0, 16.5)
     lay_ground(
         p,
         f,
-        [(7.6, 6.2), (29.0, 6.2), (29.0, 22.8), (7.6, 22.8)],
+        [(7.6, 7.2), (29.0, 7.2), (29.0, 17.4), (7.6, 17.4)],
         "setts",
         kerb=False,
         fray=0.3,
         seed=11,
     )
-    lay_ground(p, f, [(12.0, 1.0), (17.5, 1.5), (18.5, 6.4), (12.5, 6.4)], "setts", seed=12)
-    lay_ground(
-        p,
-        f,
-        [(9.0, 0.0), (21.0, 0.5), (24.0, 3.5), (21.0, 6.0), (8.0, 5.5), (6.5, 2.5)],
-        "earth",
-        seed=13,
-    )
-    lay_ground(p, f, [(30.0, 21.5), (37.5, 21.0), (38.5, 24.5), (36.0, 23.0)], "cinders", seed=14)
-    lay_ground(p, f, [(36.2, 9.0), (38.0, 8.0), (38.5, 18.0), (36.2, 19.5)], "earth", seed=15)
+    lay_ground(p, f, [(29.2, 16.4), (37.4, 16.2), (38.2, 19.0), (36.8, 17.6)], "cinders", seed=14)
+    lay_ground(p, f, [(36.2, 7.6), (37.8, 7.2), (38.3, 14.8), (36.2, 16.0)], "earth", seed=15)
     for k, u in enumerate(np.arange(8.6, 36.0, 3.6)):
-        _tool_crucible_stack(p, f, u, 29.3, 5.2, 12.4 + 0.2 * (k % 2), rng)
+        _tool_crucible_stack(p, f, u, 23.8, 5.2, 12.4 + 0.2 * (k % 2), rng)
     for k, u in enumerate(np.arange(8.6, 36.0, 3.6)):
         if k % 3 != 1:
-            _tool_haze(p, f, u, 29.3, 12.6, rng)
+            _tool_haze(p, f, u, 23.8, 12.6, rng)
     lit, side = _tool_walls(p, f, rng, melt, 5.6)
     for s in (5.0, 8.4, 18.6, 22.0, 25.4, 28.8):
         _tool_window(p, lit, s, 1.2, 4.6, 1.6, 3, 5, glow=0.35 if s in (8.4, 22.0) else 0.0)
@@ -1494,21 +1486,20 @@ def big_tool_works() -> Sprite:
     _tool_window(p, side, 2.2, 1.2, 4.6, 1.5, 3, 5)
     _tool_window(p, side, 4.8, 1.2, 4.6, 1.5, 3, 5)
     _tool_roof_u(p, f, rng, melt, 5.6, 2.6)
-    _tool_louvre(p, f, 11.0, 30.0, 26.5, 8.2, 1.2)
-    _tool_pots(p, f, 16.6, 21.0, 2, 6)
-    _tool_heap(p, f, 25.5, 21.2, 1.2, 0.9, TOOL_COKE, rng)
-    _tool_person(p, f, 15.6, 20.4, arm="down")
+    _tool_louvre(p, f, 11.0, 30.0, 21.0, 8.2, 1.2)
+    _tool_pots(p, f, 16.6, 15.6, 2, 6)
+    _tool_heap(p, f, 24.0, 15.8, 1.2, 0.9, TOOL_COKE, rng)
+    _tool_person(p, f, 15.4, 15.0, arm="down")
     lit, side = _tool_walls(p, f, rng, wing, 6.2)
-    _tool_window(p, side, 1.6, 0.9, 2.8, 1.5, 3, 4)
-    _tool_doorway(p, f, side, 4.6, 2.3, 2.9, _tool_hearth(p, side, 3.45, 5.75, 2.9), leaf=1)
-    _tool_spill(p, side, 3.45, 5.75, 2.8)
-    _tool_window(p, side, 7.6, 0.9, 2.8, 1.5, 3, 4, glow=0.5)
-    _tool_doorway(p, f, side, 10.6, 2.3, 2.9, _tool_hearth(p, side, 9.45, 11.75, 2.9), leaf=1)
-    _tool_spill(p, side, 9.45, 11.75, 2.8)
-    _tool_window(p, side, 13.6, 0.9, 2.8, 1.5, 3, 4)
-    _tool_window(p, side, 15.8, 0.9, 2.8, 1.3, 3, 4)
-    _ledge(p, side, 0, 17.0, 3.3, 0.1, 0.18, TOOL_STONE)
-    _tool_long_window(p, side, 0.8, 16.2, 3.9, 5.5, 7)
+    _tool_window(p, side, 1.2, 0.9, 2.8, 1.3, 3, 4)
+    _tool_doorway(p, f, side, 3.3, 2.3, 2.9, _tool_hearth(p, side, 2.15, 4.45, 2.9), leaf=1)
+    _tool_spill(p, side, 2.15, 4.45, 2.8)
+    _tool_window(p, side, 5.6, 0.9, 2.8, 1.3, 3, 4, glow=0.5)
+    _tool_doorway(p, f, side, 7.9, 2.3, 2.9, _tool_hearth(p, side, 6.75, 9.05, 2.9), leaf=1)
+    _tool_spill(p, side, 6.75, 9.05, 2.8)
+    _tool_window(p, side, 9.85, 0.9, 2.8, 0.9, 2, 4)
+    _ledge(p, side, 0, 10.5, 3.3, 0.1, 0.18, TOOL_STONE)
+    _tool_long_window(p, side, 0.7, 9.8, 3.9, 5.5, 7)
     _ledge(p, lit, 0, 7.5, 3.3, 0.1, 0.18, TOOL_STONE)
     _tool_window(p, lit, 1.6, 4.0, 5.5, 1.3, 3, 3)
     _tool_window(p, lit, 5.9, 4.0, 5.5, 1.3, 3, 3)
@@ -1517,51 +1508,50 @@ def big_tool_works() -> Sprite:
     _pane(p, lit, 3.2, 4.3, 0, 2.4, shade(TOOL_BRICK, 0.5))
     _pane(p, lit, 3.28, 4.3, 0.1, 2.35, (40, 62, 52))
     _ledge(p, lit, 3.0, 4.5, 2.75, 0.3, 0.14, TOOL_STONE)
-    _hall(p, f, (3.0, 4.5, 5.2, 6.0), 0, 0.12, TOOL_STONE, shade(TOOL_STONE, 1.08))
+    _hall(p, f, (3.0, 4.5, 6.4, 7.0), 0, 0.12, TOOL_STONE, shade(TOOL_STONE, 1.08))
 
     def wing_gable(face: Face) -> None:
         _tool_window(p, face, 3.75, 6.6, 7.8, 0.9, 2, 2)
 
     _, right = _tool_roof_v(p, f, rng, wing, 6.2, 2.8, gable=wing_gable)
-    _tool_rooflights(p, f, right, [3.0, 8.0, 13.0], 1.2, 1.0, 2.6)
-    _tool_lamp(p, f, 5.5, 4.6)
-    _tool_trestle_bars(p, f, 20.0, 16.0, 3.0, 3, 6)
-    _tool_crate(p, f, 9.6, 16.6, "s")
-    _tool_crate(p, f, 9.6, 15.3, "c")
-    _tool_rack(p, f, side, 12.6, 15.0, "shcshcs")
-    _tool_trough(p, f, 9.0, 11.0)
-    _tool_person(p, f, 9.6, 8.8, arm="hammer")
-    _tool_person(p, f, 22.0, 14.0, apron=None, shirt=(160, 148, 124), arm="shoulder")
-    _tool_stone_pile(p, f, 26.4, 10.4, 3)
-    _tool_stone_pile(p, f, 24.6, 9.6, 1)
-    _tool_iron_flue(p, f, 34.6, 20.6, 3.0, 11.0)
-    _tool_smoke(p, f, 34.6, 20.6, 11.3, 0.45, 2)
+    _tool_rooflights(p, f, right, [2.4, 7.2], 1.2, 1.0, 2.6)
+    _tool_lamp(p, f, 5.6, 6.7)
+    _tool_rack(p, f, side, 9.0, 10.4, "shcs")
+    _tool_crate(p, f, 9.0, 14.6, "s")
+    _tool_crate(p, f, 9.0, 13.3, "c")
+    _tool_trough(p, f, 9.1, 10.6)
+    _tool_person(p, f, 9.6, 9.5, arm="hammer")
+    _tool_trestle_bars(p, f, 19.4, 13.4, 3.0, 3, 6)
+    _tool_stone_pile(p, f, 24.2, 13.4, 1)
+    _tool_stone_pile(p, f, 23.4, 11.0, 3)
+    _tool_person(p, f, 21.4, 10.4, apron=None, shirt=(160, 148, 124), arm="shoulder")
+    _tool_iron_flue(p, f, 34.6, 15.4, 3.0, 11.0)
+    _tool_smoke(p, f, 34.6, 15.4, 11.3, 0.45, 2)
     lit, side = _tool_walls(p, f, rng, hull, 3.8)
-    _tool_window(p, side, 1.8, 1.0, 3.1, 2.0, 4, 3)
-    _tool_window(p, side, 5.8, 1.0, 3.1, 2.0, 4, 3)
-    _tool_doorway(p, f, side, 9.0, 1.6, 2.6, _tool_grinder_window(p, side, 8.2, 9.8, rng), leaf=0)
-    _tool_window(p, side, 12.4, 1.0, 3.1, 2.0, 4, 3)
+    _tool_window(p, side, 1.6, 1.0, 3.1, 2.0, 4, 3)
+    _tool_window(p, side, 5.2, 1.0, 3.1, 2.0, 4, 3)
+    _tool_doorway(p, f, side, 7.9, 1.6, 2.6, _tool_grinder_window(p, side, 7.1, 8.7, rng), leaf=0)
     _tool_window(p, lit, 3.5, 1.0, 3.1, 2.4, 4, 3)
 
     def hull_gable(face: Face) -> None:
         _tool_window(p, face, 3.5, 4.2, 5.1, 0.8, 2, 2)
 
     _tool_roof_v(p, f, rng, hull, 3.8, 2.0, gable=hull_gable)
-    _tool_leant_stones(p, f, side, 3.6, 2)
-    _tool_leant_stones(p, f, side, 11.0, 1)
-    _tool_yard_wall(p, f, rng, 7.5, 12.6, 6.2)
-    _tool_yard_wall(p, f, rng, 18.0, 29.0, 6.2)
-    _tool_gate(p, f, 13.0, 6.0, 2.1, 1.25)
-    _tool_gate(p, f, 17.6, 6.0, -2.1, -1.25)
-    _tool_pier(p, f, 12.6, 6.0)
-    _tool_pier(p, f, 18.0, 6.0)
+    _tool_leant_stones(p, f, side, 3.1, 2)
+    _tool_leant_stones(p, f, side, 9.1, 1)
 
     def load(u: float, v: float, z: float) -> None:
         _tool_bars(p, f, u, v + 0.1, z, 2.7, 2, 6)
         _tool_handles(p, f, u + 0.2, v + 0.95, z, 2.3, 6)
 
-    _tool_cart(p, f, 11.4, 3.4, load)
-    _tool_person(p, f, 19.6, 2.4, apron=None, shirt=(120, 110, 96), arm="down")
+    _tool_cart(p, f, 12.2, 10.4, load)
+    _tool_person(p, f, 15.6, 7.9, apron=None, shirt=(120, 110, 96), arm="down")
+    _tool_yard_wall(p, f, rng, 7.5, 12.6, 7.2)
+    _tool_yard_wall(p, f, rng, 18.0, 29.0, 7.2)
+    _tool_gate(p, f, 13.0, 7.0, 2.1, 1.25)
+    _tool_gate(p, f, 17.6, 7.0, -2.1, -1.25)
+    _tool_pier(p, f, 12.6, 7.0)
+    _tool_pier(p, f, 18.0, 7.0)
     return _tool_done(p)
 
 

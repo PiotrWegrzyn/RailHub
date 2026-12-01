@@ -717,17 +717,17 @@ def _textile_pier(p: Painter, f: Frame, u: float, v: float, rng: random.Random) 
 
 def _textile_gate(p: Painter, f: Frame, u0: float, u1: float, v: float, rng: random.Random) -> None:
     """Two gate piers of dressed stone with ball tops either side of the way into the yard,
-    from `u0` to `u1` along u at `v`, their iron gates folded back."""
-    for u in (u0, u1):
-        _textile_pier(p, f, u, v, rng)
+    from `u0` to `u1` along u at `v`, their iron gates folded back into the yard."""
     for u in (u0 + 0.4, u1 - 0.4):
         for k in range(6):
             t = k / 5
             _rod3(
-                p, f, (u, v - 0.4 - 1.4 * t, 0.1), (u, v - 0.4 - 1.4 * t, 2.0), 0.06, TEXTILE_IRON
+                p, f, (u, v + 0.4 + 1.4 * t, 0.1), (u, v + 0.4 + 1.4 * t, 2.0), 0.06, TEXTILE_IRON
             )
-        _rod3(p, f, (u, v - 0.4, 2.0), (u, v - 1.8, 2.0), 0.08, TEXTILE_IRON)
-        _rod3(p, f, (u, v - 0.4, 0.3), (u, v - 1.8, 0.3), 0.08, TEXTILE_IRON)
+        _rod3(p, f, (u, v + 0.4, 2.0), (u, v + 1.8, 2.0), 0.08, TEXTILE_IRON)
+        _rod3(p, f, (u, v + 0.4, 0.3), (u, v + 1.8, 0.3), 0.08, TEXTILE_IRON)
+    for u in (u0, u1):
+        _textile_pier(p, f, u, v, rng)
 
 
 def _textile_smoke(p: Painter, x: float, y: float, puffs: int, size: float = 1.0) -> None:
@@ -1239,68 +1239,63 @@ def textile_mill() -> Sprite:
 
 
 def big_textile_mill() -> Sprite:
-    """A Lancashire cotton mill of the 1860s: five storeys of gritstone with segmental-arched
-    windows in long rows, a water tower in the middle of its front under a pavilion roof with
-    iron cresting, taking-in doors with the hoist, skylights in its slate roof, a long weaving
-    shed under a sawtooth of slate and glass, a tall engine house, a soaring octagonal chimney
-    with a chequered band and a crown of arches, gate piers to a yard of setts where a cart of
-    cotton bales comes in and one of cloth goes out, and tenter frames of indigo, madder and weld
-    cloth on the grass."""
+    """A Lancashire cotton mill of the 1860s, 27.5 m long and 10 m deep: five storeys of
+    gritstone with segmental-arched windows in long rows, a water tower in the middle of its
+    front under a pavilion roof with iron cresting, taking-in doors with the hoist, skylights in
+    its slate roof, a weaving shed at its back end under a sawtooth of slate and glass, a tall
+    engine house at its other end with a soaring octagonal chimney behind it, a chequered band
+    round its shaft and a crown of arches, and coal heaped at its foot, gate piers to a yard of
+    setts where a cart of cotton bales comes in and one of cloth goes out, and two tenter frames
+    of dyed cloth on the grass before the shed."""
     rng = random.Random(1862)
     p, f = _textile_frame(64, 60, (30, 41), (11.0, 1.0))
     floors = (0.6, 3.8, 7.0, 10.2, 13.4)
     eaves = 16.6
-    yard = [(1.0, 0.0), (30.0, 0.0), (30.5, 1.5), (35.8, 1.5), (36.4, -4.0), (31.0, -10.5)]
-    yard += [(18.6, -12.6), (13.4, -12.8), (4.0, -9.5), (0.5, -5.0)]
+    yard = [(0.5, 0.0), (27.5, 0.0), (27.5, 0.5), (32.2, 0.5), (32.0, -3.0), (28.4, -7.0)]
+    yard += [(16.8, -7.0), (10.6, -7.0), (2.0, -6.6), (0.2, -4.0)]
     grounds.lay_ground(p, f, yard, "setts", seed=11)
     grounds.lay_ground(
-        p, f, [(-7.0, -4.0), (-3.6, -4.0), (-3.2, -6.4), (-6.8, -6.8)], "earth", seed=12
+        p, f, [(-12.2, -4.2), (-4.4, -4.6), (-4.0, -6.6), (-12.0, -7.8)], "earth", seed=12
     )
     grounds.lay_ground(
-        p, f, [(35.6, 10.0), (39.5, 10.2), (39.6, 14.6), (35.6, 14.4)], "cinders", seed=13
+        p, f, [(31.4, 6.4), (34.0, 6.6), (33.8, 9.2), (31.4, 9.6)], "cinders", seed=13
     )
-    grounds.lay_ground(
-        p, f, [(13.4, -12.0), (18.4, -12.0), (18.6, -16.6), (13.0, -16.6)], "setts", seed=14
-    )
-    _textile_chimney(p, f, 33.0, 18.0, 36.0, 1.8, rng, ornate=True)
     _textile_shed(
-        p, f, (-13.0, 0.0, -4.0, 12.0), 4.2, 2.1, 5, rng, windows=(1.3, 3.9, 9.1, 11.7), door=6.5
+        p, f, (-10.0, 0.0, -1.0, 10.0), 4.2, 2.1, 4, rng, windows=(1.3, 3.9, 9.1), door=6.5
     )
-    mill = (0.0, 30.0, 0.0, 13.0)
-    lit, _ = _textile_mill_block(
-        p, f, mill, floors, eaves, 3.0, rng, "segment", (13.75, 16.25, 26.25), 4
-    )
-    _textile_hoist(p, lit, 26.25, floors)
-    _textile_doors(p, lit, 26.25, 2.2, 3.0)
-    _textile_boiler_house(p, f, (30.0, 35.5, 10.0, 14.5), 5.0, 1.8, rng)
-    _textile_coal(p, f, 37.4, 12.4, 1.5, rng)
-    _textile_shade(p, f, (30.0, 35.5, 1.5, 10.0), 2.5)
-    _textile_engine_house(p, f, (30.0, 35.5, 1.5, 10.0), 12.0, 2.4, rng, (1.7, 4.25, 6.8))
-    _textile_water_tower(p, f, (12.7, 17.3, -3.0, 0.0), eaves + 4.6, floors, rng)
-    for u, v in ((24.2, -2.8), (25.6, -3.2), (24.8, -4.4)):
+    mill = (0.0, 27.5, 0.0, 10.0)
+    lit, _ = _textile_mill_block(p, f, mill, floors, eaves, 2.4, rng, "segment", (13.75, 23.75), 4)
+    _textile_hoist(p, lit, 23.75, floors)
+    _textile_doors(p, lit, 23.75, 2.2, 3.0)
+    _textile_chimney(p, f, 29.6, 8.2, 36.0, 1.8, rng, ornate=True)
+    _textile_coal(p, f, 32.9, 8.4, 1.3, rng)
+    _textile_shade(p, f, (27.5, 32.0, 0.5, 6.0), 2.0)
+    _textile_engine_house(p, f, (27.5, 32.0, 0.5, 6.0), 12.0, 2.4, rng, (1.5, 4.0))
+    _textile_water_tower(p, f, (11.85, 15.65, -3.0, 0.0), eaves + 4.6, floors, rng)
+    for u, v in ((21.7, -2.4), (23.1, -2.8), (22.3, -4.0)):
         _textile_bale(p, f, u, v, 0.0)
     cloths = (
-        (TEXTILE_INDIGO, -12.2, -8.8),
-        (TEXTILE_MADDER, -8.6, -5.4),
-        (TEXTILE_WELD, -5.2, -1.8),
+        (TEXTILE_INDIGO, -9.4, -6.6),
+        (TEXTILE_MADDER, -6.4, -3.8),
+        (TEXTILE_WELD, -3.6, -0.8),
     )
-    _textile_tenter(p, f, -12.4, -1.6, -8.2, cloths, rng)
-    _textile_cart(p, f, 19.0, -4.6, "bales", rng)
-    _textile_cart(p, f, 6.0, -7.6, "cloth", rng)
+    _textile_tenter(p, f, -9.6, -0.6, -4.2, cloths, rng)
+    _textile_cart(p, f, 16.8, -5.0, "bales", rng)
+    _textile_cart(p, f, 3.6, -5.4, "cloth", rng)
     cloths = (
-        (TEXTILE_GREEN_DYE, 20.2, 23.6),
-        (TEXTILE_WELD, 23.8, 27.2),
-        (TEXTILE_PUCE, 27.4, 30.8),
+        (TEXTILE_GREEN_DYE, -9.4, -6.6),
+        (TEXTILE_WELD, -6.4, -3.8),
+        (TEXTILE_PUCE, -3.6, -0.8),
     )
-    _textile_tenter(p, f, 20.0, 31.0, -13.6, cloths, rng)
-    _textile_gate(p, f, 13.0, 18.6, -12.6, rng)
+    _textile_tenter(p, f, -9.6, -0.6, -6.9, cloths, rng)
+    _textile_gate(p, f, 11.0, 16.5, -6.6, rng)
     for k, (u, v, woman) in enumerate(
         (
-            (14.0, -4.6, True),
-            (16.0, -4.0, False),
-            (23.0, -6.0, True),
-            (-6.0, -5.6, True),
-            (11.4, -9.6, False),
+            (12.6, -4.4, True),
+            (14.9, -4.0, False),
+            (25.0, -5.2, True),
+            (-5.6, -5.6, True),
+            (9.6, -6.2, False),
         )
     ):
         _textile_hand(p, f, u, v, k, woman)
