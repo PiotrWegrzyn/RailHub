@@ -286,7 +286,7 @@ BUILDING_SPRITES = {
     BuildingKind.CLUB: "tavern",
     BuildingKind.SUSHI_HUT: "sushi_hut",
     BuildingKind.BUILDERS_YARD: "builders_yard",
-    BuildingKind.FILLING_STATION: "car_dealer",
+    BuildingKind.FILLING_STATION: "filling_station",
     BuildingKind.DEPARTMENT_STORE: "department_store",
     BuildingKind.HOTEL: "hotel",
     BuildingKind.JUICE_WORKS: "winery",
