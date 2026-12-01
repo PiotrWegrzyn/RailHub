@@ -88,6 +88,7 @@ from railroads.ui.pixel.art.commerce import (
     jeweller,
 )
 from railroads.ui.pixel.art.cooperage import barrel_maker
+from railroads.ui.pixel.art.craft_works import shoe_factory
 from railroads.ui.pixel.art.crafts import (
     carpet_weaver,
     manor,
@@ -127,7 +128,6 @@ from railroads.ui.pixel.art.industry import (
     glassworks,
     meat_factory,
     sake_brewery,
-    shoe_factory,
     sugar_refinery,
     tannery,
     winery,
