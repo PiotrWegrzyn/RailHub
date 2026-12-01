@@ -266,7 +266,7 @@ def shoe_factory() -> Sprite:
     m = METRE
     p, f = site(62, 26)
     wall = SHOE_BRICK
-    length, depth, high, rise = 24 * m, 9.5 * m, 12.6 * m, 3 * m
+    length, depth, high, rise = 20 * m, 9.5 * m, 12.6 * m, 3 * m
 
     def at(u: float, v: float) -> Point:
         return f.at(u, v)
@@ -276,11 +276,11 @@ def shoe_factory() -> Sprite:
         return x, y - z * m
 
     def boiler_house() -> None:
-        boiler = p.hall(*at(18.6, 4.0), 5 * m, 5 * m, 5 * m, wall, None)
+        boiler = p.hall(*at(15.6, 4.0), 5 * m, 5 * m, 5 * m, wall, None)
         _plinth(p, boiler, 5 * m, wall, 0.5 * m)
         _patch(p, boiler[1], boiler[2], (0.3, 0.7), (1.5 * m, 5 * m), (50, 40, 38))
         p.gable(boiler, 1.8 * m, SHOE_SLATE, wall)
-        _shoe_stack(p, *at(18.6, 7.4), 34 * m)
+        _shoe_stack(p, *at(15.6, 7.4), 34 * m)
 
     def works() -> None:
         top = p.hall(*at(-4.0, 4.75), length, depth, high, wall, None)
@@ -404,7 +404,7 @@ def shoe_factory() -> Sprite:
         _shoe_boot(p, bx, by + 0.2 * m, 3.6 * m)
 
     def leather_store() -> None:
-        store = p.hall(*at(12.5, 4.5), 7 * m, 7 * m, 8 * m, shade(wall, 0.94), None)
+        store = p.hall(*at(9.5, 4.5), 7 * m, 7 * m, 8 * m, shade(wall, 0.94), None)
         s_left, s_front, s_right, _ = store
         _plinth(p, store, 8 * m, wall, 0.5 * m)
         for a, b, tone in ((s_left, s_front, 0.94), (s_front, s_right, 0.74)):
@@ -456,12 +456,12 @@ def shoe_factory() -> Sprite:
     lay_yard(p, f, [(-17, -8), (14, -8), (22, -2), (22, 8), (8, 8), (8, 0), (-17, 0)], "setts", 61)
     in_depth(
         [
-            (18.6, 6.0, boiler_house),
+            (15.6, 6.0, boiler_house),
             (-4.0, 4.75, works),
-            (12.5, 4.5, leather_store),
+            (9.5, 4.5, leather_store),
             (-3.0, -1.3, dispatch),
             (3.4, -3.0, lambda: _crates(p, *at(3.4, -3.0), (1,))),
-            (12.5, -3.4, lambda: _tan_cart(p, *at(12.5, -3.4))),
+            (10.5, -3.4, lambda: _tan_cart(p, *at(10.5, -3.4))),
         ]
     )
     return p.sprite()

@@ -239,21 +239,21 @@ def tile_works() -> Sprite:
     )
     in_depth(
         [
-            (15.4, 9.2, lambda: stack(p, f, 15.4, 9.2, 24.0, (166, 80, 56), DRESSING, rng, 0.8)),
+            (13.6, 9.2, lambda: stack(p, f, 13.6, 9.2, 24.0, (166, 80, 56), DRESSING, rng, 0.8)),
             (
                 -6.0,
                 8.6,
-                lambda: _craft_open_shed(p, *f.at(-6.0, 8.0), 16 * M, 5.5 * M, 3.2 * M, 2.2 * M),
+                lambda: _craft_open_shed(p, *f.at(-5.0, 8.0), 12 * M, 5.5 * M, 3.2 * M, 2.2 * M),
             ),
-            (9.0, 6.0, lambda: _craft_kiln_block(p, *f.at(9.0, 6.0))),
+            (7.6, 5.4, lambda: _craft_kiln_block(p, *f.at(7.6, 5.4))),
             (
                 -15.5,
                 -1.0,
-                lambda: _craft_mound(p, *f.at(-15.5, -1.0), 3.0 * M, 2.4 * M, CREAM_CLAY),
+                lambda: _craft_mound(p, *f.at(-12.5, 1.0), 2.6 * M, 2.2 * M, CREAM_CLAY),
             ),
             (-6.0, 2.4, lambda: _craft_hack(p, *f.at(-6.0, 2.4), 7 * M)),
             (-6.0, 0.4, lambda: _craft_hack(p, *f.at(-6.0, 0.4), 7 * M)),
-            (-12.0, -5.4, lambda: _craft_pug_mill(p, *f.at(-12.0, -5.4))),
+            (-9.0, -5.4, lambda: _craft_pug_mill(p, *f.at(-9.0, -5.4))),
             (12.0, -3.5, lambda: _tile_office(p, f, (9.0, 15.0, -6.0, -1.0), rng)),
             *(
                 (u, v, lambda u=u, v=v, c=c, h=h: _craft_tile_stack(p, *f.at(u, v), c, h * M))
