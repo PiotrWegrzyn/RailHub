@@ -225,17 +225,23 @@ def route_price(
 
 
 def in_the_way(constructions: Constructions, route: Route) -> list[Building]:
-    """The buildings laying the route moves aside, in the order it moves them."""
+    """The buildings laying the route moves aside, in the order it moves them: for room, and
+    those taking half a cell the track would leave no half to stand on."""
+    changes = route.changes(constructions)
+    replaced = {old for _, old in changes if old is not None}
     room: dict[Cell, int] = {}
-    for piece, old in route.changes(constructions):
+    points: dict[Cell, set[int]] = {}
+    for piece, old in changes:
         others = [t for t in constructions.track_at(piece.cell) if t != old]
         widest = max((int(t.width) for t in others), default=0)
         needed = max(0, int(piece.width) - widest)
         room[piece.cell] = max(room.get(piece.cell, 0), needed)
+        kept = [t for t in constructions.track_at(piece.cell) if t not in replaced]
+        points.setdefault(piece.cell, {p for t in kept for p in t.ends}).update(piece.ends)
     return [
         building
         for cell, units in room.items()
-        for building in clearing(constructions, cell, units) or []
+        for building in clearing(constructions, cell, units, points[cell]) or []
     ]
 
 
@@ -262,7 +268,10 @@ def lay_route(growth: Growth, route: Route) -> set[Cell]:
         replacing = old is not None and old in constructions.at(piece.cell)
         if replacing:
             constructions.remove(old)
-        changed |= growth.room.move_aside(piece.cell, constructions.room_needed(piece), laid_on)
+        points = constructions.track_points_at(piece.cell) | set(piece.ends)
+        changed |= growth.room.move_aside(
+            piece.cell, constructions.room_needed(piece), laid_on, points
+        )
         if constructions.why_not(piece) is None:
             constructions.build(piece)
             changed.add(piece.cell)

@@ -38,12 +38,14 @@ from railroads.ui.building_spots import (
     easter_egg,
     field_middle,
     first_edge,
+    laid_out,
     plots_of,
 )
 from railroads.ui.iso_camera import PIXEL_CELL_WIDTH, TILT
 from railroads.ui.pixel.art.facilities import SHED_HEADINGS, shed_sprite
 from railroads.ui.pixel.art.fences import FENCE_ANCHORS, FOOT_REACH, edge_ends, fence_name
 from railroads.ui.pixel.art.fillers import FILLER_ANCHORS, filler_kerbs
+from railroads.ui.pixel.art.layouts import LAYOUT_TURNS
 from railroads.ui.pixel.art.parked_cars import CAR_COLOURS, car_heading, car_name
 from railroads.ui.pixel.art.ports import PORT_HEADINGS, port_sprite
 from railroads.ui.pixel.art.street_life import (
@@ -474,10 +476,15 @@ class Scenery:
         looks = {kind: sheet.variants(name) for kind, name in VARIED_SPRITES.items()}
         built_looks = np.array(
             [
-                looks[kind][variant % len(looks[kind])]
-                if kind in looks
-                else sheet.index(BUILDING_SPRITES[kind])
-                for kind, variant in zip(spots.kinds, spots.variants, strict=True)
+                sheet.laid(
+                    looks[kind][variant % len(looks[kind])]
+                    if kind in looks
+                    else sheet.index(BUILDING_SPRITES[kind]),
+                    layout,
+                )
+                for kind, variant, layout in zip(
+                    spots.kinds, spots.variants, spots.layouts, strict=True
+                )
             ],
             dtype=np.int64,
         )
@@ -626,9 +633,7 @@ def _fences(
                 for point in piece.ends
             ]
             corners = grid.corners(row, col)
-            first = 0
-            for one in built:
-                start, first = first, first + one.space
+            for one, (taken, _) in zip(built, laid_out(constructions, cell, built), strict=True):
                 passes = crossed
                 if isinstance(one, Annex):
                     style, rarity = "iron", None
@@ -639,8 +644,7 @@ def _fences(
                 else:
                     continue
                 sides = []
-                for slot in range(start, start + one.space):
-                    side = (slot + first_edge(row, col)) % CELL_SPACE
+                for side in taken:
                     a, b = corners[side], corners[(side + 1) % CELL_SPACE]
                     ends = (a, b, ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2))
                     if any(math.dist(q, e) < 0.05 for q in passes for e in ends):
@@ -890,7 +894,7 @@ def _camp_trees(
     (railroads.ui.pixel.ground.Ground.clearings), CAMP_TREES of them on a ring between the shares
     CAMP_TREE_RING of its reach, leaving the front of the camp open (CAMP_TREE_GAP). Where each
     stands in art pixels, its sprite, and how far down the picture its cell's middle lies."""
-    camps = np.isin(sprites, [sheet.index(BUILDING_SPRITES[kind]) for kind in IN_THE_WOODS])
+    camps = np.isin(sprites, [i for kind in IN_THE_WOODS for i in pictures_of(sheet, kind)])
     camp_x, camp_y, camp_looks = at[0][camps], at[1][camps], sprites[camps]
     reach = (
         np.maximum(YARD_LEAST, sheet.sizes[camp_looks, 0].astype(np.float64) * YARD_SHARE)
@@ -1350,13 +1354,25 @@ def saucer_spots(constructions: Constructions) -> tuple[FloatArray, FloatArray]:
     return x, y
 
 
-def building_picture(sheet: SpriteSheet, kind: BuildingKind, look: int) -> int:
+def building_picture(
+    sheet: SpriteSheet, kind: BuildingKind, look: int, layout: str | None = None
+) -> int:
     """Which of the sheet's sprites a building of `kind` is drawn with: one of its kind's looks,
-    picked by the number BuildingSpots gives it, or its one sprite."""
+    picked by the number BuildingSpots gives it, or its one sprite, as it lies `layout` way on
+    its half if it takes one (railroads.ui.pixel.art.layouts)."""
     if kind in VARIED_SPRITES:
         looks = sheet.variants(VARIED_SPRITES[kind])
-        return looks[look % len(looks)]
-    return sheet.index(BUILDING_SPRITES[kind])
+        return sheet.laid(looks[look % len(looks)], layout)
+    return sheet.laid(sheet.index(BUILDING_SPRITES[kind]), layout)
+
+
+def pictures_of(sheet: SpriteSheet, kind: BuildingKind) -> list[int]:
+    """Every sprite a building of the kind is drawn with: its looks, or its one sprite and its
+    pictures for each way it lies on its half (railroads.ui.pixel.art.layouts)."""
+    if kind in VARIED_SPRITES:
+        return sheet.variants(VARIED_SPRITES[kind])
+    first = sheet.index(BUILDING_SPRITES[kind])
+    return sorted({sheet.laid(first, layout) for layout in (None, *LAYOUT_TURNS)})
 
 
 def owned_tops(
@@ -1369,9 +1385,9 @@ def owned_tops(
     tops = []
     for cell in owners.cells():
         owned = {kind for kind in kinds if owners.total(cell, kind) > 0}
-        xs, ys, built, looks = cell_spots(constructions, cell, frozenset(FIELD_KINDS))
-        for x, y, kind, look in zip(xs, ys, built, looks, strict=True):
+        xs, ys, built, looks, layouts = cell_spots(constructions, cell, frozenset(FIELD_KINDS))
+        for x, y, kind, look, layout in zip(xs, ys, built, looks, layouts, strict=True):
             if kind in owned:
-                rise = float(sheet.anchors[building_picture(sheet, kind, look)][1])
+                rise = float(sheet.anchors[building_picture(sheet, kind, look, layout)][1])
                 tops.append((x, y, rise, owners.controls(cell, kind)))
     return tops

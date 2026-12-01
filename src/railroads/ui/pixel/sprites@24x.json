@@ -5998,5 +5998,229 @@
   444,
   293,
   278
+ ],
+ "sawmill_standing": [
+  0,
+  38588,
+  256,
+  211,
+  114,
+  147
+ ],
+ "trapper_standing": [
+  257,
+  38588,
+  236,
+  251,
+  90,
+  177
+ ],
+ "textile_mill_standing": [
+  494,
+  38588,
+  264,
+  273,
+  97,
+  165
+ ],
+ "big_bakery_standing": [
+  759,
+  38588,
+  193,
+  333,
+  93,
+  198
+ ],
+ "gasworks_standing": [
+  953,
+  38588,
+  388,
+  366,
+  218,
+  243
+ ],
+ "big_clock_maker_standing": [
+  1342,
+  38588,
+  202,
+  316,
+  96,
+  216
+ ],
+ "big_mirror_maker_standing": [
+  1545,
+  38588,
+  355,
+  264,
+  186,
+  156
+ ],
+ "manor_standing": [
+  1901,
+  38588,
+  308,
+  209,
+  137,
+  140
+ ],
+ "hospital_standing": [
+  2210,
+  38588,
+  228,
+  344,
+  111,
+  215
+ ],
+ "big_shoe_factory_standing": [
+  2439,
+  38588,
+  573,
+  375,
+  300,
+  256
+ ],
+ "big_gasworks_standing": [
+  0,
+  38964,
+  540,
+  479,
+  299,
+  349
+ ],
+ "big_gun_factory_standing": [
+  541,
+  38964,
+  391,
+  305,
+  199,
+  193
+ ],
+ "big_soy_sauce_brewery_standing": [
+  933,
+  38964,
+  291,
+  256,
+  148,
+  163
+ ],
+ "big_miso_maker_standing": [
+  1225,
+  38964,
+  258,
+  229,
+  136,
+  138
+ ],
+ "big_tofu_maker_standing": [
+  1484,
+  38964,
+  226,
+  212,
+  103,
+  128
+ ],
+ "big_fish_dryer_standing": [
+  1711,
+  38964,
+  251,
+  243,
+  123,
+  159
+ ],
+ "big_textile_mill_standing": [
+  1963,
+  38964,
+  408,
+  368,
+  189,
+  216
+ ],
+ "big_furniture_maker_standing": [
+  2372,
+  38964,
+  330,
+  362,
+  138,
+  229
+ ],
+ "big_tool_works_standing": [
+  2703,
+  38964,
+  333,
+  290,
+  161,
+  180
+ ],
+ "big_machine_works_standing": [
+  0,
+  39444,
+  424,
+  316,
+  172,
+  179
+ ],
+ "big_paper_mill_standing": [
+  425,
+  39444,
+  412,
+  346,
+  156,
+  192
+ ],
+ "big_printing_works_standing": [
+  838,
+  39444,
+  329,
+  388,
+  146,
+  266
+ ],
+ "big_electronics_plant_standing": [
+  1168,
+  39444,
+  402,
+  449,
+  184,
+  336
+ ],
+ "big_chemical_works_standing": [
+  1571,
+  39444,
+  312,
+  490,
+  141,
+  374
+ ],
+ "big_appliance_factory_standing": [
+  1884,
+  39444,
+  325,
+  358,
+  167,
+  199
+ ],
+ "big_plastics_works_standing": [
+  2210,
+  39444,
+  361,
+  335,
+  179,
+  225
+ ],
+ "big_porcelain_works_standing": [
+  2572,
+  39444,
+  375,
+  294,
+  218,
+  188
+ ],
+ "big_cement_works_standing": [
+  0,
+  39935,
+  507,
+  497,
+  255,
+  334
  ]
 }

@@ -28,7 +28,7 @@ from railroads.sim.constructions import (
 )
 from railroads.sim.grids import Cell, HexGrid
 from railroads.sim.ladders import Points, gives
-from railroads.ui.building_spots import first_edge
+from railroads.ui.building_spots import laid_out
 from railroads.ui.pixel.ground_palette import GROWN_FROM_LAND
 from railroads.ui.pixel.noise import table_hash
 
@@ -77,9 +77,8 @@ def town_fillers(
     for cell, kind in levels.items():
         if kind == "garden" and table_hash(*cell, VEGETABLE_SEED) < VEGETABLE_SHARE:
             kind = "vegetables"
-        used = sum(one.space for one in constructions.at(cell))
-        edge = first_edge(*cell)
-        fillers += [(cell, (slot + edge) % CELL_SPACE, kind) for slot in range(used, CELL_SPACE)]
+        taken = {side for sides, _ in laid_out(constructions, cell) for side in sides}
+        fillers += [(cell, side, kind) for side in range(CELL_SPACE) if side not in taken]
     return fillers
 
 
@@ -99,15 +98,9 @@ def building_grounds(
         if level not in PAVED and level not in MOWN:
             continue
         ground = "setts" if level in PAVED else "lawn"
-        edge = first_edge(*cell)
-        first = 0
-        for one in standing:
-            start, first = first, first + one.space
+        for one, (sides, _) in zip(standing, laid_out(constructions, cell, standing), strict=True):
             if isinstance(one, Annex) or isinstance(one, Building) and one.kind not in OWN_GROUND:
-                grounds += [
-                    (cell, (slot + edge) % CELL_SPACE, ground)
-                    for slot in range(start, start + one.space)
-                ]
+                grounds += [(cell, side, ground) for side in sides]
     return grounds
 
 
