@@ -43,7 +43,7 @@ import weakref
 from collections.abc import Iterable
 from dataclasses import dataclass, replace
 
-from railroads.sim.constructions import Constructions, Track, TrackWidth
+from railroads.sim.constructions import Constructions, Track, TrackWidth, guideway_of
 from railroads.sim.grids import Cell, Grid
 from railroads.sim.track_network import TrackNetwork
 from railroads.sim.trains import ENGINES, Claim, Point, Train
@@ -130,7 +130,7 @@ class Blocks:
         for piece in constructions.track():
             if piece.maglev if guided else piece.rails:
                 on_level.setdefault(piece.cell, ())
-                on_level[piece.cell] += (piece,)
+                on_level[piece.cell] += (guideway_of(piece) if guided else piece,)
 
         def track_at(cell: Cell) -> tuple[Track, ...]:
             return on_level.get(cell, ())

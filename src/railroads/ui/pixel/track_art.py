@@ -23,8 +23,7 @@ import numpy as np
 import numpy.typing as npt
 from PIL import Image, ImageDraw
 
-from railroads.sim.constructions import Constructions, Track, TrackWidth
-from railroads.sim.finance import guideway_beams
+from railroads.sim.constructions import Constructions, Track, TrackWidth, guideway_of
 from railroads.sim.grids import Cell, FloatArray, Grid
 from railroads.sim.steps import Steps, finish
 from railroads.sim.tilemap import Relief, TileMap
@@ -339,15 +338,6 @@ def _lay_piers(
                 ],
                 fill=(*PILLAR_SHADED, 255),
             )
-
-
-def _beams(lanes: list[Path], beams: int) -> list[Path]:
-    """The lanes a guideway's beams run along: of track wider than its beams, those nearest
-    its middle."""
-    if len(lanes) <= beams:
-        return lanes
-    middle = _middle(lanes)
-    return sorted(lanes, key=lambda lane: math.dist(lane[0], middle[0]))[:beams]
 
 
 def _lay_guideway(
@@ -850,11 +840,16 @@ class TrackArt:
         projection: PixelProjection,
         elevation: Elevation | None = None,
         planned: tuple[Track, ...] = (),
+        guided: bool = False,
     ) -> None:
         self.tile_map = tile_map
         self.constructions = constructions
         self.projection = projection
         self.elevation = elevation
+        # Whether this art lays out the maglev guideways alone, each as track of its own
+        # (guideway_of), with no rails under them: what maglevs ride on.
+        self.guided = guided
+        self._guideways: TrackArt | None = None
         # How each piece of track opens up or shifts at its ends (`_ends`), each piece as it is
         # drawn (`_laid`), and where the points of its line land in the picture and how far they
         # are lifted, kept until track or stations change, and the last three for no more than
@@ -962,8 +957,26 @@ class TrackArt:
             tuple(pieces),
         )
 
+    def guideways(self) -> TrackArt:
+        """Track art laying out the maglev guideways alone, each as track of its own with no
+        rails under it, single or double however many tracks the rails have: their beams, and
+        the maglevs riding them, keep to its tracks."""
+        if self._guideways is None:
+            self._guideways = TrackArt(
+                self.tile_map, self.constructions, self.projection, self.elevation, guided=True
+            )
+        self._guideways.elevation = self.elevation
+        return self._guideways
+
+    def track_at(self, cell: Cell) -> list[Track]:
+        """The track in the cell as this art lays it out: as planned where it is, and of the
+        guideways alone their guideways."""
+        return self._track_at(cell)
+
     def _track_at(self, cell: Cell) -> list[Track]:
         built = self.constructions.track_at(cell)
+        if self.guided:
+            return [guideway_of(piece) for piece in built if piece.maglev]
         planned = self._planned.get(cell)
         if not planned:
             return list(built)
@@ -1156,7 +1169,7 @@ class TrackArt:
             key=lambda item: float(np.mean([y for _, y in item[1]])),
         )
         for each, line, lanes, lifts in guided:
-            beams = _beams(lanes, guideway_beams(each.piece))
+            beams = self._beams(each, line, cell)
             straddle = (
                 (_lane_spread(lanes, cell) + TRACK_BED / 2 + PIER_CLEARANCE) * wide
                 if each.piece.rails
@@ -1459,13 +1472,34 @@ class TrackArt:
         double track comes in, electric where electric track comes in at both ends, with rails
         where track with rails comes in and a guideway over them where a guideway comes in."""
         run = self.constructions.station_ends(cell)
-        joined = [_joined(self.constructions, cell, point) for point in run]
+        joined = [self._joined(cell, point) for point in run]
         electric = all(any(piece.electric for piece in found) for found in joined)
         coming_in = [piece for found in joined for piece in found]
         maglev = any(piece.maglev for piece in coming_in)
         rails = not coming_in or any(piece.rails for piece in coming_in)
         width = max((piece.width for found in joined for piece in found), default=TrackWidth.SINGLE)
         return Track(cell, run, width, TrackBed.GROUND, electric and rails, maglev, rails=rails)
+
+    def _joined(self, cell: Cell, point: int) -> list[Track]:
+        """The track that track leaving the cell by this point runs onto, as this art lays it
+        out."""
+        grid = self.tile_map.grid
+        beyond, entry = grid.track_exit(cell, point)
+        if not grid.contains(*beyond):
+            return []
+        return [piece for piece in self._track_at(beyond) if entry in piece.ends]
+
+    def _beams(self, laid: _Laid, line: Path, cell: float) -> list[Path]:
+        """The lanes a laid piece's guideway beams run along over its centre line `line`, its
+        tracks `cell` apart: the guideway's own tracks, single or double, laid out as track of
+        their own (guideways), whatever the rails under them."""
+        guideways = self.guideways()
+        piece = laid.piece
+        if laid.platform is not None:
+            beams = guideways._laid(guideways.station_piece(piece.cell), laid.platform)
+        else:
+            beams = guideways._laid(guideway_of(piece))
+        return [_offset(line, [side * cell for side in sides]) for sides in beams.sides]
 
     def guideway_cover(self, piece: Track, s: float, density: float = 1.0) -> GuidewayCover:
         """A piece's maglev guideway as the map draws it, `s` points to an art pixel from the
@@ -1483,8 +1517,7 @@ class TrackArt:
         lifts = [lift * s for lift in lifts]
         cell = PIXEL_CELL_WIDTH * s
         wide = cell * widened(s * density)
-        lanes = [_offset(line, [side * cell for side in sides]) for sides in laid.sides]
-        beams = _beams(lanes, guideway_beams(piece))
+        beams = self._beams(laid, line, cell)
         groove = max(1.0 / density, LOOK.rail * GAUGE * wide)
         cover = _Cover()
         _lay_guideway(cover, beams, lifts, wide, groove, s)  # type: ignore[arg-type]
