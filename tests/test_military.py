@@ -70,8 +70,8 @@ def test_each_patch_of_military_ground_starts_play_with_one_base_and_two_outpost
     first = {(5, 5), (5, 6), (6, 5), (6, 6)}
     second = {(30, 30), (30, 31), (31, 30), (31, 31)}
     constructions = Constructions(square_map(deposits=garrison_at(*first, *second)))
-    for _ in range(3):
-        constructions.build(Building((5, 5), BuildingKind.BASE))
+    for cell in sorted(first)[:3]:
+        constructions.build(Building(cell, BuildingKind.BASE))
 
     muster_garrisons(constructions, 1850, np.random.default_rng(0))
 
@@ -97,8 +97,8 @@ def test_no_military_is_mustered_when_play_begins_before_1800() -> None:
 )
 def test_three_of_a_rank_become_one_of_the_next(small: BuildingKind, big: BuildingKind) -> None:
     constructions = Constructions(square_map(deposits=garrison_at((10, 10))))
-    for _ in range(3):
-        constructions.build(Building((10, 10), small))
+    for cell in [(10, 10), *constructions.tile_map.grid.neighbours(10, 10)[:2]]:
+        constructions.build(Building(cell, small))
     growth = Growth(constructions)
 
     growth._turn((10, 10), MILITARY, np.random.default_rng(0))

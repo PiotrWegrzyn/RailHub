@@ -32,6 +32,11 @@ from railroads.sim.grids import Cell, FloatArray, Grid
 from railroads.ui.pixel.noise import table_hash
 from railroads.ui.pixel.track_art import DOUBLE_SPACING
 
+# How far from its cell's middle a building taking one sixth stands, in cells: a quarter of the
+# way out, as clear of the fence round the cell as of the sixths beside it.
+SIXTH_RADIUS = 0.25
+# How far from its cell's middle the sixths of a building taking more than one lie, in cells: it
+# stands in the middle of theirs.
 SLOT_RADIUS = 0.3
 # How far from its cell's middle a farmstead stands at the back of the field filling its cell,
 # in cells, and how far either side of straight back it may stand, in radians: straight back, in
@@ -123,9 +128,10 @@ def _cell_spots(
             y.append(center_y + dy)
         else:
             angles = 2 * math.pi * np.array(sides) / CELL_SPACE
+            radius = SIXTH_RADIUS if len(sides) == 1 else SLOT_RADIUS
             spot = (
-                center_x + SLOT_RADIUS * float(np.cos(angles).mean()),
-                center_y + SLOT_RADIUS * float(np.sin(angles).mean()),
+                center_x + radius * float(np.cos(angles).mean()),
+                center_y + radius * float(np.sin(angles).mean()),
             )
             spot = _clear_of_track(constructions, cell, spot)
             x.append(spot[0])

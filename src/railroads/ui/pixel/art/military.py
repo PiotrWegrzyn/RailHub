@@ -17,7 +17,6 @@ from PIL import ImageDraw
 from railroads.ui.pixel.art import grounds
 from railroads.ui.pixel.art.arms_and_rails import (
     BRASS,
-    TOWARDS,
     Local,
     Vec,
     _across,
@@ -41,6 +40,7 @@ from railroads.ui.pixel.art.arms_and_rails import (
     _rod3,
     _straight,
     _tone,
+    _towards,
     _turned3,
     _wheel,
 )
@@ -101,7 +101,7 @@ def _solid(
         middle = tuple(sum(q[i] for q in face) / len(face) for i in range(3))
         if _dot(n, _minus(middle, centre)) < 0:
             n = (-n[0], -n[1], -n[2])
-        if _dot(n, TOWARDS) <= 1e-9:
+        if _dot(n, _towards()) <= 1e-9:
             continue
         tone = shade(colour, _tone(n))
         p.polygon([f.at(*q) for q in face], tone, None if edge is None else shade(tone, edge))
@@ -409,7 +409,7 @@ def _palisade(
         tone = 0.88 + 0.16 * rng.random()
         log = [at(t0, 0), at(t1, 0), at(t1, top), at((t0 + t1) / 2, top + 0.42), at(t0, top)]
         n = _normal(log)
-        if _dot(n, TOWARDS) < 0:
+        if _dot(n, _towards()) < 0:
             n = (-n[0], -n[1], -n[2])
         colour = shade(PALISADE, _tone(n) * tone)
         p.polygon([f.at(*q) for q in log], colour, shade(colour, 0.7))
@@ -561,7 +561,7 @@ def _tufts(p: Painter, f: Frame, quad: list[Vec], colour: RGB, seed: int, count:
     """Tufts of grass or clods scattered over the flat patch `quad`, toned by the way it faces,
     a little lighter or darker each."""
     n = _normal(quad)
-    if _dot(n, TOWARDS) < 0:
+    if _dot(n, _towards()) < 0:
         n = (-n[0], -n[1], -n[2])
     tone = _tone(n)
     rng = random.Random(seed)
@@ -937,7 +937,7 @@ def _bastion(
         mid = ((a[0] + b[0]) / 2 - cu, (a[1] + b[1]) / 2 - cv, 0)
         if _dot(n, mid) < 0:
             n = (-n[0], -n[1], -n[2])
-        if _dot(n, TOWARDS) > 0:
+        if _dot(n, _towards()) > 0:
             _flat(p, f, wall, shade(WALL_STONE, _tone(n) * 0.78))
             for z in np.arange(0.95, high - 0.2, 0.5):
                 _rod3(
@@ -1201,43 +1201,43 @@ def base() -> Sprite:
     p = Painter(52, 56, (26, 36))
     cu, cv = 16.0, 13.5
     f = Frame(-(cu + cv) * M, -(cu - cv) * M / 2)
-    lo_u, hi_u, lo_v, hi_v = 2.5, 29.5, 2.5, 24.5
+    lo_u, hi_u, lo_v, hi_v = -0.5, 32.5, 6.9, 21.3
     wall = 2.3
     grounds.lay_ground(p, f, [(lo_u, lo_v), (hi_u, lo_v), (hi_u, hi_v), (lo_u, hi_v)], "earth")
-    grounds.lay_ground(p, f, [(16.0, -1.2), (19.0, -1.2), (19.0, 3.0), (16.0, 3.0)], "earth")
-    _trodden(p, f, [(17.5, 0.0), (17.5, 6.0)], 1.4, shade(YARD, 0.86))
-    _parade(p, f, (11.0, 21.4), (6.8, 16.0))
+    grounds.lay_ground(p, f, [(16.0, 4.8), (19.0, 4.8), (19.0, 7.4), (16.0, 7.4)], "earth")
+    _trodden(p, f, [(17.5, 6.0), (17.5, 9.6)], 1.4, shade(YARD, 0.86))
+    _parade(p, f, (9.4, 19.8), (8.4, 13.8))
     _bastion(p, f, (lo_u, hi_v), (-1, 1), wall + 0.4)
     _wall(p, f, (lo_u, hi_u), (hi_v - 0.3, hi_v + 0.3), wall)
     _wall(p, f, (lo_u - 0.3, lo_u + 0.3), (lo_v, hi_v), wall)
     _bastion(p, f, (hi_u, hi_v), (1, 1), wall + 0.4)
     parts: list[tuple[float, Callable[[], None]]] = [
-        (_depth((3.4, 22.4, 0)), lambda: _water_tower(p, f, 4.6, 22.0, 10.0)),
-        (_depth((13.5, 21.3, 0)), lambda: _barracks(p, f, (7.5, 22.0, 18.6, 24.0), "lit")),
-        (_depth((6.0, 11.0, 0)), lambda: _barracks(p, f, (3.0, 8.4, 5.6, 16.4), "flank")),
-        (_depth((26.0, 21.5, 0)), lambda: _magazine(p, f, (24.0, 28.6), (19.6, 24.0), 2.8)),
-        (_depth((11.0, 17.0, 0)), lambda: _flagpole(p, f, (10.4, 17.2, 0.0), 9.0, 1.6, 1.05)),
-        (_depth((25.7, 12.6, 0)), lambda: _lorry(p, f, _facing(25.7, 12.6, "+u"))),
-        (_depth((25.7, 9.0, 0)), lambda: _lorry(p, f, _facing(25.7, 9.0, "+u"))),
-        (_depth((25.6, 16.2, 0)), lambda: _field_gun(p, f, _facing(25.2, 16.2, "+u"))),
-        (_depth((13.0, 10.0, 0)), lambda: _squad(p, f, 13.0, 9.0, 3, 6, 0.14)),
-        (_depth((20.6, 12.8, 0)), lambda: _soldier(p, f, 20.6, 12.8, hat="cap", rifle="none")),
-        (_depth((9.8, 8.0, 0)), lambda: _soldier(p, f, 9.6, 8.0, rifle="none", stride=0.1)),
-        (_depth((15.0, 17.6, 0)), lambda: _soldier(p, f, 15.0, 17.4, hat="cap", rifle="none")),
+        (_depth((1.8, 18.8, 0)), lambda: _water_tower(p, f, 3.0, 18.4, 10.0)),
+        (_depth((15.0, 18.1, 0)), lambda: _barracks(p, f, (7.4, 22.6, 15.4, 20.8), "lit")),
+        (_depth((3.1, 11.1, 0)), lambda: _barracks(p, f, (0.4, 5.8, 7.6, 14.6), "flank")),
+        (_depth((28.5, 19.0, 0)), lambda: _magazine(p, f, (26.2, 30.8), (17.4, 20.8), 2.8)),
+        (_depth((6.4, 15.4, 0)), lambda: _flagpole(p, f, (6.4, 15.4, 0.0), 9.0, 1.6, 1.05)),
+        (_depth((28.2, 14.4, 0)), lambda: _lorry(p, f, _facing(28.2, 14.4, "+u"))),
+        (_depth((28.2, 11.0, 0)), lambda: _lorry(p, f, _facing(28.2, 11.0, "+u"))),
+        (_depth((24.1, 17.4, 0)), lambda: _field_gun(p, f, _facing(24.1, 17.8, "-v"))),
+        (_depth((12.0, 10.4, 0)), lambda: _squad(p, f, 12.0, 9.4, 3, 6, 0.14)),
+        (_depth((19.2, 10.6, 0)), lambda: _soldier(p, f, 19.2, 10.6, hat="cap", rifle="none")),
+        (_depth((8.2, 9.0, 0)), lambda: _soldier(p, f, 8.0, 9.0, rifle="none", stride=0.1)),
+        (_depth((13.6, 14.6, 0)), lambda: _soldier(p, f, 13.6, 14.4, hat="cap", rifle="none")),
     ]
     for _, draw in sorted(parts, key=lambda part: part[0]):
         draw()
     _bastion(p, f, (lo_u, lo_v), (-1, -1), wall + 0.4)
     _wall(p, f, (lo_u, 15.2), (lo_v - 0.3, lo_v + 0.3), wall)
-    _guardroom(p, f, (20.4, 25.6), (1.9, 6.0))
+    _guardroom(p, f, (20.4, 25.6), (6.2, 9.4))
     _wall(p, f, (25.6, hi_u), (lo_v - 0.3, lo_v + 0.3), wall)
     _wall(p, f, (hi_u - 0.3, hi_u + 0.3), (lo_v, hi_v), wall)
     _bastion(p, f, (hi_u, lo_v), (1, -1), wall + 0.4)
     _soldier(p, f, hi_u + 1.0, lo_v - 1.0, z=wall + 0.4)
     for pu in (14.9, 19.7):
         _gate_pier(p, f, pu, lo_v, wall + 1.0)
-    _sentry_box(p, f, 13.6, 1.3, "+u")
-    _barrier(p, f, _straight(15.8, 1.1), 3.6)
+    _sentry_box(p, f, 13.6, 5.6, "+u")
+    _barrier(p, f, _straight(15.8, 5.6), 3.6)
     return p.sprite()
 
 
@@ -2181,24 +2181,24 @@ def _bare(p: Painter, f: Frame, corners: list[tuple[float, float]]) -> None:
 def headquarters() -> Sprite:
     """The headquarters of the army: a great building of pale stone three storeys tall with a
     rusticated ground floor and rows of arched and pedimented windows, a mansard roof of olive
-    slate with dormers and tall pavilion roofs at its ends, a temple front of six columns and a
+    slate with dormers and tall pavilion roofs at its ends, a temple front of four columns and a
     pediment with the gilt emblem of the army before its door, and over it all a clock tower
     under a green copper dome with the flag flying from its lantern; radio masts with an aerial
     strung between them on the roof; before it a forecourt with an equestrian statue, a pair of
-    old cannon with their shot, black staff cars and guards, and round it all iron railings with
+    old cannon with their shot, a black staff car and guards, and round it all iron railings with
     gilt spear heads, a gate between tall piers with gilt urns, two guard lodges and striped
     sentry boxes."""
     p = Painter(52, 66, (26, 52))
     cu, cv = 17.0, 14.5
     f = Frame(-(cu + cv) * M, -(cu - cv) * M / 2)
-    front = 1.9
+    front = 6.0
     grounds.lay_ground(
-        p, f, [(10.6, 0.3), (23.4, 0.3), (23.4, front), (10.6, front)], "flagstones", kerb=True
+        p, f, [(13.6, 4.6), (20.4, 4.6), (20.4, front), (13.6, front)], "flagstones", kerb=True
     )
-    forecourt = [(5.0, 3.0), (14.8, 3.0), (14.8, front), (19.2, front), (19.2, 3.0), (30.2, 3.0)]
-    grounds.lay_ground(p, f, [*forecourt, (30.2, 12.0), (5.0, 12.0)], "flagstones", kerb=True)
+    forecourt = [(9.4, 7.0), (15.4, 7.0), (15.4, front), (18.6, front), (18.6, 7.0), (24.6, 7.0)]
+    grounds.lay_ground(p, f, [*forecourt, (24.6, 14.5), (9.4, 14.5)], "flagstones", kerb=True)
     rim = [
-        (17.0 + 4.05 * math.cos(t), 7.0 + 2.55 * math.sin(t), 0.0)
+        (17.0 + 2.4 * math.cos(t), 10.2 + 1.6 * math.sin(t), 0.0)
         for t in np.linspace(0, 2 * math.pi, 29)[:-1]
     ]
     _flat(p, f, rim, (180, 176, 166))
@@ -2206,60 +2206,55 @@ def headquarters() -> Sprite:
         p,
         f,
         [
-            (17.0 + 3.8 * math.cos(t), 7.0 + 2.3 * math.sin(t))
+            (17.0 + 2.2 * math.cos(t), 10.2 + 1.4 * math.sin(t))
             for t in np.linspace(0, 2 * math.pi, 29)[:-1]
         ],
     )
-    _railings(p, f, (0.6, front), (0.6, 28.4))
-    _railings(p, f, (0.6, 28.4), (33.4, 28.4))
-    for u, v in ((2.6, 26.4), (31.4, 26.6), (2.4, 20.0)):
-        _yew(p, f, u, v, 3.4)
-    wings = (4.0, 30.0)
-    _hq_block(p, f, (wings[0], wings[1]), (17.0, 27.4), 11.6, 2.6, ("arch", "pediment", "cornice"))
-    _mansard(p, f, (wings[0], wings[1]), (17.0, 27.4), 11.6, 2.8, 1.3, (10.3, 11.7, 22.3, 23.7))
-    for u in (12.2, 21.8):
-        _chimney(p, f, u, 25.9, 13.6, 15.6, HQ_STONE)
-    _radio_mast(p, f, 9.2, 24.6, 14.4, 8.4)
-    _radio_mast(p, f, 24.8, 24.6, 14.4, 8.4)
-    _aerial(p, f, (9.2, 24.6, 22.6), (24.8, 24.6, 22.6), 0.9)
-    for u0 in (wings[0] - 0.2, wings[1] - 5.2):
-        _hq_block(p, f, (u0, u0 + 5.4), (16.2, 23.0), 12.0, 2.6, ("arch", "pediment", "cornice"))
-        _hip_roof(p, f, (u0, u0 + 5.4), (16.2, 23.0), 12.0, 4.4, HQ_ROOF, 0.25)
-        _rod3(p, f, (u0 + 2.7, 18.0, 16.4), (u0 + 2.7, 21.2, 16.4), 0.12, GILT)
-        for v in (18.0, 21.2):
-            _turned3(p, f, (u0 + 2.7, v, 16.4), [(0.0, 0.1), (0.35, 0.1), (0.5, 0.0)], GILT)
-    _hq_block(p, f, (12.4, 21.6), (15.2, 19.0), 12.6, 2.4, ("arch", "arch", "cornice"))
-    _balustrade(p, f, (12.4, 15.45, 12.6), (21.6, 15.45, 12.6))
-    _clock_tower(p, f, 17.0, 19.6, 12.6)
-    _portico(p, f, (12.9, 21.1), (12.4, 15.2), 6)
-    _flowers(p, f, (6.0, 10.6), (13.0, 14.6), (214, 52, 56), 71)
-    _flowers(p, f, (23.4, 28.0), (13.0, 14.6), (214, 52, 56), 72)
+    _railings(p, f, (9.0, front), (9.0, 22.0))
+    _railings(p, f, (9.0, 22.0), (25.0, 22.0))
+    wings = (10.0, 24.0)
+    _hq_block(p, f, (wings[0], wings[1]), (15.5, 21.5), 11.6, 2.6, ("arch", "pediment", "cornice"))
+    _mansard(p, f, (wings[0], wings[1]), (15.5, 21.5), 11.6, 2.8, 1.3, (13.7, 20.3))
+    for u in (14.8, 19.2):
+        _chimney(p, f, u, 20.4, 13.6, 15.6, HQ_STONE)
+    _radio_mast(p, f, 11.5, 20.0, 14.4, 8.4)
+    _radio_mast(p, f, 22.5, 20.0, 14.4, 8.4)
+    _aerial(p, f, (11.5, 20.0, 22.6), (22.5, 20.0, 22.6), 0.9)
+    for u0 in (wings[0] - 0.2, wings[1] - 3.2):
+        _hq_block(p, f, (u0, u0 + 3.4), (14.7, 20.0), 12.0, 2.6, ("arch", "pediment", "cornice"))
+        _hip_roof(p, f, (u0, u0 + 3.4), (14.7, 20.0), 12.0, 3.4, HQ_ROOF, 0.25)
+        _rod3(p, f, (u0 + 1.7, 16.6, 15.4), (u0 + 1.7, 18.1, 15.4), 0.12, GILT)
+        for v in (16.6, 18.1):
+            _turned3(p, f, (u0 + 1.7, v, 15.4), [(0.0, 0.1), (0.35, 0.1), (0.5, 0.0)], GILT)
+    _hq_block(p, f, (14.2, 19.8), (13.6, 17.2), 12.6, 2.4, ("arch", "arch", "cornice"))
+    _balustrade(p, f, (14.2, 13.85, 12.6), (19.8, 13.85, 12.6))
+    _clock_tower(p, f, 17.0, 16.6, 12.6)
+    _portico(p, f, (14.6, 19.4), (11.4, 13.6), 4)
+    _flowers(p, f, (10.2, 13.4), (12.8, 14.2), (214, 52, 56), 71)
+    _flowers(p, f, (20.6, 23.8), (12.8, 14.2), (214, 52, 56), 72)
     parts: list[tuple[float, Callable[[], None]]] = [
-        (_depth((17.0, 7.0, 0)), lambda: _statue(p, f, 17.0, 7.0)),
-        (_depth((13.9, 7.6, 0)), lambda: _cannon(p, f, _facing(13.9, 7.4, "-v"))),
-        (_depth((20.1, 7.6, 0)), lambda: _cannon(p, f, _facing(20.1, 7.4, "-v"))),
-        (_depth((15.0, 5.0, 0)), lambda: _shot(p, f, 15.0, 5.1)),
-        (_depth((19.0, 5.0, 0)), lambda: _shot(p, f, 19.0, 5.1)),
-        (_depth((25.6, 5.4, 0)), lambda: _staff_car(p, f, _facing(26.6, 5.4, "+u"))),
-        (_depth((25.6, 8.4, 0)), lambda: _staff_car(p, f, _facing(26.6, 8.6, "+u"))),
-        (_depth((15.8, 12.8, 0)), lambda: _soldier(p, f, 15.85, 12.7, rifle="grounded", z=1.4)),
-        (_depth((18.2, 12.8, 0)), lambda: _soldier(p, f, 18.15, 12.7, rifle="grounded", z=1.4)),
-        (_depth((23.4, 6.4, 0)), lambda: _soldier(p, f, 23.4, 6.4, hat="cap", rifle="none")),
-        (_depth((7.5, 8.4, 0)), lambda: _squad(p, f, 6.6, 7.6, 2, 4, 0.0, "grounded")),
-        (_depth((11.6, 6.8, 0)), lambda: _soldier(p, f, 11.6, 6.6, hat="cap", rifle="none")),
+        (_depth((17.0, 10.2, 0)), lambda: _statue(p, f, 17.0, 10.2)),
+        (_depth((14.6, 10.8, 0)), lambda: _cannon(p, f, _facing(14.6, 10.6, "-v"))),
+        (_depth((19.4, 10.8, 0)), lambda: _cannon(p, f, _facing(19.4, 10.6, "-v"))),
+        (_depth((15.4, 8.4, 0)), lambda: _shot(p, f, 15.4, 8.5)),
+        (_depth((18.6, 8.4, 0)), lambda: _shot(p, f, 18.6, 8.5)),
+        (_depth((21.2, 8.6, 0)), lambda: _staff_car(p, f, _facing(21.2, 8.6, "+u"))),
+        (_depth((15.9, 11.7, 0)), lambda: _soldier(p, f, 15.9, 11.6, rifle="grounded", z=1.4)),
+        (_depth((18.1, 11.7, 0)), lambda: _soldier(p, f, 18.1, 11.6, rifle="grounded", z=1.4)),
+        (_depth((23.2, 7.0, 0)), lambda: _soldier(p, f, 23.2, 7.0, hat="cap", rifle="none")),
+        (_depth((11.2, 10.6, 0)), lambda: _squad(p, f, 10.6, 10.0, 2, 2, 0.0, "grounded")),
+        (_depth((13.0, 7.2, 0)), lambda: _soldier(p, f, 13.0, 7.0, hat="cap", rifle="none")),
     ]
     for _, draw in sorted(parts, key=lambda part: part[0]):
         draw()
-    for u, v in ((31.6, 14.0), (31.6, 4.6), (2.6, 4.8), (2.6, 12.0)):
-        _yew(p, f, u, v, 3.2)
-    _lodge(p, f, (8.8, 12.0), (2.6, 5.6))
-    _lodge(p, f, (22.0, 25.2), (2.6, 5.6))
-    _gate_leaf(p, f, (14.7, front, 0), (-0.25, 0.97), 2.0)
-    _gate_leaf(p, f, (19.3, front, 0), (0.25, 0.97), 2.0)
-    _railings(p, f, (33.4, front), (33.4, 28.4))
-    _railings(p, f, (0.6, front), (33.4, front), (13.6, 19.2))
-    for u in (14.0, 20.0):
+    _lodge(p, f, (9.4, 12.2), (6.4, 9.0))
+    _lodge(p, f, (21.8, 24.6), (11.2, 13.8))
+    _gate_leaf(p, f, (15.2, front, 0), (-0.25, 0.97), 1.6)
+    _gate_leaf(p, f, (18.8, front, 0), (0.25, 0.97), 1.6)
+    _railings(p, f, (25.0, front), (25.0, 22.0))
+    _railings(p, f, (9.0, front), (25.0, front), (14.8, 19.2))
+    for u in (15.0, 19.0):
         _gate_piers(p, f, u, front)
-    _sentry_box(p, f, 12.5, 0.95, "-v")
-    _sentry_box(p, f, 21.5, 0.95, "-v")
+    _sentry_box(p, f, 13.4, 5.0, "-v")
+    _sentry_box(p, f, 20.6, 5.0, "-v")
     return p.sprite()

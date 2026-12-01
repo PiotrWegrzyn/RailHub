@@ -26,13 +26,13 @@ import numpy as np
 from PIL import ImageDraw
 
 from railroads.ui.pixel.art.arms_and_rails import (
-    TOWARDS,
     _block,
     _cylinder,
     _dot,
     _face,
     _normal,
     _straight,
+    _towards,
     _turned3,
 )
 from railroads.ui.pixel.art.commerce import _glint
@@ -870,55 +870,49 @@ def _sculpt_chips(p: Painter, f: Frame, area: Ground, count: int, rng: random.Ra
 
 
 def sculptor() -> Sprite:
-    """A sculptor's and stonemason's yard 21 by 13 m walled in rough limestone: at its back the
+    """A sculptor's and stonemason's yard 12 by 8.5 m walled in rough limestone: at its back the
     workshop of pale ashlar under grey slates, its great north-light window rising from the wall
-    into the roof, and an open timber shed beside it where a figure is being freed from its
-    block; in the yard blocks of white marble and cream limestone on timber skids, sheerlegs
-    lifting a veined block on a chain, a bust on a banker and figures in hand under sacking, white
-    chips and dust all round; and inside the gate a finished white statue of a woman holding up
-    a laurel wreath on a grey plinth."""
+    into the roof, and beside it a figure being freed from its block; in the yard blocks of white
+    marble and cream limestone on timber skids, sheerlegs lifting a veined block on a chain, a
+    bust on a banker and a figure in hand under sacking, white chips and dust all round; and
+    inside the gate a finished white statue of a woman holding up a laurel wreath on a grey
+    plinth."""
     rng = random.Random(4127)
     p = Painter(34, 34, (17, 22))
-    f = _lux_frame(10.5, 6.5)
-    U, V = 21.0, 13.0
+    f = _lux_frame(6.1, 4.2)
+    U, V = 12.2, 8.4
     lay_ground(
         p, f, [(0.3, 0.4), (U - 0.3, 0.4), (U - 0.3, V - 0.2), (0.3, V - 0.2)], "gravel", fray=0.3
     )
-    lay_ground(p, f, [(11.8, -1.6), (15.6, -1.4), (15.8, 0.6), (11.6, 0.6)], "gravel", seed=1)
+    lay_ground(p, f, [(6.6, -1.2), (9.6, -1.0), (9.8, 0.6), (6.4, 0.6)], "gravel", seed=1)
     _lux_dust(
         p,
         f,
-        [(3.5, 3.4, 2.4), (9.6, 3.6, 2.0), (13.2, 4.8, 2.4), (13, 9.8, 2.2), (16.6, 2.8, 1.6)],
+        [(2.4, 2.4, 1.8), (5.4, 2.6, 1.6), (8.4, 3.2, 1.8), (10.4, 5.8, 1.6)],
         SCULPT_DUST,
         0.6,
     )
-    _sculpt_wall(p, f, (0.0, 0.45, 0.65, 7.2), 0.95, rng)
-    _sculpt_workshop(p, f, (0.8, 10.2, 7.2, 12.8), rng)
-    _sculpt_shed(p, f, (10.2, 16.0, 9.4, 12.8), rng)
-    _sculpt_block(p, f, 2.6, 4.6, (2.2, 1.4, 1.25), SCULPT_MARBLE, rng, veined=True)
-    _sculpt_block(p, f, 2.2, 2.4, (1.5, 1.1, 0.55), SCULPT_LIMESTONE, rng)
+    _sculpt_wall(p, f, (0.0, 0.45, 0.65, 4.4), 0.95, rng)
+    _sculpt_workshop(p, f, (0.5, 9.3, 4.4, 8.2), rng)
+    _sculpt_block(p, f, 1.9, 2.8, (2.0, 1.3, 1.15), SCULPT_MARBLE, rng, veined=True)
+    _sculpt_block(p, f, 3.4, 1.5, (1.4, 1.0, 0.5), SCULPT_LIMESTONE, rng)
     _sculpt_block(
-        p, f, 2.2, 2.4, (1.2, 0.9, 0.45), shade(SCULPT_LIMESTONE, 1.04), rng, z=0.75, skids=False
+        p, f, 3.4, 1.5, (1.1, 0.8, 0.4), shade(SCULPT_LIMESTONE, 1.04), rng, z=0.7, skids=False
     )
-    _sculpt_block(p, f, 4.9, 2.1, (1.7, 1.2, 1.0), SCULPT_LIMESTONE, rng)
-    _sculpt_chips(p, f, (6.0, 12.0, 1.5, 6.5), 40, rng)
-    _sculpt_sacked(p, *f.at(12.0, 7.6), 2.4)
-    _sculpt_sheerlegs(p, f, 9.6, 3.6, rng)
-    _sculpt_roughout(p, f, 14.6, 8.0, rng)
-    _sculpt_block(p, f, 18.8, 11.0, (1.6, 1.2, 1.1), shade(SCULPT_LIMESTONE, 0.98), rng)
-    top = _sculpt_banker(p, f, 12.6, 4.0, 1.4)
-    _sculpt_bust(p, *f.at(12.4, 4.0, top), SCULPT_MARBLE)
-    top = _sculpt_banker(p, f, 16.3, 5.6, 1.3)
-    _sculpt_bust(p, *f.at(16.1, 5.6, top), SCULPT_MARBLE, sacked=True)
-    _sculpt_drums(p, f, 17.4, 5.6)
-    _sculpt_chips(p, f, (11.0, 17.0, 2.8, 4.5), 24, rng)
-    top = _sculpt_plinth(p, f, 16.9, 2.0)
-    _sculpt_statue(p, *f.at(16.9, 2.0, top), 1.25)
-    _sculpt_wall(p, f, (0.0, 11.6, 0.2, 0.65), 0.95, rng)
-    _sculpt_pier(p, f, 12.0, 0.42)
-    _sculpt_pier(p, f, 15.4, 0.42)
-    _sculpt_wall(p, f, (15.8, 21.0, 0.2, 0.65), 0.95, rng)
-    _sculpt_wall(p, f, (20.55, 21.0, 0.65, 12.8), 0.95, rng)
+    _sculpt_chips(p, f, (3.6, 8.4, 1.2, 3.8), 34, rng)
+    _sculpt_roughout(p, f, 10.4, 6.6, rng)
+    _sculpt_sacked(p, *f.at(10.9, 4.6), 2.2)
+    _sculpt_sheerlegs(p, f, 5.6, 2.6, rng)
+    top = _sculpt_banker(p, f, 8.0, 3.2, 1.3)
+    _sculpt_bust(p, *f.at(7.8, 3.2, top), SCULPT_MARBLE)
+    _sculpt_chips(p, f, (7.0, 11.2, 2.4, 5.4), 20, rng)
+    top = _sculpt_plinth(p, f, 10.6, 1.8)
+    _sculpt_statue(p, *f.at(10.6, 1.8, top), 1.25)
+    _sculpt_wall(p, f, (0.0, 6.2, 0.2, 0.65), 0.95, rng)
+    _sculpt_pier(p, f, 6.6, 0.42)
+    _sculpt_pier(p, f, 9.6, 0.42)
+    _sculpt_wall(p, f, (10.0, U, 0.2, 0.65), 0.95, rng)
+    _sculpt_wall(p, f, (U - 0.45, U, 0.65, V), 0.95, rng)
     return p.sprite()
 
 
@@ -1298,7 +1292,7 @@ def _crystal_furnace(p: Painter, f: Frame, u: float, v: float, rng: random.Rando
     for k in range(sides):
         (ua, va), (ub, vb) = ring[k], ring[(k + 1) % sides]
         n = (vb - va, -(ub - ua), 0.0)
-        if _dot(n, TOWARDS) <= 0:
+        if _dot(n, _towards()) <= 0:
             continue
         quad = [(ua, va, 0), (ub, vb, 0), (ub, vb, high), (ua, va, high)]
         _face(p, f, quad, CRYSTAL_STUCCO, 0.7)
@@ -1355,7 +1349,7 @@ def _crystal_furnace(p: Painter, f: Frame, u: float, v: float, rng: random.Rando
         n = _normal(tri)
         if n[2] < 0:
             n = (-n[0], -n[1], -n[2])
-        if _dot(n, TOWARDS) <= 0:
+        if _dot(n, _towards()) <= 0:
             continue
         _face(p, f, tri, CRYSTAL_ZINC, 0.75)
         mid = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, high - 0.1)

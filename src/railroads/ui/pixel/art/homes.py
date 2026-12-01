@@ -92,9 +92,13 @@ def _foot(p: Painter, top: Top, height: float) -> None:
 
 def _outward(a: Point, b: Point, reach: float) -> Point:
     """How far to move over the ground to go `reach` straight out from the wall under the edge
-    from `a` to `b`, lit or shaded."""
-    across = abs(b[0] - a[0]) or 1
-    return -2 * reach * (b[1] - a[1]) / across, reach / 2
+    from `a` to `b`, lit or shaded, `reach` being how far across that takes a wall's corner
+    unturned; worked out on the ground, so it holds for a wall turned any way on it, even one
+    seen edge on (turned_on_ground)."""
+    along_x, along_y = b[0] - a[0], 2 * (b[1] - a[1])
+    length = math.hypot(along_x, along_y) or 1.0
+    out = reach * math.sqrt(2) / length
+    return -along_y * out, along_x * out / 2
 
 
 def _doorstep(
@@ -207,9 +211,9 @@ def _hall(
     top: RGB | None = None,
 ) -> tuple[Face, Face]:
     """A block standing on `ground` (u0, u1, v0, v1) from `z0` up to `z1`, its lit and shaded
-    walls."""
+    walls; its corners found by the frame where it turns or lays its ground out its own way."""
     u0, u1, v0, v1 = ground
-    if f.turn or ground_turn():
+    if f.turn or ground_turn() or type(f).at is not Frame.at:
         corners = (f.at(u0, v0, z0), f.at(u1, v0, z0), f.at(u1, v1, z0), f.at(u0, v1, z0))
         p.prism(*corners, (z1 - z0) * METRE, wall, top)
     else:

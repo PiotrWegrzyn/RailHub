@@ -4,8 +4,8 @@ the busy middles of towns (STREETS_FROM) a street with kerbs and pavements: sett
 and cabs at the kerb until homes want cars (motoring), asphalt with parked cars from then on.
 
 The people round a road are counted as the fillers of towns count them
-(railroads.ui.pixel.town_fillers.people_of): those of the homes and works in a cell and in the
-six cells round it. A road takes the busier of the two cells it runs between."""
+(railroads.ui.pixel.town_fillers.people_of): those of the homes, works and businesses in a cell
+and in the six cells round it. A road takes the busier of the two cells it runs between."""
 
 from dataclasses import dataclass
 

@@ -30,7 +30,11 @@ from railroads.ui.pixel.art import (
     cars,
     cement,
     chemical,
+    craft_works,
+    drink_works,
     electronics,
+    fire_works,
+    food_works,
     furniture,
     gas_works,
     grand_crafts,
@@ -84,24 +88,26 @@ from railroads.ui.pixel.art.commerce import (
     jeweller,
 )
 from railroads.ui.pixel.art.cooperage import barrel_maker
+from railroads.ui.pixel.art.craft_works import shoe_factory
 from railroads.ui.pixel.art.crafts import (
     carpet_weaver,
-    foundry,
     manor,
     potter,
     saddler,
     sausage_maker,
-    theatre,
-    tile_works,
 )
 from railroads.ui.pixel.art.electronics import electronics_plant
 from railroads.ui.pixel.art.estates import coffee_plantation, orchard, rubber_plantation
 from railroads.ui.pixel.art.facilities import FACILITIES
+from railroads.ui.pixel.art.factories import big_factory, factory
 from railroads.ui.pixel.art.farms import (
     fishery,
 )
 from railroads.ui.pixel.art.fences import FENCES
 from railroads.ui.pixel.art.fillers import FILLERS
+from railroads.ui.pixel.art.filling_station import filling_station
+from railroads.ui.pixel.art.fire_works import foundry, tile_works
+from railroads.ui.pixel.art.food_works import big_dairy, food_plant
 from railroads.ui.pixel.art.fun_and_games import amusement_park, olympic_stadium
 from railroads.ui.pixel.art.furniture import furniture_maker
 from railroads.ui.pixel.art.furs_and_cocoa import cocoa_plantation, trapper
@@ -117,23 +123,18 @@ from railroads.ui.pixel.art.homesteads import (
     wheat_farm,
 )
 from railroads.ui.pixel.art.industry import (
-    big_factory,
     brewery,
     brickworks,
     distillery,
-    factory,
-    food_plant,
     glassworks,
     meat_factory,
     sake_brewery,
-    shoe_factory,
-    steel_mill,
     sugar_refinery,
     tannery,
     winery,
     works,
 )
-from railroads.ui.pixel.art.layouts import LAYOUT_TURNS, laid_name
+from railroads.ui.pixel.art.layouts import LAYOUT_TURNS, SIXTH_TURN, laid_name
 from railroads.ui.pixel.art.luxury_crafts import crystal_glassworks, perfumery, sculptor
 from railroads.ui.pixel.art.luxury_houses import chocolate_factory, fashion_house, piano_factory
 from railroads.ui.pixel.art.machines import machine_works
@@ -179,7 +180,7 @@ from railroads.ui.pixel.art.porcelain import porcelain_works
 from railroads.ui.pixel.art.ports import PORTS
 from railroads.ui.pixel.art.power_plants import diesel_power_plant, gas_power_plant, power_plant
 from railroads.ui.pixel.art.printing import printing_works
-from railroads.ui.pixel.art.provisions import big_dairy, dairy
+from railroads.ui.pixel.art.provisions import dairy
 from railroads.ui.pixel.art.salt_and_fair import salt_cathedral, worlds_fair
 from railroads.ui.pixel.art.sericulture import silk_farm
 from railroads.ui.pixel.art.sheep_farm import sheep_farm
@@ -187,7 +188,6 @@ from railroads.ui.pixel.art.shipyards import shipyard
 from railroads.ui.pixel.art.showpieces import (
     big_clock_maker,
     big_mirror_maker,
-    big_steel_mill,
     mega_clock_maker,
     mega_mirror_maker,
 )
@@ -196,10 +196,12 @@ from railroads.ui.pixel.art.small_holdings import beekeeper, incense_grove
 from railroads.ui.pixel.art.soy_and_miso import miso_maker, soy_sauce_brewery
 from railroads.ui.pixel.art.space_and_pear import pear_hq, space_center
 from railroads.ui.pixel.art.stations import SQUARE_STATIONS, TURNED_STATIONS
+from railroads.ui.pixel.art.steelworks import big_steel_mill, steel_mill
 from railroads.ui.pixel.art.street_life import STREET_LIFE
 from railroads.ui.pixel.art.studio_and_giga import film_studio, gigafactory
 from railroads.ui.pixel.art.tank_works import tank_factory
 from railroads.ui.pixel.art.textile import textile_mill
+from railroads.ui.pixel.art.theatre import theatre
 from railroads.ui.pixel.art.tofu_and_fish import fish_dryer, tofu_maker
 from railroads.ui.pixel.art.toolmaking import tool_works
 from railroads.ui.pixel.art.town_services import hospital, hotel, tavern
@@ -290,6 +292,7 @@ SPRITES: dict[str, Callable[[], Sprite]] = {
     "electronics_plant": electronics_plant,
     "car_factory": car_factory,
     "car_dealer": car_dealer,
+    "filling_station": filling_station,
     "jeweller": jeweller,
     "orange_farm": orange_finca,
     "outpost": outpost,
@@ -401,8 +404,12 @@ SPRITES |= FACILITIES | PORTS | FENCES | FILLERS | PARKED_CARS | STREET_LIFE
 # Big and mega works drawn as buildings of their own, by trade.
 for _module in (
     grand_fire,
+    fire_works,
     grand_food,
+    drink_works,
+    food_works,
     grand_crafts,
+    craft_works,
     grand_modern,
     gas_works,
     aircraft,
@@ -474,6 +481,15 @@ for _name in list(SPRITES):
     for _layout, _degrees in LAYOUT_TURNS.items():
         if _degrees:
             SPRITES[laid_name(_name, _layout)] = partial(_laid, MODELS[_name], _degrees)
+
+# Buildings taking one sixth of their cell, homes among them, are drawn turned on the ground by
+# SIXTH_TURN, so their fronts run along edges of their hex (railroads.ui.pixel.art.layouts); the
+# big and mega works grown from them keep the unturned picture.
+for _name in list(SPRITES):
+    _base, _, _look = _name.rpartition("_")
+    _kind = BuildingKind.__members__.get((_base if _look.isdigit() else _name).upper())
+    if _kind is not None and BUILDING_RULES[_kind].space == 1:
+        SPRITES[_name] = partial(_laid, SPRITES[_name], SIXTH_TURN)
 
 
 # How wide a works may be drawn at most, in pixels, so it stands inside its cell, which is 32
