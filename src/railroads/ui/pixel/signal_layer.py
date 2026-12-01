@@ -26,7 +26,7 @@ from railroads.sim.signals import (
     occupied_signals,
 )
 from railroads.sim.trains import ENGINES, Point
-from railroads.ui.iso_camera import PIXEL_CELL_WIDTH, IsoCamera, Vec2
+from railroads.ui.iso_camera import PIXEL_CELL_WIDTH, TILT, IsoCamera, Vec2
 from railroads.ui.pixel.models import HEIGHT_PER_WIDTH
 from railroads.ui.pixel.track_art import DOUBLE_SPACING, GUIDEWAY_LIFT, track_spread
 from railroads.ui.pixel.world import PixelWorld
@@ -194,8 +194,12 @@ class SignalLayer:
         xs, ys, ax, ay, dx, dy, rises = self._placed(spots)
         side = (SIDE + self._spreads(railway, spots)) * PIXEL_CELL_WIDTH
         lift = self.world.elevation.lift(xs, ys) + rises
-        sx = origin[0] + (ax - dy * side) * scale
-        sy = origin[1] + (ay + dx * side - lift - np.where(guided, GUIDEWAY_LIFT, 0.0)) * scale
+        across = np.hypot(dx, dy / TILT)
+        sx = origin[0] + (ax - dy / TILT / across * side) * scale
+        sy = (
+            origin[1]
+            + (ay + dx * TILT / across * side - lift - np.where(guided, GUIDEWAY_LIFT, 0.0)) * scale
+        )
         size = imgui.get_io().display_size
         reach = MAST * per_cell * 2
         shown = (sx > -reach) & (sx < size.x + reach) & (sy > -reach) & (sy < size.y + 2 * reach)

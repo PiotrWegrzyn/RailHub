@@ -1169,7 +1169,7 @@ class Signals:
             if ends[k] > stand + SAME:
                 break
             for other in self._leaving.get(_rounded(point), ()):
-                if other is train or other.cleared - SIGNAL_GAP <= other.along + SAME:
+                if other is train or not leaving(other):
                     continue
                 if k == 0 and not self._leads(other, train, other.along - train.along, 0.0):
                     continue
@@ -1181,6 +1181,12 @@ class Signals:
                 if behind < stand:
                     stand, found = behind, other
         return stand, found
+
+
+def leaving(train: Train) -> bool:
+    """Whether a train has its way set on past where it stands, free to run on: one that has
+    set off from a stop comes out of it."""
+    return train.cleared - SIGNAL_GAP > train.along + SAME
 
 
 def _rounded(point: Point) -> Point:
