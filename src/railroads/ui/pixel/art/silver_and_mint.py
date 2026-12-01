@@ -85,7 +85,7 @@ SILVER_HEATH: RGB = (116, 112, 84)
 # Where the smelter's stack stands on the crest of the spur behind the works, and how the spur
 # rises round it: its crest (u, v), its reach across the view (along u + v) and into it (along
 # v - u), and its height, in metres.
-SILVER_HILL = (-4.5, 21.5, 6.5, 12.0, 6.5)
+SILVER_HILL = (14.5, 5.5, 5.0, 5.0, 5.5)
 
 
 def _silver_hill(u: float, v: float) -> float:
@@ -1462,8 +1462,8 @@ def _silver_ore_bin(p: Painter, f: Frame, u: float, v: float, rng: random.Random
 def silver_mine() -> Sprite:
     """A silver mine of the nineteenth century in granite and slate: the Malakow tower over its
     shaft with silvered sheaves on its battlements and the winding engine house behind it, the
-    smelting house glowing between its piers, its long flue climbing the barren spur behind to a
-    tall square stack, heaps of blue-grey galena with tubs coming out of the tower to the ore
+    smelting house glowing between its piers, its long flue climbing the barren spur beside it to
+    a tall square stack, heaps of blue-grey galena with tubs coming out of the tower to the ore
     bin, round buddles and a tarn of grey slime shining silver, and the white mine house under a
     silvered bell cupola, a trolley of polished silver bars before its strongroom door under
     guard."""
@@ -1471,25 +1471,14 @@ def silver_mine() -> Sprite:
     p = Painter(56, 76, (28, 46))
     f = Frame(0, 0)
     m = METRE
-    _laid_yard(p, [(-6, 1, 15, 13), (2, -6, 12, 9), (-10, -10, 8, 6), (7, 0, 8, 8)], "gravel")
+    _laid_yard(p, [(-6, 1, 15, 13), (2, -4, 10, 7), (-10, -6.5, 7, 4.5), (7, 0, 8, 8)], "gravel")
     dust = []
-    for u, v, r in ((-11, -9, 4), (-3, 0, 3.5), (2.5, 0.5, 3)):
+    for u, v, r in ((-10, -6.5, 3.5), (-3, 0, 3.5), (2.5, 0.5, 3)):
         x, y = f.at(u, v)
         dust.append((x - r * m, y - r * m / 2, x + r * m, y + r * m / 2))
     p.soft(dust, SILVER_DUST, 0.45, 0.8 * m)
     hu, hv, *_ = SILVER_HILL
-    _land(p, (-22, 8, 4, 38), _silver_hill, _silver_hill_paint, 0.3)
-    for su, sv, tall in ((-0.9, 24.0, 5.0), (-8.0, 26.0, 4.5), (1.9, 20.5, 4.0)):
-        _silver_snag(p, f, su, sv, _silver_hill(su, sv) - 0.2, tall)
-    crest = _silver_hill(hu, hv)
-    _silver_square_stack(p, f, hu, hv, crest - 0.3, 30, 2.4, 1.6, SILVER_GRANITE, rng)
-    for start, end in (
-        ((-4.3, 15.5), (-4.3, hv - 1.5)),
-        ((1.9, 16.0), (-5.1, 16.0)),
-        ((1.5, 11.1), (1.5, 16.8)),
-    ):
-        _silver_flue(p, f, start, end, rng)
-    engine = (-13.0, -8.0, 4.0, 12.5)
+    engine = (-13.0, -8.0, 4.0, 11.5)
     rope_to = _silver_engine_house(p, f, engine, 7.0, rng)
     _silver_smelter(p, f, (-4.5, 5.5, 5.0, 11.0), 5.0, rng)
     tower = (-14.5, -7.0, -3.5, 4.0)
@@ -1497,27 +1486,34 @@ def silver_mine() -> Sprite:
     um, vm, deck = _silver_tower(p, f, tower, high, rng)
     _silver_headframe(p, f, um, vm, deck, rope_to)
     _silver_battlements(p, f, tower, high)
+    _land(p, (8, 21, -1, 13), _silver_hill, _silver_hill_paint, 0.3)
+    for su, sv, tall in ((12.0, 10.2, 5.0), (16.5, 7.5, 4.5), (16.0, 3.0, 4.0)):
+        _silver_snag(p, f, su, sv, _silver_hill(su, sv) - 0.2, tall)
+    for start, end in (((5.5, 8.0), (14.0, 8.0)), ((14.4, 8.4), (14.4, hv + 1.1))):
+        _silver_flue(p, f, start, end, rng)
+    crest = _silver_hill(hu, hv)
+    _silver_square_stack(p, f, hu, hv, crest - 0.3, 30, 2.4, 1.6, SILVER_GRANITE, rng)
     _silver_track(p, f, (-6.9, 0.25), (0.6, 0.25))
     for tu in (-4.6, -2.4):
         _tub(p, tu, 0.25, SILVER_GALENA, glint=SILVER_SHINE if tu < -3 else None)
-    _silver_tarn(p, f, 11.5, 0.5, 3.4, 3.0, rng)
-    _silver_launder(p, f, [(2.6, 1.4, 1.5), (5.4, 2.6, 1.3), (7.8, -1.8, 1.0), (10.0, -1.2, 0.6)])
+    _silver_tarn(p, f, 12.0, -5.5, 3.0, 2.6, rng)
+    _silver_launder(p, f, [(2.6, 1.4, 1.5), (5.4, 2.6, 1.3), (8.5, -1.2, 1.0), (10.6, -4.4, 0.6)])
     _silver_buddle(p, f, 5.4, 2.6, 2.2)
     _silver_ore_bin(p, f, 2.0, 0.3, rng)
-    _silver_buddle(p, f, 7.8, -1.8, 2.2)
+    _silver_buddle(p, f, 8.5, -1.2, 2.2)
     _silver_miner(p, f, 3.9, -1.4)
-    _silver_track(p, f, (-10.75, -3.6), (-10.75, -14.0))
+    _silver_track(p, f, (-10.75, -3.6), (-10.75, -10.5))
     _silver_props(p, f, -14.6, -6.0, rng)
-    _gas_heap(p, f, -15.0, -9.5, 2.8, 2.4, 2.2, SILVER_GALENA, rng, (196, 204, 220))
-    for k, tv in enumerate((-6.0, -8.4, -10.8)):
+    _gas_heap(p, f, -14.0, -8.0, 2.4, 2.1, 2.0, SILVER_GALENA, rng, (196, 204, 220))
+    for k, tv in enumerate((-5.6, -7.6, -9.6)):
         _tub(p, -10.75, tv, SILVER_GALENA, along_u=False, glint=SILVER_SHINE if k != 1 else None)
-    _gas_heap(p, f, -6.0, -12.5, 2.2, 2.0, 1.6, shade(SILVER_GALENA, 1.08), rng, (196, 204, 220))
+    _gas_heap(p, f, -6.5, -9.0, 1.8, 1.6, 1.4, shade(SILVER_GALENA, 1.08), rng, (196, 204, 220))
     _silver_miner(p, f, -8.6, -6.8)
     _silver_miner(p, f, -3.0, -4.6, lamp=False)
-    _silver_mine_house(p, f, (-0.5, 8.0, -12.0, -6.0), rng)
-    _silver_track(p, f, (0.5, -14.9), (9.5, -14.9))
-    _silver_trolley(p, f, 5.0, -14.9, rng)
-    _vault_guard(p, f, 8.6, -13.9)
+    _silver_mine_house(p, f, (-0.5, 7.0, -9.0, -3.5), rng)
+    _silver_track(p, f, (0.5, -10.3), (7.5, -10.3))
+    _silver_trolley(p, f, 4.0, -10.3, rng)
+    _vault_guard(p, f, 7.4, -9.6)
     return p.sprite()
 
 
@@ -1542,9 +1538,11 @@ MINT_FIRE: RGB = (252, 160, 70)
 
 # The mint's palace on the ground (u0, u1, v0, v1), its height to the top of its cornice, and the
 # middle of its portico along u.
-MINT_PALACE = (-21.0, 5.0, -1.0, 11.0)
+MINT_PALACE = (-10.0, 4.0, -1.0, 9.0)
 MINT_HIGH = 12.4
-MINT_AXIS = -8.0
+MINT_AXIS = -3.0
+# How far the portico reaches either way from the palace's middle.
+MINT_PORTICO = 4.5
 
 
 def _mint_arch_window(p: Painter, face: Face, s: float, z0: float, z1: float, wide: float) -> None:
@@ -2193,7 +2191,7 @@ def _mint_palace(
     long, deep = u1 - u0, v1 - v0
     high = MINT_HIGH
     lit, side = _hall(p, f, ground, 0, high, MINT_STONE, shade(MINT_LEAD, 1.08))
-    portico = (MINT_AXIS - u0 - 7.0, MINT_AXIS - u0 + 7.0)
+    portico = (MINT_AXIS - u0 - MINT_PORTICO, MINT_AXIS - u0 + MINT_PORTICO)
     for face, width in ((lit, long), (side, deep)):
         _pane(p, face, 0, width, 0, 0.9, MINT_PLINTH)
         _ledge(p, face, -0.04, width + 0.04, 0.95, 0.12, 0.12, MINT_DRESSING)
@@ -2202,14 +2200,14 @@ def _mint_palace(
         _quoins(p, face, width, 5.6, 10.0, MINT_DRESSING)
         _ledge(p, face, -0.04, width + 0.04, 10.2, 0.12, 0.16, MINT_DRESSING)
         _mint_cornice(p, face, width, high)
-    for k, s in enumerate((2.0, 4.6, long - 4.6, long - 2.0)):
+    for k, s in enumerate((1.25, long - 1.25)):
         _mint_barred_window(p, lit, s, 1.5, 4.6, 1.2)
         _mint_tall_window(p, lit, s, 6.6, 9.3, 1.2, "pediment" if k % 2 else "cornice")
         _pane(p, lit, s - 0.5, s + 0.5, 10.5, 11.1, MINT_GLASS)
         _pane(p, lit, s - 0.6, s + 0.6, 10.4, 10.48, MINT_DRESSING)
-    for s in (portico[0] + 2.3, portico[0] + 4.6, portico[1] - 4.6, portico[1] - 2.3):
+    for s in (portico[0] + 1.8, portico[1] - 1.8):
         _mint_tall_window(p, lit, s, 6.6, 9.3, 1.1, "cornice")
-    axes = (2.8, 6.1, 9.4)
+    axes = (2.4, 5.0, 7.6)
     for k, s in enumerate(axes):
         if k:
             _mint_barred_window(p, side, s, 1.5, 4.6, 1.2)
@@ -2223,27 +2221,27 @@ def _mint_palace(
 
 
 def _mint_portico(p: Painter, f: Frame, facade: Face, rng: random.Random) -> None:
-    """The portico before the palace's front: a podium up a flight of steps, six fluted columns
+    """The portico before the palace's front: a podium up a flight of steps, four fluted columns
     of the giant order, an entablature and a pediment over them bearing the great coin between
     sprays of gilt laurel, gilt acroteria on its corners, and in the shadow behind the columns
     the great bronze door."""
     m = METRE
     v_wall = facade.v
-    u0, u1 = MINT_AXIS - 7.0, MINT_AXIS + 7.0
+    u0, u1 = MINT_AXIS - MINT_PORTICO, MINT_AXIS + MINT_PORTICO
     front = v_wall - 4.6
     podium = 1.5
     s0 = u0 - facade.u
-    _pane(p, facade, s0, s0 + 14.0, podium, MINT_HIGH - 1.6, MINT_STONE, k=0.86)
+    _pane(p, facade, s0, s0 + 2 * MINT_PORTICO, podium, MINT_HIGH - 1.6, MINT_STONE, k=0.86)
     _mint_door(p, Face(f, facade.u, v_wall - 0.02, True), MINT_AXIS - facade.u, 2.4, 5.6 + podium)
-    for s in (s0 + 2.3, s0 + 4.6, s0 + 9.4, s0 + 11.7):
+    for s in (s0 + 1.8, s0 + 2 * MINT_PORTICO - 1.8):
         _mint_barred_window(
             p, Face(f, facade.u, v_wall - 0.02, True), s, podium + 0.6, podium + 3.6, 1.1
         )
     p.glaze(
         [
             facade.at(s0, podium),
-            facade.at(s0 + 14.0, podium),
-            facade.at(s0 + 14.0, MINT_HIGH - 1.6),
+            facade.at(s0 + 2 * MINT_PORTICO, podium),
+            facade.at(s0 + 2 * MINT_PORTICO, MINT_HIGH - 1.6),
             facade.at(s0, MINT_HIGH - 1.6),
         ],
         (24, 20, 30),
@@ -2272,7 +2270,7 @@ def _mint_portico(p: Painter, f: Frame, facade: Face, rng: random.Random) -> Non
             MINT_DRESSING,
             shade(MINT_DRESSING, 1.05),
         )
-    columns = [u0 + 0.9 + k * (14.0 - 1.8) / 5 for k in range(6)]
+    columns = [u0 + 0.9 + k * (2 * MINT_PORTICO - 1.8) / 3 for k in range(4)]
     top = MINT_HIGH - 1.6
     for cu in (columns[0], columns[-1]):
         _mint_column(p, f, cu, v_wall - 1.6, podium, top, 0.46)
@@ -2281,7 +2279,7 @@ def _mint_portico(p: Painter, f: Frame, facade: Face, rng: random.Random) -> Non
     lit, side = _hall(
         p, f, (u0, u1, front, v_wall), top, MINT_HIGH, MINT_DRESSING, shade(MINT_LEAD, 1.08)
     )
-    for face, width in ((lit, 14.0), (side, v_wall - front)):
+    for face, width in ((lit, 2 * MINT_PORTICO), (side, v_wall - front)):
         _rod(p, face, (0, top + 0.5), (width, top + 0.5), 0.06, shade(MINT_DRESSING, 0.74))
         _pane(p, face, 0, width, top + 0.55, top + 1.25, MINT_STONE, k=1.0)
         s = 0.4
@@ -2291,7 +2289,7 @@ def _mint_portico(p: Painter, f: Frame, facade: Face, rng: random.Random) -> Non
         _ledge(p, face, -0.2, width + 0.2, MINT_HIGH, 0.35, 0.25, MINT_DRESSING)
     rise = 3.4
     apex = MINT_HIGH + rise
-    half = 7.0
+    half = MINT_PORTICO
     left_roof = [
         (u0 - 0.3, front - 0.3, MINT_HIGH),
         (MINT_AXIS, front - 0.3, apex + 0.1),
@@ -2325,12 +2323,12 @@ def _mint_portico(p: Painter, f: Frame, facade: Face, rng: random.Random) -> Non
             shade(MINT_LEAD, 0.8),
         )
     face = Face(f, u0, front, True)
-    tympanum = [face.at(0, MINT_HIGH), face.at(14.0, MINT_HIGH), face.at(half, apex)]
+    tympanum = [face.at(0, MINT_HIGH), face.at(2 * half, MINT_HIGH), face.at(half, apex)]
     p.polygon(tympanum, face.tone(MINT_STONE, 0.94))
     gap = 1.9
     for a, b in (
         ((-0.4, MINT_HIGH - 0.05), (half - gap, apex - rise * gap / half + 0.2)),
-        ((half + gap, apex - rise * gap / half + 0.2), (14.4, MINT_HIGH - 0.05)),
+        ((half + gap, apex - rise * gap / half + 0.2), (2 * half + 0.4, MINT_HIGH - 0.05)),
     ):
         _bar(
             p, face.at(a[0], a[1], 0.3), face.at(b[0], b[1], 0.3), 0.5 * m, face.tone(MINT_DRESSING)
@@ -2342,12 +2340,12 @@ def _mint_portico(p: Painter, f: Frame, facade: Face, rng: random.Random) -> Non
             0.12 * m,
             face.tone(MINT_DRESSING, 0.74),
         )
-    _ledge(p, face, -0.3, 14.3, MINT_HIGH + 0.15, 0.3, 0.2, MINT_DRESSING)
-    _mint_laurel(p, face, half - 2.0, half - 5.4, MINT_HIGH + 0.45, 0.15)
-    _mint_laurel(p, face, half + 2.0, half + 5.4, MINT_HIGH + 0.45, 0.15)
+    _ledge(p, face, -0.3, 2 * half + 0.3, MINT_HIGH + 0.15, 0.3, 0.2, MINT_DRESSING)
+    _mint_laurel(p, face, half - 1.9, half - 3.9, MINT_HIGH + 0.45, 0.15)
+    _mint_laurel(p, face, half + 1.9, half + 3.9, MINT_HIGH + 0.45, 0.15)
     coin_r = 1.95
     _mint_coin(p, face, half, MINT_HIGH + 0.3 + coin_r, coin_r)
-    for s, z in ((-0.2, MINT_HIGH + 0.3), (14.2, MINT_HIGH + 0.3)):
+    for s, z in ((-0.2, MINT_HIGH + 0.3), (2 * half + 0.2, MINT_HIGH + 0.3)):
         x, y = face.at(s, z, 0.3)
         q = 0.38 * m
         p.polygon(
@@ -2714,35 +2712,34 @@ def _mint_pier(p: Painter, f: Frame, u: float, v: float) -> None:
 def mint() -> Sprite:
     """A mint in a big town, a neoclassical palace of pale limestone: a rusticated ground floor
     barred with iron, a piano nobile of tall windows, a balustrade, a copper-green dome on a drum,
-    and before it a portico of six columns up a flight of steps under a pediment bearing a great
+    and before it a portico of four columns up a flight of steps under a pediment bearing a great
     coin of gold in a ring of silver; beside it a yard behind gilt-tipped railings with the coining
     press hall under its copper roof and its octagonal stack, and the armoured bullion van at the
     strongroom door under guard."""
     rng = random.Random(53)
     p = Painter(56, 48, (28, 32))
-    f = Frame(-1.2, 0)
+    f = Frame(0, 0)
     _, u1, v0, v1 = MINT_PALACE
-    forecourt = [(MINT_AXIS - 8.5, -9.6), (MINT_AXIS + 8.5, -9.6), (MINT_AXIS + 8.5, v0 + 0.4)]
-    lay_ground(p, f, [*forecourt, (MINT_AXIS - 8.5, v0 + 0.4)], "flagstones", kerb=True, seed=5)
-    yard = [(u1 - 0.4, -6.0), (17.0, -6.0), (17.0, 4.0), (8.0, 4.0), (8.0, 11.0), (u1 - 0.4, 11.0)]
+    forecourt = [(MINT_AXIS - 5.5, -9.3), (MINT_AXIS + 5.5, -9.3), (MINT_AXIS + 5.5, v0 + 0.4)]
+    lay_ground(p, f, [*forecourt, (MINT_AXIS - 5.5, v0 + 0.4)], "flagstones", kerb=True, seed=5)
+    yard = [(u1 - 0.4, -5.5), (11.0, -5.5), (11.5, 3.5), (9.0, 3.5), (9.0, 8.5), (u1 - 0.4, 8.5)]
     lay_ground(p, f, yard, "setts", kerb=True, seed=6)
-    _mint_gutter(p, f, (u1, 17.0, -6.0, 4.0))
-    _mint_stack(p, f, 9.0, 13.5, 30, rng)
+    _mint_gutter(p, f, (u1, 11.0, -5.5, 3.5))
+    _mint_stack(p, f, 5.5, 9.6, 30, rng)
     lit, _ = _mint_palace(p, f, MINT_PALACE, rng)
     _mint_dome(p, f, MINT_AXIS, (v0 + v1) / 2 + 0.5, MINT_HIGH + 1.05)
     _mint_portico(p, f, lit, rng)
-    _mint_press_hall(p, f, (8.0, 16.5, 4.0, 11.0), rng)
-    _mint_railing(p, f, (17.0, 4.0), (17.0, -6.0))
+    _mint_press_hall(p, f, (4.5, 9.0, 3.5, 8.5), rng)
     _mint_strongboxes(p, f, u1 + 0.75, v0 + 0.5)
     _mint_porter(p, f, u1 + 2.2, v0 + 0.3)
     _vault_guard(p, f, u1 + 1.0, v0 - 1.0)
-    _mint_van(p, f, u1 + 5.6, v0 + 1.2)
-    _mint_railing(p, f, (u1 + 0.2, -6.0), (9.6, -6.0))
-    _mint_railing(p, f, (12.6, -6.0), (17.0, -6.0))
-    for pu in (9.6, 12.6, 17.0):
-        _mint_pier(p, f, pu, -6.0)
-    for su in (MINT_AXIS - 6.8, MINT_AXIS + 6.8):
-        _gas_lamp(p, f, su, -9.0)
-    _vault_guard(p, f, MINT_AXIS - 3.0, -8.6)
-    _vault_guard(p, f, MINT_AXIS + 3.0, -8.6)
+    _mint_van(p, f, 7.6, 0.0)
+    _mint_railing(p, f, (u1 + 0.2, -5.5), (6.5, -5.5))
+    _mint_railing(p, f, (8.5, -5.5), (11.0, -5.5))
+    for pu in (6.5, 8.5, 11.0):
+        _mint_pier(p, f, pu, -5.5)
+    for su in (MINT_AXIS - 5.2, MINT_AXIS + 5.2):
+        _gas_lamp(p, f, su, -8.8)
+    _vault_guard(p, f, MINT_AXIS - 2.6, -8.3)
+    _vault_guard(p, f, MINT_AXIS + 2.6, -8.3)
     return p.sprite()

@@ -390,13 +390,15 @@ class MainMenu:
 
 
 def _layout_only() -> bool:
-    """Whether the web page asked for the layout behind the menu alone (web/index.html's
-    &backdrop), to take the picture of it the page shows while the game loads."""
+    """Whether the web page wants the layout behind the menu alone (web/index.html): while its
+    first screen stands over the menu, or asked for with &backdrop, to take the picture of it the
+    page shows while the game loads."""
     if not IN_BROWSER:
         return False
     import js
 
-    return "backdrop" in str(js.location.search)
+    hidden = bool(getattr(js, "railroadsMenuHidden", False))
+    return hidden or "backdrop" in str(js.location.search)
 
 
 def _draw_title() -> None:

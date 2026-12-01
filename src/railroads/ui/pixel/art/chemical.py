@@ -28,7 +28,6 @@ import numpy as np
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 from railroads.ui.pixel.art.arms_and_rails import (
-    TOWARDS,
     _block,
     _cylinder,
     _dot,
@@ -38,6 +37,7 @@ from railroads.ui.pixel.art.arms_and_rails import (
     _normal,
     _rod3,
     _straight,
+    _towards,
     _turned3,
 )
 from railroads.ui.pixel.art.grounds import lay_ground
@@ -288,7 +288,7 @@ def _chem_mound(
         for k in range(len(lo)):
             quad = [lo[k], lo[(k + 1) % len(lo)], hi[(k + 1) % len(lo)], hi[k]]
             n = _normal(quad)
-            if _dot(n, TOWARDS) < 0:
+            if _dot(n, _towards()) < 0:
                 n = (-n[0], -n[1], -n[2])
             if n[2] < 0:
                 continue
@@ -312,7 +312,7 @@ def _chem_mound(
         n = _normal(quad)
         if n[2] < 0:
             n = (-n[0], -n[1], -n[2])
-        if _dot(n, TOWARDS) <= 0.05:
+        if _dot(n, _towards()) <= 0.05:
             continue
         lit = 0.86 + 0.14 * n[2] - 0.12 * n[0] - (0.14 * n[1] if n[1] < 0 else 0.4 * n[1])
         spots.append((q[0] - q[1] + q[2], q, lit))
@@ -1605,59 +1605,59 @@ def chemical_works() -> Sprite:
     loading bay green glass carboys stacked in crates and baskets, a dray being loaded with them,
     a hand carrying one and another shovelling salt."""
     rng = random.Random(1863)
-    p, f = _chem_canvas((30.0, 22.0), 30.0)
+    p, f = _chem_canvas((22.0, 20.0), 30.0)
     lay_ground(
-        p, f, [(1.0, 1.8), (13.5, 1.5), (15.0, 9.5), (13.0, 11.3), (1.2, 11.0)], "earth", seed=11
+        p, f, [(1.4, 3.6), (10.0, 2.4), (11.2, 9.2), (9.4, 11.0), (0.8, 10.8)], "earth", seed=11
     )
     lay_ground(
         p,
         f,
         [
-            (14.5, 1.0),
-            (24.0, 0.4),
-            (29.8, 1.2),
-            (30.0, 8.8),
-            (25.0, 10.6),
-            (17.0, 10.6),
-            (14.8, 7.0),
+            (11.0, 1.4),
+            (17.0, 0.8),
+            (21.4, 2.0),
+            (22.0, 9.0),
+            (19.6, 10.6),
+            (13.0, 10.4),
+            (11.2, 8.0),
         ],
         "setts",
         seed=4,
     )
     lay_ground(
-        p, f, [(1.5, 8.8), (12.5, 9.0), (12.8, 11.5), (1.5, 11.5)], "cinders", fray=0.6, seed=7
+        p, f, [(1.0, 9.4), (9.0, 9.6), (9.2, 11.5), (1.0, 11.5)], "cinders", fray=0.6, seed=7
     )
-    _chem_stain(p, f, [(26.5, 12.0, 3.2), (23.0, 10.5, 2.5), (28.5, 16.5, 2.4)], 0.32)
-    stack = _chem_chimney(p, f, 5.0, 20.0, 25.0, 2.6, rng)
-    _chem_shade(p, f, [(13.0, 11.0), (15.5, 12.0), (15.5, 19.5), (13.0, 18.5)], 0.25)
-    flues = _chem_furnace_house(p, f, (1.5, 13.0), (11.5, 18.0), 5.0, 2.6, rng, butt=True)
-    _chem_shade(p, f, [(24.5, 10.5), (28.0, 12.0), (28.0, 19.0), (24.5, 19.0)], 0.3)
-    _chem_chamber_house(p, f, (13.0, 24.0), (11.0, 18.5), 2.4, 8.4, 1.7, rng)
-    pipe = _chem_tower(p, f, 27.0, 15.0, 2.5, 17.5, rng)
+    _chem_stain(p, f, [(19.0, 11.0, 2.8), (15.6, 9.8, 2.2), (20.4, 15.2, 2.0)], 0.32)
+    stack = _chem_chimney(p, f, 4.8, 19.2, 25.0, 2.6, rng)
+    _chem_shade(p, f, [(9.0, 10.5), (11.5, 11.5), (11.5, 19.0), (9.0, 18.0)], 0.25)
+    flues = _chem_furnace_house(p, f, (1.5, 9.0), (11.0, 17.5), 5.0, 2.6, rng, butt=True)
+    _chem_shade(p, f, [(16.5, 10.0), (19.5, 11.5), (19.5, 17.0), (16.5, 17.5)], 0.3)
+    _chem_chamber_house(p, f, (9.0, 16.0), (10.5, 18.0), 2.4, 8.4, 1.7, rng)
+    pipe = _chem_tower(p, f, 18.8, 14.2, 2.5, 17.5, rng)
     _chem_pipe(
         p,
         f,
-        [(pipe[0] - 0.4, pipe[1], pipe[2]), (22.5, pipe[1], pipe[2]), (22.5, pipe[1], 9.8)],
+        [(pipe[0] - 0.4, pipe[1], pipe[2]), (14.5, pipe[1], pipe[2]), (14.5, pipe[1], 9.8)],
         0.17,
         CHEM_LEAD,
     )
     _chem_pipe(
-        p, f, [(28.4, 13.4, 2.0), (28.4, 11.2, 2.0), (28.4, 11.2, 0.4)], 0.15, CHEM_STONEWARE
+        p, f, [(20.2, 12.6, 2.0), (20.2, 10.4, 2.0), (20.2, 10.4, 0.4)], 0.15, CHEM_STONEWARE
     )
-    _chem_box(p, f, (27.6, 29.4), (10.0, 11.4), (0, 0.7), CHEM_LEAD_DARK, (92, 100, 72))
-    top = _chem_htank(p, f, 21.0, 8.6, 5.4, 1.0, rng)
-    _chem_pipe(p, f, [top, (top[0], top[1], 4.0), (top[0], 11.0, 4.0)], 0.13, CHEM_LEAD)
-    _chem_mound(p, f, (7.0, 5.4), (3.6, 2.4), 2.6, CHEM_SALT, rng, grain=shade(CHEM_SALT, 0.82))
-    _chem_mound(p, f, (2.8, 10.0), (1.4, 1.0), 0.9, CHEM_COAL, rng, lumps=24, lump=0.2)
-    _chem_mound(p, f, (12.6, 4.8), (1.7, 1.5), 1.6, CHEM_LIME, rng, lumps=40, lump=0.3)
-    _chem_man(p, f, 5.2, 2.6, pose="shovel")
-    _chem_carboys(p, f, 15.6, 6.6, 6, 3, (2, 2, 1), rng)
-    _chem_dray(p, f, 18.0, 3.0, rng)
-    _chem_man(p, f, 17.2, 5.2, CHEM_SHIRT, CHEM_CORDUROY, "carry")
-    _chem_man(p, f, 24.6, 1.6, (150, 140, 120), CHEM_CORDUROY)
+    _chem_box(p, f, (19.4, 21.2), (9.2, 10.6), (0, 0.7), CHEM_LEAD_DARK, (92, 100, 72))
+    top = _chem_htank(p, f, 12.0, 8.4, 4.6, 1.0, rng)
+    _chem_pipe(p, f, [top, (top[0], top[1], 4.0), (top[0], 10.5, 4.0)], 0.13, CHEM_LEAD)
+    _chem_mound(p, f, (2.0, 9.2), (1.4, 1.0), 0.9, CHEM_COAL, rng, lumps=24, lump=0.2)
+    _chem_mound(p, f, (5.5, 5.5), (3.2, 2.2), 2.4, CHEM_SALT, rng, grain=shade(CHEM_SALT, 0.82))
+    _chem_mound(p, f, (9.6, 3.6), (1.7, 1.5), 1.6, CHEM_LIME, rng, lumps=40, lump=0.3)
+    _chem_man(p, f, 5.0, 2.4, pose="shovel")
+    _chem_carboys(p, f, 14.0, 5.4, 6, 3, (2, 2, 1), rng)
+    _chem_dray(p, f, 13.6, 2.6, rng)
+    _chem_man(p, f, 13.2, 4.4, CHEM_SHIRT, CHEM_CORDUROY, "carry")
+    _chem_man(p, f, 19.6, 1.0, (150, 140, 120), CHEM_CORDUROY)
     for mouth in flues:
         _chem_smoke(p, f, mouth, 0.55, CHEM_SMOKE, 0.5)
-    _chem_smoke(p, f, (27.0, 15.0, 18.6), 0.5, CHEM_VAPOUR, 0.4)
+    _chem_smoke(p, f, (18.8, 14.2, 18.6), 0.5, CHEM_VAPOUR, 0.4)
     _chem_smoke(p, f, stack, 1.2)
     return _chem_sprite(p)
 
@@ -1672,54 +1672,53 @@ def big_chemical_works() -> Sprite:
     rng = random.Random(1874)
     p, f = _chem_canvas((44.0, 28.0), 34.0)
     lay_ground(
-        p, f, [(1.0, 1.0), (17.0, 1.0), (19.5, 12.0), (16.0, 13.5), (1.0, 13.0)], "earth", seed=21
+        p, f, [(1.0, 5.8), (17.0, 5.8), (19.5, 11.2), (16.0, 12.4), (1.0, 12.4)], "earth", seed=21
     )
     lay_ground(
-        p, f, [(25.5, 6.0), (43.0, 5.5), (43.5, 13.5), (35.0, 14.5), (26.0, 14.0)], "setts", seed=22
+        p, f, [(25.5, 8.4), (43.0, 8.4), (43.5, 12.8), (35.0, 13.4), (26.0, 13.0)], "setts", seed=22
     )
     lay_ground(
-        p, f, [(27.0, 14.0), (43.0, 14.0), (43.0, 23.0), (27.0, 23.0)], "earth", fray=0.7, seed=24
+        p, f, [(27.0, 13.0), (43.0, 13.0), (43.0, 20.6), (27.0, 20.6)], "earth", fray=0.7, seed=24
     )
-    _chem_stain(p, f, [(31.0, 21.5, 4.0), (38.0, 21.5, 4.0), (34.0, 17.0, 3.0)], 0.3)
-    stack = _chem_chimney(p, f, 4.5, 25.0, 31.0, 3.0, rng)
+    _chem_stain(p, f, [(31.0, 19.4, 3.4), (38.0, 19.4, 3.4), (34.0, 15.8, 3.0)], 0.3)
+    stack = _chem_chimney(p, f, 4.5, 21.3, 31.0, 3.0, rng)
     towers = []
     for k, (tall, brick) in enumerate(((16.0, True), (20.5, False), (19.0, False))):
-        towers.append(_chem_tower(p, f, 27.0 + 5.8 * k, 24.6, 2.5, tall, rng, brick))
-    _chem_gallery(p, f, (25.2, 40.6), 22.4, 11.6)
-    _chem_shade(p, f, [(13.0, 13.5), (15.5, 14.5), (15.5, 22.5), (13.0, 21.5)], 0.25)
-    flues = _chem_furnace_house(p, f, (1.0, 13.0), (13.5, 21.5), 5.4, 2.8, rng, butt=True)
-    _chem_shade(p, f, [(26.5, 13.0), (29.5, 14.5), (29.5, 21.5), (26.5, 21.5)], 0.3)
-    _chem_chamber_house(p, f, (13.0, 26.5), (13.0, 21.0), 2.6, 9.0, 1.8, rng)
-    _chem_pipe(p, f, [(24.0, 22.4, 11.9), (24.0, 17.0, 11.9), (24.0, 17.0, 10.6)], 0.17, CHEM_LEAD)
+        towers.append(_chem_tower(p, f, 27.0 + 5.8 * k, 22.4, 2.5, tall, rng, brick))
+    _chem_gallery(p, f, (25.2, 40.6), 20.2, 11.6)
+    _chem_shade(p, f, [(13.0, 12.6), (15.5, 13.6), (15.5, 20.4), (13.0, 19.6)], 0.25)
+    flues = _chem_furnace_house(p, f, (1.0, 13.0), (12.6, 19.6), 5.4, 2.8, rng, butt=True)
+    _chem_shade(p, f, [(26.5, 12.6), (29.5, 14.0), (29.5, 19.4), (26.5, 19.4)], 0.3)
+    _chem_chamber_house(p, f, (13.0, 26.5), (12.6, 19.4), 2.6, 9.0, 1.8, rng)
+    _chem_pipe(p, f, [(24.0, 20.2, 11.9), (24.0, 16.0, 11.9), (24.0, 16.0, 10.6)], 0.17, CHEM_LEAD)
     for u in (30.5, 37.0):
-        _chem_pipe(p, f, [(u, 21.8, 0.4), (u, 21.8, 4.8), (u, 23.2, 4.8)], 0.14, CHEM_LEAD)
-    t1 = _chem_htank(p, f, 28.0, 17.0, 5.6, 1.1, rng)
-    t2 = _chem_htank(p, f, 34.6, 17.0, 5.6, 1.1, rng)
+        _chem_pipe(p, f, [(u, 20.0, 0.4), (u, 20.0, 4.8), (u, 21.0, 4.8)], 0.14, CHEM_LEAD)
+    t1 = _chem_htank(p, f, 28.0, 15.6, 5.6, 1.1, rng)
+    t2 = _chem_htank(p, f, 34.6, 15.6, 5.6, 1.1, rng)
     for t in (t1, t2):
-        _chem_pipe(p, f, [t, (t[0], t[1], 4.8), (t[0], 21.8, 4.8)], 0.13, CHEM_LEAD)
+        _chem_pipe(p, f, [t, (t[0], t[1], 4.8), (t[0], 20.0, 4.8)], 0.13, CHEM_LEAD)
     _chem_trestles(
-        p, f, (42.4, 14.0), (42.4, 23.0), 4.0, [(0.0, 0.18, CHEM_LEAD), (0.5, 0.14, CHEM_STONEWARE)]
+        p, f, (42.4, 13.0), (42.4, 20.6), 4.0, [(0.0, 0.18, CHEM_LEAD), (0.5, 0.14, CHEM_STONEWARE)]
     )
-    _chem_pipe(p, f, [(40.2, 17.0, 3.0), (42.4, 17.0, 3.0), (42.4, 17.0, 4.2)], 0.13, CHEM_LEAD)
-    kilns = _chem_lime_kilns(p, f, 2.0, 6.2, 2, rng)
-    _chem_mound(p, f, (5.5, 2.8), (3.4, 1.6), 1.7, CHEM_LIME, rng, lumps=60, lump=0.3)
-    _chem_mound(p, f, (16.4, 9.2), (2.6, 2.3), 2.6, CHEM_SALT, rng, grain=shade(CHEM_SALT, 0.82))
-    _chem_mound(p, f, (16.0, 4.2), (2.0, 1.5), 1.3, CHEM_COAL, rng, lumps=40, lump=0.22)
-    _chem_man(p, f, 13.6, 6.8, pose="shovel")
-    _chem_man(p, f, 9.6, 2.2, (150, 140, 120), CHEM_CORDUROY)
-    _chem_siding(p, f, 24.5, 43.5, 3.0)
-    _chem_carboys(p, f, 27.4, 8.8, 8, 3, (2, 2, 1), rng)
-    _chem_wagon(p, f, 34.5, 3.0, rng)
-    _chem_man(p, f, 33.0, 6.0, CHEM_SHIRT, CHEM_CORDUROY, "carry")
-    _chem_dray(p, f, 17.5, 1.8, rng)
-    _chem_man(p, f, 26.2, 5.6, (150, 140, 120), CHEM_MOLESKIN)
+    _chem_pipe(p, f, [(40.2, 15.6, 3.0), (42.4, 15.6, 3.0), (42.4, 15.6, 4.2)], 0.13, CHEM_LEAD)
+    kilns = _chem_lime_kilns(p, f, 2.0, 6.8, 2, rng)
+    _chem_mound(p, f, (15.4, 10.2), (2.2, 1.8), 2.4, CHEM_SALT, rng, grain=shade(CHEM_SALT, 0.82))
+    _chem_mound(p, f, (12.6, 7.6), (1.3, 1.1), 1.4, CHEM_LIME, rng, lumps=30, lump=0.3)
+    _chem_mound(p, f, (20.4, 10.6), (1.5, 1.2), 1.2, CHEM_COAL, rng, lumps=30, lump=0.22)
+    _chem_man(p, f, 14.2, 7.2, pose="shovel")
+    _chem_siding(p, f, 24.5, 43.5, 7.2)
+    _chem_carboys(p, f, 27.4, 9.8, 8, 3, (2, 2, 1), rng)
+    _chem_wagon(p, f, 34.5, 7.2, rng)
+    _chem_man(p, f, 33.4, 10.0, CHEM_SHIRT, CHEM_CORDUROY, "carry")
+    _chem_dray(p, f, 16.6, 6.8, rng)
+    _chem_man(p, f, 26.0, 9.6, (150, 140, 120), CHEM_MOLESKIN)
     for mouth in kilns:
         _chem_smoke(p, f, mouth, 0.7, CHEM_VAPOUR, 0.45)
     for mouth in flues:
         _chem_smoke(p, f, mouth, 0.55, CHEM_SMOKE, 0.5)
     for k, t in enumerate(towers):
-        _chem_smoke(p, f, (27.0 + 5.8 * k, 24.6, t[2] + 2.6), 0.45, CHEM_VAPOUR, 0.35)
-    _chem_smoke(p, f, stack, 1.4)
+        _chem_smoke(p, f, (27.0 + 5.8 * k, 22.4, t[2] + 2.6), 0.45, CHEM_VAPOUR, 0.35)
+    _chem_smoke(p, f, stack, 1.4, reach=0.5)
     return _chem_sprite(p)
 
 

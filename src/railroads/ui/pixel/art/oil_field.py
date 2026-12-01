@@ -3,9 +3,9 @@
 post, worked by a pitman from the band wheel that a belt turns from the steam engine in a boarded
 engine house; its boiler smokes from a tall iron stack beside a stack of cordwood. A second
 derrick has just come in: crude gushes black over its crown and rains down round it into a slick
-that runs off to a sump. Behind stand wooden storage tanks bound in iron hoops and a riveted iron
-tank, piped down to a filling spout where barrels are filled, stacked and rolled onto a dray
-waiting with its grey horse. The tell is the black oil: soaked earth round the wells, the gusher
+that runs off to a sump. Behind stand a wooden storage tank bound in iron hoops and a riveted
+iron tank, and before the engine house barrels are filled, stacked and rolled onto a dray waiting
+with its grey horse. The tell is the black oil: soaked earth round the wells, the gusher
 and the slick on the sump."""
 
 import math
@@ -16,7 +16,6 @@ import numpy as np
 
 from railroads.ui.pixel.art import grounds
 from railroads.ui.pixel.art.arms_and_rails import (
-    TOWARDS,
     _beam,
     _block,
     _clip,
@@ -31,6 +30,7 @@ from railroads.ui.pixel.art.arms_and_rails import (
     _seen_through,
     _straight,
     _tone,
+    _towards,
     _turned3,
     _wheel,
 )
@@ -240,55 +240,6 @@ def _oil_derrick_front(p: Painter, f: Frame, rig: Rig, timber: RGB, soak: float 
     _oil_crown(p, f, rig, _oil_tinted(timber, soak))
 
 
-def _oil_boarded_derrick(p: Painter, f: Frame, rig: Rig, boards: float) -> None:
-    """An older derrick boarded in against the weather up to `boards` metres, as the first wells
-    were: weathered boards on its sides with a door at the foot of its front, open timbers above
-    them and its crown on top."""
-    u, v, _, base, _ = rig
-    grey = (160, 140, 112)
-    girt = min(z for z in _oil_levels(rig) if z >= boards - 0.01)
-    _oil_lattice(p, f, rig, "back", shade(grey, 0.56), 0.0, girt)
-    _oil_lattice(p, f, rig, "left", shade(grey, 0.64), 0.0, girt)
-    _oil_leg(p, f, rig, -1, 1, shade(grey, 0.6), 0.0)
-    for side, k in (("right", 0.78), ("front", 1.0)):
-        a, b = RIG_SIDES[side]
-        tone = shade(grey, k)
-        face = [
-            _oil_corner(rig, *a, 0),
-            _oil_corner(rig, *b, 0),
-            _oil_corner(rig, *b, girt),
-            _oil_corner(rig, *a, girt),
-        ]
-        _flat(p, f, face, tone)
-        seams = 14
-        for i in range(1, seams):
-            t = i / seams
-            foot = tuple(face[0][j] + (face[1][j] - face[0][j]) * t for j in range(3))
-            head = tuple(face[3][j] + (face[2][j] - face[3][j]) * t for j in range(3))
-            _rod3(p, f, foot, head, 0.03, shade(tone, 0.72 if i % 3 else 0.62))
-            if i % 4 == 1:
-                mid = tuple(foot[j] + (head[j] - foot[j]) * 0.55 for j in range(3))
-                _rod3(p, f, foot, mid, 0.09, shade(tone, 0.9))
-        stain = [
-            face[0],
-            face[1],
-            tuple(face[1][j] + (face[2][j] - face[1][j]) * 0.14 for j in range(3)),
-        ]
-        stain.append(tuple(face[0][j] + (face[3][j] - face[0][j]) * 0.1 for j in range(3)))
-        p.glaze([f.at(*q) for q in stain], RIG_CRUDE, 0.45)
-        for z in (girt * 0.5, girt):
-            _rod3(p, f, _oil_corner(rig, *a, z), _oil_corner(rig, *b, z), 0.16, shade(tone, 1.08))
-    door = Face(f, u - 0.55, v - base + 0.02, True)
-    _pane(p, door, 0, 1.1, 0, 2.1, (46, 40, 36))
-    _rod(p, door, (1.1, 0), (1.5, 2.1), 0.5, shade(grey, 1.05))
-    _oil_leg(p, f, rig, -1, -1, grey, 0.0)
-    _oil_lattice(p, f, rig, "right", shade(grey, 0.8), 0.0, girt)
-    _oil_leg(p, f, rig, 1, 1, shade(grey, 0.8), 0.0)
-    _oil_lattice(p, f, rig, "front", grey, 0.0, girt)
-    _oil_leg(p, f, rig, 1, -1, shade(grey, 0.92), 0.0)
-    _oil_crown(p, f, rig, grey)
-
-
 def _oil_ladder(p: Painter, f: Frame, rig: Rig, timber: RGB) -> None:
     """A ladder up the front of a derrick from its floor to its crown, leaning in with it."""
     u, v, tall, base, top = rig
@@ -337,44 +288,6 @@ def _oil_floor(
         _rod3(p, f, (uk, v0, high), (uk, v1, high), 0.035, shade(planks, 0.72))
         if k % 3 == 1:
             _rod3(p, f, (uk + 0.16, v0, high), (uk + 0.16, v1, high), 0.05, shade(planks, 1.12))
-
-
-def _oil_pipe_rack(
-    p: Painter, f: Frame, u: tuple[float, float], v: float, rows: tuple[int, ...]
-) -> None:
-    """Joints of iron casing lying along u on a pair of timber trestles at `v`, waiting to go
-    down a well, their open ends towards the right."""
-    u0, u1 = u
-    for du in (u0 + 0.7, u1 - 0.7):
-        for dv in (0.7, -0.7):
-            _oil_post(p, f, (du, v + dv, 0), (du, v + dv * 0.6, 0.62), 0.12, RIG_WEATHERED)
-        _block(
-            p,
-            f,
-            _straight(du, v, 0.55),
-            (-0.1, 0.1),
-            (-0.9, 0.9),
-            (0, 0.14),
-            shade(RIG_WEATHERED, 0.9),
-        )
-    r = 0.11
-    for row, count in enumerate(rows):
-        z = 0.69 + r + row * 2 * r * 0.9
-        for i in reversed(range(count)):
-            vk = v - (count - 1) * r + i * 2 * r
-            _cylinder(
-                p,
-                f,
-                (u0, vk, z),
-                (u1, vk, z),
-                r,
-                (112, 110, 114),
-                cap=(36, 32, 32),
-                steps=8,
-                gloss=0.25,
-            )
-            x, y = f.at(u1 + 0.01, vk, z)
-            p.blob(x - 0.06 * M, y - 0.08 * M, x + 0.06 * M, y + 0.08 * M, (24, 22, 22))
 
 
 def _oil_casing(p: Painter, f: Frame, u: float, v: float, z: float, way: Vec) -> None:
@@ -545,7 +458,7 @@ def _oil_boiler(p: Painter, f: Frame, u: tuple[float, float], v: float) -> Point
     )
     for uk in np.linspace(u0 + 0.6, u1 - 0.5, 4):
         ring = _round((uk, v, 1.95), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0), 0.8, 16)
-        seen = [q for q in ring if _dot((0.0, q[1] - v, q[2] - 1.95), TOWARDS) > -0.1]
+        seen = [q for q in ring if _dot((0.0, q[1] - v, q[2] - 1.95), _towards()) > -0.1]
         _line3(p, f, seen, 0.05, shade(RIG_IRON, 0.7))
     _turned3(p, f, (u0 + 1.6, v, 2.6), [(0, 0.3), (0.5, 0.3), (0.62, 0.18)], shell, cap=shell)
     _cylinder(p, f, (u0 + 1.6, v, 3.2), (u0 + 1.6, v, 3.55), 0.06, RIG_BRASS, steps=6)
@@ -675,16 +588,16 @@ def _oil_cask(p: Painter, f: Frame, a: Vec, b: Vec, wood: RGB) -> None:
     mid = tuple((a[i] + b[i]) / 2 for i in range(3))
     halves = [(a, mid, 0.27, 0.32), (mid, b, 0.32, 0.27)]
     w = tuple(b[i] - a[i] for i in range(3))
-    if _dot(w, TOWARDS) < 0:
+    if _dot(w, _towards()) < 0:
         halves.reverse()
     for q0, q1, r0, r1 in halves:
         _cylinder(p, f, q0, q1, r0, wood, r1=r1, steps=10, gloss=0.15)
-    head = a if _dot(w, TOWARDS) < 0 else b
+    head = a if _dot(w, _towards()) < 0 else b
     _flat(p, f, _oil_disc(head, w, 0.2), shade(wood, 1.12))
     for t in (0.16, 0.84):
         q = tuple(a[i] + w[i] * t for i in range(3))
         ring = _oil_disc(q, w, 0.31)
-        seen = [c for c in ring if _dot(tuple(c[i] - q[i] for i in range(3)), TOWARDS) > -0.05]
+        seen = [c for c in ring if _dot(tuple(c[i] - q[i] for i in range(3)), _towards()) > -0.05]
         _line3(p, f, seen, 0.06, RIG_HOOP)
 
 
@@ -718,7 +631,7 @@ def _oil_cone(
         n = _normal([a, b, apex])
         if n[2] < 0:
             n = (-n[0], -n[1], -n[2])
-        if _dot(n, TOWARDS) <= 0:
+        if _dot(n, _towards()) <= 0:
             continue
         tone = shade(colour, _tone(n))
         p.polygon([f.at(*a), f.at(*b), f.at(*apex)], tone)
@@ -1151,134 +1064,111 @@ def oil_well() -> Sprite:
     rng = random.Random(1859)
     p = Painter(52, 48, (24, 33))
     f = Frame(0, 0)
-    pump: Rig = (-8.7, 3.3, 19.5, 2.6, 0.62)
-    gush: Rig = (-8.7, -8.7, 15.0, 2.3, 0.58)
+    pump: Rig = (-6.5, 3.0, 19.5, 2.6, 0.62)
+    gush: Rig = (-6.0, -6.0, 15.0, 2.3, 0.58)
     rig_yard = [
-        (-12.8, 1.2),
-        (-11.2, -0.6),
-        (-7.6, -1.0),
+        (-10.4, 0.8),
+        (-8.4, -0.4),
         (-4.2, -0.2),
-        (-0.8, 0.4),
-        (3.0, -0.4),
-        (7.0, -0.6),
-        (10.2, -0.4),
-        (13.8, 0.6),
-        (16.1, 2.0),
-        (16.2, 5.2),
-        (13.8, 6.0),
-        (9.4, 6.6),
-        (3.2, 6.6),
+        (0.0, 0.2),
+        (4.0, -0.4),
+        (8.0, -0.6),
+        (11.4, -0.4),
+        (13.2, 1.2),
+        (13.0, 3.6),
+        (11.0, 5.6),
+        (8.0, 6.6),
+        (3.0, 6.6),
         (-2.0, 5.8),
-        (-5.2, 7.0),
-        (-9.4, 7.2),
-        (-12.8, 6.4),
+        (-5.0, 7.0),
+        (-8.6, 7.0),
+        (-10.4, 6.0),
     ]
     barrel_yard = [
-        (5.6, -0.8),
-        (9.2, 0.0),
-        (12.8, -0.4),
-        (14.4, -2.4),
-        (17.6, -4.6),
-        (21.6, -5.0),
-        (22.2, -7.2),
-        (17.6, -7.8),
-        (13.2, -7.2),
-        (10.4, -5.0),
-        (6.8, -4.2),
-        (5.2, -2.6),
+        (3.6, -0.8),
+        (7.0, -0.4),
+        (10.6, -0.6),
+        (11.6, -2.4),
+        (11.4, -4.4),
+        (10.0, -6.6),
+        (6.4, -7.6),
+        (2.6, -7.0),
+        (2.4, -3.0),
     ]
     for plan, surface, seed in (
         (_oil_outline(rig_yard, 3), "earth", 11),
         (_oil_outline(barrel_yard, 5), "earth", 11),
-        (_oil_patch(15.0, 3.6, 1.7, 2.1, 9), "cinders", 12),
-        (_oil_patch(-8.4, -8.9, 4.5, 4.3, 13), "mud", 13),
-        (_oil_patch(-3.6, -12.4, 2.9, 2.1, 17), "mud", 13),
-        (_oil_patch(18.0, -6.4, 3.6, 1.2, 23), "mud", 13),
-        (_oil_patch(-2.4, 10.2, 2.0, 1.0, 29), "earth", 11),
-        (_oil_patch(2.9, 11.5, 2.0, 0.9, 31), "earth", 11),
-        (_oil_patch(8.2, 10.6, 2.6, 1.1, 37), "earth", 11),
+        (_oil_patch(11.6, 2.0, 1.6, 1.4, 9), "cinders", 12),
+        (_oil_patch(-5.8, -6.2, 3.0, 2.9, 13), "mud", 13),
+        (_oil_patch(-1.0, -9.7, 2.2, 1.6, 17), "mud", 13),
+        (_oil_patch(8.0, -5.4, 2.2, 0.9, 23), "mud", 13),
+        (_oil_patch(-2.5, 9.5, 2.6, 1.2, 29), "earth", 11),
+        (_oil_patch(4.0, 9.5, 2.9, 1.3, 37), "earth", 11),
     ):
         _oil_lay(p, f, plan, surface, seed)
     rig_rim = _oil_outline(rig_yard, 3)
-    _oil_soak(p, f, rig_rim, [(-8.0, 0.4, 2.0), (-4.4, 1.8, 1.6), (-1.2, 2.8, 1.4)], 0.55)
-    gush_rim = _oil_patch(-8.4, -8.9, 4.5, 4.3, 13)
-    _oil_soak(p, f, gush_rim, [(-8.4, -8.8, 3.8), (-5.8, -10.6, 2.0)], 0.75)
-    _oil_soak(p, f, _oil_outline(barrel_yard, 5), [(7.8, -2.6, 1.0), (9.8, -2.4, 1.3)], 0.35)
-    _oil_pool(p, f, -8.4, -8.8, 2.2, 1.6, 41)
-    _oil_pool(p, f, -5.8, -11.6, 0.9, 0.6, 43)
-    _oil_pool(p, f, -5.2, 0.6, 0.7, 0.45, 47)
-    _oil_sump(p, f, [(-5.4, -13.8), (-1.8, -13.8), (-1.6, -11.2), (-5.2, -11.0)], 0.35)
-    _oil_planks(p, f, (-6.6, -4.6), (-7.4, -0.6), 53)
-    _oil_pipe_rack(p, f, (-13.4, -9.0), -1.6, (4, 3, 2))
+    _oil_soak(p, f, rig_rim, [(-5.8, 0.1, 2.0), (-2.2, 1.5, 1.6), (1.0, 2.5, 1.4)], 0.55)
+    gush_rim = _oil_patch(-5.8, -6.2, 3.0, 2.9, 13)
+    _oil_soak(p, f, gush_rim, [(-5.8, -6.1, 2.6), (-3.2, -7.9, 1.4)], 0.75)
+    _oil_soak(p, f, _oil_outline(barrel_yard, 5), [(5.4, -3.0, 1.0), (7.2, -2.8, 1.3)], 0.35)
+    _oil_pool(p, f, -5.8, -6.1, 1.6, 1.2, 41)
+    _oil_pool(p, f, -3.2, -8.9, 0.7, 0.5, 43)
+    _oil_pool(p, f, -3.0, 0.3, 0.7, 0.45, 47)
+    _oil_sump(p, f, [(-2.7, -11.1), (0.9, -11.1), (1.1, -8.5), (-2.5, -8.3)], 0.35)
+    _oil_planks(p, f, (-3.9, -3.0), (-4.7, 0.0), 53)
 
-    old_rim = _oil_patch(-10.6, 12.6, 3.0, 2.6, 61)
-    _oil_lay(p, f, old_rim, "earth", 11)
-    _oil_soak(p, f, old_rim, [(-10.4, 10.8, 1.4)], 0.5)
-    _oil_boarded_derrick(p, f, (-11.0, 13.0, 15.5, 2.2, 0.56), 11.0)
-    _oil_wood_tank(p, f, -2.5, 13.0, 2.3, 3.3)
-    _oil_line(p, f, [(-8.7, 6.1, 0.5), (-8.7, 10.8, 0.5), (-4.7, 10.8, 0.5)])
-    _oil_wood_tank(p, f, 2.8, 14.2, 2.3, 3.3)
-    _oil_floor(p, f, (-11.6, -5.8), (0.5, 6.1), 0.55)
-    _oil_floor(p, f, (-5.8, -2.6), (2.1, 4.5), 0.55)
-    deck = [(-11.6, 0.5), (-5.8, 0.5), (-5.8, 2.1), (-2.6, 2.1), (-2.6, 4.5), (-5.8, 4.5)]
-    deck += [(-5.8, 6.1), (-11.6, 6.1)]
-    _oil_soak(p, f, deck, [(-8.7, 3.3, 1.3), (-7.6, 2.2, 0.8), (-4.6, 3.3, 0.6)], 0.55, 0.55)
+    _oil_wood_tank(p, f, -2.5, 9.5, 2.3, 3.3)
+    _oil_line(p, f, [(-6.5, 5.8, 0.5), (-6.5, 9.5, 0.5), (-4.8, 9.5, 0.5)])
+    _oil_floor(p, f, (-9.4, -3.6), (0.2, 5.8), 0.55)
+    _oil_floor(p, f, (-3.6, -0.4), (1.8, 4.2), 0.55)
+    deck = [(-9.4, 0.2), (-3.6, 0.2), (-3.6, 1.8), (-0.4, 1.8), (-0.4, 4.2), (-3.6, 4.2)]
+    deck += [(-3.6, 5.8), (-9.4, 5.8)]
+    _oil_soak(p, f, deck, [(-6.5, 3.0, 1.3), (-5.4, 1.9, 0.8), (-2.4, 3.0, 0.6)], 0.55, 0.55)
     _oil_derrick_back(p, f, pump, RIG_PINE)
-    _oil_casing(p, f, -8.7, 3.3, 0.55, (0.0, 1.0, 0.0))
-    beam_well, beam_end = (-8.7, 3.3, 4.2), (0.0, 3.3, 4.7)
-    _rod3(p, f, (-8.7, 3.3, 1.45), beam_well, 0.07, (204, 206, 212))
+    _oil_casing(p, f, -6.5, 3.0, 0.55, (0.0, 1.0, 0.0))
+    beam_well, beam_end = (-6.5, 3.0, 4.2), (2.2, 3.0, 4.7)
+    _rod3(p, f, (-6.5, 3.0, 1.45), beam_well, 0.07, (204, 206, 212))
     split = _plus(beam_well, (beam_end[0] - beam_well[0], 0, beam_end[2] - beam_well[2]), 0.3)
-    _oil_beam_part(p, f, (-9.0, 3.3, 4.18), split, (0.12, 0.6))
+    _oil_beam_part(p, f, (-6.8, 3.0, 4.18), split, (0.12, 0.6))
     _oil_derrick_front(p, f, pump, RIG_PINE)
-    _oil_hand(p, f, -6.0, 1.4, RIG_SHIRTS[1], "lever", 1, 0.55)
-    _oil_samson(p, f, -3.6, 3.3, 0.55, 4.6)
+    _oil_hand(p, f, -3.8, 1.1, RIG_SHIRTS[1], "lever", 1, 0.55)
+    _oil_samson(p, f, -1.4, 3.0, 0.55, 4.6)
     _oil_beam_part(p, f, split, beam_end, (0.24, 0.34, 0.95))
-    crank = (0.0, 3.3, 2.42)
-    _oil_band_wheel(p, f, (0.3, 4.15, 1.9), 1.65, crank, 3.5)
-    _rod3(p, f, crank, (beam_end[0], 3.3, beam_end[2] - 0.2), 0.24, shade(RIG_PINE, 0.9))
-    _oil_line(p, f, [(-2.5, 10.4, 0.35), (2.8, 11.6, 0.35), (8.6, 10.6, 0.35)], 0.08)
-    _oil_iron_tank(p, f, 9.0, 13.6, 3.1, 4.3)
-    _oil_hand(p, f, 9.6, 12.2, RIG_SHIRTS[3], "lever", -1, 5.0)
-    exhaust = _oil_engine_house(p, f, (3.2, 8.6), (1.4, 5.8), 2.9, 1.5)
+    crank = (2.2, 3.0, 2.42)
+    _oil_band_wheel(p, f, (2.5, 3.85, 1.9), 1.65, crank, 3.5)
+    _rod3(p, f, crank, (beam_end[0], 3.0, beam_end[2] - 0.2), 0.24, shade(RIG_PINE, 0.9))
+    _oil_line(p, f, [(-0.2, 9.5, 0.35), (1.4, 9.5, 0.35)], 0.08)
+    _oil_iron_tank(p, f, 4.0, 9.5, 2.6, 4.0)
+    _oil_hand(p, f, 4.6, 6.6, RIG_SHIRTS[3], "lever", -1, 5.0)
+    exhaust = _oil_engine_house(p, f, (5.4, 9.8), (1.1, 5.5), 2.9, 1.5)
     pipe_out = f.at(exhaust[0], exhaust[1], 4.9)
     _cylinder(
         p, f, (exhaust[0], exhaust[1], 4.0), (exhaust[0], exhaust[1], 4.9), 0.1, RIG_IRON, steps=8
     )
-    _oil_line(
-        p,
-        f,
-        [
-            (8.6, 10.6, 0.45),
-            (9.1, 10.6, 0.45),
-            (9.1, -1.6, 0.45),
-            (9.1, -1.6, 1.6),
-            (9.1, -2.3, 1.6),
-        ],
-    )
-    tip = _oil_boiler(p, f, (9.8, 13.8), 3.8)
-    _cylinder(p, f, (11.4, 3.8, 3.55), (11.4, 3.8, 3.9), 0.07, RIG_IRON, steps=6)
-    _oil_cordwood(p, f, (10.6, 13.4), 1.6, 3)
-    _oil_hand(p, f, 14.8, 3.2, RIG_SHIRTS[2], "stoke", -1)
+    tip = _oil_boiler(p, f, (10.2, 13.0), 2.0)
+    _cylinder(p, f, (11.8, 2.0, 3.55), (11.8, 2.0, 3.9), 0.07, RIG_IRON, steps=6)
+    _oil_cordwood(p, f, (10.2, 12.4), 0.0, 3)
+    _oil_hand(p, f, 12.8, 1.2, RIG_SHIRTS[2], "stoke", -1)
 
     _oil_derrick_back(p, f, gush, shade(RIG_PINE, 0.78), 0.85)
-    _oil_floor(p, f, (-11.1, -6.3), (-11.1, -6.3), 0.4, RIG_OILED)
-    _oil_casing(p, f, -8.7, -8.7, 0.4, (1.0, 0.0, 0.0))
+    _oil_floor(p, f, (-8.4, -3.6), (-8.4, -3.6), 0.4, RIG_OILED)
+    _oil_casing(p, f, -6.0, -6.0, 0.4, (1.0, 0.0, 0.0))
     _oil_gusher_column(p, f, gush, (1.0, gush[2] + 0.4), (0.75, 0.9))
     _oil_derrick_front(p, f, gush, shade(RIG_PINE, 0.78), 0.85)
-    _oil_launder(p, f, (-7.6, -10.2, 0.45), (-4.6, -11.6, 0.2))
-    _oil_hand(p, f, -4.6, -6.8, RIG_SHIRTS[0], "wave", 1)
-    _oil_hand(p, f, -1.2, -12.2, RIG_SHIRTS[3], "skim", -1)
+    _oil_launder(p, f, (-4.9, -7.5, 0.45), (-1.9, -8.9, 0.2))
+    _oil_hand(p, f, -1.9, -4.1, RIG_SHIRTS[0], "wave", 1)
+    _oil_hand(p, f, 1.5, -9.5, RIG_SHIRTS[3], "skim", -1)
 
-    _oil_cask_pile(p, f, 10.0, -0.9, (4, 3, 2), (RIG_BLUE, RIG_OAK, RIG_BLUE))
+    _oil_cask_pile(p, f, 7.4, -1.4, (4, 3, 2), (RIG_BLUE, RIG_OAK, RIG_BLUE))
     for k, (du, dv) in enumerate(((0, 0), (0.7, 0), (1.4, 0), (0, -0.7), (0.7, -0.7), (1.4, -0.7))):
-        _oil_cask_up(p, f, 9.9 + du, -2.1 + dv, RIG_BLUE if k % 4 else RIG_OAK)
-    _oil_cask_up(p, f, 7.9, -2.85, RIG_OAK)
-    _oil_hand(p, f, 7.0, -2.4, RIG_SHIRTS[4], "stand", 1)
-    _oil_cask(p, f, (13.4, -3.0, 0.31), (13.4, -3.85, 0.31), RIG_BLUE)
-    _oil_hand(p, f, 12.7, -3.3, RIG_SHIRTS[1], "push", 1)
-    _oil_dray(p, f, 14.2, -5.2)
-    _oil_horse(p, f, 18.7, -5.2, 1, RIG_CHESTNUT)
-    _oil_hand(p, f, 21.2, -5.9, RIG_SHIRTS[2], "lead", -1)
+        _oil_cask_up(p, f, 4.2 + du, -3.2 + dv, RIG_BLUE if k % 4 else RIG_OAK)
+    _oil_cask_up(p, f, 7.0, -3.6, RIG_OAK)
+    _oil_hand(p, f, 8.6, -3.0, RIG_SHIRTS[4], "stand", 1)
+    _oil_cask(p, f, (10.2, -3.4, 0.31), (10.2, -4.25, 0.31), RIG_BLUE)
+    _oil_hand(p, f, 9.5, -3.7, RIG_SHIRTS[1], "push", 1)
+    _oil_dray(p, f, 3.2, -6.6)
+    _oil_horse(p, f, 7.7, -6.6, 1, RIG_CHESTNUT)
+    _oil_hand(p, f, 10.2, -7.3, RIG_SHIRTS[2], "lead", -1)
 
     _oil_gusher_spray(p, f, gush, rng)
     _oil_smoke(p, *tip, 4, RIG_SMOKE, 1.1)

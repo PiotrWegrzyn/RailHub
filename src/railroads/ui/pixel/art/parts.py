@@ -16,6 +16,7 @@ from railroads.ui.pixel.art.painter import (
     Point,
     Top,
     shade,
+    turned_about,
 )
 
 
@@ -220,8 +221,9 @@ def _heap(p: Painter, x: float, y: float, half: float, height: float, colour: RG
 
 
 def _iso(x: float, y: float, u: float, v: float) -> Point:
-    """The point `u` pixels across along a lit wall and `v` along a shaded one from (x, y)."""
-    return x + u + v, y + u / 2 - v / 2
+    """The point `u` pixels across along a lit wall and `v` along a shaded one from (x, y), the
+    walls turned on the ground about it as the models drawn now are (turned_on_ground)."""
+    return turned_about(x, y, u + v, u / 2 - v / 2)
 
 
 def _gable_across(p: Painter, top: Top, rise: float, roof: RGB, wall: RGB) -> None:

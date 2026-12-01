@@ -1416,17 +1416,16 @@ def big_appliance_factory() -> Sprite:
     8.5 m, rounded at both ends with three bands of steel windows running round them under jade
     speed lines, and at its middle a stepped entrance tower of fins and a tall stair window rising
     to 19 m, its doors in jade faience under a fan of jade and red rays and a rounded canopy;
-    behind, a great assembly hall under four sawtooth north lights; at its side a tall gabled press
-    shop with a glazed monitor, a yellow gantry over its yard of steel coils and a lorry bringing
-    one more; and at the dock under a rounded canopy a green lorry loading refrigerators, washing
-    machines and cookers, men wheeling them out on sack trucks, and geraniums and limes along the
-    front."""
+    behind, an assembly hall under three sawtooth north lights; at its side a tall gabled press
+    shop with a glazed monitor and steel coils by its door; and at the dock under a rounded canopy
+    a green lorry loading refrigerators, washing machines and cookers, men wheeling them out on
+    sack trucks, and geraniums and limes along the front."""
     rng = random.Random(1938)
-    p, f = _appl_frame(64, 56, (32, 36), (21.5, 11.0))
+    p, f = _appl_frame(64, 56, (32, 36), (20.3, 6.3))
     lay_ground(
         p,
         f,
-        [(29.6, -1.0), (36.4, -2.8), (45.6, -2.8), (46.8, 2.0), (46.6, 10.2), (29.6, 10.2)],
+        [(29.6, -1.0), (33.6, -2.4), (39.4, -2.4), (40.6, -1.2), (40.6, 8.5), (29.6, 8.5)],
         "concrete",
         kerb=True,
         seed=21,
@@ -1434,24 +1433,23 @@ def big_appliance_factory() -> Sprite:
     lay_ground(
         p,
         f,
-        [(11.4, -4.8), (18.6, -4.8), (18.6, -1.4), (11.4, -1.4)],
+        [(11.4, -2.4), (18.6, -2.4), (18.6, -1.4), (11.4, -1.4)],
         "concrete",
         kerb=True,
         seed=22,
     )
-    _appl_cast(p, f, (39.0, 46.0, 10.0, 23.0), 11)
-    _appl_sawtooth(p, f, (1.0, 39.0), (8.5, 26.0), 4, 5.6, 2.3, seed=12)
+    _appl_cast(p, f, (34.0, 40.5, 8.5, 16.4), 4)
+    _appl_sawtooth(p, f, (1.0, 34.0), (8.5, 16.4), 3, 5.6, 2.0, seed=12)
     hall_lit = Face(f, 1.0, 8.5, True)
-    for s0 in (30.0, 33.4):
-        _appl_roller_door(p, hall_lit, s0, s0 + 2.6, 0.0, 3.4, open_to=2.9 if s0 < 32 else None)
-    _appl_band(p, hall_lit, 29.4, 37.6, 4.2, 5.0)
-    press, press_side = _appl_gabled_shop(p, f, (39.0, 46.0), (10.0, 23.0), 8.4, 2.3)
-    _appl_band(p, press_side, 1.0, 12.0, 5.6, 7.0)
-    _appl_roller_door(p, press, 1.6, 5.4, 0.0, 4.6, open_to=3.9)
-    _appl_band(p, press, 0.8, 6.2, 6.0, 7.4)
-    for cu, cv in ((44.6, 8.6), (44.8, 6.6), (44.8, 4.6)):
+    _appl_roller_door(p, hall_lit, 29.6, 32.2, 0.0, 3.4, open_to=2.9)
+    _appl_band(p, hall_lit, 29.2, 32.8, 4.2, 5.0)
+    press, press_side = _appl_gabled_shop(p, f, (34.0, 40.5), (8.5, 16.4), 8.4, 2.3)
+    _appl_band(p, press_side, 0.8, 7.1, 5.6, 7.0)
+    _appl_roller_door(p, press, 2.6, 5.6, 0.0, 4.6, open_to=3.9)
+    _appl_band(p, press, 0.7, 5.8, 6.0, 7.4)
+    for cu, cv in ((39.4, 6.8), (39.6, 4.8), (39.6, 2.8)):
         _appl_coil(p, f, cu, cv, 0.64)
-    _appl_sheets(p, f, 38.0, 3.0, 7)
+    _appl_sheets(p, f, 35.6, 1.4, 7)
 
     ground = (0.0, 30.0, 0.0, 8.5)
     radii = (3.0, 3.0, 0.0, 0.0)
@@ -1479,25 +1477,18 @@ def big_appliance_factory() -> Sprite:
     top = stages[-1]
     _appl_flagpole(p, f, (top[2][0] + top[2][1]) / 2, (top[2][2] + top[2][3]) / 2, top[4], 3.6)
     for u in (9.4, 21.0):
-        _appl_tree(p, f, u, -3.0, 5.2, rng)
+        _appl_tree(p, f, u, -2.0, 5.2, rng)
 
-    _appl_dock(p, f, 30.0, 38.2, 7.0, 8.5)
-    _appl_canopy(p, f, hall_lit, 29.0, 37.2, 4.2, 2.0, square_start=True)
+    _appl_dock(p, f, 30.0, 36.2, 7.0, 8.5)
+    _appl_canopy(p, f, hall_lit, 29.0, 33.0, 4.2, 2.0, square_start=True)
     _appl_goods_row(p, f, _straight(30.6, 7.9, 1.1), "Ffw c F")
-    _appl_goods_row(p, f, _straight(35.6, 7.9, 1.1), "WwF")
-    _appl_person(p, f, 34.6, 7.4, APPL_BROWN_COAT, z=1.1, arms="lift")
+    _appl_goods_row(p, f, _straight(34.4, 7.9, 1.1), "Ww")
+    _appl_person(p, f, 33.6, 7.4, APPL_BROWN_COAT, z=1.1, arms="lift")
     _appl_lorry(p, f, _straight(30.4, 5.5), APPL_LORRIES[1], _appl_load(p, f, "fFwwc/Fffw"))
-    _appl_lorry(
-        p,
-        f,
-        _appl_heading(42.0, 10.0, 90),
-        APPL_LORRIES[2],
-        lambda at: _appl_coil(p, f, *at(2.4, 0.0, 0.0)[:2], 0.62, z=1.0),
-    )
-    _appl_sack_truck(p, f, 31.0, 1.6, APPL_OVERALLS, washer=False)
-    _appl_sack_truck(p, f, 34.6, 0.6, APPL_BROWN_COAT)
-    _appl_person(p, f, 38.0, 0.4, APPL_WHITE_COAT, cap=None)
-    _appl_person(p, f, 14.6, -3.2, (52, 56, 66), cap=(40, 40, 44))
+    _appl_sack_truck(p, f, 31.0, 2.0, APPL_OVERALLS, washer=False)
+    _appl_sack_truck(p, f, 33.4, 0.8, APPL_BROWN_COAT)
+    _appl_person(p, f, 38.0, 0.8, APPL_WHITE_COAT, cap=None)
+    _appl_person(p, f, 14.6, -2.0, (52, 56, 66), cap=(40, 40, 44))
     return p.sprite()
 
 

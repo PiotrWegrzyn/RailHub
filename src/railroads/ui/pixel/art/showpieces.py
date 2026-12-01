@@ -1,7 +1,6 @@
-"""Big and mega clock makers, mirror makers and steel mills, each drawn as a building of its own:
-a clock manufactory with a domed clock tower and a great Gothic clock works whose tower rises over
-everything round it, halls of mirrors under a glass dome, and steelworks of blast furnaces and
-converters throwing fire."""
+"""Big and mega clock makers and mirror makers, each drawn as a building of its own: a clock
+manufactory with a domed clock tower and a great Gothic clock works whose tower rises over
+everything round it, and halls of mirrors under a glass dome."""
 
 import math
 import random
@@ -90,28 +89,8 @@ from railroads.ui.pixel.art.homes import (
     _steps,
 )
 from railroads.ui.pixel.art.industry import (
-    STEEL_COKE,
-    STEEL_LIME,
-    STEEL_ORE,
     _door,
-    _footing,
     _roof_rows,
-    _steel_bessemer,
-    _steel_bins,
-    _steel_dust_catcher,
-    _steel_flat,
-    _steel_furnace,
-    _steel_hopper,
-    _steel_hot_blast,
-    _steel_hot_car,
-    _steel_incline,
-    _steel_ingots,
-    _steel_shed,
-    _steel_siding,
-    _steel_stack,
-    _steel_stock,
-    _steel_stove,
-    _steel_teeming,
 )
 from railroads.ui.pixel.art.painter import (
     LEAVES,
@@ -127,9 +106,7 @@ from railroads.ui.pixel.art.painter import (
 from railroads.ui.pixel.art.parts import (
     METRE,
     _band,
-    _bands,
     _bar,
-    _iso,
     _on_wall,
     _patch,
     _plinth,
@@ -140,24 +117,6 @@ GILT: RGB = (214, 170, 60)
 MIRROR: RGB = (176, 214, 238)
 GLINT: RGB = (252, 254, 255)
 GLASSHOUSE: RGB = (196, 226, 240)
-
-
-def _show_ground(
-    p: Painter,
-    foot: Top,
-    surface: str,
-    reach: tuple[float, float, float],
-    kerb: bool = False,
-    seed: int = 0,
-) -> None:
-    """Lays `surface` round a block's foot, drawn before the block: `reach` gives how far it runs
-    out past the lit wall, past the shaded wall and past the two back walls."""
-    left, front, right, _ = foot
-    lit, shaded, back = reach
-    length, depth = front[0] - left[0], right[0] - front[0]
-    corners = [(-back, -lit), (length + shaded, -lit), (length + shaded, depth + back)]
-    corners.append((-back, depth + back))
-    grounds.lay(p, [_iso(*left, u, v) for u, v in corners], surface, kerb=kerb, seed=seed)
 
 
 M = METRE
@@ -1812,46 +1771,81 @@ def _leaning_mirror(p: Painter, x: float, y: float, tall: float = 6) -> None:
     p.line([(x - 0.6, y - 2), (x + 0.6, y - tall + 1.6)], GLINT)
 
 
-def _glasshouse(p: Painter, x: float, y: float, length: float, depth: float, height: float) -> None:
-    """A glazed workshop: pale glass walls with white glazing bars under a ridged glass roof."""
-    top = p.hall(x, y, length, depth, height, GLASSHOUSE, None)
+def _raised(p: Painter, f: Frame, ground: Ground, high: float, wall: RGB) -> Top:
+    """The walls of a block on `ground` (u0, u1, v0, v1) `high` metres up, turning with the
+    model, and the left, front, right and back corners of its top."""
+    u0, u1, v0, v1 = ground
+    corners = f.at(u0, v0), f.at(u1, v0), f.at(u1, v1), f.at(u0, v1)
+    return p.prism(*corners, high * M, wall, None)
+
+
+def _lit_shows(top: Top) -> bool:
+    """Whether the lit wall under a block's top shows: turned on the ground to stand on its half,
+    the model shows it edge on."""
+    left, front, _, _ = top
+    return front[0] - left[0] > 0.5
+
+
+def _glasshouse(p: Painter, f: Frame, ground: Ground, high: float) -> None:
+    """A glazed workshop on `ground` (u0, u1, v0, v1), `high` metres to its eaves: pale glass
+    walls with white glazing bars under a ridged glass roof."""
+    top = _raised(p, f, ground, high, GLASSHOUSE)
     left, front, right, _ = top
-    for t in (0.2, 0.4, 0.6, 0.8):
-        p.line([_on_wall(left, front, t, 0), _on_wall(left, front, t, height)], GLINT)
+    drop = high * M
+    if _lit_shows(top):
+        for t in (0.2, 0.4, 0.6, 0.8):
+            p.line([_on_wall(left, front, t, 0), _on_wall(left, front, t, drop)], GLINT)
     for t in (0.33, 0.66):
-        p.line([_on_wall(front, right, t, 0), _on_wall(front, right, t, height)], GLINT)
+        p.line([_on_wall(front, right, t, 0), _on_wall(front, right, t, drop)], GLINT)
     p.gable(top, 2.5, shade(GLASSHOUSE, 1.05), GLASSHOUSE)
-    _band(p, left, front, height - 0.6, shade(GILT, 0.8))
+    if _lit_shows(top):
+        _band(p, left, front, drop - 0.6, shade(GILT, 0.8))
+
+
+# The big mirror works' hall and its glasshouse workshop (u0, u1, v0, v1), in metres round its
+# anchor, and the hall's walls' height.
+BIG_MIRROR_HALL: Ground = (-11.6, 7.07, -5.2, 4.13)
+BIG_MIRROR_GLASS: Ground = (3.0, 12.33, 4.6, 11.0)
+BIG_MIRROR_HIGH = 12.0
 
 
 def big_mirror_maker() -> Sprite:
-    """A pale mirror works with a row of tall arched mirrors in gilt frames for a front, a gilded
-    cornice, a glasshouse workshop beside it, mirrors leant outside glinting in the sun, crates
-    packed in straw and two men carrying a big pane between them."""
+    """A pale mirror works 19 by 9 m with a row of tall arched mirrors in gilt frames for a front,
+    a gilded cornice, a glasshouse workshop beside its end, mirrors leant outside glinting in the
+    sun, crates packed in straw and two men carrying a big pane between them."""
     p = Painter(38, 36, (18, 26))
-    foot = _footing(-1, 1, 14, 7)
-    _show_ground(p, foot, "flagstones", (6.8, 2.4, 0.4), True, 103)
-    p.shadow(14, 3.5)
-    _glasshouse(p, 10, -3, 7, 6, 5)
-    top = p.hall(-1, 1, 14, 7, 9, MIRROR_WALL, None)
+    f = Frame(0, 0)
+    u0, u1, v0, v1 = BIG_MIRROR_HALL
+    yard = [(u0 - 0.6, v0 - 3.4), (u1 + 3.2, v0 - 3.4), (u1 + 3.2, v1 + 0.5), (u0 - 0.6, v1 + 0.5)]
+    grounds.lay_ground(p, f, yard, "flagstones", kerb=True, seed=103)
+    _cy_shadow(p, f, BIG_MIRROR_GLASS, 2.0)
+    _cy_shadow(p, f, BIG_MIRROR_HALL, 3.0)
+    _glasshouse(p, f, BIG_MIRROR_GLASS, 5 / M)
+    top = _raised(p, f, BIG_MIRROR_HALL, BIG_MIRROR_HIGH, MIRROR_WALL)
     left, front, right, _ = top
-    _plinth(p, top, 9, MIRROR_WALL)
-    for t in (0.14, 0.34, 0.54, 0.74):
-        _mirror_window(p, left, front, t, 0.06, (2, 7.2))
-    _door(p, left, front, (0.86, 0.96), 4.5, 9, GILT)
+    high = BIG_MIRROR_HIGH * M
+    lit = _lit_shows(top)
+    _plinth(p, top, high, MIRROR_WALL)
+    if lit:
+        for t in (0.14, 0.34, 0.54, 0.74):
+            _mirror_window(p, left, front, t, 0.06, (2, 7.2))
+        _door(p, left, front, (0.86, 0.96), 4.5, high, GILT)
+        _band(p, left, front, 0.6, GILT)
     _mirror_window(p, front, right, 0.5, 0.15, (2, 6.5))
-    _bands(p, left, front, right, 0.6, GILT, shade(GILT, 0.8))
+    _band(p, front, right, 0.6, shade(GILT, 0.8))
     p.gable(top, 4, SLATE, MIRROR_WALL)
     _roof_rows(p, top, 4, SLATE)
-    f = Frame(*foot[0])
     rng = random.Random(2204)
-    for u, v in ((2.0, -1.6), (3.0, -2.4)):
+    for u, v in ((-10.4, -6.6), (-9.4, -7.4)):
         _mirror_crate(p, f, u, v, rng)
-    _mirror_carried(p, f, 15.6, -6.6)
-    for x, y in ((-12, 5), (-9, 6.5), (2, 8)):
+    leant = [f.at(u, v) for u, v in ((-7.0, -7.0), (-4.2, -7.2), (8.6, -7.0))]
+    _mirror_carried(p, f, 0.4, -7.6)
+    for x, y in leant:
         _leaning_mirror(p, x, y)
-    for x, y in ((-12.3, 0.2), (1.7, 3.6), (-6.0, -2.0)):
-        _mirror_flash(p, x, y, 1.4)
+    for x, y, tall in ((*leant[0], 4.8), (*leant[2], 4.4)):
+        _mirror_flash(p, x - 0.3, y - tall, 1.4)
+    if lit:
+        _mirror_flash(p, *_on_wall(left, front, 0.39, 5.0), 1.4)
     return p.sprite()
 
 
@@ -2339,64 +2333,4 @@ def mega_mirror_maker() -> Sprite:
     )
     _mirror_carried(p, g, 1.4, -18.6)
     _mirror_flash(p, *g.at(pu0 + 17.9, pv0 - 1.8, 1.8), 1.6)
-    return p.sprite()
-
-
-def big_steel_mill() -> Sprite:
-    """A steelworks grown from the ironworks: two blast furnaces of light riveted steel with their
-    headgears and arching uptakes, each fed by a skip incline from a grid of stock bins heaped
-    with ore, coke and limestone where hopper wagons stand on the siding behind, a downcomer
-    falling to the dust catcher, four domed hot-blast stoves on their main and three steel stacks
-    smoking, two red brick Bessemer sheds open on a converter blowing fire and sparks and another
-    pouring its steel into a ladle, a long rolling mill under a rust-red roof with a glazed
-    clerestory, its door glowing over a bogie of red-hot ingots, and on the siding in front a
-    hot-metal car, ingots teemed from a ladle, a wagon of rails and stacks of blue-grey beams."""
-    m = METRE
-    p = Painter(58, 70, (29, 42))
-
-    def at(u: float, v: float) -> Point:
-        return _iso(0, 0, (u - 26) * m, (v - 9) * m)
-
-    def up(u: float, v: float, z: float) -> Point:
-        x, y = at(u, v)
-        return x, y - z * m
-
-    ground = [(-2, 1), (8, -7.5), (60, -7.5), (58, 12), (44, 28), (10, 28), (-6, 14)]
-    grounds.lay(p, [at(u, v) for u, v in ground], "cinders", seed=105)
-    p.soft([(*at(-4, 10), *at(16, 0))], shade(STEEL_ORE, 0.9), 0.35, 1.5)
-    p.shadow(22, 6, 2)
-    for u in (21, 28, 35):
-        _steel_stack(p, *at(u, 26.5), 48 * m)
-    dust = _steel_dust_catcher(p, *at(21.5, 21))
-    heads = []
-    for u in (4.5, 15.5):
-        fx, fy = at(u, 17.5)
-        heads.append((fy, _steel_furnace(p, fx, fy, 19 * m, 4.6 * m, dust)))
-    for u in (27, 32.5, 38, 43.5):
-        _steel_stove(p, *at(u, 19.5), 15 * m, 2.9 * m)
-    _steel_hot_blast(p, [up(44, 16, 7), up(18.5, 16, 7), up(17, 16, 8.2)])
-    _steel_siding(p, *at(-6, 13.5), 24)
-    for u, load in ((-1, STEEL_ORE), (6, STEEL_COKE), (13, STEEL_ORE)):
-        _steel_hopper(p, *at(u, 13.5), load)
-    for (fy, head), u in zip(heads, (3.5, 13), strict=True):
-        under = (head[0], fy - 1.5 * m)
-        _steel_incline(p, at(u, 10.6), under, under[1] - head[1], _iso(0, 0, 1.7 * m, 0))
-    _steel_bins(
-        p,
-        *at(-1.5, 10.6),
-        (
-            (STEEL_ORE, STEEL_COKE, STEEL_ORE, STEEL_LIME),
-            (STEEL_COKE, STEEL_ORE, STEEL_LIME, STEEL_COKE),
-        ),
-    )
-    _steel_bessemer(p, *at(20.5, 5), 7 * m, 10 * m, 10 * m, 4)
-    _steel_bessemer(p, *at(27.5, 5), 7 * m, 10 * m, 10 * m, 5, pouring=True)
-    _steel_shed(p, *at(44.5, 5.5), 25 * m, 11 * m, 9 * m, 3.3 * m, 0.72)
-    for u in (38, 46.5):
-        _steel_stock(p, *at(u, -1.8), 7.5, 2.2, 3)
-    _steel_siding(p, *at(7, -5.5), 55)
-    _steel_hot_car(p, *at(12, -5.5))
-    _steel_teeming(p, *at(24, -5.5))
-    _steel_ingots(p, *at(50.5, -5.5), 3)
-    _steel_flat(p, *at(57, -5.5))
     return p.sprite()

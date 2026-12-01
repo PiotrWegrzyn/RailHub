@@ -10,3 +10,5 @@ Work the player agreed on and that waits for a session to take it.
   budget kill switch.
 - Think through maglev trains: whether and when they come, what they need and how they fit the
   rules.
+- Draw the buildings in the game with shaders instead of baking them into sprite sheets, so a
+  change to the art shows without rebuilding the sheets.

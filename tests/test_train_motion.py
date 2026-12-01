@@ -210,6 +210,44 @@ def test_a_fast_train_behind_a_slow_one_on_double_track_follows_it_and_never_run
     assert min(gaps) > slow.length
 
 
+def shown(railway: Railway, train: Train) -> list[tuple[float, float]]:
+    points = []
+    for k in range(41):
+        placed = railway.position(train, train.length * k / 40)
+        if placed is not None:
+            points.append(placed[0])
+    return points
+
+
+def same_way(one: Train, other: Train) -> bool:
+    return (
+        len(one.path) > 1
+        and len(other.path) > 1
+        and (one.path[-1][0] - one.path[0][0]) * (other.path[-1][0] - other.path[0][0]) > 0
+    )
+
+
+def test_a_train_never_runs_up_onto_one_going_its_way_out_of_a_station() -> None:
+    railway = line(TrackWidth.SINGLE, (6, 11))
+    cars = [Good.COAL] * 4
+    first, second = (
+        Train(name, stops=[Stop(cell, cars=cars) for cell in (WEST, (6, 11), EAST)])
+        for name in ("First", "Second")
+    )
+    railway.trains.append(first)
+    run_until(railway, lambda: first.along > 0.1)
+    railway.trains.append(second)
+    gaps = []
+
+    while second.arrivals < 3:
+        railway.run(FRAME)
+        front = railway.position(second)
+        if same_way(first, second) and front is not None and second.along > 0.2:
+            gaps.append(min(math.dist(front[0], point) for point in shown(railway, first)))
+
+    assert min(gaps) > 0.1
+
+
 def test_trains_going_the_same_way_follow_each_other_onto_single_line() -> None:
     railway = line()
     first = running(railway, "First", WEST, EAST)

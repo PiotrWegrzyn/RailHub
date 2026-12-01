@@ -8,7 +8,7 @@ import random
 from collections.abc import Callable, Sequence
 from itertools import pairwise
 
-from railroads.ui.pixel.art.aircraft import EYE, _air_lit, _air_segment_in
+from railroads.ui.pixel.art.aircraft import _air_eye, _air_lit, _air_segment_in
 from railroads.ui.pixel.art.painter import RGB, TRUNK, Painter, Point, Sprite, shade
 from railroads.ui.pixel.art.parts import _bar
 from railroads.ui.pixel.art.studio_and_giga import (
@@ -91,7 +91,7 @@ def _sap_turned(
             n = (math.cos(t), math.sin(t), slope)
             size = math.sqrt(n[0] ** 2 + n[1] ** 2 + n[2] ** 2)
             n = (n[0] / size, n[1] / size, n[2] / size)
-            if n[0] * EYE[0] + n[1] * EYE[1] + n[2] * EYE[2] <= 0:
+            if n[0] * _air_eye()[0] + n[1] * _air_eye()[1] + n[2] * _air_eye()[2] <= 0:
                 continue
             tone = _air_lit(paint((h0 + h1) / 2, t), n, gloss)
             quad = [
@@ -1021,7 +1021,7 @@ def _pear_at(r: float, t: float, z: float = 0.0) -> P3:
 
 def _pear_front(t: float) -> bool:
     """Whether the ring's outer wall at the turn `t` faces the eye."""
-    return math.cos(t) * EYE[0] + math.sin(t) * EYE[1] > 0
+    return math.cos(t) * _air_eye()[0] + math.sin(t) * _air_eye()[1] > 0
 
 
 def _pear_turns(front: bool) -> list[tuple[float, float]]:

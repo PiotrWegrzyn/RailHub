@@ -111,11 +111,10 @@ def test_sprites_blown_up_cover_as_many_pixels_more_from_the_same_corner_scaled(
 
 
 def test_track_is_drawn_finely_only_in_the_parts_of_a_chunk_it_crosses() -> None:
-    span, quality = CHUNK * 12, 2
-    step = PAGE // quality
+    span, step = CHUNK * 12, PAGE // 2
 
-    crossed = tiles(span, quality, (10.0, 10.0, step + 10.0, 20.0))
-    every = tiles(span, quality, (0.0, 0.0, float(span), float(span)))
+    crossed = tiles(span, step, (10.0, 10.0, step + 10.0, 20.0))
+    every = tiles(span, step, (0.0, 0.0, float(span), float(span)))
 
     assert crossed == [(0, 0, step, step), (step, 0, step, step)]
     assert len(every) == 9

@@ -40,6 +40,7 @@ from railroads.ui.pixel.art.painter import (
     Sprite,
     Top,
     fineness,
+    ground_turn,
     shade,
 )
 from railroads.ui.pixel.art.parts import (
@@ -69,8 +70,13 @@ BARE: Literal["bare"] = "bare"
 
 
 def _p(u: float, v: float, z: float = 0.0) -> Point:
-    """Where the point `u`, `v` metres along the ground and `z` up shows on the sprite."""
-    return (u + v) * METRE, ((u - v) / 2 - z) * METRE
+    """Where the point `u`, `v` metres along the ground and `z` up shows on the sprite, turned on
+    the ground about the anchor with the models drawn turned (turned_on_ground)."""
+    a, b = (u + v) * METRE, (u - v) * METRE
+    if degrees := ground_turn():
+        cos, sin = math.cos(math.radians(degrees)), math.sin(math.radians(degrees))
+        a, b = a * cos - b * sin, a * sin + b * cos
+    return a, b / 2 - z * METRE
 
 
 def _beam(
@@ -97,9 +103,9 @@ def _block(
 ) -> Top:
     """A block centred on (`u`, `v`), `length` metres along `u`, `depth` along `v` and `high`
     tall, standing `z` above the ground."""
-    m = METRE
-    x, y = _p(u, v, z)
-    return p.hall(x, y, length * m, depth * m, high * m, wall, roof)
+    u0, u1, v0, v1 = u - length / 2, u + length / 2, v - depth / 2, v + depth / 2
+    corners = _p(u0, v0, z), _p(u1, v0, z), _p(u1, v1, z), _p(u0, v1, z)
+    return p.prism(*corners, high * METRE, wall, roof)
 
 
 def _laid_yard(
@@ -107,11 +113,12 @@ def _laid_yard(
 ) -> None:
     """A mine's yard of `surface` (grounds.SURFACES) frayed into the grass round it: an oval for
     every (u, v, half across, half deep) of `patches`, in metres."""
-    m = METRE
     for u, v, half_u, half_v in patches:
-        x, y = _p(u, v)
         oval = [
-            (x + half_u * m * math.cos(t), y + half_v * m / 2 * math.sin(t))
+            _p(
+                u + (half_u * math.cos(t) + half_v * math.sin(t)) / 2,
+                v + (half_u * math.cos(t) - half_v * math.sin(t)) / 2,
+            )
             for t in np.linspace(0, 2 * math.pi, 41)[:-1]
         ]
         lay(p, oval, surface, seed=seed)
@@ -491,40 +498,41 @@ def coal_mine() -> Sprite:
     back to a red-brick winding-engine house with tall round-headed windows and the miners' sign
     in its gable, a boiler house and a tall smoking chimney behind, tubs of coal running on a
     gantry to a timber screening shed over the siding where a wagon is loaded with black coal, a
-    black spoil heap behind it all, a lamp room, and a yard of trodden earth dark with cinders."""
+    black spoil heap beside it fed by tubs on a trestle, a lamp room, and a yard of trodden earth
+    dark with cinders."""
     m = METRE
     p = Painter(52, 60, (26, 44))
     coal, glint = (38, 36, 40), (120, 122, 132)
     spoil = (62, 58, 60)
     brick = shade(MILL_BRICK, 0.92)
-    _laid_yard(p, [(-8, 2, 18, 14), (6, -6, 16, 12), (2, 14, 12, 8)], "earth")
-    _laid_yard(p, [(11, -6, 4, 12), (-1, -4, 4, 6), (-2, 10, 7, 4)], "cinders", 1)
-    _cone(p, -4, 18, 10, 11, spoil, shade(spoil, 1.25))
-    _cone(p, 4, 17, 5, 5, shade(spoil, 0.9), shade(spoil, 1.2))
+    _laid_yard(p, [(-8, 1, 14, 10), (6, -2, 13, 8), (6, 7, 10, 6)], "earth")
+    _laid_yard(p, [(11.6, -2, 3, 10), (-1, -4, 4, 6), (-6, 8, 6, 3)], "cinders", 1)
+    _cone(p, 15, 8.5, 3, 3.4, shade(spoil, 0.9), shade(spoil, 1.2))
+    _cone(p, 17, 3, 4.5, 7, spoil, shade(spoil, 1.25))
     trestle = (70, 60, 52)
-    _beam(p, (11, 3, 9), (-3, 16, 10.5), 0.35, trestle)
-    for k in range(5):
-        t = (k + 0.5) / 5
-        bu, bv, bz = 11 - 14 * t, 3 + 13 * t, 9 + 1.5 * t
+    _beam(p, (13, 1.5, 9), (16.4, 2.8, 7.8), 0.35, trestle)
+    for k in range(2):
+        t = (k + 0.5) / 2
+        bu, bv, bz = 13 + 3.4 * t, 1.5 + 1.3 * t, 9 - 1.2 * t
         _beam(p, (bu, bv, 0), (bu, bv, bz), 0.18, trestle)
-    _tub(p, 0.5, 13.3, coal, along_u=False, z=10.3)
-    _stack(p, -22, 13, 42, brick, DRESSING, (92, 90, 94))
-    boiler = _block(p, -17, 11, 8, 6, 4.5, brick, None)
+    _tub(p, 15.6, 2.5, coal, z=8.1)
+    _stack(p, -8.5, 7.5, 42, brick, DRESSING, (92, 90, 94))
+    boiler = _block(p, -12.5, 8.5, 7, 4, 4.5, brick, None)
     _plinth(p, boiler, 4.5 * m, brick, 0.5 * m)
     p.gable(boiler, 2 * m, MILL_SLATE, brick)
     _roof_rows(p, boiler, 2 * m, MILL_SLATE, (0.5,))
-    engine = _brick_house(p, -16, 2.5, 10, 9, 7.5, 3.2, brick, MILL_SLATE, (0.25, 0.75), (0.5,))
+    engine = _brick_house(p, -15, 2.5, 10, 9, 7.5, 3.2, brick, MILL_SLATE, (0.25, 0.75), (0.5,))
     _, e_front, e_right, _ = engine
     gx, gy = _on_wall(e_front, e_right, 0.5, -1.4 * m)
     _emblem(p, gx, gy, 1.6 * m, (226, 214, 186))
     for sv in (-0.9, 0.9):
-        hx, hy = _p(-11, 2.5 + sv, 6.4)
+        hx, hy = _p(-10, 2.5 + sv, 6.4)
         p.blob(hx - 0.3 * m, hy - 0.3 * m, hx + 0.3 * m, hy + 0.3 * m, DOORWAY)
     high = 25
     _lattice_headframe(p, 0, 0, high, (100, 100, 106), (64, 62, 66), 9)
     top = high + 0.2 + 2.6
     for sv in (-0.9, 0.9):
-        _beam(p, (-11, 2.5 + sv, 6.4), (-1.6, sv, top + 1.8), 0.1, ROPE)
+        _beam(p, (-10, 2.5 + sv, 6.4), (-1.6, sv, top + 1.8), 0.1, ROPE)
         _beam(p, (2.4, sv, top), (2.4, sv, 4), 0.08, ROPE)
     shed = _block(p, 1.5, 0, 7, 7, 4.2, CORRUGATED, None)
     s_left, s_front, _, _ = shed
@@ -539,7 +547,7 @@ def coal_mine() -> Sprite:
         )
     _patch(p, s_left, s_front, (0.4, 0.65), (1.4 * m, 4.2 * m), DOORWAY)
     p.gable(shed, 1.6 * m, shade(CORRUGATED, 0.9), CORRUGATED)
-    _rails(p, (11.6, 12), (11.6, -18))
+    _rails(p, (11.6, 9), (11.6, -10))
     gantry = (88, 70, 54)
     for gu in (5.6, 7.6):
         for sv in (-1, 1):
@@ -570,7 +578,7 @@ def coal_mine() -> Sprite:
     _roof_rows(p, top, 2.4 * m, (58, 56, 60), (0.5,))
     chute = _p(11.6, -4.2, 5.2)
     _bar(p, chute, (chute[0] - 0.6 * m, chute[1] + 1.4 * m), 0.9 * m, (50, 48, 50))
-    _wagon(p, 11.6, -11, coal, (112, 64, 48))
+    _wagon(p, 11.6, -7.6, coal, (112, 64, 48))
     _rails(p, (1.0, -2.5), (1.0, -10.5), gauge=0.6, ballast=None)
     for k, sv in enumerate((-4.0, -5.8, -7.6, -9.4)):
         _tub(
@@ -581,7 +589,7 @@ def coal_mine() -> Sprite:
             along_u=False,
             glint=glint if k == 1 else None,
         )
-    office = _block(p, -7, -10, 8, 6, 4.6, brick, None)
+    office = _block(p, -8, -8, 8, 6, 4.6, brick, None)
     o_left, o_front, o_right, _ = office
     _plinth(p, office, 4.6 * m, brick, 0.5 * m)
     for t in (0.18, 0.42, 0.82):
@@ -732,24 +740,24 @@ def iron_mine() -> Sprite:
     stone = (184, 160, 120)
     iron = (98, 102, 110)
     rust = (138, 92, 70)
-    _laid_yard(p, [(-6, 2, 18, 14), (6, -6, 16, 12), (-2, 14, 10, 8)], "earth")
-    _laid_yard(p, [(4, -10, 7, 5), (13, -2, 4, 10), (-2, 13, 5, 6)], "cinders", 1)
+    _laid_yard(p, [(-6, 2, 16, 12), (6, -4, 13, 9), (-2, 7, 9, 5)], "earth")
+    _laid_yard(p, [(4, -8.5, 6, 4), (13, -2, 4, 9), (-2, 7.5, 5, 3)], "cinders", 1)
     stains = []
-    for u, v, half_u, half_v in ((-4, -6, 6, 5), (3, 3, 7, 6), (-8, 6, 5, 4), (9, -9, 5, 4)):
+    for u, v, half_u, half_v in ((-4, -5, 6, 5), (3, 2, 7, 6), (-8, 5, 5, 4), (8, -7, 4, 3)):
         x, y = _p(u, v)
         stains.append((x - half_u * m, y - half_v * m / 2, x + half_u * m, y + half_v * m / 2))
     p.soft(stains, (142, 84, 60), 0.32, 1.0 * m)
     deck = (112, 86, 60)
-    for dv in (6, 11, 17, 21):
-        _beam(p, (-4.6, dv, 0), (-4.6, dv, 8.6), 0.35, shade(deck, 0.8))
-    _block(p, -4.6, 13, 2.6, 17, 0.5, deck, shade(deck, 1.2), 8.6)
-    for k in range(9):
-        dv = 4.8 + k * 2
-        _beam(p, (-3.4, dv, 9.1), (-3.4, dv, 10.1), 0.08, shade(deck, 1.3))
-    _beam(p, (-3.4, 4.6, 10.1), (-3.4, 21.4, 10.1), 0.08, shade(deck, 1.3))
-    _tub(p, -4.6, 16.5, ore, along_u=False, z=9.1, glint=glint)
-    for kv in (20, 14, 8):
-        _kiln(p, -1.6, kv, 8.6, stone, dark_ore)
+    for du in (-9.0, -3.6, 1.6, 5.6):
+        _beam(p, (du, 5.4, 0), (du, 5.4, 8.6), 0.35, shade(deck, 0.8))
+    _block(p, -2.2, 5.4, 16, 2.6, 0.5, deck, shade(deck, 1.2), 8.6)
+    for k in range(8):
+        du = -9.6 + k * 2.2
+        _beam(p, (du, 6.6, 9.1), (du, 6.6, 10.1), 0.08, shade(deck, 1.3))
+    _beam(p, (-9.8, 6.6, 10.1), (5.8, 6.6, 10.1), 0.08, shade(deck, 1.3))
+    _tub(p, 0.4, 5.4, ore, z=9.1, glint=glint)
+    for ku in (4.0, -1.5, -7.0):
+        _kiln(p, ku, 8.0, 8.6, stone, dark_ore)
     house = _block(p, -15, 2, 8, 7, 5.5, red, None)
     h_left, h_front, h_right, _ = house
     _boards(p, house, 5.5, red)
@@ -813,7 +821,7 @@ def iron_mine() -> Sprite:
     _pyramid(p, cap, 4.0 * m, iron)
     tip = _p(-4, 1, body + 10.4)
     _bar(p, tip, (tip[0], tip[1] - 1.6 * m), 0.12 * m, (50, 48, 50))
-    shed = _block(p, -11, -9, 9, 6, 4.2, iron, None)
+    shed = _block(p, -11, -7.5, 9, 6, 4.2, iron, None)
     s_left, s_front, s_right, _ = shed
     for a, b, tone in ((s_left, s_front, 0.82), (s_front, s_right, 0.64)):
         for k in range(1, 14):
@@ -842,7 +850,7 @@ def iron_mine() -> Sprite:
     _patch(p, s_left, s_front, (0.6, 0.85), (1.2 * m, 4.2 * m), DOORWAY)
     p.gable(shed, 1.4 * m, rust, iron)
     _roof_rows(p, shed, 1.4 * m, shade(rust, 1.1), (0.33, 0.66))
-    _rails(p, (13, 8), (13, -16))
+    _rails(p, (13, 8), (13, -10))
     _wagon(p, 13, 3, dark_ore, (86, 78, 74))
     bin_stone = shade(stone, 0.92)
     for sv in (-6.4, -1.6):
@@ -854,9 +862,9 @@ def iron_mine() -> Sprite:
     _bar(p, chute, _p(13.4, -4, 2.8), 1.0 * m, (70, 66, 66))
     _bar(p, _p(13.4, -4, 2.8), _p(13.4, -4, 2.6), 0.6 * m, ore)
     _wagon(p, 13, -6, ore, (104, 80, 68))
-    _cone(p, 5, -9, 4.6, 4.2, ore, dark_ore)
-    _cone(p, 9, -13, 3.2, 2.8, dark_ore, ore)
-    _cone(p, 1, -12, 2.4, 2.0, ore)
+    _cone(p, 4, -7, 3.8, 3.6, ore, dark_ore)
+    _cone(p, 9.5, -8, 2.4, 2.2, dark_ore, ore)
+    _cone(p, -0.5, -9, 2.0, 1.8, ore)
     _rails(p, (-0.2, -2.6), (5.6, -2.6), gauge=0.6, ballast=None)
     for k, tu in enumerate((1.2, 3.0, 4.8)):
         _tub(p, tu, -2.6, dark_ore if k == 1 else ore, glint=glint if k == 1 else None)
@@ -884,7 +892,7 @@ def _land(
     z = np.array([[height(u, v) for v in vs] for u in us])
     cells = sorted(
         ((i, j) for i in range(len(us) - 1) for j in range(len(vs) - 1)),
-        key=lambda c: us[c[0]] - vs[c[1]],
+        key=lambda c: _p(us[c[0]], vs[c[1]])[1],
     )
     for i, j in cells:
         z00, z10, z01, z11 = z[i, j], z[i + 1, j], z[i, j + 1], z[i + 1, j + 1]
@@ -922,12 +930,9 @@ def _bare_veil(tone: float) -> tuple[int, int, int, int]:
 def _sunk(p: Painter, opening: list[Point], dig: Callable[[Painter], None]) -> None:
     """What `dig` draws below the ground, seen only through the `opening` in it: the hole's rim
     hides the rest."""
-    k = fineness()
-    width, height = p.image.width / k, p.image.height / k
-    anchor = (p.anchor[0] / k, p.anchor[1] / k)
-    below = Painter(width, height, anchor)
+    below = p.layer()
     dig(below)
-    hole = Painter(width, height, anchor)
+    hole = p.layer()
     hole.polygon(opening, (255, 255, 255))
     cover = ImageChops.multiply(below.image.getchannel("A"), hole.image.getchannel("A"))
     below.image.putalpha(cover)
@@ -1090,19 +1095,19 @@ def copper_mine() -> Sprite:
     rock, ledge = (180, 106, 64), (206, 158, 112)
     stone = (170, 156, 130)
     wall = (212, 194, 158)
-    hill_u, hill_v, pit_u, pit_v = -9.0, 10.0, -9.0, 6.0
-    terraces = ((3, 13, 10, 8, 7.0), (8, 6, 10, 8, 3.6))
+    hill_u, hill_v, pit_u, pit_v = -8.0, 2.0, -8.0, -1.0
+    terraces = ((-1, 7, 9, 7, 5.5), (5, 2.5, 9, 7, 2.8))
 
     def hill(u: float, v: float) -> float:
-        d = math.hypot((u - hill_u) / 1.0, (v - hill_v) / 1.1) / 17
-        return 15 * max(0.0, 1 - d * d) ** 1.1 * (1 + 0.08 * _swell(u, v, 9))
+        d = math.hypot(u - hill_u, v - hill_v) / 11
+        return 11 * max(0.0, 1 - d * d) ** 1.1 * (1 + 0.08 * _swell(u, v, 9))
 
     def cut(u: float, v: float) -> float:
         a, b = u - pit_u, v - pit_v
         toward, across = (a - b) / math.sqrt(2), (a + b) / math.sqrt(2)
         if toward > 0:
             toward *= 0.35
-        return _benched(math.hypot(toward, across), (4.0, 6.8, 9.6, 12.4), 3.2, 1.8)
+        return _benched(math.hypot(toward, across), (2.6, 4.4, 6.2, 8.0), 2.6, 1.2)
 
     def height(u: float, v: float) -> float:
         z = min(hill(u, v), cut(u, v))
@@ -1126,49 +1131,49 @@ def copper_mine() -> Sprite:
             return shade(ledge, grain * 0.92)
         return BARE
 
-    _laid_yard(p, [(-4, -6, 16, 10), (10, -8, 12, 10), (-9, 2, 6, 6), (-9, 6, 5, 5)], "earth")
-    _stack(p, -4, 24, 40, shade(MILL_BRICK, 0.95), DRESSING, (214, 208, 170))
-    _land(p, (-28, 14, -10, 30), height, paint, 0.25)
-    for fu, fv in ((-22, 4), (-19, -1.5), (-14, 20), (-8, 22), (-23, 12)):
+    _laid_yard(p, [(-4, -4, 12, 7), (9, -4, 9, 7), (-8, -2, 5, 5)], "earth")
+    _stack(p, -5, 8.0, 40, shade(MILL_BRICK, 0.95), DRESSING, (214, 208, 170))
+    _land(p, (-20, 6, -10, 14), height, paint, 0.25)
+    for fu, fv in ((-16, 5), (-15, -2), (-11, 10), (-6, 11)):
         _fir(p, fu, fv, height(fu, fv) - 0.2, 6.0 + 1.5 * _speckle(fu, fv))
-    _rails(p, (-9, 3), (-9, -10), gauge=0.6, ballast=None)
-    for k, tv in enumerate((-2.0, -4.0, -6.0)):
+    _rails(p, (-8, -3), (-8, -10.4), gauge=0.6, ballast=None)
+    for k, tv in enumerate((-5.0, -7.0, -9.0)):
         _tub(
             p,
-            -9,
+            -8,
             tv,
             ore if k != 1 else malachite,
             along_u=False,
             glint=(240, 176, 110) if k == 0 else None,
         )
-    _cone(p, -4, -11, 3.6, 3.2, ore, shade(ore, 1.2))
-    _cone(p, -10, -14, 2.8, 2.4, malachite, shade(malachite, 1.2))
-    _cone(p, 0, -15, 2.2, 1.8, shade(ore, 0.9))
-    _rails(p, (19, 6), (19, -16), ballast="gravel")
-    _shed(p, 3, 13, 9, 7, 5.0, 2.4, wall, verdigris, 7.0, (0.25, 0.5, 0.75))
-    _shed(p, 8, 6, 9, 7, 5.0, 2.4, wall, verdigris, 3.6, (0.25, 0.5, 0.75))
-    smelter = _block(p, 12, -2, 9, 7, 6.0, shade(MILL_BRICK, 1.02), None)
+    _cone(p, -3, -8, 2.8, 2.6, ore, shade(ore, 1.2))
+    _cone(p, -12, -8, 2.4, 2.1, malachite, shade(malachite, 1.2))
+    _cone(p, 2.5, -9.0, 1.8, 1.6, shade(ore, 0.9))
+    _rails(p, (17.5, 4), (17.5, -10), ballast="gravel")
+    _shed(p, -1, 7, 8, 6, 5.0, 2.4, wall, verdigris, 5.5, (0.25, 0.5, 0.75))
+    _shed(p, 5, 2.5, 8, 6, 5.0, 2.4, wall, verdigris, 2.8, (0.25, 0.5, 0.75))
+    smelter = _block(p, 11, -4, 8, 6, 6.0, shade(MILL_BRICK, 1.02), None)
     s_left, s_front, s_right, _ = smelter
     _plinth(p, smelter, 6 * m, MILL_BRICK, 0.6 * m)
     _stains(p, s_left, s_front, 6 * m, (0.1, 0.4, 0.9), shade(MILL_BRICK, 0.66), 1.4 * m)
     for t in (0.2, 0.8):
-        _mill_window(p, s_left, s_front, 9 * m, t, 1.3 * m, (1.4 * m, 4.4 * m))
-    p.polygon(_round_head(s_left, s_front, 9 * m, 0.5, 2.4 * m, 2.6 * m, 6 * m), DRESSING)
-    p.polygon(_round_head(s_left, s_front, 9 * m, 0.5, 1.9 * m, 2.9 * m, 6 * m), (60, 34, 26))
+        _mill_window(p, s_left, s_front, 8 * m, t, 1.3 * m, (1.4 * m, 4.4 * m))
+    p.polygon(_round_head(s_left, s_front, 8 * m, 0.5, 2.4 * m, 2.6 * m, 6 * m), DRESSING)
+    p.polygon(_round_head(s_left, s_front, 8 * m, 0.5, 1.9 * m, 2.9 * m, 6 * m), (60, 34, 26))
     gx, gy = _on_wall(s_left, s_front, 0.5, 5.4 * m)
     p.blob(gx - 0.8 * m, gy - 1.2 * m, gx + 0.8 * m, gy + 0.3 * m, (240, 140, 50))
     p.blob(gx - 0.4 * m, gy - 0.8 * m, gx + 0.4 * m, gy, (255, 214, 120))
     _mill_window(
-        p, s_front, s_right, 7 * m, 0.5, 1.3 * m, (1.4 * m, 4.4 * m), shade(MILL_GLASS, 0.85)
+        p, s_front, s_right, 6 * m, 0.5, 1.3 * m, (1.4 * m, 4.4 * m), shade(MILL_GLASS, 0.85)
     )
     p.gable(smelter, 2.6 * m, verdigris, MILL_BRICK)
     _roof_rows(p, smelter, 2.6 * m, verdigris, (0.33, 0.66))
     _lantern(p, smelter, 2.6 * m, copper, MILL_BRICK, (0.3, 0.7))
     ex, ey = _on_wall(s_front, s_right, 0.5, -1.0 * m)
     _emblem(p, ex, ey, 1.4 * m, copper)
-    _wagon(p, 19, -1, ore, (92, 80, 72))
-    _ingots(p, 15, -10, copper, (3, 3, 2))
-    _ingots(p, 12.5, -10.5, copper, (3, 2))
+    _wagon(p, 17.5, -2, ore, (92, 80, 72))
+    _ingots(p, 12.0, -8.4, copper, (3, 3, 2))
+    _ingots(p, 9.8, -8.8, copper, (3, 2))
     return p.sprite()
 
 
@@ -1553,7 +1558,7 @@ def gold_mine() -> Sprite:
     adit_u, adit_v = -7.5, -1.6
 
     def hill(u: float, v: float) -> float:
-        across = max(0.0, 1 - ((v - 5) / 11) ** 2)
+        across = max(0.0, 1 - ((v - 3) / 9) ** 2)
         return 13 * math.exp(-(((u + 13) / 7.5) ** 2)) * across * (1 + 0.06 * _swell(u, v, 8))
 
     def height(u: float, v: float) -> float:
@@ -1575,40 +1580,40 @@ def gold_mine() -> Sprite:
             return shade(rock, grain)
         return BARE
 
-    _laid_yard(p, [(-4, 0, 16, 12), (12, 0, 9, 8), (8, -12, 9, 7), (adit_u, -6, 4, 6)], "earth")
+    _laid_yard(p, [(-4, 0, 14, 10), (12, 0, 9, 8), (6, -7, 7, 4), (adit_u, -5, 4, 5)], "earth")
     _laid_yard(p, [(12, 2, 7, 8), (17, 0, 5, 6), (10, -2, 5, 4)], "sand", 2)
     for a, b in (((13, 4), (15, 6.5)), ((15, 6.5), (19, 3.5))):
         _beam(p, (*a, 0), (*b, 0), 0.5, shade(water, 1.1))
         for t in (0.3, 0.7):
             x, y = _p(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)
             p.blob(x - 0.18 * m, y - 0.12 * m, x + 0.18 * m, y + 0.12 * m, glint)
-    _land(p, (-27, 10, -8, 18), height, paint, 0.35)
-    for fu, fv in ((-20, 1), (-21, 7), (-18, 11), (-15.5, -3.5)):
+    _land(p, (-22, 10, -8, 12), height, paint, 0.35)
+    for fu, fv in ((-19, 1), (-18, 6), (-15.5, -3.5)):
         _fir(p, fu, fv, hill(fu, fv) - 0.2, 6.5 + 1.5 * _speckle(fu, fv))
     _cone(p, 14, 1, 4.6, 2.6, tailings, shade(tailings, 0.9))
     _cone(p, 17, 4.5, 3.0, 1.7, shade(tailings, 0.96))
     for gu, gv, gz in ((13.2, 0.4, 1.4), (15.0, 2.0, 0.9), (12.4, -1.6, 0.3), (16.6, 3.8, 1.0)):
         x, y = _p(gu, gv, gz)
         _glint(p, x, y, 0.38 * m, glint)
-    shaft_u, shaft_v = -13.0, 5.0
+    shaft_u, shaft_v = -13.0, 3.0
     crest = hill(shaft_u, shaft_v)
-    hoist_z = hill(-13, 14.5) - 0.4
-    hoist = _block(p, -13, 14.5, 6, 5, 3.6, weathered, None, hoist_z)
+    hoist_z = hill(-13, 9) - 0.4
+    hoist = _block(p, -13, 9, 6, 5, 3.6, weathered, None, hoist_z)
     _boards(p, hoist, 3.6, weathered)
     p.gable(hoist, 1.8 * m, shingle, weathered)
     _roof_rows(p, hoist, 1.8 * m, shingle, (0.5,))
-    sx, sy = _p(-11.5, 15, hoist_z + 5)
+    sx, sy = _p(-13.5, 7.5, hoist_z + 5)
     _bar(p, (sx, sy + 1.2 * m), (sx, sy - 2.4 * m), 0.4 * m, (52, 50, 50))
     _smoke(p, sx + 0.5, sy - 3.4 * m, (210, 210, 214), 2)
     rope = _gallows(p, shaft_u, shaft_v, crest, 15, timber, (206, 160, 60), hill)
-    _beam(p, (rope[0], rope[1] + 4.8, rope[2]), (-13, 12, hoist_z + 3.2), 0.08, ROPE)
+    _beam(p, (rope[0], rope[1] + 2.4, rope[2]), (-13, 6.5, hoist_z + 3.2), 0.08, ROPE)
     _beam(p, rope, (rope[0], rope[1], crest + 1), 0.08, ROPE)
     bin_top = levels[0][4]
     run = [(shaft_u + 2.2, shaft_v - 1.2, crest + 3.5), (-8.0, 2.5, bin_top + 6.2)]
     _trestle(p, run, hill, timber)
     _beam(p, (*run[0][:2], run[0][2]), (*run[1][:2], run[1][2]), 0.35, shade(timber, 0.9))
     _tub(p, -10.2, 3.0, quartz, z=bin_top + 5.5, glint=gold)
-    flume = [(-7.0, 13.5, hill(-7, 13.5) + 0.4), (2.6, 13.5, 9.6), (2.6, 9.0, 9.4)]
+    flume = [(-7.0, 10.5, hill(-7, 10.5) + 0.4), (2.6, 10.5, 9.6), (2.6, 9.0, 9.4)]
     _trestle(p, flume, hill, shade(timber, 0.85), 3.2)
     _flume(p, flume, timber, water, glint)
     upper = _block(p, -8, 4, 6.5, 7.5, 5.5, weathered, None, bin_top)
@@ -1686,10 +1691,10 @@ def gold_mine() -> Sprite:
             shade(timber, 0.7),
         )
     office_wall = (178, 150, 110)
-    office = _block(p, 7, -10, 6, 5, 3.6, office_wall, None)
+    office = _block(p, 7.5, -7.5, 6, 5, 3.6, office_wall, None)
     _boards(p, office, 3.6, office_wall)
     p.gable(office, 1.8 * m, shingle, office_wall)
-    face = _block(p, 7, -12.6, 6.4, 0.3, 5.6, office_wall, shade(office_wall, 1.2))
+    face = _block(p, 7.5, -10.1, 6.4, 0.3, 5.6, office_wall, shade(office_wall, 1.2))
     f_left, f_front, _, _ = face
     _boards(p, face, 5.6, office_wall)
     _patch(p, f_left, f_front, (0, 1), (0, 0.35 * m), shade(office_wall, 0.7))
@@ -1709,14 +1714,14 @@ def gold_mine() -> Sprite:
         (232, 222, 196),
     )
     _adit(p, adit_u, adit_v, rock, timber)
-    _rails(p, (adit_u, adit_v - 0.2), (adit_u, adit_v - 9), gauge=0.6, ballast=None)
+    _rails(p, (adit_u, adit_v - 0.2), (adit_u, adit_v - 8), gauge=0.6, ballast=None)
     for k, tv in enumerate((-3.6, -5.6, -7.6)):
         _tub(p, adit_u, adit_v + tv, quartz, along_u=False, glint=gold if k != 1 else glint)
     _rails(p, (8.5, 0.2), (8.5, -6), gauge=0.6, ballast=None)
     _tub(p, 8.5, -2.4, quartz, along_u=False, glint=gold)
-    _sentry(p, 2.5, -14.5, shingle)
-    _bullion_wagon(p, 9.5, -16.0, gold, glint)
-    _guard(p, 12.2, -18.0)
+    _sentry(p, -2.0, -9.4, shingle)
+    _bullion_wagon(p, 2.4, -9.6, gold, glint)
+    _guard(p, 11.6, -9.4)
     return p.sprite()
 
 
@@ -1757,8 +1762,8 @@ def diamond_mine() -> Sprite:
     pale_blue = (150, 174, 194)
     whitewash, roof = (240, 238, 230), (122, 148, 172)
     steel, timber = (92, 98, 108), (134, 104, 74)
-    cu, cv = -3.0, 4.0
-    radii, lift, lean = (3.0, 5.0, 7.0, 9.0, 11.0), 3.4, 1.4
+    cu, cv = -3.0, -0.5
+    radii, lift, lean = (2.0, 3.4, 4.8, 6.2, 7.6), 3.0, 1.0
     deep = lift * len(radii)
     rim = radii[-1] + lean
 
@@ -1783,18 +1788,18 @@ def diamond_mine() -> Sprite:
             return ice
         return shade(blue, grain)
 
-    _laid_yard(p, [(cu, cv, rim + 7, rim + 7), (3, -14, 10, 7)], "earth")
+    _laid_yard(p, [(cu, cv, rim + 4, rim + 4), (10, -8, 6, 3.5)], "earth")
     ring = [
-        _p(cu + (rim + 2.6) * math.cos(t), cv + (rim + 2.6) * math.sin(t))
+        _p(cu + (rim + 2.0) * math.cos(t), cv + (rim + 2.0) * math.sin(t))
         for t in np.linspace(0, 2 * math.pi, 49)
     ]
     lay(p, ring, "gravel", fray=0.5, seed=3)
     opening = [
         _p(cu + rim * math.cos(t), cv + rim * math.sin(t)) for t in np.linspace(0, 2 * math.pi, 49)
     ]
-    hu, hv, high = cu - rim * 0.72 - 1.4, cv + rim * 0.72 + 1.4, 15.0
+    hu, hv, high = cu - (rim + 1.5) * 0.707, cv + (rim + 1.5) * 0.707, 15.0
     stagings = (
-        (cu - 1, cv + rim + 1.5, 7.0),
+        (cu - 3.5, cv + rim + 0.6, 7.0),
         (cu + rim + 1.5, cv + 1, 6.0),
         (cu - rim - 1.2, cv - 1.5, 6.5),
     )
@@ -1834,31 +1839,31 @@ def diamond_mine() -> Sprite:
         _beam(p, (hu - w, hv - w, z), (hu + w, hv - w, z), 0.2, steel)
         _beam(p, (hu + w, hv - w, z), (hu + w, hv + w, z), 0.2, shade(steel, 0.8))
         _beam(p, (hu - w, hv - w, z - 4), (hu + w * 0.9, hv - w, z), 0.12, shade(steel, 1.2))
-    _beam(p, (hu - 7, hv + 4, 0), (hu - 0.5, hv + 0.4, high - 0.5), 0.4, shade(steel, 0.75))
+    _beam(p, (hu - 3, hv + 1.2, 0), (hu - 0.5, hv + 0.4, high - 0.5), 0.4, shade(steel, 0.75))
     _block(p, hu, hv, 2.4, 2.4, 0.5, steel, shade(steel, 1.3), high)
     _sheave(p, hu, hv, high + 2.0, 1.6, (70, 74, 82), spokes=6)
     for top, ground, _ in ropes:
         _beam(p, top, ground, 0.07, (40, 40, 44))
-    lay(p, [_p(-3, -19), _p(6, -19), _p(6, -12), _p(-3, -12)], "gravel", seed=4)
-    for row in range(3):
-        for k in range(4):
+    lay(p, [_p(7.4, -11.4), _p(13.6, -11.4), _p(13.6, -7.4), _p(7.4, -7.4)], "gravel", seed=4)
+    for row in range(2):
+        for k in range(3):
             _cone(
                 p,
-                -1.4 + k * 2.4,
-                -13.6 - row * 2.2,
+                8.6 + k * 2.2,
+                -8.6 - row * 1.8,
                 1.05,
                 0.8,
                 shade(pale_blue, 0.92 + 0.05 * ((row + k) % 2)),
                 power=1.8,
             )
-    _cone(p, -14, -2, 3.0, 2.6, pale_blue, shade(pale_blue, 1.2))
-    _cone(p, -10, -8, 2.2, 1.8, shade(pale_blue, 0.94))
-    for gu, gv in ((-14.5, -1.0), (-13.0, -2.6), (-9.6, -8.4), (-1.0, -14.4), (3.6, -16.0)):
+    _cone(p, -13, -5, 2.8, 2.4, pale_blue, shade(pale_blue, 1.2))
+    _cone(p, -6.5, -9, 2.0, 1.7, shade(pale_blue, 0.94))
+    for gu, gv in ((-13.5, -4.0), (-12.0, -5.6), (-6.1, -9.4), (9.0, -8.8), (12.0, -10.2)):
         x, y = _p(gu, gv, 1.0)
         _glint(p, x, y, 0.35 * m)
-    _rails(p, (-8, -10), (-2, -10), gauge=0.6, ballast=None)
-    for k, tu in enumerate((-6.6, -4.6)):
-        _tub(p, tu, -10, pale_blue, glint=ice if k == 0 else None)
+    _rails(p, (-1, -10.4), (5, -10.4), gauge=0.6, ballast=None)
+    for k, tu in enumerate((1.0, 3.0)):
+        _tub(p, tu, -10.4, pale_blue, glint=ice if k == 0 else None)
     house = _block(p, 15, -4, 11, 6, 5.0, whitewash, None)
     h_left, h_front, h_right, _ = house
     _plinth(p, house, 5 * m, (190, 186, 176), 0.6 * m)

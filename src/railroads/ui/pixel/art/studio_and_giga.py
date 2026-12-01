@@ -13,9 +13,9 @@ from PIL import Image, ImageChops, ImageDraw
 from railroads.ui.pixel.art import grounds
 from railroads.ui.pixel.art.aircraft import (
     AIR_SITE,
-    EYE,
     _air_cast,
     _air_clipped,
+    _air_eye,
     _air_hexagon,
     _air_lit,
     _air_normal,
@@ -59,8 +59,10 @@ def _sg_facing(points: Sequence[P3], middle: P3 | None = None) -> P3 | None:
         c = tuple(sum(q[i] for q in points) / len(points) for i in range(3))
         if n[0] * (c[0] - middle[0]) + n[1] * (c[1] - middle[1]) + n[2] * (c[2] - middle[2]) < 0:
             n = (-n[0], -n[1], -n[2])
-        return n if n[0] * EYE[0] + n[1] * EYE[1] + n[2] * EYE[2] > 1e-6 else None
-    if n[0] * EYE[0] + n[1] * EYE[1] + n[2] * EYE[2] < 0:
+        return (
+            n if n[0] * _air_eye()[0] + n[1] * _air_eye()[1] + n[2] * _air_eye()[2] > 1e-6 else None
+        )
+    if n[0] * _air_eye()[0] + n[1] * _air_eye()[1] + n[2] * _air_eye()[2] < 0:
         n = (-n[0], -n[1], -n[2])
     return n
 
@@ -203,7 +205,7 @@ def _sg_band(
     for t0, t1 in pairwise(turns):
         t = (t0 + t1) / 2
         n = (math.cos(t), math.sin(t), 0.0)
-        if n[0] * EYE[0] + n[1] * EYE[1] <= 0:
+        if n[0] * _air_eye()[0] + n[1] * _air_eye()[1] <= 0:
             continue
         quad = [
             (u + r * math.cos(t0), v + r * math.sin(t0), z0),

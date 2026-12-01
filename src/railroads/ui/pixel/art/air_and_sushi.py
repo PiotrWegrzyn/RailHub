@@ -16,7 +16,6 @@ from dataclasses import dataclass
 from railroads.ui.pixel.art import grounds
 from railroads.ui.pixel.art.aircraft import (
     AIR_SITE,
-    EYE,
     JET,
     AirPose,
     Facet,
@@ -24,6 +23,7 @@ from railroads.ui.pixel.art.aircraft import (
     _air_block,
     _air_cast,
     _air_dot,
+    _air_eye,
     _air_prism,
     _air_radius,
     _air_segment_in,
@@ -392,7 +392,7 @@ def _ap_tunnel(p: Painter, start: P3, cab: AirPose, sign: bool, wheels_at: float
                 (120, 124, 130),
             )
         )
-    toward = _air_dot(pose.at(1, 0, 0), EYE) > _air_dot(pose.at(0, 0, 0), EYE)
+    toward = _air_dot(pose.at(1, 0, 0), _air_eye()) > _air_dot(pose.at(0, 0, 0), _air_eye())
 
     def sections() -> None:
         parts = [
@@ -569,7 +569,11 @@ def _ap_bus(pose: AirPose) -> list[list[Facet]]:
     body = _air_solid(pose, -4.5, 4.5, -1.25, 1.25, 1.1, 3.0, (240, 242, 244), 0.5)
     near = _ap_near(pose)
     glass = [_ap_quad(pose, -4.2, 3.6, near * 1.26, 1.55, 2.6, (40, 52, 66), 0.9)]
-    end = 4.51 if _air_dot(pose.at(1, 0, 0), EYE) > _air_dot(pose.at(0, 0, 0), EYE) else -4.51
+    end = (
+        4.51
+        if _air_dot(pose.at(1, 0, 0), _air_eye()) > _air_dot(pose.at(0, 0, 0), _air_eye())
+        else -4.51
+    )
     front = AirPose(*pose.at(end, 0, 0)[:2], pose.heading + 90, 0)
     glass.append(_ap_quad(front, -1.1, 1.1, 0, 1.3 if end > 0 else 1.6, 2.7, (40, 52, 66), 0.9))
     roof = _air_solid(pose, -1.5, 1.2, -0.8, 0.8, 3.0, 3.35, (214, 218, 222), 0.3)
@@ -606,7 +610,7 @@ def _ap_fence(p: Painter, a: tuple[float, float], b: tuple[float, float]) -> Non
 def _ap_depth(groups: Sequence[Sequence[Facet]]) -> float:
     """How far back a vehicle stands, for drawing the furthest first."""
     points = [q for g in groups for f in g for q in f.points]
-    return -sum(_air_dot(q, EYE) for q in points) / max(1, len(points))
+    return -sum(_air_dot(q, _air_eye()) for q in points) / max(1, len(points))
 
 
 # The sushi hut ---------------------------------------------------------------------------
@@ -1092,7 +1096,7 @@ def sushi_hut() -> Sprite:
     rng = random.Random(5)
     p = Painter(44, 44, (22, 30))
     h = Hut(18.2, 27.2, 20.6, 27.0)
-    yard = _su_yard(h.u0 - 1.4, h.u1 + 2.6, h.v0 - 3.2, h.v1 + 0.6, 1.1)
+    yard = _su_yard(h.u0 - 1.4, h.u1 + 1.4, h.v0 - 3.2, h.v1 + 0.6, 1.1)
     grounds.lay_ground(p, AIR_SITE, yard, "gravel", kerb=True, seed=8)
     for k in range(1, 8):
         v = h.v0 - 3.2 + 0.4 * k
@@ -1111,7 +1115,7 @@ def sushi_hut() -> Sprite:
     body = [(u, v, z) for u in (h.u0, h.u1) for v in (h.v0, h.v1) for z in (0, h.ridge)]
     _air_cast(p, [_ap_at(u, v) for u, v in yard], [_air_thrown(body)], 0.3)
     _su_bamboo(p, h.u0 - 0.6, h.v1 - 0.6, rng, 7)
-    _su_koinobori(p, h.u1 + 1.7, h.v1 - 0.4, 9.0)
+    _su_koinobori(p, h.u0 - 0.8, h.v1 + 0.1, 9.0)
     _air_show(
         p, _air_block(h.u0 - 0.2, h.u1 + 0.2, h.v0 - 0.2, h.v1 + 0.2, 0, 0.35, SU_GRANITE, 0.1)
     )

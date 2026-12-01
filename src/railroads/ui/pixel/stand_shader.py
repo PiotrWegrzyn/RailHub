@@ -16,13 +16,16 @@ the first time a chunk stands them.
 
 The track is laid out by the CPU, away from the frames, as triangles (TrackArt.shapes), which
 the graphics card draws a few times finer than shown and averages down, as the CPU averages its
-picture of the track, and hides behind raised ground in front of it as the CPU does
+picture of the track, blown up smoothly where the chunk shows more pixels to an art pixel than
+it is laid out at (railroads.ui.pixel.world.TRACK_FINEST), and hides behind raised ground in
+front of it as the CPU does
 (PixelWorld._lay_lifted_track): where the ground showing lies further down the map than the
 track is lifted, by more than HIDDEN_BEYOND. Sprites behind peaks (Scenery.behind_peaks) hide
 behind raised ground the same way, as the CPU hides them (PixelWorld._in_sight): what lies flat
 by how far it is lifted, and what stands by where its foot is."""
 
 import ctypes
+import math
 from collections import OrderedDict
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -54,12 +57,14 @@ from railroads.ui.pixel.scenery import Scenery
 from railroads.ui.pixel.sheet import ByteSheet, drawn_densities
 from railroads.ui.pixel.track_art import (
     BALLAST,
+    FRAY,
     GRASS,
     LOOK,
     MASONRY,
     PAINT,
     RUST,
     SHOULDER,
+    SLOPE,
     STEEL,
     TIMBER,
     TrackShapes,
@@ -171,8 +176,8 @@ void main() {
 # along it and bevelled edges; the rails' feet are rusty, and their heads catch the light on the
 # side facing it. Bridges are built of stone blocks laid in courses, each block its own shade, with
 # darker mortar between them, of timber, or of steel and concrete painted matte and weathered in
-# streaks running down them; the embankments up to them are grassed in tufts, darker towards
-# their foot.
+# streaks running down them; the embankments up to them are grassed in tufts, their slopes
+# fraying into the ground at their foot in clumps (FRAY).
 SHAPE = """in vec4 painted;
 in vec2 at;
 in float across;
@@ -189,6 +194,16 @@ float hash(ivec2 p, uint salt) {
     n *= 2246822519u;
     n ^= n >> 13;
     return float(n) / 4294967295.0;
+}
+
+float noise(vec2 p, uint salt) {
+    ivec2 corner = ivec2(floor(p));
+    vec2 f = p - vec2(corner);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(
+        mix(hash(corner, salt), hash(corner + ivec2(1, 0), salt), f.x),
+        mix(hash(corner + ivec2(0, 1), salt), hash(corner + ivec2(1, 1), salt), f.x),
+        f.y);
 }
 
 void main() {
@@ -240,11 +255,10 @@ void main() {
         float falling = smoothstep(made == @SHOULDER@ ? 0.2 : 0.75, 1.0, side);
         rgb *= 1.0 + @SLOPE_LIGHT@ * facing * sign(across) * falling;
         if (made == @SHOULDER@) {
-            ivec2 tuft = ivec2(floor(art * @WEED_GRAIN@));
-            if (side > 0.5 && hash(tuft, 3u) > @WEEDS_FROM@) {
+            if (side > 0.5 && noise(art * @WEED_GRAIN@, 3u) > @WEEDS_FROM@) {
                 rgb = @WEED@ * (0.7 + 0.6 * hash(stone, 4u));
             }
-            alpha *= 1.0 - smoothstep(0.8, 1.0, side + (shade - 0.5) * 0.3);
+            alpha *= 1.0 - smoothstep(0.55, 1.0, side + (noise(art * 3.0, 19u) - 0.5) * 0.5);
         }
     } else if (made == @TIMBER@) {
         float bevel = toward * smoothstep(0.45, 1.0, side);
@@ -263,11 +277,16 @@ void main() {
             1.0 - smoothstep(0.0, 0.16, min(inside.y, 1.0 - inside.y)));
         float speck = hash(ivec2(floor(art * 20.0)), 12u);
         rgb *= (0.86 + 0.24 * hash(block, 11u)) * (1.0 - 0.3 * joint) * (0.95 + 0.1 * speck);
-    } else if (made == @GRASS@) {
-        float blade = hash(ivec2(floor(art * vec2(8.0, 12.0))), 13u);
-        float tuft = hash(ivec2(floor(art * 1.5)), 14u);
-        rgb *= (0.74 + 0.42 * blade) * (0.86 + 0.24 * tuft) * (0.92 + 0.08 * across);
-        if (hash(ivec2(floor(art * 3.0)), 17u) > 0.9) rgb = mix(rgb, @WEED@ * 1.3, 0.5);
+    } else if (made == @GRASS@ || made == @SLOPE@) {
+        float blade = noise(art * vec2(9.0, 3.0), 13u);
+        float tuft = noise(art * 1.2, 14u);
+        rgb *= (0.66 + 0.6 * blade) * (0.84 + 0.28 * tuft) * (0.96 + 0.04 * across);
+        rgb = mix(rgb, @WEED@ * 1.3, 0.4 * smoothstep(0.7, 0.85, noise(art * 2.5, 17u)));
+        if (made == @SLOPE@) {
+            float down = (1.0 - across) * 0.5;
+            float clump = noise(art * 2.0, 18u);
+            alpha *= 1.0 - smoothstep(@FRAY@, 1.0, down + (clump - 0.5) * 0.5);
+        }
     } else if (made == @PAINT@) {
         float speck = hash(ivec2(floor(art * 14.0)), 15u);
         float streak = hash(ivec2(floor(art * vec2(4.0, 0.7))), 16u);
@@ -288,6 +307,9 @@ WEED_GRAIN = 3.0
 WEED = (0.31, 0.44, 0.2)
 RUSTY_STONE = (0.47, 0.36, 0.27)
 LIGHT = (-0.7071, -0.7071)
+# How much further down from 1 smooth noise (`noise` in SHAPE) is cut to leave a small share of it
+# above: blended between its corners, it gathers round the middle.
+NOISE_SPREAD = 1.5
 
 LIFT_VERTEX = """layout(location = 0) in vec2 corner;
 layout(location = 1) in float lift;
@@ -309,11 +331,14 @@ void main() {
 }
 """
 
-# The track drawn finely averaged down to one pixel of the chunk, shown only where the art pixel
+# The track drawn finely averaged down to the pixels it was laid out at, the pixel of the chunk
+# taking those round it blended by how near each is, as a picture blown up smoothly is (`blown`
+# pixels of the chunk to one laid out, one where they are as many); shown only where the art pixel
 # under it lies on the map and the raised ground showing there lies no further down the map than
 # the track is lifted, by more than HIDDEN_BEYOND (PixelWorld._lay_lifted_track).
 TRACK = """out vec4 colour;
-uniform ivec2 tile;
+uniform ivec2 drawn_origin;
+uniform float blown;
 uniform int quality;
 uniform int scale;
 uniform ivec2 chunk_origin;
@@ -332,13 +357,23 @@ float lift_at(ivec2 art) {
 
 void main() {
     ivec2 pixel = ivec2(floor(gl_FragCoord.xy));
-    ivec2 at = (pixel - tile) * quality;
+    vec2 drawn = (vec2(pixel) + 0.5) / blown - 0.5;
+    ivec2 nearest = ivec2(floor(drawn));
+    vec2 between = drawn - vec2(nearest);
     vec4 sum = vec4(0.0);
     float lift = 0.0;
-    for (int dy = 0; dy < quality; dy++) {
-        for (int dx = 0; dx < quality; dx++) {
-            sum += texelFetch(fine, at + ivec2(dx, dy), 0);
-            lift = max(lift, texelFetch(heights, at + ivec2(dx, dy), 0).r);
+    for (int j = 0; j < 2; j++) {
+        for (int i = 0; i < 2; i++) {
+            float near = (i == 0 ? 1.0 - between.x : between.x)
+                * (j == 0 ? 1.0 - between.y : between.y);
+            if (near <= 0.0) continue;
+            ivec2 at = (nearest + ivec2(i, j) - drawn_origin) * quality;
+            for (int dy = 0; dy < quality; dy++) {
+                for (int dx = 0; dx < quality; dx++) {
+                    sum += near * texelFetch(fine, at + ivec2(dx, dy), 0);
+                    lift = max(lift, texelFetch(heights, at + ivec2(dx, dy), 0).r);
+                }
+            }
         }
     }
     if (sum.a == 0.0) discard;
@@ -389,6 +424,8 @@ def shape_source() -> str:
         "TIMBER": str(TIMBER),
         "MASONRY": str(MASONRY),
         "GRASS": str(GRASS),
+        "SLOPE": str(SLOPE),
+        "FRAY": glsl_number(FRAY),
         "PAINT": str(PAINT),
         "BLOCKS": "vec2({}, {})".format(*map(glsl_number, BLOCKS)),
         "RUST": str(RUST),
@@ -400,7 +437,7 @@ def shape_source() -> str:
         "RUSTY": glsl_number(look.rusty_stones),
         "CRIB": glsl_number(look.crib),
         "WEED_GRAIN": glsl_number(WEED_GRAIN),
-        "WEEDS_FROM": glsl_number(1.0 - look.weeds),
+        "WEEDS_FROM": glsl_number(1.0 - NOISE_SPREAD * look.weeds),
         "WEED": "vec3({}, {}, {})".format(*map(glsl_number, WEED)),
         "RUSTY_STONE": "vec3({}, {}, {})".format(*map(glsl_number, RUSTY_STONE)),
         "SLOPE_LIGHT": glsl_number(look.slope_light),
@@ -511,11 +548,10 @@ def _overlap(one: Box, other: Box) -> bool:
     )
 
 
-def tiles(span: int, quality: int, box: tuple[float, float, float, float]) -> list[tuple]:
+def tiles(span: int, step: int, box: tuple[float, float, float, float]) -> list[tuple]:
     """The parts of a chunk `span` pixels each way the track is drawn finely in, one at a time,
-    each no bigger than a PAGE once `quality` times finer: as left, top, width and height in the
-    chunk's pixels, those overlapping `box` (left, top, right, bottom) only."""
-    step = PAGE // quality
+    each `step` pixels each way at the most: as left, top, width and height in the chunk's
+    pixels, those overlapping `box` (left, top, right, bottom) only."""
     found = []
     for top in range(0, span, step):
         for left in range(0, span, step):
@@ -739,19 +775,25 @@ class StandShader:
         self, shapes: TrackShapes, span: int, inputs: ChunkInputs, region: Region | None
     ) -> None:
         q = shapes.quality
-        corners = shapes.triangles[:, :2] / q
-        box = (*corners.min(axis=0), *corners.max(axis=0))
-        laid = tiles(span, q, box)
+        blown = span / (CHUNK * shapes.scale)
+        corners = shapes.triangles[:, :2] / q * blown
+        box = (*(corners.min(axis=0) - blown), *(corners.max(axis=0) + blown))
+        laid = tiles(span, int((PAGE // q - 2) * blown), box)
         if region is not None:
             laid = [tile for tile in laid if _overlap(tile, region)]
         self._shapes.fill(shapes.triangles)
         self._lifts.fill(shapes.lifts)
         add = (GL_FUNC_ADD, GL_ONE, GL_ONE_MINUS_SRC_ALPHA)
         for left, top, width, height in laid:
-            fine = (0, 0, width * q, height * q)
+            first, last = (
+                [math.floor((v + 0.5) / blown - 0.5) + extra for v in corner]
+                for corner, extra in (((left, top), 0), ((left + width - 1, top + height - 1), 1))
+            )
+            across, down = ((last[k] - first[k] + 1) * q for k in (0, 1))
+            fine = (0, 0, across, down)
             place = {
-                "origin": ("2f", (float(left * q), float(top * q))),
-                "size": ("2f", (float(width * q), float(height * q))),
+                "origin": ("2f", (float(first[0] * q), float(first[1] * q))),
+                "size": ("2f", (float(across), float(down))),
             }
             looks = place | {
                 "chunk_art": ("2f", tuple(float(v) for v in inputs.chunk_origin)),
@@ -781,9 +823,10 @@ class StandShader:
                     (GL_MAX, GL_ONE, GL_ONE),
                 )
             uniforms = {
-                "tile": ("2i", (left, top)),
+                "drawn_origin": ("2i", tuple(first)),
+                "blown": ("1f", (blown,)),
                 "quality": ("1i", (q,)),
-                "scale": ("1i", (shapes.scale,)),
+                "scale": ("1i", (span // CHUNK,)),
                 "chunk_origin": ("2i", inputs.chunk_origin),
                 "relief_origin": ("2i", inputs.relief_origin),
                 "woods_origin": ("2i", inputs.woods_origin),
