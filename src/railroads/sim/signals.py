@@ -562,6 +562,12 @@ class Signals:
         # Of two trains level on one way with their ways set as far, the one earlier here counts
         # as ahead of the other.
         self._order = {id(train): index for index, train in enumerate(trains)}
+        # The trains that set off from a stop and have not yet come out of it whole, FOLLOW_GAP
+        # behind, by the point they set off from (_behind_leaving).
+        self._leaving: dict[Point, list[Train]] = {}
+        for train in trains:
+            if len(train.path) > 1 and train.along < train.length + FOLLOW_GAP:
+                self._leaving.setdefault(_rounded(train.path[0]), []).append(train)
         loose = []
         for train in trains:
             if train.claims_for is not train.path:
@@ -1140,7 +1146,51 @@ class Signals:
                 stand = min(tail, front)
                 if stand < limit:
                     limit, ahead = stand, other
+        stand, leaving = self._behind_leaving(train, limit)
+        if leaving is not None:
+            limit, ahead = stand, leaving
         return max(train.along, limit), ahead
+
+    def _behind_leaving(self, train: Train, limit: float) -> tuple[float, Train | None]:
+        """How far along its path a train may run behind a train going its way that sets off
+        from a stop the train comes to, or sets off from ahead of it (_leads), its way on set,
+        and has not yet come out of it whole: FOLLOW_GAP short of that train's tail, the part of
+        it still in the stop counted as standing back from where it set off, the way the train
+        comes in, so its cars never come out where the train stands. A train still waiting for
+        its way out holds no one back, so stops still hold any number of trains and none waits
+        on another for ever."""
+        if not self._leaving or len(train.path) < 2:
+            return limit, None
+        path, ends = train.path, self.network.ends(train)
+        stand, found = limit, None
+        for k, point in enumerate(path):
+            if ends[k] < train.along - SAME:
+                continue
+            if ends[k] > stand + SAME:
+                break
+            for other in self._leaving.get(_rounded(point), ()):
+                if other is train or other.cleared - SIGNAL_GAP <= other.along + SAME:
+                    continue
+                if k == 0 and not self._leads(other, train, other.along - train.along, 0.0):
+                    continue
+                way_in = _way(path[k - 1], point) if k else _way(point, path[1])
+                way_out = _way(other.path[0], other.path[1])
+                if way_in[0] * way_out[0] + way_in[1] * way_out[1] <= 0:
+                    continue
+                behind = ends[k] + other.along - other.length - FOLLOW_GAP
+                if behind < stand:
+                    stand, found = behind, other
+        return stand, found
+
+
+def _rounded(point: Point) -> Point:
+    """A point on a path, rounded so the same point on two paths is found as one."""
+    return (round(point[0], 6), round(point[1], 6))
+
+
+def _way(a: Point, b: Point) -> Point:
+    """The way from one point to another."""
+    return (b[0] - a[0], b[1] - a[1])
 
 
 def _claim(crossing: Pass, soft: bool = False) -> Claim:
