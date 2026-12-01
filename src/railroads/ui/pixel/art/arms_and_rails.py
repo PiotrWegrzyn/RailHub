@@ -15,7 +15,7 @@ from PIL import Image, ImageChops, ImageDraw
 
 from railroads.ui.pixel.art import grounds
 from railroads.ui.pixel.art.homes import Face, Frame, _ledge
-from railroads.ui.pixel.art.painter import RGB, Painter, Point, Sprite, shade
+from railroads.ui.pixel.art.painter import RGB, Painter, Point, Sprite, ground_turn, shade
 from railroads.ui.pixel.art.parts import METRE, _bar
 
 type Vec = tuple[float, float, float]
@@ -27,6 +27,16 @@ M = METRE
 # Which way in metres (u, v, z) looks straight at the viewer: a face whose outward normal leans
 # this way shows, one leaning away is hidden behind the solid it bounds.
 TOWARDS: Vec = (1.0, -1.0, 1.0)
+
+
+def _towards() -> Vec:
+    """Which way in metres looks straight at the viewer as the models drawn now stand turned on
+    the ground (turned_on_ground): TOWARDS turned back by as much, so the faces in view of a
+    turned model are the ones drawn."""
+    turn = math.radians(ground_turn())
+    if not turn:
+        return TOWARDS
+    return (math.sin(turn) + math.cos(turn), math.sin(turn) - math.cos(turn), 1.0)
 
 
 def _dot(a: Vec, b: Vec) -> float:
@@ -74,7 +84,7 @@ def _face(
     """A flat polygon with its corners in metres, toned by the way it faces, its edge drawn
     `edge` times as dark if given."""
     n = _normal(points)
-    if _dot(n, TOWARDS) < 0:
+    if _dot(n, _towards()) < 0:
         n = (-n[0], -n[1], -n[2])
     tone = shade(colour, _tone(n) * k)
     p.polygon([f.at(*q) for q in points], tone, None if edge is None else shade(tone, edge))
@@ -135,7 +145,7 @@ def _block(
         centre = tuple(sum(q[i] for q in points) / 4 for i in range(3))
         if _dot(n, _minus(centre, middle)) < 0:
             n = (-n[0], -n[1], -n[2])
-        if _dot(n, TOWARDS) <= 1e-9:
+        if _dot(n, _towards()) <= 1e-9:
             continue
         fill = top if is_top and top is not None else colour
         tone = shade(fill, _tone(n))
@@ -170,7 +180,7 @@ def _cylinder(
     best = max(range(steps), key=lambda k: _tone(_ring_normal(e1, e2, turns, k)))
     for k in range(steps):
         n = _ring_normal(e1, e2, turns, k)
-        if _dot(n, TOWARDS) <= 0:
+        if _dot(n, _towards()) <= 0:
             continue
         t0, t1 = turns[k], turns[k + 1]
         tone = _tone(n) + (gloss if k == best else 0.0)
@@ -178,7 +188,7 @@ def _cylinder(
             [f.at(*q) for q in (rim(a, r, t0), rim(b, r1, t0), rim(b, r1, t1), rim(a, r, t1))],
             shade(colour, tone),
         )
-    end, radius, n = (b, r1, w) if _dot(w, TOWARDS) > 0 else (a, r, (-w[0], -w[1], -w[2]))
+    end, radius, n = (b, r1, w) if _dot(w, _towards()) > 0 else (a, r, (-w[0], -w[1], -w[2]))
     p.polygon(
         [f.at(*rim(end, radius, t)) for t in turns[:-1]],
         shade(cap or colour, _tone(n)),
@@ -610,7 +620,7 @@ def _band_round(p: Painter, f: Frame, at: Local, a: float, z: float, r: float, c
         _plus(_plus(at(a, 0, z), es, r * math.cos(t)), (0, 0, 1), r * math.sin(t))
         for t in np.linspace(math.radians(-40), math.radians(200), 12)
     ]
-    shown = [q for q in points if _dot(_minus(q, at(a, 0, z)), TOWARDS) > -0.2]
+    shown = [q for q in points if _dot(_minus(q, at(a, 0, z)), _towards()) > -0.2]
     _line3(p, f, shown, 0.09, colour)
 
 
@@ -1405,7 +1415,7 @@ def _facing(u: float, v: float, way: str, z: float = 0.0) -> Local:
 
 
 def _depth(q: Vec) -> float:
-    return _dot(q, TOWARDS)
+    return _dot(q, _towards())
 
 
 def _beam(p: Painter, f: Frame, a: Vec, b: Vec, wide: float, high: float, colour: RGB) -> None:
@@ -1433,7 +1443,7 @@ def _beam(p: Painter, f: Frame, a: Vec, b: Vec, wide: float, high: float, colour
         centre = tuple(sum(q[i] for q in points) / 4 for i in range(3))
         if _dot(n, _minus(centre, middle)) < 0:
             n = (-n[0], -n[1], -n[2])
-        if _dot(n, TOWARDS) > 1e-9:
+        if _dot(n, _towards()) > 1e-9:
             p.polygon([f.at(*q) for q in points], shade(colour, _tone(n)), shade(colour, 0.55))
 
 
@@ -2129,7 +2139,7 @@ def _wall_run(p: Painter, f: Frame, a: Vec, b: Vec, high: float = WALL_HIGH) -> 
     length = math.dist(a[:2], b[:2])
     w = _unit(_minus(b, a))
     e = (w[1], -w[0], 0.0)
-    if _dot(e, TOWARDS) < 0:
+    if _dot(e, _towards()) < 0:
         e = (-e[0], -e[1], 0.0)
 
     def at(t: float, o: float, z: float) -> Vec:
@@ -2154,7 +2164,7 @@ def _wall_run(p: Painter, f: Frame, a: Vec, b: Vec, high: float = WALL_HIGH) -> 
         [at(0, -0.3, high), at(length, -0.3, high), at(length, 0.3, high), at(0, 0.3, high)],
         ARS_WALL,
     )
-    if _dot(w, TOWARDS) > 0:
+    if _dot(w, _towards()) > 0:
         _face(
             p,
             f,

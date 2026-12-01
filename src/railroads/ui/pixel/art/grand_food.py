@@ -1,11 +1,9 @@
-"""Big and mega wineries, breweries, distilleries, sake breweries, canneries, sugar refineries,
-meat works, sausage makers and cooperages, each drawn as a building of its own: a cream château
-with round towers among terraced vines, a honey-brick brewery of brew towers and copper kettle
-houses crowned with a foaming beer mug, a whitewashed distillery of pagoda kilns, copper stills and
-bonded warehouses, a walled sake brewery of white kura and great cedar vats, a cannery quarter
-round a water tank made like a tin can, a red-brick refinery banded in sugar white and blue among
-its beet, a brick slaughterhouse with a white cold store, a sausage works with smokehouses, and a
-cooperage of stave yards and cask pyramids."""
+"""Parts of the works of the food and drink trades drawn in painter units, which the big works
+(food_works, drink_works) and the mega ones are built from: cannery halls and tin shops, the
+belts that carry their tins, sugar refinery blocks, char houses and loaf stores, slaughter halls,
+cold stores and cattle lairs, a château's house, round tower, press shed and cellar, brewhouses,
+brew towers and malt kilns, malt barns, still houses and bonds, sake kura and shops, cooperages
+and their steam shops, a pork butcher's house and curing hall."""
 
 import itertools
 import math
@@ -29,10 +27,7 @@ from railroads.ui.pixel.art.crafts import (
     _craft_casement,
     _craft_framing,
     _craft_gilt_pig,
-    _craft_log_pile,
     _craft_meat_window,
-    _craft_smokehouse,
-    _craft_sty,
     _hip,
 )
 from railroads.ui.pixel.art.crafts import (
@@ -49,19 +44,14 @@ from railroads.ui.pixel.art.industry import (
     COOPER_WALL,
     DRESSING,
     FOAM,
-    FOOD_APPLE,
     FOOD_BRICK,
     FOOD_CASE,
-    FOOD_CHERRY,
     FOOD_CREAM,
     FOOD_GILT,
     FOOD_GREEN,
-    FOOD_GREEN_APPLE,
     FOOD_IRON,
     FOOD_LABELS,
-    FOOD_PEACH,
     FOOD_RENDER,
-    FOOD_SETTS,
     FOOD_STEEL,
     FOOD_TIN,
     GILT,
@@ -81,7 +71,6 @@ from railroads.ui.pixel.art.industry import (
     SUGAR_BLUE,
     SUGAR_BRICK,
     SUGAR_CREAM,
-    SUGAR_GROUND,
     SUGAR_WHITE,
     SUGI,
     TAR,
@@ -89,34 +78,20 @@ from railroads.ui.pixel.art.industry import (
     WHISKY,
     WINE,
     WINE_ROOF,
-    _brew_dray,
     _brew_louvres,
-    _brew_sign,
     _brew_wheel,
     _brew_window,
-    _butcher_sign,
     _cask,
     _cask_at,
-    _cask_hoops,
     _cask_rack,
-    _cask_raised,
     _cask_stack,
-    _cask_staves,
     _cask_straw,
     _cold_door,
-    _cooper_shavings,
     _drink_mug,
-    _food_basket,
-    _food_cart,
-    _food_cases,
-    _food_retort,
     _food_sign,
-    _food_tank,
-    _food_tinplate,
     _food_wheel,
     _food_window,
     _footing,
-    _meat_wagon,
     _mill_window,
     _north_lights,
     _on_roof,
@@ -128,25 +103,13 @@ from railroads.ui.pixel.art.industry import (
     _sake_roof,
     _stains,
     _still_pagoda,
-    _still_peat,
     _still_pot,
     _still_window,
-    _still_worm,
-    _sugar_awning,
-    _sugar_bags,
-    _sugar_beet,
     _sugar_board,
-    _sugar_display,
     _sugar_loaf,
-    _sugar_siding,
-    _sugar_stack,
-    _sugar_wagon,
     _sugar_window,
-    _wine_cart,
     _wine_press,
-    _wine_vines,
     _wine_window,
-    _works_siding,
 )
 from railroads.ui.pixel.art.painter import (
     BRICK,
@@ -160,7 +123,6 @@ from railroads.ui.pixel.art.painter import (
     WINDOW,
     Painter,
     Point,
-    Sprite,
     Top,
     shade,
 )
@@ -177,127 +139,12 @@ from railroads.ui.pixel.art.parts import (
     _iso,
     _on_wall,
     _patch,
-    _pig,
     _plinth,
     _ridge,
     _tiles,
     _turned,
     _vault,
 )
-
-
-def _food_lay(
-    p: Painter,
-    at: Callable[[float, float], Point],
-    corners: list[tuple[float, float]],
-    surface: str,
-    seed: int = 0,
-    cut: float = 3.0,
-    kerb: bool = False,
-) -> None:
-    """Lays `surface` over the ground inside `corners`, (u, v) in metres of the sprite's ground
-    frame `at`, every corner cut `cut` metres back so the yard follows the work rather than a
-    ruled outline."""
-    outline = []
-    for k, (u, v) in enumerate(corners):
-        for nu, nv in (corners[k - 1], corners[(k + 1) % len(corners)]):
-            t = min(cut / max(math.hypot(nu - u, nv - v), 1e-6), 0.4)
-            outline.append(at(u + (nu - u) * t, v + (nv - v) * t))
-        if math.hypot(*np.subtract(outline[-1], outline[-2])) < 1e-6:
-            outline.pop()
-    grounds.lay(p, outline, surface, kerb=kerb, seed=seed)
-
-
-def big_winery() -> Sprite:
-    """A winery grown into a château: a two-storey house of cream stone under a hipped wine-red
-    roof with dormers, its windows between wine-red shutters and its door up steps under a
-    pediment with a gilt oculus, a round corner tower under a tall wine-red cone, an open press
-    shed with a basket press and racked casks, a cellar vaulted into a grassy bank, grape carts
-    and casks in the gravel court and a vineyard of six rows beside it."""
-    m = METRE
-    p = Painter(62, 48, (28, 30))
-
-    def at(u: float, v: float) -> Point:
-        return _iso(0, 0, (u - 9) * m, (v - 3) * m)
-
-    _food_lay(p, at, [(-1, -5), (25, -5), (25, 4), (-1, 4)], "gravel", 21)
-    p.shadow(18, 5, 5)
-    for k, v in enumerate((9.5, 7, 4.5, 2, -0.5, -3)):
-        _wine_vines(p, *at(-15 + 0.5 * (k % 2), v), 7)
-    _drink_chateau(p, *at(9.5, 9), 19, 10, 2, 7)
-    _drink_round_tower(p, *at(19.5, 3.6), 2.6, 13, 5.5)
-    _drink_press_shed(p, *at(29, 9.5), 9, 6)
-    _drink_cellar(p, *at(28, 0.5), 6, 6)
-    _cask_rack(p, *at(4, 2.2), 6, 2)
-    _wine_cart(p, *at(12, -1.6))
-    _wine_cart(p, *at(17.5, -3.8))
-    wx, wy = at(23, -1)
-    p.blob(wx - 1.4 * m, wy - 0.5 * m, wx + 1.4 * m, wy + 0.7 * m, (126, 58, 74), 150)
-    return p.sprite()
-
-
-def big_brewery() -> Sprite:
-    """A brewery grown into a works of honey brick: a long brewhouse 24 by 10 m with four copper
-    kettles gleaming through its tall arched windows and a vapour stack steaming on its ridge, a
-    brew tower 20 m high crowned with a great mug of beer foaming over its rim, a square malt
-    kiln under a white
-    cowl, a hop-green sign by the door, two drays loaded with casks in the cobbled yard, and a
-    cooperage yard with a cooper's shop, casks being raised and long stacks of oak casks."""
-    m = METRE
-    p = Painter(62, 54, (28, 32))
-
-    def at(u: float, v: float) -> Point:
-        return _iso(0, 0, (u - 10) * m, (v - 2) * m)
-
-    _food_lay(p, at, [(-10, -8), (24, -8), (36, -3), (36, 13), (22, 13), (-10, 3)], "setts", 23)
-    p.shadow(20, 6, 5)
-    _drink_kiln(p, *at(-12.5, 8.5), 7, 9, BREW_BRICK, MALT_TILE, HOP, pagoda=False)
-    house = _drink_brewhouse(p, *at(4, 8), 24, 10, 11, 4)
-    _drink_cooper_shed(p, *at(30, 9.5), 9, 6, 4.5)
-    _drink_tower(p, *at(19.25, 7.5), 6.5, 7, 20, 4.0)
-    _brew_sign(p, *_on_wall(house[0], house[1], 0.012, 2.4 * m))
-    _cask_staves(p, *at(26, 2.5), 8)
-    _cask_staves(p, *at(26, 4.2), 6)
-    for u, v in ((29, 4.6), (31, 3.4)):
-        _cask_raised(p, *at(u, v))
-    _cask_raised(p, *at(33, 4.8), fire=True)
-    for k, rows in enumerate(((8, 7, 6), (7, 6))):
-        _cask_stack(p, *at(25 + 1.2 * k, -0.4 - 2.2 * k), rows)
-    _brew_dray(p, *at(-6, -2.2))
-    _brew_dray(p, *at(5, -5.6))
-    for u, v in ((-8, -6.2), (-7, -7)):
-        _cask(p, *at(u, v), "up")
-    return p.sprite()
-
-
-def big_distillery() -> Sprite:
-    """A distillery grown into a works, whitewashed over tarred plinths under slate: a malt kiln
-    crowned with a pagoda ventilator, a long malt barn with a black board lettered in gold, a
-    still house with its amber doors open on three onion-shaped copper stills and worm tubs at
-    its end, a low bonded warehouse with numbered black doors, a peat yard of neat stacks, and
-    oak casks in long pyramids in the gravel yard."""
-    m = METRE
-    p = Painter(62, 50, (28, 32))
-
-    def at(u: float, v: float) -> Point:
-        return _iso(0, 0, (u - 7) * m, (v - 2) * m)
-
-    _food_lay(p, at, [(-15, -9), (31, -9), (31, 3), (-15, 3)], "gravel", 26)
-    p.shadow(20, 6, 5)
-    _drink_kiln(p, *at(-9, 9), 6, 8, WHITEWASH, STILL_SLATE, WHISKY, pagoda=True)
-    _drink_malt_barn(p, *at(3, 8.5), 18, 7, 7)
-    _drink_still_house(p, *at(19, 7), 14, 8, 7.5, 3)
-    for v in (4.6, 8.6):
-        _still_worm(p, *at(27.8, v))
-    _drink_bond(p, *at(-3, -3), 22, 7, 5.5, (1, 2))
-    for u, v in ((11, -5.5), (14.4, -7.4)):
-        _still_peat(p, *at(u, v))
-    _cask_stack(p, *at(19, -2.2), (6, 5, 4))
-    _cask_stack(p, *at(22, -6.4), (5, 4))
-    for u, v in ((26.6, -3.4), (27.4, -4.4), (13.6, -1.6)):
-        _cask(p, *at(u, v), "up")
-    return p.sprite()
-
 
 type At3 = Callable[[float, float, float], Point]
 
@@ -752,54 +599,6 @@ def _food_fruit(
                 p.blob(cx - 0.13 * m, cy - 0.15 * m, cx, cy - 0.03 * m, shade(colour, 1.22))
 
 
-def big_food_plant() -> Sprite:
-    """A big cannery: a long cream cannery hall with a clerestory and a painted name board, a
-    taller second hall turning its gabled front to the yard, and beside them the brick tin shop
-    under its north lights where the cans are made, with bundles of bright tinplate at its door.
-    A row of steel retorts steams in the yard; a long belt carries a file of tins from the second
-    hall over the yard to a van at the siding, where wagons of fruit wait, a farm cart brings
-    more, and behind it all stands a big water tank on a steel trestle, made and painted like a
-    giant tin can."""
-    m = METRE
-    p = Painter(55, 35, (24, 19))
-
-    def at(u: float, v: float) -> Point:
-        return _iso(0, 0, (u - 15) * m, (v - 6) * m)
-
-    def up(u: float, v: float, z: float) -> Point:
-        x, y = at(u, v)
-        return x, y - z * m
-
-    _food_lay(p, at, [(-11, 6), (-11, 18), (36, 23), (40, 19), (40, -8.5), (-1, -8.5)], "setts", 29)
-    p.shadow(20, 6, 6)
-    _food_can_shop(p, *at(-5.5, 12.5), 9, 9)
-    _food_hall(p, *at(10, 11), 20, 12, 9, 1, True)
-    _food_gable_hall(p, *at(28, 12), 12, 18, 11, False)
-    _food_tank(p, *at(37.6, 19.4), 1.3, 10)
-    _food_tinplate(p, *at(-8.2, 5.6), 3)
-    _food_tinplate(p, *at(-5.6, 6.4), 2)
-    _food_tinplate(p, *at(-3.2, 5.2), 2)
-    for k, v in enumerate((3.0, 0.8, -1.4)):
-        _food_retort(p, *at(12.6, v), 6, 0.9, k != 1)
-    for v in (3.0, 0.8, -1.4):
-        _bar(p, up(14.2, v, 2.2), up(14.2, v, 2.95), 0.12 * m, (78, 80, 88))
-    _bar(p, up(14.2, -2.2, 2.95), up(14.2, 4.9, 2.95), 0.2 * m, (78, 80, 88))
-    _food_belt(p, up, (28, 2.9, 6.8), (28, -5.4, 3.9))
-    _sugar_siding(p, at(4, -6.6), at(40, -6.6))
-    for u in (8.6, 15.4):
-        _sugar_wagon(p, *at(u, -6.6), (FOOD_APPLE, FOOD_GREEN_APPLE, FOOD_PEACH))
-    _food_van(p, *at(27.6, -6.6))
-    _food_cases(p, *up(32.2, -4.4, 0), (2, 1), 1)
-
-    def fruit(on_bed: Callable[[float, float], Point]) -> None:
-        _food_fruit(p, on_bed, (FOOD_APPLE, FOOD_PEACH, FOOD_CHERRY))
-
-    for u, v, load in ((0.4, -0.6, FOOD_CHERRY), (2.0, 0.6, FOOD_PEACH), (5.2, 0.2, FOOD_APPLE)):
-        _food_basket(p, *at(u, v), load)
-    _food_cart(p, *at(1.4, -2.6), 3.4, 0.5, FOOD_SETTS, fruit)
-    return p.sprite()
-
-
 SUGAR_RENDER: RGB = (238, 236, 228)
 
 SUGAR_WATER: RGB = (78, 124, 150)
@@ -1098,49 +897,6 @@ def _sugar_flume(p: Painter, at: At3, start: tuple[float, float], end: tuple[flo
         [point(0, near, 0), point(1, near, 0), point(1, near, 0.5), point(0, near, 0.5)],
         shade(concrete, 0.88 if along_u else 0.74),
     )
-
-
-def big_sugar_refinery() -> Sprite:
-    """A big sugar refinery: a long red-brick block of six storeys, banded and windowed in white
-    over a ground floor rendered white with blue shutters and a long blue name board, its blue
-    taking-in doors stacked under a hoist, rises between two cream char-house towers, and the
-    square stack of its boilers rises behind it banded in white. Beside it stands the white
-    sugarloaf store, racks of sugarloaves in blue paper showing through its arcade; a striped
-    blue-and-white awning shades the dispatch door, where more loaves stand on a stepped stand,
-    sacks wait and a dray is loaded, and before it a beet train stands at the siding by two long
-    beet clamps."""
-    m = METRE
-    p = Painter(53, 58, (24, 42))
-
-    def at(u: float, v: float) -> Point:
-        return _iso(0, 0, (u - 17) * m, (v - 2) * m)
-
-    _food_lay(p, at, [(-7.5, 0), (-0.5, -11.5), (14, -11.5), (14, 9.5), (-7.5, 9.5)], "earth", 31)
-    _food_lay(p, at, [(12, -11.5), (44.5, -11.5), (44.5, 9.5), (12, 9.5)], "setts", 31)
-    p.shadow(20, 7, 6)
-    _sugar_stack(p, *at(9, 15.5), 56 * m)
-    _sugar_char_house(p, *at(-3.5, 3.5), 7, 26)
-    main = _sugar_block(p, *at(14, 6), 28, 12, 18, 8, (0.03, 0.66), False)
-    _sugar_char_house(p, *at(31.5, 3.5), 7, 24)
-    _sugar_store(p, *at(39.5, 4.5), 9, 9, 8)
-    _sugar_beet(p, *at(5.4, -2.6), 10, 3.4, 2.2)
-    _sugar_beet(p, *at(-2.6, -4.2), 6, 3.0, 1.8)
-    t = 8.5 / 11
-    _sugar_awning(p, main[0], main[1], (t - 0.055, t + 0.055), 14.2 * m, 1.7, 1.0)
-    _sugar_display(p, *at(16.2, -1.6), 3)
-    _sugar_bags(p, *at(23.8, -1.2), (2, 1))
-    _sugar_bags(p, *at(25.0, -2.6), (3, 2, 1))
-
-    def loaves(on_bed: Callable[[float, float], Point]) -> None:
-        for w in (0.42, -0.3):
-            for s in np.linspace(-1.2, 1.2, 5):
-                _sugar_loaf(p, *on_bed(s + w * 0.3, w), 1.0 * m)
-
-    _food_cart(p, *at(17.0, -4.8), 3.4, 0.3, SUGAR_GROUND, loaves)
-    _sugar_siding(p, at(1, -9.2), at(44, -9.2))
-    for u in (6.0, 12.6, 19.2, 25.8):
-        _sugar_wagon(p, *at(u, -9.2))
-    return p.sprite()
 
 
 STEER: tuple[RGB, RGB] = ((138, 84, 50), (96, 58, 36))
@@ -1553,107 +1309,6 @@ def _meat_office(p: Painter, x: float, y: float, length: float, depth: float) ->
     _gable_across(p, bay, 2.8 * m, MILL_SLATE, shade(BRICK, 1.04))
     ox, oy = _on_wall(b_left, b_front, 0.5, -1.3 * m)
     _meat_gilt_ox(p, ox, oy, 1.9 * m)
-
-
-def big_meat_factory() -> Sprite:
-    """A big meat works round a yard: two red-brick slaughter halls with tidy rows of
-    round-headed windows under cream arches and slate roofs with louvred vents, the butcher's
-    sign of a white ox head on an oxblood board hung from a bracket, cattle lairs of four pens of
-    brown steers under a long lair roof, a larger white-tiled cold store with insulated doors and
-    two refrigerating plants on its roof, a loading dock with a meat wagon at it, and a siding
-    with white refrigerator vans."""
-    m = METRE
-    p = Painter(60, 50, (31, 34))
-
-    def at(u: float, v: float) -> Point:
-        return _iso(0, 0, (u - 18) * m, (v - 4) * m)
-
-    _food_lay(p, at, [(18, -9), (44, -9), (44, 1.5), (18, 1.5)], "setts", 34)
-    p.shadow(22, 5.5, 2)
-    _meat_hall(p, *at(26, 11), (8 * m, 18 * m, 9 * m), (1,))
-    hall = _meat_hall(p, *at(9, 4.5), (20 * m, 9 * m, 9 * m), (1, 4))
-    _butcher_sign(p, *_on_wall(hall[0], hall[1], 0.02, 1.6 * m))
-    _meat_cold_store(p, *at(37, 6), (10 * m, 9 * m, 9 * m), 2)
-    _meat_lairs(p, *at(-3, -12), 4, (2, 1))
-    _meat_dock(p, *at(31.5, -1.2), 21)
-    _meat_wagon(p, *at(24, -4))
-    _works_siding(p, at(20, -7.5), at(44, -7.5))
-    for u in (30, 38.5):
-        _meat_van(p, *at(u, -7.5))
-    return p.sprite()
-
-
-def big_sausage_maker() -> Sprite:
-    """A smoked-meats works: on the street a pork butcher's house of two half-timbered storeys
-    over its shop, the shop front in white tiles with windows of sausages and hams under red and
-    pink awnings; behind it a curing hall of smoke-browned brick; two smokehouses with wood smoke
-    seeping from their louvred lanterns and beech logs stacked before them; and a delivery yard
-    behind a brick wall, entered through a gateway with the gilt pig standing on its iron arch,
-    where a white meat wagon waits to be loaded and pink pigs root in a pen by their sty."""
-    m = METRE
-    p = Painter(56, 46, (28, 30))
-
-    def at(u: float, v: float) -> Point:
-        return _iso(0, 0, (u - 20) * m, (v - 12) * m)
-
-    _food_lay(p, at, [(-1, -2), (14, -2), (14, 10), (-1, 10)], "setts", 36, 2.0)
-    _food_lay(p, at, [(14, -1.5), (41, -1.5), (41, 17), (14, 17)], "earth", 36)
-    _craft_curing_hall(p, *at(16, 20.5), 22 * m, 9 * m, 7 * m)
-    _craft_smokehouse(p, *at(31.5, 22), 7)
-    _craft_smokehouse(p, *at(37, 22), 7)
-    for u in (31.5, 37):
-        _craft_log_pile(p, *at(u, 18.8), 3.2 * m, 1.5 * m)
-    _meat_wagon(p, *at(23, 9))
-    pen = (at(30, 2), at(40, 2), at(40, 11), at(30, 11))
-    near_left, near_right, far_right, far_left = pen
-    grounds.lay(p, list(pen), "mud", fray=0.4, seed=37)
-    _fence(p, near_left, far_left, METRE)
-    _fence(p, far_left, far_right, METRE)
-    _craft_sty(p, *at(38, 9.5))
-    _pig(p, *at(35, 6.5), BEAST, 1)
-    _pig(p, *at(32.5, 4.5), BEAST, -1)
-    _pig(p, *at(36.5, 3.5), BEAST, -1)
-    _fence(p, near_left, near_right, METRE)
-    _fence(p, near_right, far_right, METRE)
-    _craft_butcher_house(p, *at(7, 5.5), 13 * m, 8 * m, 2)
-    _craft_street_wall(p, at(15, -0.5), at(19, -0.5))
-    _craft_street_wall(p, at(24, -0.5), at(41, -0.5))
-    _craft_pig_gate(p, *at(21.5, -0.5), 5, 3.0)
-    return p.sprite()
-
-
-def big_barrel_maker() -> Sprite:
-    """A cooperage grown into a works: a long weatherboarded oak cooper's shop under an iron-grey
-    roof with its doors open on a cask inside and hoops leant against its wall, an iron-clad steam
-    shop breathing steam with an upright boiler beside it, a stave yard of seasoning cribs, casks
-    being raised and fired in the yard, and long pyramids of finished oak casks."""
-    m = METRE
-    p = Painter(60, 42, (27, 26))
-
-    def at(u: float, v: float) -> Point:
-        return _iso(0, 0, (u - 8) * m, (v - 3) * m)
-
-    _food_lay(p, at, [(-16, -6), (31, -6), (31, 4), (-6, 4), (-6, 10), (-16, 10)], "earth", 40)
-    _cooper_shavings(
-        p, [at(u, v) for u, v in ((6, 2), (8.4, 0.4), (19, -1), (21.5, -3.4), (3, -0.6), (12, 2.6))]
-    )
-    p.shadow(18, 5, 5)
-    for row in range(3):
-        for k in range(5):
-            _cask_staves(p, *at(-14 + 1.8 * k, 8.6 - 2.0 * row), 16 - 5 * ((k + row) % 2))
-    shop = _drink_cooper_shed(p, *at(9, 8), 18, 8, 5)
-    _cask_hoops(p, *_on_wall(shop[0], shop[1], 0.06, 5 * m), (0.5, 0.45, 0.42, 0.5, 0.45))
-    _drink_steam_shop(p, *at(23, 8.5), 8, 6)
-    _drink_boiler(p, *at(28.6, 6))
-    for u, v in ((17.6, 1.8), (19.6, 0.4)):
-        _cask_raised(p, *at(u, v))
-    _cask_raised(p, *at(23, -0.6), fire=True)
-    _cask_raised(p, *at(25.4, -2.6), fire=True)
-    _cask_stack(p, *at(1, 1.2), (12, 11, 10))
-    _cask_stack(p, *at(2.5, -3.2), (10, 9))
-    for u, v in ((-6, -2.4), (-5.2, -3.4), (-6.8, -4.2)):
-        _cask(p, *at(u, v), "up")
-    return p.sprite()
 
 
 COWL_WHITE: RGB = (240, 236, 226)
@@ -2837,32 +2492,6 @@ def _drink_bales(p: Painter, x: float, y: float, rows: tuple[int, ...]) -> None:
             u = (k + 0.5 * level) * gap
             bx, by = _cask_at(x, y, u, 0, level * 1.7 * r)
             _drink_drum(p, bx, by, 0.9, r, RICE_STRAW, (0.25, -0.25), shade(RICE_STRAW, 0.6), False)
-
-
-def big_sake_brewery() -> Sprite:
-    """A sake brewery grown into a works: two kura storehouses of white plaster over namako bases
-    of grey tiles under heavy roofs of dark kawara, a shop of black charred timber with an
-    indigo noren over its door and a green sugidama under its eaves, a stepped stack of red-
-    labelled komodaru, rice bales piled by the kura door and two great cedar vats drying on their
-    sides in the yard."""
-    m = METRE
-    p = Painter(60, 40, (27, 26))
-
-    def at(u: float, v: float) -> Point:
-        return _iso(0, 0, (u - 10) * m, (v - 3) * m)
-
-    _food_lay(p, at, [(-11, -6), (34, -6), (34, 3), (20, 3), (20, 5.5), (-11, 5.5)], "gravel", 42)
-    p.shadow(18, 5, 4)
-    _drink_kura(p, *at(9, 9.5), 20, 7, 7)
-    _drink_kura(p, *at(27.5, 6.5), 13, 7, 6.5, door=False)
-    _drink_komodaru(p, *at(2, 4.6), (6, 5))
-    _drink_bales(p, *at(13, 4.4), (5, 4, 3))
-    _drink_sake_shop(p, *at(-5, 2.4), 8, 5, 1)
-    for u in (22.5, 26.5):
-        _drink_drum(p, *at(u, -2.4), 2.2, 1.2, CEDAR, (0.7, -0.7), BAMBOO, True)
-    for u, v in ((5, -1.6), (5.9, -2.6)):
-        _cask_straw(p, *at(u, v))
-    return p.sprite()
 
 
 CURING_BRICK: RGB = (152, 92, 70)

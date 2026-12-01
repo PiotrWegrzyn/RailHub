@@ -21,7 +21,7 @@ from itertools import pairwise
 
 from PIL import Image, ImageDraw, ImageFilter
 
-from railroads.ui.pixel.art.aircraft import EYE, _air_dot, _air_lit, _air_normal
+from railroads.ui.pixel.art.aircraft import _air_dot, _air_eye, _air_lit, _air_normal
 from railroads.ui.pixel.art.arms_and_rails import _clip, _face, _round
 from railroads.ui.pixel.art.grounds import lay, lay_ground
 from railroads.ui.pixel.art.homes import Face, Frame, Wall, _brickwork, _hall, _ledge, _pane, _rod
@@ -159,7 +159,7 @@ def _el_solid(
         c = tuple(sum(q[i] for q in points) / len(points) for i in range(3))
         if _air_dot(n, (c[0] - middle[0], c[1] - middle[1], c[2] - middle[2])) < 0:
             n = (-n[0], -n[1], -n[2])
-        if _air_dot(n, EYE) <= 1e-6:
+        if _air_dot(n, _air_eye()) <= 1e-6:
             continue
         tone = _air_lit(fill, n, gloss)
         p.polygon([f.at(*q) for q in points], tone, None if edge is None else shade(tone, edge))
@@ -751,7 +751,7 @@ def _el_drum(
     e1 = (-av, au, 0.0)
     half = r * 0.55
     ends = [(u + au * s, v + av * s, r) for s in (-half, half)]
-    if _air_dot((au, av, 0.0), EYE) > 0:
+    if _air_dot((au, av, 0.0), _air_eye()) > 0:
         far, near, out = ends[0], ends[1], (au, av, 0.0)
     else:
         far, near, out = ends[1], ends[0], (-au, -av, 0.0)
@@ -879,7 +879,7 @@ def _el_car(
     for a in (-0.35,):
         _el_rod(p, f, at(a, 0.72 * shown, 0.95), at(a, 0.7 * shown, 1.42), 0.07, roof)
     grille = [at(2.16, -0.4, 0.42), at(2.16, 0.4, 0.42), at(2.16, 0.4, 0.66), at(2.16, -0.4, 0.66)]
-    if _air_dot((math.cos(heading), -math.sin(heading), 0.0), EYE) > 0:
+    if _air_dot((math.cos(heading), -math.sin(heading), 0.0), _air_eye()) > 0:
         p.polygon([f.at(*q) for q in grille], EL_CHROME)
         for side in (-0.58, 0.58):
             x, y = f.at(*at(2.17, side, 0.62))
@@ -959,7 +959,7 @@ def _el_lorry(
         at(2.27, 0.85, 2.55),
         at(2.27, -0.85, 2.55),
     ]
-    if _air_dot((math.cos(heading), -math.sin(heading), 0.0), EYE) > 0:
+    if _air_dot((math.cos(heading), -math.sin(heading), 0.0), _air_eye()) > 0:
         p.polygon([f.at(*q) for q in screen], EL_CAB_GLASS)
         grille = [
             at(3.66, -0.4, 0.85),

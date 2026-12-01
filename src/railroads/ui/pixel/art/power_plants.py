@@ -22,9 +22,9 @@ from PIL import Image, ImageChops, ImageDraw
 from railroads.ui.pixel.art import grounds
 from railroads.ui.pixel.art.aircraft import (
     AIR_SITE,
-    EYE,
     _air_cast,
     _air_clipped,
+    _air_eye,
     _air_hexagon,
     _air_lit,
     _air_normal,
@@ -62,7 +62,7 @@ def _pw_at(u: float, v: float, z: float = 0.0) -> Point:
 
 
 def _pw_toward(n: P3) -> bool:
-    return n[0] * EYE[0] + n[1] * EYE[1] + n[2] * EYE[2] > 1e-6
+    return n[0] * _air_eye()[0] + n[1] * _air_eye()[1] + n[2] * _air_eye()[2] > 1e-6
 
 
 def _pw_face(

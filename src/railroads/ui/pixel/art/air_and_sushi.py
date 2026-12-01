@@ -16,7 +16,6 @@ from dataclasses import dataclass
 from railroads.ui.pixel.art import grounds
 from railroads.ui.pixel.art.aircraft import (
     AIR_SITE,
-    EYE,
     JET,
     AirPose,
     Facet,
@@ -24,6 +23,7 @@ from railroads.ui.pixel.art.aircraft import (
     _air_block,
     _air_cast,
     _air_dot,
+    _air_eye,
     _air_prism,
     _air_radius,
     _air_segment_in,
@@ -392,7 +392,7 @@ def _ap_tunnel(p: Painter, start: P3, cab: AirPose, sign: bool, wheels_at: float
                 (120, 124, 130),
             )
         )
-    toward = _air_dot(pose.at(1, 0, 0), EYE) > _air_dot(pose.at(0, 0, 0), EYE)
+    toward = _air_dot(pose.at(1, 0, 0), _air_eye()) > _air_dot(pose.at(0, 0, 0), _air_eye())
 
     def sections() -> None:
         parts = [
@@ -569,7 +569,11 @@ def _ap_bus(pose: AirPose) -> list[list[Facet]]:
     body = _air_solid(pose, -4.5, 4.5, -1.25, 1.25, 1.1, 3.0, (240, 242, 244), 0.5)
     near = _ap_near(pose)
     glass = [_ap_quad(pose, -4.2, 3.6, near * 1.26, 1.55, 2.6, (40, 52, 66), 0.9)]
-    end = 4.51 if _air_dot(pose.at(1, 0, 0), EYE) > _air_dot(pose.at(0, 0, 0), EYE) else -4.51
+    end = (
+        4.51
+        if _air_dot(pose.at(1, 0, 0), _air_eye()) > _air_dot(pose.at(0, 0, 0), _air_eye())
+        else -4.51
+    )
     front = AirPose(*pose.at(end, 0, 0)[:2], pose.heading + 90, 0)
     glass.append(_ap_quad(front, -1.1, 1.1, 0, 1.3 if end > 0 else 1.6, 2.7, (40, 52, 66), 0.9))
     roof = _air_solid(pose, -1.5, 1.2, -0.8, 0.8, 3.0, 3.35, (214, 218, 222), 0.3)
@@ -606,7 +610,7 @@ def _ap_fence(p: Painter, a: tuple[float, float], b: tuple[float, float]) -> Non
 def _ap_depth(groups: Sequence[Sequence[Facet]]) -> float:
     """How far back a vehicle stands, for drawing the furthest first."""
     points = [q for g in groups for f in g for q in f.points]
-    return -sum(_air_dot(q, EYE) for q in points) / max(1, len(points))
+    return -sum(_air_dot(q, _air_eye()) for q in points) / max(1, len(points))
 
 
 # The sushi hut ---------------------------------------------------------------------------

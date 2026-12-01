@@ -7,7 +7,6 @@ from collections.abc import Callable
 import numpy as np
 
 from railroads.ui.pixel.art import grounds
-from railroads.ui.pixel.art.commerce import _planks
 from railroads.ui.pixel.art.painter import (
     BRICK,
     CHIMNEY_SHARE,
@@ -24,6 +23,7 @@ from railroads.ui.pixel.art.painter import (
     Top,
     chimney_top,
     shade,
+    turned_about,
 )
 from railroads.ui.pixel.art.parts import (
     BEAST,
@@ -249,125 +249,6 @@ def _tall_chimney(p: Painter, x: float, y: float, tall: float, girth: float = 1)
     _smoke(p, x + 1, foot - shaft - 4, (206, 206, 212), 2)
 
 
-def factory() -> Sprite:
-    """A Victorian brick factory, 28 by 13 m and two storeys high: rows of tall iron-framed
-    windows with round heads under cream brick arches between pilasters, a north-light roof of
-    seven glazed teeth, a stair tower at its end with a clock under a slate pyramid, an engine
-    house with a tall round chimney smoking behind it, a big arched loading door with a hoist
-    over it and a cart track worn out of it, and a cinder yard of crated goods, sawn planks and
-    steel girders."""
-    m = METRE
-    p = Painter(48, 46, (24, 31))
-
-    def at(u: float, v: float) -> Point:
-        return _iso(0, 0, (u - 16.5) * m, (v - 6.5) * m)
-
-    length, depth, high = 28 * m, 13 * m, 9.5 * m
-    grounds.lay(p, [at(26, -4), at(36.5, -4), at(36.5, 13), at(26, 13)], "cinders")
-    foot = _footing(*at(14, 6.5), length, depth)
-    _bed(p, foot)
-    _bed(p, _footing(*at(-2.5, 2.5), 5 * m, 5 * m), margin=0.5)
-    p.shadow(17, 5, 4)
-    _track(p, foot[0], foot[1], (0.6, 0.72), 6)
-    _tall_chimney(p, *at(28, 17), 45 * m)
-    tower = p.hall(*at(-2.5, 2.5), 5 * m, 5 * m, 17 * m, MILL_BRICK, None)
-    t_left, t_front, t_right, _ = tower
-    _plinth(p, tower, 17 * m, MILL_BRICK)
-    for a, b in ((t_left, t_front), (t_front, t_right)):
-        for drop in (0.3 * m, 4.9 * m):
-            _bar(p, _on_wall(a, b, 0, drop), _on_wall(a, b, 1, drop), 0.3 * m, DRESSING)
-        for t in (0.03, 0.97):
-            _bar(p, _on_wall(a, b, t, 0), _on_wall(a, b, t, 16.3 * m), 0.35 * m, DRESSING)
-        for head in (6 * m, 10 * m, 13.6 * m):
-            _mill_window(p, a, b, 5 * m, 0.5, 1 * m, (head, head + 1.9 * m))
-    cx, cy = _on_wall(t_left, t_front, 0.5, 2.6 * m)
-    p.ellipse(cx - 1.5 * m, cy - 1.5 * m, cx + 1.5 * m, cy + 1.5 * m, DRESSING)
-    p.ellipse(cx - 1.2 * m, cy - 1.2 * m, cx + 1.2 * m, cy + 1.2 * m, (246, 242, 230))
-    _bar(p, (cx, cy), (cx, cy - 0.95 * m), 0.14 * m, (30, 30, 34))
-    _bar(p, (cx, cy), (cx + 0.65 * m, cy + 0.2 * m), 0.14 * m, (30, 30, 34))
-    apex = ((t_left[0] + t_right[0]) / 2, (t_left[1] + t_right[1]) / 2 - 4 * m)
-    p.polygon([t_left, t_front, apex], MILL_SLATE, shade(MILL_SLATE, 0.6))
-    p.polygon([t_front, t_right, apex], shade(MILL_SLATE, 0.72), shade(MILL_SLATE, 0.5))
-    _bar(p, apex, (apex[0], apex[1] - 2 * m), 0.12 * m, (50, 50, 56))
-    p.polygon(
-        [
-            (apex[0], apex[1] - 2 * m),
-            (apex[0] + 1.2 * m, apex[1] - 1.7 * m),
-            (apex[0], apex[1] - 1.3 * m),
-        ],
-        (214, 170, 70),
-    )
-    top = p.hall(*at(14, 6.5), length, depth, high, MILL_BRICK, None)
-    left, front, right, _ = top
-    _plinth(p, top, high, MILL_BRICK, 0.7 * m)
-    _stains(p, left, front, high, (0.05, 0.31, 0.55, 0.93), shade(MILL_BRICK, 0.66), 1.6 * m)
-    bays = 8
-    for a, b in ((left, front), (front, right)):
-        for drop, wide in ((0, 0.5 * m), (4.6 * m, 0.25 * m)):
-            _bar(
-                p,
-                _on_wall(a, b, 0, drop + wide / 2),
-                _on_wall(a, b, 1, drop + wide / 2),
-                wide,
-                DRESSING,
-            )
-    for k in range(bays + 1):
-        t = k / bays
-        _bar(
-            p,
-            _on_wall(left, front, t, 0.5 * m),
-            _on_wall(left, front, t, high),
-            0.5 * m,
-            shade(MILL_BRICK, 0.86),
-        )
-    door = 5
-    for k in range(bays):
-        t = (k + 0.5) / bays
-        if k == door:
-            continue
-        _mill_window(p, left, front, length, t, 1.5 * m, (1.3 * m, 3.9 * m))
-        _mill_window(p, left, front, length, t, 1.7 * m, (5.4 * m, 8.4 * m))
-    t = (door + 0.5) / bays
-    p.polygon(_round_head(left, front, length, t, 3.6 * m, 4.9 * m, high), DRESSING)
-    p.polygon(_round_head(left, front, length, t, 3 * m, 5.2 * m, high), DOORWAY)
-    _patch(p, left, front, (t - 0.054, t - 0.002), (6.6 * m, high), DOOR)
-    for s in (t - 0.04, t - 0.02):
-        _bar(
-            p,
-            _on_wall(left, front, s, 6.6 * m),
-            _on_wall(left, front, s, high),
-            0.06 * m,
-            shade(DOOR, 0.7),
-        )
-    _patch(p, left, front, (t - 0.03, t + 0.03), (1.3 * m, 3.9 * m), DOOR)
-    beam = _on_wall(left, front, t, 0.9 * m)
-    _bar(p, beam, (beam[0] - 1.6 * m, beam[1] + 0.8 * m), 0.2 * m, (54, 50, 50))
-    hook = (beam[0] - 1.5 * m, beam[1] + 0.8 * m)
-    _bar(p, hook, (hook[0], hook[1] + 2.4 * m), 0.05 * m, (40, 38, 38))
-    for k in range(3):
-        t = (k + 0.5) / 3
-        _mill_window(
-            p, front, right, depth, t, 1.5 * m, (1.3 * m, 3.9 * m), shade(MILL_GLASS, 0.85)
-        )
-        _mill_window(
-            p, front, right, depth, t, 1.7 * m, (5.4 * m, 8.4 * m), shade(MILL_GLASS, 0.85)
-        )
-    _north_lights(p, top, 7, 2.8 * m, MILL_SLATE, MILL_BRICK)
-    engine = p.hall(*at(31, 9.5), 6 * m, 7 * m, 6 * m, MILL_BRICK, None)
-    e_left, e_front, e_right, _ = engine
-    _plinth(p, engine, 6 * m, MILL_BRICK, 0.6 * m)
-    _bands(p, e_left, e_front, e_right, 0.3 * m, DRESSING, shade(DRESSING, 0.78))
-    _mill_window(p, e_left, e_front, 6 * m, 0.5, 2 * m, (1.2 * m, 4.6 * m))
-    _patch(p, e_front, e_right, (0.3, 0.7), (2.4 * m, 6 * m), DOORWAY)
-    p.gable(engine, 2.2 * m, MILL_SLATE, MILL_BRICK)
-    _roof_rows(p, engine, 2.2 * m, MILL_SLATE)
-    _girders(p, *at(33, 2), 6, 3)
-    _planks(p, *at(28.5, -1.5), 5, 1)
-    _crates(p, *at(34, -2.5), (3, 2, 1))
-    _crates(p, *at(18.5, -3.5), (2, 1))
-    return p.sprite()
-
-
 WORKS_IRON: RGB = (70, 78, 80)
 WORKS_STONE: RGB = (178, 170, 156)
 WORKS_SLEEPER: RGB = (86, 66, 50)
@@ -477,30 +358,6 @@ def _works_pyramid(p: Painter, top: Top, rise: float, vane: bool = True) -> Poin
             (214, 170, 70),
         )
     return apex
-
-
-def _works_tower(p: Painter, x: float, y: float, side: float, tall: float) -> None:
-    """A red-brick clock and water tower `side` square and `tall` high standing on (x, y): cream
-    quoins and bands, tiers of round-headed windows, a clock face on each side under an iron
-    water tank riveted in bands, and a slate pyramid with a gilt vane on top."""
-    m = METRE
-    tower = p.hall(x, y, side, side, tall, MILL_BRICK, None)
-    left, front, right, _ = tower
-    _plinth(p, tower, tall, MILL_BRICK)
-    for a, b in ((left, front), (front, right)):
-        for drop in (0.3 * m, 5.4 * m):
-            _bar(p, _on_wall(a, b, 0, drop), _on_wall(a, b, 1, drop), 0.3 * m, DRESSING)
-        for t in (0.03, 0.97):
-            _bar(p, _on_wall(a, b, t, 0), _on_wall(a, b, t, tall - 0.7 * m), 0.35 * m, DRESSING)
-        for head in np.arange(7 * m, tall - 3 * m, 4 * m):
-            _mill_window(p, a, b, side, 0.5, 1.1 * m, (head, head + 2 * m))
-    for a, b in ((left, front), (front, right)):
-        _works_clock(p, *_on_wall(a, b, 0.5, 2.8 * m), 1.3 * m)
-    tank = p.hall(x, y - tall, side + 1 * m, side + 1 * m, 3.4 * m, WORKS_IRON, None)
-    t_left, t_front, t_right, _ = tank
-    for drop in (0.8 * m, 1.7 * m, 2.6 * m):
-        _bands(p, t_left, t_front, t_right, drop, shade(WORKS_IRON, 1.3), shade(WORKS_IRON, 1.1))
-    _works_pyramid(p, tank, 3 * m)
 
 
 def _works_engine_house(p: Painter, x: float, y: float, size: tuple[float, float, float]) -> None:
@@ -648,40 +505,6 @@ def _works_water_tower(p: Painter, x: float, y: float) -> None:
         for k in range(len(hoop) - 1):
             _bar(p, hoop[k], hoop[k + 1], 0.1 * m, shade(WORKS_IRON, 1.35))
     _turned(p, x, y - tall - high, [(0, r * 1.05), (1.4 * m, 0)], MILL_SLATE)
-
-
-def big_factory() -> Sprite:
-    """A big Victorian brick works round a yard: two long red-brick halls under north-light roofs
-    of glazed teeth set at a right angle, rows of round-headed iron-framed windows under cream
-    arches, arched loading doors with hoists, a clock tower at the corner carrying an iron water
-    tank, an engine house and a taller round chimney smoking behind, a siding along the front
-    with a red van and an open wagon of crated goods, and crates stacked in the yard."""
-    m = METRE
-    p = Painter(60, 58, (30, 40))
-
-    def at(u: float, v: float) -> Point:
-        return _iso(0, 0, (u - 20) * m, (v - 7) * m)
-
-    grounds.lay(p, [at(2, -9), at(46, -9), at(46, 0), at(2, 0)], "cinders")
-    for (u, v), length, depth in (
-        ((15, 6), 30, 12),
-        ((39.5, 8.5), 11, 17),
-        ((-3.25, 3.25), 6.5, 6.5),
-    ):
-        _bed(p, _footing(*at(u, v), length * m, depth * m), margin=0.6)
-    p.shadow(22, 6, 3)
-    _tall_chimney(p, *at(29, 24), 60 * m, 1.3)
-    _works_engine_house(p, *at(22, 20), (10 * m, 7 * m, 7 * m))
-    _works_tower(p, *at(-3.25, 3.25), 6.5 * m, 21 * m)
-    _works_hall(p, *at(15, 6), (30 * m, 12 * m, 10 * m), 8, door=5)
-    _works_hall(p, *at(39.5, 8.5), (11 * m, 17 * m, 10 * m), 3, door=1)
-    _works_siding(p, at(0, -6), at(46, -6))
-    _works_wagon(p, *at(9, -6), True)
-    _works_wagon(p, *at(18.5, -6), False)
-    _crates(p, *at(29, -2.5), (3, 2, 1))
-    _crates(p, *at(33.5, -2.2), (2, 1))
-    _girders(p, *at(40, -2.5), 6, 3)
-    return p.sprite()
 
 
 def works(wall: RGB, roof: RGB, sign: RGB, stacks: int) -> Sprite:
@@ -850,10 +673,12 @@ def _ring(p: Painter, x: float, y: float, half: float, colour: RGB) -> None:
 def _footing(x: float, y: float, length: float, depth: float) -> Top:
     """The left, front, right and back corners on the ground of a block that Painter.hall raises at
     (x, y) with the same `length` and `depth`; a box of half width s has both s."""
-    front = (x + (length - depth) / 2, y + (length + depth) / 4)
+    front = ((length - depth) / 2, (length + depth) / 4)
     left = (front[0] - length, front[1] - length / 2)
     right = (front[0] + depth, front[1] - depth / 2)
-    return left, front, right, (left[0] + depth, left[1] - depth / 2)
+    back = (left[0] + depth, left[1] - depth / 2)
+    corners = (turned_about(x, y, *corner) for corner in (left, front, right, back))
+    return tuple(corners)
 
 
 # The colour of each ground surface (grounds.SURFACES) as a whole. A flat ground colour of the
@@ -987,9 +812,10 @@ CASK_AXES: dict[str, tuple[Way, Way, Way]] = {
 
 def _cask_at(x: float, y: float, u: float, v: float, z: float = 0) -> Point:
     """The point `u` metres along the lit walls, `v` along the shaded walls and `z` up from
-    (x, y)."""
+    (x, y), the walls turned on the ground about it as the models drawn now are."""
     m = METRE
-    return x + (u + v) * m, y + (u - v) * m / 2 - z * m
+    px, py = turned_about(x, y, (u + v) * m, (u - v) * m / 2)
+    return px, py - z * m
 
 
 STEEL_JACKET: RGB = (104, 104, 110)
@@ -1846,56 +1672,6 @@ def _steel_cooling_bed(p: Painter, x: float, y: float, long: float, count: int) 
         _bar(p, at(-long / 2, v, 0.58), at(long / 2, v, 0.58), 0.08 * m, shade(tone, 1.2))
 
 
-def steel_mill() -> Sprite:
-    """An ironworks of the 1890s on cinder ground: a blast furnace with a dark iron hearth fed
-    through goosenecks and a stack of light riveted steel, a lattice headgear and arching gas
-    uptakes on its top, fed by a skip incline from a row of stock bins heaped with rust-red ore,
-    coke and white limestone, a downcomer falling to its dust catcher, three domed hot-blast
-    stoves on the hot-blast main and two steel stacks smoking behind it, a red brick Bessemer
-    shed open at its gable on a converter blowing fire and sparks, a long rolling mill of grey
-    corrugated iron under a rust-red roof with a glazed clerestory, its door glowing over a
-    bogie of red-hot ingots, sidings of hopper wagons and a stack of blue-grey rails and
-    beams."""
-    m = METRE
-    p = Painter(48, 56, (24, 37))
-
-    def at(u: float, v: float) -> Point:
-        return _iso(0, 0, (u - 19) * m, (v - 8) * m)
-
-    def up(u: float, v: float, z: float) -> Point:
-        x, y = at(u, v)
-        return x, y - z * m
-
-    ground = [(-1, -1), (6, -7), (44, -7), (42, 10), (30, 23), (6, 23), (-5, 9)]
-    grounds.lay(p, [at(u, v) for u, v in ground], "cinders")
-    p.soft([(*at(0, 6), *at(16, -2))], shade(STEEL_ORE, 0.9), 0.35, 1.5)
-    p.shadow(18, 5, 2)
-    for u, v in ((18, 22.5), (25, 22.5)):
-        _steel_stack(p, *at(u, v), 46 * m)
-    dust = _steel_dust_catcher(p, *at(13.5, 20.5))
-    fx, fy = at(7.5, 17)
-    head = _steel_furnace(p, fx, fy, 19 * m, 4.6 * m, dust)
-    for u in (21, 26, 31):
-        _steel_stove(p, *at(u, 17.5), 15 * m, 2.8 * m)
-    _steel_hot_blast(p, [up(31, 14.2, 7), up(13, 14.2, 7), up(11.5, 14.2, 8.2)])
-    _steel_siding(p, *at(-4, 11), 21)
-    for u, load in ((2, STEEL_ORE), (9, STEEL_COKE)):
-        _steel_hopper(p, *at(u, 11), load)
-    under = (head[0], fy - 1.5 * m)
-    _steel_incline(p, at(7, 8.6), under, under[1] - head[1], _iso(0, 0, 1.7 * m, 0))
-    _steel_bins(
-        p,
-        *at(0.5, 8.6),
-        ((STEEL_ORE, STEEL_COKE, STEEL_ORE), (STEEL_COKE, STEEL_LIME, STEEL_ORE)),
-    )
-    _steel_bessemer(p, *at(21.5, 5), 7 * m, 10 * m, 10 * m, 3)
-    _steel_shed(p, *at(33.5, 5), 15 * m, 10 * m, 8 * m, 3 * m, 0.7)
-    _steel_stock(p, *at(29.5, -1.7), 8, 2.2, 3)
-    _steel_siding(p, *at(5, -5), 39)
-    _steel_ingots(p, *at(36, -5), 3)
-    return p.sprite()
-
-
 def _cask_light(way: Way) -> float:
     """How bright a round face turned `way` is drawn: as a building's lit wall when it faces the
     lit side, as its shaded wall when it faces the shaded side and brightest facing up."""
@@ -2616,214 +2392,6 @@ def _food_tank(p: Painter, x: float, y: float, size: float = 1, legs: float = 8)
     top = cy - tall * m
     p.ellipse(cx - rs, top - rs / 2, cx + rs, top + rs / 2, shade(FOOD_TIN, 1.1))
     p.ellipse(cx - rs * 0.86, top - rs * 0.43, cx + rs * 0.86, top + rs * 0.43, FOOD_TIN)
-
-
-def food_plant() -> Sprite:
-    """A Victorian cannery, putting up fruit and vegetables in tins: a hall 18 by 12 m with walls
-    9 m high, rendered cream over a red-brick plinth between red-brick pilasters, tall
-    round-headed windows framed in brick, a painted name board, and a silver corrugated-iron roof
-    with a glazed clerestory along its ridge. A belt carries a file of bright tins out of its
-    gable end down to cases waiting in the yard, beside a battery of four steel retorts on brick
-    saddles cooking the sealed tins, their bolted doors facing out and steam blowing off their
-    valves, and over them stands the works' water tank on a steel trestle, made and painted like
-    a giant tin can with a red label and a peach on it. A farm cart stands at the cart door heaped
-    with apples, peaches and cabbages, its horse in the shafts, baskets of cherries, peaches,
-    tomatoes and carrots set down by the door; along the hall a loading dock is stacked with
-    slatted cases of tins labelled red, yellow and green, and bundles of bright tinplate for
-    making the tins wait in the yard."""
-    m = METRE
-    p = Painter(40, 27, (17, 16))
-
-    def at(u: float, v: float) -> Point:
-        return _iso(0, 0, (u - 11.5) * m, (v - 4) * m)
-
-    def up(u: float, v: float, z: float) -> Point:
-        x, y = at(u, v)
-        return x, y - z * m
-
-    length, depth, high = 18 * m, 12 * m, 9 * m
-    grounds.lay(
-        p,
-        [at(0, -5.8), at(21, -5.8), at(28.5, -1.5), at(28.5, 14), at(18, 14), at(0, 4)],
-        "setts",
-    )
-    foot = _footing(*at(9, 6), length, depth)
-    _bed(p, foot, "setts")
-    p.shadow(16, 6, 4)
-    _food_tank(p, *at(25.6, 12.6))
-    top = p.hall(*at(9, 6), length, depth, high, FOOD_RENDER, None)
-    left, front, right, _ = top
-    for a, b, tone in ((left, front, 1.0), (front, right, 0.78)):
-        _patch(p, a, b, (0, 1), (high - 0.9 * m, high), shade(FOOD_BRICK, 0.92 * tone))
-        _patch(p, a, b, (0, 1), (0, 0.55 * m), shade(FOOD_BRICK, tone))
-        _patch(p, a, b, (0, 1), (0.55 * m, 0.75 * m), shade(FOOD_CREAM, tone))
-        _patch(p, a, b, (0, 1), (2.85 * m, 3.05 * m), shade(FOOD_BRICK, tone))
-        for t in (0.012, 0.988):
-            _bar(
-                p,
-                _on_wall(a, b, t, 0.5 * m),
-                _on_wall(a, b, t, high),
-                0.45 * m,
-                shade(FOOD_BRICK, tone),
-            )
-    _stains(p, left, front, high, (0.05, 0.29, 0.62, 0.96), shade(FOOD_RENDER, 0.72), 1.4 * m)
-    bays = 6
-    for k in range(1, bays):
-        t = k / bays
-        _bar(
-            p,
-            _on_wall(left, front, t, 3.05 * m),
-            _on_wall(left, front, t, high - 0.9 * m),
-            0.4 * m,
-            FOOD_BRICK,
-        )
-    for k in (0, 2, 3):
-        _food_window(p, left, front, length, (k + 0.5) / bays, 1.6 * m, (3.7 * m, 7.6 * m))
-    for k in (4, 5):
-        t = (k + 0.5) / bays
-        _food_window(p, left, front, length, t, 1.4 * m, (3.7 * m, 5.0 * m))
-        _patch(p, left, front, (t - 0.05, t + 0.05), (5.5 * m, high - 1.1 * m), FOOD_GREEN)
-        for s in (t - 0.017, t + 0.017):
-            _bar(
-                p,
-                _on_wall(left, front, s, 5.5 * m),
-                _on_wall(left, front, s, high - 1.1 * m),
-                0.05 * m,
-                shade(FOOD_GREEN, 0.7),
-            )
-        _bar(
-            p,
-            _on_wall(left, front, t - 0.06, 5.35 * m),
-            _on_wall(left, front, t + 0.06, 5.35 * m),
-            0.3 * m,
-            FOOD_BRICK,
-        )
-    t = 1.5 / bays
-    p.polygon(_round_head(left, front, length, t, 3.4 * m, 4.1 * m, high), FOOD_BRICK)
-    p.polygon(_round_head(left, front, length, t, 2.8 * m, 4.4 * m, high), DOORWAY)
-    for s in (t - 0.095, t + 0.072):
-        _patch(p, left, front, (s, s + 0.023), (5.6 * m, high - 0.05 * m), FOOD_GREEN)
-    for k in range(3):
-        _food_window(
-            p,
-            front,
-            right,
-            depth,
-            (k + 0.5) / 3,
-            1.6 * m,
-            (3.7 * m, 7.6 * m),
-            shade(MILL_GLASS, 0.85),
-        )
-    _patch(p, front, right, (0.08, 0.22), (2.5 * m, 4.0 * m), shade(FOOD_BRICK, 0.78))
-    _patch(p, front, right, (0.1, 0.2), (2.75 * m, 4.0 * m), DOORWAY)
-    _food_sign(p, left, front, length, 0.5, 0.45 * m)
-    rise = 3.4 * m
-    p.gable(top, rise, FOOD_IRON, FOOD_RENDER)
-    for along in np.linspace(0.015, 0.985, 36):
-        _bar(
-            p,
-            _on_roof(top, rise, along, 0),
-            _on_roof(top, rise, along, 1),
-            0.08 * m,
-            shade(FOOD_IRON, 0.84),
-        )
-    _bar(p, _on_roof(top, rise, 0, 0), _on_roof(top, rise, 1, 0), 0.16 * m, shade(FOOD_IRON, 0.7))
-    gx, gy = _on_wall(front, right, 0.5, -rise * 0.42)
-    ring = [
-        (gx + 0.9 * m * math.cos(a), gy - 0.45 * m * math.cos(a) - 0.9 * m * math.sin(a))
-        for a in np.linspace(0, 2 * math.pi, 16, endpoint=False)
-    ]
-    p.polygon(ring, shade(FOOD_BRICK, 0.78))
-    p.polygon(
-        [(gx + (px - gx) * 0.7, gy + (py - gy) * 0.7) for px, py in ring], shade(MILL_GLASS, 0.85)
-    )
-    ridge_back, ridge_front = _ridge(top, rise)
-    rx, ry = _on_wall(ridge_back, ridge_front, 0.5, 0)
-    lantern = p.hall(rx, ry + 0.75 * m, 14 * m, 2.6 * m, 2.1 * m, FOOD_CREAM, None)
-    l_left, l_front, l_right, _ = lantern
-    for a, b, tone in ((l_left, l_front, 1.0), (l_front, l_right, 0.78)):
-        _patch(p, a, b, (0.02, 0.98), (0.25 * m, 1.3 * m), shade(NORTH_LIGHT, 0.8 * tone))
-        for s in np.linspace(0.02, 0.98, 16 if tone == 1.0 else 3):
-            _bar(
-                p,
-                _on_wall(a, b, s, 0.25 * m),
-                _on_wall(a, b, s, 1.3 * m),
-                0.07 * m,
-                shade(FOOD_CREAM, tone),
-            )
-    p.gable(lantern, 0.9 * m, FOOD_IRON, FOOD_CREAM)
-    for k, v in enumerate((10.6, 8.4, 6.2, 4.0)):
-        _food_retort(p, *at(19.6, v), 5.5, 0.85, k in (1, 3))
-    for v in (10.6, 8.4, 6.2, 4.0):
-        _bar(p, up(21.2, v, 2.1), up(21.2, v, 2.75), 0.12 * m, (78, 80, 88))
-    _bar(p, up(21.2, 3.2, 2.75), up(21.2, 11.6, 2.75), 0.2 * m, (78, 80, 88))
-    _bar(p, up(21.2, 3.2, 2.75), up(18, 3.2, 4.2), 0.2 * m, (78, 80, 88))
-    _food_conveyor(p, *at(18, 1.8), 4.8, 5.3, 1.6)
-    _food_cases(p, *at(23.4, 1.3), (2, 1), 1)
-    _food_tinplate(p, *at(20.4, -2.4), 3)
-    _food_tinplate(p, *at(23.2, -1.8), 2)
-    for k in (2, 1, 0):
-        p.hall(
-            *at(10.5 - 0.35 * (k + 0.5), -1.2),
-            0.35 * m,
-            2 * m,
-            0.27 * (3 - k) * m,
-            shade(TIMBER, 0.8),
-            shade(TIMBER, 1.1),
-        )
-    dock = p.hall(
-        *at(14.25, -1.2), 7.5 * m, 2.4 * m, 1.1 * m, shade(FOOD_BRICK, 0.9), shade(TIMBER, 1.15)
-    )
-    for s in np.linspace(0.05, 0.95, 10):
-        _bar(
-            p,
-            _on_wall(dock[0], dock[3], s, 0),
-            _on_wall(dock[1], dock[2], s, 0),
-            0.05 * m,
-            shade(TIMBER, 0.85),
-        )
-    _food_cases(p, *up(11.2, -1.4, 1.1), (3, 2, 1))
-    _food_cases(p, *up(15.2, -1.0, 1.1), (2, 1), 1)
-    _food_cases(p, *up(17.0, -1.6, 1.1), (1,), 2)
-
-    def produce(on_bed: Callable[[float, float], Point]) -> None:
-        for z, spots, w_spots in (
-            (0.18, np.arange(-1.4, 1.45, 0.4), (0.52, 0.17, -0.18, -0.53)),
-            (0.42, np.arange(-1.0, 1.05, 0.4), (0.3, -0.05, -0.4)),
-        ):
-            for w in w_spots:
-                for k, s in enumerate(spots):
-                    cx, cy = on_bed(s, w)
-                    cy -= z * m
-                    if s > 0.5:
-                        size, colour = 0.3, shade(FOOD_CABBAGE, 1.0 if k % 2 else 0.86)
-                    elif s > -0.5:
-                        size, colour = 0.22, shade(FOOD_PEACH, 1.0 if k % 2 else 0.9)
-                    else:
-                        size, colour = (
-                            0.21,
-                            FOOD_APPLE if (k + round(w * 3)) % 3 else FOOD_GREEN_APPLE,
-                        )
-                    p.ellipse(
-                        cx - size * m, cy - size * m, cx + size * m, cy + size * 0.8 * m, colour
-                    )
-                    p.blob(
-                        cx - size * 0.6 * m,
-                        cy - size * 0.7 * m,
-                        cx,
-                        cy - size * 0.15 * m,
-                        shade(colour, 1.22),
-                    )
-
-    for u, v, load in (
-        (2.5, -0.8, FOOD_CHERRY),
-        (1.6, -1.3, FOOD_PEACH),
-        (6.6, -1.1, FOOD_TOMATO),
-        (2.8, -1.9, FOOD_CARROT),
-    ):
-        _food_basket(p, *at(u, v), load)
-    _food_cart(p, *at(4.4, -3.6), 3.4, 0.5, FOOD_SETTS, produce)
-    return p.sprite()
 
 
 WINE_WALL: RGB = (238, 224, 192)

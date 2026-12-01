@@ -1,5 +1,5 @@
-"""Dairies, small, big and mega: whitewashed with a blue roof and blue trim, milk churns out front
-and cows in a fenced yard beside it."""
+"""The dairy: whitewashed with a blue roof and blue trim, milk churns out front and cows in a
+fenced yard beside it, and the dairy's colours the big and mega dairies share."""
 
 import math
 
@@ -143,41 +143,4 @@ def dairy() -> Sprite:
     p.gable(top, 4, DAIRY_BLUE, WHITEWASH)
     _roof_rows(p, top, 4, DAIRY_BLUE)
     _churns(p, 6, 5, 3)
-    return p.sprite()
-
-
-def big_dairy() -> Sprite:
-    """A long whitewashed dairy hall under a blue roof with blue trim and doors, a white milk tank
-    banded in blue behind it, churns lined up out front and three cows in a fenced yard."""
-    p = Painter(40, 40, (21, 26))
-    _silo(p, 10, -6, 13, MILK, DAIRY_BLUE)
-    _cow_yard(p, -11, 2, 8, ((-13, 1), (-9, -1), (-9, 4)))
-    _apron(
-        p,
-        [
-            (-6.8, -1.6),
-            (-7.4, 1.0),
-            (-4.4, 4.2),
-            (0.8, 7.6),
-            (4.6, 10.4),
-            (10.2, 10.8),
-            (14.6, 8.0),
-            (17.0, 4.4),
-            (15.4, 1.4),
-            (4.0, -2.0),
-        ],
-        "gravel",
-    )
-    p.shadow(12, 3.5)
-    top = p.hall(4, 0, 14, 7, 8, WHITEWASH, None)
-    left, front, right, _ = top
-    _dairy_trim(p, top, 8)
-    for t in (0.12, 0.3):
-        _window(p, left, front, (t - 0.05, t + 0.05), 2.4, shade(WINDOW, 1.1))
-    _milk_sign(p, left, front, 0.52, 2)
-    _door(p, left, front, (0.72, 0.9), 3, 8, DAIRY_BLUE)
-    _door(p, front, right, (0.3, 0.7), 3, 8, DAIRY_BLUE)
-    p.gable(top, 5, DAIRY_BLUE, WHITEWASH)
-    _roof_rows(p, top, 5, DAIRY_BLUE)
-    _churns(p, 4, 9, 4)
     return p.sprite()

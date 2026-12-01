@@ -1,5 +1,6 @@
 """The Painter every sprite is drawn with, the Sprite it makes, and the colours they share."""
 
+import math
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -230,6 +231,16 @@ def ground_turn() -> float:
     return _ground_turn
 
 
+def turned_about(x: float, y: float, dx: float, dy: float) -> Point:
+    """The point `dx`, `dy` units from (x, y) on the screen of a model drawn flat on the ground,
+    turned on the ground about (x, y) as the models drawn now are (turned_on_ground)."""
+    if not _ground_turn:
+        return x + dx, y + dy
+    turn = math.radians(_ground_turn)
+    cos, sin = math.cos(turn), math.sin(turn)
+    return x + dx * cos - 2 * dy * sin, y + (dx * sin + 2 * dy * cos) / 2
+
+
 # How much room a canvas gets round it, as a share of its width and height on every side, while
 # models are drawn turned on the ground (turned_on_ground): a model turned reaches further out
 # than the canvas it was laid out on.
@@ -318,8 +329,7 @@ class Painter:
         mask = Image.new("L", self.image.size, 0)
         draw = ImageDraw.Draw(mask)
         for left, top, right, bottom in blobs:
-            (x0, y0), (x1, y1) = self._at([(left, top), (right, bottom)])
-            draw.ellipse((x0, y0, x1, y1), fill=round(255 * alpha))
+            draw.ellipse(self._box(left, top, right, bottom), fill=round(255 * alpha))
         overlay = Image.new("RGBA", self.image.size, fill)
         overlay.putalpha(mask.filter(ImageFilter.GaussianBlur(blur * self._k)))
         self.image.alpha_composite(overlay)
@@ -332,7 +342,13 @@ class Painter:
         left, front, right and back."""
         s = half_width
         return self.prism(
-            (x - s, y), (x, y + s / 2), (x + s, y), (x, y - s / 2), height, wall, roof
+            turned_about(x, y, -s, 0),
+            turned_about(x, y, 0, s / 2),
+            turned_about(x, y, s, 0),
+            turned_about(x, y, 0, -s / 2),
+            height,
+            wall,
+            roof,
         )
 
     def hall(
@@ -347,11 +363,12 @@ class Painter:
     ) -> Top:
         """Like `box`, but on an oblong footprint centred at (x, y): its lit wall spans `length`
         pixels across and its shaded wall `depth`."""
-        front = (x + (length - depth) / 2, y + (length + depth) / 4)
+        front = ((length - depth) / 2, (length + depth) / 4)
         left = (front[0] - length, front[1] - length / 2)
         right = (front[0] + depth, front[1] - depth / 2)
         back = (left[0] + depth, left[1] - depth / 2)
-        return self.prism(left, front, right, back, height, wall, roof)
+        corners = [turned_about(x, y, *corner) for corner in (left, front, right, back)]
+        return self.prism(*corners, height, wall, roof)
 
     def prism(
         self,

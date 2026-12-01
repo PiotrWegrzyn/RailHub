@@ -1,7 +1,8 @@
-"""Big and mega works of fire, each drawn as a building of its own: foundries glowing round their cupolas, tile works, potters
-and porcelain works among clusters of bottle kilns and stacked ware, brickworks of Hoffmann kilns
-under tall chimneys, cement works of glowing rotary kilns under dusty silos, glassworks of brick
-cones lit at their mouths and gasworks of great gasholders in iron guide frames."""
+"""Parts of the works of fire drawn in painter units, which the big works (fire_works) and the
+mega ones are built from: casting halls glowing at their doors, crane yards with their gantries,
+glazing shops and tile racks, offices faced in tiles, pottery ranges, saggars and crates, Hoffmann
+ring kilns, dome kilns and hack sheds, clay pits on their narrow-gauge tramways, sidings and
+wagons of bricks."""
 
 import math
 from collections.abc import Callable
@@ -10,12 +11,8 @@ import numpy as np
 
 from railroads.ui.pixel.art import grounds
 from railroads.ui.pixel.art.crafts import (
-    BLACK_SAND,
     CAST_IRON,
-    CELADON,
-    CLAY,
     COBALT,
-    CREAM_CLAY,
     CREAM_GLAZE,
     FURNACE_GLOW,
     GILT,
@@ -34,62 +31,25 @@ from railroads.ui.pixel.art.crafts import (
     _craft_arch,
     _craft_band,
     _craft_beam,
-    _craft_bell,
-    _craft_bottle_kiln,
     _craft_casement,
-    _craft_cogwheel,
-    _craft_cupola,
-    _craft_drying_board,
-    _craft_flasks,
-    _craft_hack,
     _craft_hoop,
-    _craft_kiln_block,
-    _craft_log_pile,
     _craft_monitor,
-    _craft_mound,
-    _craft_open_shed,
     _craft_pantiles,
-    _craft_pipes,
     _craft_pot,
     _craft_pour,
-    _craft_pug_mill,
     _craft_smoke,
     _craft_tile_panel,
-    _craft_tile_stack,
-    _craft_ware_stall,
-    _craft_wheelset,
-)
-from railroads.ui.pixel.art.homes import (
-    _outward,
 )
 from railroads.ui.pixel.art.industry import (
     BRICK_CLAY,
     BRICK_FIRED,
     BRICK_GLOW,
     BRICK_KILN,
-    BRICK_ORANGE,
     BRICK_PANTILE,
     DRESSING,
-    GLASS_AMBER,
-    GLASS_AQUA,
-    GLASS_COBALT,
-    GLASS_GREEN,
-    GLASS_SEA,
     PUDDLE,
     _brick_hack,
-    _brick_pallet,
-    _brick_tub,
     _footing,
-    _girders,
-    _glass_baskets,
-    _glass_carboys,
-    _glass_cone,
-    _glass_crates,
-    _glass_cullet,
-    _glass_house,
-    _glass_lehr,
-    _glass_packing,
-    _glass_panes,
     _mill_window,
     _on_roof,
     _roof_rows,
@@ -105,7 +65,6 @@ from railroads.ui.pixel.art.painter import (
     WINDOW,
     Painter,
     Point,
-    Sprite,
     Top,
     shade,
 )
@@ -149,17 +108,6 @@ def _fire_ground(
         grounds.lay(p, outline, surface, kerb=kerb, seed=seed)
 
 
-def _fire_ovals(p: Painter, spots: list[tuple[Point, float]], surface: str, seed: int = 0) -> None:
-    """Lays `surface` round each of `spots`, an oval on the ground `half` metres across."""
-    m = METRE
-    for (x, y), half in spots:
-        outline = [
-            (x + half * m * math.cos(a), y + half * m / 2 * math.sin(a))
-            for a in np.linspace(0, 2 * math.pi, 25)[:-1]
-        ]
-        grounds.lay(p, outline, surface, seed=seed)
-
-
 def _fire_ballast(p: Painter, a: Point, b: Point, near: float, far: float) -> None:
     """A bed of ballast along the ground from `a` to `b`, which run the way lit walls do, from
     `near` to `far` units out from that line across the shaded way."""
@@ -172,224 +120,7 @@ def _fire_ballast(p: Painter, a: Point, b: Point, near: float, far: float) -> No
     )
 
 
-def big_foundry() -> Sprite:
-    """An iron foundry grown large: a long casting hall of soot-stained red brick with a louvred
-    monitor along its slate ridge and arched windows glowing, two great doors open on ladles
-    pouring white-hot iron into the moulds, their light spilling over the yard; two riveted
-    cupola furnaces side by side on one charging floor, tapping into ladles and throwing sparks;
-    heaps of tan and black moulding sand by stacked moulding boxes; and a crane yard where an
-    iron travelling crane on rails carries a new bell over castings set out to be fetched: bells
-    in their frames, railway wheels, a cogwheel, girders and pipes."""
-    m = METRE
-    p = Painter(56, 44, (28, 30))
-
-    def at(u: float, v: float) -> Point:
-        return _iso(0, 0, (u - 20) * m, (v - 12.5) * m)
-
-    _fire_ground(
-        p,
-        at,
-        [(0.5, 2.5, 13.5, 15.5), (14, -0.5, 41, 13.5), (11, 11, 28.5, 16), (25, 10, 41, 25.5)],
-        "cinders",
-        3,
-    )
-    _fire_casting_hall(p, *at(14, 19.5), 28 * m, 10 * m, 8 * m, (0.28, 0.6))
-    _craft_cupola(p, *at(32, 23))
-    _craft_cupola(p, *at(32, 18))
-    _craft_mound(p, *at(3, 9.5), 2.4 * m, 2.0 * m, MOULDING_SAND)
-    _craft_mound(p, *at(6.5, 7.5), 1.8 * m, 1.4 * m, BLACK_SAND)
-    _craft_mound(p, *at(2.5, 5), 1.6 * m, 1.2 * m, MOULDING_SAND)
-    _craft_flasks(p, *at(10, 9.5), 3)
-    _craft_flasks(p, *at(11.5, 7.8), 2)
-    _craft_flasks(p, *at(8, 4), 2)
-    for v in (10.5, 1.5):
-        _fire_crane_rail(p, at(15, v), at(40, v))
-    hook = _fire_gantry(p, at(31, 1.5), at(31, 10.5), 7.5 * m, 0.55)
-    _craft_bell(p, *at(19, 7))
-    _craft_cogwheel(p, *at(23, 8.5), 1.4 * m)
-    _girders(p, *at(36.5, 8), 6, 3)
-    _craft_wheelset(p, *at(25.5, 4))
-    _craft_wheelset(p, *at(27.5, 3))
-    _craft_pipes(p, *at(36, 4), 4)
-    _craft_bell(p, *at(19.5, 2.5))
-    _fire_hung_bell(p, *hook, 2.0 * m)
-    _fire_gantry_leg(p, *at(31, 1.5), 7.5 * m)
-    return p.sprite()
-
-
-def big_glassworks() -> Sprite:
-    """A big glassworks round two English glass cones of brick, 26 and 22 m high, hooped with
-    iron and sooted at their smoking tops, their furnace mouths glowing with gathers of molten
-    glass drawn out on blowpipes; a long brick glasshouse joining them, its arched windows
-    glowing under a roof glazed in aqua with a glass lantern; a smaller glazed glasshouse
-    behind; a long lehr shed with amber windows and an aqua skylight; a packing house with a
-    show window of coloured glass; and a yard of big racks of window panes glinting aqua and sea
-    green, crates and baskets of bottles in green, amber and cobalt, carboys in wicker, and
-    heaps of coloured cullet."""
-    m = METRE
-    p = Painter(58, 56, (28, 40))
-
-    def at(u: float, v: float) -> Point:
-        return _iso(0, 0, (u - 22) * m, (v - 8) * m)
-
-    _fire_ovals(
-        p,
-        [(at(18, 6), 14), (at(6, -2), 7), (at(34, 2), 9), (at(38, 12), 7), (at(27, -5), 7)],
-        "gravel",
-        5,
-    )
-    _glass_cone(p, *at(26, 18), 6.5 * m, 22 * m)
-    _glass_house(p, *at(37, 17), (10 * m, 6 * m, 6 * m))
-    _glass_cone(p, *at(8, 9), 7.5 * m, 26 * m)
-    _glass_house(p, *at(22, 8), (16 * m, 9 * m, 7 * m))
-    _glass_lehr(p, *at(40, 8), 14 * m, 5 * m)
-    _glass_packing(p, *at(40, -2), 8 * m, 5 * m)
-    _glass_cullet(p, *at(-2, 2), 3.2 * m, 2.6 * m, (GLASS_AQUA, GLASS_SEA, GLASS_GREEN))
-    _glass_cullet(p, *at(0.5, -2.5), 2.4 * m, 1.9 * m, (GLASS_COBALT, GLASS_AMBER, GLASS_AQUA))
-    for u, v in ((9.5, -3.6), (15, -4.4), (20.5, -5.2)):
-        _glass_panes(p, *at(u, v), 4.5, 2.8)
-    _glass_crates(p, *at(26, -2.8), (GLASS_GREEN, GLASS_AMBER, GLASS_COBALT, GLASS_GREEN))
-    _glass_crates(p, *at(26.6, -4.4), (GLASS_COBALT, GLASS_GREEN, GLASS_AMBER))
-    _glass_carboys(
-        p, *at(23.5, -6.2), (GLASS_GREEN, GLASS_AMBER, GLASS_GREEN, GLASS_COBALT, GLASS_AMBER)
-    )
-    _glass_baskets(p, *at(30, -6), (GLASS_AMBER, GLASS_GREEN, GLASS_COBALT))
-    return p.sprite()
-
-
-def big_tile_works() -> Sprite:
-    """A roof-tile and stove-tile works grown large: two long drying sheds open to the wind
-    under roofs of the works' own red tiles with racks of raw tiles on their shelves, two brick
-    kilns under ribbed vaults glowing at their firing mouths and a square brick stack between
-    them, a glazing shop with its doors open on tubs of blue, green and white glaze and racks of
-    glazed tiles drying before it, a heap of cream clay by a horse-turned pug mill, hacks and
-    pallets of red roof tiles and green stove tiles, and an office of two storeys faced all over
-    in blue-and-white tiles under a green glazed roof laid with amber diamonds."""
-    m = METRE
-    p = Painter(56, 44, (28, 30))
-
-    def at(u: float, v: float) -> Point:
-        return _iso(0, 0, (u - 19) * m, (v - 13) * m)
-
-    _fire_ground(
-        p,
-        at,
-        [(-0.5, -1.5, 14, 3), (13, -1, 38.5, 6.5), (-0.5, 6, 38.5, 13.5), (21, 11, 38.5, 27.5)],
-        "earth",
-        7,
-    )
-    _craft_open_shed(p, *at(10, 24.5), 20 * m, 6 * m, 3.2 * m, 2.2 * m)
-    _fire_square_stack(p, *at(35.5, 19.5), 30 * m)
-    _craft_kiln_block(p, *at(30, 23.5))
-    _craft_open_shed(p, *at(10, 16.5), 20 * m, 6 * m, 3.2 * m, 2.2 * m)
-    _craft_kiln_block(p, *at(30, 15.5))
-    _craft_pug_mill(p, *at(26.5, 9.5))
-    _craft_mound(p, *at(36.5, 9.8), 2.4 * m, 2.0 * m, CREAM_CLAY)
-    for v in (11.2, 9.4):
-        _craft_hack(p, *at(5.5, v), 9 * m)
-    _fire_glazing_shop(p, *at(6, 3.5), 12 * m, 5.5 * m)
-    _fire_tile_rack(p, *at(3.5, -0.5), 5 * m, (COBALT, TILE_WHITE, STOVE_GREEN, GLAZE_AMBER))
-    _fire_tile_rack(p, *at(9.5, -0.5), 5 * m, (STOVE_GREEN, TILE_WHITE, COBALT, TILE_WHITE))
-    office = _fire_tiled_house(p, *at(19.5, 5), 10 * m, 7 * m, 2, False)
-    _fire_glazed_roof(p, office, 3.4 * m, STOVE_GREEN, GLAZE_AMBER)
-    for u, v, colour, high in (
-        (28, 4.2, ROOF_TILE, 1.2),
-        (30.5, 4.2, ROOF_TILE, 1.5),
-        (33, 4.2, STOVE_GREEN, 1.0),
-        (35.5, 4.2, ROOF_TILE, 1.1),
-        (28.5, 1.6, STOVE_GREEN, 1.3),
-        (31, 1.6, ROOF_TILE, 0.9),
-        (33.5, 1.6, ROOF_TILE, 1.4),
-        (36, 1.6, STOVE_GREEN, 1.0),
-    ):
-        _craft_tile_stack(p, *at(u, v), colour, high * m)
-    return p.sprite()
-
-
-def big_potter() -> Sprite:
-    """A pottery works round its yard, a potbank: a long throwing shed washed cream under
-    terracotta pantiles with skylights for the throwers, three brick bottle kilns of different
-    sizes bound with iron hoops, glowing at their mouths and smoking, bungs of fireclay saggars
-    and a heap of coal by them, rows of boards of unfired pots drying in the yard by a heap of
-    clay, and a two-storey ware warehouse on the street with blue doors, taking-in doors under a
-    hoist, crates of packed ware and a stall of finished ware glazed cobalt, green and cream."""
-    m = METRE
-    p = Painter(56, 44, (28, 30))
-
-    def at(u: float, v: float) -> Point:
-        return _iso(0, 0, (u - 19.5) * m, (v - 11.5) * m)
-
-    _fire_ground(
-        p,
-        at,
-        [(-0.5, -1.2, 39.5, 3), (-0.5, 0, 16, 15), (19, 8, 39.5, 24.5), (14, 8, 24, 15.5)],
-        "earth",
-        9,
-    )
-    _fire_pot_range(p, *at(10.5, 19.5), 21 * m, 7 * m, 4.6 * m, 3.2 * m, (0.3, 0.7), True)
-    _craft_bottle_kiln(p, *at(27, 21), 1.3)
-    _craft_mound(p, *at(37.5, 22), 2.0 * m, 1.5 * m, KILN_COAL)
-    _craft_bottle_kiln(p, *at(35, 19.5), 1.0)
-    for u, v, tall in ((24.5, 13.8, 5), (25.7, 13.1, 4), (23.6, 12.7, 3)):
-        _fire_saggars(p, *at(u, v), tall)
-    _craft_bottle_kiln(p, *at(31, 14), 1.15)
-    _craft_log_pile(p, *at(37, 12), 3 * m, 1.4 * m)
-    _craft_mound(p, *at(5, 12), 2.0 * m, 1.6 * m, CLAY)
-    _craft_mound(p, *at(9, 12.8), 1.4 * m, 1.1 * m, shade(CLAY, 0.9))
-    for v in (8.6, 6.8, 5.0, 3.2, 1.4):
-        _craft_drying_board(p, *at(6.5, v), 10 * m, 15)
-    high = 7.6 * m
-    store = _fire_pot_range(p, *at(25, 4.5), 18 * m, 7 * m, high, 3.6 * m, (0.2,))
-    _fire_hoist(p, store[0], store[1], 0.72, high, 2)
-    _fire_crates(p, *at(14.4, -0.4), (3, 2, 1))
-    _craft_ware_stall(p, *at(26.5, -0.6))
-    for u, v, tall, colour in (
-        (31.5, 0.2, 1.3, COBALT),
-        (32.6, -0.8, 1.0, CELADON),
-        (33.6, 0.3, 1.2, CREAM_GLAZE),
-        (35, -0.6, 1.1, COBALT),
-    ):
-        _craft_pot(p, *at(u, v), tall * m, colour, True)
-    return p.sprite()
-
-
 SAGGAR: RGB = (198, 168, 132)
-
-
-def big_brickworks() -> Sprite:
-    """A brickworks grown large round a Hoffmann ring kiln 30 m long: its sooty oval pierced by
-    arched wickets, one glowing, its feeding floor under a pantiled roof on posts and its tall
-    chimney smoking from the middle; beside it a second kiln, a round downdraught kiln banded in
-    iron under its dome, smoking; a clay pit dug in benches with a puddle on its floor and tipping
-    tubs on a narrow-gauge tramway at its rim; two long open sheds over hacks of cream green
-    bricks; pallets of fired red bricks; and a railway siding where open wagons stand loaded
-    with bricks."""
-    m = METRE
-    p = Painter(60, 52, (30, 36))
-
-    def at(u: float, v: float) -> Point:
-        return _iso(0, 0, (u - 20) * m, (v - 12) * m)
-
-    _fire_ground(
-        p, at, [(-0.5, -2.6, 40.5, 1.5), (13, -1, 40.5, 14.5), (-0.5, 1, 20, 13)], "earth", 15
-    )
-    _fire_clay_pit(p, *at(6, 19.5), 12, 12)
-    _fire_ring_kiln(p, *at(27, 19.5), 28, 44 * m)
-    _fire_narrow_gauge(p, at(1, 12.2), at(16, 12.2))
-    _brick_tub(p, *at(9.5, 12.2))
-    _brick_tub(p, *at(11.6, 12.2))
-    _fire_dome_kiln(p, *at(35, 7))
-    for v in (9, 4.5):
-        _fire_hack_shed(p, *at(9.5, v), 18)
-    pallets = [
-        (u, v, BRICK_FIRED if (u + v) % 3 else BRICK_ORANGE) for u in (21, 23, 25) for v in (3, 5.5)
-    ]
-    for u, v, colour in sorted(pallets, key=lambda e: e[0] - e[1]):
-        _brick_pallet(p, *at(u, v), colour)
-    _fire_siding(p, at(-1, -1), at(41, -1))
-    for u in (24, 31, 38):
-        _fire_brick_wagon(p, *at(u, -1))
-    return p.sprite()
 
 
 GANTRY: RGB = (84, 92, 102)
@@ -921,34 +652,6 @@ def _fire_pot_range(
         for t0 in np.arange(0.06, 0.9, 0.2):
             _skylight(p, top, rise, (t0, t0 + 0.12))
     return top
-
-
-def _fire_hoist(p: Painter, a: Point, b: Point, t: float, high: float, floors: int) -> None:
-    """A column of taking-in doors one over another about `t` along the wall under the edge from
-    `a` to `b`, one to each upper floor of a building `high` to its eaves, under a hoist beam
-    with its rope and hook."""
-    m = METRE
-    storey = high / floors
-    span = abs(b[0] - a[0])
-    half = 0.8 * m / span
-    for f in range(floors - 1):
-        head = f * storey + 0.6 * m
-        _patch(
-            p,
-            a,
-            b,
-            (t - half - 0.1 * m / span, t + half + 0.1 * m / span),
-            (head - 0.1 * m, head + 2.3 * m),
-            PLANK,
-        )
-        _patch(p, a, b, (t - half, t + half), (head, head + 2.2 * m), COBALT)
-        _craft_beam(p, a, b, (t, head), (t, head + 2.2 * m), 0.06 * m, shade(COBALT, 0.6))
-    bx, by = _on_wall(a, b, t, 0.2 * m)
-    out = _outward(a, b, 1.4 * m)
-    end = (bx + out[0], by + out[1])
-    _bar(p, (bx, by), end, 0.25 * m, (70, 60, 52))
-    _bar(p, end, (end[0], end[1] + 2.6 * m), 0.05 * m, (60, 56, 52))
-    p.blob(end[0] - 0.15 * m, end[1] + 2.5 * m, end[0] + 0.15 * m, end[1] + 2.8 * m, (60, 56, 52))
 
 
 def _fire_saggars(p: Painter, x: float, y: float, tall: int) -> None:
