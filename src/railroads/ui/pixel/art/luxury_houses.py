@@ -1064,12 +1064,12 @@ FASHION_SILKS: tuple[RGB, ...] = (
 
 # The fashion house in metres: its footprint, the corner cut off it facing the street, the tops
 # of its floors and its cornice, and the dome over its corner.
-FASHION_U, FASHION_V = 24.0, 15.0
+FASHION_U, FASHION_V = 17.0, 11.0
 FASHION_CUT = 4.0
 FASHION_FLOORS = (5.6, 9.2, 12.4, 15.4)
 FASHION_CORNICE = 15.8
 FASHION_BREAK = 18.8
-FASHION_DOME = (19.9, 4.1, 2.8)
+FASHION_DOME = (12.9, 4.1, 2.8)
 
 
 @dataclass(frozen=True)
@@ -1509,7 +1509,6 @@ def _fashion_mansard(p: Painter, f: Frame) -> None:
         )
     for u, v in (
         (3.0, FASHION_V - 2.2),
-        (9.5, FASHION_V - 2.2),
         (FASHION_U - 3.2, FASHION_V - 2.2),
     ):
         _hall(
@@ -1587,7 +1586,7 @@ def _fashion_dormer(p: Painter, side: FashionSide, s: float, lit: bool) -> None:
 def _fashion_atelier(p: Painter, f: Frame) -> None:
     """The atelier on the roof: a long glasshouse of black iron where the seamstresses sew by
     daylight, its glass walls and pitched glass roof showing dress forms and cutting tables in it."""
-    u0, u1, v0, v1 = 2.0, 15.6, 2.4, 7.8
+    u0, u1, v0, v1 = 1.8, 9.4, 2.2, 7.6
     z0, z1, ridge = FASHION_BREAK, FASHION_BREAK + 2.1, FASHION_BREAK + 3.2
     vm = (v0 + v1) / 2
     _flat(p, f, [(u0, v0, z0), (u1, v0, z0), (u1, v1, z0), (u0, v1, z0)], (206, 196, 176))
@@ -1761,23 +1760,23 @@ def fashion_house() -> Sprite:
     door, balconies of wrought iron, a glasshouse atelier on its roof, and a black brougham with
     a coachman waiting at the kerb."""
     p = Painter(40, 48, (19, 35))
-    cu, cv = FASHION_U / 2, FASHION_V / 2 - 2.5
+    cu, cv = FASHION_U / 2 + 0.8, FASHION_V / 2 - 1.2
     f = Frame(-(cu + cv) * METRE, -(cu - cv) * METRE / 2)
     lit, cut, side = _fashion_sides(f)
     long, corner, deep = _fashion_lengths()
     edge = [
-        (-0.5, -5.2),
-        (FASHION_U + 0.5 + FASHION_CUT * 0.0, -5.2),
-        (FASHION_U + 3.6, -1.1),
-        (FASHION_U + 3.6, FASHION_V + 0.5),
-        (-0.5, FASHION_V + 0.5),
+        (-0.3, -4.3),
+        (FASHION_U - 1.0, -4.3),
+        (FASHION_U + 1.8, -1.5),
+        (FASHION_U + 1.8, FASHION_CUT),
+        (-0.3, FASHION_CUT),
     ]
-    lay_ground(p, f, edge, "setts", seed=3)
+    lay_ground(p, f, edge, "setts", fray=0.5, seed=3)
     walk = [
-        (-0.3, -2.6),
-        (FASHION_U - FASHION_CUT + 1.1, -2.6),
-        (FASHION_U + 2.6, FASHION_CUT - 1.1),
-        (FASHION_U + 2.6, FASHION_V + 0.3),
+        (-0.3, -2.0),
+        (FASHION_U - FASHION_CUT + 0.9, -2.0),
+        (FASHION_U + 1.8, FASHION_CUT - 1.1),
+        (FASHION_U + 1.8, FASHION_V + 0.3),
         (-0.3, FASHION_V + 0.3),
     ]
     lay_ground(p, f, walk, "flagstones", kerb=True, seed=4)
@@ -1807,10 +1806,10 @@ def fashion_house() -> Sprite:
                 continue
             _fashion_dormer(p, face, s, (k + len(str(length))) % 3 == 0)
     _fashion_dome(p, f)
-    for u in (2.0, 9.0, 16.0):
-        _lux_lamp(p, f, u, -2.2, (252, 236, 190))
-    _lux_lamp(p, f, FASHION_U + 2.2, 10.0, (252, 236, 190))
-    _fashion_carriage(p, f, 10.6, -3.9)
+    for u in (2.0, 10.3):
+        _lux_lamp(p, f, u, -1.6, (252, 236, 190))
+    _lux_lamp(p, f, FASHION_U + 1.4, 6.1, (252, 236, 190))
+    _fashion_carriage(p, f, 5.8, -3.2)
     return p.sprite()
 
 

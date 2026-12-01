@@ -345,27 +345,28 @@ def fishery() -> Sprite:
     drawn up on the shingle by a little jetty running out into the water."""
     p = Painter(34, 26, (16, 17))
     m = METRE
-    _laid(p, [], "sand", 0.95, 0.4, outlines=([(-2, 8.6), (8, 2.5), (17, -1.5), (17, 8.6)],))
-    p.glaze([(6, 8.6), (15, 1.2), (17, 0.6), (17, 8.6)], (96, 84, 62), 0.3)
-    p.polygon([(9, 8), (17, 1.6), (17, 8)], WATER)
-    p.line([(9.5, 7.6), (17, 1.5)], (226, 236, 238))
-    p.line([(12.4, 6.4), (16, 3.6)], shade(WATER, 1.25))
+    shore = [(-1, 7.2), (6, 3.4), (12.8, -0.2), (12.9, 3.8), (6.6, 5.7), (0, 7.4)]
+    _laid(p, [], "sand", 0.95, 0.4, outlines=(shore,))
+    p.glaze([(4.4, 5.9), (12, 1.8), (12.9, 1.5), (12.9, 3.8), (6.6, 5.7)], (96, 84, 62), 0.3)
+    p.polygon([(5.6, 5.8), (12.9, 2.2), (12.9, 3.8), (6.6, 5.7)], WATER)
+    p.line([(6, 5.6), (12.9, 2.0)], (226, 236, 238))
+    p.line([(8.6, 5.1), (12.4, 3.4)], shade(WATER, 1.25))
     plank = (150, 118, 80)
-    for k in range(4):
-        jx, jy = 11.4 + 1.1 * k, 3.6 + 0.55 * k
+    for k in range(3):
+        jx, jy = 7.4 + 1.1 * k, 3.0 + 0.55 * k
         p.polygon(
             [(jx, jy), (jx + 1.0, jy + 0.5), (jx + 2.2, jy - 0.1), (jx + 1.2, jy - 0.6)],
             plank,
             shade(plank, 0.7),
         )
-    for jx, jy in ((12.0, 3.4), (15.2, 5.0)):
+    for jx, jy in ((8.0, 2.8), (10.6, 4.1)):
         p.line([(jx, jy), (jx, jy + 1.4)], shade(plank, 0.6))
-    _path(p, [(-8, 3.0), (-5.5, 4.6), (-1.5, 5.4), (2, 5)], 0.9)
-    _bare(p, -8, 3.2, 1.8)
-    p.shadow(10, 3)
+    _path(p, [(-7, 3.0), (-4.5, 4.4), (-1, 5.0), (1.5, 4.6)], 0.9)
+    _bare(p, -7, 3.2, 1.6)
+    p.shadow(8, 2.5)
     pole, net = (92, 70, 48), (78, 70, 60)
-    for x0, y0 in ((-15.2, 1.4),):
-        a, b = (x0, y0), (x0 + 5.2, y0 - 2.6)
+    for x0, y0 in ((-12.6, 1.0),):
+        a, b = (x0, y0), (x0 + 4.4, y0 - 2.2)
         for px, py in (a, b):
             p.line([(px, py), (px, py - 2.6 * m)], pole)
         top_a, top_b = (a[0], a[1] - 2.4 * m), (b[0], b[1] - 2.4 * m)
@@ -388,7 +389,7 @@ def fishery() -> Sprite:
             p.ellipse(cx - 0.2 * m, cy - 0.15 * m, cx + 0.2 * m, cy + 0.25 * m, (214, 170, 90))
     wall, trim, roof = (88, 126, 146), (236, 234, 226), (70, 76, 88)
     long, deep, high, rise = 8 * m, 6 * m, 3 * m, 2.6 * m
-    top = p.hall(-4, -1, long, deep, high, wall, None)
+    top = p.hall(-2.5, -1.5, long, deep, high, wall, None)
     left, front, right, _ = top
     _settled(p, top, high, reach=0.6)
     _boards(p, top, wall, (high / 3, high * 2 / 3))
@@ -410,7 +411,7 @@ def fishery() -> Sprite:
     p.polygon(
         [(fx + 0.4 * m, fy), (fx + 0.9 * m, fy - 0.35 * m), (fx + 0.9 * m, fy + 0.35 * m)], silver
     )
-    rx, ry = 3.2, 0.6
+    rx, ry = 4.2, 0.6
     rack_end = (rx + 4.4, ry - 2.2)
     for px, py in ((rx, ry), rack_end):
         p.line([(px, py), (px, py - 2.4 * m)], pole)
@@ -419,8 +420,8 @@ def fishery() -> Sprite:
     for k in range(7):
         hx, hy = _along(top_a, top_b, (k + 0.5) / 7)
         _fish(p, hx, hy, 1.6 * m)
-    _boat(p, 8.2, 4.0, 7, 2.2, (240, 236, 226), (186, 52, 44))
-    for bx, by in ((-11.6, 4.4), (-10.2, 5.2), (-10.8, 3.6)):
+    _boat(p, 3.6, 4.0, 6, 2.2, (240, 236, 226), (186, 52, 44))
+    for bx, by in ((-9.6, 3.2), (-8.2, 4.0), (-8.8, 2.4)):
         _crate(p, bx, by, silver)
     return p.sprite()
 

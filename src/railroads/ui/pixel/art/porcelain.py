@@ -1851,61 +1851,61 @@ def big_porcelain_works() -> Sprite:
     crates of white and cobalt china packed in straw, boards of ware set out on stands and hands
     carrying them, and white clay heaped by the slip house."""
     rng = random.Random(1851)
-    p, f = _porcelain_frame(72, 52, (34, 34), (17.0, 12.0))
+    p, f = _porcelain_frame(72, 52, (34, 34), (16.0, 6.4))
     grounds.lay_ground(
         p,
         f,
-        [(0.5, 0.0), (23.5, 0.0), (25.0, -3.5), (23.0, -8.0), (2.5, -8.5), (-0.8, -4.0)],
+        [(0.5, 0.0), (23.5, 0.0), (24.4, -1.2), (23.4, -2.2), (1.2, -2.2), (-0.4, -1.2)],
         "flagstones",
         seed=12,
     )
     grounds.lay_ground(
-        p, f, [(10.6, -0.9), (13.4, -0.9), (14.0, -7.5), (10.0, -7.5)], "setts", seed=14, fray=0.5
+        p, f, [(10.6, -0.9), (13.4, -0.9), (13.6, -2.2), (10.4, -2.2)], "setts", seed=14, fray=0.5
     )
     grounds.lay_ground(
         p,
         f,
-        [(24.0, -0.6), (31.0, -2.0), (35.5, 2.0), (36.0, 12.5), (24.0, 14.0)],
+        [(24.0, -1.4), (31.0, -2.0), (35.5, 1.0), (36.0, 8.0), (30.5, 8.4), (24.0, 9.8)],
         "setts",
         seed=13,
     )
     _porcelain_range(
         p,
         f,
-        (-5.5, 29.0, 21.0, 26.5),
+        (-3.0, 21.0, 12.6, 16.3),
         (0.4, 3.3),
         6.6,
-        2.4,
+        1.7,
         rng,
-        [1.0 + 1.9 * k for k in range(18)],
-        [1.4, 4.0],
-        stacks=(5.0, 15.0, 25.0),
+        [1.0 + 1.9 * k for k in range(12)],
+        [1.85],
+        stacks=(4.0, 12.5, 21.0),
     )
     _porcelain_range(
-        p, f, (-5.5, 0.0, 7.0, 21.0), (0.35,), 4.6, 1.6, rng, [], [], ridge="v", ends=(0.35, 0.0)
+        p, f, (-3.0, 0.0, 6.0, 12.6), (0.35,), 4.6, 1.6, rng, [], [], ridge="v", ends=(0.35, 0.0)
     )
-    _porcelain_chimney(p, f, 30.6, 22.6, 15.0, 1.3, rng)
-    _porcelain_oven(p, f, 7.0, 14.0, 3.1, 12.4, rng, False, 0)
-    _porcelain_oven(p, f, 15.5, 12.8, 3.3, 13.0, rng, True, 3, -0.3)
+    _porcelain_chimney(p, f, 29.0, 15.0, 15.0, 1.3, rng)
+    _porcelain_oven(p, f, 4.2, 9.3, 3.1, 12.4, rng, False, 0)
+    _porcelain_oven(p, f, 15.5, 9.3, 3.3, 13.0, rng, True, 3, -0.3)
     _porcelain_mill_house(
-        p, f, (23.5, 29.5, 12.5, 19.0), 7.0, rng, [1.5, 3.0, 4.5], [1.6, 3.25, 4.9]
+        p, f, (21.5, 27.5, 9.8, 16.3), 7.0, rng, [1.5, 3.0, 4.5], [1.6, 3.25, 4.9]
     )
     _porcelain_slip_house(
         p,
         f,
-        (32.0, 37.0, 11.0, 24.0),
+        (30.5, 35.0, 8.0, 16.3),
         3.8,
         1.8,
         rng,
         [],
-        [1.4, 5.2, 7.2, 11.6],
-        (("lit", 2.5), ("side", 9.4), ("side", 3.3)),
+        [1.0, 5.2, 7.2],
+        (("lit", 2.25), ("side", 3.1)),
     )
-    _porcelain_shade(p, f, (0.0, 24.0, 0.0, 7.0), 3.5)
+    _porcelain_shade(p, f, (0.0, 24.0, 0.0, 6.0), 3.5)
     _porcelain_range(
         p,
         f,
-        (0.0, 8.5, 0.0, 7.0),
+        (0.0, 8.5, 0.0, 6.0),
         (0.4, 3.6),
         7.2,
         2.6,
@@ -1919,47 +1919,45 @@ def big_porcelain_works() -> Sprite:
     _porcelain_pavilion(
         p,
         f,
-        (8.5, 15.5, -0.9, 7.6),
+        (8.5, 15.5, -0.9, 6.0),
         (0.4, 3.6, 6.9),
         10.4,
         2.8,
         rng,
         [1.4, 3.5, 5.6],
-        [1.6, 4.3, 7.0],
+        [1.4, 3.45, 5.5],
         (3.5, 3.0, 4.2),
     )
-    _porcelain_cupola(p, f, 12.0, 4.6, 12.5, 2.2)
+    _porcelain_cupola(p, f, 12.0, 3.8, 12.5, 2.2)
     _, side, _ = _porcelain_range(
         p,
         f,
-        (15.5, 24.0, 0.0, 7.0),
+        (15.5, 24.0, 0.0, 6.0),
         (0.4, 3.6),
         7.2,
         2.6,
         rng,
         [0.9, 2.9, 5.1, 7.3],
-        [1.6, 4.2],
+        [1.4, 3.6],
         band=True,
         stacks=(6.0,),
         ends=(0.0, 0.35),
     )
-    _porcelain_door(p, side, 5.0, 1.0, 2.2, False)
-    _porcelain_clay_heap(p, f, 34.0, 8.6, 1.3, rng)
-    _porcelain_ware_stand(p, f, 26.0, 9.4, 2.6, rng, PORCELAIN_GREENWARE)
-    _porcelain_ware_stand(p, f, 29.6, 9.8, 2.4, rng, PORCELAIN_CHINA)
-    _porcelain_hand(p, f, 28.8, 6.4, 0, rng, "board")
-    _porcelain_hand(p, f, 32.4, 5.2, 3, rng, "china")
+    _porcelain_door(p, side, 4.6, 1.0, 2.2, False)
+    _porcelain_clay_heap(p, f, 33.2, 6.2, 1.3, rng)
+    _porcelain_ware_stand(p, f, 24.6, 7.6, 2.6, rng, PORCELAIN_GREENWARE)
+    _porcelain_ware_stand(p, f, 28.2, 6.8, 2.4, rng, PORCELAIN_CHINA)
+    _porcelain_hand(p, f, 27.6, 5.4, 0, rng, "board")
+    _porcelain_hand(p, f, 31.4, 4.6, 3, rng, "china")
     for u, v, o in ((30.0, 3.2, True), (31.2, 3.8, False), (30.6, 2.0, False), (31.8, 2.6, True)):
         _porcelain_crate(p, f, u, v, 0.0, rng, o)
     _porcelain_cart(p, f, 24.6, 0.8, rng, 5)
-    _porcelain_lamp(p, f, 8.0, -1.4)
-    _porcelain_lamp(p, f, 16.0, -1.4)
-    _porcelain_ware_stand(p, f, 1.2, -5.0, 2.8, rng, PORCELAIN_CHINA)
-    _porcelain_hand(p, f, 4.8, -3.2, 3, rng, woman=True)
-    for u, v, o in ((15.4, -2.2, True), (16.6, -1.6, False)):
+    _porcelain_lamp(p, f, 8.0, -1.2)
+    _porcelain_lamp(p, f, 16.0, -1.2)
+    _porcelain_hand(p, f, 4.8, -1.2, 3, rng, woman=True)
+    for u, v, o in ((18.2, -1.4, True), (19.4, -0.9, False)):
         _porcelain_crate(p, f, u, v, 0.0, rng, o)
-    _porcelain_hand(p, f, 18.4, -2.6, 2, rng, "china")
-    _porcelain_cart(p, f, 4.0, -6.6, rng, 5)
+    _porcelain_hand(p, f, 20.8, -1.3, 2, rng, "china")
     return p.sprite()
 
 

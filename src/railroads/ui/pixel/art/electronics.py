@@ -1061,13 +1061,13 @@ def electronics_plant() -> Sprite:
     a yagi and a dipole; behind it a north-light assembly hall of pale brick under a sawtooth
     roof, a loading dock at its end where a lorry takes on cartons of television and radio sets,
     cable drums of copper wire and drums of chemicals by the goods door, and staff cars of the
-    day parked on the asphalt before the block."""
+    day parked on the asphalt beside the block."""
     rng = random.Random(1956)
-    p, f = _el_frame(60, 64, (30, 42), (14.0, 8.0))
+    p, f = _el_frame(60, 64, (30, 42), (11.2, 6.3))
     lay_ground(
         p,
         f,
-        [(-0.4, -1.4), (11.6, -1.4), (11.6, -6.7), (-0.4, -6.7)],
+        [(-8.8, -2.0), (-0.2, -2.0), (-0.2, 3.4), (-8.8, 3.4)],
         "asphalt",
         kerb=True,
         seed=31,
@@ -1075,7 +1075,7 @@ def electronics_plant() -> Sprite:
     lay_ground(
         p,
         f,
-        [(11.6, -0.3), (20.0, -0.3), (20.0, -4.4), (11.6, -4.4)],
+        [(11.6, -0.3), (20.0, -0.3), (20.0, -2.4), (11.6, -2.4)],
         "concrete",
         kerb=True,
         seed=32,
@@ -1083,15 +1083,17 @@ def electronics_plant() -> Sprite:
     lay_ground(
         p,
         f,
-        [(22.0, 10.6), (31.2, 12.6), (31.2, 18.6), (26.5, 22.6), (22.0, 23.0)],
+        [(22.0, 4.0), (30.0, 4.0), (31.6, 6.0), (31.6, 15.0), (29.6, 16.4), (22.0, 16.4)],
         "asphalt",
         kerb=True,
         seed=33,
     )
-    _el_bays(p, f, 0.2, 11.4, -1.8, -6.2, 2.8)
-    _el_tree(p, f, -2.2, -0.6, 7.0, rng, 1)
-    block = (0.0, 22.0, 0.0, 10.5)
-    hall = (4.0, 22.0, 10.5, 23.5)
+    _el_bays(p, f, -8.6, -0.2, -1.8, 3.0, 2.8)
+    _el_tree(p, f, -8.0, 5.0, 7.0, rng, 1)
+    for k, cu in enumerate((-7.2, -4.4, -1.6)):
+        _el_car(p, f, cu, 0.6, -math.pi / 2, EL_CAR_PAINTS[k])
+    block = (0.0, 22.0, 0.0, 10.0)
+    hall = (4.0, 22.0, 10.0, 16.4)
     _el_cast(p, f, block, 8.5, 0.3)
     _el_cast(p, f, hall, 6.5, 0.3)
     _el_sawtooth(p, f, hall, 5.0, 4, 2.2, rng)
@@ -1118,25 +1120,23 @@ def electronics_plant() -> Sprite:
     _el_block(p, f, block, floors, 8.4, 5, rng, roof)
     front = Face(f, 12.0, 0.0, True)
     _el_entrance(p, front, 1.7, 2.0)
-    _el_canopy(p, front, 0.2, 3.4, 3.2, 2.6)
+    _el_canopy(p, front, 0.2, 3.4, 3.2, 2.2)
     _el_stair_tower(p, f, (15.4, 18.8, -2.2, 0.0), floors, 10.6)
     end_hall = Face(f, hall[1], hall[2], False)
-    _el_high_windows(p, end_hall, 0.8, 12.2, 2.8, 4.3)
-    _el_shutter(p, end_hall, 5.3, 3.2, 2.9, 1.2)
-    _el_dock(p, f, end_hall, 2.0, 9.0, 2.2)
-    _el_drum(p, f, 23.4, 21.4, 0.75, (0.0, 1.0))
-    _el_drum(p, f, 25.2, 21.6, 0.75, (1.0, 0.0))
-    for k, (bu, bv) in enumerate(((27.0, 19.8), (27.8, 20.0), (28.6, 19.6))):
+    _el_high_windows(p, end_hall, 0.6, 5.8, 2.8, 4.3)
+    _el_shutter(p, end_hall, 3.2, 3.2, 2.9, 1.2)
+    _el_dock(p, f, end_hall, 0.6, 5.8, 2.2)
+    _el_drum(p, f, 23.4, 7.6, 0.75, (0.0, 1.0))
+    _el_drum(p, f, 25.2, 7.8, 0.75, (1.0, 0.0))
+    for k, (bu, bv) in enumerate(((27.0, 6.6), (27.8, 6.8), (28.6, 6.4))):
         _el_barrel(p, f, bu, bv, (EL_CHEMICAL, (208, 186, 70), EL_CHEMICAL)[k])
-    _el_pallet(p, f, 22.5, 17.8, 1.2, 2, False, rng)
-    _el_pallet(p, f, 22.5, 12.6, 1.2, 3, True, rng)
-    _el_person(p, f, 23.6, 14.8, EL_OVERALLS, carrying=True, z=1.2)
-    _el_lorry(p, f, 28.3, 15.6, 0.0, (40, 70, 58), (226, 222, 206))
+    _el_pallet(p, f, 22.5, 14.2, 1.2, 2, False, rng)
+    _el_pallet(p, f, 22.5, 10.8, 1.2, 3, True, rng)
+    _el_person(p, f, 23.6, 12.6, EL_OVERALLS, carrying=True, z=1.2)
+    _el_lorry(p, f, 28.3, 13.2, 0.0, (40, 70, 58), (226, 222, 206))
     _el_bed(p, f, 0.3, 11.6, -0.25, -1.15, rng)
-    for k, cu in enumerate((1.6, 4.4, 9.9)):
-        _el_car(p, f, cu, -4.0, -math.pi / 2, EL_CAR_PAINTS[k])
-    _el_person(p, f, 17.6, -3.4, EL_SUIT)
-    _el_person(p, f, 14.2, -2.8, EL_LAB_COAT)
+    _el_person(p, f, 20.2, -1.6, EL_SUIT)
+    _el_person(p, f, 14.2, -1.8, EL_LAB_COAT)
     return p.sprite()
 
 

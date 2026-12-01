@@ -713,13 +713,13 @@ def _cement_cart(p: Painter, f: Frame, u: float, v: float, rng: random.Random) -
 
 # The small works: shaft kilns.
 
-SMALL_BANK = (0.0, 11.0, 14.0, 19.0)
+SMALL_BANK = (8.0, 18.0, 14.0, 19.0)
 SMALL_BANK_HIGH = 3.4
 SMALL_STAGE = 12.4
-SMALL_KILNS = ((2.9, 16.5), (8.1, 16.5))
-SMALL_MILL = (14.0, 25.0, 12.0, 19.0)
+SMALL_KILNS = ((10.6, 16.5), (15.4, 16.5))
+SMALL_MILL = (18.5, 24.5, 12.0, 17.5)
 SMALL_MILL_EAVE = 6.6
-SMALL_SILOS = ((29.0, 13.5), (29.0, 18.6))
+SMALL_SILOS = ((24.0, 9.0),)
 
 
 def _cement_shaft_kiln(
@@ -1000,20 +1000,21 @@ def _cement_mill_house(p: Painter, f: Frame, rng: random.Random) -> None:
         _pane(p, face, 0, length, 0, 0.5, (150, 140, 120))
         _pane(p, face, 0, length, eave - 0.35, eave - 0.1, CEMENT_DRESSING)
         _pane(p, face, 0, length, 3.2, 3.42, CEMENT_DRESSING)
-    for s in (3.2, 5.6, 8.0, 10.3):
+    for s in (2.9, 4.9):
         _cement_window(p, lit, s, 1.1, 0.9, 1.9)
+    for s in (1.1, 2.9, 4.9):
         _cement_window(p, lit, s, 1.1, 4.0, 1.6)
-    _cement_door(p, lit, 1.3, 1.6, 2.6)
-    _cement_window(p, side, 1.6, 1.0, 1.0, 1.7)
-    _cement_door(p, side, 4.6, 1.8, 2.8)
-    _cement_window(p, side, 3.5, 0.9, 4.2, 1.4)
+    _cement_door(p, lit, 1.1, 1.6, 2.6)
+    _cement_window(p, side, 1.4, 1.0, 1.0, 1.7)
+    _cement_door(p, side, 3.9, 1.6, 2.8)
+    _cement_window(p, side, 2.9, 0.9, 4.2, 1.4)
     front, _ = _cement_gable_roof(p, f, SMALL_MILL, eave, 2.8, CEMENT_SLATE, rng, CEMENT_STOCK)
     _cement_roof_dust(p, f, front, 0.35)
     mid = (v0 + v1) / 2
     _cement_vent(
         p,
         f,
-        (u0 + 4.0, u0 + 7.0, mid - 0.6, mid + 0.6),
+        (u0 + 1.5, u0 + 4.5, mid - 0.6, mid + 0.6),
         eave + 2.8,
         2.8 / ((v1 - v0) / 2),
         eave + 3.5,
@@ -1026,7 +1027,7 @@ def _cement_packing_shed(p: Painter, f: Frame, rng: random.Random) -> None:
     """An open-fronted packing shed at the bins' foot on a raised platform, its lean-to roof of
     corrugated iron on iron posts: a spout from the bins filling a sack on the scale, sacks of
     cement stacked high under its roof and out along the front of the platform."""
-    u0, u1, v0, v1 = 25.7, 32.4, 7.6, 10.9
+    u0, u1, v0, v1 = 16.0, 22.7, 5.6, 8.9
     deck = 0.8
     _cement_box(
         p, f, (u0 - 0.3, u1 + 0.3, v0 - 1.8, v1), (0, deck), (170, 164, 150), (196, 192, 182)
@@ -1061,22 +1062,22 @@ def cement_works() -> Sprite:
     """A Victorian Portland cement works dusted pale with its cement: a pair of round brick shaft
     kilns bound in iron on a kiln bank, the clinker glowing in their draw holes, a timber charging
     stage over their smoking crowns fed by a hoist tower lifting tip wagons from the limestone
-    heap; a mill house of stock brick under a dusty slate roof, a square stack smoking, a pair of
-    rendered cement bins under conical caps, and an open packing shed at their foot with sacks of
-    cement stacked high and a dray being loaded."""
+    heap; a mill house of stock brick under a dusty slate roof, a square stack smoking, a rendered
+    cement bin under a conical cap, and an open packing shed at its foot with sacks of cement
+    stacked high and a dray being loaded."""
     rng = random.Random(1851)
     p, f = _cement_canvas(64, 64, (32, 44), (14.0, 11.0))
     _cement_ground(
         p,
         f,
         [
-            (-6.5, 5.0),
-            (2.0, 4.0),
-            (11.5, 7.0),
-            (14.0, 10.5),
-            (12.5, 13.6),
-            (-3.0, 14.5),
-            (-6.8, 11.0),
+            (3.0, 5.5),
+            (10.0, 4.0),
+            (16.0, 8.0),
+            (17.0, 11.5),
+            (14.0, 13.6),
+            (4.0, 14.5),
+            (2.0, 11.0),
         ],
         "earth",
         0.35,
@@ -1086,21 +1087,21 @@ def cement_works() -> Sprite:
         p,
         f,
         [
-            (13.0, 8.0),
-            (20.0, 4.5),
-            (24.0, 2.0),
-            (33.5, 2.0),
-            (34.0, 7.0),
-            (24.0, 7.6),
-            (14.0, 11.5),
+            (14.0, 8.0),
+            (17.0, 2.5),
+            (21.0, 0.5),
+            (25.0, 4.0),
+            (25.5, 8.5),
+            (22.0, 10.0),
+            (16.0, 11.0),
         ],
         "setts",
         0.3,
         5,
     )
-    _cement_shadow(p, f, [(11.0, 14.0), (13.5, 15.0), (13.5, 19.5), (11.0, 19.0)], 0.2)
-    _cement_square_stack(p, f, 12.2, 22.0, (1.7, 1.15), 20.0, rng)
-    _cement_hoist(p, f, (-3.2, -0.2, 14.6, 18.4), SMALL_STAGE + 1.0, rng)
+    _cement_shadow(p, f, [(18.0, 13.0), (19.5, 13.5), (19.5, 19.5), (18.0, 19.0)], 0.2)
+    _cement_square_stack(p, f, 15.0, 21.0, (1.7, 1.15), 20.0, rng)
+    _cement_hoist(p, f, (5.0, 8.0, 14.6, 18.4), SMALL_STAGE + 1.0, rng)
     _cement_kiln_bank(p, f, rng)
     for ku, kv in SMALL_KILNS:
         _cement_shaft_kiln(p, f, ku, kv, (SMALL_BANK_HIGH, SMALL_STAGE - 0.4), (2.3, 1.85), rng)
@@ -1114,19 +1115,17 @@ def cement_works() -> Sprite:
     for su, sv in sorted(SMALL_SILOS, key=lambda s: s[0] - s[1]):
         _cement_bin(p, f, su, sv, 2.35, 11.0, rng)
     _cement_packing_shed(p, f, rng)
-    _cement_rails(p, f, (-1.6, 6.0), (-1.6, 14.6))
-    _cement_heap(p, f, (-3.8, 7.6), (3.0, 3.0), 2.6, LIMESTONE_LUMPS, rng, 0.2, 2.5)
-    _cement_tip_wagon(p, f, -1.6, 10.6, False, CEMENT_LIMESTONE, rng)
-    _cement_heap(p, f, (9.4, 9.8), (1.5, 1.3), 1.1, COAL_LUMPS, rng, 0.1, 6)
-    _cement_heap(p, f, (3.4, 11.0), (1.3, 1.1), 0.9, CLINKER_LUMPS, rng, 0.09, 6)
-    _cement_cart(p, f, 26.0, 4.2, rng)
-    _cement_worker(p, f, 1.0, 11.6, shovel=True)
-    _cement_worker(p, f, -1.0, 9.0)
-    _cement_worker(p, f, 25.2, 6.3, sack=True)
-    _cement_worker(p, f, 19.0, 8.5, coat=(170, 168, 160))
-    _cement_dust_over(
-        p, f, [(5.5, 16.5, 13.0, 9.0), (5.5, 13.0, 2.0, 7.0), (29.0, 16.0, 11.0, 6.0)], 0.3
-    )
+    _cement_rails(p, f, (6.5, 7.0), (6.5, 14.6))
+    _cement_heap(p, f, (4.5, 6.5), (2.4, 2.4), 2.2, LIMESTONE_LUMPS, rng, 0.2, 2.5)
+    _cement_tip_wagon(p, f, 6.5, 10.6, False, CEMENT_LIMESTONE, rng)
+    _cement_heap(p, f, (9.6, 10.0), (1.5, 1.3), 1.1, COAL_LUMPS, rng, 0.1, 6)
+    _cement_heap(p, f, (12.6, 11.6), (1.2, 1.0), 0.9, CLINKER_LUMPS, rng, 0.09, 6)
+    _cement_cart(p, f, 17.0, 1.5, rng)
+    _cement_worker(p, f, 8.2, 8.6, shovel=True)
+    _cement_worker(p, f, 5.6, 9.2)
+    _cement_worker(p, f, 16.2, 3.6, sack=True)
+    _cement_worker(p, f, 14.0, 9.0, coat=(170, 168, 160))
+    _cement_dust_over(p, f, [(13.0, 16.5, 8.0, 7.0), (21.0, 12.0, 6.0, 5.0)], 0.3)
     _cement_haze(p, 0.12)
     return p.sprite()
 
@@ -1154,31 +1153,41 @@ def _cement_tube_ring(
 def _cement_rotary_kiln(
     p: Painter,
     f: Frame,
-    u: float,
-    v: tuple[float, float],
+    at: float,
+    ends: tuple[float, float],
     z: tuple[float, float],
     r: float,
     piers: tuple[float, ...],
     gear: float,
     rng: random.Random,
+    along_u: bool = False,
 ) -> None:
-    """A rotary kiln: a long tube of rusted steel plate `r` round lying along v at `u`, sloping
-    from its feed end at `v[1]`, `z[1]` up, down to its firing end at `v[0]`, `z[0]` up; riding on
-    steel tyres over the rollers of concrete piers at `piers` along it, turned by a girth gear at
-    `gear`, with pale cement dust lying along its top."""
-    v0, v1 = v
+    """A rotary kiln: a long tube of rusted steel plate `r` round lying along v at u = `at`, or
+    along u at v = `at` if `along_u`, sloping from its feed end at `ends[1]`, `z[1]` up, down to
+    its firing end at `ends[0]`, `z[0]` up; riding on steel tyres over the rollers of concrete
+    piers at `piers` along it, turned by a girth gear at `gear`, with pale cement dust lying along
+    it."""
+    v0, v1 = ends
     z0, z1 = z
 
-    def axis(at: float) -> Vec:
-        return (u, at, z0 + (z1 - z0) * (at - v0) / (v1 - v0))
+    def ground(across: float, along: float) -> tuple[float, float]:
+        return (along, across) if along_u else (across, along)
 
-    w = _unit((0.0, v1 - v0, z1 - z0))
-    for pv in sorted(piers, reverse=True):
+    def box(
+        across: tuple[float, float], along: tuple[float, float]
+    ) -> tuple[float, float, float, float]:
+        return (*along, *across) if along_u else (*across, *along)
+
+    def axis(s: float) -> Vec:
+        return (*ground(at, s), z0 + (z1 - z0) * (s - v0) / (v1 - v0))
+
+    w = _unit((*ground(0.0, v1 - v0), z1 - z0))
+    for pv in sorted(piers, reverse=not along_u):
         top = axis(pv)[2] - r - 0.62
         _cement_box(
             p,
             f,
-            (u - 1.5, u + 1.5, pv - 0.8, pv + 0.8),
+            box((at - 1.5, at + 1.5), (pv - 0.8, pv + 0.8)),
             (0, top - 0.3),
             CEMENT_PIER,
             shade(CEMENT_PIER, 1.08),
@@ -1186,24 +1195,24 @@ def _cement_rotary_kiln(
         _cement_box(
             p,
             f,
-            (u - 1.75, u + 1.75, pv - 0.95, pv + 0.95),
+            box((at - 1.75, at + 1.75), (pv - 0.95, pv + 0.95)),
             (top - 0.3, top),
             shade(CEMENT_PIER, 1.02),
             shade(CEMENT_PIER, 1.1),
         )
-        for side in (-0.95, 0.95):
+        for side in (0.95, -0.95) if along_u else (-0.95, 0.95):
             _cement_box(
                 p,
                 f,
-                (u + side - 0.3, u + side + 0.3, pv - 0.75, pv + 0.75),
+                box((at + side - 0.3, at + side + 0.3), (pv - 0.75, pv + 0.75)),
                 (top, top + 0.3),
                 CEMENT_IRON,
             )
             _cylinder(
                 p,
                 f,
-                (u + side, pv - 0.5, top + 0.45),
-                (u + side, pv + 0.5, top + 0.45),
+                (*ground(at + side, pv - 0.5), top + 0.45),
+                (*ground(at + side, pv + 0.5), top + 0.45),
                 0.3,
                 (110, 108, 106),
                 steps=10,
@@ -1217,10 +1226,11 @@ def _cement_rotary_kiln(
             gear - 0.2,
             gear + 0.2,
         ],
-        reverse=True,
+        reverse=not along_u,
     )
     rings = {pv: "tyre" for pv in piers} | {gear: "gear"}
-    for hi, lo in pairwise(stops):
+    for s0, s1 in pairwise(stops):
+        lo, hi = min(s0, s1), max(s0, s1)
         mid = (hi + lo) / 2
         kind = next((rings[c] for c in rings if abs(c - mid) < 0.5), None)
         if kind == "tyre":
@@ -1236,13 +1246,15 @@ def _cement_rotary_kiln(
         while a < hi - 0.4:
             _cement_tube_ring(p, f, axis(a), w, r + 0.01, 0.05, shade(CEMENT_SHELL, 0.72))
             a += 2.4
+        e1 = _unit(_cross(w, (0.0, 0.0, 1.0)))
+        if _dot(e1, TOWARDS) < 0:
+            e1 = (-e1[0], -e1[1], -e1[2])
+        e2 = _cross(w, e1)
         for _ in range(int((hi - lo) / 1.5)):
-            at = rng.uniform(lo + 0.2, hi - 0.4)
+            spot = rng.uniform(lo + 0.2, hi - 0.4)
             t = rng.uniform(-0.9, 0.5)
-            e1 = _unit(_cross(w, (0.0, 0.0, 1.0)))
-            e2 = _cross(w, e1)
             n = _plus(_plus((0.0, 0.0, 0.0), e1, math.cos(t)), e2, math.sin(t))
-            q = _plus(axis(at), n, r * 1.01)
+            q = _plus(axis(spot), n, r * 1.01)
             _rod3(
                 p,
                 f,
@@ -1251,11 +1263,10 @@ def _cement_rotary_kiln(
                 rng.uniform(0.15, 0.35),
                 shade((168, 96, 60), rng.uniform(0.8, 1.05)),
             )
-        e1 = _unit(_cross(w, (0.0, 0.0, 1.0)))
-        e2 = _cross(w, e1)
-        if hi == v1:
-            _cement_tube_ring(p, f, axis(v1 - 0.04), w, r + 0.22, 0.32, (70, 68, 66))
-            _cement_tube_ring(p, f, axis(v1 - 0.04), w, r + 0.4, 0.1, (46, 44, 44))
+        if v1 in (lo, hi):
+            end = axis(v1 - math.copysign(0.04, v1 - v0))
+            _cement_tube_ring(p, f, end, w, r + 0.22, 0.32, (70, 68, 66))
+            _cement_tube_ring(p, f, end, w, r + 0.4, 0.1, (46, 44, 44))
         for t, wide, tone in ((1.75, 0.5, 0.96), (1.45, 0.35, 1.0)):
             n = _plus(_plus((0.0, 0.0, 0.0), e1, math.cos(t)), e2, math.sin(t))
             _rod3(
@@ -1271,17 +1282,28 @@ def _cement_rotary_kiln(
 def _cement_firing_hood(
     p: Painter, f: Frame, u: float, v: float, z: float, r: float, rng: random.Random
 ) -> None:
-    """The firing hood of brick closing a rotary kiln's lower end at (u, v), its axis `z` up: an
-    arched door and a sight hole glowing white-hot on its front, the coal burner pipe going in
-    under a hopper of powdered coal, and on its side the clinker falling glowing out of the cooler
-    chute."""
-    ground = (u - 2.6, u + 2.6, v - 3.4, v + 0.4)
+    """The firing hood of brick closing the lower end at (u, v) of a rotary kiln lying along u,
+    its axis `z` up: on its end wall an arched door, a sight hole glowing white-hot and the
+    clinker falling glowing out of the cooler chute; behind it a hopper of powdered coal on iron
+    legs with the coal burner pipe going in."""
+    ground = (u - 0.4, u + 3.4, v - 2.6, v + 2.6)
     high = z + r + 1.5
+    hop = (u + 0.6, u + 2.2, v + 3.2, v + 4.6)
+    for cu, cv in (
+        (hop[0] + 0.1, hop[3] - 0.1),
+        (hop[0] + 0.1, hop[2] + 0.1),
+        (hop[1] - 0.1, hop[3] - 0.1),
+        (hop[1] - 0.1, hop[2] + 0.1),
+    ):
+        _rod3(p, f, (cu, cv, 0), (cu, cv, z + 0.4), 0.14, CEMENT_IRON)
+    _cement_box(p, f, hop, (z + 0.4, z + 2.0), (92, 94, 98), (70, 70, 74))
+    _rod3(p, f, (u + 1.4, v + 3.6, z + 0.6), (u + 1.4, v + 2.6, z), 0.32, (80, 80, 84))
+    _rod3(p, f, (u + 1.4, v + 3.6, z + 0.6), (u + 1.4, v + 2.6, z), 0.12, (120, 120, 124))
     lit, side = _hall(p, f, ground, 0, high, CEMENT_FIREBRICK, shade(CEMENT_FIREBRICK, 0.9))
-    _cement_brickwork(p, lit, (0, 5.2), (0, high), CEMENT_FIREBRICK, rng)
-    _cement_brickwork(p, side, (0, 3.8), (0, high), CEMENT_FIREBRICK, rng)
-    _pane(p, lit, 0, 5.2, high - 1.6, high, CEMENT_SOOT, k=1.3)
-    _pane(p, side, 0, 3.8, high - 1.6, high, CEMENT_SOOT, k=1.3)
+    _cement_brickwork(p, lit, (0, 3.8), (0, high), CEMENT_FIREBRICK, rng)
+    _cement_brickwork(p, side, (0, 5.2), (0, high), CEMENT_FIREBRICK, rng)
+    _pane(p, lit, 0, 3.8, high - 1.6, high, CEMENT_SOOT, k=1.3)
+    _pane(p, side, 0, 5.2, high - 1.6, high, CEMENT_SOOT, k=1.3)
     _cement_box(
         p,
         f,
@@ -1290,22 +1312,12 @@ def _cement_firing_hood(
         (150, 146, 140),
         (170, 166, 160),
     )
-    _cement_door(p, lit, 1.2, 1.3, 2.4, CEMENT_IRON)
-    x, y = lit.at(2.6, z)
+    _cement_door(p, side, 1.0, 1.3, 2.4, CEMENT_IRON)
+    x, y = side.at(2.6, z)
     p.blob(x - 0.5 * M, y - 0.5 * M, x + 0.5 * M, y + 0.5 * M, (40, 34, 32))
     p.blob(x - 0.34 * M, y - 0.34 * M, x + 0.34 * M, y + 0.34 * M, CEMENT_GLOW)
     p.blob(x - 0.17 * M, y - 0.17 * M, x + 0.17 * M, y + 0.17 * M, CEMENT_HOT)
-    hop = (u + 0.5, u + 2.1, v - 5.6, v - 4.2)
-    for cu, cv in (
-        (hop[0] + 0.1, hop[2] + 0.1),
-        (hop[1] - 0.1, hop[2] + 0.1),
-        (hop[1] - 0.1, hop[3] - 0.1),
-    ):
-        _rod3(p, f, (cu, cv, 0), (cu, cv, z + 0.4), 0.14, CEMENT_IRON)
-    _cement_box(p, f, hop, (z + 0.4, z + 2.0), (92, 94, 98), (70, 70, 74))
-    _rod3(p, f, (u + 1.3, v - 4.9, z + 0.6), (u + 1.3, v - 3.4, z), 0.32, (80, 80, 84))
-    _rod3(p, f, (u + 1.3, v - 4.9, z + 0.6), (u + 1.3, v - 3.4, z), 0.12, (120, 120, 124))
-    s = 1.8
+    s = 4.1
     _flat_on(p, side, _arched(s - 0.8, s + 0.8, 0, 1.2, 0.5), (34, 28, 28))
     x, y = side.at(s, 0.3)
     p.blob(x - 0.55 * M, y - 0.4 * M, x + 0.55 * M, y + 0.25 * M, (200, 70, 30))
@@ -1316,8 +1328,8 @@ def _cement_firing_hood(
     _cylinder(
         p,
         f,
-        (u - 1.2, v - 1.2, high + 0.3),
-        (u - 1.2, v - 1.2, high + 2.0),
+        (u + 0.8, v + 1.2, high + 0.3),
+        (u + 0.8, v + 1.2, high + 2.0),
         0.35,
         CEMENT_IRON,
         cap=(30, 30, 30),
@@ -1580,27 +1592,28 @@ def _cement_flue(p: Painter, f: Frame, a: Vec, b: Vec) -> None:
     _cylinder(p, f, a, b, 0.6, (96, 90, 86), steps=12, gloss=0.1)
 
 
-BIG_KILN_U = 6.0
-BIG_KILN_V = (2.0, 32.0)
-BIG_KILN_Z = (3.6, 7.6)
-BIG_MILL = (-4.0, 10.0, 32.0, 41.0)
-BIG_SILOS = [(21.0 + 4.8 * k, 21.5) for k in range(4)]
-BIG_PACKING = (18.0, 33.5, 11.0, 16.6)
+BIG_KILN_V = -4.7
+BIG_KILN_U = (7.0, -10.6)
+BIG_KILN_Z = (3.6, 6.2)
+BIG_MILL = (-18.6, -10.6, -8.7, -0.7)
+BIG_SILOS = [(-6.4 + 4.8 * k, 5.0) for k in range(4)]
+BIG_PACKING = (10.8, 18.8, 4.0, 9.4)
 
 
 def big_cement_works() -> Sprite:
-    """A grown Portland cement works dusted pale with its cement: a long rotary kiln of rusted
-    steel on concrete piers sloping down from the mill house to a brick firing hood glowing at its
-    foot, turned by a girth gear; a mill house of stock brick with a tall square stack behind it,
-    a tramway of tip wagons bringing limestone from the heap, a row of four tall concrete silos
-    under a head house, a packing house before them with sacks of cement stacked high on its
-    platform and a dray loading, and heaps of clinker and coal by the hood."""
+    """A grown Portland cement works dusted pale with its cement: a rotary kiln of rusted steel
+    18 m long on concrete piers sloping down from the mill house to a brick firing hood glowing at
+    its foot, turned by a girth gear; a tall mill house of stock brick with a square stack behind
+    it, a tramway of tip wagons bringing limestone from the heap beside it, a row of four tall
+    concrete silos under a head house behind the kiln, a packing house at their end with sacks of
+    cement stacked high on its platform and a dray loading, and heaps of clinker and coal by the
+    hood."""
     rng = random.Random(1891)
-    p, f = _cement_canvas(70, 62, (35, 44), (8.5, 17.5))
+    p, f = _cement_canvas(70, 62, (35, 44), (0.0, 0.0))
     _cement_ground(
         p,
         f,
-        [(-3.0, -6.5), (14.0, -6.0), (15.5, 1.0), (10.0, 5.0), (2.5, 5.0), (-3.5, 2.0)],
+        [(5.0, -8.4), (16.2, -8.6), (16.8, -2.8), (12.4, -1.2), (5.2, -1.8)],
         "cinders",
         0.3,
         3,
@@ -1608,25 +1621,38 @@ def big_cement_works() -> Sprite:
     _cement_ground(
         p,
         f,
-        [(-13.0, 16.0), (1.0, 16.5), (2.5, 31.5), (-4.0, 32.0), (-13.5, 27.0)],
+        [
+            (-18.8, -0.2),
+            (-7.6, -0.3),
+            (-7.8, 2.2),
+            (-8.8, 8.4),
+            (-14.8, 8.4),
+            (-15.0, 2.2),
+            (-18.6, 2.0),
+        ],
         "earth",
         0.35,
         4,
     )
-    _cement_ground(
-        p, f, [(15.0, 3.5), (35.5, 3.0), (36.0, 9.0), (17.0, 10.5), (13.0, 7.0)], "setts", 0.3, 5
-    )
+    _cement_ground(p, f, [(9.6, -1.0), (19.0, -1.2), (19.0, 3.8), (10.2, 3.9)], "setts", 0.3, 5)
     _cement_ground(
         p,
         f,
-        [(9.0, 5.0), (15.0, 4.5), (17.0, 10.0), (12.5, 12.0), (8.6, 9.0)],
+        [(-10.4, -7.2), (5.6, -7.4), (5.8, -2.0), (-10.4, -2.0)],
         "earth",
         0.35,
         6,
         fray=0.6,
     )
-    _cement_square_stack(p, f, -7.5, 36.0, (2.2, 1.45), 27.0, rng)
-    _cement_flue(p, f, (-4.2, 36.0, 6.8), (-6.6, 36.0, 5.6))
+    _cement_square_stack(p, f, -16.6, 5.0, (2.2, 1.45), 27.0, rng)
+    _cement_flue(p, f, (-16.6, -0.7, 7.2), (-16.6, 3.9, 6.0))
+    _cement_heap(p, f, (-11.8, 5.0), (2.6, 3.0), 3.2, LIMESTONE_LUMPS, rng, 0.22, 2.2)
+    _cement_rails(p, f, (-18.4, 0.5), (-8.0, 0.5))
+    _cement_tip_wagon(p, f, -15.6, 0.5, True, None, rng)
+    for tu in (-11.4, -9.5):
+        _cement_tip_wagon(p, f, tu, 0.5, True, CEMENT_LIMESTONE, rng)
+    _cement_worker(p, f, -13.4, 1.9, shovel=True)
+    _cement_worker(p, f, -8.3, 1.4)
     _cement_hall(
         p,
         f,
@@ -1634,50 +1660,37 @@ def big_cement_works() -> Sprite:
         9.5,
         4.0,
         rng,
-        lit_windows=(6.2, 13.0),
-        side_windows=(2.0, 4.5, 7.0),
-        lit_doors=(2.5,),
+        lit_windows=(2.0, 6.0),
+        side_windows=(1.6, 6.4),
+        lit_doors=(4.0,),
         floors=(1.0, 5.4),
         tall=2.4,
     )
-    _cement_heap(p, f, (-8.0, 22.0), (4.0, 4.0), 3.6, LIMESTONE_LUMPS, rng, 0.22, 2.2)
-    _cement_rails(p, f, (-1.5, 17.0), (-1.5, 32.0))
-    _cement_rails(p, f, (-5.0, 18.5), (-1.5, 18.5))
-    for tv in (27.0, 25.1):
-        _cement_tip_wagon(p, f, -1.5, tv, False, CEMENT_LIMESTONE, rng)
-    _cement_tip_wagon(p, f, -3.2, 18.5, True, None, rng)
-    _cement_worker(p, f, -0.7, 23.4)
-    _cement_worker(p, f, -4.6, 17.2, shovel=True)
-    _cement_box(p, f, (8.6, 11.2, 13.5, 16.5), (0, 3.0), CEMENT_STOCK)
-    _cement_gable_roof(
-        p, f, (8.6, 11.2, 13.5, 16.5), 3.0, 1.0, CEMENT_SLATE, rng, CEMENT_STOCK, False
-    )
-    _cement_rotary_kiln(
-        p, f, BIG_KILN_U, BIG_KILN_V, BIG_KILN_Z, 1.35, (7.5, 14.0, 20.5, 27.0), 16.5, rng
-    )
-    _cement_shadow(p, f, [(37.8, 19.0), (39.5, 20.0), (39.5, 24.0), (37.8, 23.6)], 0.2)
     _cement_silo_row(p, f, BIG_SILOS, 2.4, 20.0, rng)
     _cement_ladder(p, f, *BIG_SILOS[-1], 2.4, -0.35, (0.4, 20.4))
-    _cement_head_house(p, f, (18.4, 38.0, 19.6, 23.4), 20.4, 2.6, rng)
-    _cement_firing_hood(p, f, BIG_KILN_U, BIG_KILN_V[0], BIG_KILN_Z[0], 1.35, rng)
+    _cement_head_house(p, f, (-9.0, 10.6, 3.1, 6.9), 20.4, 2.6, rng)
+    _cement_rotary_kiln(
+        p, f, BIG_KILN_V, BIG_KILN_U, BIG_KILN_Z, 1.35, (-7.0, -1.2, 4.4), -4.1, rng, along_u=True
+    )
+    _cement_firing_hood(p, f, BIG_KILN_U[0], BIG_KILN_V, BIG_KILN_Z[0], 1.35, rng)
     _cement_packing_house(
         p,
         f,
         BIG_PACKING,
         6.4,
         rng,
-        (3.0, 7.7, 12.4),
-        ((0.4, (3, 2, 4)), (5.2, (2, 2, 3)), (9.6, (4, 2, 3))),
+        (2.3, 5.7),
+        ((0.25, (1, 2, 4)), (3.6, (1, 2, 3)), (6.95, (1, 2, 4))),
     )
-    _cement_heap(p, f, (12.6, -2.5), (2.2, 1.9), 1.7, CLINKER_LUMPS, rng, 0.1, 6)
-    _cement_heap(p, f, (0.0, -4.0), (1.9, 1.7), 1.4, COAL_LUMPS, rng, 0.1, 6)
-    _cement_worker(p, f, 10.2, -3.0, shovel=True)
-    _cement_worker(p, f, 2.0, -4.6)
-    _cement_cart(p, f, 22.0, 6.2, rng)
-    _cement_worker(p, f, 20.6, 7.8, sack=True)
-    _cement_worker(p, f, 29.0, 6.0, coat=(170, 168, 160))
+    _cement_cart(p, f, 15.2, 0.0, rng)
+    _cement_worker(p, f, 14.4, 1.1, sack=True)
+    _cement_heap(p, f, (12.0, -3.0), (1.6, 1.5), 1.4, CLINKER_LUMPS, rng, 0.1, 6)
+    _cement_heap(p, f, (13.4, -7.0), (1.6, 1.4), 1.3, COAL_LUMPS, rng, 0.1, 6)
+    _cement_worker(p, f, 10.9, -5.6, shovel=True)
+    _cement_worker(p, f, 4.6, -7.4)
+    _cement_worker(p, f, 18.2, -1.8, coat=(170, 168, 160))
     _cement_dust_over(
-        p, f, [(6.0, 2.0, 4.0, 7.0), (6.0, 16.0, 6.0, 8.0), (28.0, 21.0, 22.0, 9.0)], 0.3
+        p, f, [(-2.0, -4.7, 4.0, 7.0), (8.5, -4.7, 5.0, 6.0), (1.0, 5.0, 22.0, 9.0)], 0.3
     )
     _cement_haze(p, 0.12)
     return p.sprite()
