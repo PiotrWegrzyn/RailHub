@@ -66,6 +66,10 @@ HIDDEN_BEYOND = 2.0
 # twice finer at any other, which up close is smooth enough without a huge picture.
 TRACK_QUALITY = {1: 4}
 FINER_TRACK = 2
+# The most pixels to an art pixel the track is averaged down to on the graphics card, as fine as
+# the finest sprites (railroads.ui.pixel.sheet.DENSITIES): closer up it is blown up smoothly from
+# that, as the sprites would be, but drawn before as finely as for the zoom it is shown at.
+TRACK_FINEST = 24
 
 
 class PixelWorld:
@@ -628,17 +632,21 @@ class PixelWorld:
         return _finished(canvas)
 
     def track_shapes(self, chunk_x: int, chunk_y: int, scale: int) -> Rgba:
-        """The track over a chunk as triangles for the graphics card to draw `scale` pixels to an
-        art pixel (TrackArt.shapes), lifted with the ground where hills or mountains rise in it,
-        packed as a chunk's pixels are (TrackShapes.packed)."""
+        """The track over a chunk shown `scale` pixels to an art pixel as triangles for the
+        graphics card (TrackArt.shapes), laid out that many pixels to an art pixel up to
+        TRACK_FINEST, lifted with the ground where hills or mountains rise in it, packed as a
+        chunk's pixels are (TrackShapes.packed)."""
         self._grade()
         pieces = self._track_pieces()
         if not pieces:
             return no_track()
         left, top = chunk_x * CHUNK, chunk_y * CHUNK
-        quality = TRACK_QUALITY.get(scale, FINER_TRACK)
+        drawn = min(scale, TRACK_FINEST)
+        quality = TRACK_QUALITY.get(scale, FINER_TRACK) * scale // drawn
         lifted = self.rises(chunk_x, chunk_y)
-        shapes = self.track.shapes(pieces, left, top, CHUNK, CHUNK, scale, quality, lifted)
+        shapes = self.track.shapes(
+            pieces, left, top, CHUNK, CHUNK, drawn, quality, lifted, blown=drawn < scale
+        )
         return no_track() if shapes is None else shapes.packed()
 
     def track_near(self, chunk_x: int, chunk_y: int) -> bool:

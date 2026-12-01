@@ -28,7 +28,7 @@ from railroads.sim.railway import Railway
 from railroads.sim.signals import blocks_of
 from railroads.sim.track_rules import TrackBed
 from railroads.sim.trains import IN_SHED, Car, Engine, Point, Train
-from railroads.ui.iso_camera import PIXEL_CELL_WIDTH, IsoCamera, Vec2
+from railroads.ui.iso_camera import PIXEL_CELL_WIDTH, TILT, IsoCamera, Vec2
 from railroads.ui.pixel.art.painter import Sprite
 from railroads.ui.pixel.models import HEIGHT_PER_WIDTH
 from railroads.ui.pixel.projection import Path
@@ -813,27 +813,29 @@ class Lanes:
 
     def rise(self, path: list[Point], along: float) -> float:
         """How many art pixels over the ground the track a point `along` cells into the path
-        lies on runs there (TrackArt.rise_at): on a bridge, or climbing to one."""
+        lies on runs there (TrackArt.rise_at): on a bridge, or climbing to one, and on its bed
+        (TrackArt.bed_at)."""
         found = self._on_piece(path, along)
         if found is None:
             return 0.0
         stretch, share, _, _ = found
         assert stretch.piece is not None
-        return self.track.rise_at(stretch.piece, share)
+        return self.track.rise_at(stretch.piece, share) + self.track.bed_at(stretch.piece, share)
 
     def climb(self, path: list[Point], along: float) -> tuple[float, float]:
         """How many art pixels over the ground the track a point `along` cells into the path
         lies on runs there (rise), and how many more it runs for each cell further along the
-        path: climbing to a bridge, or down from one."""
+        path: climbing to a bridge, or down from one; the bed under it lifts it evenly."""
         found = self._on_piece(path, along)
         if found is None:
             return 0.0, 0.0
         stretch, share, forward, _ = found
         assert stretch.piece is not None
+        bed = self.track.bed_at(stretch.piece, share)
         rises = self.track.rise_ends(stretch.piece)
         if not rises.first and not rises.second:
-            return 0.0, 0.0
-        rise = rises.at(share)
+            return bed, 0.0
+        rise = rises.at(share) + bed
         low, high = max(0.0, share - CLIMB_STEP), min(1.0, share + CLIMB_STEP)
         per_share = (rises.at(high) - rises.at(low)) / (high - low)
         first, second = stretch.halves
@@ -902,7 +904,8 @@ class Lanes:
     ) -> Point:
         """How far across the picture, in art pixels, a train `along` cells into its path is
         moved off the path's centre line to ride the track drawn there: square to the way the
-        track runs, turning with it round its curve."""
+        track runs across the ground, which the picture squashes by TILT, turning with it round
+        its curve."""
         found = self._on_piece(path, along)
         if found is None:
             return 0.0, 0.0
@@ -933,8 +936,11 @@ class Lanes:
             tx, ty = -tx, -ty
         (a, b), (c, d) = self._matrix
         dx, dy = a * tx + b * ty, c * tx + d * ty
-        length = math.hypot(dx, dy) or 1.0
-        return -dy / length * side * PIXEL_CELL_WIDTH, dx / length * side * PIXEL_CELL_WIDTH
+        across = math.hypot(dx, dy / TILT) or 1.0
+        return (
+            -dy / TILT / across * side * PIXEL_CELL_WIDTH,
+            dx * TILT / across * side * PIXEL_CELL_WIDTH,
+        )
 
     def _end_lane(
         self,

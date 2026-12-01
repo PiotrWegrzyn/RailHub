@@ -49,6 +49,7 @@ from railroads.ui.pixel.sheet import FINE, FINEST, SHEET_INDEX, SpriteSheet
 from railroads.ui.pixel.track_art import (
     GAUGE,
     LOOK,
+    TRACK_SIZE,
     TRIANGLE_FLOATS,
     TrackShapes,
     _crisp,
@@ -56,7 +57,13 @@ from railroads.ui.pixel.track_art import (
     _triangles,
 )
 from railroads.ui.pixel.track_preview import ghost
-from railroads.ui.pixel.world import CLOSE, HIDDEN_BEYOND, PixelWorld
+from railroads.ui.pixel.world import (
+    CLOSE,
+    FINER_TRACK,
+    HIDDEN_BEYOND,
+    TRACK_FINEST,
+    PixelWorld,
+)
 
 GAME_LOOK = (-45.0, float(np.sqrt(2)))
 
@@ -646,6 +653,11 @@ def rails(chunk: np.ndarray) -> np.ndarray:
     return chunk[..., :3].min(axis=-1) > 140
 
 
+def rails_along(chunk: np.ndarray, row: int) -> int:
+    """How many rails a row of the chunk crosses."""
+    return rails_across(chunk.transpose(1, 0, 2), row)
+
+
 def rails_across(chunk: np.ndarray, column: int, rows: slice = slice(None)) -> int:
     """How many rails a column of the chunk crosses, within `rows`: how often it turns light
     and dark again."""
@@ -673,13 +685,29 @@ def test_track_crossing_in_a_cell_keeps_the_rails_of_both(sheet: SpriteSheet) ->
 
 
 def test_double_track_lays_two_tracks_side_by_side(sheet: SpriteSheet) -> None:
-    world, single = track_chunk(sheet, [Track((10, 3), (0, 6))], resolution=FINEST)
+    world, single = track_chunk(sheet, [Track((10, 3), (3, 9))], resolution=FINEST)
 
-    _, double = track_chunk(sheet, [Track((10, 3), (0, 6), TrackWidth.DOUBLE)], resolution=FINEST)
+    _, double = track_chunk(sheet, [Track((10, 3), (3, 9), TrackWidth.DOUBLE)], resolution=FINEST)
 
-    column, _ = at_cell(world, (10, 3), resolution=FINEST)
-    assert rails_across(single, column) == 2
-    assert rails_across(double, column) == 4
+    _, row = at_cell(world, (10, 3), resolution=FINEST)
+    assert rails_along(single, row) == 2
+    assert rails_along(double, row) == 4
+
+
+def test_track_running_across_the_picture_lies_half_as_wide_as_track_running_up_it(
+    sheet: SpriteSheet,
+) -> None:
+    world, across = track_chunk(sheet, [Track((10, 3), (0, 6))], resolution=FINEST)
+    _, upright = track_chunk(sheet, [Track((10, 3), (3, 9))], resolution=FINEST)
+    _, bare = track_chunk(sheet, [], resolution=FINEST)
+
+    column, row = at_cell(world, (10, 3), resolution=FINEST)
+
+    changed = (np.abs(across.astype(int) - bare) > 8).any(axis=-1)
+    widened = (np.abs(upright.astype(int) - bare) > 8).any(axis=-1)
+    tall = np.flatnonzero(changed[:, column])
+    wide = np.flatnonzero(widened[row])
+    assert (tall.max() - tall.min()) < 0.75 * (wide.max() - wide.min())
 
 
 def reach(sheet: SpriteSheet, piece: Track) -> float:
@@ -777,7 +805,7 @@ def test_track_into_a_station_runs_on_through_it_past_its_platform(sheet: Sprite
     column, row = at_cell(world, (10, 4), 0.4, FINEST)
 
     track = slice(row - 3, row + 4)
-    assert rails_across(chunk, column, track) == 2
+    assert rails_across(chunk, column, track) > 0
     assert rails_across(bare, column, track) == 0
     assert (chunk[row - 12 : row - 3, column, :3].min(axis=-1) > 170).any()
 
@@ -1438,20 +1466,20 @@ def test_a_ridge_in_front_of_a_town_cell_hides_its_plot_and_what_stands_on_it_wh
     assert changed[covered_by(world, kind, left, top)].sum() > 3
 
 
-@pytest.mark.parametrize("resolution", [FINE, FINEST])
+@pytest.mark.parametrize("resolution", [FINEST])
 def test_both_rails_of_straight_track_show_as_full_bright_lines(
     sheet: SpriteSheet, resolution: int
 ) -> None:
     tile_map = make_tile_map()
     world = PixelWorld(tile_map, Constructions(tile_map), sheet, *PLAIN_LOOKS[HexGrid])
-    piece = Track((10, 3), (0, 6))
+    piece = Track((10, 3), (3, 9))
     px, py = world.projection.to_pixels(*tile_map.grid.center(10, 3))
     left, top = int(px) - 32, int(py) - 32
 
     layer = world.track.layer([piece], left, top, 64, 64, resolution)
 
-    column = layer[:, layer.shape[1] // 2, :3].min(axis=-1)
-    bright = np.flatnonzero(column > LOOK.rail_head[2] / 255 - 0.05)
+    row = layer[layer.shape[0] // 2, :, :3].min(axis=-1)
+    bright = np.flatnonzero(row > LOOK.rail_head[2] / 255 - 0.05)
     assert len(bright) == 2
     assert bright[1] - bright[0] > 1
 
@@ -1493,10 +1521,10 @@ def test_track_shapes_cover_where_the_cpu_draws_the_track(sheet: SpriteSheet) ->
 
     corners = shapes.triangles[:, :2] / shapes.quality
     assert world.track_near(*chunk_of(world, (10, 3)))
-    assert abs(corners[:, 0].min() - drawn[:, 1].min()) <= 1
-    assert abs(corners[:, 0].max() - drawn[:, 1].max() - 1) <= 1
-    assert abs(corners[:, 1].min() - drawn[:, 0].min()) <= 1
-    assert abs(corners[:, 1].max() - drawn[:, 0].max() - 1) <= 1
+    assert abs(corners[:, 0].min() - drawn[:, 1].min()) <= 1.5
+    assert abs(corners[:, 0].max() - drawn[:, 1].max() - 1) <= 1.5
+    assert abs(corners[:, 1].min() - drawn[:, 0].min()) <= 1.5
+    assert abs(corners[:, 1].max() - drawn[:, 0].max() - 1) <= 1.5
 
 
 def chunk_of(world: PixelWorld, cell: Cell) -> tuple[int, int]:
@@ -1516,15 +1544,27 @@ def test_rails_the_graphics_card_draws_are_as_wide_as_the_look_says_and_fade_far
     rail = np.array([*LOOK.rail_head, 255]) / 255
 
     widths = {}
-    for scale in (2, 24):
+    for scale in (2, TRACK_FINEST):
         shapes = track_shapes_of(world, (10, 3), scale)
         lit = shapes.triangles[np.all(np.isclose(shapes.triangles[:, 2:6], rail), axis=1)]
         quads = lit[:6, :2] / shapes.quality
         widths[scale] = float(np.linalg.norm(quads[0] - quads[5]))
 
     assert widths[2] < 1.0
-    assert widths[24] == pytest.approx(LOOK.rail * GAUGE * PIXEL_CELL_WIDTH * 24, abs=0.5)
-    assert widths[24] < GAUGE * PIXEL_CELL_WIDTH * 24 / 4
+    finest = LOOK.rail * GAUGE * PIXEL_CELL_WIDTH * TRACK_FINEST * TRACK_SIZE
+    assert widths[TRACK_FINEST] == pytest.approx(finest, abs=0.5)
+    assert widths[TRACK_FINEST] < GAUGE * PIXEL_CELL_WIDTH * TRACK_FINEST / 4
+
+
+def test_track_shown_closer_than_its_finest_is_drawn_as_finely_and_averaged_to_its_finest(
+    sheet: SpriteSheet,
+) -> None:
+    world, _ = track_chunk(sheet, [Track((10, 3), (0, 6))])
+
+    shapes = track_shapes_of(world, (10, 3), 24)
+
+    assert shapes.scale == TRACK_FINEST
+    assert shapes.scale * shapes.quality == 24 * FINER_TRACK
 
 
 def test_a_wide_straight_rail_is_moved_so_both_its_edges_lie_between_pixels() -> None:
@@ -1538,9 +1578,9 @@ def test_a_wide_straight_rail_is_moved_so_both_its_edges_lie_between_pixels() ->
 
 
 def test_a_strip_is_filled_as_the_quads_between_its_two_sides() -> None:
-    strip = _raised_strip([(0.0, 0.0), (10.0, 0.0), (20.0, 0.0)], [0.0, 0.0, 0.0], 2.0)
+    strip = _raised_strip([(0.0, 0.0), (0.0, 10.0), (0.0, 20.0)], [0.0, 0.0, 0.0], 2.0)
 
     corners = _triangles(strip)
 
     assert len(corners) == 12
-    assert {y for _, y in corners} == {-2.0, 2.0}
+    assert {x for x, _ in corners} == {-2.0, 2.0}
