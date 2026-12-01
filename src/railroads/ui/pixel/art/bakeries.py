@@ -950,7 +950,7 @@ def bakery() -> Sprite:
     house = (0.0, 10.2, 0.0, 7.6)
     u0, u1, v0, v1 = house
     long, deep = u1 - u0, v1 - v0
-    eave, rise = 5.8, 4.6
+    eave, rise = 5.8, 5.2
     lay_ground(
         p,
         f,
