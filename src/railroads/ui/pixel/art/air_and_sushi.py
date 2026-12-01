@@ -1092,7 +1092,7 @@ def sushi_hut() -> Sprite:
     rng = random.Random(5)
     p = Painter(44, 44, (22, 30))
     h = Hut(18.2, 27.2, 20.6, 27.0)
-    yard = _su_yard(h.u0 - 1.4, h.u1 + 2.6, h.v0 - 3.2, h.v1 + 0.6, 1.1)
+    yard = _su_yard(h.u0 - 1.4, h.u1 + 1.4, h.v0 - 3.2, h.v1 + 0.6, 1.1)
     grounds.lay_ground(p, AIR_SITE, yard, "gravel", kerb=True, seed=8)
     for k in range(1, 8):
         v = h.v0 - 3.2 + 0.4 * k
@@ -1111,7 +1111,7 @@ def sushi_hut() -> Sprite:
     body = [(u, v, z) for u in (h.u0, h.u1) for v in (h.v0, h.v1) for z in (0, h.ridge)]
     _air_cast(p, [_ap_at(u, v) for u, v in yard], [_air_thrown(body)], 0.3)
     _su_bamboo(p, h.u0 - 0.6, h.v1 - 0.6, rng, 7)
-    _su_koinobori(p, h.u1 + 1.7, h.v1 - 0.4, 9.0)
+    _su_koinobori(p, h.u0 - 0.8, h.v1 + 0.1, 9.0)
     _air_show(
         p, _air_block(h.u0 - 0.2, h.u1 + 0.2, h.v0 - 0.2, h.v1 + 0.2, 0, 0.35, SU_GRANITE, 0.1)
     )
