@@ -12,9 +12,9 @@ from railroads.ui.menu_scene import (
     AIRPORT,
     CITY,
     CITY_LEVEL,
+    OLD_TOWN,
     PLATFORM,
     SHOWN_COLS,
-    WEST,
     layout_camera,
     layout_game,
     zoom_for,
@@ -93,10 +93,10 @@ def test_the_citys_skyscrapers_stand_nowhere_in_front_of_its_station() -> None:
 
 
 @pytest.mark.parametrize("seed", range(3))
-def test_the_trains_from_the_west_end_are_older_than_those_by_the_airport(seed: int) -> None:
+def test_the_trains_from_the_old_town_are_older_than_those_by_the_airport(seed: int) -> None:
     trains = layout_game(random.Random(seed)).railway.trains
 
-    west = [ENGINES[train.engine].year for train in trains if train.stops[0].cell == WEST]
+    west = [ENGINES[train.engine].year for train in trains if train.stops[0].cell == OLD_TOWN]
     airport = [
         ENGINES[train.engine].year
         for train in trains

@@ -224,8 +224,8 @@ FARM_KINDS = (
 )
 # The share of the cells left as meadow between the farms.
 MEADOWS = 0.25
-# The trains, the newer the further east they run: the tank engine of 1837 between the west end,
-# the old town and the farms, a Ty2 bringing goods from the west end to the city, a
+# The trains, the newer the further east they run, each setting out in sight: the tank engine of
+# 1837 between the old town and the farms, a Ty2 bringing goods from the old town to the city, a
 # post-war diesel bringing the farms' goods to the city, a modern diesel between the farms and the
 # city and another on the line under the guideway, and maglevs over it. Each runs an engine picked
 # at random among those of its power and kind that came out in its years.
@@ -329,8 +329,8 @@ def layout_game(rng: random.Random) -> Game:
     _build_towns(game.constructions)
     _sow_farms(game.constructions, random.Random(3))
     for stops, power, kinds, years, goods in (
-        ((WEST, OLD_TOWN, FARMS, OLD_TOWN), Power.STEAM, PASSENGER_KINDS, TANK, PEOPLE),
-        ((WEST, CITY), Power.STEAM, GOODS_KINDS, TY2, FARM_GOODS),
+        ((OLD_TOWN, FARMS), Power.STEAM, PASSENGER_KINDS, TANK, PEOPLE),
+        ((OLD_TOWN, CITY, OLD_TOWN, WEST), Power.STEAM, GOODS_KINDS, TY2, FARM_GOODS),
         ((FARMS, CITY), Power.DIESEL, GOODS_KINDS, DIESEL, FARM_GOODS),
         ((FARMS, CITY), Power.DIESEL, PASSENGER_KINDS, MODERN, PEOPLE),
         ((COAST_END, AIRPORT), Power.DIESEL, PASSENGER_KINDS, MODERN, PEOPLE),
