@@ -1,7 +1,7 @@
 from builders import flat_map, joined_stations
 from railroads.sim.constructions import Building, BuildingKind, Constructions, Facility
 from railroads.sim.routes import add_facility
-from railroads.ui.pixel.town_fillers import cell_sixths
+from railroads.ui.pixel.town_fillers import cell_sixths, people_of
 
 WORKS = (5, 5)
 STATION, SHED = (6, 3), (6, 2)
@@ -80,3 +80,11 @@ def test_an_engine_shed_out_of_town_stands_on_the_land_s_own_grass() -> None:
     sixths = cell_sixths(constructions)
 
     assert SHED not in sixths
+
+
+def test_a_business_counts_as_many_people_as_a_works_of_as_many_points() -> None:
+    business, works = BuildingKind.TAVERN, BuildingKind.SAWMILL
+
+    people = people_of(business), people_of(works)
+
+    assert people[0] == people[1] > 0
