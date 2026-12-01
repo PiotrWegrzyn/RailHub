@@ -2565,7 +2565,7 @@ def _gun_park(p: Painter, f: Frame, spots: list[tuple[float, float]], way: str) 
 
 
 def big_gun_factory() -> Sprite:
-    """A walled arsenal 34 by 18 m: a stone wall with pale copings and piers round the whole
+    """A walled arsenal 36 by 18 m: a stone wall with pale copings and piers round the whole
     site, entered by a gatehouse with the arsenal clock in its pediment, a cupola and a flag;
     inside a clerestoried gun shop 21 by 8 m with the crossed brass cannon over its door, a
     boring mill open on its side with a barrel turning in it, a smithy with a square stack, a
@@ -2574,7 +2574,7 @@ def big_gun_factory() -> Sprite:
     p = Painter(62, 56, (31, 36))
     cu, cv = 17.0, 8.1
     f = Frame(-(cu + cv) * M, -(cu - cv) * M / 2)
-    u0, u1, v0, v1 = 0.0, 34.0, 0.0, 18.4
+    u0, u1, v0, v1 = 0.0, 36.0, 0.0, 18.4
     gate, lodge = 18.0, 3.4
     a0, a1, b0, b1 = u0 + 1.2, u1 - 1.2, v0 + 1.2, v1 - 1.2
     grounds.lay_ground(p, f, [(a0, b0), (a1, b0), (a1, b1), (a0, b1)], "gravel", seed=21)
@@ -2595,7 +2595,7 @@ def big_gun_factory() -> Sprite:
         None,
     )
     _gun_shop(p, f, (0.8, 22.0), (9.4, 17.6), (5.8, 8.6, 10.2), 6, 8)
-    _narrow_gauge(p, f, 22.0, 33.2, 13.5)
+    _narrow_gauge(p, f, 22.0, 35.2, 13.5)
     _boring_shed(p, f, (23.0, 33.2), (9.2, 12.6), 4.6)
     _barrel_rack(p, f, 12.0, 18.0, 6.8, 4, 0.3)
     _shells(p, f, 22.2, 5.0, 3, 5)
