@@ -207,11 +207,44 @@ def fineness() -> float:
     return _fineness
 
 
+# How far the models drawn now are turned on the ground about their sprite's anchor, in degrees
+# the way the hands of a clock go (turned_on_ground).
+_ground_turn = 0.0
+
+
+@contextmanager
+def turned_on_ground(degrees: float) -> Iterator[None]:
+    """Models drawn inside, in metres (railroads.ui.pixel.art.homes.Frame), stand turned on the
+    ground about their sprite's anchor by `degrees`, as a building taking half its cell is drawn
+    to lie along its half (railroads.ui.pixel.art.layouts)."""
+    global _ground_turn
+    before, _ground_turn = _ground_turn, degrees
+    try:
+        yield
+    finally:
+        _ground_turn = before
+
+
+def ground_turn() -> float:
+    """How far the models drawn now are turned on the ground (turned_on_ground), in degrees."""
+    return _ground_turn
+
+
+# How much room a canvas gets round it, as a share of its width and height on every side, while
+# models are drawn turned on the ground (turned_on_ground): a model turned reaches further out
+# than the canvas it was laid out on.
+TURNED_ROOM = 0.5
+
+
 class Painter:
     """Draws on one sprite's canvas, with the anchor at (0, 0), at the fineness of drawn_at."""
 
     def __init__(self, width: float, height: float, anchor: tuple[float, float]) -> None:
         k = self._k = _fineness
+        if _ground_turn:
+            room_x, room_y = width * TURNED_ROOM, height * TURNED_ROOM
+            width, height = width + 2 * room_x, height + 2 * room_y
+            anchor = (anchor[0] + room_x, anchor[1] + room_y)
         self.image = Image.new("RGBA", (round(width * k), round(height * k)), (0, 0, 0, 0))
         self.anchor = (round(anchor[0] * k), round(anchor[1] * k))
         self._draw = ImageDraw.Draw(self.image)
@@ -227,21 +260,28 @@ class Painter:
     def line(self, points: list[Point], fill: RGB) -> None:
         self._draw.line(self._at(points), fill=fill, width=max(1, round(self._k / 2)))
 
-    def rect(self, left: float, top: float, right: float, bottom: float, fill: RGB) -> None:
+    def _box(self, left: float, top: float, right: float, bottom: float) -> tuple[float, ...]:
+        """The box between two corners in pixels, whichever way round they are given: corners
+        taken from a model swap places as it turns (turned_on_ground)."""
         (x0, y0), (x1, y1) = self._at([(left, top), (right, bottom)])
-        self._draw.rectangle((x0, y0, x1, y1), fill=fill, outline=shade(fill, 0.6))
+        return min(x0, x1), min(y0, y1), max(x0, x1), max(y0, y1)
+
+    def rect(self, left: float, top: float, right: float, bottom: float, fill: RGB) -> None:
+        self._draw.rectangle(
+            self._box(left, top, right, bottom), fill=fill, outline=shade(fill, 0.6)
+        )
 
     def ellipse(self, left: float, top: float, right: float, bottom: float, fill: RGB) -> None:
-        (x0, y0), (x1, y1) = self._at([(left, top), (right, bottom)])
-        self._draw.ellipse((x0, y0, x1, y1), fill=fill, outline=shade(fill, 0.65))
+        self._draw.ellipse(
+            self._box(left, top, right, bottom), fill=fill, outline=shade(fill, 0.65)
+        )
 
     def blob(
         self, left: float, top: float, right: float, bottom: float, fill: RGB, alpha: int = 255
     ) -> None:
         """A filled ellipse with no outline; with `alpha` below 255 it replaces what is under it
         with that much cover, so the ground shows through it on the map."""
-        (x0, y0), (x1, y1) = self._at([(left, top), (right, bottom)])
-        self._draw.ellipse((x0, y0, x1, y1), fill=(*fill, alpha))
+        self._draw.ellipse(self._box(left, top, right, bottom), fill=(*fill, alpha))
 
     def point(self, x: float, y: float, fill: RGB) -> None:
         if self._k == 1:

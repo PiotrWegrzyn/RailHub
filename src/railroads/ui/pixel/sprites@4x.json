@@ -5998,5 +5998,229 @@
   74,
   49,
   46
+ ],
+ "sawmill_standing": [
+  395,
+  6634,
+  43,
+  36,
+  19,
+  25
+ ],
+ "trapper_standing": [
+  439,
+  6634,
+  40,
+  43,
+  15,
+  30
+ ],
+ "textile_mill_standing": [
+  0,
+  6743,
+  45,
+  46,
+  17,
+  28
+ ],
+ "big_bakery_standing": [
+  46,
+  6743,
+  33,
+  56,
+  16,
+  33
+ ],
+ "gasworks_standing": [
+  80,
+  6743,
+  65,
+  62,
+  37,
+  41
+ ],
+ "big_clock_maker_standing": [
+  146,
+  6743,
+  34,
+  53,
+  16,
+  36
+ ],
+ "big_mirror_maker_standing": [
+  181,
+  6743,
+  60,
+  44,
+  31,
+  26
+ ],
+ "manor_standing": [
+  242,
+  6743,
+  52,
+  36,
+  23,
+  24
+ ],
+ "hospital_standing": [
+  295,
+  6743,
+  39,
+  58,
+  19,
+  36
+ ],
+ "big_shoe_factory_standing": [
+  335,
+  6743,
+  96,
+  63,
+  50,
+  43
+ ],
+ "big_gasworks_standing": [
+  0,
+  6807,
+  90,
+  81,
+  50,
+  59
+ ],
+ "big_gun_factory_standing": [
+  91,
+  6807,
+  66,
+  52,
+  34,
+  33
+ ],
+ "big_soy_sauce_brewery_standing": [
+  158,
+  6807,
+  49,
+  44,
+  25,
+  28
+ ],
+ "big_miso_maker_standing": [
+  208,
+  6807,
+  44,
+  39,
+  23,
+  23
+ ],
+ "big_tofu_maker_standing": [
+  253,
+  6807,
+  39,
+  36,
+  18,
+  22
+ ],
+ "big_fish_dryer_standing": [
+  293,
+  6807,
+  42,
+  41,
+  21,
+  27
+ ],
+ "big_textile_mill_standing": [
+  336,
+  6807,
+  69,
+  62,
+  32,
+  36
+ ],
+ "big_furniture_maker_standing": [
+  406,
+  6807,
+  55,
+  61,
+  23,
+  39
+ ],
+ "big_tool_works_standing": [
+  0,
+  6889,
+  56,
+  49,
+  27,
+  30
+ ],
+ "big_machine_works_standing": [
+  57,
+  6889,
+  71,
+  53,
+  29,
+  30
+ ],
+ "big_paper_mill_standing": [
+  129,
+  6889,
+  69,
+  58,
+  26,
+  32
+ ],
+ "big_printing_works_standing": [
+  199,
+  6889,
+  56,
+  66,
+  25,
+  45
+ ],
+ "big_electronics_plant_standing": [
+  256,
+  6889,
+  67,
+  75,
+  31,
+  56
+ ],
+ "big_chemical_works_standing": [
+  324,
+  6889,
+  53,
+  83,
+  24,
+  63
+ ],
+ "big_appliance_factory_standing": [
+  378,
+  6889,
+  55,
+  61,
+  28,
+  34
+ ],
+ "big_plastics_works_standing": [
+  434,
+  6889,
+  61,
+  56,
+  30,
+  38
+ ],
+ "big_porcelain_works_standing": [
+  0,
+  6973,
+  64,
+  50,
+  37,
+  32
+ ],
+ "big_cement_works_standing": [
+  65,
+  6973,
+  85,
+  84,
+  43,
+  56
  ]
 }

@@ -24,6 +24,7 @@ from railroads.sim.tilemap import Relief, Temperature, Terrain, TileMap, Vegetat
 from railroads.sim.track_rules import Bridge, TrackBed
 from railroads.ui.iso_camera import PIXEL_CELL_WIDTH, TILT
 from railroads.ui.pixel import track_art
+from railroads.ui.pixel.art.layouts import LAYOUT_TURNS
 from railroads.ui.pixel.art.painter import WALLS
 from railroads.ui.pixel.art.ports import port_sprite
 from railroads.ui.pixel.art.registry import SPRITES
@@ -59,6 +60,7 @@ from railroads.ui.pixel.track_preview import ghost
 from railroads.ui.pixel.world import CLOSE, HIDDEN_BEYOND, PixelWorld
 
 GAME_LOOK = (-45.0, float(np.sqrt(2)))
+LAID_SUFFIXES = tuple(f"_{layout}" for layout, turn in LAYOUT_TURNS.items() if turn)
 
 
 @pytest.fixture(scope="module")
@@ -76,7 +78,8 @@ def test_sheet_holds_every_sprite_once_without_overlaps(drawn_sheets: DrawnSheet
         for b in boxes[i + 1 :]
         if a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]
     ]
-    assert list(places) == list(SPRITES)
+    assert list(places) == [name for name in SPRITES if name in places]
+    assert all(name.endswith(LAID_SUFFIXES) for name in SPRITES if name not in places)
     assert overlaps == []
     assert all(x1 <= image.width and y1 <= image.height for _, _, x1, y1 in boxes)
 
@@ -94,8 +97,9 @@ def test_every_sprite_stands_on_an_anchor_inside_it(drawn_sheets: DrawnSheets) -
 def test_shipped_sheet_has_the_sprites_the_game_draws() -> None:
     shipped = SpriteSheet.load()
 
-    assert shipped.names == list(SPRITES)
-    assert list(json.loads(SHEET_INDEX.read_text())) == list(SPRITES)
+    assert shipped.names == list(json.loads(SHEET_INDEX.read_text()))
+    assert shipped.names == [name for name in SPRITES if name in shipped.names]
+    assert all(name.endswith(LAID_SUFFIXES) for name in SPRITES if name not in shipped.names)
     assert all(pixels[..., 3].max() > 0 for pixels in shipped.pixels)
 
 
@@ -436,10 +440,10 @@ def test_buildings_in_a_cell_with_track_stand_off_the_track(
 def test_a_building_with_no_room_clear_of_the_track_is_drawn_under_it(sheet: SpriteSheet) -> None:
     tile_map = make_tile_map()
     constructions = Constructions(tile_map)
-    constructions.build(Building((10, 4), BuildingKind.BIG_STEEL_MILL))
+    constructions.build(Building((10, 4), BuildingKind.BIG_BREWERY))
     for ends in [(0, 6), (2, 8), (4, 10)]:
         constructions.build(Track((10, 4), ends))
-    factory = sheet.index(BUILDING_SPRITES[BuildingKind.BIG_STEEL_MILL])
+    factory = sheet.index(BUILDING_SPRITES[BuildingKind.BIG_BREWERY])
 
     world = PixelWorld(tile_map, constructions, sheet, *PLAIN_LOOKS[HexGrid])
     at = int(np.flatnonzero(world.scenery.sprite == factory)[0])
@@ -1544,3 +1548,19 @@ def test_a_strip_is_filled_as_the_quads_between_its_two_sides() -> None:
 
     assert len(corners) == 12
     assert {y for _, y in corners} == {-2.0, 2.0}
+
+
+def test_a_works_beside_track_running_up_and_down_its_cell_is_drawn_standing_along_it(
+    sheet: SpriteSheet,
+) -> None:
+    tile_map = make_tile_map()
+    constructions = Constructions(tile_map)
+    constructions.build(Building((10, 4), BuildingKind.HOSPITAL))
+    constructions.build(Track((10, 4), (3, 9)))
+    projection = PixelProjection.of(tile_map.grid, *GAME_LOOK)
+
+    scenery = Scenery.of(tile_map, constructions, projection, sheet)
+
+    drawn = scenery.sprite.tolist()
+    assert sheet.index("hospital_standing") in drawn
+    assert sheet.index("hospital") not in drawn

@@ -28,6 +28,7 @@ from railroads.ui.pixel.art.painter import (
     Point,
     Sprite,
     Top,
+    ground_turn,
     shade,
 )
 from railroads.ui.pixel.art.parts import (
@@ -108,25 +109,39 @@ def _doorstep(
     p.line([(x, y + 0.6) for x, y in out], shade(fill, 0.62))
 
 
+class Turned(float):
+    """A coordinate a Frame gave while models were drawn turned on the ground (turned_on_ground):
+    a Frame whose corner stands on such a point turns only round it."""
+
+
 @dataclass(frozen=True)
 class Frame:
     """The ground round a block in metres as it shows on the screen: `u` along its lit wall from
     its left corner, `v` back from that wall and `z` up, its left corner standing at (x, y), and
     the whole of it turned `turn` radians on the ground about that corner, so its walls can run
     along a hex's edges rather than the picture's diagonals (up to 45 degrees either way, the
-    same two walls still facing the viewer)."""
+    same two walls still facing the viewer). While models are drawn turned on the ground
+    (turned_on_ground) it turns with them about the sprite's anchor, unless its corner stands on
+    a point another frame gave, which already turned."""
 
     x: float
     y: float
     turn: float = 0.0
 
     def at(self, u: float, v: float, z: float = 0) -> Point:
-        if not self.turn:
-            return self.x + (u + v) * METRE, self.y + (u - v) * METRE / 2 - z * METRE
         a, b = (u + v) * METRE, (u - v) * METRE
-        cos, sin = math.cos(self.turn), math.sin(self.turn)
-        a, b = a * cos - b * sin, a * sin + b * cos
-        return self.x + a, self.y + b / 2 - z * METRE
+        if self.turn:
+            cos, sin = math.cos(self.turn), math.sin(self.turn)
+            a, b = a * cos - b * sin, a * sin + b * cos
+        degrees = ground_turn()
+        if not degrees:
+            return self.x + a, self.y + b / 2 - z * METRE
+        cos, sin = math.cos(math.radians(degrees)), math.sin(math.radians(degrees))
+        if isinstance(self.x, Turned) and isinstance(self.y, Turned):
+            a, b = a * cos - b * sin, a * sin + b * cos
+            return Turned(self.x + a), Turned(self.y + b / 2 - z * METRE)
+        a, b = self.x + a, 2 * self.y + b
+        return Turned(a * cos - b * sin), Turned((a * sin + b * cos) / 2 - z * METRE)
 
     def moved(self, u: float, v: float) -> Frame:
         """The same frame with its corner moved to (u, v) on it."""
@@ -194,7 +209,7 @@ def _hall(
     """A block standing on `ground` (u0, u1, v0, v1) from `z0` up to `z1`, its lit and shaded
     walls."""
     u0, u1, v0, v1 = ground
-    if f.turn:
+    if f.turn or ground_turn():
         corners = (f.at(u0, v0, z0), f.at(u1, v0, z0), f.at(u1, v1, z0), f.at(u0, v1, z0))
         p.prism(*corners, (z1 - z0) * METRE, wall, top)
     else:

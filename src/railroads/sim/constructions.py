@@ -6,11 +6,12 @@ through it still fits four houses. Farms, orchards and other fields fill a whole
 biggest works and the novelties, and factories, canneries, mills and skyscrapers take three.
 """
 
-from collections.abc import Iterator
+import math
+from collections.abc import Collection, Iterator
 from dataclasses import dataclass, replace
 from enum import IntEnum
 
-from railroads.sim.grids import Cell
+from railroads.sim.grids import Cell, Grid
 from railroads.sim.keyed import Keyed
 from railroads.sim.move import Move
 from railroads.sim.tilemap import Relief, Terrain, Tile, TileMap
@@ -316,7 +317,7 @@ BUILDING_RULES: dict[BuildingKind, BuildingRules] = {
     BuildingKind.BIG_FACTORY: BuildingRules(relief=_OFF_MOUNTAINS, space=3),
     BuildingKind.MEGA_FACTORY: BuildingRules(relief=_OFF_MOUNTAINS, space=CELL_SPACE),
     BuildingKind.SKYSCRAPER: BuildingRules(relief=frozenset(Relief), space=3),
-    BuildingKind.LOGGING_CAMP: BuildingRules(relief=_OFF_MOUNTAINS, space=3),
+    BuildingKind.LOGGING_CAMP: BuildingRules(relief=_OFF_MOUNTAINS, space=CELL_SPACE),
     BuildingKind.TRAPPER: BuildingRules(relief=_OFF_MOUNTAINS, space=3),
     BuildingKind.SAWMILL: BuildingRules(relief=_OFF_MOUNTAINS, space=3),
     BuildingKind.GASWORKS: BuildingRules(relief=_OFF_MOUNTAINS, space=3),
@@ -382,7 +383,7 @@ BUILDING_RULES: dict[BuildingKind, BuildingRules] = {
     BuildingKind.DEPARTMENT_STORE: BuildingRules(relief=frozenset(Relief)),
     BuildingKind.HOTEL: BuildingRules(relief=frozenset(Relief)),
     BuildingKind.LIMESTONE_QUARRY: BuildingRules(relief=frozenset(Relief)),
-    BuildingKind.STEEL_MILL: BuildingRules(relief=_OFF_MOUNTAINS, space=3),
+    BuildingKind.STEEL_MILL: BuildingRules(relief=_OFF_MOUNTAINS, space=CELL_SPACE),
     **{
         kind: BuildingRules(relief=_OFF_MOUNTAINS, space=CELL_SPACE)
         for kind in (
@@ -497,6 +498,50 @@ for _grown, _kind in GREW_FROM.items():
     BUILDING_RULES[_grown] = replace(
         BUILDING_RULES[_kind], space=max(_least, BUILDING_RULES[_kind].space)
     )
+
+# A building taking half its cell stands on one of the cell's halves: the three sixths on one
+# side of a line from corner to corner, sixth i facing edge i of the hexagon
+# (railroads.sim.grids.HexGrid.edge_normals). It lies on the upper or lower half, split by the
+# line from the cell's upper-left corner to its lower-right one, or, where track runs into both,
+# stands on its right or left half, split by the line from its top corner to its bottom one.
+# Track keeps its way: no such building stands on a half track runs into (clear_halves), nor in
+# a cell where track runs into every half.
+HALF_SPACE = CELL_SPACE // 2
+HALVES: dict[str, tuple[tuple[int, ...], ...]] = {
+    "lying": ((4, 5, 0), (1, 2, 3)),
+    "standing": ((5, 0, 1), (2, 3, 4)),
+}
+
+
+def clear_halves(grid: Grid, points: Collection[int]) -> list[tuple[str, tuple[int, ...]]]:
+    """The halves of a cell (HALVES), each with the way a building lies on it, that no track
+    leaving the cell by these track points runs into: track runs into a half where it leaves
+    past one of its sixths, not along the line the half is split by. A grid of squares has no
+    sixths and keeps every half."""
+    found = [(layout, half) for layout, halves in HALVES.items() for half in halves]
+    if grid.kind != "hex":
+        return found
+    angles = [_point_angle(grid, point) for point in points]
+    return [
+        (layout, half)
+        for layout, half in found
+        if not any(_runs_into(half, angle) for angle in angles)
+    ]
+
+
+def _point_angle(grid: Grid, point: int) -> float:
+    """Which way a track point lies from its cell's middle, in degrees round from edge 0."""
+    x, y = grid.track_points()[point]
+    return math.degrees(math.atan2(float(y), float(x))) % 360
+
+
+def _runs_into(half: tuple[int, ...], angle: float) -> bool:
+    """Whether track leaving a cell at `angle` degrees runs into the half: past one of its
+    sixths, each of them 360 / CELL_SPACE degrees round its edge."""
+    width = 360 / CELL_SPACE
+    past = (angle - width * half[0] + width / 2) % 360
+    return 1e-6 < past < width * len(half) - 1e-6
+
 
 STATION_RELIEF = _OFF_MOUNTAINS
 
@@ -1009,7 +1054,21 @@ class Constructions:
             return problem
         if rules.by_water and not self._by_water(building.cell):
             return f"A {name} needs water next to it"
+        if rules.space == HALF_SPACE and not self.clear_halves(building.cell):
+            return f"A {name} takes half a cell, and track runs into every half of this one"
         return None
+
+    def track_points_at(self, cell: Cell) -> set[int]:
+        """Every track point the track in the cell leaves it by."""
+        return {point for piece in self.track_at(cell) for point in piece.ends}
+
+    def clear_halves(
+        self, cell: Cell, points: Collection[int] | None = None
+    ) -> list[tuple[str, tuple[int, ...]]]:
+        """The halves of the cell no track runs into (clear_halves): by the track in it, or by
+        track leaving it by `points` in its place."""
+        found = self.track_points_at(cell) if points is None else points
+        return clear_halves(self.tile_map.grid, found)
 
     def _by_water(self, cell: Cell) -> bool:
         terrain = self.tile_map.terrain

@@ -12,7 +12,7 @@ from railroads.ui.station_offers import goods_to_load
 def test_a_station_supplies_what_buildings_in_its_reach_make() -> None:
     growth, _ = joined_stations()
     growth.build(Building((6, 22), BuildingKind.MINE))
-    growth.build(Building((6, 12), BuildingKind.LOGGING_CAMP))
+    growth.build(Building((8, 12), BuildingKind.LOGGING_CAMP))
 
     made = growth.station_trade.supplies((6, 20))
 

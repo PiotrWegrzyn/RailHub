@@ -5998,5 +5998,229 @@
   19,
   13,
   12
+ ],
+ "sawmill_standing": [
+  27,
+  1939,
+  11,
+  10,
+  5,
+  7
+ ],
+ "trapper_standing": [
+  39,
+  1939,
+  11,
+  12,
+  4,
+  8
+ ],
+ "textile_mill_standing": [
+  51,
+  1939,
+  11,
+  12,
+  4,
+  7
+ ],
+ "big_bakery_standing": [
+  63,
+  1939,
+  9,
+  15,
+  4,
+  9
+ ],
+ "gasworks_standing": [
+  73,
+  1939,
+  17,
+  17,
+  10,
+  11
+ ],
+ "big_clock_maker_standing": [
+  91,
+  1939,
+  9,
+  14,
+  4,
+  9
+ ],
+ "big_mirror_maker_standing": [
+  101,
+  1939,
+  16,
+  12,
+  8,
+  7
+ ],
+ "manor_standing": [
+  0,
+  1959,
+  13,
+  9,
+  6,
+  6
+ ],
+ "hospital_standing": [
+  14,
+  1959,
+  10,
+  15,
+  5,
+  9
+ ],
+ "big_shoe_factory_standing": [
+  25,
+  1959,
+  25,
+  16,
+  13,
+  11
+ ],
+ "big_gasworks_standing": [
+  51,
+  1959,
+  23,
+  21,
+  13,
+  15
+ ],
+ "big_gun_factory_standing": [
+  75,
+  1959,
+  17,
+  13,
+  9,
+  8
+ ],
+ "big_soy_sauce_brewery_standing": [
+  93,
+  1959,
+  13,
+  11,
+  7,
+  7
+ ],
+ "big_miso_maker_standing": [
+  107,
+  1959,
+  11,
+  10,
+  6,
+  6
+ ],
+ "big_tofu_maker_standing": [
+  0,
+  1981,
+  11,
+  10,
+  5,
+  6
+ ],
+ "big_fish_dryer_standing": [
+  12,
+  1981,
+  12,
+  11,
+  6,
+  7
+ ],
+ "big_textile_mill_standing": [
+  25,
+  1981,
+  17,
+  16,
+  8,
+  9
+ ],
+ "big_furniture_maker_standing": [
+  43,
+  1981,
+  14,
+  16,
+  6,
+  10
+ ],
+ "big_tool_works_standing": [
+  58,
+  1981,
+  14,
+  13,
+  7,
+  8
+ ],
+ "big_machine_works_standing": [
+  73,
+  1981,
+  19,
+  14,
+  8,
+  8
+ ],
+ "big_paper_mill_standing": [
+  93,
+  1981,
+  18,
+  15,
+  7,
+  8
+ ],
+ "big_printing_works_standing": [
+  112,
+  1981,
+  15,
+  18,
+  7,
+  12
+ ],
+ "big_electronics_plant_standing": [
+  0,
+  2000,
+  17,
+  19,
+  8,
+  14
+ ],
+ "big_chemical_works_standing": [
+  18,
+  2000,
+  13,
+  21,
+  6,
+  16
+ ],
+ "big_appliance_factory_standing": [
+  32,
+  2000,
+  14,
+  16,
+  7,
+  9
+ ],
+ "big_plastics_works_standing": [
+  47,
+  2000,
+  16,
+  15,
+  8,
+  10
+ ],
+ "big_porcelain_works_standing": [
+  64,
+  2000,
+  17,
+  13,
+  10,
+  8
+ ],
+ "big_cement_works_standing": [
+  82,
+  2000,
+  22,
+  21,
+  11,
+  14
  ]
 }
