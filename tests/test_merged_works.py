@@ -46,7 +46,7 @@ def test_works_merging_into_a_big_one_pull_down_the_houses_it_needs_room_from() 
     constructions = Constructions(tile_map)
     neighbour = tile_map.grid.neighbours(5, 5)[0]
     build(constructions, (5, 5), BuildingKind.GLASSWORKS, 1)
-    build(constructions, (5, 5), BuildingKind.HOUSE, 5)
+    build(constructions, (5, 5), BuildingKind.HOUSE, 4)
     build(constructions, neighbour, BuildingKind.GLASSWORKS, 1)
     growth = Growth(constructions)
 
