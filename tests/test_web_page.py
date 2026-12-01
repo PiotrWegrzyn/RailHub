@@ -1,8 +1,9 @@
 import importlib
+import importlib.util
 import tomllib
 from pathlib import Path
 
-from railroads.ui.waiting_screen import TIPS
+from railroads.ui.waiting_screen import TIPS, WORK
 
 PAGE = Path(__file__).resolve().parents[1] / "web" / "index.html"
 PAINTER = PAGE.with_name("painter.js")
@@ -21,12 +22,15 @@ def test_the_page_shows_make_believe_work_while_it_loads_in_place_of_loading() -
 
 def test_the_page_shows_the_same_make_believe_work_as_the_waiting_screen() -> None:
     page = PAGE.read_text()
-    build = BUILD.read_text()
+    spec = importlib.util.spec_from_file_location("build_site", BUILD)
+    assert spec is not None and spec.loader is not None
+    build = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(build)
 
-    written_in = """text.replace('"__WORK__"', json.dumps(WORK))""" in build
+    work = build.waiting_work()
 
     assert 'const WORK = "__WORK__";' in page
-    assert written_in
+    assert work == list(WORK)
 
 
 def test_no_line_on_the_page_calls_for_leeroy() -> None:

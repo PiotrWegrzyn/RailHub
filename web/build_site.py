@@ -9,6 +9,7 @@ files its map needs. Downloads are kept in a cache, so only the first build fetc
 
 Any static host can serve build/site as it is."""
 
+import ast
 import hashlib
 import json
 import shutil
@@ -17,8 +18,6 @@ import tomllib
 import urllib.request
 import zipfile
 from pathlib import Path
-
-from railroads.ui.waiting_screen import WORK
 
 ROOT = Path(__file__).resolve().parents[1]
 WEB = ROOT / "web"
@@ -43,6 +42,18 @@ IMGUI_BUNDLE_URL = (
     "imgui_bundle-1.93.0-cp314-cp314-pyemscripten_2026_0_wasm32.whl"
 )
 IMGUI_BUNDLE_SHA256 = "9bba2f050057752a52b9073a0abe5cfe5e27e5ed53fec5ace07ea3166be4c28c"
+
+
+def waiting_work() -> list[str]:
+    """The make-believe work the game's waiting screen shows (railroads.ui.waiting_screen.WORK),
+    read from its source, as the site is built without the game installed."""
+    source = (ROOT / "src" / "railroads" / "ui" / "waiting_screen.py").read_text()
+    for node in ast.parse(source).body:
+        if isinstance(node, ast.Assign) and [
+            t.id for t in node.targets if isinstance(t, ast.Name)
+        ] == ["WORK"]:
+            return list(ast.literal_eval(node.value))
+    raise RuntimeError("waiting_screen.py has no WORK")
 
 
 def cached(url: str, sha256: str | None = None) -> Path:
@@ -105,7 +116,7 @@ def build() -> None:
         text = (WEB / name).read_text().replace("__VERSION__", version)
         text = text.replace("__LOAD_BYTES__", load_bytes)
         text = text.replace('"__SPRITES__"', json.dumps(sprites))
-        text = text.replace('"__WORK__"', json.dumps(WORK))
+        text = text.replace('"__WORK__"', json.dumps(waiting_work()))
         (SITE / name).write_text(text)
     shutil.copytree(ROOT / "world", SITE / "world")
     (SITE / ".nojekyll").touch()
