@@ -77,12 +77,14 @@ Query parameters:
         #landing .get { position: absolute; top: 20px; right: 20px; width: min(300px, calc(100% - 40px));
                    text-align: center; font-size: 13px; }
         #landing .get .download { padding: 8px; font-size: 14px; }
-        #landing .get:not([open]) { width: auto; }
         @media (max-width: 640px) {
             #landing { flex-direction: column; align-items: center; }
             #landing .get { position: static; margin-top: 24px; }
         }
-        #landing .get > summary { list-style: none; cursor: pointer; padding: 14px 30px;
+        /* The plate keeps its width open or shut, its word in the middle (moved by one letter's
+           spacing, which trails it) and its arrow centred on its own near the right edge. */
+        #landing .get > summary { position: relative; list-style: none; cursor: pointer;
+                   padding: 14px 40px; text-indent: 0.25em;
                    background: var(--walnut) repeating-linear-gradient(90deg,
                    transparent 0 2px, rgba(255, 226, 190, 0.07) 2px 3.5px, transparent 3.5px 5.5px,
                    rgba(0, 0, 0, 0.2) 5.5px 7.5px, transparent 7.5px 8px);
@@ -92,9 +94,10 @@ Query parameters:
                    text-transform: uppercase; }
         #landing .get > summary:hover { background-color: #5C3D2B; }
         #landing .get > summary::-webkit-details-marker { display: none; }
-        #landing .get > summary::after { content: " \25BE"; }
+        #landing .get > summary::after { content: "\25BE"; position: absolute; right: 16px; top: 50%;
+                   transform: translateY(-50%); text-indent: 0; letter-spacing: 0; }
         #landing .get[open] > summary { border-radius: 12px 12px 0 0; }
-        #landing .get[open] > summary::after { content: " \25B4"; }
+        #landing .get[open] > summary::after { content: "\25B4"; }
         #landing .get .drop { padding: 10px; background: var(--cream); color: var(--ink);
                    border: 2px solid var(--bronze); border-top: 0; border-radius: 0 0 9px 9px; }
         #landing .download { background: var(--face); color: var(--ink); }
