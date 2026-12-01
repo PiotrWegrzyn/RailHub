@@ -84,7 +84,8 @@ def test_the_coal_level_coal_winds_down_at_pulls_down_two_mines() -> None:
     )
     constructions = Constructions(flat_map())
     build(constructions, (5, 5), BuildingKind.MINE, 2)
-    build(constructions, (6, 9), BuildingKind.MINE, 3)
+    build(constructions, (6, 9), BuildingKind.MINE, 2)
+    build(constructions, (6, 12), BuildingKind.MINE, 1)
     growth = Growth(constructions, only(UNLIKELY_MINES), start_year=year - 1)
 
     for _ in range(12):
