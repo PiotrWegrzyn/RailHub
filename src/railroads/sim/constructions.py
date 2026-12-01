@@ -3,7 +3,8 @@
 Every cell has room for CELL_SPACE units. A single track takes one unit and a double track two,
 and a station or an engine shed fills its whole cell, and cattle pens take ANNEX_SPACE of it. Most buildings take one unit, so a cell with a double track
 through it still fits four houses. Farms, orchards and other fields fill a whole cell, as do the
-biggest works and the novelties, and factories, canneries, mills and skyscrapers take three.
+biggest works, steel mills, logging camps and the novelties; factories, canneries, mills, mines
+and skyscrapers take three, and works, shops and churches too big for one take two.
 """
 
 import math
@@ -471,6 +472,83 @@ BUILDING_RULES: dict[BuildingKind, BuildingRules] = {
         )
     },
 }
+
+# Works, shops and churches too big for one sixth of a cell take two sixths or half the cell, as
+# their buildings and yards need.
+for _space, _kinds in {
+    2: (
+        BuildingKind.BRICKWORKS,
+        BuildingKind.GLASSWORKS,
+        BuildingKind.SUGAR_REFINERY,
+        BuildingKind.LIMESTONE_QUARRY,
+        BuildingKind.CLAY_PIT,
+        BuildingKind.CEMENT_WORKS,
+        BuildingKind.OIL_WELL,
+        BuildingKind.CHURCH,
+        BuildingKind.BASILICA,
+        BuildingKind.CATHEDRAL,
+        BuildingKind.ST_PETERS,
+        BuildingKind.MACHINE_WORKS,
+        BuildingKind.FISHERY,
+        BuildingKind.HEADQUARTERS,
+        BuildingKind.MINT,
+        BuildingKind.SALT_WORKS,
+        BuildingKind.TANNERY,
+        BuildingKind.COLA_BOTTLER,
+        BuildingKind.NITROGEN_WORKS,
+        BuildingKind.DISTILLERY,
+        BuildingKind.PORCELAIN_WORKS,
+        BuildingKind.MEAT_FACTORY,
+        BuildingKind.PAPER_MILL,
+        BuildingKind.CARPET_WEAVER,
+        BuildingKind.SAKE_BREWERY,
+        BuildingKind.CHEMICAL_WORKS,
+        BuildingKind.FASHION_HOUSE,
+        BuildingKind.INCENSE_GROVE,
+        BuildingKind.TOOL_WORKS,
+        BuildingKind.PRINTING_WORKS,
+        BuildingKind.DAIRY,
+        BuildingKind.BEEKEEPER,
+        BuildingKind.TAVERN,
+        BuildingKind.CLUB,
+        BuildingKind.SOY_SAUCE_BREWERY,
+        BuildingKind.BARREL_MAKER,
+        BuildingKind.SADDLER,
+        BuildingKind.SAUSAGE_MAKER,
+        BuildingKind.DEPARTMENT_STORE,
+        BuildingKind.PERFUMERY,
+        BuildingKind.CRYSTAL_GLASSWORKS,
+        BuildingKind.JEWELLER,
+        BuildingKind.MIRROR_MAKER,
+        BuildingKind.CLOCK_MAKER,
+    ),
+    CELL_SPACE // 2: (
+        BuildingKind.MINE,
+        BuildingKind.COPPER_MINE,
+        BuildingKind.GOLD_MINE,
+        BuildingKind.IRON_MINE,
+        BuildingKind.DIAMOND_MINE,
+        BuildingKind.SILVER_MINE,
+        BuildingKind.SHOE_FACTORY,
+        BuildingKind.ELECTRONICS_PLANT,
+        BuildingKind.PIANO_FACTORY,
+        BuildingKind.CAR_DEALER,
+        BuildingKind.GUN_FACTORY,
+        BuildingKind.SAND_PIT,
+        BuildingKind.BASE,
+        BuildingKind.PLASTICS_WORKS,
+        BuildingKind.WINERY,
+        BuildingKind.JUICE_WORKS,
+        BuildingKind.HOTEL,
+        BuildingKind.FURNITURE_MAKER,
+        BuildingKind.CHOCOLATE_FACTORY,
+        BuildingKind.APPLIANCE_FACTORY,
+        BuildingKind.OUTPOST,
+        BuildingKind.BUILDERS_YARD,
+    ),
+}.items():
+    for _kind in _kinds:
+        BUILDING_RULES[_kind] = replace(BUILDING_RULES[_kind], space=_space)
 
 # Works that merge as they gather: a few of a kind in a neighbourhood become its big one, and as
 # many big ones its mega one (railroads.sim.goods.merging, railroads.sim.ladders). The factory line merges its own way.
