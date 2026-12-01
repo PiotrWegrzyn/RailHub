@@ -317,6 +317,9 @@ The ideas every change to the game should follow.
   drawn. Only where track leaves it neither does it stand on the right or left half, turned to
   run up and down beside the track. Track keeps its way, and the rest of the cell fits round
   the big building.
+- A building taking a sixth of a cell, a home too, stands a quarter of the way out from the
+  cell's middle, turned so its front, still towards the viewer, runs along the lower left and
+  upper right edges of its hex.
 - A town is made of whole hexagons, never loose triangles. A cell with anything that does not grow
   from the land (homes, works, shops, churches, ports) gets a road all round it, along every edge
   it shares with land, and its empty sixths are filled: gardens, parks, squares and markets by

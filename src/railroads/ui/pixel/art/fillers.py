@@ -81,7 +81,9 @@ FILLER_ANCHORS: dict[int, tuple[int, int]] = {
     for side in range(6)
 }
 # How far out from the cell's centre the buildings of its other sixths stand (the game's slots),
-# in cells: tall things of a filler keep out of the ground just before them.
+# in cells, one taking a sixth and one taking two: tall things of a filler keep out of the ground
+# just before them.
+SIXTH_RADIUS = 0.25
 SLOT_RADIUS = 0.3
 
 # The light falling on leaves: from the upper left and from above.
@@ -221,10 +223,11 @@ class _FillWedge:
         """Where the buildings of the cell's other sixths may stand: one in a sixth, or one over
         two sixths neither of which is this one."""
         out = []
-        r = SLOT_RADIUS * CELL
+        one, r = SIXTH_RADIUS * CELL, SLOT_RADIUS * CELL
         for j in range(6):
             if j != self.side:
-                out.append((r * math.cos(math.radians(60 * j)), r * math.sin(math.radians(60 * j))))
+                a = math.radians(60 * j)
+                out.append((one * math.cos(a), one * math.sin(a)))
             if self.side not in (j, (j + 1) % 6):
                 a = math.radians(60 * j + 30)
                 out.append((r * 0.866 * math.cos(a), r * 0.866 * math.sin(a)))
