@@ -19,6 +19,7 @@ from railroads.ui.pixel.art.commerce import (
     _lamp_post,
 )
 from railroads.ui.pixel.art.homes import (
+    Frame,
     _foot,
     _outward,
 )
@@ -331,7 +332,7 @@ def _craft_bottle_kiln(
 
 
 def potter() -> Sprite:
-    """A village pottery: a workshop 9 by 6 m washed in warm cream under a roof of terracotta
+    """A village pottery: a workshop 8 by 5.4 m washed in warm cream under a roof of terracotta
     pantiles, with green shutters, glazed pots on its window sill and its blue doors swung open on
     the potter's wheel inside, a pot half thrown on it before a shelf of unfired ware; behind it a
     brick bottle kiln bound with iron hoops, its mouth glowing and a wisp of smoke from its neck,
@@ -341,24 +342,37 @@ def potter() -> Sprite:
     m = METRE
     p = Painter(27, 20, (13, 13))
 
+    site = Frame(-12.4 * m, -0.8 * m)
+
     def at(u: float, v: float) -> Point:
-        return _iso(0, 0, (u - 9) * m, (v - 5.5) * m)
+        return site.at(u, v)
 
     grounds.lay(
-        p, [at(-1, 0), at(19.5, 0), at(19.5, 12), at(10, 12), at(10, 4.5), at(-1, 4.5)], "earth"
+        p,
+        [
+            at(0.2, 0.2),
+            at(13.2, 0.2),
+            at(13.8, 1.2),
+            at(13.8, 9.4),
+            at(13.0, 10.2),
+            at(8.4, 10.2),
+            at(8.4, 3.6),
+            at(0.2, 3.6),
+        ],
+        "earth",
     )
-    _craft_bottle_kiln(p, *at(13.5, 9.5))
-    _craft_log_pile(p, *at(17.6, 8), 2.4 * m, 1.4 * m)
+    _craft_bottle_kiln(p, *at(11.0, 8.2), 0.8)
+    _craft_log_pile(p, *at(13.4, 4.8), 2.0 * m, 1.4 * m)
     high, rise = 5 * m, 4 * m
-    top = p.hall(*at(4.5, 7.5), 9 * m, 6 * m, high, POTTER_WALL, None)
+    top = p.prism(at(0.6, 3.8), at(8.6, 3.8), at(8.6, 9.2), at(0.6, 9.2), high, POTTER_WALL, None)
     left, front, right, _ = top
     _plinth(p, top, high, (180, 156, 120), 0.5 * m)
     _foot(p, top, high)
     _craft_band(p, top, 0.2 * m, 0.4 * m, shade(POTTER_WALL, 0.84))
-    _shuttered(p, left, front, 9 * m, 0.2, (1.2 * m, 3.1 * m), WINDOW)
+    _shuttered(p, left, front, 8 * m, 0.2, (1.2 * m, 3.1 * m), WINDOW)
     for t, colour in ((0.165, COBALT), (0.235, CELADON)):
         _craft_pot(p, *_on_wall(left, front, t, 3.2 * m), 0.55 * m, colour, True)
-    _shuttered(p, front, right, 6 * m, 0.5, (1.2 * m, 3.1 * m), shade(WINDOW, 0.8))
+    _shuttered(p, front, right, 5.4 * m, 0.5, (1.2 * m, 3.1 * m), shade(WINDOW, 0.8))
     t0, t1 = 0.5, 0.76
     _patch(p, left, front, (t0 - 0.02, t1 + 0.02), (1.2 * m, high), shade(PLANK, 0.8))
     _patch(p, left, front, (t0, t1), (1.4 * m, high), (58, 44, 38))
@@ -375,7 +389,7 @@ def potter() -> Sprite:
     for f in (0.33, 0.66):
         s0 = t1 + leaf * f
         _craft_beam(p, left, front, (s0, 1.4 * m), (s0, high), 0.06 * m, shade(COBALT, 0.6))
-    out = _outward(left, front, leaf * 9 * m)
+    out = _outward(left, front, leaf * 8 * m)
     a, b = _on_wall(left, front, t0, 1.4 * m), _on_wall(left, front, t0, high)
     a_out, b_out = (a[0] + out[0], a[1] + out[1]), (b[0] + out[0], b[1] + out[1])
     p.polygon([a, b, b_out, a_out], COBALT)
@@ -386,15 +400,14 @@ def potter() -> Sprite:
     ridge_back, ridge_front = _ridge(top, rise)
     cx, cy = _on_wall(ridge_back, ridge_front, 0.8, 0)
     p.hall(cx, cy + 0.4 * m, 0.8 * m, 0.8 * m, 1.4 * m, KILN_BRICK, (60, 50, 48))
-    _craft_mound(p, *at(10.2, 4.4), 1.5 * m, 1.3 * m, CLAY)
-    for v in (2.8, 1.2):
-        _craft_drying_board(p, *at(4.5, v), 6.5 * m, 10)
-    _craft_ware_stall(p, *at(13.5, 2.2))
+    _craft_mound(p, *at(9.6, 3.6), 1.3 * m, 1.2 * m, CLAY)
+    for v in (2.6, 1.1):
+        _craft_drying_board(p, *at(4.6, v), 6.0 * m, 9)
+    _craft_ware_stall(p, *at(10.8, 1.6))
     for u, v, tall, colour in (
-        (17.4, 4.2, 1.4, COBALT),
-        (18.4, 2.9, 1.1, CELADON),
-        (17.0, 1.9, 0.9, CREAM_GLAZE),
-        (18.2, 1.0, 1.2, COBALT),
+        (13.4, 3.4, 1.4, COBALT),
+        (13.6, 2.4, 1.1, CELADON),
+        (13.2, 1.0, 1.2, COBALT),
     ):
         _craft_pot(p, *at(u, v), tall * m, colour, True)
     return p.sprite()

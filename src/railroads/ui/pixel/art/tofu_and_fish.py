@@ -758,52 +758,61 @@ def tofu_maker() -> Sprite:
     cloths dry on a pole and a well stands in the yard."""
     rng = random.Random(11)
     p = Painter(44, 40, (22, 26))
-    yard = [(14.4, 16.4), (32.6, 16.4), (33.2, 20.0), (31.0, 29.6), (16.6, 30.0), (14.0, 25.0)]
+    yard = [
+        (16.4, 18.8),
+        (18.6, 16.4),
+        (26.4, 16.4),
+        (28.6, 18.2),
+        (29.4, 22.2),
+        (27.6, 27.4),
+        (17.6, 28.4),
+        (15.8, 24.2),
+    ]
     _tf_yard(p, yard, "earth", 11)
-    for su, sv in ((20.8, 22.0), (20.6, 21.0), (20.9, 20.0), (20.7, 19.0)):
+    for su, sv in ((21.0, 21.2), (20.9, 20.2), (21.1, 19.2), (21.0, 18.2)):
         x, y = _tf_at(su, sv)
         p.blob(x - 0.42 * M, y - 0.22 * M, x + 0.42 * M, y + 0.26 * M, shade(TOFU_STONE, 0.85))
         p.blob(x - 0.42 * M, y - 0.27 * M, x + 0.42 * M, y + 0.18 * M, (176, 172, 164))
-    hood = (29.9, 19.9)
-    house = (17.6, 27.4, 23.2, 28.8)
+    hood = (26.4, 18.9)
+    house = (17.6, 27.4, 21.9, 27.5)
+    tanks = ((17.4, 20.8, 18.4, 20.0), (21.2, 24.6, 18.4, 20.0))
     _tf_cast(
         p,
         yard,
         [
             _tf_cube(*house, 0, 4.9),
             _tf_cube(hood[0] - 1.8, hood[0] + 1.8, hood[1] - 1.8, hood[1] + 1.8, 2.5, 3.8),
-            _tf_cube(17.6, 21.0, 19.8, 21.4, 0, 0.75),
-            _tf_cube(21.6, 25.0, 19.8, 21.4, 0, 0.75),
+            *[_tf_cube(*tank, 0, 0.75) for tank in tanks],
         ],
         0.3,
     )
-    _tofu_cloths(p, 28.4, 30.6, 26.4)
+    _tofu_cloths(p, 17.2, 19.4, 28.0)
     for bu, bv, bz in (
-        (16.2, 23.6, 0),
-        (16.2, 24.6, 0),
-        (16.2, 25.6, 0),
-        (16.2, 24.1, 0.58),
-        (16.2, 25.1, 0.58),
+        (16.4, 23.0, 0),
+        (16.4, 24.0, 0),
+        (16.4, 25.0, 0),
+        (16.4, 23.5, 0.58),
+        (16.4, 24.5, 0.58),
     ):
         _tf_tawara(p, bu, bv, bz, along_v=False, long=0.95)
     _tofu_workshop(p, *house, 3.3, "owd", rng)
-    _tofu_beans(p, 16.9, 22.2)
-    _tofu_well(p, 15.8, 19.4)
-    _tofu_tank(p, 17.6, 21.0, 19.8, 21.4, 8, rng)
-    _tofu_tank(p, 21.6, 25.0, 19.8, 21.4, 8, rng)
+    _tofu_beans(p, 16.9, 21.4)
+    _tofu_well(p, 16.6, 19.6)
+    for tank in tanks:
+        _tofu_tank(p, *tank, 8, rng)
     for k in range(4):
         _air_show(
             p,
             _air_block(
-                31.5, 32.2, 18.8 + 0.3 * k, 19.05 + 0.3 * k, 0, 0.5 + 0.1 * k, (150, 112, 74)
+                28.1, 28.8, 19.4 + 0.3 * k, 19.65 + 0.3 * k, 0, 0.5 + 0.1 * k, (150, 112, 74)
             ),
         )
     _tofu_hood(p, hood[0], hood[1], rng)
-    _tofu_presses(p, 25.6, 18.2, 3)
+    _tofu_presses(p, 22.6, 16.9, 2)
     _tf_person(
-        p, 21.2, 18.8, (238, 236, 230), (70, 72, 84), apron=TOFU_INDIGO, band=(250, 250, 250)
+        p, 20.0, 17.4, (238, 236, 230), (70, 72, 84), apron=TOFU_INDIGO, band=(250, 250, 250)
     )
-    _tofu_carrier(p, 25.0, 16.2)
+    _tofu_carrier(p, 25.0, 16.8)
     _tf_steam(p, hood[0], hood[1], 4.4, 8.5, 3.8, rng, 0.35)
     _tf_steam(p, hood[0] - 1.5, hood[1] - 1.3, 2.3, 2.0, 1.4, random.Random(4), 0.2, 0.6)
     return p.sprite()
@@ -2031,15 +2040,15 @@ def fish_dryer() -> Sprite:
     smokehouse smokes behind the racks."""
     rng = random.Random(7)
     p = Painter(46, 40, (23, 26))
-    yard = [(10.0, 14.0), (34.0, 14.0), (34.0, 32.0), (10.0, 32.0)]
-    shed = (23.2, 30.0, 24.0, 28.8)
-    smoke = (14.2, 16.8, 26.6, 29.2)
-    racks = ((12.6, 22.2, 24.2), (13.6, 23.2, 20.4))
+    yard = [(14.8, 20.3), (20.3, 14.8), (28.3, 16.8), (30.2, 24.7), (24.7, 30.2), (16.8, 28.3)]
+    shed = (22.2, 28.6, 22.6, 27.0)
+    smoke = (16.6, 19.0, 25.6, 27.8)
+    racks = ((16.0, 22.0, 24.4), (16.6, 23.0, 20.6))
     _fish_ground(
         p,
         [
-            [(21.0, 16.8), (32.0, 16.6), (33.0, 21.0), (31.8, 30.2), (22.2, 30.4), (20.6, 23.0)],
-            [(13.2, 25.8), (18.2, 25.6), (18.6, 30.2), (13.4, 30.4)],
+            [(20.6, 17.2), (27.6, 17.0), (29.2, 20.2), (29.4, 23.8), (27.4, 27.6), (22.0, 28.2)],
+            [(16.2, 25.2), (19.6, 25.0), (19.8, 28.2), (17.0, 28.0)],
         ],
         racks,
         7,
@@ -2057,18 +2066,18 @@ def fish_dryer() -> Sprite:
     vent = _fish_smokehouse(p, *smoke, rng)
     _fish_rack(p, *racks[0], rng, 3.0)
     _fish_shed(p, *shed, 3.4, "Dwd", rng)
-    for k, (bu, bv) in enumerate(((30.8, 25.0), (31.0, 25.8), (30.9, 26.6), (31.7, 25.4))):
-        _fish_barrel(p, bu, bv, salt=k != 3)
-    _fish_basket(p, 13.0, 22.2)
+    _fish_basket(p, 16.6, 22.6)
     _fish_rack(p, *racks[1], rng, 3.0)
-    _fish_barrel(p, 24.6, 22.4)
-    _fish_barrel(p, 25.4, 22.0)
-    _fish_table(p, 26.4, 19.6)
-    _fish_worker(p, 27.0, 19.0, FISH_OILSKIN)
-    _fish_basket(p, 25.4, 18.8)
-    _fish_basket(p, 14.6, 18.2)
-    _fish_worker(p, 16.2, 17.8, FISH_JERSEY)
-    _fish_basket(p, 21.0, 17.6, fish=False)
+    for k, (bu, bv) in enumerate(((27.6, 21.0), (28.0, 21.7), (27.2, 21.7), (27.8, 20.3))):
+        _fish_barrel(p, bu, bv, salt=k != 3)
+    _fish_barrel(p, 24.0, 21.6)
+    _fish_barrel(p, 24.8, 21.2)
+    _fish_table(p, 25.4, 19.2)
+    _fish_worker(p, 26.0, 18.6, FISH_OILSKIN)
+    _fish_basket(p, 24.4, 18.4)
+    _fish_basket(p, 18.4, 18.6)
+    _fish_worker(p, 19.6, 18.2, FISH_JERSEY)
+    _fish_basket(p, 21.4, 17.8, fish=False)
     _fish_smoke(p, *vent, 6.0, 2.6, rng, 0.6)
     return p.sprite()
 
