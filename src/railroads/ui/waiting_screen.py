@@ -29,17 +29,36 @@ from railroads.sim.tiles import DEMAND_PICKS, SUPPLY_PICKS
 
 RANDOM_JOKES = ("Random bullshit coming!",)
 JOKE_SECONDS = 5.0
+# The make-believe work, the web page's loading lines too (web/index.html).
 WORK = (
     "Turning cogs",
     "Steaming the engine",
     "Playing with the hexes",
-    "Pouring water",
     "Sprinkling sand",
     "Making people",
     "Making more people",
     "Growing them apples",
     "Shoveling cow shit",
     "Handing out bread",
+    "Watching trees grow",
+    "Loading the coal",
+    "Laying tracks",
+    "Pouring water into lakes",
+    "Hiring train conductors",
+    "Fencing the sheep in",
+    "Printing the timetables",
+    "Gluing on the chimneys",
+    "Waking the stationmaster",
+    "Sprinkling the snow",
+    "Mowing grass",
+    "Building affordable housing",
+    "Balancing supply with demand",
+    "Making the rich richer",
+    "Feeding the chickens",
+    "Starving out some houses",
+    "Making the rocket more pointy",
+    "Training the AI",
+    "Asking the woodchuck how much wood he could chuck",
 )
 WORK_SECONDS = 2.5
 
