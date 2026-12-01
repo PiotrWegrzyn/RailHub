@@ -1138,6 +1138,9 @@ class Train:
     loaded_at: Cell | None = None
     path: list[Point] = field(default_factory=list)
     speeds: list[float] = field(default_factory=list)
+    # The way it came by to the stop it last reached, and how long that way is: where the map
+    # draws its cars behind its engine while it comes out of the stop on the same way.
+    came_by: tuple[list[Point], float] = field(default_factory=lambda: ([], 0.0))
     # How far along the path each of its points lies, with the path it was worked out for
     # (TrackNetwork.ends).
     path_ends: tuple[list[Point], list[float]] | None = None

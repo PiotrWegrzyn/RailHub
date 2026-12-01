@@ -22,14 +22,7 @@ from railroads.sim.anger import Anger, cooling_year
 from railroads.sim.autoplay import StandInPlayer, play
 from railroads.sim.clock import MONTHS_PER_YEAR, START_YEAR
 from railroads.sim.company import Goal, News, company_value
-from railroads.sim.constructions import (
-    GUIDEWAY_OVER_QUADRUPLE,
-    GUIDEWAY_WIDTHS,
-    Building,
-    Constructions,
-    Facility,
-    TrackWidth,
-)
+from railroads.sim.constructions import Building, Constructions, Facility, TrackWidth
 from railroads.sim.demolition import (
     bulldoze,
     bulldoze_price,
@@ -278,7 +271,7 @@ class Game:
         if electric and not self.railway.electric_open:
             return Outcome("Electric track needs an electric engine on sale.")
         if maglev and width == TrackWidth.QUADRUPLE:
-            return Outcome(f"{GUIDEWAY_WIDTHS}.")
+            return Outcome("A maglev guideway is single or double.")
         if width == TrackWidth.QUADRUPLE and not self.railway.quadruple_open:
             return Outcome(f"Quadruple track comes with era {QUADRUPLE_ERA}.")
         if bridge is not None and bridge not in self.railway.bridges_open:
@@ -293,8 +286,6 @@ class Game:
         )
         if route is None:
             return Outcome("No way for track to get there.")
-        if any(piece.maglev and piece.width == TrackWidth.QUADRUPLE for piece in route.pieces):
-            return Outcome(GUIDEWAY_OVER_QUADRUPLE)
         laid = len(route.changes(self.constructions))
         quote = self.track_quote(route)
         price = quote.price or 0.0

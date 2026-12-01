@@ -2,13 +2,14 @@ import pytest
 
 from builders import flat_map
 from railroads.sim.constructions import Constructions, Track, TrackWidth
-from railroads.sim.finance import MAGLEV_TRACK_PRICE, TRACK_PRICE, track_upkeep
+from railroads.sim.finance import MAGLEV_TRACK_PRICE, TRACK_PRICE, guideway_beams, track_upkeep
 from railroads.sim.game import Game
 from railroads.sim.growth import Growth
 from railroads.sim.ladders import GrowthRule
 from railroads.sim.railway import Railway
 from railroads.sim.routes import build_station, lay_route, plan_route, route_price
 from railroads.sim.schedules import Schedule
+from railroads.sim.signals import blocks_of
 from railroads.sim.tiles import Tiles, activate
 from railroads.sim.trains import ENGINES, Stop, Train
 from railroads.ui.build_menu import BuildMenu
@@ -155,6 +156,58 @@ def test_rails_laid_along_a_guideway_run_under_it() -> None:
     assert all(piece.maglev and piece.rails for piece in constructions.track())
 
 
+def laid_both(rails: TrackWidth, guideway: TrackWidth, guideway_first: bool) -> Constructions:
+    constructions = Constructions(flat_map())
+    growth = Growth(constructions, GrowthRule(trades=False))
+    widths = (
+        [(guideway, True), (rails, False)] if guideway_first else [(rails, False), (guideway, True)]
+    )
+    for width, maglev in widths:
+        route = plan_route(constructions, WEST, (6, 12), width, maglev=maglev)
+        assert route is not None
+        lay_route(growth, route)
+    return constructions
+
+
+@pytest.mark.parametrize("guideway_first", [False, True])
+@pytest.mark.parametrize(
+    ("rails", "guideway"),
+    [
+        (TrackWidth.QUADRUPLE, TrackWidth.DOUBLE),
+        (TrackWidth.QUADRUPLE, TrackWidth.SINGLE),
+        (TrackWidth.DOUBLE, TrackWidth.SINGLE),
+        (TrackWidth.SINGLE, TrackWidth.DOUBLE),
+    ],
+)
+def test_a_guideway_and_the_rails_under_it_keep_their_own_widths(
+    rails: TrackWidth, guideway: TrackWidth, guideway_first: bool
+) -> None:
+    constructions = laid_both(rails, guideway, guideway_first)
+
+    pieces = constructions.track()
+
+    assert all(piece.rails and piece.maglev for piece in pieces)
+    assert {(piece.width, piece.guideway) for piece in pieces} == {(rails, guideway)}
+
+
+def test_maglevs_over_quadruple_track_keep_to_the_two_tracks_of_their_guideway() -> None:
+    constructions = laid_both(TrackWidth.QUADRUPLE, TrackWidth.DOUBLE, False)
+
+    guided, on_rails = blocks_of(constructions, guided=True), blocks_of(constructions)
+
+    assert not guided.four_lanes
+    assert on_rails.four_lanes
+
+
+def test_a_guideway_over_quadruple_track_costs_its_two_beams() -> None:
+    constructions = laid_both(TrackWidth.QUADRUPLE, TrackWidth.DOUBLE, False)
+    piece = constructions.track_at((6, 6))[0]
+
+    beams = guideway_beams(piece)
+
+    assert beams == 2
+
+
 def test_a_guideway_on_its_own_has_no_rails() -> None:
     constructions = Constructions(flat_map())
 
@@ -213,33 +266,6 @@ def test_a_maglev_guideway_is_never_quadruple() -> None:
 
     assert not done.ok
     assert "single or double" in done.message
-
-
-def test_a_guideway_over_quadruple_track_is_refused_with_its_reason() -> None:
-    game = maglev_game(2040)
-    rails = plan_route(game.constructions, WEST, (6, 9), TrackWidth.QUADRUPLE)
-    assert rails is not None
-    lay_route(game.growth, rails)
-    cash = game.finances.cash
-
-    done = game.lay_track(WEST, (6, 9), TrackWidth.DOUBLE, maglev=True)
-
-    assert not done.ok
-    assert "quadruple" in done.message
-    assert game.finances.cash == cash
-    assert not any(piece.maglev for piece in game.constructions.track())
-
-
-def test_quadruple_track_along_a_guideway_is_refused_with_its_reason() -> None:
-    game = maglev_game(2040)
-    game.lay_track(WEST, (6, 9), TrackWidth.DOUBLE, maglev=True)
-    laid = game.constructions.track()
-
-    done = game.lay_track(WEST, (6, 9), TrackWidth.QUADRUPLE)
-
-    assert not done.ok
-    assert "quadruple" in done.message
-    assert game.constructions.track() == laid
 
 
 def test_maglev_track_opens_with_the_maglev_engine() -> None:

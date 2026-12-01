@@ -225,17 +225,23 @@ def route_price(
 
 
 def in_the_way(constructions: Constructions, route: Route) -> list[Building]:
-    """The buildings laying the route moves aside, in the order it moves them."""
+    """The buildings laying the route moves aside, in the order it moves them: for room, and
+    those taking half a cell the track would leave no half to stand on."""
+    changes = route.changes(constructions)
+    replaced = {old for _, old in changes if old is not None}
     room: dict[Cell, int] = {}
-    for piece, old in route.changes(constructions):
+    points: dict[Cell, set[int]] = {}
+    for piece, old in changes:
         others = [t for t in constructions.track_at(piece.cell) if t != old]
         widest = max((int(t.width) for t in others), default=0)
         needed = max(0, int(piece.width) - widest)
         room[piece.cell] = max(room.get(piece.cell, 0), needed)
+        kept = [t for t in constructions.track_at(piece.cell) if t not in replaced]
+        points.setdefault(piece.cell, {p for t in kept for p in t.ends}).update(piece.ends)
     return [
         building
         for cell, units in room.items()
-        for building in clearing(constructions, cell, units) or []
+        for building in clearing(constructions, cell, units, points[cell]) or []
     ]
 
 
@@ -262,7 +268,10 @@ def lay_route(growth: Growth, route: Route) -> set[Cell]:
         replacing = old is not None and old in constructions.at(piece.cell)
         if replacing:
             constructions.remove(old)
-        changed |= growth.room.move_aside(piece.cell, constructions.room_needed(piece), laid_on)
+        points = constructions.track_points_at(piece.cell) | set(piece.ends)
+        changed |= growth.room.move_aside(
+            piece.cell, constructions.room_needed(piece), laid_on, points
+        )
         if constructions.why_not(piece) is None:
             constructions.build(piece)
             changed.add(piece.cell)
@@ -1029,13 +1038,17 @@ def _rebuilt(piece: Track, old: Track) -> bool:
 
 
 def _merged(piece: Track, old: Track, picked: Bridge | None = None) -> Track:
-    """The piece, as wide as the track it replaces, with a guideway if either has one, rails
-    if either has them and wires over its rails if either has them: a guideway laid over rails
-    stands above them, and rails laid along a guideway run under it. A bridge is built again of the kind picked, if that carries the track and goes
-    where it stands, else of the kind the piece would take where the old one can't carry it."""
+    """The piece, with rails if either has them, as many tracks as the wider rails, and wires
+    over its rails if either has them; with a guideway if either has one, the wider of the two:
+    a guideway laid over rails stands above them, and rails laid along a guideway run under it,
+    each keeping its own width. A bridge is built again of the kind picked, if that carries the
+    track and goes where it stands, else of the kind the piece would take where the old one
+    can't carry it."""
     maglev = piece.maglev or old.maglev
     rails = piece.rails or old.rails
-    width = max(piece.width, old.width)
+    width = max(each.width for each in (piece, old) if each.rails or not rails)
+    guideways = [each.guideway for each in (piece, old) if each.guideway is not None]
+    guideway = max(guideways) if guideways else None
     electric = (piece.electric or old.electric) and rails
     bridge = old.bridge
     if old.bed == TrackBed.BRIDGE:
@@ -1045,7 +1058,7 @@ def _merged(piece: Track, old: Track, picked: Bridge | None = None) -> Track:
             bridge = picked
         elif not carries(old.bridge, int(width), electric, maglev):
             bridge = max(piece.bridge, old.bridge)
-    return Track(piece.cell, piece.ends, width, old.bed, electric, maglev, bridge, rails)
+    return Track(piece.cell, piece.ends, width, old.bed, electric, maglev, bridge, rails, guideway)
 
 
 def _is_station(constructions: Constructions, cell: Cell) -> bool:

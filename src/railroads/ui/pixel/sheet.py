@@ -13,6 +13,8 @@ import numpy as np
 import numpy.typing as npt
 from PIL import Image
 
+from railroads.ui.pixel.art.layouts import laid_name
+
 SHEET_DIR = Path(__file__).parent
 SHEET_PNG = SHEET_DIR / "sprites.png"
 SHEET_INDEX = SHEET_DIR / "sprites.json"
@@ -109,6 +111,12 @@ class SpriteSheet:
         if found is None:
             raise ValueError(f"No sprite is named {name!r}")
         return found
+
+    def laid(self, index: int, layout: str | None) -> int:
+        """The sprite a building drawn as sprite `index` shows on its half lying `layout` way
+        (railroads.ui.pixel.art.layouts): a picture of its own for that way, where it has one."""
+        found = self._indices.get(laid_name(self.names[index], layout))
+        return index if found is None else found
 
     @cached_property
     def _indices(self) -> dict[str, int]:

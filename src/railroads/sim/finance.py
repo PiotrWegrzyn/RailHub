@@ -66,9 +66,9 @@ def storage_price(upgrades: int) -> float:
 
 
 def guideway_beams(piece: Track) -> int:
-    """How many beams a piece's maglev guideway has: one over single track, two over wider
-    track, none where it has no guideway."""
-    return min(int(piece.width), int(TrackWidth.DOUBLE)) if piece.maglev else 0
+    """How many beams a piece's maglev guideway has: one on a single guideway, two on a double
+    one, however many tracks the rails under it have; none where it has no guideway."""
+    return int(piece.guideway) if piece.guideway is not None else 0
 
 
 def track_price(piece: Track, tile: Tile) -> float:

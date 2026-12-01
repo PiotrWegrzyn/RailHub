@@ -3,14 +3,16 @@
 Every cell has room for CELL_SPACE units. A single track takes one unit and a double track two,
 and a station or an engine shed fills its whole cell, and cattle pens take ANNEX_SPACE of it. Most buildings take one unit, so a cell with a double track
 through it still fits four houses. Farms, orchards and other fields fill a whole cell, as do the
-biggest works and the novelties, and factories, canneries, mills and skyscrapers take three.
+biggest works, steel mills, logging camps and the novelties; factories, canneries, mills, mines
+and skyscrapers take three, and works, shops and churches too big for one take two.
 """
 
-from collections.abc import Iterator
+import math
+from collections.abc import Collection, Iterator
 from dataclasses import dataclass, replace
 from enum import IntEnum
 
-from railroads.sim.grids import Cell
+from railroads.sim.grids import Cell, Grid
 from railroads.sim.keyed import Keyed
 from railroads.sim.move import Move
 from railroads.sim.tilemap import Relief, Terrain, Tile, TileMap
@@ -316,7 +318,7 @@ BUILDING_RULES: dict[BuildingKind, BuildingRules] = {
     BuildingKind.BIG_FACTORY: BuildingRules(relief=_OFF_MOUNTAINS, space=3),
     BuildingKind.MEGA_FACTORY: BuildingRules(relief=_OFF_MOUNTAINS, space=CELL_SPACE),
     BuildingKind.SKYSCRAPER: BuildingRules(relief=frozenset(Relief), space=3),
-    BuildingKind.LOGGING_CAMP: BuildingRules(relief=_OFF_MOUNTAINS, space=3),
+    BuildingKind.LOGGING_CAMP: BuildingRules(relief=_OFF_MOUNTAINS, space=CELL_SPACE),
     BuildingKind.TRAPPER: BuildingRules(relief=_OFF_MOUNTAINS, space=3),
     BuildingKind.SAWMILL: BuildingRules(relief=_OFF_MOUNTAINS, space=3),
     BuildingKind.GASWORKS: BuildingRules(relief=_OFF_MOUNTAINS, space=3),
@@ -382,7 +384,7 @@ BUILDING_RULES: dict[BuildingKind, BuildingRules] = {
     BuildingKind.DEPARTMENT_STORE: BuildingRules(relief=frozenset(Relief)),
     BuildingKind.HOTEL: BuildingRules(relief=frozenset(Relief)),
     BuildingKind.LIMESTONE_QUARRY: BuildingRules(relief=frozenset(Relief)),
-    BuildingKind.STEEL_MILL: BuildingRules(relief=_OFF_MOUNTAINS, space=3),
+    BuildingKind.STEEL_MILL: BuildingRules(relief=_OFF_MOUNTAINS, space=CELL_SPACE),
     **{
         kind: BuildingRules(relief=_OFF_MOUNTAINS, space=CELL_SPACE)
         for kind in (
@@ -471,6 +473,83 @@ BUILDING_RULES: dict[BuildingKind, BuildingRules] = {
     },
 }
 
+# Works, shops and churches too big for one sixth of a cell take two sixths or half the cell, as
+# their buildings and yards need.
+for _space, _kinds in {
+    2: (
+        BuildingKind.BRICKWORKS,
+        BuildingKind.GLASSWORKS,
+        BuildingKind.SUGAR_REFINERY,
+        BuildingKind.LIMESTONE_QUARRY,
+        BuildingKind.CLAY_PIT,
+        BuildingKind.CEMENT_WORKS,
+        BuildingKind.OIL_WELL,
+        BuildingKind.CHURCH,
+        BuildingKind.BASILICA,
+        BuildingKind.CATHEDRAL,
+        BuildingKind.ST_PETERS,
+        BuildingKind.MACHINE_WORKS,
+        BuildingKind.FISHERY,
+        BuildingKind.HEADQUARTERS,
+        BuildingKind.MINT,
+        BuildingKind.SALT_WORKS,
+        BuildingKind.TANNERY,
+        BuildingKind.COLA_BOTTLER,
+        BuildingKind.NITROGEN_WORKS,
+        BuildingKind.DISTILLERY,
+        BuildingKind.PORCELAIN_WORKS,
+        BuildingKind.MEAT_FACTORY,
+        BuildingKind.PAPER_MILL,
+        BuildingKind.CARPET_WEAVER,
+        BuildingKind.SAKE_BREWERY,
+        BuildingKind.CHEMICAL_WORKS,
+        BuildingKind.FASHION_HOUSE,
+        BuildingKind.INCENSE_GROVE,
+        BuildingKind.TOOL_WORKS,
+        BuildingKind.PRINTING_WORKS,
+        BuildingKind.DAIRY,
+        BuildingKind.BEEKEEPER,
+        BuildingKind.TAVERN,
+        BuildingKind.CLUB,
+        BuildingKind.SOY_SAUCE_BREWERY,
+        BuildingKind.BARREL_MAKER,
+        BuildingKind.SADDLER,
+        BuildingKind.SAUSAGE_MAKER,
+        BuildingKind.DEPARTMENT_STORE,
+        BuildingKind.PERFUMERY,
+        BuildingKind.CRYSTAL_GLASSWORKS,
+        BuildingKind.JEWELLER,
+        BuildingKind.MIRROR_MAKER,
+        BuildingKind.CLOCK_MAKER,
+    ),
+    CELL_SPACE // 2: (
+        BuildingKind.MINE,
+        BuildingKind.COPPER_MINE,
+        BuildingKind.GOLD_MINE,
+        BuildingKind.IRON_MINE,
+        BuildingKind.DIAMOND_MINE,
+        BuildingKind.SILVER_MINE,
+        BuildingKind.SHOE_FACTORY,
+        BuildingKind.ELECTRONICS_PLANT,
+        BuildingKind.PIANO_FACTORY,
+        BuildingKind.CAR_DEALER,
+        BuildingKind.GUN_FACTORY,
+        BuildingKind.SAND_PIT,
+        BuildingKind.BASE,
+        BuildingKind.PLASTICS_WORKS,
+        BuildingKind.WINERY,
+        BuildingKind.JUICE_WORKS,
+        BuildingKind.HOTEL,
+        BuildingKind.FURNITURE_MAKER,
+        BuildingKind.CHOCOLATE_FACTORY,
+        BuildingKind.APPLIANCE_FACTORY,
+        BuildingKind.OUTPOST,
+        BuildingKind.BUILDERS_YARD,
+    ),
+}.items():
+    for _kind in _kinds:
+        BUILDING_RULES[_kind] = replace(BUILDING_RULES[_kind], space=_space)
+
 # Works that merge as they gather: a few of a kind in a neighbourhood become its big one, and as
 # many big ones its mega one (railroads.sim.goods.merging, railroads.sim.ladders). The factory line merges its own way.
 MERGED: dict[BuildingKind, tuple[BuildingKind, BuildingKind]] = {
@@ -498,6 +577,50 @@ for _grown, _kind in GREW_FROM.items():
         BUILDING_RULES[_kind], space=max(_least, BUILDING_RULES[_kind].space)
     )
 
+# A building taking half its cell stands on one of the cell's halves: the three sixths on one
+# side of a line from corner to corner, sixth i facing edge i of the hexagon
+# (railroads.sim.grids.HexGrid.edge_normals). It lies on the upper or lower half, split by the
+# line from the cell's upper-left corner to its lower-right one, or, where track runs into both,
+# stands on its right or left half, split by the line from its top corner to its bottom one.
+# Track keeps its way: no such building stands on a half track runs into (clear_halves), nor in
+# a cell where track runs into every half.
+HALF_SPACE = CELL_SPACE // 2
+HALVES: dict[str, tuple[tuple[int, ...], ...]] = {
+    "lying": ((4, 5, 0), (1, 2, 3)),
+    "standing": ((5, 0, 1), (2, 3, 4)),
+}
+
+
+def clear_halves(grid: Grid, points: Collection[int]) -> list[tuple[str, tuple[int, ...]]]:
+    """The halves of a cell (HALVES), each with the way a building lies on it, that no track
+    leaving the cell by these track points runs into: track runs into a half where it leaves
+    past one of its sixths, not along the line the half is split by. A grid of squares has no
+    sixths and keeps every half."""
+    found = [(layout, half) for layout, halves in HALVES.items() for half in halves]
+    if grid.kind != "hex":
+        return found
+    angles = [_point_angle(grid, point) for point in points]
+    return [
+        (layout, half)
+        for layout, half in found
+        if not any(_runs_into(half, angle) for angle in angles)
+    ]
+
+
+def _point_angle(grid: Grid, point: int) -> float:
+    """Which way a track point lies from its cell's middle, in degrees round from edge 0."""
+    x, y = grid.track_points()[point]
+    return math.degrees(math.atan2(float(y), float(x))) % 360
+
+
+def _runs_into(half: tuple[int, ...], angle: float) -> bool:
+    """Whether track leaving a cell at `angle` degrees runs into the half: past one of its
+    sixths, each of them 360 / CELL_SPACE degrees round its edge."""
+    width = 360 / CELL_SPACE
+    past = (angle - width * half[0] + width / 2) % 360
+    return 1e-6 < past < width * len(half) - 1e-6
+
+
 STATION_RELIEF = _OFF_MOUNTAINS
 
 
@@ -508,9 +631,10 @@ class Track:
     wires along it, which electric engines need. Maglev track carries a concrete guideway on
     pillars above it: only maglev engines run on the guideway, and they run on nothing else.
     Laid over rails it leaves them where they are (`rails`), so other trains run on under it,
-    and the two never meet; laid on its own it has no rails. Track on a bridge is
-    carried by a bridge of its `bridge` kind; a bridge on land is a flyover over the track in its
-    cell, which it never joins."""
+    and the two never meet; laid on its own it has no rails. The guideway is single or double,
+    `guideway`, whatever the rails under it are: `width` is how many tracks the rails have, or
+    the guideway where it has none. Track on a bridge is carried by a bridge of its `bridge`
+    kind; a bridge on land is a flyover over the track in its cell, which it never joins."""
 
     cell: Cell
     ends: tuple[int, int]
@@ -520,10 +644,15 @@ class Track:
     maglev: bool = False
     bridge: Bridge = Bridge.WOOD
     rails: bool = True
+    guideway: TrackWidth | None = None
 
     def __post_init__(self) -> None:
         start, end = sorted(self.ends)
         object.__setattr__(self, "ends", (start, end))
+        if not self.maglev:
+            object.__setattr__(self, "guideway", None)
+        elif self.guideway is None or not self.rails:
+            object.__setattr__(self, "guideway", self.width)
 
     @property
     def space(self) -> int:
@@ -532,6 +661,13 @@ class Track:
     def other_end(self, point: int) -> int:
         """The end of the piece away from `point`, one of its ends."""
         return self.ends[1] if self.ends[0] == point else self.ends[0]
+
+
+def guideway_of(piece: Track) -> Track:
+    """A piece's maglev guideway as track of its own, without the rails under it: what maglevs
+    run on and are signalled by."""
+    assert piece.guideway is not None
+    return replace(piece, width=piece.guideway, electric=False, rails=False)
 
 
 @dataclass(frozen=True, slots=True)
@@ -618,12 +754,6 @@ class CannotBuild(ValueError):
 
 # Why nothing can be built on land the player has not bought (railroads.sim.lots).
 LOCKED = "That land isn't yours: buy it first"
-# Why a maglev guideway is never quadruple, and so never stands over quadruple track: it has a
-# beam for each way, over the two middle tracks at most.
-GUIDEWAY_WIDTHS = "A maglev guideway is single or double"
-GUIDEWAY_OVER_QUADRUPLE = (
-    "A maglev guideway is single or double, so it can't stand over quadruple track."
-)
 
 
 class Constructions:
@@ -933,8 +1063,6 @@ class Constructions:
             return "Track runs across edges, or straight up and down through corners"
         if grid.track_turn(start, end) > MAX_TURN_DEG + TURN_SLACK_DEG:
             return f"Track can turn at most {MAX_TURN_DEG:g} degrees in one cell"
-        if track.maglev and track.width == TrackWidth.QUADRUPLE:
-            return GUIDEWAY_WIDTHS
         if (problem := self._bed_problem(track.cell, track.bed, track.bridge)) is not None:
             return problem
         if track.bed == TrackBed.BRIDGE and (problem := self._bridge_problem(track)) is not None:
@@ -1009,7 +1137,21 @@ class Constructions:
             return problem
         if rules.by_water and not self._by_water(building.cell):
             return f"A {name} needs water next to it"
+        if rules.space == HALF_SPACE and not self.clear_halves(building.cell):
+            return f"A {name} takes half a cell, and track runs into every half of this one"
         return None
+
+    def track_points_at(self, cell: Cell) -> set[int]:
+        """Every track point the track in the cell leaves it by."""
+        return {point for piece in self.track_at(cell) for point in piece.ends}
+
+    def clear_halves(
+        self, cell: Cell, points: Collection[int] | None = None
+    ) -> list[tuple[str, tuple[int, ...]]]:
+        """The halves of the cell no track runs into (clear_halves): by the track in it, or by
+        track leaving it by `points` in its place."""
+        found = self.track_points_at(cell) if points is None else points
+        return clear_halves(self.tile_map.grid, found)
 
     def _by_water(self, cell: Cell) -> bool:
         terrain = self.tile_map.terrain

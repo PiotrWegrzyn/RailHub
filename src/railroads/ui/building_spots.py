@@ -1,8 +1,10 @@
 """Where buildings stand on a map.
 
 A cell's room is split into CELL_SPACE slots in a ring round its centre, each facing one edge of
-the hex, and each building stands in the middle of the slots it takes, in the order it was built: six houses make a ring of roofs,
-a farm fills half the cell. Zoomed out, buildings show as coloured dots there
+the hex, and each building stands in the middle of the slots it takes (laid_out): six houses make
+a ring of roofs, a works taking half the cell lies on its upper or lower half, or stands on its
+right or left one where track leaves it no half to lie on, the rest round it, and track keeps its
+way through. Zoomed out, buildings show as coloured dots there
 (railroads.ui.buildings); close up they are sprites in the pixel art (see railroads.ui.pixel), which
 is also painted where imgui is not loaded, as in web workers, so nothing here needs it.
 """
@@ -17,12 +19,16 @@ import numpy.typing as npt
 
 from railroads.sim.constructions import (
     CELL_SPACE,
+    HALF_SPACE,
+    HALVES,
     Building,
     BuildingKind,
     Construction,
     Constructions,
+    Track,
+    clear_halves,
 )
-from railroads.sim.grids import Cell, FloatArray
+from railroads.sim.grids import Cell, FloatArray, Grid
 from railroads.ui.pixel.noise import table_hash
 from railroads.ui.pixel.track_art import DOUBLE_SPACING
 
@@ -52,12 +58,14 @@ DOUBLE_CLEARANCE = DOUBLE_SPACING / 2
 
 @dataclass(frozen=True)
 class BuildingSpots:
-    """Where each building stands, in cell units, with a number that picks its look."""
+    """Where each building stands, in cell units, with a number that picks its look and, for a
+    building taking half its cell, how it lies on its half (railroads.sim.constructions.HALVES)."""
 
     x: FloatArray
     y: FloatArray
     kinds: list[BuildingKind]
     variants: list[int]
+    layouts: list[str | None]
 
     @classmethod
     def of(
@@ -71,24 +79,26 @@ class BuildingSpots:
         y: list[float] = []
         kinds: list[BuildingKind] = []
         variants: list[int] = []
+        layouts: list[str | None] = []
         for cell, built in constructions.cells():
             entry = known.get(cell)
             if entry is None or entry[0] != built:
                 entry = (list(built), _cell_spots(constructions, cell, built, at_back))
                 known[cell] = entry
-            cell_x, cell_y, cell_kinds, cell_variants = entry[1]
+            cell_x, cell_y, cell_kinds, cell_variants, cell_layouts = entry[1]
             x += cell_x
             y += cell_y
             kinds += cell_kinds
             variants += cell_variants
-        return cls(np.array(x), np.array(y), kinds, variants)
+            layouts += cell_layouts
+        return cls(np.array(x), np.array(y), kinds, variants, layouts)
 
 
 def cell_spots(
     constructions: Constructions, cell: Cell, at_back: frozenset[BuildingKind] = frozenset()
-) -> tuple[list[float], list[float], list[BuildingKind], list[int]]:
-    """Where each building of one cell stands, as BuildingSpots.of finds it: x, y, kind and the
-    number that picks its look."""
+) -> tuple[list[float], list[float], list[BuildingKind], list[int], list[str | None]]:
+    """Where each building of one cell stands, as BuildingSpots.of finds it: x, y, kind, the
+    number that picks its look and how it lies on its half, if it takes one."""
     return _cell_spots(constructions, cell, list(constructions.at(cell)), at_back)
 
 
@@ -97,13 +107,13 @@ def _cell_spots(
     cell: Cell,
     built: list[Construction],
     at_back: frozenset[BuildingKind],
-) -> tuple[list[float], list[float], list[BuildingKind], list[int]]:
+) -> tuple[list[float], list[float], list[BuildingKind], list[int], list[str | None]]:
     grid = constructions.tile_map.grid
     row, col = cell
     center_x, center_y = grid.center(row, col)
-    x, y, kinds, variants = [], [], [], []
+    x, y, kinds, variants, layouts = [], [], [], [], []
     first = 0
-    for one in built:
+    for one, (sides, layout) in zip(built, laid_out(constructions, cell, built), strict=True):
         start, first = first, first + one.space
         if not isinstance(one, Building):
             continue
@@ -112,8 +122,7 @@ def _cell_spots(
             x.append(center_x + dx)
             y.append(center_y + dy)
         else:
-            slots = np.arange(start, start + one.space) + 0.5
-            angles = _cell_turn(row, col) + 2 * math.pi * slots / CELL_SPACE
+            angles = 2 * math.pi * np.array(sides) / CELL_SPACE
             spot = (
                 center_x + SLOT_RADIUS * float(np.cos(angles).mean()),
                 center_y + SLOT_RADIUS * float(np.sin(angles).mean()),
@@ -123,7 +132,93 @@ def _cell_spots(
             y.append(spot[1])
         kinds.append(one.kind)
         variants.append(row * 7 + col * 13 + start)
-    return x, y, kinds, variants
+        layouts.append(layout)
+    return x, y, kinds, variants, layouts
+
+
+def laid_out(
+    constructions: Constructions, cell: Cell, built: list[Construction] | None = None
+) -> list[tuple[tuple[int, ...], str | None]]:
+    """Which sixths of the cell each of its constructions takes, by the edges they face, and how
+    each building taking half the cell lies on its half (HALVES): track keeps its way and takes
+    none; every building taking half the cell takes the first of its halves no track runs into
+    and nothing took before it (clear_halves), lying on the upper or lower half, the one tried
+    first differing from cell to cell, and standing on the right or left one only where track
+    leaves it neither; and the rest take as many sixths side by side as they need, the first
+    free ones round the cell from its first edge (first_edge), those track runs past last. On a
+    grid of squares, which has no sixths, each takes its slots round the cell in turn."""
+    built = list(constructions.at(cell)) if built is None else built
+    grid = constructions.tile_map.grid
+    row, col = cell
+    edge = first_edge(row, col)
+    ring = [(edge + slot) % CELL_SPACE for slot in range(CELL_SPACE)]
+    if grid.kind != "hex":
+        laid: list[tuple[tuple[int, ...], str | None]] = []
+        first = 0
+        for one in built:
+            start, first = first, first + one.space
+            laid.append((tuple(ring[slot % CELL_SPACE] for slot in range(start, first)), None))
+        return laid
+    points = {point for one in built if isinstance(one, Track) for point in one.ends}
+    past = _track_past(grid, points)
+    tried = []
+    for layout, halves in HALVES.items():
+        turn = (row * 7 + col * 13) % len(halves)
+        tried += [(layout, half) for half in halves[turn:] + halves[:turn]]
+    clear = clear_halves(grid, points)
+    taken: set[int] = set()
+    found: list[tuple[tuple[int, ...], str | None] | None] = [None] * len(built)
+    for at, one in enumerate(built):
+        if isinstance(one, Building) and one.space == HALF_SPACE:
+            free = [(layout, half) for layout, half in tried if taken.isdisjoint(half)]
+            layout, half = next(
+                ((layout, half) for layout, half in free if (layout, half) in clear),
+                free[0] if free else (None, ()),
+            )
+            if layout is not None:
+                found[at] = (half, layout)
+                taken.update(half)
+    for at, one in enumerate(built):
+        if found[at] is not None:
+            continue
+        if isinstance(one, Track):
+            found[at] = ((), None)
+            continue
+        sides = _side_by_side(ring, taken, past, one.space)
+        found[at] = (sides, None)
+        taken.update(sides)
+    return [entry for entry in found if entry is not None]
+
+
+def _track_past(grid: Grid, points: set[int]) -> dict[int, int]:
+    """How hard track runs past each sixth of a cell, by the track points it leaves by: through
+    the sixth, out by the middle of its edge, 2; along its side, out by a corner of it, 1."""
+    past = dict.fromkeys(range(CELL_SPACE), 0)
+    count = len(grid.track_points())
+    for point in points:
+        side, corner = divmod(point * CELL_SPACE * 2 // count, 2)
+        if corner:
+            past[side] += 1
+            past[(side + 1) % CELL_SPACE] += 1
+        else:
+            past[side] += 2
+    return past
+
+
+def _side_by_side(
+    ring: list[int], taken: set[int], past: dict[int, int], space: int
+) -> tuple[int, ...]:
+    """`space` free sixths side by side round the ring, those track runs past least, the first
+    round the ring of those; any free ones where no such run is left."""
+    runs = [
+        tuple(ring[(start + step) % CELL_SPACE] for step in range(space))
+        for start in range(CELL_SPACE)
+    ]
+    free = [run for run in runs if taken.isdisjoint(run)]
+    if free:
+        return min(free, key=lambda run: sum(past[side] for side in run))
+    left = [side for side in ring if side not in taken]
+    return tuple((left + ring)[:space])
 
 
 # What was worked out per cell, for each Constructions and question, with a copy of the cell's
@@ -164,7 +259,7 @@ def plots_of(
     for cell, built in constructions.cells():
         entry = known.get(cell)
         if entry is None or entry[0] != built:
-            entry = (list(built), _cell_plots(cell, built, plots))
+            entry = (list(built), _cell_plots(constructions, cell, built, plots))
             known[cell] = entry
         for kind, plot in entry[1]:
             plots[kind].append(plot)
@@ -172,15 +267,16 @@ def plots_of(
 
 
 def _cell_plots(
-    cell: Cell, built: list[Construction], kinds: dict[BuildingKind, list[Plot]]
+    constructions: Constructions,
+    cell: Cell,
+    built: list[Construction],
+    kinds: dict[BuildingKind, list[Plot]],
 ) -> list[tuple[BuildingKind, Plot]]:
     found = []
-    first = 0
-    for one in built:
-        start, first = first, first + one.space
+    for one, (sides, _) in zip(built, laid_out(constructions, cell, built), strict=True):
         if isinstance(one, Building) and one.kind in kinds:
-            middle = (start + one.space / 2) / CELL_SPACE
-            angle = _cell_turn(*cell) + 2 * math.pi * middle
+            middle = (sides[0] - 0.5 + one.space / 2) / CELL_SPACE
+            angle = 2 * math.pi * middle
             spread = math.cos(math.pi * one.space / CELL_SPACE)
             facing = (math.cos(angle), math.sin(angle))
             found.append((one.kind, Plot(cell, facing, spread)))
@@ -265,12 +361,8 @@ def first_edge(row: int, col: int) -> int:
     return (row * 7 + col * 13) % CELL_SPACE
 
 
-def _cell_turn(row: int, col: int) -> float:
-    """How far the slots of a cell are turned, in whole slots, so each slot faces the middle of
-    one edge of its hex: the hex's corners lie half a slot either side of an edge's middle."""
-    return _edge_turn(first_edge(row, col))
-
-
 def _edge_turn(edge: int) -> float:
-    """How far the slots of a cell whose first slot faces `edge` are turned (_cell_turn)."""
+    """How far the slots of a cell whose first slot faces `edge` are turned, in whole slots, so
+    each slot faces the middle of one edge of its hex: the hex's corners lie half a slot either
+    side of an edge's middle."""
     return 2 * math.pi * (edge - 0.5) / CELL_SPACE

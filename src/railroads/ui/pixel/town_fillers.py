@@ -8,8 +8,8 @@ Every cell holding a building that does not grow from the land, with no track or
 it, gets fillers in its empty sixths. Where fewer than DENSE_NEIGHBOURHOOD of the seven cells
 round it, itself among them, hold such a building, it gets gardens, so fields and farms round a
 lone house make no town of it. Otherwise what it gets follows the people round it, in itself and
-its six neighbours, by the population the game counts for each home and INDUSTRY_PEOPLE for
-every point of industry a works gives
+its six neighbours, by the population the game counts for each home and WORK_PEOPLE for every
+point of industry or business a building gives
 (railroads.sim.ladders.POINTS): gardens or vegetable plots (VEGETABLE_SHARE) below PARK_FROM,
 parks from it, squares from SQUARE_FROM, and a market from MARKET_FROM in a cell with room for
 it where no neighbour with room for one is busier, ties going to the cell that comes first. So
@@ -28,7 +28,7 @@ from railroads.sim.constructions import (
 )
 from railroads.sim.grids import Cell, HexGrid
 from railroads.sim.ladders import Points, gives
-from railroads.ui.building_spots import first_edge
+from railroads.ui.building_spots import laid_out
 from railroads.ui.pixel.ground_palette import GROWN_FROM_LAND
 from railroads.ui.pixel.noise import table_hash
 
@@ -39,8 +39,9 @@ DENSE_NEIGHBOURHOOD = 3
 PARK_FROM = 10
 SQUARE_FROM = 14
 MARKET_FROM = 14
-# How many people each point of industry a works gives counts as.
-INDUSTRY_PEOPLE = 3
+# How many people each point of industry or business (WORK_POINTS) a building gives counts as.
+WORK_POINTS = frozenset((Points.INDUSTRY, Points.CORPORATE))
+WORK_PEOPLE = 3
 # The share of garden cells grown as vegetable plots instead, picked by each cell's random number
 # (VEGETABLE_SEED).
 VEGETABLE_SHARE = 0.5
@@ -77,9 +78,8 @@ def town_fillers(
     for cell, kind in levels.items():
         if kind == "garden" and table_hash(*cell, VEGETABLE_SEED) < VEGETABLE_SHARE:
             kind = "vegetables"
-        used = sum(one.space for one in constructions.at(cell))
-        edge = first_edge(*cell)
-        fillers += [(cell, (slot + edge) % CELL_SPACE, kind) for slot in range(used, CELL_SPACE)]
+        taken = {side for sides, _ in laid_out(constructions, cell) for side in sides}
+        fillers += [(cell, side, kind) for side in range(CELL_SPACE) if side not in taken]
     return fillers
 
 
@@ -99,15 +99,9 @@ def building_grounds(
         if level not in PAVED and level not in MOWN:
             continue
         ground = "setts" if level in PAVED else "lawn"
-        edge = first_edge(*cell)
-        first = 0
-        for one in standing:
-            start, first = first, first + one.space
+        for one, (sides, _) in zip(standing, laid_out(constructions, cell, standing), strict=True):
             if isinstance(one, Annex) or isinstance(one, Building) and one.kind not in OWN_GROUND:
-                grounds += [
-                    (cell, (slot + edge) % CELL_SPACE, ground)
-                    for slot in range(start, start + one.space)
-                ]
+                grounds += [(cell, side, ground) for side in sides]
     return grounds
 
 
@@ -173,12 +167,12 @@ def _filler(crowd: int) -> str:
 
 def people_of(kind: BuildingKind) -> int:
     """How many people a building counts as in its town: its population if it is a home, and
-    INDUSTRY_PEOPLE for every point of industry it gives."""
+    WORK_PEOPLE for every point of industry or business it gives."""
     return sum(
         count
         if points == Points.POPULATION and kind in HOMES
-        else INDUSTRY_PEOPLE * count
-        if points == Points.INDUSTRY
+        else WORK_PEOPLE * count
+        if points in WORK_POINTS
         else 0
         for points, count in gives(kind)
     )

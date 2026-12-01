@@ -289,6 +289,8 @@ The ideas every change to the game should follow.
   facility moves aside to a cell nearby, at a high price that rises with people's anger at the
   company. Bulldozing a building angers people the same way; the player's own buildings and
   track do not.
+- A building taking half a cell needs a half of it no track runs into: where track runs into
+  every half, none comes up, and laying such track moves one standing there aside.
 - Anything can be demolished, at a price: a house costs little, a factory a lot, and unique
   buildings cannot be removed.
 
@@ -311,7 +313,12 @@ The ideas every change to the game should follow.
 - The perspective is consistent, as in Railroad Tycoon 2: track lies under the trees and stations
   stand turned along their track. The art is our own.
 - A building stands on the land it works with: a logging camp among trees.
-- Buildings fill a cell's six sixths in a ring, each sixth facing one edge of the hex.
+- Buildings fill a cell's six sixths in a ring, each sixth facing one edge of the hex, and stay
+  inside the sixths they take: neighbours in a cell never run into each other.
+- A building taking half a cell lies on its upper or lower half, showing its front as it is
+  drawn. Only where track leaves it neither does it stand on the right or left half, turned to
+  run up and down beside the track. Track keeps its way, and the rest of the cell fits round
+  the big building.
 - A town is made of whole hexagons, never loose triangles. A cell with anything that does not grow
   from the land (homes, works, shops, churches, ports) gets a road all round it, along every edge
   it shares with land, and its empty sixths are filled: gardens, parks, squares and markets by

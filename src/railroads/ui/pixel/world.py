@@ -49,7 +49,7 @@ from railroads.ui.pixel.relief import (
     raise_picture,
     raycast,
 )
-from railroads.ui.pixel.scenery import BUILDING_SPRITES, Scenery
+from railroads.ui.pixel.scenery import Scenery, pictures_of
 from railroads.ui.pixel.sheet import FINE, FINEST, ByteSheet, SpriteSheet
 from railroads.ui.pixel.track_art import TrackArt, no_track
 
@@ -288,7 +288,7 @@ class PixelWorld:
             yards[built],
             out[built].astype(np.float32),
         )
-        woodland = [self.sheet.index(BUILDING_SPRITES[kind]) for kind in IN_THE_WOODS]
+        woodland = [i for kind in IN_THE_WOODS for i in pictures_of(self.sheet, kind)]
         mills = np.isin(self.scenery.sprite, woodland)
         self.ground.clearings = (
             self.scenery.x[mills].astype(np.float32),
