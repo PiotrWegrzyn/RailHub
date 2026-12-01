@@ -15,7 +15,9 @@ from itertools import pairwise
 
 from PIL import Image, ImageChops
 
+from railroads.ui.iso_camera import PIXEL_CELL_WIDTH
 from railroads.ui.pixel.art.farms import _floored, _laid
+from railroads.ui.pixel.art.fences import FENCE_INSET, GATE_SHARE, RED_RAIL, WHITE_RAIL
 from railroads.ui.pixel.art.furs_and_cocoa import (
     CAST,
     NEST,
@@ -50,6 +52,7 @@ from railroads.ui.pixel.art.homes import (
 )
 from railroads.ui.pixel.art.painter import RGB, Painter, Point, Sprite, drawn_at, fineness, shade
 from railroads.ui.pixel.art.parts import BEAST, METRE, SCALE, _bar, _turned, _vault
+from railroads.ui.pixel.art.yards import LEFT_WING, RIGHT_WING
 
 M = METRE
 
@@ -133,6 +136,66 @@ def _herd_hex(middle: Spot, half: float = HERD_HEX) -> list[Spot]:
     return [
         (middle[0] + (x + 2 * y) / (2 * M), middle[1] + (x - 2 * y) / (2 * M)) for x, y in corners
     ]
+
+
+# The ways of the cell's edges on a holding's ground (u, v), a metre long and 120 degrees apart:
+# UP_EDGE up its back-left edge to the right, DOWN_EDGE down its back-right edge to the right. A
+# holding laid out along them, its buildings turned to them (yards.LEFT_WING and RIGHT_WING),
+# lines up with its cell; a ground point `s` up and `t` down from a holding's middle (_lattice)
+# lies inside its hexagon (_herd_hex) while |s|, |t| and |s + t| stay under HERD_REACH.
+UP_EDGE = (math.sin(math.pi / 12), math.cos(math.pi / 12))
+DOWN_EDGE = (math.cos(math.pi / 12), math.sin(math.pi / 12))
+HERD_REACH = HERD_HEX * 2 * math.tan(math.pi / 6) / (M * math.sqrt(2))
+# How far the game's fence round a holding's cell runs from its middle (fences.FENCE_INSET), in
+# painter units like HERD_HEX and the same way as HERD_REACH: the fences and walls parting a
+# holding run on out to it and join it.
+FENCE_HEX = (0.5 - FENCE_INSET) * PIXEL_CELL_WIDTH / SCALE
+FENCE_REACH = HERD_REACH * FENCE_HEX / HERD_HEX
+# The stretch of a holding's front-left side (FRONT_LEFT), in metres from its first corner, facing
+# the one gate in the game's fence round the cell (fences.GATE_SHARE), which stands in the middle
+# of the side nearest the viewer (scenery._fences): where its paths and droves run out.
+MIDDLE_GATE = (
+    (HERD_REACH - GATE_SHARE * FENCE_REACH) / 2,
+    (HERD_REACH + GATE_SHARE * FENCE_REACH) / 2,
+)
+
+
+def _lattice(middle: Spot, s: float, t: float) -> Spot:
+    """The ground point (u, v) `s` metres up the cell's back-left edge's way (UP_EDGE) and `t`
+    down its back-right edge's way (DOWN_EDGE) from `middle`."""
+    return (
+        middle[0] + s * UP_EDGE[0] + t * DOWN_EDGE[0],
+        middle[1] + s * UP_EDGE[1] + t * DOWN_EDGE[1],
+    )
+
+
+def _left_wing_spot(corner: Spot, u: float, v: float) -> Spot:
+    """Where on a holding's lattice (_lattice) the ground (u, v) of a block turned LEFT_WING lies,
+    its corner on the lattice at `corner`: `u` in from its back wall, `v` along that wall up the
+    back-left edge's way."""
+    return corner[0] + v - u / math.sqrt(3), corner[1] + 2 * u / math.sqrt(3)
+
+
+def _right_wing_spot(corner: Spot, u: float, v: float) -> Spot:
+    """Where on a holding's lattice (_lattice) the ground (u, v) of a block turned RIGHT_WING
+    lies, its corner on the lattice at `corner`: `u` along its front wall down the back-right
+    edge's way, `v` back from that wall."""
+    return corner[0] + 2 * v / math.sqrt(3), corner[1] + u - v / math.sqrt(3)
+
+
+def _unlattice(middle: Spot, spot: Spot) -> tuple[float, float]:
+    """How far up the back-left edge's way and down the back-right edge's way (s, t) the ground
+    point (u, v) `spot` lies from `middle`, the other way round to _lattice."""
+    du, dv = spot[0] - middle[0], spot[1] - middle[1]
+    det = UP_EDGE[0] * DOWN_EDGE[1] - UP_EDGE[1] * DOWN_EDGE[0]
+    return (du * DOWN_EDGE[1] - dv * DOWN_EDGE[0]) / det, (UP_EDGE[0] * dv - UP_EDGE[1] * du) / det
+
+
+def _right_wing_local(corner: Spot, spot: Spot) -> tuple[float, float]:
+    """Where the lattice point (s, t) `spot` lies on a block turned RIGHT_WING with its corner on
+    the lattice at `corner`, the other way round to _right_wing_spot."""
+    v = (spot[0] - corner[0]) * math.sqrt(3) / 2
+    return spot[1] - corner[1] + v / math.sqrt(3), v
 
 
 def _herd_meet(at: Spot, toward: Spot, outline: list[Spot]) -> Spot:
@@ -317,7 +380,7 @@ def _hedgerow(
             _tussock(p, x, y, r, rng)
 
 
-def _white_rails(
+def _post_rails(
     p: Painter,
     f: Frame,
     start: tuple[float, float],
@@ -325,10 +388,11 @@ def _white_rails(
     rng: random.Random,
     gaps: tuple[tuple[float, float], ...] = (),
     rails: tuple[float, ...] = (0.45, 0.85, 1.2),
+    paint: RGB = FENCE_WHITE,
 ) -> None:
-    """A post-and-rail fence painted white from `start` to `end` (u, v): square posts 1.3 m tall
-    about every 2.4 m, none quite upright nor evenly spaced, rails sagging a touch between them,
-    the paint weathered grey and green with moss low down."""
+    """A post-and-rail fence painted `paint`, white unless told, from `start` to `end` (u, v):
+    square posts 1.3 m tall about every 2.4 m, none quite upright nor evenly spaced, rails
+    sagging a touch between them, the paint weathered and green with moss low down."""
     (u0, v0), (u1, v1) = start, end
     long = math.hypot(u1 - u0, v1 - v0)
     tone = 1.0 if abs(u1 - u0) >= abs(v1 - v0) else SHADED
@@ -354,20 +418,20 @@ def _white_rails(
                         at(s0, z0 - 0.05),
                         at(s1, z1 - 0.05),
                         0.05 * M,
-                        shade(FENCE_WHITE, 0.62 * tone),
+                        shade(paint, 0.62 * tone),
                     )
                     _bar(
                         p,
                         at(s0, z0),
                         at(s1, z1),
                         0.09 * M,
-                        shade(FENCE_WHITE, tone * rng.uniform(0.92, 1.0)),
+                        shade(paint, tone * rng.uniform(0.92, 1.0)),
                     )
         for t, lean in zip(posts, leans, strict=True):
             foot, head = at(t, 0), at(t + lean, 1.32)
-            _bar(p, foot, head, 0.17 * M, shade(FENCE_WHITE, 0.95 * tone))
+            _bar(p, foot, head, 0.17 * M, shade(paint, 0.95 * tone))
             _bar(p, foot, at(t + lean * 0.2, 0.28), 0.17 * M, shade(MOSS, tone))
-            _bar(p, at(t + lean * 0.95, 1.24), head, 0.17 * M, shade(FENCE_WHITE, 1.06 * tone))
+            _bar(p, at(t + lean * 0.95, 1.24), head, 0.17 * M, shade(paint, 1.06 * tone))
 
 
 def _white_gate(
@@ -1303,7 +1367,7 @@ def _red_barn(p: Painter, f: Frame, u: float, v: float, rng: random.Random) -> N
     side and a third in its gable under a hayloft door and a hay hood, small four-pane windows,
     a roof of grey sheet with a white louvred cupola on its ridge."""
     long, deep, high, rise = 20.0, 11.0, 4.6, 4.2
-    g = Frame(*f.at(u, v))
+    g = f.moved(u, v)
     _cast(p, g, (0, long, 0, deep), high + rise * 0.7)
     lit, side = _hall(p, g, (0, long, 0, deep), 0, high, BARN_RED)
     for face, width in ((lit, long), (side, deep)):
@@ -1378,11 +1442,29 @@ def _barn_window(p: Painter, face: Face, s: float, z: float) -> None:
     _casement(p, face, s, z, z + 0.9, 0.9, BARN_RED, BARN_TRIM, bars="cross", sill=None)
 
 
+def _box_on(
+    p: Painter,
+    g: Frame,
+    u: float,
+    v: float,
+    z: float,
+    size: tuple[float, float, float],
+    wall: RGB,
+    roof: RGB | None = None,
+) -> tuple[Point, Point, Point, Point]:
+    """A little block `size` (along `u`, along `v`, high) standing on (u, v) of `g` at `z`,
+    turned with it, such as a vent or a cupola on a roof's ridge; its top's corners."""
+    wide, deep, high = size
+    corners = [
+        g.at(u + a * wide / 2, v + b * deep / 2, z) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))
+    ]
+    return p.prism(*corners, high * M, wall, roof)
+
+
 def _cupola(p: Painter, g: Frame, u: float, v: float, ridge: float) -> None:
     """A white louvred cupola on a roof's ridge over (u, v), under a little roof of its own,
     with a weathervane on it."""
-    x, y = g.at(u, v, ridge - 0.5)
-    top = p.hall(x, y, 1.5 * M, 1.5 * M, 1.5 * M, BARN_TRIM, None)
+    top = _box_on(p, g, u, v, ridge - 0.5, (1.5, 1.5, 1.5), BARN_TRIM)
     left, front, right, _ = top
     for t in (0.3, 0.5, 0.7):
         for a, b in ((left, front), (front, right)):
@@ -1469,7 +1551,7 @@ def _hay_barn(p: Painter, f: Frame, u: float, v: float, rng: random.Random) -> N
     """A Dutch barn 10 by 7 m: an arched roof of green sheet on steel posts, open on every side
     over hay stacked in bales nearly to its roof."""
     long, deep, high = 10.0, 7.0, 5.0
-    g = Frame(*f.at(u, v))
+    g = f.moved(u, v)
     _cast(p, g, (0, long, 0, deep), high + 1.5)
     stack = (0.5, long - 0.6, 0.8, deep - 0.4)
     lit, side = _hall(p, g, stack, 0, high - 0.4, HAY, shade(HAY, 1.12))
@@ -1547,7 +1629,7 @@ def _water_trough(p: Painter, f: Frame, u: float, v: float, long: float = 4.0) -
     """A galvanised water trough `long` m long, drawn half as big again as it stands so it
     shows among the cattle (BEAST), full to its rim and fed by a pipe with its ballcock box."""
     deep, high = 1.3, 1.0
-    g = Frame(*f.at(u, v))
+    g = f.moved(u, v)
     _cast(p, g, (0, long, 0, deep), high)
     lit, side = _hall(p, g, (0, long, 0, deep), 0, high, GALVANISED, shade(WATER, 0.9))
     for face, width in ((lit, long), (side, deep)):
@@ -1588,7 +1670,7 @@ def _ark(p: Painter, f: Frame, u: float, v: float, rng: random.Random) -> None:
     """A pig ark: a half-round hut 3.2 m long and 2.4 m wide of corrugated tin bent over low
     sides, its back closed and its front of boards with a low doorway onto a spill of straw."""
     long, r = 3.2, 1.2
-    g = Frame(*f.at(u, v))
+    g = f.moved(u, v)
     _cast(p, g, (0, long, 0, 2 * r), 1.3)
     steps = 10
     rim = [
@@ -1725,7 +1807,7 @@ def _sty(p: Painter, f: Frame, u: float, v: float, long: float, rng: random.Rand
     its gable, and along its shaded side a low door into each pen opening on a walled run of
     concrete. Returns where along it the runs lie."""
     wide, high, rise = 7.0, 2.4, 2.2
-    g = Frame(*f.at(u, v))
+    g = f.moved(u, v)
     _cast(p, g, (0, wide, 0, long), high + rise * 0.6)
     lit, side = _hall(p, g, (0, wide, 0, long), 0, high, PIG_WALL)
     for face, width in ((lit, wide), (side, long)):
@@ -1745,9 +1827,9 @@ def _sty(p: Painter, f: Frame, u: float, v: float, long: float, rng: random.Rand
         p, g, wide, long, high, rise, PIG_ROOF, "pantile", PIG_WALL, rng, board=shade(PIG_ROOF, 0.6)
     )
     for t in (0.25, 0.5, 0.75):
-        vx = long * t
-        x, y = g.at(wide / 2, vx, high + rise - 0.1)
-        top = p.hall(x, y, 0.9 * M, 1.2 * M, 0.7 * M, shade(PIG_WALL, 0.92), None)
+        top = _box_on(
+            p, g, wide / 2, long * t, high + rise - 0.1, (0.9, 1.2, 0.7), shade(PIG_WALL, 0.92)
+        )
         p.gable(top, 0.4 * M, shade(PIG_ROOF, 0.85), shade(PIG_WALL, 0.92))
     _moss(p, g, roof, rng, 18, OCHRE_LICHEN)
     return runs
@@ -1757,7 +1839,7 @@ def _straw_stack(
     p: Painter, f: Frame, u: float, v: float, long: float, deep: float, high: float
 ) -> None:
     """A stack of small bales of straw `long` by `deep`, `high` tall, under a weighted tarpaulin."""
-    g = Frame(*f.at(u, v))
+    g = f.moved(u, v)
     _cast(p, g, (0, long, 0, deep), high)
     lit, side = _hall(p, g, (0, long, 0, deep), 0, high, STRAW, shade(STRAW, 1.1))
     for face, width in ((lit, long), (side, deep)):
@@ -1841,7 +1923,7 @@ def _henhouse(p: Painter, f: Frame, u: float, v: float, long: float, rng: random
     run, a door in its gable, a red roof of sheet with ventilators along its ridge and a gilt
     cockerel turning on it."""
     deep, high, rise, raised = 6.5, 2.6, 2.0, 0.5
-    g = Frame(*f.at(u, v))
+    g = f.moved(u, v)
     _cast(p, g, (0, long, 0, deep), high + rise * 0.6)
     for s in [0.2 + (long - 0.4) * k / 8 for k in range(9)]:
         _hall(p, g, (s - 0.2, s + 0.2, 0.1, 0.5), 0, raised, (150, 88, 66), (160, 96, 72))
@@ -1901,8 +1983,9 @@ def _henhouse(p: Painter, f: Frame, u: float, v: float, long: float, rng: random
     )
     _moss(p, g, roof, rng, 20, OCHRE_LICHEN)
     for t in (0.2, 0.5, 0.8):
-        x, y = g.at(long * t, deep / 2, high + rise - 0.15)
-        top = p.hall(x, y, 1.0 * M, 1.0 * M, 0.6 * M, (226, 222, 212), None)
+        top = _box_on(
+            p, g, long * t, deep / 2, high + rise - 0.15, (1.0, 1.0, 0.6), (226, 222, 212)
+        )
         p.gable(top, 0.35 * M, shade(HEN_ROOF, 0.9), (226, 222, 212))
     vx, vy = g.at(long * 0.5, deep / 2, high + rise + 0.75)
     _bar(p, (vx, vy), (vx, vy - 1.1 * M), 0.06 * M, (80, 76, 70))
@@ -1930,7 +2013,7 @@ def _coop(p: Painter, f: Frame, u: float, v: float, roof: RGB) -> None:
     """A movable coop 2.6 by 1.8 m on four iron wheels: a boarded hut on a frame with a
     pop-hole and a ramp, and a pitched roof of felt."""
     long, deep, high, lift = 2.6, 1.8, 1.1, 0.45
-    g = Frame(*f.at(u, v))
+    g = f.moved(u, v)
     _cast(p, g, (0, long, 0, deep), high + lift + 0.6)
     for s, t in ((0.3, 0.1), (long - 0.3, 0.1), (long - 0.1, deep - 0.3)):
         x, y = g.at(s, t, 0.25)
@@ -1977,7 +2060,7 @@ def _perch(p: Painter, f: Frame, u: float, v: float) -> None:
 
 def _shelter(p: Painter, f: Frame, u: float, v: float) -> None:
     """A shade shelter: a sheet of green-painted iron 3.5 by 3 m on four posts, sloping back."""
-    g = Frame(*f.at(u, v))
+    g = f.moved(u, v)
     a = g.at
     x, y = a(1.75, 1.5)
     w = 2.6 * math.sqrt(2) * M
@@ -2041,7 +2124,7 @@ def _feed_store(p: Painter, f: Frame, u: float, v: float, rng: random.Random) ->
     """The feed store 4.5 by 4 m: a shed of tarred boards with a double door, under a red roof,
     sacks of feed stacked by it."""
     long, deep, high, rise = 4.5, 4.0, 2.6, 1.4
-    g = Frame(*f.at(u, v))
+    g = f.moved(u, v)
     _cast(p, g, (0, long, 0, deep), high + rise * 0.6)
     tar = (74, 66, 60)
     lit, side = _hall(p, g, (0, long, 0, deep), 0, high, tar)
@@ -2080,7 +2163,7 @@ def _cold_store(p: Painter, f: Frame, u: float, v: float, rng: random.Random) ->
     """The cold store 4 by 3.5 m where the fish and offal are kept: a white box of insulated
     panels with a heavy door and its humming cooler on the gable."""
     long, deep, high = 4.0, 3.5, 2.8
-    g = Frame(*f.at(u, v))
+    g = f.moved(u, v)
     _cast(p, g, (0, long, 0, deep), high)
     panel = (226, 228, 226)
     lit, side = _hall(p, g, (0, long, 0, deep), 0, high, panel, shade(panel, 0.92))
@@ -2208,13 +2291,15 @@ def cattle_ranch() -> Sprite:
     its cell inside the game's fence, with bushes, rank grass and a few trees of the hedgerow
     along its edges; the grass trodden to earth only where the herd gathers, at the gaps in the
     hedge, round a ring feeder and a trough, and along the path from the field gate, which runs
-    on to a gap in the hedge. At its back, behind a white post-and-rail fence and gate, the
+    on to the gate in the game's fence, white like every fence on it (scenery.fence_style). Along
+    its back-right edge, behind a white post-and-rail fence and gate running the same way
+    (_lattice) out to the game's fence at both ends, the
     farmyard: a weathered red boarded barn 20 by 11 m with a cupola and gravel before its doors,
-    a tower silo, a Dutch barn full of hay, round bales and a muck heap, a cart track running out
-    to the hedge. Over the
-    pasture a herd of piebald black-and-white cows, some red-and-white, a few plain red or black,
-    with their calves, grazing, standing about and lying out in twos and threes, drawn twice
-    their size (BEAST)."""
+    a tower silo by its gable and a Dutch barn full of hay beyond it, their long walls along the
+    edge, a strip of trodden yard before them with round bales, a muck heap and the cart track
+    from the field gate to the barn's doors. Over the pasture a herd of piebald black-and-white cows,
+    some red-and-white, a few plain red or black, with their calves, grazing, standing about
+    and lying out in twos and threes, drawn twice their size (BEAST)."""
     rng = random.Random(7)
     land = random.Random(17)
     p = Painter(80, 76, (40, 48))
@@ -2222,19 +2307,22 @@ def cattle_ranch() -> Sprite:
     inside = (20.5, 20.5)
     ring = _herd_hex(inside)
     segments = _segments(ring)
-    cross = (
-        _herd_meet((20.0, 26.4), (0.0, 27.2), ring),
-        _herd_meet((20.0, 26.4), (40.0, 25.6), ring),
-    )
-    main_gate, yard_gate = (5.0, 8.6), (4.8, 8.3)
-    field_gate = (_herd_gap_at(*cross, 9.6), _herd_gap_at(*cross, 13.2))
-    feeder, trough = (21.5, 12.8), (13.6, 22.6)
+
+    def at(s: float, t: float) -> Spot:
+        return _lattice(inside, s, t)
+
+    yard_s = 9.0
+    cross = (at(yard_s, -FENCE_REACH), at(yard_s, FENCE_REACH - yard_s))
+    main_gate = MIDDLE_GATE
+    field_gate = (FENCE_REACH - 8.0, FENCE_REACH - 4.4)
+    feeder, trough = (20.85, 10.39), at(1.0, -10.0)
+    barn_at, hay_at = (17.0, -22.0), (14.5, 1.5)
+    silo, heap = at(28.0, -4.5), at(12.5, -20.5)
+    bales = [at(11.0, -12.6 + 1.6 * k) for k in range(3)]
     gate_mid = _along(*segments[FRONT_LEFT], sum(main_gate) / 2)
-    yard_mid = _along(*segments[BACK_LEFT], sum(yard_gate) / 2)
-    field_mid = _along(*cross, sum(field_gate) / 2)
     gin = _herd_inward(*segments[FRONT_LEFT], inside)
-    yin = _herd_inward(*segments[BACK_LEFT], inside)
     step = _herd_step
+    doors = [at(*_right_wing_spot(barn_at, s, -1.6)) for s in (5.2, 14.8)]
     _herd_lay(
         p,
         f,
@@ -2249,20 +2337,14 @@ def cattle_ranch() -> Sprite:
         0.7,
     )
     ruts = []
-    for off in (-0.55, 0.55):
+    for off in (-0.6, 0.6):
         ruts += _herd_track(
-            [step(yard_mid, yin, 0.0, off), step(yard_mid, yin, -0.4, off)], 0.7, land, 0.4
-        )
-        ruts += _herd_track(
-            [
-                step(yard_mid, yin, 0.0, off),
-                step(yard_mid, yin, 2.5, off),
-                (3.5, 30.2 + off),
-                (7.0, 28.6 + off * 0.6),
-                (10.6, 28.2),
-            ],
+            [at(yard_s + 0.4, -6.2 + off), at(13.6 + off, -6.5), at(14.2 + off, -16.0)],
             0.7,
             land,
+        )
+        ruts += _herd_track(
+            [at(13.6 + off, -6.5), at(12.8 + off, 2.0), at(12.3 + off, 7.0)], 0.7, land, 3.0
         )
     _herd_lay(p, f, ruts, "earth", 3, 0.7)
     _herd_lay(
@@ -2270,13 +2352,14 @@ def cattle_ranch() -> Sprite:
         f,
         _herd_rough(
             [
-                (10.7, 28.2, 2.4),
-                (20.3, 28.2, 2.4),
-                (27.6, 28.0, 2.0),
-                (*step(yard_mid, yin, 1.6), 1.8),
+                (*doors[0], 2.4),
+                (*doors[1], 2.4),
+                (*heap, 2.0),
+                (*at(13.0, -11.0), 2.0),
+                (*at(13.4, -1.5), 1.8),
                 (*step(gate_mid, gin, 1.4, 0.3), 2.0),
-                (field_mid[0], field_mid[1] - 1.0, 2.2),
-                (field_mid[0], field_mid[1] + 1.0, 1.6),
+                (*at(yard_s + 1.2, -6.2), 2.2),
+                (*at(yard_s - 1.2, -6.2), 1.6),
             ],
             land,
             5,
@@ -2285,31 +2368,32 @@ def cattle_ranch() -> Sprite:
         3,
         0.7,
     )
-    _herd_lay(p, f, _herd_rough([(10.7, 28.9, 1.6), (20.3, 28.9, 1.6)], land, 3), "gravel", 4, 0.85)
+    _herd_lay(p, f, _herd_rough([(*d, 1.6) for d in doors], land, 3), "gravel", 4, 0.85)
     _herd_lay(
         p,
         f,
         _herd_track(
             [
                 step(gate_mid, gin, 1.0),
-                (13.0, -1.5),
-                (8.6, 6.0),
-                (10.2, 13.0),
-                (11.2, 20.0),
-                (field_mid[0], field_mid[1] - 0.8),
+                at(-24.0, 12.0),
+                at(-17.0, 6.0),
+                at(-9.0, 1.0),
+                at(-1.0, -3.6),
+                at(yard_s - 1.0, -5.8),
             ],
             1.0,
             land,
         )
-        + _herd_track([(10.2, 13.0), (15.5, 13.6), (feeder[0] - 2.5, feeder[1])], 0.8, land),
+        + _herd_track([at(-17.0, 6.0), at(-14.0, 5.0), (feeder[0] - 2.5, feeder[1])], 0.8, land),
         "earth",
         3,
         0.5,
     )
+    trough_end = at(1.0, -8.0)
     _herd_lay(
         p,
         f,
-        _herd_rough([(*feeder, 3.0), (trough[0] + 2.0, trough[1] - 0.6, 2.4)], land, 6),
+        _herd_rough([(*feeder, 3.0), (*trough_end, 2.4)], land, 6),
         "earth",
         3,
         0.7,
@@ -2317,7 +2401,7 @@ def cattle_ranch() -> Sprite:
     _herd_lay(
         p,
         f,
-        _herd_rough([(*feeder, 2.0), (trough[0] + 1.6, trough[1] - 0.8, 1.5)], land, 5),
+        _herd_rough([(*feeder, 2.0), (*at(0.1, -8.0), 1.5)], land, 5),
         "mud",
         5,
         0.75,
@@ -2340,23 +2424,32 @@ def cattle_ranch() -> Sprite:
         3,
         0.3,
     )
-    _pats_scattered(p, f, (3, 38, 3, 24), 12, rng)
-    _tree(p, *f.at(-2.2, 41.8), 2)
-    _tree(p, *f.at(22.4, 44.2), 0)
+    pats = []
+    while len(pats) < 12:
+        s, t = rng.uniform(-26.0, yard_s - 3.0), rng.uniform(-26.0, 26.0)
+        if abs(s + t) < 26.0:
+            pats.append(at(s, t))
+    _pats_scattered(p, f, pats, rng)
+    _tree(p, *f.at(*at(30.5, -31.7)), 2)
     back = (RIGHT, BACK_RIGHT, BACK_LEFT, LEFT)
-    yard_way = (yard_gate[0] - 1.5, yard_gate[1] + 1.5)
-    _herd_hedges(p, f, segments, back, inside, land, {BACK_LEFT: (yard_way,)}, 2.4, HAWTHORN)
+    through = {
+        RIGHT: (yard_s - 1.2, yard_s + 1.2),
+        BACK_LEFT: (HERD_REACH - yard_s - 1.2, HERD_REACH - yard_s + 1.2),
+    }
+    gaps = {RIGHT: (through[RIGHT],), BACK_LEFT: (through[BACK_LEFT],)}
+    _herd_hedges(p, f, segments, back, inside, land, gaps, 2.4, HAWTHORN)
     for i, (a, b) in enumerate(segments):
+        skip = (
+            ((main_gate[0] - 1, main_gate[1] + 1),)
+            if i == FRONT_LEFT
+            else (through[RIGHT],)
+            if i == RIGHT
+            else (through[BACK_LEFT],)
+            if i == BACK_LEFT
+            else ()
+        )
         _edge_tufts(
-            p,
-            f,
-            a,
-            b,
-            -0.8 * _outside(a, b, inside),
-            land,
-            2.6,
-            ((main_gate[0] - 1, main_gate[1] + 1),) if i == FRONT_LEFT else (),
-            (THISTLE, BUTTERCUP),
+            p, f, a, b, -0.8 * _outside(a, b, inside), land, 2.6, skip, (THISTLE, BUTTERCUP)
         )
     _edge_tufts(
         p,
@@ -2369,82 +2462,69 @@ def cattle_ranch() -> Sprite:
         ((field_gate[0] - 1, field_gate[1] + 1),),
         (THISTLE,),
     )
-    _red_barn(p, f, 5.5, 29.5, rng)
-    _silo(p, f, 28.4, 37.6, 2.3, 12.5)
-    _hay_barn(p, f, 30.2, 29.6, rng)
-    _muck_heap(p, f, 27.0, 28.4, rng)
-    for k, bu in enumerate((33.4, 35.2, 37.0)):
-        _round_bale(p, f, bu, 27.0 + 0.15 * k)
-    _white_rails(p, f, cross[0], cross[1], land, (field_gate,))
+    _red_barn(p, Frame(*f.at(*at(*barn_at)), RIGHT_WING), 0, 0, rng)
+    _silo(p, f, *silo, 2.3, 12.5)
+    _hay_barn(p, Frame(*f.at(*at(*hay_at)), RIGHT_WING), 0, 0, rng)
+    _muck_heap(p, f, *heap, rng)
+    for bale in bales:
+        _round_bale(p, Frame(*f.at(*bale), LEFT_WING), 0, 0)
+    _post_rails(p, f, cross[0], cross[1], land, (field_gate,), (0.55, 1.05), WHITE_RAIL)
     _white_gate(p, f, _along(*cross, field_gate[0]), _along(*cross, field_gate[1]), 1.1)
     herd = [
-        (19.0, 13.8, HOLSTEIN, "graze", feeder, 1.0),
-        (24.4, 11.2, RED_PIED, "graze", feeder, 1.0),
-        (22.6, 16.0, HOLSTEIN, "stand", feeder, 1.0),
-        (17.0, 21.6, HOLSTEIN, "graze", (15.0, 23.2), 1.0),
-        (12.2, 21.0, ANGUS, "stand", (14.6, 23.2), 1.0),
-        (4.2, 16.4, HOLSTEIN, "lie", (0.0, 18.0), 1.0),
-        (7.0, 19.6, HEREFORD, "lie", (12.0, 22.0), 1.0),
-        (3.8, 22.6, HOLSTEIN, "lie", (9.0, 23.0), 1.0),
-        (8.6, 7.6, HOLSTEIN, "graze", (3.0, 6.0), 1.0),
-        (14.6, 3.8, RED_PIED, "graze", (20.0, 6.0), 1.0),
-        (27.0, 4.6, HOLSTEIN, "graze", (22.0, 3.0), 1.0),
-        (33.0, 9.4, SIMMENTAL, "stand", (40.0, 12.0), 1.0),
-        (37.0, 16.4, HOLSTEIN, "graze", (33.0, 13.0), 1.0),
-        (30.4, 19.6, RED_POLL, "graze", (35.0, 22.0), 1.0),
-        (35.6, 22.6, HOLSTEIN, "lie", (30.0, 22.0), 1.0),
-        (26.2, 21.0, RED_PIED, "stand", (22.0, 20.0), 1.0),
-        (5.6, 18.4, HOLSTEIN, "lie", (9.0, 20.0), 0.62),
-        (34.6, 11.4, SIMMENTAL, "stand", (31.0, 10.0), 0.62),
-        (28.6, 6.4, HOLSTEIN, "graze", (33.0, 7.0), 0.62),
+        (18.4, 11.4, HOLSTEIN, "graze", feeder, 1.0),
+        (23.8, 8.8, RED_PIED, "graze", feeder, 1.0),
+        (22.0, 13.6, HOLSTEIN, "stand", feeder, 1.0),
+        (16.4, 19.2, HOLSTEIN, "graze", (14.4, 20.8), 1.0),
+        (11.6, 18.6, ANGUS, "stand", (14.0, 20.8), 1.0),
+        (3.6, 14.0, HOLSTEIN, "lie", (-0.6, 15.6), 1.0),
+        (6.4, 17.2, HEREFORD, "lie", (11.4, 19.6), 1.0),
+        (3.2, 20.2, HOLSTEIN, "lie", (8.4, 20.6), 1.0),
+        (8.0, 5.2, HOLSTEIN, "graze", (2.4, 3.6), 1.0),
+        (14.0, 1.4, RED_PIED, "graze", (19.4, 3.6), 1.0),
+        (26.4, 2.2, HOLSTEIN, "graze", (21.4, 0.6), 1.0),
+        (32.4, 7.0, SIMMENTAL, "stand", (39.4, 9.6), 1.0),
+        (36.4, 14.0, HOLSTEIN, "graze", (32.4, 10.6), 1.0),
+        (29.8, 17.2, RED_POLL, "graze", (34.4, 19.6), 1.0),
+        (35.0, 20.2, HOLSTEIN, "lie", (29.4, 19.6), 1.0),
+        (25.6, 18.6, RED_PIED, "stand", (21.4, 17.6), 1.0),
+        (5.0, 16.0, HOLSTEIN, "lie", (8.4, 17.6), 0.62),
+        (34.0, 9.0, SIMMENTAL, "stand", (30.4, 7.6), 0.62),
+        (28.0, 4.0, HOLSTEIN, "graze", (32.4, 4.6), 0.62),
     ]
     things: list[tuple[float, tuple]] = [
-        (cu - cv, ("cow", cow)) for cow in herd for cu, cv in [cow[:2]]
+        (f.at(cu, cv)[1], ("cow", cow)) for cow in herd for cu, cv in [cow[:2]]
     ]
-    things.append((feeder[0] - feeder[1], ("feeder",)))
-    things.append((trough[0] + 4 - trough[1], ("trough",)))
+    things.append((f.at(*feeder)[1], ("feeder",)))
+    things.append((f.at(*trough_end)[1], ("trough",)))
     for _, item in sorted(things, key=lambda t: t[0]):
         if item[0] == "feeder":
             _ring_feeder(p, f, *feeder, rng)
         elif item[0] == "trough":
-            _water_trough(p, f, *trough)
+            _water_trough(p, Frame(*f.at(*trough), RIGHT_WING), 0, 0)
         else:
             cu, cv, coat, pose, look, size = item[1]
             cow(p, *f.at(cu, cv), coat, _heading((cu, cv), look), pose, rng, size * BEAST)
+    _tree(p, *f.at(*at(-18.5, -10.0)), 0)
     way = (main_gate[0] - 2.0, main_gate[1] + 2.0)
     _herd_hedges(p, f, segments, (FRONT_RIGHT, FRONT_LEFT), inside, land, {FRONT_LEFT: (way,)}, 3.4)
     return p.sprite()
 
 
-def _pats_scattered(p: Painter, f: Frame, ground: Ground, count: int, rng: random.Random) -> None:
-    """Cow pats dropped here and there over the grass."""
-    u0, u1, v0, v1 = ground
-    for _ in range(count):
-        x, y = f.at(rng.uniform(u0, u1), rng.uniform(v0, v1))
+def _pats_scattered(p: Painter, f: Frame, spots: list[Spot], rng: random.Random) -> None:
+    """Cow pats dropped here and there over the grass, at the ground `spots` (u, v)."""
+    for spot in spots:
+        x, y = f.at(*spot)
         r = rng.uniform(0.2, 0.3) * M
         p.blob(x - r, y - r * 0.5, x + r, y + r * 0.5, (96, 90, 60), 190)
         p.blob(x - r * 0.6, y - r * 0.4, x + r * 0.3, y, (118, 110, 74), 180)
 
 
 def _rooted(
-    p: Painter,
-    f: Frame,
-    ground: Ground,
-    rng: random.Random,
-    gathered: list[tuple[float, float, float]],
+    p: Painter, f: Frame, spots: list[Round], gathered: list[Round], rng: random.Random
 ) -> None:
-    """A paddock the pigs have rooted up: ragged mud where they gather, wettest at its heart,
-    clods turned over in it, and the grass still green in between and along the fences."""
-    u0, u1, v0, v1 = ground
-    spots = list(gathered)
-    for _ in range(3):
-        spots.append(
-            (
-                rng.uniform(u0 + 2.5, u1 - 2.5),
-                rng.uniform(v0 + 2.5, v1 - 2.5),
-                rng.uniform(2.0, 3.2),
-            )
-        )
+    """A paddock the pigs have rooted up: ragged mud round `spots` (u, v, r), wettest where they
+    gather (`gathered`), clods turned over in it, and the grass still green in between and along
+    the fences."""
     _herd_lay(p, f, _herd_rough(spots, rng, 8), "mud", 5, 0.72)
     _herd_lay(p, f, _herd_rough([(u, v, r * 0.6) for u, v, r in gathered], rng, 5), "mud", 9, 0.55)
     for u, v, r in spots:
@@ -2462,47 +2542,122 @@ def _rooted(
             )
 
 
+# A pig farm's paddocks (_lattice): from `t0` to `t1` down the back-right edge's way and from `s0`
+# to `s1` up the back-left edge's way, fenced out to the game's fence where the cell's edges run
+# across (FENCE_REACH), the pigs kept inside the hedge (HERD_REACH).
+type Paddock = tuple[float, float, float, float]
+
+# Who keeps each of a pig farm's paddocks, where in it (from its left end along it, from its
+# back down it) and doing what: the sow lying in the wallow where both are 0.
+PIG_HERDS: tuple[tuple[tuple[float, float, Hide, str, float, float], ...], ...] = (
+    (
+        (0.45, 0.35, LARGE_WHITE, "root", 0.4, 1.0),
+        (0.3, 0.74, OLD_SPOT, "stand", math.pi + 0.2, 1.0),
+    ),
+    (
+        (0.3, 0.3, SADDLEBACK, "root", 0.2, 1.0),
+        (0.0, 0.0, SADDLEBACK, "lie", math.pi, 1.0),
+        (0.22, 0.78, SADDLEBACK, "root", math.pi - 0.4, 1.0),
+    ),
+    (
+        (0.6, 0.3, LARGE_WHITE, "lie", 0.2, 1.0),
+        (0.68, 0.48, LARGE_WHITE, "lie", 0.5, 0.55),
+        (0.54, 0.56, LARGE_WHITE, "root", math.pi, 0.55),
+        (0.42, 0.42, LARGE_WHITE, "stand", 0.3, 0.55),
+        (0.28, 0.75, LARGE_WHITE, "root", math.pi - 0.3, 1.0),
+    ),
+    (
+        (0.35, 0.3, OLD_SPOT, "root", 0.5, 1.0),
+        (0.0, 0.0, OLD_SPOT, "lie", 0.3, 1.0),
+    ),
+    (
+        (0.3, 0.4, TAMWORTH, "root", 0.5, 1.0),
+        (0.62, 0.76, TAMWORTH, "stand", math.pi + 0.3, 1.0),
+        (0.0, 0.0, TAMWORTH, "lie", 0.3, 1.0),
+        (0.4, 0.6, TAMWORTH, "root", math.pi, 0.55),
+    ),
+    (
+        (0.55, 0.45, TAMWORTH, "stand", math.pi + 0.2, 1.0),
+        (0.0, 0.0, LARGE_WHITE, "lie", 0.4, 1.0),
+    ),
+    (
+        (0.4, 0.25, OLD_SPOT, "root", 0.3, 1.0),
+        (0.0, 0.0, OLD_SPOT, "lie", math.pi + 0.3, 1.0),
+        (0.25, 0.78, OLD_SPOT, "root", 0.5, 1.0),
+        (0.62, 0.52, SADDLEBACK, "root", math.pi, 0.55),
+        (0.7, 0.6, SADDLEBACK, "root", 0.4, 0.55),
+    ),
+)
+
+
 def pig_farm() -> Sprite:
     """A pig farm sitting in the green countryside: a holding filling its cell inside the game's
-    fence, bushes and rank grass of the hedgerow along its edges and a tree in a paddock; the
-    long pink sty with its gable to the front down one side, a walled concrete run before each
-    pen along it, a stack of straw under a tarpaulin, a feed bin and a muck heap by its gable,
-    and a cart track out to a gap in the hedge; the rest six paddocks either side of a trodden
-    drove, parted by electric fences, each rooted to ragged mud round a tin ark with straw
-    spilling from its door, a wallow and a feeder, the grass still green between, the drove
-    running on to a gap in the hedge; pink, ginger, spotted and saddleback pigs and piglets rooting, standing about and
-    lying in the wallows, drawn twice their size (BEAST)."""
+    fence, bushes and rank grass of the hedgerow along its edges and a tree in a paddock, laid
+    out along the ways of the cell's edges (_lattice). Along its back-left edge the long pink
+    sty, a walled concrete run before each pen along its side opening on a trodden drove that
+    runs the width of the cell, a feed bin and a muck heap in the yard by its gable, a stack of
+    straw under a tarpaulin along the back-right edge behind it; below the drove seven paddocks,
+    parted by fences of red-painted posts and rails along the same two ways that run on into the
+    same red fence the game puts round the cell (fences, scenery.fence_style), and by a second
+    drove running down from the first and turning out through the gate in it at the front, each
+    rooted to ragged mud round a tin ark with straw spilling from its door, a wallow and a
+    feeder, the grass still green between; pink, ginger, spotted and saddleback pigs and
+    piglets rooting, standing about and lying in the wallows, drawn twice their size (BEAST)."""
     rng = random.Random(5)
     land = random.Random(15)
-    long, deep = 44.0, 38.0
     p = Painter(80, 72, (40, 46))
-    f = _holding(long, deep)
+    f = _holding(44.0, 38.0)
     inside = (22.0, 19.0)
     ring = _herd_hex(inside)
     segments = _segments(ring)
-    sty_u, sty_v, sty_long, reach = 1.0, 14.0, 23.0, 3.2
-    paddocks_u, drove = 12.5, (17.0, 20.5)
-    cols = [paddocks_u + (long - paddocks_u) * k / 3 for k in range(4)]
-    rows = [(drove[1], deep - 0.6), (0.4, drove[0])]
-    drove_ends = [_herd_meet((paddocks_u, v), (long, v), ring) for v in drove]
-    drove_side = segments[FRONT_RIGHT]
-    drove_gate = (
-        math.dist(drove_side[0], drove_ends[0]) + 0.3,
-        math.dist(drove_side[0], drove_ends[1]) - 0.3,
-    )
-    yard_gate = (16.0, 19.6)
-    yard_mid = _along(*segments[LEFT], sum(yard_gate) / 2)
-    drove_mid = _along(*drove_side, sum(drove_gate) / 2)
-    yin = _herd_inward(*segments[LEFT], inside)
-    din = _herd_inward(*drove_side, inside)
-    step = _herd_step
+    edge, keep = FENCE_REACH, HERD_REACH - 2.5
+    root3 = math.sqrt(3)
+
+    def at(s: float, t: float) -> Spot:
+        return _lattice(inside, s, t)
+
+    def fence(start: Spot, end: Spot) -> None:
+        _post_rails(p, f, at(*start), at(*end), land, (), (0.55, 1.05), RED_RAIL)
+
+    def screen_y(spot: Spot) -> float:
+        return f.at(*spot)[1]
+
+    wide, sty_long, reach = 7.0, 20.4, 3.2
+    sty_at = (2.0, -27.5)
+
+    def on_sty(u: float, v: float) -> Spot:
+        """The sty's ground (u in from its back wall, v along it) on the lattice."""
+        return sty_at[0] + v - u / root3, sty_at[1] + 2 * u / root3
+
+    sty = Frame(*f.at(*at(*sty_at)), LEFT_WING)
+    drove_back = on_sty(wide + reach, 0.0)[1]
+    drove_t, parting = -12.0, 6.0
+    lane = (-HERD_REACH / 2 - 1.5, -HERD_REACH / 2 + 1.5)
+    out = (edge / 2 - 1.5, edge / 2 + 1.5)
+    rows = (drove_t, 9.0, edge)
+    paddocks: list[Paddock] = [
+        (rows[0], rows[1], parting, edge),
+        (rows[0], rows[1], lane[1], parting),
+        (rows[0], rows[1], -edge, lane[0]),
+        (rows[1], rows[2], parting, edge),
+        (rows[1], rows[2], lane[1], parting),
+        (rows[1], out[0], -edge, lane[0]),
+        (out[1], rows[2], -edge, lane[1]),
+    ]
+
+    def in_pen(pen: Paddock, a: float, b: float) -> Spot:
+        """The ground `a` of the way along a paddock and `b` of the way down it, inside the
+        hedge."""
+        t0, t1, s0, s1 = pen
+        t = t0 + (min(t1, keep) - t0) * b
+        lo, hi = max(s0, -keep - t, -keep), min(s1, keep - t, keep)
+        return lo + (hi - lo) * a, t
+
+    bin_at, heap_at = (-2.5, -24.0), (-6.5, -17.0)
     ruts = []
     for off in (-0.5, 0.5):
         ruts += _herd_track(
-            [step(yard_mid, yin, 0.0, off), step(yard_mid, yin, -0.4, off - 0.1)], 0.7, land, 0.4
-        )
-        ruts += _herd_track(
-            [step(yard_mid, yin, 0.0, off), step(yard_mid, yin, 3.0, off), (6.5, 4.5 + off)],
+            [at(-14.0 + off, -14.5), at(-9.0 + off, -18.0), at(-4.8 + off * 0.5, -21.2 + off)],
             0.7,
             land,
         )
@@ -2510,27 +2665,12 @@ def pig_farm() -> Sprite:
     _herd_lay(
         p,
         f,
-        _herd_track(
-            [step(drove_mid, din, 1.0), step(drove_mid, din, -0.3)],
-            1.8,
-            land,
-            1.2,
-        ),
-        "earth",
-        3,
-        0.6,
-    )
-    _herd_lay(
-        p,
-        f,
         _herd_rough(
             [
-                (4.0, 12.6, 2.0),
-                (8.2, 12.0, 1.9),
-                (10.4, 9.0, 1.8),
-                (6.5, 4.5, 2.0),
-                (*step(yard_mid, yin, 1.5), 1.8),
-                (10.5, 15.5, 1.5),
+                (*at(*on_sty(3.0, -1.2)), 2.0),
+                (*at(bin_at[0] - 1.0, bin_at[1] + 1.5), 1.9),
+                (*at(*heap_at), 1.8),
+                (*at(-12.0, -14.5), 1.8),
             ],
             land,
             5,
@@ -2539,171 +2679,166 @@ def pig_farm() -> Sprite:
         3,
         0.7,
     )
+    drove_mid_t = (drove_back + drove_t) / 2
+    lane_mid = sum(lane) / 2
     _herd_lay(
         p,
         f,
-        _herd_track([(paddocks_u - 1.0, 18.75), step(drove_mid, din, 1.0)], 2.6, land),
+        _herd_track(
+            [at(-HERD_REACH - drove_mid_t + 2.0, drove_mid_t), at(keep, drove_mid_t)], 2.6, land
+        )
+        + _herd_track([at(lane_mid, drove_mid_t), at(lane_mid, sum(out) / 2)], 2.2, land)
+        + _herd_track([at(lane_mid, sum(out) / 2), at(-edge, sum(out) / 2)], 2.2, land, 2.0),
         "earth",
         3,
-        0.5,
+        0.55,
     )
     _herd_lay(
         p,
         f,
-        _herd_track([(paddocks_u - 2.0, 18.2), (drove_mid[0] - 1.0, 18.2)], 0.45, land)
-        + _herd_track([(paddocks_u - 2.0, 19.4), (drove_mid[0] - 1.0, 19.4)], 0.45, land),
+        _herd_track(
+            [at(lane_mid - 0.6, drove_t), at(lane_mid - 0.6, sum(out) / 2 - 0.6), at(-keep, 17.0)],
+            0.45,
+            land,
+        )
+        + _herd_track(
+            [at(lane_mid + 0.6, drove_t), at(lane_mid + 0.6, sum(out) / 2 + 0.6), at(-keep, 18.2)],
+            0.45,
+            land,
+        ),
         "mud",
         5,
         0.5,
     )
-    layout = {}
-    for r, (v0, v1) in enumerate(rows):
-        for c, (u0, u1) in enumerate(pairwise(cols)):
-            ark = (u0 + 0.9 + rng.uniform(0, 1.2), v1 - 3.6 - rng.uniform(0, 1.0))
-            wallow = (
-                u0 + (u1 - u0) * rng.uniform(0.5, 0.68),
-                v0 + (v1 - v0) * rng.uniform(0.38, 0.55),
+    layout = []
+    for pen in paddocks:
+        ark = in_pen(pen, 0.22, 0.0)
+        ark = (ark[0], pen[0] + 2.6)
+        wallow = in_pen(pen, rng.uniform(0.55, 0.68), rng.uniform(0.45, 0.6))
+        feeder = in_pen(pen, rng.uniform(0.72, 0.82), 0.2)
+        layout.append((ark, wallow, feeder))
+        door = (ark[0] + 1.2, ark[1] + 4.4)
+        spots = [(*at(*door), 3.0), (*at(*wallow), 3.4), (*at(*feeder), 2.4)]
+        gathered = list(spots)
+        for _ in range(3):
+            spots.append(
+                (
+                    *at(*in_pen(pen, rng.uniform(0.2, 0.8), rng.uniform(0.2, 0.8))),
+                    rng.uniform(2.0, 3.2),
+                )
             )
-            feeder = (
-                u0 + (u1 - u0) * rng.uniform(0.2, 0.32),
-                v0 + (v1 - v0) * 0.15 + 1.0 if r else v0 + 2.0,
-            )
-            layout[(r, c)] = (ark, wallow, feeder)
-            near_drove = (u0 + (u1 - u0) * 0.5, v0 + 1.5 if r == 0 else v1 - 1.5, 2.6)
-            _rooted(
-                p,
-                f,
-                (u0, u1, v0, v1),
-                rng,
-                [(ark[0] + 4.0, ark[1] + 1.2, 3.0), (*wallow, 3.4), (*feeder, 2.4), near_drove],
-            )
-    _tree(p, *f.at(24.0, 41.6), 0)
+        _rooted(p, f, spots, gathered, rng)
+
+    def through(d: float) -> tuple[float, float]:
+        return d - 1.0, d + 1.0
+
+    gaps = {
+        LEFT: (through(HERD_REACH + drove_t),),
+        BACK_RIGHT: (through(-drove_t),),
+        RIGHT: (through(HERD_REACH - rows[1]), through(parting)),
+        FRONT_LEFT: (through(rows[1]), (out[0] - 1.5, out[1] + 1.5)),
+        FRONT_RIGHT: (through(HERD_REACH + lane[1]),),
+    }
     back = (RIGHT, BACK_RIGHT, BACK_LEFT, LEFT)
-    yard_way = (yard_gate[0] - 2.0, yard_gate[1] + 2.0)
-    _herd_hedges(p, f, segments, back, inside, land, {LEFT: (yard_way,)}, 2.5, HAWTHORN)
+    _herd_hedges(p, f, segments, back, inside, land, gaps, 2.5, HAWTHORN)
     for i, (a, b) in enumerate(segments):
-        skip = (
-            ((yard_gate[0] - 1, yard_gate[1] + 1),)
-            if i == LEFT
-            else ((drove_gate[0] - 1, drove_gate[1] + 1),)
-            if i == FRONT_RIGHT
-            else ()
+        _edge_tufts(
+            p, f, a, b, -0.8 * _outside(a, b, inside), land, 2.8, gaps.get(i, ()), (THISTLE,)
         )
-        _edge_tufts(p, f, a, b, -0.8 * _outside(a, b, inside), land, 2.8, skip, (THISTLE,))
-    _sty(p, f, sty_u, sty_v, sty_long, rng)
-    g = Frame(*f.at(sty_u + 7.0, sty_v))
-    a_ = g.at
-    _floored(p, [a_(0, 0), a_(reach, 0), a_(reach, sty_long), a_(0, sty_long)], "concrete", 6)
+    stack_front = HERD_REACH - (2.2 + 3.3) * 2 / root3
+    _straw_stack(p, Frame(*f.at(*at(stack_front, -27.0)), RIGHT_WING), 0, 0, 5.5, 3.3, 2.7)
+    runs = _sty(p, sty, 0, 0, sty_long, rng)
+    yard = sty.moved(wide, 0)
+    _floored(
+        p,
+        [yard.at(0, 0), yard.at(reach, 0), yard.at(reach, sty_long), yard.at(0, sty_long)],
+        "concrete",
+        6,
+    )
     for _ in range(40):
-        x, y = g.at(rng.uniform(0.2, reach - 0.2), rng.uniform(0.2, sty_long - 0.2))
+        x, y = yard.at(rng.uniform(0.2, reach - 0.2), rng.uniform(0.2, sty_long - 0.2))
         _fleck(p, x, y, shade(STRAW, rng.uniform(0.7, 1.0)), 0.12)
-    pens = round(sty_long / 3.4)
-    runs = [sty_long * (k + 0.5) / pens for k in range(pens)]
     edges = [0.0] + [(r0 + r1) / 2 for r0, r1 in pairwise(runs)] + [sty_long]
     brick = (172, 104, 80)
     pen_pigs = [
-        (9.7, 15.8, LARGE_WHITE, "stand", 0.3, 1.0),
-        (9.8, 26.0, OLD_SPOT, "root", math.pi - 0.3, 1.0),
-        (9.9, 29.6, LARGE_WHITE, "lie", 0.2, 1.0),
-        (9.5, 33.2, TAMWORTH, "stand", math.pi + 0.3, 1.0),
+        (1.7, LARGE_WHITE, "stand", 0.3),
+        (8.5, OLD_SPOT, "root", math.pi - 0.3),
+        (11.9, LARGE_WHITE, "lie", 0.2),
+        (18.7, TAMWORTH, "stand", math.pi + 0.3),
     ]
-    things: list[tuple[float, tuple]] = [
-        (sty_u + 7.0 + reach - sty_v - e, ("wall", e)) for e in edges
-    ]
-    things += [(pu - pv, ("pig", pig_)) for pig_ in pen_pigs for pu, pv in [pig_[:2]]]
+    things: list[tuple[float, tuple]] = [(-e, ("wall", e)) for e in edges]
+    things += [(-v, ("pig", v, hide, pose, heading)) for v, hide, pose, heading in pen_pigs]
     for _, item in sorted(things, key=lambda t: t[0]):
         if item[0] == "wall":
-            gw = Frame(*f.at(sty_u + 7.0, sty_v + item[1] - 0.12))
-            _hall(p, gw, (0, reach, 0, 0.24), 0, 0.95, brick, shade(brick, 1.18))
+            _hall(
+                p,
+                yard.moved(0, item[1] - 0.12),
+                (0, reach, 0, 0.24),
+                0,
+                0.95,
+                brick,
+                shade(brick, 1.18),
+            )
         else:
-            pu, pv, hide, pose, heading, size = item[1]
-            pig(p, *f.at(pu, pv), hide, heading, pose, rng, BEAST * size)
-    gr = Frame(*f.at(sty_u + 7.0 + reach, sty_v))
-    _hall(p, gr, (0, 0.24, 0, sty_long), 0, 0.95, brick, shade(brick, 1.18))
-    _feed_bin(p, f, 6.5, 11.0, 7.0)
-    _straw_stack(p, f, 1.6, 6.0, 5.5, 3.3, 2.7)
-    _muck_heap(p, f, 10.0, 4.4, rng)
-    herd = {
-        (0, 0): [
-            (0.35, 0.45, LARGE_WHITE, "root", 0.4, 1.0),
-            (0.74, 0.3, OLD_SPOT, "stand", math.pi + 0.2, 1.0),
-        ],
-        (0, 1): [
-            (0.3, 0.3, SADDLEBACK, "root", 0.2, 1.0),
-            (0.0, 0.0, SADDLEBACK, "lie", math.pi, 1.0),
-            (0.78, 0.22, SADDLEBACK, "root", math.pi - 0.4, 1.0),
-        ],
-        (0, 2): [
-            (0.4, 0.3, TAMWORTH, "root", 0.5, 1.0),
-            (0.76, 0.62, TAMWORTH, "stand", math.pi + 0.3, 1.0),
-            (0.0, 0.0, TAMWORTH, "lie", 0.3, 1.0),
-        ],
-        (1, 0): [
-            (0.3, 0.6, LARGE_WHITE, "lie", 0.2, 1.0),
-            (0.48, 0.68, LARGE_WHITE, "lie", 0.5, 0.55),
-            (0.56, 0.54, LARGE_WHITE, "root", math.pi, 0.55),
-            (0.42, 0.42, LARGE_WHITE, "stand", 0.3, 0.55),
-            (0.75, 0.28, LARGE_WHITE, "root", math.pi - 0.3, 1.0),
-        ],
-        (1, 1): [
-            (0.25, 0.4, OLD_SPOT, "root", 0.3, 1.0),
-            (0.0, 0.0, OLD_SPOT, "lie", math.pi + 0.3, 1.0),
-            (0.78, 0.25, OLD_SPOT, "root", 0.5, 1.0),
-        ],
-        (1, 2): [
-            (0.35, 0.3, SADDLEBACK, "stand", 0.2, 1.0),
-            (0.52, 0.62, SADDLEBACK, "root", math.pi, 0.55),
-            (0.6, 0.7, SADDLEBACK, "root", 0.4, 0.55),
-            (0.74, 0.36, SADDLEBACK, "root", math.pi - 0.2, 1.0),
-        ],
-    }
-    _poly_fence(
-        p,
-        f,
-        (sty_u + 7.0 + reach, sty_v + sty_long),
-        _herd_meet(
-            (sty_u + 7.0 + reach, sty_v + sty_long), (sty_u + 7.0 + reach, deep + 10.0), ring
+            _, v, hide, pose, heading = item
+            pig(p, *yard.at(1.6, v), hide, heading, pose, rng, BEAST)
+    _hall(p, yard.moved(reach, 0), (0, 0.24, 0, sty_long), 0, 0.95, brick, shade(brick, 1.18))
+    for _, draw in sorted(
+        (
+            (at(*bin_at), lambda: _feed_bin(p, f, *at(*bin_at), 7.0)),
+            (at(*heap_at), lambda: _muck_heap(p, f, *at(*heap_at), rng)),
         ),
-    )
-    for r, (v0, v1) in enumerate(rows):
-        for c, (u0, u1) in enumerate(pairwise(cols)):
-            (au, av), (wu, wv), (fu, fv) = layout[(r, c)]
-            items: list[tuple[float, tuple]] = [
-                (au + 3.2 - av, ("ark",)),
-                (wu - wv - 2.0, ("wallow",)),
-                (fu - fv, ("feeder",)),
-            ]
-            for a_s, b_s, hide, pose, heading, size in herd[(r, c)]:
-                if a_s == 0.0 and b_s == 0.0:
-                    pu, pv = wu + rng.uniform(-0.4, 0.4), wv + rng.uniform(-0.3, 0.3)
-                else:
-                    pu, pv = u0 + (u1 - u0) * a_s, v0 + (v1 - v0) * b_s
-                items.append((pu - pv, ("pig", (pu, pv, hide, pose, heading, size))))
-            for _, item in sorted(items, key=lambda t: t[0]):
-                if item[0] == "ark":
-                    _ark(p, f, au, av, rng)
-                elif item[0] == "wallow":
-                    _wallow(p, f, wu, wv, 1.9, rng)
-                elif item[0] == "feeder":
-                    _pig_feeder(p, f, fu, fv)
-                else:
-                    pu, pv, hide, pose, heading, size = item[1]
-                    pig(p, *f.at(pu, pv), hide, heading, pose, rng, BEAST * size)
-            if c < 2:
-                if r == 0:
-                    _poly_fence(p, f, (u1, v0), _herd_meet((u1, v0), (u1, v0 + 10.0), ring))
-                else:
-                    _poly_fence(p, f, _herd_meet((u1, v1), (u1, v1 - 10.0), ring), (u1, v1))
-        if r == 0:
-            _poly_fence(p, f, (paddocks_u, drove[1]), drove_ends[1])
-            _poly_fence(p, f, (paddocks_u, drove[0]), drove_ends[0])
-    _poly_fence(
-        p, f, _herd_meet((paddocks_u, drove[0]), (paddocks_u, -10.0), ring), (paddocks_u, drove[0])
-    )
-    way = (drove_gate[0] - 2.5, drove_gate[1] + 2.5)
-    _herd_hedges(
-        p, f, segments, (FRONT_RIGHT, FRONT_LEFT), inside, land, {FRONT_RIGHT: (way,)}, 3.4
-    )
+        key=lambda t: screen_y(t[0]),
+    ):
+        draw()
+    fence((-edge - drove_t, drove_t), (lane[0], drove_t))
+    fence((lane[1], drove_t), (edge, drove_t))
+
+    def paddock(k: int) -> None:
+        pen = paddocks[k]
+        ark, wallow, feeder = layout[k]
+        items: list[tuple[float, Callable[[], None]]] = [
+            (
+                screen_y(at(ark[0] + 1.4, ark[1] + 1.6)),
+                lambda: _ark(p, Frame(*f.at(*at(*ark)), RIGHT_WING), 0, 0, rng),
+            ),
+            (screen_y(at(*wallow)) - 1.0, lambda: _wallow(p, f, *at(*wallow), 1.9, rng)),
+            (screen_y(at(*feeder)), lambda: _pig_feeder(p, f, *at(*feeder))),
+        ]
+        if k == 0:
+            tree = in_pen(pen, 0.62, 0.62)
+            items.append((screen_y(at(*tree)), lambda: _tree(p, *f.at(*at(*tree)), 0)))
+        for a, b, hide, pose, heading, size in PIG_HERDS[k]:
+            if a == 0.0 and b == 0.0:
+                spot = at(wallow[0] + rng.uniform(-0.4, 0.4), wallow[1] + rng.uniform(-0.3, 0.3))
+            else:
+                spot = at(*in_pen(pen, a, b))
+            items.append(
+                (
+                    screen_y(spot),
+                    lambda spot=spot, hide=hide, pose=pose, heading=heading, size=size: pig(
+                        p, *f.at(*spot), hide, heading, pose, rng, BEAST * size
+                    ),
+                )
+            )
+        for _, draw in sorted(items, key=lambda t: t[0]):
+            draw()
+
+    for row in range(2):
+        t0, t1 = rows[row], rows[row + 1]
+        paddock(3 * row)
+        fence((parting, t0), (parting, min(t1, edge - parting)))
+        paddock(3 * row + 1)
+        fence((lane[1], t0), (lane[1], t1))
+        fence((lane[0], t0), (lane[0], min(t1, out[0])))
+        paddock(3 * row + 2)
+        if row == 0:
+            fence((-edge, t1), (lane[0], t1))
+            fence((lane[1], t1), (edge - t1, t1))
+    fence((-edge, out[0]), (lane[0], out[0]))
+    fence((-edge, out[1]), (lane[1], out[1]))
+    paddock(6)
+    _herd_hedges(p, f, segments, (FRONT_RIGHT, FRONT_LEFT), inside, land, gaps, 3.4)
     return p.sprite()
 
 
@@ -2755,32 +2890,49 @@ def _flock(
 def chicken_farm() -> Sprite:
     """A poultry farm sitting in the green countryside: a free range filling its cell inside the
     game's fence, bushes and rank grass of the hedgerow along its edges and a tree in the range;
-    across the middle a long henhouse of
+    across the middle, along the cell's back-right edge's way (_lattice), a long henhouse of
     white weatherboards raised on piers under a red roof, its pop-holes and ramps opening onto
     the range, a feed bin and a store by its gable; on the range, its grass pecked thin and
     scratched bare in ragged patches round the house, the coops, the feeders and the bushes left
-    for cover, three movable coops on wheels, perches, a shade shelter, dust baths, feeders and
-    drinkers; and flocks of white, russet, golden, black and speckled hens with their cockerels
-    pecking, dust-bathing and perching, drawn four times their size (twice BEAST); a path runs
-    out to a gap in the hedge."""
+    for cover, three movable coops on wheels, perches and a shade shelter all turned the same
+    way, dust baths, feeders and drinkers; and flocks of white, russet, golden, black and
+    speckled hens with their cockerels pecking, dust-bathing and perching, drawn four times
+    their size (twice BEAST); a path runs out to a gap in the hedge."""
     rng = random.Random(3)
     land = random.Random(13)
-    long, deep = 40.0, 42.0
     p = Painter(80, 72, (40, 44))
-    f = _holding(long, deep)
+    f = _holding(40.0, 42.0)
     inside = (20.0, 21.0)
     segments = _segments(_herd_hex(inside))
-    house_u, house_v, house_long = 4.0, 23.0, 26.0
-    gate = (5.0, 8.2)
+
+    def at(s: float, t: float) -> Spot:
+        return _lattice(inside, s, t)
+
+    def turned(spot: Spot) -> Frame:
+        return Frame(*f.at(*at(*spot)), RIGHT_WING)
+
+    house_at, house_long, house_deep = (3.0, -17.0), 26.0, 6.5
+    gate = MIDDLE_GATE
     gate_mid = _along(*segments[FRONT_LEFT], sum(gate) / 2)
     gin = _herd_inward(*segments[FRONT_LEFT], inside)
-    coops = [(6.6, 7.6, COOP_GREEN), (21.0, 12.0, (156, 76, 58)), (30.6, 4.4, COOP_GREEN)]
-    feeders = [(13.0, 17.6), (28.6, 14.6), (11.6, 4.4), (35.2, 12.4), (16.0, 34.6)]
-    drinkers = [(19.2, 18.8), (24.2, 7.4), (8.4, 14.6), (28.2, 35.2)]
-    dust_baths = [(34.4, 20.4), (3.6, 18.6), (18.0, 3.4)]
-    covers = [(36.4, 6.6, 1.6), (3.0, 30.6, 1.4), (33.6, 36.2, 1.5)]
-    shelter = (25.6, 18.2)
-    perches = [(2.4, 10.4), (15.4, 8.8)]
+    coops = [
+        ((-10.9, -10.9), COOP_GREEN),
+        ((-10.3, 3.8), (156, 76, 58)),
+        ((-21.7, 16.8), COOP_GREEN),
+    ]
+    feeders = [
+        at(*s) for s in ((-1.7, -6.8), (-9.7, 11.5), (-16.0, -4.4), (-14.1, 19.5), (19.5, -9.5))
+    ]
+    drinkers = [at(*s) for s in ((-2.2, -0.2), (-16.4, 8.7), (-3.7, -11.0), (16.5, 3.5))]
+    dust_baths = [at(*s) for s in ((-5.0, 16.2), (2.0, -19.6), (-19.0, 3.0))]
+    covers = [(*at(-21.0, 22.6), 1.6), (*at(15.8, -21.8), 1.4), (*at(12.9, 10.6), 1.5)]
+    shelter = (-4.8, 7.1)
+    perches = [(-6.6, -16.5), (-12.2, -1.5)]
+    store_at, bin_at = (2.5, 12.0), at(10.0, 12.5)
+
+    def front(k: float, out: float) -> Spot:
+        return at(*_right_wing_spot(house_at, house_long * k, -out))
+
     _herd_lay(
         p,
         f,
@@ -2798,16 +2950,13 @@ def chicken_farm() -> Sprite:
         p,
         f,
         _herd_rough(
-            [
-                (house_u + house_long * t, house_v - 2.4, 2.8)
-                for t in (0.06, 0.22, 0.38, 0.54, 0.7, 0.86, 0.98)
-            ]
-            + [(house_u + house_long * t, house_v + 8.8, 2.0) for t in (0.15, 0.4, 0.65, 0.9)]
-            + [(cu + 1.3, cv + 0.6, 2.6) for cu, cv, _ in coops]
+            [(*front(k, 2.4), 2.8) for k in (0.06, 0.22, 0.38, 0.54, 0.7, 0.86, 0.98)]
+            + [(*front(k, -house_deep - 2.3), 2.0) for k in (0.15, 0.4, 0.65, 0.9)]
+            + [(*at(*_right_wing_spot(c, 1.3, -0.6)), 2.6) for c, _ in coops]
             + [(u, v, 1.7) for u, v in feeders + drinkers]
             + [(u + 0.4, v - 0.6, r * 1.6) for u, v, r in covers]
             + [
-                (shelter[0] + 1.7, shelter[1] + 1.4, 2.4),
+                (*at(*_right_wing_spot(shelter, 1.7, -1.4)), 2.4),
                 (*gate_mid, 1.6),
                 (*_herd_step(gate_mid, gin, 2.0), 1.8),
             ],
@@ -2831,74 +2980,89 @@ def chicken_farm() -> Sprite:
         0.3,
     )
     back = (RIGHT, BACK_RIGHT, BACK_LEFT, LEFT)
-    _tree(p, *f.at(19.5, 45.4), 2)
+    _tree(p, *f.at(*at(27.4, -7.8)), 2)
     _herd_hedges(p, f, segments, back, inside, land, {}, 2.5, HAWTHORN)
     for i, (a, b) in enumerate(segments):
         skip = ((gate[0] - 1, gate[1] + 1),) if i == FRONT_LEFT else ()
         _edge_tufts(p, f, a, b, -0.7 * _outside(a, b, inside), land, 2.6, skip, (BUTTERCUP,))
-    blocked = [
-        (house_u - 0.6, house_u + house_long + 0.6, house_v - 0.4, house_v + 7.0),
-        (31.6, 39.4, 23.0, 32.0),
-    ]
-    blocked += [(cu - 0.4, cu + 3.0, cv - 0.8, cv + 2.1) for cu, cv, _ in coops]
-    blocked += [(shelter[0] - 0.2, shelter[0] + 3.7, shelter[1] - 0.2, shelter[1] + 3.2)]
-    blocked += [(u - r * 1.1, u + r * 1.1, v - r * 0.6, v + r * 1.4) for u, v, r in covers]
-    blocked += [(pu - 0.3, pu + 3.5, pv - 0.9, pv + 0.9) for pu, pv in perches]
-    blocked += [(u - 0.7, u + 0.7, v - 0.7, v + 0.7) for u, v in feeders + drinkers]
+    blocks = [(house_at, (house_long, house_deep + 6.0), 0.6)]
+    blocks += [(store_at, (4.5, 4.0), 1.6)]
+    blocks += [(c, (2.6, 1.8), 0.6) for c, _ in coops]
+    blocks += [(shelter, (3.5, 3.0), 0.2)] + [(s, (3.2, 0.0), 0.9) for s in perches]
+    rounds = [(u, v, r * 1.2) for u, v, r in covers] + [(*bin_at, 1.6)]
+    rounds += [(u, v, 0.7) for u, v in feeders + drinkers]
+    edge = HERD_REACH - 2.6
 
     def free(u: float, v: float) -> bool:
-        if not (1.4 < u < long - 1.4 and 1.4 < v < deep - 1.4):
+        s, t = _unlattice(inside, (u, v))
+        if max(abs(s), abs(t), abs(s + t)) > edge:
             return False
-        return all(not (u0 < u < u1 and v0 < v < v1) for u0, u1, v0, v1 in blocked)
+        for corner, (long, deep), margin in blocks:
+            bu, bv = _right_wing_local(corner, (s, t))
+            if -margin < bu < long + margin and -margin < bv < deep + margin:
+                return False
+        return all(math.hypot(u - ru, v - rv) > r for ru, rv, r in rounds)
 
-    centres = [
-        (house_u + house_long * t, house_v - 2.0, 2.2, 3, "mixed")
-        for t in (0.1, 0.3, 0.5, 0.7, 0.9)
-    ]
+    centres = [(*front(k, 2.0), 2.2, 3, "mixed") for k in (0.1, 0.3, 0.5, 0.7, 0.9)]
     centres += [(u, v, 1.9, 4, "peck") for u, v in feeders[:4]]
     centres += [(u, v, 1.4, 2, "dust") for u, v in dust_baths[:2]] + [
         (u, v, 2.0, 2, "stand") for u, v in dust_baths[:2]
     ]
     centres += [
-        (shelter[0] + 1.7, shelter[1] - 0.8, 2.0, 4, "mixed"),
-        (feeders[4][0], feeders[4][1], 2.4, 4, "peck"),
+        (*at(*_right_wing_spot(shelter, 1.7, -0.8)), 2.0, 4, "mixed"),
+        (*feeders[4], 2.4, 4, "peck"),
     ]
-    centres += [(cu + 1.3, cv - 1.4, 1.8, 2, "mixed") for cu, cv, _ in coops]
+    centres += [(*at(*_right_wing_spot(c, 1.3, -1.4)), 1.8, 2, "mixed") for c, _ in coops]
     centres += [(u + 0.2, v - r - 0.8, 1.6, 2, "mixed") for u, v, r in covers]
-    centres += [(rng.uniform(4, 36), rng.uniform(3, 20), 2.5, 1, "mixed") for _ in range(5)]
+    while len(centres) < 25:
+        s, t = rng.uniform(-24.0, 2.0), rng.uniform(-20.0, 20.0)
+        if abs(s + t) < 24.0:
+            centres.append((*at(s, t), 2.5, 1, "mixed"))
     birds = _flock(centres, rng, free)
     cocks = [
-        (11.2, 19.4, COCKEREL, "cock", 0.3),
-        (29.6, 9.8, COCKEREL, "cock", math.pi - 0.2),
-        (21.6, 33.0, COCKEREL, "cock", 0.5),
+        (*at(0.8, -9.3), COCKEREL, "cock", 0.3),
+        (*at(-15.4, 14.1), COCKEREL, "cock", math.pi - 0.2),
+        (*at(17.5, -3.0), COCKEREL, "cock", 0.5),
     ]
-    things: list[tuple[float, tuple]] = [
-        (u - v, ("hen", (u, v, pl, pose, h))) for u, v, pl, pose, h in birds + cocks
-    ]
-    for cu, cv, roof in coops:
-        things.append((cu + 2.6 - cv, ("coop", cu, cv, roof)))
-    for pu, pv in perches:
-        things.append((pu + 2.8 - pv - 0.5, ("perch", pu, pv)))
-    things.append((shelter[0] + 3.5 - shelter[1], ("shelter",)))
+
+    def ahead(spot: Spot) -> bool:
+        """Whether a ground spot (u, v) stands before the henhouse, so is drawn after it."""
+        bu, bv = _right_wing_local(house_at, _unlattice(inside, spot))
+        return bv < 0 or bu > house_long
+
+    behind: list[tuple[float, tuple]] = []
+    before: list[tuple[float, tuple]] = []
+
+    def add(spot: Spot, item: tuple) -> None:
+        (before if ahead(spot) else behind).append((f.at(*spot)[1], item))
+
+    for u, v, pl, pose, h in birds + cocks:
+        add((u, v), ("hen", (u, v, pl, pose, h)))
+    for c, roof in coops:
+        add(at(*_right_wing_spot(c, 2.6, 0.0)), ("coop", c, roof))
+    for c in perches:
+        add(at(*_right_wing_spot(c, 3.2, -0.5)), ("perch", c))
+    add(at(*_right_wing_spot(shelter, 3.5, 0.0)), ("shelter",))
     for u, v in feeders:
-        things.append((u - v, ("feeder", u, v)))
+        add((u, v), ("feeder", u, v))
     for u, v in drinkers:
-        things.append((u - v, ("drinker", u, v)))
+        add((u, v), ("drinker", u, v))
     for u, v, r in covers:
-        things.append((u - v, ("cover", u, v, r)))
-    things.append((house_u + house_long - house_v, ("house",)))
-    things.append((36.0 - 30.0, ("bin",)))
-    things.append((33.0 + 4.5 - 24.5, ("store",)))
+        add((u, v), ("cover", u, v, r))
+    add(bin_at, ("bin",))
+    add(at(*_right_wing_spot(store_at, 4.5, 0.0)), ("store",))
     perch_mix = [RUSSET_HEN, WHITE_HEN, BLACK_HEN, GOLDEN_HEN, RUSSET_HEN]
-    for _, item in sorted(things, key=lambda t: t[0]):
+
+    def draw(item: tuple) -> None:
         kind = item[0]
         if kind == "hen":
             u, v, pl, pose, h = item[1]
             hen(p, *f.at(u, v), pl, h, pose, rng)
         elif kind == "coop":
-            _coop(p, f, item[1], item[2], item[3])
+            _coop(p, turned(item[1]), 0, 0, item[2])
         elif kind == "perch":
-            _perch(p, f, item[1], item[2])
+            g = turned(item[1])
+            _perch(p, g, 0, 0)
             for n, (t, side, z) in enumerate(
                 (
                     (0.6, 0.0, 1.2),
@@ -2908,22 +3072,26 @@ def chicken_farm() -> Sprite:
                     (2.3, -0.35, 0.65),
                 )
             ):
-                x, y = f.at(item[1] + t, item[2] + side, z)
+                x, y = g.at(t, side, z)
                 hen(p, x, y + 0.04 * M, perch_mix[n], 0.0 if n % 2 else math.pi, "stand", rng)
         elif kind == "shelter":
-            _shelter(p, f, *shelter)
+            _shelter(p, turned(shelter), 0, 0)
         elif kind == "feeder":
             _tube_feeder(p, f, item[1], item[2])
         elif kind == "drinker":
             _drinker(p, f, item[1], item[2])
         elif kind == "cover":
             _bush(p, *f.at(item[1], item[2]), item[3], rng, HAWTHORN)
-        elif kind == "house":
-            _henhouse(p, f, house_u, house_v, house_long, rng)
         elif kind == "bin":
-            _feed_bin(p, f, 36.0, 30.0, 7.5, (196, 200, 202))
+            _feed_bin(p, f, *bin_at, 7.5, (196, 200, 202))
         elif kind == "store":
-            _feed_store(p, f, 33.0, 24.5, rng)
+            _feed_store(p, turned(store_at), 0, 0, rng)
+
+    for _, item in sorted(behind, key=lambda t: t[0]):
+        draw(item)
+    _henhouse(p, turned(house_at), 0, 0, house_long, rng)
+    for _, item in sorted(before, key=lambda t: t[0]):
+        draw(item)
     way = (gate[0] - 2.0, gate[1] + 2.0)
     _herd_hedges(p, f, segments, (FRONT_RIGHT, FRONT_LEFT), inside, land, {FRONT_LEFT: (way,)}, 3.4)
     return p.sprite()
@@ -3273,60 +3441,63 @@ def _guard(
 
 
 def mink_farm() -> Sprite:
-    """A mink ranch sitting in the green countryside: six long low sheds of dark felt on posts
-    in rows, open along their sides over wire pens raised on legs with a nest box on each, on
-    sand raked ragged between them, inside the game's fence, with bushes and rank grass of the
-    hedgerow along its edges; beside them, behind a guard fence of fine mesh across the cell,
-    the rancher's cream weatherboarded house with a white picket fence round its front garden
-    and a path from its gate, and behind it the brown feed house with its fish barrels and a
-    white cold store, the ground trodden at their doors, a hedge and a tree behind them, a track
-    to the gate in the guard fence; the
-    feed cart out on an alley, and dark brown mink, drawn twice their size (BEAST), running and
-    sitting up on the sand by the pens."""
+    """A mink ranch sitting in the green countryside, laid out along the cell's back-right edge's
+    way (_lattice) on one frame turned to it (yards.RIGHT_WING): along its front the rancher's
+    cream weatherboarded house facing the gate in the game's fence across its front garden, a
+    white picket fence round it and a path from its gate to the road, with the brown feed house
+    and its fish barrels on one side and a white cold store on the other, the ground trodden at
+    their doors; behind them a guard fence of fine mesh parallel to them, running out to the
+    game's fence at both ends, with a gate the feed cart's track runs through; and behind that
+    six long low sheds of dark felt on posts in even rows side by side, their ends in line, open
+    along their sides over wire pens raised on legs with a nest box on each, on sand raked
+    ragged between them, bushes and rank grass of the hedgerow along the cell's edges and a
+    tree either side; the feed cart out on an alley, and dark brown mink, drawn twice their size
+    (BEAST), running and sitting up on the sand by the pens."""
     rng = random.Random(11)
     land = random.Random(21)
     side = 41.0
     p = Painter(80, 72, (40, 44))
     f = _holding(side, side)
-    inside = (25.5, 20.5)
-    ring = _herd_hex((20.5, 20.5))
+    middle = (20.5, 20.5)
+    ring = _herd_hex(middle)
     segments = _segments(ring)
-    sheds_u, shed_long = 13.0, 26.5
-    rows = [2.8 + 6.55 * k for k in range(6)]
-    yard_side = (
-        _herd_meet((10.0, 20.0), (10.0, 60.0), ring),
-        _herd_meet((10.0, 20.0), (10.0, -20.0), ring),
-    )
-    back_corner = yard_side[0]
-    gate = (back_corner[1] - 10.5, back_corner[1] - 7.1)
-    gate_mid = _along(*yard_side, sum(gate) / 2)
-    guarded_back = (segments[BACK_RIGHT][0], back_corner)
+    corner = (-HERD_REACH, 0.0)
+    depth = math.sqrt(3) / 2
+
+    def at(s: float, t: float) -> Spot:
+        return _lattice(middle, s, t)
+
+    def on(u: float, v: float) -> Spot:
+        """The ground of the ranch's frame: `u` along the front of the cell down the back-right
+        edge's way from its left-front corner, `v` back from that front."""
+        return at(*_right_wing_spot(corner, u, v))
+
+    def turned(u: float, v: float) -> Frame:
+        return Frame(*f.at(*on(u, v)), RIGHT_WING)
+
+    gate_u = HERD_REACH / 2
+    house_at, feed_at, cold_at = (gate_u - 3.75, 4.6), (22.5, 6.0), (4.0, 6.5)
+    guard_v, shed_long, shed_u = 15.0, 26.5, 2.5
+    sheds = [18.0 + 6.0 * k for k in range(6)]
+    guard_s = corner[0] + guard_v / depth
+    yard_side = (at(guard_s, -FENCE_REACH - guard_s), at(guard_s, FENCE_REACH))
+    cart_u = 26.0
+    start_u = -FENCE_REACH - guard_s + guard_v / math.sqrt(3)
+    gate = (cart_u - 1.7 - start_u, cart_u + 1.7 - start_u)
+    spots = []
+    for v in [*sheds, sheds[-1] + 6.0]:
+        spots += [(*on(a, v - 1.2), 3.6) for a in (3.0, 8.5, 14.0, 19.5, 25.0, 29.5)]
+        spots += [(*on(a, v - 1.2), 1.8) for a in (0.6, 31.5)]
+    _herd_lay(p, f, _herd_rough(spots, land, 6), "sand", 4, 0.55)
     _herd_lay(
         p,
         f,
         _herd_rough(
             [
-                (u, v, 3.6)
-                for u in (14.5, 20.5, 26.5, 32.5, 37.5)
-                for v in (2.2, 9.0, 15.5, 22.0, 28.5, 35.0, 39.0)
-            ]
-            + [(11.8, v, 1.8) for v in (3, 8, 13, 18, 23, 28, 33, 38)],
-            land,
-            6,
-        ),
-        "sand",
-        4,
-        0.55,
-    )
-    _herd_lay(
-        p,
-        f,
-        _herd_rough(
-            [
-                (5.8, 24.4, 2.2),
-                (5.0, 31.6, 2.0),
-                (8.0, 18.0, 1.8),
-                (gate_mid[0] - 1.2, gate_mid[1], 1.8),
+                (*on(feed_at[0] + 2.6, feed_at[1] - 1.4), 2.2),
+                (*on(cold_at[0] + 1.8, cold_at[1] - 1.2), 2.0),
+                (*on(cart_u, guard_v - 1.4), 1.8),
+                (*on(cart_u, guard_v + 1.4), 1.8),
             ],
             land,
             5,
@@ -3338,112 +3509,115 @@ def mink_farm() -> Sprite:
     paths = []
     for off in (-0.5, 0.5):
         paths += _herd_track(
-            [(5.5, 10.0 + off), (7.2, 15.5 + off), (gate_mid[0] - 0.4, gate_mid[1] + off)],
+            [
+                on(feed_at[0] + 2.6, feed_at[1] - 1.8 + off),
+                on(feed_at[0] + 8.0, feed_at[1] - 1.0 + off),
+                on(cart_u + off, guard_v - 0.4),
+                on(cart_u + off, guard_v + 2.4),
+            ],
             0.7,
             land,
         )
-    paths += _herd_track([(5.8, -1.6), (6.3, -3.4), (6.6, -4.6)], 1.1, land, 2.0)
-    _herd_lay(p, f, paths + [(5.8, -1.0, 0.8)], "earth", 3, 0.6)
-    _tree(p, *f.at(-1.6, 37.6), 2)
-    holes = ((-1.0, 2.2), (math.dist(*guarded_back) - 2.0, math.dist(*guarded_back) + 1.0))
-    for a, b in (segments[RIGHT], guarded_back):
-        reach = -(HEDGE_IN_RIGHT if (a, b) == segments[RIGHT] else HEDGE_IN)
-        _hedgerow(p, f, a, b, reach * _outside(a, b, inside), land, holes, 2.5, HAWTHORN)
-    a, b = segments[BACK_RIGHT][1], back_corner
-    _hedgerow(p, f, b, a, 0.0, land, ((-1.0, 1.5),), 2.6, HAWTHORN)
-    a, b = segments[BACK_LEFT]
-    _hedgerow(p, f, a, b, 0.0, land, ((-1.0, 1.0), (math.dist(a, b) - 9.0, 99.0)), 2.6, HAWTHORN)
+    paths += _herd_track(
+        [on(gate_u, 1.2), on(gate_u, -(FENCE_REACH - HERD_REACH) * depth - 0.5)], 1.1, land, 2.0
+    )
+    _herd_lay(p, f, [*paths, (*on(gate_u, 1.2), 0.8)], "earth", 3, 0.6)
+    through = {
+        LEFT: ((-guard_s - 1.2, -guard_s + 1.2),),
+        FRONT_RIGHT: ((guard_s + HERD_REACH - 1.2, guard_s + HERD_REACH + 1.2),),
+    }
+    back = (RIGHT, BACK_RIGHT, BACK_LEFT, LEFT)
+    _herd_hedges(p, f, segments, back, middle, land, through, 2.5, HAWTHORN)
+    for i, (a, b) in enumerate(segments):
+        _edge_tufts(
+            p, f, a, b, -0.8 * _outside(a, b, middle), land, 2.6, through.get(i, ()), (BUTTERCUP,)
+        )
+    mink_: list[list[tuple[float, float, int, bool]]] = []
+    for _ in sheds:
+        about = [
+            (
+                rng.uniform(0.4, 1.8),
+                rng.uniform(-1.5, 4.5),
+                rng.choice((-1, 1)),
+                rng.random() < 0.4,
+            )
+            for _ in range(2)
+        ]
+        about.append(
+            (
+                shed_u + shed_long + rng.uniform(0.4, 0.9),
+                rng.uniform(1.0, 2.6),
+                rng.choice((-1, 1)),
+                rng.random() < 0.5,
+            )
+        )
+        mink_.append(about)
+    block: list[tuple[float, Callable[[], None]]] = [
+        (38.0, lambda: _tree(p, *f.at(*on(-7.0, 38.0)), 2)),
+        (30.0, lambda: _tree(p, *f.at(*on(41.0, 30.0)), 0)),
+    ]
+    for k, v in enumerate(sheds):
+        block.append((v, lambda v=v: _mink_shed(p, turned(shed_u, v), 0, 0, shed_long, rng)))
+        for u, dv, facing, standing in mink_[k]:
+            block.append(
+                (
+                    v + dv - (0.5 if u > shed_u + shed_long else 0.0),
+                    lambda u=u, w=v + dv, facing=facing, standing=standing: _mink(
+                        p, *f.at(*on(u, w)), facing, standing
+                    ),
+                )
+            )
+    block.append((sheds[1] - 1.8, lambda: _feed_cart(p, f, *on(shed_u + 9.0, sheds[1] - 1.8))))
+    for _, draw in sorted(block, key=lambda item: -item[0]):
+        draw()
+    front_shed = turned(shed_u, sheds[0])
+    for s, fur in ((1.6, "dark"), (6.9, "pastel"), (18.3, "dark")):
+        _peeking_mink(p, front_shed, s, 0.05, 1.24, fur)
+    for u, fur, heading, pose in (
+        (5.6, "dark", 0.2, "run"),
+        (11.0, "dark", math.pi, "sit"),
+        (14.2, "white", 0.3, "walk"),
+        (19.0, "pastel", math.pi - 0.2, "sit"),
+        (24.0, "dark", math.pi + 0.3, "walk"),
+    ):
+        _ranch_mink(p, *f.at(*on(u, sheds[0] - 1.3)), fur, heading, pose)
     _guard(p, f, *yard_side, land, (gate,))
     _white_gate(p, f, _along(*yard_side, gate[0]), _along(*yard_side, gate[1]), 0.0)
-    _cold_store(p, f, 1.4, 33.4, rng)
-    _feed_house(p, f, 1.6, 25.6, rng)
-    for a, b in (segments[FRONT_LEFT], segments[FRONT_RIGHT]):
-        _edge_tufts(p, f, a, b, 0.8 * _outside(a, b, inside), land, 2.6, (), (BUTTERCUP,))
     _edge_tufts(
         p,
         f,
         *yard_side,
-        0.8 * _outside(*yard_side, inside),
+        -0.8 * _outside(*yard_side, on(gate_u, 5.0)),
         land,
         2.6,
         ((gate[0] - 1, gate[1] + 1),),
         (BUTTERCUP,),
     )
-    mink_: list[tuple[float, float, int, bool]] = []
-    for row in rows:
-        for _ in range(2):
-            mink_.append(
-                (
-                    rng.uniform(10.8, 12.2),
-                    row + rng.uniform(-1.5, 4.5),
-                    rng.choice((-1, 1)),
-                    rng.random() < 0.4,
-                )
-            )
-        mink_.append(
-            (
-                sheds_u + shed_long + rng.uniform(0.4, 0.9),
-                row + rng.uniform(1.0, 2.6),
-                rng.choice((-1, 1)),
-                rng.random() < 0.5,
-            )
+    _ranch_mink(p, *f.at(*on(30.0, guard_v - 1.6)), "dark", math.pi - 0.3, "run")
+    _cold_store(p, turned(*cold_at), 0, 0, rng)
+    _feed_house(p, turned(*feed_at), 0, 0, rng)
+    _ranch_house(p, turned(*house_at), 0, 0, rng)
+    hu, hv = house_at
+    garden = [
+        on(u, v)
+        for u, v in (
+            (hu + 0.1, hv - 0.6),
+            (hu + 0.1, hv - 3.5),
+            (hu + 7.4, hv - 3.5),
+            (hu + 7.4, hv - 0.6),
         )
-    cart = (sheds_u + 9.0, rows[3] - 1.8)
-    drawn: set[int] = set()
-
-    def run_about(behind: float) -> None:
-        for i, (u, v, facing, standing) in sorted(
-            enumerate(mink_), key=lambda t: t[1][0] - t[1][1]
-        ):
-            if i not in drawn and v > behind:
-                _mink(p, *f.at(u, v), facing, standing)
-                drawn.add(i)
-
-    _ranch_mink(p, *f.at(8.6, 16.4), "dark", math.pi - 0.3, "run")
-    for row in reversed(rows):
-        run_about(row + 3.0)
-        if row == rows[3]:
-            _feed_cart(p, f, *cart)
-        _mink_shed(p, f, sheds_u, row, shed_long, rng)
-    for s, fur in ((1.6, "dark"), (6.9, "pastel"), (18.3, "dark")):
-        _peeking_mink(p, f, sheds_u + s, rows[0] + 0.05, 1.24, fur)
-    run_about(-1.0)
-    for u, v, fur, heading, pose in (
-        (16.2, 1.5, "dark", 0.2, "run"),
-        (21.6, 1.7, "dark", math.pi, "sit"),
-        (24.8, 1.2, "white", 0.3, "walk"),
-        (29.6, 1.8, "pastel", math.pi - 0.2, "sit"),
-        (34.4, 1.3, "dark", math.pi + 0.3, "walk"),
-    ):
-        _ranch_mink(p, *f.at(u, v), fur, heading, pose)
-    _ranch_house(p, f, 2.4, 1.4, rng)
-    garden = [(2.5, 0.8), (2.5, -2.1), (9.6, -2.1), (9.6, 0.8)]
-    for (a, b), gaps in zip(pairwise(garden), ((), ((2.8, 4.0),), ()), strict=True):
+    ]
+    for (a, b), gaps in zip(pairwise(garden), ((), ((3.15, 4.15),), ()), strict=True):
         _picket(p, f, a, b, gaps)
-    for k, (bu, bv) in enumerate(((3.0, -1.6), (9.0, -0.4), (2.9, -0.3))):
-        _bush(p, *f.at(bu, bv), 0.7 + 0.15 * k, rng, (232, 120, 150) if k == 1 else HAWTHORN)
-    _ranch_mink(p, *f.at(7.6, -1.0), "dark", 0.0, "sit")
-    _mink_sign(p, f, 6.6, -3.0)
-    a, b = segments[FRONT_LEFT]
-    _hedgerow(
-        p,
-        f,
-        a,
-        b,
-        -HEDGE_IN * _outside(a, b, inside),
-        land,
-        ((-1.0, 20.0), (math.dist(a, b) - 2.2, 99.0)),
-        3.6,
-    )
-    a, b = segments[FRONT_RIGHT]
-    _hedgerow(
-        p,
-        f,
-        a,
-        b,
-        -HEDGE_IN * _outside(a, b, inside),
-        land,
-        ((-1.0, 2.2), (math.dist(a, b) - 2.2, 99.0)),
-        3.6,
-    )
+    for k, (bu, bv) in enumerate(((0.6, -3.0), (6.8, -1.8), (0.5, -1.7))):
+        _bush(
+            p,
+            *f.at(*on(hu + bu, hv + bv)),
+            0.7 + 0.15 * k,
+            rng,
+            (232, 120, 150) if k == 1 else HAWTHORN,
+        )
+    _ranch_mink(p, *f.at(*on(hu + 5.4, hv - 2.4)), "dark", 0.0, "sit")
+    _mink_sign(p, f, *on(gate_u - 2.2, 0.2))
+    _herd_hedges(p, f, segments, (FRONT_RIGHT,), middle, land, through, 3.6)
     return p.sprite()

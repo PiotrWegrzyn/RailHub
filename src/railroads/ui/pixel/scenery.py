@@ -579,21 +579,25 @@ class Scenery:
 
 
 # The fence round each kind of building (railroads.ui.pixel.art.fences): each kind of home its
-# own, what grows from the land a timber one, and everything else iron railings; and what stands
-# in no fence at all, the camps deep in the woods.
-HOME_FENCES = {
+# own, the farms whose fields are parted inside the same fence or wall that runs round them, what
+# else grows from the land a timber one, and everything else iron railings; and what stands in no
+# fence at all, the camps deep in the woods.
+OWN_FENCES = {
     BuildingKind.HOUSE: "picket",
     BuildingKind.TENEMENT: "brick",
     BuildingKind.FLATS: "hedge",
     BuildingKind.SKYSCRAPER: "steel",
+    BuildingKind.CATTLE_RANCH: "white",
+    BuildingKind.PIG_FARM: "red",
+    BuildingKind.SHEEP_FARM: "stone",
 }
 UNFENCED = frozenset(IN_THE_WOODS)
 
 
 def fence_style(kind: BuildingKind) -> str:
     """The style of the fence round a building of `kind`."""
-    if kind in HOME_FENCES:
-        return HOME_FENCES[kind]
+    if kind in OWN_FENCES:
+        return OWN_FENCES[kind]
     return "rail" if kind in GROWN_FROM_LAND else "iron"
 
 

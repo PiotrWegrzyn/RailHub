@@ -1,6 +1,6 @@
 """The sheep farm: a hill farm sitting in the green hills, its land walled round along the six
 edges of its cell, level with the roads, and parted by dry-stone walls running mostly the same
-ways into irregular fields and a round fold, measured in metres by the
+ways into irregular fields and a fold, measured in metres by the
 house (parts.METRE), the sheep and the sheepdog drawn twice their size (parts.BEAST) and the
 shepherd and the shearer half as big again, so they show among the flock. The land's own grass
 runs on under it: only the ground trodden bare at the gates, the trough and the yard is drawn,
@@ -15,6 +15,7 @@ from railroads.ui.pixel.art.aircraft import _air_layer
 from railroads.ui.pixel.art.furs_and_cocoa import _cast, _disc, _gable_roof, _oval_glaze
 from railroads.ui.pixel.art.grounds import lay
 from railroads.ui.pixel.art.herds import (
+    FENCE_HEX,
     LIGHT_TONE,
     SHADE_TONE,
     Pose,
@@ -50,6 +51,7 @@ from railroads.ui.pixel.art.homes import (
 )
 from railroads.ui.pixel.art.painter import RGB, Painter, Point, Sprite, shade
 from railroads.ui.pixel.art.parts import BEAST, METRE, _bar, _turned
+from railroads.ui.pixel.art.yards import RIGHT_WING
 
 M = METRE
 
@@ -64,7 +66,8 @@ WALL_GAP: RGB = (70, 68, 64)
 WALL_LICHEN: tuple[RGB, ...] = ((190, 184, 136), (150, 160, 118), (206, 202, 182))
 WALL_MOSS: RGB = (84, 108, 54)
 CAST: RGB = (24, 22, 30)
-GATE_OAK: RGB = (182, 174, 152)
+GATE_OAK: RGB = (150, 112, 76)
+GATE_POST: RGB = (112, 84, 58)
 GORSE: RGB = (236, 200, 60)
 HAWTHORN: RGB = (240, 236, 222)
 
@@ -136,6 +139,25 @@ def _sheep_resampled(points: list[Ground], step: float) -> list[tuple[float, flo
 # fields end.
 SHEEP_HALF = 29.8
 SHEEP_TOP = SHEEP_HALF * 0.577
+
+
+def _sheep_to_fence(start: Point, toward: Point) -> Point:
+    """Where a wall from `start` heading through `toward` (painter units round the anchor) meets
+    the fence the game draws round the cell (herds.FENCE_HEX), so that it joins it."""
+    top = FENCE_HEX * math.tan(math.pi / 6)
+    dx, dy = toward[0] - start[0], toward[1] - start[1]
+
+    def inside(k: float) -> bool:
+        x, y = start[0] + dx * k, start[1] + dy * k
+        return abs(x) <= FENCE_HEX and abs(y) <= top - abs(x) * top / 2 / FENCE_HEX
+
+    low, high = 0.0, 1.0
+    while inside(high):
+        high *= 2
+    for _ in range(40):
+        mid = (low + high) / 2
+        low, high = (mid, high) if inside(mid) else (low, mid)
+    return start[0] + dx * low, start[1] + dy * low
 
 
 def _sheep_ground(f: Frame, x: float, y: float) -> Ground:
@@ -379,16 +401,16 @@ class SheepWall:
 
 
 def _sheep_gatepost(p: Painter, f: Frame, u: float, v: float) -> None:
-    """A gatepost of a single tall stone, 1.7 m high, green with moss at its foot."""
-    _hall(p, f, (u - 0.2, u + 0.2, v - 0.2, v + 0.2), 0, 1.65, shade(WALL_STONE, 1.06))
+    """A gatepost of squared oak 1.6 m high under a sloping cap, green with moss at its foot."""
+    _hall(p, f, (u - 0.16, u + 0.16, v - 0.16, v + 0.16), 0, 1.55, GATE_POST)
     _hall(
         p,
         f,
-        (u - 0.23, u + 0.23, v - 0.23, v + 0.23),
-        1.6,
-        1.7,
-        shade(WALL_STONE, 1.12),
-        shade(WALL_STONE, 1.25),
+        (u - 0.19, u + 0.19, v - 0.19, v + 0.19),
+        1.55,
+        1.62,
+        shade(GATE_POST, 0.9),
+        shade(GATE_POST, 1.2),
     )
     x, y = f.at(u, v, 0.15)
     p.glaze(
@@ -404,8 +426,8 @@ def _sheep_gatepost(p: Painter, f: Frame, u: float, v: float) -> None:
 
 
 def _sheep_gate(p: Painter, f: Frame, hinge: Ground, latch: Ground, swing: float = 0.0) -> None:
-    """A five-barred field gate of oak weathered silver-grey, hung on a stone post at `hinge`,
-    shutting against one at `latch`, swung `swing` radians open."""
+    """A five-barred field gate of weathered oak, hung on an oak post at `hinge`, shutting
+    against one at `latch`, swung `swing` radians open."""
     du, dv = latch[0] - hinge[0], latch[1] - hinge[1]
     c, s = math.cos(swing), math.sin(swing)
     eu, ev = hinge[0] + du * c + dv * s, hinge[1] - du * s + dv * c
@@ -803,7 +825,7 @@ def _sheep_farmhouse(p: Painter, f: Frame, u: float, v: float, rng: random.Rando
     stack at each gable, a stone porch with its own little slate roof over a green boarded
     door, geraniums in pots either side of it and a bench by the wall."""
     long, deep, high, rise = 13.0, 6.2, 5.0, 3.5
-    g = Frame(*f.at(u, v))
+    g = f.moved(u, v)
     _cast(p, g, (0, long, 0, deep), high + rise * 0.6)
     lit, side = _hall(p, g, (0, long, 0, deep), 0, high, FIELDSTONE)
     for face, width in ((lit, long), (side, deep)):
@@ -878,7 +900,7 @@ def _sheep_porch(p: Painter, g: Frame, s: float, rng: random.Random) -> None:
     """A stone porch 2.2 m wide jutting 1.5 m from the house's lit wall at `s` along it, its
     gable to the front under a slate roof, a green boarded door in it."""
     wide, out, high = 2.2, 1.5, 2.5
-    pg = Frame(*g.at(s, -out))
+    pg = g.moved(s, -out)
     lit, side = _hall(p, pg, (0, wide, 0, out), 0, high, FIELDSTONE)
     _rubble(p, Wall(lit, wide, high), 0, high, rng)
     _rubble(p, Wall(side, out, high), 0, high, rng)
@@ -1017,7 +1039,7 @@ def _sheep_woolpack(
     """A woolpack standing on (u, v): a bale of hessian a metre square and 1.5 m high packed
     hard with fleeces so its sides bulge, sewn up along its top with its corners tied in ears,
     the farm's name stencilled on it in blue."""
-    g = Frame(*f.at(u - 0.5, v - 0.5))
+    g = f.moved(u - 0.5, v - 0.5)
     if z <= 0:
         _cast(p, g, (0, 1, 0, 1), tall * 0.8)
     lit, side = _hall(p, g, (0, 1, 0, 1), z, z + tall - 0.1, HESSIAN, None)
@@ -1046,7 +1068,7 @@ def _sheep_wool_barn(p: Painter, f: Frame, u: float, v: float, rng: random.Rando
     woolpack swinging up on its rope, an owl hole under the apex, and a deep roof of golden
     thatch."""
     long, deep, high, rise = 12.5, 7.5, 5.2, 4.4
-    g = Frame(*f.at(u, v))
+    g = f.moved(u, v)
     _cast(p, g, (0, long, 0, deep), high + rise * 0.6)
     lit, side = _hall(p, g, (0, long, 0, deep), 0, high, FIELDSTONE)
     for face, width in ((lit, long), (side, deep)):
@@ -1094,7 +1116,7 @@ def _sheep_shearing_shed(p: Painter, f: Frame, u: float, v: float, rng: random.R
     slate on an oak beam: in its shade fleeces rolled on the slatted wool table and heaped on
     the floor."""
     long, deep, front, back = 8.0, 5.0, 2.6, 3.9
-    g = Frame(*f.at(u, v))
+    g = f.moved(u, v)
     a = g.at
     _cast(p, g, (0, long, 0, deep), back * 0.8)
     p.polygon(
@@ -1151,7 +1173,7 @@ def _sheep_shearing(p: Painter, f: Frame, u: float, v: float) -> None:
     """Clipping out in the yard: a board of planks laid on the ground, the shearer in his white
     shirt bent over a ewe sat up on her rump, her fleece falling away from her in one piece, and
     the fleeces clipped so far rolled up beside them."""
-    g = Frame(*f.at(u, v))
+    g = f.moved(u, v)
     _hall(p, g, (0, 2.8, 0, 2.4), 0, 0.12, PLANK, shade(PLANK, 1.3))
     for t in (0.6, 1.2, 1.8):
         _bar(p, g.at(0.05, t, 0.12), g.at(2.75, t, 0.12), 0.03 * M, shade(PLANK, 0.95))
@@ -1189,7 +1211,7 @@ def _sheep_trough(p: Painter, f: Frame, u: float, v: float) -> None:
     """A trough hewn from one long stone, full of water from the spring that runs into it by an
     iron pipe, drawn half as big again as it stands so it shows among the flock."""
     long, deep, high = 3.0, 1.1, 0.8
-    g = Frame(*f.at(u, v))
+    g = f.moved(u, v)
     _cast(p, g, (0, long, 0, deep), high)
     lit, _ = _hall(
         p, g, (0, long, 0, deep), 0, high, shade(WALL_STONE, 1.02), shade(WALL_STONE, 1.1)
@@ -1219,7 +1241,7 @@ def _sheep_trough(p: Painter, f: Frame, u: float, v: float) -> None:
 def _sheep_cart(p: Painter, f: Frame, u: float, v: float) -> None:
     """A two-wheeled farm cart painted blue with red wheels, its shafts let down to the ground,
     loaded with three woolpacks for the wool merchant."""
-    g = Frame(*f.at(u, v))
+    g = f.moved(u, v)
     long, wide, bed = 3.2, 1.8, 1.05
     a = g.at
     for t in (0.35, 1.45):
@@ -1246,10 +1268,11 @@ def _sheep_cart(p: Painter, f: Frame, u: float, v: float) -> None:
 def sheep_farm() -> Sprite:
     """A hill sheep farm sitting in the green hills, filling its cell: the land's own grass inside
     the game's fence, parted by dry-stone walls of grey fieldstone that wander across it the ways
-    of the cell's edges into irregular fields, with a round stone fold in one of them, gates of
-    silvered oak hung on stone posts, and rank grass and gorse along their feet; the grass
-    trodden to mud at the gates and round the stone trough, the yard trodden bare and the ruts
-    of a cart track running in from the edge of the land. At
+    of the cell's edges into irregular fields and run on into the same wall the game builds round
+    it (fences, scenery.fence_style), with a fold built against two of them, field gates of oak
+    hung on oak posts, and rank grass and gorse along their feet; the grass trodden to mud at
+    the gates and round the stone trough, the yard trodden bare and the ruts of a cart track
+    running in from the gate in the wall round it through the fields to the yard. At
     its back the farmstead in a row: the long fieldstone farmhouse under blue slate, the open
     shearing shed with ewes penned in hurdles before it and a shearer clipping one out on a
     board in the yard, and the thatched wool barn, woolpacks stacked by its cart doors and
@@ -1270,46 +1293,72 @@ def sheep_farm() -> Sprite:
     def wall(points: list[Point], wander: float = 0.0, high: float = 1.3) -> SheepWall:
         return SheepWall(_sheep_course(f, points, stone, wander), stone, high=high)
 
-    yard_a = wall([(-26.35, -10.52), (-6.6, -4.81)], 0.25)
+    yard_a = wall([_sheep_to_fence((-6.6, -4.81), (-26.35, -10.52)), (-6.6, -4.81)], 0.25)
     yard_b = wall([(-3.5, -3.91), (6.0, -1.17)], 0.25)
-    yard_c = wall([(9.1, -0.27), (11.8, 0.51), (11.8, 5.0), (28.6, edge(28.6))], 0.25)
+    yard_c = wall(
+        [(9.1, -0.27), (11.8, 0.51), (11.8, 5.0), _sheep_to_fence((11.8, 5.0), (27.0, edge(27.0)))],
+        0.25,
+    )
     split_a = wall([(1.0, -2.61), (-6.3, -0.5)], 0.25)
     split_b = wall(
-        [(-9.4, 0.4), (-11.5, 1.0), (-11.5, 3.41), (-17.0, 5.0), (-17.0, edge(-17))], 0.25
+        [
+            (-9.4, 0.4),
+            (-11.5, 1.0),
+            (-11.5, 3.41),
+            (-20.0, 5.87),
+            _sheep_to_fence((-20.0, 5.87), (-20.0, edge(-20.0))),
+        ],
+        0.25,
     )
     cross_a = wall([(-11.5, 1.0), (-4.9, 2.9)], 0.25)
-    cross_b = wall([(-1.8, 3.8), (1.0, 4.61), (1.0, 8.0), (18.03, edge(18.03))], 0.25)
-    fold_at, fold_r = (34.5, 17.2), 3.2
-    fold = SheepWall(
-        [
-            (fold_at[0] + fold_r * math.cos(a), fold_at[1] + fold_r * math.sin(a))
-            for a in [2 * math.pi * k / 10 + 0.2 for k in range(10)]
-        ],
-        stone,
-        ((13.6, 15.6),),
-        closed=True,
-        high=1.2,
+    cross_b = wall(
+        [(-1.8, 3.8), (1.0, 4.61), (1.0, 8.0), _sheep_to_fence((1.0, 8.0), (16.4, edge(16.4)))],
+        0.25,
     )
-    walls = [yard_a, yard_b, yard_c, split_a, split_b, cross_a, cross_b, fold]
+    fold_at = (3.25, 7.0)
+    fold_a = wall([(1.0, 4.61), (5.5, 5.91), (5.5, 6.75)], 0.1)
+    fold_b = wall([(5.5, 8.45), (5.5, 9.3)], 0.1)
+    walls = [yard_a, yard_b, yard_c, split_a, split_b, cross_a, cross_b, fold_a, fold_b]
+    stead = Frame(*f.at(13.71, 33.17), RIGHT_WING)
+
+    def depth(g: Frame, u: float, v: float) -> float:
+        """How near the viewer the ground (u, v) of `g` stands, in the measure of `f` (u - v)."""
+        return (g.at(u, v)[1] - f.y) * 2 / M
+
+    def on_stead(x: float, y: float) -> Point:
+        """Where the ground drawn at (x, y) before the farmstead its row lies on its row."""
+        a, b = (x - f.x) / M, (y - f.y) * 2 / M
+        return stead.at((a + b) / 2 - 17.0, (a - b) / 2 - 35.4)
+
     gates = (
         ((yard_a.at(yard_a.line[-1][2]), yard_b.at(0.0)), 0.0),
         ((yard_b.at(yard_b.line[-1][2]), yard_c.at(0.0)), 0.0),
         ((split_a.at(split_a.line[-1][2]), split_b.at(0.0)), 1.0),
         ((cross_a.at(cross_a.line[-1][2]), cross_b.at(0.0)), -1.25),
+        ((fold_a.at(fold_a.line[-1][2]), fold_b.at(0.0)), 0.0),
     )
 
     trodden = random.Random(7)
-    track = [(-23.1, 9.9), (-21.0, 6.0), (-17.5, 1.0), (-12.5, -2.2), (-5.0, -4.4), (0.6, -5.8)]
+    gate_in = (-FENCE_HEX / 2, FENCE_HEX * math.tan(math.pi / 6) * 3 / 4)
+    track = [
+        gate_in,
+        (-12.0, 9.5),
+        (-6.5, 5.6),
+        (-3.35, 3.35),
+        (1.5, 1.3),
+        (7.55, -0.72),
+        (9.0, -2.6),
+    ]
     for k, off in enumerate((-0.55, 0.55)):
         _sheep_worn(p, _sheep_strip(f, track, 0.9, off), "earth", 0.9, 20 + k, 0.4)
     lay(
         p,
         [
-            (-5.8, -11.6),
-            (5.0, -6.8),
-            (12.6, -2.8),
-            (22.4, 2.4),
-            (25.0, 5.8),
+            on_stead(-5.8, -11.6),
+            on_stead(5.0, -6.8),
+            on_stead(12.6, -2.8),
+            on_stead(22.4, 2.4),
+            on_stead(25.0, 5.8),
             (20.6, 7.8),
             (13.6, 6.4),
             (12.6, 4.4),
@@ -1321,18 +1370,23 @@ def sheep_farm() -> Sprite:
         "earth",
         seed=24,
     )
-    for k, (x, y, r) in enumerate(((-0.8, -8.2, 1.4), (13.6, 2.8, 1.8), (5.2, -5.6, 1.8))):
+    for k, (x, y, r) in enumerate(
+        ((*on_stead(-0.8, -8.2), 1.4), (13.6, 2.8, 1.8), (*on_stead(5.2, -5.6), 1.8))
+    ):
         _sheep_worn(p, _sheep_patch(f, x, y, r, trodden), "mud", 0.85, 30 + k, 0.6)
     for k, ((hinge, latch), _) in enumerate(gates, 1):
         x, y = f.at((hinge[0] + latch[0]) / 2, (hinge[1] + latch[1]) / 2)
         _sheep_worn(p, _sheep_patch(f, x, y, 2.2, trodden), "mud", 0.8, 40 + k, 0.7)
     _sheep_worn(p, _sheep_patch(f, -10.4, -3.6, 2.6, trodden), "mud", 0.85, 50, 0.8)
-    _sheep_worn(p, _sheep_patch(f, *f.at(*fold_at), 2.4, trodden), "earth", 0.6, 51, 0.8)
+    _sheep_worn(p, _sheep_patch(f, *fold_at, 2.4, trodden), "earth", 0.6, 51, 0.8)
+    _sheep_worn(
+        p, _sheep_patch(f, gate_in[0] + 0.8, gate_in[1] - 1.2, 2.0, trodden), "mud", 0.8, 52, 0.7
+    )
     for each in walls:
         each.cast(p, f)
-    _sheep_farmhouse(p, f, 2.0, 34.4, rng)
-    _sheep_shearing_shed(p, f, 17.0, 35.4, rng)
-    _sheep_wool_barn(p, f, 26.8, 33.0, rng)
+    _sheep_farmhouse(p, stead, -15.0, -1.0, rng)
+    _sheep_shearing_shed(p, stead, 0.0, 0.0, rng)
+    _sheep_wool_barn(p, stead, 9.8, -2.4, rng)
 
     things: list[Item] = []
     for each in walls:
@@ -1342,7 +1396,14 @@ def sheep_farm() -> Sprite:
         things.append(((u0 + u1 - v0 - v1) / 2, lambda g=gate, s=swing: _sheep_gate(p, f, *g, s)))
     fleeces = (FLEECE, FLEECE, FLEECE, FLEECE_GREY, FLEECE_CREAM)
 
-    def ewe(u: float, v: float, pose: str, look: float | None = None, metre: float = 0.0) -> None:
+    def ewe(
+        u: float,
+        v: float,
+        pose: str,
+        look: float | None = None,
+        metre: float = 0.0,
+        g: Frame = f,
+    ) -> None:
         if look is None:
             look = rng.uniform(-0.6, 0.6) + (math.pi if rng.random() < 0.5 else 0.0)
         size = metre or BEAST * rng.uniform(0.94, 1.04)
@@ -1350,7 +1411,10 @@ def sheep_farm() -> Sprite:
         fleece = rng.choice(fleeces) if grown else FLEECE
         smit = SMIT if rng.random() < 0.25 and grown and pose != "shorn" else None
         things.append(
-            (u - v, lambda: sheep_beast(p, *f.at(u, v), look, pose, rng, size, fleece, smit))
+            (
+                depth(g, u, v),
+                lambda: sheep_beast(p, *g.at(u, v), look, pose, rng, size, fleece, smit),
+            )
         )
 
     def lamb(u: float, v: float, look: float, pose: str = "stand") -> None:
@@ -1408,32 +1472,34 @@ def sheep_farm() -> Sprite:
         (28.0, 19.0, "graze"),
         (39.0, 15.6, "graze"),
         (40.0, 19.8, "stand"),
-        (30.2, 16.0, "lie"),
+        (32.2, 18.9, "lie"),
     ):
         ewe(u, v, pose)
     lamb(27.0, 20.2, 0.0)
     lamb(26.2, 18.2, math.pi, "lie")
-    for u, v, pose in ((33.8, 16.4, "stand"), (35.4, 18.4, "lie"), (35.0, 15.6, "graze")):
+    for u, v, pose in ((31.1, 14.1, "stand"), (33.5, 13.8, "lie"), (33.1, 12.9, "graze")):
         ewe(u, v, pose)
-    for u, v in ((13.4, 31.6), (11.0, 30.2), (15.6, 29.0)):
-        ewe(u, v, "shorn")
-    pen = [(17.4, 31.0), (21.2, 31.0), (21.2, 34.8), (17.4, 34.8)]
+    for u, v in ((-3.6, -3.8), (-6.0, -5.2), (-1.4, -6.4)):
+        ewe(u, v, "shorn", g=stead)
+    pen = [(0.4, -4.4), (4.2, -4.4), (4.2, -0.6), (0.4, -0.6)]
     for a, b in pairwise([*pen, pen[0]]):
-        key = (a[0] + b[0] - a[1] - b[1]) / 2
-        things.append((key, lambda a=a, b=b: _sheep_hurdles(p, f, a, b)))
-    for u, v, pose in ((18.4, 32.4, "stand"), (19.4, 33.8, "stand"), (20.2, 32.0, "graze")):
-        ewe(u, v, pose, math.pi + rng.uniform(-0.3, 0.3))
-    things.append((22.0 - 32.0, lambda: _sheep_shearing(p, f, 21.8, 32.0)))
-    things.append((36.2 - 27.0, lambda: _sheep_cart(p, f, 33.0, 27.0)))
+        key = depth(stead, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+        things.append((key, lambda a=a, b=b: _sheep_hurdles(p, stead, a, b)))
+    for u, v, pose in ((1.4, -3.0, "stand"), (2.4, -1.6, "stand"), (3.2, -3.4, "graze")):
+        ewe(u, v, pose, math.pi + rng.uniform(-0.3, 0.3), g=stead)
+    things.append((depth(stead, 5.0, -3.4), lambda: _sheep_shearing(p, stead, 4.8, -3.4)))
+    things.append((depth(stead, 19.2, -8.4), lambda: _sheep_cart(p, stead, 16.0, -8.4)))
     for wu, wv in (
-        (28.0, 31.6),
-        (29.1, 31.2),
-        (28.4, 30.1),
-        (30.2, 31.5),
-        (37.6, 31.2),
-        (38.7, 31.5),
+        (11.0, -3.8),
+        (12.1, -4.2),
+        (11.4, -5.3),
+        (13.2, -3.9),
+        (20.6, -4.2),
+        (21.7, -3.9),
     ):
-        things.append((wu - wv, lambda wu=wu, wv=wv: _sheep_woolpack(p, f, wu, wv)))
+        things.append(
+            (depth(stead, wu, wv), lambda wu=wu, wv=wv: _sheep_woolpack(p, stead, wu, wv))
+        )
     for x, y, r, blossom in (
         (-29.4, 0.4, 1.1, GORSE),
         (-28.8, 6.8, 1.0, None),
