@@ -1,7 +1,7 @@
-"""The big shoe factory under its giant boot, and the parts of the works of the crafts grown into
-industry drawn in painter units, which the big carpet weaver, saddler and tannery (craft_works)
-and the mega works are built from: lines of carpets airing and their sashes, tannery drying lofts
-and their doors, a horse-gin bark mill, vans and wagons."""
+"""Parts of the works of the crafts grown into industry drawn in painter units, which the big
+shoe factory, carpet weaver, saddler and tannery (craft_works) and the mega works are built from:
+lines of carpets airing and their sashes, tannery drying lofts and their doors, a horse-gin bark
+mill, the shoe works' front, vans and wagons."""
 
 import math
 from collections.abc import Callable
@@ -19,26 +19,17 @@ from railroads.ui.pixel.art.crafts import (
     _weave_hanging,
 )
 from railroads.ui.pixel.art.industry import (
-    OXBLOOD,
     SHOE_BRICK,
     SHOE_LAMPLIT,
-    SHOE_LEATHER,
-    SHOE_SLATE,
     SHOE_TRIM,
     TAN_OAK,
     TAN_OCHRE,
     TAN_ROOF,
     TAN_SLAT,
-    _crates,
-    _on_roof,
     _round_head,
-    _shoe_boot,
-    _shoe_cartons,
-    _shoe_stack,
     _shoe_window,
     _spoked_wheel,
     _stains,
-    _tan_cart,
     _tan_louvres,
 )
 from railroads.ui.pixel.art.painter import (
@@ -46,7 +37,6 @@ from railroads.ui.pixel.art.painter import (
     WINDOW,
     Painter,
     Point,
-    Sprite,
     Top,
     shade,
 )
@@ -54,7 +44,6 @@ from railroads.ui.pixel.art.parts import (
     BEAST,
     METRE,
     _bar,
-    _gable_across,
     _iso,
     _on_wall,
     _patch,
@@ -369,146 +358,6 @@ def _leather_van(p: Painter, x: float, y: float, body: RGB) -> None:
     _spoked_wheel(p, *at(0.75, 0.55), 0.55 * m)
     _bar(p, at(-1.0, 0.8), at(-1.7, 1.05), 0.06 * m, (40, 36, 34))
     _saddle_horse(p, *at(-2.8, 0), SADDLER_BAY, -1, None, m)
-
-
-def big_shoe_factory() -> Sprite:
-    """A boot and shoe works. Its long works of warm brick, 38 by 12 m and four storeys high,
-    has rows of tall windows of small panes between pilasters and cream bands, stitching benches
-    lit behind them, and a slate roof with a strip of glazing; at its corner rises a tower of
-    eight storeys with cream quoins and a balustrade, and on it stands a great gilt boot. Behind its far
-    end a square stack smokes. Beside it the leather store of three storeys, its loading doors
-    stacked under a hoist over a cart of hides from the tannery, and along the works' front the
-    dispatch dock stacked with crates and cartons of shoes, a van of the works backed up to it."""
-    m = METRE
-    p = Painter(56, 50, (28, 34))
-
-    def at(u: float, v: float) -> Point:
-        return _iso(0, 0, (u - 19.5) * m, (v - 6) * m)
-
-    def up(u: float, v: float, z: float) -> Point:
-        x, y = at(u, v)
-        return x, y - z * m
-
-    wall = SHOE_BRICK
-    _crafts_lay(p, at, [(-12, -4.5), (42, -4.5), (42, 3), (-12, 3)], "setts", 59, 2)
-    p.shadow(22, 7, 3)
-    _shoe_stack(p, *at(37, 19), 42 * m)
-    store = p.hall(*at(-8, 9), 12 * m, 10 * m, 11.5 * m, shade(wall, 0.94), None)
-    s_left, s_front, s_right, _ = store
-    _plinth(p, store, 11.5 * m, wall, 0.5 * m)
-    for a, b, tone in ((s_left, s_front, 0.94), (s_front, s_right, 0.74)):
-        for d in (4.0, 7.7):
-            _patch(p, a, b, (0, 1), (d * m, (d + 0.25) * m), shade(SHOE_TRIM, tone))
-    for d0, d1 in ((8.3, 11.5), (4.6, 7.5), (0.8, 3.7)):
-        _patch(p, s_left, s_front, (0.4, 0.6), ((d0 - 0.2) * m, d1 * m), SHOE_TRIM)
-        _patch(p, s_left, s_front, (0.42, 0.58), (d0 * m, d1 * m), shade(SHOE_LEATHER, 0.8))
-        _bar(
-            p,
-            _on_wall(s_left, s_front, 0.5, d0 * m),
-            _on_wall(s_left, s_front, 0.5, d1 * m),
-            0.08 * m,
-            shade(SHOE_LEATHER, 0.5),
-        )
-    for t in (0.15, 0.85):
-        for h0 in (1.4, 5.1, 8.8):
-            _shoe_window(p, s_left, s_front, 12 * m, t, 1.2 * m, (h0 * m, (h0 + 2.0) * m), 0.94)
-    for t in (0.25, 0.75):
-        for h0 in (1.4, 5.1, 8.8):
-            _shoe_window(p, s_front, s_right, 10 * m, t, 1.2 * m, (h0 * m, (h0 + 2.0) * m), 0.74)
-    _gable_across(p, store, 3.4 * m, SHOE_SLATE, shade(wall, 0.94))
-    hx, hy = _on_wall(s_left, s_front, 0.5, -2.6 * m)
-    _patch(p, s_left, s_front, (0.43, 0.57), (-2.1 * m, 0), shade(SHOE_LEATHER, 0.7))
-    beam_end = _iso(hx, hy, 0, -1.8 * m)
-    _bar(p, (hx, hy), beam_end, 0.3 * m, (62, 52, 48))
-    _bar(p, beam_end, (beam_end[0], beam_end[1] + 4.6 * m), 0.05 * m, (40, 36, 34))
-    p.blob(
-        beam_end[0] - 0.7 * m,
-        beam_end[1] + 4.5 * m,
-        beam_end[0] + 0.7 * m,
-        beam_end[1] + 5.7 * m,
-        (156, 96, 60),
-    )
-    _tan_cart(p, *at(-7.5, 2.6))
-    length, depth, high, rise = 38 * m, 12 * m, 17.4 * m, 3.2 * m
-    top = p.hall(*at(19, 12), length, depth, high, wall, None)
-    _leather_front(p, top, length, depth, high, 4, 12, 4)
-    p.gable(top, rise, SHOE_SLATE, wall)
-    _tiles(p, top, rise, SHOE_SLATE, (0.3, 0.6))
-    glazing = [
-        _on_roof(top, rise, 0.04, 0.62),
-        _on_roof(top, rise, 0.96, 0.62),
-        _on_roof(top, rise, 0.96, 0.88),
-        _on_roof(top, rise, 0.04, 0.88),
-    ]
-    p.polygon(glazing, (150, 186, 206), (90, 110, 126))
-    for k in range(1, 24):
-        _bar(
-            p,
-            _on_roof(top, rise, 0.04 + 0.92 * k / 24, 0.62),
-            _on_roof(top, rise, 0.04 + 0.92 * k / 24, 0.88),
-            0.07 * m,
-            (96, 116, 132),
-        )
-    tower_h = 31 * m
-    tower = p.hall(*at(37.5, 5.5), 7 * m, 7 * m, tower_h, wall, None)
-    t_left, t_front, t_right, _ = tower
-    _plinth(p, tower, tower_h, wall, 0.6 * m)
-    for a, b, tone in ((t_left, t_front, 1.0), (t_front, t_right, 0.78)):
-        for t in (0.03, 0.97):
-            _bar(
-                p,
-                _on_wall(a, b, t, 0),
-                _on_wall(a, b, t, tower_h),
-                0.45 * m,
-                shade(SHOE_TRIM, tone),
-            )
-        for f in range(7):
-            head = 1.4 * m + f * 3.9 * m
-            _shoe_window(p, a, b, 7 * m, 0.5, 1.6 * m, (head, head + 2.4 * m), tone)
-        _patch(p, a, b, (0, 1), (0, 0.7 * m), shade(SHOE_TRIM, tone))
-        _patch(p, a, b, (0, 1), (-1.1 * m, 0), shade(SHOE_TRIM, tone * 0.94))
-        for k in range(14):
-            s = (k + 0.5) / 14
-            _bar(
-                p,
-                _on_wall(a, b, s, -1.0 * m),
-                _on_wall(a, b, s, -0.2 * m),
-                0.12 * m,
-                shade(SHOE_TRIM, tone * 0.8),
-            )
-    p.polygon(
-        _round_head(t_left, t_front, 7 * m, 0.5, 3.4 * m, tower_h - 4.4 * m, tower_h), SHOE_TRIM
-    )
-    p.polygon(
-        _round_head(t_left, t_front, 7 * m, 0.5, 2.8 * m, tower_h - 4.1 * m, tower_h), OXBLOOD
-    )
-    _bar(
-        p,
-        _on_wall(t_left, t_front, 0.5, tower_h - 2.8 * m),
-        _on_wall(t_left, t_front, 0.5, tower_h),
-        0.08 * m,
-        shade(OXBLOOD, 0.6),
-    )
-    cx = (t_left[0] + t_right[0]) / 2
-    cy = (t_left[1] + t_right[1]) / 2
-    p.hall(cx, cy - 1.1 * m + 1.2 * m, 3.0 * m, 3.0 * m, 1.2 * m, SHOE_TRIM, shade(SHOE_TRIM, 1.05))
-    _shoe_boot(p, cx, cy - 1.1 * m, 6.4 * m)
-    deck = p.hall(*at(17, 3.4), 26 * m, 2.8 * m, 1.2 * m, shade(wall, 0.9), (150, 120, 88))
-    for k in range(1, 14):
-        _bar(
-            p,
-            _on_wall(deck[0], deck[1], k / 14, 0),
-            _on_wall(deck[3], deck[2], k / 14, 0),
-            0.04 * m,
-            (120, 94, 68),
-        )
-    _crates(p, *up(5.0, 3.2, 1.2), (3, 2))
-    _shoe_cartons(p, *up(10.6, 3.0, 1.2), 3, 3, 4)
-    _shoe_cartons(p, *up(13.4, 3.4, 1.2), 2, 3, 3)
-    _crates(p, *up(23.0, 3.2, 1.2), (2, 1))
-    _shoe_cartons(p, *up(27.4, 3.0, 1.2), 3, 3, 5)
-    _leather_van(p, *at(19.5, -2.6), OXBLOOD)
-    return p.sprite()
 
 
 SHOE_CONCRETE: RGB = (214, 208, 196)
