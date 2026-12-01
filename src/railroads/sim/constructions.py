@@ -553,9 +553,10 @@ class Track:
     wires along it, which electric engines need. Maglev track carries a concrete guideway on
     pillars above it: only maglev engines run on the guideway, and they run on nothing else.
     Laid over rails it leaves them where they are (`rails`), so other trains run on under it,
-    and the two never meet; laid on its own it has no rails. Track on a bridge is
-    carried by a bridge of its `bridge` kind; a bridge on land is a flyover over the track in its
-    cell, which it never joins."""
+    and the two never meet; laid on its own it has no rails. The guideway is single or double,
+    `guideway`, whatever the rails under it are: `width` is how many tracks the rails have, or
+    the guideway where it has none. Track on a bridge is carried by a bridge of its `bridge`
+    kind; a bridge on land is a flyover over the track in its cell, which it never joins."""
 
     cell: Cell
     ends: tuple[int, int]
@@ -565,10 +566,15 @@ class Track:
     maglev: bool = False
     bridge: Bridge = Bridge.WOOD
     rails: bool = True
+    guideway: TrackWidth | None = None
 
     def __post_init__(self) -> None:
         start, end = sorted(self.ends)
         object.__setattr__(self, "ends", (start, end))
+        if not self.maglev:
+            object.__setattr__(self, "guideway", None)
+        elif self.guideway is None or not self.rails:
+            object.__setattr__(self, "guideway", self.width)
 
     @property
     def space(self) -> int:
@@ -577,6 +583,13 @@ class Track:
     def other_end(self, point: int) -> int:
         """The end of the piece away from `point`, one of its ends."""
         return self.ends[1] if self.ends[0] == point else self.ends[0]
+
+
+def guideway_of(piece: Track) -> Track:
+    """A piece's maglev guideway as track of its own, without the rails under it: what maglevs
+    run on and are signalled by."""
+    assert piece.guideway is not None
+    return replace(piece, width=piece.guideway, electric=False, rails=False)
 
 
 @dataclass(frozen=True, slots=True)
@@ -663,12 +676,6 @@ class CannotBuild(ValueError):
 
 # Why nothing can be built on land the player has not bought (railroads.sim.lots).
 LOCKED = "That land isn't yours: buy it first"
-# Why a maglev guideway is never quadruple, and so never stands over quadruple track: it has a
-# beam for each way, over the two middle tracks at most.
-GUIDEWAY_WIDTHS = "A maglev guideway is single or double"
-GUIDEWAY_OVER_QUADRUPLE = (
-    "A maglev guideway is single or double, so it can't stand over quadruple track."
-)
 
 
 class Constructions:
@@ -978,8 +985,6 @@ class Constructions:
             return "Track runs across edges, or straight up and down through corners"
         if grid.track_turn(start, end) > MAX_TURN_DEG + TURN_SLACK_DEG:
             return f"Track can turn at most {MAX_TURN_DEG:g} degrees in one cell"
-        if track.maglev and track.width == TrackWidth.QUADRUPLE:
-            return GUIDEWAY_WIDTHS
         if (problem := self._bed_problem(track.cell, track.bed, track.bridge)) is not None:
             return problem
         if track.bed == TrackBed.BRIDGE and (problem := self._bridge_problem(track)) is not None:
