@@ -82,13 +82,13 @@ COLA_WHITE: RGB = (240, 240, 234)
 COLA_STEAM: RGB = (236, 236, 238)
 
 # The bottling hall: u along its street front, v back from it, its front corner rounded.
-COLA_HALL = (0.0, 24.0, 0.0, 14.0)
+COLA_HALL = (0.0, 15.5, 0.0, 9.0)
 COLA_ROOF = 8.8
 COLA_PARAPET = 9.4
-COLA_CURVE = 3.6
-COLA_TOWER = 16.0, 8.0
+COLA_CURVE = 3.0
+COLA_TOWER = 11.0, 4.6
 COLA_TOWER_TOP = 11.6
-COLA_SYRUP = (-7.5, 0.0, 2.6, 11.0)
+COLA_SYRUP = (-4.6, 0.0, 1.4, 7.4)
 COLA_SYRUP_EAVES = 4.4
 COLA_SYRUP_RISE = 2.0
 
@@ -504,10 +504,10 @@ def _cola_dray(p: Painter, f: Frame, u: float, v: float) -> None:
 
 
 def _cola_lorry(p: Painter, f: Frame, u: float, v: float) -> None:
-    """A flatbed lorry of the 1930s backed up to the dock at (u, v), facing u: a green cab with a
-    long bonnet and black wings, a slatted bed with low drop sides, and on it crates of dark
-    bottles stacked four high and roped."""
-    at = _cola_heading(u, v, "u")
+    """A flatbed lorry of the 1930s drawn up alongside the dock, its tail at (u, v), facing -v: a
+    green cab with a long bonnet and black wings, a slatted bed with low drop sides, and on it
+    crates of dark bottles stacked four high and roped."""
+    at = _cola_heading(u, v, "-v")
     for a in (1.1, 5.0):
         _cola_wheel(p, f, at, a, -0.95, 0.46, COLA_WING)
     _block(p, f, at, (0.3, 6.2), (-0.5, 0.5), (0.5, 0.78), COLA_WING, COLA_WING, 0.8)
@@ -590,7 +590,7 @@ def _cola_ground(p: Painter, f: Frame) -> None:
     grounds.lay_ground(
         p,
         f,
-        [(-0.8, 0.6), (-0.8, -2.4), *arc, (u1 + 2.4, 7.6), (u1 - 0.6, 7.6), (u1 - 0.6, 0.6)],
+        [(-0.8, 0.6), (-0.8, -2.4), *arc, (u1 + 2.4, 3.6), (u1 - 0.6, 3.6), (u1 - 0.6, 0.6)],
         "flagstones",
         kerb=True,
         seed=11,
@@ -599,13 +599,13 @@ def _cola_ground(p: Painter, f: Frame) -> None:
         p,
         f,
         [
-            (u1 - 0.4, 7.4),
-            (u1 + 2.6, 7.4),
-            (u1 + 8.4, 7.8),
-            (u1 + 9.2, 9.6),
-            (u1 + 8.6, 12.0),
-            (u1 + 5.4, 14.2),
-            (u1 - 0.4, 14.6),
+            (u1 - 0.4, 3.4),
+            (u1 + 2.6, 3.4),
+            (u1 + 3.6, 2.6),
+            (u1 + 4.2, 3.6),
+            (u1 + 4.0, 8.0),
+            (u1 + 3.0, 9.4),
+            (u1 - 0.4, 9.6),
         ],
         "asphalt",
         kerb=True,
@@ -614,7 +614,7 @@ def _cola_ground(p: Painter, f: Frame) -> None:
     grounds.lay_ground(
         p,
         f,
-        [(-7.2, -3.0), (-3.6, -3.8), (-0.6, -3.0), (-0.4, 3.0), (-6.8, 3.0), (-9.6, 0.6)],
+        [(-0.5, 1.6), (-4.8, 1.6), (-6.0, 0.6), (-6.1, -0.6), (-4.6, -2.2), (-0.6, -2.6)],
         "setts",
         fray=0.45,
         seed=13,
@@ -641,12 +641,12 @@ def _cola_syrup_room(p: Painter, f: Frame, rng: random.Random) -> None:
     _cola_wall(p, lit, 0, long, 0, eaves, COLA_RENDER)
     _pane(p, lit, 0, long, 0, 0.6, COLA_TILE)
     _rod(p, lit, (0, 0.62), (long, 0.62), 0.06, shade(COLA_TILE, 1.6))
-    win = (1.0, 3.0, 1.2, 3.2)
+    win = (2.2, 3.2, 1.2, 3.2)
     s0, s1, z0, z1 = win
     window = [lit.at(s0, z0), lit.at(s1, z0), lit.at(s1, z1), lit.at(s0, z1)]
     with _seen_through(p, window):
         _pane(p, lit, s0 - 1, s1 + 1, 0, 4, (88, 80, 70), -0.1)
-        pan_u, pan_v = u0 + 1.4, v0 + 1.6
+        pan_u, pan_v = u0 + 1.8, v0 + 1.1
         _cylinder(
             p,
             f,
@@ -660,7 +660,7 @@ def _cola_syrup_room(p: Painter, f: Frame, rng: random.Random) -> None:
         _rod3(p, f, (pan_u, pan_v, 1.4), (pan_u, pan_v, 3.0), 0.12, (198, 120, 70))
     _cola_steel_window(p, lit, s0, s1, z0, z1, 0.5, 0.5)
     _ledge(p, lit, s0 - 0.1, s1 + 0.1, z0, 0.12, 0.1, COLA_COPING)
-    d0, d1 = 4.2, 6.2
+    d0, d1 = 0.4, 1.9
     door = [lit.at(d0, 0), lit.at(d1, 0), lit.at(d1, 2.7), lit.at(d0, 2.7)]
     with _seen_through(p, door):
         _pane(p, lit, d0 - 1, d1 + 1, 0, 3, (52, 46, 42), -0.1)
@@ -717,7 +717,7 @@ def _cola_syrup_room(p: Painter, f: Frame, rng: random.Random) -> None:
         0.18 * M,
         shade(slate, 1.3),
     )
-    at = _cola_heading(u0 + 2.2, mid + 0.45, "u", eaves + rise - 0.2)
+    at = _cola_heading(u0 + 1.3, mid + 0.45, "u", eaves + rise - 0.2)
     _block(p, f, at, (0, 2.0), (-0.45, 0.45), (0, 0.8), COLA_RENDER, shade(slate, 1.1), 0.7)
     for a in np.linspace(0.2, 1.8, 6):
         _rod3(p, f, at(a, 0.46, 0.15), at(a, 0.46, 0.65), 0.08, shade(COLA_RENDER, 0.6))
@@ -919,23 +919,23 @@ def _cola_bottling_line(p: Painter, f: Frame) -> None:
     along the window past the inspection lamp to the packers filling red crates."""
     wall_v, left_u = 2.9, 0.25
     p.polygon(
-        [f.at(-4, 0, 0), f.at(18, 0, 0), f.at(18, wall_v, 0), f.at(-4, wall_v, 0)],
+        [f.at(-4, 0, 0), f.at(12, 0, 0), f.at(12, wall_v, 0), f.at(-4, wall_v, 0)],
         (118, 112, 104),
     )
-    for uu in np.arange(0, 18, 0.5):
+    for uu in np.arange(0, 12, 0.5):
         _bar(p, f.at(uu, 0, 0), f.at(uu, wall_v, 0), 0.02 * M, (104, 98, 92))
     back = Face(f, -4, wall_v, True)
-    _pane(p, back, 0, 22, 0, 6, COLA_WHITE_TILE, k=0.95)
+    _pane(p, back, 0, 16, 0, 6, COLA_WHITE_TILE, k=0.95)
     for z in np.arange(1.0, 6, 0.3):
-        _rod(p, back, (0, z), (22, z), 0.02, (204, 204, 194))
-    for uu in np.arange(0.15, 22, 0.3):
+        _rod(p, back, (0, z), (16, z), 0.02, (204, 204, 194))
+    for uu in np.arange(0.15, 16, 0.3):
         _rod(p, back, (uu, 1.0), (uu, 6), 0.02, (210, 210, 200))
-    _pane(p, back, 0, 22, 0, 1.0, COLA_DADO)
-    _rod(p, back, (0, 1.02), (22, 1.02), 0.07, (30, 64, 50))
+    _pane(p, back, 0, 16, 0, 1.0, COLA_DADO)
+    _rod(p, back, (0, 1.02), (16, 1.02), 0.07, (30, 64, 50))
     side = Face(f, left_u, 0, False)
     _pane(p, side, 0, wall_v, 0, 6, COLA_WHITE_TILE, k=0.92)
     _pane(p, side, 0, wall_v, 0, 1.0, COLA_DADO)
-    for uu in (4.4, 11.6):
+    for uu in (3.8, 8.6):
         _rod3(p, f, (uu, wall_v - 0.2, 0), (uu, wall_v - 0.2, 5.0), 0.18, (70, 96, 84))
     soak = _cola_heading(left_u, wall_v - 0.02, "u")
     _block(p, f, soak, (0, 2.7), (0, 1.25), (0, 1.9), COLA_ENAMEL, shade(COLA_ENAMEL, 1.2), 0.7)
@@ -947,9 +947,9 @@ def _cola_bottling_line(p: Painter, f: Frame) -> None:
     _cola_crates(p, f, _cola_heading(1.4, 1.25, "u"), 0, 0, 2, 1, 3, COLA_DEAL, COLA_EMPTY)
     _cola_person(p, f, 2.7, 1.0, COLA_WHITE, cap=COLA_WHITE, legs=(80, 80, 86), load="crate")
     belt_v = wall_v - 0.45
-    _rod3(p, f, (2.95, belt_v, 0.92), (5.2, belt_v, 0.92), 0.14, COLA_STEEL)
-    _cola_bottles(p, f, (3.0, belt_v, 0.96), (5.1, belt_v, 0.96), 0.08, COLA_EMPTY)
-    fu, fv = 6.0, 1.75
+    _rod3(p, f, (2.95, belt_v, 0.92), (4.0, belt_v, 0.92), 0.14, COLA_STEEL)
+    _cola_bottles(p, f, (3.0, belt_v, 0.96), (3.9, belt_v, 0.96), 0.08, COLA_EMPTY)
+    fu, fv = 4.8, 1.75
     _cylinder(p, f, (fu, fv, 0), (fu, fv, 0.88), 0.6, COLA_ENAMEL, cap=COLA_ENAMEL, gloss=0.1)
     _cylinder(p, f, (fu, fv, 0.88), (fu, fv, 0.98), 0.85, COLA_STEEL, cap=COLA_STEEL, gloss=0.2)
     ring = []
@@ -967,7 +967,7 @@ def _cola_bottling_line(p: Painter, f: Frame) -> None:
     _cylinder(p, f, (fu, fv, 1.58), (fu, fv, 1.92), 0.78, COLA_STEEL, cap=COLA_STEEL, gloss=0.3)
     _cylinder(p, f, (fu, fv, 1.92), (fu, fv, 2.2), 0.78, COLA_STEEL, r1=0.22, gloss=0.3)
     _rod3(p, f, (fu, fv, 2.15), (fu, wall_v, 2.6), 0.1, (198, 120, 70))
-    cu, cv = 7.7, 1.3
+    cu, cv = 6.3, 1.3
     _cylinder(p, f, (cu, cv, 0), (cu, cv, 0.95), 0.28, COLA_ENAMEL, gloss=0.1)
     at = _cola_heading(cu, cv, "u")
     _block(
@@ -994,39 +994,37 @@ def _cola_bottling_line(p: Painter, f: Frame) -> None:
     )
     _rod3(p, f, (fu + 0.75, fv - 0.25, 0.92), (cu - 0.28, cv + 0.05, 0.92), 0.12, COLA_STEEL)
     _cola_bottles(p, f, (fu + 0.8, fv - 0.27, 0.96), (cu - 0.3, cv + 0.05, 0.96), 0.09, COLA_DRINK)
-    _cola_person(p, f, 7.2, 2.3, COLA_WHITE, cap=COLA_WHITE, legs=(80, 80, 86))
+    _cola_person(p, f, 5.8, 2.3, COLA_WHITE, cap=COLA_WHITE, legs=(80, 80, 86))
+    _cola_person(p, f, 7.3, 2.4, COLA_WHITE, cap=COLA_WHITE, legs=(80, 80, 86))
     line_v = 0.7
-    lamp = Face(f, 9.4, line_v + 0.3, True)
-    _pane(p, lamp, -0.1, 1.3, 0.55, 1.75, COLA_IRON)
-    _pane(p, lamp, 0.0, 1.2, 0.6, 1.7, COLA_LAMP)
-    _rod3(p, f, (cu + 0.3, cv - 0.1, 0.92), (8.4, line_v, 0.92), 0.12, COLA_STEEL)
-    _cola_bottles(p, f, (cu + 0.32, cv - 0.12, 0.96), (8.35, line_v + 0.03, 0.96), 0.09, COLA_DRINK)
-    for a in (8.6, 10.6, 12.6):
+    lamp = Face(f, 7.4, line_v + 0.3, True)
+    _pane(p, lamp, -0.1, 1.1, 0.55, 1.75, COLA_IRON)
+    _pane(p, lamp, 0.0, 1.0, 0.6, 1.7, COLA_LAMP)
+    _rod3(p, f, (cu + 0.3, cv - 0.1, 0.92), (6.9, line_v, 0.92), 0.12, COLA_STEEL)
+    _cola_bottles(p, f, (cu + 0.32, cv - 0.12, 0.96), (6.85, line_v + 0.03, 0.96), 0.09, COLA_DRINK)
+    for a in (7.1, 8.4, 9.7):
         for dv in (-0.12, 0.12):
             _rod3(p, f, (a, line_v + dv, 0), (a, line_v + dv, 0.85), 0.06, COLA_STEEL)
     _block(
         p,
         f,
-        _cola_heading(8.3, line_v + 0.13, "u"),
-        (0, 5.5),
+        _cola_heading(6.8, line_v + 0.13, "u"),
+        (0, 3.2),
         (0, 0.26),
         (0.82, 0.92),
         COLA_STEEL,
         shade(COLA_STEEL, 1.08),
         0.75,
     )
-    _cola_bottles(p, f, (8.4, line_v, 0.92), (13.6, line_v, 0.92), 0.085, COLA_DRINK)
-    _cola_person(p, f, 9.0, 1.6, COLA_WHITE, cap=COLA_WHITE, legs=(80, 80, 86))
-    _cola_crates(p, f, _cola_heading(12.0, 2.5, "u"), 0, 0, 2, 2, 5)
-    _cola_crates(p, f, _cola_heading(10.6, 2.4, "u"), 0, 0, 2, 1, 3)
-    _cola_person(p, f, 12.1, 1.35, COLA_WHITE, cap=COLA_WHITE, legs=(80, 80, 86), load="crate")
-    _cola_person(p, f, 13.2, 1.6, COLA_WHITE, cap=COLA_WHITE, legs=(80, 80, 86))
+    _cola_bottles(p, f, (6.9, line_v, 0.92), (9.9, line_v, 0.92), 0.085, COLA_DRINK)
+    _cola_crates(p, f, _cola_heading(7.9, 2.5, "u"), 0, 0, 2, 1, 3)
+    _cola_person(p, f, 8.3, 1.35, COLA_WHITE, cap=COLA_WHITE, legs=(80, 80, 86), load="crate")
 
 
 def _cola_plate_window(p: Painter, f: Frame, lit: Face) -> None:
-    """The great plate-glass window on the street: four tall lights between slim cream mullions
+    """The great plate-glass window on the street: three tall lights between slim cream mullions
     under a band of small panes, the bottling line behind it and the sky glancing off it."""
-    s0, s1, z0, z1, transom = 3.0, 15.2, 0.9, 4.1, 3.55
+    s0, s1, z0, z1, transom = 2.8, 10.3, 0.9, 4.1, 3.55
     window = [lit.at(s0, z0), lit.at(s1, z0), lit.at(s1, z1), lit.at(s0, z1)]
     with _seen_through(p, window):
         _cola_bottling_line(p, f)
@@ -1040,12 +1038,12 @@ def _cola_plate_window(p: Painter, f: Frame, lit: Face) -> None:
         ]
         p.glaze(streak, (255, 255, 255), 0.09)
     _pane(p, lit, s0, s1, transom, z1, shade(COLA_GLASS, 1.2))
-    for k in range(1, 16):
-        s = s0 + (s1 - s0) * k / 16
+    for k in range(1, 10):
+        s = s0 + (s1 - s0) * k / 10
         _rod(p, lit, (s, transom), (s, z1), 0.05, COLA_COPING)
     _rod(p, lit, (s0, transom), (s1, transom), 0.14, COLA_COPING)
-    for k in range(1, 4):
-        s = s0 + (s1 - s0) * k / 4
+    for k in range(1, 3):
+        s = s0 + (s1 - s0) * k / 3
         _rod(p, lit, (s, z0), (s, z1), 0.16, COLA_COPING)
     for s in (s0, s1):
         _rod(p, lit, (s, z0), (s, z1), 0.22, COLA_RENDER)
@@ -1059,38 +1057,37 @@ def _cola_loading_bay(p: Painter, f: Frame, side: Face) -> None:
     stacked inside, the concrete dock before it with crates waiting, and a flat canopy over it
     hung on steel ties."""
     _, u1, v0, _ = COLA_HALL
-    d0, d1, sill, head = 9.0, 12.8, 1.1, 4.0
+    d0, d1, sill, head = 5.5, 8.3, 1.1, 4.0
     door = [side.at(d0, sill), side.at(d1, sill), side.at(d1, head), side.at(d0, head)]
     with _seen_through(p, door):
         _pane(p, side, d0 - 2, d1 + 2, 0, 5, (46, 40, 38), -0.05)
         inside = Face(f, u1 - 3.0, v0, False)
         _pane(p, inside, d0 - 2, d1 + 3, 1.1, 5, (70, 62, 56))
-        for k, vv in enumerate((9.3, 10.4, 11.6)):
+        for k, vv in enumerate((5.8, 6.9, 8.1)):
             _cola_crates(
                 p, f, _cola_heading(u1 - 2.4 + 0.3 * (k % 2), vv, "-v", 1.1), 0, 0, 2, 2, 5 - k % 2
             )
-        _cola_person(p, f, u1 - 0.9, 10.9, COLA_WHITE, cap=COLA_WHITE, z=1.1, legs=(80, 80, 86))
+        _cola_person(p, f, u1 - 0.9, 7.4, COLA_WHITE, cap=COLA_WHITE, z=1.1, legs=(80, 80, 86))
     _rod(p, side, (d0, head), (d1, head), 0.3, (120, 120, 116))
     for s in (d0, d1):
         _rod(p, side, (s, sill), (s, head), 0.18, COLA_RENDER)
-    dock = _cola_heading(u1, 8.4, "u")
+    dock = _cola_heading(u1, 5.2, "u")
     _block(
-        p, f, dock, (0, 1.5), (-5.6, 0), (0, sill), COLA_CONCRETE, shade(COLA_CONCRETE, 1.08), 0.7
+        p, f, dock, (0, 1.5), (-3.8, 0), (0, sill), COLA_CONCRETE, shade(COLA_CONCRETE, 1.08), 0.7
     )
-    _rod3(p, f, (u1 + 1.5, 8.4, sill), (u1 + 1.5, 14.0, sill), 0.08, (60, 58, 56))
-    _cola_crates(p, f, _cola_heading(u1 + 0.15, 13.9, "-v", sill), 0, 0, 3, 3, 6)
+    _rod3(p, f, (u1 + 1.5, 5.2, sill), (u1 + 1.5, 9.0, sill), 0.08, (60, 58, 56))
+    _cola_crates(p, f, _cola_heading(u1 + 0.15, 8.9, "-v", sill), 0, 0, 3, 3, 6)
     _cola_crates(
-        p, f, _cola_heading(u1 + 0.1, 12.3, "-v", sill), 0, 0, 2, 2, 4, COLA_DEAL, COLA_EMPTY
+        p, f, _cola_heading(u1 + 0.1, 7.3, "-v", sill), 0, 0, 2, 2, 4, COLA_DEAL, COLA_EMPTY
     )
-    _cola_crates(p, f, _cola_heading(u1 + 0.2, 9.4, "-v", sill), 0, 0, 2, 3, 5)
-    truck = _cola_heading(u1 + 0.7, 11.0, "-v", sill)
+    truck = _cola_heading(u1 + 0.7, 5.9, "-v", sill)
     _rod3(p, f, truck(0, 0.32, 0), truck(0, 0.32, 1.3), 0.05, COLA_IRON)
     _cola_crates(p, f, truck, -0.2, 0.05, 1, 1, 4)
-    _cola_person(p, f, u1 + 0.9, 11.6, (110, 102, 88), z=sill, cap=(70, 64, 56))
+    _cola_person(p, f, u1 + 0.9, 6.5, (110, 102, 88), z=sill, cap=(70, 64, 56))
     _cola_canopy(
-        p, f, 4.5, [((u1, 8.2), (1.0, 0.0)), ((u1, 14.0), (1.0, 0.0))], 2.1, (150, 146, 140)
+        p, f, 4.5, [((u1, 5.0), (1.0, 0.0)), ((u1, 9.0), (1.0, 0.0))], 2.1, (150, 146, 140)
     )
-    for vv in (8.6, 11.1, 13.6):
+    for vv in (5.4, 7.1, 8.7):
         _rod3(p, f, (u1, vv, 6.7), (u1 + 2.0, vv, 4.5), 0.07, COLA_IRON)
 
 
@@ -1194,7 +1191,6 @@ def _cola_hall(p: Painter, f: Frame, rng: random.Random) -> None:
     for t in (t0 - 0.32, t1 + 0.32):
         x, y = _cola_curve_at(f, t, 0.0, 0.7)
         _cola_bay_tree(p, f, x, y)
-    _cola_lamp_post(p, f, u0 + 0.3, v0 - 1.9)
     _cola_side_door(p, lit)
 
 
@@ -1298,31 +1294,26 @@ def cola_bottler() -> Sprite:
     horse, and at the loading bay under a canopy crates of dark bottles stand stacked on the dock
     and roped on a green lorry."""
     rng = random.Random(1929)
-    p, f = _cola_canvas((-11.0, 34.0), (-4.0, 16.0), 16.0, (11.0, 6.0))
+    p, f = _cola_canvas((-6.0, 21.0), (-6.0, 11.0), 16.0, (6.75, 4.0))
     _cola_ground(p, f)
-    _cola_stack(p, f, -3.2, 11.8, 0.0, 13.2)
+    _cola_stack(p, f, -1.0, 7.8, 0.0, 13.2)
     _cola_syrup_room(p, f, rng)
     _cola_roof(p, f)
-    _cola_lantern(p, f, (1.6, 14.0), (2.6, 5.4))
-    _cola_lantern(p, f, (1.6, 14.0), (6.8, 9.6))
-    _cola_water_tank(p, f, 7.2, 12.0)
-    for u, v in ((18.6, 11.2), (21.4, 12.2), (16.0, 11.8)):
+    _cola_lantern(p, f, (1.4, 10.0), (1.6, 4.2))
+    _cola_lantern(p, f, (5.6, 10.0), (5.4, 8.0))
+    _cola_water_tank(p, f, 3.0, 6.8)
+    for u, v in ((12.4, 7.0), (14.4, 7.6), (11.0, 7.8)):
         _cola_vent(p, f, u, v)
     _cola_hall(p, f, rng)
     _cola_coping(p, f)
     _cola_tower_top(p, f)
-    _cola_crates(p, f, _cola_heading(24.3, 8.0, "u"), 0, 0, 3, 2, 7)
-    _cola_crates(p, f, _cola_heading(25.8, 7.9, "u"), 0, 0, 2, 2, 4)
-    _cola_crates(p, f, _cola_heading(27.6, 13.6, "u"), 0, 0, 3, 2, 5, COLA_DEAL, COLA_EMPTY)
-    _cola_crates(p, f, _cola_heading(29.2, 13.2, "u"), 0, 0, 2, 2, 3, COLA_DEAL, COLA_EMPTY)
-    _cola_lorry(p, f, COLA_HALL[1] + 1.55, 10.2)
-    for k in range(3):
-        _cola_sack(p, f, _cola_heading(-2.6, 1.6, "u"), 0, -0.3, k * 0.26)
-    _cola_sack(p, f, _cola_heading(-1.8, 1.2, "u"), 0, -0.3, 0)
-    _cola_person(p, f, -4.2, 0.6, (120, 96, 70), cap=(70, 60, 50), load="sack")
-    _cola_dray(p, f, -1.8, -1.2)
-    _cola_person(p, f, -6.4, -2.4, (78, 70, 92), cap=(50, 46, 50))
-    _cola_person(p, f, 8.4, -1.4, (150, 60, 50), cap=None, tall=1.65, legs=(70, 60, 60))
-    _cola_person(p, f, 9.0, -1.2, (60, 80, 120), cap=(40, 40, 50), tall=1.15)
-    _cola_person(p, f, 20.5, -1.9, (64, 64, 76), cap=(40, 40, 44))
+    _cola_lorry(p, f, COLA_HALL[1] + 2.65, 9.2)
+    _cola_sack(p, f, _cola_heading(-2.7, 1.3, "u"), 0, 0, 0)
+    _cola_person(p, f, -3.6, 0.9, (120, 96, 70), cap=(70, 60, 50), load="sack")
+    _cola_dray(p, f, -0.6, -0.2)
+    _cola_lamp_post(p, f, 0.3, -1.9)
+    _cola_person(p, f, -4.4, -1.4, (78, 70, 92), cap=(50, 46, 50))
+    _cola_person(p, f, 5.6, -1.4, (150, 60, 50), cap=None, tall=1.65, legs=(70, 60, 60))
+    _cola_person(p, f, 6.2, -1.2, (60, 80, 120), cap=(40, 40, 50), tall=1.15)
+    _cola_person(p, f, 15.0, -1.4, (64, 64, 76), cap=(40, 40, 44))
     return p.sprite()

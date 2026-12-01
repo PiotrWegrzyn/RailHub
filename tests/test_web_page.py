@@ -7,6 +7,7 @@ from railroads.ui.waiting_screen import TIPS
 PAGE = Path(__file__).resolve().parents[1] / "web" / "index.html"
 PAINTER = PAGE.with_name("painter.js")
 PYPROJECT = Path(__file__).resolve().parents[1] / "pyproject.toml"
+BUILD = PAGE.with_name("build_site.py")
 
 
 def test_the_page_shows_make_believe_work_while_it_loads_in_place_of_loading() -> None:
@@ -15,8 +16,17 @@ def test_the_page_shows_make_believe_work_while_it_loads_in_place_of_loading() -
     shown = 'id="loader">Turning cogs (0%)...<' in page
 
     assert shown
-    assert "Shoveling cow shit" in page
     assert "Loading (" not in page
+
+
+def test_the_page_shows_the_same_make_believe_work_as_the_waiting_screen() -> None:
+    page = PAGE.read_text()
+    build = BUILD.read_text()
+
+    written_in = """text.replace('"__WORK__"', json.dumps(WORK))""" in build
+
+    assert 'const WORK = "__WORK__";' in page
+    assert written_in
 
 
 def test_no_line_on_the_page_calls_for_leeroy() -> None:

@@ -260,6 +260,16 @@ class Painter:
         self.anchor = (round(anchor[0] * k), round(anchor[1] * k))
         self._draw = ImageDraw.Draw(self.image)
 
+    def layer(self) -> Painter:
+        """A blank canvas the size of this one with its anchor in the same place, to draw on
+        apart and lay over this one."""
+        other = Painter.__new__(Painter)
+        other._k = self._k
+        other.image = Image.new("RGBA", self.image.size, (0, 0, 0, 0))
+        other.anchor = self.anchor
+        other._draw = ImageDraw.Draw(other.image)
+        return other
+
     def _at(self, points: list[Point]) -> list[Point]:
         ax, ay = self.anchor
         k = self._k

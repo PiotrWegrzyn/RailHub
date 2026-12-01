@@ -224,13 +224,14 @@ FARM_KINDS = (
 )
 # The share of the cells left as meadow between the farms.
 MEADOWS = 0.25
-# The trains, the newer the further east they run: old steam engines from the west end through
-# the old town, a diesel bringing the farms' goods to the city, a modern diesel between the farms
-# and the city and another on the line under the guideway, and maglevs over it. Each runs an
-# engine picked at random among those of its power and kind that came out in its years.
-OLD_STEAM = (1826, 1880)
-STEAM = (1850, 1915)
-DIESEL = (1945, 1990)
+# The trains, the newer the further east they run: the tank engine of 1837 between the west end,
+# the old town and the farms, a Ty2 bringing goods from the west end to the city, a
+# post-war diesel bringing the farms' goods to the city, a modern diesel between the farms and the
+# city and another on the line under the guideway, and maglevs over it. Each runs an engine picked
+# at random among those of its power and kind that came out in its years.
+TANK = (1837, 1837)
+TY2 = (1939, 1939)
+DIESEL = (1945, 1975)
 MODERN = (1985, 2010)
 # The view: as close as the map's zoom levels go while showing SHOWN_COLS cells across, with the
 # middle of the layout, FOCUS, FOCUS_HEIGHT of the way down the screen.
@@ -328,9 +329,9 @@ def layout_game(rng: random.Random) -> Game:
     _build_towns(game.constructions)
     _sow_farms(game.constructions, random.Random(3))
     for stops, power, kinds, years, goods in (
-        ((WEST, OLD_TOWN, FARMS, OLD_TOWN), Power.STEAM, PASSENGER_KINDS, OLD_STEAM, PEOPLE),
-        ((WEST, CITY), Power.STEAM, GOODS_KINDS, STEAM, FARM_GOODS),
-        ((OLD_TOWN, CITY), Power.DIESEL, GOODS_KINDS, DIESEL, FARM_GOODS),
+        ((WEST, OLD_TOWN, FARMS, OLD_TOWN), Power.STEAM, PASSENGER_KINDS, TANK, PEOPLE),
+        ((WEST, CITY), Power.STEAM, GOODS_KINDS, TY2, FARM_GOODS),
+        ((FARMS, CITY), Power.DIESEL, GOODS_KINDS, DIESEL, FARM_GOODS),
         ((FARMS, CITY), Power.DIESEL, PASSENGER_KINDS, MODERN, PEOPLE),
         ((COAST_END, AIRPORT), Power.DIESEL, PASSENGER_KINDS, MODERN, PEOPLE),
         ((AIRPORT, COAST_END), Power.MAGLEV, (Kind.EXPRESS,), MODERN, PEOPLE),
