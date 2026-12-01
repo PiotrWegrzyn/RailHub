@@ -1038,13 +1038,17 @@ def _rebuilt(piece: Track, old: Track) -> bool:
 
 
 def _merged(piece: Track, old: Track, picked: Bridge | None = None) -> Track:
-    """The piece, as wide as the track it replaces, with a guideway if either has one, rails
-    if either has them and wires over its rails if either has them: a guideway laid over rails
-    stands above them, and rails laid along a guideway run under it. A bridge is built again of the kind picked, if that carries the track and goes
-    where it stands, else of the kind the piece would take where the old one can't carry it."""
+    """The piece, with rails if either has them, as many tracks as the wider rails, and wires
+    over its rails if either has them; with a guideway if either has one, the wider of the two:
+    a guideway laid over rails stands above them, and rails laid along a guideway run under it,
+    each keeping its own width. A bridge is built again of the kind picked, if that carries the
+    track and goes where it stands, else of the kind the piece would take where the old one
+    can't carry it."""
     maglev = piece.maglev or old.maglev
     rails = piece.rails or old.rails
-    width = max(piece.width, old.width)
+    width = max(each.width for each in (piece, old) if each.rails or not rails)
+    guideways = [each.guideway for each in (piece, old) if each.guideway is not None]
+    guideway = max(guideways) if guideways else None
     electric = (piece.electric or old.electric) and rails
     bridge = old.bridge
     if old.bed == TrackBed.BRIDGE:
@@ -1054,7 +1058,7 @@ def _merged(piece: Track, old: Track, picked: Bridge | None = None) -> Track:
             bridge = picked
         elif not carries(old.bridge, int(width), electric, maglev):
             bridge = max(piece.bridge, old.bridge)
-    return Track(piece.cell, piece.ends, width, old.bed, electric, maglev, bridge, rails)
+    return Track(piece.cell, piece.ends, width, old.bed, electric, maglev, bridge, rails, guideway)
 
 
 def _is_station(constructions: Constructions, cell: Cell) -> bool:

@@ -127,6 +127,8 @@ class TrainLayer:
         # Pages being drawn a few pictures a frame: each look's painter and pictures so far.
         self._painting: dict[tuple[object, int], tuple[FinePainter, list[Sprite]]] = {}
         self.lanes = Lanes(world.track)
+        # Where maglevs ride: on the guideways' own tracks, not the rails under them.
+        self.guided_lanes = Lanes(world.track.guideways())
         # Where each train's parts were last moved to ride their track, while it stands.
         self._shifts: dict[
             int, tuple[list[Point], float, int, dict[Cell | None, int], dict[float, Point]]
@@ -191,7 +193,7 @@ class TrainLayer:
                 guided = sim_trains.ENGINES[train.engine].maglev
                 lanes = lanes_of.get(id(train))
                 if lanes is None:
-                    lanes = lanes_of[id(train)] = self.lanes.of(train, four_lanes[guided])
+                    lanes = lanes_of[id(train)] = self._lanes(train).of(train, four_lanes[guided])
                 shift = self._shift(train, back, lanes, version)
                 alpha = min(1.0, (now - self._appeared[train.name]) / TRAIN_FADE)
                 # How far up the picture the part rides over the ground: on a bridge or the
@@ -199,7 +201,7 @@ class TrainLayer:
                 rise, slope = (
                     (0.0, 0.0)
                     if nose is not None
-                    else self.lanes.climb(train.path, train.along - back)
+                    else self._lanes(train).climb(train.path, train.along - back)
                 )
                 rise += GUIDEWAY_LIFT if guided else 0.0
                 ends = None if nose is not None else _ends(placed, slope)
@@ -417,11 +419,16 @@ class TrainLayer:
             places[back] = self._place(railway, train, back)
         return places[back]
 
+    def _lanes(self, train: Train) -> Lanes:
+        """Where the train rides: a maglev on the guideways' own tracks, anything else on the
+        rails."""
+        return self.guided_lanes if sim_trains.ENGINES[train.engine].maglev else self.lanes
+
     def _place(self, railway: Railway, train: Train, back: float) -> tuple[Point, Point] | None:
         placed = railway.position(train, back)
         if placed is None:
             return None
-        return self.lanes.placed(train.path, train.along - back) or placed
+        return self._lanes(train).placed(train.path, train.along - back) or placed
 
     def _shift(
         self, train: Train, back: float, lanes: dict[Cell | None, int], version: int
@@ -443,7 +450,8 @@ class TrainLayer:
         shifts = kept[4]
         shift = shifts.get(back)
         if shift is None:
-            shift = shifts[back] = self.lanes.sideways(train.path, train.along - back, lanes)
+            lanes_on = self._lanes(train)
+            shift = shifts[back] = lanes_on.sideways(train.path, train.along - back, lanes)
         return shift
 
     @staticmethod
@@ -1048,7 +1056,7 @@ class Lanes:
             elif 0 <= beyond[index] < len(path):
                 other = beyond_points[index]
                 piece = next(
-                    (p for p in constructions.track_at(cell) if set(p.ends) == {point, other}),
+                    (p for p in self.track.track_at(cell) if set(p.ends) == {point, other}),
                     None,
                 )
             if piece is not None and point not in piece.ends:
