@@ -18,6 +18,8 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
+from railroads.ui.waiting_screen import WORK
+
 ROOT = Path(__file__).resolve().parents[1]
 WEB = ROOT / "web"
 SITE = ROOT / "build" / "site"
@@ -103,6 +105,7 @@ def build() -> None:
         text = (WEB / name).read_text().replace("__VERSION__", version)
         text = text.replace("__LOAD_BYTES__", load_bytes)
         text = text.replace('"__SPRITES__"', json.dumps(sprites))
+        text = text.replace('"__WORK__"', json.dumps(WORK))
         (SITE / name).write_text(text)
     shutil.copytree(ROOT / "world", SITE / "world")
     (SITE / ".nojekyll").touch()
