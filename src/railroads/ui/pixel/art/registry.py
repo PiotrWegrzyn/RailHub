@@ -9,13 +9,20 @@ Each family of sprites has its own module; the Painter they draw with is in pain
 several families share are in parts. This module lists them all (SPRITES) and packs the sheet.
 """
 
+import hashlib
 from collections.abc import Callable
 from functools import cache, partial
 
 import numpy as np
 from PIL import Image
 
-from railroads.sim.constructions import BUILDING_RULES, MERGED, PORT_KINDS, BuildingKind
+from railroads.sim.constructions import (
+    BUILDING_RULES,
+    HALF_SPACE,
+    MERGED,
+    PORT_KINDS,
+    BuildingKind,
+)
 from railroads.ui.pixel.art import (
     aircraft,
     appliances,
@@ -126,6 +133,7 @@ from railroads.ui.pixel.art.industry import (
     winery,
     works,
 )
+from railroads.ui.pixel.art.layouts import LAYOUT_TURNS, laid_name
 from railroads.ui.pixel.art.luxury_crafts import crystal_glassworks, perfumery, sculptor
 from railroads.ui.pixel.art.luxury_houses import chocolate_factory, fashion_house, piano_factory
 from railroads.ui.pixel.art.machines import machine_works
@@ -153,6 +161,7 @@ from railroads.ui.pixel.art.painter import (
     Sprite,
     drawn_at,
     shade,
+    turned_on_ground,
 )
 from railroads.ui.pixel.art.palace_and_spa import royal_palace, spa_resort
 from railroads.ui.pixel.art.paper import paper_mill
@@ -446,6 +455,27 @@ for _kind in MERGED:
             )
 
 
+def _laid(model: Callable[[], Sprite], degrees: float) -> Sprite:
+    """The model drawn turned on the ground by `degrees` (turned_on_ground)."""
+    with turned_on_ground(degrees):
+        return model()
+
+
+# Buildings taking half their cell, but for homes, are drawn for each way they lie on it that
+# turns them (railroads.ui.pixel.art.layouts): MODELS keeps the model each is turned from, which
+# sets the scale all its pictures are drawn at. A picture the same as its model's, of art that
+# cannot turn, is left off the sheets (draw_sheets).
+MODELS: dict[str, Callable[[], Sprite]] = {}
+for _name in list(SPRITES):
+    _kind = BuildingKind.__members__.get(_name.upper())
+    if _kind is None or BUILDING_RULES[_kind].space != HALF_SPACE:
+        continue
+    MODELS[_name] = SPRITES[_name]
+    for _layout, _degrees in LAYOUT_TURNS.items():
+        if _degrees:
+            SPRITES[laid_name(_name, _layout)] = partial(_laid, MODELS[_name], _degrees)
+
+
 # How wide a works may be drawn at most, in pixels, so it stands inside its cell, which is 32
 # pixels across and about 28 inside the road round it: by how much of the cell it takes
 # (railroads.sim.constructions.BUILDING_RULES), a works taking the whole cell filling it, and for
@@ -468,10 +498,20 @@ def _base_scale(name: str) -> float:
     return 1.0
 
 
+def _model_of(name: str) -> str:
+    """The sprite whose model a sprite is drawn from: a picture of a building lying one way on
+    its half is drawn from its building's (MODELS)."""
+    for layout in LAYOUT_TURNS:
+        base = name.removesuffix(f"_{layout}")
+        if base != name and base in MODELS:
+            return base
+    return name
+
+
 @cache
 def _full_size(name: str) -> Sprite:
     with drawn_at(1):
-        return SPRITES[name]()
+        return MODELS.get(name, SPRITES[name])()
 
 
 def _width(sprite: Sprite) -> int:
@@ -483,7 +523,10 @@ def _width(sprite: Sprite) -> int:
 @cache
 def _scale_of(name: str) -> float:
     """How big a sprite is drawn on the map: the one scale of every building (SCALE), and smaller
-    still if that would make a works wider than MOST_WIDTH lets it be."""
+    still if that would make a works wider than MOST_WIDTH lets it be; a picture of a building
+    lying one way on its half at its model's scale, unturned."""
+    if (model := _model_of(name)) != name:
+        return _scale_of(model)
     scale = _base_scale(name)
     kind = BuildingKind.__members__.get(name.upper())
     if kind is None or kind in PORT_KINDS:
@@ -501,7 +544,7 @@ def _shown_width(name: str, scale: float) -> int:
     """How many pixels wide a sprite shows on the map drawn at `scale`, shrunk there from its
     finest drawing (shrunk_from), edge pixels it only partly covers too."""
     with drawn_at(scale * MASTER_RESOLUTION):
-        finest = SPRITES[name]()
+        finest = MODELS.get(name, SPRITES[name])()
     return _width(shrunk_from(finest, MASTER_RESOLUTION))
 
 
@@ -528,9 +571,18 @@ def draw_sheets(
     is the very same picture on every sheet, only smaller or bigger: lines a pixel wide where it
     is drawn, such as the outline round a model, would make the coarse sheets look like other,
     outlined pixel art if each were drawn at its own resolution. `mapped` draws the sprites one
-    by one, or, given a process pool's map, several at once."""
+    by one, or, given a process pool's map, several at once. A picture of a building lying one
+    way on its half that came out the same as its model's is left off, and the building shows
+    its own sprite there (SpriteSheet.laid)."""
     drawn = mapped(partial(_shrunk_drawing, resolutions=resolutions), SPRITES)
-    shrunk = dict(zip(SPRITES, drawn, strict=True))
+    shrunk: dict[str, dict[int, Sprite]] = {}
+    looks: dict[str, str] = {}
+    for name, (sizes, look) in zip(SPRITES, drawn, strict=True):
+        shrunk[name], looks[name] = sizes, look
+    for name in list(shrunk):
+        model = _model_of(name)
+        if model != name and looks[name] == looks[model]:
+            del shrunk[name]
     return {
         resolution: _packed(
             {name: sizes[resolution] for name, sizes in shrunk.items()}, 128 * resolution, padding
@@ -539,13 +591,18 @@ def draw_sheets(
     }
 
 
-def _shrunk_drawing(name: str, resolutions: tuple[int, ...]) -> dict[int, Sprite]:
-    """The sprite drawn once at MASTER_RESOLUTION and shrunk to each of `resolutions`."""
+def _shrunk_drawing(name: str, resolutions: tuple[int, ...]) -> tuple[dict[int, Sprite], str]:
+    """The sprite drawn once at MASTER_RESOLUTION and shrunk to each of `resolutions`, and a
+    digest of that finest drawing, the same for every sprite that draws the same picture."""
     master = fine_sprite(name, MASTER_RESOLUTION)
-    return {
+    finest = shrunk_from(master, 1)
+    pixels = np.asarray(finest.image)
+    look = hashlib.sha1(pixels.tobytes() + repr((pixels.shape, finest.anchor)).encode())
+    shrunk = {
         resolution: shrunk_from(master, MASTER_RESOLUTION // resolution)
         for resolution in resolutions
     }
+    return shrunk, look.hexdigest()
 
 
 def _packed(

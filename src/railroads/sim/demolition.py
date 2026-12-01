@@ -14,7 +14,7 @@ that led only into it off a junction; the end of a plain line stays to be laid o
 """
 
 from collections import Counter
-from collections.abc import Iterable, Mapping
+from collections.abc import Collection, Iterable, Mapping
 from types import MappingProxyType
 
 from railroads.sim.anger import surcharge
@@ -33,7 +33,7 @@ from railroads.sim.growth import Growth
 from railroads.sim.ladders import POINTS
 from railroads.sim.ownership import SHARES, Owners
 from railroads.sim.points import Points
-from railroads.sim.room import leaving_order
+from railroads.sim.room import blocked_by_track, leaving_order
 
 DEMOLITION_PER_POINT: Mapping[Points, float] = MappingProxyType(
     {
@@ -104,14 +104,18 @@ def leaving_price(
     return plain + angering * (surcharge(anger) - 1.0)
 
 
-def clearing(constructions: Constructions, cell: Cell, units: int) -> list[Building] | None:
-    """The buildings that must leave the cell for `units` of room, in the order they go; None if
-    one of them cannot be taken down."""
+def clearing(
+    constructions: Constructions, cell: Cell, units: int, points: Collection[int] | None = None
+) -> list[Building] | None:
+    """The buildings that must leave the cell for `units` of room, in the order they go: first
+    those taking half of it that track leaving it by `points` would leave no half to stand on
+    (blocked_by_track); None if one of them cannot be taken down."""
     room = constructions.space_left(cell)
-    here = constructions.buildings_at(cell)
+    blocked = blocked_by_track(constructions, cell, points)
+    rest = [b for b in leaving_order(constructions.buildings_at(cell)) if b not in blocked]
     leaving = []
-    for building in leaving_order(here):
-        if room >= units:
+    for building in [*blocked, *rest]:
+        if room >= units and building not in blocked:
             break
         if building.kind in UNIQUE:
             return None

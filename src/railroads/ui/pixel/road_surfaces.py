@@ -1,11 +1,11 @@
 """What each town road (railroads.ui.pixel.town_roads) is surfaced with, by how many people live
-round it: a dirt track where few do, setts once a few houses stand together (SETTS_FROM), and in
+round it: a dirt track where few do, setts once a village stands together (SETTS_FROM), and in
 the busy middles of towns (STREETS_FROM) a street with kerbs and pavements: setts with gas lamps
 and cabs at the kerb until homes want cars (motoring), asphalt with parked cars from then on.
 
 The people round a road are counted as the fillers of towns count them
-(railroads.ui.pixel.town_fillers.people_of): those of the homes and works in a cell and in the
-six cells round it. A road takes the busier of the two cells it runs between."""
+(railroads.ui.pixel.town_fillers.people_of): those of the homes, works and businesses in a cell
+and in the six cells round it. A road takes the busier of the two cells it runs between."""
 
 from dataclasses import dataclass
 
@@ -20,7 +20,7 @@ from railroads.ui.pixel.town_fillers import people_of
 from railroads.ui.pixel.town_roads import Roads, corner_key
 
 DIRT, SETTS, STREET, ASPHALT = 0, 1, 2, 3
-SETTS_FROM = 6
+SETTS_FROM = 10
 STREETS_FROM = 20
 # How far either side of the middle of a road its two cells are looked for, in cells.
 BESIDE = 0.1

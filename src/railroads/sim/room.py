@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
-from railroads.sim.constructions import Building, BuildingKind
+from railroads.sim.constructions import HALF_SPACE, Building, BuildingKind, Constructions
 from railroads.sim.grids import Cell
 from railroads.sim.ladder_types import Ladder
 from railroads.sim.ladders import LADDERS, POINTS, ladder_of
@@ -34,6 +34,21 @@ def leaving_order(
     return sorted(
         buildings, key=lambda b: (points.get(b.kind, (Points.POPULATION, 0))[1], b.kind.value)
     )
+
+
+def blocked_by_track(
+    constructions: Constructions,
+    cell: Cell,
+    points: Collection[int] | None,
+    order: Mapping[BuildingKind, tuple[Points, int]] = POINTS,
+) -> list[Building]:
+    """The buildings taking half the cell (HALF_SPACE) that track leaving it by `points` would
+    leave no half to stand on (Constructions.clear_halves), in the order they leave: track keeps
+    its way, and they move aside for it."""
+    if points is None or constructions.clear_halves(cell, points):
+        return []
+    here = constructions.buildings_at(cell)
+    return [b for b in leaving_order(here, order) if b.space == HALF_SPACE]
 
 
 class Room:
@@ -56,32 +71,49 @@ class Room:
         return changed
 
     def move_aside(
-        self, cell: Cell, units: int, keep_clear: Collection[Cell] = frozenset()
+        self,
+        cell: Cell,
+        units: int,
+        keep_clear: Collection[Cell] = frozenset(),
+        points: Collection[int] | None = None,
     ) -> set[Cell]:
         """Makes `units` of room in the cell for the player's track, station or facility, or a
-        port, the smallest buildings first (railroads.sim.demolition prices them in the same order): each
-        spills to the nearest cell outside `keep_clear` (the rest of the track being laid) that
-        will take it, the player's shares in it with it, and comes down where none will. Returns
-        the cells whose buildings changed."""
+        port, the smallest buildings first (railroads.sim.demolition prices them in the same order),
+        after any taking half the cell that track leaving it by `points` would leave no half to
+        stand on (blocked_by_track): each spills to the nearest cell outside `keep_clear` (the
+        rest of the track being laid) that will take it, the player's shares in it with it, and
+        comes down where none will. Returns the cells whose buildings changed."""
         growth = self._growth
         constructions = growth.constructions
         rng = np.random.default_rng(list(cell))
         changed: set[Cell] = set()
+        for building in blocked_by_track(constructions, cell, points, growth.rule.points):
+            changed |= self._moved(building, rng, keep_clear)
         while constructions.space_left(cell) < units:
             here = constructions.buildings_at(cell)
             if not here:
                 break
-            building = leaving_order(here, growth.rule.points)[0]
-            owned = growth.take_down(building)
-            changed.add(cell)
-            ladder = ladder_of(building.kind, (*growth.rule.ladders, *LADDERS))
-            if ladder is None:
-                continue
-            spilled = self.spill(cell, ladder, rng, building.kind, keep_clear)
-            changed |= spilled
-            if owned:
-                for near in spilled:
-                    growth.owners.own(near, building.kind, owned)
+            changed |= self._moved(leaving_order(here, growth.rule.points)[0], rng, keep_clear)
+        return changed
+
+    def _moved(
+        self, building: Building, rng: np.random.Generator, keep_clear: Collection[Cell]
+    ) -> set[Cell]:
+        """Takes the building down and puts it up again in the nearest cell outside `keep_clear`
+        that will take it, the player's shares in it with it (spill); returns the cells whose
+        buildings changed."""
+        growth = self._growth
+        cell = building.cell
+        owned = growth.take_down(building)
+        changed = {cell}
+        ladder = ladder_of(building.kind, (*growth.rule.ladders, *LADDERS))
+        if ladder is None:
+            return changed
+        spilled = self.spill(cell, ladder, rng, building.kind, keep_clear)
+        changed |= spilled
+        if owned:
+            for near in spilled:
+                growth.owners.own(near, building.kind, owned)
         return changed
 
     def scatter(self, cell: Cell, ladder: Ladder, rng: np.random.Generator) -> set[Cell]:

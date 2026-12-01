@@ -5998,5 +5998,341 @@
   111,
   74,
   69
+ ],
+ "sawmill_standing": [
+  305,
+  9897,
+  65,
+  53,
+  29,
+  37
+ ],
+ "silver_mine_standing": [
+  371,
+  9897,
+  125,
+  96,
+  53,
+  73
+ ],
+ "piano_factory_standing": [
+  497,
+  9897,
+  55,
+  99,
+  26,
+  71
+ ],
+ "trapper_standing": [
+  553,
+  9897,
+  59,
+  64,
+  22,
+  45
+ ],
+ "chocolate_factory_standing": [
+  613,
+  9897,
+  47,
+  69,
+  20,
+  46
+ ],
+ "diamond_mine_standing": [
+  0,
+  10058,
+  164,
+  180,
+  40,
+  61
+ ],
+ "textile_mill_standing": [
+  165,
+  10058,
+  67,
+  68,
+  25,
+  41
+ ],
+ "furniture_maker_standing": [
+  233,
+  10058,
+  47,
+  59,
+  20,
+  38
+ ],
+ "electronics_plant_standing": [
+  281,
+  10058,
+  91,
+  80,
+  39,
+  57
+ ],
+ "outpost_standing": [
+  373,
+  10058,
+  56,
+  39,
+  29,
+  22
+ ],
+ "base_standing": [
+  430,
+  10058,
+  76,
+  63,
+  40,
+  42
+ ],
+ "gun_factory_standing": [
+  507,
+  10058,
+  65,
+  64,
+  30,
+  41
+ ],
+ "big_bakery_standing": [
+  573,
+  10058,
+  49,
+  84,
+  24,
+  50
+ ],
+ "gasworks_standing": [
+  623,
+  10058,
+  97,
+  92,
+  55,
+  61
+ ],
+ "big_clock_maker_standing": [
+  0,
+  10239,
+  51,
+  79,
+  24,
+  54
+ ],
+ "big_mirror_maker_standing": [
+  52,
+  10239,
+  90,
+  66,
+  47,
+  39
+ ],
+ "manor_standing": [
+  143,
+  10239,
+  78,
+  53,
+  35,
+  35
+ ],
+ "hospital_standing": [
+  222,
+  10239,
+  58,
+  87,
+  28,
+  54
+ ],
+ "shoe_factory_standing": [
+  281,
+  10239,
+  102,
+  77,
+  51,
+  47
+ ],
+ "plastics_works_standing": [
+  384,
+  10239,
+  67,
+  66,
+  36,
+  47
+ ],
+ "appliance_factory_standing": [
+  452,
+  10239,
+  60,
+  53,
+  30,
+  35
+ ],
+ "builders_yard_standing": [
+  513,
+  10239,
+  48,
+  47,
+  24,
+  27
+ ],
+ "hotel_standing": [
+  562,
+  10239,
+  64,
+  80,
+  31,
+  57
+ ],
+ "big_shoe_factory_standing": [
+  0,
+  10327,
+  144,
+  94,
+  75,
+  64
+ ],
+ "big_gasworks_standing": [
+  145,
+  10327,
+  135,
+  121,
+  75,
+  88
+ ],
+ "big_gun_factory_standing": [
+  281,
+  10327,
+  98,
+  77,
+  50,
+  49
+ ],
+ "big_soy_sauce_brewery_standing": [
+  380,
+  10327,
+  73,
+  65,
+  37,
+  41
+ ],
+ "big_miso_maker_standing": [
+  454,
+  10327,
+  65,
+  58,
+  34,
+  35
+ ],
+ "big_tofu_maker_standing": [
+  520,
+  10327,
+  57,
+  53,
+  26,
+  32
+ ],
+ "big_fish_dryer_standing": [
+  578,
+  10327,
+  63,
+  61,
+  31,
+  40
+ ],
+ "big_textile_mill_standing": [
+  642,
+  10327,
+  103,
+  92,
+  48,
+  54
+ ],
+ "big_furniture_maker_standing": [
+  0,
+  10449,
+  83,
+  91,
+  35,
+  58
+ ],
+ "big_tool_works_standing": [
+  84,
+  10449,
+  84,
+  73,
+  41,
+  45
+ ],
+ "big_machine_works_standing": [
+  169,
+  10449,
+  106,
+  80,
+  43,
+  45
+ ],
+ "big_paper_mill_standing": [
+  276,
+  10449,
+  103,
+  87,
+  39,
+  48
+ ],
+ "big_printing_works_standing": [
+  380,
+  10449,
+  83,
+  98,
+  37,
+  67
+ ],
+ "big_electronics_plant_standing": [
+  464,
+  10449,
+  100,
+  113,
+  46,
+  84
+ ],
+ "big_chemical_works_standing": [
+  565,
+  10449,
+  79,
+  123,
+  36,
+  94
+ ],
+ "big_appliance_factory_standing": [
+  645,
+  10449,
+  82,
+  90,
+  42,
+  50
+ ],
+ "big_plastics_works_standing": [
+  0,
+  10573,
+  91,
+  84,
+  45,
+  57
+ ],
+ "big_porcelain_works_standing": [
+  92,
+  10573,
+  95,
+  74,
+  55,
+  47
+ ],
+ "big_cement_works_standing": [
+  188,
+  10573,
+  127,
+  125,
+  64,
+  84
  ]
 }

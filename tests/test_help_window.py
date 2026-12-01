@@ -43,10 +43,10 @@ def test_the_help_says_when_a_need_begins() -> None:
     ("kind", "travellers", "space", "since"),
     [
         (BuildingKind.HOUSE, 0.6, 1, ""),
-        (BuildingKind.ST_PETERS, 1282.2, 1, ""),
+        (BuildingKind.ST_PETERS, 1282.2, 2, ""),
         (BuildingKind.FACTORY, 6, 3, "1780"),
         (BuildingKind.AIRPORT, 120, 6, "1920"),
-        (BuildingKind.STEEL_MILL, 18, 3, "era 2"),
+        (BuildingKind.STEEL_MILL, 18, 6, "era 2"),
     ],
 )
 def test_the_help_gives_travellers_space_and_when_it_opens(
