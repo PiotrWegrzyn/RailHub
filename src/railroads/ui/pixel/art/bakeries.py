@@ -938,7 +938,7 @@ def _hollyhocks(p: Painter, face: Face, spots: tuple[float, ...], rng: random.Ra
 
 
 def bakery() -> Sprite:
-    """A village bakery 19 by 13 m: the baker's house of warm brick below and oak framing and
+    """A village bakery 15 by 10 m: the baker's house of warm brick below and oak framing and
     honey plaster above under a steep roof of red plain tiles with a dormer, its bow-fronted shop
     window heaped with loaves and pretzels, a striped awning over its door and second window and
     a gilt pretzel hung at its corner; against its gable a domed brick oven glowing at its mouth
@@ -946,15 +946,15 @@ def bakery() -> Sprite:
     of flour sacks by the shop."""
     rng = random.Random(1849)
     p = Painter(46, 46, (21, 29))
-    f = _frame(8.5, 4.8)
-    house = (0.0, 12.0, 0.0, 8.5)
+    f = _frame(6.8, 3.4)
+    house = (0.0, 10.2, 0.0, 7.6)
     u0, u1, v0, v1 = house
     long, deep = u1 - u0, v1 - v0
-    eave, rise = 5.8, 4.6
+    eave, rise = 5.8, 5.2
     lay_ground(
         p,
         f,
-        [(-0.6, -0.2), (12.6, -0.2), (13.4, -2.4), (11.4, -3.8), (2.0, -3.6), (-0.8, -2.2)],
+        [(-0.2, -0.2), (10.4, -0.2), (10.6, -1.1), (9.0, -1.9), (1.8, -1.9), (0.0, -1.1)],
         "setts",
         fray=0.5,
         seed=3,
@@ -962,7 +962,7 @@ def bakery() -> Sprite:
     lay_ground(
         p,
         f,
-        [(12.0, 0.4), (17.8, 0.4), (18.4, 4.8), (17.2, 8.8), (12.0, 9.0)],
+        [(10.2, 0.2), (14.6, 0.4), (15.0, 3.2), (13.6, 6.0), (10.2, 6.6)],
         "earth",
         fray=0.7,
         seed=5,
@@ -973,8 +973,8 @@ def bakery() -> Sprite:
         _pane(p, face, 0, width, 0, 3.0, BAKE_BRICK)
         _brickwork(p, Wall(face, width, 3.0), 0.0, 3.0, BAKE_BRICK, rng)
         _pane(p, face, 0, width, 0, 0.35, shade(BAKE_BRICK, 0.8))
-        _timbers(p, Wall(face, width, eave), 3.0, eave, (2.4, 6.0, 9.6) if face.lit else (2.2, 6.3))
-    for s, flower in ((2.4, BAKE_GERANIUM), (6.0, (240, 236, 228)), (9.6, BAKE_GERANIUM)):
+        _timbers(p, Wall(face, width, eave), 3.0, eave, (2.2, 5.1, 8.2) if face.lit else (2.0, 5.6))
+    for s, flower in ((2.2, BAKE_GERANIUM), (5.1, (240, 236, 228)), (8.2, BAKE_GERANIUM)):
         _casement(
             p,
             lit,
@@ -988,7 +988,7 @@ def bakery() -> Sprite:
             flowers=flower,
             rng=rng,
         )
-    for s in (2.2, 6.3):
+    for s in (2.0, 5.6):
         _casement(
             p,
             side,
@@ -1002,15 +1002,15 @@ def bakery() -> Sprite:
             flowers=BAKE_GERANIUM if s < 3 else None,
             rng=rng,
         )
-    _door(p, side, 6.6, 1.0, 0.0, 2.2, BAKE_BRICK, (70, 100, 72), BAKE_CREAM, planks=True)
+    _door(p, side, 5.9, 1.0, 0.0, 2.2, BAKE_BRICK, (70, 100, 72), BAKE_CREAM, planks=True)
     _shadow(p, lit, 0, long, eave - 0.5, eave, 0.25)
     _shadow(p, side, 0, deep, eave - 0.5, eave, 0.25)
-    _bow_window(p, f, lit, 2.8, 3.6, 0.8, rng)
-    _door(p, lit, 5.6, 1.1, 0.25, 2.25, BAKE_BRICK, BAKE_SHOPFRONT, BAKE_CREAM, glazed=True)
-    _steps(p, f, lit, 4.9, 6.3, 0.25, 0.6)
-    _shop_window(p, lit, 6.7, 9.3, rng)
-    _awning(p, f, lit, 4.85, 9.6, 3.0, 1.25, 0.55)
-    _hollyhocks(p, lit, (10.2, 10.6, 11.1), rng)
+    _bow_window(p, f, lit, 2.4, 3.2, 0.8, rng)
+    _door(p, lit, 4.9, 1.1, 0.25, 2.25, BAKE_BRICK, BAKE_SHOPFRONT, BAKE_CREAM, glazed=True)
+    _steps(p, f, lit, 4.2, 5.6, 0.25, 0.6)
+    _shop_window(p, lit, 6.0, 8.4, rng)
+    _awning(p, f, lit, 4.15, 8.7, 3.0, 1.25, 0.55)
+    _hollyhocks(p, lit, (9.0, 9.4), rng)
 
     def gable(wall: Wall) -> None:
         _gable_timbers(p, wall)
@@ -1029,21 +1029,21 @@ def bakery() -> Sprite:
 
     roof = _ridge_roof(p, f, house, eave, rise, BAKE_TILES, BAKE_PLASTER, rng, gable=gable)
     _lichen(p, f, roof.planes[0], rng, 10)
-    _dormer(p, f, roof.planes[0], 5.0, 7.0, 0.3, eave + 1.5, 0.9, BAKE_PLASTER, BAKE_TILES, rng)
-    _stack(p, f, roof, (8.8, 9.6, 3.9, 4.7), eave + rise + 1.2, BAKE_BRICK, pots=1)
-    sx, sy = f.at(9.2, 4.3, eave + rise + 1.7)
+    _dormer(p, f, roof.planes[0], 4.2, 6.0, 0.3, eave + 1.5, 0.9, BAKE_PLASTER, BAKE_TILES, rng)
+    _stack(p, f, roof, (7.4, 8.2, 3.4, 4.2), eave + rise + 1.2, BAKE_BRICK, pots=1)
+    sx, sy = f.at(7.8, 3.8, eave + rise + 1.7)
     _flue_smoke(p, sx, sy, 0.55)
-    flue = _dome_oven(p, f, 14.4, 5.4, rng)
+    flue = _dome_oven(p, f, 11.85, 4.5, rng)
     _flue_smoke(p, flue[0], flue[1] - 0.2 * M, 0.5)
-    _logs(p, f, u1, 0.5, 2.9, 1.5, rng)
-    _gilt_pretzel(p, lit, 11.5, 4.5, 1.9, 2.5)
-    _bread_basket(p, f, 4.4, -0.9)
-    _baker_with_peel(p, f, 17.6, 4.4, (16.3, 5.0, 1.2))
+    _logs(p, f, u1, 0.5, 2.6, 1.5, rng)
+    _gilt_pretzel(p, lit, 9.8, 4.5, 1.9, 2.5)
+    _bread_basket(p, f, 3.8, -0.6)
+    _baker_with_peel(p, f, 14.4, 3.7, (13.2, 4.3, 1.2))
     _figure(
         p,
         f,
-        6.6,
-        -2.2,
+        5.6,
+        -1.4,
         (110, 64, 70),
         head="bonnet",
         hat=(232, 226, 210),
@@ -1052,8 +1052,8 @@ def bakery() -> Sprite:
         basket=True,
         facing=-1,
     )
-    _figure(p, f, 7.4, -2.6, (70, 96, 140), head="cap", hat=(60, 56, 52), tall=1.2)
-    _handcart(p, f, 11.2, -2.8, 5, rng)
+    _figure(p, f, 6.4, -1.7, (70, 96, 140), head="cap", hat=(60, 56, 52), tall=1.2)
+    _handcart(p, f, 9.2, -1.3, 5, rng)
     return p.sprite()
 
 

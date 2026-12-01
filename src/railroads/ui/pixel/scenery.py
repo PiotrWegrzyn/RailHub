@@ -86,6 +86,7 @@ from railroads.ui.pixel.track_art import (
     BANK_SLOPE,
     BRIDGE_WIDTH,
     PLATFORM_WIDTH,
+    TRACK_SIZE,
     TRUSS_MIDDLE,
     Rise,
     TrackArt,
@@ -285,7 +286,7 @@ BUILDING_SPRITES = {
     BuildingKind.CLUB: "tavern",
     BuildingKind.SUSHI_HUT: "sushi_hut",
     BuildingKind.BUILDERS_YARD: "builders_yard",
-    BuildingKind.FILLING_STATION: "car_dealer",
+    BuildingKind.FILLING_STATION: "filling_station",
     BuildingKind.DEPARTMENT_STORE: "department_store",
     BuildingKind.HOTEL: "hotel",
     BuildingKind.JUICE_WORKS: "winery",
@@ -1229,7 +1230,7 @@ def _track_masks(
     rails, body, behind = (ImageDraw.Draw(image) for image in images)
     for piece, station, rise in pieces:
         bridge = piece.bed == TrackBed.BRIDGE
-        side = (BRIDGE_WIDTH if bridge else BANK) / 2
+        side = (BRIDGE_WIDTH if bridge else BANK) / 2 * TRACK_SIZE
         side += track_spread(piece, station)
         side += PLATFORM_WIDTH if station else 0.0
         line = centre_line(grid, steps, projection.matrix, piece, side * PIXEL_CELL_WIDTH)
