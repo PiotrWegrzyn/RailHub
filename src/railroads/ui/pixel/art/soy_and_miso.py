@@ -1417,28 +1417,28 @@ def big_soy_sauce_brewery() -> Sprite:
     casks of soy stacked high and a handcart loaded with them, and the brewers at work."""
     rng = random.Random(31)
     p = Painter(80, 66, (40, 44))
-    yard_pts = [(6.0, 8.0), (21.0, 8.0), (39.5, 20.0), (39.5, 36.0), (6.0, 36.0)]
+    yard_pts = [(6.0, 13.4), (24.0, 13.4), (39.5, 20.0), (39.5, 33.6), (6.0, 33.6)]
     ground = _sm_site(yard_pts)
     _sm_yard(
         p,
         [
-            (7.0, 9.0),
-            (21.0, 8.6),
-            (29.0, 12.6),
-            (37.0, 18.6),
-            (39.4, 22.0),
-            (39.4, 35.8),
-            (7.0, 35.8),
+            (7.0, 13.8),
+            (24.0, 13.6),
+            (31.0, 14.8),
+            (37.0, 18.0),
+            (39.4, 21.0),
+            (39.4, 33.4),
+            (7.0, 33.4),
         ],
         420,
         "gravel",
     )
     kuras = [
-        ((8.0, 14.0, 27.4, 34.4), 6.6, 3.4),
-        ((8.0, 14.0, 18.6, 25.6), 7.4, 0.0),
-        ((8.0, 14.0, 9.8, 16.8), 6.4, 3.4),
+        ((8.0, 14.0, 27.1, 33.1), 6.6, 3.4),
+        ((8.0, 14.0, 20.4, 26.4), 7.4, 0.0),
+        ((8.0, 14.0, 13.7, 19.7), 6.4, 3.4),
     ]
-    hall = (17.0, 38.0, 29.6, 35.4)
+    hall = (17.0, 38.0, 27.4, 33.0)
     solids = [_sm_box(*g, w + 3.4) for g, w, _ in kuras]
     solids.append(_sm_box(hall[0], hall[1], hall[2] - 2.8, hall[3], 6.6))
     _sm_cast(p, ground, solids, 0.3)
@@ -1448,29 +1448,29 @@ def big_soy_sauce_brewery() -> Sprite:
     _sm_noren(p, face, 15.3, 18.5, 3.6, 1.1, SOY_DEEP, SOY_PLASTER)
     x, y = face.at(16.9, 3.8, 2.9)
     _sm_sugidama(p, x, y, 0.55, SOY_SUGI)
-    _sm_taru_stack(p, 33.0, 23.6, 4, 2, 2)
+    _sm_taru_stack(p, 33.0, 21.6, 4, 2, 2)
     _soy_kura(p, kuras[1][0], kuras[1][1], 2.8, True, "shaded", 2, crest=True)
-    _sm_well(p, 17.4, 23.4)
+    _sm_well(p, 17.4, 22.4)
     for k in range(3):
-        _sm_bale(p, 14.6, 20.0 - 0.6 * k, 0, 0.8, 0.27)
+        _sm_bale(p, 14.6, 21.8 - 0.6 * k, 0, 0.8, 0.27)
     for k in range(2):
-        _sm_bale(p, 14.6, 19.7 - 0.6 * k, 0.48, 0.8, 0.27)
-    _sm_open_vat(p, 30.6, 20.4, 1.0, 2.2)
-    _sm_person(p, 32.1, 19.5, INDIGO, "band", 0.4)
-    _sm_hoops(p, 26.0, 15.4, 1.25, 7)
+        _sm_bale(p, 14.6, 21.5 - 0.6 * k, 0.48, 0.8, 0.27)
+    _sm_open_vat(p, 30.2, 19.2, 1.0, 2.2)
+    _sm_person(p, 31.7, 18.3, INDIGO, "band", 0.4)
+    _sm_hoops(p, 26.6, 18.0, 1.25, 7)
     _soy_kura(p, kuras[2][0], kuras[2][1], 2.6, True, "shaded", 1, boards=kuras[2][2])
-    _sm_taru_stack(p, 15.4, 10.2, 2, 3, 2)
-    _sm_person(p, 20.0, 16.4, INDIGO, "band")
-    _sm_pine(p, 6.0, 9.6, 5.0, rng)
+    _sm_taru_stack(p, 15.4, 14.2, 2, 3, 2)
+    _sm_person(p, 20.0, 17.6, INDIGO, "band")
 
     def casks(z: float) -> None:
         for du, dv in ((0.4, 0.3), (0.4, 0.85), (1.05, 0.3), (1.05, 0.85), (1.7, 0.3), (1.7, 0.85)):
-            _sm_taru(p, 22.0 + du, 10.6 + dv, z, 0.28, 0.56)
+            _sm_taru(p, 21.6 + du, 14.2 + dv, z, 0.28, 0.56)
         for du, dv in ((0.72, 0.58), (1.38, 0.58)):
-            _sm_taru(p, 22.0 + du, 10.6 + dv, z + 0.56, 0.28, 0.56)
+            _sm_taru(p, 21.6 + du, 14.2 + dv, z + 0.56, 0.28, 0.56)
 
-    _sm_handcart(p, 22.0, 10.6, casks)
-    _sm_person(p, 26.9, 11.2, (88, 56, 40), "hat")
+    _sm_handcart(p, 21.6, 14.2, casks)
+    _sm_person(p, 27.4, 14.8, (88, 56, 40), "hat")
+    _sm_pine(p, 36.8, 20.4, 5.0, rng)
     return p.sprite()
 
 
@@ -1756,15 +1756,15 @@ def big_miso_maker() -> Sprite:
     soybeans, sacks of koji, a handcart of bales and the miso makers at work."""
     rng = random.Random(57)
     p = Painter(80, 62, (38, 42))
-    yard_pts = [(1.6, 9.4), (39.4, 9.4), (39.4, 25.0), (33.0, 34.0), (1.6, 34.0)]
+    yard_pts = [(1.6, 13.6), (39.4, 13.6), (39.4, 25.0), (33.0, 34.0), (1.6, 34.0)]
     ground = _sm_site(yard_pts)
     _sm_yard(
         p,
         [
-            (2.4, 17.0),
-            (6.0, 11.0),
-            (12.0, 10.0),
-            (38.6, 10.0),
+            (2.4, 19.0),
+            (6.0, 14.6),
+            (12.0, 14.0),
+            (38.6, 14.0),
             (39.2, 24.4),
             (33.4, 33.6),
             (2.4, 33.6),
@@ -1792,20 +1792,20 @@ def big_miso_maker() -> Sprite:
     _miso_muro(p, muro, 3.3, rng)
     _miso_stove(p, 38.0, 21.0, rng)
     _miso_stove(p, 38.0, 18.4, rng)
-    spots = [(9.0 + 2.4 * i, 12.0 + 2.5 * j) for i in range(6) for j in range(3)]
+    spots = [(9.0 + 2.4 * i, 15.6 + 2.2 * j) for i in range(6) for j in range(3)]
     _miso_tub_rows(p, spots, 0.74, 1.05, rng)
-    _sm_person(p, 24.6, 14.4, INDIGO, "band", 0.4)
+    _sm_person(p, 24.6, 17.0, INDIGO, "band", 0.4)
     for k in range(2):
-        _sm_sack(p, 25.8 + 0.6 * k, 13.4, (188, 182, 168), 0.6)
-    _sm_persimmon(p, 4.2, 13.6, 5.4, rng)
+        _sm_sack(p, 25.8 + 0.6 * k, 16.2, (188, 182, 168), 0.6)
+    _sm_persimmon(p, 4.4, 16.4, 5.4, rng)
 
     def bales(z: float) -> None:
         for k in range(3):
-            _sm_bale(p, 30.0, 11.0 + 0.38 * k, z, 0.8, 0.22)
-        _sm_bale(p, 30.9, 11.2, z, 0.8, 0.22)
+            _sm_bale(p, 25.0, 14.4 + 0.38 * k, z, 0.8, 0.22)
+        _sm_bale(p, 25.9, 14.6, z, 0.8, 0.22)
 
-    _sm_handcart(p, 29.8, 10.9, bales)
-    _sm_person(p, 34.7, 11.4, (110, 82, 56), "hat", 0.3)
+    _sm_handcart(p, 24.8, 14.3, bales)
+    _sm_person(p, 30.6, 14.6, (110, 82, 56), "hat", 0.3)
     return p.sprite()
 
 

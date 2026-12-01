@@ -20,7 +20,6 @@ from railroads.ui.pixel.art.collieries import (
     _speckle,
     _swell,
 )
-from railroads.ui.pixel.art.commerce import _planks
 from railroads.ui.pixel.art.farms import (
     _boards,
     _chimney,
@@ -1418,45 +1417,6 @@ GREEN_BRICK: RGB = (182, 150, 116)
 PIT_WATER: RGB = (124, 134, 134)
 
 
-def _drying_shed(p: Painter, x: float, y: float) -> None:
-    """An open drying shed 12 by 4 m for green bricks: a felted roof on timber posts over long
-    hacks of unfired bricks stacked crosswise to let the air through."""
-    m = METRE
-    length, depth, eave = 12 * m, 4 * m, 2.6 * m
-    left, front, right, back = _corners(x, y, length, depth)
-    post = shade(TIMBER, 0.75)
-    for t in (0, 0.33, 0.66, 1):
-        bx, by = _on_wall(back, right, t, 0)
-        _bar(p, (bx, by), (bx, by - eave), 0.22 * m, shade(post, 0.85))
-    for v in (-0.9, 0.9):
-        hx, hy = _iso(x, y, 0, v * m)
-        hack = p.hall(hx, hy, 10.5 * m, 1 * m, 1.3 * m, GREEN_BRICK, shade(GREEN_BRICK, 1.1))
-        h_left, h_front, _, _ = hack
-        for drop in (0.33 * m, 0.66 * m, 1 * m):
-            _bar(
-                p,
-                _on_wall(h_left, h_front, 0, drop),
-                _on_wall(h_left, h_front, 1, drop),
-                0.05 * m,
-                shade(GREEN_BRICK, 0.72),
-            )
-        for k in range(1, 24):
-            t = k / 24
-            _bar(
-                p,
-                _on_wall(h_left, h_front, t, 0.1 * m),
-                _on_wall(h_left, h_front, t, 1.2 * m),
-                0.05 * m,
-                shade(GREEN_BRICK, 0.8),
-            )
-    for t in (0, 0.33, 0.66, 1):
-        fx, fy = _on_wall(left, front, t, 0)
-        _bar(p, (fx, fy), (fx, fy - eave), 0.22 * m, post)
-    top = _corners(x, y, length + 0.8 * m, depth + 0.8 * m, eave)
-    p.gable(top, 1.4 * m, (84, 78, 74), TIMBER)
-    _tiles(p, top, 1.4 * m, (84, 78, 74), (0.5,))
-
-
 def _mound(p: Painter, x: float, y: float, half: float, tall: float, colour: RGB) -> None:
     """A lumpy heap of dug earth `half` across and `tall` high standing on (x, y), heaped from
     three rounded dumps each lit on its upper left, with a few clods rolled off its foot."""
@@ -1627,69 +1587,6 @@ def _clay_pug_mill(p: Painter, x: float, y: float) -> None:
     )
 
 
-def _clay_lean_to(p: Painter, x: float, y: float, moulder: RGB) -> None:
-    """A moulding lean-to on (x, y): a boarded roof 5 by 3 m sloping back on four posts over a
-    bench where a moulder strikes bricks in wooden moulds from a lump of clay, a row of new
-    bricks set out on a board beside him and a pallet of them on the ground."""
-    m = METRE
-    ground = _corners(x, y, 5 * m, 3 * m)
-    high = _corners(x, y, 5 * m, 3 * m, 3.3 * m)
-    low = _corners(x, y, 5 * m, 3 * m, 2.5 * m)
-    for k, corner in ((3, high[3]), (2, high[2])):
-        _bar(
-            p,
-            ground[k],
-            (ground[k][0], low[k][1] if k in (2, 3) else corner[1]),
-            0.18 * m,
-            shade(TIMBER, 0.7),
-        )
-    _clay_hand(p, *_iso(x, y, -0.6 * m, 0.4 * m), moulder, "stand", 1)
-    table = p.hall(
-        *_iso(x, y, 0, -0.3 * m),
-        2.6 * m,
-        0.9 * m,
-        0.9 * m,
-        shade(TIMBER, 0.95),
-        shade(TIMBER, 1.15),
-    )
-    t_left, t_front, t_right, t_back = table
-    p.blob(
-        t_left[0] + 0.3 * m,
-        t_back[1] - 0.35 * m,
-        t_left[0] + 1.2 * m,
-        t_front[1] - 0.6 * m,
-        CLAY_WET,
-    )
-    for k in range(3):
-        mx, my = _on_wall(
-            _on_wall(t_left, t_back, 0.5, 0), _on_wall(t_front, t_right, 0.5, 0), 0.45 + 0.17 * k, 0
-        )
-        p.hall(
-            mx,
-            my,
-            0.4 * m,
-            0.25 * m,
-            0.12 * m,
-            GREEN_BRICK if k else shade(TIMBER, 0.75),
-            shade(GREEN_BRICK, 1.1) if k else CLAY_WET,
-        )
-    for k in range(4):
-        bx, by = _iso(*_iso(x, y, 1.9 * m, -1.9 * m), k * 0.4 * m, 0)
-        p.hall(bx, by, 0.35 * m, 0.6 * m, 0.25 * m, GREEN_BRICK, shade(GREEN_BRICK, 1.1))
-    for k in (0, 1):
-        _bar(p, ground[k], (ground[k][0], high[k][1]), 0.18 * m, shade(TIMBER, 0.85))
-    roof = [high[0], high[1], low[2], low[3]]
-    p.polygon(roof, (110, 96, 82), (80, 70, 60))
-    for t in (0.25, 0.5, 0.75):
-        _bar(
-            p,
-            _on_wall(high[0], high[1], t, 0),
-            _on_wall(low[3], low[2], t, 0),
-            0.05 * m,
-            (90, 78, 66),
-        )
-
-
 def _clay_hacks(p: Painter, x: float, y: float, rows: int, long: float) -> None:
     """Long hacks of green bricks drying in the open on (x, y): `rows` rows `long` metres long
     running along the lit walls, the bricks set crosswise with gaps for the air, each row capped
@@ -1825,58 +1722,54 @@ def clay_pit() -> Sprite:
     strewn about; diggers in shirtsleeves cutting clay with spades on the benches and a hand
     wheeling a barrow up a plank run; a horse cart heaped with clay coming up out of it; a
     narrow-gauge line of tubs from its edge to a tub tipped over by the pug mill, where a horse
-    plods round on the sweep; a moulding lean-to where a moulder strikes bricks in wooden moulds
-    at his bench; long hacks of cream green bricks drying under board caps beside the drying
-    shed; and the digger's hut with tools leant on it, stacked planks and a water butt."""
+    plods round on the sweep; long hacks of cream green bricks drying under board caps; and the
+    digger's hut with tools leant on it and a water butt."""
     m = METRE
     p = Painter(44, 36, (22, 21))
 
     def at(u: float, v: float) -> Point:
-        return _iso(0, 0, (u - 2) * m, (v - 8) * m)
+        return _iso(0, 0, u * m, v * m)
 
     def low(u: float, v: float, depth: float) -> Point:
         x, y = at(u, v)
         return x, y + depth * m
 
+    def pit(u: float, v: float) -> tuple[float, float]:
+        """Where a point of the pit as first laid out round (10, 6) lies, the pit smaller."""
+        return -1.5 + 0.6 * (u - 10), 3 + 0.6 * (v - 6)
+
     _ground(
         p,
-        [
-            (at(10, 6), 13),
-            (at(-7, 4), 7),
-            (at(-4, 15), 9),
-            (at(18, 0), 8),
-            (at(21.5, 6), 5),
-            (at(6, 21), 8),
-        ],
+        [(at(-1.5, 3), 9), (at(-6, -6), 5), (at(2, -8), 6), (at(7.5, 3), 4)],
         "earth",
     )
-    rim = _outline(at, 10, 6, 10, 8, 4)
-    first = _outline(at, 10.6, 6.6, 7.6, 6.2, 9)
-    second = _outline(at, 10.2, 7.2, 5.4, 4.3, 1)
-    floor = _outline(at, 10.8, 7, 3.2, 2.4, 11)
+    rim = _outline(at, *pit(10, 6), 6, 4.8, 4)
+    first = _outline(at, *pit(10.6, 6.6), 4.6, 3.7, 9)
+    second = _outline(at, *pit(10.2, 7.2), 3.2, 2.6, 1)
+    floor = _outline(at, *pit(10.8, 7), 1.9, 1.4, 11)
     _dug(
         p,
         [rim, first, second, floor],
-        [1.4 * m, 1.2 * m, 1.3 * m, 0.4 * m],
+        [1.1 * m, 1.0 * m, 1.0 * m, 0.3 * m],
         [0.05, 0.05, 0.08, 0.15],
         (CLAY_WET, CLAY_OCHRE),
         "earth",
     )
     for (u, v, depth), r in (
-        ((11, 7.5, 4.3), 2.2),
-        ((14.5, 12, 1.4), 1.1),
-        ((6.5, 10.5, 2.6), 0.8),
+        ((11, 7.5, 3.4), 1.4),
+        ((14.5, 12, 1.1), 0.8),
+        ((6.5, 10.5, 2.1), 0.6),
     ):
-        x, y = low(u, v, depth)
+        x, y = low(*pit(u, v), depth)
         p.blob(x - r * m, y - r * m / 2, x + r * m, y + r * m / 2, PIT_WATER)
         _bar(p, (x - r * 0.5 * m, y), (x + r * 0.1 * m, y), 0.1 * m, shade(PIT_WATER, 1.35))
-    for u, v, depth in ((8, 13, 1.4), (12.5, 12.8, 1.4), (9.5, 10.6, 2.6), (13, 9.6, 2.6)):
-        x, y = low(u, v, depth)
+    for u, v, depth in ((8, 13, 1.1), (12.5, 12.8, 1.1), (9.5, 10.6, 2.1), (13, 9.6, 2.1)):
+        x, y = low(*pit(u, v), depth)
         p.blob(x - 0.4 * m, y - 0.25 * m, x + 0.4 * m, y + 0.1 * m, shade(CLAY_WET, 1.1))
-    _clay_hand(p, *low(9, 12.6, 1.4), CLAY_SHIRTS[0], "dig", 1)
-    _clay_hand(p, *low(14, 11.8, 1.4), CLAY_SHIRTS[1], "dig", -1)
-    _clay_hand(p, *low(11.5, 9.8, 2.6), CLAY_SHIRTS[2], "dig", 1)
-    foot, head = low(5.5, 9, 3.9), at(1.5, 11)
+    _clay_hand(p, *low(*pit(9, 12.6), 1.1), CLAY_SHIRTS[0], "dig", 1)
+    _clay_hand(p, *low(*pit(14, 11.8), 1.1), CLAY_SHIRTS[1], "dig", -1)
+    _clay_hand(p, *low(*pit(11.5, 9.8), 2.1), CLAY_SHIRTS[2], "dig", 1)
+    foot, head = low(*pit(5.5, 9), 3.1), at(*pit(1.5, 11))
     _bar(p, foot, head, 0.5 * m, shade(TIMBER, 1.2))
     _bar(
         p, (foot[0], foot[1] + 0.12 * m), (head[0], head[1] + 0.12 * m), 0.1 * m, shade(TIMBER, 0.7)
@@ -1884,26 +1777,23 @@ def clay_pit() -> Sprite:
     mx, my = (foot[0] * 0.45 + head[0] * 0.55), (foot[1] * 0.45 + head[1] * 0.55)
     _wheelbarrow(p, mx - 0.6 * m, my - 0.3 * m, CLAY_WET)
     _clay_hand(p, mx + 0.7 * m, my + 0.4 * m, CLAY_SHIRTS[3], "push", -1)
-    for u, v, half, tall in ((-1, 0, 2.6, 1.3), (20, -1, 2.2, 1.1), (21.5, 12, 1.8, 0.9)):
+    for u, v, half, tall in ((-8.5, -1, 2, 1.1), (5.5, -1.5, 1.6, 0.9), (6, 7.5, 1.4, 0.8)):
         _mound(p, *at(u, v), half * m, tall * m, shade(CLAY, 1.04))
-    for u, v, r in ((3, -1.5, 0.35), (4.5, -2.4, 0.3), (2, -2.8, 0.25), (5.5, -1.2, 0.3)):
+    for u, v, r in ((-5.3, -2.2, 0.35), (-4.4, -2.7, 0.3), (-6, -3, 0.25), (-3.8, -1.8, 0.3)):
         x, y = at(u, v)
         p.blob(x - r * m, y - r * 0.6 * m, x + r * m, y + r * 0.4 * m, CLAY_WET)
-    _clay_ramp(p, at(11.5, -0.5), at(17.5, -4.5))
-    _drying_shed(p, *at(4, 22))
-    _clay_hacks(p, *at(-6, 16.5), 3, 9)
-    _clay_lean_to(p, *at(-6, 10), CLAY_SHIRTS[1])
-    _rails_m(p, at(-9.5, 3.5), at(1.5, 3.5), (m, -m / 2))
-    for u in (-5.6, -3.2, -0.8):
-        _skip(p, *at(u, 3.5), CLAY_WET)
-    _clay_pug_mill(p, *at(-12, 4.5))
-    _clay_tipped(p, *at(-8.6, 3.5))
-    hx, hy = at(21, 8)
+    _clay_ramp(p, at(2, -1), at(5.5, -4.5))
+    hx, hy = at(7.5, 3)
     _hut(p, hx, hy, (3.5, 3, 2.4), (126, 96, 66), (70, 66, 64))
     _clay_tools(p, *_iso(hx, hy, -1.2 * m, -1.75 * m))
-    _clay_butt(p, *at(22.8, 5.6))
-    _planks(p, *at(13, 19.5), 4, 0.8)
-    _food_cart(p, *at(19, -4.5), 3.2, 0.5, CLAY_GROUND, lambda put: _clay_load(put, p))
+    _clay_butt(p, *at(9.3, 0.8))
+    _rails_m(p, at(-6.5, -4.2), at(1, -4.2), (m, -m / 2))
+    for u in (-3.6, -1.6, 0.4):
+        _skip(p, *at(u, -4.2), CLAY_WET)
+    _clay_pug_mill(p, *at(-6, -6))
+    _clay_tipped(p, *at(-5.4, -4.2))
+    _food_cart(p, *at(6.6, -5.4), 3.2, 0.5, CLAY_GROUND, lambda put: _clay_load(put, p))
+    _clay_hacks(p, *at(1.5, -10.6), 3, 5)
     return p.sprite()
 
 
@@ -2144,20 +2034,20 @@ def salt_works() -> Sprite:
     p = Painter(38, 40, (20, 28))
 
     def at(u: float, v: float) -> Point:
-        return _iso(0, 0, (u - 10) * m, (v - 5) * m)
+        return _iso(0, 0, u * m, v * m)
 
-    _ground(p, [(at(8, 2), 10), (at(2, -3), 7), (at(17, 4), 8), (at(-3, 9), 7)], "gravel")
-    p.soft([(*_iso(*at(1, -3), -3 * m, 0), *_iso(*at(4, -1), 0, 0))], (214, 210, 200), 0.8, 0.8)
-    _boiling_house(p, *at(-3.5, 9.5))
-    wheel = _shaft_tower(p, *at(8, 6))
-    house = _winding_house(p, *at(17.5, 5))
+    _ground(p, [(at(-2, -3), 10), (at(-6, -6), 6), (at(6, -1), 6), (at(-3, 7), 6)], "gravel")
+    p.soft([(*_iso(*at(-7, -6), -3 * m, 0), *_iso(*at(-4, -4), 0, 0))], (214, 210, 200), 0.8, 0.8)
+    _boiling_house(p, *at(-3, 7.5))
+    wheel = _shaft_tower(p, *at(-2, 1))
+    house = _winding_house(p, *at(7.3, 0))
     rope = _on_wall(house[0], house[1], 0.05, 0.6 * m)
     _bar(p, wheel, rope, 0.06 * m, (84, 80, 78))
-    _rails_m(p, at(6.5, 3), at(6.5, -8), (m, m / 2))
-    for v in (-1.5, -5):
-        _salt_tub(p, *at(6.5, v))
-    _salt_heap(p, *at(1, -3), 3.6 * m, 3.4 * m)
-    for u, v in ((11.5, -2.5), (12.8, -1.8), (12, -4)):
+    _rails_m(p, at(-3.5, -2), at(-3.5, -11), (m, m / 2))
+    for v in (-5, -8.5):
+        _salt_tub(p, *at(-3.5, v))
+    _salt_heap(p, *at(-7.5, -6), 3.6 * m, 3.4 * m)
+    for u, v in ((1.5, -7.5), (2.8, -6.8), (2, -9)):
         _salt_block(p, *at(u, v))
     return p.sprite()
 
@@ -2652,17 +2542,19 @@ def limestone_quarry() -> Sprite:
     outcrop = (176, 174, 160)
     stone = (214, 206, 184)
     lime = (248, 246, 240)
-    peak = 10.4
-    u0, v1, bench, lift, return_ = -9.0, -1.0, 4.5, 3.2, 1.6
+    peak = 8.6
+    u0, v1, bench, lift, return_ = -6.0, -1.5, 3.4, 2.6, 1.3
 
     def hill(u: float, v: float) -> float:
         wob = _swell(u, v, 6)
-        front = (v - (v1 - 3.0 - 1.2 * wob)) / 8.0
-        back = (v1 + 19.0 + 1.5 * wob - v) / 9.0
-        left = (u + 19.0 + 2.0 * wob) / 7.0
-        right = (10.0 + 2.0 * wob - u) / 8.0
+        front = (v - (v1 - 2.5 - 1.0 * wob)) / 5.0
+        back = (v1 + 13.0 + 1.0 * wob - v) / 5.0
+        left = (u + 11.0 + wob) / 4.0
+        right = (9.0 + wob - u) / 5.0
+        behind = (u - v + 19.0 + wob) / 4.0
+        sides = (16.0 + wob - abs(u + v)) / 4.0
         rise = 1.0
-        for t in (front, back, left, right):
+        for t in (front, back, left, right, behind, sides):
             t = min(1.0, max(0.0, t))
             rise *= t * t * (3 - 2 * t)
         return peak * rise * (1 + 0.06 * _swell(u * 1.3, v * 1.3, 4))
@@ -2698,11 +2590,11 @@ def limestone_quarry() -> Sprite:
             return shade(dry, grain)
         return shade(grass, grain)
 
-    for patch in ((0, -6, 14, 9), (-8, -9, 7, 5), (9, -4, 6, 6)):
+    for patch in ((0, -5, 9, 6), (-5, -6, 5, 4), (6, -4, 5, 5)):
         grounds.lay(p, _quarry_oval(*patch), "gravel")
-    for patch in ((6.0, -9.5, 1.2, 0.8), (8.0, -12.0, 1.2, 0.8), (10.0, -14.5, 1.1, 0.7)):
+    for patch in ((3.0, -8.5, 1.2, 0.8), (4.5, -10.0, 1.1, 0.7)):
         p.glaze(_quarry_oval(*patch), shade(dust, 0.7), 0.35)
-    _land(p, (-22, 13, -6, 21), height, paint, 0.25)
+    _land(p, (-16, 10, -6, 13), height, paint, 0.25)
     ledges = (lift, 2 * lift)
     for k in (2, 1, 0):
         back = u0 - k * return_
@@ -2711,47 +2603,39 @@ def limestone_quarry() -> Sprite:
             height,
             (back, v1 + k * bench),
             (1, 0),
-            22,
+            9.5 - back,
             rock,
             ledges,
-            (2.5, 9.0) if k == 0 else (5.5,),
+            (2.0, 7.0) if k == 0 else (4.5,),
         )
-        _quarry_face(p, height, (back, -6), (0, 1), v1 + k * bench + 6, shaded_rock, ledges)
-    for fu, fv in ((-16.5, 4.0), (-14.0, 9.0), (-6.0, 14.5), (4.0, 13.5), (7.0, 5.5)):
+        _quarry_face(p, height, (back, -5), (0, 1), v1 + k * bench + 5, shaded_rock, ledges)
+    for fu, fv in ((-8.5, 2.5), (-7.5, 6.5), (-3.5, 9.0), (2.0, 8.5), (5.5, 4.0)):
         _fir(p, fu, fv, height(fu, fv) - 0.2, 5.5 + 1.5 * _speckle(fu, fv))
     _quarry_lumps(
         p,
         [
-            (-1.5, -7.5, 0, 0.3),
-            (-0.6, -9.5, 0, 0.25),
-            (7.5, -8.5, 0, 0.28),
-            (9.0, -11.0, 0, 0.22),
-            (-5.5, -14.0, 0, 0.2),
-            (3.5, -12.5, 0, 0.26),
+            (-0.5, -5.0, 0, 0.3),
+            (4.0, -9.4, 0, 0.25),
+            (-5.6, -6.5, 0, 0.22),
+            (2.6, -4.6, 0, 0.26),
         ],
         stone,
     )
-    _quarry_ladder(p, -3.0, v1, lift)
-    _cone(p, *_p(6.5, -1.6), 2.0 * METRE, 1.5 * METRE, shade(stone, 0.95))
-    _quarry_lumps(
-        p,
-        [(5.2, -2.0, 0, 0.25), (7.8, -2.4, 0, 0.22), (6.4, -2.9, 0, 0.2), (6.9, -1.0, 1.0, 0.2)],
-        stone,
-    )
-    _rails(p, (-0.5, -3.5), (8.5, -3.5), gauge=0.6, ballast=None)
-    _quarry_crusher(p, 10.5, 0.5, (204, 200, 188))
-    for su in (4.0, 6.0):
-        _quarry_wagon(p, su, -3.5, stone)
+    _quarry_ladder(p, -2.0, v1, lift)
+    _rails(p, (-0.5, -3.0), (4.5, -3.0), gauge=0.6, ballast=None)
+    _quarry_crusher(p, 6.8, 0.0, (204, 200, 188))
+    for su in (1.0, 3.0):
+        _quarry_wagon(p, su, -3.0, stone)
+    _quarry_derrick(p, -3, -4.5, 9, stone)
     for bu, bv, z, size in (
-        (1.0, -6.4, 0.0, (1.8, 1.1, 0.9)),
-        (2.9, -6.4, 0.0, (1.8, 1.1, 0.9)),
-        (1.9, -6.4, 0.9, (1.8, 1.1, 0.9)),
-        (2.6, -8.4, 0.0, (1.4, 1.0, 0.8)),
+        (1.2, -6.2, 0.0, (1.8, 1.1, 0.9)),
+        (3.0, -6.2, 0.0, (1.8, 1.1, 0.9)),
+        (2.1, -6.2, 0.9, (1.8, 1.1, 0.9)),
+        (2.6, -8.0, 0.0, (1.4, 1.0, 0.8)),
     ):
         _quarry_block(p, bu, bv, z, size, stone)
-    _quarry_derrick(p, -5, -5, 9, stone)
-    _quarry_kiln(p, -8.5, -10.5, stone, lime)
-    _quarry_office(p, 3, -14, stone)
+    _quarry_office(p, 6.5, -7.0, stone)
+    _quarry_kiln(p, -2.2, -8.6, stone, lime)
     return p.sprite()
 
 
@@ -2870,24 +2754,23 @@ def _hopper(p: Painter, x: float, y: float, load: RGB) -> None:
 
 
 def sand_pit() -> Sprite:
-    """A sand quarry: an uneven pit dug in two benches into pale gold sand with sloping faces
-    and a puddle on its floor, tufts of grass along its edges, a belt conveyor climbing out of it
-    to a chute over a tipping cart, a sand screen leant on its props with sifted sand before it,
-    cones of sand heaped up, and a small boarded office."""
+    """A sand quarry: an uneven pit 24 by 13 m dug in two benches into pale gold sand with
+    sloping faces and a puddle on its floor, tufts of grass along its edges, a belt conveyor
+    climbing out of it to a chute over a tipping cart, a sand screen leant on its props with
+    sifted sand before it, cones of sand heaped up, and a small boarded office. Its plan turns
+    with the model, the things on it standing upright where it puts them, the nearest drawn
+    last."""
     m = METRE
     p = Painter(42, 30, (21, 18))
-
-    def at(u: float, v: float) -> Point:
-        return _iso(0, 0, (u - 10) * m, (v - 7) * m)
-
+    at = Frame(0, 0).at
     _ground(
         p,
-        [(at(11, 6), 13), (at(23, 1), 7), (at(2, -2), 7), (at(4, 14), 6), (at(20, 12), 6)],
+        [(at(1, 1), 11), (at(14, -2.5), 7), (at(-12.5, -1), 7), (at(-14.5, 3), 5), (at(8, 5), 6)],
         "sand",
     )
-    rim = _outline(at, 10.5, 6.5, 10.5, 8.5, 2)
-    second = _outline(at, 10.8, 6.8, 7.2, 5.6, 5)
-    floor = _outline(at, 11, 7, 3.6, 2.8, 9)
+    rim = _outline(at, 0.5, 1.0, 11.0, 6.0, 2)
+    second = _outline(at, 0.8, 1.3, 7.5, 4.0, 5)
+    floor = _outline(at, 1.0, 1.5, 3.8, 2.0, 9)
     _dug(
         p,
         [rim, second, floor],
@@ -2896,18 +2779,18 @@ def sand_pit() -> Sprite:
         (SAND, SAND_BENCH),
         "sand",
     )
-    wx, wy = at(10.5, 7.5)
+    wx, wy = at(0.5, 1.7)
     p.blob(wx - 1.8 * m, wy + 2.6 * m, wx + 2.2 * m, wy + 3.8 * m, (118, 160, 186))
     _bar(p, (wx - 0.8 * m, wy + 3.1 * m), (wx + 0.6 * m, wy + 3.1 * m), 0.1 * m, (176, 210, 228))
     for u, v in (
-        (-0.5, 8),
-        (1.5, 2),
-        (6, -1.5),
-        (14, -2),
-        (19.5, 1.5),
-        (21.5, 8.5),
-        (17, 14),
-        (6, 14.5),
+        (-10.5, 1.7),
+        (-8.5, -2.6),
+        (-4.0, -5.0),
+        (4.0, -5.3),
+        (9.5, -2.9),
+        (11.5, 2.0),
+        (7.0, 5.9),
+        (-4.0, 6.3),
     ):
         x, y = at(u, v)
         for dx, dy, r in ((-0.6, 0, 0.5), (0.3, -0.2, 0.6), (0.9, 0.2, 0.4)):
@@ -2918,10 +2801,14 @@ def sand_pit() -> Sprite:
                 y + (dy + r * 0.3) * m,
                 shade(TUFT, 0.9 + 0.2 * r),
             )
-    _hut(p, *at(6, 18), (4, 3, 2.4), (150, 118, 82), (84, 80, 78))
-    _hopper(p, *at(23, 4), SAND)
-    _tip_cart(p, *at(21.8, 0.6), SAND)
-    for (u, v), r, tall in (((25.5, -3.5), 3, 3.2), ((20.5, -5), 2.2, 2.2), ((0, -3.5), 2.6, 2.6)):
-        _cone(p, *at(u, v), r * m, tall * m, SAND)
-    _sand_screen(p, *at(4.5, -6))
+    props: list[tuple[Point, Callable[[float, float], object]]] = [
+        (at(-14.5, 3.0), lambda x, y: _hut(p, x, y, (4, 3, 2.4), (150, 118, 82), (84, 80, 78))),
+        (at(13.0, -2.5), lambda x, y: _hopper(p, x, y, SAND)),
+        (at(11.8, -5.9), lambda x, y: _tip_cart(p, x, y, SAND)),
+        (at(-10.5, -5.0), lambda x, y: _sand_screen(p, x, y)),
+    ]
+    for (u, v), r, tall in (((16.0, -6.0), 3, 3.2), ((14.5, 2.5), 2.2, 2.2), ((-13, -4), 2.6, 2.6)):
+        props.append((at(u, v), lambda x, y, r=r, tall=tall: _cone(p, x, y, r * m, tall * m, SAND)))
+    for (x, y), draw in sorted(props, key=lambda prop: prop[0][1]):
+        draw(x, y)
     return p.sprite()

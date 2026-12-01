@@ -1021,7 +1021,7 @@ def _paper_shadow(
 
 # The country paper mill.
 
-MILL = (0.0, 16.0, 0.0, 9.0)
+MILL = (0.0, 12.0, 0.0, 9.0)
 MILL_STONE = 6.4
 MILL_EAVES = 9.4
 MILL_RISE = 3.8
@@ -1260,36 +1260,34 @@ def paper_mill() -> Sprite:
     lowering a bundle of reams to a dray loaded with reels of white paper, a heap of pale wood
     chips behind and mill hands at work."""
     rng = random.Random(1851)
-    p, f = _paper_canvas(64, 56, (32, 38), (9.0, 3.0))
+    p, f = _paper_canvas(64, 56, (32, 38), (7.0, 2.5))
     _, u1, v0, v1 = MILL
     grounds.lay_ground(
-        p, f, [(15.5, 1.0), (22.5, -0.5), (24.5, 4.0), (21.5, 8.5), (16.0, 8.4)], "setts", seed=3
+        p, f, [(11.6, 0.4), (17.4, -1.0), (19.0, 2.4), (18.0, 6.6), (12.0, 7.4)], "setts", seed=3
     )
-    grounds.lay_ground(
-        p, f, [(18.5, 7.0), (25.5, 6.5), (26.0, 12.5), (19.0, 13.0)], "earth", seed=5
-    )
-    _paper_heap(p, f, (22.2, 9.8), (3.2, 2.8), 2.6, PAPER_CHIPS, rng)
-    _paper_barrow(p, f, 23.4, 6.4)
-    _paper_person(p, f, 21.8, 6.9, (176, 164, 140), shovel=True)
-    _paper_pulp_house(p, f, (-6.5, 0.0, 1.4, 7.6), rng)
+    grounds.lay_ground(p, f, [(13.0, 6.4), (17.4, 6.0), (17.2, 9.0), (13.2, 10.4)], "earth", seed=5)
+    _paper_heap(p, f, (15.4, 8.5), (1.9, 1.5), 2.2, PAPER_CHIPS, rng)
+    _paper_barrow(p, f, 16.6, 5.6)
+    _paper_person(p, f, 17.4, 7.6, (176, 164, 140), shovel=True)
+    _paper_pulp_house(p, f, (-4.8, 0.0, 0.6, 5.0), rng)
     _paper_shadow(p, f, [(u1, v0), (u1 + 1.6, v0 + 0.6), (u1 + 1.6, v1 + 0.8), (u1, v1)], 0.18)
     _paper_mill_block(
-        p, f, MILL, MILL_STONE, MILL_EAVES, MILL_RISE, rng, 6, (1, 4), [(11.0, 1.1, 2.3)]
+        p, f, MILL, MILL_STONE, MILL_EAVES, MILL_RISE, rng, 5, (1, 3), [(9.8, 1.1, 2.3)]
     )
     _paper_lucam(p, f, u1, (v0 + v1) / 2, MILL_EAVES - 0.2, MILL_EAVES + 1.7, 7.0)
-    _paper_race(p, f, (-4.0, 17.6), RACE_V, RACE_Z, rng, [WHEEL_U], WHEEL_V, WHEEL_Z, WHEEL_R)
-    _paper_footbridge(p, f, 11.0, (RACE_V[0] - 0.45, RACE_V[1]))
-    for k, (uu, vv) in enumerate(((17.0, 6.6), (17.9, 7.4), (17.2, 7.8))):
+    _paper_race(p, f, (-3.0, 13.0), RACE_V, RACE_Z, rng, [WHEEL_U], WHEEL_V, WHEEL_Z, WHEEL_R)
+    _paper_footbridge(p, f, 9.8, (RACE_V[0] - 0.45, RACE_V[1]))
+    for k, (uu, vv) in enumerate(((12.8, 6.2), (13.6, 6.7), (12.9, 7.2))):
         _paper_reel(p, f, (uu, vv, 0), 0.5, 1.5, "z", 1.0 - 0.03 * k)
 
     def load(p: Painter, f: Frame) -> None:
-        _paper_reel(p, f, (19.4, 3.2, 1.12), 0.5, 1.6, "v")
-        _paper_ream_stack(p, f, 18.5, 0.6, 1.12, 2, 2, 2)
+        _paper_reel(p, f, (15.6, 3.0, 1.12), 0.5, 1.6, "v")
+        _paper_ream_stack(p, f, 14.7, 0.4, 1.12, 2, 2, 2)
 
-    _paper_dray(p, f, 19.4, 4.6, load, (146, 88, 52))
-    _paper_person(p, f, 17.4, 4.6, (226, 222, 210), carry=True)
-    _paper_person(p, f, 21.2, 2.0, (70, 84, 110))
-    _paper_person(p, f, 8.6, -4.6, (150, 70, 52), cap=(50, 48, 46))
+    _paper_dray(p, f, 15.6, 4.4, load, (146, 88, 52))
+    _paper_person(p, f, 13.6, 4.2, (226, 222, 210), carry=True)
+    _paper_person(p, f, 17.4, 1.6, (70, 84, 110))
+    _paper_person(p, f, 7.4, -4.6, (150, 70, 52), cap=(50, 48, 46))
     return p.sprite()
 
 
@@ -1709,56 +1707,61 @@ def _paper_stack(
 
 
 BIG_MILL = (0.0, 18.0, 0.0, 10.0)
-BIG_HALL = (21.0, 31.0, -1.0, 23.0)
+BIG_HALL = (21.0, 31.0, -1.0, 14.5)
 
 
 def big_paper_mill() -> Sprite:
     """A grown paper mill: the stone mill with its drying loft of white louvres and its wheel
-    turning in the race, beside it a long machine hall for a Fourdrinier paper machine under a
-    louvred lantern venting steam, reels of paper coming out of its gable door onto a dray, two
-    riveted pulp digesters on their staging behind, a buff brick boiler stack smoking and a great
-    heap of pale wood chips."""
+    turning in the race, beside it a machine hall 15.5 m long for a Fourdrinier paper machine
+    under a louvred lantern venting steam, reels of paper coming out of its gable door and a dray
+    loading them at its side, two riveted pulp digesters on their staging behind the mill, a buff
+    brick boiler stack smoking between the mill and the hall and a heap of pale wood chips by the
+    hall."""
     rng = random.Random(1871)
-    p, f = _paper_canvas(84, 80, (42, 52), (14.0, 6.0))
+    p, f = _paper_canvas(84, 80, (42, 52), (16.0, 4.5))
     _, u1, v0, v1 = BIG_MILL
     grounds.lay_ground(
-        p, f, [(18.0, -5.5), (32.5, -5.5), (33.5, -2.0), (31.0, 0.0), (18.0, 8.0)], "setts", seed=11
+        p,
+        f,
+        [(19.4, -3.9), (31.6, -3.9), (33.8, -1.6), (33.8, 6.8), (21.0, 6.8), (19.4, 0.0)],
+        "setts",
+        seed=11,
     )
     grounds.lay_ground(
-        p, f, [(31.5, 9.0), (42.0, 9.5), (43.0, 21.0), (32.0, 22.0)], "earth", seed=12
+        p, f, [(31.6, 7.0), (38.8, 7.2), (39.2, 13.8), (31.8, 14.0)], "earth", seed=12
     )
     grounds.lay_ground(
-        p, f, [(4.0, 11.0), (19.0, 11.0), (19.0, 18.0), (4.0, 18.0)], "earth", seed=13, fray=0.6
+        p, f, [(4.5, 10.0), (18.0, 10.0), (18.0, 14.0), (4.5, 14.0)], "earth", seed=13, fray=0.6
     )
-    _paper_stack(p, f, 22.0, 26.5, 22.0, 1.0, 0.7, 1.0)
+    _paper_stack(p, f, 19.5, 11.0, 22.0, 0.9, 0.65, 1.0)
     for uu in (8.6, 13.8):
-        _paper_digester(p, f, uu, 15.0, 1.7, 10.0)
-    _paper_walkway(p, f, (6.2, 16.4), (12.3, 13.2), 10.6)
-    _paper_heap(p, f, (37.0, 15.0), (4.6, 4.6), 3.6, PAPER_CHIPS, rng, 320)
-    _paper_barrow(p, f, 38.6, 10.0)
-    _paper_person(p, f, 36.4, 10.6, (176, 164, 140), shovel=True)
-    _paper_pulp_house(p, f, (-6.5, 0.0, 1.6, 8.4), rng)
+        _paper_digester(p, f, uu, 13.0, 1.7, 10.0)
+    _paper_walkway(p, f, (6.2, 16.4), (10.4, 11.3), 10.6)
+    _paper_pulp_house(p, f, (-6.0, 0.0, 1.6, 8.0), rng)
     _paper_mill_block(
         p, f, BIG_MILL, MILL_STONE, MILL_EAVES + 0.2, 4.2, rng, 7, (1, 4, 5), [(12.5, 1.1, 2.3)]
     )
     _paper_lucam(p, f, u1, (v0 + v1) / 2, MILL_EAVES, MILL_EAVES + 1.9, 7.2)
-    _paper_machine_hall(p, f, BIG_HALL, 6.6, 3.6, rng, (4.0, 11.0, 17.0))
-    _paper_race(p, f, (-4.0, 19.6), (-3.6, -0.4), RACE_Z, rng, [5.0], (-1.95, -0.6), 1.45, 2.6)
-    _paper_footbridge(p, f, 12.5, (-4.05, -0.4))
+    _paper_machine_hall(p, f, BIG_HALL, 6.6, 3.6, rng, (2.0, 5.5, 9.0))
+    _paper_race(p, f, (-4.0, 19.6), (-3.2, -0.4), RACE_Z, rng, [5.0], (-1.95, -0.6), 1.45, 2.6)
+    _paper_footbridge(p, f, 12.5, (-3.65, -0.4))
+    _paper_heap(p, f, (35.5, 10.5), (3.2, 3.0), 3.4, PAPER_CHIPS, rng, 280)
+    _paper_barrow(p, f, 35.8, 6.4)
+    _paper_person(p, f, 37.8, 7.8, (176, 164, 140), shovel=True)
     for k, (uu, vv) in enumerate(
-        ((22.0, -2.6), (23.0, -2.2), (22.6, -3.4), (29.6, -2.6), (30.2, -3.5))
+        ((22.0, -2.4), (23.0, -2.0), (22.6, -3.2), (29.6, -2.4), (30.2, -3.3))
     ):
         _paper_reel(p, f, (uu, vv, 0), 0.55, 1.7, "z", 1.0 - 0.03 * (k % 3))
-    _paper_reel(p, f, (25.2, -5.2, 0), 0.55, 1.8, "u")
+    _paper_reel(p, f, (25.0, -3.3, 0), 0.55, 1.8, "u")
 
     def load(p: Painter, f: Frame) -> None:
-        _paper_reel(p, f, (28.2, -3.6, 1.12), 0.55, 1.7, "v")
-        _paper_reel(p, f, (27.0, -3.6, 1.12), 0.55, 1.7, "v", 0.97)
+        _paper_reel(p, f, (32.9, 4.8, 1.12), 0.55, 1.7, "v")
+        _paper_reel(p, f, (31.7, 4.8, 1.12), 0.55, 1.7, "v", 0.97)
 
-    _paper_dray(p, f, 27.6, -2.4, load, (146, 88, 52))
-    _paper_person(p, f, 26.0, -2.0, (226, 222, 210))
-    _paper_person(p, f, 24.4, -4.6, (70, 84, 110), carry=True)
-    _paper_person(p, f, 9.0, -4.9, (150, 70, 52), cap=(50, 48, 46))
+    _paper_dray(p, f, 32.3, 6.0, load, (146, 88, 52))
+    _paper_person(p, f, 31.6, -1.8, (226, 222, 210))
+    _paper_person(p, f, 24.4, -3.2, (70, 84, 110), carry=True)
+    _paper_person(p, f, 12.3, -2.0, (150, 70, 52), cap=(50, 48, 46), z=0.22)
     return p.sprite()
 
 

@@ -1180,9 +1180,9 @@ def _gas_yard(p: Painter, f: Frame, outline: list[tuple[float, float]], rng: ran
 
 
 def gasworks() -> Sprite:
-    """A coal gasworks: a gasholder 14 m across, its grey-green bell of two lifts riding out of
+    """A coal gasworks: a gasholder 12 m across, its grey-green bell of two lifts riding out of
     its tank inside a frame of eight green lattice columns 20 m tall tied by two rings of
-    girders; behind it a retort house of sooty brick 23 by 10 m with tall arched windows between
+    girders; beside it a retort house of sooty brick 18 by 9.5 m with tall arched windows between
     pilasters, a great door glowing with the retorts inside, a round window in its parapet gable
     and a louvred ventilator along its slate ridge; a heap of coal by its end door, purifier
     boxes and a condenser of tall pipes joined to the holder by mains, a heap of coke, a blue
@@ -1193,33 +1193,45 @@ def gasworks() -> Sprite:
     _gas_yard(
         p,
         f,
-        [(3, 5), (9, -1.5), (36, -2.5), (41, 12), (40.5, 21), (35.5, 28.5), (13, 29.5), (3, 18)],
+        [
+            (-0.5, 14.5),
+            (3.5, 9.8),
+            (14, 9.2),
+            (35.5, 9.2),
+            (37, 12),
+            (37, 25.5),
+            (35, 27.6),
+            (16, 27.8),
+            (4, 27.4),
+            (-0.5, 22),
+        ],
         rng,
     )
-    house = (13.0, 34.0, 17.5, 27.5)
-    _gas_shadow(p, f, [(9.5, 8.0, 9.5), (28, 24, 6.0), (24.5, 4.5, 3.5), (25.5, 13.5, 3.0)])
-    _gas_retort_house(p, f, house, 8.5, 3.4, 6, rng, doors=(4,), end_door=6.8)
-    _gas_coal(p, f, 37.2, 19.8, 2.6, 3.2, 2.4, rng)
-    _gas_condenser(p, f, 24.5, 13.0, 3, 6.5)
-    _gas_pipe(p, f, [(24.9, 15.4, 7.0), (24.9, 17.2, 7.0)], 0.5)
-    _gas_holder(p, f, 9.5, 8.0, 6.8, (5.6, 5.4), [9.8, 19.6], 8)
-    _gas_pipe(p, f, [(23.5, 7.5, 0.6), (17.0, 7.5, 0.6), (17.0, 7.5, 1.6)], 0.5)
-    _gas_purifiers(p, f, 24, 4.5, 3)
-    _gas_flare(p, f, 38.0, 11.5, 4.8)
-    _gas_coke(p, f, 31, 0.3, 3.0, 2.2, 2.0, rng)
-    _gas_barrow(p, f, 27.2, -0.6)
-    _gas_lamp(p, f, 20, -1.2)
+    house = (16.5, 34.5, 18.0, 27.4)
+    _gas_shadow(p, f, [(7.5, 18.5, 8.5), (25.5, 22.7, 5.0), (19.6, 15.2, 2.5), (29.4, 14.4, 3.0)])
+    _gas_holder(p, f, 7.5, 18.5, 5.8, (5.6, 5.4), [9.8, 19.6], 8)
+    _gas_retort_house(p, f, house, 8.5, 3.4, 6, rng, doors=(2,), end_door=6.4)
+    _gas_coal(p, f, 35.8, 24.4, 1.3, 2.4, 2.2, rng)
+    _gas_condenser(p, f, 17.0, 14.6, 3, 6.5)
+    _gas_pipe(p, f, [(17.4, 16.4, 7.0), (17.4, 17.9, 7.0)], 0.5)
+    _gas_pipe(
+        p, f, [(25.0, 13.2, 0.6), (14.0, 13.2, 0.6), (12.8, 14.2, 0.6), (12.8, 14.2, 1.6)], 0.5
+    )
+    _gas_coke(p, f, 23.6, 10.8, 2.0, 1.4, 1.6, rng)
+    _gas_barrow(p, f, 20.4, 10.8)
+    _gas_purifiers(p, f, 25.4, 12.6, 2)
+    _gas_flare(p, f, 35.6, 14.0, 4.8)
+    _gas_lamp(p, f, 15.5, 10.2)
     return p.sprite()
 
 
 def big_gasworks() -> Sprite:
-    """A gasworks grown big: a great gasholder 18 m across, its bell of three lifts riding out of
+    """A gasworks grown big: a great gasholder 13 m across, its bell of three lifts riding out of
     its tank in a frame of twelve green lattice columns 29 m tall ringed by three tiers of
-    girders, and before it a smaller holder in a blue-grey frame; behind them a retort house of
-    sooty brick 23 by 12 m with two great doors glowing, a coal heap by its end door and coal
-    wagons on a siding along its front; a tower scrubber and a condenser, four purifier boxes
-    joined to the holders by mains, a heap of coke, a blue flame on a flare stand and a gas lamp
-    at the gate."""
+    girders; beside it a retort house of sooty brick 17 by 7.5 m with two great doors glowing
+    and a coal heap by its end door, and before the house a smaller holder in a blue-grey frame,
+    a tower scrubber, two purifier boxes joined to the holder by a main, a heap of coke, a blue
+    flame on a flare stand and a gas lamp at the gate."""
     rng = random.Random(43)
     p = Painter(96, 116, (48, 76))
     f = Frame(-37.5 * METRE, -10 * METRE / 2)
@@ -1227,16 +1239,16 @@ def big_gasworks() -> Sprite:
         p,
         f,
         [
-            (4, 4),
-            (9, -7.5),
-            (19, -15),
-            (36, -8),
-            (47.5, 3),
-            (48, 21),
-            (43.5, 31),
-            (20, 33.5),
-            (6, 24),
-            (2, 14),
+            (5.2, 9.0),
+            (9.0, 5.6),
+            (20.0, 4.9),
+            (42.4, 4.9),
+            (43.2, 8.0),
+            (43.2, 20.8),
+            (41.4, 23.5),
+            (12.0, 23.7),
+            (6.0, 20.0),
+            (4.6, 15.0),
         ],
         rng,
     )
@@ -1244,30 +1256,25 @@ def big_gasworks() -> Sprite:
         p,
         f,
         [
-            (11, 14, 12),
-            (18.5, -6, 9.0),
-            (31, 25, 7.0),
-            (24, 11.5, 2.5),
-            (35, 5.5, 4.0),
-            (33, 18, 4.0),
+            (13.6, 14.3, 9.0),
+            (32.2, 19.9, 5.0),
+            (29.15, 10.45, 5.5),
+            (37.15, 13.15, 2.5),
+            (39.4, 8.2, 3.0),
         ],
     )
-    _gas_retort_house(p, f, (21.0, 43.0, 20.5, 31.5), 10.0, 4.0, 7, rng, doors=(2, 5), end_door=7.8)
-    _gas_coal(p, f, 45.6, 23.4, 2.5, 2.9, 2.6, rng)
-    _gas_holder(p, f, 11, 14, 9.0, (6.4, 6.2, 6.0), [9.6, 19.2, 28.8], 12)
-    _gas_siding(p, f, 24.5, 46.0, 17.0)
-    for u in (30.5, 38.0):
-        _gas_wagon(p, f, u, 17.0, rng)
-    _gas_pipe(p, f, [(23.5, 13.0, 0.6), (21.0, 13.0, 0.6), (21.0, 13.0, 1.5)], 0.55)
-    _gas_scrubber(p, f, 24.5, 11.0, 1.4, 11.0)
-    _gas_condenser(p, f, 29.5, 10.0, 3, 7.0)
-    _gas_holder(p, f, 18.5, -6, 6.3, (5.4, 5.2), [9.8, 19.6], 8, GAS_GUIDE_BLUE, GAS_BELL_BLUE)
-    _gas_pipe(p, f, [(27.0, 1.8, 0.6), (26.2, 1.8, 0.6), (26.2, -3.0, 0.6), (26.2, -3.0, 1.4)], 0.5)
-    _gas_purifiers(p, f, 28, 3.6, 4)
-    _gas_flare(p, f, 47.5, 9.5, 5.0)
-    _gas_coke(p, f, 37.5, -3.2, 3.4, 2.4, 2.2, rng)
-    _gas_barrow(p, f, 33.4, -4.2)
-    _gas_lamp(p, f, 30, -6.0)
+    _gas_holder(p, f, 13.6, 14.3, 6.4, (6.4, 6.2, 6.0), [9.6, 19.2, 28.8], 12)
+    house = (23.75, 40.75, 16.15, 23.65)
+    _gas_retort_house(p, f, house, 9.0, 3.2, 6, rng, doors=(2, 5), end_door=3.75)
+    _gas_coal(p, f, 42.0, 19.9, 1.1, 2.2, 2.2, rng)
+    _gas_coke(p, f, 22.15, 6.55, 1.6, 1.2, 1.4, rng)
+    _gas_barrow(p, f, 24.2, 5.8)
+    _gas_holder(p, f, 29.15, 10.45, 3.2, (3.8, 3.6), [6.6, 13.2], 8, GAS_GUIDE_BLUE, GAS_BELL_BLUE)
+    _gas_scrubber(p, f, 37.15, 13.15, 1.3, 11.0)
+    _gas_pipe(p, f, [(34.75, 8.75, 0.6), (33.25, 9.55, 0.6), (33.25, 9.55, 1.6)], 0.5)
+    _gas_purifiers(p, f, 34.95, 6.35, 2)
+    _gas_flare(p, f, 42.0, 14.6, 5.0)
+    _gas_lamp(p, f, 33.3, 5.2)
     return p.sprite()
 
 

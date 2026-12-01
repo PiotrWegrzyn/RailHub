@@ -2565,44 +2565,48 @@ def _gun_park(p: Painter, f: Frame, spots: list[tuple[float, float]], way: str) 
 
 
 def big_gun_factory() -> Sprite:
-    """A walled arsenal: a stone wall with pale copings and piers round the whole site, entered
-    by a gatehouse with the arsenal clock in its pediment, a cupola and a flag; inside a longer
-    clerestoried gun shop with the crossed brass cannon over its door, a boring mill open on
-    its side with a barrel turning in it, a smithy with a square stack, a gun park of eight
-    field guns in two ranks, barrels on trestles, brass shells and ammunition boxes, and the
-    proof butt with a gun laid on its target under the red flag."""
+    """A walled arsenal 34 by 18 m: a stone wall with pale copings and piers round the whole
+    site, entered by a gatehouse with the arsenal clock in its pediment, a cupola and a flag;
+    inside a clerestoried gun shop 21 by 8 m with the crossed brass cannon over its door, a
+    boring mill open on its side with a barrel turning in it, a smithy with a square stack, a
+    gun park of three field guns, barrels on trestles, brass shells and ammunition boxes, and
+    the proof butt with a gun laid on its target under the red flag."""
     p = Painter(62, 56, (31, 36))
-    cu, cv = 21.0, 17.0
+    cu, cv = 17.0, 8.1
     f = Frame(-(cu + cv) * M, -(cu - cv) * M / 2)
-    u0, u1, v0, v1 = 0.0, 42.0, 0.0, 34.0
-    _ars_walled_yard(p, f, (u0, u1), (v0, v1), 22.5)
-    _ars_range(p, f, (5.0, 14.5), (5.0, 14.2), 5)
+    u0, u1, v0, v1 = 0.0, 34.0, 0.0, 18.4
+    gate, lodge = 18.0, 3.4
+    a0, a1, b0, b1 = u0 + 1.2, u1 - 1.2, v0 + 1.2, v1 - 1.2
+    grounds.lay_ground(p, f, [(a0, b0), (a1, b0), (a1, b1), (a0, b1)], "gravel", seed=21)
+    way = [(gate - 3.0, v0 - 0.3), (gate + 3.0, v0 - 0.3), (gate + 3.2, v0 + 3.0)]
+    grounds.lay_ground(p, f, [*way, (gate - 3.2, v0 + 3.0)], "gravel", fray=0.5, seed=22)
+    _ars_range(p, f, (4.0, 10.8), (1.4, 8.4), 5)
     _wall_run(p, f, (u0 + 0.3, v1 - 0.3, 0), (u1 - 0.3, v1 - 0.3, 0))
     _wall_run(p, f, (u0 + 0.3, v0 + 0.3, 0), (u0 + 0.3, v1 - 0.3, 0))
-    _square_stack(p, f, 34.6, 32.0, 1.6, 13.0)
+    _square_stack(p, f, 31.6, 15.8, 1.6, 13.0)
     _extrude_u(
         p,
         f,
-        (29.5, 36.5),
-        [(28.0, 0.0), (28.0, 4.4), (30.6, 6.4), (33.2, 4.4), (33.2, 0.0)],
+        (25.0, 33.2),
+        [(15.0, 0.0), (15.0, 4.0), (16.3, 5.3), (17.6, 4.0), (17.6, 0.0)],
         ARS_WALL,
         ARS_ROOF,
         0.75,
         None,
     )
-    _gun_shop(p, f, (2.0, 27.0), (20.0, 33.0), (6.5, 10.0, 12.4), 7, 10)
-    _narrow_gauge(p, f, 27.0, 41.5, 26.5)
-    _boring_shed(p, f, (29.0, 41.0), (19.0, 24.5), 4.6)
-    _barrel_rack(p, f, 5.5, 12.5, 16.2, 4, 0.3)
-    _shells(p, f, 14.5, 15.5, 3, 5)
-    _crates(p, f, 19.0, 16.2, (3, 2, 1))
-    _gun_park(p, f, [(31.8 + 6.4 * i, 5.4 + 3.1 * j) for i in range(2) for j in range(4)], "-u")
-    _proof_butt(p, f, (0.9, 5.0), (4.6, 14.6), 3.4)
-    _field_gun(p, f, _facing(10.8, 9.6, "-u"))
+    _gun_shop(p, f, (0.8, 22.0), (9.4, 17.6), (5.8, 8.6, 10.2), 6, 8)
+    _narrow_gauge(p, f, 22.0, 33.2, 13.5)
+    _boring_shed(p, f, (23.0, 33.2), (9.2, 12.6), 4.6)
+    _barrel_rack(p, f, 12.0, 18.0, 6.8, 4, 0.3)
+    _shells(p, f, 22.2, 5.0, 3, 5)
+    _crates(p, f, 22.6, 7.4, (3, 2))
+    _gun_park(p, f, [(29.4, 1.9 + 2.7 * j) for j in range(3)], "-u")
+    _proof_butt(p, f, (0.8, 4.0), (1.2, 7.8), 3.4)
+    _field_gun(p, f, _facing(9.0, 5.2, "-u"))
     _wall_run(p, f, (u1 - 0.3, v0 + 0.3, 0), (u1 - 0.3, v1 - 0.3, 0))
-    _wall_run(p, f, (u0 + 0.3, v0 + 0.3, 0), (14.9, v0 + 0.3, 0))
-    _wall_run(p, f, (30.1, v0 + 0.3, 0), (u1 - 0.3, v0 + 0.3, 0))
-    _gatehouse(p, f, 22.5, v0 + 0.3)
+    _wall_run(p, f, (u0 + 0.3, v0 + 0.3, 0), (gate - 3.6 - lodge, v0 + 0.3, 0))
+    _wall_run(p, f, (gate + 3.6 + lodge, v0 + 0.3, 0), (u1 - 0.3, v0 + 0.3, 0))
+    _gatehouse(p, f, gate, v0 + 0.3, lodge=lodge)
     return p.sprite()
 
 

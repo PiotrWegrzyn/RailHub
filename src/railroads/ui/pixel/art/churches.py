@@ -30,6 +30,7 @@ fountains."""
 import math
 import random
 from collections.abc import Callable
+from dataclasses import dataclass
 from itertools import pairwise
 
 import numpy as np
@@ -111,9 +112,30 @@ def _ribs(
 
 
 # Shared pieces ------------------------------------------------------------------------------
-def _ch_frame(u: float, v: float) -> Frame:
-    """The frame whose ground point (u, v) falls on the sprite's anchor."""
-    return Frame(-(u + v) * M, -(u - v) * M / 2)
+@dataclass(frozen=True)
+class _Squeezed(Frame):
+    """A frame laying its ground out `squeeze` times as long both ways about its corner, heights
+    kept: a great church planned on its full plot stands on the two sixths of a cell, its walls,
+    bays and spans narrower and shorter and as tall as they were, its doors and people as big."""
+
+    squeeze: float = 1.0
+
+    def at(self, u: float, v: float, z: float = 0) -> Point:
+        return super().at(u * self.squeeze, v * self.squeeze, z)
+
+
+def _ch_frame(u: float, v: float, squeeze: float = 1.0) -> Frame:
+    """The frame whose ground point (u, v) falls on the sprite's anchor, its ground laid out
+    `squeeze` times as long (_Squeezed)."""
+    return _Squeezed(-(u + v) * M * squeeze, -(u - v) * M / 2 * squeeze, 0.0, squeeze)
+
+
+def _ch_about(f: Frame, centre: tuple[float, float], squeeze: float) -> Frame:
+    """A frame laying its ground out `squeeze` times as long about the point `centre`, which it
+    puts where `f` does: a part of a church less squeezed than the rest round its own middle."""
+    u, v = centre
+    x, y = f.at(u, v)
+    return _Squeezed(x - (u + v) * M * squeeze, y - (u - v) * M / 2 * squeeze, 0.0, squeeze)
 
 
 def _ch_centre(points: list[Vec]) -> Vec:
@@ -748,8 +770,8 @@ PARISH_LICHEN: RGB = (176, 170, 104)
 PARISH_YEW: RGB = (40, 66, 44)
 
 PARISH_TOWER: Ground = (0.0, 4.8, 1.4, 6.2)
-PARISH_NAVE: Ground = (4.8, 20.8, 0.0, 7.6)
-PARISH_CHANCEL: Ground = (20.8, 27.2, 0.9, 6.7)
+PARISH_NAVE: Ground = (4.8, 17.2, 0.0, 7.6)
+PARISH_CHANCEL: Ground = (17.2, 22.4, 0.9, 6.7)
 PARISH_PORCH: Ground = (7.0, 10.2, -3.0, 0.0)
 PARISH_NAVE_WALL, PARISH_NAVE_RISE = 6.4, 5.2
 PARISH_CHANCEL_WALL, PARISH_CHANCEL_RISE = 5.6, 4.0
@@ -1039,10 +1061,10 @@ def _parish_nave(p: Painter, f: Frame, rng: random.Random) -> None:
     apex = high + rise
     lit, side = _parish_walls(p, f, PARISH_NAVE, high, rng, "side", apex)
     _ch_lancet(p, lit, 1.15, 0.6, 2.0, 4.0, 4.7, PARISH_DRESS, rng)
-    for s in (7.9, 11.3, 14.4):
+    for s in (7.2, 10.2):
         _ch_lancet(p, lit, s, 1.35, 1.7, 3.95, 5.15, PARISH_DRESS, rng, lights=2)
     _ch_lancet(p, side, (v1 - v0) / 2, 1.0, 6.9, 8.4, 9.4, PARISH_DRESS, rng, hood=False)
-    for s in (6.2, 9.6, 12.9):
+    for s in (5.7, 8.7, 11.4):
         _ch_buttress(p, f, (u0 + s, v0), (0, -1), 0.7, 0.9, 4.6, PARISH_DRESS)
     front = _ch_roof_u(p, f, PARISH_NAVE, high, rise, PARISH_TILE, "plain", rng)
     _ch_weathered(p, f, front, (156, 150, 98), rng, 22, 0.45)
@@ -1060,9 +1082,9 @@ def _parish_chancel(p: Painter, f: Frame, rng: random.Random) -> None:
     apex = high + rise
     lit, side = _parish_walls(p, f, PARISH_CHANCEL, high, rng, "side", apex)
     deep = v1 - v0
-    for s in (1.4, 5.0):
+    for s in (1.2, 4.1):
         _ch_lancet(p, lit, s, 0.62, 2.0, 4.0, 4.8, PARISH_DRESS, rng)
-    _ch_doorway(p, lit, 3.2, 0.8, 1.7, 2.3, PARISH_DRESS, CH_OAK, 1)
+    _ch_doorway(p, lit, 2.65, 0.8, 1.7, 2.3, PARISH_DRESS, CH_OAK, 1)
     _ch_lancet(p, side, deep / 2, 2.1, 1.8, 4.6, 7.4, PARISH_DRESS, rng, lights=3)
     front = _ch_roof_u(p, f, PARISH_CHANCEL, high, rise, PARISH_TILE, "plain", rng)
     _ch_weathered(p, f, front, (156, 150, 98), rng, 10, 0.45)
@@ -1244,7 +1266,7 @@ def _parish_lychgate(p: Painter, f: Frame, u: float, v: float, rng: random.Rando
 
 
 def church() -> Sprite:
-    """An English village parish church of the 1850s on a churchyard 32 by 18 m: a nave 16 m
+    """An English village parish church of the 1850s on a churchyard 26 by 18 m: a nave 12 m
     long of grey rubble stone dressed in pale ashlar, buttressed between two-light windows under a
     steep roof of old red tiles, a lower chancel with a three-light east window, a gabled south
     porch, and a west tower with diagonal buttresses, a black clock dial and louvred belfry lights
@@ -1253,7 +1275,7 @@ def church() -> Sprite:
     vicar in his cassock at the porch and the village walking up to church."""
     rng = random.Random(1851)
     p = Painter(44, 56, (20, 30))
-    f = _ch_frame(13.2, 1.4)
+    f = _ch_frame(11.0, 1.4)
     grounds.lay_ground(
         p,
         f,
@@ -1266,17 +1288,15 @@ def church() -> Sprite:
         p, f, [(4.4, 0.6), (6.8, 0.2), (7.4, -1.6), (5.0, -1.0)], "gravel", fray=0.7, seed=6
     )
     p.glaze(
-        [f.at(*q) for q in ((27.2, 0.9, 0), (29.6, 2.0, 0), (29.6, 7.6, 0), (27.2, 6.7, 0))],
+        [f.at(*q) for q in ((22.4, 0.9, 0), (23.6, 1.4, 0), (23.6, 7.2, 0), (22.4, 6.7, 0))],
         (20, 18, 30),
         0.22,
     )
-    for u, v in ((-1.2, 4.2), (-1.6, 2.2)):
-        _parish_headstone(p, f, u, v, rng, "shoulder")
-    _parish_yew(p, f, -3.6, 0.8, 8.0, rng)
     _parish_tower(p, f, rng)
     _parish_nave(p, f, rng)
     _parish_chancel(p, f, rng)
     _parish_porch(p, f, rng)
+    _parish_yew(p, f, 19.6, -8.2, 7.0, rng)
     stones = [
         (0.6, -1.8, "round"),
         (2.4, -1.6, "shoulder"),
@@ -1291,8 +1311,6 @@ def church() -> Sprite:
         (12.4, -4.2, "shoulder"),
         (14.6, -4.4, "round"),
         (21.6, -1.2, "cross"),
-        (23.4, -1.0, "round"),
-        (25.4, -1.3, "shoulder"),
         (2.4, -6.6, "round"),
         (4.6, -6.8, "shoulder"),
         (13.4, -6.8, "round"),
@@ -1834,7 +1852,7 @@ def _bas_steps(p: Painter, f: Frame) -> None:
 
 
 def basilica() -> Sprite:
-    """A Lombard Romanesque town basilica, 20 m across and 33 m long: a nave 15.6 m high lit by
+    """A Lombard Romanesque town basilica, 12 m across and 20 m long: a nave 15.6 m high lit by
     round-headed clerestory windows over lower aisles, walls of cream stone banded with rose-red
     brick, a front stepping down over the aisles with pilaster strips, blind arches, a wheel
     window and a dwarf gallery climbing its gable, a porch on columns standing on red marble
@@ -1844,17 +1862,17 @@ def basilica() -> Sprite:
     in."""
     rng = random.Random(1123)
     p = Painter(56, 60, (28, 44))
-    f = _ch_frame(9.0, 11.0)
+    f = _ch_frame(7.0, 11.5, 0.62)
     grounds.lay_ground(
         p,
         f,
         [
             (1.4, -4.0),
             (18.6, -4.0),
-            (19.4, -6.0),
-            (16.0, -8.4),
-            (10.0, -9.2),
-            (4.0, -8.4),
+            (19.0, -5.6),
+            (15.0, -7.4),
+            (10.0, -8.2),
+            (5.0, -7.6),
             (0.6, -6.0),
         ],
         "flagstones",
@@ -2466,7 +2484,7 @@ def _cath_fleche(p: Painter, f: Frame, cu: float, cv: float) -> None:
 
 
 def cathedral() -> Sprite:
-    """A High Gothic cathedral of pale weathered stone, 22 m across its transepts and 40 m long:
+    """A High Gothic cathedral of pale weathered stone, 12 m across its transepts and 22 m long:
     two west towers with corner buttresses, belfries of tall louvred lancets under wimpergs and
     openwork spires ringed by pinnacles, 60 m to their gilt crosses; between them a great rose
     over a gallery of kings and three deep pointed portals lined with saints under crocketed
@@ -2475,7 +2493,7 @@ def cathedral() -> Sprite:
     flagstones before the portals with people going in."""
     rng = random.Random(1248)
     p = Painter(62, 92, (31, 70))
-    f = _ch_frame(10.0, 15.0)
+    f = _ch_frame(10.0, 14.0, 0.55)
     grounds.lay_ground(
         p,
         f,
@@ -2537,7 +2555,7 @@ STP_FLOOR = 0.9
 STP_ORDER = 12.6
 STP_ATTIC = 17.0
 STP_BODY_WALL = 15.0
-STP_PIAZZA = (13.0, -10.0, 12.4, 7.0)
+STP_PIAZZA = (13.0, -9.6, 11.2, 6.6)
 
 
 def _stp_statue(
@@ -3352,7 +3370,7 @@ def _stp_saint(p: Painter, f: Frame, u: float, v: float, rng: random.Random) -> 
 
 
 def st_peters() -> Sprite:
-    """St Peter's Basilica pressed into a sixth of a cell: Maderno's front of travertine, 20 m
+    """St Peter's Basilica pressed into two sixths of a cell: Maderno's front of travertine, 12 m
     across, a giant order of columns and the Loggia of the Blessings under a pediment, the
     inscription on its frieze, clocks at the ends of its attic and a balustrade of statues; the
     nave behind it; Michelangelo's body round the crossing, two little domes flanking the great
@@ -3362,11 +3380,11 @@ def st_peters() -> Sprite:
     pilgrims crossing to the steps."""
     rng = random.Random(1626)
     p = Painter(62, 84, (31, 58))
-    f = _ch_frame(12.0, 6.0)
+    f = _ch_frame(13.0, 2.4, 0.6)
     _stp_piazza(p, f)
     _stp_body(p, f, rng)
     _stp_small_dome(p, f, 6.0, 11.4)
-    _stp_dome(p, f, rng)
+    _stp_dome(p, _ch_about(f, STP_DOME, 0.75), rng)
     _stp_small_dome(p, f, 20.0, 11.4)
     _stp_nave(p, f, rng)
     _stp_front(p, f, rng)

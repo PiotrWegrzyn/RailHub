@@ -903,12 +903,12 @@ FUR_VAN: RGB = (96, 34, 36)
 FUR_LINING: RGB = (226, 186, 96)
 FUR_GREY_HORSE: RGB = (196, 192, 184)
 
-BIG_WORKS = (0.0, 30.0, 8.0, 21.0)
+BIG_WORKS = (0.0, 30.0, 8.0, 18.6)
 BIG_EAVE = 10.5
 BIG_FLOORS = (0.6, 4.0, 7.3)
-BIG_ENGINE = (30.0, 36.0, 12.0, 20.0)
+BIG_ENGINE = (30.0, 35.5, 11.0, 18.0)
 BIG_SHOWROOM = (0.0, 15.0, 4.2, 8.0)
-BIG_SHED = (31.0, 45.0, 4.0, 10.0)
+BIG_SHED = (31.0, 42.5, 4.0, 10.0)
 
 
 def _fur_window(
@@ -1379,27 +1379,28 @@ def big_furniture_maker() -> Sprite:
     grounds.lay_ground(
         p, f, [(-0.5, 1.6), (15.2, 1.6), (15.2, 4.2), (-0.5, 4.2)], "flagstones", kerb=True, seed=11
     )
-    yard = [(15.2, 0.6), (21.0, -2.4), (31.0, -2.8), (31.5, 4.0), (30.0, 8.0), (15.2, 8.0)]
+    yard = [(15.2, 0.6), (21.0, 0.4), (31.0, 0.4), (31.5, 4.0), (30.0, 8.0), (15.2, 8.0)]
     grounds.lay_ground(p, f, yard, "setts", seed=12)
     timber = [
-        (30.0, -3.0),
-        (38.0, -4.0),
-        (46.0, -2.5),
-        (46.5, 4.0),
-        (45.5, 10.5),
+        (30.0, 0.4),
+        (36.0, 0.2),
+        (43.0, 0.6),
+        (43.5, 4.0),
+        (43.0, 10.5),
+        (42.6, 16.8),
+        (35.5, 17.4),
         (31.0, 11.0),
         (30.5, 4.0),
     ]
     grounds.lay_ground(p, f, timber, "earth", seed=13)
     _fur_cast(p, f, *BIG_WORKS, 12)
     _fur_cast(p, f, *BIG_ENGINE, 7)
-    _fur_round_stack(p, f, 34.0, 22.4, 20.0)
     u0, u1, v0, v1 = BIG_WORKS
     long, deep = u1 - u0, v1 - v0
     lit, side = _hall(p, f, BIG_WORKS, 0, BIG_EAVE, FUR_BRICK)
     bays = [1.6 + 2.85 * k for k in range(10)]
     _fur_brick_front(p, lit, long, BIG_EAVE, BIG_FLOORS, bays, 1.4, rng, skip=(18.0, 19.5))
-    _fur_brick_front(p, side, deep, BIG_EAVE, BIG_FLOORS, [2.0, 4.8, 7.6, 10.4], 1.4, rng)
+    _fur_brick_front(p, side, deep, BIG_EAVE, BIG_FLOORS, [1.3, 4.0, 6.6, 9.3], 1.4, rng)
     _fur_taking_in(p, f, lit, 18.85, BIG_FLOORS, BIG_EAVE)
     _fur_open_doors(p, f, lit, 18.85, 2.6, 2.9, FUR_DOOR, lambda: None)
     front = _fur_gable(
@@ -1415,23 +1416,24 @@ def big_furniture_maker() -> Sprite:
     )
     _fur_rooflights(p, f, front, [2.0 + 3.6 * k for k in range(8)], 1.6, 3.6, 1.4)
     _fur_engine_house(p, f, BIG_ENGINE, 6.0, rng)
+    _fur_round_stack(p, f, 40.0, 15.0, 20.0)
     _fur_shopfront(p, f, BIG_SHOWROOM, 3.9, BIG_FLOORS[1] + 0.45, rng)
     _fur_shed(p, f, BIG_SHED, 5.0, 3.8, rng, (FUR_OAK, FUR_PINE, FUR_MAHOGANY, FUR_WALNUT))
-    for u, v, n, wood in ((32.0, 0.6, 12, FUR_PINE), (38.6, 0.6, 9, FUR_OAK)):
+    _fur_sawdust(p, f, 36.6, 3.1, 1.0, 21)
+    for u, v, n, wood in ((31.4, 0.9, 12, FUR_PINE), (37.2, 0.9, 9, FUR_OAK)):
         _fur_shade(
             p,
             f,
             [
                 (u, v + 1.8),
-                (u + 5.6, v + 1.8),
-                (u + 6.8, v + 2.4),
-                (u + 6.8, v + 0.4),
-                (u + 1.2, v),
+                (u + 4.8, v + 1.8),
+                (u + 5.8, v + 2.4),
+                (u + 5.8, v + 0.4),
+                (u + 1.0, v),
             ],
             0.3,
         )
-        _fur_planks(p, f, u, v, 5.6, 1.8, n, wood, rng)
-    _fur_sawdust(p, f, 36.0, -1.6, 1.3, 21)
+        _fur_planks(p, f, u, v, 4.8, 1.8, n, wood, rng)
     _fur_wardrobe(p, f, _straight(20.6, 6.0), FUR_MAHOGANY)
     _fur_dresser(p, f, _straight(22.2, 7.0), FUR_OAK)
     _fur_settee(p, f, _straight(22.4, 5.0), FUR_WALNUT, FUR_LEATHER)
@@ -1449,7 +1451,7 @@ def big_furniture_maker() -> Sprite:
         FUR_LEATHER,
     )
     _fur_van(p, f, 15.6, 1.2)
-    _fur_man(p, f, 36.8, -2.2, (226, 224, 214))
+    _fur_man(p, f, 36.6, 0.6, (226, 224, 214))
     return p.sprite()
 
 

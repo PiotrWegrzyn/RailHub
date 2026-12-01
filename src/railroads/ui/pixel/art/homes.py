@@ -207,9 +207,9 @@ def _hall(
     top: RGB | None = None,
 ) -> tuple[Face, Face]:
     """A block standing on `ground` (u0, u1, v0, v1) from `z0` up to `z1`, its lit and shaded
-    walls."""
+    walls; its corners found by the frame where it turns or lays its ground out its own way."""
     u0, u1, v0, v1 = ground
-    if f.turn or ground_turn():
+    if f.turn or ground_turn() or type(f).at is not Frame.at:
         corners = (f.at(u0, v0, z0), f.at(u1, v0, z0), f.at(u1, v1, z0), f.at(u0, v1, z0))
         p.prism(*corners, (z1 - z0) * METRE, wall, top)
     else:
