@@ -1,10 +1,21 @@
+import itertools
+import math
+
+import pytest
+
 from builders import flat_map
 from railroads.sim.constructions import Constructions, Track, TrackWidth
+from railroads.sim.growth import Growth
+from railroads.sim.ladders import GrowthRule
+from railroads.sim.railway import Railway
+from railroads.sim.routes import build_station, lay_route, plan_route
+from railroads.ui.iso_camera import PIXEL_CELL_WIDTH
 from railroads.ui.pixel.projection import PixelProjection
-from railroads.ui.pixel.track_art import GUIDEWAY, TrackArt
-from railroads.ui.pixel.train_layer import COVER_SLACK, in_front
+from railroads.ui.pixel.track_art import DOUBLE_SPACING, GUIDEWAY, TrackArt
+from railroads.ui.pixel.train_layer import COVER_SLACK, Lanes, in_front
 
 ROW = 6
+WEST, EAST = (ROW, 3), (ROW, 14)
 
 
 def guideway() -> tuple[TrackArt, Track]:
@@ -60,3 +71,48 @@ def test_a_guideway_stands_in_front_of_a_train_further_up_the_map() -> None:
     covered = in_front(cover.ground, across, ground, COVER_SLACK)
 
     assert covered
+
+
+def over_rails(rails: TrackWidth, guideway: TrackWidth) -> tuple[Railway, TrackArt]:
+    constructions = Constructions(flat_map())
+    growth = Growth(constructions, GrowthRule(trades=False))
+    for cell in (WEST, EAST):
+        build_station(growth, cell)
+    for width, maglev in ((rails, False), (guideway, True)):
+        route = plan_route(constructions, WEST, EAST, width, maglev=maglev)
+        assert route is not None
+        lay_route(growth, route)
+    projection = PixelProjection.of(constructions.tile_map.grid, 0.0, 1.0)
+    return Railway(constructions), TrackArt(constructions.tile_map, constructions, projection)
+
+
+@pytest.mark.parametrize(
+    ("rails", "guideway", "beams"),
+    [
+        (TrackWidth.QUADRUPLE, TrackWidth.DOUBLE, 2),
+        (TrackWidth.QUADRUPLE, TrackWidth.SINGLE, 1),
+        (TrackWidth.DOUBLE, TrackWidth.SINGLE, 1),
+        (TrackWidth.SINGLE, TrackWidth.DOUBLE, 2),
+    ],
+)
+def test_a_guideway_has_its_own_beams_whatever_the_rails_under_it(
+    rails: TrackWidth, guideway: TrackWidth, beams: int
+) -> None:
+    _, track = over_rails(rails, guideway)
+
+    cover = track.guideway_cover(track.constructions.track_at((ROW, 8))[0], 1.0)
+
+    assert len(cover.grooves) == beams
+
+
+@pytest.mark.parametrize("lane", [0, 1])
+def test_a_maglev_over_quadruple_track_rides_a_beam_of_its_guideway(lane: int) -> None:
+    railway, track = over_rails(TrackWidth.QUADRUPLE, TrackWidth.DOUBLE)
+    way = railway.route(WEST, EAST, maglev=True)
+    assert way is not None
+    path = way[0]
+    halfway = sum(math.dist(a, b) for a, b in itertools.pairwise(path)) / 2
+
+    shift = Lanes(track.guideways()).sideways(path, halfway, {None: lane})
+
+    assert math.hypot(*shift) == pytest.approx(DOUBLE_SPACING / 2 * PIXEL_CELL_WIDTH)
