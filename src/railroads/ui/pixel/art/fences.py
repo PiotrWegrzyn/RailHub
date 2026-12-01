@@ -5,7 +5,11 @@ edge, with a gate on the edge nearest the viewer painted in the colour of the bu
 Each kind of building has the fence that suits it (FENCE_STYLES): black iron railings on a low
 stone plinth round works, shops and churches, a white picket fence round a house, a low brick wall
 with a railing round a tenement, a clipped hedge round a block of flats, a steel balustrade round
-a skyscraper, and a timber post-and-rail fence with a field gate round what grows from the land.
+a skyscraper, and a timber post-and-rail fence with a field gate round what grows from the land:
+painted white round a cattle ranch and red round a pig farm, and a dry-stone wall with a timber
+gate round a sheep farm, so the
+fences and walls parting their fields inside (railroads.ui.pixel.art.herds) run on into the same
+fence round them.
 
 A fence runs along one edge of a hex, one drawing of each style for each of the six
 (FENCE_SIDES, railroads.sim.grids.HexGrid.corners). Each is anchored on the middle of its edge
@@ -21,6 +25,7 @@ from functools import cache, partial
 from railroads.sim.grids import HEX_RADIUS
 from railroads.sim.ports import TIER_COLOURS, Tier
 from railroads.ui.iso_camera import PIXEL_CELL_WIDTH, TILT
+from railroads.ui.pixel.art.homes import Frame
 from railroads.ui.pixel.art.painter import Painter, Sprite, shade
 from railroads.ui.pixel.art.parts import METRE, SCALE, _bar
 from railroads.ui.pixel.projection import RGB, Point
@@ -55,6 +60,8 @@ HEDGE_TOP: RGB = (128, 162, 70)
 STEEL: RGB = (150, 156, 162)
 CONCRETE: RGB = (176, 176, 170)
 TIMBER: RGB = (150, 126, 96)
+RED_RAIL: RGB = (156, 58, 46)
+WHITE_RAIL: RGB = (226, 222, 206)
 
 # The iron railing: its plinth, railing and piers, in metres, a bar every BAR_EVERY metres and a
 # thicker post every POST_EVERY bars.
@@ -305,10 +312,18 @@ def _steel(p: Painter, a: Point, b: Point, length: float, tier: Tier | None, lig
             _post(p, _along(a, b, t), 1.9, 0.2, shade(STEEL, 0.9), None)
 
 
-def _rail(p: Painter, a: Point, b: Point, length: float, tier: Tier | None, light: float) -> None:
+def _rail(
+    p: Painter,
+    a: Point,
+    b: Point,
+    length: float,
+    tier: Tier | None,
+    light: float,
+    wood: RGB = TIMBER,
+) -> None:
     m = METRE
     gate = _gate(tier)
-    paint = TIER_COLOURS[tier] if tier is not None else TIMBER
+    paint = TIER_COLOURS[tier] if tier is not None else wood
     rng = random.Random(5)
     for t0, t1 in ((0.0, min(gate[0], 1.0)), (min(gate[1], 1.0), 1.0)):
         if t1 <= t0:
@@ -319,7 +334,7 @@ def _rail(p: Painter, a: Point, b: Point, length: float, tier: Tier | None, ligh
                 _along(a, b, t0, lift),
                 _along(a, b, t1, lift),
                 0.16 * m,
-                shade(TIMBER, light * 1.1),
+                shade(wood, light * 1.1),
             )
     posts = max(2, round(length / 2.6))
     for k in range(posts + 1):
@@ -331,7 +346,7 @@ def _rail(p: Painter, a: Point, b: Point, length: float, tier: Tier | None, ligh
             _along(a, b, t),
             1.25 * rng.uniform(0.94, 1.04),
             0.14,
-            shade(TIMBER, light * 0.9),
+            shade(wood, light * 0.9),
             None,
         )
     if tier is not None:
@@ -341,7 +356,37 @@ def _rail(p: Painter, a: Point, b: Point, length: float, tier: Tier | None, ligh
             p, _along(a, b, gate[0], 0.25), _along(a, b, gate[1], 1.2), 0.07 * m, shade(paint, 0.85)
         )
         for t in gate:
-            _post(p, _along(a, b, t), 1.45, 0.13, TIMBER, paint)
+            _post(p, _along(a, b, t), 1.45, 0.13, wood, paint)
+
+
+def _stone(p: Painter, a: Point, b: Point, length: float, tier: Tier | None, light: float) -> None:
+    """A dry-stone wall the like of those parting a sheep farm's fields (sheep_farm.SheepWall),
+    with a timber field gate in the middle painted in the colour of the building's rarity."""
+    from railroads.ui.pixel.art.sheep_farm import SheepWall
+
+    m = METRE
+    gate = _gate(tier)
+    f = Frame(0, 0)
+
+    def ground(point: Point) -> tuple[float, float]:
+        return (point[0] / m + 2 * point[1] / m) / 2, (point[0] / m - 2 * point[1] / m) / 2
+
+    ends = ground(a), ground(b)
+    long = math.dist(*ends)
+    gap = (long * gate[0], long * gate[1]) if tier is not None else (2 * long, 2 * long)
+    wall = SheepWall(list(ends), random.Random(9), (gap,), high=1.2)
+    wall.cast(p, f)
+    for _, draw in sorted(wall.items(p, f), key=lambda item: item[0]):
+        draw()
+    if tier is not None:
+        paint = TIER_COLOURS[tier]
+        for lift in (0.25, 0.5, 0.75, 1.0):
+            _bar(p, _along(a, b, gate[0], lift), _along(a, b, gate[1], lift), 0.08 * m, paint)
+        _bar(
+            p, _along(a, b, gate[0], 0.25), _along(a, b, gate[1], 1.0), 0.08 * m, shade(paint, 0.85)
+        )
+        for t in gate:
+            _post(p, _along(a, b, t), 1.35, 0.14, TIMBER, paint)
 
 
 STYLES: dict[str, Callable[[Painter, Point, Point, float, Tier | None, float], None]] = {
@@ -351,6 +396,9 @@ STYLES: dict[str, Callable[[Painter, Point, Point, float, Tier | None, float], N
     "hedge": _hedge,
     "steel": _steel,
     "rail": _rail,
+    "red": partial(_rail, wood=RED_RAIL),
+    "white": partial(_rail, wood=WHITE_RAIL),
+    "stone": _stone,
 }
 
 
