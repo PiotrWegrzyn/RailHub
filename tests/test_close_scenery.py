@@ -6,8 +6,9 @@ from screens import DrawnSheets, make_world
 
 from railroads.ui.pixel.art import homes
 from railroads.ui.pixel.art.built import HEADING, PROJECTION
+from railroads.ui.pixel.art.layouts import SIXTH_TURN
 from railroads.ui.pixel.art.nature import DRAWN_AT, _drawn_at
-from railroads.ui.pixel.art.painter import ROOFS, WALLS, drawn_at
+from railroads.ui.pixel.art.painter import ROOFS, WALLS, drawn_at, turned_on_ground
 from railroads.ui.pixel.art.registry import _scale_of, fine_sprite
 from railroads.ui.pixel.layer import CLOSE_FROM, chunk_resolution
 from railroads.ui.pixel.models import Model, draw_model
@@ -96,7 +97,7 @@ def test_close_chunks_stand_buildings_as_their_pixel_art_blown_up(sheet: SpriteS
 
 
 def test_homes_are_their_painted_pixel_art() -> None:
-    with drawn_at(_scale_of("house_0") * 4):
+    with drawn_at(_scale_of("house_0") * 4), turned_on_ground(SIXTH_TURN):
         painted_house = homes.house(WALLS[0], ROOFS[0])
 
     house = fine_sprite("house_0", 4)

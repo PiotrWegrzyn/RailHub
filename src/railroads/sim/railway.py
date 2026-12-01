@@ -1141,11 +1141,13 @@ class Railway:
         train.along = allowed
         if train.along >= self.network.length(train) and train.shed == TO_SHED:
             train.platform = self.network.cell_at(train.path[-1])
+            train.came_by = ([], 0.0)
             train.path = standing(self.constructions, train.platform, train.stall)
             train.along, train.pace, train.shed = stood_at(train.path), 0.0, IN_SHED
             return
         if train.along >= self.network.length(train) and train.shed == FROM_SHED:
             train.platform = self.network.cell_at(train.path[-1])
+            train.came_by = (train.path, self.network.length(train))
             train.path, train.pace, train.shed = [], 0.0, ""
             return
         if train.along >= self.network.length(train):
@@ -1159,6 +1161,7 @@ class Railway:
             train.heading = (train.heading + 1) % len(train.stops)
             if train.heading == 1:
                 train.last_round, train.takings = train.takings, 0.0
+            train.came_by = (train.path, self.network.length(train))
             train.path = []
             train.pace = 0.0
             train.waited = 0.0

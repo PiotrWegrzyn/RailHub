@@ -102,6 +102,7 @@ from railroads.ui.pixel.art.farms import (
 )
 from railroads.ui.pixel.art.fences import FENCES
 from railroads.ui.pixel.art.fillers import FILLERS
+from railroads.ui.pixel.art.filling_station import filling_station
 from railroads.ui.pixel.art.fun_and_games import amusement_park, olympic_stadium
 from railroads.ui.pixel.art.furniture import furniture_maker
 from railroads.ui.pixel.art.furs_and_cocoa import cocoa_plantation, trapper
@@ -133,7 +134,7 @@ from railroads.ui.pixel.art.industry import (
     winery,
     works,
 )
-from railroads.ui.pixel.art.layouts import LAYOUT_TURNS, laid_name
+from railroads.ui.pixel.art.layouts import LAYOUT_TURNS, SIXTH_TURN, laid_name
 from railroads.ui.pixel.art.luxury_crafts import crystal_glassworks, perfumery, sculptor
 from railroads.ui.pixel.art.luxury_houses import chocolate_factory, fashion_house, piano_factory
 from railroads.ui.pixel.art.machines import machine_works
@@ -290,6 +291,7 @@ SPRITES: dict[str, Callable[[], Sprite]] = {
     "electronics_plant": electronics_plant,
     "car_factory": car_factory,
     "car_dealer": car_dealer,
+    "filling_station": filling_station,
     "jeweller": jeweller,
     "orange_farm": orange_finca,
     "outpost": outpost,
@@ -474,6 +476,15 @@ for _name in list(SPRITES):
     for _layout, _degrees in LAYOUT_TURNS.items():
         if _degrees:
             SPRITES[laid_name(_name, _layout)] = partial(_laid, MODELS[_name], _degrees)
+
+# Buildings taking one sixth of their cell, homes among them, are drawn turned on the ground by
+# SIXTH_TURN, so their fronts run along edges of their hex (railroads.ui.pixel.art.layouts); the
+# big and mega works grown from them keep the unturned picture.
+for _name in list(SPRITES):
+    _base, _, _look = _name.rpartition("_")
+    _kind = BuildingKind.__members__.get((_base if _look.isdigit() else _name).upper())
+    if _kind is not None and BUILDING_RULES[_kind].space == 1:
+        SPRITES[_name] = partial(_laid, SPRITES[_name], SIXTH_TURN)
 
 
 # How wide a works may be drawn at most, in pixels, so it stands inside its cell, which is 32
