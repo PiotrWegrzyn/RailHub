@@ -25,7 +25,7 @@ from railroads.sim.constructions import Track, TrackWidth
 from railroads.sim.goods import Good
 from railroads.sim.grids import Cell
 from railroads.sim.railway import Railway
-from railroads.sim.signals import blocks_of
+from railroads.sim.signals import blocks_of, leaving
 from railroads.sim.track_rules import TrackBed
 from railroads.sim.trains import IN_SHED, Car, Engine, Point, Train
 from railroads.ui.iso_camera import PIXEL_CELL_WIDTH, IsoCamera, Vec2
@@ -198,11 +198,8 @@ class TrainLayer:
                 alpha = min(1.0, (now - self._appeared[train.name]) / TRAIN_FADE)
                 # How far up the picture the part rides over the ground: on a bridge or the
                 # track climbing to one, and a maglev on its guideway.
-                rise, slope = (
-                    (0.0, 0.0)
-                    if nose is not None
-                    else self._lanes(train).climb(train.path, train.along - back)
-                )
+                on = None if nose is not None else _on_track(train, back)
+                rise, slope = (0.0, 0.0) if on is None else self._lanes(train).climb(*on)
                 rise += GUIDEWAY_LIFT if guided else 0.0
                 ends = None if nose is not None else _ends(placed, slope)
                 found.append((placed, shift, look, size, nose, rise, alpha, guided, ends))
@@ -400,9 +397,10 @@ class TrainLayer:
 
     def _placed(self, railway: Railway, train: Train, back: float) -> tuple[Point, Point] | None:
         """Where on the map a point of the train `back` cells behind its front is, and which way
-        it faces there, on the track drawn there (Lanes.placed); None for a point still inside
-        the station it left. Kept while the train stands where it stood on the same path and the
-        track is as it was, as _shift is."""
+        it faces there, on the track drawn there (Lanes.placed), behind its engine on the way it
+        came by while it comes out of a stop (_on_track); None for a point still inside a stop.
+        Kept while the train stands where it stood on the same path and the track is as it was,
+        as _shift is."""
         if len(self._places) > SHIFTS_KEPT:
             self._places.clear()
         version = railway.constructions.railway_version
@@ -425,10 +423,16 @@ class TrainLayer:
         return self.guided_lanes if sim_trains.ENGINES[train.engine].maglev else self.lanes
 
     def _place(self, railway: Railway, train: Train, back: float) -> tuple[Point, Point] | None:
+        on = _on_track(train, back)
+        if on is None:
+            return None
+        path, along = on
+        if path is not train.path:
+            return self._lanes(train).placed(path, along) or _point_on(path, along)
         placed = railway.position(train, back)
         if placed is None:
             return None
-        return self._lanes(train).placed(train.path, train.along - back) or placed
+        return self._lanes(train).placed(train.path, along) or placed
 
     def _shift(
         self, train: Train, back: float, lanes: dict[Cell | None, int], version: int
@@ -450,8 +454,10 @@ class TrainLayer:
         shifts = kept[4]
         shift = shifts.get(back)
         if shift is None:
-            lanes_on = self._lanes(train)
-            shift = shifts[back] = lanes_on.sideways(train.path, train.along - back, lanes)
+            on = _on_track(train, back)
+            shift = shifts[back] = (
+                (0.0, 0.0) if on is None else self._lanes(train).sideways(*on, lanes)
+            )
         return shift
 
     @staticmethod
@@ -1191,6 +1197,39 @@ def train_picture(
         spot = (round(left) - low_x, round(top) - low_y)
         canvas.alpha_composite(part, spot)
     return np.asarray(canvas).copy()
+
+
+def _on_track(train: Train, back: float) -> tuple[list[Point], float] | None:
+    """The way a point `back` cells behind a train's front lies on and how far along it: the
+    train's own path, or while the train comes out of the stop it set off from the way it came
+    in, the way it came by (Train.came_by), where its cars stand behind its engine; None for a
+    point still inside a stop it turns back in, sets off from first or waits in for its way."""
+    along = train.along - back
+    if along >= 0:
+        return train.path, along
+    came, length = train.came_by
+    path = train.path
+    if length + along < 0 or len(came) < 2 or len(path) < 2 or not leaving(train):
+        return None
+    if math.dist(came[-1], path[0]) > 1e-6:
+        return None
+    (ax, ay), (bx, by), (cx, cy) = came[-2], came[-1], path[1]
+    if (bx - ax) * (cx - bx) + (by - ay) * (cy - by) <= 0:
+        return None
+    return came, length + along
+
+
+def _point_on(path: list[Point], along: float) -> tuple[Point, Point]:
+    """The point `along` cells into a path and the way the path runs there, straight between
+    its points."""
+    for k in range(len(path) - 1):
+        (ax, ay), (bx, by) = path[k], path[k + 1]
+        step = math.hypot(bx - ax, by - ay)
+        if along <= step or k == len(path) - 2:
+            share = min(1.0, along / step) if step else 0.0
+            return (ax + (bx - ax) * share, ay + (by - ay) * share), (bx - ax, by - ay)
+        along -= step
+    return path[-1], (1.0, 0.0)
 
 
 def _ends(placed: tuple[Point, Point], slope: float) -> tuple[Point, Point, float]:
