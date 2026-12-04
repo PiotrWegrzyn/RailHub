@@ -3,6 +3,7 @@ import pytest
 
 from builders import make_game
 from railroads.sim.constructions import Building, BuildingKind, Station
+from railroads.sim.demolition import BULLDOZE_FACTOR
 from railroads.sim.finance import STATION_PRICE
 from railroads.sim.routes import plan_route, route_price
 from railroads.sim.trains import Stop
@@ -73,7 +74,7 @@ def test_the_bulldozer_clears_a_cell_for_its_price() -> None:
     nothing = game.bulldoze((5, 5))
 
     assert done.ok
-    assert game.finances.cash == 1_000_000.0 - 20_000
+    assert game.finances.cash == 1_000_000.0 - BULLDOZE_FACTOR * 20_000
     assert not nothing.ok
     assert nothing.message == "Nothing here can be cleared."
 

@@ -15,12 +15,15 @@ level below takes away its share of the years before (BEFORE_BASE).
 Once every supply tile reaches the level of the next era (ERAS), the era comes with the next
 generation of wagons and its new tiles, on both boards at the lowest level on that board. A
 good, the buildings that make it and those there only to buy it come into the game with its era:
-its tile's, or one of its own (GOOD_ERAS): silver and gold were dug long before steel came.
+its tile's, or one of its own (GOOD_ERAS): silver and gold were dug long before steel came, and
+guns are forged from steel from the era steel comes in.
 
-What a unit of a tile's goods earns is its PRICE LIST: (demand ÷ supply) ** PRICE_POWER of its
-base, worked out from the levels alone, so it changes only when a tile goes up a level, and the
-player sees what a pick does to it before making it. A game's difficulty marks every price up by
-the same factor all game (Tiles.markup, railroads.sim.company.PRICE_FACTORS).
+What a unit of a tile's goods earns is its PRICE LIST: PRICE_LEVEL times (demand ÷ supply) **
+PRICE_POWER of its base, and that over supply ** SUPPLY_FALL, so prices start high while little is
+made and fall further the more the world makes, by more than half over the game. It is worked
+out from the levels alone, so it changes only when a tile goes up a level, and the player sees
+what a pick does to it before making it. A game's difficulty marks every price up or down by the
+same factor all game (Tiles.markup, railroads.sim.company.PRICE_FACTORS).
 
 A game's tiles are on the boards of the year it is in (Tiles); everything else asks for a year's
 (of_year), from the game in play (activate) or, with none, as the world grows by itself, every
@@ -145,6 +148,11 @@ SUPPLY_PICKS = 2
 DEMAND_PICKS = 1
 MOST_APART = 2
 PRICE_POWER = 0.8
+# How much more than its base a unit earns where its tile makes and is wanted its base, and how
+# much more of it every doubling of what its tile makes takes away, besides the demand over the
+# supply: a fifth at 0.31.
+PRICE_LEVEL = 1.67
+SUPPLY_FALL = 0.31
 BENCHMARK_YEAR = 1850
 
 
@@ -384,13 +392,15 @@ _LUXURIES = (
 class Orders:
     """What every level a supply tile goes up puts up on the map (railroads.sim.growth): `each`
     buildings drawn from its pool by rarity (railroads.sim.rarity.colour_shares), a kind listed
-    twice twice as likely; from level `closes_from` on it puts up none and closes `closes` of
-    the pool's buildings instead."""
+    twice twice as likely, as their big works with `big` (railroads.sim.constructions.MERGED);
+    from level `closes_from` on it puts up none and closes `closes` of the pool's buildings
+    instead."""
 
     each: int
     pool: tuple[BuildingKind, ...]
     closes_from: int | None = None
     closes: int = 0
+    big: bool = False
 
     def closing(self, level: int) -> int:
         """How many of the pool's buildings a level the tile reaches closes."""
@@ -407,7 +417,7 @@ COAL_WINDS_DOWN = 31
 
 # What a supply level of each tile puts up, drawn from its pool by rarity: a coal mine until coal
 # winds down, four of the raw producers of ore and stone, three of wood, five farms, two herds,
-# food and household makers or mail works two at a time and one of every other tile's.
+# two mail works, one big food or household works and one of every other tile's.
 SUPPLY_ORDERS: Mapping[Tile, Orders] = MappingProxyType(
     {
         T.COAL: Orders(1, (K.MINE,), closes_from=COAL_WINDS_DOWN, closes=2),
@@ -416,7 +426,7 @@ SUPPLY_ORDERS: Mapping[Tile, Orders] = MappingProxyType(
         T.FARMING: Orders(5, _FARMING),
         T.ANIMALS: Orders(2, _ANIMALS),
         T.FOOD: Orders(
-            2,
+            1,
             (
                 K.BAKERY,
                 K.MEAT_FACTORY,
@@ -436,9 +446,10 @@ SUPPLY_ORDERS: Mapping[Tile, Orders] = MappingProxyType(
                 K.SOY_SAUCE_BREWERY,
                 K.COLA_BOTTLER,
             ),
+            big=True,
         ),
         T.HOUSEHOLD: Orders(
-            2,
+            1,
             (
                 K.COTTON_FIELD,
                 K.TEXTILE_MILL,
@@ -453,6 +464,7 @@ SUPPLY_ORDERS: Mapping[Tile, Orders] = MappingProxyType(
                 K.FACTORY,
                 K.SHIPYARD,
             ),
+            big=True,
         ),
         T.PASSENGERS: Orders(0, ()),
         T.MAIL: Orders(2, (K.PAPER_MILL, K.PRINTING_WORKS)),
@@ -547,7 +559,7 @@ def demand_factor(tile: Tile, entry: int, level: int) -> float:
 
 def price(supply: float, demand: float) -> float:
     """How many times its base price a unit earns with so much made and wanted."""
-    return (demand / supply) ** PRICE_POWER
+    return PRICE_LEVEL * (demand / supply) ** PRICE_POWER / supply**SUPPLY_FALL
 
 
 @dataclass(frozen=True, slots=True)
@@ -813,7 +825,7 @@ TILE_ERAS: Mapping[Tile, int] = MappingProxyType(
     {tile: number for number, era in enumerate(ERAS, 1) for tile in era.tiles}
 )
 GOOD_ERAS: Mapping[Good, int] = MappingProxyType(
-    {G.PLANES: 5, G.TANKS: 5, G.SILVER: 1, G.GOLD: 1, G.ELECTRICITY: 3}
+    {G.PLANES: 5, G.TANKS: 5, G.SILVER: 1, G.GOLD: 1, G.GUNS: 2, G.ELECTRICITY: 3}
 )
 # Buildings there only to buy a later era's goods, which come in with them.
 ERA_BUYERS = frozenset({K.CAR_DEALER})

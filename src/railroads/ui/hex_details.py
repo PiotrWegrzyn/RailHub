@@ -2,12 +2,14 @@
 what it makes, demands and takes as bonus goods, and how last month's trade went for it, what it
 must get apart from the bonus goods and boosts it can do without."""
 
+from collections.abc import Callable
+
 from imgui_bundle import icons_fontawesome_4 as fa
 from imgui_bundle import imgui
 
 from railroads.sim.constructions import BuildingKind
 from railroads.sim.goods import Good, Need
-from railroads.sim.ownership import LOT, LOTS, MOST_PRICED
+from railroads.sim.ownership import CONTROL, LOT, LOTS
 from railroads.sim.trade import Satisfaction
 from railroads.ui import kit
 from railroads.ui.hex_rows import (
@@ -23,7 +25,7 @@ from railroads.ui.hex_rows import (
     share_lines,
 )
 from railroads.ui.ornate import badge, bar, card, section
-from railroads.ui.palette import MADE_FILL, MET_FILL, TRACK
+from railroads.ui.palette import BONUS_FILL, MADE_FILL, MET_FILL, TRACK
 from railroads.ui.spotlight import spot
 from railroads.ui.theme import (
     BRASS,
@@ -122,9 +124,8 @@ def _draw_card_inside(row: BuildingRow) -> bool:
     colored(mood_colour(row), mood)
     if row.percent is not None:
         width = right - imgui.get_cursor_pos_x()
-        kit.meter(
-            row.percent / MOST_PRICED, mood_colour(row), f"{row.percent:.0%} satisfied", width
-        )
+        fill = GONE if row.satisfaction == Satisfaction.UNSATISFIED.name.lower() else MADE_FILL
+        kit.meter(row.percent, fill, f"{row.percent:.0%} satisfied", width, past=BONUS_FILL)
         tip(
             f"Satisfied {row.percent:.0%} last month: 100% with all it must have, more "
             "with bonus goods"
@@ -499,8 +500,8 @@ def _right_aligned(text: str, colour: Rgba) -> None:
 
 
 def _draw_goods(title: str, measure: str, meaning: str, flows: list[Flow]) -> None:
-    """A part of a card listing goods two to a row, each with its icon and name and how it went
-    last month in a column of its own, under a title saying what they are."""
+    """A part of a card listing goods two to a row, each with its icon and name and right after
+    them a bar of how it went last month, under a title saying what they are."""
     imgui.text_disabled(title)
     tip(f"Last month: {meaning}")
     flags = imgui.TableFlags_.sizing_stretch_prop.value
@@ -509,8 +510,8 @@ def _draw_goods(title: str, measure: str, meaning: str, flows: list[Flow]) -> No
     fixed = imgui.TableColumnFlags_.width_fixed.value
     stretch = imgui.TableColumnFlags_.width_stretch.value
     for _ in range(2):
-        imgui.table_setup_column("name", stretch, 1.0)
-        imgui.table_setup_column(measure, fixed, AMOUNT_WIDTH)
+        imgui.table_setup_column("name", fixed, 0.0)
+        imgui.table_setup_column(measure, stretch, 1.0)
     fill = MADE_FILL if measure == "taken" else MET_FILL
     for flow in flows:
         imgui.table_next_column()
@@ -563,11 +564,32 @@ def mood_colour(row: BuildingRow) -> tuple[float, float, float, float]:
     return GONE if row.satisfaction == Satisfaction.UNSATISFIED.name.lower() else GROWN
 
 
-def draw_shares(row: BuildingRow, where: str) -> tuple[bool, int] | None:
+RESERVED_TIP = (
+    "Reserved goods: your part of what it makes goes into the stations around and waits there "
+    "for your trains; the stations never hand it out to the buildings around. Only with control "
+    "of the buildings. Without it, your goods still go first to a train of yours waiting there "
+    "to load them."
+)
+
+
+def draw_reserved(row: BuildingRow) -> bool | None:
+    """A switch keeping the player's part of what the buildings make for their trains, where
+    they control them; returns its new state once it was clicked, None otherwise."""
+    if row.price is None or not row.total or row.owned < CONTROL * row.total or not row.makes:
+        return None
+    clicked, on = imgui.checkbox("Reserved goods", row.reserved)
+    kit.help_mark(RESERVED_TIP)
+    return on if clicked else None
+
+
+def draw_shares(
+    row: BuildingRow, where: str, reserve: Callable[[bool], None] | None = None
+) -> tuple[bool, int] | None:
     """The shares window's contents for one kind of building in a cell: how many shares there
-    are, the player's, how many they may sell now, the price of LOT and the buttons to buy and
-    sell LOTS of them, and the buildings' money last year and forecast for the next; returns
-    whether a Buy or a Sell button was pressed and for how many shares, None if none was."""
+    are, the player's, how many they may sell now, the switch reserving their goods, passed to
+    `reserve` when clicked, the price of LOT and the buttons to buy and sell LOTS of them, and
+    the buildings' money last year and forecast for the next; returns whether a Buy or a Sell
+    button was pressed and for how many shares, None if none was."""
     pressed: tuple[bool, int] | None = None
     badge(row.makes[0][0] if row.makes else None)
     imgui.same_line(0, 10)
@@ -590,6 +612,9 @@ def draw_shares(row: BuildingRow, where: str) -> tuple[bool, int] | None:
             imgui.table_next_column()
             imgui.text(value)
         imgui.end_table()
+    reserved = draw_reserved(row)
+    if reserved is not None and reserve is not None:
+        reserve(reserved)
     if row.price is not None:
         for index, lot in enumerate(LOTS):
             if index:

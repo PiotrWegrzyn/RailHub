@@ -110,12 +110,19 @@ def map_note(choice: MapChoice) -> str:
     return f"About {area:,.0f} km² to start, in {counted(len(START_LOTS))} hexagonal lots. {baked.about}"
 
 
+def price_label(difficulty: Difficulty) -> str:
+    """A difficulty's prices against a normal game's: x1.00, or x1.25 (+0.25)."""
+    factor = PRICE_FACTORS[difficulty]
+    change = PRICE_FACTORS[difficulty] - PRICE_FACTORS[Difficulty.NORMAL]
+    shown = f"x{factor:.2f}"
+    return shown if not change else f"{shown} ({change:+.2f})"
+
+
 def difficulty_text(difficulty: Difficulty) -> str:
     """What a difficulty sets, for the new game page."""
-    factor = PRICE_FACTORS[difficulty]
-    prices = "their usual prices" if factor == 1 else f"{factor:g} times their usual prices"
     return (
-        f"You start with {dollars(START_CASHES[difficulty])} and goods pay {prices} all game. "
+        f"Prices {price_label(difficulty)}: goods pay that many times the prices of a normal "
+        f"game, all game. You start with {dollars(START_CASHES[difficulty])}. "
         f"Your company must be worth {dollars(TARGETS[difficulty])} on 1 January {END_YEAR}. Cash below "
         f"nothing for {BANKRUPT_MONTHS} months in a row ends the game."
     )
@@ -312,7 +319,8 @@ class MainMenu:
         for index, difficulty in enumerate(Difficulty):
             if index:
                 imgui.same_line()
-            if imgui.radio_button(difficulty.value, self.difficulty == difficulty):
+            label = f"{difficulty.value} {price_label(difficulty)}"
+            if imgui.radio_button(label, self.difficulty == difficulty):
                 self.choose_difficulty(difficulty)
         imgui.push_text_wrap_pos(imgui.get_cursor_pos_x() + MENU_WIDTH)
         imgui.text_disabled(difficulty_text(self.difficulty))

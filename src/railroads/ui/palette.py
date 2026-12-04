@@ -43,3 +43,5 @@ CHERRY_DARK = from_hex("#74291E")
 HELD_FILL = GUNMETAL_LIGHT
 MADE_FILL = from_hex("#4A6FA5")
 MET_FILL = BRONZE
+# What a satisfaction bar is filled with past 100%, where bonus goods lift it.
+BONUS_FILL = from_hex("#D4A62A")
