@@ -5,6 +5,7 @@ from imgui_bundle import hello_imgui, imgui
 from screens import FakeTexture, gui_context
 
 from railroads.sim.goods import General, Good, freight_of
+from railroads.sim.level_perks import perks
 from railroads.sim.tiles import COAL_WINDS_DOWN, ERAS, Board, Tile, Tiles
 from railroads.ui.tiles_window import (
     CARD_GAP,
@@ -19,6 +20,7 @@ from railroads.ui.tiles_window import (
     cards,
     era_line,
     freight_line,
+    level_line,
     mark_levels,
     mark_tip,
     next_unlock,
@@ -217,3 +219,28 @@ def test_a_coal_card_tells_its_level_closes_two_mines_once_coal_winds_down() -> 
     lines = orders_line(Tile.COAL, COAL_WINDS_DOWN - 1), orders_line(Tile.COAL, COAL_WINDS_DOWN)
 
     assert lines == ("Puts up mine", "Closes 2 × mine")
+
+
+def test_a_supply_level_putting_up_buildings_says_so_on_its_card() -> None:
+    line = level_line(Board.SUPPLY, Tile.WOOD, 12)
+
+    assert line.startswith("Puts up")
+
+
+def test_a_level_bringing_only_its_share_says_it_brings_nothing_new() -> None:
+    quiet = next(
+        level
+        for level in range(1, 60)
+        if not orders_line(Tile.PASSENGERS, level)
+        and not perks(Board.SUPPLY, Tile.PASSENGERS, level)
+    )
+
+    line = level_line(Board.SUPPLY, Tile.PASSENGERS, quiet)
+
+    assert line == "Nothing new: only more supply"
+
+
+def test_the_animals_card_shows_its_animals_not_the_food_they_make() -> None:
+    shown = card_icons(Tile.ANIMALS)
+
+    assert Good.CATTLE in shown

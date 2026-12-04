@@ -300,3 +300,24 @@ def test_a_merged_port_keeps_what_its_ports_shipped_and_held_and_ships_to_it_fol
     assert big.store == {Good.COAL: 40.0}
     assert big.landed == {Good.WOOL: 25.0}
     assert growth.ports.at[FAR].ships == {Good.TEA: COAST}
+
+
+def test_a_port_says_nothing_of_last_month_before_its_first_trade() -> None:
+    growth = port_town((COAST, K.PORT))
+    growth.ports.at[COAST] = Port([Slot(Good.COAL, Tier.COMMON, True)])
+
+    went = growth.ports.last_month(COAST, Slot(Good.COAL, Tier.COMMON, True))
+
+    assert went is None
+
+
+def test_a_port_with_no_one_near_to_take_its_goods_saw_none_of_them_taken() -> None:
+    growth = port_town((COAST, K.PORT))
+    slot = Slot(Good.COAL, Tier.COMMON, True)
+    growth.ports.at[COAST] = Port([slot])
+    growth.rule = only(PORTS)
+    growth.economy.year = growth.year
+
+    growth.last_trade = growth.economy.trade(growth.counts, cell_goods=growth.ports.cell_goods())
+
+    assert growth.ports.last_month(COAST, slot) == pytest.approx(0.0)

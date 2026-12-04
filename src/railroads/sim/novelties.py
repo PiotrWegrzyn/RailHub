@@ -9,7 +9,8 @@ nothing that year if none fits. Olympic stadiums are apart from the pick: in eve
 Games year a map hosts one with OLYMPIC_CHANCE, scaled by its land, in its biggest town without a
 stadium yet. Railway works are apart from the pick too: from RAILWAY_WORKS_YEAR a map gets a
 few of them, RAILWAY_WORKS_PER_GAME scaled by its land, one a year at most with YEARLY_CHANCE,
-each by the biggest town no other stands near.
+each by the biggest town no other stands near, a town by the player's stations counting
+STATION_PULL times its people.
 """
 
 import itertools
@@ -52,6 +53,10 @@ def olympic_year(year: int) -> bool:
 # How far from its town a novelty looks for a free hex, and how far apart host towns must be.
 TOWN_STEPS = 8
 HOSTS_APART = 10
+# How many times its people a town within STATION_REACH steps of a station of the player's counts
+# when railway works look for the biggest town to stand by.
+STATION_PULL = 5.0
+STATION_REACH = 3
 # How much likelier the space center is near military ground, and how near that is.
 NEAR_MILITARY = 20.0
 MILITARY_STEPS = 10
@@ -103,12 +108,20 @@ def _highest(values: npt.NDArray[Any]) -> Cell:
 
 
 def by_biggest_town(
-    growth: Growth, kind: BuildingKind, away_from: list[Cell]
+    growth: Growth, kind: BuildingKind, away_from: list[Cell], by_stations: bool = False
 ) -> tuple[Cell, Cell] | None:
     """Builds the kind as near as it can to the biggest town more than HOSTS_APART steps from
-    each of `away_from`; the town and the building's cell, or None if there was none."""
+    each of `away_from`, with `by_stations` a town by the player's stations counting
+    STATION_PULL times its people; the town and the building's cell, or None if there was
+    none."""
     grid = growth.constructions.tile_map.grid
     near = growth.nearby(Points.POPULATION).astype(np.float64)
+    if by_stations:
+        pulled = np.zeros(near.shape, dtype=bool)
+        for station in growth.constructions.stations():
+            for cell in grid.within(station, STATION_REACH):
+                pulled[cell] = True
+        near[pulled] *= STATION_PULL
     for spot in away_from:
         for cell in grid.within(spot, HOSTS_APART):
             near[cell] = -1
@@ -326,15 +339,17 @@ class Novelties:
             NoveltyOdds(
                 BuildingKind.RAILWAY_WORKS,
                 YEARLY_CHANCE,
-                f"a year, {works} of {wanted} built, by the biggest town with none near",
+                f"a year, {works} of {wanted} built, by the biggest town with none near,"
+                " a town by your stations counting five times",
                 why,
             )
         )
         return found
 
     def _railway_works(self, growth: Growth, works: list[Cell]) -> set[Cell]:
-        """Puts railway works by the biggest town with none near it yet."""
-        built = by_biggest_town(growth, BuildingKind.RAILWAY_WORKS, works)
+        """Puts railway works by the biggest town with none near it yet, the player's stations
+        drawing them."""
+        built = by_biggest_town(growth, BuildingKind.RAILWAY_WORKS, works, by_stations=True)
         if built is None:
             return set()
         works.append(built[1])

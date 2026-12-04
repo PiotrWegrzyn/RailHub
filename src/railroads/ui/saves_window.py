@@ -8,9 +8,10 @@ from imgui_bundle import icons_fontawesome_4 as fa
 from imgui_bundle import imgui
 
 from railroads.saves import SaveInfo, Saves, name_problem
+from railroads.ui import kit
 from railroads.ui.ornate import begin_ornate, end_ornate
 from railroads.ui.save_files import BrowserFiles, DesktopFiles, draw_file_buttons, save_files
-from railroads.ui.theme import BRASS, GONE, colored, main_button, window_top
+from railroads.ui.theme import BRASS, GONE, GROWN, colored, main_button, tip, window_top
 
 WINDOW_SIZE = (560.0, 420.0)
 LIST_HEIGHT = 240.0
@@ -92,8 +93,6 @@ class SavesWindow:
                 request = self._draw_load(saves) or request
                 imgui.end_tab_item()
             imgui.end_tab_bar()
-            if self.message:
-                imgui.text_wrapped(self.message)
         end_ornate()
         return request
 
@@ -114,11 +113,20 @@ class SavesWindow:
         imgui.end_disabled()
         if problem and self.name:
             colored(GONE, problem)
+        elif self.message:
+            self._draw_message()
         else:
             imgui.text_disabled("Pick a save to write over it, or type a new name.")
         if (clicked or entered) and problem is None:
             return SaveRequest("save", self.name.strip())
         return None
+
+    def _draw_message(self) -> None:
+        """What the last save, export or import did, cut to the page's width, whole on hover."""
+        shown = kit.shortened(self.message, imgui.get_content_region_avail().x)
+        colored(GROWN, shown)
+        if shown != self.message:
+            tip(self.message)
 
     def _draw_load(self, saves: Saves) -> SaveRequest | None:
         self.selected, chosen = draw_save_list(self.listing, self.selected)
@@ -135,6 +143,8 @@ class SavesWindow:
         )
         if message:
             self.message = message
+        if self.message:
+            self._draw_message()
         colored(BRASS, "Loading leaves this game; save it first to keep it.")
         if loadable and self.selected and (clicked or chosen):
             return SaveRequest("load", self.selected)
