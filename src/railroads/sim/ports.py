@@ -561,6 +561,33 @@ class Ports:
                 port.landed[good] = held * (1.0 - went)
         self.sail()
 
+    def last_month(self, cell: Cell, slot: Slot) -> float | None:
+        """How much of a port's slot went last month: of a good it gives, what buildings and
+        stations took of it, of one it takes, what came of its share of the need, None before
+        the port's first month of trade."""
+        trade = self._growth.last_trade
+        kind = self.kind_at(cell)
+        port = self.at.get(cell)
+        if trade is None or kind is None or port is None:
+            return None
+        position = _position(trade, cell[0] * self._growth.grid.cols + cell[1])
+        if position is None:
+            return None
+        amount = self.amount(slot)
+        if slot.gives:
+            gave = trade.goods_gave.get((kind, slot.good))
+            if gave is None:
+                return 0.0
+            given, most = gave
+            offered = float(most[position])
+            return amount * min(float(given[position]) / offered, 1.0) if offered > EPSILON else 0.0
+        got = trade.goods_got.get((kind, need_of(slot.good)))
+        if got is None:
+            return 0.0
+        received, wanted = got
+        asked = float(wanted[position])
+        return amount * min(float(received[position]) / asked, 1.0) if asked > EPSILON else 0.0
+
     def sail(self) -> None:
         """Every ship carries a month of its good from the store of the port shipping it to the
         port it goes to, if the player still controls both, as much as that has room for."""
