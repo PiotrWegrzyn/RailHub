@@ -21,7 +21,7 @@
 // {kind: "grown", game, size, version} with the game pickled and compressed and the game's version
 // that grew it, or {kind: "failed", error}.
 import { loadPyodide } from "./pyodide/pyodide.mjs";
-import { startPyodide } from "./snapshot.js?v=__VERSION__";
+import { startPyodide } from "./snapshot.js";
 
 let pyodide = null;
 let copy = null;
