@@ -18,7 +18,8 @@ nearest first and shared by how much they still want, but taking all they want f
 Both go through one distribute. Once every need has been met, the stations take the spare goods no
 building took that buildings made within their collection radius into their stockpiles, while they
 have room, for trains to carry away or to hand out the next month: through the same distribute,
-each cell's to the nearest station first, stations as near sharing them by the room they have left. The player's share of what the buildings they
+each cell's to the nearest station first, stations as near sharing them by the room they have left;
+electricity goes only by wire (WIRED), so they never take it. The player's share of what the buildings they
 own make goes to the stations in reach before anything else: before it is handed out around them.
 
 Nothing is made that has nowhere to go: a processor uses up only the inputs for what left it; the
@@ -64,6 +65,7 @@ from railroads.sim.goods import (
     OWNED_BOOSTS,
     PIPELINE,
     RECIPES,
+    WIRED,
     Good,
     Need,
 )
@@ -725,7 +727,7 @@ class MonthOfTrade:
         """Brings the player's share of what the buildings they own made of a good into the
         stations around, while they have room, before any of it is handed out around them: as
         if a train had brought it, so the stations hand it out and it pays like a delivery."""
-        if good in self.first_gathered:
+        if good in self.first_gathered or good in WIRED:
             return
         self.first_gathered.add(good)
         if not self.owned_made:
@@ -858,7 +860,7 @@ class MonthOfTrade:
         near = self._gather_pairs()[0]
         if not near.size:
             return
-        goods = [good for good in Good if self.offered[good].any()]
+        goods = [good for good in Good if good not in WIRED and self.offered[good].any()]
         if not goods:
             return
         offered = np.stack([self.offered[good][near] for good in goods])
@@ -950,7 +952,7 @@ class MonthOfTrade:
         left = {need: self.stock[(kind, need)].copy() for need in inputs}
         uses = {need: self.zero.copy() for need in takes_of(kind, recipe, year)}
         can = self.zero.copy()
-        for swapped, (swap, times) in swaps_of(kind, recipe, year).items():
+        for swap, (swapped, times) in swaps_of(kind, recipe, year).items():
             made = room.copy()
             for need, per_unit in inputs.items():
                 held = self.stock[(kind, swap)] if need == swapped else left[need]

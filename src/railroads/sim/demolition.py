@@ -42,6 +42,7 @@ DEMOLITION_PER_POINT: Mapping[Points, float] = MappingProxyType(
         Points.TIMBER: 15_000.0,
         Points.INDUSTRY: 15_000.0,
         Points.ORE: 20_000.0,
+        Points.OIL: 20_000.0,
         Points.TRADE: 30_000.0,
         Points.CORPORATE: 20_000.0,
         Points.WORSHIP: 2_000.0,

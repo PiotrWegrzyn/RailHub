@@ -130,7 +130,7 @@ TILE_GOODS: Mapping[Tile, tuple[Good, ...]] = MappingProxyType(
         Tile.PASSENGERS: (G.PASSENGERS,),
         Tile.MAIL: (G.MAIL, G.PAPER, G.NEWSPAPERS),
         Tile.LUXURIES: (G.DIAMONDS, G.INCENSE, G.LUXURIES, G.PORCELAIN, G.FURS, G.SILK),
-        Tile.OIL: (G.OIL, G.FUEL, G.GAS),
+        Tile.OIL: (G.OIL, G.FUEL, G.GAS, G.ELECTRICITY),
         Tile.STEEL: (G.STEEL, G.IRON, G.SILVER, G.GOLD),
         Tile.MACHINES: (G.TOOLS, G.MACHINERY, G.GUNS),
         Tile.CHEMICALS: (G.CHEMICALS, G.CEMENT, G.FERTILISER),
@@ -825,7 +825,7 @@ TILE_ERAS: Mapping[Tile, int] = MappingProxyType(
     {tile: number for number, era in enumerate(ERAS, 1) for tile in era.tiles}
 )
 GOOD_ERAS: Mapping[Good, int] = MappingProxyType(
-    {G.PLANES: 5, G.TANKS: 5, G.SILVER: 1, G.GOLD: 1, G.GUNS: 2}
+    {G.PLANES: 5, G.TANKS: 5, G.SILVER: 1, G.GOLD: 1, G.GUNS: 2, G.ELECTRICITY: 3}
 )
 # Buildings there only to buy a later era's goods, which come in with them.
 ERA_BUYERS = frozenset({K.CAR_DEALER})

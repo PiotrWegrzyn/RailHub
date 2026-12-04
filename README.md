@@ -463,7 +463,7 @@ than dry land unless a row names it:
 | Shipyard | 0.000005 + (0.000005 + 0.000015 per satisfied point (shipyard x10, industry x0.1)) | population, industry x0.1, trade x4, shipyard x10 | 1 trade |  | hills x0.3, none in mountains, never away from water, by sea x1, by lake x0.4, by river x0.3 |
 | Gold mine | 0.00002 + (0.00002 + 0.00006 per satisfied point (gold mine x10, ore x0.1)) | population, industry x0.1, gold mine x10 |  | 1 a cell, 1 a neighbourhood | only over gold deposits |
 | Diamond mine | 0.00036 + (0.00036 + 0.0011 per satisfied point (diamond mine x10, ore x0.1)) | population, industry x0.1, diamond mine x10 |  | 1 a cell, 1 a neighbourhood | only over diamonds deposits |
-| Oil well | 0.0027 + (0.0027 + 0.0081 per satisfied point (oil well x10, ore x0.1)) | population, industry x0.1, oil well x10 |  | 1 a cell, 1 a neighbourhood | only over oil deposits |
+| Oil well | 0.0027 + (0.0027 + 0.0081 per satisfied point (oil well x10, oil x0.1)) | population, industry x0.1, oil well x10 |  | 1 a cell, 1 a neighbourhood | only over oil deposits |
 | Salt works | 0.00036 + (0.00036 + 0.0011 per satisfied point (salt works x10, ore x0.1)) | population, industry x0.1, salt works x10 |  | 1 a cell, 1 a neighbourhood | by sea x1.5, by lake x1.5, only over salt deposits |
 | Cotton field | 0.00036 + (0.00036 + 0.0011 per satisfied point) | food, population |  | 1 a cell, 1 a neighbourhood | only over cotton deposits |
 | Coffee plantation | 0.00036 + (0.00036 + 0.0011 per satisfied point) | food, population | fewer than 5 population | from 1700, 1 a cell, 1 a neighbourhood | only over coffee deposits |
@@ -477,7 +477,7 @@ than dry land unless a row names it:
 | Tool works, big tool works, mega tool works | 0.00000016 + (0.00000016 + 0.00000049 per satisfied point (tool works x10, industry x0.1)) | population, industry x0.1, trade x4, tool works x10 | 2 industry |  | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
 | Chemical works, big chemical works, mega chemical works | 0.00000036 + (0.00000036 + 0.0000011 per satisfied point (chemical works x10, industry x0.1)) | industry x0.15, trade x4, chemical works x15; kept off by population | 3 industry | one per 20,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
 | Nitrogen works | 0.0000012 + (0.0000012 + 0.0000036 per satisfied point (nitrogen works x10, industry x0.1)) | industry x0.15, trade x4, nitrogen works x15; kept off by population | 3 industry | one per 8,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
-| Refinery, big refinery, mega refinery | 0.00000032 + (0.00000032 + 0.00000095 per satisfied point) | ore, trade x2 |  | one per 10,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
+| Refinery, big refinery, mega refinery | 0.00000032 + (0.00000032 + 0.00000095 per satisfied point) | oil, trade x2 |  | one per 10,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
 | Car factory, big car factory, mega car factory | 0.0000036 + (0.0000036 + 0.000011 per satisfied point (car factory x10, industry x0.1)) | population, industry x0.1, trade x4, car factory x10 | 6 industry | one per 40,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
 | Electronics plant, big electronics plant, mega electronics plant | 0.00000036 + (0.00000036 + 0.0000011 per satisfied point (electronics plant x10, industry x0.1)) | population, industry x0.1, trade x4, electronics plant x10 | 3 industry | one per 30,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
 | Aircraft factory, big aircraft factory, mega aircraft factory | 0.000009 + (0.000009 + 0.000027 per satisfied point (aircraft factory x10, industry x0.1)) | population, industry x0.1, trade x4, air travel x20, aircraft factory x10 | 6 industry | one per 40,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
@@ -660,7 +660,7 @@ window (H) lists the same.
 | Tofu maker | 40 tofu | 16 soybeans |  |
 | Miso maker | 40 miso | 7.2 soybeans, 4.4 rice, 2.92 salt |  |
 | Fish drying shed | 40 dried fish | 16 fish, 4 salt |  |
-| Cattle ranch | 1.8 cattle, 11 milk |  | 64 feed (from farming demand 2) |
+| Cattle ranch | 1.8 cattle, 23 milk |  | 64 feed (from farming demand 2) |
 | Pig farm | 4 pigs |  | 20 feed (from farming demand 2), 10 potatoes (from 1600) |
 | Chicken farm | 4 chickens, 6 eggs |  | 20 feed (from farming demand 2) |
 | Sausage maker (1850) | 150 sausages | 60 meat, 30 salt |  |
@@ -676,18 +676,18 @@ window (H) lists the same.
 | Mega miso maker | 562.5 miso | 101.2 soybeans, 61.88 rice, 41.06 salt |  |
 | Big fish drying shed | 150 dried fish | 60 fish, 15 salt |  |
 | Mega fish drying shed | 562.5 dried fish | 225 fish, 56.25 salt |  |
-| Mine (1700) | 10 coal |  | 6 planks (from wood demand 2), 1.5 machinery (from machines and tools demand 8), 3 fuel (from oil and fuel demand 11) |
+| Mine (1700) | 20 coal |  | 6 planks (from wood demand 2), 1.5 machinery (from machines and tools demand 8), 3 fuel (from oil and fuel demand 11) |
 | Iron mine (era 2) | 15 iron ore |  | 1.5 machinery (from machines and tools demand 8), 3 fuel (from oil and fuel demand 11) |
 | Copper mine (era 4) | 19 copper |  | 3 fuel (from oil and fuel demand 11) |
 | Gold mine | 6 gold |  | 1.2 fuel (from oil and fuel demand 11) |
 | Diamond mine | 2 diamonds |  | 1.2 fuel (from oil and fuel demand 11) |
 | Silver mine | 8 silver |  |  |
-| Oil well (era 2) | 50 oil, 15 gas |  |  |
 | Salt works | 36 salt |  | 3 fuel (from oil and fuel demand 11) |
 | Clay pit | 45 clay |  | 3 fuel (from oil and fuel demand 11) |
 | Limestone quarry | 20 limestone |  | 3 fuel (from oil and fuel demand 11) |
 | Sand pit | 20 sand |  | 3 fuel (from oil and fuel demand 11) |
-| Logging camp | 12 logs |  | 3 machinery (from era 3), 2 fuel (from oil and fuel demand 11) |
+| Oil well (era 2) | 50 oil, 15 gas |  |  |
+| Logging camp | 24 logs |  | 3 machinery (from era 3), 2 fuel (from oil and fuel demand 11) |
 | Port |  |  | 6 fuel (from era 2) |
 | Big port |  |  | 12 fuel (from era 2) |
 | Mega port |  |  | 25 fuel (from era 2) |
@@ -736,10 +736,10 @@ window (H) lists the same.
 | Printing works (1600) | 300 newspapers | 60 paper (from 1150) |  |
 | Sugar refinery (1800) | 10 refined sugar | 9 sugar | 6.667 heating, 1 paper (from 1150), 1 limestone |
 | Porcelain works (1710) | 20 porcelain | 42 clay | 5 heating |
-| Butcher (1600) | 70 meat | 30.1 animals |  |
-| Power plant (era 3) |  | 100 coal (from 1700) |  |
-| Diesel power plant (era 5) |  | 60 fuel (from era 2) |  |
-| Gas power plant (era 6) |  | 250 gas (from era 2) |  |
+| Butcher (1600) | 300 meat | 30 cattle, 40 pigs, 36.36 sheep, 150 chickens |  |
+| Power plant (era 3) | 3,000 electricity | 100 coal (from 1700) |  |
+| Diesel power plant (era 5) | 3,000 electricity | 60 fuel (from era 2) |  |
+| Gas power plant (era 6) | 3,000 electricity | 250 gas (from era 2) |  |
 | Battery gigafactory |  | 200 chemicals (from era 3), 120 electronics (from era 6), 120 steel (from era 2) | 200 copper (from era 4) |
 | Juice works (1870) | 60 juice | 24.6 fruit, 24.6 glass, 12.3 plastics (from era 6) | 3 refined sugar (from 1800) |
 | Big juice works (1870) | 225 juice | 92.25 fruit, 92.25 glass, 46.12 plastics (from era 6) | 11.25 refined sugar (from 1800) |
@@ -799,8 +799,8 @@ window (H) lists the same.
 | Mega soy sauce brewery | 239.1 soy sauce | 71.72 soybeans, 71.72 wheat, 28.69 salt |  |
 | Big tannery | 62.5 leather | 31.25 livestock | 15.62 limestone |
 | Mega tannery | 156.2 leather | 78.12 livestock | 39.06 limestone |
-| Big butcher (1600) | 262.5 meat | 112.9 animals |  |
-| Mega butcher (1600) | 984.4 meat | 423.3 animals |  |
+| Big butcher (1600) | 1,125 meat | 112.5 cattle, 150 pigs, 136.4 sheep, 562.5 chickens |  |
+| Mega butcher (1600) | 4,219 meat | 421.9 cattle, 562.5 pigs, 511.4 sheep, 2,109 chickens |  |
 | Big shoe factory (1850) | 30 shoes | 36 leather | 15 wax |
 | Mega shoe factory (1850) | 75 shoes | 90 leather | 37.5 wax |
 | Big plastics works (era 6) | 150 plastics | 52.5 oil (from era 2), 52.5 chemicals (from era 3) |  |
@@ -822,13 +822,13 @@ window (H) lists the same.
 | Jeweller | 10 luxury goods | 10 precious metals |  |
 | Mint |  | 12 bullion | 6 copper (from era 4), 6 paper (from 1150) |
 | Sculptor | 1 luxury goods | 15 limestone |  |
-| Fashion house (1858) | 4 luxury goods | 0.6 clothes (from 1780), 0.3 shoes (from 1850) |  |
+| Fashion house (1858) | 4 luxury goods | 0.6 clothes (from 1780), 0.3 shoes (from 1850) | 2 furs |
 | Perfumery (1700) | 2 luxury goods | 1.1 incense, 1.1 chemicals (from era 3), 1.1 glass |  |
 | Carpet weaver (1700) | 3 luxury goods | 12 fibre |  |
 | Clock maker (1880) | 3 luxury goods | 6 copper (from era 4), 3 glass | 0.15 precious metals |
 | Mirror maker (1700) | 3 luxury goods | 7.2 glass | 0.15 precious metals |
 | Saddler | 3 luxury goods | 12 leather |  |
-| Manor |  | 60 food, 6 heating, 4 wine, 1.3 luxury goods (from 1700) | 2 furniture, 3 cola (from food and drink demand 13) |
+| Manor |  | 60 food, 6 heating, 4 wine, 1.3 luxury goods (from 1700) | 2 furniture, 0.5 furs, 3 cola (from food and drink demand 13) |
 | Theatre |  | 6 clothes (from 1780), 3 glass, 3 paper (from 1150) | 3 wax, 1 luxury goods (from 1700) |
 | Hospital (1850) |  | 185 food, 18 heating, 37 chemicals (from era 3), 18 glass | 37 wax |
 | Space center |  | 200 electronics (from era 6), 600 fuel (from era 2), 200 food |  |
@@ -884,7 +884,7 @@ newspapers are never drawn.
 <!-- table: ports -->
 | Tier | Worth a month | Goods, units a month |
 |---|---|---|
-| Common | $600 | wheat 113.2, logs 46.15, potatoes 37.5, rice 113.2, chickens 46.15, milk 46.15, apples 28.57, bananas 28.57, dates 28.57, oranges 28.57, sugar 22.22, fish 28.57, sand 54.55, soybeans 37.5, maize 113.2, tofu 37.5, bricks 4.615, meat 46.15, dairy products 37.5, planks 30, wood chips 30, coal 30, gas 30, clay 80, limestone 54.55, miso 24, cement 1.538, steel 3.75 |
+| Common | $600 | wheat 113.2, logs 46.15, potatoes 37.5, rice 113.2, chickens 75, milk 46.15, apples 28.57, bananas 28.57, dates 28.57, oranges 28.57, sugar 22.22, fish 28.57, sand 54.55, soybeans 37.5, maize 113.2, tofu 37.5, bricks 4.615, meat 100, dairy products 37.5, planks 30, wood chips 30, coal 30, gas 30, clay 80, limestone 54.55, miso 24, cement 1.538, steel 3.75 |
 | Rare | $2,400 | refined sugar 32, sausages 80, fertiliser 72.73, barrels 57.14, salt 72.73, iron ore 92.31, cans 60, wool 60, grapes 88.89, fuel 60, soy sauce 80, hops 100, glass 57.14, paper 75, juice 38.71, oil 68.57, cotton 58.54, flax 52.17, chemicals 30, leather 45.28, stove tiles 40, copper 40, wax 40, castings 28.24, incense 22.86, steel 15 |
 | Epic | $4,800 | rubber 84.21, tea 80, plastics 48, coffee 106.7, furniture 22.86, beer 505.3, porcelain 96, clothes 32, sake 150, shoes 15, electronics 14.55, goods 16, vodka 20, tools 16, wine 5.647, guns 19.2, machinery 10.21, appliances 5.926, luxury goods 7.385, steel 30 |
 | Legendary | $10,000 | gold 28.57, diamonds 10, cars 1, tanks 0.5882, planes 0.4 |
@@ -913,10 +913,18 @@ bakery more with refined sugar. An input that does not exist yet is left out of
 a recipe until its year: a big factory works on steel alone until copper comes in 1880, and a mega
 factory needs machinery only from 1870. Breweries take their wheat with the bakeries, distilleries
 their potatoes and sugar refineries their sugar before houses eat what is left. Homes burn
-logs, coal or (from 1950) gas for heating, chemical works burn coal, oil or gas as boiler fuel,
-and coal, diesel and gas power plants burn coal, diesel fuel and gas; a station hands out the dearest of them first, as it does for every need. Cattle ranches
-and sheep farms eat a lot of wheat, alongside the bakeries and breweries, and their cattle and
-sheep go to tanneries and meat factories; meat feeds houses like any food.
+logs, coal, diesel fuel, (from 1950) gas or electricity for heating, chemical works burn coal, oil
+or gas as boiler fuel, and coal, diesel and gas power plants burn coal, diesel fuel and gas into
+electricity, 3,000 units a month each (`POWER_PLANT_OUTPUT`), whatever they burn. Electricity goes
+only by wire (`WIRED`): a power plant hands it out as heating to the buildings around it like any
+good, the nearest first, but no station gathers or stores it, so no train carries it; bringing a
+power plant its fuel warms the town around it. A station hands out the dearest heating first, as it
+does for every need. Cattle ranches and sheep farms eat a lot of wheat, alongside the bakeries and
+breweries, and their cattle and sheep go to tanneries and butchers. A butcher cuts from every
+animal its worth in meat, half as much again (`MEAT_WORTH`): ten units from a head of cattle, seven
+and a half from a pig, a little more from a sheep and two from a chicken. Meat feeds houses like any
+food, and so do chickens as they are. Furs are no luxury goods for homes: they trim a fashion
+house's coats, making it make up to half as much again, and warm a manor as a bonus.
 
 Buildings hand out what they make on their own first, everywhere on the map, the nearest first,
 up to 6 cells away (`LOCAL_REACH`), and only what is left goes to a station; a station that track
@@ -1226,7 +1234,7 @@ quarter of the way to where they put it each month. Electricity always has a sen
 a unit, which moves a little, between 0.7 and 1.5 times that, with supply against demand: it is
 wanted by the player's electric and maglev trains and by the map's homes and factories, 10 units a
 month for each of their points times the share of them electrified, none in 1880 rising evenly
-to all in 2030 (they only pull the price and need no power delivered), and made by the map's
+to all in 2030 (they only pull the price here), and made by the map's
 coal, diesel and gas power plants, 3,000 units a month each at full fuel and less on less, so
 bringing them their fuel makes electricity cheaper. A power plant of any kind the player buys, for $2,000,000, counts among the map's, and their trains use what it makes first, at
 a fifth of the price. The Reports window's Fuel tab charts every fuel's price over the years and shows what
@@ -1442,8 +1450,8 @@ demand screen, the Reports window and what buildings' shares cost show the marke
 <!-- table: freight -->
 | Freight a unit | Goods |
 |---|---|
-| $10 or less | bread 3, maize 5.3, rice 5.3, wheat 5.3, clay 7.5, beer 9.5 |
-| $11-20 | limestone 11, sand 11, chickens 13, logs 13, meat 13, milk 13, newspapers 15.5, dairy products 16, eggs 16, potatoes 16, soybeans 16, tofu 16, pots 18, coal 20, gas 20, planks 20, wood chips 20 |
+| $10 or less | electricity 1, bread 3, maize 5.3, rice 5.3, wheat 5.3, meat 6, clay 7.5, chickens 8, beer 9.5 |
+| $11-20 | limestone 11, sand 11, logs 13, milk 13, newspapers 15.5, dairy products 16, eggs 16, potatoes 16, soybeans 16, tofu 16, pots 18, coal 20, gas 20, planks 20, wood chips 20 |
 | $21-40 | apples 21, bananas 21, cocoa 21, dates 21, fish 21, oranges 21, hops 24, miso 25, iron ore 26, dried fish 27, grapes 27, honey 27, sugar 27, pigs 30, sausages 30, soy sauce 30, paper 32, sake 32, fertiliser 33, salt 33, sheep 33, oil 35, cans 40, cattle 40, fuel 40, wool 40 |
 | $41-200 | cotton 41, barrels 42, glass 42, coffee 45, flax 46, porcelain 50, silk 50, furs 53, leather 53, rubber 57, copper 60, stove tiles 60, tea 60, wax 60, juice 62, cola 65, refined sugar 75, chemicals 80, castings 85, plastics 100, incense 105, bricks 130, silver 130, clothes 150, steel 160 |
 | over $200 | furniture 210, vodka 240, guns 250, goods 300, tools 300, shoes 320, electronics 330, gold 350, cement 390, machinery 470, luxury goods 650, appliances 810, wine 850, diamonds 1,000, cars 1e+04, tanks 1.7e+04, planes 2.5e+04 |
