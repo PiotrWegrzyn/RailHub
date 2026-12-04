@@ -414,6 +414,49 @@ class _Cover:
         self.grooves.append(list(xy))
 
 
+@dataclass(frozen=True)
+class BridgeCover:
+    """A flyover as the map draws it over the ground (TrackArt.bridge_cover): its solid shapes,
+    each as triangles with its colour, its lines, each with its colour and width, and the line
+    along the ground under it, for trains passing under it to be drawn under it."""
+
+    triangles: tuple[tuple[Path, RGB], ...]
+    lines: tuple[tuple[Path, RGB, float], ...]
+    ground: Path
+
+
+class _Solid:
+    """Keeps what bridge art paints solid over the ground: its shapes as triangles and its
+    lines, not the see-through shadows it casts nor what stands on the ground in the PIER
+    layer (_Parts.draw), which a train passing beside it may stand in front of."""
+
+    def __init__(self) -> None:
+        self.triangles: list[tuple[Path, RGB]] = []
+        self.lines: list[tuple[Path, RGB, float]] = []
+
+    def polygon(
+        self, xy: Sequence[Point], fill: float | tuple[int, ...] | None = None, **_: object
+    ) -> None:
+        if isinstance(fill, tuple) and fill[3] == 255:
+            self.triangles.append((_triangles(xy), (fill[0], fill[1], fill[2])))
+
+    def line(
+        self, xy: Sequence[Point], fill: tuple[int, ...] | None = None, width: int = 0, **_: object
+    ) -> None:
+        if fill is not None and fill[3] == 255:
+            self.lines.append((list(xy), (fill[0], fill[1], fill[2]), float(width)))
+
+
+class _Nothing:
+    """A canvas that keeps nothing drawn on it."""
+
+    def polygon(self, *_: object, **__: object) -> None:
+        pass
+
+    def line(self, *_: object, **__: object) -> None:
+        pass
+
+
 def _ground(path: Sequence[Point]) -> Path:
     """A path flat on the picture as it lies on the ground: the picture squashes the ground down
     the screen by TILT, so its points are moved back apart up and down by as much."""
@@ -1620,6 +1663,24 @@ class TrackArt:
         ground = [(x, y - lift) for (x, y), lift in zip(line, lifts, strict=True)]
         return GuidewayCover(tuple(cover.strips), tuple(cover.grooves), groove, ground)
 
+    def bridge_cover(self, piece: Track, s: float, density: float = 1.0) -> BridgeCover:
+        """A flyover as the map draws it, `s` points to an art pixel from the art origin,
+        `density` screen pixels to a point: what of it stands high over the ground, its deck
+        and the track on it, without the piers standing on the ground and its shadow, and the
+        line along the ground under it and the track running on from it, for trains passing
+        under it to be drawn under it (railroads.ui.pixel.train_layer)."""
+        laid = self._laid(piece)
+        ground = []
+        ramps = [other for point in piece.ends for other in self._joined_at(piece, point)]
+        for each in (laid, *(self._laid(ramp) for ramp in ramps)):
+            xs, ys = self._placed_line(each)
+            lifts = self._lifted_line(each) if self.elevation is not None else [0.0] * len(xs)
+            ground += [(x * s, (y - lift) * s) for x, y, lift in zip(xs, ys, lifts, strict=True)]
+        solid = _Solid()
+        nothing = _Nothing()
+        self._lay_out(solid, nothing, nothing, [laid], 0, 0, s, 1 / density, True, True, True)  # type: ignore[arg-type]
+        return BridgeCover(tuple(solid.triangles), tuple(solid.lines), ground)
+
     def rise_at(self, piece: Track, share: float) -> float:
         """How many art pixels over the ground a piece's track runs `share` of the way along it
         from its first end to its second: on a bridge at its deck's height, and climbing to it
@@ -2212,7 +2273,7 @@ class _Parts:
         (MATERIALS) or else of what its colour says."""
         shapes = sorted(self._shapes, key=lambda shape: shape[:3])
         for layer, _, _, points, fill, width, made in shapes:
-            if not first <= layer <= last:
+            if not first <= layer <= last or (layer == PIER and isinstance(paint, _Solid)):
                 continue
             if width:
                 width = max(1, round(width))
