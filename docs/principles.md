@@ -42,7 +42,8 @@ The ideas every change to the game should follow.
 - The player's aim is what their company is worth: its cash less any debt, its shares at what they
   would fetch today, and half of what its stations, track and trains would cost today.
 - Each difficulty sets one target for 1 January 2050; the game says when it is reached, and on
-  that day whether it was.
+  that day whether it was. It also sets what goods pay, the same price list times a factor all
+  game: normal 1.0, easy a quarter more and hard a quarter less, as the new game menu says.
 - Debt is allowed but not for long: six months in a row begun with the cash below nothing bankrupt
   the company. The player is warned the moment the cash goes below nothing and sees the months
   left.
@@ -57,8 +58,8 @@ The ideas every change to the game should follow.
 - Value comes from scarcity, not distance: buildings take from a station only what they are short
   of. Everything a station hands out earns its freight, a fifth of the good's market price, one
   price for every unit, what trains brought and what the station gathered alike. Passengers and
-  mail pay their freight up to as many as the buildings around a station send a month, and
-  nothing past that.
+  mail pay their freight up to as many as the buildings around a station want, as many as they
+  send a month and what was left of that over the two months before, and nothing past that.
 - Buildings hand out what they make to the buildings around them on their own, everywhere on the
   map, the nearest first, up to six cells away. Nothing is lost on the way, but the further a buyer
   is, the less of the maker's month it can take, by the Fibonacci numbers: all of it in the same
@@ -79,7 +80,9 @@ The ideas every change to the game should follow.
   and twice at 200%, by how satisfied it was over the last quarter, and shares bought can be sold
   only five years later. The player's part of what it makes goes into the stations around it
   first, before anything is handed out, and the stations buy it from the player at the market
-  price as it goes in.
+  price as it goes in. A train of the player's waiting at the station to load it gets it before
+  any building around does. With control the player can reserve a building's goods: their part
+  then waits at the stations for their trains alone, and no station ever hands it out.
 - The demand at a station counts only what the buildings around it were left short of after the
   goods handed out on their own.
 - Buildings come up at their base chance anywhere the land allows, and breed by how satisfied they
@@ -125,6 +128,9 @@ The ideas every change to the game should follow.
 - Prices follow a price list, not a market: a tile's demand over its supply decides what a unit of
   its goods earns, it changes only when a tile goes up, and the player sees what a pick does to it
   before making it.
+- Prices start high and fall by more than half over the game: at the start little is made and
+  little happens, so what there is pays well, and the more the world makes of a tile's goods the
+  less each unit earns, a fifth less for every doubling, besides its demand over its supply.
 - At the start everything pays and everything is short, food most of all; growing towns make
   demand, and someone to sell large amounts to.
 - Most money comes from the needs of grown homes, not from food or passengers.
@@ -147,7 +153,8 @@ The ideas every change to the game should follow.
   further stage of a chain pays more. What a building earns a month at full output matters more
   than the price of a unit.
 - Every car costs something each time it leaves a stop, loaded or not, more the bigger it is, so
-  short, well-managed trains pay.
+  short, well-managed trains pay. A newer generation of car costs more by the Fibonacci numbers,
+  1, 2, 3, 5, 8, 13 and 21 times the first's: cheap at the start, dear at the end.
 - A home that grows wants more of everything: its reward for growing is that it uses more.
 - Blocks of flats are the reward: they take a lot of the late goods, such as cars, appliances and
   cola; tenements take the same things, but less for each person living there.
@@ -223,8 +230,9 @@ The ideas every change to the game should follow.
   as the market opening in the old Eastern Bloc in 1989.
 - Where an amount is set by worth, it is worked out from the good's price, so a new price rescales
   it on its own: a port's monthly amount is its tier's worth in dollars over the good's price.
-- Passengers and mail wait only a month: every month brings new ones and the old ones are gone,
-  which is what makes expresses pay.
+- What the buildings around a station want of passengers and mail lasts three months: whatever
+  was left of it in the two months before is added to the current month's, the oldest used up
+  first, and older than that it is gone.
 
 ## Trains and technology
 
@@ -294,8 +302,10 @@ The ideas every change to the game should follow.
 
 - Track goes round buildings: never under them. A building in the way of track, a station or a
   facility moves aside to a cell nearby, at a high price that rises with people's anger at the
-  company. Bulldozing a building angers people the same way; the player's own buildings and
-  track do not.
+  company. Bulldozing a building angers people the same way and costs ten times as much, so
+  clearing farms is no cheap way to steer where food goes; the player's own buildings and
+  track do not anger anyone.
+- Double track costs three times as much as single track, and quadruple track five times.
 - A building taking half a cell needs a half of it no track runs into: where track runs into
   every half, none comes up, and laying such track moves one standing there aside.
 - Anything can be demolished, at a price: a house costs little, a factory a lot, and unique
