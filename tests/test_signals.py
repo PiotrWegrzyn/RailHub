@@ -897,3 +897,24 @@ def test_a_train_put_first_is_never_set_the_way_past_a_train_ahead_of_it_going_i
 
     assert holder is ahead
     assert first.cleared == 2.5
+
+
+def test_a_train_setting_off_whose_track_on_is_taken_up_sets_off_again_the_other_way() -> None:
+    game = through_a_stop()
+    game.build_station(NORTH)
+    assert game.lay_track(WEST, NORTH, TrackWidth.SINGLE).ok
+    assert game.lay_track(NORTH, EAST, TrackWidth.SINGLE).ok
+    train = shuttle(game, MIDDLE, EAST)
+    for _ in range(4000):
+        game.railway.run(STEP / 10)
+        if train.path and train.along > 0.5:
+            break
+    ahead = next(p.cell for p in passes(game.railway.network, train) if p.end > train.along)
+    assert game.bulldoze(ahead).ok
+
+    for _ in range(int(3 / STEP)):
+        game.railway.run(STEP)
+        if train.arrivals:
+            break
+
+    assert train.arrivals == 1
