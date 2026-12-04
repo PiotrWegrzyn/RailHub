@@ -25,6 +25,7 @@ from railroads.sim.ports import (
 )
 from railroads.ui import kit
 from railroads.ui.ornate import keep_in_front, section
+from railroads.ui.palette import MADE_FILL, MET_FILL
 from railroads.ui.theme import SIDE_WINDOW_POS, good_icon, rgba_u32, tip
 
 WINDOW_WIDTH = 440.0
@@ -39,9 +40,10 @@ MERGES_INTO = {
 }
 
 
-def tier_dot(tier: Tier) -> None:
-    """A dot in the tier's colour, inline and named on hover."""
-    height = imgui.get_text_line_height()
+def tier_dot(tier: Tier, height: float | None = None) -> None:
+    """A dot in the tier's colour, inline, in the middle of a line `height` tall (a line of
+    text by default), and named on hover."""
+    height = imgui.get_text_line_height() if height is None else height
     imgui.dummy((2 * DOT_RADIUS + 2, height))
     low = imgui.get_item_rect_min()
     centre = (low.x + DOT_RADIUS + 1, low.y + height / 2)
@@ -121,7 +123,7 @@ class PortWindow:
             shares(cell, kind)
         section("Supply")
         for slot in port.gives:
-            _good_row(slot.good, slot.tier, f"{ports.amount(slot):,.0f} a month", _source(slot))
+            _slot_row(growth, cell, slot, "taken")
         for good, landed in port.landed.items():
             if landed > 0:
                 _good_row(good, None, f"{landed:,.0f} landed", "by ship")
@@ -129,7 +131,7 @@ class PortWindow:
             imgui.text_disabled("Nothing")
         section("Demand")
         for slot in port.takes:
-            _good_row(slot.good, slot.tier, f"{ports.amount(slot):,.0f} a month", _source(slot))
+            _slot_row(growth, cell, slot, "met")
         for good in port.ships:
             room = STORE_MONTHS * ports.load(good)
             held = port.store.get(good, 0.0)
@@ -202,6 +204,36 @@ class PortWindow:
             )
         if self._said:
             imgui.text_disabled(self._said)
+
+
+def _slot_row(growth: Growth, cell: Cell, slot: Slot, done: str) -> None:
+    """A good the port gives or takes: its tier, icon and name, and a bar of how much of its
+    month was taken or met last month, whether drawn or picked on hover."""
+    _good_start(slot.good, slot.tier)
+    amount = growth.ports.amount(slot)
+    went = growth.ports.last_month(cell, slot)
+    imgui.same_line(AMOUNT_AT)
+    if went is None:
+        imgui.text(f"{amount:,.0f} a month")
+    else:
+        kit.bar(went, amount, MADE_FILL if slot.gives else MET_FILL)
+    tip(
+        f"{amount:,.0f} a month, {_source(slot)}"
+        + ("" if went is None else f"; {went:,.0f} {done} last month")
+    )
+
+
+def _good_start(good: Good, tier: Tier | None) -> None:
+    height = imgui.get_frame_height()
+    if tier is not None:
+        tier_dot(tier, height)
+    else:
+        imgui.dummy((2 * DOT_RADIUS + 2, height))
+    imgui.same_line()
+    good_icon(good)
+    imgui.same_line()
+    imgui.align_text_to_frame_padding()
+    imgui.text(good.value)
 
 
 def _source(slot: Slot) -> str:
