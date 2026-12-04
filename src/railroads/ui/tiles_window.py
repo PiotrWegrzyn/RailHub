@@ -45,7 +45,15 @@ from railroads.ui.ornate import (
     spaced,
     spaced_text,
 )
-from railroads.ui.palette import BRONZE_LIGHT, CREAM, GUNMETAL, OLIVE, WALNUT, from_hex
+from railroads.ui.palette import (
+    BRONZE_DARK,
+    BRONZE_LIGHT,
+    CREAM,
+    GUNMETAL,
+    OLIVE,
+    WALNUT,
+    from_hex,
+)
 from railroads.ui.theme import (
     BRASS,
     DOT,
@@ -86,7 +94,6 @@ ICONS_SHOWN = 6
 # The kind of need a tile's goods meet, shown on its card for them where they are one.
 CATEGORIES: dict[Tile, General | Need] = {
     Tile.FARMING: General.FOOD,
-    Tile.ANIMALS: General.FOOD,
     Tile.FOOD: General.PROCESSED_FOOD,
     Tile.HOUSEHOLD: General.COMMON,
     Tile.LUXURIES: Need.LUXURIES,
@@ -101,6 +108,8 @@ MARK_TALL = 1 / 10
 MARK_REACHED: Rgba = (0.98, 0.84, 0.42, 1.0)
 MARK_AHEAD: Rgba = (0.34, 0.33, 0.32, 1.0)
 MARK_INK: Rgba = (0.16, 0.11, 0.06, 1.0)
+# A level picked this year, brown so it stands out between the reached and the ones ahead.
+MARK_PICKED: Rgba = BRONZE_DARK
 PAGE_COLOURS.update(
     {
         SUPPLY_EDGE: from_hex("#B23F4C"),
@@ -217,6 +226,22 @@ def orders_line(tile: Tile, level: int) -> str:
     if len(kinds) == 1:
         return f"Puts up {kinds[0]}" if many == 1 else f"Puts up {many} × {kinds[0]}"
     return f"Puts up {many} drawn by rarity from {len(kinds)} kinds"
+
+
+def level_line(board: Board, tile: Tile, level: int) -> str:
+    """What a tile's level brings on its card besides its share: on supply the buildings it puts
+    up or closes, and a new engine, bridge or era; on demand a new bridge, the buyers it opens
+    being on the band at the card's foot; or that it brings nothing new."""
+    parts = [orders_line(tile, level)] if board == Board.SUPPLY else []
+    for perk in perks(board, tile, level):
+        if perk.kind == Perk.ERA:
+            parts.append("May bring a new era")
+        elif perk.kind == Perk.BUYERS:
+            return "; ".join(part for part in parts if part)
+        else:
+            parts.append(perk.text)
+    found = [part for part in parts if part]
+    return "; ".join(found) if found else f"Nothing new: only more {WORDS[board]}"
 
 
 def freight_line(card: Card, good: Good | None = None) -> str:
@@ -600,7 +625,7 @@ class TilesWindow:
         y = low.y + 10 * scale
         _titled(draw_list, low.x + 4, high.x - 4, y, card.tile.value.upper(), 0.8 * max(0.8, scale))
         y += font * 1.3
-        orders = orders_line(card.tile, card.number + 1) if board == Board.SUPPLY else ""
+        orders = level_line(board, card.tile, card.number + 1)
         icon = 26.0 * scale
         body = small * 1.6 + small * 1.5 + icon + 10 * scale + (small * 2.6 if orders else 0)
         band = small * 3.4 + 8 if card.opens else 0.0
@@ -646,7 +671,11 @@ class TilesWindow:
             middle = imgui.ImVec2(left + (index + 0.5) * across, middle_y)
             radius = across / 2 - 0.5
             fill = (
-                MARK_REACHED if level <= reached else GROWN if level <= card.number else MARK_AHEAD
+                MARK_REACHED
+                if level <= reached
+                else MARK_PICKED
+                if level <= card.number
+                else MARK_AHEAD
             )
             ahead = level > card.number
             draw_list.add_circle_filled(middle, radius, color_u32(fill))
@@ -766,7 +795,7 @@ class TilesWindow:
         )
         imgui.begin_tooltip()
         colored(BRASS, f"Level {card.number + 1}: +{card.step:.0%} {WORDS[board]}")
-        orders = orders_line(card.tile, card.number + 1) if board == Board.SUPPLY else ""
+        orders = level_line(board, card.tile, card.number + 1)
         if orders:
             imgui.push_text_wrap_pos(imgui.get_font_size() * 24)
             colored(TEXT_DIM, orders)
