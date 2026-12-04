@@ -592,6 +592,7 @@ class MapView:
             return
         yield
         self._spots_kept = BuildingSpots.of(self.constructions)
+        yield
         self.minimap.show_towns(self._town_cells())
         if self.search.open:
             self.search.refresh(self.growth)
@@ -1222,6 +1223,7 @@ class MapView:
     def buildings_changed(self, changed: set[Cell]) -> None:
         """Shows buildings, track and stations that changed outside the monthly growth."""
         self._spots_kept = BuildingSpots.of(self.constructions)
+        yield
         self.minimap.show_towns(self._town_cells())
         if self.search.open:
             self.search.refresh(self.growth)
