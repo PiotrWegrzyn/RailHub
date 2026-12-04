@@ -15,7 +15,7 @@ it covers is kept, so the map can hide it behind raised ground in front of it
 import bisect
 import itertools
 import math
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import NamedTuple, Protocol, Self
 
@@ -934,11 +934,15 @@ class TrackArt:
         elevation: Elevation | None = None,
         planned: tuple[Track, ...] = (),
         guided: bool = False,
+        station_levels: Mapping[Cell, int] | None = None,
     ) -> None:
         self.tile_map = tile_map
         self.constructions = constructions
         self.projection = projection
         self.elevation = elevation
+        # Each station's level (railroads.sim.railway), which picks the platform it is built
+        # with (PLATFORM_LOOKS).
+        self.station_levels: Mapping[Cell, int] = {} if station_levels is None else station_levels
         # Whether this art lays out the maglev guideways alone, each as track of its own
         # (guideway_of), with no rails under them: what maglevs ride on.
         self.guided = guided
@@ -1048,6 +1052,7 @@ class TrackArt:
             self.projection,
             self.elevation,
             tuple(pieces),
+            station_levels=self.station_levels,
         )
 
     def guideways(self) -> TrackArt:
@@ -1355,7 +1360,10 @@ class TrackArt:
         ]
         for each, line, lanes, lifts in ground:
             if each.platform is not None:
-                self._lay_platform(paint, line, lanes, lifts, each.platform, (cell, wide), s)
+                paving = self._platform_look(each.piece.cell)
+                self._lay_platform(
+                    paint, line, lanes, lifts, each.platform, (cell, wide), s, paving
+                )
         railed = [item for item in ground if item[0].piece.rails]
         for each, *_ in railed:
             bed = beds.get(id(each))
@@ -2043,6 +2051,13 @@ class TrackArt:
             return int(piece.width)
         return max(int(other.width) for other in joined)
 
+    def _platform_look(self, cell: Cell) -> PlatformLook:
+        """The platform the station in a cell is built with, by the level of the station it
+        belongs to: an added platform is built as its station's."""
+        main = self.constructions.main_station(cell) or cell
+        level = self.station_levels.get(main, 1)
+        return PLATFORM_LOOKS[min(max(level, 1), len(PLATFORM_LOOKS)) - 1]
+
     def _lay_platform(
         self,
         paint: Paint,
@@ -2052,31 +2067,34 @@ class TrackArt:
         side: Point,
         cells: tuple[float, float],
         s: int,
+        look: PlatformLook,
     ) -> None:
-        """A paved platform along the station's side of its track, its white edge by the
-        track's bank, reaching back across the picture as far as it would on track running up
-        and down, to the house standing there (station_house); on quadruple track instead an
-        island platform between the two tracks each way, white edges along both. `cells` is a
-        cell's width in the picture's pixels, and as wide as the track is drawn (widened)."""
+        """The station's platform along its side of its track, as long as its look has it:
+        a slab lying on the ground, its ends square to the track there, its edge by the
+        track's bank, reaching back as far across the picture as it would on track running up
+        and down, to the house standing there (station_house), its middle on the ground by the
+        house's: the house stands square across the picture from the track, beyond the outer
+        track where there are more, which on track slanting across the map moves it along the
+        track on the ground. On quadruple track an island
+        platform between the two tracks each way too, edged along both. `cells` is a cell's
+        width in the picture's pixels, and as wide as the track is drawn (widened)."""
         cell, wide = cells
         if len(lanes) == 4:
-            self._lay_islands(paint, line, lifts, cell, s)
-            return
+            self._lay_islands(paint, line, lifts, cell, s, look)
         (x0, y0), (x1, y1) = line[0], line[-1]
         nx, ny = -(y1 - y0), x1 - x0
         sign = 1.0 if nx * side[0] + ny * side[1] > 0 else -1.0
-        near = _lane_spread(lanes, cell) * cell + BANK / 2 * wide
-        far = near + PLATFORM_WIDTH * cell
-        platform = _Strip(
-            _raised(_offset(line, sign * near), lifts)
-            + _raised(_moved(line, sign * far), lifts)[::-1]
-        )
-        paint.polygon(platform, fill=(*PLATFORM, 255))
-        edge = _raised(_offset(line, sign * (near + s / 2)), lifts)
-        paint.line(edge, fill=(*PLATFORM_EDGE, 255), width=s)
+        spread = _lane_spread(lanes, cell) * cell
+        near = spread + BANK / 2 * wide
+        along, across = _ground_step(line)
+        far = (near + PLATFORM_WIDTH * cell) / abs(across)
+        line, lifts = _middle_part(line, lifts, look.length, sign * spread * along / across)
+        if len(line) < 2:
+            return
+        _lay_paving(paint, line, lifts, (sign * near, sign * far), (cell, s), look)
 
     def _lay_islands(
-        self, paint: Paint, line: Path, lifts: list[float], cell: float, s: int
+        self, paint: Paint, line: Path, lifts: list[float], cell: float, s: int, look: PlatformLook
     ) -> None:
         """The two island platforms of a station on quadruple track, along the middle of its
         cell where the tracks either side of them have opened out."""
@@ -2093,14 +2111,9 @@ class TrackArt:
         half = (ISLAND_TRACKS - TRACK_BED) / 2
         for sign in (-1.0, 1.0):
             near, far = (centre - half) * cell, (centre + half) * cell
-            island = _raised_strip(middle, raised, sign * near, sign * far)
-            paint.polygon(island, fill=(*PLATFORM, 255))
-            for edge in (near + s / 2, far - s / 2):
-                paint.line(
-                    _raised(_offset(middle, sign * edge), raised),
-                    fill=(*PLATFORM_EDGE, 255),
-                    width=s,
-                )
+            _lay_paving(
+                paint, middle, raised, (sign * near, sign * far), (cell, s), look, both=True
+            )
 
     def _portals(
         self, laid: _Laid, line: Path, lanes: list[Path], lifts: list[float], cell: float
@@ -3050,6 +3063,113 @@ MATERIALS: dict[tuple[int, ...], int] = {
     LOOK.rail_foot: RUST,
     LOOK.rail_head: STEEL,
 }
+
+
+@dataclass(frozen=True)
+class PlatformLook:
+    """What a station's platform is built of: its top and what that is made of (MATERIALS),
+    its edge by the track, how wide that is in art pixels and
+    how long each of its pieces is in cells (0 for one piece all along), and how much of the
+    station's cell it runs along."""
+
+    top: RGB
+    top_made: int
+    edge: RGB
+    edge_made: int
+    edge_width: float
+    edge_piece: float
+    length: float
+
+
+# The platform of a station at each level, from a country halt up: gravel edged with timber
+# planks, then a brick edge, stone flags with an ashlar coping, flags with a whitened edge, and
+# only the grand central station's long concrete.
+PLATFORM_LOOKS = (
+    PlatformLook((214, 212, 196), BALLAST, (124, 92, 62), TIMBER, 0.4, 0.09, 0.5),
+    PlatformLook((186, 188, 184), BALLAST, (172, 88, 60), MASONRY, 0.4, 0.0, 0.68),
+    PlatformLook((184, 172, 150), MASONRY, (226, 216, 192), MASONRY, 0.45, 0.0, 0.85),
+    PlatformLook((166, 164, 158), MASONRY, PLATFORM_EDGE, PAINT, 0.5, 0.0, 0.95),
+    PlatformLook(PLATFORM, PAINT, PLATFORM_EDGE, PLAIN, 0.5, 0.0, 1.0),
+)
+
+
+def _middle_part(
+    line: Path, lifts: list[float], share: float, shift: float = 0.0
+) -> tuple[Path, list[float]]:
+    """The middle `share` of a line along its length, moved `shift` along it as far as the line
+    reaches, with the lift of each of its points."""
+    if share >= 1.0:
+        return line, lifts
+    total = _lengths(line)[-1]
+    start = min(max(total * (1 - share) / 2 + shift, 0.0), total * (1 - share))
+    return _part(line, lifts, start, start + total * share)
+
+
+def _ground_step(line: Path) -> tuple[float, float]:
+    """How far along a straight line in the picture, and how far square across it to its
+    left, a point moved one pixel to its left on the ground (_offset) moves in the picture."""
+    (x0, y0), (x1, y1) = line[0], line[-1]
+    length = math.hypot(x1 - x0, y1 - y0) or 1.0
+    ux, uy = (x1 - x0) / length, (y1 - y0) / length
+    (mx, my), _ = _offset([(x0, y0), (x1, y1)], 1.0)
+    dx, dy = mx - x0, my - y0
+    return dx * ux + dy * uy, (dy * ux - dx * uy) or 1.0
+
+
+def _pieces(line: Path, lifts: list[float], length: float) -> list[tuple[Path, list[float]]]:
+    """The line cut into pieces about `length` long, each with the lifts of its points."""
+    total = _lengths(line)[-1]
+    count = max(1, round(total / length)) if length > 0 else 1
+    if count == 1:
+        return [(line, lifts)]
+    return [_part(line, lifts, total * k / count, total * (k + 1) / count) for k in range(count)]
+
+
+def _part(line: Path, lifts: list[float], start: float, stop: float) -> tuple[Path, list[float]]:
+    """The line from `start` to `stop` along it, with the lift of each of its points."""
+    lengths = _lengths(line)
+    points: Path = []
+    raised: list[float] = []
+    for along in [start, *(a for a in lengths if start < a < stop), stop]:
+        k = min(max(bisect.bisect_right(lengths, along) - 1, 0), len(line) - 2)
+        span = (lengths[k + 1] - lengths[k]) or 1.0
+        t = min(1.0, max(0.0, (along - lengths[k]) / span))
+        (ax, ay), (bx, by) = line[k], line[k + 1]
+        points.append((ax + (bx - ax) * t, ay + (by - ay) * t))
+        raised.append(lifts[k] + (lifts[k + 1] - lifts[k]) * t)
+    return points, raised
+
+
+def _lay_paving(
+    paint: Paint,
+    line: Path,
+    lifts: list[float],
+    sides: tuple[float, float],
+    cells: tuple[float, int],
+    look: PlatformLook,
+    both: bool = False,
+) -> None:
+    """A platform's top lying on the ground from `sides[0]` to `sides[1]` left of the line,
+    its edge along the first, and along the second too where it is an island (`both`).
+    `cells` is a cell's width in the picture's pixels and how many of them one pixel of the
+    finest drawing takes."""
+    near, far = sides
+    cell, s = cells
+    top = _raised_strip(line, lifts, near, far)
+    paint.polygon(top, fill=(*look.top, 255), made=look.top_made)
+    width = max(1, round(look.edge_width * s))
+    sign = 1.0 if far > near else -1.0
+    edges = [near + sign * width / 2]
+    if both:
+        edges.append(far - sign * width / 2)
+    for edge in edges:
+        for piece, raised in _pieces(line, lifts, look.edge_piece * cell):
+            paint.line(
+                _raised(_offset(piece, edge), raised),
+                fill=(*look.edge, 255),
+                width=width,
+                made=look.edge_made,
+            )
 
 
 # How many floats each vertex of the triangles marking how far track is lifted holds: where it

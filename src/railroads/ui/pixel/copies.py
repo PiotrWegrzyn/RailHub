@@ -140,6 +140,7 @@ class WorldCopy:
             vegetation.setflags(write=False)
             object.__setattr__(world.tile_map, "vegetation", vegetation)
             world.station_levels = update["station_levels"]
+            world.track.station_levels = world.station_levels
             world.ground.motoring = update["motoring"]
             world.buildings_changed(())
 
