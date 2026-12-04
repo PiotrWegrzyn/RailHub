@@ -153,6 +153,8 @@ Query parameters:
     const GAME_WHEEL = "wheels/railroads-__VERSION__-py3-none-any.whl";
     // Named with the version, so a browser never takes an older one it kept for a new page.
     const PAINTER = "painter.js?v=__VERSION__";
+    const SNAPSHOT = "./snapshot.js?v=__VERSION__";
+    const SNAPSHOT_WORKER = "snapshot_worker.js?v=__VERSION__";
 
     // The page's own copy of a file it loads with itself, as a Blob, failing if it isn't there.
     async function fetched(url) {
@@ -210,8 +212,13 @@ Query parameters:
         backdrop.addEventListener("transitionend", () => backdrop.remove(), { once: true });
         loader.remove();
         stage(100);
+        keepSnapshot();
         return true;
     };
+    // Once the game is up, a picture of Pyodide's memory for the next visit to start from.
+    function keepSnapshot() {
+        setTimeout(() => import(SNAPSHOT).then(module => module.keepSnapshot(SNAPSHOT_WORKER)), 2000);
+    }
     const play = document.getElementById("play");
     const timings = {};
     const mark = (stage) => { timings[stage] = Math.round(performance.now()); };
@@ -527,7 +534,11 @@ Query parameters:
                 console.error("The painting workers could not start:", error);
             }
         })();
-        const pyodide = await loadPyodide({ indexURL: new URL("pyodide/", location.href).href });
+        const snapshots = import(SNAPSHOT);
+        const pyodide = await (await snapshots).startPyodide(
+            loadPyodide,
+            new URL("pyodide/", location.href).href,
+        );
         window.pyodide = pyodide;
         mark("pyodide");
         pyodide.canvas.setCanvas2D(canvas);
@@ -561,6 +572,7 @@ Query parameters:
         if (!backdrop.isConnected) {
             loader.remove();
             await stage(100);
+            if (!measure) keepSnapshot();
         } else {
             await stage(GAME_STARTED);
         }

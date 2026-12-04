@@ -223,7 +223,7 @@ def build() -> None:
     shutil.copy(WEB / "menu.webp", SITE / "menu.webp")
     first = [*(SITE / "pyodide").iterdir(), *(SITE / "wheels").glob("*.whl"), SITE / "menu.webp"]
     load_bytes = str(sum(path.stat().st_size for path in first))
-    for name in ("index.html", "painter.js", "measure.py"):
+    for name in ("index.html", "painter.js", "snapshot.js", "snapshot_worker.js", "measure.py"):
         text = (WEB / name).read_text().replace("__VERSION__", version)
         text = text.replace("__LOAD_BYTES__", load_bytes)
         text = text.replace('"__SPRITES__"', json.dumps(sprites))
