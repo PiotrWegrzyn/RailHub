@@ -20,7 +20,7 @@ _RARITY: dict[B, Tier] = {
     B.TENEMENT: R,
     B.FLATS: E,
     B.MINE: C,
-    B.FACTORY: E,
+    B.FACTORY: R,
     B.SKYSCRAPER: L,
     B.ORCHARD: C,
     B.DATE_PALMS: C,
@@ -140,10 +140,10 @@ _RARITY: dict[B, Tier] = {
     B.FILLING_STATION: R,
     B.JUICE_WORKS: R,
     B.COLA_BOTTLER: R,
-    B.BIG_FACTORY: E,
-    B.MEGA_FACTORY: E,
+    B.BIG_FACTORY: R,
+    B.MEGA_FACTORY: R,
     B.BIG_PORT: E,
-    B.MEGA_PORT: E,
+    B.MEGA_PORT: L,
 }
 
 RARITY: Mapping[B, Tier] = MappingProxyType(

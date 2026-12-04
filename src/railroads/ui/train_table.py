@@ -17,6 +17,7 @@ from railroads.sim.railway import NO_WAY_ON, Railway
 from railroads.sim.train_names import Category, category
 from railroads.sim.trains import Car, Cargo, Train, unit_name
 from railroads.ui.buy_train import PICTURE_BACK, EnginePicture
+from railroads.ui.kit import shortened
 from railroads.ui.theme import (
     BRASS,
     GONE,
@@ -434,15 +435,6 @@ def _cell(column: int, text: str, colour: tuple[float, float, float, float] | No
         imgui.text(text)
     else:
         colored(colour, text)
-
-
-def shortened(text: str, room: float) -> str:
-    """The text as it fits in `room`: whole, or cut short with dots."""
-    if imgui.calc_text_size(text).x <= room:
-        return text
-    while len(text) > 1 and imgui.calc_text_size(f"{text}...").x > room:
-        text = text[:-1]
-    return f"{text.rstrip()}..."
 
 
 def cars_width(rows: list[Row]) -> float:
