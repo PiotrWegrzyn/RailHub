@@ -43,11 +43,14 @@ from railroads.sim.track_rules import Bridge, TrackBed, carries
 from railroads.sim.trains import ENGINES, Engine, Kind, Power, Stop
 from railroads.ui.iso_camera import LOOKS, PIXEL_CELL_WIDTH, ZOOM_CELL_WIDTHS, IsoCamera
 from railroads.ui.ornate import DEEP
+from railroads.ui.pixel.gl_util import begin_programs
+from railroads.ui.pixel.ground_shader import GroundShader
 from railroads.ui.pixel.layer import PixelLayer
 from railroads.ui.pixel.road_surfaces import motoring
 from railroads.ui.pixel.shaded_ground import ShadedGround
 from railroads.ui.pixel.sheet import map_sheets
 from railroads.ui.pixel.signal_layer import SignalLayer
+from railroads.ui.pixel.stand_shader import StandShader
 from railroads.ui.pixel.train_layer import TrainLayer
 from railroads.ui.pixel.world import PixelWorld
 from railroads.ui.theme import color_u32
@@ -259,6 +262,8 @@ FARM_GOODS = (Good.WHEAT, Good.CATTLE, Good.POTATOES, Good.MILK, Good.WOOL, Good
 # seen being drawn; each train comes into sight once its pictures are ready
 # (railroads.ui.pixel.train_layer.TRAIN_FADE).
 BUILD_SECONDS = 0.012
+# How many of the map's shader programs a frame putting the layout together begins compiling.
+PROGRAMS_A_FRAME = 2
 FADE_IN = 0.6
 # About how many steps putting the layout together takes (_Layout.made_steps), and the share of
 # the menu's loading they make, the rest being the chunks in view painted: what the web page's
@@ -513,6 +518,7 @@ class MenuScene:
     _pictured: bool = False
     _steps: int = 0
     _most_waiting: int = 0
+    _programs: list[tuple[str, str]] = field(default_factory=list)
 
     def draw(self, low: imgui.ImVec2, high: imgui.ImVec2) -> None:
         """Draws the layout filling the rectangle, its trains moved on by the time since the
@@ -532,6 +538,15 @@ class MenuScene:
         if self._layout is None:
             if self._building is None:
                 self._building = _Layout.made_steps(self.rng)
+                if hello_imgui.is_using_hello_imgui():
+                    self._programs = [
+                        *GroundShader.program_sources(),
+                        *StandShader.program_sources(),
+                    ]
+            # The graphics card compiles the map's shaders while the layout is put together, a
+            # few begun each frame, rather than all on the frame it is first drawn.
+            begin_programs(self._programs[:PROGRAMS_A_FRAME])
+            del self._programs[:PROGRAMS_A_FRAME]
             began = time.perf_counter()
             try:
                 while time.perf_counter() - began < BUILD_SECONDS:

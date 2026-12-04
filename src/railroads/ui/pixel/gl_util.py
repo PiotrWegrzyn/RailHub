@@ -150,18 +150,43 @@ def new_texture() -> int:
 
 
 def gl_program(vertex: str, fragment: str) -> int:
+    """The program of these two shaders, compiled and linked: one begun earlier
+    (begin_programs) if there is one, else a new one."""
+    program, shaders = _BEGUN.pop((vertex, fragment), None) or _begun(vertex, fragment)
+    if not GL.glGetProgramiv(program, GL.GL_LINK_STATUS):
+        for shader in shaders:
+            if not GL.glGetShaderiv(shader, GL.GL_COMPILE_STATUS):
+                raise RuntimeError(GL.glGetShaderInfoLog(shader))
+        raise RuntimeError(GL.glGetProgramInfoLog(program))
+    return program
+
+
+def begin_programs(sources: list[tuple[str, str]]) -> None:
+    """Begins compiling and linking a program for each pair of vertex and fragment shaders,
+    without waiting for it: the graphics card works on them meanwhile, so the gl_program that
+    later takes each waits little or not at all. Only in a real window, whose OpenGL can."""
+    if GL is None:
+        return
+    for vertex, fragment in sources:
+        if (vertex, fragment) not in _BEGUN:
+            _BEGUN[(vertex, fragment)] = _begun(vertex, fragment)
+
+
+# The programs begun ahead of being wanted, by their shaders' sources, with their shaders.
+_BEGUN: dict[tuple[str, str], tuple[int, list[int]]] = {}
+
+
+def _begun(vertex: str, fragment: str) -> tuple[int, list[int]]:
     program = GL.glCreateProgram()
+    shaders = []
     for kind, source in ((GL.GL_VERTEX_SHADER, vertex), (GL.GL_FRAGMENT_SHADER, fragment)):
         shader = GL.glCreateShader(kind)
         GL.glShaderSource(shader, source)
         GL.glCompileShader(shader)
-        if not GL.glGetShaderiv(shader, GL.GL_COMPILE_STATUS):
-            raise RuntimeError(GL.glGetShaderInfoLog(shader))
         GL.glAttachShader(program, shader)
+        shaders.append(shader)
     GL.glLinkProgram(program)
-    if not GL.glGetProgramiv(program, GL.GL_LINK_STATUS):
-        raise RuntimeError(GL.glGetProgramInfoLog(program))
-    return program
+    return program, shaders
 
 
 def saved_gl_state() -> tuple:
