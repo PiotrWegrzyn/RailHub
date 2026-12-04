@@ -565,9 +565,9 @@ def recipe_rows(
         inputs = []
         for need, per_unit in recipe.inputs(year).items():
             inputs.append(taken(need, most * per_unit))
-            if need in swaps:
-                swap, times = swaps[need]
-                inputs.append(taken(swap, most * per_unit / times, instead=True))
+            for swap, (replaced, times) in swaps.items():
+                if replaced == need:
+                    inputs.append(taken(swap, most * per_unit / times, instead=True))
         outputs = [given(recipe.makes, most)]
         outputs += [given(good, most * share) for good, share in recipe.also.items()]
         open_now = boosts_of(kind, year)
@@ -645,7 +645,7 @@ def recipe_formulas(kind: BuildingKind, year: int) -> list[list[Formula]]:
             ]
 
         formulas = [Formula(taken, making(1.0))]
-        for swapped, (swap, times) in swaps_of(kind, recipe, year).items():
+        for swap, (swapped, times) in swaps_of(kind, recipe, year).items():
             instead = [(amount, swap if need == swapped else need) for amount, need in taken]
             formulas.append(
                 Formula(instead, making(times), f"{swap.value} instead of {swapped.value}")

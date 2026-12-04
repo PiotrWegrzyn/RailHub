@@ -205,7 +205,8 @@ def inputs_of(kind: BuildingKind, year: int) -> tuple[frozenset[BuildingKind], .
     if recipe is not None:
         swaps = swaps_of(kind, recipe, year)
         needs = [
-            (need, *(swaps[need][:1] if need in swaps else ())) for need in recipe.inputs(year)
+            (need, *(swap for swap, (replaced, _) in swaps.items() if replaced == need))
+            for need in recipe.inputs(year)
         ]
     elif kind in VENUES or kind in BUILDERS:
         needs = [(need,) for need in demands_of(kind, year)]
@@ -1234,12 +1235,21 @@ class Growth:
         grown = MERGED[kind][0] if big and kind in MERGED else None
         cell = None if grown is None else self._drawn(place, rng, grown)
         if cell is not None:
-            put = [(cell, grown)]
-        else:
-            cells = [self._drawn(place, rng) for _ in range(1 if grown is None else 2)]
-            put = [(cell, kind) for cell in cells if cell is not None]
-        if not put:
-            return None
+            return self._put(kind, [(cell, grown)], rng)
+        put: list[tuple[Cell, BuildingKind]] = []
+        changed: set[Cell] = set()
+        for _ in range(1 if grown is None else 2):
+            drawn = self._drawn(place, rng)
+            if drawn is not None:
+                put.append((drawn, kind))
+                changed |= self._put(kind, put[-1:], rng)
+        return changed if put else None
+
+    def _put(
+        self, kind: BuildingKind, put: list[tuple[Cell, BuildingKind]], rng: np.random.Generator
+    ) -> set[Cell]:
+        """Puts up what a supply level ordered of a kind in the cells drawn for it, each only at
+        the rule's share; returns the cells that changed."""
         self._known |= {kind}
         changed: set[Cell] = set()
         for cell, built in put:

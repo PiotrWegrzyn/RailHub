@@ -7,6 +7,7 @@ class Points(Keyed):
     POPULATION = "population"
     FOOD = "food"
     ORE = "ore"
+    OIL = "oil"
     TIMBER = "timber"
     TRADE = "trade"
     INDUSTRY = "industry"

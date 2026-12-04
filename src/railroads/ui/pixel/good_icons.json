@@ -99,207 +99,207 @@
   0,
   48
  ],
- "salt": [
+ "electricity": [
   16,
+  48
+ ],
+ "salt": [
+  32,
   48
  ],
  "wool": [
-  32,
+  48,
   48
  ],
  "cotton": [
-  48,
+  64,
   48
  ],
  "grapes": [
-  64,
+  80,
   48
  ],
  "coffee": [
-  80,
+  96,
   48
  ],
  "rubber": [
-  96,
+  112,
   48
  ],
  "wax": [
-  112,
-  48
+  0,
+  64
  ],
  "fertiliser": [
-  0,
+  16,
   64
  ],
  "incense": [
-  16,
+  32,
   64
  ],
  "steel": [
-  32,
+  48,
   64
  ],
  "tools": [
-  48,
+  64,
   64
  ],
  "fuel": [
-  64,
+  80,
   64
  ],
  "chemicals": [
-  80,
+  96,
   64
  ],
  "furniture": [
-  96,
+  112,
   64
  ],
  "clothes": [
-  112,
-  64
+  0,
+  80
  ],
  "barrels": [
-  0,
+  16,
   80
  ],
  "wine": [
-  16,
+  32,
   80
  ],
  "electronics": [
-  32,
+  48,
   80
  ],
  "cars": [
-  48,
+  64,
   80
  ],
  "guns": [
-  64,
+  80,
   80
  ],
  "tanks": [
-  80,
+  96,
   80
  ],
  "planes": [
-  96,
+  112,
   80
  ],
  "goods": [
-  112,
-  80
+  0,
+  96
  ],
  "passengers": [
-  0,
+  16,
   96
  ],
  "mail": [
-  16,
+  32,
   96
  ],
  "food": [
-  32,
+  48,
   96
  ],
  "fruit": [
-  48,
+  64,
   96
  ],
  "fibre": [
-  64,
+  80,
   96
  ],
  "clay": [
-  80,
+  96,
   96
  ],
  "limestone": [
-  96,
+  112,
   96
  ],
  "sand": [
-  112,
-  96
+  0,
+  112
  ],
  "potatoes": [
-  0,
+  16,
   112
  ],
  "rice": [
-  16,
+  32,
   112
  ],
  "cattle": [
-  32,
+  48,
   112
  ],
  "milk": [
-  48,
+  64,
   112
  ],
  "dairy products": [
-  64,
+  80,
   112
  ],
  "pots": [
-  80,
+  96,
   112
  ],
  "stove tiles": [
-  96,
+  112,
   112
  ],
  "castings": [
-  112,
-  112
+  0,
+  128
  ],
  "sausages": [
-  0,
+  16,
   128
  ],
  "luxury goods": [
-  16,
+  32,
   128
  ],
  "common goods": [
-  32,
-  128
- ],
- "juice": [
   48,
   128
  ],
- "cola": [
+ "juice": [
   64,
   128
  ],
- "general food": [
+ "cola": [
   80,
   128
  ],
- "general processed food": [
+ "general food": [
   96,
   128
  ],
- "general common goods": [
+ "general processed food": [
   112,
   128
  ],
- "pigs": [
+ "general common goods": [
   0,
   144
  ],
- "chickens": [
+ "pigs": [
   16,
   144
  ],
- "eggs": [
+ "chickens": [
   32,
   144
  ],
- "animals": [
+ "eggs": [
   48,
   144
  ],

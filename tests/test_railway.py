@@ -855,7 +855,8 @@ def test_coal_mined_near_a_station_heats_its_own_houses_before_waiting_for_train
 
     _, heating = food_and_heating(growth, (6, 21))
     assert heating == pytest.approx(2.0)
-    assert railway.station_goods((6, 20)).stockpile[Good.COAL] == pytest.approx(8.0)
+    coal = MAKES[BuildingKind.MINE][Good.COAL]
+    assert railway.station_goods((6, 20)).stockpile[Good.COAL] == pytest.approx(coal - 2.0)
 
 
 @pytest.mark.parametrize(("farm", "demand"), [(False, 12.0), (True, 12 - 10 * 13 / 21)])
