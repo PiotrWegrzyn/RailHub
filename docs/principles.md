@@ -107,7 +107,8 @@ The ideas every change to the game should follow.
   mills in the 1950s. Nothing opens by the calendar alone.
 - Every supply level puts up buildings drawn from its tile's pool, the makers of its goods, a
   kind listed twice twice as likely: five farms, four of ore and stone, three of wood, two of
-  animals, food, household and mail and one of every other tile. Each building weighs by its
+  animals and mail, one big food or household works rather than two small ones and one of every
+  other tile. Each building weighs by its
   rarity, a common one 10, a rare one 4, an epic one 1 and a legendary one 0.4, but rare ones
   together take no more than 30% of the draws, epic ones 7% and legendary ones 3%, the rest going
   to the commoner ones. Within a colour the land decides: a kind is drawn by how likely it is to
@@ -259,6 +260,12 @@ The ideas every change to the game should follow.
 
 - The map grows by itself; the player changes where it grows by delivering goods. Towns the player
   connects grow faster.
+- The land counts only for where a building first comes up: a military outpost comes up far
+  likelier in the forest, then breeds as anywhere else it may stand. Satisfaction and breeding
+  never follow the land; only land that rules a building out, as mountains do most, keeps it
+  from breeding there too.
+- Some buildings draw others: ports draw industry, airports and aircraft factories draw each
+  other very strongly, and railway works go up by the towns the player's stations serve.
 - One set of rules for the whole history: the years before play starts run on the same rules as
   play, with no special factors for them.
 - A game starts on a honeycomb of seven hexagonal lots in the middle of its place, a quarter of its

@@ -110,8 +110,8 @@ def test_three_of_a_rank_become_one_of_the_next(small: BuildingKind, big: Buildi
 @pytest.mark.parametrize(
     ("kind", "year", "need", "wanted"),
     [
-        (BuildingKind.OUTPOST, 1872, Need.GUNS, False),
-        (BuildingKind.OUTPOST, 1873, Need.GUNS, True),
+        (BuildingKind.OUTPOST, 1842, Need.GUNS, False),
+        (BuildingKind.OUTPOST, 1843, Need.GUNS, True),
         (BuildingKind.OUTPOST, 1900, Need.CARS, False),
         (BuildingKind.OUTPOST, 1901, Need.CARS, True),
         (BuildingKind.OUTPOST, 2000, Need.PLANES, False),
