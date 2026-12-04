@@ -28,13 +28,53 @@ def test_those_past_the_months_demand_earn_nothing() -> None:
 
 
 def test_a_new_month_brings_the_demand_back() -> None:
-    demand = StationDemand(capacity={Need.PASSENGERS: 20.0})
+    demand = StationDemand()
+    demand.turn_month({Need.PASSENGERS: 20.0})
     demand.deliver(Good.PASSENGERS, 30.0)
 
     demand.turn_month({Need.PASSENGERS: 20.0})
 
     assert demand.record(Need.PASSENGERS).left == 20.0
     assert demand.last_month[Need.PASSENGERS].left == 0.0
+
+
+def test_passengers_left_over_from_the_two_months_before_add_to_this_months_demand() -> None:
+    demand = StationDemand()
+    demand.turn_month({Need.PASSENGERS: 20.0})
+    demand.deliver(Good.PASSENGERS, 5.0)
+    demand.turn_month({Need.PASSENGERS: 20.0})
+
+    demand.turn_month({Need.PASSENGERS: 20.0})
+
+    assert demand.record(Need.PASSENGERS).left == pytest.approx(15.0 + 20.0 + 20.0)
+
+
+def test_passenger_demand_three_months_old_is_gone() -> None:
+    demand = StationDemand()
+    for _ in range(4):
+        demand.turn_month({Need.PASSENGERS: 20.0})
+
+    assert demand.record(Need.PASSENGERS).left == pytest.approx(60.0)
+
+
+def test_passengers_getting_off_use_up_the_oldest_demand_first() -> None:
+    demand = StationDemand()
+    demand.turn_month({Need.PASSENGERS: 20.0})
+    demand.turn_month({Need.PASSENGERS: 20.0})
+    demand.deliver(Good.PASSENGERS, 30.0)
+
+    demand.turn_month({Need.PASSENGERS: 20.0})
+
+    assert demand.record(Need.PASSENGERS).left == pytest.approx(10.0 + 20.0)
+
+
+def test_freight_demand_lasts_only_its_month() -> None:
+    demand = StationDemand()
+    demand.turn_month({Need.FOOD: 20.0})
+
+    demand.turn_month({Need.FOOD: 20.0})
+
+    assert demand.record(Need.FOOD).left == pytest.approx(20.0)
 
 
 def test_what_was_used_up_this_month_counts_as_met() -> None:

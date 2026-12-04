@@ -283,7 +283,7 @@ def test_up_close_a_train_waits_out_of_sight_until_all_its_fine_pictures_are_dra
     layer.draw(imgui.get_foreground_draw_list(), view.railway, view.camera, (640.0, 400.0))
     imgui.end_frame()
     appeared_in_no_time = train.name in layer._appeared
-    monkeypatch.setattr(train_layer, "PAGES_TIME", 1.0)
+    monkeypatch.setattr(train_layer, "PAGES_TIME", 600.0)
     imgui.new_frame()
 
     layer.draw(imgui.get_foreground_draw_list(), view.railway, view.camera, (640.0, 400.0))
@@ -423,14 +423,14 @@ def test_a_part_on_a_hillside_leans_with_the_ground() -> None:
     assert _tilted(tilt, 0.0, 0.0, 10.0, 0.0)[1] < 0.0
 
 
-def test_a_part_on_a_slope_across_the_screen_is_turned_whole_not_bent() -> None:
-    ends = [((0.05, 0.0), (-0.05, 0.0), 2.0)]
+def test_a_part_on_a_slope_slanting_across_the_screen_keeps_its_width() -> None:
+    ends = [((0.05, 0.05), (-0.05, -0.05), 4.0)]
 
-    (tilt,) = _tilts(ends, np.array([10.0, -10.0]), np.array([0.0, 0.0]), np.zeros(2))
+    (tilt,) = _tilts(ends, np.array([10.0, -10.0]), np.array([10.0, -10.0]), np.zeros(2))
 
     assert tilt is not None
-    above = _tilted(tilt, 0.0, 0.0, 0.0, -10.0)
-    assert above[0] < 0.0
+    left, right = _tilted(tilt, 0.0, 0.0, -10.0, 10.0), _tilted(tilt, 0.0, 0.0, 10.0, -10.0)
+    assert (left[0], right[0]) == pytest.approx((-10.0, 10.0))
 
 
 def test_a_part_climbing_up_the_screen_is_drawn_longer_along_it_not_turned() -> None:

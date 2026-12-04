@@ -474,6 +474,7 @@ class Scenery:
             sprites.append(np.array([sheet.index(name) for _, _, name in annexes]))
         yield
         spots = BuildingSpots.of(constructions, frozenset(FIELD_KINDS))
+        yield
         looks = {kind: sheet.variants(name) for kind, name in VARIED_SPRITES.items()}
         built_looks = np.array(
             [
@@ -499,6 +500,7 @@ class Scenery:
         xs.append(spot_x)
         ys.append(spot_y)
         sprites.append(built_looks)
+        yield
         mx, my = np.concatenate(xs), np.concatenate(ys)
         px, py = projection.to_pixels(mx, my)
         in_rows, in_cols = grid.cell_at(mx, my)
@@ -525,6 +527,7 @@ class Scenery:
                 spot_y[fitted],
                 built_looks[fitted],
             )
+        yield
         px, py = np.rint(px).astype(np.int64), np.rint(py).astype(np.int64)
         sprite = np.concatenate(sprites).astype(np.int64)
         rows, cols = grid.cell_at(spots.x, spots.y)
@@ -533,15 +536,19 @@ class Scenery:
             constructions, projection, sheet, (px, py), sprite, before, cells
         )
         camps = (px, py), sprite
+        yield
         plots = cell_sixths(constructions)
+        yield
         level_x, level_y = px.astype(np.float64), py.astype(np.float64)
-        for at, cell in enumerate(cells):
-            if cell in plots:
-                level_x[before + at], level_y[before + at] = projection.to_pixels(
-                    *grid.center(*cell)
-                )
+        on_plots = np.array([at for at, cell in enumerate(cells) if cell in plots], dtype=np.int64)
+        if on_plots.size:
+            plot_rows = np.array([cells[at][0] for at in on_plots.tolist()], dtype=np.int64)
+            plot_cols = np.array([cells[at][1] for at in on_plots.tolist()], dtype=np.int64)
+            middle_x, middle_y = projection.to_pixels(*grid.center(plot_rows, plot_cols))
+            level_x[before + on_plots], level_y[before + on_plots] = middle_x, middle_y
+        fences = yield from _fences_steps(constructions, projection, sheet)
         for extras in (
-            lambda: _fences(constructions, projection, sheet),
+            lambda: fences,
             lambda: _camp_trees(grid, projection, sheet, biomes, *camps),
             lambda: _fillers(constructions, projection, sheet, plots),
             lambda: _kerbside(roads, tile_map, projection, sheet),
@@ -557,6 +564,7 @@ class Scenery:
             level_y = np.concatenate([level_y, np.asarray(at_y, dtype=np.float64)])
         yield
         under |= _under_raised(constructions, projection, sheet, (px, py), sprite)
+        yield
         lift = np.zeros(px.shape, dtype=np.int64)
         if elevation is not None and px.size:
             x, y = projection.to_plane(level_x, level_y)
@@ -602,9 +610,20 @@ def fence_style(kind: BuildingKind) -> str:
     return "rail" if kind in GROWN_FROM_LAND else "iron"
 
 
+# How many cells _fences_steps fences in a step.
+FENCED_STEP = 1500
+
+
 def _fences(
     constructions: Constructions, projection: PixelProjection, sheet: SpriteSheet
 ) -> tuple[IntArray, IntArray, IntArray, FloatArray, tuple[FloatArray, FloatArray]]:
+    """_fences_steps all at once."""
+    return finish(_fences_steps(constructions, projection, sheet))
+
+
+def _fences_steps(
+    constructions: Constructions, projection: PixelProjection, sheet: SpriteSheet
+) -> Steps[tuple[IntArray, IntArray, IntArray, FloatArray, tuple[FloatArray, FloatArray]]]:
     """The fences round every building but UNFENCED ones, in the style of its kind (fence_style),
     and round every engine shed, in iron, one along each edge of its cell that the slots it takes
     face, inside the road there, and none where track or a shed's lead leaves the cell, where
@@ -627,7 +646,15 @@ def _fences(
 
         stations = set(constructions.every_station_cell())
         steps = grid.track_steps() / 2
-        for cell, built in constructions.cells():
+        standing = list(constructions.cells())
+        # The pixel nearest each cell's middle, for all the cells at once.
+        rows = np.array([cell[0] for cell, _ in standing], dtype=np.int64)
+        cols = np.array([cell[1] for cell, _ in standing], dtype=np.int64)
+        middle_x, middle_y = projection.to_pixels(*grid.center(rows, cols))
+        nearest = zip(np.rint(middle_x).tolist(), np.rint(middle_y).tolist(), strict=True)
+        for at, ((cell, built), (px, py)) in enumerate(zip(standing, nearest, strict=True)):
+            if at and at % FENCED_STEP == 0:
+                yield
             if cell in stations:
                 continue
             row, col = cell
@@ -663,11 +690,10 @@ def _fences(
                 if not sides:
                     continue
                 gate = max(sides, key=lambda side: edge_ends(side)[2][::-1])
-                px, py = (round(float(v)) for v in projection.to_pixels(cx, cy))
                 for side in sides:
                     ax, ay = FENCE_ANCHORS[side]
-                    xs.append(px + ax)
-                    ys.append(py + ay)
+                    xs.append(int(px) + ax)
+                    ys.append(int(py) + ay)
                     names.append(fence_name(style, side, rarity if side == gate else None))
                     middles.append((cx, cy))
     centre = np.array(middles, dtype=np.float64).reshape(-1, 2)

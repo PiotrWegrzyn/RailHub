@@ -155,6 +155,27 @@ def laid_out(
     grid of squares, which has no sixths, each takes its slots round the cell in turn."""
     built = list(constructions.at(cell)) if built is None else built
     grid = constructions.tile_map.grid
+    key = (grid, cell, tuple(built))
+    found = _LAID_OUT.get(key)
+    if found is None:
+        if len(_LAID_OUT) > LAID_OUT_KEPT:
+            _LAID_OUT.clear()
+        found = _LAID_OUT[key] = _laid_out(grid, cell, built)
+    return found
+
+
+# laid_out of every cell asked about, by the grid, the cell and what stands in it, which is all
+# it depends on: the scenery asks for every cell of the map each month, and few change; at most
+# LAID_OUT_KEPT of them.
+LAID_OUT_KEPT = 200_000
+_LAID_OUT: dict[
+    tuple[Grid, Cell, tuple[Construction, ...]], list[tuple[tuple[int, ...], str | None]]
+] = {}
+
+
+def _laid_out(
+    grid: Grid, cell: Cell, built: list[Construction]
+) -> list[tuple[tuple[int, ...], str | None]]:
     row, col = cell
     edge = first_edge(row, col)
     ring = [(edge + slot) % CELL_SPACE for slot in range(CELL_SPACE)]

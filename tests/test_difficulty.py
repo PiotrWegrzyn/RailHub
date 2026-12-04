@@ -106,9 +106,9 @@ def test_the_menu_starts_on_normal_with_its_cash(tmp_path: Any) -> None:
 @pytest.mark.parametrize(
     ("difficulty", "shown"),
     [
-        (Difficulty.EASY, ["$150,000", "1.5 times their usual prices"]),
-        (Difficulty.NORMAL, ["$100,000", "1.25 times their usual prices"]),
-        (Difficulty.HARD, ["$80,000", "their usual prices"]),
+        (Difficulty.EASY, ["$150,000", "Prices x1.25 (+0.25)"]),
+        (Difficulty.NORMAL, ["$100,000", "Prices x1.00:"]),
+        (Difficulty.HARD, ["$80,000", "Prices x0.75 (-0.25)"]),
     ],
 )
 def test_the_new_game_page_tells_each_difficultys_cash_and_prices(

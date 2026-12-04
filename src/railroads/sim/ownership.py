@@ -12,7 +12,9 @@ railroads.sim.station_trade). A whole building costs PAYBACK_YEARS of all it mak
 output at full satisfaction, at the prices on the boards (railroads.sim.tiles), from two thirds of
 that with none to twice that at 200% (PRICE_BY_SATISFACTION), by how satisfied the buildings of
 its kind in its cell were over the last quarter (railroads.sim.ledger); shares sell at the price
-they buy at. A power plant of any kind, which makes cheap electricity for the player's trains
+they buy at. A train of the player's waiting at a station to load their goods gets them before
+anyone around; and the player can reserve the goods of buildings they control (reserve): their
+part then waits at the stations for their trains alone. A power plant of any kind, which makes cheap electricity for the player's trains
 (railroads.sim.fuel_market), costs POWER_PLANT_PRICE. When buildings leave a cell, the player's
 shares go last.
 """
@@ -82,6 +84,9 @@ class Owners:
         # constructions version, which the map asks for every frame.
         self.version = 0
         self._flags: tuple[tuple[int, int], list[tuple[Cell, bool]]] | None = None
+        # The kinds and cells whose goods the player keeps for their trains, which count while
+        # they control them.
+        self._reserved: set[tuple[BuildingKind, Cell]] = set()
 
     def shares(self, kind: BuildingKind) -> IntArray:
         """How many shares of the buildings of a kind the player owns in each cell."""
@@ -182,6 +187,23 @@ class Owners:
         """Whether the player holds CONTROL of the shares of the buildings of a kind in a cell."""
         total = self.total(cell, kind)
         return total > 0 and int(self.shares(kind)[cell]) >= CONTROL * total
+
+    def reserves(self, cell: Cell, kind: BuildingKind) -> bool:
+        """Whether the player keeps their part of what the buildings of a kind in a cell make
+        for their trains: they asked for it and control them."""
+        return (kind, cell) in self._reserved and self.controls(cell, kind)
+
+    def reserve(self, cell: Cell, kind: BuildingKind, on: bool) -> str | None:
+        """Has the stations keep the player's part of what the buildings of a kind in a cell
+        make for their trains, never handing it out, or hand it out again; why not, if the
+        player doesn't control them."""
+        if on and not self.controls(cell, kind):
+            return f"Control {CONTROL:.0%} of a {kind.value} to reserve its goods"
+        if on:
+            self._reserved.add((kind, cell))
+        else:
+            self._reserved.discard((kind, cell))
+        return None
 
     def controls_any(self, cell: Cell) -> bool:
         """Whether the player controls the buildings of any kind in a cell."""
@@ -298,8 +320,22 @@ class Owners:
                 1.0,
                 frozenset() if railway is None else owned_boosts(kind, self._growth.year),
                 self._controlled(kind, grid).ravel(),
+                self._reserved_cells(kind),
             )
         return shares
+
+    def _reserved_cells(self, kind: BuildingKind) -> npt.NDArray[np.bool_] | None:
+        """Where the player reserves the goods of the buildings of a kind, flat; None for
+        nowhere."""
+        cells = [
+            cell for each, cell in self._reserved if each == kind and self.reserves(cell, kind)
+        ]
+        if not cells:
+            return None
+        reserved = np.zeros(self._growth.grid.shape, dtype=bool)
+        for cell in cells:
+            reserved[cell] = True
+        return reserved.ravel()
 
     def _flat(self, cell: Cell) -> int:
         return int(np.ravel_multi_index(cell, self._growth.grid.shape))
@@ -307,5 +343,6 @@ class Owners:
     def take_moved(self, old: Owners, move: Move) -> None:
         """Takes the shares and company of the owners of the game before it moved."""
         self._shares = {kind: move.grid(shares) for kind, shares in old._shares.items()}
+        self._reserved = {(kind, move.cell(cell)) for kind, cell in old._reserved}
         self.company = old.company
         self.version += 1
