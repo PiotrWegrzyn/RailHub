@@ -122,6 +122,21 @@ def test_a_train_waiting_for_a_full_load_waits_however_long_its_cars_take_to_fil
     assert train.path == []
 
 
+def test_a_train_waiting_for_a_full_load_leaves_once_its_engine_pulls_no_more() -> None:
+    _, railway = joined_stations()
+    train = railway.buy()
+    cars = [Good.COAL] * railway.most_cars(train)
+    train.stops = [Stop((6, 3), cars, wait_for_load=True), Stop((6, 20))]
+    railway.station_goods((6, 3)).stockpile[Good.COAL] = 500.0
+
+    railway.run(0.1)
+
+    assert railway.car_tonnes(Good.COAL, train.engine, 0) * len(cars) > railway.max_pull(
+        train.engine
+    )
+    assert train.status == "Running"
+
+
 def test_a_train_stops_waiting_as_soon_as_its_stop_no_longer_waits_for_a_full_load() -> None:
     _, railway = joined_stations()
     train = railway.buy()

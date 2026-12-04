@@ -95,10 +95,13 @@ class StationCalls:
         return onward is None or not self._railway.same_town(stop.cell, onward)
 
     def loaded(self, train: Train, stop: Stop) -> bool:
-        """Whether every car that can be filled at a stop is full."""
+        """Whether every car that can be filled at a stop is full, or takes no more as its
+        engine pulls no more."""
+        most = self._railway.max_pull(train.engine)
+        tonnes = train.tonnes
         return all(
             car.dining
-            or car.load >= car.capacity - EPSILON
+            or self._room(tonnes, car, most) <= EPSILON
             or not self.boards(train, stop, car.good)
             for car in train.cars
         )
