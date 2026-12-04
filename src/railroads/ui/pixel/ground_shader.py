@@ -264,22 +264,30 @@ class GroundShader:
         if GL is None:
             return None
         try:
-            programs = _Programs(
-                gl_program(HEADER + VERTEX, HEADER + fragment_source()),
-                gl_program(HEADER + VERTEX, HEADER + relief_source()),
-                gl_program(HEADER + VERTEX, HEADER + raise_source()),
-                gl_program(HEADER + VERTEX, HEADER + fill_names(BLOW_UP, {})),
-                gl_program(HEADER + VERTEX, HEADER + tint_source()),
-                gl_program(HEADER + VERTEX, HEADER + woods_source()),
-                gl_program(HEADER + VERTEX, HEADER + edges_source()),
-                gl_program(HEADER + VERTEX, HEADER + canopy_source()),
-                gl_program(HEADER + VERTEX, HEADER + dress_source()),
-            )
+            programs = _Programs(*(gl_program(*sources) for sources in cls.program_sources()))
             shader = cls(programs, projection, shape, light, heights)
             shader._relief.fit(1, 1)
             return shader
         except Exception:  # noqa: BLE001 - any GL failure means falling back to the CPU ground
             return None
+
+    @staticmethod
+    def program_sources() -> list[tuple[str, str]]:
+        """The vertex and fragment shader of each of its programs, in _Programs' order."""
+        return [
+            (HEADER + VERTEX, HEADER + fragment)
+            for fragment in (
+                fragment_source(),
+                relief_source(),
+                raise_source(),
+                fill_names(BLOW_UP, {}),
+                tint_source(),
+                woods_source(),
+                edges_source(),
+                canopy_source(),
+                dress_source(),
+            )
+        ]
 
     def set_cells(self, info: npt.NDArray[np.uint8], version: int) -> None:
         """Takes what the shader needs of every cell (cell_info)."""
