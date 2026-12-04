@@ -35,7 +35,7 @@ def test_the_help_gives_what_a_building_makes_and_wants_in_a_month() -> None:
 def test_the_help_says_when_a_need_begins() -> None:
     wants = {need: since for need, _, since in row_of(BuildingKind.HEADQUARTERS).wants}
 
-    assert wants[Need.GUNS] == "era 3"
+    assert wants[Need.GUNS] == "era 2"
     assert wants[Need.TANKS] == "era 5"
 
 
