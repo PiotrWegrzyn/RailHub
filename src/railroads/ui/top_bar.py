@@ -114,8 +114,12 @@ def _draw_top_bar(app: App) -> None:
         spaced_text(imgui.get_window_draw_list(), (at.x, text_top), title, BRASS)
     if app.notice:
         imgui.same_line(0, 16)
-        imgui.align_text_to_frame_padding()
-        colored(GROWN, app.notice)
+        notice = kit.shortened(app.notice, right - imgui.get_cursor_pos_x() - 12)
+        if notice:
+            imgui.align_text_to_frame_padding()
+            colored(GROWN, notice)
+            if notice != app.notice:
+                tip(app.notice)
     imgui.same_line(0, 8)
     imgui.same_line(max(right, imgui.get_cursor_pos_x()))
     size = (WINDOW_BUTTON_WIDTH, 0)
