@@ -807,11 +807,12 @@ def test_track_into_a_station_runs_on_through_it_past_its_platform(sheet: Sprite
     _, bare = track_chunk(sheet, line, resolution=FINEST)
 
     column, row = at_cell(world, (10, 4), 0.4, FINEST)
+    platform, _ = at_cell(world, (10, 4), 0.2, FINEST)
 
     track = slice(row - 3, row + 4)
     assert rails_across(chunk, column, track) > 0
     assert rails_across(bare, column, track) == 0
-    assert (chunk[row - 12 : row - 3, column, :3].min(axis=-1) > 170).any()
+    assert (chunk[row - 12 : row - 3, platform, :3].min(axis=-1) > 170).any()
 
 
 def test_a_station_house_stands_back_from_its_track_turned_along_it(sheet: SpriteSheet) -> None:
