@@ -16,7 +16,7 @@ passengers and mail. Every month each station costs its level's upkeep, the same
 station, rising every year.
 
 Cargo earns money by the demand around the station that hands it out (railroads.sim.demand). Trains
-cost their engine's price, every car car_trip_price by its size each time a train leaves a stop with it, and every
+cost their engine's price, every car car_trip_price by its generation and size each time a train leaves a stop with it, and every
 month stations and track cost their upkeep. Each train buys the fuel it burns on the way to its
 next stop as it sets off (railroads.sim.fuel_market), and can't set off for a stop further than
 its fuel takes it
@@ -112,6 +112,7 @@ from railroads.sim.trains import (
     OPENED_BY,
     SLOWDOWN,
     TO_SHED,
+    Car,
     Cargo,
     Engine,
     Point,
@@ -195,6 +196,12 @@ class Ride:
     @property
     def net(self) -> float:
         return self.cargo - self.fuel - self.loaded_cars - self.empty_cars
+
+
+def trip_price(car: Car, engine: Engine) -> float:
+    """What a car costs each time its train leaves a stop: by its generation behind the engine
+    and by how much it holds, a dining car by its generation alone."""
+    return car_trip_price(0.0 if car.dining else car.capacity, car.built_as(engine))
 
 
 class Railway:
@@ -591,6 +598,22 @@ class Railway:
                 train.restart()
         self.schedules.moved(old, new)
 
+    def trains_room(self, station: Cell) -> dict[Good, float]:
+        """How much more of each good the trains waiting to load at a station, at its platform
+        or in its engine shed, can take on."""
+        room: dict[Good, float] = {}
+        for train in self.trains:
+            if not train.stops or not (
+                train.shed == IN_SHED or (not train.path and train.waiting > 0)
+            ):
+                continue
+            stop = train.stops[(train.heading - 1) % len(train.stops)]
+            if stop.cell != station:
+                continue
+            for good, amount in self.calls.room_for(train, stop).items():
+                room[good] = room.get(good, 0.0) + amount
+        return room
+
     def station_goods(self, station: Cell) -> StationGoods:
         goods = self.goods.setdefault(station, StationGoods())
         goods.extra_room = (
@@ -769,8 +792,8 @@ class Railway:
             cells=cells,
             cargo=sum(self.cargo_worth(train) if worth is None else worth),
             fuel=self.burn(train) * burnt * self._fuel_price(train.engine),
-            loaded_cars=sum(car_trip_price(car.capacity) for car in loaded),
-            empty_cars=sum(car_trip_price(0.0 if car.dining else car.capacity) for car in empty),
+            loaded_cars=sum(trip_price(car, engine) for car in loaded),
+            empty_cars=sum(trip_price(car, engine) for car in empty),
             loaded=len(loaded),
             empty=len(empty),
         )
@@ -1085,8 +1108,7 @@ class Railway:
             train.reroute_marks = 0
             train.reroute_waits = 0
             if train.cars:
-                places = (0.0 if car.dining else car.capacity for car in train.cars)
-                trips = sum(map(car_trip_price, places))
+                trips = sum(trip_price(car, engine) for car in train.cars)
                 self.finances.spend(trips, "car trips")
                 train.leg -= trips
             train.takings += train.leg

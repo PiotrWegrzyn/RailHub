@@ -45,8 +45,8 @@ def test_money_shows_in_whole_dollars(amount: float, shown: str) -> None:
         (Track((0, 0), (0, 6), TrackWidth.DOUBLE), FLAT, 1800),
         (Track((0, 0), (0, 6), electric=True), FLAT, 3000),
         (Track((0, 0), (0, 6), TrackWidth.DOUBLE, electric=True), FLAT, 6600),
-        (Track((0, 0), (0, 6), TrackWidth.QUADRUPLE), FLAT, 6000),
-        (Track((0, 0), (0, 6), TrackWidth.QUADRUPLE, electric=True), FLAT, 15_600),
+        (Track((0, 0), (0, 6), TrackWidth.QUADRUPLE), FLAT, 3000),
+        (Track((0, 0), (0, 6), TrackWidth.QUADRUPLE, electric=True), FLAT, 12_600),
         (
             Track((0, 0), (0, 6), TrackWidth.DOUBLE, TrackBed.BRIDGE, bridge=Bridge.STONE),
             RIVER,

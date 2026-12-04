@@ -1,5 +1,8 @@
-"""What a station holds: goods trains brought, waiting to be handed out, and its stockpile of spare
-goods from around it and passengers and mail waiting for trains. The station holds up to STOCKPILE
+"""What a station holds: goods trains brought, waiting to be handed out, its stockpile of spare
+goods from around it and passengers and mail waiting for trains, and goods reserved for the
+player's trains, which it never hands out: the player's part of what their buildings with
+reserved goods make, and of what any of their buildings make while a train waits here to load
+it (railroads.sim.economy). The station holds up to STOCKPILE
 of each kind of freight, gathered and brought together, so one good piling up leaves the others
 their room, and WAITING passengers and mail, who wait only a month before the next month's come
 in their place. Each storage upgrade adds STORAGE_STEP to every kind of
@@ -39,6 +42,8 @@ class StationGoods:
     # What came to the station in each of the last QUARTER months, the latest last: the freight
     # it gathered and the passengers and mail who came to wait.
     months_got: list[dict[Good, float]] = field(default_factory=list)
+    # The player's own goods kept for their trains, which the station never hands out.
+    reserved: dict[Good, float] = field(default_factory=dict)
 
     def count_month(self, got: Mapping[Good, float]) -> None:
         """Counts what came to the station this month, forgetting months over a quarter ago."""
@@ -64,7 +69,11 @@ class StationGoods:
 
     def held(self, good: Good) -> float:
         """How much of a good the station holds, gathered and brought together."""
-        return self.stockpile.get(good, 0.0) + self.brought.get(good, 0.0)
+        return (
+            self.stockpile.get(good, 0.0)
+            + self.brought.get(good, 0.0)
+            + self.reserved.get(good, 0.0)
+        )
 
     def room(self, good: Good) -> float:
         """How much more of a kind of freight the station can take."""
@@ -73,7 +82,7 @@ class StationGoods:
     def freight(self) -> dict[Good, float]:
         """Every kind of freight the station holds and how much, gathered and brought together:
         one stockpile, which it hands out and loads onto trains alike."""
-        goods = {*self.stockpile, *self.brought} - set(TRAVELLERS)
+        goods = {*self.stockpile, *self.brought, *self.reserved} - set(TRAVELLERS)
         return {good: self.held(good) for good in goods if self.held(good) > 0}
 
     def waiting(self) -> dict[Good, float]:
@@ -84,7 +93,7 @@ class StationGoods:
     def fullest(self) -> tuple[Good | None, float]:
         """The kind of freight the station holds most of, and how much; passengers and mail
         wait apart."""
-        freight = {*self.stockpile, *self.brought} - set(TRAVELLERS)
+        freight = {*self.stockpile, *self.brought, *self.reserved} - set(TRAVELLERS)
         if not freight:
             return None, 0.0
         good = max(freight, key=lambda g: (self.held(g), g.value))
@@ -96,6 +105,10 @@ class StationGoods:
         for origin, amount in parcels.items():
             known[origin] = known.get(origin, 0.0) + amount
             self.brought[good] = self.brought.get(good, 0.0) + amount
+
+    def reserve(self, good: Good, amount: float) -> None:
+        """Keeps the player's own goods for their trains."""
+        self.reserved[good] = self.reserved.get(good, 0.0) + amount
 
     def release(self, good: Good, amount: float) -> Parcels:
         """Lets go of cargo trains brought, handed out or loaded onto another train."""
