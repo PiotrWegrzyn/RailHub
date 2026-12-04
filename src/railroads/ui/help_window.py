@@ -427,7 +427,8 @@ class HelpWindow:
             imgui.table_next_row()
             imgui.table_next_column()
             imgui.text(engine.title)
-            tip("\n".join(f"{label}: {value}" for label, value in engine_figures(engine)))
+            figures = [("Price", dollars(engine.price)), *engine_figures(engine)]
+            tip("\n".join(f"{label}: {value}" for label, value in figures))
             imgui.text_disabled(f"{engine.kind.value}, {engine.power.value}")
             imgui.table_next_column()
             _draw_sale(row)
