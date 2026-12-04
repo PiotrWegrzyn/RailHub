@@ -31,9 +31,10 @@ fetch today (`Owners.lot_price` for every 100), plus half of what its stations (
 storage upgrades and facilities), track and trains would cost today, as a train sells for half its
 price. The new game page offers three difficulties, each with one target: Easy $50,000,000, Normal
 $100,000,000 and Hard $150,000,000. Each also sets the starting cash and marks every good's price
-up for the whole game (`START_CASHES` and `PRICE_FACTORS`): Easy starts with $150,000 and goods pay
-1.5 times the boards' price, Normal $100,000 and 1.25 times, Hard $80,000 and the boards' price
-itself. The page lists all three for the difficulty picked. The top bar shows the worth against the target, with what
+up or down for the whole game (`START_CASHES` and `PRICE_FACTORS`): Normal starts with $100,000
+and goods pay the boards' price, x1.00, Easy $150,000 and a quarter more, x1.25 (+0.25), and Hard
+$80,000 and a quarter less, x0.75 (-0.25). The page shows each difficulty's factor beside its name
+and lists the rest for the difficulty picked. The top bar shows the worth against the target, with what
 it is made of on hover, and the Reports window charts it at the start of every month. The game
 says when the company is first worth the target, and on 1 January 2050 whether it still is, the
 clock waiting while the window is open; play goes on after that.
@@ -1175,7 +1176,11 @@ mines, mills, works and factories, but no homes, shops, churches or military. Ev
 building pays nothing of its own: the player's part of what it makes goes into the stations
 around it before anything is handed out, and the stations buy it from the player at the market
 price as it goes in; it then pays freight like any cargo when buildings take it out of a
-station, the one it went into or another a train carried it to. A building
+station, the one it went into or another a train carried it to. A train of the player's waiting
+at the station for a full load gets as much of it as it has room for before the station hands
+any out. Where the player controls a building, the shares drawer has a Reserved goods switch:
+their part of what it makes then waits at the stations for their trains alone and is never
+handed out to the buildings around, and trains load it before anything else there. A building
 with no station near pays nothing. A station hands what it has to the player's own buildings before anyone else's,
 however far within its reach they stand. A whole building costs ten years of all it makes at full output when it
 was fully satisfied over the last quarter, two thirds of that at none and
@@ -1358,9 +1363,9 @@ station's name shows on a tag above it.
 A game starts with $100,000 on Normal, $150,000 on Easy and $80,000 on Hard
 (`railroads.sim.company.START_CASHES`). Track costs $600 a cell on the flat, $900
 in hills, twice that across a minor river, $20,000 a cell of bridge and $40,000 a cell of tunnel;
-double track 3 times as much as single and quadruple track, from era 3, 10 times; wires, only once
+double track 3 times as much as single and quadruple track, from era 3, 5 times; wires, only once
 an electric engine is on sale, cost each track 4 times a single track's price more, so a cell on the
-flat costs $1,800 double, $6,000 quadruple, $3,000 electric, $6,600 double and electric and $15,600
+flat costs $1,800 double, $3,000 quadruple, $3,000 electric, $6,600 double and electric and $12,600
 quadruple and electric; a maglev guideway $100,000 a cell for each beam, one over single track
 and two over double, never quadruple, with no wires. Quadruple track is two
 tracks each way: express engines and railcars take the inner, fast track first and other trains
@@ -1414,16 +1419,17 @@ lasts and nothing past it. The station window shows, need by need, how much of i
 month.
 
 The figures in the table are a good's base; what a unit earns follows a price list
-(`railroads.sim.tiles`): its tile's demand over its supply, to the power of 0.8, both as many
-times their base as the levels give. Prices change only when a tile goes up, on 1 January, and the
-supply and demand screen shows what each pick would do to them before it is made. Since supply
-grows faster than demand, margins shrink: in 2050 coal, ore, steel and chemicals earn about a
-fifth of their base, farming, animals, wood and textiles a little over a quarter, passengers and
-mail over a third and luxuries about half. The player's own buildings sell to their stations at
-that price too. The Reports window's Prices tab charts every tile's price over the years and
-lists the boards now. All of that is on Hard: Normal marks every price up 1.25 times and Easy 1.5
-times for the whole game (`Tiles.markup`), and the supply and demand screen, the Reports window and
-what buildings' shares cost show the marked-up prices.
+(`railroads.sim.tiles`): 1.67 times its tile's demand over its supply, to the power of 0.8, both
+as many times their base as the levels give, and that over the supply to the power of 0.31, a
+fifth less for every doubling of what the tile makes. Prices change only when a tile goes up, on
+1 January, and the supply and demand screen shows what each pick would do to them before it is
+made. So prices start high, about 1.75 times their base in 1830 when little is made, and since
+supply grows faster than demand they fall by more than half over the game: in 2050 every tile
+but coal earns about 0.6 of its base, and coal, winding down, about 1.5. The player's own
+buildings sell to their stations at that price too. The Reports window's Prices tab charts every
+tile's price over the years and lists the boards now. All of that is on Normal: Easy marks every
+price up 1.25 times and Hard down to 0.75 for the whole game (`Tiles.markup`), and the supply and
+demand screen, the Reports window and what buildings' shares cost show the marked prices.
 
 <!-- table: freight -->
 | Freight a unit | Goods |
@@ -1446,7 +1452,9 @@ passengers and 100 pieces of mail wait at a station, apart from the freight stoc
 for a month: those no train took are gone when the next month's come. They ride
 in passenger coaches of 34 and mail vans of 21 and earn money where they get off just like cargo,
 by the demand there, which only trains use up; they then go on their way rather than waiting to
-be handed out.
+be handed out. That demand lasts three months (`railroads.sim.demand`): what was left of it in
+the two months before is added to the month's own, those getting off use up the oldest first, and
+what is three months old is gone.
 
 Every cell whose buildings send passengers belongs to a town (railroads.sim.towns). Whenever a
 building sending passengers goes up, its cell and every cell next to it whose buildings send
@@ -1481,7 +1489,8 @@ and raise no anger, and leave a cell after the others of their kind; a building 
 part of counts as anyone else's, and track and stations never count. W cools on 1 January of
 every year divisible by 5, to W − ceil(log2(1 + W)): three buildings moved leave W = 1 after the
 next cooling. The player is told when it cools, and the reports show W, what moving a building
-costs and when it cools next. The bulldozer clears a whole cell, buildings at those prices, track
+costs and when it cools next. The bulldozer clears a whole cell, buildings at ten times those
+prices, so clearing farms is no cheap way to steer where food goes, track
 for a quarter of what it cost to lay and a station for $5,000, buildings the player owns too. A station can be
 moved from its window: it costs a new station and clearing the new cell, its trains, name and
 goods go with it, and it starts again at level 1 with no extra storage. For track,
@@ -1529,9 +1538,11 @@ stations. Each stop has its own
 cars, up to 5, which the train pulls when it leaves that stop for the next, so the way out and the
 way back can carry different goods; each car is for one good and holds 34 of it, 5 of precious
 goods, 13 of heavy ones, 8 cattle (which pay twice their price delivered), 34 passengers, or 89 of bulk goods (grain, rice, bread, potatoes, fruit, sugar, grapes, coal, iron ore, sand, clay, limestone, salt,
-logs, planks and wood chips), so a food car carries only food. Every car costs $15, and $1 more for every 10 it holds,
-each time the train leaves a stop with it, loaded or not: a bulk car of 89 costs $23 a trip, a
-dining car $15. A new train
+logs, planks and wood chips), so a food car carries only food. Every car costs $8 times the
+Fibonacci number of its generation (1, 2, 3, 5, 8, 13 and 21 for generations 1 to 7), and $1 more
+for every 10 it holds, each time the train leaves a stop with it, loaded or not: a bulk car of
+generation 1 (55) costs $13 a trip, of generation 2 (89) $24, of generation 7 (987) $266, and a
+dining car its generation's price alone. A new train
 starts at its first stop. The window shows what the train pulls
 now. The Stations window shows every station's one stockpile, what trains brought and what it
 gathered together, and the passengers and mail waiting there, with a button to look at the station; clicking a name opens the station. Trains

@@ -4,11 +4,11 @@ import pytest
 
 from builders import flat_map
 from railroads.sim.constructions import Constructions
-from railroads.sim.finance import CAR_TRIP_PRICE, TRAIN_RESALE, car_trip_price
+from railroads.sim.finance import TRAIN_RESALE, car_trip_price
 from railroads.sim.goods import GENERAL_GOODS, General, Good, Need
 from railroads.sim.growth import Growth
 from railroads.sim.ladders import GrowthRule
-from railroads.sim.railway import Railway
+from railroads.sim.railway import Railway, trip_price
 from railroads.sim.routes import build_station, lay_route, plan_route
 from railroads.sim.tiles import Tiles, activate, of_year
 from railroads.sim.trains import (
@@ -274,8 +274,12 @@ def test_an_express_pays_a_car_trip_for_its_dining_car() -> None:
 
     railway.run(0.001)
 
-    coach = car_trip_price(railway.car_capacity(Good.PASSENGERS, "single"))
-    assert railway.finances.month["car trips"] == pytest.approx(-(CAR_TRIP_PRICE + coach))
+    engine = ENGINES[train.engine]
+    trips = sum(trip_price(car, engine) for car in train.cars)
+    dining = next(car for car in train.cars if car.dining)
+    assert len(train.cars) == 2
+    assert trip_price(dining, engine) == pytest.approx(car_trip_price(0.0, dining.built_as(engine)))
+    assert railway.finances.month["car trips"] == pytest.approx(-trips)
 
 
 def test_passengers_on_an_express_pay_more() -> None:

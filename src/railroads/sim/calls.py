@@ -192,8 +192,9 @@ class StationCalls:
             goods.bring(good, parcels)
 
     def load(self, train: Train, stop: Stop) -> None:
-        """Tops each car up from the stop's stockpile, then with goods trains brought that the
-        buildings around it have no use for this month."""
+        """Tops each car up from the player's goods reserved for their trains at the stop, then
+        from its stockpile, then with goods trains brought that the buildings around it have no
+        use for this month."""
         goods = self._railway.station_goods(stop.cell)
         most = self._railway.max_pull(train.engine)
         # What the train weighs, weighed again only once a car changed: a train waiting to load
@@ -208,17 +209,31 @@ class StationCalls:
                 tonnes = train.tonnes
             if not self.boards(train, stop, car.good):
                 continue
-            take = min(self._room(tonnes, car, most), goods.stockpile.get(car.good, 0.0))
-            if take > 0:
-                car.fill({stop.cell: take})
-                goods.stockpile[car.good] -= take
-                tonnes = train.tonnes
+            for store in (goods.reserved, goods.stockpile):
+                take = min(self._room(tonnes, car, most), store.get(car.good, 0.0))
+                if take > 0:
+                    car.fill({stop.cell: take})
+                    store[car.good] -= take
+                    tonnes = train.tonnes
             spare = goods.brought.get(car.good, 0.0)
             spare -= self._railway.station_demand(stop.cell).monthly_want(car.good)
             transfer = min(self._room(tonnes, car, most), spare)
             if transfer > 0:
                 car.fill(goods.release(car.good, transfer))
                 tonnes = train.tonnes
+
+    def room_for(self, train: Train, stop: Stop) -> dict[Good, float]:
+        """How much more of each good the train's cars can take on at a stop."""
+        most = self._railway.max_pull(train.engine)
+        tonnes = train.tonnes
+        room: dict[Good, float] = {}
+        for car in train.cars:
+            if car.dining or car.good in TRAVELLERS or not self.boards(train, stop, car.good):
+                continue
+            left = self._room(tonnes, car, most)
+            if left > EPSILON:
+                room[car.good] = room.get(car.good, 0.0) + left
+        return room
 
     @staticmethod
     def _room(tonnes: float, car: Car, most: float) -> float:
@@ -228,12 +243,14 @@ class StationCalls:
         return min(car.capacity - car.load, spare_tonnes / unit_tonnes(car.good))
 
     def spare(self, stop: Stop, good: Good) -> float:
-        """How much of a good a car can take at a stop: its stockpile, and what trains brought
-        that the buildings around it have no use for this month."""
+        """How much of a good a car can take at a stop: the goods reserved for trains there, its
+        stockpile, and what trains brought that the buildings around it have no use for this
+        month."""
         goods = self._railway.station_goods(stop.cell)
         brought = goods.brought.get(good, 0.0)
         brought -= self._railway.station_demand(stop.cell).monthly_want(good)
-        return goods.stockpile.get(good, 0.0) + max(0.0, brought)
+        kept = goods.reserved.get(good, 0.0) + goods.stockpile.get(good, 0.0)
+        return kept + max(0.0, brought)
 
     def pick_load(self, train: Train, stop: Stop, car: Car) -> None:
         """Sets an empty general car to the good of its kind that a full car of would earn the

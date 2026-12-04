@@ -11,6 +11,8 @@ from railroads.sim.tiles import (
     BENCHMARK_YEAR,
     COAL_WINDS_DOWN,
     FIRST_YEAR,
+    PRICE_LEVEL,
+    SUPPLY_FALL,
     TILE_GOODS,
     TILE_OF,
     Board,
@@ -79,26 +81,26 @@ def test_the_base_levels_are_those_of_the_benchmark_year_as_the_world_grows_by_i
     assert levels == dict(BASE_LEVELS)
 
 
-def test_every_good_earns_its_base_price_in_the_benchmark_year() -> None:
+def test_every_good_earns_the_price_level_times_its_base_price_in_the_benchmark_year() -> None:
     boards = Tiles.until(BENCHMARK_YEAR).of_year(BENCHMARK_YEAR)
 
     earned = {tile: boards.price(TILE_GOODS[tile][0]) for tile in boards.supply}
 
-    assert earned == {tile: pytest.approx(1.0) for tile in boards.supply}
+    assert earned == {tile: pytest.approx(PRICE_LEVEL) for tile in boards.supply}
 
 
-def test_a_unit_earns_its_base_times_demand_over_supply_to_the_power_of_four_fifths() -> None:
+def test_a_unit_earns_demand_over_supply_to_the_power_of_four_fifths_less_for_more_supply() -> None:
     earned = price(4.0, 2.0)
 
-    assert earned == pytest.approx(0.5**0.8)
+    assert earned == pytest.approx(PRICE_LEVEL * 0.5**0.8 / 4.0**SUPPLY_FALL)
 
 
-def test_every_good_earns_its_base_price_before_the_first_year_of_the_boards() -> None:
+def test_every_good_earns_the_price_level_before_the_first_year_of_the_boards() -> None:
     tiles = Tiles.until(1900)
 
     earned = tiles.of_year(FIRST_YEAR - 1).price(Good.COAL)
 
-    assert earned == 1.0
+    assert earned == pytest.approx(PRICE_LEVEL)
 
 
 def test_every_tile_but_coal_makes_about_eight_and_all_are_wanted_about_five_times_by_2050() -> (
@@ -114,12 +116,17 @@ def test_every_tile_but_coal_makes_about_eight_and_all_are_wanted_about_five_tim
     assert wanted == {tile: pytest.approx(5.0, abs=0.1) for tile in Tile}
 
 
-def test_every_good_but_coal_earns_about_seven_tenths_of_its_base_price_by_2050() -> None:
-    boards = Tiles.until(2050).of_year(2050)
+def test_every_good_but_coal_earns_less_than_half_by_2050_of_what_it_did_at_the_start() -> None:
+    tiles = Tiles.until(2050)
+    start, end = tiles.of_year(FIRST_YEAR), tiles.of_year(2050)
 
-    earned = {tile: boards.price(TILE_GOODS[tile][0]) for tile in Tile if tile != Tile.COAL}
+    fell = {
+        tile: end.price(TILE_GOODS[tile][0]) / start.price(TILE_GOODS[tile][0])
+        for tile in start.supply
+        if tile != Tile.COAL
+    }
 
-    assert earned == {tile: pytest.approx(0.686, abs=0.01) for tile in earned}
+    assert all(share < 0.5 for share in fell.values())
 
 
 def test_coal_makes_less_and_earns_more_every_level_once_it_winds_down() -> None:

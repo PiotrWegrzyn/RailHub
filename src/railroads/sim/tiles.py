@@ -17,10 +17,12 @@ generation of wagons and its new tiles, on both boards at the lowest level on th
 good, the buildings that make it and those there only to buy it come into the game with its era:
 its tile's, or one of its own (GOOD_ERAS): silver and gold were dug long before steel came.
 
-What a unit of a tile's goods earns is its PRICE LIST: (demand ÷ supply) ** PRICE_POWER of its
-base, worked out from the levels alone, so it changes only when a tile goes up a level, and the
-player sees what a pick does to it before making it. A game's difficulty marks every price up by
-the same factor all game (Tiles.markup, railroads.sim.company.PRICE_FACTORS).
+What a unit of a tile's goods earns is its PRICE LIST: PRICE_LEVEL times (demand ÷ supply) **
+PRICE_POWER of its base, and that over supply ** SUPPLY_FALL, so prices start high while little is
+made and fall further the more the world makes, by more than half over the game. It is worked
+out from the levels alone, so it changes only when a tile goes up a level, and the player sees
+what a pick does to it before making it. A game's difficulty marks every price up or down by the
+same factor all game (Tiles.markup, railroads.sim.company.PRICE_FACTORS).
 
 A game's tiles are on the boards of the year it is in (Tiles); everything else asks for a year's
 (of_year), from the game in play (activate) or, with none, as the world grows by itself, every
@@ -145,6 +147,11 @@ SUPPLY_PICKS = 2
 DEMAND_PICKS = 1
 MOST_APART = 2
 PRICE_POWER = 0.8
+# How much more than its base a unit earns where its tile makes and is wanted its base, and how
+# much more of it every doubling of what its tile makes takes away, besides the demand over the
+# supply: a fifth at 0.31.
+PRICE_LEVEL = 1.67
+SUPPLY_FALL = 0.31
 BENCHMARK_YEAR = 1850
 
 
@@ -547,7 +554,7 @@ def demand_factor(tile: Tile, entry: int, level: int) -> float:
 
 def price(supply: float, demand: float) -> float:
     """How many times its base price a unit earns with so much made and wanted."""
-    return (demand / supply) ** PRICE_POWER
+    return PRICE_LEVEL * (demand / supply) ** PRICE_POWER / supply**SUPPLY_FALL
 
 
 @dataclass(frozen=True, slots=True)

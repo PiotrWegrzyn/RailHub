@@ -20,7 +20,13 @@ from railroads.catalogue import (
 )
 from railroads.land import NOVELTY_SHARE, TOP_UP_SHARE
 from railroads.sim.clock import END_YEAR, HISTORY_START
-from railroads.sim.company import BANKRUPT_MONTHS, BOOK_SHARE, TARGETS, Difficulty
+from railroads.sim.company import (
+    BANKRUPT_MONTHS,
+    BOOK_SHARE,
+    PRICE_FACTORS,
+    TARGETS,
+    Difficulty,
+)
 from railroads.sim.constructions import PORT_KINDS, BuildingKind
 from railroads.sim.fuel_market import fuel_of
 from railroads.sim.goods import (
@@ -90,7 +96,9 @@ GOAL_HELP = (
         f" {dollars(TARGETS[Difficulty.EASY])}, Normal {dollars(TARGETS[Difficulty.NORMAL])} or"
         f" Hard {dollars(TARGETS[Difficulty.HARD])}. The game tells you when your company is"
         f" first worth that much, and on 1 January {END_YEAR} whether it still is. Play goes on"
-        " after that."
+        " after that. The difficulty also sets what goods pay all game: Normal the prices on the"
+        f" boards, Easy {PRICE_FACTORS[Difficulty.EASY]:g} times them and Hard"
+        f" {PRICE_FACTORS[Difficulty.HARD]:g} times."
     ),
     (
         "Upkeep is charged whatever the cash, so it can go below nothing. The moment it does, the"
@@ -189,8 +197,10 @@ GOODS_NOTE = (
     f"A good's freight is what carrying a unit of it earns: {FREIGHT_SHARE:.0%} of its market"
     " price, paid for everything your stations hand out, what trains brought and what they"
     " gathered; buildings take only what they are short of. Passengers and mail pay their freight"
-    " up to as many as the buildings around a stop send a month. What your own buildings put"
-    " into your stations is sold to them at the market price."
+    " up to as many as the buildings around a stop want: what they send a month and what was"
+    " left of that over the two months before. What your own buildings put into your stations is"
+    " sold to them at the market price, and goes first to a train of yours waiting there to load"
+    " it. A building you control can reserve its goods for your trains in its Shares drawer."
 )
 
 
