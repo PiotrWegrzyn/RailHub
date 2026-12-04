@@ -1330,8 +1330,10 @@ class Railway:
 
     def _keep_on_track(self, train: Train, signals: Signals) -> None:
         """Once track has changed, finds the train a new way on if the way set for it runs where
-        track is no longer laid (_take_quickest); while no track leads on it is stranded, standing
-        where it is until track changes again."""
+        track is no longer laid (_take_quickest); one still partly in the station it set off
+        from with no way on from where it stands sets off from its platform again
+        (_set_off_again); while no track leads on it is stranded, standing where it is until
+        track changes again."""
         version = self.constructions.railway_version
         if train.laid_for == version:
             return
@@ -1347,8 +1349,44 @@ class Railway:
             cells = self.constructions.station_cells(
                 self.constructions.main_station(there) or there
             )
-        if self._take_quickest(train, signals, cells, lost=True):
+        looked = self._take_quickest(train, signals, cells, lost=True)
+        if (train.stranded or not looked) and self._set_off_again(train, signals, cells):
+            looked, train.stranded = True, False
+        if looked:
             train.laid_for = version
+
+    def _set_off_again(self, train: Train, signals: Signals, cells: list[Cell]) -> bool:
+        """Sets a train still partly in the station it set off from, on a leg to a stop, off
+        again from its platform the quickest way to one of the station's cells it is bound for,
+        giving up the track it holds, as its way on is gone; whether there was a way."""
+        path = train.path
+        if train.shed or len(path) < 2:
+            return False
+        ends = self.network.ends(train)
+        out = next(
+            (
+                ends[k]
+                for k in range(len(path) - 1)
+                if not self.network.passing(_middle(path[k], path[k + 1]))[0]
+            ),
+            None,
+        )
+        if out is None or train.along - train.length >= out - 1e-6:
+            return False
+        engine = ENGINES[train.engine]
+        here = self.network.cell_at(path[0])
+        there = train.stops[train.heading % len(train.stops)].cell
+        way = self.route(here, there, engine.electric, engine.maglev)
+        if way is None:
+            return False
+        train.path = []
+        signals.leave(train)
+        train.path, train.speeds = way
+        train.claims_for = train.path
+        train.along = train.pace = 0.0
+        if len(cells) > 1:
+            self._take_quickest(train, signals, cells)
+        return True
 
     def _still_laid(self, train: Train) -> bool:
         """Whether the way set for the train runs on what is built now from the cell its front
