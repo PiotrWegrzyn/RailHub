@@ -43,13 +43,14 @@ from railroads.ui.main_menu import (
     draw_version,
 )
 from railroads.ui.map_view import MapView
+from railroads.ui.palette import BRONZE, CREAM, INK, MUTED, TRACK, WALNUT
 from railroads.ui.picture_show import PictureShow
 from railroads.ui.pixel import ground_shader
 from railroads.ui.pixel.gl_util import free_textures
 from railroads.ui.reports_window import ReportsWindow
 from railroads.ui.save_files import IN_BROWSER
 from railroads.ui.saves_window import SavesWindow
-from railroads.ui.theme import BRASS, apply_theme, color_u32
+from railroads.ui.theme import apply_theme, color_u32
 from railroads.ui.tiles_window import TilesWindow
 from railroads.ui.top_bar import draw_pause_banner, draw_top_bar
 from railroads.ui.tutorial_panel import draw_tutorial
@@ -59,11 +60,14 @@ from railroads.ui.workers import FRAME_SECONDS, FrameWorker, submit_steps, worke
 
 # How long a notice such as "Autosaved" stays in the top bar.
 NOTICE_SECONDS = 4.0
-WAITING_WIDTH = 320.0
-# The panel the waiting screen's lines sit on over a picture of the map: how far it reaches past
-# them, and its colour.
-PANEL_MARGIN = 12.0
-PANEL_COLOUR = (0.11, 0.1, 0.09, 0.85)
+WAITING_WIDTH = 360.0
+# The waiting screen, in the kit of the game's windows (railroads.ui.kit): walnut behind a cream
+# card with a bronze rim, PANEL_MARGIN round its lines, and a bar of BAR_HEIGHT, bronze filling a
+# beige track.
+PANEL_MARGIN = 18.0
+PANEL_ROUNDING = 12.0
+PANEL_RIM = 2.0
+BAR_HEIGHT = 10.0
 # A new game opens on the middle of the map at this zoom, as the pictures of its history show it.
 OPENING_ZOOM = ZOOM_CELL_WIDTHS.index(PIXEL_CELL_WIDTH)
 # The window's size when the game opens.
@@ -680,14 +684,11 @@ class Shell:
             self.app.finish_autosave()
         self.app = app
         freeze_garbage()
-        if self._new_game_on is not None:
-            size = imgui.get_io().display_size
-            # The see-through background as it shows over the black behind every window.
-            bg = imgui.get_style_color_vec4(imgui.Col_.window_bg.value)
-            colour = imgui.get_color_u32(imgui.ImVec4(bg.x * bg.w, bg.y * bg.w, bg.z * bg.w, 1.0))
-            self._shatter = Shatter(
-                size.x, size.y, colour, self._labels, pictures=self._show.textures
-            )
+        # The waiting screen breaks up over the game, whether it was set up or loaded.
+        size = imgui.get_io().display_size
+        self._shatter = Shatter(
+            size.x, size.y, color_u32(WALNUT), self._labels, pictures=self._show.textures
+        )
 
     def _failed(self, message: str) -> None:
         if self.app is not None:
@@ -721,56 +722,68 @@ class Shell:
                 hello_imgui.get_runner_params().app_shall_exit = True
 
     def _draw_waiting(self) -> None:
+        """The waiting screen: walnut, or the pictures of the map growing, behind a cream card
+        holding what is being done, the bar of how far it has got and a tip; each of them a
+        Label the screen breaks up into once the game shows (Shatter)."""
         width, height = imgui.get_window_size()
+        origin = imgui.get_window_pos()
         draw_list = imgui.get_window_draw_list()
-        self._show.draw(draw_list, imgui.get_window_pos(), (width, height))
+        draw_list.add_rect_filled(origin, (origin.x + width, origin.y + height), color_u32(WALNUT))
+        self._show.draw(draw_list, origin, (width, height))
         year = self._show.year
         draw_list.channels_split(2)
         draw_list.channels_set_current(1)
-        imgui.set_cursor_pos((width / 2 - WAITING_WIDTH / 2, height / 2 - 24))
-        imgui.begin_group()
         dots = "." * (1 + int(time.monotonic() * 2) % 3)
-        self._labels = [
-            self._text(f"{self._waiting_line()}{dots:<3}", imgui.ImVec4(*BRASS)),
-            self._text(
-                self._progress or " ", imgui.get_style_color_vec4(imgui.Col_.text_disabled.value)
-            ),
-        ]
-        if year is not None:
-            self._labels.append(self._text(f"The map in {year}", imgui.ImVec4(*BRASS)))
-        if self._done is not None:
-            corner = imgui.get_cursor_screen_pos()
-            imgui.progress_bar(self._done, imgui.ImVec2(WAITING_WIDTH, 0))
-            bar_height = imgui.get_item_rect_size().y
-            self._labels += [
-                Label(corner.x, corner.y, WAITING_WIDTH, bar_height,
-                      imgui.get_color_u32(imgui.Col_.frame_bg.value)),
-                Label(corner.x, corner.y, WAITING_WIDTH * self._done, bar_height,
-                      imgui.get_color_u32(imgui.Col_.plot_histogram.value)),
-            ]  # fmt: skip
+        work = f"{self._waiting_line()}{dots:<3}"
+        progress = self._progress or " "
+        shown_year = None if year is None else f"The map in {year}"
+        tip = None
         if self._tips:
-            tip = tip_shown(self._tips, time.monotonic() - self._began)
-            self._labels.append(
-                self._text(
-                    f"Tip: {tip}",
-                    imgui.get_style_color_vec4(imgui.Col_.text_disabled.value),
-                )
-            )
+            tip = f"Tip: {tip_shown(self._tips, time.monotonic() - self._began)}"
+        lines = [line for line in (work, progress, shown_year, tip) if line is not None]
+        inner = max(WAITING_WIDTH, *(imgui.calc_text_size(line).x for line in lines))
+        imgui.set_cursor_pos((width / 2 - inner / 2, height / 2 - 40))
+        imgui.begin_group()
+        self._labels = [
+            self._text(work, imgui.ImVec4(*INK)),
+            self._text(progress, imgui.ImVec4(*MUTED)),
+        ]
+        if shown_year is not None:
+            self._labels.append(self._text(shown_year, imgui.ImVec4(*INK)))
+        if self._done is not None:
+            imgui.dummy((0, 4))
+            corner = imgui.get_cursor_screen_pos()
+            imgui.dummy((inner, BAR_HEIGHT))
+            track, fill = color_u32(TRACK), color_u32(BRONZE)
+            rounding = BAR_HEIGHT / 2
+            end = (corner.x + inner, corner.y + BAR_HEIGHT)
+            draw_list.add_rect_filled(corner, end, track, rounding)
+            filled = (corner.x + inner * self._done, corner.y + BAR_HEIGHT)
+            if self._done > 0:
+                draw_list.add_rect_filled(corner, filled, fill, rounding)
+            self._labels += [
+                Label(corner.x, corner.y, inner, BAR_HEIGHT, track),
+                Label(corner.x, corner.y, inner * self._done, BAR_HEIGHT, fill),
+            ]
+            imgui.dummy((0, 4))
+        if tip is not None:
+            self._labels.append(self._text(tip, imgui.ImVec4(*MUTED)))
         imgui.end_group()
-        if year is not None:
-            draw_list.channels_set_current(0)
-            top_left, bottom_right = imgui.get_item_rect_min(), imgui.get_item_rect_max()
-            panel = Label(
-                top_left.x - PANEL_MARGIN,
-                top_left.y - PANEL_MARGIN,
-                bottom_right.x - top_left.x + 2 * PANEL_MARGIN,
-                bottom_right.y - top_left.y + 2 * PANEL_MARGIN,
-                color_u32(PANEL_COLOUR),
-            )
-            draw_list.add_rect_filled(
-                (panel.x, panel.y), (panel.x + panel.width, panel.y + panel.height), panel.colour
-            )
-            self._labels.insert(0, panel)
+        draw_list.channels_set_current(0)
+        top_left, bottom_right = imgui.get_item_rect_min(), imgui.get_item_rect_max()
+        left, top = top_left.x - PANEL_MARGIN, top_left.y - PANEL_MARGIN
+        right = top_left.x + inner + PANEL_MARGIN
+        bottom = bottom_right.y + PANEL_MARGIN
+        panel = Label(left, top, right - left, bottom - top, color_u32(CREAM))
+        draw_list.add_rect_filled((left, top), (right, bottom), panel.colour, PANEL_ROUNDING)
+        draw_list.add_rect(
+            (left, top),
+            (right, bottom),
+            color_u32(BRONZE),
+            rounding=PANEL_ROUNDING,
+            thickness=PANEL_RIM,
+        )
+        self._labels.insert(0, panel)
         draw_list.channels_merge()
         draw_version()
 
