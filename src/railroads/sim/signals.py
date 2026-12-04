@@ -721,6 +721,14 @@ class Signals:
         it wherever they all stopped: each as far as the way set for it lets it, or close
         behind the one before; none behind a train that reaches its last stop, which leaves the
         track there."""
+        stand = self._stood_behind(stop, leaders)
+        if stand >= stop - SAME:
+            return True
+        return stand > train.along and self._on_double(crossings, stand - train.length, stand)
+
+    def _stood_behind(self, stop: float, leaders: dict[int, tuple[Train, float]]) -> float:
+        """How far along its path a train whose way is set up to `stop` would stand behind
+        these trains wherever they all stopped (_clear_behind)."""
         stand = stop
         before: Train | None = None
         for other, offset in sorted(leaders.values(), key=lambda pair: -(pair[0].along + pair[1])):
@@ -732,9 +740,18 @@ class Signals:
             before = other
         if before is not None:
             stand -= before.length + FOLLOW_GAP
-        if stand >= stop - SAME:
-            return True
-        return stand > train.along and self._on_double(crossings, stand - train.length, stand)
+        return stand
+
+    def _comes_out(self, train: Train) -> bool:
+        """Whether a train setting off from a stop would come out of it whole wherever the
+        trains going its way ahead of it on the way set for it stopped: one held in it by a
+        train waiting at a signal is still waiting for its way out."""
+        length = self.network.length(train)
+        stop = length if train.cleared >= length - SAME else train.cleared - SIGNAL_GAP
+        leaders: dict[int, tuple[Train, float]] = {}
+        for claim in train.claims:
+            leaders |= self._going_my_way(train, _crossing(claim))
+        return self._stood_behind(stop, leaders) >= train.length - SAME
 
     def _take_ground(self, train: Train) -> None:
         """Has a train standing where it was not let on hold the track under it and the rest of
@@ -835,26 +852,27 @@ class Signals:
         # along this train's path than along theirs each place lies: it may not be set a way past
         # where theirs is set.
         # A train it ran on beside on the other track of quadruple track it no longer follows.
+        # A train put first takes the way from every other train but those, which it can't pass.
         leaders: dict[int, tuple[Train, float]] = {}
         for held in train.claims:
             crossing = _crossing(held)
             leaders = self._still_ahead(leaders, crossing)
             leaders |= self._going_my_way(train, crossing)
-        if train.first:
-            for crossing in wanted:
-                holder = self._holder(train, crossing, follow=True)
-                while holder is not None and self._give_way(holder, crossing):
-                    holder = self._holder(train, crossing, follow=True)
-            return None
         for crossing in wanted:
             leaders = self._still_coming(self._still_ahead(leaders, crossing), crossing)
-            holder = self._holder(train, crossing, follow=True)
+            holder = None if train.first else self._holder(train, crossing, follow=True)
             alongside = self._going_my_way(train, crossing)
             if holder is None and not leaders.keys() <= alongside.keys():
                 holder = next(iter(leaders.values()))[0]
             if holder is not None:
                 return holder
             leaders |= alongside
+        if train.first:
+            for crossing in wanted:
+                holder = self._holder(train, crossing, follow=True)
+                while holder is not None and self._give_way(holder, crossing):
+                    holder = self._holder(train, crossing, follow=True)
+            return None
         if leaders and not self._clear_behind(train, crossings, stop, leaders):
             return max(leaders.values(), key=lambda pair: pair[0].along + pair[1])[0]
         for leader, _ in leaders.values():
@@ -1118,16 +1136,18 @@ class Signals:
 
     def limit(self, train: Train) -> tuple[float, Train | None]:
         """How far along its path the train may run on the way set for it, FOLLOW_GAP short of
-        the tail of any train going its way ahead of it on track they share, and never past its
-        front, as in a station where it could otherwise pass the train it was let on behind;
-        with that train."""
+        the tail of any train going its way ahead of it on track they share, but for one beside
+        it on the other track of quadruple track (Blocks.apart), and never past its front, as in
+        a station where it could otherwise pass the train it was let on behind; with that
+        train."""
         length = self.network.length(train)
         limit = length if train.cleared >= length - SAME else train.cleared - SIGNAL_GAP
         ahead = None
         for claim in train.claims:
             cell, entry, exit_, start, _, _, lane = claim
             for other, other_entry, other_exit, other_start, other_lane in self._held.get(cell, ()):
-                if other is train:
+                ways = (entry, exit_), (other_entry, other_exit)
+                if other is train or self.blocks.apart(cell, *ways, (lane, other_lane)):
                     continue
                 if (other_entry, other_exit) != (entry, exit_):
                     stand = self._behind_on(
@@ -1153,12 +1173,14 @@ class Signals:
 
     def _behind_leaving(self, train: Train, limit: float) -> tuple[float, Train | None]:
         """How far along its path a train may run behind a train going its way that sets off
-        from a stop the train comes to, or sets off from ahead of it (_leads), its way on set,
-        and has not yet come out of it whole: FOLLOW_GAP short of that train's tail, the part of
-        it still in the stop counted as standing back from where it set off, the way the train
-        comes in, so its cars never come out where the train stands. A train still waiting for
-        its way out holds no one back, so stops still hold any number of trains and none waits
-        on another for ever."""
+        from a stop ahead of it (_leads, so of two level there the same one as on the track out),
+        its way on set, and has not yet come out of it whole: FOLLOW_GAP short of that train's
+        tail, the part of it still in the stop counted as standing back from where it set off,
+        the way the train comes in, so its cars never come out where the train stands. A train
+        still waiting for its way out holds no one back, nor does one that wherever the trains
+        ahead of it stopped would not come out whole (_comes_out), nor one coming out beside it
+        on the other track of quadruple track (_beside), so stops still hold any number of
+        trains and none waits on another for ever."""
         if not self._leaving or len(train.path) < 2:
             return limit, None
         path, ends = train.path, self.network.ends(train)
@@ -1171,16 +1193,29 @@ class Signals:
             for other in self._leaving.get(_rounded(point), ()):
                 if other is train or not leaving(other):
                     continue
-                if k == 0 and not self._leads(other, train, other.along - train.along, 0.0):
+                if not self._leads(other, train, ends[k] + other.along - train.along, ends[k]):
                     continue
                 way_in = _way(path[k - 1], point) if k else _way(point, path[1])
                 way_out = _way(other.path[0], other.path[1])
                 if way_in[0] * way_out[0] + way_in[1] * way_out[1] <= 0:
                     continue
+                if self._beside(train, other, ends[k]) or not self._comes_out(other):
+                    continue
                 behind = ends[k] + other.along - other.length - FOLLOW_GAP
                 if behind < stand:
                     stand, found = behind, other
         return stand, found
+
+    def _beside(self, train: Train, other: Train, at: float) -> bool:
+        """Whether the way set for a train from this place along its path, where another train
+        sets off from a stop, runs out of the stop beside the way set for that one, on the other
+        track of quadruple track (Blocks.apart): two trains each way come out at once."""
+        mine = next((c for c in train.claims if c[3] >= at - SAME and not c[5]), None)
+        theirs = min((c for c in other.claims if not c[5]), key=lambda c: c[3], default=None)
+        if mine is None or theirs is None or mine[0] != theirs[0]:
+            return False
+        ways = (mine[1], mine[2]), (theirs[1], theirs[2])
+        return self.blocks.apart(mine[0], *ways, (mine[6], theirs[6]))
 
 
 def leaving(train: Train) -> bool:
