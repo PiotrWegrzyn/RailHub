@@ -70,7 +70,9 @@ from railroads.ui.pixel.art.industry import (
     SUGAR_BEET,
     SUGAR_BLUE,
     SUGAR_BRICK,
+    SUGAR_CARAMEL,
     SUGAR_CREAM,
+    SUGAR_RENDER,
     SUGAR_WHITE,
     SUGI,
     TAR,
@@ -599,8 +601,6 @@ def _food_fruit(
                 p.blob(cx - 0.13 * m, cy - 0.15 * m, cx, cy - 0.03 * m, shade(colour, 1.22))
 
 
-SUGAR_RENDER: RGB = (238, 236, 228)
-
 SUGAR_WATER: RGB = (78, 124, 150)
 
 
@@ -616,14 +616,18 @@ def _sugar_block(
     white: bool,
 ) -> Top:
     """A refinery block `length` by `depth` m and `high` m to its cornice, centred on (x, y), in
-    bays 2.5 m wide: of warm red brick banded in white at every floor or, if `white`, rendered
+    bays 2.5 m wide: of cream-white brick banded in caramel at every floor or, if `white`, rendered
     white and banded in sugarloaf blue; rows of sash windows in white surrounds, a ground floor
     rendered white with blue shutters, a blue name board across `board` of it, and in bay `door`
     a white-arched dispatch door with blue leaves and blue taking-in doors stacked over it up to
     a hoist in a hood on the eaves with a sack on its rope; a slate roof with a louvred white
     ventilator along its ridge."""
     m = METRE
-    wall, band = (SUGAR_RENDER, SUGAR_BLUE) if white else (SUGAR_BRICK, SUGAR_WHITE)
+    wall, band, foot = (
+        (SUGAR_RENDER, SUGAR_BLUE, SUGAR_BLUE)
+        if white
+        else (SUGAR_BRICK, SUGAR_CARAMEL, SUGAR_WHITE)
+    )
     top = p.hall(x, y, length * m, depth * m, high * m, wall, None)
     left, front, right, _ = top
     _plinth(p, top, high * m, SUGAR_BLUE if white else wall, 1.0 * m, 0.6, 0.45)
@@ -637,8 +641,8 @@ def _sugar_block(
         (front, right, 0.8, round(depth / 2.4), depth),
     ):
         stripe = shade(band, tone)
-        _patch(p, a, b, (0, 1), (0, 0.8 * m), stripe)
-        _patch(p, a, b, (0, 1), (0.8 * m, 0.95 * m), shade(wall, 0.62 * tone))
+        _patch(p, a, b, (0, 1), (0, 0.8 * m), shade(foot, tone))
+        _patch(p, a, b, (0, 1), (0.8 * m, 0.95 * m), shade(band, 0.62 * tone if white else tone))
         for h in heads[:-1]:
             _patch(p, a, b, (0, 1), ((h + 2.1) * m, (h + 2.32) * m), stripe)
         _patch(p, a, b, (0, 1), (ground * m, (high - 0.95) * m), shade(SUGAR_WHITE, 0.94 * tone))
@@ -737,7 +741,7 @@ def _sugar_block(
 
 def _sugar_char_house(p: Painter, x: float, y: float, side: float, high: float) -> Top:
     """A char house for the bone-char filters, a cream-brick tower `side` m square and `high` m to
-    its eaves centred on (x, y): banded in red brick every five and a half metres with white
+    its eaves centred on (x, y): banded in caramel brick every five and a half metres with white
     corner strips, pairs of tall white-framed windows, louvred openings at its top, a blue door
     in a white arch, and a slate pyramid roof with a gilt ball on its point."""
     m = METRE
@@ -745,7 +749,7 @@ def _sugar_char_house(p: Painter, x: float, y: float, side: float, high: float) 
     t_left, t_front, t_right, _ = tower
     _plinth(p, tower, high * m, SUGAR_CREAM, 1.0 * m)
     for a, b, tone in ((t_left, t_front, 1.0), (t_front, t_right, 0.8)):
-        brick = shade(SUGAR_BRICK, tone)
+        brick = shade(SUGAR_CARAMEL, tone)
         _patch(p, a, b, (0, 1), (0, 0.7 * m), shade(SUGAR_WHITE, tone))
         _patch(p, a, b, (0, 1), (0.7 * m, 0.85 * m), brick)
         for drop in np.arange(5.2, high - 3, 5.4):
