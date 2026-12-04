@@ -400,7 +400,7 @@ def test_the_tutorial_plays_through_to_the_end_with_the_year_going_by(context: N
 
     def buying() -> None:
         view.build.trains.open = True
-        view.build.trains.buy.open = True
+        view.build.trains.buy.open_for(game.railway.schedules.all[0])
 
     frame(app)
     do_next()

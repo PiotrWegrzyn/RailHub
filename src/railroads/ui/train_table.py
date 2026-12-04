@@ -29,7 +29,7 @@ from railroads.ui.theme import (
     draw_small_car,
     tip,
 )
-from railroads.words import dollars, plural
+from railroads.words import dollars, plural, tonnes_text
 
 # The frame round an engine's picture, by its train's category; normal trains have none.
 CATEGORY_COLOURS = {
@@ -66,10 +66,12 @@ COLUMNS = (
     Column("", 22.0),
     Column("Train", 3.0, stretch=True),
     Column("Schedule", 1.2, stretch=True),
+    Column("Load", 96.0),
     Column("Last round", 78.0),
     Column("Cars", 0.0),
 )
-PICK, TRAIN, SCHEDULE, LAST_ROUND, CARRYING = range(len(COLUMNS))
+PICK, TRAIN, SCHEDULE, LOAD, LAST_ROUND, CARRYING = range(len(COLUMNS))
+LOAD_TIP = "What its cars and their load weigh now, against the most its engine pulls"
 LAST_ROUND_TIP = (
     "What its last whole round earned: its cargo's worth where it was unloaded,\n"
     "less its fuel and car trips"
@@ -92,6 +94,9 @@ class Row:
     carrying: tuple[tuple[Good, float], ...] = ()
     wagons: tuple[Car, ...] = ()
     last_round: float | None = None
+    # What its cars weigh now and the most its engine pulls, in tonnes.
+    tonnes: float = 0.0
+    most: float = 0.0
 
 
 def row_pitch() -> float:
@@ -146,6 +151,8 @@ def train_rows(railway: Railway, titles: dict[str, str]) -> list[Row]:
                 carried(train),
                 tuple(train.cars),
                 train.last_round,
+                train.tonnes,
+                railway.max_pull(train.engine),
             )
         )
     return rows
@@ -157,6 +164,7 @@ def sort_rows(rows: list[Row], column: int, descending: bool) -> list[Row]:
     keys: dict[int, Callable[[Row], object]] = {
         TRAIN: lambda r: r.title.casefold(),
         SCHEDULE: lambda r: r.schedule.casefold(),
+        LOAD: lambda r: r.tonnes,
         LAST_ROUND: lambda r: -math.inf if r.last_round is None else r.last_round,
         CARRYING: lambda r: sum(load for _, load in r.carrying),
     }
@@ -248,9 +256,11 @@ class TrainTable:
         picking: bool = True,
         schedules: bool = True,
         rows_shown: int = 0,
+        loads: bool = False,
     ) -> tuple[str | None, bool]:
         """The table of the rows of the schedule shown, sorted, with boxes picking trains if
-        `picking` and the schedule each runs if `schedules`; with `rows_shown` only so many rows
+        `picking`, the schedule each runs if `schedules` and what each weighs against the most
+        its engine pulls if `loads`; with `rows_shown` only so many rows
         high, scrolling the rest under its frozen headers. Returns the train clicked, if any, and
         whether it was clicked twice."""
         clicked, twice = None, False
@@ -285,6 +295,7 @@ class TrainTable:
             imgui.table_setup_column(column.title, own, width)
         imgui.table_set_column_enabled(PICK, picking)
         imgui.table_set_column_enabled(SCHEDULE, schedules)
+        imgui.table_set_column_enabled(LOAD, loads)
         self._draw_headers(picking)
         specs = imgui.table_get_sort_specs()
         if specs is not None and specs.specs_count:
@@ -375,6 +386,9 @@ class TrainTable:
             _cell(SCHEDULE, shown, TEXT_DIM)
             if shown != schedule:
                 tip(schedule)
+        if imgui.table_set_column_index(LOAD):
+            _cell(LOAD, f"{tonnes_text(row.tonnes)} / {tonnes_text(row.most)} t", TEXT_DIM)
+            tip(LOAD_TIP)
         if row.last_round is None:
             _cell(LAST_ROUND, "-", TEXT_DIM)
         else:

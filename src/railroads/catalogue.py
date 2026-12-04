@@ -34,14 +34,11 @@ from railroads.words import dollars, tonnes_text
 
 
 def fuel_use(engine: Engine, per_cell: float | None = None) -> str:
-    """How much fuel an engine burns a cell half loaded, and what that costs now if given."""
-    text = f"{engine.burn:.2g} {fuel_of(engine).value} a cell"
-    return text if per_cell is None else f"{text}, {fuel_cost(per_cell)}"
-
-
-def fuel_cost(per_cell: float) -> str:
-    """What an engine's fuel for a cell costs now."""
-    return f"about {dollars(per_cell)} a cell now"
+    """How much fuel an engine burns a cell half loaded, with what that costs now if given."""
+    burnt = f"{engine.burn:.2g} {fuel_of(engine).value}"
+    if per_cell is None:
+        return f"{burnt} a cell"
+    return f"{burnt} ({dollars(per_cell)}) a cell"
 
 
 def engine_range(engine: Engine) -> str:
@@ -82,40 +79,42 @@ def track_needed(engine: Engine) -> list[str]:
 FIGURE_TIPS = {
     "Pulls at most": "The heaviest train it pulls, and how much slower it runs pulling that",
     "Up to speed in": "How long it takes to reach its top speed, whatever it pulls",
-    "Burns": "Fuel it burns for a cell half loaded: more fully loaded, less empty",
-    "Fuel costs": "What the fuel it burns for a cell half loaded costs at today's price",
+    "Burns": "Fuel it burns for a cell half loaded, and what that costs at today's price: more\n"
+    "fully loaded, less empty",
     "Range": "How far it runs between refuelling stops",
     "Cars": "The newest generation of cars it pulls",
-    "On sale from": "The supply tile level that put it on sale",
+    "On sale from": "The supply tile level that puts it on sale",
+    "First built": "The year the first one was built",
 }
+# The figures saying where an engine comes from rather than what it can do.
+ORIGIN_FIGURES = ("On sale from", "First built")
 
 
 def engine_figures(
     engine: Engine, per_cell: float | None = None, opened: tuple[Tile, int] | None = None
 ) -> list[tuple[str, str]]:
-    """What an engine can do, as labels and values for its table on the screen, with what its
-    fuel for a cell costs now and the supply tile level that put it on sale if given."""
-    figures = []
-    if opened is not None:
-        tile, level = opened
-        figures.append(("On sale from", f"{tile.value.capitalize()} supply {level}"))
-    figures += [
-        ("First built", str(engine.year)),
-        ("Power", engine.power.value.capitalize()),
-        ("Top speed", f"{engine.kmh:.0f} km/h"),
+    """What an engine can do, as labels and values for its cards on the screen, three to a row:
+    what it pulls, how far and fast it runs, and what drives it and its fuel, with what that
+    costs now if given; then the supply tile level that puts it on sale if given and the year
+    it was first built (ORIGIN_FIGURES)."""
+    figures = [
         ("Pulls up to", cars_pulled(engine)),
         ("Pulls at most", most_pulled(engine)),
-        ("Up to speed in", f"{engine.pickup:g} s"),
-        ("Price", dollars(engine.price)),
-        ("Burns", fuel_use(engine)),
-        *([] if per_cell is None else [("Fuel costs", fuel_cost(per_cell))]),
+        ("Cars", f"Generation {engine.top_generation} at most"),
         ("Range", engine_range(engine)),
+        ("Top speed", f"{engine.kmh:.0f} km/h"),
+        ("Up to speed in", f"{engine.pickup:g} s"),
+        ("Power", engine.power.value.capitalize()),
+        ("Burns", fuel_use(engine, per_cell)),
     ]
-    figures.append(("Cars", f"Generation {engine.top_generation} at most"))
     fares = fares_note(engine)
     if fares is not None:
         figures.append(("Fares", fares))
     figures += [("Runs on", f"{track} track only") for track in track_needed(engine)]
+    if opened is not None:
+        tile, level = opened
+        figures.append(("On sale from", f"{tile.value.capitalize()} supply {level}"))
+    figures.append(("First built", str(engine.year)))
     return figures
 
 
