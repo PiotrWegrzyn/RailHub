@@ -49,6 +49,7 @@ DRAWN_BY: Mapping[Points, Mapping[Points, float]] = MappingProxyType(
         Points.POPULATION: {Points.POPULATION: 7.0, Points.INDUSTRY: 2.0},
         Points.FOOD: {Points.FOOD: 1.0, Points.POPULATION: 1.0},
         Points.ORE: INDUSTRIAL,
+        Points.OIL: INDUSTRIAL,
         Points.TIMBER: INDUSTRIAL,
         Points.TRADE: INDUSTRIAL,
         Points.INDUSTRY: INDUSTRIAL,
@@ -72,13 +73,13 @@ ANIMALS_DRAW = 2.0
 
 
 # Kinds drawn by other points than the rest of their kind of points (refineries by the oil wells
-# and mines and the ports around them, butchers by people and the animal farms), and kinds that
+# and the ports around them, butchers by people and the animal farms), and kinds that
 # keep away
 # from some: their whole chance is divided by one plus the points they shun around them, each
 # times its weight, so heavy works stay out of towns.
 DRAWN_BY_KIND: Mapping[BuildingKind, Mapping[Channel, float]] = MappingProxyType(
     {
-        BuildingKind.REFINERY: {Points.ORE: 1.0, Points.TRADE: 2.0},
+        BuildingKind.REFINERY: {Points.OIL: 1.0, Points.TRADE: 2.0},
         BuildingKind.FACTORY: {Points.POPULATION: 1.0, Points.INDUSTRY: 1.5},
         BuildingKind.BAKERY: {Points.POPULATION: 1.0},
         BuildingKind.MEAT_FACTORY: {
