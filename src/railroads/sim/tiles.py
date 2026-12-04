@@ -15,7 +15,8 @@ level below takes away its share of the years before (BEFORE_BASE).
 Once every supply tile reaches the level of the next era (ERAS), the era comes with the next
 generation of wagons and its new tiles, on both boards at the lowest level on that board. A
 good, the buildings that make it and those there only to buy it come into the game with its era:
-its tile's, or one of its own (GOOD_ERAS): silver and gold were dug long before steel came.
+its tile's, or one of its own (GOOD_ERAS): silver and gold were dug long before steel came, and
+guns are forged from steel from the era steel comes in.
 
 What a unit of a tile's goods earns is its PRICE LIST: PRICE_LEVEL times (demand ÷ supply) **
 PRICE_POWER of its base, and that over supply ** SUPPLY_FALL, so prices start high while little is
@@ -391,13 +392,15 @@ _LUXURIES = (
 class Orders:
     """What every level a supply tile goes up puts up on the map (railroads.sim.growth): `each`
     buildings drawn from its pool by rarity (railroads.sim.rarity.colour_shares), a kind listed
-    twice twice as likely; from level `closes_from` on it puts up none and closes `closes` of
-    the pool's buildings instead."""
+    twice twice as likely, as their big works with `big` (railroads.sim.constructions.MERGED);
+    from level `closes_from` on it puts up none and closes `closes` of the pool's buildings
+    instead."""
 
     each: int
     pool: tuple[BuildingKind, ...]
     closes_from: int | None = None
     closes: int = 0
+    big: bool = False
 
     def closing(self, level: int) -> int:
         """How many of the pool's buildings a level the tile reaches closes."""
@@ -414,7 +417,7 @@ COAL_WINDS_DOWN = 31
 
 # What a supply level of each tile puts up, drawn from its pool by rarity: a coal mine until coal
 # winds down, four of the raw producers of ore and stone, three of wood, five farms, two herds,
-# food and household makers or mail works two at a time and one of every other tile's.
+# two mail works, one big food or household works and one of every other tile's.
 SUPPLY_ORDERS: Mapping[Tile, Orders] = MappingProxyType(
     {
         T.COAL: Orders(1, (K.MINE,), closes_from=COAL_WINDS_DOWN, closes=2),
@@ -423,7 +426,7 @@ SUPPLY_ORDERS: Mapping[Tile, Orders] = MappingProxyType(
         T.FARMING: Orders(5, _FARMING),
         T.ANIMALS: Orders(2, _ANIMALS),
         T.FOOD: Orders(
-            2,
+            1,
             (
                 K.BAKERY,
                 K.MEAT_FACTORY,
@@ -443,9 +446,10 @@ SUPPLY_ORDERS: Mapping[Tile, Orders] = MappingProxyType(
                 K.SOY_SAUCE_BREWERY,
                 K.COLA_BOTTLER,
             ),
+            big=True,
         ),
         T.HOUSEHOLD: Orders(
-            2,
+            1,
             (
                 K.COTTON_FIELD,
                 K.TEXTILE_MILL,
@@ -460,6 +464,7 @@ SUPPLY_ORDERS: Mapping[Tile, Orders] = MappingProxyType(
                 K.FACTORY,
                 K.SHIPYARD,
             ),
+            big=True,
         ),
         T.PASSENGERS: Orders(0, ()),
         T.MAIL: Orders(2, (K.PAPER_MILL, K.PRINTING_WORKS)),
@@ -819,7 +824,9 @@ def opened_from(kind: BuildingKind, need: Need) -> str:
 TILE_ERAS: Mapping[Tile, int] = MappingProxyType(
     {tile: number for number, era in enumerate(ERAS, 1) for tile in era.tiles}
 )
-GOOD_ERAS: Mapping[Good, int] = MappingProxyType({G.PLANES: 5, G.TANKS: 5, G.SILVER: 1, G.GOLD: 1})
+GOOD_ERAS: Mapping[Good, int] = MappingProxyType(
+    {G.PLANES: 5, G.TANKS: 5, G.SILVER: 1, G.GOLD: 1, G.GUNS: 2}
+)
 # Buildings there only to buy a later era's goods, which come in with them.
 ERA_BUYERS = frozenset({K.CAR_DEALER})
 # Kinds of building that come in an era of their own: coal power plants with the third, diesel

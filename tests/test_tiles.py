@@ -213,7 +213,7 @@ def test_the_era_brings_its_generation_of_wagons_and_news() -> None:
     assert news == [
         (
             "A new era: wagons of generation 2 and new tiles: oil and fuel, steel and metals. "
-            "From now on buildings make iron ore, oil, steel, fuel, gas."
+            "From now on buildings make iron ore, oil, steel, fuel, gas, guns."
         )
     ]
 
