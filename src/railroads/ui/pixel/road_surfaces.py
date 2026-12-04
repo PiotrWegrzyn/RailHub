@@ -12,18 +12,21 @@ from dataclasses import dataclass
 import numpy as np
 import numpy.typing as npt
 
-from railroads.sim.constructions import Building, BuildingKind, Constructions
+from railroads.sim.constructions import BuildingKind, Constructions
 from railroads.sim.goods import Need
-from railroads.sim.grids import HexGrid
+from railroads.sim.grids import HEX_RADIUS, HexGrid
 from railroads.sim.yearly import need_open
-from railroads.ui.pixel.town_fillers import people_of
-from railroads.ui.pixel.town_roads import Roads, corner_key
+from railroads.ui.pixel.town_fillers import round_sum, town_grids
+from railroads.ui.pixel.town_roads import Roads
 
 DIRT, SETTS, STREET, ASPHALT = 0, 1, 2, 3
 SETTS_FROM = 10
 STREETS_FROM = 20
 # How far either side of the middle of a road its two cells are looked for, in cells.
 BESIDE = 0.1
+# More than the corners down any map (railroads.ui.pixel.town_roads.corner_key), so a corner's
+# two numbers make one.
+CORNER_ROWS = 1 << 32
 
 
 @dataclass(frozen=True)
@@ -47,15 +50,7 @@ def motoring(year: int) -> bool:
 def people_round(constructions: Constructions) -> npt.NDArray[np.int64]:
     """The people of the homes and works in each cell and the six cells round it."""
     grid = constructions.tile_map.grid
-    people = np.zeros(grid.shape, dtype=np.int64)
-    for built in constructions:
-        if isinstance(built, Building):
-            people[built.cell] += people_of(built.kind)
-    crowd = people.copy()
-    for row, col in np.argwhere(people).tolist():
-        for other in grid.neighbours(row, col):
-            crowd[other] += people[row, col]
-    return crowd
+    return round_sum(grid, town_grids(constructions).people)
 
 
 def road_surfaces(
@@ -84,9 +79,9 @@ def road_surfaces(
         np.maximum(busiest, here, out=busiest)
     street = ASPHALT if motoring else STREET
     kinds = np.where(busiest >= STREETS_FROM, street, np.where(busiest >= SETTS_FROM, SETTS, DIRT))
-    ends = [corner_key(x, y) for x, y in segments[:, :2].tolist()]
-    ends += [corner_key(x, y) for x, y in segments[:, 2:].tolist()]
-    keys, index = np.unique(np.array(ends), axis=0, return_inverse=True)
-    degree = np.bincount(index.ravel(), minlength=len(keys))
-    joins = (degree[index.ravel()] >= 3).reshape(2, -1).T
+    across = np.rint(np.concatenate([x0, x1]) * 2).astype(np.int64)
+    down = np.rint(np.concatenate([y0, y1]) / (HEX_RADIUS / 2)).astype(np.int64)
+    keys, index = np.unique(across * CORNER_ROWS + down, return_inverse=True)
+    degree = np.bincount(index, minlength=len(keys))
+    joins = (degree[index] >= 3).reshape(2, -1).T
     return RoadSurfaces(kinds.astype(np.int64), joins)
