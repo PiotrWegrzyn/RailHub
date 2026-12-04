@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from builders import square_map
+from builders import build_station, square_map
 from railroads.newgame import make_game
 from railroads.settings import MapChoice, Settings
 from railroads.sim.clock import END_YEAR
@@ -180,6 +180,20 @@ def test_railway_works_go_up_from_1855_by_the_biggest_towns_apart_up_to_their_nu
 
     assert len(works) == most
     assert by_the_biggest_town is (most > 0)
+
+
+def test_railway_works_go_up_by_a_town_with_a_station_rather_than_a_bigger_one_without() -> None:
+    towns = {(10, 10): BuildingKind.FLATS, (30, 30): BuildingKind.HOUSE}
+    growth = grown(1855, towns)
+    build_station(growth, (31, 30))
+    novelties = Novelties([], olympic_chance=0.0, railway_works=1)
+
+    for _ in range(200):
+        novelties.year(growth, np.random.default_rng(len(novelties.works) + _))
+    works = built(growth, BuildingKind.RAILWAY_WORKS)
+    grid = growth.constructions.tile_map.grid
+
+    assert len(works) == 1 and works[0] in grid.within((30, 30), 3)
 
 
 def test_a_long_game_on_poland_gets_one_off_buildings() -> None:
