@@ -1,4 +1,4 @@
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 
 import pytest
 from imgui_bundle import hello_imgui, imgui
@@ -23,7 +23,9 @@ from railroads.ui.trains_window import (
     TRAINS,
     TrainsWindow,
     general_wanted,
+    locked_engines,
     sort_offers,
+    wanted_next,
 )
 from railroads.words import tonnes_text
 
@@ -142,19 +144,88 @@ def test_a_train_bought_for_a_schedule_runs_it_and_the_buy_screen_closes(
     assert not window.buy.open
 
 
-def test_a_train_bought_with_a_new_schedule_shows_that_schedule_to_give_it_stops(
+def test_a_train_bought_for_a_schedule_without_stops_shows_that_schedule_to_give_it_stops(
     gui: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     _, railway = joined_stations()
+    schedule = railway.schedules.new()
     window = TrainsWindow(open=True)
-    window.buy.open_for(None)
+    window.buy.open_for(schedule)
     pressing(monkeypatch, "Buy for")
 
     draw_frames(window, railway, 3)
 
-    assert len(railway.trains) == 1
-    assert window.chosen_schedule == railway.trains[0].schedule
+    assert [train.schedule for train in railway.trains] == [schedule.name]
+    assert window.chosen_schedule == schedule.name
     assert window.tab == SCHEDULES
+
+
+def test_without_a_schedule_open_no_train_can_be_bought(
+    gui: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _, railway = joined_stations()
+    window = TrainsWindow(open=True)
+    pressing(monkeypatch, "Buy a train")
+
+    draw_frames(window, railway, 3)
+
+    assert not window.buy.open
+    assert railway.trains == []
+
+
+def test_a_train_running_another_schedule_is_added_from_the_list_of_trains(
+    gui: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _, railway = joined_stations()
+    railway.finances.cash = 1e9
+    first, second = railway.buy(), railway.buy()
+    assert first is not None and second is not None
+    window = showing_schedule(first)
+    draw_frames(window, railway, 1)
+    begin_combo, end_combo = imgui.begin_combo, imgui.end_combo
+    opened: list[bool] = []
+
+    def open_add_train(label: str, preview: str, flags: int = 0) -> bool:
+        opened.append(label == "##add train")
+        return opened[-1] or begin_combo(label, preview, flags)
+
+    def close_add_train() -> None:
+        if not opened.pop():
+            end_combo()
+
+    monkeypatch.setattr(imgui, "begin_combo", open_add_train)
+    monkeypatch.setattr(imgui, "end_combo", close_add_train)
+    monkeypatch.setattr(imgui, "selectable", picking_selectable(second.name))
+
+    draw_frames(window, railway, 1)
+
+    assert second.schedule == first.schedule
+
+
+def picking_selectable(name: str) -> Callable[..., tuple[bool, bool]]:
+    selectable = imgui.selectable
+
+    def picked(label: str, selected: bool, *args: object) -> tuple[bool, bool]:
+        clicked, on = selectable(label, selected, *args)
+        return clicked or label.endswith(f"##{name}"), on
+
+    return picked
+
+
+def test_the_engines_not_on_sale_yet_are_listed_locked_in_the_order_they_come(
+    gui: None,
+) -> None:
+    _, railway = joined_stations()
+
+    locked = locked_engines(railway)
+
+    names = [name for _, group in locked for name in group]
+    assert names
+    assert not any(railway.engine_open(name) for name in names)
+    for _, group in locked:
+        assert [ENGINES[name].year for name in group] == sorted(
+            ENGINES[name].year for name in group
+        )
 
 
 def test_clicking_a_train_in_a_schedules_table_opens_that_train(
@@ -176,7 +247,7 @@ def test_clicking_a_train_in_a_schedules_table_opens_that_train(
 def test_closing_the_trains_window_closes_the_buy_screen_too(gui: None) -> None:
     _, railway = joined_stations()
     window = TrainsWindow(open=False)
-    window.buy.open_for(None)
+    window.buy.open_for(railway.schedules.new())
 
     draw_frames(window, railway, 1)
 
@@ -197,8 +268,7 @@ def test_an_engines_figures_show_the_fuel_it_burns_and_how_far_it_runs_between_s
 
     figures = dict(engine_figures(engine, 1.75))
 
-    assert figures["Burns"] == "0.75 coal a cell"
-    assert figures["Fuel costs"] == "about $2 a cell now"
+    assert figures["Burns"] == "0.75 coal ($2) a cell"
     assert figures["Range"] == "21 cells"
 
 
@@ -568,3 +638,14 @@ def test_a_long_table_scrolls_far_enough_to_show_its_last_train(
         imgui.end_frame()
 
     assert reach[-1] >= len(rows) * row_pitch()
+
+
+@pytest.mark.parametrize(("used", "wanted"), [(0.0, True), (40.0, False)])
+def test_a_good_is_outlined_as_wanted_only_while_the_next_stop_is_short_of_what_it_meets(
+    used: float, wanted: bool
+) -> None:
+    demand = StationDemand(capacity={Need.FOOD: 40.0}, used={Need.FOOD: used})
+
+    shown = wanted_next(demand, Good.WHEAT)
+
+    assert shown == wanted

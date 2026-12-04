@@ -695,7 +695,7 @@ def empty_car_slot() -> None:
 
 
 def offer_chip(key: str, good: Good | General, amount: str, wanted: bool, tooltip: str) -> bool:
-    """A good to load, as a wide chip with its icon and how much of it waits, outlined in brass
+    """A good to load, as a wide chip with its icon and how much of it waits, outlined in green
     when the next stop wants it; returns whether it was clicked."""
     clicked = imgui.invisible_button(key, OFFER_SIZE)
     low, high = imgui.get_item_rect_min(), imgui.get_item_rect_max()
@@ -713,7 +713,7 @@ def offer_chip(key: str, good: Good | General, amount: str, wanted: bool, toolti
         amount,
     )
     if wanted:
-        draw_list.add_rect(low, high, color_u32(BRASS), 4.0, 2.0)
+        draw_list.add_rect(low, high, color_u32(GROWN), 4.0, 2.5)
     elif hovered:
         draw_list.add_rect(low, high, color_u32(BORDER), 4.0, 1.0)
     if hovered:
