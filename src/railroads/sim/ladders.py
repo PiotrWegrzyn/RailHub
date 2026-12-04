@@ -980,7 +980,7 @@ LIMESTONE_QUARRIES = Ladder(
         vegetation={Vegetation.FOREST: 0.5},
         relief={Relief.FLAT: 0.02, Relief.HILLS: 1.0, Relief.MOUNTAINS: 0.4},
     ),
-    base=4.05,
+    base=0.4,
     most_per_cell=1,
     most_nearby=2,
 )
@@ -1084,7 +1084,7 @@ SOY_SAUCE_BREWERIES = _works(
 # Works whose inputs seldom come together before the railway last starving_years long enough
 # that the land holds about as many in 1850 as it gains by 2040 when well served.
 WORKS = (
-    _works(BuildingKind.SAWMILL, {}, base=3.6),
+    _works(BuildingKind.SAWMILL, {}, base=7),
     # Textile mills open three times as often as they once did.
     _works(BuildingKind.TEXTILE_MILL, {}, 1780, base=1.62, starving_years=250),
     _works(BuildingKind.FURNITURE_MAKER, {}, base=0.99),
