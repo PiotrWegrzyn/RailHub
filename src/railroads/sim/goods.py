@@ -815,7 +815,7 @@ RECIPES: Mapping[BuildingKind, Recipe] = MappingProxyType(
             BuildingKind.BIG_FACTORY: Recipe(
                 Good.GOODS,
                 60,
-                {Need.STEEL: 1 / 3, Need.COPPER: 1 / 3},
+                {Need.STEEL: 0.47, Need.COPPER: 0.47},
                 PACKAGING,
                 boost_most=PACKAGING_MOST,
             ),

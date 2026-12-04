@@ -345,6 +345,18 @@ def _head(
     return not closed
 
 
+def shortened(text: str, room: float) -> str:
+    """The text as it fits in `room`: whole, cut short with dots, or nothing where not even the
+    dots fit."""
+    if imgui.calc_text_size(text).x <= room:
+        return text
+    if imgui.calc_text_size("...").x > room:
+        return ""
+    while len(text) > 1 and imgui.calc_text_size(f"{text}...").x > room:
+        text = text[:-1]
+    return f"{text.rstrip()}..."
+
+
 # The smallest a title shrinks to before it is cut short.
 TITLE_SCALES = (TITLE_SCALE, 1.1, 1.0)
 
@@ -627,9 +639,13 @@ def bar(now: float, most: float, fill: Rgba, width: float | None = None) -> None
         draw.pop_clip_rect()
 
 
-def meter(share: float, fill: Rgba, text: str, width: float | None = None) -> None:
+def meter(
+    share: float, fill: Rgba, text: str, width: float | None = None, past: Rgba | None = None
+) -> None:
     """A bar `width` wide, or as wide as the room left on the line, filled for `share` from the
-    left (past 1 full), with `text` on it at its start, in bone over the fill and ink past it."""
+    left, with `text` on it at its start, in bone over the fill and ink past it. Past a full
+    share it stays full, or with `past` given its scale stretches to the share, filled with
+    `fill` up to a whole and with `past` beyond it."""
     room = imgui.get_content_region_avail().x if width is None else width
     height = imgui.get_frame_height()
     imgui.dummy((room, height))
@@ -639,11 +655,14 @@ def meter(share: float, fill: Rgba, text: str, width: float | None = None) -> No
     rounding = (bottom - top) / 2
     draw = imgui.get_window_draw_list()
     draw.add_rect_filled((low.x, top), (right, bottom), rgba_u32(TRACK), rounding)
-    reach = low.x + room * min(max(share, 0.0), 1.0)
-    if reach > low.x:
-        draw.push_clip_rect((low.x, top), (reach, bottom), True)
-        draw.add_rect_filled((low.x, top), (right, bottom), rgba_u32(fill), rounding)
-        draw.pop_clip_rect()
+    scale = max(share, 1.0) if past is not None else 1.0
+    whole = low.x + room * min(max(share, 0.0), 1.0) / scale
+    reach = low.x + room * min(max(share, 0.0), scale) / scale
+    for start, end, colour in ((low.x, whole, fill), (whole, reach, past or fill)):
+        if end > start:
+            draw.push_clip_rect((start, top), (end, bottom), True)
+            draw.add_rect_filled((low.x, top), (right, bottom), rgba_u32(colour), rounding)
+            draw.pop_clip_rect()
     line = low.y + (height - imgui.get_text_line_height()) / 2
     for left, right_edge, colour in ((reach, right, INK), (low.x, reach, BONE)):
         if right_edge <= left:

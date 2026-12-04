@@ -9,7 +9,8 @@ from railroads.sim.constructions import Building, BuildingKind, Constructions, S
 from railroads.sim.game import Game
 from railroads.sim.goods import Good, Need
 from railroads.sim.tilemap import TileMap
-from railroads.ui import map_overlays
+from railroads.ui import hex_details, map_overlays
+from railroads.ui.hex_rows import describe
 from railroads.ui.map_view import MapView
 from railroads.ui.station_preview import draw_station_preview, preview_lines
 
@@ -93,3 +94,21 @@ def test_a_station_preview_says_point_for_a_single_one() -> None:
     lines = preview_lines(preview)
 
     assert lines == [f"house: {value} {points.value} point{'' if value == 1 else 's'}"]
+
+
+def test_ticking_reserved_goods_in_the_shares_drawer_reserves_a_controlled_farms_goods(
+    frame: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    constructions = Constructions(make_map())
+    constructions.build(Building((5, 5), BuildingKind.FARM))
+    game = Game(constructions)
+    game.growth.owners.own((5, 5), BuildingKind.FARM)
+    view = MapView(game)
+    view.selected = (5, 5)
+    view.shares_of = ((5, 5), BuildingKind.FARM)
+    monkeypatch.setattr(imgui, "checkbox", lambda label, on: (True, True))
+    monkeypatch.setattr(hex_details, "badge", lambda *_: None)
+
+    view._draw_shares(describe(game.growth, (5, 5)), (imgui.ImVec2(0, 0), imgui.ImVec2(400, 400)))
+
+    assert game.growth.owners.reserves((5, 5), BuildingKind.FARM)

@@ -12,6 +12,7 @@ from railroads.sim.goods import (
     BUTCHER_MOST,
     MAKES,
     PIPELINE,
+    RECIPES,
     Good,
     Need,
     meat_from,
@@ -393,9 +394,11 @@ def test_bakeries_take_their_wheat_before_houses_eat_it_and_bread_feeds_houses()
     assert trade.handed_for[STATION][(Need.FOOD, Good.BREAD)] == pytest.approx(HOUSE_FOOD - baked)
 
 
-@pytest.mark.parametrize(("year", "goods"), [(1900, 30.0), (1901, 6.0)])
+@pytest.mark.parametrize(
+    ("year", "limit", "held"), [(1900, Need.STEEL, 10.0), (1901, Need.COPPER, 2.0)]
+)
 def test_a_big_factory_works_on_steel_alone_until_copper_comes_with_its_era(
-    year: int, goods: float
+    year: int, limit: Need, held: float
 ) -> None:
     tile_map = make_map()
     economy = Economy(tile_map)
@@ -404,9 +407,8 @@ def test_a_big_factory_works_on_steel_alone_until_copper_comes_with_its_era(
 
     trade = economy.trade(placed, holding(100.0, STEEL=10.0, COPPER=2.0))
 
-    assert trade.gave[BuildingKind.BIG_FACTORY][position(trade, economy, (8, 8))] == pytest.approx(
-        goods
-    )
+    made = trade.gave[BuildingKind.BIG_FACTORY][position(trade, economy, (8, 8))]
+    assert made == pytest.approx(held / RECIPES[BuildingKind.BIG_FACTORY].per_unit[limit])
 
 
 def test_farms_take_limestone_machinery_fertiliser_and_diesel_as_their_demand_tiles_open_them() -> (

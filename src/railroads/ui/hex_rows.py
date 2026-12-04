@@ -205,6 +205,7 @@ def describe(
                 growth.ledger.forecast(kind, flat),
                 recipe_rows(kind, growth.year, count, got, gave, bonus_got, unsold, dict(stock)),
                 recipe_formulas(kind, growth.year),
+                growth.owners.reserves(cell, kind),
             )
         )
     return HexDetails(
@@ -701,6 +702,8 @@ class BuildingRow:
     # for a building that makes nothing from what it takes.
     recipes: list[RecipeRow] = field(default_factory=list)
     formulas: list[list[Formula]] = field(default_factory=list)
+    # Whether the player keeps their part of what they make for their trains.
+    reserved: bool = False
 
     @property
     def held_back(self) -> int:
