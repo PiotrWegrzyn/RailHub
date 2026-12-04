@@ -154,7 +154,13 @@ class PixelWorld:
         self.elevation = Elevation(tile_map, self.projection)
         yield
         # The track (railroads.ui.pixel.track_art), with the ground graded under it.
-        self.track = TrackArt(tile_map, constructions, self.projection, self.elevation)
+        self.track = TrackArt(
+            tile_map,
+            constructions,
+            self.projection,
+            self.elevation,
+            station_levels=self.station_levels,
+        )
         self._graded_version = -1
         yield from self._grade_steps()
         yield
