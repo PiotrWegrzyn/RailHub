@@ -15,9 +15,10 @@ Electricity always has a sensible price, BASE_PRICE, which moves a little, betwe
 ELECTRICITY_LEAST and ELECTRICITY_MOST of it, with supply against demand. It is wanted by the
 player's electric and maglev trains and by the map's homes and factories, ELECTRICITY_PER_POINT for
 each of their points times the share of them electrified, which grows by year from ELECTRIFICATION
-to ELECTRIFIED; the buildings only pull the price, they need no power delivered. It is made by the
-map's coal, diesel and gas power plants (PLANT_FUEL, railroads.sim.power_plants), POWER_PLANT_OUTPUT
-a month each at full fuel and less on less. Power plants the player owns are counted among the
+to ELECTRIFIED; the buildings only pull the price here. It is made by the map's coal, diesel and
+gas power plants (PLANT_FUEL, railroads.sim.power_plants), POWER_PLANT_OUTPUT a month each at full
+fuel and less on less, which they also hand out by wire to the buildings around them as heating
+(railroads.sim.goods.WIRED). Power plants the player owns are counted among the
 map's, and their trains use what those make
 first, at OWN_POWER_SHARE of the price.
 
@@ -36,7 +37,7 @@ from railroads.sim.amounts import ratio
 from railroads.sim.clock import FIRST_RAILWAY_YEAR
 from railroads.sim.constructions import BuildingKind
 from railroads.sim.events import electricity_price, electricity_use, price_factor
-from railroads.sim.goods import FITS, Good, Need
+from railroads.sim.goods import FITS, PLANT_BURNS, POWER_PLANT_OUTPUT, Good, Need
 from railroads.sim.goods import NEEDS as BUILDING_NEEDS
 from railroads.sim.keyed import Keyed
 from railroads.sim.trade import Trade
@@ -72,11 +73,7 @@ GOOD_OF: Mapping[Fuel, Good] = MappingProxyType(
 )
 # Each kind of power plant and what it burns.
 PLANT_FUEL: Mapping[BuildingKind, Need] = MappingProxyType(
-    {
-        BuildingKind.POWER_PLANT: Need.COAL,
-        BuildingKind.DIESEL_POWER_PLANT: Need.FUEL,
-        BuildingKind.GAS_POWER_PLANT: Need.GAS,
-    }
+    {kind: need for kind, (need, _) in PLANT_BURNS.items()}
 )
 # What a unit of each fuel costs at first, and the year its market opens. These are what trains pay
 # to burn it, apart from what hauling the same good earns (railroads.sim.goods.PRICES).
@@ -115,7 +112,6 @@ ELECTRICITY_MOST = 1.5
 ELECTRICITY_PER_POINT = 10.0
 # Homes and factories are electrified bit by bit, from none in the first year to all in the second.
 ELECTRIFICATION = (1880, 2030)
-POWER_PLANT_OUTPUT = 3_000.0
 OWN_POWER_SHARE = 0.2
 # Fuel bought anywhere but out of a station's stockpile costs this much more.
 RETAIL_MARKUP = 0.5

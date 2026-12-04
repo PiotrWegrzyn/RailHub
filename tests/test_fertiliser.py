@@ -4,7 +4,7 @@ from trading import STATION, counts, holding, make_map
 from builders import boards_with
 from railroads.sim.constructions import BuildingKind
 from railroads.sim.economy import Economy
-from railroads.sim.goods import Good
+from railroads.sim.goods import MAKES, Good
 from railroads.sim.tiles import Tile, activate
 
 
@@ -35,11 +35,11 @@ def test_fertiliser_lets_a_farm_grow_up_to_half_as_much_again(
 
 
 @pytest.mark.parametrize(
-    ("kind", "good", "made"),
-    [(BuildingKind.MINE, Good.COAL, 15.0), (BuildingKind.IRON_MINE, Good.IRON, 22.5)],
+    ("kind", "good", "times"),
+    [(BuildingKind.MINE, Good.COAL, 1.5), (BuildingKind.IRON_MINE, Good.IRON, 1.5)],
 )
 def test_machinery_lets_a_mine_dig_up_to_half_as_much_again(
-    kind: BuildingKind, good: Good, made: float
+    kind: BuildingKind, good: Good, times: float
 ) -> None:
     tile_map = make_map()
     economy = Economy(tile_map)
@@ -48,7 +48,7 @@ def test_machinery_lets_a_mine_dig_up_to_half_as_much_again(
 
     trade = economy.trade(placed, holding(1000.0, MACHINERY=5.0))
 
-    assert trade.gathered[STATION].get(good, 0.0) == pytest.approx(made)
+    assert trade.gathered[STATION].get(good, 0.0) == pytest.approx(times * MAKES[kind][good])
 
 
 @pytest.mark.parametrize(

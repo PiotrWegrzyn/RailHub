@@ -63,7 +63,7 @@ def input_stock(kind: BuildingKind, need: Need, year: int) -> float:
         return STOCK_MONTHS * recipe.other.most * recipe.other.per_unit[need] * rise
     if need in recipe.boosts:
         return STOCK_MONTHS * recipe.most * recipe.boosts[need] * rise
-    stands_for = {swap: replaced for replaced, (swap, _) in recipe.swaps.items()}
+    stands_for = {swap: replaced for swap, (replaced, _) in recipe.swaps.items()}
     used = recipe.per_unit[stands_for.get(need, need)]
     return STOCK_MONTHS * recipe.most * (1.0 + sum(recipe.takes_more.values())) * used * rise
 

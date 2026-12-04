@@ -204,7 +204,8 @@ def inputs_of(kind: BuildingKind, year: int) -> tuple[frozenset[BuildingKind], .
     if recipe is not None:
         swaps = swaps_of(kind, recipe, year)
         needs = [
-            (need, *(swaps[need][:1] if need in swaps else ())) for need in recipe.inputs(year)
+            (need, *(swap for swap, (replaced, _) in swaps.items() if replaced == need))
+            for need in recipe.inputs(year)
         ]
     elif kind in VENUES or kind in BUILDERS:
         needs = [(need,) for need in demands_of(kind, year)]

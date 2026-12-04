@@ -159,7 +159,13 @@ The ideas every change to the game should follow.
   far as its inputs allow, and the other gets the time left. What fills one category shares one
   cap.
 - Raw goods are worked before buildings use them: logging camps fell logs, and only a sawmill's
-  planks and wood chips go to other buildings. Homes and wood-burning engines burn logs as they are.
+  planks and wood chips go to other buildings. Homes and wood-burning engines burn logs as they are,
+  and homes eat chickens as they are.
+- Power plants turn their fuel into electricity and hand it out to the buildings around them as
+  heating, like any good. Electricity goes only by wire: no station stores it and no train carries
+  it, so bringing a power plant its fuel warms the town around it.
+- A butcher cuts from every animal its worth in meat, half as much again: far more from a head of
+  cattle or a pig than from a chicken.
 - A boost of a works either makes more from the same inputs or lets it take in more of them, as
   machinery and diesel let a sawmill saw more logs, still a plank from every log.
 - Hard chains, with many inputs, make few but valuable goods.
