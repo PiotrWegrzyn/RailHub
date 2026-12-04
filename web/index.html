@@ -199,6 +199,11 @@ Query parameters:
     // of its own to come out of; and the loader with it, the page then Ready. A game that opens
     // on no menu lets it go as it starts.
     const backdrop = document.getElementById("backdrop");
+    // How far the menu has got putting its layout together, from 0 to 1 (railroads.ui.menu_scene).
+    window.railroadsMenuBuilding = (share) => {
+        const percent = GAME_STARTED + Math.floor((99 - GAME_STARTED) * Math.min(1, share));
+        if (percent > reached && reached < 100) stage(percent);
+    };
     window.railroadsMenuDrawn = () => {
         if (!backdrop.isConnected || backdrop.style.opacity === "0") return false;
         backdrop.style.opacity = "0";
@@ -210,9 +215,12 @@ Query parameters:
     const play = document.getElementById("play");
     const timings = {};
     const mark = (stage) => { timings[stage] = Math.round(performance.now()); };
-    // How far loading has got: the share of the bytes the page loads at the start that have come
-    // (build_site.py counts them), never less than the stage reached, and 100 once it is done.
+    // How far loading has got, by the work done: the bytes the page loads at the start (build_site.py
+    // counts them) up to BYTES_SHARE, then each stage of starting Python and the game, then the
+    // menu putting its layout together (railroadsMenuBuilding) up to 99, and 100 once it is drawn.
     const LOAD_BYTES = Number("__LOAD_BYTES__") || 0;
+    const BYTES_SHARE = 60;
+    const GAME_STARTED = 80;
     // The make-believe work shown with it, a line every WORK_MS, until the page is ready: the
     // same lines as the game's waiting screen (railroads.ui.waiting_screen.WORK), written in by
     // build_site.py.
@@ -265,7 +273,9 @@ Query parameters:
     function showProgress() {
         let bytes = 0;
         for (const entry of performance.getEntriesByType("resource")) bytes += entry.decodedBodySize;
-        const share = LOAD_BYTES ? Math.min(99, Math.round(100 * bytes / LOAD_BYTES)) : 0;
+        const share = LOAD_BYTES
+            ? Math.min(BYTES_SHARE, Math.round(BYTES_SHARE * bytes / LOAD_BYTES))
+            : 0;
         const work = WORK[Math.floor(performance.now() / WORK_MS) % WORK.length];
         const percent = Math.max(reached, share);
         const text = reached >= 100 ? "Ready" : `${work} (${percent}%)...`;
@@ -276,7 +286,7 @@ Query parameters:
     }
     const progress = setInterval(showProgress, 200);
     const stage = async (percent) => {
-        reached = percent;
+        reached = Math.max(reached, percent);
         if (percent >= 100) clearInterval(progress);
         showProgress();
         // A pause for the page to show it, but not a frame: frames stop in a hidden tab, and
@@ -523,7 +533,7 @@ Query parameters:
         pyodide.canvas.setCanvas2D(canvas);
         pyodide._api._skip_unwind_fatal_error = true;
 
-        await stage(40);
+        await stage(BYTES_SHARE);
         await pyodide.loadPackage(["micropip", "numpy", "pillow"]);
         const micropip = pyodide.pyimport("micropip");
         const imguiPath = `/tmp/${IMGUI_BUNDLE.split("/").pop()}`;
@@ -532,9 +542,9 @@ Query parameters:
         pyodide.FS.unlink(imguiPath);
         pyodide.unpackArchive(await (await wheel).arrayBuffer(), "wheel");
         mark("packages");
-        await stage(90);
+        await stage(70);
         await keepSaves(pyodide);
-        await stage(95);
+        await stage(75);
         // The game starts behind the first screen rather than once Play online is pressed, so
         // its menu is drawn by then; the page says Ready only once it is (railroadsMenuDrawn).
         bringSprites(pyodide);
@@ -551,6 +561,8 @@ Query parameters:
         if (!backdrop.isConnected) {
             loader.remove();
             await stage(100);
+        } else {
+            await stage(GAME_STARTED);
         }
         document.getElementById("version").remove();
         requestAnimationFrame(() => {

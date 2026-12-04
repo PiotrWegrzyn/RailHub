@@ -540,7 +540,12 @@ class MapView:
         keep_in_front()
         try:
             if shown:
-                pressed = draw_shares(row, f"{cell[0]}, {cell[1]}")
+                kind = row.kind
+
+                def reserve(on: bool) -> None:
+                    self._bought = self.growth.owners.reserve(cell, kind, on) or ""
+
+                pressed = draw_shares(row, f"{cell[0]}, {cell[1]}", reserve)
                 if pressed is not None:
                     owners = self.growth.owners
                     kind = row.kind
@@ -592,6 +597,7 @@ class MapView:
             return
         yield
         self._spots_kept = BuildingSpots.of(self.constructions)
+        yield
         self.minimap.show_towns(self._town_cells())
         if self.search.open:
             self.search.refresh(self.growth)
@@ -1222,6 +1228,7 @@ class MapView:
     def buildings_changed(self, changed: set[Cell]) -> None:
         """Shows buildings, track and stations that changed outside the monthly growth."""
         self._spots_kept = BuildingSpots.of(self.constructions)
+        yield
         self.minimap.show_towns(self._town_cells())
         if self.search.open:
             self.search.refresh(self.growth)

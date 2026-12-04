@@ -265,6 +265,14 @@ def oil() -> Sprite:
     return _drop((34, 32, 42), DARK_EDGE)
 
 
+def electricity() -> Sprite:
+    """A yellow lightning bolt."""
+    p = _canvas()
+    bolt: RGB = (250, 210, 60)
+    p.polygon([(2, -9), (-6, 1), (-1, 1), (-3, 9), (6, -2), (1, -2)], bolt, shade(bolt, 0.6))
+    return p.sprite()
+
+
 def salt() -> Sprite:
     p = _canvas()
     white: RGB = (240, 242, 248)
@@ -669,21 +677,6 @@ def eggs() -> Sprite:
     for x, shell in ((-4, (244, 236, 220)), (0, (226, 190, 150)), (4, (244, 236, 220))):
         p.ellipse(x - 2, -4, x + 2, 2, shell)
         p.point(x - 1, -3, shade(shell, 1.1))
-    return p.sprite()
-
-
-def animals() -> Sprite:
-    p = _canvas()
-    skin: RGB = (232, 166, 160)
-    p.ellipse(-1, -1, 8, 5, skin)
-    p.rect(-3, 0, -1, 3, shade(skin, 0.92))
-    p.line([(1, 5), (1, 7)], shade(skin, 0.6))
-    p.line([(6, 5), (6, 7)], shade(skin, 0.6))
-    white: RGB = (244, 240, 230)
-    p.ellipse(-8, -6, -2, -1, white)
-    p.ellipse(-9, -8, -6, -5, white)
-    p.point(-10, -7, (222, 160, 60))
-    p.point(-8, -9, (200, 50, 44))
     return p.sprite()
 
 
@@ -1328,6 +1321,7 @@ ICONS: dict[str, Callable[[], Sprite]] = {
     "silk": silk,
     "cocoa": cocoa,
     "oil": oil,
+    "electricity": electricity,
     "salt": salt,
     "wool": wool,
     "cotton": cotton,
@@ -1378,7 +1372,6 @@ ICONS: dict[str, Callable[[], Sprite]] = {
     "pigs": pigs,
     "chickens": chickens,
     "eggs": eggs,
-    "animals": animals,
     "flax": flax,
     "hops": hops,
     "machinery": machinery,

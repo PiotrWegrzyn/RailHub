@@ -441,7 +441,7 @@ def big_food_plant() -> Sprite:
 
 
 def big_sugar_refinery() -> Sprite:
-    """A big sugar refinery: a long red-brick block of six storeys, banded and windowed in white
+    """A big sugar refinery: a long cream-brick block of six storeys, banded in caramel and windowed in white
     over a ground floor rendered white with blue shutters and a long blue name board, rises
     between two cream char-house towers, and the square stack of its boilers rises behind it
     banded in white. Beside it stands the white sugarloaf store; a striped blue-and-white awning

@@ -206,6 +206,10 @@ class PixelLayer:
         # The sheets of sprites here when chunks were last stood (sheet.drawn_densities).
         self._densities = drawn_densities()
 
+    def waiting(self) -> int:
+        """How many chunks wait to be painted."""
+        return self._painter.waiting()
+
     def refresh(self, chunks: set[ChunkKey]) -> None:
         """Draws these chunks again next time they show, keeping their old textures on screen
         until then."""

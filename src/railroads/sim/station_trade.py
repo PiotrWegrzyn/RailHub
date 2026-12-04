@@ -102,6 +102,8 @@ class StationTrade:
                 collection,
                 freight,
                 tuple(self._growth.constructions.platforms(station)),
+                dict(goods.reserved),
+                railway.trains_room(station),
             )
         return orders
 
@@ -119,6 +121,10 @@ class StationTrade:
             goods = railway.station_goods(station)
             for good, amount in owned.items():
                 goods.bring(good, {station: amount})
+        for station, owned in trade.owned_reserved.items():
+            goods = railway.station_goods(station)
+            for good, amount in owned.items():
+                goods.reserve(good, amount)
         for station, handed in trade.handed.items():
             goods = railway.station_goods(station)
             for good, amount in handed.items():
@@ -152,7 +158,7 @@ class StationTrade:
         railway.year = self._growth.year
         railway.turn_month(capacity)
         yield
-        for owned in trade.owned_brought.values():
+        for owned in (*trade.owned_brought.values(), *trade.owned_reserved.values()):
             for good, amount in owned.items():
                 railway.sell_own(good, amount)
         for station, handed_for in trade.handed_for.items():

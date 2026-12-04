@@ -6,6 +6,7 @@ from railroads.sim.clock import QUARTER
 from railroads.sim.constructions import Building, BuildingKind, Constructions, Track
 from railroads.sim.economy import Economy
 from railroads.sim.finance import (
+    CAR_GENERATION_STEPS,
     CAR_TRIP_PRICE,
     STATION_UPKEEP,
     STORAGE_GROWTH,
@@ -17,7 +18,7 @@ from railroads.sim.finance import (
 from railroads.sim.goods import MAKES, Good, Need, freight_of
 from railroads.sim.grids import Cell
 from railroads.sim.growth import Growth
-from railroads.sim.railway import CELLS_PER_MONTH, NO_TRACK_ON, Railway
+from railroads.sim.railway import CELLS_PER_MONTH, NO_TRACK_ON, Railway, trip_price
 from railroads.sim.routes import build_station, lay_route, plan_route
 from railroads.sim.station_goods import (
     STOCKPILE,
@@ -358,7 +359,8 @@ def test_cargo_earns_money_only_when_the_buildings_around_take_it() -> None:
     eaten = 4 * needs_of(BuildingKind.HOUSE, growth.year)[Need.FOOD]
     assert on_arrival == 0.0
     assert goods.brought[Good.WHEAT] == pytest.approx(BULK_CAR - eaten)
-    assert 0.0 < railway.finances.month["cargo"] <= eaten * freight_of(Good.WHEAT)
+    pay = freight_of(Good.WHEAT) * railway.price_factor(Good.WHEAT)
+    assert 0.0 < railway.finances.month["cargo"] <= eaten * pay
 
 
 def test_each_month_stations_and_track_cost_their_upkeep() -> None:
@@ -535,7 +537,7 @@ def test_a_raised_station_gathers_from_further_away() -> None:
     )
 
 
-def test_every_car_costs_fifteen_and_a_dollar_for_every_ten_it_holds_each_time_it_sets_off() -> (
+def test_every_car_costs_its_generations_price_and_a_dollar_for_every_ten_it_holds_each_trip() -> (
     None
 ):
     _, railway = joined_stations()
@@ -545,7 +547,18 @@ def test_every_car_costs_fifteen_and_a_dollar_for_every_ten_it_holds_each_time_i
 
     railway.run(0.01)
 
-    assert railway.finances.month["car trips"] == -2 * (CAR_TRIP_PRICE + 8)
+    engine = ENGINES[train.engine]
+    each = [
+        CAR_TRIP_PRICE * CAR_GENERATION_STEPS[car.built_as(engine) - 1] + car.capacity // 10
+        for car in train.cars
+    ]
+    assert railway.finances.month["car trips"] == pytest.approx(-sum(each))
+
+
+def test_a_cars_trip_price_rises_by_the_fibonacci_numbers_with_its_generation() -> None:
+    prices = [car_trip_price(0.0, generation) for generation in range(1, 8)]
+
+    assert [price / CAR_TRIP_PRICE for price in prices] == [1, 2, 3, 5, 8, 13, 21]
 
 
 def test_a_mine_feeds_a_steel_mill_two_cells_off_and_the_station_gathers_the_rest() -> None:
@@ -654,11 +667,8 @@ def test_gold_reaches_a_jeweller_through_a_hub_and_pays_the_moment_he_takes_it()
     railway.run(40 / CELLS_PER_MONTH)
 
     assert railway.station_goods((6, 27)).brought[Good.GOLD] == pytest.approx(0.0)
-    assert (
-        4 * freight_of(Good.GOLD)
-        < railway.finances.month["cargo"]
-        <= SMALL_CAR * freight_of(Good.GOLD)
-    )
+    pay = freight_of(Good.GOLD) * railway.price_factor(Good.GOLD)
+    assert 4 * pay < railway.finances.month["cargo"] <= SMALL_CAR * pay
 
 
 def settle_houses(growth: Growth, cell: tuple[int, int], houses: int) -> None:
@@ -845,7 +855,8 @@ def test_coal_mined_near_a_station_heats_its_own_houses_before_waiting_for_train
 
     _, heating = food_and_heating(growth, (6, 21))
     assert heating == pytest.approx(2.0)
-    assert railway.station_goods((6, 20)).stockpile[Good.COAL] == pytest.approx(8.0)
+    coal = MAKES[BuildingKind.MINE][Good.COAL]
+    assert railway.station_goods((6, 20)).stockpile[Good.COAL] == pytest.approx(coal - 2.0)
 
 
 @pytest.mark.parametrize(("farm", "demand"), [(False, 12.0), (True, 12 - 10 * 13 / 21)])
@@ -878,9 +889,10 @@ def test_a_rides_bill_takes_the_fuel_and_every_cars_trip_off_what_its_cargo_earn
     assert ride.cells == pytest.approx(cells, rel=0.05)
     assert (ride.loaded, ride.empty) == (1, 1)
     assert ride.fuel == pytest.approx(railway.fuel_cost(train.engine, ride.cells) * loaded_share)
-    assert ride.loaded_cars == pytest.approx(car_trip_price(train.cars[0].capacity))
-    assert ride.empty_cars == pytest.approx(car_trip_price(train.cars[0].capacity))
-    assert ride.net == pytest.approx(300.0 - ride.fuel - 2 * car_trip_price(train.cars[0].capacity))
+    trip = trip_price(train.cars[0], ENGINES[train.engine])
+    assert ride.loaded_cars == pytest.approx(trip)
+    assert ride.empty_cars == pytest.approx(trip)
+    assert ride.net == pytest.approx(300.0 - ride.fuel - 2 * trip)
 
 
 def test_a_train_with_one_stop_has_no_ride() -> None:
