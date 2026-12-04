@@ -540,7 +540,12 @@ class MapView:
         keep_in_front()
         try:
             if shown:
-                pressed = draw_shares(row, f"{cell[0]}, {cell[1]}")
+                kind = row.kind
+
+                def reserve(on: bool) -> None:
+                    self._bought = self.growth.owners.reserve(cell, kind, on) or ""
+
+                pressed = draw_shares(row, f"{cell[0]}, {cell[1]}", reserve)
                 if pressed is not None:
                     owners = self.growth.owners
                     kind = row.kind

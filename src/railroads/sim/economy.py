@@ -399,6 +399,8 @@ class MonthOfTrade:
         self.room = np.zeros((len(GOODS), len(stations)))
         for at, order in enumerate(stations.values()):
             self.room[:, at] = order.limit
+            for good, amount in order.reserved.items():
+                self.room[GOOD_AT[good], at] -= amount
             for store in (order.brought, order.stockpile):
                 for good, amount in store.items():
                     self.brought[GOOD_AT[good], at] += amount
@@ -410,6 +412,9 @@ class MonthOfTrade:
         }
         self.gathered: dict[Cell, dict[Good, float]] = {station: {} for station in stations}
         self.owned_brought: dict[Cell, dict[Good, float]] = {station: {} for station in stations}
+        self.owned_reserved: dict[Cell, dict[Good, float]] = {station: {} for station in stations}
+        # How much more of each good the trains waiting to load at each station can take on.
+        self.trains_room = [dict(order.trains_room) for order in stations.values()]
         self.owned_sent: dict[tuple[BuildingKind, Good], FloatArray] = {}
         self.reach = {
             station: (
@@ -725,28 +730,47 @@ class MonthOfTrade:
         self.first_gathered.add(good)
         if not self.owned_made:
             return
-        left = self.zero.copy()
-        parts: dict[BuildingKind, FloatArray] = {}
-        for (kind, made), mine in self.owned_made.items():
-            if made == good:
-                part = mine * self.owned[kind].share
+        for reserved in (True, False):
+            left = self.zero.copy()
+            parts: dict[BuildingKind, FloatArray] = {}
+            for (kind, made), mine in self.owned_made.items():
+                if made != good:
+                    continue
+                share = self.owned[kind]
+                where = share.reserved[self.cells] if share.reserved is not None else False
+                part = mine * share.share * (where if reserved else ~np.asarray(where))
                 parts[kind] = parts.get(kind, self.zero) + part
                 left += part
-        if not left.any():
-            return
-        offered = left.copy()
-        near = self._gather_pairs()[0]
-        spare = left[near][None]
-        taken = self._take_in([good], spare)
-        left[near] = spare[0]
-        self.sold[good] += offered - left
-        self.brought[GOOD_AT[good]] += taken[0]
-        for at in np.flatnonzero(taken[0] > 0).tolist():
-            owned = self.owned_brought[self.station_cells[at]]
-            owned[good] = owned.get(good, 0.0) + float(taken[0, at])
-        sent = divided(offered - left, offered)
-        for kind, part in parts.items():
-            self.owned_sent[(kind, good)] = part * sent
+            if not left.any():
+                continue
+            offered = left.copy()
+            near = self._gather_pairs()[0]
+            spare = left[near][None]
+            taken = self._take_in([good], spare)
+            left[near] = spare[0]
+            self.sold[good] += offered - left
+            for at in np.flatnonzero(taken[0] > 0).tolist():
+                self._keep_owned(at, good, float(taken[0, at]), reserved)
+            sent = divided(offered - left, offered)
+            for kind, part in parts.items():
+                key = (kind, good)
+                self.owned_sent[key] = self.owned_sent.get(key, self.zero) + part * sent
+
+    def _keep_owned(self, at: int, good: Good, amount: float, reserved: bool) -> None:
+        """Puts what a station took of the player's goods into it: all of it kept for their
+        trains where their buildings reserve it, and as much as the trains waiting there to load
+        can take on otherwise; the rest to hand out as if a train had brought it."""
+        station = self.station_cells[at]
+        room = self.trains_room[at]
+        kept = amount if reserved else min(amount, room.get(good, 0.0))
+        if kept > 0:
+            room[good] = max(0.0, room.get(good, 0.0) - kept)
+            owned = self.owned_reserved[station]
+            owned[good] = owned.get(good, 0.0) + kept
+        if amount > kept:
+            self.brought[GOOD_AT[good], at] += amount - kept
+            owned = self.owned_brought[station]
+            owned[good] = owned.get(good, 0.0) + amount - kept
 
     def _pairs(self, good: Good) -> tuple[*_Pairs, tuple[float, ...]]:
         """Every cell making a good with every traded cell up to LOCAL_REACH cells from it, as
@@ -1072,6 +1096,7 @@ class MonthOfTrade:
             self.owned_brought,
             self.owned_sent,
             goods_left,
+            self.owned_reserved,
         )
         keep_hand_outs(trade, self._hand_outs())
         self.economy.levels[:] = Satisfaction.UNSATISFIED

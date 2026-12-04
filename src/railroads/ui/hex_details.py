@@ -2,12 +2,14 @@
 what it makes, demands and takes as bonus goods, and how last month's trade went for it, what it
 must get apart from the bonus goods and boosts it can do without."""
 
+from collections.abc import Callable
+
 from imgui_bundle import icons_fontawesome_4 as fa
 from imgui_bundle import imgui
 
 from railroads.sim.constructions import BuildingKind
 from railroads.sim.goods import Good, Need
-from railroads.sim.ownership import LOT, LOTS, MOST_PRICED
+from railroads.sim.ownership import CONTROL, LOT, LOTS, MOST_PRICED
 from railroads.sim.trade import Satisfaction
 from railroads.ui import kit
 from railroads.ui.hex_rows import (
@@ -563,11 +565,32 @@ def mood_colour(row: BuildingRow) -> tuple[float, float, float, float]:
     return GONE if row.satisfaction == Satisfaction.UNSATISFIED.name.lower() else GROWN
 
 
-def draw_shares(row: BuildingRow, where: str) -> tuple[bool, int] | None:
+RESERVED_TIP = (
+    "Reserved goods: your part of what it makes goes into the stations around and waits there "
+    "for your trains; the stations never hand it out to the buildings around. Only with control "
+    "of the buildings. Without it, your goods still go first to a train of yours waiting there "
+    "to load them."
+)
+
+
+def draw_reserved(row: BuildingRow) -> bool | None:
+    """A switch keeping the player's part of what the buildings make for their trains, where
+    they control them; returns its new state once it was clicked, None otherwise."""
+    if row.price is None or not row.total or row.owned < CONTROL * row.total or not row.makes:
+        return None
+    clicked, on = imgui.checkbox("Reserved goods", row.reserved)
+    kit.help_mark(RESERVED_TIP)
+    return on if clicked else None
+
+
+def draw_shares(
+    row: BuildingRow, where: str, reserve: Callable[[bool], None] | None = None
+) -> tuple[bool, int] | None:
     """The shares window's contents for one kind of building in a cell: how many shares there
-    are, the player's, how many they may sell now, the price of LOT and the buttons to buy and
-    sell LOTS of them, and the buildings' money last year and forecast for the next; returns
-    whether a Buy or a Sell button was pressed and for how many shares, None if none was."""
+    are, the player's, how many they may sell now, the switch reserving their goods, passed to
+    `reserve` when clicked, the price of LOT and the buttons to buy and sell LOTS of them, and
+    the buildings' money last year and forecast for the next; returns whether a Buy or a Sell
+    button was pressed and for how many shares, None if none was."""
     pressed: tuple[bool, int] | None = None
     badge(row.makes[0][0] if row.makes else None)
     imgui.same_line(0, 10)
@@ -590,6 +613,9 @@ def draw_shares(row: BuildingRow, where: str) -> tuple[bool, int] | None:
             imgui.table_next_column()
             imgui.text(value)
         imgui.end_table()
+    reserved = draw_reserved(row)
+    if reserved is not None and reserve is not None:
+        reserve(reserved)
     if row.price is not None:
         for index, lot in enumerate(LOTS):
             if index:

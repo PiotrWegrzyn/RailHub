@@ -24,15 +24,17 @@ TRACK_PRICE = 600.0
 ELECTRIC_TRACK_FACTOR = 5.0
 MAGLEV_TRACK_PRICE = 100_000.0
 TRACK_WIDTH_FACTORS: Mapping[TrackWidth, float] = MappingProxyType(
-    {TrackWidth.SINGLE: 1.0, TrackWidth.DOUBLE: 3.0, TrackWidth.QUADRUPLE: 10.0}
+    {TrackWidth.SINGLE: 1.0, TrackWidth.DOUBLE: 3.0, TrackWidth.QUADRUPLE: 5.0}
 )
 STATION_PRICE = 15_000.0
 TRAIN_PRICE = 10_000.0
 # What selling a train gives back, as a share of its price.
 TRAIN_RESALE = 0.5
-# What each car costs every time a train leaves a stop with it, loaded or not: CAR_TRIP_PRICE,
-# and CAR_PLACE_PRICE more for every CAR_PLACES it holds.
-CAR_TRIP_PRICE = 15.0
+# What each car costs every time a train leaves a stop with it, loaded or not: CAR_TRIP_PRICE
+# times the Fibonacci number of its generation (CAR_GENERATION_STEPS: 1, 2, 3, 5, 8, 13 and 21 for
+# generations 1 to 7), and CAR_PLACE_PRICE more for every CAR_PLACES it holds.
+CAR_TRIP_PRICE = 8.0
+CAR_GENERATION_STEPS = (1, 2, 3, 5, 8, 13, 21)
 CAR_PLACE_PRICE = 1.0
 CAR_PLACES = 10
 # What raising a station to each level above the first costs; and the first storage upgrade,
@@ -55,9 +57,11 @@ ELECTRIC_TRACK_UPKEEP = 40.0
 MAGLEV_TRACK_UPKEEP = 600.0
 
 
-def car_trip_price(places: float) -> float:
-    """What a car holding this much costs each time a train leaves a stop with it."""
-    return CAR_TRIP_PRICE + CAR_PLACE_PRICE * (int(places) // CAR_PLACES)
+def car_trip_price(places: float, generation: int) -> float:
+    """What a car of a generation holding this much costs each time a train leaves a stop
+    with it."""
+    step = CAR_GENERATION_STEPS[min(max(generation, 1), len(CAR_GENERATION_STEPS)) - 1]
+    return CAR_TRIP_PRICE * step + CAR_PLACE_PRICE * (int(places) // CAR_PLACES)
 
 
 def storage_price(upgrades: int) -> float:
