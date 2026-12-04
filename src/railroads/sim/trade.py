@@ -106,6 +106,10 @@ class StationOrder:
     stockpile: Mapping[Good, float] = field(default_factory=dict)
     # The platforms added to it, whose cells it reaches out from as well as its own.
     platforms: tuple[Cell, ...] = ()
+    # The player's goods it keeps for their trains, which take up its room but are never handed
+    # out; and how much more of each good the trains waiting to load there can take on.
+    reserved: Mapping[Good, float] = field(default_factory=dict)
+    trains_room: Mapping[Good, float] = field(default_factory=dict)
 
 
 def stores_together(first: Mapping[Good, float], second: Mapping[Good, float]) -> dict[Good, float]:
@@ -128,6 +132,8 @@ class OwnedShare:
     # How many buildings in each cell take those boosts, counted as `owned` is: all of them where
     # the player controls them (railroads.sim.ownership.CONTROL); None for just the player's own.
     taking: npt.NDArray[np.float64] | None = None
+    # Where the player reserves the buildings' goods for their trains; None for nowhere.
+    reserved: npt.NDArray[np.bool_] | None = None
 
 
 @dataclass(frozen=True)
@@ -259,6 +265,9 @@ class Trade:
     # Per kind of building and good, what it made that nothing took: no building around and no
     # station.
     goods_left: Mapping[tuple[BuildingKind, Good], FloatArray] = field(default_factory=dict)
+    # Per station, what it took of the player's share of their own buildings' goods to keep for
+    # their trains, never to hand out.
+    owned_reserved: Mapping[Cell, Mapping[Good, float]] = field(default_factory=dict)
 
     def done(self, kinds: tuple[BuildingKind, ...]) -> FloatArray:
         return sum(
@@ -352,6 +361,7 @@ class Trade:
             local=arrays(self.local),
             worth=arrays(self.worth),
             owned_brought=move.keys(self.owned_brought),
+            owned_reserved=move.keys(self.owned_reserved),
         )
 
 

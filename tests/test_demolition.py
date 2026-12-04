@@ -3,6 +3,7 @@ import pytest
 from builders import QUIET, flat_map
 from railroads.sim.constructions import Building, BuildingKind, Constructions, Track
 from railroads.sim.demolition import (
+    BULLDOZE_FACTOR,
     STATION_REMOVAL,
     bulldoze,
     bulldoze_price,
@@ -85,7 +86,7 @@ def test_the_bulldozer_clears_buildings_and_track_for_their_price_and_leaves_one
     bulldoze(growth, (5, 5))
     bulldoze(growth, (5, 9))
 
-    assert price == 25_000
+    assert price == BULLDOZE_FACTOR * 25_000
     assert growth.constructions.at((5, 5)) == ()
     assert growth.count(BuildingKind.MINE).sum() == 0
     assert growth.count(BuildingKind.ROYAL_PALACE).sum() == 1

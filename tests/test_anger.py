@@ -10,7 +10,7 @@ from railroads.sim.constructions import (
     Track,
     TrackWidth,
 )
-from railroads.sim.demolition import moving_price
+from railroads.sim.demolition import BULLDOZE_FACTOR, moving_price
 from railroads.sim.finance import STATION_PRICE
 from railroads.sim.game import Game
 from railroads.sim.ownership import SHARES
@@ -167,7 +167,7 @@ def test_the_bulldozer_raises_anger_and_pays_the_surcharge_for_each_building() -
 
     assert done.ok
     assert game.anger.value == 4
-    assert game.finances.cash == 1_000_000.0 - 20_000
+    assert game.finances.cash == 1_000_000.0 - BULLDOZE_FACTOR * 20_000
 
 
 def test_bulldozing_track_raises_no_anger() -> None:
