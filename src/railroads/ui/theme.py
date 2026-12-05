@@ -209,10 +209,8 @@ PAGE_COLOURS.update(
 )
 CHIP_SIZE = (24.0, 28.0)
 CHIP_ICON = 20.0
-# On-screen size of a good's icon; the texture holds each icon this many times over, so that the
-# renderer's smoothing does not blur its pixels.
+# On-screen size of a good's icon, drawn smaller than it lies on its sheet (ICON_PIXELS).
 ICON_SIZE = 20.0
-ICON_TEXTURE_SCALE = 8
 # Room one good and its figure take in a row of them.
 GOOD_ITEM_WIDTH = 78.0
 # Room the monthly summary cards take along the right edge of the map; windows open beside it.
@@ -516,7 +514,7 @@ def _icon_atlas() -> IconAtlas:
         name: ((x / width, y / height), ((x + ICON_PIXELS) / width, (y + ICON_PIXELS) / height))
         for name, (x, y) in json.loads(ICONS_INDEX.read_text()).items()
     }
-    return IconAtlas(blown_up_texture(rgba, ICON_TEXTURE_SCALE), places)
+    return IconAtlas(blown_up_texture(rgba, 1), places)
 
 
 def draw_good_icon(
