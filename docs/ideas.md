@@ -53,7 +53,6 @@ sum. Raised on 2026-11-27.
 Cars driving on the roads round town cells, moved by the Nagel–Schreckenberg cellular automaton:
 the road is cut into car-length cells, and every second each car speeds up by one, slows to the
 free cells ahead of it, now and then slows by one for no reason, and moves on by its speed. Busy
-towns then get jams that come from nowhere and travel backwards, as on real roads. At first only
-for the look of the layout; if road transport ever comes, buses and lorries stuck in big towns'
-jams would be the railway's fair advantage. Not for trains: block signals already keep them apart,
+towns then get jams that come from nowhere and travel backwards, as on real roads. Only for the
+look of the layout, the cars carry nothing. Not for trains: block signals already keep them apart,
 and a train braking for no reason could not be explained to the player. Raised on 2026-12-05.
