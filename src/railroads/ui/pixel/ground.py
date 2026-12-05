@@ -340,13 +340,14 @@ class Ground:
         finish(self.refresh_steps())
 
     def refresh_steps(self) -> Steps[None]:
-        """refresh in steps, the town roads in one of their own."""
+        """refresh in steps, the biomes, the woods and the town roads each in one of their own."""
         self._biomes = biome_grid(self.tile_map)
         # Cells with another biome or mountains within two rings of cells round them, whose
         # pixels may take them: those unlike a cell round them, and those beside such a cell.
         kind = self._biomes * 2 + (self.tile_map.relief == Relief.MOUNTAINS)
         unlike = self._off_round | (kind.ravel()[self._round] != kind).any(axis=0)
         self._mixed = unlike | unlike.ravel()[self._round].any(axis=0)
+        yield
         built = np.zeros(self.tile_map.grid.shape, dtype=bool)
         woodland = np.zeros(self.tile_map.grid.shape, dtype=bool)
         in_woods: list[Cell] = []
@@ -365,8 +366,11 @@ class Ground:
         woods = np.isin(self._biomes, WOODS) | woodland
         self._woods = np.where(built, CLEARING, woods).astype(np.float32)
         yield
-        self.roads = town_roads(self.constructions, self._kept_roads)
-        self.surfaces = road_surfaces(self.constructions, self.roads, self.motoring)
+        roads = town_roads(self.constructions, self._kept_roads)
+        yield
+        surfaces = road_surfaces(self.constructions, roads, self.motoring)
+        yield
+        self.roads, self.surfaces = roads, surfaces
         self.road_table = _road_table(self.roads, self.surfaces)
         self._road_boxes = _road_boxes(self.roads, self.projection)
         before = getattr(self, "_surfaced", {})

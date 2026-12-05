@@ -11,7 +11,7 @@ import pickle
 import time
 import zlib
 from collections import OrderedDict
-from collections.abc import Container, Iterable, Mapping
+from collections.abc import Container, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -31,11 +31,13 @@ from railroads.sim.trains import IN_SHED, Car, Engine, Point, Train
 from railroads.ui.iso_camera import PIXEL_CELL_WIDTH, TILT, IsoCamera, Vec2
 from railroads.ui.pixel.art.painter import Sprite
 from railroads.ui.pixel.models import HEIGHT_PER_WIDTH
-from railroads.ui.pixel.projection import Path
+from railroads.ui.pixel.projection import RGB, Path
 from railroads.ui.pixel.relief import MOST_LIFT
 from railroads.ui.pixel.track_art import (
+    BRIDGE_RISE,
     GUIDEWAY_GROOVE,
     GUIDEWAY_LIFT,
+    BridgeCover,
     GuidewayCover,
     TrackArt,
 )
@@ -139,6 +141,10 @@ class TrainLayer:
         # and their beams as drawn at each zoom.
         self._guideways_kept: tuple[int, dict[Cell, list[Track]]] = (-1, {})
         self._covers: dict[tuple[Track, float, int], GuidewayCover] = {}
+        # The flyovers by cell, for the railway version they were found for, and what of each
+        # stands over the ground as drawn at each zoom.
+        self._flyovers_kept: tuple[int, dict[Cell, list[Track]]] = (-1, {})
+        self._decks: dict[tuple[Track, float, int], BridgeCover] = {}
         # Where each train's parts were last placed on the map, while it stands.
         self._places: dict[
             int, tuple[list[Point], float, int, dict[float, tuple[Point, Point] | None]]
@@ -220,13 +226,13 @@ class TrainLayer:
                 (dx, dy) = placed[1]
                 sx = origin[0] + round((float(ax[k]) + shift[0]) * snap) * scale / snap
                 sy = origin[1] + round((float(ay[k]) + shift[1] - rise) * snap) * scale / snap
-                order = (guided, sy + rise * scale, rise)
+                order = (guided, rise >= BRIDGE_RISE / 2, sy + rise * scale, rise)
                 heading = math.atan2(dy, dx)
                 part = (order, sy, sx, look, heading, size, nose, alpha, tilts[k], placed[0])
                 parts.append(part)
-        # Back to front by where each part stands over the ground, so a train on a bridge is
-        # drawn after the ground under it, and over a train passing under it; maglevs last, over
-        # the guideways drawn again over the trains passing under them.
+        # Back to front by where each part stands over the ground, trains on the ground first,
+        # then the flyovers drawn again over those passing under them, then trains on bridges;
+        # maglevs last, over the guideways drawn again over the trains passing under them.
         parts.sort(key=lambda part: part[0])
         wanted = {part[3] for part in parts}
         for look in wanted:
@@ -237,8 +243,11 @@ class TrainLayer:
         opaque = imgui.color_convert_float4_to_u32(imgui.ImVec4(1.0, 1.0, 1.0, 1.0))
         # The ground and trains on the ground drawn so far, for the guideways over them.
         under: list[tuple[tuple[float, float, float, float], float, Point]] = []
-        covered = False
+        covered = bridged = False
         for order, sy, sx, look, heading, size, nose, alpha, tilt, point in parts:
+            if (order[0] or order[1]) and not bridged:
+                bridged = True
+                self._bridge(draw_list, railway, under, origin, scale, density)
             if order[0] and not covered:
                 covered = True
                 self._cover(draw_list, railway, under, origin, scale, density)
@@ -284,10 +293,12 @@ class TrainLayer:
                 )
             if nose is not None:
                 draw_list.pop_clip_rect()
-            if not order[0] and order[2] < GUIDEWAY_LIFT:
+            if not order[0] and order[3] < GUIDEWAY_LIFT:
                 across, down = [x for x, _ in corners], [y for _, y in corners]
                 box = (min(across), min(down), max(across), max(down))
-                under.append((box, order[1], point))
+                under.append((box, order[2], point))
+        if not bridged:
+            self._bridge(draw_list, railway, under, origin, scale, density)
         if not covered:
             self._cover(draw_list, railway, under, origin, scale, density)
         self._let_go(drawn)
@@ -303,11 +314,12 @@ class TrainLayer:
         scale: float,
         density: int,
     ) -> None:
-        """Draws again the beams of the maglev guideways standing in front of the parts of trains
-        drawn so far, each part's `box` on the screen, how far down the screen the ground under
-        it lies and where on the map it is: over the rails under a guideway, or crossing under
-        it, the beams hide a train as they hide the rails, and only maglevs ride over them. A
-        guideway further up the map than the part stands behind it."""
+        """Draws again the maglev guideways standing in front of the parts of trains drawn so
+        far, each part's `box` on the screen, how far down the screen the ground under it lies
+        and where on the map it is: over the rails under a guideway, or crossing under it, the
+        beams hide a train as they hide the rails, and only maglevs ride over them. A guideway
+        further up the map than the part stands behind it; of its piers, the legs standing
+        further down the map than the part stand in front of it, the others behind."""
         guideways = self._guideways(railway)
         if not under or not guideways:
             return
@@ -320,11 +332,71 @@ class TrainLayer:
             for near in (cell, *grid.neighbours(*cell)):
                 for piece in guideways.get(near, ()):
                     cover = self._covering(piece, scale, density)
+                    across = (left - ox, right - ox)
+                    beams = in_front(cover.ground, across, ground - oy, behind)
+                    legs = legs_in_front(cover.legs, across, ground - oy)
+                    if not beams and not legs:
+                        continue
+                    draw_list.push_clip_rect((left, top), (right, bottom), True)
+                    _draw_strips(draw_list, legs, origin)
+                    if beams:
+                        _draw_cover(draw_list, cover, origin)
+                    draw_list.pop_clip_rect()
+
+    def _bridge(
+        self,
+        draw_list: imgui.ImDrawList,
+        railway: Railway,
+        under: list[tuple[tuple[float, float, float, float], float, Point]],
+        origin: tuple[int, int],
+        scale: float,
+        density: int,
+    ) -> None:
+        """Draws again what of each flyover stands over the parts of trains drawn so far, each
+        part's `box` on the screen, how far down the screen the ground under it lies and where on
+        the map it is: a train passing under a flyover runs under its deck, as the track under it
+        does. A flyover further up the map than the part stands behind it."""
+        flyovers = self._flyovers(railway)
+        if not under or not flyovers:
+            return
+        grid = self.lanes.track.tile_map.grid
+        behind = COVER_SLACK * scale
+        ox, oy = origin
+        for (left, top, right, bottom), ground, (x, y) in under:
+            row, col = grid.cell_at(x, y)
+            cell = (int(row), int(col))
+            for near in (cell, *grid.neighbours(*cell)):
+                for piece in flyovers.get(near, ()):
+                    cover = self._decked(piece, scale, density)
                     if not in_front(cover.ground, (left - ox, right - ox), ground - oy, behind):
                         continue
                     draw_list.push_clip_rect((left, top), (right, bottom), True)
-                    _draw_cover(draw_list, cover, origin)
+                    _draw_deck(draw_list, cover, origin)
                     draw_list.pop_clip_rect()
+
+    def _flyovers(self, railway: Railway) -> dict[Cell, list[Track]]:
+        """The flyovers in each cell, worked out again only when the track changes."""
+        constructions = railway.constructions
+        version = constructions.railway_version
+        if self._flyovers_kept[0] != version:
+            found: dict[Cell, list[Track]] = {}
+            for piece in constructions.track():
+                if piece.bed == TrackBed.BRIDGE and constructions.is_flyover(piece):
+                    found.setdefault(piece.cell, []).append(piece)
+            self._flyovers_kept = (version, found)
+            self._decks.clear()
+        return self._flyovers_kept[1]
+
+    def _decked(self, piece: Track, scale: float, density: int) -> BridgeCover:
+        """What of a flyover stands over the ground at this zoom (TrackArt.bridge_cover), kept
+        while the track is as it was."""
+        key = (piece, scale, density)
+        cover = self._decks.get(key)
+        if cover is None:
+            if len(self._decks) > COVERS_KEPT:
+                self._decks.clear()
+            cover = self._decks[key] = self.lanes.track.bridge_cover(piece, scale, density)
+        return cover
 
     def _guideways(self, railway: Railway) -> dict[Cell, list[Track]]:
         """The pieces of maglev guideway in each cell, outside tunnels and stations, worked out
@@ -699,11 +771,39 @@ def in_front(line: Path, across: tuple[float, float], ground: float, behind: flo
     return any(left <= x <= right and y >= ground - behind for x, y in line)
 
 
+def legs_in_front(
+    legs: Sequence[tuple[Path, RGB, float]], across: tuple[float, float], ground: float
+) -> list[tuple[Path, RGB]]:
+    """The legs of a guideway's piers (TrackArt.guideway_cover) standing in front of a part of a
+    train drawn `across` the screen between two points over ground `ground` down it: those
+    reaching across the part whose feet stand further down the screen than the ground under
+    it, on the near side of the track it runs on."""
+    left, right = across
+    return [
+        (shape, colour)
+        for shape, colour, foot in legs
+        if foot > ground and min(x for x, _ in shape) <= right and max(x for x, _ in shape) >= left
+    ]
+
+
 def _draw_cover(draw_list: imgui.ImDrawList, cover: GuidewayCover, origin: tuple[int, int]) -> None:
-    """Draws a guideway's beams (TrackArt.guideway_cover) from the screen's art origin `origin`:
-    each strip as the quads between its two sides, then the grooves along them."""
+    """Draws a guideway's beams and crossheads (TrackArt.guideway_cover) from the screen's art
+    origin `origin`, then the grooves along the beams."""
     ox, oy = origin
-    for strip, colour in cover.strips:
+    _draw_strips(draw_list, cover.strips, origin)
+    groove = _u32(GUIDEWAY_GROOVE)
+    for line in cover.grooves:
+        points = [imgui.ImVec2(x + ox, y + oy) for x, y in line]
+        draw_list.add_polyline(points, groove, cover.groove_width, 0)
+
+
+def _draw_strips(
+    draw_list: imgui.ImDrawList, strips: Sequence[tuple[Path, RGB]], origin: tuple[int, int]
+) -> None:
+    """Draws strips, each its points down one side and back up the other, from the screen's art
+    origin `origin`: each as the quads between its two sides, in its colour."""
+    ox, oy = origin
+    for strip, colour in strips:
         fill = _u32(colour)
         half = len(strip) // 2
         one, other = strip[:half], strip[half:][::-1]
@@ -713,10 +813,22 @@ def _draw_cover(draw_list: imgui.ImDrawList, cover: GuidewayCover, origin: tuple
             draw_list.add_quad_filled(
                 (ax + ox, ay + oy), (bx + ox, by + oy), (cx + ox, cy + oy), (dx + ox, dy + oy), fill
             )
-    groove = _u32(GUIDEWAY_GROOVE)
-    for line in cover.grooves:
+
+
+def _draw_deck(draw_list: imgui.ImDrawList, cover: BridgeCover, origin: tuple[int, int]) -> None:
+    """Draws what of a flyover stands over the ground (TrackArt.bridge_cover) from the screen's
+    art origin `origin`: its shapes, then its lines."""
+    ox, oy = origin
+    for triangles, colour in cover.triangles:
+        fill = _u32(colour)
+        for k in range(0, len(triangles) - 2, 3):
+            (ax, ay), (bx, by), (cx, cy) = triangles[k : k + 3]
+            draw_list.add_triangle_filled(
+                (ax + ox, ay + oy), (bx + ox, by + oy), (cx + ox, cy + oy), fill
+            )
+    for line, colour, width in cover.lines:
         points = [imgui.ImVec2(x + ox, y + oy) for x, y in line]
-        draw_list.add_polyline(points, groove, cover.groove_width, 0)
+        draw_list.add_polyline(points, _u32(colour), width, 0)
 
 
 def _u32(colour: tuple[int, int, int]) -> int:
@@ -1254,12 +1366,12 @@ def _tilts(
     py: npt.NDArray[np.float64],
     lifts: npt.NDArray[np.float64],
 ) -> list[tuple[float, float, float, float] | None]:
-    """How each part's picture is turned to the slope its track climbs (_tilted), from how much
+    """How each part's picture is sheared to the slope its track climbs (_tilted), from how much
     higher the track lies ahead of it than behind (_ends), on a bridge's ramp and over hills
     alike, given where in the picture the known ends lie, `px` and `py`, two to a part, and how
-    far the ground lifts them: the picture turned whole, as the line between its ends turns in
-    the picture, and lengthened or shortened along that line as that line is, which is all it
-    does where the track runs up or down the screen. None where it lies level."""
+    far the ground lifts them: each point moved up the screen as far as the track under it
+    climbs, never across it, so a car stays as wide as it is; which lengthens or shortens it
+    where the track runs up or down the screen. None where it lies level."""
     tilts: list[tuple[float, float, float, float] | None] = []
     n = 0
     for end in ends:
@@ -1273,24 +1385,11 @@ def _tilts(
         if abs(climb) < 1e-6 or level < 1e-9:
             tilts.append(None)
             continue
-        raised = math.hypot(across, down - climb)
-        turn = math.atan2(down - climb, across) - math.atan2(down, across)
-        turn = (turn + math.pi) % (2 * math.pi) - math.pi
-        if abs(turn) > math.pi / 2:
-            tilts.append(None)
-            continue
-        longer = min(1.6, max(0.6, raised / level)) - 1.0
-        ex, ey = across / level, down / level
-        cos, sin = math.cos(turn), math.sin(turn)
-        s11, s12, s22 = 1.0 + longer * ex * ex, longer * ex * ey, 1.0 + longer * ey * ey
-        tilts.append(
-            (
-                cos * s11 - sin * s12,
-                cos * s12 - sin * s22,
-                sin * s11 + cos * s12,
-                sin * s12 + cos * s22,
-            )
-        )
+        # Each point of the picture is moved up as far as the track under it climbs: by how far
+        # it lies along the line between the ends, which only ever moves it up or down.
+        per = climb / level / level
+        c, d = -per * across, 1.0 - per * down
+        tilts.append((1.0, 0.0, c, min(1.6, max(0.6, d))))
     return tilts
 
 

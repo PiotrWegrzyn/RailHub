@@ -5,11 +5,18 @@ import pytest
 from growing import NO_TRADE, build, make_map, only
 
 from builders import flat_map, layer
-from railroads.sim.breeding import BREEDING_TIMES, CATEGORY_SHARE, OWN_KIND_TIMES, breeding_of
+from railroads.sim.breeding import (
+    AIRCRAFT_DRAW,
+    BREEDING_TIMES,
+    CATEGORY_SHARE,
+    OWN_KIND_TIMES,
+    PORTS_DRAW,
+    breeding_of,
+)
 from railroads.sim.constructions import CELL_SPACE, Building, BuildingKind, Constructions
 from railroads.sim.dying import UNDYING
 from railroads.sim.grids import Cell
-from railroads.sim.growth import Growth, _allowed
+from railroads.sim.growth import Growth, _allowed, _on_land
 from railroads.sim.ladder_types import Merge
 from railroads.sim.ladders import (
     BAKERIES,
@@ -779,6 +786,7 @@ def test_gasworks_are_drawn_by_industry_and_dairies_by_people_twice() -> None:
 
     assert gas.drawn_by == {
         Points.INDUSTRY: CATEGORY_SHARE,
+        Points.TRADE: PORTS_DRAW,
         BuildingKind.GASWORKS: OWN_KIND_TIMES,
     }
     assert gas.shunned_by == {Points.POPULATION: 1.0}
@@ -837,3 +845,21 @@ def test_a_big_furniture_maker_counts_as_furniture_makers_around_it() -> None:
 
     big = growth.rule.points[BuildingKind.BIG_FURNITURE_MAKER][1]
     assert growth.nearby(BuildingKind.FURNITURE_MAKER)[5, 5] == big
+
+
+def test_the_land_weighs_a_kinds_coming_up_but_only_allows_its_breeding_or_not() -> None:
+    coming, breeding = np.ones(3), np.full(3, 2.0)
+
+    chances = _on_land(coming, breeding, np.array([0.5, 6.0, 0.0]))
+
+    assert chances.tolist() == [2.5, 8.0, 0.0]
+
+
+def test_airports_and_aircraft_factories_draw_each_other_strongly() -> None:
+    (airports,) = [ladder for ladder in LADDERS if ladder.kinds[0] == BuildingKind.AIRPORT]
+    (planes,) = [ladder for ladder in LADDERS if ladder.kinds[0] == BuildingKind.PLANE_FACTORY]
+
+    airport, factory = breeding_of(airports, POINTS), breeding_of(planes, POINTS)
+
+    assert airport.drawn_by[BuildingKind.PLANE_FACTORY] == AIRCRAFT_DRAW
+    assert factory.drawn_by[Points.AIR] == AIRCRAFT_DRAW

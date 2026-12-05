@@ -87,6 +87,7 @@ from railroads.sim.breeding import (
 from railroads.sim.clock import HISTORY_START, MONTHS_PER_YEAR, START_YEAR
 from railroads.sim.constructions import (
     GREW_FROM,
+    MERGED,
     ONE_OFFS,
     PORT_KINDS,
     Building,
@@ -204,7 +205,8 @@ def inputs_of(kind: BuildingKind, year: int) -> tuple[frozenset[BuildingKind], .
     if recipe is not None:
         swaps = swaps_of(kind, recipe, year)
         needs = [
-            (need, *(swaps[need][:1] if need in swaps else ())) for need in recipe.inputs(year)
+            (need, *(swap for swap, (replaced, _) in swaps.items() if replaced == need))
+            for need in recipe.inputs(year)
         ]
     elif kind in VENUES or kind in BUILDERS:
         needs = [(need,) for need in demands_of(kind, year)]
@@ -773,7 +775,11 @@ class Growth:
         )
         served = self._served_in(breeding, cells)
         doublings = np.log2(1 + drawing)
-        raw = breeding.spawn + (breeding.spawn + breeding.per_doubling * served) * doublings
+        raw = _on_land(
+            breeding.spawn * (1 + doublings),
+            breeding.per_doubling * served * doublings,
+            place.land[cells],
+        )
         if breeding.shunned_by:
             raw = raw / (
                 1.0
@@ -782,7 +788,7 @@ class Growth:
                     for points, weight in breeding.shunned_by.items()
                 )
             )
-        place.chances[cells] = raw * place.land[cells]
+        place.chances[cells] = raw
 
     def _reckon_everywhere(self) -> None:
         """Works out every ladder's chances in every cell afresh, as _reckon does, the doublings
@@ -795,9 +801,10 @@ class Growth:
                 drawing = sum(weight * self._nearby[points].ravel() for points, weight in drawn_by)
                 doublings[drawn_by] = np.log2(1 + drawing)
             served = self._served_in(breeding, slice(None))
-            raw = (
-                breeding.spawn
-                + (breeding.spawn + breeding.per_doubling * served) * doublings[drawn_by]
+            raw = _on_land(
+                breeding.spawn * (1 + doublings[drawn_by]),
+                breeding.per_doubling * served * doublings[drawn_by],
+                place.land,
             )
             if breeding.shunned_by:
                 raw = raw / (
@@ -807,7 +814,7 @@ class Growth:
                         for points, weight in breeding.shunned_by.items()
                     )
                 )
-            place.chances[:] = raw * place.land
+            place.chances[:] = raw
 
     def land(self, land: Land, cells: npt.NDArray[np.intp]) -> FloatArray:
         """The weights of these flat cells for a land (railroads.sim.surroundings.Land.weights), as
@@ -1183,17 +1190,18 @@ class Growth:
             for tile, level in after.items():
                 for reached in range(before.get(tile, level) + 1, level + 1):
                     orders = SUPPLY_ORDERS[tile]
-                    changed |= self._put_up(tile, orders.draws(reached), rng)
+                    changed |= self._put_up(tile, orders.draws(reached), orders.big, rng)
                     changed |= self._close(orders.pool, orders.closing(reached), rng)
         return changed
 
-    def _put_up(self, tile: Tile, many: int, rng: np.random.Generator) -> set[Cell]:
+    def _put_up(self, tile: Tile, many: int, big: bool, rng: np.random.Generator) -> set[Cell]:
         """Puts up `many` buildings of a supply tile's pool: first a kind of it that has opened
         since its last level, for sure, then the rest drawn by rarity (colour_shares), within a
         colour by how likely each kind is on the map, in a cell drawn by its chances there. A kind
         that can't come up gives its chance to the others of its colour, or a colour none of
-        whose kinds can to the commoner ones. On land bought, each comes up only at the rule's
-        share (GrowthRule.orders_share). Returns the cells that changed."""
+        whose kinds can to the commoner ones. With `big`, a kind that has a big works comes up
+        as one big works, or two small ones where none fits. On land bought, each comes up only
+        at the rule's share (GrowthRule.orders_share). Returns the cells that changed."""
         pool = SUPPLY_ORDERS[tile].pool
         places = {kind: place for kind in pool if (place := self._orderable(kind)) is not None}
         changed: set[Cell] = set()
@@ -1203,32 +1211,53 @@ class Growth:
         for kind in [kind for kind in places if kind not in self._known]:
             if many == 0:
                 break
-            cell = self._drawn(places[kind], rng)
-            if cell is not None:
+            put = self._ordered(places[kind], big, rng)
+            if put is not None:
                 many -= 1
-                changed |= self._ordered(places[kind], cell, rng)
+                changed |= put
         shares = colour_shares(pool)
         copies = Counter(pool)
         while many > 0 and places:
             kind = _drawn_kind(shares, copies, places, rng)
-            cell = self._drawn(places[kind], rng)
-            if cell is None:
+            put = self._ordered(places[kind], big, rng)
+            if put is None:
                 del places[kind]
                 continue
             many -= 1
-            changed |= self._ordered(places[kind], cell, rng)
+            changed |= put
         return changed
 
-    def _ordered(self, place: _Place, cell: Cell, rng: np.random.Generator) -> set[Cell]:
-        """Puts up a building a supply level ordered, on land bought only at the rule's share;
-        returns the cell if it came up."""
+    def _ordered(self, place: _Place, big: bool, rng: np.random.Generator) -> set[Cell] | None:
+        """Puts up a building a supply level ordered where it is likeliest, or with `big` its big
+        works where one fits and else two of it; on land bought each only at the rule's share.
+        Returns the cells that changed, or None if there was no room for it."""
         kind = place.ladder.kinds[0]
+        grown = MERGED[kind][0] if big and kind in MERGED else None
+        cell = None if grown is None else self._drawn(place, rng, grown)
+        if cell is not None:
+            return self._put(kind, [(cell, grown)], rng)
+        put: list[tuple[Cell, BuildingKind]] = []
+        changed: set[Cell] = set()
+        for _ in range(1 if grown is None else 2):
+            drawn = self._drawn(place, rng)
+            if drawn is not None:
+                put.append((drawn, kind))
+                changed |= self._put(kind, put[-1:], rng)
+        return changed if put else None
+
+    def _put(
+        self, kind: BuildingKind, put: list[tuple[Cell, BuildingKind]], rng: np.random.Generator
+    ) -> set[Cell]:
+        """Puts up what a supply level ordered of a kind in the cells drawn for it, each only at
+        the rule's share; returns the cells that changed."""
         self._known |= {kind}
-        if rng.random() >= self.rule.orders_share:
-            return set()
-        self.constructions.build(Building(cell, kind))
-        self.add(cell, kind, 1)
-        return {cell}
+        changed: set[Cell] = set()
+        for cell, built in put:
+            if rng.random() < self.rule.orders_share:
+                self.constructions.build(Building(cell, built))
+                self.add(cell, built, 1)
+                changed.add(cell)
+        return changed
 
     def _close(
         self, pool: tuple[BuildingKind, ...], many: int, rng: np.random.Generator
@@ -1261,10 +1290,12 @@ class Growth:
             return None
         return place
 
-    def _drawn(self, place: _Place, rng: np.random.Generator) -> Cell | None:
-        """A cell a ladder's next building can go up in, drawn at random weighted by its chances
-        there; for a key building where none is likely, any cell it could stand on, picked at
-        random."""
+    def _drawn(
+        self, place: _Place, rng: np.random.Generator, kind: BuildingKind | None = None
+    ) -> Cell | None:
+        """A cell a ladder's next building, or a building of another of its kinds, can go up in,
+        drawn at random weighted by its chances there; for a key building where none is likely,
+        any cell it could stand on, picked at random."""
         ladder = place.ladder
         cells = place.cells[place.chances[place.cells] > 0]
         if cells.size and (ladder.needs or ladder.crowded_at is not None):
@@ -1277,7 +1308,7 @@ class Growth:
             )
         for index in drawn.tolist():
             cell = divmod(index, self._grid.cols)
-            if self.fits(ladder, cell):
+            if self.fits(ladder, cell, kind):
                 return cell
         if ladder.kinds[0] not in KEY_BUILDINGS:
             return None
@@ -1285,7 +1316,7 @@ class Growth:
         for index in rng.choice(anywhere, min(ANYWHERE_TRIED, anywhere.size), replace=False):
             cell = divmod(int(index), self._grid.cols)
             if self.constructions.tile_map.terrain[cell] == Terrain.LAND and self.fits(
-                ladder, cell
+                ladder, cell, kind
             ):
                 return cell
         return None
@@ -1297,9 +1328,10 @@ class Growth:
             return np.arange(self._grid.rows * self._grid.cols)
         return np.flatnonzero(~locked)
 
-    def fits(self, ladder: Ladder, cell: Cell) -> bool:
-        """Whether one more of a ladder's first kind can go up in a cell as it stands."""
-        new = Building(cell, ladder.kinds[0])
+    def fits(self, ladder: Ladder, cell: Cell, kind: BuildingKind | None = None) -> bool:
+        """Whether one more of a ladder's first kind, or of another of its kinds, can go up in a
+        cell as it stands."""
+        new = Building(cell, ladder.kinds[0] if kind is None else kind)
         return (
             self.ladder_allows(ladder, cell)
             and self.constructions.site_problem(new) is None
@@ -1561,7 +1593,11 @@ class Growth:
                 * self._served_all[touched.served_by[:, slot : slot + 1], cells]
             )
         doublings = np.log2(1 + drawing)
-        raw = touched.spawn + (touched.spawn + touched.per_doubling * served) * doublings
+        raw = _on_land(
+            touched.spawn * (1 + doublings),
+            touched.per_doubling * served * doublings,
+            self._lands[touched.lands[:, None], cells],
+        )
         if touched.shunning.size:
             at = touched.shunning
             weights = touched.shunned_weights[at]
@@ -1570,7 +1606,7 @@ class Growth:
             for slot in range(1, weights.shape[1]):
                 shunned = shunned + weights[:, slot : slot + 1] * nearby[shunned_by[:, slot]]
             raw[at] = raw[at] / (1.0 + shunned)
-        chances = raw * self._lands[touched.lands[:, None], cells]
+        chances = raw
         self._chances[touched.rows[:, None], cells] = chances
         return chances
 
@@ -1645,3 +1681,10 @@ def _drawn_kind(
     if fits.sum() <= 0:
         fits = np.array([float(copies[kind]) for kind in kinds])
     return kinds[int(rng.choice(len(kinds), p=fits / fits.sum()))]
+
+
+def _on_land(coming: FloatArray, breeding: FloatArray, land: FloatArray) -> FloatArray:
+    """A ladder's chance in cells: of coming up there, at its base and drawn by what is around,
+    weighed by how well the land suits it, and of breeding from its own served buildings, which
+    the land only allows or not: the land's bonus counts for a kind's first coming up alone."""
+    return coming * land + breeding * (land > 0)

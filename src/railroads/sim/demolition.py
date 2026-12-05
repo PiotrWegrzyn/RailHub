@@ -3,8 +3,8 @@ everything the bulldozer takes down.
 
 A building costs DEMOLITION_PER_POINT times the points it gives (railroads.sim.ladders): a house or
 a field $5,000, mines, factories and works dearer, and a skyscraper a million. Moving one aside
-costs that times the surcharge people's anger with the company sets (railroads.sim.anger), and so
-does taking one down with the bulldozer; either raises the anger. The player's own buildings, all
+costs that times the surcharge people's anger with the company sets (railroads.sim.anger), and
+taking one down with the bulldozer BULLDOZE_FACTOR times as much; either raises the anger. The player's own buildings, all
 of whose shares they hold, cost the plain price and raise no anger, and leave a cell after the
 others of their kind, as the player's shares do (railroads.sim.ownership). One-off buildings (UNIQUE) cannot be moved or taken down at all, and
 nothing is cleared where one would have to go. Making room moves the smallest buildings first, as
@@ -42,6 +42,7 @@ DEMOLITION_PER_POINT: Mapping[Points, float] = MappingProxyType(
         Points.TIMBER: 15_000.0,
         Points.INDUSTRY: 15_000.0,
         Points.ORE: 20_000.0,
+        Points.OIL: 20_000.0,
         Points.TRADE: 30_000.0,
         Points.CORPORATE: 20_000.0,
         Points.WORSHIP: 2_000.0,
@@ -50,6 +51,9 @@ DEMOLITION_PER_POINT: Mapping[Points, float] = MappingProxyType(
     }
 )
 SKYSCRAPER_DEMOLITION = 1_000_000.0
+# How many times what moving it aside would cost taking a building down with the bulldozer costs:
+# dear enough that clearing farms is no cheap way to steer where the food goes.
+BULLDOZE_FACTOR = 10.0
 UNIQUE = ONE_OFFS
 TRACK_REMOVAL_SHARE = 0.25
 STATION_REMOVAL = 5_000.0
@@ -171,11 +175,11 @@ def bulldoze_price(
     constructions: Constructions, cell: Cell, anger: int = 0, owners: Owners | None = None
 ) -> float | None:
     """What bulldozing a cell costs while the company's anger is `anger`: every building at
-    what moving it aside would cost, every piece of track and station there, one-off buildings
+    BULLDOZE_FACTOR times what moving it aside would cost, every piece of track and station there, one-off buildings
     left standing; None when there is nothing it can take down."""
     tile = constructions.tile_map.tile(cell)
     taken = bulldozed_buildings(constructions, cell)
-    total, found = leaving_price(taken, anger, owners), bool(taken)
+    total, found = BULLDOZE_FACTOR * leaving_price(taken, anger, owners), bool(taken)
     for built in constructions.at(cell):
         if isinstance(built, Building):
             continue

@@ -1148,6 +1148,88 @@ def sand():
     return [give(o, m)]
 
 
+# ---------------------------------------------------------------- electricity
+
+
+def glowing(name, color, strength):
+    m = material(name, color, rough=0.4)
+    bsdf(m).inputs["Emission Color"].default_value = (*lin(color), 1)
+    bsdf(m).inputs["Emission Strength"].default_value = strength
+    return m
+
+
+def electricity():
+    """A lit bulb of clear glass on a brass screw cap, its filament glowing."""
+    from models_food import glass, see_through
+
+    stage(azimuth=-26, elevation=14)
+    shiny_world()
+    shell = [
+        (0.15, 0.4),
+        (0.16, 0.48),
+        (0.2, 0.58),
+        (0.3, 0.7),
+        (0.38, 0.82),
+        (0.41, 0.95),
+        (0.4, 1.06),
+        (0.35, 1.17),
+        (0.25, 1.25),
+        (0.13, 1.29),
+        (0.0, 1.3),
+    ]
+    bulb = smooth(lathe("bulb", shell, steps=64), subdiv=1)
+    bulb.modifiers.new("wall", "SOLIDIFY").thickness = 0.012
+    glass_m = glass("bulb", tint=(252, 244, 222), rough=0.02)
+    bsdf(glass_m).inputs["Emission Color"].default_value = (*lin((255, 214, 120)), 1)
+    bsdf(glass_m).inputs["Emission Strength"].default_value = 0.3
+    give(bulb, glass_m)
+    stem = smooth(
+        lathe("stem", [(0.08, 0.41), (0.05, 0.55), (0.03, 0.7), (0.025, 0.74), (0.0, 0.75)]),
+        subdiv=1,
+    )
+    give(stem, glass("stem", tint=(246, 244, 236), rough=0.05))
+    see_through(bulb, stem)
+    threads = [(0.12, 0.08)]
+    for k in range(33):
+        z = 0.09 + k * 0.01
+        threads.append((0.148 + 0.013 * math.sin(math.tau * (z - 0.09) / 0.075), z))
+    threads.append((0.15, 0.42))
+    cap = smooth(lathe("cap", threads, steps=64))
+    give(cap, material("brass", (200, 164, 96), rough=0.28, spec=0.6, metal=1.0))
+    insulator = smooth(
+        lathe("insulator", [(0.0, 0.03), (0.07, 0.03), (0.125, 0.085), (0.0, 0.085)])
+    )
+    give(insulator, material("black glass", (22, 20, 20), rough=0.15, spec=0.6, coat=0.5))
+    tip = smooth(
+        lathe("tip", [(0.0, 0.0), (0.04, 0.0), (0.05, 0.015), (0.05, 0.035), (0.0, 0.035)])
+    )
+    give(tip, material("solder", (176, 178, 180), rough=0.3, spec=0.6, metal=1.0))
+    wire_m = material("lead", (120, 96, 72), rough=0.35, spec=0.5, metal=0.8)
+    leads = [
+        tube(
+            "lead",
+            [(side * 0.03, 0, 0.72), (side * 0.08, 0, 0.84), (side * 0.12, 0, 0.95)],
+            0.006,
+            wire_m,
+        )
+        for side in (-1, 1)
+    ]
+    filament = tube(
+        "filament",
+        [
+            (-0.12, 0, 0.95),
+            (-0.08, 0, 1.06),
+            (-0.03, 0, 0.94),
+            (0.03, 0, 1.06),
+            (0.08, 0, 0.94),
+            (0.12, 0, 0.95),
+        ],
+        0.011,
+        glowing("filament", (255, 196, 96), 40.0),
+    )
+    return [bulb, stem, cap, insulator, tip, *leads, filament]
+
+
 # ---------------------------------------------------------------- salt
 
 
@@ -1596,6 +1678,7 @@ MODELS = {
     "precious metals": precious_metals,
     "bullion": bullion,
     "oil": oil,
+    "electricity": electricity,
     "gas": gas,
     "fuel": fuel,
     "boiler fuel": boiler_fuel,

@@ -205,6 +205,7 @@ def describe(
                 growth.ledger.forecast(kind, flat),
                 recipe_rows(kind, growth.year, count, got, gave, bonus_got, unsold, dict(stock)),
                 recipe_formulas(kind, growth.year),
+                growth.owners.reserves(cell, kind),
             )
         )
     return HexDetails(
@@ -564,9 +565,9 @@ def recipe_rows(
         inputs = []
         for need, per_unit in recipe.inputs(year).items():
             inputs.append(taken(need, most * per_unit))
-            if need in swaps:
-                swap, times = swaps[need]
-                inputs.append(taken(swap, most * per_unit / times, instead=True))
+            for swap, (replaced, times) in swaps.items():
+                if replaced == need:
+                    inputs.append(taken(swap, most * per_unit / times, instead=True))
         outputs = [given(recipe.makes, most)]
         outputs += [given(good, most * share) for good, share in recipe.also.items()]
         open_now = boosts_of(kind, year)
@@ -644,7 +645,7 @@ def recipe_formulas(kind: BuildingKind, year: int) -> list[list[Formula]]:
             ]
 
         formulas = [Formula(taken, making(1.0))]
-        for swapped, (swap, times) in swaps_of(kind, recipe, year).items():
+        for swap, (swapped, times) in swaps_of(kind, recipe, year).items():
             instead = [(amount, swap if need == swapped else need) for amount, need in taken]
             formulas.append(
                 Formula(instead, making(times), f"{swap.value} instead of {swapped.value}")
@@ -701,6 +702,8 @@ class BuildingRow:
     # for a building that makes nothing from what it takes.
     recipes: list[RecipeRow] = field(default_factory=list)
     formulas: list[list[Formula]] = field(default_factory=list)
+    # Whether the player keeps their part of what they make for their trains.
+    reserved: bool = False
 
     @property
     def held_back(self) -> int:

@@ -3,7 +3,7 @@ import pytest
 
 from builders import QUIET, flat_map
 from railroads.sim.constructions import Building, BuildingKind, Constructions
-from railroads.sim.goods import MAKES, Good, Need, price_of
+from railroads.sim.goods import MAKES, Good, Need
 from railroads.sim.growth import Growth
 from railroads.sim.ladders import FACTORIES, FARMS_CROWDED_OUT, GrowthRule
 from railroads.sim.ledger import _Books
@@ -17,6 +17,7 @@ from railroads.sim.ownership import (
 from railroads.sim.railway import Railway
 from railroads.sim.routes import build_station, lay_route, plan_route
 from railroads.sim.tiles import Tiles, activate
+from railroads.sim.trains import Stop
 
 WHEAT_A_MONTH = MAKES[BuildingKind.FARM][Good.WHEAT]
 
@@ -49,7 +50,9 @@ def test_a_lot_of_shares_costs_its_part_of_payback_years_of_all_a_building_makes
 
     problem = growth.owners.buy((5, 5), BuildingKind.FARM)
 
-    price = 12 * PAYBACK_YEARS * WHEAT_A_MONTH * price_of(Good.WHEAT) * LOT / SHARES
+    price = (
+        12 * PAYBACK_YEARS * WHEAT_A_MONTH * growth.railway.market_price(Good.WHEAT) * LOT / SHARES
+    )
     assert problem is None
     assert growth.owners.shares(BuildingKind.FARM)[5, 5] == LOT
     assert growth.railway.finances.cash == pytest.approx(cash - price)
@@ -135,6 +138,55 @@ def test_a_station_hands_out_the_players_part_of_their_farm_and_earns_its_freigh
     assert growth.railway.finances.month["cargo"] > 0
 
 
+def test_a_controlled_farm_reserving_its_goods_keeps_the_players_part_at_the_station() -> None:
+    growth = joined_with_owned_farm(SHARES, (6, 21), (6, 21), (6, 21))
+    problem = growth.owners.reserve((6, 22), BuildingKind.FARM, True)
+
+    growth.trade_goods()
+
+    goods = growth.railway.station_goods((6, 20))
+    assert problem is None
+    assert growth.last_trade.handed[(6, 20)].get(Good.WHEAT, 0.0) == 0.0
+    assert goods.reserved[Good.WHEAT] == pytest.approx(WHEAT_A_MONTH)
+    assert growth.railway.finances.month["owned buildings"] > 0
+
+
+def test_only_a_controlled_building_can_reserve_its_goods() -> None:
+    growth = joined_with_owned_farm(5 * LOT)
+
+    problem = growth.owners.reserve((6, 22), BuildingKind.FARM, True)
+
+    assert problem == "Control 60% of a farm to reserve its goods"
+    assert not growth.owners.reserves((6, 22), BuildingKind.FARM)
+
+
+def test_reserved_goods_are_handed_out_again_once_control_is_lost() -> None:
+    growth = joined_with_owned_farm(SHARES, (6, 21), (6, 21), (6, 21))
+    growth.owners.reserve((6, 22), BuildingKind.FARM, True)
+    growth.owners._shares[BuildingKind.FARM][6, 22] = 5 * LOT
+
+    growth.trade_goods()
+
+    assert growth.last_trade.handed[(6, 20)][Good.WHEAT] > 0
+
+
+def test_the_players_own_goods_go_to_their_train_waiting_to_load_before_the_buildings() -> None:
+    growth = joined_with_owned_farm(SHARES, (6, 21), (6, 21), (6, 21))
+    railway = growth.railway
+    railway.finances.earn(1_000_000.0, "test")
+    train = railway.buy()
+    assert train is not None
+    train.stops = [Stop((6, 20), [Good.WHEAT], wait_for_load=True), Stop((6, 3))]
+    railway.run(0.001)
+    assert train.waiting > 0 and not train.path
+
+    growth.trade_goods()
+    railway.run(0.001)
+
+    assert growth.last_trade.handed[(6, 20)].get(Good.WHEAT, 0.0) == 0.0
+    assert train.cars[0].load == pytest.approx(WHEAT_A_MONTH)
+
+
 def test_an_owned_farm_far_from_any_station_pays_the_player_nothing() -> None:
     constructions = Constructions(flat_map())
     growth = Growth(constructions, GrowthRule(trades=False))
@@ -191,7 +243,7 @@ def test_the_players_farm_sells_its_goods_at_the_market_price_as_they_enter_the_
     growth.trade_goods()
 
     sold = growth.railway.finances.month["owned buildings"]
-    assert sold == pytest.approx(WHEAT_A_MONTH * price_of(Good.WHEAT))
+    assert sold == pytest.approx(WHEAT_A_MONTH * growth.railway.market_price(Good.WHEAT))
     assert growth.railway.finances.month.get("cargo", 0.0) == 0.0
 
 
@@ -215,7 +267,7 @@ def test_shares_are_priced_by_the_buildings_own_satisfaction_not_the_rest_of_the
     price = growth.owners.lot_price((5, 5), BuildingKind.FARM)
 
     assert price == pytest.approx(
-        12 * PAYBACK_YEARS * WHEAT_A_MONTH * price_of(Good.WHEAT) * LOT / SHARES
+        12 * PAYBACK_YEARS * WHEAT_A_MONTH * growth.railway.market_price(Good.WHEAT) * LOT / SHARES
     )
 
 

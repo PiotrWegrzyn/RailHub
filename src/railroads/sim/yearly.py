@@ -53,8 +53,8 @@ def swaps_of(kind: BuildingKind, recipe: Recipe, year: int) -> dict[Need, tuple[
     has started and is open to that kind (need_open), such as gas for coal at a steel mill once
     the demand for oil and fuel opens it."""
     return {
-        need: (swap, times)
-        for need, (swap, times) in recipe.swaps_in(year).items()
+        swap: (need, times)
+        for swap, (need, times) in recipe.swaps_in(year).items()
         if need_open(kind, swap, year)
     }
 
@@ -63,8 +63,7 @@ def takes_of(kind: BuildingKind, recipe: Recipe, year: int) -> set[Need]:
     """Every input a kind takes by its recipe in a year, those standing in for others and those
     of its other recipe included."""
     other = set() if recipe.other is None else takes_of(kind, recipe.other, year)
-    swaps = {swap for swap, _ in swaps_of(kind, recipe, year).values()}
-    return set(recipe.inputs(year)) | swaps | other
+    return set(recipe.inputs(year)) | set(swaps_of(kind, recipe, year)) | other
 
 
 def need_open(kind: BuildingKind, need: Need, year: int) -> bool:

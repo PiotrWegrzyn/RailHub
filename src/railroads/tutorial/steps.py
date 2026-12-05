@@ -199,17 +199,18 @@ STEPS: tuple[Step, ...] = (
                 "cars and so much weight, and the heavier its load the slower it runs."
             ),
         ),
-        "Open Trains (T), press Buy a train and buy the Planet. Its schedule opens: add Ashford "
-        "and Brookby as stops. Under Ashford, click passengers and a food in Load here, each a "
-        "car to Brookby.",
+        "Open Trains (T) and its Schedules tab, press New schedule and add Ashford and Brookby "
+        "as stops. Press Buy a train and buy the Planet for it. Under Ashford, click passengers "
+        "and a food in Load here, each a car to Brookby.",
         lambda game, seen: train_set_off(game),
         lambda game: [],
         (
             "trains",
+            "new_schedule",
+            "add_stop",
             "buy_train",
             f"engine:{FIRST_ENGINE}",
             "buy_engine",
-            "add_stop",
             "cargo:0:passengers",
             "cargo:0:wheat",
             "cargo:0:bread",
