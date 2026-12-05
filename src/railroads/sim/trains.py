@@ -1160,6 +1160,10 @@ class Train:
     # signals since it last set off from a stop, in months.
     giving_way: str = ""
     waited: float = 0.0
+    # How long it has stood still on its way, in months; and the trains it gave way to while
+    # they all waited on each other (railroads.sim.signals.Signals.untie), until it moves on.
+    stood: float = 0.0
+    gave_way_to: tuple[str, ...] = ()
     # The track it holds (railroads.sim.signals), with the path it holds it on; how far along
     # that path the way is set for it; and its place in the queue for the way on, 0 when it
     # waits for none.
@@ -1294,6 +1298,8 @@ class Train:
         self.pace = 0.0
         self.giving_way = ""
         self.waited = 0.0
+        self.stood = 0.0
+        self.gave_way_to = ()
         self.first = False
 
     def cars_changed(self, index: int) -> None:

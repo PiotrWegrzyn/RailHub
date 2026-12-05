@@ -1046,8 +1046,16 @@ class Railway:
         )
         for _, train in queue:
             own = signals[ENGINES[train.engine].maglev]
+            path, along = train.path, train.along
             self._run(train, months, own)
             own.leave(train)
+            if train.path and train.path is path and train.along == along:
+                train.stood += months
+            else:
+                train.stood, train.gave_way_to = 0.0, ()
+        for own in signals.values():
+            for train in own.untie():
+                train.status = gave_way_status(train)
 
     def route(
         self, start: Cell, end: Cell, electric: bool = False, maglev: bool = False
@@ -1147,8 +1155,12 @@ class Railway:
             blocker = ahead or holder
             train.giving_way = blocker.name if blocker is not None else ""
             train.status = (
-                f"Following {blocker.name}"
+                gave_way_status(train)
+                if train.gave_way_to
+                else f"Following {blocker.name}"
                 if ahead
+                else f"Waiting at a signal for room behind {blocker.name}"
+                if blocker and signals.short_of_room(train)
                 else f"Waiting at a signal for {blocker.name}"
                 if blocker
                 else "Waiting at a signal"
@@ -1602,6 +1614,14 @@ class Railway:
                 stop.cell = move.cell(stop.cell)
         self.network = TrackNetwork(self.constructions)
         growth.station_trade.update_reach()
+
+
+def gave_way_status(train: Train) -> str:
+    """What a train that gave way to break a ring of trains waiting on each other says until
+    it moves on (railroads.sim.signals.Signals.untie)."""
+    names = list(train.gave_way_to)
+    listed = names[0] if len(names) < 2 else f"{', '.join(names[:-1])} and {names[-1]}"
+    return f"Gave way to break a deadlock with {listed}"
 
 
 def _middle(a: Point, b: Point) -> Point:

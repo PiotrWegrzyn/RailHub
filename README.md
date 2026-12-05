@@ -1608,8 +1608,11 @@ by block signals: semaphores, striped red and white, stand wherever track leaves
 into a junction or crossing, changes from single to double track, or where the two tracks each way
 of quadruple track come together at its ends. A train runs on past a signal
 only once the way beyond it is set for it, up to the next signal where it could stand without
-blocking anyone but trains following it: in a station, or wholly on double track, never on a
-junction or single line. Until then the arm lies level and the lamp shows red, and the train
+blocking anyone but trains following it, with room there for all of it that no other train has
+been promised: in a station, which holds any number of trains, as a train standing in one holds
+no track outside it, or wholly on double track behind every train set the way there ahead of it,
+never on a junction or single line. A train kept back only as there is no room for it says it
+waits for room behind the train ahead. Until then the arm lies level and the lamp shows red, and the train
 stands before it; once the way is set the arm rises and the lamp turns green. Trains get the way
 in the order they asked, so the one that has waited longest goes first and none waits for ever;
 but as a dispatcher would, a train that could not go anyway, as a third train holds some of its
@@ -1627,7 +1630,12 @@ stopped it would stand in a station or on double track; a train waiting to come 
 keeps later trains from joining, so it is not kept waiting for ever. A running train's Go first
 button puts it first in every queue at the signals until it reaches its next stop: it gets the way
 on before any train waiting there, and takes back the way set for a train that has yet to come to
-it, as long as that one can still stop short of it and stand clear. Each month buildings first hand out what they make on their own,
+it, as long as that one can still stop short of it and stand clear; it never passes a train ahead
+of it or runs into one standing on its way, and stands clear as any train does. Should trains
+still come to wait on each other in a ring, each for the next and the last for the first, after
+about a day one of them gives way: of those holding a way set ahead of them that they have not
+come to, the one that has waited least at signals gives it back and asks again behind the others,
+and says it broke a deadlock with them. Each month buildings first hand out what they make on their own,
 everywhere on the map, the nearest first, up to 6 cells away: nothing is lost on the way, but a
 building can take less of a maker's month the further it is, all of it in the same cell, then 13,
 8, 5, 3, 2 and 1 twenty-firsts of it from one to six cells away. Then each station that

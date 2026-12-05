@@ -7,9 +7,11 @@ from railroads.sim.clock import SECONDS_PER_MONTH
 from railroads.sim.constructions import Constructions, TrackWidth
 from railroads.sim.game import Game
 from railroads.sim.goods import Good
-from railroads.sim.railway import QUADRUPLE_ERA, Railway
+from railroads.sim.railway import QUADRUPLE_ERA, Railway, gave_way_status
 from railroads.sim.signals import (
     FAST_LANE,
+    RING_WAIT,
+    SAME,
     SLOW_LANE,
     Pass,
     Signals,
@@ -918,3 +920,86 @@ def test_a_train_setting_off_whose_track_on_is_taken_up_sets_off_again_the_other
             break
 
     assert train.arrivals == 1
+
+
+def test_a_train_standing_in_a_station_on_its_way_leaves_the_line_behind_it_to_a_train_coming_in() -> (
+    None
+):
+    game = through_a_stop()
+    network = game.railway.network
+    standing = placed(game, WEST, EAST, along=0.0, engine="big_boy")
+    at_stop = network.ends(standing)[standing.path.index(game.railway.route(MIDDLE, EAST)[0][0])]
+    standing.along = at_stop - 0.3
+    standing.cleared = at_stop
+    standing.claims = [
+        _claim(p)
+        for p in passes(network, standing)
+        if p.end > standing.along - standing.length and p.start < standing.cleared
+    ]
+    coming = placed(game, WEST, MIDDLE, along=0.0, cleared=0.0)
+    signals = Signals(network, [standing, coming])
+
+    signals.leave(standing)
+    holder = signals.let_on(coming, 1, coming.along)
+
+    assert holder is None
+    assert coming.cleared == network.length(coming)
+
+
+def test_a_train_put_first_waits_for_a_train_standing_on_the_track_it_wants() -> None:
+    game = game_with((WEST, EAST, TrackWidth.SINGLE))
+    standing = placed(game, EAST, WEST, along=6.0, cleared=6.15)
+    first = placed(game, WEST, EAST, along=0.0, cleared=0.0)
+    first.first = True
+    signals = Signals(game.railway.network, [standing, first])
+
+    holder = signals.let_on(first, 1, first.along)
+
+    assert holder is standing
+    assert first.claims == []
+
+
+def ring(game: Game, waited: tuple[float, float]) -> tuple[Train, Train]:
+    one = placed(game, WEST, EAST, along=1.0, cleared=4.5)
+    other = placed(game, EAST, WEST, along=1.0, cleared=4.5)
+    one.giving_way, other.giving_way = other.name, one.name
+    one.waited, other.waited = waited
+    for train in (one, other):
+        train.stood = RING_WAIT
+        train.asked = 5
+        train.first = True
+    return one, other
+
+
+def test_of_trains_waiting_on_each_other_in_a_ring_the_one_that_waited_least_gives_way() -> None:
+    game = game_with((WEST, EAST, TrackWidth.DOUBLE))
+    one, other = ring(game, waited=(0.5, 0.1))
+    signals = Signals(game.railway.network, [one, other])
+
+    gave = signals.untie()
+
+    assert gave == [other]
+    assert all(claim[3] <= other.along + SAME for claim in other.claims)
+    assert other.cleared < 4.5 and other.asked == 0 and not other.first
+    assert other.gave_way_to == (one.name,)
+    assert one.cleared == 4.5 and one.first
+
+
+def test_trains_waiting_on_each_other_only_a_moment_are_left_to_come_apart_by_themselves() -> None:
+    game = game_with((WEST, EAST, TrackWidth.DOUBLE))
+    one, other = ring(game, waited=(0.5, 0.1))
+    other.stood = RING_WAIT / 2
+    signals = Signals(game.railway.network, [one, other])
+
+    gave = signals.untie()
+
+    assert gave == []
+    assert other.cleared == 4.5
+
+
+def test_a_train_that_gave_way_names_the_trains_it_broke_the_deadlock_with() -> None:
+    train = Train("Diesel 1", gave_way_to=("Diesel 2", "Diesel 3", "Steam engine 4"))
+
+    status = gave_way_status(train)
+
+    assert status == "Gave way to break a deadlock with Diesel 2, Diesel 3 and Steam engine 4"
