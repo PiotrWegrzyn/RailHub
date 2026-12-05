@@ -9,6 +9,7 @@ docs/balance.xlsx, read straight from the game's rules, to look over and to try 
   its recipe, and what all of that is worth;
 - Goods: every good's price, freight, tile, the needs it meets, its car and stage in the chain;
 - Growth rules: the numbers every ladder shares, what draws each kind of points, and forests;
+- Draws: every ladder against what around it draws it (above nothing) or keeps it away (below);
 - Tiles: every tile's goods, base levels and steps;
 - Supply, Demand and Prices: every tile's level and factor year by year, as the world grows by
   itself (the lowest tiles go up each year), and what a unit of its goods earns.
@@ -407,6 +408,57 @@ def rules_rows() -> list[list[object]]:
     return rows
 
 
+DRAWS_FILL = PatternFill("solid", fgColor="CFE3C0")
+SHUNS_FILL = PatternFill("solid", fgColor="F0C4BC")
+BOTH_FILL = PatternFill("solid", fgColor="F3DFA2")
+
+
+def draws_table() -> tuple[list[tuple[str, str]], list[list[object]]]:
+    """Every ladder against everything around that draws it or keeps it away, as in a
+    White-Engelen land-use model: a weight above nothing draws it (breeding_of's drawn_by), below
+    nothing keeps it away (its shunned_by, which its whole chance is divided by)."""
+    bred = [(ladder, breeding_of(ladder, ladders.POINTS)) for ladder in ladders.LADDERS]
+    seen = {channel: None for _, each in bred for channel in (*each.drawn_by, *each.shunned_by)}
+    channels = sorted(seen, key=lambda c: (isinstance(c, BuildingKind), name(c)))
+    columns = [("comes up", "The first kind of each ladder.")] + [
+        (
+            name(channel),
+            "Its buildings around."
+            if isinstance(channel, BuildingKind)
+            else f"The {name(channel)} points around.",
+        )
+        for channel in channels
+    ]
+    rows = [
+        [
+            ladder.kinds[0].value,
+            *(
+                draw_cell(each.drawn_by.get(channel), each.shunned_by.get(channel))
+                for channel in channels
+            ),
+        ]
+        for ladder, each in bred
+    ]
+    return columns, rows
+
+
+def draw_cell(draws: float | None, shuns: float | None) -> object:
+    """A weight that draws, minus one that keeps away, or both written out where the same
+    points do both, as people do for steel mills."""
+    if draws and shuns:
+        return f"+{draws:g} / -{shuns:g}"
+    return draws or (-shuns if shuns else None)
+
+
+def colour_draws(sheet: object) -> None:
+    for row in sheet.iter_rows(min_row=2, min_col=2):  # type: ignore[attr-defined]
+        for cell in row:
+            if isinstance(cell.value, str):
+                cell.fill = BOTH_FILL
+            elif isinstance(cell.value, (int, float)):
+                cell.fill = DRAWS_FILL if cell.value > 0 else SHUNS_FILL
+
+
 def tile_rows() -> list[list[object]]:
     return [
         [
@@ -467,6 +519,9 @@ def main() -> None:
         [("name", ""), ("value", ""), ("file", "Under src/railroads/sim."), ("what", "")],
         rules_rows(),
     )
+    draws = book.create_sheet("Draws")
+    write_table(draws, *draws_table())
+    colour_draws(draws)
     write_table(
         book.create_sheet("Tiles"),
         [
