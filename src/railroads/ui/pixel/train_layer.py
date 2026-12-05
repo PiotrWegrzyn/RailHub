@@ -11,7 +11,7 @@ import pickle
 import time
 import zlib
 from collections import OrderedDict
-from collections.abc import Container, Iterable, Mapping
+from collections.abc import Container, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -31,7 +31,7 @@ from railroads.sim.trains import IN_SHED, Car, Engine, Point, Train
 from railroads.ui.iso_camera import PIXEL_CELL_WIDTH, TILT, IsoCamera, Vec2
 from railroads.ui.pixel.art.painter import Sprite
 from railroads.ui.pixel.models import HEIGHT_PER_WIDTH
-from railroads.ui.pixel.projection import Path
+from railroads.ui.pixel.projection import RGB, Path
 from railroads.ui.pixel.relief import MOST_LIFT
 from railroads.ui.pixel.track_art import (
     BRIDGE_RISE,
@@ -314,11 +314,12 @@ class TrainLayer:
         scale: float,
         density: int,
     ) -> None:
-        """Draws again the beams of the maglev guideways standing in front of the parts of trains
-        drawn so far, each part's `box` on the screen, how far down the screen the ground under
-        it lies and where on the map it is: over the rails under a guideway, or crossing under
-        it, the beams hide a train as they hide the rails, and only maglevs ride over them. A
-        guideway further up the map than the part stands behind it."""
+        """Draws again the maglev guideways standing in front of the parts of trains drawn so
+        far, each part's `box` on the screen, how far down the screen the ground under it lies
+        and where on the map it is: over the rails under a guideway, or crossing under it, the
+        beams hide a train as they hide the rails, and only maglevs ride over them. A guideway
+        further up the map than the part stands behind it; of its piers, the legs standing
+        further down the map than the part stand in front of it, the others behind."""
         guideways = self._guideways(railway)
         if not under or not guideways:
             return
@@ -331,10 +332,15 @@ class TrainLayer:
             for near in (cell, *grid.neighbours(*cell)):
                 for piece in guideways.get(near, ()):
                     cover = self._covering(piece, scale, density)
-                    if not in_front(cover.ground, (left - ox, right - ox), ground - oy, behind):
+                    across = (left - ox, right - ox)
+                    beams = in_front(cover.ground, across, ground - oy, behind)
+                    legs = legs_in_front(cover.legs, across, ground - oy)
+                    if not beams and not legs:
                         continue
                     draw_list.push_clip_rect((left, top), (right, bottom), True)
-                    _draw_cover(draw_list, cover, origin)
+                    _draw_strips(draw_list, legs, origin)
+                    if beams:
+                        _draw_cover(draw_list, cover, origin)
                     draw_list.pop_clip_rect()
 
     def _bridge(
@@ -765,11 +771,39 @@ def in_front(line: Path, across: tuple[float, float], ground: float, behind: flo
     return any(left <= x <= right and y >= ground - behind for x, y in line)
 
 
+def legs_in_front(
+    legs: Sequence[tuple[Path, RGB, float]], across: tuple[float, float], ground: float
+) -> list[tuple[Path, RGB]]:
+    """The legs of a guideway's piers (TrackArt.guideway_cover) standing in front of a part of a
+    train drawn `across` the screen between two points over ground `ground` down it: those
+    reaching across the part whose feet stand further down the screen than the ground under
+    it, on the near side of the track it runs on."""
+    left, right = across
+    return [
+        (shape, colour)
+        for shape, colour, foot in legs
+        if foot > ground and min(x for x, _ in shape) <= right and max(x for x, _ in shape) >= left
+    ]
+
+
 def _draw_cover(draw_list: imgui.ImDrawList, cover: GuidewayCover, origin: tuple[int, int]) -> None:
-    """Draws a guideway's beams (TrackArt.guideway_cover) from the screen's art origin `origin`:
-    each strip as the quads between its two sides, then the grooves along them."""
+    """Draws a guideway's beams and crossheads (TrackArt.guideway_cover) from the screen's art
+    origin `origin`, then the grooves along the beams."""
     ox, oy = origin
-    for strip, colour in cover.strips:
+    _draw_strips(draw_list, cover.strips, origin)
+    groove = _u32(GUIDEWAY_GROOVE)
+    for line in cover.grooves:
+        points = [imgui.ImVec2(x + ox, y + oy) for x, y in line]
+        draw_list.add_polyline(points, groove, cover.groove_width, 0)
+
+
+def _draw_strips(
+    draw_list: imgui.ImDrawList, strips: Sequence[tuple[Path, RGB]], origin: tuple[int, int]
+) -> None:
+    """Draws strips, each its points down one side and back up the other, from the screen's art
+    origin `origin`: each as the quads between its two sides, in its colour."""
+    ox, oy = origin
+    for strip, colour in strips:
         fill = _u32(colour)
         half = len(strip) // 2
         one, other = strip[:half], strip[half:][::-1]
@@ -779,10 +813,6 @@ def _draw_cover(draw_list: imgui.ImDrawList, cover: GuidewayCover, origin: tuple
             draw_list.add_quad_filled(
                 (ax + ox, ay + oy), (bx + ox, by + oy), (cx + ox, cy + oy), (dx + ox, dy + oy), fill
             )
-    groove = _u32(GUIDEWAY_GROOVE)
-    for line in cover.grooves:
-        points = [imgui.ImVec2(x + ox, y + oy) for x, y in line]
-        draw_list.add_polyline(points, groove, cover.groove_width, 0)
 
 
 def _draw_deck(draw_list: imgui.ImDrawList, cover: BridgeCover, origin: tuple[int, int]) -> None:
