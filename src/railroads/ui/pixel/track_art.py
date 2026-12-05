@@ -303,12 +303,21 @@ def widened(pixels: float) -> float:
 
 
 def _lay_piers(
-    paint: Paint, piers: tuple[Path, float], lifts: list[float], cell: float, s: int
+    paint: Paint, piers: tuple[Path, float], lifts: list[float], cell: float, s: float
 ) -> None:
+    """The piers of a guideway along a line (_pier_shapes)."""
+    for shape, colour, _ in _pier_shapes(piers, lifts, cell, s):
+        paint.polygon(shape, fill=(*colour, 255))
+
+
+def _pier_shapes(
+    piers: tuple[Path, float], lifts: list[float], cell: float, s: float
+) -> list[tuple[Path, RGB, float | None]]:
     """The piers of a guideway along a line, every PILLAR_GAP cells: a single pillar on the
     line, or with a `straddle` a leg that far either side of it joined by a crosshead under the
-    beam, leaving out a leg that would stand in front of the rails as seen, so the pier reaches
-    over them from behind."""
+    beam. Each shape with its colour and, for a leg, how far down the picture its foot stands on
+    the ground, for trains on the rails between to be drawn behind the near one; None for a
+    crosshead, which hangs under the beam."""
     line, straddle = piers
     up = GUIDEWAY_LIFT * s
     width = max(s, PILLAR_WIDTH * cell)
@@ -316,37 +325,28 @@ def _lay_piers(
     lengths = [_lengths(leg) for leg in legs]
     middle = _lengths(line)
     count = max(1, round(middle[-1] / (PILLAR_GAP * cell)))
+    shapes: list[tuple[Path, RGB, float | None]] = []
     for k in range(count):
         share = (k + 0.5) / count
         lift = float(np.interp(share * middle[-1], middle, lifts))
-        (cx, cy), _ = _point_at(line, middle, share * middle[-1])
         tops = []
         for leg, leg_lengths in zip(legs, lengths, strict=True):
             (x, y), _ = _point_at(leg, leg_lengths, share * leg_lengths[-1])
-            if straddle and y - cy > width:
-                continue
             foot, head = y - lift, y - lift - up + GUIDEWAY_DEPTH * s
-            paint.polygon(
-                [(x - width, head), (x, head), (x, foot), (x - width, foot)], fill=(*PILLAR, 255)
-            )
-            paint.polygon(
-                [(x, head), (x + width, head), (x + width, foot), (x, foot)],
-                fill=(*PILLAR_SHADED, 255),
-            )
+            lit = [(x - width, head), (x, head), (x, foot), (x - width, foot)]
+            shaded = [(x, head), (x + width, head), (x + width, foot), (x, foot)]
+            shapes += [(lit, PILLAR, foot), (shaded, PILLAR_SHADED, foot)]
             tops.append((x, head))
-        if straddle and len(tops) == 1:
-            tops.append((cx, cy - lift - up + GUIDEWAY_DEPTH * s))
         if len(tops) == 2:
             (ax, ay), (bx, by) = sorted(tops)
-            paint.polygon(
-                [
-                    (ax - width, ay),
-                    (bx + width, by),
-                    (bx + width, by + width * 1.6),
-                    (ax - width, ay + width * 1.6),
-                ],
-                fill=(*PILLAR_SHADED, 255),
-            )
+            head = [
+                (ax - width, ay),
+                (bx + width, by),
+                (bx + width, by + width * 1.6),
+                (ax - width, ay + width * 1.6),
+            ]
+            shapes.append((head, PILLAR_SHADED, None))
+    return shapes
 
 
 def _lay_guideway(
@@ -388,14 +388,17 @@ def _lay_guideway(
 
 @dataclass(frozen=True)
 class GuidewayCover:
-    """A guideway's beams as the map draws them (TrackArt.guideway_cover): strips of concrete,
-    each its points down one side and back up the other with its colour, the grooves down their
-    middles and how wide they are, and the line on the ground the beams stand over."""
+    """A guideway as the map draws it (TrackArt.guideway_cover): strips of concrete high over
+    the ground, its beams and the crossheads under them, each its points down one side and back
+    up the other with its colour, the grooves down the beams and how wide they are, the line on
+    the ground the beams stand over, and the legs of its piers, each with its colour and how far
+    down the picture its foot stands on the ground."""
 
     strips: tuple[tuple[Path, RGB], ...]
     grooves: tuple[Path, ...]
     groove_width: float
     ground: Path
+    legs: tuple[tuple[Path, RGB, float], ...] = ()
 
 
 class _Cover:
@@ -1650,10 +1653,10 @@ class TrackArt:
 
     def guideway_cover(self, piece: Track, s: float, density: float = 1.0) -> GuidewayCover:
         """A piece's maglev guideway as the map draws it, `s` points to an art pixel from the
-        art origin, `density` screen pixels to a point: the beams and their grooves, without
-        the piers and shadows standing on the ground, and the line along the ground the beams
-        stand over, for trains passing under it to be drawn under it (railroads.ui.pixel.
-        train_layer)."""
+        art origin, `density` screen pixels to a point: the beams, their grooves and the
+        crossheads under them, the legs of its piers, and the line along the ground the beams
+        stand over, without the shadows, for trains passing under it to be drawn under it and
+        behind the legs standing in front of them (railroads.ui.pixel.train_layer)."""
         laid = self._laid(piece)
         xs, ys = self._placed_line(laid)
         lifts = self._lifted_line(laid) if self.elevation is not None else [0.0] * len(xs)
@@ -1669,7 +1672,17 @@ class TrackArt:
         cover = _Cover()
         _lay_guideway(cover, beams, lifts, wide, groove, s)  # type: ignore[arg-type]
         ground = [(x, y - lift) for (x, y), lift in zip(line, lifts, strict=True)]
-        return GuidewayCover(tuple(cover.strips), tuple(cover.grooves), groove, ground)
+        rails = [_offset(line, [side * cell for side in sides]) for sides in laid.sides]
+        straddle = (
+            (_lane_spread(rails, cell) + TRACK_BED / 2 + PIER_CLEARANCE) * wide
+            if piece.rails
+            else 0.0
+        )
+        piers = _pier_shapes((line, straddle), lifts, wide, s)
+        heads = [(shape, colour) for shape, colour, foot in piers if foot is None]
+        legs = [(shape, colour, foot) for shape, colour, foot in piers if foot is not None]
+        strips = (*heads, *cover.strips)
+        return GuidewayCover(strips, tuple(cover.grooves), groove, ground, tuple(legs))
 
     def bridge_cover(self, piece: Track, s: float, density: float = 1.0) -> BridgeCover:
         """A flyover as the map draws it, `s` points to an art pixel from the art origin,
