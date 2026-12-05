@@ -1003,3 +1003,17 @@ def test_a_train_that_gave_way_names_the_trains_it_broke_the_deadlock_with() -> 
     status = gave_way_status(train)
 
     assert status == "Gave way to break a deadlock with Diesel 2, Diesel 3 and Steam engine 4"
+
+
+def test_two_trains_going_round_corners_beside_a_cell_without_track_keep_running() -> None:
+    game = game_with((WEST, EAST, TrackWidth.DOUBLE))
+    parting = placed(game, WEST, EAST, along=1.0, cleared=4.5)
+    other = placed(game, WEST, EAST, along=3.0, cleared=4.5)
+    corner, entry, ways = (2, 2), (0.0, 0.0), ((1.0, 0.0), (0.0, 1.0))
+    for train, exit_ in zip((parting, other), ways, strict=True):
+        train.claims.append((corner, entry, exit_, 2.0, 2.0, False, FAST_LANE))
+    signals = Signals(game.railway.network, [parting, other])
+
+    limit, _ = signals.limit(parting)
+
+    assert limit >= parting.along
