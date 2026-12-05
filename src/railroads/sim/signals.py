@@ -1351,9 +1351,10 @@ def _claim(crossing: Pass, soft: bool = False) -> Claim:
 
 
 def _crossing(claim: Claim) -> Pass:
-    """The crossing of a train's path a claim is on."""
+    """The crossing of a train's path a claim is on: one through a corner touches the cell
+    beside it at a single place along the path (Pass.touch)."""
     cell, entry, exit_, start, end, _, lane = claim
-    return Pass(cell, start, end, entry, exit_, lane=lane)
+    return Pass(cell, start, end, entry, exit_, end - start < SAME, lane)
 
 
 def cleared_signals(trains: Iterable[Train]) -> set[tuple[Cell, Point]]:
