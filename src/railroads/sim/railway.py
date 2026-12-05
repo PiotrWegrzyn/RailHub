@@ -16,7 +16,7 @@ passengers and mail. Every month each station costs its level's upkeep, the same
 station, rising every year.
 
 Cargo earns money by the demand around the station that hands it out (railroads.sim.demand). Trains
-cost their engine's price, every car car_trip_price by its size each time a train leaves a stop with it, and every
+cost their engine's price, every car car_trip_price by its generation and size each time a train leaves a stop with it, and every
 month stations and track cost their upkeep. Each train buys the fuel it burns on the way to its
 next stop as it sets off (railroads.sim.fuel_market), and can't set off for a stop further than
 its fuel takes it
@@ -112,6 +112,7 @@ from railroads.sim.trains import (
     OPENED_BY,
     SLOWDOWN,
     TO_SHED,
+    Car,
     Cargo,
     Engine,
     Point,
@@ -195,6 +196,12 @@ class Ride:
     @property
     def net(self) -> float:
         return self.cargo - self.fuel - self.loaded_cars - self.empty_cars
+
+
+def trip_price(car: Car, engine: Engine) -> float:
+    """What a car costs each time its train leaves a stop: by its generation behind the engine
+    and by how much it holds, a dining car by its generation alone."""
+    return car_trip_price(0.0 if car.dining else car.capacity, car.built_as(engine))
 
 
 class Railway:
@@ -591,6 +598,22 @@ class Railway:
                 train.restart()
         self.schedules.moved(old, new)
 
+    def trains_room(self, station: Cell) -> dict[Good, float]:
+        """How much more of each good the trains waiting to load at a station, at its platform
+        or in its engine shed, can take on."""
+        room: dict[Good, float] = {}
+        for train in self.trains:
+            if not train.stops or not (
+                train.shed == IN_SHED or (not train.path and train.waiting > 0)
+            ):
+                continue
+            stop = train.stops[(train.heading - 1) % len(train.stops)]
+            if stop.cell != station:
+                continue
+            for good, amount in self.calls.room_for(train, stop).items():
+                room[good] = room.get(good, 0.0) + amount
+        return room
+
     def station_goods(self, station: Cell) -> StationGoods:
         goods = self.goods.setdefault(station, StationGoods())
         goods.extra_room = (
@@ -769,8 +792,8 @@ class Railway:
             cells=cells,
             cargo=sum(self.cargo_worth(train) if worth is None else worth),
             fuel=self.burn(train) * burnt * self._fuel_price(train.engine),
-            loaded_cars=sum(car_trip_price(car.capacity) for car in loaded),
-            empty_cars=sum(car_trip_price(0.0 if car.dining else car.capacity) for car in empty),
+            loaded_cars=sum(trip_price(car, engine) for car in loaded),
+            empty_cars=sum(trip_price(car, engine) for car in empty),
             loaded=len(loaded),
             empty=len(empty),
         )
@@ -1085,8 +1108,7 @@ class Railway:
             train.reroute_marks = 0
             train.reroute_waits = 0
             if train.cars:
-                places = (0.0 if car.dining else car.capacity for car in train.cars)
-                trips = sum(map(car_trip_price, places))
+                trips = sum(trip_price(car, engine) for car in train.cars)
                 self.finances.spend(trips, "car trips")
                 train.leg -= trips
             train.takings += train.leg
@@ -1308,8 +1330,10 @@ class Railway:
 
     def _keep_on_track(self, train: Train, signals: Signals) -> None:
         """Once track has changed, finds the train a new way on if the way set for it runs where
-        track is no longer laid (_take_quickest); while no track leads on it is stranded, standing
-        where it is until track changes again."""
+        track is no longer laid (_take_quickest); one still partly in the station it set off
+        from with no way on from where it stands sets off from its platform again
+        (_set_off_again); while no track leads on it is stranded, standing where it is until
+        track changes again."""
         version = self.constructions.railway_version
         if train.laid_for == version:
             return
@@ -1325,8 +1349,44 @@ class Railway:
             cells = self.constructions.station_cells(
                 self.constructions.main_station(there) or there
             )
-        if self._take_quickest(train, signals, cells, lost=True):
+        looked = self._take_quickest(train, signals, cells, lost=True)
+        if (train.stranded or not looked) and self._set_off_again(train, signals, cells):
+            looked, train.stranded = True, False
+        if looked:
             train.laid_for = version
+
+    def _set_off_again(self, train: Train, signals: Signals, cells: list[Cell]) -> bool:
+        """Sets a train still partly in the station it set off from, on a leg to a stop, off
+        again from its platform the quickest way to one of the station's cells it is bound for,
+        giving up the track it holds, as its way on is gone; whether there was a way."""
+        path = train.path
+        if train.shed or len(path) < 2:
+            return False
+        ends = self.network.ends(train)
+        out = next(
+            (
+                ends[k]
+                for k in range(len(path) - 1)
+                if not self.network.passing(_middle(path[k], path[k + 1]))[0]
+            ),
+            None,
+        )
+        if out is None or train.along - train.length >= out - 1e-6:
+            return False
+        engine = ENGINES[train.engine]
+        here = self.network.cell_at(path[0])
+        there = train.stops[train.heading % len(train.stops)].cell
+        way = self.route(here, there, engine.electric, engine.maglev)
+        if way is None:
+            return False
+        train.path = []
+        signals.leave(train)
+        train.path, train.speeds = way
+        train.claims_for = train.path
+        train.along = train.pace = 0.0
+        if len(cells) > 1:
+            self._take_quickest(train, signals, cells)
+        return True
 
     def _still_laid(self, train: Train) -> bool:
         """Whether the way set for the train runs on what is built now from the cell its front

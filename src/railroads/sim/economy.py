@@ -18,7 +18,8 @@ nearest first and shared by how much they still want, but taking all they want f
 Both go through one distribute. Once every need has been met, the stations take the spare goods no
 building took that buildings made within their collection radius into their stockpiles, while they
 have room, for trains to carry away or to hand out the next month: through the same distribute,
-each cell's to the nearest station first, stations as near sharing them by the room they have left. The player's share of what the buildings they
+each cell's to the nearest station first, stations as near sharing them by the room they have left;
+electricity goes only by wire (WIRED), so they never take it. The player's share of what the buildings they
 own make goes to the stations in reach before anything else: before it is handed out around them.
 
 Nothing is made that has nowhere to go: a processor uses up only the inputs for what left it; the
@@ -64,6 +65,7 @@ from railroads.sim.goods import (
     OWNED_BOOSTS,
     PIPELINE,
     RECIPES,
+    WIRED,
     Good,
     Need,
 )
@@ -399,6 +401,8 @@ class MonthOfTrade:
         self.room = np.zeros((len(GOODS), len(stations)))
         for at, order in enumerate(stations.values()):
             self.room[:, at] = order.limit
+            for good, amount in order.reserved.items():
+                self.room[GOOD_AT[good], at] -= amount
             for store in (order.brought, order.stockpile):
                 for good, amount in store.items():
                     self.brought[GOOD_AT[good], at] += amount
@@ -410,6 +414,9 @@ class MonthOfTrade:
         }
         self.gathered: dict[Cell, dict[Good, float]] = {station: {} for station in stations}
         self.owned_brought: dict[Cell, dict[Good, float]] = {station: {} for station in stations}
+        self.owned_reserved: dict[Cell, dict[Good, float]] = {station: {} for station in stations}
+        # How much more of each good the trains waiting to load at each station can take on.
+        self.trains_room = [dict(order.trains_room) for order in stations.values()]
         self.owned_sent: dict[tuple[BuildingKind, Good], FloatArray] = {}
         self.reach = {
             station: (
@@ -720,33 +727,52 @@ class MonthOfTrade:
         """Brings the player's share of what the buildings they own made of a good into the
         stations around, while they have room, before any of it is handed out around them: as
         if a train had brought it, so the stations hand it out and it pays like a delivery."""
-        if good in self.first_gathered:
+        if good in self.first_gathered or good in WIRED:
             return
         self.first_gathered.add(good)
         if not self.owned_made:
             return
-        left = self.zero.copy()
-        parts: dict[BuildingKind, FloatArray] = {}
-        for (kind, made), mine in self.owned_made.items():
-            if made == good:
-                part = mine * self.owned[kind].share
+        for reserved in (True, False):
+            left = self.zero.copy()
+            parts: dict[BuildingKind, FloatArray] = {}
+            for (kind, made), mine in self.owned_made.items():
+                if made != good:
+                    continue
+                share = self.owned[kind]
+                where = share.reserved[self.cells] if share.reserved is not None else False
+                part = mine * share.share * (where if reserved else ~np.asarray(where))
                 parts[kind] = parts.get(kind, self.zero) + part
                 left += part
-        if not left.any():
-            return
-        offered = left.copy()
-        near = self._gather_pairs()[0]
-        spare = left[near][None]
-        taken = self._take_in([good], spare)
-        left[near] = spare[0]
-        self.sold[good] += offered - left
-        self.brought[GOOD_AT[good]] += taken[0]
-        for at in np.flatnonzero(taken[0] > 0).tolist():
-            owned = self.owned_brought[self.station_cells[at]]
-            owned[good] = owned.get(good, 0.0) + float(taken[0, at])
-        sent = divided(offered - left, offered)
-        for kind, part in parts.items():
-            self.owned_sent[(kind, good)] = part * sent
+            if not left.any():
+                continue
+            offered = left.copy()
+            near = self._gather_pairs()[0]
+            spare = left[near][None]
+            taken = self._take_in([good], spare)
+            left[near] = spare[0]
+            self.sold[good] += offered - left
+            for at in np.flatnonzero(taken[0] > 0).tolist():
+                self._keep_owned(at, good, float(taken[0, at]), reserved)
+            sent = divided(offered - left, offered)
+            for kind, part in parts.items():
+                key = (kind, good)
+                self.owned_sent[key] = self.owned_sent.get(key, self.zero) + part * sent
+
+    def _keep_owned(self, at: int, good: Good, amount: float, reserved: bool) -> None:
+        """Puts what a station took of the player's goods into it: all of it kept for their
+        trains where their buildings reserve it, and as much as the trains waiting there to load
+        can take on otherwise; the rest to hand out as if a train had brought it."""
+        station = self.station_cells[at]
+        room = self.trains_room[at]
+        kept = amount if reserved else min(amount, room.get(good, 0.0))
+        if kept > 0:
+            room[good] = max(0.0, room.get(good, 0.0) - kept)
+            owned = self.owned_reserved[station]
+            owned[good] = owned.get(good, 0.0) + kept
+        if amount > kept:
+            self.brought[GOOD_AT[good], at] += amount - kept
+            owned = self.owned_brought[station]
+            owned[good] = owned.get(good, 0.0) + amount - kept
 
     def _pairs(self, good: Good) -> tuple[*_Pairs, tuple[float, ...]]:
         """Every cell making a good with every traded cell up to LOCAL_REACH cells from it, as
@@ -834,7 +860,7 @@ class MonthOfTrade:
         near = self._gather_pairs()[0]
         if not near.size:
             return
-        goods = [good for good in Good if self.offered[good].any()]
+        goods = [good for good in Good if good not in WIRED and self.offered[good].any()]
         if not goods:
             return
         offered = np.stack([self.offered[good][near] for good in goods])
@@ -926,7 +952,7 @@ class MonthOfTrade:
         left = {need: self.stock[(kind, need)].copy() for need in inputs}
         uses = {need: self.zero.copy() for need in takes_of(kind, recipe, year)}
         can = self.zero.copy()
-        for swapped, (swap, times) in swaps_of(kind, recipe, year).items():
+        for swap, (swapped, times) in swaps_of(kind, recipe, year).items():
             made = room.copy()
             for need, per_unit in inputs.items():
                 held = self.stock[(kind, swap)] if need == swapped else left[need]
@@ -1072,6 +1098,7 @@ class MonthOfTrade:
             self.owned_brought,
             self.owned_sent,
             goods_left,
+            self.owned_reserved,
         )
         keep_hand_outs(trade, self._hand_outs())
         self.economy.levels[:] = Satisfaction.UNSATISFIED

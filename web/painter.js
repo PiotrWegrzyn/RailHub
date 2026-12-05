@@ -21,6 +21,7 @@
 // {kind: "grown", game, size, version} with the game pickled and compressed and the game's version
 // that grew it, or {kind: "failed", error}.
 import { loadPyodide } from "./pyodide/pyodide.mjs";
+import { startPyodide } from "./snapshot.js";
 
 let pyodide = null;
 let copy = null;
@@ -133,7 +134,7 @@ function setup({ data }) {
 }
 
 async function start({ wheel }) {
-    pyodide = await loadPyodide({ indexURL: new URL("pyodide/", location.href).href });
+    pyodide = await startPyodide(loadPyodide, new URL("pyodide/", location.href).href);
     await pyodide.loadPackage(["numpy", "pillow"]);
     pyodide.unpackArchive(await wheel.arrayBuffer(), "wheel");
     copy = pyodide.pyimport("railroads.ui.pixel.copies").WorldCopy();

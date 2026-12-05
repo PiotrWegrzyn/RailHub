@@ -128,6 +128,7 @@ class Good(Keyed):
     LUXURIES = "luxury goods"
     JUICE = "juice"
     COLA = "cola"
+    ELECTRICITY = "electricity"
     PASSENGERS = "passengers"
     MAIL = "mail"
 
@@ -185,7 +186,9 @@ class Need(Keyed):
     LIMESTONE = "limestone"
     SAND = "sand"
     LIVESTOCK = "livestock"
-    ANIMALS = "animals"
+    CATTLE = "cattle"
+    PIGS = "pigs"
+    SHEEP = "sheep"
     HOPS = "hops"
     MACHINERY = "machinery"
     BRICKS = "bricks"
@@ -241,7 +244,6 @@ PORT_NEEDS = (
     Need.BANANAS,
     Need.DATES,
     Need.ORANGES,
-    Need.CHICKENS,
     Need.TOFU,
     Need.MISO,
     Need.DAIRY,
@@ -272,6 +274,7 @@ FOODS = (
     Good.MISO,
     Good.DRIED_FISH,
     Good.MEAT,
+    Good.CHICKENS,
     Good.EGGS,
     Good.MILK,
     Good.DAIRY,
@@ -332,14 +335,13 @@ FITS: Mapping[Need, tuple[Good, ...]] = MappingProxyType(
         Need.FRUIT: FRUITS,
         Need.ALCOHOL: (Good.BEER, Good.WINE, Good.VODKA, Good.SAKE),
         Need.HOT_DRINKS: (Good.COFFEE, Good.TEA, Good.COCOA),
-        Need.LUXURIES: (Good.LUXURIES, Good.PORCELAIN, Good.FURS),
+        Need.LUXURIES: (Good.LUXURIES, Good.PORCELAIN),
         Need.FIBRE: (Good.WOOL, Good.COTTON, Good.FLAX),
         Need.LIVESTOCK: (Good.CATTLE, Good.SHEEP),
         Need.FEED: (Good.WHEAT, Good.MAIZE),
         Need.PRECIOUS: (Good.GOLD, Good.SILVER, Good.DIAMONDS),
         Need.BULLION: (Good.GOLD, Good.SILVER),
-        Need.ANIMALS: (Good.CATTLE, Good.PIGS, Good.CHICKENS, Good.SHEEP),
-        Need.HEATING: (Good.LOGS, Good.COAL, Good.GAS, Good.FUEL),
+        Need.HEATING: (Good.LOGS, Good.COAL, Good.GAS, Good.FUEL, Good.ELECTRICITY),
         Need.BOILER_FUEL: (Good.COAL, Good.OIL, Good.GAS),
     }
 )
@@ -476,7 +478,7 @@ PRICES: Mapping[Good, float] = MappingProxyType(
         Good.DRIED_FISH: 27,
         Good.CATTLE: 40,
         Good.PIGS: 30,
-        Good.CHICKENS: 13,
+        Good.CHICKENS: 8,
         Good.EGGS: 16,
         Good.MILK: 13,
         Good.DAIRY: 16,
@@ -488,7 +490,7 @@ PRICES: Mapping[Good, float] = MappingProxyType(
         Good.COLA: 65,
         Good.LUXURIES: 650,
         Good.SHEEP: 33,
-        Good.MEAT: 13,
+        Good.MEAT: 6,
         Good.FLAX: 46,
         Good.HOPS: 24,
         Good.MACHINERY: 470,
@@ -534,6 +536,7 @@ PRICES: Mapping[Good, float] = MappingProxyType(
         Good.WAX: 60,
         Good.INCENSE: 105,
         Good.ELECTRONICS: 330,
+        Good.ELECTRICITY: 1,
         Good.PASSENGERS: 20,
         Good.MAIL: 53,
         Good.GOLD: 350,
@@ -571,6 +574,9 @@ HANDED_OUT: Mapping[Need, tuple[Good, ...]] = MappingProxyType(
 # Passengers and mail come and go at stations (railroads.sim.growth) and are never shared out
 # between buildings.
 TRAVELLERS = (Good.PASSENGERS, Good.MAIL)
+# Goods that go only by wire, to the buildings around what makes them: stations never gather
+# them, so trains never carry them.
+WIRED = frozenset({Good.ELECTRICITY})
 
 
 # How much more a building makes with all of what boosts it (boosts_of): its share of its boosts
@@ -595,9 +601,10 @@ class Recipe:
     """What a processor makes, the most of it one building makes in a month, and how much of
     each input every unit of it takes; the inputs it can do without that make it make up to
     boost_most more (boosts), and how much of each every unit it makes takes for that; and the
-    inputs another can stand in for (swaps), with how many times as much every unit of the
-    other inputs makes with it: plastic for glass at a juice works makes twice the juice from
-    the same fruit. Boosts in `takes_more` let it take in more instead, up to so much more
+    inputs that can stand in for another (swaps), each with the input it stands in for and how
+    many times as much every unit of the other inputs makes with it: plastic for glass at a
+    juice works makes twice the juice from the same fruit. Several can stand in for one input,
+    as pigs, sheep and chickens for cattle at a butcher. Boosts in `takes_more` let it take in more instead, up to so much more
     each, making as much from every unit of its inputs: machinery lets a sawmill saw twice the
     logs, chemicals let a paper mill pulp twice the wood chips. What else every unit made leaves
     over it offers too (also): the wood chips of the planks a sawmill saws. A works that can
@@ -624,21 +631,21 @@ class Recipe:
         """The swaps of inputs there are in a given year: both needs must have started."""
         inputs = self.inputs(year)
         return {
-            need: (swap, times)
-            for need, (swap, times) in self.swaps.items()
+            swap: (need, times)
+            for swap, (need, times) in self.swaps.items()
             if need in inputs and need_exists(swap, year)
         }
 
     def takes(self, year: int) -> set[Need]:
         """Every input it takes in a given year, those that stand in for others included."""
         other = set() if self.other is None else self.other.takes(year)
-        return set(self.inputs(year)) | {swap for swap, _ in self.swaps_in(year).values()} | other
+        return set(self.inputs(year)) | set(self.swaps_in(year)) | other
 
     @property
     def every_need(self) -> set[Need]:
         """Every need it ever takes in: inputs, boosts and the inputs standing in for others."""
         other = set() if self.other is None else self.other.every_need
-        return {*self.per_unit, *self.boosts, *(swap for swap, _ in self.swaps.values()), *other}
+        return {*self.per_unit, *self.boosts, *self.swaps, *other}
 
     def needs(self) -> dict[Need, float]:
         """What one building takes in a month to make the most it can: of an input another can
@@ -646,7 +653,7 @@ class Recipe:
         needs = {
             need: self.most * amount for need, amount in {**self.per_unit, **self.boosts}.items()
         }
-        for need, (swap, times) in self.swaps.items():
+        for swap, (need, times) in self.swaps.items():
             needs[swap] = self.most * self.per_unit[need] / times
         if self.other is not None:
             needs.update(self.other.needs())
@@ -693,6 +700,31 @@ def _with_merged(recipes: dict[BuildingKind, Recipe]) -> dict[BuildingKind, Reci
     return merged
 
 
+# A butcher cuts from every animal its worth in meat, MEAT_WORTH times over: ten units from a
+# head of cattle, seven and a half from a pig, two from a chicken; up to BUTCHER_MOST a month.
+MEAT_WORTH = 1.5
+BUTCHER_MOST = 300
+
+
+def meat_from(animal: Good) -> float:
+    """How much meat a butcher cuts from one of an animal."""
+    return MEAT_WORTH * PRICES[animal] / PRICES[Good.MEAT]
+
+
+# Fashion houses trim their coats with furs, which makes them make up to this much more.
+FUR_TRIM_BOOST = 0.5
+
+# A power plant makes POWER_PLANT_OUTPUT of electricity a month from its fuel (PLANT_BURNS), as
+# much whatever it burns, and what it burns a month for that.
+POWER_PLANT_OUTPUT = 3_000.0
+PLANT_BURNS: Mapping[BuildingKind, tuple[Need, float]] = MappingProxyType(
+    {
+        BuildingKind.POWER_PLANT: (Need.COAL, 100.0),
+        BuildingKind.DIESEL_POWER_PLANT: (Need.FUEL, 60.0),
+        BuildingKind.GAS_POWER_PLANT: (Need.GAS, 250.0),
+    }
+)
+
 # A sawmill saws a plank from every log, up to SAWMILL_MOST a month, and leaves a load of wood
 # chips over from every LOGS_A_CHIP.
 SAWMILL_MOST = 25
@@ -705,7 +737,7 @@ RECIPES: Mapping[BuildingKind, Recipe] = MappingProxyType(
                 Good.STEEL,
                 30,
                 {Need.IRON: 1.25, Need.COAL: 2.5},
-                swaps={Need.COAL: (Need.GAS, 1.0)},
+                swaps={Need.GAS: (Need.COAL, 1.0)},
             ),
             BuildingKind.POTTER: Recipe(Good.POTS, 25, {Need.CLAY: 0.5}),
             BuildingKind.TILE_WORKS: Recipe(
@@ -738,7 +770,11 @@ RECIPES: Mapping[BuildingKind, Recipe] = MappingProxyType(
                 Good.LUXURIES, 4, {Need.PLANKS: 0.57, Need.CASTINGS: 0.28, Need.FIBRE: 0.14}
             ),
             BuildingKind.FASHION_HOUSE: Recipe(
-                Good.LUXURIES, 4, {Need.CLOTHES: 0.15, Need.SHOES: 0.075}
+                Good.LUXURIES,
+                4,
+                {Need.CLOTHES: 0.15, Need.SHOES: 0.075},
+                {Need.FURS: 0.5},
+                boost_most=FUR_TRIM_BOOST,
             ),
             BuildingKind.SADDLER: Recipe(Good.LUXURIES, 3, {Need.LEATHER: 4.0}),
             BuildingKind.GUN_FACTORY: Recipe(Good.GUNS, 60, {Need.STEEL: 0.54, Need.PLANKS: 0.27}),
@@ -759,7 +795,7 @@ RECIPES: Mapping[BuildingKind, Recipe] = MappingProxyType(
                 60,
                 {Need.FRUIT: 0.41, Need.GLASS: 0.41},
                 {Need.REFINED_SUGAR: 0.05},
-                swaps={Need.GLASS: (Need.PLASTICS, 2.0)},
+                swaps={Need.PLASTICS: (Need.GLASS, 2.0)},
                 boost_most=0.5,
             ),
             BuildingKind.COLA_BOTTLER: Recipe(
@@ -779,7 +815,7 @@ RECIPES: Mapping[BuildingKind, Recipe] = MappingProxyType(
             BuildingKind.BIG_FACTORY: Recipe(
                 Good.GOODS,
                 60,
-                {Need.STEEL: 1 / 3, Need.COPPER: 1 / 3},
+                {Need.STEEL: 0.47, Need.COPPER: 0.47},
                 PACKAGING,
                 boost_most=PACKAGING_MOST,
             ),
@@ -854,7 +890,15 @@ RECIPES: Mapping[BuildingKind, Recipe] = MappingProxyType(
             BuildingKind.TANNERY: Recipe(
                 Good.LEATHER, 25, {Need.LIVESTOCK: 0.5}, {Need.LIMESTONE: 0.25}
             ),
-            BuildingKind.MEAT_FACTORY: Recipe(Good.MEAT, 70, {Need.ANIMALS: 0.43}),
+            BuildingKind.MEAT_FACTORY: Recipe(
+                Good.MEAT,
+                BUTCHER_MOST,
+                {Need.CATTLE: 1 / meat_from(Good.CATTLE)},
+                swaps={
+                    Need(animal.value): (Need.CATTLE, meat_from(animal) / meat_from(Good.CATTLE))
+                    for animal in (Good.PIGS, Good.SHEEP, Good.CHICKENS)
+                },
+            ),
             BuildingKind.SHOE_FACTORY: Recipe(
                 Good.SHOES, 12, {Need.LEATHER: 1.2}, {Need.WAX: 0.5}, boost_most=WAX_BOOST
             ),
@@ -882,6 +926,12 @@ RECIPES: Mapping[BuildingKind, Recipe] = MappingProxyType(
                 {Need.HEATING: 40 / 60, Need.PAPER: 0.1, Need.LIMESTONE: 0.1},
             ),
             BuildingKind.GASWORKS: Recipe(Good.GAS, 40, {Need.COAL: 0.5}),
+            **{
+                plant: Recipe(
+                    Good.ELECTRICITY, POWER_PLANT_OUTPUT, {fuel: burnt / POWER_PLANT_OUTPUT}
+                )
+                for plant, (fuel, burnt) in PLANT_BURNS.items()
+            },
             BuildingKind.PORCELAIN_WORKS: Recipe(
                 Good.PORCELAIN, 20, {Need.CLAY: 2.1}, {Need.HEATING: 0.25}
             ),
@@ -908,8 +958,8 @@ MAKES: Mapping[BuildingKind, Mapping[Good, float]] = MappingProxyType(
         BuildingKind.BANANAS: {Good.BANANAS: 6},
         BuildingKind.SUGAR: {Good.SUGAR: 2},
         BuildingKind.FISHERY: {Good.FISH: 5},
-        BuildingKind.MINE: {Good.COAL: 10},
-        BuildingKind.LOGGING_CAMP: {Good.LOGS: 12},
+        BuildingKind.MINE: {Good.COAL: 20},
+        BuildingKind.LOGGING_CAMP: {Good.LOGS: 24},
         BuildingKind.IRON_MINE: {Good.IRON: 15},
         BuildingKind.COPPER_MINE: {Good.COPPER: 19},
         BuildingKind.GOLD_MINE: {Good.GOLD: 6},
@@ -936,7 +986,7 @@ MAKES: Mapping[BuildingKind, Mapping[Good, float]] = MappingProxyType(
         BuildingKind.SOY_FIELD: {Good.SOYBEANS: 6},
         BuildingKind.MAIZE_FIELD: {Good.MAIZE: 13},
         BuildingKind.TEA_PLANTATION: {Good.TEA: 3.5},
-        BuildingKind.CATTLE_RANCH: {Good.CATTLE: 1.8, Good.MILK: 11},
+        BuildingKind.CATTLE_RANCH: {Good.CATTLE: 1.8, Good.MILK: 23},
         BuildingKind.PIG_FARM: {Good.PIGS: 4},
         BuildingKind.CHICKEN_FARM: {Good.CHICKENS: 4, Good.EGGS: 6},
         BuildingKind.FLAX_FIELD: {Good.FLAX: 20},
@@ -991,6 +1041,7 @@ _NEEDS: Mapping[BuildingKind, Mapping[Need, float]] = MappingProxyType(
             Need.WINE: 4,
             Need.FURNITURE: 2,
             Need.LUXURIES: 1.3,
+            Need.FURS: 0.5,
             Need.COLA: 3,
         },
         BuildingKind.THEATRE: {
@@ -1075,9 +1126,6 @@ _NEEDS: Mapping[BuildingKind, Mapping[Need, float]] = MappingProxyType(
         BuildingKind.IRON_MINE: {Need.MACHINERY: 1.5},
         BuildingKind.LOGGING_CAMP: {Need.MACHINERY: 3},
         BuildingKind.RAILWAY_WORKS: {Need.STEEL: 120, Need.CASTINGS: 4},
-        BuildingKind.POWER_PLANT: {Need.COAL: 100},
-        BuildingKind.DIESEL_POWER_PLANT: {Need.FUEL: 60},
-        BuildingKind.GAS_POWER_PLANT: {Need.GAS: 250},
         BuildingKind.SPACE_CENTER: {Need.ELECTRONICS: 200, Need.FUEL: 600, Need.FOOD: 200},
         BuildingKind.PEAR_HQ: {Need.ELECTRONICS: 300, Need.FOOD: 600},
         BuildingKind.GIGAFACTORY: {
@@ -1226,6 +1274,7 @@ _PIPELINE: tuple[Need | BuildingKind, ...] = (
     Need.FERTILISER,
     BuildingKind.PLASTICS_WORKS,
     Need.PLASTICS,
+    *PLANT_BURNS,
     Need.HEATING,
     BuildingKind.BRICKWORKS,
     Need.BRICKS,
@@ -1246,6 +1295,7 @@ _PIPELINE: tuple[Need | BuildingKind, ...] = (
     BuildingKind.PIANO_FACTORY,
     BuildingKind.TEXTILE_MILL,
     Need.CLOTHES,
+    Need.FURS,
     BuildingKind.FASHION_HOUSE,
     Need.LUXURIES,
     BuildingKind.PORCELAIN_WORKS,
@@ -1295,7 +1345,10 @@ _PIPELINE: tuple[Need | BuildingKind, ...] = (
     BuildingKind.SUGAR_REFINERY,
     Need.REFINED_SUGAR,
     BuildingKind.BAKERY,
-    Need.ANIMALS,
+    Need.CATTLE,
+    Need.PIGS,
+    Need.SHEEP,
+    Need.CHICKENS,
     BuildingKind.MEAT_FACTORY,
     Need.MEAT,
     BuildingKind.SAUSAGE_MAKER,
@@ -1389,10 +1442,11 @@ VENUE_BONUSES: Mapping[BuildingKind, frozenset[Need]] = MappingProxyType(
 
 # Needs only some kinds of building take as a bonus: theatres and palaces light candles, which
 # churches must have, and hospitals make salves and dressings with wax; hotels and theatres
-# take luxury goods.
+# take luxury goods, and manors furs.
 KIND_BONUSES: Mapping[BuildingKind, frozenset[Need]] = MappingProxyType(
     {
         BuildingKind.THEATRE: frozenset({Need.WAX, Need.LUXURIES}),
+        BuildingKind.MANOR: frozenset({Need.FURS}),
         BuildingKind.ROYAL_PALACE: frozenset({Need.WAX}),
         BuildingKind.HOSPITAL: frozenset({Need.WAX}),
         BuildingKind.HOTEL: frozenset({Need.LUXURIES}),

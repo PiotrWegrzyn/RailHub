@@ -139,3 +139,26 @@ def test_a_bridge_is_drawn_standing_up_over_the_river() -> None:
 
     deck = picture[32 - round(BRIDGE_RISE), 32, 3]
     assert deck > 0.5
+
+
+def test_what_a_flyover_draws_over_trains_under_it_stands_clear_over_the_ground() -> None:
+    game, track = flown_over()
+    constructions = game.constructions
+    flyover = next(p for p in constructions.track_at(CROSSING) if constructions.is_flyover(p))
+
+    cover = track.bridge_cover(flyover, 1.0)
+
+    lowest = max(y for triangles, _ in cover.triangles for _, y in triangles)
+    assert cover.triangles
+    assert lowest < max(y for _, y in cover.ground) - BRIDGE_RISE / 2
+
+
+def test_the_ground_a_flyover_covers_trains_over_reaches_onto_the_track_beside_it() -> None:
+    game, track = flown_over()
+    constructions = game.constructions
+    flyover = next(p for p in constructions.track_at(CROSSING) if constructions.is_flyover(p))
+    own = track.centre_of(flyover)
+
+    cover = track.bridge_cover(flyover, 1.0)
+
+    assert len(cover.ground) > len(own)

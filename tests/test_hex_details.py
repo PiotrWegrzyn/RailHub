@@ -226,6 +226,18 @@ def test_details_say_a_gold_dollar_marks_a_building_the_player_owns() -> None:
     ]
 
 
+def test_a_controlled_farms_card_shows_its_goods_reserved_for_the_players_trains() -> None:
+    constructions = Constructions(make_map())
+    constructions.build(Building((5, 4), BuildingKind.FARM))
+    growth = Growth(constructions, GrowthRule(trades=True, ladders=()))
+    growth.owners.own((5, 4), BuildingKind.FARM)
+    growth.owners.reserve((5, 4), BuildingKind.FARM, True)
+
+    (farm,) = describe(growth, (5, 4)).buildings
+
+    assert farm.reserved
+
+
 def farms_row(**fields: object) -> BuildingRow:
     row = BuildingRow("farm", 3, [], [], [], [], [], [], "content", BuildingKind.FARM)
     return replace(row, **fields)

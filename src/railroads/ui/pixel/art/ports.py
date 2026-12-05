@@ -15,14 +15,15 @@ import itertools
 import math
 import random
 from collections.abc import Callable
+from functools import cache
 
 from railroads.ui.pixel.art.built import (
     WORN,
     cone,
     dome,
-    door,
     gable_roof,
     modelled,
+    spot,
     stretched,
     upright,
     walls,
@@ -30,6 +31,7 @@ from railroads.ui.pixel.art.built import (
 )
 from railroads.ui.pixel.art.harbour import (
     GLASS,
+    SAIL,
     TRUCK_BLUE,
     TRUCK_YELLOW,
     WOOD,
@@ -42,15 +44,13 @@ from railroads.ui.pixel.art.harbour import (
     open_wagon,
     placed,
     rowing_boat,
-    sailing_barge,
     steamer,
 )
 from railroads.ui.pixel.art.painter import BRICK, RGB, Sprite, shade
+from railroads.ui.pixel.art.parts import METRE, SCALE
 from railroads.ui.pixel.models import Face, Model
 
-PLANKS: RGB = (150, 112, 74)
 PILES: RGB = (88, 64, 46)
-SHED_ROOF: RGB = (96, 100, 106)
 SLATE: RGB = (80, 86, 98)
 QUAY: RGB = (150, 146, 136)
 CONCRETE: RGB = (188, 186, 178)
@@ -73,26 +73,31 @@ ASPHALT: RGB = (92, 94, 98)
 LAMP: RGB = (250, 230, 160)
 SACK: RGB = (204, 186, 146)
 DARK_TIMBER: RGB = (122, 96, 70)
-FISH: RGB = (190, 196, 200)
 LOGS: RGB = (140, 102, 66)
 RUT: RGB = (84, 70, 52)
 COAL: RGB = (40, 40, 44)
 SAND: RGB = (214, 190, 132)
 WHITE_LINE: RGB = (226, 226, 220)
-SHED_RENDER: RGB = (206, 186, 150)
-RUST_ROOF: RGB = (142, 96, 70)
-WEATHERED: RGB = (170, 150, 120)
-KERB: RGB = (128, 124, 116)
-ICE: RGB = (224, 234, 238)
-AWNING_RED: RGB = (176, 48, 42)
-AWNING_BLUE: RGB = (52, 90, 150)
-AWNING_GREEN: RGB = (56, 118, 72)
-WHARF_FACE: RGB = (62, 52, 44)
+FLAG_RED: RGB = (176, 48, 42)
 WHITEWASH: RGB = (236, 232, 218)
 LEAVES: RGB = (78, 124, 50)
 TRUNK: RGB = (92, 70, 50)
 FENCE: RGB = (176, 146, 104)
 STEEL_POST: RGB = (150, 154, 158)
+OLD_TIMBER: RGB = (146, 128, 104)
+TAR: RGB = (56, 48, 42)
+SHED_BOARDS: RGB = (118, 94, 70)
+FRAMING: RGB = (74, 56, 42)
+DOOR_BOARDS: RGB = (104, 78, 54)
+BOARDS: RGB = (156, 124, 88)
+CLAY_TILES: RGB = (172, 86, 60)
+FIELDSTONE: RGB = (146, 140, 128)
+ROPE: RGB = (132, 114, 86)
+CANVAS: RGB = (204, 194, 166)
+ROOF_FELT: RGB = (78, 74, 72)
+SHINGLES: RGB = (128, 100, 74)
+EARTH: RGB = (176, 154, 116)
+LOG_ENDS: RGB = (196, 160, 112)
 CONTAINERS: tuple[RGB, ...] = (
     (176, 64, 52),
     (52, 104, 156),
@@ -614,272 +619,547 @@ def _turned(m: Model, at: tuple[float, float], build: Callable[[Model], None]) -
     placed(m, part, at, 90)
 
 
-def _goods_shed(m: Model) -> None:
-    """A goods shed of weathered render under a rusty corrugated roof, its gable end to the
-    water with a wide door in it, small windows along its sides."""
-    u, v, high = (-0.195, 0.195), (-0.13, 0.13), 0.11
-    walls(m, u, v, high, SHED_RENDER, shade(SHED_RENDER, 0.72))
-    gable_roof(m, u, v, (high, high + 0.07), RUST_ROOF, SHED_RENDER, 0.01)
-    m.box((u[1] - 0.0002, u[1] + 0.0016), (-0.06, 0.06), (0.0, 0.088), DOORWAY)
-    for k in range(6):
-        at = u[0] + 0.035 + k * 0.064
-        window(m, (at, at + 0.024), (0.064, 0.088), v[1], (58, 64, 70))
+@cache
+def _metre() -> float:
+    """How long a metre is in a port's model: as long on the map as in a house
+    (railroads.ui.pixel.art.parts.METRE), though ports are drawn at a scale of their own."""
+    from railroads.ui.pixel.art.registry import PORT_SCALE
+
+    return math.hypot(*spot(METRE, METRE / 2)) * SCALE / PORT_SCALE
+
+
+def _strut(
+    m: Model,
+    a: tuple[float, float, float],
+    b: tuple[float, float, float],
+    half: float,
+    color: RGB,
+) -> None:
+    """A square beam `half` either side of the line from `a` to `b`, which may lean any way: a
+    jib, a brace, a rope."""
+    d = tuple(bi - ai for ai, bi in zip(a, b, strict=True))
+    length = math.sqrt(sum(x * x for x in d)) or 1.0
+    d = tuple(x / length for x in d)
+    up = (0.0, 0.0, 1.0) if abs(d[2]) < 0.9 else (1.0, 0.0, 0.0)
+    p = (d[1] * up[2] - d[2] * up[1], d[2] * up[0] - d[0] * up[2], d[0] * up[1] - d[1] * up[0])
+    size = math.sqrt(sum(x * x for x in p))
+    p = tuple(x / size for x in p)
+    q = (d[1] * p[2] - d[2] * p[1], d[2] * p[0] - d[0] * p[2], d[0] * p[1] - d[1] * p[0])
+    signs = ((1, 1), (1, -1), (-1, -1), (-1, 1))
+
+    def corner(end: tuple[float, float, float], s: tuple[int, int]) -> tuple[float, float, float]:
+        return tuple(
+            e + (s[0] * pi + s[1] * qi) * half for e, pi, qi in zip(end, p, q, strict=True)
+        )
+
+    for s0, s1 in itertools.pairwise((*signs, signs[0])):
+        normal = tuple(
+            (s0[0] + s1[0]) / 2 * pi + (s0[1] + s1[1]) / 2 * qi for pi, qi in zip(p, q, strict=True)
+        )
+        m.faces.append(
+            Face([corner(a, s0), corner(b, s0), corner(b, s1), corner(a, s1)], color, normal)
+        )
+    m.faces.append(Face([corner(b, s) for s in signs], color, d))
+    m.faces.append(Face([corner(a, s) for s in reversed(signs)], color, tuple(-x for x in d)))
+
+
+def _brace(
+    m: Model, a: tuple[float, float], b: tuple[float, float], v: float, half: float, color: RGB
+) -> None:
+    """A timber laid slantwise on both long walls `v` out, from `a` to `b`, each a (u, z) point:
+    the braces of a timber frame."""
+    (au, az), (bu, bz) = a, b
+    length = math.hypot(bu - au, bz - az) or 1.0
+    nu, nz = -(bz - az) / length * half, (bu - au) / length * half
+    points = [(au + nu, az + nz), (bu + nu, bz + nz), (bu - nu, bz - nz), (au - nu, az - nz)]
+    m.faces.append(Face([(u, v, z) for u, z in points], color, (0.0, 1.0, 0.0)))
+    m.faces.append(Face([(u, -v, z) for u, z in reversed(points)], color, (0.0, -1.0, 0.0)))
+
+
+def _keg(m: Model, u: float, v: float, z: float = 0.0) -> None:
+    """A barrel standing on its end, in metres, its hoops dark up close."""
+    upright(m, u, v, 0.3, (z, z + 0.85), BARREL)
     with m.fine():
-        for k in range(1, 24):
-            at = v[0] + (v[1] - v[0]) * k / 24
-            m.box(
-                (u[1] - 0.0004, u[1] + 0.0004),
-                (at - 0.0005, at + 0.0005),
-                (high, high + 0.07 * (1 - abs(at) / (v[1] + 0.01))),
-                shade(RUST_ROOF, 0.8),
-            )
+        for at in (0.16, 0.69):
+            upright(m, u, v, 0.315, (z + at, z + at + 0.05), shade(BARREL, 0.55))
+        dome(m, u, v, 0.29, (z + 0.85, z + 0.88), shade(BARREL, 0.82))
 
 
-def _stall(m: Model, awning: RGB) -> None:
-    """A fish stall: a striped awning on four posts over a counter of fish on ice, which
-    stands out in front of it along -v, boxes of fish stacked behind."""
-    posts = ((-0.042, -0.02), (0.042, -0.02), (-0.042, 0.034), (0.042, 0.034))
-    for pu, pv in posts:
-        m.box((pu - 0.0025, pu + 0.0025), (pv - 0.0025, pv + 0.0025), (0.0, 0.058), DARK_TIMBER)
-    stripes = 7
-    for k in range(stripes):
-        u0 = -0.048 + 0.096 * k / stripes
-        color = awning if k % 2 == 0 else WHITEWASH
-        m.box((u0, u0 + 0.096 / stripes), (-0.028, 0.04), (0.058, 0.061), color)
-        m.box((u0, u0 + 0.096 / stripes), (-0.0295, -0.028), (0.046, 0.061), color)
-    m.box((-0.042, 0.042), (-0.046, -0.016), (0.0, 0.02), WOOD)
-    m.box((-0.038, 0.038), (-0.043, -0.019), (0.02, 0.022), ICE)
-    rng = random.Random(int(awning[0] * 7 + awning[2]))
-    for k in range(9):
-        fu = -0.032 + k * 0.008
-        fv = rng.uniform(-0.038, -0.024)
-        m.box((fu - 0.0025, fu + 0.0025), (fv - 0.007, fv + 0.007), (0.022, 0.025), FISH)
-    for k, (bu, bv) in enumerate(((-0.025, 0.012), (0.0, 0.012), (0.025, 0.012), (-0.012, 0.012))):
-        _fish_box(m, bu, bv, 0.0 if k < 3 else 0.012)
-
-
-def _fish_box(m: Model, u: float, v: float, z: float) -> None:
-    """A shallow wooden box of fish on ice."""
-    m.box((u - 0.011, u + 0.011), (v - 0.008, v + 0.008), (z, z + 0.011), WEATHERED)
-    m.box((u - 0.009, u + 0.009), (v - 0.006, v + 0.006), (z + 0.011, z + 0.012), FISH)
-
-
-def _crate_stack(m: Model, u: float, v: float, heights: tuple[tuple[int, ...], ...]) -> None:
-    """Big wooden crates stacked in rows along v from (u, v), each row of columns along u
-    `heights[row][column]` crates high, with their boards and battens up close."""
-    size = 0.036
-    rng = random.Random(int(u * 1000 + v * 77))
-    for row, columns in enumerate(heights):
-        for column, tiers in enumerate(columns):
-            cu, cv = u + column * (size + 0.003), v + row * (size + 0.003)
-            for tier in range(tiers):
-                z = tier * size
-                tone = shade(CRATE, rng.uniform(0.86, 1.1))
-                half = size / 2
-                m.box((cu - half, cu + half), (cv - half, cv + half), (z, z + size), tone)
-                with m.fine():
-                    for band in (z + 0.004, z + size - 0.006):
-                        m.box(
-                            (cu - half - 0.0006, cu + half + 0.0006),
-                            (cv - half - 0.0006, cv + half + 0.0006),
-                            (band, band + 0.002),
-                            shade(tone, 0.72),
-                        )
-
-
-def _cobbles(m: Model, points: list[tuple[float, float]], seed: int) -> None:
-    """Cobbled ground through `points` round it, a rectangle, its setts up close laid in rows
-    across u, every other row shifted by half a sett, in a few shades over the dark joints."""
-    _slab(m, points, 0.0012, COBBLES, KERB)
-    (u0, v0), (u1, v1) = points[0], points[2]
-    sett, joint = 0.012, 0.0022
-    rng = random.Random(seed)
-    with m.fine():
-        _slab(m, points, 0.0014, shade(COBBLES, 0.7), KERB)
-        for row in range(int((u1 - u0) / sett)):
-            su = u0 + row * sett
-            offset = sett / 2 if row % 2 else 0.0
-            for column in range(int((v1 - v0 - offset) / sett)):
-                sv = v0 + offset + column * sett
-                tone = shade(COBBLES, rng.choice((0.88, 0.94, 1.0, 1.06, 1.12)))
-                m.faces.append(
-                    Face(
-                        [
-                            (su + joint, sv + joint, 0.0016),
-                            (su + sett, sv + joint, 0.0016),
-                            (su + sett, sv + sett, 0.0016),
-                            (su + joint, sv + sett, 0.0016),
-                        ],
-                        tone,
-                        (0.0, 0.0, 1.0),
+def _kegs_lying(m: Model, u: float, v: tuple[float, float], count: int, z: float = 0.0) -> None:
+    """Barrels lying on their sides along v, `count` in a row from `u` and fewer on each row
+    over them, in metres."""
+    radius = 0.31
+    for row in range(count):
+        for k in range(count - row):
+            at = u + (k + row / 2) * 2 * radius
+            high = z + radius + row * radius * 1.72
+            m.cylinder_across(at, radius, high, v, BARREL, shade(BARREL, 0.8))
+            with m.fine():
+                for hoop in (v[0] + 0.14, v[1] - 0.18):
+                    m.cylinder_across(
+                        at, radius + 0.012, high, (hoop, hoop + 0.04), shade(BARREL, 0.55), BARREL
                     )
-                )
 
 
-def _yard_fence(m: Model, u: tuple[float, float], v: tuple[float, float]) -> None:
-    """A fence of boards round a yard on the land's side and along both its ends out to the
-    water, a little outside its edge."""
-    (u0, u1), (v0, v1) = u, v
-    out = 0.012
-    _boards(m, [(u1, v0 - out), (u0 - out, v0 - out), (u0 - out, v1 + out), (u1, v1 + out)])
-
-
-def _boards(m: Model, points: list[tuple[float, float]], high: float = 0.036) -> None:
-    """A fence of upright boards nailed to rails between posts along the ground through
-    `points`, with the gaps between its boards up close."""
-    for a, b in itertools.pairwise(points):
-        _beam(m, a, b, (0.0, high), 0.0016, FENCE)
-        length = math.hypot(b[0] - a[0], b[1] - a[1])
-        posts = max(1, round(length / 0.06))
-        for k in range(posts + 1):
-            t = k / posts
-            pu, pv = a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t
-            m.box(
-                (pu - 0.003, pu + 0.003),
-                (pv - 0.003, pv + 0.003),
-                (0.0, high + 0.004),
-                shade(FENCE, 0.7),
-            )
-        with m.fine():
-            gaps = max(1, round(length / 0.006))
-            for k in range(1, gaps):
-                t = k / gaps
-                gu, gv = a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t
-                du = (b[0] - a[0]) / length * 0.0004
-                dv = (b[1] - a[1]) / length * 0.0004
-                _beam(
-                    m,
-                    (gu - du, gv - dv),
-                    (gu + du, gv + dv),
-                    (0.002, high),
-                    0.0018,
-                    shade(FENCE, 0.72),
-                )
-
-
-def _hut(m: Model) -> None:
-    """A small timber hut with a felt roof and a stovepipe."""
-    u, v, high = (-0.035, 0.035), (-0.03, 0.03), 0.045
-    walls(m, u, v, high, DARK_TIMBER, shade(DARK_TIMBER, 0.7))
-    gable_roof(m, u, v, (high, high + 0.022), SHED_ROOF, DARK_TIMBER, 0.006)
-    door(m, (-0.008, 0.008), 0.034, v[1])
-    upright(m, 0.02, 0.0, 0.003, (high, high + 0.03), (60, 58, 56))
-
-
-def _wharf(m: Model, start: float, half: float) -> float:
-    """A timber wharf along the shore from `start` out to the cell's edge, `half` either side:
-    a deck of planks across it, its face of dark baulks on a row of piles standing in the water;
-    returns where its face stands."""
-    edge = _apothem() * 0.97
-    top = 0.016
-    _slab(m, _rect((start, edge), (-half, half)), top, PLANKS, WHARF_FACE)
+def _box(m: Model, u: float, v: float, z: float, size: float, tone: float = 1.0) -> None:
+    """A wooden crate `size` metres across, its battens dark up close."""
+    color = shade(CRATE, tone)
+    half = size / 2
+    m.box((u - half, u + half), (v - half, v + half), (z, z + size), color)
     with m.fine():
-        for k in range(1, round((edge - start) / 0.016)):
-            at = start + (edge - start) * k / round((edge - start) / 0.016)
+        for band in (z + 0.06, z + size - 0.12):
             m.box(
-                (at - 0.0006, at + 0.0006), (-half, half), (top, top + 0.0005), shade(PLANKS, 0.8)
+                (u - half - 0.015, u + half + 0.015),
+                (v - half - 0.015, v + half + 0.015),
+                (band, band + 0.06),
+                shade(color, 0.7),
             )
-    m.box((edge - 0.008, edge), (-half, half), (top, top + 0.006), WHARF_FACE)
-    for k in range(round(2 * half / 0.045) + 1):
-        at = -half + k * 2 * half / round(2 * half / 0.045)
-        m.box((edge, edge + 0.008), (at - 0.004, at + 0.004), (0.0, top + 0.01), PILES)
-    return edge
 
 
-def _derrick(m: Model, u: float, v: float, z: float) -> None:
-    """A wooden hand crane on `z`: a post braced at its foot, a jib reaching out along u, its
-    rope and a crate on the hook, a winch at its foot."""
-    m.box((u - 0.005, u + 0.005), (v - 0.005, v + 0.005), (z, z + 0.12), DARK_TIMBER)
-    m.slope((u, z + 0.03), (u + 0.1, z + 0.115), (v - 0.003, v + 0.003), DARK_TIMBER)
-    m.box((u - 0.008, u + 0.004), (v - 0.003, v + 0.003), (z + 0.11, z + 0.125), DARK_TIMBER)
-    m.slope((u, z + 0.12), (u + 0.1, z + 0.115), (v - 0.0008, v + 0.0008), CABLE)
-    m.box((u + 0.0985, u + 0.1015), (v - 0.0012, v + 0.0012), (z + 0.05, z + 0.115), CABLE)
-    m.box((u + 0.088, u + 0.112), (v - 0.012, v + 0.012), (z + 0.03, z + 0.05), CRATE)
-    m.box((u - 0.03, u - 0.012), (v - 0.012, v + 0.012), (z, z + 0.016), shade(DARK_TIMBER, 0.8))
-    for side in (-1, 1):
-        m.slope(
-            (u - 0.03, z),
-            (u, z + 0.05),
-            (v + side * 0.004 - 0.002, v + side * 0.004 + 0.002),
-            DARK_TIMBER,
+def _sack_heap(m: Model, u: float, v: float, z: float, count: int) -> None:
+    """Sacks of grain heaped two deep, in metres."""
+    spots = ((0.0, 0.0), (0.0, 0.66), (0.0, -0.66), (0.95, 0.33), (0.95, -0.33), (0.45, 0.0))
+    for k, (du, dv) in enumerate(spots[:count]):
+        low = z + (0.34 if k == 5 else 0.0)
+        m.body(
+            (u + du - 0.45, u + du + 0.45),
+            (v + dv - 0.3, v + dv + 0.3),
+            (low, low + 0.36),
+            SACK,
+            0.12,
         )
 
 
-def _pier_head(m: Model, u: tuple[float, float], half: float, z: float) -> None:
-    """The head of a timber pier: a wider platform on piles with a shed and a hand crane on it,
-    barrels and a crate waiting."""
-    _deck(m, u, half, 0.0, z, PLANKS, PILES, 0.05)
-    shed_u, shed_v = (u[0] + 0.015, u[0] + 0.075), (-half + 0.012, -half + 0.075)
-    m.box(shed_u, shed_v, (z, z + 0.05), WEATHERED)
-    gable_roof(m, shed_u, shed_v, (z + 0.05, z + 0.075), RUST_ROOF, WEATHERED, 0.006)
-    m.box(
-        (shed_u[1] - 0.0002, shed_u[1] + 0.0014),
-        (shed_v[0] + 0.02, shed_v[1] - 0.02),
-        (z, z + 0.04),
-        DOORWAY,
-    )
-    _derrick(m, u[1] - 0.05, half - 0.03, z)
-    _barrel(m, u[0] + 0.03, half - 0.02, z)
-    _barrel(m, u[0] + 0.045, half - 0.03, z)
-    _crate(m, u[0] + 0.1, -half + 0.03, z)
+def _timber_quay(m: Model, edge: float, half: float) -> None:
+    """A quay of timber along the shore, in metres, `half` either side: a deck of weathered
+    planks laid along the shore, its face a palisade of round tarred piles under a capping
+    beam out to the cell's edge, and mooring posts along it."""
+    start, deck = edge - 6.0, 0.8
+    m.box((start, edge), (-half, half), (0.0, deck), OLD_TIMBER)
+    with m.fine():
+        for k in range(1, 20):
+            at = start + (edge - start) * k / 20
+            m.box(
+                (at - 0.02, at + 0.02), (-half, half), (deck, deck + 0.01), shade(OLD_TIMBER, 0.78)
+            )
+    m.box((edge, edge + 0.32), (-half, half), (0.0, 0.9), TAR)
+    with m.fine():
+        piles = round(2 * half / 0.4)
+        for k in range(piles + 1):
+            upright(m, edge + 0.18, -half + 2 * half * k / piles, 0.19, (0.0, 0.92), PILES)
+    m.box((edge - 0.2, edge + 0.36), (-half - 0.1, half + 0.1), (deck, deck + 0.2), FRAMING)
+    for k in range(6):
+        at = -half + 1.2 + (2 * half - 2.4) * k / 5
+        upright(m, edge - 0.5, at, 0.2, (deck + 0.2, deck + 0.85), FRAMING)
+        dome(m, edge - 0.5, at, 0.24, (deck + 0.85, deck + 0.95), shade(FRAMING, 0.8))
+
+
+def _jetty(m: Model, u: tuple[float, float], v: float, half: float) -> None:
+    """A narrow timber jetty out over the water along u, in metres: a deck of planks across it
+    on pairs of piles, and a dolphin of three piles bound together off its end."""
+    (u0, u1), deck = u, 0.8
+    m.box((u0, u1), (v - half, v + half), (deck - 0.2, deck), OLD_TIMBER)
+    with m.fine():
+        for k in range(1, round((u1 - u0) / 0.3)):
+            at = u0 + 0.3 * k
+            m.box(
+                (at - 0.02, at + 0.02),
+                (v - half, v + half),
+                (deck, deck + 0.01),
+                shade(OLD_TIMBER, 0.78),
+            )
+    bays = round((u1 - u0) / 3.0)
+    for k in range(1, bays + 1):
+        at = u0 + (u1 - u0) * k / bays - 0.2
+        m.box(
+            (at - 0.12, at + 0.12),
+            (v - half - 0.1, v + half + 0.1),
+            (deck - 0.4, deck - 0.2),
+            FRAMING,
+        )
+        for side in (v - half + 0.15, v + half - 0.15):
+            upright(m, at, side, 0.16, (0.0, deck + 0.3), PILES)
+    for du, dv in ((0.0, 0.0), (0.36, 0.2), (0.36, -0.2)):
+        upright(m, u1 + 1.6 + du, v + dv, 0.2, (0.0, 2.0), PILES)
+    upright(m, u1 + 1.78, v, 0.5, (1.55, 1.72), ROPE)
+
+
+def _crane(deck: float) -> Model:
+    """A wooden harbour crane standing on a deck `deck` up, in metres, its jib reaching out along
+    u: a square mast stayed by two struts behind, a jib leaning out from its foot held by a
+    rope from its top, a load of sacks on the hook and a hand winch at its foot."""
+    m = Model()
+    z = deck
+    m.box((-3.2, 0.5), (-0.2, 0.2), (z, z + 0.3), FRAMING)
+    m.box((-0.5, 0.5), (-1.6, 1.6), (z, z + 0.3), FRAMING)
+    m.box((-0.2, 0.2), (-0.2, 0.2), (z + 0.3, z + 8.2), DARK_TIMBER)
+    m.box((-0.3, 0.3), (-0.3, 0.3), (z + 8.2, z + 8.45), FRAMING)
+    for side in (-1.0, 1.0):
+        m.box((-3.0, -2.5), (side * 1.3 - 0.25, side * 1.3 + 0.25), (z, z + 0.3), FRAMING)
+        _strut(m, (-0.1, side * 0.1, z + 5.4), (-2.75, side * 1.3, z + 0.3), 0.12, DARK_TIMBER)
+    tip = (6.6, 0.0, z + 6.4)
+    _strut(m, (0.3, 0.0, z + 1.3), tip, 0.17, DARK_TIMBER)
+    _strut(m, (0.0, 0.0, z + 8.35), (6.5, 0.0, z + 6.55), 0.035, ROPE)
+    m.box((6.45, 6.8), (-0.13, 0.13), (z + 5.95, z + 6.35), FRAMING)
+    _strut(m, (6.62, 0.0, z + 5.95), (6.62, 0.0, z + 3.35), 0.03, ROPE)
+    m.body((6.1, 7.1), (-0.5, 0.5), (z + 2.35, z + 3.2), SACK, 0.2)
+    with m.fine():
+        for side in (-0.35, 0.35):
+            _strut(m, (6.62, 0.0, z + 3.35), (6.6 + side, side, z + 3.1), 0.02, ROPE)
+    for side in (-0.6, 0.6):
+        m.box((-1.7, -0.8), (side - 0.07, side + 0.07), (z + 0.3, z + 1.5), FRAMING)
+        m.box((-1.3, -1.2), (side * 1.25 - 0.04, side * 1.25 + 0.04), (z + 1.1, z + 1.55), FRAMING)
+    m.cylinder_across(-1.25, 0.28, z + 1.15, (-0.53, 0.53), ROPE, DARK_TIMBER)
+    return m
+
+
+def _granary() -> Model:
+    """A granary of two storeys by the quay, in metres, its ridge along u and its front at +v:
+    whitewashed panels in a frame of dark oak on a fieldstone plinth under a steep roof of red
+    clay tiles, double doors below a loading door on both long walls and over the front one a
+    hoist dormer with its beam, rope and a sack on the hook."""
+    m = Model()
+    lu, lv, eaves, ridge = 6.0, 4.0, 6.0, 11.4
+    m.footprints.append(((-lu, lu), (-lv, lv)))
+    m.box((-lu - 0.15, lu + 0.15), (-lv - 0.15, lv + 0.15), (0.0, 0.6), FIELDSTONE)
+    m.box((-lu, lu), (-lv, lv), (0.6, eaves), WHITEWASH)
+    face = lv + 0.03
+    rails = ((0.6, 0.85), (3.1, 3.35), (eaves - 0.25, eaves))
+    for low, high in rails:
+        m.panel((-lu, lu), (low, high), face, FRAMING)
+        for end in (-1.0, 1.0):
+            m.box((end * lu - 0.03, end * lu + 0.03), (-lv, lv), (low, high), FRAMING)
+    for at in (-4.1, -2.2, 2.2, 4.1):
+        m.panel((at - 0.13, at + 0.13), (0.85, eaves - 0.25), face, FRAMING)
+    for su in (-1.0, 1.0):
+        for sv in (-1.0, 1.0):
+            m.box(
+                (su * lu - 0.16, su * lu + 0.16),
+                (sv * lv - 0.16, sv * lv + 0.16),
+                (0.6, eaves),
+                FRAMING,
+            )
+    for low, high in ((0.85, 3.1), (3.35, eaves - 0.25)):
+        for end in (-1.0, 1.0):
+            _brace(m, (end * (lu - 0.16), low), (end * 4.1, high), face, 0.12, FRAMING)
+        for end in (-1.0, 1.0):
+            for side in (-1.0, 1.0):
+                m.box(
+                    (end * lu - 0.03, end * lu + 0.03),
+                    (side * 1.6 - 0.12, side * 1.6 + 0.12),
+                    (low, high),
+                    FRAMING,
+                )
+    for low in (1.6, 4.15):
+        for at in (-3.15, 3.15):
+            m.panel((at - 0.38, at + 0.38), (low, low + 0.75), face + 0.01, DOORWAY)
+            with m.fine():
+                m.panel((at - 0.04, at + 0.04), (low, low + 0.75), face + 0.02, FRAMING)
+        for end in (-1.0, 1.0):
+            m.box((end * lu - 0.04, end * lu + 0.04), (-0.38, 0.38), (low, low + 0.75), DOORWAY)
+    m.panel((-1.45, 1.45), (0.6, 3.1), face + 0.01, FRAMING)
+    m.panel((-1.25, 1.25), (0.6, 2.95), face + 0.02, DOOR_BOARDS)
+    m.panel((-0.95, 0.95), (3.35, 5.6), face + 0.01, FRAMING)
+    m.panel((-0.8, 0.8), (3.45, 5.5), face + 0.02, DOOR_BOARDS)
+    with m.fine():
+        m.panel((-0.03, 0.03), (0.6, 2.95), face + 0.03, shade(DOOR_BOARDS, 0.6))
+        for at in (-1.0, -0.6, -0.3, 0.3, 0.6, 1.0):
+            m.panel((at - 0.015, at + 0.015), (0.6, 2.95), face + 0.03, shade(DOOR_BOARDS, 0.8))
+        for low in (1.0, 2.4):
+            m.panel((-1.2, 1.2), (low, low + 0.1), face + 0.03, shade(DOOR_BOARDS, 0.7))
+    out = (-lu - 0.35, lu + 0.35), (-lv - 0.6, lv + 0.6)
+    m.roof(*out, (eaves - 0.35, ridge), CLAY_TILES, BOARDS)
+    with m.fine():
+        rows = 14
+        for k in range(1, rows):
+            t = k / rows
+            for edge in out[1]:
+                v = edge * (1 - t)
+                high = eaves - 0.35 + (ridge - eaves + 0.35) * t
+                m.box(out[0], (v - 0.04, v + 0.04), (high, high + 0.05), shade(CLAY_TILES, 0.74))
+        m.box(out[0], (-0.18, 0.18), (ridge - 0.08, ridge + 0.14), shade(CLAY_TILES, 0.8))
+        for end in out[0]:
+            for k in range(1, 14):
+                at = -lv - 0.6 + (2 * lv + 1.2) * k / 14
+                high = ridge - (ridge - eaves + 0.35) * abs(at) / (lv + 0.6)
+                m.box(
+                    (end - 0.02, end + 0.02),
+                    (at - 0.025, at + 0.025),
+                    (eaves - 0.35, high),
+                    shade(BOARDS, 0.75),
+                )
+    placed(m, _hoist(), (0.0, lv), 90)
+    return m
+
+
+def _hoist() -> Model:
+    """A hoist dormer, in metres, standing out of a roof along u: walls of boards under a gable
+    of tiles, a loading hatch in its end, its beam out over the yard and a sack on the rope."""
+    m = Model()
+    m.box((-2.4, 0.7), (-1.1, 1.1), (5.6, 7.7), BOARDS)
+    m.roof((-2.4, 0.95), (-1.4, 1.4), (7.5, 8.9), CLAY_TILES, BOARDS)
+    m.box((0.7, 0.74), (-0.6, 0.6), (5.9, 7.3), DOORWAY)
+    m.box((0.5, 2.1), (-0.12, 0.12), (8.0, 8.25), FRAMING)
+    m.box((1.86, 1.92), (-0.03, 0.03), (5.3, 8.0), ROPE)
+    m.body((1.55, 2.25), (-0.32, 0.32), (4.5, 5.3), SACK, 0.15)
+    return m
+
+
+def _lean_to() -> Model:
+    """An open shed of weathered boards, in metres, open along +v under a roof sloping down to it,
+    barrels stored in it."""
+    m = Model()
+    lu, lv = 2.8, 1.9
+    m.box((-lu, lu), (-lv, -lv + 0.15), (0.0, 3.0), SHED_BOARDS)
+    for end in (-1.0, 1.0):
+        m.box((end * lu - 0.08, end * lu + 0.08), (-lv, lv - 0.9), (0.0, 2.85), SHED_BOARDS)
+    for at in (-lu, 0.0, lu):
+        m.box((at - 0.1, at + 0.1), (lv - 0.2, lv), (0.0, 2.55), FRAMING)
+    high, low, over = 3.15, 2.6, 0.3
+    rise = high - low
+    across = 2 * (lv + over)
+    slant = math.hypot(rise, across)
+    corners = [
+        (-lu - over, -lv - over, high),
+        (lu + over, -lv - over, high),
+        (lu + over, lv + over, low),
+        (-lu - over, lv + over, low),
+    ]
+    m.faces.append(Face(corners, SHINGLES, (0.0, rise / slant, across / slant)))
+    with m.fine():
+        for k in range(1, 9):
+            t = k / 9
+            v = -lv - over + across * t
+            high_at = high - rise * t
+            m.box(
+                (-lu - over, lu + over),
+                (v - 0.03, v + 0.03),
+                (high_at, high_at + 0.04),
+                shade(SHINGLES, 0.75),
+            )
+    m.box((-lu - over, lu + over), (lv + over - 0.08, lv + over), (low - 0.15, low), FRAMING)
+    for at in (-2.0, -1.35, -0.7):
+        _keg(m, at, -0.9)
+        _keg(m, at + 0.32, -0.3)
+    _kegs_lying(m, 0.3, (-1.5, -0.6), 3)
+    _box(m, 2.3, -0.9, 0.0, 0.9)
+    _box(m, 2.3, -0.9, 0.9, 0.7, 1.1)
+    return m
+
+
+def _store() -> Model:
+    """A small storehouse of upright boards, in metres, its ridge along u under shingles, double
+    doors in both long walls."""
+    m = Model()
+    lu, lv, eaves, ridge = 3.6, 2.6, 3.2, 5.8
+    m.footprints.append(((-lu, lu), (-lv, lv)))
+    m.box((-lu, lu), (-lv, lv), (0.0, eaves), BOARDS)
+    with m.fine():
+        for k in range(1, 24):
+            at = -lu + 2 * lu * k / 24
+            m.panel((at - 0.03, at + 0.03), (0.0, eaves), lv + 0.01, shade(BOARDS, 0.78))
+    for end in (-1.0, 1.0):
+        m.panel((end * lu - 0.15, end * lu + 0.15), (0.0, eaves), lv + 0.02, FRAMING)
+    m.panel((-1.2, 1.2), (0.0, 2.5), lv + 0.02, FRAMING)
+    m.panel((-1.05, 1.05), (0.0, 2.4), lv + 0.03, DOOR_BOARDS)
+    with m.fine():
+        m.panel((-0.03, 0.03), (0.0, 2.4), lv + 0.04, shade(DOOR_BOARDS, 0.6))
+        for low in (0.5, 1.7):
+            m.panel((-1.0, 1.0), (low, low + 0.1), lv + 0.04, shade(DOOR_BOARDS, 0.7))
+    out = (-lu - 0.3, lu + 0.3), (-lv - 0.45, lv + 0.45)
+    m.roof(*out, (eaves - 0.2, ridge), SHINGLES, BOARDS)
+    with m.fine():
+        rows = 9
+        for k in range(1, rows):
+            t = k / rows
+            for edge in out[1]:
+                v = edge * (1 - t)
+                high = eaves - 0.2 + (ridge - eaves + 0.2) * t
+                m.box(out[0], (v - 0.04, v + 0.04), (high, high + 0.05), shade(SHINGLES, 0.74))
+        m.box(out[0], (-0.15, 0.15), (ridge - 0.06, ridge + 0.12), shade(SHINGLES, 0.8))
+    return m
+
+
+def _barge() -> Model:
+    """A wooden river barge, in metres, its bow at +u: a long tarred hull rising at both ends,
+    a crew's hut with a curved roof at the stern, its cargo under a lashed canvas, barrels and
+    sacks in its open hold forward, a mast with its square sail furled on the yard and a long
+    steering oar over the stern."""
+    m = Model()
+
+    def section(half: float, bottom: float, top: float) -> list[tuple[float, float]]:
+        points = [
+            (-half, top),
+            (-half * 0.92, (bottom + top) / 2),
+            (-half * 0.7, bottom),
+            (half * 0.7, bottom),
+            (half * 0.92, (bottom + top) / 2),
+            (half, top),
+        ]
+        return [*points, points[0]]
+
+    sections = [
+        (-9.0, section(1.1, 0.9, 2.0)),
+        (-7.8, section(1.75, 0.3, 1.45)),
+        (-6.2, section(2.1, 0.0, 1.15)),
+        (5.2, section(2.1, 0.0, 1.15)),
+        (7.4, section(1.7, 0.3, 1.5)),
+        (9.0, section(0.8, 0.95, 2.05)),
+    ]
+    m.loft(sections, TAR)
+    first_u, first = sections[0]
+    m.faces.append(Face([(first_u, a, b) for a, b in reversed(first)], TAR, (-1.0, 0.0, 0.0)))
+    for side in (-1.0, 1.0):
+        m.box((-6.2, 5.2), (side * 2.1 - 0.09, side * 2.1 + 0.09), (1.15, 1.4), WOOD)
+    with m.fine():
+        for side in (-2.11, 2.11):
+            m.box((-6.2, 5.2), (side - 0.01, side + 0.01), (0.85, 0.95), shade(WOOD, 1.15))
+    m.box((-7.3, -4.7), (-1.6, 1.6), (1.15, 2.3), BOARDS)
+    m.vault((-7.45, -4.55), 1.75, (2.3, 2.95), ROOF_FELT)
+    with m.fine():
+        m.panel((-5.6, -5.0), (1.2, 2.1), 1.61, DOORWAY)
+    m.roof((-4.2, 1.6), (-1.85, 1.85), (1.2, 2.35), CANVAS, CANVAS)
+    with m.fine():
+        for at in (-3.2, -1.3, 0.6):
+            m.box((at - 0.04, at + 0.04), (-1.9, 1.9), (1.2, 2.38), ROPE)
+    for at in ((2.9, -1.2), (2.9, -0.55), (2.9, 0.1), (3.55, -0.85), (3.55, -0.2)):
+        _keg(m, *at, 1.15)
+    _sack_heap(m, 4.5, 0.6, 1.15, 6)
+    _sack_heap(m, 4.4, -1.2, 1.15, 3)
+    upright(m, 2.2, 0.0, 0.13, (1.15, 10.6), WOOD)
+    m.box((2.05, 2.35), (-3.0, 3.0), (9.45, 9.65), WOOD)
+    m.body((1.9, 2.5), (-2.8, 2.8), (9.0, 9.48), SAIL, 0.2)
+    _strut(m, (2.2, 0.0, 10.5), (8.8, 0.0, 2.0), 0.025, ROPE)
+    _strut(m, (2.2, 0.0, 10.5), (-8.8, 0.0, 2.0), 0.025, ROPE)
+    for side in (-1.0, 1.0):
+        _strut(m, (2.2, 0.0, 9.0), (2.2, side * 2.05, 1.4), 0.02, ROPE)
+    m.box((2.3, 3.5), (-0.02, 0.02), (10.3, 10.55), WHITEWASH)
+    m.box((2.3, 3.5), (-0.02, 0.02), (10.05, 10.3), FLAG_RED)
+    _strut(m, (-8.6, 0.0, 2.15), (-14.0, 0.5, 0.2), 0.1, WOOD)
+    m.box((-14.6, -12.6), (0.35, 0.65), (0.05, 0.6), WOOD)
+    m.box((-8.8, -8.4), (-0.1, 0.1), (2.0, 2.6), FRAMING)
+    return m
+
+
+def _log_pile() -> Model:
+    """Logs floated down the river and stacked to dry, in metres, lying along u."""
+    m = Model()
+    radius = 0.26
+    for row, count in enumerate((5, 4, 2)):
+        for k in range(count):
+            v = (k - (count - 1) / 2) * 2 * radius
+            begin = len(m.faces)
+            m.cylinder_along((-3.2, 3.2), radius, radius + row * radius * 1.72, LOGS, LOG_ENDS)
+            m.move(begin, (k % 2) * 0.3, v)
+    return m
+
+
+def _blob(u: float, v: float, ru: float, rv: float, sides: int = 28) -> list[tuple[float, float]]:
+    """A rounded oblong round (u, v) reaching `ru` and `rv` out, nearly square at its sides."""
+    points = []
+    for k in range(sides):
+        a = 2 * math.pi * k / sides
+        c, s = math.cos(a), math.sin(a)
+        points.append(
+            (u + ru * math.copysign(abs(c) ** 0.5, c), v + rv * math.copysign(abs(s) ** 0.5, s))
+        )
+    return points
 
 
 def port() -> Model:
-    """A timber harbour: a wharf of planks on piles along the shore, a big goods shed of
-    weathered render under a rusty roof, its gable end to the water, a row of fish stalls under
-    striped awnings, a timber pier out over the water to a head with a shed and a hand crane, a
-    sailing barge moored at it with its tan sails brailed up and a rowing boat at the wharf, a
-    cobbled yard fenced round on the land's side with stacks of big crates, barrels, sacks and a
-    horse and cart, and trees and bushes round about."""
-    m = Model()
-    yard_u, yard_v = (-0.22, 0.48), (-0.46, 0.46)
-    _cobbles(m, _rect(yard_u, yard_v), 11)
-    _yard_fence(m, yard_u, yard_v)
-    edge = _wharf(m, 0.48, 0.36)
-    _moved(m, (0.12, -0.26), _goods_shed)
-    for at, awning in ((0.02, AWNING_RED), (0.13, AWNING_BLUE), (0.24, AWNING_GREEN)):
-        _moved(m, (at, 0.25), lambda part, awning=awning: _stall(part, awning))
-    _moved(m, (0.36, 0.38), _hut)
-    _crate_stack(m, -0.17, -0.4, ((2, 2, 1), (3, 2), (1,)))
-    _crate_stack(m, 0.36, -0.34, ((1, 2, 2), (2, 1)))
-    _crate_stack(m, 0.32, 0.1, ((2, 1), (1,)))
-    _crate_stack(m, -0.16, 0.2, ((1, 2), (2, 1, 1)))
-    _sacks(m, 0.42, -0.2)
-    for bu, bv in ((0.43, 0.04), (0.45, 0.06), (0.42, 0.065)):
-        _barrel(m, bu, bv)
-    placed(m, stretched(horse_cart(), CART_SCALE, CART_SCALE), (0.36, -0.02), 90)
-    pier_v = -0.04
-    _deck(m, (edge - 0.01, edge + 0.3), 0.032, pier_v, 0.016, PLANKS, PILES, 0.06)
-    head = (edge + 0.3, edge + 0.46)
-    begin = len(m.faces)
-    _pier_head(m, head, 0.08, 0.016)
-    m.move(begin, 0.0, pier_v)
-    placed(m, sailing_barge(), (edge + 0.2, pier_v - 0.032 - 0.048), 180)
-    placed(m, stretched(rowing_boat(WOOD), 1.5, 1.4), (edge + 0.035, 0.28), 90)
-    _lamp(m, 0.44, -0.1, 0.08)
-    _lamp(m, 0.44, 0.14, 0.08)
+    """An early river harbour of timber, built in metres by the house: a quay of weathered
+    planks along the shore on a palisade of tarred piles with mooring posts, a narrow jetty out
+    over the water, a wooden barge moored alongside it with its cargo under canvas, a wooden
+    crane on the quay lifting sacks out of her hold, two rowing boats at the quay, a granary of
+    two storeys, half-timbered under red tiles, with a hoist over its doors, an open shed of
+    barrels and a storehouse of boards in a yard of trodden earth with crates, sacks, barrels,
+    logs floated down the river stacked to dry and a horse and cart coming in on the track from
+    the land, a fence round it and trees round about."""
+    metre = _metre()
+    edge = _apothem() * 0.97 / metre
+    w = Model()
+    _timber_quay(w, edge, 18.5)
+    _jetty(w, (edge, edge + 15.0), -8.2, 1.5)
+    placed(w, _barge(), (edge + 9.6, -12.2), 180)
+    placed(w, _crane(0.8), (edge - 2.4, -12.2), 0)
+    placed(w, _granary(), (17.5, 8.5), -90)
+    placed(w, _lean_to(), (19.5, -15.0), -90)
+    placed(w, _store(), (2.0, 13.0), 0)
+    for du, dv in ((-3.0, -5.0), (-3.0, -4.35), (-2.35, -4.7), (-3.65, -4.7), (-2.35, -4.05)):
+        _keg(w, edge + du, dv, 0.8)
+    _sack_heap(w, edge - 4.4, -10.4, 0.8, 6)
+    _box(w, edge - 4.4, 3.0, 0.8, 1.1)
+    _box(w, edge - 4.4, 3.0, 1.9, 0.9, 1.12)
+    _box(w, edge - 4.3, 4.3, 0.8, 1.0, 0.9)
+    _box(w, edge - 3.1, 5.4, 0.8, 0.8, 1.05)
+    for at, size, tone in ((2.6, 1.1, 1.0), (3.8, 1.1, 0.88), (5.0, 1.0, 1.08)):
+        _box(w, 23.1, at, 0.0, size, tone)
+    _box(w, 23.1, 3.2, 1.1, 1.0, 1.12)
+    _sack_heap(w, 22.9, 13.2, 0.0, 6)
+    for at, size, tone in ((-1.5, 1.0, 0.92), (-0.3, 1.1, 1.06), (5.0, 0.9, 1.0)):
+        _box(w, at, 9.3, 0.0, size, tone)
+    _kegs_lying(w, 23.4, (-18.6, -17.7), 3)
+    _kegs_lying(w, 10.5, (-10.6, -9.7), 4)
+    for du, dv in ((0.0, 0.0), (0.65, 0.3), (0.1, 0.66), (-0.55, 0.35)):
+        _keg(w, 13.5 + du, -12.0 + dv)
+    for at, angle in (((1.0, -12.0), 5), ((-0.5, -18.0), -4), ((8.5, -19.0), 2)):
+        placed(w, _log_pile(), at, angle)
+    m = stretched(w, metre, metre)
+    ground = Model()
+    for ru, rv, z, color in ((17.0, 21.5, 0.0004, WORN), (15.5, 20.0, 0.0007, EARTH)):
+        points = [(u * metre, v * metre) for u, v in _blob(16.0, 0.0, ru, rv)]
+        _slab(ground, points, z, color, color)
+    for pu, pv, ru, rv, tone in (
+        (10.0, 6.0, 3.0, 2.0, 0.92),
+        (16.0, -6.0, 3.0, 2.0, 0.9),
+        (26.0, 1.0, 2.5, 4.0, 0.93),
+        (8.0, -11.0, 3.0, 2.0, 1.06),
+        (14.0, 17.0, 3.0, 2.0, 1.05),
+    ):
+        points = [(u * metre, v * metre) for u, v in _blob(pu, pv, ru, rv, 16)]
+        _slab(ground, points, 0.0008, shade(EARTH, tone), shade(EARTH, tone))
+    track = [
+        (-_apothem(), 1.0 * metre),
+        (-20 * metre, 1.5 * metre),
+        (-6 * metre, 2.5 * metre),
+        (4 * metre, 2.2 * metre),
+    ]
+    _road_out(ground, track, 1.7 * metre, EARTH)
+    _ruts(ground, [*track[1:], (10 * metre, 2.0 * metre), (28 * metre, 0.0)])
+    _ruts(ground, [(10 * metre, 2.0 * metre), (20 * metre, 5.0 * metre), (24 * metre, 8.0 * metre)])
+    m.faces[:0] = ground.faces
+    for points in (
+        [(24.0, -22.0), (-9.5, -22.0), (-9.5, -0.8)],
+        [(-9.5, 4.8), (-9.5, 22.0), (24.0, 22.0)],
+    ):
+        _fence(m, [(u * metre, v * metre) for u, v in points], 0.024, DARK_TIMBER)
+    placed(m, stretched(horse_cart(), CART_SCALE, CART_SCALE), (7.0 * metre, 2.2 * metre), 4)
+    for at, angle in ((9.0, 90), (14.5, 96)):
+        placed(m, stretched(rowing_boat(WOOD), 1.4, 1.4), ((edge + 1.2) * metre, at * metre), angle)
+    _lamp(m, (edge - 1.2) * metre, -6.2 * metre, 0.075)
     for tu, tv, r in (
-        (-0.34, -0.3, 0.06),
-        (-0.52, -0.08, 0.055),
-        (-0.34, 0.3, 0.06),
-        (-0.5, 0.2, 0.055),
-        (-0.36, 0.04, 0.05),
-        (-0.06, -0.58, 0.05),
-        (0.06, 0.6, 0.05),
-        (-0.2, 0.56, 0.05),
+        (-17.0, -17.0, 0.06),
+        (-26.0, -6.0, 0.055),
+        (-18.0, 16.0, 0.06),
+        (-27.0, 9.0, 0.055),
+        (-14.0, -28.0, 0.05),
+        (-12.0, 28.0, 0.05),
+        (28.0, 22.5, 0.045),
+        (29.0, -21.0, 0.042),
     ):
-        _tree(m, *_inside(tu, tv, 0.9), r)
+        _tree(m, *_inside(tu * metre, tv * metre, 0.9), r)
     for bu, bv, r in (
-        (-0.42, -0.14, 0.026),
-        (-0.62, 0.08, 0.024),
-        (0.14, 0.54, 0.024),
-        (0.12, -0.53, 0.026),
-        (-0.42, -0.46, 0.028),
-        (-0.3, 0.14, 0.024),
-        (-0.44, 0.44, 0.026),
-        (-0.28, -0.12, 0.022),
+        (-22.0, -12.0, 0.026),
+        (-31.0, 3.0, 0.024),
+        (-12.0, 20.0, 0.024),
+        (-12.0, -21.0, 0.026),
+        (-23.0, -24.0, 0.028),
+        (-14.0, 8.0, 0.024),
+        (-23.0, 22.0, 0.026),
+        (12.0, -27.0, 0.022),
+        (12.0, 25.5, 0.022),
     ):
-        _bush(m, *_inside(bu, bv, 0.92), r)
+        _bush(m, *_inside(bu * metre, bv * metre, 0.92), r)
     return m
 
 

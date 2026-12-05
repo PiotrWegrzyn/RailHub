@@ -4944,9 +4944,11 @@ def _shoe_stack(p: Painter, x: float, y: float, tall: float) -> None:
     _smoke(p, x + 1, head - 4, (210, 208, 212), 2)
 
 
-SUGAR_BRICK: RGB = (186, 94, 62)
+SUGAR_BRICK: RGB = (238, 226, 204)
+SUGAR_CARAMEL: RGB = (174, 108, 54)
 SUGAR_CREAM: RGB = (234, 216, 172)
 SUGAR_WHITE: RGB = (246, 246, 242)
+SUGAR_RENDER: RGB = (238, 236, 228)
 SUGAR_BLUE: RGB = (48, 84, 168)
 SUGAR_BEET: RGB = (218, 194, 150)
 SUGAR_GROUND: RGB = (148, 132, 106)
@@ -5129,7 +5131,7 @@ def _sugar_wagon(p: Painter, x: float, y: float, load: tuple[RGB, ...] = (SUGAR_
 
 
 def _sugar_stack(p: Painter, x: float, y: float, tall: float) -> None:
-    """A square brick boiler stack drawn for `tall` units and lowered (CHIMNEY_SHARE), standing
+    """A square caramel-brick boiler stack drawn for `tall` units and lowered (CHIMNEY_SHARE), standing
     on (x, y): tapering from 2.6 m a side at its foot to 1.6 m, banded in white, with a
     corbelled white crown and a dark mouth, smoking."""
     m = METRE
@@ -5144,8 +5146,8 @@ def _sugar_stack(p: Painter, x: float, y: float, tall: float) -> None:
         p.polygon([l0, f0, f1, l1], lit)
         p.polygon([f0, r0, r1, f1], dark)
 
-    faces(0, tall, SUGAR_BRICK, shade(SUGAR_BRICK, 0.76))
-    faces(0, 1.2 * m, shade(SUGAR_BRICK, 0.8), shade(SUGAR_BRICK, 0.62))
+    faces(0, tall, SUGAR_CARAMEL, shade(SUGAR_CARAMEL, 0.76))
+    faces(0, 1.2 * m, shade(SUGAR_CARAMEL, 0.8), shade(SUGAR_CARAMEL, 0.62))
     for up in (0.3, 0.6):
         faces(tall * up, tall * up + 0.45 * m, SUGAR_WHITE, shade(SUGAR_WHITE, 0.78))
     faces(tall - 2.4 * m, tall - 1.6 * m, SUGAR_WHITE, shade(SUGAR_WHITE, 0.78))
@@ -5252,17 +5254,17 @@ def _sugar_display(p: Painter, x: float, y: float, tiers: int) -> None:
 
 
 def sugar_refinery() -> Sprite:
-    """A Victorian sugar refinery: a block 13 by 9 m and six storeys, 18 m to its cornice, in
-    warm red brick with a white cornice and white bands at every floor, rows of sash windows in
-    white-painted surrounds, a ground floor rendered white with blue shutters and a blue name
-    board lettered in white over it, blue taking-in doors stacked up one bay under a hoist with a sack swinging from
-    it, and a slate roof with a louvred ventilator along its ridge, the square stack of the
-    boilers inside rising behind it banded and crowned in white. At its end rises the
-    cream-brick char house, a tower for the bone-char filters, louvred at its top under a slate
-    pyramid. A blue-and-white striped awning shades the dispatch door, with sugarloaves in their
-    blue paper ranked on a stepped stand beside it and white sacks stamped in blue; a dray stands
-    loaded with more sugarloaves, and a siding brings wagons of pale sugar beet to a long beet
-    clamp."""
+    """A Victorian sugar refinery: a block 13 by 9 m and six storeys, 18 m to its cornice,
+    rendered sugar white and banded in sugarloaf blue at every floor over a blue plinth, rows of
+    sash windows in white-painted surrounds, blue shutters on the ground floor and a blue name
+    board lettered in white over it, blue taking-in doors stacked up one bay under a hoist with
+    a sack swinging from it, and a slate roof with a louvred ventilator along its ridge, the
+    square stack of the boilers inside rising behind it banded and crowned in white. At its end
+    rises the white char house banded in blue, a tower for the bone-char filters, louvred at its
+    top under a slate pyramid. A blue-and-white striped awning shades the dispatch door, with
+    sugarloaves in their blue paper ranked on a stepped stand beside it and white sacks stamped
+    in blue; a dray stands loaded with more sugarloaves, and a siding brings wagons of pale sugar
+    beet to a long beet clamp."""
     m = METRE
     p = Painter(39, 50, (18, 39))
 
@@ -5276,20 +5278,20 @@ def sugar_refinery() -> Sprite:
     _bed(p, _footing(*at(7.5, 2), 5 * m, 5 * m), margin=0.6)
     p.shadow(11, 5, 4)
     _sugar_stack(p, *at(-5, 8), 50 * m)
-    top = p.hall(*at(-2, 1.5), length, depth, high, SUGAR_BRICK, None)
+    top = p.hall(*at(-2, 1.5), length, depth, high, SUGAR_RENDER, None)
     left, front, right, _ = top
-    _plinth(p, top, high, SUGAR_BRICK, 1.0 * m)
-    _stains(p, left, front, high, (0.03, 0.27, 0.52, 0.94), shade(SUGAR_BRICK, 0.7), 1.6 * m)
+    _plinth(p, top, high, SUGAR_BLUE, 1.0 * m)
     floors = ((1.2, 2.7), (3.9, 5.4), (6.7, 8.2), (9.5, 11.0), (12.3, 13.6), (15.5, 17.0))
     door, long_bays = 3, 5
     for a, b, tone, bays in ((left, front, 1.0, long_bays), (front, right, 0.8, 4)):
         white = shade(SUGAR_WHITE, tone)
         _patch(p, a, b, (0, 1), (0, 0.8 * m), white)
-        _patch(p, a, b, (0, 1), (0.8 * m, 0.95 * m), shade(SUGAR_BRICK, 0.62 * tone))
+        blue = shade(SUGAR_BLUE, tone)
+        _patch(p, a, b, (0, 1), (0.8 * m, 0.95 * m), blue)
         for drop in (3.3, 6.1, 8.9, 11.7):
-            _patch(p, a, b, (0, 1), (drop * m, (drop + 0.22) * m), white)
+            _patch(p, a, b, (0, 1), (drop * m, (drop + 0.22) * m), blue)
         _patch(p, a, b, (0, 1), (13.6 * m, 17.05 * m), shade(SUGAR_WHITE, 0.94 * tone))
-        _patch(p, a, b, (0, 1), (13.6 * m, 13.85 * m), shade(SUGAR_WHITE, 0.8 * tone))
+        _patch(p, a, b, (0, 1), (13.6 * m, 13.85 * m), blue)
         span = length if bays == long_bays else depth
         for k in range(bays):
             t = (k + 0.5) / bays
@@ -5340,7 +5342,7 @@ def sugar_refinery() -> Sprite:
     for s in (t - 0.055, t + 0.033):
         _patch(p, left, front, (s, s + 0.022), (15.9 * m, high - 0.05 * m), SUGAR_BLUE)
     rise = 4.5 * m
-    p.gable(top, rise, MILL_SLATE, SUGAR_BRICK)
+    p.gable(top, rise, MILL_SLATE, SUGAR_RENDER)
     _roof_rows(p, top, rise, MILL_SLATE, (0.25, 0.5, 0.75))
     ridge_back, ridge_front = _ridge(top, rise)
     vx, vy = _on_wall(ridge_back, ridge_front, 0.42, 0)
@@ -5357,7 +5359,7 @@ def sugar_refinery() -> Sprite:
             )
     p.gable(vent, 0.7 * m, MILL_SLATE, SUGAR_WHITE)
     hx, hy = _on_wall(left, front, t, 0)
-    hood = p.hall(hx - 0.4 * m, hy + 1.4 * m, 2.4 * m, 1.6 * m, 2.4 * m, SUGAR_BRICK, None)
+    hood = p.hall(hx - 0.4 * m, hy + 1.4 * m, 2.4 * m, 1.6 * m, 2.4 * m, SUGAR_RENDER, None)
     h_left, h_front, h_right, h_back = hood
     _patch(p, h_left, h_front, (0.15, 0.85), (0.8 * m, 2.4 * m), SUGAR_WHITE)
     _patch(p, h_left, h_front, (0.22, 0.78), (0.9 * m, 2.4 * m), SUGAR_BLUE)
@@ -5372,11 +5374,11 @@ def sugar_refinery() -> Sprite:
     sx, sy = tip[0], tip[1] + 4.4 * m
     p.ellipse(sx - 0.38 * m, sy - 1.1 * m, sx + 0.38 * m, sy + 0.1 * m, SUGAR_WHITE)
     _bar(p, (sx - 0.2 * m, sy - 0.6 * m), (sx + 0.2 * m, sy - 0.6 * m), 0.16 * m, SUGAR_BLUE)
-    tower = p.hall(*at(7.5, 2), 5 * m, 5 * m, 26 * m, SUGAR_CREAM, None)
+    tower = p.hall(*at(7.5, 2), 5 * m, 5 * m, 26 * m, SUGAR_RENDER, None)
     t_left, t_front, t_right, _ = tower
-    _plinth(p, tower, 26 * m, SUGAR_CREAM, 1.0 * m)
+    _plinth(p, tower, 26 * m, SUGAR_BLUE, 1.0 * m)
     for a, b, tone in ((t_left, t_front, 1.0), (t_front, t_right, 0.8)):
-        brick = shade(SUGAR_BRICK, tone)
+        brick = shade(SUGAR_BLUE, tone)
         _patch(p, a, b, (0, 1), (0, 0.7 * m), shade(SUGAR_WHITE, tone))
         _patch(p, a, b, (0, 1), (0.7 * m, 0.85 * m), brick)
         for drop in (5.2, 10.6, 16.0, 21.4):

@@ -1794,11 +1794,6 @@ def fruit():
     return objs
 
 
-def animals():
-    stage(azimuth=-30, elevation=16)
-    return pig(dx=0.35, dy=0.35, s=0.9) + hen(dx=-0.55, dy=-0.45, s=0.85)
-
-
 def livestock():
     from models import cattle
 
@@ -1830,6 +1825,5 @@ MODELS = {
     "wool": wool,
     "feed": feed,
     "fruit": fruit,
-    "animals": animals,
     "livestock": livestock,
 }

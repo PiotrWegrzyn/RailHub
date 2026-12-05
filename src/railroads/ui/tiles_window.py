@@ -225,7 +225,8 @@ def orders_line(tile: Tile, level: int) -> str:
         return ""
     if len(kinds) == 1:
         return f"Puts up {kinds[0]}" if many == 1 else f"Puts up {many} × {kinds[0]}"
-    return f"Puts up {many} drawn by rarity from {len(kinds)} kinds"
+    big = " big works" if orders.big else ""
+    return f"Puts up {many}{big} drawn by rarity from {len(kinds)} kinds"
 
 
 def level_line(board: Board, tile: Tile, level: int) -> str:

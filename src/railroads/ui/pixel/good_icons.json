@@ -363,47 +363,47 @@
   128,
   704
  ],
- "passengers": [
+ "electricity": [
   192,
+  704
+ ],
+ "passengers": [
+  256,
   704
  ],
  "mail": [
-  256,
-  704
- ],
- "food": [
   320,
   704
  ],
- "feed": [
+ "food": [
   384,
   704
  ],
- "fruit": [
+ "feed": [
   448,
   704
  ],
- "fibre": [
+ "fruit": [
   0,
   768
  ],
- "precious metals": [
+ "fibre": [
   64,
   768
  ],
- "bullion": [
+ "precious metals": [
   128,
   768
  ],
- "hot drinks": [
+ "bullion": [
   192,
   768
  ],
- "livestock": [
+ "hot drinks": [
   256,
   768
  ],
- "animals": [
+ "livestock": [
   320,
   768
  ],

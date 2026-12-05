@@ -35,4 +35,5 @@ def test_the_sandbox_grows_only_houses_food_and_bakeries() -> None:
         BuildingKind.FISHERY,
         BuildingKind.POTATO_FARM,
         BuildingKind.BAKERY,
+        BuildingKind.BIG_BAKERY,
     }

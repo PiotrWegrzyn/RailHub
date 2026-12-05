@@ -64,6 +64,7 @@ PASSENGERS_PER_POINT: Mapping[Points, float] = MappingProxyType(
         Points.FOOD: 3.0,
         Points.TIMBER: 3.0,
         Points.ORE: 6.0,
+        Points.OIL: 6.0,
         Points.INDUSTRY: 6.0,
         Points.TRADE: 11.0,
         Points.CORPORATE: 12.0,
@@ -106,7 +107,7 @@ _POINTS: dict[BuildingKind, tuple[Points, int]] = {
     BuildingKind.COPPER_MINE: (Points.ORE, 1),
     BuildingKind.GOLD_MINE: (Points.ORE, 1),
     BuildingKind.DIAMOND_MINE: (Points.ORE, 1),
-    BuildingKind.OIL_WELL: (Points.ORE, 1),
+    BuildingKind.OIL_WELL: (Points.OIL, 1),
     BuildingKind.SALT_WORKS: (Points.ORE, 1),
     BuildingKind.TEXTILE_MILL: (Points.INDUSTRY, 2),
     BuildingKind.FURNITURE_MAKER: (Points.INDUSTRY, 2),
@@ -512,7 +513,7 @@ PORTS = Ladder(
         relief={Relief.HILLS: 0.5, Relief.MOUNTAINS: 0.0},
         water={Terrain.LAND: 0.0, Terrain.RIVER: 0.3, Terrain.SEA: 1.0, Terrain.LAKE: 0.3},
     ),
-    base=8,
+    base=3,
     needs={Points.POPULATION: 2},
     merges={
         BuildingKind.PORT: Merge(needed=2, pulled_down=2),
@@ -545,7 +546,7 @@ FISHERIES = Ladder(
 FACTORIES = Ladder(
     kinds=(BuildingKind.FACTORY, BuildingKind.BIG_FACTORY, BuildingKind.MEGA_FACTORY),
     land=FACTORY_LAND,
-    base=0.36,
+    base=5,
     merges={
         BuildingKind.FACTORY: Merge(needed=3, pulled_down=3),
         BuildingKind.BIG_FACTORY: Merge(needed=3, pulled_down=3),
@@ -660,10 +661,11 @@ RESOURCES = (
 POP, IND = Points.POPULATION, Points.INDUSTRY
 
 # Soldiers: only on the few patches of military ground a map was given, each of which starts play
-# with one base and two outposts (railroads.mapgen.seeding.muster_garrisons) and grows slowly.
+# with one base and two outposts (railroads.mapgen.seeding.muster_garrisons) and grows slowly; a
+# new outpost comes up far likelier in the forest, hidden from view.
 MILITARY = Ladder(
     kinds=(BuildingKind.OUTPOST, BuildingKind.BASE, BuildingKind.HEADQUARTERS),
-    land=Land(deposit=Deposit.GARRISON),
+    land=Land(deposit=Deposit.GARRISON, vegetation={Vegetation.FOREST: 6.0}),
     base=15,
     merges={
         BuildingKind.OUTPOST: Merge(needed=3, pulled_down=3),
@@ -765,7 +767,7 @@ def _town_craft(
 
 TOWN_CRAFTS = (
     _town_craft(BuildingKind.POTTER, 8.01, least_people=FOOD_TOWN, starving_years=250),
-    _town_craft(BuildingKind.DAIRY, 4.5),
+    _town_craft(BuildingKind.DAIRY, 1.5),
     _town_craft(BuildingKind.TILE_WORKS, 0.324, starving_years=250),
     _town_craft(BuildingKind.FOUNDRY, 1.8, 1800, starving_years=50),
     _town_craft(BuildingKind.SAUSAGE_MAKER, 6, 1850, starving_years=50),
@@ -978,7 +980,7 @@ LIMESTONE_QUARRIES = Ladder(
         vegetation={Vegetation.FOREST: 0.5},
         relief={Relief.FLAT: 0.02, Relief.HILLS: 1.0, Relief.MOUNTAINS: 0.4},
     ),
-    base=4.05,
+    base=0.4,
     most_per_cell=1,
     most_nearby=2,
 )
@@ -1082,7 +1084,7 @@ SOY_SAUCE_BREWERIES = _works(
 # Works whose inputs seldom come together before the railway last starving_years long enough
 # that the land holds about as many in 1850 as it gains by 2040 when well served.
 WORKS = (
-    _works(BuildingKind.SAWMILL, {}, base=3.6),
+    _works(BuildingKind.SAWMILL, {}, base=7),
     # Textile mills open three times as often as they once did.
     _works(BuildingKind.TEXTILE_MILL, {}, 1780, base=1.62, starving_years=250),
     _works(BuildingKind.FURNITURE_MAKER, {}, base=0.99),
@@ -1109,7 +1111,7 @@ WORKS = (
     _works(BuildingKind.PAPER_MILL, {}, 1150, base=1.35),
     _works(BuildingKind.PRINTING_WORKS, {}, 1600, PRINTING_CELLS, base=3.6),
     _works(BuildingKind.SUGAR_REFINERY, {}, 1800, base=0.81),
-    _works(BuildingKind.PORCELAIN_WORKS, {}, 1710, base=10),
+    _works(BuildingKind.PORCELAIN_WORKS, {}, 1710, base=1),
     _works(BuildingKind.MACHINE_WORKS, {IND: 2}, 0, base=18),
     _works(BuildingKind.CEMENT_WORKS, {}, 1840, base=1.8),
     _works(BuildingKind.PLASTICS_WORKS, {IND: 3}, 0, 30_000, base=3.6),

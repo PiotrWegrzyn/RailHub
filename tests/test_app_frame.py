@@ -855,7 +855,7 @@ def test_a_new_game_without_pictures_shows_the_work_and_opens_on_its_biggest_tow
         shell_frame(shell)
         frames += 1
 
-    shown = [label.text for label in shell._labels]
+    shown = [label.text for label in shell._labels if label.text is not None]
     while shell._shatter is not None and frames < 400:
         shell_frame(shell)
         frames += 1

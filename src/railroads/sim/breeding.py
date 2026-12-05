@@ -44,20 +44,30 @@ INDUSTRIAL = {Points.POPULATION: 1.0, Points.INDUSTRY: 1.0}
 SOCIAL = {Points.POPULATION: 2.0}
 
 
+# Ports draw industry: every trade point of the ports around counts PORTS_DRAW times for works.
+PORTS_DRAW = 4.0
+
+
 DRAWN_BY: Mapping[Points, Mapping[Points, float]] = MappingProxyType(
     {
         Points.POPULATION: {Points.POPULATION: 7.0, Points.INDUSTRY: 2.0},
         Points.FOOD: {Points.FOOD: 1.0, Points.POPULATION: 1.0},
         Points.ORE: INDUSTRIAL,
+        Points.OIL: INDUSTRIAL,
         Points.TIMBER: INDUSTRIAL,
         Points.TRADE: INDUSTRIAL,
-        Points.INDUSTRY: INDUSTRIAL,
+        Points.INDUSTRY: {**INDUSTRIAL, Points.TRADE: PORTS_DRAW},
         Points.CORPORATE: SOCIAL,
         Points.WORSHIP: SOCIAL,
         Points.AIR: SOCIAL,
         Points.MILITARY: {Points.MILITARY: 1.0},
     }
 )
+
+
+# How strongly airports and aircraft factories draw each other: each point of the other counts
+# this many times.
+AIRCRAFT_DRAW = 20.0
 
 
 # The farms that raise animals, which draw butchers as strongly as the people around do, each
@@ -72,24 +82,36 @@ ANIMALS_DRAW = 2.0
 
 
 # Kinds drawn by other points than the rest of their kind of points (refineries by the oil wells
-# and mines and the ports around them, butchers by people and the animal farms), and kinds that
+# and the ports around them, butchers by people and the animal farms), and kinds that
 # keep away
 # from some: their whole chance is divided by one plus the points they shun around them, each
 # times its weight, so heavy works stay out of towns.
 DRAWN_BY_KIND: Mapping[BuildingKind, Mapping[Channel, float]] = MappingProxyType(
     {
-        BuildingKind.REFINERY: {Points.ORE: 1.0, Points.TRADE: 2.0},
-        BuildingKind.FACTORY: {Points.POPULATION: 1.0, Points.INDUSTRY: 1.5},
+        BuildingKind.REFINERY: {Points.OIL: 1.0, Points.TRADE: 2.0},
+        BuildingKind.FACTORY: {
+            Points.POPULATION: 1.0,
+            Points.INDUSTRY: 1.5,
+            Points.TRADE: PORTS_DRAW,
+        },
         BuildingKind.BAKERY: {Points.POPULATION: 1.0},
         BuildingKind.MEAT_FACTORY: {
             Points.POPULATION: 1.0,
             **dict.fromkeys(ANIMAL_FARMS, ANIMALS_DRAW),
         },
         BuildingKind.SAUSAGE_MAKER: {Points.POPULATION: 1.0},
-        BuildingKind.CHEMICAL_WORKS: {Points.INDUSTRY: 1.5},
-        BuildingKind.NITROGEN_WORKS: {Points.INDUSTRY: 1.5},
-        BuildingKind.CEMENT_WORKS: {Points.INDUSTRY: 1.5},
-        BuildingKind.GASWORKS: {Points.INDUSTRY: 1.0},
+        BuildingKind.CHEMICAL_WORKS: {Points.INDUSTRY: 1.5, Points.TRADE: PORTS_DRAW},
+        BuildingKind.NITROGEN_WORKS: {Points.INDUSTRY: 1.5, Points.TRADE: PORTS_DRAW},
+        BuildingKind.CEMENT_WORKS: {Points.INDUSTRY: 1.5, Points.TRADE: PORTS_DRAW},
+        BuildingKind.GASWORKS: {Points.INDUSTRY: 1.0, Points.TRADE: PORTS_DRAW},
+        # Aircraft factories and airports draw each other very strongly.
+        BuildingKind.PLANE_FACTORY: {
+            Points.POPULATION: 1.0,
+            Points.INDUSTRY: 1.0,
+            Points.TRADE: PORTS_DRAW,
+            Points.AIR: AIRCRAFT_DRAW,
+        },
+        BuildingKind.AIRPORT: {Points.POPULATION: 2.0, BuildingKind.PLANE_FACTORY: AIRCRAFT_DRAW},
         BuildingKind.DAIRY: {Points.POPULATION: 2.0, Points.INDUSTRY: 1.0},
         BuildingKind.FARM: {Points.FOOD: 1.5, Points.POPULATION: 1.0},
         BuildingKind.FISHERY: {Points.POPULATION: 2.0, Points.FOOD: 0.5},

@@ -18,6 +18,13 @@ out among the fields on a lawn. An engine shed fills its cell as a building does
 the same ground, by the people round it if the town is dense round it, though it is no part of
 the town itself. What grows from the land and ports keep their own ground."""
 
+import weakref
+from dataclasses import dataclass
+from functools import cache, lru_cache
+
+import numpy as np
+import numpy.typing as npt
+
 from railroads.sim.constructions import (
     CELL_SPACE,
     PORT_KINDS,
@@ -25,8 +32,9 @@ from railroads.sim.constructions import (
     Building,
     BuildingKind,
     Constructions,
+    Track,
 )
-from railroads.sim.grids import Cell, HexGrid
+from railroads.sim.grids import Cell, Grid, HexGrid
 from railroads.sim.ladders import Points, gives
 from railroads.ui.building_spots import laid_out
 from railroads.ui.pixel.ground_palette import GROWN_FROM_LAND
@@ -90,13 +98,11 @@ def building_grounds(
     its own ground (OWN_GROUND) and cells with track or a station: its cell, the edge its sixth
     faces, and "setts" among paved fillers (PAVED, by the town cells' `levels`) or "lawn" among
     mown ones (MOWN); none among gardens, where the land's own grass shows."""
-    stations = set(constructions.every_station_cell())
+    railway = town_grids(constructions).railway
     grounds = []
     for cell, standing in constructions.cells():
-        if cell in stations or constructions.track_at(cell):
-            continue
         level = levels.get(cell)
-        if level not in PAVED and level not in MOWN:
+        if level not in PAVED and level not in MOWN or railway[cell]:
             continue
         ground = "setts" if level in PAVED else "lawn"
         for one, (sides, _) in zip(standing, laid_out(constructions, cell, standing), strict=True):
@@ -113,47 +119,107 @@ def town_levels(constructions: Constructions) -> dict[Cell, str]:
     grid = constructions.tile_map.grid
     if not isinstance(grid, HexGrid):
         return {}
-    built: dict[Cell, list[Building]] = {}
-    used: dict[Cell, int] = {}
+    town = town_grids(constructions)
+    dense = round_sum(grid, town.townish.astype(np.int64)) >= DENSE_NEIGHBOURHOOD
+    crowd = round_sum(grid, town.people)
+    open_cells = town.townish & ~town.railway
+    crowded = open_cells & dense
+    market_ok = crowded & (crowd >= MARKET_FROM) & (town.used < CELL_SPACE)
+    # A cell's rank among cells as busy, ties going to the one nearer the map's top left.
+    rank = crowd * crowd.size - np.arange(crowd.size).reshape(crowd.shape)
+    market = market_ok.copy()
+    for other in _round_of(grid):
+        off_map = other == _own(grid)
+        market &= off_map | ~market_ok.ravel()[other] | (rank > rank.ravel()[other])
+    kinds = np.where(
+        market,
+        "market",
+        np.where(
+            crowded & (crowd >= SQUARE_FROM),
+            "square",
+            np.where(crowded & (crowd >= PARK_FROM), "park", "garden"),
+        ),
+    )
+    rows, cols = np.nonzero(open_cells)
+    levels = dict(
+        zip(
+            zip(rows.tolist(), cols.tolist(), strict=True),
+            kinds[rows, cols].tolist(),
+            strict=True,
+        )
+    )
+    for annex in constructions.every_annex():
+        if dense[annex.cell]:
+            levels[annex.cell] = _filler(int(crowd[annex.cell]))
+    return levels
+
+
+@dataclass(frozen=True)
+class TownGrids:
+    """For every cell of a map: the people of its buildings (people_of), whether a building of a
+    town stands in it, one that does not grow from the land, how much of its room is taken, and
+    whether track or a station runs through it."""
+
+    people: npt.NDArray[np.int64]
+    townish: npt.NDArray[np.bool_]
+    used: npt.NDArray[np.int64]
+    railway: npt.NDArray[np.bool_]
+
+
+def town_grids(constructions: Constructions) -> TownGrids:
+    """TownGrids of what is built, worked out again only once something is built or removed."""
+    key = (constructions.version, constructions.tile_map.grid)
+    kept = _TOWN_GRIDS.get(constructions)
+    if kept is None or kept[0] != key:
+        kept = _TOWN_GRIDS[constructions] = (key, _town_grids(constructions))
+    return kept[1]
+
+
+def _town_grids(constructions: Constructions) -> TownGrids:
+    shape = constructions.tile_map.grid.shape
+    people = np.zeros(shape, dtype=np.int64)
+    townish = np.zeros(shape, dtype=bool)
+    used = np.zeros(shape, dtype=np.int64)
+    railway = np.zeros(shape, dtype=bool)
     for cell, standing in constructions.cells():
         used[cell] = sum(one.space for one in standing)
-        built[cell] = [one for one in standing if isinstance(one, Building)]
-    townish = {
-        cell
-        for cell, buildings in built.items()
-        if any(one.kind not in GROWN_FROM_LAND for one in buildings)
-    }
-    people = {
-        cell: sum(people_of(one.kind) for one in buildings) for cell, buildings in built.items()
-    }
-    stations = set(constructions.every_station_cell())
-    crowds: dict[Cell, int] = {}
-    levels: dict[Cell, str] = {}
-    for cell in townish:
-        if cell in stations or constructions.track_at(cell):
-            continue
-        near = [cell, *grid.neighbours(*cell)]
-        if sum(other in townish for other in near) >= DENSE_NEIGHBOURHOOD:
-            crowds[cell] = sum(people.get(other, 0) for other in near)
-        else:
-            levels[cell] = "garden"
-    markets = {
-        cell: (crowd, _first(cell))
-        for cell, crowd in crowds.items()
-        if crowd >= MARKET_FROM and used[cell] < CELL_SPACE
-    }
-    for cell, crowd in crowds.items():
-        if cell in markets and all(
-            markets[cell] > markets[other] for other in grid.neighbours(*cell) if other in markets
-        ):
-            levels[cell] = "market"
-        else:
-            levels[cell] = _filler(crowd)
-    for annex in constructions.every_annex():
-        near = [annex.cell, *grid.neighbours(*annex.cell)]
-        if sum(other in townish for other in near) >= DENSE_NEIGHBOURHOOD:
-            levels[annex.cell] = _filler(sum(people.get(other, 0) for other in near))
-    return levels
+        for one in standing:
+            if isinstance(one, Building):
+                people[cell] += people_of(one.kind)
+                townish[cell] |= one.kind not in GROWN_FROM_LAND
+            elif isinstance(one, Track):
+                railway[cell] = True
+    for cell in constructions.every_station_cell():
+        railway[cell] = True
+    return TownGrids(people, townish, used, railway)
+
+
+# The TownGrids worked out last for each Constructions, with the version and grid they are of.
+_TOWN_GRIDS: weakref.WeakKeyDictionary[Constructions, tuple[tuple[int, Grid], TownGrids]] = (
+    weakref.WeakKeyDictionary()
+)
+
+
+def round_sum(grid: Grid, values: npt.NDArray[np.int64]) -> npt.NDArray[np.int64]:
+    """Each cell's value and those of the cells round it on the map, added up."""
+    flat = values.ravel()
+    total = values.copy()
+    for other in _round_of(grid):
+        total += np.where(other == _own(grid), 0, flat[other])
+    return total
+
+
+@lru_cache(maxsize=4)
+def _round_of(grid: Grid) -> tuple[npt.NDArray[np.intp], ...]:
+    """For each direction, the flat index of every cell's neighbour that way, its own off the
+    map."""
+    rows, cols = grid.neighbour_index_grids()
+    return tuple(np.ravel_multi_index((rows, cols), grid.shape))
+
+
+@lru_cache(maxsize=4)
+def _own(grid: Grid) -> npt.NDArray[np.intp]:
+    return np.arange(grid.rows * grid.cols).reshape(grid.shape)
 
 
 def _filler(crowd: int) -> str:
@@ -165,6 +231,7 @@ def _filler(crowd: int) -> str:
     return "garden"
 
 
+@cache
 def people_of(kind: BuildingKind) -> int:
     """How many people a building counts as in its town: its population if it is a home, and
     WORK_PEOPLE for every point of industry or business it gives."""
@@ -176,8 +243,3 @@ def people_of(kind: BuildingKind) -> int:
         else 0
         for points, count in gives(kind)
     )
-
-
-def _first(cell: Cell) -> tuple[int, int]:
-    """How a cell ranks among cells as busy: the one nearer the map's top left first."""
-    return -cell[0], -cell[1]
