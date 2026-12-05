@@ -2,6 +2,18 @@
 
 A mechanics-first railroad tycoon game.
 
+The map grows as a cellular automaton, a mix of two known models:
+
+- **White–Engelen constrained cellular automaton** (land-use models of cities): every hex is a
+  cell holding buildings of many kinds, and each month a building comes up in it by the land's
+  suitability, what draws it nearby and what keeps it away (`railroads.sim.breeding`), with
+  chance on top. How much of each kind the world adds is set from outside the cells, by the supply
+  and demand tiles.
+- **Sugarscape** (agents living off a resource on a grid): goods are the resource. Producers
+  make them every month and hand them out to the buildings up to six cells away, less the further
+  they go, and trains carry them further. What arrives decides how satisfied buildings are, and so
+  whether they breed or starve.
+
 Play it in the browser at https://piotrwegrzyn.github.io/RailHub/, or download it for macOS,
 Windows or Linux from the [latest release](https://github.com/PiotrWegrzyn/RailHub/releases/latest).
 
