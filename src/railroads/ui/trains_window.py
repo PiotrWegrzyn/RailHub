@@ -24,6 +24,7 @@ from railroads.sim.goods import GENERAL_GOODS, General, Good, Mix, choices, frei
 from railroads.sim.grids import Cell
 from railroads.sim.railway import Railway, Ride
 from railroads.sim.schedules import MOST_CARS, Schedule
+from railroads.sim.tiles import TILE_OF
 from railroads.sim.trains import (
     ENGINES,
     SLOWDOWN,
@@ -1284,7 +1285,7 @@ class TrainsWindow:
         elif (
             held is not None
             and held.type == DROPPED_GOOD
-            and not isinstance(stop.cars[car], General)
+            and railway.takes_too(train, stop, car, list(Good)[held.data_id])
         ):
             draw.add_rect(low, high, color_u32(BRONZE), 3.0, 2.5)
             dropped = imgui.accept_drag_drop_payload_py_id(DROPPED_GOOD, flags)
@@ -1375,7 +1376,10 @@ class TrainsWindow:
             )
             mixing = railway.can_carry(train, Mix((offer.good,)))
             if mixing:
-                hint += "\nDrag it onto a car to let that car take it too"
+                hint += (
+                    f"\nDrag it onto a car of {TILE_OF[offer.good].value} goods to let that car"
+                    " take it too"
+                )
             if blocked:
                 style = imgui.get_style()
                 imgui.push_style_var(
@@ -1842,7 +1846,7 @@ def _good_drag(good: Good) -> None:
     draw_good_icon(imgui.get_window_draw_list(), good, imgui.get_cursor_screen_pos(), DRAG_ICON)
     imgui.dummy((DRAG_ICON, DRAG_ICON))
     imgui.same_line(0, 6)
-    imgui.text(f"Drop it on a car to let that car take {good.value} too")
+    imgui.text(f"Drop it on a car of {TILE_OF[good].value} goods to let it take {good.value} too")
     imgui.end_drag_drop_source()
 
 
