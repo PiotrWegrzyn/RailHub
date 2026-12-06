@@ -18,6 +18,7 @@ from dataclasses import dataclass, field
 
 from railroads.sim.amounts import EPSILON
 from railroads.sim.goods import FITS, TRAVELLERS, Good, Need, freight_of
+from railroads.sim.tiles import dropped
 
 # The needs each good meets, the other way round from FITS.
 NEEDS_MET: dict[Good, tuple[Need, ...]] = {
@@ -59,6 +60,15 @@ class StationDemand:
     # that it still lasts, the oldest first; and the part of this month's that is new.
     backlog: list[dict[Need, float]] = field(default_factory=list)
     fresh: dict[Need, float] = field(default_factory=dict)
+    # The year it is for, which decides the needs a good no longer meets (railroads.sim.tiles.DROPS).
+    year: int = 0
+
+    def meets(self, good: Good) -> tuple[Need, ...]:
+        """The needs a good meets at the station this year: not those it no longer meets, as
+        logs no longer heat homes once coal takes over."""
+        if not self.year:
+            return NEEDS_MET[good]
+        return tuple(need for need in NEEDS_MET[good] if not dropped(need, good, self.year))
 
     def record(self, need: Need) -> DemandRecord:
         capacity = self.capacity.get(need, 0.0)
@@ -66,7 +76,7 @@ class StationDemand:
 
     def monthly_want(self, good: Good) -> float:
         """How much of a good the buildings around could use in a month."""
-        return sum(self.capacity.get(need, 0.0) for need in NEEDS_MET[good])
+        return sum(self.capacity.get(need, 0.0) for need in self.meets(good))
 
     def deliver(self, good: Good, amount: float) -> float:
         """Takes in passengers or mail getting off; returns what they earned: their freight for
@@ -87,7 +97,7 @@ class StationDemand:
     def worth(self, cargo: list[tuple[Good, float]]) -> list[float]:
         """What each load of passengers or mail would earn if it got off here now, one after
         another, leaving this demand as it is."""
-        trial = StationDemand(dict(self.capacity), dict(self.used))
+        trial = StationDemand(dict(self.capacity), dict(self.used), year=self.year)
         return [trial.deliver(good, amount) for good, amount in cargo]
 
     def use(self, need: Need, amount: float) -> None:

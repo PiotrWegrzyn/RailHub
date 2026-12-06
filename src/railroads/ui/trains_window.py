@@ -17,7 +17,7 @@ from imgui_bundle import imgui
 
 from railroads.kept import Fresh
 from railroads.sim.amounts import EPSILON
-from railroads.sim.demand import NEEDS_MET, StationDemand
+from railroads.sim.demand import StationDemand
 from railroads.sim.finance import TRAIN_RESALE
 from railroads.sim.fuel_market import fuel_of
 from railroads.sim.goods import GENERAL_GOODS, General, Good, Mix, choices, freight_of, without_good
@@ -1472,7 +1472,7 @@ def general_wanted(general: General, held: Callable[[Good], float], demand: Stat
 def wanted_next(demand: StationDemand, good: Good) -> bool:
     """Whether the buildings round the next stop are still short this month of a need the good
     meets, as its want row shows."""
-    return any(demand.record(need).left >= WANTED_LEFT for need in NEEDS_MET[good])
+    return any(demand.record(need).left >= WANTED_LEFT for need in demand.meets(good))
 
 
 def unit_pay(railway: Railway, train: Train, station: Cell, good: Good) -> float:

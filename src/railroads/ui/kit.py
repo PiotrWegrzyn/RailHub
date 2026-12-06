@@ -599,6 +599,11 @@ def dot(colour: Rgba, size: float | None = None) -> None:
     imgui.get_window_draw_list().add_circle_filled(centre, radius, rgba_u32(colour), 16)
 
 
+def bar_amount(amount: float) -> str:
+    """An amount on a bar: whole, but to a tenth below one, so half a unit shows as such."""
+    return f"{amount:,.1f}".removesuffix(".0") if 0 < amount < 1 else f"{amount:,.0f}"
+
+
 def bar(now: float, most: float, fill: Rgba, width: float | None = None) -> None:
     """A bar `width` wide, or as wide as the room left on the line, filled for `now` of `most` from
     the left, with
@@ -621,7 +626,7 @@ def bar(now: float, most: float, fill: Rgba, width: float | None = None) -> None
         draw.add_rect_filled((low.x, top), (right, bottom), rgba_u32(fill), rounding)
         draw.add_line((low.x, top + 1), (right, top + 1), rgba_u32((1.0, 1.0, 1.0, 0.25)), 1.0)
         draw.pop_clip_rect()
-    shown, whole = f"{now:,.0f}", f"{most:,.0f}"
+    shown, whole = bar_amount(now), bar_amount(most)
     line = low.y + (height - imgui.get_text_line_height()) / 2
     end = right - BAR_PAD - imgui.calc_text_size(whole).x
     start = low.x + BAR_PAD

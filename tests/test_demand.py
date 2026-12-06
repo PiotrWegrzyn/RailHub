@@ -2,6 +2,7 @@ import pytest
 
 from railroads.sim.demand import StationDemand, capacity_of
 from railroads.sim.goods import FITS, Good, Need, freight_of
+from railroads.sim.tiles import FIRST_YEAR, dropped
 
 
 def test_demand_is_what_the_buildings_need_a_month() -> None:
@@ -138,3 +139,14 @@ def test_a_good_is_wanted_as_much_as_all_the_needs_it_meets_together() -> None:
     assert wanted == {
         good: sum(c for need, c in demand.capacity.items() if good in FITS[need]) for good in Good
     }
+
+
+def test_a_station_stops_wanting_logs_for_heating_once_they_no_longer_heat_homes() -> None:
+    year = next(y for y in range(FIRST_YEAR, 2051) if dropped(Need.HEATING, Good.LOGS, y))
+
+    before = StationDemand(capacity={Need.HEATING: 10.0}, year=year - 1)
+    after = StationDemand(capacity={Need.HEATING: 10.0}, year=year)
+
+    assert before.monthly_want(Good.LOGS) == pytest.approx(10.0)
+    assert after.monthly_want(Good.LOGS) == 0.0
+    assert after.monthly_want(Good.COAL) == pytest.approx(10.0)

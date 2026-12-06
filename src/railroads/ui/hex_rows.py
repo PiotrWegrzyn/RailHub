@@ -174,6 +174,7 @@ def describe(
             got = [flow for flow in flows if flow.good not in extra]
             bonus_got = [flow for flow in flows if flow.good in extra]
             got, bonus_got = _split_bonus_part(kind, count, year, east, got, bonus_got)
+            got.sort(key=lambda flow: -weights.get(flow.good, 0.0))  # type: ignore[call-overload]
             if kind in RECIPES:
                 stock = _stock(growth, kind, flat)
             gave = _per_good(trade.goods_gave, kind, position, makes, count)
