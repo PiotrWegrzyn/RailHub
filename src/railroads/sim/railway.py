@@ -81,13 +81,16 @@ from railroads.sim.fuel_market import (
     signals_of,
 )
 from railroads.sim.goods import (
-    GENERAL_GOODS,
+    MIX_MOST,
     TRAVELLERS,
     General,
     Good,
+    Mix,
     Need,
+    choices,
     freight_of,
     price_of,
+    with_good,
 )
 from railroads.sim.grids import Cell
 from railroads.sim.move import Move
@@ -171,6 +174,9 @@ QUADRUPLE_ERA = 3
 # General cars, taking whichever good of their kind pays best, come with this era (railroads.sim.tiles),
 # the one of the third generation of wagons.
 GENERAL_CARS_ERA = 3
+# Cars of a few goods the player picks, taking whichever of them pays best, come an era before, a
+# step towards the general cars.
+MIXED_CARS_ERA = 2
 # What a train waits with when no track it can run on joins where it stands to its next stop.
 NO_TRACK_ON = "No track to its next stop"
 NO_ELECTRIFIED_TRACK_ON = "No electrified track to its next stop"
@@ -319,8 +325,15 @@ class Railway:
 
     def can_carry(self, train: Train, cargo: Cargo) -> bool:
         """Whether a train's engine takes cars of a good: an express takes only passengers and
-        mail, general cars come with the era of GENERAL_CARS_ERA, and vehicles only once its cars
-        are of a generation that carries them (railroads.sim.trains.VEHICLES)."""
+        mail, general cars come with the era of GENERAL_CARS_ERA and cars of several freight goods
+        with MIXED_CARS_ERA, and vehicles only once its cars are of a generation that carries them
+        (railroads.sim.trains.VEHICLES)."""
+        if isinstance(cargo, Mix):
+            if boards.of_year(self.year).era < MIXED_CARS_ERA:
+                return False
+            if any(good in TRAVELLERS for good in cargo.goods):
+                return False
+            return all(self.can_carry(train, good) for good in cargo.goods)
         if isinstance(cargo, General) and boards.of_year(self.year).era < GENERAL_CARS_ERA:
             return False
         if isinstance(cargo, Good) and not self.car_capacity(cargo, train.engine):
@@ -460,9 +473,10 @@ class Railway:
 
     def car_tonnes(self, cargo: Cargo, engine: str, asked: int = 0) -> float:
         """What a full car for some cargo weighs behind an engine, in tonnes, of the generation
-        asked (0 for the newest); a general car as much as the heaviest of its goods would."""
-        goods = GENERAL_GOODS[cargo] if isinstance(cargo, General) else (cargo,)
-        general = cargo if isinstance(cargo, General) else None
+        asked (0 for the newest); a general car, or car of several, as much as the heaviest of
+        its goods would."""
+        goods = choices(cargo) if isinstance(cargo, General | Mix) else (cargo,)
+        general = cargo if isinstance(cargo, General | Mix) else None
         return max(
             full_tonnes(
                 good,
@@ -492,6 +506,24 @@ class Railway:
         if heavier > self.max_pull(train.engine) + 1e-9:
             return False
         return stop.add_car(cargo, self.most_cars(train), asked, wait)
+
+    def take_too(
+        self, train: Train, stop: Stop, index: int, good: Good, weighed: bool = True
+    ) -> bool:
+        """Lets a stop's car take `good` too, as a car of several (Mix), up to MIX_MOST goods,
+        if the train carries such a car and, `weighed`, its engine can still pull all the stop's
+        cars full; False if not. A general car takes no more than its kind."""
+        cargo = stop.cars[index]
+        if isinstance(cargo, General):
+            return False
+        mixed = with_good(cargo, good)
+        if mixed == cargo or len(mixed.goods) > MIX_MOST or not self.can_carry(train, mixed):
+            return False
+        stop.cars[index] = mixed
+        if weighed and self.stop_tonnes(train, stop) > self.max_pull(train.engine) + 1e-9:
+            stop.cars[index] = cargo
+            return False
+        return True
 
     def fuel_markup(self) -> float:
         """How much more fuel costs bought anywhere but out of a station's stockpile."""
@@ -540,7 +572,7 @@ class Railway:
         self,
         good: Good,
         engine: str | None = None,
-        general: General | None = None,
+        general: General | Mix | None = None,
         asked: int = 0,
     ) -> float:
         """How much of a good one car of its car_generation carries, a general car of a kind

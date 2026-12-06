@@ -1600,9 +1600,14 @@ shadow below; maglevs ride on top of it, and a station shows it over its track w
 comes in. Its signals are colour lights on slim grey posts on the beam.
 
 At each stop a train unloads its cars, takes on that stop's cars and fills them from the station's
-stockpile. A lock over each car says whether the train waits there for that car to fill; a big lock
-at the head of the cars locks or frees them all, and all are free at first. A train with locked
-cars waits until they are full, topping them up and the free ones too as the station gathers more. Trains run through stations on the way that are not among their
+stockpile. Cars can be dragged into another order. From the second era a good dragged onto a car
+lets it take that good too, up to three, and such a car, like the general cars of the third era for
+any food or any common goods, takes whichever of its goods pays best at the next stop. A lock over
+each car says whether the train waits there for that car to fill; a big lock at the head of the cars
+locks or frees them all, and all are free at first. A train with locked cars waits until they are
+full, topping them up and the free ones too as the station gathers more, and a locked car of several
+goods takes one the station can fill it with. Trains run through stations on the way that are not
+among their
 stops, and can turn round in any station, but not on open track. Each time a train sets off it takes
 the shortest way to its next stop over all the track there is. Trains keep out of each other's way
 by block signals: semaphores, striped red and white, stand wherever track leaves a station, runs
