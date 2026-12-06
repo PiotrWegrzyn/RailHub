@@ -379,8 +379,8 @@ def furniture():
 # ---------------------------------------------------------------- fibre
 
 
-def fibre():
-    stage(azimuth=-26, elevation=22)
+def spool(dark=(176, 160, 128), mid=(244, 236, 214), light=(228, 216, 186)):
+    """A beech spool wound with thread, its loose end trailing on the ground."""
     beech = wood(
         "beech",
         (204, 160, 108),
@@ -414,7 +414,7 @@ def fibre():
         steps=72,
     )
     objs = [give(smooth(spool, subdiv=1), beech)]
-    thread = material("thread", (238, 228, 202), rough=0.6, sheen=0.6)
+    thread = material("thread", mid, rough=0.6, sheen=0.6)
     bands = node(
         thread,
         "ShaderNodeTexWave",
@@ -430,7 +430,7 @@ def fibre():
         ramp(
             thread,
             bands.outputs["Fac"],
-            [(0.0, (176, 160, 128)), (0.45, (244, 236, 214)), (1.0, (228, 216, 186))],
+            [(0.0, dark), (0.45, mid), (1.0, light)],
         ),
         bsdf(thread).inputs["Base Color"],
     )
@@ -468,86 +468,27 @@ def fibre():
     return objs
 
 
+def fibre():
+    stage(azimuth=-26, elevation=22)
+    return spool()
+
+
 # ---------------------------------------------------------------- general common goods
 
 
 def general_common_goods():
-    stage(azimuth=-30, elevation=24)
-    hide = material("canvas", (112, 70, 40), rough=0.6, spec=0.3, sheen=0.2)
-    fib = node(hide, "ShaderNodeTexNoise", Scale=14.0, Detail=5.0)
-    wire(hide, coords(hide), fib.inputs["Vector"])
-    wire(
-        hide,
-        ramp(hide, fib.outputs["Fac"], [(0.3, (92, 56, 32)), (0.7, (128, 82, 48))]),
-        bsdf(hide).inputs["Base Color"],
+    """A spool of pink thread with balls of yarn before it: what the textile mills spin and every
+    home is short of."""
+    stage(azimuth=-24, elevation=24)
+    from models_farm import yarn_ball
+
+    thread = spool((190, 84, 140), (240, 146, 196), (226, 122, 176))
+    group(thread, location=(-0.34, 0.3, 0.0))
+    blue, _ = yarn_ball("blue", (52, 84, 160), (104, 146, 226), (0.36, -0.06, 0.36), 0.36, seed=3)
+    cream, _ = yarn_ball(
+        "cream", (206, 176, 96), (244, 222, 146), (-0.12, -0.52, 0.27), 0.27, seed=5
     )
-    bump(hide, fib.outputs["Fac"], strength=0.15, distance=0.01)
-    slat = wood(
-        "slat", (204, 154, 92), (160, 110, 60), (226, 182, 122), scale=(1.2, 10, 10), coat=0.3
-    )
-    slat_up = wood(
-        "slat_up", (204, 154, 92), (160, 110, 60), (226, 182, 122), scale=(10, 10, 1.2), coat=0.3
-    )
-    b = brass()
-    w, d, h = 1.4, 0.8, 0.6
-    objs = []
-    body = box("body", (w, d, h), (0, 0, h / 2))
-    bevel(body, 0.02, 2)
-    objs.append(give(body, hide))
-    lid = box("lid", (w + 0.01, d + 0.01, 0.12), (0, 0, h + 0.06))
-    bevel(lid, 0.02, 2)
-    objs.append(give(lid, hide))
-    dome = cylinder(
-        "dome", d / 2 + 0.005, w + 0.01, (0, 0, h + 0.12), rotation=(0, math.pi / 2, 0), segments=64
-    )
-    dome.scale = (0.42, 1, 1)
-    objs.append(give(dome, hide))
-    for z in (0.1, h - 0.06):
-        frame = box("band", (w + 0.03, d + 0.03, 0.07), (0, 0, z))
-        bevel(frame, 0.01, 1)
-        objs.append(give(frame, slat))
-    for x in (-0.42, 0.42):
-        upright = box("upright", (0.09, d + 0.035, h - 0.02), (x, 0, h / 2))
-        bevel(upright, 0.01, 1)
-        objs.append(give(upright, slat_up))
-        rib = cylinder(
-            "rib", d / 2 + 0.025, 0.09, (x, 0, h + 0.12), rotation=(0, math.pi / 2, 0), segments=64
-        )
-        rib.scale = (0.48, 1, 1)
-        objs.append(give(rib, slat))
-        ribbox = box("riblid", (0.09, d + 0.035, 0.12), (x, 0, h + 0.06))
-        objs.append(give(ribbox, slat))
-    for sx in (-1, 1):
-        for sy in (-1, 1):
-            for z in (0.04, h + 0.1):
-                c = box(
-                    "corner", (0.12, 0.12, 0.1), (sx * (w / 2 - 0.045), sy * (d / 2 - 0.045), z)
-                )
-                bevel(c, 0.015, 2)
-                objs.append(give(c, b))
-    objs.append(give(box("lock", (0.16, 0.04, 0.2), (0, -d / 2 - 0.01, h + 0.02)), b))
-    objs.append(
-        give(
-            sphere("keyhole", (0, -d / 2 - 0.035, h), 0.018, scale=(1, 0.4, 1.4)),
-            material("hole", (30, 24, 20)),
-        )
-    )
-    strap = material("strap", (70, 42, 26), rough=0.5)
-    for sx in (-1, 1):
-        objs.append(
-            tube(
-                "handle",
-                [
-                    (sx * (w / 2 + 0.01), -0.16, 0.44),
-                    (sx * (w / 2 + 0.07), -0.1, 0.36),
-                    (sx * (w / 2 + 0.07), 0.1, 0.36),
-                    (sx * (w / 2 + 0.01), 0.16, 0.44),
-                ],
-                0.025,
-                strap,
-            )
-        )
-    return objs
+    return [*thread, *blue, *cream]
 
 
 def outline_slab(name, points, thickness, voxel=0.012, iters=6):
@@ -897,10 +838,10 @@ def leather():
 
 
 def silk_material(name, along):
-    m = material(name, (130, 8, 26), rough=0.38, spec=0.3, sheen=0.7)
-    bsdf(m).inputs["Sheen Tint"].default_value = (*lin((255, 150, 150)), 1)
+    m = material(name, (238, 228, 204), rough=0.38, spec=0.3, sheen=0.7)
+    bsdf(m).inputs["Sheen Tint"].default_value = (*lin((255, 248, 232)), 1)
     lw = node(m, "ShaderNodeLayerWeight", Blend=0.3)
-    col = mixc(m, maprange(m, lw.outputs["Facing"], 0.1, 0.8), (124, 6, 24), (196, 26, 48))
+    col = mixc(m, maprange(m, lw.outputs["Facing"], 0.1, 0.8), (214, 200, 168), (248, 242, 226))
     edge = math_node(m, "ABSOLUTE", axis(m, along))
     stripe = math_node(
         m, "MULTIPLY", maprange(m, edge, 0.555, 0.565), maprange(m, edge, 0.59, 0.58)
@@ -918,7 +859,7 @@ def silk():
     r, length = 0.34, 1.3
     roll = cylinder("roll", r, length, (0, 0.2, r), rotation=(0, math.pi / 2, 0), segments=96)
     bevel(roll, 0.025, 3)
-    ends = material("ends", (110, 8, 22), rough=0.5, spec=0.2, sheen=0.4)
+    ends = material("ends", (214, 200, 168), rough=0.5, spec=0.2, sheen=0.4)
     rings = node(
         ends,
         "ShaderNodeTexWave",
@@ -933,7 +874,7 @@ def silk():
         ramp(
             ends,
             rings.outputs["Fac"],
-            [(0.0, (70, 4, 14)), (0.5, (128, 12, 30)), (1.0, (104, 8, 24))],
+            [(0.0, (190, 176, 146)), (0.5, (244, 236, 214)), (1.0, (222, 210, 182))],
         ),
         bsdf(ends).inputs["Base Color"],
     )
@@ -1023,13 +964,13 @@ SHIRT = mirrored(
 
 def clothes():
     stage(azimuth=-14, elevation=58)
-    m = material("shirt", (88, 130, 192), rough=0.7, sheen=0.5)
+    m = material("shirt", (222, 122, 178), rough=0.7, sheen=0.5)
     stripes = node(
         m, "ShaderNodeTexWave", _wave_type="BANDS", _bands_direction="X", Scale=26.0, Distortion=0.0
     )
     wire(m, coords(m), stripes.inputs["Vector"])
     stripe = maprange(m, stripes.outputs["Fac"], 0.86, 0.95)
-    wire(m, mixc(m, stripe, (84, 124, 188), (226, 232, 240)), bsdf(m).inputs["Base Color"])
+    wire(m, mixc(m, stripe, (216, 112, 170), (248, 220, 234)), bsdf(m).inputs["Base Color"])
     body = outline_slab("shirt", SHIRT, 0.05, voxel=0.012, iters=6)
     for v in body.data.vertices:
         x, y = v.co.x, v.co.y
@@ -1105,9 +1046,9 @@ def fox_colour(m):
     russet = ramp(
         m,
         noise.outputs["Fac"],
-        [(0.3, (164, 62, 16)), (0.55, (206, 96, 30)), (0.75, (226, 128, 52))],
+        [(0.3, (112, 78, 52)), (0.55, (150, 106, 72)), (0.75, (178, 134, 96))],
     )
-    back = mixc(m, maprange(m, side, 0.12, 0.0), russet, (130, 52, 20))
+    back = mixc(m, maprange(m, side, 0.12, 0.0), russet, (91, 65, 43))
     legs = maprange(m, side, 0.32, 0.42)
     col = mixc(m, legs, back, (52, 34, 26))
     cheek = math_node(m, "MULTIPLY", maprange(m, y, 0.82, 0.92), maprange(m, side, 0.07, 0.11))
@@ -1126,7 +1067,7 @@ def furs():
     low = min(v.co.z for v in body.data.vertices)
     for v in body.data.vertices:
         v.co.z -= low
-    m = material("pelt", (190, 92, 36), rough=0.8, sheen=1.0)
+    m = material("pelt", (150, 106, 72), rough=0.8, sheen=1.0)
     wire(m, fox_colour(m), bsdf(m).inputs["Base Color"])
     give(body, m)
     body.modifiers.new("hair", "PARTICLE_SYSTEM")
@@ -1156,7 +1097,7 @@ def furs():
     col = fox_colour(hm)
     info = nodes.new("ShaderNodeHairInfo")
     lift = mixc(
-        hm, math_node(hm, "MULTIPLY", info.outputs["Intercept"], 0.35), col, (250, 220, 170)
+        hm, math_node(hm, "MULTIPLY", info.outputs["Intercept"], 0.35), col, (214, 184, 146)
     )
     wire(hm, lift, hair.inputs["Color"])
     wire(hm, hair.outputs[0], nodes["Material Output"].inputs["Surface"])
@@ -1261,14 +1202,14 @@ def luxury_goods():
     stage(azimuth=-26, elevation=30)
     mahogany = wood(
         "mahogany",
-        (104, 38, 24),
-        (70, 22, 14),
-        (140, 60, 36),
+        (110, 50, 110),
+        (76, 30, 80),
+        (142, 74, 142),
         scale=(1.2, 10, 10),
         rough=0.3,
         coat=0.8,
     )
-    velvet = material("velvet", (122, 10, 30), rough=0.85, sheen=0.8)
+    velvet = material("velvet", (92, 30, 98), rough=0.85, sheen=0.8)
     gold = material("gold", (220, 172, 70), rough=0.22, spec=0.7, metal=1.0)
     w, d, h = 0.92, 0.58, 0.32
     bm = bmesh.new()

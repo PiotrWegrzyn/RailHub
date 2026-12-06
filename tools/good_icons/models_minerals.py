@@ -435,7 +435,7 @@ def copper():
     metal_col = ramp(
         m, n.outputs["Fac"], [(0.3, (170, 82, 48)), (0.6, (214, 124, 76)), (0.8, (232, 152, 100))]
     )
-    patina = ramp(m, n.outputs["Fac"], [(0.4, (54, 134, 108)), (0.7, (104, 178, 150))])
+    patina = ramp(m, n.outputs["Fac"], [(0.4, (134, 82, 47)), (0.7, (176, 104, 62))])
     wire(m, mixc(m, green, metal_col, patina), bsdf(m).inputs["Base Color"])
     wire(m, math_node(m, "SUBTRACT", 1.0, green), bsdf(m).inputs["Metallic"])
     wire(m, maprange(m, green, 0.0, 1.0, 0.28, 0.85), bsdf(m).inputs["Roughness"])
@@ -531,11 +531,11 @@ def bullion():
 def oil():
     stage(azimuth=-24, elevation=22)
     shiny_world()
-    paint = material("drum", (34, 66, 118), rough=0.42, spec=0.5, coat=0.3)
+    paint = material("drum", (32, 32, 36), rough=0.42, spec=0.5, coat=0.3)
     n = node(paint, "ShaderNodeTexNoise", Scale=5.0, Detail=6.0)
     wire(paint, coords(paint), n.inputs["Vector"])
     worn = maprange(paint, n.outputs["Fac"], 0.66, 0.72)
-    col = mixc(paint, worn, (34, 66, 118), (120, 116, 110))
+    col = mixc(paint, worn, (32, 32, 36), (110, 108, 104))
     tc = node(paint, "ShaderNodeTexCoord")
     sep = node(paint, "ShaderNodeSeparateXYZ")
     wire(paint, tc.outputs["Object"], sep.inputs[0])
@@ -589,7 +589,7 @@ def oil():
 def gas():
     stage(azimuth=-22, elevation=16)
     shiny_world()
-    paint = material("cylinder", (226, 174, 40), rough=0.4, spec=0.5, coat=0.4)
+    paint = material("cylinder", (96, 146, 226), rough=0.4, spec=0.5, coat=0.4)
     n = node(paint, "ShaderNodeTexNoise", Scale=6.0, Detail=6.0)
     wire(paint, coords(paint), n.inputs["Vector"])
     worn = maprange(paint, n.outputs["Fac"], 0.68, 0.74)
@@ -599,7 +599,7 @@ def gas():
         maprange(paint, axis(paint, "Z"), 1.3, 1.32),
         maprange(paint, axis(paint, "Z"), 1.5, 1.48),
     )
-    col = mixc(paint, band, (226, 174, 40), (58, 92, 60))
+    col = mixc(paint, band, (96, 146, 226), (56, 75, 111))
     wire(paint, mixc(paint, worn, col, (130, 126, 118)), bsdf(paint).inputs["Base Color"])
     R = 0.34
     prof = [
@@ -643,11 +643,11 @@ def gas():
 def fuel():
     stage(azimuth=-30, elevation=20)
     shiny_world()
-    red = material("can", (176, 30, 26), rough=0.38, spec=0.5, coat=0.3)
+    red = material("can", (214, 186, 60), rough=0.38, spec=0.5, coat=0.3)
     n = node(red, "ShaderNodeTexNoise", Scale=5.0, Detail=6.0)
     wire(red, coords(red), n.inputs["Vector"])
     worn = maprange(red, n.outputs["Fac"], 0.7, 0.75)
-    wire(red, mixc(red, worn, (176, 30, 26), (110, 104, 100)), bsdf(red).inputs["Base Color"])
+    wire(red, mixc(red, worn, (214, 186, 60), (118, 103, 33)), bsdf(red).inputs["Base Color"])
     W, D, H = 0.78, 0.34, 1.0
     body = box("can", (W, D, H), (0, 0, H / 2))
     bevel(body, 0.05, 4)
@@ -1290,12 +1290,12 @@ def bricks():
 
 def cement():
     stage(azimuth=-28, elevation=32)
-    paper = material("sack", (196, 174, 138), rough=0.82, spec=0.25, sheen=0.2)
+    paper = material("sack", (176, 176, 172), rough=0.82, spec=0.25, sheen=0.2)
     x = axis(paper, "X")
     band = math_node(
         paper, "MULTIPLY", maprange(paper, x, -0.22, -0.18), maprange(paper, x, 0.22, 0.18)
     )
-    col = mixc(paper, band, (198, 176, 140), (118, 122, 128))
+    col = mixc(paper, band, (178, 178, 174), (91, 92, 94))
     dust = node(paper, "ShaderNodeTexNoise", Scale=5.0, Detail=6.0)
     wire(paper, coords(paper), dust.inputs["Vector"])
     col = mixc(
@@ -1332,29 +1332,58 @@ def glass_mat(name="glass", tint=(186, 226, 208)):
     return m
 
 
+def pane_glass(name, low=(122, 186, 210), high=(208, 238, 247)):
+    """Sheet glass as an icon shows it: pale sky reflected brighter towards its top and two white
+    glints across it."""
+    m = material(name, high, rough=0.04, spec=0.8, coat=1.0)
+    x, z = axis(m, "X"), axis(m, "Z")
+    u = math_node(m, "ADD", x, z)
+    first = maprange(m, math_node(m, "ABSOLUTE", u), 0.075, 0.05)
+    second = maprange(m, math_node(m, "ABSOLUTE", math_node(m, "SUBTRACT", u, 0.22)), 0.035, 0.02)
+    middle = maprange(m, math_node(m, "ABSOLUTE", math_node(m, "SUBTRACT", x, z)), 0.42, 0.3)
+    glint = math_node(m, "MULTIPLY", math_node(m, "MAXIMUM", first, second), middle)
+    sky = mixc(m, maprange(m, u, -0.8, 0.8), low, high)
+    wire(m, mixc(m, glint, sky, (252, 255, 255)), bsdf(m).inputs["Base Color"])
+    b = bsdf(m)
+    b.inputs["Emission Color"].default_value = (1, 1, 1, 1)
+    wire(m, math_node(m, "MULTIPLY", glint, 0.5), b.inputs["Emission Strength"])
+    return m
+
+
 def glass():
+    """Two sheets of glass standing in a timber sill, their green edges showing."""
     stage(azimuth=-30, elevation=20)
     shiny_world(strength=1.3)
-    g = glass_mat()
-    material("edge", (70, 140, 110), rough=0.1, spec=0.6)
-    wood = material("rack", (150, 104, 62), rough=0.7)
-    objs = []
-    objs.append(give(box("sill", (1.5, 0.3, 0.12), (0, 0.05, 0.06)), wood))
-    objs.append(give(box("post", (0.08, 0.08, 1.2), (-0.6, 0.32, 0.6), (0.25, 0, 0)), wood))
-    objs.append(give(box("post", (0.08, 0.08, 1.2), (0.6, 0.32, 0.6), (0.25, 0, 0)), wood))
-    objs.append(give(box("rail", (1.4, 0.07, 0.07), (0, 0.42, 1.0)), wood))
-    for k in range(3):
-        y = 0.06 - k * 0.09
-        lean = 0.3 - k * 0.05
-        w = 1.3 - k * 0.08
-        h = 1.15 - k * 0.07
+    face = pane_glass("glass")
+    edge = material("edge", (52, 150, 128), rough=0.08, spec=0.7, coat=1.0)
+    rack = material("rack", (128, 88, 54), rough=0.6, spec=0.3)
+    n = node(rack, "ShaderNodeTexNoise", Scale=2.0, Detail=6.0)
+    wire(rack, coords(rack, scale=(1, 12, 12)), n.inputs["Vector"])
+    wire(
+        rack,
+        ramp(
+            rack,
+            n.outputs["Fac"],
+            [(0.35, (98, 64, 38)), (0.5, (128, 88, 54)), (0.7, (156, 112, 72))],
+        ),
+        bsdf(rack).inputs["Base Color"],
+    )
+    objs = [give(box("sill", (1.5, 0.36, 0.12), (0.06, 0.1, 0.06)), rack)]
+    for k, (x, y, z, w, h) in enumerate(
+        ((0.2, 0.2, 0.2, 1.18, 1.2), (-0.06, 0.0, 0.08, 1.24, 1.06))
+    ):
+        lean = 0.1
         pane = box(
             f"pane{k}",
-            (w, 0.03, h),
-            (k * 0.05 - 0.04, y + math.sin(lean) * h / 2 + 0.04, 0.12 + math.cos(lean) * h / 2),
+            (w, 0.06, h),
+            (x, y + math.sin(lean) * h / 2, z + math.cos(lean) * h / 2),
             (-lean, 0, 0),
         )
-        objs.append(give(pane, g))
+        pane.data.materials.append(face)
+        pane.data.materials.append(edge)
+        for poly in pane.data.polygons:
+            poly.material_index = 0 if abs(poly.normal.y) > 0.9 else 1
+        objs.append(pane)
     return objs
 
 
@@ -1542,7 +1571,7 @@ def ellipse_mask(m, cx, cz, rx, rz, angle):
 def fertiliser():
     stage(azimuth=-24, elevation=20)
     rnd = random.Random(5)
-    m = material("sack", (238, 234, 222), rough=0.8, spec=0.25, sheen=0.3)
+    m = material("sack", (203, 181, 138), rough=0.8, spec=0.25, sheen=0.3)
     weave = node(m, "ShaderNodeTexWave", _wave_type="BANDS", _bands_direction="X", Scale=60.0)
     wire(m, coords(m), weave.inputs["Vector"])
     weave2 = node(m, "ShaderNodeTexWave", _wave_type="BANDS", _bands_direction="Z", Scale=60.0)
@@ -1568,7 +1597,7 @@ def fertiliser():
         m, "MULTIPLY", math_node(m, "MAXIMUM", math_node(m, "MAXIMUM", leaf1, leaf2), stem), front
     )
     green = math_node(m, "MAXIMUM", band, mark)
-    wire(m, mixc(m, green, (238, 234, 222), (64, 140, 64)), bsdf(m).inputs["Base Color"])
+    wire(m, mixc(m, green, (203, 181, 138), (64, 140, 64)), bsdf(m).inputs["Base Color"])
     prof = [
         (0.0, 0.0),
         (0.36, 0.0),

@@ -352,7 +352,7 @@ def can(name, loc, mat, rotation=0.0):
 
 def cans():
     stage(azimuth=-26, elevation=18)
-    m = tin("tin", (190, 42, 34), (240, 226, 186))
+    m = tin("tin", (238, 138, 50), (240, 226, 186))
     return [
         can("can1", (-0.31, 0, 0), m, 0.3),
         can("can2", (0.31, 0, 0), m, 1.4),
@@ -467,6 +467,11 @@ def sausages():
 
 def meat():
     stage(azimuth=-30, elevation=24)
+    return ham_joint()
+
+
+def ham_joint():
+    """A glazed ham scored in diamonds, cut to show its pink face, on its bone."""
     parts = [
         sphere("ham", (0.25, 0, 0.44), 0.5, scale=(1.15, 0.92, 0.88)),
         sphere("mid", (-0.25, 0, 0.36), 0.36, scale=(1.2, 0.85, 0.85)),
@@ -833,7 +838,7 @@ def wine():
         (0.0, 1.12),
     ]
     bottle = sharp(lathe("bottle", prof, steps=96), 50)
-    gm = material("darkglass", (34, 70, 38), rough=0.06, spec=0.7, coat=1.0)
+    gm = material("darkglass", (96, 16, 42), rough=0.06, spec=0.7, coat=1.0)
     bsdf(gm).inputs["Transmission Weight"].default_value = 0.25
     objs = [give(bottle, gm)]
     foil = material("foil", (122, 22, 44), rough=0.3, spec=0.6, metal=0.6)
@@ -1175,7 +1180,7 @@ def tofu():
     )
     board = box("board", (1.3, 0.85, 0.08), (0.05, 0.05, 0.04))
     bevel(board, 0.02, 3)
-    objs = [give(board, wood("board", (206, 162, 106), (168, 120, 72), scale=(1.2, 9, 9)))]
+    objs = [give(board, material("board", (120, 162, 190), rough=0.2, spec=0.55, coat=0.7))]
     block = box("block", (0.62, 0.52, 0.36), (-0.12, 0.08, 0.26))
     bevel(block, 0.04, 4)
     objs.append(give(block, tm))
@@ -1399,12 +1404,27 @@ def refined_sugar():
     a = 0.36
     rnd = random.Random(3)
     spots = [(-0.19, 0.19, 0), (0.19, 0.19, 0), (-0.19, -0.19, 0), (0.19, -0.19, 0), (0.0, 0.05, 1)]
-    objs = []
+    packet_m = material("packet", (64, 96, 186), rough=0.7, spec=0.25)
+    z = axis(packet_m, "Z")
+    stripe = band(packet_m, z, 0.08, 0.13)
+    wire(
+        packet_m,
+        mixc(packet_m, stripe, (64, 96, 186), (38, 58, 112)),
+        bsdf(packet_m).inputs["Base Color"],
+    )
+    lift = 0.22
+    packet = box("packet", (0.86, 0.86, lift), (0.0, 0.0, lift / 2))
+    bevel(packet, 0.02, 2)
+    objs = [give(packet, packet_m)]
     for k, (x, y, level) in enumerate(spots):
         o = box(
             f"cube{k}",
             (a, a, a),
-            (x + rnd.uniform(-0.015, 0.015), y + rnd.uniform(-0.015, 0.015), a / 2 + level * a),
+            (
+                x + rnd.uniform(-0.015, 0.015),
+                y + rnd.uniform(-0.015, 0.015),
+                lift + a / 2 + level * a,
+            ),
             rotation=(0, 0, rnd.uniform(-0.12, 0.12)),
         )
         bevel(o, 0.025, 3)
@@ -1440,51 +1460,18 @@ def plate(name, loc=(0, 0, 0), radius=0.8, rim=(52, 110, 70)):
 
 
 def food():
-    stage(azimuth=-24, elevation=40)
-    objs = [plate("plate")]
-    roast = material("roast", (150, 80, 50), rough=0.5, spec=0.35)
-    rn, rf = noisy(
-        roast, 10.0, [(0.3, (120, 60, 36)), (0.6, (156, 86, 54)), (0.85, (196, 124, 86))]
-    )
-    wire(roast, rn, bsdf(roast).inputs["Base Color"])
-    bump(roast, rf, strength=0.3, distance=0.01)
-    for k in range(2):
-        sl = box(
-            f"slice{k}",
-            (0.5, 0.36, 0.07),
-            (-0.12 + k * 0.08, 0.2 - k * 0.08, 0.1 + k * 0.05),
-            rotation=(0.1 + k * 0.1, -0.12, 0.3 + k * 0.15),
-        )
-        bevel(sl, 0.03, 3)
-        objs.append(give(sl, roast))
-    spud = material("potato", (222, 170, 82), rough=0.45, spec=0.4, coat=0.3)
-    pn, _pf = noisy(
-        spud, 7.0, [(0.3, (190, 128, 50)), (0.6, (226, 172, 86)), (0.85, (242, 204, 128))]
-    )
-    wire(spud, pn, bsdf(spud).inputs["Base Color"])
-    for k, (x, y) in enumerate(((0.34, 0.12), (0.42, -0.14), (0.16, -0.28))):
-        o = smooth(
-            sphere(f"spud{k}", (x, y, 0.13), 0.13, scale=(1.25, 1.0, 0.85), rotation=(0, 0, k)),
-            subdiv=0,
-        )
-        objs.append(give(o, spud))
-    pea = material("pea", (104, 170, 58), rough=0.35, spec=0.45, sss=0.2)
-    rnd = random.Random(7)
-    bm = bmesh.new()
-    for _ in range(46):
-        a = rnd.uniform(0, math.tau)
-        r = math.sqrt(rnd.random()) * 0.2
-        x, y = -0.2 + r * math.cos(a), -0.3 + r * math.sin(a) * 0.9
-        z = 0.1 + (0.2 - r) * 0.5 + rnd.uniform(0, 0.02)
-        mat = Matrix.Translation((x, y, z))
-        bmesh.ops.create_uvsphere(bm, u_segments=12, v_segments=8, radius=0.045, matrix=mat)
-    objs.append(give(smooth(mesh_object("peas", bm)), pea))
-    carrot = material("carrot", (236, 120, 30), rough=0.4, spec=0.4, sss=0.2)
-    for k, (x, y) in enumerate(((0.02, -0.08), (0.12, -0.02))):
-        o = cylinder(f"carrot{k}", 0.07, 0.04, (x, y, 0.1), rotation=(0.2, 0.1, 0), segments=32)
-        bevel(o, 0.01, 2)
-        objs.append(give(o, carrot))
-    return objs
+    """A bowl of fruit with a loaf and a ham in front of it: food any of them meets."""
+    stage(azimuth=-22, elevation=26)
+    from models import crust, loaf
+    from models_farm import fruit_bowl
+
+    bowl = group(fruit_bowl(), location=(0.1, 0.42, 0.0))
+    bread = give(loaf("loaf", (-0.52, -0.38, 0.0), 0.8, (0, 0, 0.4)), crust("crust"))
+    ham = ham_joint()
+    root = ham[0].parent
+    root.scale = (0.62, 0.62, 0.62)
+    root.location = (0.6, -0.42, 0.0)
+    return [*bowl, bread, *ham]
 
 
 # ---------------------------------------------------------------- hot drinks
@@ -1865,10 +1852,12 @@ def stove_tile(name, size=0.9, depth=0.07, n=90):
 
 def stove_tiles():
     stage(azimuth=-30, elevation=18)
-    m = material("glaze", (52, 120, 76), rough=0.12, spec=0.55, coat=0.8)
+    m = material("glaze", (80, 127, 173), rough=0.12, spec=0.55, coat=0.8)
     shade = node(m, "ShaderNodeAttribute", _attribute_name="shade")
     col = ramp(
-        m, shade.outputs["Fac"], [(0.0, (14, 52, 32)), (0.45, (36, 104, 64)), (1.0, (96, 170, 112))]
+        m,
+        shade.outputs["Fac"],
+        [(0.0, (22, 44, 76)), (0.45, (50, 94, 146)), (1.0, (122, 168, 208))],
     )
     wire(m, col, bsdf(m).inputs["Base Color"])
     face, back = stove_tile("tile")

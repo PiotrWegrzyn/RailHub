@@ -116,53 +116,58 @@ def torus(name, loc, major, minor, rotation=(0, 0, 0), scale=(1, 1, 1)):
 
 
 def apple():
-    stage(azimuth=-18, elevation=20)
+    """A round red apple with a bright leaf by its stalk: round, not lobed, so it never reads as
+    a pepper."""
+    stage(azimuth=-18, elevation=22)
     prof = [
-        (0.0, 0.11),
-        (0.08, 0.08),
+        (0.0, 0.07),
+        (0.08, 0.05),
         (0.2, 0.03),
-        (0.34, 0.05),
-        (0.45, 0.14),
-        (0.51, 0.28),
-        (0.535, 0.44),
-        (0.52, 0.6),
-        (0.47, 0.73),
-        (0.38, 0.83),
-        (0.26, 0.88),
-        (0.15, 0.86),
-        (0.07, 0.8),
-        (0.025, 0.75),
-        (0.0, 0.73),
+        (0.33, 0.07),
+        (0.43, 0.17),
+        (0.49, 0.31),
+        (0.505, 0.46),
+        (0.49, 0.61),
+        (0.44, 0.74),
+        (0.35, 0.84),
+        (0.23, 0.9),
+        (0.12, 0.89),
+        (0.05, 0.85),
+        (0.0, 0.83),
     ]
     body = smooth(lathe("apple", prof, steps=72), subdiv=2)
-    body.scale = (1.03, 1.0, 1.0)
-    m = material("apple", (170, 24, 22), rough=0.3, spec=0.55, coat=0.35)
-    noise = node(m, "ShaderNodeTexNoise", Scale=1.0, Detail=5.0, Roughness=0.62)
-    wire(m, coords(m, scale=(7, 7, 0.9)), noise.inputs["Vector"])
+    m = material("apple", (196, 30, 28), rough=0.28, spec=0.6, coat=0.5)
+    noise = node(m, "ShaderNodeTexNoise", Scale=2.5, Detail=2.0, Roughness=0.5)
+    wire(m, coords(m), noise.inputs["Vector"])
     red = ramp(
-        m, noise.outputs["Fac"], [(0.3, (120, 10, 16)), (0.5, (178, 22, 22)), (0.68, (214, 52, 30))]
+        m,
+        noise.outputs["Fac"],
+        [(0.3, (184, 26, 26)), (0.5, (200, 32, 30)), (0.7, (214, 42, 32))],
     )
-    top = maprange(m, axis(m, "Z"), 0.66, 0.9)
-    warm = mixc(m, math_node(m, "MULTIPLY", top, 0.5), red, (196, 150, 52))
+    blush = maprange(m, axis(m, "X"), 0.25, 0.5)
+    low = maprange(m, axis(m, "Z"), 0.5, 0.2)
+    warm = mixc(
+        m, math_node(m, "MULTIPLY", math_node(m, "MULTIPLY", blush, low), 0.55), red, (214, 178, 64)
+    )
     wire(m, warm, bsdf(m).inputs["Base Color"])
     speck = node(m, "ShaderNodeTexVoronoi", Scale=60.0)
     wire(m, coords(m), speck.inputs["Vector"])
-    bump(m, speck.outputs["Distance"], strength=0.05, distance=0.01)
+    bump(m, speck.outputs["Distance"], strength=0.03, distance=0.01)
     give(body, m)
     stem = tube(
         "stem",
-        [(0, 0, 0.72), (0.01, 0, 0.84), (0.04, 0.0, 0.96), (0.08, 0, 1.02)],
-        0.024,
-        material("stem", (92, 62, 36), rough=0.8),
+        [(0, 0, 0.8), (0.0, 0, 0.92), (0.03, 0.0, 1.04), (0.07, 0, 1.12)],
+        0.028,
+        material("stem", (88, 56, 30), rough=0.8),
         taper=(1.2, 0.8),
     )
-    leaf = leaf_mesh("leaf", 0.5, 0.17)
-    leaf.location = (0.03, 0.0, 0.92)
-    leaf.rotation_euler = (0.35, -0.3, math.radians(215))
-    lm = material("leaf", (72, 128, 40), rough=0.45, spec=0.4, sheen=0.2)
+    leaf = leaf_mesh("leaf", 0.62, 0.26)
+    leaf.location = (0.03, 0.0, 1.0)
+    leaf.rotation_euler = (1.15, -0.25, math.radians(200))
+    lm = material("leaf", (98, 176, 52), rough=0.4, spec=0.4, sheen=0.2)
     v = math_node(lm, "ABSOLUTE", axis(lm, "Y"))
-    v2 = math_node(lm, "LESS_THAN", v, 0.01)
-    col = mixc(lm, v2, (70, 126, 40), (150, 180, 92))
+    v2 = math_node(lm, "LESS_THAN", v, 0.012)
+    col = mixc(lm, v2, (98, 176, 52), (184, 218, 112))
     wire(lm, col, bsdf(lm).inputs["Base Color"])
     give(leaf, lm)
     return [body, stem, leaf]
@@ -677,18 +682,18 @@ def fish():
     body.data.transform(Matrix.Diagonal((1, 0.46, 1, 1)))
     body.data.transform(Matrix.Translation((0.9, 0, 0)))
     smooth(body, subdiv=1)
-    m = material("scales", (180, 194, 204), rough=0.26, spec=0.7, metal=0.55)
+    m = material("scales", (132, 184, 214), rough=0.26, spec=0.7, metal=0.55)
     z = axis(m, "Z")
     back = maprange(m, z, -0.02, 0.16)
     belly = maprange(m, z, -0.1, -0.24)
-    col = mixc(m, back, (190, 202, 210), (56, 88, 116))
+    col = mixc(m, back, (140, 194, 224), (50, 98, 138))
     col = mixc(m, belly, col, (236, 236, 230))
     wire(m, col, bsdf(m).inputs["Base Color"])
     vor = node(m, "ShaderNodeTexVoronoi", Scale=34.0)
     wire(m, coords(m, scale=(1, 1.6, 1.6)), vor.inputs["Vector"])
     bump(m, vor.outputs["Distance"], strength=0.12, distance=0.01)
     give(body, m)
-    fin = material("fin", (108, 132, 156), rough=0.4, spec=0.5, metal=0.2)
+    fin = material("fin", (78, 128, 168), rough=0.4, spec=0.5, metal=0.2)
     objs = [body]
     objs.append(
         give(
@@ -861,8 +866,8 @@ def mail():
     fib = node(paper, "ShaderNodeTexNoise", Scale=60.0, Detail=3.0)
     wire(paper, coords(paper), fib.inputs["Vector"])
     bump(paper, fib.outputs["Fac"], strength=0.05, distance=0.005)
-    flap_m = material("flap", (210, 198, 232), rough=0.8, sheen=0.2)
-    line = material("line", (150, 128, 190), rough=0.7)
+    flap_m = material("flap", (190, 170, 228), rough=0.8, sheen=0.2)
+    line = material("line", (120, 88, 168), rough=0.7)
     objs = []
     env = box("envelope", (1.5, 0.05, 1.0), (0, 0, 0.5))
     bevel(env, 0.012, 2)

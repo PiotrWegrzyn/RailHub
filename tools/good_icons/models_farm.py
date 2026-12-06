@@ -574,18 +574,18 @@ def pigs():
 
 
 def hen_mat(name):
-    m = material(name, (164, 84, 40), rough=0.7, spec=0.3, sheen=0.5)
+    m = material(name, (240, 236, 226), rough=0.7, spec=0.3, sheen=0.5)
     feathers = node(m, "ShaderNodeTexVoronoi", Scale=14.0)
     wire(m, coords(m, scale=(1, 1.4, 1.4)), feathers.inputs["Vector"])
     col = ramp(
         m,
         feathers.outputs["Distance"],
-        [(0.0, (186, 104, 50)), (0.6, (150, 74, 34)), (1.0, (110, 50, 24))],
+        [(0.0, (248, 246, 238)), (0.6, (230, 226, 214)), (1.0, (196, 190, 178))],
     )
     z = axis(m, "Z")
     x = axis(m, "X")
     neck = math_node(m, "MULTIPLY", maprange(m, z, 0.78, 0.98), maprange(m, x, -0.05, -0.25))
-    col = mixc(m, neck, col, (214, 140, 62))
+    col = mixc(m, neck, col, (252, 250, 244))
     wire(m, col, bsdf(m).inputs["Base Color"])
     bump(m, feathers.outputs["Distance"], strength=0.25, distance=0.02)
     return m
@@ -1305,21 +1305,12 @@ def soybeans():
 
 def rice():
     stage(azimuth=-18, elevation=26)
-    wood = material("bowl", (120, 64, 36), rough=0.35, spec=0.5, coat=0.6)
-    grain = node(
-        wood,
-        "ShaderNodeTexWave",
-        _wave_type="BANDS",
-        _bands_direction="Z",
-        Scale=6.0,
-        Distortion=3.0,
-    )
-    wire(wood, coords(wood), grain.inputs["Vector"])
-    wire(
-        wood,
-        ramp(wood, grain.outputs["Fac"], [(0.0, (96, 48, 26)), (1.0, (140, 78, 44))]),
-        bsdf(wood).inputs["Base Color"],
-    )
+    wood = material("bowl", (240, 240, 236), rough=0.15, spec=0.6, coat=0.7)
+    from models_food import band
+
+    z = axis(wood, "Z")
+    stripes = math_node(wood, "MAXIMUM", band(wood, z, 0.36, 0.41), band(wood, z, 0.44, 0.47))
+    wire(wood, mixc(wood, stripes, (240, 240, 236), (54, 88, 168)), bsdf(wood).inputs["Base Color"])
     bowl = lathe(
         "bowl",
         [
@@ -1617,29 +1608,37 @@ def dates():
 # ---------------------------------------------------------------- wool
 
 
-def wool():
-    stage(azimuth=-20, elevation=22)
-    yarn = material("yarn", (238, 228, 206), rough=0.9, spec=0.2, sheen=0.8)
+def yarn_ball(name, dark, light, centre, radius, seed=2, strands=46):
+    """A ball of yarn: a core wound round with strands in every direction."""
+    yarn = material(name, light, rough=0.9, spec=0.2, sheen=0.8)
     twist = node(yarn, "ShaderNodeTexNoise", Scale=50.0, Detail=2.0)
     wire(yarn, coords(yarn), twist.inputs["Vector"])
     wire(
         yarn,
-        ramp(yarn, twist.outputs["Fac"], [(0.35, (214, 202, 176)), (0.65, (246, 238, 220))]),
+        ramp(yarn, twist.outputs["Fac"], [(0.35, dark), (0.65, light)]),
         bsdf(yarn).inputs["Base Color"],
     )
-    objs = [give(sphere("core", (0, 0, 0.5), 0.46), yarn)]
-    rnd = random.Random(2)
-    for k in range(46):
+    middle = Vector(centre)
+    k = radius / 0.46
+    objs = [give(sphere(f"{name}core", centre, radius), yarn)]
+    rnd = random.Random(seed)
+    for n in range(strands):
         axis_v = Vector((rnd.uniform(-1, 1), rnd.uniform(-1, 1), rnd.uniform(-1, 1))).normalized()
         u = axis_v.orthogonal().normalized()
         w = axis_v.cross(u)
-        r = 0.48 + rnd.uniform(0.0, 0.03)
+        r = (0.48 + rnd.uniform(0.0, 0.03)) * k
         pts = []
         start = rnd.uniform(0, math.tau)
         for j in range(17):
             a = start + j / 16 * math.pi * 1.1
-            pts.append((Vector((0, 0, 0.5)) + (u * math.cos(a) + w * math.sin(a)) * r)[:])
-        objs.append(tube(f"strand{k}", pts, 0.026, yarn, resolution=6))
+            pts.append((middle + (u * math.cos(a) + w * math.sin(a)) * r)[:])
+        objs.append(tube(f"{name}strand{n}", pts, 0.026 * k, yarn, resolution=6))
+    return objs, yarn
+
+
+def wool():
+    stage(azimuth=-20, elevation=22)
+    objs, yarn = yarn_ball("yarn", (214, 202, 176), (246, 238, 220), (0, 0, 0.5), 0.46)
     objs.append(
         tube(
             "loose",
@@ -1741,6 +1740,11 @@ def feed():
 
 def fruit():
     stage(azimuth=-18, elevation=26)
+    return fruit_bowl()
+
+
+def fruit_bowl():
+    """A china bowl with a blue band, heaped with an orange, an apple, a banana and grapes."""
     from models import apple_mat, small_apple
 
     bowl_m = material("bowl", (236, 230, 216), rough=0.2, spec=0.6, coat=0.5)
