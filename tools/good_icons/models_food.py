@@ -1487,98 +1487,6 @@ def food():
     return objs
 
 
-# ---------------------------------------------------------------- general processed food
-
-
-def crate(name, size=(1.1, 0.72, 0.4)):
-    w, d, h = size
-    m = wood(name, (204, 160, 104), (160, 114, 68), scale=(1.0, 8, 8))
-    objs = [give(box(name + "floor", (w, d, 0.04), (0, 0, 0.02)), m)]
-    slats = 2
-    for side in (-1, 1):
-        for k in range(slats):
-            z = 0.06 + k * (h - 0.06) / slats + (h - 0.06) / slats / 2
-            for o in (
-                box(
-                    f"{name}fs{side}{k}",
-                    (w, 0.04, (h - 0.06) / slats - 0.03),
-                    (0, side * (d / 2 - 0.02), z),
-                ),
-                box(
-                    f"{name}ss{side}{k}",
-                    (0.04, d - 0.08, (h - 0.06) / slats - 0.03),
-                    (side * (w / 2 - 0.02), 0, z),
-                ),
-            ):
-                bevel(o, 0.008, 1)
-                objs.append(give(o, m))
-        for x in (-w / 2 + 0.04, w / 2 - 0.04):
-            post = box(f"{name}post{side}{x}", (0.07, 0.07, h), (x, side * (d / 2 - 0.035), h / 2))
-            bevel(post, 0.008, 1)
-            objs.append(give(post, m))
-    return objs
-
-
-def jar(name, loc, fill_color, lid=(206, 168, 64), height=0.46, radius=0.17):
-    x, y, z0 = loc
-    outer = [
-        (0.0, 0.0),
-        (radius - 0.02, 0.0),
-        (radius, 0.03),
-        (radius, height - 0.08),
-        (radius - 0.03, height - 0.05),
-        (radius - 0.03, height),
-    ]
-    inner = [
-        (radius - 0.045, height),
-        (radius - 0.045, height - 0.06),
-        (radius - 0.015, height - 0.09),
-        (radius - 0.015, 0.04),
-        (0.0, 0.03),
-    ]
-    g = see_through(give(vessel(name, outer, inner, loc=loc), glass(name + "glass")))
-    fm = liquid(name + "fill", fill_color, transmission=0.0, sss=0.5, rough=0.2, scale=0.04)
-    f = give(
-        sharp(
-            lathe(
-                name + "fill",
-                [
-                    (0.0, 0.035),
-                    (radius - 0.018, 0.04),
-                    (radius - 0.018, height - 0.1),
-                    (0.0, height - 0.1),
-                ],
-                steps=64,
-                loc=loc,
-            ),
-            50,
-        ),
-        fm,
-    )
-    lm = material(name + "lid", lid, rough=0.3, spec=0.6, metal=0.8)
-    cap = cylinder(name + "lid", radius - 0.015, 0.07, (x, y, z0 + height + 0.025), segments=48)
-    bevel(cap, 0.012, 2)
-    return [g, f, give(cap, lm)]
-
-
-def general_processed_food():
-    stage(azimuth=-26, elevation=34)
-    objs = crate("crate")
-    red = tin("tinred", (190, 42, 34), (240, 226, 186))
-    green = tin("tingreen", (62, 120, 70), (240, 226, 186))
-    objs += jar("jam", (-0.3, 0.15, 0.04), (170, 24, 40), height=0.56, radius=0.16)
-    objs += jar(
-        "pickles", (0.02, 0.17, 0.04), (150, 160, 60), lid=(190, 194, 200), height=0.5, radius=0.15
-    )
-    objs += jar("peaches", (0.32, 0.15, 0.04), (240, 160, 50), height=0.54, radius=0.16)
-    for k, (x, mat) in enumerate(((-0.33, red), (0.0, green), (0.32, red))):
-        for level in range(2):
-            o = can(f"tin{k}{level}", (x, -0.17, 0.04 + level * 0.235), mat, k + level * 0.7)
-            o.scale = (0.55, 0.55, 0.56)
-            objs.append(o)
-    return objs
-
-
 # ---------------------------------------------------------------- hot drinks
 
 
@@ -1990,7 +1898,6 @@ MODELS = {
     "dried fish": dried_fish,
     "refined sugar": refined_sugar,
     "food": food,
-    "general processed food": general_processed_food,
     "hot drinks": hot_drinks,
     "alcohol": alcohol,
     "porcelain": porcelain,

@@ -93,8 +93,7 @@ HINTS = {
 ICONS_SHOWN = 6
 # The kind of need a tile's goods meet, shown on its card for them where they are one.
 CATEGORIES: dict[Tile, General | Need] = {
-    Tile.FARMING: General.FOOD,
-    Tile.FOOD: General.PROCESSED_FOOD,
+    Tile.FOOD: Need.FOOD,
     Tile.HOUSEHOLD: General.COMMON,
     Tile.LUXURIES: Need.LUXURIES,
 }

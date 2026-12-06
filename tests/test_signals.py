@@ -39,7 +39,7 @@ def game_with(*lines: tuple[tuple[int, int], tuple[int, int], TrackWidth]) -> Ga
 def shuttle(game: Game, start: tuple[int, int], end: tuple[int, int]) -> Train:
     train = game.railway.buy()
     assert train is not None
-    train.stops = [Stop(start, wait_for_load=False), Stop(end, wait_for_load=False)]
+    train.stops = [Stop(start), Stop(end)]
     return train
 
 

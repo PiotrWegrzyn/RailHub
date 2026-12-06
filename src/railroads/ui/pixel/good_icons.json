@@ -423,16 +423,8 @@
   64,
   832
  ],
- "general food": [
-  128,
-  832
- ],
- "general processed food": [
-  192,
-  832
- ],
  "general common goods": [
-  256,
+  128,
   832
  ]
 }

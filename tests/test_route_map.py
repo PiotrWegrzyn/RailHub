@@ -459,7 +459,7 @@ def test_moving_to_another_station_starts_the_wait_again() -> None:
 def test_a_train_loading_at_a_station_is_shown_at_that_station() -> None:
     _, railway = joined_stations()
     train = railway.buy()
-    train.stops = [Stop((6, 3), [Good.WHEAT], wait_for_load=True), Stop((6, 20))]
+    train.stops = [Stop((6, 3), [Good.WHEAT], waits=[True]), Stop((6, 20))]
     railway.run(0.1)
 
     spot = train_spot(railway, train)

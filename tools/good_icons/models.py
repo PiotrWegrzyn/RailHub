@@ -928,75 +928,6 @@ def small_apple(name, loc, size):
     return o
 
 
-def general_food():
-    stage(azimuth=-20, elevation=24)
-    wick = material("wicker", (184, 134, 76), rough=0.75, spec=0.25)
-    w1 = node(
-        wick,
-        "ShaderNodeTexWave",
-        _wave_type="BANDS",
-        _bands_direction="Z",
-        Scale=9.0,
-        Distortion=0.0,
-    )
-    wire(wick, coords(wick, "Object"), w1.inputs["Vector"])
-    node(wick, "ShaderNodeTexWave", _wave_type="RINGS", _rings_direction="Z", Scale=0.0)
-    gradient = node(wick, "ShaderNodeTexGradient", _gradient_type="RADIAL")
-    wire(wick, coords(wick, "Object"), gradient.inputs["Vector"])
-    ang = math_node(wick, "FRACT", math_node(wick, "MULTIPLY", gradient.outputs["Fac"], 28.0))
-    weave = math_node(
-        wick,
-        "MULTIPLY",
-        w1.outputs["Fac"],
-        math_node(
-            wick,
-            "ADD",
-            math_node(
-                wick,
-                "MULTIPLY",
-                math_node(wick, "ABSOLUTE", math_node(wick, "SUBTRACT", ang, 0.5)),
-                1.2,
-            ),
-            0.4,
-        ),
-    )
-    wire(
-        wick,
-        ramp(wick, weave, [(0.0, (120, 80, 40)), (0.45, (178, 128, 70)), (0.8, (214, 168, 104))]),
-        bsdf(wick).inputs["Base Color"],
-    )
-    bump(wick, weave, strength=0.6, distance=0.02)
-    basket = lathe(
-        "basket", [(0.0, 0.0), (0.46, 0.0), (0.52, 0.04), (0.6, 0.36), (0.62, 0.42)], steps=64
-    )
-    basket.data.transform(Matrix.Diagonal((1.3, 1, 1, 1)))
-    basket.modifiers.new("thick", "SOLIDIFY").thickness = 0.04
-    objs = [give(smooth(basket), wick)]
-    objs.append(give(torus("rim", (0, 0, 0.42), 0.62, 0.045, scale=(1.3, 1.0, 1.0)), wick))
-    objs.append(
-        tube(
-            "handle",
-            [(0, -0.6, 0.42), (0, -0.5, 0.86), (0, 0.0, 1.08), (0, 0.5, 0.86), (0, 0.6, 0.42)],
-            0.04,
-            wick,
-        )
-    )
-    objs.append(give(loaf("bun", (-0.34, 0.1, 0.24), 0.62, (0, -0.25, 0.5)), crust("crust")))
-    am = apple_mat("apple")
-    objs.append(give(small_apple("a1", (0.3, -0.18, 0.28), 0.42), am))
-    objs.append(give(small_apple("a2", (0.52, 0.12, 0.26), 0.4), am))
-    cheese = material("cheese", (240, 198, 84), rough=0.5, spec=0.35)
-    wedge = flat_shape("cheese", [(0.0, 0.0), (0.42, 0.0), (0.0, 0.22)], y=0.0, thickness=0.26)
-    wedge.location = (0.0, 0.22, 0.32)
-    wedge.rotation_euler = (0.15, -0.35, 0.6)
-    bevel(wedge, 0.012, 2)
-    objs.append(give(wedge, cheese))
-    greens = material("greens", (86, 140, 52), rough=0.55, sheen=0.3)
-    for k, (x, y, z) in enumerate(((-0.05, -0.28, 0.36), (0.12, -0.32, 0.34))):
-        objs.append(give(sphere(f"leafy{k}", (x, y, z), 0.13, scale=(1.2, 0.9, 0.9)), greens))
-    return objs
-
-
 MODELS = {
     "apples": apple,
     "coal": coal,
@@ -1008,5 +939,4 @@ MODELS = {
     "cattle": cattle,
     "mail": mail,
     "passengers": passengers,
-    "general food": general_food,
 }

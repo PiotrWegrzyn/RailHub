@@ -386,7 +386,7 @@ class Railway:
             if stop.cars and not stop.refuel_only:
                 last = len(stop.cars) - 1
                 cargo, generation = stop.cars[last], stop.generation_at(last)
-                while self.add_car(train, stop, cargo, generation):
+                while self.add_car(train, stop, cargo, generation, stop.waits_for(last)):
                     pass
         return True
 
@@ -480,16 +480,18 @@ class Railway:
         cars = stop.asked()
         return dining + sum(self.car_tonnes(cargo, train.engine, asked) for cargo, asked in cars)
 
-    def add_car(self, train: Train, stop: Stop, cargo: Cargo, asked: int = 0) -> bool:
+    def add_car(
+        self, train: Train, stop: Stop, cargo: Cargo, asked: int = 0, wait: bool = False
+    ) -> bool:
         """Adds a car for some cargo, of the generation asked (0 for the newest), to a stop's
         if the engine has room for one more and can still pull them all full, and the car
-        carries it; False if not."""
+        carries it, the train waiting there for it to fill if `wait`; False if not."""
         if isinstance(cargo, Good) and not self.car_capacity(cargo, train.engine, asked=asked):
             return False
         heavier = self.stop_tonnes(train, stop) + self.car_tonnes(cargo, train.engine, asked)
         if heavier > self.max_pull(train.engine) + 1e-9:
             return False
-        return stop.add_car(cargo, self.most_cars(train), asked)
+        return stop.add_car(cargo, self.most_cars(train), asked, wait)
 
     def fuel_markup(self) -> float:
         """How much more fuel costs bought anywhere but out of a station's stockpile."""
@@ -548,7 +550,7 @@ class Railway:
         if general is None:
             size = car_size(good, generation)
         else:
-            size = general_car_size(general, good, generation)
+            size = general_car_size(good, generation)
         return size
 
     def car_generation(self, good: Good, engine: str | None = None, asked: int = 0) -> int:
