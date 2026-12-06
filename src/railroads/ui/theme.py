@@ -21,7 +21,7 @@ from railroads.sim.ports import TIER_COLOURS, Tier
 from railroads.sim.rarity import RARITY
 from railroads.sim.trains import car_size, unit_label
 from railroads.ui import palette
-from railroads.ui.pixel.good_icons import ICON_PIXELS, ICONS_INDEX, ICONS_PNG
+from railroads.ui.pixel.good_icons import ICON_PIXELS, ICONS_INDEX, ICONS_PNG, NEED_ICONS
 from railroads.ui.pixel.layer import blown_up_texture
 
 type Rgba = tuple[float, float, float, float]
@@ -515,6 +515,7 @@ def _icon_atlas() -> IconAtlas:
         name: ((x / width, y / height), ((x + ICON_PIXELS) / width, (y + ICON_PIXELS) / height))
         for name, (x, y) in json.loads(ICONS_INDEX.read_text()).items()
     }
+    places.update({general.value: places[need.value] for general, need in NEED_ICONS.items()})
     return IconAtlas(blown_up_texture(rgba, 1), places)
 
 

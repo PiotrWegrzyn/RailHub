@@ -176,7 +176,7 @@ def test_the_players_own_goods_go_to_their_train_waiting_to_load_before_the_buil
     railway.finances.earn(1_000_000.0, "test")
     train = railway.buy()
     assert train is not None
-    train.stops = [Stop((6, 20), [Good.WHEAT], wait_for_load=True), Stop((6, 3))]
+    train.stops = [Stop((6, 20), [Good.WHEAT], waits=[True]), Stop((6, 3))]
     railway.run(0.001)
     assert train.waiting > 0 and not train.path
 

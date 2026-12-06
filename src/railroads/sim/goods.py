@@ -314,14 +314,12 @@ class General(Keyed):
     best where the train goes next."""
 
     FOOD = "general food"
-    PROCESSED_FOOD = "general processed food"
     COMMON = "general common goods"
 
 
 GENERAL_GOODS: Mapping[General, tuple[Good, ...]] = MappingProxyType(
     {
-        General.FOOD: tuple(good for good in FOODS if good not in PROCESSED_FOODS),
-        General.PROCESSED_FOOD: PROCESSED_FOODS,
+        General.FOOD: FOODS,
         General.COMMON: COMMON_GOODS,
     }
 )

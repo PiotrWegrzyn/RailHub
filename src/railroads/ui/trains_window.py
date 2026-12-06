@@ -27,6 +27,7 @@ from railroads.sim.schedules import MOST_CARS, Schedule
 from railroads.sim.trains import (
     ENGINES,
     SLOWDOWN,
+    Car,
     Cargo,
     Kind,
     Stop,
@@ -38,6 +39,7 @@ from railroads.ui import kit
 from railroads.ui.buy_train import BuyScreen, EnginePicture
 from railroads.ui.demand_view import draw_needs, needs_of
 from railroads.ui.ornate import card, ornate_window, section, tile
+from railroads.ui.palette import BRONZE, BRONZE_DARK, BRONZE_LIGHT, GUNMETAL, MUTED
 from railroads.ui.route_map import GroundPicture, RouteMap, add_stop, can_stop_at
 from railroads.ui.spotlight import spot
 from railroads.ui.station_offers import Offer, Supplies, goods_to_load
@@ -110,7 +112,11 @@ MAP_SHARE = 0.45
 HEAD_STEP = 28.0
 # How big the small round buttons are: a stop's and a name's.
 SMALL = 22.0
-HEAD_BUTTONS = 4 * HEAD_STEP + 30.0
+HEAD_BUTTONS = 3 * HEAD_STEP + 30.0
+# How big the lock at the head of a stop's cars is, and the room over a row of cars for the small
+# lock over each of them.
+BIG_LOCK = 26.0
+LOCK_ROW = 14.0
 # Where a stop card's rows start, after their labels.
 CARD_LABEL = 130.0
 # How often, in seconds, what a train's cargo is worth is worked out again.
@@ -819,6 +825,12 @@ class TrainsWindow:
         railway: Railway, train: Train, worths: list[float], destination: Cell | None, onward: str
     ) -> None:
         """The cars the train pulls now, each with its load, and what its cargo is worth."""
+        waited: list[Car] = []
+        if train.stops and not train.path:
+            leaving = train.stops[(train.heading - 1) % len(train.stops)]
+            waited = railway.calls.waited_for(train, leaving)
+        if waited:
+            imgui.dummy((1, LOCK_ROW))
         imgui.align_text_to_frame_padding()
         imgui.text_disabled("Pulling")
         if not train.cars:
@@ -840,6 +852,8 @@ class TrainsWindow:
                 tooltip += f"\nWorth about {dollars(worth)} at {onward}"
             car_chip(f"pulled{index}", car.good, car.load, tooltip, car.capacity)
             caption_under(f"{tonnes_text(car.tonnes)} t")
+            if any(car is other for other in waited):
+                _lock_over(True)
         if destination is not None and any(car.load >= 0.5 for car in train.cars):
             imgui.same_line(0, 14)
             colored(BRASS, f"worth about {dollars(sum(worths))}")
@@ -1011,9 +1025,10 @@ class TrainsWindow:
                 ("refuels, set by the game" if stop.auto else "only refuels")
                 if stop.refuel_only
                 else f"{len(stop.cars)} {plural('car', len(stop.cars))} to {following}"
+                + _locks_note(stop)
             )
             _note_before(note, right - HEAD_BUTTONS)
-        imgui.same_line(right - HEAD_STEP * 4 - 22)
+        imgui.same_line(right - HEAD_STEP * 3 - 22)
         if _small_toggle(f"{fa.ICON_FA_FIRE}##refuel", stop.refuel_only):
             self._set_by_hand(railway, stop)
             stop.refuel_only = not stop.refuel_only
@@ -1022,21 +1037,6 @@ class TrainsWindow:
             if stop.refuel_only
             else "Only refuel here: off. Click for a way longer than the engine carries fuel "
             "for: the train only takes on fuel here and goes on with its cars"
-        )
-        imgui.same_line(right - HEAD_STEP * 3 - 22)
-        imgui.begin_disabled(stop.refuel_only)
-        if _small_toggle(f"{fa.ICON_FA_HOURGLASS_HALF}##wait", stop.wait_for_load):
-            stop.wait_for_load = not stop.wait_for_load
-        imgui.end_disabled()
-        tip(
-            "It only refuels here, so it doesn't wait for a load"
-            if stop.refuel_only
-            else "Waits here, up to a month, for every car to fill: on. Click to leave with "
-            "what is ready"
-            if stop.wait_for_load
-            else "Waits for a full load: off, it leaves with what is ready. Click to wait here, "
-            "up to a month, for every car to fill",
-            disabled=True,
         )
         moved = False
         for step, icon, left, tip_text in (
@@ -1093,9 +1093,15 @@ class TrainsWindow:
     def _draw_cars(
         self, railway: Railway, train: Train, index: int, stop: Stop, onward: str
     ) -> None:
+        imgui.dummy((1, LOCK_ROW))
         imgui.align_text_to_frame_padding()
         _text_before(f"Cars to {onward}", CARD_LABEL, dim=True)
         imgui.same_line(CARD_LABEL)
+        if stop.cars:
+            _big_lock(stop)
+        else:
+            imgui.dummy((BIG_LOCK, 1))
+        imgui.same_line(0, 10)
         left = imgui.get_cursor_pos_x()
         per_row = max(1, int((imgui.get_content_region_avail().x + 4) // (CHIP_SIZE[0] + 4)))
 
@@ -1104,6 +1110,7 @@ class TrainsWindow:
                 imgui.same_line(0, 4)
             elif slot:
                 caption_room()
+                imgui.dummy((1, LOCK_ROW))
                 imgui.set_cursor_pos_x(left)
 
         for car_index, (cargo, asked) in enumerate(stop.asked()):
@@ -1124,6 +1131,7 @@ class TrainsWindow:
             tooltip += f"\nWeighs {tonnes_text(tonnes)} t full"
             removed = car_chip(f"car{car_index}", cargo, tooltip=tooltip)
             caption_under(f"{tonnes_text(tonnes)} t")
+            _car_lock(stop, car_index)
             if imgui.is_item_hovered() and isinstance(cargo, Good):
                 self._shown_map.good = cargo
             if removed:
@@ -1550,7 +1558,16 @@ def _draw_calls(railway: Railway, train: Train) -> Good | None:
             imgui.text(name)
         if stop.wait_for_load:
             imgui.same_line(0, 8)
-            imgui.text_disabled("waits for a full load")
+            locked, cars = sum(stop.car_waits()), len(stop.cars)
+            imgui.text_disabled(
+                f"{fa.ICON_FA_LOCK} "
+                + ("all cars" if locked == cars else f"{locked} of {cars} cars")
+            )
+            tip(
+                "Waits here until every car is full"
+                if locked == cars
+                else f"Waits here until {locked} of its {cars} cars are full"
+            )
         imgui.table_set_column_index(2)
         following = railway.name_of(stops[train.onward(index)].cell)
         if stop.refuel_only or not stop.cars:
@@ -1625,6 +1642,90 @@ def _draw_tiles(railway: Railway, ride: Ride, onward: str) -> None:
             imgui.same_line(0, gap)
         tile(label, signed(amount), BRASS if amount >= 0 else GONE, width)
         tip(hint + upkeep)
+
+
+def _locks_note(stop: Stop) -> str:
+    locked = sum(stop.car_waits())
+    if not locked:
+        return ""
+    return ", all wait to fill" if locked == len(stop.cars) else f", {locked} wait to fill"
+
+
+def _big_lock(stop: Stop) -> None:
+    """The lock at the head of a stop's cars, having the train wait there for them all to fill
+    or for none; a bronze ring round it shows how many of them it waits for."""
+    cars = len(stop.cars)
+    locked = sum(stop.car_waits())
+    icon = fa.ICON_FA_UNLOCK if not locked else fa.ICON_FA_LOCK
+    imgui.set_cursor_pos_y(imgui.get_cursor_pos_y() + (CHIP_SIZE[1] - BIG_LOCK) / 2)
+    if locked == cars:
+        what = (
+            "Waits here until every car is full, however long that takes. Click to let them "
+            "all leave with what is ready"
+        )
+    elif locked:
+        what = (
+            f"Waits here until {locked} of its {cars} cars are full, the ones with a shut "
+            "lock over them; the others load what comes meanwhile. Click to wait for every car"
+        )
+    else:
+        what = (
+            "Leaves with what is ready: no car waits to fill. Click to wait here until every "
+            "car is full, or lock single cars over them"
+        )
+    if kit.round_button(icon, "##all locks", what, BIG_LOCK, on=locked == cars):
+        stop.wait_for_load = locked != cars
+    if 0 < locked < cars:
+        low, high = imgui.get_item_rect_min(), imgui.get_item_rect_max()
+        draw = imgui.get_window_draw_list()
+        centre = imgui.ImVec2((low.x + high.x) / 2, (low.y + high.y) / 2)
+        start = -math.pi / 2
+        draw.path_arc_to(centre, BIG_LOCK / 2 + 2.5, start, start + math.tau * locked / cars, 32)
+        draw.path_stroke(color_u32(BRONZE_LIGHT), thickness=3.0)
+    caption_under("all" if locked == cars else f"{locked} of {cars}" if locked else "none")
+
+
+def _car_lock(stop: Stop, car: int) -> None:
+    """The lock over the car chip just drawn, having the train wait at the stop for that car to
+    fill or not when clicked."""
+    locked = stop.waits_for(car)
+    clicked = _lock_over(
+        locked,
+        "Waits here for this car to fill. Click to let it leave with what is ready"
+        if locked
+        else "Leaves with what is ready in this car. Click to wait here for it to fill",
+    )
+    if clicked:
+        stop.set_wait(car, not locked)
+
+
+def _lock_over(locked: bool, what: str = "") -> bool:
+    """A small lock over the car chip just drawn, shut on a bronze pad for a car the train waits
+    to fill, open and faint for one it leaves with as it is; with `what` to say on hover, it can
+    be clicked, and returns whether it was."""
+    low, high = imgui.get_item_rect_min(), imgui.get_item_rect_max()
+    top = (low.x, low.y - LOCK_ROW - 3)
+    bottom = (high.x, low.y - 1)
+    hovered = imgui.is_window_hovered() and imgui.is_mouse_hovering_rect(top, bottom)
+    lit = hovered and bool(what)
+    draw = imgui.get_window_draw_list()
+    middle = ((low.x + high.x) / 2, top[1] + LOCK_ROW / 2 + 1)
+    if locked:
+        draw.add_circle_filled(middle, LOCK_ROW / 2 + 1, color_u32(BRONZE_DARK), 20)
+        draw.add_circle_filled(
+            middle, LOCK_ROW / 2 - 0.5, color_u32(BRONZE_LIGHT if lit else BRONZE), 20
+        )
+    icon = fa.ICON_FA_LOCK if locked else fa.ICON_FA_UNLOCK
+    scale = 0.66 if locked else 0.78
+    size = imgui.get_font_size() * scale
+    glyph = imgui.calc_text_size(icon)
+    corner = (middle[0] - glyph.x * scale / 2, middle[1] - glyph.y * scale / 2)
+    colour = GUNMETAL if locked else (BRONZE_DARK if lit else (*MUTED[:3], 0.7))
+    draw.add_text(imgui.get_font(), size, corner, color_u32(colour), icon)
+    if not hovered:
+        return False
+    imgui.set_tooltip(what or "The train waits here for this car to fill")
+    return bool(what) and imgui.is_mouse_clicked(0)
 
 
 def _small_toggle(label: str, on: bool) -> bool:

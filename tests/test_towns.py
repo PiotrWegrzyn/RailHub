@@ -138,7 +138,7 @@ def test_a_train_waiting_for_a_full_load_does_not_wait_for_passengers_who_wont_b
     _, railway = stations_with_houses(ONE_TOWN)
     railway.station_goods((6, 3)).board(Good.PASSENGERS, 10.0)
     train = railway.buy()
-    train.stops = [Stop((6, 3), [Good.PASSENGERS], wait_for_load=True), Stop((6, 9))]
+    train.stops = [Stop((6, 3), [Good.PASSENGERS], waits=[True]), Stop((6, 9))]
 
     railway.run(0.001)
 

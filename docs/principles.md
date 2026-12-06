@@ -134,8 +134,8 @@ The ideas every change to the game should follow.
 - At the start everything pays and everything is short, food most of all; growing towns make
   demand, and someone to sell large amounts to.
 - Most money comes from the needs of grown homes, not from food or passengers.
-- Goods fall into categories of need: food, processed food, common goods and heating. Any kind of
-  good in a category meets that need.
+- Goods fall into categories of need: food, common goods and heating. Any kind of good in a
+  category meets that need.
 - Base goods are needed; comforts and novelties, such as newspapers, chairs or beer, are only a
   bonus. A house takes common goods only as a bonus; tenements and flats must have them.
 - What buildings must have is handed out before any bonus, both by buildings on their own and by

@@ -69,10 +69,10 @@ def test_a_general_car_unloads_its_food_where_it_is_wanted_and_stays_on_for_the_
     assert railway.station_goods(THERE).held(Good.APPLES) == pytest.approx(30.0)
 
 
-def test_a_general_processed_food_car_carries_less_and_takes_no_grown_food() -> None:
+def test_a_general_food_car_carries_processed_food_in_a_medium_car() -> None:
     _, railway = joined_stations()
-    train = general_train(railway, General.PROCESSED_FOOD)
-    railway.station_goods(HERE).stockpile.update({Good.APPLES: 100.0, Good.BREAD: 100.0})
+    train = general_train(railway)
+    railway.station_goods(HERE).stockpile[Good.BREAD] = 100.0
 
     railway.calls.arrive(train, train.stops[0])
 

@@ -56,7 +56,7 @@ def test_a_new_train_leaves_its_first_stop_with_that_stops_cars_full() -> None:
     _, railway = joined_stations()
     railway.station_goods((6, 3)).stockpile[Good.WHEAT] = BULK_CAR + 25.0
     train = railway.buy()
-    train.stops = [Stop((6, 3), [Good.WHEAT, Good.WHEAT], wait_for_load=False), Stop((6, 20))]
+    train.stops = [Stop((6, 3), [Good.WHEAT, Good.WHEAT]), Stop((6, 20))]
 
     railway.run(0.1)
 
@@ -87,7 +87,7 @@ def test_a_car_of_the_planets_day_holds_as_many_units_as_fit_in_a_real_wagon_of_
     _, railway = joined_stations()
     railway.station_goods((6, 3)).stockpile[good] = 200.0
     train = railway.buy()
-    train.stops = [Stop((6, 3), [good], wait_for_load=False), Stop((6, 20))]
+    train.stops = [Stop((6, 3), [good]), Stop((6, 20))]
 
     railway.run(0.1)
 
@@ -98,7 +98,7 @@ def test_a_car_of_the_planets_day_holds_as_many_units_as_fit_in_a_real_wagon_of_
 def test_a_train_waits_at_its_stop_until_new_goods_fill_its_cars() -> None:
     _, railway = joined_stations()
     train = railway.buy()
-    train.stops = [Stop((6, 3), [Good.WHEAT], wait_for_load=True), Stop((6, 20))]
+    train.stops = [Stop((6, 3), [Good.WHEAT], waits=[True]), Stop((6, 20))]
     railway.run(0.1)
     waiting = train.status
 
@@ -110,10 +110,52 @@ def test_a_train_waits_at_its_stop_until_new_goods_fill_its_cars() -> None:
     assert train.status == "Running"
 
 
+def test_a_train_leaves_once_the_cars_it_waits_for_are_full_whatever_the_others_hold() -> None:
+    _, railway = joined_stations()
+    train = railway.buy()
+    train.stops = [Stop((6, 3), [Good.WHEAT, Good.COAL], waits=[True, False]), Stop((6, 20))]
+    railway.station_goods((6, 3)).stockpile[Good.WHEAT] = BULK_CAR
+
+    railway.run(0.1)
+
+    assert [car.load for car in train.cars] == [BULK_CAR, 0.0]
+    assert train.status == "Running"
+
+
+def test_a_train_waits_for_a_car_it_waits_for_though_its_other_cars_are_full() -> None:
+    _, railway = joined_stations()
+    train = railway.buy()
+    train.stops = [Stop((6, 3), [Good.WHEAT, Good.COAL], waits=[False, True]), Stop((6, 20))]
+    railway.station_goods((6, 3)).stockpile[Good.WHEAT] = BULK_CAR
+
+    railway.run(0.1)
+
+    assert train.cars[0].load == BULK_CAR
+    assert train.status == f"Loading at {railway.name_of((6, 3))}"
+
+
+def test_a_car_taken_off_a_stop_takes_its_lock_with_it() -> None:
+    stop = Stop((6, 3), [Good.WHEAT, Good.COAL, Good.FISH], waits=[False, True, False])
+
+    stop.remove_car(0)
+
+    assert stop.car_waits() == [True, False]
+
+
+def test_the_lock_over_all_a_stops_cars_locks_every_car_or_frees_them_all() -> None:
+    stop = Stop((6, 3), [Good.WHEAT, Good.COAL], waits=[False, True])
+
+    stop.wait_for_load = True
+    every = stop.car_waits()
+    stop.wait_for_load = False
+
+    assert (every, stop.car_waits()) == ([True, True], [False, False])
+
+
 def test_a_train_waiting_for_a_full_load_waits_however_long_its_cars_take_to_fill() -> None:
     _, railway = joined_stations()
     train = railway.buy()
-    train.stops = [Stop((6, 3), [Good.WHEAT], wait_for_load=True), Stop((6, 20))]
+    train.stops = [Stop((6, 3), [Good.WHEAT], waits=[True]), Stop((6, 20))]
 
     for _ in range(120):
         railway.run(0.1)
@@ -126,7 +168,7 @@ def test_a_train_waiting_for_a_full_load_leaves_once_its_engine_pulls_no_more() 
     _, railway = joined_stations()
     train = railway.buy()
     cars = [Good.COAL] * railway.most_cars(train)
-    train.stops = [Stop((6, 3), cars, wait_for_load=True), Stop((6, 20))]
+    train.stops = [Stop((6, 3), cars, waits=[True] * len(cars)), Stop((6, 20))]
     railway.station_goods((6, 3)).stockpile[Good.COAL] = 500.0
 
     railway.run(0.1)
@@ -140,7 +182,7 @@ def test_a_train_waiting_for_a_full_load_leaves_once_its_engine_pulls_no_more() 
 def test_a_train_stops_waiting_as_soon_as_its_stop_no_longer_waits_for_a_full_load() -> None:
     _, railway = joined_stations()
     train = railway.buy()
-    stop = Stop((6, 3), [Good.WHEAT], wait_for_load=True)
+    stop = Stop((6, 3), [Good.WHEAT], waits=[True])
     train.stops = [stop, Stop((6, 20))]
     railway.run(0.1)
     waiting = train.status
@@ -289,7 +331,7 @@ def test_new_cars_at_another_stop_leave_a_standing_train_be() -> None:
     _, railway = joined_stations()
     railway.station_goods((6, 3)).stockpile[Good.WHEAT] = 10.0
     train = railway.buy()
-    train.stops = [Stop((6, 3), [Good.WHEAT], wait_for_load=False), Stop((6, 20))]
+    train.stops = [Stop((6, 3), [Good.WHEAT]), Stop((6, 20))]
     railway.run(0.001)
     loaded = [(car.good, car.load) for car in train.cars]
 
@@ -306,7 +348,7 @@ def test_removing_one_loaded_car_keeps_the_others_full_and_returns_its_goods() -
     cars = ENGINES["planet"].cars
     stockpile[Good.BREAD] = (cars - 1) * BULK_CAR + 10.0
     train = railway.buy()
-    train.stops = [Stop((6, 3), [Good.BREAD] * cars, wait_for_load=True), Stop((6, 20))]
+    train.stops = [Stop((6, 3), [Good.BREAD] * cars, waits=[True] * cars), Stop((6, 20))]
     railway.run(0.001)
 
     train.stops[0].cars.pop()
@@ -543,7 +585,7 @@ def test_every_car_costs_its_generations_price_and_a_dollar_for_every_ten_it_hol
     _, railway = joined_stations()
     train = railway.buy()
     assert train is not None
-    train.stops = [Stop((6, 3), [Good.COAL, Good.WHEAT], wait_for_load=False), Stop((6, 20))]
+    train.stops = [Stop((6, 3), [Good.COAL, Good.WHEAT]), Stop((6, 20))]
 
     railway.run(0.01)
 
@@ -584,8 +626,8 @@ def test_a_train_unloads_only_what_fits_and_keeps_the_rest_aboard() -> None:
     train = railway.buy()
     assert train is not None
     train.stops = [
-        Stop((6, 3), [Good.WHEAT], wait_for_load=False),
-        Stop((6, 20), [Good.WHEAT], wait_for_load=False),
+        Stop((6, 3), [Good.WHEAT]),
+        Stop((6, 20), [Good.WHEAT]),
     ]
 
     railway.run(0.01)
@@ -603,7 +645,7 @@ def test_goods_the_area_has_no_use_for_can_be_carried_on_by_another_train() -> N
     railway.station_demand((6, 3)).capacity = {Need.FOOD: 20.0}
     train = railway.buy()
     assert train is not None
-    train.stops = [Stop((6, 3), [Good.WHEAT], wait_for_load=False), Stop((6, 20))]
+    train.stops = [Stop((6, 3), [Good.WHEAT]), Stop((6, 20))]
 
     railway.run(0.01)
 
@@ -619,7 +661,7 @@ def test_goods_the_area_wants_stay_for_it() -> None:
     railway.station_demand((6, 3)).capacity = {Need.FOOD: 4.0}
     train = railway.buy()
     assert train is not None
-    train.stops = [Stop((6, 3), [Good.WHEAT], wait_for_load=False), Stop((6, 20))]
+    train.stops = [Stop((6, 3), [Good.WHEAT]), Stop((6, 20))]
 
     railway.run(0.01)
 
@@ -656,12 +698,12 @@ def test_gold_reaches_a_jeweller_through_a_hub_and_pays_the_moment_he_takes_it()
     growth.trade_goods()
     first = railway.buy()
     assert first is not None
-    first.stops = [Stop((6, 3), [Good.GOLD], wait_for_load=False), Stop((6, 20))]
+    first.stops = [Stop((6, 3), [Good.GOLD]), Stop((6, 20))]
     railway.run(0.01)
     railway.run(80 / CELLS_PER_MONTH)
     second = railway.buy()
     assert second is not None
-    second.stops = [Stop((6, 20), [Good.GOLD], wait_for_load=False), Stop((6, 27))]
+    second.stops = [Stop((6, 20), [Good.GOLD]), Stop((6, 27))]
     railway.run(0.01)
 
     railway.run(40 / CELLS_PER_MONTH)
@@ -726,8 +768,8 @@ def test_a_train_unloads_a_good_at_a_station_full_of_another() -> None:
     train = railway.buy()
     assert train is not None
     train.stops = [
-        Stop((6, 3), [Good.WHEAT], wait_for_load=False),
-        Stop((6, 20), [Good.WHEAT], wait_for_load=False),
+        Stop((6, 3), [Good.WHEAT]),
+        Stop((6, 20), [Good.WHEAT]),
     ]
 
     railway.run(0.01)
@@ -910,7 +952,7 @@ def test_a_train_whose_way_ahead_is_taken_up_goes_round_by_the_track_laid_instea
     constructions = growth.constructions
     train = railway.buy()
     assert train is not None
-    train.stops = [Stop((6, 3), wait_for_load=False), Stop((6, 20), wait_for_load=False)]
+    train.stops = [Stop((6, 3)), Stop((6, 20))]
     railway.run(0.05)
     gone = {(6, col) for col in range(10, 15)}
     for cell in gone:
@@ -936,7 +978,7 @@ def test_a_train_whose_way_ahead_is_taken_up_with_no_other_stands_and_says_there
     constructions = railway.constructions
     train = railway.buy()
     assert train is not None
-    train.stops = [Stop((6, 3), wait_for_load=False), Stop((6, 20), wait_for_load=False)]
+    train.stops = [Stop((6, 3)), Stop((6, 20))]
     railway.run(0.05)
     for piece in constructions.track_at((6, 12)):
         constructions.remove(piece)
