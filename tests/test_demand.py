@@ -150,3 +150,19 @@ def test_a_station_stops_wanting_logs_for_heating_once_they_no_longer_heat_homes
     assert before.monthly_want(Good.LOGS) == pytest.approx(10.0)
     assert after.monthly_want(Good.LOGS) == 0.0
     assert after.monthly_want(Good.COAL) == pytest.approx(10.0)
+
+
+def test_a_good_wanted_by_homes_and_other_buildings_is_split_by_the_homes_share() -> None:
+    demand = StationDemand(capacity={Need.SALT: 40.0, Need.FOOD: 10.0}, homes={Need.SALT: 0.25})
+
+    homes, others = demand.wanted_by(Good.SALT)
+
+    assert (homes, others) == (pytest.approx(10.0), pytest.approx(30.0))
+
+
+def test_the_homes_share_comes_with_the_new_month() -> None:
+    demand = StationDemand(capacity={Need.FOOD: 10.0}, homes={Need.FOOD: 1.0})
+
+    demand.turn_month({Need.FOOD: 20.0, Need.WHEAT: 5.0}, {Need.FOOD: 0.5})
+
+    assert demand.wanted_by(Good.WHEAT) == (pytest.approx(10.0), pytest.approx(15.0))

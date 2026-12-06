@@ -1048,14 +1048,15 @@ class Railway:
 
     def turn_month(
         self,
-        capacity: Mapping[Cell, Mapping[Good, float]],
+        capacity: Mapping[Cell, Mapping[Need, float]],
+        homes: Mapping[Cell, Mapping[Need, float]] | None = None,
     ) -> None:
-        """Starts a new month: each station's demand for it, from its capacity, and the upkeep
-        of stations and track."""
+        """Starts a new month: each station's demand for it, from its capacity and the share of
+        each need the homes want, and the upkeep of stations and track."""
         for station in self.stations():
             demand = self.station_demand(station)
             demand.year = self.year
-            demand.turn_month(capacity.get(station, {}))
+            demand.turn_month(capacity.get(station, {}), (homes or {}).get(station))
         self.finances.close_month(self.year)
         self._supply_facilities()
         track = self.constructions.track()

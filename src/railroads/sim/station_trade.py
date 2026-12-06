@@ -21,6 +21,7 @@ from railroads.sim.facilities import USES as FACILITY_USES
 from railroads.sim.goods import (
     BONUS_PART,
     FITS,
+    HOMES,
     NEEDS,
     OWNED_BOOSTS,
     PIPELINE,
@@ -148,7 +149,7 @@ class StationTrade:
             for (need, _), amount in handed_for.items():
                 demand.use(need, amount)
         yield
-        capacity = {}
+        capacity, homes = {}, {}
         stations = railway.stations()
         for station, counts in zip(stations, self._ring_counts(stations), strict=True):
             travellers = self._travellers(counts)
@@ -157,10 +158,12 @@ class StationTrade:
                 goods.board(good, amount)
             got = dict(trade.gathered.get(station, {}))
             goods.count_month(got | {good: goods.stockpile[good] for good in travellers})
-            needs = self._short_after_local(station, self._needs(counts, station), trade)
+            wanted = self._needs(counts, station)
+            needs = self._short_after_local(station, wanted, trade)
             capacity[station] = capacity_of(needs | as_needs(travellers))
+            homes[station] = self._homes_share(station, counts, wanted | as_needs(travellers))
         railway.year = self._growth.year
-        railway.turn_month(capacity)
+        railway.turn_month(capacity, homes)
         yield
         for owned in (*trade.owned_brought.values(), *trade.owned_reserved.values()):
             for good, amount in owned.items():
@@ -620,6 +623,21 @@ class StationTrade:
         return {
             Good.PASSENGERS: float(passengers) * travel_factor(Good.PASSENGERS, year),
             Good.MAIL: float(passengers // MAIL_PER_PASSENGERS) * travel_factor(Good.MAIL, year),
+        }
+
+    def _homes_share(
+        self, station: Cell, counts: Mapping[BuildingKind, int], wanted: Mapping[Need, float]
+    ) -> dict[Need, float]:
+        """The share of what the buildings around a station want in a month, `wanted`, that the
+        homes among them want, passengers and mail too."""
+        homes = {kind: count for kind, count in counts.items() if count and kind in HOMES}
+        if not homes:
+            return {}
+        theirs = self._needs(homes, station) | as_needs(self._travellers(homes))
+        return {
+            need: min(theirs[need] / amount, 1.0)
+            for need, amount in wanted.items()
+            if amount > 0 and theirs.get(need, 0.0) > 0
         }
 
     def _needs(self, counts: Mapping[BuildingKind, int], station: Cell) -> dict[Need, float]:
