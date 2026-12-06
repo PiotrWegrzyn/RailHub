@@ -405,3 +405,28 @@ def test_each_bonus_good_makes_its_share_more_and_all_of_them_together_the_most_
     assert each == pytest.approx([base * (1 + recipe.boost_most / bonuses)] * bonuses)
     assert every == pytest.approx(base * (1 + recipe.boost_most))
     assert all(formula.inputs[0] == formulas[0].inputs[0] for formula in formulas)
+
+
+def test_a_homes_card_weighs_each_need_it_must_have_and_says_how_its_satisfaction_came_about() -> (
+    None
+):
+    constructions = Constructions(make_map())
+    constructions.build(Building((5, 5), BuildingKind.HOUSE))
+    constructions.build(Building((5, 4), BuildingKind.FARM))
+    constructions.build(Station((5, 6)))
+    growth = Growth(constructions, GrowthRule(trades=True, ladders=()))
+
+    (house,) = describe(growth, (5, 5)).buildings
+
+    assert sum(house.weights.values()) == pytest.approx(1.0)
+    assert max(house.weights, key=house.weights.__getitem__) == Need.FOOD
+    assert all(f"{need.value} " in house.explained for need in house.weights)
+    assert house.explained.endswith(f"Satisfied {house.percent:.0%}.")
+
+
+def test_st_peters_card_says_it_is_always_satisfied_by_a_miracle() -> None:
+    row = BuildingRow(
+        "St. Peter's Basilica", 1, [], [], [], [], [], [], "content", BuildingKind.ST_PETERS
+    )
+
+    assert mood_text(row) == hex_rows.MIRACLE_MOOD

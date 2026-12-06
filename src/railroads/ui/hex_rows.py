@@ -25,7 +25,7 @@ from railroads.sim.constructions import (
 )
 from railroads.sim.economy import wants_of
 from railroads.sim.events import rise_of
-from railroads.sim.goods import BONUS_PART, RECIPES, Good, Need, Recipe
+from railroads.sim.goods import HOME_MUSTS, MAKES, MIRACLES, RECIPES, Good, Need, Recipe
 from railroads.sim.grids import Cell, FloatArray
 from railroads.sim.growth import Growth
 from railroads.sim.ledger import Takings
@@ -35,7 +35,15 @@ from railroads.sim.station_trade import MEETS
 from railroads.sim.tilemap import Deposit, TileMap
 from railroads.sim.track_rules import bed_name
 from railroads.sim.trade import Satisfaction, Trade, hand_outs_of
-from railroads.sim.yearly import bonus_of, boosts_of, demands_of, makes_of, swaps_of
+from railroads.sim.yearly import (
+    bonus_of,
+    bonus_part,
+    boosts_of,
+    demands_of,
+    makes_of,
+    swaps_of,
+    weights_of,
+)
 from railroads.ui.biomes import biome_of
 from railroads.words import dollars
 
@@ -152,6 +160,9 @@ def describe(
         unsold: dict[Good, float] = {}
         mood = "-"
         percent = None
+        explained = ""
+        year, east = growth.year, growth.economy.east
+        weights = weights_of(kind, year, east)
         if trade is not None and position is not None and kind in trade.got:
             unsold = {
                 good: float(left[position])
@@ -162,27 +173,32 @@ def describe(
             flows = _per_good(trade.goods_got, kind, position)
             got = [flow for flow in flows if flow.good not in extra]
             bonus_got = [flow for flow in flows if flow.good in extra]
-            got, bonus_got = _split_bonus_part(kind, count, got, bonus_got)
+            got, bonus_got = _split_bonus_part(kind, count, year, east, got, bonus_got)
             if kind in RECIPES:
                 stock = _stock(growth, kind, flat)
             gave = _per_good(trade.goods_gave, kind, position, makes, count)
             alone = one_cell(trade, position, kind)
             mood = Satisfaction(int(alone.levels((kind,))[0])).name.lower()
             percent = float(alone.share((kind,))[0])
+            boosts = set(boosts_of(kind, year))
+            bonus_flows = [flow for flow in bonus_got if flow.good not in boosts]
+            explained = explain(
+                kind, got, bonus_flows, gave, weights, percent, trade.bonus_per_good
+            )
         rows.append(
             BuildingRow(
                 kind.value,
                 count,
                 [(good, amount * count) for good, amount in makes.items()],
                 [
-                    (need, (amount - BONUS_PART.get((kind, need), 0.0)) * count)
+                    (need, (amount - (bonus_part(kind, need, year, east) or 0.0)) * count)
                     for need, amount in demands.items()
                 ],
                 [
                     *(
-                        (need, extra * count)
-                        for (of, need), extra in BONUS_PART.items()
-                        if of == kind and need in demands_of(kind, growth.year)
+                        (need, (bonus_part(kind, need, year, east) or 0.0) * count)
+                        for need in demands_of(kind, year, east)
+                        if bonus_part(kind, need, year, east)
                     ),
                     *(
                         (need, amount * count)
@@ -206,6 +222,8 @@ def describe(
                 recipe_rows(kind, growth.year, count, got, gave, bonus_got, unsold, dict(stock)),
                 recipe_formulas(kind, growth.year),
                 growth.owners.reserves(cell, kind),
+                _shares_of(weights),
+                explained,
             )
         )
     return HexDetails(
@@ -349,11 +367,59 @@ def _flag_note(growth: Growth, rows: list[BuildingRow]) -> list[str]:
     return [f"A gold dollar marks what {growth.owners.company} owns here: {', '.join(owned)}."]
 
 
+# What a miracle (MIRACLES) says of its satisfaction instead of a level.
+MIRACLE_MOOD = "MIRACLE: always 100%!"
+
+
 def mood_text(row: BuildingRow) -> str:
     """How satisfied a building is, with its satisfaction as a percentage where it trades."""
+    if row.kind in MIRACLES:
+        return MIRACLE_MOOD
     if row.percent is None:
         return row.satisfaction
     return f"{row.satisfaction} {row.percent:.0%}"
+
+
+def _shares_of(weights: Mapping[Need, float]) -> dict[Need, float]:
+    """The share of its satisfaction each need a building must have weighs."""
+    total = sum(weights.values())
+    return {need: weight / total for need, weight in weights.items()} if total else {}
+
+
+def explain(
+    kind: BuildingKind,
+    got: list[Flow],
+    bonus: list[Flow],
+    gave: list[Flow],
+    weights: Mapping[Need, float],
+    percent: float,
+    per_good: float,
+) -> str:
+    """How a building's satisfaction last month was worked out, in words: what it must have,
+    each weighed by how much it matters (weights_of), or for one that makes goods the share of
+    all it could make that went, times its bonus goods."""
+    if kind in MIRACLES:
+        return f"{MIRACLE_MOOD} Whatever it gets, it works its miracles and is satisfied."
+    parts = [(flow.good, flow.done / flow.wanted) for flow in bonus if flow.wanted > EPSILON]
+    times = 1.0 + per_good * sum(part for _, part in parts)
+    lifted = ", ".join(f"{good.value} +{per_good * part:.0%}" for good, part in parts if part > 0)
+    bonuses = f" Times {times:.2f} for its bonus goods ({lifted})." if lifted else ""
+    if kind in RECIPES or kind in MAKES or kind in PORT_KINDS:
+        made = sum(flow.wanted for flow in gave)
+        went = sum(flow.done for flow in gave) / made if made > EPSILON else 0.0
+        return f"Of all it could make, {went:.0%} went to buyers.{bonuses} Satisfied {percent:.0%}."
+    met = {flow.good: min(flow.done / flow.wanted, 1.0) for flow in got if flow.wanted > EPSILON}
+    shares = _shares_of({need: weights[need] for need in weights if need in met})
+    if kind in HOME_MUSTS and met.get(Need.FOOD, 1.0) <= 0:
+        return "It got no food at all, so it is unsatisfied whatever else it got."
+    base = sum(met[need] * share for need, share in shares.items())
+    terms = " + ".join(
+        f"{need.value} {met[need]:.0%} \u00d7 {share:.0%}" for need, share in shares.items()
+    )
+    return (
+        f"Of what it must have, weighed by how much each matters, it got {base:.0%}: {terms}."
+        f"{bonuses} Satisfied {percent:.0%}."
+    )
 
 
 def _deposit_note(tile_map: TileMap, cell: Cell) -> tuple[str, ...]:
@@ -375,13 +441,14 @@ def _stock(growth: Growth, kind: BuildingKind, flat: int) -> list[tuple[Need, fl
 
 
 def _split_bonus_part(
-    kind: BuildingKind, count: int, got: list[Flow], bonus_got: list[Flow]
+    kind: BuildingKind, count: int, year: int, east: bool, got: list[Flow], bonus_got: list[Flow]
 ) -> tuple[list[Flow], list[Flow]]:
     """Moves the part of a need a kind takes only as a bonus (BONUS_PART), such as a home's second
-    half of food, out of what it must get and into its bonus goods."""
+    half of its food, out of what it must get and into its bonus goods."""
     must, extras = [], []
     for flow in got:
-        spare = BONUS_PART.get((kind, flow.good), 0.0) * count  # type: ignore[arg-type]
+        part = bonus_part(kind, flow.good, year, east) if isinstance(flow.good, Need) else None
+        spare = (part or 0.0) * count
         if not spare:
             must.append(flow)
             continue
@@ -704,6 +771,10 @@ class BuildingRow:
     formulas: list[list[Formula]] = field(default_factory=list)
     # Whether the player keeps their part of what they make for their trains.
     reserved: bool = False
+    # The share of its satisfaction each need it must have weighs, and how its satisfaction last
+    # month was worked out, in words.
+    weights: dict[Need, float] = field(default_factory=dict)
+    explained: str = ""
 
     @property
     def held_back(self) -> int:
