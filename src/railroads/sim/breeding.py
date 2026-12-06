@@ -1,6 +1,5 @@
 """How likely each ladder's buildings are to breed: BREEDING_TIMES its base pull, what draws them
-(DRAWN_BY, DRAWN_BY_KIND) and what keeps them away (SHUNNED_BY), and the lively venues that make
-homes grow faster."""
+(DRAWN_BY, DRAWN_BY_KIND) and what keeps them away (SHUNNED_BY)."""
 
 from collections.abc import Mapping
 from dataclasses import dataclass, field
@@ -197,28 +196,3 @@ def kind_channels(rule: GrowthRule) -> dict[BuildingKind, BuildingKind]:
     for kind in followed:
         channels.setdefault(kind, kind)
     return channels
-
-
-# The homes around a tavern, club, sushi hut or filling station that gets all it needs grow this
-# much faster, and those around one that gets some of it that share as much faster.
-LIVELY_GROWTH = 0.5
-
-
-VENUES = (
-    BuildingKind.TAVERN,
-    BuildingKind.CLUB,
-    BuildingKind.SUSHI_HUT,
-    BuildingKind.FILLING_STATION,
-)
-
-
-# The homes and works around a builder's yard that gets all it needs come up this much faster,
-# and those around one that gets some of it that share as much faster; the land alone decides
-# where farms, mines and the like come up.
-BUILT_UP_GROWTH = 1.0
-
-
-BUILDERS = (BuildingKind.BUILDERS_YARD,)
-
-
-BUILT_UP = (Points.POPULATION, Points.INDUSTRY)

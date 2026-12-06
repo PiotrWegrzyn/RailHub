@@ -1,9 +1,7 @@
 import pytest
 from trading import STATION, counts, holding, make_map, position
 
-from builders import joined_stations, served_at
-from railroads.sim.breeding import LIVELY_GROWTH
-from railroads.sim.constructions import Building, BuildingKind
+from railroads.sim.constructions import BuildingKind
 from railroads.sim.economy import Economy
 from railroads.sim.events import make_factor
 from railroads.sim.goods import DIESEL_BOOST, MAKES, PIPELINE, Good, Need
@@ -45,7 +43,7 @@ def test_diesel_adds_its_half_to_a_farm_that_takes_no_limestone_or_machinery_unl
     )
 
 
-def test_diesel_fuel_heats_a_home() -> None:
+def test_diesel_fuel_does_not_heat_a_home() -> None:
     economy = Economy(make_map())
     economy.year = 1950
     placed = counts(economy.tile_map, (MINE, BuildingKind.HOUSE, 1))
@@ -54,7 +52,8 @@ def test_diesel_fuel_heats_a_home() -> None:
 
     heated, needed = trade.goods_got[(BuildingKind.HOUSE, Need.HEATING)]
     at = position(trade, economy, MINE)
-    assert heated[at] == needed[at] > 0
+    assert heated[at] == 0
+    assert needed[at] > 0
 
 
 def test_diesel_is_shared_out_before_what_it_helps_make() -> None:
@@ -63,25 +62,3 @@ def test_diesel_is_shared_out_before_what_it_helps_make() -> None:
     later = [PIPELINE.index(need) for need in (Need.PLANKS, Need.COAL, Need.IRON, Need.WHEAT)]
 
     assert all(fuel < step for step in later)
-
-
-def served_house(filling_station: bool) -> float:
-    growth, railway = joined_stations()
-    growth.start_year = 1950
-    growth.build(Building((6, 21), BuildingKind.HOUSE))
-    if filling_station:
-        growth.build(Building((5, 20), BuildingKind.FILLING_STATION))
-    railway.station_goods((6, 20)).brought.update(
-        {Good.BREAD: 100.0, Good.COAL: 100.0, Good.POTS: 100.0, Good.FUEL: 500.0}
-    )
-    growth.trade_goods()
-    return served_at(growth, (6, 21))
-
-
-def test_a_filling_station_with_all_its_fuel_makes_the_homes_around_it_grow_faster() -> None:
-    alone = served_house(filling_station=False)
-
-    lively = served_house(filling_station=True)
-
-    assert alone > 0
-    assert lively == pytest.approx(alone * (1 + LIVELY_GROWTH))

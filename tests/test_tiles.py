@@ -5,7 +5,7 @@ from builders import flat_map
 from railroads.sim.constructions import BuildingKind, Constructions
 from railroads.sim.events import make_factor
 from railroads.sim.game import Game
-from railroads.sim.goods import MAKES, Good, Need
+from railroads.sim.goods import MAKES, UNTILED, Good, Need
 from railroads.sim.tiles import (
     BASE_LEVELS,
     BENCHMARK_YEAR,
@@ -26,11 +26,12 @@ from railroads.sim.tiles import (
 from railroads.sim.yearly import makes_of, needs_of
 
 
-def test_every_good_belongs_to_exactly_one_tile() -> None:
+def test_every_good_but_faith_and_entertainment_belongs_to_exactly_one_tile() -> None:
     counted = [good for goods in TILE_GOODS.values() for good in goods]
 
-    assert sorted(counted, key=lambda g: g.name) == sorted(Good, key=lambda g: g.name)
-    assert len(TILE_OF) == len(Good)
+    tiled = [good for good in Good if good not in UNTILED]
+    assert sorted(counted, key=lambda g: g.name) == sorted(tiled, key=lambda g: g.name)
+    assert len(TILE_OF) == len(tiled)
 
 
 def test_the_world_reaches_each_era_in_its_year_when_the_lowest_tiles_go_up() -> None:

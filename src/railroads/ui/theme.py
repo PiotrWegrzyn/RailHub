@@ -128,6 +128,8 @@ GOOD_COLORS: Mapping[Good, Rgba] = {
     Good.DIAMONDS: (0.72, 0.92, 1.0, 1.0),
     Good.OIL: (0.2, 0.18, 0.24, 1.0),
     Good.ELECTRICITY: (0.98, 0.82, 0.24, 1.0),
+    Good.FAITH: (0.96, 0.93, 0.78, 1.0),
+    Good.ENTERTAINMENT: (0.82, 0.24, 0.52, 1.0),
     Good.SALT: (0.88, 0.9, 0.94, 1.0),
     Good.WOOL: (0.92, 0.88, 0.78, 1.0),
     Good.COTTON: (0.98, 0.98, 1.0, 1.0),

@@ -129,12 +129,18 @@ class Good(Keyed):
     JUICE = "juice"
     COLA = "cola"
     ELECTRICITY = "electricity"
+    FAITH = "faith"
+    ENTERTAINMENT = "entertainment"
     PASSENGERS = "passengers"
     MAIL = "mail"
 
 
 class Need(Keyed):
     FOOD = "food"
+    BREAD = "bread"
+    MATERIALS = "building materials"
+    FAITH = "faith"
+    ENTERTAINMENT = "entertainment"
     WHEAT = "wheat"
     FEED = "feed"
     FRUIT = "fruit"
@@ -371,7 +377,8 @@ FITS: Mapping[Need, tuple[Good, ...]] = MappingProxyType(
         Need.FEED: (Good.WHEAT, Good.MAIZE),
         Need.PRECIOUS: (Good.GOLD, Good.SILVER, Good.DIAMONDS),
         Need.BULLION: (Good.GOLD, Good.SILVER),
-        Need.HEATING: (Good.LOGS, Good.COAL, Good.GAS, Good.FUEL, Good.ELECTRICITY),
+        Need.HEATING: (Good.LOGS, Good.COAL, Good.GAS, Good.ELECTRICITY),
+        Need.MATERIALS: (Good.BRICKS, Good.CEMENT, Good.GLASS, Good.LIMESTONE, Good.PLANKS),
         Need.BOILER_FUEL: (Good.COAL, Good.OIL, Good.GAS),
     }
 )
@@ -567,6 +574,8 @@ PRICES: Mapping[Good, float] = MappingProxyType(
         Good.INCENSE: 105,
         Good.ELECTRONICS: 330,
         Good.ELECTRICITY: 1,
+        Good.FAITH: 4,
+        Good.ENTERTAINMENT: 4,
         Good.PASSENGERS: 20,
         Good.MAIL: 53,
         Good.GOLD: 350,
@@ -605,8 +614,12 @@ HANDED_OUT: Mapping[Need, tuple[Good, ...]] = MappingProxyType(
 # between buildings.
 TRAVELLERS = (Good.PASSENGERS, Good.MAIL)
 # Goods that go only by wire, to the buildings around what makes them: stations never gather
-# them, so trains never carry them.
-WIRED = frozenset({Good.ELECTRICITY})
+# them, so trains never carry them. Faith and entertainment are handed out the same way, by the
+# churches and venues that make them to the homes around.
+WIRED = frozenset({Good.ELECTRICITY, Good.FAITH, Good.ENTERTAINMENT})
+# Goods that belong to no supply or demand tile: what they are worth and how much of them is made
+# and wanted never change.
+UNTILED = frozenset({Good.FAITH, Good.ENTERTAINMENT})
 
 
 # How much more a building makes with all of what boosts it (boosts_of): its share of its boosts
@@ -715,6 +728,32 @@ MERGE_BONUS = 1.25
 def merging(recipe: Recipe) -> int:
     """How many works making by this recipe merge into one the next size up."""
     return FOOD_MERGING if recipe.makes in FOODS else MERGING
+
+
+def _serves(
+    makes: Good, most: float, takes: Mapping[Need, float], boosts: Mapping[Need, float] = {}
+) -> Recipe:
+    """The recipe of a church or venue: the most faith or entertainment it makes a month from
+    what it takes a month, and up to BOOST_MOST more with all its boosts."""
+    return Recipe(
+        makes,
+        most,
+        {need: amount / most for need, amount in takes.items()},
+        {need: amount / most for need, amount in boosts.items()},
+    )
+
+
+# St Peter's Basilica works miracles (MIRACLES): whatever it gets, every month it makes
+# ST_PETERS_FAITH faith and ST_PETERS_WINE wine out of water, and feeds the crowds ST_PETERS_BREAD
+# bread and ST_PETERS_FISHES fish from the ST_PETERS_LOAVES loaves and ST_PETERS_FISH fish it
+# takes, as five loaves and two fish fed five thousand; and it is always satisfied.
+ST_PETERS_FAITH = 213_769
+ST_PETERS_WINE = 100
+ST_PETERS_LOAVES = 5
+ST_PETERS_BREAD = 3_000
+ST_PETERS_FISH = 2
+ST_PETERS_FISHES = 2_000
+MIRACLES = frozenset({BuildingKind.ST_PETERS})
 
 
 def _with_merged(recipes: dict[BuildingKind, Recipe]) -> dict[BuildingKind, Recipe]:
@@ -965,6 +1004,48 @@ RECIPES: Mapping[BuildingKind, Recipe] = MappingProxyType(
             BuildingKind.PORCELAIN_WORKS: Recipe(
                 Good.PORCELAIN, 20, {Need.CLAY: 2.1}, {Need.HEATING: 0.25}
             ),
+            # Churches make faith from the candles they burn, and more with incense, bread and
+            # wine; venues make entertainment from drink and the like. Each makes about twice
+            # the worth of what it must take.
+            BuildingKind.CHURCH: _serves(
+                Good.FAITH,
+                99,
+                {Need.WAX: 1.2},
+                {Need.INCENSE: 1.2, Need.BREAD: 10, Need.WINE: 1},
+            ),
+            BuildingKind.BASILICA: _serves(
+                Good.FAITH,
+                1_230,
+                {Need.WAX: 20},
+                {Need.INCENSE: 12, Need.BREAD: 30, Need.WINE: 3},
+            ),
+            BuildingKind.CATHEDRAL: _serves(
+                Good.FAITH,
+                2_512,
+                {Need.WAX: 40},
+                {Need.INCENSE: 25, Need.BREAD: 100, Need.WINE: 10},
+            ),
+            BuildingKind.TAVERN: _serves(
+                Good.ENTERTAINMENT, 109, {Need.ALCOHOL: 23}, {Need.FOOD: 19}
+            ),
+            BuildingKind.CLUB: _serves(
+                Good.ENTERTAINMENT, 238, {Need.ALCOHOL: 50}, {Need.CHEMICALS: 3}
+            ),
+            BuildingKind.SUSHI_HUT: _serves(
+                Good.ENTERTAINMENT, 526, {Need.FISH: 40, Need.RICE: 40}, {Need.SOY_SAUCE: 6}
+            ),
+            BuildingKind.THEATRE: _serves(
+                Good.ENTERTAINMENT,
+                561,
+                {Need.CLOTHES: 6, Need.GLASS: 3, Need.PAPER: 3},
+                {Need.WAX: 3, Need.LUXURIES: 1},
+            ),
+            BuildingKind.AMUSEMENT_PARK: _serves(
+                Good.ENTERTAINMENT, 1_065, {Need.FOOD: 120, Need.BEER: 60, Need.FUEL: 30}
+            ),
+            BuildingKind.OLYMPIC_STADIUM: _serves(
+                Good.ENTERTAINMENT, 1_365, {Need.FOOD: 300, Need.BEER: 120}
+            ),
             BuildingKind.SAWMILL: Recipe(
                 Good.PLANKS,
                 SAWMILL_MOST,
@@ -1022,6 +1103,12 @@ MAKES: Mapping[BuildingKind, Mapping[Good, float]] = MappingProxyType(
         BuildingKind.FLAX_FIELD: {Good.FLAX: 20},
         BuildingKind.HOP_GARDEN: {Good.HOPS: 11},
         BuildingKind.SALT_CATHEDRAL: {Good.SALT: 120},
+        BuildingKind.ST_PETERS: {
+            Good.FAITH: ST_PETERS_FAITH,
+            Good.WINE: ST_PETERS_WINE,
+            Good.BREAD: ST_PETERS_BREAD,
+            Good.FISH: ST_PETERS_FISHES,
+        },
         **{
             kind: {
                 recipe.makes: recipe.most,
@@ -1035,134 +1122,181 @@ MAKES: Mapping[BuildingKind, Mapping[Good, float]] = MappingProxyType(
 
 # What each building needs in a month: consumers what they use, processors what they take in to
 # make all they can.
-# What processors can do without but that make them more satisfied, a month: factories build
-# with bricks and cement. They make no more for it: only what they make and sell, and these,
-# satisfy them.
+# What processors can do without but that make them more satisfied, a month: every works builds
+# with a unit of building materials for each TRADE_A_MATERIAL dollars of its trade, the worth of
+# all it takes and makes at full output. They make no more for it: only what they make and sell,
+# and these, satisfy them.
+TRADE_A_MATERIAL = 20_000.0
+
+
+def trade_of(recipe: Recipe) -> float:
+    """The worth of all a works takes and makes in a month at full output, each input counted at
+    the cheapest good meeting it."""
+    taken = sum(
+        amount * min(price_of(good) for good in FITS[need])
+        for need, amount in recipe.per_unit.items()
+        if FITS.get(need)
+    )
+    return recipe.most * (taken + price_of(recipe.makes))
+
+
 WORKS_BONUSES: Mapping[BuildingKind, Mapping[Need, float]] = MappingProxyType(
     {
-        BuildingKind.FACTORY: {Need.BRICKS: 1, Need.CEMENT: 1},
-        BuildingKind.BIG_FACTORY: {Need.BRICKS: 3, Need.CEMENT: 3},
-        BuildingKind.MEGA_FACTORY: {Need.BRICKS: 8, Need.CEMENT: 8},
+        kind: {Need.MATERIALS: trade_of(recipe) / TRADE_A_MATERIAL}
+        for kind, recipe in RECIPES.items()
     }
 )
 
-_NEEDS: Mapping[BuildingKind, Mapping[Need, float]] = MappingProxyType(
+# What homes must have a month, the most important first (NEED_RANKS): they want as much again of
+# each as a bonus (BONUS_PART). A skyscraper houses as many as three blocks of flats and takes what
+# they do, but no drink, and as much again heating, building materials, luxuries and appliances
+# for the offices on its other floors.
+HOME_MUSTS: Mapping[BuildingKind, Mapping[Need, float]] = MappingProxyType(
     {
         BuildingKind.HOUSE: {
-            Need.FOOD: 12,
-            Need.SOY_SAUCE: 0.3,
+            Need.FOOD: 6,
             Need.HEATING: 2,
-            Need.BEER: 0.6,
+            Need.MATERIALS: 0.5,
+            Need.COMMON: 1.5,
+            Need.FUEL: 0.5,
+        },
+        BuildingKind.TENEMENT: {
+            Need.FOOD: 31.5,
+            Need.HEATING: 12,
+            Need.MATERIALS: 16,
+            Need.COMMON: 20,
+            Need.LUXURIES: 0.6,
+            Need.FUEL: 3,
+        },
+        BuildingKind.FLATS: {
+            Need.FOOD: 112.5,
+            Need.HEATING: 50,
+            Need.MATERIALS: 50,
+            Need.COMMON: 100,
+            Need.LUXURIES: 5,
+            Need.FUEL: 20,
+        },
+        BuildingKind.SKYSCRAPER: {
+            Need.FOOD: 337.5,
+            Need.HEATING: 300,
+            Need.MATERIALS: 300,
+            Need.COMMON: 300,
+            Need.LUXURIES: 30,
+            Need.FUEL: 60,
+            Need.APPLIANCES: 9,
+        },
+    }
+)
+# What homes take only as bonus goods a month.
+HOME_BONUSES: Mapping[BuildingKind, Mapping[Need, float]] = MappingProxyType(
+    {
+        BuildingKind.HOUSE: {
+            Need.ALCOHOL: 0.9,
+            Need.SOY_SAUCE: 0.3,
             Need.NEWSPAPERS: 0.6,
-            Need.COMMON: 3,
-            Need.VODKA: 0.3,
             Need.REFINED_SUGAR: 0.3,
-            Need.BRICKS: 0.05,
-            Need.GLASS: 0.12,
-            Need.LIMESTONE: 0.3,
             Need.WAX: 0.3,
             Need.COLA: 0.6,
             Need.CARS: 0.05,
             Need.APPLIANCES: 0.1,
-        },
-        BuildingKind.MANOR: {
-            Need.FOOD: 60,
-            Need.HEATING: 6,
-            Need.WINE: 4,
-            Need.FURNITURE: 2,
-            Need.LUXURIES: 1.3,
-            Need.FURS: 0.5,
-            Need.COLA: 3,
-        },
-        BuildingKind.THEATRE: {
-            Need.CLOTHES: 6,
-            Need.GLASS: 3,
-            Need.PAPER: 3,
-            Need.WAX: 3,
-            Need.LUXURIES: 1,
-        },
-        BuildingKind.HOSPITAL: {
-            Need.FOOD: 185,
-            Need.HEATING: 18,
-            Need.CHEMICALS: 37,
-            Need.GLASS: 18,
-            Need.WAX: 37,
+            Need.FAITH: 1,
+            Need.ENTERTAINMENT: 0.5,
         },
         BuildingKind.TENEMENT: {
-            Need.FOOD: 63,
+            Need.ALCOHOL: 7.9,
             Need.SOY_SAUCE: 3,
             Need.SALT: 6,
             Need.GOODS: 3.8,
             Need.HOT_DRINKS: 6,
-            Need.COMMON: 40,
             Need.TOOLS: 1.9,
-            Need.BEER: 6,
-            Need.VODKA: 1.9,
-            Need.BRICKS: 3,
-            Need.GLASS: 6,
-            Need.CEMENT: 0.95,
             Need.REFINED_SUGAR: 6,
             Need.NEWSPAPERS: 6,
-            Need.HEATING: 12,
-            Need.LIMESTONE: 6,
-            Need.LUXURIES: 0.6,
             Need.WAX: 3,
             Need.FURNITURE: 2,
             Need.COLA: 6,
             Need.CARS: 0.3,
             Need.APPLIANCES: 0.5,
+            Need.FAITH: 5,
+            Need.ENTERTAINMENT: 6,
         },
         BuildingKind.FLATS: {
-            Need.FOOD: 225,
+            Need.ALCOHOL: 31,
             Need.SOY_SAUCE: 10,
             Need.SALT: 20,
             Need.GOODS: 14,
             Need.HOT_DRINKS: 20,
-            Need.COMMON: 200,
             Need.TOOLS: 6,
-            Need.FUEL: 20,
             Need.CARS: 2,
-            Need.BEER: 20,
-            Need.VODKA: 11,
-            Need.BRICKS: 12,
-            Need.CEMENT: 6.7,
-            Need.GLASS: 30,
             Need.NEWSPAPERS: 20,
             Need.APPLIANCES: 3,
             Need.REFINED_SUGAR: 20,
-            Need.HEATING: 50,
-            Need.LUXURIES: 1.7,
             Need.FURNITURE: 6.7,
             Need.COLA: 30,
+            Need.FAITH: 10,
+            Need.ENTERTAINMENT: 32,
         },
         BuildingKind.SKYSCRAPER: {
-            Need.GOODS: 15,
-            Need.HOT_DRINKS: 6,
-            Need.CLOTHES: 3,
-            Need.FURNITURE: 3,
-            Need.WINE: 8.8,
-            Need.FUEL: 12,
+            Need.SOY_SAUCE: 30,
+            Need.SALT: 60,
+            Need.GOODS: 42,
+            Need.HOT_DRINKS: 60,
+            Need.TOOLS: 18,
+            Need.CARS: 6,
+            Need.NEWSPAPERS: 60,
+            Need.REFINED_SUGAR: 60,
+            Need.FURNITURE: 20,
+            Need.COLA: 90,
             Need.ELECTRONICS: 20,
-            Need.GLASS: 6,
-            Need.CEMENT: 4.4,
-            Need.NEWSPAPERS: 12,
             Need.PAPER: 12,
-            Need.APPLIANCES: 3,
-            Need.PORCELAIN: 1.2,
-            Need.LUXURIES: 1.2,
+            Need.FAITH: 24,
+            Need.ENTERTAINMENT: 144,
+        },
+    }
+)
+
+_NEEDS: Mapping[BuildingKind, Mapping[Need, float]] = MappingProxyType(
+    {
+        **{
+            kind: {
+                **{need: 2 * amount for need, amount in musts.items()},
+                **HOME_BONUSES[kind],
+            }
+            for kind, musts in HOME_MUSTS.items()
+        },
+        BuildingKind.MANOR: {
+            Need.FOOD: 60,
+            Need.LUXURIES: 3,
+            Need.ALCOHOL: 8,
+            Need.HEATING: 6,
+            Need.FURNITURE: 2,
+            Need.FURS: 0.5,
+            Need.COLA: 3,
+        },
+        BuildingKind.HOSPITAL: {
+            Need.FOOD: 185,
+            Need.CHEMICALS: 37,
+            Need.COMMON: 40,
+            Need.HEATING: 18,
+            Need.GLASS: 18,
+            Need.WAX: 37,
         },
         BuildingKind.FARM: {Need.MACHINERY: 3, Need.LIMESTONE: 6, Need.FERTILISER: 3},
         BuildingKind.MINE: {Need.PLANKS: 6, Need.MACHINERY: 1.5},
         BuildingKind.IRON_MINE: {Need.MACHINERY: 1.5},
         BuildingKind.LOGGING_CAMP: {Need.MACHINERY: 3},
         BuildingKind.RAILWAY_WORKS: {Need.STEEL: 120, Need.CASTINGS: 4},
-        BuildingKind.SPACE_CENTER: {Need.ELECTRONICS: 200, Need.FUEL: 600, Need.FOOD: 200},
+        BuildingKind.SPACE_CENTER: {
+            Need.ELECTRONICS: 200,
+            Need.FUEL: 600,
+            Need.PLANES: 2,
+            Need.FOOD: 200,
+        },
         BuildingKind.PEAR_HQ: {Need.ELECTRONICS: 300, Need.FOOD: 600},
         BuildingKind.GIGAFACTORY: {
-            Need.COPPER: 200,
-            Need.CHEMICALS: 200,
-            Need.ELECTRONICS: 120,
             Need.STEEL: 120,
+            Need.ELECTRONICS: 120,
+            Need.CHEMICALS: 200,
+            Need.COPPER: 200,
         },
         BuildingKind.ROYAL_PALACE: {
             Need.FOOD: 120,
@@ -1173,65 +1307,65 @@ _NEEDS: Mapping[BuildingKind, Mapping[Need, float]] = MappingProxyType(
         },
         BuildingKind.SPA_RESORT: {
             Need.FOOD: 60,
-            Need.WINE: 12,
+            Need.ALCOHOL: 12,
             Need.BEER: 12,
             Need.NEWSPAPERS: 12,
         },
-        BuildingKind.WORLDS_FAIR: {Need.GOODS: 120, Need.GLASS: 60, Need.STEEL: 60},
-        BuildingKind.FILM_STUDIO: {Need.CHEMICALS: 30, Need.CLOTHES: 30, Need.ELECTRONICS: 20},
-        BuildingKind.AMUSEMENT_PARK: {Need.FOOD: 120, Need.BEER: 60, Need.FUEL: 30},
-        BuildingKind.OLYMPIC_STADIUM: {Need.FOOD: 300, Need.BEER: 120, Need.NEWSPAPERS: 120},
+        BuildingKind.WORLDS_FAIR: {
+            Need.GOODS: 120,
+            Need.ELECTRONICS: 40,
+            Need.CARS: 2,
+            Need.LUXURIES: 10,
+            Need.PLANES: 1,
+            Need.COMMON: 60,
+        },
+        BuildingKind.FILM_STUDIO: {Need.CLOTHES: 30, Need.ELECTRONICS: 20, Need.CHEMICALS: 30},
         BuildingKind.CATTLE_RANCH: {Need.FEED: 64},
         BuildingKind.PIG_FARM: {Need.FEED: 20, Need.POTATOES: 10},
         BuildingKind.CHICKEN_FARM: {Need.FEED: 20},
         BuildingKind.SHEEP_FARM: {Need.FEED: 11, Need.MACHINERY: 0.5},
-        BuildingKind.TAVERN: {Need.ALCOHOL: 23, Need.FOOD: 19},
-        BuildingKind.CLUB: {Need.ALCOHOL: 50, Need.CHEMICALS: 3},
-        BuildingKind.SUSHI_HUT: {Need.FISH: 40, Need.RICE: 40, Need.SOY_SAUCE: 6},
-        BuildingKind.BUILDERS_YARD: {
-            Need.BRICKS: 4,
-            Need.CEMENT: 4,
-            Need.GLASS: 12,
-            Need.PLANKS: 40,
-        },
-        BuildingKind.DEPARTMENT_STORE: {
-            Need.CLOTHES: 1.6,
-            Need.SHOES: 1.6,
-            Need.FURNITURE: 0.81,
-            Need.PORCELAIN: 3,
-            Need.APPLIANCES: 6,
-        },
         BuildingKind.HOTEL: {
             Need.FOOD: 50,
-            Need.WINE: 1.7,
+            Need.ALCOHOL: 1.7,
             Need.BEER: 6,
             Need.NEWSPAPERS: 6,
             Need.LUXURIES: 0.55,
         },
         BuildingKind.MINT: {Need.BULLION: 12, Need.COPPER: 6, Need.PAPER: 6},
         BuildingKind.CAR_DEALER: {Need.CARS: 12, Need.RUBBER: 6},
-        BuildingKind.OUTPOST: {Need.GUNS: 35, Need.CARS: 20, Need.CLOTHES: 12, Need.SHOES: 12},
+        BuildingKind.OUTPOST: {
+            Need.GUNS: 35,
+            Need.TANKS: 3,
+            Need.FOOD: 36,
+            Need.CARS: 10,
+            Need.HEATING: 6,
+            Need.COMMON: 24,
+        },
         BuildingKind.BASE: {
             Need.GUNS: 110,
-            Need.CARS: 60,
+            Need.TANKS: 20,
             Need.PLANES: 20,
-            Need.CLOTHES: 36,
-            Need.SHOES: 36,
+            Need.FOOD: 108,
+            Need.CARS: 60,
+            Need.HEATING: 18,
+            Need.COMMON: 72,
         },
         BuildingKind.HEADQUARTERS: {
             Need.GUNS: 300,
-            Need.CARS: 110,
-            Need.PLANES: 60,
             Need.TANKS: 60,
-            Need.CLOTHES: 100,
-            Need.SHOES: 100,
+            Need.PLANES: 60,
+            Need.FOOD: 324,
+            Need.CARS: 110,
+            Need.HEATING: 54,
+            Need.COMMON: 200,
         },
         BuildingKind.AIRPORT: {Need.FUEL: 25},
-        BuildingKind.FILLING_STATION: {Need.FUEL: 2.4},
-        BuildingKind.CHURCH: {Need.WAX: 1.2, Need.INCENSE: 1.2},
-        BuildingKind.BASILICA: {Need.WAX: 20, Need.INCENSE: 12},
-        BuildingKind.CATHEDRAL: {Need.WAX: 40, Need.INCENSE: 25},
-        BuildingKind.ST_PETERS: {Need.WAX: 120, Need.INCENSE: 70},
+        BuildingKind.ST_PETERS: {
+            Need.WAX: 120,
+            Need.INCENSE: 70,
+            Need.BREAD: ST_PETERS_LOAVES,
+            Need.FISH: ST_PETERS_FISH,
+        },
         **{
             kind: {**recipe.needs(), **WORKS_BONUSES.get(kind, {})}
             for kind, recipe in RECIPES.items()
@@ -1312,6 +1446,7 @@ _PIPELINE: tuple[Need | BuildingKind, ...] = (
     Need.CEMENT,
     BuildingKind.GLASSWORKS,
     Need.GLASS,
+    Need.MATERIALS,
     BuildingKind.TANNERY,
     Need.LEATHER,
     BuildingKind.CARPET_WEAVER,
@@ -1391,6 +1526,18 @@ _PIPELINE: tuple[Need | BuildingKind, ...] = (
     BuildingKind.COLA_BOTTLER,
     Need.COLA,
     Need.FOOD,
+    Need.BREAD,
+    BuildingKind.CHURCH,
+    BuildingKind.BASILICA,
+    BuildingKind.CATHEDRAL,
+    Need.FAITH,
+    BuildingKind.TAVERN,
+    BuildingKind.CLUB,
+    BuildingKind.SUSHI_HUT,
+    BuildingKind.THEATRE,
+    BuildingKind.AMUSEMENT_PARK,
+    BuildingKind.OLYMPIC_STADIUM,
+    Need.ENTERTAINMENT,
     BuildingKind.FACTORY,
     BuildingKind.BIG_FACTORY,
     BuildingKind.MEGA_FACTORY,
@@ -1442,40 +1589,52 @@ def need_year(kind: BuildingKind, need: Need) -> int:
     return max(NEED_YEARS.get(need, 0), KIND_NEED_YEARS.get((kind, need), 0))
 
 
-# Homes need food, common goods and heating to live, more of each the bigger they grow; everything
-# else they want is a bonus good.
+# Homes must have what HOME_MUSTS lists, more of each the bigger they grow; everything else they
+# want is a bonus good.
 HOMES = frozenset({BuildingKind.HOUSE, BuildingKind.TENEMENT, BuildingKind.FLATS})
-HOME_DEMANDS = frozenset({Need.FOOD, Need.COMMON, Need.HEATING})
-# A house must get only food and heating; common goods are a bonus for it.
-HOUSE_DEMANDS = frozenset({Need.FOOD, Need.HEATING})
-# Needs whose last part is only a bonus: a home must eat half the food it wants, and the other
-# half counts as a bonus good (railroads.sim.economy): 6 of a house's 12, 35 of a tenement's 70
-# and 125 of a block's 250.
+# Needs whose last part is only a bonus: a home wants twice what it must have of each need
+# (HOME_MUSTS), and the second half counts as a bonus good (railroads.sim.economy).
 BONUS_PART: Mapping[tuple[BuildingKind, Need], float] = MappingProxyType(
+    {(kind, need): amount for kind, musts in HOME_MUSTS.items() for need, amount in musts.items()}
+)
+
+# What a building must get counts towards its satisfaction by how much each need matters to it:
+# its needs in NEED_RANKS order, the most important first, weigh RANK_WEIGHTS by the Fibonacci
+# numbers and each one past them RANK_WEIGHT_REST; needs a kind does not rank come after those it
+# does, in the order of its needs. Satisfaction is the share of each it got, weighed so.
+RANK_WEIGHTS = (8.0, 5.0, 3.0, 2.0)
+RANK_WEIGHT_REST = 1.0
+NEED_RANKS: Mapping[BuildingKind, tuple[Need, ...]] = MappingProxyType(
     {
-        (BuildingKind.HOUSE, Need.FOOD): 6.0,
-        (BuildingKind.TENEMENT, Need.FOOD): 35.0,
-        (BuildingKind.FLATS, Need.FOOD): 125.0,
+        **{kind: tuple(musts) for kind, musts in HOME_MUSTS.items()},
+        BuildingKind.MANOR: (Need.FOOD, Need.LUXURIES, Need.ALCOHOL, Need.HEATING),
+        BuildingKind.HOSPITAL: (
+            Need.FOOD,
+            Need.CHEMICALS,
+            Need.COMMON,
+            Need.HEATING,
+            Need.GLASS,
+        ),
+        **dict.fromkeys(
+            (BuildingKind.OUTPOST, BuildingKind.BASE, BuildingKind.HEADQUARTERS),
+            (
+                Need.GUNS,
+                Need.TANKS,
+                Need.PLANES,
+                Need.FOOD,
+                Need.CARS,
+                Need.HEATING,
+                Need.COMMON,
+            ),
+        ),
     }
 )
 
 
-# Venues need alcohol of any kind; a tavern takes food as a bonus, and a club a little of
-# whatever chemicals it can get. A sushi hut needs fish and rice, and takes soy sauce as a bonus.
-VENUE_BONUSES: Mapping[BuildingKind, frozenset[Need]] = MappingProxyType(
-    {
-        BuildingKind.TAVERN: frozenset({Need.FOOD}),
-        BuildingKind.CLUB: frozenset({Need.CHEMICALS}),
-        BuildingKind.SUSHI_HUT: frozenset({Need.SOY_SAUCE}),
-    }
-)
-
-# Needs only some kinds of building take as a bonus: theatres and palaces light candles, which
-# churches must have, and hospitals make salves and dressings with wax; hotels and theatres
-# take luxury goods, and manors furs.
+# Needs only some kinds of building take as a bonus: palaces light candles and hospitals make
+# salves and dressings with wax; hotels take luxury goods, and manors furs.
 KIND_BONUSES: Mapping[BuildingKind, frozenset[Need]] = MappingProxyType(
     {
-        BuildingKind.THEATRE: frozenset({Need.WAX, Need.LUXURIES}),
         BuildingKind.MANOR: frozenset({Need.FURS}),
         BuildingKind.ROYAL_PALACE: frozenset({Need.WAX}),
         BuildingKind.HOSPITAL: frozenset({Need.WAX}),

@@ -6,7 +6,7 @@ import pytest
 from builders import flat_map
 from railroads.sim.constructions import Building, BuildingKind, Constructions, Station
 from railroads.sim.game import Game
-from railroads.sim.goods import RECIPES, Good, Need
+from railroads.sim.goods import HOME_MUSTS, RECIPES, Good, Need
 from railroads.sim.grids import Cell, HexGrid
 from railroads.sim.growth import Growth
 from railroads.sim.ladders import GrowthRule
@@ -61,18 +61,25 @@ def test_details_list_each_kind_of_building_with_what_it_makes_needs_and_traded(
 
     assert house.name == "house"
     assert house.count == 3
-    assert house.needs == [(Need.FOOD, 18), (Need.HEATING, 6)]
+    assert house.needs == [
+        (need, pytest.approx(3 * amount)) for need, amount in HOME_MUSTS[BuildingKind.HOUSE].items()
+    ]
     assert dict(house.bonus) == {
-        Need.FOOD: 18,
-        **{
-            need: pytest.approx(3 * amount)
-            for need, amount in bonus_of(BuildingKind.HOUSE, 1850).items()
-        },
+        need: pytest.approx(3 * amount)
+        for need, amount in {
+            **HOME_MUSTS[BuildingKind.HOUSE],
+            **bonus_of(BuildingKind.HOUSE, 1850),
+        }.items()
     }
-    assert got[Need.FOOD] == (pytest.approx(10 * 13 / 21), 18.0)
-    assert bonus_got[Need.FOOD] == (0.0, 18.0)
-    assert got[Need.HEATING] == (0.0, 6.0)
-    assert bonus_got[Need.BEER] == (0.0, pytest.approx(1.8))
+    food = 3 * HOME_MUSTS[BuildingKind.HOUSE][Need.FOOD]
+    heating = 3 * HOME_MUSTS[BuildingKind.HOUSE][Need.HEATING]
+    assert got[Need.FOOD] == (pytest.approx(10 * 13 / 21), food)
+    assert bonus_got[Need.FOOD] == (0.0, food)
+    assert got[Need.HEATING] == (0.0, heating)
+    assert bonus_got[Need.ALCOHOL] == (
+        0.0,
+        pytest.approx(3 * bonus_of(BuildingKind.HOUSE, 1850)[Need.ALCOHOL]),
+    )
     assert house.satisfaction == "short"
     assert farm.makes == [(Good.WHEAT, 10)]
     assert [(flow.good, flow.done, flow.wanted) for flow in farm.gave] == [
@@ -96,7 +103,7 @@ def test_details_of_an_empty_cell_show_its_land_and_nearby_points() -> None:
     assert details.cell == (5, 6)
 
 
-def test_a_tenement_must_have_half_its_food_common_goods_and_heating_and_takes_the_rest_as_bonus() -> (
+def test_a_tenement_must_have_half_of_each_need_a_home_must_meet_and_takes_the_rest_as_bonus() -> (
     None
 ):
     constructions = Constructions(make_map())
@@ -106,11 +113,12 @@ def test_a_tenement_must_have_half_its_food_common_goods_and_heating_and_takes_t
     details = describe(growth, (5, 5))
 
     tenement = details.buildings[0]
-    assert tenement.needs == [(Need.FOOD, 28), (Need.COMMON, 40), (Need.HEATING, 12)]
-    assert dict(tenement.bonus) == {Need.FOOD: 35, **bonus_of(BuildingKind.TENEMENT, 1850)}
-    assert {flow.good for flow in tenement.got} == {Need.FOOD, Need.COMMON, Need.HEATING}
+    musts = HOME_MUSTS[BuildingKind.TENEMENT]
+    assert tenement.needs == list(musts.items())
+    assert dict(tenement.bonus) == {**musts, **bonus_of(BuildingKind.TENEMENT, 1850)}
+    assert {flow.good for flow in tenement.got} == set(musts)
     assert {flow.good for flow in tenement.bonus_got} == {
-        Need.FOOD,
+        *musts,
         *bonus_of(BuildingKind.TENEMENT, 1850),
     }
     assert all(flow.done == 0.0 for flow in [*tenement.got, *tenement.bonus_got])
@@ -202,7 +210,9 @@ def test_cells_described_by_turns_are_each_worked_out_once(
     assert worked == [(5, 5), (5, 4)]
 
 
-def test_a_bakery_must_get_wheat_and_shows_refined_sugar_and_cocoa_as_bonuses() -> None:
+def test_a_bakery_must_get_wheat_and_shows_refined_sugar_cocoa_and_building_materials_as_bonuses() -> (
+    None
+):
     constructions = Constructions(make_map())
     constructions.build(Building((5, 5), BuildingKind.BAKERY))
     growth = Growth(constructions, GrowthRule(trades=True, ladders=()))
@@ -210,7 +220,11 @@ def test_a_bakery_must_get_wheat_and_shows_refined_sugar_and_cocoa_as_bonuses() 
     (bakery,) = describe(growth, (5, 5)).buildings
 
     assert [flow.good for flow in bakery.got] == [Need.WHEAT]
-    assert {flow.good for flow in bakery.bonus_got} == {Need.REFINED_SUGAR, Need.COCOA}
+    assert {flow.good for flow in bakery.bonus_got} == {
+        Need.REFINED_SUGAR,
+        Need.COCOA,
+        Need.MATERIALS,
+    }
 
 
 def test_details_say_a_gold_dollar_marks_a_building_the_player_owns() -> None:

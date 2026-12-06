@@ -4,7 +4,7 @@ from railroads.catalogue import building_help, engine_help, good_help
 from railroads.sim.clock import HISTORY_START
 from railroads.sim.company import BOOK_SHARE
 from railroads.sim.constructions import BuildingKind
-from railroads.sim.goods import FREIGHT_SHARE, Good, Need, price_of
+from railroads.sim.goods import FREIGHT_SHARE, WORKS_BONUSES, Good, Need, price_of
 from railroads.sim.lots import Lots
 from railroads.sim.ports import Tier
 from railroads.sim.trains import ENGINES, car_size
@@ -29,6 +29,7 @@ def test_the_help_gives_what_a_building_makes_and_wants_in_a_month() -> None:
     assert {need: amount for need, amount, _ in row.wants} == {
         Need.GRAPES: pytest.approx(14.4),
         Need.BARRELS: pytest.approx(3.6),
+        Need.MATERIALS: pytest.approx(WORKS_BONUSES[BuildingKind.WINERY][Need.MATERIALS]),
     }
 
 

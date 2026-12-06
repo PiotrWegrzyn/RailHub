@@ -90,14 +90,16 @@ The ideas every change to the game should follow.
 - Producers of what the land gives never starve to death; fields go only when a town grows over
   them. Homes starving for ten years die out, everything else after thirty.
 - A processor is satisfied only by what it makes and sells and by the bonus goods it builds
-  with, such as bricks and cement for factories, never by a full stockpile.
+  with, the building materials every works takes, never by a full stockpile.
 
 ## Economy
 
 - Margins shrink as the world fills up: supply grows far faster than demand, so a unit earns less
   and less, and to stay profitable the player has to carry more for less, investing well enough to
   keep buying the newest trains.
-- Supply and demand grow by tiles: every good belongs to a tile on two boards, supply and demand.
+- Supply and demand grow by tiles: every good belongs to a tile on two boards, supply and demand,
+  but faith and entertainment, which belong to none: what they are worth and how much of them is
+  made and wanted never change.
   Every year two supply tiles and one demand tile go up a level, the ones the player picks, the
   lowest for picks not made, and no tile gets more than two levels above the lowest on its board.
 - As a year turns the game waits for the picks: production cards first, then consumption.
@@ -134,13 +136,18 @@ The ideas every change to the game should follow.
 - At the start everything pays and everything is short, food most of all; growing towns make
   demand, and someone to sell large amounts to.
 - Most money comes from the needs of grown homes, not from food or passengers.
-- Goods fall into categories of need: food, common goods and heating. Any kind of good in a
-  category meets that need.
+- Goods fall into categories of need: food, common goods, heating, building materials and drink.
+  Any kind of good in a category meets that need.
 - Base goods are needed; comforts and novelties, such as newspapers, chairs or beer, are only a
-  bonus. A house takes common goods only as a bonus; tenements and flats must have them.
+  bonus. Every home must have food, heating, building materials and common goods, tenements and
+  blocks of flats luxury goods too, and diesel for their cars once cars come; drink, faith,
+  entertainment and the rest are bonuses.
+- What a building must have counts by how much it matters to it: its needs in order of
+  importance weigh 8, 5, 3 and 2, by the Fibonacci numbers, and each one after them 1. A home
+  weighs its food most, then heating, building materials and common goods.
 - What buildings must have is handed out before any bonus, both by buildings on their own and by
   stations, so nearby homes don't thrive on extras while those further off go short. Homes want
-  twice the food they must eat; the rest is a bonus.
+  twice what they must have; the second half is a bonus.
 - Goods are handed out from the most valuable to the cheapest: meat before wheat.
 - Local needs come first: a station does not take away a good the place it was made is short of.
 - Satisfaction counts what actually arrived; bonus goods can lift it above 100%.
@@ -167,8 +174,8 @@ The ideas every change to the game should follow.
   far as its inputs allow, and the other gets the time left. What fills one category shares one
   cap.
 - Raw goods are worked before buildings use them: logging camps fell logs, and only a sawmill's
-  planks and wood chips go to other buildings. Homes and wood-burning engines burn logs as they are,
-  and homes eat chickens as they are.
+  planks and wood chips go to other buildings. Wood-burning engines burn logs as they are, and
+  homes until coal takes over, about 1890; homes eat chickens as they are.
 - Power plants turn their fuel into electricity and hand it out to the buildings around them as
   heating, like any good. Electricity goes only by wire: no station stores it and no train carries
   it, so bringing a power plant its fuel warms the town around it.
@@ -214,9 +221,11 @@ The ideas every change to the game should follow.
   one; the harder processors merge two at a time. A big works takes at least half its hex and a
   mega one the whole hex.
 - Towns start from simple local food makers, such as bakeries, not from farms.
-- Venues, such as taverns and clubs, make the homes around them grow faster.
-- Builder's yards, fed with bricks, cement and glass, make the homes and works around them come up
-  faster.
+- Churches make faith and venues, such as taverns, clubs and theatres, entertainment, from what
+  they burn and pour; like electricity, these go only by wire, to the homes around them, as bonus
+  goods.
+- St. Peter's Basilica is the one miracle: always satisfied, it hands out faith, bread, fish and
+  wine whatever it gets.
 - Every place that sends passengers belongs to a town. Whenever one is built, it and every such place
   next to it take the colour sending the most passengers there, and any other town with a place
   there joins that colour whole, so towns that grow into each other merge and never touch. A river

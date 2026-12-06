@@ -418,13 +418,13 @@ neighbourhood (the cell and the six around it):
 
 | Points | Buildings |
 |---|---|
-| Population | house 1, tenement (kamienica) 6, block of flats 16, skyscraper 25 |
+| Population | house 1, tenement (kamienica) 6, block of flats 16, skyscraper 48 |
 | Food | farm, orchard, date palms, banana plantation, orange farm, sugar field, potato farm, rice paddy, soy field, tea plantation, cattle ranch, flax field, hop garden, beekeeper, incense grove 1 |
 | Ore | mine, clay pit, limestone quarry, sand pit 1 |
 | Timber | logging camp 1 |
 | Trade | port 1, big port 2, mega port 4 |
 | Industry | skyscraper 3, factory 1, big factory 3, mega factory 9, cannery 2, steel mill 3, shipyard 3, machine works, plastics works, appliance factory 3, coal power plant 5, diesel and gas power plants 4, other works 2 |
-| Corporate | tavern 1, sushi hut 1, block of flats 2, club 3, department store 3, hotel 5, skyscraper 10 |
+| Corporate | tavern 1, sushi hut 1, block of flats 2, club 3, hotel 5, skyscraper 10 |
 | Worship | church 5, basilica 20, cathedral 50, St. Peter's Basilica 2137 |
 
 Each kind of building grows on its own ladder. Every month each cell may take a turn on each
@@ -450,7 +450,7 @@ than dry land unless a row names it:
 <!-- table: growth -->
 | Ladder | Chance per month: base + (base + per satisfied point) per doubling of what draws it | Drawn by | Needs nearby | Limits | Land |
 |---|---|---|---|---|---|
-| House, tenement, block of flats | 0.000002 + (0.000002 + 0.00008 per satisfied point) | population x7, industry x2, each only from 2 nearby |  |  | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
+| House, tenement, block of flats | 0.000002 + (0.000002 + 0.0001 per satisfied point) | population x7, industry x2, each only from 2 nearby |  |  | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
 | Farm | 0.00000032 + (0.00000032 + 0.00000095 per satisfied point) | food x1.5, population | fewer than 5 population |  | barren x0.1, forest x0.02, hills x0.6, none in mountains, cold x0.2, hot x0.6, by river x4, by lake x4, empty flat grass x10 |
 | Orchard | 0.00000015 + (0.00000015 + 0.00000045 per satisfied point) | food, population | fewer than 5 population |  | barren x0.2, forest x0.1, hills x1.5, none in mountains, cold x0.05, hot x0.01, by river x3, by lake x3, empty flat grass x10 |
 | Date palms | 0.00000023 + (0.00000023 + 0.00000068 per satisfied point) | food, population | fewer than 5 population |  | grass x0.2, none on forest, hills x0.7, none in mountains, none in the cold, none in the mild, by river x20, by lake x20 |
@@ -561,9 +561,6 @@ than dry land unless a row names it:
 | Tavern | 0.000006 + (0.000006 + 0.000018 per satisfied point) | population x2 | 3 population | 1 a cell, 1 a neighbourhood | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
 | Club | 0.000015 + (0.000015 + 0.000045 per satisfied point) | population x2 | 30 population | from 1900, 1 a cell, 1 a neighbourhood | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
 | Sushi hut | 0.0000006 + (0.0000006 + 0.0000018 per satisfied point) | population x2 | 20 population | 1 a cell, 1 a neighbourhood, 6 cells apart, one per 4,000 land cells | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
-| Builder's yard | 0.000006 + (0.000006 + 0.000018 per satisfied point) | population x2 | 3 population | 1 a cell, 1 a neighbourhood | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
-| Filling station | 0.000002 + (0.000002 + 0.000006 per satisfied point) | population x2 | 3 population | from 1920, 1 a cell, 1 a neighbourhood | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
-| Department store | 0.00005 + (0.00005 + 0.00015 per satisfied point) | population x2 | 40 population | from 1950, 1 a cell, 6 cells apart | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
 | Hotel | 0.00005 + (0.00005 + 0.00015 per satisfied point) | population x2 | 30 population | from 1900, 1 a cell, 5 cells apart | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
 <!-- end table -->
 
@@ -580,7 +577,7 @@ their kind up to 2 hexes away: three factories make a big factory and three big 
 factory; two ports make a big port and two big ports a mega port. A big works takes at least half
 its hex and a mega works the whole hex, pulling down what else stands there. On a town turn, a neighbourhood with six blocks of flats puts up a skyscraper instead, as
 houses merge into tenements: a business centre that takes half its hex, worth 10 corporate points,
-25 population points and 3 industry points. It gathers its 25 people the same way, from houses
+48 population points and 3 industry points. It gathers its 48 people the same way, from houses
 first, then tenements and only then blocks of flats, so the flats around it stay; skyscrapers are
 never pulled down for it.
 
@@ -642,16 +639,16 @@ window (H) lists the same.
 <!-- table: buildings -->
 | Building | Makes a month at most | Must get a month | Bonus goods and boosts a month |
 |---|---|---|---|
-| House |  | 6 food, 2 heating | 6 food, 0.3 soy sauce, 0.6 beer, 0.6 newspapers (from 1600), 3 common goods, 0.3 vodka (from 1600), 0.3 refined sugar (from 1800), 0.05 bricks, 0.12 glass, 0.3 limestone, 0.3 wax, 0.6 cola (from food and drink demand 13), 0.05 cars (from vehicles demand 14), 0.1 appliances (from modern goods demand 15) |
-| Tenement |  | 28 food, 40 common goods, 12 heating | 35 food, 3 soy sauce, 6 salt, 3.8 goods, 6 hot drinks (from 1700), 1.9 tools (from era 3), 6 beer, 1.9 vodka (from 1600), 3 bricks, 6 glass, 0.95 cement (from era 3), 6 refined sugar (from 1800), 6 newspapers (from 1600), 6 limestone, 0.6 luxury goods (from 1700), 3 wax, 2 furniture, 6 cola (from food and drink demand 13), 0.3 cars (from vehicles demand 13), 0.5 appliances (from modern goods demand 14) |
-| Block of flats |  | 100 food, 200 common goods, 50 heating | 125 food, 10 soy sauce, 20 salt, 14 goods, 20 hot drinks (from 1700), 6 tools (from era 3), 20 fuel (from era 2), 2 cars (from era 4), 20 beer, 11 vodka (from 1600), 12 bricks, 6.7 cement (from era 3), 30 glass, 20 newspapers (from 1600), 3 appliances (from era 6), 20 refined sugar (from 1800), 1.7 luxury goods (from 1700), 6.7 furniture, 30 cola (from food and drink demand 13) |
+| House |  | 6 food, 2 heating, 0.5 building materials, 1.5 common goods, 0.5 fuel (from vehicles demand 14) | 6 food, 2 heating, 0.5 building materials, 1.5 common goods, 0.5 fuel (from vehicles demand 14), 0.9 alcohol, 0.3 soy sauce, 0.6 newspapers (from 1600), 0.3 refined sugar (from 1800), 0.3 wax, 0.6 cola (from food and drink demand 13), 0.05 cars (from vehicles demand 14), 0.1 appliances (from modern goods demand 15), 1 faith, 0.5 entertainment |
+| Tenement |  | 31.5 food, 12 heating, 16 building materials, 20 common goods, 0.6 luxury goods (from 1700), 3 fuel (from vehicles demand 13) | 31.5 food, 12 heating, 16 building materials, 20 common goods, 0.6 luxury goods (from 1700), 3 fuel (from vehicles demand 13), 7.9 alcohol, 3 soy sauce, 6 salt, 3.8 goods, 6 hot drinks (from 1700), 1.9 tools (from era 3), 6 refined sugar (from 1800), 6 newspapers (from 1600), 3 wax, 2 furniture, 6 cola (from food and drink demand 13), 0.3 cars (from vehicles demand 13), 0.5 appliances (from modern goods demand 14), 5 faith, 6 entertainment |
+| Block of flats |  | 112.5 food, 50 heating, 50 building materials, 100 common goods, 5 luxury goods (from 1700), 20 fuel (from vehicles demand 1) | 112.5 food, 50 heating, 50 building materials, 100 common goods, 5 luxury goods (from 1700), 20 fuel (from vehicles demand 1), 31 alcohol, 10 soy sauce, 20 salt, 14 goods, 20 hot drinks (from 1700), 6 tools (from era 3), 2 cars (from era 4), 20 newspapers (from 1600), 3 appliances (from era 6), 20 refined sugar (from 1800), 6.7 furniture, 30 cola (from food and drink demand 13), 10 faith, 32 entertainment |
 | Farm | 10 wheat |  | 3 machinery (from machines and tools demand 10), 6 limestone (from ore and stone demand 3), 3 fertiliser (from chemicals and building demand 10), 1.2 fuel (from oil and fuel demand 11) |
 | Orchard | 5 apples |  |  |
 | Date palms | 5 dates |  |  |
 | Orange farm | 5 oranges |  |  |
 | Banana plantation | 6 bananas |  |  |
 | Sugar field | 2 sugar |  |  |
-| Bakery | 70 bread | 23.33 wheat | 3 refined sugar (from 1800), 3 cocoa |
+| Bakery | 70 bread | 23.33 wheat | 3 refined sugar (from 1800), 3 cocoa, 0.08342 building materials |
 | Fishery | 5 fish |  | 1.2 fuel (from era 2) |
 | Sheep farm | 2.1 wool, 1 sheep |  | 11 feed (from farming demand 2), 0.5 machinery (from machines and tools demand 10) |
 | Cotton field | 25 cotton |  |  |
@@ -669,25 +666,25 @@ window (H) lists the same.
 | Soy field | 6 soybeans |  | 1.2 fuel (from oil and fuel demand 11) |
 | Maize field | 13 maize |  | 1.2 fuel (from oil and fuel demand 11) |
 | Tea plantation | 3.5 tea |  |  |
-| Tofu maker | 40 tofu | 16 soybeans |  |
-| Miso maker | 40 miso | 7.2 soybeans, 4.4 rice, 2.92 salt |  |
-| Fish drying shed | 40 dried fish | 16 fish, 4 salt |  |
+| Tofu maker | 40 tofu | 16 soybeans | 0.224 building materials |
+| Miso maker | 40 miso | 7.2 soybeans, 4.4 rice, 2.92 salt | 0.3087 building materials |
+| Fish drying shed | 40 dried fish | 16 fish, 4 salt | 0.387 building materials |
 | Cattle ranch | 1.8 cattle, 23 milk |  | 64 feed (from farming demand 2) |
 | Pig farm | 4 pigs |  | 20 feed (from farming demand 2), 10 potatoes (from 1600) |
 | Chicken farm | 4 chickens, 6 eggs |  | 20 feed (from farming demand 2) |
-| Sausage maker (1850) | 150 sausages | 60 meat, 30 salt |  |
+| Sausage maker (1850) | 150 sausages | 60 meat, 30 salt | 1.462 building materials |
 | Flax field | 20 flax |  |  |
 | Hop garden | 11 hops |  |  |
-| Big sausage maker (1850) | 562.5 sausages | 225 meat, 112.5 salt |  |
-| Mega sausage maker (1850) | 2,109 sausages | 843.8 meat, 421.9 salt |  |
-| Big bakery | 262.5 bread | 87.5 wheat | 11.25 refined sugar (from 1800), 11.25 cocoa |
-| Mega bakery | 984.4 bread | 328.1 wheat | 42.19 refined sugar (from 1800), 42.19 cocoa |
-| Big tofu maker | 150 tofu | 60 soybeans |  |
-| Mega tofu maker | 562.5 tofu | 225 soybeans |  |
-| Big miso maker | 150 miso | 27 soybeans, 16.5 rice, 10.95 salt |  |
-| Mega miso maker | 562.5 miso | 101.2 soybeans, 61.88 rice, 41.06 salt |  |
-| Big fish drying shed | 150 dried fish | 60 fish, 15 salt |  |
-| Mega fish drying shed | 562.5 dried fish | 225 fish, 56.25 salt |  |
+| Big sausage maker (1850) | 562.5 sausages | 225 meat, 112.5 salt | 5.484 building materials |
+| Mega sausage maker (1850) | 2,109 sausages | 843.8 meat, 421.9 salt | 20.57 building materials |
+| Big bakery | 262.5 bread | 87.5 wheat | 11.25 refined sugar (from 1800), 11.25 cocoa, 0.3128 building materials |
+| Mega bakery | 984.4 bread | 328.1 wheat | 42.19 refined sugar (from 1800), 42.19 cocoa, 1.173 building materials |
+| Big tofu maker | 150 tofu | 60 soybeans | 0.84 building materials |
+| Mega tofu maker | 562.5 tofu | 225 soybeans | 3.15 building materials |
+| Big miso maker | 150 miso | 27 soybeans, 16.5 rice, 10.95 salt | 1.158 building materials |
+| Mega miso maker | 562.5 miso | 101.2 soybeans, 61.88 rice, 41.06 salt | 4.341 building materials |
+| Big fish drying shed | 150 dried fish | 60 fish, 15 salt | 1.451 building materials |
+| Mega fish drying shed | 562.5 dried fish | 225 fish, 56.25 salt | 5.442 building materials |
 | Mine (1700) | 20 coal |  | 6 planks (from wood demand 2), 1.5 machinery (from machines and tools demand 8), 3 fuel (from oil and fuel demand 11) |
 | Iron mine (era 2) | 15 iron ore |  | 1.5 machinery (from machines and tools demand 8), 3 fuel (from oil and fuel demand 11) |
 | Copper mine (era 4) | 19 copper |  | 3 fuel (from oil and fuel demand 11) |
@@ -703,177 +700,174 @@ window (H) lists the same.
 | Port |  |  | 6 fuel (from era 2) |
 | Big port |  |  | 12 fuel (from era 2) |
 | Mega port |  |  | 25 fuel (from era 2) |
-| Factory (1780) | 20 goods | 6.667 planks, 6.667 steel (from era 2) | 2 paper (from mail and press demand 10), 1 bricks, 1 cement (from era 3) |
-| Big factory (1780) | 60 goods | 28.2 steel (from era 2), 28.2 copper (from era 4) | 6 paper (from mail and press demand 10), 3 bricks, 3 cement (from era 3) |
-| Mega factory (1780) | 170 goods | 47.6 steel (from era 2), 23.8 copper (from era 4), 23.8 machinery (from era 3) | 17 paper (from mail and press demand 10), 8 bricks, 8 cement (from era 3) |
-| Cannery (1810) | 200 cans | 60 fruit, 20 steel (from era 2) |  |
-| Textile mill (1780) | 25 clothes, 6 luxury goods | 62.5 fibre, 9 silk |  |
-| Furniture maker | 12 furniture | 13.2 planks | 6 wax, 6 leather (from textiles and household demand 9) |
-| Tool works (era 3) | 50 tools | 50 steel (from era 2) |  |
-| Winery | 1.8 wine | 14.4 grapes | 3.6 barrels |
-| Barrel maker | 25 barrels | 12.25 planks |  |
-| Refinery (era 2) | 600 fuel | 600 oil (from era 2) |  |
-| Chemical works (era 3) | 60 chemicals, 30 fertiliser | 26.4 salt, 26.4 boiler fuel | 15 limestone |
-| Nitrogen works (era 3) | 60 fertiliser | 60 gas (from era 2) |  |
-| Electronics plant (era 6) | 30 electronics | 14.4 copper (from era 4), 14.4 chemicals (from era 3) | 1.5 silver |
-| Car factory (era 4) | 12 cars | 39.6 steel (from era 2), 16.32 fuel (from era 2) | 12 leather (from vehicles demand 12), 2.4 castings (from 1800) |
-| Crystal glassworks (1700) | 2 luxury goods | 5 glass, 2.5 sand |  |
-| Piano factory (1820) | 4 luxury goods | 2.28 planks, 1.12 castings (from 1800), 0.56 fibre |  |
-| Chocolate factory (1830) | 1 luxury goods | 2.2 cocoa, 1.1 refined sugar (from 1800), 1.1 milk |  |
-| Gun factory (era 2) | 60 guns | 32.4 steel (from era 2), 16.2 planks |  |
-| Tank factory (era 5) | 12 tanks | 72 steel (from era 2), 24 fuel (from era 2) |  |
-| Aircraft factory (era 5) | 12 planes | 36 steel (from era 2), 12 copper (from era 4), 12 fuel (from era 2), 12 electronics (from era 6) |  |
-| Steel mill (era 2) | 30 steel | 37.5 iron ore (from era 2), 75 coal (from 1700), 75 gas (from oil and fuel demand 13) |  |
-| Shipyard | 20 goods | 10.8 steel (from era 2), 5.4 planks |  |
-| Sawmill | 25 planks, 5 wood chips | 25 logs | 3 machinery (from era 3), 2 fuel (from oil and fuel demand 11) |
-| Soy sauce brewery | 17 soy sauce | 5.1 soybeans, 5.1 wheat, 2.04 salt |  |
-| Gasworks (era 2) | 40 gas | 20 coal (from 1700) |  |
-| Potter | 25 pots | 12.5 clay |  |
-| Tile works | 20 stove tiles | 10 clay, 5 sand |  |
-| Foundry (1800) | 5 castings | 1.9 iron ore (from era 2), 0.95 sand |  |
-| Dairy | 70 dairy products | 46.2 milk |  |
+| Factory (1780) | 20 goods | 6.667 planks, 6.667 steel (from era 2) | 2 paper (from mail and press demand 10), 1.8 building materials |
+| Big factory (1780) | 60 goods | 28.2 steel (from era 2), 28.2 copper (from era 4) | 6 paper (from mail and press demand 10), 6.051 building materials |
+| Mega factory (1780) | 170 goods | 47.6 steel (from era 2), 23.8 copper (from era 4), 23.8 machinery (from era 3) | 17 paper (from mail and press demand 10), 17.81 building materials |
+| Cannery (1810) | 200 cans | 60 fruit, 20 steel (from era 2) | 3.115 building materials |
+| Textile mill (1780) | 25 clothes, 6 luxury goods | 62.5 fibre, 9 silk | 1.562 building materials |
+| Furniture maker | 12 furniture | 13.2 planks | 6 wax, 6 leather (from textiles and household demand 9), 0.696 building materials |
+| Tool works (era 3) | 50 tools | 50 steel (from era 2) | 5.75 building materials |
+| Winery | 1.8 wine | 14.4 grapes | 3.6 barrels, 0.4797 building materials |
+| Barrel maker | 25 barrels | 12.25 planks | 0.3237 building materials |
+| Refinery (era 2) | 600 fuel | 600 oil (from era 2) | 11.25 building materials |
+| Chemical works (era 3) | 60 chemicals, 30 fertiliser | 26.4 salt, 26.4 boiler fuel | 15 limestone, 1.55 building materials |
+| Nitrogen works (era 3) | 60 fertiliser | 60 gas (from era 2) | 0.795 building materials |
+| Electronics plant (era 6) | 30 electronics | 14.4 copper (from era 4), 14.4 chemicals (from era 3) | 1.5 silver, 2.979 building materials |
+| Car factory (era 4) | 12 cars | 39.6 steel (from era 2), 16.32 fuel (from era 2) | 12 leather (from vehicles demand 12), 2.4 castings (from 1800), 31.75 building materials |
+| Crystal glassworks (1700) | 2 luxury goods | 5 glass, 2.5 sand | 0.3844 building materials |
+| Piano factory (1820) | 4 luxury goods | 2.28 planks, 1.12 castings (from 1800), 0.56 fibre | 0.6908 building materials |
+| Chocolate factory (1830) | 1 luxury goods | 2.2 cocoa, 1.1 refined sugar (from 1800), 1.1 milk | 0.1983 building materials |
+| Gun factory (era 2) | 60 guns | 32.4 steel (from era 2), 16.2 planks | 5.127 building materials |
+| Tank factory (era 5) | 12 tanks | 72 steel (from era 2), 24 fuel (from era 2) | 54.12 building materials |
+| Aircraft factory (era 5) | 12 planes | 36 steel (from era 2), 12 copper (from era 4), 12 fuel (from era 2), 12 electronics (from era 6) | 77.73 building materials |
+| Steel mill (era 2) | 30 steel | 37.5 iron ore (from era 2), 75 coal (from 1700), 75 gas (from oil and fuel demand 13) | 1.819 building materials |
+| Shipyard | 20 goods | 10.8 steel (from era 2), 5.4 planks | 1.959 building materials |
+| Sawmill | 25 planks, 5 wood chips | 25 logs | 3 machinery (from era 3), 2 fuel (from oil and fuel demand 11), 0.2062 building materials |
+| Soy sauce brewery | 17 soy sauce | 5.1 soybeans, 5.1 wheat, 2.04 salt | 0.1715 building materials |
+| Gasworks (era 2) | 40 gas | 20 coal (from 1700) | 0.3 building materials |
+| Potter | 25 pots | 12.5 clay | 0.1359 building materials |
+| Tile works | 20 stove tiles | 10 clay, 5 sand | 0.3325 building materials |
+| Foundry (1800) | 5 castings | 1.9 iron ore (from era 2), 0.95 sand | 0.1212 building materials |
+| Dairy | 70 dairy products | 46.2 milk | 0.4301 building materials |
 | Railway works |  | 120 steel (from era 2) | 4 castings (from 1800) |
-| Machine works (era 3) | 25 machinery | 18.75 steel (from era 2), 9.375 copper (from era 4) | 1.25 castings (from 1800) |
-| Brickworks | 13 bricks | 55.9 clay | 13 heating |
-| Cement works (era 3) | 9 cement | 45 limestone | 9 heating |
-| Glassworks | 40 glass | 20 sand | 10 heating, 10 limestone |
-| Brewery | 22 beer | 7.333 hops | 2.2 barrels (from wood demand 4) |
-| Distillery (1600) | 2 vodka | 10 potatoes | 0.8 glass |
-| Sake brewery | 10 sake | 20 rice |  |
-| Tannery | 25 leather | 12.5 livestock | 6.25 limestone |
-| Shoe factory (1850) | 12 shoes | 14.4 leather | 6 wax |
-| Plastics works (era 6) | 60 plastics | 21 oil (from era 2), 21 chemicals (from era 3) |  |
-| Appliance factory (era 6) | 20 appliances | 6.4 steel (from era 2), 3.2 copper (from era 4), 3.2 plastics (from era 6), 1.6 electronics (from era 6) |  |
-| Paper mill (1150) | 60 paper | 11.4 wood chips | 15 chemicals (from era 3) |
-| Printing works (1600) | 300 newspapers | 60 paper (from 1150) |  |
-| Sugar refinery (1800) | 10 refined sugar | 9 sugar | 6.667 heating, 1 paper (from 1150), 1 limestone |
-| Porcelain works (1710) | 20 porcelain | 42 clay | 5 heating |
-| Butcher (1600) | 300 meat | 30 cattle, 40 pigs, 36.36 sheep, 150 chickens |  |
-| Power plant (era 3) | 3,000 electricity | 100 coal (from 1700) |  |
-| Diesel power plant (era 5) | 3,000 electricity | 60 fuel (from era 2) |  |
-| Gas power plant (era 6) | 3,000 electricity | 250 gas (from era 2) |  |
-| Battery gigafactory |  | 200 chemicals (from era 3), 120 electronics (from era 6), 120 steel (from era 2) | 200 copper (from era 4) |
-| Juice works (1870) | 60 juice | 24.6 fruit, 24.6 glass, 12.3 plastics (from era 6) | 3 refined sugar (from 1800) |
-| Big juice works (1870) | 225 juice | 92.25 fruit, 92.25 glass, 46.12 plastics (from era 6) | 11.25 refined sugar (from 1800) |
-| Mega juice works (1870) | 843.8 juice | 345.9 fruit, 345.9 glass, 173 plastics (from era 6) | 42.19 refined sugar (from 1800) |
-| Cola bottling plant | 60 cola | 9.18 refined sugar (from 1800), 3.6 chemicals (from era 3), 1.8 coffee (from 1700) | 12 glass |
-| Big steel mill (era 2) | 75 steel | 93.75 iron ore (from era 2), 187.5 coal (from 1700), 187.5 gas (from oil and fuel demand 13) |  |
-| Mega steel mill (era 2) | 187.5 steel | 234.4 iron ore (from era 2), 468.8 coal (from 1700), 468.8 gas (from oil and fuel demand 13) |  |
-| Big potter | 62.5 pots | 31.25 clay |  |
-| Mega potter | 156.2 pots | 78.12 clay |  |
-| Big tile works | 50 stove tiles | 25 clay, 12.5 sand |  |
-| Mega tile works | 125 stove tiles | 62.5 clay, 31.25 sand |  |
-| Big foundry (1800) | 12.5 castings | 4.75 iron ore (from era 2), 2.375 sand |  |
-| Mega foundry (1800) | 31.25 castings | 11.88 iron ore (from era 2), 5.938 sand |  |
-| Big dairy | 262.5 dairy products | 173.2 milk |  |
-| Mega dairy | 984.4 dairy products | 649.7 milk |  |
-| Big gun factory (era 2) | 150 guns | 81 steel (from era 2), 40.5 planks |  |
-| Mega gun factory (era 2) | 375 guns | 202.5 steel (from era 2), 101.2 planks |  |
-| Big tank factory (era 5) | 30 tanks | 180 steel (from era 2), 60 fuel (from era 2) |  |
-| Mega tank factory (era 5) | 75 tanks | 450 steel (from era 2), 150 fuel (from era 2) |  |
-| Big aircraft factory (era 5) | 30 planes | 90 steel (from era 2), 30 copper (from era 4), 30 fuel (from era 2), 30 electronics (from era 6) |  |
-| Mega aircraft factory (era 5) | 75 planes | 225 steel (from era 2), 75 copper (from era 4), 75 fuel (from era 2), 75 electronics (from era 6) |  |
-| Big cannery (1810) | 750 cans | 225 fruit, 75 steel (from era 2) |  |
-| Mega cannery (1810) | 2,812 cans | 843.8 fruit, 281.2 steel (from era 2) |  |
-| Big textile mill (1780) | 62.5 clothes, 15 luxury goods | 156.2 fibre, 22.5 silk |  |
-| Mega textile mill (1780) | 156.2 clothes, 37.5 luxury goods | 390.6 fibre, 56.25 silk |  |
-| Big furniture maker | 30 furniture | 33 planks | 15 wax, 15 leather (from textiles and household demand 9) |
-| Mega furniture maker | 75 furniture | 82.5 planks | 37.5 wax, 37.5 leather (from textiles and household demand 9) |
-| Big tool works (era 3) | 125 tools | 125 steel (from era 2) |  |
-| Mega tool works (era 3) | 312.5 tools | 312.5 steel (from era 2) |  |
-| Big barrel maker | 62.5 barrels | 30.62 planks |  |
-| Mega barrel maker | 156.2 barrels | 76.56 planks |  |
-| Big winery | 4.5 wine | 36 grapes | 9 barrels |
-| Mega winery | 11.25 wine | 90 grapes | 22.5 barrels |
-| Big refinery (era 2) | 1,500 fuel | 1,500 oil (from era 2) |  |
-| Mega refinery (era 2) | 3,750 fuel | 3,750 oil (from era 2) |  |
-| Big chemical works (era 3) | 150 chemicals, 75 fertiliser | 66 salt, 66 boiler fuel | 37.5 limestone |
-| Mega chemical works (era 3) | 375 chemicals, 187.5 fertiliser | 165 salt, 165 boiler fuel | 93.75 limestone |
-| Big electronics plant (era 6) | 75 electronics | 36 copper (from era 4), 36 chemicals (from era 3) | 3.75 silver |
-| Mega electronics plant (era 6) | 187.5 electronics | 90 copper (from era 4), 90 chemicals (from era 3) | 9.375 silver |
-| Big car factory (era 4) | 30 cars | 99 steel (from era 2), 40.8 fuel (from era 2) | 30 leather (from vehicles demand 12), 6 castings (from 1800) |
-| Mega car factory (era 4) | 75 cars | 247.5 steel (from era 2), 102 fuel (from era 2) | 75 leather (from vehicles demand 12), 15 castings (from 1800) |
-| Big machine works (era 3) | 62.5 machinery | 46.88 steel (from era 2), 23.44 copper (from era 4) | 3.125 castings (from 1800) |
-| Mega machine works (era 3) | 156.2 machinery | 117.2 steel (from era 2), 58.59 copper (from era 4) | 7.812 castings (from 1800) |
-| Big brickworks | 32.5 bricks | 139.8 clay | 32.5 heating |
-| Mega brickworks | 81.25 bricks | 349.4 clay | 81.25 heating |
-| Big cement works (era 3) | 22.5 cement | 112.5 limestone | 22.5 heating |
-| Mega cement works (era 3) | 56.25 cement | 281.2 limestone | 56.25 heating |
-| Big glassworks | 100 glass | 50 sand | 25 heating, 25 limestone |
-| Mega glassworks | 250 glass | 125 sand | 62.5 heating, 62.5 limestone |
-| Big brewery | 55 beer | 18.33 hops | 5.5 barrels (from wood demand 4) |
-| Mega brewery | 137.5 beer | 45.83 hops | 13.75 barrels (from wood demand 4) |
-| Big distillery (1600) | 5 vodka | 25 potatoes | 2 glass |
-| Mega distillery (1600) | 12.5 vodka | 62.5 potatoes | 5 glass |
-| Big sake brewery | 25 sake | 50 rice |  |
-| Mega sake brewery | 62.5 sake | 125 rice |  |
-| Big soy sauce brewery | 63.75 soy sauce | 19.12 soybeans, 19.12 wheat, 7.65 salt |  |
-| Mega soy sauce brewery | 239.1 soy sauce | 71.72 soybeans, 71.72 wheat, 28.69 salt |  |
-| Big tannery | 62.5 leather | 31.25 livestock | 15.62 limestone |
-| Mega tannery | 156.2 leather | 78.12 livestock | 39.06 limestone |
-| Big butcher (1600) | 1,125 meat | 112.5 cattle, 150 pigs, 136.4 sheep, 562.5 chickens |  |
-| Mega butcher (1600) | 4,219 meat | 421.9 cattle, 562.5 pigs, 511.4 sheep, 2,109 chickens |  |
-| Big shoe factory (1850) | 30 shoes | 36 leather | 15 wax |
-| Mega shoe factory (1850) | 75 shoes | 90 leather | 37.5 wax |
-| Big plastics works (era 6) | 150 plastics | 52.5 oil (from era 2), 52.5 chemicals (from era 3) |  |
-| Mega plastics works (era 6) | 375 plastics | 131.2 oil (from era 2), 131.2 chemicals (from era 3) |  |
-| Big appliance factory (era 6) | 50 appliances | 16 steel (from era 2), 8 copper (from era 4), 8 plastics (from era 6), 4 electronics (from era 6) |  |
-| Mega appliance factory (era 6) | 125 appliances | 40 steel (from era 2), 20 copper (from era 4), 20 plastics (from era 6), 10 electronics (from era 6) |  |
-| Big paper mill (1150) | 150 paper | 28.5 wood chips | 37.5 chemicals (from era 3) |
-| Mega paper mill (1150) | 375 paper | 71.25 wood chips | 93.75 chemicals (from era 3) |
-| Big printing works (1600) | 750 newspapers | 150 paper (from 1150) |  |
-| Mega printing works (1600) | 1,875 newspapers | 375 paper (from 1150) |  |
-| Big sugar refinery (1800) | 25 refined sugar | 22.5 sugar | 16.67 heating, 2.5 paper (from 1150), 2.5 limestone |
-| Mega sugar refinery (1800) | 62.5 refined sugar | 56.25 sugar | 41.67 heating, 6.25 paper (from 1150), 6.25 limestone |
-| Big gasworks (era 2) | 100 gas | 50 coal (from 1700) |  |
-| Mega gasworks (era 2) | 250 gas | 125 coal (from 1700) |  |
-| Big porcelain works (1710) | 50 porcelain | 105 clay | 12.5 heating |
-| Mega porcelain works (1710) | 125 porcelain | 262.5 clay | 31.25 heating |
-| Skyscraper |  | 15 goods, 3 clothes (from 1780), 8.8 wine, 12 fuel (from era 2), 20 electronics (from era 6), 6 glass, 4.4 cement (from era 3), 12 paper (from 1150), 3 appliances (from era 6), 1.2 porcelain, 1.2 luxury goods (from 1700) | 6 hot drinks (from 1700), 3 furniture, 12 newspapers (from 1600) |
+| Machine works (era 3) | 25 machinery | 18.75 steel (from era 2), 9.375 copper (from era 4) | 1.25 castings (from 1800), 3.828 building materials |
+| Brickworks | 13 bricks | 55.9 clay | 13 heating, 0.5273 building materials |
+| Cement works (era 3) | 9 cement | 45 limestone | 9 heating, 1.001 building materials |
+| Glassworks | 40 glass | 20 sand | 10 heating, 10 limestone, 0.475 building materials |
+| Brewery | 22 beer | 7.333 hops | 2.2 barrels (from wood demand 4), 0.09625 building materials |
+| Distillery (1600) | 2 vodka | 10 potatoes | 0.8 glass, 0.16 building materials |
+| Sake brewery | 10 sake | 20 rice | 0.1065 building materials |
+| Tannery | 25 leather | 12.5 livestock | 6.25 limestone, 0.4344 building materials |
+| Shoe factory (1850) | 12 shoes | 14.4 leather | 6 wax, 1.151 building materials |
+| Plastics works (era 6) | 60 plastics | 21 oil (from era 2), 21 chemicals (from era 3) | 2.104 building materials |
+| Appliance factory (era 6) | 20 appliances | 6.4 steel (from era 2), 3.2 copper (from era 4), 3.2 plastics (from era 6), 1.6 electronics (from era 6) | 4.566 building materials |
+| Paper mill (1150) | 60 paper | 11.4 wood chips | 15 chemicals (from era 3), 0.537 building materials |
+| Printing works (1600) | 300 newspapers | 60 paper (from 1150) | 1.643 building materials |
+| Sugar refinery (1800) | 10 refined sugar | 9 sugar | 6.667 heating, 1 paper (from 1150), 1 limestone, 0.2482 building materials |
+| Porcelain works (1710) | 20 porcelain | 42 clay | 5 heating, 0.3287 building materials |
+| Butcher (1600) | 300 meat | 30 cattle, 40 pigs, 36.36 sheep, 150 chickens | 0.75 building materials |
+| Power plant (era 3) | 3,000 electricity | 100 coal (from 1700) | 1.25 building materials |
+| Diesel power plant (era 5) | 3,000 electricity | 60 fuel (from era 2) | 1.35 building materials |
+| Gas power plant (era 6) | 3,000 electricity | 250 gas (from era 2) | 2 building materials |
+| Battery gigafactory |  | 120 steel (from era 2), 120 electronics (from era 6), 200 chemicals (from era 3) | 200 copper (from era 4) |
+| Juice works (1870) | 60 juice | 24.6 fruit, 24.6 glass, 12.3 plastics (from era 6) | 3 refined sugar (from 1800), 1.317 building materials |
+| Big juice works (1870) | 225 juice | 92.25 fruit, 92.25 glass, 46.12 plastics (from era 6) | 11.25 refined sugar (from 1800), 4.94 building materials |
+| Mega juice works (1870) | 843.8 juice | 345.9 fruit, 345.9 glass, 173 plastics (from era 6) | 42.19 refined sugar (from 1800), 18.53 building materials |
+| Cola bottling plant | 60 cola | 9.18 refined sugar (from 1800), 3.6 chemicals (from era 3), 1.8 coffee (from 1700) | 12 glass, 1.239 building materials |
+| Big steel mill (era 2) | 75 steel | 93.75 iron ore (from era 2), 187.5 coal (from 1700), 187.5 gas (from oil and fuel demand 13) | 4.547 building materials |
+| Mega steel mill (era 2) | 187.5 steel | 234.4 iron ore (from era 2), 468.8 coal (from 1700), 468.8 gas (from oil and fuel demand 13) | 11.37 building materials |
+| Big potter | 62.5 pots | 31.25 clay | 0.3398 building materials |
+| Mega potter | 156.2 pots | 78.12 clay | 0.8496 building materials |
+| Big tile works | 50 stove tiles | 25 clay, 12.5 sand | 0.8313 building materials |
+| Mega tile works | 125 stove tiles | 62.5 clay, 31.25 sand | 2.078 building materials |
+| Big foundry (1800) | 12.5 castings | 4.75 iron ore (from era 2), 2.375 sand | 0.303 building materials |
+| Mega foundry (1800) | 31.25 castings | 11.88 iron ore (from era 2), 5.938 sand | 0.7576 building materials |
+| Big dairy | 262.5 dairy products | 173.2 milk | 1.613 building materials |
+| Mega dairy | 984.4 dairy products | 649.7 milk | 6.049 building materials |
+| Big gun factory (era 2) | 150 guns | 81 steel (from era 2), 40.5 planks | 12.82 building materials |
+| Mega gun factory (era 2) | 375 guns | 202.5 steel (from era 2), 101.2 planks | 32.04 building materials |
+| Big tank factory (era 5) | 30 tanks | 180 steel (from era 2), 60 fuel (from era 2) | 135.3 building materials |
+| Mega tank factory (era 5) | 75 tanks | 450 steel (from era 2), 150 fuel (from era 2) | 338.2 building materials |
+| Big aircraft factory (era 5) | 30 planes | 90 steel (from era 2), 30 copper (from era 4), 30 fuel (from era 2), 30 electronics (from era 6) | 194.3 building materials |
+| Mega aircraft factory (era 5) | 75 planes | 225 steel (from era 2), 75 copper (from era 4), 75 fuel (from era 2), 75 electronics (from era 6) | 485.8 building materials |
+| Big cannery (1810) | 750 cans | 225 fruit, 75 steel (from era 2) | 11.68 building materials |
+| Mega cannery (1810) | 2,812 cans | 843.8 fruit, 281.2 steel (from era 2) | 43.8 building materials |
+| Big textile mill (1780) | 62.5 clothes, 15 luxury goods | 156.2 fibre, 22.5 silk | 3.906 building materials |
+| Mega textile mill (1780) | 156.2 clothes, 37.5 luxury goods | 390.6 fibre, 56.25 silk | 9.766 building materials |
+| Big furniture maker | 30 furniture | 33 planks | 15 wax, 15 leather (from textiles and household demand 9), 1.74 building materials |
+| Mega furniture maker | 75 furniture | 82.5 planks | 37.5 wax, 37.5 leather (from textiles and household demand 9), 4.35 building materials |
+| Big tool works (era 3) | 125 tools | 125 steel (from era 2) | 14.38 building materials |
+| Mega tool works (era 3) | 312.5 tools | 312.5 steel (from era 2) | 35.94 building materials |
+| Big barrel maker | 62.5 barrels | 30.62 planks | 0.8094 building materials |
+| Mega barrel maker | 156.2 barrels | 76.56 planks | 2.023 building materials |
+| Big winery | 4.5 wine | 36 grapes | 9 barrels, 1.199 building materials |
+| Mega winery | 11.25 wine | 90 grapes | 22.5 barrels, 2.998 building materials |
+| Big refinery (era 2) | 1,500 fuel | 1,500 oil (from era 2) | 28.12 building materials |
+| Mega refinery (era 2) | 3,750 fuel | 3,750 oil (from era 2) | 70.31 building materials |
+| Big chemical works (era 3) | 150 chemicals, 75 fertiliser | 66 salt, 66 boiler fuel | 37.5 limestone, 3.874 building materials |
+| Mega chemical works (era 3) | 375 chemicals, 187.5 fertiliser | 165 salt, 165 boiler fuel | 93.75 limestone, 9.686 building materials |
+| Big electronics plant (era 6) | 75 electronics | 36 copper (from era 4), 36 chemicals (from era 3) | 3.75 silver, 7.447 building materials |
+| Mega electronics plant (era 6) | 187.5 electronics | 90 copper (from era 4), 90 chemicals (from era 3) | 9.375 silver, 18.62 building materials |
+| Big car factory (era 4) | 30 cars | 99 steel (from era 2), 40.8 fuel (from era 2) | 30 leather (from vehicles demand 12), 6 castings (from 1800), 79.37 building materials |
+| Mega car factory (era 4) | 75 cars | 247.5 steel (from era 2), 102 fuel (from era 2) | 75 leather (from vehicles demand 12), 15 castings (from 1800), 198.4 building materials |
+| Big machine works (era 3) | 62.5 machinery | 46.88 steel (from era 2), 23.44 copper (from era 4) | 3.125 castings (from 1800), 9.57 building materials |
+| Mega machine works (era 3) | 156.2 machinery | 117.2 steel (from era 2), 58.59 copper (from era 4) | 7.812 castings (from 1800), 23.93 building materials |
+| Big brickworks | 32.5 bricks | 139.8 clay | 32.5 heating, 1.318 building materials |
+| Mega brickworks | 81.25 bricks | 349.4 clay | 81.25 heating, 3.296 building materials |
+| Big cement works (era 3) | 22.5 cement | 112.5 limestone | 22.5 heating, 2.503 building materials |
+| Mega cement works (era 3) | 56.25 cement | 281.2 limestone | 56.25 heating, 6.258 building materials |
+| Big glassworks | 100 glass | 50 sand | 25 heating, 25 limestone, 1.188 building materials |
+| Mega glassworks | 250 glass | 125 sand | 62.5 heating, 62.5 limestone, 2.969 building materials |
+| Big brewery | 55 beer | 18.33 hops | 5.5 barrels (from wood demand 4), 0.2406 building materials |
+| Mega brewery | 137.5 beer | 45.83 hops | 13.75 barrels (from wood demand 4), 0.6016 building materials |
+| Big distillery (1600) | 5 vodka | 25 potatoes | 2 glass, 0.4 building materials |
+| Mega distillery (1600) | 12.5 vodka | 62.5 potatoes | 5 glass, 1 building materials |
+| Big sake brewery | 25 sake | 50 rice | 0.2662 building materials |
+| Mega sake brewery | 62.5 sake | 125 rice | 0.6656 building materials |
+| Big soy sauce brewery | 63.75 soy sauce | 19.12 soybeans, 19.12 wheat, 7.65 salt | 0.6431 building materials |
+| Mega soy sauce brewery | 239.1 soy sauce | 71.72 soybeans, 71.72 wheat, 28.69 salt | 2.412 building materials |
+| Big tannery | 62.5 leather | 31.25 livestock | 15.62 limestone, 1.086 building materials |
+| Mega tannery | 156.2 leather | 78.12 livestock | 39.06 limestone, 2.715 building materials |
+| Big butcher (1600) | 1,125 meat | 112.5 cattle, 150 pigs, 136.4 sheep, 562.5 chickens | 2.812 building materials |
+| Mega butcher (1600) | 4,219 meat | 421.9 cattle, 562.5 pigs, 511.4 sheep, 2,109 chickens | 10.55 building materials |
+| Big shoe factory (1850) | 30 shoes | 36 leather | 15 wax, 2.877 building materials |
+| Mega shoe factory (1850) | 75 shoes | 90 leather | 37.5 wax, 7.192 building materials |
+| Big plastics works (era 6) | 150 plastics | 52.5 oil (from era 2), 52.5 chemicals (from era 3) | 5.259 building materials |
+| Mega plastics works (era 6) | 375 plastics | 131.2 oil (from era 2), 131.2 chemicals (from era 3) | 13.15 building materials |
+| Big appliance factory (era 6) | 50 appliances | 16 steel (from era 2), 8 copper (from era 4), 8 plastics (from era 6), 4 electronics (from era 6) | 11.41 building materials |
+| Mega appliance factory (era 6) | 125 appliances | 40 steel (from era 2), 20 copper (from era 4), 20 plastics (from era 6), 10 electronics (from era 6) | 28.54 building materials |
+| Big paper mill (1150) | 150 paper | 28.5 wood chips | 37.5 chemicals (from era 3), 1.343 building materials |
+| Mega paper mill (1150) | 375 paper | 71.25 wood chips | 93.75 chemicals (from era 3), 3.356 building materials |
+| Big printing works (1600) | 750 newspapers | 150 paper (from 1150) | 4.106 building materials |
+| Mega printing works (1600) | 1,875 newspapers | 375 paper (from 1150) | 10.27 building materials |
+| Big sugar refinery (1800) | 25 refined sugar | 22.5 sugar | 16.67 heating, 2.5 paper (from 1150), 2.5 limestone, 0.6206 building materials |
+| Mega sugar refinery (1800) | 62.5 refined sugar | 56.25 sugar | 41.67 heating, 6.25 paper (from 1150), 6.25 limestone, 1.552 building materials |
+| Big gasworks (era 2) | 100 gas | 50 coal (from 1700) | 0.75 building materials |
+| Mega gasworks (era 2) | 250 gas | 125 coal (from 1700) | 1.875 building materials |
+| Big porcelain works (1710) | 50 porcelain | 105 clay | 12.5 heating, 0.8219 building materials |
+| Mega porcelain works (1710) | 125 porcelain | 262.5 clay | 31.25 heating, 2.055 building materials |
+| Skyscraper |  | 337.5 food, 300 heating, 300 building materials, 300 common goods, 30 luxury goods (from 1700), 60 fuel (from vehicles demand 1), 9 appliances (from era 6) | 337.5 food, 300 heating, 300 building materials, 300 common goods, 30 luxury goods (from 1700), 60 fuel (from vehicles demand 1), 9 appliances (from era 6), 30 soy sauce, 60 salt, 42 goods, 60 hot drinks (from 1700), 18 tools (from era 3), 6 cars (from era 4), 60 newspapers (from 1600), 60 refined sugar (from 1800), 20 furniture, 90 cola, 20 electronics (from era 6), 12 paper (from 1150), 24 faith, 144 entertainment |
 | Car dealer (era 4) |  | 12 cars (from era 4) | 6 rubber (from era 4) |
-| Jeweller | 10 luxury goods | 10 precious metals |  |
+| Jeweller | 10 luxury goods | 10 precious metals | 1.95 building materials |
 | Mint |  | 12 bullion | 6 copper (from era 4), 6 paper (from 1150) |
-| Sculptor | 1 luxury goods | 15 limestone |  |
-| Fashion house (1858) | 4 luxury goods | 0.6 clothes (from 1780), 0.3 shoes (from 1850) | 2 furs |
-| Perfumery (1700) | 2 luxury goods | 1.1 incense, 1.1 chemicals (from era 3), 1.1 glass |  |
-| Carpet weaver (1700) | 3 luxury goods | 12 fibre |  |
-| Clock maker (1880) | 3 luxury goods | 6 copper (from era 4), 3 glass | 0.15 precious metals |
-| Mirror maker (1700) | 3 luxury goods | 7.2 glass | 0.15 precious metals |
-| Saddler | 3 luxury goods | 12 leather |  |
-| Manor |  | 60 food, 6 heating, 4 wine, 1.3 luxury goods (from 1700) | 2 furniture, 0.5 furs, 3 cola (from food and drink demand 13) |
-| Theatre |  | 6 clothes (from 1780), 3 glass, 3 paper (from 1150) | 3 wax, 1 luxury goods (from 1700) |
-| Hospital (1850) |  | 185 food, 18 heating, 37 chemicals (from era 3), 18 glass | 37 wax |
-| Space center |  | 200 electronics (from era 6), 600 fuel (from era 2), 200 food |  |
+| Sculptor | 1 luxury goods | 15 limestone | 0.2037 building materials |
+| Fashion house (1858) | 4 luxury goods | 0.6 clothes (from 1780), 0.3 shoes (from 1850) | 2 furs, 0.6965 building materials |
+| Perfumery (1700) | 2 luxury goods | 1.1 incense, 1.1 chemicals (from era 3), 1.1 glass | 0.3874 building materials |
+| Carpet weaver (1700) | 3 luxury goods | 12 fibre | 0.6075 building materials |
+| Clock maker (1880) | 3 luxury goods | 6 copper (from era 4), 3 glass | 0.15 precious metals, 0.609 building materials |
+| Mirror maker (1700) | 3 luxury goods | 7.2 glass | 0.15 precious metals, 0.5631 building materials |
+| Saddler | 3 luxury goods | 12 leather | 0.6465 building materials |
+| Manor |  | 60 food, 3 luxury goods (from 1700), 8 alcohol, 6 heating | 2 furniture, 0.5 furs, 3 cola (from food and drink demand 13) |
+| Theatre | 561 entertainment | 6 clothes (from 1780), 3 glass, 3 paper (from 1150) | 3 wax, 1 luxury goods (from 1700), 0.8415 building materials |
+| Hospital (1850) |  | 185 food, 37 chemicals (from era 3), 40 common goods, 18 heating, 18 glass | 37 wax |
+| Space center |  | 200 electronics (from era 6), 600 fuel (from era 2), 2 planes (from era 5), 200 food |  |
 | Pear Company headquarters |  | 300 electronics (from era 6), 600 food |  |
 | Royal palace |  | 120 food, 30 wine, 12 porcelain | 12 furniture, 12 wax |
-| Spa resort |  | 60 food, 12 wine | 12 beer, 12 newspapers (from 1600) |
-| World's Fair hall |  | 120 goods, 60 glass, 60 steel (from era 2) |  |
-| Film studio |  | 30 chemicals (from era 3), 30 clothes (from 1780), 20 electronics (from era 6) |  |
-| Amusement park |  | 120 food, 30 fuel (from era 2) | 60 beer |
-| Olympic stadium |  | 300 food | 120 beer, 120 newspapers (from 1600) |
-| Tavern |  | 23 alcohol | 19 food |
-| Department store (1950) |  | 1.6 clothes (from 1780), 1.6 shoes (from 1850), 3 porcelain, 6 appliances (from era 6) | 0.81 furniture |
-| Hotel (1900) |  | 50 food, 1.7 wine | 6 beer, 6 newspapers (from 1600), 0.55 luxury goods (from 1700) |
-| Club (1900) |  | 50 alcohol | 3 chemicals (from era 3) |
-| Sushi hut |  | 40 fish, 40 rice | 6 soy sauce |
-| Builder's yard |  | 4 bricks, 4 cement (from era 3), 12 glass | 40 planks |
-| Filling station (1920) |  | 2.4 fuel (from era 2) |  |
-| Big carpet weaver (1700) | 7.5 luxury goods | 30 fibre |  |
-| Mega carpet weaver (1700) | 18.75 luxury goods | 75 fibre |  |
-| Big clock maker (1880) | 7.5 luxury goods | 15 copper (from era 4), 7.5 glass | 0.375 precious metals |
-| Mega clock maker (1880) | 18.75 luxury goods | 37.5 copper (from era 4), 18.75 glass | 0.9375 precious metals |
-| Big mirror maker (1700) | 7.5 luxury goods | 18 glass | 0.375 precious metals |
-| Mega mirror maker (1700) | 18.75 luxury goods | 45 glass | 0.9375 precious metals |
-| Big saddler | 7.5 luxury goods | 30 leather |  |
-| Mega saddler | 18.75 luxury goods | 75 leather |  |
-| Military outpost (1800) |  | 35 guns (from era 2), 20 cars (from era 4), 12 clothes (from 1780), 12 shoes (from 1850) |  |
-| Military base (1800) |  | 110 guns (from era 2), 60 cars (from era 4), 20 planes (from era 5), 36 clothes (from 1780), 36 shoes (from 1850) |  |
-| Headquarters (1800) |  | 300 guns (from era 2), 110 cars (from era 4), 60 planes (from era 5), 60 tanks (from era 5), 100 clothes (from 1780), 100 shoes (from 1850) |  |
+| Spa resort |  | 60 food, 12 alcohol | 12 beer, 12 newspapers (from 1600) |
+| World's Fair hall |  | 120 goods, 40 electronics (from era 6), 2 cars (from era 4), 10 luxury goods (from 1700), 1 planes (from era 5), 60 common goods |  |
+| Film studio |  | 30 clothes (from 1780), 20 electronics (from era 6), 30 chemicals (from era 3) |  |
+| Amusement park | 1,065 entertainment | 120 food, 60 beer, 30 fuel (from era 2) | 1.597 building materials |
+| Olympic stadium | 1,365 entertainment | 300 food, 120 beer | 1.875 building materials |
+| Tavern | 109 entertainment | 23 alcohol | 19 food, 0.1636 building materials |
+| Hotel (1900) |  | 50 food, 1.7 alcohol | 6 beer, 6 newspapers (from 1600), 0.55 luxury goods (from 1700) |
+| Club (1900) | 238 entertainment | 50 alcohol | 3 chemicals (from era 3), 0.3568 building materials |
+| Sushi hut | 526 entertainment | 40 fish, 40 rice | 6 soy sauce, 0.789 building materials |
+| Big carpet weaver (1700) | 7.5 luxury goods | 30 fibre | 1.519 building materials |
+| Mega carpet weaver (1700) | 18.75 luxury goods | 75 fibre | 3.797 building materials |
+| Big clock maker (1880) | 7.5 luxury goods | 15 copper (from era 4), 7.5 glass | 0.375 precious metals, 1.522 building materials |
+| Mega clock maker (1880) | 18.75 luxury goods | 37.5 copper (from era 4), 18.75 glass | 0.9375 precious metals, 3.806 building materials |
+| Big mirror maker (1700) | 7.5 luxury goods | 18 glass | 0.375 precious metals, 1.408 building materials |
+| Mega mirror maker (1700) | 18.75 luxury goods | 45 glass | 0.9375 precious metals, 3.519 building materials |
+| Big saddler | 7.5 luxury goods | 30 leather | 1.616 building materials |
+| Mega saddler | 18.75 luxury goods | 75 leather | 4.041 building materials |
+| Military outpost (1800) |  | 35 guns (from era 2), 3 tanks (from era 5), 36 food, 10 cars (from era 4), 6 heating, 24 common goods |  |
+| Military base (1800) |  | 110 guns (from era 2), 20 tanks (from era 5), 20 planes (from era 5), 108 food, 60 cars (from era 4), 18 heating, 72 common goods |  |
+| Headquarters (1800) |  | 300 guns (from era 2), 60 tanks (from era 5), 60 planes (from era 5), 324 food, 110 cars (from era 4), 54 heating, 200 common goods |  |
 | Airport (1920) |  | 25 fuel (from era 2) |  |
-| Church |  | 1.2 wax | 1.2 incense |
-| Basilica |  | 20 wax | 12 incense |
-| Cathedral |  | 40 wax | 25 incense |
-| St. Peter's Basilica |  | 120 wax | 70 incense |
+| Church | 99 faith | 1.2 wax | 1.2 incense, 10 bread, 1 wine, 0.117 building materials |
+| Basilica | 1,230 faith | 20 wax | 12 incense, 30 bread, 3 wine, 1.53 building materials |
+| Cathedral | 2,512 faith | 40 wax | 25 incense, 100 bread, 10 wine, 3.112 building materials |
+| St. Peter's Basilica | 2.138e+05 faith, 100 wine, 3,000 bread, 2,000 fish | 120 wax, 70 incense, 5 bread, 2 fish |  |
 | Salt mine cathedral | 120 salt |  |  |
 <!-- end table -->
 
@@ -925,12 +919,15 @@ bakery more with refined sugar. An input that does not exist yet is left out of
 a recipe until its year: a big factory works on steel alone until copper comes in 1880, and a mega
 factory needs machinery only from 1870. Breweries take their wheat with the bakeries, distilleries
 their potatoes and sugar refineries their sugar before houses eat what is left. Homes burn
-logs, coal, diesel fuel, (from 1950) gas or electricity for heating, chemical works burn coal, oil
+logs, coal, (from 1950) gas or electricity for heating, logs only until the ninth level of coal
+demand, about 1890 (`DROPS`), and want diesel fuel for their cars as a need of its own; chemical works burn coal, oil
 or gas as boiler fuel, and coal, diesel and gas power plants burn coal, diesel fuel and gas into
 electricity, 3,000 units a month each (`POWER_PLANT_OUTPUT`), whatever they burn. Electricity goes
 only by wire (`WIRED`): a power plant hands it out as heating to the buildings around it like any
 good, the nearest first, but no station gathers or stores it, so no train carries it; bringing a
-power plant its fuel warms the town around it. A station hands out the dearest heating first, as it
+power plant its fuel warms the town around it. Faith and entertainment go the same way, from the
+churches and venues that make them to the homes around, and belong to no supply or demand tile, so
+what they are worth and how much of them is made and wanted never change (`UNTILED`). A station hands out the dearest heating first, as it
 does for every need. Cattle ranches and sheep farms eat a lot of wheat, alongside the bakeries and
 breweries, and their cattle and sheep go to tanneries and butchers. A butcher cuts from every
 animal its worth in meat, half as much again (`MEAT_WORTH`): ten units from a head of cattle, seven
@@ -944,38 +941,46 @@ doesn't join to another gathers and hands out nothing. Goods handed out on their
 player nothing.
 
 What a building needs comes in two lists, what it must get and its bonus goods. A home must get
-food and heating, and tenements and blocks of flats common goods too; everything else a home wants
-is a bonus. Other buildings take every special resource (iron ore, copper, gold, diamonds, oil,
-salt, grapes, coffee, rubber, incense), beer, newspapers and furniture as bonus goods
-(`BONUS_NEEDS`), and everything else they need they must get. Taverns and clubs need
-alcohol, any of beer, wine, vodka and sake; a tavern takes food as a bonus and a club a little of
-whatever chemicals it can get. Sushi huts need a lot of fish and a lot of rice, both demands, and
-fed, liven the homes around them as taverns do. They take soy sauce as a bonus, as
-homes do. Builder's yards open in towns as readily as taverns and must have bricks, cement and
-glass, taking planks as a bonus; the homes and works around one that gets all it must have come
-up twice as fast, and those around one that gets part of it as much faster, while farms, mines
-and the like still come up only where the land suits them. Coffee and tea both meet the need for hot drinks of tenements, blocks of flats and
-skyscrapers. Tofu, miso and dried fish are processed food, made in towns of 3 people from soy,
-from soy, rice and salt, and from fish and salt. Hovering the icon of such a category names what is in it.
-A building's satisfaction is the share of its demands it got, raised by 30% of itself for each bonus good it
-got all of, and that share of 30% for part of one, so bonus goods count only as much as the
-demands are met. Demands are counted by amount, so a car matters little next to a town's food. A
-house that gets its food and heating is at 100%, with all its beer at 130%, and with half its
-newspapers on top at 145%; one only half fed with all its beer is at 65%, and one that gets only
-its beer at 0%. Homes want twice the food they must eat: a house must eat 6 a month and
-takes 6 more as a bonus good, a tenement 35 and 35 more, a block of flats 125 and 125 more. A
-house takes common goods only as a bonus; tenements and flats must have them. What buildings must
-have is handed out first, to every building within reach, both by buildings on their own and by
-stations, and only then any bonus, the second half of homes' food among it, so the homes nearest a
-station or a farm don't thrive while those further off go hungry. A train unloading hands out at once only what the buildings around were left short
+food, heating, building materials (any of bricks, cement, glass, limestone and planks) and common
+goods, a tenement and a block of flats luxury goods too, every home diesel fuel once the vehicles
+tile opens cars for it, and a skyscraper appliances besides (`HOME_MUSTS`); it wants as much again
+of each as a bonus, and everything else it wants is a bonus: drink of any kind, faith,
+entertainment and the rest (`HOME_BONUSES`). A skyscraper houses as many people as three blocks of
+flats and takes what they do, but no drink, and as much again heating, building materials, luxury
+goods and appliances for the offices on its other floors. Other buildings take every special
+resource (iron ore, copper, gold, diamonds, oil, salt, grapes, coffee, rubber, incense), beer,
+newspapers and furniture as bonus goods (`BONUS_NEEDS`), and everything else they need they must
+get. Churches make faith from wax, and more with incense, bread and wine; taverns and clubs make
+entertainment from alcohol, any of beer, wine, vodka and sake, a tavern more with food and a club
+with a little chemicals; sushi huts from a lot of fish and rice, more with soy sauce; theatres
+from clothes, glass and paper, more with wax and luxury goods; amusement parks and Olympic stadiums
+a great deal of it. Each makes about twice the worth of what it must take, and hands it out to the
+homes around it as a bonus good. Coffee and tea both meet the need for hot drinks of tenements,
+blocks of flats and skyscrapers. Tofu, miso and dried fish are processed food, made in towns of 3
+people from soy, from soy, rice and salt, and from fish and salt. Hovering the icon of such a
+category names what is in it.
+A building's satisfaction weighs what it must get by how much each need matters to it: its needs
+in order of importance (`NEED_RANKS`) count 8, 5, 3 and 2, by the Fibonacci numbers, and every one
+after them 1 (`RANK_WEIGHTS`), so a house weighs its food 8, heating 5, building materials 3 and
+common goods 2. Its satisfaction is the share it got of each, so weighed, raised by 30% of itself
+for each bonus good it got all of, and that share of 30% for part of one, so bonus goods count
+only as much as the demands are met. A house that gets all it must have is at 100%, with all its
+drink at 130%, and with half its newspapers on top at 145%; one with its food and heating but no
+building materials or common goods is at 72%, and one that gets only its drink at 0%: a home with
+no food at all is unsatisfied whatever else it got. Homes want twice what they must have: a house
+must eat 6 a month and takes 6 more as a bonus good. What buildings must have is handed out first,
+to every building within reach, both by buildings on their own and by stations, and only then any
+bonus, the second half of what homes want among it, so the homes nearest a station or a farm
+don't thrive while those further off go short. A train unloading hands out at once only what the buildings around were left short
 of last month after the goods handed out on their own, so a train never takes a local
 supplier's place. A building
 that makes things counts what it gave away alongside what it got, and processors are judged on
 what they actually make, not on what they could.
 
 Processors have boosts that raise what they make, and bonus goods only for what they build
-with: a steel mill needs its iron ore to make steel, and factories take bricks and cement as
-bonus goods that raise their satisfaction but not what they make. A building whose every need is a bonus good keeps them as demands, since
+with: a steel mill needs its iron ore to make steel, and every works takes a unit of building
+materials a month for each $20,000 of its trade (`TRADE_A_MATERIAL`) as a bonus good that raises
+its satisfaction but not what it makes. A building whose every need is a bonus good keeps them as demands, since
 they are all it is for: a jeweller demands its gold and diamonds. The hex details show what each
 building got of what it must have and of its bonus goods apart, with its satisfaction as a
 percentage.
@@ -1020,9 +1025,9 @@ coffee for homes or incense for churches, and demands to the processors that wor
 
 Other works open anywhere by chance, a little likelier where people and industry are, whether
 or not their inputs are near, so their inputs usually have to be brought from far away. But a
-works, or a tavern, club, sushi hut, builder's yard or filling station, opens only once something on the map
-makes each of its main inputs (boosts are no main input): a winery needs a vineyard somewhere,
-a sushi hut a fishery and a rice paddy, a filling station a refinery. Only the land, then, decides
+works, a church or a venue, opens only once something on the map makes each of its main inputs
+(boosts are no main input): a winery needs a vineyard somewhere, a church a beekeeper, a sushi hut
+a fishery and a rice paddy. Only the land, then, decides
 where a chain can start: no grapes, no wine. Only
 the town food makers, brewers, distillers, sake brewers and potters need 3 people nearby, and
 shoe factories too. Sake breweries open only once rice grows on the map. Chemical, cement, plastics, appliance and electronics works need 3 industry points nearby.
@@ -1042,7 +1047,7 @@ around. Jewellers also keep at least 10
 hexes from one another, so they spread over the towns rather than clumping in one. Chemical works, refineries, car factories and electronics plants are capped the same way.
 
 Things arrive with the years: tool works, machine works and the need for tools in 1870, copper,
-chemical works and cement works in 1880, department stores in 1880, hotels, power plants, oil and rubber in 1900, refineries in 1905, the need for fuel in 1910, car
+chemical works and cement works in 1880, hotels, power plants, oil and rubber in 1900, refineries in 1905, the need for fuel in 1910, car
 factories and dealers in 1930, gas, plastics works and appliance factories in 1950, electronics in
 1960. Cars for a good can be added to a train once
 that good exists.
@@ -1081,7 +1086,7 @@ picks under its buildings, each with its chance and, where none can come up now,
 | Salt mine cathedral | 1850 | on a salt deposit | | 200 salt, 200 passengers |
 | Spa resort | 1850 | hills beside a river or lake | 100 food, 20 wine, 20 beer, 20 newspapers | 300 passengers |
 | World's Fair hall | 1880 to 1940 | by the biggest town, once it has 30 population points around, as a hotel wants | 200 goods, 100 glass, 100 steel | 1,000 passengers |
-| Film studio | 1920 | by the biggest town, once it has 40 population points around, as a department store wants | 50 chemicals, 50 clothes, 30 electronics (from 1960) | 200 passengers |
+| Film studio | 1920 | by the biggest town, once it has 40 population points around | 50 chemicals, 50 clothes, 30 electronics (from 1960) | 200 passengers |
 | Amusement park | 1950 | by the biggest town, once it has 30 population points around | 200 food, 100 beer, 50 fuel | 800 passengers |
 | Space center | 1960 | anywhere on flat land, 20 times likelier within 10 hexes of military ground | 300 electronics, 1,000 fuel, 300 food | 500 passengers |
 | Pear Company headquarters | 1980 | once a skyscraper stands, as near as it can to the one with most people around | 500 electronics, 1,000 food | 1,000 passengers |
@@ -1346,12 +1351,14 @@ at normal speed.
 ### Churches
 
 Churches go up where a neighbourhood holds at least 10 population points and no other church of
-any rank stands within 4 hexes. They do not merge: a church becomes a basilica once 120 population
-points live in its neighbourhood, and a basilica a cathedral at 240. The first cathedral to reach
-400 becomes the map's one St. Peter's Basilica. Each point of worship sends and wants one passenger
+any rank stands within 4 hexes. They do not merge: a church becomes a basilica once 50 population
+points live in its neighbourhood, and a basilica a cathedral at 100. The first cathedral to reach
+120 becomes the map's one St. Peter's Basilica. St. Peter's works miracles (`MIRACLES`): whatever
+it gets, every month it hands out 213,769 faith and 100 wine made of water, and feeds the crowds
+3,000 bread and 2,000 fish from the 5 loaves and 2 fish it takes, and it is always satisfied. Each point of worship sends and wants one passenger
 (church 5, basilica 20, cathedral 50, St. Peter's Basilica 2137), and a fifth as much mail like any
 other building. Honey counts as food; wax comes only from beekeepers and incense only from groves
-on its own rare deposits. Churches must have wax; homes take a little as a bonus until electric
+on its own rare deposits. Churches burn wax to make faith; homes take a little as a bonus until electric
 light in 1882, and theatres, the royal palace and hospitals always do, while furniture makers and
 shoe works make up to a quarter more with it.
 
@@ -1462,7 +1469,7 @@ demand screen, the Reports window and what buildings' shares cost show the marke
 <!-- table: freight -->
 | Freight a unit | Goods |
 |---|---|
-| $10 or less | electricity 1, bread 3, maize 5.3, rice 5.3, wheat 5.3, meat 6, clay 7.5, chickens 8, beer 9.5 |
+| $10 or less | bread 3, maize 5.3, rice 5.3, wheat 5.3, meat 6, clay 7.5, chickens 8, beer 9.5 |
 | $11-20 | limestone 11, sand 11, logs 13, milk 13, newspapers 15.5, dairy products 16, eggs 16, potatoes 16, soybeans 16, tofu 16, pots 18, coal 20, gas 20, planks 20, wood chips 20 |
 | $21-40 | apples 21, bananas 21, cocoa 21, dates 21, fish 21, oranges 21, hops 24, miso 25, iron ore 26, dried fish 27, grapes 27, honey 27, sugar 27, pigs 30, sausages 30, soy sauce 30, paper 32, sake 32, fertiliser 33, salt 33, sheep 33, oil 35, cans 40, cattle 40, fuel 40, wool 40 |
 | $41-200 | cotton 41, barrels 42, glass 42, coffee 45, flax 46, porcelain 50, silk 50, furs 53, leather 53, rubber 57, copper 60, stove tiles 60, tea 60, wax 60, juice 62, cola 65, refined sugar 75, chemicals 80, castings 85, plastics 100, incense 105, bricks 130, silver 130, clothes 150, steel 160 |

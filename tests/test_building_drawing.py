@@ -148,7 +148,7 @@ def test_each_building_dot_is_two_triangles_at_its_spot_in_its_kinds_colour() ->
         (BuildingKind.FARM, dots_shader.FARM),
         (BuildingKind.IRON_MINE, dots_shader.MINE),
         (BuildingKind.BAKERY, dots_shader.WORKS),
-        (BuildingKind.CHURCH, dots_shader.OTHER),
+        (BuildingKind.HOSPITAL, dots_shader.OTHER),
     ],
 )
 def test_a_badge_shows_its_buildings_rarity_and_kind(kind: BuildingKind, glyph: int) -> None:

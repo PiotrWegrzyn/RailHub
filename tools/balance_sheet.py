@@ -33,7 +33,7 @@ from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
 from railroads.sim import breeding, forests, growth, ladders, tiles
-from railroads.sim.breeding import VENUES, breeding_of
+from railroads.sim.breeding import breeding_of
 from railroads.sim.clock import END_YEAR
 from railroads.sim.constructions import BuildingKind
 from railroads.sim.goods import (
@@ -173,11 +173,12 @@ TARGETS = {Tier.COMMON: 1, Tier.RARE: 2, Tier.EPIC: 3, Tier.LEGENDARY: 4}
 # Who the goods meeting a need on their own are for: homes, venues and the buildings people use.
 PEOPLE = {
     *HOMES,
-    *VENUES,
+    BuildingKind.TAVERN,
+    BuildingKind.CLUB,
+    BuildingKind.SUSHI_HUT,
     BuildingKind.HOTEL,
     BuildingKind.MANOR,
     BuildingKind.CHURCH,
-    BuildingKind.DEPARTMENT_STORE,
     BuildingKind.HOSPITAL,
     BuildingKind.THEATRE,
     BuildingKind.SKYSCRAPER,
@@ -386,7 +387,6 @@ def rules_rows() -> list[list[object]]:
         ["OWN_KIND_TIMES", breeding.OWN_KIND_TIMES, "breeding.py", "Own kind draws this much."],
         ["CATEGORY_SHARE", breeding.CATEGORY_SHARE, "breeding.py", "Rest of its points."],
         ["ANIMALS_DRAW", breeding.ANIMALS_DRAW, "breeding.py", "Animal farms draw butchers."],
-        ["LIVELY_GROWTH", breeding.LIVELY_GROWTH, "breeding.py", "Homes by served venues."],
         ["OPEN_FIELD", ladders.OPEN_FIELD, "ladders.py", "Fields on open flat grass."],
         ["FARMS_CROWDED_OUT", ladders.FARMS_CROWDED_OUT, "ladders.py", "Fields go here."],
         ["KEY_LEAST", growth.KEY_LEAST, "growth.py", "Oil wells, refineries kept."],

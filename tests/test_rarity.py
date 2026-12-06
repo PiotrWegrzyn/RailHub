@@ -16,8 +16,6 @@ def test_every_building_has_a_rarity() -> None:
     [
         (BuildingKind.CHURCH, Tier.RARE),
         (BuildingKind.HOTEL, Tier.EPIC),
-        (BuildingKind.DEPARTMENT_STORE, Tier.EPIC),
-        (BuildingKind.BUILDERS_YARD, Tier.EPIC),
         (BuildingKind.COLA_BOTTLER, Tier.RARE),
     ],
 )

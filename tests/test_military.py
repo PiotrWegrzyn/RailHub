@@ -117,7 +117,7 @@ def test_three_of_a_rank_become_one_of_the_next(small: BuildingKind, big: Buildi
         (BuildingKind.OUTPOST, 2000, Need.PLANES, False),
         (BuildingKind.BASE, 1932, Need.PLANES, False),
         (BuildingKind.BASE, 1933, Need.PLANES, True),
-        (BuildingKind.BASE, 2000, Need.TANKS, False),
+        (BuildingKind.OUTPOST, 1933, Need.TANKS, True),
         (BuildingKind.HEADQUARTERS, 1932, Need.TANKS, False),
         (BuildingKind.HEADQUARTERS, 1933, Need.TANKS, True),
     ],

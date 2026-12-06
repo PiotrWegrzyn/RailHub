@@ -12,7 +12,7 @@ from railroads.sim.goods import FITS, Good, Need
 from railroads.sim.growth import inputs_of
 from railroads.sim.ladders import SOY_FIELDS, TEA_PLANTATIONS
 from railroads.sim.tilemap import Relief, TileMap
-from railroads.sim.yearly import bonus_of, needs_of
+from railroads.sim.yearly import bonus_of, boosts_of, demands_of, needs_of
 
 
 def placed_at(west: float, south: float, relief: Relief = Relief.FLAT) -> TileMap:
@@ -108,13 +108,18 @@ def test_a_house_eats_the_tofu_a_station_brings() -> None:
     assert eaten[position(trade, economy, (8, 9))] == pytest.approx(12.0)
 
 
-@pytest.mark.parametrize(
-    "kind", [BuildingKind.HOUSE, BuildingKind.TENEMENT, BuildingKind.FLATS, BuildingKind.SUSHI_HUT]
-)
-def test_soy_sauce_is_a_bonus_for_homes_and_sushi_huts(kind: BuildingKind) -> None:
+@pytest.mark.parametrize("kind", [BuildingKind.HOUSE, BuildingKind.TENEMENT, BuildingKind.FLATS])
+def test_soy_sauce_is_a_bonus_for_homes(kind: BuildingKind) -> None:
     bonus = bonus_of(kind, 1850)
 
     assert Need.SOY_SAUCE in bonus
+
+
+def test_soy_sauce_lets_a_sushi_hut_make_more_but_never_stands_in_for_its_fish_and_rice() -> None:
+    boosts = boosts_of(BuildingKind.SUSHI_HUT, 1850)
+
+    assert Need.SOY_SAUCE in boosts
+    assert set(demands_of(BuildingKind.SUSHI_HUT, 1850)) == {Need.FISH, Need.RICE}
 
 
 def test_miso_needs_soy_rice_and_salt_on_the_map() -> None:

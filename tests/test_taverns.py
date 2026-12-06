@@ -1,29 +1,36 @@
-import pytest
+import numpy as np
 
-from builders import joined_stations, served_at
-from railroads.sim.breeding import LIVELY_GROWTH
+from builders import joined_stations
 from railroads.sim.constructions import Building, BuildingKind
-from railroads.sim.goods import Good
+from railroads.sim.goods import Good, Need
 
 STATION, HOUSE, TAVERN = (6, 20), (6, 21), (5, 20)
 
 
-def served_house(tavern: bool) -> float:
+def entertained(tavern: bool, drink: float) -> float:
     growth, railway = joined_stations()
     growth.build(Building(HOUSE, BuildingKind.HOUSE))
     if tavern:
         growth.build(Building(TAVERN, BuildingKind.TAVERN))
     railway.station_goods(STATION).brought.update(
-        {Good.BREAD: 100.0, Good.COAL: 100.0, Good.POTS: 100.0, Good.BEER: 500.0, Good.VODKA: 500.0}
+        {Good.BREAD: 100.0, Good.COAL: 100.0, Good.POTS: 100.0, Good.BEER: drink}
     )
     growth.trade_goods()
-    return served_at(growth, HOUSE)
+    trade = growth.last_trade
+    got, _ = trade.goods_got[(BuildingKind.HOUSE, Need.ENTERTAINMENT)]
+    return float(got[np.searchsorted(trade.cells, HOUSE[0] * growth.grid.cols + HOUSE[1])])
 
 
-def test_a_tavern_with_all_its_drink_makes_the_homes_around_it_grow_half_as_fast_again() -> None:
-    alone = served_house(tavern=False)
+def test_a_tavern_with_drink_entertains_the_homes_around_it() -> None:
+    alone = entertained(tavern=False, drink=500.0)
 
-    lively = served_house(tavern=True)
+    beside_a_tavern = entertained(tavern=True, drink=500.0)
 
-    assert alone > 0
-    assert lively == pytest.approx(alone * (1 + LIVELY_GROWTH))
+    assert alone == 0
+    assert beside_a_tavern > 0
+
+
+def test_a_tavern_with_no_drink_entertains_nobody() -> None:
+    dry = entertained(tavern=True, drink=0.0)
+
+    assert dry == 0

@@ -217,11 +217,14 @@ GL_DYNAMIC_DRAW = 0x88E8
 
 
 def icon_of(kind: BuildingKind) -> int:
-    """The glyph on a building's badge."""
+    """The glyph on a building's badge: churches and venues, whose faith and entertainment go
+    only to the homes around, and the miracles keep the plain one."""
     if kind in HOMES:
         return HOME
+    if kind in goods.MIRACLES:
+        return OTHER
     if kind in goods.RECIPES:
-        return WORKS
+        return OTHER if goods.RECIPES[kind].makes in goods.UNTILED else WORKS
     if kind in goods.MAKES:
         return MINE if kind in DUG else FARM
     return OTHER

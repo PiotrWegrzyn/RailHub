@@ -426,5 +426,17 @@
  "general common goods": [
   128,
   832
+ ],
+ "faith": [
+  192,
+  832
+ ],
+ "entertainment": [
+  256,
+  832
+ ],
+ "building materials": [
+  320,
+  832
  ]
 }

@@ -74,11 +74,6 @@ import numpy.ma  # np.unique loads it on first use, which would stall the first 
 import numpy.typing as npt
 
 from railroads.sim.breeding import (
-    BUILDERS,
-    BUILT_UP,
-    BUILT_UP_GROWTH,
-    LIVELY_GROWTH,
-    VENUES,
     Breeding,
     Channel,
     breeding_of,
@@ -137,7 +132,7 @@ from railroads.sim.tiles import (
 from railroads.sim.towns import Towns
 from railroads.sim.trade import BONUS_PER_GOOD, Trade, levels_of
 from railroads.sim.year_caches import year_cached
-from railroads.sim.yearly import demands_of, makes_of, swaps_of
+from railroads.sim.yearly import makes_of, swaps_of, takes_of
 
 if TYPE_CHECKING:
     from railroads.sim.happenings import Happenings
@@ -154,9 +149,9 @@ THINNING_UP_TO = 0.05
 SKYSCRAPER_STARS = 4
 
 
-# A processor or venue comes up only once something on the map makes each of its main inputs
-# (inputs_of): a winery needs a vineyard, a sushi hut a fishery and a rice paddy. Only where the
-# land lets their makers grow, then, do they ever open.
+# A processor, a church or a venue comes up only once something on the map makes each of its main
+# inputs (inputs_of): a winery needs a vineyard, a sushi hut a fishery and a rice paddy. Only where
+# the land lets their makers grow, then, do they ever open.
 
 
 def ladder_open(ladder: Ladder, year: int) -> bool:
@@ -197,10 +192,9 @@ def makers_of(good: Good, year: int) -> frozenset[BuildingKind]:
 
 @year_cached
 def inputs_of(kind: BuildingKind, year: int) -> tuple[frozenset[BuildingKind], ...]:
-    """For each main input a processor or a venue must have in a given year, the kinds of
-    building that make it, any one of which will do; nothing for other kinds. A builder's yard
-    must have its demands made as a venue must. A processor's
-    boosts are no main input, and an input another can stand in for is met by either."""
+    """For each main input a processor, church or venue must have in a given year, the kinds of
+    building that make it, any one of which will do; nothing for other kinds. Its boosts are no
+    main input, and an input another can stand in for is met by either."""
     recipe = RECIPES.get(kind)
     if recipe is not None:
         swaps = swaps_of(kind, recipe, year)
@@ -208,8 +202,6 @@ def inputs_of(kind: BuildingKind, year: int) -> tuple[frozenset[BuildingKind], .
             (need, *(swap for swap, (replaced, _) in swaps.items() if replaced == need))
             for need in recipe.inputs(year)
         ]
-    elif kind in VENUES or kind in BUILDERS:
-        needs = [(need,) for need in demands_of(kind, year)]
     else:
         return ()
     return tuple(
@@ -567,10 +559,15 @@ class Growth:
         return np.where(starving, count, 0)
 
     def _stocked(self, kind: BuildingKind, cells: npt.NDArray[np.intp]) -> npt.NDArray[np.bool_]:
-        """Whether the processors of a kind in each of these cells hold any of their inputs."""
+        """Whether the processors of a kind in each of these cells hold any of their main inputs,
+        waiting for the rest; what only boosts them keeps none of them alive."""
         held = np.zeros(cells.size, dtype=np.bool_)
-        for (stocked, _), stock in self.economy.stock.items():
-            if stocked == kind:
+        recipe = RECIPES.get(kind)
+        if recipe is None:
+            return held
+        mains = takes_of(kind, recipe, self.year)
+        for (stocked, need), stock in self.economy.stock.items():
+            if stocked == kind and need in mains:
                 held |= stock[cells] > 0
         return held
 
@@ -615,7 +612,6 @@ class Growth:
         in the cells traded on, and the cells traded on last month that have no buildings now."""
         served = {channel: np.zeros(trade.cells.size) for channel in self._served}
         assumed = None if self.assumed_shares is None else self.assumed_shares[trade.cells]
-        built_up = 1.0 + BUILT_UP_GROWTH * self._near_best(trade, BUILDERS)
         for kind in trade.got:
             bonus = trade.bonus.get(kind)
             got_any = trade.done((kind,)).any() or (bonus is not None and bonus.any())
@@ -628,12 +624,9 @@ class Growth:
             channel = self._kind_channel.get(kind)
             for at, (points, value) in enumerate(gives(kind, self.rule.points)):
                 given = np.maximum(share, 0.0) * value * count
-                if points in BUILT_UP:
-                    given = given * built_up
                 served[points] += given
                 if channel is not None and at == 0:
                     served[channel] += given
-        served[Points.POPULATION] *= 1.0 + LIVELY_GROWTH * self._near_best(trade, VENUES)
         emptied = np.setdiff1d(self._traded, trade.cells, assume_unique=True)
         self._traded = trade.cells
         moved_cells: dict[Channel, npt.NDArray[np.intp]] = {}
@@ -657,20 +650,6 @@ class Growth:
                 self._reckon(
                     place, parts[0] if len(parts) == 1 else np.unique(np.concatenate(parts))
                 )
-
-    def _near_best(self, trade: Trade, kinds: tuple[BuildingKind, ...]) -> FloatArray:
-        """For each traded cell, the best share of what they need that the buildings of these
-        kinds in its neighbourhood got: how lively venues make it, or how built up builder's
-        yards."""
-        size = self._grid.rows * self._grid.cols
-        poured = np.zeros(size + 1)
-        for kind in kinds:
-            if kind in trade.got:
-                share = np.minimum(trade.share((kind,), empty=0.0), 1.0)
-                here = poured[trade.cells]
-                poured[trade.cells] = np.maximum(here, share)
-        near = self.economy.neighbourhoods.index[:, trade.cells]
-        return np.maximum(poured[trade.cells], poured[near].max(axis=0))
 
     @property
     def year(self) -> int:

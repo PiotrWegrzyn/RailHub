@@ -40,6 +40,7 @@ from railroads.sim.events import electricity_price, electricity_use, price_facto
 from railroads.sim.goods import FITS, PLANT_BURNS, POWER_PLANT_OUTPUT, Good, Need
 from railroads.sim.goods import NEEDS as BUILDING_NEEDS
 from railroads.sim.keyed import Keyed
+from railroads.sim.tiles import dropped
 from railroads.sim.trade import Trade
 from railroads.sim.trains import Engine, Power
 from railroads.sim.yearly import needs_of
@@ -167,7 +168,7 @@ def signals_of(
     ones the player owns (a count per cell of each kind, on the map's grid) made."""
     signals = {}
     for fuel, good in GOOD_OF.items():
-        needs = NEEDS[fuel]
+        needs = {need for need in NEEDS[fuel] if not dropped(need, good, year)}
         wanted = sum(
             float(want.sum()) for (_, need), (_, want) in trade.goods_got.items() if need in needs
         )

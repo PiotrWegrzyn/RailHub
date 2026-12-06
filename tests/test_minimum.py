@@ -1,20 +1,23 @@
+import math
+
 import numpy as np
 
 from builders import flat_map
 from railroads.sim.constructions import Building, BuildingKind, Constructions
 from railroads.sim.growth import KEY_LEAST, Growth
-from railroads.sim.ladders import FILLING_STATIONS, RESOURCES, TOWNS, WORKS, GrowthRule
+from railroads.sim.ladders import HOTELS, POINTS, RESOURCES, TOWNS, WORKS, GrowthRule
+from railroads.sim.points import Points
 from railroads.sim.tilemap import REFERENCE_LAND
 
 (OIL_WELLS,) = [ladder for ladder in RESOURCES if ladder.kinds[0] == BuildingKind.OIL_WELL]
 (REFINERIES,) = [ladder for ladder in WORKS if ladder.kinds[0] == BuildingKind.REFINERY]
+HOTEL_TOWN = math.ceil(HOTELS.needs[Points.POPULATION] / POINTS[BuildingKind.TENEMENT][1])
 
 
-def grown(year: int, *ladders, houses: int = 0) -> Growth:
+def grown(year: int, *ladders, tenements: int = 0) -> Growth:
     constructions = Constructions(flat_map(20, 20))
-    constructions.build(Building((2, 2), BuildingKind.REFINERY))
-    for _ in range(houses):
-        constructions.build(Building((10, 10), BuildingKind.HOUSE))
+    for _ in range(tenements):
+        constructions.build(Building((10, 10), BuildingKind.TENEMENT))
     rule = GrowthRule(trades=False, ladders=ladders, forests=None)
     return Growth(constructions, rule, start_year=year)
 
@@ -24,19 +27,19 @@ def standing(growth: Growth, kind: BuildingKind) -> int:
 
 
 def test_a_building_that_opens_in_some_year_goes_up_once_that_year_comes() -> None:
-    growth = grown(1919, FILLING_STATIONS, houses=6)
+    growth = grown(HOTELS.from_year - 1, HOTELS, tenements=HOTEL_TOWN)
 
     growth.run(12, np.random.default_rng(1))
 
-    assert standing(growth, BuildingKind.FILLING_STATION) == 1
+    assert standing(growth, BuildingKind.HOTEL) == 1
 
 
 def test_a_building_does_not_go_up_before_the_year_it_opens() -> None:
-    growth = grown(1900, FILLING_STATIONS, houses=6)
+    growth = grown(HOTELS.from_year - 2, HOTELS, tenements=HOTEL_TOWN)
 
     growth.run(12, np.random.default_rng(1))
 
-    assert standing(growth, BuildingKind.FILLING_STATION) == 0
+    assert standing(growth, BuildingKind.HOTEL) == 0
 
 
 def test_buildings_that_were_always_there_are_not_topped_up() -> None:

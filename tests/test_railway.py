@@ -27,6 +27,7 @@ from railroads.sim.station_goods import (
     WAITING_STEP,
     StationGoods,
 )
+from railroads.sim.station_trade import BY_WIRE
 from railroads.sim.trade import StationOrder
 from railroads.sim.trains import (
     BULK_CAR,
@@ -415,7 +416,9 @@ def test_each_month_stations_and_track_cost_their_upkeep() -> None:
     assert railway.finances.cash == cash - 2 * STATION_UPKEEP[0] - len(track) * TRACK_UPKEEP
 
 
-def test_station_demand_is_twice_the_needs_of_buildings_in_its_inner_ring() -> None:
+def test_station_demand_is_twice_the_needs_of_buildings_in_its_inner_ring_but_none_by_wire() -> (
+    None
+):
     growth, railway = joined_stations()
     for cell in [(6, 21)] * 6 + [(5, 20)] * 6 + [(6, 25)] * 2:
         growth.build(Building(cell, BuildingKind.HOUSE))
@@ -427,7 +430,7 @@ def test_station_demand_is_twice_the_needs_of_buildings_in_its_inner_ring() -> N
     needs = needs_of(BuildingKind.HOUSE, growth.year)
     travellers = growth.station_trade.travellers_in(growth.station_trade.inner_ring((6, 20)))
     assert demand.capacity == pytest.approx(
-        {need: inner_ring * amount for need, amount in needs.items()}
+        {need: inner_ring * amount for need, amount in needs.items() if need not in BY_WIRE}
         | {Need(good.value): amount for good, amount in travellers.items()}
     )
     assert demand.record(Need.FOOD).left == pytest.approx(demand.capacity[Need.FOOD])
@@ -896,9 +899,10 @@ def test_coal_mined_near_a_station_heats_its_own_houses_before_waiting_for_train
     growth.trade_goods()
 
     _, heating = food_and_heating(growth, (6, 21))
-    assert heating == pytest.approx(2.0)
+    wanted = needs_of(BuildingKind.HOUSE, growth.year)[Need.HEATING]
+    assert heating == pytest.approx(wanted)
     coal = MAKES[BuildingKind.MINE][Good.COAL]
-    assert railway.station_goods((6, 20)).stockpile[Good.COAL] == pytest.approx(coal - 2.0)
+    assert railway.station_goods((6, 20)).stockpile[Good.COAL] == pytest.approx(coal - wanted)
 
 
 @pytest.mark.parametrize(("farm", "demand"), [(False, 12.0), (True, 12 - 10 * 13 / 21)])
