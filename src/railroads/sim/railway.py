@@ -656,7 +656,7 @@ class Railway:
         return goods
 
     def station_demand(self, station: Cell) -> StationDemand:
-        return self.demand.setdefault(station, StationDemand())
+        return self.demand.setdefault(station, StationDemand(year=self.year))
 
     def price_factor(self, good: Good) -> float:
         """How much more a good earns carried by train: its TRANSIT_PAY, what history makes of it (railroads.sim.events) and its price on the boards
@@ -1053,7 +1053,9 @@ class Railway:
         """Starts a new month: each station's demand for it, from its capacity, and the upkeep
         of stations and track."""
         for station in self.stations():
-            self.station_demand(station).turn_month(capacity.get(station, {}))
+            demand = self.station_demand(station)
+            demand.year = self.year
+            demand.turn_month(capacity.get(station, {}))
         self.finances.close_month(self.year)
         self._supply_facilities()
         track = self.constructions.track()

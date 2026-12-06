@@ -401,6 +401,10 @@ def cell_odds(growth: Growth, odds: GrowthOdds, cell: Cell, lens: Ladder | None)
     )
 
 
+# The longest wait for a new home a cell's details put a number on.
+HOME_YEARS_SHOWN = 100
+
+
 def home_text(chance: float) -> str:
     """When a new home can be looked for in a cell, by its chance a year."""
     if chance <= 0:
@@ -408,6 +412,8 @@ def home_text(chance: float) -> str:
     years = 1 / chance
     if years < 1.5:
         return "A new home here in about a year."
+    if years > HOME_YEARS_SHOWN:
+        return f"A new home here is unlikely within {HOME_YEARS_SHOWN} years."
     return f"A new home here in about {years:,.0f} years."
 
 
