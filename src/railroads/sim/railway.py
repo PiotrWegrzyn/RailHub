@@ -100,7 +100,7 @@ from railroads.sim.signals import Signals, passes, rounded, track_point
 from railroads.sim.station_goods import StationGoods
 from railroads.sim.stats import History
 from railroads.sim.tilemap import TileMap
-from railroads.sim.tiles import Tiles
+from railroads.sim.tiles import TILE_OF, Tiles
 from railroads.sim.track_network import TrackNetwork
 from railroads.sim.track_rules import Bridge
 from railroads.sim.trade import COLLECTION_RADIUS, DELIVERY_RADIUS, Trade
@@ -326,12 +326,14 @@ class Railway:
     def can_carry(self, train: Train, cargo: Cargo) -> bool:
         """Whether a train's engine takes cars of a good: an express takes only passengers and
         mail, general cars come with the era of GENERAL_CARS_ERA and cars of several freight goods
-        with MIXED_CARS_ERA, and vehicles only once its cars are of a generation that carries them
-        (railroads.sim.trains.VEHICLES)."""
+        of one supply tile (TILE_OF) with MIXED_CARS_ERA, and vehicles only once its cars are of
+        a generation that carries them (railroads.sim.trains.VEHICLES)."""
         if isinstance(cargo, Mix):
             if boards.of_year(self.year).era < MIXED_CARS_ERA:
                 return False
             if any(good in TRAVELLERS for good in cargo.goods):
+                return False
+            if len({TILE_OF.get(good) for good in cargo.goods}) > 1:
                 return False
             return all(self.can_carry(train, good) for good in cargo.goods)
         if isinstance(cargo, General) and boards.of_year(self.year).era < GENERAL_CARS_ERA:
@@ -507,18 +509,27 @@ class Railway:
             return False
         return stop.add_car(cargo, self.most_cars(train), asked, wait)
 
-    def take_too(
-        self, train: Train, stop: Stop, index: int, good: Good, weighed: bool = True
-    ) -> bool:
-        """Lets a stop's car take `good` too, as a car of several (Mix), up to MIX_MOST goods,
-        if the train carries such a car and, `weighed`, its engine can still pull all the stop's
-        cars full; False if not. A general car takes no more than its kind."""
+    def takes_too(self, train: Train, stop: Stop, index: int, good: Good) -> bool:
+        """Whether a stop's car can take `good` too, as a car of several (Mix): one that isn't a
+        general car or a car taking it already, with fewer than MIX_MOST goods, on a train that
+        carries such a car (can_carry)."""
         cargo = stop.cars[index]
         if isinstance(cargo, General):
             return False
-        mixed = with_good(cargo, good)
-        if mixed == cargo or len(mixed.goods) > MIX_MOST or not self.can_carry(train, mixed):
+        goods = cargo.goods if isinstance(cargo, Mix) else (cargo,)
+        if good in goods or len(goods) >= MIX_MOST:
             return False
+        return self.can_carry(train, with_good(cargo, good))
+
+    def take_too(
+        self, train: Train, stop: Stop, index: int, good: Good, weighed: bool = True
+    ) -> bool:
+        """Lets a stop's car take `good` too, if it can (takes_too) and, `weighed`, the train's
+        engine can still pull all the stop's cars full; False if not."""
+        cargo = stop.cars[index]
+        if isinstance(cargo, General) or not self.takes_too(train, stop, index, good):
+            return False
+        mixed = with_good(cargo, good)
         stop.cars[index] = mixed
         if weighed and self.stop_tonnes(train, stop) > self.max_pull(train.engine) + 1e-9:
             stop.cars[index] = cargo

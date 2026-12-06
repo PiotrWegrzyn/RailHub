@@ -25,22 +25,32 @@ def test_a_good_dropped_on_a_car_lets_it_take_either() -> None:
     _, railway = joined_stations()
     train = railway.buy()
     assert train is not None
-    stop = Stop(HERE, [Good.FISH])
+    stop = Stop(HERE, [Good.WHEAT])
 
     taken = railway.take_too(train, stop, 0, Good.APPLES)
 
     assert taken
-    assert stop.cars == [Mix((Good.FISH, Good.APPLES))]
+    assert stop.cars == [Mix((Good.WHEAT, Good.APPLES))]
 
 
 @pytest.mark.parametrize(
     ("cargo", "good"),
     [
         (General.FOOD, Good.APPLES),
-        (Mix((Good.FISH, Good.APPLES, Good.HONEY)), Good.SUGAR),
+        (Mix((Good.WHEAT, Good.APPLES, Good.POTATOES)), Good.SUGAR),
         (Good.FISH, Good.PASSENGERS),
+        (Good.APPLES, Good.APPLES),
+        (Mix((Good.WHEAT, Good.APPLES)), Good.APPLES),
+        (Good.APPLES, Good.COAL),
     ],
-    ids=["general car", "fourth good", "passengers"],
+    ids=[
+        "general car",
+        "fourth good",
+        "passengers",
+        "its own good",
+        "a good it takes",
+        "another tile",
+    ],
 )
 def test_a_car_takes_no_more_goods_than_a_car_of_several_may(
     cargo: General | Mix | Good, good: Good
@@ -61,13 +71,13 @@ def test_a_car_of_several_goods_takes_the_one_the_station_holds() -> None:
     _, railway = joined_stations()
     train = railway.buy()
     assert train is not None
-    train.stops = [Stop(HERE, [Mix((Good.FISH, Good.APPLES))]), Stop(THERE)]
+    train.stops = [Stop(HERE, [Mix((Good.WHEAT, Good.APPLES))]), Stop(THERE)]
     railway.station_goods(HERE).stockpile[Good.APPLES] = 100.0
 
     railway.calls.arrive(train, train.stops[0])
 
     (car,) = train.cars
-    assert (car.general, car.good) == (Mix((Good.FISH, Good.APPLES)), Good.APPLES)
+    assert (car.general, car.good) == (Mix((Good.WHEAT, Good.APPLES)), Good.APPLES)
     assert car.load == pytest.approx(car.capacity)
 
 
@@ -91,14 +101,26 @@ def test_a_locked_car_of_several_goods_waits_empty_while_none_can_fill_it() -> N
     _, railway = joined_stations()
     train = railway.buy()
     assert train is not None
-    train.stops = [Stop(HERE, [Mix((Good.FISH, Good.APPLES))], waits=[True]), Stop(THERE)]
-    railway.station_goods(HERE).stockpile.update({Good.FISH: 5.0, Good.APPLES: 5.0})
+    train.stops = [Stop(HERE, [Mix((Good.WHEAT, Good.APPLES))], waits=[True]), Stop(THERE)]
+    railway.station_goods(HERE).stockpile.update({Good.WHEAT: 5.0, Good.APPLES: 5.0})
 
     railway.run(0.1)
 
     (car,) = train.cars
     assert car.load == 0.0
     assert train.status == f"Loading at {railway.name_of(HERE)}"
+
+
+def test_a_car_of_several_goods_takes_only_goods_of_one_supply_tile() -> None:
+    _, railway = joined_stations()
+    train = railway.buy()
+    assert train is not None
+    railway.year = SECOND_ERA
+
+    same = railway.can_carry(train, Mix((Good.WHEAT, Good.APPLES)))
+    other = railway.can_carry(train, Mix((Good.APPLES, Good.COAL)))
+
+    assert (same, other) == (True, False)
 
 
 def test_a_car_moved_along_its_stop_keeps_its_lock_and_generation() -> None:
