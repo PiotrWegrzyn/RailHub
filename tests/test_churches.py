@@ -1,3 +1,5 @@
+from itertools import pairwise
+
 import numpy as np
 import pytest
 
@@ -5,7 +7,7 @@ from builders import square_map
 from railroads.mapgen.deposits import place_deposits
 from railroads.sim.constructions import Building, BuildingKind, Constructions
 from railroads.sim.economy import Economy
-from railroads.sim.goods import NEEDS, Good, Need
+from railroads.sim.goods import NEEDS, ST_PETERS_FAITH, Good, Need
 from railroads.sim.growth import Growth
 from railroads.sim.ladders import CHURCHES, FARMS, ORCHARDS, POINTS
 from railroads.sim.tilemap import Deposit, Relief
@@ -53,6 +55,7 @@ def test_no_church_opens_within_four_hexes_of_another(
     constructions = Constructions(square_map())
     grid = constructions.tile_map.grid
     cell = next(c for c, away in grid.within((20, 20), steps).items() if away == steps)
+    constructions.build(Building((2, 2), BuildingKind.BEEKEEPER))
     constructions.build(Building((20, 20), rank))
     growth = Growth(constructions)
 
@@ -65,23 +68,14 @@ def test_no_church_opens_within_four_hexes_of_another(
     )
 
 
-@pytest.mark.parametrize(
-    ("small", "big", "people", "rises"),
-    [
-        (BuildingKind.CHURCH, BuildingKind.BASILICA, 119, False),
-        (BuildingKind.CHURCH, BuildingKind.BASILICA, 120, True),
-        (BuildingKind.BASILICA, BuildingKind.CATHEDRAL, 239, False),
-        (BuildingKind.BASILICA, BuildingKind.CATHEDRAL, 240, True),
-        (BuildingKind.CATHEDRAL, BuildingKind.ST_PETERS, 399, False),
-        (BuildingKind.CATHEDRAL, BuildingKind.ST_PETERS, 400, True),
-    ],
-)
+@pytest.mark.parametrize(("small", "big"), list(pairwise(RANKS)))
+@pytest.mark.parametrize(("short", "rises"), [(1, False), (0, True)])
 def test_churches_rise_with_the_people_around_them(
-    small: BuildingKind, big: BuildingKind, people: int, rises: bool
+    small: BuildingKind, big: BuildingKind, short: int, rises: bool
 ) -> None:
     constructions = Constructions(square_map())
     constructions.build(Building((20, 20), small))
-    settle(constructions, (20, 20), people)
+    settle(constructions, (20, 20), CHURCHES.rises[small].people - short)
 
     Growth(constructions)
 
@@ -121,6 +115,25 @@ def test_churches_send_their_congregation_as_passengers(kind: BuildingKind, peop
     travellers = growth.station_trade.travellers_in(flat)
 
     assert travellers[Good.PASSENGERS] == pytest.approx(people)
+
+
+@pytest.mark.parametrize("brought", [0.0, 0.5, 1.0])
+def test_st_peters_is_always_satisfied_and_makes_all_its_faith_whatever_it_gets(
+    brought: float,
+) -> None:
+    tile_map = square_map(12)
+    economy = Economy(tile_map)
+    wanted = NEEDS[BuildingKind.ST_PETERS]
+    goods = {Good.WAX: brought * wanted[Need.WAX], Good.INCENSE: brought * wanted[Need.INCENSE]}
+    basilica = np.zeros(tile_map.grid.shape, dtype=np.int64)
+    basilica[5, 5] = 1
+
+    trade = economy.trade({BuildingKind.ST_PETERS: basilica}, {(5, 6): StationOrder(goods, 0.0)})
+
+    given, _ = trade.goods_gave[(BuildingKind.ST_PETERS, Good.FAITH)]
+    left = trade.goods_left[(BuildingKind.ST_PETERS, Good.FAITH)]
+    assert trade.share((BuildingKind.ST_PETERS,)).tolist() == [1.0]
+    assert (given + left).sum() == pytest.approx(ST_PETERS_FAITH)
 
 
 @pytest.mark.parametrize("need", [Need.WAX, Need.INCENSE])

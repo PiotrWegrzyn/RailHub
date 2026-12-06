@@ -1,3 +1,4 @@
+import math
 from dataclasses import replace
 
 import numpy as np
@@ -36,6 +37,7 @@ from railroads.sim.ladders import (
     TOWN_LAND,
     TOWNS,
     GrowthRule,
+    gives,
 )
 from railroads.sim.ownership import SHARES
 from railroads.sim.points import Points
@@ -441,21 +443,27 @@ def test_six_blocks_of_flats_nearby_put_up_a_skyscraper_of_their_people() -> Non
     constructions = Constructions(make_map())
     flats_around(constructions, (3, 3))
     growth = Growth(constructions)
+    skyscraper = dict(gives(BuildingKind.SKYSCRAPER))
+    block = dict(gives(BuildingKind.FLATS))
+    left = 6 - math.ceil(skyscraper[Points.POPULATION] / block[Points.POPULATION])
 
     changed = growth._turn((5, 5), TOWNS, np.random.default_rng(0))
 
     assert (5, 5) in changed
     assert growth.count(BuildingKind.SKYSCRAPER)[5, 5] == 1
-    assert growth.count(BuildingKind.FLATS).sum() == 6 - 2
-    assert growth.points(Points.CORPORATE).sum() == 10 + 4 * 2
-    assert growth.points(Points.INDUSTRY).sum() == 3
-    assert growth.population() == 25 + 4 * 16
+    assert growth.count(BuildingKind.FLATS).sum() == left
+    assert growth.points(Points.CORPORATE).sum() == (
+        skyscraper[Points.CORPORATE] + left * block[Points.CORPORATE]
+    )
+    assert growth.points(Points.INDUSTRY).sum() == skyscraper[Points.INDUSTRY]
+    assert growth.population() == skyscraper[Points.POPULATION] + left * block[Points.POPULATION]
 
 
 def test_a_skyscraper_gathers_its_people_from_houses_and_tenements_before_flats() -> None:
     constructions = Constructions(make_map())
     neighbours = flats_around(constructions, (3, 3))
     build(constructions, neighbours[2], BuildingKind.TENEMENT, 6)
+    build(constructions, neighbours[5], BuildingKind.TENEMENT, 6)
     build(constructions, neighbours[3], BuildingKind.HOUSE, 6)
     build(constructions, neighbours[4], BuildingKind.HOUSE, 2)
     beyond = next(
@@ -463,13 +471,16 @@ def test_a_skyscraper_gathers_its_people_from_houses_and_tenements_before_flats(
     )
     build(constructions, beyond, BuildingKind.HOUSE, 6)
     growth = Growth(constructions)
+    from_houses = 14 * POINTS[BuildingKind.HOUSE][1]
+    people = dict(gives(BuildingKind.SKYSCRAPER))[Points.POPULATION]
+    tenements = math.ceil((people - from_houses) / POINTS[BuildingKind.TENEMENT][1])
 
     growth._turn((5, 5), TOWNS, np.random.default_rng(0))
 
     assert growth.count(BuildingKind.SKYSCRAPER)[5, 5] == 1
     assert growth.count(BuildingKind.FLATS).sum() == 6
     assert growth.count(BuildingKind.HOUSE).sum() == 0
-    assert growth.count(BuildingKind.TENEMENT).sum() == 6 - 2
+    assert growth.count(BuildingKind.TENEMENT).sum() == 12 - tenements
 
 
 def test_a_skyscraper_needs_six_blocks_of_flats_however_many_people_live_near() -> None:

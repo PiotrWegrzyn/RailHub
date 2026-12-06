@@ -1,10 +1,10 @@
 import pytest
 
 from railroads.sim.constructions import BuildingKind
-from railroads.sim.goods import Need
+from railroads.sim.goods import Good, Need
 from railroads.sim.growth import ladder_open
 from railroads.sim.ladders import LADDERS
-from railroads.sim.tiles import Tile, Tiles, activate, of_year
+from railroads.sim.tiles import Tile, Tiles, activate, handed_out, of_year
 from railroads.sim.yearly import boosts_of, needs_of
 
 
@@ -47,12 +47,15 @@ def test_works_take_leather_as_a_boost_only_once_their_demand_tile_reaches_its_l
 @pytest.mark.parametrize(
     "kind", [BuildingKind.OUTPOST, BuildingKind.BASE, BuildingKind.HEADQUARTERS]
 )
-def test_soldiers_wear_clothes_and_shoes_beside_their_arms(kind: BuildingKind) -> None:
+def test_soldiers_take_common_goods_such_as_clothes_and_shoes_beside_their_arms(
+    kind: BuildingKind,
+) -> None:
     activate(Tiles.until(2050))
 
     needs = needs_of(kind, 1900)
 
-    assert {Need.CLOTHES, Need.SHOES} <= set(needs)
+    assert Need.COMMON in needs
+    assert {Good.CLOTHES, Good.SHOES} <= set(handed_out(Need.COMMON, 1900))
 
 
 def test_saddlers_come_up_only_once_textiles_and_household_demand_reaches_level_7() -> None:

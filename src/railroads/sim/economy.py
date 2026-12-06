@@ -56,14 +56,15 @@ from railroads.sim.events import in_eastern_bloc, rise_of
 from railroads.sim.goods import (
     BONUS_PART,
     BOOST_MOST,
-    HANDED_OUT,
-    HOMES,
+    HOME_MUSTS,
     KIND_BOOST_MOST,
     LAND_BOOST_MOST,
     MAKES,
+    MIRACLES,
     NEEDS,
     OWNED_BOOSTS,
     PIPELINE,
+    RANK_WEIGHT_REST,
     RECIPES,
     WIRED,
     Good,
@@ -74,6 +75,7 @@ from railroads.sim.move import Move
 from railroads.sim.reach import REACH_SHARES, RING_PAD, Neighbourhoods, ring_starts, rings_of
 from railroads.sim.steps import Steps, finish
 from railroads.sim.tilemap import TileMap
+from railroads.sim.tiles import handed_out
 from railroads.sim.trade import (
     BONUS_PER_GOOD,
     STOCKED,
@@ -98,6 +100,7 @@ from railroads.sim.yearly import (
     needs_of,
     swaps_of,
     takes_of,
+    weights_of,
 )
 
 # About how long a month's trade works before it pauses for the next frame.
@@ -552,19 +555,20 @@ class MonthOfTrade:
             wants[kind] = np.maximum(wants[kind] - taken, 0.0)
         demand = sum(wants.values(), start=self.zero.copy())
         must = self._must(need, wants)
+        goods = handed_out(need, self.economy.year)
         received = self.zero.copy()
         local = self.zero.copy()
         used: dict[Good, FloatArray] = {}
         for target in (demand,) if must is None else (must, demand):
             before = received.copy()
-            for good in HANDED_OUT[need]:
+            for good in goods:
                 used[good] = self._sell_nearby(good, target, received, used.get(good))
             local += received - before
             mine = self._owned_short(wants, target, received)
             if mine is not None:
-                for good in HANDED_OUT[need]:
+                for good in goods:
                     self._hand_out(need, good, np.minimum(received + mine, target), received)
-            for good in HANDED_OUT[need]:
+            for good in goods:
                 self._hand_out(need, good, target, received)
         self.local[need] = local
         met = ratio(received, demand)
@@ -1013,6 +1017,7 @@ class MonthOfTrade:
         gave = {k: self.zero.copy() for k in self.count}
         could_make = {k: self.zero.copy() for k in self.count}
         bonus: dict[BuildingKind, FloatArray] = {}
+        weighed: dict[BuildingKind, tuple[FloatArray, FloatArray]] = {}
         goods_got = {}
         for (kind, need), received in self.received.items():
             wanted = self.monthly.get((kind, need))
@@ -1035,9 +1040,18 @@ class MonthOfTrade:
                 over = np.clip(received - wanted, 0.0, spare)
                 part = divided(over, spare)
                 bonus[kind] = bonus.get(kind, self.zero) + part
-            got[kind] += np.minimum(received, wanted)
             needed[kind] += wanted
-        for kind in HOMES:
+            weight = weights_of(kind, self.economy.year, self.economy.east).get(
+                need, RANK_WEIGHT_REST
+            )
+            score, weights = weighed.get(kind, (self.zero, self.zero))
+            weighed[kind] = (
+                score + weight * divided(np.minimum(received, wanted), wanted),
+                weights + weight * (wanted > 0),
+            )
+        for kind, (score, weights) in weighed.items():
+            got[kind] = needed[kind] * divided(score, weights)
+        for kind in HOME_MUSTS:
             if kind not in self.count or Need.FOOD not in NEEDS.get(kind, {}):
                 continue
             food = self.received.get((kind, Need.FOOD), self.zero)
@@ -1066,6 +1080,10 @@ class MonthOfTrade:
                 for need, amount in self.uses[(kind, good)].items():
                     key = (kind, need)
                     self.stock[key] = np.maximum(self.stock[key] - went * amount, 0.0)
+        for kind in MIRACLES & self.count.keys():
+            got[kind] = needed[kind].copy()
+            gave[kind] = could_make[kind].copy()
+            bonus.pop(kind, None)
         yield
         stockpiles = self.economy.stock
         for key in STOCKPILES:

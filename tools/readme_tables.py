@@ -17,7 +17,7 @@ import numpy as np
 from railroads.catalogue import BuildingHelp, EngineHelp, building_help, engine_help, fuel_use
 from railroads.sim.breeding import breeding_of
 from railroads.sim.clock import END_YEAR, START_YEAR
-from railroads.sim.goods import BONUS_PART, TRAVELLERS, Good, Need, freight_of
+from railroads.sim.goods import BONUS_PART, TRAVELLERS, WIRED, Good, Need, freight_of
 from railroads.sim.ladder_types import Ladder
 from railroads.sim.ladders import LADDERS, POINTS
 from railroads.sim.ports import TIER_GOODS, TIER_VALUES, monthly
@@ -82,9 +82,11 @@ def buildings_table() -> list[str]:
 
 
 def freight_table() -> list[str]:
-    """Every good but passengers and mail by its freight, cheapest first, in FREIGHT_BANDS."""
+    """Every good trains carry but passengers and mail by its freight, cheapest first, in
+    FREIGHT_BANDS."""
     goods = sorted(
-        (good for good in Good if good not in TRAVELLERS), key=lambda g: (freight_of(g), g.value)
+        (good for good in Good if good not in TRAVELLERS and good not in WIRED),
+        key=lambda g: (freight_of(g), g.value),
     )
     lines = ["| Freight a unit | Goods |", "|---|---|"]
     low = 0.0

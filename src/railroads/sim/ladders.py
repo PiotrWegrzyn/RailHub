@@ -210,9 +210,6 @@ _POINTS: dict[BuildingKind, tuple[Points, int]] = {
     BuildingKind.TAVERN: (Points.CORPORATE, 1),
     BuildingKind.CLUB: (Points.CORPORATE, 3),
     BuildingKind.SUSHI_HUT: (Points.CORPORATE, 1),
-    BuildingKind.BUILDERS_YARD: (Points.CORPORATE, 1),
-    BuildingKind.FILLING_STATION: (Points.CORPORATE, 1),
-    BuildingKind.DEPARTMENT_STORE: (Points.CORPORATE, 3),
     BuildingKind.HOTEL: (Points.CORPORATE, 5),
     BuildingKind.JUICE_WORKS: (Points.INDUSTRY, 1),
     BuildingKind.COLA_BOTTLER: (Points.INDUSTRY, 2),
@@ -236,7 +233,7 @@ POINTS: Mapping[BuildingKind, tuple[Points, int]] = MappingProxyType(
 ALSO_GIVES: Mapping[BuildingKind, Mapping[Points, int]] = MappingProxyType(
     {
         BuildingKind.FLATS: MappingProxyType({Points.CORPORATE: 2}),
-        BuildingKind.SKYSCRAPER: MappingProxyType({Points.POPULATION: 25, Points.INDUSTRY: 3}),
+        BuildingKind.SKYSCRAPER: MappingProxyType({Points.POPULATION: 48, Points.INDUSTRY: 3}),
     }
 )
 
@@ -287,7 +284,7 @@ TOWNS = Ladder(
     kinds=(BuildingKind.HOUSE, BuildingKind.TENEMENT, BuildingKind.FLATS),
     land=TOWN_LAND,
     base=20,
-    per_doubling=800,
+    per_doubling=1000,
     merges={
         BuildingKind.HOUSE: Merge(needed=6, pulled_down=6),
         BuildingKind.TENEMENT: Merge(needed=5, pulled_down=3),
@@ -675,7 +672,7 @@ MILITARY = Ladder(
 )
 
 # Parish churches go up in towns, spaced out, and grow with the people around them; the first
-# neighbourhood to reach 400 gets the map's one St. Peter's Basilica.
+# neighbourhood to reach 120 gets the map's one St. Peter's Basilica.
 CHURCHES = Ladder(
     kinds=(
         BuildingKind.CHURCH,
@@ -689,9 +686,9 @@ CHURCHES = Ladder(
     most_per_cell=1,
     apart=4,
     rises={
-        BuildingKind.CHURCH: Rise(120),
-        BuildingKind.BASILICA: Rise(240),
-        BuildingKind.CATHEDRAL: Rise(400, only_one=True),
+        BuildingKind.CHURCH: Rise(50),
+        BuildingKind.BASILICA: Rise(100),
+        BuildingKind.CATHEDRAL: Rise(120, only_one=True),
     },
 )
 
@@ -721,7 +718,7 @@ GASWORKS = _merges(
     )
 )
 
-# Taverns, filling stations, brewers, distillers and potters open once FOOD_TOWN people live in
+# Taverns, brewers, distillers and potters open once FOOD_TOWN people live in
 # the neighbourhood. Bakeries and the other makers of food are what towns grow on: they open
 # wherever people live, the likelier the more of them.
 FOOD_TOWN = 3
@@ -998,8 +995,8 @@ SAND_PITS = Ladder(
 )
 
 # Taverns pour a lot of beer and vodka, one to a neighbourhood, and come up as readily as
-# bakeries; from 1900 clubs pour far more in towns of CLUB_TOWN people. Either one, getting its
-# drink, makes the homes around it grow faster (railroads.sim.breeding.LIVELY_GROWTH).
+# bakeries; from 1900 clubs pour far more in towns of CLUB_TOWN people. Either one makes
+# entertainment for the homes around from its drink.
 CLUB_TOWN = 30
 
 TAVERNS = Ladder(
@@ -1022,7 +1019,7 @@ CLUBS = replace(
 # Sushi huts are a rare treat of grown towns: they serve a lot of fish and rice, only in towns of
 # SUSHI_TOWN people, a tenth as readily as taverns, SUSHI_APART cells apart and one per
 # SUSHI_LAND_CELLS land cells at most, and only once fish and rice are got on the map; fed, they
-# liven the homes around them as taverns do.
+# entertain the homes around them as taverns do.
 SUSHI_TOWN = 20
 SUSHI_APART = 6
 SUSHI_LAND_CELLS = 4_000
@@ -1036,32 +1033,13 @@ SUSHI_HUTS = replace(
     land_cells_each=SUSHI_LAND_CELLS,
 )
 
-# Builder's yards open in towns as readily as taverns, one to a neighbourhood, once something on
-# the map makes what they must have; getting it, they make the homes and works around them grow
-# faster (railroads.sim.breeding.BUILT_UP_GROWTH).
-BUILDERS_YARDS = replace(TAVERNS, kinds=(BuildingKind.BUILDERS_YARD,))
-
-# Filling stations open in towns once motor cars come, less often than taverns.
-FILLING_STATION_YEAR = 1920
-FILLING_STATIONS = replace(
-    TAVERNS, kinds=(BuildingKind.FILLING_STATION,), base=20, from_year=FILLING_STATION_YEAR
-)
-
-# Department stores and hotels open in big towns, spaced out, a few to a map.
-DEPARTMENT_STORES = Ladder(
-    kinds=(BuildingKind.DEPARTMENT_STORE,),
+# Hotels open in big towns, spaced out, a few to a map.
+HOTELS = Ladder(
+    kinds=(BuildingKind.HOTEL,),
     land=TOWN_LAND,
     base=500,
-    needs={Points.POPULATION: 40},
-    most_per_cell=1,
-    apart=6,
-    from_year=1950,
-)
-
-HOTELS = replace(
-    DEPARTMENT_STORES,
-    kinds=(BuildingKind.HOTEL,),
     needs={Points.POPULATION: 30},
+    most_per_cell=1,
     apart=5,
     from_year=1900,
 )
@@ -1207,9 +1185,6 @@ LADDERS = (
     TAVERNS,
     CLUBS,
     SUSHI_HUTS,
-    BUILDERS_YARDS,
-    FILLING_STATIONS,
-    DEPARTMENT_STORES,
     HOTELS,
 )
 
