@@ -23,6 +23,7 @@ from railroads.sim.tilemap import Relief, Terrain
 from railroads.ui.growth_window import (
     GrowthOdds,
     cell_odds,
+    home_text,
     per_year_text,
     percent_text,
     scale_place,
@@ -214,3 +215,15 @@ def test_a_cells_details_list_the_likeliest_kinds_first() -> None:
     assert shown.lens is None
     assert chances == sorted(chances, reverse=True)
     assert chances[0] > 0
+
+
+@pytest.mark.parametrize(
+    ("chance", "text"),
+    [
+        (0.0, "No new home can come up here now."),
+        (0.8, "A new home here in about a year."),
+        (0.25, "A new home here in about 4 years."),
+    ],
+)
+def test_a_cell_says_when_a_new_home_can_be_looked_for_there(chance: float, text: str) -> None:
+    assert home_text(chance) == text
