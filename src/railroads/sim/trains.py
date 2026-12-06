@@ -16,12 +16,12 @@ from types import MappingProxyType
 from typing import TYPE_CHECKING
 
 from railroads.sim.finance import TRAIN_PRICE
-from railroads.sim.goods import PROCESSED_FOODS, General, Good
+from railroads.sim.goods import PROCESSED_FOODS, General, Good, Mix
 from railroads.sim.keyed import Keyed
 from railroads.sim.move import Move
 
-# What a stop asks for a car of: one good, or a whole kind of goods.
-type Cargo = Good | General
+# What a stop asks for a car of: one good, a whole kind of goods, or a few the player picked.
+type Cargo = Good | General | Mix
 from railroads.sim.grids import Cell
 from railroads.sim.tiles import Tile
 
@@ -272,7 +272,7 @@ GENERAL_CAR_MOST: Mapping[Good, float] = MappingProxyType(
 
 
 def general_car_size(good: Good, generation: int = BASE_GENERATION) -> float:
-    """How much of a good one general car of a generation carries."""
+    """How much of a good one general car, or car of several, of a generation carries."""
     most = GENERAL_CAR_MOST.get(good)
     size = car_size(good, generation)
     return size if most is None else min(size, bigger(most, generation - BASE_GENERATION))
@@ -1012,7 +1012,8 @@ def take_parcels(parcels: Parcels, amount: float, total: float) -> Parcels:
 @dataclass
 class Car:
     """A car for one good, how much of it it carries, and where that came from. A general car
-    takes any good of its kind, one at a time: `good` is the one it carries, or carried last."""
+    takes any good of its kind, and a car of several (Mix) any of those, one at a time: `good` is
+    the one it carries, or carried last."""
 
     good: Good
     load: float = 0.0
@@ -1020,7 +1021,8 @@ class Car:
     capacity: float = 0.0
     # An express's dining car, which carries nothing.
     dining: bool = False
-    general: General | None = None
+    # The kind of goods it takes whichever of, for a general car or a car of several.
+    general: General | Mix | None = None
     # What it weighs empty, in tonnes: its good's tare_of at its car size unless given.
     tare: float = 0.0
     # The generation of cars the stop asked for it in; 0 for the newest its engine pulls.
@@ -1135,6 +1137,15 @@ class Stop:
             self.generations.pop(index)
         if index < len(self.waits):
             self.waits.pop(index)
+
+    def move_car(self, index: int, to: int) -> None:
+        """Moves the car at `index` to stand at `to` among the stop's cars, with its generation
+        and lock."""
+        generations = [self.generation_at(k) for k in range(len(self.cars))]
+        waits = self.car_waits()
+        for each in (self.cars, generations, waits):
+            each.insert(to, each.pop(index))
+        self.generations, self.waits = generations, waits
 
     def clear_cars(self) -> None:
         self.cars.clear()

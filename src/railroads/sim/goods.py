@@ -323,6 +323,38 @@ GENERAL_GOODS: Mapping[General, tuple[Good, ...]] = MappingProxyType(
         General.COMMON: COMMON_GOODS,
     }
 )
+# The most goods a car of several takes whichever of.
+MIX_MOST = 3
+
+
+@dataclass(frozen=True)
+class Mix:
+    """A car for any of a few goods the player picked (railroads.sim.trains), which takes
+    whichever of them pays best where the train goes next, as a general car does."""
+
+    goods: tuple[Good, ...]
+
+    @property
+    def value(self) -> str:
+        return " or ".join(good.value for good in self.goods)
+
+
+def choices(kind: General | Mix) -> tuple[Good, ...]:
+    """The goods a car of a kind takes whichever of."""
+    return kind.goods if isinstance(kind, Mix) else GENERAL_GOODS[kind]
+
+
+def with_good(cargo: Good | Mix, good: Good) -> Mix:
+    """A car's cargo taking `good` too."""
+    goods = cargo.goods if isinstance(cargo, Mix) else (cargo,)
+    return Mix(goods if good in goods else (*goods, good))
+
+
+def without_good(cargo: Mix, good: Good) -> Good | Mix:
+    """A car's cargo no longer taking `good`: a car of the one good left is a car of that good."""
+    goods = tuple(each for each in cargo.goods if each != good)
+    return goods[0] if len(goods) == 1 else Mix(goods)
+
 
 # The goods that meet each need.
 FITS: Mapping[Need, tuple[Good, ...]] = MappingProxyType(

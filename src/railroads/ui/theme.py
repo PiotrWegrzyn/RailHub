@@ -16,7 +16,7 @@ from imgui_bundle import icons_fontawesome_4 as fa
 from PIL import Image
 
 from railroads.sim.constructions import BuildingKind
-from railroads.sim.goods import FITS, General, Good, Need
+from railroads.sim.goods import FITS, General, Good, Mix, Need
 from railroads.sim.ports import TIER_COLOURS, Tier
 from railroads.sim.rarity import RARITY
 from railroads.sim.trains import car_size, unit_label
@@ -521,11 +521,26 @@ def _icon_atlas() -> IconAtlas:
 
 def draw_good_icon(
     draw_list: imgui.ImDrawList,
-    good: Good | Need | General,
+    good: Good | Need | General | Mix,
     top_left: tuple[float, float],
     size: float = ICON_SIZE,
+    tall: float | None = None,
 ) -> None:
-    """A good's icon, drawn at a place on the screen."""
+    """A good's icon, drawn at a place on the screen; a car of several goods as theirs, each in
+    its part of a box `size` wide and `tall` high (mix_parts), square unless given."""
+    if isinstance(good, Mix):
+        low = imgui.ImVec2(*top_left)
+        high = imgui.ImVec2(top_left[0] + size, top_left[1] + (tall or size))
+        for each, (part_low, part_high) in zip(
+            good.goods, mix_parts(len(good.goods), low, high), strict=False
+        ):
+            side = min(part_high[0] - part_low[0], part_high[1] - part_low[1]) - 1
+            corner = (
+                (part_low[0] + part_high[0] - side) / 2,
+                (part_low[1] + part_high[1] - side) / 2,
+            )
+            draw_good_icon(draw_list, each, corner, side)
+        return
     atlas = _icon_atlas()
     low, high = atlas.places[good.value]
     bottom_right = (top_left[0] + size, top_left[1] + size)
@@ -564,7 +579,7 @@ def good_amount(good: Good | Need, amount: str, *, framed: bool = False) -> None
 
 def car_chip(
     key: str,
-    good: Good | General,
+    good: Good | General | Mix,
     load: float | None = None,
     tooltip: str = "",
     capacity: float | None = None,
@@ -577,6 +592,37 @@ def car_chip(
     draw_good_icon(draw_list, good, (icon_x, low.y + (CHIP_SIZE[1] - CHIP_ICON) / 2), CHIP_ICON)
     _chip_edge(draw_list, low, high, tooltip)
     return clicked
+
+
+def mixed_chip(key: str, mix: Mix, tooltip: str = "") -> Good | None:
+    """A car of several goods as a chip like car_chip's, its first good in its upper half and
+    the others side by side in its lower (mix_parts); returns the good clicked, if one was."""
+    clicked, draw_list, low, high = _chip(key)
+    mouse = imgui.get_mouse_pos()
+    hit = None
+    for good, (part_low, part_high) in zip(
+        mix.goods, mix_parts(len(mix.goods), low, high), strict=False
+    ):
+        inside = part_low[0] <= mouse.x < part_high[0] and part_low[1] <= mouse.y < part_high[1]
+        if imgui.is_item_hovered() and inside:
+            hit = good
+            draw_list.add_rect_filled(part_low, part_high, color_u32((*BRASS[:3], 0.25)), 2.0)
+    draw_good_icon(draw_list, mix, (low.x, low.y), CHIP_SIZE[0], CHIP_SIZE[1])
+    _chip_edge(draw_list, low, high, tooltip)
+    return hit if clicked else None
+
+
+def mix_parts(
+    goods: int, low: imgui.ImVec2, high: imgui.ImVec2
+) -> list[tuple[tuple[float, float], tuple[float, float]]]:
+    """Where each good of a car of several lies in its picture: the first in the upper half,
+    the others side by side in the lower."""
+    middle = (low.y + high.y) / 2
+    top = ((low.x, low.y), (high.x, middle))
+    if goods < 3:
+        return [top, ((low.x, middle), (high.x, high.y))]
+    centre = (low.x + high.x) / 2
+    return [top, ((low.x, middle), (centre, high.y)), ((centre, middle), (high.x, high.y))]
 
 
 # How big a caption under a chip is, against the font.
@@ -607,7 +653,7 @@ def dining_chip(key: str, tooltip: str = "") -> None:
 
 def draw_small_car(
     draw_list: imgui.ImDrawList,
-    good: Good | General | None,
+    good: Good | General | Mix | None,
     load: float,
     capacity: float,
     top_left: tuple[float, float],
