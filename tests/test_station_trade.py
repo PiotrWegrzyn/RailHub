@@ -210,3 +210,17 @@ def test_a_processor_keeps_as_much_more_input_in_stock_once_its_demand_tile_goes
     after = input_stock(BuildingKind.STEEL_MILL, Need.COAL, 1900)
 
     assert after > before
+
+
+def test_a_station_knows_how_much_of_what_it_wants_the_homes_around_want() -> None:
+    growth, railway = joined_stations()
+    put_up(growth, (6, 21), 2)
+    growth.build(Building((6, 19), BuildingKind.BAKERY))
+
+    growth.trade_goods()
+
+    demand = railway.station_demand((6, 20))
+    homes, others = demand.wanted_by(Good.WHEAT)
+    assert homes == pytest.approx(demand.capacity[Need.FOOD])
+    assert others == pytest.approx(demand.capacity[Need.WHEAT])
+    assert 0.0 < demand.homes[Need.PASSENGERS] < 1.0
