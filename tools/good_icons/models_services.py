@@ -4,9 +4,23 @@ materials."""
 import math
 import random
 
-from lib import bevel, box, cylinder, give, material, smooth, stage, tube
+import bmesh
+from lib import (
+    bevel,
+    box,
+    bsdf,
+    cylinder,
+    give,
+    lin,
+    material,
+    mesh_object,
+    smooth,
+    sphere,
+    stage,
+    tube,
+)
 from models import pine
-from models_minerals import sack_shape
+from models_minerals import extruded, sack_shape, shiny_world
 
 # ---------------------------------------------------------------- faith
 
@@ -38,35 +52,123 @@ def faith():
 # ---------------------------------------------------------------- entertainment
 
 
-def entertainment():
-    """A soldier's drum of red lacquer with gilt hoops and a zigzag of cord, two sticks crossed on
-    its head."""
-    stage(azimuth=-26, elevation=26)
-    red = material("lacquer", (178, 34, 44), rough=0.25, spec=0.6, coat=0.6)
-    gold = material("hoop", (214, 170, 72), rough=0.28, spec=0.6, metal=1.0)
-    skin = material("skin", (242, 234, 214), rough=0.7, spec=0.25)
-    cord = material("cord", (236, 226, 196), rough=0.8, spec=0.2)
-    wood = material("sticks", (156, 104, 58), rough=0.5, spec=0.4)
-    radius, high = 0.55, 0.52
-    objs = [give(cylinder("shell", radius, high, (0, 0, high / 2 + 0.04), segments=64), red)]
-    for z in (0.04, high + 0.04):
-        hoop = cylinder("hoop", radius + 0.03, 0.08, (0, 0, z), segments=64)
-        objs.append(give(smooth(hoop), gold))
-    head = cylinder("head", radius - 0.01, 0.012, (0, 0, high + 0.085), segments=64)
-    objs.append(give(head, skin))
+def _glowing(name, colour, strength=2.0):
+    m = material(name, colour, rough=0.4, spec=0.4)
+    bsdf(m).inputs["Emission Color"].default_value = (*lin(colour), 1)
+    bsdf(m).inputs["Emission Strength"].default_value = strength
+    return m
+
+
+def _almond(cx, cz, half_w, half_h, tilt, steps=18):
+    """The outline of an eye hole: a pointed oval round (cx, cz), turned by `tilt`."""
     points = []
-    for k in range(25):
-        angle = math.tau * k / 24
-        z = high if k % 2 == 0 else 0.1
-        points.append((math.cos(angle) * (radius + 0.015), math.sin(angle) * (radius + 0.015), z))
-    objs.append(tube("cord", points, 0.012, cord))
-    rnd = random.Random(3)
-    for angle in (0.5, -0.35):
-        dx, dy = math.cos(angle) * 0.55, math.sin(angle) * 0.55
-        z = high + 0.13 + rnd.uniform(0, 0.02)
-        stick = tube("stick", [(-dx, -dy, z), (dx, dy, z + 0.03)], 0.028, wood, taper=(1.0, 0.7))
-        tip = smooth(cylinder("tip", 0.04, 0.05, (dx, dy, z + 0.03), (0, math.pi / 2, angle)), 1)
-        objs.extend([stick, give(tip, wood)])
+    for k in range(steps):
+        t = math.tau * k / steps
+        x, z = half_w * math.cos(t), half_h * math.sin(t) * abs(math.sin(t)) ** 0.3
+        points.append(
+            (
+                cx + x * math.cos(tilt) - z * math.sin(tilt),
+                cz + x * math.sin(tilt) + z * math.cos(tilt),
+            )
+        )
+    return points
+
+
+def _mouth(cz, half_w, sad, steps=12):
+    """The outline of a mouth hole: a crescent bending up at its ends for a smile, down for
+    a frown."""
+    bend = -1 if sad else 1
+    upper = [
+        (x, cz + bend * 0.05 * (x / half_w) ** 2)
+        for x in (half_w * (2 * k / steps - 1) for k in range(steps + 1))
+    ]
+    lower = [
+        (x, cz - bend * 0.11 * (1 - (x / half_w) ** 2) + bend * 0.05 * (x / half_w) ** 2)
+        for x in (half_w * (1 - 2 * k / steps) for k in range(1, steps))
+    ]
+    return upper + lower
+
+
+def _mask(name, metal, sad):
+    """A theatre mask: a thin shell of a face with eye and mouth holes cut through it."""
+    bm = bmesh.new()
+    bmesh.ops.create_uvsphere(bm, u_segments=56, v_segments=36, radius=1.0)
+    bmesh.ops.scale(bm, vec=(0.42, 0.22, 0.56), verts=bm.verts)
+    for v in bm.verts:
+        if v.co.z < 0:
+            v.co.x *= 1 - 0.34 * (-v.co.z / 0.56)
+        elif v.co.z > 0.3:
+            v.co.z = 0.3 + (v.co.z - 0.3) * 0.45
+    bmesh.ops.bisect_plane(
+        bm,
+        geom=bm.verts[:] + bm.edges[:] + bm.faces[:],
+        plane_co=(0, 0, 0),
+        plane_no=(0, 1, 0),
+        clear_outer=True,
+    )
+    face = smooth(mesh_object(name, bm))
+    face.modifiers.new("shell", "SOLIDIFY").thickness = 0.035
+    tilt = -0.3 if sad else 0.3
+    holes = [
+        _almond(-0.15, 0.1, 0.12, 0.075, tilt),
+        _almond(0.15, 0.1, 0.12, 0.075, -tilt),
+        _mouth(-0.2 if sad else -0.16, 0.22, sad),
+    ]
+    for k, outline in enumerate(holes):
+        cutter = extruded(f"{name} hole {k}", outline, 1.0)
+        cut = face.modifiers.new(f"hole {k}", "BOOLEAN")
+        cut.operation = "DIFFERENCE"
+        cut.object = cutter
+        cutter.parent = face
+        cutter.hide_render = True
+        cutter.hide_viewport = True
+    return give(face, metal)
+
+
+def _ribbon(name, start, out, colour):
+    """A ribbon tied at `start`, curling up and out to the side `out` (-1 left, 1 right)."""
+    points = []
+    for k in range(32):
+        t = k / 31
+        angle = 2.2 * math.tau * t
+        points.append(
+            (
+                start[0] + out * (0.45 * t + 0.1 * math.sin(angle)),
+                start[1],
+                start[2] + 0.55 * t + 0.09 * math.cos(angle) - 0.09,
+            )
+        )
+    return tube(name, points, 0.02, material(name, colour, rough=0.35, spec=0.5, sheen=0.4))
+
+
+def entertainment():
+    """A gilt comedy mask before a silver tragedy mask, both on ribbons, and fireworks bursting
+    over them."""
+    stage(azimuth=-22, elevation=12)
+    shiny_world()
+    gold = material("gold", (226, 182, 70), rough=0.25, spec=0.7, metal=1.0)
+    silver = material("silver", (198, 200, 204), rough=0.25, spec=0.7, metal=1.0)
+    sad = _mask("tragedy", silver, sad=True)
+    sad.location, sad.rotation_euler = (0.34, 0.25, 0.72), (0.15, 0.2, 0.32)
+    happy = _mask("comedy", gold, sad=False)
+    happy.location, happy.rotation_euler = (-0.22, -0.1, 0.62), (0.1, -0.15, -0.2)
+    objs = [sad, happy]
+    objs.append(_ribbon("red ribbon", (-0.55, -0.1, 0.92), -1, (200, 30, 40)))
+    objs.append(_ribbon("black ribbon", (0.72, 0.25, 1.02), 1, (40, 36, 36)))
+    rnd = random.Random(7)
+    for (cx, cy, cz), colour in (
+        ((0.62, 0.9, 1.5), (255, 92, 80)),
+        ((-0.5, 1.0, 1.55), (255, 206, 90)),
+        ((0.08, 1.3, 1.78), (120, 186, 255)),
+    ):
+        glow = _glowing(f"spark {colour}", colour)
+        for k in range(12):
+            angle = math.tau * k / 12 + rnd.uniform(-0.1, 0.1)
+            near, far = 0.06, rnd.uniform(0.2, 0.26)
+            a = (cx + near * math.cos(angle), cy, cz + near * math.sin(angle))
+            b = (cx + far * math.cos(angle), cy, cz + far * math.sin(angle))
+            objs.append(tube(f"ray {colour} {k}", [a, b], 0.016, glow, taper=(0.4, 1.0)))
+            objs.append(give(sphere(f"star {colour} {k}", b, 0.035), glow))
     return objs
 
 
