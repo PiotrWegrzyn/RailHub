@@ -17,6 +17,7 @@ from lib import (
     flat,
     give,
     lathe,
+    lin,
     material,
     mesh_object,
     node,
@@ -29,6 +30,7 @@ from lib import (
 )
 from mathutils import Matrix, Vector
 from models import axis, group, maprange, math_node, mixc, torus
+from models_minerals import shiny_world
 
 
 def cut(obj, cutter, operation="DIFFERENCE"):
@@ -336,24 +338,28 @@ def arch(half, low, rise, steps=24, base=0.0):
     return pts
 
 
-def electronics():
-    stage(azimuth=-26, elevation=16)
-    cab_m = wood(
-        "cabinet", (128, 72, 38), stretch=(18, 18, 1.4), contrast=0.3, rough=0.35, coat=0.6
-    )
+def radio(
+    cabinet=(122, 74, 42),
+    plinth=(76, 46, 26),
+    cloth_dark=(178, 150, 104),
+    cloth_light=(230, 210, 164),
+    bars=(92, 54, 30),
+):
+    """A valve radio with an arched cabinet over its cloth grille, a dial and two knobs."""
+    cab_m = wood("cabinet", cabinet, stretch=(18, 18, 1.4), contrast=0.3, rough=0.35, coat=0.6)
     cab = extrude("cabinet", arch(0.48, 0.62, 0.48, base=0.05), 0.5)
     bevel(cab, 0.035, 3)
     give(cab, cab_m)
     objs = [cab]
-    plinth = box("plinth", (1.04, 0.56, 0.07), (0, 0, 0.035))
-    bevel(plinth, 0.02, 2)
+    base = box("plinth", (1.04, 0.56, 0.07), (0, 0, 0.035))
+    bevel(base, 0.02, 2)
     objs.append(
         give(
-            plinth,
-            wood("plinth", (82, 46, 26), stretch=(1, 18, 18), contrast=0.25, rough=0.35, coat=0.6),
+            base,
+            wood("plinth", plinth, stretch=(1, 18, 18), contrast=0.25, rough=0.35, coat=0.6),
         )
     )
-    cloth = material("cloth", (204, 176, 118), rough=0.9, sheen=0.5)
+    cloth = material("cloth", cloth_light, rough=0.9, sheen=0.5)
     weave = node(cloth, "ShaderNodeTexWave", _wave_type="BANDS", _bands_direction="X", Scale=60.0)
     wire(cloth, coords(cloth), weave.inputs["Vector"])
     weave2 = node(cloth, "ShaderNodeTexWave", _wave_type="BANDS", _bands_direction="Z", Scale=60.0)
@@ -361,12 +367,12 @@ def electronics():
     w = math_node(cloth, "MULTIPLY", weave.outputs["Fac"], weave2.outputs["Fac"])
     wire(
         cloth,
-        ramp(cloth, w, [(0.0, (176, 146, 92)), (1.0, (214, 188, 132))]),
+        ramp(cloth, w, [(0.0, cloth_dark), (1.0, cloth_light)]),
         bsdf(cloth).inputs["Base Color"],
     )
     grille = extrude("grille", arch(0.32, 0.72, 0.32, base=0.42), 0.02, y=-0.25)
     objs.append(give(grille, cloth))
-    bar_m = wood("bars", (98, 54, 30), stretch=(18, 18, 1), contrast=0.2, rough=0.35, coat=0.6)
+    bar_m = wood("bars", bars, stretch=(18, 18, 1), contrast=0.2, rough=0.35, coat=0.6)
     for x in (-0.16, 0.0, 0.16):
         top = 0.72 + 0.32 * math.sqrt(max(0.0, 1 - (x / 0.32) ** 2)) - 0.02
         b = box("bar", (0.045, 0.04, top - 0.42), (x, -0.265, (top + 0.42) / 2))
@@ -393,7 +399,7 @@ def electronics():
             material("needle", (150, 30, 26), rough=0.4),
         )
     )
-    bakelite = material("knob", (54, 34, 22), rough=0.3, spec=0.5, coat=0.5)
+    bakelite = material("knob", (40, 26, 18), rough=0.3, spec=0.5, coat=0.5)
     for x in (-0.3, 0.3):
         k = cylinder(
             "knob",
@@ -409,47 +415,141 @@ def electronics():
     return objs
 
 
+def electronics():
+    """A chip: a teal package with its die glowing through the middle, legs on every side."""
+    stage(azimuth=-28, elevation=34)
+    package = material("package", (30, 86, 92), rough=0.38, spec=0.45, coat=0.3)
+    n = node(package, "ShaderNodeTexNoise", Scale=90.0, Detail=2.0)
+    wire(package, coords(package), n.inputs["Vector"])
+    bump(package, n.outputs["Fac"], strength=0.05, distance=0.004)
+    body = box("package", (1.0, 1.0, 0.16), (0, 0, 0.14))
+    bevel(body, 0.03, 3)
+    objs = [give(body, package)]
+    seat = box("seat", (0.62, 0.62, 0.03), (0, 0, 0.23))
+    bevel(seat, 0.012, 2)
+    objs.append(give(seat, material("seat", (44, 128, 132), rough=0.3, spec=0.5, coat=0.6)))
+    die = material("die", (92, 224, 232), rough=0.15, spec=0.6, coat=1.0)
+    b = bsdf(die)
+    b.inputs["Emission Color"].default_value = (*lin((92, 224, 232)), 1)
+    b.inputs["Emission Strength"].default_value = 0.35
+    window = box("die", (0.36, 0.36, 0.03), (0, 0, 0.255))
+    bevel(window, 0.008, 2)
+    objs.append(give(window, die))
+    dot = material("dot", (214, 220, 224), rough=0.4, spec=0.4)
+    objs.append(give(cylinder("mark", 0.035, 0.01, (-0.39, -0.39, 0.225), segments=24), dot))
+    legs = steel("legs", (196, 200, 206), rough=0.2)
+    for side in range(4):
+        angle = side * math.pi / 2
+        c, s = math.cos(angle), math.sin(angle)
+        for k in range(4):
+            t = -0.33 + k * 0.22
+            pts = [(0.48, t, 0.14), (0.58, t, 0.14), (0.63, t, 0.03), (0.71, t, 0.02)]
+            pts = [(x * c - y * s, x * s + y * c, z) for x, y, z in pts]
+            objs.append(tube("leg", pts, 0.022, legs))
+    return objs
+
+
 # ---------------------------------------------------------------- appliances
 
 
-def appliances():
-    stage(azimuth=-26, elevation=16)
-    enamel = material("enamel", (240, 234, 218), rough=0.22, spec=0.55, coat=0.6)
-    body = box("body", (0.9, 0.82, 1.1), (0, 0, 0.6))
-    bevel(body, 0.09, 6)
+def fridge():
+    """A rounded enamel refrigerator of the 1950s: a freezer door over the big one, chrome
+    handles and a grille at its foot."""
+    enamel = material("enamel", (236, 240, 242), rough=0.2, spec=0.55, coat=0.7)
+    body = box("fridge", (0.66, 0.62, 1.42), (0, 0, 0.75))
+    bevel(body, 0.12, 8)
     smooth(body)
-    give(body, enamel)
-    objs = [body]
-    chrome = steel("chrome", (206, 210, 216), rough=0.14)
-    panel = material("panel", (224, 214, 194), rough=0.35, spec=0.45)
-    strip = box("panel", (0.8, 0.04, 0.2), (0, -0.41, 1.0))
-    bevel(strip, 0.02, 3)
-    objs.append(give(strip, panel))
-    for x in (-0.25, 0.25):
-        k = cylinder("knob", 0.06, 0.06, (x, -0.44, 1.0), rotation=(math.pi / 2, 0, 0), segments=32)
-        bevel(k, 0.012, 2)
-        objs.append(give(k, chrome))
-    lamp = material("lamp", (220, 70, 40), rough=0.2, spec=0.6, coat=0.6)
-    objs.append(give(sphere("lamp", (0.0, -0.43, 1.0), 0.03, scale=(1, 0.6, 1)), lamp))
-    objs.append(
-        give(torus("door", (0, -0.43, 0.5), 0.27, 0.045, rotation=(math.pi / 2, 0, 0)), chrome)
-    )
-    glass = material("glass", (60, 84, 110), rough=0.05, spec=0.8, coat=1.0)
-    g = sphere("glass", (0, -0.4, 0.5), 0.26, scale=(1, 0.22, 1))
-    objs.append(give(g, glass))
-    suds = material("suds", (210, 220, 232), rough=0.6)
-    objs.append(give(sphere("suds", (0, -0.37, 0.4), 0.2, scale=(1.1, 0.3, 0.55)), suds))
-    feet = material("feet", (60, 58, 56), rough=0.5)
-    for x in (-0.36, 0.36):
-        for y in (-0.32, 0.32):
-            objs.append(give(cylinder("foot", 0.04, 0.05, (x, y, 0.025), segments=16), feet))
+    objs = [give(body, enamel)]
+    seam = material("seam", (120, 126, 132), rough=0.4)
+    objs.append(give(box("seam", (0.6, 0.02, 0.016), (0, -0.312, 1.1)), seam))
+    chrome = steel("chrome", (214, 218, 224), rough=0.12)
+    for z0, z1 in ((1.18, 1.36), (0.6, 1.0)):
+        objs.append(
+            tube(
+                "handle",
+                [
+                    (0.22, -0.32, z0),
+                    (0.22, -0.37, z0 + 0.03),
+                    (0.22, -0.37, z1 - 0.03),
+                    (0.22, -0.32, z1),
+                ],
+                0.022,
+                chrome,
+            )
+        )
+    badge = material("badge", (52, 104, 168), rough=0.2, spec=0.6, coat=0.8)
+    objs.append(give(box("badge", (0.16, 0.02, 0.04), (-0.12, -0.315, 0.98)), badge))
+    grille = material("grille", (64, 66, 70), rough=0.5)
+    objs.append(give(box("grille", (0.5, 0.02, 0.07), (0, -0.312, 0.12)), grille))
     return objs
+
+
+def computer():
+    """A beige desktop computer: its case, a deep monitor on it glowing blue and a keyboard."""
+    beige = material("beige", (216, 206, 182), rough=0.45, spec=0.4)
+    shade = material("shade", (196, 186, 162), rough=0.5, spec=0.35)
+    case = box("case", (0.86, 0.66, 0.2), (0, 0.04, 0.1))
+    bevel(case, 0.03, 3)
+    objs = [give(case, beige)]
+    slot = material("slot", (60, 58, 54), rough=0.6)
+    objs.append(give(box("slot", (0.24, 0.02, 0.025), (0.2, -0.29, 0.12)), slot))
+    led = material("led", (96, 210, 90), rough=0.3)
+    bled = bsdf(led)
+    bled.inputs["Emission Color"].default_value = (*lin((96, 210, 90)), 1)
+    bled.inputs["Emission Strength"].default_value = 1.0
+    objs.append(give(box("led", (0.03, 0.02, 0.02), (-0.32, -0.29, 0.1)), led))
+    back = box("tube", (0.46, 0.36, 0.4), (0, 0.24, 0.43))
+    bevel(back, 0.06, 4)
+    objs.append(give(back, shade))
+    front = box("monitor", (0.68, 0.18, 0.58), (0, -0.05, 0.5))
+    bevel(front, 0.04, 3)
+    objs.append(give(front, beige))
+    screen = material("screen", (40, 88, 160), rough=0.08, spec=0.7, coat=1.0)
+    sb = bsdf(screen)
+    sb.inputs["Emission Color"].default_value = (*lin((52, 120, 200)), 1)
+    sb.inputs["Emission Strength"].default_value = 0.45
+    glass_face = box("screen", (0.54, 0.03, 0.43), (0, -0.14, 0.52))
+    bevel(glass_face, 0.03, 4)
+    objs.append(give(glass_face, screen))
+    text = material("text", (150, 220, 240), rough=0.3)
+    tb = bsdf(text)
+    tb.inputs["Emission Color"].default_value = (*lin((150, 220, 240)), 1)
+    tb.inputs["Emission Strength"].default_value = 1.0
+    for k, w in enumerate((0.34, 0.24, 0.3)):
+        objs.append(
+            give(box("line", (w, 0.01, 0.03), (-0.2 + w / 2, -0.158, 0.64 - k * 0.08)), text)
+        )
+    keys = box("keyboard", (0.82, 0.3, 0.05), (0, -0.56, 0.04), (0.08, 0, 0))
+    bevel(keys, 0.02, 2)
+    objs.append(give(keys, beige))
+    for row in range(3):
+        bar = box(
+            "keys",
+            (0.72 - row * 0.04, 0.06, 0.03),
+            (0, -0.66 + row * 0.08, 0.065 + row * 0.006),
+            (0.08, 0, 0),
+        )
+        objs.append(give(bar, shade))
+    return objs
+
+
+def appliances():
+    """A refrigerator, a desktop computer and a brown valve radio: what a home buys for its
+    kitchen and its parlour."""
+    stage(azimuth=-24, elevation=18)
+    shiny_world()
+    cool = group(fridge(), location=(-0.42, 0.34, 0.0))
+    pc = group(computer(), location=(0.38, -0.02, 0.0))
+    wireless = radio()
+    group(wireless, location=(-0.5, -0.5, 0.0))
+    wireless[0].parent.scale = (0.58, 0.58, 0.58)
+    return [*cool, *pc, *wireless]
 
 
 # ---------------------------------------------------------------- cars
 
 
-MAROON = (122, 20, 30)
+MAROON = (200, 44, 66)
 
 
 def car_paint():
@@ -817,7 +917,8 @@ def tanks():
 
 def planes():
     stage(azimuth=-38, elevation=24)
-    red = material("red", (178, 32, 30), rough=0.3, spec=0.5, coat=0.8)
+    red = material("blue", (56, 95, 139), rough=0.3, spec=0.5, coat=0.8)
+    grey = material("grey", (122, 128, 136), rough=0.3, spec=0.5, coat=0.8)
     alu = steel("alu", (196, 200, 206), rough=0.25)
     prof = [
         (0.0, 0.0),
@@ -837,10 +938,10 @@ def planes():
     body.data.transform(Matrix.Diagonal((1, 0.92, 1.05, 1)))
     body.data.transform(Matrix.Translation((-1.2, 0, 0)))
     smooth(body, subdiv=1)
-    m = material("body", (178, 32, 30), rough=0.3, spec=0.5, coat=0.8)
+    m = material("body", (204, 212, 222), rough=0.3, spec=0.5, coat=0.8)
     x = axis(m, "X")
     nose = maprange(m, x, -0.78, -0.82)
-    wire(m, mixc(m, nose, (178, 32, 30), (200, 204, 210)), bsdf(m).inputs["Base Color"])
+    wire(m, mixc(m, nose, (204, 212, 222), (112, 118, 124)), bsdf(m).inputs["Base Color"])
     wire(
         m,
         mixc(m, nose, (0.3, 0.3, 0.3) and (77, 77, 77), (140, 140, 140)),
@@ -849,7 +950,7 @@ def planes():
     give(body, m)
     objs = [body]
     wing = sphere("wing", (-0.3, 0, -0.1), 1.0, scale=(0.42, 1.7, 0.05), segments=64, rings=24)
-    objs.append(give(wing, red))
+    objs.append(give(wing, grey))
     tail = sphere("tailplane", (1.0, 0, 0.04), 1.0, scale=(0.2, 0.55, 0.025))
     objs.append(give(tail, red))
     fin = extrude("fin", [(0.82, 0.08), (1.08, 0.46), (1.2, 0.48), (1.22, 0.06)], 0.03)
@@ -880,7 +981,7 @@ def planes():
 def goods():
     stage(azimuth=-32, elevation=24)
     wood_fn = globals()["wood"]
-    wood = material("crate", (206, 162, 102), rough=0.7, spec=0.25)
+    wood = material("crate", (84, 124, 214), rough=0.7, spec=0.25)
     geo = node(wood, "ShaderNodeNewGeometry")
     sep = node(wood, "ShaderNodeSeparateXYZ")
     wire(wood, geo.outputs["Normal"], sep.inputs[0])
@@ -904,17 +1005,17 @@ def goods():
     col = ramp(
         wood,
         grain.outputs["Fac"],
-        [(0.25, (176, 130, 78)), (0.5, (206, 162, 102)), (0.75, (226, 186, 128))],
+        [(0.25, (70, 104, 184)), (0.5, (84, 124, 214)), (0.75, (110, 150, 228))],
     )
-    col = mixc(wood, math_node(wood, "MULTIPLY", shade.outputs["Value"], 0.35), col, (150, 108, 62))
-    col = mixc(wood, seam, col, (84, 58, 34))
+    col = mixc(wood, math_node(wood, "MULTIPLY", shade.outputs["Value"], 0.35), col, (52, 80, 140))
+    col = mixc(wood, seam, col, (34, 50, 92))
     wire(wood, col, bsdf(wood).inputs["Base Color"])
     bump(wood, math_node(wood, "MULTIPLY", seam, -1.0), strength=0.4, distance=0.02)
     core = box("core", (0.94, 0.94, 0.94), (0, 0, 0.5))
     bevel(core, 0.01, 1)
     objs = [give(core, wood)]
-    frame = wood_fn("frame", (170, 122, 70), stretch=(1, 1, 22), contrast=0.22, rough=0.7)
-    post_m = wood_fn("post", (170, 122, 70), stretch=(22, 22, 1), contrast=0.22, rough=0.7)
+    frame = wood_fn("frame", (59, 87, 146), stretch=(1, 1, 22), contrast=0.22, rough=0.7)
+    post_m = wood_fn("post", (59, 87, 146), stretch=(22, 22, 1), contrast=0.22, rough=0.7)
     w, h = 0.13, 0.5
     for sx in (-1, 1):
         for sy in (-1, 1):
