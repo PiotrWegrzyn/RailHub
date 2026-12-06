@@ -223,7 +223,8 @@ def test_a_cells_details_list_the_likeliest_kinds_first() -> None:
         (0.0, "No new home can come up here now."),
         (0.8, "A new home here in about a year."),
         (0.25, "A new home here in about 4 years."),
-        (0.001, "A new home here is unlikely within 100 years."),
+        (0.002, "A new home here in about 500 years."),
+        (0.0005, "A new home here is unlikely within 1,000 years."),
     ],
 )
 def test_a_cell_says_when_a_new_home_can_be_looked_for_there(chance: float, text: str) -> None:
