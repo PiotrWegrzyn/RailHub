@@ -1,6 +1,6 @@
 [project]
 name = "railroads"
-version = "0.5.517"
+version = "0.5.518"
 description = "A mechanics-first railroad tycoon game."
 readme = "README.md"
 authors = [
