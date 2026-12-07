@@ -1,5 +1,6 @@
 """Save files carried between the game in a browser and on a computer: Export file hands a save's
-file to the player, Import file brings one in (railroads.saves.Saves.export and bring_in).
+file to the player, Import file brings one in (railroads.saves.Saves.export and bring_in), and in
+play Export all hands over the game's milestones in one zip file.
 
 In a browser the file is downloaded, and picked with the page's own file chooser; on a computer
 the system's save and open dialogs ask where (imgui-bundle's portable file dialogs). Both answer
@@ -15,11 +16,12 @@ import numpy as np
 from imgui_bundle import icons_fontawesome_4 as fa
 from imgui_bundle import imgui
 
-from railroads.saves import SUFFIX, SaveError, Saves
+from railroads.saves import MILESTONE_DASH, SUFFIX, SaveError, SaveInfo, Saves
 from railroads.ui import kit
 from railroads.ui.theme import tip
 
 IN_BROWSER = sys.platform == "emscripten"
+ZIP = ".zip"
 
 
 @dataclass
@@ -45,7 +47,7 @@ class BrowserFiles:
 
         return js.pyodide._module.HEAPU8
 
-    def save_as(self, name: str, data: bytes) -> None:
+    def save_as(self, name: str, data: bytes, suffix: str = SUFFIX) -> None:
         import js
         from pyodide.ffi import create_once_callable
 
@@ -55,7 +57,7 @@ class BrowserFiles:
         blob = js.Blob.new([copy])
         link = js.document.createElement("a")
         link.href = js.URL.createObjectURL(blob)
-        link.download = f"{name}{SUFFIX}"
+        link.download = f"{name}{suffix}"
         link.click()
         url = link.href
         js.setTimeout(create_once_callable(lambda: js.URL.revokeObjectURL(url)), 60_000)
@@ -96,15 +98,16 @@ class BrowserFiles:
 class DesktopFiles:
     """The system's save and open dialogs, which run beside the game's window."""
 
-    saving: list[tuple[Any, bytes]] = field(default_factory=list)
+    saving: list[tuple[Any, bytes, str]] = field(default_factory=list)
     opening: list[Any] = field(default_factory=list)
 
-    def save_as(self, name: str, data: bytes) -> None:
+    def save_as(self, name: str, data: bytes, suffix: str = SUFFIX) -> None:
         from imgui_bundle import portable_file_dialogs as pfd
 
-        start = str(Path.home() / f"{name}{SUFFIX}")
-        dialog = pfd.save_file("Export save", start, ["RailHub saves", f"*{SUFFIX}"])
-        self.saving.append((dialog, data))
+        start = str(Path.home() / f"{name}{suffix}")
+        kind = "RailHub saves" if suffix == SUFFIX else "Zip files"
+        dialog = pfd.save_file("Export save", start, [kind, f"*{suffix}"])
+        self.saving.append((dialog, data, suffix))
 
     def pick(self) -> None:
         from imgui_bundle import portable_file_dialogs as pfd
@@ -114,13 +117,13 @@ class DesktopFiles:
 
     def poll(self) -> list[Picked]:
         picked = []
-        for dialog, data in list(self.saving):
+        for dialog, data, suffix in list(self.saving):
             if dialog.ready(0):
-                self.saving.remove((dialog, data))
+                self.saving.remove((dialog, data, suffix))
                 if target := dialog.result():
                     path = Path(target)
-                    if path.suffix != SUFFIX:
-                        path = path.with_name(path.name + SUFFIX)
+                    if path.suffix != suffix:
+                        path = path.with_name(path.name + suffix)
                     path.write_bytes(data)
         for dialog in list(self.opening):
             if dialog.ready(0):
@@ -141,11 +144,14 @@ def draw_file_buttons(
     selected: str | None,
     width: float,
     brought_in: Callable[[str], None],
+    milestones: list[SaveInfo] | None = None,
 ) -> str | None:
-    """Export file and Import file side by side; returns a message about what happened, if
-    anything did, and tells `brought_in` the name a save came in under."""
+    """Export file and Import file side by side, and Export all beside them if the game's
+    `milestones` are given; returns a message about what happened, if anything did, and tells
+    `brought_in` the name a save came in under."""
     message = None
-    half = (width - imgui.get_style().item_spacing.x) / 2
+    buttons = 2 if milestones is None else 3
+    half = (width - (buttons - 1) * imgui.get_style().item_spacing.x) / buttons
     imgui.begin_disabled(selected is None)
     if kit.button(f"{fa.ICON_FA_DOWNLOAD}  Export file", (half, 0)) and selected:
         try:
@@ -158,6 +164,9 @@ def draw_file_buttons(
     if kit.button(f"{fa.ICON_FA_UPLOAD}  Import file", (half, 0)):
         files.pick()
     tip("Add a save file exported from the game online or offline.")
+    if milestones is not None:
+        imgui.same_line()
+        message = _draw_export_all(files, saves, milestones, half) or message
     try:
         for picked in files.poll():
             name = saves.bring_in(picked.name, picked.data)
@@ -165,4 +174,28 @@ def draw_file_buttons(
             message = f"Imported '{name}'."
     except (SaveError, OSError) as error:
         message = str(error)
+    return message
+
+
+def _draw_export_all(
+    files: BrowserFiles | DesktopFiles, saves: Saves, milestones: list[SaveInfo], width: float
+) -> str | None:
+    """Export all: the game's milestones in one zip file."""
+    message = None
+    imgui.begin_disabled(not milestones)
+    label = f"{fa.ICON_FA_ARCHIVE}  Export all ({len(milestones)})"
+    if kit.button(label, (width, 0)) and milestones:
+        game = milestones[0].name.split(MILESTONE_DASH)[0]
+        try:
+            files.save_as(f"{game} milestones", saves.zipped([m.name for m in milestones]), ZIP)
+        except (SaveError, OSError) as error:
+            message = str(error)
+        else:
+            message = f"Exported {len(milestones)} milestone saves in one zip file."
+    imgui.end_disabled()
+    tip(
+        "The game saves itself on 1 January every five years. Keep all those saves of this "
+        "game as one zip file.",
+        disabled=True,
+    )
     return message

@@ -12,6 +12,11 @@ Named saves are the player's; AUTOSAVES more are written in turn at the start of
 "autosave 1" the newest, so one bad save can't lose the game. An autosave can be written in steps
 (Saves.autosave_steps), compressing COMPRESS_STEP bytes of the game at a time, for a caller with
 no thread to write it on to spread over frames.
+
+On 1 January of every MILESTONE_YEARS-th year of play the autosave is also kept as a milestone,
+named after the game and the year with a dash no name the player types can hold, such as
+"Poland, seed 7 – 1855": milestones are never moved down, dropped or written over, and Export
+all hands every one of a game over in one zip file (milestones_of, Saves.zipped).
 """
 
 import io
@@ -20,6 +25,8 @@ import os
 import pickle
 import re
 import sys
+import uuid
+import zipfile
 import zlib
 from collections.abc import Buffer, Callable
 from dataclasses import dataclass, field
@@ -47,6 +54,10 @@ SUFFIX = ".save"
 AUTOSAVES = 3
 AUTOSAVE_NAME = "autosave"
 MAX_NAME = 40
+MILESTONE_YEARS = 5
+# Between a milestone's game and its year: a dash NAME_PATTERN leaves out, so no save the player
+# names, nor one brought in, is ever taken for a milestone.
+MILESTONE_DASH = " \u2013 "
 NAME_PATTERN = re.compile(r"[\w ,.'()-]+")
 # How much of a pickled game a step of an autosave compresses: a few milliseconds' work even in a
 # browser, where the parts of a game that compress worst go at some 50 MB a second.
@@ -92,6 +103,8 @@ class SavedGame:
     camera: tuple[float, float, int] | None = None
     # How far the player has got through the tutorial, in a tutorial game.
     tutorial: Tutorial | None = None
+    # Which game this is, the same in every save of it: its milestones are found by it.
+    game_id: str = field(default_factory=lambda: uuid.uuid4().hex)
 
 
 @dataclass(frozen=True)
@@ -111,10 +124,15 @@ class SaveInfo:
     saved_at: datetime | None = None
     # Why it can't be loaded, if it can't.
     problem: str | None = None
+    game_id: str = ""
 
     @property
     def autosave(self) -> bool:
         return is_autosave(self.name)
+
+    @property
+    def milestone(self) -> bool:
+        return is_milestone(self.name)
 
 
 def _frozen(items: dict[Any, Any]) -> MappingProxyType[Any, Any]:
@@ -216,6 +234,7 @@ def snapshot_steps(saved: SavedGame, memory: ReusedMemory | None = None) -> Step
         "format": SAVE_FORMAT,
         "title": saved.title,
         "date": saved.clock.date,
+        "game": saved.game_id,
         "saved_at": datetime.now().isoformat(timespec="seconds"),
     }
     return Snapshot(header, data)
@@ -259,6 +278,30 @@ def compressed(data: Buffer, step: int | None = None) -> Steps[bytes]:
 
 def is_autosave(name: str) -> bool:
     return name.casefold().startswith(AUTOSAVE_NAME)
+
+
+def is_milestone(name: str) -> bool:
+    return MILESTONE_DASH in name
+
+
+def is_milestone_year(year: int) -> bool:
+    return year % MILESTONE_YEARS == 0
+
+
+def milestone_name(title: str, year: int) -> str:
+    """A milestone's name: the game's title, without what a file name can't hold, and the year."""
+    plain = " ".join("".join(NAME_PATTERN.findall(title)).split()) or "Game"
+    return f"{plain}{MILESTONE_DASH}{year}"
+
+
+def milestones_of(listing: list[SaveInfo], game_id: str) -> list[SaveInfo]:
+    """The game's milestones in a listing that can be loaded, the earliest first."""
+    found = [
+        info
+        for info in listing
+        if info.milestone and info.problem is None and info.game_id == game_id
+    ]
+    return sorted(found, key=lambda info: (info.saved_at or datetime.min, info.name))
 
 
 def name_problem(name: str) -> str | None:
@@ -337,19 +380,25 @@ class Saves:
             raise SaveError(problem)
         return self._write(self.path(name), saved)
 
-    def autosave(self, saved: SavedGame | Snapshot) -> Path:
+    def autosave(self, saved: SavedGame | Snapshot, milestone: str | None = None) -> Path:
         """Saves the game as the newest autosave, each older one moving down a place and the
-        oldest dropped."""
-        return finish(self.autosave_steps(saved, None))
+        oldest dropped, and also as the milestone named, if one is."""
+        return finish(self.autosave_steps(saved, None, milestone))
 
     def autosave_steps(
-        self, saved: SavedGame | Snapshot, step: int | None = COMPRESS_STEP
+        self,
+        saved: SavedGame | Snapshot,
+        step: int | None = COMPRESS_STEP,
+        milestone: str | None = None,
     ) -> Steps[Path]:
         """autosave in steps a caller can spread over frames, each compressing `step` bytes of
         the game (all of it at once if None); the older autosaves move down only once the new
-        one is ready to write."""
+        one is ready to write. A milestone is written beside it, under a free name: one played
+        again from an older save gets a number rather than writing over the first."""
         snap = snapshot(saved) if isinstance(saved, SavedGame) else saved
         data = yield from compressed(snap.data, step)
+        if milestone is not None:
+            self._store(self.path(self._free(milestone)), snap.header, data)
         self.folder.mkdir(parents=True, exist_ok=True)
         self.path(_autosave_name(self.autosaves)).unlink(missing_ok=True)
         for number in range(self.autosaves - 1, 0, -1):
@@ -357,6 +406,23 @@ class Saves:
             if older.exists():
                 older.replace(self.path(_autosave_name(number + 1)))
         return self._store(self.path(_autosave_name(1)), snap.header, data)
+
+    def _free(self, name: str) -> str:
+        """`name`, or with the first number after it that no save has."""
+        free, number = name, 2
+        while self.exists(free):
+            free = f"{name} ({number})"
+            number += 1
+        return free
+
+    def zipped(self, names: list[str]) -> bytes:
+        """The saves' files in one zip file, as Export all hands a game's milestones over. They
+        are compressed already, so they are only stored in it."""
+        packed = io.BytesIO()
+        with zipfile.ZipFile(packed, "w", zipfile.ZIP_STORED) as archive:
+            for name in names:
+                archive.writestr(f"{name}{SUFFIX}", self.export(name))
+        return packed.getvalue()
 
     def _write(self, path: Path, saved: SavedGame | Snapshot) -> Path:
         snap = snapshot(saved) if isinstance(saved, SavedGame) else saved
@@ -436,6 +502,7 @@ class Saves:
                     title=str(header.get("title", "")),
                     date=str(header.get("date", "")),
                     saved_at=datetime.fromisoformat(saved_at) if saved_at else None,
+                    game_id=str(header.get("game", "")),
                 )
             )
         return sorted(

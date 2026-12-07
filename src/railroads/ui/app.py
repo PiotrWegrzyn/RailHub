@@ -15,6 +15,8 @@ from railroads.saves import (
     SaveError,
     Saves,
     Snapshot,
+    is_milestone_year,
+    milestone_name,
     snapshot,
     snapshot_steps,
 )
@@ -111,9 +113,11 @@ class App:
         saves: Saves | None = None,
         settings: Settings | None = None,
         tutorial: Tutorial | None = None,
+        game_id: str = "",
     ) -> None:
         self.view = view
         self.title = title
+        self.game_id = game_id
         self.clock = GameClock() if clock is None else clock
         self.rng = np.random.default_rng() if rng is None else rng
         self.saves = saves
@@ -137,7 +141,11 @@ class App:
         # The month being done a step a frame, if one is, and whether it autosaved at its end.
         self._turning: Steps[bool] | None = None
         # The months turned that wait on the tiles picked for the year they begin.
-        self._waiting: list[str] = []
+        self._waiting: list[int] = []
+        # The milestone the next autosave is also kept as, once a month that begins one is done,
+        # and the one being written with the autosave now.
+        self._milestone: str | None = None
+        self._writing_milestone: str | None = None
         # What the player asked to leave this game for: a save to load, or the main menu.
         self.load_wanted: str | None = None
         self.menu_wanted = False
@@ -154,7 +162,16 @@ class App:
         lots = saved.game.lots
         if lots is not None and saved.settings is not None:
             view.land.show_place(place_map(saved.settings), lots)
-        return cls(view, saved.title, saved.rng, saved.clock, saves, saved.settings, saved.tutorial)
+        return cls(
+            view,
+            saved.title,
+            saved.rng,
+            saved.clock,
+            saves,
+            saved.settings,
+            saved.tutorial,
+            saved.game_id,
+        )
 
     @property
     def game(self) -> Game:
@@ -171,6 +188,7 @@ class App:
             [(note.summary, note.seen) for note in self.view.summaries.notes],
             (camera.center_x, camera.center_y, camera.zoom_level),
             self.tutorial,
+            self.game_id,
         )
 
     def tell(self, notice: str) -> None:
@@ -192,8 +210,8 @@ class App:
         if self._turning is not None:
             self._turn_once()
         elif self._waiting and not self.tiles.choosing:
-            dates, self._waiting = self._waiting, []
-            self._turning = budgeted(self._months(dates), MONTH_FRAME_SECONDS)
+            months, self._waiting = self._waiting, []
+            self._turning = budgeted(self._months(months), MONTH_FRAME_SECONDS)
             self._turn_once()
         elif goal.bankrupt is None and not goal.news and not self.tiles.choosing:
             # Time waits while the player reads news of the target or bankruptcy, and picks
@@ -220,23 +238,28 @@ class App:
         first = self.clock.months
         turned = self.clock.advance(seconds)
         if turned:
-            months = range(first + 1, first + 1 + turned)
-            dates = [self.clock.date_of(month) for month in months]
+            months = list(range(first + 1, first + 1 + turned))
             januaries = [month for month in months if month % MONTHS_PER_YEAR == 0]
             if januaries and self.tiles.must_choose(
                 self.clock.first_year + januaries[0] // MONTHS_PER_YEAR
             ):
-                self._waiting = dates
+                self._waiting = months
                 return
-            self._turning = budgeted(self._months(dates), MONTH_FRAME_SECONDS)
+            self._turning = budgeted(self._months(months), MONTH_FRAME_SECONDS)
             self._turn_once()
 
-    def _months(self, dates: list[str]) -> Steps[bool]:
+    def _months(self, months: list[int]) -> Steps[bool]:
         """The months' steps and, if an autosave can start once they end, its snapshot's steps
-        while the game still waits; returns whether it started one."""
-        for date in dates:
-            yield from self.view.month_steps(self.rng, date)
-        if not self._can_autosave() or time.monotonic() - self._autosaved_at < AUTOSAVE_GAP_S:
+        while the game still waits; returns whether it started one. A month that begins a
+        milestone year has the autosave after it kept as that year's milestone, however soon
+        after the last."""
+        for month in months:
+            yield from self.view.month_steps(self.rng, self.clock.date_of(month))
+            year, month_of_year = divmod(month, MONTHS_PER_YEAR)
+            year += self.clock.first_year
+            if month_of_year == 0 and is_milestone_year(year) and self.saves is not None:
+                self._milestone = milestone_name(self.title, year)
+        if not self._can_autosave() or not self._autosave_time():
             return False
         yield
         self._autosaved_at = time.monotonic()
@@ -384,12 +407,20 @@ class App:
     def _can_autosave(self) -> bool:
         return self.saves is not None and self._autosaving is None
 
+    def _autosave_time(self) -> bool:
+        """Whether AUTOSAVE_GAP_S have passed since the last autosave, or a milestone waits."""
+        gone = time.monotonic() - self._autosaved_at
+        return gone >= AUTOSAVE_GAP_S or self._milestone is not None
+
     def _write_autosave(self, taken: Snapshot) -> None:
         assert self.saves is not None
+        milestone, self._milestone = self._milestone, None
+        self._writing_milestone = milestone
         if isinstance(WRITER, FrameWorker):
-            self._autosaving = WRITER.submit_steps(self.saves.autosave_steps(taken))
+            steps = self.saves.autosave_steps(taken, milestone=milestone)
+            self._autosaving = WRITER.submit_steps(steps)
         else:
-            self._autosaving = WRITER.submit(self.saves.autosave, taken)
+            self._autosaving = WRITER.submit(self.saves.autosave, taken, milestone)
 
     def _start_due_autosave(self, right_away: bool = False) -> None:
         """Starts the autosave a month asked for once the last one is written, no month is half
@@ -397,7 +428,7 @@ class App:
         that ends while an autosave is still being written is saved after it rather than not
         at all."""
         if self._autosave_due and self._autosaving is None and self._turning is None:
-            if time.monotonic() - self._autosaved_at < AUTOSAVE_GAP_S and not right_away:
+            if not self._autosave_time() and not right_away:
                 return
             self._autosave_due = False
             self.autosave()
@@ -427,19 +458,20 @@ class App:
             return
         error = self._autosaving.exception()
         self._autosaving = None
+        milestone, self._writing_milestone = self._writing_milestone, None
         # The autosaves have moved down a place, so an open saves window lists them anew: what
         # it lists is what loads, the newest autosave showing as soon as it is written.
         if self.saves is not None and self.saves_window.open:
             self.saves_window.refresh(self.saves)
         if error is None:
-            self.tell("Autosaved")
+            self.tell("Autosaved" if milestone is None else f"Saved '{milestone}'")
         else:
             self._autosave_failed(error)
 
     def _draw_saves(self) -> None:
         if self.saves is None:
             return
-        request = self.saves_window.draw(self.saves)
+        request = self.saves_window.draw(self.saves, self.game_id)
         if request is None:
             return
         if request.kind == "load":
