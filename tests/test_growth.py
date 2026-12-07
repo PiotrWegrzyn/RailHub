@@ -757,12 +757,11 @@ def test_growing_years_at_a_step_still_closes_every_year() -> None:
     assert sorted(growth.history.population) == list(range(850, 860))
 
 
-@pytest.mark.parametrize("houses", [0, 1, 3, 6])
+@pytest.mark.parametrize("houses", [4, 5, 6])
 def test_a_bakery_is_likelier_by_every_doubling_of_the_people_around(houses: int) -> None:
     tile_map = make_map()
     constructions = Constructions(tile_map)
-    if houses:
-        build(constructions, (5, 5), BuildingKind.HOUSE, houses)
+    build(constructions, (5, 5), BuildingKind.HOUSE, houses)
     growth = Growth(constructions, NO_TRADE)
     land = BAKERIES.land.weights(tile_map)[5, 5]
 
@@ -790,12 +789,18 @@ def test_the_players_part_of_a_ladders_buildings_in_a_cell_raises_its_chance_the
     assert after[5, 5] == pytest.approx(before[5, 5])
 
 
-def test_brewers_distillers_and_potters_need_a_town_around_them() -> None:
-    kinds = (BuildingKind.BREWERY, BuildingKind.DISTILLERY, BuildingKind.POTTER)
+def test_bakers_butchers_brewers_distillers_and_potters_need_a_village_around_them() -> None:
+    kinds = (
+        BuildingKind.BAKERY,
+        BuildingKind.MEAT_FACTORY,
+        BuildingKind.BREWERY,
+        BuildingKind.DISTILLERY,
+        BuildingKind.POTTER,
+    )
 
     needs = [ladder.needs for ladder in LADDERS if ladder.kinds[0] in kinds]
 
-    assert needs == [{Points.POPULATION: TownLevel.VILLAGE}] * 3
+    assert needs == [{Points.POPULATION: TownLevel.VILLAGE}] * 5
 
 
 def test_soldiers_never_starve_to_death() -> None:
