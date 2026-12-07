@@ -219,7 +219,8 @@ The ideas every change to the game should follow.
 - Wheat and rice are what towns grow on: the most food for the least money, best baked into bread
   or fed to animals. Potatoes, fruit and grapes earn more a month and feed less.
 - Works grow by merging: three works of a kind become a big one and two big ones a mega one. A big
-  works takes at least half its hex and a mega one the whole hex.
+  works takes at least half its hex and a mega one the whole hex. A big works gives three times
+  the points and output of a small one and a mega one six times, each size a quarter more on top.
 - Towns start from simple local food makers, such as bakeries, not from farms.
 - Churches make faith and venues, such as taverns, clubs and theatres, entertainment, from what
   they burn and pour; like electricity, these go only by wire, to the homes around them, as bonus
@@ -257,7 +258,8 @@ The ideas every change to the game should follow.
 - Technology takes micromanagement off the player over time, with general cars and bigger cars, so
   they can move on to the next needs. A step before the general cars, a car can take whichever
   of up to three goods of one tile the player drops on it; with its lock shut it takes one that
-  fills it.
+  fills it. From the third era one general car carries all food, taking whichever pays most at
+  the next stop.
 - Physical limits shape the network: a train's fuel range makes the player build refuelling stops.
 - Each generation and kind of engine is a trade-off with strengths and weaknesses; no option is
   pointless.
@@ -272,6 +274,13 @@ The ideas every change to the game should follow.
 - A train pulls several cars, not one: car sizes are chosen so a usual run fills several.
 - Trains do not pass through each other: one stops and lets the other by. Every train speeds up
   gradually, a better one faster.
+- Trains never lock each other up for good. A station holds any number of trains, so one standing
+  in it holds no track outside it; trains waiting on each other in a ring are freed by the one
+  that waited least giving back its way; and a train still partly in its station whose way ahead
+  is taken goes back to its platform and leaves the other way.
+- Waiting for a full load is set car by car: every car has its own lock, and one lock at the head
+  of the train shuts or opens them all. A train waits for its locked cars until they are full or
+  its engine pulls no more.
 - Changing a train's cargo or route does not break off its run; the change applies from its next
   visit.
 - What a train's cars and goods weigh slows it and makes it burn more, but never shortens its
