@@ -547,7 +547,7 @@ PORTS = Ladder(
 
 # FISHERIES_PER_PORT fisheries in a cell and the cells next to it join into a port, however few
 # live there, in a cell without one.
-FISHERIES_PER_PORT = 5
+FISHERIES_PER_PORT = 4
 
 # Fisheries grow on the shore like farms on fields, mostly by the sea and far less by lakes and
 # rivers, never by minor rivers alone, and more where people live
