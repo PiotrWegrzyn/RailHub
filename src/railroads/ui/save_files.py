@@ -16,6 +16,7 @@ from imgui_bundle import icons_fontawesome_4 as fa
 from imgui_bundle import imgui
 
 from railroads.saves import SUFFIX, SaveError, Saves
+from railroads.ui import kit
 from railroads.ui.theme import tip
 
 IN_BROWSER = sys.platform == "emscripten"
@@ -146,7 +147,7 @@ def draw_file_buttons(
     message = None
     half = (width - imgui.get_style().item_spacing.x) / 2
     imgui.begin_disabled(selected is None)
-    if imgui.button(f"{fa.ICON_FA_DOWNLOAD}  Export file", (half, 0)) and selected:
+    if kit.button(f"{fa.ICON_FA_DOWNLOAD}  Export file", (half, 0)) and selected:
         try:
             files.save_as(selected, saves.export(selected))
         except (SaveError, OSError) as error:
@@ -154,7 +155,7 @@ def draw_file_buttons(
     imgui.end_disabled()
     tip("Keep this save as a file, to load it in the game online or offline.", disabled=True)
     imgui.same_line()
-    if imgui.button(f"{fa.ICON_FA_UPLOAD}  Import file", (half, 0)):
+    if kit.button(f"{fa.ICON_FA_UPLOAD}  Import file", (half, 0)):
         files.pick()
     tip("Add a save file exported from the game online or offline.")
     try:

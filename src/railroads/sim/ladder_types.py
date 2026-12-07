@@ -3,6 +3,7 @@ likely, and how they merge and rise (Ladder, Merge, Rise)."""
 
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from enum import IntEnum
 
 import numpy as np
 import numpy.typing as npt
@@ -11,6 +12,31 @@ from railroads.sim.constructions import BuildingKind
 from railroads.sim.grids import FloatArray
 from railroads.sim.points import Points
 from railroads.sim.surroundings import Land
+
+
+class TownLevel(IntEnum):
+    """How big a place is by the population points in its neighbourhood: every building that
+    needs people around asks for one of these, and the church there rises with it: a parish
+    church in a town, a basilica in a city, a cathedral in a big city and, in the first
+    metropolis, St. Peter's Basilica."""
+
+    VILLAGE = 4
+    TOWN = 15
+    CITY = 35
+    BIG_CITY = 65
+    METROPOLIS = 100
+
+    @property
+    def title(self) -> str:
+        return self.name.lower().replace("_", " ")
+
+
+def town_needed(points: Points, needed: int) -> str:
+    """What a building needs of some points nearby, in words: a level of town for people."""
+    if points == Points.POPULATION and needed in TownLevel:
+        level = TownLevel(needed)
+        return f"a {level.title} ({needed} population points nearby)"
+    return f"{needed} {points.value} points nearby"
 
 
 @dataclass(frozen=True, slots=True)
