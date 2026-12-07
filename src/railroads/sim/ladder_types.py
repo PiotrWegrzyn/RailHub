@@ -20,7 +20,7 @@ class TownLevel(IntEnum):
     church in a town, a basilica in a city, a cathedral in a big city and, in the first
     metropolis, St. Peter's Basilica."""
 
-    VILLAGE = 4
+    VILLAGE = 2
     TOWN = 15
     CITY = 35
     BIG_CITY = 65
