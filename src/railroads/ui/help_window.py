@@ -181,7 +181,7 @@ CARS_NOTE = (
     f" not, times {', '.join(f'{step:g}' for step in CAR_GENERATION_STEPS)} for generations 1"
     f" to {len(CAR_GENERATION_STEPS)}, and {dollars(CAR_PLACE_PRICE)} more for every"
     f" {CAR_PLACES} units it holds. From era {MIXED_CARS_ERA} a car can take whichever of up to"
-    f" {MIX_MOST} goods of one supply tile pays best, and from era {GENERAL_CARS_ERA} general"
+    f" {MIX_MOST} goods of any kinds pays best, and from era {GENERAL_CARS_ERA} general"
     " cars take any food or any common goods."
 )
 RARITY_HELP = (

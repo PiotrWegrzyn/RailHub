@@ -261,8 +261,8 @@ The ideas every change to the game should follow.
   buildings of that tree the player owns.
 - Technology takes micromanagement off the player over time, with general cars and bigger cars, so
   they can move on to the next needs. A step before the general cars, a car can take whichever
-  of up to three goods of one tile the player drops on it; with its lock shut it takes one that
-  fills it. From the third era one general car carries all food, taking whichever pays most at
+  of up to three goods the player drops on it, of any tiles, coal with grain too; with its lock
+  shut it takes one that fills it. From the third era one general car carries all food, taking whichever pays most at
   the next stop.
 - Physical limits shape the network: a train's fuel range makes the player build refuelling stops.
 - Each generation and kind of engine is a trade-off with strengths and weaknesses; no option is

@@ -226,8 +226,8 @@ STEPS: tuple[Step, ...] = (
         (
             "The way back can carry other goods than the way out: each stop has its own cars.",
             (
-                "Drag a good onto a car of goods from the same supply card, such as beer onto "
-                f"bread, and the car takes up to {MIX_MOST} goods, whichever pays best at the next "
+                "Drag a good onto a car of another good, such as beer onto bread or grain onto "
+                f"coal, and the car takes up to {MIX_MOST} goods, whichever pays best at the next "
                 f"stop. From era {GENERAL_CARS_ERA} general cars take any good of their kind."
             ),
             (

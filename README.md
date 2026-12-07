@@ -1644,8 +1644,8 @@ comes in. Its signals are colour lights on slim grey posts on the beam.
 
 At each stop a train unloads its cars, takes on that stop's cars and fills them from the station's
 stockpile. Cars can be dragged into another order. From the second era a good dragged onto a car
-lets it take that good too, up to three goods of one supply tile, such as wheat and apples of
-farming but not apples and coal, and such a car, like the general cars of the third era for
+lets it take that good too, up to three goods of any supply tiles, such as wheat and apples or
+coal and grain, and such a car, like the general cars of the third era for
 any food or any common goods, takes whichever of its goods pays best at the next stop. A lock over
 each car says whether the train waits there for that car to fill; a big lock at the head of the cars
 locks or frees them all, and all are free at first. A train with locked cars waits until they are
