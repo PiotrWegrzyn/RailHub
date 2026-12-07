@@ -27,7 +27,7 @@ from types import MappingProxyType
 
 from railroads.sim.constructions import MERGED, PORT_KINDS, BuildingKind
 from railroads.sim.forests import FORESTS, ForestRule
-from railroads.sim.goods import POTATO_YEAR, RECIPES, merging
+from railroads.sim.goods import POTATO_YEAR, merged_works, merging
 from railroads.sim.ladder_types import Join, Ladder, Merge, Rise
 from railroads.sim.points import Points
 from railroads.sim.surroundings import Land
@@ -221,7 +221,7 @@ POINTS: Mapping[BuildingKind, tuple[Points, int]] = MappingProxyType(
     {
         **_POINTS,
         **{
-            grown: (_POINTS[kind][0], _POINTS[kind][1] * merging(RECIPES[kind]) ** step)
+            grown: (_POINTS[kind][0], _POINTS[kind][1] * merged_works(step))
             for kind, sizes in MERGED.items()
             for step, grown in enumerate(sizes, start=1)
         },
@@ -272,19 +272,19 @@ def gives(
 
 def _merges(ladder: Ladder) -> Ladder:
     """A works ladder whose works merge as they gather (railroads.sim.constructions.MERGED): so
-    many of a kind in a neighbourhood become its big one, and as many big ones its mega one."""
+    many of a kind in a neighbourhood become its big one, and so many big ones its mega one
+    (railroads.sim.goods.MERGING)."""
     kind = ladder.kinds[0]
     sizes = MERGED.get(kind)
     if sizes is None:
         return ladder
-    needed = merging(RECIPES[kind])
     big, _ = sizes
     most_nearby = ladder.most_nearby
     return replace(
         ladder,
         kinds=(kind, *sizes),
-        merges={kind: Merge(needed, needed), big: Merge(needed, needed)},
-        most_nearby=None if most_nearby is None else max(most_nearby, needed),
+        merges={kind: Merge(merging(1), merging(1)), big: Merge(merging(2), merging(2))},
+        most_nearby=None if most_nearby is None else max(most_nearby, merging(1)),
     )
 
 

@@ -3,7 +3,7 @@ import pytest
 from growing import build, make_map
 
 from railroads.sim.constructions import MERGED, BuildingKind, Constructions
-from railroads.sim.goods import FOOD_MERGING, MERGE_BONUS, MERGING, NEEDS, RECIPES
+from railroads.sim.goods import MERGE_BONUS, NEEDS, RECIPES, merged_works, merging
 from railroads.sim.growth import Growth
 from railroads.sim.ladders import BAKERIES, LADDERS, POINTS, WORKS
 from railroads.sim.points import Points
@@ -12,17 +12,18 @@ TEXTILE_MILLS = next(ladder for ladder in WORKS if ladder.kinds[0] == BuildingKi
 GLASSWORKS = next(ladder for ladder in WORKS if ladder.kinds[0] == BuildingKind.GLASSWORKS)
 
 
-def test_two_textile_mills_in_a_neighbourhood_merge_into_a_big_one() -> None:
+def test_three_textile_mills_in_a_neighbourhood_merge_into_a_big_one() -> None:
     tile_map = make_map()
     constructions = Constructions(tile_map)
-    neighbour = tile_map.grid.neighbours(5, 5)[0]
+    neighbours = tile_map.grid.neighbours(5, 5)[:2]
     build(constructions, (5, 5), BuildingKind.TEXTILE_MILL, 1)
-    build(constructions, neighbour, BuildingKind.TEXTILE_MILL, 1)
+    for neighbour in neighbours:
+        build(constructions, neighbour, BuildingKind.TEXTILE_MILL, 1)
     growth = Growth(constructions)
 
     changed = growth._turn((5, 5), TEXTILE_MILLS, np.random.default_rng(0))
 
-    assert changed == {(5, 5), neighbour}
+    assert changed == {(5, 5), *neighbours}
     assert growth.count(BuildingKind.BIG_TEXTILE_MILL)[5, 5] == 1
     assert growth.count(BuildingKind.TEXTILE_MILL).sum() == 0
 
@@ -44,10 +45,10 @@ def test_two_big_textile_mills_merge_into_a_mega_one() -> None:
 def test_works_merging_into_a_big_one_pull_down_the_houses_it_needs_room_from() -> None:
     tile_map = make_map()
     constructions = Constructions(tile_map)
-    neighbour = tile_map.grid.neighbours(5, 5)[0]
     build(constructions, (5, 5), BuildingKind.GLASSWORKS, 1)
     build(constructions, (5, 5), BuildingKind.HOUSE, 4)
-    build(constructions, neighbour, BuildingKind.GLASSWORKS, 1)
+    for neighbour in tile_map.grid.neighbours(5, 5)[:2]:
+        build(constructions, neighbour, BuildingKind.GLASSWORKS, 1)
     growth = Growth(constructions)
 
     growth._turn((5, 5), GLASSWORKS, np.random.default_rng(0))
@@ -78,8 +79,8 @@ def test_a_big_works_makes_more_than_the_works_merged_into_it_and_needs_inputs_t
         RECIPES[BuildingKind.MEGA_BAKERY],
     )
 
-    assert big_mill.most == pytest.approx(mill.most * MERGING * MERGE_BONUS)
-    assert mega_bakery.most == pytest.approx(bakery.most * (FOOD_MERGING * MERGE_BONUS) ** 2)
+    assert big_mill.most == pytest.approx(mill.most * merging(1) * MERGE_BONUS)
+    assert mega_bakery.most == pytest.approx(bakery.most * merged_works(2) * MERGE_BONUS**2)
     assert big_mill.per_unit == mill.per_unit
     assert {need: NEEDS[BuildingKind.BIG_TEXTILE_MILL][need] for need in mill.per_unit} == {
         need: pytest.approx(big_mill.most * amount) for need, amount in mill.per_unit.items()
@@ -92,7 +93,7 @@ def test_a_mega_works_gives_the_points_of_all_the_works_merged_into_it() -> None
     points, mega = POINTS[BuildingKind.MEGA_BAKERY]
 
     assert points == Points.FOOD
-    assert mega == small * FOOD_MERGING**2
+    assert mega == small * merged_works(2)
 
 
 def test_every_merging_works_grows_on_one_ladder_with_both_its_sizes() -> None:

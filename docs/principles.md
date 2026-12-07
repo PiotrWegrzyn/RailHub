@@ -218,9 +218,8 @@ The ideas every change to the game should follow.
 - Epic and legendary buildings never die out: once up, they wait for what they need.
 - Wheat and rice are what towns grow on: the most food for the least money, best baked into bread
   or fed to animals. Potatoes, fruit and grapes earn more a month and feed less.
-- Works grow by merging: three food makers of a kind become a big one and three big ones a mega
-  one; the harder processors merge two at a time. A big works takes at least half its hex and a
-  mega one the whole hex.
+- Works grow by merging: three works of a kind become a big one and two big ones a mega one. A big
+  works takes at least half its hex and a mega one the whole hex.
 - Towns start from simple local food makers, such as bakeries, not from farms.
 - Churches make faith and venues, such as taverns, clubs and theatres, entertainment, from what
   they burn and pour; like electricity, these go only by wire, to the homes around them, as bonus
