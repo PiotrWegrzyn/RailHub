@@ -593,8 +593,8 @@ the smallest first and the nearest first: a block of flats takes 16 houses befor
 tenement, so the kind it grew from stays standing while smaller homes are left. Works merge with
 their kind up to 2 hexes away: three works make a big one and two big ones a mega one, each making
 a quarter more than the works merged into it, so a big works makes 3.75 times a small one and a
-mega one 9.38 times. Factories merge their own way, three into a big factory and three big ones
-into a mega factory, which make 60 and 170 goods to a small one's 20; two ports make a big port and two big ports a mega port. A big works takes at least half
+mega one 9.38 times. Factories merge as many, three into a big factory and two big ones into a
+mega factory, but by recipes of their own, which make 60 and 170 goods to a small one's 20; two ports make a big port and two big ports a mega port. A big works takes at least half
 its hex and a mega works the whole hex, pulling down what else stands there. Six blocks of flats in a neighbourhood make a skyscraper, as
 houses merge into tenements: a business centre that takes half its hex, worth 10 corporate points,
 48 population points and 3 industry points. It gathers its 48 people the same way, from houses
@@ -1019,7 +1019,7 @@ tint.
 
 Factories gather into districts: industry nearby draws more of them only once at least 5
 industry points stand there, more than one steel mill, and then strongly, so three meet and merge
-into a big factory and three of those into a mega factory. On Poland with the stand-in player
+into a big factory and two of those into a mega factory. On Poland with the stand-in player
 that gives about 100 factories and 20 big factories in 1850, and some 280 factories, 40 big and 5
 mega factories by 2050.
 
