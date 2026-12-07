@@ -39,7 +39,7 @@ HARBOURS = Ladder(
         water={Terrain.LAND: 0.0, Terrain.SEA: 1.0, Terrain.LAKE: 0.3},
     ),
     base=8,
-    needs={Points.POPULATION: 2},
+    needs={Points.POPULATION: 3},
     most_nearby=1,
 )
 
@@ -61,7 +61,7 @@ def test_a_coast_with_nobody_around_has_no_chance_of_a_port_for_want_of_people()
     reasons = why_not_here(growth, HARBOURS, COAST)
 
     assert not monthly_chances(growth, HARBOURS).any()
-    assert reasons == ["Needs 2 population points nearby; there are 0."]
+    assert reasons == ["Needs 3 population points nearby; there are 0."]
 
 
 def test_the_map_says_why_no_port_can_come_up_anywhere() -> None:
@@ -72,7 +72,7 @@ def test_the_map_says_why_no_port_can_come_up_anywhere() -> None:
     assert odds.per_year == 0
     assert odds.best is None
     assert odds.why_none == (
-        "Needs 2 population points nearby, and no land that suits it has them."
+        "Needs 3 population points nearby, and no land that suits it has them."
     )
 
 
