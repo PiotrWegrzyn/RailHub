@@ -136,7 +136,8 @@ autosave before it moves to "autosave 2", and so on, keeping the last 3 (`AUTOSA
 background thread, so play doesn't stutter; in a browser, which has no threads, they are written a
 little on each frame.
 
-On 1 January of every fifth year of play (1855, 1860, …) the autosave is also kept as a milestone,
+On the staging build only (the web build under `/staging/`, `src/railroads/channel.py`), on
+1 January of every fifth year of play (1855, 1860, …) the autosave is also kept as a milestone,
 named after the game and the year, such as "Poland, seed 7 – 1855". Milestones are never moved
 down or written over: one played again from an older save gets a number, "– 1855 (2)". The dash
 can't be typed in a save's name, so a milestone never clashes with the player's own saves. In the

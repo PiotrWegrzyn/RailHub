@@ -13,9 +13,9 @@ Named saves are the player's; AUTOSAVES more are written in turn at the start of
 (Saves.autosave_steps), compressing COMPRESS_STEP bytes of the game at a time, for a caller with
 no thread to write it on to spread over frames.
 
-On 1 January of every MILESTONE_YEARS-th year of play the autosave is also kept as a milestone,
-named after the game and the year with a dash no name the player types can hold, such as
-"Poland, seed 7 – 1855": milestones are never moved down, dropped or written over, and Export
+On the staging build (railroads.channel), on 1 January of every MILESTONE_YEARS-th year of play
+the autosave is also kept as a milestone, named after the game and the year with a dash no name
+the player types can hold, such as "Poland, seed 7 – 1855": milestones are never moved down, dropped or written over, and Export
 all hands every one of a game over in one zip file (milestones_of, Saves.zipped).
 """
 
