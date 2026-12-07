@@ -2,6 +2,7 @@
 
 import itertools
 import math
+import random
 
 import bmesh
 import bpy
@@ -710,7 +711,7 @@ def common_goods():
     seat[0].parent.scale = (0.68, 0.68, 0.68)
     shoes = []
     for x, y, turn in ((-0.1, -0.3, 0.45), (0.06, -0.44, 0.6)):
-        one = group(boot(), rotation=(0, 0, turn), location=(x, y, 0.0))
+        one = group(shoe(), rotation=(0, 0, turn), location=(x, y, 0.055))
         one[0].parent.scale = (0.44, 0.44, 0.44)
         shoes.extend(one)
     return [*closet, *pot, *seat, *shoes]
@@ -878,9 +879,10 @@ def slab_from_loop(name, pts, z0, z1, grow=0.0):
     return mesh_object(name, bm)
 
 
-def boot():
-    """A laced calf-leather ankle boot."""
-    leather = material("calf", (92, 50, 28), rough=0.3, spec=0.5, coat=0.7)
+def shoe():
+    """A brown calf-leather lace-up shoe: a round toe, laces over the instep, a dark sole and
+    heel."""
+    leather = material("calf", (118, 64, 34), rough=0.3, spec=0.5, coat=0.7)
     grain = node(leather, "ShaderNodeTexNoise", Scale=4.0, Detail=3.0)
     wire(leather, coords(leather), grain.inputs["Vector"])
     wire(
@@ -888,18 +890,17 @@ def boot():
         ramp(
             leather,
             grain.outputs["Fac"],
-            [(0.3, (70, 36, 20)), (0.55, (96, 52, 28)), (0.75, (118, 66, 36))],
+            [(0.3, (92, 48, 24)), (0.55, (120, 66, 34)), (0.75, (146, 86, 46))],
         ),
         bsdf(leather).inputs["Base Color"],
     )
-    foot = sphere("foot", (-0.02, 0, 0.04), 1.0, scale=(0.44, 0.165, 0.21), rotation=(0, -0.14, 0))
-    toe = sphere("toebox", (-0.25, 0, 0.07), 0.13, scale=(1.3, 1.15, 0.6))
-    heel = sphere("heelcup", (0.27, 0, 0.17), 0.15, scale=(1.0, 0.92, 1.1))
-    shaft = cylinder(
-        "shaft", 0.14, 0.5, (0.24, 0, 0.42), rotation=(0, 0.08, 0), segments=48, radius2=0.118
-    )
-    shaft.scale = (1.0, 0.92, 1.0)
-    upper = blend([foot, toe, heel, shaft], "upper", voxel=0.008, smooth_iters=30, factor=0.8)
+    parts = [
+        sphere("foot", (0.0, 0, 0.12), 1.0, scale=(0.5, 0.19, 0.16)),
+        sphere("toe", (-0.3, 0, 0.1), 0.17, scale=(1.25, 1.12, 0.7)),
+        sphere("heel", (0.33, 0, 0.15), 0.16, scale=(0.95, 0.95, 1.1)),
+        sphere("instep", (0.02, 0, 0.18), 0.2, scale=(1.35, 0.92, 0.78)),
+    ]
+    upper = blend(parts, "upper", voxel=0.008, smooth_iters=30, factor=0.8)
     upper.data.transform(upper.matrix_world)
     upper.matrix_world = Matrix.Identity(4)
     bm = bmesh.new()
@@ -911,6 +912,9 @@ def boot():
         plane_no=(0, 0, 1),
         clear_inner=True,
     )
+    for v in bm.verts:
+        if v.co.x > 0.06:
+            v.co.z = min(v.co.z, 0.27 + 0.12 * (v.co.x - 0.06))
     bm.to_mesh(upper.data)
     bm.free()
     give(upper, leather)
@@ -934,73 +938,56 @@ def boot():
         loop.append(cur)
     pts = [bm.verts[i].co.copy() for i in loop]
     bm.free()
-    sole_m = material("sole", (46, 34, 28), rough=0.5, spec=0.4)
-    sole = slab_from_loop("sole", pts, 0.0, 0.055, grow=0.018)
+    sole_m = material("sole", (44, 30, 22), rough=0.5, spec=0.4)
+    sole = slab_from_loop("sole", pts, 0.0, 0.055, grow=0.02)
     bevel(sole, 0.01, 2)
     objs.append(give(sole, sole_m))
-    top_z = 0.42 + 0.25
-    lining = material("lining", (40, 26, 18), rough=0.8)
-    collar = torus(
-        "collar", (0.26, 0, top_z - 0.012), 0.118, 0.02, rotation=(0, 0.08, 0), scale=(1, 0.92, 1)
-    )
-    objs.append(give(collar, leather))
-    hole = cylinder(
-        "inside", 0.105, 0.012, (0.26, 0, top_z - 0.006), rotation=(0, 0.08, 0), segments=48
-    )
-    objs.append(
-        tube(
-            "pull",
-            [
-                (0.37, 0, top_z - 0.06),
-                (0.395, 0, top_z + 0.03),
-                (0.38, 0, top_z + 0.07),
-                (0.355, 0, top_z + 0.02),
-            ],
-            0.016,
-            leather,
-        )
-    )
-    hole.scale = (1, 0.9, 1)
-    objs.append(give(hole, lining))
-    bpy.context.view_layer.update()
-    bpy.context.evaluated_depsgraph_get()
-    lace = material("lace", (206, 172, 120), rough=0.7)
-    metal = material("eyelet", (190, 170, 120), rough=0.3, metal=0.9)
-    tongue = material("tongue", (70, 38, 22), rough=0.4, coat=0.4)
+    heel = box("heel block", (0.2, 0.3, 0.05), (0.34, 0, -0.025))
+    bevel(heel, 0.012, 2)
+    objs.append(give(heel, sole_m))
+    lining = material("lining", (52, 32, 20), rough=0.8)
+    opening = cylinder("opening", 0.15, 0.01, (0.27, 0, 0.3), rotation=(0, -0.12, 0), segments=48)
+    opening.scale = (1.15, 0.72, 1)
+    objs.append(give(opening, lining))
+    lace = material("lace", (214, 184, 132), rough=0.7)
+    metal = material("eyelet", (196, 172, 116), rough=0.3, metal=0.9)
 
-    def surface(y, z):
-        hit, loc, normal, *_ = upper.ray_cast(Vector((-2.0, y, z)), Vector((1, 0, 0)))
-        return (loc, normal) if hit else (None, None)
+    def surface(x, y):
+        hit, loc, normal, *_ = upper.ray_cast(Vector((x, y, 2.0)), Vector((0, 0, -1)))
+        return (loc + normal * 0.006) if hit else None
 
-    strip = []
-    for k in range(6):
-        z = 0.27 + k * 0.07
-        mid, n = surface(0.0, z)
-        if mid is None:
-            continue
-        strip.append(mid + n * 0.004)
-        pair = []
-        for side in (-1, 1):
-            loc, nrm = surface(side * 0.055, z)
-            if loc is None:
-                continue
-            p = loc + nrm * 0.006
-            pair.append(p)
-            e = torus("eyelet", p[:], 0.015, 0.006)
-            e.rotation_euler = nrm.to_track_quat("Z", "Y").to_euler()
-            objs.append(give(e, metal))
-        if len(pair) == 2:
-            a, b = pair
-            m = (a + b) / 2 + n * 0.012
-            objs.append(tube("lace", [a[:], m[:], b[:]], 0.009, lace))
-    if len(strip) >= 2:
-        objs.append(tube("tongue", [p[:] for p in strip], 0.03, tongue))
+    rows = [(-0.12, 0.07), (-0.04, 0.075), (0.04, 0.08)]
+    holes = [(surface(x, -w), surface(x, w)) for x, w in rows]
+    for left, right in holes:
+        for p_ in (left, right):
+            if p_ is not None:
+                objs.append(give(sphere("eyelet", p_[:], 0.016), metal))
+    for (l0, r0), (l1, r1) in itertools.pairwise(holes):
+        if None not in (l0, r1):
+            objs.append(tube("lace", [l0[:], r1[:]], 0.009, lace))
+        if None not in (r0, l1):
+            objs.append(tube("lace", [r0[:], l1[:]], 0.009, lace))
+    top_l, top_r = holes[-1]
+    if None not in (top_l, top_r):
+        mid = (top_l + top_r) / 2 + Vector((0.02, 0, 0.03))
+        for end in (top_l, top_r):
+            objs.append(
+                tube(
+                    "bow",
+                    [end[:], mid[:], (mid + (end - mid) * 1.4 + Vector((0.06, 0, -0.02)))[:]],
+                    0.009,
+                    lace,
+                )
+            )
     return objs
 
 
 def shoes():
-    stage(azimuth=-36, elevation=20)
-    return boot()
+    """A pair of brown leather lace-up shoes."""
+    stage(azimuth=-30, elevation=24)
+    near = group(shoe(), rotation=(0, 0, 0.25), location=(0.12, -0.24, 0.055))
+    far = group(shoe(), rotation=(0, 0, 0.05), location=(-0.05, 0.22, 0.055))
+    return [*near, *far]
 
 
 # ---------------------------------------------------------------- leather
@@ -1068,28 +1055,43 @@ def leather():
 
 
 def silk_material(name, along):
-    m = material(name, (238, 228, 204), rough=0.38, spec=0.3, sheen=0.7)
-    bsdf(m).inputs["Sheen Tint"].default_value = (*lin((255, 248, 232)), 1)
+    """Satin silk: glossy ivory that brightens where it turns from the light."""
+    m = material(name, (248, 245, 238), rough=0.14, spec=0.7, sheen=0.5, coat=0.6)
+    bsdf(m).inputs["Sheen Tint"].default_value = (*lin((255, 250, 238)), 1)
+    bsdf(m).inputs["Anisotropic"].default_value = 0.6
     lw = node(m, "ShaderNodeLayerWeight", Blend=0.3)
-    col = mixc(m, maprange(m, lw.outputs["Facing"], 0.1, 0.8), (214, 200, 168), (248, 242, 226))
-    edge = math_node(m, "ABSOLUTE", axis(m, along))
-    stripe = math_node(
-        m, "MULTIPLY", maprange(m, edge, 0.555, 0.565), maprange(m, edge, 0.59, 0.58)
-    )
-    col = mixc(m, stripe, col, (226, 176, 72))
+    col = mixc(m, maprange(m, lw.outputs["Facing"], 0.1, 0.8), (226, 220, 208), (252, 250, 245))
     wire(m, col, bsdf(m).inputs["Base Color"])
-    damask = node(m, "ShaderNodeTexVoronoi", Scale=18.0, _feature="SMOOTH_F1")
-    wire(m, coords(m), damask.inputs["Vector"])
-    bump(m, damask.outputs["Distance"], strength=0.05, distance=0.004)
     return m
 
 
+def cocoon(name, loc, turn, seed):
+    """A silkworm's cocoon: a white oval wound of fine thread."""
+    m = material(name, (246, 244, 236), rough=0.95, spec=0.15, sheen=1.0)
+    n = node(m, "ShaderNodeTexNoise", Scale=90.0, Detail=6.0, Roughness=0.7)
+    wire(m, coords(m), n.inputs["Vector"])
+    bump(m, n.outputs["Fac"], strength=1.0, distance=0.012)
+    o = sphere(name, loc, 0.14, scale=(1.5, 0.95, 0.9), rotation=(0, 0, turn))
+    o.location.z += 0.12
+    tex = bpy.data.textures.new(f"{name}waist", "CLOUDS")
+    tex.noise_scale = 0.08
+    d = o.modifiers.new("lumps", "DISPLACE")
+    d.texture = tex
+    d.strength = 0.012
+    give(o, m)
+    return smooth(o, subdiv=1)
+
+
 def silk():
-    stage(azimuth=-26, elevation=30)
+    """A bolt of glossy silk with a length of it unrolled in folds, and cocoons beside it."""
+    from models_minerals import shiny_world
+
+    stage(azimuth=-26, elevation=24)
+    shiny_world(strength=1.2)
     r, length = 0.34, 1.3
     roll = cylinder("roll", r, length, (0, 0.2, r), rotation=(0, math.pi / 2, 0), segments=96)
     bevel(roll, 0.025, 3)
-    ends = material("ends", (214, 200, 168), rough=0.5, spec=0.2, sheen=0.4)
+    ends = material("ends", (230, 224, 212), rough=0.5, spec=0.2, sheen=0.4)
     rings = node(
         ends,
         "ShaderNodeTexWave",
@@ -1104,7 +1106,7 @@ def silk():
         ramp(
             ends,
             rings.outputs["Fac"],
-            [(0.0, (190, 176, 146)), (0.5, (244, 236, 214)), (1.0, (222, 210, 182))],
+            [(0.0, (206, 198, 182)), (0.5, (250, 247, 240)), (1.0, (232, 226, 214))],
         ),
         bsdf(ends).inputs["Base Color"],
     )
@@ -1143,8 +1145,8 @@ def silk():
             z = r - r * math.sin(min(a, math.pi / 2) + math.pi / 2) if a < math.pi / 2 else 0.0
             z = max(z, 0.0)
             wave = (
-                0.13
-                * max(0.0, math.sin(t * 13 - u * 2.4)) ** 2
+                0.34
+                * max(0.0, math.sin(t * 7 - u * 3.6)) ** 2
                 * min(1.0, max(0.0, (t - 0.3) * 4))
                 * (1.15 - 0.5 * t)
             )
@@ -1169,6 +1171,11 @@ def silk():
             silk_material("silk_lip", "X"),
         )
     )
+    rnd = random.Random(5)
+    for k, (x, y) in enumerate(
+        ((0.42, -0.86), (0.62, -0.74), (0.55, -1.0), (0.78, -0.92), (0.7, -0.62))
+    ):
+        objs.append(cocoon(f"cocoon{k}", (x, y, 0.0), rnd.uniform(-0.8, 0.8), k))
     return group(objs, rotation=(0, 0, math.radians(-12)))
 
 

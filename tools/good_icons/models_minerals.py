@@ -931,16 +931,18 @@ def heating():
 
 
 def clay():
+    """A mound of dug clay with a spade stuck in it and two cut lumps before it."""
     stage(azimuth=-28, elevation=24)
-    m = material("clay", (166, 88, 60), rough=0.32, spec=0.5, coat=0.35)
+    m = material("clay", (196, 108, 62), rough=0.35, spec=0.45, coat=0.3)
     n = node(m, "ShaderNodeTexNoise", Scale=3.0, Detail=5.0)
     wire(m, coords(m), n.inputs["Vector"])
-    body = ramp(
-        m, n.outputs["Fac"], [(0.3, (146, 72, 48)), (0.55, (168, 90, 60)), (0.8, (186, 108, 76))]
-    )
     wire(
         m,
-        mixc(m, maprange(m, axis(m, "X"), -0.4, -0.44), body, (196, 122, 90)),
+        ramp(
+            m,
+            n.outputs["Fac"],
+            [(0.3, (170, 86, 48)), (0.55, (198, 110, 64)), (0.8, (220, 136, 86))],
+        ),
         bsdf(m).inputs["Base Color"],
     )
     drag = node(
@@ -948,89 +950,41 @@ def clay():
         "ShaderNodeTexWave",
         _wave_type="BANDS",
         _bands_direction="Z",
-        Scale=7.0,
-        Distortion=1.5,
-        Detail=1.0,
+        Scale=6.0,
+        Distortion=2.0,
+        Detail=2.0,
     )
     wire(m, coords(m), drag.inputs["Vector"])
-    cutface = maprange(m, axis(m, "X"), -0.4, -0.44)
     bump(
         m,
-        math_node(
-            m,
-            "ADD",
-            math_node(m, "MULTIPLY", drag.outputs["Fac"], cutface),
-            math_node(m, "MULTIPLY", n.outputs["Fac"], 0.6),
-        ),
-        strength=0.25,
+        math_node(m, "ADD", math_node(m, "MULTIPLY", drag.outputs["Fac"], 0.4), n.outputs["Fac"]),
+        strength=0.3,
         distance=0.03,
     )
-    prof = [
-        (0.0, 0.0),
-        (0.62, 0.0),
-        (0.7, 0.06),
-        (0.72, 0.18),
-        (0.66, 0.4),
-        (0.52, 0.6),
-        (0.32, 0.74),
-        (0.12, 0.8),
-        (0.0, 0.8),
-    ]
-    o = lathe("clay", prof, steps=64, scale=(1.15, 0.92, 1.0))
-    bm = bmesh.new()
-    bm.from_mesh(o.data)
-    bmesh.ops.subdivide_edges(bm, edges=bm.edges, cuts=2, use_grid_fill=True)
-    for v in bm.verts:
-        v.co.x = max(v.co.x, -0.44)
-        v.co.z *= 1 + 0.08 * v.co.y
-    bm.to_mesh(o.data)
-    bm.free()
-    tex = bpy.data.textures.new("claytex", "CLOUDS")
-    tex.noise_scale = 0.5
-    d = o.modifiers.new("slap", "DISPLACE")
-    d.texture = tex
-    d.strength = 0.07
-    smooth(o, subdiv=1)
-    o.location = (0.22, 0, 0)
-    objs = [give(o, m)]
-    sl = lathe("slice", prof, steps=64, scale=(1.15, 0.92, 1.0))
-    bm = bmesh.new()
-    bm.from_mesh(sl.data)
-    bmesh.ops.subdivide_edges(bm, edges=bm.edges, cuts=2, use_grid_fill=True)
-    for v in bm.verts:
-        v.co.x = min(v.co.x, -0.48)
-        v.co.z *= 1 + 0.08 * v.co.y
-    bm.to_mesh(sl.data)
-    bm.free()
-    sl.modifiers.new("slap", "DISPLACE").texture = tex
-    sl.modifiers["slap"].strength = 0.07
-    smooth(sl, subdiv=1)
-    sl.rotation_euler = (0, -0.32, 0)
-    sl.location = (0.0, 0, 0)
-    give(sl, m)
-    settle([sl])
-    objs.append(sl)
-    wood = material("toggle", (150, 104, 62), rough=0.6)
-    steel = material("wire", (180, 180, 186), rough=0.3, metal=1.0)
-    objs.append(
-        give(
-            cylinder(
-                "toggle1", 0.035, 0.22, (-0.75, -0.75, 0.035), (0, math.pi / 2, 0.3), segments=16
-            ),
-            wood,
-        )
-    )
-    objs.append(
-        give(
-            cylinder(
-                "toggle2", 0.035, 0.22, (0.75, -0.8, 0.035), (0, math.pi / 2, -0.2), segments=16
-            ),
-            wood,
-        )
-    )
-    objs.append(
-        tube("wire", [(-0.66, -0.78, 0.03), (0.0, -0.95, 0.012), (0.66, -0.8, 0.03)], 0.007, steel)
-    )
+    mound = heap("clay mound", 0.78, 0.66, 3, power=1.25, rough=0.1, squash=(1.1, 0.95))
+    objs = [give(mound, m)]
+    for k, (x, y, turn) in enumerate(((-0.7, -0.6, 0.3), (-0.3, -0.78, -0.2))):
+        cut_lump = box(f"cut{k}", (0.32, 0.24, 0.2), (x, y, 0.1), (0, 0, turn))
+        bevel(cut_lump, 0.06, 4)
+        tex = bpy.data.textures.new(f"cut{k}", "CLOUDS")
+        tex.noise_scale = 0.3
+        d = cut_lump.modifiers.new("slap", "DISPLACE")
+        d.texture = tex
+        d.strength = 0.03
+        objs.append(give(smooth(cut_lump, subdiv=1), m))
+    ash = material("ash", (170, 128, 82), rough=0.55, spec=0.3)
+    blade_m = material("blade", (120, 122, 128), rough=0.35, spec=0.5, metal=0.8)
+    lean = Vector((0.3, 0.12, 1.0)).normalized()
+    foot = Vector((0.16, -0.06, 0.66))
+    top = foot + lean * 1.05
+    objs.append(tube("shaft", [foot[:], top[:]], 0.035, ash))
+    grip = cylinder("grip", 0.03, 0.26, top[:], rotation=(0, math.pi / 2, 0.3), segments=20)
+    objs.append(give(grip, ash))
+    blade = box("blade", (0.3, 0.03, 0.34), (0, 0, 0))
+    bevel(blade, 0.02, 2)
+    blade.rotation_euler = (math.atan2(lean.y, lean.z), -math.atan2(lean.x, lean.z), 0.3)
+    blade.location = (foot - lean * 0.12)[:]
+    objs.append(give(blade, blade_m))
     return objs
 
 
@@ -1038,6 +992,7 @@ def clay():
 
 
 def limestone():
+    """A pile of rough limestone lumps, pale and pitted, as the quarry breaks it."""
     stage(azimuth=-30, elevation=26)
     m = material("limestone", (222, 216, 200), rough=0.9, spec=0.2)
     n = node(m, "ShaderNodeTexNoise", Scale=3.0, Detail=6.0, Roughness=0.65)
@@ -1046,57 +1001,46 @@ def limestone():
         m,
         n.outputs["Fac"],
         [
-            (0.3, (176, 170, 156)),
-            (0.45, (210, 204, 188)),
-            (0.6, (226, 220, 204)),
+            (0.3, (168, 160, 142)),
+            (0.45, (204, 196, 178)),
+            (0.6, (224, 218, 202)),
             (0.75, (236, 232, 220)),
         ],
     )
     pits = node(m, "ShaderNodeTexVoronoi", Scale=24.0)
     wire(m, coords(m), pits.inputs["Vector"])
     pit = maprange(m, pits.outputs["Distance"], 0.12, 0.04)
-    col = mixc(m, math_node(m, "MULTIPLY", pit, 0.6), col, (150, 136, 108))
+    col = mixc(m, math_node(m, "MULTIPLY", pit, 0.6), col, (140, 126, 100))
     wire(m, col, bsdf(m).inputs["Base Color"])
-    chisel = node(
-        m,
-        "ShaderNodeTexWave",
-        _wave_type="BANDS",
-        _bands_direction="DIAGONAL",
-        Scale=10.0,
-        Distortion=6.0,
-        Detail=3.0,
-    )
-    wire(m, coords(m), chisel.inputs["Vector"])
     bump(
         m,
-        math_node(
-            m,
-            "ADD",
-            math_node(m, "MULTIPLY", chisel.outputs["Fac"], 0.2),
-            math_node(m, "ADD", n.outputs["Fac"], math_node(m, "MULTIPLY", pit, -0.6)),
-        ),
+        math_node(m, "ADD", n.outputs["Fac"], math_node(m, "MULTIPLY", pit, -0.6)),
         strength=0.5,
         distance=0.03,
     )
-    block = box("block", (1.3, 0.8, 0.72), (0, 0, 0.36))
-    bm = bmesh.new()
-    bm.from_mesh(block.data)
-    bmesh.ops.subdivide_edges(bm, edges=bm.edges, cuts=8, use_grid_fill=True)
-    bm.to_mesh(block.data)
-    bm.free()
-    bevel(block, 0.03, 2)
-    jitter_tex = bpy.data.textures.new("stone", "CLOUDS")
-    jitter_tex.noise_scale = 0.35
-    jitter_tex.noise_depth = 3
-    d = block.modifiers.new("rough", "DISPLACE")
-    d.texture = jitter_tex
-    d.strength = 0.08
-    objs = [give(smooth(block), m)]
+    objs = []
     rnd = random.Random(4)
-    for k, (x, y, r) in enumerate(((-0.85, -0.35, 0.14), (-0.62, -0.52, 0.09), (0.8, -0.5, 0.1))):
-        o = facet_rock(f"chip{k}", (x, y, 0), r, seed=k * 7 + 2, points=24)
-        o.rotation_euler = (0, 0, rnd.uniform(0, math.tau))
-        settle([o])
+    for k, (x, y, z, r) in enumerate(
+        (
+            (-0.5, 0.05, 0.0, 0.36),
+            (0.18, 0.12, 0.0, 0.4),
+            (0.72, -0.05, 0.0, 0.3),
+            (-0.18, -0.42, 0.0, 0.3),
+            (0.42, -0.45, 0.0, 0.26),
+            (-0.15, 0.12, 0.34, 0.34),
+            (0.45, 0.08, 0.3, 0.28),
+            (0.12, 0.1, 0.62, 0.26),
+            (-0.75, -0.55, 0.0, 0.13),
+            (0.85, -0.6, 0.0, 0.1),
+        )
+    ):
+        o = facet_rock(f"lump{k}", (x, y, 0), r, seed=k * 11 + 3, points=26, bumpy=0.2)
+        o.rotation_euler = (
+            rnd.uniform(-0.2, 0.2),
+            rnd.uniform(-0.2, 0.2),
+            rnd.uniform(0, math.tau),
+        )
+        settle([o], z)
         objs.append(give(flat(o), m))
     return objs
 
@@ -1313,36 +1257,69 @@ def bricks():
 
 
 def cement():
-    stage(azimuth=-28, elevation=32)
+    """Two paper sacks of cement, one laid across the other, with a heap of the grey powder and
+    a mason's trowel in it."""
+    stage(azimuth=-28, elevation=30)
     paper = material("sack", (176, 176, 172), rough=0.82, spec=0.25, sheen=0.2)
     x = axis(paper, "X")
     band = math_node(
         paper, "MULTIPLY", maprange(paper, x, -0.22, -0.18), maprange(paper, x, 0.22, 0.18)
     )
-    col = mixc(paper, band, (178, 178, 174), (91, 92, 94))
+    col = mixc(paper, band, (184, 184, 180), (91, 92, 94))
     dust = node(paper, "ShaderNodeTexNoise", Scale=5.0, Detail=6.0)
     wire(paper, coords(paper), dust.inputs["Vector"])
     col = mixc(
         paper,
         math_node(paper, "MULTIPLY", maprange(paper, dust.outputs["Fac"], 0.55, 0.7), 0.6),
         col,
-        (180, 182, 184),
+        (196, 198, 200),
     )
     wire(paper, col, bsdf(paper).inputs["Base Color"])
     fib = node(paper, "ShaderNodeTexNoise", Scale=80.0, Detail=3.0)
     wire(paper, coords(paper), fib.inputs["Vector"])
     bump(paper, fib.outputs["Fac"], strength=0.08, distance=0.005)
-    sack = sack_shape("cement", 1.5, 0.95, 0.42, seed=2)
-    sack.rotation_euler = (0, 0, 0.15)
-    objs = [give(sack, paper)]
-    grey = material("powder", (178, 178, 176), rough=0.95, spec=0.2)
+    low = sack_shape("cement", 1.5, 0.95, 0.42, seed=2)
+    low.rotation_euler = (0, 0, 0.12)
+    low.location = (0.1, 0.25, 0.0)
+    high = sack_shape("cement2", 1.4, 0.9, 0.38, seed=5)
+    high.rotation_euler = (0, 0, -0.08)
+    high.location = (0.12, 0.26, 0.34)
+    objs = [give(low, paper), give(high, paper)]
+    grey = material("powder", (172, 172, 170), rough=0.95, spec=0.2)
     n = node(grey, "ShaderNodeTexNoise", Scale=30.0, Detail=3.0)
     wire(grey, coords(grey), n.inputs["Vector"])
     bump(grey, n.outputs["Fac"], strength=0.3, distance=0.01)
-    pile = heap("powder", 0.4, 0.3, 7, power=1.3, rough=0.03, squash=(1.1, 0.9))
-    pile.location = (-0.85, -0.45, 0)
+    pile = heap("powder", 0.46, 0.34, 7, power=1.3, rough=0.03, squash=(1.1, 0.9))
+    pile.location = (-0.78, -0.5, 0)
     objs.append(give(pile, grey))
+    steel_m = material("trowel", (150, 154, 160), rough=0.3, spec=0.55, metal=0.9)
+    beech = material("handle", (170, 120, 70), rough=0.5, spec=0.3, coat=0.3)
+    blade = mesh_object(
+        "trowel",
+        _diamond_blade(0.56, 0.32),
+    )
+    blade.rotation_euler = (0.5, 0.0, -0.6)
+    blade.location = (-0.66, -0.64, 0.3)
+    objs.append(give(blade, steel_m))
+    turn = blade.rotation_euler.to_matrix()
+    heel = Vector(blade.location) + turn @ Vector((0.0, 0.0, 0.006))
+    back = turn @ Vector((0.0, -1.0, 0.0))
+    neck = heel + back * 0.08 + Vector((0, 0, 0.08))
+    objs.append(tube("trowel neck", [heel[:], neck[:]], 0.012, steel_m))
+    objs.append(tube("trowel handle", [neck[:], (neck + back * 0.24)[:]], 0.035, beech))
     return objs
+
+
+def _diamond_blade(length, width):
+    bm = bmesh.new()
+    pts = [(0.0, 0.0), (width / 2, length * 0.35), (0.0, length), (-width / 2, length * 0.35)]
+    verts = [bm.verts.new((x, y, 0.0)) for x, y in pts]
+    face = bm.faces.new(verts)
+    ext = bmesh.ops.extrude_face_region(bm, geom=[face])
+    moved = [g for g in ext["geom"] if isinstance(g, bmesh.types.BMVert)]
+    bmesh.ops.translate(bm, vec=(0, 0, 0.012), verts=moved)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return bm
 
 
 # ---------------------------------------------------------------- glass
@@ -1527,61 +1504,90 @@ def cauldron():
     return objs
 
 
-def castings():
-    stage(azimuth=-30, elevation=16)
-    shiny_world()
-    m = material("cast", (90, 92, 98), rough=0.55, spec=0.45, metal=0.6)
-    n = node(m, "ShaderNodeTexNoise", Scale=40.0, Detail=3.0)
+def molten(name, strength=6.0):
+    """Molten iron: glowing yellow-orange, hottest in its middle."""
+    m = material(name, (255, 170, 60), rough=0.3, spec=0.4)
+    b = bsdf(m)
+    n = node(m, "ShaderNodeTexNoise", Scale=8.0, Detail=3.0)
     wire(m, coords(m), n.inputs["Vector"])
-    bump(m, n.outputs["Fac"], strength=0.35, distance=0.008)
-    big = node(m, "ShaderNodeTexNoise", Scale=4.0, Detail=4.0)
-    wire(m, coords(m), big.inputs["Vector"])
-    wire(
-        m,
-        ramp(
-            m,
-            big.outputs["Fac"],
-            [(0.3, (72, 74, 80)), (0.55, (96, 98, 104)), (0.75, (116, 114, 114))],
-        ),
-        bsdf(m).inputs["Base Color"],
+    glow = ramp(
+        m, n.outputs["Fac"], [(0.35, (255, 96, 20)), (0.6, (255, 170, 50)), (0.8, (255, 230, 140))]
     )
-    shine = material("machined", (200, 202, 208), rough=0.22, spec=0.6, metal=1.0)
-    R, r, T = 0.95, 0.74, 0.3
-    rim = lathe("rim", [(r, -T / 2), (R, -T / 2), (R, T / 2), (r, T / 2), (r, -T / 2)], steps=96)
-    rim.data.materials.append(m)
-    rim.data.materials.append(shine)
-    for p in rim.data.polygons:
-        c = p.center
-        radial = Vector((c.x, c.y, 0)).normalized()
-        p.material_index = 1 if p.normal.dot(radial) > 0.8 else 0
-    bevel(rim, 0.015, 2)
-    smooth(rim)
-    hub = cylinder("hub", 0.22, T * 1.5, segments=48)
-    bevel(hub, 0.02, 2)
-    give(hub, m)
-    bore = cylinder("bore", 0.08, T * 1.5 + 0.01, segments=32)
-    give(bore, material("bore", (24, 24, 26), rough=0.4, metal=0.5))
-    parts = [rim, hub, bore]
-    for k in range(6):
-        a = k * math.tau / 6
-        tang = Vector((-math.sin(a), math.cos(a), 0))
-        rad = Vector((math.cos(a), math.sin(a), 0))
-        pts = [
-            (rad * 0.18)[:],
-            (rad * 0.4 + tang * 0.06)[:],
-            (rad * 0.6 - tang * 0.03)[:],
-            (rad * (r + 0.03))[:],
-        ]
-        sp = tube(f"spoke{k}", pts, 0.065, m, taper=(1.25, 0.9))
-        sp.scale = (1, 1, 1)
-        parts.append(sp)
-    root = bpy.data.objects.new("root", None)
-    bpy.context.scene.collection.objects.link(root)
-    for o in parts:
-        o.parent = root
-    root.rotation_euler = (math.pi / 2, 0, -0.75)
-    root.location = (0, 0, R)
-    return parts
+    wire(m, glow, b.inputs["Base Color"])
+    wire(m, glow, b.inputs["Emission Color"])
+    b.inputs["Emission Strength"].default_value = strength
+    return m
+
+
+def castings():
+    """A foundry's moulding box of black sand, its cogwheel-shaped hollow full of glowing iron
+    poured from a ladle above it."""
+    from models_machines import gear
+
+    stage(azimuth=-26, elevation=34)
+    iron = material("flask", (70, 72, 78), rough=0.55, spec=0.45, metal=0.6)
+    n = node(iron, "ShaderNodeTexNoise", Scale=30.0, Detail=3.0)
+    wire(iron, coords(iron), n.inputs["Vector"])
+    bump(iron, n.outputs["Fac"], strength=0.3, distance=0.008)
+    sand = material("moulding sand", (58, 50, 44), rough=0.95, spec=0.1)
+    grit = node(sand, "ShaderNodeTexNoise", Scale=60.0, Detail=4.0)
+    wire(sand, coords(sand), grit.inputs["Vector"])
+    bump(sand, grit.outputs["Fac"], strength=0.4, distance=0.006)
+    hot = molten("molten iron")
+    objs = []
+    w, d, h, t = 1.5, 1.1, 0.36, 0.07
+    for name, size, loc in (
+        ("front", (w, t, h), (0, -d / 2 + t / 2, h / 2)),
+        ("back", (w, t, h), (0, d / 2 - t / 2, h / 2)),
+        ("left", (t, d, h), (-w / 2 + t / 2, 0, h / 2)),
+        ("right", (t, d, h), (w / 2 - t / 2, 0, h / 2)),
+    ):
+        side = box(name, size, loc)
+        bevel(side, 0.012, 2)
+        objs.append(give(side, iron))
+    for x in (-w / 2 - 0.05, w / 2 + 0.05):
+        lug = box("lug", (0.1, 0.18, 0.08), (x, 0, h * 0.6))
+        bevel(lug, 0.02, 2)
+        objs.append(give(lug, iron))
+    fill = box("sand", (w - 2 * t, d - 2 * t, h - 0.04), (0, 0, (h - 0.04) / 2))
+    objs.append(give(fill, sand))
+    cog, _, _ = gear("cast cog", 12, 0.075, 0.03, holes=4)
+    cog.rotation_euler = (math.pi / 2, 0, 0.2)
+    cog.location = (-0.12, -0.02, h - 0.035)
+    objs.append(give(cog, hot))
+    sprue = cylinder("sprue", 0.07, 0.03, (0.52, 0.3, h - 0.03), segments=32)
+    objs.append(give(sprue, hot))
+    objs.append(tube("runner", [(0.52, 0.3, h - 0.03), (0.3, 0.2, h - 0.03)], 0.03, hot))
+    ladle_m = material("ladle", (60, 58, 58), rough=0.5, spec=0.4, metal=0.6)
+    cup = lathe(
+        "ladle",
+        [(0.0, 0.0), (0.2, 0.0), (0.26, 0.08), (0.28, 0.3), (0.25, 0.3), (0.23, 0.1), (0.0, 0.06)],
+        steps=48,
+    )
+    cup.rotation_euler = (0, -0.95, 0)
+    cup.location = (0.95, 0.3, 0.86)
+    objs.append(give(smooth(cup), ladle_m))
+    melt = cylinder("melt", 0.23, 0.01, (0, 0, 0.22), segments=40)
+    melt.parent = cup
+    objs.append(give(melt, hot))
+    objs.append(tube("ladle handle", [(1.12, 0.3, 0.84), (1.58, 0.3, 1.06)], 0.035, ladle_m))
+    objs.append(
+        tube(
+            "pour",
+            [(0.54, 0.3, 0.8), (0.52, 0.3, 0.62), (0.52, 0.3, 0.46), (0.52, 0.3, h)],
+            0.03,
+            hot,
+            taper=(1.3, 0.8),
+        )
+    )
+    light = bpy.data.lights.new("glow", "POINT")
+    light.energy = 60
+    light.color = lin((255, 150, 60))
+    light.shadow_soft_size = 0.3
+    lamp = bpy.data.objects.new("glow", light)
+    bpy.context.scene.collection.objects.link(lamp)
+    lamp.location = (0.0, -0.1, h + 0.35)
+    return objs
 
 
 # ---------------------------------------------------------------- chemicals
