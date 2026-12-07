@@ -7,6 +7,7 @@ from concurrent.futures import Future
 import numpy as np
 from imgui_bundle import hello_imgui, imgui
 
+from railroads import channel
 from railroads.land import buy_lot_steps, lot_middle
 from railroads.newgame import make_game_steps, place_map
 from railroads.saves import (
@@ -252,12 +253,13 @@ class App:
         """The months' steps and, if an autosave can start once they end, its snapshot's steps
         while the game still waits; returns whether it started one. A month that begins a
         milestone year has the autosave after it kept as that year's milestone, however soon
-        after the last."""
+        after the last; milestones are kept only on the staging build (railroads.channel)."""
         for month in months:
             yield from self.view.month_steps(self.rng, self.clock.date_of(month))
             year, month_of_year = divmod(month, MONTHS_PER_YEAR)
             year += self.clock.first_year
-            if month_of_year == 0 and is_milestone_year(year) and self.saves is not None:
+            milestone = month_of_year == 0 and is_milestone_year(year) and channel.STAGING
+            if milestone and self.saves is not None:
                 self._milestone = milestone_name(self.title, year)
         if not self._can_autosave() or not self._autosave_time():
             return False
@@ -471,7 +473,7 @@ class App:
     def _draw_saves(self) -> None:
         if self.saves is None:
             return
-        request = self.saves_window.draw(self.saves, self.game_id)
+        request = self.saves_window.draw(self.saves, self.game_id if channel.STAGING else None)
         if request is None:
             return
         if request.kind == "load":

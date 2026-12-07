@@ -13,6 +13,7 @@ from imgui_bundle import icons_fontawesome_4 as fa
 from screens import FakeTexture, gui_context
 
 from builders import SETTINGS, FakePage, flat_map, grows_as, played_game
+from railroads import channel
 from railroads.land import lot_middle
 from railroads.newgame import make_game
 from railroads.saves import SavedGame, Saves
@@ -911,6 +912,7 @@ def test_the_month_beginning_a_fifth_year_is_kept_as_a_milestone_however_soon_af
     context: None, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(app_module.time, "monotonic", lambda: 1000.0)
+    monkeypatch.setattr(channel, "STAGING", True)
     app = made_app()
     app.title = "Test, seed 7"
     app.saves = Saves(tmp_path)
@@ -929,14 +931,16 @@ def test_the_month_beginning_a_fifth_year_is_kept_as_a_milestone_however_soon_af
     assert app.notice == "Saved 'Test, seed 7 \u2013 1855'"
 
 
-def test_a_month_beginning_another_year_is_no_milestone(
-    context: None, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize(("staging", "year"), [(True, 5), (False, 4)])
+def test_a_month_beginning_another_year_or_off_staging_is_no_milestone(
+    context: None, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, staging: bool, year: int
 ) -> None:
+    monkeypatch.setattr(channel, "STAGING", staging)
     app = made_app()
     app.saves = Saves(tmp_path)
     monkeypatch.setattr(app.tiles, "must_choose", lambda year: False)
     app.clock.first_year = 1850
-    app.clock.months = 5 * MONTHS_PER_YEAR + 11
+    app.clock.months = year * MONTHS_PER_YEAR + 11
     app.clock.seconds = app.clock.seconds_per_month - 0.001
 
     frames_until_the_month_is_done(app)

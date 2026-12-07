@@ -131,7 +131,8 @@ class SavesWindow:
         self.refresh(saves)
         self.selected = name
 
-    def draw(self, saves: Saves, game_id: str = "") -> SaveRequest | None:
+    def draw(self, saves: Saves, game_id: str | None = None) -> SaveRequest | None:
+        """The window; Export all shows only for a game's `game_id`."""
         if not self.open:
             return None
         width = imgui.get_io().display_size.x
@@ -199,7 +200,7 @@ class SavesWindow:
         if shown != self.message:
             tip(self.message)
 
-    def _draw_load(self, saves: Saves, game_id: str) -> SaveRequest | None:
+    def _draw_load(self, saves: Saves, game_id: str | None) -> SaveRequest | None:
         self.selected, chosen = draw_save_list(self.listing, self.selected, -_foot(2))
         loadable = any(info.name == self.selected and info.problem is None for info in self.listing)
         imgui.begin_disabled(not loadable)
@@ -211,7 +212,7 @@ class SavesWindow:
             self.selected,
             imgui.get_content_region_avail().x,
             lambda name: self._brought_in(saves, name),
-            milestones_of(self.listing, game_id),
+            None if game_id is None else milestones_of(self.listing, game_id),
         )
         if message:
             self.message = message
