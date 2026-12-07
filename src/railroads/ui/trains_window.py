@@ -79,7 +79,7 @@ from railroads.ui.train_table import (
 from railroads.ui.train_texts import (
     CARGO_WORTH,
     FIRST_TIP,
-    adding_tip,
+    car_weight,
     carried_in,
     engine_summary,
     engines_by_kind,
@@ -990,7 +990,7 @@ class TrainsWindow:
                 imgui.align_text_to_frame_padding()
                 _text_before(f"{railway.name_of(following.cell)} wants", CARD_LABEL, dim=True)
                 imgui.same_line(CARD_LABEL)
-                offers, _ = self._offers(railway, train, index, stop, supplies)
+                offers = self._offers(railway, train, index, stop, supplies)
                 goods = [offer.good for offer in sort_offers(offers, demand, self.by_wanted)]
                 needs = needs_of(demand, goods)
                 if self.by_wanted:
@@ -1333,7 +1333,7 @@ class TrainsWindow:
         imgui.text_disabled("Load here")
         asked = self._draw_generation_picker(railway, train, index)
         imgui.same_line(CARD_LABEL)
-        offers, carried = self._offers(railway, train, index, stop, supplies)
+        offers = self._offers(railway, train, index, stop, supplies)
         waiting_here = railway.station_goods(stop.cell)
         generals = [general for general in General if railway.can_carry(train, general)]
         if not offers and not generals:
@@ -1347,8 +1347,8 @@ class TrainsWindow:
             else railway.max_pull(train.engine) - railway.stop_tonnes(train, stop)
         )
 
-        def fits(cargo: Good | General) -> bool:
-            return railway.car_tonnes(cargo, train.engine, asked) <= spare + EPSILON
+        def heavy(tonnes: float) -> bool:
+            return tonnes > spare + EPSILON
 
         offers = sort_offers(offers, demand, self.by_wanted)
         left = imgui.get_cursor_pos_x()
@@ -1363,25 +1363,16 @@ class TrainsWindow:
         for number, offer in enumerate(offers):
             place(number)
             wanted = wanted_next(demand, offer.good)
-            blocked = full or not fits(offer.good)
+            tonnes = railway.car_tonnes(offer.good, train.engine, asked)
+            blocked = full or heavy(tonnes)
             pay = unit_pay(railway, train, following, offer.good)
-            hint = (
-                f"{amount_of(offer.good, offer.waiting)} waiting, "
-                f"{offer.gathered:.0f} given to the station in the last quarter"
-                + (" - comes in on this train" if offer.good in carried else "")
-                + (" - wanted at the next stop" if wanted else " - not short at the next stop")
-                + f"\nPays {pay_text(pay)} a unit at {railway.name_of(following)} while wanted"
-                + adding_tip(full, railway.car_tonnes(offer.good, train.engine, asked), spare)
-            )
             mixing = railway.can_carry(train, Mix((offer.good,)))
-            if mixing:
-                hint += "\nDrag it onto a car to let that car take it too"
             if blocked:
                 style = imgui.get_style()
                 imgui.push_style_var(
                     imgui.StyleVar_.alpha.value, style.alpha * style.disabled_alpha
                 )
-            clicked = offer_chip(f"offer{number}", offer.good, f"{offer.waiting:.0f}", wanted, hint)
+            clicked = offer_chip(f"offer{number}", offer.good, f"{offer.waiting:.0f}", wanted)
             if blocked:
                 imgui.pop_style_var()
             elif clicked and not _was_dragged():
@@ -1392,30 +1383,26 @@ class TrainsWindow:
             spot(f"cargo:{index}:{offer.good.value}")
             if imgui.is_item_hovered():
                 self._shown_map.good = offer.good
-            caption_under(pay_text(pay))
+            caption_under(f"{pay_text(pay)} · {car_weight(tonnes)}")
         for number, general in enumerate(generals, start=len(offers)):
             place(number)
             waiting = sum(waiting_here.held(good) for good in GENERAL_GOODS[general])
             wanted = general_wanted(general, waiting_here.held, demand)
-            hint = (
-                f"{general.value}: a car that takes whichever of its goods pays best at the "
-                f"next stop; {waiting:.0f} of them waiting here"
-                + (" - wanted at the next stop" if wanted else "")
-                + adding_tip(full, railway.car_tonnes(general, train.engine, asked), spare)
-            )
-            imgui.begin_disabled(full or not fits(general))
-            if offer_chip(f"general{number}", general, f"{waiting:.0f}", wanted, hint):
+            tonnes = railway.car_tonnes(general, train.engine, asked)
+            imgui.begin_disabled(full or heavy(tonnes))
+            if offer_chip(f"general{number}", general, f"{waiting:.0f}", wanted):
                 self._add_car(railway, train, stop, general, asked)
                 train.cars_changed(index)
             imgui.end_disabled()
+            caption_under(car_weight(tonnes))
         if offers or generals:
             caption_room()
 
     def _offers(
         self, railway: Railway, train: Train, index: int, stop: Stop, supplies: Supplies
-    ) -> tuple[list[Offer], list[Good]]:
+    ) -> list[Offer]:
         """The goods the train can take on at a stop: those made or waiting there, then those
-        its cars bring in from the stop before that are not; and those brought in alone."""
+        its cars bring in from the stop before that are not."""
         offers = [
             offer
             for offer in goods_to_load(railway, stop.cell, self.supplied(supplies, stop.cell))
@@ -1426,7 +1413,7 @@ class TrainsWindow:
         carried = [
             g for g in carried_in(train, index) if g not in here and railway.can_carry(train, g)
         ]
-        return offers + [Offer(good, waiting_here.held(good), 0.0) for good in carried], carried
+        return offers + [Offer(good, waiting_here.held(good), 0.0) for good in carried]
 
     def _draw_generation_picker(self, railway: Railway, train: Train, index: int) -> int:
         """A small list beside 'Load here' of the generations of cars that can be added: the

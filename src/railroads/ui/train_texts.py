@@ -8,7 +8,6 @@ from railroads.catalogue import (
     most_pulled,
     track_needed,
 )
-from railroads.sim.amounts import EPSILON
 from railroads.sim.goods import Good
 from railroads.sim.railway import NO_WAY_ON, Railway, Ride
 from railroads.sim.trains import (
@@ -39,16 +38,9 @@ FIRST_TIP = (
 )
 
 
-def adding_tip(full: bool, tonnes: float, spare: float) -> str:
-    """The last line of a good's tooltip on a stop card: whether a car of it can be added."""
-    if full:
-        return "\nThe train is full: remove a car first"
-    if tonnes > spare + EPSILON:
-        return (
-            f"\nToo heavy: a full car weighs {tonnes_text(tonnes)} t and the engine pulls only "
-            f"{tonnes_text(max(0.0, spare))} t more"
-        )
-    return f"\nClick to add a car, {tonnes_text(tonnes)} t full"
+def car_weight(tonnes: float) -> str:
+    """What a full car weighs, under a good to load on a stop card."""
+    return f"{tonnes_text(tonnes)} t"
 
 
 def train_warning(railway: Railway, train: Train) -> str:
