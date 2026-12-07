@@ -309,8 +309,8 @@ def paper():
 # ---------------------------------------------------------------- furniture
 
 
-def furniture():
-    stage(azimuth=-30, elevation=20)
+def chair():
+    """A spindle-back oak chair."""
     along = wood(
         "oak_x", (164, 106, 56), (112, 66, 32), (200, 146, 86), scale=(1.2, 10, 10), coat=0.25
     )
@@ -374,6 +374,11 @@ def furniture():
         )
     )
     return objs
+
+
+def furniture():
+    stage(azimuth=-30, elevation=20)
+    return chair()
 
 
 # ---------------------------------------------------------------- fibre
@@ -476,19 +481,239 @@ def fibre():
 # ---------------------------------------------------------------- general common goods
 
 
-def general_common_goods():
-    """A spool of pink thread with balls of yarn before it: what the textile mills spin and every
-    home is short of."""
-    stage(azimuth=-24, elevation=24)
-    from models_farm import yarn_ball
+GARMENTS = {
+    "shirt": [
+        (0.0, 0.0),
+        (0.08, 0.02),
+        (0.22, -0.03),
+        (0.27, -0.1),
+        (0.28, -0.8),
+        (0.2, -0.86),
+        (0.0, -0.83),
+    ],
+    "sweater": [
+        (0.0, 0.0),
+        (0.08, 0.02),
+        (0.22, -0.03),
+        (0.28, -0.1),
+        (0.29, -0.66),
+        (0.0, -0.68),
+    ],
+    "dress": [
+        (0.0, 0.0),
+        (0.1, 0.01),
+        (0.2, -0.04),
+        (0.19, -0.35),
+        (0.17, -0.45),
+        (0.32, -1.05),
+        (0.2, -1.1),
+        (0.0, -1.08),
+    ],
+    "jacket": [
+        (0.0, 0.0),
+        (0.1, 0.02),
+        (0.27, -0.02),
+        (0.3, -0.08),
+        (0.29, -0.72),
+        (0.2, -0.77),
+        (0.0, -0.74),
+    ],
+    "trousers": [
+        (0.0, -0.04),
+        (0.22, -0.04),
+        (0.25, -0.3),
+        (0.25, -1.12),
+        (0.04, -1.12),
+        (0.0, -0.52),
+    ],
+}
 
-    thread = spool((190, 84, 140), (240, 146, 196), (226, 122, 176))
-    group(thread, location=(-0.34, 0.3, 0.0))
-    blue, _ = yarn_ball("blue", (52, 84, 160), (104, 146, 226), (0.36, -0.06, 0.36), 0.36, seed=3)
-    cream, _ = yarn_ball(
-        "cream", (206, 176, 96), (244, 222, 146), (-0.12, -0.52, 0.27), 0.27, seed=5
+
+def cloth(name, colour):
+    m = material(name, colour, rough=0.75, sheen=0.6)
+    n = node(m, "ShaderNodeTexNoise", Scale=120.0, Detail=2.0)
+    wire(m, coords(m), n.inputs["Vector"])
+    bump(m, n.outputs["Fac"], strength=0.08, distance=0.004)
+    return m
+
+
+def garment(name, kind, colour):
+    """A garment hanging from its wooden hanger, drawn in XY with its top at the origin and its
+    front towards +Z: a soft slab with folds falling from the shoulders, sleeves down its sides."""
+    m = cloth(name, colour)
+    outline = mirrored(GARMENTS[kind])
+    body = outline_slab(name, outline, 0.09, voxel=0.012, iters=6)
+    low = min(y for _, y in outline)
+    for v in body.data.vertices:
+        x, y = v.co.x, v.co.y
+        fall = max(0.0, min(1.0, y / low))
+        v.co.z += 0.035 * fall * math.sin(17 * x + 3 * len(name)) - 0.25 * x * x
+    objs = [give(body, m)]
+    if kind in ("shirt", "sweater", "jacket"):
+        cuff_y = {"shirt": -0.7, "sweater": -0.6, "jacket": -0.66}[kind]
+        for side in (-1, 1):
+            objs.append(
+                tube(
+                    f"{name} sleeve",
+                    [
+                        (side * 0.23, -0.07, 0.08),
+                        (side * 0.27, -0.3, 0.09),
+                        (side * 0.28, cuff_y, 0.08),
+                    ],
+                    0.055,
+                    m,
+                    taper=(1.1, 0.85),
+                )
+            )
+    if kind == "shirt":
+        collar = cloth(f"{name} collar", tuple(min(255, c + 18) for c in colour))
+        for side in (-1, 1):
+            tip = flat_shape("point", [(0.0, 0.0), (0.12, 0.02), (0.05, -0.12)], thickness=0.02)
+            tip.rotation_euler = (-math.pi / 2 + 0.2, 0, 0)
+            tip.scale = (side, 1, 1)
+            tip.location = (side * 0.01, -0.01, 0.12)
+            objs.append(give(tip, collar))
+        button = material(f"{name} button", (246, 240, 236), rough=0.3, spec=0.5)
+        for k in range(5):
+            objs.append(
+                give(
+                    cylinder("button", 0.016, 0.01, (0.0, -0.18 - k * 0.13, 0.1), segments=16),
+                    button,
+                )
+            )
+    if kind == "jacket":
+        linen = material(f"{name} shirt front", (244, 240, 232), rough=0.6, sheen=0.4)
+        front = flat_shape("front", [(-0.08, -0.02), (0.08, -0.02), (0.0, -0.34)], thickness=0.02)
+        front.rotation_euler = (-math.pi / 2, 0, 0)
+        front.location = (0.0, 0.0, 0.1)
+        objs.append(give(front, linen))
+        tie = flat_shape(
+            "tie",
+            [(-0.02, -0.04), (0.02, -0.04), (0.03, -0.26), (0.0, -0.3), (-0.03, -0.26)],
+            thickness=0.012,
+        )
+        tie.rotation_euler = (-math.pi / 2, 0, 0)
+        tie.location = (0.0, 0.0, 0.112)
+        objs.append(give(tie, material(f"{name} tie", (150, 32, 44), rough=0.4, sheen=0.5)))
+        lapel = cloth(f"{name} lapel", tuple(max(0, c - 12) for c in colour))
+        for side in (-1, 1):
+            flap = flat_shape(
+                "lapel",
+                [(side * 0.08, -0.02), (side * 0.15, -0.04), (side * 0.04, -0.36), (0.0, -0.34)],
+                thickness=0.02,
+            )
+            flap.rotation_euler = (-math.pi / 2, 0, 0)
+            flap.location = (0.0, 0.0, 0.118)
+            objs.append(give(flap, lapel))
+        horn = material(f"{name} button", (40, 32, 28), rough=0.3, spec=0.5)
+        for k in range(2):
+            objs.append(
+                give(
+                    cylinder("button", 0.02, 0.01, (0.0, -0.42 - k * 0.12, 0.1), segments=16),
+                    horn,
+                )
+            )
+    beech = wood(
+        "hanger", (196, 146, 92), (160, 112, 64), (220, 174, 118), scale=(1.0, 10, 10), coat=0.4
     )
-    return [*thread, *blue, *cream]
+    if kind != "trousers":
+        arm = [
+            (x, -0.05 + 0.2 * (0.25 - abs(x)) * 0.4, -0.01) for x in (-0.25, -0.12, 0.0, 0.12, 0.25)
+        ]
+        objs.append(tube(f"{name} hanger", arm, 0.022, beech))
+    else:
+        objs.append(give(box(f"{name} bar", (0.5, 0.04, 0.04), (0.0, -0.02, 0.02)), beech))
+    hook = material("hook", (196, 156, 76), rough=0.25, spec=0.6, metal=1.0)
+    objs.append(
+        tube(
+            f"{name} hook",
+            [(0.0, -0.02, 0.0), (0.0, 0.08, 0.0), (0.0, 0.13, 0.04), (0.0, 0.13, 0.08)],
+            0.012,
+            hook,
+        )
+    )
+    return objs
+
+
+def wardrobe(open_angle=2.2):
+    """An old walnut wardrobe, its two panelled doors swung open on clothes hanging from a brass
+    rail: a pink shirt, a sweater, a dark suit and pink trousers."""
+    along = wood(
+        "walnut x", (122, 78, 46), (88, 54, 30), (150, 102, 62), scale=(1.2, 10, 10), coat=0.4
+    )
+    up = wood(
+        "walnut z", (122, 78, 46), (88, 54, 30), (150, 102, 62), scale=(10, 10, 1.2), coat=0.4
+    )
+    inside = wood("walnut inside", (92, 58, 34), (66, 40, 22), (112, 74, 44), scale=(10, 10, 1.2))
+    w, d, h, base = 1.3, 0.56, 1.72, 0.14
+    objs = []
+    for name, size, loc, mat in (
+        ("back", (w, 0.04, h), (0, d / 2 - 0.02, base + h / 2), inside),
+        ("left side", (0.05, d, h), (-w / 2 + 0.025, 0, base + h / 2), up),
+        ("right side", (0.05, d, h), (w / 2 - 0.025, 0, base + h / 2), up),
+        ("floor", (w, d, 0.04), (0, 0, base + 0.02), inside),
+        ("top", (w, d, 0.05), (0, 0, base + h - 0.025), along),
+        ("plinth", (w + 0.08, d + 0.06, base), (0, 0, base / 2), along),
+        ("cornice", (w + 0.14, d + 0.1, 0.07), (0, 0, base + h + 0.035), along),
+        ("crown", (w + 0.06, d + 0.04, 0.06), (0, 0, base + h + 0.1), along),
+    ):
+        part = box(name, size, loc)
+        bevel(part, 0.012, 2)
+        objs.append(give(part, mat))
+    brass = material("brass", (196, 156, 76), rough=0.25, spec=0.6, metal=1.0)
+    rail = cylinder(
+        "rail", 0.018, w - 0.1, (0, 0.04, base + h - 0.16), rotation=(0, math.pi / 2, 0)
+    )
+    objs.append(give(rail, brass))
+    door_w = w / 2 - 0.02
+    for side in (-1, 1):
+        leaf = []
+        door = box("door", (door_w, 0.035, h - 0.06), (-side * door_w / 2, 0, 0))
+        bevel(door, 0.01, 2)
+        leaf.append(give(door, up))
+        for z0, ph in ((0.28, 0.62), (-0.42, 0.62)):
+            panel = box("panel", (door_w - 0.16, 0.02, ph), (-side * door_w / 2, -0.025, z0))
+            bevel(panel, 0.015, 2)
+            leaf.append(give(panel, along))
+        leaf.append(give(sphere("knob", (-side * (door_w - 0.06), -0.05, 0.0), 0.028), brass))
+        group(
+            leaf,
+            rotation=(0, 0, side * open_angle),
+            location=(side * (w / 2 - 0.01), -d / 2 - 0.02, base + h / 2),
+        )
+        objs.append(leaf[0].parent)
+    hung = (
+        ("shirt", (236, 150, 190), -0.36),
+        ("sweater", (198, 60, 110), -0.12),
+        ("jacket", (62, 64, 80), 0.12),
+        ("trousers", (240, 186, 204), 0.36),
+    )
+    for k, (kind, colour, x) in enumerate(hung):
+        piece = garment(f"{kind}{k}", kind, colour)
+        group(piece, rotation=(math.pi / 2, 0, 0), location=(x, -0.02 - k * 0.02, base + h - 0.29))
+        piece[0].parent.scale = (0.8, 0.8, 0.8)
+        objs.append(piece[0].parent)
+    return objs
+
+
+def common_goods():
+    """Common goods: an open wardrobe of clothes with brown boots, a chair and a cast-iron
+    cauldron before it, what every home needs and the general car for them carries."""
+    from models_minerals import cauldron, shiny_world
+
+    stage(azimuth=-24, elevation=20)
+    shiny_world()
+    closet = group(wardrobe(), location=(0.0, 0.4, 0.0))
+    pot = group(cauldron(), location=(-0.72, -0.56, 0.0))
+    pot[0].parent.scale = (0.7, 0.7, 0.7)
+    seat = group(chair(), rotation=(0, 0, 0.3), location=(0.78, -0.4, 0.0))
+    seat[0].parent.scale = (0.68, 0.68, 0.68)
+    shoes = []
+    for x, y, turn in ((-0.1, -0.3, 0.45), (0.06, -0.44, 0.6)):
+        one = group(boot(), rotation=(0, 0, turn), location=(x, y, 0.0))
+        one[0].parent.scale = (0.44, 0.44, 0.44)
+        shoes.extend(one)
+    return [*closet, *pot, *seat, *shoes]
 
 
 def outline_slab(name, points, thickness, voxel=0.012, iters=6):
@@ -653,8 +878,8 @@ def slab_from_loop(name, pts, z0, z1, grow=0.0):
     return mesh_object(name, bm)
 
 
-def shoes():
-    stage(azimuth=-36, elevation=20)
+def boot():
+    """A laced calf-leather ankle boot."""
     leather = material("calf", (92, 50, 28), rough=0.3, spec=0.5, coat=0.7)
     grain = node(leather, "ShaderNodeTexNoise", Scale=4.0, Detail=3.0)
     wire(leather, coords(leather), grain.inputs["Vector"])
@@ -771,6 +996,11 @@ def shoes():
     if len(strip) >= 2:
         objs.append(tube("tongue", [p[:] for p in strip], 0.03, tongue))
     return objs
+
+
+def shoes():
+    stage(azimuth=-36, elevation=20)
+    return boot()
 
 
 # ---------------------------------------------------------------- leather
@@ -962,8 +1192,8 @@ SHIRT = mirrored(
 )
 
 
-def clothes():
-    stage(azimuth=-14, elevation=58)
+def shirt():
+    """A pink striped shirt lying flat, its collar and buttons white."""
     m = material("shirt", (222, 122, 178), rough=0.7, sheen=0.5)
     stripes = node(
         m, "ShaderNodeTexWave", _wave_type="BANDS", _bands_direction="X", Scale=26.0, Distortion=0.0
@@ -1006,6 +1236,11 @@ def clothes():
             )
         )
     return objs
+
+
+def clothes():
+    stage(azimuth=-14, elevation=58)
+    return shirt()
 
 
 # ---------------------------------------------------------------- furs
@@ -1299,91 +1534,12 @@ def luxury_goods():
 # ---------------------------------------------------------------- common goods
 
 
-def common_goods():
-    stage(azimuth=-28, elevation=26)
-    check = material("gingham", (200, 50, 46), rough=0.85, sheen=0.5)
-    x, y = axis(check, "X"), axis(check, "Y")
-    bx = math_node(
-        check, "LESS_THAN", math_node(check, "FRACT", math_node(check, "MULTIPLY", x, 7.0)), 0.5
-    )
-    by = math_node(
-        check, "LESS_THAN", math_node(check, "FRACT", math_node(check, "MULTIPLY", y, 7.0)), 0.5
-    )
-    c = mixc(
-        check,
-        math_node(check, "MULTIPLY", math_node(check, "ADD", bx, by), 0.5),
-        (244, 238, 228),
-        (196, 44, 42),
-    )
-    wire(check, c, bsdf(check).inputs["Base Color"])
-    weave = node(check, "ShaderNodeTexNoise", Scale=60.0, Detail=2.0)
-    wire(check, coords(check), weave.inputs["Vector"])
-    bump(check, weave.outputs["Fac"], strength=0.1, distance=0.005)
-    cloth = box("cloth", (1.1, 0.8, 0.12), (0, 0, 0.06))
-    bevel(cloth, 0.05, 4)
-    objs = [give(cloth, check)]
-    flap = box("flap", (1.06, 0.4, 0.045), (0, -0.18, 0.14))
-    bevel(flap, 0.02, 3)
-    objs.append(give(flap, check))
-    enamel = material("enamel", (48, 90, 160), rough=0.18, spec=0.6, coat=0.8)
-    speck = node(enamel, "ShaderNodeTexNoise", Scale=70.0, Detail=0.0)
-    wire(enamel, coords(enamel), speck.inputs["Vector"])
-    col = mixc(
-        enamel, maprange(enamel, speck.outputs["Fac"], 0.7, 0.74), (48, 90, 160), (230, 236, 244)
-    )
-    col = mixc(enamel, maprange(enamel, axis(enamel, "Z"), 0.8, 0.81), col, (22, 34, 66))
-    wire(enamel, col, bsdf(enamel).inputs["Base Color"])
-    base_z = 0.165
-    jug = lathe(
-        "jug",
-        [
-            (0.0, 0.0),
-            (0.26, 0.0),
-            (0.29, 0.03),
-            (0.3, 0.2),
-            (0.27, 0.42),
-            (0.21, 0.6),
-            (0.2, 0.68),
-            (0.23, 0.8),
-            (0.24, 0.84),
-            (0.225, 0.84),
-            (0.19, 0.7),
-            (0.17, 0.62),
-            (0.0, 0.62),
-        ],
-        steps=72,
-    )
-    for v in jug.data.vertices:
-        if v.co.z > 0.66:
-            a = math.atan2(v.co.y, v.co.x)
-            pull = max(0.0, math.cos(a - math.pi)) ** 6 * (v.co.z - 0.66) / 0.18
-            v.co.x -= 0.16 * pull
-            v.co.z += 0.05 * pull
-    jug.location = (0.08, 0.06, base_z)
-    objs.append(give(smooth(jug, subdiv=1), enamel))
-    objs.append(
-        tube(
-            "handle",
-            [
-                (0.08 + 0.22, 0.06, base_z + 0.76),
-                (0.08 + 0.4, 0.06, base_z + 0.7),
-                (0.08 + 0.38, 0.06, base_z + 0.4),
-                (0.08 + 0.27, 0.06, base_z + 0.3),
-            ],
-            0.032,
-            enamel,
-        )
-    )
-    return objs
-
-
 MODELS = {
     "barrels": barrels,
     "wax": wax,
     "paper": paper,
     "furniture": furniture,
     "fibre": fibre,
-    "general common goods": general_common_goods,
     "newspapers": newspapers,
     "shoes": shoes,
     "leather": leather,

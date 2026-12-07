@@ -367,76 +367,72 @@
   192,
   704
  ],
- "passengers": [
+ "faith": [
   256,
+  704
+ ],
+ "entertainment": [
+  320,
+  704
+ ],
+ "passengers": [
+  384,
   704
  ],
  "mail": [
-  320,
+  448,
   704
  ],
  "food": [
-  384,
-  704
+  0,
+  768
+ ],
+ "building materials": [
+  64,
+  768
  ],
  "feed": [
-  448,
-  704
+  128,
+  768
  ],
  "fruit": [
-  0,
+  192,
   768
  ],
  "fibre": [
-  64,
+  256,
   768
  ],
  "precious metals": [
-  128,
+  320,
   768
  ],
  "bullion": [
-  192,
-  768
- ],
- "hot drinks": [
-  256,
-  768
- ],
- "livestock": [
-  320,
-  768
- ],
- "heating": [
   384,
   768
  ],
- "boiler fuel": [
+ "hot drinks": [
   448,
   768
  ],
- "common goods": [
+ "livestock": [
   0,
   832
  ],
- "alcohol": [
+ "heating": [
   64,
   832
  ],
- "general common goods": [
+ "boiler fuel": [
   128,
   832
  ],
- "faith": [
+ "common goods": [
   192,
   832
  ],
- "entertainment": [
+ "alcohol": [
   256,
-  832
- ],
- "building materials": [
-  320,
   832
  ]
 }

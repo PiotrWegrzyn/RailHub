@@ -719,7 +719,7 @@ window (H) lists the same.
 | Mega factory (1780) | 170 goods | 47.6 steel (from era 2), 23.8 copper (from era 4), 23.8 machinery (from era 3) | 17 paper (from mail and press demand 10), 17.81 building materials |
 | Cannery (1810) | 200 cans | 60 fruit, 20 steel (from era 2) | 3.115 building materials |
 | Textile mill (1780) | 25 clothes, 6 luxury goods | 62.5 fibre, 9 silk | 1.562 building materials |
-| Furniture maker | 12 furniture | 13.2 planks | 6 wax, 6 leather (from textiles and household demand 9), 0.696 building materials |
+| Furniture maker | 12 furniture | 13.2 planks | 6 wax, 6 leather (from basic goods demand 9), 0.696 building materials |
 | Tool works (era 3) | 50 tools | 50 steel (from era 2) | 5.75 building materials |
 | Winery | 1.8 wine | 14.4 grapes | 3.6 barrels, 0.4797 building materials |
 | Barrel maker | 25 barrels | 12.25 planks | 0.3237 building materials |
@@ -788,8 +788,8 @@ window (H) lists the same.
 | Mega cannery (1810) | 2,812 cans | 843.8 fruit, 281.2 steel (from era 2) | 43.8 building materials |
 | Big textile mill (1780) | 62.5 clothes, 15 luxury goods | 156.2 fibre, 22.5 silk | 3.906 building materials |
 | Mega textile mill (1780) | 156.2 clothes, 37.5 luxury goods | 390.6 fibre, 56.25 silk | 9.766 building materials |
-| Big furniture maker | 30 furniture | 33 planks | 15 wax, 15 leather (from textiles and household demand 9), 1.74 building materials |
-| Mega furniture maker | 75 furniture | 82.5 planks | 37.5 wax, 37.5 leather (from textiles and household demand 9), 4.35 building materials |
+| Big furniture maker | 30 furniture | 33 planks | 15 wax, 15 leather (from basic goods demand 9), 1.74 building materials |
+| Mega furniture maker | 75 furniture | 82.5 planks | 37.5 wax, 37.5 leather (from basic goods demand 9), 4.35 building materials |
 | Big tool works (era 3) | 125 tools | 125 steel (from era 2) | 14.38 building materials |
 | Mega tool works (era 3) | 312.5 tools | 312.5 steel (from era 2) | 35.94 building materials |
 | Big barrel maker | 62.5 barrels | 30.62 planks | 0.8094 building materials |
@@ -1150,7 +1150,7 @@ takes 125 and still makes 50 at +25% demand for what it takes.
 Every level a supply tile goes up, picked or not and in the years before play too, also puts up
 buildings drawn from its pool, the makers of its goods (`SUPPLY_ORDERS`), each in a cell drawn by
 its chances there, as a yearly top-up is: five farms, four of ore and stone, three of wood, two of
-animals and of mail and press, one big works of food and drink and one of textiles and household
+animals and of mail and press, one big works of food and drink and one of basic goods
 (or two small ones where no big one fits, and two of a kind with no big works), one of every
 other tile, none for passengers. Each building weighs by its rarity (`colour_shares`): a common one 10, a rare
 one 4, an epic one 1 and a legendary one 0.4, but rare ones together take no more than 30% of the
@@ -1298,7 +1298,7 @@ again when it comes in the same era, when it wins by running faster or burning l
 goes on sale once its supply tile reaches its level on the supply and demand boards: the
 pioneers by turns with coal and passengers, steam and heavy freight engines with coal, the
 wood-burning American with wood, expresses with passengers, light engines with farming,
-electric railcars with textiles and household, other diesels with oil and electrics with
+electric railcars with basic goods, other diesels with oil and electrics with
 copper. The table gives that tile and level, the years it is on sale and the newer engine that ends its
 sale, and the real engines it is drawn after (`railroads.ui.engine_origins`); the pictures are our
 own pixel art.
@@ -1325,12 +1325,12 @@ own pixel art.
 | Branch-line tank engine | light | 1882–1899 (then the Steam railmotor) | farming supply level 16 | steam | 39 km/h | 3 s | 3 | $9,000 | 0.38 coal | 18 cells | [Prussian T 3](https://en.wikipedia.org/wiki/Prussian_T_3) |
 | Steam railmotor | light | 1899–1931 (then the Railbus) | farming supply level 18 | steam | 45 km/h | 2.5 s | 3 | $16,000 | 0.38 coal | 25 cells | [GWR steam rail motors](https://en.wikipedia.org/wiki/GWR_steam_rail_motors) |
 | Atlantic express | express | 1900–1935 (then the Streamliner) | passengers supply level 19 | steam | 90 km/h | 10 s | 4 + dining car | $155,000 | 1.2 coal | 50 cells | [GCR Class 8B, 1903](https://en.wikipedia.org/wiki/GCR_Class_8B), [4-4-2 Atlantic (type)](https://en.wikipedia.org/wiki/4-4-2_(locomotive)) |
-| Interurban car | light | 1902–1932 (then the Suburban electric unit) | textiles and household supply level 19 | electric | 54 km/h | 1.5 s | 2 | $20,000 | 0.15 electricity | - | [Interurban (type)](https://en.wikipedia.org/wiki/Interurban) |
+| Interurban car | light | 1902–1932 (then the Suburban electric unit) | basic goods supply level 19 | electric | 54 km/h | 1.5 s | 2 | $20,000 | 0.15 electricity | - | [Interurban (type)](https://en.wikipedia.org/wiki/Interurban) |
 | Mallet articulated | heavy freight | 1905–1939 (then the Ty2 2-10-0) | coal supply level 20 | steam | 36 km/h | 40 s | 6 | $200,000 | 1.5 coal | 50 cells | [Mallet locomotive (type)](https://en.wikipedia.org/wiki/Mallet_locomotive) |
 | Pacific engine | general | 1910–1944 (then the Mikado 2-8-2) | coal supply level 20 | steam | 60 km/h | 9 s | 5 | $135,000 | 1.2 coal | 50 cells | [LNER A3 Flying Scotsman, 1923](https://en.wikipedia.org/wiki/LNER_Class_A3_4472_Flying_Scotsman), [4-6-2 Pacific (type)](https://en.wikipedia.org/wiki/4-6-2) |
 | Boxcab electric | general | 1925–1958 (then the Universal electric) | copper and rubber supply level 21 | electric | 96 km/h | 6 s | 5 | $270,000 | 0.75 electricity | - | [Boxcab electric (type)](https://en.wikipedia.org/wiki/Boxcab) |
 | Railbus | light | 1931–1947 (then the Diesel railcar) | farming supply level 23 | diesel | 60 km/h | 2 s | 3 | $27,000 | 0.15 diesel fuel | 60 cells | [Railbus (type)](https://en.wikipedia.org/wiki/Railbus), [Uerdingen railbus](https://en.wikipedia.org/wiki/Uerdingen_railbus) |
-| Suburban electric unit | light | 1932–1961 (then the Electric multiple unit) | textiles and household supply level 23 | electric | 78 km/h | 1.5 s | 3 | $35,000 | 0.22 electricity | - | [DRG Class ET 167](https://en.wikipedia.org/wiki/DRG_Class_ET_167) |
+| Suburban electric unit | light | 1932–1961 (then the Electric multiple unit) | basic goods supply level 23 | electric | 78 km/h | 1.5 s | 3 | $35,000 | 0.22 electricity | - | [DRG Class ET 167](https://en.wikipedia.org/wiki/DRG_Class_ET_167) |
 | Streamliner | express | 1935 on | passengers supply level 23 | steam | 138 km/h | 8 s | 5 + dining car | $465,000 | 1.5 coal | 60 cells | [Streamliner (type)](https://en.wikipedia.org/wiki/Streamliner), [LNER Class A4](https://en.wikipedia.org/wiki/LNER_Class_A4) |
 | Ty2 2-10-0 | heavy freight | 1939–1940 (then the Big articulated) | coal supply level 22 | steam | 39 km/h | 38 s | 6 | $350,000 | 1.5 coal | 55 cells | [PKP class Ty2 (DRB Class 52), 1943: Ty2-559 at AGH, Kraków](https://en.wikipedia.org/wiki/DRB_Class_52) |
 | Big articulated | heavy freight | 1940–1960 (then the Heavy diesel) | coal supply level 24 | steam | 42 km/h | 35 s | 7 | $610,000 | 1.8 coal | 60 cells | [Union Pacific Big Boy, 1941](https://en.wikipedia.org/wiki/Union_Pacific_Big_Boy) |
@@ -1339,7 +1339,7 @@ own pixel art.
 | Mixed-traffic diesel | general | 1950–1971 (then the Universal diesel) | oil and fuel supply level 25 | diesel | 78 km/h | 7 s | 6 | $610,000 | 0.6 diesel fuel | 100 cells | [EMD F7](https://en.wikipedia.org/wiki/EMD_F7) |
 | Universal electric | general | 1958–1992 (then the Modern electric) | copper and rubber supply level 25 | electric | 144 km/h | 5 s | 7 | $2,400,000 | 1.1 electricity | - | [DB Class 103](https://en.wikipedia.org/wiki/DB_Class_103) |
 | Heavy diesel | heavy freight | 1960–1988 (then the Twin-unit diesel) | oil and fuel supply level 27 | diesel | 54 km/h | 30 s | 8 | $1,800,000 | 0.8 diesel fuel | 100 cells | [EMD SD40-2](https://en.wikipedia.org/wiki/EMD_SD40-2) |
-| Electric multiple unit | light | 1961–2001 (then the Modern electric unit) | textiles and household supply level 27 | electric | 108 km/h | 1.2 s | 4 | $60,000 | 0.3 electricity | - | [PKP class EN57](https://en.wikipedia.org/wiki/PKP_class_EN57) |
+| Electric multiple unit | light | 1961–2001 (then the Modern electric unit) | basic goods supply level 27 | electric | 108 km/h | 1.2 s | 4 | $60,000 | 0.3 electricity | - | [PKP class EN57](https://en.wikipedia.org/wiki/PKP_class_EN57) |
 | SM42 shunter | light | 1963–1981 (then the Sprinter unit) | farming supply level 27 | diesel | 90 km/h | 2 s | 3 | $52,000 | 0.15 diesel fuel | 90 cells | [PKP class SM42 (Fablok 6D), 1963](https://en.wikipedia.org/wiki/PKP_class_SM42) |
 | Bullet train | express | 1964–1985 (then the High-speed electric) | passengers supply level 27 | electric | 210 km/h | 7 s | 6 + dining car | $2,750,000 | 1.1 electricity | - | [0 Series Shinkansen, 1964](https://en.wikipedia.org/wiki/0_Series_Shinkansen) |
 | Universal diesel | general | 1971–2002 (then the Modern diesel) | oil and fuel supply level 27 | diesel | 105 km/h | 6 s | 7 | $1,800,000 | 0.7 diesel fuel | 120 cells | [PKP class SU46](https://en.wikipedia.org/wiki/PKP_class_SU46) |
@@ -1348,7 +1348,7 @@ own pixel art.
 | Twin-unit diesel | heavy freight | 1988–2039 (then the Super-heavy diesel) | oil and fuel supply level 29 | diesel | 60 km/h | 28 s | 10 | $5,500,000 | 1 diesel fuel | 150 cells | [GE Dash 9-44CW](https://en.wikipedia.org/wiki/GE_Dash_9-44CW) |
 | Modern electric | general | 1992 on | copper and rubber supply level 29 | electric | 192 km/h | 4 s | 8 | $7,300,000 | 1.2 electricity | - | [DB Class 101](https://en.wikipedia.org/wiki/DB_Class_101) |
 | Light diesel unit | light | 1998 on | farming supply level 31 | diesel | 138 km/h | 1.5 s | 4 | $100,000 | 0.16 diesel fuel | 120 cells | [Alstom Coradia LINT](https://en.wikipedia.org/wiki/Alstom_Coradia_LINT) |
-| Modern electric unit | light | 2001 on | textiles and household supply level 31 | electric | 162 km/h | 1 s | 4 | $105,000 | 0.3 electricity | - | [Stadler FLIRT](https://en.wikipedia.org/wiki/Stadler_FLIRT) |
+| Modern electric unit | light | 2001 on | basic goods supply level 31 | electric | 162 km/h | 1 s | 4 | $105,000 | 0.3 electricity | - | [Stadler FLIRT](https://en.wikipedia.org/wiki/Stadler_FLIRT) |
 | Modern diesel | general | 2002 on | oil and fuel supply level 31 | diesel | 138 km/h | 5 s | 8 | $5,500,000 | 0.8 diesel fuel | 160 cells | [Siemens Eurorunner](https://en.wikipedia.org/wiki/Siemens_Eurorunner) |
 | Maglev | express | 2002 on | passengers supply level 31 | maglev | 500 km/h | 5 s | 10 + dining car | $10,000,000 | 4.4 electricity | - | [Transrapid](https://en.wikipedia.org/wiki/Transrapid), [SCMaglev L0 Series](https://en.wikipedia.org/wiki/L0_Series) |
 | Super-heavy diesel | heavy freight | 2039 on | oil and fuel supply level 35 | diesel | 66 km/h | 25 s | 12 | $8,200,000 | 0.96 diesel fuel | 200 cells | our own design |
