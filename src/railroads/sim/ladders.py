@@ -28,7 +28,7 @@ from types import MappingProxyType
 from railroads.sim.constructions import MERGED, PORT_KINDS, BuildingKind
 from railroads.sim.forests import FORESTS, ForestRule
 from railroads.sim.goods import POTATO_YEAR, merged_works, merging
-from railroads.sim.ladder_types import Join, Ladder, Merge, Rise
+from railroads.sim.ladder_types import Ladder, Merge, Rise
 from railroads.sim.points import Points
 from railroads.sim.surroundings import Land
 from railroads.sim.tilemap import Deposit, Relief, Temperature, Terrain, Vegetation
@@ -545,7 +545,7 @@ PORTS = Ladder(
     one_per_cell=True,
 )
 
-# FISHERIES_PER_PORT fisheries within two hexes join into a port, however few live there, in a
+# FISHERIES_PER_PORT fisheries within two hexes merge into a port, however few live there, in a
 # cell without one.
 FISHERIES_PER_PORT = 4
 
@@ -560,7 +560,9 @@ FISHERIES = Ladder(
         minor_rivers=False,
     ),
     base=90,
-    joins=Join(BuildingKind.PORT, FISHERIES_PER_PORT, PORT_KINDS),
+    merges={
+        BuildingKind.FISHERY: Merge(FISHERIES_PER_PORT, FISHERIES_PER_PORT, into=BuildingKind.PORT)
+    },
 )
 
 # Factories make goods from steel, copper and machinery brought to them and draw more factories,

@@ -1,6 +1,5 @@
 from dataclasses import replace
 
-import numpy as np
 from growing import build, make_map
 
 from builders import flat_map, layer
@@ -34,7 +33,7 @@ def fishing_village(
     return Growth(constructions)
 
 
-def test_three_fisheries_join_into_a_port() -> None:
+def test_three_fisheries_merge_into_a_port() -> None:
     growth = fishing_village(1)
 
     growth._merged_after(COAST, FISHERIES, BuildingKind.FISHERY)
@@ -43,7 +42,7 @@ def test_three_fisheries_join_into_a_port() -> None:
     assert growth.count(BuildingKind.FISHERY).sum() == 0
 
 
-def test_a_port_joined_from_fisheries_moves_the_cells_other_buildings_aside() -> None:
+def test_a_port_merged_from_fisheries_moves_the_cells_other_buildings_aside() -> None:
     growth = fishing_village(1)
     houses = int(growth.count(BuildingKind.HOUSE).sum())
 
@@ -53,7 +52,7 @@ def test_a_port_joined_from_fisheries_moves_the_cells_other_buildings_aside() ->
     assert int(growth.count(BuildingKind.HOUSE).sum()) == houses
 
 
-def test_three_fisheries_on_an_empty_shore_join_into_a_port() -> None:
+def test_three_fisheries_on_an_empty_shore_merge_into_a_port() -> None:
     growth = fishing_village(0)
 
     growth._merged_after(COAST, FISHERIES, BuildingKind.FISHERY)
@@ -70,7 +69,7 @@ def test_two_fisheries_stay_fisheries() -> None:
     assert growth.count(BuildingKind.FISHERY).sum() >= FISHERIES_PER_PORT - 1
 
 
-def test_fisheries_joining_into_a_port_beside_another_port_merge_on_into_a_big_port() -> None:
+def test_fisheries_merging_into_a_port_beside_another_port_merge_on_into_a_big_port() -> None:
     growth = fishing_village(1, port=(COAST[0] + 2, COAST[1]))
 
     growth._merged_after(COAST, FISHERIES, BuildingKind.FISHERY)
@@ -79,7 +78,7 @@ def test_fisheries_joining_into_a_port_beside_another_port_merge_on_into_a_big_p
     assert growth.count(BuildingKind.BIG_PORT).sum() == 1
 
 
-def test_fisheries_do_not_join_into_a_cell_holding_a_port() -> None:
+def test_fisheries_do_not_merge_into_a_cell_holding_a_port() -> None:
     growth = fishing_village(1, port=COAST)
 
     growth._merged_after(COAST, FISHERIES, BuildingKind.FISHERY)
@@ -101,16 +100,6 @@ def test_fisheries_grow_mostly_by_the_sea_less_by_lakes_and_rivers_and_never_inl
     assert by_sea > by_lake > 0
     assert by_sea > by_river > 0
     assert inland == 0
-
-
-def test_fisheries_on_an_empty_shore_join_into_a_port_within_a_year_without_growing() -> None:
-    growth = fishing_village(0)
-    rng = np.random.default_rng(0)
-
-    for _ in range(12):
-        growth.month(rng)
-
-    assert growth.count(BuildingKind.PORT).sum() >= 1
 
 
 def test_fisheries_never_grow_by_a_minor_river_alone() -> None:

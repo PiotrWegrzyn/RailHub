@@ -15,6 +15,7 @@ from itertools import pairwise
 import numpy as np
 
 from railroads.sim.clock import MONTHS_PER_YEAR
+from railroads.sim.constructions import BuildingKind
 from railroads.sim.events import military_growth
 from railroads.sim.grids import Cell, FloatArray
 from railroads.sim.growth import Growth, inputs_of, ladder_open
@@ -106,37 +107,38 @@ def one_more_makes(growth: Growth, ladder: Ladder, cell: Cell) -> str | None:
     first = ladder.kinds[0]
     standing = 1 + sum(int(growth.count(first)[near]) for near in growth.neighbourhood(cell))
     merge = ladder.merges.get(first)
-    if merge is not None and standing >= merge.needed:
-        merged = times_over(first.value, merge.pulled_down)
-        return f"One more here merges {merged} into {_a(ladder.kinds[1].value)}."
-    join = ladder.joins
-    if join is not None and standing >= join.needed:
-        joined = times_over(first.value, join.needed)
-        return f"One more here joins {joined} into {_a(join.into.value)}."
-    return None
+    if merge is None or standing < merge.needed:
+        return None
+    merged = times_over(first.value, merge.pulled_down)
+    return f"One more here merges {merged} into {_a(merged_into(ladder, first).value)}."
+
+
+def merged_into(ladder: Ladder, kind: BuildingKind) -> BuildingKind:
+    """What a kind on a ladder merges into: what its merge names, or the next kind up."""
+    named = ladder.merges[kind].into
+    return named if named is not None else ladder.kinds[ladder.kinds.index(kind) + 1]
 
 
 def other_ways(growth: Growth, ladder: Ladder) -> tuple[str, ...]:
-    """The other ways the ladder's buildings come up: joins into its first kind, the map's
-    least, merges and rises up it."""
+    """The other ways the ladder's buildings come up: merges of another ladder's buildings into
+    its first kind, the map's least, and merges and rises up it."""
     first = ladder.kinds[0]
     ways = [
-        f"{times_over(other.kinds[0].value, other.joins.needed)} in a neighbourhood join into one,"
-        " once a year as well."
+        f"{times_over(small.value, merge.needed)} in a neighbourhood merge into one."
         for other in growth.rule.ladders
-        if other.joins is not None and other.joins.into == first
+        for small, merge in other.merges.items()
+        if merge.into == first and other is not ladder
     ]
     least = growth.least_of(ladder)
     tops_up = growth.rule.top_ups is None or first in growth.rule.top_ups
     if least and tops_up:
         ways.append(f"The map keeps at least {least}: one more a year, drawn by these chances.")
+    for small, merge in ladder.merges.items():
+        ways.append(
+            f"{times_over(small.value, merge.needed)} in a neighbourhood merge into"
+            f" {_a(merged_into(ladder, small).value)}."
+        )
     for small, big in pairwise(ladder.kinds):
-        merge = ladder.merges.get(small)
-        if merge is not None:
-            ways.append(
-                f"{times_over(small.value, merge.needed)} in a neighbourhood merge into"
-                f" {_a(big.value)}."
-            )
         rise = ladder.rises.get(small)
         if rise is not None:
             only = ", the first to get there only" if rise.only_one else ""
@@ -145,12 +147,6 @@ def other_ways(growth: Growth, ladder: Ladder) -> tuple[str, ...]:
                 " population points"
                 f" nearby{only}."
             )
-    if ladder.joins is not None:
-        join = ladder.joins
-        ways.append(
-            f"{times_over(ladder.kinds[0].value, join.needed)} in a neighbourhood join into"
-            f" {_a(join.into.value)}."
-        )
     return tuple(ways)
 
 

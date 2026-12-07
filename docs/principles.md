@@ -223,7 +223,8 @@ The ideas every change to the game should follow.
   the points and output of a small one and a mega one six times, each size a quarter more on top.
 - Whatever way a building comes up, once it stands it looks at what stands within two hexes:
   where enough of its kind stand with it, they make the next size up, as many taken in as the
-  merge says, and the new one looks again, up the whole chain, homes and works alike.
+  merge says, and the new one looks again, up the whole chain, homes, works and fisheries
+  merging into a port alike.
 - Towns start from simple local food makers, such as bakeries, not from farms.
 - Churches make faith and venues, such as taverns, clubs and theatres, entertainment, from what
   they burn and pour; like electricity, these go only by wire, to the homes around them, as bonus
