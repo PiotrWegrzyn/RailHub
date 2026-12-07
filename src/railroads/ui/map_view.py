@@ -4,6 +4,7 @@ compass and the minimap go over both."""
 
 import math
 from collections.abc import Sequence
+from dataclasses import dataclass
 from enum import Enum
 
 import numpy as np
@@ -92,6 +93,7 @@ from railroads.ui.pixel.world import PixelWorld
 from railroads.ui.port_window import PortWindow
 from railroads.ui.route_map import soften, soften_steps
 from railroads.ui.search import BuildingSearch
+from railroads.ui.sound import SOUND, heard_on_screen, play
 from railroads.ui.spotlight import pulsing_brass, spot
 from railroads.ui.station_preview import draw_station_preview
 from railroads.ui.station_window import StationWindow, draw_station_card
@@ -125,6 +127,20 @@ MINIMAP_TOWN_POINTS = 12
 LENS_GAP = 8.0
 # How thick the outline is round a cell the tutorial wants clicked.
 SPOT_WIDTH = 4.0
+
+
+# How loud sounds on the map are with it zoomed all the way out, against all the way in.
+QUIETEST_ZOOMED_OUT = 0.25
+
+
+@dataclass(frozen=True)
+class TrainHeard:
+    """What a train was doing as the map last listened: whether it was on its way, how many
+    stops it had reached and what its cars held."""
+
+    moving: bool
+    arrivals: int
+    load: float
 
 
 class Lens(Enum):
@@ -256,6 +272,8 @@ class MapView:
         # Whether a window as big as the screen, such as the supply and demand boards, covers
         # the map, which then shows no status strip in the gap above it.
         self.covered = False
+        # What each train was doing when the map last listened to it (_hear_trains).
+        self._heard_trains: dict[str, TrainHeard] = {}
 
     @property
     def tile_map(self) -> TileMap:
@@ -616,6 +634,7 @@ class MapView:
         resurfaced = self._pixels is not None and self._pixels.world.ground.motoring != motor
         if self._pixels is not None:
             self._pixels.world.ground.motoring = motor
+        self._hear_growth(changed)
         if not changed and not resurfaced:
             return
         yield
@@ -633,6 +652,17 @@ class MapView:
             self._pixels.catch_up()
             self._pixels.refresh(chunks)
             self._colors_version += 1
+
+    def _hear_growth(self, changed: set[Cell]) -> None:
+        """A soft tock for a building that came up or merged on screen this month."""
+        if not SOUND.on:
+            return
+        grid, constructions = self.tile_map.grid, self.constructions
+        for cell in changed:
+            at = grid.center(*cell)
+            if constructions.buildings_at(cell) and SOUND.heard_at((float(at[0]), float(at[1]))):
+                play("grow", at=(float(at[0]), float(at[1])))
+                return
 
     def _town_cells(self) -> list[Cell]:
         """Cells big enough to show as towns on the minimap."""
@@ -728,6 +758,7 @@ class MapView:
         self._minimap_top = None if under is None else under.top
         self._minimap_span = None if under is None else (under.left, under.right)
         self.input.handle_mouse(center, minimap)
+        self._listen(center, top_left, bottom_right)
 
         draw_list = imgui.get_window_draw_list()
         draw_list.push_clip_rect(top_left, bottom_right, True)
@@ -876,6 +907,38 @@ class MapView:
             self.minimap.draw(draw_list, minimap, textures, corners)
             draw_found_on_overview(draw_list, self.tile_map.grid, self.search, minimap)
         draw_list.pop_clip_rect()
+
+    def _listen(self, center: Vec2, top_left: Vec2, bottom_right: Vec2) -> None:
+        """Has sounds with a place heard from the part of the map on screen, quieter the further
+        out it is zoomed, and the trains heard setting off and paid."""
+        if not SOUND.on:
+            return
+        camera = self._marks_camera()
+        zoom = self.camera.zoom_level
+        loudness = max(QUIETEST_ZOOMED_OUT, (zoom + 1) / len(ZOOM_CELL_WIDTHS))
+
+        def to_screen(x: float, y: float) -> tuple[float, float]:
+            sx, sy = camera.to_screen(x, y, center)
+            return float(sx), float(sy)
+
+        SOUND.hear_from(heard_on_screen(to_screen, top_left, bottom_right, loudness))
+        self._hear_trains()
+
+    def _hear_trains(self) -> None:
+        """A whistle for a train setting off, and coins for one paid where it stopped."""
+        heard: dict[str, TrainHeard] = {}
+        for train in self.railway.trains:
+            now = TrainHeard(bool(train.path), train.arrivals, sum(c.load for c in train.cars))
+            before = self._heard_trains.get(train.name)
+            heard[train.name] = now
+            if before is None:
+                continue
+            arrived = now.arrivals != before.arrivals
+            if arrived and now.load < before.load and train.came_by[0]:
+                play("clink", at=train.came_by[0][-1])
+            if now.moving and (arrived or not before.moving) and not train.shed:
+                play("whistle", at=train.path[0])
+        self._heard_trains = heard
 
     def _draw_smooth_map(
         self, draw_list: imgui.ImDrawList, center: Vec2, top_left: Vec2, bottom_right: Vec2

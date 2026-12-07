@@ -12,6 +12,7 @@ from railroads.sim.grids import Cell
 from railroads.sim.routes import Route, plan_route_steps, station_way
 from railroads.sim.steps import Steps, finish
 from railroads.ui.build_menu import PRICED_TOOLS, Tool, moving_note, taking_down_note
+from railroads.ui.sound import play
 from railroads.ui.theme import DOT
 from railroads.words import dollars
 
@@ -66,7 +67,7 @@ class MapTools:
                     view.open_cell(cell)
             case Tool.STATION:
                 done = game.build_station(cell, self.station_ends(cell))
-                if self._said(done):
+                if self._said(done, "station"):
                     view.buildings_changed(done.changed)
             case Tool.BULLDOZE:
                 self._bulldoze(cell)
@@ -91,21 +92,23 @@ class MapTools:
                     planned,
                     build.bridge,
                 )
-                if not self._said(done):
+                if not self._said(done, "track"):
                     return
                 view.buildings_changed(done.changed)
                 build.track_from = cell
                 build.preview, build.preview_to = None, None
 
-    def _said(self, done: Outcome) -> bool:
-        """Tells the player how a build went; whether it was done."""
+    def _said(self, done: Outcome, sound: str = "track") -> bool:
+        """Tells the player how a build went, with its sound if it was done; whether it was."""
         self._view.build.say(done.message)
+        if done.ok:
+            play(sound)
         return done.ok
 
     def _bulldoze(self, cell: Cell) -> None:
         view = self._view
         done = view.game.bulldoze(cell)
-        if not self._said(done):
+        if not self._said(done, "bulldoze"):
             return
         if view.station_window.station == cell:
             view.station_window.station = None
@@ -118,7 +121,7 @@ class MapTools:
             build.say("The station can't go there.")
             return
         done = view.game.move_station(build.moving, cell, self.station_ends(cell))
-        if not self._said(done):
+        if not self._said(done, "station"):
             return
         build.choose(Tool.NONE)
         view.station_window.station = cell

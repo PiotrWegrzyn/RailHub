@@ -46,6 +46,7 @@ def freeze() -> None:
             "--collect-submodules", "railroads",
             "--collect-data", "railroads",
             "--collect-data", "imgui_bundle",
+            "--hidden-import", "miniaudio",
             "--copy-metadata", "railroads",
             "--add-data", f"{ROOT / 'world'}:world",
             str(ROOT / "desktop" / "railroads_app.py"),
