@@ -1,6 +1,7 @@
 """The saves window in play: a tab to save the game under a name, over an older save or as a new
-one, and a tab to load any save, autosaves included. The list of saves fills the window and its
-buttons stand at its foot, always in view."""
+one, and a tab to load any save, autosaves and milestones included, and to export the game's
+milestones all at once. The list of saves fills the window and its buttons stand at its foot,
+always in view."""
 
 from dataclasses import dataclass, field
 from typing import Literal
@@ -8,7 +9,7 @@ from typing import Literal
 from imgui_bundle import icons_fontawesome_4 as fa
 from imgui_bundle import imgui
 
-from railroads.saves import SaveInfo, Saves, name_problem
+from railroads.saves import SaveInfo, Saves, milestones_of, name_problem
 from railroads.ui import kit
 from railroads.ui.ornate import begin_ornate, end_ornate
 from railroads.ui.palette import BRONZE, FACE, HAIRLINE, INK, MUTED
@@ -130,7 +131,7 @@ class SavesWindow:
         self.refresh(saves)
         self.selected = name
 
-    def draw(self, saves: Saves) -> SaveRequest | None:
+    def draw(self, saves: Saves, game_id: str = "") -> SaveRequest | None:
         if not self.open:
             return None
         width = imgui.get_io().display_size.x
@@ -148,14 +149,14 @@ class SavesWindow:
                 request = self._draw_save(saves)
                 imgui.end_tab_item()
             if imgui.begin_tab_item("Load")[0]:
-                request = self._draw_load(saves) or request
+                request = self._draw_load(saves, game_id) or request
                 imgui.end_tab_item()
             imgui.end_tab_bar()
         end_ornate()
         return request
 
     def _draw_save(self, saves: Saves) -> SaveRequest | None:
-        mine = [info for info in self.listing if not info.autosave]
+        mine = [info for info in self.listing if not info.autosave and not info.milestone]
         picked, _ = draw_save_list(mine, self.selected, -_foot(1))
         if picked != self.selected:
             self.selected = self.name = picked or ""
@@ -198,7 +199,7 @@ class SavesWindow:
         if shown != self.message:
             tip(self.message)
 
-    def _draw_load(self, saves: Saves) -> SaveRequest | None:
+    def _draw_load(self, saves: Saves, game_id: str) -> SaveRequest | None:
         self.selected, chosen = draw_save_list(self.listing, self.selected, -_foot(2))
         loadable = any(info.name == self.selected and info.problem is None for info in self.listing)
         imgui.begin_disabled(not loadable)
@@ -210,6 +211,7 @@ class SavesWindow:
             self.selected,
             imgui.get_content_region_avail().x,
             lambda name: self._brought_in(saves, name),
+            milestones_of(self.listing, game_id),
         )
         if message:
             self.message = message
