@@ -751,15 +751,15 @@ GASWORKS = _merges(
 _BAKERY = Ladder(
     kinds=(BuildingKind.BAKERY,),
     land=TOWN_LAND,
-    base=2.565,
+    base=16,
     needs={Points.POPULATION: TownLevel.VILLAGE},
 )
 
 BAKERIES = _merges(_BAKERY)
 
-# Butchers open in towns from 1600, the likelier the more people live around, like bakeries but
-# a little more often, so most towns have one.
-BUTCHERS = _merges(replace(_BAKERY, kinds=(BuildingKind.MEAT_FACTORY,), base=3.375, from_year=1600))
+# Butchers open in villages from 1600, the likelier the more people live around, like bakeries but
+# less often, about one to five bakeries.
+BUTCHERS = _merges(replace(_BAKERY, kinds=(BuildingKind.MEAT_FACTORY,), base=10, from_year=1600))
 
 # Town crafts that come up, like bakeries, the likelier the more people live around: potters and
 # dairies as often as other crafts; tile works, foundries and sausage makers, which need two
@@ -1100,7 +1100,7 @@ WORKS = (
     _works(BuildingKind.TANK_FACTORY, {IND: 9}, 0, 40_000, base=40),
     _works(BuildingKind.BRICKWORKS, {}, base=0.72, starving_years=250),
     _works(BuildingKind.GLASSWORKS, {}, base=0.324, starving_years=250),
-    _works(BuildingKind.BREWERY, {POP: TownLevel.VILLAGE}, base=14.18, starving_years=250),
+    _works(BuildingKind.BREWERY, {POP: TownLevel.VILLAGE}, base=8.5, starving_years=250),
     _works(BuildingKind.DISTILLERY, {POP: TownLevel.VILLAGE}, 1600, base=5.715, starving_years=250),
     SAKE_BREWERIES,
     SOY_SAUCE_BREWERIES,
