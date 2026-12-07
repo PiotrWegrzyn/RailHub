@@ -146,9 +146,13 @@ def test_ports_also_come_from_fisheries_merging() -> None:
 def test_one_more_fishery_among_enough_within_two_hexes_merges_them_into_a_port() -> None:
     tile_map = make_map()
     constructions = Constructions(tile_map)
-    two_away = next(cell for cell, steps in tile_map.grid.within((5, 1), 2).items() if steps == 2)
-    build(constructions, (5, 1), BuildingKind.FISHERY, FISHERIES_PER_PORT - 2)
-    build(constructions, two_away, BuildingKind.FISHERY, 1)
+    land = [
+        cell
+        for cell in tile_map.grid.within(COAST, 2)
+        if cell != COAST and tile_map.terrain[cell] == Terrain.LAND
+    ]
+    for cell in land[: FISHERIES_PER_PORT - 1]:
+        build(constructions, cell, BuildingKind.FISHERY, 1)
     growth = Growth(constructions, NO_TRADE)
 
     makes = one_more_makes(growth, FISHERIES, COAST)
