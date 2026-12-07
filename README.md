@@ -482,8 +482,8 @@ than dry land unless a row names it:
 | Silver mine | 0.000000019 + (0.000000019 + 0.000000075 per satisfied point) | ore, industry |  | 1 a cell, 1 a neighbourhood | forest x0.6, grass x0.8, flat x0.01, hills x0.4, mountains x1, cold x0.8, beside mountains x3 |
 | Copper mine | 0.00000024 + (0.00000024 + 0.00000094 per satisfied point) | ore, industry |  | 1 a cell, 2 a neighbourhood | forest x0.6, grass x0.8, flat x0.01, hills x0.4, mountains x1, cold x0.8, beside mountains x3 |
 | Logging camp | 0.0000016 + (0.0000016 + 0.000084 per satisfied point) | ore x2, timber, industry |  | 1 a cell, 3 a neighbourhood | none on barren, none on grass, hills x0.8, none in mountains, hot x0.6, by river x1.5, by lake x1.2, by sea x1, only where forest meets open flat land, at least 4 forest cells around, by the share of forest around |
-| Port, big port, mega port | 0.00000022 + (0.00000022 + 0.0000009 per satisfied point) | population, trade, industry, corporate | 3 population | 1 a cell | hills x0.5, none in mountains, never away from water, by river x0.3, by sea x1, by lake x0.3 |
-| Fishery | 0.0000067 + (0.0000067 + 0.000027 per satisfied point) | population, food x2; kept off by ore, heavy industry x2 |  |  | none in mountains, never away from water, by sea x1, by lake x0.15, by river x0.1, minor rivers count for nothing |
+| Port, big port, mega port | 0.00000022 + (0.00000022 + 0.0000009 per satisfied point) | population, trade, industry, corporate | 4 population | 1 a cell | hills x0.5, none in mountains, never away from water, by river x0.3, by sea x1, by lake x0.3 |
+| Fishery | 0.0000067 + (0.0000067 + 0.000027 per satisfied point) | population, food x2; kept off by ore, heavy industry x2 |  |  | none in mountains, never away from water, by sea x2, by lake x0.15, by river x0.07, minor rivers count for nothing |
 | Factory, big factory, mega factory | 0.00000038 + (0.00000038 + 0.0000015 per satisfied point (factory x10, industry x0.1)) | population, ore x2, industry, trade x4, military, each only from 5 nearby |  | from 1780 | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
 | Cannery, big cannery, mega cannery | 0.00000014 + (0.00000014 + 0.00000054 per satisfied point (cannery x10, industry x0.1)) | population, ore x2, industry, trade x4, military | 1 food | from 1810 | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
 | Steel mill, big steel mill, mega steel mill | 0.0000011 + (0.0000011 + 0.0000043 per satisfied point (steel mill x10, industry x0.1)) | ore x2, oil x2, industry, trade x4; kept off by population |  |  | forest x0.2, hills x0.8, none in mountains, by river x1.5, by lake x1.2, by sea x1.2 |
@@ -525,14 +525,14 @@ than dry land unless a row names it:
 | Cement works, big cement works, mega cement works | 0.00000014 + (0.00000014 + 0.00000054 per satisfied point (cement works x10, industry x0.1)) | ore x2, oil x2, industry, trade x4; kept off by population |  | from 1840 | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
 | Plastics works, big plastics works, mega plastics works | 0.00000027 + (0.00000027 + 0.0000011 per satisfied point (plastics works x10, industry x0.1)) | population, ore x2, industry, trade x4, military | 4 industry | one per 30,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
 | Appliance factory, big appliance factory, mega appliance factory | 0.00000027 + (0.00000027 + 0.0000011 per satisfied point (appliance factory x10, industry x0.1)) | population, ore x2, industry, trade x4, military | 4 industry | one per 30,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
-| Jeweller | 0.000037 + (0.000037 + 0.00015 per satisfied point) | population x2, corporate; kept off by heavy industry | 37 population | 10 cells apart, one per 26,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
-| Mint | 0.000037 + (0.000037 + 0.00015 per satisfied point) | population x2, corporate; kept off by heavy industry | 60 population | 10 cells apart, one per 40,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
-| Piano factory | 0.000003 + (0.000003 + 0.000012 per satisfied point (piano factory x10, industry x0.1)) | population, ore x2, industry, trade x4, military | 37 population | from 1820, 10 cells apart, one per 40,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
-| Fashion house | 0.000003 + (0.000003 + 0.000012 per satisfied point) | population x2, corporate; kept off by heavy industry | 60 population | from 1858, 10 cells apart, one per 40,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
-| Car dealer | 0.00000075 + (0.00000075 + 0.000003 per satisfied point) | population x2, corporate; kept off by heavy industry | 180 population | one per 16,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
+| Jeweller | 0.000037 + (0.000037 + 0.00015 per satisfied point) | population x2, corporate; kept off by heavy industry | 35 population | 10 cells apart, one per 26,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
+| Mint | 0.000037 + (0.000037 + 0.00015 per satisfied point) | population x2, corporate; kept off by heavy industry | 35 population | 10 cells apart, one per 40,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
+| Piano factory | 0.000003 + (0.000003 + 0.000012 per satisfied point (piano factory x10, industry x0.1)) | population, ore x2, industry, trade x4, military | 35 population | from 1820, 10 cells apart, one per 40,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
+| Fashion house | 0.000003 + (0.000003 + 0.000012 per satisfied point) | population x2, corporate; kept off by heavy industry | 35 population | from 1858, 10 cells apart, one per 40,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
+| Car dealer | 0.00000075 + (0.00000075 + 0.000003 per satisfied point) | population x2, corporate; kept off by heavy industry | 65 population | one per 16,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
 | Military outpost, military base, headquarters | 0.0000011 + (0.0000011 + 0.0000045 per satisfied point) | military; kept off by population |  | from 1800 | forest x6, only over garrison deposits |
 | Gun factory, big gun factory, mega gun factory | 0.0000002 + (0.0000002 + 0.00000081 per satisfied point (gun factory x10, industry x0.1)) | population, ore x2, industry, trade x4, military |  | from 1800, one per 26,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
-| Airport | 0.00000075 + (0.00000075 + 0.000003 per satisfied point) | population x2, aircraft factory x20 | 120 population | from 1920, one per 20,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
+| Airport | 0.00000075 + (0.00000075 + 0.000003 per satisfied point) | population x2, aircraft factory x20 | 65 population | from 1920, one per 20,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
 | Church, basilica, cathedral, St. Peter's Basilica | 0.0000037 + (0.0000037 + 0.000015 per satisfied point) | population x2; kept off by heavy industry | 15 population | 1 a cell, 4 cells apart | none in mountains |
 | Beekeeper | 0.000000026 + (0.000000026 + 0.00000011 per satisfied point) | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population | 1 a cell, 1 a neighbourhood | none on barren, forest x0.4, none in mountains, cold x0.1 |
 | Bakery, big bakery, mega bakery | 0.00000019 + (0.00000019 + 0.00000077 per satisfied point) | population, food x2; kept off by ore, heavy industry x2 |  |  | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
@@ -548,17 +548,17 @@ than dry land unless a row names it:
 | Fish drying shed, big fish drying shed, mega fish drying shed | 0.00000067 + (0.00000067 + 0.0000027 per satisfied point) | population, food x2; kept off by ore, heavy industry x2 | 4 population |  | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
 | Juice works, big juice works, mega juice works | 0.00000022 + (0.00000022 + 0.0000009 per satisfied point (juice works x10, industry x0.1)) | population, ore x2, industry, trade x4, military |  | from 1870 | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
 | Cola bottling plant | 0.000000068 + (0.000000068 + 0.00000027 per satisfied point (cola bottling plant x10, industry x0.1)) | population, ore x2, industry, trade x4, military |  |  | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
-| Carpet weaver, big carpet weaver, mega carpet weaver | 0.00000014 + (0.00000014 + 0.00000054 per satisfied point) | population x2, corporate; kept off by heavy industry | 30 population | from 1700 | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
+| Carpet weaver, big carpet weaver, mega carpet weaver | 0.00000014 + (0.00000014 + 0.00000054 per satisfied point) | population x2, corporate; kept off by heavy industry | 15 population | from 1700 | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
 | Sculptor | 0.00000045 + (0.00000045 + 0.0000018 per satisfied point) | population x2, corporate; kept off by heavy industry | 4 population |  | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
-| Perfumery | 0.00000014 + (0.00000014 + 0.00000054 per satisfied point) | population x2, corporate; kept off by heavy industry | 30 population | from 1700 | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
+| Perfumery | 0.00000014 + (0.00000014 + 0.00000054 per satisfied point) | population x2, corporate; kept off by heavy industry | 15 population | from 1700 | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
 | Chocolate factory | 0.0000003 + (0.0000003 + 0.0000012 per satisfied point (chocolate factory x10, industry x0.1)) | population, ore x2, industry, trade x4, military | 4 population | from 1830 | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
-| Crystal glassworks | 0.00000014 + (0.00000014 + 0.00000054 per satisfied point (crystal glassworks x10, industry x0.1)) | population, ore x2, industry, trade x4, military | 30 population | from 1700 | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
-| Clock maker, big clock maker, mega clock maker | 0.00000067 + (0.00000067 + 0.0000027 per satisfied point) | population x2, corporate; kept off by heavy industry | 30 population | from 1880 | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
-| Mirror maker, big mirror maker, mega mirror maker | 0.00000067 + (0.00000067 + 0.0000027 per satisfied point) | population x2, corporate; kept off by heavy industry | 30 population | from 1700 | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
-| Saddler, big saddler, mega saddler | 0.00000014 + (0.00000014 + 0.00000054 per satisfied point) | population x2, corporate; kept off by heavy industry | 12 population |  | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
-| Manor | 0.0000003 + (0.0000003 + 0.0000012 per satisfied point) | population x2, corporate; kept off by heavy industry | 60 population | 1 a cell, 1 a neighbourhood | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
-| Theatre | 0.0000003 + (0.0000003 + 0.0000012 per satisfied point) | population x2; kept off by heavy industry | 60 population | 1 a cell, 1 a neighbourhood | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
-| Hospital | 0.0000003 + (0.0000003 + 0.0000012 per satisfied point) | population x2, corporate; kept off by heavy industry | 45 population | from 1850, 1 a cell, 1 a neighbourhood | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
+| Crystal glassworks | 0.00000014 + (0.00000014 + 0.00000054 per satisfied point (crystal glassworks x10, industry x0.1)) | population, ore x2, industry, trade x4, military | 15 population | from 1700 | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
+| Clock maker, big clock maker, mega clock maker | 0.00000067 + (0.00000067 + 0.0000027 per satisfied point) | population x2, corporate; kept off by heavy industry | 15 population | from 1880 | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
+| Mirror maker, big mirror maker, mega mirror maker | 0.00000067 + (0.00000067 + 0.0000027 per satisfied point) | population x2, corporate; kept off by heavy industry | 15 population | from 1700 | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
+| Saddler, big saddler, mega saddler | 0.00000014 + (0.00000014 + 0.00000054 per satisfied point) | population x2, corporate; kept off by heavy industry | 15 population |  | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
+| Manor | 0.0000003 + (0.0000003 + 0.0000012 per satisfied point) | population x2, corporate; kept off by heavy industry | 35 population | 1 a cell, 1 a neighbourhood | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
+| Theatre | 0.0000003 + (0.0000003 + 0.0000012 per satisfied point) | population x2; kept off by heavy industry | 35 population | 1 a cell, 1 a neighbourhood | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
+| Hospital | 0.0000003 + (0.0000003 + 0.0000012 per satisfied point) | population x2, corporate; kept off by heavy industry | 35 population | from 1850, 1 a cell, 1 a neighbourhood | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
 | Potato farm | 0.00000032 + (0.00000032 + 0.0000013 per satisfied point) | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population | from 1600 | barren x0.05, forest x0.02, hills x0.8, none in mountains, mild x0.8, hot x0.05, by river x2, by lake x2, empty flat grass x10 |
 | Rice paddy | 0.00000024 + (0.00000024 + 0.00000094 per satisfied point) | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population |  | barren x0.05, none on forest, hills x0.8, none in mountains, none in the cold, hot x1.2, away from water x1, by sea x1, by river x4, by lake x4, only within 41° of the equator, empty flat grass x10 |
 | Soy field | 0.000000079 + (0.000000079 + 0.00000032 per satisfied point) | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population |  | barren x0.05, forest x0.02, hills x0.6, none in mountains, none in the cold, by river x2, by lake x2, only between 95°E to 150°E and 18°N to 50°N, empty flat grass x10 |
@@ -574,9 +574,9 @@ than dry land unless a row names it:
 | Limestone quarry | 0.00000003 + (0.00000003 + 0.00000012 per satisfied point) | ore, industry |  | 1 a cell, 2 a neighbourhood | forest x0.5, flat x0.02, hills x1, mountains x0.4 |
 | Sand pit | 0.000000051 + (0.000000051 + 0.0000002 per satisfied point) | ore, industry |  | 1 a cell, 2 a neighbourhood | barren x3, forest x0.3, hills x0.3, none in mountains, away from water x0.1, by sea x4, by river x3, by lake x2 |
 | Tavern | 0.0000045 + (0.0000045 + 0.000018 per satisfied point) | population x2; kept off by heavy industry | 15 population | 1 a cell, 1 a neighbourhood | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
-| Club | 0.000011 + (0.000011 + 0.000045 per satisfied point) | population x2; kept off by heavy industry | 45 population | from 1900, 1 a cell, 1 a neighbourhood | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
-| Sushi hut | 0.00000045 + (0.00000045 + 0.0000018 per satisfied point) | population x2; kept off by heavy industry | 30 population | 1 a cell, 1 a neighbourhood, 6 cells apart, one per 4,000 land cells | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
-| Hotel | 0.000037 + (0.000037 + 0.00015 per satisfied point) | population x2; kept off by heavy industry | 45 population | from 1900, 1 a cell, 5 cells apart | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
+| Club | 0.000011 + (0.000011 + 0.000045 per satisfied point) | population x2; kept off by heavy industry | 35 population | from 1900, 1 a cell, 1 a neighbourhood | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
+| Sushi hut | 0.00000045 + (0.00000045 + 0.0000018 per satisfied point) | population x2; kept off by heavy industry | 15 population | 1 a cell, 1 a neighbourhood, 6 cells apart, one per 4,000 land cells | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
+| Hotel | 0.000037 + (0.000037 + 0.00015 per satisfied point) | population x2; kept off by heavy industry | 35 population | from 1900, 1 a cell, 5 cells apart | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
 <!-- end table -->
 
 Farms, orchards and works may crowd together, held back only by the room in each cell; logging
@@ -1051,14 +1051,18 @@ works, a church or a venue, opens only once something on the map makes each of i
 (boosts are no main input): a winery needs a vineyard somewhere, a church a beekeeper, a sushi hut
 a fishery and a rice paddy. Only the land, then, decides
 where a chain can start: no grapes, no wine. Only
-the town food makers, brewers, distillers, sake brewers and potters need 4 people nearby, and
-shoe factories too; taverns need 15, as many as a church. Sake breweries open only once rice
+the people around decide what a place can hold, by one ladder of town levels (`TownLevel`), the
+population points in its neighbourhood: a village from 4, a town from 15, a city from 35, a big
+city from 65 and a metropolis from 100. The town food makers, brewers, distillers, sake brewers,
+potters, sculptors, chocolate makers, shoe factories and ports need a village; taverns, saddlers,
+sushi huts and the makers of luxury goods (carpets, perfume, crystal, mirrors, clocks) a town, as
+a church does; jewellers, piano factories, mints, fashion houses, hotels, manors, theatres,
+hospitals and clubs a city; airports and car dealers a big city. Sake breweries open only once rice
 grows on the map. Chemical, nitrogen, plastics, appliance and electronics works need 4 industry
 points nearby, tool and machine works 3, and car, tank and aircraft factories 9.
 Heavy industry keeps out of towns: its chance is divided by one plus the people around it, and
-its heavy industry points keep homes, farms, offices and churches away. Jewellers appear only in
-the bigger towns (37 population points nearby) and car dealers only in big cities (180), and a
-map holds only a few:
+its heavy industry points keep homes, farms, offices and churches away. A map holds only a few
+jewellers and car dealers:
 one jeweller per 26,000 land cells, one car dealer per 16,000. Power plants go up as the map
 wants electricity (`railroads.sim.power_plants`): coal ones with the third era (about 1873),
 diesel ones with the fifth (about 1933) and gas ones with the sixth (about 1957). Once a year, if the plants standing would make less than the electrified homes
@@ -1091,7 +1095,7 @@ and 200), cars from the fourth era, and tanks and planes from the fifth (outpost
 planes).
 
 Gun factories open from 1800 where there is industry, one per 26,000 land cells. Aircraft and tank factories open with the fifth era (about 1933),
-one per 40,000 land cells each. Airports open from 1920 with at least 120 population points nearby,
+one per 40,000 land cells each. Airports open from 1920 in big cities,
 one per 20,000 land cells; each sends and wants 120 passengers and 60 pieces of mail.
 
 ### Novelties
@@ -1374,10 +1378,10 @@ at normal speed.
 
 ### Churches
 
-Churches go up where a neighbourhood holds at least 15 population points and no other church of
-any rank stands within 4 hexes. They do not merge: a church becomes a basilica once 50 population
-points live in its neighbourhood, and a basilica a cathedral at 100. The first cathedral to reach
-120 becomes the map's one St. Peter's Basilica. St. Peter's works miracles (`MIRACLES`): whatever
+Churches go up in towns (15 population points in the neighbourhood) where no other church of
+any rank stands within 4 hexes. They do not merge but rise with the town: a church becomes a
+basilica in a city (35), and a basilica a cathedral in a big city (65). The first cathedral in a
+metropolis (100) becomes the map's one St. Peter's Basilica. St. Peter's works miracles (`MIRACLES`): whatever
 it gets, every month it hands out 213,769 faith and 100 wine made of water, and feeds the crowds
 3,000 bread and 2,000 fish from the 5 loaves and 2 fish it takes, and it is always satisfied. Each point of worship sends and wants 0.6 passengers
 (church 5, basilica 20, cathedral 50, St. Peter's Basilica 2137), and half as much mail like any

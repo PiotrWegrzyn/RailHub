@@ -18,7 +18,7 @@ from railroads.sim.constructions import CELL_SPACE, Building, BuildingKind, Cons
 from railroads.sim.dying import UNDYING
 from railroads.sim.grids import Cell
 from railroads.sim.growth import Growth, _allowed, _on_land
-from railroads.sim.ladder_types import Merge
+from railroads.sim.ladder_types import Merge, TownLevel
 from railroads.sim.ladders import (
     ALSO_GIVES,
     BAKERIES,
@@ -27,7 +27,6 @@ from railroads.sim.ladders import (
     FARMS,
     FARMS_CROWDED_OUT,
     FOOD_PLANTS,
-    FOOD_TOWN,
     LADDERS,
     LOGGING_CAMPS,
     MINES,
@@ -796,7 +795,7 @@ def test_brewers_distillers_and_potters_need_a_town_around_them() -> None:
 
     needs = [ladder.needs for ladder in LADDERS if ladder.kinds[0] in kinds]
 
-    assert needs == [{Points.POPULATION: FOOD_TOWN}] * 3
+    assert needs == [{Points.POPULATION: TownLevel.VILLAGE}] * 3
 
 
 def test_soldiers_never_starve_to_death() -> None:

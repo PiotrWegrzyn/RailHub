@@ -11,10 +11,10 @@ from railroads.sim.economy import Economy
 from railroads.sim.geo import Bounds
 from railroads.sim.goods import FITS, Good, Need
 from railroads.sim.growth import Growth
+from railroads.sim.ladder_types import TownLevel
 from railroads.sim.ladders import (
     RICE_PADDIES,
     SUSHI_HUTS,
-    SUSHI_TOWN,
 )
 from railroads.sim.tilemap import Relief, Terrain, TileMap, Vegetation
 from railroads.sim.trade import input_stock
@@ -97,7 +97,7 @@ def test_a_house_eats_the_rice_a_station_brings() -> None:
     assert eaten[position(trade, economy, (8, 9))] == pytest.approx(12.0)
 
 
-@pytest.mark.parametrize(("people", "opens"), [(SUSHI_TOWN - 1, False), (SUSHI_TOWN, True)])
+@pytest.mark.parametrize(("people", "opens"), [(TownLevel.TOWN - 1, False), (TownLevel.TOWN, True)])
 def test_a_sushi_hut_opens_only_where_sushi_town_people_live_around(
     people: int, opens: bool
 ) -> None:

@@ -24,7 +24,7 @@ import numpy.typing as npt
 from railroads.sim.constructions import Building, BuildingKind
 from railroads.sim.grids import BoolGrid, Cell
 from railroads.sim.growth import Growth
-from railroads.sim.ladders import HOTELS
+from railroads.sim.ladder_types import TownLevel, town_needed
 from railroads.sim.move import Move
 from railroads.sim.points import Points
 from railroads.sim.tilemap import REFERENCE_LAND, Deposit, Relief, Terrain, TileMap
@@ -61,10 +61,6 @@ STATION_REACH = 3
 NEAR_MILITARY = 20.0
 MILITARY_STEPS = 10
 SPACE_CENTER_TRIES = 200
-# A world's fair, an amusement park or a gigafactory wants a town big enough for a hotel, a film
-# studio one of FILM_TOWN people.
-FAIR_TOWN = HOTELS.needs[Points.POPULATION]
-FILM_TOWN = 60
 
 Placer = Callable[[Growth, BuildingKind, np.random.Generator], Cell | None]
 
@@ -231,7 +227,7 @@ class ByTown:
 
 
 def _by_town(least: int) -> str:
-    return f"by a town of at least {least} population points around"
+    return f"by the biggest town, once it is {town_needed(Points.POPULATION, least)}"
 
 
 NOVELTIES = (
@@ -239,13 +235,23 @@ NOVELTIES = (
     Novelty(BuildingKind.SALT_CATHEDRAL, 1850, place_salt_cathedral, "on a salt deposit"),
     Novelty(BuildingKind.SPA_RESORT, 1850, place_spa, "in hills beside a river or a lake"),
     Novelty(
-        BuildingKind.WORLDS_FAIR, 1880, ByTown(FAIR_TOWN), _by_town(FAIR_TOWN), until_year=1940
+        BuildingKind.WORLDS_FAIR,
+        1880,
+        ByTown(TownLevel.BIG_CITY),
+        _by_town(TownLevel.BIG_CITY),
+        until_year=1940,
     ),
-    Novelty(BuildingKind.FILM_STUDIO, 1920, ByTown(FILM_TOWN), _by_town(FILM_TOWN)),
-    Novelty(BuildingKind.AMUSEMENT_PARK, 1950, ByTown(FAIR_TOWN), _by_town(FAIR_TOWN)),
+    Novelty(
+        BuildingKind.FILM_STUDIO, 1920, ByTown(TownLevel.BIG_CITY), _by_town(TownLevel.BIG_CITY)
+    ),
+    Novelty(
+        BuildingKind.AMUSEMENT_PARK, 1950, ByTown(TownLevel.BIG_CITY), _by_town(TownLevel.BIG_CITY)
+    ),
     Novelty(BuildingKind.SPACE_CENTER, 1960, place_space_center, "on flat land"),
     Novelty(BuildingKind.PEAR_HQ, 1980, place_pear_hq, "by a skyscraper"),
-    Novelty(BuildingKind.GIGAFACTORY, 2030, ByTown(FAIR_TOWN), _by_town(FAIR_TOWN)),
+    Novelty(
+        BuildingKind.GIGAFACTORY, 2030, ByTown(TownLevel.BIG_CITY), _by_town(TownLevel.BIG_CITY)
+    ),
 )
 
 
