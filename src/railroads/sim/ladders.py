@@ -1116,7 +1116,7 @@ WORKS = (
 # The only source of guns when play begins.
 GUN_FACTORIES = _works(BuildingKind.GUN_FACTORY, {}, 1800, 26_000, base=2.7, starving_years=250)
 
-AIRPORTS = _works(BuildingKind.AIRPORT, {POP: TownLevel.CITY}, 1920, 20_000, base=10)
+AIRPORTS = _works(BuildingKind.AIRPORT, {POP: TownLevel.BIG_CITY}, 1920, 20_000, base=10)
 
 # Buyers found only in big cities, a handful to a map, each far from the others.
 JEWELLERS = replace(
@@ -1146,7 +1146,7 @@ FASHION_HOUSES = replace(
     apart=JEWELLERS_APART,
 )
 
-CAR_DEALERS = _works(BuildingKind.CAR_DEALER, {POP: TownLevel.CITY}, 0, 16_000, base=10)
+CAR_DEALERS = _works(BuildingKind.CAR_DEALER, {POP: TownLevel.BIG_CITY}, 0, 16_000, base=10)
 
 LADDERS = (
     TOWNS,

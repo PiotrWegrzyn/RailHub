@@ -237,15 +237,21 @@ NOVELTIES = (
     Novelty(
         BuildingKind.WORLDS_FAIR,
         1880,
-        ByTown(TownLevel.CITY),
-        _by_town(TownLevel.CITY),
+        ByTown(TownLevel.BIG_CITY),
+        _by_town(TownLevel.BIG_CITY),
         until_year=1940,
     ),
-    Novelty(BuildingKind.FILM_STUDIO, 1920, ByTown(TownLevel.CITY), _by_town(TownLevel.CITY)),
-    Novelty(BuildingKind.AMUSEMENT_PARK, 1950, ByTown(TownLevel.CITY), _by_town(TownLevel.CITY)),
+    Novelty(
+        BuildingKind.FILM_STUDIO, 1920, ByTown(TownLevel.BIG_CITY), _by_town(TownLevel.BIG_CITY)
+    ),
+    Novelty(
+        BuildingKind.AMUSEMENT_PARK, 1950, ByTown(TownLevel.BIG_CITY), _by_town(TownLevel.BIG_CITY)
+    ),
     Novelty(BuildingKind.SPACE_CENTER, 1960, place_space_center, "on flat land"),
     Novelty(BuildingKind.PEAR_HQ, 1980, place_pear_hq, "by a skyscraper"),
-    Novelty(BuildingKind.GIGAFACTORY, 2030, ByTown(TownLevel.CITY), _by_town(TownLevel.CITY)),
+    Novelty(
+        BuildingKind.GIGAFACTORY, 2030, ByTown(TownLevel.BIG_CITY), _by_town(TownLevel.BIG_CITY)
+    ),
 )
 
 
