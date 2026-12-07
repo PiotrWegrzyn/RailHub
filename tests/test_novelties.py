@@ -222,6 +222,8 @@ def test_town_novelties_go_up_by_a_big_town_and_not_by_a_hamlet() -> None:
             (21, 20): BuildingKind.FLATS,
             (19, 20): BuildingKind.FLATS,
             (20, 19): BuildingKind.FLATS,
+            (21, 19): BuildingKind.FLATS,
+            (19, 21): BuildingKind.FLATS,
         },
     )
     hamlet = grown(1950, {(20, 20): BuildingKind.HOUSE})
