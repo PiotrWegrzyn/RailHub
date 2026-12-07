@@ -13,12 +13,18 @@ from railroads.sim.clock import MONTHS_PER_YEAR
 from railroads.sim.demolition import DEMOLITION_PER_POINT
 from railroads.sim.finance import TRACK_PRICE
 from railroads.sim.game import Game
-from railroads.sim.goods import FOODS, FREIGHT_SHARE, Good
+from railroads.sim.goods import FOODS, FREIGHT_SHARE, MIX_MOST, Good
 from railroads.sim.grids import Cell
 from railroads.sim.lots import FIRST_FIBONACCI, PRICE_UNIT, Lots, fibonacci
-from railroads.sim.ownership import HOLD_MONTHS, LOTS, SHARES
+from railroads.sim.ownership import CONTROL, HOLD_MONTHS, LOTS, SHARES
 from railroads.sim.points import Points
-from railroads.sim.railway import PLATFORM_LEVEL, PLATFORM_REACH, QUADRUPLE_ERA, REACH_LEVEL
+from railroads.sim.railway import (
+    GENERAL_CARS_ERA,
+    PLATFORM_LEVEL,
+    PLATFORM_REACH,
+    QUADRUPLE_ERA,
+    REACH_LEVEL,
+)
 from railroads.sim.reach import LOCAL_REACH
 from railroads.sim.trade import BONUS_PER_GOOD, COLLECTION_RADIUS
 from railroads.sim.trains import ENGINES, FIRST_ENGINE, Stop
@@ -140,12 +146,11 @@ STEPS: tuple[Step, ...] = (
         "1. A station",
         (
             (
-                "A station is where goods meet trains. It hands goods out to the buildings a cell "
-                "around it (shaded orange) and gathers what the buildings within "
+                "A station is where goods meet trains. It gives goods to the buildings a cell "
+                "around it (shaded) and takes what the buildings within "
                 f"{COLLECTION_RADIUS} cells have left over (the blue line). Each level reaches a "
                 f"cell further, up to level {REACH_LEVEL}; from level {PLATFORM_LEVEL} each level "
-                f"lets it add a platform up to {PLATFORM_REACH} cells away instead, which reaches "
-                "as far round it."
+                f"adds a platform up to {PLATFORM_REACH} cells away instead."
             ),
             "A station does nothing on its own: track has to join it to another station.",
         ),
@@ -158,8 +163,8 @@ STEPS: tuple[Step, ...] = (
         "1. A second station",
         (
             (
-                "Ashford has farms, but Brookby has none near, so its houses go short of food. A "
-                "station there can hand them the food your trains bring."
+                "Ashford has farms, but Brookby, east of it, has none near, so its houses go short "
+                "of food. A station there can hand them the food your trains bring."
             ),
         ),
         "Build a station on the marked cell in Brookby.",
@@ -171,9 +176,9 @@ STEPS: tuple[Step, ...] = (
         "1. Track",
         (
             (
-                f"Track costs {dollars(TRACK_PRICE)} a cell on the flat, more in hills and much more over water or "
-                "through mountains. Track joins a station only at its two ends: Q turns a station "
-                "as you place it."
+                f"Track costs {dollars(TRACK_PRICE)} a cell on the flat, more in hills and much more "
+                "over water or through mountains. It joins a station only at its two ends, and the "
+                "first track laid to a station turns it to face the track."
             ),
             (
                 f"Buildings in the way are moved aside, from {dollars(MOVE_ASIDE)} each, and "
@@ -194,9 +199,9 @@ STEPS: tuple[Step, ...] = (
                 "on the cars set for the way to the next stop and fills them from the station."
             ),
             (
-                "Each car carries one good. Every car costs a little each time it leaves a stop, "
-                "full or not, so take only cars that will fill. An engine pulls only so many "
-                "cars and so much weight, and the heavier its load the slower it runs."
+                "Every car costs a little each time it leaves a stop, full or not, so take only "
+                "cars that will fill. A shut padlock over a car makes the train wait until it is "
+                "full; open, as it starts, the train leaves with what there is."
             ),
         ),
         "Open Trains (T) and its Schedules tab, press New schedule and add Ashford and Brookby "
@@ -221,8 +226,9 @@ STEPS: tuple[Step, ...] = (
         (
             "The way back can carry other goods than the way out: each stop has its own cars.",
             (
-                "From the third era, about 1873, general cars take whichever good of their kind "
-                "pays best at the next stop, such as any food."
+                f"Drag a good onto a car to let it take that good too, up to {MIX_MOST} goods of "
+                "one kind: it loads whichever pays best at the next stop. From era "
+                f"{GENERAL_CARS_ERA} general cars take any good of their kind, such as any food."
             ),
             (
                 "What a train brings beyond what the buildings around can use in a month stays at "
@@ -248,8 +254,9 @@ STEPS: tuple[Step, ...] = (
                 "to your own buildings first, and what buildings must have before any bonus."
             ),
             (
-                "You earn freight on every unit buildings take out of your stations. Goods handed "
-                "out on their own earn nothing."
+                f"You earn {FREIGHT_SHARE:.0%} of a good's market price on every unit buildings "
+                "take out of your stations, and they take only what they are short of. Goods "
+                "handed out on their own earn nothing."
             ),
         ),
         "Right-click the marked farm to see what it made last month.",
@@ -260,18 +267,13 @@ STEPS: tuple[Step, ...] = (
         "5. Satisfaction",
         (
             (
-                "A building's satisfaction is the share of what it needs that it got. Bonus goods, "
-                f"such as beer or newspapers, add {BONUS_PER_GOOD:.0%} each on top, as far as its "
-                "needs are met."
+                "A building's satisfaction is the share of what it needs that it got, the most "
+                "important needs weighing most, such as food for homes. Bonus goods, such as beer "
+                f"or newspapers, add {BONUS_PER_GOOD:.0%} each on top."
             ),
             (
                 "The more satisfied buildings are, the faster more of their kind come up around "
                 "them, so the towns you serve grow and want more."
-            ),
-            (
-                f"Freight pays {FREIGHT_SHARE:.0%} of a good's market price for every unit a "
-                "building takes, and buildings take only what they are short of. Bring goods "
-                "where they are missing."
             ),
         ),
         "Turn on the Satisfaction lens above the minimap, or hold Shift.",
@@ -307,11 +309,11 @@ STEPS: tuple[Step, ...] = (
             ),
             (
                 "Your part of what it makes goes into your stations around it first, and they buy "
-                "it from you at the market price. Freight comes on top when buildings take it out "
-                "of a station. With no station near it pays nothing."
+                "it from you at the market price. With no station near it pays nothing. With "
+                f"{CONTROL:.0%} of the shares you control it and can keep its goods for your trains."
             ),
         ),
-        "Right-click the marked farm, press Shares, then Buy.",
+        f"Right-click the marked farm, press Shares, then Buy {LOTS[0]}.",
         lambda game, seen: game.growth.owners.count() > 0,
         lambda game: [SHOWN_FARM],
         ("buy_shares",),
@@ -324,8 +326,9 @@ STEPS: tuple[Step, ...] = (
                 "makes grows faster than what it wants, so prices fall as the years go by."
             ),
             (
-                "Supply levels bring new engines and eras, with new goods and bigger wagons; "
-                "demand levels bring new buyers, such as mines taking planks."
+                "Supply levels put up new buildings and bring new engines; demand levels open new "
+                "kinds of buildings, new needs and new ways of making things. Once every supply "
+                "card reaches a level, a new era brings bigger wagons."
             ),
             (
                 "The marks above each card stand for its levels: one with a picture brings an "
@@ -347,15 +350,17 @@ STEPS: tuple[Step, ...] = (
             ),
             (
                 "A coal or diesel engine carries only so much: a train won't set off for a stop "
-                f"further than its range. The Planet goes {PLANET_RANGE:.0f} cells, so long lines need "
-                "stops to take on fuel. Electrics run as far as the wires go."
+                f"further than its range. The Planet goes {PLANET_RANGE:.0f} cells; on longer lines "
+                "the game picks stations on the way to take on fuel. Electrics run as far as the "
+                "wires go."
             ),
             (
                 "Light engines are cheap for short lines, heavy ones pull more freight, and express "
                 "ones carry passengers fast."
             ),
         ),
-        "Press Buy a train and compare the engines' fuel and range. You don't have to buy one.",
+        "Open Trains, press Buy a train and compare the engines' fuel and range. You don't have "
+        "to buy one.",
         lambda game, seen: seen.buying_train,
         lambda game: [],
         ("trains", "buy_train"),
@@ -373,7 +378,7 @@ STEPS: tuple[Step, ...] = (
                 "the tutorial you have been given the money for one."
             ),
         ),
-        "Zoom out, click a padlocked lot past the map's edge and confirm.",
+        "Click a padlocked lot past the map's edge and confirm.",
         lambda game, seen: game.lots is not None and game.lots.bought > 0,
         lambda game: lot_offers(game.lots),
         begin=money_for_a_lot,

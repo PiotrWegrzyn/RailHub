@@ -3,6 +3,7 @@ buildings as dots on top; close up, it is pixel art (see railroads.ui.pixel). Th
 compass and the minimap go over both."""
 
 import math
+from collections.abc import Sequence
 from enum import Enum
 
 import numpy as np
@@ -341,6 +342,23 @@ class MapView:
         """Takes the view to a cell, close enough to see what stands there."""
         self.camera.zoom_level = max(self.camera.zoom_level, VISIT_ZOOM)
         self.look_at(cell)
+
+    def show(self, cells: Sequence[Cell]) -> None:
+        """Takes the view to the middle of some cells, as close as VISIT_ZOOM while they all fit
+        in the left half of the map, which windows on the right leave free."""
+        points = [self.tile_map.grid.center(*cell) for cell in cells]
+        xs, ys = [float(x) for x, _ in points], [float(y) for _, y in points]
+        self.camera.center_x, self.camera.center_y = (
+            (min(xs) + max(xs)) / 2,
+            (min(ys) + max(ys)) / 2,
+        )
+        units = max(max(xs) - min(xs), max(ys) - min(ys), 1.0) / self.camera.cell_units
+        (left, _), (right, _) = self._map_rect
+        room = (right - left) / 2 or float(ZOOM_CELL_WIDTHS[VISIT_ZOOM])
+        fitting = [
+            level for level in range(VISIT_ZOOM + 1) if units * ZOOM_CELL_WIDTHS[level] <= room
+        ]
+        self.camera.zoom_level = fitting[-1] if fitting else 0
 
     def visit_biggest_town(self) -> None:
         """Takes the view to the cell with the most people around it, and of those to the one with
