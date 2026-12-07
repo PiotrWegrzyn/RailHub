@@ -581,7 +581,7 @@ than dry land unless a row names it:
 
 Farms, orchards and works may crowd together, held back only by the room in each cell; logging
 camps keep to three per neighbourhood, mines to eight, and ports to one a cell. Four fisheries
-in a cell and the cells next to it join into a port in a cell without one, checked every new
+within 2 hexes join into a port in a cell without one, checked every new
 year. Factories, mills and mines open mostly by
 chance, with only a weak pull towards their own kind, so they spread out across the land while
 houses gather into towns. On its turn a ladder puts up its first kind. Once any building has

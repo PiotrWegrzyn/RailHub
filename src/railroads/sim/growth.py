@@ -1202,8 +1202,7 @@ class Growth:
             kind = ladder.kinds[0]
             for row, col in np.argwhere(self._counts[kind] > 0).tolist():
                 cell = (row, col)
-                neighbourhood = [cell, *self._grid.neighbours(row, col)]
-                changed |= self._join(cell, neighbourhood, kind, ladder.joins) or set()
+                changed |= self._join(cell, self.neighbourhood(cell), kind, ladder.joins) or set()
         return changed
 
     def least_of(self, ladder: Ladder) -> int:

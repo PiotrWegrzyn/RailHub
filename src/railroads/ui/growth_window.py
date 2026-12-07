@@ -20,7 +20,7 @@ from railroads.sim.growth_odds import (
     LadderOdds,
     ladder_odds,
     monthly_chances,
-    turn_instead,
+    one_more_makes,
     why_not_here,
     yearly,
 )
@@ -359,7 +359,7 @@ def draw_legend(ladder: Ladder, tints: Tints) -> None:
 @dataclass(frozen=True, slots=True)
 class CellOdds:
     """What a cell's details show of its chances: the growth lens's kind with its chance a year,
-    why none and what a turn does instead, the likeliest kinds here and the kinds whose land suits
+    why none and what one more would make, the likeliest kinds here and the kinds whose land suits
     the cell but that can't come up, with the first reason, those already open first."""
 
     lens: tuple[str, float, tuple[str, ...], str | None] | None
@@ -377,7 +377,7 @@ def cell_odds(growth: Growth, odds: GrowthOdds, cell: Cell, lens: Ladder | None)
     if lens is not None:
         chance = float(yearly(every[id(lens)][0][flat : flat + 1])[0])
         reasons = () if chance > 0 else tuple(why_not_here(growth, lens, cell))
-        shown = (lens.name, chance, reasons, turn_instead(growth, lens, cell))
+        shown = (lens.name, chance, reasons, one_more_makes(growth, lens, cell))
     likeliest = []
     blocked = []
     home = None

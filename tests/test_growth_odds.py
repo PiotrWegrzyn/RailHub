@@ -10,8 +10,8 @@ from railroads.sim.growth import Growth
 from railroads.sim.growth_odds import (
     ladder_odds,
     monthly_chances,
+    one_more_makes,
     other_ways,
-    turn_instead,
     why_not_here,
     yearly,
 )
@@ -143,16 +143,17 @@ def test_ports_also_come_from_fisheries_joining() -> None:
     assert any(f"fishery x{FISHERIES_PER_PORT} in a neighbourhood join" in way for way in ways)
 
 
-def test_a_turn_among_enough_fisheries_joins_them_instead() -> None:
+def test_one_more_fishery_among_enough_within_two_hexes_joins_them_into_a_port() -> None:
     tile_map = make_map()
     constructions = Constructions(tile_map)
-    for cell, fisheries in [((4, 1), 1), ((5, 1), FISHERIES_PER_PORT - 2), ((6, 1), 1)]:
-        build(constructions, cell, BuildingKind.FISHERY, fisheries)
+    two_away = next(cell for cell, steps in tile_map.grid.within((5, 1), 2).items() if steps == 2)
+    build(constructions, (5, 1), BuildingKind.FISHERY, FISHERIES_PER_PORT - 2)
+    build(constructions, two_away, BuildingKind.FISHERY, 1)
     growth = Growth(constructions, NO_TRADE)
 
-    instead = turn_instead(growth, FISHERIES, COAST)
+    makes = one_more_makes(growth, FISHERIES, COAST)
 
-    assert instead == f"A turn here joins fishery x{FISHERIES_PER_PORT} into a port."
+    assert makes == f"One more here joins fishery x{FISHERIES_PER_PORT} into a port."
 
 
 def test_a_year_is_twelve_months_of_chances() -> None:
