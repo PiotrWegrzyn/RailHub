@@ -12,8 +12,8 @@ COAST = (5, 1)
 
 
 def land_around(tile_map: TileMap, cell: tuple[int, int]) -> list[tuple[int, int]]:
-    around = [cell, *tile_map.grid.neighbours(*cell)]
-    return [near for near in around if tile_map.terrain[near] == Terrain.LAND]
+    around = sorted(tile_map.grid.within(cell, 2).items(), key=lambda item: item[1])
+    return [near for near, _ in around if tile_map.terrain[near] == Terrain.LAND]
 
 
 def fishing_village(

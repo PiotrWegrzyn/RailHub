@@ -547,7 +547,7 @@ PORTS = Ladder(
 
 # FISHERIES_PER_PORT fisheries within two hexes merge into a port, however few live there, in a
 # cell without one.
-FISHERIES_PER_PORT = 4
+FISHERIES_PER_PORT = 6
 
 # Fisheries grow on the shore like farms on fields, by the sea twice as often as their base
 # chance and far less by lakes and rivers, never by minor rivers alone, and more where people live
