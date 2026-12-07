@@ -549,14 +549,14 @@ PORTS = Ladder(
 # live there, in a cell without one.
 FISHERIES_PER_PORT = 4
 
-# Fisheries grow on the shore like farms on fields, mostly by the sea and far less by lakes and
-# rivers, never by minor rivers alone, and more where people live
+# Fisheries grow on the shore like farms on fields, by the sea three times as often as their base
+# chance and far less by lakes and rivers, never by minor rivers alone, and more where people live
 # (railroads.sim.breeding.DRAWN_BY).
 FISHERIES = Ladder(
     kinds=(BuildingKind.FISHERY,),
     land=Land(
         relief={Relief.MOUNTAINS: 0.0},
-        water={Terrain.LAND: 0.0, Terrain.SEA: 1.0, Terrain.LAKE: 0.15, Terrain.RIVER: 0.1},
+        water={Terrain.LAND: 0.0, Terrain.SEA: 3.0, Terrain.LAKE: 0.15, Terrain.RIVER: 0.07},
         minor_rivers=False,
     ),
     base=90,
