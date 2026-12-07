@@ -116,7 +116,7 @@ def place_map(settings: Settings) -> PlaceMap:
         if settings.map == MapChoice.TUTORIAL:
             _PLACES[key] = PlaceMap(tutorial_place.place_map())
         elif baked is not None:
-            _PLACES[key] = _around(maps.load(baked.key, "hex"), settings.seed)
+            _PLACES[key] = _around(maps.load(baked.key, "hex"), maps.BAKE_SEED)
         else:
             middle = start_new_game(settings.seed, report=lambda text: None).tile_map
             _PLACES[key] = _around(middle, settings.seed)

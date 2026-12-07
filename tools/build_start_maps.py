@@ -26,7 +26,6 @@ from railroads.sim.grids import KM_PER_CELL, HexGrid
 from railroads.sim.tilemap import LAYERS, Temperature, Terrain, TileMap, Vegetation
 
 RAW = DATA_DIR / "raw"
-SEED = 7
 
 
 def minor_rivers(bounds: Bounds) -> StreamLines:
@@ -52,7 +51,7 @@ def summary(tile_map: TileMap) -> str:
 def bake(start: maps.StartMap, world: NaturalEarth, elevation: Elevation) -> None:
     """Bakes a start map from the elevation and Natural Earth data and says what it holds."""
     bounds = start.bounds
-    strategies = real_world_strategies(world, elevation, SEED, minor_rivers(bounds))
+    strategies = real_world_strategies(world, elevation, maps.BAKE_SEED, minor_rivers(bounds))
     grid = HexGrid.covering(bounds.width_km, bounds.height_km, KM_PER_CELL)
     sources = (TERRAIN_TILES_SOURCE, NATURAL_EARTH_SOURCE, HYDRORIVERS_SOURCE)
     tile_map = generate_map(start.title, bounds, grid, strategies, sources)
