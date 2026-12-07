@@ -166,9 +166,7 @@ class MapView:
             tile_map, maps.world_land() if world is None else world, self._town_cells()
         )
         self._spots_kept: BuildingSpots | None = None
-        self._tops_kept: tuple[tuple[int, int], list[tuple[float, float, float, bool]]] | None = (
-            None
-        )
+        self._tops_kept: tuple[tuple[int, int], list[tuple[float, float, float]]] | None = None
         self._look = LOOKS[tile_map.grid.kind]
         width, height = tile_map.grid.size()
         self.camera = IsoCamera(
@@ -322,8 +320,8 @@ class MapView:
         self._draw_towns_legend()
         self.land.confirm(self.game.lots, self.game.finances)
 
-    def _owned_tops(self) -> list[tuple[float, float, float, bool]]:
-        """Where the gold dollar hangs over each building the player owns shares of
+    def _owned_tops(self) -> list[tuple[float, float, float]]:
+        """Where the gold dollar hangs over each building the player controls
         (scenery.owned_tops), worked out again only once the shares or the buildings change."""
         owners = self.growth.owners
         key = (owners.version, self.constructions.version)

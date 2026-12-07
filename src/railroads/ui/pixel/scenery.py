@@ -1515,17 +1515,16 @@ def pictures_of(sheet: SpriteSheet, kind: BuildingKind) -> list[int]:
 
 def owned_tops(
     constructions: Constructions, owners: Owners, sheet: SpriteSheet
-) -> list[tuple[float, float, float, bool]]:
-    """Where every building the player owns shares of stands, in cells, how high its picture
-    rises over that spot in the sheet's pixels, and whether the player controls it: where the
-    gold dollar over it hangs."""
+) -> list[tuple[float, float, float]]:
+    """Where every building the player controls stands, in cells, and how high its picture
+    rises over that spot in the sheet's pixels: where the gold dollar over it hangs."""
     kinds = owners.kinds()
     tops = []
     for cell in owners.cells():
-        owned = {kind for kind in kinds if owners.total(cell, kind) > 0}
+        owned = {kind for kind in kinds if owners.controls(cell, kind)}
         xs, ys, built, looks, layouts = cell_spots(constructions, cell, frozenset(FIELD_KINDS))
         for x, y, kind, look, layout in zip(xs, ys, built, looks, layouts, strict=True):
             if kind in owned:
                 rise = float(sheet.anchors[building_picture(sheet, kind, look, layout)][1])
-                tops.append((x, y, rise, owners.controls(cell, kind)))
+                tops.append((x, y, rise))
     return tops

@@ -95,14 +95,12 @@ MOST_FOUND_MARKS = 6000
 MOST_MINIMAP_MARKS = 3000
 # Station names show from this zoom level in, this many cell widths above the station's middle.
 NAMES_FROM_ZOOM = 2
-# The gold dollar hanging over every building the player owns shares of: from how wide a cell it
-# shows, how tall it is and how far over the top of the building's picture it hangs, both in cell
-# widths; over a building the player controls (railroads.sim.ownership.CONTROL) it is this many
-# times as big.
+# The gold dollar hanging over every building the player controls (railroads.sim.ownership.CONTROL):
+# from how wide a cell it shows, how tall it is and how far over the top of the building's picture
+# it hangs, both in cell widths.
 MARKERS_FROM_WIDTH = 24.0
-MARKER_HEIGHT = 0.09
+MARKER_HEIGHT = 0.12
 MARKER_GAP = 0.02
-BIG_MARKER = 1.35
 # The dollar is drawn this many pixels wide and high, and its gold side this many pixels deep,
 # before the screen shrinks it.
 DOLLAR_WIDTH = 96
@@ -215,13 +213,12 @@ def draw_station_names(
 def draw_owned_markers(
     draw_list: imgui.ImDrawList,
     camera: IsoCamera,
-    tops: list[tuple[float, float, float, bool]],
+    tops: list[tuple[float, float, float]],
     center: Vec2,
     clip: tuple[Vec2, Vec2],
 ) -> None:
-    """A gold dollar hanging over every building the player owns shares of (scenery.owned_tops),
-    once a cell is MARKERS_FROM_WIDTH pixels wide: a bigger one over those they control; only
-    those within `clip`."""
+    """A gold dollar hanging over every building the player controls (scenery.owned_tops), once a
+    cell is MARKERS_FROM_WIDTH pixels wide; only those within `clip`."""
     width = camera.cell_width
     if width < MARKERS_FROM_WIDTH or not tops:
         return
@@ -231,8 +228,8 @@ def draw_owned_markers(
     )
     pixel = width / PIXEL_CELL_WIDTH
     (left, top_edge), (right, bottom) = clip
-    for (_, _, rise, big), x, y in zip(tops, xs.tolist(), ys.tolist(), strict=True):
-        high = width * MARKER_HEIGHT * (BIG_MARKER if big else 1.0)
+    for (_, _, rise), x, y in zip(tops, xs.tolist(), ys.tolist(), strict=True):
+        high = width * MARKER_HEIGHT
         wide = high * DOLLAR_WIDTH / DOLLAR_HEIGHT
         foot = y - rise * pixel - width * MARKER_GAP
         if x + wide < left or x - wide > right or foot < top_edge or foot - high > bottom:

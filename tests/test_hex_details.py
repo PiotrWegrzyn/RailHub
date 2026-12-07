@@ -227,7 +227,7 @@ def test_a_bakery_must_get_wheat_and_shows_refined_sugar_cocoa_and_building_mate
     }
 
 
-def test_details_say_a_gold_dollar_marks_a_building_the_player_owns() -> None:
+def test_details_say_what_the_player_owns_without_a_gold_dollar_below_control() -> None:
     constructions = Constructions(make_map())
     constructions.build(Building((5, 4), BuildingKind.FARM))
     growth = Growth(constructions, GrowthRule(trades=True, ladders=()))
@@ -235,8 +235,22 @@ def test_details_say_a_gold_dollar_marks_a_building_the_player_owns() -> None:
 
     others = describe(growth, (5, 4)).others
 
+    assert others == ["The Trains Corp owns here: 300 shares of the farms."]
+
+
+def test_details_say_a_gold_dollar_marks_a_building_the_player_controls() -> None:
+    constructions = Constructions(make_map())
+    constructions.build(Building((5, 4), BuildingKind.FARM))
+    growth = Growth(constructions, GrowthRule(trades=True, ladders=()))
+    growth.owners.own((5, 4), BuildingKind.FARM, 600)
+
+    others = describe(growth, (5, 4)).others
+
     assert others == [
-        "A gold dollar marks what The Trains Corp owns here: 300 shares of the farms."
+        (
+            "The Trains Corp owns here: 600 shares of the farms, which you control. "
+            "A gold dollar hangs over what it controls."
+        )
     ]
 
 
