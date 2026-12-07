@@ -578,7 +578,7 @@ than dry land unless a row names it:
 <!-- end table -->
 
 Farms, orchards and works may crowd together, held back only by the room in each cell; logging
-camps keep to three per neighbourhood, mines to eight, and ports to one a cell. Five fisheries
+camps keep to three per neighbourhood, mines to eight, and ports to one a cell. Four fisheries
 in a cell and the cells next to it join into a port in a cell without one, checked every new
 year. Factories, mills and mines open mostly by
 chance, with only a weak pull towards their own kind, so they spread out across the land while
