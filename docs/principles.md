@@ -85,8 +85,9 @@ The ideas every change to the game should follow.
   then waits at the stations for their trains alone, and no station ever hands it out.
 - The demand at a station counts only what the buildings around it were left short of after the
   goods handed out on their own.
-- Buildings come up at their base chance anywhere the land allows, and breed by how satisfied they
-  are, the more the more of what draws them stands around.
+- Buildings come up at their base chance anywhere the land allows, and breed by the square of how
+  satisfied they are, the more the more of what draws them stands around: half satisfied a quarter
+  as fast, at 150% more than twice as fast.
 - Producers of what the land gives never starve to death; fields go only when a town grows over
   them. Homes starving for ten years die out, everything else after thirty.
 - A processor is satisfied only by what it makes and sells and by the bonus goods it builds
@@ -290,9 +291,9 @@ The ideas every change to the game should follow.
   never follow the land; only land that rules a building out, as mountains do most, keeps it
   from breeding there too.
 - Buildings draw and keep each other away by kind: homes, food, mines, industry, heavy industry,
-  offices, churches and soldiers, counted up to two cells away, the further ring half as much.
-  Heavy industry and mines keep homes away from right beside them but draw them from two cells
-  away, where those who work there live.
+  entertainment, offices, churches and soldiers, counted up to two cells away, the further ring
+  half as much. Heavy industry, mines and soldiers keep homes away from right beside them but draw
+  them from two cells away, where those who work there live.
 - Some buildings draw others: ports draw industry, airports and aircraft factories draw each
   other very strongly, and railway works go up by the towns the player's stations serve.
 - One set of rules for the whole history: the years before play starts run on the same rules as

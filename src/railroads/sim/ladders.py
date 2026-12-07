@@ -48,7 +48,7 @@ TRADE_EVERY_MONTHS = 1
 FACTORIES_DRAW_FROM = 5
 
 # Growth chances are written in these, so that they read without a row of zeros.
-CHANCE_UNIT = 1e-7
+CHANCE_UNIT = 7.5e-8
 
 # A map has only a few printing works, one per this many land cells, each printing for many towns.
 PRINTING_CELLS = 20_000
@@ -68,6 +68,7 @@ PASSENGERS_PER_POINT: Mapping[Points, float] = MappingProxyType(
         Points.INDUSTRY: 6.0,
         Points.TRADE: 11.0,
         Points.CORPORATE: 12.0,
+        Points.ENTERTAINMENT: 12.0,
         Points.MILITARY: 12.0,
         Points.AIR: 120.0,
         Points.WORSHIP: 0.6,
@@ -171,7 +172,7 @@ _POINTS: dict[BuildingKind, tuple[Points, int]] = {
     BuildingKind.MIRROR_MAKER: (Points.CORPORATE, 2),
     BuildingKind.SADDLER: (Points.CORPORATE, 2),
     BuildingKind.MANOR: (Points.CORPORATE, 8),
-    BuildingKind.THEATRE: (Points.CORPORATE, 5),
+    BuildingKind.THEATRE: (Points.ENTERTAINMENT, 5),
     BuildingKind.HOSPITAL: (Points.CORPORATE, 5),
     BuildingKind.RAILWAY_WORKS: (Points.INDUSTRY, 20),
     BuildingKind.FLAX_FIELD: (Points.FOOD, 1),
@@ -202,15 +203,15 @@ _POINTS: dict[BuildingKind, tuple[Points, int]] = {
     BuildingKind.GIGAFACTORY: (Points.INDUSTRY, 40),
     BuildingKind.ROYAL_PALACE: (Points.CORPORATE, 15),
     BuildingKind.SALT_CATHEDRAL: (Points.WORSHIP, 200),
-    BuildingKind.SPA_RESORT: (Points.CORPORATE, 15),
+    BuildingKind.SPA_RESORT: (Points.ENTERTAINMENT, 15),
     BuildingKind.WORLDS_FAIR: (Points.CORPORATE, 50),
-    BuildingKind.FILM_STUDIO: (Points.CORPORATE, 10),
-    BuildingKind.AMUSEMENT_PARK: (Points.CORPORATE, 40),
-    BuildingKind.OLYMPIC_STADIUM: (Points.CORPORATE, 100),
-    BuildingKind.TAVERN: (Points.CORPORATE, 1),
-    BuildingKind.CLUB: (Points.CORPORATE, 3),
-    BuildingKind.SUSHI_HUT: (Points.CORPORATE, 1),
-    BuildingKind.HOTEL: (Points.CORPORATE, 5),
+    BuildingKind.FILM_STUDIO: (Points.ENTERTAINMENT, 10),
+    BuildingKind.AMUSEMENT_PARK: (Points.ENTERTAINMENT, 40),
+    BuildingKind.OLYMPIC_STADIUM: (Points.ENTERTAINMENT, 100),
+    BuildingKind.TAVERN: (Points.ENTERTAINMENT, 1),
+    BuildingKind.CLUB: (Points.ENTERTAINMENT, 3),
+    BuildingKind.SUSHI_HUT: (Points.ENTERTAINMENT, 1),
+    BuildingKind.HOTEL: (Points.ENTERTAINMENT, 5),
     BuildingKind.JUICE_WORKS: (Points.INDUSTRY, 1),
     BuildingKind.COLA_BOTTLER: (Points.INDUSTRY, 2),
 }
@@ -308,7 +309,7 @@ TOWNS = Ladder(
     kinds=(BuildingKind.HOUSE, BuildingKind.TENEMENT, BuildingKind.FLATS),
     land=TOWN_LAND,
     base=20,
-    per_doubling=1000,
+    per_doubling=4000,
     merges={
         BuildingKind.HOUSE: Merge(needed=9, pulled_down=6),
         BuildingKind.TENEMENT: Merge(needed=6, pulled_down=3),
@@ -521,7 +522,7 @@ LOGGING_CAMPS = Ladder(
         forest_share=True,
     ),
     base=21.6,
-    per_doubling=840,
+    per_doubling=1120,
     most_per_cell=1,
     most_nearby=3,
 )

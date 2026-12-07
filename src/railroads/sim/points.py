@@ -16,3 +16,4 @@ class Points(Keyed):
     AIR = "air travel"
     WORSHIP = "worship"
     HEAVY = "heavy industry"
+    ENTERTAINMENT = "entertainment"

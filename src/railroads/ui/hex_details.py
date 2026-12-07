@@ -128,7 +128,8 @@ def _draw_card_inside(row: BuildingRow) -> bool:
         kit.meter(row.percent, fill, f"{row.percent:.0%} satisfied", width, past=BONUS_FILL)
         tip(
             f"Satisfied {row.percent:.0%} last month: 100% with all it must have, more "
-            "with bonus goods"
+            "with bonus goods. Buildings breed by the square of it: half satisfied a quarter "
+            "as fast, at 150% more than twice as fast"
         )
         if row.explained:
             kit.help_mark(row.explained)

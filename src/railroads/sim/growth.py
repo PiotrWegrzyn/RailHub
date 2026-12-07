@@ -8,7 +8,8 @@ Buildings breed (breeding_of): a cell's chance of another of a ladder's kinds is
 where base is the ladder's base chance (in railroads.sim.ladders.CHANCE_UNIT), pull
 BREEDING_TIMES x base unless the ladder gives its own, as homes do so that few come up alone
 while towns still grow; served the points the buildings of its own kind of points give in the
-cell times their satisfaction (railroads.sim.economy), and drawing the points around the cell
+cell times the square of their satisfaction (railroads.sim.economy), so that half satisfied they
+breed a quarter as fast and at 150% more than twice as fast, and drawing the points around the cell
 that draw it, each times its weight in railroads.sim.breeding.DRAWN_BY: what draws and keeps
 away each kind of points by the kinds of points around, in the cell and the cells next to it,
 and FAR_SHARE as much in the ring of cells past them (NEIGHBOURHOOD_STEPS), unless FAR gives that
@@ -368,7 +369,7 @@ class Growth:
         }
         self.economy = Economy(tile_map)
         self._near = self.economy.neighbourhoods.index
-        # Each cell's points of every kind counted as served, multiplied by how satisfied.
+        # Each cell's points of every kind counted as served, times the square of how satisfied.
         self._served = {channel: np.zeros(grid.rows * grid.cols) for channel in self._nearby}
         self._places = []
         everywhere = np.arange(grid.rows * grid.cols)
@@ -685,7 +686,7 @@ class Growth:
             count = self._counts[kind].ravel()[trade.cells].astype(np.float64)
             channel = self._kind_channel.get(kind)
             for at, (points, value) in enumerate(gives(kind, self.rule.points)):
-                given = np.maximum(share, 0.0) * value * count
+                given = np.maximum(share, 0.0) ** 2 * value * count
                 served[points] += given
                 if channel is not None and at == 0:
                     served[channel] += given
