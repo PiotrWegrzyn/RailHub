@@ -587,8 +587,9 @@ first kind, unless it can merge: 9 houses nearby make a tenement and six tenemen
 flats. A home that merges gathers as many people as it houses from the homes up to 2 hexes away,
 the smallest first and the nearest first: a block of flats takes 16 houses before it takes a
 tenement, so the kind it grew from stays standing while smaller homes are left. Works merge with
-their kind up to 2 hexes away: three factories make a big factory and three big factories a mega
-factory; two ports make a big port and two big ports a mega port. A big works takes at least half
+their kind up to 2 hexes away: three works make a big one and two big ones a mega one, as three
+factories a big factory and two big factories a mega factory, each making a quarter more than the
+works merged into it; two ports make a big port and two big ports a mega port. A big works takes at least half
 its hex and a mega works the whole hex, pulling down what else stands there. On a town turn, a neighbourhood with six blocks of flats puts up a skyscraper instead, as
 houses merge into tenements: a business centre that takes half its hex, worth 10 corporate points,
 48 population points and 3 industry points. It gathers its 48 people the same way, from houses
@@ -690,15 +691,15 @@ window (H) lists the same.
 | Flax field | 20 flax |  |  |
 | Hop garden | 11 hops |  |  |
 | Big sausage maker (1850) | 562.5 sausages | 225 meat, 112.5 salt | 5.484 building materials |
-| Mega sausage maker (1850) | 2,109 sausages | 843.8 meat, 421.9 salt | 20.57 building materials |
+| Mega sausage maker (1850) | 1,406 sausages | 562.5 meat, 281.2 salt | 13.71 building materials |
 | Big bakery | 262.5 bread | 87.5 wheat | 11.25 refined sugar (from 1800), 11.25 cocoa, 0.3128 building materials |
-| Mega bakery | 984.4 bread | 328.1 wheat | 42.19 refined sugar (from 1800), 42.19 cocoa, 1.173 building materials |
+| Mega bakery | 656.2 bread | 218.8 wheat | 28.12 refined sugar (from 1800), 28.12 cocoa, 0.782 building materials |
 | Big tofu maker | 150 tofu | 60 soybeans | 0.84 building materials |
-| Mega tofu maker | 562.5 tofu | 225 soybeans | 3.15 building materials |
+| Mega tofu maker | 375 tofu | 150 soybeans | 2.1 building materials |
 | Big miso maker | 150 miso | 27 soybeans, 16.5 rice, 10.95 salt | 1.158 building materials |
-| Mega miso maker | 562.5 miso | 101.2 soybeans, 61.88 rice, 41.06 salt | 4.341 building materials |
+| Mega miso maker | 375 miso | 67.5 soybeans, 41.25 rice, 27.38 salt | 2.894 building materials |
 | Big fish drying shed | 150 dried fish | 60 fish, 15 salt | 1.451 building materials |
-| Mega fish drying shed | 562.5 dried fish | 225 fish, 56.25 salt | 5.442 building materials |
+| Mega fish drying shed | 375 dried fish | 150 fish, 37.5 salt | 3.628 building materials |
 | Mine (1700) | 20 coal |  | 6 planks (from wood demand 2), 1.5 machinery (from machines and tools demand 8), 3 fuel (from oil and fuel demand 11) |
 | Iron mine (era 2) | 15 iron ore |  | 1.5 machinery (from machines and tools demand 8), 3 fuel (from oil and fuel demand 11) |
 | Copper mine (era 4) | 19 copper |  | 3 fuel (from oil and fuel demand 11) |
@@ -766,80 +767,80 @@ window (H) lists the same.
 | Battery gigafactory |  | 120 steel (from era 2), 120 electronics (from era 6), 200 chemicals (from era 3) | 200 copper (from era 4) |
 | Juice works (1870) | 60 juice | 24.6 fruit, 24.6 glass, 12.3 plastics (from era 6) | 3 refined sugar (from 1800), 1.317 building materials |
 | Big juice works (1870) | 225 juice | 92.25 fruit, 92.25 glass, 46.12 plastics (from era 6) | 11.25 refined sugar (from 1800), 4.94 building materials |
-| Mega juice works (1870) | 843.8 juice | 345.9 fruit, 345.9 glass, 173 plastics (from era 6) | 42.19 refined sugar (from 1800), 18.53 building materials |
+| Mega juice works (1870) | 562.5 juice | 230.6 fruit, 230.6 glass, 115.3 plastics (from era 6) | 28.12 refined sugar (from 1800), 12.35 building materials |
 | Cola bottling plant | 60 cola | 9.18 refined sugar (from 1800), 3.6 chemicals (from era 3), 1.8 coffee (from 1700) | 12 glass, 1.239 building materials |
-| Big steel mill (era 2) | 75 steel | 93.75 iron ore (from era 2), 187.5 coal (from 1700), 187.5 gas (from oil and fuel demand 13) | 4.547 building materials |
-| Mega steel mill (era 2) | 187.5 steel | 234.4 iron ore (from era 2), 468.8 coal (from 1700), 468.8 gas (from oil and fuel demand 13) | 11.37 building materials |
-| Big potter | 62.5 pots | 31.25 clay | 0.3398 building materials |
-| Mega potter | 156.2 pots | 78.12 clay | 0.8496 building materials |
-| Big tile works | 50 stove tiles | 25 clay, 12.5 sand | 0.8313 building materials |
-| Mega tile works | 125 stove tiles | 62.5 clay, 31.25 sand | 2.078 building materials |
-| Big foundry (1800) | 12.5 castings | 4.75 iron ore (from era 2), 2.375 sand | 0.303 building materials |
-| Mega foundry (1800) | 31.25 castings | 11.88 iron ore (from era 2), 5.938 sand | 0.7576 building materials |
+| Big steel mill (era 2) | 112.5 steel | 140.6 iron ore (from era 2), 281.2 coal (from 1700), 281.2 gas (from oil and fuel demand 13) | 6.82 building materials |
+| Mega steel mill (era 2) | 281.2 steel | 351.6 iron ore (from era 2), 703.1 coal (from 1700), 703.1 gas (from oil and fuel demand 13) | 17.05 building materials |
+| Big potter | 93.75 pots | 46.88 clay | 0.5098 building materials |
+| Mega potter | 234.4 pots | 117.2 clay | 1.274 building materials |
+| Big tile works | 75 stove tiles | 37.5 clay, 18.75 sand | 1.247 building materials |
+| Mega tile works | 187.5 stove tiles | 93.75 clay, 46.88 sand | 3.117 building materials |
+| Big foundry (1800) | 18.75 castings | 7.125 iron ore (from era 2), 3.562 sand | 0.4545 building materials |
+| Mega foundry (1800) | 46.88 castings | 17.81 iron ore (from era 2), 8.906 sand | 1.136 building materials |
 | Big dairy | 262.5 dairy products | 173.2 milk | 1.613 building materials |
-| Mega dairy | 984.4 dairy products | 649.7 milk | 6.049 building materials |
-| Big gun factory (era 2) | 150 guns | 81 steel (from era 2), 40.5 planks | 12.82 building materials |
-| Mega gun factory (era 2) | 375 guns | 202.5 steel (from era 2), 101.2 planks | 32.04 building materials |
-| Big tank factory (era 5) | 30 tanks | 180 steel (from era 2), 60 fuel (from era 2) | 135.3 building materials |
-| Mega tank factory (era 5) | 75 tanks | 450 steel (from era 2), 150 fuel (from era 2) | 338.2 building materials |
-| Big aircraft factory (era 5) | 30 planes | 90 steel (from era 2), 30 copper (from era 4), 30 fuel (from era 2), 30 electronics (from era 6) | 194.3 building materials |
-| Mega aircraft factory (era 5) | 75 planes | 225 steel (from era 2), 75 copper (from era 4), 75 fuel (from era 2), 75 electronics (from era 6) | 485.8 building materials |
+| Mega dairy | 656.2 dairy products | 433.1 milk | 4.033 building materials |
+| Big gun factory (era 2) | 225 guns | 121.5 steel (from era 2), 60.75 planks | 19.23 building materials |
+| Mega gun factory (era 2) | 562.5 guns | 303.8 steel (from era 2), 151.9 planks | 48.07 building materials |
+| Big tank factory (era 5) | 45 tanks | 270 steel (from era 2), 90 fuel (from era 2) | 202.9 building materials |
+| Mega tank factory (era 5) | 112.5 tanks | 675 steel (from era 2), 225 fuel (from era 2) | 507.4 building materials |
+| Big aircraft factory (era 5) | 45 planes | 135 steel (from era 2), 45 copper (from era 4), 45 fuel (from era 2), 45 electronics (from era 6) | 291.5 building materials |
+| Mega aircraft factory (era 5) | 112.5 planes | 337.5 steel (from era 2), 112.5 copper (from era 4), 112.5 fuel (from era 2), 112.5 electronics (from era 6) | 728.7 building materials |
 | Big cannery (1810) | 750 cans | 225 fruit, 75 steel (from era 2) | 11.68 building materials |
-| Mega cannery (1810) | 2,812 cans | 843.8 fruit, 281.2 steel (from era 2) | 43.8 building materials |
-| Big textile mill (1780) | 62.5 clothes, 15 luxury goods | 156.2 fibre, 22.5 silk | 3.906 building materials |
-| Mega textile mill (1780) | 156.2 clothes, 37.5 luxury goods | 390.6 fibre, 56.25 silk | 9.766 building materials |
-| Big furniture maker | 30 furniture | 33 planks | 15 wax, 15 leather (from basic goods demand 9), 1.74 building materials |
-| Mega furniture maker | 75 furniture | 82.5 planks | 37.5 wax, 37.5 leather (from basic goods demand 9), 4.35 building materials |
-| Big tool works (era 3) | 125 tools | 125 steel (from era 2) | 14.38 building materials |
-| Mega tool works (era 3) | 312.5 tools | 312.5 steel (from era 2) | 35.94 building materials |
-| Big barrel maker | 62.5 barrels | 30.62 planks | 0.8094 building materials |
-| Mega barrel maker | 156.2 barrels | 76.56 planks | 2.023 building materials |
-| Big winery | 4.5 wine | 36 grapes | 9 barrels, 1.199 building materials |
-| Mega winery | 11.25 wine | 90 grapes | 22.5 barrels, 2.998 building materials |
-| Big refinery (era 2) | 1,500 fuel | 1,500 oil (from era 2) | 28.12 building materials |
-| Mega refinery (era 2) | 3,750 fuel | 3,750 oil (from era 2) | 70.31 building materials |
-| Big chemical works (era 3) | 150 chemicals, 75 fertiliser | 66 salt, 66 boiler fuel | 37.5 limestone, 3.874 building materials |
-| Mega chemical works (era 3) | 375 chemicals, 187.5 fertiliser | 165 salt, 165 boiler fuel | 93.75 limestone, 9.686 building materials |
-| Big electronics plant (era 6) | 75 electronics | 36 copper (from era 4), 36 chemicals (from era 3) | 3.75 silver, 7.447 building materials |
-| Mega electronics plant (era 6) | 187.5 electronics | 90 copper (from era 4), 90 chemicals (from era 3) | 9.375 silver, 18.62 building materials |
-| Big car factory (era 4) | 30 cars | 99 steel (from era 2), 40.8 fuel (from era 2) | 30 leather (from vehicles demand 12), 6 castings (from 1800), 79.37 building materials |
-| Mega car factory (era 4) | 75 cars | 247.5 steel (from era 2), 102 fuel (from era 2) | 75 leather (from vehicles demand 12), 15 castings (from 1800), 198.4 building materials |
-| Big machine works (era 3) | 62.5 machinery | 46.88 steel (from era 2), 23.44 copper (from era 4) | 3.125 castings (from 1800), 9.57 building materials |
-| Mega machine works (era 3) | 156.2 machinery | 117.2 steel (from era 2), 58.59 copper (from era 4) | 7.812 castings (from 1800), 23.93 building materials |
-| Big brickworks | 32.5 bricks | 139.8 clay | 32.5 heating, 1.318 building materials |
-| Mega brickworks | 81.25 bricks | 349.4 clay | 81.25 heating, 3.296 building materials |
-| Big cement works (era 3) | 22.5 cement | 112.5 limestone | 22.5 heating, 2.503 building materials |
-| Mega cement works (era 3) | 56.25 cement | 281.2 limestone | 56.25 heating, 6.258 building materials |
-| Big glassworks | 100 glass | 50 sand | 25 heating, 25 limestone, 1.188 building materials |
-| Mega glassworks | 250 glass | 125 sand | 62.5 heating, 62.5 limestone, 2.969 building materials |
-| Big brewery | 55 beer | 18.33 hops | 5.5 barrels (from wood demand 4), 0.2406 building materials |
-| Mega brewery | 137.5 beer | 45.83 hops | 13.75 barrels (from wood demand 4), 0.6016 building materials |
-| Big distillery (1600) | 5 vodka | 25 potatoes | 2 glass, 0.4 building materials |
-| Mega distillery (1600) | 12.5 vodka | 62.5 potatoes | 5 glass, 1 building materials |
-| Big sake brewery | 25 sake | 50 rice | 0.2662 building materials |
-| Mega sake brewery | 62.5 sake | 125 rice | 0.6656 building materials |
+| Mega cannery (1810) | 1,875 cans | 562.5 fruit, 187.5 steel (from era 2) | 29.2 building materials |
+| Big textile mill (1780) | 93.75 clothes, 22.5 luxury goods | 234.4 fibre, 33.75 silk | 5.859 building materials |
+| Mega textile mill (1780) | 234.4 clothes, 56.25 luxury goods | 585.9 fibre, 84.38 silk | 14.65 building materials |
+| Big furniture maker | 45 furniture | 49.5 planks | 22.5 wax, 22.5 leather (from basic goods demand 9), 2.61 building materials |
+| Mega furniture maker | 112.5 furniture | 123.8 planks | 56.25 wax, 56.25 leather (from basic goods demand 9), 6.525 building materials |
+| Big tool works (era 3) | 187.5 tools | 187.5 steel (from era 2) | 21.56 building materials |
+| Mega tool works (era 3) | 468.8 tools | 468.8 steel (from era 2) | 53.91 building materials |
+| Big barrel maker | 93.75 barrels | 45.94 planks | 1.214 building materials |
+| Mega barrel maker | 234.4 barrels | 114.8 planks | 3.035 building materials |
+| Big winery | 6.75 wine | 54 grapes | 13.5 barrels, 1.799 building materials |
+| Mega winery | 16.88 wine | 135 grapes | 33.75 barrels, 4.497 building materials |
+| Big refinery (era 2) | 2,250 fuel | 2,250 oil (from era 2) | 42.19 building materials |
+| Mega refinery (era 2) | 5,625 fuel | 5,625 oil (from era 2) | 105.5 building materials |
+| Big chemical works (era 3) | 225 chemicals, 112.5 fertiliser | 99 salt, 99 boiler fuel | 56.25 limestone, 5.812 building materials |
+| Mega chemical works (era 3) | 562.5 chemicals, 281.2 fertiliser | 247.5 salt, 247.5 boiler fuel | 140.6 limestone, 14.53 building materials |
+| Big electronics plant (era 6) | 112.5 electronics | 54 copper (from era 4), 54 chemicals (from era 3) | 5.625 silver, 11.17 building materials |
+| Mega electronics plant (era 6) | 281.2 electronics | 135 copper (from era 4), 135 chemicals (from era 3) | 14.06 silver, 27.93 building materials |
+| Big car factory (era 4) | 45 cars | 148.5 steel (from era 2), 61.2 fuel (from era 2) | 45 leather (from vehicles demand 12), 9 castings (from 1800), 119.1 building materials |
+| Mega car factory (era 4) | 112.5 cars | 371.2 steel (from era 2), 153 fuel (from era 2) | 112.5 leather (from vehicles demand 12), 22.5 castings (from 1800), 297.6 building materials |
+| Big machine works (era 3) | 93.75 machinery | 70.31 steel (from era 2), 35.16 copper (from era 4) | 4.688 castings (from 1800), 14.36 building materials |
+| Mega machine works (era 3) | 234.4 machinery | 175.8 steel (from era 2), 87.89 copper (from era 4) | 11.72 castings (from 1800), 35.89 building materials |
+| Big brickworks | 48.75 bricks | 209.6 clay | 48.75 heating, 1.977 building materials |
+| Mega brickworks | 121.9 bricks | 524.1 clay | 121.9 heating, 4.944 building materials |
+| Big cement works (era 3) | 33.75 cement | 168.8 limestone | 33.75 heating, 3.755 building materials |
+| Mega cement works (era 3) | 84.38 cement | 421.9 limestone | 84.38 heating, 9.387 building materials |
+| Big glassworks | 150 glass | 75 sand | 37.5 heating, 37.5 limestone, 1.781 building materials |
+| Mega glassworks | 375 glass | 187.5 sand | 93.75 heating, 93.75 limestone, 4.453 building materials |
+| Big brewery | 82.5 beer | 27.5 hops | 8.25 barrels (from wood demand 4), 0.3609 building materials |
+| Mega brewery | 206.2 beer | 68.75 hops | 20.62 barrels (from wood demand 4), 0.9023 building materials |
+| Big distillery (1600) | 7.5 vodka | 37.5 potatoes | 3 glass, 0.6 building materials |
+| Mega distillery (1600) | 18.75 vodka | 93.75 potatoes | 7.5 glass, 1.5 building materials |
+| Big sake brewery | 37.5 sake | 75 rice | 0.3994 building materials |
+| Mega sake brewery | 93.75 sake | 187.5 rice | 0.9984 building materials |
 | Big soy sauce brewery | 63.75 soy sauce | 19.12 soybeans, 19.12 wheat, 7.65 salt | 0.6431 building materials |
-| Mega soy sauce brewery | 239.1 soy sauce | 71.72 soybeans, 71.72 wheat, 28.69 salt | 2.412 building materials |
-| Big tannery | 62.5 leather | 31.25 livestock | 15.62 limestone, 1.086 building materials |
-| Mega tannery | 156.2 leather | 78.12 livestock | 39.06 limestone, 2.715 building materials |
+| Mega soy sauce brewery | 159.4 soy sauce | 47.81 soybeans, 47.81 wheat, 19.12 salt | 1.608 building materials |
+| Big tannery | 93.75 leather | 46.88 livestock | 23.44 limestone, 1.629 building materials |
+| Mega tannery | 234.4 leather | 117.2 livestock | 58.59 limestone, 4.072 building materials |
 | Big butcher (1600) | 1,125 meat | 112.5 cattle, 150 pigs, 136.4 sheep, 562.5 chickens | 2.812 building materials |
-| Mega butcher (1600) | 4,219 meat | 421.9 cattle, 562.5 pigs, 511.4 sheep, 2,109 chickens | 10.55 building materials |
-| Big shoe factory (1850) | 30 shoes | 36 leather | 15 wax, 2.877 building materials |
-| Mega shoe factory (1850) | 75 shoes | 90 leather | 37.5 wax, 7.192 building materials |
-| Big plastics works (era 6) | 150 plastics | 52.5 oil (from era 2), 52.5 chemicals (from era 3) | 5.259 building materials |
-| Mega plastics works (era 6) | 375 plastics | 131.2 oil (from era 2), 131.2 chemicals (from era 3) | 13.15 building materials |
-| Big appliance factory (era 6) | 50 appliances | 16 steel (from era 2), 8 copper (from era 4), 8 plastics (from era 6), 4 electronics (from era 6) | 11.41 building materials |
-| Mega appliance factory (era 6) | 125 appliances | 40 steel (from era 2), 20 copper (from era 4), 20 plastics (from era 6), 10 electronics (from era 6) | 28.54 building materials |
-| Big paper mill (1150) | 150 paper | 28.5 wood chips | 37.5 chemicals (from era 3), 1.343 building materials |
-| Mega paper mill (1150) | 375 paper | 71.25 wood chips | 93.75 chemicals (from era 3), 3.356 building materials |
-| Big printing works (1600) | 750 newspapers | 150 paper (from 1150) | 4.106 building materials |
-| Mega printing works (1600) | 1,875 newspapers | 375 paper (from 1150) | 10.27 building materials |
-| Big sugar refinery (1800) | 25 refined sugar | 22.5 sugar | 16.67 heating, 2.5 paper (from 1150), 2.5 limestone, 0.6206 building materials |
-| Mega sugar refinery (1800) | 62.5 refined sugar | 56.25 sugar | 41.67 heating, 6.25 paper (from 1150), 6.25 limestone, 1.552 building materials |
-| Big gasworks (era 2) | 100 gas | 50 coal (from 1700) | 0.75 building materials |
-| Mega gasworks (era 2) | 250 gas | 125 coal (from 1700) | 1.875 building materials |
-| Big porcelain works (1710) | 50 porcelain | 105 clay | 12.5 heating, 0.8219 building materials |
-| Mega porcelain works (1710) | 125 porcelain | 262.5 clay | 31.25 heating, 2.055 building materials |
+| Mega butcher (1600) | 2,812 meat | 281.2 cattle, 375 pigs, 340.9 sheep, 1,406 chickens | 7.031 building materials |
+| Big shoe factory (1850) | 45 shoes | 54 leather | 22.5 wax, 4.316 building materials |
+| Mega shoe factory (1850) | 112.5 shoes | 135 leather | 56.25 wax, 10.79 building materials |
+| Big plastics works (era 6) | 225 plastics | 78.75 oil (from era 2), 78.75 chemicals (from era 3) | 7.889 building materials |
+| Mega plastics works (era 6) | 562.5 plastics | 196.9 oil (from era 2), 196.9 chemicals (from era 3) | 19.72 building materials |
+| Big appliance factory (era 6) | 75 appliances | 24 steel (from era 2), 12 copper (from era 4), 12 plastics (from era 6), 6 electronics (from era 6) | 17.12 building materials |
+| Mega appliance factory (era 6) | 187.5 appliances | 60 steel (from era 2), 30 copper (from era 4), 30 plastics (from era 6), 15 electronics (from era 6) | 42.81 building materials |
+| Big paper mill (1150) | 225 paper | 42.75 wood chips | 56.25 chemicals (from era 3), 2.014 building materials |
+| Mega paper mill (1150) | 562.5 paper | 106.9 wood chips | 140.6 chemicals (from era 3), 5.034 building materials |
+| Big printing works (1600) | 1,125 newspapers | 225 paper (from 1150) | 6.159 building materials |
+| Mega printing works (1600) | 2,812 newspapers | 562.5 paper (from 1150) | 15.4 building materials |
+| Big sugar refinery (1800) | 37.5 refined sugar | 33.75 sugar | 25 heating, 3.75 paper (from 1150), 3.75 limestone, 0.9309 building materials |
+| Mega sugar refinery (1800) | 93.75 refined sugar | 84.38 sugar | 62.5 heating, 9.375 paper (from 1150), 9.375 limestone, 2.327 building materials |
+| Big gasworks (era 2) | 150 gas | 75 coal (from 1700) | 1.125 building materials |
+| Mega gasworks (era 2) | 375 gas | 187.5 coal (from 1700) | 2.812 building materials |
+| Big porcelain works (1710) | 75 porcelain | 157.5 clay | 18.75 heating, 1.233 building materials |
+| Mega porcelain works (1710) | 187.5 porcelain | 393.8 clay | 46.88 heating, 3.082 building materials |
 | Skyscraper |  | 337.5 food, 300 heating, 300 building materials, 300 common goods, 30 luxury goods (from 1700), 60 fuel (from vehicles demand 1), 9 appliances (from era 6) | 337.5 food, 300 heating, 300 building materials, 300 common goods, 30 luxury goods (from 1700), 60 fuel (from vehicles demand 1), 9 appliances (from era 6), 30 soy sauce, 60 salt, 42 goods, 60 hot drinks (from 1700), 18 tools (from era 3), 6 cars (from era 4), 60 newspapers (from 1600), 60 refined sugar (from 1800), 20 furniture, 90 cola, 20 electronics (from era 6), 12 paper (from 1150), 24 faith, 144 entertainment |
 | Car dealer (era 4) |  | 12 cars (from era 4) | 6 rubber (from era 4) |
 | Jeweller | 10 luxury goods | 10 precious metals | 1.95 building materials |
@@ -857,14 +858,14 @@ window (H) lists the same.
 | Pear Company headquarters |  | 300 electronics (from era 6), 600 food |  |
 | Royal palace |  | 120 food, 30 wine, 12 porcelain | 12 furniture, 12 wax |
 | World's Fair hall |  | 120 goods, 40 electronics (from era 6), 2 cars (from era 4), 10 luxury goods (from 1700), 1 planes (from era 5), 60 common goods |  |
-| Big carpet weaver (1700) | 7.5 luxury goods | 30 fibre | 1.519 building materials |
-| Mega carpet weaver (1700) | 18.75 luxury goods | 75 fibre | 3.797 building materials |
-| Big clock maker (1880) | 7.5 luxury goods | 15 copper (from era 4), 7.5 glass | 0.375 precious metals, 1.522 building materials |
-| Mega clock maker (1880) | 18.75 luxury goods | 37.5 copper (from era 4), 18.75 glass | 0.9375 precious metals, 3.806 building materials |
-| Big mirror maker (1700) | 7.5 luxury goods | 18 glass | 0.375 precious metals, 1.408 building materials |
-| Mega mirror maker (1700) | 18.75 luxury goods | 45 glass | 0.9375 precious metals, 3.519 building materials |
-| Big saddler | 7.5 luxury goods | 30 leather | 1.616 building materials |
-| Mega saddler | 18.75 luxury goods | 75 leather | 4.041 building materials |
+| Big carpet weaver (1700) | 11.25 luxury goods | 45 fibre | 2.278 building materials |
+| Mega carpet weaver (1700) | 28.12 luxury goods | 112.5 fibre | 5.695 building materials |
+| Big clock maker (1880) | 11.25 luxury goods | 22.5 copper (from era 4), 11.25 glass | 0.5625 precious metals, 2.284 building materials |
+| Mega clock maker (1880) | 28.12 luxury goods | 56.25 copper (from era 4), 28.12 glass | 1.406 precious metals, 5.709 building materials |
+| Big mirror maker (1700) | 11.25 luxury goods | 27 glass | 0.5625 precious metals, 2.112 building materials |
+| Mega mirror maker (1700) | 28.12 luxury goods | 67.5 glass | 1.406 precious metals, 5.279 building materials |
+| Big saddler | 11.25 luxury goods | 45 leather | 2.424 building materials |
+| Mega saddler | 28.12 luxury goods | 112.5 leather | 6.061 building materials |
 | Military outpost (1800) |  | 35 guns (from era 2), 3 tanks (from era 5), 36 food, 10 cars (from era 4), 6 heating, 24 common goods |  |
 | Military base (1800) |  | 110 guns (from era 2), 20 tanks (from era 5), 20 planes (from era 5), 108 food, 60 cars (from era 4), 18 heating, 72 common goods |  |
 | Headquarters (1800) |  | 300 guns (from era 2), 60 tanks (from era 5), 60 planes (from era 5), 324 food, 110 cars (from era 4), 54 heating, 200 common goods |  |
@@ -1011,7 +1012,7 @@ tint.
 
 Factories gather into districts: industry nearby draws more of them only once at least 5
 industry points stand there, more than one steel mill, and then strongly, so three meet and merge
-into a big factory and three of those into a mega factory. On Poland with the stand-in player
+into a big factory and two of those into a mega factory. On Poland with the stand-in player
 that gives about 100 factories and 20 big factories in 1850, and some 280 factories, 40 big and 5
 mega factories by 2050.
 

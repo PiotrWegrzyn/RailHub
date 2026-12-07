@@ -718,16 +718,24 @@ def _inputs(recipe: Recipe, year: int) -> Mapping[Need, float]:
     return kept[1]
 
 
-# How many works of a kind merge into the next size up (railroads.sim.constructions.MERGED):
-# makers of food three, others two; and how much more than they made apart the merged one makes.
-MERGING = 2
-FOOD_MERGING = 3
+# How many works of a kind merge into each next size up (railroads.sim.constructions.MERGED):
+# three into a big one and two big ones into a mega one; and how much more than they made apart
+# the merged one makes, with each size.
+MERGING = (3, 2)
 MERGE_BONUS = 1.25
 
 
-def merging(recipe: Recipe) -> int:
-    """How many works making by this recipe merge into one the next size up."""
-    return FOOD_MERGING if recipe.makes in FOODS else MERGING
+def merging(size: int) -> int:
+    """How many works of the size below merge into one of this size: 1 big, 2 mega."""
+    return MERGING[size - 1]
+
+
+def merged_works(size: int) -> int:
+    """How many of the smallest works one of this size holds: none merged at 0, then 3 and 6."""
+    held = 1
+    for step in range(1, size + 1):
+        held *= merging(step)
+    return held
 
 
 def _serves(
@@ -763,7 +771,7 @@ def _with_merged(recipes: dict[BuildingKind, Recipe]) -> dict[BuildingKind, Reci
     for kind, sizes in MERGED.items():
         recipe = recipes[kind]
         for step, grown in enumerate(sizes, start=1):
-            times = (merging(recipe) * MERGE_BONUS) ** step
+            times = merged_works(step) * MERGE_BONUS**step
             other = recipe.other and replace(recipe.other, most=recipe.other.most * times)
             merged[grown] = replace(recipe, most=recipe.most * times, other=other)
     return merged
