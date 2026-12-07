@@ -35,7 +35,7 @@ from railroads.sim.tilemap import Deposit, Relief, Temperature, Terrain, Vegetat
 
 # Farms and every other grower of food (not the works that make food from it) with this many
 # population points around them or more are pulled down, and none grow there.
-FARMS_CROWDED_OUT = 5
+FARMS_CROWDED_OUT = 7
 
 # How much likelier farms, orchards and other fields are on open flat grassland with nothing
 # built on it.
@@ -230,10 +230,34 @@ POINTS: Mapping[BuildingKind, tuple[Points, int]] = MappingProxyType(
 # Points a building gives besides its own kind of them (POINTS): a block of flats has a shop on
 # its ground floor, and a skyscraper is a business centre that also houses people and holds some
 # light industry.
+# The works that smoke and stink, every size of them: each industry point they give is a point of
+# heavy industry too, which keeps homes, farms, shops and churches away (railroads.sim.breeding).
+HEAVY_INDUSTRY = tuple(
+    grown
+    for kind in (
+        BuildingKind.STEEL_MILL,
+        BuildingKind.CHEMICAL_WORKS,
+        BuildingKind.NITROGEN_WORKS,
+        BuildingKind.CEMENT_WORKS,
+        BuildingKind.GASWORKS,
+        BuildingKind.REFINERY,
+        BuildingKind.FOUNDRY,
+        BuildingKind.BRICKWORKS,
+        BuildingKind.GLASSWORKS,
+        BuildingKind.PLANE_FACTORY,
+    )
+    for grown in (kind, *MERGED.get(kind, ()))
+)
+
 ALSO_GIVES: Mapping[BuildingKind, Mapping[Points, int]] = MappingProxyType(
     {
         BuildingKind.FLATS: MappingProxyType({Points.CORPORATE: 2}),
         BuildingKind.SKYSCRAPER: MappingProxyType({Points.POPULATION: 48, Points.INDUSTRY: 3}),
+        **{
+            kind: MappingProxyType({Points.HEAVY: POINTS[kind][1]})
+            for kind in HEAVY_INDUSTRY
+            if kind in POINTS
+        },
     }
 )
 
@@ -286,8 +310,8 @@ TOWNS = Ladder(
     base=20,
     per_doubling=1000,
     merges={
-        BuildingKind.HOUSE: Merge(needed=6, pulled_down=6),
-        BuildingKind.TENEMENT: Merge(needed=5, pulled_down=3),
+        BuildingKind.HOUSE: Merge(needed=9, pulled_down=6),
+        BuildingKind.TENEMENT: Merge(needed=6, pulled_down=3),
     },
     skyscrapers=True,
     draws_from=2,
@@ -511,7 +535,7 @@ PORTS = Ladder(
         water={Terrain.LAND: 0.0, Terrain.RIVER: 0.3, Terrain.SEA: 1.0, Terrain.LAKE: 0.3},
     ),
     base=3,
-    needs={Points.POPULATION: 2},
+    needs={Points.POPULATION: 3},
     merges={
         BuildingKind.PORT: Merge(needed=2, pulled_down=2),
         BuildingKind.BIG_PORT: Merge(needed=2, pulled_down=2),
@@ -520,13 +544,13 @@ PORTS = Ladder(
     one_per_cell=True,
 )
 
-# Three fisheries in a neighbourhood join into a port, however few live there, in a cell without
-# one.
-FISHERIES_PER_PORT = 3
+# FISHERIES_PER_PORT fisheries in a cell and the cells next to it join into a port, however few
+# live there, in a cell without one.
+FISHERIES_PER_PORT = 5
 
 # Fisheries grow on the shore like farms on fields, mostly by the sea and far less by lakes and
 # rivers, never by minor rivers alone, and more where people live
-# (railroads.sim.breeding.DRAWN_BY_KIND).
+# (railroads.sim.breeding.DRAWN_BY).
 FISHERIES = Ladder(
     kinds=(BuildingKind.FISHERY,),
     land=Land(
@@ -671,8 +695,10 @@ MILITARY = Ladder(
     from_year=1800,
 )
 
-# Parish churches go up in towns, spaced out, and grow with the people around them; the first
-# neighbourhood to reach 120 gets the map's one St. Peter's Basilica.
+# Parish churches go up in towns of CHURCH_TOWN people, spaced out, and grow with the people around
+# them; the first neighbourhood to reach 120 gets the map's one St. Peter's Basilica.
+CHURCH_TOWN = 15
+
 CHURCHES = Ladder(
     kinds=(
         BuildingKind.CHURCH,
@@ -682,7 +708,7 @@ CHURCHES = Ladder(
     ),
     land=Land(relief={Relief.MOUNTAINS: 0.0}),
     base=50,
-    needs={POP: 10},
+    needs={POP: CHURCH_TOWN},
     most_per_cell=1,
     apart=4,
     rises={
@@ -718,10 +744,10 @@ GASWORKS = _merges(
     )
 )
 
-# Taverns, brewers, distillers and potters open once FOOD_TOWN people live in
+# Brewers, distillers and potters open once FOOD_TOWN people live in
 # the neighbourhood. Bakeries and the other makers of food are what towns grow on: they open
 # wherever people live, the likelier the more of them.
-FOOD_TOWN = 3
+FOOD_TOWN = 4
 
 _BAKERY = Ladder(
     kinds=(BuildingKind.BAKERY,),
@@ -740,7 +766,7 @@ BUTCHERS = _merges(replace(_BAKERY, kinds=(BuildingKind.MEAT_FACTORY,), base=3.3
 # inputs and make goods worth more, half as often; tofu makers, miso makers and fish drying
 # sheds a quarter as often, and only in towns of FOOD_TOWN people; the makers of luxury goods
 # only in towns of LUXURY_TOWN people or more, half as often as potters.
-LUXURY_TOWN = 20
+LUXURY_TOWN = 30
 
 
 def _town_craft(
@@ -780,15 +806,15 @@ TOWN_CRAFTS = (
     _town_craft(BuildingKind.CRYSTAL_GLASSWORKS, 1.8, 1700, LUXURY_TOWN, 250),
     _town_craft(BuildingKind.CLOCK_MAKER, 9, 1880, LUXURY_TOWN, 50),
     _town_craft(BuildingKind.MIRROR_MAKER, 9, 1700, LUXURY_TOWN, 50),
-    _town_craft(BuildingKind.SADDLER, 1.8, 0, 8, 250),
+    _town_craft(BuildingKind.SADDLER, 1.8, 0, 12, 250),
 )
 
 # Buildings that only buy: manors in towns of MANOR_TOWN people, theatres in towns of
 # THEATRE_TOWN and hospitals, from 1850, in towns of HOSPITAL_TOWN; each one to a neighbourhood
 # and the likelier the more people live around.
-MANOR_TOWN = 40
-THEATRE_TOWN = 40
-HOSPITAL_TOWN = 30
+MANOR_TOWN = 60
+THEATRE_TOWN = 60
+HOSPITAL_TOWN = 45
 
 
 def _town_sight(kind: BuildingKind, base: float, least_people: int, from_year: int = 0) -> Ladder:
@@ -994,16 +1020,16 @@ SAND_PITS = Ladder(
     most_nearby=2,
 )
 
-# Taverns pour a lot of beer and vodka, one to a neighbourhood, and come up as readily as
-# bakeries; from 1900 clubs pour far more in towns of CLUB_TOWN people. Either one makes
-# entertainment for the homes around from its drink.
-CLUB_TOWN = 30
+# Taverns pour a lot of beer and vodka, one to a neighbourhood, in towns as big as a church needs
+# (CHURCH_TOWN), and come up as readily as bakeries; from 1900 clubs pour far more in towns of
+# CLUB_TOWN people. Either one makes entertainment for the homes around from its drink.
+CLUB_TOWN = 45
 
 TAVERNS = Ladder(
     kinds=(BuildingKind.TAVERN,),
     land=TOWN_LAND,
     base=60,
-    needs={Points.POPULATION: FOOD_TOWN},
+    needs={Points.POPULATION: CHURCH_TOWN},
     most_per_cell=1,
     most_nearby=1,
 )
@@ -1020,7 +1046,7 @@ CLUBS = replace(
 # SUSHI_TOWN people, a tenth as readily as taverns, SUSHI_APART cells apart and one per
 # SUSHI_LAND_CELLS land cells at most, and only once fish and rice are got on the map; fed, they
 # entertain the homes around them as taverns do.
-SUSHI_TOWN = 20
+SUSHI_TOWN = 30
 SUSHI_APART = 6
 SUSHI_LAND_CELLS = 4_000
 
@@ -1038,7 +1064,7 @@ HOTELS = Ladder(
     kinds=(BuildingKind.HOTEL,),
     land=TOWN_LAND,
     base=500,
-    needs={Points.POPULATION: 30},
+    needs={Points.POPULATION: 45},
     most_per_cell=1,
     apart=5,
     from_year=1900,
@@ -1068,16 +1094,16 @@ WORKS = (
     _works(BuildingKind.FURNITURE_MAKER, {}, base=0.99),
     _works(BuildingKind.WINERY, {}, base=0.4),
     _works(BuildingKind.BARREL_MAKER, {}, base=0.25, starving_years=250),
-    _works(BuildingKind.TOOL_WORKS, {IND: 2}, 0, base=1.62),
-    _works(BuildingKind.CHEMICAL_WORKS, {IND: 3}, 0, 20_000, base=3.6),
+    _works(BuildingKind.TOOL_WORKS, {IND: 3}, 0, base=1.62),
+    _works(BuildingKind.CHEMICAL_WORKS, {IND: 4}, 0, 20_000, base=3.6),
     # Nitrogen works fix the air's nitrogen with gas into fertiliser, once farms want it
     # (railroads.sim.tiles.KIND_OPENED_BY).
-    _works(BuildingKind.NITROGEN_WORKS, {IND: 3}, 0, 8_000, base=12),
+    _works(BuildingKind.NITROGEN_WORKS, {IND: 4}, 0, 8_000, base=12),
     _works(BuildingKind.REFINERY, {}, 0, 10_000, base=3.15),
-    _works(BuildingKind.CAR_FACTORY, {IND: 6}, 0, 40_000, base=36),
-    _works(BuildingKind.ELECTRONICS_PLANT, {IND: 3}, 0, 30_000, base=3.6),
-    _works(BuildingKind.PLANE_FACTORY, {IND: 6}, 0, 40_000, base=90),
-    _works(BuildingKind.TANK_FACTORY, {IND: 6}, 0, 40_000, base=40),
+    _works(BuildingKind.CAR_FACTORY, {IND: 9}, 0, 40_000, base=36),
+    _works(BuildingKind.ELECTRONICS_PLANT, {IND: 4}, 0, 30_000, base=3.6),
+    _works(BuildingKind.PLANE_FACTORY, {IND: 9}, 0, 40_000, base=90),
+    _works(BuildingKind.TANK_FACTORY, {IND: 9}, 0, 40_000, base=40),
     _works(BuildingKind.BRICKWORKS, {}, base=0.72, starving_years=250),
     _works(BuildingKind.GLASSWORKS, {}, base=0.324, starving_years=250),
     _works(BuildingKind.BREWERY, {POP: FOOD_TOWN}, base=14.18, starving_years=250),
@@ -1085,47 +1111,47 @@ WORKS = (
     SAKE_BREWERIES,
     SOY_SAUCE_BREWERIES,
     _works(BuildingKind.TANNERY, {}, base=0.45),
-    _works(BuildingKind.SHOE_FACTORY, {POP: 3}, 1850, base=0.8),
+    _works(BuildingKind.SHOE_FACTORY, {POP: 4}, 1850, base=0.8),
     _works(BuildingKind.PAPER_MILL, {}, 1150, base=1.35),
     _works(BuildingKind.PRINTING_WORKS, {}, 1600, PRINTING_CELLS, base=3.6),
     _works(BuildingKind.SUGAR_REFINERY, {}, 1800, base=0.81),
     _works(BuildingKind.PORCELAIN_WORKS, {}, 1710, base=1),
-    _works(BuildingKind.MACHINE_WORKS, {IND: 2}, 0, base=18),
+    _works(BuildingKind.MACHINE_WORKS, {IND: 3}, 0, base=18),
     _works(BuildingKind.CEMENT_WORKS, {}, 1840, base=1.8),
-    _works(BuildingKind.PLASTICS_WORKS, {IND: 3}, 0, 30_000, base=3.6),
-    _works(BuildingKind.APPLIANCE_FACTORY, {IND: 3}, 0, 30_000, base=3.6),
+    _works(BuildingKind.PLASTICS_WORKS, {IND: 4}, 0, 30_000, base=3.6),
+    _works(BuildingKind.APPLIANCE_FACTORY, {IND: 4}, 0, 30_000, base=3.6),
 )
 
 # The only source of guns when play begins.
 GUN_FACTORIES = _works(BuildingKind.GUN_FACTORY, {}, 1800, 26_000, base=2.7, starving_years=250)
 
-AIRPORTS = _works(BuildingKind.AIRPORT, {POP: 80}, 1920, 20_000, base=10)
+AIRPORTS = _works(BuildingKind.AIRPORT, {POP: 120}, 1920, 20_000, base=10)
 
 # Buyers found only in big cities, a handful to a map, each far from the others.
 JEWELLERS = replace(
-    _works(BuildingKind.JEWELLER, {POP: 25}, land_cells_each=26_000, base=500),
+    _works(BuildingKind.JEWELLER, {POP: 37}, land_cells_each=26_000, base=500),
     apart=JEWELLERS_APART,
 )
 
 # Mints strike coin of silver or gold, with copper for small change and paper for banknotes, in
 # big towns, about one to a map.
 MINTS = replace(
-    _works(BuildingKind.MINT, {POP: 40}, land_cells_each=40_000, base=500),
+    _works(BuildingKind.MINT, {POP: 60}, land_cells_each=40_000, base=500),
     apart=JEWELLERS_APART,
 )
 
 # Piano factories, from 1820, and fashion houses, from 1858, open in big towns, about one to a map
 # each, the dearest luxuries a town can buy.
 PIANO_FACTORIES = replace(
-    _works(BuildingKind.PIANO_FACTORY, {POP: 25}, 1820, land_cells_each=40_000, base=40),
+    _works(BuildingKind.PIANO_FACTORY, {POP: 37}, 1820, land_cells_each=40_000, base=40),
     apart=JEWELLERS_APART,
 )
 FASHION_HOUSES = replace(
-    _works(BuildingKind.FASHION_HOUSE, {POP: 40}, 1858, land_cells_each=40_000, base=40),
+    _works(BuildingKind.FASHION_HOUSE, {POP: 60}, 1858, land_cells_each=40_000, base=40),
     apart=JEWELLERS_APART,
 )
 
-CAR_DEALERS = _works(BuildingKind.CAR_DEALER, {POP: 120}, 0, 16_000, base=10)
+CAR_DEALERS = _works(BuildingKind.CAR_DEALER, {POP: 180}, 0, 16_000, base=10)
 
 LADDERS = (
     TOWNS,

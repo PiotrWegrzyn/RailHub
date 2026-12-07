@@ -9,7 +9,7 @@ from railroads.sim.constructions import Building, BuildingKind, Constructions
 from railroads.sim.economy import Economy
 from railroads.sim.goods import NEEDS, ST_PETERS_FAITH, Good, Need
 from railroads.sim.growth import Growth
-from railroads.sim.ladders import CHURCHES, FARMS, ORCHARDS, POINTS
+from railroads.sim.ladders import CHURCH_TOWN, CHURCHES, FARMS, ORCHARDS, POINTS
 from railroads.sim.tilemap import Deposit, Relief
 from railroads.sim.trade import StationOrder
 
@@ -36,8 +36,8 @@ def count(constructions: Constructions, kind: BuildingKind) -> int:
     return sum(1 for b in constructions if isinstance(b, Building) and b.kind == kind)
 
 
-@pytest.mark.parametrize(("people", "opens"), [(9, False), (10, True)])
-def test_a_church_needs_ten_population_nearby(people: int, opens: bool) -> None:
+@pytest.mark.parametrize(("people", "opens"), [(CHURCH_TOWN - 1, False), (CHURCH_TOWN, True)])
+def test_a_church_needs_a_town_of_church_town_people_nearby(people: int, opens: bool) -> None:
     constructions = Constructions(square_map())
     settle(constructions, (10, 10), people)
     growth = Growth(constructions)

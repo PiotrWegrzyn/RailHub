@@ -273,7 +273,7 @@ def _capped(growth: Growth, ladder: Ladder) -> np.ndarray:
         capped |= held >= ladder.most_per_cell
     if ladder.most_nearby is not None:
         padded = np.append(first, 0)
-        capped |= first + padded[growth.near].sum(axis=0) >= ladder.most_nearby
+        capped |= first + padded[growth.around].sum(axis=0) >= ladder.most_nearby
     if ladder.apart is not None:
         standing = sum(growth.count(kind) for kind in ladder.kinds)
         cols = growth.grid.cols
@@ -291,9 +291,7 @@ def _cap_reasons(growth: Growth, ladder: Ladder, cell: Cell) -> list[str]:
     if ladder.most_per_cell is not None and here >= ladder.most_per_cell:
         reasons.append(f"{here} stand here already, the most a cell holds.")
     if ladder.most_nearby is not None:
-        nearby = sum(
-            int(growth.count(first)[near]) for near in [cell, *growth.grid.neighbours(*cell)]
-        )
+        nearby = sum(int(growth.count(first)[near]) for near in growth.neighbourhood(cell))
         if nearby >= ladder.most_nearby:
             reasons.append(f"{nearby} stand nearby already, the most a neighbourhood holds.")
     if ladder.apart is not None:

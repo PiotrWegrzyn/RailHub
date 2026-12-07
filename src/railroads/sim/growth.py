@@ -9,14 +9,15 @@ where base is the ladder's base chance (in railroads.sim.ladders.CHANCE_UNIT), p
 BREEDING_TIMES x base unless the ladder gives its own, as homes do so that few come up alone
 while towns still grow; served the points the buildings of its own kind of points give in the
 cell times their satisfaction (railroads.sim.economy), and drawing the points around the cell
-that draw it, each times its weight: six times the people and twice the industry for houses,
-food and people for food, people and industry for industry, mines, mills and ports, and twice
-the people for shops, inns and churches. Every building also gives its points to its own
-ladder, and a ladder drawn by industry is drawn by its own ladder's points OWN_KIND_TIMES as
-strongly instead, by industry only CATEGORY_SHARE as strongly, and breeds by its own served
-points the same way, so a served sawmill breeds sawmills and hardly any other works. So the base
-chance holds anywhere the land allows, good surroundings raise it even where none of the kind
-stands yet, and what is satisfied breeds far faster. The player's buildings raise their ladder's
+that draw it, each times its weight in railroads.sim.breeding.DRAWN_BY: what draws and keeps
+away each kind of points by the kinds of points around, in the cell and the cells next to it,
+and FAR_SHARE as much in the ring of cells past them (NEIGHBOURHOOD_STEPS), unless FAR gives that
+ring a weight of its own. Points that keep a ladder away divide its whole chance by one plus
+them, each times its weight. Only kinds of points draw, never single kinds of building, but a
+works breeds by its own kind's served points SERVED_OWN_TIMES as strongly and by the rest of
+industry's only SERVED_CATEGORY_SHARE as strongly, so a served sawmill breeds sawmills and hardly
+any other works. So the base chance holds anywhere the land allows, good surroundings raise it
+even where none of the kind stands yet, and what is satisfied breeds far faster. The player's buildings raise their ladder's
 chance in their cell, of more coming up and of merging, by their part of its buildings there
 (railroads.sim.ownership.OWNED_CHANCE). A building that comes up in a cell
 goes up in it or a random cell next to it, and one that finds no room there spills over further
@@ -74,6 +75,7 @@ import numpy.ma  # np.unique loads it on first use, which would stall the first 
 import numpy.typing as npt
 
 from railroads.sim.breeding import (
+    FAR_SHARE,
     Breeding,
     Channel,
     breeding_of,
@@ -114,6 +116,7 @@ from railroads.sim.ports import Ports, Tier
 from railroads.sim.power_plants import build_power_plants
 from railroads.sim.railway import Railway
 from railroads.sim.rarity import COMMONEST_FIRST, RARITY, colour_shares
+from railroads.sim.reach import around
 from railroads.sim.room import Room
 from railroads.sim.station_trade import StationTrade
 from railroads.sim.stats import History
@@ -140,6 +143,9 @@ if TYPE_CHECKING:
 
 MONTHS_BEFORE_PLAY = (START_YEAR - HISTORY_START) * MONTHS_PER_YEAR
 SKYSCRAPER_FLATS = 6
+# How far a cell's neighbourhood reaches: what draws and keeps away buildings, the people they
+# need around them and the homes that merge are all counted this many cells out.
+NEIGHBOURHOOD_STEPS = 2
 # How far a merging home gathers its people from, and how far works that merge are counted and
 # pulled down from.
 GATHER_STEPS = 2
@@ -281,6 +287,7 @@ class _Touched:
 
 # The arrays Growth._stack lays out, left out of saves and laid out again as a game loads.
 _STACKED = (
+    "_rings",
     "_chances",
     "_lands",
     "_nearby_all",
@@ -338,12 +345,25 @@ class Growth:
         self.towns.settle(self.sending())
         # The cells last month's trade was worked out on.
         self._traded = np.zeros(0, dtype=np.intp)
-        rows, cols = grid.neighbour_index_grids()
+        # Every cell's neighbourhood: the cells up to NEIGHBOURHOOD_STEPS away.
+        self._rings = around(grid, NEIGHBOURHOOD_STEPS)
         # The kinds on ladders that follow their own ladder's points, each to its ladder's first.
         self._kind_channel = kind_channels(rule)
         channels = [*Points, *dict.fromkeys(self._kind_channel.values())]
+        # Each kind of points in every cell's whole neighbourhood, and in the cell and the cells
+        # next to it only.
         self._nearby = {
-            channel: self._neighbourhood_sum(self.points(channel), rows, cols)
+            channel: self._sum_around(self.points(channel), self._rings.index)
+            for channel in channels
+        }
+        self._nearer = {
+            channel: self._sum_around(self.points(channel), self._rings.within(1))
+            for channel in channels
+        }
+        # The same, the cells past those next to it counted FAR_SHARE as much: what draws and
+        # keeps away buildings weighs.
+        self._weighed_sums = {
+            channel: (1 - FAR_SHARE) * self._nearer[channel] + FAR_SHARE * self._nearby[channel]
             for channel in channels
         }
         self.economy = Economy(tile_map)
@@ -411,6 +431,7 @@ class Growth:
 
     def __setstate__(self, state: dict[str, object]) -> None:
         self.__dict__.update(state)
+        self._rings = around(self._grid, NEIGHBOURHOOD_STEPS)
         self._built = {kind: int(count.sum()) for kind, count in self._counts.items()}
         self._stack()
         self._reckon_everywhere()
@@ -439,24 +460,38 @@ class Growth:
             kept.setdefault(id(place.ladder.land), (place.ladder.land, place.land))
         self._land_of = tuple(kept.values())
         kinds = list(self._nearby)
-        self._nearby_all = np.stack([self._nearby[points] for points in kinds]).reshape(
-            len(kinds), size
-        )
+        self._nearby_all = np.stack(
+            [
+                *(self._nearby[points] for points in kinds),
+                *(self._nearer[points] for points in kinds),
+                *(self._weighed_sums[points] for points in kinds),
+            ]
+        ).reshape(3 * len(kinds), size)
         self._served_all = np.stack([self._served[points] for points in kinds])
         self._points_row = {points: at for at, points in enumerate(kinds)}
+        self._close_row = len(kinds)
         for at, points in enumerate(kinds):
             self._nearby[points] = self._nearby_all[at].reshape(self._grid.shape)
+            self._nearer[points] = self._nearby_all[len(kinds) + at].reshape(self._grid.shape)
+            self._weighed_sums[points] = self._nearby_all[2 * len(kinds) + at].reshape(
+                self._grid.shape
+            )
             self._served[points] = self._served_all[at]
         breedings = [self._breeding(place) for place in self._places]
-        drawn_slots = max((len(b.drawn_by) for b in breedings), default=1)
+        draws = [self._terms(b.drawn_by, b.drawn_far) for b in breedings]
+        shuns = [self._terms(b.shunned_by, b.shunned_far) for b in breedings]
+        drawn_slots = max((len(terms) for terms in draws), default=1) or 1
         served_slots = max((len(self._served_by(b)) for b in breedings), default=1)
-        shunned_slots = max((len(b.shunned_by) for b in breedings), default=1) or 1
+        shunned_slots = max((len(terms) for terms in shuns), default=1) or 1
         self._touched = {}
         for points in kinds:
             picked = [
                 row
                 for row, b in enumerate(breedings)
-                if points in b.drawn_by or points in b.shunned_by
+                if any(
+                    points in each
+                    for each in (b.drawn_by, b.drawn_far, b.shunned_by, b.shunned_far)
+                )
             ]
             drawn_by = np.zeros((len(picked), drawn_slots), dtype=np.intp)
             drawn_weights = np.zeros((len(picked), drawn_slots))
@@ -469,11 +504,11 @@ class Growth:
                 for slot, (served, weight) in enumerate(self._served_by(b).items()):
                     served_by[at, slot] = kinds.index(served)
                     served_weights[at, slot] = weight
-                for slot, (drawn, weight) in enumerate(b.drawn_by.items()):
-                    drawn_by[at, slot] = kinds.index(drawn)
+                for slot, (drawn, weight) in enumerate(draws[row]):
+                    drawn_by[at, slot] = drawn
                     drawn_weights[at, slot] = weight
-                for slot, (shunned, weight) in enumerate(b.shunned_by.items()):
-                    shunned_by[at, slot] = kinds.index(shunned)
+                for slot, (shunned, weight) in enumerate(shuns[row]):
+                    shunned_by[at, slot] = shunned
                     shunned_weights[at, slot] = weight
             self._touched[points] = _Touched(
                 places=tuple(self._places[row] for row in picked),
@@ -488,12 +523,39 @@ class Growth:
                 drawn_by=drawn_by,
                 drawn_weights=drawn_weights,
                 shunning=np.array(
-                    [at for at, row in enumerate(picked) if breedings[row].shunned_by],
-                    dtype=np.intp,
+                    [at for at, row in enumerate(picked) if shuns[row]], dtype=np.intp
                 ),
                 shunned_by=shunned_by,
                 shunned_weights=shunned_weights,
             )
+
+    def _terms(
+        self, near: Mapping[Channel, float], far: Mapping[Channel, float]
+    ) -> tuple[tuple[int, float], ...]:
+        """Points around weighed near (the cell and those next to it) and far (the ring past
+        them) as rows of the stacked sums and their weights: the far weight on the whole
+        neighbourhood, and what the near one is more on the cells close by."""
+        terms: list[tuple[int, float]] = []
+        for channel in dict.fromkeys([*near, *far]):
+            row = self._points_row[channel]
+            whole = far.get(channel, 0.0)
+            close = near.get(channel, 0.0) - whole
+            if whole == FAR_SHARE * near.get(channel, 0.0):
+                terms.append((2 * self._close_row + row, near[channel]))
+                continue
+            if whole:
+                terms.append((row, whole))
+            if close:
+                terms.append((self._close_row + row, close))
+        return tuple(terms)
+
+    def _weighed(self, terms: tuple[tuple[int, float], ...], cells: object) -> FloatArray:
+        """The points around these cells weighed by `terms` (_terms)."""
+        weights = np.array([weight for _, weight in terms])
+        rows = np.array([row for row, _ in terms], dtype=np.intp)
+        if isinstance(cells, slice):
+            return weights @ self._nearby_all[rows]
+        return weights @ self._nearby_all[rows[:, None], cells]
 
     def big_parts(self) -> list[object]:
         """What of the growth takes longest to pickle (railroads.sim.game.Game.big_parts)."""
@@ -748,10 +810,7 @@ class Growth:
     def _reckon(self, place: _Place, cells: npt.NDArray[np.intp]) -> None:
         """Works out the ladder's chances in these cells afresh."""
         breeding = self._breeding(place)
-        drawing = sum(
-            weight * self._nearby[points].ravel()[cells]
-            for points, weight in breeding.drawn_by.items()
-        )
+        drawing = self._weighed(self._terms(breeding.drawn_by, breeding.drawn_far), cells)
         served = self._served_in(breeding, cells)
         doublings = np.log2(1 + drawing)
         raw = _on_land(
@@ -759,40 +818,30 @@ class Growth:
             breeding.per_doubling * served * doublings,
             place.land[cells],
         )
-        if breeding.shunned_by:
-            raw = raw / (
-                1.0
-                + sum(
-                    weight * self._nearby[points].ravel()[cells]
-                    for points, weight in breeding.shunned_by.items()
-                )
-            )
+        shunned = self._terms(breeding.shunned_by, breeding.shunned_far)
+        if shunned:
+            raw = raw / (1.0 + self._weighed(shunned, cells))
         place.chances[cells] = raw
 
     def _reckon_everywhere(self) -> None:
         """Works out every ladder's chances in every cell afresh, as _reckon does, the doublings
         of what draws them once for all the ladders drawn alike."""
-        doublings: dict[tuple[tuple[Channel, float], ...], FloatArray] = {}
+        doublings: dict[tuple[tuple[int, float], ...], FloatArray] = {}
+        everywhere = slice(None)
         for place in self._places:
             breeding = self._breeding(place)
-            drawn_by = tuple(breeding.drawn_by.items())
-            if drawn_by not in doublings:
-                drawing = sum(weight * self._nearby[points].ravel() for points, weight in drawn_by)
-                doublings[drawn_by] = np.log2(1 + drawing)
-            served = self._served_in(breeding, slice(None))
+            drawn = self._terms(breeding.drawn_by, breeding.drawn_far)
+            if drawn not in doublings:
+                doublings[drawn] = np.log2(1 + self._weighed(drawn, everywhere))
+            served = self._served_in(breeding, everywhere)
             raw = _on_land(
-                breeding.spawn * (1 + doublings[drawn_by]),
-                breeding.per_doubling * served * doublings[drawn_by],
+                breeding.spawn * (1 + doublings[drawn]),
+                breeding.per_doubling * served * doublings[drawn],
                 place.land,
             )
-            if breeding.shunned_by:
-                raw = raw / (
-                    1.0
-                    + sum(
-                        weight * self._nearby[points].ravel()
-                        for points, weight in breeding.shunned_by.items()
-                    )
-                )
+            shunned = self._terms(breeding.shunned_by, breeding.shunned_far)
+            if shunned:
+                raw = raw / (1.0 + self._weighed(shunned, everywhere))
             place.chances[:] = raw
 
     def land(self, land: Land, cells: npt.NDArray[np.intp]) -> FloatArray:
@@ -1068,7 +1117,7 @@ class Growth:
         return meets
 
     def _turn(self, cell: Cell, ladder: Ladder, rng: np.random.Generator) -> set[Cell]:
-        neighbourhood = [cell, *self._grid.neighbours(*cell)]
+        neighbourhood = self.neighbourhood(cell)
         if ladder.skyscrapers and (built := self._skyscraper(cell, neighbourhood, ladder)):
             return built
         for small, big in reversed(list(pairwise(ladder.kinds))):
@@ -1370,7 +1419,7 @@ class Growth:
         if ladder.most_per_cell is not None and held >= ladder.most_per_cell:
             return False
         if ladder.most_nearby is not None:
-            neighbourhood = [cell, *self._grid.neighbours(*cell)]
+            neighbourhood = self.neighbourhood(cell)
             if self._around(first, neighbourhood) >= ladder.most_nearby:
                 return False
         return ladder.apart is None or not self._any_within(ladder, cell)
@@ -1536,13 +1585,20 @@ class Growth:
         if sends:
             self.towns.add(cell, float(sends))
         here = cell[0] * self._grid.cols + cell[1]
-        around = self._near[:, here]
-        flat = np.concatenate(([here], around[around < self._near.shape[1]]))
-        for kind_of, each in given:
-            self._nearby_all[self._points_row[kind_of], flat] += how_many * each
+        size = self._grid.rows * self._grid.cols
+        reached = self._rings.index[:, here]
+        inside = reached < size
+        flat = np.concatenate(([here], reached[inside]))
+        close = np.concatenate(([here], reached[inside & (self._rings.away == 1)]))
         channel = self._kind_channel.get(kind)
-        if channel is not None:
-            self._nearby_all[self._points_row[channel], flat] += how_many * value
+        changes = [*given, *([(channel, value)] if channel is not None else [])]
+        for kind_of, each in changes:
+            row = self._points_row[kind_of]
+            change = how_many * each
+            self._nearby_all[row, flat] += change
+            self._nearby_all[self._close_row + row, close] += change
+            self._nearby_all[2 * self._close_row + row, flat] += FAR_SHARE * change
+            self._nearby_all[2 * self._close_row + row, close] += (1 - FAR_SHARE) * change
         touched_by = [kind_of for kind_of, _ in given]
         if channel is not None:
             touched_by.append(channel)
@@ -1590,10 +1646,20 @@ class Growth:
         return chances
 
     @staticmethod
-    def _neighbourhood_sum(values: IntArray, rows: IntArray, cols: IntArray) -> IntArray:
-        own_rows, own_cols = np.indices(values.shape)
-        off_map = (rows == own_rows) & (cols == own_cols)
-        return values + np.where(off_map, 0, values[rows, cols]).sum(axis=0)
+    def _sum_around(values: IntArray, index: npt.NDArray[np.intp]) -> IntArray:
+        """Each cell's value and those of the cells `index` lists around it, off the map none."""
+        padded = np.append(values.ravel(), 0)
+        return values + padded[index].sum(axis=0).reshape(values.shape)
+
+    @property
+    def around(self) -> npt.NDArray[np.intp]:
+        """Every cell's neighbourhood but itself, as flat indices (NEIGHBOURHOOD_STEPS)."""
+        return self._rings.index
+
+    def neighbourhood(self, cell: Cell) -> list[Cell]:
+        """A cell and every cell up to NEIGHBOURHOOD_STEPS away, the nearest first."""
+        reached = self._grid.within(cell, NEIGHBOURHOOD_STEPS)
+        return sorted(reached, key=reached.__getitem__)
 
     def moved(self, move: Move) -> Growth:
         """A growth for the moved constructions, worked out afresh and given what this one

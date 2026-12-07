@@ -25,7 +25,7 @@ from dataclasses import fields
 from enum import Enum
 from functools import cache
 from itertools import pairwise
-from math import log2
+from math import isclose, log2
 from pathlib import Path
 
 from openpyxl import Workbook
@@ -384,14 +384,27 @@ def rules_rows() -> list[list[object]]:
     rows: list[list[object]] = [
         ["CHANCE_UNIT", ladders.CHANCE_UNIT, "ladders.py", "What a base of 1 is, a month."],
         ["BREEDING_TIMES", breeding.BREEDING_TIMES, "breeding.py", "Per doubling, x base."],
-        ["OWN_KIND_TIMES", breeding.OWN_KIND_TIMES, "breeding.py", "Own kind draws this much."],
-        ["CATEGORY_SHARE", breeding.CATEGORY_SHARE, "breeding.py", "Rest of its points."],
+        ["SERVED_OWN_TIMES", breeding.SERVED_OWN_TIMES, "breeding.py", "Works breed by own kind."],
+        [
+            "SERVED_CATEGORY_SHARE",
+            breeding.SERVED_CATEGORY_SHARE,
+            "breeding.py",
+            "Rest of industry.",
+        ],
+        ["FAR_SHARE", breeding.FAR_SHARE, "breeding.py", "Ring two cells away, x near."],
+        ["NEIGHBOURHOOD_STEPS", growth.NEIGHBOURHOOD_STEPS, "growth.py", "Cells counted around."],
         ["ANIMALS_DRAW", breeding.ANIMALS_DRAW, "breeding.py", "Animal farms draw butchers."],
         ["OPEN_FIELD", ladders.OPEN_FIELD, "ladders.py", "Fields on open flat grass."],
         ["FARMS_CROWDED_OUT", ladders.FARMS_CROWDED_OUT, "ladders.py", "Fields go here."],
         ["KEY_LEAST", growth.KEY_LEAST, "growth.py", "Oil wells, refineries kept."],
         ["CLEARING_PER_POINT", forests.CLEARING_PER_POINT, "forests.py", "A month a cell."],
         ["CLEARING_PER_MILL", forests.CLEARING_PER_MILL, "forests.py", "A month a cell."],
+        [
+            "POPULATION_PER_CLEARING_POINT",
+            forests.POPULATION_PER_CLEARING_POINT,
+            "forests.py",
+            "People a clearing point.",
+        ],
         ["SPREAD_PER_FOREST", forests.SPREAD_PER_FOREST, "forests.py", "A month a cell."],
         ["MILLS_CLOSE_BELOW", forests.MILLS_CLOSE_BELOW, "forests.py", "Forest cells around."],
         ["PRICE_POWER", tiles.PRICE_POWER, "tiles.py", "(demand / supply) ** this."],
@@ -403,8 +416,13 @@ def rules_rows() -> list[list[object]]:
     rows.append(["DRAWN_BY (points of a ladder -> what draws it)", "", "breeding.py", ""])
     rows += [[name(points), mapping(drawn), "", ""] for points, drawn in breeding.DRAWN_BY.items()]
     rows.append([])
-    rows.append(["DRAWN_BY_KIND (kind -> what draws it)", "", "breeding.py", ""])
-    rows += [[kind.value, mapping(drawn), "", ""] for kind, drawn in breeding.DRAWN_BY_KIND.items()]
+    rows.append(
+        ["FAR (points of a ladder -> its own weights two cells away)", "", "breeding.py", ""]
+    )
+    rows += [[name(points), mapping(far), "", ""] for points, far in breeding.FAR.items()]
+    rows.append([])
+    rows.append(["ALSO_DRAWN_BY (kind -> what else draws it)", "", "breeding.py", ""])
+    rows += [[kind.value, mapping(drawn), "", ""] for kind, drawn in breeding.ALSO_DRAWN_BY.items()]
     return rows
 
 
@@ -416,9 +434,14 @@ BOTH_FILL = PatternFill("solid", fgColor="F3DFA2")
 def draws_table() -> tuple[list[tuple[str, str]], list[list[object]]]:
     """Every ladder against everything around that draws it or keeps it away, as in a
     White-Engelen land-use model: a weight above nothing draws it (breeding_of's drawn_by), below
-    nothing keeps it away (its shunned_by, which its whole chance is divided by)."""
+    nothing keeps it away (its shunned_by, which its whole chance is divided by), near and, where
+    it is not FAR_SHARE as much, two cells away (drawn_far, shunned_far)."""
     bred = [(ladder, breeding_of(ladder, ladders.POINTS)) for ladder in ladders.LADDERS]
-    seen = {channel: None for _, each in bred for channel in (*each.drawn_by, *each.shunned_by)}
+    seen = {
+        channel: None
+        for _, each in bred
+        for channel in (*each.drawn_by, *each.shunned_by, *each.drawn_far, *each.shunned_far)
+    }
     channels = sorted(seen, key=lambda c: (isinstance(c, BuildingKind), name(c)))
     columns = [("comes up", "The first kind of each ladder.")] + [
         (
@@ -433,7 +456,10 @@ def draws_table() -> tuple[list[tuple[str, str]], list[list[object]]]:
         [
             ladder.kinds[0].value,
             *(
-                draw_cell(each.drawn_by.get(channel), each.shunned_by.get(channel))
+                draw_cell(
+                    each.drawn_by.get(channel, 0.0) - each.shunned_by.get(channel, 0.0),
+                    each.drawn_far.get(channel, 0.0) - each.shunned_far.get(channel, 0.0),
+                )
                 for channel in channels
             ),
         ]
@@ -442,12 +468,12 @@ def draws_table() -> tuple[list[tuple[str, str]], list[list[object]]]:
     return columns, rows
 
 
-def draw_cell(draws: float | None, shuns: float | None) -> object:
-    """A weight that draws, minus one that keeps away, or both written out where the same
-    points do both, as people do for steel mills."""
-    if draws and shuns:
-        return f"+{draws:g} / -{shuns:g}"
-    return draws or (-shuns if shuns else None)
+def draw_cell(near: float, far: float) -> object:
+    """A weight that draws, or below nothing one that keeps away, or both rings written out where
+    the ring two cells away is not FAR_SHARE as much, as heavy industry for homes."""
+    if isclose(far, breeding.FAR_SHARE * near):
+        return near or None
+    return f"{near:+g} near, {far:+g} far"
 
 
 def colour_draws(sheet: object) -> None:

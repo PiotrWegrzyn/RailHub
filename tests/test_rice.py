@@ -98,10 +98,13 @@ def test_a_house_eats_the_rice_a_station_brings() -> None:
 
 
 @pytest.mark.parametrize(("people", "opens"), [(SUSHI_TOWN - 1, False), (SUSHI_TOWN, True)])
-def test_a_sushi_hut_opens_only_where_twenty_people_live_around(people: int, opens: bool) -> None:
+def test_a_sushi_hut_opens_only_where_sushi_town_people_live_around(
+    people: int, opens: bool
+) -> None:
     constructions = Constructions(at_latitude(34.5, 35.5))
-    for cell, houses in zip(((5, 5), (5, 4), (5, 6), (4, 5)), (6, 6, 6, people - 18), strict=True):
-        build(constructions, cell, BuildingKind.HOUSE, houses)
+    cells = [(5, 5), *constructions.tile_map.grid.neighbours(5, 5)]
+    for index, cell in enumerate(cells):
+        build(constructions, cell, BuildingKind.HOUSE, min(6, max(0, people - 6 * index)))
 
     chance = Growth(constructions, NO_TRADE).chances(SUSHI_HUTS)[5, 5]
 

@@ -9,9 +9,9 @@ from builders import flat_map, layer
 from railroads.sim.breeding import (
     AIRCRAFT_DRAW,
     BREEDING_TIMES,
-    CATEGORY_SHARE,
-    OWN_KIND_TIMES,
-    PORTS_DRAW,
+    DRAWN_BY,
+    SERVED_CATEGORY_SHARE,
+    SERVED_OWN_TIMES,
     breeding_of,
 )
 from railroads.sim.constructions import CELL_SPACE, Building, BuildingKind, Constructions
@@ -20,10 +20,12 @@ from railroads.sim.grids import Cell
 from railroads.sim.growth import Growth, _allowed, _on_land
 from railroads.sim.ladder_types import Merge
 from railroads.sim.ladders import (
+    ALSO_GIVES,
     BAKERIES,
     CHANCE_UNIT,
     FACTORIES,
     FARMS,
+    FARMS_CROWDED_OUT,
     FOOD_PLANTS,
     FOOD_TOWN,
     LADDERS,
@@ -126,10 +128,19 @@ def test_houses_nobody_serves_leave_the_base_chance_raised_by_the_people_around(
     build(constructions, (8, 3), BuildingKind.FLATS, 1)
     neighbour = tile_map.grid.neighbours(5, 5)[0]
 
+    weights = DRAWN_BY[Points.POPULATION]
+    offices = ALSO_GIVES[BuildingKind.FLATS][Points.CORPORATE]
+
     chances = Growth(constructions, NO_TRADE).chances(TOWNS)
 
-    for cell, people in (((5, 5), 2), (neighbour, 2), ((5, 8), 0), ((8, 3), 16)):
-        drawn = CHANCE_UNIT * TOWNS.base * (1 + np.log2(1 + 7 * people))
+    for cell, people, corporate in (
+        ((5, 5), 2, 0),
+        (neighbour, 2, 0),
+        ((5, 8), 0, 0),
+        ((8, 3), 16, offices),
+    ):
+        drawing = weights[Points.POPULATION] * people + weights[Points.CORPORATE] * corporate
+        drawn = CHANCE_UNIT * TOWNS.base * (1 + np.log2(1 + drawing))
         assert chances[cell] == pytest.approx(drawn)
 
 
@@ -205,8 +216,10 @@ def test_houses_coming_up_in_one_cell_spread_over_it_and_its_neighbours() -> Non
     assert len(changed) > 3
 
 
-@pytest.mark.parametrize(("houses", "pulled_down"), [(4, False), (5, True)])
-def test_five_people_nearby_crowd_out_a_farm(houses: int, pulled_down: bool) -> None:
+@pytest.mark.parametrize(
+    ("houses", "pulled_down"), [(FARMS_CROWDED_OUT - 1, False), (FARMS_CROWDED_OUT, True)]
+)
+def test_enough_people_nearby_crowd_out_a_farm(houses: int, pulled_down: bool) -> None:
     tile_map = make_map()
     constructions = Constructions(tile_map)
     build(constructions, (5, 5), BuildingKind.FARM, 1)
@@ -238,8 +251,10 @@ def test_a_town_crowds_out_potato_farms_as_well() -> None:
     assert growth.count(BuildingKind.POTATO_FARM)[5, 5] == 0
 
 
-@pytest.mark.parametrize(("houses", "grows"), [(4, True), (5, False)])
-def test_farms_never_grow_where_five_people_live_nearby(houses: int, grows: bool) -> None:
+@pytest.mark.parametrize(
+    ("houses", "grows"), [(FARMS_CROWDED_OUT - 1, True), (FARMS_CROWDED_OUT, False)]
+)
+def test_farms_never_grow_where_enough_people_live_nearby(houses: int, grows: bool) -> None:
     tile_map = make_map()
     constructions = Constructions(tile_map)
     first, second = tile_map.grid.neighbours(5, 5)[:2]
@@ -294,43 +309,46 @@ def test_sixteen_houses_nearby_let_six_make_way_for_a_tenement_the_cells_own_fir
     assert growth.nearby()[5, 5] == 16
 
 
-def test_five_houses_nearby_are_not_enough_to_merge() -> None:
+def test_a_house_short_of_a_merge_nearby_is_not_enough() -> None:
     tile_map = make_map()
     constructions = Constructions(tile_map)
     neighbours = tile_map.grid.neighbours(5, 5)
+    short = TOWNS.merges[BuildingKind.HOUSE].needed - 1
     build(constructions, (5, 5), BuildingKind.HOUSE, 2)
-    build(constructions, neighbours[0], BuildingKind.HOUSE, 2)
-    build(constructions, neighbours[1], BuildingKind.HOUSE, 1)
+    for index, near in enumerate(neighbours[: (short - 2 + 1) // 2]):
+        build(constructions, near, BuildingKind.HOUSE, min(2, short - 2 - 2 * index))
     growth = Growth(constructions)
 
     changed = growth._turn((5, 5), TOWNS, np.random.default_rng(0))
 
     assert changed <= {(5, 5), *neighbours}
-    assert growth.count(BuildingKind.HOUSE).sum() == 6
+    assert growth.count(BuildingKind.HOUSE).sum() == short + 1
     assert growth.count(BuildingKind.TENEMENT).sum() == 0
 
 
-def test_six_houses_in_a_cell_and_its_neighbours_merge_into_a_tenement() -> None:
+def test_enough_houses_in_a_cell_and_its_neighbours_merge_into_a_tenement() -> None:
     tile_map = make_map()
     constructions = Constructions(tile_map)
     neighbours = tile_map.grid.neighbours(5, 5)
-    build(constructions, (5, 5), BuildingKind.HOUSE, 2)
-    for near in neighbours[:4]:
+    merge = TOWNS.merges[BuildingKind.HOUSE]
+    build(constructions, (5, 5), BuildingKind.HOUSE, 3)
+    for near in neighbours[: merge.needed - 3]:
         build(constructions, near, BuildingKind.HOUSE, 1)
     growth = Growth(constructions)
 
     growth._turn((5, 5), TOWNS, np.random.default_rng(0))
 
-    assert growth.count(BuildingKind.HOUSE).sum() == 0
+    assert growth.count(BuildingKind.HOUSE).sum() == merge.needed - merge.pulled_down
     assert growth.count(BuildingKind.TENEMENT)[5, 5] == 1
 
 
-def test_five_tenements_nearby_make_flats_of_the_nearest_houses_and_leave_them_standing() -> None:
+def test_enough_tenements_nearby_make_flats_of_the_nearest_houses_and_leave_them_standing() -> None:
     tile_map = make_map()
     constructions = Constructions(tile_map)
     first, *others = tile_map.grid.neighbours(5, 5)[:5]
+    tenements = TOWNS.merges[BuildingKind.TENEMENT].needed
     build(constructions, (5, 5), BuildingKind.TENEMENT, 3)
-    build(constructions, first, BuildingKind.TENEMENT, 2)
+    build(constructions, first, BuildingKind.TENEMENT, tenements - 3)
     for near in others:
         build(constructions, near, BuildingKind.HOUSE, 6)
     growth = Growth(constructions)
@@ -338,9 +356,9 @@ def test_five_tenements_nearby_make_flats_of_the_nearest_houses_and_leave_them_s
     growth._turn((5, 5), TOWNS, np.random.default_rng(0))
 
     assert growth.count(BuildingKind.FLATS)[5, 5] == 1
-    assert growth.count(BuildingKind.TENEMENT).sum() == 5
+    assert growth.count(BuildingKind.TENEMENT).sum() == tenements
     assert growth.count(BuildingKind.HOUSE).sum() == 24 - 16
-    assert growth.points().sum() == 16 + 5 * 6 + 8
+    assert growth.points().sum() == 16 + tenements * 6 + 8
 
 
 def test_a_merge_that_would_not_fit_leaves_the_houses_standing_and_a_house_spills() -> None:
@@ -369,7 +387,7 @@ def industry_trade(tile_map: TileMap, cell: tuple[int, int]) -> Trade:
 
 
 @pytest.mark.parametrize(("people", "industry"), [(0, 0), (6, 0), (0, 1)])
-def test_a_served_factory_breeds_by_the_factories_around_it_and_a_tenth_as_much_by_industry(
+def test_a_served_factory_breeds_by_its_own_kind_and_a_tenth_as_much_by_industry(
     people: int, industry: int
 ) -> None:
     tile_map = make_map()
@@ -387,8 +405,8 @@ def test_a_served_factory_breeds_by_the_factories_around_it_and_a_tenth_as_much_
     growth._count_served(industry_trade(tile_map, (5, 5)))
 
     steel = industry * growth.rule.points[BuildingKind.STEEL_MILL][1]
-    drawing = people + 1.5 * (OWN_KIND_TIMES * value + CATEGORY_SHARE * (value + steel))
-    served = (OWN_KIND_TIMES + CATEGORY_SHARE) * value
+    drawing = people + value + steel
+    served = (SERVED_OWN_TIMES + SERVED_CATEGORY_SHARE) * value
     raised = (breeding.spawn + breeding.per_doubling * served) * np.log2(1 + drawing)
     assert points == Points.INDUSTRY
     assert growth.chances(FACTORIES)[5, 5] == pytest.approx(
@@ -775,7 +793,7 @@ def test_soldiers_never_starve_to_death() -> None:
 
 
 @pytest.mark.parametrize("houses", [1, 4])
-def test_a_steel_mill_is_drawn_by_people_but_as_many_times_less_likely_as_one_plus_them(
+def test_a_steel_mill_is_as_many_times_less_likely_as_one_plus_the_people_beside_it(
     houses: int,
 ) -> None:
     tile_map = make_map()
@@ -785,27 +803,43 @@ def test_a_steel_mill_is_drawn_by_people_but_as_many_times_less_likely_as_one_pl
 
     crowded = Growth(constructions, NO_TRADE).chances(STEEL_MILLS)[5, 5]
 
-    assert crowded == pytest.approx(alone * (1 + np.log2(1 + houses)) / (1 + houses))
+    assert crowded == pytest.approx(alone / (1 + houses))
 
 
-def test_gasworks_are_drawn_by_industry_and_dairies_by_people_twice() -> None:
+def test_heavy_industry_is_kept_away_by_people_and_other_works_are_drawn_by_them() -> None:
     (gasworks,) = [ladder for ladder in LADDERS if ladder.kinds[0] == BuildingKind.GASWORKS]
     (dairies,) = [ladder for ladder in LADDERS if ladder.kinds[0] == BuildingKind.DAIRY]
 
     gas = breeding_of(gasworks, POINTS)
     milk = breeding_of(dairies, POINTS)
 
-    assert gas.drawn_by == {
-        Points.INDUSTRY: CATEGORY_SHARE,
-        Points.TRADE: PORTS_DRAW,
-        BuildingKind.GASWORKS: OWN_KIND_TIMES,
-    }
-    assert gas.shunned_by == {Points.POPULATION: 1.0}
-    assert milk.drawn_by == {
-        Points.POPULATION: 2.0,
-        Points.INDUSTRY: CATEGORY_SHARE,
-        BuildingKind.DAIRY: OWN_KIND_TIMES,
-    }
+    assert Points.POPULATION in gas.shunned_by
+    assert Points.POPULATION not in gas.drawn_by
+    assert Points.POPULATION in milk.drawn_by
+    assert gas.drawn_by.keys() >= {Points.INDUSTRY, Points.TRADE}
+    assert milk.drawn_by.keys() >= {Points.INDUSTRY, Points.TRADE}
+
+
+def two_steps_away(tile_map: TileMap, cell: tuple[int, int]) -> tuple[int, int]:
+    near = {cell, *tile_map.grid.neighbours(*cell)}
+    return min(
+        {far for here in near for far in tile_map.grid.neighbours(*here)} - near,
+    )
+
+
+@pytest.mark.parametrize(("steps", "draws"), [(1, False), (2, True)])
+def test_a_steel_mill_keeps_homes_away_beside_it_and_draws_them_from_further(
+    steps: int, draws: bool
+) -> None:
+    tile_map = make_map()
+    alone = Growth(Constructions(tile_map), NO_TRADE).chances(TOWNS)[5, 5]
+    constructions = Constructions(tile_map)
+    mill = tile_map.grid.neighbours(5, 5)[0] if steps == 1 else two_steps_away(tile_map, (5, 5))
+    build(constructions, mill, BuildingKind.STEEL_MILL, 1)
+
+    near_mill = Growth(constructions, NO_TRADE).chances(TOWNS)[5, 5]
+
+    assert bool(near_mill > alone) is draws
 
 
 def test_bakeries_give_food_points_but_come_up_and_breed_like_works() -> None:
@@ -829,22 +863,29 @@ def test_homes_are_pulled_to_towns_by_their_own_chance_per_doubling_not_their_ba
     assert pull != pytest.approx(BREEDING_TIMES * CHANCE_UNIT * TOWNS.base)
 
 
-def test_a_served_sawmill_breeds_sawmills_far_more_than_brickworks() -> None:
+def test_a_served_sawmill_breeds_sawmills_far_more_than_other_works() -> None:
     tile_map = make_map()
     constructions = Constructions(tile_map)
     build(constructions, (5, 5), BuildingKind.SAWMILL, 1)
     growth = Growth(constructions, NO_TRADE)
     sawmills = next(ladder for ladder in LADDERS if ladder.kinds[0] == BuildingKind.SAWMILL)
-    bricks = next(ladder for ladder in LADDERS if ladder.kinds[0] == BuildingKind.BRICKWORKS)
+    furniture = next(
+        ladder for ladder in LADDERS if ladder.kinds[0] == BuildingKind.FURNITURE_MAKER
+    )
+    ladders = (sawmills, furniture)
+    unserved = [growth.chances(ladder)[5, 5] for ladder in ladders]
     cells = np.array([np.ravel_multi_index((5, 5), tile_map.grid.shape)])
     one = {BuildingKind.SAWMILL: np.ones(1)}
     nothing = {BuildingKind.SAWMILL: np.zeros(1)}
 
     growth._count_served(Trade(cells, one, one, nothing, nothing))
 
-    sawmill_raise = growth.chances(sawmills)[5, 5] / sawmills.land.weights(tile_map)[5, 5]
-    brick_raise = growth.chances(bricks)[5, 5] / bricks.land.weights(tile_map)[5, 5]
-    assert sawmill_raise / sawmills.base > 50 * brick_raise / bricks.base
+    sawmill, other = (
+        (growth.chances(ladder)[5, 5] - before) / breeding_of(ladder, POINTS).per_doubling
+        for ladder, before in zip(ladders, unserved, strict=True)
+    )
+    own_and_category = SERVED_OWN_TIMES + SERVED_CATEGORY_SHARE
+    assert sawmill / other == pytest.approx(own_and_category / SERVED_CATEGORY_SHARE)
 
 
 def test_a_big_furniture_maker_counts_as_furniture_makers_around_it() -> None:
