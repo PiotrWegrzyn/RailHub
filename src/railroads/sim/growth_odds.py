@@ -6,7 +6,8 @@ around, the needs and the player's buildings), none where the ladder's caps leav
 more, cut by the land's open field where something stands on open grassland, and none anywhere
 while the ladder has not opened, the map holds as many as it may or nothing on it makes the main
 inputs. A year is twelve such months, and the map's count a year the sum of every cell's chances:
-the most to expect, as a turn may merge or join buildings instead, or find no room."""
+the most to expect, as one that comes up may merge or join with others of its kind, or find no
+room."""
 
 from dataclasses import dataclass, fields, replace
 from itertools import pairwise
@@ -14,7 +15,6 @@ from itertools import pairwise
 import numpy as np
 
 from railroads.sim.clock import MONTHS_PER_YEAR
-from railroads.sim.constructions import BuildingKind
 from railroads.sim.events import military_growth
 from railroads.sim.grids import Cell, FloatArray
 from railroads.sim.growth import Growth, inputs_of, ladder_open
@@ -100,22 +100,19 @@ def why_not_here(growth: Growth, ladder: Ladder, cell: Cell) -> list[str]:
     return reasons
 
 
-def turn_instead(growth: Growth, ladder: Ladder, cell: Cell) -> str | None:
-    """What a turn of the ladder in a cell does instead of putting up one more, if anything."""
-    neighbourhood = [cell, *growth.grid.neighbours(*cell)]
-
-    def around(kind: BuildingKind) -> int:
-        return sum(int(growth.count(kind)[near]) for near in neighbourhood)
-
-    for small, big in reversed(list(pairwise(ladder.kinds))):
-        merge = ladder.merges.get(small)
-        if merge is not None and around(small) >= merge.needed:
-            gone = times_over(small.value, merge.pulled_down)
-            return f"A turn here merges {gone} into {_a(big.value)}."
+def one_more_makes(growth: Growth, ladder: Ladder, cell: Cell) -> str | None:
+    """What one more of the ladder's first kind coming up in a cell makes with those of its kind
+    within two hexes once it stands (Growth._merged_after), if anything."""
+    first = ladder.kinds[0]
+    standing = 1 + sum(int(growth.count(first)[near]) for near in growth.neighbourhood(cell))
+    merge = ladder.merges.get(first)
+    if merge is not None and standing >= merge.needed:
+        merged = times_over(first.value, merge.pulled_down)
+        return f"One more here merges {merged} into {_a(ladder.kinds[1].value)}."
     join = ladder.joins
-    if join is not None and around(ladder.kinds[0]) >= join.needed:
-        joined = times_over(ladder.kinds[0].value, join.needed)
-        return f"A turn here joins {joined} into {_a(join.into.value)}."
+    if join is not None and standing >= join.needed:
+        joined = times_over(first.value, join.needed)
+        return f"One more here joins {joined} into {_a(join.into.value)}."
     return None
 
 

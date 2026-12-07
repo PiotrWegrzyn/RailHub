@@ -545,8 +545,8 @@ PORTS = Ladder(
     one_per_cell=True,
 )
 
-# FISHERIES_PER_PORT fisheries in a cell and the cells next to it join into a port, however few
-# live there, in a cell without one.
+# FISHERIES_PER_PORT fisheries within two hexes join into a port, however few live there, in a
+# cell without one.
 FISHERIES_PER_PORT = 4
 
 # Fisheries grow on the shore like farms on fields, mostly by the sea and far less by lakes and
