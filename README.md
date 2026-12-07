@@ -529,10 +529,10 @@ than dry land unless a row names it:
 | Mint | 0.000037 + (0.000037 + 0.00015 per satisfied point) | population x2, corporate; kept off by heavy industry | 35 population | 10 cells apart, one per 40,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
 | Piano factory | 0.000003 + (0.000003 + 0.000012 per satisfied point (piano factory x10, industry x0.1)) | population, ore x2, industry, trade x4, military | 35 population | from 1820, 10 cells apart, one per 40,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
 | Fashion house | 0.000003 + (0.000003 + 0.000012 per satisfied point) | population x2, corporate; kept off by heavy industry | 35 population | from 1858, 10 cells apart, one per 40,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
-| Car dealer | 0.00000075 + (0.00000075 + 0.000003 per satisfied point) | population x2, corporate; kept off by heavy industry | 35 population | one per 16,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
+| Car dealer | 0.00000075 + (0.00000075 + 0.000003 per satisfied point) | population x2, corporate; kept off by heavy industry | 65 population | one per 16,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
 | Military outpost, military base, headquarters | 0.0000011 + (0.0000011 + 0.0000045 per satisfied point) | military; kept off by population |  | from 1800 | forest x6, only over garrison deposits |
 | Gun factory, big gun factory, mega gun factory | 0.0000002 + (0.0000002 + 0.00000081 per satisfied point (gun factory x10, industry x0.1)) | population, ore x2, industry, trade x4, military |  | from 1800, one per 26,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
-| Airport | 0.00000075 + (0.00000075 + 0.000003 per satisfied point) | population x2, aircraft factory x20 | 35 population | from 1920, one per 20,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
+| Airport | 0.00000075 + (0.00000075 + 0.000003 per satisfied point) | population x2, aircraft factory x20 | 65 population | from 1920, one per 20,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
 | Church, basilica, cathedral, St. Peter's Basilica | 0.0000037 + (0.0000037 + 0.000015 per satisfied point) | population x2; kept off by heavy industry | 15 population | 1 a cell, 4 cells apart | none in mountains |
 | Beekeeper | 0.000000026 + (0.000000026 + 0.00000011 per satisfied point) | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population | 1 a cell, 1 a neighbourhood | none on barren, forest x0.4, none in mountains, cold x0.1 |
 | Bakery, big bakery, mega bakery | 0.00000019 + (0.00000019 + 0.00000077 per satisfied point) | population, food x2; kept off by ore, heavy industry x2 |  |  | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
@@ -1058,7 +1058,7 @@ city from 65 and a metropolis from 100. The town food makers, brewers, distiller
 potters, sculptors, chocolate makers, shoe factories and ports need a village; taverns, saddlers,
 sushi huts and the makers of luxury goods (carpets, perfume, crystal, mirrors, clocks) a town, as
 a church does; jewellers, piano factories, mints, fashion houses, hotels, manors, theatres,
-hospitals, clubs, airports and car dealers a city. Sake breweries open only once rice
+hospitals and clubs a city; airports and car dealers a big city. Sake breweries open only once rice
 grows on the map. Chemical, nitrogen, plastics, appliance and electronics works need 4 industry
 points nearby, tool and machine works 3, and car, tank and aircraft factories 9.
 Heavy industry keeps out of towns: its chance is divided by one plus the people around it, and
@@ -1096,7 +1096,7 @@ and 200), cars from the fourth era, and tanks and planes from the fifth (outpost
 planes).
 
 Gun factories open from 1800 where there is industry, one per 26,000 land cells. Aircraft and tank factories open with the fifth era (about 1933),
-one per 40,000 land cells each. Airports open from 1920 in cities,
+one per 40,000 land cells each. Airports open from 1920 in big cities,
 one per 20,000 land cells; each sends and wants 120 passengers and 60 pieces of mail.
 
 ### Novelties
