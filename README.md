@@ -584,9 +584,10 @@ camps keep to three per neighbourhood, mines to eight, and ports to one a cell. 
 in a cell and the cells next to it join into a port in a cell without one, checked every new
 year. Factories, mills and mines open mostly by
 chance, with only a weak pull towards their own kind, so they spread out across the land while
-houses gather into towns. On its turn a ladder builds its
-first kind, unless it can merge: 9 houses nearby make a tenement and six tenements a block of
-flats. A home that merges gathers as many people as it houses from the homes up to 2 hexes away,
+houses gather into towns. Wherever a building is about to come up, on a turn of its ladder,
+from a supply level or to keep a map's least, it looks at what stands within 2 hexes and, if
+enough of its kind stand there, comes up as the next size instead, taking in as many as the
+merge says: 9 houses nearby make a tenement and six tenements a block of flats. A home that merges gathers as many people as it houses from the homes up to 2 hexes away,
 the smallest first and the nearest first: a block of flats takes 16 houses before it takes a
 tenement, so the kind it grew from stays standing while smaller homes are left. Works merge with
 their kind up to 2 hexes away: three works make a big one and two big ones a mega one, each making
