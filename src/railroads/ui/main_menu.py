@@ -110,22 +110,43 @@ def map_note(choice: MapChoice) -> str:
     return f"About {area:,.0f} km² to start, in {counted(len(START_LOTS))} hexagonal lots. {baked.about}"
 
 
-def price_label(difficulty: Difficulty) -> str:
-    """A difficulty's prices against a normal game's: x1.00, or x1.25 (+0.25)."""
-    factor = PRICE_FACTORS[difficulty]
-    change = PRICE_FACTORS[difficulty] - PRICE_FACTORS[Difficulty.NORMAL]
-    shown = f"x{factor:.2f}"
-    return shown if not change else f"{shown} ({change:+.2f})"
+def pay_label(difficulty: Difficulty) -> str:
+    """What goods pay at a difficulty against a normal game: 25% more, normal prices or 25% less."""
+    change = PRICE_FACTORS[difficulty] / PRICE_FACTORS[Difficulty.NORMAL] - 1
+    if not change:
+        return "normal prices"
+    return f"{abs(change):.0%} {'more' if change > 0 else 'less'}"
 
 
-def difficulty_text(difficulty: Difficulty) -> str:
-    """What a difficulty sets, for the new game page."""
-    return (
-        f"Prices {price_label(difficulty)}: goods pay that many times the prices of a normal "
-        f"game, all game. You start with {dollars(START_CASHES[difficulty])}. "
-        f"Your company must be worth {dollars(TARGETS[difficulty])} on 1 January {END_YEAR}. Cash below "
-        f"nothing for {BANKRUPT_MONTHS} months in a row ends the game."
-    )
+def difficulty_figures(difficulty: Difficulty) -> list[tuple[str, str, str, str]]:
+    """What a difficulty sets, as the new game page shows it: the icon, label, value and meaning
+    of each figure."""
+    return [
+        (
+            fa.ICON_FA_TAG,
+            "Goods pay",
+            pay_label(difficulty),
+            "What every good pays at a station against a normal game, for the whole game.",
+        ),
+        (
+            fa.ICON_FA_MONEY_BILL,
+            "Start cash",
+            dollars(START_CASHES[difficulty]),
+            "The cash your company starts with.",
+        ),
+        (
+            fa.ICON_FA_UNIVERSITY,
+            f"Goal for {END_YEAR}",
+            dollars(TARGETS[difficulty]),
+            (
+                f"What your company must be worth on 1 January {END_YEAR}: its cash less debt,"
+                " its shares and half of what its stations, track and trains would cost today."
+            ),
+        ),
+    ]
+
+
+BANKRUPTCY_NOTE = f"Cash below nothing for {BANKRUPT_MONTHS} months in a row ends the game."
 
 
 @dataclass
@@ -318,12 +339,18 @@ class MainMenu:
         imgui.text("Difficulty")
         for index, difficulty in enumerate(Difficulty):
             if index:
-                imgui.same_line()
-            label = f"{difficulty.value} {price_label(difficulty)}"
-            if imgui.radio_button(label, self.difficulty == difficulty):
+                imgui.same_line(0, 18)
+            if imgui.radio_button(difficulty.value, self.difficulty == difficulty):
                 self.choose_difficulty(difficulty)
+        gap = imgui.get_style().item_spacing.x
+        figures = difficulty_figures(self.difficulty)
+        width = (MENU_WIDTH - gap * (len(figures) - 1)) / len(figures)
+        for index, (icon, label, value, what) in enumerate(figures):
+            if index:
+                imgui.same_line()
+            kit.stat_tile(icon, label, value, width, what)
         imgui.push_text_wrap_pos(imgui.get_cursor_pos_x() + MENU_WIDTH)
-        imgui.text_disabled(difficulty_text(self.difficulty))
+        imgui.text_disabled(BANKRUPTCY_NOTE)
         imgui.pop_text_wrap_pos()
         imgui.spacing()
 
