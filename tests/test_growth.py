@@ -299,7 +299,7 @@ def test_sixteen_houses_nearby_let_six_make_way_for_a_tenement_the_cells_own_fir
     build(constructions, neighbours[2], BuildingKind.HOUSE, 3)
     growth = Growth(constructions)
 
-    changed = growth._turn((5, 5), TOWNS, np.random.default_rng(0))
+    changed = growth._merged_after((5, 5), TOWNS, BuildingKind.HOUSE)
 
     houses = growth.count(BuildingKind.HOUSE)
     assert changed == {(5, 5), neighbours[0]}
@@ -319,10 +319,10 @@ def test_a_house_short_of_a_merge_nearby_is_not_enough() -> None:
         build(constructions, near, BuildingKind.HOUSE, min(2, short - 2 - 2 * index))
     growth = Growth(constructions)
 
-    changed = growth._turn((5, 5), TOWNS, np.random.default_rng(0))
+    changed = growth._merged_after((5, 5), TOWNS, BuildingKind.HOUSE)
 
-    assert changed <= {(5, 5), *neighbours}
-    assert growth.count(BuildingKind.HOUSE).sum() == short + 1
+    assert changed == set()
+    assert growth.count(BuildingKind.HOUSE).sum() == short
     assert growth.count(BuildingKind.TENEMENT).sum() == 0
 
 
@@ -336,7 +336,7 @@ def test_enough_houses_in_a_cell_and_its_neighbours_merge_into_a_tenement() -> N
         build(constructions, near, BuildingKind.HOUSE, 1)
     growth = Growth(constructions)
 
-    growth._turn((5, 5), TOWNS, np.random.default_rng(0))
+    growth._merged_after((5, 5), TOWNS, BuildingKind.HOUSE)
 
     assert growth.count(BuildingKind.HOUSE).sum() == merge.needed - merge.pulled_down
     assert growth.count(BuildingKind.TENEMENT)[5, 5] == 1
@@ -353,7 +353,7 @@ def test_enough_tenements_nearby_make_flats_of_the_nearest_houses_and_leave_them
         build(constructions, near, BuildingKind.HOUSE, 6)
     growth = Growth(constructions)
 
-    growth._turn((5, 5), TOWNS, np.random.default_rng(0))
+    growth._merged_after((5, 5), TOWNS, BuildingKind.TENEMENT)
 
     assert growth.count(BuildingKind.FLATS)[5, 5] == 1
     assert growth.count(BuildingKind.TENEMENT).sum() == tenements
@@ -361,21 +361,34 @@ def test_enough_tenements_nearby_make_flats_of_the_nearest_houses_and_leave_them
     assert growth.points().sum() == 16 + tenements * 6 + 8
 
 
-def test_a_merge_that_would_not_fit_leaves_the_houses_standing_and_a_house_spills() -> None:
+def test_a_merge_that_would_not_fit_leaves_the_houses_standing() -> None:
     tile_map = make_map()
     constructions = Constructions(tile_map)
     build(constructions, (5, 5), BuildingKind.FACTORY, 2)
-    neighbours = tile_map.grid.neighbours(5, 5)
-    for near in neighbours[:4]:
+    for near in tile_map.grid.neighbours(5, 5)[:4]:
         build(constructions, near, BuildingKind.HOUSE, 6)
     growth = Growth(constructions)
 
-    changed = growth._turn((5, 5), TOWNS, np.random.default_rng(0))
+    changed = growth._merged_after((5, 5), TOWNS, BuildingKind.HOUSE)
 
-    assert len(changed) == 1
-    assert changed <= set(neighbours[4:])
-    assert growth.count(BuildingKind.HOUSE).sum() == 25
+    assert changed == set()
+    assert growth.count(BuildingKind.HOUSE).sum() == 24
     assert growth.count(BuildingKind.TENEMENT).sum() == 0
+
+
+def test_a_turn_that_puts_up_the_last_house_a_tenement_needs_merges_them_into_one() -> None:
+    tile_map = make_map()
+    constructions = Constructions(tile_map)
+    merge = TOWNS.merges[BuildingKind.HOUSE]
+    build(constructions, (5, 5), BuildingKind.HOUSE, 2)
+    for near in tile_map.grid.neighbours(5, 5)[: merge.needed - 3]:
+        build(constructions, near, BuildingKind.HOUSE, 1)
+    growth = Growth(constructions)
+
+    growth._turn((5, 5), TOWNS, np.random.default_rng(0))
+
+    assert growth.count(BuildingKind.TENEMENT).sum() == 1
+    assert growth.count(BuildingKind.HOUSE).sum() == merge.needed - merge.pulled_down
 
 
 def industry_trade(tile_map: TileMap, cell: tuple[int, int]) -> Trade:
@@ -426,15 +439,15 @@ def test_factories_two_hexes_apart_merge_and_three_hexes_apart_do_not() -> None:
             build(constructions, cell, BuildingKind.FACTORY, 1)
     merged, apart = Growth(near), Growth(far)
 
-    merged._turn((5, 5), FACTORIES, np.random.default_rng(0))
-    apart._turn((5, 5), FACTORIES, np.random.default_rng(0))
+    merged._merged_after((5, 5), FACTORIES, BuildingKind.FACTORY)
+    apart._merged_after((5, 5), FACTORIES, BuildingKind.FACTORY)
 
     assert merged.count(BuildingKind.BIG_FACTORY)[5, 5] == 1
     assert merged.count(BuildingKind.FACTORY).sum() == 0
     assert apart.count(BuildingKind.BIG_FACTORY).sum() == 0
 
 
-def test_three_factories_merge_into_a_big_factory_on_a_factory_turn() -> None:
+def test_three_factories_merge_into_a_big_factory_once_the_last_comes_up() -> None:
     tile_map = make_map()
     constructions = Constructions(tile_map)
     neighbour = tile_map.grid.neighbours(5, 5)[0]
@@ -442,7 +455,7 @@ def test_three_factories_merge_into_a_big_factory_on_a_factory_turn() -> None:
     build(constructions, neighbour, BuildingKind.FACTORY, 2)
     growth = Growth(constructions)
 
-    changed = growth._turn((5, 5), FACTORIES, np.random.default_rng(0))
+    changed = growth._merged_after((5, 5), FACTORIES, BuildingKind.FACTORY)
 
     assert changed == {(5, 5), neighbour}
     assert growth.count(BuildingKind.BIG_FACTORY)[5, 5] == 1
@@ -465,7 +478,7 @@ def test_six_blocks_of_flats_nearby_put_up_a_skyscraper_of_their_people() -> Non
     block = dict(gives(BuildingKind.FLATS))
     left = 6 - math.ceil(skyscraper[Points.POPULATION] / block[Points.POPULATION])
 
-    changed = growth._turn((5, 5), TOWNS, np.random.default_rng(0))
+    changed = growth._merged_after((5, 5), TOWNS, BuildingKind.FLATS)
 
     assert (5, 5) in changed
     assert growth.count(BuildingKind.SKYSCRAPER)[5, 5] == 1
@@ -493,7 +506,7 @@ def test_a_skyscraper_gathers_its_people_from_houses_and_tenements_before_flats(
     people = dict(gives(BuildingKind.SKYSCRAPER))[Points.POPULATION]
     tenements = math.ceil((people - from_houses) / POINTS[BuildingKind.TENEMENT][1])
 
-    growth._turn((5, 5), TOWNS, np.random.default_rng(0))
+    growth._merged_after((5, 5), TOWNS, BuildingKind.FLATS)
 
     assert growth.count(BuildingKind.SKYSCRAPER)[5, 5] == 1
     assert growth.count(BuildingKind.FLATS).sum() == 6

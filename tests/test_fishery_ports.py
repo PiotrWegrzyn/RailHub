@@ -37,7 +37,7 @@ def fishing_village(
 def test_three_fisheries_join_into_a_port() -> None:
     growth = fishing_village(1)
 
-    growth._turn(COAST, FISHERIES, np.random.default_rng(0))
+    growth._merged_after(COAST, FISHERIES, BuildingKind.FISHERY)
 
     assert growth.count(BuildingKind.PORT)[COAST] == 1
     assert growth.count(BuildingKind.FISHERY).sum() == 0
@@ -47,7 +47,7 @@ def test_a_port_joined_from_fisheries_moves_the_cells_other_buildings_aside() ->
     growth = fishing_village(1)
     houses = int(growth.count(BuildingKind.HOUSE).sum())
 
-    growth._turn(COAST, FISHERIES, np.random.default_rng(0))
+    growth._merged_after(COAST, FISHERIES, BuildingKind.FISHERY)
 
     assert [b.kind for b in growth.constructions.buildings_at(COAST)] == [BuildingKind.PORT]
     assert int(growth.count(BuildingKind.HOUSE).sum()) == houses
@@ -56,7 +56,7 @@ def test_a_port_joined_from_fisheries_moves_the_cells_other_buildings_aside() ->
 def test_three_fisheries_on_an_empty_shore_join_into_a_port() -> None:
     growth = fishing_village(0)
 
-    growth._turn(COAST, FISHERIES, np.random.default_rng(0))
+    growth._merged_after(COAST, FISHERIES, BuildingKind.FISHERY)
 
     assert growth.count(BuildingKind.PORT)[COAST] == 1
 
@@ -64,24 +64,25 @@ def test_three_fisheries_on_an_empty_shore_join_into_a_port() -> None:
 def test_two_fisheries_stay_fisheries() -> None:
     growth = fishing_village(1, FISHERIES_PER_PORT - 1)
 
-    growth._turn(COAST, FISHERIES, np.random.default_rng(0))
+    growth._merged_after(COAST, FISHERIES, BuildingKind.FISHERY)
 
     assert growth.count(BuildingKind.PORT).sum() == 0
     assert growth.count(BuildingKind.FISHERY).sum() >= FISHERIES_PER_PORT - 1
 
 
-def test_fisheries_join_into_a_port_beside_another_port() -> None:
+def test_fisheries_joining_into_a_port_beside_another_port_merge_on_into_a_big_port() -> None:
     growth = fishing_village(1, port=(COAST[0] + 2, COAST[1]))
 
-    growth._turn(COAST, FISHERIES, np.random.default_rng(0))
+    growth._merged_after(COAST, FISHERIES, BuildingKind.FISHERY)
 
-    assert growth.count(BuildingKind.PORT).sum() == 2
+    assert growth.count(BuildingKind.PORT).sum() == 0
+    assert growth.count(BuildingKind.BIG_PORT).sum() == 1
 
 
 def test_fisheries_do_not_join_into_a_cell_holding_a_port() -> None:
     growth = fishing_village(1, port=COAST)
 
-    growth._turn(COAST, FISHERIES, np.random.default_rng(0))
+    growth._merged_after(COAST, FISHERIES, BuildingKind.FISHERY)
 
     assert growth.count(BuildingKind.PORT).sum() == 1
     assert growth.count(BuildingKind.FISHERY).sum() >= FISHERIES_PER_PORT

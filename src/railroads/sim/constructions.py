@@ -543,7 +543,8 @@ for _space, _kinds in {
         BUILDING_RULES[_kind] = replace(BUILDING_RULES[_kind], space=_space)
 
 # Works that merge as they gather: a few of a kind in a neighbourhood become its big one, and as
-# many big ones its mega one (railroads.sim.goods.merging, railroads.sim.ladders). The factory line merges its own way.
+# many big ones its mega one (railroads.sim.goods.merging, railroads.sim.ladders). The factory line
+# merges as many, with recipes of its own.
 MERGED: dict[BuildingKind, tuple[BuildingKind, BuildingKind]] = {
     BuildingKind[kind.name.removeprefix("BIG_")]: (kind, BuildingKind["MEGA_" + kind.name[4:]])
     for kind in BuildingKind
