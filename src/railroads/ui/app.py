@@ -31,7 +31,7 @@ from railroads.sim.lots import Lot
 from railroads.sim.steps import Steps, budgeted, finish
 from railroads.tutorial.game import make_tutorial
 from railroads.tutorial.steps import Seen, Tutorial
-from railroads.ui import spotlight
+from railroads.ui import kit, spotlight
 from railroads.ui.goal_view import draw_goal_news
 from railroads.ui.help_window import HelpWindow
 from railroads.ui.history_pictures import HistoryPictures, opening_center
@@ -53,6 +53,7 @@ from railroads.ui.pixel.gl_util import free_textures
 from railroads.ui.reports_window import ReportsWindow
 from railroads.ui.save_files import IN_BROWSER
 from railroads.ui.saves_window import SavesWindow
+from railroads.ui.sound import SOUND
 from railroads.ui.theme import apply_theme, color_u32
 from railroads.ui.tiles_window import TilesWindow
 from railroads.ui.top_bar import draw_pause_banner, draw_top_bar
@@ -667,6 +668,8 @@ class Shell:
 
     def gui(self) -> None:
         LIVELY.keep()
+        SOUND.next_frame(imgui.get_frame_count())
+        kit.hear_windows()
         if not self._styled:
             apply_theme()
             self._styled = True

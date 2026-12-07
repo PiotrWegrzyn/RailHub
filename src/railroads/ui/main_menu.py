@@ -33,6 +33,7 @@ from railroads.ui.save_files import (
     save_files,
 )
 from railroads.ui.saves_window import draw_save_list
+from railroads.ui.sound_controls import draw_sound_controls
 from railroads.ui.theme import BRASS, GONE, colored, rgba_u32, tip
 from railroads.version import VERSION
 from railroads.words import counted, dollars
@@ -282,6 +283,8 @@ class MainMenu:
             leave = self._button("Quit", fa.ICON_FA_POWER_OFF)
         if leave:
             return QuitChoice()
+        imgui.spacing()
+        draw_sound_controls(MENU_WIDTH)
         return None
 
     def _draw_new(self) -> MenuChoice | None:

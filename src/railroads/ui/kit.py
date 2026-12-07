@@ -42,6 +42,7 @@ from railroads.ui.palette import (
     TRACK,
     WALNUT,
 )
+from railroads.ui.sound import play
 from railroads.ui.theme import Rgba, enter_page, leave_page, rgba_u32, tip
 
 # Sizes: the round buttons, the tile with the window's icon, how far apart the flutes are, the
@@ -79,6 +80,21 @@ _shown: list[_Shown] = []
 DIM = (0.08, 0.05, 0.03, 0.45)
 # Where the kit window begun last stands on the screen and how big it is.
 _rect: list[tuple[imgui.ImVec2, imgui.ImVec2]] = []
+# The kit windows, drawers and dialogs begun on this frame and on the one before, by title, so a
+# window heard opening or closing is heard however it was (hear_windows).
+_begun: set[str] = set()
+_begun_before: set[str] = set()
+
+
+def hear_windows() -> None:
+    """A wooden click for a kit window that opened since the frame before, a quieter one for one
+    that closed; called once a frame, before any window is begun."""
+    global _begun, _begun_before
+    if _begun - _begun_before:
+        play("open")
+    elif _begun_before - _begun:
+        play("close")
+    _begun_before, _begun = _begun, set()
 
 
 def begin_window(
@@ -147,6 +163,7 @@ def begin_dialog(title: str, icon: str, width: float) -> tuple[bool, bool]:
     imgui.pop_style_color(3)
     if not shown:
         return False, True
+    _begun.add(title)
     _draw_wood()
     still_open = _head(label, icon, None, "", (), key or label)
     _shown.append(_begin_page(key or label, imgui.WindowFlags_.always_auto_resize.value))
@@ -225,6 +242,7 @@ def _begin_wood(title: str, flags: int) -> bool:
     own = (flags & ~SCROLL_FLAGS) | imgui.WindowFlags_.no_title_bar.value
     own |= imgui.WindowFlags_.no_scrollbar.value | imgui.WindowFlags_.no_scroll_with_mouse.value
     expanded, _ = imgui.begin(title, None, own)
+    _begun.add(title)
     imgui.pop_style_var(2)
     imgui.pop_style_color(2)
     if expanded:
@@ -340,6 +358,7 @@ def _head(
             (right - (number + 1) * (ROUND + 8), low.y + (TILE - ROUND) / 2)
         )
         if round_button(glyph_text, f"##{what} {key}", what):
+            play("press")
             action()
     imgui.set_cursor_screen_pos((low.x, low.y + TILE + 10))
     return not closed
@@ -514,7 +533,14 @@ def _button_style(main: bool) -> Iterator[None]:
 def button(label: str, size: tuple[float, float] = (0.0, 0.0), main: bool = False) -> bool:
     """A cream button with a bronze rim, a thicker one if it is the window's `main` button."""
     with _button_style(main):
-        return imgui.button(label, size)
+        return pressed(imgui.button(label, size))
+
+
+def pressed(clicked: bool) -> bool:
+    """A button's click, heard as a soft press."""
+    if clicked:
+        play("press")
+    return clicked
 
 
 def danger_button(label: str, size: tuple[float, float] = (0.0, 0.0)) -> bool:
@@ -526,7 +552,7 @@ def danger_button(label: str, size: tuple[float, float] = (0.0, 0.0)) -> bool:
         imgui.push_style_color(imgui.Col_.button_active, imgui.ImVec4(*CHERRY_HOVER))
         imgui.push_style_color(imgui.Col_.border, imgui.ImVec4(*CHERRY_DARK))
         imgui.push_style_color(imgui.Col_.text, imgui.ImVec4(*BONE))
-        clicked = imgui.button(label, size)
+        clicked = pressed(imgui.button(label, size))
         imgui.pop_style_color(5)
     return clicked
 

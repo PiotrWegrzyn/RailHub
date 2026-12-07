@@ -312,6 +312,20 @@ Query parameters:
 
     const SAVE_EVERY_MS = 2000;
 
+    // The game's one AudioContext (railroads.ui.sound), made and woken on a click, a touch or a
+    // key, as browsers let a page sound only from within one of those.
+    function wakeSound() {
+        try {
+            const context = window.railroadsAudio ??= new AudioContext({ latencyHint: "interactive" });
+            if (context.state !== "running") context.resume();
+        } catch (error) {
+            console.error("Sound could not start:", error);
+        }
+    }
+    for (const kind of ["pointerdown", "keydown", "touchend"]) {
+        document.addEventListener(kind, wakeSound, { capture: true });
+    }
+
     // The first screen: play here, or download the game for the computer from the latest release.
     // The game loads and opens its menu behind it all the while, so Play online only takes it
     // away.

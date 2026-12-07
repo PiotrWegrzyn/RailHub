@@ -1723,6 +1723,19 @@ January of the year the history reached, 1850 after a thousand years, and on for
 every two and a half minutes: a hundred hours at normal speed from 1850 to 2050. Summer Games
 come every four years from 2024 on. The map keeps growing each month.
 
+## Sound
+
+The game is heard as a model railway in a living room: soft wood, brass and steam, never beeps.
+Every sound is RailHub's own, made by the game from the physics of what makes it
+(`railroads.ui.sounds`) rather than recorded, so the web game downloads none; they are free to use
+under [CC0](https://creativecommons.org/publicdomain/zero/1.0/), listed in `CREDITS.md`. Windows
+click as they open and close and buttons as they are pressed; laying track taps a hammer, a new
+station rings a bell and bulldozing thuds. On the map a building coming up ticks, a train sets off
+with a whistle and is paid with coins, each heard only while it is on screen, quieter zoomed out,
+and none more often than it allows, so ten times the speed never becomes a din. Sound starts on
+and quiet; the speaker on the top bar and the main menu mute it and set its volume, kept between
+games. A browser lets the game sound only after the first click or key.
+
 ## Map data
 
 Maps are built from these sources:

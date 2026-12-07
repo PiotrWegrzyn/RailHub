@@ -23,6 +23,7 @@ from railroads.sim.trains import car_size, unit_label
 from railroads.ui import palette
 from railroads.ui.pixel.good_icons import ICON_PIXELS, ICONS_INDEX, ICONS_PNG, NEED_ICONS
 from railroads.ui.pixel.layer import blown_up_texture
+from railroads.ui.sound import play
 
 type Rgba = tuple[float, float, float, float]
 
@@ -481,12 +482,14 @@ def main_button(label: str, size: tuple[float, float] = (0, 0)) -> bool:
         clicked = imgui.button(label, size)
         imgui.pop_style_var()
         imgui.pop_style_color()
-        return clicked
-    imgui.push_style_color(imgui.Col_.button, imgui.ImVec4(*BRASS_DARK))
-    imgui.push_style_color(imgui.Col_.button_hovered, imgui.ImVec4(*BRASS))
-    imgui.push_style_color(imgui.Col_.text, imgui.ImVec4(0.12, 0.09, 0.05, 1.0))
-    clicked = imgui.button(label, size)
-    imgui.pop_style_color(3)
+    else:
+        imgui.push_style_color(imgui.Col_.button, imgui.ImVec4(*BRASS_DARK))
+        imgui.push_style_color(imgui.Col_.button_hovered, imgui.ImVec4(*BRASS))
+        imgui.push_style_color(imgui.Col_.text, imgui.ImVec4(0.12, 0.09, 0.05, 1.0))
+        clicked = imgui.button(label, size)
+        imgui.pop_style_color(3)
+    if clicked:
+        play("press")
     return clicked
 
 
