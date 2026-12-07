@@ -521,8 +521,8 @@ LOGGING_CAMPS = Ladder(
         least_forest_nearby=4,
         forest_share=True,
     ),
-    base=21.6,
-    per_doubling=1120,
+    base=38.9,
+    per_doubling=2020,
     most_per_cell=1,
     most_nearby=3,
 )
