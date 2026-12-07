@@ -15,10 +15,10 @@ not pixel art. Every change follows the guiding principles below; read them befo
   over one already taken.
 - Finished work goes into the local `staging` branch of the main checkout
   (`/Users/peter/PycharmProjects/Railroads`), not to GitHub: commit on your worktree branch, bring
-  it up to date with local `staging` (`git merge staging` in the worktree), then merge it there
+  it up to date with local `staging` (`git merge staging` in the worktree), bump the patch version
+  in `pyproject.toml` (then `uv lock`) and commit it as "Version X.Y.Z.", then merge it there
   (`git -C /Users/peter/PycharmProjects/Railroads merge <your branch>`). Don't push and don't wait
   for CI after each change: staging goes to GitHub only when the user asks for a push.
-- A push to staging bumps the patch version in `pyproject.toml` (then `uv lock`).
 - While working, run only the tests your change touches, plus ruff:
   `uv run pytest --testmon` (add `-n auto` when it picks many) and
   `uv run ruff check && uv run ruff format --check`. The first `--testmon` run in a checkout runs
