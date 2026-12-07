@@ -18,7 +18,7 @@ from railroads.sim.constructions import BuildingKind
 from railroads.sim.events import military_growth
 from railroads.sim.grids import Cell, FloatArray
 from railroads.sim.growth import Growth, inputs_of, ladder_open
-from railroads.sim.ladder_types import Ladder
+from railroads.sim.ladder_types import Ladder, town_needed
 from railroads.sim.ladders import MILITARY
 from railroads.sim.points import Points
 from railroads.sim.surroundings import Land, Surroundings
@@ -89,7 +89,7 @@ def why_not_here(growth: Growth, ladder: Ladder, cell: Cell) -> list[str]:
     for points, needed in ladder.needs.items():
         have = int(growth.nearby(points)[cell])
         if have < needed:
-            reasons.append(f"Needs {needed} {points.value} points nearby; there are {have}.")
+            reasons.append(f"Needs {town_needed(points, needed)}; there are {have}.")
     people = int(growth.nearby(Points.POPULATION)[cell])
     if ladder.crowded_at is not None and people >= ladder.crowded_at:
         reasons.append(
@@ -247,9 +247,7 @@ def _why_none(growth: Growth, ladder: Ladder) -> str:
     for points, needed in ladder.needs.items():
         has = growth.nearby(points).ravel() >= needed
         if not (suits & has).any():
-            return (
-                f"Needs {needed} {points.value} points nearby, and no land that suits it has them."
-            )
+            return f"Needs {town_needed(points, needed)}, and no land that suits it has them."
         met &= has
     if not met.any():
         return "No land that suits it has all it needs nearby."
