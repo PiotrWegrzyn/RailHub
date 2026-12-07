@@ -93,7 +93,7 @@ def test_two_ports_in_a_neighbourhood_merge_into_a_big_port_keeping_their_goods(
     growth.ports.sync()
     before = growth.ports.at[COAST].goods | growth.ports.at[NEXT].goods
 
-    growth._turn(COAST, PORTS, np.random.default_rng(0))
+    growth._merged_after(COAST, PORTS, BuildingKind.PORT)
 
     port = growth.ports.at[COAST]
     assert growth.count(K.BIG_PORT)[COAST] == 1
@@ -108,7 +108,7 @@ def test_two_big_ports_merge_into_a_mega_port_with_one_more_good() -> None:
     growth.ports.sync()
     before = growth.ports.at[COAST].goods | growth.ports.at[NEXT].goods
 
-    growth._turn(COAST, PORTS, np.random.default_rng(0))
+    growth._merged_after(COAST, PORTS, BuildingKind.BIG_PORT)
 
     assert growth.count(K.MEGA_PORT)[COAST] == 1
     assert len(growth.ports.at[COAST].goods - before) == 1
@@ -280,7 +280,7 @@ def test_a_merged_port_keeps_the_players_biggest_stake_in_the_ports_it_merged() 
     growth.owners.own(NEXT, K.PORT, SHARES)
     growth.owners.own(COAST, K.PORT, SHARES // 4)
 
-    growth._turn(COAST, PORTS, np.random.default_rng(0))
+    growth._merged_after(COAST, PORTS, BuildingKind.PORT)
 
     assert int(growth.owners.shares(K.BIG_PORT)[COAST]) == SHARES
 
@@ -293,7 +293,7 @@ def test_a_merged_port_keeps_what_its_ports_shipped_and_held_and_ships_to_it_fol
     growth.ports.at[COAST].landed = {Good.WOOL: 25.0}
     growth.ports.at[FAR].ships = {Good.TEA: NEXT}
 
-    growth._turn(COAST, PORTS, np.random.default_rng(0))
+    growth._merged_after(COAST, PORTS, BuildingKind.PORT)
 
     big = growth.ports.at[COAST]
     assert big.ships == {Good.COAL: FAR}

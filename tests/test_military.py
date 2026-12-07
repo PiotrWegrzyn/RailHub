@@ -96,13 +96,16 @@ def test_no_military_is_mustered_when_play_begins_before_1800() -> None:
         (BuildingKind.BASE, BuildingKind.HEADQUARTERS),
     ],
 )
-def test_three_of_a_rank_become_one_of_the_next(small: BuildingKind, big: BuildingKind) -> None:
+def test_as_many_of_a_rank_as_its_merge_needs_become_one_of_the_next(
+    small: BuildingKind, big: BuildingKind
+) -> None:
     constructions = Constructions(square_map(deposits=garrison_at((10, 10))))
-    for cell in [(10, 10), *constructions.tile_map.grid.neighbours(10, 10)[:2]]:
+    needed = MILITARY.merges[small].needed
+    for cell in [(10, 10), *constructions.tile_map.grid.neighbours(10, 10)[: needed - 1]]:
         constructions.build(Building(cell, small))
     growth = Growth(constructions)
 
-    growth._turn((10, 10), MILITARY, np.random.default_rng(0))
+    growth._merged_after((10, 10), MILITARY, small)
 
     assert count(constructions, small) == 0
     assert count(constructions, big) == 1

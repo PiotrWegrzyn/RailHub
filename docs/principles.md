@@ -220,9 +220,9 @@ The ideas every change to the game should follow.
   or fed to animals. Potatoes, fruit and grapes earn more a month and feed less.
 - Works grow by merging: three works of a kind become a big one and two big ones a mega one. A big
   works takes at least half its hex and a mega one the whole hex.
-- Whatever way a building comes up, it first looks at what stands within two hexes: where enough
-  of its kind stand, it comes up as the next size instead and takes them in, as many as the
-  merge says, homes and works alike.
+- Whatever way a building comes up, once it stands it looks at what stands within two hexes:
+  where enough of its kind stand with it, they make the next size up, as many taken in as the
+  merge says, and the new one looks again, up the whole chain, homes and works alike.
 - Towns start from simple local food makers, such as bakeries, not from farms.
 - Churches make faith and venues, such as taverns, clubs and theatres, entertainment, from what
   they burn and pour; like electricity, these go only by wire, to the homes around them, as bonus
