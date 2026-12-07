@@ -49,8 +49,7 @@ from railroads.sim.goods import (
     price_of,
 )
 from railroads.sim.ladder_types import Ladder
-from railroads.sim.ports import Tier
-from railroads.sim.rarity import RARITY
+from railroads.sim.rarity import RARITY, WEIGHT_TARGETS
 from railroads.sim.surroundings import Land
 from railroads.sim.trains import BASE_GENERATION, GOOD_KG, car_size
 from railroads.sim.yearly import bonus_of, boosts_of, needs_of
@@ -168,8 +167,6 @@ BUILDING_COLUMNS = [
 # weighing counts them in, as docs/principles.md does.
 NEEDS_YEAR = 2000
 WEIGHED_IN = 1850
-# The weight in doublings each rarity aims at.
-TARGETS = {Tier.COMMON: 1, Tier.RARE: 2, Tier.EPIC: 3, Tier.LEGENDARY: 4}
 # Who the goods meeting a need on their own are for: homes, venues and the buildings people use.
 PEOPLE = {
     *HOMES,
@@ -272,7 +269,7 @@ def recipe_text(recipe: Recipe) -> str:
 
 def economy_row(kind: BuildingKind) -> list[object]:
     rarity = RARITY.get(kind)
-    target = TARGETS.get(rarity) if rarity is not None else None
+    target = WEIGHT_TARGETS.get(rarity) if rarity is not None else None
     weighed = weight(kind)
     recipe = RECIPES.get(kind)
     other = {} if recipe is None or recipe.other is None else recipe.other.per_unit
