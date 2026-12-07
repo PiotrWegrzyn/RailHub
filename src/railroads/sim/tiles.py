@@ -50,7 +50,7 @@ class Tile(Keyed):
     FARMING = "farming"
     ANIMALS = "animals"
     FOOD = "food and drink"
-    HOUSEHOLD = "textiles and household"
+    HOUSEHOLD = "basic goods"
     PASSENGERS = "passengers"
     MAIL = "mail and press"
     LUXURIES = "luxuries"

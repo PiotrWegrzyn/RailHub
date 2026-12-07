@@ -190,7 +190,7 @@ ENGINES_NOTE = (
     "An engine is sold once its supply tile reaches its level on the supply and demand boards (Y),"
     " until a newer one of its line comes: steam and heavy freight engines with coal, the"
     " wood-burning American with wood, expresses with passengers, light engines with farming,"
-    " electric railcars with textiles and household, other diesels with oil and electrics with"
+    " electric railcars with basic goods, other diesels with oil and electrics with"
     " copper. Engines are drawn after real ones, linked to their Wikipedia pages."
 )
 GOODS_NOTE = (

@@ -182,14 +182,6 @@ def gold_mat(name="gold"):
     return m
 
 
-def silver_mat(name="silver"):
-    m = material(name, (222, 224, 230), rough=0.16, spec=0.6, metal=1.0)
-    n = node(m, "ShaderNodeTexNoise", Scale=1.0, Detail=3.0)
-    wire(m, coords(m, scale=(2, 60, 60)), n.inputs["Vector"])
-    wire(m, maprange(m, n.outputs["Fac"], 0.3, 0.7, 0.12, 0.26), bsdf(m).inputs["Roughness"])
-    return m
-
-
 def gold_nugget(loc=(0, 0, 0), size=1.0, seed=3):
     o = lump(
         "nugget",
@@ -205,12 +197,37 @@ def gold_nugget(loc=(0, 0, 0), size=1.0, seed=3):
     return give(o, gold_mat())
 
 
-def silver_bar(loc=(0, 0, 0), size=1.0, rotation=(0, 0, 0)):
-    o = ingot_mesh("ingot", 1.3, 0.62, 0.34, top=(0.82, 0.72))
+def native_silver_mat(name="native silver"):
+    """Silver as it comes out of the mine: bright metal tarnished dark in its hollows."""
+    m = material(name, (214, 216, 222), rough=0.2, spec=0.6, metal=1.0)
+    n = node(m, "ShaderNodeTexNoise", Scale=6.0, Detail=5.0, Roughness=0.6)
+    wire(m, coords(m), n.inputs["Vector"])
+    wire(
+        m,
+        ramp(
+            m,
+            n.outputs["Fac"],
+            [(0.36, (104, 106, 112)), (0.5, (190, 192, 198)), (0.62, (232, 234, 238))],
+        ),
+        bsdf(m).inputs["Base Color"],
+    )
+    wire(m, maprange(m, n.outputs["Fac"], 0.36, 0.6, 0.45, 0.16), bsdf(m).inputs["Roughness"])
+    return m
+
+
+def silver_nugget(loc=(0, 0, 0), size=1.0, seed=7):
+    o = lump(
+        "silver nugget",
+        seed,
+        count=12,
+        spread=(0.62, 0.38, 0.12),
+        radius=(0.17, 0.33),
+        squash=(0.45, 0.7),
+        rough=0.18,
+    )
     o.scale = (size, size, size)
     o.location = loc
-    o.rotation_euler = rotation
-    return give(o, silver_mat())
+    return give(o, native_silver_mat())
 
 
 def diamond_mesh(name, steps=16):
@@ -468,9 +485,11 @@ def gold():
 
 
 def silver():
-    stage(azimuth=-34, elevation=26)
+    """A lump of native silver, raw from the mine as gold is."""
+    stage(azimuth=-24, elevation=26)
     shiny_world()
-    o = silver_bar(rotation=(0, 0, 0.1))
+    o = silver_nugget(seed=7)
+    settle([o])
     return [o]
 
 
@@ -491,12 +510,12 @@ def diamonds():
 def precious_metals():
     stage(azimuth=-26, elevation=24)
     shiny_world(strength=1.3)
-    bar = silver_bar((-0.1, 0.1, 0), 1.0, (0, 0, 0.12))
-    nug = gold_nugget((-0.2, 0.08, 0), 0.62, seed=3)
-    settle([nug], 0.3)
-    gem = a_diamond((0.62, -0.55, 0), 0.42, tilt=0.25)
+    raw = silver_nugget((-0.42, 0.12, 0), 0.8, seed=7)
+    nug = gold_nugget((0.3, 0.16, 0), 0.72, seed=3)
+    settle([raw, nug])
+    gem = a_diamond((0.1, -0.5, 0), 0.42, tilt=0.25)
     settle([gem])
-    return [bar, nug, gem]
+    return [raw, nug, gem]
 
 
 # ---------------------------------------------------------------- bullion
@@ -817,9 +836,8 @@ def flat_wall(name, points, y, thickness=0.03):
 # ---------------------------------------------------------------- heating
 
 
-def heating():
-    stage(azimuth=-24, elevation=16)
-    shiny_world()
+def stove():
+    """A cast-iron pot-bellied stove glowing through its door."""
     iron = material("iron", (60, 58, 60), rough=0.5, spec=0.45, metal=0.6)
     n = node(iron, "ShaderNodeTexNoise", Scale=14.0, Detail=4.0)
     wire(iron, coords(iron), n.inputs["Vector"])
@@ -901,6 +919,12 @@ def heating():
     bpy.context.scene.collection.objects.link(lo)
     lo.location = door_at * 1.5 + Vector((0, 0, -0.1))
     return objs
+
+
+def heating():
+    stage(azimuth=-24, elevation=16)
+    shiny_world()
+    return stove()
 
 
 # ---------------------------------------------------------------- clay
@@ -1442,6 +1466,65 @@ def steel():
 
 
 # ---------------------------------------------------------------- castings
+
+
+def cauldron():
+    """A big cast-iron cauldron on three short legs with its iron bail over it."""
+    m = material("iron pot", (56, 56, 60), rough=0.45, spec=0.5, metal=0.7, coat=0.2)
+    n = node(m, "ShaderNodeTexNoise", Scale=30.0, Detail=3.0)
+    wire(m, coords(m), n.inputs["Vector"])
+    bump(m, n.outputs["Fac"], strength=0.25, distance=0.008)
+    big = node(m, "ShaderNodeTexNoise", Scale=3.0, Detail=4.0)
+    wire(m, coords(m), big.inputs["Vector"])
+    wire(
+        m,
+        ramp(
+            m,
+            big.outputs["Fac"],
+            [(0.35, (40, 40, 44)), (0.55, (60, 60, 64)), (0.75, (84, 82, 80))],
+        ),
+        bsdf(m).inputs["Base Color"],
+    )
+    body = lathe(
+        "cauldron",
+        [
+            (0.0, 0.14),
+            (0.22, 0.15),
+            (0.4, 0.22),
+            (0.5, 0.36),
+            (0.52, 0.5),
+            (0.48, 0.66),
+            (0.44, 0.72),
+            (0.47, 0.75),
+            (0.48, 0.79),
+            (0.44, 0.8),
+            (0.4, 0.74),
+            (0.0, 0.72),
+        ],
+        steps=72,
+    )
+    objs = [give(smooth(body, subdiv=1), m)]
+    for k in range(3):
+        a = k * math.tau / 3 + math.pi / 6
+        x, y = math.cos(a), math.sin(a)
+        objs.append(
+            tube(
+                f"leg{k}",
+                [(x * 0.3, y * 0.3, 0.2), (x * 0.36, y * 0.36, 0.0)],
+                0.05,
+                m,
+                taper=(1.2, 0.8),
+            )
+        )
+    for side in (-1, 1):
+        lug = torus(f"lug{side}", (side * 0.49, 0, 0.71), 0.05, 0.02, rotation=(math.pi / 2, 0, 0))
+        objs.append(give(lug, m))
+    bail = [
+        (-0.49 * math.cos(k / 12 * math.pi), 0.0, 0.72 + 0.5 * math.sin(k / 12 * math.pi))
+        for k in range(13)
+    ]
+    objs.append(tube("bail", bail, 0.022, m))
+    return objs
 
 
 def castings():

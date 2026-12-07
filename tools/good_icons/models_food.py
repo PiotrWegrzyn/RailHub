@@ -1712,8 +1712,8 @@ def porcelain():
 # ---------------------------------------------------------------- pots
 
 
-def pots():
-    stage(azimuth=-24, elevation=22)
+def clay_pot():
+    """A terracotta cooking pot with its lid and two lugs."""
     clay = material("terracotta", (188, 96, 56), rough=0.75, spec=0.25)
     cn, cf = noisy(clay, 8.0, [(0.3, (166, 80, 44)), (0.6, (192, 100, 60)), (0.85, (212, 124, 80))])
     z = axis(clay, "Z")
@@ -1783,6 +1783,11 @@ def pots():
         )
         objs.append(give(lug, clay))
     return objs
+
+
+def pots():
+    stage(azimuth=-24, elevation=22)
+    return clay_pot()
 
 
 # ---------------------------------------------------------------- stove tiles

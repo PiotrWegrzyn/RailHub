@@ -924,7 +924,7 @@ ENGINE_LENGTHS: dict[str, float] = {
 # tile first reaches nearest the engine's year when the world goes at its own pace. The pioneers
 # come by turns with coal and passengers; general steam and heavy freight engines with coal, the
 # wood-burning American with wood, expresses with passengers, light engines of branch lines with
-# farming and electric railcars of the suburbs with textiles and household, other diesels with oil
+# farming and electric railcars of the suburbs with basic goods, other diesels with oil
 # and electrics with copper.
 OPENED_BY: Mapping[str, tuple[Tile, int]] = MappingProxyType(
     {

@@ -1636,25 +1636,84 @@ def yarn_ball(name, dark, light, centre, radius, seed=2, strands=46):
     return objs, yarn
 
 
-def wool():
-    stage(azimuth=-20, elevation=22)
-    objs, yarn = yarn_ball("yarn", (214, 202, 176), (246, 238, 220), (0, 0, 0.5), 0.46)
-    objs.append(
-        tube(
-            "loose",
-            [(0.3, -0.35, 0.3), (0.5, -0.55, 0.06), (0.8, -0.5, 0.02), (1.0, -0.7, 0.02)],
-            0.026,
-            yarn,
-        )
+def fuzz(obj, mat, count=2400, length=0.05):
+    """Short stray fibres all over a model, so its outline looks fluffy."""
+    obj.data.materials.append(mat)
+    mod = obj.modifiers.new("fuzz", "PARTICLE_SYSTEM")
+    ps = mod.particle_system.settings
+    ps.type = "HAIR"
+    ps.count = count
+    ps.hair_length = length
+    ps.roughness_1 = 0.04
+    ps.roughness_endpoint = 0.06
+    ps.roughness_2 = 0.05
+    ps.child_type = "INTERPOLATED"
+    ps.child_percent = 4
+    ps.rendered_child_count = 6
+    ps.child_length = 0.9
+    ps.root_radius = 0.6
+    ps.tip_radius = 0.0
+    ps.radius_scale = 0.01
+    ps.material = len(obj.data.materials)
+    return obj
+
+
+def wool_ball(name, loc, radius=0.46, seed=0):
+    """A ball of combed wool wound from its sliver: a round, fluffy cream bundle, the coil
+    showing on its end towards the viewer."""
+    m = material(name, (242, 236, 218), rough=0.95, spec=0.15, sheen=1.0)
+    bsdf(m).inputs["Sheen Roughness"].default_value = 0.6
+    rings = node(m, "ShaderNodeTexWave", _wave_type="RINGS", _rings_direction="Z", Scale=6.0)
+    rings.inputs["Distortion"].default_value = 3.0
+    rings.inputs["Detail"].default_value = 4.0
+    wire(m, coords(m), rings.inputs["Vector"])
+    wraps = node(m, "ShaderNodeTexWave", _wave_type="BANDS", _bands_direction="DIAGONAL", Scale=4.0)
+    wraps.inputs["Distortion"].default_value = 4.0
+    wraps.inputs["Detail"].default_value = 4.0
+    wire(m, coords(m, rotation=(0, 0, seed)), wraps.inputs["Vector"])
+    fibre = node(m, "ShaderNodeTexNoise", Scale=40.0, Detail=6.0, Roughness=0.7)
+    wire(m, coords(m), fibre.inputs["Vector"])
+    z = math_node(m, "ABSOLUTE", axis(m, "Z"))
+    end = maprange(m, z, radius * 0.55, radius * 0.75)
+    groove = mixc(m, end, wraps.outputs["Fac"], rings.outputs["Fac"])
+    shade = math_node(m, "MULTIPLY", math_node(m, "ADD", groove, 0.6), fibre.outputs["Fac"])
+    wire(
+        m,
+        ramp(m, shade, [(0.15, (196, 184, 158)), (0.4, (230, 222, 200)), (0.75, (250, 246, 234))]),
+        bsdf(m).inputs["Base Color"],
     )
-    wood = material("needle", (176, 124, 72), rough=0.35, spec=0.5, coat=0.3)
-    for k, (a, tilt) in enumerate(((0.5, 0.75), (-0.2, 0.55))):
-        d = Vector((math.cos(a) * math.sin(tilt), math.sin(a) * math.sin(tilt), math.cos(tilt)))
-        start = Vector((0, 0, 0.5)) - d * 0.35
-        end = Vector((0, 0, 0.5)) + d * 0.95
-        objs.append(tube(f"needle{k}", [start[:], end[:]], 0.022, wood))
-        objs.append(give(sphere(f"knob{k}", end[:], 0.045), wood))
-    return objs
+    bump(m, shade, strength=0.5, distance=0.03)
+    prof = []
+    for k in range(25):
+        t = k / 24 * math.pi
+        prof.append((radius * math.sin(t), -radius * 0.86 * math.cos(t)))
+    prof[0] = (0.0, prof[0][1])
+    prof[-1] = (0.0, prof[-1][1])
+    ball = lathe(name, prof, steps=64)
+    smooth(ball, subdiv=2)
+    rnd = random.Random(seed)
+    lump = bpy.data.textures.new(f"{name}lump", "CLOUDS")
+    lump.noise_scale = 0.18
+    lump.noise_depth = 3
+    disp = ball.modifiers.new("lump", "DISPLACE")
+    disp.texture = lump
+    disp.strength = 0.05
+    disp.mid_level = 0.5
+    disp.texture_coords = "LOCAL"
+    ball.rotation_euler = (math.pi / 2, 0, rnd.uniform(-0.3, 0.3))
+    ball.location = loc
+    give(ball, m)
+    return fuzz(ball, m)
+
+
+def wool():
+    """Balls of combed wool piled up, as a spinning mill takes them in."""
+    stage(azimuth=-20, elevation=20)
+    return [
+        wool_ball("ball0", (-0.46, 0.0, 0.42), seed=1),
+        wool_ball("ball1", (0.46, -0.04, 0.42), seed=2),
+        wool_ball("ball2", (0.0, 0.3, 1.1), seed=3),
+    ]
 
 
 # ---------------------------------------------------------------- feed

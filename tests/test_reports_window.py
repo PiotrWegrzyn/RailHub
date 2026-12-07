@@ -190,7 +190,7 @@ def test_the_price_list_shows_every_tile_the_cheapest_first() -> None:
 
     rows = price_rows(tiles, 1900)
 
-    assert rows[0][0] == "Textiles and household"
+    assert rows[0][0] == "Basic goods"
     assert rows[-1][0] == "Chemicals and building"
 
 
