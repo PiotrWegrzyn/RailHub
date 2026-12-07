@@ -13,17 +13,23 @@ class Bounds:
     """A lon/lat box laid flat: x runs in km east of the west edge, y in km south of the north edge.
 
     The projection is equirectangular around the middle latitude, which is accurate to a few
-    percent across a country.
+    percent across a country; a part cut from a bigger map keeps that map's middle latitude in
+    `mid_lat`, so its cells lie where they lay on the whole.
     """
 
     west: float
     east: float
     south: float
     north: float
+    mid_lat: float | None = None
+
+    @property
+    def projection_lat(self) -> float:
+        return (self.south + self.north) / 2 if self.mid_lat is None else self.mid_lat
 
     @property
     def km_per_degree_lon(self) -> float:
-        return KM_PER_DEGREE_LAT * float(np.cos(np.radians((self.south + self.north) / 2)))
+        return KM_PER_DEGREE_LAT * float(np.cos(np.radians(self.projection_lat)))
 
     @property
     def center(self) -> tuple[float, float]:

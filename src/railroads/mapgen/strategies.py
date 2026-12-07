@@ -16,7 +16,7 @@ from railroads.mapgen.area import MapArea
 from railroads.mapgen.noise import fractal_noise
 from railroads.mapgen.sources import Elevation, Shape
 from railroads.sim.geo import Coord
-from railroads.sim.grids import BoolGrid
+from railroads.sim.grids import BoolGrid, FloatArray
 from railroads.sim.tilemap import Relief, Temperature, Terrain, Vegetation
 
 type Layer = npt.NDArray[np.generic]
@@ -59,7 +59,8 @@ class WaterFromShapes:
     """Sea, lakes and rivers from mapped shapes; everything else is land.
 
     A cell is sea or lake when at least `min_cover` of it is. A river (all lines sharing its name)
-    is kept only if it runs at least `min_river_km` inside the map, which drops the small ones.
+    is kept only if it runs at least `min_river_km` inside the map and `river_margin_km` around
+    it, which drops the small ones; a small part of a bigger map counts the land around it.
     Without sea shapes the sea is taken from height: ground at 0 m or below that connects to the
     edge of the map.
     """
@@ -69,6 +70,7 @@ class WaterFromShapes:
     sea: Sequence[Shape] | None = None
     min_river_km: float = 150.0
     min_cover: float = 0.5
+    river_margin_km: float = 0.0
 
     def __call__(self, area: MapArea, layers: Mapping[str, Layer]) -> Layer:
         grid = area.grid
@@ -91,7 +93,7 @@ class WaterFromShapes:
             by_name[shape.name or f"unnamed {index}"].append(shape)
         rivers = np.zeros(area.grid.shape, dtype=bool)
         for shapes in by_name.values():
-            if area.length_km(shapes) >= self.min_river_km:
+            if area.length_km(shapes, self.river_margin_km) >= self.min_river_km:
                 rivers |= area.trace(shapes)
         return rivers
 
@@ -166,7 +168,9 @@ class TemperatureFromClimate:
 class VegetationPlaceholder:
     """A stand-in until real land-cover data is plugged in: random forest patches over
     `forest_share` of the land, and bare ground on water, inside mapped deserts and where it is
-    too cold for trees (a yearly mean below `treeline_c`)."""
+    too cold for trees (a yearly mean below `treeline_c`). A part of a bigger map gives where its
+    first cell lies on the whole as `origin`, in cells, and the noise level forests start at as
+    `forest_from`, so its forests join those around it."""
 
     deserts: Sequence[Shape] = ()
     seed: int = 1
@@ -174,17 +178,25 @@ class VegetationPlaceholder:
     treeline_c: float = 1.0
     climate: Climate = Climate()
     patch_size_cells: float = 12.0
+    origin: tuple[float, float] = (0.0, 0.0)
+    forest_from: float | None = None
 
     def __call__(self, area: MapArea, layers: Mapping[str, Layer]) -> Layer:
         land = layers["terrain"] == Terrain.LAND
         x, y = area.grid.centers()
-        noise = fractal_noise(x, y, np.random.default_rng(self.seed), self.patch_size_cells)
+        noise = self.noise(x + self.origin[0], y + self.origin[1])
         vegetation = np.full(area.grid.shape, Vegetation.GRASS, dtype=np.uint8)
         if land.any():
-            forest = noise >= np.quantile(noise[land], 1 - self.forest_share)
-            vegetation[forest] = Vegetation.FOREST
+            forest_from = self.forest_from
+            if forest_from is None:
+                forest_from = float(np.quantile(noise[land], 1 - self.forest_share))
+            vegetation[noise >= forest_from] = Vegetation.FOREST
         _, lat = area.center_lonlat()
         too_cold = self.climate.mean_c(lat, layers["height_m"]) < self.treeline_c
         desert = area.cover(self.deserts) >= 0.5
         vegetation[~land | too_cold | desert] = Vegetation.BARREN
         return vegetation
+
+    def noise(self, x: FloatArray, y: FloatArray) -> FloatArray:
+        """The noise forests grow where it is high, at points on the map's plane."""
+        return fractal_noise(x, y, self.seed, self.patch_size_cells)

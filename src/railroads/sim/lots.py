@@ -14,17 +14,25 @@ not bought are locked (railroads.sim.tilemap.TileMap.locked)."""
 
 import math
 from dataclasses import dataclass, field
-from typing import Self
+from typing import Protocol, Self
 
 import numpy as np
 import numpy.typing as npt
 
 from railroads.sim.grids import HEX_RADIUS, HEX_ROW_STEP, Grid
-from railroads.sim.tilemap import START_SHARE, TileMap
+from railroads.sim.tilemap import START_SHARE, Terrain, TileMap
 
 type Lot = tuple[int, int]
 type Point = tuple[float, float]
 type Window = tuple[int, int, int, int]
+
+
+class Windowed(Protocol):
+    """A map windows can be cut from, reaching past its edges: a TileMap or a place's map
+    without an edge (railroads.mapgen.place_map)."""
+
+    def window(self, top: int, left: int, rows: int, cols: int) -> TileMap: ...
+
 
 # The six lots around a lot, by axial steps.
 AROUND = ((1, 0), (1, -1), (0, -1), (-1, 0), (-1, 1), (0, 1))
@@ -196,27 +204,22 @@ class Lots:
         around = {(q + dq, r + dr) for q, r in self.owned for dq, dr in AROUND}
         return sorted(around - self.owned)
 
-    def offered(self, land: npt.NDArray[np.bool_]) -> list[Lot]:
-        """The lots next to the player's land with at least LEAST_LAND of land, as `land` tells
-        it: True for each land cell of the place's map."""
-        return [lot for lot in self.next_to() if self.land_share(lot, land) >= LEAST_LAND]
+    def offered(self, place: Windowed) -> list[Lot]:
+        """The lots next to the player's land with at least LEAST_LAND of land on the place's
+        map."""
+        return [lot for lot in self.next_to() if self.land_share(lot, place) >= LEAST_LAND]
 
-    def offer(self, land: npt.NDArray[np.bool_]) -> None:
+    def offer(self, place: Windowed) -> None:
         """Finds the lots on offer (offered) and keeps them, so they are known without the
         place's map."""
-        self.offers = self.offered(land)
+        self.offers = self.offered(place)
 
-    def land_share(self, lot: Lot, land: npt.NDArray[np.bool_]) -> float:
-        """The share of a lot's cells that are land on the place's map, none past its edges."""
+    def land_share(self, lot: Lot, place: Windowed) -> float:
+        """The share of a lot's cells that are land on the place's map."""
         window = self.window_of({lot})
-        top, left, rows, cols = window
         inside = self.in_lots(window, {lot})
-        row, col = np.indices((rows, cols))
-        row, col = row + top, col + left
-        on_map = (row >= 0) & (row < land.shape[0]) & (col >= 0) & (col < land.shape[1])
-        here = np.zeros((rows, cols), dtype=bool)
-        here[on_map] = land[row[on_map], col[on_map]]
-        return float((here & inside).sum()) / max(int(inside.sum()), 1)
+        land = place.window(*window).terrain == Terrain.LAND
+        return float((land & inside).sum()) / max(int(inside.sum()), 1)
 
     def price(self) -> int:
         """What the next lot costs, in dollars."""

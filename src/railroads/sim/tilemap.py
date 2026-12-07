@@ -197,7 +197,11 @@ class TileMap:
             self,
             grid=type(grid)(rows=rows, cols=cols, km_per_cell=grid.km_per_cell),
             bounds=Bounds(
-                west=float(west), east=float(east), south=float(south), north=float(north)
+                west=float(west),
+                east=float(east),
+                south=float(south),
+                north=float(north),
+                mid_lat=self.bounds.projection_lat,
             ),
             deposits=None if self.deposits is None else cut(self.deposits, Deposit.NONE),
             locked=None if self.locked is None else cut(self.locked, 1).astype(bool),

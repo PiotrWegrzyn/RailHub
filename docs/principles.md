@@ -315,6 +315,8 @@ The ideas every change to the game should follow.
 - More land is bought a lot at a time, each a seventh of the starting land, at Fibonacci prices
   that keep a big map hard to get. What lies past the map's edge shows before it is bought, so
   nothing in it is a surprise.
+- The world has no edge but the real sea: land past the place's own map is made from the real
+  world, by the same rules, as it comes up for sale.
 - Land bought grows on its own from the start of history to the year it is bought, under the
   same rules, and arrives as built up as the rest. It gets only a quarter of the buildings every
   map is sure to have, and the game's novelties come up there at most at a quarter of the chance
