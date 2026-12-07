@@ -113,6 +113,10 @@ DETAILS_SIZE = (660.0, 420.0)
 SHARES_SIZE = (400.0, 400.0)
 # Stepping to a building found zooms in at least this far, so it can be seen.
 VISIT_ZOOM = ZOOM_CELL_WIDTHS.index(2 * PIXEL_CELL_WIDTH)
+# How much of the map's width cells shown together (show) may take, the rest left to windows,
+# and the furthest out it zooms for them, where lots and towns can still be told apart.
+SHOWN_SHARE = 0.5
+SHOWN_ZOOM_MOST = ZOOM_CELL_WIDTHS.index(PIXEL_CELL_WIDTH // 2)
 # Slopes are lit from the top-left of the screen.
 LIGHT_ON_SCREEN = (-1.0, -1.0)
 # Population points a cell needs to show as a town on the minimap.
@@ -345,7 +349,8 @@ class MapView:
 
     def show(self, cells: Sequence[Cell]) -> None:
         """Takes the view to the middle of some cells, as close as VISIT_ZOOM while they all fit
-        in the left half of the map, which windows on the right leave free."""
+        in SHOWN_SHARE of the map's width, which windows on the right leave free, and never
+        further out than SHOWN_ZOOM_MOST."""
         points = [self.tile_map.grid.center(*cell) for cell in cells]
         xs, ys = [float(x) for x, _ in points], [float(y) for _, y in points]
         self.camera.center_x, self.camera.center_y = (
@@ -354,11 +359,13 @@ class MapView:
         )
         units = max(max(xs) - min(xs), max(ys) - min(ys), 1.0) / self.camera.cell_units
         (left, _), (right, _) = self._map_rect
-        room = (right - left) / 2 or float(ZOOM_CELL_WIDTHS[VISIT_ZOOM])
+        room = (right - left) * SHOWN_SHARE or float(ZOOM_CELL_WIDTHS[VISIT_ZOOM])
         fitting = [
-            level for level in range(VISIT_ZOOM + 1) if units * ZOOM_CELL_WIDTHS[level] <= room
+            level
+            for level in range(SHOWN_ZOOM_MOST, VISIT_ZOOM + 1)
+            if units * ZOOM_CELL_WIDTHS[level] <= room
         ]
-        self.camera.zoom_level = fitting[-1] if fitting else 0
+        self.camera.zoom_level = fitting[-1] if fitting else SHOWN_ZOOM_MOST
 
     def visit_biggest_town(self) -> None:
         """Takes the view to the cell with the most people around it, and of those to the one with
