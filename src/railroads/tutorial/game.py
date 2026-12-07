@@ -10,7 +10,6 @@ from railroads.sim.constructions import Constructions
 from railroads.sim.finance import START_CASH
 from railroads.sim.game import Game
 from railroads.sim.stats import History
-from railroads.sim.tilemap import Terrain
 from railroads.tutorial.place import (
     ASHFORD,
     START_YEAR,
@@ -41,7 +40,7 @@ def make_tutorial() -> SavedGame:
     )
     game.finances.cash = START_CASH
     game.lots = start_lots()
-    game.lots.offer(place.terrain == Terrain.LAND)
+    game.lots.offer(place)
     x, y = tile_map.grid.center(*ASHFORD)
     return SavedGame(
         game,

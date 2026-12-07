@@ -120,8 +120,9 @@ class MapArea:
                 mask[rows[on_map], cols[on_map]] = True
         return mask
 
-    def length_km(self, shapes: Iterable[Shape]) -> float:
-        """How far the lines run inside the map."""
+    def length_km(self, shapes: Iterable[Shape], margin_km: float = 0.0) -> float:
+        """How far the lines run inside the map and `margin_km` around it."""
+        margin = margin_km / self.grid.km_per_cell
         width, height = self.grid.size()
         total = 0.0
         for shape in shapes:
@@ -129,7 +130,9 @@ class MapArea:
                 continue
             for part in shape.parts:
                 points = self._project(part)
-                on_map = (points >= 0).all(axis=1) & (points <= (width, height)).all(axis=1)
+                on_map = (points >= -margin).all(axis=1) & (
+                    points <= (width + margin, height + margin)
+                ).all(axis=1)
                 both_ends = on_map[:-1] & on_map[1:]
                 steps = np.hypot(*np.diff(points, axis=0).T)
                 total += float(steps[both_ends].sum())
