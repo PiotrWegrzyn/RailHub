@@ -45,8 +45,8 @@ price. The new game page offers three difficulties, each with one target: Easy $
 $100,000,000 and Hard $150,000,000. Each also sets the starting cash and marks every good's price
 up or down for the whole game (`START_CASHES` and `PRICE_FACTORS`): Normal starts with $100,000
 and goods pay the boards' price, x1.00, Easy $150,000 and a quarter more, x1.25 (+0.25), and Hard
-$80,000 and a quarter less, x0.75 (-0.25). The page shows each difficulty's factor beside its name
-and lists the rest for the difficulty picked. The top bar shows the worth against the target, with what
+$80,000 and a quarter less, x0.75 (-0.25). The page lists the difficulties by name and shows the one
+picked in three tiles: what goods pay against a normal game, the start cash and the goal for 2050. The top bar shows the worth against the target, with what
 it is made of on hover, and the Reports window charts it at the start of every month. The game
 says when the company is first worth the target, and on 1 January 2050 whether it still is, the
 clock waiting while the window is open; play goes on after that.
