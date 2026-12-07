@@ -6,6 +6,7 @@ part of the map around the view."""
 
 from collections.abc import Iterable
 from dataclasses import dataclass
+from math import sqrt
 
 import numpy as np
 from imgui_bundle import hello_imgui, imgui
@@ -24,7 +25,10 @@ FRAME_PAD = 4.0
 WORLD_NORTH = 84.0
 WORLD_SOUTH = -60.0
 WORLD_WIDTH = 300.0
-OVERVIEW_SIDE = 180.0
+# The overview takes as much of the screen as a square OVERVIEW_SIDE on a side, so a tall or wide
+# map shows as big as a square one, but its longer side no more than OVERVIEW_LONGEST.
+OVERVIEW_SIDE = 230.0
+OVERVIEW_LONGEST = 300.0
 MARGIN = 12.0
 GAP = 8.0
 # Smallest size of the map's box on the world map, in pixels, so a small map still shows.
@@ -83,7 +87,7 @@ class MinimapLayout:
         """`zoom` times as close, the overview shows the part of the map around `focus`, kept
         on the map."""
         width, height = map_size
-        scale = OVERVIEW_SIDE / max(width, height)
+        scale = min(OVERVIEW_SIDE / sqrt(width * height), OVERVIEW_LONGEST / max(width, height))
         right = bottom_right[0] - MARGIN
         overview_panel = None
         if overview:
