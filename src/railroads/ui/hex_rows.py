@@ -365,7 +365,11 @@ def _flag_note(growth: Growth, rows: list[BuildingRow]) -> list[str]:
     ]
     if not owned:
         return []
-    return [f"A gold dollar marks what {growth.owners.company} owns here: {', '.join(owned)}."]
+    marked = any(row.owned >= CONTROL * row.total for row in rows if row.owned)
+    return [
+        f"{growth.owners.company} owns here: {', '.join(owned)}."
+        + (" A gold dollar hangs over what it controls." if marked else "")
+    ]
 
 
 # What a miracle (MIRACLES) says of its satisfaction instead of a level.
