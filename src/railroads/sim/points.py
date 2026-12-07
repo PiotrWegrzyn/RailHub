@@ -15,3 +15,4 @@ class Points(Keyed):
     MILITARY = "military"
     AIR = "air travel"
     WORSHIP = "worship"
+    HEAVY = "heavy industry"

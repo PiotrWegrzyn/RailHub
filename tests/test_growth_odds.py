@@ -146,8 +146,8 @@ def test_ports_also_come_from_fisheries_joining() -> None:
 def test_a_turn_among_enough_fisheries_joins_them_instead() -> None:
     tile_map = make_map()
     constructions = Constructions(tile_map)
-    for cell in [(4, 1), (5, 1), (6, 1)]:
-        build(constructions, cell, BuildingKind.FISHERY, 1)
+    for cell, fisheries in [((4, 1), 1), ((5, 1), FISHERIES_PER_PORT - 2), ((6, 1), 1)]:
+        build(constructions, cell, BuildingKind.FISHERY, fisheries)
     growth = Growth(constructions, NO_TRADE)
 
     instead = turn_instead(growth, FISHERIES, COAST)

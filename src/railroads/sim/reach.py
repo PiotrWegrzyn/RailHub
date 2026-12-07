@@ -65,3 +65,34 @@ def rings_of(grid: Grid) -> Rings:
     )
     away = np.array([offset[2] for offset in odd], dtype=np.intp)
     return Rings((rows[0], rows[1]), (cols[0], cols[1]), away)
+
+
+@dataclass(frozen=True, slots=True, eq=False)
+class Around:
+    """Every cell's cells up to `steps` away but itself, as flat indices, a row for each step
+    offset, the nearest first, with how far each row is (`away`); off the map, one cell past the
+    last."""
+
+    index: npt.NDArray[np.intp]
+    away: npt.NDArray[np.intp]
+
+    def within(self, steps: int) -> npt.NDArray[np.intp]:
+        """The rows of cells at most `steps` away."""
+        return self.index[self.away <= steps]
+
+
+def around(grid: Grid, steps: int) -> Around:
+    even, odd = (
+        [(row, col, away) for row, col, away in side if away > 0]
+        for side in parity_steps(grid, steps)
+    )
+    rows, cols = np.indices(grid.shape)
+    on_even = rows % 2 == 0
+    index = []
+    for (even_row, even_col, _), (odd_row, odd_col, _) in zip(even, odd, strict=True):
+        row = rows + np.where(on_even, even_row, odd_row)
+        col = cols + np.where(on_even, even_col, odd_col)
+        inside = (row >= 0) & (row < grid.rows) & (col >= 0) & (col < grid.cols)
+        index.append(np.where(inside, row * grid.cols + col, grid.rows * grid.cols).ravel())
+    away = np.array([away for _, _, away in even], dtype=np.intp)
+    return Around(np.stack(index), away)

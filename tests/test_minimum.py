@@ -16,8 +16,9 @@ HOTEL_TOWN = math.ceil(HOTELS.needs[Points.POPULATION] / POINTS[BuildingKind.TEN
 
 def grown(year: int, *ladders, tenements: int = 0) -> Growth:
     constructions = Constructions(flat_map(20, 20))
-    for _ in range(tenements):
-        constructions.build(Building((10, 10), BuildingKind.TENEMENT))
+    cells = [(10, 10), *constructions.tile_map.grid.neighbours(10, 10)]
+    for index in range(tenements):
+        constructions.build(Building(cells[index // 6], BuildingKind.TENEMENT))
     rule = GrowthRule(trades=False, ladders=ladders, forests=None)
     return Growth(constructions, rule, start_year=year)
 

@@ -190,6 +190,9 @@ def _drawn_by(ladder: Ladder) -> str:
         drawn += f", each only from {ladder.draws_from} nearby"
     if bred.shunned_by:
         drawn += f"; kept off by {_weights(bred.shunned_by)}"
+    flipped = {what: weight for what, weight in bred.drawn_far.items() if what in bred.shunned_by}
+    if flipped:
+        drawn += f"; two cells away drawn by {_weights(flipped)}"
     return drawn
 
 
@@ -270,7 +273,7 @@ def growth_table() -> list[str]:
     """Every ladder's chance a month, what draws it, what it needs, its limits and its land."""
     head = (
         "| Ladder | Chance per month: base + (base + per satisfied point) per doubling of what draws"
-        " it | Drawn by | Needs nearby | Limits | Land |"
+        " it | Drawn by (half as much two cells away) | Needs nearby | Limits | Land |"
     )
     lines = [head, "|---|---|---|---|---|---|"]
     for ladder in LADDERS:

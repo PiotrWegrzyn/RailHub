@@ -10,7 +10,8 @@ from railroads.sim.constructions import Building, BuildingKind, Constructions
 from railroads.sim.economy import Economy
 from railroads.sim.goods import NEEDS, Good, Need
 from railroads.sim.growth import Growth
-from railroads.sim.ladders import AIRPORTS, MILITARY, ORANGE_FARMS, GrowthRule
+from railroads.sim.ladders import AIRPORTS, MILITARY, ORANGE_FARMS, POINTS, GrowthRule
+from railroads.sim.points import Points
 from railroads.sim.tilemap import Deposit, Temperature, Vegetation
 from railroads.sim.yearly import needs_of
 
@@ -166,13 +167,15 @@ def test_soldiers_travel_more_the_higher_their_rank() -> None:
     assert headquarters[Good.PASSENGERS] > outpost[Good.PASSENGERS] > 0
 
 
-@pytest.mark.parametrize(("flats", "houses", "opens"), [(4, 5, False), (5, 0, True)])
-def test_airports_need_eighty_population_nearby(flats: int, houses: int, opens: bool) -> None:
+@pytest.mark.parametrize(("short", "opens"), [(1, False), (0, True)])
+def test_airports_need_a_big_town_nearby(short: int, opens: bool) -> None:
     constructions = Constructions(square_map())
-    for _ in range(flats):
-        constructions.build(Building((10, 10), BuildingKind.FLATS))
-    for _ in range(houses):
-        constructions.build(Building((11, 11), BuildingKind.HOUSE))
+    flats, houses = divmod(AIRPORTS.needs[Points.POPULATION], POINTS[BuildingKind.FLATS][1])
+    cells = [(10, 10), *constructions.tile_map.grid.neighbours(10, 10)]
+    for index in range(flats):
+        constructions.build(Building(cells[index // 6], BuildingKind.FLATS))
+    for index in range(houses - short):
+        constructions.build(Building(cells[-1 - index // 6], BuildingKind.HOUSE))
     growth = Growth(constructions)
 
     chance = growth.chances(AIRPORTS)[10, 10]

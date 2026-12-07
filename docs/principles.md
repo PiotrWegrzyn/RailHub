@@ -289,6 +289,10 @@ The ideas every change to the game should follow.
   likelier in the forest, then breeds as anywhere else it may stand. Satisfaction and breeding
   never follow the land; only land that rules a building out, as mountains do most, keeps it
   from breeding there too.
+- Buildings draw and keep each other away by kind: homes, food, mines, industry, heavy industry,
+  offices, churches and soldiers, counted up to two cells away, the further ring half as much.
+  Heavy industry and mines keep homes away from right beside them but draw them from two cells
+  away, where those who work there live.
 - Some buildings draw others: ports draw industry, airports and aircraft factories draw each
   other very strongly, and railway works go up by the towns the player's stations serve.
 - One set of rules for the whole history: the years before play starts run on the same rules as

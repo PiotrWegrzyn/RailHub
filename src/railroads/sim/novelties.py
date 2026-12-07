@@ -64,7 +64,7 @@ SPACE_CENTER_TRIES = 200
 # A world's fair, an amusement park or a gigafactory wants a town big enough for a hotel, a film
 # studio one of FILM_TOWN people.
 FAIR_TOWN = HOTELS.needs[Points.POPULATION]
-FILM_TOWN = 40
+FILM_TOWN = 60
 
 Placer = Callable[[Growth, BuildingKind, np.random.Generator], Cell | None]
 
