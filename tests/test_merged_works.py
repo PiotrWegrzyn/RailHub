@@ -100,3 +100,17 @@ def test_every_merging_works_grows_on_one_ladder_with_both_its_sizes() -> None:
     kinds = {ladder.kinds[0]: ladder.kinds for ladder in LADDERS}
 
     assert all(kinds[kind] == (kind, *sizes) for kind, sizes in MERGED.items())
+
+
+def test_a_works_a_supply_level_puts_up_among_three_of_its_kind_comes_up_as_a_big_one() -> None:
+    tile_map = make_map()
+    constructions = Constructions(tile_map)
+    for neighbour in tile_map.grid.neighbours(5, 5)[:3]:
+        build(constructions, neighbour, BuildingKind.TEXTILE_MILL, 1)
+    growth = Growth(constructions)
+    ordered = [((5, 5), BuildingKind.TEXTILE_MILL)]
+
+    growth._put(BuildingKind.TEXTILE_MILL, ordered, np.random.default_rng(0))
+
+    assert growth.count(BuildingKind.BIG_TEXTILE_MILL)[5, 5] == 1
+    assert growth.count(BuildingKind.TEXTILE_MILL).sum() == 0

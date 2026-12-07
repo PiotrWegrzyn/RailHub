@@ -45,8 +45,8 @@ price. The new game page offers three difficulties, each with one target: Easy $
 $100,000,000 and Hard $150,000,000. Each also sets the starting cash and marks every good's price
 up or down for the whole game (`START_CASHES` and `PRICE_FACTORS`): Normal starts with $100,000
 and goods pay the boards' price, x1.00, Easy $150,000 and a quarter more, x1.25 (+0.25), and Hard
-$80,000 and a quarter less, x0.75 (-0.25). The page shows each difficulty's factor beside its name
-and lists the rest for the difficulty picked. The top bar shows the worth against the target, with what
+$80,000 and a quarter less, x0.75 (-0.25). The page lists the difficulties by name and shows the one
+picked in three tiles: what goods pay against a normal game, the start cash and the goal for 2050. The top bar shows the worth against the target, with what
 it is made of on hover, and the Reports window charts it at the start of every month. The game
 says when the company is first worth the target, and on 1 January 2050 whether it still is, the
 clock waiting while the window is open; play goes on after that.
@@ -137,7 +137,7 @@ background thread, so play doesn't stutter; in a browser, which has no threads, 
 little on each frame.
 
 A save holds the whole game: the towns and buildings, the track, the stations and their fixed
-ends, the trains, the money, the research and history, the date (to the part of the month), the
+ends, the trains, the money, the history, the date (to the part of the month), the
 random numbers to come, the month summaries and where the map was looked at. Loading it plays on
 exactly as the game would have. Saves go in the player's data folder, not the repository:
 `~/Library/Application Support/Railroads/saves` on macOS, `%APPDATA%\Railroads\saves` on Windows
@@ -257,7 +257,7 @@ where a property comes from.
 
 The UI draws the map from those properties alone, always from the same direction, with north
 up. The three furthest zoom levels show
-the map as one smooth picture; the five closest show it as pixel art, at 1, 2, 3, 4 and 6
+the map as one smooth picture; the six closest show it as pixel art, at 1, 2, 3, 4, 6 and 12
 screen pixels per art pixel. The ground under it is blended between its pixels and laid with a
 lit texture of grass and earth (`railroads.ui.pixel.ground_texture`), fields and woods too, so it
 reads as one surface at every zoom, while buildings stay pixel art. The closest is there for the
@@ -359,8 +359,9 @@ The sprites are drawn in code by `railroads.ui.pixel.art`, one module per family
 farms, mines, industry, commerce, military, churches, stations, landmarks), with the Painter in
 `painter` and shared pieces in `parts`. They are saved to
 `src/railroads/ui/pixel/sprites.png`, with `sprites.json` saying where each one sits and which pixel
-stands on the ground. `sprites@2x.png` and `sprites@2x.json` hold the same sprites drawn twice as
-finely, in the same order. The same drawing code makes them with every coordinate doubled and lines
+stands on the ground. `sprites@2x.png` and `sprites@4x.png`, with their `.json`, hold the same
+sprites drawn two and four times as finely, in the same order, and the finer `.json` files say where
+each sits at the closer zooms. The same drawing code makes them with every coordinate doubled and lines
 kept one pixel wide, and hills and mountains are blown up. Repaint a PNG by hand to change a sprite;
 to start over from the code, run:
 
@@ -370,8 +371,8 @@ uv run python tools/build_sprites.py
 
 Relief (flat, hills, mountains) comes from how steeply each cell climbs to its neighbours:
 hills from a 3% grade, mountains from 8%. `railroads.sim.track_rules` says what that means for
-play: no track on mountains except in a tunnel, and on hills track costs twice as much and trains
-run at 60% speed.
+play: no track on mountains except in a tunnel, and on hills track costs half as much again,
+trains run at 70% speed and burn half as much again.
 
 ## Building
 
@@ -392,14 +393,15 @@ Every cell has room for 6 units:
   which only maglev engines run on, and they on nothing else. Laid over rails it leaves them
   (`Track.rails`), so other trains run on under it; laid on its own it has none. Maglevs and the
   trains under them are signalled apart and never wait for each other.
-- Track lies on the ground (x2 cost across a minor river), on a bridge over a river or lake (x5
-  cost), or in a tunnel through mountains (x8 cost).
+- Track lies on the ground (x2 cost across a minor river), on a bridge over a river or lake (x25
+  wooden, x50 stone, x75 steel, x125 concrete), or in a tunnel through mountains (about x67).
 - A station fills its whole cell. Its own track runs straight through it one way (across,
   along either diagonal, or up and down), set when it is built and kept after, whatever track
   is laid round it. Track joins it only at its two ends, its way in and its way out; a line
   coming from the side has to come round to an end, on track paid for like any other.
-- Every building takes 1 unit. Only mines and town buildings (houses, tenements, flats and
-  skyscrapers) can be built in mountains, and ports need water next to them.
+- A building takes one, two, three or all six units. Mines, salt works, limestone quarries, homes,
+  bakeries, taverns, clubs, sushi huts and hotels can be built in mountains, and ports need water
+  next to them.
 
 ## Growth
 
@@ -582,14 +584,16 @@ camps keep to three per neighbourhood, mines to eight, and ports to one a cell. 
 in a cell and the cells next to it join into a port in a cell without one, checked every new
 year. Factories, mills and mines open mostly by
 chance, with only a weak pull towards their own kind, so they spread out across the land while
-houses gather into towns. On its turn a ladder builds its
-first kind, unless it can merge: 9 houses nearby make a tenement and six tenements a block of
-flats. A home that merges gathers as many people as it houses from the homes up to 2 hexes away,
+houses gather into towns. Wherever a building is about to come up, on a turn of its ladder,
+from a supply level or to keep a map's least, it looks at what stands within 2 hexes and, if
+enough of its kind stand there, comes up as the next size instead, taking in as many as the
+merge says: 9 houses nearby make a tenement and six tenements a block of flats. A home that merges gathers as many people as it houses from the homes up to 2 hexes away,
 the smallest first and the nearest first: a block of flats takes 16 houses before it takes a
 tenement, so the kind it grew from stays standing while smaller homes are left. Works merge with
-their kind up to 2 hexes away: three works make a big one and two big ones a mega one, as three
-factories a big factory and two big factories a mega factory, each making a quarter more than the
-works merged into it; two ports make a big port and two big ports a mega port. A big works takes at least half
+their kind up to 2 hexes away: three works make a big one and two big ones a mega one, each making
+a quarter more than the works merged into it, so a big works makes 3.75 times a small one and a
+mega one 9.38 times. Factories merge their own way, three into a big factory and three big ones
+into a mega factory, which make 60 and 170 goods to a small one's 20; two ports make a big port and two big ports a mega port. A big works takes at least half
 its hex and a mega works the whole hex, pulling down what else stands there. On a town turn, a neighbourhood with six blocks of flats puts up a skyscraper instead, as
 houses merge into tenements: a business centre that takes half its hex, worth 10 corporate points,
 48 population points and 3 industry points. It gathers its 48 people the same way, from houses
@@ -602,8 +606,9 @@ there, picked among cells equally near at random by how well their land suits it
 spills onto the plain beside it rather than into the forest. A cell already at its ladder's cap, such as a
 church too near another, sends nothing elsewhere.
 
-A hex has room for 6 units. Most buildings take 1; factories, canneries and mills take 3; farms,
-orchards and every other field fill the whole hex and colour all of it.
+A hex has room for 6 units. Homes and small shops take 1, many works 2, mines and bigger works
+half the hex (3), and steel mills, power plants, mega works, farms, orchards and every other field
+the whole hex; fields colour all of it.
 
 ### Forests
 
@@ -631,13 +636,13 @@ as much as they take, worth about half as much again. Concentrators, such as dis
 wineries, take a lot and make a little, worth much more, in a few dense cars. A work is weighed in
 doublings: three quarters of those in how many more units it makes (where each unit meets a need on
 its own), plus those in how much more they are worth, plus half of those in how many fewer cars
-they fill, plus a quarter of those in how far its trade is above $1,000 a month (minus below); a
-common work gets about one doubling, a rare one two, an epic one three and a legendary one four. So a bakery bakes three loaves of a unit of
-wheat worth a fifth more, and a distillery five units of potatoes into a bottle worth three times
+they fill, plus a quarter of those in how far its trade is above $1,330 a month (minus below); a
+common work gets about one doubling, a rare one two, an epic one three and a legendary one four. So a bakery bakes three loaves worth two thirds
+more from a unit of wheat, and a distillery five units of potatoes into a bottle worth three times
 as much. The railway earns on a building's trade, the worth of all it takes and
 gives in a month at full output (1850 prices), the same measure for a farm, a works and a power
-plant, and its rarity sets how big it may be: up to about $2,500 for a common building, $7,500 for
-a rare one, $20,000 for an epic one and more for a legendary one, so one distillery makes two
+plant, and its rarity sets how big it may be: up to about $3,300 for a common building, $10,000 for
+a rare one, $26,700 for an epic one and more for a legendary one, so one distillery makes two
 bottles a month, not a flood of them. Trade counts as an advantage of its own: a building with few
 others makes up for them with a bigger trade. Wheat and rice are
 what towns grow on: a farm makes the most food for the least money, best baked into bread or fed to
@@ -922,7 +927,8 @@ Steel mills, canneries, factories, shipyards and every works are processors: eac
 months of every input it uses at most for every building, takes in what reaches it even while it
 waits for another input, and works from it. A processor dies out only once nothing has reached it
 for thirty years (brickworks, breweries, distilleries, potters, glassworks, textile mills,
-coopers, gasworks, tile works, carpet weavers and saddlers 250, the other rare crafts 50) and its stockpile is empty, so a steel mill with
+coopers, gasworks, tile works, carpet weavers, saddlers, gun factories, sculptors, perfumeries,
+chocolate factories and crystal glassworks 250, the other rare crafts 50) and its stockpile is empty, so a steel mill with
 coal but no iron stands on. Nothing is made that has nowhere to go: a building makes only what a
 buyer takes, and a processor uses up only the inputs for what it made, so a steel mill with no
 one to take its steel keeps its iron ore and coal waiting. Needs are handed out in the order of
@@ -931,10 +937,10 @@ take their wheat and canneries their fruit before houses eat what is left. Withi
 valuable good goes first (`HANDED_OUT`), so meat feeds a house before wheat does. A processor's
 second inputs are mostly boosts: a brickworks works on clay alone and makes more with coal, a
 bakery more with refined sugar. An input that does not exist yet is left out of
-a recipe until its year: a big factory works on steel alone until copper comes in 1880, and a mega
-factory needs machinery only from 1870. Breweries take their wheat with the bakeries, distilleries
+a recipe until its year: a big factory works on steel alone until copper's era (about 1901), and
+a mega factory needs machinery only from the third era (about 1873). Breweries take their wheat with the bakeries, distilleries
 their potatoes and sugar refineries their sugar before houses eat what is left. Homes burn
-logs, coal, (from 1950) gas or electricity for heating, logs only until the ninth level of coal
+logs, coal, gas (from the second era) or electricity for heating, logs only until the ninth level of coal
 demand, about 1890 (`DROPS`), and want diesel fuel for their cars as a need of its own; chemical works burn coal, oil
 or gas as boiler fuel, and coal, diesel and gas power plants burn coal, diesel fuel and gas into
 electricity, 3,000 units a month each (`POWER_PLANT_OUTPUT`), whatever they burn. Electricity goes
@@ -971,7 +977,7 @@ with a little chemicals; sushi huts from a lot of fish and rice, more with soy s
 from clothes, glass and paper, more with wax and luxury goods; amusement parks and Olympic stadiums
 a great deal of it. Each makes about twice the worth of what it must take, and hands it out to the
 homes around it as a bonus good. Coffee and tea both meet the need for hot drinks of tenements,
-blocks of flats and skyscrapers. Tofu, miso and dried fish are processed food, made in towns of 3
+blocks of flats and skyscrapers. Tofu, miso and dried fish are processed food, made in towns of 4
 people from soy, from soy, rice and salt, and from fish and salt. Hovering the icon of such a
 category names what is in it.
 A building's satisfaction weighs what it must get by how much each need matters to it: its needs
@@ -1012,7 +1018,7 @@ tint.
 
 Factories gather into districts: industry nearby draws more of them only once at least 5
 industry points stand there, more than one steel mill, and then strongly, so three meet and merge
-into a big factory and two of those into a mega factory. On Poland with the stand-in player
+into a big factory and three of those into a mega factory. On Poland with the stand-in player
 that gives about 100 factories and 20 big factories in 1850, and some 280 factories, 40 big and 5
 mega factories by 2050.
 
@@ -1027,14 +1033,15 @@ neighbourhood, a little likelier the more people live around.
 ### Rare resources and eras
 
 Every new map gets deposits from its own geography and seed (`railroads.mapgen.deposits`), shown
-as coloured specks on the ground and named in the hex details: iron ore, copper, gold and diamonds
+as coloured specks on the ground and named in the hex details: copper, gold and diamonds
 in mountains and the hills beside them; oil on inland plains; salt on sea coasts, hills and
-mountains; wool on grassy hills; grapes on mild hills; cotton on hot plains; coffee on hot hills; rubber in hot
+mountains; grapes on mild hills; cotton on hot plains; coffee on hot hills; rubber in hot
 forest; and, very rarely, incense on any land off the mountains. A map gets a number of clusters for its land, spread apart, closer together where little
 land allows them; those that do not fit are left out, and a map without the land for a resource
 has none. Each resource is worked only on its own deposit, at most once per neighbourhood.
-Deposits stay where the map put them. Wool land is the commonest: one patch of 6 to 12 cells for
-every 12,000 land cells, so sheep farms spread over many small patches of grassy hills. What the
+Deposits stay where the map put them, but they are being phased out: iron, copper and silver
+are dug on any mining land, and sheep farms and vineyards grow where the land suits them,
+whatever the deposits. What the
 deposits give are bonus goods to the buildings that use them as they are, such as salt and
 coffee for homes or incense for churches, and demands to the processors that work them up.
 
@@ -1053,20 +1060,20 @@ its heavy industry points keep homes, farms, offices and churches away. Jeweller
 the bigger towns (37 population points nearby) and car dealers only in big cities (180), and a
 map holds only a few:
 one jeweller per 26,000 land cells, one car dealer per 16,000. Power plants go up as the map
-wants electricity (`railroads.sim.power_plants`): coal ones from 1882, diesel ones from 1905 and
-gas ones from 1930. Once a year, if the plants standing would make less than the electrified homes
+wants electricity (`railroads.sim.power_plants`): coal ones with the third era (about 1873),
+diesel ones with the fifth (about 1933) and gas ones with the sixth (about 1957). Once a year, if the plants standing would make less than the electrified homes
 and factories want, one more goes up, by whichever of the 12 biggest towns with no plant within 6
 cells has the most of a plant's fuel made within 10 cells, burning that fuel, or by the biggest of
 them burning coal where none has any. Coal plants count as 5 industry points and the others as 4,
 so factories gather around them. A map has only a few printing
-works too, one per 40,000 land cells, each printing 2,000 newspapers a month for every home
-around. Jewellers also keep at least 10
-hexes from one another, so they spread over the towns rather than clumping in one. Chemical works, refineries, car factories and electronics plants are capped the same way.
+works too, one per 20,000 land cells, each printing up to 300 newspapers a month from paper. Jewellers also keep at least 10
+hexes from one another, so they spread over the towns rather than clumping in one. Mints, piano factories and fashion houses keep 10
+hexes apart too; chemical works, refineries, car factories and electronics plants are only capped
+by land, one per 20,000, 10,000, 40,000 and 30,000 land cells.
 
-Things arrive with the years: tool works, machine works and the need for tools in 1870, copper,
-chemical works and cement works in 1880, hotels, power plants, oil and rubber in 1900, refineries in 1905, the need for fuel in 1910, car
-factories and dealers in 1930, gas, plastics works and appliance factories in 1950, electronics in
-1960. Cars for a good can be added to a train once
+Goods, and the works and needs that use them, arrive with their era (see History);
+only a few buildings, such as hotels (1900) and airports (1920), keep a year of their
+own. Cars for a good can be added to a train once
 that good exists.
 
 ### The military
@@ -1078,11 +1085,12 @@ more outposts come slowly in play, a little faster the more military points are 
 a neighbourhood become a base and three bases a headquarters. They are
 judged on what they get like any other building, so a garrison that is kept supplied grows far
 faster than one left alone, though one left without supplies never dies out. Each military point sends and wants 12 passengers and 6 pieces of mail
-(outpost 3, base 9, headquarters 27), as much as a small town. Soldiers wear clothes from the start and shoes
-from 1850, outposts 12 of each a month, bases 36 and headquarters 100. Cars are wanted from 1930, planes from 1935 by bases and
-headquarters, tanks from 1940 by headquarters.
+(outpost 3, base 9, headquarters 27), as much as a small town. Soldiers want guns, food, heating and common
+goods (outposts 35, 36, 6 and 24 a month, bases 110, 108, 18 and 72, headquarters 300, 324, 54
+and 200), cars from the fourth era, and tanks and planes from the fifth (outposts 3 tanks and no
+planes).
 
-Gun factories open from 1800 where there is industry, one per 26,000 land cells. Aircraft factories open from 1935 and tank factories from 1940,
+Gun factories open from 1800 where there is industry, one per 26,000 land cells. Aircraft and tank factories open with the fifth era (about 1933),
 one per 40,000 land cells each. Airports open from 1920 with at least 120 population points nearby,
 one per 20,000 land cells; each sends and wants 120 passengers and 60 pieces of mail.
 
@@ -1112,15 +1120,15 @@ picks under its buildings, each with its chance and, where none can come up now,
 Olympic stadiums are apart from the pick. In every real Summer Games year (1896 to 1912, 1920 to
 1936, 1948 to 2016, 2021, then every four years) a map hosts one with a 5% chance on Poland's land,
 scaled by the place's whole land up to 50%. The stadium goes up on the free hex nearest the biggest town
-that has not hosted yet, at least 10 hexes from every earlier host, and wants 300 food, 120 beer
-and 120 newspapers and sends 1,200 passengers.
+that has not hosted yet, at least 10 hexes from every earlier host, and wants 300 food and 120 beer
+and sends 1,200 passengers.
 
 Railway works are apart from the pick too: from 1855 a map gets two or three, scaled by its land,
 one a year at most with a 15% chance, each by the biggest town no other stands near, a town within
 three hexes of one of the player's stations counting five times its people (`STATION_PULL`).
 
-Some works are so big that they too fill a whole hex: car, tank and aircraft factories, mega
-factories, refineries, power plants, shipyards and airports, which need room for their runway.
+Some works are so big that they too fill a whole hex: car, tank and aircraft factories, steel
+mills, every mega works, refineries, power plants, shipyards and airports, which need room for their runway.
 
 ### History
 
@@ -1169,7 +1177,7 @@ up or closes.
 Once every supply tile reaches an era's level, the era comes with its generation of wagons and new
 tiles, on both boards at the lowest level there: oil and fuel and steel and metals at level 9
 (1843 when the lowest always go up), machines and tools and chemicals and building at 14 (1873),
-copper and rubber and vehicles at 18 (1901), tanks and planes at 22 (1933), modern goods at 25
+copper and rubber and vehicles at 18 (1901), tanks and planes, goods of the vehicles tile, at 22 (1933), modern goods at 25
 (1957), and the last wagons at 27 (1974). A good, the buildings that make it and those there only
 to buy it, such as car dealers, come into the game with its era, not in a year of their own, and
 the news of an era names them. A game that begins later starts on the boards the world
@@ -1215,8 +1223,8 @@ buildings are pulled down.
 
 The player hears of each event in a news card among the monthly summaries, which opens its story
 and what it changes; wars, crises, the pandemic and September 11 also stop the game in a window
-until the player has read them. Goods made for the first time (tools and machinery in 1870, cars
-in 1930, electronics in 1960 and so on) get a card too.
+until the player has read them. Goods made for the first time (tools and machinery with the third era, cars
+with the fourth, electronics with the sixth and so on) get a card too.
 
 ### Owning buildings
 
@@ -1255,10 +1263,9 @@ electrics and the maglev pull cars a size bigger, and electrics run fastest. Eng
 (`railroads.sim.fuel_market`): steam coal, except the American 4-4-0, which burns wood
 (logs) as the real ones did, diesels diesel fuel, electrics and the maglev electricity, a set amount a cell for each car they are built to pull, light engines half as much.
 A train buys the fuel for the way to its next stop as it sets off: coal, logs or diesel fuel out of the
-station's stockpile at the market price, the rest at retail, 50% dearer, or 25% with the Regular
-customer node of the commerce tree. Coal and diesel engines carry only so much, so a train can't
+station's stockpile at the market price, the rest at retail, 50% dearer. Coal and diesel engines carry only so much, so a train can't
 set off for a stop further than its range: the first steam engines run only 4 to 12 cells, the
-Planet 20, and lines need stations to take on fuel along the way; electrics run as far as the
+Planet 21, and lines need stations to take on fuel along the way; electrics run as far as the
 wires go. Every fuel's price, from the year it comes in (coal and wood 1804, electricity 1925, diesel fuel
 1935), moves only in a tug of war between demand and supply, between 0.4 and 4 times its first
 price ($7 a unit for coal and wood, $20 for diesel fuel, apart from what hauling them pays): the coal or diesel fuel the map's buildings need and the player's trains bought last
@@ -1279,7 +1286,7 @@ short lines with many stops. Steam and diesel ones serve branch lines; electric 
 about 1902, run on wires in the suburbs and are a cheap way to build up an electric network bit
 by bit. Heavy freight engines, a few years after 1850, pull more cars than the general
 engine of their day, and a load slows them half as much as the Planet, but they run
-slowly, take 18 to 30 seconds to get up to speed and cost a lot to run: for bulk goods. Express
+slowly, take 30 to 50 seconds to get up to speed and cost a lot to run: for bulk goods. Express
 engines run far faster but cost a little more than the general engine of their day, so they
 pay on long lines; they carry only passengers and mail, and their passengers pay twice the fare, ten
 times on the maglev, while mail pays as on any train; they always lead with a dining car
@@ -1372,8 +1379,8 @@ any rank stands within 4 hexes. They do not merge: a church becomes a basilica o
 points live in its neighbourhood, and a basilica a cathedral at 100. The first cathedral to reach
 120 becomes the map's one St. Peter's Basilica. St. Peter's works miracles (`MIRACLES`): whatever
 it gets, every month it hands out 213,769 faith and 100 wine made of water, and feeds the crowds
-3,000 bread and 2,000 fish from the 5 loaves and 2 fish it takes, and it is always satisfied. Each point of worship sends and wants one passenger
-(church 5, basilica 20, cathedral 50, St. Peter's Basilica 2137), and a fifth as much mail like any
+3,000 bread and 2,000 fish from the 5 loaves and 2 fish it takes, and it is always satisfied. Each point of worship sends and wants 0.6 passengers
+(church 5, basilica 20, cathedral 50, St. Peter's Basilica 2137), and half as much mail like any
 other building. Honey counts as food; wax comes only from beekeepers and incense only from groves
 on its own rare deposits. Churches burn wax to make faith; homes take a little as a bonus until electric
 light in 1882, and theatres, the royal palace and hospitals always do, while furniture makers and
@@ -1414,7 +1421,7 @@ station's name shows on a tag above it.
 
 A game starts with $100,000 on Normal, $150,000 on Easy and $80,000 on Hard
 (`railroads.sim.company.START_CASHES`). Track costs $600 a cell on the flat, $900
-in hills, twice that across a minor river, $20,000 a cell of bridge and $40,000 a cell of tunnel;
+in hills, twice that across a minor river, $15,000 a cell of wooden bridge, $30,000 stone, $45,000 steel and $75,000 concrete and $40,000 a cell of tunnel;
 double track 3 times as much as single and quadruple track, from era 3, 5 times; wires, only once
 an electric engine is on sale, cost each track 4 times a single track's price more, so a cell on the
 flat costs $1,800 double, $3,000 quadruple, $3,000 electric, $6,600 double and electric and $12,600
@@ -1439,10 +1446,10 @@ platform they reach quickest, counting the way on to the stop after and every ce
 trains hold on either way as four cells more, and set off again from there. An engine shed, a
 roundhouse with a water tower and a coal stage put up up to 2 cells from a station from level 3, takes the place of any track in its cell with its own, which Q
 or the mouse wheel turns as it is placed and which track is laid to as to a station: a train
-waiting at the station for a full load that the station holds too little to fill goes into the
+waiting at the station with cars locked to fill that the station holds too little for goes into the
 shed and waits there in a stall of the roundhouse, its engine drawn small with its front out of
 the stall's door, leaving the platforms to other trains, and comes back to load once the station
-holds enough, coming out of the shed onto its lead. A shed holds 2 trains at level 3, 4 at level 4 and 6 at level 5;
+holds enough, coming out of the shed onto its lead. A shed holds 3 trains, and 6 and 9 once raised for $200,000 and $800,000;
 with it full, or without a shed, a train waits at its platform. Trains go into a shed and out of
 it again, never through it. Platforms go with
 their station when it is bulldozed or moved. A station hands goods out and gathers them around
@@ -1493,13 +1500,13 @@ demand screen, the Reports window and what buildings' shares cost show the marke
 | over $200 | furniture 210, vodka 240, guns 250, goods 300, tools 300, shoes 320, electronics 330, gold 350, cement 390, machinery 470, luxury goods 650, appliances 810, wine 850, diamonds 1,000, cars 1e+04, tanks 1.7e+04, planes 2.5e+04 |
 <!-- end table -->
 
-Passengers pay $15 and mail $40, as they get off the train. A good is worth nothing where no
+Passengers pay $20 and mail $53, as they get off the train. A good is worth nothing where no
 building wants it.
 
 Stations also send and want passengers and mail. Every month each building in a station's inner
 ring sends passengers by its points, the same number it wants to receive: 0.6 per population or worship point,
-3 per food or timber point, 6 per ore or industry point, 11 per trade point and 12 per corporate or
-military point. Half as many pieces of mail go with them, rounded down for the station as a whole. Up to 100
+3 per food or timber point, 6 per ore, oil or industry point, 11 per trade point, 12 per corporate,
+entertainment or military point and 120 per air point. Half as many pieces of mail go with them, rounded down for the station as a whole. Up to 100
 passengers and 100 pieces of mail wait at a station, apart from the freight stockpile, and only
 for a month: those no train took are gone when the next month's come. They ride
 in passenger coaches of 34 and mail vans of 21 and earn money where they get off just like cargo,
@@ -1530,8 +1537,8 @@ platform, facility or track, smallest first, is moved aside (`railroads.sim.room
 the nearest cell within 3 steps with room and land for it, the way a building that found no room
 where it came up does, and comes down only where none will take it. The price and how many
 buildings move show before the click. A building costs $5,000 a population point (a house $5,000,
-a block of flats $90,000), $5,000 a field, $15,000 an industry point (a factory $15,000, a mega factory $135,000), $20,000 a mine or a point
-of a shop or business, $30,000 a port, and a skyscraper $1,000,000; one-off buildings, the
+a block of flats $80,000), $5,000 a field, $15,000 an industry point (a factory $15,000, a mega factory $135,000), $20,000 a mine or an office
+point, $30,000 a shop point or a port, and a skyscraper $1,000,000; one-off buildings, the
 novelties and the St. Peter's Basilica, cannot be moved or taken down, and neither station nor
 track goes where one would have to. Every building moved aside or bulldozed raises people's
 anger with the company, W (`railroads.sim.anger`), by 1, and each point of W makes moving or
@@ -1577,20 +1584,21 @@ draws a gold border round how far the cell's goods go on their own (6 cells) and
 the cells in it with a building that needs any of them. Clicking a station, left or
 right, opens the station instead: its level and reach, its stockpile, waiting passengers and mail, demand and
 the trains that call there, with its reach shaded on the map. There it can be raised a level,
-up to level 5 (see the money above), each level handing goods out and gathering them one
-cell further (from 1 and 3 cells up to 5 and 7), and given more storage, 250 more of every good and 500 more passengers and mail each time,
-the first for $10,000 and each next one for twice the last. Each tree is drawn as a tree: every node in a row
-by how many nodes it builds on, under the first of them, with a line from each node it needs,
-bright once that one is taken.
+up to level 5 (see the money above), each level up to level 3 handing goods out and gathering them one
+cell further (from 1 and 3 cells up to 3 and 5) and each one above it adding a platform, and given more storage, 250 more of every good and 500 more passengers and mail each time,
+the first for $10,000 and each next one for twice the last.
 
 The bar also opens the Trains window (T) and the Stations window (S). The Trains window lists
 the trains on the left and shows the chosen one on the right: what it pulls, each car filled by
 its load, and its route as a table of stops. It buys a steam engine and sets its stops from the
 stations. Each stop has its own
 cars, up to 5, which the train pulls when it leaves that stop for the next, so the way out and the
-way back can carry different goods; each car is for one good and holds 34 of it, 5 of precious
-goods, 13 of heavy ones, 8 cattle (which pay twice their price delivered), 34 passengers, or 89 of bulk goods (grain, rice, bread, potatoes, fruit, sugar, grapes, coal, iron ore, sand, clay, limestone, salt,
-logs, planks and wood chips), so a food car carries only food. Every car costs $8 times the
+way back can carry different goods; a car of the second generation, the base the others grow from (the
+Cars tab of the help lists them all), holds 34 of most goods (fruit, grapes, logs and wood chips
+among them), 5 of precious goods, 13 of heavy ones, 8 cattle (which pay twice their price
+delivered), 34 passengers, 21 of mail, 55 of semi-bulk goods (potatoes, sugar, planks, oil, fuel,
+chickens and others) or 89 of bulk goods (grain, rice, maize, soybeans, bread, coffee, refined
+sugar, coal, iron ore, sand, clay, limestone, salt and fertiliser). Every car costs $8 times the
 Fibonacci number of its generation (1, 2, 3, 5, 8, 13 and 21 for generations 1 to 7), and $1 more
 for every 10 it holds, each time the train leaves a stop with it, loaded or not: a bulk car of
 generation 1 (55) costs $13 a trip, of generation 2 (89) $24, of generation 7 (987) $266, and a
@@ -1598,11 +1606,8 @@ dining car its generation's price alone. A new train
 starts at its first stop. The window shows what the train pulls
 now. The Stations window shows every station's one stockpile, what trains brought and what it
 gathered together, and the passengers and mail waiting there, with a button to look at the station; clicking a name opens the station. Trains
-(`railroads.sim.railway`) run along the track at 40 cells a month on the flat at 60 km/h, slower on
-hills, and each car slows them: an empty car weighs 1, a full one 2 and a full bulk car 4, and
-every unit of weight costs 8%
-of a Planet's speed, so five full cars still run at a little over half of it; engines built for
-more cars lose less per unit, in proportion. On the pixel map
+(`railroads.sim.railway`) run along the track at 48 cells a month on the flat at 60 km/h, slower on
+hills, and slowed by what their cars weigh against their engine's pull, as above. On the pixel map
 (`railroads.ui.pixel.trains`) a steam engine with its tender leads the cars, each drawn as pixel
 art from a small model of boxes and cylinders for 24 headings, so they turn with the track, at
 twice the map's art resolution: a car of its own for every good: red boxcars for goods and
