@@ -489,7 +489,7 @@ def test_the_tutorial_window_comes_back_onto_a_screen_that_shrank(context: None)
 def test_the_tutorial_gives_the_numbers_the_game_has() -> None:
     numbers = [
         f"{FREIGHT_SHARE:.0%} of a good's market price on every unit buildings take",
-        f"up to {MIX_MOST} goods",
+        f"the car takes up to {MIX_MOST} goods",
         f"From era {GENERAL_CARS_ERA} general cars",
         f"With {CONTROL:.0%} of the shares",
         f"add {BONUS_PER_GOOD:.0%} each",
