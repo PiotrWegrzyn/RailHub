@@ -25,6 +25,9 @@ class StartMap:
     about: str
 
 
+# The seed the start maps' forests are baked with (tools/build_start_maps.py), so the land made
+# round them (railroads.mapgen.place_map) grows its forests on the same noise.
+BAKE_SEED = 7
 # The made-up map of every land (railroads.mapgen.lands), baked by tools/build_lands_map.py.
 LANDS_TITLE = "Every land (test map)"
 START_MAPS = (
