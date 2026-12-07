@@ -746,12 +746,13 @@ GASWORKS = _merges(
     )
 )
 
-# Brewers, distillers and potters open in villages (TownLevel). Bakeries and the other makers of
-# food are what towns grow on: they open wherever people live, the likelier the more of them.
+# Bakeries, butchers, brewers, distillers and potters open in villages (TownLevel), the likelier
+# the more people live around: they are the food and drink towns grow on.
 _BAKERY = Ladder(
     kinds=(BuildingKind.BAKERY,),
     land=TOWN_LAND,
     base=2.565,
+    needs={Points.POPULATION: TownLevel.VILLAGE},
 )
 
 BAKERIES = _merges(_BAKERY)
@@ -788,8 +789,8 @@ def _town_craft(
 
 TOWN_CRAFTS = (
     _town_craft(BuildingKind.POTTER, 8.01, least_people=TownLevel.VILLAGE, starving_years=250),
-    _town_craft(BuildingKind.DAIRY, 1.5),
-    _town_craft(BuildingKind.TILE_WORKS, 0.324, starving_years=250),
+    _town_craft(BuildingKind.DAIRY, 1.5, least_people=TownLevel.VILLAGE),
+    _town_craft(BuildingKind.TILE_WORKS, 0.324, 0, TownLevel.TOWN, 250),
     _town_craft(BuildingKind.FOUNDRY, 1.8, 1800, starving_years=50),
     _town_craft(BuildingKind.SAUSAGE_MAKER, 6, 1850, TownLevel.TOWN, 50),
     _town_craft(BuildingKind.TOFU_MAKER, 4.5, least_people=TownLevel.VILLAGE),
