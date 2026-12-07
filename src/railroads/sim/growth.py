@@ -24,9 +24,10 @@ chance in their cell, of more coming up and of merging, by their part of its bui
 goes up in it or a random cell next to it, and one that finds no room there spills over further
 (railroads.sim.room).
 
-On town turns, a neighbourhood with SKYSCRAPER_FLATS blocks of flats puts up a skyscraper, as
-houses merge into tenements: a business centre that houses people too (railroads.sim.ladders
-.ALSO_GIVES). A home that merges, a skyscraper with it, gathers as many people as it houses from
+Once a building comes up, however it came up, it and as many of its kind as a merge needs around
+it make the next size up, and so on up the chain (_merged_after): SKYSCRAPER_FLATS blocks of
+flats make a skyscraper, as houses merge into tenements: a business centre that houses people
+too (railroads.sim.ladders.ALSO_GIVES). A home that merges, a skyscraper with it, gathers as many people as it houses from
 the homes within GATHER_STEPS, the smallest first and the nearest first, so the homes of the
 kind it grew from go only if smaller ones run short; skyscrapers are never pulled down for it.
 Works merge with their kind within MERGE_STEPS, so works spread over a town still find each other.
@@ -1118,9 +1119,6 @@ class Growth:
         return meets
 
     def _turn(self, cell: Cell, ladder: Ladder, rng: np.random.Generator) -> set[Cell]:
-        upgraded = self._upgraded(cell, ladder)
-        if upgraded is not None:
-            return upgraded
         if (
             ladder.land_cells_each is not None
             and self.as_many_as_first(ladder) >= self._land_cells // ladder.land_cells_each
@@ -1130,32 +1128,56 @@ class Growth:
             return set()
         if not self.inputs_on_map(ladder):
             return set()
-        return self.room.scatter(cell, ladder, rng)
+        placed = self.room.scatter(cell, ladder, rng)
+        for near in list(placed):
+            placed |= self._merged_after(near, ladder, ladder.kinds[0])
+        return placed
 
-    def _upgraded(self, cell: Cell, ladder: Ladder) -> set[Cell] | None:
-        """What comes up instead wherever one of a ladder's buildings is about to come up in a
-        cell, if enough of its kinds stand around: a skyscraper among SKYSCRAPER_FLATS blocks of
-        flats, the next size up of the biggest kind that has as many as its merge needs nearby,
-        pulling down as many as the merge says, or what its first kind joins into. Returns the
-        cells that changed, or None, and nothing changed, if nothing comes up instead."""
+    def _merged_after(self, cell: Cell, ladder: Ladder, kind: BuildingKind) -> set[Cell]:
+        """Once a building of a kind on a ladder has come up in a cell, however it came up: if
+        enough of that kind now stand around it, it and they make the next size up in the cell,
+        as many pulled down as the merge says, and so on up while each next size has enough;
+        returns the cells that changed."""
+        changed: set[Cell] = set()
+        step = self._merge_step(cell, ladder, kind)
+        while step is not None:
+            merged, ladder, kind = step
+            changed |= merged
+            step = self._merge_step(cell, ladder, kind)
+        return changed
+
+    def _merge_step(
+        self, cell: Cell, ladder: Ladder, kind: BuildingKind
+    ) -> tuple[set[Cell], Ladder, BuildingKind] | None:
+        """One step of _merged_after: a skyscraper among SKYSCRAPER_FLATS blocks of flats, the
+        next size up of a kind with as many around as its merge needs, or what a ladder's first
+        kind joins into; the cells that changed, and the ladder and kind put up, or None."""
         neighbourhood = self.neighbourhood(cell)
-        if ladder.skyscrapers and (built := self._skyscraper(cell, neighbourhood, ladder)):
-            return built
-        for small, big in reversed(list(pairwise(ladder.kinds))):
-            merge = ladder.merges.get(small)
+        if kind == BuildingKind.FLATS and ladder.skyscrapers:
+            built = self._skyscraper(cell, neighbourhood, ladder)
+            return None if built is None else (built, ladder, BuildingKind.SKYSCRAPER)
+        merge = ladder.merges.get(kind)
+        if merge is not None:
+            big = ladder.kinds[ladder.kinds.index(kind) + 1]
             area = neighbourhood if self._houses_people(big) else self._merge_area(cell)
-            if merge is None or self._around(small, area) < merge.needed:
-                continue
-            if ladder.one_per_cell and self._held_after(ladder, cell, small, merge.pulled_down):
-                continue
-            if self._houses_people(big):
-                merged = self._gather_into(cell, ladder.kinds[: ladder.kinds.index(big)], big)
-            else:
-                merged = self._replace(cell, area, [(small, merge.pulled_down)], big)
-            if merged is not None:
-                return merged
-        if ladder.joins is not None:
-            return self._join(cell, neighbourhood, ladder.kinds[0], ladder.joins)
+            enough = self._around(kind, area) >= merge.needed and not (
+                ladder.one_per_cell and self._held_after(ladder, cell, kind, merge.pulled_down)
+            )
+            if enough:
+                merged = (
+                    self._gather_into(cell, ladder.kinds[: ladder.kinds.index(big)], big)
+                    if self._houses_people(big)
+                    else self._replace(cell, area, [(kind, merge.pulled_down)], big)
+                )
+                if merged is not None:
+                    return merged, ladder, big
+        if ladder.joins is not None and kind == ladder.kinds[0]:
+            joined = self._join(cell, neighbourhood, kind, ladder.joins)
+            into = ladder_of(ladder.joins.into, self.rule.ladders)
+            if joined is not None and into is not None:
+                return joined, into, ladder.joins.into
+            if joined is not None:
+                return joined, ladder, kind
         return None
 
     def _join(
@@ -1195,8 +1217,8 @@ class Growth:
 
     def _top_up(self, rng: np.random.Generator) -> set[Cell]:
         """Puts up one more of the first kind of every opened ladder below its least, in its
-        likeliest cell, or what comes up instead where enough of its kinds stand around
-        (_upgraded); returns the cells that changed."""
+        likeliest cell, merging up with its kind around it (_merged_after); returns the cells
+        that changed."""
         changed: set[Cell] = set()
         for place in self._places:
             ladder = place.ladder
@@ -1211,14 +1233,11 @@ class Growth:
             cell = self._drawn(place, rng)
             if cell is None:
                 continue
-            upgraded = self._upgraded(cell, ladder)
-            if upgraded is not None:
-                changed |= upgraded
-                continue
             kind = ladder.kinds[0]
             self.constructions.build(Building(cell, kind))
             self.add(cell, kind, 1)
             changed.add(cell)
+            changed |= self._merged_after(cell, ladder, kind)
         return changed
 
     def _order(self, rng: np.random.Generator) -> set[Cell]:
@@ -1292,21 +1311,18 @@ class Growth:
         self, kind: BuildingKind, put: list[tuple[Cell, BuildingKind]], rng: np.random.Generator
     ) -> set[Cell]:
         """Puts up what a supply level ordered of a kind in the cells drawn for it, each only at
-        the rule's share and as what comes up instead where enough of its kinds stand around
-        (_upgraded); returns the cells that changed."""
+        the rule's share, merging up with its kind around it (_merged_after); returns the cells
+        that changed."""
         self._known |= {kind}
         ladder = next(place.ladder for place in self._places if place.ladder.kinds[0] == kind)
         changed: set[Cell] = set()
         for cell, built in put:
             if rng.random() >= self.rule.orders_share:
                 continue
-            upgraded = self._upgraded(cell, ladder)
-            if upgraded is not None:
-                changed |= upgraded
-                continue
             self.constructions.build(Building(cell, built))
             self.add(cell, built, 1)
             changed.add(cell)
+            changed |= self._merged_after(cell, ladder, built)
         return changed
 
     def _close(

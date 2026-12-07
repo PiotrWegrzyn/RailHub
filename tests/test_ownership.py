@@ -221,7 +221,7 @@ def test_factories_merging_into_a_big_one_hand_their_owner_their_part_of_it() ->
     )
     growth.owners.own((5, 6), BuildingKind.FACTORY)
 
-    growth._turn((5, 5), FACTORIES, np.random.default_rng(0))
+    growth._merged_after((5, 5), FACTORIES, BuildingKind.FACTORY)
 
     assert growth.count(BuildingKind.BIG_FACTORY)[5, 5] == 1
     assert growth.owners.shares(BuildingKind.BIG_FACTORY)[5, 5] == round(SHARES / 3)
