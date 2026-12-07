@@ -654,9 +654,9 @@ def houses_trade(tile_map: TileMap, cell: tuple[int, int], got: float, needed: f
     return Trade(cells, {house: np.array([got])}, {house: np.array([needed])}, nothing, nothing)
 
 
-@pytest.mark.parametrize(("got", "multiplier"), [(0.0, 0), (0.5, 0.25), (1.0, 0.5), (2.0, 1.0)])
-def test_served_buildings_add_their_points_by_the_share_they_are_served_to_their_own_cell(
-    got: float, multiplier: float
+@pytest.mark.parametrize(("got", "share"), [(0.0, 0), (0.5, 0.25), (1.0, 0.5), (2.0, 1.0)])
+def test_served_buildings_add_their_points_by_the_square_of_how_served_to_their_own_cell(
+    got: float, share: float
 ) -> None:
     tile_map = make_map()
     constructions = Constructions(tile_map)
@@ -669,7 +669,8 @@ def test_served_buildings_add_their_points_by_the_share_they_are_served_to_their
 
     chances = growth.chances(TOWNS)
     base = CHANCE_UNIT * TOWNS.base
-    raised = (base + CHANCE_UNIT * TOWNS.per_doubling * multiplier * 4) * np.log2(1 + 7 * 4)
+    people = DRAWN_BY[Points.POPULATION][Points.POPULATION]
+    raised = (base + CHANCE_UNIT * TOWNS.per_doubling * share**2 * 4) * np.log2(1 + people * 4)
     assert chances[5, 5] == pytest.approx(base + raised)
     assert chances[neighbour] == pytest.approx(neighbour_before)
 
@@ -700,7 +701,8 @@ def test_a_served_house_breeds_faster_the_more_people_live_around_it(around: int
     growth._count_served(houses_trade(tile_map, (5, 5), 2.0, 2.0))
 
     base = CHANCE_UNIT * TOWNS.base
-    raised = (base + CHANCE_UNIT * TOWNS.per_doubling) * np.log2(1 + 7 * (1 + around))
+    people = DRAWN_BY[Points.POPULATION][Points.POPULATION]
+    raised = (base + CHANCE_UNIT * TOWNS.per_doubling) * np.log2(1 + people * (1 + around))
     assert growth.chances(TOWNS)[5, 5] == pytest.approx(base + raised)
 
 

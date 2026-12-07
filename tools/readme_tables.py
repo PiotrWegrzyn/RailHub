@@ -272,8 +272,9 @@ def _land(land: Land) -> str:
 def growth_table() -> list[str]:
     """Every ladder's chance a month, what draws it, what it needs, its limits and its land."""
     head = (
-        "| Ladder | Chance per month: base + (base + per satisfied point) per doubling of what draws"
-        " it | Drawn by (half as much two cells away) | Needs nearby | Limits | Land |"
+        "| Ladder | Chance per month: base + (base + per satisfied point, by the square of its"
+        " satisfaction) per doubling of what draws it | Drawn by (half as much two cells away)"
+        " | Needs nearby | Limits | Land |"
     )
     lines = [head, "|---|---|---|---|---|---|"]
     for ladder in LADDERS:

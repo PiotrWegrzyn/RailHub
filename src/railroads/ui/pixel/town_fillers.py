@@ -47,8 +47,9 @@ DENSE_NEIGHBOURHOOD = 3
 PARK_FROM = 10
 SQUARE_FROM = 14
 MARKET_FROM = 14
-# How many people each point of industry or business (WORK_POINTS) a building gives counts as.
-WORK_POINTS = frozenset((Points.INDUSTRY, Points.CORPORATE))
+# How many people each point of industry, business or entertainment (WORK_POINTS) a building
+# gives counts as.
+WORK_POINTS = frozenset((Points.INDUSTRY, Points.CORPORATE, Points.ENTERTAINMENT))
 WORK_PEOPLE = 3
 # The share of garden cells grown as vegetable plots instead, picked by each cell's random number
 # (VEGETABLE_SEED).
@@ -234,7 +235,7 @@ def _filler(crowd: int) -> str:
 @cache
 def people_of(kind: BuildingKind) -> int:
     """How many people a building counts as in its town: its population if it is a home, and
-    WORK_PEOPLE for every point of industry or business it gives."""
+    WORK_PEOPLE for every point of industry, business or entertainment it gives."""
     return sum(
         count
         if points == Points.POPULATION and kind in HOMES

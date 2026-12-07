@@ -18,7 +18,7 @@ from railroads.sim.points import Points
 
 # How many times its base chance each served point of a ladder's own kind in a cell adds there,
 # per doubling of what draws it, unless the ladder gives its own (railroads.sim.ladder_types.Ladder).
-BREEDING_TIMES = 3.0
+BREEDING_TIMES = 4.0
 
 
 # In a cell, each served point of a works' own kind counts SERVED_OWN_TIMES towards its breeding and
@@ -47,37 +47,46 @@ PORTS_DRAW = 4.0
 DRAWN_BY: Mapping[Points, Mapping[Channel, float]] = MappingProxyType(
     {
         Points.POPULATION: {
-            Points.POPULATION: 7.0,
-            Points.FOOD: 1.0,
+            Points.POPULATION: 3.0,
             Points.ORE: -1.0,
+            Points.TRADE: 1.0,
             Points.INDUSTRY: 1.0,
             Points.HEAVY: -4.0,
+            Points.ENTERTAINMENT: 2.0,
             Points.CORPORATE: 2.0,
             Points.WORSHIP: 1.0,
             Points.MILITARY: -1.0,
         },
         Points.FOOD: {
             Points.POPULATION: 1.0,
-            Points.FOOD: 1.0,
+            Points.FOOD: 2.0,
             Points.ORE: -1.0,
             Points.HEAVY: -2.0,
         },
         Points.ORE: {Points.ORE: 1.0, Points.INDUSTRY: 1.0},
         Points.OIL: {Points.OIL: 1.0, Points.INDUSTRY: 1.0},
-        Points.TIMBER: {Points.TIMBER: 1.0, Points.INDUSTRY: 1.0},
-        Points.TRADE: {Points.POPULATION: 1.0, Points.INDUSTRY: 1.0},
+        Points.TIMBER: {Points.ORE: 2.0, Points.TIMBER: 1.0, Points.INDUSTRY: 1.0},
+        Points.TRADE: {
+            Points.POPULATION: 1.0,
+            Points.TRADE: 1.0,
+            Points.INDUSTRY: 1.0,
+            Points.CORPORATE: 1.0,
+        },
         Points.INDUSTRY: {
             Points.POPULATION: 1.0,
-            Points.ORE: 1.0,
+            Points.ORE: 2.0,
             Points.INDUSTRY: 1.0,
             Points.TRADE: PORTS_DRAW,
+            Points.MILITARY: 1.0,
         },
         Points.HEAVY: {
             Points.POPULATION: -1.0,
-            Points.ORE: 1.0,
+            Points.ORE: 2.0,
+            Points.OIL: 2.0,
             Points.INDUSTRY: 1.0,
             Points.TRADE: PORTS_DRAW,
         },
+        Points.ENTERTAINMENT: {Points.POPULATION: 2.0, Points.HEAVY: -1.0},
         Points.CORPORATE: {Points.POPULATION: 2.0, Points.CORPORATE: 1.0, Points.HEAVY: -1.0},
         Points.WORSHIP: {Points.POPULATION: 2.0, Points.HEAVY: -1.0},
         Points.AIR: {Points.POPULATION: 2.0},
@@ -87,7 +96,7 @@ DRAWN_BY: Mapping[Points, Mapping[Channel, float]] = MappingProxyType(
 
 # The weights of the ring further out that are not FAR_SHARE of the near ones.
 FAR: Mapping[Points, Mapping[Channel, float]] = MappingProxyType(
-    {Points.POPULATION: {Points.ORE: 1.0, Points.HEAVY: 1.0}}
+    {Points.POPULATION: {Points.ORE: 1.0, Points.HEAVY: 1.0, Points.MILITARY: 1.0}}
 )
 
 
