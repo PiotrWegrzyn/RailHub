@@ -426,7 +426,7 @@ neighbourhood: the cell, the six around it and the twelve past them, 19 cells
 | Ore | mine, clay pit, limestone quarry, sand pit 1 |
 | Timber | logging camp 1 |
 | Trade | port 1, big port 2, mega port 4 |
-| Industry | skyscraper 3, factory 1, big factory 3, mega factory 9, cannery 2, steel mill 3, shipyard 3, machine works, plastics works, appliance factory 3, coal power plant 5, diesel and gas power plants 4, other works 2 |
+| Industry | skyscraper 3, factory 1, big factory 3, mega factory 6, cannery 2, steel mill 3, shipyard 3, machine works, plastics works, appliance factory 3, coal power plant 5, diesel and gas power plants 4, other works 2 |
 | Heavy industry | steel mills, chemical, nitrogen and cement works, gasworks, refineries, foundries, brickworks, glassworks and aircraft factories, as many as their industry points |
 | Corporate | jeweller, mint, sculptor, perfumery, car dealer 1, fashion house, carpet weaver, clock maker, mirror maker, saddler, block of flats 2, hospital 5, manor 8, skyscraper 10, royal palace 15, space center 25, World's Fair hall, Pear Company headquarters 50 |
 | Entertainment | tavern, sushi hut 1, club 3, hotel, theatre 5, film studio 10, spa resort 15, amusement park 40, Olympic stadium 100 |
@@ -584,17 +584,18 @@ camps keep to three per neighbourhood, mines to eight, and ports to one a cell. 
 in a cell and the cells next to it join into a port in a cell without one, checked every new
 year. Factories, mills and mines open mostly by
 chance, with only a weak pull towards their own kind, so they spread out across the land while
-houses gather into towns. Wherever a building is about to come up, on a turn of its ladder,
-from a supply level or to keep a map's least, it looks at what stands within 2 hexes and, if
-enough of its kind stand there, comes up as the next size instead, taking in as many as the
-merge says: 9 houses nearby make a tenement and six tenements a block of flats. A home that merges gathers as many people as it houses from the homes up to 2 hexes away,
+houses gather into towns. On its turn a ladder puts up its first kind. Once any building has
+come up, on a turn, from a supply level or to keep a map's least, it looks at what stands within
+2 hexes: if enough of its kind stand there with it, they make the next size up in its cell, as
+many pulled down as the merge says, and the new one looks again, up the chain: 9 houses nearby
+make a tenement, six tenements a block of flats and six blocks of flats a skyscraper. A home that merges gathers as many people as it houses from the homes up to 2 hexes away,
 the smallest first and the nearest first: a block of flats takes 16 houses before it takes a
 tenement, so the kind it grew from stays standing while smaller homes are left. Works merge with
 their kind up to 2 hexes away: three works make a big one and two big ones a mega one, each making
 a quarter more than the works merged into it, so a big works makes 3.75 times a small one and a
-mega one 9.38 times. Factories merge their own way, three into a big factory and three big ones
-into a mega factory, which make 60 and 170 goods to a small one's 20; two ports make a big port and two big ports a mega port. A big works takes at least half
-its hex and a mega works the whole hex, pulling down what else stands there. On a town turn, a neighbourhood with six blocks of flats puts up a skyscraper instead, as
+mega one 9.38 times. Factories merge as many, three into a big factory and two big ones into a
+mega factory, but by recipes of their own, which make 60 and 170 goods to a small one's 20; two ports make a big port and two big ports a mega port. A big works takes at least half
+its hex and a mega works the whole hex, pulling down what else stands there. Six blocks of flats in a neighbourhood make a skyscraper, as
 houses merge into tenements: a business centre that takes half its hex, worth 10 corporate points,
 48 population points and 3 industry points. It gathers its 48 people the same way, from houses
 first, then tenements and only then blocks of flats, so the flats around it stay; skyscrapers are
@@ -1018,7 +1019,7 @@ tint.
 
 Factories gather into districts: industry nearby draws more of them only once at least 5
 industry points stand there, more than one steel mill, and then strongly, so three meet and merge
-into a big factory and three of those into a mega factory. On Poland with the stand-in player
+into a big factory and two of those into a mega factory. On Poland with the stand-in player
 that gives about 100 factories and 20 big factories in 1850, and some 280 factories, 40 big and 5
 mega factories by 2050.
 
@@ -1082,10 +1083,10 @@ Every map gets 1 to 3 hidden patches of military ground, 10 to 18 cells each and
 (`Deposit.GARRISON`), and outposts open from 1800 only there. A game that begins after 1800 starts
 with one base and two outposts on each patch (`muster_garrisons` in `src/railroads/mapgen/seeding.py`);
 more outposts come slowly in play, a little faster the more military points are around. Three outposts in
-a neighbourhood become a base and three bases a headquarters. They are
+a neighbourhood become a base and two bases a headquarters. They are
 judged on what they get like any other building, so a garrison that is kept supplied grows far
 faster than one left alone, though one left without supplies never dies out. Each military point sends and wants 12 passengers and 6 pieces of mail
-(outpost 3, base 9, headquarters 27), as much as a small town. Soldiers want guns, food, heating and common
+(outpost 3, base 9, headquarters 18), as much as a small town. Soldiers want guns, food, heating and common
 goods (outposts 35, 36, 6 and 24 a month, bases 110, 108, 18 and 72, headquarters 300, 324, 54
 and 200), cars from the fourth era, and tanks and planes from the fifth (outposts 3 tanks and no
 planes).

@@ -21,7 +21,7 @@ def test_three_textile_mills_in_a_neighbourhood_merge_into_a_big_one() -> None:
         build(constructions, neighbour, BuildingKind.TEXTILE_MILL, 1)
     growth = Growth(constructions)
 
-    changed = growth._turn((5, 5), TEXTILE_MILLS, np.random.default_rng(0))
+    changed = growth._merged_after((5, 5), TEXTILE_MILLS, BuildingKind.TEXTILE_MILL)
 
     assert changed == {(5, 5), *neighbours}
     assert growth.count(BuildingKind.BIG_TEXTILE_MILL)[5, 5] == 1
@@ -36,7 +36,7 @@ def test_two_big_textile_mills_merge_into_a_mega_one() -> None:
     build(constructions, neighbour, BuildingKind.BIG_TEXTILE_MILL, 1)
     growth = Growth(constructions)
 
-    growth._turn((5, 5), TEXTILE_MILLS, np.random.default_rng(0))
+    growth._merged_after((5, 5), TEXTILE_MILLS, BuildingKind.BIG_TEXTILE_MILL)
 
     assert growth.count(BuildingKind.MEGA_TEXTILE_MILL)[5, 5] == 1
     assert growth.count(BuildingKind.BIG_TEXTILE_MILL).sum() == 0
@@ -51,7 +51,7 @@ def test_works_merging_into_a_big_one_pull_down_the_houses_it_needs_room_from() 
         build(constructions, neighbour, BuildingKind.GLASSWORKS, 1)
     growth = Growth(constructions)
 
-    growth._turn((5, 5), GLASSWORKS, np.random.default_rng(0))
+    growth._merged_after((5, 5), GLASSWORKS, BuildingKind.GLASSWORKS)
 
     assert growth.count(BuildingKind.BIG_GLASSWORKS)[5, 5] == 1
     assert growth.count(BuildingKind.HOUSE)[5, 5] == 3
@@ -66,7 +66,7 @@ def test_it_takes_three_bakeries_to_make_a_big_bakery(bakeries: int, merged: int
         build(constructions, cell, BuildingKind.BAKERY, 1)
     growth = Growth(constructions)
 
-    growth._turn((5, 5), BAKERIES, np.random.default_rng(0))
+    growth._merged_after((5, 5), BAKERIES, BuildingKind.BAKERY)
 
     assert growth.count(BuildingKind.BIG_BAKERY).sum() == merged
 
@@ -102,10 +102,12 @@ def test_every_merging_works_grows_on_one_ladder_with_both_its_sizes() -> None:
     assert all(kinds[kind] == (kind, *sizes) for kind, sizes in MERGED.items())
 
 
-def test_a_works_a_supply_level_puts_up_among_three_of_its_kind_comes_up_as_a_big_one() -> None:
+def test_a_works_a_supply_level_puts_up_beside_two_of_its_kind_merges_with_them_into_a_big_one() -> (
+    None
+):
     tile_map = make_map()
     constructions = Constructions(tile_map)
-    for neighbour in tile_map.grid.neighbours(5, 5)[:3]:
+    for neighbour in tile_map.grid.neighbours(5, 5)[:2]:
         build(constructions, neighbour, BuildingKind.TEXTILE_MILL, 1)
     growth = Growth(constructions)
     ordered = [((5, 5), BuildingKind.TEXTILE_MILL)]
