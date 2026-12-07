@@ -100,7 +100,7 @@ from railroads.sim.signals import Signals, passes, rounded, track_point
 from railroads.sim.station_goods import StationGoods
 from railroads.sim.stats import History
 from railroads.sim.tilemap import TileMap
-from railroads.sim.tiles import TILE_OF, Tiles
+from railroads.sim.tiles import Tiles
 from railroads.sim.track_network import TrackNetwork
 from railroads.sim.track_rules import Bridge
 from railroads.sim.trade import COLLECTION_RADIUS, DELIVERY_RADIUS, Trade
@@ -325,15 +325,13 @@ class Railway:
 
     def can_carry(self, train: Train, cargo: Cargo) -> bool:
         """Whether a train's engine takes cars of a good: an express takes only passengers and
-        mail, general cars come with the era of GENERAL_CARS_ERA and cars of several freight goods
-        of one supply tile (TILE_OF) with MIXED_CARS_ERA, and vehicles only once its cars are of
+        mail, general cars come with the era of GENERAL_CARS_ERA and cars of several freight goods,
+        of any tiles, with MIXED_CARS_ERA, and vehicles only once its cars are of
         a generation that carries them (railroads.sim.trains.VEHICLES)."""
         if isinstance(cargo, Mix):
             if boards.of_year(self.year).era < MIXED_CARS_ERA:
                 return False
             if any(good in TRAVELLERS for good in cargo.goods):
-                return False
-            if len({TILE_OF.get(good) for good in cargo.goods}) > 1:
                 return False
             return all(self.can_carry(train, good) for good in cargo.goods)
         if isinstance(cargo, General) and boards.of_year(self.year).era < GENERAL_CARS_ERA:

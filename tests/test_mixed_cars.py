@@ -21,16 +21,21 @@ def test_a_car_of_several_goods_comes_with_the_second_era() -> None:
     assert (before, after) == (False, True)
 
 
-def test_a_good_dropped_on_a_car_lets_it_take_either() -> None:
+@pytest.mark.parametrize(
+    ("first", "second"),
+    [(Good.WHEAT, Good.APPLES), (Good.COAL, Good.WHEAT)],
+    ids=["one tile", "two tiles"],
+)
+def test_a_good_dropped_on_a_car_lets_it_take_either(first: Good, second: Good) -> None:
     _, railway = joined_stations()
     train = railway.buy()
     assert train is not None
-    stop = Stop(HERE, [Good.WHEAT])
+    stop = Stop(HERE, [first])
 
-    taken = railway.take_too(train, stop, 0, Good.APPLES)
+    taken = railway.take_too(train, stop, 0, second)
 
     assert taken
-    assert stop.cars == [Mix((Good.WHEAT, Good.APPLES))]
+    assert stop.cars == [Mix((first, second))]
 
 
 @pytest.mark.parametrize(
@@ -41,7 +46,6 @@ def test_a_good_dropped_on_a_car_lets_it_take_either() -> None:
         (Good.FISH, Good.PASSENGERS),
         (Good.APPLES, Good.APPLES),
         (Mix((Good.WHEAT, Good.APPLES)), Good.APPLES),
-        (Good.APPLES, Good.COAL),
     ],
     ids=[
         "general car",
@@ -49,7 +53,6 @@ def test_a_good_dropped_on_a_car_lets_it_take_either() -> None:
         "passengers",
         "its own good",
         "a good it takes",
-        "another tile",
     ],
 )
 def test_a_car_takes_no_more_goods_than_a_car_of_several_may(
@@ -111,16 +114,16 @@ def test_a_locked_car_of_several_goods_waits_empty_while_none_can_fill_it() -> N
     assert train.status == f"Loading at {railway.name_of(HERE)}"
 
 
-def test_a_car_of_several_goods_takes_only_goods_of_one_supply_tile() -> None:
+def test_a_car_of_several_goods_takes_goods_of_any_supply_tiles() -> None:
     _, railway = joined_stations()
     train = railway.buy()
     assert train is not None
     railway.year = SECOND_ERA
 
     same = railway.can_carry(train, Mix((Good.WHEAT, Good.APPLES)))
-    other = railway.can_carry(train, Mix((Good.APPLES, Good.COAL)))
+    other = railway.can_carry(train, Mix((Good.COAL, Good.WHEAT)))
 
-    assert (same, other) == (True, False)
+    assert (same, other) == (True, True)
 
 
 def test_a_car_moved_along_its_stop_keeps_its_lock_and_generation() -> None:
