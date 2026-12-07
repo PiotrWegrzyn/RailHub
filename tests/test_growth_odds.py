@@ -135,15 +135,15 @@ def test_a_ladder_not_yet_open_says_when_it_grows() -> None:
     assert odds.why_none == "Grows from 3000."
 
 
-def test_ports_also_come_from_fisheries_joining() -> None:
+def test_ports_also_come_from_fisheries_merging() -> None:
     growth = Growth(Constructions(make_map()), NO_TRADE)
 
     ways = other_ways(growth, PORTS)
 
-    assert any(f"fishery x{FISHERIES_PER_PORT} in a neighbourhood join" in way for way in ways)
+    assert any(f"fishery x{FISHERIES_PER_PORT} in a neighbourhood merge" in way for way in ways)
 
 
-def test_one_more_fishery_among_enough_within_two_hexes_joins_them_into_a_port() -> None:
+def test_one_more_fishery_among_enough_within_two_hexes_merges_them_into_a_port() -> None:
     tile_map = make_map()
     constructions = Constructions(tile_map)
     two_away = next(cell for cell, steps in tile_map.grid.within((5, 1), 2).items() if steps == 2)
@@ -153,7 +153,7 @@ def test_one_more_fishery_among_enough_within_two_hexes_joins_them_into_a_port()
 
     makes = one_more_makes(growth, FISHERIES, COAST)
 
-    assert makes == f"One more here joins fishery x{FISHERIES_PER_PORT} into a port."
+    assert makes == f"One more here merges fishery x{FISHERIES_PER_PORT} into a port."
 
 
 def test_a_year_is_twelve_months_of_chances() -> None:

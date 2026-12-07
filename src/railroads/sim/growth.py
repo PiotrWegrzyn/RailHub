@@ -99,7 +99,7 @@ from railroads.sim.events import military_growth, orders_ended
 from railroads.sim.forests import change_forests
 from railroads.sim.goods import FITS, MAKES, RECIPES, Good
 from railroads.sim.grids import Cell, FlatIndices, FloatArray, Grid, IntArray
-from railroads.sim.ladder_types import Join, Ladder
+from railroads.sim.ladder_types import Ladder
 from railroads.sim.ladders import (
     GROWTH,
     LADDERS,
@@ -977,7 +977,6 @@ class Growth:
             changed |= build_power_plants(self)
             changed |= self._order(rng)
             changed |= self._top_up(rng)
-            changed |= self._join_clusters()
         if self.happenings is not None:
             changed |= self.happenings.months(self, before + 1, self._months, rng)
         every = self.rule.forests_every_months
@@ -1149,61 +1148,32 @@ class Growth:
     def _merge_step(
         self, cell: Cell, ladder: Ladder, kind: BuildingKind
     ) -> tuple[set[Cell], Ladder, BuildingKind] | None:
-        """One step of _merged_after: a skyscraper among SKYSCRAPER_FLATS blocks of flats, the
-        next size up of a kind with as many around as its merge needs, or what a ladder's first
-        kind joins into; the cells that changed, and the ladder and kind put up, or None."""
+        """One step of _merged_after: a skyscraper among SKYSCRAPER_FLATS blocks of flats, or
+        what a kind merges into, the next kind on its ladder or the one its merge names, where
+        as many as the merge needs stand around; the cells that changed, and the ladder and kind
+        put up, or None."""
         neighbourhood = self.neighbourhood(cell)
         if kind == BuildingKind.FLATS and ladder.skyscrapers:
             built = self._skyscraper(cell, neighbourhood, ladder)
             return None if built is None else (built, ladder, BuildingKind.SKYSCRAPER)
         merge = ladder.merges.get(kind)
-        if merge is not None:
-            big = ladder.kinds[ladder.kinds.index(kind) + 1]
-            area = neighbourhood if self._houses_people(big) else self._merge_area(cell)
-            enough = self._around(kind, area) >= merge.needed and not (
-                ladder.one_per_cell and self._held_after(ladder, cell, kind, merge.pulled_down)
-            )
-            if enough:
-                merged = (
-                    self._gather_into(cell, ladder.kinds[: ladder.kinds.index(big)], big)
-                    if self._houses_people(big)
-                    else self._replace(cell, area, [(kind, merge.pulled_down)], big)
-                )
-                if merged is not None:
-                    return merged, ladder, big
-        if ladder.joins is not None and kind == ladder.kinds[0]:
-            joined = self._join(cell, neighbourhood, kind, ladder.joins)
-            into = ladder_of(ladder.joins.into, self.rule.ladders)
-            if joined is not None and into is not None:
-                return joined, into, ladder.joins.into
-            if joined is not None:
-                return joined, ladder, kind
-        return None
-
-    def _join(
-        self, cell: Cell, neighbourhood: list[Cell], kind: BuildingKind, join: Join
-    ) -> set[Cell] | None:
-        """Pulls down join.needed of a kind in the neighbourhood and puts up what they join into
-        in the cell, if none of that stands near; None, and nothing changed, otherwise."""
-        if self._around(kind, neighbourhood) < join.needed:
+        if merge is None:
             return None
-        if any(self._counts[alone][cell] for alone in join.alone):
+        big = merge.into or ladder.kinds[ladder.kinds.index(kind) + 1]
+        into = ladder if big in ladder.kinds else ladder_of(big, self.rule.ladders)
+        if into is None:
             return None
-        return self._replace(cell, neighbourhood, [(kind, join.needed)], join.into)
-
-    def _join_clusters(self) -> set[Cell]:
-        """Joins every neighbourhood holding enough of a ladder's first kind into what they join
-        into (Ladder.joins), as a turn of the ladder there would, which may not come for years
-        where it hardly grows; returns the cells that changed."""
-        changed: set[Cell] = set()
-        for ladder in self.rule.ladders:
-            if ladder.joins is None:
-                continue
-            kind = ladder.kinds[0]
-            for row, col in np.argwhere(self._counts[kind] > 0).tolist():
-                cell = (row, col)
-                changed |= self._join(cell, self.neighbourhood(cell), kind, ladder.joins) or set()
-        return changed
+        area = neighbourhood if self._houses_people(big) else self._merge_area(cell)
+        if self._around(kind, area) < merge.needed:
+            return None
+        if into.one_per_cell and self._held_after(into, cell, kind, merge.pulled_down):
+            return None
+        merged = (
+            self._gather_into(cell, ladder.kinds[: ladder.kinds.index(big)], big)
+            if self._houses_people(big)
+            else self._replace(cell, area, [(kind, merge.pulled_down)], big)
+        )
+        return None if merged is None else (merged, into, big)
 
     def least_of(self, ladder: Ladder) -> int:
         """The fewest of a ladder's first kind the map keeps once it has opened: KEY_LEAST for
@@ -1465,7 +1435,9 @@ class Growth:
         """Whether the cell still holds any building of the ladder once so many of a kind are
         pulled down in the neighbourhood, the cell's own first."""
         held = sum(int(self._counts[kind][cell]) for kind in ladder.kinds)
-        return held - min(int(self._counts[pulled][cell]), many) > 0
+        if pulled in ladder.kinds:
+            held -= min(int(self._counts[pulled][cell]), many)
+        return held > 0
 
     def _any_within(self, ladder: Ladder, cell: Cell) -> bool:
         """Whether any building on the ladder stands within its `apart` steps of the cell."""

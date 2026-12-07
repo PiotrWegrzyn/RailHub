@@ -1,5 +1,5 @@
 """What a ladder is: the kinds of building it raises one step at a time, where they grow, how
-likely, and how they join, merge and rise (Ladder, Join, Merge, Rise)."""
+likely, and how they merge and rise (Ladder, Merge, Rise)."""
 
 from collections.abc import Mapping
 from dataclasses import dataclass, field
@@ -16,20 +16,12 @@ from railroads.sim.surroundings import Land
 @dataclass(frozen=True, slots=True)
 class Merge:
     """How many of a kind a neighbourhood needs before they merge into the next kind, and how
-    many of them the merge pulls down."""
+    many of them the merge pulls down; `into` names what they merge into where it stands on
+    another ladder, as fisheries merge into a port."""
 
     needed: int
     pulled_down: int
-
-
-@dataclass(frozen=True, slots=True)
-class Join:
-    """So many of a ladder's first kind in a neighbourhood that become one building of another
-    kind, in a cell where none of the `alone` kinds stands."""
-
-    into: BuildingKind
-    needed: int
-    alone: tuple[BuildingKind, ...] = ()
+    into: BuildingKind | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -69,8 +61,6 @@ class Ladder:
     apart: int | None = None
     # Kinds that climb the ladder by the people around them rather than by merging.
     rises: Mapping[BuildingKind, Rise] = field(default_factory=dict)
-    # What its first kind joins into where enough of them gather among people.
-    joins: Join | None = None
     # Grows only where the neighbourhood holds fewer population points than this.
     crowded_at: int | None = None
     # Points of a kind nearby draw more only once there are at least this many of them.

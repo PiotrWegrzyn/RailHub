@@ -48,6 +48,7 @@ from railroads.sim.goods import (
     freight_of,
     price_of,
 )
+from railroads.sim.growth_odds import merged_into
 from railroads.sim.ladder_types import Ladder
 from railroads.sim.rarity import RARITY, WEIGHT_TARGETS
 from railroads.sim.surroundings import Land
@@ -90,9 +91,9 @@ def ladder_row(ladder: Ladder) -> list[object]:
     bred = breeding_of(ladder, ladders.POINTS)
     pull = ladder.per_doubling
     merges = "; ".join(
-        f"{merge.needed} {small.value} -> {big.value} (pulls down {merge.pulled_down})"
-        for small, big in pairwise(ladder.kinds)
-        if (merge := ladder.merges.get(small)) is not None
+        f"{merge.needed} {small.value} -> {merged_into(ladder, small).value}"
+        f" (pulls down {merge.pulled_down})"
+        for small, merge in ladder.merges.items()
     )
     rises = "; ".join(
         f"{small.value} -> {big.value} at {rise.people} people"
@@ -100,7 +101,6 @@ def ladder_row(ladder: Ladder) -> list[object]:
         for small, big in pairwise(ladder.kinds)
         if (rise := ladder.rises.get(small)) is not None
     )
-    joins = "" if ladder.joins is None else f"{ladder.joins.needed} -> {ladder.joins.into.value}"
     return [
         first.value,
         name(RARITY.get(first, "")),
@@ -120,7 +120,6 @@ def ladder_row(ladder: Ladder) -> list[object]:
         ladder.land_cells_each,
         merges,
         rises,
-        joins,
         ladder.from_year or "",
         tiles.kind_era(first),
         ladder.starving_years,
@@ -153,7 +152,6 @@ BUILDING_COLUMNS = [
     ("land cells each", "At most one on the map for this many land cells."),
     ("merges", "How many in a neighbourhood merge into the next kind."),
     ("rises", "People around that turn one into the next kind."),
-    ("joins", "How many of its first kind join into another kind."),
     ("from year", "The first year it grows."),
     ("era", "The era it comes with."),
     ("starving years", "Years it lasts starving, if not the usual."),
