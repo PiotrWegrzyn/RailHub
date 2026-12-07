@@ -120,6 +120,8 @@ class App:
         self.settings = settings
         # How far the player has got through the tutorial, in a tutorial game.
         self.tutorial = tutorial
+        # The tutorial step whose cells the view was last taken to.
+        self._shown_step = -1
         self._styled = False
         self.help = HelpWindow()
         self.tiles = TilesWindow()
@@ -324,11 +326,15 @@ class App:
 
     def _point_the_way(self) -> None:
         """Frames what the tutorial's step wants clicked and marks its cells on the map, until
-        it is done."""
+        it is done, and takes the view to those cells as the step begins."""
         tutorial = self.tutorial
         step = None if tutorial is None or tutorial.done else tutorial.current
         spotlight.want(() if step is None else step.spots)
         self.view.spotlit = [] if step is None else step.cells(self.game)
+        if step is not None and tutorial is not None and tutorial.step != self._shown_step:
+            self._shown_step = tutorial.step
+            if self.view.spotlit:
+                self.view.show(self.view.spotlit)
 
     def seen(self) -> Seen:
         """What the player has open and turned on, for the tutorial."""
