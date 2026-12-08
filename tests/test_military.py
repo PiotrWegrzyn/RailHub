@@ -36,19 +36,14 @@ def test_a_map_gets_only_a_few_small_patches_of_military_ground(seed: int) -> No
     assert GARRISON_SIZE[0] <= ground <= GARRISONS[1] * GARRISON_SIZE[1]
 
 
-def test_outposts_open_only_on_military_ground() -> None:
-    ground = [(10, 10), (10, 11), (11, 10), (11, 11), (12, 10), (12, 11)]
-    constructions = Constructions(square_map(deposits=garrison_at(*ground)))
+def test_outposts_open_without_any_military_ground() -> None:
+    constructions = Constructions(square_map())
     busy = replace(MILITARY, base=10 * MILITARY.base)
     growth = Growth(constructions, GrowthRule(ladders=(busy,), trades=False), start_year=1850)
-    military = (BuildingKind.OUTPOST, BuildingKind.BASE, BuildingKind.HEADQUARTERS)
 
-    with growth.log_changes() as changes:
-        growth.run(240, np.random.default_rng(0))
+    growth.run(240, np.random.default_rng(0))
 
-    built = {cell for (cell, kind), _ in changes.items() if kind in military}
-    assert built
-    assert built <= set(ground)
+    assert count(constructions, BuildingKind.OUTPOST) > 0
 
 
 def test_outposts_do_not_open_before_1800() -> None:
@@ -71,14 +66,21 @@ def test_each_patch_of_military_ground_starts_play_with_one_base_and_two_outpost
     first = {(5, 5), (5, 6), (6, 5), (6, 6)}
     second = {(30, 30), (30, 31), (31, 30), (31, 31)}
     constructions = Constructions(square_map(deposits=garrison_at(*first, *second)))
-    for cell in sorted(first)[:3]:
-        constructions.build(Building(cell, BuildingKind.BASE))
 
     muster_garrisons(constructions, 1850, np.random.default_rng(0))
 
     wanted = [BuildingKind.BASE, BuildingKind.OUTPOST, BuildingKind.OUTPOST]
     assert military_on(constructions, first) == wanted
     assert military_on(constructions, second) == wanted
+
+
+def test_military_grown_off_its_ground_stays_when_play_begins() -> None:
+    constructions = Constructions(square_map(deposits=garrison_at((5, 5), (5, 6), (6, 5))))
+    constructions.build(Building((20, 20), BuildingKind.OUTPOST))
+
+    muster_garrisons(constructions, 1850, np.random.default_rng(0))
+
+    assert military_on(constructions, {(20, 20)}) == [BuildingKind.OUTPOST]
 
 
 def test_no_military_is_mustered_when_play_begins_before_1800() -> None:

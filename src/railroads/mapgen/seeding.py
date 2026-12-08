@@ -84,14 +84,11 @@ def seed_growth_steps(
 
 
 def muster_garrisons(constructions: Constructions, year: int, rng: np.random.Generator) -> None:
-    """Gives every patch of military ground one base and STARTING_OUTPOSTS outposts around it in
-    place of whatever military grew there, when play begins once the military has come
+    """Gives every patch of military ground one base and STARTING_OUTPOSTS outposts around it,
+    beside whatever military grew elsewhere, when play begins once the military has come
     (MILITARY.from_year); they grow from there in play."""
     if year < MILITARY.from_year or constructions.tile_map.deposits is None:
         return
-    for building in list(constructions):
-        if isinstance(building, Building) and building.kind in MILITARY.kinds:
-            constructions.remove(building)
     garrison = constructions.tile_map.deposits == Deposit.GARRISON
     wanted = (BuildingKind.BASE,) + (BuildingKind.OUTPOST,) * STARTING_OUTPOSTS
     for patch in _patches(garrison, constructions.tile_map.grid):

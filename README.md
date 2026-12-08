@@ -538,7 +538,7 @@ than dry land unless a row names it:
 | Piano factory | 0.000003 + (0.000003 + 0.000012 per satisfied point (piano factory x10, industry x0.1)) | population, ore x2, industry, trade x4, military | 65 population | from 1820, 10 cells apart, one per 40,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
 | Fashion house | 0.000003 + (0.000003 + 0.000012 per satisfied point) | population x2, corporate; kept off by heavy industry | 65 population | from 1858, 10 cells apart, one per 40,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
 | Car dealer | 0.00000075 + (0.00000075 + 0.000003 per satisfied point) | population x2, corporate; kept off by heavy industry | 65 population | one per 16,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
-| Military outpost, military base, headquarters | 0.0000011 + (0.0000011 + 0.0000045 per satisfied point) | military; kept off by population |  | from 1800 | forest x6, only over garrison deposits |
+| Military outpost, military base, headquarters | 0.00000015 + (0.00000015 + 0.0000006 per satisfied point) | military; kept off by population |  | from 1800 | forest x6, none in mountains |
 | Gun factory, big gun factory, mega gun factory | 0.0000002 + (0.0000002 + 0.00000081 per satisfied point (gun factory x10, industry x0.1)) | population, ore x2, industry, trade x4, military |  | from 1800, one per 26,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
 | Airport | 0.00000075 + (0.00000075 + 0.000003 per satisfied point) | population x2, aircraft factory x20 | 65 population | from 1920, one per 20,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
 | Church, basilica, cathedral, St. Peter's Basilica | 0.0000037 + (0.0000037 + 0.000015 per satisfied point) | population x2; kept off by heavy industry | 15 population | 1 a cell, 4 cells apart | none in mountains |
@@ -1092,10 +1092,11 @@ that good exists.
 
 ### The military
 
-Every map gets 1 to 3 hidden patches of military ground, 10 to 18 cells each and far apart
-(`Deposit.GARRISON`), and outposts open from 1800 only there. A game that begins after 1800 starts
-with one base and two outposts on each patch (`muster_garrisons` in `src/railroads/mapgen/seeding.py`);
-more outposts come slowly in play, a little faster the more military points are around. Three outposts in
+Outposts open from 1800 anywhere off the mountains, six times likelier in the forest, and breed
+from there, a little faster the more military points are around. Every map also gets 1 to 3
+hidden patches of military ground, 10 to 18 cells each and far apart (`Deposit.GARRISON`), and a
+game that begins after 1800 starts with one base and two outposts on each patch besides those
+(`muster_garrisons` in `src/railroads/mapgen/seeding.py`). Three outposts in
 a neighbourhood become a base and two bases a headquarters. They are
 judged on what they get like any other building, so a garrison that is kept supplied grows far
 faster than one left alone, though one left without supplies never dies out. Each military point sends and wants 12 passengers and 6 pieces of mail
