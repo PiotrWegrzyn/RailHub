@@ -22,7 +22,6 @@ from railroads.sim.facilities import (
     SAND_TOWER_PICKUP,
     SHED_LEVELS,
     SHED_STALLS,
-    WAREHOUSE_ROOM,
     Facility,
     shed_stalls,
 )
@@ -30,10 +29,10 @@ from railroads.sim.facilities import LEVEL as FACILITY_LEVEL
 from railroads.sim.facilities import REACH as FACILITY_REACH
 from railroads.sim.facilities import USES as FACILITY_USES
 from railroads.sim.finance import STATION_PRICE
-from railroads.sim.goods import TRAVELLERS, Good, Need
+from railroads.sim.goods import Good, Need
 from railroads.sim.grids import Cell
 from railroads.sim.railway import MAX_LEVEL, PLATFORM_REACH, REACH_LEVEL, Railway
-from railroads.sim.station_goods import STORAGE_STEP, WAITING_STEP, StationGoods
+from railroads.sim.station_goods import STORAGE_CARS, StationGoods
 from railroads.sim.station_trade import StationPreview
 from railroads.sim.trains import amount_of
 from railroads.ui import kit
@@ -108,7 +107,6 @@ FACILITY_ICONS: dict[Facility, str | Glyph] = {
     Facility.POST_OFFICE: chr(0xF0E0),
     Facility.REFRESHMENT_ROOM: chr(0xF0F4),
     Facility.CATTLE_PENS: Glyph.COW,
-    Facility.WAREHOUSE: chr(0xF187),
 }
 
 
@@ -365,9 +363,8 @@ def goods_rows(
 
     for good, amount in {**goods.freight(), **goods.waiting()}.items():
         if amount >= SHOWN_AMOUNT:
-            limit = goods.waiting_limit if good in TRAVELLERS else goods.limit
             key = key_of(good)
-            rows[key] = GoodsRow(key, held=amount, limit=limit)
+            rows[key] = GoodsRow(key, held=amount, limit=goods.limit(good))
     for good, (amount, most) in made.items():
         if most >= SHOWN_AMOUNT:
             key = key_of(good)
@@ -403,10 +400,7 @@ def _goods_headers(goods: StationGoods) -> None:
         if GOODS_TIPS[number]:
             extra = ""
             if number == STOCKPILE:
-                extra = (
-                    f". It holds up to {goods.limit:,.0f} of each good and "
-                    f"{goods.waiting_limit:,.0f} passengers and as much mail"
-                )
+                extra = f". It holds {goods.cars} cars of each good"
             tip(GOODS_TIPS[number] + extra)
     imgui.pop_style_color()
 
@@ -479,8 +473,8 @@ def _draw_footer(
     storage_price = railway.storage_price(station)
     storage = f"{fa.ICON_FA_PLUS}  Storage  {dollars(storage_price)}"
     detail = (
-        f"+{STORAGE_STEP} of each good, +{WAITING_STEP} passengers and mail; it holds "
-        f"{goods.limit:,.0f} of each good and {goods.waiting_limit:,.0f} passengers now"
+        f"+{STORAGE_CARS} cars of each good: it holds {goods.cars} cars of each now, "
+        f"{goods.cars + STORAGE_CARS} after"
     )
     if _priced_button(storage, railway.finances.can_afford(storage_price), detail, half):
         railway.add_storage(station)
@@ -505,11 +499,11 @@ def draw_station_summary(railway: Railway, station: Cell) -> None:
     """What the station holds and how much of it it can, who waits there and what its town
     still wants: in the station window, and on the map once the mouse rests on the station."""
     goods = railway.station_goods(station)
-    _label(fa.ICON_FA_CUBES, f"Its stockpile: up to {goods.limit:,.0f} of each good")
+    _label(fa.ICON_FA_CUBES, f"Its stockpile: up to {goods.cars} cars of each good")
     goods_inline(goods.freight(), "empty")
     _label(
         fa.ICON_FA_HOURGLASS_HALF,
-        f"Waiting: up to {goods.waiting_limit:,.0f} passengers and as much mail",
+        f"Waiting: up to {goods.cars} coaches of passengers and as many vans of mail",
     )
     goods_inline(goods.waiting(), "nobody")
     _label(fa.ICON_FA_SHOPPING_BASKET, "What the buildings around are still short of")
@@ -539,7 +533,6 @@ FACILITY_EFFECTS = {
     Facility.POST_OFFICE: f"mail delivered here pays {PAYS_MORE[Facility.POST_OFFICE][1] - 1:.0%} more",
     Facility.REFRESHMENT_ROOM: f"passengers arriving here pay {PAYS_MORE[Facility.REFRESHMENT_ROOM][1] - 1:.0%} more",
     Facility.CATTLE_PENS: f"livestock delivered here pays {PAYS_MORE[Facility.CATTLE_PENS][1] - 1:.0%} more",
-    Facility.WAREHOUSE: f"+{WAREHOUSE_ROOM:.0f} room for each good",
 }
 
 

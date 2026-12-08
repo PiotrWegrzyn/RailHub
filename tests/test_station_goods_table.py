@@ -14,18 +14,18 @@ def test_a_good_the_station_holds_and_the_need_of_its_name_share_one_row() -> No
     assert (rows[0].key, rows[0].held, rows[0].limit, rows[0].met, rows[0].wanted) == (
         Need.LIMESTONE,
         12.0,
-        goods.limit,
+        goods.limit(Good.LIMESTONE),
         15.0,
         40.0,
     )
 
 
-def test_passengers_waiting_fill_their_bar_up_to_the_waiting_limit() -> None:
+def test_passengers_waiting_fill_their_bar_up_to_their_coaches_worth() -> None:
     goods = StationGoods(stockpile={Good.PASSENGERS: 30.0})
 
     rows = goods_rows(goods, StationDemand(), {})
 
-    assert (rows[0].held, rows[0].limit) == (30.0, goods.waiting_limit)
+    assert (rows[0].held, rows[0].limit) == (30.0, goods.limit(Good.PASSENGERS))
 
 
 def test_goods_sort_by_what_is_still_wanted_the_most_first_then_by_a_columns_head() -> None:

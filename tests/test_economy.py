@@ -213,7 +213,9 @@ def test_a_station_hands_out_the_freight_it_gathered_to_the_buildings_around_it(
     tile_map = make_map()
     economy = Economy(tile_map)
     placed = counts(tile_map, ((8, 9), BuildingKind.HOUSE, 1))
-    order = StationOrder({}, 100.0, delivery=COLLECTION_RADIUS, stockpile={Good.WHEAT: 50.0})
+    order = StationOrder(
+        {}, dict.fromkeys(Good, 100.0), delivery=COLLECTION_RADIUS, stockpile={Good.WHEAT: 50.0}
+    )
 
     trade = economy.trade(placed, {STATION: order})
 
@@ -237,7 +239,7 @@ def test_a_station_gathers_only_what_the_buildings_around_left() -> None:
     economy = Economy(tile_map)
     placed = counts(tile_map, ((8, 9), BuildingKind.FARM, 4), ((8, 8), BuildingKind.HOUSE, 1))
 
-    trade = economy.trade(placed, {STATION: StationOrder({}, 100.0)})
+    trade = economy.trade(placed, {STATION: StationOrder({}, dict.fromkeys(Good, 100.0))})
 
     assert eaten_at(economy, trade, (8, 8)) == pytest.approx(HOUSE_FOOD)
     assert trade.gathered[STATION] == {Good.WHEAT: pytest.approx(4 * FARM_MONTH - HOUSE_FOOD)}
@@ -256,7 +258,9 @@ def test_a_station_hands_out_the_players_share_of_a_farm_they_own_as_if_a_train_
     owned = counts(tile_map, ((8, 9), BuildingKind.FARM, 1))[BuildingKind.FARM].ravel()
     owners = {BuildingKind.FARM: OwnedShare(owned.astype(np.float64), share)}
 
-    trade = economy.trade(placed, {STATION: StationOrder({}, 100.0)}, owned=owners)
+    trade = economy.trade(
+        placed, {STATION: StationOrder({}, dict.fromkeys(Good, 100.0))}, owned=owners
+    )
 
     assert trade.owned_brought[STATION].get(Good.WHEAT, 0.0) == pytest.approx(gathered)
     assert trade.handed[STATION].get(Good.WHEAT, 0.0) == pytest.approx(gathered)
@@ -273,7 +277,7 @@ def test_a_farm_is_as_satisfied_as_the_share_of_its_wheat_a_station_takes(
     economy = Economy(tile_map)
     placed = counts(tile_map, ((8, 9), BuildingKind.FARM, 1))
 
-    trade = economy.trade(placed, {STATION: StationOrder({}, room)})
+    trade = economy.trade(placed, {STATION: StationOrder({}, dict.fromkeys(Good, room))})
 
     assert level_at(economy, trade, (8, 9), BuildingKind.FARM) == level
 
@@ -368,7 +372,7 @@ def test_nine_fruit_and_three_steel_make_thirty_cans() -> None:
     economy.stock[(BuildingKind.FOOD_PLANT, Need.STEEL)][flat(economy, (8, 8))] = 3.0
     placed = counts(tile_map, ((8, 8), BuildingKind.FOOD_PLANT, 1))
 
-    trade = economy.trade(placed, {STATION: StationOrder({}, 100.0)})
+    trade = economy.trade(placed, {STATION: StationOrder({}, dict.fromkeys(Good, 100.0))})
 
     assert trade.gathered[STATION][Good.CANS] == pytest.approx(30.0)
     assert economy.stock[(BuildingKind.FOOD_PLANT, Need.FRUIT)][flat(economy, (8, 8))] == 0.0
@@ -689,7 +693,7 @@ def test_stations_hand_out_the_most_valuable_food_first() -> None:
     tile_map = make_map()
     economy = Economy(tile_map)
     placed = counts(tile_map, ((8, 9), BuildingKind.HOUSE, 1))
-    order = StationOrder({Good.WHEAT: 20.0, Good.MEAT: 20.0}, 0.0)
+    order = StationOrder({Good.WHEAT: 20.0, Good.MEAT: 20.0}, dict.fromkeys(Good, 0.0))
 
     trade = economy.trade(placed, {STATION: order})
 
@@ -877,7 +881,13 @@ def test_the_nearer_station_gathers_what_a_farm_made() -> None:
     placed = counts(tile_map, ((8, 9), BuildingKind.FARM, 1))
     far = (8, 6)
 
-    trade = economy.trade(placed, {STATION: StationOrder({}, 100.0), far: StationOrder({}, 100.0)})
+    trade = economy.trade(
+        placed,
+        {
+            STATION: StationOrder({}, dict.fromkeys(Good, 100.0)),
+            far: StationOrder({}, dict.fromkeys(Good, 100.0)),
+        },
+    )
 
     assert trade.gathered[STATION] == {Good.WHEAT: pytest.approx(FARM_MONTH)}
     assert trade.gathered[far] == {}
@@ -890,7 +900,11 @@ def test_stations_as_near_to_a_farm_share_what_it_made_by_their_room() -> None:
     other = (8, 8)
 
     trade = economy.trade(
-        placed, {STATION: StationOrder({}, 100.0), other: StationOrder({}, 100.0)}
+        placed,
+        {
+            STATION: StationOrder({}, dict.fromkeys(Good, 100.0)),
+            other: StationOrder({}, dict.fromkeys(Good, 100.0)),
+        },
     )
 
     assert trade.gathered[STATION] == {Good.WHEAT: pytest.approx(FARM_MONTH / 2)}
@@ -903,7 +917,13 @@ def test_a_farther_station_gathers_what_a_full_nearer_one_has_no_room_for() -> N
     placed = counts(tile_map, ((8, 9), BuildingKind.FARM, 1))
     far = (8, 6)
 
-    trade = economy.trade(placed, {STATION: StationOrder({}, 0.0), far: StationOrder({}, 100.0)})
+    trade = economy.trade(
+        placed,
+        {
+            STATION: StationOrder({}, dict.fromkeys(Good, 0.0)),
+            far: StationOrder({}, dict.fromkeys(Good, 100.0)),
+        },
+    )
 
     assert trade.gathered[STATION] == {}
     assert trade.gathered[far] == {Good.WHEAT: pytest.approx(FARM_MONTH)}
