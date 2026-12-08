@@ -660,6 +660,8 @@ class Formula:
     inputs: list[tuple[float, Need]]
     outputs: list[tuple[float, Good]]
     note: str = ""
+    # Whether it opens only later, shown greyed with what opens it.
+    coming: bool = False
 
 
 # The most units of a good a formula counts looking for whole amounts of every input, and how
@@ -690,7 +692,8 @@ def recipe_formulas(kind: BuildingKind, year: int) -> list[list[Formula]]:
     """Every recipe of a kind of works, in the order it makes by them, written out as formulas:
     what it takes for some whole number of units of its good; that with each bonus good it can
     do without, which makes it make more from as much, or take in more a month; with all of
-    them; and with an input standing in for another (goods.Recipe)."""
+    them; and with an input standing in for another (goods.Recipe), those that open only later
+    too, with what opens them."""
     open_now = boosts_of(kind, year)
     recipes = []
     for recipe in recipe_chain(RECIPES.get(kind)):
@@ -717,11 +720,17 @@ def recipe_formulas(kind: BuildingKind, year: int) -> list[list[Formula]]:
             ]
 
         formulas = [Formula(taken, making(1.0))]
-        for swap, (swapped, times) in swaps_of(kind, recipe, year).items():
+        open_swaps = swaps_of(kind, recipe, year)
+        for swap, (swapped, times) in recipe.swaps.items():
+            if swapped not in per_unit:
+                continue
             instead = [(amount, swap if need == swapped else need) for amount, need in taken]
-            formulas.append(
-                Formula(instead, making(times), f"{swap.value} instead of {swapped.value}")
-            )
+            note = f"{swap.value} instead of {swapped.value}"
+            if swap in open_swaps:
+                formulas.append(Formula(instead, making(times), note))
+            else:
+                note += f", from {tiles.opened_from(kind, swap)}"
+                formulas.append(Formula(instead, making(times), note, coming=True))
         more = [need for need in per_bonus if need not in recipe.takes_more]
         for need, amount in per_bonus.items():
             bonus = [*taken, (units * amount, need)]

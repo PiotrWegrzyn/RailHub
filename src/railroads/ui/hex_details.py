@@ -300,6 +300,8 @@ _books_open: set[str] = set()
 # The room between the goods of a formula, and the length of its arrow.
 FORMULA_GAP = 6.0
 FORMULA_ARROW = 22.0
+# How faint a recipe that opens only later is drawn.
+COMING_ALPHA = 0.45
 # How far a written out recipe too long for one line goes on indented on the next, and the room
 # its columns keep over what their goods measure.
 FORMULA_INDENT = 24.0
@@ -339,6 +341,8 @@ def _draw_recipe_book(row: BuildingRow) -> None:
         for title, width in zip(("in", "arrow", "out", "note"), widths, strict=True):
             imgui.table_setup_column(title, imgui.TableColumnFlags_.width_fixed.value, width)
         for formula in formulas:
+            if formula.coming:
+                imgui.push_style_var(imgui.StyleVar_.alpha.value, COMING_ALPHA)
             imgui.table_next_row()
             imgui.table_set_column_index(0)
             _draw_terms(formula.inputs)
@@ -350,6 +354,8 @@ def _draw_recipe_book(row: BuildingRow) -> None:
                 imgui.table_set_column_index(3)
                 imgui.align_text_to_frame_padding()
                 colored(BRASS, formula.note)
+            if formula.coming:
+                imgui.pop_style_var()
         imgui.end_table()
     imgui.spacing()
 

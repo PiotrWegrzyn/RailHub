@@ -549,8 +549,9 @@ def draw_good_icon(
     atlas = _icon_atlas()
     low, high = atlas.places[good.value]
     bottom_right = (top_left[0] + size, top_left[1] + size)
+    faded = imgui.get_color_u32(imgui.ImVec4(1.0, 1.0, 1.0, 1.0))
     draw_list.add_image(
-        imgui.ImTextureRef(atlas.texture.texture_id()), top_left, bottom_right, low, high
+        imgui.ImTextureRef(atlas.texture.texture_id()), top_left, bottom_right, low, high, faded
     )
 
 
