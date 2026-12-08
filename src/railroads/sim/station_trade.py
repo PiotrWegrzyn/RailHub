@@ -102,7 +102,7 @@ class StationTrade:
             freight = {g: a for g, a in goods.stockpile.items() if g not in TRAVELLERS}
             orders[station] = StationOrder(
                 dict(goods.brought),
-                goods.limit,
+                {good: goods.limit(good) for good in Good},
                 delivery,
                 collection,
                 freight,

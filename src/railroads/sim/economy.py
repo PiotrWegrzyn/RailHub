@@ -405,7 +405,8 @@ class MonthOfTrade:
         self.brought = np.zeros((len(GOODS), len(stations)))
         self.room = np.zeros((len(GOODS), len(stations)))
         for at, order in enumerate(stations.values()):
-            self.room[:, at] = order.limit
+            for good, limit in order.limit.items():
+                self.room[GOOD_AT[good], at] = limit
             for good, amount in order.reserved.items():
                 self.room[GOOD_AT[good], at] -= amount
             for store in (order.brought, order.stockpile):

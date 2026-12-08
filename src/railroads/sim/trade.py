@@ -98,7 +98,7 @@ class StationOrder:
     most of each good it holds, gathered and brought together."""
 
     brought: Mapping[Good, float]
-    limit: float
+    limit: Mapping[Good, float]
     # How many cells out it hands goods out to, and gathers them from.
     delivery: int = DELIVERY_RADIUS
     collection: int = COLLECTION_RADIUS

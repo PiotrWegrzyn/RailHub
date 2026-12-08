@@ -701,7 +701,6 @@ class Facility(Keyed):
     POST_OFFICE = "post office"
     REFRESHMENT_ROOM = "refreshment room"
     CATTLE_PENS = "cattle pens"
-    WAREHOUSE = "warehouse"
 
 
 # The facilities that stand in a cell of their own beside their station, and how much room each

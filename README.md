@@ -1450,7 +1450,7 @@ slow one. A station on quadruple track has four tracks through it round two isla
 two tracks each way either side of one, the outer tracks opening out to make room. A station costs $15,000 and the Planet $10,000, which
 sells back for half. Stations rise through five levels, for $50,000, $250,000, $1,500,000 and
 $10,000,000: a new one hands goods out a cell around it, and each level a cell further, gathers
-them a cell further and adds as much room as two storage upgrades. A station reaches no further
+them a cell further and adds 5 cars' worth of room for every good. A station reaches no further
 than at level 3: at level 4 it gets a second platform instead and at level 5 a third, raising it
 there asks where the new one goes, in a free cell up to 2 cells from the station, with its own way
 through that Q or the mouse wheel turns, for what clearing the cell costs, and the station window
@@ -1523,8 +1523,8 @@ building wants it.
 Stations also send and want passengers and mail. Every month each building in a station's inner
 ring sends passengers by its points, the same number it wants to receive: 0.6 per population or worship point,
 3 per food or timber point, 6 per ore, oil or industry point, 11 per trade point, 12 per corporate,
-entertainment or military point and 120 per air point. Half as many pieces of mail go with them, rounded down for the station as a whole. Up to 100
-passengers and 100 pieces of mail wait at a station, apart from the freight stockpile, and only
+entertainment or military point and 120 per air point. Half as many pieces of mail go with them, rounded down for the station as a whole. As many
+coaches of passengers and vans of mail as it holds cars of each good wait at a station, and only
 for a month: those no train took are gone when the next month's come. They ride
 in passenger coaches of 34 and mail vans of 21 and earn money where they get off just like cargo,
 by the demand there, which only trains use up; they then go on their way rather than waiting to
@@ -1602,7 +1602,7 @@ the cells in it with a building that needs any of them. Clicking a station, left
 right, opens the station instead: its level and reach, its stockpile, waiting passengers and mail, demand and
 the trains that call there, with its reach shaded on the map. There it can be raised a level,
 up to level 5 (see the money above), each level up to level 3 handing goods out and gathering them one
-cell further (from 1 and 3 cells up to 3 and 5) and each one above it adding a platform, and given more storage, 250 more of every good and 500 more passengers and mail each time,
+cell further (from 1 and 3 cells up to 3 and 5) and each one above it adding a platform, and given more storage, 2 more cars of every good each time,
 the first for $10,000 and each next one for twice the last.
 
 The bar also opens the Trains window (T) and the Stations window (S). The Trains window lists
@@ -1699,7 +1699,9 @@ buildings within its reach (1 cell at the first level), nearest first, earning f
 unit, and takes the spare goods no building took that buildings made within 3 cells into its
 stockpile, for trains or to hand out the next month; goods handed out on their own earn the player
 nothing. A station on its own, with no track
-to another, does nothing. A station holds up to 500 of each good, what trains brought and what it gathered together, so
+to another, does nothing. A station holds each good up to its cars' worth, 5 cars for each level and 2 for each storage
+upgrade, each car the era's car for that good (a level 1 station holds 5 cars of coal, 445 units
+in 1850), what trains brought and what it gathered together, so
 one good piling up never blocks the others; a train unloads only what fits and keeps the rest aboard if its next leg pulls a car for that good,
 otherwise the rest is lost. Goods a train brought beyond what the area can use in a month can be
 loaded onto another train, so hubs can pass freight along. Freight remembers where it came from:

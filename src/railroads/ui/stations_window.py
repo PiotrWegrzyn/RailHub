@@ -57,17 +57,17 @@ def window_place(width: float, height: float) -> tuple[float, float]:
 
 
 def stock_bar(goods: StationGoods, width: float) -> None:
-    """The icon of the kind of freight the station holds most of and a stockpile bar, `width`
-    wide in all, filled as far as that kind against the most of each the station holds."""
+    """The icon of the kind of freight filling the most of its room at the station and a
+    stockpile bar, `width` wide in all, filled as far as that kind against its room."""
     good, held = goods.fullest
     imgui.dummy((GOOD_ICON, imgui.get_frame_height()))
     if good is not None:
         low = imgui.get_item_rect_min()
         top = low.y + (imgui.get_frame_height() - GOOD_ICON) / 2
         draw_good_icon(imgui.get_window_draw_list(), good, (low.x, top), GOOD_ICON)
-        tip(f"Most of all it holds {good.value}")
+        tip(f"Its fullest stockpile: {good.value}")
     imgui.same_line(0, 4)
-    kit.bar(held, goods.limit, HELD_FILL, width - GOOD_ICON - 4)
+    kit.bar(held, goods.limit(good) if good is not None else 1.0, HELD_FILL, width - GOOD_ICON - 4)
 
 
 def counted(goods: Mapping[Good, float]) -> list[tuple[Good, int]]:
