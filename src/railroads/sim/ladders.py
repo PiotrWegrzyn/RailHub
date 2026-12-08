@@ -683,13 +683,13 @@ RESOURCES = (
 
 POP, IND = Points.POPULATION, Points.INDUSTRY
 
-# Soldiers: only on the few patches of military ground a map was given, each of which starts play
-# with one base and two outposts (railroads.mapgen.seeding.muster_garrisons) and grows slowly; a
-# new outpost comes up far likelier in the forest, hidden from view.
+# Soldiers: an outpost comes up anywhere off the mountains, far likelier in the forest, hidden from
+# view, and breeds from there; every patch of military ground a map was given also starts play
+# with one base and two outposts (railroads.mapgen.seeding.muster_garrisons).
 MILITARY = Ladder(
     kinds=(BuildingKind.OUTPOST, BuildingKind.BASE, BuildingKind.HEADQUARTERS),
-    land=Land(deposit=Deposit.GARRISON, vegetation={Vegetation.FOREST: 6.0}),
-    base=15,
+    land=Land(relief={Relief.MOUNTAINS: 0.0}, vegetation={Vegetation.FOREST: 6.0}),
+    base=2,
     merges={
         BuildingKind.OUTPOST: Merge(needed=merging(1), pulled_down=merging(1)),
         BuildingKind.BASE: Merge(needed=merging(2), pulled_down=merging(2)),
