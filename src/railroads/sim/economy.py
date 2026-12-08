@@ -7,9 +7,11 @@ building, taking in what reaches it even while it waits for another input, and w
 Buildings hand out what they make on their own first, everywhere on the map (LOCAL_REACH): every
 cell's spare goods go first to the buildings in the same cell, then to those one cell away, and so
 on outwards up to LOCAL_REACH cells. Nothing is lost on the way, but a cell further away can take
-less of a seller's month (reach_share): all of it from the same cell, then 13, 8, 5, 3, 2 and 1
-twenty-firsts of it from one to six cells away (REACH_SHARES). Buildings the same distance from a
-seller share what it has by how much they still want.
+less of a seller's month (shares_of): all of it from the same cell, then 13, 8, 5, 3, 2 and 1
+twenty-firsts of it from one to six cells away (REACH_SHARES). Goods that go only by wire (WIRED)
+reach further, each ring's share two Fibonacci numbers higher (WIRED_SHIFT): all of it up to two
+cells away, then 13 down to 1 twenty-firsts out to eight (WIRED_SHARES). Buildings the same
+distance from a seller share what it has by how much they still want.
 
 Stations come after (railroads.sim.railway), those joined by track to another station: each hands
 what it holds, what trains brought and its stockpile, to buildings within its delivery radius
@@ -72,7 +74,7 @@ from railroads.sim.goods import (
 )
 from railroads.sim.grids import Cell, FloatArray, flat_within_any
 from railroads.sim.move import Move
-from railroads.sim.reach import REACH_SHARES, RING_PAD, Neighbourhoods, ring_starts, rings_of
+from railroads.sim.reach import RING_PAD, Neighbourhoods, reach_of, ring_starts, rings_of, shares_of
 from railroads.sim.steps import Steps, finish
 from railroads.sim.tilemap import TileMap
 from railroads.sim.tiles import handed_out
@@ -702,7 +704,7 @@ class MonthOfTrade:
         used: FloatArray | None = None,
     ) -> FloatArray | None:
         """Lets the cells with spare goods hand them out to the buildings still short of them, the
-        nearest first, each cell taking from a seller at most its reach_share of the seller's
+        nearest first, each cell taking from a seller at most its shares_of of the seller's
         month, less what `used` says it took already this month; returns that, per pair, with
         what went now."""
         self._gather_owned(good)
@@ -779,9 +781,10 @@ class MonthOfTrade:
             owned[good] = owned.get(good, 0.0) + amount - kept
 
     def _pairs(self, good: Good) -> tuple[*_Pairs, tuple[float, ...]]:
-        """Every cell making a good with every traded cell up to LOCAL_REACH cells from it, as
+        """Every cell making a good with every traded cell up to its reach_of cells from it, as
         positions among the traded cells, the nearest pairs first, where the pairs of each
-        distance start (ring_starts) and the reach_share of the seller's month each buyer can take."""
+        distance start (ring_starts) and the share of the seller's month each buyer can take
+        (shares_of)."""
         known = self.pairs.get(good)
         if known is not None:
             return known
@@ -791,19 +794,21 @@ class MonthOfTrade:
         padded, offsets = self._padded()
         rows, cols = np.divmod(self.cells[sellers], grid.cols)
         at = (rows + RING_PAD) * (grid.cols + 2 * RING_PAD) + cols + RING_PAD
-        reached = at + np.where(rows % 2 == 1, offsets[1][:, None], offsets[0][:, None])
+        steps = int(np.searchsorted(rings.away, reach_of(good), side="right"))
+        reached = at + np.where(rows % 2 == 1, offsets[1][:steps, None], offsets[0][:steps, None])
         buyers = padded[reached]
         step, seller = np.nonzero(buyers >= 0)
         away = rings.away[step]
         bounds = ring_starts(away)
-        shares = tuple(REACH_SHARES[int(away[start])] for start in bounds[:-1])
+        falloff = shares_of(good)
+        shares = tuple(falloff[int(away[start])] for start in bounds[:-1])
         found = (sellers[seller], buyers[step, seller], bounds, shares)
         self.pairs[good] = found
         return found
 
     def _padded(self) -> tuple[npt.NDArray[np.intp], tuple[npt.NDArray[np.intp], ...]]:
         """Where each traded cell stands among them on the map with RING_PAD cells of -1 around it,
-        as flat indices, and the flat steps on it to every cell up to LOCAL_REACH cells away from
+        as flat indices, and the flat steps on it to every cell up to RING_PAD cells away from
         a cell on an even and an odd row, nearest first."""
         if self.padded is None:
             grid = self.economy.tile_map.grid

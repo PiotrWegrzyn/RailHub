@@ -37,3 +37,15 @@ def test_a_cell_that_makes_nothing_has_no_consumers() -> None:
     consumers = consumers_in_reach(constructions, (10, 4), 1850)
 
     assert consumers == ()
+
+
+def test_a_power_plant_reaches_the_houses_up_to_eight_hexes_away_by_wire() -> None:
+    constructions = built(
+        ((10, 4), BuildingKind.POWER_PLANT),
+        ((10, 12), BuildingKind.HOUSE),
+        ((10, 13), BuildingKind.HOUSE),
+    )
+
+    consumers = consumers_in_reach(constructions, (10, 4), 1950)
+
+    assert set(consumers) == {(10, 12)}

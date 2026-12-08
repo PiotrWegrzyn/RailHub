@@ -25,7 +25,7 @@ from railroads.sim.railway import (
     QUADRUPLE_ERA,
     REACH_LEVEL,
 )
-from railroads.sim.reach import LOCAL_REACH
+from railroads.sim.reach import LOCAL_REACH, WIRED_REACH
 from railroads.sim.trade import BONUS_PER_GOOD, COLLECTION_RADIUS
 from railroads.sim.trains import ENGINES, FIRST_ENGINE, Stop
 from railroads.tutorial.place import ASHFORD_STATION, BROOKBY_STATION, SHOWN_FARM
@@ -246,7 +246,9 @@ STEPS: tuple[Step, ...] = (
         (
             (
                 "Every month each building first hands what it makes to the buildings around it, "
-                f"the nearest first, up to {LOCAL_REACH} cells away, and less the further they are."
+                f"the nearest first, up to {LOCAL_REACH} cells away ({WIRED_REACH} for "
+                "electricity, faith and entertainment, which go by wire), and less the further "
+                "they are."
             ),
             (
                 f"Only what is left goes into a station within {COLLECTION_RADIUS} cells. A station "

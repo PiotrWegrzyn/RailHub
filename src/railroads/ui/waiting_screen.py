@@ -24,7 +24,7 @@ from railroads.sim.ownership import (
     SHARES,
     satisfaction_price,
 )
-from railroads.sim.reach import LOCAL_REACH
+from railroads.sim.reach import LOCAL_REACH, WIRED_REACH
 from railroads.sim.tiles import DEMAND_PICKS, SUPPLY_PICKS
 
 RANDOM_JOKES = ("Random bullshit coming!",)
@@ -77,7 +77,7 @@ TIPS = (
     "Stations hand out to your own buildings first.",
     (
         f"Buildings hand out their goods on their own up to {LOCAL_REACH} cells away,"
-        " the nearest first."
+        f" {WIRED_REACH} by wire, the nearest first."
     ),
     "Stations get only what the buildings around them could not use.",
     "A station not joined by track to another gathers and hands out nothing.",

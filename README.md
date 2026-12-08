@@ -10,8 +10,8 @@ The map grows as a cellular automaton, a mix of two known models:
   chance on top. How much of each kind the world adds is set from outside the cells, by the supply
   and demand tiles.
 - **Sugarscape** (agents living off a resource on a grid): goods are the resource. Producers
-  make them every month and hand them out to the buildings up to six cells away, less the further
-  they go, and trains carry them further. What arrives decides how satisfied buildings are, and so
+  make them every month and hand them out to the buildings up to six cells away (eight by wire),
+  less the further they go, and trains carry them further. What arrives decides how satisfied buildings are, and so
   whether they breed or starve.
 
 Play it in the browser at https://piotrwegrzyn.github.io/RailHub/, or download it for macOS,
@@ -953,7 +953,7 @@ demand, about 1890 (`DROPS`), and want diesel fuel for their cars as a need of i
 or gas as boiler fuel, and coal, diesel and gas power plants burn coal, diesel fuel and gas into
 electricity, 3,000 units a month each (`POWER_PLANT_OUTPUT`), whatever they burn. Electricity goes
 only by wire (`WIRED`): a power plant hands it out as heating to the buildings around it like any
-good, the nearest first, but no station gathers or stores it, so no train carries it; bringing a
+good, the nearest first and further (`WIRED_SHARES`), but no station gathers or stores it, so no train carries it; bringing a
 power plant its fuel warms the town around it. Faith and entertainment go the same way, from the
 churches and venues that make them to the homes around, and belong to no supply or demand tile, so
 what they are worth and how much of them is made and wanted never change (`UNTILED`). A station hands out the dearest heating first, as it
@@ -965,7 +965,8 @@ food, and so do chickens as they are. Furs are no luxury goods for homes: they t
 house's coats, making it make up to half as much again, and warm a manor as a bonus.
 
 Buildings hand out what they make on their own first, everywhere on the map, the nearest first,
-up to 6 cells away (`LOCAL_REACH`), and only what is left goes to a station; a station that track
+up to 6 cells away (`LOCAL_REACH`), or 8 for goods that go only by wire (`WIRED_REACH`), and only
+what is left goes to a station; a station that track
 doesn't join to another gathers and hands out nothing. Goods handed out on their own earn the
 player nothing.
 
@@ -1689,7 +1690,9 @@ come to, the one that has waited least at signals gives it back and asks again b
 and says it broke a deadlock with them. Each month buildings first hand out what they make on their own,
 everywhere on the map, the nearest first, up to 6 cells away: nothing is lost on the way, but a
 building can take less of a maker's month the further it is, all of it in the same cell, then 13,
-8, 5, 3, 2 and 1 twenty-firsts of it from one to six cells away. Then each station that
+8, 5, 3, 2 and 1 twenty-firsts of it from one to six cells away. Goods that go only by wire
+reach further, each ring's share two Fibonacci numbers higher (`WIRED_SHIFT`): all of it up to two
+cells away, then 13 down to 1 twenty-firsts of it from three to eight cells away. Then each station that
 track joins to another station hands what it holds, what trains brought and what it gathered, to
 buildings within its reach (1 cell at the first level), nearest first, earning freight for each
 unit, and takes the spare goods no building took that buildings made within 3 cells into its
