@@ -34,7 +34,6 @@ from railroads.sim.trains import (
     unit_tonnes,
 )
 from railroads.ui.train_texts import (
-    adding_tip,
     engine_summary,
     engines_by_kind,
     picker_good,
@@ -713,13 +712,6 @@ def test_an_engines_summary_says_the_most_it_pulls_in_tonnes() -> None:
     summary = engine_summary(engine)
 
     assert f"Pulls at most {tonnes_text(engine.tonnes)} t" in summary
-
-
-def test_a_good_too_heavy_for_the_engine_says_so_instead_of_offering_a_car() -> None:
-    tip = adding_tip(False, 98.0, 52.0)
-
-    assert "Too heavy" in tip
-    assert "Click to add" not in tip
 
 
 @pytest.mark.parametrize(

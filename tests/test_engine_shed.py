@@ -26,7 +26,7 @@ def with_shed(level: int = 3) -> tuple[Growth, Railway]:
 def waiting_for_wheat(railway: Railway) -> Train:
     train = railway.buy()
     assert train is not None
-    train.stops = [Stop(STATION, [Good.WHEAT], wait_for_load=True), Stop(FAR)]
+    train.stops = [Stop(STATION, [Good.WHEAT], waits=[True]), Stop(FAR)]
     return train
 
 

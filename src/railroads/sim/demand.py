@@ -6,7 +6,9 @@ station's demand for each need is what the buildings in its inner ring were left
 the goods buildings hand out on their own (railroads.sim.economy), and for passengers and mail as
 many as the buildings around send, with what was left of that over the TRAVELLER_MONTHS - 1
 months before. What the buildings take out of the station, and the passengers and mail getting
-off there, use it up until the month turns, the oldest demand first.
+off there, use it up until the month turns, the oldest demand first. Each need's demand keeps the
+share of it the homes around want, so the player can tell what homes want from what the other
+buildings do.
 
 Every unit of freight the buildings take earns its freight (railroads.sim.railway.Railway.pay_for).
 Passengers and mail earn theirs (railroads.sim.goods.freight_of) for each one getting off while the
@@ -18,6 +20,7 @@ from dataclasses import dataclass, field
 
 from railroads.sim.amounts import EPSILON
 from railroads.sim.goods import FITS, TRAVELLERS, Good, Need, freight_of
+from railroads.sim.tiles import dropped
 
 # The needs each good meets, the other way round from FITS.
 NEEDS_MET: dict[Good, tuple[Need, ...]] = {
@@ -59,6 +62,18 @@ class StationDemand:
     # that it still lasts, the oldest first; and the part of this month's that is new.
     backlog: list[dict[Need, float]] = field(default_factory=list)
     fresh: dict[Need, float] = field(default_factory=dict)
+    # The year it is for, which decides the needs a good no longer meets (railroads.sim.tiles.DROPS).
+    year: int = 0
+    # The share of each need's demand the homes around want (railroads.sim.goods.HOMES), as the
+    # month turned; the other buildings want the rest.
+    homes: dict[Need, float] = field(default_factory=dict)
+
+    def meets(self, good: Good) -> tuple[Need, ...]:
+        """The needs a good meets at the station this year: not those it no longer meets, as
+        logs no longer heat homes once coal takes over."""
+        if not self.year:
+            return NEEDS_MET[good]
+        return tuple(need for need in NEEDS_MET[good] if not dropped(need, good, self.year))
 
     def record(self, need: Need) -> DemandRecord:
         capacity = self.capacity.get(need, 0.0)
@@ -66,7 +81,17 @@ class StationDemand:
 
     def monthly_want(self, good: Good) -> float:
         """How much of a good the buildings around could use in a month."""
-        return sum(self.capacity.get(need, 0.0) for need in NEEDS_MET[good])
+        return sum(self.capacity.get(need, 0.0) for need in self.meets(good))
+
+    def wanted_by(self, good: Good) -> tuple[float, float]:
+        """How much of a good the homes around could use in a month, and the other buildings."""
+        homes = others = 0.0
+        for need in self.meets(good):
+            capacity = self.capacity.get(need, 0.0)
+            share = self.homes.get(need, 0.0)
+            homes += capacity * share
+            others += capacity * (1.0 - share)
+        return homes, others
 
     def deliver(self, good: Good, amount: float) -> float:
         """Takes in passengers or mail getting off; returns what they earned: their freight for
@@ -87,16 +112,19 @@ class StationDemand:
     def worth(self, cargo: list[tuple[Good, float]]) -> list[float]:
         """What each load of passengers or mail would earn if it got off here now, one after
         another, leaving this demand as it is."""
-        trial = StationDemand(dict(self.capacity), dict(self.used))
+        trial = StationDemand(dict(self.capacity), dict(self.used), year=self.year)
         return [trial.deliver(good, amount) for good, amount in cargo]
 
     def use(self, need: Need, amount: float) -> None:
         """Uses up this much of the demand for a need this month."""
         self.used[need] = self.used.get(need, 0.0) + amount
 
-    def turn_month(self, capacity: Mapping[Need, float]) -> None:
+    def turn_month(
+        self, capacity: Mapping[Need, float], homes: Mapping[Need, float] | None = None
+    ) -> None:
         """Ends the month and starts the next, with the new demand: for passengers and mail what
-        was left of the last TRAVELLER_MONTHS - 1 months' on top of the new."""
+        was left of the last TRAVELLER_MONTHS - 1 months' on top of the new; `homes` is the share
+        of each need's the homes want."""
         self.last_month = {need: self.record(need) for need, most in self.capacity.items() if most}
         months = [*self.backlog, self.fresh]
         left: list[dict[Need, float]] = [{} for _ in months]
@@ -110,6 +138,7 @@ class StationDemand:
         self.backlog = left[len(left) - (TRAVELLER_MONTHS - 1) :]
         self.fresh = {need: amount for need, amount in capacity.items() if need in TRAVELLER_NEEDS}
         self.capacity = dict(capacity)
+        self.homes = dict(homes or {})
         for month in self.backlog:
             for need, amount in month.items():
                 self.capacity[need] = self.capacity.get(need, 0.0) + amount

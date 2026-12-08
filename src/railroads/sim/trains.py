@@ -16,12 +16,12 @@ from types import MappingProxyType
 from typing import TYPE_CHECKING
 
 from railroads.sim.finance import TRAIN_PRICE
-from railroads.sim.goods import General, Good
+from railroads.sim.goods import PROCESSED_FOODS, General, Good, Mix
 from railroads.sim.keyed import Keyed
 from railroads.sim.move import Move
 
-# What a stop asks for a car of: one good, or a whole kind of goods.
-type Cargo = Good | General
+# What a stop asks for a car of: one good, a whole kind of goods, or a few the player picked.
+type Cargo = Good | General | Mix
 from railroads.sim.grids import Cell
 from railroads.sim.tiles import Tile
 
@@ -157,7 +157,7 @@ CAR_UNITS: Mapping[Good, float] = MappingProxyType(
         Good.SILVER,
     )
     | _sized(8.0, Good.FURNITURE, Good.CATTLE)
-    | _sized(SMALL_CAR, Good.MACHINERY, Good.GOLD, Good.DIAMONDS)
+    | _sized(SMALL_CAR, Good.MACHINERY, Good.GOLD, Good.DIAMONDS, Good.LUXURIES)
 )
 
 
@@ -265,13 +265,15 @@ def car_size(good: Good, generation: int = BASE_GENERATION) -> float:
     return bigger(CAR_UNITS.get(good, CAR_CAPACITY), generation - BASE_GENERATION)
 
 
-# The most a general car of a kind carries, whatever it holds: processed food rides in medium cars.
-GENERAL_CAR_MOST: Mapping[General, float] = MappingProxyType({General.PROCESSED_FOOD: MEDIUM_CAR})
+# The most of a good a general car carries: processed food rides in it a medium car's worth.
+GENERAL_CAR_MOST: Mapping[Good, float] = MappingProxyType(
+    dict.fromkeys(PROCESSED_FOODS, MEDIUM_CAR)
+)
 
 
-def general_car_size(general: General, good: Good, generation: int = BASE_GENERATION) -> float:
-    """How much of a good one general car of a kind and generation carries."""
-    most = GENERAL_CAR_MOST.get(general)
+def general_car_size(good: Good, generation: int = BASE_GENERATION) -> float:
+    """How much of a good one general car, or car of several, of a generation carries."""
+    most = GENERAL_CAR_MOST.get(good)
     size = car_size(good, generation)
     return size if most is None else min(size, bigger(most, generation - BASE_GENERATION))
 
@@ -922,7 +924,7 @@ ENGINE_LENGTHS: dict[str, float] = {
 # tile first reaches nearest the engine's year when the world goes at its own pace. The pioneers
 # come by turns with coal and passengers; general steam and heavy freight engines with coal, the
 # wood-burning American with wood, expresses with passengers, light engines of branch lines with
-# farming and electric railcars of the suburbs with textiles and household, other diesels with oil
+# farming and electric railcars of the suburbs with basic goods, other diesels with oil
 # and electrics with copper.
 OPENED_BY: Mapping[str, tuple[Tile, int]] = MappingProxyType(
     {
@@ -1010,7 +1012,8 @@ def take_parcels(parcels: Parcels, amount: float, total: float) -> Parcels:
 @dataclass
 class Car:
     """A car for one good, how much of it it carries, and where that came from. A general car
-    takes any good of its kind, one at a time: `good` is the one it carries, or carried last."""
+    takes any good of its kind, and a car of several (Mix) any of those, one at a time: `good` is
+    the one it carries, or carried last."""
 
     good: Good
     load: float = 0.0
@@ -1018,7 +1021,8 @@ class Car:
     capacity: float = 0.0
     # An express's dining car, which carries nothing.
     dining: bool = False
-    general: General | None = None
+    # The kind of goods it takes whichever of, for a general car or a car of several.
+    general: General | Mix | None = None
     # What it weighs empty, in tonnes: its good's tare_of at its car size unless given.
     tare: float = 0.0
     # The generation of cars the stop asked for it in; 0 for the newest its engine pulls.
@@ -1069,8 +1073,9 @@ class Stop:
 
     cell: Cell
     cars: list[Cargo] = field(default_factory=list)
-    # Whether the train waits here until its cars are full.
-    wait_for_load: bool = False
+    # Which cars the train waits here for until they are full, in step with `cars`; none, or none
+    # given, for those it leaves with as they are.
+    waits: list[bool] = field(default_factory=list)
     # Whether the train only takes on fuel here, for a leg longer than it carries fuel for: it
     # unloads and loads nothing and goes on with the cars it came with to the next stop that
     # isn't one, where its passengers and mail are bound.
@@ -1082,18 +1087,45 @@ class Stop:
     # (railroads.sim.schedules).
     auto: bool = False
 
-    def add_car(self, cargo: Cargo, most: int = MAX_CARS, generation: int = 0) -> bool:
+    def add_car(
+        self, cargo: Cargo, most: int = MAX_CARS, generation: int = 0, wait: bool = False
+    ) -> bool:
         if len(self.cars) >= most:
             return False
         del self.generations[len(self.cars) :]
         self.generations += [0] * (len(self.cars) - len(self.generations))
+        self.waits = self.car_waits()
         self.cars.append(cargo)
         self.generations.append(generation)
+        self.waits.append(wait)
         return True
 
     def generation_at(self, index: int) -> int:
         """The generation asked for the car at `index`: 0 for the newest."""
         return self.generations[index] if index < len(self.generations) else 0
+
+    def waits_for(self, index: int) -> bool:
+        """Whether the train waits here for the car at `index` to fill."""
+        return index < len(self.waits) and self.waits[index]
+
+    def car_waits(self) -> list[bool]:
+        """Whether the train waits here for each car to fill, in step with `cars`."""
+        return [self.waits_for(index) for index in range(len(self.cars))]
+
+    def set_wait(self, index: int, wait: bool) -> None:
+        self.waits = self.car_waits()
+        if index < len(self.waits):
+            self.waits[index] = wait
+
+    @property
+    def wait_for_load(self) -> bool:
+        """Whether the train waits here for any of its cars to fill."""
+        return any(self.car_waits())
+
+    @wait_for_load.setter
+    def wait_for_load(self, wait: bool) -> None:
+        """Has the train wait here for every car to fill, or for none."""
+        self.waits = [wait] * len(self.cars)
 
     def asked(self) -> list[tuple[Cargo, int]]:
         """Each car's cargo with the generation asked for it."""
@@ -1103,15 +1135,28 @@ class Stop:
         self.cars.pop(index)
         if index < len(self.generations):
             self.generations.pop(index)
+        if index < len(self.waits):
+            self.waits.pop(index)
+
+    def move_car(self, index: int, to: int) -> None:
+        """Moves the car at `index` to stand at `to` among the stop's cars, with its generation
+        and lock."""
+        generations = [self.generation_at(k) for k in range(len(self.cars))]
+        waits = self.car_waits()
+        for each in (self.cars, generations, waits):
+            each.insert(to, each.pop(index))
+        self.generations, self.waits = generations, waits
 
     def clear_cars(self) -> None:
         self.cars.clear()
         self.generations.clear()
+        self.waits.clear()
 
     def keep_cars(self, most: int) -> None:
         """Drops the cars past the first `most`."""
         del self.cars[most:]
         del self.generations[most:]
+        del self.waits[most:]
 
 
 # What a train waiting for a load does with its station's engine shed (Train.shed).
@@ -1160,6 +1205,10 @@ class Train:
     # signals since it last set off from a stop, in months.
     giving_way: str = ""
     waited: float = 0.0
+    # How long it has stood still on its way, in months; and the trains it gave way to while
+    # they all waited on each other (railroads.sim.signals.Signals.untie), until it moves on.
+    stood: float = 0.0
+    gave_way_to: tuple[str, ...] = ()
     # The track it holds (railroads.sim.signals), with the path it holds it on; how far along
     # that path the way is set for it; and its place in the queue for the way on, 0 when it
     # waits for none.
@@ -1294,6 +1343,8 @@ class Train:
         self.pace = 0.0
         self.giving_way = ""
         self.waited = 0.0
+        self.stood = 0.0
+        self.gave_way_to = ()
         self.first = False
 
     def cars_changed(self, index: int) -> None:

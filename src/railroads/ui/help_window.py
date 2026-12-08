@@ -28,10 +28,16 @@ from railroads.sim.company import (
     Difficulty,
 )
 from railroads.sim.constructions import PORT_KINDS, BuildingKind
+from railroads.sim.finance import CAR_GENERATION_STEPS, CAR_PLACE_PRICE, CAR_PLACES, CAR_TRIP_PRICE
 from railroads.sim.fuel_market import fuel_of
 from railroads.sim.goods import (
     FREIGHT_SHARE,
+    MERGE_BONUS,
+    MIX_MOST,
+    RANK_WEIGHT_REST,
+    RANK_WEIGHTS,
     Good,
+    merged_works,
 )
 from railroads.sim.lots import AROUND, FIRST_FOR_SALE, START_LOTS, land_price
 from railroads.sim.ports import (
@@ -43,7 +49,8 @@ from railroads.sim.ports import (
     Tier,
     monthly,
 )
-from railroads.sim.rarity import WORTH_OVER_INPUTS
+from railroads.sim.railway import GENERAL_CARS_ERA, MIXED_CARS_ERA
+from railroads.sim.rarity import DRAW_CAPS, DRAW_WEIGHTS, WEIGHT_TARGETS
 from railroads.sim.tilemap import START_SHARE
 from railroads.sim.trains import GENERATIONS, SLOWDOWN
 from railroads.ui.ornate import begin_ornate, end_ornate
@@ -170,6 +177,12 @@ CARS_NOTE = (
     " worth full at today's market price. A new era of the supply and demand boards brings the"
     " next generation, and an engine pulls cars up to the generation its row on the Engines tab"
     " gives. Compare goods by what a car of them is worth, not only by the price of a unit."
+    f" Every car costs {dollars(CAR_TRIP_PRICE)} each time its train leaves a stop, loaded or"
+    f" not, times {', '.join(f'{step:g}' for step in CAR_GENERATION_STEPS)} for generations 1"
+    f" to {len(CAR_GENERATION_STEPS)}, and {dollars(CAR_PLACE_PRICE)} more for every"
+    f" {CAR_PLACES} units it holds. From era {MIXED_CARS_ERA} a car can take whichever of up to"
+    f" {MIX_MOST} goods of any kinds pays best, and from era {GENERAL_CARS_ERA} general"
+    " cars take any food or any common goods."
 )
 RARITY_HELP = (
     (
@@ -179,19 +192,51 @@ RARITY_HELP = (
         " ones a handful, and one-off buildings once at most."
     ),
     (
-        "The rarer a works, the more its goods are worth over what it takes in: about "
-        + ", ".join(f"{tier.value} ×{worth:g}" for tier, worth in WORTH_OVER_INPUTS.items())
-        + ". So is the trade a rarer building may do in a month, what it takes and makes"
-        " together, and when a supply level puts up buildings, a common kind comes up more"
-        " often than a rare one. Big and mega works are as rare as the works they grew from."
+        "A building is weighed by what it gives against what it takes, in doublings: how many"
+        " more units a works makes, how much more they are worth, how few cars they fill, how"
+        " big its trade is and how many kinds of goods it must be brought. The rarer it is, the"
+        " more doublings it aims at: "
+        + ", ".join(f"{tier.value} {target:g}" for tier, target in WEIGHT_TARGETS.items())
+        + ". So a multiplier such as a bakery earns a little more than it takes, and a"
+        " concentrator such as a distillery about three times as much."
+    ),
+    (
+        "When a supply level puts up buildings, each kind in its pool is drawn by its rarity's"
+        " weight, "
+        + ", ".join(f"{tier.value} {weight:g}" for tier, weight in DRAW_WEIGHTS.items())
+        + ". Rarer ones together take no more than their share of the draws, "
+        + ", ".join(f"{tier.value} {share_of(cap)}" for tier, cap in DRAW_CAPS.items())
+        + ", the rest going to the commoner ones. Big and mega works are as rare as the works they grew from."
     ),
 )
+BUILDINGS_NOTE = (
+    "What a building must get counts towards its satisfaction by how much it matters to it:"
+    " its needs in order weigh "
+    + ", ".join(f"{weight:g}" for weight in RANK_WEIGHTS)
+    + f" and each one after them {RANK_WEIGHT_REST:g}; bonus goods can lift it above 100%."
+    " Homes want twice what they must have, the second half a bonus. Works merge as they"
+    f" gather: {merged_works(1)} works of a kind become a big one, making"
+    f" {merged_works(1) * MERGE_BONUS:g} times as much as one, and"
+    f" {merged_works(2) // merged_works(1)} big ones a mega one, making"
+    f" {merged_works(2) * MERGE_BONUS**2:.3g} times as much."
+)
+
+
+def _engine_lines() -> str:
+    """Which supply tile opens which lines of engines, from the engines themselves."""
+    lines: dict[str, list[str]] = {}
+    for row in engine_help():
+        tile = row.opened_by.split(" supply level")[0]
+        line = f"{row.engine.kind.value} {row.engine.power.value}"
+        if line not in lines.setdefault(tile, []):
+            lines[tile].append(line)
+    return "; ".join(f"{tile}: {', '.join(kinds)}" for tile, kinds in lines.items())
+
+
 ENGINES_NOTE = (
     "An engine is sold once its supply tile reaches its level on the supply and demand boards (Y),"
-    " until a newer one of its line comes: steam and heavy freight engines with coal, the"
-    " wood-burning American with wood, expresses with passengers, light engines with farming,"
-    " electric railcars with textiles and household, other diesels with oil and electrics with"
-    " copper. Engines are drawn after real ones, linked to their Wikipedia pages."
+    f" until a newer one of its line comes. {_engine_lines().capitalize()}. Engines are drawn"
+    " after real ones, linked to their Wikipedia pages."
 )
 GOODS_NOTE = (
     f"A good's freight is what carrying a unit of it earns: {FREIGHT_SHARE:.0%} of its market"
@@ -259,6 +304,7 @@ class HelpWindow:
         return all(any(word in name.lower() for name in names) for word in words)
 
     def _draw_buildings(self) -> None:
+        imgui.text_wrapped(BUILDINGS_NOTE)
         if not imgui.begin_table("all buildings", 6, LIST_TABLE_FLAGS):
             return
         imgui.table_setup_scroll_freeze(0, 1)
@@ -332,9 +378,9 @@ class HelpWindow:
         imgui.table_setup_scroll_freeze(0, 1)
         imgui.table_setup_column("Building", imgui.TableColumnFlags_.width_stretch.value, 1.0)
         imgui.table_setup_column("Rarity")
-        imgui.table_setup_column("Goods worth over inputs")
+        imgui.table_setup_column("Aims at")
         imgui.table_setup_column(
-            "Gives points of", imgui.TableColumnFlags_.width_stretch.value, 0.6
+            "Draws and keeps away as", imgui.TableColumnFlags_.width_stretch.value, 0.6
         )
         imgui.table_headers_row()
         order = list(Tier)
@@ -348,10 +394,8 @@ class HelpWindow:
             imgui.table_next_column()
             colored(rarity_rgba(row.rarity), row.rarity.value.capitalize())
             imgui.table_next_column()
-            if row.makes and row.wants:
-                imgui.text(f"×{WORTH_OVER_INPUTS[row.rarity]:g}")
-            else:
-                imgui.text_disabled("-")
+            target = WEIGHT_TARGETS[row.rarity]
+            imgui.text(f"{target:g} doubling{'' if target == 1 else 's'}")
             imgui.table_next_column()
             imgui.text(row.group.value)
         imgui.end_table()

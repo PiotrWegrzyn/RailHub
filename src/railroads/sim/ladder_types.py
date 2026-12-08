@@ -1,8 +1,9 @@
 """What a ladder is: the kinds of building it raises one step at a time, where they grow, how
-likely, and how they join, merge and rise (Ladder, Join, Merge, Rise)."""
+likely, and how they merge and rise (Ladder, Merge, Rise)."""
 
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from enum import IntEnum
 
 import numpy as np
 import numpy.typing as npt
@@ -13,23 +14,40 @@ from railroads.sim.points import Points
 from railroads.sim.surroundings import Land
 
 
+class TownLevel(IntEnum):
+    """How big a place is by the population points in its neighbourhood: every building that
+    needs people around asks for one of these, and the church there rises with it: a parish
+    church in a town, a basilica in a city, a cathedral in a big city and, in the first
+    metropolis, St. Peter's Basilica."""
+
+    VILLAGE = 2
+    TOWN = 15
+    CITY = 35
+    BIG_CITY = 65
+    METROPOLIS = 100
+
+    @property
+    def title(self) -> str:
+        return self.name.lower().replace("_", " ")
+
+
+def town_needed(points: Points, needed: int) -> str:
+    """What a building needs of some points nearby, in words: a level of town for people."""
+    if points == Points.POPULATION and needed in TownLevel:
+        level = TownLevel(needed)
+        return f"a {level.title} ({needed} population points nearby)"
+    return f"{needed} {points.value} points nearby"
+
+
 @dataclass(frozen=True, slots=True)
 class Merge:
     """How many of a kind a neighbourhood needs before they merge into the next kind, and how
-    many of them the merge pulls down."""
+    many of them the merge pulls down; `into` names what they merge into where it stands on
+    another ladder, as fisheries merge into a port."""
 
     needed: int
     pulled_down: int
-
-
-@dataclass(frozen=True, slots=True)
-class Join:
-    """So many of a ladder's first kind in a neighbourhood that become one building of another
-    kind, in a cell where none of the `alone` kinds stands."""
-
-    into: BuildingKind
-    needed: int
-    alone: tuple[BuildingKind, ...] = ()
+    into: BuildingKind | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -49,9 +67,10 @@ class Ladder:
     land: Land
     # The chance a turn puts one up in a cell, before what is around it, in CHANCE_UNITs.
     base: float = 0.0
-    # What each served point of its own kind in a cell adds there per doubling of what draws it,
-    # in CHANCE_UNITs; railroads.sim.breeding.BREEDING_TIMES times the base when not given.
-    per_doubling: float | None = None
+    # What each served point of its own kind in a cell adds there, in CHANCE_UNITs, for homes per
+    # doubling of what draws them; railroads.sim.breeding.BREEDING_TIMES times the base when not
+    # given.
+    own_pull: float | None = None
     # Points the neighbourhood must hold before the ladder has any chance there.
     needs: Mapping[Points, int] = field(default_factory=dict)
     merges: Mapping[BuildingKind, Merge] = field(default_factory=dict)
@@ -69,8 +88,6 @@ class Ladder:
     apart: int | None = None
     # Kinds that climb the ladder by the people around them rather than by merging.
     rises: Mapping[BuildingKind, Rise] = field(default_factory=dict)
-    # What its first kind joins into where enough of them gather among people.
-    joins: Join | None = None
     # Grows only where the neighbourhood holds fewer population points than this.
     crowded_at: int | None = None
     # Points of a kind nearby draw more only once there are at least this many of them.

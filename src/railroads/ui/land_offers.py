@@ -1,8 +1,8 @@
 """The land around the map the player can buy (railroads.sim.lots, railroads.land). Every lot not
 owned is drawn where it lies, past the map's edge or in a gap of it, with the ground of the
-place's map there (railroads.newgame.place_map): its rivers, lakes, forests, hills and mountains,
-without the buildings, so what lies there is no surprise; or as the world map shows it where the
-place's map isn't known. It lies behind a chain with a padlock, and with its price if it is on
+place's map there (railroads.newgame.place_map), which reaches past the place's own map into the
+real world: its rivers, lakes, forests, hills and mountains, without the buildings, so what lies
+there is no surprise; or as the world map shows it where the place's map isn't known. It lies behind a chain with a padlock, and with its price if it is on
 offer. A click on one asks to confirm buying it."""
 
 import math
@@ -14,7 +14,7 @@ from imgui_bundle import icons_fontawesome_4 as fa
 
 from railroads.sim.finance import Finances
 from railroads.sim.grids import HEX_RADIUS, HEX_ROW_STEP
-from railroads.sim.lots import Lot, Lots
+from railroads.sim.lots import Lot, Lots, Windowed
 from railroads.sim.tilemap import TileMap
 from railroads.ui import kit
 from railroads.ui.ground_picture import cell_colors
@@ -60,18 +60,19 @@ def world_uv(tile_map: TileMap, point: Vec2) -> Vec2:
 
 @dataclass(frozen=True)
 class PlacePicture:
-    """The ground of the place's map, a pixel a cell, with two lots' width of sea round it, and
-    the place's cell its pixel (0, 0) shows."""
+    """The ground of the place's map under the player's land and the lots shown round it, a
+    pixel a cell, and the place's cell its pixel (0, 0) shows. Only that much of the place's
+    map is asked for, as the land past the place's own map is made when it is first asked for
+    (railroads.mapgen.place_map)."""
 
     pixels: np.ndarray
     top: int
     left: int
 
     @classmethod
-    def of(cls, place: TileMap, lots: Lots) -> PlacePicture:
-        margin = math.ceil(4 * lots.radius) // 2 * 2 + 2
-        top, left = -margin, -margin
-        rows, cols = place.grid.rows + 2 * margin, place.grid.cols + 2 * margin
+    def of(cls, place: Windowed, lots: Lots) -> PlacePicture:
+        shown = {lot for lot, _ in shown_lots(lots)}
+        top, left, rows, cols = lots.window_of(lots.owned | shown)
         pixels = cell_colors(place.window(top, left, rows, cols))
         return cls(np.ascontiguousarray(pixels), top, left)
 
@@ -145,7 +146,7 @@ class LandOffers:
             outline = self._outlines[lot] = (lot_corners(lots, lot), uvs)
         return outline
 
-    def show_place(self, place: TileMap, lots: Lots) -> None:
+    def show_place(self, place: Windowed, lots: Lots) -> None:
         """Draws the lots with the ground of the place's map from now on."""
         self.place = PlacePicture.of(place, lots)
         self._texture = None

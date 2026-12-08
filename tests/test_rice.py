@@ -1,24 +1,23 @@
 from dataclasses import replace
 
-import numpy as np
 import pytest
 from growing import NO_TRADE, build
 from trading import STATION, counts, holding, position
 from trading import make_map as trade_map
 
 from builders import flat_map, layer
-from railroads.sim.breeding import VENUES
 from railroads.sim.constructions import BuildingKind, Constructions
 from railroads.sim.economy import Economy
 from railroads.sim.geo import Bounds
-from railroads.sim.goods import FITS, NEEDS, Good, Need
+from railroads.sim.goods import FITS, Good, Need
 from railroads.sim.growth import Growth
+from railroads.sim.ladder_types import TownLevel
 from railroads.sim.ladders import (
     RICE_PADDIES,
     SUSHI_HUTS,
-    SUSHI_TOWN,
 )
 from railroads.sim.tilemap import Relief, Terrain, TileMap, Vegetation
+from railroads.sim.trade import input_stock
 
 
 def at_latitude(south: float, north: float) -> TileMap:
@@ -98,18 +97,21 @@ def test_a_house_eats_the_rice_a_station_brings() -> None:
     assert eaten[position(trade, economy, (8, 9))] == pytest.approx(12.0)
 
 
-@pytest.mark.parametrize(("people", "opens"), [(SUSHI_TOWN - 1, False), (SUSHI_TOWN, True)])
-def test_a_sushi_hut_opens_only_where_twenty_people_live_around(people: int, opens: bool) -> None:
+@pytest.mark.parametrize(("people", "opens"), [(TownLevel.TOWN - 1, False), (TownLevel.TOWN, True)])
+def test_a_sushi_hut_opens_only_where_sushi_town_people_live_around(
+    people: int, opens: bool
+) -> None:
     constructions = Constructions(at_latitude(34.5, 35.5))
-    for cell, houses in zip(((5, 5), (5, 4), (5, 6), (4, 5)), (6, 6, 6, people - 18), strict=True):
-        build(constructions, cell, BuildingKind.HOUSE, houses)
+    cells = [(5, 5), *constructions.tile_map.grid.neighbours(5, 5)]
+    for index, cell in enumerate(cells):
+        build(constructions, cell, BuildingKind.HOUSE, min(6, max(0, people - 6 * index)))
 
     chance = Growth(constructions, NO_TRADE).chances(SUSHI_HUTS)[5, 5]
 
     assert (chance > 0) == opens
 
 
-def test_a_sushi_hut_takes_a_lot_of_fish_and_rice_and_livens_the_homes_around() -> None:
+def test_a_sushi_hut_stocks_up_on_a_lot_of_fish_and_rice() -> None:
     tile_map = trade_map()
     economy = Economy(tile_map)
     placed = counts(tile_map, ((8, 8), BuildingKind.SUSHI_HUT, 1))
@@ -119,22 +121,26 @@ def test_a_sushi_hut_takes_a_lot_of_fish_and_rice_and_livens_the_homes_around() 
     here = position(trade, economy, (8, 8))
     fish, _ = trade.goods_got[(BuildingKind.SUSHI_HUT, Need.FISH)]
     rice, _ = trade.goods_got[(BuildingKind.SUSHI_HUT, Need.RICE)]
-    assert fish[here] == pytest.approx(40.0)
-    assert rice[here] == pytest.approx(40.0)
-    assert BuildingKind.SUSHI_HUT in VENUES
+    assert fish[here] == pytest.approx(input_stock(BuildingKind.SUSHI_HUT, Need.FISH, economy.year))
+    assert rice[here] == pytest.approx(input_stock(BuildingKind.SUSHI_HUT, Need.RICE, economy.year))
 
 
-def test_a_sushi_hut_with_fish_but_no_rice_is_not_fully_served() -> None:
+def entertained(**held: float) -> float:
     tile_map = trade_map()
     economy = Economy(tile_map)
-    placed = counts(tile_map, ((8, 8), BuildingKind.SUSHI_HUT, 1))
-    fed = economy.trade(placed, holding(FISH=100.0, RICE=100.0))
+    placed = counts(tile_map, ((8, 8), BuildingKind.SUSHI_HUT, 1), ((8, 8), BuildingKind.HOUSE, 1))
+    trade = economy.trade(placed, holding(**held))
+    got, _ = trade.goods_got[(BuildingKind.HOUSE, Need.ENTERTAINMENT)]
+    return float(got[position(trade, economy, (8, 8))])
 
-    fish_only = economy.trade(placed, holding(FISH=100.0))
 
-    share = fish_only.share((BuildingKind.SUSHI_HUT,), empty=0.0)
-    full = fed.share((BuildingKind.SUSHI_HUT,), empty=0.0)
-    assert np.max(share) < np.max(full)
+def test_a_sushi_hut_entertains_the_homes_around_only_with_both_fish_and_rice() -> None:
+    fed = entertained(FISH=100.0, RICE=100.0)
+
+    fish_only = entertained(FISH=100.0)
+
+    assert fed > 0
+    assert fish_only == 0
 
 
 def test_a_sake_brewery_brews_rice_into_sake_that_taverns_pour_as_alcohol() -> None:
@@ -157,5 +163,5 @@ def test_a_tavern_takes_sake_for_its_alcohol() -> None:
 
     poured, _ = trade.goods_got[(BuildingKind.TAVERN, Need.ALCOHOL)]
     assert poured[position(trade, economy, (8, 8))] == pytest.approx(
-        NEEDS[BuildingKind.TAVERN][Need.ALCOHOL]
+        input_stock(BuildingKind.TAVERN, Need.ALCOHOL, economy.year)
     )

@@ -664,6 +664,17 @@ class StandShader:
         self._shapes = _Geometry((2, 4, 3))
         self._lifts = _Geometry((2, 1))
 
+    @staticmethod
+    def program_sources() -> list[tuple[str, str]]:
+        """The vertex and fragment shader of each of its programs, in _Programs' order."""
+        return [
+            (HEADER + SPRITE_VERTEX, HEADER + sprite_source()),
+            (HEADER + SHAPE_VERTEX, HEADER + shape_source()),
+            (HEADER + LIFT_VERTEX, HEADER + lift_source()),
+            (HEADER + VERTEX, HEADER + track_source()),
+            (HEADER + VERTEX, HEADER + FINISH),
+        ]
+
     @classmethod
     def make(
         cls, ground: GroundShader | None, sheets: Callable[[int], ByteSheet]
@@ -673,13 +684,7 @@ class StandShader:
         if ground is None or GL is None:
             return None
         try:
-            programs = _Programs(
-                gl_program(HEADER + SPRITE_VERTEX, HEADER + sprite_source()),
-                gl_program(HEADER + SHAPE_VERTEX, HEADER + shape_source()),
-                gl_program(HEADER + LIFT_VERTEX, HEADER + lift_source()),
-                gl_program(HEADER + VERTEX, HEADER + track_source()),
-                gl_program(HEADER + VERTEX, HEADER + FINISH),
-            )
+            programs = _Programs(*(gl_program(*sources) for sources in cls.program_sources()))
             shader = cls(programs, ground, sheets)
             shader._fine.fit(PAGE, PAGE)
             shader._heights.fit(PAGE, PAGE)

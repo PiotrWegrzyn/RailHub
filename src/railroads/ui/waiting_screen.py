@@ -24,7 +24,7 @@ from railroads.sim.ownership import (
     SHARES,
     satisfaction_price,
 )
-from railroads.sim.reach import LOCAL_REACH
+from railroads.sim.reach import LOCAL_REACH, WIRED_REACH
 from railroads.sim.tiles import DEMAND_PICKS, SUPPLY_PICKS
 
 RANDOM_JOKES = ("Random bullshit coming!",)
@@ -77,7 +77,7 @@ TIPS = (
     "Stations hand out to your own buildings first.",
     (
         f"Buildings hand out their goods on their own up to {LOCAL_REACH} cells away,"
-        " the nearest first."
+        f" {WIRED_REACH} by wire, the nearest first."
     ),
     "Stations get only what the buildings around them could not use.",
     "A station not joined by track to another gathers and hands out nothing.",
@@ -85,8 +85,8 @@ TIPS = (
     "Goods are handed out from the most valuable to the cheapest.",
     "Hover a category's icon to see what goods are in it.",
     f"Taverns and clubs take any alcohol: {', '.join(_FIRST_DRINKS)} or {_LAST_DRINK}.",
-    "Venues such as taverns and clubs make the homes around them grow faster.",
-    "A builder's yard fed its materials makes the homes and works around it come up faster.",
+    "Taverns, clubs and theatres hand out entertainment to the homes around them, a bonus good.",
+    "Churches burn wax to hand out faith to the homes around them, a bonus good.",
     "Satisfied buildings breed, so what your trains bring makes the places they serve grow.",
     f"Homes left starving for {HOMES_DIE_AFTER_MONTHS // MONTHS_PER_YEAR} years die out.",
     "Farms, mines and other producers of what the land gives never starve to death.",

@@ -10,8 +10,8 @@ from railroads.sim.growth import Growth
 from railroads.sim.growth_odds import (
     ladder_odds,
     monthly_chances,
+    one_more_makes,
     other_ways,
-    turn_instead,
     why_not_here,
     yearly,
 )
@@ -23,6 +23,7 @@ from railroads.sim.tilemap import Relief, Terrain
 from railroads.ui.growth_window import (
     GrowthOdds,
     cell_odds,
+    home_text,
     per_year_text,
     percent_text,
     scale_place,
@@ -38,7 +39,7 @@ HARBOURS = Ladder(
         water={Terrain.LAND: 0.0, Terrain.SEA: 1.0, Terrain.LAKE: 0.3},
     ),
     base=8,
-    needs={Points.POPULATION: 2},
+    needs={Points.POPULATION: 3},
     most_nearby=1,
 )
 
@@ -60,7 +61,7 @@ def test_a_coast_with_nobody_around_has_no_chance_of_a_port_for_want_of_people()
     reasons = why_not_here(growth, HARBOURS, COAST)
 
     assert not monthly_chances(growth, HARBOURS).any()
-    assert reasons == ["Needs 2 population points nearby; there are 0."]
+    assert reasons == ["Needs 3 population points nearby; there are 0."]
 
 
 def test_the_map_says_why_no_port_can_come_up_anywhere() -> None:
@@ -71,7 +72,7 @@ def test_the_map_says_why_no_port_can_come_up_anywhere() -> None:
     assert odds.per_year == 0
     assert odds.best is None
     assert odds.why_none == (
-        "Needs 2 population points nearby, and no land that suits it has them."
+        "Needs 3 population points nearby, and no land that suits it has them."
     )
 
 
@@ -134,24 +135,29 @@ def test_a_ladder_not_yet_open_says_when_it_grows() -> None:
     assert odds.why_none == "Grows from 3000."
 
 
-def test_ports_also_come_from_fisheries_joining() -> None:
+def test_ports_also_come_from_fisheries_merging() -> None:
     growth = Growth(Constructions(make_map()), NO_TRADE)
 
     ways = other_ways(growth, PORTS)
 
-    assert any(f"fishery x{FISHERIES_PER_PORT} in a neighbourhood join" in way for way in ways)
+    assert any(f"fishery x{FISHERIES_PER_PORT} in a neighbourhood merge" in way for way in ways)
 
 
-def test_a_turn_among_enough_fisheries_joins_them_instead() -> None:
+def test_one_more_fishery_among_enough_within_two_hexes_merges_them_into_a_port() -> None:
     tile_map = make_map()
     constructions = Constructions(tile_map)
-    for cell in [(4, 1), (5, 1), (6, 1)]:
+    land = [
+        cell
+        for cell in tile_map.grid.within(COAST, 2)
+        if cell != COAST and tile_map.terrain[cell] == Terrain.LAND
+    ]
+    for cell in land[: FISHERIES_PER_PORT - 1]:
         build(constructions, cell, BuildingKind.FISHERY, 1)
     growth = Growth(constructions, NO_TRADE)
 
-    instead = turn_instead(growth, FISHERIES, COAST)
+    makes = one_more_makes(growth, FISHERIES, COAST)
 
-    assert instead == f"A turn here joins fishery x{FISHERIES_PER_PORT} into a port."
+    assert makes == f"One more here merges fishery x{FISHERIES_PER_PORT} into a port."
 
 
 def test_a_year_is_twelve_months_of_chances() -> None:
@@ -214,3 +220,17 @@ def test_a_cells_details_list_the_likeliest_kinds_first() -> None:
     assert shown.lens is None
     assert chances == sorted(chances, reverse=True)
     assert chances[0] > 0
+
+
+@pytest.mark.parametrize(
+    ("chance", "text"),
+    [
+        (0.0, "No new home can come up here now."),
+        (0.8, "A new home here in about a year."),
+        (0.25, "A new home here in about 4 years."),
+        (0.002, "A new home here in about 500 years."),
+        (0.0005, "A new home here is unlikely within 1,000 years."),
+    ],
+)
+def test_a_cell_says_when_a_new_home_can_be_looked_for_there(chance: float, text: str) -> None:
+    assert home_text(chance) == text

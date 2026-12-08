@@ -1,9 +1,9 @@
 """A train calling at a station (railroads.sim.railway): it unloads every car, freight into the
 station and passengers and mail paid for there, swaps them for the stop's cars and fills those, and
-waits until they are full if the stop says so. At a stop it only refuels at, it does none of that and
-goes on with the cars it came with. An empty general car takes the good
-of its kind that would earn the most at the next stop (pick_load). Freight from this station goes back
-in its stockpile for nothing; the rest waits as goods brought. The buildings around the station
+waits until those the stop says to wait for are full. At a stop it only refuels at, it does none of
+that and goes on with the cars it came with. An empty general car takes the good of its kind that
+would earn the most at the next stop (pick_load). Freight from this station goes back in its
+stockpile for nothing; the rest waits as goods brought. The buildings around the station
 take what they still want of it at once (railroads.sim.station_trade), and the rest is handed out
 with the month's trade."""
 
@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING
 from railroads.sim.amounts import EPSILON
 from railroads.sim.constructions import Station
 from railroads.sim.facilities import Facility
-from railroads.sim.goods import GENERAL_GOODS, TRAVELLERS, General, Good
+from railroads.sim.goods import TRAVELLERS, General, Good, Mix, choices
 from railroads.sim.grids import Cell
 from railroads.sim.station_goods import StationGoods
 from railroads.sim.trains import ENGINES, Car, Cargo, Parcels, Stop, Train, unit_tonnes
@@ -75,7 +75,7 @@ class StationCalls:
         train.loaded_at = stop.cell
         train.sanded = Facility.SAND_TOWER in working
         self.load(train, stop)
-        if stop.wait_for_load and train.cars and not self.loaded(train, stop):
+        if self.waited_for(train, stop) and not self.loaded(train, stop):
             train.waiting = WAIT_MONTHS
 
     def next_cell(self, train: Train, stop: Stop) -> Cell | None:
@@ -94,26 +94,43 @@ class StationCalls:
         onward = self.next_cell(train, stop)
         return onward is None or not self._railway.same_town(stop.cell, onward)
 
+    def waited_for(self, train: Train, stop: Stop) -> list[Car]:
+        """The train's cars it waits at a stop to fill: those the stop has it wait for, of the
+        cars it took on there, one for each it asks for that the train can carry."""
+        if not stop.wait_for_load:
+            return []
+        aboard = [car for car in train.cars if not car.dining]
+        if all(stop.waits_for(index) for index in range(len(stop.cars))):
+            return aboard
+        waits = [
+            stop.waits_for(index)
+            for index, cargo in enumerate(stop.cars)
+            if self._railway.can_carry(train, cargo)
+        ]
+        return [car for car, wait in zip(aboard, waits, strict=False) if wait]
+
     def loaded(self, train: Train, stop: Stop) -> bool:
-        """Whether every car that can be filled at a stop is full, or takes no more as its
-        engine pulls no more."""
+        """Whether every car the train waits at a stop to fill (waited_for) is full, takes no
+        more as its engine pulls no more, or can't be filled there."""
         most = self._railway.max_pull(train.engine)
         tonnes = train.tonnes
         return all(
-            car.dining
-            or self._room(tonnes, car, most) <= EPSILON
-            or not self.boards(train, stop, car.good)
-            for car in train.cars
+            self._room(tonnes, car, most) <= EPSILON or not self.boards(train, stop, car.good)
+            for car in self.waited_for(train, stop)
         )
 
     def short(self, train: Train, stop: Stop) -> bool:
-        """Whether the stop's station holds too little to fill the room the train's cars have
-        left that it can take on there (spare)."""
+        """Whether the stop's station holds too little to fill the room the cars the train waits
+        there to fill have left (spare)."""
         most = self._railway.max_pull(train.engine)
         tonnes = train.tonnes
         needed: dict[Good, float] = {}
-        for car in train.cars:
-            if car.dining or not self.boards(train, stop, car.good):
+        for car in self.waited_for(train, stop):
+            if not self.boards(train, stop, car.good):
+                continue
+            if car.general is not None and car.load <= EPSILON:
+                if not any(self._fills(train, stop, car, good) for good in choices(car.general)):
+                    return True
                 continue
             room = self._room(tonnes, car, most)
             if room > EPSILON:
@@ -149,8 +166,8 @@ class StationCalls:
 
     def _new_car(self, cargo: Cargo, engine: str, asked: int = 0) -> Car:
         railway = self._railway
-        if isinstance(cargo, General):
-            good = GENERAL_GOODS[cargo][0]
+        if isinstance(cargo, General | Mix):
+            good = choices(cargo)[0]
             return Car(
                 good,
                 capacity=railway.car_capacity(good, engine, cargo, asked),
@@ -204,11 +221,14 @@ class StationCalls:
         # is topped up every frame, and weighing it car by car for each of its cars cost most
         # of a frame with many trains at stations.
         tonnes = train.tonnes
+        waited = self.waited_for(train, stop)
         for car in train.cars:
             if car.dining:
                 continue
             if car.general is not None and car.load <= EPSILON:
-                self.pick_load(train, stop, car)
+                full = any(car is other for other in waited)
+                if not self.pick_load(train, stop, car, full):
+                    continue
                 tonnes = train.tonnes
             if not self.boards(train, stop, car.good):
                 continue
@@ -255,26 +275,36 @@ class StationCalls:
         kept = goods.reserved.get(good, 0.0) + goods.stockpile.get(good, 0.0)
         return kept + max(0.0, brought)
 
-    def pick_load(self, train: Train, stop: Stop, car: Car) -> None:
-        """Sets an empty general car to the good of its kind that a full car of would earn the
-        most at the train's next stop; if none would earn anything there, the one there is most
-        of here."""
+    def pick_load(self, train: Train, stop: Stop, car: Car, full: bool = False) -> bool:
+        """Sets an empty general car, or car of several, to the good of its kind that a full car
+        of would earn the most at the train's next stop; if none would earn anything there, the
+        one there is most of here. With `full`, for a car the train waits to fill, only goods the
+        station holds enough of to fill it count. Returns whether it found one."""
         assert car.general is not None
         destination = self._railway.destination(train)
         best: tuple[float, float, Good] | None = None
-        for good in GENERAL_GOODS[car.general]:
+        for good in choices(car.general):
             capacity = self._railway.car_capacity(good, train.engine, car.general, car.generation)
             amount = min(capacity, self.spare(stop, good))
-            if amount <= EPSILON:
+            if amount <= EPSILON or (full and amount < capacity - EPSILON):
                 continue
             worth = 0.0
             if destination is not None and destination != stop.cell:
                 worth = self._railway.worth_at(destination, [(good, amount)])[0]
             if best is None or (worth, amount) > best[:2]:
                 best = (worth, amount, good)
-        if best is not None:
-            car.good = best[2]
-            car.capacity = self._railway.car_capacity(
-                best[2], train.engine, car.general, car.generation
-            )
-            car.tare = self._railway.car_tare(best[2], train.engine, car.generation)
+        if best is None:
+            return False
+        car.good = best[2]
+        car.capacity = self._railway.car_capacity(
+            best[2], train.engine, car.general, car.generation
+        )
+        car.tare = self._railway.car_tare(best[2], train.engine, car.generation)
+        return True
+
+    def _fills(self, train: Train, stop: Stop, car: Car, good: Good) -> bool:
+        """Whether the station holds enough of a good to fill an empty general car, or car of
+        several, with it."""
+        assert car.general is not None
+        capacity = self._railway.car_capacity(good, train.engine, car.general, car.generation)
+        return self.spare(stop, good) >= capacity - EPSILON

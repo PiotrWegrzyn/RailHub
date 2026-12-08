@@ -31,7 +31,7 @@ SPREAD_PER_FOREST = 0.00004
 MILLS_CLOSE_BELOW = 3
 # How far from a closed logging camp the next one is looked for, in cells.
 NEXT_CAMP_STEPS = 12
-POPULATION_PER_CLEARING_POINT = 4
+POPULATION_PER_CLEARING_POINT = 6
 
 
 @dataclass(frozen=True, slots=True)

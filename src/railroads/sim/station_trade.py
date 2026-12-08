@@ -21,11 +21,13 @@ from railroads.sim.facilities import USES as FACILITY_USES
 from railroads.sim.goods import (
     BONUS_PART,
     FITS,
+    HOMES,
     NEEDS,
     OWNED_BOOSTS,
     PIPELINE,
     RECIPES,
     TRAVELLERS,
+    WIRED,
     Good,
     Need,
 )
@@ -36,6 +38,7 @@ from railroads.sim.power_plants import powered_points
 from railroads.sim.reach import ring_starts
 from railroads.sim.station_goods import StationGoods
 from railroads.sim.steps import Steps, finish
+from railroads.sim.tiles import dropped
 from railroads.sim.trade import (
     COLLECTION_RADIUS,
     DELIVERY_RADIUS,
@@ -53,6 +56,8 @@ MAIL_PER_PASSENGERS = 2
 # How far from a building the town it stands in is looked for.
 TOWN_NEAR = 2
 # The needs each good meets, in the order a month's trade hands them out.
+# Needs met only by goods that go by wire (WIRED), which no train brings to a station.
+BY_WIRE = frozenset(need for need, goods in FITS.items() if goods and set(goods) <= WIRED)
 MEETS: dict[Good, tuple[Need, ...]] = {
     good: tuple(step for step in PIPELINE if isinstance(step, Need) and good in FITS[step])
     for good in Good
@@ -144,7 +149,7 @@ class StationTrade:
             for (need, _), amount in handed_for.items():
                 demand.use(need, amount)
         yield
-        capacity = {}
+        capacity, homes = {}, {}
         stations = railway.stations()
         for station, counts in zip(stations, self._ring_counts(stations), strict=True):
             travellers = self._travellers(counts)
@@ -153,10 +158,12 @@ class StationTrade:
                 goods.board(good, amount)
             got = dict(trade.gathered.get(station, {}))
             goods.count_month(got | {good: goods.stockpile[good] for good in travellers})
-            needs = self._short_after_local(station, self._needs(counts, station), trade)
+            wanted = self._needs(counts, station)
+            needs = self._short_after_local(station, wanted, trade)
             capacity[station] = capacity_of(needs | as_needs(travellers))
+            homes[station] = self._homes_share(station, counts, wanted | as_needs(travellers))
         railway.year = self._growth.year
-        railway.turn_month(capacity)
+        railway.turn_month(capacity, homes)
         yield
         for owned in (*trade.owned_brought.values(), *trade.owned_reserved.values()):
             for good, amount in owned.items():
@@ -199,6 +206,8 @@ class StationTrade:
         if economy.taken is None:
             economy.taken = {}
         for need in MEETS[good]:
+            if dropped(need, good, growth.year):
+                continue
             have = goods.brought.get(good, 0.0)
             if have <= 0:
                 return
@@ -244,6 +253,8 @@ class StationTrade:
             for need in MEETS[good]:
                 if have <= EPSILON:
                     break
+                if dropped(need, good, self._growth.year):
+                    continue
                 wants = self._wants_at(cells, need)
                 if not wants:
                     continue
@@ -518,7 +529,7 @@ class StationTrade:
                 made.add(good)
         got = {} if railway is None else railway.station_goods(station).last_quarter()
         made |= {good for good, amount in got.items() if amount > 0}
-        return {good: got.get(good, 0.0) for good in made}
+        return {good: got.get(good, 0.0) for good in made - WIRED}
 
     def preview(
         self,
@@ -566,6 +577,8 @@ class StationTrade:
         at = positions[(positions <= last) & (trade.cells[np.minimum(positions, last)] == cells)]
         made: dict[Good, tuple[float, float]] = {}
         for (kind, good), (given, most) in trade.goods_gave.items():
+            if good in WIRED:
+                continue
             left = trade.goods_left.get((kind, good))
             offered = float(given[at].sum()) + (0.0 if left is None else float(left[at].sum()))
             top = float(most[at].sum())
@@ -612,6 +625,21 @@ class StationTrade:
             Good.MAIL: float(passengers // MAIL_PER_PASSENGERS) * travel_factor(Good.MAIL, year),
         }
 
+    def _homes_share(
+        self, station: Cell, counts: Mapping[BuildingKind, int], wanted: Mapping[Need, float]
+    ) -> dict[Need, float]:
+        """The share of what the buildings around a station want in a month, `wanted`, that the
+        homes among them want, passengers and mail too."""
+        homes = {kind: count for kind, count in counts.items() if count and kind in HOMES}
+        if not homes:
+            return {}
+        theirs = self._needs(homes, station) | as_needs(self._travellers(homes))
+        return {
+            need: min(theirs[need] / amount, 1.0)
+            for need, amount in wanted.items()
+            if amount > 0 and theirs.get(need, 0.0) > 0
+        }
+
     def _needs(self, counts: Mapping[BuildingKind, int], station: Cell) -> dict[Need, float]:
         """What these many buildings of each kind around a station need in a month
         (_needs_in)."""
@@ -636,6 +664,8 @@ class StationTrade:
         for kind in standing:
             count = counts[kind]
             for need, amount in needs_of(kind, year, self._growth.economy.east).items():
+                if need in BY_WIRE:
+                    continue
                 if (kind, need) in OWNED_BOOSTS:
                     taking = self._growth.owners.taking(kind, need)
                     if taking is None:

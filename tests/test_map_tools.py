@@ -52,6 +52,16 @@ def test_clicking_where_the_previewed_track_ends_lays_it_without_planning_again(
     assert all(piece in view.constructions.at(piece.cell) for piece in previewed.pieces)
 
 
+def test_laying_track_redraws_the_map_around_it(context: None) -> None:
+    view = laying_track()
+    world = view.pixel_layer().world
+    before = world.buildings_version
+
+    view.tools.click((8, 20))
+
+    assert world.buildings_version == before + 1
+
+
 def test_track_is_planned_again_if_anything_was_built_since_the_preview(
     context: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:

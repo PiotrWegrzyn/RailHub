@@ -27,7 +27,7 @@ from railroads.sim.goods import HANDED_OUT
 from railroads.sim.grids import HEX_RADIUS, HEX_ROW_STEP, Cell, FloatArray, Grid
 from railroads.sim.growth import Growth
 from railroads.sim.railway import Railway
-from railroads.sim.reach import LOCAL_REACH
+from railroads.sim.reach import reach_of
 from railroads.sim.tilemap import Relief, TileMap
 from railroads.sim.towns import Towns
 from railroads.sim.track_rules import TrackBed, bed_name
@@ -95,14 +95,12 @@ MOST_FOUND_MARKS = 6000
 MOST_MINIMAP_MARKS = 3000
 # Station names show from this zoom level in, this many cell widths above the station's middle.
 NAMES_FROM_ZOOM = 2
-# The gold dollar hanging over every building the player owns shares of: from how wide a cell it
-# shows, how tall it is and how far over the top of the building's picture it hangs, both in cell
-# widths; over a building the player controls (railroads.sim.ownership.CONTROL) it is this many
-# times as big.
+# The gold dollar hanging over every building the player controls (railroads.sim.ownership.CONTROL):
+# from how wide a cell it shows, how tall it is and how far over the top of the building's picture
+# it hangs, both in cell widths.
 MARKERS_FROM_WIDTH = 24.0
-MARKER_HEIGHT = 0.09
+MARKER_HEIGHT = 0.12
 MARKER_GAP = 0.02
-BIG_MARKER = 1.35
 # The dollar is drawn this many pixels wide and high, and its gold side this many pixels deep,
 # before the screen shrinks it.
 DOLLAR_WIDTH = 96
@@ -215,13 +213,12 @@ def draw_station_names(
 def draw_owned_markers(
     draw_list: imgui.ImDrawList,
     camera: IsoCamera,
-    tops: list[tuple[float, float, float, bool]],
+    tops: list[tuple[float, float, float]],
     center: Vec2,
     clip: tuple[Vec2, Vec2],
 ) -> None:
-    """A gold dollar hanging over every building the player owns shares of (scenery.owned_tops),
-    once a cell is MARKERS_FROM_WIDTH pixels wide: a bigger one over those they control; only
-    those within `clip`."""
+    """A gold dollar hanging over every building the player controls (scenery.owned_tops), once a
+    cell is MARKERS_FROM_WIDTH pixels wide; only those within `clip`."""
     width = camera.cell_width
     if width < MARKERS_FROM_WIDTH or not tops:
         return
@@ -231,8 +228,8 @@ def draw_owned_markers(
     )
     pixel = width / PIXEL_CELL_WIDTH
     (left, top_edge), (right, bottom) = clip
-    for (_, _, rise, big), x, y in zip(tops, xs.tolist(), ys.tolist(), strict=True):
-        high = width * MARKER_HEIGHT * (BIG_MARKER if big else 1.0)
+    for (_, _, rise), x, y in zip(tops, xs.tolist(), ys.tolist(), strict=True):
+        high = width * MARKER_HEIGHT
         wide = high * DOLLAR_WIDTH / DOLLAR_HEIGHT
         foot = y - rise * pixel - width * MARKER_GAP
         if x + wide < left or x - wide > right or foot < top_edge or foot - high > bottom:
@@ -499,23 +496,40 @@ def draw_hovered_buildings(
 
 
 def consumers_in_reach(constructions: Constructions, cell: Cell, year: int) -> tuple[Cell, ...]:
-    """The cells within LOCAL_REACH of `cell` that have a building needing a good the buildings
-    in `cell` make: where those goods can go on their own (railroads.sim.economy)."""
+    """The cells within reach_of a good the buildings in `cell` make that have a building needing
+    it: where those goods can go on their own (railroads.sim.economy)."""
     made = {
         good
         for building in constructions.buildings_at(cell)
         for good in makes_of(building.kind, year)
     }
-    needs = {need for need, goods in HANDED_OUT.items() if made.intersection(goods)}
+    needs = {
+        need: max(reach_of(good) for good in made.intersection(goods))
+        for need, goods in HANDED_OUT.items()
+        if made.intersection(goods)
+    }
     if not needs:
         return ()
     return tuple(
         near
-        for near in constructions.tile_map.grid.within(cell, LOCAL_REACH)
+        for near, away in constructions.tile_map.grid.within(cell, max(needs.values())).items()
         if any(
-            needs.intersection(needs_of(building.kind, year))
+            away <= needs.get(need, -1)
             for building in constructions.buildings_at(near)
+            for need in needs_of(building.kind, year)
         )
+    )
+
+
+def hand_out_reach(constructions: Constructions, cell: Cell, year: int) -> int:
+    """How far the furthest-going good the buildings in `cell` make goes on its own."""
+    return max(
+        (
+            reach_of(good)
+            for building in constructions.buildings_at(cell)
+            for good in makes_of(building.kind, year)
+        ),
+        default=0,
     )
 
 
@@ -526,11 +540,12 @@ def draw_hand_out(
     center: Vec2,
     cell: Cell,
     consumers: tuple[Cell, ...],
+    reach: int,
 ) -> None:
-    """The border of how far the goods made in `cell` go on their own, and the cells in it whose
-    buildings take any of them in green."""
+    """The border of how far the goods made in `cell` go on their own, `reach` cells, and the
+    cells in it whose buildings take any of them in green."""
     hexes = [grid.corners(*near) for near in consumers]
-    border = reach_border(grid, (cell,), LOCAL_REACH)
+    border = reach_border(grid, (cell,), reach)
     plane = [corner for corners in hexes for corner in corners]
     plane += [end for edge in border for end in edge]
     if not plane:

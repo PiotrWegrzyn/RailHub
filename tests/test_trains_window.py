@@ -7,10 +7,10 @@ from screens import FakeTexture, gui_context
 from builders import joined_stations
 from railroads.catalogue import engine_figures
 from railroads.sim.demand import StationDemand
-from railroads.sim.goods import General, Good, Need
+from railroads.sim.goods import General, Good, Mix, Need
 from railroads.sim.railway import Railway, Ride
 from railroads.sim.trains import ENGINES, OPENED_BY, Car, Stop, Train
-from railroads.ui import buy_train
+from railroads.ui import buy_train, trains_window
 from railroads.ui.station_offers import Offer
 from railroads.ui.train_table import Row, TrainTable, row_pitch
 from railroads.ui.train_texts import (
@@ -649,3 +649,37 @@ def test_a_good_is_outlined_as_wanted_only_while_the_next_stop_is_short_of_what_
     shown = wanted_next(demand, Good.WHEAT)
 
     assert shown == wanted
+
+
+def test_clicking_a_good_of_a_car_of_several_takes_it_off_the_car(
+    gui: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _, railway = joined_stations()
+    train = railway.buy()
+    assert train is not None
+    railway.year = 1880
+    stops = routed(railway, train, [Stop((6, 3), [Mix((Good.WHEAT, Good.APPLES))]), Stop((6, 20))])
+    window = showing_schedule(train)
+    monkeypatch.setattr(trains_window, "mixed_chip", lambda *_, **__: Good.APPLES)
+
+    draw_frames(window, railway, 2)
+
+    assert stops[0].cars == [Good.WHEAT]
+
+
+def test_a_car_given_its_own_good_again_is_still_a_car_of_it_that_a_click_takes_off(
+    gui: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _, railway = joined_stations()
+    train = railway.buy()
+    assert train is not None
+    railway.year = 1880
+    stops = routed(railway, train, [Stop((6, 3), [Good.APPLES]), Stop((6, 20))])
+    window = showing_schedule(train)
+    taken = railway.take_too(train, stops[0], 0, Good.APPLES)
+    monkeypatch.setattr(trains_window, "car_chip", lambda *_, **__: True)
+
+    draw_frames(window, railway, 2)
+
+    assert not taken
+    assert stops[0].cars == []

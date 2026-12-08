@@ -176,7 +176,7 @@ def test_the_players_own_goods_go_to_their_train_waiting_to_load_before_the_buil
     railway.finances.earn(1_000_000.0, "test")
     train = railway.buy()
     assert train is not None
-    train.stops = [Stop((6, 20), [Good.WHEAT], wait_for_load=True), Stop((6, 3))]
+    train.stops = [Stop((6, 20), [Good.WHEAT], waits=[True]), Stop((6, 3))]
     railway.run(0.001)
     assert train.waiting > 0 and not train.path
 
@@ -221,7 +221,7 @@ def test_factories_merging_into_a_big_one_hand_their_owner_their_part_of_it() ->
     )
     growth.owners.own((5, 6), BuildingKind.FACTORY)
 
-    growth._turn((5, 5), FACTORIES, np.random.default_rng(0))
+    growth._merged_after((5, 5), FACTORIES, BuildingKind.FACTORY)
 
     assert growth.count(BuildingKind.BIG_FACTORY)[5, 5] == 1
     assert growth.owners.shares(BuildingKind.BIG_FACTORY)[5, 5] == round(SHARES / 3)

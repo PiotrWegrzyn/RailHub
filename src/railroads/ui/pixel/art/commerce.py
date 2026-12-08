@@ -1,18 +1,15 @@
-"""Car dealers, jewellers, taverns, department stores, hotels, builder's yards and airports."""
+"""Car dealers, jewellers, taverns, hotels and airports."""
 
 import numpy as np
 
 from railroads.ui.pixel.art import grounds
-from railroads.ui.pixel.art.churches import _forecourt, _ribs
+from railroads.ui.pixel.art.churches import _forecourt
 from railroads.ui.pixel.art.homes import _doorstep, _foot, _outward
 from railroads.ui.pixel.art.painter import (
     BARREL,
     CAR_COLOURS,
-    DOORWAY,
     RGB,
     TIMBER,
-    VERDIGRIS,
-    WINDOW,
     Painter,
     Point,
     Sprite,
@@ -21,16 +18,13 @@ from railroads.ui.pixel.art.painter import (
 from railroads.ui.pixel.art.parts import (
     LIT,
     METRE,
-    _band,
     _bands,
     _bar,
-    _flag,
     _gable_across,
     _iso,
     _on_wall,
     _pale_plinth,
     _patch,
-    _turned,
 )
 
 PAVING: RGB = (190, 184, 170)
@@ -407,151 +401,6 @@ def jeweller() -> Sprite:
     return p.sprite()
 
 
-STORE_STONE: RGB = (236, 204, 160)
-STORE_GREEN: RGB = (34, 118, 80)
-STORE_CREAM: RGB = (248, 240, 222)
-BANNER: RGB = (192, 40, 52)
-FASHIONS: tuple[RGB, ...] = (
-    (214, 52, 70),
-    (60, 110, 196),
-    (240, 196, 60),
-    (60, 160, 110),
-    (226, 120, 170),
-    (150, 80, 170),
-)
-
-
-def _striped_awning(
-    p: Painter,
-    a: Point,
-    b: Point,
-    span: tuple[float, float],
-    drop: float,
-    reach: float,
-    stripes: int,
-) -> None:
-    """A green and cream striped awning sloping out `reach` from the wall under the edge from `a`
-    to `b`, from `span[0]` to `span[1]` along it and hung from `drop` down it, with a valance of
-    the same stripes along its front."""
-    t0, t1 = span
-    dx, dy = _outward(a, b, reach)
-    fall = reach * 0.9
-    for k in range(stripes):
-        s0, s1 = t0 + (t1 - t0) * k / stripes, t0 + (t1 - t0) * (k + 1) / stripes
-        colour = (STORE_GREEN, STORE_CREAM)[k % 2]
-        near = [_on_wall(a, b, s0, drop), _on_wall(a, b, s1, drop)]
-        out = [(x + dx, y + dy + fall) for x, y in near]
-        p.polygon([near[0], near[1], out[1], out[0]], colour)
-        p.polygon(
-            [
-                out[0],
-                out[1],
-                (out[1][0], out[1][1] + reach * 0.35),
-                (out[0][0], out[0][1] + reach * 0.35),
-            ],
-            shade(colour, 0.85),
-        )
-
-
-def _mannequins(
-    p: Painter, a: Point, b: Point, span: tuple[float, float], foot: float, tall: float
-) -> None:
-    """Dressed figures in a shop window on the wall under the edge from `a` to `b`, spread from
-    `span[0]` to `span[1]` along it and standing `foot` down it, `tall` high, each in a dress or
-    coat of its own colour under a hat."""
-    t0, t1 = span
-    count = max(2, round((t1 - t0) * 12))
-    for k in range(count):
-        t = t0 + (t1 - t0) * (k + 0.5) / count
-        colour = FASHIONS[(k * 2 + round(t0 * 10)) % len(FASHIONS)]
-        x, y = _on_wall(a, b, t, foot)
-        p.polygon(
-            [(x - 0.35, y), (x + 0.35, y), (x + 0.2, y - tall * 0.7), (x - 0.2, y - tall * 0.7)],
-            colour,
-        )
-        p.blob(x - 0.22, y - tall * 0.92, x + 0.22, y - tall * 0.68, (232, 196, 170))
-        p.polygon(
-            [(x - 0.4, y - tall * 0.86), (x + 0.4, y - tall * 0.86), (x, y - tall)],
-            shade(colour, 0.7),
-        )
-
-
-def department_store() -> Sprite:
-    """A wide, ornate store of three storeys in warm sandstone with cream cornices: great display
-    windows lit and dressed with figures in bright fashions under green and cream striped
-    awnings, a glazed entrance in a gilt frame under a green sign lettered in gold, arched windows
-    above each under its own little striped awning, long red banners with gold edges hung down
-    its corners, a green copper dome ribbed in gold under a flag, pennants on its corners and
-    lamps before it."""
-    p = Painter(32, 44, (16, 33))
-    p.shadow(11, 3.5)
-    wall = STORE_STONE
-    _forecourt(p, (-10, -13), (0, -8), (-0.05, 1.05), 13, 2.5)
-    top = p.box(0, 0, 10, 13, wall, (128, 118, 124))
-    left, front, right, _ = top
-    display = (252, 238, 206)
-    _patch(p, left, front, (0.05, 0.92), (9, 12), display)
-    _patch(p, front, right, (0.08, 0.95), (9, 12), shade(display, 0.82))
-    _mannequins(p, left, front, (0.05, 0.36), 11.9, 2.1)
-    _mannequins(p, left, front, (0.6, 0.92), 11.9, 2.1)
-    _mannequins(p, front, right, (0.08, 0.95), 11.9, 2.1)
-    for a, b, spans, tone in (
-        (left, front, (0.05, 0.3, 0.68, 0.92), 0.85),
-        (front, right, (0.08, 0.36, 0.64, 0.95), 0.65),
-    ):
-        for t in spans:
-            p.line([_on_wall(a, b, t, 9), _on_wall(a, b, t, 12)], shade(wall, tone))
-    _patch(p, left, front, (0.38, 0.58), (9, 12.2), GOLD)
-    _patch(p, left, front, (0.4, 0.56), (9.4, 12.2), DOORWAY)
-    _patch(p, left, front, (0.42, 0.54), (9.8, 12.2), shade(display, 0.7))
-    p.line([_on_wall(left, front, 0.48, 9.8), _on_wall(left, front, 0.48, 12.2)], GOLD)
-    _pale_plinth(p, top, 13, wall, 0.8)
-    _foot(p, top, 13)
-    _doorstep(p, left, front, (0.36, 0.6), 13, shade(PAVING, 1.1))
-    for a, b, tone in ((left, front, 1.0), (front, right, 0.8)):
-        _patch(p, a, b, (0, 1), (0, 1.2), shade(STORE_CREAM, tone))
-        _band(p, a, b, 1.2, shade(wall, 0.7 * tone))
-        _patch(p, a, b, (0, 1), (8, 8.8), shade(STORE_CREAM, tone))
-    _patch(p, left, front, (0.3, 0.66), (7.1, 8.5), GOLD)
-    _patch(p, left, front, (0.32, 0.64), (7.3, 8.3), STORE_GREEN)
-    for t0, t1 in ((0.35, 0.4), (0.42, 0.46), (0.48, 0.54), (0.56, 0.61)):
-        p.line([_on_wall(left, front, t0, 7.8), _on_wall(left, front, t1, 7.8)], GOLD)
-    _striped_awning(p, left, front, (0.05, 0.36), 8.9, 1.1, 6)
-    _striped_awning(p, left, front, (0.6, 0.92), 8.9, 1.1, 6)
-    _striped_awning(p, front, right, (0.08, 0.95), 8.9, 1.1, 12)
-    for a, b, spans, banner, glass in (
-        (left, front, (0.12, 0.3, 0.48, 0.66), 0.85, WINDOW),
-        (front, right, (0.34, 0.52, 0.7, 0.88), 0.15, shade(WINDOW, 0.75)),
-    ):
-        for row in (2.5, 5.5):
-            for k, t in enumerate(spans):
-                lit = (k + round(row)) % 3 == 0
-                _patch(p, a, b, (t - 0.045, t + 0.045), (row - 0.3, row + 2.2), STORE_CREAM)
-                _patch(p, a, b, (t - 0.03, t + 0.03), (row, row + 2), LIT if lit else glass)
-                _striped_awning(p, a, b, (t - 0.05, t + 0.05), row - 0.2, 0.7, 3)
-        _patch(p, a, b, (banner - 0.05, banner + 0.05), (1.6, 7.6), GOLD)
-        _patch(p, a, b, (banner - 0.04, banner + 0.04), (1.6, 7.2), BANNER)
-        cx, cy = _on_wall(a, b, banner, 3.4)
-        p.blob(cx - 0.5, cy - 0.5, cx + 0.5, cy + 0.5, GOLD)
-    p.line([left, front, right], shade(wall, 1.15))
-    for (x, y), colour in ((left, (60, 110, 196)), (right, (240, 196, 60))):
-        p.rect(x - 0.5, y - 2, x + 0.5, y, STORE_CREAM)
-        p.line([(x, y - 2), (x, y - 6)], POST)
-        p.polygon([(x, y - 6), (x + 3, y - 5.2), (x, y - 4.4)], colour)
-    _turned(p, 0, -8, [(0, 3), (3, 3)], STORE_CREAM)
-    for dx in (-2, 0):
-        p.line([(dx, -9), (dx, -10)], WINDOW)
-    dome = [(0, 3.4), (2, 2.8), (3.5, 1.6), (4.5, 0)]
-    _turned(p, 0, -11, dome, VERDIGRIS)
-    _ribs(p, 0, -11, dome, (1.1, 1.9, 2.6), GOLD)
-    p.blob(-0.5, -16.2, 0.5, -15.2, GOLD)
-    _flag(p, 0, -15, 8, BANNER)
-    for t in (0, 1):
-        _street_lamp(p, *_out(left, front, t, 13, 1.8), 7)
-    return p.sprite()
-
-
-RUT: RGB = (142, 138, 128)
 # The paving under a lot, the colour of the paved yards round town buildings
 # (railroads.ui.pixel.ground_palette.YARD_COLOURS).
 APRON: RGB = (164, 160, 148)

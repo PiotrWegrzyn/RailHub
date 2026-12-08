@@ -14,10 +14,16 @@ from railroads.sim.constructions import Building, BuildingKind
 from railroads.sim.demolition import DEMOLITION_PER_POINT
 from railroads.sim.finance import START_CASH, TRACK_PRICE
 from railroads.sim.game import Game
-from railroads.sim.goods import FREIGHT_SHARE, Good
-from railroads.sim.ownership import HOLD_MONTHS, SHARES
+from railroads.sim.goods import FREIGHT_SHARE, MIX_MOST, Good
+from railroads.sim.ownership import CONTROL, HOLD_MONTHS, SHARES
 from railroads.sim.points import Points
-from railroads.sim.railway import PLATFORM_LEVEL, PLATFORM_REACH, QUADRUPLE_ERA, REACH_LEVEL
+from railroads.sim.railway import (
+    GENERAL_CARS_ERA,
+    PLATFORM_LEVEL,
+    PLATFORM_REACH,
+    QUADRUPLE_ERA,
+    REACH_LEVEL,
+)
 from railroads.sim.reach import LOCAL_REACH
 from railroads.sim.schedules import Schedule
 from railroads.sim.steps import finish
@@ -333,6 +339,34 @@ def test_every_step_draws_with_what_it_points_at(context: None, index: int) -> N
     assert app.tutorial is not None and app.tutorial.begun == index
 
 
+def test_a_step_takes_the_view_to_the_cells_it_marks(context: None) -> None:
+    saved = make_tutorial()
+    saved = replace(saved, tutorial=Tutorial(step=2))
+    app = App.from_saved(saved)
+
+    frame(app)
+
+    camera = app.view.camera
+    assert (camera.center_x, camera.center_y) == pytest.approx(
+        saved.game.tile_map.grid.center(*BROOKBY_STATION)
+    )
+
+
+def test_the_view_is_left_where_the_player_moved_it_within_a_step(context: None) -> None:
+    saved = make_tutorial()
+    saved = replace(saved, tutorial=Tutorial(step=2))
+    app = App.from_saved(saved)
+    frame(app)
+    app.view.look_at(ASHFORD)
+
+    frame(app)
+
+    camera = app.view.camera
+    assert (camera.center_x, camera.center_y) == pytest.approx(
+        saved.game.tile_map.grid.center(*ASHFORD)
+    )
+
+
 def test_the_tutorial_chosen_in_the_menu_opens_on_its_first_step(
     context: None, tmp_path: Path
 ) -> None:
@@ -454,7 +488,10 @@ def test_the_tutorial_window_comes_back_onto_a_screen_that_shrank(context: None)
 
 def test_the_tutorial_gives_the_numbers_the_game_has() -> None:
     numbers = [
-        f"{FREIGHT_SHARE:.0%} of a good's market price for every unit a building takes",
+        f"{FREIGHT_SHARE:.0%} of a good's market price on every unit buildings take",
+        f"the car takes up to {MIX_MOST} goods",
+        f"From era {GENERAL_CARS_ERA} general cars",
+        f"With {CONTROL:.0%} of the shares",
         f"add {BONUS_PER_GOOD:.0%} each",
         f"{SHARES:,} shares, bought {SHARE_LOTS} at a time",
         f"sold {HOLD_MONTHS // 12} years after",

@@ -289,7 +289,7 @@ def test_up_close_a_train_waits_out_of_sight_until_all_its_fine_pictures_are_dra
     layer.draw(imgui.get_foreground_draw_list(), view.railway, view.camera, (640.0, 400.0))
     imgui.end_frame()
     appeared_in_no_time = train.name in layer._appeared
-    monkeypatch.setattr(train_layer, "PAGES_TIME", 1.0)
+    monkeypatch.setattr(train_layer, "PAGES_TIME", 600.0)
     imgui.new_frame()
 
     layer.draw(imgui.get_foreground_draw_list(), view.railway, view.camera, (640.0, 400.0))

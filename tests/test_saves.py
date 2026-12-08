@@ -1,5 +1,6 @@
 import json
 import pickle
+import zipfile
 import zlib
 from enum import Enum
 from io import BytesIO
@@ -18,6 +19,8 @@ from railroads.saves import (
     Saves,
     _Pickler,
     imported_name,
+    milestone_name,
+    milestones_of,
     name_problem,
     snapshot,
     snapshot_steps,
@@ -140,6 +143,63 @@ def test_autosaves_leave_named_saves_alone(tmp_path: Path) -> None:
 
     assert saves.exists("Keep me")
     assert sorted(info.name for info in saves.listing()) == ["Keep me", "autosave 1", "autosave 2"]
+
+
+def test_a_milestone_is_written_beside_the_autosave_and_never_moved_down(tmp_path: Path) -> None:
+    saves = Saves(tmp_path, autosaves=2)
+    saved = played_game(months=0)
+    saves.autosave(saved, milestone=milestone_name(saved.title, 1855))
+
+    autosaved(saves, 3)
+
+    names = sorted(info.name for info in saves.listing())
+    assert names == ["Test, seed 7 \u2013 1855", "autosave 1", "autosave 2"]
+    assert saves.load("Test, seed 7 \u2013 1855").clock.date == saved.clock.date
+
+
+def test_a_milestone_played_again_gets_a_number_rather_than_writing_over_the_first(
+    tmp_path: Path,
+) -> None:
+    saves = Saves(tmp_path)
+    first, again = played_game(months=0), played_game(months=1)
+    saves.autosave(first, milestone="Game \u2013 1855")
+
+    saves.autosave(again, milestone="Game \u2013 1855")
+
+    assert saves.load("Game \u2013 1855").clock.date == first.clock.date
+    assert saves.load("Game \u2013 1855 (2)").clock.date == again.clock.date
+
+
+def test_a_games_milestones_are_only_its_own_earliest_first(tmp_path: Path) -> None:
+    saves = Saves(tmp_path)
+    mine, other = played_game(months=0), played_game(months=0)
+    saves.autosave(mine, milestone="Mine \u2013 1855")
+    saves.autosave(other, milestone="Other \u2013 1855")
+    saves.autosave(mine, milestone="Mine \u2013 1860")
+    saves.save("Mine by hand", mine)
+
+    found = milestones_of(saves.listing(), mine.game_id)
+
+    assert [info.name for info in found] == ["Mine \u2013 1855", "Mine \u2013 1860"]
+
+
+def test_zipped_saves_are_their_files_as_they_are(tmp_path: Path) -> None:
+    saves = Saves(tmp_path)
+    saves.save("One", played_game(months=0))
+    saves.save("Two", played_game(months=0))
+
+    with zipfile.ZipFile(BytesIO(saves.zipped(["One", "Two"]))) as archive:
+        contents = {name: archive.read(name) for name in archive.namelist()}
+
+    assert contents == {"One.save": saves.export("One"), "Two.save": saves.export("Two")}
+
+
+def test_a_milestone_name_cant_be_typed_or_brought_in() -> None:
+    name = milestone_name("Poland, seed 7", 1855)
+
+    assert name == "Poland, seed 7 \u2013 1855"
+    assert name_problem(name) is not None
+    assert imported_name(f"{name}.save", lambda taken: False) == "Poland, seed 7 1855"
 
 
 def written(tmp_path: Path, name: str, content: bytes) -> Saves:

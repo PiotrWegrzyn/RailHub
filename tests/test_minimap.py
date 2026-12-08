@@ -12,6 +12,7 @@ from railroads.sim.tilemap import TileMap
 from railroads.ui.iso_camera import IsoCamera
 from railroads.ui.minimap import (
     MIN_BOX,
+    OVERVIEW_LONGEST,
     OVERVIEW_SIDE,
     WORLD_NORTH,
     WORLD_SOUTH,
@@ -182,11 +183,21 @@ def test_the_overview_zooms_in_and_out_within_its_steps() -> None:
     assert minimap.zoom == 4
 
 
-def test_the_overview_of_a_long_thin_map_keeps_its_shape_within_the_same_side() -> None:
+def test_the_overview_of_a_long_thin_map_keeps_its_shape_within_the_longest_side() -> None:
     layout = MinimapLayout.of((80.0, 250.0), SCREEN)
 
     overview = layout.overview
 
     assert overview is not None
-    assert overview.height == pytest.approx(OVERVIEW_SIDE)
+    assert overview.height == pytest.approx(OVERVIEW_LONGEST)
     assert overview.width / overview.height == pytest.approx(80.0 / 250.0)
+
+
+def test_the_overview_of_a_tall_map_takes_as_much_room_as_a_square_one() -> None:
+    tall = MinimapLayout.of((200.0, 300.0), SCREEN).overview
+    square = MinimapLayout.of((250.0, 250.0), SCREEN).overview
+
+    assert tall is not None
+    assert square is not None
+    assert tall.width * tall.height == pytest.approx(square.width * square.height)
+    assert square.width == pytest.approx(OVERVIEW_SIDE)

@@ -170,12 +170,14 @@ def test_cleared_forest_weighs_again_for_towns() -> None:
     constructions = Constructions(tile_map)
     constructions.build(Building((5, 5), BuildingKind.HOUSE))
     growth = Growth(constructions, GrowthRule(trades=False, ladders=(TOWNS,), forests=STILL))
-    chance_before = growth.chances(TOWNS)[5, 5]
+    before = growth.chances(TOWNS).copy()
     clearing = ForestRule(clearing_per_point=1.0, spread_per_forest=0.0)
 
-    change_forests(growth, clearing, 1, np.random.default_rng(0))
+    changed = change_forests(growth, clearing, 1, np.random.default_rng(0))
 
-    assert growth.chances(TOWNS)[5, 5] > 3 * chance_before
+    cleared = [cell for cell in changed if tile_map.vegetation[cell] == Vegetation.GRASS]
+    assert cleared
+    assert all(growth.chances(TOWNS)[cell] > 3 * before[cell] for cell in cleared)
 
 
 def test_forests_nearby_counts_the_cell_and_the_cells_next_to_it() -> None:

@@ -1,7 +1,9 @@
 """Textile mills, small, big and mega, built like models on a layout and measured in metres by the
-house (parts.METRE): Pennine mills of honey gritstone gone dark with soot, rows of tall
-small-paned windows, slate roofs, an engine house with tall round-headed windows, a chimney of
-their own, and weaving sheds under north-light sawtooth roofs of slate and glass. The tell is the
+house (parts.METRE): Pennine mills of rose-pink brick dressed in cotton-white stone, the
+colours of the cloth they weave, touched with soot, rows of tall small-paned windows, slate
+roofs, doors painted the green of their common tier, an engine house with tall round-headed
+windows, a chimney of their own, and weaving sheds under north-light sawtooth roofs of slate
+and glass. The tell is the
 cloth: lengths dyed in indigo, madder and weld stretched on tenter frames on the grass to dry,
 and bolts of it on the carts.
 
@@ -48,8 +50,8 @@ type Ground = tuple[float, float, float, float]
 
 M = METRE
 
-TEXTILE_STONE: RGB = (200, 174, 128)
-TEXTILE_DRESSING: RGB = (224, 208, 170)
+TEXTILE_BRICK: RGB = (212, 134, 138)
+TEXTILE_DRESSING: RGB = (238, 228, 210)
 TEXTILE_SOOT: RGB = (52, 44, 38)
 TEXTILE_SLATE: RGB = (74, 80, 94)
 TEXTILE_LEAD: RGB = (112, 118, 124)
@@ -57,7 +59,7 @@ TEXTILE_GLASS: RGB = (50, 60, 76)
 TEXTILE_FRAME: RGB = (236, 232, 220)
 TEXTILE_SKYLIGHT: RGB = (176, 200, 214)
 TEXTILE_ROOF_GLASS: RGB = (138, 164, 186)
-TEXTILE_GREEN: RGB = (46, 76, 60)
+TEXTILE_GREEN: RGB = (58, 112, 68)
 TEXTILE_IRON: RGB = (40, 40, 44)
 TEXTILE_GILT: RGB = (214, 176, 84)
 TEXTILE_TIMBER: RGB = (120, 92, 64)
@@ -92,22 +94,21 @@ def _textile_frame(
     return Painter(width, height, anchor), Frame(-(u + v) * M, -(u - v) * M / 2)
 
 
-def _textile_ashlar(
-    p: Painter, wall: Wall, z0: float, z1: float, rng: random.Random, stone: RGB = TEXTILE_STONE
+def _textile_brickwork(
+    p: Painter, wall: Wall, z0: float, z1: float, rng: random.Random, brick: RGB = TEXTILE_BRICK
 ) -> None:
-    """Courses of dressed gritstone over a wall from `z0` up to `z1`, each block its own shade,
-    the joints showing between them."""
-    course, z, row = 0.36, z0, 0
+    """Courses of rose brick in stretcher bond over a wall from `z0` up to `z1`, each brick its
+    own shade, the joints showing between them."""
+    course, long, z, row = 0.26, 0.56, z0, 0
     while z < z1 - 0.06:
         top = min(z + course, z1)
         lo, hi = wall.extent(top)
-        s = lo - (0.45 if row % 2 else 0.0) - rng.uniform(0, 0.25)
+        s = lo - (long / 2 if row % 2 else 0.0)
         while s < hi:
-            long = rng.uniform(0.7, 1.25)
-            a, b = max(s, lo) + 0.04, min(s + long, hi) - 0.04
-            if b - a > 0.12:
-                tint = shade(stone, rng.uniform(0.9, 1.1))
-                _pane(p, wall.face, a, b, z + 0.045, top - 0.02, tint)
+            a, b = max(s, lo) + 0.03, min(s + long, hi) - 0.03
+            if b - a > 0.1:
+                tint = shade(brick, rng.uniform(0.92, 1.08))
+                _pane(p, wall.face, a, b, z + 0.035, top - 0.015, tint)
             s += long
         z, row = top, row + 1
 
@@ -145,14 +146,14 @@ def _textile_dressed(
     soot: float = 1.0,
     foot: float = 0.0,
 ) -> None:
-    """A wall `long` across faced in gritstone from `foot` up to `high` over a darker plinth
+    """A wall `long` across faced in rose brick from `foot` up to `high` over a darker plinth
     `plinth` high, with quoins up its corners and the soot of the town on it."""
     wall = Wall(face, long, high)
     base = foot + plinth
-    _pane(p, face, 0, long, foot, base, shade(TEXTILE_STONE, 0.78))
-    _textile_ashlar(p, wall, base, high, rng)
+    _pane(p, face, 0, long, foot, base, shade(TEXTILE_BRICK, 0.78))
+    _textile_brickwork(p, wall, base, high, rng)
     _textile_soot(p, wall, foot, high, soot)
-    _ledge(p, face, 0, long, base, 0.1, 0.14, shade(TEXTILE_STONE, 0.9))
+    _ledge(p, face, 0, long, base, 0.1, 0.14, shade(TEXTILE_BRICK, 0.9))
     if quoins:
         _textile_quoins(p, face, long, base, high - 0.3)
 
@@ -184,7 +185,7 @@ def _textile_window(
         _flat_on(p, face, arch, TEXTILE_DRESSING)
         key = shade(TEXTILE_DRESSING, 1.06)
         _pane(p, face, s - 0.13, s + 0.13, z1 - 0.02, z1 + band + 0.04, key)
-    _flat_on(p, face, _arched(s0, s1, z0, spring, rise), shade(TEXTILE_STONE, 0.4))
+    _flat_on(p, face, _arched(s0, s1, z0, spring, rise), shade(TEXTILE_BRICK, 0.4))
     f0, f1 = (s0 + 0.1, s1) if face.lit else (s0, s1 - 0.1)
     _flat_on(p, face, _arched(f0, f1, z0, spring, rise * (f1 - f0) / wide), TEXTILE_FRAME)
     g0, g1 = f0 + 0.08, f1 - 0.08
@@ -236,7 +237,7 @@ def _textile_doors(
         _flat_on(p, face, _arched(s0 - 0.3, s1 + 0.3, spring, spring, rise + 0.3), TEXTILE_DRESSING)
     else:
         _pane(p, face, s0 - 0.2, s1 + 0.2, z0 + tall, z0 + tall + 0.36, TEXTILE_DRESSING)
-    _flat_on(p, face, _arched(s0, s1, z0, spring, rise), shade(TEXTILE_STONE, 0.36))
+    _flat_on(p, face, _arched(s0, s1, z0, spring, rise), shade(TEXTILE_BRICK, 0.36))
     l0, l1 = (s0 + 0.12, s1) if face.lit else (s0, s1 - 0.12)
     _flat_on(p, face, _arched(l0, l1, z0, spring - 0.04, rise * 0.9), TEXTILE_GREEN)
     mid = (l0 + l1) / 2
@@ -281,16 +282,16 @@ def _textile_storeys(
     brackets: bool = False,
     doors: tuple[float, ...] = (),
 ) -> None:
-    """The face of a mill's wall `long` across: gritstone over a plinth, a string course at every
+    """The face of a mill's wall `long` across: rose brick over a plinth, a string course at every
     floor, a window in every one of `bays` on every floor but those in `skip` and on the ground
     floor those in `doors`, the top floor's lower and plainer, quoins up its corners and a
     cornice under its eaves; its ground floor channelled if `rustic`."""
     _textile_dressed(p, face, long, eaves, rng, floors[0], quoins=not rustic)
     if rustic:
-        _pane(p, face, 0, long, floors[0], floors[1] - 0.15, TEXTILE_STONE, k=0.96)
+        _pane(p, face, 0, long, floors[0], floors[1] - 0.15, TEXTILE_BRICK, k=0.96)
         z = floors[0] + 0.5
         while z < floors[1] - 0.3:
-            _rod(p, face, (0, z), (long, z), 0.07, shade(TEXTILE_STONE, 0.62))
+            _rod(p, face, (0, z), (long, z), 0.07, shade(TEXTILE_BRICK, 0.62))
             z += 0.5
     for z in floors[1:]:
         _ledge(p, face, 0, long, z - 0.15, 0.08, 0.16, TEXTILE_DRESSING)
@@ -308,13 +309,13 @@ def _textile_storeys(
 def _textile_gable(
     p: Painter, face: Face, wide: float, eaves: float, rise: float, rng: random.Random
 ) -> None:
-    """A gable of gritstone over the end of a block from its eaves up to its ridge, standing a
+    """A gable of rose brick over the end of a block from its eaves up to its ridge, standing a
     little proud of the roof as a parapet under a coping of dressed stone, kneelers at its feet
     and a ball on its apex."""
     apex = eaves + rise + 0.3
     tri = [face.at(0, eaves), face.at(wide, eaves), face.at(wide / 2, apex)]
-    p.polygon(tri, face.tone(TEXTILE_STONE))
-    _textile_ashlar(p, Wall(face, wide, eaves, apex), eaves, apex - 0.2, rng)
+    p.polygon(tri, face.tone(TEXTILE_BRICK))
+    _textile_brickwork(p, Wall(face, wide, eaves, apex), eaves, apex - 0.2, rng)
     p.glaze(tri, TEXTILE_SOOT, 0.16)
     top = (wide / 2, apex + 0.15)
     for a, b in (((-0.2, eaves - 0.1), top), (top, (wide + 0.2, eaves - 0.1))):
@@ -493,13 +494,13 @@ def _textile_shed(
 ) -> None:
     """A weaving shed of one storey under a north-light roof: `teeth` ridges running back from its
     lit end, each a slope of slate and a steep face of glass towards the shaded side, the lit end
-    of gritstone rising in a saw of gables with coping on them, windows in it at `windows` and
+    of rose brick rising in a saw of gables with coping on them, windows in it at `windows` and
     green doors at `door` along it, and windows down its shaded side if `side`; with no `front`
     it runs on from the back of another shed and its end is not drawn."""
     u0, u1, v0, v1 = ground
     w, deep = (u1 - u0) / teeth, v1 - v0
     peak = 0.74
-    lit, shaded = _hall(p, f, ground, 0, wall_high, TEXTILE_STONE)
+    lit, shaded = _hall(p, f, ground, 0, wall_high, TEXTILE_BRICK)
     if side:
         _textile_dressed(p, shaded, deep, wall_high, rng, 0.4, quoins=False)
         for s in np.arange(1.4, deep - 0.6, 2.4):
@@ -537,7 +538,7 @@ def _textile_shed(
     for k in range(teeth):
         s0, sr, s1 = k * w, k * w + peak * w, (k + 1) * w
         tri = [lit.at(s0, wall_high), lit.at(sr, hi + 0.2), lit.at(s1, wall_high)]
-        p.polygon(tri, lit.tone(TEXTILE_STONE))
+        p.polygon(tri, lit.tone(TEXTILE_BRICK))
         p.glaze(tri, TEXTILE_SOOT, 0.12)
         _rod(p, lit, (s0 - 0.05, wall_high), (sr, hi + 0.25), 0.28, TEXTILE_DRESSING, 0.06)
         _rod(p, lit, (sr, hi + 0.25), (s1 + 0.05, wall_high), 0.28, TEXTILE_DRESSING, 0.06)
@@ -553,7 +554,7 @@ def _textile_hoist(p: Painter, face: Face, s: float, floors: tuple[float, ...]) 
     jutting out over them with its chain hanging down to a bale of cotton on its way up."""
     for z in floors[1:]:
         _pane(p, face, s - 0.75, s + 0.75, z, z + 2.3, TEXTILE_DRESSING)
-        _pane(p, face, s - 0.6, s + 0.6, z, z + 2.2, shade(TEXTILE_STONE, 0.36))
+        _pane(p, face, s - 0.6, s + 0.6, z, z + 2.2, shade(TEXTILE_BRICK, 0.36))
         _pane(p, face, s - 0.5, s + 0.6, z, z + 2.16, TEXTILE_GREEN)
         for x in (s - 0.3, s - 0.05, s + 0.2, s + 0.45):
             _rod(p, face, (x, z + 0.05), (x, z + 2.1), 0.04, shade(TEXTILE_GREEN, 0.72))
@@ -707,7 +708,7 @@ def _textile_pier(p: Painter, f: Frame, u: float, v: float, rng: random.Random) 
     """A gate pier of dressed stone at (u, v) under a cap and a ball."""
     lit, side = _hall(p, f, (u - 0.4, u + 0.4, v - 0.4, v + 0.4), 0, 2.6, TEXTILE_DRESSING)
     for face in (lit, side):
-        _textile_ashlar(p, Wall(face, 0.8, 2.6), 0.0, 2.3, rng, TEXTILE_DRESSING)
+        _textile_brickwork(p, Wall(face, 0.8, 2.6), 0.0, 2.3, rng, TEXTILE_DRESSING)
     cap = (u - 0.5, u + 0.5, v - 0.5, v + 0.5)
     _hall(p, f, cap, 2.6, 2.85, TEXTILE_DRESSING, shade(TEXTILE_DRESSING, 1.06))
     x, y = f.at(u, v, 3.2)
@@ -772,12 +773,12 @@ def _textile_band(
 def _textile_pedestal(
     p: Painter, f: Frame, u: float, v: float, half: float, high: float, rng: random.Random
 ) -> None:
-    """The square pedestal of dressed gritstone a chimney stands on, a sunk panel in each face and
+    """The square pedestal of rose brick a chimney stands on, a sunk panel in each face and
     a moulded cap over them."""
-    lit, side = _hall(p, f, (u - half, u + half, v - half, v + half), 0, high, TEXTILE_STONE)
+    lit, side = _hall(p, f, (u - half, u + half, v - half, v + half), 0, high, TEXTILE_BRICK)
     for face in (lit, side):
         _textile_dressed(p, face, 2 * half, high, rng, 0.6, soot=0.7)
-        _pane(p, face, 0.35, 2 * half - 0.35, 1.2, high - 0.9, shade(TEXTILE_STONE, 0.92))
+        _pane(p, face, 0.35, 2 * half - 0.35, 1.2, high - 0.9, shade(TEXTILE_BRICK, 0.92))
         _shadow(p, face, 0.35, 2 * half - 0.35, high - 1.1, high - 0.9, 0.2)
     top = (u - half - 0.2, u + half + 0.2, v - half - 0.2, v + half + 0.2)
     _hall(p, f, top, high, high + 0.4, TEXTILE_DRESSING, shade(TEXTILE_DRESSING, 1.05))
@@ -793,7 +794,7 @@ def _textile_chimney(
     rng: random.Random,
     ornate: bool = False,
 ) -> None:
-    """The mill chimney: a square pedestal of gritstone, an octagonal shaft tapering up from it,
+    """The mill chimney: a square pedestal of rose brick, an octagonal shaft tapering up from it,
     blackened by its smoke towards the top and bound with iron hoops, and a crown corbelled out
     round its mouth, smoking; `ornate`, a band of dark stone in a chequer round its middle and
     a taller crown with a frieze of arches under its cap."""
@@ -807,7 +808,7 @@ def _textile_chimney(
         zb = z0 + (shaft - z0) * (k + 1) / len(tones)
         ra = r0 + (r1 - r0) * k / len(tones)
         rb = r0 + (r1 - r0) * (k + 1) / len(tones)
-        _textile_band(p, f, (u, v), za, zb, ra, shade(TEXTILE_STONE, tone), rb)
+        _textile_band(p, f, (u, v), za, zb, ra, shade(TEXTILE_BRICK, tone), rb)
 
     def radius(z: float) -> float:
         return r0 + (r1 - r0) * (z - z0) / (shaft - z0)
@@ -829,7 +830,7 @@ def _textile_chimney(
     for t in (0.3, 0.68, 0.9):
         z = z0 + (shaft - z0) * t
         _textile_band(p, f, (u, v), z, z + 0.12, radius(z) + 0.03, TEXTILE_IRON)
-    crown = shade(TEXTILE_STONE, 0.6)
+    crown = shade(TEXTILE_BRICK, 0.6)
     _textile_band(p, f, (u, v), shaft, shaft + 0.7, r1, crown, r1 + 0.4)
     if ornate:
         _textile_band(p, f, (u, v), shaft + 0.7, tall - 0.5, r1 + 0.4, shade(crown, 0.95))
@@ -865,11 +866,11 @@ def _textile_arcade(
         _flat_on(
             p, face, _arched(s - r - 0.16, s + r + 0.16, spring, spring, r + 0.16), TEXTILE_DRESSING
         )
-        inside = TEXTILE_DARK if open_ else shade(TEXTILE_STONE, 0.6)
+        inside = TEXTILE_DARK if open_ else shade(TEXTILE_BRICK, 0.6)
         _flat_on(p, face, _arched(s - r, s + r, z0, spring, r), inside)
         if open_:
             _flat_on(
-                p, face, _arched(s - r, s - r + 0.2, z0, spring, 0.0), shade(TEXTILE_STONE, 0.55)
+                p, face, _arched(s - r, s - r + 0.2, z0, spring, 0.0), shade(TEXTILE_BRICK, 0.55)
             )
         _ledge(p, face, s - r - 0.12, s + r + 0.12, z0, 0.12, 0.14, TEXTILE_DRESSING)
 
@@ -877,12 +878,12 @@ def _textile_arcade(
 def _textile_campanile(
     p: Painter, f: Frame, u: float, v: float, half: float, tall: float, rng: random.Random
 ) -> None:
-    """The mill chimney built as an Italian bell tower: a square shaft of gritstone on a broad
+    """The mill chimney built as an Italian bell tower: a square shaft of rose brick on a broad
     base, pilasters up its corners and string courses across it, blackening as it climbs, a
     belfry stage of open round arches under a bracketed cornice, and the flue smoking out of a
     parapet on its top."""
     base = (u - half - 0.6, u + half + 0.6, v - half - 0.6, v + half + 0.6)
-    lit, side = _hall(p, f, base, 0, 4.0, TEXTILE_STONE)
+    lit, side = _hall(p, f, base, 0, 4.0, TEXTILE_BRICK)
     for face in (lit, side):
         _textile_dressed(p, face, 2 * half + 1.2, 4.0, rng, 0.6, soot=0.6)
     _hall(
@@ -896,11 +897,11 @@ def _textile_campanile(
     )
     stage = tall - 8.0
     ground = (u - half, u + half, v - half, v + half)
-    lit, side = _hall(p, f, ground, 4.4, stage, TEXTILE_STONE)
+    lit, side = _hall(p, f, ground, 4.4, stage, TEXTILE_BRICK)
     wide = 2 * half
     for face in (lit, side):
         wall = Wall(face, wide, stage)
-        _textile_ashlar(p, wall, 4.4, stage, rng)
+        _textile_brickwork(p, wall, 4.4, stage, rng)
         for k, frac in enumerate((0.0, 0.3, 0.55, 0.78)):
             zb = 4.4 + (stage - 4.4) * frac
             p.glaze(
@@ -920,13 +921,13 @@ def _textile_campanile(
     top = stage + 4.6
     bell = (u - half - 0.25, u + half + 0.25, v - half - 0.25, v + half + 0.25)
     _hall(p, f, bell, stage - 0.4, stage, TEXTILE_DRESSING, None)
-    lit, side = _hall(p, f, bell, stage, top, shade(TEXTILE_STONE, 0.7))
+    lit, side = _hall(p, f, bell, stage, top, shade(TEXTILE_BRICK, 0.7))
     for face in (lit, side):
         _textile_arcade(p, face, wide + 0.5, stage + 0.5, top - 0.7, 3, 0.85, True)
         _textile_cornice(p, f, face, wide + 0.5, top, brackets=True)
     cap = (u - half + 0.3, u + half - 0.3, v - half + 0.3, v + half - 0.3)
     lit, side = _hall(
-        p, f, cap, top, top + 1.2, shade(TEXTILE_STONE, 0.6), shade(TEXTILE_STONE, 0.5)
+        p, f, cap, top, top + 1.2, shade(TEXTILE_BRICK, 0.6), shade(TEXTILE_BRICK, 0.5)
     )
     _hall(
         p,
@@ -953,7 +954,7 @@ def _textile_engine_house(
     side_windows: tuple[float, ...],
 ) -> None:
     """The engine house at the end of the mill, where the beam engine works: a tall block of
-    gritstone whose gable faces the yard, with tall round-headed windows to light the engine, a
+    rose brick whose gable faces the yard, with tall round-headed windows to light the engine, a
     slate roof ending against the mill's wall at its back and a stone parapet on its gable."""
     u0, u1, v0, v1 = ground
     wide, deep = u1 - u0, v1 - v0
@@ -962,7 +963,7 @@ def _textile_engine_house(
     top = ((0.0, wide / 2 + e), (deep, wide / 2 + e))
     back = Slope((u0, v1, high), (0, -1), (1, 0), k, deep, ((0.0, wide / 2), (deep, wide / 2)))
     _roof_plane(p, f, back, shade(TEXTILE_SLATE, 0.8), "slate", rng)
-    lit, side = _hall(p, f, ground, 0, high, TEXTILE_STONE)
+    lit, side = _hall(p, f, ground, 0, high, TEXTILE_BRICK)
     for face, long in ((lit, wide), (side, deep)):
         _textile_dressed(p, face, long, high, rng)
     _textile_window(p, lit, wide / 2, 1.6, high - 1.0, min(1.8, wide * 0.4), "round", rows=7)
@@ -978,7 +979,7 @@ def _textile_engine_house(
 def _textile_boiler_house(
     p: Painter, f: Frame, ground: Ground, high: float, rise: float, rng: random.Random
 ) -> None:
-    """The boiler house behind the engine house: a low block of gritstone under a slate roof whose
+    """The boiler house behind the engine house: a low block of rose brick under a slate roof whose
     ridge runs back, ending against the mill's wall, a door to the stoke hole and soot all over
     it."""
     u0, u1, v0, v1 = ground
@@ -988,7 +989,7 @@ def _textile_boiler_house(
     top = ((0.0, wide / 2 + e), (deep, wide / 2 + e))
     back = Slope((u0, v1, high), (0, -1), (1, 0), k, deep, ((0.0, wide / 2), (deep, wide / 2)))
     _roof_plane(p, f, back, shade(TEXTILE_SLATE, 0.8), "slate", rng)
-    _, side = _hall(p, f, ground, 0, high, TEXTILE_STONE)
+    _, side = _hall(p, f, ground, 0, high, TEXTILE_BRICK)
     _textile_dressed(p, side, deep, high, rng, 0.4, quoins=False, soot=1.6)
     _textile_doors(p, side, deep * 0.6, 1.4, 2.4, arch=False)
     front = Slope((u1 + e, v0, high - e * k), (0, 1), (-1, 0), k, deep, top)
@@ -1037,12 +1038,12 @@ def _textile_coal(p: Painter, f: Frame, u: float, v: float, r: float, rng: rando
 def _textile_tower(
     p: Painter, f: Frame, ground: Ground, high: float, cap: float, rng: random.Random
 ) -> None:
-    """The stair tower standing out of the mill's front: gritstone with quoins, its door at the
+    """The stair tower standing out of the mill's front: rose brick with quoins, its door at the
     foot, small windows lighting the stairs, a cornice and a pyramid of slate on top under an
     iron finial."""
     u0, u1, v0, v1 = ground
     wide, deep = u1 - u0, v1 - v0
-    lit, side = _hall(p, f, ground, 0, high, TEXTILE_STONE)
+    lit, side = _hall(p, f, ground, 0, high, TEXTILE_BRICK)
     for face, long in ((lit, wide), (side, deep)):
         _textile_dressed(p, face, long, high, rng)
         _ledge(p, face, -0.15, long + 0.15, high, 0.3, 0.45, TEXTILE_DRESSING)
@@ -1071,13 +1072,13 @@ def _textile_landings(floors: tuple[float, ...], high: float) -> list[float]:
 def _textile_water_tower(
     p: Painter, f: Frame, ground: Ground, high: float, floors: tuple[float, ...], rng: random.Random
 ) -> None:
-    """The stair and water tower in the middle of the mill's front: gritstone with quoins, the
+    """The stair and water tower in the middle of the mill's front: rose brick with quoins, the
     mill's door at its foot under a carved arch, a window lighting each landing, the tank stage
     over the roof with blind arches in its sides, and a pavilion roof of slate on top with iron
     cresting round its flat and a weather vane."""
     u0, u1, v0, v1 = ground
     wide, deep = u1 - u0, v1 - v0
-    lit, side = _hall(p, f, ground, 0, high, TEXTILE_STONE)
+    lit, side = _hall(p, f, ground, 0, high, TEXTILE_BRICK)
     for face, long in ((lit, wide), (side, deep)):
         _textile_dressed(p, face, long, high, rng, floors[0])
     levels = _textile_landings(floors, high)
@@ -1092,7 +1093,7 @@ def _textile_water_tower(
     tank = (u0 - 0.3, u1 + 0.3, v0 - 0.3, v1 + 0.3)
     _hall(p, f, tank, high - 0.3, high, TEXTILE_DRESSING, None)
     top = high + 3.4
-    lit, side = _hall(p, f, tank, high, top, TEXTILE_STONE)
+    lit, side = _hall(p, f, tank, high, top, TEXTILE_BRICK)
     for face, long in ((lit, wide + 0.6), (side, deep + 0.6)):
         _textile_dressed(p, face, long, top, rng, 0.2, foot=high)
         _textile_arcade(p, face, long, high + 0.6, top - 0.6, 2, 1.0, False)
@@ -1119,12 +1120,12 @@ def _textile_water_tower(
 def _textile_belvedere(
     p: Painter, f: Frame, ground: Ground, high: float, floors: tuple[float, ...], rng: random.Random
 ) -> None:
-    """One of the two towers over the mill's door, Italian fashion: gritstone with quoins and a
+    """One of the two towers over the mill's door, Italian fashion: rose brick with quoins and a
     round-headed window on every floor, rising over the roof to a belvedere of open arches under
     a bracketed cornice and a low pyramid of slate with an iron finial."""
     u0, u1, v0, v1 = ground
     wide, deep = u1 - u0, v1 - v0
-    lit, side = _hall(p, f, ground, 0, high, TEXTILE_STONE)
+    lit, side = _hall(p, f, ground, 0, high, TEXTILE_BRICK)
     levels = _textile_landings(floors, high)
     for face, long in ((lit, wide), (side, deep)):
         _textile_dressed(p, face, long, high, rng, floors[0])
@@ -1134,7 +1135,7 @@ def _textile_belvedere(
             _textile_window(p, face, long / 2, lo + 0.7, hi - 0.6, 1.0, "round")
         _ledge(p, face, -0.1, long + 0.1, high, 0.25, 0.3, TEXTILE_DRESSING)
     top = high + 3.6
-    lit, side = _hall(p, f, ground, high, top, TEXTILE_STONE)
+    lit, side = _hall(p, f, ground, high, top, TEXTILE_BRICK)
     for face, long in ((lit, wide), (side, deep)):
         _textile_dressed(p, face, long, top, rng, 0.15, foot=high)
         _textile_arcade(p, face, long, high + 0.5, top - 0.5, 2, 1.05, True)
@@ -1161,7 +1162,7 @@ def _textile_mill_block(
     doors: tuple[float, ...] = (),
     between: bool = False,
 ) -> tuple[Face, Face]:
-    """The mill itself: storeys of gritstone with a window in every bay on every floor, under a
+    """The mill itself: storeys of rose brick with a window in every bay on every floor, under a
     slate roof with a parapet gable to the shaded side, or Italian fashion with round-headed
     windows over a channelled ground floor, a bracketed cornice and a low hipped roof; standing
     `between` two taller blocks, its roof runs straight on to their walls at both ends. Returns
@@ -1170,7 +1171,7 @@ def _textile_mill_block(
     long, deep = u1 - u0, v1 - v0
     roof = _textile_hipped if italian and not between else _textile_roof
     roof(p, f, ground, eaves, rise, "back", rng)
-    lit, side = _hall(p, f, ground, 0, eaves, TEXTILE_STONE)
+    lit, side = _hall(p, f, ground, 0, eaves, TEXTILE_BRICK)
     bays = [1.25 + 2.5 * k for k in range(round(long / 2.5))]
     n = round(deep / 2.5)
     side_bays = [deep / 2 + 2.5 * (k - (n - 1) / 2) for k in range(n)]
@@ -1191,7 +1192,7 @@ def _textile_shade(p: Painter, f: Frame, ground: Ground, reach: float) -> None:
 
 
 def textile_mill() -> Sprite:
-    """A Pennine cotton mill of about 1800: four storeys of honey gritstone darkened by soot with
+    """A Pennine cotton mill of about 1800: four storeys of rose-pink brick touched by soot with
     rows of small-paned windows, a stair tower under a slate pyramid, taking-in doors up its front
     with a bale of cotton swinging on the hoist, a weaving shed under a sawtooth of slate and
     glass, an engine house with tall round-headed windows, an octagonal chimney smoking, a cart
@@ -1240,7 +1241,7 @@ def textile_mill() -> Sprite:
 
 def big_textile_mill() -> Sprite:
     """A Lancashire cotton mill of the 1860s, 27.5 m long and 10 m deep: five storeys of
-    gritstone with segmental-arched windows in long rows, a water tower in the middle of its
+    rose brick with segmental-arched windows in long rows, a water tower in the middle of its
     front under a pavilion roof with iron cresting, taking-in doors with the hoist, skylights in
     its slate roof, a weaving shed at its back end under a sawtooth of slate and glass, a tall
     engine house at its other end with a soaring octagonal chimney behind it, a chequered band
@@ -1355,14 +1356,14 @@ def _textile_duck(p: Painter, f: Frame, u: float, v: float, z: float, white: boo
 
 def _textile_lodge(p: Painter, f: Frame, ground: Ground, rng: random.Random) -> None:
     """The mill lodge, the pond that cools the engine's water: a basin edged with a coping of
-    dressed gritstone, its still water dark green and catching the sky, ripples on it and ducks
+    dressed stone, its still water dark green and catching the sky, ripples on it and ducks
     afloat."""
     u0, u1, v0, v1 = ground
     rim, z = 0.6, 0.35
     _hall(p, f, ground, 0, z, TEXTILE_DRESSING, TEXTILE_DRESSING)
     a0, a1, b0, b1 = u0 + rim, u1 - rim, v0 + rim, v1 - rim
     water = 0.05
-    inner = shade(TEXTILE_STONE, 0.7)
+    inner = shade(TEXTILE_BRICK, 0.7)
     p.polygon([f.at(a0, b1, z), f.at(a1, b1, z), f.at(a1, b1, water), f.at(a0, b1, water)], inner)
     p.polygon(
         [f.at(a0, b0, z), f.at(a0, b1, z), f.at(a0, b1, water), f.at(a0, b0, water)],
@@ -1411,14 +1412,14 @@ def _textile_vat(p: Painter, f: Frame, u: float, v: float, dye: RGB) -> None:
 
 
 def _textile_dye_house(p: Painter, f: Frame, ground: Ground, rng: random.Random) -> None:
-    """The dye house: a long low block of gritstone under slate with a louvred lantern along its
+    """The dye house: a long low block of rose brick under slate with a louvred lantern along its
     ridge breathing steam from the boiling vats inside, and tubs of indigo, madder and weld
     standing at its door."""
     u0, u1, v0, v1 = ground
     long, deep = u1 - u0, v1 - v0
     high, rise = 4.6, 2.0
     _textile_roof(p, f, ground, high, rise, "back", rng)
-    lit, side = _hall(p, f, ground, 0, high, TEXTILE_STONE)
+    lit, side = _hall(p, f, ground, 0, high, TEXTILE_BRICK)
     for face, wide in ((lit, long), (side, deep)):
         _textile_dressed(p, face, wide, high, rng, 0.4, soot=1.3)
         _textile_cornice(p, f, face, wide, high)
@@ -1460,7 +1461,7 @@ def _textile_time_office(p: Painter, f: Frame, ground: Ground, rng: random.Rando
 
 def mega_textile_mill() -> Sprite:
     """A palace of industry like Saltaire filling its cell: an Italianate mill of six storeys of
-    gritstone, long rows of round-headed windows over a channelled ground floor, a bracketed
+    rose brick, long rows of round-headed windows over a channelled ground floor, a bracketed
     cornice and low hipped roofs, pavilions raised a storey at its ends and twin towers with
     belvederes of open arches over its grand door; its engine house and the mill lodge before
     it with ducks on the water; a campanile for a chimney; two long ranges of weaving sheds

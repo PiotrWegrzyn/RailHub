@@ -21,6 +21,7 @@ from railroads.ui.app import WINDOW_SIZE, Shell
 from railroads.ui.main_menu import (
     random_seed,
 )
+from railroads.ui.sound import SOUND
 
 
 def settings_from(args: argparse.Namespace) -> Settings | None:
@@ -90,6 +91,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 def main() -> None:
     args = parse_args()
     shell = Shell(Saves(), settings_from(args))
+    SOUND.start()
     immapp.run(
         gui_function=shell.gui,
         window_title="RailHub",

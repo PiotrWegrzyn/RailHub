@@ -4,7 +4,7 @@ from types import ModuleType
 
 from railroads.catalogue import building_help, engine_help
 from railroads.sim.constructions import BuildingKind
-from railroads.sim.goods import Good, freight_of
+from railroads.sim.goods import HOME_BONUSES, HOME_MUSTS, Good, Need, freight_of
 from railroads.sim.trains import ENGINES
 from railroads.words import dollars
 
@@ -32,16 +32,24 @@ def test_the_readme_tables_show_the_games_own_figures() -> None:
     assert written == text, "README.md is out of date: run uv run python tools/readme_tables.py"
 
 
-def test_a_house_must_get_half_its_food_and_its_heating_and_takes_the_rest_as_a_bonus() -> None:
+def listed(column: str) -> list[str]:
+    return [part.split(" (")[0] for part in column.strip().split(", ")]
+
+
+def test_a_house_must_get_half_of_each_need_a_home_must_meet_and_takes_the_rest_as_a_bonus() -> (
+    None
+):
     house = next(row for row in building_help() if row.kind == BuildingKind.HOUSE)
 
     line = tables.building_row(house)
 
     _, name, makes, must, bonus, _ = line.split("|")
+    musts = [f"{amount:g} {need.value}" for need, amount in HOME_MUSTS[BuildingKind.HOUSE].items()]
+    drink = HOME_BONUSES[BuildingKind.HOUSE][Need.ALCOHOL]
     assert (name.strip(), makes.strip()) == ("House", "")
-    assert must.strip() == "6 food, 2 heating"
-    assert bonus.strip().startswith("6 food,")
-    assert "3 common goods" in bonus
+    assert listed(must) == musts
+    assert listed(bonus)[: len(musts)] == musts
+    assert f"{drink:g} {Need.ALCOHOL.value}" in listed(bonus)
 
 
 def test_the_freight_table_puts_every_good_but_travellers_in_the_band_of_its_freight() -> None:

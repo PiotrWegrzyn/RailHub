@@ -47,3 +47,21 @@ For the future. Owning several works of one kind lets the player join them into 
 three butchers bought, the player founds a company that raises what those three make. With ten
 of a kind, the company becomes a corporation, which can put up new works of that kind for a large
 sum. Raised on 2026-11-27.
+
+## Traffic on town roads
+
+Cars driving on the roads round town cells, moved by the Nagel–Schreckenberg cellular automaton:
+the road is cut into car-length cells, and every second each car speeds up by one, slows to the
+free cells ahead of it, now and then slows by one for no reason, and moves on by its speed. Busy
+towns then get jams that come from nowhere and travel backwards, as on real roads. Only for the
+look of the layout, the cars carry nothing. Not for trains: block signals already keep them apart,
+and a train braking for no reason could not be explained to the player. Raised on 2026-12-05.
+
+## Moving block signalling
+
+A late-era technology for signals. Today track is cut into fixed blocks and a block holds one
+train, so a train waits until the one ahead has left the whole block. With moving blocks, as in
+modern metros and ETCS level 3, a train follows the one ahead at its own braking distance instead,
+wherever that ends, so the same line carries more trains. It would come with an era, as
+technology takes micromanagement off the player over time, and a train waiting would still say
+which train it waits for. Raised on 2026-12-05.

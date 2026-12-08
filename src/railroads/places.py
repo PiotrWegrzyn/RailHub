@@ -146,6 +146,9 @@ class StationNames:
         return f"{town} [{number}]"
 
     def move_onto(self, tile_map: TileMap, move: Move) -> None:
-        """Keeps the stations' names, by their moved cells, on the bigger map."""
+        """Keeps the stations' names, by their moved cells, on the bigger map, and finds the
+        places on the land it gained."""
         self.tile_map = tile_map
+        if self.places is not None:
+            self.places = Places.near(tile_map.bounds) or self.places
         self._names = move.keys(self._names)

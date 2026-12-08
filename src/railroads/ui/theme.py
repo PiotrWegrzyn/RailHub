@@ -16,13 +16,14 @@ from imgui_bundle import icons_fontawesome_4 as fa
 from PIL import Image
 
 from railroads.sim.constructions import BuildingKind
-from railroads.sim.goods import FITS, General, Good, Need
+from railroads.sim.goods import FITS, General, Good, Mix, Need
 from railroads.sim.ports import TIER_COLOURS, Tier
 from railroads.sim.rarity import RARITY
 from railroads.sim.trains import car_size, unit_label
 from railroads.ui import palette
-from railroads.ui.pixel.good_icons import ICON_PIXELS, ICONS_INDEX, ICONS_PNG
+from railroads.ui.pixel.good_icons import ICON_PIXELS, ICONS_INDEX, ICONS_PNG, NEED_ICONS
 from railroads.ui.pixel.layer import blown_up_texture
+from railroads.ui.sound import play
 
 type Rgba = tuple[float, float, float, float]
 
@@ -127,6 +128,9 @@ GOOD_COLORS: Mapping[Good, Rgba] = {
     Good.COCOA: (0.45, 0.28, 0.18, 1.0),
     Good.DIAMONDS: (0.72, 0.92, 1.0, 1.0),
     Good.OIL: (0.2, 0.18, 0.24, 1.0),
+    Good.ELECTRICITY: (0.98, 0.82, 0.24, 1.0),
+    Good.FAITH: (0.96, 0.93, 0.78, 1.0),
+    Good.ENTERTAINMENT: (0.82, 0.24, 0.52, 1.0),
     Good.SALT: (0.88, 0.9, 0.94, 1.0),
     Good.WOOL: (0.92, 0.88, 0.78, 1.0),
     Good.COTTON: (0.98, 0.98, 1.0, 1.0),
@@ -209,10 +213,8 @@ PAGE_COLOURS.update(
 )
 CHIP_SIZE = (24.0, 28.0)
 CHIP_ICON = 20.0
-# On-screen size of a good's icon; the texture holds each icon this many times over, so that the
-# renderer's smoothing does not blur its pixels.
+# On-screen size of a good's icon, drawn smaller than it lies on its sheet (ICON_PIXELS).
 ICON_SIZE = 20.0
-ICON_TEXTURE_SCALE = 8
 # Room one good and its figure take in a row of them.
 GOOD_ITEM_WIDTH = 78.0
 # Room the monthly summary cards take along the right edge of the map; windows open beside it.
@@ -431,6 +433,39 @@ def legend(items: Sequence[tuple[Rgba, str, bool]], room: float = 0.0) -> None:
         imgui.text_disabled(label)
 
 
+# The room between a chart key's columns.
+KEY_GAP = 16.0
+
+
+def colour_key(items: Sequence[tuple[Rgba, str, str]], room: float) -> None:
+    """What a chart's colours mean: each a square of its colour, its name and, dimmed at its
+    column's right, how much of it there is, in equal columns across `room`, row by row."""
+    if not items:
+        return
+    size = imgui.get_text_line_height()
+    widest = max(
+        size + 4 + imgui.calc_text_size(label).x + KEY_GAP + imgui.calc_text_size(amount).x
+        for _, label, amount in items
+    )
+    columns = max(1, int((room + KEY_GAP) // (widest + KEY_GAP)))
+    cell = room / columns
+    left = imgui.get_cursor_pos_x()
+    draw = imgui.get_window_draw_list()
+    for index, (rgba, label, amount) in enumerate(items):
+        start = left + index % columns * cell
+        if index % columns:
+            imgui.same_line(start)
+        imgui.dummy((size, size))
+        low = imgui.get_item_rect_min()
+        corner, far = (low.x + 2, low.y + 2), (low.x + size - 2, low.y + size - 2)
+        draw.add_rect_filled(corner, far, rgba_u32(rgba), 2.0)
+        draw.add_rect(corner, far, color_u32(BORDER), 2.0)
+        imgui.same_line(0, 4)
+        imgui.text(label)
+        imgui.same_line(start + cell - KEY_GAP - imgui.calc_text_size(amount).x)
+        imgui.text_disabled(amount)
+
+
 def rarity_rgba(tier: Tier) -> Rgba:
     """The colour of a rarity, the same everywhere in the game."""
     return (*(channel / 255 for channel in TIER_COLOURS[tier]), 1.0)
@@ -480,12 +515,14 @@ def main_button(label: str, size: tuple[float, float] = (0, 0)) -> bool:
         clicked = imgui.button(label, size)
         imgui.pop_style_var()
         imgui.pop_style_color()
-        return clicked
-    imgui.push_style_color(imgui.Col_.button, imgui.ImVec4(*BRASS_DARK))
-    imgui.push_style_color(imgui.Col_.button_hovered, imgui.ImVec4(*BRASS))
-    imgui.push_style_color(imgui.Col_.text, imgui.ImVec4(0.12, 0.09, 0.05, 1.0))
-    clicked = imgui.button(label, size)
-    imgui.pop_style_color(3)
+    else:
+        imgui.push_style_color(imgui.Col_.button, imgui.ImVec4(*BRASS_DARK))
+        imgui.push_style_color(imgui.Col_.button_hovered, imgui.ImVec4(*BRASS))
+        imgui.push_style_color(imgui.Col_.text, imgui.ImVec4(0.12, 0.09, 0.05, 1.0))
+        clicked = imgui.button(label, size)
+        imgui.pop_style_color(3)
+    if clicked:
+        play("press")
     return clicked
 
 
@@ -516,21 +553,38 @@ def _icon_atlas() -> IconAtlas:
         name: ((x / width, y / height), ((x + ICON_PIXELS) / width, (y + ICON_PIXELS) / height))
         for name, (x, y) in json.loads(ICONS_INDEX.read_text()).items()
     }
-    return IconAtlas(blown_up_texture(rgba, ICON_TEXTURE_SCALE), places)
+    places.update({general.value: places[need.value] for general, need in NEED_ICONS.items()})
+    return IconAtlas(blown_up_texture(rgba, 1), places)
 
 
 def draw_good_icon(
     draw_list: imgui.ImDrawList,
-    good: Good | Need | General,
+    good: Good | Need | General | Mix,
     top_left: tuple[float, float],
     size: float = ICON_SIZE,
+    tall: float | None = None,
 ) -> None:
-    """A good's icon, drawn at a place on the screen."""
+    """A good's icon, drawn at a place on the screen; a car of several goods as theirs, each in
+    its part of a box `size` wide and `tall` high (mix_parts), square unless given."""
+    if isinstance(good, Mix):
+        low = imgui.ImVec2(*top_left)
+        high = imgui.ImVec2(top_left[0] + size, top_left[1] + (tall or size))
+        for each, (part_low, part_high) in zip(
+            good.goods, mix_parts(len(good.goods), low, high), strict=False
+        ):
+            side = min(part_high[0] - part_low[0], part_high[1] - part_low[1]) - 1
+            corner = (
+                (part_low[0] + part_high[0] - side) / 2,
+                (part_low[1] + part_high[1] - side) / 2,
+            )
+            draw_good_icon(draw_list, each, corner, side)
+        return
     atlas = _icon_atlas()
     low, high = atlas.places[good.value]
     bottom_right = (top_left[0] + size, top_left[1] + size)
+    faded = imgui.get_color_u32(imgui.ImVec4(1.0, 1.0, 1.0, 1.0))
     draw_list.add_image(
-        imgui.ImTextureRef(atlas.texture.texture_id()), top_left, bottom_right, low, high
+        imgui.ImTextureRef(atlas.texture.texture_id()), top_left, bottom_right, low, high, faded
     )
 
 
@@ -564,7 +618,7 @@ def good_amount(good: Good | Need, amount: str, *, framed: bool = False) -> None
 
 def car_chip(
     key: str,
-    good: Good | General,
+    good: Good | General | Mix,
     load: float | None = None,
     tooltip: str = "",
     capacity: float | None = None,
@@ -577,6 +631,37 @@ def car_chip(
     draw_good_icon(draw_list, good, (icon_x, low.y + (CHIP_SIZE[1] - CHIP_ICON) / 2), CHIP_ICON)
     _chip_edge(draw_list, low, high, tooltip)
     return clicked
+
+
+def mixed_chip(key: str, mix: Mix, tooltip: str = "") -> Good | None:
+    """A car of several goods as a chip like car_chip's, its first good in its upper half and
+    the others side by side in its lower (mix_parts); returns the good clicked, if one was."""
+    clicked, draw_list, low, high = _chip(key)
+    mouse = imgui.get_mouse_pos()
+    hit = None
+    for good, (part_low, part_high) in zip(
+        mix.goods, mix_parts(len(mix.goods), low, high), strict=False
+    ):
+        inside = part_low[0] <= mouse.x < part_high[0] and part_low[1] <= mouse.y < part_high[1]
+        if imgui.is_item_hovered() and inside:
+            hit = good
+            draw_list.add_rect_filled(part_low, part_high, color_u32((*BRASS[:3], 0.25)), 2.0)
+    draw_good_icon(draw_list, mix, (low.x, low.y), CHIP_SIZE[0], CHIP_SIZE[1])
+    _chip_edge(draw_list, low, high, tooltip)
+    return hit if clicked else None
+
+
+def mix_parts(
+    goods: int, low: imgui.ImVec2, high: imgui.ImVec2
+) -> list[tuple[tuple[float, float], tuple[float, float]]]:
+    """Where each good of a car of several lies in its picture: the first in the upper half,
+    the others side by side in the lower."""
+    middle = (low.y + high.y) / 2
+    top = ((low.x, low.y), (high.x, middle))
+    if goods < 3:
+        return [top, ((low.x, middle), (high.x, high.y))]
+    centre = (low.x + high.x) / 2
+    return [top, ((low.x, middle), (centre, high.y)), ((centre, middle), (high.x, high.y))]
 
 
 # How big a caption under a chip is, against the font.
@@ -607,7 +692,7 @@ def dining_chip(key: str, tooltip: str = "") -> None:
 
 def draw_small_car(
     draw_list: imgui.ImDrawList,
-    good: Good | General | None,
+    good: Good | General | Mix | None,
     load: float,
     capacity: float,
     top_left: tuple[float, float],
@@ -694,7 +779,7 @@ def empty_car_slot() -> None:
     draw_list.add_rect(low, high, color_u32(BORDER), 3.0, 1.0)
 
 
-def offer_chip(key: str, good: Good | General, amount: str, wanted: bool, tooltip: str) -> bool:
+def offer_chip(key: str, good: Good | General, amount: str, wanted: bool) -> bool:
     """A good to load, as a wide chip with its icon and how much of it waits, outlined in green
     when the next stop wants it; returns whether it was clicked."""
     clicked = imgui.invisible_button(key, OFFER_SIZE)
@@ -716,8 +801,6 @@ def offer_chip(key: str, good: Good | General, amount: str, wanted: bool, toolti
         draw_list.add_rect(low, high, color_u32(GROWN), 4.0, 2.5)
     elif hovered:
         draw_list.add_rect(low, high, color_u32(BORDER), 4.0, 1.0)
-    if hovered:
-        imgui.set_tooltip(tooltip)
     return clicked
 
 

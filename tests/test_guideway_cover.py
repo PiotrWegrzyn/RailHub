@@ -11,8 +11,8 @@ from railroads.sim.railway import Railway
 from railroads.sim.routes import build_station, lay_route, plan_route
 from railroads.ui.iso_camera import PIXEL_CELL_WIDTH, TILT
 from railroads.ui.pixel.projection import PixelProjection
-from railroads.ui.pixel.track_art import DOUBLE_SPACING, GUIDEWAY, TrackArt
-from railroads.ui.pixel.train_layer import COVER_SLACK, Lanes, in_front
+from railroads.ui.pixel.track_art import DOUBLE_SPACING, GUIDEWAY, PILLAR_SHADED, TrackArt
+from railroads.ui.pixel.train_layer import COVER_SLACK, Lanes, in_front, legs_in_front
 
 ROW = 6
 WEST, EAST = (ROW, 3), (ROW, 14)
@@ -116,3 +116,36 @@ def test_a_maglev_over_quadruple_track_rides_a_beam_of_its_guideway(lane: int) -
     shift = Lanes(track.guideways()).sideways(path, halfway, {None: lane})
 
     assert math.hypot(*shift) == pytest.approx(DOUBLE_SPACING / 2 * PIXEL_CELL_WIDTH * TILT)
+
+
+def test_of_a_guideway_over_rails_only_the_legs_on_the_near_side_stand_in_front_of_a_train() -> (
+    None
+):
+    constructions = Constructions(flat_map(24, 30))
+    growth = Growth(constructions, GrowthRule(trades=False))
+    north, south = (4, 14), (16, 8)
+    for cell in (north, south):
+        build_station(growth, cell)
+    for maglev in (False, True):
+        route = plan_route(constructions, north, south, TrackWidth.DOUBLE, maglev=maglev)
+        assert route is not None
+        lay_route(growth, route)
+    projection = PixelProjection.of(constructions.tile_map.grid, 0.0, 1.0)
+    track = TrackArt(constructions.tile_map, constructions, projection)
+    cover = track.guideway_cover(constructions.track_at((10, 11))[0], 1.0)
+    across, ground = part_at(track, (10, 11))
+    across = (across[0] - PIXEL_CELL_WIDTH, across[1] + PIXEL_CELL_WIDTH)
+
+    in_front_of_it = legs_in_front(cover.legs, across, ground)
+
+    assert in_front_of_it
+    assert len(in_front_of_it) < len(cover.legs)
+    assert all(max(y for _, y in shape) > ground for shape, _ in in_front_of_it)
+
+
+def test_a_guideway_over_rails_is_drawn_again_with_the_crossheads_of_its_piers() -> None:
+    _, track = over_rails(TrackWidth.DOUBLE, TrackWidth.DOUBLE)
+
+    cover = track.guideway_cover(track.constructions.track_at((ROW, 8))[0], 1.0)
+
+    assert PILLAR_SHADED in {colour for _, colour in cover.strips}

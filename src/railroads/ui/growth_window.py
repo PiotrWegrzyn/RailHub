@@ -13,13 +13,14 @@ from imgui_bundle import icons_fontawesome_4 as fa
 from imgui_bundle import imgui
 
 from railroads.kept import Kept
+from railroads.sim.constructions import BuildingKind
 from railroads.sim.grids import Cell, FloatArray
 from railroads.sim.growth import Growth, ladder_open
 from railroads.sim.growth_odds import (
     LadderOdds,
     ladder_odds,
     monthly_chances,
-    turn_instead,
+    one_more_makes,
     why_not_here,
     yearly,
 )
@@ -38,6 +39,7 @@ from railroads.ui.theme import (
     colored,
     rarity_name_u32,
     rgba_u32,
+    tip,
 )
 
 WINDOW_SIZE = (420.0, 560.0)
@@ -357,12 +359,15 @@ def draw_legend(ladder: Ladder, tints: Tints) -> None:
 @dataclass(frozen=True, slots=True)
 class CellOdds:
     """What a cell's details show of its chances: the growth lens's kind with its chance a year,
-    why none and what a turn does instead, the likeliest kinds here and the kinds whose land suits
+    why none and what one more would make, the likeliest kinds here and the kinds whose land suits
     the cell but that can't come up, with the first reason, those already open first."""
 
     lens: tuple[str, float, tuple[str, ...], str | None] | None
     likeliest: tuple[tuple[str, float], ...]
     blocked: tuple[tuple[str, str], ...]
+    # The chance a year that a new home comes up in the cell, or spills from it to a cell next to
+    # it when it is full; None where the land rules homes out.
+    home: float | None = None
 
 
 def cell_odds(growth: Growth, odds: GrowthOdds, cell: Cell, lens: Ladder | None) -> CellOdds:
@@ -372,13 +377,16 @@ def cell_odds(growth: Growth, odds: GrowthOdds, cell: Cell, lens: Ladder | None)
     if lens is not None:
         chance = float(yearly(every[id(lens)][0][flat : flat + 1])[0])
         reasons = () if chance > 0 else tuple(why_not_here(growth, lens, cell))
-        shown = (lens.name, chance, reasons, turn_instead(growth, lens, cell))
+        shown = (lens.name, chance, reasons, one_more_makes(growth, lens, cell))
     likeliest = []
     blocked = []
+    home = None
     year = growth.year
     for monthly, ladder_odds_ in every.values():
         ladder = ladder_odds_.ladder
         chance = float(yearly(monthly[flat : flat + 1])[0])
+        if ladder.kinds[0] == BuildingKind.HOUSE and growth.land_weights(ladder)[flat] > 0:
+            home = chance
         if chance > 0:
             likeliest.append((ladder.name, chance))
         elif growth.land_weights(ladder)[flat] > 0:
@@ -389,12 +397,32 @@ def cell_odds(growth: Growth, odds: GrowthOdds, cell: Cell, lens: Ladder | None)
         lens=shown,
         likeliest=tuple(likeliest[:LIKELIEST_SHOWN]),
         blocked=tuple((name, reason[0] if reason else "") for _, name, reason in sorted(blocked)),
+        home=home,
     )
+
+
+# The longest wait for a new home a cell's details put a number on.
+HOME_YEARS_SHOWN = 1_000
+
+
+def home_text(chance: float) -> str:
+    """When a new home can be looked for in a cell, by its chance a year."""
+    if chance <= 0:
+        return "No new home can come up here now."
+    years = 1 / chance
+    if years < 1.5:
+        return "A new home here in about a year."
+    if years > HOME_YEARS_SHOWN:
+        return f"A new home here is unlikely within {HOME_YEARS_SHOWN:,} years."
+    return f"A new home here in about {years:,.0f} years."
 
 
 def draw_cell_odds(growth: Growth, odds: GrowthOdds, cell: Cell, lens: Ladder | None) -> None:
     """A cell's chances inside its details (CellOdds)."""
     shown = odds.cell(growth, cell, lens)
+    if shown.home is not None:
+        imgui.text_disabled(home_text(shown.home))
+        tip("Once the hex is full, a new home goes up in a hex next to it.")
     if shown.lens is not None:
         name, chance, reasons, instead = shown.lens
         section(f"Chance of a {name}")

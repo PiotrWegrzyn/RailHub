@@ -81,13 +81,16 @@ from railroads.sim.fuel_market import (
     signals_of,
 )
 from railroads.sim.goods import (
-    GENERAL_GOODS,
+    MIX_MOST,
     TRAVELLERS,
     General,
     Good,
+    Mix,
     Need,
+    choices,
     freight_of,
     price_of,
+    with_good,
 )
 from railroads.sim.grids import Cell
 from railroads.sim.move import Move
@@ -171,6 +174,9 @@ QUADRUPLE_ERA = 3
 # General cars, taking whichever good of their kind pays best, come with this era (railroads.sim.tiles),
 # the one of the third generation of wagons.
 GENERAL_CARS_ERA = 3
+# Cars of a few goods the player picks, taking whichever of them pays best, come an era before, a
+# step towards the general cars.
+MIXED_CARS_ERA = 2
 # What a train waits with when no track it can run on joins where it stands to its next stop.
 NO_TRACK_ON = "No track to its next stop"
 NO_ELECTRIFIED_TRACK_ON = "No electrified track to its next stop"
@@ -319,8 +325,15 @@ class Railway:
 
     def can_carry(self, train: Train, cargo: Cargo) -> bool:
         """Whether a train's engine takes cars of a good: an express takes only passengers and
-        mail, general cars come with the era of GENERAL_CARS_ERA, and vehicles only once its cars
-        are of a generation that carries them (railroads.sim.trains.VEHICLES)."""
+        mail, general cars come with the era of GENERAL_CARS_ERA and cars of several freight goods,
+        of any tiles, with MIXED_CARS_ERA, and vehicles only once its cars are of
+        a generation that carries them (railroads.sim.trains.VEHICLES)."""
+        if isinstance(cargo, Mix):
+            if boards.of_year(self.year).era < MIXED_CARS_ERA:
+                return False
+            if any(good in TRAVELLERS for good in cargo.goods):
+                return False
+            return all(self.can_carry(train, good) for good in cargo.goods)
         if isinstance(cargo, General) and boards.of_year(self.year).era < GENERAL_CARS_ERA:
             return False
         if isinstance(cargo, Good) and not self.car_capacity(cargo, train.engine):
@@ -386,7 +399,7 @@ class Railway:
             if stop.cars and not stop.refuel_only:
                 last = len(stop.cars) - 1
                 cargo, generation = stop.cars[last], stop.generation_at(last)
-                while self.add_car(train, stop, cargo, generation):
+                while self.add_car(train, stop, cargo, generation, stop.waits_for(last)):
                     pass
         return True
 
@@ -460,9 +473,10 @@ class Railway:
 
     def car_tonnes(self, cargo: Cargo, engine: str, asked: int = 0) -> float:
         """What a full car for some cargo weighs behind an engine, in tonnes, of the generation
-        asked (0 for the newest); a general car as much as the heaviest of its goods would."""
-        goods = GENERAL_GOODS[cargo] if isinstance(cargo, General) else (cargo,)
-        general = cargo if isinstance(cargo, General) else None
+        asked (0 for the newest); a general car, or car of several, as much as the heaviest of
+        its goods would."""
+        goods = choices(cargo) if isinstance(cargo, General | Mix) else (cargo,)
+        general = cargo if isinstance(cargo, General | Mix) else None
         return max(
             full_tonnes(
                 good,
@@ -480,16 +494,45 @@ class Railway:
         cars = stop.asked()
         return dining + sum(self.car_tonnes(cargo, train.engine, asked) for cargo, asked in cars)
 
-    def add_car(self, train: Train, stop: Stop, cargo: Cargo, asked: int = 0) -> bool:
+    def add_car(
+        self, train: Train, stop: Stop, cargo: Cargo, asked: int = 0, wait: bool = False
+    ) -> bool:
         """Adds a car for some cargo, of the generation asked (0 for the newest), to a stop's
         if the engine has room for one more and can still pull them all full, and the car
-        carries it; False if not."""
+        carries it, the train waiting there for it to fill if `wait`; False if not."""
         if isinstance(cargo, Good) and not self.car_capacity(cargo, train.engine, asked=asked):
             return False
         heavier = self.stop_tonnes(train, stop) + self.car_tonnes(cargo, train.engine, asked)
         if heavier > self.max_pull(train.engine) + 1e-9:
             return False
-        return stop.add_car(cargo, self.most_cars(train), asked)
+        return stop.add_car(cargo, self.most_cars(train), asked, wait)
+
+    def takes_too(self, train: Train, stop: Stop, index: int, good: Good) -> bool:
+        """Whether a stop's car can take `good` too, as a car of several (Mix): one that isn't a
+        general car or a car taking it already, with fewer than MIX_MOST goods, on a train that
+        carries such a car (can_carry)."""
+        cargo = stop.cars[index]
+        if isinstance(cargo, General):
+            return False
+        goods = cargo.goods if isinstance(cargo, Mix) else (cargo,)
+        if good in goods or len(goods) >= MIX_MOST:
+            return False
+        return self.can_carry(train, with_good(cargo, good))
+
+    def take_too(
+        self, train: Train, stop: Stop, index: int, good: Good, weighed: bool = True
+    ) -> bool:
+        """Lets a stop's car take `good` too, if it can (takes_too) and, `weighed`, the train's
+        engine can still pull all the stop's cars full; False if not."""
+        cargo = stop.cars[index]
+        if isinstance(cargo, General) or not self.takes_too(train, stop, index, good):
+            return False
+        mixed = with_good(cargo, good)
+        stop.cars[index] = mixed
+        if weighed and self.stop_tonnes(train, stop) > self.max_pull(train.engine) + 1e-9:
+            stop.cars[index] = cargo
+            return False
+        return True
 
     def fuel_markup(self) -> float:
         """How much more fuel costs bought anywhere but out of a station's stockpile."""
@@ -538,7 +581,7 @@ class Railway:
         self,
         good: Good,
         engine: str | None = None,
-        general: General | None = None,
+        general: General | Mix | None = None,
         asked: int = 0,
     ) -> float:
         """How much of a good one car of its car_generation carries, a general car of a kind
@@ -548,7 +591,7 @@ class Railway:
         if general is None:
             size = car_size(good, generation)
         else:
-            size = general_car_size(general, good, generation)
+            size = general_car_size(good, generation)
         return size
 
     def car_generation(self, good: Good, engine: str | None = None, asked: int = 0) -> int:
@@ -622,7 +665,7 @@ class Railway:
         return goods
 
     def station_demand(self, station: Cell) -> StationDemand:
-        return self.demand.setdefault(station, StationDemand())
+        return self.demand.setdefault(station, StationDemand(year=self.year))
 
     def price_factor(self, good: Good) -> float:
         """How much more a good earns carried by train: its TRANSIT_PAY, what history makes of it (railroads.sim.events) and its price on the boards
@@ -1014,12 +1057,15 @@ class Railway:
 
     def turn_month(
         self,
-        capacity: Mapping[Cell, Mapping[Good, float]],
+        capacity: Mapping[Cell, Mapping[Need, float]],
+        homes: Mapping[Cell, Mapping[Need, float]] | None = None,
     ) -> None:
-        """Starts a new month: each station's demand for it, from its capacity, and the upkeep
-        of stations and track."""
+        """Starts a new month: each station's demand for it, from its capacity and the share of
+        each need the homes want, and the upkeep of stations and track."""
         for station in self.stations():
-            self.station_demand(station).turn_month(capacity.get(station, {}))
+            demand = self.station_demand(station)
+            demand.year = self.year
+            demand.turn_month(capacity.get(station, {}), (homes or {}).get(station))
         self.finances.close_month(self.year)
         self._supply_facilities()
         track = self.constructions.track()
@@ -1046,8 +1092,16 @@ class Railway:
         )
         for _, train in queue:
             own = signals[ENGINES[train.engine].maglev]
+            path, along = train.path, train.along
             self._run(train, months, own)
             own.leave(train)
+            if train.path and train.path is path and train.along == along:
+                train.stood += months
+            else:
+                train.stood, train.gave_way_to = 0.0, ()
+        for own in signals.values():
+            for train in own.untie():
+                train.status = gave_way_status(train)
 
     def route(
         self, start: Cell, end: Cell, electric: bool = False, maglev: bool = False
@@ -1147,8 +1201,12 @@ class Railway:
             blocker = ahead or holder
             train.giving_way = blocker.name if blocker is not None else ""
             train.status = (
-                f"Following {blocker.name}"
+                gave_way_status(train)
+                if train.gave_way_to
+                else f"Following {blocker.name}"
                 if ahead
+                else f"Waiting at a signal for room behind {blocker.name}"
+                if blocker and signals.short_of_room(train)
                 else f"Waiting at a signal for {blocker.name}"
                 if blocker
                 else "Waiting at a signal"
@@ -1330,8 +1388,10 @@ class Railway:
 
     def _keep_on_track(self, train: Train, signals: Signals) -> None:
         """Once track has changed, finds the train a new way on if the way set for it runs where
-        track is no longer laid (_take_quickest); while no track leads on it is stranded, standing
-        where it is until track changes again."""
+        track is no longer laid (_take_quickest); one still partly in the station it set off
+        from with no way on from where it stands sets off from its platform again
+        (_set_off_again); while no track leads on it is stranded, standing where it is until
+        track changes again."""
         version = self.constructions.railway_version
         if train.laid_for == version:
             return
@@ -1347,8 +1407,44 @@ class Railway:
             cells = self.constructions.station_cells(
                 self.constructions.main_station(there) or there
             )
-        if self._take_quickest(train, signals, cells, lost=True):
+        looked = self._take_quickest(train, signals, cells, lost=True)
+        if (train.stranded or not looked) and self._set_off_again(train, signals, cells):
+            looked, train.stranded = True, False
+        if looked:
             train.laid_for = version
+
+    def _set_off_again(self, train: Train, signals: Signals, cells: list[Cell]) -> bool:
+        """Sets a train still partly in the station it set off from, on a leg to a stop, off
+        again from its platform the quickest way to one of the station's cells it is bound for,
+        giving up the track it holds, as its way on is gone; whether there was a way."""
+        path = train.path
+        if train.shed or len(path) < 2:
+            return False
+        ends = self.network.ends(train)
+        out = next(
+            (
+                ends[k]
+                for k in range(len(path) - 1)
+                if not self.network.passing(_middle(path[k], path[k + 1]))[0]
+            ),
+            None,
+        )
+        if out is None or train.along - train.length >= out - 1e-6:
+            return False
+        engine = ENGINES[train.engine]
+        here = self.network.cell_at(path[0])
+        there = train.stops[train.heading % len(train.stops)].cell
+        way = self.route(here, there, engine.electric, engine.maglev)
+        if way is None:
+            return False
+        train.path = []
+        signals.leave(train)
+        train.path, train.speeds = way
+        train.claims_for = train.path
+        train.along = train.pace = 0.0
+        if len(cells) > 1:
+            self._take_quickest(train, signals, cells)
+        return True
 
     def _still_laid(self, train: Train) -> bool:
         """Whether the way set for the train runs on what is built now from the cell its front
@@ -1564,6 +1660,14 @@ class Railway:
                 stop.cell = move.cell(stop.cell)
         self.network = TrackNetwork(self.constructions)
         growth.station_trade.update_reach()
+
+
+def gave_way_status(train: Train) -> str:
+    """What a train that gave way to break a ring of trains waiting on each other says until
+    it moves on (railroads.sim.signals.Signals.untie)."""
+    names = list(train.gave_way_to)
+    listed = names[0] if len(names) < 2 else f"{', '.join(names[:-1])} and {names[-1]}"
+    return f"Gave way to break a deadlock with {listed}"
 
 
 def _middle(a: Point, b: Point) -> Point:

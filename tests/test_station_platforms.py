@@ -99,7 +99,7 @@ def test_a_train_reaching_a_station_by_its_platform_sets_off_again_from_there() 
     lay_route(growth, north)
     train = railway.buy()
     assert train is not None
-    train.stops = [Stop(NORTH, wait_for_load=False), Stop(HUB, wait_for_load=False)]
+    train.stops = [Stop(NORTH), Stop(HUB)]
 
     for _ in range(400):
         railway.run(0.01)
@@ -164,7 +164,7 @@ def test_a_train_bound_for_a_station_takes_its_other_platform_when_the_way_to_on
     monkeypatch.setattr(Signals, "blocked", lambda _, __, cell, way: (cell, way) == held)
     train = railway.buy()
     assert train is not None
-    train.stops = [Stop(WEST, wait_for_load=False), Stop(HUB, wait_for_load=False)]
+    train.stops = [Stop(WEST), Stop(HUB)]
 
     railway.run(1e-4)
 
@@ -209,7 +209,7 @@ def test_a_train_setting_off_far_away_takes_its_other_platform_when_the_way_to_o
     monkeypatch.setattr(Signals, "blocked", lambda _, __, cell, way: (cell, way) == held)
     train = railway.buy()
     assert train is not None
-    train.stops = [Stop(far, wait_for_load=False), Stop(hub, wait_for_load=False)]
+    train.stops = [Stop(far), Stop(hub)]
 
     railway.run(1e-4)
 

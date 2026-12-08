@@ -11,6 +11,7 @@ import numpy as np
 from railroads import maps
 from railroads.mapgen import world_files
 from railroads.mapgen.generate import generate_map
+from railroads.mapgen.place_map import PlaceMap
 from railroads.mapgen.presets import NATURAL_EARTH_SOURCE, real_world_strategies
 from railroads.mapgen.seeding import play_begins, seed_steps
 from railroads.mapgen.start import StartRegion, pick_start_bounds
@@ -34,7 +35,7 @@ from railroads.sim.lots import Lots
 from railroads.sim.novelties import Novelties
 from railroads.sim.stats import History
 from railroads.sim.steps import Steps, finish
-from railroads.sim.tilemap import Terrain, TileMap
+from railroads.sim.tilemap import TileMap
 from railroads.tutorial import place as tutorial_place
 
 # The source data the tools build the world's files from (railroads.mapgen.world_files); the game
@@ -100,23 +101,30 @@ def start_new_game(
 
 
 # The maps of the places games were started on, by map and seed (place_map).
-_PLACES: dict[tuple[MapChoice, int], TileMap] = {}
+_PLACES: dict[tuple[MapChoice, int], PlaceMap] = {}
 
 
-def place_map(settings: Settings) -> TileMap:
-    """The whole map of the place a game with these settings plays on, whose middle square the
-    game starts on and whose lots around it the player can buy (railroads.sim.lots): the baked
-    map, or the map of the random place the seed picks, made again when first asked for."""
+def place_map(settings: Settings) -> PlaceMap:
+    """The map of the place a game with these settings plays on, whose middle the game starts
+    on and whose lots around it the player can buy (railroads.sim.lots): the baked map, or the
+    map of the random place the seed picks, made again when first asked for, with the real world
+    around it as far as it is asked for (railroads.mapgen.place_map). The tutorial's made-up
+    place has only sea around it."""
     key = (settings.map, settings.seed)
     if key not in _PLACES:
         baked = settings.map.start_map
         if settings.map == MapChoice.TUTORIAL:
-            _PLACES[key] = tutorial_place.place_map()
+            _PLACES[key] = PlaceMap(tutorial_place.place_map())
         elif baked is not None:
-            _PLACES[key] = maps.load(baked.key, "hex")
+            _PLACES[key] = _around(maps.load(baked.key, "hex"), maps.BAKE_SEED)
         else:
-            _PLACES[key] = start_new_game(settings.seed, report=lambda text: None).tile_map
+            middle = start_new_game(settings.seed, report=lambda text: None).tile_map
+            _PLACES[key] = _around(middle, settings.seed)
     return _PLACES[key]
+
+
+def _around(middle: TileMap, seed: int) -> PlaceMap:
+    return PlaceMap(middle, world_files.world(), seed)
 
 
 def make_game(
@@ -146,10 +154,9 @@ def make_game_steps(
         title = f"{baked.title}, seed {seed}"
     else:
         new = start_new_game(seed, report=report)
-        place = new.tile_map
-        _PLACES[(settings.map, seed)] = place
+        place = _PLACES[(settings.map, seed)] = _around(new.tile_map, seed)
         title = f"Seed {seed}, {new.place}"
-    lots = Lots.around_middle(place)
+    lots = Lots.around_middle(place.middle)
     tile_map = replace(place.window(*lots.window()), locked=lots.locked())
     years = settings.start_year - HISTORY_START
     months = years * MONTHS_PER_YEAR
@@ -171,8 +178,8 @@ def make_game_steps(
     game.railway.tiles.mark_up(PRICE_FACTORS[settings.difficulty])
     game.goal = Goal(settings.difficulty)
     game.lots = lots
-    lots.offer(place.terrain == Terrain.LAND)
-    game.growth.novelties = Novelties.pick(place, np.random.default_rng(seed + 3))
+    lots.offer(place)
+    game.growth.novelties = Novelties.pick(place.middle, np.random.default_rng(seed + 3))
     game.begin_history()
     if settings.stand_in_years > 0:
         played = min(settings.stand_in_years, END_YEAR - begins)

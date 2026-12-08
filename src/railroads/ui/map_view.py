@@ -3,6 +3,8 @@ buildings as dots on top; close up, it is pixel art (see railroads.ui.pixel). Th
 compass and the minimap go over both."""
 
 import math
+from collections.abc import Sequence
+from dataclasses import dataclass
 from enum import Enum
 
 import numpy as np
@@ -66,6 +68,7 @@ from railroads.ui.map_overlays import (
     draw_starving,
     draw_station_names,
     draw_status,
+    hand_out_reach,
     mood_tint,
     status_text,
     tint_colours,
@@ -91,6 +94,7 @@ from railroads.ui.pixel.world import PixelWorld
 from railroads.ui.port_window import PortWindow
 from railroads.ui.route_map import soften, soften_steps
 from railroads.ui.search import BuildingSearch
+from railroads.ui.sound import SOUND, heard_on_screen, play
 from railroads.ui.spotlight import pulsing_brass, spot
 from railroads.ui.station_preview import draw_station_preview
 from railroads.ui.station_window import StationWindow, draw_station_card
@@ -112,6 +116,10 @@ DETAILS_SIZE = (660.0, 420.0)
 SHARES_SIZE = (400.0, 400.0)
 # Stepping to a building found zooms in at least this far, so it can be seen.
 VISIT_ZOOM = ZOOM_CELL_WIDTHS.index(2 * PIXEL_CELL_WIDTH)
+# How much of the map's width cells shown together (show) may take, the rest left to windows,
+# and the furthest out it zooms for them, where lots and towns can still be told apart.
+SHOWN_SHARE = 0.5
+SHOWN_ZOOM_MOST = ZOOM_CELL_WIDTHS.index(PIXEL_CELL_WIDTH // 2)
 # Slopes are lit from the top-left of the screen.
 LIGHT_ON_SCREEN = (-1.0, -1.0)
 # Population points a cell needs to show as a town on the minimap.
@@ -120,6 +128,20 @@ MINIMAP_TOWN_POINTS = 12
 LENS_GAP = 8.0
 # How thick the outline is round a cell the tutorial wants clicked.
 SPOT_WIDTH = 4.0
+
+
+# How loud sounds on the map are with it zoomed all the way out, against all the way in.
+QUIETEST_ZOOMED_OUT = 0.25
+
+
+@dataclass(frozen=True)
+class TrainHeard:
+    """What a train was doing as the map last listened: whether it was on its way, how many
+    stops it had reached and what its cars held."""
+
+    moving: bool
+    arrivals: int
+    load: float
 
 
 class Lens(Enum):
@@ -161,9 +183,7 @@ class MapView:
             tile_map, maps.world_land() if world is None else world, self._town_cells()
         )
         self._spots_kept: BuildingSpots | None = None
-        self._tops_kept: tuple[tuple[int, int], list[tuple[float, float, float, bool]]] | None = (
-            None
-        )
+        self._tops_kept: tuple[tuple[int, int], list[tuple[float, float, float]]] | None = None
         self._look = LOOKS[tile_map.grid.kind]
         width, height = tile_map.grid.size()
         self.camera = IsoCamera(
@@ -253,6 +273,8 @@ class MapView:
         # Whether a window as big as the screen, such as the supply and demand boards, covers
         # the map, which then shows no status strip in the gap above it.
         self.covered = False
+        # What each train was doing when the map last listened to it (_hear_trains).
+        self._heard_trains: dict[str, TrainHeard] = {}
 
     @property
     def tile_map(self) -> TileMap:
@@ -317,8 +339,8 @@ class MapView:
         self._draw_towns_legend()
         self.land.confirm(self.game.lots, self.game.finances)
 
-    def _owned_tops(self) -> list[tuple[float, float, float, bool]]:
-        """Where the gold dollar hangs over each building the player owns shares of
+    def _owned_tops(self) -> list[tuple[float, float, float]]:
+        """Where the gold dollar hangs over each building the player controls
         (scenery.owned_tops), worked out again only once the shares or the buildings change."""
         owners = self.growth.owners
         key = (owners.version, self.constructions.version)
@@ -341,6 +363,26 @@ class MapView:
         """Takes the view to a cell, close enough to see what stands there."""
         self.camera.zoom_level = max(self.camera.zoom_level, VISIT_ZOOM)
         self.look_at(cell)
+
+    def show(self, cells: Sequence[Cell]) -> None:
+        """Takes the view to the middle of some cells, as close as VISIT_ZOOM while they all fit
+        in SHOWN_SHARE of the map's width, which windows on the right leave free, and never
+        further out than SHOWN_ZOOM_MOST."""
+        points = [self.tile_map.grid.center(*cell) for cell in cells]
+        xs, ys = [float(x) for x, _ in points], [float(y) for _, y in points]
+        self.camera.center_x, self.camera.center_y = (
+            (min(xs) + max(xs)) / 2,
+            (min(ys) + max(ys)) / 2,
+        )
+        units = max(max(xs) - min(xs), max(ys) - min(ys), 1.0) / self.camera.cell_units
+        (left, _), (right, _) = self._map_rect
+        room = (right - left) * SHOWN_SHARE or float(ZOOM_CELL_WIDTHS[VISIT_ZOOM])
+        fitting = [
+            level
+            for level in range(SHOWN_ZOOM_MOST, VISIT_ZOOM + 1)
+            if units * ZOOM_CELL_WIDTHS[level] <= room
+        ]
+        self.camera.zoom_level = fitting[-1] if fitting else SHOWN_ZOOM_MOST
 
     def visit_biggest_town(self) -> None:
         """Takes the view to the cell with the most people around it, and of those to the one with
@@ -593,10 +635,12 @@ class MapView:
         resurfaced = self._pixels is not None and self._pixels.world.ground.motoring != motor
         if self._pixels is not None:
             self._pixels.world.ground.motoring = motor
+        self._hear_growth(changed)
         if not changed and not resurfaced:
             return
         yield
         self._spots_kept = BuildingSpots.of(self.constructions)
+        yield
         self.minimap.show_towns(self._town_cells())
         if self.search.open:
             self.search.refresh(self.growth)
@@ -609,6 +653,17 @@ class MapView:
             self._pixels.catch_up()
             self._pixels.refresh(chunks)
             self._colors_version += 1
+
+    def _hear_growth(self, changed: set[Cell]) -> None:
+        """A soft tock for a building that came up or merged on screen this month."""
+        if not SOUND.on:
+            return
+        grid, constructions = self.tile_map.grid, self.constructions
+        for cell in changed:
+            at = grid.center(*cell)
+            if constructions.buildings_at(cell) and SOUND.heard_at((float(at[0]), float(at[1]))):
+                play("grow", at=(float(at[0]), float(at[1])))
+                return
 
     def _town_cells(self) -> list[Cell]:
         """Cells big enough to show as towns on the minimap."""
@@ -704,6 +759,7 @@ class MapView:
         self._minimap_top = None if under is None else under.top
         self._minimap_span = None if under is None else (under.left, under.right)
         self.input.handle_mouse(center, minimap)
+        self._listen(center, top_left, bottom_right)
 
         draw_list = imgui.get_window_draw_list()
         draw_list.push_clip_rect(top_left, bottom_right, True)
@@ -824,8 +880,9 @@ class MapView:
         if self.selected is not None:
             consumers = self._consumers_of(self.selected)
             if consumers:
+                reach = hand_out_reach(self.constructions, self.selected, self.growth.year)
                 draw_hand_out(
-                    draw_list, marks, self.tile_map.grid, center, self.selected, consumers
+                    draw_list, marks, self.tile_map.grid, center, self.selected, consumers, reach
                 )
             draw_outline(
                 draw_list, marks, self.tile_map.grid, center, self.selected, SELECTED_COLOR
@@ -852,6 +909,38 @@ class MapView:
             self.minimap.draw(draw_list, minimap, textures, corners)
             draw_found_on_overview(draw_list, self.tile_map.grid, self.search, minimap)
         draw_list.pop_clip_rect()
+
+    def _listen(self, center: Vec2, top_left: Vec2, bottom_right: Vec2) -> None:
+        """Has sounds with a place heard from the part of the map on screen, quieter the further
+        out it is zoomed, and the trains heard setting off and paid."""
+        if not SOUND.on:
+            return
+        camera = self._marks_camera()
+        zoom = self.camera.zoom_level
+        loudness = max(QUIETEST_ZOOMED_OUT, (zoom + 1) / len(ZOOM_CELL_WIDTHS))
+
+        def to_screen(x: float, y: float) -> tuple[float, float]:
+            sx, sy = camera.to_screen(x, y, center)
+            return float(sx), float(sy)
+
+        SOUND.hear_from(heard_on_screen(to_screen, top_left, bottom_right, loudness))
+        self._hear_trains()
+
+    def _hear_trains(self) -> None:
+        """A whistle for a train setting off, and coins for one paid where it stopped."""
+        heard: dict[str, TrainHeard] = {}
+        for train in self.railway.trains:
+            now = TrainHeard(bool(train.path), train.arrivals, sum(c.load for c in train.cars))
+            before = self._heard_trains.get(train.name)
+            heard[train.name] = now
+            if before is None:
+                continue
+            arrived = now.arrivals != before.arrivals
+            if arrived and now.load < before.load and train.came_by[0]:
+                play("clink", at=train.came_by[0][-1])
+            if now.moving and (arrived or not before.moving) and not train.shed:
+                play("whistle", at=train.path[0])
+        self._heard_trains = heard
 
     def _draw_smooth_map(
         self, draw_list: imgui.ImDrawList, center: Vec2, top_left: Vec2, bottom_right: Vec2
