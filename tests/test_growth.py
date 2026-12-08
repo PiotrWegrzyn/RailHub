@@ -181,7 +181,7 @@ def test_a_sure_month_puts_up_a_house_for_every_land_cell_and_none_on_the_sea() 
 
 def test_small_chances_are_drawn_as_often_as_they_should_be() -> None:
     constructions = Constructions(make_map(40))
-    rare = replace(TOWNS, base=0.01 / CHANCE_UNIT, per_doubling=0.0, merges={}, land=Land())
+    rare = replace(TOWNS, base=0.01 / CHANCE_UNIT, own_pull=0.0, merges={}, land=Land())
     growth = Growth(constructions, only(rare))
     rng = np.random.default_rng(4)
 
@@ -419,10 +419,10 @@ def test_a_served_factory_breeds_by_its_own_kind_and_a_tenth_as_much_by_industry
     steel = industry * growth.rule.points[BuildingKind.STEEL_MILL][1]
     drawing = people + value + steel
     served = (SERVED_OWN_TIMES + SERVED_CATEGORY_SHARE) * value
-    raised = (breeding.spawn + breeding.per_doubling * served) * np.log2(1 + drawing)
+    coming = breeding.spawn * (1 + np.log2(1 + drawing))
     assert points == Points.INDUSTRY
     assert growth.chances(FACTORIES)[5, 5] == pytest.approx(
-        (breeding.spawn + raised) * FACTORIES.land.weights(tile_map)[5, 5]
+        coming * FACTORIES.land.weights(tile_map)[5, 5] + breeding.pull * served
     )
 
 
@@ -682,7 +682,7 @@ def test_served_buildings_add_their_points_by_the_square_of_how_served_to_their_
     chances = growth.chances(TOWNS)
     base = CHANCE_UNIT * TOWNS.base
     people = DRAWN_BY[Points.POPULATION][Points.POPULATION]
-    raised = (base + CHANCE_UNIT * TOWNS.per_doubling * share**2 * 4) * np.log2(1 + people * 4)
+    raised = (base + CHANCE_UNIT * TOWNS.own_pull * share**2 * 4) * np.log2(1 + people * 4)
     assert chances[5, 5] == pytest.approx(base + raised)
     assert chances[neighbour] == pytest.approx(neighbour_before)
 
@@ -714,7 +714,7 @@ def test_a_served_house_breeds_faster_the_more_people_live_around_it(around: int
 
     base = CHANCE_UNIT * TOWNS.base
     people = DRAWN_BY[Points.POPULATION][Points.POPULATION]
-    raised = (base + CHANCE_UNIT * TOWNS.per_doubling) * np.log2(1 + people * (1 + around))
+    raised = (base + CHANCE_UNIT * TOWNS.own_pull) * np.log2(1 + people * (1 + around))
     assert growth.chances(TOWNS)[5, 5] == pytest.approx(base + raised)
 
 
@@ -869,16 +869,16 @@ def test_bakeries_give_food_points_but_come_up_and_breed_like_works() -> None:
 
     assert (bread.own, sausage.own) == (Points.FOOD, Points.FOOD)
     assert bread.spawn == pytest.approx(CHANCE_UNIT * BAKERIES.base)
-    assert bread.per_doubling == pytest.approx(BREEDING_TIMES * bread.spawn)
-    assert sausage.per_doubling == pytest.approx(BREEDING_TIMES * sausage.spawn)
+    assert bread.pull == pytest.approx(BREEDING_TIMES * bread.spawn)
+    assert sausage.pull == pytest.approx(BREEDING_TIMES * sausage.spawn)
 
 
-def test_homes_are_pulled_to_towns_by_their_own_chance_per_doubling_not_their_base_chance() -> None:
+def test_homes_are_pulled_to_towns_by_their_own_chance_pull_not_their_base_chance() -> None:
     towns = breeding_of(TOWNS, POINTS)
 
-    pull = towns.per_doubling
+    pull = towns.pull
 
-    assert pull == pytest.approx(CHANCE_UNIT * TOWNS.per_doubling)
+    assert pull == pytest.approx(CHANCE_UNIT * TOWNS.own_pull)
     assert pull != pytest.approx(BREEDING_TIMES * CHANCE_UNIT * TOWNS.base)
 
 
@@ -900,7 +900,7 @@ def test_a_served_sawmill_breeds_sawmills_far_more_than_other_works() -> None:
     growth._count_served(Trade(cells, one, one, nothing, nothing))
 
     sawmill, other = (
-        (growth.chances(ladder)[5, 5] - before) / breeding_of(ladder, POINTS).per_doubling
+        (growth.chances(ladder)[5, 5] - before) / breeding_of(ladder, POINTS).pull
         for ladder, before in zip(ladders, unserved, strict=True)
     )
     own_and_category = SERVED_OWN_TIMES + SERVED_CATEGORY_SHARE
@@ -921,9 +921,19 @@ def test_a_big_furniture_maker_counts_as_furniture_makers_around_it() -> None:
 def test_the_land_weighs_a_kinds_coming_up_but_only_allows_its_breeding_or_not() -> None:
     coming, breeding = np.ones(3), np.full(3, 2.0)
 
-    chances = _on_land(coming, breeding, np.array([0.5, 6.0, 0.0]))
+    chances = _on_land(coming, breeding, np.array([0.5, 6.0, 0.0]), 1.0, False)
 
     assert chances.tolist() == [2.5, 8.0, 0.0]
+
+
+def test_what_keeps_buildings_away_cuts_the_breeding_of_homes_alone() -> None:
+    coming, breeding, land = np.ones(1), np.full(1, 2.0), np.ones(1)
+
+    works = _on_land(coming, breeding, land, 4.0, False)
+    homes = _on_land(coming, breeding, land, 4.0, True)
+
+    assert works.tolist() == [2.25]
+    assert homes.tolist() == [0.75]
 
 
 def test_airports_and_aircraft_factories_draw_each_other_strongly() -> None:

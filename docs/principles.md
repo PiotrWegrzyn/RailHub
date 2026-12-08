@@ -88,9 +88,13 @@ The ideas every change to the game should follow.
   then waits at the stations for their trains alone, and no station ever hands it out.
 - The demand at a station counts only what the buildings around it were left short of after the
   goods handed out on their own.
-- Buildings come up at their base chance anywhere the land allows, and breed by the square of how
-  satisfied they are, the more the more of what draws them stands around: half satisfied a quarter
-  as fast, at 150% more than twice as fast.
+- Buildings come up at their base chance anywhere the land allows, the likelier the more of what
+  draws them stands around, and breed by the square of how satisfied they are: half satisfied a
+  quarter as fast, at 150% more than twice as fast. What stands around decides where a building
+  first comes up, not how fast a satisfied one breeds, so a fed works grows as well in a town as
+  out of it. Only homes breed the more the more of what draws them stands around, so that they
+  gather into towns.
+- A steel mill kept 80% satisfied from 1850 grows into a mega one by about 2000.
 - Producers of what the land gives never starve to death; fields go only when a town grows over
   them. Homes starving for ten years die out, everything else after thirty.
 - A processor is satisfied only by what it makes and sells and by the bonus goods it builds
