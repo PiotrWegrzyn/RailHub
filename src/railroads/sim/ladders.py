@@ -593,8 +593,7 @@ FOOD_PLANTS = _merges(
 
 # Steel mills make steel from iron ore and coal, near mines and among other industry. Most come
 # from steel supply levels, where they are the only common kind, so their own chance is kept low:
-# the rare iron mines feed only a few, and the rest would stand starving. A mill fed well breeds
-# strongly: one kept 80% satisfied from 1850 grows into a mega one by about 2000.
+# the rare iron mines feed only a few, and the rest would stand starving.
 STEEL_MILLS = _merges(
     Ladder(
         kinds=(BuildingKind.STEEL_MILL,),
@@ -604,7 +603,6 @@ STEEL_MILLS = _merges(
             water={Terrain.RIVER: 1.5, Terrain.LAKE: 1.2, Terrain.SEA: 1.2},
         ),
         base=7,
-        own_pull=1000,
     )
 )
 
