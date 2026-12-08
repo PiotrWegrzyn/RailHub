@@ -2,17 +2,17 @@
 which cars, up to MAX_CARS, the train pulls on to the next one; each car carries one good, up to
 its car_size of it.
 
-At each stop a train unloads its cars into the station, freight to be handed out or carried on
-by another train and passengers and mail to go on their way, swaps them for that stop's cars and
-fills those from the station's stockpile and from freight the buildings around it have no use
-for. Freight remembers where it came from: it earns money only when buildings at another station
-take it, and back at its own station it just returns to the stockpile. Stations deal with the buildings around them once a month, when goods
-are shared out (railroads.sim.economy): they hand what trains brought to buildings within
-DELIVERY_RADIUS cells, and take every spare good made within COLLECTION_RADIUS cells into their
-stockpile, up to its cars' worth of each good (railroads.sim.station_goods). Each of the
-MAX_LEVEL levels a station is raised to widens both by a cell and adds LEVEL_CARS cars of room
-for each good, and each storage upgrade STORAGE_CARS. Every month each station costs its level's
-upkeep, the same for every station, rising every year.
+At each stop a train unloads its cars into the station, freight to be handed out or carried on by
+another train and passengers and mail to go on their way, swaps them for that stop's cars and fills
+those from the station's stockpile and from freight the buildings around it have no use for. Freight
+remembers where it came from: it earns money only when buildings at another station take it, and
+back at its own station it just returns to the stockpile. Stations deal with the buildings around
+them once a month, when goods are shared out (railroads.sim.economy): they hand what trains brought
+to buildings within DELIVERY_RADIUS cells, and take every spare good made within COLLECTION_RADIUS
+cells into their stockpile, up to its cars' worth of each good (railroads.sim.station_goods). Each
+of the MAX_LEVEL levels a station is raised to widens both by a cell and adds LEVEL_CARS cars of
+room for each good, and each storage upgrade a few more (storage_cars). Every month each station
+costs its level's upkeep, the same for every station, rising every year.
 
 Cargo earns money by the demand around the station that hands it out (railroads.sim.demand). Trains
 cost their engine's price, every car car_trip_price by its generation and size each time a train leaves a stop with it, and every
@@ -1042,7 +1042,8 @@ class Railway:
         return storage_price(self.station_goods(station).storage)
 
     def add_storage(self, station: Cell) -> bool:
-        """Adds STORAGE_CARS cars of room for each good to the station, if there is the cash."""
+        """Adds the next storage upgrade's cars of room for each good to the station
+        (StationGoods.next_storage), if there is the cash."""
         price = self.storage_price(station)
         if not self.finances.pay(price, "station upgrades"):
             return False

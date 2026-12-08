@@ -1,13 +1,13 @@
 """What a station holds: goods trains brought, waiting to be handed out, its stockpile of spare
-goods from around it and passengers and mail waiting for trains, and goods reserved for the
-player's trains, which it never hands out: the player's part of what their buildings with
-reserved goods make, and of what any of their buildings make while a train waits here to load
-it (railroads.sim.economy). The station holds each good, gathered and brought together, up to
-its cars' worth: LEVEL_CARS cars for each of its levels and STORAGE_CARS for each storage upgrade,
-each car one of the era's cars for that good (railroads.sim.trains.car_size), so one good piling
-up leaves the others their room and stations hold more as bigger cars come in. Passengers and
-mail count the same way in coaches and mail vans, and wait only a month before the next month's
-come in their place."""
+goods from around it and passengers and mail waiting for trains, and goods reserved for the player's
+trains, which it never hands out: the player's part of what their buildings with reserved goods
+make, and of what any of their buildings make while a train waits here to load it
+(railroads.sim.economy). The station holds each good, gathered and brought together, up to its cars'
+worth: LEVEL_CARS cars for each of its levels and what its storage upgrades add (storage_cars), each
+car one of the era's cars for that good (railroads.sim.trains.car_size), so one good piling up
+leaves the others their room and stations hold more as bigger cars come in. Passengers and mail
+count the same way in coaches and mail vans, and wait only a month before the next month's come in
+their place."""
 
 from collections.abc import Mapping
 from dataclasses import dataclass, field
@@ -16,10 +16,17 @@ from railroads.sim.clock import QUARTER
 from railroads.sim.goods import TRAVELLERS, Good
 from railroads.sim.trains import BASE_GENERATION, Parcels, car_size, take_parcels
 
-# How many cars of each good a station holds for each of its levels, and each storage upgrade
-# adds.
+# How many cars of each good a station holds for each of its levels, and each of its first
+# STORAGE_STEP storage upgrades adds; every STORAGE_STEP upgrades after add a car more each.
 LEVEL_CARS = 5
 STORAGE_CARS = 2
+STORAGE_STEP = 3
+
+
+def storage_cars(upgrade: int) -> int:
+    """How many cars of each good a station's storage upgrade adds, the first counted as 0:
+    STORAGE_CARS for the first STORAGE_STEP, then a car more for every STORAGE_STEP after."""
+    return STORAGE_CARS + upgrade // STORAGE_STEP
 
 
 @dataclass
@@ -57,7 +64,12 @@ class StationGoods:
     @property
     def cars(self) -> int:
         """How many cars of each good the station holds."""
-        return LEVEL_CARS * self.level + STORAGE_CARS * self.storage
+        return LEVEL_CARS * self.level + sum(storage_cars(n) for n in range(self.storage))
+
+    @property
+    def next_storage(self) -> int:
+        """How many cars of each good the station's next storage upgrade adds."""
+        return storage_cars(self.storage)
 
     def car(self, good: Good) -> float:
         """How much of a good one car of the era carries."""

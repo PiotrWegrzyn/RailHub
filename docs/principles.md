@@ -75,8 +75,9 @@ The ideas every change to the game should follow.
   first, buildings as near sharing by how short they are, but without the falloff within its
   delivery reach. Where a starving building stands decides whether it is fed.
 - A station not joined by track to another station gathers and hands out nothing.
-- A station holds each good up to its cars' worth: 5 cars of it for each level and 2 for each
-  storage upgrade, counted in the era's cars for that good, so stations hold more as cars grow.
+- A station holds each good up to its cars' worth: 5 cars of it for each level and 2 for each of
+  its first three storage upgrades, a car more for every three after (3, then 4), counted in the
+  era's cars for that good, so stations hold more as cars grow.
 - The player can buy shares of buildings, a thousand to a building, traded 100, 200 or 600 at a
   time. With 60% of a building's shares the player controls it: a big gold dollar hangs over it and
   only then do limestone and machinery work on it, on all of it; more

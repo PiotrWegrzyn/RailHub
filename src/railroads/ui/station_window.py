@@ -1,13 +1,13 @@
-"""The station window, opened by right clicking a station, built from the style kit
-(railroads.ui.kit): under its name its level, its town and a button showing the trains calling
-there; a table of what it holds, what the buildings it gathers from make and what the buildings
-it hands out to want, each as a bar; the kinds of buildings it hands goods out to, as placing it
-shows (railroads.ui.station_preview); and buttons raising its level, adding storage and moving it.
-Its facilities slide out of its side in a drawer, with what each costs a month and buttons putting
-up the others."""
+"""The station window, opened by clicking a station: a full-screen kit window (railroads.ui.kit)
+titled with the station's name and level. On its left the goods table, a row for each good the
+station holds, the buildings it gathers from make or the buildings it hands out to want: how much it
+holds of the most it can, what is made around and what is wanted, each sortable. On its right its
+town, its reach and how many of the era's cars of each good it holds, the trains calling there, the
+kinds of buildings it hands goods out to and its facilities, with the buttons raising its level,
+adding storage and moving it always in view at their foot."""
 
-from collections.abc import Callable, Mapping
-from dataclasses import dataclass, field, replace
+from collections.abc import Callable
+from dataclasses import dataclass, field
 
 from imgui_bundle import icons_fontawesome_4 as fa
 from imgui_bundle import imgui
@@ -32,34 +32,43 @@ from railroads.sim.finance import STATION_PRICE
 from railroads.sim.goods import Good, Need
 from railroads.sim.grids import Cell
 from railroads.sim.railway import MAX_LEVEL, PLATFORM_REACH, REACH_LEVEL, Railway
-from railroads.sim.station_goods import STORAGE_CARS, StationGoods
+from railroads.sim.station_goods import LEVEL_CARS, STORAGE_CARS, STORAGE_STEP, StationGoods
 from railroads.sim.station_trade import StationPreview
 from railroads.sim.trains import amount_of
 from railroads.ui import kit
 from railroads.ui.demand_view import demand_tooltip, draw_demand_line
 from railroads.ui.glyphs import Glyph
-from railroads.ui.ornate import above_footer, hover_card, keep_in_front
-from railroads.ui.palette import CHERRY, HELD_FILL, MADE_FILL, MET_FILL, MUTED
+from railroads.ui.ornate import hover_card, keep_in_front
+from railroads.ui.palette import CHERRY, HAIRLINE, HELD_FILL, MADE_FILL, MET_FILL, MUTED
 from railroads.ui.station_preview import preview_lines
-from railroads.ui.stations_window import SHOWN_AMOUNT
+from railroads.ui.station_stock import SHOWN_AMOUNT, GoodsRow, goods_rows
 from railroads.ui.theme import (
     BRASS,
     LIST_TABLE_FLAGS,
-    SIDE_WINDOW_POS,
     colored,
     good_icon,
     goods_inline,
+    rgba_u32,
     tip,
     town_tint,
+    window_top,
 )
-from railroads.words import dollars
+from railroads.words import dollars, plural
 
-WINDOW_WIDTH = 560.0
-DRAWER_WIDTH = 400.0
-# How wide the button at a facility's right in the drawer is.
+# The hover card's width, and the room the right side of the window takes: a share of the window,
+# but no narrower or wider than these.
+CARD_WIDTH = 560.0
+SIDE_SHARE = 0.34
+SIDE_LEAST = 300.0
+SIDE_MOST = 460.0
+# The room between the window's two sides.
+SIDE_GAP = 18.0
+# How wide the button at a facility's right is.
 BUTTON_WIDTH = 112.0
 # Where a line of the station's summary goes on after the icon heading it.
 LABEL_WIDTH = 30.0
+# How many trains calling there the window names before counting the rest.
+TRAINS_NAMED = 8
 UNJOINED = "Not joined by track to another station: it gathers and hands out nothing"
 TOWN_HELP = (
     "Passengers and mail only board for a stop in another town, so two stations in one town "
@@ -74,16 +83,15 @@ FACILITIES_HELP = (
 )
 
 
-# The goods table's columns: their heads and widths, the name's stretching over what is left.
+# The goods table's columns: their heads and their widths as shares of the table, the goods'
+# stretching over what is left.
 GOODS_COLUMNS = (
-    ("Good", 1.0),
-    ("Stockpile", 104.0),
-    ("Supply", 104.0),
-    ("Demand", 104.0),
+    ("Good", 0.0),
+    ("Stockpile", 0.2),
+    ("Supply", 0.2),
+    ("Demand", 0.2),
 )
 NAME, STOCKPILE, SUPPLY, DEMAND = range(len(GOODS_COLUMNS))
-# How many rows of goods the table shows before it scrolls.
-GOODS_ROWS = 10
 GOODS_TIPS = (
     "",
     (
@@ -100,7 +108,7 @@ GOODS_TIPS = (
         "mail they send. Each unit they take earns its freight"
     ),
 )
-# Each facility's icon in the drawer, from the icon font or drawn where it has none.
+# Each facility's icon, from the icon font or drawn where it has none.
 FACILITY_ICONS: dict[Facility, str | Glyph] = {
     Facility.ENGINE_SHED: chr(0xF015),
     Facility.SAND_TOWER: chr(0xF0E4),
@@ -117,9 +125,8 @@ class StationWindow:
     # The column the goods table is sorted by and whether from the top down.
     sorted_by: int = DEMAND
     descending: bool = True
-    # Whether the kinds of buildings it hands out to are listed, and its facilities' drawer out.
+    # Whether the kinds of buildings it hands out to are listed.
     reached_open: bool = False
-    facilities_open: bool = False
     # What the buildings around the station shown made last month and could make, kept with the
     # station and the month's trade it was worked out for.
     _made: dict[Good, tuple[float, float]] = field(default_factory=dict)
@@ -141,24 +148,35 @@ class StationWindow:
         `add_platform` lets the player choose where a platform goes, which raising a station to
         a level that allows one does at once, `add_facility` where a facility goes, `rebuilt`
         redraws the cells where what is built changed, as raising an engine shed does, and
-        `show_trains` opens the list of the trains calling there. Its buttons raising, enlarging
-        and moving the station stay in view at its foot."""
+        `show_trains` opens the list of the trains calling there. Looking at the station on the
+        map closes the window, which would cover it."""
         station = self.station
         if station is None:
             return
         if station not in railway.stations():
             self.station = None
             return
-        imgui.set_next_window_pos(SIDE_WINDOW_POS, imgui.Cond_.first_use_ever.value)
-        imgui.set_next_window_size_constraints((WINDOW_WIDTH, 0), (WINDOW_WIDTH, 2000))
+        display = imgui.get_io().display_size
+        top = window_top()
+        imgui.set_next_window_pos((0.0, top))
+        imgui.set_next_window_size((display.x, display.y - top))
+        flags = (
+            imgui.WindowFlags_.no_move.value
+            | imgui.WindowFlags_.no_resize.value
+            | imgui.WindowFlags_.no_collapse.value
+            | imgui.WindowFlags_.no_saved_settings.value
+            | imgui.WindowFlags_.no_scrollbar.value
+            | imgui.WindowFlags_.no_scroll_with_mouse.value
+        )
         level = railway.level(station)
+        looked = []
         expanded, still_open = kit.begin_window(
             f"{railway.name_of(station)}###station",
             fa.ICON_FA_BUILDING,
-            imgui.WindowFlags_.always_auto_resize.value,
+            flags,
             lamps=(level, MAX_LEVEL),
             subtitle=f"Station  \u00b7  level {level} of {MAX_LEVEL}",
-            buttons=[(fa.ICON_FA_CROSSHAIRS, "Look at it on the map", lambda: look_at(station))],
+            buttons=[(fa.ICON_FA_CROSSHAIRS, "Look at it on the map", lambda: looked.append(1))],
         )
         keep_in_front()
         if expanded:
@@ -168,25 +186,41 @@ class StationWindow:
                 if railway.platforms_left(cell):
                     add_platform(cell)
 
-            with above_footer("##station body", _footer_height(railway, station)):
-                _draw_lines(railway, station, show_trains)
-                self._draw_goods(railway, station)
-                if preview is not None:
-                    self._draw_reached(preview(station))
-                self._draw_facilities_row(railway, station)
+            room = imgui.get_content_region_avail()
+            side = min(max(room.x * SIDE_SHARE, SIDE_LEAST), SIDE_MOST)
+            imgui.begin_child("##goods side", (room.x - side - SIDE_GAP, room.y))
+            self._draw_goods(railway, station)
+            imgui.end_child()
+            low = imgui.get_item_rect_max()
+            line_x = low.x + SIDE_GAP / 2
+            imgui.get_window_draw_list().add_line(
+                (line_x, low.y - room.y + 4), (line_x, low.y - 4), rgba_u32(HAIRLINE), 1.0
+            )
+            imgui.same_line(0, SIDE_GAP)
+            imgui.begin_child("##station side", (side, room.y))
+            footer = _footer_height(railway, station)
+            imgui.begin_child("##station info", (0, imgui.get_content_region_avail().y - footer))
+            _draw_lines(railway, station)
+            _draw_holds(railway, station)
+            _draw_trains(railway, station, show_trains)
+            if preview is not None:
+                self._draw_reached(preview(station))
+            _draw_facilities(railway, station, add_facility, rebuilt)
+            imgui.end_child()
             _draw_footer(railway, station, raised, move, add_platform)
-        beside = kit.window_rect()
+            imgui.end_child()
         kit.end_window()
-        if not still_open:
+        if looked:
+            look_at(station)
             self.station = None
-            self.facilities_open = False
-        elif expanded and self.facilities_open:
-            self._draw_drawer(railway, station, beside, add_facility, rebuilt)
+        elif not still_open:
+            self.station = None
 
     def _draw_reached(self, preview: StationPreview) -> None:
         """A row opening the list of the kinds of buildings the station hands goods out to."""
         lines = preview_lines(preview)
-        label = f"Gives to {len(lines)} kinds of buildings"
+        kit.section("Hands goods out to")
+        label = f"{len(lines)} {plural('kind', len(lines))} of buildings"
         if kit.arrow_row(label, "##reached", opened=self.reached_open):
             self.reached_open = not self.reached_open
         if self.reached_open:
@@ -194,70 +228,39 @@ class StationWindow:
                 imgui.bullet_text(line)
             if not lines:
                 imgui.text_disabled("no buildings")
-
-    def _draw_facilities_row(self, railway: Railway, station: Cell) -> None:
-        """A row sliding the drawer of the station's facilities out, and in again."""
-        built = railway.facilities_at(station)
-        count = f"{len(built)} of {len(FACILITY_USES)}"
-        if kit.arrow_row("Facilities", "##facilities", count, opened=self.facilities_open):
-            self.facilities_open = not self.facilities_open
-        tip(FACILITIES_HELP)
-
-    def _draw_drawer(
-        self,
-        railway: Railway,
-        station: Cell,
-        beside: tuple[imgui.ImVec2, imgui.ImVec2],
-        add: Callable[[Cell, Facility], None],
-        rebuilt: Callable[[set[Cell]], None],
-    ) -> None:
-        """The drawer of the station's facilities, beside the window, level with its top."""
-        built = railway.facilities_at(station)
-        count = f"{len(built)} of {len(FACILITY_USES)}"
-        shown, still_open = kit.begin_drawer(
-            "Facilities", "station facilities", count, beside, DRAWER_WIDTH
-        )
-        keep_in_front()
-        if shown:
-            _draw_facilities(railway, station, add, rebuilt)
-        kit.end_drawer()
-        if not still_open:
-            self.facilities_open = False
+        imgui.spacing()
 
     def _draw_goods(self, railway: Railway, station: Cell) -> None:
-        """The goods table: a row for each good the station holds and each need the buildings
-        around have, with a bar for how much it holds of the most it can and one for how much they
-        took this month of what they want a month; a click on a column's head sorts by it, by
-        what they still want at first."""
-        kit.section("Goods")
+        """The goods table: a row for each good the station holds and each need
+        the buildings around have, with its stockpile in cars, what is made around of what could
+        be and what was taken of what is wanted; a click on a column's head sorts by it, by what
+        they still want at first."""
         goods = railway.station_goods(station)
         rows = goods_rows(
             goods, railway.station_demand(station), self._made_around(railway, station)
         )
         if not rows:
-            imgui.text_disabled("Nothing is held or wanted around it.")
+            imgui.text_disabled("Nothing is held, made or wanted around it.")
             return
         flags = (
             LIST_TABLE_FLAGS
             | imgui.TableFlags_.sortable.value
             | imgui.TableFlags_.borders_outer_h.value
         )
-        pitch = imgui.get_frame_height() + 2 * imgui.get_style().cell_padding.y
-        header = imgui.get_text_line_height() + 2 * imgui.get_style().cell_padding.y
-        height = header + min(len(rows), GOODS_ROWS) * pitch + 2
-        if not imgui.begin_table("goods", len(GOODS_COLUMNS), flags, (0.0, height)):
+        width = imgui.get_content_region_avail().x
+        if not imgui.begin_table("goods", len(GOODS_COLUMNS), flags, (0.0, 0.0)):
             return
         imgui.table_setup_scroll_freeze(0, 1)
-        for number, (title, width) in enumerate(GOODS_COLUMNS):
-            own = (
+        widths = _column_widths(width)
+        for number, (title, _) in enumerate(GOODS_COLUMNS):
+            own = imgui.TableColumnFlags_.prefer_sort_descending.value | (
                 imgui.TableColumnFlags_.width_stretch.value
                 if number == NAME
                 else imgui.TableColumnFlags_.width_fixed.value
-                | imgui.TableColumnFlags_.prefer_sort_descending.value
             )
             if number == DEMAND:
                 own |= imgui.TableColumnFlags_.default_sort.value
-            imgui.table_setup_column(title, own, width)
+            imgui.table_setup_column(title, own, widths[number])
         _goods_headers(goods)
         specs = imgui.table_get_sort_specs()
         if specs is not None and specs.specs_count:
@@ -285,20 +288,28 @@ class StationWindow:
         return self._made
 
 
-def _draw_lines(railway: Railway, station: Cell, show_trains: Callable[[Cell], None]) -> None:
+def _column_widths(width: float) -> list[float]:
+    """How wide the goods table's columns are in a table `width` wide: each its share, but at least
+    as wide as its head, the goods' stretching over the rest."""
+    return [
+        max(width * share, imgui.calc_text_size(title.upper()).x + 28) if number else 1.0
+        for number, (title, share) in enumerate(GOODS_COLUMNS)
+    ]
+
+
+def _draw_lines(railway: Railway, station: Cell) -> None:
     """Any warning, then the station's town, in its colour on the Towns lens, with the stations
-    of the player's sharing it, and a button showing the trains calling there."""
+    of the player's sharing it."""
     if warning := station_warning(railway, station):
         imgui.push_text_wrap_pos(0.0)
         imgui.push_style_color(imgui.Col_.text, imgui.ImVec4(*CHERRY))
         imgui.text(f"{fa.ICON_FA_EXCLAMATION_TRIANGLE}  {warning}")
         imgui.pop_style_color()
         imgui.pop_text_wrap_pos()
-    imgui.align_text_to_frame_padding()
-    imgui.text_disabled(fa.ICON_FA_USERS)
-    tip("Its town")
-    imgui.same_line(0, 8)
+        imgui.spacing()
+    kit.section("Town")
     town = railway.town_of(station)
+    imgui.align_text_to_frame_padding()
     if town:
         kit.dot(town_tint(town, 1.0))
         imgui.same_line(0, 6)
@@ -307,82 +318,87 @@ def _draw_lines(railway: Railway, station: Cell, show_trains: Callable[[Cell], N
             for other in railway.stations()
             if other != station and railway.town_of(other) == town
         ]
-        imgui.text(f"Town shared with {', '.join(others)}" if others else "Its own town")
+        imgui.push_text_wrap_pos(imgui.get_cursor_pos_x() + imgui.get_content_region_avail().x - 24)
+        imgui.text(f"Shared with {', '.join(others)}" if others else "Its own town")
+        imgui.pop_text_wrap_pos()
         kit.help_mark(TOWN_HELP)
     else:
         imgui.text("No town: nobody here sends passengers")
-    calling = sum(1 for train in railway.trains if any(s.cell == station for s in train.stops))
-    label = f"{fa.ICON_FA_TRAIN}  Show"
-    width = imgui.calc_text_size(label).x + 2 * kit.BUTTON_PADDING[0]
-    imgui.same_line()
-    imgui.set_cursor_pos_x(imgui.get_cursor_pos_x() + imgui.get_content_region_avail().x - width)
-    imgui.begin_disabled(not calling)
-    if kit.button(label, (width, 0)):
-        show_trains(station)
-    imgui.end_disabled()
-    what = (
-        f"The {calling} {'train' if calling == 1 else 'trains'} calling here, in the trains window"
-    )
-    tip(what if calling else "No train calls here yet", disabled=True)
     imgui.spacing()
 
 
-@dataclass(frozen=True)
-class GoodsRow:
-    """A good in the goods table, or a need the buildings around have, such as food, which any
-    good of its kind meets: how much the station holds of it and the most it can, how much the
-    buildings it gathers from made of it last month and could make, and how much the buildings
-    it hands out to took of it this month and want a month."""
+def _draw_holds(railway: Railway, station: Cell) -> None:
+    """How far round it the station hands goods out and gathers them, and how many cars of each
+    good it holds, as three small cards."""
+    kit.section("Reach and room")
+    delivery, collection = railway.reach(station)
+    goods = railway.station_goods(station)
+    gap = imgui.get_style().item_spacing.x
+    width = (imgui.get_content_region_avail().x - 2 * gap) / 3
+    kit.stat_tile(
+        chr(0xF08B),
+        "Gives",
+        f"{delivery} {plural('cell', delivery)}",
+        width,
+        "How many cells round it, and round each of its platforms, it hands goods out to",
+    )
+    imgui.same_line()
+    kit.stat_tile(
+        chr(0xF090),
+        "Gathers",
+        f"{collection} {plural('cell', collection)}",
+        width,
+        "How many cells round it, and round each of its platforms, it gathers spare goods from",
+    )
+    imgui.same_line()
+    kit.stat_tile(
+        fa.ICON_FA_CUBES,
+        "Holds",
+        f"{goods.cars}",
+        width,
+        f"Cars of each good, counted in the era's car for it: {LEVEL_CARS} for each level, and "
+        f"{STORAGE_CARS} for each of the first {STORAGE_STEP} storage upgrades, a car more for "
+        f"every {STORAGE_STEP} after. A new era's bigger cars hold more",
+        wagons=True,
+    )
+    imgui.spacing()
 
-    key: Good | Need
-    held: float = 0.0
-    limit: float = 0.0
-    made: float = 0.0
-    could_make: float = 0.0
-    met: float = 0.0
-    wanted: float = 0.0
 
-    @property
-    def left(self) -> float:
-        """How much more of it the buildings around take this month."""
-        return max(0.0, self.wanted - self.met)
-
-
-def goods_rows(
-    goods: StationGoods, demand: StationDemand, made: Mapping[Good, tuple[float, float]]
-) -> list[GoodsRow]:
-    """A row for each good held, made around or wanted, also what was only left here, a good
-    and the need of its own name sharing one."""
-    rows: dict[Good | Need, GoodsRow] = {}
-
-    def key_of(good: Good) -> Good | Need:
-        try:
-            return Need(good.value)
-        except ValueError:
-            return good
-
-    for good, amount in {**goods.freight(), **goods.waiting()}.items():
-        if amount >= SHOWN_AMOUNT:
-            key = key_of(good)
-            rows[key] = GoodsRow(key, held=amount, limit=goods.limit(good))
-    for good, (amount, most) in made.items():
-        if most >= SHOWN_AMOUNT:
-            key = key_of(good)
-            rows[key] = replace(rows.get(key, GoodsRow(key)), made=amount, could_make=most)
-    for need, capacity in demand.capacity.items():
-        if capacity >= SHOWN_AMOUNT:
-            record = demand.record(need)
-            rows[need] = replace(rows.get(need, GoodsRow(need)), met=record.met, wanted=capacity)
-    return list(rows.values())
+def _draw_trains(railway: Railway, station: Cell, show_trains: Callable[[Cell], None]) -> None:
+    """The trains calling at the station by name, and a button showing them in the trains
+    window."""
+    calling = [train for train in railway.trains if any(s.cell == station for s in train.stops)]
+    kit.section("Trains calling")
+    if not calling:
+        imgui.text_disabled("No train calls here yet")
+        imgui.spacing()
+        return
+    label = f"{fa.ICON_FA_TRAIN}  Show"
+    width = imgui.calc_text_size(label).x + 2 * kit.BUTTON_PADDING[0]
+    top = imgui.get_cursor_pos()
+    imgui.set_cursor_pos_x(top.x + imgui.get_content_region_avail().x - width)
+    if kit.button(label, (width, 0)):
+        show_trains(station)
+    tip(f"The {len(calling)} {plural('train', len(calling))} calling here, in the trains window")
+    imgui.set_cursor_pos(top)
+    imgui.push_text_wrap_pos(imgui.get_cursor_pos_x() + imgui.get_content_region_avail().x - width)
+    imgui.align_text_to_frame_padding()
+    for train in calling[:TRAINS_NAMED]:
+        imgui.text(f"{fa.ICON_FA_TRAIN}  {train.name}")
+    if len(calling) > TRAINS_NAMED:
+        imgui.text_disabled(f"and {len(calling) - TRAINS_NAMED} more")
+    imgui.pop_text_wrap_pos()
+    imgui.spacing()
 
 
 def sort_goods(rows: list[GoodsRow], column: int, descending: bool) -> list[GoodsRow]:
-    """Rows sorted by a column, names alphabetically, the stockpile by what it holds, the supply
-    by what was made and the demand by what is still wanted this month; ties by name."""
+    """Rows sorted by a column, the goods by name, the stockpile by how much of its room it holds,
+    the supply by what was made and the demand by what is still wanted this month; ties by
+    name."""
     by_name = sorted(rows, key=lambda row: row.key.value)
     keys: dict[int, Callable[[GoodsRow], object]] = {
         NAME: lambda row: row.key.value,
-        STOCKPILE: lambda row: row.held,
+        STOCKPILE: lambda row: row.fullness,
         SUPPLY: lambda row: row.made,
         DEMAND: lambda row: row.left,
     }
@@ -396,11 +412,11 @@ def _goods_headers(goods: StationGoods) -> None:
     imgui.push_style_color(imgui.Col_.text, imgui.ImVec4(*MUTED))
     for number, (title, _) in enumerate(GOODS_COLUMNS):
         imgui.table_set_column_index(number)
-        imgui.table_header(title.upper() if number else title)
+        imgui.table_header(title.upper())
         if GOODS_TIPS[number]:
             extra = ""
             if number == STOCKPILE:
-                extra = f". It holds {goods.cars} cars of each good"
+                extra = f". It has room for {goods.cars} of the era's cars of each good"
             tip(GOODS_TIPS[number] + extra)
     imgui.pop_style_color()
 
@@ -415,8 +431,17 @@ def _goods_row(row: GoodsRow, demand: StationDemand) -> None:
     imgui.table_set_column_index(STOCKPILE)
     if row.limit:
         kit.bar(row.held, row.limit, HELD_FILL)
-        if row.held >= row.limit - SHOWN_AMOUNT:
-            tip("All it can hold: more storage lets it gather more")
+        if imgui.is_item_hovered():
+            imgui.begin_tooltip()
+            imgui.text(f"{row.held:,.0f} of {row.limit:,.0f}")
+            cars = round(row.limit / row.car)
+            imgui.text_disabled(
+                f"Room for {cars} {plural('car', cars)} of the era's, "
+                f"each carrying {amount_of(row.key_good, row.car)}"
+            )
+            if row.held >= row.limit - SHOWN_AMOUNT:
+                imgui.text_disabled("All it can hold: more storage lets it gather more")
+            imgui.end_tooltip()
     else:
         kit.none_mark()
     imgui.table_set_column_index(SUPPLY)
@@ -471,13 +496,13 @@ def _draw_footer(
     half = (imgui.get_content_region_avail().x - imgui.get_style().item_spacing.x) / 2
     goods = railway.station_goods(station)
     storage_price = railway.storage_price(station)
-    storage = f"{fa.ICON_FA_PLUS}  Storage  {dollars(storage_price)}"
-    detail = (
-        f"+{STORAGE_CARS} cars of each good: it holds {goods.cars} cars of each now, "
-        f"{goods.cars + STORAGE_CARS} after"
-    )
+    adds = goods.next_storage
+    before = f"Storage  +{adds}"
+    storage = f"{before}{kit.wagon_room()}{dollars(storage_price)}"
+    detail = f"+{adds} cars of each good, {goods.cars + adds} in all"
     if _priced_button(storage, railway.finances.can_afford(storage_price), detail, half):
         railway.add_storage(station)
+    kit.wagon_after(before, storage)
     imgui.same_line()
     label = f"{fa.ICON_FA_ARROWS_ALT}  Move  {dollars(STATION_PRICE)}+"
     if _priced_button(
@@ -512,7 +537,7 @@ def draw_station_summary(railway: Railway, station: Cell) -> None:
 
 def draw_station_card(railway: Railway, station: Cell, top_left: tuple[float, float]) -> None:
     """The station's name and summary in a card below the map's status strip."""
-    with hover_card("##station card", top_left, WINDOW_WIDTH) as shown:
+    with hover_card("##station card", top_left, CARD_WIDTH) as shown:
         if shown:
             colored(BRASS, railway.name_of(station))
             imgui.separator()
@@ -542,11 +567,14 @@ def _draw_facilities(
     add: Callable[[Cell, Facility], None],
     rebuilt: Callable[[set[Cell]], None] = lambda _: None,
 ) -> None:
-    """A row for each facility in the drawer: its icon, name and what it does, the good it uses
-    with what that costs a month, and at its right a button putting it up, or what it waits
-    for; one standing has a button closing it, and the engine shed one raising its level."""
+    """The facilities' head with how many stand, then a row for each: its icon, name and what it
+    does, the good it uses with what that costs a month, and at its right a button putting it up,
+    or what it waits for; one standing has a button closing it, and the engine shed one raising
+    its level."""
     built = railway.facilities_at(station)
     level = railway.level(station)
+    kit.section(f"Facilities  {len(built)} of {len(FACILITY_USES)}")
+    tip(FACILITIES_HELP)
     for number, (facility, (good, amount)) in enumerate(FACILITY_USES.items()):
         imgui.push_id(facility.name)
         if number:

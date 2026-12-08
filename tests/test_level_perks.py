@@ -1,4 +1,4 @@
-from railroads.sim.level_perks import LevelPerk, Perk, perks
+from railroads.sim.level_perks import LevelPerk, Perk, era_brings, perks
 from railroads.sim.tiles import Board, Tile
 
 
@@ -35,3 +35,10 @@ def test_a_levels_perks_come_anew_each_time_they_are_asked_for() -> None:
     again = perks(Board.SUPPLY, Tile.FARMING, 12)
 
     assert again == [LevelPerk(Perk.ENGINE, "New engine for sale: 0-6-2 tank engine")]
+
+
+def test_an_era_says_what_it_brings_starting_with_a_capital() -> None:
+    text = era_brings(3)
+
+    assert text.startswith("Wagons of generation 3")
+    assert text.endswith("New buildings: power plant.")

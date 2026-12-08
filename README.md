@@ -1602,7 +1602,7 @@ the cells in it with a building that needs any of them. Clicking a station, left
 right, opens the station instead: its level and reach, its stockpile, waiting passengers and mail, demand and
 the trains that call there, with its reach shaded on the map. There it can be raised a level,
 up to level 5 (see the money above), each level up to level 3 handing goods out and gathering them one
-cell further (from 1 and 3 cells up to 3 and 5) and each one above it adding a platform, and given more storage, 2 more cars of every good each time,
+cell further (from 1 and 3 cells up to 3 and 5) and each one above it adding a platform, and given more storage, 2 more cars of every good each time for the first three, then 3 for the next three, 4 for the three after and so on,
 the first for $10,000 and each next one for twice the last.
 
 The bar also opens the Trains window (T) and the Stations window (S). The Trains window lists
@@ -1699,8 +1699,8 @@ buildings within its reach (1 cell at the first level), nearest first, earning f
 unit, and takes the spare goods no building took that buildings made within 3 cells into its
 stockpile, for trains or to hand out the next month; goods handed out on their own earn the player
 nothing. A station on its own, with no track
-to another, does nothing. A station holds each good up to its cars' worth, 5 cars for each level and 2 for each storage
-upgrade, each car the era's car for that good (a level 1 station holds 5 cars of coal, 445 units
+to another, does nothing. A station holds each good up to its cars' worth, 5 cars for each level and 2 for each of the first three storage
+upgrades, a car more for every three after, each car the era's car for that good (a level 1 station holds 5 cars of coal, 445 units
 in 1850), what trains brought and what it gathered together, so
 one good piling up never blocks the others; a train unloads only what fits and keeps the rest aboard if its next leg pulls a car for that good,
 otherwise the rest is lost. Goods a train brought beyond what the area can use in a month can be
