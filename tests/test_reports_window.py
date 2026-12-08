@@ -12,7 +12,9 @@ from railroads.sim.tiles import PRICE_LEVEL, Tile, Tiles
 from railroads.ui.reports_window import (
     MOST_YEAR_TICKS,
     ReportsWindow,
+    bar_part_at,
     books_rows,
+    by_total,
     from_nothing,
     period_name,
     price_rows,
@@ -76,6 +78,38 @@ def test_with_nothing_delivered_the_report_holds_only_this_year() -> None:
     assert shown.goods == []
     assert shown.cars.shape == (0, 1)
     assert shown.years == [1850]
+
+
+def test_the_key_lists_every_good_delivered_the_most_cars_first() -> None:
+    history = History()
+    history.deliver(1901, Good.WHEAT, 2)
+    history.deliver(1901, Good.PASSENGERS, 4)
+    history.deliver(1902, Good.PASSENGERS, 3)
+    history.deliver(1902, Good.COAL, 5)
+
+    totals = by_total(report(history, 1902, stations=1, population=10))
+
+    assert totals == [(Good.PASSENGERS, 7.0), (Good.COAL, 5.0), (Good.WHEAT, 2.0)]
+
+
+@pytest.mark.parametrize(
+    ("x", "y", "found"),
+    [
+        (1903.0, 0.5, (1903, Good.COAL)),
+        (1903.2, 2.5, (1903, Good.WOOL)),
+        (1903.0, 3.5, (1903, None)),
+        (1902.5, 1.0, None),
+        (1899.0, 1.0, None),
+    ],
+)
+def test_a_point_on_the_deliveries_chart_finds_the_good_whose_part_of_the_bar_it_is_on(
+    x: float, y: float, found: tuple[int, Good | None] | None
+) -> None:
+    shown = report(made_history(), 1903, stations=4, population=150)
+
+    part = bar_part_at(shown, x, y)
+
+    assert part == found
 
 
 @pytest.mark.parametrize("history", [made_history(), History()])
