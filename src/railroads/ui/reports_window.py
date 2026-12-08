@@ -24,7 +24,9 @@ from railroads.sim.fuel_market import Fuel, FuelMarket, FuelMonth, electrified
 from railroads.sim.goods import Good
 from railroads.sim.stats import History
 from railroads.sim.tiles import TILE_GOODS, Tile, Tiles
+from railroads.ui import kit
 from railroads.ui.ornate import begin_ornate, end_ornate
+from railroads.ui.palette import INK
 from railroads.ui.theme import (
     BRASS,
     DOT,
@@ -35,10 +37,12 @@ from railroads.ui.theme import (
     TEXT_DIM,
     Rgba,
     colored,
+    colour_key,
+    rgba_u32,
     tip,
     window_top,
 )
-from railroads.words import dollars
+from railroads.words import dollars, plural
 
 WINDOW_SIZE = (720.0, 640.0)
 PLOT_HEIGHT = 180.0
@@ -92,6 +96,32 @@ def report(
         [known[y][1] for y in years],
         [y for y in years if begun is None or y >= begun],
     )
+
+
+def by_total(shown: Report) -> list[tuple[Good, float]]:
+    """The goods delivered and their cars over all the years shown, the most first."""
+    totals = shown.cars.sum(axis=1).tolist()
+    return sorted(zip(shown.goods, totals, strict=True), key=lambda pair: -pair[1])
+
+
+def bar_part_at(shown: Report, x: float, y: float) -> tuple[int, Good | None] | None:
+    """The year whose bar a point on the deliveries chart stands on, and the good whose part of
+    it, stacked from the bottom in the order of Good, the point is in; no good above the bar,
+    and nothing beside the bars."""
+    index = round(x) - shown.delivery_years[0]
+    if not 0 <= index < len(shown.delivery_years) or abs(x - round(x)) > BAR_WIDTH / 2:
+        return None
+    bottom = 0.0
+    for good, row in zip(shown.goods, shown.cars, strict=True):
+        top = bottom + row[index]
+        if bottom <= y < top:
+            return shown.delivery_years[index], good
+        bottom = top
+    return shown.delivery_years[index], None
+
+
+def cars_text(cars: float) -> str:
+    return f"{cars:,.0f} {plural('car', round(cars))}"
 
 
 def _goods_colormap() -> implot.Colormap:
@@ -283,6 +313,37 @@ def _hover_values(
     imgui.text(when)
     for line in found:
         imgui.text_disabled(line)
+    imgui.end_tooltip()
+
+
+def _hover_deliveries(shown: Report) -> None:
+    """While the mouse is over a bar of the deliveries chart, its year, the cars of the good it
+    points at, edged on the bar, and the year's cars in all."""
+    if not implot.is_plot_hovered():
+        return
+    mouse = implot.get_plot_mouse_pos()
+    found = bar_part_at(shown, mouse.x, mouse.y)
+    if found is None:
+        return
+    year, good = found
+    index = shown.delivery_years.index(year)
+    if good is not None:
+        row = shown.goods.index(good)
+        cars = shown.cars[row, index]
+        bottom = shown.cars[:row, index].sum()
+        implot.push_plot_clip_rect()
+        implot.get_plot_draw_list().add_rect(
+            implot.plot_to_pixels(year - BAR_WIDTH / 2, bottom + cars),
+            implot.plot_to_pixels(year + BAR_WIDTH / 2, bottom),
+            rgba_u32(INK),
+            thickness=2.0,
+        )
+        implot.pop_plot_clip_rect()
+    imgui.begin_tooltip()
+    imgui.text(str(year))
+    if good is not None:
+        imgui.text(f"{good.value.capitalize()}: {cars_text(cars)}")
+    imgui.text_disabled(f"{cars_text(shown.cars[:, index].sum())} in all")
     imgui.end_tooltip()
 
 
@@ -594,33 +655,39 @@ class ReportsWindow:
 
     def _draw_deliveries(self, shown: Report) -> None:
         imgui.text("Cars delivered, by what they carried")
+        imgui.same_line()
+        kit.help_mark(
+            "Every good trains delivered, the most cars in all first. Point at a bar to see "
+            "the good and its cars that year."
+        )
         if not shown.goods:
             imgui.text_disabled("No car has delivered anything yet.")
             imgui.spacing()
             return
-        if not _begin_year_plot("##deliveries", PLOT_HEIGHT * 1.4, "cars", shown.delivery_years):
-            return
-        implot.setup_legend(implot.Location_.north_west.value, implot.LegendFlags_.outside.value)
-        if shown.goods:
+        if _begin_year_plot("##deliveries", PLOT_HEIGHT * 1.4, "cars", shown.delivery_years):
             implot.push_colormap(_goods_colormap())
-            labels = [good.value.capitalize() for good in shown.goods]
-            # Each good keeps its own colour by drawing every good, those never delivered hidden.
+            # Each good keeps its own colour by drawing every good, those never delivered
+            # nothing; the key below names them.
             rows = {good: row for good, row in zip(shown.goods, shown.cars, strict=True)}
             empty = np.zeros(len(shown.delivery_years))
-            values = np.concatenate([rows.get(good, empty) for good in GOODS])
-            names = [
-                labels[shown.goods.index(good)] if good in rows else f"##{good.name}"
-                for good in GOODS
-            ]
             implot.plot_bar_groups(
-                names,
-                values,
+                [f"##{good.name}" for good in GOODS],
+                np.concatenate([rows.get(good, empty) for good in GOODS]),
                 group_size=BAR_WIDTH,
                 shift=shown.delivery_years[0],
                 spec=implot.Spec(flags=implot.BarGroupsFlags_.stacked.value),
             )
             implot.pop_colormap()
-        implot.end_plot()
+            _hover_deliveries(shown)
+            implot.end_plot()
+        colour_key(
+            [
+                (GOOD_COLORS[good], good.value.capitalize(), f"{cars:,.0f}")
+                for good, cars in by_total(shown)
+            ],
+            imgui.get_content_region_avail().x,
+        )
+        imgui.spacing()
 
     def _draw_line(
         self, title: str, key: str, years: list[int], values: list[int], unit: str

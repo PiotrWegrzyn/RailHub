@@ -15,6 +15,7 @@ from railroads.sim.ownership import HOLD_MONTHS
 from railroads.sim.points import Points
 from railroads.sim.ports import Port, Slot, Tier
 from railroads.sim.tilemap import Terrain, TileMap
+from railroads.sim.tiles import activate
 from railroads.sim.trade import Satisfaction
 from railroads.sim.yearly import bonus_of
 from railroads.ui import hex_rows
@@ -419,6 +420,20 @@ def test_each_bonus_good_makes_its_share_more_and_all_of_them_together_the_most_
     assert each == pytest.approx([base * (1 + recipe.boost_most / bonuses)] * bonuses)
     assert every == pytest.approx(base * (1 + recipe.boost_most))
     assert all(formula.inputs[0] == formulas[0].inputs[0] for formula in formulas)
+
+
+@pytest.mark.parametrize(("year", "coming"), [(1900, True), (2000, False)])
+def test_a_steel_mills_gas_recipe_shows_greyed_with_what_opens_it_until_it_opens(
+    year: int, coming: bool
+) -> None:
+    activate(None)
+
+    formulas = recipe_formulas(BuildingKind.STEEL_MILL, year)[0]
+
+    (gas,) = [formula for formula in formulas if Need.GAS in (need for _, need in formula.inputs)]
+
+    assert gas.coming == coming
+    assert ("from oil and fuel demand 13" in gas.note) == coming
 
 
 def test_a_homes_card_weighs_each_need_it_must_have_and_says_how_its_satisfaction_came_about() -> (

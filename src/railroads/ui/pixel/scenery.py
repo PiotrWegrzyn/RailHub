@@ -357,8 +357,9 @@ class Scenery:
     so what stands in a cell nearer the viewer, such as a station house wider than its cell, is
     drawn over what stands in the cells behind. For each: where it stands in art pixels, which
     sprite it is, how many art pixels the ground under it is lifted, whether it is drawn
-    under the track, as a building that cannot stand clear of the track is, so the track shows
-    over it, whether it lies flat on the ground (lies_flat) rather than stands on it, and whether
+    under the track, as everything lying flat on the ground and a building that cannot stand
+    clear of the track are, so the track shows over it, whether it lies flat on the ground
+    (lies_flat) rather than stands on it, and whether
     it stands behind peaks (_peaks_before), so raised ground in front of it hides it as it hides
     track: what lies flat where the ground showing lies further down the map than it does, and
     what stands where it lies further down than its foot."""
@@ -566,14 +567,14 @@ class Scenery:
             for n in range(2)
         )
         yield
-        under |= _under_raised(constructions, projection, sheet, (px, py), sprite)
+        flat = lies_flat(sheet)[sprite]
+        under |= flat | _under_raised(constructions, projection, sheet, (px, py), sprite)
         yield
         lift = np.zeros(px.shape, dtype=np.int64)
         if elevation is not None and px.size:
             x, y = projection.to_plane(level_x, level_y)
             lift = np.rint(elevation.lift(x, y)).astype(np.int64)
         order = np.lexsort((px, py, np.round(depth, 6)))
-        flat = lies_flat(sheet)[sprite]
         rows, cols = grid.cell_at(*projection.to_plane(level_x, level_y))
         behind = _peaks_before(tile_map, np.asarray(rows), np.asarray(cols))
         return cls(

@@ -433,6 +433,39 @@ def legend(items: Sequence[tuple[Rgba, str, bool]], room: float = 0.0) -> None:
         imgui.text_disabled(label)
 
 
+# The room between a chart key's columns.
+KEY_GAP = 16.0
+
+
+def colour_key(items: Sequence[tuple[Rgba, str, str]], room: float) -> None:
+    """What a chart's colours mean: each a square of its colour, its name and, dimmed at its
+    column's right, how much of it there is, in equal columns across `room`, row by row."""
+    if not items:
+        return
+    size = imgui.get_text_line_height()
+    widest = max(
+        size + 4 + imgui.calc_text_size(label).x + KEY_GAP + imgui.calc_text_size(amount).x
+        for _, label, amount in items
+    )
+    columns = max(1, int((room + KEY_GAP) // (widest + KEY_GAP)))
+    cell = room / columns
+    left = imgui.get_cursor_pos_x()
+    draw = imgui.get_window_draw_list()
+    for index, (rgba, label, amount) in enumerate(items):
+        start = left + index % columns * cell
+        if index % columns:
+            imgui.same_line(start)
+        imgui.dummy((size, size))
+        low = imgui.get_item_rect_min()
+        corner, far = (low.x + 2, low.y + 2), (low.x + size - 2, low.y + size - 2)
+        draw.add_rect_filled(corner, far, rgba_u32(rgba), 2.0)
+        draw.add_rect(corner, far, color_u32(BORDER), 2.0)
+        imgui.same_line(0, 4)
+        imgui.text(label)
+        imgui.same_line(start + cell - KEY_GAP - imgui.calc_text_size(amount).x)
+        imgui.text_disabled(amount)
+
+
 def rarity_rgba(tier: Tier) -> Rgba:
     """The colour of a rarity, the same everywhere in the game."""
     return (*(channel / 255 for channel in TIER_COLOURS[tier]), 1.0)
@@ -549,8 +582,9 @@ def draw_good_icon(
     atlas = _icon_atlas()
     low, high = atlas.places[good.value]
     bottom_right = (top_left[0] + size, top_left[1] + size)
+    faded = imgui.get_color_u32(imgui.ImVec4(1.0, 1.0, 1.0, 1.0))
     draw_list.add_image(
-        imgui.ImTextureRef(atlas.texture.texture_id()), top_left, bottom_right, low, high
+        imgui.ImTextureRef(atlas.texture.texture_id()), top_left, bottom_right, low, high, faded
     )
 
 

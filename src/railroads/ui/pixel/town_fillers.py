@@ -4,8 +4,9 @@ with a fountain and a market (railroads.ui.pixel.art.fillers), one module to a s
 ground under the sixths buildings stand on, the same as the fillers round them: a mown lawn
 among parks (MOWN), setts among squares and the market, and the land's own grass among gardens.
 
-Every cell holding a building that does not grow from the land, with no track or station through
-it, gets fillers in its empty sixths. Where fewer than DENSE_NEIGHBOURHOOD of the seven cells
+Every cell holding a building that does not grow from the land gets fillers in its empty sixths,
+but a cell with track through it gets only the ground of its fillers there, setts or a lawn, and
+no market, so the track lies over the town's ground. Where fewer than DENSE_NEIGHBOURHOOD of the seven cells
 round it, itself among them, hold such a building, it gets gardens, so fields and farms round a
 lone house make no town of it. Otherwise what it gets follows the people round it, in itself and
 its six neighbours, by the population the game counts for each home and WORK_PEOPLE for every
@@ -83,29 +84,44 @@ def town_fillers(
 ) -> list[tuple[Cell, int, str]]:
     """Every filler on the map, from the town cells' `levels` (town_levels): its cell, the edge
     of the cell its sixth faces, and its kind."""
+    railway = town_grids(constructions).railway
+    sheds = {annex.cell for annex in constructions.every_annex()}
     fillers = []
     for cell, kind in levels.items():
+        taken = {side for sides, _ in laid_out(constructions, cell) for side in sides}
+        free = [side for side in range(CELL_SPACE) if side not in taken]
+        if railway[cell] and cell not in sheds:
+            ground = ground_of(kind)
+            fillers += [(cell, side, ground) for side in free if ground is not None]
+            continue
         if kind == "garden" and table_hash(*cell, VEGETABLE_SEED) < VEGETABLE_SHARE:
             kind = "vegetables"
-        taken = {side for sides, _ in laid_out(constructions, cell) for side in sides}
-        fillers += [(cell, side, kind) for side in range(CELL_SPACE) if side not in taken]
+        fillers += [(cell, side, kind) for side in free]
     return fillers
+
+
+def ground_of(level: str) -> str | None:
+    """The ground a town cell's `level` lays under its buildings and its track: setts among
+    paved fillers, a lawn among mown ones, and none, the land's own grass, among gardens."""
+    if level in PAVED:
+        return "setts"
+    if level in MOWN:
+        return "lawn"
+    return None
 
 
 def building_grounds(
     constructions: Constructions, levels: dict[Cell, str]
 ) -> list[tuple[Cell, int, str]]:
     """The ground under every sixth a building or an engine shed stands on, but for what keeps
-    its own ground (OWN_GROUND) and cells with track or a station: its cell, the edge its sixth
-    faces, and "setts" among paved fillers (PAVED, by the town cells' `levels`) or "lawn" among
-    mown ones (MOWN); none among gardens, where the land's own grass shows."""
-    railway = town_grids(constructions).railway
+    its own ground (OWN_GROUND): its cell, the edge its sixth faces, and its ground (ground_of,
+    by the town cells' `levels`); none among gardens, where the land's own grass shows."""
     grounds = []
     for cell, standing in constructions.cells():
         level = levels.get(cell)
-        if level not in PAVED and level not in MOWN or railway[cell]:
+        ground = None if level is None else ground_of(level)
+        if ground is None:
             continue
-        ground = "setts" if level in PAVED else "lawn"
         for one, (sides, _) in zip(standing, laid_out(constructions, cell, standing), strict=True):
             if isinstance(one, Annex) or isinstance(one, Building) and one.kind not in OWN_GROUND:
                 grounds += [(cell, side, ground) for side in sides]
@@ -123,9 +139,8 @@ def town_levels(constructions: Constructions) -> dict[Cell, str]:
     town = town_grids(constructions)
     dense = round_sum(grid, town.townish.astype(np.int64)) >= DENSE_NEIGHBOURHOOD
     crowd = round_sum(grid, town.people)
-    open_cells = town.townish & ~town.railway
-    crowded = open_cells & dense
-    market_ok = crowded & (crowd >= MARKET_FROM) & (town.used < CELL_SPACE)
+    crowded = town.townish & dense
+    market_ok = crowded & ~town.railway & (crowd >= MARKET_FROM) & (town.used < CELL_SPACE)
     # A cell's rank among cells as busy, ties going to the one nearer the map's top left.
     rank = crowd * crowd.size - np.arange(crowd.size).reshape(crowd.shape)
     market = market_ok.copy()
@@ -141,7 +156,7 @@ def town_levels(constructions: Constructions) -> dict[Cell, str]:
             np.where(crowded & (crowd >= PARK_FROM), "park", "garden"),
         ),
     )
-    rows, cols = np.nonzero(open_cells)
+    rows, cols = np.nonzero(town.townish)
     levels = dict(
         zip(
             zip(rows.tolist(), cols.tolist(), strict=True),

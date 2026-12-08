@@ -3,6 +3,10 @@ railroads.sim.ladders: towns, farms, orchards, mines, logging camps, ports and e
 
 Buildings breed (breeding_of): a cell's chance of another of a ladder's kinds is
 
+    base + base x log2(1 + drawing) + pull x served
+
+and for homes, so that they gather into towns,
+
     base + (base + pull x served) x log2(1 + drawing)
 
 where base is the ladder's base chance (in railroads.sim.ladders.CHANCE_UNIT), pull
@@ -13,12 +17,13 @@ breed a quarter as fast and at 150% more than twice as fast, and drawing the poi
 that draw it, each times its weight in railroads.sim.breeding.DRAWN_BY: what draws and keeps
 away each kind of points by the kinds of points around, in the cell and the cells next to it,
 and FAR_SHARE as much in the ring of cells past them (NEIGHBOURHOOD_STEPS), unless FAR gives that
-ring a weight of its own. Points that keep a ladder away divide its whole chance by one plus
-them, each times its weight. Only kinds of points draw, never single kinds of building, but a
+ring a weight of its own. Points that keep a ladder away divide its chance of coming up by one
+plus them, each times its weight, and for homes their breeding too. Only kinds of points draw, never single kinds of building, but a
 works breeds by its own kind's served points SERVED_OWN_TIMES as strongly and by the rest of
 industry's only SERVED_CATEGORY_SHARE as strongly, so a served sawmill breeds sawmills and hardly
 any other works. So the base chance holds anywhere the land allows, good surroundings raise it
-even where none of the kind stands yet, and what is satisfied breeds far faster. The player's buildings raise their ladder's
+even where none of the kind stands yet, and what is satisfied breeds far faster wherever it
+stands. The player's buildings raise their ladder's
 chance in their cell, of more coming up and of merging, by their part of its buildings there
 (railroads.sim.ownership.OWNED_CHANCE). A building that comes up in a cell
 goes up in it or a random cell next to it, and one that finds no room there spills over further
@@ -279,7 +284,9 @@ class _Touched:
     served_by: npt.NDArray[np.intp]
     served_weights: FloatArray
     spawn: FloatArray
-    per_doubling: FloatArray
+    pull: FloatArray
+    # 1 for the places whose breeding what draws and keeps them away scale (homes), else 0.
+    pull_drawn: FloatArray
     drawn_by: npt.NDArray[np.intp]
     drawn_weights: FloatArray
     shunning: npt.NDArray[np.intp]
@@ -519,7 +526,8 @@ class Growth:
                 served_by=served_by,
                 served_weights=served_weights,
                 spawn=np.array([[breedings[row].spawn] for row in picked]).reshape(-1, 1),
-                per_doubling=np.array([[breedings[row].per_doubling] for row in picked]).reshape(
+                pull=np.array([[breedings[row].pull] for row in picked]).reshape(-1, 1),
+                pull_drawn=np.array([[float(breedings[row].pull_drawn)] for row in picked]).reshape(
                     -1, 1
                 ),
                 drawn_by=drawn_by,
@@ -815,15 +823,13 @@ class Growth:
         drawing = self._weighed(self._terms(breeding.drawn_by, breeding.drawn_far), cells)
         served = self._served_in(breeding, cells)
         doublings = np.log2(1 + drawing)
-        raw = _on_land(
-            breeding.spawn * (1 + doublings),
-            breeding.per_doubling * served * doublings,
-            place.land[cells],
-        )
         shunned = self._terms(breeding.shunned_by, breeding.shunned_far)
-        if shunned:
-            raw = raw / (1.0 + self._weighed(shunned, cells))
-        place.chances[cells] = raw
+        place.chances[cells] = _on_land(
+            breeding.spawn * (1 + doublings),
+            breeding.pull * served * (doublings if breeding.pull_drawn else 1.0),
+            place.land[cells],
+            _kept_away(self._weighed(shunned, cells)) if shunned else 1.0,
+        )
 
     def _reckon_everywhere(self) -> None:
         """Works out every ladder's chances in every cell afresh, as _reckon does, the doublings
@@ -836,15 +842,13 @@ class Growth:
             if drawn not in doublings:
                 doublings[drawn] = np.log2(1 + self._weighed(drawn, everywhere))
             served = self._served_in(breeding, everywhere)
-            raw = _on_land(
-                breeding.spawn * (1 + doublings[drawn]),
-                breeding.per_doubling * served * doublings[drawn],
-                place.land,
-            )
             shunned = self._terms(breeding.shunned_by, breeding.shunned_far)
-            if shunned:
-                raw = raw / (1.0 + self._weighed(shunned, everywhere))
-            place.chances[:] = raw
+            place.chances[:] = _on_land(
+                breeding.spawn * (1 + doublings[drawn]),
+                breeding.pull * served * (doublings[drawn] if breeding.pull_drawn else 1.0),
+                place.land,
+                _kept_away(self._weighed(shunned, everywhere)) if shunned else 1.0,
+            )
 
     def land(self, land: Land, cells: npt.NDArray[np.intp]) -> FloatArray:
         """The weights of these flat cells for a land (railroads.sim.surroundings.Land.weights), as
@@ -1134,28 +1138,29 @@ class Growth:
 
     def _merged_after(self, cell: Cell, ladder: Ladder, kind: BuildingKind) -> set[Cell]:
         """Once a building of a kind on a ladder has come up in a cell, however it came up: if
-        enough of that kind now stand around it, it and they make the next size up in the cell,
-        as many pulled down as the merge says, and so on up while each next size has enough;
-        returns the cells that changed."""
+        enough of that kind now stand around it, it and they make the next size up, as many
+        pulled down as the merge says, and so on up from where it went up while each next size
+        has enough; returns the cells that changed."""
         changed: set[Cell] = set()
         step = self._merge_step(cell, ladder, kind)
         while step is not None:
-            merged, ladder, kind = step
+            merged, ladder, kind, cell = step
             changed |= merged
             step = self._merge_step(cell, ladder, kind)
         return changed
 
     def _merge_step(
         self, cell: Cell, ladder: Ladder, kind: BuildingKind
-    ) -> tuple[set[Cell], Ladder, BuildingKind] | None:
+    ) -> tuple[set[Cell], Ladder, BuildingKind, Cell] | None:
         """One step of _merged_after: a skyscraper among SKYSCRAPER_FLATS blocks of flats, or
         what a kind merges into, the next kind on its ladder or the one its merge names, where
-        as many as the merge needs stand around; the cells that changed, and the ladder and kind
-        put up, or None."""
+        as many as the merge needs stand around; a works goes up in the cell best suited to it
+        of those holding the works it merges from (_best_suited). The cells that changed, the
+        ladder and kind put up and its cell, or None."""
         neighbourhood = self.neighbourhood(cell)
         if kind == BuildingKind.FLATS and ladder.skyscrapers:
             built = self._skyscraper(cell, neighbourhood, ladder)
-            return None if built is None else (built, ladder, BuildingKind.SKYSCRAPER)
+            return None if built is None else (built, ladder, BuildingKind.SKYSCRAPER, cell)
         merge = ladder.merges.get(kind)
         if merge is None:
             return None
@@ -1168,12 +1173,39 @@ class Growth:
             return None
         if into.one_per_cell and self._held_after(into, cell, kind, merge.pulled_down):
             return None
-        merged = (
-            self._gather_into(cell, ladder.kinds[: ladder.kinds.index(big)], big)
-            if self._houses_people(big)
-            else self._replace(cell, area, [(kind, merge.pulled_down)], big)
+        if self._houses_people(big):
+            merged = self._gather_into(cell, ladder.kinds[: ladder.kinds.index(big)], big)
+            return None if merged is None else (merged, into, big, cell)
+        for site in self._best_suited(into, [near for near in area if self._counts[kind][near]]):
+            others = [near for near in area if near != site]
+            merged = self._replace(site, [site, *others], [(kind, merge.pulled_down)], big)
+            if merged is not None:
+                return merged, into, big, site
+        return None
+
+    def _best_suited(self, ladder: Ladder, cells: list[Cell]) -> list[Cell]:
+        """These cells, the one where a ladder's buildings are likeliest to come up first: by the
+        land, what draws them and what keeps them away, never by how its own breed; as they are
+        where the ladder does not grow here."""
+        place = next((place for place in self._places if place.ladder == ladder), None)
+        if place is None:
+            return cells
+        flat = np.array([row * self._grid.cols + col for row, col in cells], dtype=np.intp)
+        coming = self._coming_up(place, flat)
+        return [cells[at] for at in np.argsort(-coming, kind="stable").tolist()]
+
+    def _coming_up(self, place: _Place, cells: npt.NDArray[np.intp]) -> FloatArray:
+        """A ladder's chance of a building first coming up in these cells, without breeding: its
+        base by the land, raised by what draws it and cut by what keeps it away."""
+        breeding = self._breeding(place)
+        drawing = self._weighed(self._terms(breeding.drawn_by, breeding.drawn_far), cells)
+        shunned = self._terms(breeding.shunned_by, breeding.shunned_far)
+        return _on_land(
+            breeding.spawn * (1 + np.log2(1 + drawing)),
+            np.zeros(cells.size),
+            place.land[cells],
+            _kept_away(self._weighed(shunned, cells)) if shunned else 1.0,
         )
-        return None if merged is None else (merged, into, big)
 
     def least_of(self, ladder: Ladder) -> int:
         """The fewest of a ladder's first kind the map keeps once it has opened: KEY_LEAST for
@@ -1329,15 +1361,19 @@ class Growth:
         self, place: _Place, rng: np.random.Generator, kind: BuildingKind | None = None
     ) -> Cell | None:
         """A cell a ladder's next building, or a building of another of its kinds, can go up in,
-        drawn at random weighted by its chances there; for a key building where none is likely,
-        any cell it could stand on, picked at random."""
+        drawn at random weighted by its chance of first coming up there (_coming_up), so that
+        what is put up does not follow the buildings that breed; for a key building where none
+        is likely, any cell it could stand on, picked at random."""
         ladder = place.ladder
         cells = place.cells[place.chances[place.cells] > 0]
         if cells.size and (ladder.needs or ladder.crowded_at is not None):
             cells = cells[self._meets_needs(place, cells)]
+        weights = self._coming_up(place, cells)
+        if not weights.sum():
+            weights = place.chances[cells].astype(np.float64)
+        cells, weights = cells[weights > 0], weights[weights > 0]
         drawn = cells[:0]
         if cells.size:
-            weights = place.chances[cells].astype(np.float64)
             drawn = rng.choice(
                 cells, min(DRAWN_TRIED, cells.size), replace=False, p=weights / weights.sum()
             )
@@ -1637,11 +1673,8 @@ class Growth:
                 * self._served_all[touched.served_by[:, slot : slot + 1], cells]
             )
         doublings = np.log2(1 + drawing)
-        raw = _on_land(
-            touched.spawn * (1 + doublings),
-            touched.per_doubling * served * doublings,
-            self._lands[touched.lands[:, None], cells],
-        )
+        drawn = touched.pull_drawn
+        kept_away = np.ones_like(doublings)
         if touched.shunning.size:
             at = touched.shunning
             weights = touched.shunned_weights[at]
@@ -1649,8 +1682,13 @@ class Growth:
             shunned = weights[:, :1] * nearby[shunned_by[:, 0]]
             for slot in range(1, weights.shape[1]):
                 shunned = shunned + weights[:, slot : slot + 1] * nearby[shunned_by[:, slot]]
-            raw[at] = raw[at] / (1.0 + shunned)
-        chances = raw
+            kept_away[at] = _kept_away(shunned)
+        chances = _on_land(
+            touched.spawn * (1 + doublings),
+            touched.pull * served * (drawn * doublings + (1 - drawn)),
+            self._lands[touched.lands[:, None], cells],
+            kept_away,
+        )
         self._chances[touched.rows[:, None], cells] = chances
         return chances
 
@@ -1737,8 +1775,20 @@ def _drawn_kind(
     return kinds[int(rng.choice(len(kinds), p=fits / fits.sum()))]
 
 
-def _on_land(coming: FloatArray, breeding: FloatArray, land: FloatArray) -> FloatArray:
+def _on_land(
+    coming: FloatArray,
+    breeding: FloatArray,
+    land: FloatArray,
+    kept_away: FloatArray | float,
+) -> FloatArray:
     """A ladder's chance in cells: of coming up there, at its base and drawn by what is around,
     weighed by how well the land suits it, and of breeding from its own served buildings, which
-    the land only allows or not: the land's bonus counts for a kind's first coming up alone."""
-    return coming * land + breeding * (land > 0)
+    the land only allows or not: the land's bonus counts for a kind's first coming up alone. Both
+    are cut by what keeps it away (_kept_away)."""
+    return (coming * land + breeding * (land > 0)) / kept_away
+
+
+def _kept_away(points: FloatArray) -> FloatArray:
+    """What a ladder's chance is divided by for the points around that keep it away, each times
+    its weight: one plus their doublings, as what draws it counts its doublings."""
+    return 1.0 + np.log2(1.0 + points)
