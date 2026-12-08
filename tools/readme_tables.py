@@ -173,14 +173,15 @@ def _weights(weights: Mapping[object, float]) -> str:
 
 
 def _ladder_chance(ladder: Ladder) -> str:
-    """A ladder's chance a month: its base, and what it gains per doubling of what draws it."""
+    """A ladder's chance a month: its base, what it gains per doubling of what draws it, and
+    what each satisfied point adds, for homes per doubling too."""
     bred = breeding_of(ladder, POINTS)
     served = bred.served_by or {bred.own: 1.0}
     by = "" if list(served.values()) == [1.0] else f" ({_weights(served)})"
-    return (
-        f"{_chance(bred.spawn)} + ({_chance(bred.spawn)} + {_chance(bred.per_doubling)}"
-        f" per satisfied point{by})"
-    )
+    pull = f"{_chance(bred.pull)} per satisfied point{by}"
+    if bred.pull_drawn:
+        return f"{_chance(bred.spawn)} + ({_chance(bred.spawn)} + {pull}) per doubling"
+    return f"{_chance(bred.spawn)} + {_chance(bred.spawn)} per doubling + {pull}"
 
 
 def _drawn_by(ladder: Ladder) -> str:
@@ -272,8 +273,9 @@ def _land(land: Land) -> str:
 def growth_table() -> list[str]:
     """Every ladder's chance a month, what draws it, what it needs, its limits and its land."""
     head = (
-        "| Ladder | Chance per month: base + (base + per satisfied point, by the square of its"
-        " satisfaction) per doubling of what draws it | Drawn by (half as much two cells away)"
+        "| Ladder | Chance per month: base + base per doubling of what draws it + per satisfied"
+        " point, by the square of its satisfaction (for homes per doubling too)"
+        " | Drawn by (half as much two cells away)"
         " | Needs nearby | Limits | Land |"
     )
     lines = [head, "|---|---|---|---|---|---|"]

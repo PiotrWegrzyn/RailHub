@@ -89,7 +89,7 @@ def ladder_row(ladder: Ladder) -> list[object]:
     first = ladder.kinds[0]
     points, value = ladder_points(first)
     bred = breeding_of(ladder, ladders.POINTS)
-    pull = ladder.per_doubling
+    pull = ladder.own_pull
     merges = "; ".join(
         f"{merge.needed} {small.value} -> {merged_into(ladder, small).value}"
         f" (pulls down {merge.pulled_down})"
@@ -140,9 +140,9 @@ BUILDING_COLUMNS = [
     ("points", "The kind of points its buildings give."),
     ("points each", "How many of them one gives."),
     ("base", "Chance a month in a cell before anything around, in CHANCE_UNITs (7.5e-8)."),
-    ("per doubling", "What a served point, by its satisfaction squared, adds per doubling."),
+    ("own pull", "What a served point, by its satisfaction squared, adds (homes per doubling)."),
     ("drawn by", "Points around that draw it, each times its weight (breeding.DRAWN_BY)."),
-    ("shunned by", "Points around its chance is divided by, one plus each times its weight."),
+    ("shunned by", "Points around its chance of coming up is divided by, one plus each."),
     ("draws from", "Points of a kind draw more only from this many."),
     ("needs", "Points the neighbourhood must hold before it has any chance."),
     ("crowded at", "Grows only where fewer population points are around."),
@@ -429,7 +429,7 @@ BOTH_FILL = PatternFill("solid", fgColor="F3DFA2")
 def draws_table() -> tuple[list[tuple[str, str]], list[list[object]]]:
     """Every ladder against everything around that draws it or keeps it away, as in a
     White-Engelen land-use model: a weight above nothing draws it (breeding_of's drawn_by), below
-    nothing keeps it away (its shunned_by, which its whole chance is divided by), near and, where
+    nothing keeps it away (its shunned_by, which its chance of coming up is divided by), near and, where
     it is not FAR_SHARE as much, two cells away (drawn_far, shunned_far)."""
     bred = [(ladder, breeding_of(ladder, ladders.POINTS)) for ladder in ladders.LADDERS]
     seen = {

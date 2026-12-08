@@ -17,7 +17,7 @@ from railroads.sim.ladders import (
 from railroads.sim.points import Points
 
 # How many times its base chance each served point of a ladder's own kind in a cell adds there,
-# per doubling of what draws it, unless the ladder gives its own (railroads.sim.ladder_types.Ladder).
+# unless the ladder gives its own (railroads.sim.ladder_types.Ladder).
 BREEDING_TIMES = 4.0
 
 
@@ -136,12 +136,14 @@ ALSO_DRAWN_BY: Mapping[BuildingKind, Mapping[Channel, float]] = MappingProxyType
 class Breeding:
     """How a ladder's buildings come up: its base chance, the kind of points its buildings give,
     which points around draw them and how much, near (the cell and those next to it) and far
-    (the ring past them), and what each served point adds per doubling of those."""
+    (the ring past them), and what each served point adds: for homes per doubling of what draws
+    them and cut by what keeps them away, so that they gather into towns, for every other
+    building the same wherever it stands."""
 
     spawn: float
     own: Points
     drawn_by: Mapping[Channel, float]
-    per_doubling: float
+    pull: float
     # The points nearby that its whole chance is divided by, one plus each times its weight.
     shunned_by: Mapping[Channel, float] = field(default_factory=dict)
     # The served points in a cell that make it breed, each times its weight; its own kind of
@@ -149,6 +151,8 @@ class Breeding:
     served_by: Mapping[Channel, float] = field(default_factory=dict)
     drawn_far: Mapping[Channel, float] = field(default_factory=dict)
     shunned_far: Mapping[Channel, float] = field(default_factory=dict)
+    # Whether what draws it and keeps it away also scale its breeding: homes only.
+    pull_drawn: bool = False
 
 
 _BREEDINGS: dict[tuple[int, int], tuple[Ladder, Mapping, Breeding]] = {}
@@ -172,9 +176,7 @@ def breeding_of(ladder: Ladder, points: Mapping[BuildingKind, tuple[Points, int]
     served_by: dict[Channel, float] = {own: 1.0}
     if own == Points.INDUSTRY:
         served_by = {kind: SERVED_OWN_TIMES, own: SERVED_CATEGORY_SHARE}
-    pull = (
-        BREEDING_TIMES * spawn if ladder.per_doubling is None else CHANCE_UNIT * ladder.per_doubling
-    )
+    pull = BREEDING_TIMES * spawn if ladder.own_pull is None else CHANCE_UNIT * ladder.own_pull
     breeding = Breeding(
         spawn,
         own,
@@ -184,6 +186,7 @@ def breeding_of(ladder: Ladder, points: Mapping[BuildingKind, tuple[Points, int]
         served_by,
         {channel: weight for channel, weight in far.items() if weight > 0},
         {channel: -weight for channel, weight in far.items() if weight < 0},
+        own == Points.POPULATION,
     )
     _BREEDINGS[(id(ladder), id(points))] = (ladder, points, breeding)
     return breeding

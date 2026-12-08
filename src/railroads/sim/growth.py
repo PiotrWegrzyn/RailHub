@@ -3,6 +3,10 @@ railroads.sim.ladders: towns, farms, orchards, mines, logging camps, ports and e
 
 Buildings breed (breeding_of): a cell's chance of another of a ladder's kinds is
 
+    base + base x log2(1 + drawing) + pull x served
+
+and for homes, so that they gather into towns,
+
     base + (base + pull x served) x log2(1 + drawing)
 
 where base is the ladder's base chance (in railroads.sim.ladders.CHANCE_UNIT), pull
@@ -13,12 +17,13 @@ breed a quarter as fast and at 150% more than twice as fast, and drawing the poi
 that draw it, each times its weight in railroads.sim.breeding.DRAWN_BY: what draws and keeps
 away each kind of points by the kinds of points around, in the cell and the cells next to it,
 and FAR_SHARE as much in the ring of cells past them (NEIGHBOURHOOD_STEPS), unless FAR gives that
-ring a weight of its own. Points that keep a ladder away divide its whole chance by one plus
-them, each times its weight. Only kinds of points draw, never single kinds of building, but a
+ring a weight of its own. Points that keep a ladder away divide its chance of coming up by one
+plus them, each times its weight, and for homes their breeding too. Only kinds of points draw, never single kinds of building, but a
 works breeds by its own kind's served points SERVED_OWN_TIMES as strongly and by the rest of
 industry's only SERVED_CATEGORY_SHARE as strongly, so a served sawmill breeds sawmills and hardly
 any other works. So the base chance holds anywhere the land allows, good surroundings raise it
-even where none of the kind stands yet, and what is satisfied breeds far faster. The player's buildings raise their ladder's
+even where none of the kind stands yet, and what is satisfied breeds far faster wherever it
+stands. The player's buildings raise their ladder's
 chance in their cell, of more coming up and of merging, by their part of its buildings there
 (railroads.sim.ownership.OWNED_CHANCE). A building that comes up in a cell
 goes up in it or a random cell next to it, and one that finds no room there spills over further
@@ -279,7 +284,9 @@ class _Touched:
     served_by: npt.NDArray[np.intp]
     served_weights: FloatArray
     spawn: FloatArray
-    per_doubling: FloatArray
+    pull: FloatArray
+    # 1 for the places whose breeding what draws and keeps them away scale (homes), else 0.
+    pull_drawn: FloatArray
     drawn_by: npt.NDArray[np.intp]
     drawn_weights: FloatArray
     shunning: npt.NDArray[np.intp]
@@ -519,7 +526,8 @@ class Growth:
                 served_by=served_by,
                 served_weights=served_weights,
                 spawn=np.array([[breedings[row].spawn] for row in picked]).reshape(-1, 1),
-                per_doubling=np.array([[breedings[row].per_doubling] for row in picked]).reshape(
+                pull=np.array([[breedings[row].pull] for row in picked]).reshape(-1, 1),
+                pull_drawn=np.array([[float(breedings[row].pull_drawn)] for row in picked]).reshape(
                     -1, 1
                 ),
                 drawn_by=drawn_by,
@@ -815,15 +823,14 @@ class Growth:
         drawing = self._weighed(self._terms(breeding.drawn_by, breeding.drawn_far), cells)
         served = self._served_in(breeding, cells)
         doublings = np.log2(1 + drawing)
-        raw = _on_land(
-            breeding.spawn * (1 + doublings),
-            breeding.per_doubling * served * doublings,
-            place.land[cells],
-        )
         shunned = self._terms(breeding.shunned_by, breeding.shunned_far)
-        if shunned:
-            raw = raw / (1.0 + self._weighed(shunned, cells))
-        place.chances[cells] = raw
+        place.chances[cells] = _on_land(
+            breeding.spawn * (1 + doublings),
+            breeding.pull * served * (doublings if breeding.pull_drawn else 1.0),
+            place.land[cells],
+            1.0 + self._weighed(shunned, cells) if shunned else 1.0,
+            breeding.pull_drawn,
+        )
 
     def _reckon_everywhere(self) -> None:
         """Works out every ladder's chances in every cell afresh, as _reckon does, the doublings
@@ -836,15 +843,14 @@ class Growth:
             if drawn not in doublings:
                 doublings[drawn] = np.log2(1 + self._weighed(drawn, everywhere))
             served = self._served_in(breeding, everywhere)
-            raw = _on_land(
-                breeding.spawn * (1 + doublings[drawn]),
-                breeding.per_doubling * served * doublings[drawn],
-                place.land,
-            )
             shunned = self._terms(breeding.shunned_by, breeding.shunned_far)
-            if shunned:
-                raw = raw / (1.0 + self._weighed(shunned, everywhere))
-            place.chances[:] = raw
+            place.chances[:] = _on_land(
+                breeding.spawn * (1 + doublings[drawn]),
+                breeding.pull * served * (doublings[drawn] if breeding.pull_drawn else 1.0),
+                place.land,
+                1.0 + self._weighed(shunned, everywhere) if shunned else 1.0,
+                breeding.pull_drawn,
+            )
 
     def land(self, land: Land, cells: npt.NDArray[np.intp]) -> FloatArray:
         """The weights of these flat cells for a land (railroads.sim.surroundings.Land.weights), as
@@ -1637,11 +1643,8 @@ class Growth:
                 * self._served_all[touched.served_by[:, slot : slot + 1], cells]
             )
         doublings = np.log2(1 + drawing)
-        raw = _on_land(
-            touched.spawn * (1 + doublings),
-            touched.per_doubling * served * doublings,
-            self._lands[touched.lands[:, None], cells],
-        )
+        drawn = touched.pull_drawn
+        kept_away = np.ones_like(doublings)
         if touched.shunning.size:
             at = touched.shunning
             weights = touched.shunned_weights[at]
@@ -1649,8 +1652,14 @@ class Growth:
             shunned = weights[:, :1] * nearby[shunned_by[:, 0]]
             for slot in range(1, weights.shape[1]):
                 shunned = shunned + weights[:, slot : slot + 1] * nearby[shunned_by[:, slot]]
-            raw[at] = raw[at] / (1.0 + shunned)
-        chances = raw
+            kept_away[at] = 1.0 + shunned
+        chances = _on_land(
+            touched.spawn * (1 + doublings),
+            touched.pull * served * (drawn * doublings + (1 - drawn)),
+            self._lands[touched.lands[:, None], cells],
+            kept_away,
+            drawn > 0,
+        )
         self._chances[touched.rows[:, None], cells] = chances
         return chances
 
@@ -1737,8 +1746,16 @@ def _drawn_kind(
     return kinds[int(rng.choice(len(kinds), p=fits / fits.sum()))]
 
 
-def _on_land(coming: FloatArray, breeding: FloatArray, land: FloatArray) -> FloatArray:
+def _on_land(
+    coming: FloatArray,
+    breeding: FloatArray,
+    land: FloatArray,
+    kept_away: FloatArray | float,
+    pull_drawn: npt.NDArray[np.bool_] | bool,
+) -> FloatArray:
     """A ladder's chance in cells: of coming up there, at its base and drawn by what is around,
-    weighed by how well the land suits it, and of breeding from its own served buildings, which
-    the land only allows or not: the land's bonus counts for a kind's first coming up alone."""
-    return coming * land + breeding * (land > 0)
+    weighed by how well the land suits it and cut by what keeps it away, and of breeding from its
+    own served buildings, which the land only allows or not: the land's bonus counts for a kind's
+    first coming up alone. Only homes' breeding is cut by what keeps them away too."""
+    bred = breeding * (land > 0)
+    return coming * land / kept_away + np.where(pull_drawn, bred / kept_away, bred)
