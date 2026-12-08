@@ -308,7 +308,9 @@ The ideas every change to the game should follow.
 - Buildings draw and keep each other away by kind: homes, food, mines, industry, heavy industry,
   entertainment, offices, churches and soldiers, counted up to two cells away, the further ring
   half as much. Heavy industry, mines and soldiers keep homes away from right beside them but draw
-  them from two cells away, where those who work there live.
+  them from two cells away, where those who work there live. The pull is not even both ways: homes
+  two cells away draw heavy industry twice as strongly as it draws them, and heavy industry draws
+  more of itself, so mills gather beside mills at the edge of town.
 - Some buildings draw others: ports draw industry, airports and aircraft factories draw each
   other very strongly, and railway works go up by the towns the player's stations serve.
 - One set of rules for the whole history: the years before play starts run on the same rules as
