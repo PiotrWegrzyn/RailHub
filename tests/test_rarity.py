@@ -2,7 +2,7 @@ import pytest
 
 from railroads.sim.constructions import GREW_FROM, ONE_OFFS, BuildingKind
 from railroads.sim.ports import Tier
-from railroads.sim.rarity import RARITY, WORTH_OVER_INPUTS
+from railroads.sim.rarity import RARITY, WEIGHT_TARGETS
 
 
 def test_every_building_has_a_rarity() -> None:
@@ -16,8 +16,6 @@ def test_every_building_has_a_rarity() -> None:
     [
         (BuildingKind.CHURCH, Tier.RARE),
         (BuildingKind.HOTEL, Tier.EPIC),
-        (BuildingKind.DEPARTMENT_STORE, Tier.EPIC),
-        (BuildingKind.BUILDERS_YARD, Tier.EPIC),
         (BuildingKind.COLA_BOTTLER, Tier.RARE),
     ],
 )
@@ -37,7 +35,7 @@ def test_one_off_buildings_are_legendary() -> None:
     assert rarities == {Tier.LEGENDARY}
 
 
-def test_rarer_works_make_goods_worth_more_over_their_inputs() -> None:
-    worths = [WORTH_OVER_INPUTS[tier] for tier in Tier]
+def test_rarer_buildings_aim_at_more_doublings() -> None:
+    targets = [WEIGHT_TARGETS[tier] for tier in Tier]
 
-    assert worths == sorted(worths)
+    assert targets == sorted(targets)

@@ -2,7 +2,7 @@
 what it makes, demands and takes as bonus goods, and how last month's trade went for it, what it
 must get apart from the bonus goods and boosts it can do without."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 
 from imgui_bundle import icons_fontawesome_4 as fa
 from imgui_bundle import imgui
@@ -123,13 +123,16 @@ def _draw_card_inside(row: BuildingRow) -> bool:
     )
     colored(mood_colour(row), mood)
     if row.percent is not None:
-        width = right - imgui.get_cursor_pos_x()
+        width = right - imgui.get_cursor_pos_x() - (HELP_ROOM if row.explained else 0.0)
         fill = GONE if row.satisfaction == Satisfaction.UNSATISFIED.name.lower() else MADE_FILL
         kit.meter(row.percent, fill, f"{row.percent:.0%} satisfied", width, past=BONUS_FILL)
         tip(
             f"Satisfied {row.percent:.0%} last month: 100% with all it must have, more "
-            "with bonus goods"
+            "with bonus goods. Buildings breed by the square of it: half satisfied a quarter "
+            "as fast, at 150% more than twice as fast"
         )
+        if row.explained:
+            kit.help_mark(row.explained)
     imgui.end_group()
     imgui.spacing()
     if row.recipes:
@@ -139,7 +142,7 @@ def _draw_card_inside(row: BuildingRow) -> bool:
         if row.gave:
             _draw_goods("Makes", "taken", MADE_TIP, row.gave)
         if row.needs or row.got:
-            _draw_goods("Needs", "got", GOT_TIP, row.got)
+            _draw_goods("Needs", "got", GOT_TIP, row.got, row.weights)
     boosting = {part.good for recipe in row.recipes for part in recipe.boosts}
     extras = [flow for flow in row.bonus_got if flow.good not in boosting]
     if extras:
@@ -166,6 +169,8 @@ def _draw_card_inside(row: BuildingRow) -> bool:
     return pressed
 
 
+# The room a (?) after a card's satisfaction meter takes.
+HELP_ROOM = 24.0
 MADE_TIP = "how much of each good it makes buildings and stations took, of the most it can make"
 GOT_TIP = "how much it got of each good it must have, of what it needs"
 BONUS_TIP = "how much it got of each good it can do without, of what it wants"
@@ -295,6 +300,8 @@ _books_open: set[str] = set()
 # The room between the goods of a formula, and the length of its arrow.
 FORMULA_GAP = 6.0
 FORMULA_ARROW = 22.0
+# How faint a recipe that opens only later is drawn.
+COMING_ALPHA = 0.45
 # How far a written out recipe too long for one line goes on indented on the next, and the room
 # its columns keep over what their goods measure.
 FORMULA_INDENT = 24.0
@@ -334,6 +341,8 @@ def _draw_recipe_book(row: BuildingRow) -> None:
         for title, width in zip(("in", "arrow", "out", "note"), widths, strict=True):
             imgui.table_setup_column(title, imgui.TableColumnFlags_.width_fixed.value, width)
         for formula in formulas:
+            if formula.coming:
+                imgui.push_style_var(imgui.StyleVar_.alpha.value, COMING_ALPHA)
             imgui.table_next_row()
             imgui.table_set_column_index(0)
             _draw_terms(formula.inputs)
@@ -345,6 +354,8 @@ def _draw_recipe_book(row: BuildingRow) -> None:
                 imgui.table_set_column_index(3)
                 imgui.align_text_to_frame_padding()
                 colored(BRASS, formula.note)
+            if formula.coming:
+                imgui.pop_style_var()
         imgui.end_table()
     imgui.spacing()
 
@@ -499,9 +510,16 @@ def _right_aligned(text: str, colour: Rgba) -> None:
     colored(colour, text)
 
 
-def _draw_goods(title: str, measure: str, meaning: str, flows: list[Flow]) -> None:
-    """A part of a card listing goods two to a row, each with its icon and name and right after
-    them a bar of how it went last month, under a title saying what they are."""
+def _draw_goods(
+    title: str,
+    measure: str,
+    meaning: str,
+    flows: list[Flow],
+    weights: Mapping[Need, float] | None = None,
+) -> None:
+    """A part of a card listing goods two to a row, each with its icon and name, the share of the
+    building's satisfaction it weighs where it has one, and right after them a bar of how it went
+    last month, under a title saying what they are."""
     imgui.text_disabled(title)
     tip(f"Last month: {meaning}")
     flags = imgui.TableFlags_.sizing_stretch_prop.value
@@ -516,6 +534,11 @@ def _draw_goods(title: str, measure: str, meaning: str, flows: list[Flow]) -> No
     for flow in flows:
         imgui.table_next_column()
         _draw_name(Part(flow.good, flow.wanted, flow))
+        weight = None if weights is None else weights.get(flow.good)  # type: ignore[call-overload]
+        if weight is not None:
+            imgui.same_line(0, 4)
+            imgui.text_disabled(f"{weight:.0%}")
+            tip(f"Weighs {weight:.0%} of its satisfaction")
         imgui.table_next_column()
         kit.bar(flow.done, flow.wanted, fill)
         tip(f"{amount_text(flow.done, flow.wanted)} a month")

@@ -13,10 +13,12 @@ from imgui_bundle import icons_fontawesome_4 as fa
 from screens import FakeTexture, gui_context
 
 from builders import SETTINGS, FakePage, flat_map, grows_as, played_game
+from railroads import channel
 from railroads.land import lot_middle
 from railroads.newgame import make_game
 from railroads.saves import SavedGame, Saves
 from railroads.settings import MapChoice, Settings
+from railroads.sim.clock import MONTHS_PER_YEAR
 from railroads.sim.company import News
 from railroads.sim.constructions import Building, BuildingKind, Constructions
 from railroads.sim.game import Game
@@ -141,7 +143,7 @@ def test_frames_may_slow_down_while_trains_wait_at_their_stations(
 ) -> None:
     app = made_app()
     app.game.railway.trains[0].stops = [
-        Stop((10, 6), [Good.COAL], wait_for_load=True),
+        Stop((10, 6), [Good.COAL], waits=[True]),
         Stop((10, 16)),
     ]
 
@@ -701,7 +703,11 @@ def slow_writer(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(app_module, "WRITER", FrameWorker())
     monkeypatch.setattr(app_module, "WRITING_SECONDS", 0.0)
     stepped = Saves.autosave_steps
-    monkeypatch.setattr(Saves, "autosave_steps", lambda saves, saved: stepped(saves, saved, 16384))
+    monkeypatch.setattr(
+        Saves,
+        "autosave_steps",
+        lambda saves, saved, milestone=None: stepped(saves, saved, 16384, milestone),
+    )
 
 
 def test_a_month_that_ends_while_an_autosave_is_written_is_autosaved_after_it(
@@ -855,7 +861,7 @@ def test_a_new_game_without_pictures_shows_the_work_and_opens_on_its_biggest_tow
         shell_frame(shell)
         frames += 1
 
-    shown = [label.text for label in shell._labels]
+    shown = [label.text for label in shell._labels if label.text is not None]
     while shell._shatter is not None and frames < 400:
         shell_frame(shell)
         frames += 1
@@ -900,6 +906,47 @@ def test_months_ending_soon_after_an_autosave_are_saved_once_the_gap_has_passed(
 
     assert saved_soon == ["autosave 1"]
     assert app.saves.load("autosave 1").clock.date == app.clock.date
+
+
+def test_the_month_beginning_a_fifth_year_is_kept_as_a_milestone_however_soon_after_an_autosave(
+    context: None, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(app_module.time, "monotonic", lambda: 1000.0)
+    monkeypatch.setattr(channel, "STAGING", True)
+    app = made_app()
+    app.title = "Test, seed 7"
+    app.saves = Saves(tmp_path)
+    monkeypatch.setattr(app.tiles, "must_choose", lambda year: False)
+    app.clock.first_year = 1850
+    app.clock.months = 4 * MONTHS_PER_YEAR + 11
+    app._autosaved_at = 1000.0
+    app.clock.seconds = app.clock.seconds_per_month - 0.001
+
+    frames_until_the_month_is_done(app)
+    app.finish_autosave()
+
+    names = sorted(info.name for info in app.saves.listing())
+    assert names == ["Test, seed 7 \u2013 1855", "autosave 1"]
+    assert app.saves.load("Test, seed 7 \u2013 1855").clock.date == "January 1855"
+    assert app.notice == "Saved 'Test, seed 7 \u2013 1855'"
+
+
+@pytest.mark.parametrize(("staging", "year"), [(True, 5), (False, 4)])
+def test_a_month_beginning_another_year_or_off_staging_is_no_milestone(
+    context: None, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, staging: bool, year: int
+) -> None:
+    monkeypatch.setattr(channel, "STAGING", staging)
+    app = made_app()
+    app.saves = Saves(tmp_path)
+    monkeypatch.setattr(app.tiles, "must_choose", lambda year: False)
+    app.clock.first_year = 1850
+    app.clock.months = year * MONTHS_PER_YEAR + 11
+    app.clock.seconds = app.clock.seconds_per_month - 0.001
+
+    frames_until_the_month_is_done(app)
+    app.finish_autosave()
+
+    assert [info.name for info in app.saves.listing()] == ["autosave 1"]
 
 
 def test_a_new_game_shows_its_map_as_its_towns_grow_and_breaks_up_the_last_picture(

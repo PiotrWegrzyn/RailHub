@@ -3,8 +3,8 @@ month; hovering one shows how much they want a month and what a unit earns."""
 
 from imgui_bundle import imgui
 
-from railroads.sim.demand import NEEDS_MET, DemandRecord, StationDemand
-from railroads.sim.goods import FITS, HANDED_OUT, TRAVELLERS, Good, Need, freight_of
+from railroads.sim.demand import DemandRecord, StationDemand
+from railroads.sim.goods import FITS, HANDED_OUT, TRAVELLERS, WIRED, Good, Need, freight_of
 from railroads.ui.theme import ICON_SIZE, good_icon, next_good_slot
 from railroads.words import dollars
 
@@ -62,7 +62,9 @@ def wants_in_order(demand: StationDemand) -> list[tuple[Need, DemandRecord]]:
 def needs_of(demand: StationDemand, goods: list[Good]) -> list[Need]:
     """The needs, categories and all, the buildings round a station have that these goods meet,
     in the order of the first good meeting each."""
-    met = [need for good in goods for need in NEEDS_MET[good] if demand.capacity.get(need, 0) > 0]
+    met = [
+        need for good in goods for need in demand.meets(good) if demand.capacity.get(need, 0) > 0
+    ]
     return list(dict.fromkeys(met))
 
 
@@ -105,7 +107,11 @@ def demand_lines(need: Need) -> list[str]:
         good = FITS[need][0]
         return [f"Each one getting off earns {dollars(freight_of(good))} while more are wanted"]
     lines = ["Each unit earns its freight; buildings take the most valuable first:"]
-    lines.extend(f"  {good.value} {dollars(freight_of(good))}" for good in HANDED_OUT[need])
+    lines.extend(
+        f"  {good.value} {dollars(freight_of(good))}"
+        for good in HANDED_OUT[need]
+        if good not in WIRED
+    )
     return lines
 
 

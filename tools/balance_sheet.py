@@ -9,6 +9,7 @@ docs/balance.xlsx, read straight from the game's rules, to look over and to try 
   its recipe, and what all of that is worth;
 - Goods: every good's price, freight, tile, the needs it meets, its car and stage in the chain;
 - Growth rules: the numbers every ladder shares, what draws each kind of points, and forests;
+- Draws: every ladder against what around it draws it (above nothing) or keeps it away (below);
 - Tiles: every tile's goods, base levels and steps;
 - Supply, Demand and Prices: every tile's level and factor year by year, as the world grows by
   itself (the lowest tiles go up each year), and what a unit of its goods earns.
@@ -24,7 +25,7 @@ from dataclasses import fields
 from enum import Enum
 from functools import cache
 from itertools import pairwise
-from math import log2
+from math import isclose, log2
 from pathlib import Path
 
 from openpyxl import Workbook
@@ -32,7 +33,7 @@ from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
 from railroads.sim import breeding, forests, growth, ladders, tiles
-from railroads.sim.breeding import VENUES, breeding_of
+from railroads.sim.breeding import breeding_of
 from railroads.sim.clock import END_YEAR
 from railroads.sim.constructions import BuildingKind
 from railroads.sim.goods import (
@@ -47,9 +48,9 @@ from railroads.sim.goods import (
     freight_of,
     price_of,
 )
+from railroads.sim.growth_odds import merged_into
 from railroads.sim.ladder_types import Ladder
-from railroads.sim.ports import Tier
-from railroads.sim.rarity import RARITY
+from railroads.sim.rarity import RARITY, WEIGHT_TARGETS
 from railroads.sim.surroundings import Land
 from railroads.sim.trains import BASE_GENERATION, GOOD_KG, car_size
 from railroads.sim.yearly import bonus_of, boosts_of, needs_of
@@ -88,11 +89,11 @@ def ladder_row(ladder: Ladder) -> list[object]:
     first = ladder.kinds[0]
     points, value = ladder_points(first)
     bred = breeding_of(ladder, ladders.POINTS)
-    pull = ladder.per_doubling
+    pull = ladder.own_pull
     merges = "; ".join(
-        f"{merge.needed} {small.value} -> {big.value} (pulls down {merge.pulled_down})"
-        for small, big in pairwise(ladder.kinds)
-        if (merge := ladder.merges.get(small)) is not None
+        f"{merge.needed} {small.value} -> {merged_into(ladder, small).value}"
+        f" (pulls down {merge.pulled_down})"
+        for small, merge in ladder.merges.items()
     )
     rises = "; ".join(
         f"{small.value} -> {big.value} at {rise.people} people"
@@ -100,7 +101,6 @@ def ladder_row(ladder: Ladder) -> list[object]:
         for small, big in pairwise(ladder.kinds)
         if (rise := ladder.rises.get(small)) is not None
     )
-    joins = "" if ladder.joins is None else f"{ladder.joins.needed} -> {ladder.joins.into.value}"
     return [
         first.value,
         name(RARITY.get(first, "")),
@@ -120,7 +120,6 @@ def ladder_row(ladder: Ladder) -> list[object]:
         ladder.land_cells_each,
         merges,
         rises,
-        joins,
         ladder.from_year or "",
         tiles.kind_era(first),
         ladder.starving_years,
@@ -140,10 +139,10 @@ BUILDING_COLUMNS = [
     ("higher kinds", "What it climbs to by merging or rising."),
     ("points", "The kind of points its buildings give."),
     ("points each", "How many of them one gives."),
-    ("base", "Chance a month in a cell before anything around, in CHANCE_UNITs (1e-7)."),
-    ("per doubling", "What each served point adds per doubling of what draws it, in CHANCE_UNITs."),
+    ("base", "Chance a month in a cell before anything around, in CHANCE_UNITs (7.5e-8)."),
+    ("own pull", "What a served point, by its satisfaction squared, adds (homes per doubling)."),
     ("drawn by", "Points around that draw it, each times its weight (breeding.DRAWN_BY)."),
-    ("shunned by", "Points around its chance is divided by, one plus each times its weight."),
+    ("shunned by", "Points around its chance of coming up is divided by, one plus each."),
     ("draws from", "Points of a kind draw more only from this many."),
     ("needs", "Points the neighbourhood must hold before it has any chance."),
     ("crowded at", "Grows only where fewer population points are around."),
@@ -153,7 +152,6 @@ BUILDING_COLUMNS = [
     ("land cells each", "At most one on the map for this many land cells."),
     ("merges", "How many in a neighbourhood merge into the next kind."),
     ("rises", "People around that turn one into the next kind."),
-    ("joins", "How many of its first kind join into another kind."),
     ("from year", "The first year it grows."),
     ("era", "The era it comes with."),
     ("starving years", "Years it lasts starving, if not the usual."),
@@ -167,16 +165,15 @@ BUILDING_COLUMNS = [
 # weighing counts them in, as docs/principles.md does.
 NEEDS_YEAR = 2000
 WEIGHED_IN = 1850
-# The weight in doublings each rarity aims at.
-TARGETS = {Tier.COMMON: 1, Tier.RARE: 2, Tier.EPIC: 3, Tier.LEGENDARY: 4}
 # Who the goods meeting a need on their own are for: homes, venues and the buildings people use.
 PEOPLE = {
     *HOMES,
-    *VENUES,
+    BuildingKind.TAVERN,
+    BuildingKind.CLUB,
+    BuildingKind.SUSHI_HUT,
     BuildingKind.HOTEL,
     BuildingKind.MANOR,
     BuildingKind.CHURCH,
-    BuildingKind.DEPARTMENT_STORE,
     BuildingKind.HOSPITAL,
     BuildingKind.THEATRE,
     BuildingKind.SKYSCRAPER,
@@ -270,7 +267,7 @@ def recipe_text(recipe: Recipe) -> str:
 
 def economy_row(kind: BuildingKind) -> list[object]:
     rarity = RARITY.get(kind)
-    target = TARGETS.get(rarity) if rarity is not None else None
+    target = WEIGHT_TARGETS.get(rarity) if rarity is not None else None
     weighed = weight(kind)
     recipe = RECIPES.get(kind)
     other = {} if recipe is None or recipe.other is None else recipe.other.per_unit
@@ -382,15 +379,27 @@ def rules_rows() -> list[list[object]]:
     rows: list[list[object]] = [
         ["CHANCE_UNIT", ladders.CHANCE_UNIT, "ladders.py", "What a base of 1 is, a month."],
         ["BREEDING_TIMES", breeding.BREEDING_TIMES, "breeding.py", "Per doubling, x base."],
-        ["OWN_KIND_TIMES", breeding.OWN_KIND_TIMES, "breeding.py", "Own kind draws this much."],
-        ["CATEGORY_SHARE", breeding.CATEGORY_SHARE, "breeding.py", "Rest of its points."],
+        ["SERVED_OWN_TIMES", breeding.SERVED_OWN_TIMES, "breeding.py", "Works breed by own kind."],
+        [
+            "SERVED_CATEGORY_SHARE",
+            breeding.SERVED_CATEGORY_SHARE,
+            "breeding.py",
+            "Rest of industry.",
+        ],
+        ["FAR_SHARE", breeding.FAR_SHARE, "breeding.py", "Ring two cells away, x near."],
+        ["NEIGHBOURHOOD_STEPS", growth.NEIGHBOURHOOD_STEPS, "growth.py", "Cells counted around."],
         ["ANIMALS_DRAW", breeding.ANIMALS_DRAW, "breeding.py", "Animal farms draw butchers."],
-        ["LIVELY_GROWTH", breeding.LIVELY_GROWTH, "breeding.py", "Homes by served venues."],
         ["OPEN_FIELD", ladders.OPEN_FIELD, "ladders.py", "Fields on open flat grass."],
         ["FARMS_CROWDED_OUT", ladders.FARMS_CROWDED_OUT, "ladders.py", "Fields go here."],
         ["KEY_LEAST", growth.KEY_LEAST, "growth.py", "Oil wells, refineries kept."],
         ["CLEARING_PER_POINT", forests.CLEARING_PER_POINT, "forests.py", "A month a cell."],
         ["CLEARING_PER_MILL", forests.CLEARING_PER_MILL, "forests.py", "A month a cell."],
+        [
+            "POPULATION_PER_CLEARING_POINT",
+            forests.POPULATION_PER_CLEARING_POINT,
+            "forests.py",
+            "People a clearing point.",
+        ],
         ["SPREAD_PER_FOREST", forests.SPREAD_PER_FOREST, "forests.py", "A month a cell."],
         ["MILLS_CLOSE_BELOW", forests.MILLS_CLOSE_BELOW, "forests.py", "Forest cells around."],
         ["PRICE_POWER", tiles.PRICE_POWER, "tiles.py", "(demand / supply) ** this."],
@@ -402,9 +411,73 @@ def rules_rows() -> list[list[object]]:
     rows.append(["DRAWN_BY (points of a ladder -> what draws it)", "", "breeding.py", ""])
     rows += [[name(points), mapping(drawn), "", ""] for points, drawn in breeding.DRAWN_BY.items()]
     rows.append([])
-    rows.append(["DRAWN_BY_KIND (kind -> what draws it)", "", "breeding.py", ""])
-    rows += [[kind.value, mapping(drawn), "", ""] for kind, drawn in breeding.DRAWN_BY_KIND.items()]
+    rows.append(
+        ["FAR (points of a ladder -> its own weights two cells away)", "", "breeding.py", ""]
+    )
+    rows += [[name(points), mapping(far), "", ""] for points, far in breeding.FAR.items()]
+    rows.append([])
+    rows.append(["ALSO_DRAWN_BY (kind -> what else draws it)", "", "breeding.py", ""])
+    rows += [[kind.value, mapping(drawn), "", ""] for kind, drawn in breeding.ALSO_DRAWN_BY.items()]
     return rows
+
+
+DRAWS_FILL = PatternFill("solid", fgColor="CFE3C0")
+SHUNS_FILL = PatternFill("solid", fgColor="F0C4BC")
+BOTH_FILL = PatternFill("solid", fgColor="F3DFA2")
+
+
+def draws_table() -> tuple[list[tuple[str, str]], list[list[object]]]:
+    """Every ladder against everything around that draws it or keeps it away, as in a
+    White-Engelen land-use model: a weight above nothing draws it (breeding_of's drawn_by), below
+    nothing keeps it away (its shunned_by, which its chance of coming up is divided by), near and, where
+    it is not FAR_SHARE as much, two cells away (drawn_far, shunned_far)."""
+    bred = [(ladder, breeding_of(ladder, ladders.POINTS)) for ladder in ladders.LADDERS]
+    seen = {
+        channel: None
+        for _, each in bred
+        for channel in (*each.drawn_by, *each.shunned_by, *each.drawn_far, *each.shunned_far)
+    }
+    channels = sorted(seen, key=lambda c: (isinstance(c, BuildingKind), name(c)))
+    columns = [("comes up", "The first kind of each ladder.")] + [
+        (
+            name(channel),
+            "Its buildings around."
+            if isinstance(channel, BuildingKind)
+            else f"The {name(channel)} points around.",
+        )
+        for channel in channels
+    ]
+    rows = [
+        [
+            ladder.kinds[0].value,
+            *(
+                draw_cell(
+                    each.drawn_by.get(channel, 0.0) - each.shunned_by.get(channel, 0.0),
+                    each.drawn_far.get(channel, 0.0) - each.shunned_far.get(channel, 0.0),
+                )
+                for channel in channels
+            ),
+        ]
+        for ladder, each in bred
+    ]
+    return columns, rows
+
+
+def draw_cell(near: float, far: float) -> object:
+    """A weight that draws, or below nothing one that keeps away, or both rings written out where
+    the ring two cells away is not FAR_SHARE as much, as heavy industry for homes."""
+    if isclose(far, breeding.FAR_SHARE * near):
+        return near or None
+    return f"{near:+g} near, {far:+g} far"
+
+
+def colour_draws(sheet: object) -> None:
+    for row in sheet.iter_rows(min_row=2, min_col=2):  # type: ignore[attr-defined]
+        for cell in row:
+            if isinstance(cell.value, str):
+                cell.fill = BOTH_FILL
+            elif isinstance(cell.value, (int, float)):
+                cell.fill = DRAWS_FILL if cell.value > 0 else SHUNS_FILL
 
 
 def tile_rows() -> list[list[object]]:
@@ -467,6 +540,9 @@ def main() -> None:
         [("name", ""), ("value", ""), ("file", "Under src/railroads/sim."), ("what", "")],
         rules_rows(),
     )
+    draws = book.create_sheet("Draws")
+    write_table(draws, *draws_table())
+    colour_draws(draws)
     write_table(
         book.create_sheet("Tiles"),
         [

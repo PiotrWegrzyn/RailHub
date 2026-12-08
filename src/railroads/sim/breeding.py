@@ -1,34 +1,43 @@
-"""How likely each ladder's buildings are to breed: BREEDING_TIMES its base pull, what draws them
-(DRAWN_BY, DRAWN_BY_KIND) and what keeps them away (SHUNNED_BY), and the lively venues that make
-homes grow faster."""
+"""How likely each ladder's buildings are to breed: BREEDING_TIMES its base pull, and what draws
+them and keeps them away near and a little further (DRAWN_BY, FAR, ALSO_DRAWN_BY)."""
 
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from math import log2
 from types import MappingProxyType
 
 from railroads.sim.constructions import (
+    MERGED,
     BuildingKind,
 )
 from railroads.sim.ladder_types import Ladder
 from railroads.sim.ladders import (
     CHANCE_UNIT,
+    HEAVY_INDUSTRY,
     GrowthRule,
 )
 from railroads.sim.points import Points
 
 # How many times its base chance each served point of a ladder's own kind in a cell adds there,
-# per doubling of what draws it, unless the ladder gives its own (railroads.sim.ladder_types.Ladder).
-BREEDING_TIMES = 3.0
+# unless the ladder gives its own (railroads.sim.ladder_types.Ladder).
+BREEDING_TIMES = 4.0
 
 
-# Ladders drawn by industry are drawn instead by their own kind around them OWN_KIND_TIMES as
-# strongly as industry drew them, and by industry CATEGORY_SHARE of that; in a cell, each served
-# point of their own kind counts OWN_KIND_TIMES and each of the rest of their kind of points
-# CATEGORY_SHARE. So a served sawmill breeds sawmills, not brickworks.
-OWN_KIND_TIMES = 10.0
+# In a cell, each served point of a works' own kind counts SERVED_OWN_TIMES towards its breeding and
+# each of the rest of industry SERVED_CATEGORY_SHARE, so a served sawmill breeds sawmills, not
+# brickworks.
+SERVED_OWN_TIMES = 10.0
+SERVED_CATEGORY_SHARE = 0.1
 
-
-CATEGORY_SHARE = 0.1
+# Works that merge into big and mega ones breed alike, whatever points they give: each satisfied
+# one of their kind in a cell, a big one counting as the works it merged from, adds WORKS_PULL
+# (in CHANCE_UNITs) times the square of its satisfaction, so that a single works kept 80%
+# satisfied from 1850 grows into a mega one by about 2000 where nothing keeps it away.
+WORKS_PULL = 26_000.0
+# Heavy industry is kept away by the people beside it (DRAWN_BY), so it breeds as much more
+# strongly as EDGE_OF_TOWN people beside it take off, and grows as fast at the edge of a town.
+EDGE_OF_TOWN = 2
+HEAVY_PULL = WORKS_PULL * (1 + log2(1 + EDGE_OF_TOWN))
 
 
 # What a ladder's chances can follow: points of a kind, or the points the buildings of one
@@ -36,30 +45,73 @@ CATEGORY_SHARE = 0.1
 Channel = Points | BuildingKind
 
 
-# The points around a cell that draw a ladder's buildings, and how much each counts, by the kind
-# of points they give.
-INDUSTRIAL = {Points.POPULATION: 1.0, Points.INDUSTRY: 1.0}
-
-
-SOCIAL = {Points.POPULATION: 2.0}
-
+# What draws and what keeps away the buildings of each kind of points, by the kinds of points
+# around them in the cell and the cells next to it (railroads.sim.growth.NEIGHBOURHOOD_STEPS): a
+# weight above nothing draws them, below nothing keeps them away. The ring of cells past those
+# counts FAR_SHARE as much, unless FAR gives it a weight of its own: heavy industry and mines keep
+# homes away from right beside them but draw them from a little further, where those who work
+# there live, and people two cells away draw heavy industry more strongly than it draws them.
+FAR_SHARE = 0.5
 
 # Ports draw industry: every trade point of the ports around counts PORTS_DRAW times for works.
 PORTS_DRAW = 4.0
 
-
-DRAWN_BY: Mapping[Points, Mapping[Points, float]] = MappingProxyType(
+DRAWN_BY: Mapping[Points, Mapping[Channel, float]] = MappingProxyType(
     {
-        Points.POPULATION: {Points.POPULATION: 7.0, Points.INDUSTRY: 2.0},
-        Points.FOOD: {Points.FOOD: 1.0, Points.POPULATION: 1.0},
-        Points.ORE: INDUSTRIAL,
-        Points.TIMBER: INDUSTRIAL,
-        Points.TRADE: INDUSTRIAL,
-        Points.INDUSTRY: {**INDUSTRIAL, Points.TRADE: PORTS_DRAW},
-        Points.CORPORATE: SOCIAL,
-        Points.WORSHIP: SOCIAL,
-        Points.AIR: SOCIAL,
-        Points.MILITARY: {Points.MILITARY: 1.0},
+        Points.POPULATION: {
+            Points.POPULATION: 3.0,
+            Points.ORE: -1.0,
+            Points.TRADE: 1.0,
+            Points.INDUSTRY: 1.0,
+            Points.HEAVY: -8.0,
+            Points.ENTERTAINMENT: 2.0,
+            Points.CORPORATE: 2.0,
+            Points.WORSHIP: 1.0,
+            Points.MILITARY: -1.0,
+        },
+        Points.FOOD: {
+            Points.POPULATION: 1.0,
+            Points.FOOD: 2.0,
+            Points.ORE: -1.0,
+            Points.HEAVY: -2.0,
+        },
+        Points.ORE: {Points.ORE: 1.0, Points.INDUSTRY: 1.0},
+        Points.OIL: {Points.OIL: 1.0, Points.INDUSTRY: 1.0},
+        Points.TIMBER: {Points.ORE: 2.0, Points.TIMBER: 1.0, Points.INDUSTRY: 1.0},
+        Points.TRADE: {
+            Points.POPULATION: 1.0,
+            Points.TRADE: 1.0,
+            Points.INDUSTRY: 1.0,
+            Points.CORPORATE: 1.0,
+        },
+        Points.INDUSTRY: {
+            Points.POPULATION: 1.0,
+            Points.ORE: 2.0,
+            Points.INDUSTRY: 1.0,
+            Points.TRADE: PORTS_DRAW,
+            Points.MILITARY: 1.0,
+        },
+        Points.HEAVY: {
+            Points.POPULATION: -1.0,
+            Points.HEAVY: 2.0,
+            Points.ORE: 2.0,
+            Points.OIL: 2.0,
+            Points.INDUSTRY: 1.0,
+            Points.TRADE: PORTS_DRAW,
+        },
+        Points.ENTERTAINMENT: {Points.POPULATION: 2.0, Points.HEAVY: -1.0},
+        Points.CORPORATE: {Points.POPULATION: 2.0, Points.CORPORATE: 1.0, Points.HEAVY: -1.0},
+        Points.WORSHIP: {Points.POPULATION: 2.0, Points.HEAVY: -1.0},
+        Points.AIR: {Points.POPULATION: 2.0},
+        Points.MILITARY: {Points.POPULATION: -1.0, Points.MILITARY: 1.0},
+    }
+)
+
+# The weights of the ring further out that are not FAR_SHARE of the near ones.
+FAR: Mapping[Points, Mapping[Channel, float]] = MappingProxyType(
+    {
+        Points.POPULATION: {Points.ORE: 1.0, Points.HEAVY: 1.0, Points.MILITARY: 1.0},
+        Points.HEAVY: {Points.POPULATION: 2.0},
     }
 )
 
@@ -80,54 +132,14 @@ ANIMAL_FARMS = (
 ANIMALS_DRAW = 2.0
 
 
-# Kinds drawn by other points than the rest of their kind of points (refineries by the oil wells
-# and mines and the ports around them, butchers by people and the animal farms), and kinds that
-# keep away
-# from some: their whole chance is divided by one plus the points they shun around them, each
-# times its weight, so heavy works stay out of towns.
-DRAWN_BY_KIND: Mapping[BuildingKind, Mapping[Channel, float]] = MappingProxyType(
+# Kinds drawn by a building of their own besides what draws their kind of points: refineries by
+# the oil wells, butchers by the animal farms, airports and aircraft factories by each other.
+ALSO_DRAWN_BY: Mapping[BuildingKind, Mapping[Channel, float]] = MappingProxyType(
     {
-        BuildingKind.REFINERY: {Points.ORE: 1.0, Points.TRADE: 2.0},
-        BuildingKind.FACTORY: {
-            Points.POPULATION: 1.0,
-            Points.INDUSTRY: 1.5,
-            Points.TRADE: PORTS_DRAW,
-        },
-        BuildingKind.BAKERY: {Points.POPULATION: 1.0},
-        BuildingKind.MEAT_FACTORY: {
-            Points.POPULATION: 1.0,
-            **dict.fromkeys(ANIMAL_FARMS, ANIMALS_DRAW),
-        },
-        BuildingKind.SAUSAGE_MAKER: {Points.POPULATION: 1.0},
-        BuildingKind.CHEMICAL_WORKS: {Points.INDUSTRY: 1.5, Points.TRADE: PORTS_DRAW},
-        BuildingKind.NITROGEN_WORKS: {Points.INDUSTRY: 1.5, Points.TRADE: PORTS_DRAW},
-        BuildingKind.CEMENT_WORKS: {Points.INDUSTRY: 1.5, Points.TRADE: PORTS_DRAW},
-        BuildingKind.GASWORKS: {Points.INDUSTRY: 1.0, Points.TRADE: PORTS_DRAW},
-        # Aircraft factories and airports draw each other very strongly.
-        BuildingKind.PLANE_FACTORY: {
-            Points.POPULATION: 1.0,
-            Points.INDUSTRY: 1.0,
-            Points.TRADE: PORTS_DRAW,
-            Points.AIR: AIRCRAFT_DRAW,
-        },
-        BuildingKind.AIRPORT: {Points.POPULATION: 2.0, BuildingKind.PLANE_FACTORY: AIRCRAFT_DRAW},
-        BuildingKind.DAIRY: {Points.POPULATION: 2.0, Points.INDUSTRY: 1.0},
-        BuildingKind.FARM: {Points.FOOD: 1.5, Points.POPULATION: 1.0},
-        BuildingKind.FISHERY: {Points.POPULATION: 2.0, Points.FOOD: 0.5},
-    }
-)
-
-
-SHUNNED_BY: Mapping[BuildingKind, Mapping[Points, float]] = MappingProxyType(
-    {
-        kind: {Points.POPULATION: 1.0}
-        for kind in (
-            BuildingKind.STEEL_MILL,
-            BuildingKind.CHEMICAL_WORKS,
-            BuildingKind.NITROGEN_WORKS,
-            BuildingKind.CEMENT_WORKS,
-            BuildingKind.GASWORKS,
-        )
+        BuildingKind.REFINERY: {Points.OIL: 1.0},
+        BuildingKind.MEAT_FACTORY: dict.fromkeys(ANIMAL_FARMS, ANIMALS_DRAW),
+        BuildingKind.PLANE_FACTORY: {Points.AIR: AIRCRAFT_DRAW},
+        BuildingKind.AIRPORT: {BuildingKind.PLANE_FACTORY: AIRCRAFT_DRAW},
     }
 )
 
@@ -135,18 +147,24 @@ SHUNNED_BY: Mapping[BuildingKind, Mapping[Points, float]] = MappingProxyType(
 @dataclass(frozen=True, slots=True)
 class Breeding:
     """How a ladder's buildings come up: its base chance, the kind of points its buildings give,
-    which points around draw them and how much, and what each served point adds per doubling of
-    those."""
+    which points around draw them and how much, near (the cell and those next to it) and far
+    (the ring past them), and what each served point adds: for homes per doubling of what draws
+    them and cut by what keeps them away, so that they gather into towns, for every other
+    building the same wherever it stands."""
 
     spawn: float
     own: Points
     drawn_by: Mapping[Channel, float]
-    per_doubling: float
+    pull: float
     # The points nearby that its whole chance is divided by, one plus each times its weight.
     shunned_by: Mapping[Channel, float] = field(default_factory=dict)
     # The served points in a cell that make it breed, each times its weight; its own kind of
     # points when not given.
     served_by: Mapping[Channel, float] = field(default_factory=dict)
+    drawn_far: Mapping[Channel, float] = field(default_factory=dict)
+    shunned_far: Mapping[Channel, float] = field(default_factory=dict)
+    # Whether what draws it and keeps it away also scale its breeding: homes only.
+    pull_drawn: bool = False
 
 
 _BREEDINGS: dict[tuple[int, int], tuple[Ladder, Mapping, Breeding]] = {}
@@ -160,32 +178,53 @@ def breeding_of(ladder: Ladder, points: Mapping[BuildingKind, tuple[Points, int]
     own = points[ladder.kinds[0]][0]
     kind = ladder.kinds[0]
     spawn = CHANCE_UNIT * ladder.base
-    drawn_by: dict[Channel, float] = dict(DRAWN_BY_KIND.get(kind) or DRAWN_BY.get(own, {own: 1.0}))
+    category = Points.HEAVY if kind in HEAVY_INDUSTRY else own
+    near: dict[Channel, float] = {
+        **DRAWN_BY.get(category, {own: 1.0}),
+        **ALSO_DRAWN_BY.get(kind, {}),
+    }
+    far = {channel: FAR_SHARE * weight for channel, weight in near.items()}
+    far.update(FAR.get(category, {}))
     served_by: dict[Channel, float] = {own: 1.0}
-    industry = drawn_by.get(Points.INDUSTRY)
-    if industry and own != Points.POPULATION:
-        drawn_by[kind] = OWN_KIND_TIMES * industry
-        drawn_by[Points.INDUSTRY] = CATEGORY_SHARE * industry
-        served_by = {kind: OWN_KIND_TIMES, own: CATEGORY_SHARE}
-    shunned_by = SHUNNED_BY.get(kind, {})
-    pull = (
-        BREEDING_TIMES * spawn if ladder.per_doubling is None else CHANCE_UNIT * ladder.per_doubling
+    pull = BREEDING_TIMES * spawn
+    if kind in MERGED:
+        served_by = {kind: 1 / points[kind][1]}
+        pull = CHANCE_UNIT * (HEAVY_PULL if kind in HEAVY_INDUSTRY else WORKS_PULL)
+    elif own == Points.INDUSTRY:
+        served_by = {kind: SERVED_OWN_TIMES, own: SERVED_CATEGORY_SHARE}
+    if ladder.own_pull is not None:
+        pull = CHANCE_UNIT * ladder.own_pull
+    breeding = Breeding(
+        spawn,
+        own,
+        {channel: weight for channel, weight in near.items() if weight > 0},
+        pull,
+        {channel: -weight for channel, weight in near.items() if weight < 0},
+        served_by,
+        {channel: weight for channel, weight in far.items() if weight > 0},
+        {channel: -weight for channel, weight in far.items() if weight < 0},
+        own == Points.POPULATION,
     )
-    breeding = Breeding(spawn, own, drawn_by, pull, shunned_by, served_by)
     _BREEDINGS[(id(ladder), id(points))] = (ladder, points, breeding)
     return breeding
 
 
 def kind_channels(rule: GrowthRule) -> dict[BuildingKind, BuildingKind]:
     """Every kind on a ladder whose points some ladder's chances follow apart from the rest of
-    their kind of points, its own or another's (DRAWN_BY_KIND), to the first kind of that
-    ladder; a kind followed whose ladder does not grow here, to itself."""
+    their kind of points, its own or another's (ALSO_DRAWN_BY and the served points of works), to
+    the first kind of that ladder; a kind followed whose ladder does not grow here, to itself."""
     channels: dict[BuildingKind, BuildingKind] = {}
     breedings = [breeding_of(ladder, rule.points) for ladder in rule.ladders]
     followed = {
         channel
         for breeding in breedings
-        for channel in (*breeding.drawn_by, *breeding.served_by)
+        for channel in (
+            *breeding.drawn_by,
+            *breeding.served_by,
+            *breeding.shunned_by,
+            *breeding.drawn_far,
+            *breeding.shunned_far,
+        )
         if isinstance(channel, BuildingKind)
     }
     for ladder in rule.ladders:
@@ -196,28 +235,3 @@ def kind_channels(rule: GrowthRule) -> dict[BuildingKind, BuildingKind]:
     for kind in followed:
         channels.setdefault(kind, kind)
     return channels
-
-
-# The homes around a tavern, club, sushi hut or filling station that gets all it needs grow this
-# much faster, and those around one that gets some of it that share as much faster.
-LIVELY_GROWTH = 0.5
-
-
-VENUES = (
-    BuildingKind.TAVERN,
-    BuildingKind.CLUB,
-    BuildingKind.SUSHI_HUT,
-    BuildingKind.FILLING_STATION,
-)
-
-
-# The homes and works around a builder's yard that gets all it needs come up this much faster,
-# and those around one that gets some of it that share as much faster; the land alone decides
-# where farms, mines and the like come up.
-BUILT_UP_GROWTH = 1.0
-
-
-BUILDERS = (BuildingKind.BUILDERS_YARD,)
-
-
-BUILT_UP = (Points.POPULATION, Points.INDUSTRY)

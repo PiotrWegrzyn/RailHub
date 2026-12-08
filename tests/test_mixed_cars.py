@@ -1,0 +1,136 @@
+import pytest
+
+from builders import joined_stations
+from railroads.sim.goods import General, Good, Mix
+from railroads.sim.trains import Stop
+
+HERE, THERE = (6, 3), (6, 20)
+FIRST_ERA, SECOND_ERA = 1830, 1850
+
+
+def test_a_car_of_several_goods_comes_with_the_second_era() -> None:
+    _, railway = joined_stations()
+    train = railway.buy()
+    assert train is not None
+    railway.year = FIRST_ERA
+    before = railway.can_carry(train, Mix((Good.WHEAT, Good.APPLES)))
+    railway.year = SECOND_ERA
+
+    after = railway.can_carry(train, Mix((Good.WHEAT, Good.APPLES)))
+
+    assert (before, after) == (False, True)
+
+
+@pytest.mark.parametrize(
+    ("first", "second"),
+    [(Good.WHEAT, Good.APPLES), (Good.COAL, Good.WHEAT)],
+    ids=["one tile", "two tiles"],
+)
+def test_a_good_dropped_on_a_car_lets_it_take_either(first: Good, second: Good) -> None:
+    _, railway = joined_stations()
+    train = railway.buy()
+    assert train is not None
+    stop = Stop(HERE, [first])
+
+    taken = railway.take_too(train, stop, 0, second)
+
+    assert taken
+    assert stop.cars == [Mix((first, second))]
+
+
+@pytest.mark.parametrize(
+    ("cargo", "good"),
+    [
+        (General.FOOD, Good.APPLES),
+        (Mix((Good.WHEAT, Good.APPLES, Good.POTATOES)), Good.SUGAR),
+        (Good.FISH, Good.PASSENGERS),
+        (Good.APPLES, Good.APPLES),
+        (Mix((Good.WHEAT, Good.APPLES)), Good.APPLES),
+    ],
+    ids=[
+        "general car",
+        "fourth good",
+        "passengers",
+        "its own good",
+        "a good it takes",
+    ],
+)
+def test_a_car_takes_no_more_goods_than_a_car_of_several_may(
+    cargo: General | Mix | Good, good: Good
+) -> None:
+    _, railway = joined_stations()
+    train = railway.buy()
+    assert train is not None
+    railway.year = 1880
+    stop = Stop(HERE, [cargo])
+
+    taken = railway.take_too(train, stop, 0, good)
+
+    assert not taken
+    assert stop.cars == [cargo]
+
+
+def test_a_car_of_several_goods_takes_the_one_the_station_holds() -> None:
+    _, railway = joined_stations()
+    train = railway.buy()
+    assert train is not None
+    train.stops = [Stop(HERE, [Mix((Good.WHEAT, Good.APPLES))]), Stop(THERE)]
+    railway.station_goods(HERE).stockpile[Good.APPLES] = 100.0
+
+    railway.calls.arrive(train, train.stops[0])
+
+    (car,) = train.cars
+    assert (car.general, car.good) == (Mix((Good.WHEAT, Good.APPLES)), Good.APPLES)
+    assert car.load == pytest.approx(car.capacity)
+
+
+def test_a_locked_car_of_several_goods_takes_only_one_the_station_can_fill_it_with() -> None:
+    _, railway = joined_stations()
+    train = railway.buy()
+    assert train is not None
+    mix = Mix((Good.WHEAT, Good.APPLES))
+    train.stops = [Stop(HERE, [mix], waits=[True]), Stop(THERE)]
+    full = railway.car_capacity(Good.APPLES, train.engine, mix)
+    railway.station_goods(HERE).stockpile.update({Good.WHEAT: full + 20.0, Good.APPLES: full})
+
+    railway.run(0.1)
+
+    (car,) = train.cars
+    assert (car.good, car.load) == (Good.APPLES, pytest.approx(full))
+    assert train.status == "Running"
+
+
+def test_a_locked_car_of_several_goods_waits_empty_while_none_can_fill_it() -> None:
+    _, railway = joined_stations()
+    train = railway.buy()
+    assert train is not None
+    train.stops = [Stop(HERE, [Mix((Good.WHEAT, Good.APPLES))], waits=[True]), Stop(THERE)]
+    railway.station_goods(HERE).stockpile.update({Good.WHEAT: 5.0, Good.APPLES: 5.0})
+
+    railway.run(0.1)
+
+    (car,) = train.cars
+    assert car.load == 0.0
+    assert train.status == f"Loading at {railway.name_of(HERE)}"
+
+
+def test_a_car_of_several_goods_takes_goods_of_any_supply_tiles() -> None:
+    _, railway = joined_stations()
+    train = railway.buy()
+    assert train is not None
+    railway.year = SECOND_ERA
+
+    same = railway.can_carry(train, Mix((Good.WHEAT, Good.APPLES)))
+    other = railway.can_carry(train, Mix((Good.COAL, Good.WHEAT)))
+
+    assert (same, other) == (True, True)
+
+
+def test_a_car_moved_along_its_stop_keeps_its_lock_and_generation() -> None:
+    stop = Stop(HERE, [Good.WHEAT, Good.COAL, Good.FISH], waits=[True, False, False])
+    stop.generations = [2, 0, 0]
+
+    stop.move_car(0, 2)
+
+    assert stop.cars == [Good.COAL, Good.FISH, Good.WHEAT]
+    assert (stop.car_waits(), stop.generations) == ([False, False, True], [0, 0, 2])

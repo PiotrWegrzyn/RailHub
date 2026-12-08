@@ -168,8 +168,8 @@ def test_events_come_in_the_order_of_their_dates() -> None:
     assert dates == sorted(dates)
 
 
-def test_after_electric_light_theatres_and_the_palace_still_take_wax_as_a_bonus() -> None:
-    theatre = bonus_of(BuildingKind.THEATRE, 1900)
+def test_after_electric_light_theatres_burn_wax_as_a_boost_and_the_palace_as_a_bonus() -> None:
+    theatre = boosts_of(BuildingKind.THEATRE, 1900)
     palace = bonus_of(BuildingKind.ROYAL_PALACE, 1900)
     church = demands_of(BuildingKind.CHURCH, 1900)
 

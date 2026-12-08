@@ -4,7 +4,7 @@ import pytest
 from imgui_bundle import hello_imgui, imgui
 from screens import FakeTexture, gui_context
 
-from railroads.sim.goods import General, Good, freight_of
+from railroads.sim.goods import Good, Need, freight_of
 from railroads.sim.level_perks import perks
 from railroads.sim.tiles import COAL_WINDS_DOWN, ERAS, Board, Tile, Tiles
 from railroads.ui.tiles_window import (
@@ -212,7 +212,7 @@ def test_a_wood_card_tells_its_next_level_puts_up_three_drawn_from_its_kinds() -
 def test_a_card_shows_the_need_its_goods_meet_where_they_are_one() -> None:
     food, coal = card_icons(Tile.FOOD), card_icons(Tile.COAL)
 
-    assert (food, coal) == ((General.PROCESSED_FOOD,), (Good.COAL,))
+    assert (food, coal) == ((Need.FOOD,), (Good.COAL,))
 
 
 def test_a_coal_card_tells_its_level_closes_two_mines_once_coal_winds_down() -> None:

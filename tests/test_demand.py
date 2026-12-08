@@ -2,6 +2,7 @@ import pytest
 
 from railroads.sim.demand import StationDemand, capacity_of
 from railroads.sim.goods import FITS, Good, Need, freight_of
+from railroads.sim.tiles import FIRST_YEAR, dropped
 
 
 def test_demand_is_what_the_buildings_need_a_month() -> None:
@@ -138,3 +139,30 @@ def test_a_good_is_wanted_as_much_as_all_the_needs_it_meets_together() -> None:
     assert wanted == {
         good: sum(c for need, c in demand.capacity.items() if good in FITS[need]) for good in Good
     }
+
+
+def test_a_station_stops_wanting_logs_for_heating_once_they_no_longer_heat_homes() -> None:
+    year = next(y for y in range(FIRST_YEAR, 2051) if dropped(Need.HEATING, Good.LOGS, y))
+
+    before = StationDemand(capacity={Need.HEATING: 10.0}, year=year - 1)
+    after = StationDemand(capacity={Need.HEATING: 10.0}, year=year)
+
+    assert before.monthly_want(Good.LOGS) == pytest.approx(10.0)
+    assert after.monthly_want(Good.LOGS) == 0.0
+    assert after.monthly_want(Good.COAL) == pytest.approx(10.0)
+
+
+def test_a_good_wanted_by_homes_and_other_buildings_is_split_by_the_homes_share() -> None:
+    demand = StationDemand(capacity={Need.SALT: 40.0, Need.FOOD: 10.0}, homes={Need.SALT: 0.25})
+
+    homes, others = demand.wanted_by(Good.SALT)
+
+    assert (homes, others) == (pytest.approx(10.0), pytest.approx(30.0))
+
+
+def test_the_homes_share_comes_with_the_new_month() -> None:
+    demand = StationDemand(capacity={Need.FOOD: 10.0}, homes={Need.FOOD: 1.0})
+
+    demand.turn_month({Need.FOOD: 20.0, Need.WHEAT: 5.0}, {Need.FOOD: 0.5})
+
+    assert demand.wanted_by(Good.WHEAT) == (pytest.approx(10.0), pytest.approx(15.0))

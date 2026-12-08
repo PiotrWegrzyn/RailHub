@@ -49,7 +49,7 @@ def line(year: int = 1850, relief: Relief = Relief.FLAT) -> Railway:
 def set_off(railway: Railway, engine: str = "planet", fuel: Fuel = Fuel.COAL) -> float:
     train = railway.buy(engine)
     assert train is not None
-    train.stops = [Stop(WEST, wait_for_load=False), Stop(EAST, wait_for_load=False)]
+    train.stops = [Stop(WEST), Stop(EAST)]
     railway.run(0.001)
     return -railway.finances.month.get(fuel.value, 0.0)
 
@@ -112,7 +112,7 @@ def test_a_train_cannot_set_off_for_a_stop_further_than_its_fuel_takes_it() -> N
     railway = line(1804)
     train = railway.buy("penydarren")
     assert train is not None
-    train.stops = [Stop(WEST, wait_for_load=False), Stop(EAST, wait_for_load=False)]
+    train.stops = [Stop(WEST), Stop(EAST)]
 
     railway.run(0.001)
 
@@ -147,7 +147,7 @@ def test_a_train_whose_stops_change_while_time_stands_still_buys_no_fuel() -> No
     railway = line()
     train = railway.buy("planet")
     assert train is not None
-    train.stops = [Stop(WEST, wait_for_load=False), Stop(EAST, wait_for_load=False)]
+    train.stops = [Stop(WEST), Stop(EAST)]
     train.restart()
 
     railway.run(0.0)
@@ -162,7 +162,7 @@ def test_a_train_sets_off_for_a_stop_as_far_as_its_fuel_takes_it_rounded_to_whol
     railway = line()
     train = railway.buy("tank")
     assert train is not None
-    train.stops = [Stop(WEST, wait_for_load=False), Stop(EAST, wait_for_load=False)]
+    train.stops = [Stop(WEST), Stop(EAST)]
     monkeypatch.setattr(railway.network, "route_length", lambda *_: ENGINES["tank"].tank + 0.4)
 
     railway.run(0.001)
@@ -297,7 +297,7 @@ def wheat_train(wheat_waiting: float) -> Railway:
     railway.station_goods(WEST).stockpile[Good.WHEAT] = wheat_waiting
     train = railway.buy()
     assert train is not None
-    train.stops = [Stop(WEST, [Good.WHEAT] * 3, wait_for_load=False), Stop(EAST)]
+    train.stops = [Stop(WEST, [Good.WHEAT] * 3), Stop(EAST)]
     return railway
 
 

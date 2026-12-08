@@ -172,12 +172,9 @@ class BuildingKind(Keyed):
     AMUSEMENT_PARK = "amusement park"
     OLYMPIC_STADIUM = "Olympic stadium"
     TAVERN = "tavern"
-    DEPARTMENT_STORE = "department store"
     HOTEL = "hotel"
     CLUB = "club"
     SUSHI_HUT = "sushi hut"
-    BUILDERS_YARD = "builder's yard"
-    FILLING_STATION = "filling station"
     JUICE_WORKS = "juice works"
     BIG_JUICE_WORKS = "big juice works"
     MEGA_JUICE_WORKS = "mega juice works"
@@ -379,9 +376,6 @@ BUILDING_RULES: dict[BuildingKind, BuildingRules] = {
     BuildingKind.TAVERN: BuildingRules(relief=frozenset(Relief)),
     BuildingKind.CLUB: BuildingRules(relief=frozenset(Relief)),
     BuildingKind.SUSHI_HUT: BuildingRules(relief=frozenset(Relief)),
-    BuildingKind.BUILDERS_YARD: BuildingRules(relief=frozenset(Relief)),
-    BuildingKind.FILLING_STATION: BuildingRules(relief=frozenset(Relief)),
-    BuildingKind.DEPARTMENT_STORE: BuildingRules(relief=frozenset(Relief)),
     BuildingKind.HOTEL: BuildingRules(relief=frozenset(Relief)),
     BuildingKind.LIMESTONE_QUARRY: BuildingRules(relief=frozenset(Relief)),
     BuildingKind.STEEL_MILL: BuildingRules(relief=_OFF_MOUNTAINS, space=CELL_SPACE),
@@ -515,7 +509,6 @@ for _space, _kinds in {
         BuildingKind.BARREL_MAKER,
         BuildingKind.SADDLER,
         BuildingKind.SAUSAGE_MAKER,
-        BuildingKind.DEPARTMENT_STORE,
         BuildingKind.PERFUMERY,
         BuildingKind.CRYSTAL_GLASSWORKS,
         BuildingKind.JEWELLER,
@@ -544,14 +537,14 @@ for _space, _kinds in {
         BuildingKind.CHOCOLATE_FACTORY,
         BuildingKind.APPLIANCE_FACTORY,
         BuildingKind.OUTPOST,
-        BuildingKind.BUILDERS_YARD,
     ),
 }.items():
     for _kind in _kinds:
         BUILDING_RULES[_kind] = replace(BUILDING_RULES[_kind], space=_space)
 
 # Works that merge as they gather: a few of a kind in a neighbourhood become its big one, and as
-# many big ones its mega one (railroads.sim.goods.merging, railroads.sim.ladders). The factory line merges its own way.
+# many big ones its mega one (railroads.sim.goods.merging, railroads.sim.ladders). The factory line
+# merges as many, with recipes of its own.
 MERGED: dict[BuildingKind, tuple[BuildingKind, BuildingKind]] = {
     BuildingKind[kind.name.removeprefix("BIG_")]: (kind, BuildingKind["MEGA_" + kind.name[4:]])
     for kind in BuildingKind

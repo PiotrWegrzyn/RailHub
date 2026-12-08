@@ -1,6 +1,7 @@
 """Buying land next to the map in play (railroads.sim.lots).
 
-A lot bought is cut from the map of the game's place (railroads.newgame.place_map) and grown on
+A lot bought is cut from the map of the game's place (railroads.newgame.place_map), which has no
+edge but the real world's sea, and grown on
 its own from HISTORY_START to the year it is bought, under the same rules as the map's history,
 so it arrives about as built up as the rest. Of the buildings the map keeps at least one of
 (Growth.least_of) it keeps only a quarter, picked at random, and each of the game's novelties
@@ -12,6 +13,7 @@ from dataclasses import replace
 
 import numpy as np
 
+from railroads.mapgen.place_map import PlaceMap
 from railroads.mapgen.seeding import seed_growth_steps
 from railroads.newgame import place_map
 from railroads.saves import SavedGame
@@ -26,7 +28,7 @@ from railroads.sim.novelties import YEARLY_CHANCE
 from railroads.sim.regrid import regrid
 from railroads.sim.steps import Steps
 from railroads.sim.summaries import MonthSummary, StationSummary
-from railroads.sim.tilemap import LAYERS, Terrain, TileMap
+from railroads.sim.tilemap import LAYERS, TileMap
 from railroads.sim.tiles import kind_era
 
 # The share of the buildings the map keeps at least one of that land bought keeps too, and of
@@ -79,7 +81,7 @@ def buy_lot_steps(
     _grow_novelties(game, grown, saved.rng)
     old = lots.window()
     lots.buy(lot)
-    lots.offer(_land(place))
+    lots.offer(place)
     new = lots.window()
     rows, cols = old[0] - new[0], old[1] - new[1]
     at = window[0] - new[0], window[1] - new[1]
@@ -153,12 +155,8 @@ def _grow_novelties(game: Game, grown: Growth, rng: np.random.Generator) -> None
             novelties.built.add(novelty.kind)
 
 
-def _land(tile_map: TileMap) -> np.ndarray:
-    return tile_map.terrain == Terrain.LAND
-
-
 def _joined(
-    place: TileMap,
+    place: PlaceMap,
     old: TileMap,
     old_at: Cell,
     lot: TileMap,

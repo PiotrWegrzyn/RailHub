@@ -15,7 +15,7 @@ from railroads.sim.constructions import (
 from railroads.sim.game import Game
 from railroads.sim.growth import Growth
 from railroads.sim.lots import START_LOTS, Lots
-from railroads.sim.tilemap import TileMap
+from railroads.sim.tilemap import Terrain, TileMap
 
 
 def start_lots() -> Lots:
@@ -57,10 +57,11 @@ def test_twelve_lots_share_a_side_with_the_starting_honeycomb() -> None:
 
 def test_only_lots_with_land_are_offered() -> None:
     lots = start_lots()
-    land = np.zeros((80, 70), dtype=bool)
-    land[:, :35] = True
+    terrain = np.full((80, 70), Terrain.LAND, dtype=np.uint8)
+    terrain[:, 35:] = Terrain.SEA
+    place = replace(flat_map(80, 70), terrain=terrain)
 
-    offered = lots.offered(land)
+    offered = lots.offered(place)
 
     assert (-2, 0) in offered
     assert (2, 0) not in offered
@@ -68,9 +69,9 @@ def test_only_lots_with_land_are_offered() -> None:
 
 def test_a_lot_past_the_places_map_has_no_land() -> None:
     lots = start_lots()
-    land = np.ones((80, 70), dtype=bool)
+    place = flat_map(80, 70)
 
-    share = lots.land_share((9, 0), land)
+    share = lots.land_share((9, 0), place)
 
     assert share == 0.0
 

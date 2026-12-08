@@ -19,6 +19,7 @@ from railroads.sim.constructions import (
     Annex,
     Building,
     BuildingKind,
+    Construction,
     Constructions,
     Facility,
     Track,
@@ -285,9 +286,6 @@ BUILDING_SPRITES = {
     BuildingKind.TAVERN: "tavern",
     BuildingKind.CLUB: "tavern",
     BuildingKind.SUSHI_HUT: "sushi_hut",
-    BuildingKind.BUILDERS_YARD: "builders_yard",
-    BuildingKind.FILLING_STATION: "filling_station",
-    BuildingKind.DEPARTMENT_STORE: "department_store",
     BuildingKind.HOTEL: "hotel",
     BuildingKind.JUICE_WORKS: "winery",
     BuildingKind.COLA_BOTTLER: "cola_bottler",
@@ -474,6 +472,7 @@ class Scenery:
             sprites.append(np.array([sheet.index(name) for _, _, name in annexes]))
         yield
         spots = BuildingSpots.of(constructions, frozenset(FIELD_KINDS))
+        yield
         looks = {kind: sheet.variants(name) for kind, name in VARIED_SPRITES.items()}
         built_looks = np.array(
             [
@@ -499,6 +498,7 @@ class Scenery:
         xs.append(spot_x)
         ys.append(spot_y)
         sprites.append(built_looks)
+        yield
         mx, my = np.concatenate(xs), np.concatenate(ys)
         px, py = projection.to_pixels(mx, my)
         in_rows, in_cols = grid.cell_at(mx, my)
@@ -525,6 +525,7 @@ class Scenery:
                 spot_y[fitted],
                 built_looks[fitted],
             )
+        yield
         px, py = np.rint(px).astype(np.int64), np.rint(py).astype(np.int64)
         sprite = np.concatenate(sprites).astype(np.int64)
         rows, cols = grid.cell_at(spots.x, spots.y)
@@ -533,30 +534,40 @@ class Scenery:
             constructions, projection, sheet, (px, py), sprite, before, cells
         )
         camps = (px, py), sprite
+        yield
         plots = cell_sixths(constructions)
+        yield
         level_x, level_y = px.astype(np.float64), py.astype(np.float64)
-        for at, cell in enumerate(cells):
-            if cell in plots:
-                level_x[before + at], level_y[before + at] = projection.to_pixels(
-                    *grid.center(*cell)
-                )
+        on_plots = np.array([at for at, cell in enumerate(cells) if cell in plots], dtype=np.int64)
+        if on_plots.size:
+            plot_rows = np.array([cells[at][0] for at in on_plots.tolist()], dtype=np.int64)
+            plot_cols = np.array([cells[at][1] for at in on_plots.tolist()], dtype=np.int64)
+            middle_x, middle_y = projection.to_pixels(*grid.center(plot_rows, plot_cols))
+            level_x[before + on_plots], level_y[before + on_plots] = middle_x, middle_y
+        fences = yield from _fences_steps(constructions, projection, sheet)
+        parts = [(px, py, sprite, depth, (level_x, level_y))]
         for extras in (
-            lambda: _fences(constructions, projection, sheet),
+            lambda: fences,
             lambda: _camp_trees(grid, projection, sheet, biomes, *camps),
             lambda: _fillers(constructions, projection, sheet, plots),
             lambda: _kerbside(roads, tile_map, projection, sheet),
         ):
             yield
             extra_x, extra_y, extra, extra_depth, *level = extras()
-            px, py = np.concatenate([px, extra_x]), np.concatenate([py, extra_y])
-            sprite = np.concatenate([sprite, extra])
-            under = np.concatenate([under, np.zeros(len(extra), dtype=bool)])
-            depth = np.concatenate([depth, extra_depth])
-            at_x, at_y = level[0] if level else (extra_x, extra_y)
-            level_x = np.concatenate([level_x, np.asarray(at_x, dtype=np.float64)])
-            level_y = np.concatenate([level_y, np.asarray(at_y, dtype=np.float64)])
+            parts.append((extra_x, extra_y, extra, extra_depth, (level or [(extra_x, extra_y)])[0]))
+        yield
+        under = np.concatenate([under, np.zeros(sum(len(part[2]) for part in parts[1:]), bool)])
+        px, py, sprite, depth = (
+            np.concatenate([part[n] for part in parts]).astype(kind)
+            for n, kind in enumerate((np.int64, np.int64, np.int64, np.float64))
+        )
+        level_x, level_y = (
+            np.concatenate([np.asarray(part[4][n], dtype=np.float64) for part in parts])
+            for n in range(2)
+        )
         yield
         under |= _under_raised(constructions, projection, sheet, (px, py), sprite)
+        yield
         lift = np.zeros(px.shape, dtype=np.int64)
         if elevation is not None and px.size:
             x, y = projection.to_plane(level_x, level_y)
@@ -602,9 +613,20 @@ def fence_style(kind: BuildingKind) -> str:
     return "rail" if kind in GROWN_FROM_LAND else "iron"
 
 
+# How many cells _fences_steps puts fences up in again in a step.
+FENCED_STEP = 1500
+
+
 def _fences(
     constructions: Constructions, projection: PixelProjection, sheet: SpriteSheet
 ) -> tuple[IntArray, IntArray, IntArray, FloatArray, tuple[FloatArray, FloatArray]]:
+    """_fences_steps all at once."""
+    return finish(_fences_steps(constructions, projection, sheet))
+
+
+def _fences_steps(
+    constructions: Constructions, projection: PixelProjection, sheet: SpriteSheet
+) -> Steps[tuple[IntArray, IntArray, IntArray, FloatArray, tuple[FloatArray, FloatArray]]]:
     """The fences round every building but UNFENCED ones, in the style of its kind (fence_style),
     and round every engine shed, in iron, one along each edge of its cell that the slots it takes
     face, inside the road there, and none where track or a shed's lead leaves the cell, where
@@ -615,65 +637,104 @@ def _fences(
     orders it with the rest of its cell, and where that middle is, which the ground under it is
     lifted by, so the fences of a cell on a slope lie level and still meet."""
     grid = constructions.tile_map.grid
-    xs: list[int] = []
-    ys: list[int] = []
-    names: list[str] = []
-    middles: list[tuple[float, float]] = []
+    placed: list[tuple[int, int, str, float, float]] = []
     if isinstance(grid, HexGrid):
         land = (constructions.tile_map.terrain == Terrain.LAND).tolist()
-
-        def land_at(row: int, col: int) -> bool:
-            return 0 <= row < grid.rows and 0 <= col < grid.cols and land[row][col]
-
         stations = set(constructions.every_station_cell())
-        steps = grid.track_steps() / 2
-        for cell, built in constructions.cells():
+        standing = list(constructions.cells())
+        # The pixel nearest each cell's middle, for all the cells at once.
+        rows = np.array([cell[0] for cell, _ in standing], dtype=np.int64)
+        cols = np.array([cell[1] for cell, _ in standing], dtype=np.int64)
+        middle_x, middle_y = projection.to_pixels(*grid.center(rows, cols))
+        nearest = zip(np.rint(middle_x).tolist(), np.rint(middle_y).tolist(), strict=True)
+        known = _FENCED.setdefault(constructions, {})
+        looks = (projection.matrix.tobytes(), projection.origin, id(constructions.tile_map))
+        fenced = 0
+        for (cell, built), (px, py) in zip(standing, nearest, strict=True):
             if cell in stations:
                 continue
-            row, col = cell
-            cx, cy = (float(v) for v in grid.center(row, col))
-            crossed = [
-                (cx + float(steps[point][0]), cy + float(steps[point][1]))
-                for piece in constructions.track_at(cell)
-                for point in piece.ends
-            ]
-            corners = grid.corners(row, col)
-            for one, (taken, _) in zip(built, laid_out(constructions, cell, built), strict=True):
-                passes = crossed
-                if isinstance(one, Annex):
-                    style, rarity = "iron", None
-                    lx, ly = grid.track_points()[lead_end(constructions, cell)]
-                    passes = [*crossed, (cx + float(lx), cy + float(ly))]
-                elif isinstance(one, Building) and one.kind not in UNFENCED:
-                    style, rarity = fence_style(one.kind), RARITY.get(one.kind)
-                else:
-                    continue
-                sides = []
-                for side in taken:
-                    a, b = corners[side], corners[(side + 1) % CELL_SPACE]
-                    ends = (a, b, ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2))
-                    if any(math.dist(q, e) < 0.05 for q in passes for e in ends):
-                        continue
-                    turn = math.radians(60 * side)
-                    beyond = cell_at_point(
-                        cx + BEYOND * math.cos(turn), cy + BEYOND * math.sin(turn)
-                    )
-                    if land_at(*beyond):
-                        sides.append(side)
-                if not sides:
-                    continue
-                gate = max(sides, key=lambda side: edge_ends(side)[2][::-1])
-                px, py = (round(float(v)) for v in projection.to_pixels(cx, cy))
-                for side in sides:
-                    ax, ay = FENCE_ANCHORS[side]
-                    xs.append(px + ax)
-                    ys.append(py + ay)
-                    names.append(fence_name(style, side, rarity if side == gate else None))
-                    middles.append((cx, cy))
-    centre = np.array(middles, dtype=np.float64).reshape(-1, 2)
-    level = projection.to_pixels(centre[:, 0], centre[:, 1])
+            leads = tuple(lead_end(constructions, cell) for one in built if isinstance(one, Annex))
+            key = (looks, tuple(built), leads)
+            entry = known.get(cell)
+            if entry is None or entry[0] != key:
+                fences = _cell_fences(constructions, land, cell, built, leads, (px, py))
+                entry = known[cell] = (key, fences)
+                fenced += 1
+                if fenced % FENCED_STEP == 0:
+                    yield
+            placed += entry[1]
+    x, y, names, centre_x, centre_y = zip(*placed, strict=True) if placed else ((),) * 5
+    level = projection.to_pixels(
+        np.array(centre_x, dtype=np.float64), np.array(centre_y, dtype=np.float64)
+    )
     sprites = np.array([sheet.index(name) for name in names], dtype=np.int64)
-    return np.array(xs, dtype=np.int64), np.array(ys, dtype=np.int64), sprites, level[1], level
+    return np.array(x, dtype=np.int64), np.array(y, dtype=np.int64), sprites, level[1], level
+
+
+# The fences _cell_fences put up in each cell, for each Constructions, with what they were worked
+# out from.
+_FENCED: weakref.WeakKeyDictionary[Constructions, dict[Cell, tuple]] = weakref.WeakKeyDictionary()
+
+
+def _cell_fences(
+    constructions: Constructions,
+    land: list[list[bool]],
+    cell: Cell,
+    built: list[Construction],
+    leads: tuple[int, ...],
+    nearest: tuple[float, float],
+) -> list[tuple[int, int, str, float, float]]:
+    """The fences of one cell, as _fences_steps puts them up, given which cells are `land`, the
+    end of the track each engine shed's lead runs out by and the pixel nearest the cell's middle:
+    where each stands, its sprite's name and where the cell's middle is on the map."""
+    grid = constructions.tile_map.grid
+    steps = grid.track_steps() / 2
+    row, col = cell
+    px, py = nearest
+    cx, cy = (float(v) for v in grid.center(row, col))
+    crossed = [
+        (cx + float(steps[point][0]), cy + float(steps[point][1]))
+        for piece in built
+        if isinstance(piece, Track)
+        for point in piece.ends
+    ]
+    corners = grid.corners(row, col)
+    sheds = iter(leads)
+    placed = []
+    for one, (taken, _) in zip(built, laid_out(constructions, cell, built), strict=True):
+        passes = crossed
+        if isinstance(one, Annex):
+            style, rarity = "iron", None
+            lx, ly = grid.track_points()[next(sheds)]
+            passes = [*crossed, (cx + float(lx), cy + float(ly))]
+        elif isinstance(one, Building) and one.kind not in UNFENCED:
+            style, rarity = fence_style(one.kind), RARITY.get(one.kind)
+        else:
+            continue
+        sides = []
+        for side in taken:
+            a, b = corners[side], corners[(side + 1) % CELL_SPACE]
+            ends = (a, b, ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2))
+            if any(math.dist(q, e) < 0.05 for q in passes for e in ends):
+                continue
+            turn = math.radians(60 * side)
+            beyond_row, beyond_col = cell_at_point(
+                cx + BEYOND * math.cos(turn), cy + BEYOND * math.sin(turn)
+            )
+            if (
+                0 <= beyond_row < grid.rows
+                and 0 <= beyond_col < grid.cols
+                and land[beyond_row][beyond_col]
+            ):
+                sides.append(side)
+        if not sides:
+            continue
+        gate = max(sides, key=lambda side: edge_ends(side)[2][::-1])
+        for side in sides:
+            ax, ay = FENCE_ANCHORS[side]
+            name = fence_name(style, side, rarity if side == gate else None)
+            placed.append((int(px) + ax, int(py) + ay, name, cx, cy))
+    return placed
 
 
 # Cars park along the kerbs of asphalt, a car's room CAR_ROOM metres long, CAR_SHARE of them
@@ -714,63 +775,91 @@ def _kerbside(
     between the cells either side of its road."""
     places: list[tuple[float, float, float, float, float, float, float]] = []
     names: list[str] = []
-    kerb_at = ASPHALT_HALF * ROAD_METRES - KERB_WIDE
-    lamp_out = (ASPHALT_HALF * ROAD_METRES + LAMP_IN) / ROAD_METRES
-    walk_out = ASPHALT_HALF + PAVEMENT / 2
-    colours = list(CAR_COLOURS)
-    horses = list(CAB_HORSES)
+    if len(_KERBS) > KERBS_KEPT:
+        _KERBS.clear()
     for x0, y0, x1, y1, kind, *_ in [] if roads is None else roads.tolist():
         if kind not in (PAVED, STREET):
             continue
-        length = math.hypot(x1 - x0, y1 - y0)
-        ux, uy = (x1 - x0) / length, (y1 - y0) / length
-        stands: list[tuple[float, float, str]] = []
-        side = round(math.degrees(math.atan2(-ux, uy)) / 60) % 3
-        ahead = car_heading(side, 0)
-        (a0, a1), (b0, b1) = corner_key(x0, y0), corner_key(x1, y1)
-        seed = a0 * 31 + a1 * 17 + b0 * 13 + b1 * 7
-        metres = length * ROAD_METRES
-        if kind == PAVED:
-            room_size, share, out = CAR_ROOM, CAR_SHARE, kerb_at - CAR_FROM_KERB
-        else:
-            room_size, share, out = CAB_ROOM, CAB_SHARE, kerb_at - CAB_FROM_KERB
-            if side not in CAB_SIDES:
-                share = 0.0
-        for room in range(int(metres // room_size)):
-            along = (room + 0.5) * room_size
-            if along < CAR_CLEAR or along > metres - CAR_CLEAR:
-                continue
-            for kerb in (1, -1):
-                spot = room * 2 + (kerb > 0)
-                if float(table_hash(seed, spot, 211)) >= share:
-                    continue
-                pick = float(table_hash(seed, spot, 212))
-                way = 1 if (ux * ahead[0] + uy * ahead[1]) * kerb > 0 else -1
-                facing = 0 if way > 0 else 1
-                if kind == PAVED:
-                    name = car_name(colours[int(pick * len(colours))], side, facing)
-                else:
-                    fare = int(float(table_hash(seed, spot, 213)) < CAB_FARES)
-                    name = cab_name(horses[int(pick * len(horses))], fare, side, facing)
-                stands.append((along, out / ROAD_METRES * kerb, name))
-        if kind == STREET:
-            kerb = 1 if float(table_hash(seed, 0, 214)) < 0.5 else -1
-            stands.append((metres / 2, lamp_out * kerb, "street_lamp"))
-            if float(table_hash(seed, 0, 215)) < WALKER_SHARE:
-                along = metres * (0.25 if float(table_hash(seed, 0, 216)) < 0.5 else 0.75)
-                kerb = 1 if float(table_hash(seed, 0, 217)) < 0.5 else -1
-                who = WALKERS[int(float(table_hash(seed, 0, 218)) * len(WALKERS))]
-                look = WALKER_LOOKS[int(float(table_hash(seed, 0, 219)) * len(WALKER_LOOKS))]
-                stands.append((along, walk_out * kerb, walker_name(who, look)))
-        for along, aside, name in stands:
-            places.append((x0, y0, ux, uy, along / ROAD_METRES, aside, length))
-            names.append(name)
+        road = (x0, y0, x1, y1, kind)
+        found = _KERBS.get(road)
+        if found is None:
+            found = _KERBS[road] = _kerbs(*road)
+        places += found[0]
+        names += found[1]
     px, py, miss = _snapped(np.array(places, dtype=np.float64).reshape(-1, 7), projection)
     x, y = projection.to_plane(px, py)
     rows, cols = tile_map.grid.cell_on_map(x, y)
     kept = (tile_map.terrain[rows, cols] == Terrain.LAND) & (miss * ROAD_METRES <= SNAP_MISS)
     sprites = np.array([sheet.index(name) for name in names], dtype=np.int64)[kept]
     return px[kept].astype(np.int64), py[kept].astype(np.int64), sprites, py[kept]
+
+
+# What stands along each street and asphalt road (_kerbs), by where it runs and its surface, for
+# up to KERBS_KEPT roads.
+_KERBS: dict[
+    tuple[float, float, float, float, float],
+    tuple[list[tuple[float, float, float, float, float, float, float]], list[str]],
+] = {}
+KERBS_KEPT = 200_000
+
+
+def _kerbs(
+    x0: float, y0: float, x1: float, y1: float, kind: float
+) -> tuple[list[tuple[float, float, float, float, float, float, float]], list[str]]:
+    """What stands along one street or asphalt road, as _kerbside places it: each thing as a
+    row of where the road starts, the way it runs, how far along it and to its left the thing
+    stands and how long the road is, in cells, and its sprite's name."""
+    places: list[tuple[float, float, float, float, float, float, float]] = []
+    names: list[str] = []
+    kerb_at = ASPHALT_HALF * ROAD_METRES - KERB_WIDE
+    lamp_out = (ASPHALT_HALF * ROAD_METRES + LAMP_IN) / ROAD_METRES
+    walk_out = ASPHALT_HALF + PAVEMENT / 2
+    colours = list(CAR_COLOURS)
+    horses = list(CAB_HORSES)
+    length = math.hypot(x1 - x0, y1 - y0)
+    ux, uy = (x1 - x0) / length, (y1 - y0) / length
+    stands: list[tuple[float, float, str]] = []
+    side = round(math.degrees(math.atan2(-ux, uy)) / 60) % 3
+    ahead = car_heading(side, 0)
+    (a0, a1), (b0, b1) = corner_key(x0, y0), corner_key(x1, y1)
+    seed = a0 * 31 + a1 * 17 + b0 * 13 + b1 * 7
+    metres = length * ROAD_METRES
+    if kind == PAVED:
+        room_size, share, out = CAR_ROOM, CAR_SHARE, kerb_at - CAR_FROM_KERB
+    else:
+        room_size, share, out = CAB_ROOM, CAB_SHARE, kerb_at - CAB_FROM_KERB
+        if side not in CAB_SIDES:
+            share = 0.0
+    for room in range(int(metres // room_size)):
+        along = (room + 0.5) * room_size
+        if along < CAR_CLEAR or along > metres - CAR_CLEAR:
+            continue
+        for kerb in (1, -1):
+            spot = room * 2 + (kerb > 0)
+            if float(table_hash(seed, spot, 211)) >= share:
+                continue
+            pick = float(table_hash(seed, spot, 212))
+            way = 1 if (ux * ahead[0] + uy * ahead[1]) * kerb > 0 else -1
+            facing = 0 if way > 0 else 1
+            if kind == PAVED:
+                name = car_name(colours[int(pick * len(colours))], side, facing)
+            else:
+                fare = int(float(table_hash(seed, spot, 213)) < CAB_FARES)
+                name = cab_name(horses[int(pick * len(horses))], fare, side, facing)
+            stands.append((along, out / ROAD_METRES * kerb, name))
+    if kind == STREET:
+        kerb = 1 if float(table_hash(seed, 0, 214)) < 0.5 else -1
+        stands.append((metres / 2, lamp_out * kerb, "street_lamp"))
+        if float(table_hash(seed, 0, 215)) < WALKER_SHARE:
+            along = metres * (0.25 if float(table_hash(seed, 0, 216)) < 0.5 else 0.75)
+            kerb = 1 if float(table_hash(seed, 0, 217)) < 0.5 else -1
+            who = WALKERS[int(float(table_hash(seed, 0, 218)) * len(WALKERS))]
+            look = WALKER_LOOKS[int(float(table_hash(seed, 0, 219)) * len(WALKER_LOOKS))]
+            stands.append((along, walk_out * kerb, walker_name(who, look)))
+    for along, aside, name in stands:
+        places.append((x0, y0, ux, uy, along / ROAD_METRES, aside, length))
+        names.append(name)
+    return places, names
 
 
 def _snapped(
@@ -847,40 +936,57 @@ def _fillers(
     picture its cell's middle lies, less GROUND_FIRST for what lies on the ground, and where its
     cell's middle is, which the ground is lifted by under all of the cell's plot (`plots`, by
     default cell_sixths), so a plot on a slope lies level."""
-    grid = constructions.tile_map.grid
-    xs: list[int] = []
-    ys: list[int] = []
-    names: list[int] = []
-    depths: list[float] = []
-    middles: list[tuple[float, float]] = []
+    looks = (id(sheet), projection.matrix.tobytes(), projection.origin)
+    if len(_FILLED) > FILLED_KEPT:
+        _FILLED.clear()
+    placed: list[tuple[int, int, int, float, float, float]] = []
     for cell, kinds in (cell_sixths(constructions) if plots is None else plots).items():
-        cx, cy = (float(v) for v in projection.to_pixels(*grid.center(*cell)))
-        x, y = round(cx), round(cy)
-        placed: list[tuple[int, int, str, float]] = []
-        for side, kind in enumerate(kinds):
-            if kind is None:
-                continue
-            ax, ay = FILLER_ANCHORS[side]
-            if kind in BARE_GROUND:
-                placed.append((x + ax, y + ay, f"filler_{kind}_{side}", cy - GROUND_FIRST))
-                continue
-            placed.append((x + ax, y + ay, f"filler_{kind}_{side}_ground", cy - GROUND_FIRST))
-            placed.append((x + ax, y + ay, f"filler_{kind}_{side}", cy))
-        placed += [(x, y, name, cy - GROUND_FIRST / 2) for name in filler_kerbs(kinds)]
-        for px, py, name, depth in placed:
-            xs.append(px)
-            ys.append(py)
-            names.append(sheet.index(name))
-            depths.append(depth)
-            middles.append((cx, cy))
-    middle = np.array(middles, dtype=np.float64).reshape(-1, 2)
+        key = (looks, cell, tuple(kinds))
+        found = _FILLED.get(key)
+        if found is None:
+            found = _FILLED[key] = _filled(
+                constructions.tile_map.grid, projection, sheet, cell, kinds
+            )
+        placed += found
+    x, y, sprite, depth, middle_x, middle_y = np.array(placed, dtype=np.float64).reshape(-1, 6).T
     return (
-        np.array(xs, dtype=np.int64),
-        np.array(ys, dtype=np.int64),
-        np.array(names, dtype=np.int64),
-        np.array(depths, dtype=np.float64),
-        (middle[:, 0], middle[:, 1]),
+        x.astype(np.int64),
+        y.astype(np.int64),
+        sprite.astype(np.int64),
+        depth,
+        (middle_x, middle_y),
     )
+
+
+# What _filled worked out for each look of the map, cell and what its sixths hold, for up to
+# FILLED_KEPT of them.
+_FILLED: dict[tuple, list[tuple[int, int, int, float, float, float]]] = {}
+FILLED_KEPT = 200_000
+
+
+def _filled(
+    grid: Grid,
+    projection: PixelProjection,
+    sheet: SpriteSheet,
+    cell: Cell,
+    kinds: list[str | None],
+) -> list[tuple[int, int, int, float, float, float]]:
+    """What stands in the sixths of one cell, as _fillers places it: where each stands, its
+    sprite, how far down the picture it is drawn and where its cell's middle is."""
+    cx, cy = (float(v) for v in projection.to_pixels(*grid.center(*cell)))
+    x, y = round(cx), round(cy)
+    placed: list[tuple[int, int, str, float]] = []
+    for side, kind in enumerate(kinds):
+        if kind is None:
+            continue
+        ax, ay = FILLER_ANCHORS[side]
+        if kind in BARE_GROUND:
+            placed.append((x + ax, y + ay, f"filler_{kind}_{side}", cy - GROUND_FIRST))
+            continue
+        placed.append((x + ax, y + ay, f"filler_{kind}_{side}_ground", cy - GROUND_FIRST))
+        placed.append((x + ax, y + ay, f"filler_{kind}_{side}", cy))
+    placed += [(x, y, name, cy - GROUND_FIRST / 2) for name in filler_kerbs(kinds)]
+    return [(px, py, sheet.index(name), depth, cx, cy) for px, py, name, depth in placed]
 
 
 # Which trees stand round a camp in the woods, by the biome it stands in.
@@ -1107,24 +1213,51 @@ def _under_raised(
     grid = constructions.tile_map.grid
     rows, cols = grid.cell_at(*projection.to_plane(px, py))
     rows, cols = np.asarray(rows), np.asarray(cols)
+    raised_rows, raised_cols = np.array(list(raised), dtype=np.int64).T
+    on_raised = np.flatnonzero(
+        np.isin(rows * grid.cols + cols, raised_rows * grid.cols + raised_cols)
+        & (cols >= 0)
+        & (cols < grid.cols)
+    )
+    standing: dict[Cell, list[int]] = {}
+    for i, row, col in zip(
+        on_raised.tolist(), rows[on_raised].tolist(), cols[on_raised].tolist(), strict=True
+    ):
+        standing.setdefault((row, col), []).append(i)
     corners = np.array([projection.to_pixels(*c) for c in grid.corners(0, 0)])
     half = int(np.ceil(np.ptp(corners, axis=0).max())) + int(sheet.sizes.max()) + 1
+    looks = (id(sheet), projection.matrix.tobytes(), projection.origin)
+    if len(_UNDER_RAISED) > UNDER_RAISED_KEPT:
+        _UNDER_RAISED.clear()
     for cell, pieces in raised.items():
-        found = np.flatnonzero((rows == cell[0]) & (cols == cell[1]))
-        if not found.size:
+        found = standing.get(cell)
+        if not found:
             continue
-        rails, body, behind = _track_masks(grid, projection, cell, pieces, half, 0.0)
         cx, cy = (int(np.rint(v)) for v in projection.to_pixels(*grid.center(*cell)))
-        for i in found.tolist():
-            index = int(sprite[i])
-            mask = (sheet.pixels[index][..., 3] > 0).astype(np.float32)
-            anchor = sheet.anchors[index]
-            dx, dy = int(px[i]) - cx, int(py[i]) - cy
-            hidden = behind[half + dy, half + dx] > 0
-            under[i] = _covered(rails, mask, anchor, half, dx, dy) > 0 or (
-                hidden and _covered(body, mask, anchor, half, dx, dy) > 0
-            )
+        wanted = tuple((int(sprite[i]), int(px[i]) - cx, int(py[i]) - cy) for i in found)
+        key = (looks, cell, pieces, wanted)
+        hiding = _UNDER_RAISED.get(key)
+        if hiding is None:
+            rails, body, behind = _track_masks(grid, projection, cell, pieces, half, 0.0)
+            hiding = _UNDER_RAISED[key] = [
+                _covered(rails, mask, anchor, half, dx, dy) > 0
+                or (
+                    behind[half + dy, half + dx] > 0
+                    and _covered(body, mask, anchor, half, dx, dy) > 0
+                )
+                for index, dx, dy in wanted
+                for mask in [(sheet.pixels[index][..., 3] > 0).astype(np.float32)]
+                for anchor in [sheet.anchors[index]]
+            ]
+        under[found] = hiding
     return under
+
+
+# Which of the things standing in a cell under raised track _under_raised found hide it, by the
+# look of the map, the cell, its raised track and where each thing stands, for up to
+# UNDER_RAISED_KEPT cells.
+_UNDER_RAISED: dict[tuple, list[bool]] = {}
+UNDER_RAISED_KEPT = 20_000
 
 
 def _placed_off_track(
@@ -1382,17 +1515,16 @@ def pictures_of(sheet: SpriteSheet, kind: BuildingKind) -> list[int]:
 
 def owned_tops(
     constructions: Constructions, owners: Owners, sheet: SpriteSheet
-) -> list[tuple[float, float, float, bool]]:
-    """Where every building the player owns shares of stands, in cells, how high its picture
-    rises over that spot in the sheet's pixels, and whether the player controls it: where the
-    gold dollar over it hangs."""
+) -> list[tuple[float, float, float]]:
+    """Where every building the player controls stands, in cells, and how high its picture
+    rises over that spot in the sheet's pixels: where the gold dollar over it hangs."""
     kinds = owners.kinds()
     tops = []
     for cell in owners.cells():
-        owned = {kind for kind in kinds if owners.total(cell, kind) > 0}
+        owned = {kind for kind in kinds if owners.controls(cell, kind)}
         xs, ys, built, looks, layouts = cell_spots(constructions, cell, frozenset(FIELD_KINDS))
         for x, y, kind, look, layout in zip(xs, ys, built, looks, layouts, strict=True):
             if kind in owned:
                 rise = float(sheet.anchors[building_picture(sheet, kind, look, layout)][1])
-                tops.append((x, y, rise, owners.controls(cell, kind)))
+                tops.append((x, y, rise))
     return tops

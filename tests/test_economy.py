@@ -7,11 +7,23 @@ from railroads.sim.clock import QUARTER, START_YEAR
 from railroads.sim.constructions import BuildingKind
 from railroads.sim.economy import Economy
 from railroads.sim.events import make_factor
-from railroads.sim.goods import BONUS_PART, MAKES, PIPELINE, RECIPES, Good, Need
+from railroads.sim.goods import (
+    BONUS_PART,
+    BUTCHER_MOST,
+    HOME_MUSTS,
+    MAKES,
+    PIPELINE,
+    RECIPES,
+    Good,
+    Need,
+    meat_from,
+    price_of,
+)
 from railroads.sim.ladders import LOGGING_CAMPS, MINES
 from railroads.sim.steps import finish
-from railroads.sim.tiles import Tiles, activate
+from railroads.sim.tiles import DROPS, Tiles, activate, of_year
 from railroads.sim.trade import (
+    BONUS_PER_GOOD,
     COLLECTION_RADIUS,
     SCARCE_WORTH,
     OwnedShare,
@@ -19,11 +31,19 @@ from railroads.sim.trade import (
     StationOrder,
     levels_of,
 )
-from railroads.sim.yearly import makes_of, needs_of
+from railroads.sim.yearly import makes_of, needs_of, weights_of
 
 FARM_MONTH = makes_of(BuildingKind.FARM, START_YEAR)[Good.WHEAT]
-HOUSE_FOOD = needs_of(BuildingKind.HOUSE, START_YEAR)[Need.FOOD]
+HOUSE_NEEDS = needs_of(BuildingKind.HOUSE, START_YEAR)
+HOUSE_FOOD = HOUSE_NEEDS[Need.FOOD]
 HOUSE_MUST = HOUSE_FOOD - BONUS_PART[(BuildingKind.HOUSE, Need.FOOD)]
+HOUSE_GOODS = {
+    Need.FOOD: "FISH",
+    Need.HEATING: "COAL",
+    Need.MATERIALS: "BRICKS",
+    Need.COMMON: "POTS",
+    Need.FUEL: "FUEL",
+}
 
 
 def level_at(economy: Economy, trade: object, cell: tuple[int, int], kind: BuildingKind) -> int:
@@ -33,6 +53,22 @@ def level_at(economy: Economy, trade: object, cell: tuple[int, int], kind: Build
 def eaten_at(economy: Economy, trade: object, cell: tuple[int, int]) -> float:
     eaten, _ = trade.goods_got[(BuildingKind.HOUSE, Need.FOOD)]  # type: ignore[attr-defined]
     return float(eaten[position(trade, economy, cell)])
+
+
+def made_at(
+    economy: Economy, trade: object, cell: tuple[int, int], kind: BuildingKind, good: Good
+) -> float:
+    made, _ = trade.goods_gave[(kind, good)]  # type: ignore[attr-defined]
+    return float(made[position(trade, economy, cell)])
+
+
+def house_musts(times: dict[Need, float] | None = None) -> dict[str, float]:
+    """Goods meeting all a house must have, or so many times that of some needs."""
+    times = times or {}
+    return {
+        HOUSE_GOODS[need]: amount * times.get(need, 1.0)
+        for need, amount in HOME_MUSTS[BuildingKind.HOUSE].items()
+    }
 
 
 @pytest.mark.parametrize(
@@ -61,6 +97,37 @@ def test_a_house_six_cells_from_a_farm_takes_a_21st_of_its_month_and_one_further
     trade = economy.trade(placed)
 
     assert eaten_at(economy, trade, house) == pytest.approx(share * FARM_MONTH)
+
+
+@pytest.mark.parametrize(("house", "warmed"), [((8, 12), True), ((8, 13), False)])
+def test_a_power_plant_warms_houses_by_wire_up_to_eight_cells_away_and_no_further(
+    house: tuple[int, int], warmed: bool
+) -> None:
+    tile_map = make_map(size=24)
+    economy = Economy(tile_map)
+    economy.year = 1950
+    economy.stock[(BuildingKind.POWER_PLANT, Need.COAL)][flat(economy, (8, 4))] = 100.0
+    placed = counts(tile_map, (house, BuildingKind.HOUSE, 1), ((8, 4), BuildingKind.POWER_PLANT, 1))
+
+    trade = economy.trade(placed)
+
+    burned, _ = trade.goods_got[(BuildingKind.HOUSE, Need.HEATING)]
+    assert (burned[position(trade, economy, house)] > 0) == warmed
+
+
+def test_houses_two_cells_from_a_power_plant_take_all_of_its_month_they_want() -> None:
+    tile_map = make_map(size=24)
+    economy = Economy(tile_map)
+    economy.year = 1950
+    economy.stock[(BuildingKind.POWER_PLANT, Need.COAL)][flat(economy, (8, 4))] = 100.0
+    placed = counts(
+        tile_map, ((8, 6), BuildingKind.HOUSE, 1000), ((8, 4), BuildingKind.POWER_PLANT, 1)
+    )
+
+    trade = economy.trade(placed)
+
+    made = made_at(economy, trade, (8, 4), BuildingKind.POWER_PLANT, Good.ELECTRICITY)
+    assert made == pytest.approx(makes_of(BuildingKind.POWER_PLANT, 1950)[Good.ELECTRICITY])
 
 
 def test_farms_feed_the_nearer_house_first_and_the_farther_one_only_its_share() -> None:
@@ -441,7 +508,7 @@ def test_new_works_turn_their_inputs_into_their_goods(
 
     trade = economy.trade(placed, holding(100.0, **inputs))
 
-    assert trade.gathered[STATION][made] == pytest.approx(amount)
+    assert made_at(economy, trade, (8, 8), kind, made) == pytest.approx(amount)
 
 
 def test_a_brewery_takes_its_hops_and_its_beer_quenches_houses() -> None:
@@ -451,11 +518,8 @@ def test_a_brewery_takes_its_hops_and_its_beer_quenches_houses() -> None:
 
     trade = economy.trade(placed, holding(HOPS=3.0, BEER=1.0))
 
-    drunk, _ = trade.goods_got[(BuildingKind.HOUSE, Need.BEER)]
-    assert (
-        drunk[position(trade, economy, (8, 9))]
-        == needs_of(BuildingKind.HOUSE, START_YEAR)[Need.BEER]
-    )
+    drunk, _ = trade.goods_got[(BuildingKind.HOUSE, Need.ALCOHOL)]
+    assert drunk[position(trade, economy, (8, 9))] == HOUSE_NEEDS[Need.ALCOHOL]
 
 
 @pytest.mark.parametrize(("barrels", "beer"), [(0.0, 6.0), (0.3, 9.0), (0.6, 12.0), (9.0, 12.0)])
@@ -513,16 +577,32 @@ def test_a_butcher_turns_any_animal_into_meat(animal: str) -> None:
     economy = Economy(tile_map)
     placed = counts(tile_map, ((8, 8), BuildingKind.MEAT_FACTORY, 1))
 
-    trade = economy.trade(placed, holding(100.0, **{animal: 4.3}))
+    trade = economy.trade(placed, holding(100.0, **{animal: 4.0}))
 
-    assert trade.gathered[STATION][Good.MEAT] == pytest.approx(10.0)
+    assert trade.gathered[STATION][Good.MEAT] == pytest.approx(4.0 * meat_from(Good[animal]))
+
+
+def test_a_butcher_cuts_more_meat_from_an_animal_worth_more() -> None:
+    animals = sorted((Good.CATTLE, Good.PIGS, Good.SHEEP, Good.CHICKENS), key=price_of)
+
+    cuts = [meat_from(animal) for animal in animals]
+
+    assert cuts == sorted(cuts)
+    assert cuts[0] < cuts[-1]
 
 
 @pytest.mark.parametrize(
     ("kind", "held", "made", "most", "need", "left"),
     [
         (BuildingKind.BAKERY, {"WHEAT": 48.0}, Good.BREAD, 70.0, Need.WHEAT, 70 / 3),
-        (BuildingKind.MEAT_FACTORY, {"CATTLE": 48.0}, Good.MEAT, 70.0, Need.ANIMALS, 17.9),
+        (
+            BuildingKind.MEAT_FACTORY,
+            {"CATTLE": 48.0},
+            Good.MEAT,
+            BUTCHER_MOST,
+            Need.CATTLE,
+            48.0 - BUTCHER_MOST / meat_from(Good.CATTLE),
+        ),
         (BuildingKind.DAIRY, {"MILK": 60.0}, Good.DAIRY, 70.0, Need.MILK, 13.8),
         (
             BuildingKind.FOOD_PLANT,
@@ -634,10 +714,28 @@ def test_houses_heat_with_logs_or_coal(fuel: str) -> None:
     economy = Economy(tile_map)
     placed = counts(tile_map, ((8, 9), BuildingKind.HOUSE, 1))
 
-    trade = economy.trade(placed, holding(**{fuel: 5.0}))
+    trade = economy.trade(placed, holding(**{fuel: 2 * HOUSE_NEEDS[Need.HEATING]}))
 
     burned, _ = trade.goods_got[(BuildingKind.HOUSE, Need.HEATING)]
-    assert burned[position(trade, economy, (8, 9))] == 2.0
+    assert burned[position(trade, economy, (8, 9))] == HOUSE_NEEDS[Need.HEATING]
+
+
+@pytest.mark.parametrize(("years_before", "burns"), [(1, True), (0, False)])
+def test_houses_stop_burning_logs_once_coal_demand_reaches_the_level_that_drops_them(
+    years_before: int, burns: bool
+) -> None:
+    tile, level = DROPS[(Need.HEATING, Good.LOGS)]
+    reached = next(year for year in range(START_YEAR, 2100) if of_year(year).demand[tile] >= level)
+    tile_map = make_map()
+    economy = Economy(tile_map)
+    economy.year = reached - years_before
+    placed = counts(tile_map, ((8, 9), BuildingKind.HOUSE, 1))
+
+    trade = economy.trade(placed, holding(LOGS=100.0))
+
+    burned, wanted = trade.goods_got[(BuildingKind.HOUSE, Need.HEATING)]
+    at = position(trade, economy, (8, 9))
+    assert burned[at] == (wanted[at] if burns else 0.0)
 
 
 @pytest.mark.parametrize(
@@ -670,12 +768,44 @@ def test_bonus_goods_raise_a_fed_warm_and_furnished_house_past_full_satisfaction
     placed = counts(tile_map, ((8, 9), BuildingKind.HOUSE, 1))
 
     trade = economy.trade(
-        placed, holding(FISH=HOUSE_FOOD, COAL=2.0, POTS=3.0, BEER=0.6, NEWSPAPERS=0.3)
+        placed,
+        holding(
+            **house_musts(),
+            BEER=HOUSE_NEEDS[Need.ALCOHOL],
+            NEWSPAPERS=HOUSE_NEEDS[Need.NEWSPAPERS] / 2,
+        ),
     )
 
     share = trade.share((BuildingKind.HOUSE,))[position(trade, economy, (8, 9))]
-    assert share == pytest.approx(1 + 0.3 * (1 + 1 + 1 + 0.5))
+    assert share == pytest.approx(1 + BONUS_PER_GOOD * (1 + 0.5))
     assert level_at(economy, trade, (8, 9), BuildingKind.HOUSE) == Satisfaction.THRIVING
+
+
+@pytest.mark.parametrize("need", list(HOME_MUSTS[BuildingKind.HOUSE]))
+def test_a_house_takes_as_much_again_of_each_need_it_must_have_as_a_bonus(need: Need) -> None:
+    tile_map = make_map()
+    economy = Economy(tile_map)
+    placed = counts(tile_map, ((8, 9), BuildingKind.HOUSE, 1))
+
+    trade = economy.trade(placed, holding(**house_musts({need: 2.0})))
+
+    share = trade.share((BuildingKind.HOUSE,))[position(trade, economy, (8, 9))]
+    assert share == pytest.approx(1 + BONUS_PER_GOOD)
+
+
+@pytest.mark.parametrize("missing", [Need.HEATING, Need.MATERIALS, Need.COMMON, Need.FUEL])
+def test_a_fed_house_short_of_one_need_loses_that_needs_weight_of_its_satisfaction(
+    missing: Need,
+) -> None:
+    tile_map = make_map()
+    economy = Economy(tile_map)
+    placed = counts(tile_map, ((8, 9), BuildingKind.HOUSE, 1))
+    weights = weights_of(BuildingKind.HOUSE, START_YEAR)
+
+    trade = economy.trade(placed, holding(**house_musts({missing: 0.0})))
+
+    share = trade.share((BuildingKind.HOUSE,))[position(trade, economy, (8, 9))]
+    assert share == pytest.approx(1 - weights[missing] / sum(weights.values()))
 
 
 @pytest.mark.parametrize("given", [{"BEER": 1.0}, {"LOGS": 3.0}, {"COAL": 3.0, "BEER": 1.0}])
@@ -695,11 +825,19 @@ def test_a_house_with_a_little_food_gets_its_beer_bonus_only_on_that_little() ->
     tile_map = make_map()
     economy = Economy(tile_map)
     placed = counts(tile_map, ((8, 9), BuildingKind.HOUSE, 1))
+    weights = weights_of(BuildingKind.HOUSE, START_YEAR)
+    musts = HOME_MUSTS[BuildingKind.HOUSE]
 
-    trade = economy.trade(placed, holding(FISH=1.0, COAL=2.0, BEER=0.6))
+    trade = economy.trade(
+        placed,
+        holding(
+            FISH=musts[Need.FOOD] / 2, COAL=musts[Need.HEATING], BEER=HOUSE_NEEDS[Need.ALCOHOL]
+        ),
+    )
 
     share = trade.share((BuildingKind.HOUSE,))[position(trade, economy, (8, 9))]
-    assert share == pytest.approx(3 / 8 * 1.3)
+    met = (weights[Need.FOOD] / 2 + weights[Need.HEATING]) / sum(weights.values())
+    assert share == pytest.approx(met * (1 + BONUS_PER_GOOD))
 
 
 def test_each_bonus_good_counts_what_the_economy_is_told_it_is_worth() -> None:
@@ -708,7 +846,14 @@ def test_each_bonus_good_counts_what_the_economy_is_told_it_is_worth() -> None:
     economy.bonus_per_good = 0.4
     placed = counts(tile_map, ((8, 9), BuildingKind.HOUSE, 1))
 
-    trade = economy.trade(placed, holding(FISH=HOUSE_MUST, COAL=2.0, POTS=3.0, BEER=0.6))
+    trade = economy.trade(
+        placed,
+        holding(
+            **house_musts(),
+            BEER=HOUSE_NEEDS[Need.ALCOHOL],
+            NEWSPAPERS=HOUSE_NEEDS[Need.NEWSPAPERS],
+        ),
+    )
 
     assert trade.share((BuildingKind.HOUSE,))[position(trade, economy, (8, 9))] == pytest.approx(
         1 + 0.4 * 2
@@ -774,9 +919,9 @@ def test_a_station_full_of_a_good_gathers_no_more_of_it() -> None:
     assert trade.gathered[STATION].get(Good.WHEAT, 0.0) == 0.0
 
 
-@pytest.mark.parametrize(("planks", "coal"), [(0.0, 10.0), (3.0, 15.0), (6.0, 20.0)])
+@pytest.mark.parametrize(("planks", "times"), [(0.0, 1.0), (3.0, 1.5), (6.0, 2.0)])
 def test_planks_for_pit_props_lets_a_mine_dig_up_to_twice_the_coal(
-    planks: float, coal: float
+    planks: float, times: float
 ) -> None:
     tile_map = make_map()
     economy = Economy(tile_map)
@@ -784,7 +929,8 @@ def test_planks_for_pit_props_lets_a_mine_dig_up_to_twice_the_coal(
 
     trade = economy.trade(placed, holding(1000.0, PLANKS=planks))
 
-    assert trade.gathered[STATION].get(Good.COAL, 0.0) == pytest.approx(coal)
+    coal = MAKES[BuildingKind.MINE][Good.COAL]
+    assert trade.gathered[STATION].get(Good.COAL, 0.0) == pytest.approx(times * coal)
 
 
 def test_gasworks_make_town_gas_out_of_coal() -> None:
@@ -826,7 +972,7 @@ def test_any_common_good_meets_a_homes_need_for_common_goods(good: str) -> None:
 
     got, wanted = trade.goods_got[(BuildingKind.HOUSE, Need.COMMON)]
     at = position(trade, economy, (8, 9))
-    assert got[at] == wanted[at] == 3.0
+    assert got[at] == wanted[at] == HOUSE_NEEDS[Need.COMMON]
 
 
 @pytest.mark.parametrize(
@@ -875,18 +1021,21 @@ def test_refined_sugar_and_cocoa_let_a_bakery_bake_half_as_much_bread_again(
     assert trade.gathered[STATION][Good.BREAD] == pytest.approx(bread)
 
 
-@pytest.mark.parametrize(("silk", "luxuries", "clothes"), [(0.0, 0.0, 25.0), (4.5, 3.0, 12.5)])
+@pytest.mark.parametrize("on_silk", [0.0, 0.5])
 def test_a_textile_mill_weaves_silk_first_and_clothes_in_the_rest_of_its_month(
-    silk: float, luxuries: float, clothes: float
+    on_silk: float,
 ) -> None:
     tile_map = make_map()
     economy = Economy(tile_map)
     placed = counts(tile_map, ((8, 8), BuildingKind.TEXTILE_MILL, 1))
+    mill = RECIPES[BuildingKind.TEXTILE_MILL]
+    silk = on_silk * mill.other.most * mill.other.per_unit[Need.SILK]
 
-    trade = economy.trade(placed, holding(100.0, COTTON=100.0, SILK=silk))
+    trade = economy.trade(placed, holding(1000.0, COTTON=1000.0, SILK=silk))
 
     made = trade.gathered[STATION]
-    assert (made.get(Good.LUXURIES, 0.0), made[Good.CLOTHES]) == pytest.approx((luxuries, clothes))
+    expected = (on_silk * mill.other.most, (1 - on_silk) * mill.most)
+    assert (made.get(Good.LUXURIES, 0.0), made[Good.CLOTHES]) == pytest.approx(expected)
 
 
 def test_a_textile_mill_using_all_its_month_on_both_recipes_makes_all_it_could() -> None:
@@ -956,16 +1105,21 @@ def test_only_a_farm_the_player_owns_takes_limestone_and_machinery_once_their_te
     assert gathered + brought == pytest.approx(wheat * make_factor(Good.WHEAT, 1900))
 
 
-@pytest.mark.parametrize("drink", ["BEER", "WINE", "VODKA"])
-def test_a_tavern_takes_any_alcohol_and_food_only_as_a_bonus(drink: str) -> None:
+@pytest.mark.parametrize(
+    ("given", "entertained"), [("BEER", True), ("WINE", True), ("VODKA", True), ("BREAD", False)]
+)
+def test_a_tavern_entertains_the_houses_around_with_any_alcohol_but_never_with_food_alone(
+    given: str, entertained: bool
+) -> None:
     tile_map = make_map()
     economy = Economy(tile_map)
-    placed = counts(tile_map, ((8, 9), BuildingKind.TAVERN, 1))
+    placed = counts(tile_map, ((8, 9), BuildingKind.TAVERN, 1), ((8, 8), BuildingKind.HOUSE, 1))
 
-    trade = economy.trade(placed, holding(**{drink: 90.0}))
+    trade = economy.trade(placed, holding(**{given: 90.0}))
 
-    share = trade.share((BuildingKind.TAVERN,))[position(trade, economy, (8, 9))]
-    assert share == pytest.approx(1.0)
+    got, _ = trade.goods_got[(BuildingKind.HOUSE, Need.ENTERTAINMENT)]
+    wanted = HOUSE_NEEDS[Need.ENTERTAINMENT] if entertained else 0.0
+    assert got[position(trade, economy, (8, 8))] == pytest.approx(wanted)
 
 
 @pytest.mark.parametrize(("owned_at", "fed_at"), [(None, (8, 9)), ((8, 7), (8, 7))])
@@ -1044,8 +1198,12 @@ def test_a_sawmill_saws_a_plank_from_every_log_and_a_load_of_chips_from_every_fi
 
     trade = economy.trade(placed, holding(1000.0, LOGS=logs))
 
-    assert trade.gathered[STATION].get(Good.PLANKS, 0.0) == pytest.approx(planks)
-    assert trade.gathered[STATION].get(Good.WOOD_CHIPS, 0.0) == pytest.approx(chips)
+    assert made_at(economy, trade, (8, 8), BuildingKind.SAWMILL, Good.PLANKS) == pytest.approx(
+        planks
+    )
+    assert made_at(economy, trade, (8, 8), BuildingKind.SAWMILL, Good.WOOD_CHIPS) == pytest.approx(
+        chips
+    )
 
 
 @pytest.mark.parametrize(
@@ -1063,8 +1221,12 @@ def test_machinery_and_diesel_let_a_sawmill_saw_more_logs(
 
     trade = economy.trade(placed, holding(1000.0, LOGS=200.0))
 
-    assert trade.gathered[STATION].get(Good.PLANKS, 0.0) == pytest.approx(planks)
-    assert trade.gathered[STATION].get(Good.WOOD_CHIPS, 0.0) == pytest.approx(planks / 5)
+    assert made_at(economy, trade, (8, 8), BuildingKind.SAWMILL, Good.PLANKS) == pytest.approx(
+        planks
+    )
+    assert made_at(economy, trade, (8, 8), BuildingKind.SAWMILL, Good.WOOD_CHIPS) == pytest.approx(
+        planks / 5
+    )
 
 
 def test_a_sawmill_keeps_only_two_months_of_machinery() -> None:
@@ -1080,10 +1242,10 @@ def test_a_sawmill_keeps_only_two_months_of_machinery() -> None:
 
 
 @pytest.mark.parametrize(
-    ("year", "machinery", "logs"), [(1872, 5.0, 12.0), (1873, 0.0, 12.0), (1873, 5.0, 24.0)]
+    ("year", "machinery", "times"), [(1872, 5.0, 1.0), (1873, 0.0, 1.0), (1873, 5.0, 2.0)]
 )
 def test_machinery_lets_any_logging_camp_fell_twice_the_logs_once_its_era_comes(
-    year: int, machinery: float, logs: float
+    year: int, machinery: float, times: float
 ) -> None:
     tile_map = make_map()
     economy = Economy(tile_map)
@@ -1092,8 +1254,9 @@ def test_machinery_lets_any_logging_camp_fell_twice_the_logs_once_its_era_comes(
 
     trade = economy.trade(placed, holding(1000.0, MACHINERY=machinery))
 
+    logs = MAKES[BuildingKind.LOGGING_CAMP][Good.LOGS]
     assert trade.gathered[STATION].get(Good.LOGS, 0.0) == pytest.approx(
-        logs * make_factor(Good.LOGS, year)
+        times * logs * make_factor(Good.LOGS, year)
     )
 
 
@@ -1172,3 +1335,21 @@ def test_a_station_hands_all_a_building_the_player_controls_needs_out_to_it_firs
 
     assert shares[0] == pytest.approx(0.6 * shares[1])
     assert shares[1] == pytest.approx(140 / 3)
+
+
+def test_a_station_feeds_the_players_own_tenement_before_the_houses_in_its_cell() -> None:
+    tile_map = make_map()
+    economy = Economy(tile_map)
+    placed = counts(tile_map, ((8, 9), BuildingKind.TENEMENT, 1), ((8, 9), BuildingKind.HOUSE, 5))
+    mine = counts(tile_map, ((8, 9), BuildingKind.TENEMENT, 1))[BuildingKind.TENEMENT].ravel()
+    owners = {BuildingKind.TENEMENT: OwnedShare(mine.astype(np.float64), 0.0)}
+    food = needs_of(BuildingKind.TENEMENT, START_YEAR)[Need.FOOD]
+    wanted = food - BONUS_PART[(BuildingKind.TENEMENT, Need.FOOD)]
+
+    trade = economy.trade(placed, holding(FISH=wanted), owned=owners)
+
+    fed, _ = trade.goods_got[(BuildingKind.TENEMENT, Need.FOOD)]
+    houses, _ = trade.goods_got[(BuildingKind.HOUSE, Need.FOOD)]
+    at = position(trade, economy, (8, 9))
+    assert fed[at] == pytest.approx(wanted)
+    assert houses[at] == pytest.approx(0.0)

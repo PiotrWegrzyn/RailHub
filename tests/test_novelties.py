@@ -216,7 +216,15 @@ def test_a_long_game_on_poland_gets_one_off_buildings() -> None:
 def test_town_novelties_go_up_by_a_big_town_and_not_by_a_hamlet() -> None:
     city = grown(
         1950,
-        {(20, 20): BuildingKind.FLATS, (20, 21): BuildingKind.FLATS, (21, 20): BuildingKind.FLATS},
+        {
+            (20, 20): BuildingKind.FLATS,
+            (20, 21): BuildingKind.FLATS,
+            (21, 20): BuildingKind.FLATS,
+            (19, 20): BuildingKind.FLATS,
+            (20, 19): BuildingKind.FLATS,
+            (21, 19): BuildingKind.FLATS,
+            (19, 21): BuildingKind.FLATS,
+        },
     )
     hamlet = grown(1950, {(20, 20): BuildingKind.HOUSE})
     by_town = [novelty for novelty in NOVELTIES if isinstance(novelty.place, ByTown)]

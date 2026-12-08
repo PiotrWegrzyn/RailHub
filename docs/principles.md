@@ -64,6 +64,9 @@ The ideas every change to the game should follow.
   map, the nearest first, up to six cells away. Nothing is lost on the way, but the further a buyer
   is, the less of the maker's month it can take, by the Fibonacci numbers: all of it in the same
   cell, then 13, 8, 5, 3, 2 and 1 twenty-firsts of it from one to six cells away.
+- Goods that go only by wire reach further: every ring's share is two Fibonacci numbers higher, at
+  most all of it. All of it up to two cells away, then 13, 8, 5, 3, 2 and 1 twenty-firsts of it
+  from three to eight cells away.
 - Only what is left after that goes to a station within reach, the nearest one first, stations as
   near sharing it by the room they have left; stations never take a good the buildings around
   could have used.
@@ -85,19 +88,30 @@ The ideas every change to the game should follow.
   then waits at the stations for their trains alone, and no station ever hands it out.
 - The demand at a station counts only what the buildings around it were left short of after the
   goods handed out on their own.
-- Buildings come up at their base chance anywhere the land allows, and breed by how satisfied they
-  are, the more the more of what draws them stands around.
+- Buildings come up at their base chance anywhere the land allows, the likelier the more of what
+  draws them stands around, and breed by the square of how satisfied they are: half satisfied a
+  quarter as fast, at 150% more than twice as fast. What stands around decides where a building
+  first comes up, not how fast a satisfied one breeds, so a fed works grows as well in a town as
+  out of it. Only homes breed the more the more of what draws them stands around, so that they
+  gather into towns. What keeps a building away cuts both, counted in doublings like what draws
+  it: one person beside a steel mill halves its chance, three cut it to a third.
+- Works that merge breed alike, whatever they make: each satisfied works of a kind, a big one
+  counting as the works it merged from, adds the same chance of another, so that a single works
+  kept 80% satisfied from 1850 grows into a mega one by about 2000. Heavy industry, kept away by
+  the people beside it, breeds as much more strongly, so it grows as fast at the edge of a town.
 - Producers of what the land gives never starve to death; fields go only when a town grows over
   them. Homes starving for ten years die out, everything else after thirty.
 - A processor is satisfied only by what it makes and sells and by the bonus goods it builds
-  with, such as bricks and cement for factories, never by a full stockpile.
+  with, the building materials every works takes, never by a full stockpile.
 
 ## Economy
 
 - Margins shrink as the world fills up: supply grows far faster than demand, so a unit earns less
   and less, and to stay profitable the player has to carry more for less, investing well enough to
   keep buying the newest trains.
-- Supply and demand grow by tiles: every good belongs to a tile on two boards, supply and demand.
+- Supply and demand grow by tiles: every good belongs to a tile on two boards, supply and demand,
+  but faith and entertainment, which belong to none: what they are worth and how much of them is
+  made and wanted never change.
   Every year two supply tiles and one demand tile go up a level, the ones the player picks, the
   lowest for picks not made, and no tile gets more than two levels above the lowest on its board.
 - As a year turns the game waits for the picks: production cards first, then consumption.
@@ -117,7 +131,9 @@ The ideas every change to the game should follow.
   to the commoner ones. Within a colour the land decides: a kind is drawn by how likely it is to
   come up on the map, and goes up where it is likeliest. A kind that can't come up gives its
   chance to the others of its colour, a colour with none to the commoner ones, and a kind that
-  has newly opened is put up for sure by its tile's next level.
+  has newly opened is put up for sure by its tile's next level. Where it goes up follows where
+  its kind would first come up, never where its kind breeds, so supply levels do not crowd into
+  the works the player feeds.
 - Coal winds down from about 2000: from coal supply level 31 every level closes two coal mines
   instead of opening one and makes less coal, so coal earns more.
 - Supply raises only what a building makes and demand only what it takes, never both: more supply
@@ -134,13 +150,18 @@ The ideas every change to the game should follow.
 - At the start everything pays and everything is short, food most of all; growing towns make
   demand, and someone to sell large amounts to.
 - Most money comes from the needs of grown homes, not from food or passengers.
-- Goods fall into categories of need: food, processed food, common goods and heating. Any kind of
-  good in a category meets that need.
+- Goods fall into categories of need: food, common goods, heating, building materials and drink.
+  Any kind of good in a category meets that need.
 - Base goods are needed; comforts and novelties, such as newspapers, chairs or beer, are only a
-  bonus. A house takes common goods only as a bonus; tenements and flats must have them.
+  bonus. Every home must have food, heating, building materials and common goods, tenements and
+  blocks of flats luxury goods too, and diesel for their cars once cars come; drink, faith,
+  entertainment and the rest are bonuses.
+- What a building must have counts by how much it matters to it: its needs in order of
+  importance weigh 8, 5, 3 and 2, by the Fibonacci numbers, and each one after them 1. A home
+  weighs its food most, then heating, building materials and common goods.
 - What buildings must have is handed out before any bonus, both by buildings on their own and by
   stations, so nearby homes don't thrive on extras while those further off go short. Homes want
-  twice the food they must eat; the rest is a bonus.
+  twice what they must have; the second half is a bonus.
 - Goods are handed out from the most valuable to the cheapest: meat before wheat.
 - Local needs come first: a station does not take away a good the place it was made is short of.
 - Satisfaction counts what actually arrived; bonus goods can lift it above 100%.
@@ -167,7 +188,13 @@ The ideas every change to the game should follow.
   far as its inputs allow, and the other gets the time left. What fills one category shares one
   cap.
 - Raw goods are worked before buildings use them: logging camps fell logs, and only a sawmill's
-  planks and wood chips go to other buildings. Homes and wood-burning engines burn logs as they are.
+  planks and wood chips go to other buildings. Wood-burning engines burn logs as they are, and
+  homes until coal takes over, about 1890; homes eat chickens as they are.
+- Power plants turn their fuel into electricity and hand it out to the buildings around them as
+  heating, like any good. Electricity goes only by wire: no station stores it and no train carries
+  it, so bringing a power plant its fuel warms the town around it, up to eight cells away.
+- A butcher cuts from every animal its worth in meat, half as much again: far more from a head of
+  cattle or a pig than from a chicken.
 - A boost of a works either makes more from the same inputs or lets it take in more of them, as
   machinery and diesel let a sawmill saw more logs, still a plank from every log.
 - Hard chains, with many inputs, make few but valuable goods.
@@ -204,13 +231,20 @@ The ideas every change to the game should follow.
 - Epic and legendary buildings never die out: once up, they wait for what they need.
 - Wheat and rice are what towns grow on: the most food for the least money, best baked into bread
   or fed to animals. Potatoes, fruit and grapes earn more a month and feed less.
-- Works grow by merging: three food makers of a kind become a big one and three big ones a mega
-  one; the harder processors merge two at a time. A big works takes at least half its hex and a
-  mega one the whole hex.
+- Works grow by merging: three works of a kind become a big one and two big ones a mega one. A big
+  works takes at least half its hex and a mega one the whole hex. A big works gives three times
+  the points and output of a small one and a mega one six times, each size a quarter more on top.
+- Whatever way a building comes up, once it stands it looks at what stands within two hexes:
+  where enough of its kind stand with it, they make the next size up, as many taken in as the
+  merge says, and the new one looks again, up the whole chain, homes, works and fisheries
+  merging into a port alike. A merged works goes up in the cell best suited to it of those its
+  works stood in: where its kind would likeliest first come up.
 - Towns start from simple local food makers, such as bakeries, not from farms.
-- Venues, such as taverns and clubs, make the homes around them grow faster.
-- Builder's yards, fed with bricks, cement and glass, make the homes and works around them come up
-  faster.
+- Churches make faith and venues, such as taverns, clubs and theatres, entertainment, from what
+  they burn and pour; like electricity, these go only by wire, to the homes up to eight cells
+  around them, as bonus goods.
+- St. Peter's Basilica is the one miracle: always satisfied, it hands out faith, bread, fish and
+  wine whatever it gets.
 - Every place that sends passengers belongs to a town. Whenever one is built, it and every such place
   next to it take the colour sending the most passengers there, and any other town with a place
   there joins that colour whole, so towns that grow into each other merge and never touch. A river
@@ -240,7 +274,10 @@ The ideas every change to the game should follow.
 - Technology is earned only by delivering goods of its category, more for every point of the
   buildings of that tree the player owns.
 - Technology takes micromanagement off the player over time, with general cars and bigger cars, so
-  they can move on to the next needs.
+  they can move on to the next needs. A step before the general cars, a car can take whichever
+  of up to three goods the player drops on it, of any tiles, coal with grain too; with its lock
+  shut it takes one that fills it. From the third era one general car carries all food, taking whichever pays most at
+  the next stop.
 - Physical limits shape the network: a train's fuel range makes the player build refuelling stops.
 - Each generation and kind of engine is a trade-off with strengths and weaknesses; no option is
   pointless.
@@ -255,6 +292,13 @@ The ideas every change to the game should follow.
 - A train pulls several cars, not one: car sizes are chosen so a usual run fills several.
 - Trains do not pass through each other: one stops and lets the other by. Every train speeds up
   gradually, a better one faster.
+- Trains never lock each other up for good. A station holds any number of trains, so one standing
+  in it holds no track outside it; trains waiting on each other in a ring are freed by the one
+  that waited least giving back its way; and a train still partly in its station whose way ahead
+  is taken goes back to its platform and leaves the other way.
+- Waiting for a full load is set car by car: every car has its own lock, and one lock at the head
+  of the train shuts or opens them all. A train waits for its locked cars until they are full or
+  its engine pulls no more.
 - Changing a train's cargo or route does not break off its run; the change applies from its next
   visit.
 - What a train's cars and goods weigh slows it and makes it burn more, but never shortens its
@@ -272,6 +316,12 @@ The ideas every change to the game should follow.
   likelier in the forest, then breeds as anywhere else it may stand. Satisfaction and breeding
   never follow the land; only land that rules a building out, as mountains do most, keeps it
   from breeding there too.
+- Buildings draw and keep each other away by kind: homes, food, mines, industry, heavy industry,
+  entertainment, offices, churches and soldiers, counted up to two cells away, the further ring
+  half as much. Heavy industry, mines and soldiers keep homes away from right beside them but draw
+  them from two cells away, where those who work there live. The pull is not even both ways: homes
+  two cells away draw heavy industry twice as strongly as it draws them, and heavy industry draws
+  more of itself, so mills gather beside mills at the edge of town.
 - Some buildings draw others: ports draw industry, airports and aircraft factories draw each
   other very strongly, and railway works go up by the towns the player's stations serve.
 - One set of rules for the whole history: the years before play starts run on the same rules as
@@ -282,6 +332,8 @@ The ideas every change to the game should follow.
 - More land is bought a lot at a time, each a seventh of the starting land, at Fibonacci prices
   that keep a big map hard to get. What lies past the map's edge shows before it is bought, so
   nothing in it is a surprise.
+- The world has no edge but the real sea: land past the place's own map is made from the real
+  world, by the same rules, as it comes up for sale.
 - Land bought grows on its own from the start of history to the year it is bought, under the
   same rules, and arrives as built up as the rest. It gets only a quarter of the buildings every
   map is sure to have, and the game's novelties come up there at most at a quarter of the chance

@@ -132,12 +132,9 @@ _RARITY: dict[B, Tier] = {
     B.DIESEL_POWER_PLANT: E,
     B.GAS_POWER_PLANT: E,
     B.TAVERN: C,
-    B.DEPARTMENT_STORE: E,
     B.HOTEL: E,
     B.CLUB: R,
     B.SUSHI_HUT: R,
-    B.BUILDERS_YARD: E,
-    B.FILLING_STATION: R,
     B.JUICE_WORKS: R,
     B.COLA_BOTTLER: R,
     B.BIG_FACTORY: R,
@@ -152,8 +149,9 @@ RARITY: Mapping[B, Tier] = MappingProxyType(
     | dict.fromkeys(ONE_OFFS, L)
 )
 
-# How many times what a works takes its goods are worth, as a guide to pricing them, by rarity.
-WORTH_OVER_INPUTS: Mapping[Tier, float] = MappingProxyType({C: 1.5, R: 2.0, E: 3.0, L: 5.0})
+# The weight in doublings each rarity aims at when its buildings are weighed (docs/principles.md,
+# tools/balance_sheet.py): what a building makes against what it takes, its trade and its car.
+WEIGHT_TARGETS: Mapping[Tier, float] = MappingProxyType({C: 1, R: 2, E: 3, L: 4})
 
 
 # How likely a supply level draws each building of its pool, by its rarity

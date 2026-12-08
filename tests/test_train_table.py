@@ -117,6 +117,16 @@ def test_a_status_names_the_train_ahead_by_its_title() -> None:
     assert shown == ("Waiting at a signal for Warka – Magnuszew Cargo", "Running")
 
 
+def test_a_status_names_every_train_a_train_gave_way_to_by_its_title() -> None:
+    titles = {"Steam engine 3": "Warka Cargo", "Steam engine 31": "Radom Local"}
+
+    shown = shown_status(
+        "Gave way to break a deadlock with Steam engine 3, Diesel 7 and Steam engine 31", titles
+    )
+
+    assert shown == "Gave way to break a deadlock with Warka Cargo, Diesel 7 and Radom Local"
+
+
 def test_a_running_train_is_heading_to_its_next_stop_and_says_when_only_to_refuel() -> None:
     _, railway = joined_stations()
     train = Train("a", [Stop((6, 3)), Stop((6, 20), refuel_only=True)], path=[(0.0, 0.0)])

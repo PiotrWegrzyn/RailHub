@@ -168,7 +168,7 @@ def test_passengers_pay_the_pilgrims_share_only_in_the_town_of_st_peters() -> No
 
 def test_a_battery_gigafactory_comes_up_by_the_biggest_town_from_2030() -> None:
     novelty = next(n for n in NOVELTIES if n.kind == BuildingKind.GIGAFACTORY)
-    growth = grown(2030, {(20, 20): (BuildingKind.FLATS, 6)})
+    growth = grown(2030, {(20, 20): (BuildingKind.FLATS, 6), (20, 21): (BuildingKind.FLATS, 1)})
 
     cell = novelty.place(growth, novelty.kind, np.random.default_rng(0))
 

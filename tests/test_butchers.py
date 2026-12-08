@@ -11,7 +11,7 @@ BESIDE = (5, 6)
 
 def town(animals: BuildingKind | None) -> Growth:
     constructions = Constructions(make_map())
-    build(constructions, TOWN, BuildingKind.HOUSE, 3)
+    build(constructions, TOWN, BuildingKind.HOUSE, 4)
     if animals is not None:
         build(constructions, BESIDE, animals, 1)
     return Growth(constructions, only(BUTCHERS))

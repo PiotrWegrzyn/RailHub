@@ -132,15 +132,28 @@ def noise(x: Floats, y: Floats, layer: tuple[float, float, float]) -> Floats:
 def square_hash(i: Ints, j: Ints, size: tuple[float, float], seed: int) -> Floats:
     """A random number from 0 to 1 for square (i, j) of a lattice of squares `size` art pixels
     big, the same every PERIOD, worked out in 32-bit whole numbers as the shader does."""
-    i = np.mod(i, round(PERIOD / size[0])).astype(np.uint64)
-    j = np.mod(j, round(PERIOD / size[1])).astype(np.uint64)
-    h = ((i * 73856093) & _MASK) ^ ((j * 19349663) & _MASK) ^ ((seed * 83492791) & _MASK)
-    h ^= h >> np.uint64(16)
-    h = (h * 0x7FEB352D) & _MASK
-    h ^= h >> np.uint64(15)
-    h = (h * 0x846CA68B) & _MASK
-    h ^= h >> np.uint64(16)
-    return (h & 0xFFFFFF).astype(np.float64) / 16777216.0
+    return seeded_hash(square_mix(i, j, size), seed)
+
+
+def square_mix(i: Ints, j: Ints, size: tuple[float, float]) -> npt.NDArray[np.uint32]:
+    """The part of square_hash that does not depend on its seed, worked out once for squares
+    given several."""
+    i = np.mod(i, round(PERIOD / size[0])).astype(np.uint32)
+    j = np.mod(j, round(PERIOD / size[1])).astype(np.uint32)
+    mixed = i * np.uint32(73856093)
+    mixed ^= j * np.uint32(19349663)
+    return mixed
+
+
+def seeded_hash(mixed: npt.NDArray[np.uint32], seed: int) -> Floats:
+    """square_hash from its part square_mix works out."""
+    h = mixed ^ np.uint32((seed * 83492791) & _MASK)
+    h ^= h >> np.uint32(16)
+    h *= np.uint32(0x7FEB352D)
+    h ^= h >> np.uint32(15)
+    h *= np.uint32(0x846CA68B)
+    h ^= h >> np.uint32(16)
+    return (h & np.uint32(0xFFFFFF)).astype(np.float64) / 16777216.0
 
 
 def _smoothstep(low: float, high: float, value: Floats) -> Floats:
@@ -166,15 +179,16 @@ def blades(x: Floats, y: Floats, width: float, height: float, seed: int) -> Floa
     for dj in (0, 1, 2):
         for di in (-1, 0, 1):
             gi, gj = ci + di, cj + dj
-            root_x = (gi + square_hash(gi, gj, size, seed)) * width
-            root_y = (gj + square_hash(gi, gj, size, seed + 1)) * height
-            tall = height * (1.0 + 0.5 * square_hash(gi, gj, size, seed + 2))
+            mixed = square_mix(gi, gj, size)
+            root_x = (gi + seeded_hash(mixed, seed)) * width
+            root_y = (gj + seeded_hash(mixed, seed + 1)) * height
+            tall = height * (1.0 + 0.5 * seeded_hash(mixed, seed + 2))
             t = (root_y - y) / tall
-            lean = (square_hash(gi, gj, size, seed + 3) - 0.5) * 1.6 * width
+            lean = (seeded_hash(mixed, seed + 3) - 0.5) * 1.6 * width
             half = width * 0.34 * (1.0 - 0.8 * t)
             off = (x - root_x - lean * t * t) / np.maximum(half, 1e-6)
             hit = (t >= 0) & (t <= 1) & (np.abs(off) < 1) & (root_y > front)
-            tone = square_hash(gi, gj, size, seed + 4) - 0.5
+            tone = seeded_hash(mixed, seed + 4) - 0.5
             lit = 0.5 + 0.55 * t + 0.25 * tone - 0.12 * off
             value = np.where(hit, lit, value)
             front = np.where(hit, root_y, front)

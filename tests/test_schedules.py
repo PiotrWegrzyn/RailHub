@@ -68,7 +68,7 @@ def test_a_train_bought_for_a_schedule_calls_at_its_stops_with_their_cars_and_fl
     railway.finances.earn(1_000_000.0, "test")
     schedule = schedule_of(
         railway,
-        Stop((6, 3), [Good.WHEAT], wait_for_load=True),
+        Stop((6, 3), [Good.WHEAT], waits=[True]),
         Stop((6, 12), refuel_only=True),
         Stop((6, 20), [Good.COAL]),
     )
@@ -245,6 +245,17 @@ def test_new_cars_reach_a_schedules_trains_at_once() -> None:
 
     assert train.stops[1].cars == [Good.COAL]
     assert schedule.version == version
+
+
+def test_locking_a_car_of_a_schedules_stop_reaches_its_trains_at_once() -> None:
+    railway = line_of_three()
+    schedule = schedule_of(railway, Stop(FIRST, [Good.FISH]), Stop(MIDDLE))
+    train = bought(railway, schedule)
+
+    schedule.stops[0].set_wait(0, True)
+    railway.schedules.settle(schedule)
+
+    assert train.stops[0].car_waits() == [True]
 
 
 def test_a_train_on_its_round_keeps_its_stops_until_it_is_back_at_its_first() -> None:

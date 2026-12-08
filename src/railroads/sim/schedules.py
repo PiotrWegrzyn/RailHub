@@ -58,7 +58,7 @@ class Schedule:
     # The tank its refuelling stops were planned for, in cells; 0 for none.
     tank: float = 0.0
     # What its stops were when last settled: each one's station and whether it only refuels
-    # there; and each one's cars and whether it waits for a full load.
+    # there; and each one's cars and which of them it waits to fill.
     shape: tuple = ()
     loading: tuple = ()
     # The railway version and the player's stops its refuelling stops were planned for.
@@ -78,7 +78,7 @@ def shape_of(stops: list[Stop]) -> tuple:
 
 
 def loading_of(stops: list[Stop]) -> tuple:
-    return tuple((tuple(stop.asked()), stop.wait_for_load) for stop in stops)
+    return tuple((tuple(stop.asked()), tuple(stop.car_waits())) for stop in stops)
 
 
 class Schedules:
@@ -209,12 +209,7 @@ class Schedules:
         while its engine has room for them and can pull them, leaving out those it can't carry."""
         stops = []
         for template in schedule.stops:
-            stop = Stop(
-                template.cell,
-                wait_for_load=template.wait_for_load,
-                refuel_only=template.refuel_only,
-                auto=template.auto,
-            )
+            stop = Stop(template.cell, refuel_only=template.refuel_only, auto=template.auto)
             if not template.refuel_only:
                 self._fill(train, stop, template)
             stops.append(stop)
@@ -243,7 +238,7 @@ class Schedules:
             fresh = Stop(template.cell, refuel_only=template.refuel_only)
             if not template.refuel_only:
                 self._fill(train, fresh, template)
-            own.wait_for_load = template.wait_for_load
+            own.waits = fresh.car_waits()
             if own.asked() != fresh.asked():
                 own.cars, own.generations = fresh.cars, fresh.generations
                 train.cars_changed(index)
@@ -256,7 +251,7 @@ class Schedules:
             if stop.cars and not stop.refuel_only:
                 last = len(stop.cars) - 1
                 cargo, generation = stop.cars[last], stop.generation_at(last)
-                while railway.add_car(train, stop, cargo, generation):
+                while railway.add_car(train, stop, cargo, generation, stop.waits_for(last)):
                     pass
 
     def drop(self, gone: set[Cell]) -> None:
@@ -427,10 +422,10 @@ class Schedules:
 
     def _fill(self, train: Train, stop: Stop, template: Stop) -> None:
         railway = self._railway
-        for cargo, generation in template.asked():
+        for index, (cargo, generation) in enumerate(template.asked()):
             if not railway.can_carry(train, cargo):
                 continue
-            if not railway.add_car(train, stop, cargo, generation):
+            if not railway.add_car(train, stop, cargo, generation, template.waits_for(index)):
                 break
 
     def _same_station(self, one: Cell, other: Cell) -> bool:

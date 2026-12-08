@@ -6,7 +6,8 @@ around, the needs and the player's buildings), none where the ladder's caps leav
 more, cut by the land's open field where something stands on open grassland, and none anywhere
 while the ladder has not opened, the map holds as many as it may or nothing on it makes the main
 inputs. A year is twelve such months, and the map's count a year the sum of every cell's chances:
-the most to expect, as a turn may merge or join buildings instead, or find no room."""
+the most to expect, as one that comes up may merge or join with others of its kind, or find no
+room."""
 
 from dataclasses import dataclass, fields, replace
 from itertools import pairwise
@@ -18,7 +19,7 @@ from railroads.sim.constructions import BuildingKind
 from railroads.sim.events import military_growth
 from railroads.sim.grids import Cell, FloatArray
 from railroads.sim.growth import Growth, inputs_of, ladder_open
-from railroads.sim.ladder_types import Ladder
+from railroads.sim.ladder_types import Ladder, town_needed
 from railroads.sim.ladders import MILITARY
 from railroads.sim.points import Points
 from railroads.sim.surroundings import Land, Surroundings
@@ -89,7 +90,7 @@ def why_not_here(growth: Growth, ladder: Ladder, cell: Cell) -> list[str]:
     for points, needed in ladder.needs.items():
         have = int(growth.nearby(points)[cell])
         if have < needed:
-            reasons.append(f"Needs {needed} {points.value} points nearby; there are {have}.")
+            reasons.append(f"Needs {town_needed(points, needed)}; there are {have}.")
     people = int(growth.nearby(Points.POPULATION)[cell])
     if ladder.crowded_at is not None and people >= ladder.crowded_at:
         reasons.append(
@@ -100,46 +101,44 @@ def why_not_here(growth: Growth, ladder: Ladder, cell: Cell) -> list[str]:
     return reasons
 
 
-def turn_instead(growth: Growth, ladder: Ladder, cell: Cell) -> str | None:
-    """What a turn of the ladder in a cell does instead of putting up one more, if anything."""
-    neighbourhood = [cell, *growth.grid.neighbours(*cell)]
+def one_more_makes(growth: Growth, ladder: Ladder, cell: Cell) -> str | None:
+    """What one more of the ladder's first kind coming up in a cell makes with those of its kind
+    within two hexes once it stands (Growth._merged_after), if anything."""
+    first = ladder.kinds[0]
+    standing = 1 + sum(int(growth.count(first)[near]) for near in growth.neighbourhood(cell))
+    merge = ladder.merges.get(first)
+    if merge is None or standing < merge.needed:
+        return None
+    merged = times_over(first.value, merge.pulled_down)
+    return f"One more here merges {merged} into {_a(merged_into(ladder, first).value)}."
 
-    def around(kind: BuildingKind) -> int:
-        return sum(int(growth.count(kind)[near]) for near in neighbourhood)
 
-    for small, big in reversed(list(pairwise(ladder.kinds))):
-        merge = ladder.merges.get(small)
-        if merge is not None and around(small) >= merge.needed:
-            gone = times_over(small.value, merge.pulled_down)
-            return f"A turn here merges {gone} into {_a(big.value)}."
-    join = ladder.joins
-    if join is not None and around(ladder.kinds[0]) >= join.needed:
-        joined = times_over(ladder.kinds[0].value, join.needed)
-        return f"A turn here joins {joined} into {_a(join.into.value)}."
-    return None
+def merged_into(ladder: Ladder, kind: BuildingKind) -> BuildingKind:
+    """What a kind on a ladder merges into: what its merge names, or the next kind up."""
+    named = ladder.merges[kind].into
+    return named if named is not None else ladder.kinds[ladder.kinds.index(kind) + 1]
 
 
 def other_ways(growth: Growth, ladder: Ladder) -> tuple[str, ...]:
-    """The other ways the ladder's buildings come up: joins into its first kind, the map's
-    least, merges and rises up it."""
+    """The other ways the ladder's buildings come up: merges of another ladder's buildings into
+    its first kind, the map's least, and merges and rises up it."""
     first = ladder.kinds[0]
     ways = [
-        f"{times_over(other.kinds[0].value, other.joins.needed)} in a neighbourhood join into one,"
-        " once a year as well."
+        f"{times_over(small.value, merge.needed)} in a neighbourhood merge into one."
         for other in growth.rule.ladders
-        if other.joins is not None and other.joins.into == first
+        for small, merge in other.merges.items()
+        if merge.into == first and other is not ladder
     ]
     least = growth.least_of(ladder)
     tops_up = growth.rule.top_ups is None or first in growth.rule.top_ups
     if least and tops_up:
         ways.append(f"The map keeps at least {least}: one more a year, drawn by these chances.")
+    for small, merge in ladder.merges.items():
+        ways.append(
+            f"{times_over(small.value, merge.needed)} in a neighbourhood merge into"
+            f" {_a(merged_into(ladder, small).value)}."
+        )
     for small, big in pairwise(ladder.kinds):
-        merge = ladder.merges.get(small)
-        if merge is not None:
-            ways.append(
-                f"{times_over(small.value, merge.needed)} in a neighbourhood merge into"
-                f" {_a(big.value)}."
-            )
         rise = ladder.rises.get(small)
         if rise is not None:
             only = ", the first to get there only" if rise.only_one else ""
@@ -148,12 +147,6 @@ def other_ways(growth: Growth, ladder: Ladder) -> tuple[str, ...]:
                 " population points"
                 f" nearby{only}."
             )
-    if ladder.joins is not None:
-        join = ladder.joins
-        ways.append(
-            f"{times_over(ladder.kinds[0].value, join.needed)} in a neighbourhood join into"
-            f" {_a(join.into.value)}."
-        )
     return tuple(ways)
 
 
@@ -247,9 +240,7 @@ def _why_none(growth: Growth, ladder: Ladder) -> str:
     for points, needed in ladder.needs.items():
         has = growth.nearby(points).ravel() >= needed
         if not (suits & has).any():
-            return (
-                f"Needs {needed} {points.value} points nearby, and no land that suits it has them."
-            )
+            return f"Needs {town_needed(points, needed)}, and no land that suits it has them."
         met &= has
     if not met.any():
         return "No land that suits it has all it needs nearby."
@@ -273,7 +264,7 @@ def _capped(growth: Growth, ladder: Ladder) -> np.ndarray:
         capped |= held >= ladder.most_per_cell
     if ladder.most_nearby is not None:
         padded = np.append(first, 0)
-        capped |= first + padded[growth.near].sum(axis=0) >= ladder.most_nearby
+        capped |= first + padded[growth.around].sum(axis=0) >= ladder.most_nearby
     if ladder.apart is not None:
         standing = sum(growth.count(kind) for kind in ladder.kinds)
         cols = growth.grid.cols
@@ -291,9 +282,7 @@ def _cap_reasons(growth: Growth, ladder: Ladder, cell: Cell) -> list[str]:
     if ladder.most_per_cell is not None and here >= ladder.most_per_cell:
         reasons.append(f"{here} stand here already, the most a cell holds.")
     if ladder.most_nearby is not None:
-        nearby = sum(
-            int(growth.count(first)[near]) for near in [cell, *growth.grid.neighbours(*cell)]
-        )
+        nearby = sum(int(growth.count(first)[near]) for near in growth.neighbourhood(cell))
         if nearby >= ladder.most_nearby:
             reasons.append(f"{nearby} stand nearby already, the most a neighbourhood holds.")
     if ladder.apart is not None:

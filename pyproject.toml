@@ -1,6 +1,6 @@
 [project]
 name = "railroads"
-version = "0.5.499"
+version = "0.5.571"
 description = "A mechanics-first railroad tycoon game."
 readme = "README.md"
 authors = [
@@ -9,6 +9,7 @@ authors = [
 requires-python = ">=3.14,<3.15"
 dependencies = [
     "imgui-bundle==1.93.0",
+    "miniaudio>=1.73 ; sys_platform != 'emscripten'",
     "numpy>=2.5.4",
     "pillow>=13.0.0",
     "pyopengl>=3.1.9 ; sys_platform != 'emscripten'",

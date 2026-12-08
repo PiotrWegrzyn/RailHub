@@ -52,7 +52,7 @@ from railroads.ui.pixel.art.industry import (
     SHAVINGS,
     SUGAR_BEET,
     SUGAR_BLUE,
-    SUGAR_BRICK,
+    SUGAR_CARAMEL,
     SUGAR_GROUND,
     SUGAR_WHITE,
     VINE,
@@ -974,17 +974,17 @@ def _cellars_sugar_hand(p: Painter, f: Frame, u: float, v: float, facing: int, f
 def _cellars_sugar_goods_shed(
     p: Painter, f: Frame, u0: float, u1: float, v0: float, v1: float
 ) -> None:
-    """The sugar goods shed by the siding: a low block of red brick banded in white under a slate
+    """The sugar goods shed by the siding: a low block of caramel brick banded in white under a slate
     roof, with a timber loading platform along its front on brick piers, sliding blue doors open
     on stacked sacks, and white sacks stamped in blue waiting on the platform."""
     m = M
     high, deck = 5.0, 1.2
     length, depth = u1 - u0, v1 - v0
     top = p.hall(
-        *f.at((u0 + u1) / 2, (v0 + v1) / 2), length * m, depth * m, high * m, SUGAR_BRICK, None
+        *f.at((u0 + u1) / 2, (v0 + v1) / 2), length * m, depth * m, high * m, SUGAR_CARAMEL, None
     )
     left, front, right, _ = top
-    _plinth(p, top, high * m, SUGAR_BRICK, 1.0 * m)
+    _plinth(p, top, high * m, SUGAR_CARAMEL, 1.0 * m)
     for a, b, tone in ((left, front, 1.0), (front, right, 0.8)):
         _patch(p, a, b, (0, 1), (0.6 * m, 0.85 * m), shade(SUGAR_WHITE, tone))
         _patch(p, a, b, (0, 1), (2.6 * m, 2.8 * m), shade(SUGAR_WHITE, tone))
@@ -1011,7 +1011,7 @@ def _cellars_sugar_goods_shed(
         _patch(p, left, front, (s0, s0 + 1.2 / length), (1.1 * m, (high - deck) * m), SUGAR_BLUE)
     _patch(p, front, right, (0.3, 0.7), (1.4 * m, 3.4 * m), shade(SUGAR_BLUE, 0.8))
     rise = 0.4 * depth * m
-    p.gable(top, rise, MILL_SLATE, SUGAR_BRICK)
+    p.gable(top, rise, MILL_SLATE, SUGAR_CARAMEL)
     _roof_rows(p, top, rise, MILL_SLATE, (0.5,))
     pv0 = v0 - 3.2
     plat = p.hall(
@@ -1019,7 +1019,7 @@ def _cellars_sugar_goods_shed(
         length * m,
         (v0 - pv0) * m,
         deck * m,
-        SUGAR_BRICK,
+        SUGAR_CARAMEL,
         shade(TIMBER, 1.05),
     )
     pl, pf, pr, pb = plat
@@ -1033,7 +1033,7 @@ def _cellars_sugar_goods_shed(
         )
     _patch(p, pl, pf, (0, 1), (0, 0.3 * m), shade(TIMBER, 0.8))
     for t in np.linspace(0.05, 0.95, 7):
-        _patch(p, pl, pf, (t - 0.02, t + 0.02), (0.3 * m, deck * m), shade(SUGAR_BRICK, 0.75))
+        _patch(p, pl, pf, (t - 0.02, t + 0.02), (0.3 * m, deck * m), shade(SUGAR_CARAMEL, 0.75))
     for u, v, rows in (
         (u0 + 1.5, v0 - 1.3, (3, 2, 1)),
         (u0 + 6.5, v0 - 1.0, (2, 1)),
@@ -1045,7 +1045,7 @@ def _cellars_sugar_goods_shed(
 
 def _cellars_sugar_weighbridge(p: Painter, f: Frame, u: float, v: float) -> None:
     """The weighbridge at the yard's way in: an iron plate 4 by 2.6 m let into the setts with a
-    little office of red brick beside it under a hipped slate roof, its window looking out on the
+    little office of caramel brick beside it under a hipped slate roof, its window looking out on the
     plate and the weighing beam behind it."""
     m = M
     plate = [f.at(u, v), f.at(u + 4.0, v), f.at(u + 4.0, v + 2.6), f.at(u, v + 2.6)]
@@ -1058,15 +1058,15 @@ def _cellars_sugar_weighbridge(p: Painter, f: Frame, u: float, v: float) -> None
             0.04 * m,
             (120, 120, 126),
         )
-    top = p.hall(*f.at(u - 2.0, v + 1.4), 3.4 * m, 2.8 * m, 3.4 * m, SUGAR_BRICK, None)
+    top = p.hall(*f.at(u - 2.0, v + 1.4), 3.4 * m, 2.8 * m, 3.4 * m, SUGAR_CARAMEL, None)
     left, front, right, _ = top
-    _plinth(p, top, 3.4 * m, SUGAR_BRICK, 0.5 * m)
+    _plinth(p, top, 3.4 * m, SUGAR_CARAMEL, 0.5 * m)
     _patch(p, left, front, (0.25, 0.6), (0.9 * m, 2.0 * m), shade(SUGAR_WHITE, 0.95))
     _patch(p, left, front, (0.29, 0.56), (1.0 * m, 1.9 * m), WINDOW)
     _patch(p, front, right, (0.3, 0.7), (0.9 * m, 3.4 * m), SUGAR_BLUE)
     _hip(p, top, 1.4 * m, 0.25, MILL_SLATE)
     cx, cy = _on_roof(top, 1.4 * m, 0.7, 0.9)
-    p.hall(cx, cy + 0.2 * m, 0.5 * m, 0.5 * m, 1.2 * m, shade(SUGAR_BRICK, 0.9), (60, 50, 50))
+    p.hall(cx, cy + 0.2 * m, 0.5 * m, 0.5 * m, 1.2 * m, shade(SUGAR_CARAMEL, 0.9), (60, 50, 50))
 
 
 def _cellars_sugar_beet_load(p: Painter):
@@ -1104,7 +1104,7 @@ def _cellars_sugar_loaves(p: Painter):
 def mega_sugar_refinery() -> Sprite:
     """A great sugar refinery filling its cell: a seven-storey block rendered white and banded in
     sugarloaf blue, its blue name board standing on its roof, rises beside a tall cream char-house
-    tower and an older red-brick block banded in white, all over white ground floors with blue
+    tower and an older cream-brick block banded in caramel, all over white ground floors with blue
     shutters, and two square stacks banded in white rise behind them. Before the white block's
     dispatch door, under a striped awning, sugarloaves in blue paper stand ranked on a stepped
     stand, sacks stamped in blue wait and a cart is loaded, beside the white sugarloaf store with

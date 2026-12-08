@@ -5,6 +5,7 @@ now with how full each is; filters over it by schedule and by a station called a
 a column's head sorts by it."""
 
 import math
+import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
@@ -50,8 +51,15 @@ CAR_ICON = 18.0
 # A car among those a train pulls now, filled by its load, and the gap between two.
 WAGON = (11.0, 16.0)
 WAGON_GAP = 1.0
-# How a status naming the train ahead begins: the simulation names it as bought.
-NAMING_STATUSES = ("Following ", "Waiting at a signal for ")
+# How a status naming the trains it waits for begins, and what parts their names: the simulation
+# names them as bought.
+NAMING_STATUSES = (
+    "Following ",
+    "Waiting at a signal for room behind ",
+    "Waiting at a signal for ",
+    "Gave way to break a deadlock with ",
+)
+NAME_PARTING = re.compile("(, | and )")
 ANY = "Any schedule"
 
 
@@ -119,11 +127,12 @@ def carried(train: Train) -> tuple[tuple[Good, float], ...]:
 
 
 def shown_status(status: str, titles: dict[str, str]) -> str:
-    """A train's status with the train it follows or waits for called by its title."""
+    """A train's status with the trains it follows, waits for or gave way to called by their
+    titles."""
     for lead in NAMING_STATUSES:
         if status.startswith(lead):
-            name = status[len(lead) :]
-            return lead + titles.get(name, name)
+            parts = NAME_PARTING.split(status[len(lead) :])
+            return lead + "".join(titles.get(part, part) for part in parts)
     return status
 
 

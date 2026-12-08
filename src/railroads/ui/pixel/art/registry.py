@@ -73,7 +73,7 @@ from railroads.ui.pixel.art.cars import car_factory
 from railroads.ui.pixel.art.cement import cement_works
 from railroads.ui.pixel.art.chemical import chemical_works
 from railroads.ui.pixel.art.churches import basilica, cathedral, church, st_peters
-from railroads.ui.pixel.art.clocks_and_yard import builders_yard, clock_maker, mirror_maker
+from railroads.ui.pixel.art.clocks_and_yard import clock_maker, mirror_maker
 from railroads.ui.pixel.art.cola import cola_bottler
 from railroads.ui.pixel.art.collieries import (
     coal_mine,
@@ -84,7 +84,6 @@ from railroads.ui.pixel.art.collieries import (
 )
 from railroads.ui.pixel.art.commerce import (
     car_dealer,
-    department_store,
     jeweller,
 )
 from railroads.ui.pixel.art.cooperage import barrel_maker
@@ -105,7 +104,6 @@ from railroads.ui.pixel.art.farms import (
 )
 from railroads.ui.pixel.art.fences import FENCES
 from railroads.ui.pixel.art.fillers import FILLERS
-from railroads.ui.pixel.art.filling_station import filling_station
 from railroads.ui.pixel.art.fire_works import foundry, tile_works
 from railroads.ui.pixel.art.food_works import big_dairy, food_plant
 from railroads.ui.pixel.art.fun_and_games import amusement_park, olympic_stadium
@@ -292,7 +290,6 @@ SPRITES: dict[str, Callable[[], Sprite]] = {
     "electronics_plant": electronics_plant,
     "car_factory": car_factory,
     "car_dealer": car_dealer,
-    "filling_station": filling_station,
     "jeweller": jeweller,
     "orange_farm": orange_finca,
     "outpost": outpost,
@@ -376,8 +373,6 @@ SPRITES: dict[str, Callable[[], Sprite]] = {
     "cola_bottler": cola_bottler,
     "tavern": tavern,
     "sushi_hut": sushi_hut,
-    "builders_yard": builders_yard,
-    "department_store": department_store,
     "hotel": hotel,
     "meat_factory": meat_factory,
     "power_plant": power_plant,

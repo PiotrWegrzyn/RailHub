@@ -93,9 +93,8 @@ HINTS = {
 ICONS_SHOWN = 6
 # The kind of need a tile's goods meet, shown on its card for them where they are one.
 CATEGORIES: dict[Tile, General | Need] = {
-    Tile.FARMING: General.FOOD,
-    Tile.FOOD: General.PROCESSED_FOOD,
-    Tile.HOUSEHOLD: General.COMMON,
+    Tile.FOOD: Need.FOOD,
+    Tile.HOUSEHOLD: Need.COMMON,
     Tile.LUXURIES: Need.LUXURIES,
 }
 # How many levels above the highest tile on a board the marks over its cards reach: twice as many

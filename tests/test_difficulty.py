@@ -11,7 +11,7 @@ from railroads.sim.constructions import Constructions
 from railroads.sim.goods import Good
 from railroads.sim.steps import Steps
 from railroads.sim.tiles import TILE_GOODS, Board, Tile, Tiles
-from railroads.ui.main_menu import MainMenu, difficulty_text
+from railroads.ui.main_menu import MainMenu, difficulty_figures
 
 
 def quick_game(monkeypatch: pytest.MonkeyPatch, settings: Settings) -> SavedGame:
@@ -106,14 +106,14 @@ def test_the_menu_starts_on_normal_with_its_cash(tmp_path: Any) -> None:
 @pytest.mark.parametrize(
     ("difficulty", "shown"),
     [
-        (Difficulty.EASY, ["$150,000", "Prices x1.25 (+0.25)"]),
-        (Difficulty.NORMAL, ["$100,000", "Prices x1.00:"]),
-        (Difficulty.HARD, ["$80,000", "Prices x0.75 (-0.25)"]),
+        (Difficulty.EASY, ["25% more", "$150,000", "$50,000,000"]),
+        (Difficulty.NORMAL, ["normal prices", "$100,000", "$100,000,000"]),
+        (Difficulty.HARD, ["25% less", "$80,000", "$150,000,000"]),
     ],
 )
-def test_the_new_game_page_tells_each_difficultys_cash_and_prices(
+def test_the_new_game_page_tells_each_difficultys_prices_cash_and_goal(
     difficulty: Difficulty, shown: list[str]
 ) -> None:
-    text = difficulty_text(difficulty)
+    values = [value for _, _, value, _ in difficulty_figures(difficulty)]
 
-    assert all(part in text for part in shown)
+    assert values == shown

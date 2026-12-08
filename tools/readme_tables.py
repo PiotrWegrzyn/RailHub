@@ -17,7 +17,7 @@ import numpy as np
 from railroads.catalogue import BuildingHelp, EngineHelp, building_help, engine_help, fuel_use
 from railroads.sim.breeding import breeding_of
 from railroads.sim.clock import END_YEAR, START_YEAR
-from railroads.sim.goods import BONUS_PART, TRAVELLERS, Good, Need, freight_of
+from railroads.sim.goods import BONUS_PART, TRAVELLERS, WIRED, Good, Need, freight_of
 from railroads.sim.ladder_types import Ladder
 from railroads.sim.ladders import LADDERS, POINTS
 from railroads.sim.ports import TIER_GOODS, TIER_VALUES, monthly
@@ -82,9 +82,11 @@ def buildings_table() -> list[str]:
 
 
 def freight_table() -> list[str]:
-    """Every good but passengers and mail by its freight, cheapest first, in FREIGHT_BANDS."""
+    """Every good trains carry but passengers and mail by its freight, cheapest first, in
+    FREIGHT_BANDS."""
     goods = sorted(
-        (good for good in Good if good not in TRAVELLERS), key=lambda g: (freight_of(g), g.value)
+        (good for good in Good if good not in TRAVELLERS and good not in WIRED),
+        key=lambda g: (freight_of(g), g.value),
     )
     lines = ["| Freight a unit | Goods |", "|---|---|"]
     low = 0.0
@@ -171,14 +173,15 @@ def _weights(weights: Mapping[object, float]) -> str:
 
 
 def _ladder_chance(ladder: Ladder) -> str:
-    """A ladder's chance a month: its base, and what it gains per doubling of what draws it."""
+    """A ladder's chance a month: its base, what it gains per doubling of what draws it, and
+    what each satisfied point adds, for homes per doubling too."""
     bred = breeding_of(ladder, POINTS)
     served = bred.served_by or {bred.own: 1.0}
     by = "" if list(served.values()) == [1.0] else f" ({_weights(served)})"
-    return (
-        f"{_chance(bred.spawn)} + ({_chance(bred.spawn)} + {_chance(bred.per_doubling)}"
-        f" per satisfied point{by})"
-    )
+    pull = f"{_chance(bred.pull)} per satisfied point{by}"
+    if bred.pull_drawn:
+        return f"{_chance(bred.spawn)} + ({_chance(bred.spawn)} + {pull}) per doubling"
+    return f"{_chance(bred.spawn)} + {_chance(bred.spawn)} per doubling + {pull}"
 
 
 def _drawn_by(ladder: Ladder) -> str:
@@ -188,6 +191,9 @@ def _drawn_by(ladder: Ladder) -> str:
         drawn += f", each only from {ladder.draws_from} nearby"
     if bred.shunned_by:
         drawn += f"; kept off by {_weights(bred.shunned_by)}"
+    flipped = {what: weight for what, weight in bred.drawn_far.items() if what in bred.shunned_by}
+    if flipped:
+        drawn += f"; two cells away drawn by {_weights(flipped)}"
     return drawn
 
 
@@ -267,8 +273,10 @@ def _land(land: Land) -> str:
 def growth_table() -> list[str]:
     """Every ladder's chance a month, what draws it, what it needs, its limits and its land."""
     head = (
-        "| Ladder | Chance per month: base + (base + per satisfied point) per doubling of what draws"
-        " it | Drawn by | Needs nearby | Limits | Land |"
+        "| Ladder | Chance per month: base + base per doubling of what draws it + per satisfied"
+        " point, by the square of its satisfaction (for homes per doubling too)"
+        " | Drawn by (half as much two cells away)"
+        " | Needs nearby | Limits | Land |"
     )
     lines = [head, "|---|---|---|---|---|---|"]
     for ladder in LADDERS:

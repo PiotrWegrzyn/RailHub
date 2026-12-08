@@ -7,6 +7,7 @@ from concurrent.futures import Future
 import numpy as np
 from imgui_bundle import hello_imgui, imgui
 
+from railroads import channel
 from railroads.land import buy_lot_steps, lot_middle
 from railroads.newgame import make_game_steps, place_map
 from railroads.saves import (
@@ -15,6 +16,8 @@ from railroads.saves import (
     SaveError,
     Saves,
     Snapshot,
+    is_milestone_year,
+    milestone_name,
     snapshot,
     snapshot_steps,
 )
@@ -28,7 +31,7 @@ from railroads.sim.lots import Lot
 from railroads.sim.steps import Steps, budgeted, finish
 from railroads.tutorial.game import make_tutorial
 from railroads.tutorial.steps import Seen, Tutorial
-from railroads.ui import spotlight
+from railroads.ui import kit, spotlight
 from railroads.ui.goal_view import draw_goal_news
 from railroads.ui.help_window import HelpWindow
 from railroads.ui.history_pictures import HistoryPictures, opening_center
@@ -43,13 +46,15 @@ from railroads.ui.main_menu import (
     draw_version,
 )
 from railroads.ui.map_view import MapView
+from railroads.ui.palette import BRONZE, CREAM, INK, MUTED, TRACK, WALNUT
 from railroads.ui.picture_show import PictureShow
 from railroads.ui.pixel import ground_shader
 from railroads.ui.pixel.gl_util import free_textures
 from railroads.ui.reports_window import ReportsWindow
 from railroads.ui.save_files import IN_BROWSER
 from railroads.ui.saves_window import SavesWindow
-from railroads.ui.theme import BRASS, apply_theme, color_u32
+from railroads.ui.sound import SOUND
+from railroads.ui.theme import apply_theme, color_u32
 from railroads.ui.tiles_window import TilesWindow
 from railroads.ui.top_bar import draw_pause_banner, draw_top_bar
 from railroads.ui.tutorial_panel import draw_tutorial
@@ -59,11 +64,14 @@ from railroads.ui.workers import FRAME_SECONDS, FrameWorker, submit_steps, worke
 
 # How long a notice such as "Autosaved" stays in the top bar.
 NOTICE_SECONDS = 4.0
-WAITING_WIDTH = 320.0
-# The panel the waiting screen's lines sit on over a picture of the map: how far it reaches past
-# them, and its colour.
-PANEL_MARGIN = 12.0
-PANEL_COLOUR = (0.11, 0.1, 0.09, 0.85)
+WAITING_WIDTH = 360.0
+# The waiting screen, in the kit of the game's windows (railroads.ui.kit): walnut behind a cream
+# card with a bronze rim, PANEL_MARGIN round its lines, and a bar of BAR_HEIGHT, bronze filling a
+# beige track.
+PANEL_MARGIN = 18.0
+PANEL_ROUNDING = 12.0
+PANEL_RIM = 2.0
+BAR_HEIGHT = 10.0
 # A new game opens on the middle of the map at this zoom, as the pictures of its history show it.
 OPENING_ZOOM = ZOOM_CELL_WIDTHS.index(PIXEL_CELL_WIDTH)
 # The window's size when the game opens.
@@ -107,15 +115,19 @@ class App:
         saves: Saves | None = None,
         settings: Settings | None = None,
         tutorial: Tutorial | None = None,
+        game_id: str = "",
     ) -> None:
         self.view = view
         self.title = title
+        self.game_id = game_id
         self.clock = GameClock() if clock is None else clock
         self.rng = np.random.default_rng() if rng is None else rng
         self.saves = saves
         self.settings = settings
         # How far the player has got through the tutorial, in a tutorial game.
         self.tutorial = tutorial
+        # The tutorial step whose cells the view was last taken to.
+        self._shown_step = -1
         self._styled = False
         self.help = HelpWindow()
         self.tiles = TilesWindow()
@@ -131,7 +143,11 @@ class App:
         # The month being done a step a frame, if one is, and whether it autosaved at its end.
         self._turning: Steps[bool] | None = None
         # The months turned that wait on the tiles picked for the year they begin.
-        self._waiting: list[str] = []
+        self._waiting: list[int] = []
+        # The milestone the next autosave is also kept as, once a month that begins one is done,
+        # and the one being written with the autosave now.
+        self._milestone: str | None = None
+        self._writing_milestone: str | None = None
         # What the player asked to leave this game for: a save to load, or the main menu.
         self.load_wanted: str | None = None
         self.menu_wanted = False
@@ -148,7 +164,16 @@ class App:
         lots = saved.game.lots
         if lots is not None and saved.settings is not None:
             view.land.show_place(place_map(saved.settings), lots)
-        return cls(view, saved.title, saved.rng, saved.clock, saves, saved.settings, saved.tutorial)
+        return cls(
+            view,
+            saved.title,
+            saved.rng,
+            saved.clock,
+            saves,
+            saved.settings,
+            saved.tutorial,
+            saved.game_id,
+        )
 
     @property
     def game(self) -> Game:
@@ -165,6 +190,7 @@ class App:
             [(note.summary, note.seen) for note in self.view.summaries.notes],
             (camera.center_x, camera.center_y, camera.zoom_level),
             self.tutorial,
+            self.game_id,
         )
 
     def tell(self, notice: str) -> None:
@@ -186,8 +212,8 @@ class App:
         if self._turning is not None:
             self._turn_once()
         elif self._waiting and not self.tiles.choosing:
-            dates, self._waiting = self._waiting, []
-            self._turning = budgeted(self._months(dates), MONTH_FRAME_SECONDS)
+            months, self._waiting = self._waiting, []
+            self._turning = budgeted(self._months(months), MONTH_FRAME_SECONDS)
             self._turn_once()
         elif goal.bankrupt is None and not goal.news and not self.tiles.choosing:
             # Time waits while the player reads news of the target or bankruptcy, and picks
@@ -214,23 +240,29 @@ class App:
         first = self.clock.months
         turned = self.clock.advance(seconds)
         if turned:
-            months = range(first + 1, first + 1 + turned)
-            dates = [self.clock.date_of(month) for month in months]
+            months = list(range(first + 1, first + 1 + turned))
             januaries = [month for month in months if month % MONTHS_PER_YEAR == 0]
             if januaries and self.tiles.must_choose(
                 self.clock.first_year + januaries[0] // MONTHS_PER_YEAR
             ):
-                self._waiting = dates
+                self._waiting = months
                 return
-            self._turning = budgeted(self._months(dates), MONTH_FRAME_SECONDS)
+            self._turning = budgeted(self._months(months), MONTH_FRAME_SECONDS)
             self._turn_once()
 
-    def _months(self, dates: list[str]) -> Steps[bool]:
+    def _months(self, months: list[int]) -> Steps[bool]:
         """The months' steps and, if an autosave can start once they end, its snapshot's steps
-        while the game still waits; returns whether it started one."""
-        for date in dates:
-            yield from self.view.month_steps(self.rng, date)
-        if not self._can_autosave() or time.monotonic() - self._autosaved_at < AUTOSAVE_GAP_S:
+        while the game still waits; returns whether it started one. A month that begins a
+        milestone year has the autosave after it kept as that year's milestone, however soon
+        after the last; milestones are kept only on the staging build (railroads.channel)."""
+        for month in months:
+            yield from self.view.month_steps(self.rng, self.clock.date_of(month))
+            year, month_of_year = divmod(month, MONTHS_PER_YEAR)
+            year += self.clock.first_year
+            milestone = month_of_year == 0 and is_milestone_year(year) and channel.STAGING
+            if milestone and self.saves is not None:
+                self._milestone = milestone_name(self.title, year)
+        if not self._can_autosave() or not self._autosave_time():
             return False
         yield
         self._autosaved_at = time.monotonic()
@@ -320,11 +352,15 @@ class App:
 
     def _point_the_way(self) -> None:
         """Frames what the tutorial's step wants clicked and marks its cells on the map, until
-        it is done."""
+        it is done, and takes the view to those cells as the step begins."""
         tutorial = self.tutorial
         step = None if tutorial is None or tutorial.done else tutorial.current
         spotlight.want(() if step is None else step.spots)
         self.view.spotlit = [] if step is None else step.cells(self.game)
+        if step is not None and tutorial is not None and tutorial.step != self._shown_step:
+            self._shown_step = tutorial.step
+            if self.view.spotlit:
+                self.view.show(self.view.spotlit)
 
     def seen(self) -> Seen:
         """What the player has open and turned on, for the tutorial."""
@@ -374,12 +410,20 @@ class App:
     def _can_autosave(self) -> bool:
         return self.saves is not None and self._autosaving is None
 
+    def _autosave_time(self) -> bool:
+        """Whether AUTOSAVE_GAP_S have passed since the last autosave, or a milestone waits."""
+        gone = time.monotonic() - self._autosaved_at
+        return gone >= AUTOSAVE_GAP_S or self._milestone is not None
+
     def _write_autosave(self, taken: Snapshot) -> None:
         assert self.saves is not None
+        milestone, self._milestone = self._milestone, None
+        self._writing_milestone = milestone
         if isinstance(WRITER, FrameWorker):
-            self._autosaving = WRITER.submit_steps(self.saves.autosave_steps(taken))
+            steps = self.saves.autosave_steps(taken, milestone=milestone)
+            self._autosaving = WRITER.submit_steps(steps)
         else:
-            self._autosaving = WRITER.submit(self.saves.autosave, taken)
+            self._autosaving = WRITER.submit(self.saves.autosave, taken, milestone)
 
     def _start_due_autosave(self, right_away: bool = False) -> None:
         """Starts the autosave a month asked for once the last one is written, no month is half
@@ -387,7 +431,7 @@ class App:
         that ends while an autosave is still being written is saved after it rather than not
         at all."""
         if self._autosave_due and self._autosaving is None and self._turning is None:
-            if time.monotonic() - self._autosaved_at < AUTOSAVE_GAP_S and not right_away:
+            if not self._autosave_time() and not right_away:
                 return
             self._autosave_due = False
             self.autosave()
@@ -417,19 +461,20 @@ class App:
             return
         error = self._autosaving.exception()
         self._autosaving = None
+        milestone, self._writing_milestone = self._writing_milestone, None
         # The autosaves have moved down a place, so an open saves window lists them anew: what
         # it lists is what loads, the newest autosave showing as soon as it is written.
         if self.saves is not None and self.saves_window.open:
             self.saves_window.refresh(self.saves)
         if error is None:
-            self.tell("Autosaved")
+            self.tell("Autosaved" if milestone is None else f"Saved '{milestone}'")
         else:
             self._autosave_failed(error)
 
     def _draw_saves(self) -> None:
         if self.saves is None:
             return
-        request = self.saves_window.draw(self.saves)
+        request = self.saves_window.draw(self.saves, self.game_id if channel.STAGING else None)
         if request is None:
             return
         if request.kind == "load":
@@ -623,6 +668,8 @@ class Shell:
 
     def gui(self) -> None:
         LIVELY.keep()
+        SOUND.next_frame(imgui.get_frame_count())
+        kit.hear_windows()
         if not self._styled:
             apply_theme()
             self._styled = True
@@ -680,14 +727,11 @@ class Shell:
             self.app.finish_autosave()
         self.app = app
         freeze_garbage()
-        if self._new_game_on is not None:
-            size = imgui.get_io().display_size
-            # The see-through background as it shows over the black behind every window.
-            bg = imgui.get_style_color_vec4(imgui.Col_.window_bg.value)
-            colour = imgui.get_color_u32(imgui.ImVec4(bg.x * bg.w, bg.y * bg.w, bg.z * bg.w, 1.0))
-            self._shatter = Shatter(
-                size.x, size.y, colour, self._labels, pictures=self._show.textures
-            )
+        # The waiting screen breaks up over the game, whether it was set up or loaded.
+        size = imgui.get_io().display_size
+        self._shatter = Shatter(
+            size.x, size.y, color_u32(WALNUT), self._labels, pictures=self._show.textures
+        )
 
     def _failed(self, message: str) -> None:
         if self.app is not None:
@@ -721,56 +765,68 @@ class Shell:
                 hello_imgui.get_runner_params().app_shall_exit = True
 
     def _draw_waiting(self) -> None:
+        """The waiting screen: walnut, or the pictures of the map growing, behind a cream card
+        holding what is being done, the bar of how far it has got and a tip; each of them a
+        Label the screen breaks up into once the game shows (Shatter)."""
         width, height = imgui.get_window_size()
+        origin = imgui.get_window_pos()
         draw_list = imgui.get_window_draw_list()
-        self._show.draw(draw_list, imgui.get_window_pos(), (width, height))
+        draw_list.add_rect_filled(origin, (origin.x + width, origin.y + height), color_u32(WALNUT))
+        self._show.draw(draw_list, origin, (width, height))
         year = self._show.year
         draw_list.channels_split(2)
         draw_list.channels_set_current(1)
-        imgui.set_cursor_pos((width / 2 - WAITING_WIDTH / 2, height / 2 - 24))
-        imgui.begin_group()
         dots = "." * (1 + int(time.monotonic() * 2) % 3)
-        self._labels = [
-            self._text(f"{self._waiting_line()}{dots:<3}", imgui.ImVec4(*BRASS)),
-            self._text(
-                self._progress or " ", imgui.get_style_color_vec4(imgui.Col_.text_disabled.value)
-            ),
-        ]
-        if year is not None:
-            self._labels.append(self._text(f"The map in {year}", imgui.ImVec4(*BRASS)))
-        if self._done is not None:
-            corner = imgui.get_cursor_screen_pos()
-            imgui.progress_bar(self._done, imgui.ImVec2(WAITING_WIDTH, 0))
-            bar_height = imgui.get_item_rect_size().y
-            self._labels += [
-                Label(corner.x, corner.y, WAITING_WIDTH, bar_height,
-                      imgui.get_color_u32(imgui.Col_.frame_bg.value)),
-                Label(corner.x, corner.y, WAITING_WIDTH * self._done, bar_height,
-                      imgui.get_color_u32(imgui.Col_.plot_histogram.value)),
-            ]  # fmt: skip
+        work = f"{self._waiting_line()}{dots:<3}"
+        progress = self._progress or " "
+        shown_year = None if year is None else f"The map in {year}"
+        tip = None
         if self._tips:
-            tip = tip_shown(self._tips, time.monotonic() - self._began)
-            self._labels.append(
-                self._text(
-                    f"Tip: {tip}",
-                    imgui.get_style_color_vec4(imgui.Col_.text_disabled.value),
-                )
-            )
+            tip = f"Tip: {tip_shown(self._tips, time.monotonic() - self._began)}"
+        lines = [line for line in (work, progress, shown_year, tip) if line is not None]
+        inner = max(WAITING_WIDTH, *(imgui.calc_text_size(line).x for line in lines))
+        imgui.set_cursor_pos((width / 2 - inner / 2, height / 2 - 40))
+        imgui.begin_group()
+        self._labels = [
+            self._text(work, imgui.ImVec4(*INK)),
+            self._text(progress, imgui.ImVec4(*MUTED)),
+        ]
+        if shown_year is not None:
+            self._labels.append(self._text(shown_year, imgui.ImVec4(*INK)))
+        if self._done is not None:
+            imgui.dummy((0, 4))
+            corner = imgui.get_cursor_screen_pos()
+            imgui.dummy((inner, BAR_HEIGHT))
+            track, fill = color_u32(TRACK), color_u32(BRONZE)
+            rounding = BAR_HEIGHT / 2
+            end = (corner.x + inner, corner.y + BAR_HEIGHT)
+            draw_list.add_rect_filled(corner, end, track, rounding)
+            filled = (corner.x + inner * self._done, corner.y + BAR_HEIGHT)
+            if self._done > 0:
+                draw_list.add_rect_filled(corner, filled, fill, rounding)
+            self._labels += [
+                Label(corner.x, corner.y, inner, BAR_HEIGHT, track),
+                Label(corner.x, corner.y, inner * self._done, BAR_HEIGHT, fill),
+            ]
+            imgui.dummy((0, 4))
+        if tip is not None:
+            self._labels.append(self._text(tip, imgui.ImVec4(*MUTED)))
         imgui.end_group()
-        if year is not None:
-            draw_list.channels_set_current(0)
-            top_left, bottom_right = imgui.get_item_rect_min(), imgui.get_item_rect_max()
-            panel = Label(
-                top_left.x - PANEL_MARGIN,
-                top_left.y - PANEL_MARGIN,
-                bottom_right.x - top_left.x + 2 * PANEL_MARGIN,
-                bottom_right.y - top_left.y + 2 * PANEL_MARGIN,
-                color_u32(PANEL_COLOUR),
-            )
-            draw_list.add_rect_filled(
-                (panel.x, panel.y), (panel.x + panel.width, panel.y + panel.height), panel.colour
-            )
-            self._labels.insert(0, panel)
+        draw_list.channels_set_current(0)
+        top_left, bottom_right = imgui.get_item_rect_min(), imgui.get_item_rect_max()
+        left, top = top_left.x - PANEL_MARGIN, top_left.y - PANEL_MARGIN
+        right = top_left.x + inner + PANEL_MARGIN
+        bottom = bottom_right.y + PANEL_MARGIN
+        panel = Label(left, top, right - left, bottom - top, color_u32(CREAM))
+        draw_list.add_rect_filled((left, top), (right, bottom), panel.colour, PANEL_ROUNDING)
+        draw_list.add_rect(
+            (left, top),
+            (right, bottom),
+            color_u32(BRONZE),
+            rounding=PANEL_ROUNDING,
+            thickness=PANEL_RIM,
+        )
+        self._labels.insert(0, panel)
         draw_list.channels_merge()
         draw_version()
 

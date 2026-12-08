@@ -1,9 +1,9 @@
 """Draw the game's sprites into src/railroads/ui/pixel/sprites.png, with sprites.json saying where
 each one is and where it stands on the ground, the same sprites drawn twice and four times as
 finely into sprites@2x.png and sprites@4x.png, and at every other resolution the graphics card
-stands them at (DENSITIES) each into a PNG of its own in sprites@Nx.zip, each with its own JSON,
-and the icons of goods into
-good_icons.png. Edit the PNGs by hand to repaint a sprite; run this again only to start over from the drawing code.
+stands them at (DENSITIES) each into a PNG of its own in sprites@Nx.zip, each with its own JSON.
+Edit the PNGs by hand to repaint a sprite; run this again only to start over from the drawing
+code. The icons of goods are rendered in Blender instead (tools/good_icons).
 
 Run with: uv run python tools/build_sprites.py
 """
@@ -16,7 +16,6 @@ from pathlib import Path
 from PIL import Image
 
 from railroads.ui.pixel.art.registry import draw_sheets
-from railroads.ui.pixel.good_icons import ICONS_INDEX, ICONS_PNG, draw_icon_sheet
 from railroads.ui.pixel.sheet import DENSITIES, sheet_files, sprite_name
 
 # The date every sprite in a zip is marked with, so drawing the same sprites makes the same zip.
@@ -42,10 +41,6 @@ def main() -> None:
             sheet.save(path)
         index.write_text(json.dumps(places, indent=1) + "\n")
         print(f"wrote {path.name}: {len(places)} sprites drawn {resolution} times finer")
-    icons, icon_places = draw_icon_sheet()
-    icons.save(ICONS_PNG)
-    ICONS_INDEX.write_text(json.dumps(icon_places, indent=1) + "\n")
-    print(f"wrote {ICONS_PNG.name}: {len(icon_places)} icons")
 
 
 if __name__ == "__main__":

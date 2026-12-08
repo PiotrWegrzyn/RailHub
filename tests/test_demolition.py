@@ -33,7 +33,7 @@ def grown(*placed: tuple[tuple[int, int], BuildingKind]) -> Growth:
         (BuildingKind.FARM, 5_000),
         (BuildingKind.MINE, 20_000),
         (BuildingKind.FACTORY, 15_000),
-        (BuildingKind.MEGA_FACTORY, 135_000),
+        (BuildingKind.MEGA_FACTORY, 90_000),
         (BuildingKind.SKYSCRAPER, 1_000_000),
         (BuildingKind.SPACE_CENTER, None),
         (BuildingKind.ST_PETERS, None),

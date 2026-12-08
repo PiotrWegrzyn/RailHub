@@ -10,18 +10,19 @@ from railroads.sim.events import added_needs, make_factor, want_factor
 from railroads.sim.goods import (
     BONUS_NEEDS,
     BONUS_PART,
-    HOME_DEMANDS,
-    HOMES,
-    HOUSE_DEMANDS,
+    HOME_MUSTS,
     KIND_BONUSES,
     KIND_BOOST_MOST,
     KIND_GOOD_YEARS,
     LAND_BOOST_MOST,
     MAKES,
+    MIRACLES,
+    NEED_RANKS,
     NEEDS,
     OWNED_BOOSTS,
+    RANK_WEIGHT_REST,
+    RANK_WEIGHTS,
     RECIPES,
-    VENUE_BONUSES,
     WORKS_BONUSES,
     Good,
     Need,
@@ -37,11 +38,12 @@ from railroads.sim.year_caches import year_cached
 @year_cached
 def makes_of(kind: BuildingKind, year: int) -> Mapping[Good, float]:
     """The most a kind of building makes of each good in a month in a given year: nothing of a
-    good that does not exist yet, and less of one history makes scarce (railroads.sim.events)."""
+    good that does not exist yet, and less of one history makes scarce (railroads.sim.events);
+    a miracle (MIRACLES) always as much."""
 
     return MappingProxyType(
         {
-            good: amount * make_factor(good, year)
+            good: amount * (1.0 if kind in MIRACLES else make_factor(good, year))
             for good, amount in MAKES.get(kind, {}).items()
             if KIND_GOOD_YEARS.get((kind, good), 0) <= year and good_exists(good, year)
         }
@@ -53,8 +55,8 @@ def swaps_of(kind: BuildingKind, recipe: Recipe, year: int) -> dict[Need, tuple[
     has started and is open to that kind (need_open), such as gas for coal at a steel mill once
     the demand for oil and fuel opens it."""
     return {
-        need: (swap, times)
-        for need, (swap, times) in recipe.swaps_in(year).items()
+        swap: (need, times)
+        for swap, (need, times) in recipe.swaps_in(year).items()
         if need_open(kind, swap, year)
     }
 
@@ -63,8 +65,7 @@ def takes_of(kind: BuildingKind, recipe: Recipe, year: int) -> set[Need]:
     """Every input a kind takes by its recipe in a year, those standing in for others and those
     of its other recipe included."""
     other = set() if recipe.other is None else takes_of(kind, recipe.other, year)
-    swaps = {swap for swap, _ in swaps_of(kind, recipe, year).values()}
-    return set(recipe.inputs(year)) | swaps | other
+    return set(recipe.inputs(year)) | set(swaps_of(kind, recipe, year)) | other
 
 
 def need_open(kind: BuildingKind, need: Need, year: int) -> bool:
@@ -117,7 +118,7 @@ def boosts_of(kind: BuildingKind, year: int) -> Mapping[Need, float]:
     if recipe is not None:
         needs = needs_of(kind, year)
         return MappingProxyType({need: needs[need] for need in recipe.boosts if need in needs})
-    if kind not in MAKES and kind not in PORT_KINDS:
+    if (kind not in MAKES and kind not in PORT_KINDS) or kind in MIRACLES:
         return MappingProxyType({})
 
     return MappingProxyType(
@@ -136,27 +137,38 @@ def boosts_of(kind: BuildingKind, year: int) -> Mapping[Need, float]:
 @year_cached
 def bonus_of(kind: BuildingKind, year: int, east: bool = False) -> Mapping[Need, float]:
     """The bonus goods among what a kind of building needs in a month in a given year: for homes
-    all but food, common goods and heating; those of buildings that make goods boost what they make instead
-    (boosts_of)."""
+    all but what they must have (HOME_MUSTS); those of buildings that make goods boost what they
+    make instead (boosts_of)."""
     needs = needs_of(kind, year, east)
     if kind in WORKS_BONUSES:
         return MappingProxyType(
             {need: amount for need, amount in needs.items() if need in WORKS_BONUSES[kind]}
         )
-    if kind in VENUE_BONUSES:
+    if kind in HOME_MUSTS:
+        musts = HOME_MUSTS[kind]
         return MappingProxyType(
-            {need: amount for need, amount in needs.items() if need in VENUE_BONUSES[kind]}
-        )
-    if kind in HOMES:
-        demands = HOUSE_DEMANDS if kind == BuildingKind.HOUSE else HOME_DEMANDS
-        return MappingProxyType(
-            {need: amount for need, amount in needs.items() if need not in demands}
+            {need: amount for need, amount in needs.items() if need not in musts}
         )
     extra = KIND_BONUSES.get(kind, frozenset())
     bonus = {need: amount for need, amount in needs.items() if need in BONUS_NEEDS or need in extra}
     if kind in MAKES or kind in PORT_KINDS or len(bonus) == len(needs):
         return MappingProxyType({})
     return MappingProxyType(bonus)
+
+
+@year_cached
+def weights_of(kind: BuildingKind, year: int, east: bool = False) -> Mapping[Need, float]:
+    """How much each need a kind of building must get counts towards its satisfaction in a year:
+    by its place in NEED_RANKS among those it must get then, RANK_WEIGHTS and RANK_WEIGHT_REST."""
+    demands = demands_of(kind, year, east)
+    ranked = [need for need in NEED_RANKS.get(kind, ()) if need in demands]
+    ranked += [need for need in demands if need not in ranked]
+    return MappingProxyType(
+        {
+            need: RANK_WEIGHTS[at] if at < len(RANK_WEIGHTS) else RANK_WEIGHT_REST
+            for at, need in enumerate(ranked)
+        }
+    )
 
 
 @year_cached

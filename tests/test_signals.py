@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 import pytest
 
 from builders import flat_map
@@ -5,9 +7,11 @@ from railroads.sim.clock import SECONDS_PER_MONTH
 from railroads.sim.constructions import Constructions, TrackWidth
 from railroads.sim.game import Game
 from railroads.sim.goods import Good
-from railroads.sim.railway import QUADRUPLE_ERA, Railway
+from railroads.sim.railway import QUADRUPLE_ERA, Railway, gave_way_status
 from railroads.sim.signals import (
     FAST_LANE,
+    RING_WAIT,
+    SAME,
     SLOW_LANE,
     Pass,
     Signals,
@@ -35,7 +39,7 @@ def game_with(*lines: tuple[tuple[int, int], tuple[int, int], TrackWidth]) -> Ga
 def shuttle(game: Game, start: tuple[int, int], end: tuple[int, int]) -> Train:
     train = game.railway.buy()
     assert train is not None
-    train.stops = [Stop(start, wait_for_load=False), Stop(end, wait_for_load=False)]
+    train.stops = [Stop(start), Stop(end)]
     return train
 
 
@@ -761,3 +765,255 @@ def test_a_train_runs_on_behind_one_turning_off_at_a_junction_without_stopping_a
         waited += following.status.startswith("Waiting at a signal")
 
     assert waited == 0
+
+
+MIDDLE = (8, 11)
+
+
+def through_a_stop() -> Game:
+    game = Game(Constructions(flat_map(rows=16, cols=24)))
+    game.finances.cash = 1e9
+    for station in (WEST, MIDDLE, EAST):
+        game.build_station(station)
+    assert game.lay_track(WEST, MIDDLE, TrackWidth.SINGLE).ok
+    assert game.lay_track(MIDDLE, EAST, TrackWidth.SINGLE).ok
+    return game
+
+
+def placed(
+    game: Game,
+    start: tuple[int, int],
+    end: tuple[int, int],
+    along: float | None = None,
+    cleared: float | None = None,
+    engine: str = "planet",
+    lane: int = FAST_LANE,
+) -> Train:
+    network = game.railway.network
+    train = shuttle(game, start, end)
+    train.engine = engine
+    train.path, train.speeds = game.railway.route(start, end)
+    length = network.length(train)
+    train.along = length - 2.0 if along is None else along
+    train.cleared = length if cleared is None else cleared
+    blocks = blocks_of(game.constructions)
+    train.claims = [
+        _claim(replace(p, lane=lane) if blocks.takes_lane(p.cell, p.entry, p.exit) else p)
+        for p in passes(network, train)
+        if p.end > train.along - train.length and p.start < train.cleared
+    ]
+    train.claims_for = train.path
+    return train
+
+
+def test_of_two_trains_level_where_one_sets_off_from_a_stop_the_other_runs_through_one_goes_first() -> (
+    None
+):
+    game = through_a_stop()
+    through = placed(game, WEST, EAST, along=0.0)
+    setting_off = placed(game, MIDDLE, EAST, along=0.0)
+    at_stop = game.railway.network.ends(through)[through.path.index(setting_off.path[0])]
+    through.along = at_stop
+    signals = Signals(game.railway.network, [through, setting_off])
+
+    (limit, ahead), (_, behind) = signals.limit(through), signals.limit(setting_off)
+
+    assert ahead is None and limit > through.along
+    assert behind is through
+
+
+def test_a_train_coming_into_a_stop_is_not_held_by_one_setting_off_behind_a_train_at_a_signal() -> (
+    None
+):
+    game = through_a_stop()
+    at_signal = placed(game, MIDDLE, EAST, along=1.35, cleared=1.5, engine="big_boy")
+    setting_off = placed(game, MIDDLE, EAST, along=0.0, cleared=1.5, engine="big_boy")
+    coming_in = placed(game, WEST, MIDDLE)
+    signals = Signals(game.railway.network, [at_signal, setting_off, coming_in])
+
+    limit, ahead = signals.limit(coming_in)
+
+    assert ahead is not setting_off
+    assert limit == game.railway.network.length(coming_in)
+
+
+def test_two_trains_set_off_from_a_stop_onto_the_two_tracks_of_quadruple_track_side_by_side(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(Railway, "quadruple_open", property(lambda _: True))
+    game = Game(Constructions(flat_map(rows=16, cols=24)))
+    game.finances.cash = 1e9
+    for station in (WEST, EAST):
+        game.build_station(station)
+    assert game.lay_track(WEST, EAST, TrackWidth.QUADRUPLE).ok
+    ahead = placed(game, WEST, EAST, along=0.6, lane=SLOW_LANE)
+    beside = placed(game, WEST, EAST, along=0.0, lane=FAST_LANE)
+    signals = Signals(game.railway.network, [ahead, beside])
+
+    limit, held_by = signals.limit(beside)
+
+    assert held_by is None and limit > beside.along
+
+
+def test_a_train_coming_together_with_another_at_a_junction_of_quadruple_track_runs_beside_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    game = quadruple_game(monkeypatch)
+    game.build_station(NORTH)
+    assert game.lay_track((8, 14), (4, 15), TrackWidth.QUADRUPLE).ok
+    assert game.lay_track((4, 15), NORTH, TrackWidth.DOUBLE).ok
+    network, blocks = game.railway.network, blocks_of(game.constructions)
+    ways = [placed(game, start, WEST, along=0.0) for start in (NORTH, EAST)]
+    junction = next(
+        one
+        for one in passes(network, ways[0])
+        for other in passes(network, ways[1])
+        if one.cell == other.cell and one.exit == other.exit and one.entry != other.entry
+    )
+    other = next(p for p in passes(network, ways[1]) if p.cell == junction.cell)
+    lanes = next(
+        pair
+        for pair in ((FAST_LANE, SLOW_LANE), (SLOW_LANE, FAST_LANE))
+        if blocks.apart(
+            junction.cell, (junction.entry, junction.exit), (other.entry, other.exit), pair
+        )
+    )
+    game.railway.trains.clear()
+    branch = placed(game, NORTH, WEST, along=junction.end, lane=lanes[0])
+    main = placed(game, EAST, WEST, along=other.start, cleared=other.end + 3.0, lane=lanes[1])
+    signals = Signals(network, [branch, main])
+
+    _, ahead = signals.limit(main)
+
+    assert ahead is not branch
+
+
+def test_a_train_put_first_is_never_set_the_way_past_a_train_ahead_of_it_going_its_way() -> None:
+    game = game_with((WEST, EAST, TrackWidth.DOUBLE))
+    ahead = placed(game, WEST, EAST, along=3.0, cleared=4.5)
+    first = placed(game, WEST, EAST, along=1.0, cleared=2.5)
+    first.first = True
+    signals = Signals(game.railway.network, [ahead, first])
+
+    holder = signals.let_on(first, 1, first.along)
+
+    assert holder is ahead
+    assert first.cleared == 2.5
+
+
+def test_a_train_setting_off_whose_track_on_is_taken_up_sets_off_again_the_other_way() -> None:
+    game = through_a_stop()
+    game.build_station(NORTH)
+    assert game.lay_track(WEST, NORTH, TrackWidth.SINGLE).ok
+    assert game.lay_track(NORTH, EAST, TrackWidth.SINGLE).ok
+    train = shuttle(game, MIDDLE, EAST)
+    for _ in range(4000):
+        game.railway.run(STEP / 10)
+        if train.path and train.along > 0.5:
+            break
+    ahead = next(p.cell for p in passes(game.railway.network, train) if p.end > train.along)
+    assert game.bulldoze(ahead).ok
+
+    for _ in range(int(3 / STEP)):
+        game.railway.run(STEP)
+        if train.arrivals:
+            break
+
+    assert train.arrivals == 1
+
+
+def test_a_train_standing_in_a_station_on_its_way_leaves_the_line_behind_it_to_a_train_coming_in() -> (
+    None
+):
+    game = through_a_stop()
+    network = game.railway.network
+    standing = placed(game, WEST, EAST, along=0.0, engine="big_boy")
+    at_stop = network.ends(standing)[standing.path.index(game.railway.route(MIDDLE, EAST)[0][0])]
+    standing.along = at_stop - 0.3
+    standing.cleared = at_stop
+    standing.claims = [
+        _claim(p)
+        for p in passes(network, standing)
+        if p.end > standing.along - standing.length and p.start < standing.cleared
+    ]
+    coming = placed(game, WEST, MIDDLE, along=0.0, cleared=0.0)
+    signals = Signals(network, [standing, coming])
+
+    signals.leave(standing)
+    holder = signals.let_on(coming, 1, coming.along)
+
+    assert holder is None
+    assert coming.cleared == network.length(coming)
+
+
+def test_a_train_put_first_waits_for_a_train_standing_on_the_track_it_wants() -> None:
+    game = game_with((WEST, EAST, TrackWidth.SINGLE))
+    standing = placed(game, EAST, WEST, along=6.0, cleared=6.15)
+    first = placed(game, WEST, EAST, along=0.0, cleared=0.0)
+    first.first = True
+    signals = Signals(game.railway.network, [standing, first])
+
+    holder = signals.let_on(first, 1, first.along)
+
+    assert holder is standing
+    assert first.claims == []
+
+
+def ring(game: Game, waited: tuple[float, float]) -> tuple[Train, Train]:
+    one = placed(game, WEST, EAST, along=1.0, cleared=4.5)
+    other = placed(game, EAST, WEST, along=1.0, cleared=4.5)
+    one.giving_way, other.giving_way = other.name, one.name
+    one.waited, other.waited = waited
+    for train in (one, other):
+        train.stood = RING_WAIT
+        train.asked = 5
+        train.first = True
+    return one, other
+
+
+def test_of_trains_waiting_on_each_other_in_a_ring_the_one_that_waited_least_gives_way() -> None:
+    game = game_with((WEST, EAST, TrackWidth.DOUBLE))
+    one, other = ring(game, waited=(0.5, 0.1))
+    signals = Signals(game.railway.network, [one, other])
+
+    gave = signals.untie()
+
+    assert gave == [other]
+    assert all(claim[3] <= other.along + SAME for claim in other.claims)
+    assert other.cleared < 4.5 and other.asked == 0 and not other.first
+    assert other.gave_way_to == (one.name,)
+    assert one.cleared == 4.5 and one.first
+
+
+def test_trains_waiting_on_each_other_only_a_moment_are_left_to_come_apart_by_themselves() -> None:
+    game = game_with((WEST, EAST, TrackWidth.DOUBLE))
+    one, other = ring(game, waited=(0.5, 0.1))
+    other.stood = RING_WAIT / 2
+    signals = Signals(game.railway.network, [one, other])
+
+    gave = signals.untie()
+
+    assert gave == []
+    assert other.cleared == 4.5
+
+
+def test_a_train_that_gave_way_names_the_trains_it_broke_the_deadlock_with() -> None:
+    train = Train("Diesel 1", gave_way_to=("Diesel 2", "Diesel 3", "Steam engine 4"))
+
+    status = gave_way_status(train)
+
+    assert status == "Gave way to break a deadlock with Diesel 2, Diesel 3 and Steam engine 4"
+
+
+def test_two_trains_going_round_corners_beside_a_cell_without_track_keep_running() -> None:
+    game = game_with((WEST, EAST, TrackWidth.DOUBLE))
+    parting = placed(game, WEST, EAST, along=1.0, cleared=4.5)
+    other = placed(game, WEST, EAST, along=3.0, cleared=4.5)
+    corner, entry, ways = (2, 2), (0.0, 0.0), ((1.0, 0.0), (0.0, 1.0))
+    for train, exit_ in zip((parting, other), ways, strict=True):
+        train.claims.append((corner, entry, exit_, 2.0, 2.0, False, FAST_LANE))
+    signals = Signals(game.railway.network, [parting, other])
+
+    limit, _ = signals.limit(parting)
+
+    assert limit >= parting.along

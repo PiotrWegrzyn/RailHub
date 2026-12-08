@@ -37,10 +37,10 @@ from types import MappingProxyType
 
 from railroads.sim.clock import FIRST_RAILWAY_YEAR
 from railroads.sim.constructions import BuildingKind
-from railroads.sim.goods import FITS, MAKES, NEEDS, Good, Need, need_year
+from railroads.sim.goods import FITS, HANDED_OUT, MAKES, NEEDS, Good, Need, need_year
 from railroads.sim.keyed import Keyed
 from railroads.sim.track_rules import Bridge
-from railroads.sim.year_caches import forget
+from railroads.sim.year_caches import forget, year_cached
 
 
 class Tile(Keyed):
@@ -50,7 +50,7 @@ class Tile(Keyed):
     FARMING = "farming"
     ANIMALS = "animals"
     FOOD = "food and drink"
-    HOUSEHOLD = "textiles and household"
+    HOUSEHOLD = "basic goods"
     PASSENGERS = "passengers"
     MAIL = "mail and press"
     LUXURIES = "luxuries"
@@ -130,7 +130,7 @@ TILE_GOODS: Mapping[Tile, tuple[Good, ...]] = MappingProxyType(
         Tile.PASSENGERS: (G.PASSENGERS,),
         Tile.MAIL: (G.MAIL, G.PAPER, G.NEWSPAPERS),
         Tile.LUXURIES: (G.DIAMONDS, G.INCENSE, G.LUXURIES, G.PORCELAIN, G.FURS, G.SILK),
-        Tile.OIL: (G.OIL, G.FUEL, G.GAS),
+        Tile.OIL: (G.OIL, G.FUEL, G.GAS, G.ELECTRICITY),
         Tile.STEEL: (G.STEEL, G.IRON, G.SILVER, G.GOLD),
         Tile.MACHINES: (G.TOOLS, G.MACHINERY, G.GUNS),
         Tile.CHEMICALS: (G.CHEMICALS, G.CEMENT, G.FERTILISER),
@@ -320,6 +320,10 @@ UNLOCKS: Mapping[tuple[BuildingKind, Need], tuple[Tile, int]] = MappingProxyType
         **{(kind, Need.COLA): (T.FOOD, 13) for kind in (K.HOUSE, K.TENEMENT, K.FLATS, K.MANOR)},
         (K.TENEMENT, Need.CARS): (T.VEHICLES, 13),
         (K.HOUSE, Need.CARS): (T.VEHICLES, 14),
+        (K.TENEMENT, Need.FUEL): (T.VEHICLES, 13),
+        (K.HOUSE, Need.FUEL): (T.VEHICLES, 14),
+        (K.FLATS, Need.FUEL): (T.VEHICLES, 1),
+        (K.SKYSCRAPER, Need.FUEL): (T.VEHICLES, 1),
         (K.TENEMENT, Need.APPLIANCES): (T.MODERN, 14),
         (K.HOUSE, Need.APPLIANCES): (T.MODERN, 15),
         **{
@@ -576,16 +580,19 @@ class Year:
     markup: float = 1.0
 
     def make_factor(self, good: Good) -> float:
-        return self.made.get(TILE_OF[good], 1.0)
+        tile = TILE_OF.get(good)
+        return 1.0 if tile is None else self.made.get(tile, 1.0)
 
     def want_factor(self, need: Need) -> float:
         """How many times its base ordinary buyers want of a need: the average over the tiles of
-        the goods meeting it."""
-        tiles = {TILE_OF[good] for good in FITS[need]}
+        the goods meeting it; as much as ever of what belongs to no tile (UNTILED)."""
+        tiles = {TILE_OF[good] for good in FITS[need] if good in TILE_OF}
         return sum(self.wanted.get(tile, 1.0) for tile in tiles) / len(tiles) if tiles else 1.0
 
     def price(self, good: Good) -> float:
-        tile = TILE_OF[good]
+        tile = TILE_OF.get(good)
+        if tile is None:
+            return self.markup * price(1.0, 1.0)
         return self.markup * price(self.made.get(tile, 1.0), self.wanted.get(tile, 1.0))
 
     @property
@@ -785,6 +792,29 @@ def goods_of(tiles: Iterable[Tile]) -> list[Good]:
     return [good for tile in tiles for good in TILE_GOODS[tile]]
 
 
+# Goods that stop meeting a need once a demand tile is at a level: from the ninth level of coal,
+# about 1890, towns heat with coal, gas and electricity and no longer burn logs.
+DROPS: Mapping[tuple[Need, Good], tuple[Tile, int]] = MappingProxyType(
+    {(Need.HEATING, G.LOGS): (Tile.COAL, 9)}
+)
+
+
+def dropped(need: Need, good: Good, year: int) -> bool:
+    """Whether a good no longer meets a need in a year (DROPS)."""
+    drop = DROPS.get((need, good))
+    if drop is None:
+        return False
+    tile, level = drop
+    return of_year(year).demand.get(tile, 0) >= level
+
+
+@year_cached
+def handed_out(need: Need, year: int) -> tuple[Good, ...]:
+    """The goods meeting a need in a year in the order they are handed out (HANDED_OUT), without
+    those that no longer meet it (DROPS)."""
+    return tuple(good for good in HANDED_OUT[need] if not dropped(need, good, year))
+
+
 def opens(kind: BuildingKind, need: Need, year: int) -> bool:
     """Whether a kind of building takes a need in a year as far as the demand board goes: always,
     unless a tile opens it (UNLOCKS) and is not at its level yet."""
@@ -825,7 +855,16 @@ TILE_ERAS: Mapping[Tile, int] = MappingProxyType(
     {tile: number for number, era in enumerate(ERAS, 1) for tile in era.tiles}
 )
 GOOD_ERAS: Mapping[Good, int] = MappingProxyType(
-    {G.PLANES: 5, G.TANKS: 5, G.SILVER: 1, G.GOLD: 1, G.GUNS: 2}
+    {
+        G.PLANES: 5,
+        G.TANKS: 5,
+        G.SILVER: 1,
+        G.GOLD: 1,
+        G.GUNS: 2,
+        G.ELECTRICITY: 3,
+        G.FAITH: 1,
+        G.ENTERTAINMENT: 1,
+    }
 )
 # Buildings there only to buy a later era's goods, which come in with them.
 ERA_BUYERS = frozenset({K.CAR_DEALER})
@@ -838,7 +877,8 @@ KIND_ERAS: Mapping[BuildingKind, int] = MappingProxyType(
 
 @cache
 def good_era(good: Good) -> int:
-    return GOOD_ERAS.get(good, TILE_ERAS[TILE_OF[good]])
+    era = GOOD_ERAS.get(good)
+    return TILE_ERAS[TILE_OF[good]] if era is None else era
 
 
 @cache

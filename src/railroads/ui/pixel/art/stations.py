@@ -106,6 +106,8 @@ GRAVEL: RGB = (226, 214, 188)
 # How wide a station's shadow is beside its footprint: its long low wings cast less than a tall
 # building's.
 SHADOW = 0.45
+# How high over the ground a station's paving and the joints between its slabs lie, in metres.
+PAVING_HIGH = 0.015
 # How much of the platform's edge by the track shows in front of a station house standing on
 # its platform, in cells of the picture's width.
 PLATFORM_EDGE = 0.01
@@ -1927,8 +1929,11 @@ def by_platform(build: Callable[[], Model], heading: float) -> Model:
     hex: what reaches furthest towards the track, a canopy, wall or train shed, by the edge of the
     platform along the track with that edge showing in front of it, its middle by the middle of
     the hex along the track, and as big as it can be (_fit) so that whichever way its track runs,
-    none of it reaches past the hex's edges."""
+    none of it reaches past the hex's edges. Its paving is left out of the picture: the track
+    art lays the platform each level is built with (railroads.ui.pixel.track_art.PLATFORM_LOOKS)
+    under it, and the paving only marks how far towards the track the platform reaches."""
     m = build()
+    m.faces = [face for face in m.faces if not _paving_face(face)]
     scale, front = _fit(build)
     m = stretched(m, scale, scale)
     slide, shift = _centred(heading), _front_at(heading) - front * scale
@@ -1937,6 +1942,12 @@ def by_platform(build: Callable[[], Model], heading: float) -> Model:
         ((u[0] + slide, u[1] + slide), (v[0] + shift, v[1] + shift)) for u, v in m.footprints
     ]
     return m
+
+
+def _paving_face(face: Face) -> bool:
+    """Whether a face is a piece of a station's paving (_paving), lying flat just over the
+    ground."""
+    return face.normal[2] > 0.99 and max(corner[2] for corner in face.corners) <= PAVING_HIGH
 
 
 def _plan(build: Callable[[], Model]) -> npt.NDArray[np.float64]:
