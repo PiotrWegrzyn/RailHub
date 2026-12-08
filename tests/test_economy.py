@@ -972,7 +972,7 @@ def test_any_common_good_meets_a_homes_need_for_common_goods(good: str) -> None:
 
     got, wanted = trade.goods_got[(BuildingKind.HOUSE, Need.COMMON)]
     at = position(trade, economy, (8, 9))
-    assert got[at] == wanted[at] == 3.0
+    assert got[at] == wanted[at] == HOUSE_NEEDS[Need.COMMON]
 
 
 @pytest.mark.parametrize(
@@ -1332,3 +1332,21 @@ def test_a_station_hands_all_a_building_the_player_controls_needs_out_to_it_firs
 
     assert shares[0] == pytest.approx(0.6 * shares[1])
     assert shares[1] == pytest.approx(140 / 3)
+
+
+def test_a_station_feeds_the_players_own_tenement_before_the_houses_in_its_cell() -> None:
+    tile_map = make_map()
+    economy = Economy(tile_map)
+    placed = counts(tile_map, ((8, 9), BuildingKind.TENEMENT, 1), ((8, 9), BuildingKind.HOUSE, 5))
+    mine = counts(tile_map, ((8, 9), BuildingKind.TENEMENT, 1))[BuildingKind.TENEMENT].ravel()
+    owners = {BuildingKind.TENEMENT: OwnedShare(mine.astype(np.float64), 0.0)}
+    food = needs_of(BuildingKind.TENEMENT, START_YEAR)[Need.FOOD]
+    wanted = food - BONUS_PART[(BuildingKind.TENEMENT, Need.FOOD)]
+
+    trade = economy.trade(placed, holding(FISH=wanted), owned=owners)
+
+    fed, _ = trade.goods_got[(BuildingKind.TENEMENT, Need.FOOD)]
+    houses, _ = trade.goods_got[(BuildingKind.HOUSE, Need.FOOD)]
+    at = position(trade, economy, (8, 9))
+    assert fed[at] == pytest.approx(wanted)
+    assert houses[at] == pytest.approx(0.0)
