@@ -309,7 +309,7 @@ TOWNS = Ladder(
     kinds=(BuildingKind.HOUSE, BuildingKind.TENEMENT, BuildingKind.FLATS),
     land=TOWN_LAND,
     base=20,
-    per_doubling=4000,
+    own_pull=4000,
     merges={
         BuildingKind.HOUSE: Merge(needed=9, pulled_down=6),
         BuildingKind.TENEMENT: Merge(needed=6, pulled_down=3),
@@ -522,7 +522,7 @@ LOGGING_CAMPS = Ladder(
         forest_share=True,
     ),
     base=38.9,
-    per_doubling=2020,
+    own_pull=2020,
     most_per_cell=1,
     most_nearby=3,
 )
@@ -550,7 +550,7 @@ FISHERIES_PER_PORT = 6
 
 # Fisheries grow on the shore like farms on fields, by the sea twice as often as their base
 # chance and far less by lakes and rivers, never by minor rivers alone, and more where people live
-# (railroads.sim.breeding.DRAWN_BY).
+# (railroads.sim.breeding.DRAWN_BY); those well fed breed strongly.
 FISHERIES = Ladder(
     kinds=(BuildingKind.FISHERY,),
     land=Land(
@@ -559,6 +559,7 @@ FISHERIES = Ladder(
         minor_rivers=False,
     ),
     base=90,
+    own_pull=1100,
     merges={
         BuildingKind.FISHERY: Merge(FISHERIES_PER_PORT, FISHERIES_PER_PORT, into=BuildingKind.PORT)
     },
@@ -601,7 +602,7 @@ STEEL_MILLS = _merges(
             relief={Relief.HILLS: 0.8, Relief.MOUNTAINS: 0.0},
             water={Terrain.RIVER: 1.5, Terrain.LAKE: 1.2, Terrain.SEA: 1.2},
         ),
-        base=4.8,
+        base=7,
     )
 )
 
