@@ -17,7 +17,13 @@ from railroads.ui.map_view import MapView
 from railroads.ui.pixel import signal_layer, train_layer
 from railroads.ui.pixel.relief import Elevation
 from railroads.ui.pixel.signal_layer import SignalLayer
-from railroads.ui.pixel.train_layer import TrainLayer, _on_track, _tilted, _tilts
+from railroads.ui.pixel.train_layer import (
+    TrainLayer,
+    _hidden_below,
+    _on_track,
+    _tilted,
+    _tilts,
+)
 from railroads.ui.pixel.trains import DETAIL, HEADINGS
 
 
@@ -475,3 +481,21 @@ def test_a_train_waiting_for_its_way_out_of_a_stop_keeps_its_cars_inside_it() ->
     track = _on_track(train, 1.0)
 
     assert track is None
+
+
+def test_ground_rising_in_front_of_a_part_hides_it_below_the_ridge() -> None:
+    rows = np.arange(1, 65, dtype=np.float64)
+    reach = -rows.copy()
+    reach[9] = 20.0
+
+    hidden_below = _hidden_below((100.0, reach), 90.0, 95.0, 1.0)
+
+    assert hidden_below == 80.0
+
+
+def test_level_ground_in_front_of_a_part_hides_nothing() -> None:
+    reach = -np.arange(1, 65, dtype=np.float64)
+
+    hidden_below = _hidden_below((100.0, reach), 90.0, 95.0, 1.0)
+
+    assert hidden_below is None
