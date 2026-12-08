@@ -972,7 +972,7 @@ def test_any_common_good_meets_a_homes_need_for_common_goods(good: str) -> None:
 
     got, wanted = trade.goods_got[(BuildingKind.HOUSE, Need.COMMON)]
     at = position(trade, economy, (8, 9))
-    assert got[at] == wanted[at] == 3.0
+    assert got[at] == wanted[at] == HOUSE_NEEDS[Need.COMMON]
 
 
 @pytest.mark.parametrize(
@@ -1021,18 +1021,21 @@ def test_refined_sugar_and_cocoa_let_a_bakery_bake_half_as_much_bread_again(
     assert trade.gathered[STATION][Good.BREAD] == pytest.approx(bread)
 
 
-@pytest.mark.parametrize(("silk", "luxuries", "clothes"), [(0.0, 0.0, 25.0), (4.5, 3.0, 12.5)])
+@pytest.mark.parametrize("on_silk", [0.0, 0.5])
 def test_a_textile_mill_weaves_silk_first_and_clothes_in_the_rest_of_its_month(
-    silk: float, luxuries: float, clothes: float
+    on_silk: float,
 ) -> None:
     tile_map = make_map()
     economy = Economy(tile_map)
     placed = counts(tile_map, ((8, 8), BuildingKind.TEXTILE_MILL, 1))
+    mill = RECIPES[BuildingKind.TEXTILE_MILL]
+    silk = on_silk * mill.other.most * mill.other.per_unit[Need.SILK]
 
-    trade = economy.trade(placed, holding(100.0, COTTON=100.0, SILK=silk))
+    trade = economy.trade(placed, holding(1000.0, COTTON=1000.0, SILK=silk))
 
     made = trade.gathered[STATION]
-    assert (made.get(Good.LUXURIES, 0.0), made[Good.CLOTHES]) == pytest.approx((luxuries, clothes))
+    expected = (on_silk * mill.other.most, (1 - on_silk) * mill.most)
+    assert (made.get(Good.LUXURIES, 0.0), made[Good.CLOTHES]) == pytest.approx(expected)
 
 
 def test_a_textile_mill_using_all_its_month_on_both_recipes_makes_all_it_could() -> None:
@@ -1332,3 +1335,21 @@ def test_a_station_hands_all_a_building_the_player_controls_needs_out_to_it_firs
 
     assert shares[0] == pytest.approx(0.6 * shares[1])
     assert shares[1] == pytest.approx(140 / 3)
+
+
+def test_a_station_feeds_the_players_own_tenement_before_the_houses_in_its_cell() -> None:
+    tile_map = make_map()
+    economy = Economy(tile_map)
+    placed = counts(tile_map, ((8, 9), BuildingKind.TENEMENT, 1), ((8, 9), BuildingKind.HOUSE, 5))
+    mine = counts(tile_map, ((8, 9), BuildingKind.TENEMENT, 1))[BuildingKind.TENEMENT].ravel()
+    owners = {BuildingKind.TENEMENT: OwnedShare(mine.astype(np.float64), 0.0)}
+    food = needs_of(BuildingKind.TENEMENT, START_YEAR)[Need.FOOD]
+    wanted = food - BONUS_PART[(BuildingKind.TENEMENT, Need.FOOD)]
+
+    trade = economy.trade(placed, holding(FISH=wanted), owned=owners)
+
+    fed, _ = trade.goods_got[(BuildingKind.TENEMENT, Need.FOOD)]
+    houses, _ = trade.goods_got[(BuildingKind.HOUSE, Need.FOOD)]
+    at = position(trade, economy, (8, 9))
+    assert fed[at] == pytest.approx(wanted)
+    assert houses[at] == pytest.approx(0.0)

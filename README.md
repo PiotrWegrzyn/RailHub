@@ -667,9 +667,9 @@ window (H) lists the same.
 <!-- table: buildings -->
 | Building | Makes a month at most | Must get a month | Bonus goods and boosts a month |
 |---|---|---|---|
-| House |  | 6 food, 2 heating, 0.5 building materials, 1.5 common goods, 0.5 fuel (from vehicles demand 14) | 6 food, 2 heating, 0.5 building materials, 1.5 common goods, 0.5 fuel (from vehicles demand 14), 0.9 alcohol, 0.3 soy sauce, 0.6 newspapers (from 1600), 0.3 refined sugar (from 1800), 0.3 wax, 0.6 cola (from food and drink demand 13), 0.05 cars (from vehicles demand 14), 0.1 appliances (from modern goods demand 15), 1 faith, 0.5 entertainment |
-| Tenement |  | 31.5 food, 12 heating, 16 building materials, 20 common goods, 0.6 luxury goods (from 1700), 3 fuel (from vehicles demand 13) | 31.5 food, 12 heating, 16 building materials, 20 common goods, 0.6 luxury goods (from 1700), 3 fuel (from vehicles demand 13), 7.9 alcohol, 3 soy sauce, 6 salt, 3.8 goods, 6 hot drinks (from 1700), 1.9 tools (from era 3), 6 refined sugar (from 1800), 6 newspapers (from 1600), 3 wax, 2 furniture, 6 cola (from food and drink demand 13), 0.3 cars (from vehicles demand 13), 0.5 appliances (from modern goods demand 14), 5 faith, 6 entertainment |
-| Block of flats |  | 112.5 food, 50 heating, 50 building materials, 100 common goods, 5 luxury goods (from 1700), 20 fuel (from vehicles demand 1) | 112.5 food, 50 heating, 50 building materials, 100 common goods, 5 luxury goods (from 1700), 20 fuel (from vehicles demand 1), 31 alcohol, 10 soy sauce, 20 salt, 14 goods, 20 hot drinks (from 1700), 6 tools (from era 3), 2 cars (from era 4), 20 newspapers (from 1600), 3 appliances (from era 6), 20 refined sugar (from 1800), 6.7 furniture, 30 cola (from food and drink demand 13), 10 faith, 32 entertainment |
+| House |  | 6 food, 2 heating, 0.5 building materials, 0.75 common goods, 0.5 fuel (from vehicles demand 14) | 6 food, 2 heating, 0.5 building materials, 0.75 common goods, 0.5 fuel (from vehicles demand 14), 0.9 alcohol, 0.3 soy sauce, 0.6 newspapers (from 1600), 0.3 refined sugar (from 1800), 0.3 wax, 0.6 cola (from food and drink demand 13), 0.05 cars (from vehicles demand 14), 0.1 appliances (from modern goods demand 15), 1 faith, 0.5 entertainment |
+| Tenement |  | 31.5 food, 12 heating, 16 building materials, 10 common goods, 1.8 luxury goods (from 1700), 3 fuel (from vehicles demand 13) | 31.5 food, 12 heating, 16 building materials, 10 common goods, 1.8 luxury goods (from 1700), 3 fuel (from vehicles demand 13), 7.9 alcohol, 3 soy sauce, 6 salt, 3.8 goods, 6 hot drinks (from 1700), 1.9 tools (from era 3), 6 refined sugar (from 1800), 6 newspapers (from 1600), 3 wax, 2 furniture, 6 cola (from food and drink demand 13), 0.3 cars (from vehicles demand 13), 0.5 appliances (from modern goods demand 14), 5 faith, 6 entertainment |
+| Block of flats |  | 112.5 food, 50 heating, 50 building materials, 50 common goods, 15 luxury goods (from 1700), 20 fuel (from vehicles demand 1) | 112.5 food, 50 heating, 50 building materials, 50 common goods, 15 luxury goods (from 1700), 20 fuel (from vehicles demand 1), 31 alcohol, 10 soy sauce, 20 salt, 14 goods, 20 hot drinks (from 1700), 6 tools (from era 3), 2 cars (from era 4), 20 newspapers (from 1600), 3 appliances (from era 6), 20 refined sugar (from 1800), 6.7 furniture, 30 cola (from food and drink demand 13), 10 faith, 32 entertainment |
 | Farm | 10 wheat |  | 3 machinery (from machines and tools demand 10), 6 limestone (from ore and stone demand 3), 3 fertiliser (from chemicals and building demand 10), 1.2 fuel (from oil and fuel demand 11) |
 | Orchard | 5 apples |  |  |
 | Date palms | 5 dates |  |  |
@@ -732,7 +732,7 @@ window (H) lists the same.
 | Big factory (1780) | 60 goods | 28.2 steel (from era 2), 28.2 copper (from era 4) | 6 paper (from mail and press demand 10), 6.051 building materials |
 | Mega factory (1780) | 170 goods | 47.6 steel (from era 2), 23.8 copper (from era 4), 23.8 machinery (from era 3) | 17 paper (from mail and press demand 10), 17.81 building materials |
 | Cannery (1810) | 200 cans | 60 fruit, 20 steel (from era 2) | 3.115 building materials |
-| Textile mill (1780) | 25 clothes, 6 luxury goods | 62.5 fibre, 9 silk | 1.562 building materials |
+| Textile mill (1780) | 37.5 clothes, 6 luxury goods | 93.75 fibre, 9 silk | 2.344 building materials |
 | Furniture maker | 12 furniture | 13.2 planks | 6 wax, 6 leather (from basic goods demand 9), 0.696 building materials |
 | Tool works (era 3) | 50 tools | 50 steel (from era 2) | 5.75 building materials |
 | Winery | 1.8 wine | 14.4 grapes | 3.6 barrels, 0.4797 building materials |
@@ -759,7 +759,7 @@ window (H) lists the same.
 | Dairy | 70 dairy products | 46.2 milk | 0.4301 building materials |
 | Railway works |  | 120 steel (from era 2) | 4 castings (from 1800) |
 | Machine works (era 3) | 25 machinery | 18.75 steel (from era 2), 9.375 copper (from era 4) | 1.25 castings (from 1800), 3.828 building materials |
-| Brickworks | 13 bricks | 55.9 clay | 13 heating, 0.5273 building materials |
+| Brickworks | 26 bricks | 111.8 clay | 26 heating, 1.055 building materials |
 | Cement works (era 3) | 9 cement | 45 limestone | 9 heating, 1.001 building materials |
 | Glassworks | 40 glass | 20 sand | 10 heating, 10 limestone, 0.475 building materials |
 | Brewery | 22 beer | 7.333 hops | 2.2 barrels (from wood demand 4), 0.09625 building materials |
@@ -800,8 +800,8 @@ window (H) lists the same.
 | Mega aircraft factory (era 5) | 112.5 planes | 337.5 steel (from era 2), 112.5 copper (from era 4), 112.5 fuel (from era 2), 112.5 electronics (from era 6) | 728.7 building materials |
 | Big cannery (1810) | 750 cans | 225 fruit, 75 steel (from era 2) | 11.68 building materials |
 | Mega cannery (1810) | 1,875 cans | 562.5 fruit, 187.5 steel (from era 2) | 29.2 building materials |
-| Big textile mill (1780) | 93.75 clothes, 22.5 luxury goods | 234.4 fibre, 33.75 silk | 5.859 building materials |
-| Mega textile mill (1780) | 234.4 clothes, 56.25 luxury goods | 585.9 fibre, 84.38 silk | 14.65 building materials |
+| Big textile mill (1780) | 140.6 clothes, 22.5 luxury goods | 351.6 fibre, 33.75 silk | 8.789 building materials |
+| Mega textile mill (1780) | 351.6 clothes, 56.25 luxury goods | 878.9 fibre, 84.38 silk | 21.97 building materials |
 | Big furniture maker | 45 furniture | 49.5 planks | 22.5 wax, 22.5 leather (from basic goods demand 9), 2.61 building materials |
 | Mega furniture maker | 112.5 furniture | 123.8 planks | 56.25 wax, 56.25 leather (from basic goods demand 9), 6.525 building materials |
 | Big tool works (era 3) | 187.5 tools | 187.5 steel (from era 2) | 21.56 building materials |
@@ -820,8 +820,8 @@ window (H) lists the same.
 | Mega car factory (era 4) | 112.5 cars | 371.2 steel (from era 2), 153 fuel (from era 2) | 112.5 leather (from vehicles demand 12), 22.5 castings (from 1800), 297.6 building materials |
 | Big machine works (era 3) | 93.75 machinery | 70.31 steel (from era 2), 35.16 copper (from era 4) | 4.688 castings (from 1800), 14.36 building materials |
 | Mega machine works (era 3) | 234.4 machinery | 175.8 steel (from era 2), 87.89 copper (from era 4) | 11.72 castings (from 1800), 35.89 building materials |
-| Big brickworks | 48.75 bricks | 209.6 clay | 48.75 heating, 1.977 building materials |
-| Mega brickworks | 121.9 bricks | 524.1 clay | 121.9 heating, 4.944 building materials |
+| Big brickworks | 97.5 bricks | 419.2 clay | 97.5 heating, 3.955 building materials |
+| Mega brickworks | 243.8 bricks | 1,048 clay | 243.8 heating, 9.887 building materials |
 | Big cement works (era 3) | 33.75 cement | 168.8 limestone | 33.75 heating, 3.755 building materials |
 | Mega cement works (era 3) | 84.38 cement | 421.9 limestone | 84.38 heating, 9.387 building materials |
 | Big glassworks | 150 glass | 75 sand | 37.5 heating, 37.5 limestone, 1.781 building materials |
@@ -854,7 +854,7 @@ window (H) lists the same.
 | Mega gasworks (era 2) | 375 gas | 187.5 coal (from 1700) | 2.812 building materials |
 | Big porcelain works (1710) | 75 porcelain | 157.5 clay | 18.75 heating, 1.233 building materials |
 | Mega porcelain works (1710) | 187.5 porcelain | 393.8 clay | 46.88 heating, 3.082 building materials |
-| Skyscraper |  | 337.5 food, 300 heating, 300 building materials, 300 common goods, 30 luxury goods (from 1700), 60 fuel (from vehicles demand 1), 9 appliances (from era 6) | 337.5 food, 300 heating, 300 building materials, 300 common goods, 30 luxury goods (from 1700), 60 fuel (from vehicles demand 1), 9 appliances (from era 6), 30 soy sauce, 60 salt, 42 goods, 60 hot drinks (from 1700), 18 tools (from era 3), 6 cars (from era 4), 60 newspapers (from 1600), 60 refined sugar (from 1800), 20 furniture, 90 cola, 20 electronics (from era 6), 12 paper (from 1150), 24 faith, 144 entertainment |
+| Skyscraper |  | 337.5 food, 300 heating, 300 building materials, 150 common goods, 90 luxury goods (from 1700), 60 fuel (from vehicles demand 1), 9 appliances (from era 6) | 337.5 food, 300 heating, 300 building materials, 150 common goods, 90 luxury goods (from 1700), 60 fuel (from vehicles demand 1), 9 appliances (from era 6), 30 soy sauce, 60 salt, 42 goods, 60 hot drinks (from 1700), 18 tools (from era 3), 6 cars (from era 4), 60 newspapers (from 1600), 60 refined sugar (from 1800), 20 furniture, 90 cola, 20 electronics (from era 6), 12 paper (from 1150), 24 faith, 144 entertainment |
 | Car dealer (era 4) |  | 12 cars (from era 4) | 6 rubber (from era 4) |
 | Jeweller | 10 luxury goods | 10 precious metals | 1.95 building materials |
 | Mint |  | 12 bullion | 6 copper (from era 4), 6 paper (from 1150) |
@@ -1256,7 +1256,8 @@ any out. Where the player controls a building, the shares drawer has a Reserved 
 their part of what it makes then waits at the stations for their trains alone and is never
 handed out to the buildings around, and trains load it before anything else there. A building
 with no station near pays nothing. A station hands what it has to the player's own buildings before anyone else's,
-however far within its reach they stand. A whole building costs ten years of all it makes at full output when it
+however far within its reach they stand, and the homes sharing their cell get none of it until they are served:
+the player's part of a building with shares, all of it once they control it, and what they must have before any bonus, theirs too. A whole building costs ten years of all it makes at full output when it
 was fully satisfied over the last quarter, two thirds of that at none and
 twice at 200%, and shares sell at the price they buy at, so raising a building's satisfaction
 raises what its shares fetch; shares can be sold only five years after they were bought, so the
