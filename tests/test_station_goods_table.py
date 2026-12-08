@@ -1,7 +1,8 @@
 from railroads.sim.demand import StationDemand
 from railroads.sim.goods import Good, Need
 from railroads.sim.station_goods import StationGoods
-from railroads.ui.station_window import DEMAND, STOCKPILE, SUPPLY, goods_rows, sort_goods
+from railroads.ui.station_stock import goods_rows
+from railroads.ui.station_window import DEMAND, STOCKPILE, SUPPLY, sort_goods
 
 
 def test_a_good_the_station_holds_and_the_need_of_its_name_share_one_row() -> None:
@@ -60,3 +61,12 @@ def test_something_only_left_at_the_station_still_gets_a_row() -> None:
     assert [(row.key, row.held, row.made, row.wanted) for row in rows] == [
         (Need.GOLD, 3.0, 0.0, 0.0)
     ]
+
+
+def test_the_stockpile_sorts_by_how_much_of_its_room_each_good_fills() -> None:
+    goods = StationGoods(stockpile={Good.COAL: 30.0, Good.WOOL: 20.0})
+    rows = goods_rows(goods, StationDemand(), {})
+
+    fullest = [row.key for row in sort_goods(rows, STOCKPILE, descending=True)]
+
+    assert fullest[0] == max(rows, key=lambda row: row.held / row.limit).key

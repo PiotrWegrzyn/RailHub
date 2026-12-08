@@ -57,9 +57,17 @@ def era_text(number: int) -> str:
     """What an era brings and what it waits for, in words; worked out once, as the tiles window
     shows it for every tile every frame."""
     era = ERAS[number - 1]
-    text = f"Era {number} comes once every supply tile is at level {era.level}. "
-    news = era_news(era).removeprefix("A new era: ")
-    text += news[0].upper() + news[1:]
+    return f"Era {number} comes once every supply tile is at level {era.level}. " + era_brings(
+        number
+    )
+
+
+@cache
+def era_brings(number: int) -> str:
+    """What an era brings, in words: its wagons, its new tiles, the goods buildings start making
+    in it and its new kinds of building."""
+    news = era_news(ERAS[number - 1]).removeprefix("A new era: ")
+    text = news[0].upper() + news[1:]
     built = sorted(kind.value for kind, at in KIND_ERAS.items() if at == number)
     if built:
         text += f" New buildings: {', '.join(built)}."
