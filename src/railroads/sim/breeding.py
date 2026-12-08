@@ -38,7 +38,7 @@ Channel = Points | BuildingKind
 # weight above nothing draws them, below nothing keeps them away. The ring of cells past those
 # counts FAR_SHARE as much, unless FAR gives it a weight of its own: heavy industry and mines keep
 # homes away from right beside them but draw them from a little further, where those who work
-# there live.
+# there live, and people two cells away draw heavy industry more strongly than it draws them.
 FAR_SHARE = 0.5
 
 # Ports draw industry: every trade point of the ports around counts PORTS_DRAW times for works.
@@ -51,7 +51,7 @@ DRAWN_BY: Mapping[Points, Mapping[Channel, float]] = MappingProxyType(
             Points.ORE: -1.0,
             Points.TRADE: 1.0,
             Points.INDUSTRY: 1.0,
-            Points.HEAVY: -4.0,
+            Points.HEAVY: -8.0,
             Points.ENTERTAINMENT: 2.0,
             Points.CORPORATE: 2.0,
             Points.WORSHIP: 1.0,
@@ -81,6 +81,7 @@ DRAWN_BY: Mapping[Points, Mapping[Channel, float]] = MappingProxyType(
         },
         Points.HEAVY: {
             Points.POPULATION: -1.0,
+            Points.HEAVY: 2.0,
             Points.ORE: 2.0,
             Points.OIL: 2.0,
             Points.INDUSTRY: 1.0,
@@ -96,7 +97,10 @@ DRAWN_BY: Mapping[Points, Mapping[Channel, float]] = MappingProxyType(
 
 # The weights of the ring further out that are not FAR_SHARE of the near ones.
 FAR: Mapping[Points, Mapping[Channel, float]] = MappingProxyType(
-    {Points.POPULATION: {Points.ORE: 1.0, Points.HEAVY: 1.0, Points.MILITARY: 1.0}}
+    {
+        Points.POPULATION: {Points.ORE: 1.0, Points.HEAVY: 1.0, Points.MILITARY: 1.0},
+        Points.HEAVY: {Points.POPULATION: 2.0},
+    }
 )
 
 
