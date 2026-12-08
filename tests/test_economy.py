@@ -99,6 +99,37 @@ def test_a_house_six_cells_from_a_farm_takes_a_21st_of_its_month_and_one_further
     assert eaten_at(economy, trade, house) == pytest.approx(share * FARM_MONTH)
 
 
+@pytest.mark.parametrize(("house", "warmed"), [((8, 12), True), ((8, 13), False)])
+def test_a_power_plant_warms_houses_by_wire_up_to_eight_cells_away_and_no_further(
+    house: tuple[int, int], warmed: bool
+) -> None:
+    tile_map = make_map(size=24)
+    economy = Economy(tile_map)
+    economy.year = 1950
+    economy.stock[(BuildingKind.POWER_PLANT, Need.COAL)][flat(economy, (8, 4))] = 100.0
+    placed = counts(tile_map, (house, BuildingKind.HOUSE, 1), ((8, 4), BuildingKind.POWER_PLANT, 1))
+
+    trade = economy.trade(placed)
+
+    burned, _ = trade.goods_got[(BuildingKind.HOUSE, Need.HEATING)]
+    assert (burned[position(trade, economy, house)] > 0) == warmed
+
+
+def test_houses_two_cells_from_a_power_plant_take_all_of_its_month_they_want() -> None:
+    tile_map = make_map(size=24)
+    economy = Economy(tile_map)
+    economy.year = 1950
+    economy.stock[(BuildingKind.POWER_PLANT, Need.COAL)][flat(economy, (8, 4))] = 100.0
+    placed = counts(
+        tile_map, ((8, 6), BuildingKind.HOUSE, 1000), ((8, 4), BuildingKind.POWER_PLANT, 1)
+    )
+
+    trade = economy.trade(placed)
+
+    made = made_at(economy, trade, (8, 4), BuildingKind.POWER_PLANT, Good.ELECTRICITY)
+    assert made == pytest.approx(makes_of(BuildingKind.POWER_PLANT, 1950)[Good.ELECTRICITY])
+
+
 def test_farms_feed_the_nearer_house_first_and_the_farther_one_only_its_share() -> None:
     tile_map = make_map(size=24)
     economy = Economy(tile_map)

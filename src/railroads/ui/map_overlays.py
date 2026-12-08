@@ -27,7 +27,7 @@ from railroads.sim.goods import HANDED_OUT
 from railroads.sim.grids import HEX_RADIUS, HEX_ROW_STEP, Cell, FloatArray, Grid
 from railroads.sim.growth import Growth
 from railroads.sim.railway import Railway
-from railroads.sim.reach import LOCAL_REACH
+from railroads.sim.reach import reach_of
 from railroads.sim.tilemap import Relief, TileMap
 from railroads.sim.towns import Towns
 from railroads.sim.track_rules import TrackBed, bed_name
@@ -496,23 +496,40 @@ def draw_hovered_buildings(
 
 
 def consumers_in_reach(constructions: Constructions, cell: Cell, year: int) -> tuple[Cell, ...]:
-    """The cells within LOCAL_REACH of `cell` that have a building needing a good the buildings
-    in `cell` make: where those goods can go on their own (railroads.sim.economy)."""
+    """The cells within reach_of a good the buildings in `cell` make that have a building needing
+    it: where those goods can go on their own (railroads.sim.economy)."""
     made = {
         good
         for building in constructions.buildings_at(cell)
         for good in makes_of(building.kind, year)
     }
-    needs = {need for need, goods in HANDED_OUT.items() if made.intersection(goods)}
+    needs = {
+        need: max(reach_of(good) for good in made.intersection(goods))
+        for need, goods in HANDED_OUT.items()
+        if made.intersection(goods)
+    }
     if not needs:
         return ()
     return tuple(
         near
-        for near in constructions.tile_map.grid.within(cell, LOCAL_REACH)
+        for near, away in constructions.tile_map.grid.within(cell, max(needs.values())).items()
         if any(
-            needs.intersection(needs_of(building.kind, year))
+            away <= needs.get(need, -1)
             for building in constructions.buildings_at(near)
+            for need in needs_of(building.kind, year)
         )
+    )
+
+
+def hand_out_reach(constructions: Constructions, cell: Cell, year: int) -> int:
+    """How far the furthest-going good the buildings in `cell` make goes on its own."""
+    return max(
+        (
+            reach_of(good)
+            for building in constructions.buildings_at(cell)
+            for good in makes_of(building.kind, year)
+        ),
+        default=0,
     )
 
 
@@ -523,11 +540,12 @@ def draw_hand_out(
     center: Vec2,
     cell: Cell,
     consumers: tuple[Cell, ...],
+    reach: int,
 ) -> None:
-    """The border of how far the goods made in `cell` go on their own, and the cells in it whose
-    buildings take any of them in green."""
+    """The border of how far the goods made in `cell` go on their own, `reach` cells, and the
+    cells in it whose buildings take any of them in green."""
     hexes = [grid.corners(*near) for near in consumers]
-    border = reach_border(grid, (cell,), LOCAL_REACH)
+    border = reach_border(grid, (cell,), reach)
     plane = [corner for corners in hexes for corner in corners]
     plane += [end for edge in border for end in edge]
     if not plane:

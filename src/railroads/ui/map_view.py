@@ -68,6 +68,7 @@ from railroads.ui.map_overlays import (
     draw_starving,
     draw_station_names,
     draw_status,
+    hand_out_reach,
     mood_tint,
     status_text,
     tint_colours,
@@ -879,8 +880,9 @@ class MapView:
         if self.selected is not None:
             consumers = self._consumers_of(self.selected)
             if consumers:
+                reach = hand_out_reach(self.constructions, self.selected, self.growth.year)
                 draw_hand_out(
-                    draw_list, marks, self.tile_map.grid, center, self.selected, consumers
+                    draw_list, marks, self.tile_map.grid, center, self.selected, consumers, reach
                 )
             draw_outline(
                 draw_list, marks, self.tile_map.grid, center, self.selected, SELECTED_COLOR

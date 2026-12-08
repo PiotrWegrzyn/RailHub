@@ -64,6 +64,9 @@ The ideas every change to the game should follow.
   map, the nearest first, up to six cells away. Nothing is lost on the way, but the further a buyer
   is, the less of the maker's month it can take, by the Fibonacci numbers: all of it in the same
   cell, then 13, 8, 5, 3, 2 and 1 twenty-firsts of it from one to six cells away.
+- Goods that go only by wire reach further: every ring's share is two Fibonacci numbers higher, at
+  most all of it. All of it up to two cells away, then 13, 8, 5, 3, 2 and 1 twenty-firsts of it
+  from three to eight cells away.
 - Only what is left after that goes to a station within reach, the nearest one first, stations as
   near sharing it by the room they have left; stations never take a good the buildings around
   could have used.
@@ -179,7 +182,7 @@ The ideas every change to the game should follow.
   homes until coal takes over, about 1890; homes eat chickens as they are.
 - Power plants turn their fuel into electricity and hand it out to the buildings around them as
   heating, like any good. Electricity goes only by wire: no station stores it and no train carries
-  it, so bringing a power plant its fuel warms the town around it.
+  it, so bringing a power plant its fuel warms the town around it, up to eight cells away.
 - A butcher cuts from every animal its worth in meat, half as much again: far more from a head of
   cattle or a pig than from a chicken.
 - A boost of a works either makes more from the same inputs or lets it take in more of them, as
@@ -227,8 +230,8 @@ The ideas every change to the game should follow.
   merging into a port alike.
 - Towns start from simple local food makers, such as bakeries, not from farms.
 - Churches make faith and venues, such as taverns, clubs and theatres, entertainment, from what
-  they burn and pour; like electricity, these go only by wire, to the homes around them, as bonus
-  goods.
+  they burn and pour; like electricity, these go only by wire, to the homes up to eight cells
+  around them, as bonus goods.
 - St. Peter's Basilica is the one miracle: always satisfied, it hands out faith, bread, fish and
   wine whatever it gets.
 - Every place that sends passengers belongs to a town. Whenever one is built, it and every such place
