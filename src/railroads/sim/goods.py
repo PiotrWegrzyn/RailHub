@@ -1165,7 +1165,7 @@ HOME_MUSTS: Mapping[BuildingKind, Mapping[Need, float]] = MappingProxyType(
             Need.FOOD: 6,
             Need.HEATING: 2,
             Need.MATERIALS: 0.5,
-            Need.COMMON: 0.75,
+            Need.COMMON: 1,
             Need.FUEL: 0.5,
         },
         BuildingKind.TENEMENT: {
@@ -1173,7 +1173,7 @@ HOME_MUSTS: Mapping[BuildingKind, Mapping[Need, float]] = MappingProxyType(
             Need.HEATING: 12,
             Need.MATERIALS: 16,
             Need.COMMON: 10,
-            Need.LUXURIES: 1.8,
+            Need.LUXURIES: 2,
             Need.FUEL: 3,
         },
         BuildingKind.FLATS: {
