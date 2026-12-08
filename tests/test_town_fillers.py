@@ -1,5 +1,5 @@
 from builders import flat_map, joined_stations
-from railroads.sim.constructions import Building, BuildingKind, Constructions, Facility
+from railroads.sim.constructions import Building, BuildingKind, Constructions, Facility, Track
 from railroads.sim.routes import add_facility
 from railroads.ui.pixel.town_fillers import cell_sixths, people_of
 
@@ -54,6 +54,31 @@ def test_each_busy_block_of_a_town_has_its_own_market() -> None:
     sixths = cell_sixths(constructions)
 
     assert all("market" in sixths[middle] for middle in blocks)
+
+
+def _town_round(middle: tuple[int, int]) -> Constructions:
+    constructions = Constructions(flat_map())
+    constructions.build(Building(middle, BuildingKind.HOUSE))
+    for cell in constructions.tile_map.grid.neighbours(*middle):
+        constructions.build(Building(cell, BuildingKind.TENEMENT))
+    return constructions
+
+
+def test_a_town_cell_with_track_through_it_is_paved_whole_with_nothing_standing_on_it() -> None:
+    constructions = _town_round(WORKS)
+    constructions.build(Track(WORKS, (0, 6)))
+
+    sixths = cell_sixths(constructions)[WORKS]
+
+    assert sixths == ["setts"] * 6
+
+
+def test_a_town_cell_without_track_has_its_square_or_market_standing_in_it() -> None:
+    constructions = _town_round(WORKS)
+
+    sixths = cell_sixths(constructions)[WORKS]
+
+    assert set(sixths) & {"square", "market"}
 
 
 def _shed(around: BuildingKind | None) -> Constructions:
