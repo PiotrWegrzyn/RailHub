@@ -3,9 +3,11 @@ them and keeps them away near and a little further (DRAWN_BY, FAR, ALSO_DRAWN_BY
 
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from math import log2
 from types import MappingProxyType
 
 from railroads.sim.constructions import (
+    MERGED,
     BuildingKind,
 )
 from railroads.sim.ladder_types import Ladder
@@ -26,6 +28,16 @@ BREEDING_TIMES = 4.0
 # brickworks.
 SERVED_OWN_TIMES = 10.0
 SERVED_CATEGORY_SHARE = 0.1
+
+# Works that merge into big and mega ones breed alike, whatever points they give: each satisfied
+# one of their kind in a cell, a big one counting as the works it merged from, adds WORKS_PULL
+# (in CHANCE_UNITs) times the square of its satisfaction, so that a single works kept 80%
+# satisfied from 1850 grows into a mega one by about 2000 where nothing keeps it away.
+WORKS_PULL = 30_000.0
+# Heavy industry is kept away by the people beside it (DRAWN_BY), so it breeds as much more
+# strongly as EDGE_OF_TOWN people beside it take off, and grows as fast at the edge of a town.
+EDGE_OF_TOWN = 2
+HEAVY_PULL = WORKS_PULL * (1 + log2(1 + EDGE_OF_TOWN))
 
 
 # What a ladder's chances can follow: points of a kind, or the points the buildings of one
@@ -174,9 +186,14 @@ def breeding_of(ladder: Ladder, points: Mapping[BuildingKind, tuple[Points, int]
     far = {channel: FAR_SHARE * weight for channel, weight in near.items()}
     far.update(FAR.get(category, {}))
     served_by: dict[Channel, float] = {own: 1.0}
-    if own == Points.INDUSTRY:
+    pull = BREEDING_TIMES * spawn
+    if kind in MERGED:
+        served_by = {kind: 1 / points[kind][1]}
+        pull = CHANCE_UNIT * (HEAVY_PULL if kind in HEAVY_INDUSTRY else WORKS_PULL)
+    elif own == Points.INDUSTRY:
         served_by = {kind: SERVED_OWN_TIMES, own: SERVED_CATEGORY_SHARE}
-    pull = BREEDING_TIMES * spawn if ladder.own_pull is None else CHANCE_UNIT * ladder.own_pull
+    if ladder.own_pull is not None:
+        pull = CHANCE_UNIT * ladder.own_pull
     breeding = Breeding(
         spawn,
         own,

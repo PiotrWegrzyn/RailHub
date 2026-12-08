@@ -10,14 +10,17 @@ from railroads.sim.breeding import (
     AIRCRAFT_DRAW,
     BREEDING_TIMES,
     DRAWN_BY,
+    EDGE_OF_TOWN,
+    HEAVY_PULL,
     SERVED_CATEGORY_SHARE,
     SERVED_OWN_TIMES,
+    WORKS_PULL,
     breeding_of,
 )
 from railroads.sim.constructions import CELL_SPACE, Building, BuildingKind, Constructions
 from railroads.sim.dying import UNDYING
 from railroads.sim.grids import Cell
-from railroads.sim.growth import Growth, _allowed, _on_land
+from railroads.sim.growth import Growth, _allowed, _kept_away, _on_land
 from railroads.sim.ladder_types import Merge, TownLevel
 from railroads.sim.ladders import (
     ALSO_GIVES,
@@ -441,9 +444,21 @@ def test_factories_two_hexes_apart_merge_and_three_hexes_apart_do_not() -> None:
     merged._merged_after((5, 5), FACTORIES, BuildingKind.FACTORY)
     apart._merged_after((5, 5), FACTORIES, BuildingKind.FACTORY)
 
-    assert merged.count(BuildingKind.BIG_FACTORY)[5, 5] == 1
+    assert merged.count(BuildingKind.BIG_FACTORY).sum() == 1
     assert merged.count(BuildingKind.FACTORY).sum() == 0
     assert apart.count(BuildingKind.BIG_FACTORY).sum() == 0
+
+
+def test_merging_works_go_up_in_the_cell_best_suited_to_them() -> None:
+    constructions = Constructions(make_map())
+    for cell in [(5, 5), (5, 3), (5, 7)]:
+        build(constructions, cell, BuildingKind.FACTORY, 1)
+    build(constructions, (5, 8), BuildingKind.HOUSE, 6)
+    growth = Growth(constructions)
+
+    growth._merged_after((5, 5), FACTORIES, BuildingKind.FACTORY)
+
+    assert growth.count(BuildingKind.BIG_FACTORY)[5, 7] == 1
 
 
 def test_three_factories_merge_into_a_big_factory_once_the_last_comes_up() -> None:
@@ -812,7 +827,7 @@ def test_soldiers_never_starve_to_death() -> None:
 
 
 @pytest.mark.parametrize("houses", [1, 4])
-def test_a_steel_mill_is_as_many_times_less_likely_as_one_plus_the_people_beside_it(
+def test_a_steel_mill_is_as_many_times_less_likely_as_one_plus_the_doublings_of_people_beside_it(
     houses: int,
 ) -> None:
     tile_map = make_map()
@@ -822,7 +837,7 @@ def test_a_steel_mill_is_as_many_times_less_likely_as_one_plus_the_people_beside
 
     crowded = Growth(constructions, NO_TRADE).chances(STEEL_MILLS)[5, 5]
 
-    assert crowded == pytest.approx(alone / (1 + houses))
+    assert crowded == pytest.approx(alone / (1 + np.log2(1 + houses)))
 
 
 def test_heavy_industry_is_kept_away_by_people_and_other_works_are_drawn_by_them() -> None:
@@ -861,16 +876,36 @@ def test_a_steel_mill_keeps_homes_away_beside_it_and_draws_them_from_further(
     assert bool(near_mill > alone) is draws
 
 
-def test_bakeries_give_food_points_but_come_up_and_breed_like_works() -> None:
-    (sausages,) = [ladder for ladder in LADDERS if ladder.kinds[0] == BuildingKind.SAUSAGE_MAKER]
-
+def test_bakeries_give_food_points_but_breed_like_works_that_merge() -> None:
     bread = breeding_of(BAKERIES, POINTS)
-    sausage = breeding_of(sausages, POINTS)
 
-    assert (bread.own, sausage.own) == (Points.FOOD, Points.FOOD)
+    assert bread.own == Points.FOOD
     assert bread.spawn == pytest.approx(CHANCE_UNIT * BAKERIES.base)
-    assert bread.pull == pytest.approx(BREEDING_TIMES * bread.spawn)
-    assert sausage.pull == pytest.approx(BREEDING_TIMES * sausage.spawn)
+    assert bread.pull == pytest.approx(CHANCE_UNIT * WORKS_PULL)
+    assert bread.served_by == {BuildingKind.BAKERY: 1 / POINTS[BuildingKind.BAKERY][1]}
+
+
+@pytest.mark.parametrize(
+    "kind", [BuildingKind.TEXTILE_MILL, BuildingKind.BREWERY, BuildingKind.CLOCK_MAKER]
+)
+def test_every_works_that_merges_breeds_by_its_own_works_whatever_points_they_give(
+    kind: BuildingKind,
+) -> None:
+    (ladder,) = [ladder for ladder in LADDERS if ladder.kinds[0] == kind]
+
+    breeding = breeding_of(ladder, POINTS)
+
+    assert breeding.pull == pytest.approx(CHANCE_UNIT * WORKS_PULL)
+    assert breeding.served_by == {kind: 1 / POINTS[kind][1]}
+
+
+def test_heavy_industry_breeds_as_much_more_as_the_people_at_the_edge_of_a_town_keep_it_away() -> (
+    None
+):
+    breeding = breeding_of(STEEL_MILLS, POINTS)
+
+    assert breeding.pull == pytest.approx(CHANCE_UNIT * HEAVY_PULL)
+    assert HEAVY_PULL == pytest.approx(WORKS_PULL * _kept_away(np.array([EDGE_OF_TOWN]))[0])
 
 
 def test_homes_are_pulled_to_towns_by_their_own_chance_pull_not_their_base_chance() -> None:
@@ -882,7 +917,7 @@ def test_homes_are_pulled_to_towns_by_their_own_chance_pull_not_their_base_chanc
     assert pull != pytest.approx(BREEDING_TIMES * CHANCE_UNIT * TOWNS.base)
 
 
-def test_a_served_sawmill_breeds_sawmills_far_more_than_other_works() -> None:
+def test_a_served_sawmill_breeds_sawmills_and_no_works_that_merge() -> None:
     tile_map = make_map()
     constructions = Constructions(tile_map)
     build(constructions, (5, 5), BuildingKind.SAWMILL, 1)
@@ -900,11 +935,13 @@ def test_a_served_sawmill_breeds_sawmills_far_more_than_other_works() -> None:
     growth._count_served(Trade(cells, one, one, nothing, nothing))
 
     sawmill, other = (
-        (growth.chances(ladder)[5, 5] - before) / breeding_of(ladder, POINTS).pull
+        growth.chances(ladder)[5, 5] - before
         for ladder, before in zip(ladders, unserved, strict=True)
     )
     own_and_category = SERVED_OWN_TIMES + SERVED_CATEGORY_SHARE
-    assert sawmill / other == pytest.approx(own_and_category / SERVED_CATEGORY_SHARE)
+    value = POINTS[BuildingKind.SAWMILL][1]
+    assert sawmill == pytest.approx(breeding_of(sawmills, POINTS).pull * own_and_category * value)
+    assert other == 0
 
 
 def test_a_big_furniture_maker_counts_as_furniture_makers_around_it() -> None:
@@ -921,19 +958,25 @@ def test_a_big_furniture_maker_counts_as_furniture_makers_around_it() -> None:
 def test_the_land_weighs_a_kinds_coming_up_but_only_allows_its_breeding_or_not() -> None:
     coming, breeding = np.ones(3), np.full(3, 2.0)
 
-    chances = _on_land(coming, breeding, np.array([0.5, 6.0, 0.0]), 1.0, False)
+    chances = _on_land(coming, breeding, np.array([0.5, 6.0, 0.0]), 1.0)
 
     assert chances.tolist() == [2.5, 8.0, 0.0]
 
 
-def test_what_keeps_buildings_away_cuts_the_breeding_of_homes_alone() -> None:
+def test_what_keeps_buildings_away_cuts_their_coming_up_and_breeding_alike() -> None:
     coming, breeding, land = np.ones(1), np.full(1, 2.0), np.ones(1)
 
-    works = _on_land(coming, breeding, land, 4.0, False)
-    homes = _on_land(coming, breeding, land, 4.0, True)
+    chances = _on_land(coming, breeding, land, 4.0)
 
-    assert works.tolist() == [2.25]
-    assert homes.tolist() == [0.75]
+    assert chances.tolist() == [0.75]
+
+
+def test_what_keeps_buildings_away_counts_its_doublings() -> None:
+    points = np.array([0.0, 1.0, 3.0, 15.0])
+
+    divided_by = _kept_away(points)
+
+    assert divided_by.tolist() == [1.0, 2.0, 3.0, 5.0]
 
 
 def test_airports_and_aircraft_factories_draw_each_other_strongly() -> None:
