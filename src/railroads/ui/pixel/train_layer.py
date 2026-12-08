@@ -221,6 +221,7 @@ class TrainLayer:
             lifts = self.world.elevation.lift(xs, ys)
             count = len(found)
             tilts = _tilts(ends, ax[count:], ay[count:], lifts[count:])
+            fronts = _fronts(self.world, ax[:count], ay[:count])
             ay = ay[:count] - lifts[:count]
             for k, (placed, shift, look, size, nose, rise, alpha, guided, _) in enumerate(found):
                 (dx, dy) = placed[1]
@@ -228,7 +229,12 @@ class TrainLayer:
                 sy = origin[1] + round((float(ay[k]) + shift[1] - rise) * snap) * scale / snap
                 order = (guided, rise >= BRIDGE_RISE / 2, sy + rise * scale, rise)
                 heading = math.atan2(dy, dx)
-                part = (order, sy, sx, look, heading, size, nose, alpha, tilts[k], placed[0])
+                front = None
+                if fronts[k] is not None:
+                    # Screen rows the ground in front of the part reaches up to, from its own.
+                    ground = origin[1] + (float(ay[k] + lifts[k]) + shift[1]) * scale
+                    front = (ground, fronts[k] * scale)
+                part = (order, sy, sx, look, heading, size, nose, alpha, tilts[k], placed[0], front)
                 parts.append(part)
         # Back to front by where each part stands over the ground, trains on the ground first,
         # then the flyovers drawn again over those passing under them, then trains on bridges;
@@ -244,7 +250,7 @@ class TrainLayer:
         # The ground and trains on the ground drawn so far, for the guideways over them.
         under: list[tuple[tuple[float, float, float, float], float, Point]] = []
         covered = bridged = False
-        for order, sy, sx, look, heading, size, nose, alpha, tilt, point in parts:
+        for order, sy, sx, look, heading, size, nose, alpha, tilt, point, front in parts:
             if (order[0] or order[1]) and not bridged:
                 bridged = True
                 self._bridge(draw_list, railway, under, origin, scale, density)
@@ -268,9 +274,14 @@ class TrainLayer:
             per *= size
             left = sx - anchor_x * per
             top = sy - anchor_y * per
+            right, bottom = left + w * per, top + h * per
+            hidden_below = _hidden_below(front, sy, bottom, scale)
+            if hidden_below is not None and hidden_below <= top:
+                continue
             if nose is not None:
                 draw_list.push_clip_rect(*nose, True)
-            right, bottom = left + w * per, top + h * per
+            if hidden_below is not None:
+                draw_list.push_clip_rect((-1e9, -1e9), (1e9, hidden_below), True)
             uv0, uv1 = (px / width, py / height), ((px + w) / width, (py + h) / height)
             color = (
                 opaque
@@ -291,6 +302,8 @@ class TrainLayer:
                     (uv0[0], uv1[1]),
                     color,
                 )
+            if hidden_below is not None:
+                draw_list.pop_clip_rect()
             if nose is not None:
                 draw_list.pop_clip_rect()
             if not order[0] and order[3] < GUIDEWAY_LIFT:
@@ -1361,6 +1374,49 @@ def _tilts(
         c, d = -per * across, 1.0 - per * down
         tilts.append((1.0, 0.0, c, min(1.6, max(0.6, d))))
     return tilts
+
+
+def _fronts(
+    world: PixelWorld, ax: npt.NDArray[np.float64], ay: npt.NDArray[np.float64]
+) -> list[npt.NDArray[np.float64] | None]:
+    """How high the ground in front of each part, at art pixel `ax`, `ay` of its middle on the
+    unlifted picture, stands in the picture: for every row 1 to MOST_LIFT nearer the viewer, how
+    many art pixels above the part's own ground row that row's ground is lifted to. A mountain in
+    front of track hides it as the map draws it (relief.raycast), and so the trains on it. None
+    where no ground in front of a part can rise."""
+    elevation = world.elevation
+    rows = np.arange(1, MOST_LIFT + 1, dtype=np.float64)
+    rising = [
+        elevation.may_rise(float(x) - 1, float(y), 2, MOST_LIFT)
+        for x, y in zip(ax, ay, strict=True)
+    ]
+    fronts: list[npt.NDArray[np.float64] | None] = [None] * len(rising)
+    chosen = [k for k, up in enumerate(rising) if up]
+    if chosen:
+        px = np.repeat(ax[chosen], MOST_LIFT)
+        py = (ay[chosen][:, None] + rows[None, :]).ravel()
+        x, y = world.projection.to_plane(px, py)
+        lifts = elevation.lift(x, y).reshape(len(chosen), MOST_LIFT)
+        for n, k in enumerate(chosen):
+            fronts[k] = lifts[n] - rows
+    return fronts
+
+
+def _hidden_below(
+    front: tuple[float, npt.NDArray[np.float64]] | None, sy: float, bottom: float, scale: float
+) -> float | None:
+    """The screen row below which ground in front hides a part drawn down to `bottom` with its
+    middle at `sy`, from `front` (the screen row of its own ground and how far above it each row
+    in front reaches, _fronts): only ground in front of what the part covers counts. None where
+    nothing hides it."""
+    if front is None:
+        return None
+    ground, reach = front
+    below = max(1, math.ceil((bottom - sy) / scale) + 1)
+    if below >= len(reach):
+        return None
+    top = ground - float(reach[below - 1 :].max())
+    return top if top < bottom else None
 
 
 def _tilted(
