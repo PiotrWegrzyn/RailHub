@@ -556,26 +556,43 @@ class MonthOfTrade:
         for kind, taken in early.items():
             wants[kind] = np.maximum(wants[kind] - taken, 0.0)
         demand = sum(wants.values(), start=self.zero.copy())
-        must = self._must(need, wants)
+        musts = self._musts(need, wants)
+        first = self._first_wants(wants)
         goods = handed_out(need, self.economy.year)
         received = self.zero.copy()
         local = self.zero.copy()
+        mine = self.zero.copy()
         used: dict[Good, FloatArray] = {}
-        for target in (demand,) if must is None else (must, demand):
+        targets = (
+            [(demand, wants)] if musts is None else [(self._sum(musts), musts), (demand, wants)]
+        )
+        for target, part in targets:
+            mine_target = self._sum({kind: part[kind] * share for kind, share in first.items()})
             before = received.copy()
             for good in goods:
                 used[good] = self._sell_nearby(good, target, received, used.get(good))
             local += received - before
-            mine = self._owned_short(wants, target, received)
-            if mine is not None:
+            mine += self._shared(received - before, mine_target - mine, target - before)
+            if first:
+                before = received.copy()
                 for good in goods:
-                    self._hand_out(need, good, np.minimum(received + mine, target), received)
+                    self._hand_out(need, good, received + mine_target - mine, received)
+                mine += received - before
+            before = received.copy()
             for good in goods:
                 self._hand_out(need, good, target, received)
+            mine += self._shared(received - before, mine_target - mine, target - before)
         self.local[need] = local
-        met = ratio(received, demand)
+        mine_want = self._sum({kind: wants[kind] * share for kind, share in first.items()})
+        mine_met = ratio(mine, mine_want)
+        rest_met = ratio(received - mine, demand - mine_want)
         for kind, want in wants.items():
-            got = met * want
+            share = first.get(kind)
+            got = (
+                rest_met * want
+                if share is None
+                else (mine_met * want * share + rest_met * want * (1.0 - share))
+            )
             key = (kind, need)
             got = got + early.get(kind, 0.0)
             self.received[key] = self.received.get(key, self.zero) + got
@@ -584,31 +601,34 @@ class MonthOfTrade:
             else:
                 self._boost_from_land(kind, need, got)
 
-    def _must(self, need: Need, wants: dict[BuildingKind, FloatArray]) -> FloatArray | None:
-        """What the buildings wanting a need must get of it in each cell, without the part some
-        take only as a bonus (BONUS_PART), which is handed out after everyone has had the rest;
-        None where no one wants any of it as a bonus."""
+    def _sum(self, amounts: Mapping[BuildingKind, FloatArray]) -> FloatArray:
+        return sum(amounts.values(), start=self.zero.copy())
+
+    @staticmethod
+    def _shared(given: FloatArray, mine: FloatArray, short: FloatArray) -> FloatArray:
+        """The part of what reached each cell that went to the player's own buildings there,
+        shared by how short everyone still was."""
+        return given * ratio(np.maximum(mine, 0.0), short)
+
+    def _musts(
+        self, need: Need, wants: dict[BuildingKind, FloatArray]
+    ) -> dict[BuildingKind, FloatArray] | None:
+        """What the buildings of each kind wanting a need must get of it in each cell, without
+        the part some take only as a bonus (BONUS_PART), which is handed out after everyone has
+        had the rest; None where no one wants any of it as a bonus."""
         if not any((kind, need) in BONUS_PART for kind in wants):
             return None
-        must = self.zero.copy()
+        musts: dict[BuildingKind, FloatArray] = {}
         for kind, want in wants.items():
             extra = bonus_part(kind, need, self.economy.year, self.economy.east)
             spare = 0.0 if extra is None else self._count_for(kind, need) * extra
-            must += np.maximum(want - spare, 0.0)
-        return must
+            musts[kind] = np.maximum(want - spare, 0.0)
+        return musts
 
-    def _owned_short(
-        self, wants: dict[BuildingKind, FloatArray], demand: FloatArray, received: FloatArray
-    ) -> FloatArray | None:
-        """What the player's own buildings in each cell are still short of a need after the
-        goods handed out on their own, which the stations hand them before anyone else; None
-        if they own none that want it."""
-        owned = [kind for kind in wants if kind in self.owned]
-        if not owned:
-            return None
-        want = sum((wants[kind] * self._first_part(kind) for kind in owned), start=self.zero)
-        met = ratio(received, demand)
-        return want * (1.0 - met)
+    def _first_wants(self, wants: dict[BuildingKind, FloatArray]) -> dict[BuildingKind, FloatArray]:
+        """The share of each kind's buildings wanting a need in each cell that stations hand
+        their goods to before anyone else's: the player's own (_first_part)."""
+        return {kind: self._first_part(kind) for kind in wants if kind in self.owned}
 
     def _hand_out(self, need: Need, good: Good, demand: FloatArray, received: FloatArray) -> None:
         """Lets every station hand out what trains brought of a good to the buildings within its
