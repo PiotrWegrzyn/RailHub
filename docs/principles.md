@@ -93,8 +93,12 @@ The ideas every change to the game should follow.
   quarter as fast, at 150% more than twice as fast. What stands around decides where a building
   first comes up, not how fast a satisfied one breeds, so a fed works grows as well in a town as
   out of it. Only homes breed the more the more of what draws them stands around, so that they
-  gather into towns.
-- A steel mill kept 80% satisfied from 1850 grows into a mega one by about 2000.
+  gather into towns. What keeps a building away cuts both, counted in doublings like what draws
+  it: one person beside a steel mill halves its chance, three cut it to a third.
+- Works that merge breed alike, whatever they make: each satisfied works of a kind, a big one
+  counting as the works it merged from, adds the same chance of another, so that a single works
+  kept 80% satisfied from 1850 grows into a mega one by about 2000. Heavy industry, kept away by
+  the people beside it, breeds as much more strongly, so it grows as fast at the edge of a town.
 - Producers of what the land gives never starve to death; fields go only when a town grows over
   them. Homes starving for ten years die out, everything else after thirty.
 - A processor is satisfied only by what it makes and sells and by the bonus goods it builds
@@ -127,7 +131,9 @@ The ideas every change to the game should follow.
   to the commoner ones. Within a colour the land decides: a kind is drawn by how likely it is to
   come up on the map, and goes up where it is likeliest. A kind that can't come up gives its
   chance to the others of its colour, a colour with none to the commoner ones, and a kind that
-  has newly opened is put up for sure by its tile's next level.
+  has newly opened is put up for sure by its tile's next level. Where it goes up follows where
+  its kind would first come up, never where its kind breeds, so supply levels do not crowd into
+  the works the player feeds.
 - Coal winds down from about 2000: from coal supply level 31 every level closes two coal mines
   instead of opening one and makes less coal, so coal earns more.
 - Supply raises only what a building makes and demand only what it takes, never both: more supply
@@ -231,7 +237,8 @@ The ideas every change to the game should follow.
 - Whatever way a building comes up, once it stands it looks at what stands within two hexes:
   where enough of its kind stand with it, they make the next size up, as many taken in as the
   merge says, and the new one looks again, up the whole chain, homes, works and fisheries
-  merging into a port alike.
+  merging into a port alike. A merged works goes up in the cell best suited to it of those its
+  works stood in: where its kind would likeliest first come up.
 - Towns start from simple local food makers, such as bakeries, not from farms.
 - Churches make faith and venues, such as taverns, clubs and theatres, entertainment, from what
   they burn and pour; like electricity, these go only by wire, to the homes up to eight cells

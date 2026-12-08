@@ -1185,9 +1185,13 @@ class Growth:
 
     def _best_suited(self, ladder: Ladder, cells: list[Cell]) -> list[Cell]:
         """These cells, the one where a ladder's buildings are likeliest to come up first: by the
-        land, what draws them and what keeps them away, never by how its own breed."""
+        land, what draws them and what keeps them away, never by how its own breed; as they are
+        where the ladder does not grow here."""
+        place = next((place for place in self._places if place.ladder == ladder), None)
+        if place is None:
+            return cells
         flat = np.array([row * self._grid.cols + col for row, col in cells], dtype=np.intp)
-        coming = self._coming_up(self._place_of(ladder), flat)
+        coming = self._coming_up(place, flat)
         return [cells[at] for at in np.argsort(-coming, kind="stable").tolist()]
 
     def _coming_up(self, place: _Place, cells: npt.NDArray[np.intp]) -> FloatArray:
