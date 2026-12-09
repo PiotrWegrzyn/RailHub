@@ -1,11 +1,16 @@
+from railroads.sim.demand import StationDemand
 from railroads.sim.goods import Good, Need
+from railroads.sim.station_goods import StationGoods
 from railroads.ui.station_stock import (
     OTHERS,
     GoodsFilter,
     GoodsRow,
-    car_text,
     category_of,
+    demand_flows,
     full_cars,
+    short_amount,
+    stock_flows,
+    supply_flows,
 )
 
 
@@ -47,7 +52,35 @@ def test_a_stations_goods_are_counted_in_full_cars_rounded_down() -> None:
     assert counts == (2, 3, 0)
 
 
-def test_what_a_car_carries_is_written_short_enough_for_a_small_wagon() -> None:
-    written = [car_text(car) for car in (1234.4, 12.4, 2.0, 0.5)]
+def test_amounts_are_written_short_enough_for_a_card() -> None:
+    written = [short_amount(amount) for amount in (12_400.0, 1_234.0, 1_000.0, 12.4, 0.5)]
 
-    assert written == ["1,234", "12", "2", "0.5"]
+    assert written == ["12k", "1.2k", "1k", "12", "0.5"]
+
+
+def test_what_a_station_holds_comes_the_most_first() -> None:
+    goods = StationGoods(stockpile={Good.COAL: 10.0, Good.WHEAT: 40.0})
+
+    held = [flow.key for flow in stock_flows(goods)]
+
+    assert held == [Good.WHEAT, Good.COAL]
+
+
+def test_supply_counts_what_still_waits_of_this_months_and_the_quarters_average() -> None:
+    goods = StationGoods(stockpile={Good.COAL: 25.0})
+    for came in (10.0, 20.0, 60.0):
+        goods.count_month({Good.COAL: came})
+
+    coal = supply_flows(goods, {Good.COAL: (60.0, 100.0)})[0]
+
+    assert (coal.amount, coal.came, coal.average, coal.most) == (25.0, 60.0, 30.0, 100.0)
+
+
+def test_demand_fills_by_what_was_met_of_the_most_wanted() -> None:
+    demand = StationDemand()
+    demand.turn_month({Need.FOOD: 80.0})
+    demand.use(Need.FOOD, 60.0)
+
+    food = demand_flows(StationGoods(), demand)[0]
+
+    assert (food.amount, food.share, food.usual) == (20.0, 0.75, 1.0)

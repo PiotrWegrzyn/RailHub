@@ -510,14 +510,24 @@ def page_on_wood(margin: float = 10.0) -> Iterator[None]:
         imgui.pop_style_color(colours)
 
 
-def section(text: str) -> None:
-    """A section head: small spaced greyish capitals and a hairline after them."""
+def section(text: str, help: str = "") -> None:
+    """A section head: small spaced greyish capitals, a bronze (?) after them explaining `help` on
+    hover if given, and a hairline after them."""
     draw = imgui.get_window_draw_list()
     low = imgui.get_cursor_screen_pos()
     width = imgui.get_content_region_avail().x
     label = text.upper()
     wide = spaced(label, 0.85)
     spaced_text(draw, (low.x, low.y), label, MUTED, 0.85)
+    if help:
+        mark = fa.ICON_FA_QUESTION_CIRCLE
+        size = imgui.get_font_size() * 0.85
+        corner = (low.x + wide + 6, low.y - 1)
+        draw.add_text(imgui.get_font(), size, corner, rgba_u32(BRONZE), mark)
+        far = (corner[0] + imgui.calc_text_size(mark).x * 0.85, corner[1] + size)
+        if imgui.is_mouse_hovering_rect(corner, far):
+            imgui.set_tooltip(help)
+        wide += far[0] - corner[0] + 6
     middle = low.y + imgui.get_font_size() * 0.45 + 1
     draw.add_line((low.x + wide + 8, middle), (low.x + width, middle), rgba_u32(HAIRLINE), 1.0)
     imgui.dummy((width, imgui.get_font_size() + 2))

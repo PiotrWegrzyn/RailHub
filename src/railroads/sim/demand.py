@@ -19,6 +19,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 
 from railroads.sim.amounts import EPSILON
+from railroads.sim.clock import QUARTER
 from railroads.sim.goods import FITS, TRAVELLERS, Good, Need, freight_of
 from railroads.sim.tiles import dropped
 
@@ -56,8 +57,8 @@ class StationDemand:
     capacity: dict[Need, float] = field(default_factory=dict)
     # What was used up of each need this month.
     used: dict[Need, float] = field(default_factory=dict)
-    # Each need's demand as last month ended.
-    last_month: dict[Need, DemandRecord] = field(default_factory=dict)
+    # Each need's demand as each of the last QUARTER months ended, the latest last.
+    months: list[dict[Need, DemandRecord]] = field(default_factory=list)
     # What was left of the demand for passengers and mail of each of the months before this one
     # that it still lasts, the oldest first; and the part of this month's that is new.
     backlog: list[dict[Need, float]] = field(default_factory=list)
@@ -67,6 +68,19 @@ class StationDemand:
     # The share of each need's demand the homes around want (railroads.sim.goods.HOMES), as the
     # month turned; the other buildings want the rest.
     homes: dict[Need, float] = field(default_factory=dict)
+
+    @property
+    def last_month(self) -> dict[Need, DemandRecord]:
+        """Each need's demand as last month ended."""
+        return self.months[-1] if self.months else {}
+
+    def short(self, need: Need, months: int) -> float:
+        """How much of a need was left wanted as each of the last `months` months ended, on
+        average over those of them the station counted."""
+        counted = self.months[-months:]
+        if not counted:
+            return 0.0
+        return sum(month[need].left for month in counted if need in month) / len(counted)
 
     def meets(self, good: Good) -> tuple[Need, ...]:
         """The needs a good meets at the station this year: not those it no longer meets, as
@@ -125,7 +139,8 @@ class StationDemand:
         """Ends the month and starts the next, with the new demand: for passengers and mail what
         was left of the last TRAVELLER_MONTHS - 1 months' on top of the new; `homes` is the share
         of each need's the homes want."""
-        self.last_month = {need: self.record(need) for need, most in self.capacity.items() if most}
+        ended = {need: self.record(need) for need, most in self.capacity.items() if most}
+        self.months = [*self.months[1 - QUARTER :], ended]
         months = [*self.backlog, self.fresh]
         left: list[dict[Need, float]] = [{} for _ in months]
         for need in {need for month in months for need in month}:

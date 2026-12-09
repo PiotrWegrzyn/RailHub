@@ -354,7 +354,7 @@ def test_two_and_a_half_coal_and_a_quarter_more_than_one_iron_ore_make_one_steel
     assert economy.stock[(BuildingKind.STEEL_MILL, Need.COAL)][flat(economy, (8, 8))] == 0.0
 
 
-def test_inputs_wait_in_a_stockpile_of_two_months_until_the_other_input_comes() -> None:
+def test_inputs_wait_in_a_stockpile_of_three_months_until_the_other_input_comes() -> None:
     tile_map = make_map()
     economy = Economy(tile_map)
     placed = counts(tile_map, ((8, 8), BuildingKind.STEEL_MILL, 1))
@@ -362,7 +362,7 @@ def test_inputs_wait_in_a_stockpile_of_two_months_until_the_other_input_comes() 
     for _ in range(3):
         economy.trade(placed, holding(COAL=100.0))
 
-    assert economy.stock[(BuildingKind.STEEL_MILL, Need.COAL)][flat(economy, (8, 8))] == 150.0
+    assert economy.stock[(BuildingKind.STEEL_MILL, Need.COAL)][flat(economy, (8, 8))] == 225.0
 
 
 def test_nine_fruit_and_three_steel_make_thirty_cans() -> None:
@@ -598,7 +598,7 @@ def test_a_butcher_cuts_more_meat_from_an_animal_worth_more() -> None:
 @pytest.mark.parametrize(
     ("kind", "held", "made", "most", "need", "left"),
     [
-        (BuildingKind.BAKERY, {"WHEAT": 48.0}, Good.BREAD, 70.0, Need.WHEAT, 70 / 3),
+        (BuildingKind.BAKERY, {"WHEAT": 48.0}, Good.BREAD, 70.0, Need.WHEAT, 48.0 - 70 / 3),
         (
             BuildingKind.MEAT_FACTORY,
             {"CATTLE": 48.0},
@@ -1249,7 +1249,7 @@ def test_machinery_and_diesel_let_a_sawmill_saw_more_logs(
     )
 
 
-def test_a_sawmill_keeps_only_two_months_of_machinery() -> None:
+def test_a_sawmill_keeps_only_three_months_of_machinery() -> None:
     tile_map = make_map()
     economy = Economy(tile_map)
     economy.year = 1925
@@ -1258,7 +1258,7 @@ def test_a_sawmill_keeps_only_two_months_of_machinery() -> None:
     trade = economy.trade(placed, holding(1000.0, LOGS=40.0, MACHINERY=50.0))
 
     took, _ = trade.goods_got[(BuildingKind.SAWMILL, Need.MACHINERY)]
-    assert took[position(trade, economy, (8, 8))] == pytest.approx(6.0)
+    assert took[position(trade, economy, (8, 8))] == pytest.approx(9.0)
 
 
 @pytest.mark.parametrize(
@@ -1345,7 +1345,7 @@ def bakery_wheat(controlled: bool) -> float:
     if controlled:
         control[(8, 7)] = 1.0
     owners = {BuildingKind.BAKERY: OwnedShare(mine.ravel(), 1.0, frozenset(), control.ravel())}
-    trade = economy.trade(placed, holding(WHEAT=50.0), owned=owners)
+    trade = economy.trade(placed, holding(WHEAT=100.0), owned=owners)
     got, _ = trade.goods_got[(BuildingKind.BAKERY, Need.WHEAT)]
     return float(got[position(trade, economy, (8, 7))])
 
@@ -1354,7 +1354,7 @@ def test_a_station_hands_all_a_building_the_player_controls_needs_out_to_it_firs
     shares = bakery_wheat(controlled=False), bakery_wheat(controlled=True)
 
     assert shares[0] == pytest.approx(0.6 * shares[1])
-    assert shares[1] == pytest.approx(140 / 3)
+    assert shares[1] == pytest.approx(70.0)
 
 
 def test_a_station_feeds_the_players_own_tenement_before_the_houses_in_its_cell() -> None:
