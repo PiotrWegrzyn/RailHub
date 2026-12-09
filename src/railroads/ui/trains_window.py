@@ -26,7 +26,6 @@ from railroads.sim.railway import Railway, Ride
 from railroads.sim.schedules import MOST_CARS, Schedule
 from railroads.sim.trains import (
     ENGINES,
-    SLOWDOWN,
     Car,
     Cargo,
     Kind,
@@ -1546,7 +1545,7 @@ def sort_offers(offers: list[Offer], demand: StationDemand, by_wanted: bool) -> 
 def speed_share(railway: Railway, train: Train, tonnes: float) -> float:
     """How much of its engine's top speed a train makes pulling `tonnes`."""
     most = railway.max_pull(train.engine)
-    return 1.0 - SLOWDOWN[ENGINES[train.engine].kind] * min(1.0, tonnes / most)
+    return 1.0 - ENGINES[train.engine].slowdown * min(1.0, tonnes / most)
 
 
 def draw_tonnage(railway: Railway, train: Train) -> None:

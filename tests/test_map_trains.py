@@ -233,7 +233,7 @@ def test_up_close_a_train_far_off_the_screen_is_not_drawn(
     near.engine = far.engine = "mixed_diesel"
     near.stops = [Stop((10, 4)), Stop((10, 38))]
     far.stops = [Stop((10, 38)), Stop((10, 4))]
-    view.time_passed(0.1)
+    view.time_passed(0.06)
     view.camera.zoom_level = len(ZOOM_CELL_WIDTHS) - 1
     view.look_at((10, 5))
     layer = TrainLayer(view.pixel_layer().world)

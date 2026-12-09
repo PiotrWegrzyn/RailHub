@@ -52,7 +52,7 @@ from railroads.sim.ports import (
 from railroads.sim.railway import GENERAL_CARS_ERA, MIXED_CARS_ERA
 from railroads.sim.rarity import DRAW_CAPS, DRAW_WEIGHTS, WEIGHT_TARGETS
 from railroads.sim.tilemap import START_SHARE
-from railroads.sim.trains import GENERATIONS, SLOWDOWN
+from railroads.sim.trains import GENERATIONS
 from railroads.ui.ornate import begin_ornate, end_ornate
 from railroads.ui.port_window import tier_dot
 from railroads.ui.search import goods_of
@@ -498,7 +498,7 @@ class HelpWindow:
                 tip(f"Passengers pay {engine.fare:g} times the fare")
             imgui.table_next_column()
             imgui.text(f"{tonnes_text(engine.tonnes)} t")
-            imgui.text_disabled(f"{SLOWDOWN[engine.kind]:.0%} slower full")
+            imgui.text_disabled(f"{engine.slowdown:.0%} slower full")
             imgui.table_next_column()
             imgui.text(dollars(engine.price))
             imgui.table_next_column()

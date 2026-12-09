@@ -111,7 +111,6 @@ from railroads.sim.trains import (
     GENERATIONS,
     IN_SHED,
     OPENED_BY,
-    SLOWDOWN,
     TO_SHED,
     Car,
     Cargo,
@@ -456,7 +455,7 @@ class Railway:
     def pull(self, train: Train) -> float:
         """How much of its engine's top speed a train makes with its cars behind it: all of it
         with none, losing the engine's SLOWDOWN as their weight nears the most it pulls."""
-        return 1.0 - SLOWDOWN[ENGINES[train.engine].kind] * self.load_share(train)
+        return 1.0 - ENGINES[train.engine].slowdown * self.load_share(train)
 
     def load_share(self, train: Train) -> float:
         """How much of the most its engine pulls a train's cars weigh, at most all of it."""
