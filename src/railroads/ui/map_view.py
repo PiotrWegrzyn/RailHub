@@ -199,7 +199,9 @@ class MapView:
         self._signals: SignalLayer | None = None
         # Each engine's picture for the buy screen, by engine and how many times it is blown up:
         # its texture and its size in art pixels.
-        self._engine_pictures: dict[tuple[str, int], tuple[hello_imgui.TextureGpu, Vec2]] = {}
+        self._engine_pictures: dict[
+            tuple[str, int, str | None], tuple[hello_imgui.TextureGpu, Vec2]
+        ] = {}
         self._preview: TrackPreview | None = None
         self._textures: dict[bool, hello_imgui.TextureGpu] = {}
         # Which of those the frame drawn last showed, the ones a month paints again in its colours.
@@ -1238,16 +1240,20 @@ class MapView:
             self._trains = TrainLayer(self.pixel_layer().world, self.railway.trains)
         return self._trains
 
-    def _engine_picture(self, engine: str, times: int) -> tuple[imgui.ImTextureRef, Vec2]:
-        """An engine as the map draws it, drawn `times` times as fine each way with its fine
-        details, for the buy screen, and its size in the sheet's pixels."""
-        kept = self._engine_pictures.get((engine, times))
+    def _engine_picture(
+        self, engine: str, times: int, livery: str | None = None
+    ) -> tuple[imgui.ImTextureRef, Vec2]:
+        """An engine as the map draws it, in its own look or one of its other `livery`s, drawn
+        `times` times as fine each way with its fine details, for the buy screen, and its size in
+        the sheet's pixels."""
+        kept = self._engine_pictures.get((engine, times, livery))
         if kept is None:
             layer = self._train_layer()
-            pixels = engine_picture(layer.sprites, layer.world.projection.matrix, engine, times)
+            matrix = layer.world.projection.matrix
+            pixels = engine_picture(layer.sprites, matrix, engine, times, livery)
             texture = hello_imgui.create_texture_gpu_from_rgba_data(np.ascontiguousarray(pixels))
             kept = (texture, (pixels.shape[1] / times, pixels.shape[0] / times))
-            self._engine_pictures[(engine, times)] = kept
+            self._engine_pictures[(engine, times, livery)] = kept
         return imgui.ImTextureRef(kept[0].texture_id()), kept[1]
 
     def _track_preview(self) -> TrackPreview:
