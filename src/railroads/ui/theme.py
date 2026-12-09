@@ -812,7 +812,7 @@ def _chip_edge(
         imgui.set_tooltip(tooltip)
 
 
-OFFER_SIZE = (72.0, 28.0)
+OFFER_SIZE = (72.0, 34.0)
 EMPTY_SLOT = (0.13, 0.12, 0.1, 1.0)
 
 
@@ -825,9 +825,12 @@ def empty_car_slot() -> None:
     draw_list.add_rect(low, high, color_u32(BORDER), 3.0, 1.0)
 
 
-def offer_chip(key: str, good: Good | General, amount: str, wanted: bool) -> bool:
-    """A good to load, as a wide chip with its icon and how much of it waits, outlined in green
-    when the next stop wants it; returns whether it was clicked."""
+def offer_chip(
+    key: str, good: Good | General, amount: str, wanted: bool, per_month: str = ""
+) -> bool:
+    """A good to load, as a wide chip with its icon and how much of it waits, under that
+    `per_month`, small, if given, outlined in green when the next stop wants it; returns whether
+    it was clicked."""
     clicked = imgui.invisible_button(key, OFFER_SIZE)
     low, high = imgui.get_item_rect_min(), imgui.get_item_rect_max()
     hovered = imgui.is_item_hovered()
@@ -838,11 +841,14 @@ def offer_chip(key: str, good: Good | General, amount: str, wanted: bool) -> boo
     draw_good_icon(draw_list, good, (low.x + 4, icon_y), CHIP_ICON)
     text_size = imgui.calc_text_size(amount)
     text_color = TEXT if wanted else TEXT_DIM
-    draw_list.add_text(
-        (high.x - 6 - text_size.x, low.y + (OFFER_SIZE[1] - text_size.y) / 2),
-        color_u32(text_color),
-        amount,
-    )
+    small = imgui.get_font_size() * CAPTION_SCALE
+    lines = text_size.y + (small if per_month else 0.0)
+    top = low.y + (OFFER_SIZE[1] - lines) / 2
+    draw_list.add_text((high.x - 6 - text_size.x, top), color_u32(text_color), amount)
+    if per_month:
+        width = imgui.calc_text_size(per_month).x * CAPTION_SCALE
+        corner = (high.x - 6 - width, top + text_size.y - 1)
+        draw_list.add_text(imgui.get_font(), small, corner, color_u32(TEXT_DIM), per_month)
     if wanted:
         draw_list.add_rect(low, high, color_u32(GROWN), 4.0, 2.5)
     elif hovered:

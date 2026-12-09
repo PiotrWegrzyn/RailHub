@@ -166,3 +166,15 @@ def test_the_homes_share_comes_with_the_new_month() -> None:
     demand.turn_month({Need.FOOD: 20.0, Need.WHEAT: 5.0}, {Need.FOOD: 0.5})
 
     assert demand.wanted_by(Good.WHEAT) == (pytest.approx(10.0), pytest.approx(15.0))
+
+
+def test_what_was_still_wanted_as_each_month_ended_is_kept_a_quarter() -> None:
+    demand = StationDemand()
+    for used in (0.0, 10.0, 20.0, 30.0):
+        demand.turn_month({Need.FOOD: 40.0})
+        demand.use(Need.FOOD, used)
+    demand.turn_month({Need.FOOD: 40.0})
+
+    short = demand.short(Need.FOOD, 3), demand.short(Need.FOOD, 1)
+
+    assert short == (pytest.approx(20.0), 10.0)
