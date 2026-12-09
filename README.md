@@ -1324,8 +1324,8 @@ express at 70%, a light one at 40% and the maglev, floating over its guideway, a
 cars of the era it comes in, a general one far less but runs faster, and a light one far less again,
 except the SM42 shunter, which pulls three cars of coal of its era slowly and cheaply on short lines; an
 express always carries the longest train of passengers of its era, and an express or a railcar pulls its
-coaches full with a little to spare. Diesels pull more than the electrics of their era, and electrics
-run faster. An engine
+coaches full of its newest cars with a little to spare. Diesels pull more than the electrics of their era,
+and electrics run faster. An engine
 goes on sale once its supply tile reaches its level on the supply and demand boards: the
 pioneers by turns with coal and passengers, steam and heavy freight engines with coal, the
 wood-burning American with wood, expresses with passengers, light engines with farming,
@@ -1375,7 +1375,7 @@ own pixel art.
 | Bullet train | express | 1964–1985 (then the High-speed electric) | passengers supply level 27 | electric | 210 km/h | 7 s | 7 + dining car | $458,000 | 1.2 electricity | - | [0 Series Shinkansen, 1964](https://en.wikipedia.org/wiki/0_Series_Shinkansen) |
 | Universal diesel | general | 1971–2002 (then the Modern diesel) | oil and fuel supply level 27 | diesel | 120 km/h | 6 s | 7 | $160,000 | 0.77 diesel fuel | 120 cells | [PKP class SU46](https://en.wikipedia.org/wiki/PKP_class_SU46) |
 | Sprinter unit | light | 1981–1998 (then the Light diesel unit) | farming supply level 29 | diesel | 120 km/h | 2 s | 3 | $88,000 | 0.63 diesel fuel | 100 cells | [British Rail Class 150](https://en.wikipedia.org/wiki/British_Rail_Class_150) |
-| High-speed electric | express | 1985 on | passengers supply level 29 | electric | 300 km/h | 6 s | 8 + dining car | $871,000 | 1.3 electricity | - | [ICE 1](https://en.wikipedia.org/wiki/ICE_1) |
+| High-speed electric | express | 1985 on | passengers supply level 29 | electric | 300 km/h | 6 s | 8 + dining car | $871,000 | 1.3 electricity | - | [TGV](https://en.wikipedia.org/wiki/TGV), [N700 series Shinkansen](https://en.wikipedia.org/wiki/N700_series_Shinkansen), [500 series Shinkansen](https://en.wikipedia.org/wiki/500_series_Shinkansen) |
 | Twin-unit diesel | heavy freight | 1988–2039 (then the Super-heavy diesel) | oil and fuel supply level 29 | diesel | 100 km/h | 28 s | 10 | $396,000 | 1 diesel fuel | 150 cells | [GE Dash 9-44CW](https://en.wikipedia.org/wiki/GE_Dash_9-44CW) |
 | Modern electric | general | 1992 on | copper and rubber supply level 29 | electric | 200 km/h | 4 s | 8 | $369,000 | 1.2 electricity | - | [DB Class 101](https://en.wikipedia.org/wiki/DB_Class_101) |
 | Light diesel unit | light | 1998 on | farming supply level 31 | diesel | 120 km/h | 1.5 s | 4 | $129,000 | 0.63 diesel fuel | 120 cells | [Alstom Coradia LINT](https://en.wikipedia.org/wiki/Alstom_Coradia_LINT) |

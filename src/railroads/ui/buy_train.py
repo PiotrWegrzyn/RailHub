@@ -8,6 +8,7 @@ it; it sets off at once and the screen closes."""
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from typing import Protocol
 
 from imgui_bundle import hello_imgui, imgui
 from imgui_bundle import icons_fontawesome_4 as fa
@@ -24,6 +25,7 @@ from railroads.sim.trains import (
 from railroads.ui import kit, palette
 from railroads.ui.iso_camera import Vec2
 from railroads.ui.ornate import begin_ornate, end_ornate, spaced, spaced_text
+from railroads.ui.pixel.trains import liveries_of
 from railroads.ui.spotlight import spot
 from railroads.ui.theme import (
     BRASS,
@@ -72,9 +74,17 @@ FIGURE_ICONS = {
 PICTURE_BACK = (0.08, 0.07, 0.06, 1.0)
 PAGE_COLOURS[PICTURE_BACK] = palette.from_hex("#DDD0BC")
 
-# An engine's picture (railroads.ui.pixel.train_layer.engine_picture) as a texture drawn so many
-# times as fine each way, and its size in the sprite sheet's pixels.
-type EnginePicture = Callable[[str, int], tuple[imgui.ImTextureRef, Vec2]]
+
+class EnginePicture(Protocol):
+    """An engine's picture (railroads.ui.pixel.train_layer.engine_picture) as a texture drawn
+    so many times as fine each way, in its own look or one of its other liveries, and its size
+    in the sprite sheet's pixels."""
+
+    def __call__(
+        self, name: str, times: int, livery: str | None = None
+    ) -> tuple[imgui.ImTextureRef, Vec2]: ...
+
+
 # The engines on sale grouped by what they are for, and an engine's tooltip.
 type EngineGroups = list[tuple[Kind, list[str]]]
 type Summary = Callable[[Engine, float], str]
@@ -318,6 +328,7 @@ class BuyScreen:
         where it comes from."""
         engine = ENGINES[name]
         BuyScreen._draw_picture(name, picture)
+        BuyScreen._draw_looks(name, picture)
         imgui.spacing()
         draw_list = imgui.get_window_draw_list()
         at = imgui.get_cursor_screen_pos()
@@ -345,6 +356,26 @@ class BuyScreen:
         imgui.spacing()
         kit.section("Where it comes from")
         _draw_tiles(origin, width)
+
+    @staticmethod
+    def _draw_looks(name: str, picture: EnginePicture) -> None:
+        """Under the picture of an engine that comes in more than one look, each look small over
+        the share of its trains that wear it."""
+        looks = liveries_of(name)
+        if len(looks) < 2:
+            return
+        draw_list = imgui.get_window_draw_list()
+        line = imgui.get_text_line_height()
+        for k, (livery, share) in enumerate(looks):
+            if k:
+                imgui.same_line(0, FIGURE_GAP)
+            low = imgui.get_cursor_screen_pos()
+            _draw_thumb(draw_list, name, picture, (low.x, low.y), livery)
+            label = f"{share:.0%}"
+            left = low.x + (THUMB[0] - imgui.calc_text_size(label).x) / 2
+            draw_list.add_text((left, low.y + THUMB[1] + 2), color_u32(TEXT_DIM), label)
+            imgui.dummy((THUMB[0], THUMB[1] + line + 4))
+            tip("Each train comes in one of these looks, picked by its name, and keeps it")
 
     @staticmethod
     def _draw_picture(name: str, picture: EnginePicture) -> None:
@@ -398,14 +429,21 @@ def off_sale(railway: Railway, name: str, short: bool = False) -> str:
 
 
 def _draw_thumb(
-    draw_list: imgui.ImDrawList, name: str, picture: EnginePicture, low: tuple[float, float]
+    draw_list: imgui.ImDrawList,
+    name: str,
+    picture: EnginePicture,
+    low: tuple[float, float],
+    livery: str | None = None,
 ) -> None:
-    """An engine's picture shrunk to fit THUMB at a place on the screen, on a beige ground."""
+    """An engine's picture, in its own look or another `livery`, shrunk to fit THUMB at a place
+    on the screen, on a beige ground."""
     draw_list.add_rect_filled(
         low, (low[0] + THUMB[0], low[1] + THUMB[1]), color_u32(palette.BEIGE), 5.0
     )
     density = max(1, round(imgui.get_io().display_framebuffer_scale.x))
-    texture, (width, height) = picture(name, density)
+    texture, (width, height) = (
+        picture(name, density) if livery is None else picture(name, density, livery)
+    )
     scale = min((THUMB[0] - 6) / width, (THUMB[1] - 4) / height)
     left = low[0] + (THUMB[0] - width * scale) / 2
     top = low[1] + (THUMB[1] - height * scale) / 2

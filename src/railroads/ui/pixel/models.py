@@ -196,8 +196,9 @@ class Model:
     ) -> None:
         """A box far out; up close the same box with its top edges rounded `round` over and its
         upright corners and ends' top edges cut back a little, like a pressed or planked body,
-        and with `longest` its faces cut into lengths no longer than that along the track, so
-        what lies on its top, such as a load, is painted after the part it lies on."""
+        and with `longest` its top cut into lengths no longer than that along the track, so what
+        lies on it, such as a load, is painted after the part it lies on. Its upright sides stay
+        whole, so what is painted on them, such as lettering, lies on one face."""
         if self.skipping:
             return
         with self.coarse():
@@ -213,7 +214,8 @@ class Model:
         full = _rounded_section(v0, v1, z0, z1, r)
         sections = [
             (u0, _rounded_section(v0 + cut, v1 - cut, z0, z1 - cut, r)),
-            *((u0 + cut + span * k / count, full) for k in range(count + 1)),
+            (u0 + cut, full),
+            (u1 - cut, full),
             (u1, _rounded_section(v0 + cut, v1 - cut, z0, z1 - cut, r)),
         ]
         with self.fine():
@@ -221,8 +223,12 @@ class Model:
                 for (va0, za0), (va1, za1), (vb0, zb0), (vb1, zb1) in zip(
                     pa, pa[1:], pb, pb[1:], strict=False
                 ):
-                    corners = [(ua, va0, za0), (ua, va1, za1), (ub, vb1, zb1), (ub, vb0, zb0)]
-                    self.faces.append(Face(corners, color, _normal(corners, middle)))
+                    upright = abs(za1 - za0) > abs(va1 - va0)
+                    pieces = count if pa is pb and not upright else 1
+                    for k in range(pieces):
+                        a, b = ua + (ub - ua) * k / pieces, ua + (ub - ua) * (k + 1) / pieces
+                        corners = [(a, va0, za0), (a, va1, za1), (b, vb1, zb1), (b, vb0, zb0)]
+                        self.faces.append(Face(corners, color, _normal(corners, middle)))
             for end, out in ((u0, -1.0), (u1, 1.0)):
                 points = next(points for at, points in sections if at == end)
                 self.faces.append(Face([(end, a, b) for a, b in points], color, (out, 0.0, 0.0)))
