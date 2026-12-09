@@ -278,7 +278,7 @@ class TrainsWindow:
         bought = self.buy.draw(
             railway,
             engines_by_kind(railway.engines()),
-            locked_engines(railway),
+            all_engines(),
             engine_summary,
             picture,
         )
@@ -1476,13 +1476,12 @@ class TrainsWindow:
         return asked
 
 
-def locked_engines(railway: Railway) -> list[tuple[Kind, list[str]]]:
-    """The engines not on sale yet, grouped by what they are for, each group in the order they
-    come on sale."""
-    locked = [name for name in ENGINES if not railway.engine_open(name)]
+def all_engines() -> list[tuple[Kind, list[str]]]:
+    """Every engine in the game, grouped by what they are for, each group in the order they were
+    first built."""
     return [
         (kind, sorted(group, key=lambda name: (ENGINES[name].year, name)))
-        for kind, group in engines_by_kind(locked)
+        for kind, group in engines_by_kind(list(ENGINES))
     ]
 
 
