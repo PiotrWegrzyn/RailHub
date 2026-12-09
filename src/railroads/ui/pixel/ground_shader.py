@@ -220,6 +220,7 @@ class GroundShader:
         self._table = _floats(NOISE_TABLE)
         self._rasters = _floats(heights.rasters)
         self._beds = 0
+        self._terraces = 0
         self._relief = RenderTarget(floats=True)
         self._lit = RenderTarget(floats=True)
         self._art = RenderTarget()
@@ -306,9 +307,20 @@ class GroundShader:
         )
         self.cells_version = version
 
-    def set_bed(self, bed: tuple[FloatArray, FloatArray] | None, version: int) -> None:
-        """Takes the bed graded for track (Elevation.bed), or None where no track is, with the
-        number of times the ground has been graded."""
+    def set_bed(
+        self,
+        bed: tuple[FloatArray, FloatArray] | None,
+        version: int,
+        terraces: FloatArray | None = None,
+    ) -> None:
+        """Takes the bed graded for track (Elevation.bed), or None where no track is, and the
+        terraces of buildings in the mountains (Elevation.terraces), with the number of times
+        the ground has been graded."""
+        if self._terraces:
+            GL.glDeleteTextures(1, [self._terraces])
+        if terraces is None:
+            terraces = np.full(self._shape, relief.NO_TERRACE, dtype=np.float32)
+        self._terraces = _floats(terraces)
         hills = self._heights.hills
         beds = np.zeros((*hills.shape, 4), dtype=np.float32)
         beds[..., 0] = hills
@@ -393,8 +405,10 @@ class GroundShader:
             "table": ("1i", (0,)),
             "heights": ("1i", (1,)),
             "beds": ("1i", (2,)),
+            "terraces": ("1i", (3,)),
+            "cells_size": ("2i", (self._shape[1], self._shape[0])),
         }
-        inputs = (self._table, self._rasters, self._beds)
+        inputs = (self._table, self._rasters, self._beds, self._terraces)
         self._run(self._relief, self._programs.relief, uniforms, inputs)
         uniforms = self._ground_uniforms(view) | {"relief_origin": ("2i", relief_origin)}
         self._run(self._lit, self._programs.ground, uniforms, self._inputs())
@@ -495,8 +509,10 @@ class GroundShader:
             "table": ("1i", (0,)),
             "heights": ("1i", (1,)),
             "beds": ("1i", (2,)),
+            "terraces": ("1i", (3,)),
+            "cells_size": ("2i", (self._shape[1], self._shape[0])),
         }
-        inputs = (self._table, self._rasters, self._beds)
+        inputs = (self._table, self._rasters, self._beds, self._terraces)
         self._run(self._chunk_relief, self._programs.relief, uniforms, inputs)
         size = self._wooded.size
         trees = _near(self._trees, woods_origin, size, TREE_SHADE_REACH)
@@ -616,7 +632,7 @@ class GroundShader:
         )
 
     def _inputs(self) -> tuple[int, ...]:
-        return self._cells, self._light, self._table, self._relief.texture
+        return self._cells, self._light, self._table, self._relief.texture, self._terraces
 
     def _plane_uniforms(self) -> dict[str, tuple[str, tuple]]:
         (a, b), (c, d) = np.linalg.inv(self._projection.matrix)
@@ -637,6 +653,7 @@ class GroundShader:
             "light": ("1i", (1,)),
             "table": ("1i", (2,)),
             "relief": ("1i", (3,)),
+            "terraces": ("1i", (4,)),
         }
 
     def _run(
