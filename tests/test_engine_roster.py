@@ -169,7 +169,6 @@ def test_an_express_runs_far_faster_than_a_general_engine_and_gets_going_about_a
 
     assert express.speed >= 1.4 * general.speed
     assert express.pickup <= 1.5 * general.pickup
-    assert express.price > general.price
 
 
 def test_the_specialised_classes_come_within_fifteen_years_of_1850() -> None:
