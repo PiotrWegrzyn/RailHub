@@ -567,25 +567,23 @@ P, L, G, H, X = Kind.PIONEER, Kind.LIGHT, Kind.GENERAL, Kind.HEAVY, Kind.EXPRESS
 DIESEL, ELECTRIC, MAGLEV = Power.DIESEL, Power.ELECTRIC, Power.MAGLEV
 ENGINES: dict[str, Engine] = {
     "penydarren": Engine(
-        "Penydarren steam wagon", 1804, 0.25, 1, 1_000.0, P, pickup=45.0, tank=4.0, pull=7.0
+        "Penydarren steam wagon", 1804, 0.25, 1, 460.0, P, pickup=45.0, tank=4.0, pull=7.0
     ),
-    "catch_me": Engine(
-        "Catch Me Who Can", 1808, 0.2, 1, 1_500.0, P, pickup=43.0, tank=5.0, pull=7.0
-    ),
-    "salamanca": Engine("Salamanca", 1812, 0.2, 1, 2_000.0, P, pickup=42.0, tank=6.0, pull=7.0),
+    "catch_me": Engine("Catch Me Who Can", 1808, 0.2, 1, 690.0, P, pickup=43.0, tank=5.0, pull=7.0),
+    "salamanca": Engine("Salamanca", 1812, 0.2, 1, 920.0, P, pickup=42.0, tank=6.0, pull=7.0),
     "puffing_billy": Engine(
-        "Puffing Billy", 1815, 0.25, 1, 2_500.0, P, pickup=40.0, tank=7.0, pull=7.0
+        "Puffing Billy", 1815, 0.25, 1, 1_150.0, P, pickup=40.0, tank=7.0, pull=7.0
     ),
-    "locomotion": Engine("Locomotion", 1820, 0.3, 2, 4_000.0, P, pickup=38.0, tank=8.0, pull=14.0),
-    "rocket": Engine("Rocket", 1826, 0.4, 2, 6_000.0, P, pickup=36.0, tank=10.0, pull=8.0),
-    "lion": Engine("Lion", 1834, 0.45, 2, 8_000.0, P, pickup=35.0, tank=12.0, pull=14.0),
-    "tank": Engine("Tank engine", 1837, 0.4, 2, 3_000.0, L, pickup=3.0, tank=13.0, pull=17.0),
+    "locomotion": Engine("Locomotion", 1820, 0.3, 2, 1_840.0, P, pickup=38.0, tank=8.0, pull=14.0),
+    "rocket": Engine("Rocket", 1826, 0.4, 2, 2_760.0, P, pickup=36.0, tank=10.0, pull=8.0),
+    "lion": Engine("Lion", 1834, 0.45, 2, 3_680.0, P, pickup=35.0, tank=12.0, pull=14.0),
+    "tank": Engine("Tank engine", 1837, 0.4, 2, 2_400.0, L, pickup=3.0, tank=13.0, pull=17.0),
     "planet": Engine(
         "Planet steam engine", 1840, 0.5, 3, TRAIN_PRICE, G, pickup=12.0, tank=21.0, pull=30.0
     ),
-    "goods": Engine("Goods engine", 1853, 0.35, 4, 15_000.0, H, pickup=50.0, tank=20.0, pull=55.0),
+    "goods": Engine("Goods engine", 1853, 0.35, 4, 12_000.0, H, pickup=50.0, tank=20.0, pull=55.0),
     "american": Engine(
-        "American 4-4-0", 1856, 0.7, 4, 15_000.0, G, pickup=11.0, tank=25.0, wood=True, pull=35.0
+        "American 4-4-0", 1856, 0.7, 4, 13_000.0, G, pickup=11.0, tank=25.0, wood=True, pull=35.0
     ),
     "single": Engine(
         "Single-driver express",
@@ -648,7 +646,7 @@ ENGINES: dict[str, Engine] = {
         fare=2.0,
     ),
     "interurban": Engine(
-        "Interurban car", 1902, 0.9, 2, 20_000.0, L, ELECTRIC, pickup=1.5, railcar=True, pull=95.0
+        "Interurban car", 1902, 0.9, 2, 10_000.0, L, ELECTRIC, pickup=1.5, railcar=True, pull=95.0
     ),
     "mallet": Engine(
         "Mallet articulated", 1905, 0.6, 6, 200_000.0, H, pickup=40.0, tank=50.0, pull=195.0
@@ -657,7 +655,7 @@ ENGINES: dict[str, Engine] = {
         "Pacific engine", 1910, 1.0, 5, 135_000.0, G, pickup=9.0, tank=50.0, pull=100.0
     ),
     "boxcab": Engine(
-        "Boxcab electric", 1925, 1.6, 5, 270_000.0, G, ELECTRIC, pickup=6.0, pull=100.0
+        "Boxcab electric", 1925, 1.6, 5, 130_000.0, G, ELECTRIC, pickup=6.0, pull=100.0
     ),
     "railbus": Engine(
         "Railbus",
@@ -846,7 +844,7 @@ ENGINES: dict[str, Engine] = {
         2002,
         500.0 / KMH_PER_SPEED,
         10,
-        10_000_000.0,
+        6_800_000.0,
         X,
         MAGLEV,
         pickup=5.0,

@@ -1,26 +1,32 @@
 """What a station holds: goods trains brought, waiting to be handed out, its stockpile of spare
-goods from around it and passengers and mail waiting for trains, and goods reserved for the
-player's trains, which it never hands out: the player's part of what their buildings with
-reserved goods make, and of what any of their buildings make while a train waits here to load
-it (railroads.sim.economy). The station holds up to STOCKPILE
-of each kind of freight, gathered and brought together, so one good piling up leaves the others
-their room, and WAITING passengers and mail, who wait only a month before the next month's come
-in their place. Each storage upgrade adds STORAGE_STEP to every kind of
-freight and WAITING_STEP to the passengers and mail."""
+goods from around it and passengers and mail waiting for trains, and goods reserved for the player's
+trains, which it never hands out: the player's part of what their buildings with reserved goods
+make, and of what any of their buildings make while a train waits here to load it
+(railroads.sim.economy). The station holds each good, gathered and brought together, up to its cars'
+worth: LEVEL_CARS cars for each of its levels and what its storage upgrades add (storage_cars), each
+car one of the era's cars for that good (railroads.sim.trains.car_size), so one good piling up
+leaves the others their room and stations hold more as bigger cars come in. Passengers and mail
+count the same way in coaches and mail vans, and wait only a month before the next month's come in
+their place."""
 
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 
 from railroads.sim.clock import QUARTER
 from railroads.sim.goods import TRAVELLERS, Good
-from railroads.sim.trains import Parcels, take_parcels
+from railroads.sim.trains import BASE_GENERATION, Parcels, car_size, take_parcels
 
-# Most of each kind of freight a station holds, and most passengers, and mail, waiting there.
-STOCKPILE = 500.0
-WAITING = 100.0
-# What each storage upgrade adds to them.
-STORAGE_STEP = 250
-WAITING_STEP = 500
+# How many cars of each good a station holds for each of its levels, and each of its first
+# STORAGE_STEP storage upgrades adds; every STORAGE_STEP upgrades after add a car more each.
+LEVEL_CARS = 5
+STORAGE_CARS = 2
+STORAGE_STEP = 3
+
+
+def storage_cars(upgrade: int) -> int:
+    """How many cars of each good a station's storage upgrade adds, the first counted as 0:
+    STORAGE_CARS for the first STORAGE_STEP, then a car more for every STORAGE_STEP after."""
+    return STORAGE_CARS + upgrade // STORAGE_STEP
 
 
 @dataclass
@@ -34,11 +40,9 @@ class StationGoods:
     storage: int = 0
     # Where each good trains brought came from.
     origins: dict[Good, Parcels] = field(default_factory=dict)
-    # Room the station's warehouse adds to its stockpile (railroads.sim.facilities).
-    extra_room: float = 0.0
-    # The storage steps raising the station's level has added, which don't make bought storage
-    # dearer.
-    level_steps: int = 0
+    # The station's level and the generation of the era's cars, which its room is counted in.
+    level: int = 1
+    generation: int = BASE_GENERATION
     # What came to the station in each of the last QUARTER months, the latest last: the freight
     # it gathered and the passengers and mail who came to wait.
     months_got: list[dict[Good, float]] = field(default_factory=list)
@@ -58,14 +62,22 @@ class StationGoods:
         return total
 
     @property
-    def limit(self) -> float:
-        """The most of each kind of freight the station holds."""
-        return STOCKPILE + STORAGE_STEP * (self.storage + self.level_steps) + self.extra_room
+    def cars(self) -> int:
+        """How many cars of each good the station holds."""
+        return LEVEL_CARS * self.level + sum(storage_cars(n) for n in range(self.storage))
 
     @property
-    def waiting_limit(self) -> float:
-        """The most passengers, and the most mail, that wait here."""
-        return WAITING + WAITING_STEP * (self.storage + self.level_steps)
+    def next_storage(self) -> int:
+        """How many cars of each good the station's next storage upgrade adds."""
+        return storage_cars(self.storage)
+
+    def car(self, good: Good) -> float:
+        """How much of a good one car of the era carries."""
+        return car_size(good, self.generation)
+
+    def limit(self, good: Good) -> float:
+        """The most of a good the station holds: its cars' worth."""
+        return self.cars * self.car(good)
 
     def held(self, good: Good) -> float:
         """How much of a good the station holds, gathered and brought together."""
@@ -77,7 +89,7 @@ class StationGoods:
 
     def room(self, good: Good) -> float:
         """How much more of a kind of freight the station can take."""
-        return max(0.0, self.limit - self.held(good))
+        return max(0.0, self.limit(good) - self.held(good))
 
     def freight(self) -> dict[Good, float]:
         """Every kind of freight the station holds and how much, gathered and brought together:
@@ -91,12 +103,12 @@ class StationGoods:
 
     @property
     def fullest(self) -> tuple[Good | None, float]:
-        """The kind of freight the station holds most of, and how much; passengers and mail
-        wait apart."""
+        """The kind of freight that fills the most of its room at the station, and how much of
+        it the station holds; passengers and mail wait apart."""
         freight = {*self.stockpile, *self.brought, *self.reserved} - set(TRAVELLERS)
         if not freight:
             return None, 0.0
-        good = max(freight, key=lambda g: (self.held(g), g.value))
+        good = max(freight, key=lambda g: (self.held(g) / (self.limit(g) or 1.0), g.value))
         return good, self.held(good)
 
     def bring(self, good: Good, parcels: Parcels) -> None:
@@ -118,6 +130,6 @@ class StationGoods:
         return take_parcels(self.origins.setdefault(good, {}), amount, held)
 
     def board(self, good: Good, amount: float) -> None:
-        """Lets the month's passengers or mail come to the station to wait, up to its waiting
-        limit, in place of last month's: those no train took have gone their own way."""
-        self.stockpile[good] = min(self.waiting_limit, amount)
+        """Lets the month's passengers or mail come to the station to wait, up to its cars'
+        worth, in place of last month's: those no train took have gone their own way."""
+        self.stockpile[good] = min(self.limit(good), amount)

@@ -20,13 +20,7 @@ from railroads.sim.grids import Cell
 from railroads.sim.growth import Growth
 from railroads.sim.railway import CELLS_PER_MONTH, NO_TRACK_ON, Railway, trip_price
 from railroads.sim.routes import build_station, lay_route, plan_route
-from railroads.sim.station_goods import (
-    STOCKPILE,
-    STORAGE_STEP,
-    WAITING,
-    WAITING_STEP,
-    StationGoods,
-)
+from railroads.sim.station_goods import LEVEL_CARS, STORAGE_CARS, StationGoods
 from railroads.sim.station_trade import BY_WIRE
 from railroads.sim.trade import StationOrder
 from railroads.sim.trains import (
@@ -253,8 +247,8 @@ def test_a_station_hands_brought_goods_to_buildings_around_and_gathers_the_spare
     counts[BuildingKind.FLATS][6, 10] = 6
     counts[BuildingKind.LOGGING_CAMP][6, 25] = 1
     orders = {
-        (6, 11): StationOrder({Good.WHEAT: 20.0}, 0.0),
-        (6, 24): StationOrder({}, 50.0),
+        (6, 11): StationOrder({Good.WHEAT: 20.0}, dict.fromkeys(Good, 0.0)),
+        (6, 24): StationOrder({}, dict.fromkeys(Good, 50.0)),
     }
 
     trade = economy.trade(counts, orders)
@@ -459,9 +453,9 @@ def test_waiting_passengers_have_their_own_room_and_leave_freight_its_stockpile(
     goods = StationGoods()
     goods.stockpile[Good.COAL] = 40.0
 
-    goods.board(Good.PASSENGERS, 170.0)
+    goods.board(Good.PASSENGERS, 1_000.0)
 
-    assert goods.stockpile[Good.PASSENGERS] == WAITING
+    assert goods.stockpile[Good.PASSENGERS] == goods.limit(Good.PASSENGERS)
     assert goods.fullest == (Good.COAL, 40.0)
 
 
@@ -508,14 +502,14 @@ def test_a_station_rises_through_five_levels_for_50k_250k_1_5m_and_10m_reaching_
     assert railway.upgrade_price((6, 20)) is None
 
 
-def test_each_level_adds_as_much_room_as_two_storage_upgrades_without_making_them_dearer() -> None:
+def test_each_level_adds_five_cars_of_each_good_without_making_storage_dearer() -> None:
     _, railway = joined_stations()
     goods = railway.station_goods((6, 20))
-    before, price = goods.limit, railway.storage_price((6, 20))
+    before, price = goods.cars, railway.storage_price((6, 20))
 
     railway.upgrade((6, 20))
 
-    assert goods.limit == before + 2 * STORAGE_STEP
+    assert goods.cars == before + LEVEL_CARS
     assert railway.storage_price((6, 20)) == price
 
 
@@ -540,7 +534,7 @@ def test_without_the_cash_a_station_stays_as_it_is() -> None:
     assert railway.level((6, 20)) == 1
 
 
-def test_each_storage_upgrade_adds_to_each_good_and_to_the_waiting_room() -> None:
+def test_each_storage_upgrade_adds_two_cars_of_each_good() -> None:
     _, railway = joined_stations()
     cash = railway.finances.cash
 
@@ -548,10 +542,7 @@ def test_each_storage_upgrade_adds_to_each_good_and_to_the_waiting_room() -> Non
     railway.add_storage((6, 20))
 
     goods = railway.station_goods((6, 20))
-    assert (goods.limit, goods.waiting_limit) == (
-        STOCKPILE + 2 * STORAGE_STEP,
-        WAITING + 2 * WAITING_STEP,
-    )
+    assert goods.cars == LEVEL_CARS + 2 * STORAGE_CARS
     assert railway.finances.cash == cash - STORAGE_PRICE * (1 + STORAGE_GROWTH)
 
 
@@ -624,8 +615,9 @@ def test_a_mine_feeds_a_steel_mill_two_cells_off_and_the_station_gathers_the_res
 def test_a_train_unloads_only_what_fits_and_keeps_the_rest_aboard() -> None:
     _, railway = joined_stations()
     railway.station_goods((6, 3)).stockpile[Good.WHEAT] = 10.0
-    railway.station_goods((6, 20)).bring(Good.WHEAT, {(6, 3): STOCKPILE - 4.0})
-    railway.station_demand((6, 20)).capacity = {Need.FOOD: 2 * STOCKPILE}
+    limit = railway.station_goods((6, 20)).limit(Good.WHEAT)
+    railway.station_goods((6, 20)).bring(Good.WHEAT, {(6, 3): limit - 4.0})
+    railway.station_demand((6, 20)).capacity = {Need.FOOD: 2 * limit}
     train = railway.buy()
     assert train is not None
     train.stops = [
@@ -636,7 +628,7 @@ def test_a_train_unloads_only_what_fits_and_keeps_the_rest_aboard() -> None:
     railway.run(0.01)
     railway.run(80 / CELLS_PER_MONTH)
 
-    assert railway.station_goods((6, 20)).held(Good.WHEAT) <= STOCKPILE
+    assert railway.station_goods((6, 20)).held(Good.WHEAT) <= limit
     assert [car.load for car in train.cars] == [pytest.approx(6.0)]
     assert railway.finances.month["cargo"] == 0.0
 
@@ -752,21 +744,23 @@ def test_a_train_can_turn_round_at_a_station_it_passes_through() -> None:
     assert railway.network._exits((6, 3), None) == exits
 
 
-def test_a_station_holds_five_hundred_of_each_good_counting_what_trains_brought() -> None:
+def test_a_station_holds_five_cars_of_each_good_counting_what_trains_brought() -> None:
     goods = StationGoods()
     goods.stockpile[Good.COAL] = 300.0
-    goods.brought[Good.COAL] = 200.0
+    goods.brought[Good.COAL] = 5 * goods.car(Good.COAL) - 300.0
     goods.stockpile[Good.WHEAT] = 120.0
 
     rooms = (goods.room(Good.COAL), goods.room(Good.WHEAT), goods.room(Good.PLANKS))
 
-    assert rooms == (0.0, 380.0, 500.0)
+    assert rooms == (0.0, 5 * goods.car(Good.WHEAT) - 120.0, 5 * goods.car(Good.PLANKS))
 
 
 def test_a_train_unloads_a_good_at_a_station_full_of_another() -> None:
     _, railway = joined_stations()
     railway.station_goods((6, 3)).stockpile[Good.WHEAT] = 10.0
-    railway.station_goods((6, 20)).stockpile[Good.COAL] = STOCKPILE
+    railway.station_goods((6, 20)).stockpile[Good.COAL] = railway.station_goods((6, 20)).limit(
+        Good.COAL
+    )
     railway.station_demand((6, 20)).capacity = {Need.FOOD: 200.0}
     train = railway.buy()
     assert train is not None
@@ -993,3 +987,16 @@ def test_a_train_whose_way_ahead_is_taken_up_with_no_other_stands_and_says_there
 
     assert train.along == standing
     assert train.status == NO_TRACK_ON
+
+
+def test_a_station_holds_more_of_each_good_once_the_era_brings_bigger_cars() -> None:
+    _, railway = joined_stations()
+    railway.year = 1850
+    before = railway.station_goods((6, 20)).limit(Good.COAL), railway.car_capacity(Good.COAL)
+
+    railway.year = 1960
+    after = railway.station_goods((6, 20)).limit(Good.COAL), railway.car_capacity(Good.COAL)
+
+    assert before == (5 * before[1], before[1])
+    assert after == (5 * after[1], after[1])
+    assert after[1] > before[1]

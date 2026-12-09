@@ -75,6 +75,9 @@ The ideas every change to the game should follow.
   first, buildings as near sharing by how short they are, but without the falloff within its
   delivery reach. Where a starving building stands decides whether it is fed.
 - A station not joined by track to another station gathers and hands out nothing.
+- A station holds each good up to its cars' worth: 5 cars of it for each level and 2 for each of
+  its first three storage upgrades, a car more for every three after (3, then 4), counted in the
+  era's cars for that good, so stations hold more as cars grow.
 - The player can buy shares of buildings, a thousand to a building, traded 100, 200 or 600 at a
   time. With 60% of a building's shares the player controls it: a big gold dollar hangs over it and
   only then do limestone and machinery work on it, on all of it; more
@@ -282,6 +285,11 @@ The ideas every change to the game should follow.
 - Each generation and kind of engine is a trade-off with strengths and weaknesses; no option is
   pointless.
 - New technology comes in big price steps, three times the price each generation.
+- An engine from the Planet on costs no more than $2 a point of its power: its pull times its
+  cars squared times the mean of its top speed and its speed pulling all it can, over what a cell
+  costs it to run, times 1.6 for every generation of cars it pulls and a fifth more for an
+  express. An electric's cost of a cell is a third of the upkeep of a cell of double electric
+  track.
 - Fuel prices rise by themselves as demand for fuel grows; only station upkeep rises by a fixed 2%
   a year.
 - Bigger things cost disproportionately more to keep: a station's upkeep doubles with each level

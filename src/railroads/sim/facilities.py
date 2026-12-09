@@ -9,8 +9,7 @@ the station itself and take no room on the map:
 - a sand tower, standing by the engine shed it needs (BY_SHED), lets them pick up speed in
   SAND_TOWER_PICKUP of the time;
 - a post office, a refreshment room and cattle pens make what is delivered at the station pay
-  more (PAYS_MORE): mail, passengers and livestock;
-- a warehouse adds WAREHOUSE_ROOM to the room for every kind of freight.
+  more (PAYS_MORE): mail, passengers and livestock.
 
 Putting one up costs PRICE_MONTHS of the good it uses at the market price (price), and then each
 uses that good every month (USES) and costs what that much of it fetches on the market
@@ -29,7 +28,6 @@ from railroads.sim.station_goods import StationGoods
 __all__ = ["Facility"]
 
 SAND_TOWER_PICKUP = 0.5
-WAREHOUSE_ROOM = 500.0
 REACH = 2
 DELIVERED_SHARE = 0.5
 # How many months of what a facility uses putting it up costs.
@@ -49,7 +47,6 @@ USES: Mapping[Facility, tuple[Good, float]] = MappingProxyType(
         Facility.POST_OFFICE: (Good.PAPER, 3.0),
         Facility.REFRESHMENT_ROOM: (Good.COFFEE, 2.0),
         Facility.CATTLE_PENS: (Good.WHEAT, 10.0),
-        Facility.WAREHOUSE: (Good.BRICKS, 1.0),
     }
 )
 # The level a station must be raised to before each facility can go up beside it.
@@ -60,7 +57,6 @@ LEVEL: Mapping[Facility, int] = MappingProxyType(
         Facility.POST_OFFICE: 1,
         Facility.REFRESHMENT_ROOM: 1,
         Facility.CATTLE_PENS: 1,
-        Facility.WAREHOUSE: 1,
     }
 )
 

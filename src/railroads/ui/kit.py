@@ -43,7 +43,15 @@ from railroads.ui.palette import (
     WALNUT,
 )
 from railroads.ui.sound import play
-from railroads.ui.theme import Rgba, enter_page, leave_page, rgba_u32, tip
+from railroads.ui.theme import (
+    Rgba,
+    draw_wagon,
+    enter_page,
+    leave_page,
+    rgba_u32,
+    tip,
+    wagon_height,
+)
 
 # Sizes: the round buttons, the tile with the window's icon, how far apart the flutes are, the
 # rounding of the window, its page and buttons, how far a drawer stands from its window, and how
@@ -718,10 +726,12 @@ def chip(text: str, what: str = "") -> None:
         tip(what)
 
 
-def stat_tile(icon: str, label: str, value: str, width: float, what: str = "") -> None:
+def stat_tile(
+    icon: str, label: str, value: str, width: float, what: str = "", wagons: bool = False
+) -> None:
     """A figure on a small card `width` wide: a round gunmetal pad with its icon, its label small
-    and greyish over its value in ink, cut short at the card's edge, all of it and `what` it
-    means on hover."""
+    and greyish over its value in ink, cut short at the card's edge, followed by the wagon if it
+    counts `wagons`, all of it and `what` it means on hover."""
     line = imgui.get_text_line_height()
     height = 2 * line + 16
     low = imgui.get_cursor_screen_pos()
@@ -739,10 +749,14 @@ def stat_tile(icon: str, label: str, value: str, width: float, what: str = "") -
     draw.push_clip_rect((left, low.y), (high[0] - 6, high[1]), True)
     draw.add_text((left, low.y + 7), rgba_u32(MUTED), label)
     draw.add_text((left, low.y + 9 + line), rgba_u32(INK), value)
+    if wagons:
+        x = left + imgui.calc_text_size(value).x + 5
+        top = low.y + 9 + line + (line - wagon_height(WAGON_WIDTH)) / 2 + 1
+        draw_wagon(draw, (x, top), WAGON_WIDTH)
     draw.pop_clip_rect()
     if imgui.is_item_hovered():
         imgui.begin_tooltip()
-        imgui.text(f"{label}: {value}")
+        imgui.text(f"{label}: {value}{' cars' if wagons else ''}")
         if what:
             imgui.push_text_wrap_pos(imgui.get_font_size() * 30)
             imgui.text_disabled(what)
@@ -798,3 +812,61 @@ def arrow_row(label: str, key: str, trailing: str = "", opened: bool = False) ->
     if not opened:
         draw.add_line((low.x, high[1]), high, rgba_u32(HAIRLINE), 1.0)
     return clicked
+
+
+def toggle(label: str, on: bool, what: str = "") -> bool:
+    """A pill on the line turning something on and off: beige with a bronze rim and a tick while
+    on, plain with a hairline rim while off, saying `what` it does on hover; returns whether it
+    was clicked."""
+    text = f"{fa.ICON_FA_CHECK}  {label}" if on else label
+    size = imgui.calc_text_size(text)
+    pad = 10.0
+    height = imgui.get_frame_height()
+    low = imgui.get_cursor_screen_pos()
+    clicked = imgui.invisible_button(f"##toggle {label}", (size.x + 2 * pad, height))
+    hovered = imgui.is_item_hovered()
+    high = (low.x + size.x + 2 * pad, low.y + height)
+    draw = imgui.get_window_draw_list()
+    face = BEIGE if on else TRACK if hovered else FACE
+    draw.add_rect_filled(low, high, rgba_u32(face), height / 2)
+    rim = BRONZE if on else HAIRLINE
+    draw.add_rect(low, high, rgba_u32(rim), height / 2, thickness=1.5)
+    ink = INK if on or hovered else MUTED
+    draw.add_text((low.x + pad, low.y + (height - size.y) / 2), rgba_u32(ink), text)
+    if what:
+        tip(what)
+    if clicked:
+        play("press")
+    return clicked
+
+
+# How wide the wagon standing for a car's worth of room is beside text.
+WAGON_WIDTH = 18.0
+
+
+def wagon_mark(width: float = WAGON_WIDTH) -> None:
+    """The wagon standing for a car's worth of room, as an item on the line, level with the text
+    beside it."""
+    line = imgui.get_text_line_height()
+    low = imgui.get_cursor_screen_pos()
+    imgui.dummy((width, line))
+    height = wagon_height(width)
+    draw_wagon(imgui.get_window_draw_list(), (low.x, low.y + (line - height) / 2 + 1), width)
+
+
+def wagon_room() -> str:
+    """The spaces a button's label leaves for wagon_after to draw the wagon in."""
+    space = imgui.calc_text_size(" ").x or 1.0
+    return " " * int((WAGON_WIDTH + 16) // space + 1)
+
+
+def wagon_after(before: str, label: str) -> None:
+    """The wagon drawn into the room wagon_room left for it in the last button's `label`, right
+    after the part `before` it."""
+    low, high = imgui.get_item_rect_min(), imgui.get_item_rect_max()
+    text = imgui.calc_text_size(label).x
+    start = max(low.x + (high.x - low.x - text) / 2, low.x + BUTTON_PADDING[0])
+    x = start + imgui.calc_text_size(before).x + 4
+    height = wagon_height(WAGON_WIDTH)
+    draw = imgui.get_window_draw_list()
+    draw_wagon(draw, (x, low.y + (high.y - low.y - height) / 2 + 1), WAGON_WIDTH)

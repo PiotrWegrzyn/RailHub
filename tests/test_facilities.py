@@ -7,7 +7,6 @@ from railroads.sim.facilities import (
     DELIVERED_SHARE,
     PRICE_MONTHS,
     USES,
-    WAREHOUSE_ROOM,
     Facility,
     monthly_cost,
 )
@@ -175,16 +174,6 @@ def test_a_post_office_makes_mail_delivered_there_pay_half_as_much_again() -> No
     factors = (railway.facility_pay(STATION, Good.MAIL), railway.facility_pay(STATION, Good.COAL))
 
     assert factors == (pytest.approx(1.5), 1.0)
-
-
-def test_a_warehouse_gives_every_good_more_room() -> None:
-    _, railway = joined_stations()
-    before = railway.station_goods(STATION).limit
-
-    railway.put_up(STATION, Facility.WAREHOUSE)
-
-    after = railway.station_goods(STATION).limit
-    assert after == pytest.approx(before + WAREHOUSE_ROOM)
 
 
 def test_no_station_or_platform_goes_up_on_an_engine_shed() -> None:
