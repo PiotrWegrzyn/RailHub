@@ -102,7 +102,9 @@ def test_the_buy_button_stays_at_the_top_while_a_long_list_of_trains_scrolls(
     assert scrolls[-1] == 0.0
 
 
-def picture(_: str, __: int) -> tuple[imgui.ImTextureRef, tuple[float, float]]:
+def picture(
+    _: str, __: int, ___: str | None = None
+) -> tuple[imgui.ImTextureRef, tuple[float, float]]:
     return imgui.ImTextureRef(1), (40.0, 20.0)
 
 
