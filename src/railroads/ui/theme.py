@@ -6,9 +6,11 @@ in brass or light text there shows in bronze or ink."""
 import colorsys
 import json
 import math
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass
 from functools import cache
+from pathlib import Path
 
 import numpy as np
 from imgui_bundle import hello_imgui, imgui
@@ -258,6 +260,53 @@ LIST_TABLE_FLAGS = (
     | imgui.TableFlags_.scroll_y.value
     | imgui.TableFlags_.sizing_fixed_fit.value
 )
+
+
+FONTS_DIR = Path(__file__).parent / "fonts"
+# The game's letters: Bitter, a slab serif, in a regular cut and a bold one (src/railroads/ui/
+# fonts/, made by tools/build_fonts.py), at the size that keeps lines as long as hello_imgui's
+# DroidSans at 15 did.
+FONT_REGULAR = "Bitter-Regular.ttf"
+FONT_BOLD = "Bitter-Bold.ttf"
+FONT_SIZE = 14.5
+# hello_imgui's own fonts merged behind each cut: DroidSans for the few Greek and Cyrillic place
+# names Bitter lacks, and the Font Awesome 4 icons the windows use.
+FALLBACK_FONTS = ("fonts/DroidSans.ttf", "fonts/fontawesome-webfont.ttf")
+
+_bold: imgui.ImFont | None = None
+
+
+def _load_cut(name: str) -> imgui.ImFont:
+    """One cut of the game's letters, with the fallback fonts merged behind it."""
+    own = hello_imgui.FontLoadingParams(inside_assets=False)
+    font = hello_imgui.load_font(str(FONTS_DIR / name), FONT_SIZE, own)
+    for fallback in FALLBACK_FONTS:
+        merged = hello_imgui.FontLoadingParams(merge_to_last_font=True)
+        hello_imgui.load_font(fallback, FONT_SIZE, merged)
+    return font
+
+
+def load_fonts() -> None:
+    """The runner's callback for its fonts: the regular cut first, which makes it the default,
+    then the bold one."""
+    global _bold
+    _load_cut(FONT_REGULAR)
+    _bold = _load_cut(FONT_BOLD)
+
+
+def bold_font() -> imgui.ImFont:
+    """The bold cut, or the font in use where none was loaded (tests)."""
+    return _bold if _bold is not None else imgui.get_font()
+
+
+@contextmanager
+def bold() -> Iterator[None]:
+    """Text drawn inside it in the bold cut, at the size in use."""
+    imgui.push_font(bold_font(), 0.0)
+    try:
+        yield
+    finally:
+        imgui.pop_font()
 
 
 def apply_theme() -> None:

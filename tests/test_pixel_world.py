@@ -62,6 +62,7 @@ from railroads.ui.pixel.world import (
     CLOSE,
     FINER_TRACK,
     HIDDEN_BEYOND,
+    MIST_SHOWS,
     TRACK_FINEST,
     PixelWorld,
 )
@@ -1396,7 +1397,7 @@ def stood(world: PixelWorld, seen: np.ndarray | None = None) -> np.ndarray:
 
 
 @pytest.mark.parametrize(("seen", "shown"), [(HIDDEN_BEYOND, True), (HIDDEN_BEYOND + 1, False)])
-def test_what_lies_flat_behind_peaks_hides_where_ground_further_down_than_it_shows(
+def test_what_lies_flat_behind_peaks_is_misted_where_ground_further_down_than_it_shows(
     sheet: SpriteSheet, seen: float, shown: bool
 ) -> None:
     world = lone_sprite(sheet, "filler_garden_0_ground")
@@ -1406,11 +1407,11 @@ def test_what_lies_flat_behind_peaks_hides_where_ground_further_down_than_it_sho
 
     assert whole.any()
     assert np.array_equal(canvas, whole) == shown
-    assert canvas.any() == shown
+    np.testing.assert_allclose(canvas[..., 3], whole[..., 3] * (1 if shown else MIST_SHOWS))
 
 
 @pytest.mark.parametrize("name", ["house_0", "leafy_0", "fence_picket_1", "filler_garden_0"])
-def test_what_stands_behind_peaks_hides_where_ground_further_down_than_its_foot_shows(
+def test_what_stands_behind_peaks_is_misted_where_ground_further_down_than_its_foot_shows(
     sheet: SpriteSheet, name: str
 ) -> None:
     world = lone_sprite(sheet, name)
@@ -1422,11 +1423,11 @@ def test_what_stands_behind_peaks_hides_where_ground_further_down_than_its_foot_
     canvas = stood(world, np.full((CHUNK, CHUNK), HIDDEN_BEYOND + rises))
 
     np.testing.assert_array_equal(canvas[:cut], whole[:cut])
-    assert not canvas[cut:].any()
+    np.testing.assert_allclose(canvas[cut:, ..., 3], whole[cut:, ..., 3] * MIST_SHOWS)
     assert whole[cut:].any()
 
 
-def test_raised_ground_hides_nothing_not_behind_peaks(sheet: SpriteSheet) -> None:
+def test_raised_ground_mists_nothing_not_behind_peaks(sheet: SpriteSheet) -> None:
     world = lone_sprite(sheet, "house_0", behind_peaks=False)
     whole = stood(world)
 
@@ -1464,7 +1465,7 @@ def covered_by(world: PixelWorld, kind: str, left: int, top: int) -> np.ndarray:
 
 
 @pytest.mark.parametrize("kind", ["filler_garden_", "house_", "fence_"])
-def test_a_ridge_in_front_of_a_town_cell_hides_its_plot_and_what_stands_on_it_where_it_rises(
+def test_a_ridge_in_front_of_a_town_cell_mists_its_plot_and_what_stands_on_it_where_it_rises(
     sheet: SpriteSheet, kind: str
 ) -> None:
     world = town_behind_a_ridge(sheet)
@@ -1483,6 +1484,35 @@ def test_a_ridge_in_front_of_a_town_cell_hides_its_plot_and_what_stands_on_it_wh
     changed = (drawn != unhidden.render(left // CHUNK, top // CHUNK)).any(axis=-1)
     assert seen[changed].min() > lift + HIDDEN_BEYOND
     assert changed[covered_by(world, kind, left, top)].sum() > 3
+
+
+def sprite_pixels(world: PixelWorld, at: int) -> list[tuple[float, float]]:
+    """The middle of every art pixel the standing sprite `at` of the world's scenery covers."""
+    scenery, sheet = world.scenery, world.sheet
+    sprite = int(scenery.sprite[at])
+    left = int(scenery.x[at]) - int(sheet.anchors[sprite, 0])
+    top = int(scenery.y[at] - scenery.lift[at]) - int(sheet.anchors[sprite, 1])
+    w, h = (int(v) for v in sheet.sizes[sprite])
+    return [(left + x + 0.5, top + y + 0.5) for y in range(h) for x in range(w)]
+
+
+def test_the_mouse_reaches_a_house_misted_behind_a_ridge(sheet: SpriteSheet) -> None:
+    world = town_behind_a_ridge(sheet)
+    names = np.array(world.sheet.names)[world.scenery.sprite]
+    house = int(np.flatnonzero(np.char.startswith(names, "house_"))[0])
+
+    points = [world.through_mist(px, py) for px, py in sprite_pixels(world, house)]
+
+    reached = {tuple(int(v) for v in world.tile_map.grid.cell_at(*p)) for p in points if p}
+    assert reached == {(2, 3)}
+
+
+def test_nothing_shows_through_mist_where_no_ground_rises_in_front(sheet: SpriteSheet) -> None:
+    world = lone_sprite(sheet, "house_0")
+
+    points = [world.through_mist(px, py) for px, py in sprite_pixels(world, 0)]
+
+    assert points == [None] * len(points)
 
 
 @pytest.mark.parametrize("resolution", [FINEST])

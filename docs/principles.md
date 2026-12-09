@@ -285,6 +285,11 @@ The ideas every change to the game should follow.
 - Each generation and kind of engine is a trade-off with strengths and weaknesses; no option is
   pointless.
 - New technology comes in big price steps, three times the price each generation.
+- An engine from the Planet on costs no more than $2 a point of its power: its pull times its
+  cars squared times the mean of its top speed and its speed pulling all it can, over what a cell
+  costs it to run, times 1.6 for every generation of cars it pulls and a fifth more for an
+  express. An electric's cost of a cell is a third of the upkeep of a cell of double electric
+  track.
 - Fuel prices rise by themselves as demand for fuel grows; only station upkeep rises by a fixed 2%
   a year.
 - Bigger things cost disproportionately more to keep: a station's upkeep doubles with each level
@@ -456,6 +461,8 @@ The ideas every change to the game should follow.
   (#8A7562) for what matters less and bone (#F4EADC) on wood. Cherry (#A63D2C) marks a loss or a
   warning and olive (#5F7F45) a gain, sparingly. Every other colour means something in the game,
   such as rarity, a town or a station's reach, and keeps it.
+- Every text is set in Bitter, a slab serif like an old timetable's print, regular or bold, with
+  every digit as wide as the others so numbers line up in columns.
 - Every window is built from the same ready pieces: its frame and title, buttons, bars, help
   marks, side drawers and dialogs, so windows look alike and a change to a piece changes them all.
 - What a window can open beside it, such as a station's facilities, slides out of its side as a
