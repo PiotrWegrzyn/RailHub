@@ -19,7 +19,7 @@ from typing import Self, overload
 import numpy as np
 import numpy.typing as npt
 
-from railroads.sim.constructions import Constructions, Track
+from railroads.sim.constructions import Building, Constructions, Track
 from railroads.sim.grids import Cell, FloatArray, IntArray
 from railroads.sim.steps import Steps, finish
 from railroads.sim.tilemap import Relief, TileMap
@@ -61,6 +61,12 @@ CLOSE = FINEST
 # How many art pixels further down the map than track the ground showing where it is drawn may
 # lie before the track counts as hidden behind it: the track's own width over gentle slopes.
 HIDDEN_BEYOND = 2.0
+# What stands behind peaks shows through the raised ground in front of it as through mist, so it
+# is never lost behind a mountain: its colour MIST_SHARE of the way to MIST, and only MIST_SHOWS
+# of it laid over that ground.
+MIST = (206, 212, 220)
+MIST_SHARE = 0.25
+MIST_SHOWS = 0.85
 # How many times finer than shown, each way, the graphics card draws track before averaging it
 # down (TrackArt.shapes), by how many pixels an art pixel is shown at: as the CPU does at one, and
 # twice finer at any other, which up close is smooth enough without a huge picture.
@@ -240,12 +246,23 @@ class PixelWorld:
         return self._chunks_around(cells) | self._chunks_resurfaced()
 
     def _grade(self) -> None:
-        """Grades the ground under the track through hills and mountains (Elevation.grade), if
-        track or stations changed since it last was."""
+        """Levels terraces for the buildings in the mountains if buildings changed, and grades
+        the ground under the track through hills and mountains (Elevation.grade) if track or
+        stations changed since it last was."""
         finish(self._grade_steps())
 
     def _grade_steps(self) -> Steps[None]:
-        """_grade a part at a time, for a game loading."""
+        """_grade a part at a time, for a game loading, after levelling terraces for the
+        buildings in the mountains (Elevation.terrace)."""
+        built = self.constructions.version
+        if built != self.__dict__.get("_terraced_version"):
+            cells = np.zeros(self.tile_map.grid.shape, dtype=bool)
+            for construction in self.constructions:
+                if isinstance(construction, Building):
+                    cells[construction.cell] = True
+            self.elevation.terrace(cells)
+            self._terraced_version = built
+            yield
         version = self.constructions.railway_version
         if version == self._graded_version:
             return
@@ -754,10 +771,10 @@ class PixelWorld:
     ) -> None:
         """Stands what stands on the ground in the chunk on it, back to front: with
         `under_track` only what is drawn under the track (Scenery.under_track), and otherwise the
-        rest. Over raised ground, what stands behind peaks (Scenery.behind_peaks) shows only
-        where the ground shown, `seen` art pixels further down the map in each pixel (of a
-        picture `blow` times coarser than the chunk's), is not in front of it (_in_sight), as
-        track does (_lay_lifted_track)."""
+        rest. Over raised ground, what stands behind peaks (Scenery.behind_peaks) shows through
+        the ground shown in front of it as through mist, that ground lying `seen` art pixels
+        further down the map in each pixel (of a picture `blow` times coarser than the chunk's)
+        (_through_mist), found in front as track finds it (_lay_lifted_track)."""
         sheet = max(k for k in self._sprites if resolution % k == 0)
         times = resolution // sheet
         scenery, drawn, k = self.scenery, self._sprites[sheet], resolution
@@ -775,8 +792,43 @@ class PixelWorld:
             if seen is not None and scenery.behind_peaks[i]:
                 lift = float(scenery.lift[i])
                 foot = None if scenery.flat[i] else float(scenery.y[i] - top) - lift
-                pixels = _in_sight(pixels, (x, y), (seen, blow, k), lift, foot)
+                pixels = _through_mist(pixels, (x, y), (seen, blow, k), lift, foot)
             _blend(canvas, pixels, x, y)
+
+    def through_mist(self, px: float, py: float) -> tuple[float, float] | None:
+        """The plane point under the foot of what stands behind peaks and shows through the
+        raised ground in front of it as through mist (_through_mist) at an art pixel, the
+        nearest such one; None where nothing does, so a click there reaches what the mist
+        shows."""
+        scenery, sheet = self.scenery, self.sheet
+        if not scenery.behind_peaks.any():
+            return None
+        x, y = int(np.floor(px)), int(np.floor(py))
+        sprite = scenery.sprite
+        sizes = self._sheet_sizes()
+        left = scenery.x - sheet.anchors[sprite, 0]
+        top = scenery.y - scenery.lift - sheet.anchors[sprite, 1]
+        over = scenery.behind_peaks & (left <= x) & (x < left + sizes[sprite, 0])
+        over &= (top <= y) & (y < top + sizes[sprite, 1])
+        if not over.any():
+            return None
+        ground_x, ground_y = self.elevation.ground_at(px, py)
+        seen = float(self.projection.to_pixels(ground_x, ground_y)[1])
+        for i in np.flatnonzero(over)[::-1].tolist():
+            pixels = sheet.pixels[int(sprite[i])]
+            if pixels[y - int(top[i]), x - int(left[i]), 3] < 0.5:
+                continue
+            if seen - float(scenery.y[i]) <= HIDDEN_BEYOND:
+                return None
+            foot_x, foot_y = self.projection.to_plane(float(scenery.x[i]), float(scenery.y[i]))
+            return float(foot_x), float(foot_y)
+        return None
+
+    def _sheet_sizes(self) -> npt.NDArray[np.int64]:
+        sizes = self.__dict__.get("_sizes")
+        if sizes is None:
+            sizes = self.__dict__["_sizes"] = self.sheet.sizes
+        return sizes
 
     def planned_track(
         self, pieces: list[Track], left: int, top: int, width: int, height: int, resolution: int
@@ -871,7 +923,7 @@ def _yard_of(name: str) -> str:
     return "felled" if name in FELLED else ""
 
 
-def _in_sight(
+def _through_mist(
     sprite: npt.NDArray[np.float32],
     corner: tuple[int, int],
     ground: tuple[FloatArray, int, int],
@@ -879,13 +931,14 @@ def _in_sight(
     foot: float | None,
 ) -> npt.NDArray[np.float32]:
     """A premultiplied RGBA sprite on ground lifted `lift` art pixels, with its top-left corner
-    at `corner` in a chunk's picture `k` pixels to an art pixel, clear where raised ground in
-    front of it hides it, the ground shown lying `seen` art pixels further down the map in each
-    pixel of a picture `blow` times coarser (`ground`: seen, blow and k). A sprite lying flat is
-    hidden where that ground lies more than HIDDEN_BEYOND further down than the sprite is lifted;
-    one standing on its `foot`, the row of the chunk its anchor shows at, in art pixels, is
-    hidden above it where that ground lies more than HIDDEN_BEYOND further down the map than its
-    foot, and below it lies flat, as what reaches in front of its foot lies on the ground there."""
+    at `corner` in a chunk's picture `k` pixels to an art pixel, misted (MIST) where raised
+    ground stands in front of it, the ground shown lying `seen` art pixels further down the map
+    in each pixel of a picture `blow` times coarser (`ground`: seen, blow and k). A sprite lying
+    flat is behind that ground where it lies more than HIDDEN_BEYOND further down than the sprite
+    is lifted; one standing on its `foot`, the row of the chunk its anchor shows at, in art
+    pixels, is behind it above its foot where it lies more than HIDDEN_BEYOND further down the
+    map than its foot, and below it lies flat, as what reaches in front of its foot lies on the
+    ground there."""
     seen, blow, k = ground
     x, y = corner
     h, w = sprite.shape[:2]
@@ -895,8 +948,13 @@ def _in_sight(
     reach = np.full(h, lift + HIDDEN_BEYOND)
     if foot is not None:
         reach += np.maximum(foot - rows * blow / k, 0.0)
-    shown = seen[down[:, None], across[None, :]] <= reach[:, None]
-    return sprite * shown[..., None]
+    behind = seen[down[:, None], across[None, :]] > reach[:, None]
+    if not behind.any():
+        return sprite
+    mist = np.array([*(np.array(MIST) / 255 * MIST_SHARE), 0.0], dtype=np.float32)
+    keep = np.array([1 - MIST_SHARE] * 3 + [1.0], dtype=np.float32)
+    misted = (sprite * keep + mist * sprite[..., 3:]) * MIST_SHOWS
+    return np.where(behind[..., None], misted, sprite).astype(np.float32)
 
 
 def _blend(canvas: FloatArray, sprite: npt.NDArray[np.float32], x: int, y: int) -> None:
