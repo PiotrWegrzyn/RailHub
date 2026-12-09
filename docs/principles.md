@@ -461,6 +461,8 @@ The ideas every change to the game should follow.
   (#8A7562) for what matters less and bone (#F4EADC) on wood. Cherry (#A63D2C) marks a loss or a
   warning and olive (#5F7F45) a gain, sparingly. Every other colour means something in the game,
   such as rarity, a town or a station's reach, and keeps it.
+- Every text is set in Bitter, a slab serif like an old timetable's print, regular or bold, with
+  every digit as wide as the others so numbers line up in columns.
 - Every window is built from the same ready pieces: its frame and title, buttons, bars, help
   marks, side drawers and dialogs, so windows look alike and a change to a piece changes them all.
 - What a window can open beside it, such as a station's facilities, slides out of its side as a
