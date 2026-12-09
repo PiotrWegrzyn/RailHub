@@ -931,7 +931,7 @@ port, which gives it to trains. Ports that merge keep what they shipped and held
 them sail to the merged port, and the player keeps their biggest stake in any of them. A port sends 11 passengers a month, about as many as a block of flats, a big
 port 22 and a mega port 44; from 1910 ports burn diesel in their boats like fisheries.
 
-Steel mills, canneries, factories, shipyards and every works are processors: each keeps a stockpile of two
+Steel mills, canneries, factories, shipyards and every works are processors: each keeps a stockpile of three
 months of every input it uses at most for every building, takes in what reaches it even while it
 waits for another input, and works from it. A processor dies out only once nothing has reached it
 for thirty years (brickworks, breweries, distilleries, potters, glassworks, textile mills,

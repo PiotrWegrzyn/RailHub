@@ -2,7 +2,7 @@
 
 import argparse
 
-from imgui_bundle import immapp
+from imgui_bundle import hello_imgui, immapp
 
 from railroads import maps
 from railroads.newgame import EARLIEST_START_YEAR, allowed_start_year
@@ -22,6 +22,7 @@ from railroads.ui.main_menu import (
     random_seed,
 )
 from railroads.ui.sound import SOUND
+from railroads.ui.theme import load_fonts
 
 
 def settings_from(args: argparse.Namespace) -> Settings | None:
@@ -92,9 +93,11 @@ def main() -> None:
     args = parse_args()
     shell = Shell(Saves(), settings_from(args))
     SOUND.start()
-    immapp.run(
+    params = hello_imgui.SimpleRunnerParams(
         gui_function=shell.gui,
         window_title="RailHub",
         window_size=(int(WINDOW_SIZE[0]), int(WINDOW_SIZE[1])),
-        with_implot=True,
-    )
+        fps_idle=10.0,
+    ).to_runner_params()
+    params.callbacks.load_additional_fonts = load_fonts
+    immapp.run(params, immapp.AddOnsParams(with_implot=True))

@@ -116,7 +116,7 @@ def test_a_sushi_hut_stocks_up_on_a_lot_of_fish_and_rice() -> None:
     economy = Economy(tile_map)
     placed = counts(tile_map, ((8, 8), BuildingKind.SUSHI_HUT, 1))
 
-    trade = economy.trade(placed, holding(FISH=100.0, RICE=100.0))
+    trade = economy.trade(placed, holding(FISH=200.0, RICE=200.0))
 
     here = position(trade, economy, (8, 8))
     fish, _ = trade.goods_got[(BuildingKind.SUSHI_HUT, Need.FISH)]

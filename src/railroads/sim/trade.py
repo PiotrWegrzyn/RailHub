@@ -48,7 +48,7 @@ COLLECTION_RADIUS = 3
 
 # How many months of the most it uses of each input a processor keeps in stock, for every
 # building.
-STOCK_MONTHS = 2.0
+STOCK_MONTHS = 3.0
 
 
 @year_cached
