@@ -20,9 +20,10 @@ picture of the track, blown up smoothly where the chunk shows more pixels to an 
 it is laid out at (railroads.ui.pixel.world.TRACK_FINEST), and hides behind raised ground in
 front of it as the CPU does
 (PixelWorld._lay_lifted_track): where the ground showing lies further down the map than the
-track is lifted, by more than HIDDEN_BEYOND. Sprites behind peaks (Scenery.behind_peaks) hide
-behind raised ground the same way, as the CPU hides them (PixelWorld._in_sight): what lies flat
-by how far it is lifted, and what stands by where its foot is."""
+track is lifted, by more than HIDDEN_BEYOND. Sprites behind peaks (Scenery.behind_peaks) show
+through raised ground in front of them as through mist (MIST), where the CPU finds it in front
+the same way (PixelWorld._through_mist): what lies flat by how far it is lifted, and what stands
+by where its foot is."""
 
 import ctypes
 import math
@@ -69,7 +70,7 @@ from railroads.ui.pixel.track_art import (
     TIMBER,
     TrackShapes,
 )
-from railroads.ui.pixel.world import HIDDEN_BEYOND
+from railroads.ui.pixel.world import HIDDEN_BEYOND, MIST, MIST_SHARE, MIST_SHOWS
 
 # Part of a chunk's texture, in its pixels: left, top, width and height.
 type Box = tuple[int, int, int, int]
@@ -109,12 +110,12 @@ void main() {
 """
 
 # A sprite's pixel under each screen pixel, premultiplied by its alpha, to lay over the chunk; of
-# a sprite behind peaks, none where raised ground in front hides it, as TRACK hides the track
-# (PixelWorld._in_sight). `behind` holds whether it is behind peaks (BEHIND_FLAT lying flat,
-# BEHIND_STANDING standing, 0 not), how many art pixels it is lifted and the row of art pixels
-# its foot shows at: a pixel is hidden where the ground showing lies further down the map than
-# the sprite is lifted, plus how far above its foot the pixel lies for what stands, by more than
-# HIDDEN_BEYOND.
+# a sprite behind peaks, misted where raised ground stands in front of it (MIST), found as TRACK
+# finds the track hidden (PixelWorld._through_mist). `behind` holds whether it is behind peaks
+# (BEHIND_FLAT lying flat, BEHIND_STANDING standing, 0 not), how many art pixels it is lifted and
+# the row of art pixels its foot shows at: a pixel is behind the ground where the ground showing
+# lies further down the map than the sprite is lifted, plus how far above its foot the pixel lies
+# for what stands, by more than HIDDEN_BEYOND.
 SPRITE = """in vec2 at;
 flat in vec3 behind;
 out vec4 colour;
@@ -138,7 +139,11 @@ void main() {
         if (behind.x > 1.5) reach += max(behind.z - float(art.y), 0.0);
         for (int d = @MOST_LIFT_ROWS@; d > 0; d--) {
             if (float(d) <= reach) break;
-            if (floor(lift_at(art + ivec2(0, d))) >= float(d)) discard;
+            if (floor(lift_at(art + ivec2(0, d))) >= float(d)) {
+                pixel.rgb = mix(pixel.rgb, @MIST@, @MIST_SHARE@);
+                pixel.a *= @MIST_SHOWS@;
+                break;
+            }
         }
     }
     colour = vec4(pixel.rgb * pixel.a, pixel.a);
@@ -407,6 +412,9 @@ def fill_names(source: str) -> str:
         "MOST_LIFT": glsl_number(relief.MOST_LIFT),
         "MOST_LIFT_ROWS": str(relief.MOST_LIFT),
         "HIDDEN_BEYOND": glsl_number(HIDDEN_BEYOND),
+        "MIST": "vec3({}, {}, {})".format(*(glsl_number(c / 255) for c in MIST)),
+        "MIST_SHARE": glsl_number(MIST_SHARE),
+        "MIST_SHOWS": glsl_number(MIST_SHOWS),
     }
     for name, value in names.items():
         source = source.replace(f"@{name}@", value)

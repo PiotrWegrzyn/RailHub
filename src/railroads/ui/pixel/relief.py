@@ -74,6 +74,27 @@ SNOWLINE_SPREAD = 260.0
 BED_FLAT = 0.3
 BED_EDGE = 0.65
 BED_SMOOTHING = 4
+# Buildings in the mountains stand on terraces levelled into the slope, each as high as its cell's
+# ground is on the whole (cut as much as filled), level out to TERRACE_FLAT of the way from the
+# cell's middle to its edges and meeting the slope again by TERRACE_EDGE, beyond its edges;
+# NO_TERRACE marks the cells without one. A terrace's floor is gravel, and where its sides are
+# steep they are dry-stone walls.
+TERRACE_FLAT = 1.15
+TERRACE_EDGE = 1.5
+NO_TERRACE = -1.0
+# The steps from a hex cell to its neighbours, as (column, row), from an even row and an odd one.
+HEX_STEPS = (
+    ((1, 0), (0, -1), (-1, -1), (-1, 0), (-1, 1), (0, 1)),
+    ((1, 0), (1, -1), (0, -1), (-1, 0), (0, 1), (1, 1)),
+)
+GRAVEL_LIT = np.array((176, 162, 134), dtype=np.float32)
+GRAVEL_DARK = np.array((130, 118, 98), dtype=np.float32)
+WALL_LIT = np.array((176, 168, 152), dtype=np.float32)
+WALL_DARK = np.array((112, 106, 98), dtype=np.float32)
+MORTAR = np.array((80, 74, 68), dtype=np.float32)
+# How many art pixels of lift each course of a terrace's wall stands, and how long its stones are.
+COURSE = 1.6
+STONE = 5.0
 
 
 def smooth(values: FloatArray, radius: int) -> FloatArray:
@@ -157,8 +178,8 @@ class Heights:
 @dataclass(frozen=True)
 class Raised:
     """The raised ground over a block of art pixels: how far each is lifted, how high it rises
-    above the valley, how mountainous and how hilly it is, how much light its slope catches and
-    how steep it is."""
+    above the valley, how mountainous and how hilly it is, how much light its slope catches, how
+    steep it is and how fully it is levelled into a building's terrace."""
 
     lift: Floats
     rise: Floats
@@ -166,6 +187,7 @@ class Raised:
     hills: Floats
     shade: Floats
     steep: Floats
+    terraced: Floats
 
     def top(self, rows: int) -> Raised:
         """The same over only the first `rows` rows."""
@@ -186,6 +208,7 @@ class Elevation:
     def __init__(self, tile_map: TileMap, projection: PixelProjection) -> None:
         self.projection = projection
         grid = tile_map.grid
+        self._grid = grid
         rows, cols = grid.raster_cells(STEPS)
         land = tile_map.terrain[rows, cols] == Terrain.LAND
         relief = tile_map.relief[rows, cols]
@@ -204,6 +227,13 @@ class Elevation:
         # there times that share (`grade`), or None where no track is.
         self._bed: tuple[Floats, Floats] | None = None
         self.grades = 0
+        # How high each cell's terrace rises above its valley, NO_TERRACE where none is; and the
+        # height each cell's terrace would have, worked out as first asked for.
+        self._terraces = np.full(grid.shape, NO_TERRACE, dtype=np.float32)
+        self._levels = np.full(grid.shape, np.nan, dtype=np.float32)
+        self._any_terrace = False
+        middle_x, middle_y = grid.centers()
+        self._steep_cells = self.mountainous(middle_x, middle_y) > 0
 
     @property
     def heights(self) -> Heights:
@@ -215,6 +245,75 @@ class Elevation:
             self._metres_per_pixel,
             self._metres_per_unit,
         )
+
+    @property
+    def terraces(self) -> Floats:
+        """How high each cell's terrace rises above its valley, NO_TERRACE where none is."""
+        return self._terraces
+
+    def terrace(self, cells: npt.NDArray[np.bool_]) -> bool:
+        """Levels a terrace into the slope of every marked cell whose middle is mountainous, as
+        high as the cell's ground is on the whole; returns whether any terrace changed."""
+        wanted = cells & self._steep_cells
+        missing = wanted & np.isnan(self._levels)
+        if missing.any():
+            rows, cols = np.nonzero(missing)
+            x, y = self._grid.center(rows, cols)
+            ring = np.linspace(0, 2 * math.pi, 7)[:-1]
+            dx = np.concatenate([[0.0], 0.38 * np.cos(ring)])
+            dy = np.concatenate([[0.0], 0.38 * np.sin(ring)])
+            px = (np.asarray(x, dtype=np.float64)[:, None] + dx).ravel()
+            py = (np.asarray(y, dtype=np.float64)[:, None] + dy).ravel()
+            rise, _, _ = self._rise(
+                px, py, Blend.at(self._base.shape, px * STEPS, py * STEPS), terraced=False
+            )
+            self._levels[rows, cols] = rise.reshape(len(rows), 7).mean(axis=1)
+        terraces = np.where(wanted, self._levels, NO_TERRACE).astype(np.float32)
+        if np.array_equal(terraces, self._terraces):
+            return False
+        self._terraces = terraces
+        self._any_terrace = bool((terraces >= 0).any())
+        self._lifts.clear()
+        self.grades += 1
+        return True
+
+    def terraced(self, x: FloatArray, y: FloatArray) -> tuple[Floats, Floats]:
+        """How fully plane points are levelled into the terraces round them, from 0 to 1, and
+        how high those rise above their valley, where two meet blended by how fully each
+        reaches there."""
+        x, y = np.asarray(x, dtype=np.float64), np.asarray(y, dtype=np.float64)
+        most = np.zeros(x.shape, dtype=np.float32)
+        weight = np.zeros(x.shape, dtype=np.float32)
+        total = np.zeros(x.shape, dtype=np.float32)
+        if not self._any_terrace:
+            return most, total
+        here_rows, here_cols = (np.asarray(v) for v in self._grid.cell_at(x, y))
+        odd = (here_rows & 1).astype(bool)
+        for step in range(7):
+            if step == 0:
+                rows, cols = here_rows, here_cols
+            else:
+                even_col, even_row = HEX_STEPS[0][step - 1]
+                odd_col, odd_row = HEX_STEPS[1][step - 1]
+                rows = here_rows + np.where(odd, odd_row, even_row)
+                cols = here_cols + np.where(odd, odd_col, even_col)
+            inside = (rows >= 0) & (cols >= 0) & (rows < self._grid.rows)
+            inside &= cols < self._grid.cols
+            level = np.full(x.shape, NO_TERRACE, dtype=np.float32)
+            level[inside] = self._terraces[rows[inside], cols[inside]]
+            on = level >= 0
+            if not on.any():
+                continue
+            mx, my = self._grid.center(rows[on], cols[on])
+            reach = hex_reach(x[on] - mx, y[on] - my)
+            t = np.clip((TERRACE_EDGE - reach) / (TERRACE_EDGE - TERRACE_FLAT), 0, 1)
+            w = (t * t * (3 - 2 * t)).astype(np.float32)
+            most[on] = np.maximum(most[on], w)
+            weight[on] += w
+            total[on] += w * level[on]
+        reached = weight > 0
+        total[reached] /= weight[reached]
+        return most, total
 
     @property
     def bed(self) -> tuple[Floats, Floats] | None:
@@ -274,12 +373,21 @@ class Elevation:
         at: Blend,
         valley: FloatArray | None = None,
         graded: bool = True,
+        terraced: bool | tuple[Floats, Floats] = True,
     ) -> tuple[Floats, Floats, Floats]:
-        """`rise` at points `at` blends, with the valley floor there if it is read already, and
-        with the beds graded for track unless not `graded`."""
+        """`rise` at points `at` blends, with the valley floor there if it is read already, with
+        the beds graded for track unless not `graded` and the terraces of buildings unless not
+        `terraced`, which may hold them (`terraced`) already."""
         m, h = self._shares(at)
         rise = np.zeros(m.shape, dtype=np.float32)
         raised = (m > 0) | (h > 0)
+        share = level = None
+        if terraced is True:
+            share, level = self.terraced(x, y)
+        elif terraced is not False:
+            share, level = terraced
+        if share is not None:
+            raised |= share > 0
         if raised.any():
             rx, ry, rm, rh = x[raised], y[raised], m[raised], h[raised]
             there = at.where(raised)
@@ -300,6 +408,9 @@ class Elevation:
                 fx, fy = rx[rolling].astype(np.float32), ry[rolling].astype(np.float32)
                 ground = 0.6 * noise(fx, fy, 0.9, 4) + 0.4 * noise(fx, fy, 0.35, 5)
                 lifted[rolling] += rolls[rolling] * ground
+            if share is not None:
+                levelled = share[raised]
+                lifted = lifted * (1 - levelled) + level[raised] * levelled
             if graded and self._bed is not None:
                 share, bed = self._bed
                 bedded = there.read(share)
@@ -392,12 +503,13 @@ class Elevation:
         x, y = points.plane(left, top, width, rows)
         at = Blend.at(self._base.shape, x * STEPS, y * STEPS)
         valley = at.read(self._valley)
-        rise, m, h = self._rise(x, y, at, valley)
+        terrace = self.terraced(x, y)
+        rise, m, h = self._rise(x, y, at, valley, terraced=terrace)
         if not (m > 0).any() and not (h > 0).any():
             return None
         height = valley.astype(np.float32) + rise
         shade, steep = self._light(height, k)
-        return Raised(self.to_lift(rise) * k, rise, m, h, shade, steep)
+        return Raised(self.to_lift(rise) * k, rise, m, h, shade, steep, terrace[0])
 
     def rises_in(self, left: int, top: int, width: int, rows: int) -> bool:
         """Whether any ground over these art pixels rises, from a sample every few pixels."""
@@ -473,6 +585,27 @@ class Elevation:
             snow = np.where(ribs, snow * 0.25, snow)[:, None]
             white = SNOW_DARK + (SNOW_LIT - SNOW_DARK) * np.clip(s[at] * 1.5 - 0.35, 0, 1)[:, None]
             col[at] = col[at] * (1 - snow) + white * snow
+        terraced = raised.terraced[chosen]
+        if (terraced > 0).any():
+            at = np.flatnonzero(terraced > 0)
+            t = terraced[at]
+            wall = np.minimum(t * 4, 1) * _smoothstep(0.04, 0.2, st[at])
+            floor = (np.clip((t - 0.6) / 0.4, 0, 1) * (1 - wall))[:, None]
+            gravel = (
+                GRAVEL_DARK + (GRAVEL_LIT - GRAVEL_DARK) * np.clip(s[at] * 1.3 - 0.2, 0, 1)[:, None]
+            )
+            gravel = gravel * (0.9 + 0.2 * noise(fx[at], fy[at], 0.05, 7))[:, None]
+            col[at] = col[at] * (1 - floor) + gravel * floor
+            lift = self.to_lift(above[at]) / COURSE
+            course = np.floor(lift).astype(np.int64)
+            px, _ = self.projection.to_pixels(xs[at], ys[at])
+            shifted = np.floor(px).astype(np.int64) + (course & 1) * 2
+            joint = (lift - course < 0.22) | (np.mod(shifted, int(STONE)) == 0)
+            stone = WALL_DARK + (WALL_LIT - WALL_DARK) * np.clip(s[at] * 1.4 - 0.2, 0, 1)[:, None]
+            grain = _stone_grain(course, np.floor_divide(shifted, int(STONE)))
+            stone = stone * (0.88 + 0.24 * grain)[:, None]
+            face = np.where(joint[:, None], MORTAR, stone)
+            col[at] = col[at] * (1 - wall[:, None]) + face * wall[:, None]
         dark = (np.clip((0.45 - s) * 2, 0, 1) * (mm + 0.3 * hh))[:, None]
         rgb[chosen] = col * (1 - dark * (1 - SHADOW_TINT) * 0.6)
 
@@ -483,6 +616,26 @@ class Elevation:
         reach = self.lift(x, y) >= np.arange(MOST_LIFT + 1)
         d = int(np.flatnonzero(reach)[-1]) if reach.any() else 0
         return float(x[d]), float(y[d])
+
+
+def _smoothstep(low: float, high: float, value: Floats) -> Floats:
+    t = np.clip((value - low) / (high - low), 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+def _stone_grain(course: npt.NDArray[np.int64], stone: npt.NDArray[np.int64]) -> Floats:
+    """A steady random number from 0 to 1 for each stone of a wall, by its course and place."""
+    h = (course * 73856093) ^ (stone * 19349663)
+    h = (h ^ (h >> 13)) * 1274126177
+    return ((h >> 8) & 0xFFFF).astype(np.float32) / 65535
+
+
+def hex_reach(dx: FloatArray, dy: FloatArray) -> FloatArray:
+    """How far plane offsets from a hex cell's middle reach towards its edges: 1 on an edge,
+    whichever way it faces."""
+    across = 0.5 * np.asarray(dx)
+    up = np.asarray(dy) * (math.sqrt(3) / 2)
+    return 2 * np.maximum(np.abs(dx), np.maximum(np.abs(across + up), np.abs(up - across)))
 
 
 def mountain_cover(mountains: Floats, rocky: npt.NDArray[np.bool_]) -> Floats:

@@ -1153,7 +1153,8 @@ class MapView:
         return OnGround(self.camera, self.pixel_layer().world.elevation)
 
     def ground_under(self, screen_x: float, screen_y: float, center: Vec2) -> tuple[float, float]:
-        """The map point showing at a spot on screen, on raised ground where it rises."""
+        """The map point showing at a spot on screen, on raised ground where it rises, or under
+        the foot of what shows there through the mist of a mountain in front of it."""
         x, y = self.camera.to_plane(screen_x, screen_y, center)
         if not self.camera.pixel_scale:
             return x, y
@@ -1161,7 +1162,7 @@ class MapView:
         px, py = world.projection.to_pixels(x, y)
         pixel = (float(px), float(py))
         if self._under is None or self._under[0] != pixel:
-            self._under = (pixel, world.elevation.ground_at(*pixel))
+            self._under = (pixel, world.through_mist(*pixel) or world.elevation.ground_at(*pixel))
         return self._under[1]
 
     def _draw_status(self, draw_list: imgui.ImDrawList, top_left: Vec2, bottom_right: Vec2) -> None:
