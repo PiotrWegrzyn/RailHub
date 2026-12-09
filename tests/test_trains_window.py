@@ -22,8 +22,8 @@ from railroads.ui.trains_window import (
     SCHEDULES,
     TRAINS,
     TrainsWindow,
+    all_engines,
     general_wanted,
-    locked_engines,
     sort_offers,
     wanted_next,
 )
@@ -214,17 +214,12 @@ def picking_selectable(name: str) -> Callable[..., tuple[bool, bool]]:
     return picked
 
 
-def test_the_engines_not_on_sale_yet_are_listed_locked_in_the_order_they_come(
-    gui: None,
-) -> None:
-    _, railway = joined_stations()
+def test_every_engine_is_listed_in_the_order_it_was_first_built(gui: None) -> None:
+    groups = all_engines()
 
-    locked = locked_engines(railway)
-
-    names = [name for _, group in locked for name in group]
-    assert names
-    assert not any(railway.engine_open(name) for name in names)
-    for _, group in locked:
+    names = [name for _, group in groups for name in group]
+    assert sorted(names) == sorted(ENGINES)
+    for _, group in groups:
         assert [ENGINES[name].year for name in group] == sorted(
             ENGINES[name].year for name in group
         )
@@ -685,3 +680,45 @@ def test_a_car_given_its_own_good_again_is_still_a_car_of_it_that_a_click_takes_
 
     assert not taken
     assert stops[0].cars == []
+
+
+def test_an_engine_off_sale_says_what_opens_it_or_what_replaced_it() -> None:
+    _, railway = joined_stations()
+    railway.year = 1950
+    on_sale = set(railway.engines())
+    locked = next(name for name in ENGINES if not railway.engine_open(name))
+    gone = next(name for name in ENGINES if railway.engine_open(name) and name not in on_sale)
+
+    locked_text = buy_train.off_sale(railway, locked)
+    gone_text = buy_train.off_sale(railway, gone)
+
+    assert "On sale from" in locked_text
+    assert "Replaced by" in gone_text
+
+
+def test_a_frame_draws_one_new_small_picture_once_its_time_is_up(
+    gui: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(buy_train, "THUMB_SECONDS", -1.0)
+    _, railway = joined_stations()
+    schedule = railway.schedules.new()
+    screen = buy_train.BuyScreen()
+    screen.open_for(schedule)
+    every = all_engines()
+    drawn: list[str] = []
+
+    def picture(name: str, _: int) -> tuple[imgui.ImTextureRef, tuple[float, float]]:
+        drawn.append(name)
+        return imgui.ImTextureRef(1), (40.0, 20.0)
+
+    def frame() -> None:
+        imgui.new_frame()
+        screen.draw(railway, every, every, lambda *_: "", picture)
+        imgui.end_frame()
+
+    frame()
+    first = set(drawn)
+    frame()
+
+    assert first == {every[0][1][0]}
+    assert len(set(drawn)) == 2
