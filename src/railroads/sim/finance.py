@@ -27,7 +27,7 @@ TRACK_WIDTH_FACTORS: Mapping[TrackWidth, float] = MappingProxyType(
     {TrackWidth.SINGLE: 1.0, TrackWidth.DOUBLE: 3.0, TrackWidth.QUADRUPLE: 5.0}
 )
 STATION_PRICE = 15_000.0
-TRAIN_PRICE = 4_500.0
+TRAIN_PRICE = 9_000.0
 # What selling a train gives back, as a share of its price.
 TRAIN_RESALE = 0.5
 # What each car costs every time a train leaves a stop with it, loaded or not: CAR_TRIP_PRICE

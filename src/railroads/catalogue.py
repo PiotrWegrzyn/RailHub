@@ -24,7 +24,6 @@ from railroads.sim.trains import (
     ENGINES,
     GENERATIONS,
     OPENED_BY,
-    SLOWDOWN,
     Engine,
     car_size,
     successor,
@@ -55,7 +54,7 @@ def cars_pulled(engine: Engine) -> str:
 
 def most_pulled(engine: Engine) -> str:
     """The most an engine pulls, and how much slower it runs pulling that."""
-    return f"{tonnes_text(engine.tonnes)} t, {SLOWDOWN[engine.kind]:.0%} slower"
+    return f"{tonnes_text(engine.tonnes)} t, {engine.slowdown:.0%} slower"
 
 
 def fares_note(engine: Engine) -> str | None:

@@ -286,13 +286,23 @@ The ideas every change to the game should follow.
   pointless.
 - New technology comes in big price steps, three times the price each generation.
 - An engine from the Planet on costs what its power is worth, in whole thousands, or whole five
-  hundreds under $10,000: $1 a point of power, $0.9 for a light engine, $1.2 for a diesel, $0.8
-  for the first electrics (the interurban car, the boxcab and the suburban unit) and $1.5 for a
-  steam engine that is not light built after electrics came in 1925. Its power is twice its pull
-  in tonnes times its cars squared times the mean of its top speed and its speed pulling all it
-  can, over what a cell costs it to run, times 1.6 for every generation of cars it pulls and a
-  fifth more for an express. An electric's cost of a cell is a third of the upkeep of a cell of
-  double electric track. The maglev, priced apart, costs $10,000,000.
+  hundreds under $10,000: $5 a point of power, $6.50 for one built from 1873 and $8 for one built
+  from 1902, when the first electric came, but electrics stay at $5. Its power is twice its pull
+  in tonnes, times one plus twice the natural log of one plus twice its cars, times the mean of
+  its top speed and its speed pulling all it can, over what a cell costs it to run with its cars
+  full; an electric's cell counts as $16, a light one's as $12. The maglev, which runs over every
+  train on a guideway of its own and loses no speed to a load, is priced apart: $1,000,000.
+- Each kind of engine has its job. A heavy freight engine is weighed by its pull times its speed
+  and that for every $1,000 it costs; it burns a little more than a general one and runs slower,
+  and it always pulls a full train of coal of its era, but where an era has two, one may not. A
+  general engine pulls far less but runs faster and tires more when overloaded. An express is
+  weighed by its speed and cars and always carries the longest train of passengers of its era;
+  where an era has two, one is faster. A light engine pulls far less than a general one and few
+  cars, runs slower and burns about three quarters of what a general one does a cell.
+- Coal and wood engines run short ranges cheaply and get under way slowly; diesels run far,
+  cost a lot to run and pull more; electrics run as far as the wires, pull less than diesels,
+  run faster and get up to speed quickly, and early on they are a little more tempting, as they
+  need a big outlay on wires first.
 - Fuel prices rise by themselves as demand for fuel grows; only station upkeep rises by a fixed 2%
   a year.
 - Bigger things cost disproportionately more to keep: a station's upkeep doubles with each level
