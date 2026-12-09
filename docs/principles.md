@@ -285,11 +285,14 @@ The ideas every change to the game should follow.
 - Each generation and kind of engine is a trade-off with strengths and weaknesses; no option is
   pointless.
 - New technology comes in big price steps, three times the price each generation.
-- An engine from the Planet on costs no more than $2 a point of its power: its pull times its
-  cars squared times the mean of its top speed and its speed pulling all it can, over what a cell
-  costs it to run, times 1.6 for every generation of cars it pulls and a fifth more for an
-  express. An electric's cost of a cell is a third of the upkeep of a cell of double electric
-  track.
+- An engine from the Planet on costs what its power is worth, in whole thousands, or whole five
+  hundreds under $10,000: $1 a point of power, $0.9 for a light engine, $1.2 for a diesel, $0.8
+  for the first electrics (the interurban car, the boxcab and the suburban unit) and $1.5 for a
+  steam engine that is not light built after electrics came in 1925. Its power is twice its pull
+  in tonnes times its cars squared times the mean of its top speed and its speed pulling all it
+  can, over what a cell costs it to run, times 1.6 for every generation of cars it pulls and a
+  fifth more for an express. An electric's cost of a cell is a third of the upkeep of a cell of
+  double electric track. The maglev, priced apart, costs $10,000,000.
 - Fuel prices rise by themselves as demand for fuel grows; only station upkeep rises by a fixed 2%
   a year.
 - Bigger things cost disproportionately more to keep: a station's upkeep doubles with each level
