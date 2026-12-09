@@ -282,27 +282,6 @@ The ideas every change to the game should follow.
   shut it takes one that fills it. From the third era one general car carries all food, taking whichever pays most at
   the next stop.
 - Physical limits shape the network: a train's fuel range makes the player build refuelling stops.
-- Each generation and kind of engine is a trade-off with strengths and weaknesses; no option is
-  pointless.
-- New technology comes in big price steps, three times the price each generation.
-- An engine from the Planet on costs what its power is worth, in whole thousands, or whole five
-  hundreds under $10,000: $5 a point of power, $6.50 for one built from 1873 and $8 for one built
-  from 1902, when the first electric came, but electrics stay at $5. Its power is twice its pull
-  in tonnes, times one plus twice the natural log of one plus twice its cars, times the mean of
-  its top speed and its speed pulling all it can, over what a cell costs it to run with its cars
-  full; an electric's cell counts as $16, a light one's as $12. The maglev, which runs over every
-  train on a guideway of its own and loses no speed to a load, is priced apart: $1,000,000.
-- Each kind of engine has its job. A heavy freight engine is weighed by its pull times its speed
-  and that for every $1,000 it costs; it burns a little more than a general one and runs slower,
-  and it always pulls a full train of coal of its era, but where an era has two, one may not. A
-  general engine pulls far less but runs faster and tires more when overloaded. An express is
-  weighed by its speed and cars and always carries the longest train of passengers of its era;
-  where an era has two, one is faster. A light engine pulls far less than a general one and few
-  cars, runs slower and burns about three quarters of what a general one does a cell.
-- Coal and wood engines run short ranges cheaply and get under way slowly; diesels run far,
-  cost a lot to run and pull more; electrics run as far as the wires, pull less than diesels,
-  run faster and get up to speed quickly, and early on they are a little more tempting, as they
-  need a big outlay on wires first.
 - Fuel prices rise by themselves as demand for fuel grows; only station upkeep rises by a fixed 2%
   a year.
 - Bigger things cost disproportionately more to keep: a station's upkeep doubles with each level
@@ -325,9 +304,43 @@ The ideas every change to the game should follow.
 - What a train's cars and goods weigh slows it and makes it burn more, but never shortens its
   range, which would confuse the player.
 - How fast a train picks up speed depends on its engine, not on its cars.
+## Engines
+
+- Each generation and kind of engine is a trade-off with strengths and weaknesses; no option is
+  pointless.
+- Every engine costs what it is worth by one formula, not by its generation: its power is twice
+  its pull in tonnes, times one plus twice the natural log of one plus twice its cars, times the
+  mean of its top speed and its speed pulling all it can, over what a cell costs it to run with
+  its cars full. Each further car is worth less than the one before, but always something.
+- A point of power costs $5, $6.50 for an engine built from 1873 and $8 for one built from 1902,
+  when the first electric came, so later engines give less for the money; electrics stay at $5.
+  The price is rounded to whole thousands, or whole five hundreds under $10,000. An electric's
+  cell counts as $16 and a light electric's as $12, since it burns no fuel of its own.
 - An engine's pull is a fixed number of tonnes of its own and never grows with the cars: a
   freight engine pulls just a full train of coal in the cars of the era it comes in, so with the
   bigger cars of a later era it no longer manages a full train.
+
+### Each kind has its job
+
+- A heavy freight engine is weighed by its pull times its speed, and that for every $1,000 it
+  costs. It burns a little more than a general engine and runs slower, and it always pulls a full
+  train of coal of its era; where an era has two, one may not.
+- A general engine pulls far less than a heavy one but runs faster, and it tires more when
+  overloaded.
+- An express is weighed by its speed and its cars, and always carries the longest train of
+  passengers of its era. Where an era has two, one is faster or clearly different.
+- A light engine pulls far less than a general one and few cars, runs slower, and is cheap a cell:
+  about three quarters of what a general engine burns, not to the dot.
+- The maglev runs over every train on a guideway of its own and loses no speed to a load, so it
+  is priced apart and by hand: $1,000,000.
+
+### Each fuel has its job
+
+- Coal and wood engines run short ranges cheaply and get under way slowly.
+- Diesels run far, cost a lot to run and pull more.
+- Electrics run as far as the wires, need no refuelling stops, pull less than diesels, run faster
+  and get up to speed quickly. Early on they are a little more tempting, as they need a big outlay
+  on wires first.
 
 ## How the map grows
 
