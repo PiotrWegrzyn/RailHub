@@ -692,3 +692,31 @@ def test_an_engine_off_sale_says_what_opens_it_or_what_replaced_it() -> None:
 
     assert "On sale from" in locked_text
     assert "Replaced by" in gone_text
+
+
+def test_a_frame_draws_one_new_small_picture_once_its_time_is_up(
+    gui: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(buy_train, "THUMB_SECONDS", -1.0)
+    _, railway = joined_stations()
+    schedule = railway.schedules.new()
+    screen = buy_train.BuyScreen()
+    screen.open_for(schedule)
+    every = all_engines()
+    drawn: list[str] = []
+
+    def picture(name: str, _: int) -> tuple[imgui.ImTextureRef, tuple[float, float]]:
+        drawn.append(name)
+        return imgui.ImTextureRef(1), (40.0, 20.0)
+
+    def frame() -> None:
+        imgui.new_frame()
+        screen.draw(railway, every, every, lambda *_: "", picture)
+        imgui.end_frame()
+
+    frame()
+    first = set(drawn)
+    frame()
+
+    assert first == {every[0][1][0]}
+    assert len(set(drawn)) == 2

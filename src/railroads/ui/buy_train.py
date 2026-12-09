@@ -5,11 +5,12 @@ it can do on cards, and at the foot where it comes from and the Buy button. A tr
 bought for the schedule open (railroads.sim.schedules), with a warning when that engine can't run
 it; it sets off at once and the screen closes."""
 
+import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
+from imgui_bundle import hello_imgui, imgui
 from imgui_bundle import icons_fontawesome_4 as fa
-from imgui_bundle import imgui
 
 from railroads.catalogue import FIGURE_TIPS, ORIGIN_FIGURES, cars_pulled, engine_figures
 from railroads.sim.railway import Railway
@@ -49,6 +50,10 @@ FIGURE_COLUMNS = 3
 FIGURE_GAP = 8.0
 THUMB = (56.0, 30.0)
 ROW_GAP = 4.0
+# How long a frame may spend drawing engines' small pictures not drawn before, in seconds: a
+# long list's would otherwise all be drawn in its first frame, which takes seconds in the
+# browser. The rest come in the frames after.
+THUMB_SECONDS = 0.03
 # Each figure's icon on its card.
 FIGURE_ICONS = {
     "On sale from": chr(0xF09C),
@@ -88,6 +93,11 @@ class BuyScreen:
     # Why an engine can't run a schedule, by schedule, its version, what its refuelling was
     # planned for and engine, so it is worked out once rather than every frame.
     _cannot: dict[tuple, str] = field(default_factory=dict)
+    # The small pictures drawn already, by engine and density, until when this frame may draw
+    # new ones and how many it has: always at least one.
+    _thumbs: set[tuple[str, int]] = field(default_factory=set)
+    _thumbs_until: float = 0.0
+    _thumbs_now: int = 0
 
     def open_for(self, schedule: Schedule) -> None:
         """Opens the screen to pick an engine for a train running `schedule`."""
@@ -136,6 +146,8 @@ class BuyScreen:
         picture: EnginePicture,
     ) -> str | None:
         on_sale = {name for _, group in groups for name in group}
+        self._thumbs_until = time.perf_counter() + THUMB_SECONDS
+        self._thumbs_now = 0
         imgui.push_style_color(imgui.Col_.child_bg, imgui.ImVec4(*palette.FACE))
         imgui.begin_child("engines", (ENGINES_WIDTH, 0), imgui.ChildFlags_.borders.value)
         shown = groups
@@ -192,7 +204,7 @@ class BuyScreen:
         tip(summary(engine, railway.fuel_cost(name)))
         low, high = imgui.get_item_rect_min(), imgui.get_item_rect_max()
         draw_list = imgui.get_window_draw_list()
-        _draw_thumb(draw_list, name, picture, (low.x + 4, low.y + (height - THUMB[1]) / 2))
+        self._thumb(draw_list, name, picture, (low.x + 4, low.y + (height - THUMB[1]) / 2))
         left = low.x + THUMB[0] + 12
         top = low.y + (height - 2 * line) / 2
         price = dollars(engine.price)
@@ -216,6 +228,28 @@ class BuyScreen:
         draw_list.add_text((left, top + line + 2), color_u32(TEXT_DIM), stats)
         draw_list.pop_clip_rect()
         imgui.dummy((0, ROW_GAP))
+
+    def _thumb(
+        self,
+        draw_list: imgui.ImDrawList,
+        name: str,
+        picture: EnginePicture,
+        low: tuple[float, float],
+    ) -> None:
+        """An engine's small picture, only once its row is in sight and, if it was never drawn,
+        only while this frame has time for it; otherwise its empty ground, and another frame."""
+        high = (low[0] + THUMB[0], low[1] + THUMB[1])
+        if not imgui.is_rect_visible(low, high):
+            return
+        key = (name, max(1, round(imgui.get_io().display_framebuffer_scale.x)))
+        new = key not in self._thumbs
+        if new and self._thumbs_now and time.perf_counter() > self._thumbs_until:
+            draw_list.add_rect_filled(low, high, color_u32(palette.BEIGE), 5.0)
+            hello_imgui.request_refresh()
+            return
+        _draw_thumb(draw_list, name, picture, low)
+        self._thumbs.add(key)
+        self._thumbs_now += new
 
     def _draw_engine(
         self,
