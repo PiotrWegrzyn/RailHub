@@ -118,6 +118,39 @@ ivec2 cell_at(vec2 p) {
 """
 
 
+# How fully a plane point is levelled into the terrace of the building standing in its cell, and
+# how high that terrace rises above the valley (railroads.ui.pixel.relief.Elevation.terraced).
+TERRACE = """const ivec2 HEX_STEPS[12] = ivec2[12](
+    ivec2(1, 0), ivec2(0, -1), ivec2(-1, -1), ivec2(-1, 0), ivec2(-1, 1), ivec2(0, 1),
+    ivec2(1, 0), ivec2(1, -1), ivec2(0, -1), ivec2(-1, 0), ivec2(0, 1), ivec2(1, 1));
+
+vec2 terraced(vec2 p) {
+    ivec2 here = cell_at(p);
+    float most = 0.0, weight = 0.0, sum = 0.0;
+    for (int i = 0; i < 7; i++) {
+        ivec2 cell = i == 0 ? here : here + HEX_STEPS[(here.y & 1) * 6 + i - 1];
+        if (cell.x < 0 || cell.y < 0 || cell.x >= cells_size.x || cell.y >= cells_size.y) {
+            continue;
+        }
+        float level = texelFetch(terraces, cell, 0).r;
+        if (level < 0.0) continue;
+        vec2 middle = vec2(float(cell.x) + 0.5 + 0.5 * float(cell.y & 1),
+                           HEX_RADIUS + float(cell.y) * 1.5 * HEX_RADIUS);
+        vec2 v = p - middle;
+        float reach = max(abs(v.x), max(abs(0.5 * v.x + 0.8660254 * v.y),
+                                        abs(-0.5 * v.x + 0.8660254 * v.y))) * 2.0;
+        float t = clamp((@TERRACE_EDGE@ - reach) / (@TERRACE_EDGE@ - @TERRACE_FLAT@), 0.0, 1.0);
+        float w = t * t * (3.0 - 2.0 * t);
+        if (w <= 0.0) continue;
+        most = max(most, w);
+        weight += w;
+        sum += w * level;
+    }
+    return weight > 0.0 ? vec2(most, sum / weight) : vec2(0.0);
+}
+"""
+
+
 # Each screen pixel of the map tinted by the cell it shows (cells' colours in `tints`): the map
 # point under it where the map is flat (`flat`), or in pixel art the ground raised up to it, as
 # RAISE finds it.
@@ -173,7 +206,11 @@ uniform vec2 projection_origin;
 uniform ivec2 raster_size;
 uniform highp sampler2D heights;
 uniform highp sampler2D beds;
+uniform ivec2 cells_size;
+uniform highp sampler2D terraces;
 @NOISE@
+@HEX@
+@TERRACE@
 float ridges(vec2 p) {
     vec2 w = vec2(p.x + 0.9 * (@W_25_11@ - 0.5), p.y + 0.9 * (@W_25_12@ - 0.5));
     float big = crest(@R_26_1@);
@@ -200,7 +237,8 @@ void main() {
                   clamp(here.w * @PEAK_GAIN@ - @PEAK_FROM@, 0.0, 1.0));
     float h = bed.x;
     float rise = 0.0;
-    if (m > 0.0 || h > 0.0) {
+    vec2 terrace = terraced(p);
+    if (m > 0.0 || h > 0.0 || terrace.x > 0.0) {
         rise = clamp(m + h, 0.0, 1.0) * max(here.x - here.y, 0.0) * 0.5;
         if (m > 0.0) {
             rise += pow(m, 1.6) * (@MOUNTAIN_FLOOR@ + @MOUNTAIN_RIDGES@ * ridges(p));
@@ -209,6 +247,7 @@ void main() {
         if (rolls != 0.0) {
             rise += rolls * (0.6 * @N_9_4@ + 0.4 * @N_35_5@);
         }
+        rise = mix(rise, terrace.y, terrace.x);
         rise = rise * (1.0 - bed.y) + bed.z;
     }
     colour = vec4(rise, m, h, here.y);
@@ -315,8 +354,10 @@ uniform vec4 slope;
 uniform float metres_per_unit;
 uniform highp sampler2D light;
 uniform highp sampler2D relief;
+uniform highp sampler2D terraces;
 @NOISE@
 @HEX@
+@TERRACE@
 const vec3 RAMPS[@RAMP_COUNT@] = vec3[@RAMP_COUNT@](@RAMPS@);
 const float BAYER[16] = float[16](@BAYER@);
 const int TUFT_ROWS[6] = int[6](@TUFT_ROWS@);
@@ -379,6 +420,24 @@ vec3 raised_colour(vec3 rgb, vec4 raised, ivec2 art, vec2 p, bool rocky) {
         if (st > 0.3 && crest(@RIBS@) > 0.55) snow *= 0.25;
         vec3 white = @SNOW_DARK@ + (@SNOW_LIT@ - @SNOW_DARK@) * clamp(s * 1.5 - 0.35, 0.0, 1.0);
         col = col * (1.0 - snow) + white * snow;
+    }
+    vec2 terrace = terraced(p);
+    if (terrace.x > 0.0) {
+        float t = terrace.x;
+        float wall = min(t * 4.0, 1.0) * smoothstep(0.04, 0.2, st);
+        float floor_ = clamp((t - 0.6) / 0.4, 0.0, 1.0) * (1.0 - wall);
+        vec3 gravel = @GRAVEL_DARK@ + (@GRAVEL_LIT@ - @GRAVEL_DARK@)
+            * clamp(s * 1.3 - 0.2, 0.0, 1.0);
+        gravel *= 0.9 + 0.2 * @F_05_7@;
+        col = mix(col, gravel, floor_);
+        float lift = above * @EXAGGERATION@ * @TILT@ * length(slope.xy) / metres_per_unit;
+        float course = floor(lift / @COURSE@);
+        bool joint = fract(lift / @COURSE@) < 0.22
+            || fmod(art.x + (int(course) & 1) * 2, int(@STONE@)) == 0;
+        vec3 stone = @WALL_DARK@ + (@WALL_LIT@ - @WALL_DARK@) * clamp(s * 1.4 - 0.2, 0.0, 1.0);
+        stone *= 0.88 + 0.24 * hash(int(course), fdiv(art.x + (int(course) & 1) * 2,
+                                                      int(@STONE@)), 77);
+        col = mix(col, joint ? @MORTAR@ : stone, wall);
     }
     float dark = clamp((0.45 - s) * 2.0, 0.0, 1.0) * (m + 0.3 * h);
     return col * (1.0 - dark * (1.0 - @SHADOW_TINT@) * 0.6);
@@ -2075,102 +2134,123 @@ def fragment_source() -> str:
     """The fragment shader with the CPU ground's tables and numbers written in."""
     ramps = [_vec3(cpu.RAMPS[biome][shade]) for biome in Biome for shade in range(4)]
     tuft_rows = [sum(1 << x for x in range(6) if cpu.TUFT[y, x]) for y in range(6)]
-    names = _shared_names() | {
-        "RAMP_COUNT": str(len(ramps)),
-        "RAMPS": ", ".join(ramps),
-        "BAYER": ", ".join(glsl_number(v) for v in cpu.BAYER.ravel()),
-        "TUFT_ROWS": ", ".join(str(row) for row in tuft_rows),
-        "SPECK_COUNT": str(len(cpu.DEPOSIT_SPECKS)),
-        "SPECKS": ", ".join(_vec3(s) for s in cpu.DEPOSIT_SPECKS),
-        "LAST_WATER": str(max(int(b) for b in cpu.WATER)),
-        "STEPS": glsl_number(cpu.RELIEF_STEPS_PER_CELL),
-        "MEADOW_RAMPS": _grass_ramps("meadow"),
-        "SAVANNA_RAMPS": _grass_ramps("savanna"),
-        "HILL_LIFT": glsl_number(cpu.HILL_LIFT),
-        "MEADOWS": str(_bits(cpu.MEADOWS)),
-        "GRASSY": str(_bits(cpu.GRASSY)),
-        "SAVANNA": str(int(Biome.SAVANNA)),
-        "TUFT_ABOVE": glsl_number(1 - cpu.TUFT_SHARE),
-        "TUNDRA_RAMPS": _grass_ramps("tundra"),
-        "DESERT_RAMPS": _grass_ramps("desert"),
-        "TAIGA_RAMPS": _grass_ramps("taiga"),
-        "JUNGLE_RAMPS": _grass_ramps("jungle"),
-        "TUNDRA": str(int(Biome.TUNDRA)),
-        "TAIGA": str(int(Biome.TAIGA)),
-        "JUNGLE": str(int(Biome.JUNGLE)),
-        "DESERT": str(int(Biome.DESERT)),
-        "D_8_311": _noise(0.8, 311, "q"),
-        "D_45_312": _noise(0.45, 312, "s"),
-        "D_15_313": _noise(0.15, 313, "q"),
-        "DUNE_STEP": glsl_number(cpu.DUNE_STEP),
-        "DUNE_LIGHT": glsl_number(cpu.DUNE_LIGHT),
-        "V_1_401": _noise(0.1, 401, "q"),
-        "V_045_402": _noise(0.045, 402, "q"),
-        "DEPTH_FROM": glsl_number(cpu.DEPTH_FROM),
-        "DEPTH_SPAN": glsl_number(cpu.DEPTH_SPAN),
-        "SHALLOW": _vec3(cpu.SHALLOW),
-        "OPEN_WATER": _vec3(cpu.OPEN_WATER),
-        "DEEP_WATER": _vec3(cpu.DEEP_WATER),
-        "WAVE_STEP": glsl_number(cpu.WAVE_STEP),
-        "WAVE_LIGHT": glsl_number(cpu.WAVE_LIGHT),
-        "WAVE_LOW": glsl_number(cpu.WAVE_RANGE[0]),
-        "WAVE_HIGH": glsl_number(cpu.WAVE_RANGE[1]),
-        "SPARKLE_FACING": glsl_number(cpu.SPARKLE_FACING),
-        "SPARKLE_ABOVE": glsl_number(1 - cpu.SPARKLE_SHARE),
-        "SPARKLE_MIX": glsl_number(cpu.SPARKLE_MIX),
-        "SPARKLE": _vec3(cpu.SPARKLE),
-        "SHORE_WATER": _vec3(cpu.SHORE_WATER),
-        "SHORE_NEAR": glsl_number(cpu.SHORE_MIX[0]),
-        "SHORE_FAR": glsl_number(cpu.SHORE_MIX[1]),
-        "BANK_SHADE": _vec3(cpu.BANK_SHADE),
-        "BEACH_NEAR": glsl_number(cpu.BEACH[0]),
-        "BEACH_FAR": glsl_number(cpu.BEACH[1]),
-        "SAND": _vec3(cpu.SAND),
-        "GARRISON": str(int(Deposit.GARRISON)),
-        "WOOL": str(int(Deposit.WOOL)),
-        "SIGNS_ABOVE": glsl_number(1 - cpu.DEPOSIT_SIGNS),
-        "SHEEP": _vec3(cpu.SHEEP),
-        "SHEEP_DARK": _vec3(cpu.SHEEP_DARK),
-        "ORE_ROCK": _vec3(cpu.ORE_ROCK),
-        "N_24_41": _noise(2.4, 41),
-        "N_75_42": _noise(0.75, 42),
-        "N_22_43": _noise(0.22, 43),
-        "N_55_81": _noise(0.55, 81),
-        "N_15_85": _noise(0.15, 85),
-        "N_4_42": _noise(0.4, 42),
-        "N_45_82": _noise(0.45, 82),
-        "N_03_86": _noise(0.03, 86),
-        "W_7_211": _noise(0.7, 211, "q"),
-        "W_7_212": _noise(0.7, 212, "q"),
-        "W_2_213": _noise(0.2, 213, "q"),
-        "W_2_214": _noise(0.2, 214, "q"),
-        "WARP": glsl_number(cpu.WARP),
-        "WARP_FINE": glsl_number(cpu.WARP_FINE),
-        "WARP_BROAD": glsl_number(cpu.WARP_BROAD),
-        "W_18_215": _noise(1.8, 215, "q"),
-        "W_18_216": _noise(1.8, 216, "q"),
-        "FOOTHILL": _vec3(relief.FOOTHILL),
-        "F_3_13": _noise(0.3, 13),
-        "TREELINE": glsl_number(relief.TREELINE),
-        "TREELINE_SPREAD": glsl_number(relief.TREELINE_SPREAD),
-        "F_7_8": _noise(0.7, 8),
-        "ROCK_DARK": _vec3(relief.ROCK_DARK),
-        "ROCK_LIT": _vec3(relief.ROCK_LIT),
-        "F_05_7": _noise(0.05, 7),
-        "SNOWLINE": glsl_number(relief.SNOWLINE),
-        "SNOWLINE_SPREAD": glsl_number(relief.SNOWLINE_SPREAD),
-        "F_6_9": _noise(0.6, 9),
-        "RIBS": _noise(0.12, 14, "vec2(p.x * 3.0, p.y * 0.8)"),
-        "SNOW_DARK": _vec3(relief.SNOW_DARK),
-        "SNOW_LIT": _vec3(relief.SNOW_LIT),
-        "SHADOW_TINT": _vec3(relief.SHADOW_TINT),
-    }
+    names = (
+        _shared_names()
+        | {
+            "RAMP_COUNT": str(len(ramps)),
+            "RAMPS": ", ".join(ramps),
+            "BAYER": ", ".join(glsl_number(v) for v in cpu.BAYER.ravel()),
+            "TUFT_ROWS": ", ".join(str(row) for row in tuft_rows),
+            "SPECK_COUNT": str(len(cpu.DEPOSIT_SPECKS)),
+            "SPECKS": ", ".join(_vec3(s) for s in cpu.DEPOSIT_SPECKS),
+            "LAST_WATER": str(max(int(b) for b in cpu.WATER)),
+            "STEPS": glsl_number(cpu.RELIEF_STEPS_PER_CELL),
+            "MEADOW_RAMPS": _grass_ramps("meadow"),
+            "SAVANNA_RAMPS": _grass_ramps("savanna"),
+            "HILL_LIFT": glsl_number(cpu.HILL_LIFT),
+            "MEADOWS": str(_bits(cpu.MEADOWS)),
+            "GRASSY": str(_bits(cpu.GRASSY)),
+            "SAVANNA": str(int(Biome.SAVANNA)),
+            "TUFT_ABOVE": glsl_number(1 - cpu.TUFT_SHARE),
+            "TUNDRA_RAMPS": _grass_ramps("tundra"),
+            "DESERT_RAMPS": _grass_ramps("desert"),
+            "TAIGA_RAMPS": _grass_ramps("taiga"),
+            "JUNGLE_RAMPS": _grass_ramps("jungle"),
+            "TUNDRA": str(int(Biome.TUNDRA)),
+            "TAIGA": str(int(Biome.TAIGA)),
+            "JUNGLE": str(int(Biome.JUNGLE)),
+            "DESERT": str(int(Biome.DESERT)),
+            "D_8_311": _noise(0.8, 311, "q"),
+            "D_45_312": _noise(0.45, 312, "s"),
+            "D_15_313": _noise(0.15, 313, "q"),
+            "DUNE_STEP": glsl_number(cpu.DUNE_STEP),
+            "DUNE_LIGHT": glsl_number(cpu.DUNE_LIGHT),
+            "V_1_401": _noise(0.1, 401, "q"),
+            "V_045_402": _noise(0.045, 402, "q"),
+            "DEPTH_FROM": glsl_number(cpu.DEPTH_FROM),
+            "DEPTH_SPAN": glsl_number(cpu.DEPTH_SPAN),
+            "SHALLOW": _vec3(cpu.SHALLOW),
+            "OPEN_WATER": _vec3(cpu.OPEN_WATER),
+            "DEEP_WATER": _vec3(cpu.DEEP_WATER),
+            "WAVE_STEP": glsl_number(cpu.WAVE_STEP),
+            "WAVE_LIGHT": glsl_number(cpu.WAVE_LIGHT),
+            "WAVE_LOW": glsl_number(cpu.WAVE_RANGE[0]),
+            "WAVE_HIGH": glsl_number(cpu.WAVE_RANGE[1]),
+            "SPARKLE_FACING": glsl_number(cpu.SPARKLE_FACING),
+            "SPARKLE_ABOVE": glsl_number(1 - cpu.SPARKLE_SHARE),
+            "SPARKLE_MIX": glsl_number(cpu.SPARKLE_MIX),
+            "SPARKLE": _vec3(cpu.SPARKLE),
+            "SHORE_WATER": _vec3(cpu.SHORE_WATER),
+            "SHORE_NEAR": glsl_number(cpu.SHORE_MIX[0]),
+            "SHORE_FAR": glsl_number(cpu.SHORE_MIX[1]),
+            "BANK_SHADE": _vec3(cpu.BANK_SHADE),
+            "BEACH_NEAR": glsl_number(cpu.BEACH[0]),
+            "BEACH_FAR": glsl_number(cpu.BEACH[1]),
+            "SAND": _vec3(cpu.SAND),
+            "GARRISON": str(int(Deposit.GARRISON)),
+            "WOOL": str(int(Deposit.WOOL)),
+            "SIGNS_ABOVE": glsl_number(1 - cpu.DEPOSIT_SIGNS),
+            "SHEEP": _vec3(cpu.SHEEP),
+            "SHEEP_DARK": _vec3(cpu.SHEEP_DARK),
+            "ORE_ROCK": _vec3(cpu.ORE_ROCK),
+            "N_24_41": _noise(2.4, 41),
+            "N_75_42": _noise(0.75, 42),
+            "N_22_43": _noise(0.22, 43),
+            "N_55_81": _noise(0.55, 81),
+            "N_15_85": _noise(0.15, 85),
+            "N_4_42": _noise(0.4, 42),
+            "N_45_82": _noise(0.45, 82),
+            "N_03_86": _noise(0.03, 86),
+            "W_7_211": _noise(0.7, 211, "q"),
+            "W_7_212": _noise(0.7, 212, "q"),
+            "W_2_213": _noise(0.2, 213, "q"),
+            "W_2_214": _noise(0.2, 214, "q"),
+            "WARP": glsl_number(cpu.WARP),
+            "WARP_FINE": glsl_number(cpu.WARP_FINE),
+            "WARP_BROAD": glsl_number(cpu.WARP_BROAD),
+            "W_18_215": _noise(1.8, 215, "q"),
+            "W_18_216": _noise(1.8, 216, "q"),
+            "FOOTHILL": _vec3(relief.FOOTHILL),
+            "F_3_13": _noise(0.3, 13),
+            "TREELINE": glsl_number(relief.TREELINE),
+            "TREELINE_SPREAD": glsl_number(relief.TREELINE_SPREAD),
+            "F_7_8": _noise(0.7, 8),
+            "ROCK_DARK": _vec3(relief.ROCK_DARK),
+            "ROCK_LIT": _vec3(relief.ROCK_LIT),
+            "F_05_7": _noise(0.05, 7),
+            "SNOWLINE": glsl_number(relief.SNOWLINE),
+            "SNOWLINE_SPREAD": glsl_number(relief.SNOWLINE_SPREAD),
+            "F_6_9": _noise(0.6, 9),
+            "RIBS": _noise(0.12, 14, "vec2(p.x * 3.0, p.y * 0.8)"),
+            "SNOW_DARK": _vec3(relief.SNOW_DARK),
+            "SNOW_LIT": _vec3(relief.SNOW_LIT),
+            "SHADOW_TINT": _vec3(relief.SHADOW_TINT),
+            "GRAVEL_DARK": _vec3(relief.GRAVEL_DARK),
+            "GRAVEL_LIT": _vec3(relief.GRAVEL_LIT),
+            "WALL_DARK": _vec3(relief.WALL_DARK),
+            "WALL_LIT": _vec3(relief.WALL_LIT),
+            "MORTAR": _vec3(relief.MORTAR),
+            "COURSE": glsl_number(relief.COURSE),
+            "STONE": glsl_number(relief.STONE),
+            "EXAGGERATION": glsl_number(relief.EXAGGERATION),
+            "TILT": glsl_number(TILT),
+        }
+        | _terrace_names()
+    )
     return fill_names(FRAGMENT, names)
+
+
+def _terrace_names() -> dict[str, str]:
+    """The numbers of the terraces buildings stand on in the mountains (TERRACE)."""
+    return {
+        "TERRACE_FLAT": glsl_number(relief.TERRACE_FLAT),
+        "TERRACE_EDGE": glsl_number(relief.TERRACE_EDGE),
+    }
 
 
 def relief_source() -> str:
     """The shader working out the raised ground (RELIEF), with Elevation's numbers written in."""
-    names = {
+    names = _terrace_names() | {
         "STEPS": glsl_number(relief.STEPS),
         "MOUNTAIN_GAIN": glsl_number(relief.MOUNTAIN_GAIN),
         "MOUNTAIN_FROM": glsl_number(relief.MOUNTAIN_FROM),
@@ -2582,7 +2662,7 @@ def fill_names(source: str, names: dict[str, str]) -> str:
     source = source.replace("@SUN@", SUN).replace("@NATURAL@", NATURAL)
     source = source.replace("@FIELDS@", FIELDS).replace("@STREAM@", STREAM)
     source = source.replace("@GROVES@", GROVES).replace("@SOWING@", SOWING)
-    source = source.replace("@ROADS@", ROADS)
+    source = source.replace("@ROADS@", ROADS).replace("@TERRACE@", TERRACE)
     if TEXTURE in source:
         names = _texture_names() | names
     for name, value in (names | {"MASK": str(TABLE_SIZE - 1)}).items():

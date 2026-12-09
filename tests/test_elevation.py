@@ -81,6 +81,7 @@ def test_snow_lies_high_on_mountains_and_not_on_hills() -> None:
         hills=np.array([[0, 1]], dtype=np.float32),
         shade=ones * 0.8,
         steep=ones * 0.05,
+        terraced=ones * 0.0,
     )
     rgb = np.full((1, 2, 3), 100, dtype=np.float32)
 
@@ -88,6 +89,45 @@ def test_snow_lies_high_on_mountains_and_not_on_hills() -> None:
 
     assert np.abs(rgb[0, 0] - SNOW_LIT).max() < 40
     assert rgb[0, 1, 1] < 160
+
+
+def ring_around(tile_map: TileMap, cell: tuple[int, int]) -> tuple[np.ndarray, np.ndarray]:
+    """The middle of a cell and six points round it, a third of the way to its edges."""
+    x, y = tile_map.grid.center(*cell)
+    turns = np.linspace(0, 2 * np.pi, 7)[:-1]
+    return (
+        np.concatenate([[x], x + 0.3 * np.cos(turns)]),
+        np.concatenate([[y], y + 0.3 * np.sin(turns)]),
+    )
+
+
+def test_a_building_in_the_mountains_stands_on_a_level_terrace_as_high_as_its_ground() -> None:
+    tile_map = mountain_map()
+    elevation = elevation_of(tile_map)
+    x, y = ring_around(tile_map, (10, 25))
+    natural = elevation.lift(x, y)
+    cells = np.zeros(tile_map.grid.shape, dtype=bool)
+    cells[10, 25] = True
+
+    changed = elevation.terrace(cells)
+
+    levelled = elevation.lift(x, y)
+    assert changed
+    assert np.ptp(natural) > 1
+    assert np.ptp(levelled) < 0.5
+    assert natural.min() < levelled.mean() < natural.max()
+
+
+def test_a_building_off_the_mountains_gets_no_terrace() -> None:
+    tile_map = mountain_map()
+    elevation = elevation_of(tile_map)
+    cells = np.zeros(tile_map.grid.shape, dtype=bool)
+    cells[10, 4] = True
+
+    changed = elevation.terrace(cells)
+
+    assert not changed
+    assert (elevation.terraces < 0).all()
 
 
 def test_buildings_on_mountains_stand_on_the_raised_ground() -> None:
