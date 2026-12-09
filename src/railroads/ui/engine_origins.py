@@ -47,7 +47,11 @@ ORIGINS: dict[str, tuple[tuple[str, str], ...]] = {
     "bullet": (("0 Series Shinkansen, 1964", "0_Series_Shinkansen"),),
     "express": (("DB Class 103", "DB_Class_103"),),
     "sprinter": (("British Rail Class 150", "British_Rail_Class_150"),),
-    "high_speed": (("ICE 1", "ICE_1"),),
+    "high_speed": (
+        ("TGV", "TGV"),
+        ("N700 series Shinkansen", "N700_series_Shinkansen"),
+        ("500 series Shinkansen", "500_series_Shinkansen"),
+    ),
     "twin_diesel": (("GE Dash 9-44CW", "GE_Dash_9-44CW"),),
     "modern_electric": (("DB Class 101", "DB_Class_101"),),
     "super_diesel": (),

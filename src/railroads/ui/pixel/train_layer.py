@@ -1281,10 +1281,13 @@ def engine_picture(
     matrix: npt.NDArray[np.float64],
     engine: str,
     times: int = 1,
+    livery: str | None = None,
 ) -> Pixels:
-    """An engine with its tender, as the map draws it, facing SHOWN_FACING: RGBA at the size of
-    the sprite sheet, or `times` as many pixels each way with its fine details."""
-    return train_picture(sprites, matrix, Train("", engine=engine), times)
+    """An engine with its tender, as the map draws it, facing SHOWN_FACING, in its own look or
+    in one of its other `livery`s: RGBA at the size of the sprite sheet, or `times` as many
+    pixels each way with its fine details."""
+    shown = (Look.ENGINE, engine) if livery is None else (Look.ENGINE, engine, livery)
+    return train_picture(sprites, matrix, Train("", engine=engine), times, shown=shown)
 
 
 def train_picture(
@@ -1293,10 +1296,11 @@ def train_picture(
     train: Train,
     times: int = 1,
     shown_facing: tuple[float, float] = SHOWN_FACING,
+    shown: object | None = None,
 ) -> Pixels:
     """A whole train, its engine, tender and cars, as the map draws it, facing `shown_facing` on
-    the screen: RGBA at the size of the sprite sheet, or `times` as many pixels each way with its
-    fine details."""
+    the screen, its engine in the look `shown` if given: RGBA at the size of the sprite sheet,
+    or `times` as many pixels each way with its fine details."""
     facing = np.array(shown_facing) / math.hypot(*shown_facing)
 
     def on_screen(heading: float) -> float:
@@ -1307,7 +1311,10 @@ def train_picture(
     ahead = matrix @ (math.cos(heading), math.sin(heading)) * DETAIL * times
     key = tuple(float(v) for v in matrix.ravel())
     placed = []
-    for look, back in TrainLayer._parts(train):
+    parts = TrainLayer._parts(train)
+    if shown is not None:
+        parts[0] = (shown, parts[0][1])
+    for look, back in parts:
         if times == 1:
             x, y, w, h, anchor_x, anchor_y = sprites.place(look, heading)
             pixels = sprites.image[y : y + h, x : x + w]
