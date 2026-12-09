@@ -1,5 +1,5 @@
 """The screen a train is bought on, built from the style kit (railroads.ui.kit): the engines in a
-list in two tabs, those on sale and those still locked, each with a small picture and its price,
+list in two tabs, those on sale and every engine of the game, each with a small picture and its price,
 the one picked shown big as the map draws it in a display case with its name and price over what
 it can do on cards, and at the foot where it comes from and the Buy button. A train is always
 bought for the schedule open (railroads.sim.schedules), with a warning when that engine can't run
@@ -73,8 +73,8 @@ type EnginePicture = Callable[[str, int], tuple[imgui.ImTextureRef, Vec2]]
 # The engines on sale grouped by what they are for, and an engine's tooltip.
 type EngineGroups = list[tuple[Kind, list[str]]]
 type Summary = Callable[[Engine, float], str]
-# The tabs of the list of engines: those on sale and those still locked.
-AVAILABLE, LOCKED = "Available", "Locked"
+# The tabs of the list of engines: those on sale and every engine of the game.
+AVAILABLE, ALL = "Available", "All"
 
 
 @dataclass
@@ -98,11 +98,11 @@ class BuyScreen:
         self,
         railway: Railway,
         groups: EngineGroups,
-        locked: EngineGroups,
+        every: EngineGroups,
         summary: Summary,
         picture: EnginePicture,
     ) -> str | None:
-        """Draws the screen, the engines on sale in `groups` and those still locked in `locked`;
+        """Draws the screen, the engines on sale in `groups` and every engine in `every`;
         returns the name of a train bought on it this frame."""
         if not self.open:
             return None
@@ -120,7 +120,7 @@ class BuyScreen:
         expanded, self.open = begin_ornate(title, imgui.WindowFlags_.no_collapse.value)
         bought = None
         if expanded:
-            bought = self._draw_engines(railway, schedule, groups, locked, summary, picture)
+            bought = self._draw_engines(railway, schedule, groups, every, summary, picture)
         end_ornate()
         if bought is not None:
             self.open = False
@@ -131,15 +131,16 @@ class BuyScreen:
         railway: Railway,
         schedule: Schedule,
         groups: EngineGroups,
-        locked: EngineGroups,
+        every: EngineGroups,
         summary: Summary,
         picture: EnginePicture,
     ) -> str | None:
+        on_sale = {name for _, group in groups for name in group}
         imgui.push_style_color(imgui.Col_.child_bg, imgui.ImVec4(*palette.FACE))
         imgui.begin_child("engines", (ENGINES_WIDTH, 0), imgui.ChildFlags_.borders.value)
         shown = groups
         if imgui.begin_tab_bar("engine tabs"):
-            for tab, tab_groups in ((AVAILABLE, groups), (LOCKED, locked)):
+            for tab, tab_groups in ((AVAILABLE, groups), (ALL, every)):
                 count = sum(len(group) for _, group in tab_groups)
                 if imgui.begin_tab_item(f"{tab} ({count})###{tab}")[0]:
                     self.tab, shown = tab, tab_groups
@@ -147,20 +148,19 @@ class BuyScreen:
                 tip(
                     "The engines on sale now"
                     if tab == AVAILABLE
-                    else "The engines not on sale yet, each opened by a supply tile level"
+                    else "Every engine of the game: those not on sale yet say the supply tile\n"
+                    "level that opens them, those gone what replaced them"
                 )
             imgui.end_tab_bar()
         names = [name for _, group in shown for name in group]
         if self.engine not in names:
             self.engine = names[0] if names else None
         if not names:
-            imgui.text_disabled(
-                "No engine is on sale yet." if self.tab == AVAILABLE else "Every engine is on sale."
-            )
+            imgui.text_disabled("No engine is on sale yet.")
         for kind, group in shown:
             kit.section(kind.value)
             for name in group:
-                self._engine_row(railway, name, summary, picture)
+                self._engine_row(railway, name, name in on_sale, summary, picture)
             imgui.spacing()
         imgui.end_child()
         imgui.pop_style_color()
@@ -168,16 +168,21 @@ class BuyScreen:
             return None
         imgui.same_line()
         imgui.begin_child("engine", (0, 0))
-        bought = self._draw_engine(railway, schedule, self.engine, picture)
+        bought = self._draw_engine(railway, schedule, self.engine, self.engine in on_sale, picture)
         imgui.end_child()
         return bought
 
     def _engine_row(
-        self, railway: Railway, name: str, summary: Summary, picture: EnginePicture
+        self,
+        railway: Railway,
+        name: str,
+        on_sale: bool,
+        summary: Summary,
+        picture: EnginePicture,
     ) -> None:
         """An engine in the list: its small picture, its name and price over its speed, the cars
-        it pulls and how far it runs, so engines compare without picking each; a locked one says
-        instead what puts it on sale."""
+        it pulls and how far it runs, so engines compare without picking each; one not on sale
+        says instead what puts it on sale or what replaced it."""
         engine = ENGINES[name]
         line = imgui.get_text_line_height()
         height = max(THUMB[1], 2 * line) + 10
@@ -191,7 +196,6 @@ class BuyScreen:
         left = low.x + THUMB[0] + 12
         top = low.y + (height - 2 * line) / 2
         price = dollars(engine.price)
-        on_sale = railway.engine_open(name)
         affordable = on_sale and railway.finances.can_afford(engine.price)
         width = imgui.calc_text_size(price).x + 14
         chip_low = (high.x - width - 4, top)
@@ -207,20 +211,24 @@ class BuyScreen:
             range_text = f"{engine.tank:.0f} cells" if engine.tank else "no fuel stops"
             stats = DOT.join((f"{engine.kmh:.0f} km/h", cars_pulled(engine), range_text))
         else:
-            stats = f"{fa.ICON_FA_LOCK}  {opened_by(name)}"
+            stats = off_sale(railway, name, short=True)
         draw_list.push_clip_rect((left, low.y), (high.x - 4, high.y), True)
         draw_list.add_text((left, top + line + 2), color_u32(TEXT_DIM), stats)
         draw_list.pop_clip_rect()
         imgui.dummy((0, ROW_GAP))
 
     def _draw_engine(
-        self, railway: Railway, schedule: Schedule, name: str, picture: EnginePicture
+        self,
+        railway: Railway,
+        schedule: Schedule,
+        name: str,
+        on_sale: bool,
+        picture: EnginePicture,
     ) -> str | None:
         """The engine picked: its picture and figures, which scroll on their own, over the Buy
         button, which stays at the bottom in sight, with a warning over it if the engine
         couldn't run the schedule open."""
         engine = ENGINES[name]
-        on_sale = railway.engine_open(name)
         cannot = self.cannot_run(railway, schedule, name) if on_sale else ""
         warning = f"{fa.ICON_FA_EXCLAMATION_TRIANGLE}  Would stand: {cannot}"
         style = imgui.get_style()
@@ -241,13 +249,13 @@ class BuyScreen:
         label = (
             f"{fa.ICON_FA_SHOPPING_CART}  Buy for {dollars(engine.price)}"
             if on_sale
-            else f"{fa.ICON_FA_LOCK}  Locked: on sale from {opened_by(name)}"
+            else off_sale(railway, name)
         )
         clicked = kit.button(label, (-1, 0), main=True)
         spot("buy_engine")
         imgui.end_disabled()
         tip(
-            "Not on sale yet"
+            "Not on sale: this engine is only here to compare"
             if not on_sale
             else "Not enough money"
             if not affordable
@@ -337,6 +345,22 @@ def opened_by(name: str) -> str:
     """The supply tile level that puts an engine on sale."""
     tile, level = OPENED_BY[name]
     return f"{tile.value.capitalize()} supply {level}"
+
+
+def off_sale(railway: Railway, name: str, short: bool = False) -> str:
+    """Why an engine is not on sale: the supply tile level that opens it, or, once open, the
+    newer engine of its line that replaced it (railroads.sim.trains.Engine.replaces); `short`
+    leaves out the words "On sale from", for the narrow list."""
+    if not railway.engine_open(name):
+        return f"{fa.ICON_FA_LOCK}  {'' if short else 'On sale from '}{opened_by(name)}"
+    engine = ENGINES[name]
+    newer = [
+        other for other in ENGINES if railway.engine_open(other) and ENGINES[other].replaces(engine)
+    ]
+    if not newer:
+        return f"{fa.ICON_FA_CHECK}  On sale"
+    first = min(newer, key=lambda other: ENGINES[other].year)
+    return f"{fa.ICON_FA_ARCHIVE}  Replaced by {ENGINES[first].title}"
 
 
 def _draw_thumb(
