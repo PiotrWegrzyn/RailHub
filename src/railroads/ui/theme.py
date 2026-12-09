@@ -6,9 +6,11 @@ in brass or light text there shows in bronze or ink."""
 import colorsys
 import json
 import math
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass
 from functools import cache
+from pathlib import Path
 
 import numpy as np
 from imgui_bundle import hello_imgui, imgui
@@ -258,6 +260,53 @@ LIST_TABLE_FLAGS = (
     | imgui.TableFlags_.scroll_y.value
     | imgui.TableFlags_.sizing_fixed_fit.value
 )
+
+
+FONTS_DIR = Path(__file__).parent / "fonts"
+# The game's letters: Bitter, a slab serif, in a regular cut and a bold one (src/railroads/ui/
+# fonts/, made by tools/build_fonts.py), at the size that keeps lines as long as hello_imgui's
+# DroidSans at 15 did.
+FONT_REGULAR = "Bitter-Regular.ttf"
+FONT_BOLD = "Bitter-Bold.ttf"
+FONT_SIZE = 14.5
+# hello_imgui's own fonts merged behind each cut: DroidSans for the few Greek and Cyrillic place
+# names Bitter lacks, and the Font Awesome 4 icons the windows use.
+FALLBACK_FONTS = ("fonts/DroidSans.ttf", "fonts/fontawesome-webfont.ttf")
+
+_bold: imgui.ImFont | None = None
+
+
+def _load_cut(name: str) -> imgui.ImFont:
+    """One cut of the game's letters, with the fallback fonts merged behind it."""
+    own = hello_imgui.FontLoadingParams(inside_assets=False)
+    font = hello_imgui.load_font(str(FONTS_DIR / name), FONT_SIZE, own)
+    for fallback in FALLBACK_FONTS:
+        merged = hello_imgui.FontLoadingParams(merge_to_last_font=True)
+        hello_imgui.load_font(fallback, FONT_SIZE, merged)
+    return font
+
+
+def load_fonts() -> None:
+    """The runner's callback for its fonts: the regular cut first, which makes it the default,
+    then the bold one."""
+    global _bold
+    _load_cut(FONT_REGULAR)
+    _bold = _load_cut(FONT_BOLD)
+
+
+def bold_font() -> imgui.ImFont:
+    """The bold cut, or the font in use where none was loaded (tests)."""
+    return _bold if _bold is not None else imgui.get_font()
+
+
+@contextmanager
+def bold() -> Iterator[None]:
+    """Text drawn inside it in the bold cut, at the size in use."""
+    imgui.push_font(bold_font(), 0.0)
+    try:
+        yield
+    finally:
+        imgui.pop_font()
 
 
 def apply_theme() -> None:
@@ -812,7 +861,7 @@ def _chip_edge(
         imgui.set_tooltip(tooltip)
 
 
-OFFER_SIZE = (72.0, 28.0)
+OFFER_SIZE = (72.0, 34.0)
 EMPTY_SLOT = (0.13, 0.12, 0.1, 1.0)
 
 
@@ -825,9 +874,12 @@ def empty_car_slot() -> None:
     draw_list.add_rect(low, high, color_u32(BORDER), 3.0, 1.0)
 
 
-def offer_chip(key: str, good: Good | General, amount: str, wanted: bool) -> bool:
-    """A good to load, as a wide chip with its icon and how much of it waits, outlined in green
-    when the next stop wants it; returns whether it was clicked."""
+def offer_chip(
+    key: str, good: Good | General, amount: str, wanted: bool, per_month: str = ""
+) -> bool:
+    """A good to load, as a wide chip with its icon and how much of it waits, under that
+    `per_month`, small, if given, outlined in green when the next stop wants it; returns whether
+    it was clicked."""
     clicked = imgui.invisible_button(key, OFFER_SIZE)
     low, high = imgui.get_item_rect_min(), imgui.get_item_rect_max()
     hovered = imgui.is_item_hovered()
@@ -838,11 +890,14 @@ def offer_chip(key: str, good: Good | General, amount: str, wanted: bool) -> boo
     draw_good_icon(draw_list, good, (low.x + 4, icon_y), CHIP_ICON)
     text_size = imgui.calc_text_size(amount)
     text_color = TEXT if wanted else TEXT_DIM
-    draw_list.add_text(
-        (high.x - 6 - text_size.x, low.y + (OFFER_SIZE[1] - text_size.y) / 2),
-        color_u32(text_color),
-        amount,
-    )
+    small = imgui.get_font_size() * CAPTION_SCALE
+    lines = text_size.y + (small if per_month else 0.0)
+    top = low.y + (OFFER_SIZE[1] - lines) / 2
+    draw_list.add_text((high.x - 6 - text_size.x, top), color_u32(text_color), amount)
+    if per_month:
+        width = imgui.calc_text_size(per_month).x * CAPTION_SCALE
+        corner = (high.x - 6 - width, top + text_size.y - 1)
+        draw_list.add_text(imgui.get_font(), small, corner, color_u32(TEXT_DIM), per_month)
     if wanted:
         draw_list.add_rect(low, high, color_u32(GROWN), 4.0, 2.5)
     elif hovered:

@@ -359,8 +359,8 @@ class Scenery:
     sprite it is, how many art pixels the ground under it is lifted, whether it is drawn
     under the track, as everything lying flat on the ground and a building that cannot stand
     clear of the track are, so the track shows over it, whether it lies flat on the ground
-    (lies_flat) rather than stands on it, and whether
-    it stands behind peaks (_peaks_before), so raised ground in front of it hides it as it hides
+    (lies_flat) rather than stands on it, and whether it stands behind peaks (_peaks_before), so
+    it shows through raised ground in front of it as through mist where that ground would hide
     track: what lies flat where the ground showing lies further down the map than it does, and
     what stands where it lies further down than its foot."""
 
@@ -895,7 +895,7 @@ PEAKS_REACH = math.ceil(MOST_LIFT / (PIXEL_CELL_WIDTH * TILT * math.sqrt(3) / 2)
 
 def _peaks_before(tile_map: TileMap, rows: IntArray, cols: IntArray) -> BoolGrid:
     """Whether a mountain stands within PEAKS_REACH rows in front of each of these cells, down
-    the map and as far either side, so that only there what stands in them is hidden behind
+    the map and as far either side, so that only there what stands in them is misted behind
     raised ground, which costs the graphics card a look along the ground for every pixel."""
     high = (tile_map.relief == Relief.MOUNTAINS).astype(np.int64)
     total = np.zeros((high.shape[0] + 1, high.shape[1] + 1), dtype=np.int64)

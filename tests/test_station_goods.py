@@ -20,3 +20,13 @@ def test_storage_upgrades_add_two_cars_then_a_car_more_every_three() -> None:
 
     assert added == 2 + 2 + 2 + 3 + 3 + 3 + 4
     assert goods.next_storage == 4
+
+
+def test_what_came_is_averaged_over_the_months_asked_for_back_from_any_month() -> None:
+    goods = StationGoods()
+    for came in (30.0, 60.0, 90.0):
+        goods.count_month({Good.COAL: came})
+
+    came = goods.came(3), goods.came(1), goods.came(1, ago=1)
+
+    assert came == ({Good.COAL: 60.0}, {Good.COAL: 90.0}, {Good.COAL: 60.0})

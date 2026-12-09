@@ -17,3 +17,10 @@ is given away under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/
 | `grow` | a building comes up or merges on screen | a small wooden house set down: a soft low tock | RailHub, CC0 |
 | `whistle` | a train on screen sets off | a two-pipe steam whistle a major third apart, scooping up, with breath | RailHub, CC0 |
 | `clink` | a train on screen is paid for its load | three coins dropped into a cash box | RailHub, CC0 |
+
+## Fonts
+
+| Font | Used for | Source and licence |
+|---|---|---|
+| Bitter, regular and bold | every text in the game | [The Bitter Project Authors](https://github.com/solmatas/BitterPro), [SIL Open Font License 1.1](src/railroads/ui/fonts/Bitter-OFL.txt); cut down to the scripts the game shows and given tabular digits by `tools/build_fonts.py` |
+| DroidSans, Font Awesome 4 | Greek and Cyrillic place names Bitter lacks, and the icons | shipped with imgui-bundle (Apache 2.0, SIL Open Font License 1.1) |

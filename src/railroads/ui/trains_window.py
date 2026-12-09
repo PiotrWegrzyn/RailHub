@@ -39,17 +39,33 @@ from railroads.ui import kit
 from railroads.ui.buy_train import BuyScreen, EnginePicture
 from railroads.ui.demand_view import draw_needs, needs_of
 from railroads.ui.ornate import card, ornate_window, section, tile
-from railroads.ui.palette import BRONZE, BRONZE_DARK, BRONZE_LIGHT, GUNMETAL, MUTED, Rgba
+from railroads.ui.palette import (
+    BRONZE,
+    BRONZE_DARK,
+    BRONZE_LIGHT,
+    GUNMETAL,
+    MADE_FILL,
+    MUTED,
+    Rgba,
+)
 from railroads.ui.route_map import GroundPicture, RouteMap, add_stop, can_stop_at
 from railroads.ui.spotlight import spot
 from railroads.ui.station_offers import Offer, Supplies, goods_to_load
+from railroads.ui.station_stock import (
+    CARD_WIDTH,
+    Flow,
+    draw_flow,
+    supply_flows,
+    supply_tip,
+    with_travellers,
+)
 from railroads.ui.theme import (
     BORDER,
     BRASS,
     CHIP_SIZE,
     DOT,
     GONE,
-    OFFER_SIZE,
+    GROWN,
     caption_room,
     caption_under,
     car_chip,
@@ -102,6 +118,8 @@ LEAST_LIST = 420.0
 LEAST_TRAIN = 700.0
 # How wide the bar between the table and the chosen train is, which drags the split.
 SPLIT_WIDTH = 8.0
+# The room between two goods to load at a stop.
+OFFER_GAP = 8.0
 # The room a train's name takes on its top line besides its text, for its gaps and the rename
 # button.
 NAME_ROOM = 60.0
@@ -163,6 +181,7 @@ class TrainsWindow:
     # What each stop's station has to send on each month, worked out at most every WORTH_EVERY
     # seconds, by station.
     _supplied: Fresh[Cell, Mapping[Good, float]] = field(default_factory=lambda: Fresh(WORTH_EVERY))
+    _cards: Fresh[Cell, dict[Good, Flow]] = field(default_factory=lambda: Fresh(WORTH_EVERY))
     # The generation of cars added to each train's stops, by train name: 0 for the newest.
     _asked: dict[str, int] = field(default_factory=dict)
     # Stop cards the player folded away or opened, by schedule and stop; the rest are open but
@@ -191,6 +210,19 @@ class TrainsWindow:
     def ride(self, railway: Railway, train: Train) -> Ride | None:
         """What the train's ride to its next stop earns and costs, kept like its cars' worth."""
         return self._rides.get(train.name, lambda: railway.ride(train, self.worth(railway, train)))
+
+    def _supply_cards(self, railway: Railway, station: Cell) -> dict[Good, Flow]:
+        """A stop's goods as the station window's supply cards, kept for a moment as they change
+        only as trains load and monthly."""
+
+        def made() -> dict[Good, Flow]:
+            trade = railway.station_trade
+            around = {} if trade is None else trade.made_around(station)
+            demand = railway.station_demand(station)
+            cards = supply_flows(railway.station_goods(station), with_travellers(around, demand))
+            return {Good(card.key.value): card for card in cards}
+
+        return self._cards.get(station, made)
 
     def supplied(self, supplies: Supplies, station: Cell) -> Mapping[Good, float]:
         """What a station has to send on each month, kept for a moment as it changes only
@@ -1351,14 +1383,15 @@ class TrainsWindow:
             return tonnes > spare + EPSILON
 
         offers = sort_offers(offers, demand, self.by_wanted)
+        cards = self._supply_cards(railway, stop.cell)
         left = imgui.get_cursor_pos_x()
-        per_row = max(1, int(imgui.get_content_region_avail().x // (OFFER_SIZE[0] + 4)))
+        per_row = max(1, int(imgui.get_content_region_avail().x // (CARD_WIDTH + OFFER_GAP)))
         following = train.stops[train.onward(index)].cell
 
         def place(slot: int) -> None:
             if slot and not slot % per_row:
                 caption_room()
-            next_good_slot(slot, left, per_row, gap=4.0)
+            next_good_slot(slot, left, per_row, gap=OFFER_GAP)
 
         for number, offer in enumerate(offers):
             place(number)
@@ -1372,7 +1405,10 @@ class TrainsWindow:
                 imgui.push_style_var(
                     imgui.StyleVar_.alpha.value, style.alpha * style.disabled_alpha
                 )
-            clicked = offer_chip(f"offer{number}", offer.good, f"{offer.waiting:.0f}", wanted)
+            card = cards.get(offer.good) or Flow(
+                offer.good, offer.waiting, offer.waiting, waiting_here.car(offer.good), 0.0
+            )
+            clicked = _offer_card(card, wanted)
             if blocked:
                 imgui.pop_style_var()
             elif clicked and not _was_dragged():
@@ -1383,6 +1419,7 @@ class TrainsWindow:
             spot(f"cargo:{index}:{offer.good.value}")
             if imgui.is_item_hovered():
                 self._shown_map.good = offer.good
+                _offer_tip(card, pay, tonnes)
             caption_under(f"{pay_text(pay)} · {car_weight(tonnes)}")
         for number, general in enumerate(generals, start=len(offers)):
             place(number)
@@ -1454,6 +1491,26 @@ def general_wanted(general: General, held: Callable[[Good], float], demand: Stat
     here and the next stop uses every one of them."""
     waiting = [good for good in GENERAL_GOODS[general] if held(good) > 0]
     return bool(waiting) and all(wanted_next(demand, good) for good in waiting)
+
+
+def _offer_card(card: Flow, wanted: bool) -> bool:
+    """A good to load as the station window's supply card, outlined in green when the next stop
+    wants it; returns whether it was clicked."""
+    draw_flow(card, MADE_FILL)
+    if wanted:
+        low, high = imgui.get_item_rect_min(), imgui.get_item_rect_max()
+        imgui.get_window_draw_list().add_rect(low, high, color_u32(GROWN), 7.0, thickness=2.5)
+    return imgui.is_item_clicked()
+
+
+def _offer_tip(card: Flow, pay: float, tonnes: float) -> None:
+    """The good's supply card's tooltip, and what a unit pays at the next stop and what a full
+    car weighs."""
+    imgui.begin_tooltip()
+    supply_tip(card)
+    imgui.text_disabled(f"A full car weighs {car_weight(tonnes)}")
+    imgui.text_disabled(f"A unit pays {pay_text(pay)} at the next stop")
+    imgui.end_tooltip()
 
 
 def wanted_next(demand: StationDemand, good: Good) -> bool:

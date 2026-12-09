@@ -1,10 +1,11 @@
 """The station window, opened by clicking a station: a full-screen kit window (railroads.ui.kit)
-titled with the station's name and level. On its left the goods table, a row for each good the
-station holds, the buildings it gathers from make or the buildings it hands out to want: how much it
-holds of the most it can, what is made around and what is wanted, each sortable. On its right its
-town, its reach and how many of the era's cars of each good it holds, the trains calling there, the
-kinds of buildings it hands goods out to and its facilities, with the buttons raising its level,
-adding storage and moving it always in view at their foot."""
+titled with the station's name and level. On its left what it holds now, each good as its icon
+with how much and, in square brackets, the most it can hold; then side by side what the buildings
+it hands out to still take and what came to it, each as its icon with this month's amount, the
+average over the last three months beside it and the most there could be above them. On its right
+its town, its reach and how many of the era's cars of each good it holds, the trains calling there,
+the kinds of buildings it hands goods out to and its facilities, with the buttons raising its
+level, adding storage and moving it always in view at their foot."""
 
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -12,7 +13,7 @@ from dataclasses import dataclass, field
 from imgui_bundle import icons_fontawesome_4 as fa
 from imgui_bundle import imgui
 
-from railroads.sim.demand import StationDemand
+from railroads.sim.clock import QUARTER
 from railroads.sim.facilities import (
     BY_SHED,
     DELIVERED_SHARE,
@@ -29,22 +30,32 @@ from railroads.sim.facilities import LEVEL as FACILITY_LEVEL
 from railroads.sim.facilities import REACH as FACILITY_REACH
 from railroads.sim.facilities import USES as FACILITY_USES
 from railroads.sim.finance import STATION_PRICE
-from railroads.sim.goods import Good, Need
+from railroads.sim.goods import Good
 from railroads.sim.grids import Cell
 from railroads.sim.railway import MAX_LEVEL, PLATFORM_REACH, REACH_LEVEL, Railway
-from railroads.sim.station_goods import LEVEL_CARS, STORAGE_CARS, STORAGE_STEP, StationGoods
+from railroads.sim.station_goods import LEVEL_CARS, STORAGE_CARS, STORAGE_STEP
 from railroads.sim.station_trade import StationPreview
 from railroads.sim.trains import amount_of
 from railroads.ui import kit
-from railroads.ui.demand_view import demand_tooltip, draw_demand_line
+from railroads.ui.demand_view import draw_demand_line
 from railroads.ui.glyphs import Glyph
 from railroads.ui.ornate import hover_card, keep_in_front
-from railroads.ui.palette import CHERRY, HAIRLINE, HELD_FILL, MADE_FILL, MET_FILL, MUTED
+from railroads.ui.palette import BRONZE, CHERRY, HAIRLINE, MADE_FILL, MET_FILL
 from railroads.ui.station_preview import preview_lines
-from railroads.ui.station_stock import SHOWN_AMOUNT, GoodsRow, goods_rows
+from railroads.ui.station_stock import (
+    STOCK_FILL,
+    demand_flows,
+    demand_tip,
+    draw_flows,
+    stock_flows,
+    stock_full,
+    stock_tip,
+    supply_flows,
+    supply_tip,
+    with_travellers,
+)
 from railroads.ui.theme import (
     BRASS,
-    LIST_TABLE_FLAGS,
     colored,
     good_icon,
     goods_inline,
@@ -82,32 +93,6 @@ FACILITIES_HELP = (
     "the others go in the station itself"
 )
 
-
-# The goods table's columns: their heads and their widths as shares of the table, the goods'
-# stretching over what is left.
-GOODS_COLUMNS = (
-    ("Good", 0.0),
-    ("Stockpile", 0.2),
-    ("Supply", 0.2),
-    ("Demand", 0.2),
-)
-NAME, STOCKPILE, SUPPLY, DEMAND = range(len(GOODS_COLUMNS))
-GOODS_TIPS = (
-    "",
-    (
-        "What it holds now, of the most it can: freight trains brought or it gathered, "
-        "passengers and mail waiting for a train"
-    ),
-    (
-        "What the buildings it gathers from made of it last month, of the most they could make: "
-        "what the buildings around them don't take it gathers to send on"
-    ),
-    (
-        "What the buildings it hands out to took of it this month, of what they want a month: "
-        "what they were left short of after what is made around them, and the passengers and "
-        "mail they send. Each unit they take earns its freight"
-    ),
-)
 # Each facility's icon, from the icon font or drawn where it has none.
 FACILITY_ICONS: dict[Facility, str | Glyph] = {
     Facility.ENGINE_SHED: chr(0xF015),
@@ -122,9 +107,6 @@ FACILITY_ICONS: dict[Facility, str | Glyph] = {
 class StationWindow:
     # The station shown, if the window is open.
     station: Cell | None = None
-    # The column the goods table is sorted by and whether from the top down.
-    sorted_by: int = DEMAND
-    descending: bool = True
     # Whether the kinds of buildings it hands out to are listed.
     reached_open: bool = False
     # What the buildings around the station shown made last month and could make, kept with the
@@ -231,46 +213,43 @@ class StationWindow:
         imgui.spacing()
 
     def _draw_goods(self, railway: Railway, station: Cell) -> None:
-        """The goods table: a row for each good the station holds and each need
-        the buildings around have, with its stockpile in cars, what is made around of what could
-        be and what was taken of what is wanted; a click on a column's head sorts by it, by what
-        they still want at first."""
+        """What the station holds now, then side by side what the buildings it hands out to still
+        take and what came to it, this month and on average over the last QUARTER months."""
         goods = railway.station_goods(station)
-        rows = goods_rows(
-            goods, railway.station_demand(station), self._made_around(railway, station)
-        )
-        if not rows:
-            imgui.text_disabled("Nothing is held, made or wanted around it.")
-            return
-        flags = (
-            LIST_TABLE_FLAGS
-            | imgui.TableFlags_.sortable.value
-            | imgui.TableFlags_.borders_outer_h.value
-        )
-        width = imgui.get_content_region_avail().x
-        if not imgui.begin_table("goods", len(GOODS_COLUMNS), flags, (0.0, 0.0)):
-            return
-        imgui.table_setup_scroll_freeze(0, 1)
-        widths = _column_widths(width)
-        for number, (title, _) in enumerate(GOODS_COLUMNS):
-            own = imgui.TableColumnFlags_.prefer_sort_descending.value | (
-                imgui.TableColumnFlags_.width_stretch.value
-                if number == NAME
-                else imgui.TableColumnFlags_.width_fixed.value
-            )
-            if number == DEMAND:
-                own |= imgui.TableColumnFlags_.default_sort.value
-            imgui.table_setup_column(title, own, widths[number])
-        _goods_headers(goods)
-        specs = imgui.table_get_sort_specs()
-        if specs is not None and specs.specs_count:
-            spec = specs.get_specs(0)
-            self.sorted_by = spec.column_index
-            self.descending = spec.get_sort_direction() == imgui.SortDirection.descending
         demand = railway.station_demand(station)
-        for row in sort_goods(rows, self.sorted_by, self.descending):
-            _goods_row(row, demand)
+        kit.section("Stockpile", STOCK_HELP)
+        draw_flows(stock_flows(goods), STOCK_FILL, stock_tip, "nothing held", stock_full)
+        imgui.spacing()
+        imgui.spacing()
+        made = with_travellers(self._made_around(railway, station), demand)
+        imgui.push_style_var(imgui.StyleVar_.cell_padding, (FLOWS_GAP / 2, 0.0))
+        shown = imgui.begin_table("flows", 2, imgui.TableFlags_.sizing_stretch_same.value)
+        imgui.pop_style_var()
+        if not shown:
+            return
+        imgui.table_next_row()
+        imgui.table_set_column_index(0)
+        kit.section("Demand", DEMAND_HELP)
+        draw_flows(
+            demand_flows(goods, demand),
+            MET_FILL,
+            demand_tip,
+            "nothing wanted",
+        )
+        imgui.table_set_column_index(1)
+        kit.section("Supply", SUPPLY_HELP)
+        draw_flows(
+            supply_flows(goods, made),
+            MADE_FILL,
+            supply_tip,
+            "nothing made around",
+        )
         imgui.end_table()
+        low, high = imgui.get_item_rect_min(), imgui.get_item_rect_max()
+        middle = (low.x + high.x) / 2
+        imgui.get_window_draw_list().add_line(
+            (middle, low.y + 2), (middle, high.y), rgba_u32(DIVIDER), 2.0
+        )
 
     def _made_around(self, railway: Railway, station: Cell) -> dict[Good, tuple[float, float]]:
         """What the buildings a station gathers from made last month and could make, worked out
@@ -286,15 +265,6 @@ class StationWindow:
             self._made = trade.made_around(station)
             self._made_for = (station, trade.last_trade)
         return self._made
-
-
-def _column_widths(width: float) -> list[float]:
-    """How wide the goods table's columns are in a table `width` wide: each its share, but at least
-    as wide as its head, the goods' stretching over the rest."""
-    return [
-        max(width * share, imgui.calc_text_size(title.upper()).x + 28) if number else 1.0
-        for number, (title, share) in enumerate(GOODS_COLUMNS)
-    ]
 
 
 def _draw_lines(railway: Railway, station: Cell) -> None:
@@ -391,71 +361,19 @@ def _draw_trains(railway: Railway, station: Cell, show_trains: Callable[[Cell], 
     imgui.spacing()
 
 
-def sort_goods(rows: list[GoodsRow], column: int, descending: bool) -> list[GoodsRow]:
-    """Rows sorted by a column, the goods by name, the stockpile by how much of its room it holds,
-    the supply by what was made and the demand by what is still wanted this month; ties by
-    name."""
-    by_name = sorted(rows, key=lambda row: row.key.value)
-    keys: dict[int, Callable[[GoodsRow], object]] = {
-        NAME: lambda row: row.key.value,
-        STOCKPILE: lambda row: row.fullness,
-        SUPPLY: lambda row: row.made,
-        DEMAND: lambda row: row.left,
-    }
-    return sorted(by_name, key=keys.get(column, keys[DEMAND]), reverse=descending)
-
-
-def _goods_headers(goods: StationGoods) -> None:
-    """The goods table's heads in greyish capitals, each saying what its column counts on
-    hover."""
-    imgui.table_next_row(imgui.TableRowFlags_.headers.value)
-    imgui.push_style_color(imgui.Col_.text, imgui.ImVec4(*MUTED))
-    for number, (title, _) in enumerate(GOODS_COLUMNS):
-        imgui.table_set_column_index(number)
-        imgui.table_header(title.upper())
-        if GOODS_TIPS[number]:
-            extra = ""
-            if number == STOCKPILE:
-                extra = f". It has room for {goods.cars} of the era's cars of each good"
-            tip(GOODS_TIPS[number] + extra)
-    imgui.pop_style_color()
-
-
-def _goods_row(row: GoodsRow, demand: StationDemand) -> None:
-    imgui.table_next_row()
-    imgui.table_set_column_index(NAME)
-    imgui.align_text_to_frame_padding()
-    good_icon(row.key)
-    imgui.same_line(0, 6)
-    imgui.text(row.key.value)
-    imgui.table_set_column_index(STOCKPILE)
-    if row.limit:
-        kit.bar(row.held, row.limit, HELD_FILL)
-        if imgui.is_item_hovered():
-            imgui.begin_tooltip()
-            imgui.text(f"{row.held:,.0f} of {row.limit:,.0f}")
-            cars = round(row.limit / row.car)
-            imgui.text_disabled(
-                f"Room for {cars} {plural('car', cars)} of the era's, "
-                f"each carrying {amount_of(row.key_good, row.car)}"
-            )
-            if row.held >= row.limit - SHOWN_AMOUNT:
-                imgui.text_disabled("All it can hold: more storage lets it gather more")
-            imgui.end_tooltip()
-    else:
-        kit.none_mark()
-    imgui.table_set_column_index(SUPPLY)
-    if row.could_make:
-        kit.bar(row.made, row.could_make, MADE_FILL)
-    else:
-        kit.none_mark()
-    imgui.table_set_column_index(DEMAND)
-    if isinstance(row.key, Need) and row.wanted:
-        kit.bar(row.met, row.wanted, MET_FILL)
-        if imgui.is_item_hovered():
-            demand_tooltip(demand, row.key, demand.record(row.key))
-    else:
-        kit.none_mark()
+# The room between demand and supply, and the line parting them.
+FLOWS_GAP = 36.0
+DIVIDER = (*BRONZE[:3], 0.7)
+STOCK_HELP = "Big: held now\nBronze: the most it can hold\nBy the wagon: full cars of it"
+DEMAND_HELP = (
+    "Big: still wanted this month\nBronze: the most they want a month\n"
+    f"Small: still wanted as a month ended, the last {QUARTER} months' average"
+)
+SUPPLY_HELP = (
+    "Big: still waiting of what came this month\n"
+    "Bronze: the most the buildings around could make a month\n"
+    f"Small: came a month, on average over the last {QUARTER} months"
+)
 
 
 def _footer_height(railway: Railway, station: Cell) -> float:

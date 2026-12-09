@@ -61,6 +61,17 @@ class StationGoods:
                 total[good] = total.get(good, 0.0) + amount
         return total
 
+    def came(self, months: int, ago: int = 0) -> dict[Good, float]:
+        """What came to the station a month, on average over `months` of the months it counted,
+        the last of them `ago` months before this one, good by good."""
+        end = max(0, len(self.months_got) - ago)
+        counted = self.months_got[max(0, end - months) : end]
+        total: dict[Good, float] = {}
+        for month in counted:
+            for good, amount in month.items():
+                total[good] = total.get(good, 0.0) + amount
+        return {good: amount / len(counted) for good, amount in total.items()}
+
     @property
     def cars(self) -> int:
         """How many cars of each good the station holds."""
