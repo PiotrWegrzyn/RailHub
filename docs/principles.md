@@ -285,6 +285,11 @@ The ideas every change to the game should follow.
 - Each generation and kind of engine is a trade-off with strengths and weaknesses; no option is
   pointless.
 - New technology comes in big price steps, three times the price each generation.
+- An engine from the Planet on costs no more than $2 a point of its power: its pull times its
+  cars squared times the mean of its top speed and its speed pulling all it can, over what a cell
+  costs it to run, times 1.6 for every generation of cars it pulls and a fifth more for an
+  express. An electric's cost of a cell is a third of the upkeep of a cell of double electric
+  track.
 - Fuel prices rise by themselves as demand for fuel grows; only station upkeep rises by a fixed 2%
   a year.
 - Bigger things cost disproportionately more to keep: a station's upkeep doubles with each level
