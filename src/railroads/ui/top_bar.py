@@ -1,7 +1,7 @@
-"""The bar along the top of the window: the date and the game speeds beside it, the money, the
-company's worth against its target and any countdown to bankruptcy, the view's buttons (zoom, the
-two minimaps and the search), the map's title and any notice such as an autosave, and the buttons
-opening the reports, the supply and demand boards, the help, the saves and the main menu."""
+"""The bar along the top of the window: the date and the game speeds beside it, the era, the money,
+the company's worth against its target and any countdown to bankruptcy, the view's buttons (zoom,
+the two minimaps and the search), the map's title and any notice such as an autosave, and the
+buttons opening the reports, the supply and demand boards, the help, the saves and the main menu."""
 
 from typing import TYPE_CHECKING
 
@@ -10,10 +10,13 @@ from imgui_bundle import imgui
 
 from railroads.sim.clock import MONTH_NAMES, SPEEDS
 from railroads.sim.finance import Finances
+from railroads.sim.level_perks import era_brings
+from railroads.sim.tiles import ERAS, Tiles
 from railroads.ui import kit
 from railroads.ui.goal_view import draw_worth
 from railroads.ui.map_input import key_pressed
 from railroads.ui.ornate import diamond, spaced, spaced_text
+from railroads.ui.palette import BRONZE_LIGHT
 from railroads.ui.sound_controls import draw_speaker_button
 from railroads.ui.spotlight import spot
 from railroads.ui.theme import (
@@ -87,6 +90,11 @@ def _draw_top_bar(app: App) -> None:
             clock.speed, clock.paused = speed, False
         imgui.same_line(0, 2)
     imgui.same_line(0, 6)
+    diamond()
+    imgui.same_line(0, 8)
+    if draw_era(app.view.railway.tiles):
+        app.tiles.open = not app.tiles.open
+    imgui.same_line(0, 8)
     diamond()
     imgui.same_line(0, 8)
     draw_money(app.view.railway.finances)
@@ -198,6 +206,39 @@ PLATE_FLAGS = (
     | imgui.WindowFlags_.no_focus_on_appearing.value
     | imgui.WindowFlags_.no_nav.value
 )
+
+
+def draw_era(tiles: Tiles) -> bool:
+    """The era in brass capitals, telling on hover what it brought and what the next one waits
+    for; returns whether it was clicked, which opens the supply and demand boards."""
+    label = f"ERA {tiles.era}"
+    height = imgui.get_frame_height()
+    clicked = imgui.invisible_button("##era", (spaced(label), height))
+    at = imgui.get_item_rect_min()
+    lit = BRONZE_LIGHT if imgui.is_item_hovered() else BRASS
+    top = at.y + (height - imgui.get_font_size()) / 2
+    spaced_text(imgui.get_window_draw_list(), (at.x, top), label, lit)
+    if imgui.is_item_hovered():
+        imgui.begin_tooltip()
+        imgui.push_text_wrap_pos(imgui.get_font_size() * 28)
+        since = tiles.era_years.get(tiles.era)
+        imgui.text(f"Era {tiles.era} of {len(ERAS)}" + (f", since {since}" if since else ""))
+        imgui.text_disabled(era_brings(tiles.era))
+        imgui.text_disabled(
+            "Stations count their room in the era's cars, so each new era's bigger cars give "
+            "every station more room."
+        )
+        if tiles.era < len(ERAS):
+            coming = ERAS[tiles.era]
+            low = min(tiles.supply.values())
+            imgui.text_disabled(
+                f"Era {tiles.era + 1} comes once every supply tile is at level {coming.level}; "
+                f"the lowest is at {low}."
+            )
+        imgui.text_disabled("Click for the supply and demand boards.")
+        imgui.pop_text_wrap_pos()
+        imgui.end_tooltip()
+    return clicked
 
 
 def date_width() -> float:

@@ -129,7 +129,9 @@ def test_st_peters_is_always_satisfied_and_makes_all_its_faith_whatever_it_gets(
     basilica = np.zeros(tile_map.grid.shape, dtype=np.int64)
     basilica[5, 5] = 1
 
-    trade = economy.trade({BuildingKind.ST_PETERS: basilica}, {(5, 6): StationOrder(goods, 0.0)})
+    trade = economy.trade(
+        {BuildingKind.ST_PETERS: basilica}, {(5, 6): StationOrder(goods, dict.fromkeys(Good, 0.0))}
+    )
 
     given, _ = trade.goods_gave[(BuildingKind.ST_PETERS, Good.FAITH)]
     left = trade.goods_left[(BuildingKind.ST_PETERS, Good.FAITH)]
@@ -158,7 +160,9 @@ def test_wine_is_made_of_grapes_and_barrels_make_up_to_twice_as_much(
     wineries = np.zeros(tile_map.grid.shape, dtype=np.int64)
     wineries[5, 5] = 1
 
-    trade = economy.trade({BuildingKind.WINERY: wineries}, {(5, 6): StationOrder({}, 100.0)})
+    trade = economy.trade(
+        {BuildingKind.WINERY: wineries}, {(5, 6): StationOrder({}, dict.fromkeys(Good, 100.0))}
+    )
 
     made, _ = trade.goods_gave[(BuildingKind.WINERY, Good.WINE)]
     assert made.sum() == wine
@@ -177,7 +181,7 @@ def test_honey_feeds_houses_and_wax_lights_churches_once_homes_have_electric_lig
 
     trade = economy.trade(
         {BuildingKind.HOUSE: houses, BuildingKind.CHURCH: churches},
-        {(5, 5): StationOrder(honey_and_wax, 0.0)},
+        {(5, 5): StationOrder(honey_and_wax, dict.fromkeys(Good, 0.0))},
     )
 
     assert trade.goods_got[(BuildingKind.HOUSE, Need.FOOD)][0].sum() == 2.0

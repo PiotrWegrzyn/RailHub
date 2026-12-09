@@ -714,6 +714,52 @@ def draw_small_car(
     draw_list.add_rect(low, high, color_u32((0.0, 0.0, 0.0, 0.6)), rounding)
 
 
+# The one wagon standing for a car's worth of room wherever the game counts in cars: how tall
+# its body is for its width, and how big its wheels are for its body.
+WAGON_BODY = 0.5
+WAGON_WHEEL = 0.2
+
+
+def wagon_width(label: str, font_size: float) -> float:
+    """How wide a wagon with `label` on its side in `font_size` letters is."""
+    text = imgui.calc_text_size(label).x * font_size / imgui.get_font_size()
+    return max(text + 8.0, 18.0)
+
+
+def wagon_height(width: float, label: str = "", font_size: float = 11.0) -> float:
+    """How tall a wagon `width` wide is from its roof to its rails."""
+    body = font_size + 1.0 if label else width * WAGON_BODY
+    return body + body * WAGON_WHEEL * 1.9
+
+
+def draw_wagon(
+    draw_list: imgui.ImDrawList,
+    top_left: tuple[float, float],
+    width: float,
+    label: str = "",
+    font_size: float = 11.0,
+) -> None:
+    """A small dark open wagon seen from the side, on two wheels with bronze hubs, and `label` in
+    bone letters on its side if one is given."""
+    x, y = top_left
+    body = font_size + 1.0 if label else width * WAGON_BODY
+    wheel = body * WAGON_WHEEL
+    dark = color_u32(palette.GUNMETAL)
+    draw_list.add_rect_filled((x, y), (x + width, y + body), dark, 2.0)
+    draw_list.add_line(
+        (x + 0.5, y + 0.5), (x + width - 0.5, y + 0.5), color_u32(palette.GUNMETAL_LIGHT), 1.2
+    )
+    draw_list.add_rect_filled((x - 1.5, y + body - 1.5), (x + width + 1.5, y + body + 0.5), dark)
+    for share in (0.27, 0.73):
+        hub = (x + width * share, y + body + wheel * 0.9)
+        draw_list.add_circle_filled(hub, wheel, dark)
+        draw_list.add_circle_filled(hub, wheel * 0.4, color_u32(palette.BRONZE))
+    if label:
+        size = imgui.calc_text_size(label) * (font_size / imgui.get_font_size())
+        corner = (x + (width - size.x) / 2, y + (body - size.y) / 2)
+        draw_list.add_text(imgui.get_font(), font_size, corner, color_u32(palette.BONE), label)
+
+
 def _draw_load(
     draw_list: imgui.ImDrawList,
     good: Good | General,

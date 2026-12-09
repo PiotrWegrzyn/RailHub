@@ -1274,8 +1274,12 @@ one.
 
 Engines (`railroads.sim.trains`) come in lines. Pioneers, from the first steam engine on rails in
 1804, each a little better than the one before, lead up to the Planet of 1840, the engine the game
-is balanced around: three cars at 30 km/h for $10,000. Each newer engine of a line costs about
-three times the one before it. Early steam engines are very slow and pull few cars; diesels,
+is balanced around: three cars at 30 km/h for $4,600. Each newer engine of a line costs about
+three times the one before it, and no engine from the Planet on costs more than $2 a point of its
+power: its pull in tonnes times its cars squared times the mean of its top speed and its speed
+pulling all it can, over what a cell costs it to run (its fuel, or for an electric a third of the
+upkeep of a cell of double electric track and for the maglev of double guideway), times 1.6 for
+every generation of cars it pulls, a fifth more for an express. Early steam engines are very slow and pull few cars; diesels,
 electrics and the maglev pull cars a size bigger, and electrics run fastest. Engines burn fuel
 (`railroads.sim.fuel_market`): steam coal, except the American 4-4-0, which burns wood
 (logs) as the real ones did, diesels diesel fuel, electrics and the maglev electricity, a set amount a cell for each car they are built to pull, light engines half as much.
@@ -1331,17 +1335,17 @@ own pixel art.
 <!-- table: engines -->
 | Engine | Class | On sale | For sale from | Power | Speed | To full speed | Cars | Price | Burns a cell | Range | Drawn after |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| Penydarren steam wagon | pioneer | 1804–1808 (then the Catch Me Who Can) | coal supply level 1 | steam | 15 km/h | 45 s | 1 | $1,000 | 0.25 coal | 4 cells | [Penydarren locomotive, 1804](https://en.wikipedia.org/wiki/Penydarren_(locomotive)) |
-| Catch Me Who Can | pioneer | 1808–1812 (then the Salamanca) | passengers supply level 3 | steam | 12 km/h | 43 s | 1 | $1,500 | 0.25 coal | 5 cells | [Catch Me Who Can, 1808](https://en.wikipedia.org/wiki/Catch_Me_Who_Can) |
-| Salamanca | pioneer | 1812–1815 (then the Puffing Billy) | coal supply level 4 | steam | 12 km/h | 42 s | 1 | $2,000 | 0.25 coal | 6 cells | [Salamanca, 1812](https://en.wikipedia.org/wiki/Salamanca_(locomotive)) |
-| Puffing Billy | pioneer | 1815–1820 (then the Locomotion) | passengers supply level 5 | steam | 15 km/h | 40 s | 1 | $2,500 | 0.25 coal | 7 cells | [Puffing Billy, 1813](https://en.wikipedia.org/wiki/Puffing_Billy_(locomotive)) |
-| Locomotion | pioneer | 1820–1826 (then the Rocket) | coal supply level 6 | steam | 18 km/h | 38 s | 2 | $4,000 | 0.5 coal | 8 cells | [Locomotion No. 1, 1825](https://en.wikipedia.org/wiki/Locomotion_No._1) |
-| Rocket | pioneer | 1826–1834 (then the Lion) | passengers supply level 7 | steam | 24 km/h | 36 s | 2 | $6,000 | 0.5 coal | 10 cells | [Stephenson's Rocket, 1829](https://en.wikipedia.org/wiki/Stephenson%27s_Rocket) |
-| Lion | pioneer | 1834–1840 (then the Planet steam engine) | coal supply level 8 | steam | 27 km/h | 35 s | 2 | $8,000 | 0.5 coal | 12 cells | [LMR 57 Lion, 1838](https://en.wikipedia.org/wiki/LMR_57_Lion) |
-| Tank engine | light | 1837–1859 (then the 0-6-2 tank engine) | farming supply level 8 | steam | 24 km/h | 3 s | 2 | $3,000 | 0.25 coal | 13 cells | [Tank locomotive (type)](https://en.wikipedia.org/wiki/Tank_locomotive) |
-| Planet steam engine | general | 1840–1856 (then the American 4-4-0) | coal supply level 10 | steam | 30 km/h | 12 s | 3 | $10,000 | 0.75 coal | 21 cells | [Planet, 1830](https://en.wikipedia.org/wiki/Planet_(locomotive)) |
-| Goods engine | heavy freight | 1853–1865 (then the Mogul freight engine) | coal supply level 12 | steam | 21 km/h | 50 s | 4 | $15,000 | 1 coal | 20 cells | [LNWR DX Goods, 1858](https://en.wikipedia.org/wiki/LNWR_DX_Goods_class), [0-6-0 goods engine (type)](https://en.wikipedia.org/wiki/0-6-0) |
-| American 4-4-0 | general | 1856–1880 (then the Ten-wheeler 4-6-0) | wood supply level 12 | steam | 42 km/h | 11 s | 4 | $15,000 | 1 wood | 25 cells | [4-4-0 American (type)](https://en.wikipedia.org/wiki/4-4-0), [The General, 1855](https://en.wikipedia.org/wiki/The_General_(locomotive)) |
+| Penydarren steam wagon | pioneer | 1804–1808 (then the Catch Me Who Can) | coal supply level 1 | steam | 15 km/h | 45 s | 1 | $460 | 0.25 coal | 4 cells | [Penydarren locomotive, 1804](https://en.wikipedia.org/wiki/Penydarren_(locomotive)) |
+| Catch Me Who Can | pioneer | 1808–1812 (then the Salamanca) | passengers supply level 3 | steam | 12 km/h | 43 s | 1 | $690 | 0.25 coal | 5 cells | [Catch Me Who Can, 1808](https://en.wikipedia.org/wiki/Catch_Me_Who_Can) |
+| Salamanca | pioneer | 1812–1815 (then the Puffing Billy) | coal supply level 4 | steam | 12 km/h | 42 s | 1 | $920 | 0.25 coal | 6 cells | [Salamanca, 1812](https://en.wikipedia.org/wiki/Salamanca_(locomotive)) |
+| Puffing Billy | pioneer | 1815–1820 (then the Locomotion) | passengers supply level 5 | steam | 15 km/h | 40 s | 1 | $1,150 | 0.25 coal | 7 cells | [Puffing Billy, 1813](https://en.wikipedia.org/wiki/Puffing_Billy_(locomotive)) |
+| Locomotion | pioneer | 1820–1826 (then the Rocket) | coal supply level 6 | steam | 18 km/h | 38 s | 2 | $1,840 | 0.5 coal | 8 cells | [Locomotion No. 1, 1825](https://en.wikipedia.org/wiki/Locomotion_No._1) |
+| Rocket | pioneer | 1826–1834 (then the Lion) | passengers supply level 7 | steam | 24 km/h | 36 s | 2 | $2,760 | 0.5 coal | 10 cells | [Stephenson's Rocket, 1829](https://en.wikipedia.org/wiki/Stephenson%27s_Rocket) |
+| Lion | pioneer | 1834–1840 (then the Planet steam engine) | coal supply level 8 | steam | 27 km/h | 35 s | 2 | $3,680 | 0.5 coal | 12 cells | [LMR 57 Lion, 1838](https://en.wikipedia.org/wiki/LMR_57_Lion) |
+| Tank engine | light | 1837–1859 (then the 0-6-2 tank engine) | farming supply level 8 | steam | 24 km/h | 3 s | 2 | $2,400 | 0.25 coal | 13 cells | [Tank locomotive (type)](https://en.wikipedia.org/wiki/Tank_locomotive) |
+| Planet steam engine | general | 1840–1856 (then the American 4-4-0) | coal supply level 10 | steam | 30 km/h | 12 s | 3 | $4,600 | 0.75 coal | 21 cells | [Planet, 1830](https://en.wikipedia.org/wiki/Planet_(locomotive)) |
+| Goods engine | heavy freight | 1853–1865 (then the Mogul freight engine) | coal supply level 12 | steam | 21 km/h | 50 s | 4 | $12,000 | 1 coal | 20 cells | [LNWR DX Goods, 1858](https://en.wikipedia.org/wiki/LNWR_DX_Goods_class), [0-6-0 goods engine (type)](https://en.wikipedia.org/wiki/0-6-0) |
+| American 4-4-0 | general | 1856–1880 (then the Ten-wheeler 4-6-0) | wood supply level 12 | steam | 42 km/h | 11 s | 4 | $13,000 | 1 wood | 25 cells | [4-4-0 American (type)](https://en.wikipedia.org/wiki/4-4-0), [The General, 1855](https://en.wikipedia.org/wiki/The_General_(locomotive)) |
 | Single-driver express | express | 1858–1900 (then the Atlantic express) | passengers supply level 13 | steam | 60 km/h | 12 s | 3 + dining car | $17,000 | 1 coal | 30 cells | [GNR Stirling 4-2-2, 1870](https://en.wikipedia.org/wiki/GNR_Stirling_4-2-2) |
 | 0-6-2 tank engine | light | 1859–1882 (then the Branch-line tank engine) | farming supply level 12 | steam | 33 km/h | 3 s | 2 | $5,000 | 0.25 coal | 16 cells | [GWR 5600 Class, 1924](https://en.wikipedia.org/wiki/GWR_5600_Class), [0-6-2 tank engine (type)](https://en.wikipedia.org/wiki/0-6-2) |
 | Mogul freight engine | heavy freight | 1865–1880 (then the Consolidation 2-8-0) | coal supply level 14 | steam | 27 km/h | 45 s | 5 | $22,000 | 1 coal | 30 cells | [2-6-0 Mogul (type)](https://en.wikipedia.org/wiki/2-6-0) |
@@ -1350,10 +1354,10 @@ own pixel art.
 | Branch-line tank engine | light | 1882–1899 (then the Steam railmotor) | farming supply level 16 | steam | 39 km/h | 3 s | 3 | $9,000 | 0.38 coal | 18 cells | [Prussian T 3](https://en.wikipedia.org/wiki/Prussian_T_3) |
 | Steam railmotor | light | 1899–1931 (then the Railbus) | farming supply level 18 | steam | 45 km/h | 2.5 s | 3 | $16,000 | 0.38 coal | 25 cells | [GWR steam rail motors](https://en.wikipedia.org/wiki/GWR_steam_rail_motors) |
 | Atlantic express | express | 1900–1935 (then the Streamliner) | passengers supply level 19 | steam | 90 km/h | 10 s | 4 + dining car | $155,000 | 1.2 coal | 50 cells | [GCR Class 8B, 1903](https://en.wikipedia.org/wiki/GCR_Class_8B), [4-4-2 Atlantic (type)](https://en.wikipedia.org/wiki/4-4-2_(locomotive)) |
-| Interurban car | light | 1902–1932 (then the Suburban electric unit) | basic goods supply level 19 | electric | 54 km/h | 1.5 s | 2 | $20,000 | 0.15 electricity | - | [Interurban (type)](https://en.wikipedia.org/wiki/Interurban) |
+| Interurban car | light | 1902–1932 (then the Suburban electric unit) | basic goods supply level 19 | electric | 54 km/h | 1.5 s | 2 | $10,000 | 0.15 electricity | - | [Interurban (type)](https://en.wikipedia.org/wiki/Interurban) |
 | Mallet articulated | heavy freight | 1905–1939 (then the Ty2 2-10-0) | coal supply level 20 | steam | 36 km/h | 40 s | 6 | $200,000 | 1.5 coal | 50 cells | [Mallet locomotive (type)](https://en.wikipedia.org/wiki/Mallet_locomotive) |
 | Pacific engine | general | 1910–1944 (then the Mikado 2-8-2) | coal supply level 20 | steam | 60 km/h | 9 s | 5 | $135,000 | 1.2 coal | 50 cells | [LNER A3 Flying Scotsman, 1923](https://en.wikipedia.org/wiki/LNER_Class_A3_4472_Flying_Scotsman), [4-6-2 Pacific (type)](https://en.wikipedia.org/wiki/4-6-2) |
-| Boxcab electric | general | 1925–1958 (then the Universal electric) | copper and rubber supply level 21 | electric | 96 km/h | 6 s | 5 | $270,000 | 0.75 electricity | - | [Boxcab electric (type)](https://en.wikipedia.org/wiki/Boxcab) |
+| Boxcab electric | general | 1925–1958 (then the Universal electric) | copper and rubber supply level 21 | electric | 96 km/h | 6 s | 5 | $130,000 | 0.75 electricity | - | [Boxcab electric (type)](https://en.wikipedia.org/wiki/Boxcab) |
 | Railbus | light | 1931–1947 (then the Diesel railcar) | farming supply level 23 | diesel | 60 km/h | 2 s | 3 | $27,000 | 0.15 diesel fuel | 60 cells | [Railbus (type)](https://en.wikipedia.org/wiki/Railbus), [Uerdingen railbus](https://en.wikipedia.org/wiki/Uerdingen_railbus) |
 | Suburban electric unit | light | 1932–1961 (then the Electric multiple unit) | basic goods supply level 23 | electric | 78 km/h | 1.5 s | 3 | $35,000 | 0.22 electricity | - | [DRG Class ET 167](https://en.wikipedia.org/wiki/DRG_Class_ET_167) |
 | Streamliner | express | 1935 on | passengers supply level 23 | steam | 138 km/h | 8 s | 5 + dining car | $465,000 | 1.5 coal | 60 cells | [Streamliner (type)](https://en.wikipedia.org/wiki/Streamliner), [LNER Class A4](https://en.wikipedia.org/wiki/LNER_Class_A4) |
@@ -1375,7 +1379,7 @@ own pixel art.
 | Light diesel unit | light | 1998 on | farming supply level 31 | diesel | 138 km/h | 1.5 s | 4 | $100,000 | 0.16 diesel fuel | 120 cells | [Alstom Coradia LINT](https://en.wikipedia.org/wiki/Alstom_Coradia_LINT) |
 | Modern electric unit | light | 2001 on | basic goods supply level 31 | electric | 162 km/h | 1 s | 4 | $105,000 | 0.3 electricity | - | [Stadler FLIRT](https://en.wikipedia.org/wiki/Stadler_FLIRT) |
 | Modern diesel | general | 2002 on | oil and fuel supply level 31 | diesel | 138 km/h | 5 s | 8 | $5,500,000 | 0.8 diesel fuel | 160 cells | [Siemens Eurorunner](https://en.wikipedia.org/wiki/Siemens_Eurorunner) |
-| Maglev | express | 2002 on | passengers supply level 31 | maglev | 500 km/h | 5 s | 10 + dining car | $10,000,000 | 4.4 electricity | - | [Transrapid](https://en.wikipedia.org/wiki/Transrapid), [SCMaglev L0 Series](https://en.wikipedia.org/wiki/L0_Series) |
+| Maglev | express | 2002 on | passengers supply level 31 | maglev | 500 km/h | 5 s | 10 + dining car | $6,800,000 | 4.4 electricity | - | [Transrapid](https://en.wikipedia.org/wiki/Transrapid), [SCMaglev L0 Series](https://en.wikipedia.org/wiki/L0_Series) |
 | Super-heavy diesel | heavy freight | 2039 on | oil and fuel supply level 35 | diesel | 66 km/h | 25 s | 12 | $8,200,000 | 0.96 diesel fuel | 200 cells | our own design |
 <!-- end table -->
 
@@ -1450,7 +1454,7 @@ slow one. A station on quadruple track has four tracks through it round two isla
 two tracks each way either side of one, the outer tracks opening out to make room. A station costs $15,000 and the Planet $10,000, which
 sells back for half. Stations rise through five levels, for $50,000, $250,000, $1,500,000 and
 $10,000,000: a new one hands goods out a cell around it, and each level a cell further, gathers
-them a cell further and adds as much room as two storage upgrades. A station reaches no further
+them a cell further and adds 5 cars' worth of room for every good. A station reaches no further
 than at level 3: at level 4 it gets a second platform instead and at level 5 a third, raising it
 there asks where the new one goes, in a free cell up to 2 cells from the station, with its own way
 through that Q or the mouse wheel turns, for what clearing the cell costs, and the station window
@@ -1523,8 +1527,8 @@ building wants it.
 Stations also send and want passengers and mail. Every month each building in a station's inner
 ring sends passengers by its points, the same number it wants to receive: 0.6 per population or worship point,
 3 per food or timber point, 6 per ore, oil or industry point, 11 per trade point, 12 per corporate,
-entertainment or military point and 120 per air point. Half as many pieces of mail go with them, rounded down for the station as a whole. Up to 100
-passengers and 100 pieces of mail wait at a station, apart from the freight stockpile, and only
+entertainment or military point and 120 per air point. Half as many pieces of mail go with them, rounded down for the station as a whole. As many
+coaches of passengers and vans of mail as it holds cars of each good wait at a station, and only
 for a month: those no train took are gone when the next month's come. They ride
 in passenger coaches of 34 and mail vans of 21 and earn money where they get off just like cargo,
 by the demand there, which only trains use up; they then go on their way rather than waiting to
@@ -1602,7 +1606,7 @@ the cells in it with a building that needs any of them. Clicking a station, left
 right, opens the station instead: its level and reach, its stockpile, waiting passengers and mail, demand and
 the trains that call there, with its reach shaded on the map. There it can be raised a level,
 up to level 5 (see the money above), each level up to level 3 handing goods out and gathering them one
-cell further (from 1 and 3 cells up to 3 and 5) and each one above it adding a platform, and given more storage, 250 more of every good and 500 more passengers and mail each time,
+cell further (from 1 and 3 cells up to 3 and 5) and each one above it adding a platform, and given more storage, 2 more cars of every good each time for the first three, then 3 for the next three, 4 for the three after and so on,
 the first for $10,000 and each next one for twice the last.
 
 The bar also opens the Trains window (T) and the Stations window (S). The Trains window lists
@@ -1699,7 +1703,9 @@ buildings within its reach (1 cell at the first level), nearest first, earning f
 unit, and takes the spare goods no building took that buildings made within 3 cells into its
 stockpile, for trains or to hand out the next month; goods handed out on their own earn the player
 nothing. A station on its own, with no track
-to another, does nothing. A station holds up to 500 of each good, what trains brought and what it gathered together, so
+to another, does nothing. A station holds each good up to its cars' worth, 5 cars for each level and 2 for each of the first three storage
+upgrades, a car more for every three after, each car the era's car for that good (a level 1 station holds 5 cars of coal, 445 units
+in 1850), what trains brought and what it gathered together, so
 one good piling up never blocks the others; a train unloads only what fits and keeps the rest aboard if its next leg pulls a car for that good,
 otherwise the rest is lost. Goods a train brought beyond what the area can use in a month can be
 loaded onto another train, so hubs can pass freight along. Freight remembers where it came from:

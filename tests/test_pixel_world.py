@@ -471,6 +471,20 @@ def test_a_building_with_no_room_clear_of_the_track_is_drawn_under_it(sheet: Spr
     assert np.abs(drawn[rows, columns, :3][solid] - shown).max() <= 1
 
 
+def test_the_ground_of_a_town_cell_lies_under_the_track_through_it(sheet: SpriteSheet) -> None:
+    tile_map = make_tile_map()
+    constructions = Constructions(tile_map)
+    constructions.build(Building((10, 4), BuildingKind.HOUSE))
+    for cell in tile_map.grid.neighbours(10, 4):
+        constructions.build(Building(cell, BuildingKind.TENEMENT))
+    constructions.build(Track((10, 4), (0, 6)))
+
+    world = PixelWorld(tile_map, constructions, sheet, *PLAIN_LOOKS[HexGrid])
+
+    assert world.scenery.flat.any()
+    assert world.scenery.under_track[world.scenery.flat].all()
+
+
 def test_buildings_beside_a_bridge_never_stand_on_the_track_climbing_to_it(
     sheet: SpriteSheet,
 ) -> None:

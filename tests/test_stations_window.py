@@ -9,16 +9,18 @@ from railroads.sim.constructions import Constructions
 from railroads.sim.game import Game
 from railroads.sim.goods import Good
 from railroads.sim.railway import Railway
-from railroads.ui import stations_window
+from railroads.sim.station_goods import StationGoods
+from railroads.ui import station_stock, stations_window
+from railroads.ui.station_stock import GoodsRow
 from railroads.ui.stations_window import (
-    BUILD_BAR_ROOM,
     GOOD_GAP,
-    WINDOW_SIZE,
+    ROOM,
+    StationRow,
     StationsWindow,
     counted,
     fitting_on_a_line,
     places,
-    window_place,
+    sort_stations,
 )
 
 
@@ -62,17 +64,6 @@ def test_rows_of_stations_out_of_sight_are_not_drawn(
     assert 0 < len(drawn) < len(railway.stations())
 
 
-@pytest.mark.parametrize(("width", "height"), [(1024.0, 768.0), (1920.0, 1080.0)])
-def test_the_window_first_opens_whole_on_the_screen_above_the_build_bar(
-    width: float, height: float
-) -> None:
-    x, y = window_place(width, height)
-
-    assert x >= 0
-    assert x + WINDOW_SIZE[0] <= width
-    assert y + WINDOW_SIZE[1] <= height - BUILD_BAR_ROOM
-
-
 def test_goods_are_counted_in_whole_units_the_most_first_leaving_out_crumbs() -> None:
     goods = {Good.COAL: 12.4, Good.POTATOES: 107.6, Good.LOGS: 0.3}
 
@@ -105,23 +96,25 @@ def test_a_good_wider_than_the_column_still_shows_on_its_own_line() -> None:
     assert placed == [(0.0, 0), (0.0, 1)]
 
 
-def test_a_station_draws_the_fullest_goods_icon_by_its_bar_then_one_for_each_good_and_traveller(
+def test_a_station_shows_its_freight_the_fullest_first_and_then_who_waits_there(
     gui: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     railway = many_stations()
     station = railway.stations()[0]
-    railway.station_goods(station).stockpile.update(
-        {Good.COAL: 40.0, Good.POTATOES: 120.0, Good.PASSENGERS: 12.0}
+    goods = railway.station_goods(station)
+    goods.stockpile.update(
+        {Good.COAL: goods.limit(Good.COAL), Good.POTATOES: 1.0, Good.PASSENGERS: 12.0}
     )
-    drawn: list[Good] = []
-    monkeypatch.setattr(
-        stations_window, "draw_good_icon", lambda _list, good, *_: drawn.append(good)
-    )
+    drawn: list[str] = []
+    for module in (station_stock, stations_window):
+        monkeypatch.setattr(
+            module, "draw_good_icon", lambda _list, good, *_: drawn.append(good.value)
+        )
     window = StationsWindow(open=True)
 
     draw_frames(window, railway, 1)
 
-    assert drawn == [Good.POTATOES, Good.POTATOES, Good.COAL, Good.PASSENGERS]
+    assert drawn == [Good.COAL.value, Good.POTATOES.value, Good.PASSENGERS.value]
 
 
 def test_goods_that_dont_fit_on_a_line_leave_room_for_how_many_more_there_are() -> None:
@@ -130,3 +123,29 @@ def test_goods_that_dont_fit_on_a_line_leave_room_for_how_many_more_there_are() 
     every, some = fitting_on_a_line(widths, 200.0), fitting_on_a_line(widths, 120.0)
 
     assert (every, some) == (5, 2)
+
+
+def test_a_stations_freight_leaves_out_travellers_and_comes_the_fullest_first() -> None:
+    row = StationRow(
+        (0, 0),
+        "Ashby",
+        1,
+        (
+            GoodsRow(Good.COAL, held=10.0, limit=100.0, car=5.0),
+            GoodsRow(Good.WHEAT, held=90.0, limit=100.0, car=5.0),
+            GoodsRow(Good.PASSENGERS, held=99.0, limit=100.0, car=5.0),
+        ),
+    )
+
+    stocked = [good.key for good in row.stocked]
+
+    assert stocked == [Good.WHEAT, Good.COAL]
+
+
+def test_stations_sort_by_how_many_cars_of_each_good_they_have_room_for() -> None:
+    small = StationRow((0, 0), "Ashby", 1, (), cars=StationGoods(level=1).cars)
+    big = StationRow((0, 1), "Barton", 3, (), cars=StationGoods(level=3, storage=2).cars)
+
+    shown = sort_stations([small, big], ROOM, descending=True)
+
+    assert [row.name for row in shown] == ["Barton", "Ashby"]

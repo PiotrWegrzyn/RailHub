@@ -89,7 +89,7 @@ def test_in_1850_only_a_cheap_small_engine_and_the_planet_are_for_sale() -> None
 
     assert sorted(engines) == ["planet", "tank"]
     assert (tank.cars, planet.cars) == (2, 3)
-    assert tank.price < planet.price == 10_000.0
+    assert tank.price < planet.price
     assert tank.speed < planet.speed
     assert planet.kmh == pytest.approx(30.0)
 

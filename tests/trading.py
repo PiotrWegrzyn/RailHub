@@ -43,4 +43,4 @@ def position(trade: object, economy: Economy, cell: tuple[int, int]) -> int:
 
 def holding(room: float = 0.0, **goods: float) -> dict:
     brought = {Good[name]: amount for name, amount in goods.items()}
-    return {STATION: StationOrder(brought, room, delivery=COLLECTION_RADIUS)}
+    return {STATION: StationOrder(brought, dict.fromkeys(Good, room), delivery=COLLECTION_RADIUS)}
