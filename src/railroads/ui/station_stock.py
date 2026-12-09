@@ -16,7 +16,7 @@ from railroads.sim.trains import amount_of
 from railroads.ui import kit
 from railroads.ui.demand_view import demand_lines
 from railroads.ui.palette import BEIGE, BRONZE_DARK, CHERRY, GUNMETAL_LIGHT, INK, MUTED, Rgba
-from railroads.ui.theme import color_u32, draw_good_icon, draw_wagon, tip
+from railroads.ui.theme import bold, bold_font, color_u32, draw_good_icon, draw_wagon, tip
 from railroads.words import plural
 
 # The least of a good the station holds for it to show.
@@ -246,8 +246,6 @@ STOCK_FILL = (*GUNMETAL_LIGHT[:3], 0.45)
 # between them, and how big they are.
 AVERAGE_MARK = BRONZE_DARK
 MARK_SIZE = 3.5
-# How far this month's amount is drawn a second time to the right, to stand out bold.
-BOLD_NUDGE = 0.9
 
 
 @dataclass(frozen=True)
@@ -415,7 +413,9 @@ def flow_size(flow: Flow) -> tuple[float, float]:
     """How wide and tall a good or need is at a glance."""
     big = imgui.get_font_size() * MONTH_SCALE
     aside = _text_width(_aside(flow), SIDE_FONT) + (CARD_WAGON + 3 if flow.average is None else 0.0)
-    numbers = _text_width(short_amount(flow.amount), big) + aside + 3 * CARD_INSET
+    with bold():
+        amount = _text_width(short_amount(flow.amount), big)
+    numbers = amount + aside + 4 * CARD_INSET
     return max(CARD_WIDTH, numbers), CARD_HEIGHT
 
 
@@ -460,10 +460,11 @@ def draw_flow(
     big = imgui.get_font_size() * MONTH_SCALE
     amount = short_amount(flow.amount)
     middle = low.x + CARD_INSET - 1 + CARD_ICON / 2
-    left = max(low.x + CARD_INSET + 1, middle - _text_width(amount, big) / 2)
+    with bold():
+        wide = _text_width(amount, big)
+    left = max(low.x + CARD_INSET + 1, middle - wide / 2)
     top = high[1] - big - 3
-    for nudge in (0.0, BOLD_NUDGE):
-        draw.add_text(font, big, (left + nudge, top), color_u32(INK), amount)
+    draw.add_text(bold_font(), big, (left, top), color_u32(INK), amount)
     line = top + (big - SIDE_FONT) * 0.8
     if flow.average is None:
         right -= CARD_WAGON
