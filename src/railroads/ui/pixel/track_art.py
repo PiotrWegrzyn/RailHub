@@ -23,7 +23,7 @@ import numpy as np
 import numpy.typing as npt
 from PIL import Image, ImageDraw
 
-from railroads.sim.constructions import Constructions, Track, TrackWidth, guideway_of
+from railroads.sim.constructions import Constructions, Station, Track, TrackWidth, guideway_of
 from railroads.sim.grids import Cell, FloatArray, Grid
 from railroads.sim.steps import Steps, finish
 from railroads.sim.tilemap import Relief, TileMap
@@ -113,8 +113,15 @@ MAST_GAP = 1.0
 MAST_HEIGHT = 3
 WIRE_HEIGHT = 2
 WIRE_WIDTH = 0.003
-MAST_WIDTH = 0.008
-ARM_WIDTH = 0.005
+MAST_WIDTH = 0.014
+ARM_WIDTH = 0.006
+# Where the wires stop, they are pulled down onto an anchor mast standing this far in from the
+# end of the track, in cells, ANCHOR_RISE art pixels taller than the others and ANCHOR_WIDTH thick,
+# held up by a stay running down to the ground STAY_REACH cells further out.
+ANCHOR_IN = 0.2
+ANCHOR_RISE = 1
+ANCHOR_WIDTH = 0.02
+STAY_REACH = 0.12
 # Maglev track's concrete beam: how wide it is and how wide its darker edges, in cells; how high
 # over the ground its top runs and how deep it is, in art pixels, over the wires of electric track;
 # how far apart its pillars stand, in cells, and how wide each is, in cells.
@@ -285,7 +292,8 @@ PORTAL_STONE: RGB = (118, 112, 104)
 PORTAL_LIT: RGB = (168, 160, 148)
 PORTAL_EDGE: RGB = (58, 54, 50)
 PORTAL_DARK: RGB = (20, 18, 18)
-MAST: RGB = (96, 96, 104)
+MAST: RGB = (184, 198, 210)
+MAST_SHADE: RGB = (96, 110, 124)
 GUIDEWAY: RGB = (196, 194, 188)
 GUIDEWAY_EDGE: RGB = (112, 110, 108)
 GUIDEWAY_GROOVE: RGB = (70, 72, 80)
@@ -1421,7 +1429,8 @@ class TrackArt:
                     _lay_portal(paint, portal, s)
         for each, line, lanes, lifts in ground:
             if each.piece.electric:
-                self._hang_wires(paint, line, lanes, lifts, (cell, wide), s, smoothing)
+                stops = self.wire_stops(each.piece)
+                self._hang_wires(paint, line, lanes, lifts, (cell, wide), s, smoothing, stops)
 
     def _flyover_deck(
         self,
@@ -1607,7 +1616,7 @@ class TrackArt:
     def _through_stations(self, near: tuple[int, int, int, int]) -> list[_Laid]:
         """The track through each station and added platform near the area, straight between its
         two ends with its platform beside it: double where double track comes in, electric where
-        electric track comes in at both ends, with rails where track with rails comes in and a
+        electric track comes in at either end, with rails where track with rails comes in and a
         guideway over them where a guideway comes in."""
         laid = []
         for cell in self.constructions.every_station_cell():
@@ -1619,11 +1628,11 @@ class TrackArt:
 
     def station_piece(self, cell: Cell) -> Track:
         """The track drawn through a station, straight between its two ends: double where
-        double track comes in, electric where electric track comes in at both ends, with rails
+        double track comes in, electric where electric track comes in at either end, with rails
         where track with rails comes in and a guideway over them where a guideway comes in."""
         run = self.constructions.station_ends(cell)
         joined = [self._joined(cell, point) for point in run]
-        electric = all(any(piece.electric for piece in found) for found in joined)
+        electric = any(piece.electric for found in joined for piece in found)
         coming_in = [piece for found in joined for piece in found]
         maglev = any(piece.maglev for piece in coming_in)
         rails = not coming_in or any(piece.rails for piece in coming_in)
@@ -1930,6 +1939,16 @@ class TrackArt:
         xs, ys = self._laid(piece).line
         return list(zip(xs.tolist(), ys.tolist(), strict=True))
 
+    def lifts_of(self, piece: Track) -> list[float]:
+        """How many art pixels each point of the piece's centre line (centre_of) is drawn lifted:
+        with the ground and by the bridge it runs on or climbs to."""
+        laid = self._laid(piece)
+        rise = self._rise_line(laid)
+        ground = (
+            self._lifted_line(laid) if self.elevation is not None else [0.0] * len(laid.line[0])
+        )
+        return ground if rise is None else [a + b for a, b in zip(ground, rise, strict=True)]
+
     def _centre_line(self, piece: Track) -> Path:
         """The piece's centre line in the plane, rounded off round the middle of its cell enough
         for the furthest of its tracks to turn round without folding over itself."""
@@ -2154,6 +2173,27 @@ class TrackArt:
             portals.append(_Portal(base, half, PORTAL_HEIGHT * cell, lifts[index]))
         return portals
 
+    def wire_stops(self, piece: Track) -> tuple[bool, bool]:
+        """Whether the wires over an electric piece stop at each of its ends, with no wired track
+        going on from there, in its cell or the one it leads to: a station's track counted as it
+        is drawn (station_piece)."""
+        first, second = (not self._wired_on(piece, point) for point in piece.ends)
+        return first, second
+
+    def _wired_on(self, piece: Track, point: int) -> bool:
+        if any(
+            other.electric and other != piece and point in other.ends
+            for other in self._track_at(piece.cell)
+        ):
+            return True
+        grid = self.tile_map.grid
+        beyond, entry = grid.track_exit(piece.cell, point)
+        if not grid.contains(*beyond):
+            return False
+        if any(isinstance(built, Station) for built in self.constructions.at(beyond)):
+            return self.station_piece(beyond).electric
+        return any(other.electric for other in self._track_at(beyond) if entry in other.ends)
+
     def _hang_wires(
         self,
         paint: Paint,
@@ -2163,23 +2203,27 @@ class TrackArt:
         cells: tuple[float, float],
         s: int,
         smoothing: int,
+        stops: tuple[bool, bool] = (False, False),
     ) -> None:
         """A wire over each track, and masts at even steps along the piece on the far side of
-        it from the viewer, each with an arm reaching over the track to hold the wires. `cells`
-        holds a cell's width on the picture and the width track's parts are measured by."""
+        it from the viewer, each with an arm reaching over the track to hold the wires; at an end
+        where the wires stop (`stops`), they are pulled down onto an anchor mast held by a stay.
+        `cells` holds a cell's width on the picture and the width track's parts are measured
+        by."""
         cell, wide = cells
-        wire, mast, arm = (
-            max(smoothing, round(width * wide)) for width in (WIRE_WIDTH, MAST_WIDTH, ARM_WIDTH)
+        wire, mast, arm, anchor = (
+            max(smoothing, round(width * wide))
+            for width in (WIRE_WIDTH, MAST_WIDTH, ARM_WIDTH, ANCHOR_WIDTH)
         )
         lengths = _lengths(line)
-        count = max(1, round(lengths[-1] / (MAST_GAP * cell)))
-        for lane in lanes:
-            hung = [
-                (x, y - lift - WIRE_HEIGHT * s) for (x, y), lift in zip(lane, lifts, strict=True)
-            ]
-            paint.line(hung, fill=(*WIRE, 255), width=wire)
-        for k in range(count):
-            along = (k + 0.5) * lengths[-1] / count
+        length = lengths[-1]
+        start = ANCHOR_IN * cell if stops[0] else 0.0
+        stop = length - ANCHOR_IN * cell if stops[1] else length
+        count = max(1, round(length / (MAST_GAP * cell)))
+
+        def standing(along: float) -> tuple[Point, Point, float, list[Point], Point]:
+            """Where a mast stands `along` the piece, which way it runs there, how far it is
+            lifted, where it crosses each lane, nearest the viewer first, and the far side."""
             _, (ux, uy) = _point_at(line, lengths, along)
             lift = float(np.interp(along, lengths, lifts))
             left = _across(ux, uy)
@@ -2187,15 +2231,60 @@ class TrackArt:
             overs = []
             for lane in lanes:
                 lane_lengths = _lengths(lane)
-                over, _ = _point_at(lane, lane_lengths, along * lane_lengths[-1] / lengths[-1])
+                over, _ = _point_at(lane, lane_lengths, along * lane_lengths[-1] / length)
                 overs.append(over)
             overs.sort(key=lambda over: over[0] * far[0] + over[1] * far[1])
-            near, back = overs[0], overs[-1]
-            near = (near[0], near[1] - lift)
-            bx, by = back[0] + far[0] * MAST_SIDE * cell, back[1] + far[1] * MAST_SIDE * cell - lift
-            top = (bx, by - MAST_HEIGHT * s)
-            paint.line([(bx, by), top], fill=(*MAST, 255), width=mast)
-            paint.line([top, (near[0], near[1] - WIRE_HEIGHT * s)], fill=(*MAST, 255), width=arm)
+            back = overs[-1]
+            foot = (back[0] + far[0] * MAST_SIDE * cell, back[1] + far[1] * MAST_SIDE * cell - lift)
+            return foot, (ux, uy), lift, overs, far
+
+        def stand(foot: Point, top: Point, width: int) -> None:
+            """A mast, lit on its left and shaded on its right where it is wide enough to show."""
+            lit = max(smoothing, round(width * 0.6))
+            if width > lit:
+                paint.line([foot, top], fill=(*MAST_SHADE, 255), width=width)
+            by = (width - lit) / 2
+            paint.line(
+                [(foot[0] - by, foot[1]), (top[0] - by, top[1])], fill=(*MAST, 255), width=lit
+            )
+
+        for lane in lanes:
+            scale = _lengths(lane)[-1] / length
+            hung, raised = _part(lane, lifts, start * scale, stop * scale)
+            paint.line(
+                [
+                    (x, y - lift - WIRE_HEIGHT * s)
+                    for (x, y), lift in zip(hung, raised, strict=True)
+                ],
+                fill=(*WIRE, 255),
+                width=wire,
+            )
+        for k in range(count):
+            foot, _, lift, overs, _ = standing((k + 0.5) * length / count)
+            top = (foot[0], foot[1] - MAST_HEIGHT * s)
+            near = overs[0]
+            stand(foot, top, mast)
+            paint.line(
+                [top, (near[0], near[1] - lift - WIRE_HEIGHT * s)], fill=(*MAST, 255), width=arm
+            )
+        for end, (stopped, along) in enumerate(zip(stops, (start, stop), strict=True)):
+            if not stopped:
+                continue
+            foot, (ux, uy), lift, overs, _ = standing(along)
+            top = (foot[0], foot[1] - (MAST_HEIGHT + ANCHOR_RISE) * s)
+            out = -1.0 if end == 0 else 1.0
+            ground = (
+                foot[0] + out * ux * STAY_REACH * cell,
+                foot[1] + out * uy * STAY_REACH * cell,
+            )
+            paint.line([top, ground], fill=(*WIRE, 255), width=wire)
+            for over in overs:
+                paint.line(
+                    [(over[0], over[1] - lift - WIRE_HEIGHT * s), top],
+                    fill=(*WIRE, 255),
+                    width=wire,
+                )
+            stand(foot, top, anchor)
 
 
 @dataclass(frozen=True)
