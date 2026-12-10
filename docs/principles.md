@@ -308,12 +308,11 @@ The ideas every change to the game should follow.
   Each further car is worth less than the one before, but always something.
 - A point of power costs $5, $6.50 for an engine built from 1873 and $8 for one built from 1902,
   when the first electric came, so later engines give less for the money; electrics stay at $5.
-  The price is rounded to whole thousands, or whole five hundreds under $10,000. In its price an
-  electric's cell counts as $16 and a light electric's as $12, for the wires it needs.
+  The price is rounded to whole thousands, or whole five hundreds under $10,000.
 - Every engine costs a set amount to run a cell, the same loaded or empty and in every year: no
   fuel market and no fuel bought at stations. What it runs on, coal, wood, diesel fuel or
-  electricity, decides only how far it goes. An electric costs $12 a cell in the fifth era, $10 in
-  the sixth and $8 from the seventh.
+  electricity, decides only how far it goes. An electric costs $8 a cell in the fifth era, $10 in
+  the sixth and $12 from the seventh, as its trains grow.
 - An engine's pull is a fixed number of tonnes of its own and never grows with the cars: a
   freight engine pulls just a full train of coal in the cars of the era it comes in, so with the
   bigger cars of a later era it no longer manages a full train.
@@ -330,7 +329,7 @@ The ideas every change to the game should follow.
 - A light engine pulls far less than a general one and few cars, runs slower, and is cheap a cell:
   about three quarters of what a general engine of its fuel costs, not to the dot.
 - The maglev runs over every train on a guideway of its own and loses no speed to a load, so it
-  is priced apart and by hand: $1,000,000.
+  is priced apart and by hand: $2,500,000.
 
 ### Each fuel has its job
 
