@@ -256,7 +256,7 @@ def test_a_train_coming_onto_quadruple_track_behind_another_takes_its_other_trac
     game = quadruple_game(monkeypatch)
     ahead = shuttle(game, WEST, EAST)
     ahead.engine = "goods"
-    run_months(game, 0.6)
+    run_months(game, 0.4)
     behind = shuttle(game, WEST, EAST)
     behind.engine = "pacific"
     side_by_side = []
@@ -273,7 +273,7 @@ def test_a_quicker_train_passes_a_slower_one_ahead_on_the_other_track_of_quadrup
 ) -> None:
     game = quadruple_game(monkeypatch)
     ahead = shuttle(game, WEST, EAST)
-    ahead.engine = "goods"
+    ahead.engine = "lion"
     run_months(game, 0.5)
     behind = shuttle(game, WEST, EAST)
     behind.engine = "streamliner"

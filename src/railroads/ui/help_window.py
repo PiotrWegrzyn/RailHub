@@ -15,8 +15,8 @@ from railroads.catalogue import (
     building_help,
     engine_figures,
     engine_help,
-    fuel_use,
     good_help,
+    running_cost,
 )
 from railroads.land import NOVELTY_SHARE, TOP_UP_SHARE
 from railroads.sim.clock import END_YEAR, HISTORY_START
@@ -29,7 +29,6 @@ from railroads.sim.company import (
 )
 from railroads.sim.constructions import PORT_KINDS, BuildingKind
 from railroads.sim.finance import CAR_GENERATION_STEPS, CAR_PLACE_PRICE, CAR_PLACES, CAR_TRIP_PRICE
-from railroads.sim.fuel_market import fuel_of
 from railroads.sim.goods import (
     FREIGHT_SHARE,
     MERGE_BONUS,
@@ -52,7 +51,7 @@ from railroads.sim.ports import (
 from railroads.sim.railway import GENERAL_CARS_ERA, MIXED_CARS_ERA
 from railroads.sim.rarity import DRAW_CAPS, DRAW_WEIGHTS, WEIGHT_TARGETS
 from railroads.sim.tilemap import START_SHARE
-from railroads.sim.trains import GENERATIONS, SLOWDOWN
+from railroads.sim.trains import GENERATIONS
 from railroads.ui.ornate import begin_ornate, end_ornate
 from railroads.ui.port_window import tier_dot
 from railroads.ui.search import goods_of
@@ -498,12 +497,12 @@ class HelpWindow:
                 tip(f"Passengers pay {engine.fare:g} times the fare")
             imgui.table_next_column()
             imgui.text(f"{tonnes_text(engine.tonnes)} t")
-            imgui.text_disabled(f"{SLOWDOWN[engine.kind]:.0%} slower full")
+            imgui.text_disabled(f"{engine.slowdown:.0%} slower full")
             imgui.table_next_column()
             imgui.text(dollars(engine.price))
             imgui.table_next_column()
-            imgui.text(f"{engine.burn:.2g} {fuel_of(engine).value} a cell")
-            tip(f"Burns {fuel_use(engine)}")
+            imgui.text(running_cost(engine))
+            tip(f"Runs on {engine.fuel.value}")
             imgui.text_disabled(f"{engine.tank:.0f} cells range" if engine.tank else "no limit")
             imgui.table_next_column()
             _draw_origins(row)

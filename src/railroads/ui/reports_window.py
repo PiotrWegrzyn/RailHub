@@ -1,7 +1,6 @@
 """The reports window: the company's worth each month against its target (railroads.sim.company),
 the cars delivered each year, stacked by what they carried, the stations
-the player had each year and the population of the whole map (railroads.sim.stats), each fuel's
-price (railroads.sim.fuel_market) and what a unit of every tile's goods earns (railroads.sim.tiles).
+the player had each year and the population of the whole map (railroads.sim.stats) and what a unit of every tile's goods earns (railroads.sim.tiles).
 
 The year under way shows as it stands so far, with today's stations and population.
 """
@@ -20,7 +19,6 @@ from railroads.sim.anger import Anger, cooled, cooling_year
 from railroads.sim.clock import END_YEAR, MONTHS_PER_YEAR, QUARTER
 from railroads.sim.company import Goal
 from railroads.sim.finance import Finances
-from railroads.sim.fuel_market import Fuel, FuelMarket, FuelMonth, electrified
 from railroads.sim.goods import Good
 from railroads.sim.stats import History
 from railroads.sim.tiles import TILE_GOODS, Tile, Tiles
@@ -166,53 +164,6 @@ def profits(
     return starts, [sum(books.values()) for _, _, books in periods]
 
 
-def price_line(months: list[FuelMonth]) -> tuple[list[float], list[float]]:
-    """A fuel's price month by month, as years with the months as twelfths of them, and prices."""
-    xs, seen = [], {}
-    for month in months:
-        xs.append(month.year + seen.get(month.year, 0) / MONTHS_PER_YEAR)
-        seen[month.year] = seen.get(month.year, 0) + 1
-    return xs, [month.price for month in months]
-
-
-def fuel_breakdown(fuel: Fuel, month: FuelMonth) -> list[tuple[str, str]]:
-    """What moved a fuel's price in a month, as labels and values."""
-    rows = [
-        (
-            "Price",
-            f"{dollars(month.price)} a unit"
-            if month.price >= 1
-            else f"{dollars(month.price, cents=True)} a unit",
-        ),
-    ]
-    if fuel == Fuel.ELECTRICITY:
-        demand, supply = month.buildings + month.trains, month.network + month.natural
-        rows += [
-            ("Homes and factories electrified", f"{electrified(month.year):.0%}"),
-            ("Wanted by them", f"{month.buildings:,.0f}"),
-            ("Used by your trains", f"{month.trains:,.0f}"),
-            ("Made by the map's power plants", f"{month.network:,.0f}"),
-            ("Fuel those plants got", f"{month.plants_fed:.0%}"),
-            ("Of it by your own plants", f"{month.own_power:,.0f}"),
-            ("From the world around", f"{month.natural:,.0f}"),
-            ("Demand against supply", f"{demand:,.0f} / {supply:,.0f}"),
-        ]
-        return rows
-    demand, supply = month.buildings + month.trains, month.network + month.natural
-    rows += [
-        ("Wanted by buildings", f"{month.buildings:,.0f}"),
-        ("Bought by your trains", f"{month.trains:,.0f}"),
-        ("Handed out by your stations", f"{month.network:,.0f}"),
-        ("From the world around", f"{month.natural:,.0f}"),
-        ("Demand against supply", f"{demand:,.0f} / {supply:,.0f}"),
-        (
-            "Against the first month",
-            f"x{month.pull / month.first_pull:.2f}" if month.first_pull else "-",
-        ),
-    ]
-    return rows
-
-
 def year_ticks(years: Sequence[float]) -> list[float]:
     """Where a plot over these years marks its axis: on whole years only, so no year is named
     twice, every year or every few so that no more than MOST_YEAR_TICKS are named."""
@@ -345,53 +296,6 @@ def _hover_deliveries(shown: Report) -> None:
         imgui.text(f"{good.value.capitalize()}: {cars_text(cars)}")
     imgui.text_disabled(f"{cars_text(shown.cars[:, index].sum())} in all")
     imgui.end_tooltip()
-
-
-def _draw_fuel(market: FuelMarket) -> None:
-    """Each fuel's price over the years, what moved it last month, and what the trains bought of
-    it this month."""
-    opened = [fuel for fuel in Fuel if market.history[fuel]]
-    if not opened:
-        imgui.text_disabled("Fuel prices start after the first month")
-        return
-    imgui.text("Fuel prices, a unit")
-    lines = {fuel: price_line(market.history[fuel]) for fuel in opened}
-    years = [x for xs, _ in lines.values() for x in xs]
-    prices = [y for _, ys in lines.values() for y in ys]
-    if _begin_year_plot("##fuel prices", PLOT_HEIGHT * 1.4, "$", years, prices):
-        for fuel, (xs, ys) in lines.items():
-            implot.plot_line(
-                fuel.value.capitalize(),
-                np.array(xs, dtype=np.float64),
-                np.array(ys, dtype=np.float64),
-            )
-        named = [(fuel.value, xs, ys) for fuel, (xs, ys) in lines.items()]
-        _hover_values(named, dollars_and_cents, monthly=True)
-        implot.end_plot()
-    for fuel in opened:
-        imgui.separator_text(fuel.value.capitalize())
-        last = market.history[fuel][-1]
-        bought = [
-            (
-                "Your trains this month",
-                f"{market.bought(fuel):,.0f} for {dollars(market.spent[fuel])}",
-            ),
-            (
-                "Of it at the market price"
-                if fuel == Fuel.ELECTRICITY
-                else "Of it from your stations",
-                f"{market.from_stations[fuel]:,.0f}",
-            ),
-            ("Your trains last month", f"{market.last_bought[fuel]:,.0f}"),
-        ]
-        if imgui.begin_table(f"fuel {fuel.name}", 2):
-            for label, value in [*fuel_breakdown(fuel, last), *bought]:
-                imgui.table_next_row()
-                imgui.table_next_column()
-                imgui.text_disabled(label)
-                imgui.table_next_column()
-                imgui.text(value)
-            imgui.end_table()
 
 
 def tile_price_line(tiles: Tiles, tile: Tile) -> tuple[list[float], list[float]]:
@@ -619,7 +523,6 @@ class ReportsWindow:
         population: int,
         begun: int | None = None,
         finances: Finances | None = None,
-        fuel: FuelMarket | None = None,
         goal: Goal | None = None,
         tiles: Tiles | None = None,
         anger: Anger | None = None,
@@ -643,9 +546,6 @@ class ReportsWindow:
                     "Stations owned", "stations", shown.station_years, shown.stations, "stations"
                 )
                 self._draw_line("Population", "population", shown.years, shown.population, "people")
-                imgui.end_tab_item()
-            if fuel is not None and imgui.begin_tab_item("Fuel")[0]:
-                _draw_fuel(fuel)
                 imgui.end_tab_item()
             if tiles is not None and imgui.begin_tab_item("Prices")[0]:
                 _draw_prices(tiles, year)

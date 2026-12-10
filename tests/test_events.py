@@ -12,7 +12,6 @@ from railroads.sim.events import (
     travel_factor,
     want_factor,
 )
-from railroads.sim.fuel_market import Fuel, history_factor
 from railroads.sim.goods import RECIPES, Good, Need
 from railroads.sim.happenings import changes_of
 from railroads.sim.tiles import Tiles, activate
@@ -129,16 +128,8 @@ def test_the_oil_crisis_halves_the_oil_wells_and_doubles_oil_and_diesel_prices()
 
     assert during == pytest.approx(before / 2)
     assert price_factor(Good.OIL, 1974) == 2.0
-    assert history_factor(Fuel.DIESEL, 1974) == 2.0
-    assert history_factor(Fuel.DIESEL, 1975) == 1.0
-
-
-def test_television_makes_electricity_dearer() -> None:
-    before = history_factor(Fuel.ELECTRICITY, 1954)
-
-    after = history_factor(Fuel.ELECTRICITY, 1955)
-
-    assert (before, after) == (1.0, 1.25)
+    assert price_factor(Good.FUEL, 1974) == 2.0
+    assert price_factor(Good.FUEL, 1975) == 1.0
 
 
 def test_in_the_pandemic_few_travel_and_more_mail_is_sent() -> None:

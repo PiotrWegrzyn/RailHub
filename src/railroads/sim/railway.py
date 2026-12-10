@@ -16,10 +16,9 @@ costs its level's upkeep, the same for every station, rising every year.
 
 Cargo earns money by the demand around the station that hands it out (railroads.sim.demand). Trains
 cost their engine's price, every car car_trip_price by its generation and size each time a train leaves a stop with it, and every
-month stations and track cost their upkeep. Each train buys the fuel it burns on the way to its
-next stop as it sets off (railroads.sim.fuel_market), and can't set off for a stop further than
-its fuel takes it
-(railroads.sim.finance).
+month stations and track cost their upkeep. Each train pays its engine's running cost for every cell
+to its next stop as it sets off (Engine.cell_cost), and can't set off for a stop further than
+its fuel takes it.
 
 Trains set off from a stand and pick up speed over their engine's pickup time. They keep out of
 each other's way by block signals (railroads.sim.signals): a train runs on past a signal only once
@@ -69,15 +68,6 @@ from railroads.sim.finance import (
     storage_price,
     track_upkeep,
 )
-from railroads.sim.fuel_market import (
-    GOOD_OF,
-    PLANT_FUEL,
-    RETAIL_MARKUP,
-    Fuel,
-    FuelMarket,
-    fuel_of,
-    signals_of,
-)
 from railroads.sim.goods import (
     MIX_MOST,
     TRAVELLERS,
@@ -101,17 +91,15 @@ from railroads.sim.tilemap import TileMap
 from railroads.sim.tiles import Tiles
 from railroads.sim.track_network import TrackNetwork
 from railroads.sim.track_rules import Bridge
-from railroads.sim.trade import COLLECTION_RADIUS, DELIVERY_RADIUS, Trade
+from railroads.sim.trade import COLLECTION_RADIUS, DELIVERY_RADIUS
 from railroads.sim.train_names import train_titles
 from railroads.sim.trains import (
-    BURN_ALONE,
     ENGINES,
     FIRST_ENGINE,
     FROM_SHED,
     GENERATIONS,
     IN_SHED,
     OPENED_BY,
-    SLOWDOWN,
     TO_SHED,
     Car,
     Cargo,
@@ -244,7 +232,6 @@ class Railway:
         self._bought = 0
         # What each year ended with and the cars delivered in it (railroads.sim.stats).
         self.history = History()
-        self.fuel = FuelMarket()
         # The supply and demand boards, which set what every good earns (railroads.sim.tiles): a
         # game's from the year it begins, flat until then.
         self.tiles = Tiles()
@@ -456,16 +443,11 @@ class Railway:
     def pull(self, train: Train) -> float:
         """How much of its engine's top speed a train makes with its cars behind it: all of it
         with none, losing the engine's SLOWDOWN as their weight nears the most it pulls."""
-        return 1.0 - SLOWDOWN[ENGINES[train.engine].kind] * self.load_share(train)
+        return 1.0 - ENGINES[train.engine].slowdown * self.load_share(train)
 
     def load_share(self, train: Train) -> float:
         """How much of the most its engine pulls a train's cars weigh, at most all of it."""
         return min(1.0, train.tonnes / self.max_pull(train.engine))
-
-    def burn(self, train: Train) -> float:
-        """How much fuel a train burns a cell with its cars behind it: more the more they weigh
-        (BURN_ALONE)."""
-        return ENGINES[train.engine].burn * (BURN_ALONE + self.load_share(train))
 
     def car_tonnes(self, cargo: Cargo, engine: str, asked: int = 0) -> float:
         """What a full car for some cargo weighs behind an engine, in tonnes, of the generation
@@ -530,48 +512,17 @@ class Railway:
             return False
         return True
 
-    def fuel_markup(self) -> float:
-        """How much more fuel costs bought anywhere but out of a station's stockpile."""
-        return RETAIL_MARKUP
-
     def fuel_cost(self, engine: str, cells: float = 1.0) -> float:
-        """What an engine's fuel for `cells` costs bought at retail now, the dearest it comes,
-        pulling half the most it can."""
-        return ENGINES[engine].burn * cells * self._fuel_price(engine)
+        """What an engine's running costs for `cells` (Engine.cell_cost)."""
+        return ENGINES[engine].cell_cost * cells
 
-    def _fuel_price(self, engine: str) -> float:
-        """What a unit of an engine's fuel costs bought at retail now."""
-        fuel = fuel_of(ENGINES[engine])
-        markup = 0.0 if fuel == Fuel.ELECTRICITY else self.fuel_markup()
-        return self.fuel.price(fuel) * (1.0 + markup)
-
-    def _take_fuel(self, train: Train, station: Cell, cells: float) -> float:
-        """Buys what a train setting off burns on the way to its next stop: coal, wood (logs) or
-        diesel fuel out of the station's stockpile first, at the market price, the rest at retail;
-        returns what it cost."""
+    def _take_fuel(self, train: Train, cells: float) -> float:
+        """Pays what a train setting off costs to run to its next stop; returns what it cost."""
         engine = ENGINES[train.engine]
-        fuel = fuel_of(engine)
-        amount = self.burn(train) * cells
-        if amount <= 0:
-            return 0.0
-        good = GOOD_OF.get(fuel)
-        stocked = 0.0
-        if good is not None:
-            stockpile = self.station_goods(station).stockpile
-            stocked = min(amount, stockpile.get(good, 0.0))
-            if stocked > 0:
-                stockpile[good] -= stocked
-        cost = self.fuel.buy(fuel, amount, stocked, self.fuel_markup())
-        self.finances.spend(cost, fuel.value)
+        cost = self.fuel_cost(train.engine, cells)
+        if cost > 0:
+            self.finances.spend(cost, engine.fuel.value)
         return cost
-
-    def fuel_month(self, trade: Trade, points: float = 0.0) -> None:
-        """Closes the fuel market's month with what this month's trade said about them,
-        and the points of the map's homes and factories, which want electricity."""
-        owned = (
-            None if self.owners is None else {kind: self.owners.owned(kind) for kind in PLANT_FUEL}
-        )
-        self.fuel.month(self.year, signals_of(trade, owned, points, self.year))
 
     def car_capacity(
         self,
@@ -805,7 +756,7 @@ class Railway:
 
     def ride(self, train: Train, worth: list[float] | None = None) -> Ride | None:
         """What the train's ride to its next stop earns and costs: the one it is on, or the one it
-        sets off on next. Fuel is priced at retail, the dearest it comes; `worth` is its cars'
+        sets off on next; `worth` is its cars'
         cargo_worth if already known."""
         destination = self.destination(train)
         if destination is None:
@@ -829,7 +780,7 @@ class Railway:
         return Ride(
             cells=cells,
             cargo=sum(self.cargo_worth(train) if worth is None else worth),
-            fuel=self.burn(train) * burnt * self._fuel_price(train.engine),
+            fuel=self.fuel_cost(train.engine, burnt),
             loaded_cars=sum(trip_price(car, engine) for car in loaded),
             empty_cars=sum(trip_price(car, engine) for car in empty),
             loaded=len(loaded),
@@ -1148,7 +1099,7 @@ class Railway:
                 return
             burnt = self.network.fuel_length(here, there, engine.electric, engine.maglev)
             assert burnt is not None
-            train.leg = -self._take_fuel(train, here, burnt)
+            train.leg = -self._take_fuel(train, burnt)
             train.path, train.speeds = way
             train.along = 0.0
             train.pace = 0.0

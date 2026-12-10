@@ -260,12 +260,12 @@ def test_an_express_shows_its_dining_car_and_dearer_fares_among_its_figures() ->
     assert fares == "Passengers and mail only, 2 times the fare"
 
 
-def test_an_engines_figures_show_the_fuel_it_burns_and_how_far_it_runs_between_stops() -> None:
+def test_an_engines_figures_show_what_it_costs_to_run_and_how_far_it_runs_between_stops() -> None:
     engine = ENGINES["planet"]
 
-    figures = dict(engine_figures(engine, 1.75))
+    figures = dict(engine_figures(engine))
 
-    assert figures["Burns"] == "0.75 coal ($2) a cell"
+    assert figures["Costs to run"] == "$6.70 a cell"
     assert figures["Range"] == "21 cells"
 
 
