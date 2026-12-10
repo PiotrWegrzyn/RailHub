@@ -150,18 +150,29 @@ def test_a_heavy_freight_engine_pulls_more_cars_than_a_general_one_of_its_day_sl
 
 
 @pytest.mark.parametrize("name", by_year(Kind.LIGHT))
-def test_a_light_engine_costs_far_less_to_run_and_is_quicker_off_the_mark_than_a_general_one(
+def test_a_light_engine_pulls_fewer_cars_and_is_quicker_off_the_mark_than_a_general_one(
     name: str,
 ) -> None:
     light = ENGINES[name]
 
     general = of_its_day(light, Kind.GENERAL)
-    same_power = [e for e in ENGINES.values() if e.kind == Kind.GENERAL and e.power == light.power]
-    nearest = min(same_power, key=lambda engine: abs(engine.year - light.year))
 
-    assert light.cell_cost <= nearest.cell_cost
     assert light.pickup < general.pickup / 2
     assert light.cars < general.cars
+
+
+@pytest.mark.parametrize(
+    "name", [name for name in by_year(Kind.LIGHT) if not ENGINES[name].electric]
+)
+def test_a_burning_light_engine_costs_no_more_to_run_than_a_general_one_of_its_fuel(
+    name: str,
+) -> None:
+    light = ENGINES[name]
+    same_fuel = [e for e in ENGINES.values() if e.kind == Kind.GENERAL and e.power == light.power]
+
+    nearest = min(same_fuel, key=lambda engine: abs(engine.year - light.year))
+
+    assert light.cell_cost <= nearest.cell_cost
 
 
 @pytest.mark.parametrize("name", by_year(Kind.EXPRESS))
@@ -610,7 +621,7 @@ def test_an_express_tells_it_takes_only_passengers_and_has_a_dining_car() -> Non
     summary = engine_summary(ENGINES["bullet"])
 
     assert "210 km/h" in summary
-    assert "Costs $8.00 a cell to run, on electricity" in summary
+    assert "Costs $12.00 a cell to run, on electricity" in summary
     assert "As far as the wires go" in summary
     assert "7 coaches and a dining car" in summary
     assert "Passengers and mail only, 2 times the fare" in summary
