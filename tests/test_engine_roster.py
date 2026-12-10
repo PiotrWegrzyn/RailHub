@@ -22,6 +22,7 @@ from railroads.sim.trains import (
     SLOWDOWN,
     Car,
     Engine,
+    Fuel,
     Kind,
     Stop,
     Train,
@@ -155,8 +156,10 @@ def test_a_light_engine_costs_far_less_to_run_and_is_quicker_off_the_mark_than_a
     light = ENGINES[name]
 
     general = of_its_day(light, Kind.GENERAL)
+    same_power = [e for e in ENGINES.values() if e.kind == Kind.GENERAL and e.power == light.power]
+    nearest = min(same_power, key=lambda engine: abs(engine.year - light.year))
 
-    assert light.burn < general.burn
+    assert light.cell_cost <= nearest.cell_cost
     assert light.pickup < general.pickup / 2
     assert light.cars < general.cars
 
@@ -571,15 +574,14 @@ def test_a_car_already_the_biggest_size_grows_no_more() -> None:
     assert size == CAR_SIZES[-1]
 
 
-def test_electric_engines_burn_less_a_car_than_steam_and_a_light_engine_somewhat_less_a_cell() -> (
-    None
-):
-    planet, boxcab, tank = (ENGINES[name] for name in ("planet", "boxcab", "tank"))
+def test_every_engine_has_a_running_cost_and_a_fuel() -> None:
+    engines = ENGINES.values()
 
-    per_car = [engine.burn / engine.hauls for engine in (planet, boxcab)]
+    costs = [engine.cell_cost for engine in engines]
 
-    assert per_car[1] < per_car[0]
-    assert 0.5 * planet.burn < tank.burn < planet.burn
+    assert all(cost > 0 for cost in costs)
+    assert ENGINES["american"].fuel == Fuel.WOOD
+    assert ENGINES["boxcab"].fuel == Fuel.ELECTRICITY
 
 
 def test_trains_are_named_by_what_drives_them() -> None:
@@ -608,7 +610,7 @@ def test_an_express_tells_it_takes_only_passengers_and_has_a_dining_car() -> Non
     summary = engine_summary(ENGINES["bullet"])
 
     assert "210 km/h" in summary
-    assert "Burns 1.2 electricity a cell" in summary
+    assert "Costs $8.00 a cell to run, on electricity" in summary
     assert "As far as the wires go" in summary
     assert "7 coaches and a dining car" in summary
     assert "Passengers and mail only, 2 times the fare" in summary

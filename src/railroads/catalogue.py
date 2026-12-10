@@ -5,7 +5,6 @@ from dataclasses import dataclass
 from functools import cache
 
 from railroads.sim.constructions import BUILDING_RULES, BuildingKind
-from railroads.sim.fuel_market import fuel_of
 from railroads.sim.goods import (
     FITS,
     MAKES,
@@ -32,12 +31,9 @@ from railroads.ui.engine_origins import origins
 from railroads.words import dollars, tonnes_text
 
 
-def fuel_use(engine: Engine, per_cell: float | None = None) -> str:
-    """How much fuel an engine burns a cell half loaded, with what that costs now if given."""
-    burnt = f"{engine.burn:.2g} {fuel_of(engine).value}"
-    if per_cell is None:
-        return f"{burnt} a cell"
-    return f"{burnt} ({dollars(per_cell)}) a cell"
+def running_cost(engine: Engine) -> str:
+    """What an engine costs to run a cell, whatever it pulls (Engine.cell_cost)."""
+    return f"{dollars(engine.cell_cost, cents=True)} a cell"
 
 
 def engine_range(engine: Engine) -> str:
@@ -78,8 +74,7 @@ def track_needed(engine: Engine) -> list[str]:
 FIGURE_TIPS = {
     "Pulls at most": "The heaviest train it pulls, and how much slower it runs pulling that",
     "Up to speed in": "How long it takes to reach its top speed, whatever it pulls",
-    "Burns": "Fuel it burns for a cell half loaded, and what that costs at today's price: more\n"
-    "fully loaded, less empty",
+    "Costs to run": "What it costs for every cell it runs, loaded or empty",
     "Range": "How far it runs between refuelling stops",
     "Cars": "The newest generation of cars it pulls",
     "On sale from": "The supply tile level that puts it on sale",
@@ -89,12 +84,9 @@ FIGURE_TIPS = {
 ORIGIN_FIGURES = ("On sale from", "First built")
 
 
-def engine_figures(
-    engine: Engine, per_cell: float | None = None, opened: tuple[Tile, int] | None = None
-) -> list[tuple[str, str]]:
+def engine_figures(engine: Engine, opened: tuple[Tile, int] | None = None) -> list[tuple[str, str]]:
     """What an engine can do, as labels and values for its cards on the screen, three to a row:
-    what it pulls, how far and fast it runs, and what drives it and its fuel, with what that
-    costs now if given; then the supply tile level that puts it on sale if given and the year
+    what it pulls, how far and fast it runs, what drives it and what it costs to run; then the supply tile level that puts it on sale if given and the year
     it was first built (ORIGIN_FIGURES)."""
     figures = [
         ("Pulls up to", cars_pulled(engine)),
@@ -103,8 +95,8 @@ def engine_figures(
         ("Range", engine_range(engine)),
         ("Top speed", f"{engine.kmh:.0f} km/h"),
         ("Up to speed in", f"{engine.pickup:g} s"),
-        ("Power", engine.power.value.capitalize()),
-        ("Burns", fuel_use(engine, per_cell)),
+        ("Power", f"{engine.power.value.capitalize()}, on {engine.fuel.value}"),
+        ("Costs to run", running_cost(engine)),
     ]
     fares = fares_note(engine)
     if fares is not None:

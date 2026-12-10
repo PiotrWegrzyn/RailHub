@@ -14,8 +14,8 @@ that with none to twice that at 200% (PRICE_BY_SATISFACTION), by how satisfied t
 its kind in its cell were over the last quarter (railroads.sim.ledger); shares sell at the price
 they buy at. A train of the player's waiting at a station to load their goods gets them before
 anyone around; and the player can reserve the goods of buildings they control (reserve): their
-part then waits at the stations for their trains alone. A power plant of any kind, which makes cheap electricity for the player's trains
-(railroads.sim.fuel_market), costs POWER_PLANT_PRICE. When buildings leave a cell, the player's
+part then waits at the stations for their trains alone. A power plant of any kind costs
+POWER_PLANT_PRICE. When buildings leave a cell, the player's
 shares go last.
 """
 

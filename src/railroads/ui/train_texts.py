@@ -4,8 +4,8 @@ from railroads.catalogue import (
     cars_pulled,
     engine_range,
     fares_note,
-    fuel_use,
     most_pulled,
+    running_cost,
     track_needed,
 )
 from railroads.sim.goods import Good
@@ -95,9 +95,8 @@ def engines_by_kind(names: list[str]) -> list[tuple[Kind, list[str]]]:
     return [(kind, group) for kind, group in groups if group]
 
 
-def engine_summary(engine: Engine, per_cell: float | None = None) -> str:
-    """An engine's speed, cars, fuel and what it runs on, for its tooltip, with what its fuel for
-    a cell costs now if given."""
+def engine_summary(engine: Engine) -> str:
+    """An engine's speed, cars, running cost and what it runs on, for its tooltip."""
     lines = [
         (
             f"{engine.year}, {engine.power.value}: {engine.kmh:.0f} km/h, "
@@ -105,7 +104,7 @@ def engine_summary(engine: Engine, per_cell: float | None = None) -> str:
         ),
         f"Pulls at most {most_pulled(engine)}",
         f"Up to speed in {engine.pickup:g} s",
-        f"Burns {fuel_use(engine, per_cell)} half loaded",
+        f"Costs {running_cost(engine)} to run, on {engine.fuel.value}",
         f"Range: {engine_range(engine)} between stops",
     ]
     lines.append(f"Pulls cars up to generation {engine.top_generation}")
@@ -141,9 +140,9 @@ def ride_rows(ride: Ride) -> list[tuple[str, float, str]]:
             f"What its cargo would earn if it were unloaded there now.\n{CARGO_WORTH}",
         ),
         (
-            f"Fuel for {ride.cells:.0f} cells",
+            f"Running {ride.cells:.0f} cells",
             -ride.fuel,
-            "Bought as it sets off, at retail; fuel the station has in stock comes cheaper",
+            "Its engine's running cost for every cell, loaded or empty, paid as it sets off",
         ),
         (
             f"{ride.loaded} loaded cars",

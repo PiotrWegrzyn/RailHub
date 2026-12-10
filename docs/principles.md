@@ -254,11 +254,6 @@ The ideas every change to the game should follow.
   up to two cells wide doesn't split a town: the places on its two banks count as next to each
   other. Stations belong to the town around them, checked every year, and passengers and mail only
   travel between stations of different towns.
-- What trains pay to burn coal, wood or diesel is priced apart from what hauling that good pays.
-- Every fuel price is a tug of war: demand, the player's own included, against supply, measured
-  against the map's starting state so every map is fair.
-- Fuel bought out of the player's own stations is cheaper than at retail, and technology narrows
-  the gap.
 - Infrastructure the player owns, such as power plants, has to pay off by making a lot.
 - The world moves through history: dated events (wars, crises, inventions) change what is
   wanted, made and paid. Each one is news the player is told of, with what it changes, so nothing
@@ -282,8 +277,7 @@ The ideas every change to the game should follow.
   shut it takes one that fills it. From the third era one general car carries all food, taking whichever pays most at
   the next stop.
 - Physical limits shape the network: a train's fuel range makes the player build refuelling stops.
-- Fuel prices rise by themselves as demand for fuel grows; only station upkeep rises by a fixed 2%
-  a year.
+- Running an engine costs the same every year; only station upkeep rises, by a fixed 2% a year.
 - Bigger things cost disproportionately more to keep: a station's upkeep doubles with each level
   and rises every year.
 - The player can see why numbers changed: charts and breakdowns of prices and spending.
@@ -301,8 +295,8 @@ The ideas every change to the game should follow.
   its engine pulls no more.
 - Changing a train's cargo or route does not break off its run; the change applies from its next
   visit.
-- What a train's cars and goods weigh slows it and makes it burn more, but never shortens its
-  range, which would confuse the player.
+- What a train's cars and goods weigh slows it, but never makes it cost more to run or shortens
+  its range, which would confuse the player.
 - How fast a train picks up speed depends on its engine, not on its cars.
 ## Engines
 
@@ -310,12 +304,16 @@ The ideas every change to the game should follow.
   pointless.
 - Every engine costs what it is worth by one formula, not by its generation: its power is twice
   its pull in tonnes, times one plus twice the natural log of one plus twice its cars, times the
-  mean of its top speed and its speed pulling all it can, over what a cell costs it to run with
-  its cars full. Each further car is worth less than the one before, but always something.
+  mean of its top speed and its speed pulling all it can, over what a cell costs it to run.
+  Each further car is worth less than the one before, but always something.
 - A point of power costs $5, $6.50 for an engine built from 1873 and $8 for one built from 1902,
   when the first electric came, so later engines give less for the money; electrics stay at $5.
-  The price is rounded to whole thousands, or whole five hundreds under $10,000. An electric's
-  cell counts as $16 and a light electric's as $12, since it burns no fuel of its own.
+  The price is rounded to whole thousands, or whole five hundreds under $10,000. In its price an
+  electric's cell counts as $16 and a light electric's as $12, for the wires it needs.
+- Every engine costs a set amount to run a cell, the same loaded or empty and in every year: no
+  fuel market and no fuel bought at stations. What it runs on, coal, wood, diesel fuel or
+  electricity, decides only how far it goes. An electric costs $12 a cell in the fifth era, $10 in
+  the sixth and $8 from the seventh.
 - An engine's pull is a fixed number of tonnes of its own and never grows with the cars: a
   freight engine pulls just a full train of coal in the cars of the era it comes in, so with the
   bigger cars of a later era it no longer manages a full train.
@@ -323,14 +321,14 @@ The ideas every change to the game should follow.
 ### Each kind has its job
 
 - A heavy freight engine is weighed by its pull times its speed, and that for every $1,000 it
-  costs. It burns a little more than a general engine and runs slower, and it always pulls a full
+  costs. It costs a little more to run than a general engine and runs slower, and it always pulls a full
   train of coal of its era; where an era has two, one may not.
 - A general engine pulls far less than a heavy one but runs faster, and it tires more when
   overloaded.
 - An express is weighed by its speed and its cars, and always carries the longest train of
   passengers of its era. Where an era has two, one is faster or clearly different.
 - A light engine pulls far less than a general one and few cars, runs slower, and is cheap a cell:
-  about three quarters of what a general engine burns, not to the dot.
+  about three quarters of what a general engine of its fuel costs, not to the dot.
 - The maglev runs over every train on a guideway of its own and loses no speed to a load, so it
   is priced apart and by hand: $1,000,000.
 

@@ -65,7 +65,7 @@ FIGURE_ICONS = {
     "Pulls up to": chr(0xF238),
     "Pulls at most": chr(0xF24E),
     "Up to speed in": chr(0xF017),
-    "Burns": chr(0xF06D),
+    "Costs to run": chr(0xF06D),
     "Range": chr(0xF018),
     "Cars": chr(0xF1B3),
     "Fares": chr(0xF145),
@@ -211,7 +211,7 @@ class BuyScreen:
         if imgui.selectable(f"##{name}", self.engine == name, 0, (0, height))[0]:
             self.engine = name
         spot(f"engine:{name}")
-        tip(summary(engine, railway.fuel_cost(name)))
+        tip(summary(engine))
         low, high = imgui.get_item_rect_min(), imgui.get_item_rect_max()
         draw_list = imgui.get_window_draw_list()
         self._thumb(draw_list, name, picture, (low.x + 4, low.y + (height - THUMB[1]) / 2))
@@ -347,7 +347,7 @@ class BuyScreen:
         imgui.same_line(0, 12)
         kit.chip(engine.kind.value.capitalize(), "The line it belongs to")
         imgui.spacing()
-        figures = engine_figures(engine, railway.fuel_cost(name), OPENED_BY.get(name))
+        figures = engine_figures(engine, OPENED_BY.get(name))
         able = [figure for figure in figures if figure[0] not in ORIGIN_FIGURES]
         origin = [figure for figure in figures if figure[0] in ORIGIN_FIGURES]
         room = imgui.get_content_region_avail().x
