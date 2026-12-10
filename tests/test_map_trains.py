@@ -499,3 +499,34 @@ def test_level_ground_in_front_of_a_part_hides_nothing() -> None:
     hidden_below = _hidden_below((100.0, reach), 90.0, 95.0, 1.0)
 
     assert hidden_below is None
+
+
+def side_by_side(owner: int, middle: tuple[float, float]) -> train_layer._Picture:
+    x, y = middle
+    return train_layer._Picture(
+        order=(False, False, y, 0.0),
+        ref=None,
+        box=(x - 100.0, y - 40.0, x + 100.0, y + 20.0),
+        uv=(0.0, 0.0, 1.0, 1.0),
+        color=0,
+        middle=middle,
+        tilt=None,
+        clips=(),
+        slant=0.5,
+        owner=owner,
+        point=(0.0, 0.0),
+    )
+
+
+def test_of_two_trains_side_by_side_the_one_on_the_nearer_track_is_drawn_over_the_other() -> None:
+    near = side_by_side(1, (300.0, 300.0))
+    far = side_by_side(2, (360.0, 320.0))
+
+    strips = train_layer._strips([near, far], 40.0)
+
+    drawn = [(picture.owner, (left + right) // 80.0) for picture, (left, right) in strips]
+    both = {column for owner, column in drawn if owner == 1} & {
+        column for owner, column in drawn if owner == 2
+    }
+    assert both
+    assert all(drawn.index((1, column)) > drawn.index((2, column)) for column in both)

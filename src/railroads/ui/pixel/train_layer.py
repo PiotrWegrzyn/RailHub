@@ -76,6 +76,13 @@ PAGES_BUDGET = 128 * 1024 * 1024
 PAGES_TIME = 0.006
 # How long a train takes to come into sight once the pictures of all its parts are ready.
 TRAIN_FADE = 0.5
+# How wide the strips are that each part's picture is cut into down the screen, so a train on
+# the nearer of two tracks side by side is drawn over the other all along (_strips): in cells
+# across the screen, and the narrowest in pixels; and how many times as steeply up or down the
+# screen as across it a part may run and still be cut.
+STRIP = 0.1
+STRIP_PIXELS = 16.0
+STEEPEST_CUT = 2.0
 # How far either side of a part's middle, in cells, the ground's height is looked at to tilt the
 # part's picture to the slope it stands on, and how far either side of a point on a piece of
 # track, as a share of the piece, the track's height over the ground is to find how it climbs.
@@ -209,7 +216,9 @@ class TrainLayer:
                 rise, slope = (0.0, 0.0) if on is None else self._lanes(train).climb(*on)
                 rise += GUIDEWAY_LIFT if guided else 0.0
                 ends = None if nose is not None else _ends(placed, slope)
-                found.append((placed, shift, look, size, nose, rise, alpha, guided, ends))
+                found.append(
+                    (placed, shift, look, size, nose, rise, alpha, guided, id(train), ends)
+                )
         parts = []
         if found:
             ends = [part[-1] for part in found]
@@ -224,7 +233,8 @@ class TrainLayer:
             tilts = _tilts(ends, ax[count:], ay[count:], lifts[count:])
             fronts = _fronts(self.world, ax[:count], ay[:count])
             ay = ay[:count] - lifts[:count]
-            for k, (placed, shift, look, size, nose, rise, alpha, guided, _) in enumerate(found):
+            for k, part in enumerate(found):
+                placed, shift, look, size, nose, rise, alpha, guided, owner, _ = part
                 (dx, dy) = placed[1]
                 sx = origin[0] + round((float(ax[k]) + shift[0]) * snap) * scale / snap
                 sy = origin[1] + round((float(ay[k]) + shift[1] - rise) * snap) * scale / snap
@@ -235,11 +245,14 @@ class TrainLayer:
                     # Screen rows the ground in front of the part reaches up to, from its own.
                     ground = origin[1] + (float(ay[k] + lifts[k]) + shift[1]) * scale
                     front = (ground, fronts[k] * scale)
-                part = (order, sy, sx, look, heading, size, nose, alpha, tilts[k], placed[0], front)
-                parts.append(part)
+                way = projection.matrix @ (dx, dy)
+                slant = None if nose is not None else _slant(way, tilts[k])
+                head = (order, sy, sx, look, heading, size, nose, alpha, tilts[k], placed[0])
+                parts.append((*head, front, slant, owner))
         # Back to front by where each part stands over the ground, trains on the ground first,
         # then the flyovers drawn again over those passing under them, then trains on bridges;
-        # maglevs last, over the guideways drawn again over the trains passing under them.
+        # maglevs last, over the guideways drawn again over the trains passing under them; each
+        # picture cut into strips down the screen, drawn in turn as _strips orders them.
         parts.sort(key=lambda part: part[0])
         wanted = {part[3] for part in parts}
         for look in wanted:
@@ -248,16 +261,9 @@ class TrainLayer:
         sheet: Texture | None = None
         refs: dict[int, imgui.ImTextureRef] = {}
         opaque = imgui.color_convert_float4_to_u32(imgui.ImVec4(1.0, 1.0, 1.0, 1.0))
-        # The ground and trains on the ground drawn so far, for the guideways over them.
-        under: list[tuple[tuple[float, float, float, float], float, Point]] = []
-        covered = bridged = False
-        for order, sy, sx, look, heading, size, nose, alpha, tilt, point, front in parts:
-            if (order[0] or order[1]) and not bridged:
-                bridged = True
-                self._bridge(draw_list, railway, under, origin, scale, density)
-            if order[0] and not covered:
-                covered = True
-                self._cover(draw_list, railway, under, origin, scale, density)
+        pictures: list[_Picture] = []
+        for part in parts:
+            order, sy, sx, look, heading, size, nose, alpha, tilt, point, front, slant, owner = part
             page, fine = (None, factor) if factor == 1 else self._page_or_nearest(look, factor)
             if page is None:
                 px, py, w, h, anchor_x, anchor_y = self.sprites.place(look, heading)
@@ -279,38 +285,36 @@ class TrainLayer:
             hidden_below = _hidden_below(front, sy, bottom, scale)
             if hidden_below is not None and hidden_below <= top:
                 continue
-            if nose is not None:
-                draw_list.push_clip_rect(*nose, True)
+            clips = () if nose is None else (nose,)
             if hidden_below is not None:
-                draw_list.push_clip_rect((-1e9, -1e9), (1e9, hidden_below), True)
-            uv0, uv1 = (px / width, py / height), ((px + w) / width, (py + h) / height)
+                clips += (((-1e9, -1e9), (1e9, hidden_below)),)
             color = (
                 opaque
                 if alpha >= 1.0
                 else imgui.color_convert_float4_to_u32(imgui.ImVec4(1.0, 1.0, 1.0, alpha))
             )
-            corners = [(left, top), (right, top), (right, bottom), (left, bottom)]
-            if tilt is None:
-                draw_list.add_image(ref, (left, top), (right, bottom), uv0, uv1, color)
-            else:
-                corners = [_tilted(tilt, sx, sy, x, y) for x, y in corners]
-                draw_list.add_image_quad(
-                    ref,
-                    *corners,
-                    uv0,
-                    (uv1[0], uv0[1]),
-                    uv1,
-                    (uv0[0], uv1[1]),
-                    color,
-                )
-            if hidden_below is not None:
-                draw_list.pop_clip_rect()
-            if nose is not None:
-                draw_list.pop_clip_rect()
-            if not order[0] and order[3] < GUIDEWAY_LIFT:
-                across, down = [x for x, _ in corners], [y for _, y in corners]
-                box = (min(across), min(down), max(across), max(down))
-                under.append((box, order[2], point))
+            uv = (px / width, py / height, (px + w) / width, (py + h) / height)
+            box = (left, top, right, bottom)
+            pictures.append(
+                _Picture(order, ref, box, uv, color, (sx, sy), tilt, clips, slant, owner, point)
+            )
+        # The ground and trains on the ground drawn so far, for the guideways over them.
+        under: list[tuple[tuple[float, float, float, float], float, Point]] = []
+        boxed: set[int] = set()
+        covered = bridged = False
+        per_cell = float(np.abs(projection.matrix).sum(axis=0).max()) * scale
+        for picture, across in _strips(pictures, max(STRIP_PIXELS, STRIP * per_cell)):
+            order = picture.order
+            if (order[0] or order[1]) and not bridged:
+                bridged = True
+                self._bridge(draw_list, railway, under, origin, scale, density)
+            if order[0] and not covered:
+                covered = True
+                self._cover(draw_list, railway, under, origin, scale, density)
+            picture.draw(draw_list, across)
+            if not order[0] and order[3] < GUIDEWAY_LIFT and id(picture) not in boxed:
+                boxed.add(id(picture))
+                under.append((picture.on_screen(), order[2], picture.point))
         if not bridged:
             self._bridge(draw_list, railway, under, origin, scale, density)
         if not covered:
@@ -1458,6 +1462,134 @@ def _hidden_below(
         return None
     top = ground - float(reach[below - 1 :].max())
     return top if top < bottom else None
+
+
+def _slant(
+    way: npt.NDArray[np.float64], tilt: tuple[float, float, float, float] | None
+) -> float | None:
+    """How many pixels down the screen a part's track runs for each pixel across it, the way
+    `way` it faces on the screen sheared by `tilt` (_tilted) up a slope; None where it runs more
+    than STEEPEST_CUT times as steeply up or down the screen as across it, too steeply to cut its
+    picture into strips."""
+    across, down = float(way[0]), float(way[1])
+    if abs(down) > STEEPEST_CUT * abs(across):
+        return None
+    slant = down / across
+    return slant if tilt is None else tilt[2] + tilt[3] * slant
+
+
+@dataclass(frozen=True, slots=True)
+class _Picture:
+    """A part's picture as the train layer draws it: its place in the order (TrainLayer.draw),
+    the texture it is in, its box on the screen before it is sheared up a slope and where in the
+    texture that lies, the colour it is drawn in, where its middle is and how it is sheared there,
+    the rectangles it is clipped to, how steeply its track runs on the screen (_slant), which
+    train it is of and where on the map it is."""
+
+    order: tuple[bool, bool, float, float]
+    ref: imgui.ImTextureRef
+    box: tuple[float, float, float, float]
+    uv: tuple[float, float, float, float]
+    color: int
+    middle: Vec2
+    tilt: tuple[float, float, float, float] | None
+    clips: tuple[tuple[Vec2, Vec2], ...]
+    slant: float | None
+    owner: int
+    point: Point
+
+    def corners(self, across: tuple[float, float]) -> list[Vec2]:
+        """The corners on the screen of the strip of the picture from and to `across`."""
+        _, top, _, bottom = self.box
+        (x0, x1), (sx, sy) = across, self.middle
+        corners = [(x0, top), (x1, top), (x1, bottom), (x0, bottom)]
+        if self.tilt is None:
+            return corners
+        return [_tilted(self.tilt, sx, sy, x, y) for x, y in corners]
+
+    def draw(self, draw_list: imgui.ImDrawList, across: tuple[float, float]) -> None:
+        """Draws the strip of the picture from and to `across` on the screen."""
+        left, _, right, _ = self.box
+        u0, v0, u1, v1 = self.uv
+        a = u0 + (u1 - u0) * (across[0] - left) / (right - left)
+        b = u0 + (u1 - u0) * (across[1] - left) / (right - left)
+        for clip in self.clips:
+            draw_list.push_clip_rect(*clip, True)
+        if self.tilt is None:
+            top, bottom = self.box[1], self.box[3]
+            draw_list.add_image(
+                self.ref, (across[0], top), (across[1], bottom), (a, v0), (b, v1), self.color
+            )
+        else:
+            draw_list.add_image_quad(
+                self.ref, *self.corners(across), (a, v0), (b, v0), (b, v1), (a, v1), self.color
+            )
+        for _ in self.clips:
+            draw_list.pop_clip_rect()
+
+    def on_screen(self) -> tuple[float, float, float, float]:
+        """The box the whole picture covers on the screen, sheared up a slope and all."""
+        corners = self.corners((self.box[0], self.box[2]))
+        across, down = [x for x, _ in corners], [y for _, y in corners]
+        return (min(across), min(down), max(across), max(down))
+
+
+def _strips(pictures: list[_Picture], width: float) -> list[tuple[_Picture, tuple[float, float]]]:
+    """The pictures, those overlapping a picture of another train (_crowded) cut into strips down
+    the screen on columns `width` pixels wide, in the order they are drawn: by the parts' place in
+    the order but, instead of how far down the screen the middle of each part's ground lies, how
+    far down the middle of its track lies in the middle of the strip's column, as far as the part
+    of its train nearest that column puts it, so of two trains side by side the one on the nearer
+    track is drawn over the other all along and the parts of a train overlap as their middles
+    say."""
+    crowded = _crowded(pictures, width)
+    cut = []
+    nearest: dict[tuple[int, bool, bool, int], tuple[float, float]] = {}
+    for index, picture in enumerate(pictures):
+        left, _, right, _ = picture.box
+        edges = [left, right]
+        if index in crowded:
+            lines = range(math.floor(left / width) + 1, math.ceil(right / width))
+            edges = [left, *(line * width for line in lines), right]
+        sx, slant = picture.middle[0], picture.slant or 0.0
+        for across in itertools.pairwise(edges):
+            middle = (across[0] + across[1]) / 2
+            column = (picture.owner, *picture.order[:2], math.floor(middle / width))
+            off = abs(middle - sx)
+            known = nearest.get(column)
+            if known is None or off < known[0]:
+                nearest[column] = (off, picture.order[2] + (middle - sx) * slant)
+            cut.append((column, picture, across))
+    keyed = [
+        ((column[1], column[2], nearest[column][1], picture.order[2], picture.order[3]), index)
+        for index, (column, picture, _) in enumerate(cut)
+    ]
+    keyed.sort()
+    return [(cut[index][1], cut[index][2]) for _, index in keyed]
+
+
+def _crowded(pictures: list[_Picture], width: float) -> set[int]:
+    """Which of the pictures to cut into strips `width` pixels wide (_strips): those at least a
+    strip wide whose track runs no more steeply up or down the screen than STEEPEST_CUT, where
+    they overlap a picture of another train on the screen."""
+    wide = [
+        index
+        for index, picture in enumerate(pictures)
+        if picture.slant is not None and picture.box[2] - picture.box[0] >= width
+    ]
+    if not wide:
+        return set()
+    boxes = np.array([picture.on_screen() for picture in pictures])
+    owners = np.array([picture.owner for picture in pictures])
+    near = boxes[wide]
+    overlap = (
+        (near[:, None, 0] < boxes[None, :, 2])
+        & (boxes[None, :, 0] < near[:, None, 2])
+        & (near[:, None, 1] < boxes[None, :, 3])
+        & (boxes[None, :, 1] < near[:, None, 3])
+        & (owners[wide][:, None] != owners[None, :])
+    )
+    return {wide[k] for k in np.flatnonzero(overlap.any(axis=1)).tolist()}
 
 
 def _tilted(
