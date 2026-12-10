@@ -1374,7 +1374,8 @@ own pixel art.
 <!-- end table -->
 
 Electric engines run only on electrified track, and the maglev only on a maglev guideway, which can
-be laid once it is on sale. A train's engine is chosen when it is bought. It can be upgraded later from the
+be laid once it is on sale. The Wires lens above the minimap lights track with overhead wires up in
+yellow and puts a red sign wherever the wires stop while plain track goes on. A train's engine is chosen when it is bought. It can be upgraded later from the
 Trains window to any newer engine of its line on sale, keeping its name, stops and cars, for the new
 engine's price less half the old one's, which is what selling it would give. The same menu upgrades
 every train of that line with an older engine at once, and no other, as many as the cash allows,
@@ -1632,7 +1633,8 @@ the sleepers, then all the rails, so pieces meeting in a cell make one junction,
 curves away from the line, or a crossing, with the rails of both running through. Double track
 is two tracks side by side that close up where they run into single track, and single track
 branching off double leaves from its outer track on that side. Electric track has a wire over
-each track and a mast beside it every cell, on its far side, reaching over to the wires. Zoomed
+each track and a galvanised mast beside it every cell, on its far side, reaching over to the
+wires, which are pulled down onto a heavier, stayed mast where they stop. Zoomed
 out, trains and track are plain shapes: two rails for double track and a dark wire beside
 electric track. A maglev guideway is a pale concrete beam with a darker side, darker edges and a
 groove down its middle, on pillars high over the ground and any rails under it, casting its

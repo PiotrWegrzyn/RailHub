@@ -109,6 +109,7 @@ from railroads.ui.theme import (
     rgba_u32,
     toggle_button,
 )
+from railroads.ui.wires_lens import WIRES_HELP, WIRES_LEGEND, WIRES_TITLE, draw_wires, wires_of
 
 # How many frames pass between asking for the pictures of engines to be drawn ahead.
 PICTURES_EVERY = 10
@@ -149,13 +150,15 @@ class TrainHeard:
 
 class Lens(Enum):
     """What the map can be tinted by: how satisfied buildings are, which town they are in, or
-    the chance of a kind of building coming up (railroads.ui.growth_window), or where a good is made
-    and wanted (railroads.ui.goods_search)."""
+    the chance of a kind of building coming up (railroads.ui.growth_window), where a good is made
+    and wanted (railroads.ui.goods_search), or where track has overhead wires
+    (railroads.ui.wires_lens)."""
 
     SATISFACTION = "satisfaction"
     TOWNS = "towns"
     GROWTH = "growth"
     GOODS = "goods"
+    WIRES = "wires"
 
 
 class OnGround:
@@ -339,6 +342,7 @@ class MapView:
         self._draw_goods_legend()
         self._draw_moods_legend()
         self._draw_towns_legend()
+        self._draw_wires_legend()
         self.land.confirm(self.game.lots, self.game.finances)
 
     def _owned_tops(self) -> list[tuple[float, float, float]]:
@@ -460,6 +464,19 @@ class MapView:
         self._begin_legend()
         imgui.text(TOWNS_TITLE)
         imgui.text_disabled(TOWNS_NOTE)
+        imgui.end()
+
+    def _draw_wires_legend(self) -> None:
+        """What the wires lens's colours mean, over the map above the lens buttons."""
+        if self.lens != Lens.WIRES or self.covered or self._lenses_top is None:
+            return
+        self._begin_legend()
+        imgui.text(WIRES_TITLE)
+        kit.help_mark(WIRES_HELP)
+        legend(WIRES_LEGEND)
+        gaps = len(wires_of(self.constructions).gaps)
+        if gaps:
+            imgui.text_disabled(f"Wires stop in {gaps:,} place{'s' if gaps > 1 else ''}")
         imgui.end()
 
     def _growth_lens(self) -> Ladder | None:
@@ -818,6 +835,16 @@ class MapView:
             draw_moods(
                 draw_list, marks, self.tile_map.grid, center, (top_left, bottom_right), *tints
             )
+        if self.lens == Lens.WIRES and not self._showing_moods():
+            art = self.pixel_layer().world.track if self.camera.pixel_scale else None
+            draw_wires(
+                draw_list,
+                self.constructions,
+                self.camera,
+                art,
+                center,
+                (top_left, bottom_right),
+            )
         if self._showing_moods():
             draw_starving(
                 draw_list,
@@ -1088,6 +1115,12 @@ class MapView:
                 fa.ICON_FA_LEAF,
                 "Growth",
                 "Tint the land by the chance of a kind of building coming up in a year",
+            ),
+            (
+                Lens.WIRES,
+                fa.ICON_FA_BOLT,
+                "Wires",
+                "Show track with overhead wires in yellow and, in red, where the wires stop",
             ),
         )
         padding = 2 * imgui.get_style().frame_padding.x

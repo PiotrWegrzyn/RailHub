@@ -28,9 +28,9 @@ from railroads.sim.happenings import Headline
 from railroads.sim.lots import Lots
 from railroads.sim.steps import Steps
 from railroads.sim.tilemap import Terrain, TileMap
-from railroads.sim.trains import Stop
+from railroads.sim.trains import Mix, Stop
 from railroads.ui import app as app_module
-from railroads.ui import top_bar, web_setup
+from railroads.ui import top_bar, trains_window, web_setup
 from railroads.ui.app import OPENING_ZOOM, App, Shell
 from railroads.ui.build_menu import Tool
 from railroads.ui.ground_picture import GroundPictures
@@ -46,6 +46,8 @@ from railroads.ui.web_setup import PageSetup
 from railroads.ui.workers import FrameWorker
 
 PICTURED = replace(SETTINGS, show_map_growing=True)
+
+type Spots = dict[str, tuple[float, float]]
 
 
 def make_map() -> TileMap:
@@ -1340,3 +1342,86 @@ def test_a_disabled_control_is_greyed_out(context: None, monkeypatch: pytest.Mon
     frame(app)
 
     assert alphas == [pytest.approx(imgui.get_style().disabled_alpha)]
+
+
+def loading_app(cars: list[Good], monkeypatch: pytest.MonkeyPatch) -> tuple[App, Stop, Spots]:
+    """An app showing only the schedule of a train between two stations, wheat and apples waiting
+    at the first; its first stop, with these cars; and where each thing to click shows."""
+    app = made_app()
+    railway = app.view.railway
+    app.help.open = app.tiles.open = app.reports.open = False
+    app.view.selected = app.view.station_window.station = None
+    app.view.build.choose(Tool.NONE)
+    app.clock.paused = True
+    for good in (Good.WHEAT, Good.APPLES):
+        railway.station_goods((10, 6)).bring(good, {(10, 6): 20.0})
+    schedule = railway.schedules.all[0]
+    schedule.stops[:] = [Stop((10, 6), list(cars)), Stop((10, 16))]
+    railway.schedules.settle(schedule)
+    app.view.build.trains.open_schedule(schedule.name)
+    app.view.build.trains._pick_tab = trains_window.SCHEDULES
+    spots: Spots = {}
+
+    def noted(name: str) -> None:
+        low, high = imgui.get_item_rect_min(), imgui.get_item_rect_max()
+        spots[name] = ((low.x + high.x) / 2, (low.y + high.y) / 2)
+
+    drawn_chip = trains_window.car_chip
+
+    def noted_chip(key: str, *args: Any, **kwargs: Any) -> bool:
+        clicked = drawn_chip(key, *args, **kwargs)
+        noted(key)
+        return clicked
+
+    monkeypatch.setattr(trains_window, "spot", noted)
+    monkeypatch.setattr(trains_window, "car_chip", noted_chip)
+    for _ in range(4):
+        frame(app)
+    return app, schedule.stops[0], spots
+
+
+def mouse(app: App, spot: tuple[float, float], down: bool | None = None) -> None:
+    io = imgui.get_io()
+    io.add_mouse_pos_event(*spot)
+    frame(app)
+    if down is not None:
+        io.add_mouse_button_event(0, down)
+        frame(app)
+
+
+def test_a_click_on_a_good_to_load_adds_one_car_for_it(
+    context: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    app, stop, spots = loading_app([], monkeypatch)
+
+    mouse(app, spots["cargo:0:wheat"], down=True)
+    mouse(app, spots["cargo:0:wheat"], down=False)
+
+    assert stop.cars == [Good.WHEAT]
+
+
+def test_pressing_the_mouse_beside_the_goods_to_load_changes_no_cars(
+    context: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    app, stop, spots = loading_app([Good.WHEAT], monkeypatch)
+    x, y = spots["cargo:0:apples"]
+
+    mouse(app, (x - 60, y), down=True)
+    mouse(app, (x - 60, y), down=False)
+
+    assert stop.cars == [Good.WHEAT]
+
+
+def test_a_good_dragged_onto_a_car_is_taken_by_it_too_and_adds_no_car(
+    context: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    app, stop, spots = loading_app([Good.WHEAT], monkeypatch)
+    card = spots["cargo:0:apples"]
+    car = spots["car0"]
+
+    mouse(app, card, down=True)
+    mouse(app, (card[0], card[1] - 20))
+    mouse(app, car)
+    mouse(app, car, down=False)
+
+    assert stop.cars == [Mix((Good.WHEAT, Good.APPLES))]

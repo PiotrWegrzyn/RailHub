@@ -6,9 +6,10 @@ a bigger face is painted straight after it (models.decals), never hidden under i
 Sizes are in model cells, like the models: u along the track, v across it, z up from the rails.
 """
 
+import itertools
 import math
 
-from railroads.ui.pixel.models import RGB, Face, Model, keeping_fine, shade
+from railroads.ui.pixel.models import RGB, Face, Model, Vec3, keeping_fine, shade
 
 IRON: RGB = (40, 40, 46)
 STEEL: RGB = (150, 166, 186)
@@ -55,27 +56,41 @@ def plate(m: Model, u: tuple[float, float], z: tuple[float, float], v: float, co
 
 
 def front_plate(
-    m: Model, u: float, v: tuple[float, float], z: tuple[float, float], color: RGB
+    m: Model,
+    u: float,
+    v: tuple[float, float],
+    z: tuple[float, float],
+    color: RGB,
+    out: float | None = None,
 ) -> None:
-    """A flat patch on an end of the model at `u`, facing out along the track."""
+    """A flat patch on an end of the model at `u`, facing out along the track, or the way `out`
+    says: 1 forward, -1 back."""
     if not keeping_fine():
         return
     (v0, v1), (z0, z1) = v, z
     corners = [(u, v0, z0), (u, v1, z0), (u, v1, z1), (u, v0, z1)]
-    m.faces.append(Face(corners, color, (_side(u), 0, 0)))
+    m.faces.append(Face(corners, color, (_side(u) if out is None else out, 0, 0)))
 
 
 def front_ring(
-    m: Model, u: float, z: float, radius: float, color: RGB, v: float = 0.0, points: int = 14
+    m: Model,
+    u: float,
+    z: float,
+    radius: float,
+    color: RGB,
+    v: float = 0.0,
+    points: int = 14,
+    out: float | None = None,
 ) -> None:
-    """A flat round plate on an end of the model at `u`, facing out along the track."""
+    """A flat round plate on an end of the model at `u`, facing out along the track, or the way
+    `out` says: 1 forward, -1 back."""
     if not keeping_fine():
         return
     corners = []
     for k in range(points):
         angle = 2 * math.pi * k / points
         corners.append((u, v + radius * math.cos(angle), z + radius * math.sin(angle)))
-    m.faces.append(Face(corners, color, (_side(u), 0, 0)))
+    m.faces.append(Face(corners, color, (_side(u) if out is None else out, 0, 0)))
 
 
 def bar(
@@ -104,6 +119,37 @@ def bar(
 
 def both(v: float) -> tuple[float, float]:
     return v, -v
+
+
+def pipe(m: Model, points: list[Vec3], radius: float, color: RGB, sides: int = 6) -> None:
+    """A thin pipe, hose or handrail bent through `points`, each (u, v, z), `sides` sided."""
+    if not keeping_fine():
+        return
+    turns = [2 * math.pi * k / sides for k in range(sides + 1)]
+    with m.fine():
+        for a, b in itertools.pairwise(points):
+            way = [q - p for p, q in zip(a, b, strict=True)]
+            length = math.sqrt(sum(w * w for w in way)) or 1.0
+            du, dv, dz = (w / length for w in way)
+            flat = math.hypot(du, dv)
+            side = (-dv / flat, du / flat, 0.0) if flat > 1e-6 else (1.0, 0.0, 0.0)
+            over = (
+                dv * side[2] - dz * side[1],
+                dz * side[0] - du * side[2],
+                du * side[1] - dv * side[0],
+            )
+            rim = [
+                [math.cos(t) * s + math.sin(t) * o for s, o in zip(side, over, strict=True)]
+                for t in turns
+            ]
+            for one, two in itertools.pairwise(rim):
+                corners = [
+                    tuple(p + radius * r for p, r in zip(at, ray, strict=True))
+                    for at, ray in ((a, one), (b, one), (b, two), (a, two))
+                ]
+                middle = [(p + q) / 2 for p, q in zip(one, two, strict=True)]
+                size = math.sqrt(sum(c * c for c in middle)) or 1.0
+                m.faces.append(Face(corners, color, tuple(c / size for c in middle)))
 
 
 def spoked_wheel(
