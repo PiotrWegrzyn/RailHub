@@ -50,6 +50,7 @@ from railroads.ui.pixel.trains import (
     GrownTrainSprites,
     Look,
     TrainSprites,
+    coach_look,
     engine_look,
     fine_pictures,
     page_of,
@@ -546,13 +547,17 @@ class TrainLayer:
         return shift
 
     @staticmethod
-    def _parts(train: Train) -> list[tuple[object, float]]:
+    def _parts(
+        train: Train, pulled: tuple[object, ...] | None = None
+    ) -> list[tuple[object, float]]:
         """Each part of the train and how far its middle is behind the train's front, in cells:
-        each car of the generation it is built as, behind a maglev in the maglev's look, and last
-        the second engine at its back if it has one. They reach back as far as the train is long
-        (Train.length)."""
+        its engine in the look `pulled`, or else in its train's own (engine_look), each car of
+        the generation it is built as, behind a maglev in the maglev's look, and last the second
+        engine at its back if it has one, in its engine's look. They reach back as far as the
+        train is long (Train.length)."""
         model = ENGINES[train.engine]
-        parts: list[tuple[object, float]] = [(engine_look(train.engine, train.name), model.half)]
+        pulled = pulled or engine_look(train.engine, train.name)
+        parts: list[tuple[object, float]] = [(pulled, model.half)]
         back = 2 * model.half
         if model.tender is not None:
             back += COUPLING + model.tender_half
@@ -560,12 +565,13 @@ class TrainLayer:
             back += model.tender_half
         engine = sim_trains.ENGINES[train.engine]
         for index, car in enumerate(train.cars):
-            look, half = _car_look(car, engine, zlib.crc32(f"{train.name}/{index}".encode()))
+            turn = zlib.crc32(f"{train.name}/{index}".encode())
+            look, half = _car_look(car, engine, pulled, turn)
             back += COUPLING + half
             parts.append((look, back))
             back += half
         if model.tail is not None:
-            parts.append(((Look.TAIL, train.engine), back + COUPLING + model.tail_half))
+            parts.append(((Look.TAIL, *pulled[1:]), back + COUPLING + model.tail_half))
         return [(look, middle * SCALE) for look, middle in parts]
 
     def _in_sight(self, railway: Railway, origin: tuple[int, int], scale: float) -> list[Train]:
@@ -1296,7 +1302,7 @@ def train_picture(
     train: Train,
     times: int = 1,
     shown_facing: tuple[float, float] = SHOWN_FACING,
-    shown: object | None = None,
+    shown: tuple[object, ...] | None = None,
 ) -> Pixels:
     """A whole train, its engine, tender and cars, as the map draws it, facing `shown_facing` on
     the screen, its engine in the look `shown` if given: RGBA at the size of the sprite sheet,
@@ -1311,9 +1317,7 @@ def train_picture(
     ahead = matrix @ (math.cos(heading), math.sin(heading)) * DETAIL * times
     key = tuple(float(v) for v in matrix.ravel())
     placed = []
-    parts = TrainLayer._parts(train)
-    if shown is not None:
-        parts[0] = (shown, parts[0][1])
+    parts = TrainLayer._parts(train, shown)
     for look, back in parts:
         if times == 1:
             x, y, w, h, anchor_x, anchor_y = sprites.place(look, heading)
@@ -1466,16 +1470,23 @@ def _tilted(
     return (sx + a * dx + b * dy, sy + c * dx + d * dy)
 
 
-def _car_look(car: Car, engine: Engine, turn: int) -> tuple[object, float]:
-    """A car's look and half its length behind `engine`: behind a maglev a section in the
-    maglev's own look, for passengers, mail and dining; else the car for its good of the
-    generation it is built as, a full plane wagon carrying the part of PLANE_PARTS `turn` picks."""
+def _car_look(
+    car: Car, engine: Engine, pulled: tuple[object, ...], turn: int
+) -> tuple[object, float]:
+    """A car's look and half its length behind `engine` wearing the look `pulled`: behind a
+    maglev a section in the maglev's own look, for passengers, mail and dining; else the car of
+    the generation it is built as, a coach in the engine's own look where it has one
+    (coach_look), or the car for its good, a full plane wagon carrying the part of PLANE_PARTS
+    `turn` picks."""
     if engine.maglev and (car.dining or car.good in SECTION_GOODS):
         if car.dining:
             return (Look.SECTION, Look.DINING), SECTION_HALF
         return (Look.SECTION, car.good, car.load > 0), SECTION_HALF
     generation = car.built_as(engine)
     half = car_half(Good.PASSENGERS if car.dining else car.good, generation)
+    own = coach_look(pulled, car.good, car.load > 0, car.dining, generation)
+    if own is not None:
+        return own, half
     if car.dining:
         return (Look.DINING, generation), half
     if car.good == Good.PLANES and car.load > 0:

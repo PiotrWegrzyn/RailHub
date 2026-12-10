@@ -46,7 +46,18 @@ from railroads.ui.pixel.models import (
     without_fine,
 )
 from railroads.ui.pixel.train_scale import SCALE
-from railroads.ui.pixel.wagons import PLANE_PARTS, SECTION_GOODS, car, dining, plane_part, section
+from railroads.ui.pixel.wagons import (
+    INSIDE,
+    PLANE_PARTS,
+    SECTION_GOODS,
+    _diners,
+    _passengers,
+    car,
+    car_half,
+    dining,
+    plane_part,
+    section,
+)
 
 type Points = tuple[FloatArray, FloatArray, FloatArray]
 
@@ -4519,23 +4530,28 @@ class Unit:
 class Turned:
     """An engine turned to face backwards, like the second unit of a pair coupled back to back."""
 
-    unit: Unit
+    unit: Unit | HighSpeed
 
     @property
     def half(self) -> float:
         return self.unit.half
 
     def model(self) -> Model:
-        m = Model()
-        m.faces = [
-            replace(
-                face,
-                corners=[(-u, -v, z) for u, v, z in face.corners],
-                normal=(-face.normal[0], -face.normal[1], face.normal[2]),
-            )
-            for face in self.unit.model().faces
-        ]
-        return m
+        return _turned_round(self.unit.model())
+
+
+def _turned_round(model: Model) -> Model:
+    """A model turned round to face the other way along the track."""
+    m = Model()
+    m.faces = [
+        replace(
+            face,
+            corners=[(-u, -v, z) for u, v, z in face.corners],
+            normal=(-face.normal[0], -face.normal[1], face.normal[2]),
+        )
+        for face in model.faces
+    ]
+    return m
 
 
 SM42_GREEN: RGB = (34, 122, 98)
@@ -5259,7 +5275,6 @@ WING_SKIRT: RGB = (208, 210, 214)
 WING_ROOF: RGB = (218, 220, 222)
 WING_BLUE: RGB = (24, 54, 146)
 CONE_WHITE: RGB = (246, 243, 244)
-CONE_ROOF: RGB = (206, 204, 210)
 CONE_SKIRT: RGB = (226, 224, 228)
 CONE_PINK: RGB = (234, 92, 152)
 BLUSH: RGB = (246, 170, 202)
@@ -5280,9 +5295,11 @@ class Streak:
     each a colour and its heights. Its windscreen lies over `glass` of the way along the nose,
     framed along its sides in the colour of its `rims` or else wrapping round them, and its
     lamps lie low in its sides over `lamps`, or in its tip if none; its tip is painted from
-    `tip_from` of the way along. It has passenger windows or else a power car's grilles, may
-    have ribbons swept up its sides, and carries a diamond pantograph or else a single arm, in a
-    tall `shroud` of that colour if given, with vents along its roof if it has them."""
+    `tip_from` of the way along, and its roof's colour runs on down its rounded edges and over
+    the top of its nose if it has a `crown`. It has passenger windows or else a power car's
+    grilles, may have ribbons swept up its sides, and carries a diamond pantograph or else a
+    single arm, in a tall `shroud` of that colour if given, with vents along its roof if it has
+    them. Its windows, and its coaches', lie between the heights `panes`."""
 
     nose: str
     length: float
@@ -5299,11 +5316,13 @@ class Streak:
     band_at: tuple[float, float] = (0.0, 0.0)
     lines: tuple[tuple[RGB, tuple[float, float]], ...] = ()
     tip_from: float = 2.0
+    crown: bool = False
     windows: bool = False
     ribbons: bool = False
     diamond: bool = False
     shroud: RGB | None = None
     vents: bool = False
+    panes: tuple[float, float] = (0.186, 0.22)
 
 
 STREAKS: dict[str, Streak] = {
@@ -5320,6 +5339,7 @@ STREAKS: dict[str, Streak] = {
         band=HS_DARK,
         band_at=(0.19, 0.235),
         tip_from=0.74,
+        panes=(0.195, 0.223),
     ),
     "wing": Streak(
         "wing",
@@ -5338,15 +5358,16 @@ STREAKS: dict[str, Streak] = {
         "cone",
         0.46,
         CONE_WHITE,
-        CONE_ROOF,
+        CONE_PINK,
         CONE_SKIRT,
         CONE_PINK,
         (0.095, 0.116, 0.176, 0.182),
         (0.1, 0.3),
-        (0.6, 0.72),
-        rims=CONE_WHITE,
+        (0.66, 0.78),
+        rims=CONE_PINK,
         lines=((CONE_PINK, (0.176, 0.182)),),
-        tip_from=0.3,
+        tip_from=0.62,
+        crown=True,
         windows=True,
         ribbons=True,
         shroud=CONE_PINK,
@@ -5371,6 +5392,18 @@ STREAKS: dict[str, Streak] = {
 }
 # Where along a high-speed train's nose its cross-sections are, from the cab (0) to the tip (1).
 NOSE_STEPS = (0.0, 0.05, 0.1, 0.17, 0.25, 0.34, 0.44, 0.55, 0.66, 0.76, 0.85, 0.92, 0.97, 0.99, 1.0)
+
+
+# The ribbons swept up the pink train's sides, each how far ahead of the first it starts, how
+# wide it is and its colour, and how far forward they lean for each unit up.
+RIBBONS: tuple[tuple[float, float, RGB], ...] = (
+    (0.0, 0.024, CONE_PINK),
+    (0.03, 0.014, BLUSH),
+    (0.05, 0.008, CONE_PINK),
+)
+RIBBON_LEAN = 0.4
+# How far along a side a set of ribbons reaches, leaning up it.
+RIBBON_REACH = RIBBONS[-1][0] + RIBBONS[-1][1] + RIBBON_LEAN * 0.13
 
 
 def _upright(
@@ -5432,10 +5465,33 @@ class HighSpeed:
 
     def model(self) -> Model:
         m = Model()
-        self._running_gear(m)
+        self._running_gear(m, (-self.half + 0.02, self.start), self.bogies)
         self._shell(m)
         self._sides(m)
         self._roof(m)
+        return m
+
+    def coach(self, half: float, kind: str) -> Model:
+        """A coach `half` long each way behind this leading car, in its look, one of COACH_KINDS:
+        the straight body of the leading car closed at both ends round a gangway, on two bogies,
+        with its doors, windows and ribbons (_coach_sides) and hatches and vents on its roof."""
+        m = Model()
+        end = half - 0.012
+        self._running_gear(m, (-half + 0.02, half - 0.02), (half - 0.18, -half + 0.18))
+        body = self._section(0.0)
+
+        def paint(span: int, part: int) -> RGB:
+            return self._paint(None, part, (body[part][1] + body[part + 1][1]) / 2)
+
+        _loft(m, [(-end, body), (end, body)], paint, 0.05)
+        for u in (-end, end):
+            out = 1.0 if u > 0 else -1.0
+            cap = [(u, v, z) for v, z in body]
+            m.faces.append(Face(cap, shade(self.streak.body, 0.85), (out, 0.0, 0.0)))
+            gangway = (u, u + out * 0.012)
+            m.box((min(gangway), max(gangway)), (-0.055, 0.055), (0.07, 0.235), (48, 48, 52))
+        self._coach_sides(m, end, kind)
+        self._fittings(m, (-end, end), None)
         return m
 
     def _shape(self, t: float) -> tuple[float, float, float, float, float, float]:
@@ -5476,11 +5532,11 @@ class HighSpeed:
             r = min(0.032 + 0.05 * t, (top - chin) / 2.2, half * 0.9)
         elif nose == "cone":
             top = float(
-                np.interp(t, (0.0, 0.1, 0.3, 0.6, 1.0), (self.top, 0.256, 0.232, 0.186, 0.118))
+                np.interp(t, (0.0, 0.1, 0.3, 0.6, 1.0), (self.top, 0.256, 0.232, 0.19, 0.132))
             )
-            half = w * (1 - 0.74 * t**1.5)
-            chin = self.chin + 0.045 * t**1.6
-            r = min(0.04 + 0.03 * t, (top - chin) / 2.05, half * 0.9)
+            half = w * (1 - 0.6 * t**1.7)
+            chin = self.chin + 0.032 * t**1.6
+            r = min(0.032 + 0.03 * t, (top - chin) / 2.05, half * 0.9)
         else:
             top = float(
                 np.interp(
@@ -5550,6 +5606,8 @@ class HighSpeed:
                 return parts.LAMP
             if t >= s.tip_from:
                 return s.tip
+        if s.crown and not side:
+            return s.roof
         if z < s.splits[0]:
             return s.skirt
         if s.band is not None and s.band_at[0] <= z <= s.band_at[1]:
@@ -5603,11 +5661,11 @@ class HighSpeed:
         for v in (-0.034, 0.034):
             parts.lamp(m, tip, middle + 0.002, v, size=0.0095)
 
-    def _running_gear(self, m: Model) -> None:
-        """Two bogies under the skirts, their wheels showing below them, and the dark
-        underframe between."""
-        m.box((-self.half + 0.02, self.start), (-0.08, 0.08), (0.03, self.chin), FRAME)
-        for c in self.bogies:
+    def _running_gear(self, m: Model, span: tuple[float, float], bogies: tuple[float, ...]) -> None:
+        """Bogies at `bogies` under the skirts, their wheels showing below them, and the dark
+        underframe over `span` between."""
+        m.box(span, (-0.08, 0.08), (0.03, self.chin), FRAME)
+        for c in bogies:
             wheels = [c - 0.05, c + 0.05]
             m.wheels(wheels, 0.03, FRAME, 0.07)
             for u in wheels:
@@ -5621,27 +5679,22 @@ class HighSpeed:
             return
         s, w = self.streak, self.width + 0.0006
         back, front = -self.half + 0.02, self.start - 0.004
-        edges = self._edges()
         door = (front - 0.06, front - 0.034)
+        starts = (back + 0.034, door[0] - 0.02 - RIBBON_REACH) if s.ribbons else ()
+        ribbons = [(at, at + RIBBON_REACH) for at in starts]
+        count = int((door[0] - 0.02 - back) // 0.042)
+        panes = [
+            (u, u + 0.03)
+            for u in (back + 0.012 + k * 0.042 for k in range(count))
+            if not any(a - 0.032 < u < b + 0.002 for a, b in ribbons)
+        ]
         with m.fine():
             for v in (w, -w):
                 out = 1.0 if v > 0 else -1.0
                 on = v + out * 2 * parts.LAYER
                 if s.windows:
-                    for u in ((door[0], door[0] + 0.002), (door[1] - 0.002, door[1])):
-                        _upright(m, u, (0.12, edges[-1] - 0.004), on, shade(s.body, 0.6), edges)
-                    parts.plate(m, (door[0] + 0.005, door[1] - 0.005), (0.188, 0.218), on, WINDOW)
-                    count = int((door[0] - 0.02 - back) // 0.042)
-                    for k in range(count):
-                        u = back + 0.012 + k * 0.042
-                        parts.plate(m, (u, u + 0.03), (0.186, 0.22), on, WINDOW)
-                        parts.plate(
-                            m,
-                            (u + 0.003, u + 0.012),
-                            (0.211, 0.217),
-                            v + out * 3 * parts.LAYER,
-                            shade(WINDOW, 1.8),
-                        )
+                    self._doors(m, [door], v, True)
+                    self._panes(m, panes, v, WINDOW)
                 else:
                     grilles = (
                         (back + 0.05, back + 0.17),
@@ -5652,15 +5705,81 @@ class HighSpeed:
                         parts.louvres(m, u, (0.13, 0.18), v, shade(s.body, 0.75), 6, upright=True)
                     for u in (front - 0.03, front - 0.003):
                         parts.plate(m, (u - 0.002, u), (0.117, 0.188), on, shade(s.body, 0.6))
-                if s.ribbons:
-                    for at in (back + 0.03, door[0] - 0.13):
-                        for lead, wide, color in (
-                            (0.0, 0.022, s.tip),
-                            (0.03, 0.012, BLUSH),
-                            (0.05, 0.008, s.tip),
-                        ):
-                            ribbon = (at + lead, at + lead + wide)
-                            _upright(m, ribbon, (0.098, 0.174), on, color, edges, 0.9)
+                self._ribbons(m, starts, v)
+
+    def _coach_sides(self, m: Model, end: float, kind: str) -> None:
+        """A coach's sides up to `end` each way: a door near each end and a row of windows
+        between, with people at them when it is full and tables laid at a dining car's wider
+        ones; or a mail car's wide loading door in its middle with a few small windows either
+        side; and ribbons swept up it if the streak has them, in its middle or past a mail
+        car's door."""
+        if not keeping_fine():
+            return
+        s, w = self.streak, self.width + 0.0006
+        ribbon = 0.0
+        if kind == "mail":
+            doors = [(-0.04, 0.04)]
+            panes = [(u - 0.015, u + 0.015) for u in (-0.22, -0.16, 0.16, 0.22)]
+            ribbon = end / 2
+        else:
+            doors = [(-end + 0.012, -end + 0.038), (end - 0.038, end - 0.012)]
+            step, width = (0.064, 0.05) if kind == "dining" else (0.042, 0.03)
+            count = int((doors[1][0] - doors[0][1] - 0.03 - width) // step) + 1
+            first = -((count - 1) * step + width) / 2
+            panes = [(first + k * step, first + k * step + width) for k in range(count)]
+        starts = (ribbon - RIBBON_REACH / 2,) if s.ribbons else ()
+        panes = [
+            (a, b)
+            for a, b in panes
+            if not any(b > at - 0.004 and a < at + RIBBON_REACH + 0.004 for at in starts)
+        ]
+        glass = INSIDE if kind in ("full", "dining") else WINDOW
+        with m.fine():
+            for v in (w, -w):
+                self._doors(m, doors, v, kind != "mail")
+                self._panes(m, panes, v, glass)
+                self._ribbons(m, starts, v)
+        low, high = s.panes
+        seats = [(span, (low + 0.004, high - 0.004)) for span in panes]
+        if kind == "full":
+            _passengers(m, seats, w)
+        elif kind == "dining":
+            _diners(m, seats, w)
+
+    def _doors(self, m: Model, doors: list[tuple[float, float]], v: float, glazed: bool) -> None:
+        """Plug doors on the side `v` out: their edges up the side and, if `glazed`, a window."""
+        s, edges = self.streak, self._edges()
+        low, high = s.panes
+        on = v + math.copysign(2 * parts.LAYER, v)
+        for a, b in doors:
+            for u in ((a, a + 0.002), (b - 0.002, b)):
+                _upright(m, u, (0.12, edges[-1] - 0.004), on, shade(s.body, 0.6), edges)
+            if glazed:
+                parts.plate(m, (a + 0.005, b - 0.005), (low + 0.002, high - 0.002), on, WINDOW)
+
+    def _panes(self, m: Model, panes: list[tuple[float, float]], v: float, glass: RGB) -> None:
+        """Windows on the side `v` out, of `glass`, a glint in each one with no one behind it."""
+        low, high = self.streak.panes
+        out = math.copysign(1.0, v)
+        for a, b in panes:
+            parts.plate(m, (a, b), (low, high), v + out * 2 * parts.LAYER, glass)
+            if glass == WINDOW:
+                parts.plate(
+                    m,
+                    (a + 0.003, a + 0.012),
+                    (high - 0.009, high - 0.003),
+                    v + out * 3 * parts.LAYER,
+                    shade(WINDOW, 1.8),
+                )
+
+    def _ribbons(self, m: Model, starts: Iterable[float], v: float) -> None:
+        """The RIBBONS swept up the side `v` out from where each set of them starts."""
+        edges = self._edges()
+        on = v + math.copysign(2 * parts.LAYER, v)
+        for at in starts:
+            for lead, wide, color in RIBBONS:
+                ribbon = (at + lead, at + lead + wide)
+                _upright(m, ribbon, (0.1, edges[-1] - 0.002), on, color, edges, RIBBON_LEAN)
 
     def _roof(self, m: Model) -> None:
         """The pantograph on the roof over the back bogie: a diamond one, or a single arm on a
@@ -5675,26 +5794,45 @@ class HighSpeed:
                 _pantograph(m, u, top + 0.004)
             parts.pantograph(m, u, top + 0.004, PANTOGRAPH)
         else:
-            high = top + (0.014 if s.shroud else 0.005)
-            fairing = roof if s.shroud is None else s.shroud
-            m.box((u - 0.075, u + 0.075), (-0.05, 0.05), (top - 0.004, high), fairing)
+            if s.shroud is None:
+                high = top + 0.005
+                m.box((u - 0.075, u + 0.075), (-0.05, 0.05), (top - 0.004, high), roof)
+            else:
+                high = top + 0.03
+                m.box((u - 0.1, u + 0.1), (-0.062, 0.062), (top - 0.004, high), s.shroud)
             _single_arm(m, u, high)
+        self._fittings(m, (-self.half + 0.012, self.start), u, (-0.42, -0.12, self.start - 0.07))
+
+    def _fittings(
+        self,
+        m: Model,
+        span: tuple[float, float],
+        pantograph: float | None,
+        hatches: tuple[float, ...] = (),
+    ) -> None:
+        """Hatches across the roof, at `hatches` or else on a length of it (_loft) in from each
+        end and in its middle, and vents along the roof over `span` if the streak has them,
+        each on one length of it, none beside the `pantograph` or a hatch."""
         if not keeping_fine():
             return
-        hatches = (-0.42, -0.12, self.start - 0.07)
+        top, roof = self.top, shade(self.streak.roof, 0.92)
+        back, front = span
+        count = max(1, math.ceil((front - back) / 0.05))
+        length = (front - back) / count
+        middles = [back + (k + 0.5) * length for k in range(count)]
+        if not hatches:
+            hatches = tuple(middles[k] - 0.002 for k in (1, count // 2, count - 2))
         with m.fine():
             for at in hatches:
                 parts.roof_plate(
                     m, (at, at + 0.004), (-0.06, 0.06), top + 0.0006, shade(roof, 0.75)
                 )
-            if not s.vents:
+            if not self.streak.vents:
                 return
-            back = -self.half + 0.012
-            count = max(1, math.ceil((self.start - back) / 0.05))
-            length = (self.start - back) / count
-            for k in range(count):
-                middle = back + (k + 0.5) * length
-                if abs(middle - u) < 0.1 or any(abs(middle - at) < 0.03 for at in hatches):
+            for middle in middles:
+                if pantograph is not None and abs(middle - pantograph) < 0.1:
+                    continue
+                if any(abs(middle - at) < 0.03 for at in hatches):
                     continue
                 for across in ((-0.056, -0.044), (0.044, 0.056)):
                     parts.roof_plate(
@@ -5708,6 +5846,7 @@ class Look(Enum):
     TAIL = "tail"
     DINING = "dining"
     SECTION = "section"
+    COACH = "coach"
 
 
 @dataclass(frozen=True)
@@ -5814,7 +5953,7 @@ def _entry(
     )
 
 
-def _pair(unit: Unit) -> EngineModel:
+def _pair(unit: Unit | HighSpeed) -> EngineModel:
     """A unit with a second one turned round at the back of its train, behind its cars, so a
     nose leads whichever way it runs."""
     tail = Turned(unit)
@@ -6414,7 +6553,7 @@ ENGINES: dict[str, EngineModel] = {
     "heavy_diesel": _entry(
         Unit(0.48, (214, 170, 52), (150, 36, 36), (0.29, -0.29), axles=3, hood=True, vents=4)
     ),
-    "bullet": _entry(HighSpeed(STREAKS["bullet"], 0.5)),
+    "bullet": _pair(HighSpeed(STREAKS["bullet"], 0.5)),
     "express": EngineModel(express, EXPRESS_HALF),
     "sprinter": _entry(
         Unit(
@@ -6430,7 +6569,7 @@ ENGINES: dict[str, EngineModel] = {
         )
     ),
     "high_speed": replace(
-        _entry(HighSpeed(STREAKS["wedge"])),
+        _pair(HighSpeed(STREAKS["wedge"])),
         liveries=(
             ("wing", 0.45, _finished(HighSpeed(STREAKS["wing"]).model)),
             ("pink", 0.1, _finished(HighSpeed(STREAKS["cone"]).model)),
@@ -6750,14 +6889,41 @@ ENGINES: dict[str, EngineModel] = {
     ),
 }
 
+# The engines whose coaches run in their own look, by the engine and its livery (None for its
+# own look): the streak the coaches are painted in. Coaches are built so from the generation of
+# the first of them on; older ones a stop asks for stay as they were built.
+COACHES: dict[tuple[str, str | None], str] = {
+    ("bullet", None): "bullet",
+    ("high_speed", None): "wedge",
+    ("high_speed", "wing"): "wing",
+    ("high_speed", "pink"): "cone",
+}
+COACH_GENERATIONS = range(6, GENERATIONS + 1)
+# What a coach in an engine's look is: for passengers, full or empty, for mail, or a dining car.
+COACH_KINDS = ("full", "empty", "mail", "dining")
 
-# Every look: each engine and tender, each car for a good, loaded or not, and each dining car, of
-# every generation of wagons, each part a full plane wagon may carry, and the sections in a
-# maglev's look its cars take behind it.
+
+def _coach(streak: str, kind: str, generation: int) -> Callable[[], Model]:
+    """How to build a coach of a generation in a high-speed train's look, weathered as its
+    leading car is."""
+    half = car_half(Good.PASSENGERS, generation)
+    return _finished(lambda: HighSpeed(STREAKS[streak]).coach(half, kind))
+
+
+# Every look: each engine and tender and the second engine at the back of a train, in each of
+# its liveries, each car for a good, loaded or not, and each dining car, of every generation of
+# wagons, each part a full plane wagon may carry, the sections in a maglev's look its cars take
+# behind it, and the coaches in their own look of the engines that have them.
 MODELS: dict[object, Callable[[], Model]] = {
     **{(Look.ENGINE, name): model.engine for name, model in ENGINES.items()},
     **{(Look.TENDER, name): model.tender for name, model in ENGINES.items() if model.tender},
     **{(Look.TAIL, name): model.tail for name, model in ENGINES.items() if model.tail},
+    **{
+        (Look.TAIL, name, livery): (lambda make=make: _turned_round(make()))
+        for name, model in ENGINES.items()
+        if model.tail
+        for livery, _, make in model.liveries
+    },
     **{
         (Look.ENGINE, name, livery): make
         for name, model in ENGINES.items()
@@ -6784,6 +6950,12 @@ MODELS: dict[object, Callable[[], Model]] = {
         for good in SECTION_GOODS
         for full in (True, False)
     },
+    **{
+        (Look.COACH, streak, kind, generation): _coach(streak, kind, generation)
+        for streak in dict.fromkeys(COACHES.values())
+        for kind in COACH_KINDS
+        for generation in COACH_GENERATIONS
+    },
 }
 
 
@@ -6805,6 +6977,28 @@ def engine_look(engine: str, name: str) -> tuple[object, ...]:
             return (Look.ENGINE, engine, livery)
         roll -= chance
     return (Look.ENGINE, engine)
+
+
+def coach_look(
+    engine: tuple[object, ...], good: Good, full: bool, diner: bool, generation: int
+) -> tuple[object, ...] | None:
+    """The look of a car of a generation behind an engine wearing the look `engine`
+    (engine_look), for `good`, `full` or not, or the dining car if `diner`: a coach in the
+    engine's own look where its coaches have one (COACHES), for passengers, mail or dining, of a
+    generation built so; else None."""
+    livery = engine[2] if len(engine) > 2 else None
+    streak = COACHES.get((str(engine[1]), livery if isinstance(livery, str) else None))
+    if streak is None or generation not in COACH_GENERATIONS:
+        return None
+    if diner:
+        kind = "dining"
+    elif good == Good.MAIL:
+        kind = "mail"
+    elif good == Good.PASSENGERS:
+        kind = "full" if full else "empty"
+    else:
+        return None
+    return (Look.COACH, streak, kind, generation)
 
 
 def generation_of(look: object) -> int | None:
