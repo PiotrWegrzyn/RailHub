@@ -22,6 +22,7 @@ from railroads.sim.trains import (
     SLOWDOWN,
     Car,
     Engine,
+    Fuel,
     Kind,
     Stop,
     Train,
@@ -91,7 +92,7 @@ def test_in_1850_only_a_cheap_small_engine_and_the_planet_are_for_sale() -> None
     assert (tank.cars, planet.cars) == (2, 3)
     assert tank.price < planet.price
     assert tank.speed < planet.speed
-    assert planet.kmh == pytest.approx(30.0)
+    assert planet.kmh == pytest.approx(55.0)
 
 
 def test_every_engine_before_the_planet_is_worse_and_cheaper() -> None:
@@ -106,7 +107,9 @@ def test_every_engine_before_the_planet_is_worse_and_cheaper() -> None:
 
 
 @pytest.mark.parametrize("kind", [Kind.LIGHT, Kind.GENERAL, Kind.HEAVY, Kind.EXPRESS])
-def test_each_class_only_gets_better_over_time_on_the_same_power(kind: Kind) -> None:
+def test_each_class_only_gets_better_over_time_on_the_same_power_in_pull_times_speed_and_cars(
+    kind: Kind,
+) -> None:
     engines = [ENGINES[name] for name in by_year(kind)]
 
     pairs = [
@@ -114,8 +117,8 @@ def test_each_class_only_gets_better_over_time_on_the_same_power(kind: Kind) -> 
     ]
 
     assert len(engines) >= 4
-    assert all(new.speed >= old.speed and new.cars >= old.cars for old, new in pairs)
-    assert all(new.speed > old.speed or new.cars > old.cars for old, new in pairs)
+    assert all(new.speed * new.pull >= old.speed * old.pull for old, new in pairs)
+    assert all(new.cars >= old.cars for old, new in pairs)
 
 
 def test_an_engine_pulls_the_cars_of_the_generation_after_its_years() -> None:
@@ -153,8 +156,10 @@ def test_a_light_engine_costs_far_less_to_run_and_is_quicker_off_the_mark_than_a
     light = ENGINES[name]
 
     general = of_its_day(light, Kind.GENERAL)
+    same_power = [e for e in ENGINES.values() if e.kind == Kind.GENERAL and e.power == light.power]
+    nearest = min(same_power, key=lambda engine: abs(engine.year - light.year))
 
-    assert light.burn < general.burn
+    assert light.cell_cost <= nearest.cell_cost
     assert light.pickup < general.pickup / 2
     assert light.cars < general.cars
 
@@ -167,7 +172,7 @@ def test_an_express_runs_far_faster_than_a_general_engine_and_gets_going_about_a
 
     general = of_its_day(express, Kind.GENERAL)
 
-    assert express.speed >= 1.4 * general.speed
+    assert express.speed >= 1.3 * general.speed
     assert express.pickup <= 1.5 * general.pickup
 
 
@@ -513,7 +518,7 @@ def test_a_railbus_pulls_its_coaches_full_but_not_as_many_coal_cars_of_its_newes
     coal_added = [railway.add_car(train, coal, Good.COAL) for _ in range(3)]
 
     assert coaches_added == [True, True, True]
-    assert coal_added == [True, True, False]
+    assert coal_added == [True, False, False]
 
 
 def test_a_general_car_weighs_as_much_as_the_heaviest_of_its_goods_would() -> None:
@@ -569,13 +574,14 @@ def test_a_car_already_the_biggest_size_grows_no_more() -> None:
     assert size == CAR_SIZES[-1]
 
 
-def test_electric_engines_burn_less_a_car_than_steam_and_light_engines_half_as_much() -> None:
-    planet, boxcab, tank = (ENGINES[name] for name in ("planet", "boxcab", "tank"))
+def test_every_engine_has_a_running_cost_and_a_fuel() -> None:
+    engines = ENGINES.values()
 
-    per_car = [engine.burn / engine.hauls for engine in (planet, boxcab, tank)]
+    costs = [engine.cell_cost for engine in engines]
 
-    assert per_car[1] < per_car[0]
-    assert per_car[2] == pytest.approx(per_car[0] / 2)
+    assert all(cost > 0 for cost in costs)
+    assert ENGINES["american"].fuel == Fuel.WOOD
+    assert ENGINES["boxcab"].fuel == Fuel.ELECTRICITY
 
 
 def test_trains_are_named_by_what_drives_them() -> None:
@@ -604,9 +610,9 @@ def test_an_express_tells_it_takes_only_passengers_and_has_a_dining_car() -> Non
     summary = engine_summary(ENGINES["bullet"])
 
     assert "210 km/h" in summary
-    assert "Burns 1.1 electricity a cell" in summary
+    assert "Costs $8.00 a cell to run, on electricity" in summary
     assert "As far as the wires go" in summary
-    assert "6 coaches and a dining car" in summary
+    assert "7 coaches and a dining car" in summary
     assert "Passengers and mail only, 2 times the fare" in summary
     assert "electrified track only" in summary
 

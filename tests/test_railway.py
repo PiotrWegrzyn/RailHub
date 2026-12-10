@@ -913,7 +913,7 @@ def test_a_station_wants_only_what_its_houses_were_left_short_of_by_the_farms_ar
     assert railway.station_demand((6, 20)).capacity.get(Need.FOOD, 0.0) == pytest.approx(demand)
 
 
-def test_a_rides_bill_takes_the_fuel_and_every_cars_trip_off_what_its_cargo_earns() -> None:
+def test_a_rides_bill_takes_the_running_cost_and_every_cars_trip_off_what_its_cargo_earns() -> None:
     _, railway = joined_stations()
     railway.station_goods((6, 3)).stockpile[Good.WHEAT] = BULK_CAR
     train = railway.buy()
@@ -923,12 +923,11 @@ def test_a_rides_bill_takes_the_fuel_and_every_cars_trip_off_what_its_cargo_earn
     assert cells is not None
 
     ride = railway.ride(train, [300.0, 0.0])
-    loaded_share = railway.burn(train) / ENGINES[train.engine].burn
 
     assert ride is not None
     assert ride.cells == pytest.approx(cells, rel=0.05)
     assert (ride.loaded, ride.empty) == (1, 1)
-    assert ride.fuel == pytest.approx(railway.fuel_cost(train.engine, ride.cells) * loaded_share)
+    assert ride.fuel == pytest.approx(ENGINES[train.engine].cell_cost * ride.cells)
     trip = trip_price(train.cars[0], ENGINES[train.engine])
     assert ride.loaded_cars == pytest.approx(trip)
     assert ride.empty_cars == pytest.approx(trip)

@@ -1274,35 +1274,23 @@ one.
 
 Engines (`railroads.sim.trains`) come in lines. Pioneers, from the first steam engine on rails in
 1804, each a little better than the one before, lead up to the Planet of 1840, the engine the game
-is balanced around: three cars at 30 km/h for $4,500. Every engine from the Planet on costs what its power is worth, in whole
-thousands, or whole five hundreds under $10,000: $1 a point of power, $0.9 for a light engine, $1.2
-for a diesel, $0.8 for the first electrics (the interurban car, the boxcab and the suburban unit)
-and $1.5 for a steam engine that is not light built after electrics came in 1925; the maglev, priced
-apart, costs $10,000,000. Its power is twice its pull in tonnes times its cars squared times the
-mean of its top speed and its speed pulling all it can, over what a cell costs it to run (its fuel,
-or for an electric a third of the upkeep of a cell of double electric track), times 1.6 for every
-generation of cars it pulls, a fifth more for an express. Early steam engines are very slow and pull few cars; diesels,
-electrics and the maglev pull cars a size bigger, and electrics run fastest. Engines burn fuel
-(`railroads.sim.fuel_market`): steam coal, except the American 4-4-0, which burns wood
-(logs) as the real ones did, diesels diesel fuel, electrics and the maglev electricity, a set amount a cell for each car they are built to pull, light engines half as much.
-A train buys the fuel for the way to its next stop as it sets off: coal, logs or diesel fuel out of the
-station's stockpile at the market price, the rest at retail, 50% dearer. Coal and diesel engines carry only so much, so a train can't
+is balanced around: three cars at 55 km/h for $9,000. Every engine from the Planet on costs what its power is worth, in whole
+thousands, or whole five hundreds under $10,000: $5 a point of power, $6.50 for one built from 1873, when the
+third generation of cars came, and $8 for one built from 1902, when the first electric came, but electrics
+stay at $5; the maglev, priced apart, costs $1,000,000. Its power is twice its pull in tonnes, times one plus
+twice the natural log of one plus twice its cars, times the mean of its top speed and its speed pulling all
+it can, over what a cell costs it to run; an electric's cell counts in its price as $16, a light one's as
+$12, for the wires it needs. Early steam engines are very slow and pull few cars; diesels,
+electrics and the maglev pull cars a size bigger, and electrics run fastest. Every engine costs a
+set amount to run a cell, the same loaded or empty and in every year, paid for the way to its next
+stop as the train sets off: a light one about three quarters of what the general engine of its era
+and fuel costs, an electric $12 in the fifth era, $10 in the sixth and $8 from the seventh.
+Steam engines run on coal, except the American 4-4-0, which runs on wood as the real ones did,
+diesels on diesel fuel, electrics and the maglev on electricity; what an engine runs on decides
+only how far it goes. Coal and diesel engines carry only so much, so a train can't
 set off for a stop further than its range: the first steam engines run only 4 to 12 cells, the
 Planet 21, and lines need stations to take on fuel along the way; electrics run as far as the
-wires go. Every fuel's price, from the year it comes in (coal and wood 1804, electricity 1925, diesel fuel
-1935), moves only in a tug of war between demand and supply, between 0.4 and 4 times its first
-price ($7 a unit for coal and wood, $20 for diesel fuel, apart from what hauling them pays): the coal or diesel fuel the map's buildings need and the player's trains bought last
-month against what the player's stations hand out to those buildings and a quarter of what the
-map's mines or refineries can make, measured against the first month of play, the price moving a
-quarter of the way to where they put it each month. Electricity always has a sensible price, $5
-a unit, which moves a little, between 0.7 and 1.5 times that, with supply against demand: it is
-wanted by the player's electric and maglev trains and by the map's homes and factories, 10 units a
-month for each of their points times the share of them electrified, none in 1880 rising evenly
-to all in 2030 (they only pull the price here), and made by the map's
-coal, diesel and gas power plants, 3,000 units a month each at full fuel and less on less, so
-bringing them their fuel makes electricity cheaper. A power plant of any kind the player buys, for $2,000,000, counts among the map's, and their trains use what it makes first, at
-a fifth of the price. The Reports window's Fuel tab charts every fuel's price over the years and shows what
-moved it last month and what the trains bought. Each line
+wires go. Each line
 has a job. Light engines are cheap to buy and run and up to speed in 3 seconds or less, but pull
 two to four cars and about half a train of coal of their length, and a load slows them most: for
 short lines with many stops. Steam and diesel ones serve branch lines; electric railcars, from
@@ -1321,11 +1309,12 @@ engine is sold only until a newer one of its line, running on the same track, ca
 electric never ends the sale of a steam or diesel engine, nor the maglev that of the fastest
 electric. A train is slowed by what its cars weigh against the most its engine pulls, in
 tonnes: at that most a general engine runs at half its top speed, a heavy freight one and an
-express at 70% and a light one at 40%. A heavy freight engine pulls a full train of coal in the
-cars of the era it comes in, a general one about 60% of that and a light one about half; an
-express or a railcar pulls its coaches full with a little to spare. A newer engine costs three
-times the one before it in its line when it comes with a new era of wagons, and only half as much
-again when it comes in the same era, when it wins by running faster or burning less. An engine
+express at 70%, a light one at 40% and the maglev, floating over its guideway, at full speed. A heavy freight engine pulls a full train of coal in the
+cars of the era it comes in, a general one far less but runs faster, and a light one far less again,
+except the SM42 shunter, which pulls three cars of coal of its era slowly and cheaply on short lines; an
+express always carries the longest train of passengers of its era, and an express or a railcar pulls its
+coaches full of its newest cars with a little to spare. Diesels pull more than the electrics of their era,
+and electrics run faster. An engine
 goes on sale once its supply tile reaches its level on the supply and demand boards: the
 pioneers by turns with coal and passengers, steam and heavy freight engines with coal, the
 wood-burning American with wood, expresses with passengers, light engines with farming,
@@ -1335,54 +1324,54 @@ sale, and the real engines it is drawn after (`railroads.ui.engine_origins`); th
 own pixel art.
 
 <!-- table: engines -->
-| Engine | Class | On sale | For sale from | Power | Speed | To full speed | Cars | Price | Burns a cell | Range | Drawn after |
+| Engine | Class | On sale | For sale from | Power | Speed | To full speed | Cars | Price | Costs a cell | Range | Drawn after |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| Penydarren steam wagon | pioneer | 1804–1808 (then the Catch Me Who Can) | coal supply level 1 | steam | 15 km/h | 45 s | 1 | $460 | 0.25 coal | 4 cells | [Penydarren locomotive, 1804](https://en.wikipedia.org/wiki/Penydarren_(locomotive)) |
-| Catch Me Who Can | pioneer | 1808–1812 (then the Salamanca) | passengers supply level 3 | steam | 12 km/h | 43 s | 1 | $690 | 0.25 coal | 5 cells | [Catch Me Who Can, 1808](https://en.wikipedia.org/wiki/Catch_Me_Who_Can) |
-| Salamanca | pioneer | 1812–1815 (then the Puffing Billy) | coal supply level 4 | steam | 12 km/h | 42 s | 1 | $920 | 0.25 coal | 6 cells | [Salamanca, 1812](https://en.wikipedia.org/wiki/Salamanca_(locomotive)) |
-| Puffing Billy | pioneer | 1815–1820 (then the Locomotion) | passengers supply level 5 | steam | 15 km/h | 40 s | 1 | $1,150 | 0.25 coal | 7 cells | [Puffing Billy, 1813](https://en.wikipedia.org/wiki/Puffing_Billy_(locomotive)) |
-| Locomotion | pioneer | 1820–1826 (then the Rocket) | coal supply level 6 | steam | 18 km/h | 38 s | 2 | $1,840 | 0.5 coal | 8 cells | [Locomotion No. 1, 1825](https://en.wikipedia.org/wiki/Locomotion_No._1) |
-| Rocket | pioneer | 1826–1834 (then the Lion) | passengers supply level 7 | steam | 24 km/h | 36 s | 2 | $2,760 | 0.5 coal | 10 cells | [Stephenson's Rocket, 1829](https://en.wikipedia.org/wiki/Stephenson%27s_Rocket) |
-| Lion | pioneer | 1834–1840 (then the Planet steam engine) | coal supply level 8 | steam | 27 km/h | 35 s | 2 | $3,680 | 0.5 coal | 12 cells | [LMR 57 Lion, 1838](https://en.wikipedia.org/wiki/LMR_57_Lion) |
-| Tank engine | light | 1837–1859 (then the 0-6-2 tank engine) | farming supply level 8 | steam | 24 km/h | 3 s | 2 | $2,000 | 0.25 coal | 13 cells | [Tank locomotive (type)](https://en.wikipedia.org/wiki/Tank_locomotive) |
-| Planet steam engine | general | 1840–1856 (then the American 4-4-0) | coal supply level 10 | steam | 30 km/h | 12 s | 3 | $4,500 | 0.75 coal | 21 cells | [Planet, 1830](https://en.wikipedia.org/wiki/Planet_(locomotive)) |
-| Goods engine | heavy freight | 1853–1865 (then the Mogul freight engine) | coal supply level 12 | steam | 21 km/h | 50 s | 4 | $13,000 | 1 coal | 20 cells | [LNWR DX Goods, 1858](https://en.wikipedia.org/wiki/LNWR_DX_Goods_class), [0-6-0 goods engine (type)](https://en.wikipedia.org/wiki/0-6-0) |
-| American 4-4-0 | general | 1856–1880 (then the Ten-wheeler 4-6-0) | wood supply level 12 | steam | 42 km/h | 11 s | 4 | $14,000 | 1 wood | 25 cells | [4-4-0 American (type)](https://en.wikipedia.org/wiki/4-4-0), [The General, 1855](https://en.wikipedia.org/wiki/The_General_(locomotive)) |
-| Single-driver express | express | 1858–1900 (then the Atlantic express) | passengers supply level 13 | steam | 60 km/h | 12 s | 3 + dining car | $46,000 | 1 coal | 30 cells | [GNR Stirling 4-2-2, 1870](https://en.wikipedia.org/wiki/GNR_Stirling_4-2-2) |
-| 0-6-2 tank engine | light | 1859–1882 (then the Branch-line tank engine) | farming supply level 12 | steam | 33 km/h | 3 s | 2 | $5,500 | 0.25 coal | 16 cells | [GWR 5600 Class, 1924](https://en.wikipedia.org/wiki/GWR_5600_Class), [0-6-2 tank engine (type)](https://en.wikipedia.org/wiki/0-6-2) |
-| Mogul freight engine | heavy freight | 1865–1880 (then the Consolidation 2-8-0) | coal supply level 14 | steam | 27 km/h | 45 s | 5 | $29,000 | 1 coal | 30 cells | [2-6-0 Mogul (type)](https://en.wikipedia.org/wiki/2-6-0) |
-| Consolidation 2-8-0 | heavy freight | 1880–1905 (then the Mallet articulated) | coal supply level 16 | steam | 30 km/h | 42 s | 6 | $96,000 | 1.5 coal | 40 cells | [2-8-0 Consolidation (type)](https://en.wikipedia.org/wiki/2-8-0) |
-| Ten-wheeler 4-6-0 | general | 1880–1910 (then the Pacific engine) | coal supply level 16 | steam | 51 km/h | 10 s | 5 | $62,000 | 1.2 coal | 35 cells | [LMS Jubilee Class, 1934](https://en.wikipedia.org/wiki/LMS_Jubilee_Class), [4-6-0 Ten-wheeler (type)](https://en.wikipedia.org/wiki/4-6-0) |
-| Branch-line tank engine | light | 1882–1899 (then the Steam railmotor) | farming supply level 16 | steam | 39 km/h | 3 s | 3 | $26,000 | 0.38 coal | 18 cells | [Prussian T 3](https://en.wikipedia.org/wiki/Prussian_T_3) |
-| Steam railmotor | light | 1899–1931 (then the Railbus) | farming supply level 18 | steam | 45 km/h | 2.5 s | 3 | $102,000 | 0.38 coal | 25 cells | [GWR steam rail motors](https://en.wikipedia.org/wiki/GWR_steam_rail_motors) |
-| Atlantic express | express | 1900–1935 (then the Streamliner) | passengers supply level 19 | steam | 90 km/h | 10 s | 4 + dining car | $315,000 | 1.2 coal | 50 cells | [GCR Class 8B, 1903](https://en.wikipedia.org/wiki/GCR_Class_8B), [4-4-2 Atlantic (type)](https://en.wikipedia.org/wiki/4-4-2_(locomotive)) |
-| Interurban car | light | 1902–1932 (then the Suburban electric unit) | basic goods supply level 19 | electric | 54 km/h | 1.5 s | 2 | $8,500 | 0.15 electricity | - | [Interurban (type)](https://en.wikipedia.org/wiki/Interurban) |
-| Mallet articulated | heavy freight | 1905–1939 (then the Ty2 2-10-0) | coal supply level 20 | steam | 36 km/h | 40 s | 6 | $287,000 | 1.5 coal | 50 cells | [Mallet locomotive (type)](https://en.wikipedia.org/wiki/Mallet_locomotive) |
-| Pacific engine | general | 1910–1944 (then the Mikado 2-8-2) | coal supply level 20 | steam | 60 km/h | 9 s | 5 | $180,000 | 1.2 coal | 50 cells | [LNER A3 Flying Scotsman, 1923](https://en.wikipedia.org/wiki/LNER_Class_A3_4472_Flying_Scotsman), [4-6-2 Pacific (type)](https://en.wikipedia.org/wiki/4-6-2) |
-| Boxcab electric | general | 1925–1958 (then the Universal electric) | copper and rubber supply level 21 | electric | 96 km/h | 6 s | 5 | $108,000 | 0.75 electricity | - | [Boxcab electric (type)](https://en.wikipedia.org/wiki/Boxcab) |
-| Railbus | light | 1931–1947 (then the Diesel railcar) | farming supply level 23 | diesel | 60 km/h | 2 s | 3 | $819,000 | 0.15 diesel fuel | 60 cells | [Railbus (type)](https://en.wikipedia.org/wiki/Railbus), [Uerdingen railbus](https://en.wikipedia.org/wiki/Uerdingen_railbus) |
-| Suburban electric unit | light | 1932–1961 (then the Electric multiple unit) | basic goods supply level 23 | electric | 78 km/h | 1.5 s | 3 | $90,000 | 0.22 electricity | - | [DRG Class ET 167](https://en.wikipedia.org/wiki/DRG_Class_ET_167) |
-| Streamliner | express | 1935 on | passengers supply level 23 | steam | 138 km/h | 8 s | 5 + dining car | $5,798,000 | 1.5 coal | 60 cells | [Streamliner (type)](https://en.wikipedia.org/wiki/Streamliner), [LNER Class A4](https://en.wikipedia.org/wiki/LNER_Class_A4) |
-| Ty2 2-10-0 | heavy freight | 1939–1940 (then the Big articulated) | coal supply level 22 | steam | 39 km/h | 38 s | 6 | $1,199,000 | 1.5 coal | 55 cells | [PKP class Ty2 (DRB Class 52), 1943: Ty2-559 at AGH, Kraków](https://en.wikipedia.org/wiki/DRB_Class_52) |
-| Big articulated | heavy freight | 1940–1960 (then the Heavy diesel) | coal supply level 24 | steam | 42 km/h | 35 s | 7 | $1,756,000 | 1.8 coal | 60 cells | [Union Pacific Big Boy, 1941](https://en.wikipedia.org/wiki/Union_Pacific_Big_Boy) |
-| Mikado 2-8-2 | general | 1944–1950 (then the Mixed-traffic diesel) | coal supply level 24 | steam | 72 km/h | 8 s | 6 | $1,180,000 | 1.5 coal | 60 cells | [PKP class Pt47](https://en.wikipedia.org/wiki/PKP_class_Pt47), [2-8-2 Mikado (type)](https://en.wikipedia.org/wiki/2-8-2) |
-| Diesel railcar | light | 1947–1963 (then the SM42 shunter) | farming supply level 25 | diesel | 78 km/h | 2 s | 3 | $1,331,000 | 0.12 diesel fuel | 80 cells | [Budd Rail Diesel Car](https://en.wikipedia.org/wiki/Budd_Rail_Diesel_Car) |
-| Mixed-traffic diesel | general | 1950–1971 (then the Universal diesel) | oil and fuel supply level 25 | diesel | 78 km/h | 7 s | 6 | $895,000 | 0.6 diesel fuel | 100 cells | [EMD F7](https://en.wikipedia.org/wiki/EMD_F7) |
-| Universal electric | general | 1958–1992 (then the Modern electric) | copper and rubber supply level 25 | electric | 144 km/h | 5 s | 7 | $3,399,000 | 1.1 electricity | - | [DB Class 103](https://en.wikipedia.org/wiki/DB_Class_103) |
-| Heavy diesel | heavy freight | 1960–1988 (then the Twin-unit diesel) | oil and fuel supply level 27 | diesel | 54 km/h | 30 s | 8 | $5,019,000 | 0.8 diesel fuel | 100 cells | [EMD SD40-2](https://en.wikipedia.org/wiki/EMD_SD40-2) |
-| Electric multiple unit | light | 1961–2001 (then the Modern electric unit) | basic goods supply level 27 | electric | 108 km/h | 1.2 s | 4 | $762,000 | 0.3 electricity | - | [PKP class EN57](https://en.wikipedia.org/wiki/PKP_class_EN57) |
-| SM42 shunter | light | 1963–1981 (then the Sprinter unit) | farming supply level 27 | diesel | 90 km/h | 2 s | 3 | $1,055,000 | 0.15 diesel fuel | 90 cells | [PKP class SM42 (Fablok 6D), 1963](https://en.wikipedia.org/wiki/PKP_class_SM42) |
-| Bullet train | express | 1964–1985 (then the High-speed electric) | passengers supply level 27 | electric | 210 km/h | 7 s | 6 + dining car | $9,463,000 | 1.1 electricity | - | [0 Series Shinkansen, 1964](https://en.wikipedia.org/wiki/0_Series_Shinkansen) |
-| Universal diesel | general | 1971–2002 (then the Modern diesel) | oil and fuel supply level 27 | diesel | 105 km/h | 6 s | 7 | $3,966,000 | 0.7 diesel fuel | 120 cells | [PKP class SU46](https://en.wikipedia.org/wiki/PKP_class_SU46) |
-| Sprinter unit | light | 1981–1998 (then the Light diesel unit) | farming supply level 29 | diesel | 96 km/h | 2 s | 3 | $2,665,000 | 0.15 diesel fuel | 100 cells | [British Rail Class 150](https://en.wikipedia.org/wiki/British_Rail_Class_150) |
-| High-speed electric | express | 1985 on | passengers supply level 29 | electric | 300 km/h | 6 s | 8 + dining car | $30,791,000 | 1.3 electricity | - | [TGV](https://en.wikipedia.org/wiki/TGV), [N700 series Shinkansen](https://en.wikipedia.org/wiki/N700_series_Shinkansen), [500 series Shinkansen](https://en.wikipedia.org/wiki/500_series_Shinkansen) |
-| Twin-unit diesel | heavy freight | 1988–2039 (then the Super-heavy diesel) | oil and fuel supply level 29 | diesel | 60 km/h | 28 s | 10 | $13,488,000 | 1 diesel fuel | 150 cells | [GE Dash 9-44CW](https://en.wikipedia.org/wiki/GE_Dash_9-44CW) |
-| Modern electric | general | 1992 on | copper and rubber supply level 29 | electric | 192 km/h | 4 s | 8 | $10,426,000 | 1.2 electricity | - | [DB Class 101](https://en.wikipedia.org/wiki/DB_Class_101) |
-| Light diesel unit | light | 1998 on | farming supply level 31 | diesel | 138 km/h | 1.5 s | 4 | $8,456,000 | 0.16 diesel fuel | 120 cells | [Alstom Coradia LINT](https://en.wikipedia.org/wiki/Alstom_Coradia_LINT) |
-| Modern electric unit | light | 2001 on | basic goods supply level 31 | electric | 162 km/h | 1 s | 4 | $1,143,000 | 0.3 electricity | - | [Stadler FLIRT](https://en.wikipedia.org/wiki/Stadler_FLIRT) |
-| Modern diesel | general | 2002 on | oil and fuel supply level 31 | diesel | 138 km/h | 5 s | 8 | $10,491,000 | 0.8 diesel fuel | 160 cells | [Siemens Eurorunner](https://en.wikipedia.org/wiki/Siemens_Eurorunner) |
-| Maglev | express | 2002 on | passengers supply level 31 | maglev | 500 km/h | 5 s | 10 + dining car | $10,000,000 | 4.4 electricity | - | [Transrapid](https://en.wikipedia.org/wiki/Transrapid), [SCMaglev L0 Series](https://en.wikipedia.org/wiki/L0_Series) |
-| Super-heavy diesel | heavy freight | 2039 on | oil and fuel supply level 35 | diesel | 66 km/h | 25 s | 12 | $26,678,000 | 0.96 diesel fuel | 200 cells | our own design |
+| Penydarren steam wagon | pioneer | 1804–1808 (then the Catch Me Who Can) | coal supply level 1 | steam | 15 km/h | 45 s | 1 | $460 | $2.60 | 4 cells | [Penydarren locomotive, 1804](https://en.wikipedia.org/wiki/Penydarren_(locomotive)) |
+| Catch Me Who Can | pioneer | 1808–1812 (then the Salamanca) | passengers supply level 3 | steam | 12 km/h | 43 s | 1 | $690 | $2.60 | 5 cells | [Catch Me Who Can, 1808](https://en.wikipedia.org/wiki/Catch_Me_Who_Can) |
+| Salamanca | pioneer | 1812–1815 (then the Puffing Billy) | coal supply level 4 | steam | 12 km/h | 42 s | 1 | $920 | $2.60 | 6 cells | [Salamanca, 1812](https://en.wikipedia.org/wiki/Salamanca_(locomotive)) |
+| Puffing Billy | pioneer | 1815–1820 (then the Locomotion) | passengers supply level 5 | steam | 15 km/h | 40 s | 1 | $1,150 | $2.60 | 7 cells | [Puffing Billy, 1813](https://en.wikipedia.org/wiki/Puffing_Billy_(locomotive)) |
+| Locomotion | pioneer | 1820–1826 (then the Rocket) | coal supply level 6 | steam | 18 km/h | 38 s | 2 | $1,840 | $5.30 | 8 cells | [Locomotion No. 1, 1825](https://en.wikipedia.org/wiki/Locomotion_No._1) |
+| Rocket | pioneer | 1826–1834 (then the Lion) | passengers supply level 7 | steam | 24 km/h | 36 s | 2 | $2,760 | $5.30 | 10 cells | [Stephenson's Rocket, 1829](https://en.wikipedia.org/wiki/Stephenson%27s_Rocket) |
+| Lion | pioneer | 1834–1840 (then the Planet steam engine) | coal supply level 8 | steam | 27 km/h | 35 s | 2 | $3,680 | $5.30 | 12 cells | [LMR 57 Lion, 1838](https://en.wikipedia.org/wiki/LMR_57_Lion) |
+| Tank engine | light | 1837–1859 (then the 0-6-2 tank engine) | farming supply level 8 | steam | 40 km/h | 3 s | 2 | $4,000 | $5.00 | 13 cells | [Tank locomotive (type)](https://en.wikipedia.org/wiki/Tank_locomotive) |
+| Planet steam engine | general | 1840–1856 (then the American 4-4-0) | coal supply level 10 | steam | 55 km/h | 12 s | 3 | $9,000 | $6.70 | 21 cells | [Planet, 1830](https://en.wikipedia.org/wiki/Planet_(locomotive)) |
+| Goods engine | heavy freight | 1853–1865 (then the Mogul freight engine) | coal supply level 12 | steam | 45 km/h | 50 s | 4 | $11,000 | $10.20 | 20 cells | [LNWR DX Goods, 1858](https://en.wikipedia.org/wiki/LNWR_DX_Goods_class), [0-6-0 goods engine (type)](https://en.wikipedia.org/wiki/0-6-0) |
+| American 4-4-0 | general | 1856–1880 (then the Ten-wheeler 4-6-0) | wood supply level 12 | steam | 90 km/h | 11 s | 4 | $15,000 | $8.50 | 25 cells | [4-4-0 American (type)](https://en.wikipedia.org/wiki/4-4-0), [The General, 1855](https://en.wikipedia.org/wiki/The_General_(locomotive)) |
+| Single-driver express | express | 1858–1900 (then the Atlantic express) | passengers supply level 13 | steam | 135 km/h | 12 s | 4 + dining car | $39,000 | $12.00 | 30 cells | [GNR Stirling 4-2-2, 1870](https://en.wikipedia.org/wiki/GNR_Stirling_4-2-2) |
+| 0-6-2 tank engine | light | 1859–1882 (then the Branch-line tank engine) | farming supply level 12 | steam | 60 km/h | 3 s | 2 | $6,000 | $6.40 | 16 cells | [GWR 5600 Class, 1924](https://en.wikipedia.org/wiki/GWR_5600_Class), [0-6-2 tank engine (type)](https://en.wikipedia.org/wiki/0-6-2) |
+| Mogul freight engine | heavy freight | 1865–1880 (then the Consolidation 2-8-0) | coal supply level 14 | steam | 60 km/h | 45 s | 5 | $18,000 | $10.50 | 30 cells | [2-6-0 Mogul (type)](https://en.wikipedia.org/wiki/2-6-0) |
+| Consolidation 2-8-0 | heavy freight | 1880–1905 (then the Mallet articulated) | coal supply level 16 | steam | 65 km/h | 42 s | 6 | $35,000 | $15.60 | 40 cells | [2-8-0 Consolidation (type)](https://en.wikipedia.org/wiki/2-8-0) |
+| Ten-wheeler 4-6-0 | general | 1880–1910 (then the Pacific engine) | coal supply level 16 | steam | 100 km/h | 10 s | 5 | $28,000 | $13.10 | 35 cells | [LMS Jubilee Class, 1934](https://en.wikipedia.org/wiki/LMS_Jubilee_Class), [4-6-0 Ten-wheeler (type)](https://en.wikipedia.org/wiki/4-6-0) |
+| Branch-line tank engine | light | 1882–1899 (then the Steam railmotor) | farming supply level 16 | steam | 65 km/h | 3 s | 3 | $10,000 | $9.80 | 18 cells | [Prussian T 3](https://en.wikipedia.org/wiki/Prussian_T_3) |
+| Steam railmotor | light | 1899–1931 (then the Railbus) | farming supply level 18 | steam | 60 km/h | 2.5 s | 3 | $19,000 | $9.80 | 25 cells | [GWR steam rail motors](https://en.wikipedia.org/wiki/GWR_steam_rail_motors) |
+| Atlantic express | express | 1900–1935 (then the Streamliner) | passengers supply level 19 | steam | 140 km/h | 10 s | 5 + dining car | $146,000 | $9.20 | 50 cells | [GCR Class 8B, 1903](https://en.wikipedia.org/wiki/GCR_Class_8B), [4-4-2 Atlantic (type)](https://en.wikipedia.org/wiki/4-4-2_(locomotive)) |
+| Interurban car | light | 1902–1932 (then the Suburban electric unit) | basic goods supply level 19 | electric | 90 km/h | 1.5 s | 2 | $17,000 | $12.00 | - | [Interurban (type)](https://en.wikipedia.org/wiki/Interurban) |
+| Mallet articulated | heavy freight | 1905–1939 (then the Ty2 2-10-0) | coal supply level 20 | steam | 50 km/h | 40 s | 6 | $52,000 | $15.70 | 50 cells | [Mallet locomotive (type)](https://en.wikipedia.org/wiki/Mallet_locomotive) |
+| Pacific engine | general | 1910–1944 (then the Mikado 2-8-2) | coal supply level 20 | steam | 130 km/h | 9 s | 5 | $69,000 | $13.10 | 50 cells | [LNER A3 Flying Scotsman, 1923](https://en.wikipedia.org/wiki/LNER_Class_A3_4472_Flying_Scotsman), [4-6-2 Pacific (type)](https://en.wikipedia.org/wiki/4-6-2) |
+| Boxcab electric | general | 1925–1958 (then the Universal electric) | copper and rubber supply level 21 | electric | 120 km/h | 6 s | 5 | $49,000 | $12.00 | - | [Boxcab electric (type)](https://en.wikipedia.org/wiki/Boxcab) |
+| Railbus | light | 1931–1947 (then the Diesel railcar) | farming supply level 23 | diesel | 90 km/h | 2 s | 3 | $57,000 | $13.50 | 60 cells | [Railbus (type)](https://en.wikipedia.org/wiki/Railbus), [Uerdingen railbus](https://en.wikipedia.org/wiki/Uerdingen_railbus) |
+| Suburban electric unit | light | 1932–1961 (then the Electric multiple unit) | basic goods supply level 23 | electric | 100 km/h | 1.5 s | 3 | $44,000 | $10.00 | - | [DRG Class ET 167](https://en.wikipedia.org/wiki/DRG_Class_ET_167) |
+| Streamliner | express | 1935 on | passengers supply level 23 | steam | 160 km/h | 8 s | 6 + dining car | $434,000 | $11.60 | 60 cells | [Streamliner (type)](https://en.wikipedia.org/wiki/Streamliner), [LNER Class A4](https://en.wikipedia.org/wiki/LNER_Class_A4) |
+| Ty2 2-10-0 | heavy freight | 1939–1940 (then the Big articulated) | coal supply level 22 | steam | 80 km/h | 38 s | 6 | $123,000 | $17.00 | 55 cells | [PKP class Ty2 (DRB Class 52), 1943: Ty2-559 at AGH, Kraków](https://en.wikipedia.org/wiki/DRB_Class_52) |
+| Big articulated | heavy freight | 1940–1960 (then the Heavy diesel) | coal supply level 24 | steam | 90 km/h | 35 s | 7 | $157,000 | $18.30 | 60 cells | [Union Pacific Big Boy, 1941](https://en.wikipedia.org/wiki/Union_Pacific_Big_Boy) |
+| Mikado 2-8-2 | general | 1944–1950 (then the Mixed-traffic diesel) | coal supply level 24 | steam | 100 km/h | 8 s | 6 | $107,000 | $13.10 | 60 cells | [PKP class Pt47](https://en.wikipedia.org/wiki/PKP_class_Pt47), [2-8-2 Mikado (type)](https://en.wikipedia.org/wiki/2-8-2) |
+| Diesel railcar | light | 1947–1963 (then the SM42 shunter) | farming supply level 25 | diesel | 110 km/h | 2 s | 3 | $69,000 | $13.50 | 80 cells | [Budd Rail Diesel Car](https://en.wikipedia.org/wiki/Budd_Rail_Diesel_Car) |
+| Mixed-traffic diesel | general | 1950–1971 (then the Universal diesel) | oil and fuel supply level 25 | diesel | 120 km/h | 7 s | 6 | $108,000 | $18.00 | 100 cells | [EMD F7](https://en.wikipedia.org/wiki/EMD_F7) |
+| Universal electric | general | 1958–1992 (then the Modern electric) | copper and rubber supply level 25 | electric | 140 km/h | 5 s | 7 | $141,000 | $8.00 | - | [DB Class 103](https://en.wikipedia.org/wiki/DB_Class_103) |
+| Heavy diesel | heavy freight | 1960–1988 (then the Twin-unit diesel) | oil and fuel supply level 27 | diesel | 100 km/h | 30 s | 8 | $240,000 | $23.90 | 100 cells | [EMD SD40-2](https://en.wikipedia.org/wiki/EMD_SD40-2) |
+| Electric multiple unit | light | 1961–2001 (then the Modern electric unit) | basic goods supply level 27 | electric | 110 km/h | 1.2 s | 4 | $100,000 | $8.00 | - | [PKP class EN57](https://en.wikipedia.org/wiki/PKP_class_EN57) |
+| SM42 shunter | light | 1963–1981 (then the Sprinter unit) | farming supply level 27 | diesel | 90 km/h | 2 s | 3 | $79,000 | $15.00 | 90 cells | [PKP class SM42 (Fablok 6D), 1963](https://en.wikipedia.org/wiki/PKP_class_SM42) |
+| Bullet train | express | 1964–1985 (then the High-speed electric) | passengers supply level 27 | electric | 210 km/h | 7 s | 7 + dining car | $458,000 | $8.00 | - | [0 Series Shinkansen, 1964](https://en.wikipedia.org/wiki/0_Series_Shinkansen) |
+| Universal diesel | general | 1971–2002 (then the Modern diesel) | oil and fuel supply level 27 | diesel | 120 km/h | 6 s | 7 | $160,000 | $23.00 | 120 cells | [PKP class SU46](https://en.wikipedia.org/wiki/PKP_class_SU46) |
+| Sprinter unit | light | 1981–1998 (then the Light diesel unit) | farming supply level 29 | diesel | 120 km/h | 2 s | 3 | $88,000 | $18.00 | 100 cells | [British Rail Class 150](https://en.wikipedia.org/wiki/British_Rail_Class_150) |
+| High-speed electric | express | 1985 on | passengers supply level 29 | electric | 300 km/h | 6 s | 8 + dining car | $871,000 | $8.00 | - | [TGV](https://en.wikipedia.org/wiki/TGV), [N700 series Shinkansen](https://en.wikipedia.org/wiki/N700_series_Shinkansen), [500 series Shinkansen](https://en.wikipedia.org/wiki/500_series_Shinkansen) |
+| Twin-unit diesel | heavy freight | 1988–2039 (then the Super-heavy diesel) | oil and fuel supply level 29 | diesel | 100 km/h | 28 s | 10 | $396,000 | $30.00 | 150 cells | [GE Dash 9-44CW](https://en.wikipedia.org/wiki/GE_Dash_9-44CW) |
+| Modern electric | general | 1992 on | copper and rubber supply level 29 | electric | 200 km/h | 4 s | 8 | $369,000 | $8.00 | - | [DB Class 101](https://en.wikipedia.org/wiki/DB_Class_101) |
+| Light diesel unit | light | 1998 on | farming supply level 31 | diesel | 120 km/h | 1.5 s | 4 | $129,000 | $18.00 | 120 cells | [Alstom Coradia LINT](https://en.wikipedia.org/wiki/Alstom_Coradia_LINT) |
+| Modern electric unit | light | 2001 on | basic goods supply level 31 | electric | 160 km/h | 1 s | 4 | $161,000 | $8.00 | - | [Stadler FLIRT](https://en.wikipedia.org/wiki/Stadler_FLIRT) |
+| Modern diesel | general | 2002 on | oil and fuel supply level 31 | diesel | 140 km/h | 5 s | 8 | $327,000 | $24.00 | 160 cells | [Siemens Eurorunner](https://en.wikipedia.org/wiki/Siemens_Eurorunner) |
+| Maglev | express | 2002 on | passengers supply level 31 | maglev | 500 km/h | 5 s | 10 + dining car | $1,000,000 | $8.00 | - | [Transrapid](https://en.wikipedia.org/wiki/Transrapid), [SCMaglev L0 Series](https://en.wikipedia.org/wiki/L0_Series) |
+| Super-heavy diesel | heavy freight | 2039 on | oil and fuel supply level 35 | diesel | 110 km/h | 25 s | 12 | $570,000 | $28.80 | 200 cells | our own design |
 <!-- end table -->
 
 Electric engines run only on electrified track, and the maglev only on a maglev guideway, which can

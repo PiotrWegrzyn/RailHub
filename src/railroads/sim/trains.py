@@ -447,7 +447,7 @@ class Power(Keyed):
 KMH_PER_SPEED = 60.0
 # How much of its top speed an engine of a kind loses pulling as much as it can, and a share of
 # that for a share of it: half for most, less for heavy freight and express engines, more for
-# light ones.
+# light ones; the maglev, floating over its guideway, loses nothing (Engine.slowdown).
 SLOWDOWN = {
     Kind.PIONEER: 0.5,
     Kind.LIGHT: 0.6,
@@ -455,18 +455,24 @@ SLOWDOWN = {
     Kind.HEAVY: 0.3,
     Kind.EXPRESS: 0.3,
 }
-# How much fuel (railroads.sim.fuel_market) an engine burns a cell for each car it is built to
-# pull, by what drives it: coal, diesel fuel or electricity. Light engines burn LIGHT_BURN of that.
-BURN_PER_CAR = {
-    Power.STEAM: 0.25,
-    Power.DIESEL: 0.1,
-    Power.ELECTRIC: 0.15,
-    Power.MAGLEV: 0.4,
+
+
+class Fuel(Keyed):
+    """What an engine runs on, which decides how far it runs: coal, wood or diesel fuel only as
+    far as its tank, electricity as far as the wires (Engine.tank)."""
+
+    COAL = "coal"
+    WOOD = "wood"
+    DIESEL = "diesel fuel"
+    ELECTRICITY = "electricity"
+
+
+FUEL_OF = {
+    Power.STEAM: Fuel.COAL,
+    Power.DIESEL: Fuel.DIESEL,
+    Power.ELECTRIC: Fuel.ELECTRICITY,
+    Power.MAGLEV: Fuel.ELECTRICITY,
 }
-LIGHT_BURN = 0.5
-# What an engine burns grows with what its cars weigh: BURN_ALONE of its burn with no cars, its
-# burn when they weigh half the most it pulls, and BURN_ALONE + 1 of it when they weigh the most.
-BURN_ALONE = 0.5
 
 
 @dataclass(frozen=True, slots=True)
@@ -502,9 +508,10 @@ class Engine:
     railcar: bool = False
     # How many times the usual fare its passengers pay: more on an express, the most on a maglev.
     fare: float = 1.0
-    # What share of the usual burn of its power and size it burns: less for a later engine of
-    # its line in the same era of wagons, which wins over the one before by burning less.
-    burn_share: float = 1.0
+    # What it costs to run a cell, in dollars, whatever it pulls and whenever it runs: a light
+    # engine about three quarters of what the general engine of its era and fuel costs, an
+    # electric $12 in the fifth era, $10 in the sixth and $8 from the seventh.
+    cell_cost: float = 0.0
 
     @property
     def electric(self) -> bool:
@@ -519,10 +526,14 @@ class Engine:
         return self.kind == Kind.EXPRESS
 
     @property
-    def burn(self) -> float:
-        """How much fuel it burns a cell pulling half the most it can."""
-        light = LIGHT_BURN if self.kind == Kind.LIGHT else 1.0
-        return BURN_PER_CAR[self.power] * self.hauls * light * self.burn_share
+    def fuel(self) -> Fuel:
+        """What it runs on: wood for a wood burner, otherwise what its power takes."""
+        return Fuel.WOOD if self.wood else FUEL_OF[self.power]
+
+    @property
+    def slowdown(self) -> float:
+        """How much of its top speed it loses pulling as much as it can (SLOWDOWN)."""
+        return 0.0 if self.maglev else SLOWDOWN[self.kind]
 
     @property
     def top_generation(self) -> int:
@@ -567,304 +578,529 @@ P, L, G, H, X = Kind.PIONEER, Kind.LIGHT, Kind.GENERAL, Kind.HEAVY, Kind.EXPRESS
 DIESEL, ELECTRIC, MAGLEV = Power.DIESEL, Power.ELECTRIC, Power.MAGLEV
 ENGINES: dict[str, Engine] = {
     "penydarren": Engine(
-        "Penydarren steam wagon", 1804, 0.25, 1, 460.0, P, pickup=45.0, tank=4.0, pull=7.0
+        "Penydarren steam wagon",
+        1804,
+        0.25,
+        1,
+        460.0,
+        P,
+        pickup=45.0,
+        tank=4.0,
+        pull=7.0,
+        cell_cost=2.6,
     ),
-    "catch_me": Engine("Catch Me Who Can", 1808, 0.2, 1, 690.0, P, pickup=43.0, tank=5.0, pull=7.0),
-    "salamanca": Engine("Salamanca", 1812, 0.2, 1, 920.0, P, pickup=42.0, tank=6.0, pull=7.0),
+    "catch_me": Engine(
+        "Catch Me Who Can", 1808, 0.2, 1, 690.0, P, pickup=43.0, tank=5.0, pull=7.0, cell_cost=2.6
+    ),
+    "salamanca": Engine(
+        "Salamanca", 1812, 0.2, 1, 920.0, P, pickup=42.0, tank=6.0, pull=7.0, cell_cost=2.6
+    ),
     "puffing_billy": Engine(
-        "Puffing Billy", 1815, 0.25, 1, 1_150.0, P, pickup=40.0, tank=7.0, pull=7.0
+        "Puffing Billy", 1815, 0.25, 1, 1_150.0, P, pickup=40.0, tank=7.0, pull=7.0, cell_cost=2.6
     ),
-    "locomotion": Engine("Locomotion", 1820, 0.3, 2, 1_840.0, P, pickup=38.0, tank=8.0, pull=14.0),
-    "rocket": Engine("Rocket", 1826, 0.4, 2, 2_760.0, P, pickup=36.0, tank=10.0, pull=8.0),
-    "lion": Engine("Lion", 1834, 0.45, 2, 3_680.0, P, pickup=35.0, tank=12.0, pull=14.0),
-    "tank": Engine("Tank engine", 1837, 0.4, 2, 2_000.0, L, pickup=3.0, tank=13.0, pull=17.0),
+    "locomotion": Engine(
+        "Locomotion", 1820, 0.3, 2, 1_840.0, P, pickup=38.0, tank=8.0, pull=14.0, cell_cost=5.3
+    ),
+    "rocket": Engine(
+        "Rocket", 1826, 0.4, 2, 2_760.0, P, pickup=36.0, tank=10.0, pull=8.0, cell_cost=5.3
+    ),
+    "lion": Engine(
+        "Lion", 1834, 0.45, 2, 3_680.0, P, pickup=35.0, tank=12.0, pull=14.0, cell_cost=5.3
+    ),
+    "tank": Engine(
+        "Tank engine",
+        1837,
+        40 / KMH_PER_SPEED,
+        2,
+        4_000.0,
+        L,
+        pickup=3.0,
+        tank=13.0,
+        pull=17.0,
+        cell_cost=5.0,
+    ),
     "planet": Engine(
-        "Planet steam engine", 1840, 0.5, 3, TRAIN_PRICE, G, pickup=12.0, tank=21.0, pull=30.0
+        "Planet steam engine",
+        1840,
+        55 / KMH_PER_SPEED,
+        3,
+        TRAIN_PRICE,
+        G,
+        pickup=12.0,
+        tank=21.0,
+        pull=30.0,
+        cell_cost=6.7,
     ),
-    "goods": Engine("Goods engine", 1853, 0.35, 4, 13_000.0, H, pickup=50.0, tank=20.0, pull=55.0),
+    "goods": Engine(
+        "Goods engine",
+        1853,
+        45 / KMH_PER_SPEED,
+        4,
+        11_000.0,
+        H,
+        pickup=50.0,
+        tank=20.0,
+        pull=55.0,
+        cell_cost=10.2,
+    ),
     "american": Engine(
-        "American 4-4-0", 1856, 0.7, 4, 14_000.0, G, pickup=11.0, tank=25.0, wood=True, pull=35.0
+        "American 4-4-0",
+        1856,
+        90 / KMH_PER_SPEED,
+        4,
+        15_000.0,
+        G,
+        pickup=11.0,
+        tank=25.0,
+        wood=True,
+        pull=35.0,
+        cell_cost=8.5,
     ),
     "single": Engine(
         "Single-driver express",
         1858,
-        1.0,
-        3,
-        46_000.0,
+        135 / KMH_PER_SPEED,
+        4,
+        39_000.0,
         X,
         pickup=12.0,
         tank=30.0,
         pull=75.0,
+        cell_cost=12.0,
         fare=2.0,
     ),
     "light_tank": Engine(
-        "0-6-2 tank engine", 1859, 0.55, 2, 5_500.0, L, pickup=3.0, tank=16.0, pull=21.0
+        "0-6-2 tank engine",
+        1859,
+        60 / KMH_PER_SPEED,
+        2,
+        6_000.0,
+        L,
+        pickup=3.0,
+        tank=16.0,
+        pull=21.0,
+        cell_cost=6.4,
     ),
     "mogul": Engine(
         "Mogul freight engine",
         1865,
-        0.45,
+        60 / KMH_PER_SPEED,
         5,
-        29_000.0,
+        18_000.0,
         H,
         pickup=45.0,
         tank=30.0,
         pull=65.0,
-        burn_share=0.8,
+        cell_cost=10.5,
     ),
     "consolidation": Engine(
-        "Consolidation 2-8-0", 1880, 0.5, 6, 96_000.0, H, pickup=42.0, tank=40.0, pull=125.0
+        "Consolidation 2-8-0",
+        1880,
+        65 / KMH_PER_SPEED,
+        6,
+        35_000.0,
+        H,
+        pickup=42.0,
+        tank=40.0,
+        pull=125.0,
+        cell_cost=15.6,
     ),
     "ten_wheeler": Engine(
-        "Ten-wheeler 4-6-0", 1880, 0.85, 5, 62_000.0, G, pickup=10.0, tank=35.0, pull=65.0
+        "Ten-wheeler 4-6-0",
+        1880,
+        100 / KMH_PER_SPEED,
+        5,
+        28_000.0,
+        G,
+        pickup=10.0,
+        tank=35.0,
+        pull=65.0,
+        cell_cost=13.1,
     ),
     "branch_tank": Engine(
-        "Branch-line tank engine", 1882, 0.65, 3, 26_000.0, L, pickup=3.0, tank=18.0, pull=35.0
+        "Branch-line tank engine",
+        1882,
+        65 / KMH_PER_SPEED,
+        3,
+        10_000.0,
+        L,
+        pickup=3.0,
+        tank=18.0,
+        pull=35.0,
+        cell_cost=9.8,
     ),
     "railmotor": Engine(
         "Steam railmotor",
         1899,
-        0.75,
+        60 / KMH_PER_SPEED,
         3,
-        102_000.0,
+        19_000.0,
         L,
         pickup=2.5,
         tank=25.0,
         railcar=True,
-        pull=90.0,
+        pull=70.0,
+        cell_cost=9.8,
     ),
     "atlantic": Engine(
         "Atlantic express",
         1900,
-        1.5,
-        4,
-        315_000.0,
+        140 / KMH_PER_SPEED,
+        5,
+        146_000.0,
         X,
         pickup=10.0,
         tank=50.0,
         pull=150.0,
+        cell_cost=9.2,
         fare=2.0,
     ),
     "interurban": Engine(
-        "Interurban car", 1902, 0.9, 2, 8_500.0, L, ELECTRIC, pickup=1.5, railcar=True, pull=95.0
+        "Interurban car",
+        1902,
+        90 / KMH_PER_SPEED,
+        2,
+        17_000.0,
+        L,
+        ELECTRIC,
+        pickup=1.5,
+        railcar=True,
+        pull=75.0,
+        cell_cost=12.0,
     ),
     "mallet": Engine(
-        "Mallet articulated", 1905, 0.6, 6, 287_000.0, H, pickup=40.0, tank=50.0, pull=195.0
+        "Mallet articulated",
+        1905,
+        50 / KMH_PER_SPEED,
+        6,
+        52_000.0,
+        H,
+        pickup=40.0,
+        tank=50.0,
+        pull=195.0,
+        cell_cost=15.7,
     ),
     "pacific": Engine(
-        "Pacific engine", 1910, 1.0, 5, 180_000.0, G, pickup=9.0, tank=50.0, pull=100.0
+        "Pacific engine",
+        1910,
+        130 / KMH_PER_SPEED,
+        5,
+        69_000.0,
+        G,
+        pickup=9.0,
+        tank=50.0,
+        pull=100.0,
+        cell_cost=13.1,
     ),
     "boxcab": Engine(
-        "Boxcab electric", 1925, 1.6, 5, 108_000.0, G, ELECTRIC, pickup=6.0, pull=100.0
+        "Boxcab electric",
+        1925,
+        120 / KMH_PER_SPEED,
+        5,
+        49_000.0,
+        G,
+        ELECTRIC,
+        pickup=6.0,
+        pull=150.0,
+        cell_cost=12.0,
     ),
     "railbus": Engine(
         "Railbus",
         1931,
-        1.0,
+        90 / KMH_PER_SPEED,
         3,
-        819_000.0,
+        57_000.0,
         L,
         DIESEL,
         pickup=2.0,
         tank=60.0,
         railcar=True,
-        pull=190.0,
+        pull=155.0,
+        cell_cost=13.5,
     ),
     "suburban": Engine(
         "Suburban electric unit",
         1932,
-        1.3,
+        100 / KMH_PER_SPEED,
         3,
-        90_000.0,
+        44_000.0,
         L,
         ELECTRIC,
         pickup=1.5,
         railcar=True,
-        pull=190.0,
+        pull=155.0,
+        cell_cost=10.0,
     ),
     "streamliner": Engine(
         "Streamliner",
         1935,
-        2.3,
-        5,
-        5_798_000.0,
+        160 / KMH_PER_SPEED,
+        6,
+        434_000.0,
         X,
         pickup=8.0,
         tank=60.0,
         pull=380.0,
+        cell_cost=11.6,
         fare=2.0,
     ),
-    "ty2": Engine("Ty2 2-10-0", 1939, 0.65, 6, 1_199_000.0, H, pickup=38.0, tank=55.0, pull=313.0),
+    "ty2": Engine(
+        "Ty2 2-10-0",
+        1939,
+        80 / KMH_PER_SPEED,
+        6,
+        123_000.0,
+        H,
+        pickup=38.0,
+        tank=55.0,
+        pull=313.0,
+        cell_cost=17.0,
+    ),
     "big_boy": Engine(
-        "Big articulated", 1940, 0.7, 7, 1_756_000.0, H, pickup=35.0, tank=60.0, pull=365.0
+        "Big articulated",
+        1940,
+        90 / KMH_PER_SPEED,
+        7,
+        157_000.0,
+        H,
+        pickup=35.0,
+        tank=60.0,
+        pull=365.0,
+        cell_cost=18.3,
     ),
     "mikado": Engine(
-        "Mikado 2-8-2", 1944, 1.2, 6, 1_180_000.0, G, pickup=8.0, tank=60.0, pull=190.0
+        "Mikado 2-8-2",
+        1944,
+        100 / KMH_PER_SPEED,
+        6,
+        107_000.0,
+        G,
+        pickup=8.0,
+        tank=60.0,
+        pull=190.0,
+        cell_cost=13.1,
     ),
     "diesel_railcar": Engine(
         "Diesel railcar",
         1947,
-        1.3,
+        110 / KMH_PER_SPEED,
         3,
-        1_331_000.0,
+        69_000.0,
         L,
         DIESEL,
         pickup=2.0,
         tank=80.0,
         railcar=True,
-        pull=190.0,
-        burn_share=0.8,
+        pull=155.0,
+        cell_cost=13.5,
     ),
     "mixed_diesel": Engine(
         "Mixed-traffic diesel",
         1950,
-        1.3,
+        120 / KMH_PER_SPEED,
         6,
-        895_000.0,
+        108_000.0,
         G,
         DIESEL,
         pickup=7.0,
         tank=100.0,
-        pull=190.0,
+        pull=220.0,
+        cell_cost=18.0,
     ),
     "express": Engine(
-        "Universal electric", 1958, 2.4, 7, 3_399_000.0, G, ELECTRIC, pickup=5.0, pull=335.0
+        "Universal electric",
+        1958,
+        140 / KMH_PER_SPEED,
+        7,
+        141_000.0,
+        G,
+        ELECTRIC,
+        pickup=5.0,
+        pull=335.0,
+        cell_cost=8.0,
     ),
     "heavy_diesel": Engine(
-        "Heavy diesel", 1960, 0.9, 8, 5_019_000.0, H, DIESEL, pickup=30.0, tank=100.0, pull=635.0
+        "Heavy diesel",
+        1960,
+        100 / KMH_PER_SPEED,
+        8,
+        240_000.0,
+        H,
+        DIESEL,
+        pickup=30.0,
+        tank=100.0,
+        pull=635.0,
+        cell_cost=23.9,
     ),
     "emu": Engine(
         "Electric multiple unit",
         1961,
-        1.8,
+        110 / KMH_PER_SPEED,
         4,
-        762_000.0,
+        100_000.0,
         L,
         ELECTRIC,
         pickup=1.2,
         railcar=True,
-        pull=365.0,
+        pull=290.0,
+        cell_cost=8.0,
     ),
     "sm42": Engine(
-        "SM42 shunter", 1963, 1.5, 3, 1_055_000.0, L, DIESEL, pickup=2.0, tank=90.0, pull=130.0
+        "SM42 shunter",
+        1963,
+        90 / KMH_PER_SPEED,
+        3,
+        79_000.0,
+        L,
+        DIESEL,
+        pickup=2.0,
+        tank=90.0,
+        pull=240.0,
+        cell_cost=15.0,
     ),
     "bullet": Engine(
-        "Bullet train", 1964, 3.5, 6, 9_463_000.0, X, ELECTRIC, pickup=7.0, pull=640.0, fare=2.0
+        "Bullet train",
+        1964,
+        210 / KMH_PER_SPEED,
+        7,
+        458_000.0,
+        X,
+        ELECTRIC,
+        pickup=7.0,
+        pull=640.0,
+        cell_cost=8.0,
+        fare=2.0,
     ),
     "universal_diesel": Engine(
         "Universal diesel",
         1971,
-        1.75,
+        120 / KMH_PER_SPEED,
         7,
-        3_966_000.0,
+        160_000.0,
         G,
         DIESEL,
         pickup=6.0,
         tank=120.0,
-        pull=335.0,
+        pull=400.0,
+        cell_cost=23.0,
     ),
     "sprinter": Engine(
         "Sprinter unit",
         1981,
-        1.6,
+        120 / KMH_PER_SPEED,
         3,
-        2_665_000.0,
+        88_000.0,
         L,
         DIESEL,
         pickup=2.0,
         tank=100.0,
         railcar=True,
-        pull=275.0,
+        pull=240.0,
+        cell_cost=18.0,
     ),
     "high_speed": Engine(
         "High-speed electric",
         1985,
-        5.0,
+        300 / KMH_PER_SPEED,
         8,
-        30_791_000.0,
+        871_000.0,
         X,
         ELECTRIC,
         pickup=6.0,
         pull=820.0,
+        cell_cost=8.0,
         fare=2.0,
     ),
     "twin_diesel": Engine(
         "Twin-unit diesel",
         1988,
-        1.0,
+        100 / KMH_PER_SPEED,
         10,
-        13_488_000.0,
+        396_000.0,
         H,
         DIESEL,
         pickup=28.0,
         tank=150.0,
-        pull=1230.0,
+        pull=1_230.0,
+        cell_cost=30.0,
     ),
     "modern_electric": Engine(
-        "Modern electric", 1992, 3.2, 8, 10_426_000.0, G, ELECTRIC, pickup=4.0, pull=590.0
+        "Modern electric",
+        1992,
+        200 / KMH_PER_SPEED,
+        8,
+        369_000.0,
+        G,
+        ELECTRIC,
+        pickup=4.0,
+        pull=590.0,
+        cell_cost=8.0,
     ),
     "light_unit": Engine(
         "Light diesel unit",
         1998,
-        2.3,
+        120 / KMH_PER_SPEED,
         4,
-        8_456_000.0,
+        129_000.0,
         L,
         DIESEL,
         pickup=1.5,
         tank=120.0,
         railcar=True,
-        pull=365.0,
-        burn_share=0.8,
+        pull=320.0,
+        cell_cost=18.0,
     ),
     "modern_unit": Engine(
         "Modern electric unit",
         2001,
-        2.7,
+        160 / KMH_PER_SPEED,
         4,
-        1_143_000.0,
+        161_000.0,
         L,
         ELECTRIC,
         pickup=1.0,
         railcar=True,
-        pull=365.0,
+        pull=320.0,
+        cell_cost=8.0,
     ),
     "modern_diesel": Engine(
         "Modern diesel",
         2002,
-        2.3,
+        140 / KMH_PER_SPEED,
         8,
-        10_491_000.0,
+        327_000.0,
         G,
         DIESEL,
         pickup=5.0,
         tank=160.0,
-        pull=590.0,
+        pull=700.0,
+        cell_cost=24.0,
     ),
     "maglev": Engine(
         "Maglev",
         2002,
         500.0 / KMH_PER_SPEED,
         10,
-        10_000_000.0,
+        1_000_000.0,
         X,
         MAGLEV,
         pickup=5.0,
         pull=1000.0,
+        cell_cost=8.0,
         fare=10.0,
     ),
     "super_diesel": Engine(
         "Super-heavy diesel",
         2039,
-        1.1,
+        110 / KMH_PER_SPEED,
         12,
-        26_678_000.0,
+        570_000.0,
         H,
         DIESEL,
         pickup=25.0,
         tank=200.0,
-        pull=1475.0,
-        burn_share=0.8,
+        pull=1_475.0,
+        cell_cost=28.8,
     ),
 }
 

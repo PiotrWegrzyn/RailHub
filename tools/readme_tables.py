@@ -14,7 +14,7 @@ from pathlib import Path
 
 import numpy as np
 
-from railroads.catalogue import BuildingHelp, EngineHelp, building_help, engine_help, fuel_use
+from railroads.catalogue import BuildingHelp, EngineHelp, building_help, engine_help, running_cost
 from railroads.sim.breeding import breeding_of
 from railroads.sim.clock import END_YEAR, START_YEAR
 from railroads.sim.goods import BONUS_PART, TRAVELLERS, WIRED, Good, Need, freight_of
@@ -127,7 +127,7 @@ def engine_row(row: EngineHelp) -> str:
         f"{engine.pickup:g} s",
         f"{engine.cars} + dining car" if engine.express else str(engine.cars),
         dollars(engine.price),
-        fuel_use(engine).removesuffix(" a cell"),
+        running_cost(engine).removesuffix(" a cell"),
         f"{engine.tank:.0f} cells" if engine.tank else "-",
         _origins(row),
     ]
@@ -137,7 +137,7 @@ def engine_row(row: EngineHelp) -> str:
 def engines_table() -> list[str]:
     head = (
         "| Engine | Class | On sale | For sale from | Power | Speed | To full speed | Cars | Price |"
-        " Burns a cell | Range | Drawn after |"
+        " Costs a cell | Range | Drawn after |"
     )
     return [head, "|" + "---|" * 12] + [engine_row(row) for row in engine_help()]
 
