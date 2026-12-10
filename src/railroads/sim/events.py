@@ -12,9 +12,8 @@ goods up want so many times as much of each need in its `wants` (of every other 
 times as much, for RISERS only), in homes only if it is `homes_only`, and of a need of one kind
 of building its `kind_wants`; a kind of building wants some needs only while one lasts
 (`adds`), as ports want guns in a war, which boost what they make. Goods can be made less of
-(`makes`) and earn more (`prices`, the diesel fuel trains burn too), passengers and mail come
-and go more or less (`travels`), homes want more electricity and it costs more
-(`electricity_use`, `electricity_price`), and passengers getting off in the town of St Peter's
+(`makes`) and earn more (`prices`), passengers and mail come
+and go more or less (`travels`), and passengers getting off in the town of St Peter's
 earn `pilgrims` times as much for PILGRIM_MONTHS from the event's news, which comes in its
 `month`. One `east_only` happens only on maps in the old Eastern Bloc
 (EASTERN_BLOC). A war (`war`) also makes the military grow WAR_GROWTH times as fast.
@@ -63,8 +62,6 @@ class Event:
     makes: Mapping[Good, float] = field(default_factory=dict)
     prices: Mapping[Good, float] = field(default_factory=dict)
     travels: Mapping[Good, float] = field(default_factory=dict)
-    electricity_use: float = 1.0
-    electricity_price: float = 1.0
     # The month its news comes in, January as 0; it changes nothing by year.
     month: int = 0
     # How many times as much passengers getting off in the town of St Peter's earn for
@@ -117,7 +114,6 @@ EVENTS = (
         "candles; churches, theatres and palaces still burn them.",
         wants={Need.WAX: 0.0},
         homes_only=True,
-        electricity_use=1.2,
     ),
     Event(
         1914,
@@ -140,7 +136,6 @@ EVENTS = (
         "Radio",
         "Broadcasting begins. People hear the news at home, and buy fewer papers.",
         wants={Need.NEWSPAPERS: 0.85},
-        electricity_use=1.2,
     ),
     Event(
         1929,
@@ -182,8 +177,6 @@ EVENTS = (
         "A television in every living room: fewer papers, more appliances, and power stations "
         "working hard every evening.",
         wants={Need.NEWSPAPERS: 0.5, Need.APPLIANCES: 1.3},
-        electricity_use=1.5,
-        electricity_price=1.25,
     ),
     Event(
         1973,
@@ -358,17 +351,6 @@ def travel_factor(good: Good, year: int) -> float:
 
 
 @cache
-def electricity_use(year: int) -> float:
-    """How many times as much electricity homes and factories use in a year."""
-    return _product(year, False, "electricity_use")
-
-
-@cache
-def electricity_price(year: int) -> float:
-    """How many times as much electricity costs in a year."""
-    return _product(year, False, "electricity_price")
-
-
 @cache
 def orders_ended(kind: BuildingKind, year: int) -> bool:
     """Whether supply levels no longer put up a kind of building by a year."""

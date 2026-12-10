@@ -1,6 +1,9 @@
 """Power plants (railroads.sim.growth puts them up once a year): coal ones from the third era,
-diesel ones from the fifth and gas ones from the sixth (railroads.sim.tiles.KIND_ERAS), each burning its fuel and making electricity for the map
-(railroads.sim.fuel_market). Whenever the plants standing would make less than the map's
+diesel ones from the fifth and gas ones from the sixth (railroads.sim.tiles.KIND_ERAS), each burning its fuel (PLANT_FUEL) and
+making electricity, which they hand out by wire to the buildings around them as heating
+(railroads.sim.goods.WIRED). Homes and factories want ELECTRICITY_PER_POINT of it a month for each
+of their points times the share of them electrified, which grows by year from none at the start
+of ELECTRIFICATION to all at its end. Whenever the plants standing would make less than the map's
 electrified homes and factories want, one more goes up, at most one a year, the first of each kind
 as soon as it opens: by whichever of the
 PLANT_TOWNS biggest towns with none within PLANT_APART cells has the most fuel made within FUEL_REACH
@@ -11,13 +14,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 from railroads.sim.constructions import Building, BuildingKind
-from railroads.sim.fuel_market import (
-    ELECTRICITY_PER_POINT,
-    PLANT_FUEL,
-    POWER_PLANT_OUTPUT,
-    electrified,
-)
-from railroads.sim.goods import FITS, MAKES
+from railroads.sim.goods import FITS, MAKES, PLANT_BURNS, POWER_PLANT_OUTPUT, Need
 from railroads.sim.grids import Cell, flat_within
 from railroads.sim.points import Points
 from railroads.sim.tiles import era_come, kind_era
@@ -25,6 +22,9 @@ from railroads.sim.tiles import era_come, kind_era
 if TYPE_CHECKING:
     from railroads.sim.growth import Growth
 
+PLANT_FUEL: dict[BuildingKind, Need] = {kind: need for kind, (need, _) in PLANT_BURNS.items()}
+ELECTRICITY_PER_POINT = 10.0
+ELECTRIFICATION = (1880, 2030)
 PLANT_APART = 6
 FUEL_REACH = 10
 # How far from its town a new plant looks for a free cell, and how many of the biggest towns
@@ -41,6 +41,12 @@ def powered_points(growth: Growth) -> float:
         if points in (Points.POPULATION, Points.INDUSTRY):
             total += float(count.sum()) * value
     return total
+
+
+def electrified(year: int) -> float:
+    """The share of the map's homes and factories that use electricity in a year."""
+    first, last = ELECTRIFICATION
+    return min(1.0, max(0.0, (year - first) / (last - first)))
 
 
 def electricity_wanted(growth: Growth) -> float:

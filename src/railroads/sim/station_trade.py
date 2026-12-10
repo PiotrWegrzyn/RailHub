@@ -34,7 +34,6 @@ from railroads.sim.goods import (
 from railroads.sim.grids import Cell, FloatArray, Within, flat_within_any
 from railroads.sim.ladders import PASSENGERS_PER_POINT
 from railroads.sim.points import Points
-from railroads.sim.power_plants import powered_points
 from railroads.sim.reach import ring_starts
 from railroads.sim.station_goods import StationGoods
 from railroads.sim.steps import Steps, finish
@@ -143,7 +142,6 @@ class StationTrade:
             goods = railway.station_goods(station)
             for good, amount in gathered.items():
                 goods.stockpile[good] = goods.stockpile.get(good, 0.0) + amount
-        railway.fuel_month(trade, powered_points(self._growth))
         for station, handed_for in trade.handed_for.items():
             demand = railway.station_demand(station)
             for (need, _), amount in handed_for.items():

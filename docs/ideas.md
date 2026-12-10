@@ -65,3 +65,12 @@ modern metros and ETCS level 3, a train follows the one ahead at its own braking
 wherever that ends, so the same line carries more trains. It would come with an era, as
 technology takes micromanagement off the player over time, and a train waiting would still say
 which train it waits for. Raised on 2026-12-05.
+
+## Fuel from the player's own stations
+
+Trains once took coal, logs or diesel fuel out of the stockpile of the station they set off from,
+cheaper than at retail, and electricity from the player's own power plants at a fifth of the
+price, on a fuel market whose prices moved with demand against supply. Taken out in 0.5.586 for a
+set running cost a cell for every engine, as the game was complicated enough. It could come back
+as a discount on that running cost for a train setting off from a station that holds its fuel.
+Raised on 2026-12-10.

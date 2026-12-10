@@ -74,10 +74,6 @@ def changes_of(event: Event) -> tuple[str, ...]:
     lines += [f"{good.value.capitalize()} made {_percent(f)}" for good, f in event.makes.items()]
     lines += [f"{good.value.capitalize()} earns {_percent(f)}" for good, f in event.prices.items()]
     lines += [f"{good.value.capitalize()} {_percent(f)}" for good, f in event.travels.items()]
-    if event.electricity_use != 1:
-        lines.append(f"Electricity wanted {_percent(event.electricity_use)}")
-    if event.electricity_price != 1:
-        lines.append(f"Electricity costs {_percent(event.electricity_price)}")
     if event.pilgrims != 1:
         lines.append(
             f"Passengers getting off in the town of St Peter's earn {_percent(event.pilgrims)} "

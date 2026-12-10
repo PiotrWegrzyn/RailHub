@@ -19,7 +19,6 @@ from railroads.kept import Fresh
 from railroads.sim.amounts import EPSILON
 from railroads.sim.demand import StationDemand
 from railroads.sim.finance import TRAIN_RESALE
-from railroads.sim.fuel_market import fuel_of
 from railroads.sim.goods import GENERAL_GOODS, General, Good, Mix, choices, freight_of, without_good
 from railroads.sim.grids import Cell
 from railroads.sim.railway import Railway, Ride
@@ -709,7 +708,7 @@ class TrainsWindow:
                 tip(
                     "\n".join(
                         [
-                            engine_summary(ENGINES[name], railway.fuel_cost(name)),
+                            engine_summary(ENGINES[name]),
                             *wagons_note(railway, name),
                             "As many as the cash allows, in the order bought",
                         ]
@@ -1550,15 +1549,13 @@ def speed_share(railway: Railway, train: Train, tonnes: float) -> float:
 
 def draw_tonnage(railway: Railway, train: Train) -> None:
     """What a train's cars weigh now against the most its engine pulls, how fast that lets it
-    run and how much fuel it burns."""
+    run."""
     most = railway.max_pull(train.engine)
     imgui.text_disabled(f"{tonnes_text(train.tonnes)} / {tonnes_text(most)} t")
     tip(
         f"What its cars weigh now, against the most its engine pulls;\nit runs at "
         f"{railway.pull(train):.0%} of its top speed, "
         f"{speed_share(railway, train, most):.0%} pulling the most"
-        f"\nIt burns {railway.burn(train):.2g} {fuel_of(ENGINES[train.engine]).value} a cell, "
-        f"{railway.burn(train) / ENGINES[train.engine].burn:.0%} of what it burns half loaded"
     )
 
 
@@ -1620,9 +1617,7 @@ def upgrade_menu(railway: Railway, train: Train) -> None:
         if imgui.selectable(f"This train  {dollars(price)}##one{name}", False)[0]:
             railway.swap_engine(train, name)
         imgui.end_disabled()
-        summary = "\n".join(
-            [engine_summary(engine, railway.fuel_cost(name)), *wagons_note(railway, name)]
-        )
+        summary = "\n".join([engine_summary(engine), *wagons_note(railway, name)])
         tip(summary, disabled=True)
         if len(alike) > 1:
             prices = [railway.swap_price(t, name) for t in alike]

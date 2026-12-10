@@ -301,7 +301,6 @@ class App:
                 growth.population(),
                 railway.first_year,
                 railway.finances,
-                railway.fuel,
                 self.game.goal,
                 railway.tiles,
                 self.game.anger,
