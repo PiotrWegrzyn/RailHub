@@ -15,7 +15,7 @@ import itertools
 import math
 import time
 from collections import deque
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, replace
 from enum import Enum
 from functools import cache
@@ -14235,15 +14235,17 @@ def _far_sight(matrix_key: tuple[float, float, float, float]) -> _Sight:
     return _Sight.of(np.array(matrix_key, dtype=np.float64).reshape(2, 2), DETAIL * SCALE)
 
 
-def far_pictures(matrix_key: tuple[float, float, float, float], look: object) -> list[Sprite]:
-    """A look every way round as train_sprites puts it on its sheet, each with its own outline,
-    which is the sheet's: the margin round each model keeps outlines apart."""
+def far_pictures(matrix_key: tuple[float, float, float, float], look: object) -> Iterator[Sprite]:
+    """A look every way round as train_sprites puts it on its sheet, drawn one at a time as they
+    are taken, each with its own outline, which is the sheet's: the margin round each model keeps
+    outlines apart."""
     with without_fine():
         model = MODELS[look]()
-    pictures = _pictures(model, _far_sight(matrix_key))
-    for picture in pictures:
+    faces, sight = _Faces.of(model), _far_sight(matrix_key)
+    for index in range(HEADINGS):
+        picture = _picture(faces, sight, 2 * math.pi * index / HEADINGS)
         outline_drawing(picture.image)
-    return pictures
+        yield picture
 
 
 # How wide the sheet of looks drawn as they are wanted is, in pixels: as wide as train_sprites'
@@ -14267,6 +14269,8 @@ class GrownTrainSprites:
         self._x = self._y = self._row = 0
         self._ahead = deque(look for look in MODELS if generation_of(look) is None)
         self._generations: set[int] = set()
+        # The look being drawn ahead, with the pictures of it drawn and those to come.
+        self._drawing: tuple[object, list[Sprite], Iterator[Sprite]] | None = None
         for look in looks:
             self.draw(look)
 
@@ -14292,7 +14296,11 @@ class GrownTrainSprites:
         if generation is not None and generation not in self._generations:
             self._generations.add(generation)
             self._ahead.extend(other for other in MODELS if generation_of(other) == generation)
-        for index, picture in enumerate(far_pictures(self._matrix_key, look)):
+        self._put(look, far_pictures(self._matrix_key, look))
+
+    def _put(self, look: object, pictures: Iterable[Sprite]) -> None:
+        """Puts a look's pictures every way round on the picture."""
+        for index, picture in enumerate(pictures):
             w, h = picture.image.size
             if self._x + w > SHEET_WIDTH:
                 self._x, self._y, self._row = 0, self._y + self._row + 1, 0
@@ -14308,7 +14316,19 @@ class GrownTrainSprites:
             self._row = max(self._row, h)
 
     def draw_ahead(self, until: float) -> None:
-        """Draws looks not wanted yet, one after another while time.perf_counter() is before
-        `until`."""
-        while self._ahead and time.perf_counter() < until:
-            self.draw(self._ahead.popleft())
+        """Draws looks not wanted yet, one picture after another while time.perf_counter() is
+        before `until`, going on with a look half drawn from where it was left."""
+        while (self._drawing or self._ahead) and time.perf_counter() < until:
+            if self._drawing is None:
+                look = self._ahead.popleft()
+                if not self.has(look):
+                    self._drawing = (look, [], far_pictures(self._matrix_key, look))
+                continue
+            look, drawn, coming = self._drawing
+            picture = next(coming, None)
+            if picture is not None:
+                drawn.append(picture)
+                continue
+            self._drawing = None
+            if not self.has(look):
+                self._put(look, drawn)

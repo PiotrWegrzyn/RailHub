@@ -27,8 +27,9 @@ by where its foot is."""
 
 import ctypes
 import math
+import time
 from collections import OrderedDict
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
 import numpy as np
@@ -579,6 +580,9 @@ class _Pages:
         self._places: dict[int, tuple[int, int, int]] = {}
         self._x = self._y = self._row = 0
 
+    def has(self, sprite: int) -> bool:
+        return sprite in self._places
+
     def place(self, sprite: int) -> tuple[int, int, int]:
         """The page a sprite is on and where it starts there, putting it on one first."""
         found = self._places.get(sprite)
@@ -737,6 +741,21 @@ class StandShader:
         self._stand_sprites(laid, span, scale, inputs, laid.under, len(laid.sprite), region)
         return [self._finished(box) for box in parts or ((0, 0, span, span),)]
 
+    def unpack(self, chunk: tuple[int, int], scale: int, scenery: Scenery, until: float) -> bool:
+        """Puts the sprites standing in a chunk on the pages they are drawn from, one after
+        another while time.perf_counter() is before `until`, one at least, so `stand` need not
+        unpack them all at once; returns whether all of them are there."""
+        pages = self.pages(sheet_for(scale))
+        sheet = pages.sheet
+        times = scale // sheet_for(scale)
+        laid = standing(scenery, sheet.sizes, sheet.anchors, chunk, scale, times)
+        missing = [one for one in np.unique(laid.sprite).tolist() if not pages.has(one)]
+        for placed, sprite in enumerate(missing, start=1):
+            pages.place(sprite)
+            if time.perf_counter() >= until:
+                return placed == len(missing)
+        return True
+
     def pages(self, density: int) -> _Pages:
         """The pages of the sheet drawn at `density`, loading it the first time, and letting go
         of the sheets used longest ago beyond SHEETS_KEPT."""
@@ -771,18 +790,19 @@ class StandShader:
             "page": ("1i", (0,)),
             "relief": ("1i", (1,)),
         }
-        for start, count, texture in runs:
-            self._draw(
-                FrameBuffer(self._made.framebuffer, (span, span)),
-                (0, 0, span, span),
-                self._programs.sprite,
-                uniforms,
-                (texture, inputs.relief),
-                self._sprites,
-                (start, count),
-                (GL_FUNC_ADD, GL_ONE, GL_ONE_MINUS_SRC_ALPHA),
-                region,
-            )
+        start, count, texture = runs[0]
+        self._draw(
+            FrameBuffer(self._made.framebuffer, (span, span)),
+            (0, 0, span, span),
+            self._programs.sprite,
+            uniforms,
+            (texture, inputs.relief),
+            self._sprites,
+            (start, count),
+            (GL_FUNC_ADD, GL_ONE, GL_ONE_MINUS_SRC_ALPHA),
+            region,
+            runs[1:],
+        )
 
     def _lay_track(
         self, shapes: TrackShapes, span: int, inputs: ChunkInputs, region: Region | None
@@ -916,11 +936,13 @@ class StandShader:
         vertices: tuple[int, int],
         blend: tuple[int, int, int] | None,
         region: Region | None = None,
+        more: Sequence[tuple[int, int, int]] = (),
     ) -> None:
         """Draws `vertices` (first and count) of `geometry` as triangles with `program` into
         `viewport` of `target`, or the whole viewport without geometry, blended by `blend`
         (equation, source and destination factors) or over what is there; with `region` only
-        into those of its pixels."""
+        into those of its pixels. Then draws `more` of the geometry the same way, each run's
+        first vertex and count with another texture in place of the first of `inputs`."""
         saved = saved_gl_state()
         try:
             GL.glBindFramebuffer(GL.GL_FRAMEBUFFER, target.framebuffer)
@@ -939,6 +961,10 @@ class StandShader:
             else:
                 GL.glBindVertexArray(geometry.vao)
                 GL.glDrawArrays(GL_TRIANGLES, *vertices)
+                GL.glActiveTexture(GL.GL_TEXTURE0)
+                for start, count, texture in more:
+                    GL.glBindTexture(GL.GL_TEXTURE_2D, texture)
+                    GL.glDrawArrays(GL_TRIANGLES, start, count)
         finally:
             GL.glBlendEquation(GL_FUNC_ADD)
             GL.glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)

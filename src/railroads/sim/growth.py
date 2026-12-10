@@ -71,11 +71,11 @@ every few minutes.
 """
 
 from collections import Counter
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from itertools import pairwise
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Self
 
 import numpy as np
 import numpy.ma  # np.unique loads it on first use, which would stall the first month.
@@ -270,28 +270,56 @@ class _Place:
 
 
 @dataclass(frozen=True, slots=True, eq=False)
+class _Weighing:
+    """How several places each weigh rows of stacked points, the places weighing them alike once:
+    the rows each way of weighing takes, its weights (0 for a slot it doesn't use), and which
+    of these ways each place weighs them."""
+
+    rows: npt.NDArray[np.intp]
+    weights: FloatArray
+    way: npt.NDArray[np.intp]
+
+    @classmethod
+    def of(cls, places: Sequence[tuple[tuple[int, float], ...]]) -> Self:
+        """The weighing of places each by its rows and their weights, in order."""
+        ways = {terms: at for at, terms in enumerate(dict.fromkeys(places))}
+        slots = max((len(terms) for terms in ways), default=0) or 1
+        rows = np.zeros((len(ways), slots), dtype=np.intp)
+        weights = np.zeros((len(ways), slots))
+        for terms, at in ways.items():
+            for slot, (row, weight) in enumerate(terms):
+                rows[at, slot], weights[at, slot] = row, weight
+        return cls(rows, weights, np.array([ways[terms] for terms in places], dtype=np.intp))
+
+    def weigh(self, points: FloatArray) -> FloatArray:
+        """The points weighed each way, a row for each, given the stacked points in some cells;
+        added up slot by slot, as Growth._weighed adds them."""
+        weighed = self.weights[:, :1] * points[self.rows[:, 0]]
+        for slot in range(1, self.weights.shape[1]):
+            weighed = weighed + self.weights[:, slot : slot + 1] * points[self.rows[:, slot]]
+        return weighed
+
+
+@dataclass(frozen=True, slots=True, eq=False)
 class _Touched:
     """The places whose chances one kind of points changes, laid out to work out all their
     chances in a few cells at once (Growth._reckon_touched), the same sums in the same order as
-    Growth._reckon: their rows in the stacked chances and lands, the points they draw and shun
-    as rows of the stacked points with their weights (0 for a slot a place doesn't use), the
-    served points they breed by with their weights, base chance and what each served point
-    adds."""
+    Growth._reckon: their rows in the stacked chances and lands, how they weigh the points they
+    draw and shun and the served points they breed by (_Weighing), base chance and what each
+    served point adds."""
 
     places: tuple[_Place, ...]
     rows: npt.NDArray[np.intp]
     lands: npt.NDArray[np.intp]
-    served_by: npt.NDArray[np.intp]
-    served_weights: FloatArray
+    served: _Weighing
     spawn: FloatArray
     pull: FloatArray
     # 1 for the places whose breeding what draws and keeps them away scale (homes), else 0.
     pull_drawn: FloatArray
-    drawn_by: npt.NDArray[np.intp]
-    drawn_weights: FloatArray
+    drawn: _Weighing
+    # The places with points that keep them away, and how those weigh them.
     shunning: npt.NDArray[np.intp]
-    shunned_by: npt.NDArray[np.intp]
-    shunned_weights: FloatArray
+    shunned: _Weighing
 
 
 # The arrays Growth._stack lays out, left out of saves and laid out again as a game loads.
@@ -489,9 +517,10 @@ class Growth:
         breedings = [self._breeding(place) for place in self._places]
         draws = [self._terms(b.drawn_by, b.drawn_far) for b in breedings]
         shuns = [self._terms(b.shunned_by, b.shunned_far) for b in breedings]
-        drawn_slots = max((len(terms) for terms in draws), default=1) or 1
-        served_slots = max((len(self._served_by(b)) for b in breedings), default=1)
-        shunned_slots = max((len(terms) for terms in shuns), default=1) or 1
+        serves = [
+            tuple((kinds.index(points), weight) for points, weight in self._served_by(b).items())
+            for b in breedings
+        ]
         self._touched = {}
         for points in kinds:
             picked = [
@@ -502,41 +531,20 @@ class Growth:
                     for each in (b.drawn_by, b.drawn_far, b.shunned_by, b.shunned_far)
                 )
             ]
-            drawn_by = np.zeros((len(picked), drawn_slots), dtype=np.intp)
-            drawn_weights = np.zeros((len(picked), drawn_slots))
-            shunned_by = np.zeros((len(picked), shunned_slots), dtype=np.intp)
-            shunned_weights = np.zeros((len(picked), shunned_slots))
-            served_by = np.zeros((len(picked), served_slots), dtype=np.intp)
-            served_weights = np.zeros((len(picked), served_slots))
-            for at, row in enumerate(picked):
-                b = breedings[row]
-                for slot, (served, weight) in enumerate(self._served_by(b).items()):
-                    served_by[at, slot] = kinds.index(served)
-                    served_weights[at, slot] = weight
-                for slot, (drawn, weight) in enumerate(draws[row]):
-                    drawn_by[at, slot] = drawn
-                    drawn_weights[at, slot] = weight
-                for slot, (shunned, weight) in enumerate(shuns[row]):
-                    shunned_by[at, slot] = shunned
-                    shunned_weights[at, slot] = weight
+            shunning = [at for at, row in enumerate(picked) if shuns[row]]
             self._touched[points] = _Touched(
                 places=tuple(self._places[row] for row in picked),
                 rows=np.array(picked, dtype=np.intp),
                 lands=np.array([place_lands[row] for row in picked], dtype=np.intp),
-                served_by=served_by,
-                served_weights=served_weights,
+                served=_Weighing.of([serves[row] for row in picked]),
                 spawn=np.array([[breedings[row].spawn] for row in picked]).reshape(-1, 1),
                 pull=np.array([[breedings[row].pull] for row in picked]).reshape(-1, 1),
                 pull_drawn=np.array([[float(breedings[row].pull_drawn)] for row in picked]).reshape(
                     -1, 1
                 ),
-                drawn_by=drawn_by,
-                drawn_weights=drawn_weights,
-                shunning=np.array(
-                    [at for at, row in enumerate(picked) if shuns[row]], dtype=np.intp
-                ),
-                shunned_by=shunned_by,
-                shunned_weights=shunned_weights,
+                drawn=_Weighing.of([draws[row] for row in picked]),
+                shunning=np.array(shunning, dtype=np.intp),
+                shunned=_Weighing.of([shuns[picked[at]] for at in shunning]),
             )
 
     def _terms(
@@ -817,12 +825,22 @@ class Growth:
             for channel, weight in self._served_by(breeding).items()
         )
 
-    def _reckon(self, place: _Place, cells: npt.NDArray[np.intp]) -> None:
-        """Works out the ladder's chances in these cells afresh."""
+    def _reckon(
+        self,
+        place: _Place,
+        cells: npt.NDArray[np.intp],
+        kept: dict[tuple[tuple[int, float], ...], FloatArray] | None = None,
+    ) -> None:
+        """Works out the ladder's chances in these cells afresh; `kept` holds the doublings of
+        what draws ladders there worked out already, for ladders drawn alike in the same cells."""
         breeding = self._breeding(place)
-        drawing = self._weighed(self._terms(breeding.drawn_by, breeding.drawn_far), cells)
+        drawn = self._terms(breeding.drawn_by, breeding.drawn_far)
+        doublings = None if kept is None else kept.get(drawn)
+        if doublings is None:
+            doublings = np.log2(1 + self._weighed(drawn, cells))
+            if kept is not None:
+                kept[drawn] = doublings
         served = self._served_in(breeding, cells)
-        doublings = np.log2(1 + drawing)
         shunned = self._terms(breeding.shunned_by, breeding.shunned_far)
         place.chances[cells] = _on_land(
             breeding.spawn * (1 + doublings),
@@ -1047,9 +1065,10 @@ class Growth:
             was = first.land[cells] > 0
             first.land[cells] = land
             allowed = _allowed(first.cells, cells[(land > 0) & ~was], first.land)
+            doublings: dict[tuple[tuple[int, float], ...], FloatArray] = {}
             for place in places:
                 place.cells = allowed
-                self._reckon(place, cells)
+                self._reckon(place, cells, doublings)
                 place.highest = max(place.highest, float(place.chances[cells].max()))
 
     def reweigh_deposits(self, cells: FlatIndices) -> None:
@@ -1660,29 +1679,13 @@ class Growth:
         """Works out the chances of all the touched places in these cells afresh, as _reckon
         does each, and returns them, a row for each place."""
         nearby = self._nearby_all[:, cells]
-        weights = touched.drawn_weights
-        drawing = weights[:, :1] * nearby[touched.drawn_by[:, 0]]
-        for slot in range(1, weights.shape[1]):
-            drawing = drawing + weights[:, slot : slot + 1] * nearby[touched.drawn_by[:, slot]]
-        served_weights = touched.served_weights
-        served = served_weights[:, :1] * self._served_all[touched.served_by[:, :1], cells]
-        for slot in range(1, served_weights.shape[1]):
-            served = (
-                served
-                + served_weights[:, slot : slot + 1]
-                * self._served_all[touched.served_by[:, slot : slot + 1], cells]
-            )
-        doublings = np.log2(1 + drawing)
+        served = touched.served.weigh(self._served_all[:, cells])[touched.served.way]
+        doublings = np.log2(1 + touched.drawn.weigh(nearby))[touched.drawn.way]
         drawn = touched.pull_drawn
         kept_away = np.ones_like(doublings)
         if touched.shunning.size:
-            at = touched.shunning
-            weights = touched.shunned_weights[at]
-            shunned_by = touched.shunned_by[at]
-            shunned = weights[:, :1] * nearby[shunned_by[:, 0]]
-            for slot in range(1, weights.shape[1]):
-                shunned = shunned + weights[:, slot : slot + 1] * nearby[shunned_by[:, slot]]
-            kept_away[at] = _kept_away(shunned)
+            away = _kept_away(touched.shunned.weigh(nearby))
+            kept_away[touched.shunning] = away[touched.shunned.way]
         chances = _on_land(
             touched.spawn * (1 + doublings),
             touched.pull * served * (drawn * doublings + (1 - drawn)),
