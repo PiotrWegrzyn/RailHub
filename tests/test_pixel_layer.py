@@ -12,6 +12,7 @@ from railroads.sim.grids import SquareGrid
 from railroads.ui.pixel import layer as layer_module
 from railroads.ui.pixel.layer import (
     SETTLE_S,
+    UPLOAD_BUDGET_S,
     Parts,
     PixelLayer,
     blown_up,
@@ -363,3 +364,25 @@ def test_chunks_whose_finer_sheet_came_are_stood_again_and_the_rest_kept() -> No
     layer.restand((1, 2, 4, 12))
 
     assert layer._stale == {(*mountains, 12)}
+
+
+def test_a_chunk_waits_for_its_sprites_to_be_unpacked_before_its_texture_is_made() -> None:
+    world, _, plains = world_over_mountains()
+    layer = PixelLayer(world, threads=False)
+    layer.stand = Standing()
+    answers = iter([False, True])
+    asked: list[tuple] = []
+
+    def unpack(chunk: tuple[int, int], scale: int, scenery: object, until: float) -> bool:
+        asked.append((chunk, scale, until))
+        return next(answers)
+
+    layer.unpack = unpack
+
+    ready = [layer._unpacked(plains, 8, 1.0), layer._unpacked(plains, 8, 2.0)]
+
+    assert ready == [False, True]
+    assert asked == [
+        (plains, 8, 1.0 + UPLOAD_BUDGET_S),
+        (plains, 8, 2.0 + UPLOAD_BUDGET_S),
+    ]

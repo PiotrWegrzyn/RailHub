@@ -2,6 +2,7 @@
 
 import math
 from dataclasses import dataclass
+from functools import cached_property
 from typing import Self
 
 import numpy as np
@@ -65,8 +66,13 @@ class PixelProjection:
         x, y = np.asarray(x, dtype=np.float64), np.asarray(y, dtype=np.float64)
         return a * x + b * y - self.origin[0], c * x + d * y - self.origin[1]
 
+    @cached_property
+    def _back(self) -> FloatArray:
+        """The matrix that takes art pixels back to the plane."""
+        return np.linalg.inv(self.matrix)
+
     def to_plane(self, px: npt.ArrayLike, py: npt.ArrayLike) -> tuple[FloatArray, FloatArray]:
-        (a, b), (c, d) = np.linalg.inv(self.matrix)
+        (a, b), (c, d) = self._back
         px = np.asarray(px, dtype=np.float64) + self.origin[0]
         py = np.asarray(py, dtype=np.float64) + self.origin[1]
         return a * px + b * py, c * px + d * py

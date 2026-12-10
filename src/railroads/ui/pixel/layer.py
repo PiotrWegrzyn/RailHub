@@ -97,6 +97,13 @@ class Stand(Protocol):
     ) -> list[Texture]: ...
 
 
+class Unpack(Protocol):
+    """What unpacks the sprites standing in a chunk until a moment of time.perf_counter(), and
+    says whether all of them are (StandShader.unpack)."""
+
+    def __call__(self, chunk: ChunkKey, scale: int, scenery: Scenery, until: float) -> bool: ...
+
+
 type Rect = tuple[Vec2, Vec2]
 
 
@@ -201,6 +208,9 @@ class PixelLayer:
         # the scale it shows at, and its raised ground drawn finely, by the resolution it was
         # drawn at.
         self.stand: Stand | None = None
+        # What unpacks the sprites a chunk's texture is made from, a frame's share at a time, where
+        # they are unpacked as they are wanted (StandShader.unpack).
+        self.unpack: Unpack | None = None
         self._tracks: OrderedDict[tuple[int, int, int], Rgba] = OrderedDict()
         self._grounds: dict[tuple[int, int, int], Rgba] = {}
         # The sheets of sprites here when chunks were last stood (sheet.drawn_densities).
@@ -302,6 +312,8 @@ class PixelLayer:
                 late = uploaded and time.perf_counter() - now > UPLOAD_BUDGET_S
                 if drawn not in kept:
                     self._ask(drawn, now)
+                if drawn in kept and not late and not self._unpacked(chunk, scale, now):
+                    uploaded = late = True
                 if drawn in kept and not late:
                     texture = self._upload(chunk, scale, fine, wanted)
                     self._stale.discard(key)
@@ -323,6 +335,13 @@ class PixelLayer:
         if not self._painter.threaded and not waiting:
             self._painter.work_once(now)
         return complete and not self._painter.waiting()
+
+    def _unpacked(self, chunk: ChunkKey, scale: int, now: float) -> bool:
+        """Whether the sprites a chunk's texture is made from are all unpacked, unpacking some
+        while the frame, begun at `now`, has not spent UPLOAD_BUDGET_S."""
+        if self.stand is None or self.unpack is None:
+            return True
+        return self.unpack(chunk, scale, self.world.scenery, now + UPLOAD_BUDGET_S)
 
     def _let_go(self, shown: set[int]) -> None:
         """Lets go of the textures, and parts of them, shown longest ago while they take more

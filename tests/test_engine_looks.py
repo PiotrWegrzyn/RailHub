@@ -8,7 +8,12 @@ from railroads.sim.grids import HexGrid
 from railroads.sim.trains import ENGINE_LENGTHS, GENERATIONS, Car, Power, Train
 from railroads.sim.trains import ENGINES as ROSTER
 from railroads.ui.pixel.projection import PixelProjection
-from railroads.ui.pixel.train_layer import TrainLayer, engine_picture
+from railroads.ui.pixel.train_layer import (
+    TrainLayer,
+    engine_looks,
+    engine_picture,
+    shown_heading,
+)
 from railroads.ui.pixel.train_scale import COUPLING, SCALE
 from railroads.ui.pixel.trains import (
     AHEAD,
@@ -17,7 +22,10 @@ from railroads.ui.pixel.trains import (
     MODELS,
     Look,
     engine_look,
+    fine_pictures,
+    page_of,
     train_sprites,
+    turned,
 )
 from railroads.ui.pixel.wagons import PLANE_PARTS, car_half
 
@@ -394,3 +402,20 @@ def test_a_set_drawn_ahead_of_the_roster_has_coaches_in_its_own_colours(streak: 
 
     leading = {face.color for face in CARS[streak].model().faces}
     assert {face.color for face in coach.faces} & leading
+
+
+def test_an_engine_pictured_from_looks_drawn_already_is_the_same_picture() -> None:
+    projection = PixelProjection.of(HexGrid(rows=10, cols=10, km_per_cell=2.0), 0.0, 1.0)
+    sprites = train_sprites(sheet_key())
+    key = tuple(float(v) for v in projection.matrix.ravel())
+    index = turned(shown_heading(projection.matrix))
+    drawn = {}
+    for look in engine_looks("pacific"):
+        pixels, spots = page_of(fine_pictures(key, look, 2), 512)
+        x, y, w, h, *anchor = spots[index]
+        drawn[look] = (pixels[y : y + h, x : x + w], tuple(anchor))
+
+    from_drawn = engine_picture(sprites, projection.matrix, "pacific", 2, drawn=drawn)
+
+    assert len(drawn) == 2
+    assert np.array_equal(from_drawn, engine_picture(sprites, projection.matrix, "pacific", 2))
