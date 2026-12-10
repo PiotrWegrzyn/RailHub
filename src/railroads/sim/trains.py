@@ -510,7 +510,7 @@ class Engine:
     fare: float = 1.0
     # What it costs to run a cell, in dollars, whatever it pulls and whenever it runs: a light
     # engine about three quarters of what the general engine of its era and fuel costs, an
-    # electric $12 in the fifth era, $10 in the sixth and $8 from the seventh.
+    # electric $8 in the fifth era, $10 in the sixth and $12 from the seventh, as its trains grow.
     cell_cost: float = 0.0
 
     @property
@@ -760,13 +760,13 @@ ENGINES: dict[str, Engine] = {
         1902,
         90 / KMH_PER_SPEED,
         2,
-        17_000.0,
+        25_000.0,
         L,
         ELECTRIC,
         pickup=1.5,
         railcar=True,
         pull=75.0,
-        cell_cost=12.0,
+        cell_cost=8.0,
     ),
     "mallet": Engine(
         "Mallet articulated",
@@ -797,12 +797,12 @@ ENGINES: dict[str, Engine] = {
         1925,
         120 / KMH_PER_SPEED,
         5,
-        49_000.0,
+        98_000.0,
         G,
         ELECTRIC,
         pickup=6.0,
         pull=150.0,
-        cell_cost=12.0,
+        cell_cost=8.0,
     ),
     "railbus": Engine(
         "Railbus",
@@ -823,7 +823,7 @@ ENGINES: dict[str, Engine] = {
         1932,
         100 / KMH_PER_SPEED,
         3,
-        44_000.0,
+        53_000.0,
         L,
         ELECTRIC,
         pickup=1.5,
@@ -912,12 +912,12 @@ ENGINES: dict[str, Engine] = {
         1958,
         140 / KMH_PER_SPEED,
         7,
-        141_000.0,
+        188_000.0,
         G,
         ELECTRIC,
         pickup=5.0,
         pull=335.0,
-        cell_cost=8.0,
+        cell_cost=12.0,
     ),
     "heavy_diesel": Engine(
         "Heavy diesel",
@@ -943,7 +943,7 @@ ENGINES: dict[str, Engine] = {
         pickup=1.2,
         railcar=True,
         pull=290.0,
-        cell_cost=8.0,
+        cell_cost=12.0,
     ),
     "sm42": Engine(
         "SM42 shunter",
@@ -963,12 +963,12 @@ ENGINES: dict[str, Engine] = {
         1964,
         210 / KMH_PER_SPEED,
         7,
-        458_000.0,
+        611_000.0,
         X,
         ELECTRIC,
         pickup=7.0,
         pull=640.0,
-        cell_cost=8.0,
+        cell_cost=12.0,
         fare=2.0,
     ),
     "universal_diesel": Engine(
@@ -1003,12 +1003,12 @@ ENGINES: dict[str, Engine] = {
         1985,
         300 / KMH_PER_SPEED,
         8,
-        871_000.0,
+        1_162_000.0,
         X,
         ELECTRIC,
         pickup=6.0,
         pull=820.0,
-        cell_cost=8.0,
+        cell_cost=12.0,
         fare=2.0,
     ),
     "twin_diesel": Engine(
@@ -1029,12 +1029,12 @@ ENGINES: dict[str, Engine] = {
         1992,
         200 / KMH_PER_SPEED,
         8,
-        369_000.0,
+        492_000.0,
         G,
         ELECTRIC,
         pickup=4.0,
         pull=590.0,
-        cell_cost=8.0,
+        cell_cost=12.0,
     ),
     "light_unit": Engine(
         "Light diesel unit",
@@ -1061,7 +1061,7 @@ ENGINES: dict[str, Engine] = {
         pickup=1.0,
         railcar=True,
         pull=320.0,
-        cell_cost=8.0,
+        cell_cost=12.0,
     ),
     "modern_diesel": Engine(
         "Modern diesel",
@@ -1081,12 +1081,12 @@ ENGINES: dict[str, Engine] = {
         2002,
         500.0 / KMH_PER_SPEED,
         10,
-        1_000_000.0,
+        2_500_000.0,
         X,
         MAGLEV,
         pickup=5.0,
         pull=1000.0,
-        cell_cost=8.0,
+        cell_cost=12.0,
         fare=10.0,
     ),
     "super_diesel": Engine(

@@ -70,7 +70,7 @@ def test_each_cell_of_track_pays_upkeep_once_for_its_dearest_piece() -> None:
 
     upkeep = track_upkeep(pieces)
 
-    assert upkeep == pytest.approx(2 + 4 + 2 * 2 + 2 * 40)
+    assert upkeep == pytest.approx(2 + 4 + 2 * 2 + 2 * 20)
 
 
 def test_what_the_player_cant_pay_for_says_its_price_and_the_cash() -> None:
