@@ -660,7 +660,7 @@ class TrainsWindow:
         picked = [train for train in railway.trains if train.name in self.table.picked]
         upgrades = sorted(
             {name for train in picked for name in railway.engine_upgrades(train)},
-            key=lambda name: (ENGINES[name].year, name),
+            key=lambda name: (ENGINES[name].opens[1], name),
         )
         resale = sum(ENGINES[train.engine].price * TRAIN_RESALE for train in picked)
         count = f"{len(picked)} picked" if picked else ""
@@ -1475,10 +1475,10 @@ class TrainsWindow:
 
 
 def all_engines() -> list[tuple[Kind, list[str]]]:
-    """Every engine in the game, grouped by what they are for, each group in the order they were
-    first built."""
+    """Every engine in the game, grouped by what they are for, each group in the order they come
+    on sale."""
     return [
-        (kind, sorted(group, key=lambda name: (ENGINES[name].year, name)))
+        (kind, sorted(group, key=lambda name: (ENGINES[name].opens[1], name)))
         for kind, group in engines_by_kind(list(ENGINES))
     ]
 

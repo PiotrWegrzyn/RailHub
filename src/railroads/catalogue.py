@@ -24,11 +24,12 @@ from railroads.sim.trains import (
     GENERATIONS,
     OPENED_BY,
     Engine,
+    Kind,
     car_size,
     successor,
 )
 from railroads.ui.engine_origins import origins
-from railroads.words import dollars, tonnes_text
+from railroads.words import dollars, plural, tonnes_text
 
 
 def running_cost(engine: Engine) -> str:
@@ -44,8 +45,13 @@ def engine_range(engine: Engine) -> str:
 
 
 def cars_pulled(engine: Engine) -> str:
-    """The cars an engine pulls at most: "5 cars", or an express's coaches and dining car."""
-    return f"{engine.cars} coaches and a dining car" if engine.express else f"{engine.cars} cars"
+    """The cars an engine pulls at most: "5 cars", a regional unit's coaches or an express's
+    coaches and dining car."""
+    if engine.express:
+        return f"{engine.cars} coaches and a dining car"
+    if engine.kind == Kind.REGIONAL:
+        return "1 coach" if engine.cars == 1 else f"{engine.cars} coaches"
+    return f"{engine.cars} {plural('car', engine.cars)}"
 
 
 def most_pulled(engine: Engine) -> str:
@@ -54,9 +60,9 @@ def most_pulled(engine: Engine) -> str:
 
 
 def fares_note(engine: Engine) -> str | None:
-    """What an express carries and how many times the usual fare its passengers pay; None for
-    other engines."""
-    if not engine.express:
+    """What an express or a regional unit carries and how many times the usual fare its passengers
+    pay; None for other engines."""
+    if not engine.travellers_only:
         return None
     return f"Passengers and mail only, {engine.fare:g} times the fare"
 
@@ -146,8 +152,8 @@ class GoodHelp:
 class EngineHelp:
     name: str
     engine: Engine
-    # The year its sale ends and the engine that ends it, if one does.
-    sold_until: tuple[int, str] | None
+    # The engine that ends its sale, if one does.
+    replaced_by: str | None
     # The supply tile and level that open it for sale, in words.
     opened_by: str
     # The real engines it is drawn after, as names and Wikipedia links.
@@ -229,15 +235,15 @@ def opened_by(name: str) -> str:
 
 @cache
 def engine_help() -> tuple[EngineHelp, ...]:
-    """Every engine by the year it is first sold; worked out once."""
+    """Every engine in the order the supply levels open them; worked out once."""
     rows = []
-    for name, engine in sorted(ENGINES.items(), key=lambda item: item[1].year):
+    for name, engine in sorted(ENGINES.items(), key=lambda item: item[1].opens[1]):
         newer = successor(name)
         rows.append(
             EngineHelp(
                 name,
                 engine,
-                (ENGINES[newer].year, ENGINES[newer].title) if newer else None,
+                ENGINES[newer].title if newer else None,
                 opened_by(name),
                 origins(name),
             )

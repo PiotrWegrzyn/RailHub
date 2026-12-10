@@ -373,8 +373,8 @@ def test_track_crossing_a_line_crosses_it_in_one_cell() -> None:
     [
         (TrackWidth.SINGLE, False, 600),
         (TrackWidth.DOUBLE, False, 1800),
-        (TrackWidth.SINGLE, True, 3000),
-        (TrackWidth.DOUBLE, True, 6600),
+        (TrackWidth.SINGLE, True, 1100),
+        (TrackWidth.DOUBLE, True, 3300),
         (TrackWidth.QUADRUPLE, False, 3000),
     ],
 )
@@ -403,8 +403,8 @@ def test_electric_track_is_electrified_once_laid() -> None:
     ("width", "electric", "per_cell"),
     [
         (TrackWidth.DOUBLE, False, 1200),
-        (TrackWidth.SINGLE, True, 2400),
-        (TrackWidth.DOUBLE, True, 6000),
+        (TrackWidth.SINGLE, True, 500),
+        (TrackWidth.DOUBLE, True, 2700),
         (TrackWidth.QUADRUPLE, False, 2400),
     ],
 )

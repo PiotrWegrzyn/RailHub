@@ -298,21 +298,29 @@ The ideas every change to the game should follow.
 - What a train's cars and goods weigh slows it, but never makes it cost more to run or shortens
   its range, which would confuse the player.
 - How fast a train picks up speed depends on its engine, not on its cars.
+
 ## Engines
 
+- Every engine is a real model, with its real name, year and top speed; its pull and cars are fitted
+  to the game. Where real numbers and a steady order disagree, the order of sale wins.
 - Each generation and kind of engine is a trade-off with strengths and weaknesses; no option is
   pointless.
-- Every engine costs what it is worth by one formula, not by its generation: its power is twice
-  its pull in tonnes, times one plus twice the natural log of one plus twice its cars, times the
-  mean of its top speed and its speed pulling all it can, over what a cell costs it to run.
-  Each further car is worth less than the one before, but always something.
-- A point of power costs $5, $6.50 for an engine built from 1873 and $8 for one built from 1902,
-  when the first electric came, so later engines give less for the money; electrics stay at $5.
-  The price is rounded to whole thousands, or whole five hundreds under $10,000.
+- Every engine costs what it is worth by one formula, not by its generation: $5 a point of power,
+  rounded to whole thousands, or whole five hundreds under $10,000. Its power is the mean of three
+  figures, each against the Planet's, times the Planet's 2,189: its economy, its pull in tonnes times
+  one plus 0.3 of the natural log of one plus its cars, over what a cell costs it; its work, its pull
+  times the mean of its top speed and its speed pulling all it can; and its quickness, that mean
+  speed times a little more for a long range and for getting up to speed soon.
+- An engine should be no cheaper than the one it takes over from on the same fuel, and the price never
+  jumps far from one to the next. This is tuned by hand, not checked by a test.
 - Every engine costs a set amount to run a cell, the same loaded or empty and in every year: no
-  fuel market and no fuel bought at stations. What it runs on, coal, wood, diesel fuel or
-  electricity, decides only how far it goes. An electric costs $8 a cell in the fifth era, $10 in
-  the sixth and $12 from the seventh, as its trains grow.
+  fuel market and no fuel bought at stations. What it runs on, coal, wood, diesel fuel, heavy oil or
+  electricity, decides only how far it goes. Later engines that burn fuel cost more a cell, up to
+  twice as much in the seventh era. An electric costs $8 a cell in the fifth era, $10 in
+  the sixth and $12 from the seventh, as its trains grow; its price counts a share of the wires'
+  upkeep too.
+- Wires cost $500 a cell over single track, and as many times more over double and quadruple track
+  as the track itself.
 - An engine's pull is a fixed number of tonnes of its own and never grows with the cars: a
   freight engine pulls just a full train of coal in the cars of the era it comes in, so with the
   bigger cars of a later era it no longer manages a full train.
@@ -328,6 +336,8 @@ The ideas every change to the game should follow.
   passengers of its era. Where an era has two, one is faster or clearly different.
 - A light engine pulls far less than a general one and few cars, runs slower, and is cheap a cell:
   about three quarters of what a general engine of its fuel costs, not to the dot.
+- A regional unit carries only passengers and mail in one to three cars, for a fare half as high
+  again: for small towns with few people. It costs about what a light engine of its time does.
 - The maglev runs over every train on a guideway of its own and loses no speed to a load, so it
   is priced apart and by hand: $2,500,000.
 

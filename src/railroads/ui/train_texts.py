@@ -27,8 +27,9 @@ CARGO_WORTH = (
 
 
 def picker_good(train: Train) -> Good:
-    """The good whose cars the generation picker lists: coaches behind an express."""
-    return Good.PASSENGERS if ENGINES[train.engine].express else Good.COAL
+    """The good whose cars the generation picker lists: coaches behind an engine carrying only
+    passengers and mail."""
+    return Good.PASSENGERS if ENGINES[train.engine].travellers_only else Good.COAL
 
 
 FIRST_TIP = (
@@ -88,7 +89,9 @@ def engines_by_kind(names: list[str]) -> list[tuple[Kind, list[str]]]:
     groups = [
         (
             kind,
-            sorted((n for n in names if ENGINES[n].kind == kind), key=lambda n: -ENGINES[n].year),
+            sorted(
+                (n for n in names if ENGINES[n].kind == kind), key=lambda n: -ENGINES[n].opens[1]
+            ),
         )
         for kind in Kind
     ]
