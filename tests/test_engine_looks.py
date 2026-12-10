@@ -10,7 +10,15 @@ from railroads.sim.trains import ENGINES as ROSTER
 from railroads.ui.pixel.projection import PixelProjection
 from railroads.ui.pixel.train_layer import TrainLayer, engine_picture
 from railroads.ui.pixel.train_scale import COUPLING, SCALE
-from railroads.ui.pixel.trains import ENGINES, MODELS, Look, engine_look, train_sprites
+from railroads.ui.pixel.trains import (
+    AHEAD,
+    CARS,
+    ENGINES,
+    MODELS,
+    Look,
+    engine_look,
+    train_sprites,
+)
 from railroads.ui.pixel.wagons import PLANE_PARTS, car_half
 
 
@@ -32,6 +40,7 @@ def test_every_engine_is_drawn_as_long_as_the_simulation_counts_it(name: str) ->
     units = 2 * model.half
     if model.tender is not None:
         units += COUPLING + 2 * model.tender_half
+    units += sum(COUPLING + 2 * half for _, half in model.sections)
     if model.tail is not None:
         units += COUPLING + 2 * model.tail_half
 
@@ -331,3 +340,57 @@ def test_an_engine_with_no_other_liveries_always_wears_its_own() -> None:
     looks = {engine_look("planet", name) for name in names}
 
     assert looks == {(Look.ENGINE, "planet")}
+
+
+def parts_of(name: str) -> list:
+    model = AHEAD[name]
+    makes = [model.engine, *(make for make, _ in model.sections)]
+    if model.tender is not None:
+        makes.append(model.tender)
+    if model.tail is not None:
+        makes.append(model.tail)
+    return makes
+
+
+@pytest.mark.parametrize("name", list(AHEAD))
+def test_every_engine_drawn_ahead_of_the_roster_is_built_whole(name: str) -> None:
+    makes = parts_of(name)
+
+    models = [make() for make in makes]
+
+    assert all(model.faces for model in models)
+
+
+def test_the_engines_drawn_ahead_of_the_roster_are_painted_unlike_each_other() -> None:
+    paints = {name: frozenset(face.color for face in AHEAD[name].engine().faces) for name in AHEAD}
+
+    alike = [(a, b) for a, b in itertools.combinations(AHEAD, 2) if paints[a] == paints[b]]
+
+    assert not alike
+
+
+def test_an_engine_of_several_sections_has_each_drawn_behind_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setitem(ENGINES, "shen24", AHEAD["shen24"])
+    monkeypatch.setitem(ROSTER, "shen24", ROSTER["modern_electric"])
+    train = Train("Coal", engine="shen24")
+
+    parts = TrainLayer._parts(train)
+
+    sections = len(AHEAD["shen24"].sections)
+    assert [look for look, _ in parts] == [
+        (Look.ENGINE, "shen24"),
+        *((Look.UNIT, "shen24", index) for index in range(sections)),
+    ]
+    assert all(back < next_back for (_, back), (_, next_back) in itertools.pairwise(parts))
+
+
+@pytest.mark.parametrize("streak", ["hst", "impuls"])
+def test_a_set_drawn_ahead_of_the_roster_has_coaches_in_its_own_colours(streak: str) -> None:
+    half = car_half(Good.PASSENGERS, GENERATIONS)
+
+    coach = CARS[streak].coach(half, "full")
+
+    leading = {face.color for face in CARS[streak].model().faces}
+    assert {face.color for face in coach.faces} & leading
