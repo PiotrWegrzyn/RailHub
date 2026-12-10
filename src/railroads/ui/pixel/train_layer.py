@@ -109,6 +109,10 @@ COVER_SLACK = 2.0
 COVERS_KEPT = 512
 
 
+# A look drawn one way round: its RGBA pixels and its anchor on them.
+type DrawnLook = tuple[Pixels, tuple[int, int]]
+
+
 class Texture(Protocol):
     def texture_id(self) -> int: ...
 
@@ -1297,12 +1301,38 @@ def engine_picture(
     engine: str,
     times: int = 1,
     livery: str | None = None,
+    drawn: Mapping[object, DrawnLook] | None = None,
 ) -> Pixels:
     """An engine with its tender, as the map draws it, facing SHOWN_FACING, in its own look or
     in one of its other `livery`s: RGBA at the size of the sprite sheet, or `times` as many
-    pixels each way with its fine details."""
-    shown = (Look.ENGINE, engine) if livery is None else (Look.ENGINE, engine, livery)
-    return train_picture(sprites, matrix, Train("", engine=engine), times, shown=shown)
+    pixels each way with its fine details, the looks in `drawn` drawn so already."""
+    shown = _engine_shown(engine, livery)
+    train = Train("", engine=engine)
+    return train_picture(sprites, matrix, train, times, shown=shown, drawn=drawn)
+
+
+def _engine_shown(engine: str, livery: str | None) -> tuple[object, ...]:
+    return (Look.ENGINE, engine) if livery is None else (Look.ENGINE, engine, livery)
+
+
+def engine_looks(engine: str, livery: str | None = None) -> list[object]:
+    """The looks an engine_picture is put together from: the engine's, its tender's and those of
+    its further sections."""
+    parts = TrainLayer._parts(Train("", engine=engine), _engine_shown(engine, livery))
+    return [look for look, _ in parts]
+
+
+def shown_heading(
+    matrix: npt.NDArray[np.float64], facing: tuple[float, float] = SHOWN_FACING
+) -> float:
+    """The heading, of those looks are drawn at, that runs closest to `facing` on the screen."""
+    way_shown = np.array(facing) / math.hypot(*facing)
+
+    def on_screen(heading: float) -> float:
+        way = matrix @ (math.cos(heading), math.sin(heading))
+        return float(way @ way_shown / (np.hypot(*way) or 1.0))
+
+    return max((2 * math.pi * k / HEADINGS for k in range(HEADINGS)), key=on_screen)
 
 
 def train_picture(
@@ -1312,17 +1342,13 @@ def train_picture(
     times: int = 1,
     shown_facing: tuple[float, float] = SHOWN_FACING,
     shown: tuple[object, ...] | None = None,
+    drawn: Mapping[object, DrawnLook] | None = None,
 ) -> Pixels:
     """A whole train, its engine, tender and cars, as the map draws it, facing `shown_facing` on
     the screen, its engine in the look `shown` if given: RGBA at the size of the sprite sheet,
-    or `times` as many pixels each way with its fine details."""
-    facing = np.array(shown_facing) / math.hypot(*shown_facing)
-
-    def on_screen(heading: float) -> float:
-        way = matrix @ (math.cos(heading), math.sin(heading))
-        return float(way @ facing / (np.hypot(*way) or 1.0))
-
-    heading = max((2 * math.pi * k / HEADINGS for k in range(HEADINGS)), key=on_screen)
+    or `times` as many pixels each way with its fine details, the looks in `drawn` drawn so
+    already."""
+    heading = shown_heading(matrix, shown_facing)
     ahead = matrix @ (math.cos(heading), math.sin(heading)) * DETAIL * times
     key = tuple(float(v) for v in matrix.ravel())
     placed = []
@@ -1331,6 +1357,8 @@ def train_picture(
         if times == 1:
             x, y, w, h, anchor_x, anchor_y = sprites.place(look, heading)
             pixels = sprites.image[y : y + h, x : x + w]
+        elif drawn is not None and look in drawn:
+            pixels, (anchor_x, anchor_y) = drawn[look]
         else:
             (picture,) = fine_pictures(key, look, times, [turned(heading)])
             pixels = np.asarray(picture.image)
