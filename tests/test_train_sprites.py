@@ -32,8 +32,8 @@ from railroads.ui.pixel.wagons import HOPPERS
 # so which is painted last hangs on their depths being summed exactly as draw_model sums them.
 EVERY_KIND_OF_FACE = {
     "planet": (Look.ENGINE, "planet"),
-    "express": (Look.ENGINE, "express"),
-    "pacific tender": (Look.TENDER, "pacific"),
+    "eu07": (Look.ENGINE, "eu07"),
+    "scotsman tender": (Look.TENDER, "flying_scotsman"),
     "logs": (Good.LOGS, True, 2),
     "oil": (Good.OIL, True, 4),
     "tank wagon": (Good.TANKS, True, 5),
@@ -196,7 +196,7 @@ def test_a_coarse_face_stands_in_only_far_out() -> None:
 
 
 def test_a_model_built_without_fine_details_has_only_the_rest() -> None:
-    make = MODELS[(Look.ENGINE, "pacific")]
+    make = MODELS[(Look.ENGINE, "flying_scotsman")]
     full = make()
 
     with without_fine():
@@ -220,7 +220,7 @@ def test_every_full_car_carries_more_than_a_bare_frame(good: Good) -> None:
         )
 
 
-@pytest.mark.parametrize("look", [(Look.ENGINE, "pacific"), (Look.ENGINE, "heavy_diesel")])
+@pytest.mark.parametrize("look", [(Look.ENGINE, "flying_scotsman"), (Look.ENGINE, "sd24")])
 def test_the_finest_details_show_only_at_the_closest_zooms(look: tuple[Look, str]) -> None:
     model = MODELS[look]()
 

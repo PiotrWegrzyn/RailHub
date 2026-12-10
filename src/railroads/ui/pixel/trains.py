@@ -7636,8 +7636,8 @@ ENGINES: dict[str, EngineModel] = {
             rail=BRASS,
         ),
     ),
-    "tank": _entry(SideTank(0.3, BRIGHT_BLUE, LINING_RED, (0.15, 0.04, -0.07)), weathered=False),
-    "goods": _entry(
+    "novelty": _entry(SideTank(0.3, BRIGHT_BLUE, LINING_RED, (0.15, 0.04, -0.07)), weathered=False),
+    "dx_goods": _entry(
         Steam(
             0.38,
             BLACK_IRON,
@@ -7668,7 +7668,7 @@ ENGINES: dict[str, EngineModel] = {
             wheel=BLACK_IRON,
         ),
     ),
-    "single": _entry(
+    "stirling": _entry(
         Steam(
             0.4,
             EXPRESS_OCHRE,
@@ -7706,7 +7706,7 @@ ENGINES: dict[str, EngineModel] = {
             frames=CLARET,
         ),
     ),
-    "american": _entry(
+    "general": _entry(
         Steam(
             0.4,
             GLOSS_BLACK,
@@ -7760,7 +7760,7 @@ ENGINES: dict[str, EngineModel] = {
             lettering="P&P.W",
         ),
     ),
-    "mogul": _entry(
+    "empire": _entry(
         Steam(
             0.42,
             RUSSIA_IRON,
@@ -7795,7 +7795,7 @@ ENGINES: dict[str, EngineModel] = {
             wheel=MOGUL_GREEN,
         ),
     ),
-    "light_tank": _entry(
+    "met_a": _entry(
         Steam(
             0.4,
             GWR_GREEN,
@@ -7821,7 +7821,7 @@ ENGINES: dict[str, EngineModel] = {
             plate=BRASS,
         )
     ),
-    "atlantic": _entry(
+    "gcr_8b": _entry(
         Steam(
             0.44,
             UMBER,
@@ -7857,7 +7857,7 @@ ENGINES: dict[str, EngineModel] = {
             frames=DARK_UMBER,
         ),
     ),
-    "mallet": _entry(
+    "old_maud": _entry(
         Steam(
             0.52,
             SLATE,
@@ -7899,7 +7899,7 @@ ENGINES: dict[str, EngineModel] = {
             lettering_color=SP_WHITE,
         ),
     ),
-    "pacific": _entry(
+    "flying_scotsman": _entry(
         Steam(
             0.46,
             APPLE_GREEN,
@@ -7939,8 +7939,8 @@ ENGINES: dict[str, EngineModel] = {
             wheel=APPLE_GREEN,
         ),
     ),
-    "boxcab": EngineModel(boxcab, BOXCAB_HALF),
-    "railbus": _entry(
+    "ae36": EngineModel(boxcab, BOXCAB_HALF),
+    "aec_railcar": _entry(
         Unit(
             0.3,
             (176, 48, 40),
@@ -7954,7 +7954,7 @@ ENGINES: dict[str, EngineModel] = {
             windows=4,
         )
     ),
-    "streamliner": _entry(
+    "a4": _entry(
         Streamlined(),
         Tender(
             0.32,
@@ -8075,7 +8075,7 @@ ENGINES: dict[str, EngineModel] = {
         _entry(Shunter(SM42_LIVERIES["green"])),
         liveries=(("yellow", 0.25, _finished(Shunter(SM42_LIVERIES["yellow"]).model)),),
     ),
-    "mixed_diesel": _entry(
+    "f7": _entry(
         Unit(
             0.42,
             (186, 190, 198),
@@ -8094,8 +8094,8 @@ ENGINES: dict[str, EngineModel] = {
     "heavy_diesel": _entry(
         Unit(0.48, (214, 170, 52), (150, 36, 36), (0.29, -0.29), axles=3, hood=True, vents=4)
     ),
-    "bullet": _pair(HighSpeed(STREAKS["bullet"], 0.5)),
-    "express": EngineModel(express, EXPRESS_HALF),
+    "shinkansen": _pair(HighSpeed(STREAKS["bullet"], 0.5)),
+    "eu07": EngineModel(express, EXPRESS_HALF),
     "sprinter": _entry(
         Unit(
             0.42,
@@ -8109,7 +8109,7 @@ ENGINES: dict[str, EngineModel] = {
             roof=SILVER_ROOF,
         )
     ),
-    "high_speed": replace(
+    "tgv": replace(
         _pair(HighSpeed(STREAKS["wedge"])),
         liveries=(
             ("wing", 0.45, _finished(HighSpeed(STREAKS["wing"]).model)),
@@ -8129,7 +8129,7 @@ ENGINES: dict[str, EngineModel] = {
             wide_cab=True,
         )
     ),
-    "modern_electric": _entry(
+    "db101": _entry(
         Unit(
             0.46,
             (196, 32, 40),
@@ -8181,7 +8181,7 @@ ENGINES: dict[str, EngineModel] = {
             lettering="READING",
         ),
     ),
-    "ten_wheeler": _entry(
+    "sierra3": _entry(
         Steam(
             0.42,
             CRIMSON_LAKE,
@@ -8216,7 +8216,7 @@ ENGINES: dict[str, EngineModel] = {
             wheel=CRIMSON_LAKE,
         ),
     ),
-    "mikado": _entry(
+    "pt47": _entry(
         Steam(
             0.5,
             BLACK_IRON,
@@ -8261,7 +8261,7 @@ ENGINES: dict[str, EngineModel] = {
             trucks=True,
         ),
     ),
-    "universal_diesel": _entry(
+    "su46": _entry(
         Unit(
             0.46,
             SU46_MINT,
@@ -8274,7 +8274,7 @@ ENGINES: dict[str, EngineModel] = {
             roof=(96, 100, 96),
         )
     ),
-    "modern_diesel": _entry(
+    "eurorunner": _entry(
         Unit(
             0.48,
             (40, 62, 132),
@@ -8287,7 +8287,7 @@ ENGINES: dict[str, EngineModel] = {
             vents=2,
         )
     ),
-    "branch_tank": _entry(
+    "prussian_t3": _entry(
         Steam(
             0.4,
             BLACK_IRON,
@@ -8330,7 +8330,7 @@ ENGINES: dict[str, EngineModel] = {
             roof=(118, 116, 112),
         )
     ),
-    "diesel_railcar": _entry(
+    "budd_rdc": _entry(
         Unit(
             0.4,
             (190, 194, 200),
@@ -8344,7 +8344,7 @@ ENGINES: dict[str, EngineModel] = {
             flutes=True,
         )
     ),
-    "light_unit": _entry(
+    "lint": _entry(
         Unit(
             0.42,
             (196, 34, 42),
@@ -8356,7 +8356,7 @@ ENGINES: dict[str, EngineModel] = {
             windows=6,
         )
     ),
-    "interurban": _entry(
+    "red_car": _entry(
         Unit(
             0.34,
             (52, 86, 58),
@@ -8370,7 +8370,7 @@ ENGINES: dict[str, EngineModel] = {
             roof=(74, 64, 56),
         )
     ),
-    "suburban": _entry(
+    "et167": _entry(
         Unit(
             0.4,
             S_BAHN_OCHRE,
@@ -8383,7 +8383,7 @@ ENGINES: dict[str, EngineModel] = {
             roof=(96, 92, 90),
         )
     ),
-    "emu": _entry(
+    "en57": _entry(
         Unit(
             0.44,
             EN57_CREAM,
@@ -8396,7 +8396,7 @@ ENGINES: dict[str, EngineModel] = {
             roof=(120, 118, 116),
         )
     ),
-    "modern_unit": _entry(
+    "flirt": _entry(
         Unit(
             0.44,
             (236, 236, 238),
@@ -8412,7 +8412,7 @@ ENGINES: dict[str, EngineModel] = {
             single_arm=True,
         )
     ),
-    "maglev": _pair(
+    "transrapid": _pair(
         Unit(
             0.66,
             (226, 232, 238),
@@ -8448,14 +8448,41 @@ AHEAD: dict[str, EngineModel] = {
     "impuls": _pair(Impuls(IMPULS_STREAK, 0.54)),
 }
 
+ENGINES.update(AHEAD)
+STAND_INS = {
+    "pannier": "prussian_t3",
+    "ge44": "sm42",
+    "class08": "sm42",
+    "de10": "sm42",
+    "mp15": "sm42",
+    "df7": "sm42",
+    "dg6": "sm42",
+    "vt98": "aec_railcar",
+    "kiha40": "sprinter",
+    "p5a": "db101",
+    "e60": "db101",
+    "et22": "db101",
+    "iore": "db101",
+    "sd24": "heavy_diesel",
+    "gtel": "super_diesel",
+    "ac6000cw": "super_diesel",
+    "sd70ace_t4": "super_diesel",
+}
+for missing, drawn in STAND_INS.items():
+    ENGINES.setdefault(missing, ENGINES[drawn])
+for fake in ("sprinter", "heavy_diesel", "twin_diesel", "super_diesel"):
+    del ENGINES[fake]
+
 # The engines whose coaches run in their own look, by the engine and its livery (None for its
 # own look): the streak the coaches are painted in. Coaches are built so from the generation of
 # the first of them on; older ones a stop asks for stay as they were built.
 COACHES: dict[tuple[str, str | None], str] = {
-    ("bullet", None): "bullet",
-    ("high_speed", None): "wedge",
-    ("high_speed", "wing"): "wing",
-    ("high_speed", "pink"): "cone",
+    ("shinkansen", None): "bullet",
+    ("tgv", None): "wedge",
+    ("tgv", "wing"): "wing",
+    ("tgv", "pink"): "cone",
+    ("hst", None): "hst",
+    ("impuls", None): "impuls",
 }
 COACH_GENERATIONS = range(6, GENERATIONS + 1)
 # What a coach in an engine's look is: for passengers, full or empty, for mail, or a dining car.
@@ -8574,7 +8601,10 @@ def coach_look(
 
 
 def generation_of(look: object) -> int | None:
-    """The generation of wagons a car's look is of, or None for an engine's or a tender's."""
+    """The generation of wagons a car's look is of, or None for an engine's, its sections' or a
+    tender's."""
+    if isinstance(look, tuple) and look[0] == Look.UNIT:
+        return None
     if isinstance(look, tuple) and isinstance(look[-1], int) and not isinstance(look[-1], bool):
         return look[-1]
     return None

@@ -125,6 +125,7 @@ if TYPE_CHECKING:
 TRAIN_NAMES = {
     Power.STEAM: "Steam engine",
     Power.DIESEL: "Diesel",
+    Power.TURBINE: "Gas turbine",
     Power.ELECTRIC: "Electric",
     Power.MAGLEV: "Maglev",
 }
@@ -307,8 +308,8 @@ class Railway:
         return boards.of_year(self.year).supply.get(tile, 0) >= level
 
     def can_carry(self, train: Train, cargo: Cargo) -> bool:
-        """Whether a train's engine takes cars of a good: an express takes only passengers and
-        mail, general cars come with the era of GENERAL_CARS_ERA and cars of several freight goods,
+        """Whether a train's engine takes cars of a good: expresses and regional units take
+        only passengers and mail, general cars come with the era of GENERAL_CARS_ERA and cars of several freight goods,
         of any tiles, with MIXED_CARS_ERA, and vehicles only once its cars are of
         a generation that carries them (railroads.sim.trains.VEHICLES)."""
         if isinstance(cargo, Mix):
@@ -321,7 +322,7 @@ class Railway:
             return False
         if isinstance(cargo, Good) and not self.car_capacity(cargo, train.engine):
             return False
-        return not ENGINES[train.engine].express or cargo in TRAVELLERS
+        return not ENGINES[train.engine].travellers_only or cargo in TRAVELLERS
 
     def buy(self, engine: str = FIRST_ENGINE, schedule: Schedule | None = None) -> Train | None:
         """Buys a train with an engine the player can buy, running `schedule` from its first stop
@@ -350,7 +351,7 @@ class Railway:
         return [
             name
             for name in self.engines()
-            if ENGINES[name].line == engine.line and ENGINES[name].year > engine.year
+            if ENGINES[name].line == engine.line and ENGINES[name].opens[1] > engine.opens[1]
         ]
 
     @staticmethod

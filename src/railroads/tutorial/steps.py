@@ -346,7 +346,7 @@ STEPS: tuple[Step, ...] = (
         "9. Fuel and engines",
         (
             (
-                "Steam engines run on coal (the American on wood), diesels on diesel fuel and "
+                "Steam engines run on coal (the General on wood), diesels on diesel fuel and "
                 "electrics on electricity. Every engine costs the same to run a cell, loaded or "
                 "empty: a train pays for the way to its next stop as it sets off."
             ),
@@ -357,8 +357,9 @@ STEPS: tuple[Step, ...] = (
                 "wires go."
             ),
             (
-                "Light engines are cheap for short lines, heavy ones pull more freight, and express "
-                "ones carry passengers fast."
+                "Light engines are cheap for short lines, regional units carry passengers between "
+                "small towns, heavy engines pull more freight, and express ones carry passengers "
+                "fast."
             ),
         ),
         "Open Trains, press Buy a train and compare the engines' fuel and range. You don't have "

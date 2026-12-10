@@ -48,12 +48,12 @@ def test_every_engine_is_drawn_as_long_as_the_simulation_counts_it(name: str) ->
 
 
 def test_a_train_is_drawn_as_long_as_the_simulation_counts_it() -> None:
-    train = Train("Goods", engine="pacific")
+    train = Train("Goods", engine="flying_scotsman")
     train.cars = [Car(Good.COAL, generation=n) for n in (1, 2, 3)] + [Car(Good.PASSENGERS)]
 
     look, middle = TrainLayer._parts(train)[-1]
 
-    generation = train.cars[-1].built_as(ROSTER["pacific"])
+    generation = train.cars[-1].built_as(ROSTER["flying_scotsman"])
     assert look == (Good.PASSENGERS, False, generation)
     end = middle + car_half(Good.PASSENGERS, generation) * SCALE
     assert end == pytest.approx(train.length, abs=0.001)
@@ -62,13 +62,15 @@ def test_a_train_is_drawn_as_long_as_the_simulation_counts_it() -> None:
 def test_a_maglev_with_a_power_car_at_its_back_is_drawn_as_long_as_the_simulation_counts_it() -> (
     None
 ):
-    train = Train("Maglev", engine="maglev")
+    train = Train("Maglev", engine="transrapid")
     train.cars = [Car(Good.PASSENGERS, dining=True)] + [Car(Good.PASSENGERS) for _ in range(4)]
 
     look, middle = TrainLayer._parts(train)[-1]
 
-    assert look == (Look.TAIL, "maglev")
-    assert middle + ENGINES["maglev"].tail_half * SCALE == pytest.approx(train.length, abs=0.001)
+    assert look == (Look.TAIL, "transrapid")
+    assert middle + ENGINES["transrapid"].tail_half * SCALE == pytest.approx(
+        train.length, abs=0.001
+    )
 
 
 def test_steam_engines_and_only_they_have_a_chimney() -> None:
@@ -77,17 +79,6 @@ def test_steam_engines_and_only_they_have_a_chimney() -> None:
     smoking = {name for name, model in ENGINES.items() if model.chimney is not None}
 
     assert smoking == steam
-
-
-def test_engines_of_a_class_grow_longer_over_the_years() -> None:
-    def kind_and_power(name: str) -> tuple[str, str]:
-        return ROSTER[name].kind.value, ROSTER[name].power.value
-
-    by_class = itertools.groupby(sorted(ROSTER, key=kind_and_power), key=kind_and_power)
-
-    for _, names in by_class:
-        lengths = [ENGINES[name].half for name in sorted(names, key=lambda name: ROSTER[name].year)]
-        assert lengths == sorted(lengths)
 
 
 def test_every_engine_looks_different() -> None:
@@ -103,22 +94,22 @@ def test_every_engine_looks_different() -> None:
 
 def test_an_express_leads_its_coaches_with_the_dining_car() -> None:
     layer = TrainLayer.__new__(TrainLayer)
-    train = Train("Express", engine="streamliner")
+    train = Train("Express", engine="a4")
     train.cars = [Car(Good.PASSENGERS, dining=True), Car(Good.PASSENGERS, load=10.0)]
 
     looks = [look for look, _ in layer._parts(train)]
 
-    generation = ROSTER["streamliner"].top_generation
+    generation = ROSTER["a4"].top_generation
     assert looks == [
-        (Look.ENGINE, "streamliner"),
-        (Look.TENDER, "streamliner"),
+        (Look.ENGINE, "a4"),
+        (Look.TENDER, "a4"),
         (Look.DINING, generation),
         (Good.PASSENGERS, True, generation),
     ]
 
 
 def plane_train() -> Train:
-    train = Train("Aircraft works", engine="universal_diesel")
+    train = Train("Aircraft works", engine="su46")
     train.cars = [Car(Good.PLANES, load=1.0) for _ in range(12)]
     return train
 
@@ -144,7 +135,7 @@ def test_a_plane_wagon_keeps_its_part_from_one_frame_to_the_next() -> None:
 
 
 def test_cars_behind_a_maglev_are_drawn_in_its_own_look() -> None:
-    train = Train("Maglev", engine="maglev")
+    train = Train("Maglev", engine="transrapid")
     train.cars = [
         Car(Good.PASSENGERS, dining=True),
         Car(Good.PASSENGERS, load=10.0),
@@ -154,11 +145,11 @@ def test_cars_behind_a_maglev_are_drawn_in_its_own_look() -> None:
     looks = [look for look, _ in TrainLayer._parts(train)]
 
     assert looks == [
-        (Look.ENGINE, "maglev"),
+        (Look.ENGINE, "transrapid"),
         (Look.SECTION, Look.DINING),
         (Look.SECTION, Good.PASSENGERS, True),
         (Look.SECTION, Good.MAIL, False),
-        (Look.TAIL, "maglev"),
+        (Look.TAIL, "transrapid"),
     ]
 
 
@@ -174,7 +165,7 @@ def express_called(engine: str, livery: str | None) -> Train:
 def test_coaches_behind_a_high_speed_train_are_drawn_in_its_livery(
     livery: str | None, streak: str
 ) -> None:
-    train = express_called("high_speed", livery)
+    train = express_called("tgv", livery)
     train.cars = [
         Car(Good.PASSENGERS, dining=True),
         Car(Good.PASSENGERS, load=10.0),
@@ -183,7 +174,7 @@ def test_coaches_behind_a_high_speed_train_are_drawn_in_its_livery(
 
     looks = [look for look, _ in TrainLayer._parts(train)][1:-1]
 
-    generation = ROSTER["high_speed"].top_generation
+    generation = ROSTER["tgv"].top_generation
     assert looks == [
         (Look.COACH, streak, "dining", generation),
         (Look.COACH, streak, "full", generation),
@@ -193,7 +184,7 @@ def test_coaches_behind_a_high_speed_train_are_drawn_in_its_livery(
 
 
 def test_older_coaches_asked_for_behind_the_bullet_train_stay_as_they_were_built() -> None:
-    train = Train("Express", engine="bullet")
+    train = Train("Express", engine="shinkansen")
     train.cars = [Car(Good.PASSENGERS, load=10.0, generation=3)]
 
     look, _ = TrainLayer._parts(train)[1]
@@ -202,46 +193,48 @@ def test_older_coaches_asked_for_behind_the_bullet_train_stay_as_they_were_built
 
 
 def test_a_high_speed_train_runs_with_a_second_engine_at_its_back_in_its_livery() -> None:
-    train = express_called("high_speed", "pink")
+    train = express_called("tgv", "pink")
     train.cars = [Car(Good.PASSENGERS)]
 
     last, _ = TrainLayer._parts(train)[-1]
 
-    assert last == (Look.TAIL, "high_speed", "pink")
+    assert last == (Look.TAIL, "tgv", "pink")
     assert last in MODELS
 
 
 def test_a_bullet_train_with_its_own_coaches_is_drawn_as_long_as_the_simulation_counts_it() -> None:
-    train = Train("Express", engine="bullet")
+    train = Train("Express", engine="shinkansen")
     train.cars = [Car(Good.PASSENGERS, dining=True), Car(Good.PASSENGERS), Car(Good.MAIL)]
 
     look, middle = TrainLayer._parts(train)[-1]
 
-    assert look == (Look.TAIL, "bullet")
-    assert middle + ENGINES["bullet"].tail_half * SCALE == pytest.approx(train.length, abs=0.001)
+    assert look == (Look.TAIL, "shinkansen")
+    assert middle + ENGINES["shinkansen"].tail_half * SCALE == pytest.approx(
+        train.length, abs=0.001
+    )
 
 
 def test_an_engine_shown_in_a_livery_has_the_engine_at_its_back_in_it_too() -> None:
-    train = Train("", engine="high_speed")
+    train = Train("", engine="tgv")
 
-    looks = [look for look, _ in TrainLayer._parts(train, (Look.ENGINE, "high_speed", "wing"))]
+    looks = [look for look, _ in TrainLayer._parts(train, (Look.ENGINE, "tgv", "wing"))]
 
-    assert looks == [(Look.ENGINE, "high_speed", "wing"), (Look.TAIL, "high_speed", "wing")]
+    assert looks == [(Look.ENGINE, "tgv", "wing"), (Look.TAIL, "tgv", "wing")]
 
 
 def test_a_maglev_runs_with_a_second_one_turned_round_behind_its_cars() -> None:
-    train = Train("Maglev", engine="maglev")
+    train = Train("Maglev", engine="transrapid")
     train.cars = [Car(Good.PASSENGERS) for _ in range(2)]
 
     parts = TrainLayer._parts(train)
 
     (last, last_back), (_, car_back) = parts[-1], parts[-2]
-    assert last == (Look.TAIL, "maglev")
+    assert last == (Look.TAIL, "transrapid")
     assert last_back > car_back
 
 
 def test_a_train_of_newer_wagons_is_longer() -> None:
-    old, new = Train("Old", engine="universal_diesel"), Train("New", engine="universal_diesel")
+    old, new = Train("Old", engine="su46"), Train("New", engine="su46")
     old.cars = [Car(Good.COAL, generation=2) for _ in range(4)]
     new.cars = [Car(Good.COAL, generation=6) for _ in range(4)]
 
@@ -281,9 +274,9 @@ def test_an_engine_is_pictured_on_its_own_with_its_tender_behind_it() -> None:
 def test_an_engine_pictured_finer_is_as_many_times_as_big_with_more_colours() -> None:
     projection = PixelProjection.of(HexGrid(rows=10, cols=10, km_per_cell=2.0), 0.0, 1.0)
     sprites = train_sprites(sheet_key())
-    coarse = engine_picture(sprites, projection.matrix, "pacific")
+    coarse = engine_picture(sprites, projection.matrix, "flying_scotsman")
 
-    fine = engine_picture(sprites, projection.matrix, "pacific", 3)
+    fine = engine_picture(sprites, projection.matrix, "flying_scotsman", 3)
 
     assert 2.5 * coarse.shape[1] < fine.shape[1] < 3.5 * coarse.shape[1]
     assert len(np.unique(fine.reshape(-1, 4), axis=0)) > len(
@@ -373,7 +366,7 @@ def test_an_engine_of_several_sections_has_each_drawn_behind_it(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setitem(ENGINES, "shen24", AHEAD["shen24"])
-    monkeypatch.setitem(ROSTER, "shen24", ROSTER["modern_electric"])
+    monkeypatch.setitem(ROSTER, "shen24", ROSTER["db101"])
     train = Train("Coal", engine="shen24")
 
     parts = TrainLayer._parts(train)

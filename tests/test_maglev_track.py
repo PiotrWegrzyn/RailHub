@@ -83,7 +83,7 @@ def test_rails_running_on_as_a_guideway_join_no_stations() -> None:
 
 def test_a_maglev_without_a_guideway_says_so() -> None:
     railway = two_lines()
-    train = Train("Maglev 1", engine="maglev")
+    train = Train("Maglev 1", engine="transrapid")
     train.stops = [Stop(WEST), Stop(EAST)]
     train.stops[0].wait_for_load = False
 
@@ -243,7 +243,7 @@ def test_a_maglev_and_a_train_under_it_never_wait_for_each_other() -> None:
         assert route is not None
         lay_route(growth, route)
     railway = Railway(constructions)
-    maglev, planet = Train("Maglev 1", engine="maglev"), Train("Planet 1", engine="planet")
+    maglev, planet = Train("Maglev 1", engine="transrapid"), Train("Planet 1", engine="planet")
     for train in (maglev, planet):
         train.stops = [Stop(WEST), Stop(EAST)]
         for stop in train.stops:
@@ -275,7 +275,7 @@ def test_maglev_track_opens_with_the_maglev_engine() -> None:
     opened = [game.railway.maglev_open for game in (early, ready)]
 
     assert opened == [False, True]
-    assert "maglev" in ready.railway.engines()
+    assert "transrapid" in ready.railway.engines()
 
 
 def test_maglev_track_cannot_be_laid_before_it_opens() -> None:
@@ -305,7 +305,7 @@ def test_a_maglev_does_not_end_the_sale_of_the_fastest_electric() -> None:
 
     engines = railway.engines()
 
-    assert {"maglev", "high_speed"} <= set(engines)
+    assert {"transrapid", "tgv"} <= set(engines)
 
 
 def test_choosing_maglev_track_leaves_out_the_wires() -> None:
@@ -317,7 +317,7 @@ def test_choosing_maglev_track_leaves_out_the_wires() -> None:
 
 
 def test_a_maglev_tells_it_needs_maglev_track() -> None:
-    summary = engine_summary(ENGINES["maglev"])
+    summary = engine_summary(ENGINES["transrapid"])
 
     assert "Runs on maglev track only" in summary
     assert "electrified" not in summary
@@ -326,7 +326,7 @@ def test_a_maglev_tells_it_needs_maglev_track() -> None:
 def maglev_schedule(railway: Railway, *stops: Stop) -> Schedule:
     schedule = railway.schedules.new()
     schedule.stops = list(stops)
-    railway.trains.append(Train("Maglev 1", engine="maglev", schedule=schedule.name))
+    railway.trains.append(Train("Maglev 1", engine="transrapid", schedule=schedule.name))
     railway.schedules.settle(schedule)
     return schedule
 

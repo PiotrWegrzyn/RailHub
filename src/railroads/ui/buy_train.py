@@ -424,7 +424,7 @@ def off_sale(railway: Railway, name: str, short: bool = False) -> str:
     ]
     if not newer:
         return f"{fa.ICON_FA_CHECK}  On sale"
-    first = min(newer, key=lambda other: ENGINES[other].year)
+    first = min(newer, key=lambda other: ENGINES[other].opens[1])
     return f"{fa.ICON_FA_ARCHIVE}  Replaced by {ENGINES[first].title}"
 
 
