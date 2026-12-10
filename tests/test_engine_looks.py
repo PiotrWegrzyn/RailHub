@@ -94,14 +94,15 @@ def test_every_engine_looks_different() -> None:
 
 def test_an_express_leads_its_coaches_with_the_dining_car() -> None:
     layer = TrainLayer.__new__(TrainLayer)
-    train = Train("Express", engine="bullet")
+    train = Train("Express", engine="streamliner")
     train.cars = [Car(Good.PASSENGERS, dining=True), Car(Good.PASSENGERS, load=10.0)]
 
     looks = [look for look, _ in layer._parts(train)]
 
-    generation = ROSTER["bullet"].top_generation
+    generation = ROSTER["streamliner"].top_generation
     assert looks == [
-        (Look.ENGINE, "bullet"),
+        (Look.ENGINE, "streamliner"),
+        (Look.TENDER, "streamliner"),
         (Look.DINING, generation),
         (Good.PASSENGERS, True, generation),
     ]
@@ -150,6 +151,73 @@ def test_cars_behind_a_maglev_are_drawn_in_its_own_look() -> None:
         (Look.SECTION, Good.MAIL, False),
         (Look.TAIL, "maglev"),
     ]
+
+
+def express_called(engine: str, livery: str | None) -> Train:
+    wanted = (Look.ENGINE, engine) if livery is None else (Look.ENGINE, engine, livery)
+    names = (f"Express {number}" for number in itertools.count(1))
+    return Train(next(name for name in names if engine_look(engine, name) == wanted), engine=engine)
+
+
+@pytest.mark.parametrize(
+    ("livery", "streak"), [(None, "wedge"), ("wing", "wing"), ("pink", "cone")]
+)
+def test_coaches_behind_a_high_speed_train_are_drawn_in_its_livery(
+    livery: str | None, streak: str
+) -> None:
+    train = express_called("high_speed", livery)
+    train.cars = [
+        Car(Good.PASSENGERS, dining=True),
+        Car(Good.PASSENGERS, load=10.0),
+        Car(Good.MAIL),
+    ]
+
+    looks = [look for look, _ in TrainLayer._parts(train)][1:-1]
+
+    generation = ROSTER["high_speed"].top_generation
+    assert looks == [
+        (Look.COACH, streak, "dining", generation),
+        (Look.COACH, streak, "full", generation),
+        (Look.COACH, streak, "mail", generation),
+    ]
+    assert all(look in MODELS for look in looks)
+
+
+def test_older_coaches_asked_for_behind_the_bullet_train_stay_as_they_were_built() -> None:
+    train = Train("Express", engine="bullet")
+    train.cars = [Car(Good.PASSENGERS, load=10.0, generation=3)]
+
+    look, _ = TrainLayer._parts(train)[1]
+
+    assert look == (Good.PASSENGERS, True, 3)
+
+
+def test_a_high_speed_train_runs_with_a_second_engine_at_its_back_in_its_livery() -> None:
+    train = express_called("high_speed", "pink")
+    train.cars = [Car(Good.PASSENGERS)]
+
+    last, _ = TrainLayer._parts(train)[-1]
+
+    assert last == (Look.TAIL, "high_speed", "pink")
+    assert last in MODELS
+
+
+def test_a_bullet_train_with_its_own_coaches_is_drawn_as_long_as_the_simulation_counts_it() -> None:
+    train = Train("Express", engine="bullet")
+    train.cars = [Car(Good.PASSENGERS, dining=True), Car(Good.PASSENGERS), Car(Good.MAIL)]
+
+    look, middle = TrainLayer._parts(train)[-1]
+
+    assert look == (Look.TAIL, "bullet")
+    assert middle + ENGINES["bullet"].tail_half * SCALE == pytest.approx(train.length, abs=0.001)
+
+
+def test_an_engine_shown_in_a_livery_has_the_engine_at_its_back_in_it_too() -> None:
+    train = Train("", engine="high_speed")
+
+    looks = [look for look, _ in TrainLayer._parts(train, (Look.ENGINE, "high_speed", "wing"))]
+
+    assert looks == [(Look.ENGINE, "high_speed", "wing"), (Look.TAIL, "high_speed", "wing")]
 
 
 def test_a_maglev_runs_with_a_second_one_turned_round_behind_its_cars() -> None:

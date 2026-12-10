@@ -859,14 +859,16 @@ def _passengers(
                 )
 
 
-def _diners(m: Model, windows: list[tuple[tuple[float, float], tuple[float, float]]]) -> None:
-    """Tables laid at a dining car's `windows` on both sides: a diner, a white tablecloth in
-    front of them and a lamp lit on the table."""
-    _passengers(m, windows)
+def _diners(
+    m: Model, windows: list[tuple[tuple[float, float], tuple[float, float]]], wide: float = WIDE
+) -> None:
+    """Tables laid at a dining car's `windows` on both sides, `wide` out from the middle: a
+    diner, a white tablecloth in front of them and a lamp lit on the table."""
+    _passengers(m, windows, wide)
     with m.fine():
         for (u0, u1), (z0, z1) in windows:
             middle, height = (u0 + u1) / 2, z1 - z0
-            for v in (WIDE + 0.0019, -WIDE - 0.0019):
+            for v in (wide + 0.0019, -wide - 0.0019):
                 parts.plate(m, (u0 + 0.002, u1 - 0.002), (z0, z0 + height * 0.22), v, TABLECLOTH)
                 parts.plate(
                     m,
