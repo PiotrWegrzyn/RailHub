@@ -1436,12 +1436,8 @@ def _fronts(
     where no ground in front of a part can rise."""
     elevation = world.elevation
     rows = np.arange(1, MOST_LIFT + 1, dtype=np.float64)
-    rising = [
-        elevation.may_rise(float(x) - 1, float(y), 2, MOST_LIFT)
-        for x, y in zip(ax, ay, strict=True)
-    ]
-    fronts: list[npt.NDArray[np.float64] | None] = [None] * len(rising)
-    chosen = [k for k, up in enumerate(rising) if up]
+    chosen = np.flatnonzero(elevation.may_rise_each(ax - 1, ay, 2, MOST_LIFT)).tolist()
+    fronts: list[npt.NDArray[np.float64] | None] = [None] * len(ax)
     if chosen:
         px = np.repeat(ax[chosen], MOST_LIFT)
         py = (ay[chosen][:, None] + rows[None, :]).ravel()
