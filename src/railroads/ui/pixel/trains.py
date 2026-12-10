@@ -7106,7 +7106,7 @@ class Shunter:
 MATTE = -0.6
 
 
-def _span(way: float, a: float, b: float) -> tuple[float, float]:
+def _on_side(way: float, a: float, b: float) -> tuple[float, float]:
     """The span from `a` to `b` on one side of the middle, or with `way` -1 the same on the other,
     its lower end first."""
     return (min(way * a, way * b), max(way * a, way * b))
@@ -7157,7 +7157,7 @@ def _strokes(text: str) -> list[tuple[int, int, int, int]]:
     return bars
 
 
-def _lettered(
+def _letter_bars(
     text: str, height: float, dot: float
 ) -> list[tuple[tuple[float, float], tuple[float, float]]]:
     """The bars of `text` in GLYPHS, each how far it runs from the middle of the text as it is
@@ -7240,8 +7240,8 @@ class Wall:
         self, text: str, at: tuple[float, float], color: RGB, dot: float, layer: int = 2
     ) -> None:
         """`text` in GLYPHS on both sides, centred at `at` (u, z), each letter seven dots tall."""
-        for ((a, b), z), side in itertools.product(_lettered(text, at[1], dot), (1.0, -1.0)):
-            u0, u1 = _span(side, a, b)
+        for ((a, b), z), side in itertools.product(_letter_bars(text, at[1], dot), (1.0, -1.0)):
+            u0, u1 = _on_side(side, a, b)
             self.plate((at[0] + u0, at[0] + u1), z, color, layer, (side,))
 
     def louvres(
@@ -7347,8 +7347,8 @@ class Front:
         self, text: str, at: tuple[float, float], color: RGB, dot: float, layer: int = 2
     ) -> None:
         """`text` in GLYPHS centred at `at` (v, z), each letter seven dots tall."""
-        for (a, b), z in _lettered(text, at[1], dot):
-            v0, v1 = _span(-self.out, a, b)
+        for (a, b), z in _letter_bars(text, at[1], dot):
+            v0, v1 = _on_side(-self.out, a, b)
             self.plate((at[0] + v0, at[0] + v1), z, color, layer)
 
 
@@ -7511,7 +7511,7 @@ class MP15:
                     m.cylinder_along(u, 0.0062, 0.0772, shade(steel, 1.3), steel, 8)
                     m.move(start, 0.0, v)
         for out in (1.0, -1.0):
-            well = _span(out, f - 0.038, f - 0.01)
+            well = _on_side(out, f - 0.038, f - 0.01)
             side.plate(well, (0.04, deck - 0.004), SEAL)
             for z in (0.044, 0.064, 0.084):
                 side.plate(well, (z, z + 0.004), parts.BRIGHT, 2)
@@ -7538,7 +7538,7 @@ class MP15:
             for shape in (bridge, beam, inner, outer):
                 corners = [(c + ahead * u, side * v, z) for u, z in shape]
                 m.faces.append(Face(corners, SP_TRUCK, (0.0, side, 0.0)))
-            a, b = _span(ahead, 0.0, 0.066)
+            a, b = _on_side(ahead, 0.0, 0.066)
             _strip(m, (c + a, c + b), (side * 0.083, 0.082), (side * v, 0.082), SP_TRUCK)
         if not keeping_fine():
             return
@@ -7547,10 +7547,10 @@ class MP15:
             for side in (1.0, -1.0):
                 for u in axles:
                     box = (u - 0.0115, u + 0.0115)
-                    m.box(box, _span(side, 0.088, 0.0985), (0.022, 0.052), iron)
+                    m.box(box, _on_side(side, 0.088, 0.0985), (0.022, 0.052), iron)
                     parts.ring(m, u, 0.037, 0.009, side * 0.0991, bright, 12)
                     parts.ring(m, u, 0.037, 0.0055, side * 0.0997, shade(SP_TRUCK, 0.5), 10)
-                hanger = _span(side, v, 0.0985)
+                hanger = _on_side(side, v, 0.0985)
                 for u, z in itertools.product((-0.021, 0.021), ((0.034, 0.065), (0.065, 0.085))):
                     m.box((c + u - 0.0026, c + u + 0.0026), hanger, z, bright)
                 m.box((c - 0.027, c + 0.027), hanger, (0.028, 0.034), bright)
@@ -7707,7 +7707,7 @@ class MP15:
         for side in (1.0, -1.0):
             _strip(m, boxes, (side * w, sill), (side * edge, sill), shade(SP_GREY, 1.08))
             _strip(m, (front, boxes[-1]), (side * hood, sill), (side * w, sill), SP_DECK)
-            Front(m, boxes[-1], 1.0).sheet(_span(side, hood, edge), (deck, sill), SP_GREY)
+            Front(m, boxes[-1], 1.0).sheet(_on_side(side, hood, edge), (deck, sill), SP_GREY)
         with m.coarse():
             m.panel((back + 0.01, front - 0.01), (0.23, 0.276), w + 0.0006, WINDOW)
         if not keeping_fine():
@@ -7738,7 +7738,7 @@ class MP15:
         half += [(w, breast), *gable]
         ahead.build([*half, *((-v, z) for v, z in reversed(half))], SP_GREY)
         for side in (1.0, -1.0):
-            ahead.sheet(_span(side, hood, w), (self.sill, breast), SP_GREY)
+            ahead.sheet(_on_side(side, hood, w), (self.sill, breast), SP_GREY)
         for z in ((self.deck, 0.13), (0.13, waist)):
             behind.sheet((-w, w), z, SP_SCARLET)
         half = [(w, waist), *gable]
@@ -7747,14 +7747,14 @@ class MP15:
             return
         frame = shade(SP_GREY, 0.4)
         for side in (1.0, -1.0):
-            ahead.pane(_span(side, 0.005, 0.053), (0.253, 0.283), frame)
-            ahead.pane(_span(side, 0.068, 0.09), (0.212, 0.272), frame)
-            ahead.plate(_span(side, 0.007, 0.053), (0.288, 0.306), SEAL, 2)
+            ahead.pane(_on_side(side, 0.005, 0.053), (0.253, 0.283), frame)
+            ahead.pane(_on_side(side, 0.068, 0.09), (0.212, 0.272), frame)
+            ahead.plate(_on_side(side, 0.007, 0.053), (0.288, 0.306), SEAL, 2)
             ahead.letters(self.number, (side * 0.03, 0.297), SP_LETTERS, 0.0018, 3)
             for z in ((0.207, 0.237), (0.241, 0.277)):
-                behind.pane(_span(side, 0.034, 0.087), z, frame)
-            behind.plate(_span(side, 0.0253, 0.0277), (self.deck + 0.008, 0.288), frame)
-            behind.plate(_span(side, 0.089, 0.0905), (0.118, 0.19), parts.BRIGHT, 2)
+                behind.pane(_on_side(side, 0.034, 0.087), z, frame)
+            behind.plate(_on_side(side, 0.0253, 0.0277), (self.deck + 0.008, 0.288), frame)
+            behind.plate(_on_side(side, 0.089, 0.0905), (0.118, 0.19), parts.BRIGHT, 2)
             behind.lamp(side * 0.0085, 0.302, 0.0066, 3)
         behind.pane((-0.019, 0.019), (0.218, 0.28), frame)
         behind.plate((0.018, 0.0215), (0.178, 0.181), parts.BRIGHT, 2)
@@ -7797,10 +7797,10 @@ class MP15:
         rail = out * (f - 0.008)
         for side in (1.0, -1.0):
             with m.finest():
-                pilot.plate(_span(side, 0.026, 0.085), (0.0925, 0.0955), parts.BRIGHT, 2)
+                pilot.plate(_on_side(side, 0.026, 0.085), (0.0925, 0.0955), parts.BRIGHT, 2)
                 for v in (0.036, 0.045, 0.054):
-                    pilot.plate(_span(side, v - 0.003, v + 0.003), (0.08, 0.086), SEAL)
-                    pilot.plate(_span(side, v - 0.0023, v + 0.0023), (0.046, 0.084), SEAL, 2)
+                    pilot.plate(_on_side(side, v - 0.003, v + 0.003), (0.08, 0.086), SEAL)
+                    pilot.plate(_on_side(side, v - 0.0023, v + 0.0023), (0.046, 0.084), SEAL, 2)
             _rod(m, [(rail, side * v, self.rail) for v in (0.094, 0.03)], 0.0044, SP_RAIL)
             for v in (0.062, 0.03):
                 _rod(m, [(rail, side * v, deck), (rail, side * v, self.rail)], 0.004, SP_RAIL)
@@ -7980,7 +7980,7 @@ class Newag6Dg:
             side.plate((u - 0.004, u + 0.004), (0.075, 0.094), shade(CARGO_FRAME, 0.7))
         side.plate((0.025, 0.031), (0.085, 0.09), parts.TAIL_LAMP)
         for out in (1.0, -1.0):
-            well = _span(out, f - 0.036, f - 0.006)
+            well = _on_side(out, f - 0.036, f - 0.006)
             side.plate(well, (0.036, 0.094), SEAL)
             for z in (0.038, 0.058, 0.078):
                 side.plate(well, (z, z + 0.0035), CARGO_RAIL, 2)
@@ -8005,12 +8005,12 @@ class Newag6Dg:
             for side in (1.0, -1.0):
                 for u in axles:
                     box = (u - 0.014, u + 0.014)
-                    m.box(box, _span(side, 0.0865, 0.0975), (0.022, 0.05), shade(iron, 1.15))
+                    m.box(box, _on_side(side, 0.0865, 0.0975), (0.022, 0.05), shade(iron, 1.15))
                     parts.ring(m, u, 0.036, 0.0095, side * 0.0981, shade(iron, 1.6), 14)
                     parts.ring(m, u, 0.036, 0.0062, side * 0.0987, shade(iron, 0.7), 12)
                 for u in (c - 0.0125, c + 0.0125):
                     _coil(m, u, side * 0.0935, (0.032, 0.064), 0.0088, SPRING, 4)
-                m.box((c - 0.026, c + 0.026), _span(side, 0.085, 0.1), (0.026, 0.032), iron)
+                m.box((c - 0.026, c + 0.026), _on_side(side, 0.085, 0.1), (0.026, 0.032), iron)
 
     def _hood_sides(self, m: Model) -> None:
         """The hoods' sides: the engine's louvred doors all along the long one with the railway's
@@ -8117,7 +8117,7 @@ class Newag6Dg:
         face.sheet((-fold, fold), (deck, brow), CARGO_BLUE)
         lamp.sheet((-hump, hump), (0.2, top), CARGO_BLUE)
         with m.polished(MATTE):
-            _strip(m, _span(1.0, shelf, lamp.u), (-hump, top), (hump, top), CARGO_BLUE)
+            _strip(m, _on_side(1.0, shelf, lamp.u), (-hump, top), (hump, top), CARGO_BLUE)
             for side in (1.0, -1.0):
                 cheek = [(shelf, side * hump, top), (lamp.u, side * hump, top)]
                 cheek.append((lamp.u, side * hump, brow))
@@ -8164,7 +8164,7 @@ class Newag6Dg:
             guard = [(*a, 0.012), (*b, 0.012), (*b, 0.05), (*a, 0.044)]
             m.faces.append(Face(guard, CARGO_GUARD, _outward(guard, (0.0, 0.0, 0.03))))
             start = len(m.faces)
-            stem = _span(out, f, f + 0.026)
+            stem = _on_side(out, f, f + 0.026)
             m.cylinder_along(stem, 0.0085, z, shade(CARGO_BLUE, 0.7), None, 12)
             m.loft([(out * (f + 0.024), rim), (out * (f + 0.033), rim)], shade(CARGO_FRAME, 1.25))
             m.move(start, 0.0, side * 0.054)
@@ -8181,9 +8181,9 @@ class Newag6Dg:
                 _rod(m, [(at, side * (v + 0.004), 0.05), (at, side * v, 0.034)], 0.0048, SEAL)
                 with m.finest():
                     beam.patch([(side * y, low) for y, low in (*hose, (v + 0.0016, 0.05))], SEAL)
-                    beam.plate(_span(side, v - 0.0026, v + 0.0026), (0.067, 0.0745), tap, 2)
+                    beam.plate(_on_side(side, v - 0.0026, v + 0.0026), (0.067, 0.0745), tap, 2)
         with m.fine():
-            m.box(_span(out, f, f + 0.016), (-0.004, 0.004), (0.074, 0.086), STEEL)
+            m.box(_on_side(out, f, f + 0.016), (-0.004, 0.004), (0.074, 0.086), STEEL)
         link = ((-0.0055, 0.078), (-0.0055, 0.046), (0.0055, 0.046), (0.0055, 0.078))
         _rod(m, [(out * (f + 0.011), v, low) for v, low in link], 0.0034, STEEL)
 
@@ -8229,7 +8229,7 @@ class Newag6Dg:
             m.faces.append(Face(corners, shine, normal, fine=True))
         with m.fine():
             for side, u in itertools.product((1.0, -1.0), (back + 0.0075, front - 0.0015)):
-                mirror = _span(side, self._lean(0.236), self._lean(0.236) + 0.005)
+                mirror = _on_side(side, self._lean(0.236), self._lean(0.236) + 0.005)
                 m.box((u - 0.0022, u + 0.0022), mirror, (0.232, 0.24), SEAL)
 
     def _cab_end(self, m: Model, out: float, u: float) -> None:
@@ -8245,8 +8245,8 @@ class Newag6Dg:
         Wall(m, body, ledge, (deck, step)).build(CARGO_BLUE)
         left, right = out * 0.079, out * -0.068
         for side in (1.0, -1.0):
-            wall.sheet(_span(side, w, body), (step, belt), CARGO_BLUE)
-            riser.sheet(_span(side, w, body), (deck, step), CARGO_BLUE)
+            wall.sheet(_on_side(side, w, body), (step, belt), CARGO_BLUE)
+            riser.sheet(_on_side(side, w, body), (deck, step), CARGO_BLUE)
             _strip(m, ledge, (side * w, step), (side * body, step), CARGO_FRAME)
             cheek = [
                 (flat, top),
@@ -8269,7 +8269,7 @@ class Newag6Dg:
             return
         frame, shine = shade(CARGO_FRAME, 0.7), shade(CARGO_GLASS, 1.8)
         for z in (sill, lintel - 0.003):
-            wall.plate(_span(out, -0.069, 0.08), (z, z + 0.003), frame)
+            wall.plate(_on_side(out, -0.069, 0.08), (z, z + 0.003), frame)
         for v in (left - out * 0.0015, right + out * 0.0015):
             wall.plate((v - 0.0015, v + 0.0015), (sill, lintel), frame)
         lights = (
@@ -8468,7 +8468,7 @@ class GE44:
                         (0.12, 0.165, 0.2475, f - 0.01),
                     )
                 )
-                platform, beside = _span(out, self.nose, f), _span(out, corner, self.nose)
+                platform, beside = _on_side(out, self.nose, f), _on_side(out, corner, self.nose)
                 _strip(m, platform, (-self.hood, deck), (self.hood, deck), ARCADE_DECK)
                 for side in (1.0, -1.0):
                     inner = side * (self.hood - self.round)
@@ -8525,7 +8525,7 @@ class GE44:
             for side in (1.0, -1.0):
                 for u in axles:
                     box = (u - 0.0115, u + 0.0115)
-                    m.box(box, _span(side, 0.088, 0.0965), (0.0195, 0.044), iron)
+                    m.box(box, _on_side(side, 0.088, 0.0965), (0.0195, 0.044), iron)
                     for z in (0.0235, 0.03, 0.0365):
                         rib = (u - 0.0085, u + 0.0085)
                         parts.plate(m, rib, (z, z + 0.0036), side * 0.0971, bright)
@@ -8556,13 +8556,15 @@ class GE44:
         line, press, dark = (shade(ARCADE_ORANGE, share) for share in (0.66, 0.8, 0.45))
         for a, b in itertools.pairwise((self.cab, *self.doors)):
             u = (a + b) / 2
-            wall.plate(_span(out, b - 0.0008, b + 0.0008), (deck + 0.003, self.shoulder), line)
-            wall.plate(_span(out, b - 0.0095, b - 0.0065), (0.1475, 0.156), SEAL)
+            wall.plate(_on_side(out, b - 0.0008, b + 0.0008), (deck + 0.003, self.shoulder), line)
+            wall.plate(_on_side(out, b - 0.0095, b - 0.0065), (0.1475, 0.156), SEAL)
             for z in (0.1805, 0.1905, 0.2005):
-                wall.plate(_span(out, u - 0.0105, u + 0.0105), (z - 0.0038, z + 0.0038), line)
-                wall.plate(_span(out, u - 0.0095, u + 0.0095), (z - 0.0026, z + 0.0038), press, 2)
-        wall.louvres(_span(out, 0.0745, 0.097), (0.109, 0.1445), dark, press, 9)
-        radiator = _span(out, 0.2515, 0.2775)
+                wall.plate(_on_side(out, u - 0.0105, u + 0.0105), (z - 0.0038, z + 0.0038), line)
+                wall.plate(
+                    _on_side(out, u - 0.0095, u + 0.0095), (z - 0.0026, z + 0.0038), press, 2
+                )
+        wall.louvres(_on_side(out, 0.0745, 0.097), (0.109, 0.1445), dark, press, 9)
+        radiator = _on_side(out, 0.2515, 0.2775)
         wall.louvres(radiator, (0.1035, 0.2), dark, ARCADE_ORANGE, 14)
         for low, high, tail in self.stripes:
             band = ((tail, high), (end, high), (end, low), (tail + 0.005, low))
@@ -8607,7 +8609,7 @@ class GE44:
                     m.faces.append(Face([a, b, d, c], color, normal, polish=MATTE))
         m.faces.append(Face(brow[-1], ARCADE_BLACK, (0.0, 0.0, 1.0), polish=MATTE))
         lamp, reach = 0.2185, 0.014
-        barrel = _span(1.0, out * (face - 0.006), out * (face + reach))
+        barrel = _on_side(1.0, out * (face - 0.006), out * (face + reach))
         m.cylinder_along(barrel, 0.0128, lamp, ARCADE_BLACK, ARCADE_BLACK, 18)
         glass = Front(m, out * (face + reach), out)
         for k, (radius, color) in enumerate(
@@ -8699,16 +8701,16 @@ class GE44:
         wall = Front(m, out * c, out, (), (0.1272,))
         for side in (1.0, -1.0):
             foot = 0.137 if side == door else deck
-            wall.sheet(_span(side, hood, w), (foot, self.flare), ARCADE_ORANGE)
-            wall.sheet(_span(side, hood, edge), (self.flare, waist), ARCADE_ORANGE)
+            wall.sheet(_on_side(side, hood, w), (foot, self.flare), ARCADE_ORANGE)
+            wall.sheet(_on_side(side, hood, edge), (self.flare, waist), ARCADE_ORANGE)
         half = [(hood - inset, z) for inset, z in reversed(self.rounding) if z >= waist]
         half += [(edge, waist), (edge, self.lintel)]
         wall.build([*half, *((-v, z) for v, z in reversed(half))], ARCADE_BLACK)
         with m.polished(MATTE):
             for (long, high), low in zip(self.steps, (deck, self.steps[0][1]), strict=True):
-                step = _span(out, c, c + long), _span(door, hood + 0.002, w - 0.004)
+                step = _on_side(out, c, c + long), _on_side(door, hood + 0.002, w - 0.004)
                 m.box(*step, (low, high), ARCADE_ORANGE)
-                tread = _span(out, c, c + long + 0.001), _span(door, hood, w - 0.003)
+                tread = _on_side(out, c, c + long + 0.001), _on_side(door, hood, w - 0.003)
                 parts.roof_plate(m, *tread, high + parts.LAYER, ARCADE_DECK)
         rim = shade(ARCADE_BLACK, 1.9)
         for side, a, b, low in (
@@ -8717,9 +8719,9 @@ class GE44:
             (-door, 0.0465, 0.0845, 0.2335),
             (-door, 0.0215, 0.0405, 0.2365),
         ):
-            wall.pane(_span(side, a, b), (low, 0.2785), rim, 0.0022, 0.3)
-        wall.plate(_span(door, 0.0645, 0.0855), (0.14, waist), ARCADE_BLACK)
-        wall.plate(_span(door, 0.067, 0.0695), (0.178, 0.184), parts.BRIGHT, 2)
+            wall.pane(_on_side(side, a, b), (low, 0.2785), rim, 0.0022, 0.3)
+        wall.plate(_on_side(door, 0.0645, 0.0855), (0.14, waist), ARCADE_BLACK)
+        wall.plate(_on_side(door, 0.067, 0.0695), (0.178, 0.184), parts.BRIGHT, 2)
 
     def _cab_roof(self, m: Model) -> None:
         """The cab's black roof, rounded over all its edges, with a horn on it."""
@@ -8751,7 +8753,7 @@ class GE44:
         f, w, deck = self.frame, self.width, self.deck
         beam = Front(m, out * f, out, (-0.045, 0.045), (0.072,))
         beam.sheet((-w, w), (0.05, deck), ARCADE_BLACK)
-        Wall(m, w, _span(out, f - 0.012, f), (0.05, self.sole)).build(ARCADE_BLACK)
+        Wall(m, w, _on_side(out, f - 0.012, f), (0.05, self.sole)).build(ARCADE_BLACK)
         pilot = Front(m, out * (f - 0.004), out, (-0.045, 0.045), (0.033,))
         pilot.sheet((-0.06, 0.06), (0.016, 0.05), ARCADE_BLACK)
         slant = ((0.07, 0.016), (0.074, 0.033), (0.078, 0.05))
@@ -8766,8 +8768,8 @@ class GE44:
             low = [(0.09, deck), (0.084, 0.11), (0.0, 0.11)]
             _rod(m, [(toe, side * v, z) for v, z in low], 0.003, ARCADE_BLACK, 0.03)
             with m.finest():
-                beam.plate(_span(side, 0.0316, 0.0364), (0.05, 0.076), SEAL)
-                beam.plate(_span(side, 0.016, 0.07), (0.0845, 0.0875), parts.BRIGHT, 2)
+                beam.plate(_on_side(side, 0.0316, 0.0364), (0.05, 0.076), SEAL)
+                beam.plate(_on_side(side, 0.016, 0.07), (0.0845, 0.0875), parts.BRIGHT, 2)
                 bend = [(0.07, 0.0845), (0.07, 0.0875), (0.0832, 0.0792), (0.0814, 0.0768)]
                 beam.patch([(side * v, z) for v, z in bend], parts.BRIGHT, 2)
 
@@ -8796,13 +8798,13 @@ class GE44:
                 _rod(m, bar, 0.0036, ARCADE_BLACK, 0.06)
         if not keeping_fine():
             return
-        iron, hung = shade(ARCADE_BLACK, 1.3), _span(-out, w - 0.004, w)
+        iron, hung = shade(ARCADE_BLACK, 1.3), _on_side(-out, w - 0.004, w)
         with m.fine():
             for u in (back, front - 0.003):
-                m.box(_span(out, u, u + 0.003), hung, (0.026, self.sole), ARCADE_BLACK)
+                m.box(_on_side(out, u, u + 0.003), hung, (0.026, self.sole), ARCADE_BLACK)
             for z in (0.029, 0.052, 0.071):
-                tread = _span(-out, w - 0.008, w)
-                m.box(_span(out, back, front), tread, (z, z + 0.0035), iron)
+                tread = _on_side(-out, w - 0.008, w)
+                m.box(_on_side(out, back, front), tread, (z, z + 0.0035), iron)
 
 
 DIESEL_GRAPHITE: RGB = (68, 72, 80)
