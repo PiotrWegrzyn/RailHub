@@ -28,6 +28,7 @@ from railroads.sim.signals import (
 from railroads.sim.trains import ENGINES, Point
 from railroads.ui.iso_camera import PIXEL_CELL_WIDTH, TILT, IsoCamera, Vec2
 from railroads.ui.pixel.models import HEIGHT_PER_WIDTH
+from railroads.ui.pixel.relief import Elevation
 from railroads.ui.pixel.track_art import DOUBLE_SPACING, GUIDEWAY_LIFT, track_spread
 from railroads.ui.pixel.world import PixelWorld
 
@@ -90,6 +91,10 @@ class SignalLayer:
         self._clear: dict[tuple, float] = {}
         self._spread_for: tuple[list[SignalSpot], npt.NDArray[np.float64]] | None = None
         self._placed_for: tuple[list[SignalSpot], tuple[npt.NDArray[np.float64], ...]] | None = None
+        # How far the ground under each signal is lifted, for the ground it was worked out on.
+        self._lifts_for: tuple[list[SignalSpot], Elevation, int, npt.NDArray[np.float64]] | None = (
+            None
+        )
         self._spots_for: tuple[Blocks, Blocks, list[SignalSpot], list[bool]] | None = None
         # The signals cleared and occupied, by rails and guideways, for the frame they were found
         # on: the far and the near signals are drawn on the same frame.
@@ -151,6 +156,23 @@ class SignalLayer:
         self._placed_for = (spots, placed)
         return placed
 
+    def _lifts(
+        self, spots: list[SignalSpot], xs: npt.NDArray[np.float64], ys: npt.NDArray[np.float64]
+    ) -> npt.NDArray[np.float64]:
+        """How many art pixels the ground under each signal is lifted: worked out again only when
+        the signals or the ground change."""
+        elevation = self.world.elevation
+        kept = self._lifts_for
+        if (
+            kept is None
+            or kept[0] is not spots
+            or kept[1] is not elevation
+            or kept[2] != elevation.grades
+        ):
+            kept = (spots, elevation, elevation.grades, elevation.lift(xs, ys))
+            self._lifts_for = kept
+        return kept[3]
+
     def _states(
         self, railway: Railway
     ) -> tuple[dict[bool, set[tuple[Cell, Point]]], dict[bool, set[tuple[Cell, Point]]]]:
@@ -193,7 +215,7 @@ class SignalLayer:
         )
         xs, ys, ax, ay, dx, dy, rises = self._placed(spots)
         side = (SIDE + self._spreads(railway, spots)) * PIXEL_CELL_WIDTH
-        lift = self.world.elevation.lift(xs, ys) + rises
+        lift = self._lifts(spots, xs, ys) + rises
         across = np.hypot(dx, dy / TILT)
         sx = origin[0] + (ax - dy / TILT / across * side) * scale
         sy = (

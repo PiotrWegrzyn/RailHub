@@ -18,6 +18,7 @@ climbs evenly instead of over every crag, cutting into ridges and banked over ho
 import math
 from collections.abc import Sequence
 from dataclasses import dataclass
+from functools import cached_property
 
 import numpy as np
 import numpy.typing as npt
@@ -232,6 +233,8 @@ class Elevation:
         self._terraces = np.full(grid.shape, NO_TERRACE, dtype=np.float32)
         self._levels = np.full(grid.shape, np.nan, dtype=np.float32)
         self._any_terrace = False
+        # The cells with a terrace in them or beside them, in a frame of one cell off the map.
+        self._near_terrace = np.zeros((grid.rows + 2, grid.cols + 2), dtype=np.bool_)
         middle_x, middle_y = grid.centers()
         self._steep_cells = self.mountainous(middle_x, middle_y) > 0
 
@@ -273,6 +276,13 @@ class Elevation:
             return False
         self._terraces = terraces
         self._any_terrace = bool((terraces >= 0).any())
+        self._near_terrace = np.zeros((self._grid.rows + 2, self._grid.cols + 2), dtype=np.bool_)
+        for row in range(3):
+            for col in range(3):
+                beside = self._near_terrace[
+                    row : row + self._grid.rows, col : col + self._grid.cols
+                ]
+                beside |= terraces >= 0
         self._lifts.clear()
         self.grades += 1
         return True
@@ -288,6 +298,15 @@ class Elevation:
         if not self._any_terrace:
             return most, total
         here_rows, here_cols = (np.asarray(v) for v in self._grid.cell_at(x, y))
+        # Far from every terrace nothing is levelled, so those points are left out.
+        near = self._near_terrace[
+            np.clip(here_rows + 1, 0, self._grid.rows + 1),
+            np.clip(here_cols + 1, 0, self._grid.cols + 1),
+        ]
+        if not near.all():
+            if near.any():
+                most[near], total[near] = self.terraced(x[near], y[near])
+            return most, total
         odd = (here_rows & 1).astype(bool)
         for step in range(7):
             if step == 0:
@@ -359,6 +378,36 @@ class Elevation:
         can."""
         mountains, hills = self.most(left, top, width, rows)
         return mountains > 0 or hills > 0
+
+    def may_rise_each(
+        self, left: FloatArray, top: FloatArray, width: float, rows: float
+    ) -> npt.NDArray[np.bool_]:
+        """`may_rise` for many blocks of art pixels as big as each other, by where the corner of
+        each is."""
+        corners = [
+            self.projection.to_plane(left + across, top + down)
+            for across, down in ((0, 0), (width, 0), (0, rows), (width, rows))
+        ]
+        xs, ys = np.array([x for x, _ in corners]), np.array([y for _, y in corners])
+        sums = self._rising_steps
+        height, width_steps = self._mountains.shape
+        first_row, last_row = _steps_read_each(ys.min(axis=0), ys.max(axis=0), height)
+        first_col, last_col = _steps_read_each(xs.min(axis=0), xs.max(axis=0), width_steps)
+        found = sums[last_row, last_col] - sums[first_row, last_col]
+        found += sums[first_row, first_col] - sums[last_row, first_col]
+        return found > 0
+
+    @cached_property
+    def _rising_steps(self) -> npt.NDArray[np.int32]:
+        """How many steps of the rasters before each row and column hold ground that `may_rise`
+        counts as rising."""
+        mountains = self._mountains.astype(np.float64) * MOUNTAIN_GAIN - MOUNTAIN_FROM
+        peaks = self._peaks.astype(np.float64) * PEAK_GAIN - PEAK_FROM
+        rising = (np.maximum(mountains, peaks) + BOUND_MARGIN > 0) | (self._hills > 0)
+        height, width = rising.shape
+        sums = np.zeros((height + 1, width + 1), dtype=np.int32)
+        sums[1:, 1:] = rising.cumsum(axis=0, dtype=np.int32).cumsum(axis=1, dtype=np.int32)
+        return sums
 
     def rise(self, x: npt.ArrayLike, y: npt.ArrayLike) -> tuple[Floats, Floats, Floats]:
         """How many metres plane points rise above their valley, and how mountainous and hilly
@@ -678,6 +727,15 @@ def _steps_read(low: float, high: float, size: int) -> slice:
     first = min(int(np.clip(low - 0.5, 0, size - 1)), size - 2)
     last = min(int(np.clip(high - 0.5, 0, size - 1)), size - 2) + 1
     return slice(max(first - 1, 0), min(last + 1, size - 1) + 1)
+
+
+def _steps_read_each(
+    low: FloatArray, high: FloatArray, size: int
+) -> tuple[npt.NDArray[np.int64], npt.NDArray[np.int64]]:
+    """Where the steps `_steps_read` finds begin and end for many places at once, given in cells."""
+    first = np.minimum(np.clip(low * STEPS - 0.5, 0, size - 1).astype(np.int64), size - 2)
+    last = np.minimum(np.clip(high * STEPS - 0.5, 0, size - 1).astype(np.int64), size - 2) + 1
+    return np.maximum(first - 1, 0), np.minimum(last + 1, size - 1) + 1
 
 
 def raycast(lift: Floats, rows: int, cols: int) -> npt.NDArray[np.int64]:
