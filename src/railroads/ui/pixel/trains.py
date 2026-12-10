@@ -6296,13 +6296,13 @@ class FreightDiesel:
                 )
 
 
-JNR_RED: RGB = (238, 82, 44)
-JNR_GREY: RGB = (132, 137, 142)
-JNR_WHITE: RGB = (244, 241, 230)
-JNR_SILL: RGB = (255, 253, 244)
-JNR_BEAM: RGB = (146, 151, 154)
-JNR_TRUCK: RGB = (52, 51, 52)
-JNR_WHEEL: RGB = (92, 89, 88)
+DE10_RED: RGB = (238, 82, 44)
+DE10_GREY: RGB = (132, 137, 142)
+DE10_WHITE: RGB = (244, 241, 230)
+DE10_SILL: RGB = (255, 253, 244)
+DE10_BEAM: RGB = (146, 151, 154)
+DE10_TRUCK: RGB = (52, 51, 52)
+DE10_WHEEL: RGB = (92, 89, 88)
 TREAD: RGB = (70, 68, 68)
 HOSE: RGB = (34, 34, 38)
 DF_BLUE: RGB = (46, 108, 200)
@@ -6830,7 +6830,7 @@ class DE10:
     eave = 0.2785
     bogies = ((0.304, 0.202, 0.1), (-0.19, -0.296))
     wheel = 0.0315
-    zones = ((0.195, JNR_RED), (0.2085, JNR_WHITE), (0.3, JNR_GREY))
+    zones = ((0.195, DE10_RED), (0.2085, DE10_WHITE), (0.3, DE10_GREY))
 
     @property
     def frame(self) -> float:
@@ -6860,7 +6860,7 @@ class DE10:
         """The walkways with their white sills, the frame under them and the black fuel tank
         between the bogies with its straps."""
         f, w, deck = self.frame, self.width, self.deck
-        _walkway(m, (-0.35, 0.35), (self.hood, w), (self.sill, deck), TREAD, JNR_SILL, 0.05)
+        _walkway(m, (-0.35, 0.35), (self.hood, w), (self.sill, deck), TREAD, DE10_SILL, 0.05)
         _boxes_along(m, (-f + 0.03, f - 0.03), (-0.066, 0.066), (0.064, self.sill), UNDERFRAME)
         black = (34, 34, 37)
         tank = [
@@ -6893,14 +6893,14 @@ class DE10:
             front, back = axles[0], axles[-1]
             middle = (front + back) / 2
             span = (back - 0.02, front + 0.02)
-            _boxes_along(m, span, (-0.054, 0.054), (0.026, 0.06), shade(JNR_TRUCK, 0.8), 0.05)
-            m.wheels(list(axles), r, JNR_WHEEL, 0.075)
+            _boxes_along(m, span, (-0.054, 0.054), (0.026, 0.06), shade(DE10_TRUCK, 0.8), 0.05)
+            m.wheels(list(axles), r, DE10_WHEEL, 0.075)
             for u in axles:
-                parts.disc_wheel(m, u, r, 0.075, JNR_WHEEL)
+                parts.disc_wheel(m, u, r, 0.075, DE10_WHEEL)
             for out, end in ((1.0, front), (-1.0, back)):
                 box = tuple(sorted((end + out * 0.02, end + out * 0.042)))
                 for v in ((0.07, 0.092), (-0.092, -0.07)):
-                    m.box(box, v, (0.052, 0.079), JNR_TRUCK)
+                    m.box(box, v, (0.052, 0.079), DE10_TRUCK)
             if not keeping_fine():
                 continue
             if len(axles) == 3:
@@ -6918,10 +6918,10 @@ class DE10:
                     for u in coils:
                         _coil(m, u, side * 0.087, (0.018, 0.072), 0.0096, steel, 6)
                         pad = tuple(sorted((side * 0.076, side * 0.098)))
-                        m.box((u - 0.0115, u + 0.0115), pad, (0.012, 0.018), JNR_TRUCK)
+                        m.box((u - 0.0115, u + 0.0115), pad, (0.012, 0.018), DE10_TRUCK)
                     link = tuple(sorted((side * 0.0885, side * 0.0915)))
                     for u0, u1 in itertools.pairwise(sorted(axles)):
-                        m.box((u0 + 0.003, u1 - 0.003), link, (r - 0.0062, r - 0.0022), JNR_WHEEL)
+                        m.box((u0 + 0.003, u1 - 0.003), link, (r - 0.0062, r - 0.0022), DE10_WHEEL)
 
     def _hoods(self, m: Model) -> None:
         """Both hoods in lengths between the grey strips over their joints: the radiators at the
@@ -6931,7 +6931,7 @@ class DE10:
         w, deck, top, zones = self.hood, self.deck, self.top, self.zones
         a, c, d = self.joints
         b, tread, short = self.box_front, self.tread, self.cab_back
-        strip = shade(JNR_GREY, 1.2)
+        strip = shade(DE10_GREY, 1.2)
         wide = 0.0018
         doors = tuple(b - 0.0275 * k for k in range(4))
         rear = tuple(short - at for at in (0.03, 0.061, 0.1, 0.1245))
@@ -6943,11 +6943,11 @@ class DE10:
             ((self.short_end, short), deck, (0.016, 0.0), rear, (short - 0.037,)),
         )
         for u, foot, corners, cuts, lids in lengths:
-            _hood(m, u, w, (foot, top), self.edge, zones, JNR_GREY, corners, cuts, lids)
+            _hood(m, u, w, (foot, top), self.edge, zones, DE10_GREY, corners, cuts, lids)
         for at, foot in ((a, deck), (c, tread), (d, tread)):
             span, plain = (at - wide, at + wide), ((0.3, strip),)
             _hood(m, span, w + 0.0006, (foot, top + 0.0006), self.edge, plain, strip)
-        _locker(m, (self.cab_corner, b), (w, self.cab_width - 0.0005), (deck, tread), JNR_RED, 4)
+        _locker(m, (self.cab_corner, b), (w, self.cab_width - 0.0005), (deck, tread), DE10_RED, 4)
         side = w + 3 * parts.LAYER
         edge = top - self.edge
         _seams(m, (a - 0.0285,), (deck, edge), side, zones)
@@ -6961,14 +6961,14 @@ class DE10:
             _vents(m, (short - u1, short - u0), (0.1925, 0.2135), side, zones, 6)
         if not keeping_fine():
             return
-        handle = shade(JNR_RED, 0.42)
+        handle = shade(DE10_RED, 0.42)
         with m.fine():
             for v in (side, -side):
                 out = math.copysign(1.0, v)
                 at = v + out * parts.LAYER
                 grille = ((c - 0.0505, c - 0.0178), (c - 0.0828, c - 0.0528))
                 for u in grille:
-                    parts.plate(m, u, (0.1875, 0.2165), v, shade(JNR_GREY, 0.72))
+                    parts.plate(m, u, (0.1875, 0.2165), v, shade(DE10_GREY, 0.72))
                     for k in range(8):
                         z = 0.189 + k * 0.0033
                         parts.plate(m, u, (z, z + 0.0021), at, (44, 40, 40))
@@ -6985,7 +6985,7 @@ class DE10:
         a, c, d = self.joints
         b = self.box_front
         on = self.top + parts.LAYER
-        line, plate = shade(JNR_GREY, 0.72), shade(JNR_GREY, 0.94)
+        line, plate = shade(DE10_GREY, 0.72), shade(DE10_GREY, 0.94)
         hatches = (
             (c + 0.006, b - 0.004, 0.05),
             (b + 0.005, a - 0.007, 0.042),
@@ -7018,12 +7018,12 @@ class DE10:
         for u0, u1 in itertools.pairwise(stops):
             _opening(m, (u0 + 0.002, u1 - 0.002), (low + 0.002, 0.2085), w, (74, 50, 44))
         with m.coarse():
-            m.box((0.245, 0.321), (-0.038, 0.038), (top, top + 0.002), shade(JNR_GREY, 0.75))
+            m.box((0.245, 0.321), (-0.038, 0.038), (top, top + 0.002), shade(DE10_GREY, 0.75))
         if not keeping_fine():
             return
         tall = (low + 0.0014, 0.2122)
         with m.fine():
-            _fan(m, (stops[0] + stops[3]) / 2, top + parts.LAYER, 0.05, JNR_GREY, True)
+            _fan(m, (stops[0] + stops[3]) / 2, top + parts.LAYER, 0.05, DE10_GREY, True)
             for side in (1.0, -1.0):
                 on = [side * (w + (k + 3) * parts.LAYER) for k in range(4)]
                 for u0, u1 in itertools.pairwise(stops):
@@ -7048,7 +7048,7 @@ class DE10:
                         (u1 - 0.005, side * 0.0665, top + 0.0035),
                         (u1 - 0.004, side * 0.0665, top - 0.003),
                     ]
-                    _tube(m, rail, 0.0013, shade(JNR_GREY, 1.36))
+                    _tube(m, rail, 0.0013, shade(DE10_GREY, 1.36))
 
     @staticmethod
     def _mesh(
@@ -7104,7 +7104,7 @@ class DE10:
                 (uc, side * w, waist),
                 (ub, side * w, waist),
             ]
-            m.faces.append(Face(wall, JNR_RED, (0.0, side, 0.0)))
+            m.faces.append(Face(wall, DE10_RED, (0.0, side, 0.0)))
             third = 1.0 / 3
             panes = tuple(
                 (k * third + 0.022, (k + 1) * third - 0.022, 0.2195, 0.2735) for k in range(3)
@@ -7114,29 +7114,29 @@ class DE10:
                 ((ub, side * lean), (uc - 0.001, side * lean)),
                 (waist, eave),
                 panes,
-            ).draw(m, JNR_RED, shade(JNR_WHITE, 0.94), inside)
+            ).draw(m, DE10_RED, shade(DE10_WHITE, 0.94), inside)
             CabWall(
                 ((uf, side * flat), (uc, side * w)),
                 ((uf, side * flat), (uc, side * w)),
                 (self.tread, waist),
                 open=((0.0, met, 0.0, 1.0),),
-            ).draw(m, JNR_RED, dark, inside)
+            ).draw(m, DE10_RED, dark, inside)
             CabWall(
                 ((uf, side * flat), (uc, side * w)),
                 ((uf, side * narrow), (uc - 0.001, side * lean)),
                 (waist, eave),
                 ((0.17, 0.86, low, high),),
                 ((0.0, met, 0.0, arc), (0.0, under, 0.0, top)),
-            ).draw(m, JNR_RED, dark, inside)
+            ).draw(m, DE10_RED, dark, inside)
         CabWall(
             ((uf, -flat), (uf, flat)),
             ((uf, -narrow), (uf, narrow)),
             (top, eave),
             ((0.06, 0.29, *inner), (0.71, 0.94, *inner)),
-        ).draw(m, JNR_RED, dark, inside)
+        ).draw(m, DE10_RED, dark, inside)
         CabWall(
             ((ub, -w), (ub, w)), ((ub, -w), (ub, w)), (deck, waist), open=(self._behind(w, hood),)
-        ).draw(m, JNR_RED, dark, inside)
+        ).draw(m, DE10_RED, dark, inside)
         doors = (0.02, 0.098)
         CabWall(
             ((ub, -w), (ub, w)),
@@ -7149,7 +7149,7 @@ class DE10:
                 (0.6, 0.83, *inner),
             ),
             (self._behind(w, hood, arc), self._behind(w, shoulder, top)),
-        ).draw(m, JNR_RED, dark, inside)
+        ).draw(m, DE10_RED, dark, inside)
 
     @staticmethod
     def _behind(w: float, v: float, z: float = 1.0) -> tuple[float, float, float, float]:
@@ -7164,15 +7164,15 @@ class DE10:
         w, uf, uc, ub = self.cab_width, self.cab_front, self.cab_corner, self.cab_back
         low, high = self.zones[0][0], self.zones[1][0]
         with m.coarse():
-            m.panel((ub, uc), (low, high), w + 0.0006, JNR_WHITE)
+            m.panel((ub, uc), (low, high), w + 0.0006, DE10_WHITE)
         if not keeping_fine():
             return
-        seam = shade(JNR_RED, 0.6)
+        seam = shade(DE10_RED, 0.6)
         met = (self.hood - self.flat) / (w - self.flat)
         with m.fine():
             for side in (1.0, -1.0):
                 on = [side * (w + (k + 1) * parts.LAYER) for k in range(3)]
-                parts.plate(m, (ub, uc), (low, high), on[0], JNR_WHITE)
+                parts.plate(m, (ub, uc), (low, high), on[0], DE10_WHITE)
                 for u in (uc - 0.0085, ub + 0.0095):
                     parts.plate(
                         m, (u - 0.0032, u + 0.0032), (0.157, 0.2065), on[1], (204, 206, 206)
@@ -7183,10 +7183,10 @@ class DE10:
                     parts.plate(m, (u - 0.0006, u + 0.0006), (self.deck, 0.1378), on[0], seam)
                     parts.plate(m, (u - 0.013, u - 0.011), (0.131, 0.134), on[0], seam)
                 parts.plate(
-                    m, (ub + 0.005, ub + 0.019), (0.112, 0.124), on[0], shade(JNR_RED, 0.74)
+                    m, (ub + 0.005, ub + 0.019), (0.112, 0.124), on[0], shade(DE10_RED, 0.74)
                 )
                 parts.plate(
-                    m, (ub + 0.0062, ub + 0.0178), (0.1132, 0.1228), on[1], shade(JNR_RED, 0.9)
+                    m, (ub + 0.0062, ub + 0.0178), (0.1132, 0.1228), on[1], shade(DE10_RED, 0.9)
                 )
                 for u, color in ((uc - 0.021, (46, 92, 160)), (uc - 0.031, (206, 150, 44))):
                     parts.plate(m, (u - 0.004, u + 0.004), (0.1966, 0.207), on[1], (245, 244, 238))
@@ -7195,9 +7195,9 @@ class DE10:
                 quad = [(*a, low), (uc, side * w, low), (uc, side * w, high), (*a, high)]
                 normal = _outward(quad, ((uf + ub) / 2, 0.0, (low + high) / 2))
                 proud = [(u + normal[0] * 0.0008, v + normal[1] * 0.0008, z) for u, v, z in quad]
-                m.faces.append(Face(proud, JNR_WHITE, normal))
+                m.faces.append(Face(proud, DE10_WHITE, normal))
                 strip = tuple(sorted((side * self.hood, side * w)))
-                parts.front_plate(m, ub - parts.LAYER, strip, (low, high), JNR_WHITE)
+                parts.front_plate(m, ub - parts.LAYER, strip, (low, high), DE10_WHITE)
         spot = ((ub + uc) / 2 + 0.001, 0.1765)
         _letters(m, self.number, spot, w + 2 * parts.LAYER, (226, 226, 220), 0.0018)
 
@@ -7236,12 +7236,12 @@ class DE10:
             plan(0.028, 0.0375, 0.021),
         ]
         inside = ((uf + ub) / 2, 0.0, 0.2)
-        roof = shade(JNR_GREY, 1.06)
+        roof = shade(DE10_GREY, 1.06)
         for level, (low, high) in enumerate(itertools.pairwise(rings)):
             for k in range(6):
                 j = (k + 1) % 6
                 quad = [low[k], low[j], high[j], high[k]]
-                color = roof if level >= 2 or k in (1, 3) else JNR_RED
+                color = roof if level >= 2 or k in (1, 3) else DE10_RED
                 matte = -0.8 if color == roof else 0.0
                 m.faces.append(Face(quad, color, _outward(quad, inside), polish=matte))
         m.faces.append(Face(rings[-1], roof, (0.0, 0.0, 1.0), polish=-0.8))
@@ -7279,7 +7279,7 @@ class DE10:
     def _stacks(self, m: Model) -> None:
         """The grey exhaust stacks, the engine's against the cab's front and the steam heating
         boiler's against its back, each rising from its hood to the roof."""
-        pipe = shade(JNR_GREY, 1.1)
+        pipe = shade(DE10_GREY, 1.1)
         foot, top = self.top - 0.002, self.eave + 0.0185
         for u, inward in ((self.cab_front + 0.0185, -1.0), (self.cab_back - 0.0165, 1.0)):
             radius = 0.0162 if inward < 0 else 0.0142
@@ -7311,7 +7311,7 @@ class DE10:
         low, behind = 0.051, face - end * 0.024
         for u, way in ((face, end), (behind, -end)):
             wall = [(u, -w, low), (u, w, low), (u, w, deck), (u, -w, deck)]
-            m.faces.append(Face(wall, JNR_BEAM, (way, 0.0, 0.0)))
+            m.faces.append(Face(wall, DE10_BEAM, (way, 0.0, 0.0)))
         for side in (1.0, -1.0):
             flank = [
                 (behind, side * w, low),
@@ -7319,7 +7319,7 @@ class DE10:
                 (face, side * w, deck),
                 (behind, side * w, deck),
             ]
-            m.faces.append(Face(flank, JNR_BEAM, (0.0, side, 0.0)))
+            m.faces.append(Face(flank, DE10_BEAM, (0.0, side, 0.0)))
         foot = end * (f - 0.024)
         inner = tuple(sorted((end * (self.long_end - 0.017), foot)))
         near = tuple(sorted((end * 0.35, foot)))
@@ -7334,7 +7334,7 @@ class DE10:
             m.faces.append(Face(lid, TREAD, (0.0, 0.0, 1.0), polish=-1.0))
         parts.coupler(m, face, 0.07)
         self._plough(m, end)
-        step = shade(JNR_BEAM, 0.72)
+        step = shade(DE10_BEAM, 0.72)
         with m.polished(-1.0):
             for side in (1.0, -1.0):
                 out = tuple(sorted((side * 0.068, side * (w + 0.002))))
@@ -7350,14 +7350,14 @@ class DE10:
         with m.fine():
             on = [face + end * (k + 1) * parts.LAYER for k in range(4)]
             for v in (-0.0815, 0.0815):
-                parts.front_ring(m, on[0], 0.086, 0.0085, shade(JNR_BEAM, 0.55), v, 14)
+                parts.front_ring(m, on[0], 0.086, 0.0085, shade(DE10_BEAM, 0.55), v, 14)
                 parts.front_ring(m, on[1], 0.086, 0.0062, (132, 24, 26), v, 12)
                 parts.front_ring(m, on[2], 0.0872, 0.003, parts.TAIL_LAMP, v, 8)
             for v in (-0.0585, 0.0585):
                 box = tuple(sorted((face, face + end * 0.005)))
-                m.box(box, (v - 0.0075, v + 0.0075), (0.076, 0.0965), shade(JNR_BEAM, 0.74))
+                m.box(box, (v - 0.0075, v + 0.0075), (0.076, 0.0965), shade(DE10_BEAM, 0.74))
                 front = face + end * (0.005 + parts.LAYER)
-                parts.front_ring(m, front, 0.087, 0.0048, shade(JNR_BEAM, 1.1), v, 10)
+                parts.front_ring(m, front, 0.087, 0.0048, shade(DE10_BEAM, 1.1), v, 10)
             for v, color in ((-0.07, parts.BRIGHT), (-0.046, BRASS), (0.046, parts.BRIGHT)):
                 knob = tuple(sorted((face, face + end * 0.007)))
                 m.box(knob, (v - 0.0022, v + 0.0022), (0.062, 0.066), color)
@@ -7377,7 +7377,7 @@ class DE10:
                 (face + end * 0.007, 0.088, 0.1035),
                 (face + end * 0.003, 0.094, 0.08),
             ]
-            _tube(m, lever, 0.0014, shade(JNR_BEAM, 0.7))
+            _tube(m, lever, 0.0014, shade(DE10_BEAM, 0.7))
         self._hood_end(m, end)
 
     def _hood_end(self, m: Model, end: float) -> None:
@@ -7387,12 +7387,12 @@ class DE10:
         u = self.long_end if end > 0 else self.short_end
         on = [u + end * (k + 3) * parts.LAYER for k in range(5)]
         deck, top = self.deck, self.top
-        seam = shade(JNR_RED, 0.6)
+        seam = shade(DE10_RED, 0.6)
         with m.fine():
-            parts.front_plate(m, on[0], (-0.056, 0.056), (0.2085, 0.2225), JNR_WHITE)
+            parts.front_plate(m, on[0], (-0.056, 0.056), (0.2085, 0.2225), DE10_WHITE)
             for v in (-0.0435, 0.0435):
-                parts.front_plate(m, on[1], (v - 0.0125, v + 0.0125), (0.193, 0.2235), JNR_WHITE)
-                bezel = shade(JNR_BEAM, 0.9)
+                parts.front_plate(m, on[1], (v - 0.0125, v + 0.0125), (0.193, 0.2235), DE10_WHITE)
+                bezel = shade(DE10_BEAM, 0.9)
                 parts.front_plate(m, on[2], (v - 0.0108, v + 0.0108), (0.1947, 0.2218), bezel)
                 parts.front_ring(m, on[3], 0.2082, 0.0094, (86, 88, 90), v, 14)
                 parts.front_ring(m, on[4], 0.2082, 0.0078, parts.LAMP, v, 14)
@@ -7409,7 +7409,7 @@ class DE10:
                     (u + end * 0.004, v + 0.02, top - 0.006),
                     (u - end * 0.002, v + 0.021, top - 0.006),
                 ]
-                _tube(m, grab, 0.0012, JNR_WHITE)
+                _tube(m, grab, 0.0012, DE10_WHITE)
         _front_letters(m, self.number, (0.0, 0.2105), on[1], (58, 60, 64), 0.0012)
 
     def _plough(self, m: Model, end: float) -> None:
@@ -7447,7 +7447,7 @@ class DE10:
                     *_either_side(bent),
                     *_either_side([(u, 0.0655, deck), (u, 0.0655, rail)]),
                 ):
-                    _tube(m, points, thick, JNR_WHITE)
+                    _tube(m, points, thick, DE10_WHITE)
                 chain = [
                     (u, 0.0385 - 0.077 * k / 6, rail - 0.007 - 0.011 * math.sin(math.pi * k / 6))
                     for k in range(7)
@@ -7462,10 +7462,10 @@ class DE10:
                     (u1, v, deck),
                 ]
                 for points in _either_side(hoop):
-                    _tube(m, points, thick, JNR_WHITE)
+                    _tube(m, points, thick, DE10_WHITE)
             for u in (self.cab_corner + 0.0015, self.cab_back - 0.0015):
                 for points in _either_side([(u, w + 0.001, 0.219), (u, w - 0.0065, 0.262)]):
-                    _tube(m, points, 0.0012, JNR_WHITE)
+                    _tube(m, points, 0.0012, DE10_WHITE)
 
 
 @dataclass(frozen=True)
