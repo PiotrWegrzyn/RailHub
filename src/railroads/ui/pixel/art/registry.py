@@ -70,6 +70,7 @@ from railroads.ui.pixel.art.appliances import appliance_factory
 from railroads.ui.pixel.art.arms_and_rails import gun_factory, railway_works
 from railroads.ui.pixel.art.asian_farms import rice_farm, soy_farm, tea_estate
 from railroads.ui.pixel.art.bakeries import bakery, big_bakery, mega_bakery
+from railroads.ui.pixel.art.beet_farm import beet_farm
 from railroads.ui.pixel.art.cars import car_factory
 from railroads.ui.pixel.art.cement import cement_works
 from railroads.ui.pixel.art.chemical import chemical_works
@@ -96,11 +97,13 @@ from railroads.ui.pixel.art.crafts import (
     saddler,
     sausage_maker,
 )
+from railroads.ui.pixel.art.crops import CROP_SPRITES
 from railroads.ui.pixel.art.drylands import DRY_LAND
 from railroads.ui.pixel.art.electronics import electronics_plant
 from railroads.ui.pixel.art.estates import coffee_plantation, orchard, rubber_plantation
 from railroads.ui.pixel.art.facilities import FACILITIES
 from railroads.ui.pixel.art.factories import big_factory, factory
+from railroads.ui.pixel.art.farm_lands import LAND_SPRITES, LANDS
 from railroads.ui.pixel.art.fences import FENCES
 from railroads.ui.pixel.art.fillers import FILLERS
 from railroads.ui.pixel.art.fire_works import foundry, tile_works
@@ -112,15 +115,15 @@ from railroads.ui.pixel.art.furs_and_cocoa import cocoa_plantation, trapper
 from railroads.ui.pixel.art.gas_works import gasworks
 from railroads.ui.pixel.art.groves import GROVE_PLANTS
 from railroads.ui.pixel.art.grown import grown
-from railroads.ui.pixel.art.herds import cattle_ranch, chicken_farm, mink_farm, pig_farm
+from railroads.ui.pixel.art.herds import mink_farm
 from railroads.ui.pixel.art.homes import TOWERS, flats, house, skyscraper, tenement
 from railroads.ui.pixel.art.homesteads import (
     flax_farm,
-    hop_farm,
     potato_farm,
     vineyard_farm,
     wheat_farm,
 )
+from railroads.ui.pixel.art.hop_farm import hop_farm
 from railroads.ui.pixel.art.industry import (
     brewery,
     brickworks,
@@ -148,6 +151,7 @@ from railroads.ui.pixel.art.mines import (
     salt_works,
     sand_pit,
 )
+from railroads.ui.pixel.art.mirror_palace import mega_mirror_maker
 from railroads.ui.pixel.art.mirror_works import big_mirror_maker
 from railroads.ui.pixel.art.nature import TREES, rocks, woods_tree
 from railroads.ui.pixel.art.oil_field import oil_well
@@ -173,7 +177,6 @@ from railroads.ui.pixel.art.plantations import (
     cotton_farm,
     date_oasis,
     orange_finca,
-    sugar_estate,
 )
 from railroads.ui.pixel.art.plastics import plastics_works
 from railroads.ui.pixel.art.porcelain import porcelain_works
@@ -184,13 +187,8 @@ from railroads.ui.pixel.art.provisions import dairy
 from railroads.ui.pixel.art.salt_and_fair import salt_cathedral, worlds_fair
 from railroads.ui.pixel.art.sawmills import sawmill
 from railroads.ui.pixel.art.sericulture import silk_farm
-from railroads.ui.pixel.art.sheep_farm import sheep_farm
 from railroads.ui.pixel.art.shipyards import shipyard
-from railroads.ui.pixel.art.showpieces import (
-    big_clock_maker,
-    mega_clock_maker,
-    mega_mirror_maker,
-)
+from railroads.ui.pixel.art.showpieces import big_clock_maker, mega_clock_maker
 from railroads.ui.pixel.art.silver_and_mint import mint, silver_mine
 from railroads.ui.pixel.art.small_holdings import beekeeper, incense_grove
 from railroads.ui.pixel.art.soy_and_miso import miso_maker, soy_sauce_brewery
@@ -199,13 +197,13 @@ from railroads.ui.pixel.art.stations import STATIONS
 from railroads.ui.pixel.art.steelworks import big_steel_mill, steel_mill
 from railroads.ui.pixel.art.street_life import STREET_LIFE
 from railroads.ui.pixel.art.studio_and_giga import film_studio, gigafactory
+from railroads.ui.pixel.art.sugar_estate import sugar_estate
 from railroads.ui.pixel.art.tank_works import tank_factory
 from railroads.ui.pixel.art.textile import textile_mill
 from railroads.ui.pixel.art.theatre import theatre
 from railroads.ui.pixel.art.tofu_and_fish import fish_dryer, tofu_maker
 from railroads.ui.pixel.art.toolmaking import tool_works
 from railroads.ui.pixel.art.town_services import hospital, hotel, tavern
-from railroads.ui.pixel.art.wheat import WHEAT
 from railroads.ui.pixel.ground_palette import GROWN_FROM_LAND
 
 __all__ = [
@@ -234,10 +232,16 @@ HOMES = ("house", "tenement", "flats", "skyscraper")
 # What stands on the map at the scale of the buildings but is not one.
 AT_HOUSE_SCALE = ("flying_saucer", *FENCES, *FILLERS, *PARKED_CARS, *STREET_LIFE)
 
-# Ports, fisheries, stations and the big mirror works are lit models in the map's own metres
-# (railroads.ui.pixel.art.lit_scene), which are the houses' already.
-MIRROR_WORKS = {laid_name("big_mirror_maker", layout) for layout in LAYOUT_TURNS}
-LIT = frozenset({*PORTS, *FISHERIES, *STATIONS, *MIRROR_WORKS})
+# Ports, fisheries, stations, the big and mega mirror works and the farmsteads of sugar and hops
+# are lit models in the map's own metres (railroads.ui.pixel.art.lit_scene), which are the
+# houses' already.
+MIRROR_WORKS = {"mega_mirror_maker", *(laid_name("big_mirror_maker", way) for way in LAYOUT_TURNS)}
+LIT_FARMS: dict[str, Callable[[], Sprite]] = {
+    "sugar": sugar_estate,
+    "sugar_beet": beet_farm,
+    "hop_garden": hop_farm,
+}
+LIT = frozenset({*PORTS, *FISHERIES, *STATIONS, *MIRROR_WORKS, *LIT_FARMS})
 LIT_SCALE = 1.0
 
 SPRITES: dict[str, Callable[[], Sprite]] = {
@@ -281,7 +285,7 @@ SPRITES: dict[str, Callable[[], Sprite]] = {
     "oil_well": oil_well,
     "salt_works": salt_works,
     **FISHERIES,
-    "sheep_farm": sheep_farm,
+    "sheep_farm": LANDS[BuildingKind.SHEEP_FARM].farm,
     "cotton_field": cotton_farm,
     "vineyard": vineyard_farm,
     "coffee_plantation": coffee_plantation,
@@ -314,7 +318,7 @@ SPRITES: dict[str, Callable[[], Sprite]] = {
     "plane_factory": plane_factory,
     "date_palms": date_oasis,
     "bananas": banana_farm,
-    "sugar": sugar_estate,
+    **LIT_FARMS,
     "food_plant": food_plant,
     "bakery": bakery,
     "big_bakery": big_bakery,
@@ -354,11 +358,10 @@ SPRITES: dict[str, Callable[[], Sprite]] = {
     "tofu_maker": tofu_maker,
     "miso_maker": miso_maker,
     "fish_dryer": fish_dryer,
-    "cattle_ranch": cattle_ranch,
-    "pig_farm": pig_farm,
-    "chicken_farm": chicken_farm,
+    "cattle_ranch": LANDS[BuildingKind.CATTLE_RANCH].farm,
+    "pig_farm": LANDS[BuildingKind.PIG_FARM].farm,
+    "chicken_farm": LANDS[BuildingKind.CHICKEN_FARM].farm,
     "flax_field": flax_farm,
-    "hop_garden": hop_farm,
     "machine_works": machine_works,
     "brickworks": brickworks,
     "cement_works": cement_works,
@@ -404,7 +407,7 @@ SPRITES |= {
     for name, (draw, looks) in (GROVE_PLANTS | DRY_LAND).items()
     for look in range(looks)
 }
-SPRITES |= WHEAT
+SPRITES |= CROP_SPRITES | LAND_SPRITES
 
 # Big and mega works drawn as buildings of their own, by trade.
 for _module in (

@@ -1,4 +1,5 @@
 import copy
+from dataclasses import replace
 
 import numpy as np
 
@@ -43,6 +44,35 @@ def test_a_lone_house_has_gardens_in_every_empty_sixth() -> None:
 
     assert sixths.count(None) == 1
     assert set(sixths) - {None} <= {"garden", "vegetables"}
+
+
+def _by_river(*sides: int) -> Constructions:
+    """An empty map with a minor river running through WORKS by these of its edges."""
+    tile_map = flat_map()
+    stream = np.zeros(tile_map.grid.shape, dtype=np.uint8)
+    stream[WORKS] = sum(1 << side for side in sides)
+    return Constructions(replace(tile_map, stream=stream))
+
+
+def test_gardens_leave_the_sixths_a_river_runs_through_to_its_banks() -> None:
+    constructions = _by_river(0, 2)
+    constructions.build(Building(WORKS, BuildingKind.HOUSE))
+
+    sixths = cell_sixths(constructions)[WORKS]
+
+    assert [side for side, ground in enumerate(sixths) if ground == "riverside"] == [0, 2]
+    assert sixths.count(None) == 1
+
+
+def test_a_town_s_squares_and_markets_are_paved_over_a_river_running_under_them() -> None:
+    constructions = _by_river(0, 2)
+    constructions.build(Building(WORKS, BuildingKind.HOUSE))
+    for cell in constructions.tile_map.grid.neighbours(*WORKS):
+        constructions.build(Building(cell, BuildingKind.TENEMENT))
+
+    sixths = cell_sixths(constructions)[WORKS]
+
+    assert "riverside" not in sixths
 
 
 def test_each_busy_block_of_a_town_has_its_own_market() -> None:
