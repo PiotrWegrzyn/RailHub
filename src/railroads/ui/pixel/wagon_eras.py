@@ -96,7 +96,7 @@ ERAS: dict[int, Era] = {
         dumb=False,
         top=0.235,
         generation=5,
-        wide=0.083,
+        wide=0.081,
         clearance=0.016,
     ),
     6: Era(
@@ -106,7 +106,7 @@ ERAS: dict[int, Era] = {
         dumb=False,
         top=0.25,
         generation=6,
-        wide=0.086,
+        wide=0.082,
         clearance=0.022,
     ),
     7: Era(
@@ -116,7 +116,7 @@ ERAS: dict[int, Era] = {
         dumb=False,
         top=0.268,
         generation=7,
-        wide=0.089,
+        wide=0.083,
         clearance=0.024,
     ),
 }
