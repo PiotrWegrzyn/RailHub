@@ -155,9 +155,9 @@ def _mineral_wagon(m: Model, good: Good, full: bool, e: Era, paint: RGB) -> None
         painted(
             m,
             [
-                (-door, door, z0 + 0.008, top - 0.018, dark),
-                (-door + ALONG, door - ALONG, z0 + 0.008 + UP, top - 0.018 - UP, shade(body, 1.05)),
-                (-HAIR, HAIR, z0 + 0.008, top - 0.018, dark),
+                (-door, door, z0 + 0.008, top - 0.0095, dark),
+                (-door + ALONG, door - ALONG, z0 + 0.008 + UP, top - 0.0095 - UP, shade(body, 1.05)),
+                (-HAIR, HAIR, z0 + 0.008, top - 0.0095, dark),
                 *((u, u + ALONG, z0 + 0.004, z0 + 0.02, IRONWORK) for u in (-door * 0.7, -door * 0.3, door * 0.25, door * 0.65)),
             ],
             wide,
@@ -173,7 +173,7 @@ def _mineral_wagon(m: Model, good: Good, full: bool, e: Era, paint: RGB) -> None
                 out,
                 WHITE,
             )
-        big_letters(m, sign_of(good), h, (z0 + top) / 2 + 0.006, wide + 0.0028)
+        big_letters(m, sign_of(good), h, (z0 + top) / 2 + 0.0005, wide + 0.0028)
         data_panel(m, number_of(good, 3), (-h + 0.036, z0 + 0.0215), wide, body)
     if full:
         loaded(m, good, Bed(h - 0.0115, wide - 0.0075, top - 0.0015))

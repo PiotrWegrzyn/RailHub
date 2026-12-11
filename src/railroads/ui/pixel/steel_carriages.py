@@ -644,7 +644,7 @@ def steel_dining(m: Model, e: Era) -> None:
     )
     if not keeping_fine():
         return
-    count = 9
+    count = 8
     bays = lengths(-body, body, 2 * body / count + 1e-6)
     light = (low + 0.0105, high - 0.0095)
     tables = []
@@ -674,7 +674,7 @@ def steel_dining(m: Model, e: Era) -> None:
         glazed(m, c, width, light, wide, (92, 56, 44), LIT, 0.0024)
         tables += [((c - width, c - 0.0016), light), ((c + 0.0016, c + width), light)]
     diners(m, tables, wide + 0.0022)
-    for text, k in (("DINING", 4), ("CAR", 5)):
+    for text, k in (("DINING", 3), ("CAR", 4)):
         for out in (1.0, -1.0):
             spot = bays[k] if out > 0 else bays[count - 1 - k]
             c = (spot[0] + spot[1]) / 2

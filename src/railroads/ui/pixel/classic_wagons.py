@@ -34,6 +34,7 @@ from railroads.ui.pixel.wagon_bodies import (
     deck,
     lengths,
     mixed,
+    on_dots,
     painted,
     planked_end,
     side_door,
@@ -1239,21 +1240,19 @@ def plaque(
     """A name on a board of its own hung `v` out on both sides of something round, a piece of it
     for each letter, so none is painted under the round side behind it."""
     (u, z), high = middle, 3.6 * DOT[1]
-    start = -(width(text, True) + 1) * DOT[0] / 2
-    for k, letter in enumerate(text):
-        wide = (strokes(letter, True)[0] + 1) * DOT[0]
-        a, b = (
-            start - (0.0024 if k == 0 else 0.0),
-            start + wide + (0.0024 if k + 1 == len(text) else 0.0),
-        )
-        for out in (1.0, -1.0):
-            span = (u + a, u + b) if out > 0 else (u - b, u - a)
+    for out in (1.0, -1.0):
+        left = out * u - (width(text, True) - 1) * DOT[0] / 2
+        start, _ = on_dots(left, z, v)
+        for k, letter in enumerate(text):
+            dots = strokes(letter, True)[0]
+            a = start - DOT[0] * (0.6 if k else 1.1)
+            b = start + DOT[0] * (dots + (0.4 if k + 1 < len(text) else 0.9))
+            span = (a, b) if out > 0 else (-b, -a)
             on_side(m, span, (z - high, z + high), out * v, out, shade(board, 0.62))
             on_side(m, span, (z - high + 0.0036, z + high - 0.0036), out * (v + 0.0002), out, board)
-            _one_sided(
-                m, letter, (u + out * (start + wide / 2), z), out * (v + 0.0005), out, ink, 1
-            )
-        start += wide
+            at = start + (dots - 1) * DOT[0] / 2
+            _one_sided(m, letter, (out * at, z), out * (v + 0.0005), out, ink, 1)
+            start += (dots + 1) * DOT[0]
 
 
 def cask_wagon(m: Model, good: Good, full: bool, e: Era, paint: RGB) -> None:
@@ -1565,7 +1564,7 @@ def _jar_wagon(m: Model, good: Good, full: bool, e: Era, paint: RGB) -> None:
         m.box((-h, h), (-wide, wide), (z + 0.018, z + 0.03), paint)
     if not keeping_fine():
         return
-    count = 6 if e.generation == 3 else 7
+    count = 6
     for i, j, u, v in bed.spots(2 * bed.half / count, 0.07, 2):
         tone = shade(clay, 0.92 + 0.16 * roll(i, j))
         turned(
