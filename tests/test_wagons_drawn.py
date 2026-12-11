@@ -15,6 +15,7 @@ from railroads.ui.pixel.wagon_shapes import Bed
 from railroads.ui.pixel.wagons import car
 
 GOODS = sorted(CARRIED, key=lambda good: good.name)
+DRAWN = (1, 2, 3)
 MATRIX = PixelProjection.of(HexGrid(rows=10, cols=10, km_per_cell=2.0), 0.0, 1.0).matrix
 KEY = tuple(float(v) for v in MATRIX.ravel())
 
@@ -32,11 +33,9 @@ def test_a_load_stays_over_the_floor_it_stands_on(good: Good) -> None:
     assert all(face.fine for face in model.faces)
 
 
-@pytest.mark.parametrize("generation", [1, 2])
+@pytest.mark.parametrize("generation", DRAWN)
 @pytest.mark.parametrize("good", GOODS, ids=lambda good: good.name)
-def test_nothing_under_an_early_wagon_sticks_out_wider_than_its_body(
-    good: Good, generation: int
-) -> None:
+def test_nothing_under_a_wagon_sticks_out_wider_than_its_body(good: Good, generation: int) -> None:
     era = ERAS[generation]
 
     faces = car(good, False, generation).faces
@@ -45,8 +44,8 @@ def test_nothing_under_an_early_wagon_sticks_out_wider_than_its_body(
     assert max(abs(v) for _, v, _ in under) <= era.wide + 0.003
 
 
-@pytest.mark.parametrize("generation", [1, 2])
-def test_every_early_wagon_looks_unlike_any_other_when_it_is_loaded(generation: int) -> None:
+@pytest.mark.parametrize("generation", DRAWN)
+def test_every_wagon_looks_unlike_any_other_when_it_is_loaded(generation: int) -> None:
     pictures = {
         good: np.asarray(fine_pictures(KEY, (good, True, generation), 4, (0,))[0].image)
         for good in GOODS
@@ -56,11 +55,9 @@ def test_every_early_wagon_looks_unlike_any_other_when_it_is_loaded(generation: 
         assert not np.array_equal(pictures[one], pictures[other]), (one, other)
 
 
-@pytest.mark.parametrize("generation", [1, 2])
+@pytest.mark.parametrize("generation", DRAWN)
 @pytest.mark.parametrize("full", [True, False], ids=["full", "empty"])
-def test_an_early_car_built_without_fine_details_has_only_the_rest(
-    full: bool, generation: int
-) -> None:
+def test_a_car_built_without_fine_details_has_only_the_rest(full: bool, generation: int) -> None:
     goods = [*GOODS, Good.PASSENGERS, Good.MAIL]
 
     whole = [car(good, full, generation).faces for good in goods]

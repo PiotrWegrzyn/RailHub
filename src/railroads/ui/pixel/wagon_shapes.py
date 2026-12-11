@@ -22,6 +22,8 @@ SATIN = -0.5
 HIDDEN = -0.87
 # How much darker a round thing lying down gets where it turns under, out of the light.
 UNDER = 0.42
+# Half how much of its turn, in degrees, the flat side of a drum takes.
+FLAT = 26
 
 
 @dataclass(frozen=True)
@@ -178,6 +180,47 @@ def rolled(
     for (r, far), out in ((profile[0], -1.0), (profile[-1], 1.0)):
         disc = [placed(c, s, r, far) for c, s in ring[:-1]]
         add(m, disc, ends, (0, out, 0) if across else (out, 0, 0), polish)
+
+
+def drum(
+    m: Model,
+    at: Vec3,
+    profile: Sequence[tuple[float, float]],
+    colors: Sequence[RGB],
+    ends: RGB | None = None,
+    tints: Sequence[float] = (1.0,),
+    polish: float = MATTE,
+) -> float:
+    """A big round thing lying along the wagon, a tank or a cask, as `rolled`, but with both its
+    sides flat, so a name can be painted there; how far out of its middle they are, as a share of
+    how wide it is."""
+    turns = [-FLAT, FLAT, 46, 68, 90, 112, 134, 180 - FLAT, 180 + FLAT, 208, 332, 360 - FLAT]
+    ring = [(math.cos(math.radians(a)), math.sin(math.radians(a))) for a in turns]
+    u, v, z = at
+    for ((r0, a0), (r1, a1)), color in zip(itertools.pairwise(profile), colors, strict=True):
+        size = math.hypot(a1 - a0, r0 - r1) or 1.0
+        out, lean = (a1 - a0) / size, (r0 - r1) / size
+        for k, (a, b) in enumerate(itertools.pairwise(turns)):
+            middle = math.radians((a + b) / 2)
+            cm, sm = math.cos(middle), math.sin(middle)
+            if sm * out < HIDDEN:
+                continue
+            (c0, s0), (c1, s1) = ring[k], ring[k + 1]
+            corners = [
+                (u + a0, v + r0 * c0, z + r0 * s0),
+                (u + a0, v + r0 * c1, z + r0 * s1),
+                (u + a1, v + r1 * c1, z + r1 * s1),
+                (u + a1, v + r1 * c0, z + r1 * s0),
+            ]
+            tint = shade(color, tints[k % len(tints)] * (1.0 + UNDER * min(0.0, sm)))
+            side = k in (0, 7) and abs(lean) < 1e-9
+            way = (0.0, 1.0 if k == 0 else -1.0, 0.0) if side else (lean, cm * out, sm * out)
+            add(m, corners, tint, way, polish)
+    if ends is not None:
+        for (r, far), out in ((profile[0], -1.0), (profile[-1], 1.0)):
+            disc = [(u + far, v + r * c, z + r * s) for c, s in ring[:-1]]
+            add(m, disc, ends, (out, 0.0, 0.0), polish)
+    return math.cos(math.radians(FLAT))
 
 
 def block(
