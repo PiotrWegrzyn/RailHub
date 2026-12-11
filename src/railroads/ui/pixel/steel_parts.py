@@ -286,10 +286,16 @@ def name_band(
 
 
 def emblem(
-    m: Model, good: Good, at: tuple[float, float], radius: float, wide: float, ring: RGB
+    m: Model,
+    good: Good,
+    at: tuple[float, float],
+    radius: float,
+    wide: float,
+    ring: RGB,
+    size: int = 1,
 ) -> None:
-    """A round emblem on both sides of a car with a picture of its good in it, `at` (u, z) on the
-    side that looks left and the other way round on the other."""
+    """A round emblem on both sides of a car with a picture of its good in it, each dot of it `size`
+    pixels, `at` (u, z) on the side that looks left and the other way round on the other."""
     thing = emblem_of(good)
     if thing is None:
         return
@@ -302,9 +308,10 @@ def emblem(
                 for c, s in corners[:-1]
             ]
             add(m, disc, tint, (0, out, 0))
-    with m.finest():
-        long, tall = thing.size
-        picture(m, thing, (u - (long - 1) * ALONG / 2, z - (tall - 1) * UP / 2), wide + 0.0038)
+    long, tall = thing.size
+    spot = (u - (long * size - 1) * ALONG / 2, z - (tall * size - 1) * UP / 2)
+    with m.finest() if size == 1 else m.fine():
+        picture(m, thing, spot, wide + 0.0038, size=size)
 
 
 def low_edge(m: Model, h: float, wide: float, z: float, color: RGB) -> None:

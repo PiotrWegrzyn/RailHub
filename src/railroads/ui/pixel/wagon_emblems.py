@@ -72,6 +72,10 @@ EMBLEMS: dict[Good, Thing] = {
     Good.MISO: _drawn(".s..s.. ..s..s. rrrrrrr rmmmmmr .rrrrr. ..rrr..", s=(170, 160, 150), r=(176, 56, 44), m=(222, 170, 96)),
     Good.SAKE: _drawn("..rr.. ..ww.. .wwww. wwrrww wrrrrw wwrrww wwwwww", r=(214, 46, 44), w=(230, 226, 214)),
     Good.COTTON: _drawn(".ww.ww. wwwwwww wwwvwww .wwvww. ..bvb.. ..bbb.. ...b...", w=WHITE, v=(206, 206, 210), b=(130, 88, 52)),
+    Good.COLA: _drawn(".rr. .kk. .kk. kkkk wwww wrrw wwww kkkk", k=(104, 52, 36), w=WHITE, r=(222, 40, 44)),
+    Good.VODKA: _drawn(".rr. .gg. .gg. gggg wwww wrrw wwww gggg", g=(140, 190, 220), w=WHITE, r=(214, 46, 50)),
+    Good.CLOTHES: _drawn("aa...aa aaabaaa aaaaaaa a.aaa.a ..aaa.. ..aaa.. ..aaa..", a=(236, 120, 166), b=(190, 70, 116)),
+    Good.FURS: _drawn("..a.a.. .aaaaa. aaaaaaa ..aaa.. ..aaa.. aaaaaaa .a.a.a. ...c...", a=(176, 104, 58), c=(240, 226, 206)),
     Good.WOOL: _drawn(".wwwww. wwwwwwk wwwwwkk wwwwww. .w.w.w. .k...k.", w=(240, 236, 222), k=DARK),
 }  # fmt: skip
 
@@ -84,5 +88,5 @@ def emblem_of(good: Good) -> Thing | None:
 
 # The background an emblem stands on: pale, unless the thing is.
 def ground_of(good: Good) -> RGB:
-    pale = {Good.SALT, Good.REFINED_SUGAR, Good.TOFU, Good.PORCELAIN, Good.MILK, Good.COTTON, Good.WOOL, Good.EGGS, Good.SILVER, Good.DIAMONDS, Good.LUXURIES, Good.RICE, Good.WINE, Good.SAKE, Good.COFFEE, Good.PAPER, Good.NEWSPAPERS}  # fmt: skip
+    pale = {Good.SALT, Good.REFINED_SUGAR, Good.TOFU, Good.PORCELAIN, Good.MILK, Good.COTTON, Good.WOOL, Good.EGGS, Good.SILVER, Good.DIAMONDS, Good.LUXURIES, Good.RICE, Good.WINE, Good.SAKE, Good.COFFEE, Good.PAPER, Good.NEWSPAPERS, Good.VODKA}  # fmt: skip
     return (70, 96, 140) if good in pale else shade(WHITE, 0.98)

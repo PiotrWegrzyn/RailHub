@@ -133,9 +133,11 @@ ERAS: dict[int, Era] = {
         wood=False,
         spoked=False,
         dumb=False,
-        top=0.26,
+        top=0.25,
         livery=((42, 66, 112), (204, 208, 214), (96, 98, 104)),
         generation=6,
+        wide=0.086,
+        clearance=0.022,
     ),
     7: Era(
         wheel=0.034,
