@@ -51348,6 +51348,7 @@ ENGINES: dict[str, EngineModel] = {
     "impuls": _pair(Impuls(IMPULS_STREAK, 0.54)),
     "planet": _entry(PlanetType(), PlanetTender(), weathered=False),
     "general": _entry(General(), GeneralTender(), weathered=False),
+    "midland_158a": _entry(Kirtley158(), KirtleyTender(), weathered=False),
     "sierra3": _entry(SierraThree(), SierraTender()),
     "flying_scotsman": _entry(GresleyPacific(), CorridorTender()),
     "ae36": _entry(Ae36()),

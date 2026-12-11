@@ -118,7 +118,7 @@ def test_an_older_engine_stays_for_sale_but_only_the_two_newest_of_a_line_are_sh
     newest, every = railway.newest_engines(), railway.engines()
 
     general = [name for name in newest if ENGINES[name].line == Kind.GENERAL]
-    assert general == ["general", "sierra3"]
+    assert general == ["midland_158a", "sierra3"]
     assert {"planet", "lion"} <= set(every)
     assert railway.buy("planet") is not None
 
