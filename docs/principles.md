@@ -343,6 +343,7 @@ The ideas every change to the game should follow.
   about three quarters of what a general engine of its fuel costs, not to the dot.
 - A regional unit carries only passengers and mail in one to three cars, for a fare half as high
   again: for small towns with few people. It costs about what a light engine of its time does.
+  A unit of several cars carries its passengers in them, so no others run behind it.
 - The maglev runs over every train on a guideway of its own and loses no speed to a load, so it
   is priced apart and by hand: $2,500,000.
 
