@@ -870,8 +870,15 @@ def salt(m: Model, bed: Bed) -> None:
     _shovel(m, bed.part(0.62, 0.9).up(0.03))
 
 
+# How high a heap may lie for men to unload it with shovels.
+SHOVELLED = 0.24
+
+
 def _shovel(m: Model, bed: Bed) -> None:
-    """A shovel stuck in a heap, its handle up."""
+    """A shovel stuck in a heap, its handle up, where the wagon's sides are low enough to shovel
+    over."""
+    if bed.z > SHOVELLED:
+        return
     u, z = bed.u, bed.z
     shaft: list[Vec3] = [(u - 0.002, 0.012, z), (u + 0.003, 0.012, z), (u + 0.021, 0.014, z + 0.048),
                          (u + 0.016, 0.014, z + 0.048)]  # fmt: skip
