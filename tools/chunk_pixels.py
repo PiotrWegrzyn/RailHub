@@ -31,14 +31,15 @@ from railroads.newgame import allowed_start_year, make_game
 from railroads.saves import SavedGame, Saves
 from railroads.settings import MapChoice, Settings
 from railroads.sim.clock import HISTORY_START, MONTHS_PER_YEAR
-from railroads.sim.constructions import Building, BuildingKind, Track, TrackWidth
+from railroads.sim.constructions import Building, Track, TrackWidth
 from railroads.sim.grids import Cell
 from railroads.sim.growth import MONTHS_BEFORE_PLAY
 from railroads.sim.tilemap import Relief, Terrain
 from railroads.sim.track_rules import TrackBed
 from railroads.ui.biomes import Biome
 from railroads.ui.map_view import LOOKS
-from railroads.ui.pixel.ground_palette import CROP_ROWS, GROVES
+from railroads.ui.pixel.art.crops import CROPS
+from railroads.ui.pixel.ground_palette import GROVES
 from railroads.ui.pixel.projection import CHUNK
 from railroads.ui.pixel.sheet import FINE, SpriteSheet
 from railroads.ui.pixel.world import PixelWorld
@@ -229,7 +230,7 @@ def crowd_fields(world: PixelWorld, chunks: list[tuple[int, int]]) -> None:
     """Builds fields, crops or a grove in every cell round these chunks that will take one, a
     different kind from cell to cell, so their patches overlap more than in any real farmland."""
     grid = world.tile_map.grid
-    kinds = [BuildingKind.FARM, *CROP_ROWS, *GROVES]
+    kinds = [*CROPS, *GROVES]
     px, py = world.projection.to_pixels(*grid.center(*np.indices(grid.shape)))
     built = []
     for cx, cy in chunks:
