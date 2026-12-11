@@ -134,7 +134,7 @@ def _pennant_flag(p: Painter, x: float, y: float, tall: float, colour: RGB) -> N
 
 
 def car_dealer() -> Sprite:
-    """A car dealer's showroom 20 by 14 m: a white hall walled in plate glass on chrome mullions
+    """A car dealer's showroom 20 by 13 m: a white hall walled in plate glass on chrome mullions
     with new cars on show inside, a bold red fascia lettered in white along its flat roof, a
     workshop door at its side, a row of new cars in bright colours parked nose out on its paved
     forecourt, a tall red pylon sign with a white badge, and flags flying along its roof."""
@@ -142,19 +142,19 @@ def car_dealer() -> Sprite:
     p = Painter(42, 32, (21, 21))
 
     def at(u: float, v: float) -> Point:
-        return _iso(0, 0, (u - 10) * m, (v - 4) * m)
+        return _iso(0, 0, (u - 10) * m, (v - 3.2) * m)
 
     high = 6 * m
     grounds.lay(
         p,
-        [at(-2, -9), at(23, -9), at(23, 14), at(20, 14), at(20, 0), at(-2, 0)],
+        [at(-2, -8), at(23, -8), at(23, 13), at(20, 13), at(20, 0), at(-2, 0)],
         "asphalt",
         kerb=True,
     )
     for u in range(0, 23, 4):
-        _bar(p, at(u, -9), at(u, -6.5), 0.12 * m, (246, 244, 238))
+        _bar(p, at(u, -8), at(u, -5.7), 0.12 * m, (246, 244, 238))
     p.shadow(13, 4, 3)
-    top = p.hall(*at(10, 7), 20 * m, 14 * m, high, SHOWROOM, shade(SHOWROOM, 0.82))
+    top = p.hall(*at(10, 6.5), 20 * m, 13 * m, high, SHOWROOM, shade(SHOWROOM, 0.82))
     left, front, right, _ = top
     _pale_plinth(p, top, high, SHOWROOM, 0.5 * m)
     _foot(p, top, high)
@@ -230,20 +230,20 @@ def car_dealer() -> Sprite:
             0.55 * m,
             (250, 248, 244),
         )
-    for u, v in ((5, 9), (13, 9)):
+    for u, v in ((5, 8.5), (13, 8.5)):
         x, y = at(u, v)
         p.hall(x, y - high, 5 * m, 3 * m, 0.5 * m, shade(SHOWROOM, 0.9), PLATE_GLASS)
     for t, colour in ((0.06, CAR_COLOURS[1]), (0.38, DEALER_RED), (0.7, CAR_COLOURS[2])):
         x, y = _on_wall(left, front, t, -0.6 * m)
         _pennant_flag(p, x, y, 4, colour)
     _pennant_flag(p, *_on_wall(front, right, 0.5, -0.6 * m), 4, DEALER_RED)
-    px, py = at(-1.5, -8)
+    px, py = at(-1.5, -6.4)
     _bar(p, (px, py), (px, py - 7 * m), 0.35 * m, (90, 92, 98))
     p.rect(px - 1.6 * m, py - 10.4 * m, px + 1.6 * m, py - 6.6 * m, DEALER_RED)
     p.ellipse(px - 1.1 * m, py - 9.6 * m, px + 1.1 * m, py - 7.4 * m, (250, 248, 244))
     p.ellipse(px - 0.7 * m, py - 9.1 * m, px + 0.7 * m, py - 7.9 * m, shade(DEALER_RED, 0.9))
     for u, k in ((2.6, 0), (7.2, 3), (11.8, 2), (16.4, 1)):
-        _auto(p, *at(u, -4.5), CAR_COLOURS[k])
+        _auto(p, *at(u, -4.2), CAR_COLOURS[k])
     return p.sprite()
 
 

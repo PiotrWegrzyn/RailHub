@@ -446,10 +446,15 @@ The ideas every change to the game should follow.
   square to each other. Only what is laid out along the edges of its hex itself does not turn:
   ports, which face their water, farms, the Olympic stadium and the amusement park.
 - A building taking half a cell lies on its upper or lower half. Only where track leaves it
-  neither does it stand on the right or left half, turned to run up and down beside the track.
-  Track keeps its way, and the rest of the cell fits round the big building.
+  neither, or a minor river runs through less of it there, does it stand on the right or left
+  half, turned to run up and down. Track keeps its way, and the rest of the cell fits round the
+  big building.
 - A building taking a sixth of a cell, a home too, stands a quarter of the way out from the
   cell's middle.
+- Buildings stand off a minor river wherever their cell has room for them beside it: homes and
+  works take the sixths it runs through last, a big building the half with less of it, and a
+  farmstead moves along the back of its field to dry ground. The gardens it runs through are its
+  banks, with reeds, a willow, geese or a rowing boat.
 - A town is made of whole hexagons, never loose triangles. A cell with anything that does not grow
   from the land (homes, works, shops, churches, ports) gets a road all round it, along every edge
   it shares with land, and its empty sixths are filled: gardens, parks, squares and markets by
@@ -467,9 +472,18 @@ The ideas every change to the game should follow.
 - Orchards and plantations are planted with models of what they grow, in even rows inside their
   fence with their farmstead in view behind them: fruit trees, date palms, bananas, vines on their
   trellis, hops on their poles.
-- A farm's wheat is a model too: ripe, as tall as the people reaping it, sown in rows inside the
-  fence up to the banks of any river through it. In some fields the harvest has begun and the
-  sheaves stand in stooks on the stubble.
+- Every crop is a model too, each its own plant, sown in rows inside the fence up to the banks of
+  any river through it: wheat as tall as the people reaping it, maize and cane over their heads,
+  potatoes in their ridges, rice in water. In some fields the harvest has begun, with people at
+  work and what they brought in standing on the bare ground, such as sheaves of wheat in stooks.
+- Animals stand on ground of their own, a model filling their fence: cattle on a flowering meadow
+  with a pond, sheep on a hillside of short turf and stones, hens in a yard scratched bare, pigs
+  in mud they rooted up.
+- A farm is told by its farmstead as much as by its field: the buildings that crop needs, such as
+  oast houses for hops or a windmill for cane, in colours that go with it, such as yellow for
+  maize, blue for flax, amber and brown for hops and a purple roof for wine.
+- Sugar looks like what it is made from: beet before a whitewashed farmhouse and a brick sugar
+  house in mild lands, cane before a stone windmill and a planter's white house in hot ones.
 - A desert is sand with something on it here and there, as on a layout: bushes, dry grass,
   boulders, a lone acacia, and palms by the water.
 - Every kind of building is recognisable at a glance from a middle zoom and never looks like a
@@ -495,8 +509,6 @@ The ideas every change to the game should follow.
   the tier of what it makes. Homes show theirs in their roofs: grey and green houses, blue
   tenements, purple blocks of flats and gold skyscrapers.
 - Every building stands on the ground and inside its cell: nothing floats or sticks out of its hex.
-- The other crops in rows keep inside their fence as well and blend into the colour of the land
-  under them.
 - Trains, trees and buildings are realistic, like 3D models on a layout, never toys, with as much
   detail as can be drawn.
 - A station looks its level and matches the other buildings. Each level has several looks, each

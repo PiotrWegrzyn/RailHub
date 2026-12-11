@@ -15,7 +15,7 @@ from railroads.ui.pixel.art.fences import FENCE_INSET
 from railroads.ui.pixel.ground_palette import FARMSTEAD_WIDE, GROVES
 from railroads.ui.pixel.groves import GROVE_REACH, grove_looks, groves_in, plant_spots
 from railroads.ui.pixel.projection import CHUNK
-from railroads.ui.pixel.scenery import BUILDING_SPRITES
+from railroads.ui.pixel.scenery import BUILDING_SPRITES, farmstead_feet
 from railroads.ui.pixel.sheet import SpriteSheet
 from railroads.ui.pixel.stand_shader import standing
 from railroads.ui.pixel.world import PixelWorld
@@ -69,9 +69,9 @@ def test_a_grove_leaves_a_minor_river_through_it_clear(sheet: SpriteSheet) -> No
     dry = world_with(sheet, BuildingKind.ORCHARD, (5, 5))
     crossed = replace(flat_map(12, 12), stream=stream)
     wet = world_with(sheet, BuildingKind.ORCHARD, (5, 5), crossed)
-    looks = grove_looks(sheet)
+    looks, feet = grove_looks(sheet), farmstead_feet(sheet)
 
-    on_dry, by_river = (groves_in(w.ground, looks, 0, 0, CHUNK, CHUNK) for w in (dry, wet))
+    on_dry, by_river = (groves_in(w.ground, looks, feet, 0, 0, CHUNK, CHUNK) for w in (dry, wet))
 
     assert 0 < len(by_river.x) < len(on_dry.x)
 
@@ -116,7 +116,7 @@ def test_a_groves_ground_lies_inside_its_fence(sheet: SpriteSheet) -> None:
     left, top = (int(v) - 32 for v in world.projection.to_pixels(cx, cy))
     canvas = np.zeros((64 * 4, 64 * 4, 4))
 
-    world.ground.fields(canvas, left, top, 4, shown=np.ones(canvas.shape[:2], dtype=bool))
+    world.ground.grove_floors(canvas, left, top, 4, shown=np.ones(canvas.shape[:2], dtype=bool))
 
     rows, cols = np.indices(canvas.shape[:2])
     x, y = world.projection.to_plane(left + (cols + 0.5) / 4, top + (rows + 0.5) / 4)
