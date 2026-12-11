@@ -1532,6 +1532,21 @@ ENGINES: dict[str, Engine] = {
         cell_cost=12.0,
         fare=2.0,
     ),
+    "n700": Engine(
+        "Shinkansen N700",
+        2007,
+        300 / KMH_PER_SPEED,
+        9,
+        583_000.0,
+        (Tile.PASSENGERS, 32),
+        X,
+        ELECTRIC,
+        pickup=4.0,
+        pull=692.0,
+        top_generation=7,
+        cell_cost=12.0,
+        fare=2.0,
+    ),
     "transrapid": Engine(
         "Transrapid Shanghai",
         2004,
@@ -1617,6 +1632,7 @@ ENGINE_LENGTHS: dict[str, float] = {
     "shinkansen": 0.551,
     "hst": 0.508,
     "tgv": 0.626,
+    "n700": 0.594,
     "transrapid": 0.724,
 }
 
