@@ -62,7 +62,7 @@ from railroads.ui.pixel.art.fences import (
 from railroads.ui.pixel.art.fillers import FILLER_ANCHORS, filler_kerbs
 from railroads.ui.pixel.art.layouts import LAYOUT_TURNS
 from railroads.ui.pixel.art.lit_scene import CELL_METRES
-from railroads.ui.pixel.art.parked_cars import CAR_COLOURS, car_heading, car_name
+from railroads.ui.pixel.art.parked_cars import CAR_COLOURS, LENGTH, car_heading, car_name
 from railroads.ui.pixel.art.ports import (
     CORNER_ANCHORS,
     PORT_GROUNDS,
@@ -87,6 +87,7 @@ from railroads.ui.pixel.art.stations import (
 )
 from railroads.ui.pixel.art.street_life import (
     CAB_HORSES,
+    CAB_REACH,
     CAB_SIDES,
     WALKER_LOOKS,
     WALKERS,
@@ -1085,11 +1086,12 @@ def _kerbside(
 ) -> tuple[IntArray, IntArray, IntArray, FloatArray]:
     """The cars parked along the kerbs of asphalt and the cabs waiting at those of streets in
     the road table `roads` (railroads.ui.pixel.ground.Ground.road_table), and the lamps and the
-    people out walking on the pavements of streets, on land and out of the way of stations
-    (_in_houses). Each is there or not, and looks as it does, by a random number of the road's
-    ends, which keeps it where it stands while the town round it changes; cars and cabs face the
-    way the traffic on their side goes. Where each stands in art pixels, its sprite, and how far
-    down the picture it stands, which orders it between the cells either side of its road."""
+    people out walking on the pavements of streets, on land, out of the way of stations
+    (_in_houses) and off the bed of any track crossing the road or running along it (_on_beds).
+    Each is there or not, and looks as it does, by a random number of the road's ends, which
+    keeps it where it stands while the town round it changes; cars and cabs face the way the
+    traffic on their side goes. Where each stands in art pixels, its sprite, and how far down the
+    picture it stands, which orders it between the cells either side of its road."""
     paved = np.zeros((0, 5)) if roads is None else roads[:, :5]
     paved = paved[(paved[:, 4] == PAVED) | (paved[:, 4] == STREET)]
     tile_map = constructions.tile_map
@@ -1099,9 +1101,18 @@ def _kerbside(
         _line(new, known, tile_map, projection, sheet)
     placed = [thing for road in wanted for thing in known[road]]
     things = np.array(placed, dtype=np.int64).reshape(-1, 3)
-    built_over = _in_houses(constructions, projection, levels, things[:, 0], things[:, 1])
-    px, py, sprites = things[~built_over].T
+    px, py, sprites = things.T
+    clear = ~_in_houses(constructions, projection, levels, px, py)
+    clear &= ~_on_beds(constructions, *projection.to_plane(px, py), _half_long(sheet)[sprites])
+    px, py, sprites = things[clear].T
     return px, py, sprites, py.astype(np.float64)
+
+
+def _half_long(sheet: SpriteSheet) -> FloatArray:
+    """How far from its middle each of a sheet's sprites reaches along the road it stands by, in
+    cells: cabs and cars, next to which lamps and people are no size at all."""
+    reach = {"cab": CAB_REACH, "car": LENGTH / 2}
+    return np.array([reach.get(name.split("_")[0], 0.0) for name in sheet.names]) / ROAD_METRES
 
 
 def _in_houses(

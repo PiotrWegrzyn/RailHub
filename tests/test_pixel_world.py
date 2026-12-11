@@ -53,6 +53,7 @@ from railroads.ui.pixel.layer import resolution_for
 from railroads.ui.pixel.noise import noise
 from railroads.ui.pixel.projection import CHUNK, ChunkPlacement, PixelProjection, hash01
 from railroads.ui.pixel.relief import MOST_LIFT, raycast
+from railroads.ui.pixel.road_surfaces import STREET
 from railroads.ui.pixel.scenery import (
     BUILDING_SPRITES,
     Scenery,
@@ -698,6 +699,29 @@ def test_a_garden_beside_quadruple_track_running_up_its_edge_lies_under_it_there
     lying = gardens[cell]
     assert len(lying) == CELL_SPACE - 1
     assert lying == {side: on in (side, (side + 1) % CELL_SPACE) for side in lying}
+
+
+@pytest.mark.parametrize("ends", [(0, 6), (2, 8), (4, 10)])
+def test_no_lamp_stands_on_track_crossing_its_street(
+    sheet: SpriteSheet, ends: tuple[int, int]
+) -> None:
+    constructions = Constructions(make_tile_map())
+    grid = constructions.tile_map.grid
+    constructions.build(Track((10, 4), ends))
+    corners = grid.corners(10, 4)
+    streets = np.array(
+        [
+            (*start, *end, STREET)
+            for start, end in zip(corners, corners[1:] + corners[:1], strict=True)
+        ]
+    )
+    projection = PixelProjection.of(grid, *PLAIN_LOOKS[HexGrid])
+
+    scenery = Scenery.of(
+        constructions.tile_map, constructions, projection, sheet, {}, None, streets
+    )
+
+    assert np.count_nonzero(scenery.sprite == sheet.index("street_lamp")) == CELL_SPACE - 2
 
 
 def test_buildings_beside_a_bridge_never_stand_on_the_track_climbing_to_it(
