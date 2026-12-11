@@ -415,13 +415,15 @@ The ideas every change to the game should follow.
 - A building stands on the land it works with: a logging camp among trees.
 - Buildings fill a cell's six sixths in a ring, each sixth facing one edge of the hex, and stay
   inside the sixths they take: neighbours in a cell never run into each other.
-- A building taking half a cell lies on its upper or lower half, showing its front as it is
-  drawn. Only where track leaves it neither does it stand on the right or left half, turned to
-  run up and down beside the track. Track keeps its way, and the rest of the cell fits round
-  the big building.
+- Every building stands at one angle, whatever its size: its front, still towards the viewer,
+  runs along the lower left and upper right edges of its hex, so the buildings of a town stand
+  square to each other. Only what is laid out along the edges of its hex itself does not turn:
+  ports, which face their water, farms, the Olympic stadium and the amusement park.
+- A building taking half a cell lies on its upper or lower half. Only where track leaves it
+  neither does it stand on the right or left half, turned to run up and down beside the track.
+  Track keeps its way, and the rest of the cell fits round the big building.
 - A building taking a sixth of a cell, a home too, stands a quarter of the way out from the
-  cell's middle, turned so its front, still towards the viewer, runs along the lower left and
-  upper right edges of its hex.
+  cell's middle.
 - A town is made of whole hexagons, never loose triangles. A cell with anything that does not grow
   from the land (homes, works, shops, churches, ports) gets a road all round it, along every edge
   it shares with land, and its empty sixths are filled: gardens, parks, squares and markets by
@@ -429,8 +431,18 @@ The ideas every change to the game should follow.
   land's own grass; only the richer parks are mown and the squares paved. Such cells side
   by side share a road along their common edge, and a loose piece of road joins the rest by the
   shortest way round the cells.
-  Fields, farms, mines, quarries and logging camps keep their own ground and no road. Track and
+  Fields, farms, mines, quarries and logging camps keep their own ground and no road; a mine,
+  pit or quarry standing in a town cell lies on the town's ground like the rest of it. Track and
   stations never lay a road.
+- The roads of a town are laid stone by stone, as sharp as its buildings: setts in courses across
+  them between kerbs. Where a minor river runs under one, it crosses on a low stone bridge.
+- A forest is made of model trees, each standing on its own spot like a building and as sharp:
+  broadleaved ones, spruces, palms in the jungle. Trees standing alone are the same ones.
+- Orchards and plantations are planted with models of what they grow, in even rows inside their
+  fence with their farmstead in view behind them: fruit trees, date palms, bananas, vines on their
+  trellis, hops on their poles.
+- A desert is sand with something on it here and there, as on a layout: bushes, dry grass,
+  boulders, a lone acacia, and palms by the water.
 - Every kind of building is recognisable at a glance from a middle zoom and never looks like a
   house or like another kind: it shows what it is by its shape and by one subtle sign, such as a
   gilt diamond on a jeweller's roof, never by a cottage with a sign on it.
