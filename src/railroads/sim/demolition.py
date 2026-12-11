@@ -8,13 +8,15 @@ taking one down with the bulldozer BULLDOZE_FACTOR times as much; either raises 
 of whose shares they hold, cost the plain price and raise no anger, and leave a cell after the
 others of their kind, as the player's shares do (railroads.sim.ownership). One-off buildings (UNIQUE) cannot be moved or taken down at all, and
 nothing is cleared where one would have to go. Making room moves the smallest buildings first, as
-Room.move_aside does, so a price worked out beforehand is what is paid. Track costs TRACK_REMOVAL_SHARE of what it cost to lay, a station
+Room.move_aside does, so a price worked out beforehand is what is paid. The bulldozer takes down
+everything in a cell or, as the player picks, its track alone (BulldozeFilter, bulldozed). Track costs TRACK_REMOVAL_SHARE of what it cost to lay, a station
 STATION_REMOVAL, taking its platforms and facilities with it, and a facility FACILITY_REMOVAL. Track or a station bulldozed takes with it, for nothing, any branch beside it
 that led only into it off a junction; the end of a plain line stays to be laid on from.
 """
 
 from collections import Counter
 from collections.abc import Collection, Iterable, Mapping
+from enum import Enum
 from types import MappingProxyType
 
 from railroads.sim.anger import surcharge
@@ -24,8 +26,10 @@ from railroads.sim.constructions import (
     Annex,
     Building,
     BuildingKind,
+    Construction,
     Constructions,
     Station,
+    Track,
 )
 from railroads.sim.finance import track_price
 from railroads.sim.grids import Cell
@@ -59,6 +63,14 @@ UNIQUE = ONE_OFFS
 TRACK_REMOVAL_SHARE = 0.25
 STATION_REMOVAL = 5_000.0
 FACILITY_REMOVAL = 2_000.0
+
+
+class BulldozeFilter(Enum):
+    """What the bulldozer takes down in a cell: everything it can, or only the player's track,
+    bridges and flyovers with it, leaving buildings, stations and facilities standing."""
+
+    EVERYTHING = "Everything"
+    TRACKS = "Tracks only"
 
 
 def demolition_price(kind: BuildingKind) -> float | None:
@@ -167,43 +179,62 @@ def station_site_price(
     return leaving_price(site, anger, owners)
 
 
-def bulldozed_buildings(constructions: Constructions, cell: Cell) -> list[Building]:
-    """The buildings bulldozing a cell takes down: all but the one-offs."""
-    return [b for b in constructions.buildings_at(cell) if b.kind not in UNIQUE]
+def bulldozed(
+    constructions: Constructions, cell: Cell, only: BulldozeFilter = BulldozeFilter.EVERYTHING
+) -> list[Construction]:
+    """What bulldozing a cell takes down there: all but the one-off buildings, or its track
+    alone."""
+    if only == BulldozeFilter.TRACKS:
+        return list(constructions.track_at(cell))
+    return [
+        built
+        for built in constructions.at(cell)
+        if not (isinstance(built, Building) and built.kind in UNIQUE)
+    ]
+
+
+def bulldozed_buildings(
+    constructions: Constructions, cell: Cell, only: BulldozeFilter = BulldozeFilter.EVERYTHING
+) -> list[Building]:
+    """The buildings among what bulldozing a cell takes down."""
+    return [b for b in bulldozed(constructions, cell, only) if isinstance(b, Building)]
 
 
 def bulldoze_price(
-    constructions: Constructions, cell: Cell, anger: int = 0, owners: Owners | None = None
+    constructions: Constructions,
+    cell: Cell,
+    anger: int = 0,
+    owners: Owners | None = None,
+    only: BulldozeFilter = BulldozeFilter.EVERYTHING,
 ) -> float | None:
-    """What bulldozing a cell costs while the company's anger is `anger`: every building at
-    BULLDOZE_FACTOR times what moving it aside would cost, every piece of track and station there, one-off buildings
-    left standing; None when there is nothing it can take down."""
+    """What bulldozing a cell costs while the company's anger is `anger`: every building it takes
+    down at BULLDOZE_FACTOR times what moving it aside would cost, and every piece of track,
+    station and facility; None when there is nothing it can take down."""
     tile = constructions.tile_map.tile(cell)
-    taken = bulldozed_buildings(constructions, cell)
-    total, found = BULLDOZE_FACTOR * leaving_price(taken, anger, owners), bool(taken)
-    for built in constructions.at(cell):
-        if isinstance(built, Building):
-            continue
+    taken = bulldozed(constructions, cell, only)
+    buildings = [built for built in taken if isinstance(built, Building)]
+    total = BULLDOZE_FACTOR * leaving_price(buildings, anger, owners)
+    for built in taken:
         if isinstance(built, Station):
             total += STATION_REMOVAL
         elif isinstance(built, Annex):
             total += FACILITY_REMOVAL
-        else:
+        elif isinstance(built, Track):
             total += track_price(built, tile) * TRACK_REMOVAL_SHARE
-        found = True
-    return total if found else None
+    return total if taken else None
 
 
-def bulldoze(growth: Growth, cell: Cell) -> set[Cell]:
-    """Takes down everything in the cell that can be, buildings the player owns too; returns
-    the cells that changed."""
+def bulldoze(
+    growth: Growth, cell: Cell, only: BulldozeFilter = BulldozeFilter.EVERYTHING
+) -> set[Cell]:
+    """Takes down what the bulldozer takes in the cell (bulldozed), buildings the player owns
+    too; returns the cells that changed."""
     constructions = growth.constructions
     taken: set[Cell] = set()
-    railway = any(not isinstance(built, (Building, Annex)) for built in constructions.at(cell))
-    for built in constructions.at(cell):
+    going = bulldozed(constructions, cell, only)
+    railway = any(isinstance(built, (Station, Track)) for built in going)
+    for built in going:
         if isinstance(built, Building):
-            if built.kind in UNIQUE:
-                continue
             growth.take_down(built)
         else:
             if isinstance(built, Station) and built.main is None:
