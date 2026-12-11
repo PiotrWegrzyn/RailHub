@@ -1360,7 +1360,7 @@ are our own.
 | LNER Flying Scotsman | general | 1923 | coal supply level 21 | steam | 130 km/h | 9 s | 5 | $42,000 | $32.00 | 50 cells | [LNER Flying Scotsman, 1923](https://en.wikipedia.org/wiki/LNER_Class_A3_4472_Flying_Scotsman) |
 | SBB Ae 3/6 II | general | 1921 | copper and rubber supply level 21 | electric | 100 km/h | 6 s | 5 | $50,000 | $5.00 | - | [SBB Ae 3/6 II, 1921](https://en.wikipedia.org/wiki/SBB_Ae_3/6_series) |
 | GWR 5700 Pannier | light | 1929 | farming supply level 22 | steam | 65 km/h | 3 s | 3 | $17,000 | $23.00 | 30 cells | [GWR 5700 Class, 1929](https://en.wikipedia.org/wiki/GWR_5700_Class) |
-| GWR AEC railcar | regional | 1934 | farming supply level 23 | diesel | 120 km/h | 2 s | 1 | $27,000 | $10.00 | 60 cells | [GWR railcars, 1934](https://en.wikipedia.org/wiki/GWR_railcars) |
+| GWR AEC railcar | regional | 1940 | farming supply level 23 | diesel | 120 km/h | 2 s | 1 | $27,000 | $10.00 | 60 cells | [GWR railcar No. 22, 1940](https://en.wikipedia.org/wiki/GWR_railcars) |
 | Berlin S-Bahn ET 167 | regional | 1938 | basic goods supply level 23 | electric | 80 km/h | 1.5 s | 2 | $29,000 | $5.00 | - | [DRG Class ET 167, 1938](https://en.wikipedia.org/wiki/DRG_Class_ET_167) |
 | PRR P5a Modified | general | 1935 | copper and rubber supply level 23 | electric | 145 km/h | 5 s | 5 | $69,000 | $5.00 | - | [Pennsylvania Railroad class P5, 1935](https://en.wikipedia.org/wiki/Pennsylvania_Railroad_class_P5) |
 | PKP Ty2 | heavy freight | 1942 | coal supply level 23 | steam | 80 km/h | 38 s | 6 | $77,000 | $38.00 | 55 cells | [PKP class Ty2 (DRB Class 52), 1942](https://en.wikipedia.org/wiki/DRB_Class_52) |
