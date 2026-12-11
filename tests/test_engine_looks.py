@@ -175,13 +175,11 @@ def express_called(engine: str, livery: str | None) -> Train:
     return Train(next(name for name in names if engine_look(engine, name) == wanted), engine=engine)
 
 
-@pytest.mark.parametrize(
-    ("livery", "streak"), [(None, "tgv"), ("wing", "n700"), ("pink", "series500")]
-)
+@pytest.mark.parametrize(("livery", "streak"), [(None, "n700"), ("pink", "series500")])
 def test_coaches_behind_a_high_speed_train_are_drawn_in_its_livery(
     livery: str | None, streak: str
 ) -> None:
-    train = express_called("tgv", livery)
+    train = express_called("n700", livery)
     train.cars = [
         Car(Good.PASSENGERS, dining=True),
         Car(Good.PASSENGERS, load=10.0),
@@ -190,7 +188,7 @@ def test_coaches_behind_a_high_speed_train_are_drawn_in_its_livery(
 
     looks = [look for look, _ in TrainLayer._parts(train)][1:-1]
 
-    generation = ROSTER["tgv"].top_generation
+    generation = ROSTER["n700"].top_generation
     assert looks == [
         (Look.COACH, streak, "dining", generation),
         (Look.COACH, streak, "full", generation),
@@ -209,12 +207,12 @@ def test_older_coaches_asked_for_behind_the_bullet_train_stay_as_they_were_built
 
 
 def test_a_high_speed_train_runs_with_a_second_engine_at_its_back_in_its_livery() -> None:
-    train = express_called("tgv", "pink")
+    train = express_called("n700", "pink")
     train.cars = [Car(Good.PASSENGERS)]
 
     last, _ = TrainLayer._parts(train)[-1]
 
-    assert last == (Look.TAIL, "tgv", "pink")
+    assert last == (Look.TAIL, "n700", "pink")
     assert last in MODELS
 
 
@@ -231,11 +229,11 @@ def test_a_bullet_train_with_its_own_coaches_is_drawn_as_long_as_the_simulation_
 
 
 def test_an_engine_shown_in_a_livery_has_the_engine_at_its_back_in_it_too() -> None:
-    train = Train("", engine="tgv")
+    train = Train("", engine="n700")
 
-    looks = [look for look, _ in TrainLayer._parts(train, (Look.ENGINE, "tgv", "wing"))]
+    looks = [look for look, _ in TrainLayer._parts(train, (Look.ENGINE, "n700", "pink"))]
 
-    assert looks == [(Look.ENGINE, "tgv", "wing"), (Look.TAIL, "tgv", "wing")]
+    assert looks == [(Look.ENGINE, "n700", "pink"), (Look.TAIL, "n700", "pink")]
 
 
 def test_a_maglev_runs_with_a_second_one_turned_round_behind_its_cars() -> None:

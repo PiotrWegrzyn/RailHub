@@ -45550,13 +45550,7 @@ REDRAWN = {
     "flirt": "modern_unit_new",
 }
 ENGINES.update({name: drawn for name, drawn in AHEAD.items() if name in ENGINE_LENGTHS})
-ENGINES["tgv"] = replace(
-    ENGINES["tgv"],
-    liveries=(
-        ("wing", 0.45, _finished(N700().model)),
-        ("pink", 0.1, _finished(Series500().model)),
-    ),
-)
+ENGINES["n700"] = replace(_pair(N700()), liveries=(("pink", 0.1, _finished(Series500().model)),))
 ENGINES.update({name: AHEAD[key] for name, key in REDRAWN.items() if key in AHEAD})
 for fake in ("sprinter", "heavy_diesel", "twin_diesel", "super_diesel"):
     del ENGINES[fake]
@@ -45567,8 +45561,8 @@ for fake in ("sprinter", "heavy_diesel", "twin_diesel", "super_diesel"):
 COACHES: dict[tuple[str, str | None], str] = {
     ("shinkansen", None): "series0",
     ("tgv", None): "tgv",
-    ("tgv", "wing"): "n700",
-    ("tgv", "pink"): "series500",
+    ("n700", None): "n700",
+    ("n700", "pink"): "series500",
     ("hst", None): "hst",
     ("impuls", None): "impuls",
     ("et167", None): "suburban_new",

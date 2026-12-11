@@ -1393,6 +1393,7 @@ are our own.
 | Newag 6Dg | light | 2010 | farming supply level 32 | diesel | 90 km/h | 1.5 s | 4 | $71,000 | $32.00 | 150 cells | [Newag 6Dg, 2010](https://en.wikipedia.org/wiki/Newag_6Dg) |
 | Newag Impuls | regional | 2012 | basic goods supply level 32 | electric | 160 km/h | 1.2 s | 3 | $101,000 | $12.00 | - | [Newag Impuls, 2012](https://en.wikipedia.org/wiki/Newag_Impuls) |
 | PKP EU44 Husarz | general | 2008 | copper and rubber supply level 32 | electric | 230 km/h | 3 s | 8 | $354,000 | $12.00 | - | [Siemens EuroSprinter (PKP EU44), 2008](https://en.wikipedia.org/wiki/EuroSprinter) |
+| Shinkansen N700 | express | 2007 | passengers supply level 32 | electric | 300 km/h | 4 s | 9 + dining car | $583,000 | $12.00 | - | [N700 Series Shinkansen, 2007](https://en.wikipedia.org/wiki/N700_Series_Shinkansen) |
 | EMD SD70ACe-T4 | heavy freight | 2016 | oil and fuel supply level 33 | diesel | 113 km/h | 22 s | 10 | $413,000 | $50.00 | 200 cells | [EMD SD70ACe-T4, 2016](https://en.wikipedia.org/wiki/EMD_SD70_series) |
 | Shenhua 24 | heavy freight | 2020 | copper and rubber supply level 33 | electric | 120 km/h | 12 s | 14 | $621,000 | $12.00 | - | [Shen 24, 2020](https://en.wikipedia.org/wiki/List_of_most_powerful_locomotives) |
 <!-- end table -->

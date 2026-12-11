@@ -69,6 +69,7 @@ ORIGINS: dict[str, tuple[str, str]] = {
     "shinkansen": ("0 Series Shinkansen, 1964", "0_Series_Shinkansen"),
     "hst": ("InterCity 125, 1976", "InterCity_125"),
     "tgv": ("SNCF TGV Sud-Est, 1981", "SNCF_TGV_Sud-Est"),
+    "n700": ("N700 Series Shinkansen, 2007", "N700_Series_Shinkansen"),
     "transrapid": ("Transrapid, 2004", "Transrapid"),
 }
 
