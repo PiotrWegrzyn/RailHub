@@ -7,11 +7,13 @@ brick in an oasis."""
 
 import math
 import random
+from functools import partial
 
 from railroads.ui.pixel.art import grounds
 from railroads.ui.pixel.art.estates import CAST, WHITE, _end_on_roof, _worn
-from railroads.ui.pixel.art.farms import _basket, _palm
+from railroads.ui.pixel.art.farms import _basket
 from railroads.ui.pixel.art.furs_and_cocoa import _cast, _disc, _gable_roof, _oval_glaze
+from railroads.ui.pixel.art.groves import date_palm
 from railroads.ui.pixel.art.homes import (
     SHADED,
     Face,
@@ -31,6 +33,7 @@ from railroads.ui.pixel.art.homes import (
     _shadow,
 )
 from railroads.ui.pixel.art.homesteads import _wheel
+from railroads.ui.pixel.art.nature import stand_tree
 from railroads.ui.pixel.art.painter import RGB, Painter, Sprite, shade
 from railroads.ui.pixel.art.parts import BEAST, METRE, _bar, _turned
 from railroads.ui.pixel.art.yards import (
@@ -1105,11 +1108,11 @@ def date_oasis() -> Sprite:
     sand = ((-9, 7), (-3, 4), (3, 5), (9, 8), (10, 12.5), (5, 15.3), (-4, 15.3), (-10, 12))
     grounds.lay_ground(p, f, [yard(x, y) for x, y in sand], "sand", fray=0.7, seed=59)
     _adobe_house(p, f, *left_wing(9.0), rng, LEFT_WING)
-    _palm(p, *f.at(*by_left(12.5, 3.0)), 9.5, 1.0, DATES)
+    stand_tree(p, *f.at(*by_left(12.5, 3.0)), partial(date_palm, 0))
     _date_store(p, f, *right_wing(4.5, clear_of(6.0) + 1.0), rng, RIGHT_WING)
     _draw_well(p, f, *yard(2.0, 10.5))
     for x, y in ((6.5, 12.0), (7.1, 12.4)):
         _basket(p, *f.at(*yard(x, y)), DATES)
-    _palm(p, *f.at(*by_right(19.5, 2.5)), 10.0, -1.0, DATES)
+    stand_tree(p, *f.at(*by_right(19.5, 2.5)), partial(date_palm, 1))
     _camel(p, *f.at(*yard(-3.0, 12.5)))
     return p.sprite()

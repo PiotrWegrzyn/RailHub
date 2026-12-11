@@ -90,7 +90,7 @@ def test_the_raised_ground_shaders_have_every_number_of_the_cpu_relief_written_i
         ground_glsl.tint_source(),
         ground_glsl.woods_source(),
         ground_glsl.edges_source(),
-        ground_glsl.canopy_source(),
+        ground_glsl.surfaces_source(),
         ground_glsl.dress_source(),
     ]
 
