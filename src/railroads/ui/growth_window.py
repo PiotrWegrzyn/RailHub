@@ -4,13 +4,14 @@ none if so, and the one-off buildings this game may get (railroads.sim.novelties
 a scale beside it, and the chances of the cell picked in its details, with why not."""
 
 import math
+import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
 import numpy as np
 import numpy.typing as npt
+from imgui_bundle import hello_imgui, imgui
 from imgui_bundle import icons_fontawesome_4 as fa
-from imgui_bundle import imgui
 
 from railroads.kept import Kept
 from railroads.sim.constructions import BuildingKind
@@ -26,6 +27,7 @@ from railroads.sim.growth_odds import (
 )
 from railroads.sim.ladder_types import Ladder
 from railroads.sim.novelties import NoveltyOdds
+from railroads.sim.steps import Steps
 from railroads.ui.ornate import begin_ornate, end_ornate, section
 from railroads.ui.theme import (
     BRASS,
@@ -129,36 +131,80 @@ def lens_tints(growth: Growth, ladder: Ladder, monthly: FloatArray) -> Tints:
     return Tints(cells, colors + [rgba_u32(MISSING_NEED)] * missing.size, top)
 
 
+# About how long a frame spends on working out the odds.
+ODDS_SECONDS = 0.004
+
+
+@dataclass(frozen=True)
+class _Odds:
+    """Each ladder's monthly chances and odds, by the ladder's id, and those of the one-off
+    buildings, of a game in the month and with the version of what was built in `key`."""
+
+    key: tuple[Growth, int, int]
+    ladders: dict[int, tuple[FloatArray, LadderOdds]]
+    one_offs: list[NoveltyOdds]
+
+
+def _odds_steps(growth: Growth, key: tuple[Growth, int, int]) -> Steps[_Odds]:
+    """The odds worked out a ladder at a time."""
+    every = {}
+    for ladder in growth.rule.ladders:
+        monthly = monthly_chances(growth, ladder)
+        every[id(ladder)] = (monthly, ladder_odds(growth, ladder, monthly))
+        yield
+    return _Odds(key, every, [] if growth.novelties is None else growth.novelties.odds(growth))
+
+
 class GrowthOdds:
     """Every ladder's chances this month and its odds on the map, worked out again only once a
-    month has passed or the buildings changed."""
+    month has passed or the buildings changed: a few ladders a frame, the odds from before
+    showing until then."""
 
     def __init__(self) -> None:
-        self._kept: Kept[dict[int, tuple[FloatArray, LadderOdds]]] = Kept()
+        self._odds: _Odds | None = None
+        self._coming: tuple[object, Steps[_Odds]] | None = None
         self._tints: Kept[Tints] = Kept()
         self._cell: Kept[CellOdds] = Kept()
-        self._one_offs: Kept[list[NoveltyOdds]] = Kept()
 
     def all(self, growth: Growth) -> dict[int, tuple[FloatArray, LadderOdds]]:
         """Each ladder's monthly chances and odds, by the ladder's id."""
-        key = (growth, growth.months, growth.constructions.version)
-
-        def work_out() -> dict[int, tuple[FloatArray, LadderOdds]]:
-            every = {}
-            for ladder in growth.rule.ladders:
-                monthly = monthly_chances(growth, ladder)
-                every[id(ladder)] = (monthly, ladder_odds(growth, ladder, monthly))
-            return every
-
-        return self._kept.get(key, work_out)
+        return self._now(growth).ladders
 
     def one_offs(self, growth: Growth) -> list[NoveltyOdds]:
         """The one-off buildings this game may get, with their chances and why none now."""
-        novelties = growth.novelties
-        if novelties is None:
-            return []
+        if self._odds is None or self._odds.key[0] is not growth:
+            return self._now(growth).one_offs
+        return self._odds.one_offs
+
+    def at_hand(self, growth: Growth) -> bool:
+        """Whether there are any odds of this game to show yet, working on them for a moment if
+        not."""
+        if self._odds is None or self._odds.key[0] is not growth:
+            self._work_on(growth, ODDS_SECONDS)
+        return self._odds is not None and self._odds.key[0] is growth
+
+    def _now(self, growth: Growth) -> _Odds:
+        before = self._odds is not None and self._odds.key[0] is growth
+        self._work_on(growth, ODDS_SECONDS if before else math.inf)
+        assert self._odds is not None
+        return self._odds
+
+    def _work_on(self, growth: Growth, seconds: float) -> None:
+        """Works out the odds as they are now, for about this long, unless they are known."""
         key = (growth, growth.months, growth.constructions.version)
-        return self._one_offs.get(key, lambda: novelties.odds(growth))
+        if self._odds is not None and self._odds.key == key:
+            return
+        if self._coming is None or self._coming[0] != key:
+            self._coming = (key, _odds_steps(growth, key))
+        until = time.perf_counter() + seconds
+        while True:
+            try:
+                next(self._coming[1])
+            except StopIteration as done:
+                self._odds, self._coming = done.value, None
+                return
+            if time.perf_counter() >= until:
+                return
 
     def of(self, growth: Growth, ladder: Ladder) -> tuple[FloatArray, LadderOdds]:
         return self.all(growth)[id(ladder)]
@@ -190,7 +236,10 @@ class GrowthWindow:
         imgui.set_next_window_pos(SIDE_WINDOW_POS, imgui.Cond_.first_use_ever.value)
         imgui.set_next_window_size(WINDOW_SIZE, imgui.Cond_.first_use_ever.value)
         expanded, still_open = begin_ornate(f"{fa.ICON_FA_LEAF}  Growth###growth")
-        if expanded:
+        if expanded and not self.odds.at_hand(growth):
+            imgui.text_disabled("Working out what may come up...")
+            hello_imgui.request_refresh()
+        elif expanded:
             every = self.odds.all(growth)
             self._draw_list(growth, every, pick)
             if self.ladder is not None:

@@ -298,21 +298,35 @@ The ideas every change to the game should follow.
 - What a train's cars and goods weigh slows it, but never makes it cost more to run or shortens
   its range, which would confuse the player.
 - How fast a train picks up speed depends on its engine, not on its cars.
+
 ## Engines
 
+- Every engine is a real model, with its real name, year and top speed; its pull and cars are fitted
+  to the game. Where real numbers and a steady order disagree, the order of sale wins.
 - Each generation and kind of engine is a trade-off with strengths and weaknesses; no option is
   pointless.
-- Every engine costs what it is worth by one formula, not by its generation: its power is twice
-  its pull in tonnes, times one plus twice the natural log of one plus twice its cars, times the
-  mean of its top speed and its speed pulling all it can, over what a cell costs it to run.
-  Each further car is worth less than the one before, but always something.
-- A point of power costs $5, $6.50 for an engine built from 1873 and $8 for one built from 1902,
-  when the first electric came, so later engines give less for the money; electrics stay at $5.
-  The price is rounded to whole thousands, or whole five hundreds under $10,000.
+- Once open, an engine stays for sale. The player is shown first the two newest of each line, on
+  plain track and on wires.
+- Every engine costs what it is worth by one formula, not by its generation: $5 a point of power,
+  rounded to whole thousands, or whole five hundreds under $10,000. Its power is the mean of three
+  figures, each against the Planet's, times the Planet's 2,189: its economy, its pull in tonnes times
+  one plus 0.3 of the natural log of one plus its cars, over what a cell costs it; its work, its pull
+  times the mean of its top speed and its speed pulling all it can; and its quickness, that mean
+  speed times a little more for a long range and for getting up to speed soon.
+- An engine should be no cheaper than the one before it on the same fuel, and the price never
+  jumps far from one to the next. This is tuned by hand, not checked by a test.
 - Every engine costs a set amount to run a cell, the same loaded or empty and in every year: no
-  fuel market and no fuel bought at stations. What it runs on, coal, wood, diesel fuel or
-  electricity, decides only how far it goes. An electric costs $8 a cell in the fifth era, $10 in
-  the sixth and $12 from the seventh, as its trains grow.
+  fuel market and no fuel bought at stations. What it runs on, coal, wood, diesel fuel, heavy oil or
+  electricity, decides how far it goes and how long it stands for fuel. From the fifth era on it follows the real
+  engine's power over its speed.
+- An electric costs what a diesel of its day pulling as much would, less its share of the wires'
+  upkeep with five trains on a line of 100 cells, at least $5: wires pay from about the sixth train.
+  Its price counts that share too.
+- An engine that burns fuel stands at every station while it takes it on: a steam engine 5 seconds and
+  1 more for each car, a diesel 2 and half a second more. Loading goes on meanwhile. Electrics never
+  stand for fuel.
+- Wires cost $500 a cell over single track and $50 a month to keep, and as many times more over double
+  and quadruple track as the track itself.
 - An engine's pull is a fixed number of tonnes of its own and never grows with the cars: a
   freight engine pulls just a full train of coal in the cars of the era it comes in, so with the
   bigger cars of a later era it no longer manages a full train.
@@ -328,6 +342,9 @@ The ideas every change to the game should follow.
   passengers of its era. Where an era has two, one is faster or clearly different.
 - A light engine pulls far less than a general one and few cars, runs slower, and is cheap a cell:
   about three quarters of what a general engine of its fuel costs, not to the dot.
+- A regional unit carries only passengers and mail in one to three cars, for a fare half as high
+  again: for small towns with few people. It costs about what a light engine of its time does.
+  A unit of several cars carries its passengers in them, so no others run behind it.
 - The maglev runs over every train on a guideway of its own and loses no speed to a load, so it
   is priced apart and by hand: $2,500,000.
 
@@ -441,6 +458,9 @@ The ideas every change to the game should follow.
 - Orchards and plantations are planted with models of what they grow, in even rows inside their
   fence with their farmstead in view behind them: fruit trees, date palms, bananas, vines on their
   trellis, hops on their poles.
+- A farm's wheat is a model too: ripe, as tall as the people reaping it, sown in rows inside the
+  fence up to the banks of any river through it. In some fields the harvest has begun and the
+  sheaves stand in stooks on the stubble.
 - A desert is sand with something on it here and there, as on a layout: bushes, dry grass,
   boulders, a lone acacia, and palms by the water.
 - Every kind of building is recognisable at a glance from a middle zoom and never looks like a
@@ -466,7 +486,8 @@ The ideas every change to the game should follow.
   the tier of what it makes. Homes show theirs in their roofs: grey and green houses, blue
   tenements, purple blocks of flats and gold skyscrapers.
 - Every building stands on the ground and inside its cell: nothing floats or sticks out of its hex.
-- Fields and farms blend into the colour of the land under them.
+- The other crops in rows keep inside their fence as well and blend into the colour of the land
+  under them.
 - Trains, trees and buildings are realistic, like 3D models on a layout, never toys, with as much
   detail as can be drawn.
 - A station looks its level and matches the other buildings.

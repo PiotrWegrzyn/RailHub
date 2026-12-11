@@ -580,7 +580,9 @@ class Growth:
         return [
             self._counts,
             self.economy,
+            *([] if self.last_trade is None else self.last_trade.big_parts()),
             self.last_trade,
+            self.ledger,
             self._starving,
             [place.land for place in self._places],
             [place.cells for place in self._places],
@@ -609,16 +611,19 @@ class Growth:
             self.owners.first_for_stations(),
             self.ports.cell_goods(),
         )
+        yield
         self.ports.settle(self.last_trade)
+        yield
         self.ledger.record(self.last_trade, max(0, self._months - 1))
         yield
         yield from self.station_trade.settle_steps(self.last_trade)
         self.station_trade.update_reach()
         yield
         changed |= self._die_out(self.last_trade)
+        yield
         changed |= self._raise_buildings()
         yield
-        self._count_served(self.last_trade)
+        yield from self._count_served(self.last_trade)
         for place, highest in zip(self._places, self._chances.max(axis=1).tolist(), strict=True):
             place.highest = highest
         return changed
@@ -664,9 +669,11 @@ class Growth:
                 continue
             starving = self.starving(trade, kind)
             counted = self._starving.get(kind)
+            if not starving.any():
+                if counted is not None:
+                    counted[:, trade.cells] = 0
+                continue
             if counted is None:
-                if not starving.any():
-                    continue
                 counted = self._starving[kind] = np.zeros((2, self._occupied.size), dtype=np.int32)
             streak, fewest = counted[:, trade.cells]
             fewest = np.where(streak > 0, np.minimum(fewest, starving), starving)
@@ -687,8 +694,8 @@ class Growth:
             changed.add(cell)
         return changed
 
-    def _count_served(self, trade: Trade) -> None:
-        """Works out each cell's served points of every kind, and what they add to the chances:
+    def _count_served(self, trade: Trade) -> Steps[None]:
+        """Works out, in two steps, each cell's served points of every kind, and what they add to the chances:
         in the cells traded on, and the cells traded on last month that have no buildings now."""
         served = {channel: np.zeros(trade.cells.size) for channel in self._served}
         assumed = None if self.assumed_shares is None else self.assumed_shares[trade.cells]
@@ -707,6 +714,7 @@ class Growth:
                 served[points] += given
                 if channel is not None and at == 0:
                     served[channel] += given
+        yield
         emptied = np.setdiff1d(self._traded, trade.cells, assume_unique=True)
         self._traded = trade.cells
         moved_cells: dict[Channel, npt.NDArray[np.intp]] = {}
@@ -997,13 +1005,17 @@ class Growth:
             changed |= self.novelties.year(self, rng)
         if reached(MONTHS_PER_YEAR):
             changed |= build_power_plants(self)
+            yield
             changed |= self._order(rng)
+            yield
             changed |= self._top_up(rng)
+            yield
         if self.happenings is not None:
             changed |= self.happenings.months(self, before + 1, self._months, rng)
         every = self.rule.forests_every_months
         if self.rule.forests is not None and reached(every):
             changed |= change_forests(self, self.rule.forests, every, rng)
+            yield
         turns: list[tuple[int, Ladder]] = []
         growing = [
             place

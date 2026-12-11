@@ -17,7 +17,6 @@ from railroads.sim.steps import Steps, finish
 from railroads.sim.tilemap import Deposit, Relief, Terrain, TileMap
 from railroads.ui.biomes import Biome, biome_grid
 from railroads.ui.building_spots import (
-    EASTER_EGG_SEED,
     FARMSTEAD_HEADLAND,
     FARMSTEAD_OUT,
     Plot,
@@ -40,7 +39,6 @@ from railroads.ui.pixel.ground_palette import (
     BEACH,
     BESIDE,
     CANE_STALK,
-    CIRCLES_TURN,
     CLEARING,
     CLEARING_BAYS,
     CLEARING_DEPTH,
@@ -51,10 +49,9 @@ from railroads.ui.pixel.ground_palette import (
     CLUMP_RUFFLE,
     COTTON_BOLL,
     COTTON_BOLLS,
-    CROP_CIRCLES,
     CROP_LOOK,
-    CROP_PATHS,
     CROP_ROWS,
+    CROPS_REACH,
     DEEP_WATER,
     DEPOSIT_SIGNS,
     DEPOSIT_SPECKS,
@@ -78,8 +75,6 @@ from railroads.ui.pixel.ground_palette import (
     FIELD_SATURATION,
     FIELD_STRIPES,
     FLAT_MAIZE,
-    FLAT_SHADOW,
-    FLAT_WHEAT,
     FLAX_FLOWERS,
     FLAX_STEM,
     FLAX_STEM_SCALE,
@@ -124,6 +119,7 @@ from railroads.ui.pixel.ground_palette import (
     PADDY_BUND,
     PADDY_SKY,
     PADDY_SKY_SCALE,
+    PAINTED_FIELDS,
     PLAINS_SPAN,
     PLAINS_TINT,
     POTATO_FLOWERS,
@@ -174,10 +170,6 @@ from railroads.ui.pixel.ground_palette import (
     WAVE_STEP,
     WET_GAIN,
     WET_REACH,
-    WHEAT,
-    WHEAT_DARK,
-    WHEAT_EARS,
-    WHEAT_LIGHT,
     WOODS,
     WOODS_FLOOR,
     YARD_COLOURS,
@@ -570,12 +562,13 @@ class Ground:
 
     @property
     def plot_table(self) -> FloatArray:
-        """Every field and grove, a row each, for the graphics card: where the middle of its
-        cell lies in the picture, its cell's row and column, that middle on the plane, which way
-        the plot faces, how wide it spreads, and its kind as its place in FIELD_KINDS."""
+        """Every field and grove the ground paints, a row each, for the graphics card: where the
+        middle of its cell lies in the picture, its cell's row and column, that middle on the
+        plane, which way the plot faces, how wide it spreads, and its kind as its place in
+        PAINTED_FIELDS."""
         grid = self.tile_map.grid
         parts = []
-        for code, kind in enumerate(FIELD_KINDS):
+        for code, kind in enumerate(PAINTED_FIELDS):
             plots = self._plots[kind]
             if not plots:
                 continue
@@ -659,7 +652,7 @@ class Ground:
         shown: BoolArray | None = None,
         points: Lattice | None = None,
     ) -> None:
-        """Paints farms' fields and groves over a picture of the ground from (`left`, `top`),
+        """Paints crops and the floor of groves over a picture of the ground from (`left`, `top`),
         `k` pixels to an art pixel, RGB from 0 to 1 multiplied by its alpha, worked out at that
         resolution so they keep up with the buildings drawn as finely; `lit` brightens or
         darkens each art pixel with the slope it lies on. They go only where the picture shows the
@@ -670,13 +663,11 @@ class Ground:
         origin = (left - a, top - a)
         jobs = [
             (plot, patch, crop, None)
-            for crop in (None, *CROP_ROWS)
-            for plot, patch in self._patches(
-                BuildingKind.FARM if crop is None else crop, origin, shape, k
-            )
+            for crop in CROP_ROWS
+            for plot, patch in self._patches(crop, origin, shape, k)
         ]
         jobs += [
-            (plot, patch, None, grove)
+            (plot, patch, kind, grove)
             for kind, grove in GROVES.items()
             for plot, patch in self._patches(kind, origin, shape, k)
         ]
@@ -1161,23 +1152,25 @@ class Ground:
         ix: IntArray,
         iy: IntArray,
         plot: Plot,
-        crop: BuildingKind | None,
+        crop: BuildingKind,
         k: int = 1,
     ) -> FloatArray:
-        """Lays a field of crops in rows over the half of a cell a farm or crop takes up, `k`
-        pixels to an art pixel, ploughed into the ground rather than laid on it: a farm grows
-        wheat, maize grows in tall dense rows (maize), other crops grow in rows, lit on the side
-        towards the light, with darker soil in the furrows, the whole lit and tinted like the
-        plains round it (_natural) and fading into the grass at a frayed edge, which runs round
-        the headland in front of its farmstead (building_spots.behind_headland). One wheat or maize
-        field in EASTER_EGG_ODDS has its open middle flattened: crop circles in the wheat, a disc
-        under a flying saucer in the maize. Returns how fully each pixel of the block the field
-        covers."""
+        """Lays a field of crops in rows over the cell they fill, `k` pixels to an art pixel,
+        ploughed into the ground rather than laid on it: maize grows in tall dense rows (maize),
+        other crops in rows lit on the side towards the light, with darker soil in the furrows, the
+        whole lit and tinted like the plains round it (_natural) and fading into the grass at a
+        frayed edge inside the fence (CROPS_REACH), which runs round the headland in front of its
+        farmstead (building_spots.behind_headland). One maize field in EASTER_EGG_ODDS has a disc
+        in its open middle flattened under a flying saucer. Returns how fully each pixel of the
+        block the field covers."""
         grid = self.tile_map.grid
         row, col = plot.cell
         fx, fy = grid.center(row, col)
         field = (cells == row * grid.cols + col) & plot.covers(x - fx, y - fy)
-        field &= ~behind_headland(x - np.float32(fx), y - np.float32(fy), first_edge(row, col))
+        ox, oy = x - np.float32(fx), y - np.float32(fy)
+        field &= (_out_of_middle(ox, oy) <= np.float32(CROPS_REACH)) & ~behind_headland(
+            ox, oy, first_edge(row, col)
+        )
         cover = np.zeros(field.shape, dtype=np.float32)
         if not field.any():
             return cover
@@ -1192,26 +1185,14 @@ class Ground:
         line = np.floor(u).astype(np.int64)
         fu = u - line
         out = np.empty((u.size, 3), dtype=np.float32)
-        if crop is None:
-            base = np.where((line % 2 == 0)[:, None], WHEAT, WHEAT_DARK).astype(np.float32)
-            out[:] = base + (WHEAT_LIGHT - base) * (0.9 * (1 - _smooth(0, 0.35, fu)))[:, None]
-            out += (WHEAT_DARK * 0.8 - out) * _smooth(0.75, 1, fu)[:, None]
-            stalks = table_hash(np.floor(w * 40).astype(np.int64), line, 73) - 0.5
-            out *= (1 + 0.1 * stalks)[:, None] + 0.1 * grain
-            ears = (table_hash(px, py, 72) > 0.8) & (fu > 0.25) & (fu < 0.8)
-            out[ears] += (WHEAT_EARS - out[ears]) * 0.6
-        elif crop == BuildingKind.MAIZE_FIELD:
+        if crop == BuildingKind.MAIZE_FIELD:
             out[:] = maize(fu, line, w, px, py, True) * (1 + 0.12 * grain)
         else:
             qx, qy = (px + np.float32(0.5)) / k, (py + np.float32(0.5)) / k
             out[:] = crop_look(crop, fu, line, w, gx, gy, qx, qy, px, py, grain)
-        if crop in (None, BuildingKind.MAIZE_FIELD) and easter_egg(row, col):
+        if crop == BuildingKind.MAIZE_FIELD and easter_egg(row, col):
             mx, my = field_middle(first_edge(row, col))
-            dx, dy = gx - np.float32(fx + mx), gy - np.float32(fy + my)
-            if crop is None:
-                _flatten_circles(out, dx, dy, circles_path(row, col, (mx, my)))
-            else:
-                _press_maize(out, dx, dy, w)
+            _press_maize(out, gx - np.float32(fx + mx), gy - np.float32(fy + my), w)
         grey = out.mean(axis=1, keepdims=True)
         out = grey + (out - grey) * FIELD_SATURATION
         out *= self._natural(x[field], y[field])
@@ -1266,13 +1247,19 @@ class Ground:
         return cover
 
 
+def _out_of_middle(ox: Floats, oy: Floats) -> Floats:
+    """How far out of the middle of their cell points (`ox`, `oy`) cells from it lie, towards the
+    edge of the hexagon nearest them."""
+    half, high = np.float32(0.5), np.float32(math.sqrt(3) / 2)
+    out = np.maximum(np.abs(ox), np.abs(ox * half + oy * high))
+    return np.maximum(out, np.abs(oy * high - ox * half))
+
+
 def grove_ground(grove: Grove, ox: Floats, oy: Floats, edge: int, fray: Floats) -> Floats:
     """How fully points (`ox`, `oy`) cells from the middle of a grove's cell, whose first slot
     faces `edge` (first_edge), lie on its ground, inside the hexagon its rows fill and before its
     headland, `fray` cells further in or out."""
-    half, high = np.float32(0.5), np.float32(math.sqrt(3) / 2)
-    out = np.maximum(np.abs(ox), np.abs(ox * half + oy * high))
-    out = np.maximum(out, np.abs(oy * high - ox * half))
+    out = _out_of_middle(ox, oy)
     turn = farmstead_turn(edge)
     toward = ox * np.float32(math.cos(turn)) + oy * np.float32(math.sin(turn))
     short = np.minimum(
@@ -1525,39 +1512,6 @@ def maize(
     return out
 
 
-def circles_path(row: int, col: int, middle: tuple[float, float]) -> tuple[float, float]:
-    """Which way the path through the crop circles of a farm in this cell runs, as a unit vector
-    on the plane: across the field from the farmstead's side to the other, turned by up to
-    CIRCLES_TURN either way by the cell's random number. `middle` is where the field's open
-    middle lies from the cell's middle (railroads.ui.building_spots.field_middle)."""
-    length = math.hypot(*middle)
-    across = (-middle[1] / length, middle[0] / length)
-    turn = (float(table_hash(row, col, EASTER_EGG_SEED + 1)) - 0.5) * 2 * CIRCLES_TURN
-    cos, sin = math.cos(turn), math.sin(turn)
-    return across[0] * cos - across[1] * sin, across[0] * sin + across[1] * cos
-
-
-def crop_circles(dx: Floats, dy: Floats, path: tuple[float, float]) -> tuple[BoolArray, FloatArray]:
-    """Where crop circles flatten the wheat at offsets (`dx`, `dy`) from the middle of a field,
-    in cells, their path running along `path`, and how the flattened stalks lie there from 0 to
-    1: swirled round each circle's middle and combed along each path."""
-    along = dx * np.float32(path[0]) + dy * np.float32(path[1])
-    side = dy * np.float32(path[0]) - dx * np.float32(path[1])
-    flat = np.zeros(dx.shape, dtype=bool)
-    lay = np.zeros(dx.shape, dtype=np.float32)
-    for middle, inner, outer in CROP_CIRCLES:
-        t = along - np.float32(middle)
-        r = np.hypot(t, side)
-        inside = (r >= inner) & (r < outer) & ~flat
-        lay[inside] = _swirl(t[inside], side[inside])
-        flat |= inside
-    for start, end, half in CROP_PATHS:
-        inside = (np.abs(side) < half) & (along >= start) & (along <= end) & ~flat
-        lay[inside] = 0.5 + 0.5 * np.sin(side[inside] * np.float32(SWIRL_TWIST * 4))
-        flat |= inside
-    return flat, lay
-
-
 def _swirl(t: Floats, side: Floats) -> Floats:
     """How flattened stalks lie at (`t`, `side`) from the middle they swirl round, from 0 to 1."""
     twist = np.arctan2(side, t) * np.float32(SWIRL_SPOKES)
@@ -1570,21 +1524,8 @@ def _swirl(t: Floats, side: Floats) -> Floats:
 TOWARDS_LIGHT = (LIGHT[:2] / np.hypot(*LIGHT[:2])).astype(np.float32)
 
 
-def _flatten_circles(out: FloatArray, dx: Floats, dy: Floats, path: tuple[float, float]) -> None:
-    """Flattens the wheat coloured `out` into crop circles (crop_circles), paler and swirled,
-    in the shadow of the wheat standing round them on the side towards the light."""
-    flat, lay = crop_circles(dx, dy, path)
-    if not flat.any():
-        return
-    lit, _ = crop_circles(
-        dx + TOWARDS_LIGHT[0] * FLAT_SHADOW, dy + TOWARDS_LIGHT[1] * FLAT_SHADOW, path
-    )
-    tone = (0.86 + 0.2 * lay) * np.where(lit, 1.0, 0.76)
-    out[flat] = FLAT_WHEAT * tone[flat, None]
-
-
 def _press_maize(out: FloatArray, dx: Floats, dy: Floats, w: Floats) -> None:
-    """Presses a disc of the maize coloured `out` flat round (0, 0), swirled like crop circles:
+    """Presses a disc of the maize coloured `out` flat round (0, 0), its stalks swirled (_swirl):
     the maize standing behind it shows its side over the back of the disc, the maize in front
     hides its front, and the side towards the light lies in the standing maize's shadow."""
     r = np.hypot(dx, dy)

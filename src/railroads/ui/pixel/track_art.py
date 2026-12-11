@@ -55,6 +55,10 @@ DOUBLE_SPACING = 0.075
 # tracks as these lie from each other, close enough that two lines of it in cells beside each
 # other keep apart.
 QUADRUPLE_OUTER = 1.5 * DOUBLE_SPACING
+# How much further apart the tracks lie in the middle of a 60 degree bend, as a share of how far
+# apart they lie on the straight: there a long engine swings out over both sides of its track, and
+# on real railways too the tracks lie further apart round bends.
+BEND_WIDENING = 0.25
 BEND = 0.5
 # How far a rail may wander across the picture, in pixels it is shown at, and still count as
 # running straight across or down it, to be kept to one row or column of pixels (_crisp).
@@ -735,8 +739,19 @@ def _spread(width: TrackWidth, station: bool = False) -> float:
 
 
 def track_spread(piece: Track, station: bool = False) -> float:
-    """How far the middle of a piece's outer tracks lie from its middle, in cells."""
+    """How far the middle of a piece's outer tracks lie from its middle at its ends, in cells."""
     return _spread(piece.width, station)
+
+
+def bend_spread(piece: Track, grid: Grid, station: bool = False) -> float:
+    """How far the middle of a piece's outer tracks lie from its middle where they lie furthest,
+    in the middle of its bend, in cells."""
+    return _spread(piece.width, station) * _widened(piece, grid)
+
+
+def _widened(piece: Track, grid: Grid) -> float:
+    """How many times as far apart as on the straight a piece's tracks lie in the middle of it."""
+    return 1 + BEND_WIDENING * grid.track_turn(*piece.ends) / 60
 
 
 def _eased(share: float) -> float:
@@ -1775,56 +1790,65 @@ class TrackArt:
         lengths = _plan_lengths(laid)
         return [rise.at(along / (lengths[-1] or 1.0)) for along in lengths]
 
+    def riding_track(self, piece: Track, forward: bool, lane: int = 0) -> int:
+        """Which of the piece's tracks, in the order `_sides_at` lays them out, a train on it
+        rides, going from its first end to its second if `forward`: on double track the one on
+        its way's side of the centre line, so trains going opposite ways keep to different
+        tracks; on quadruple track the inner one that side for `lane` 0, the fast track, and the
+        outer one for lane 1, the slow track; on single track the only one."""
+        if piece.width == TrackWidth.QUADRUPLE:
+            return 2 + lane if forward else 1 - lane
+        return 1 if piece.width == TrackWidth.DOUBLE and forward else 0
+
     def riding_side(self, piece: Track, share: float, forward: bool, lane: int = 0) -> float:
         """How far a train `share` of the way along the piece, from its first end to its
         second, rides to the left of the way it goes (as `_offset` moves a line), in cells: on
-        double track the track to that side of the centre line, so trains going opposite ways
-        keep to different tracks, and so too where single track splits in two to run into both
-        tracks of double track it branches off; on quadruple track the inner track that side
-        for `lane` 0, the fast track, and the outer one for lane 1, the slow track; elsewhere on
-        single track the track itself."""
-        sides = [lane_sides[0] for lane_sides in self._sides_at(piece, [share])]
-        if len(sides) == 1:
-            return sides[0] if forward else -sides[0]
-        if len(sides) == 2:
-            return sides[1] if forward else -sides[0]
-        if len(sides) == 4:
-            return sides[2 + lane] if forward else -sides[1 - lane]
-        return 0.0
+        the track riding_track gives, which where single track splits in two to run into both
+        tracks of double track it branches off is the one it leaves from."""
+        side = self._sides_at(piece, [share])[self.riding_track(piece, forward, lane)][0]
+        return side if forward else -side
 
     def riding_choices(
-        self, piece: Track, share: float, forward: bool, lane: int = 0
-    ) -> tuple[int, list[tuple[float, float]]] | None:
+        self, piece: Track, forward: bool, lane: int = 0
+    ) -> tuple[int, list[tuple[int, float]]] | None:
         """Where a piece branches off straighter track in its cell, the end it branches off at
-        and every track drawn on it that a train going its way could ride, the one riding_side
-        gives first and then those forking into that one from the other tracks it branches off:
-        how far each lies to the left of the way the train goes `share` of the way along the
-        piece, and at that end. None for a piece that branches off none."""
+        and every track drawn on it that a train going its way could ride, by its place among
+        those `ridden` gives, with how far to the left of the train's way it lies at that end:
+        first the one riding_track gives and then those forking into that one from the other
+        tracks it branches off. None for a piece that branches off none."""
         point = next((p for p in piece.ends if self._branch_lanes(piece, p) is not None), None)
         if point is None:
             return None
         branch = self._branch_lanes(piece, point)
         assert branch is not None
-        own = len(branch)
-        if own == 1:
-            mine = 0
-        elif own == 2:
-            mine = 1 if forward else 0
-        else:
-            mine = 2 + lane if forward else 1 - lane
-        joins = list(range(own)) + [k for k, mains in enumerate(branch) for _ in mains[1:]]
+        mine = self.riding_track(piece, forward, lane)
+        joins = list(range(len(branch))) + [k for k, mains in enumerate(branch) for _ in mains[1:]]
         end = 0.0 if point == piece.ends[0] else 1.0
         along, turnouts = self._turnouts(piece)
         sign = 1.0 if forward else -1.0
         choices = [
-            (
-                sign * float(np.interp(share, along, track)),
-                sign * float(np.interp(end, along, track)),
-            )
-            for track, k in zip(turnouts, joins, strict=True)
+            (index, sign * float(np.interp(end, along, track)))
+            for index, (track, k) in enumerate(zip(turnouts, joins, strict=True))
             if k == mine
         ]
         return point, choices
+
+    def ridden(self, piece: Track, tracks: tuple[int, int]) -> FloatArray:
+        """The line along one of the piece's tracks as it is drawn, by its place among those
+        `_sides` lays out, from the piece's first end to its second: for each of its points the
+        share of the way along the piece it lies at, where in the plane it is, x and y, and how
+        many art pixels over the ground the track runs there (rise_at, bed_at), a row each.
+        Given two different `tracks` it crosses over from the first at the piece's first end to
+        the second at its second."""
+        laid = self._laid(piece)
+        line = list(zip(*laid.line.tolist(), strict=True))
+        lengths = np.array(_lengths(line))
+        shares = lengths / (lengths[-1] or 1.0)
+        first, second = (np.array(laid.sides[track]) for track in tracks)
+        sides = first + (second - first) * shares
+        xs, ys = np.array(_moved(line, sides.tolist())).T if sides.any() else laid.line
+        rises = [self.rise_at(piece, share) + self.bed_at(piece, share) for share in shares]
+        return np.stack([shares, xs, ys, np.array(rises)])
 
     def _sides(self, piece: Track, line: Path) -> list[list[float]]:
         """How far to the left of the centre line each track of the piece lies at each of its
@@ -1841,7 +1865,8 @@ class TrackArt:
         track either side of its centre line, closing up to it at an end that runs into single
         track; quadruple track two either side, the inner pair DOUBLE_SPACING apart and the
         outer ones as far again beyond them, the outer ones closing up onto the inner where it
-        runs into double track and all onto the centre line where it runs into single. Where the
+        runs into double track and all onto the centre line where it runs into single. Round a
+        bend they draw further apart towards its middle (BEND_WIDENING). Where the
         piece branches off straighter track in its cell each of its tracks leaves from a track
         of that one going its way (`_branch_lanes`), and with `forks` from each of the others
         going its way too, crossing the tracks between, each turning out of it in one curve
@@ -1878,7 +1903,8 @@ class TrackArt:
             return self._profiles[piece]
         profile = None
         if not any(self._branch_lanes(piece, point) is not None for point in piece.ends):
-            full = _lane_sides(int(piece.width))
+            widened = _widened(piece, self.tile_map.grid)
+            full = [side * widened for side in _lane_sides(int(piece.width))]
             opening = 2.0
             if piece.width == TrackWidth.QUADRUPLE and self.constructions.station_at(piece.cell):
                 half = DOUBLE_SPACING / 2

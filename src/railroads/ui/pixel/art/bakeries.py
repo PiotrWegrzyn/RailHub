@@ -424,17 +424,25 @@ def _shop_window(p: Painter, face: Face, s0: float, s1: float, rng: random.Rando
 
 
 def _awning(
-    p: Painter, f: Frame, face: Face, s0: float, s1: float, z: float, out: float, drop: float
+    p: Painter,
+    f: Frame,
+    face: Face,
+    s0: float,
+    s1: float,
+    z: float,
+    out: float,
+    drop: float,
+    canvas: tuple[RGB, RGB] = BAKE_AWNING,
 ) -> None:
-    """A canvas awning striped red and white let down from a lit wall `z` up, from `s0` to `s1`
-    along it, reaching `out` from it and falling `drop` to its scalloped valance, its end cheek
-    showing."""
+    """A canvas awning striped in the two colours of `canvas` let down from a lit wall `z` up, from
+    `s0` to `s1` along it, reaching `out` from it and falling `drop` to its scalloped valance, its
+    end cheek showing."""
     stripes = max(4, round((s1 - s0) / 0.42))
     a = face.at
     for k in range(stripes):
         t0 = s0 + (s1 - s0) * k / stripes
         t1 = s0 + (s1 - s0) * (k + 1) / stripes
-        colour = BAKE_AWNING[k % 2]
+        colour = canvas[k % 2]
         p.polygon(
             [a(t0, z), a(t1, z), a(t1, z - drop, out), a(t0, z - drop, out)], shade(colour, 1.02)
         )
@@ -450,10 +458,10 @@ def _awning(
             ],
             face.tone(colour, 0.9),
         )
-    _bar(p, a(s0, z - drop, out), a(s1, z - drop, out), 0.05 * M, shade(BAKE_AWNING[0], 0.6))
+    _bar(p, a(s0, z - drop, out), a(s1, z - drop, out), 0.05 * M, shade(canvas[0], 0.6))
     p.polygon(
         [a(s1, z), a(s1, z - drop, out), a(s1, z - drop - 0.3, out), a(s1, z - 0.2)],
-        shade(BAKE_AWNING[0], 0.72),
+        shade(canvas[0], 0.72),
     )
     for s in (s0 + 0.05, s1 - 0.05):
         _bar(p, a(s, z - 0.75), a(s, z - drop, out), 0.04 * M, BAKE_IRON)

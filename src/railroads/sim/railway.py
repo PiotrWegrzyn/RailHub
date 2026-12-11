@@ -126,9 +126,12 @@ if TYPE_CHECKING:
 TRAIN_NAMES = {
     Power.STEAM: "Steam engine",
     Power.DIESEL: "Diesel",
+    Power.TURBINE: "Gas turbine",
     Power.ELECTRIC: "Electric",
     Power.MAGLEV: "Maglev",
 }
+# How many engines of each line the player is shown first, the newest on each kind of track.
+NEWEST_SHOWN = 2
 # How far a train runs in a month, in cells, on flat ground.
 CELLS_PER_MONTH = 48.0
 MAX_LEVEL = 1 + len(LEVEL_PRICES)
@@ -153,6 +156,9 @@ HELD_WAY_COST = 4.0
 REROUTE_MARKS = 3
 REROUTE_WAIT = 0.05
 REROUTE_GAIN = 0.85
+# How far short of the end of its path, in cells, a train under way stays while a month goes on
+# (Railway.run).
+SHORT_OF_STOP = 1e-3
 # The era of the boards from which quadruple track can be laid: the first lines of four tracks
 # came in the 1870s to 1890s.
 QUADRUPLE_ERA = 3
@@ -293,8 +299,13 @@ class Railway:
 
     def engines(self) -> list[str]:
         """The engines the player can buy now: those whose supply tile has reached its level
-        (engine_open), but not those a newer one of their line has replaced (Engine.replaces)."""
-        return list(_newest(tuple(name for name in ENGINES if self.engine_open(name))))
+        (engine_open)."""
+        return [name for name in ENGINES if self.engine_open(name)]
+
+    def newest_engines(self) -> list[str]:
+        """Of the engines the player can buy, the NEWEST_SHOWN newest of each line on each kind
+        of track (Engine.outdates), which the player is shown first."""
+        return list(_newest(tuple(self.engines())))
 
     def engine_open(self, name: str) -> bool:
         """Whether an engine is on sale: once its supply tile has reached its level in the boards
@@ -303,8 +314,8 @@ class Railway:
         return boards.of_year(self.year).supply.get(tile, 0) >= level
 
     def can_carry(self, train: Train, cargo: Cargo) -> bool:
-        """Whether a train's engine takes cars of a good: an express takes only passengers and
-        mail, general cars come with the era of GENERAL_CARS_ERA and cars of several freight goods,
+        """Whether a train's engine takes cars of a good: expresses and regional units take
+        only passengers and mail, general cars come with the era of GENERAL_CARS_ERA and cars of several freight goods,
         of any tiles, with MIXED_CARS_ERA, and vehicles only once its cars are of
         a generation that carries them (railroads.sim.trains.VEHICLES)."""
         if isinstance(cargo, Mix):
@@ -317,7 +328,7 @@ class Railway:
             return False
         if isinstance(cargo, Good) and not self.car_capacity(cargo, train.engine):
             return False
-        return not ENGINES[train.engine].express or cargo in TRAVELLERS
+        return not ENGINES[train.engine].travellers_only or cargo in TRAVELLERS
 
     def buy(self, engine: str = FIRST_ENGINE, schedule: Schedule | None = None) -> Train | None:
         """Buys a train with an engine the player can buy, running `schedule` from its first stop
@@ -340,13 +351,13 @@ class Railway:
         return train
 
     def engine_upgrades(self, train: Train) -> list[str]:
-        """The engines a train's engine can be swapped for: those on sale now of its line, newer
-        than it."""
+        """The engines a train's engine can be swapped for: the newest of its line (newest_engines)
+        that are newer than it."""
         engine = ENGINES[train.engine]
         return [
             name
-            for name in self.engines()
-            if ENGINES[name].line == engine.line and ENGINES[name].year > engine.year
+            for name in self.newest_engines()
+            if ENGINES[name].line == engine.line and ENGINES[name].opens[1] > engine.opens[1]
         ]
 
     @staticmethod
@@ -1015,11 +1026,16 @@ class Railway:
         self.finances.spend(stations, "station upkeep")
         self.finances.spend(track_upkeep(track), "track upkeep")
 
-    def run(self, months: float) -> None:
+    def big_parts(self) -> list[object]:
+        """What of the railway takes longest to pickle (railroads.sim.game.Game.big_parts)."""
+        return [self.network, self.trains, self.goods, self.demand, self.tiles]
+
+    def run(self, months: float, rolling: bool = False) -> None:
         """Moves every train on by this many months, in order of the right of way, each keeping
         on the way its signals set for it, the trains that asked first let on first
         (railroads.sim.signals): maglevs on the guideways, the rest on the rails under them,
-        neither ever holding up the other."""
+        neither ever holding up the other. With `rolling` only trains under way move, each up to
+        just short of where its path ends, so nothing is loaded, handed over, earned or spent."""
         signals = {
             guided: Signals(
                 self.network,
@@ -1035,7 +1051,9 @@ class Railway:
         for _, train in queue:
             own = signals[ENGINES[train.engine].maglev]
             path, along = train.path, train.along
-            self._run(train, months, own)
+            if rolling and not self._rolls(train):
+                continue
+            self._run(train, months, own, rolling)
             own.leave(train)
             if train.path and train.path is path and train.along == along:
                 train.stood += months
@@ -1045,19 +1063,31 @@ class Railway:
             for train in own.untie():
                 train.status = gave_way_status(train)
 
+    def _rolls(self, train: Train) -> bool:
+        """Whether a train is under way, not yet at the end of its path, on track that has not
+        changed since it last looked."""
+        return (
+            bool(train.path)
+            and train.laid_for == self.constructions.railway_version
+            and not train.stranded
+            and train.along < self.network.length(train) - SHORT_OF_STOP
+        )
+
     def route(
         self, start: Cell, end: Cell, electric: bool = False, maglev: bool = False
     ) -> tuple[list[Point], list[float]] | None:
         """The way along laid track from one station to another (TrackNetwork.route)."""
         return self.network.route(start, end, electric, maglev)
 
-    def _run(self, train: Train, months: float, signals: Signals) -> None:
+    def _run(self, train: Train, months: float, signals: Signals, rolling: bool = False) -> None:
         if not train.path and self._new_round(train, months):
             return
         if len(train.stops) < 2:
             train.status = "Needs two stops"
             train.path, train.shed = [], ""
             return
+        if not train.path or train.shed == IN_SHED:
+            train.refuelling = max(0.0, train.refuelling - months)
         if train.shed == IN_SHED:
             leaving = train.stops[(train.heading - 1) % len(train.stops)]
             if not self._wait_for_load(train, leaving, months):
@@ -1089,6 +1119,9 @@ class Railway:
                     f"Next stop {leg:.0f} cells away; it carries fuel for {engine.tank:.0f}"
                 )
                 self._leave_stuck(train)
+                return
+            if train.refuelling > 0:
+                train.status = f"Taking on fuel at {self.name_of(leaving.cell)}"
                 return
             if months <= 0:
                 train.status = "Sets off once time runs"
@@ -1125,8 +1158,11 @@ class Railway:
             train.status = self._no_way_status(engine)
             train.pace = 0.0
             return
-        self._choose_platform(train, signals)
-        self._maybe_reroute(train, signals)
+        if rolling:
+            wanted = min(wanted, self.network.length(train) - SHORT_OF_STOP)
+        else:
+            self._choose_platform(train, signals)
+            self._maybe_reroute(train, signals)
         ask = self.asks + 1
         holder = signals.let_on(train, ask, wanted)
         if train.asked == ask:
@@ -1179,6 +1215,7 @@ class Railway:
             train.takings += worth
             self.schedules.ridden(train, (train.heading - 1) % len(train.stops), train.leg + worth)
             self.calls.arrive(train, stop)
+            train.refuelling = engine.refuel_seconds(len(train.cars)) / SECONDS_PER_MONTH
             train.arrivals += 1
             train.heading = (train.heading + 1) % len(train.stops)
             if train.heading == 1:
@@ -1606,11 +1643,11 @@ class Railway:
 
 @cache
 def _newest(opened: tuple[str, ...]) -> tuple[str, ...]:
-    """The engines none of the others replaces (Engine.replaces)."""
+    """The engines fewer than NEWEST_SHOWN of the others outdate."""
     return tuple(
         name
         for name in opened
-        if not any(ENGINES[newer].replaces(ENGINES[name]) for newer in opened)
+        if sum(ENGINES[newer].outdates(ENGINES[name]) for newer in opened) < NEWEST_SHOWN
     )
 
 

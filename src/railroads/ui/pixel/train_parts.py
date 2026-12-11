@@ -422,17 +422,6 @@ def end_ladder(m: Model, end: float, z: tuple[float, float], color: RGB = BRIGHT
             front_plate(m, end + out * LAYER, (-0.03, 0.03), (at - 0.002, at + 0.002), color)
 
 
-def brake_wheel(m: Model, end: float, z: float, v: float = 0.04) -> None:
-    """A hand-brake wheel on the end of a car at `end`."""
-    if not keeping_fine():
-        return
-    out = _side(end)
-    with m.fine():
-        m.box(tuple(sorted((end, end + out * 0.006))), (v - 0.003, v + 0.003), (z - 0.06, z), IRON)
-        front_ring(m, end + out * 0.007, z, 0.02, IRON, v, 10)
-        front_ring(m, end + out * 0.0075, z, 0.012, shade(IRON, 0.5), v, 10)
-
-
 def lamp(m: Model, end: float, z: float, v: float, color: RGB = LAMP, size: float = 0.012) -> None:
     """A lamp on the end at `end`: a dark rim round a lit glass."""
     if not keeping_fine():
