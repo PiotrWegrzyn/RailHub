@@ -25,13 +25,11 @@ def railway(wired: str, station: int | None = None) -> Constructions:
 
 
 def gap_columns(constructions: Constructions) -> list[float]:
-    grid = constructions.tile_map.grid
-    steps = grid.track_steps() / 2
-    first = grid.center(ROW, 3)[0]
-    return [
-        round(float(grid.center(*cell)[0] + steps[point][0] - first), 2)
-        for cell, point in wires_of(constructions).gaps
-    ]
+    """How many cells east of the middle of the first piece each sign stands."""
+    return sorted(
+        piece.cell[1] - 3 + (0.5 - share if piece.ends[0] == 0 else share - 0.5)
+        for piece, share in wires_of(constructions).gaps
+    )
 
 
 @pytest.mark.parametrize(
@@ -55,6 +53,17 @@ def test_wired_track_crossing_plain_track_is_no_gap() -> None:
     wires = wires_of(constructions)
 
     assert wires.gaps == []
+
+
+def test_plain_track_branching_off_wired_track_has_its_sign_on_the_branch() -> None:
+    constructions = railway("www")
+    branch = Track((ROW, 4), (6, 10))
+    constructions.build(branch)
+
+    gaps = wires_of(constructions).gaps
+
+    assert [piece for piece, _ in gaps] == [branch]
+    assert 0.5 < gaps[0][1] < 1.0
 
 
 def test_a_station_wires_come_into_carries_them_to_its_far_side() -> None:

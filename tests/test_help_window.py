@@ -117,7 +117,7 @@ def test_the_help_gives_the_supply_tile_level_that_opens_an_engine() -> None:
 
     opened = row.opened_by
 
-    assert opened == "coal supply level 20"
+    assert opened == "coal supply level 21"
 
 
 def test_the_help_says_which_demand_tile_level_opens_what_a_farm_takes() -> None:

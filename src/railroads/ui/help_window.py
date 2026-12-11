@@ -543,6 +543,8 @@ def amount_text(amount: float) -> str:
 
 
 def _draw_makes(row: BuildingHelp) -> None:
+    if _out_of_sight():
+        return
     if row.kind in PORT_KINDS:
         imgui.text_disabled("goods drawn by tier, see Ports")
         return
@@ -554,7 +556,19 @@ def _draw_makes(row: BuildingHelp) -> None:
         good_amount(good, amount_text(amount))
 
 
+def _out_of_sight() -> bool:
+    """Whether the line about to be drawn lies above or below what its table shows; it is then
+    left as tall an empty line, as hundreds of amounts out of sight would slow the window."""
+    size = (1.0, imgui.get_text_line_height())
+    if imgui.is_rect_visible(size):
+        return False
+    imgui.dummy(size)
+    return True
+
+
 def _draw_wants(row: BuildingHelp) -> None:
+    if _out_of_sight():
+        return
     if not row.wants:
         imgui.text_disabled("-")
     for index, (need, amount, since) in enumerate(row.wants):

@@ -190,6 +190,10 @@ def _draw_hex_lines(
         draw_list.add_polyline([imgui.ImVec2(x, y) for x, y in points], line, 1.0, 0)
 
 
+# How far off the screen, in points, a station can be for its name's tag to still reach it.
+TAG_REACH = 600.0
+
+
 def draw_station_names(
     draw_list: imgui.ImDrawList, camera: IsoCamera, grid: Grid, railway: Railway, center: Vec2
 ) -> None:
@@ -197,9 +201,12 @@ def draw_station_names(
     if camera.zoom_level < NAMES_FROM_ZOOM:
         return
     width = camera.cell_width
+    screen = imgui.get_io().display_size
     for station in railway.stations():
-        name = railway.name_of(station)
         x, y = camera.to_screen(*grid.center(*station), center)
+        if not (-TAG_REACH <= x <= screen.x + TAG_REACH and 0 <= y <= screen.y + TAG_REACH):
+            continue
+        name = railway.name_of(station)
         size = imgui.calc_text_size(name)
         left = x - size.x / 2 - NAME_PADDING
         bottom = y - width * NAME_LIFT

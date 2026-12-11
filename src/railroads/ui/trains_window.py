@@ -1493,11 +1493,11 @@ def general_wanted(general: General, held: Callable[[Good], float], demand: Stat
 def _offer_card(card: Flow, wanted: bool) -> bool:
     """A good to load as the station window's supply card, outlined in green when the next stop
     wants it; returns whether it was clicked."""
-    draw_flow(card, MADE_FILL)
+    clicked = draw_flow(card, MADE_FILL, button=f"offer {card.key.value}")
     if wanted:
         low, high = imgui.get_item_rect_min(), imgui.get_item_rect_max()
         imgui.get_window_draw_list().add_rect(low, high, color_u32(GROWN), 7.0, thickness=2.5)
-    return imgui.is_item_clicked()
+    return clicked
 
 
 def _offer_tip(card: Flow, pay: float, tonnes: float) -> None:
