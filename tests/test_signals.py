@@ -231,7 +231,7 @@ def test_an_express_takes_the_fast_track_and_a_goods_train_the_slow_one_side_by_
 ) -> None:
     game = quadruple_game(monkeypatch)
     express, goods = shuttle(game, WEST, EAST), shuttle(game, WEST, EAST)
-    express.engine = "single"
+    express.engine = "stirling"
     side_by_side = []
 
     for _ in range(int(2 / STEP)):
@@ -255,10 +255,10 @@ def test_a_train_coming_onto_quadruple_track_behind_another_takes_its_other_trac
 ) -> None:
     game = quadruple_game(monkeypatch)
     ahead = shuttle(game, WEST, EAST)
-    ahead.engine = "goods"
+    ahead.engine = "dx_goods"
     run_months(game, 0.4)
     behind = shuttle(game, WEST, EAST)
-    behind.engine = "pacific"
+    behind.engine = "flying_scotsman"
     side_by_side = []
 
     for _ in range(int(1 / STEP)):
@@ -276,7 +276,7 @@ def test_a_quicker_train_passes_a_slower_one_ahead_on_the_other_track_of_quadrup
     ahead.engine = "lion"
     run_months(game, 0.5)
     behind = shuttle(game, WEST, EAST)
-    behind.engine = "streamliner"
+    behind.engine = "a4"
 
     for _ in range(int(6 / STEP)):
         game.railway.run(STEP)
@@ -330,14 +330,14 @@ def test_trains_set_off_together_and_brought_level_behind_another_never_wait_for
     ):
         assert game.lay_track(start, end, width).ok
     rounds = [
-        ("tank", [north, west, east]),
+        ("novelty", [north, west, east]),
         ("planet", [east, north]),
-        ("tank", [east, north]),
+        ("novelty", [east, north]),
         ("planet", [west, east]),
         ("planet", [west, north, east]),
         ("planet", [north, east]),
         ("planet", [north, west, east]),
-        ("tank", [east, west, north]),
+        ("novelty", [east, west, north]),
     ]
     for engine, stops in rounds:
         train = game.railway.buy(engine)
@@ -372,13 +372,13 @@ def test_a_quicker_train_let_on_behind_another_in_a_station_never_passes_it_ther
     ):
         assert game.lay_track(start, end, width).ok
     rounds = [
-        ("tank", [north, south, home, east]),
+        ("novelty", [north, south, home, east]),
         ("planet", [home, east]),
         ("planet", [home, east, south, north]),
         ("planet", [east, south, home, north]),
-        ("tank", [east, south, north]),
-        ("tank", [home, north]),
-        ("tank", [home, east, south, north]),
+        ("novelty", [east, south, north]),
+        ("novelty", [home, north]),
+        ("novelty", [home, east, south, north]),
         ("planet", [south, north, home]),
     ]
     trains = []
@@ -415,10 +415,10 @@ def test_a_train_following_one_that_turns_back_in_a_short_station_leaves_it_the_
     rounds = [
         ("planet", [south, north, west]),
         ("planet", [south, north]),
-        ("tank", [south, north, west]),
+        ("novelty", [south, north, west]),
         ("planet", [south, west]),
         ("planet", [west, north, south]),
-        ("tank", [north, south, west]),
+        ("novelty", [north, south, west]),
         ("planet", [north, west]),
     ]
     trains = []
@@ -470,10 +470,10 @@ def test_a_train_stands_at_the_end_of_a_single_line_only_while_the_way_on_is_fre
         ("planet", [south, middle, east, west]),
         ("planet", [east, south, west]),
         ("planet", [west, middle, east]),
-        ("tank", [middle, east]),
+        ("novelty", [middle, east]),
         ("planet", [middle, west]),
         ("planet", [west, middle]),
-        ("tank", [middle, east, south]),
+        ("novelty", [middle, east, south]),
         ("planet", [south, east, middle, west]),
     ]
     planets = []
@@ -534,15 +534,15 @@ def test_no_train_stands_beside_track_through_a_corner_where_it_would_block_it(
         game,
         [
             ("planet", [b, f, a, c]),
-            ("tank", [b, c]),
+            ("novelty", [b, c]),
             ("planet", [e, f, a]),
-            ("tank", [f, e, b, a]),
-            ("tank", [c, a, b, e]),
+            ("novelty", [f, e, b, a]),
+            ("novelty", [c, a, b, e]),
             ("planet", [f, d, a, e]),
             ("planet", [e, d, b, c]),
             ("planet", [f, c, b, a]),
-            ("tank", [f, b, a]),
-            ("tank", [f, c]),
+            ("novelty", [f, b, a]),
+            ("novelty", [f, c]),
         ],
     )
     for _ in range(4 * 240):
@@ -583,16 +583,16 @@ def test_no_train_stands_on_the_way_on_kept_by_a_train_at_the_end_of_a_single_li
     trains = fleet(
         game,
         [
-            ("tank", [d, c]),
-            ("tank", [c, b]),
-            ("tank", [b, a, d, c]),
+            ("novelty", [d, c]),
+            ("novelty", [c, b]),
+            ("novelty", [b, a, d, c]),
             ("planet", [c, a]),
             ("planet", [c, d, a]),
             ("planet", [a, d, b]),
-            ("tank", [b, d, a]),
+            ("novelty", [b, d, a]),
             ("planet", [d, c, b]),
-            ("tank", [c, a, d]),
-            ("tank", [b, a]),
+            ("novelty", [c, a, d]),
+            ("novelty", [b, a]),
         ],
     )
     for _ in range(5 * 240):

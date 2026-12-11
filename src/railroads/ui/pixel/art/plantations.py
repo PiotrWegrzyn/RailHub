@@ -10,6 +10,7 @@ import random
 from functools import partial
 
 from railroads.ui.pixel.art import grounds
+from railroads.ui.pixel.art.bakeries import _awning
 from railroads.ui.pixel.art.estates import CAST, WHITE, _end_on_roof, _worn
 from railroads.ui.pixel.art.farms import _basket
 from railroads.ui.pixel.art.furs_and_cocoa import _cast, _disc, _gable_roof, _oval_glaze
@@ -335,10 +336,13 @@ def cotton_farm() -> Sprite:
 
 
 FINCA_WHITE: RGB = (246, 242, 232)
-OCHRE_TRIM: RGB = (214, 150, 72)
-FINCA_TILE: RGB = (196, 104, 64)
-SHUTTER_GREEN: RGB = (64, 112, 84)
+ORANGE_WASH: RGB = (238, 156, 72)
+FINCA_TILE: RGB = (208, 106, 56)
+SHUTTER_ORANGE: RGB = (222, 102, 34)
 ORANGE: RGB = (244, 142, 36)
+ORANGE_LEAF: RGB = (62, 108, 54)
+SUNBLIND: tuple[RGB, RGB] = ((236, 128, 40), (250, 240, 220))
+GLAZED_BLUE: RGB = (70, 110, 158)
 CRATE_WOOD: RGB = (196, 164, 112)
 TANK_STONE: RGB = (202, 192, 170)
 ACEQUIA: RGB = (92, 142, 170)
@@ -375,32 +379,36 @@ def _finca_house(
     p: Painter, f: Frame, u: float, v: float, rng: random.Random, turn: float = 0.0
 ) -> None:
     """The finca 12 by 7 m: two storeys of whitewash, an arcade of three round arches along its
-    ground floor turned to the yard, its upper windows framed in ochre with green shutters, a
-    roof of terracotta pantiles and a little bell gable on its ridge."""
+    ground floor turned to the yard in the shade of an orange and cream striped sunblind, a panel of
+    glazed tiles painted with an orange by the orange door between two little orange trees in tubs,
+    its foot, its eaves and its upper windows washed orange, with orange shutters, a roof of bright
+    terracotta pantiles, a little bell gable on its ridge and a great orange painted on its end."""
     long, deep, high, rise = 12.0, 7.0, 6.2, 2.4
     g = Frame(*f.at(u, v), f.turn + turn)
     _cast(p, g, (0, long, 0, deep), high + rise * 0.6)
     lit, side = _hall(p, g, (0, long, 0, deep), 0, high, FINCA_WHITE)
     for face, width in ((lit, long), (side, deep)):
-        _pane(p, face, 0, width, 0, 0.45, OCHRE_TRIM)
-        _ledge(p, face, -0.05, width + 0.05, high, 0.15, 0.22, OCHRE_TRIM)
+        _pane(p, face, 0, width, 0, 0.45, ORANGE_WASH)
+        _ledge(p, face, -0.05, width + 0.05, high, 0.15, 0.22, ORANGE_WASH)
         for _ in range(int(width * 1.4)):
             s0, z0 = rng.uniform(0.2, width - 0.5), rng.uniform(0.6, high - 0.4)
             _pane(p, face, s0, s0 + rng.uniform(0.3, 0.6), z0, z0 + 0.06, FINCA_WHITE, k=0.93)
     _arcade(p, lit, [(0.8, 3.0), (3.6, 5.8), (6.4, 8.6)], 2.4, (66, 52, 44))
     for s0, s1 in ((0.8, 3.0), (3.6, 5.8), (6.4, 8.6)):
-        _ledge(p, lit, s0 - 0.15, s0 + 0.05, 2.45, 0.08, 0.1, OCHRE_TRIM)
-        _ledge(p, lit, s1 - 0.05, s1 + 0.15, 2.45, 0.08, 0.1, OCHRE_TRIM)
-    _door(p, lit, 10.3, 1.2, 0.0, 2.4, FINCA_WHITE, (110, 74, 48), OCHRE_TRIM, planks=True)
+        _ledge(p, lit, s0 - 0.15, s0 + 0.05, 2.45, 0.08, 0.1, ORANGE_WASH)
+        _ledge(p, lit, s1 - 0.05, s1 + 0.15, 2.45, 0.08, 0.1, ORANGE_WASH)
+    _painted_orange(p, side, deep / 2, 1.95, 0.95)
+    _door(p, lit, 10.3, 1.2, 0.0, 2.4, FINCA_WHITE, SHUTTER_ORANGE, ORANGE_WASH, planks=True)
+    _tile_panel(p, lit, 10.3, 2.95)
     for s in (1.9, 4.7, 7.5, 10.3):
-        _pane(p, lit, s - 0.62, s + 0.62, 3.5, 5.3, OCHRE_TRIM)
+        _pane(p, lit, s - 0.62, s + 0.62, 3.5, 5.3, ORANGE_WASH)
         _casement(
-            p, lit, s, 3.65, 5.15, 0.9, OCHRE_TRIM, WHITE, bars="cross", shutters=SHUTTER_GREEN
+            p, lit, s, 3.65, 5.15, 0.9, ORANGE_WASH, WHITE, bars="cross", shutters=SHUTTER_ORANGE
         )
     for s in (1.8, 5.2):
-        _pane(p, side, s - 0.62, s + 0.62, 3.5, 5.3, OCHRE_TRIM)
+        _pane(p, side, s - 0.62, s + 0.62, 3.5, 5.3, ORANGE_WASH)
         _casement(
-            p, side, s, 3.65, 5.15, 0.9, OCHRE_TRIM, WHITE, bars="cross", shutters=SHUTTER_GREEN
+            p, side, s, 3.65, 5.15, 0.9, ORANGE_WASH, WHITE, bars="cross", shutters=SHUTTER_ORANGE
         )
     _gable_roof(
         p,
@@ -415,7 +423,7 @@ def _finca_house(
         rng,
         eave=0.45,
         verge=0.25,
-        board=OCHRE_TRIM,
+        board=ORANGE_WASH,
     )
     _shadow(p, lit, 0, long, high - 0.5, high, 0.24)
     bell = Face(g, 2.4, deep / 2, True)
@@ -434,6 +442,50 @@ def _finca_house(
     _pane(p, bell, -0.3, 0.3, zt + 0.5, zt + 1.3, (66, 52, 44))
     x, y = bell.at(0, zt + 1.05, 0.05)
     p.blob(x - 0.22 * M, y - 0.3 * M, x + 0.22 * M, y + 0.2 * M, (176, 136, 60))
+    _awning(p, g, lit, 0.5, 8.9, 3.25, 1.5, 0.75, SUNBLIND)
+    for s in (9.3, 11.4):
+        _tub_tree(p, *lit.at(s, 0, 0.8), rng)
+
+
+def _painted_orange(p: Painter, face: Face, s: float, z: float, r: float) -> None:
+    """An orange `r` metres round painted on a wall, centred `s` along it and `z` up, lit on one
+    side, with a leaf at its stalk."""
+    _disc(p, face, s, z, r, shade(ORANGE, 0.82))
+    _disc(p, face, s - 0.06 * r, z + 0.06 * r, r * 0.9, ORANGE)
+    _disc(p, face, s - 0.3 * r, z + 0.34 * r, r * 0.34, shade(ORANGE, 1.22))
+    a = face.at
+    p.polygon(
+        [
+            a(s, z + 0.95 * r),
+            a(s + 0.35 * r, z + 1.45 * r),
+            a(s + 0.95 * r, z + 1.4 * r),
+            a(s + 0.6 * r, z + 1.0 * r),
+        ],
+        face.tone(ORANGE_LEAF),
+    )
+
+
+def _tile_panel(p: Painter, face: Face, s: float, z: float) -> None:
+    """A panel of glazed tiles over a door, centred `s` along the wall, its foot `z` up: an orange
+    with its leaf on white in a border of blue."""
+    _pane(p, face, s - 0.5, s + 0.5, z, z + 0.4, GLAZED_BLUE)
+    _pane(p, face, s - 0.42, s + 0.42, z + 0.06, z + 0.34, FINCA_WHITE)
+    for k in (-1, 0, 1):
+        _disc(p, face, s + 0.26 * k, z + 0.19, 0.1, ORANGE)
+
+
+def _tub_tree(p: Painter, x: float, y: float, rng: random.Random) -> None:
+    """A little orange tree clipped round, hung with fruit, in a tub standing on (x, y)."""
+    _turned(p, x, y, [(0, 0.26 * M), (0.5 * M, 0.34 * M)], SHUTTER_ORANGE)
+    _bar(p, (x, y - 0.5 * M), (x, y - 1.0 * M), 0.1 * M, (112, 86, 60))
+    r, cy = 0.55 * M, y - 1.45 * M
+    p.blob(x - r, cy - r, x + r, cy + r, shade(ORANGE_LEAF, 0.72))
+    p.blob(x - r, cy - r, x + r * 0.6, cy + r * 0.55, ORANGE_LEAF)
+    p.blob(x - r * 0.7, cy - r * 0.8, x, cy - r * 0.1, shade(ORANGE_LEAF, 1.3))
+    for _ in range(9):
+        turn, out = rng.uniform(0, math.tau), rng.uniform(0.2, 0.85) * r
+        fx, fy, q = x + out * math.cos(turn), cy + out * math.sin(turn), 0.1 * M
+        p.blob(fx - q, fy - q, fx + q, fy + q, shade(ORANGE, rng.uniform(0.9, 1.15)))
 
 
 def _packing_arcade(
@@ -454,7 +506,7 @@ def _packing_arcade(
         p.blob(x - 0.12 * M, y - 0.12 * M, x + 0.12 * M, y + 0.12 * M, ORANGE)
     _orange_crates(p, g, [(0.3, 1.0, 3), (0.3, 1.7, 3), (0.3, 7.8, 2), (0.3, 8.5, 3)], rng)
     gable, _ = _hall(p, g, (0, long, 0, 0.3), 0, high, FINCA_WHITE)
-    _pane(p, gable, 0, long, 0, 0.45, OCHRE_TRIM)
+    _pane(p, gable, 0, long, 0, 0.45, ORANGE_WASH)
     _hall(p, g, (long - 0.5, long, deep - 0.3, deep), 0, high, FINCA_WHITE)
     piers = [0.0, 2.4, 4.8, 7.2, deep - 0.5]
     front = Face(g, long, 0, False)
@@ -468,11 +520,10 @@ def _packing_arcade(
             for t in [math.pi * k / 10 for k in range(11)]
         ]
         p.polygon([front.at(s0, 2.5), *arc_under[::-1], front.at(s1, 2.5)], (66, 52, 44))
-    _pane(p, front, 0, deep, high - 0.3, high, OCHRE_TRIM)
+    _pane(p, front, 0, deep, high - 0.3, high, ORANGE_WASH)
 
     def oculus(wall: Wall) -> None:
-        _disc(p, wall.face, long / 2, high + 0.8, 0.35, OCHRE_TRIM)
-        _disc(p, wall.face, long / 2, high + 0.8, 0.25, (66, 52, 44))
+        _painted_orange(p, wall.face, long / 2, high + 0.7, 0.5)
 
     _end_on_roof(
         p,
@@ -488,7 +539,7 @@ def _packing_arcade(
         eave=0.4,
         verge=0.25,
         dress_gable=oculus,
-        board=OCHRE_TRIM,
+        board=ORANGE_WASH,
     )
 
 
@@ -533,30 +584,30 @@ def _alberca(p: Painter, f: Frame, u: float, v: float, rng: random.Random) -> No
 
 
 def _crate_cart(p: Painter, f: Frame, u: float, v: float, rng: random.Random) -> None:
-    """A two-wheeled cart painted blue loaded with crates of oranges, its shafts down."""
+    """A two-wheeled cart painted orange loaded with crates of oranges, its shafts down."""
     g = f.moved(u, v)
     long, wide = 2.6, 1.5
-    blue = (70, 104, 150)
+    paint = shade(SHUTTER_ORANGE, 0.95)
     _cast(p, g, (0, long, 0, wide), 1.8, 0.2)
-    lit, _ = _hall(p, g, (0, long, 0, wide), 0.7, 0.9, blue, shade(CRATE_WOOD, 0.9))
+    lit, _ = _hall(p, g, (0, long, 0, wide), 0.7, 0.9, paint, shade(CRATE_WOOD, 0.9))
     _orange_crates(
         p,
         g.moved(0.1, 0.1),
         [(0.0, 0.0, 2), (0.7, 0.0, 2), (1.4, 0.0, 1), (0.0, 0.5, 1), (0.7, 0.5, 2)],
         rng,
     )
-    _wheel(p, lit, long / 2, 0.62, 0.62, 0.12, (196, 160, 70))
+    _wheel(p, lit, long / 2, 0.62, 0.62, 0.12, (104, 78, 56))
     for dv in (0.25, wide - 0.25):
-        _bar(p, g.at(-0.1, dv, 0.8), g.at(-1.9, dv, 0.05), 0.07 * M, blue)
+        _bar(p, g.at(-0.1, dv, 0.8), g.at(-1.9, dv, 0.05), 0.07 * M, paint)
 
 
 def orange_finca() -> Sprite:
     """An orange finca round a yard open to its grove: in the corner the finca, two storeys of
-    whitewash with an arcade along its ground floor, ochre-framed windows with green shutters and a
-    bell gable on its roof of terracotta pantiles; along the other edge the packing house open to
-    the yard through round arches onto crates of oranges; in the yard the alberca tank of water with
-    its channel running off to the trees, crates of oranges stacked and a blue cart loaded with
-    them."""
+    whitewash with an arcade along its ground floor under a striped sunblind, windows, shutters and
+    door painted orange and a bell gable on its roof of terracotta pantiles; along the other edge
+    the packing house open to the yard through round arches onto crates of oranges; in the yard the
+    alberca tank of water with its channel running off to the trees, crates of oranges stacked and
+    an orange cart loaded with them."""
     rng = random.Random(1872)
     p = Painter(64, 54, (32, 38))
     f = SITE
