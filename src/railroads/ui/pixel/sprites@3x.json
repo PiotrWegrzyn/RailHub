@@ -986,13 +986,13 @@
  "car_dealer": [
   0,
   672,
-  45,
-  27,
-  23,
+  44,
+  26,
+  22,
   15
  ],
  "jeweller": [
-  46,
+  45,
   672,
   29,
   23,
@@ -1000,7 +1000,7 @@
   16
  ],
  "orange_farm": [
-  76,
+  75,
   672,
   40,
   18,
@@ -1008,7 +1008,7 @@
   11
  ],
  "outpost": [
-  117,
+  116,
   672,
   40,
   23,
@@ -1016,7 +1016,7 @@
   13
  ],
  "base": [
-  158,
+  157,
   672,
   57,
   33,
@@ -1024,7 +1024,7 @@
   21
  ],
  "headquarters": [
-  216,
+  215,
   672,
   31,
   39,
@@ -1032,7 +1032,7 @@
   31
  ],
  "airport": [
-  248,
+  247,
   672,
   76,
   74,
@@ -1040,7 +1040,7 @@
   55
  ],
  "barrel_maker": [
-  325,
+  324,
   672,
   36,
   23,
@@ -1048,7 +1048,7 @@
   14
  ],
  "beekeeper": [
-  362,
+  361,
   672,
   22,
   16,
@@ -9226,13 +9226,13 @@
  "winery_standing": [
   115,
   6409,
-  33,
+  28,
   24,
-  14,
+  12,
   12
  ],
  "electronics_plant_standing": [
-  149,
+  144,
   6409,
   31,
   41,
@@ -9240,15 +9240,15 @@
   27
  ],
  "car_dealer_standing": [
-  181,
+  176,
   6409,
-  38,
+  33,
   27,
-  18,
+  15,
   18
  ],
  "outpost_standing": [
-  220,
+  210,
   6409,
   28,
   20,
@@ -9256,7 +9256,7 @@
   11
  ],
  "base_standing": [
-  249,
+  239,
   6409,
   26,
   35,
@@ -9264,7 +9264,7 @@
   22
  ],
  "gun_factory_standing": [
-  276,
+  266,
   6409,
   33,
   33,
@@ -9272,7 +9272,7 @@
   21
  ],
  "food_plant_standing": [
-  310,
+  300,
   6409,
   26,
   32,
@@ -9280,7 +9280,7 @@
   19
  ],
  "big_bakery_standing": [
-  337,
+  327,
   6409,
   25,
   42,
@@ -9288,400 +9288,400 @@
   25
  ],
  "gasworks_standing": [
-  0,
-  6452,
+  353,
+  6409,
   31,
   44,
   12,
   31
  ],
  "tile_works_standing": [
-  32,
-  6452,
+  0,
+  6454,
   27,
   32,
   12,
   18
  ],
  "foundry_standing": [
-  60,
-  6452,
+  28,
+  6454,
   27,
   31,
   12,
   17
  ],
  "big_dairy_standing": [
-  88,
-  6452,
+  56,
+  6454,
   26,
   31,
   11,
   18
  ],
  "big_clock_maker_standing": [
-  115,
-  6452,
+  83,
+  6454,
   26,
   40,
   12,
   27
  ],
  "big_mirror_maker_standing": [
-  142,
-  6452,
+  110,
+  6454,
   28,
   34,
   12,
   24
  ],
  "manor_standing": [
-  171,
-  6452,
-  41,
+  139,
+  6454,
+  38,
   27,
   22,
   17
  ],
  "theatre_standing": [
-  213,
-  6452,
+  178,
+  6454,
   27,
   32,
   12,
   23
  ],
  "hospital_standing": [
-  241,
-  6452,
+  206,
+  6454,
   29,
   44,
   14,
   27
  ],
  "sand_pit_standing": [
-  271,
-  6452,
+  236,
+  6454,
   26,
   28,
   12,
   15
  ],
  "shoe_factory_standing": [
-  298,
-  6452,
+  263,
+  6454,
   27,
   38,
   11,
   24
  ],
  "plastics_works_standing": [
-  326,
-  6452,
+  291,
+  6454,
   34,
   34,
   18,
   24
  ],
  "appliance_factory_standing": [
-  0,
-  6497,
+  326,
+  6454,
   30,
   27,
   15,
   18
  ],
  "hotel_standing": [
-  31,
-  6497,
+  0,
+  6499,
   33,
   41,
   16,
   29
  ],
  "big_foundry_standing": [
-  65,
-  6497,
+  34,
+  6499,
   27,
   34,
   12,
   21
  ],
  "big_glassworks_standing": [
-  93,
-  6497,
+  62,
+  6499,
   26,
   56,
   12,
   41
  ],
  "big_tile_works_standing": [
-  120,
-  6497,
+  89,
+  6499,
   27,
   33,
   12,
   19
  ],
  "big_potter_standing": [
-  148,
-  6497,
+  117,
+  6499,
   27,
   31,
   12,
   17
  ],
  "big_brickworks_standing": [
-  176,
-  6497,
+  145,
+  6499,
   27,
   52,
   12,
   38
  ],
  "big_winery_standing": [
-  204,
-  6497,
+  173,
+  6499,
   26,
   33,
   13,
   19
  ],
  "big_brewery_standing": [
-  231,
-  6497,
+  200,
+  6499,
   27,
   40,
   13,
   26
  ],
  "big_distillery_standing": [
-  259,
-  6497,
+  228,
+  6499,
   24,
   40,
   11,
   26
  ],
  "big_sake_brewery_standing": [
-  284,
-  6497,
+  253,
+  6499,
   25,
   35,
   11,
   21
  ],
  "big_barrel_maker_standing": [
-  310,
-  6497,
+  279,
+  6499,
   23,
   30,
   11,
   15
  ],
  "big_food_plant_standing": [
-  334,
-  6497,
+  303,
+  6499,
   27,
   35,
   13,
   21
  ],
  "big_sugar_refinery_standing": [
-  0,
-  6554,
+  331,
+  6499,
   27,
   65,
   13,
   51
  ],
  "big_meat_factory_standing": [
-  28,
-  6554,
+  0,
+  6565,
   26,
   36,
   12,
   22
  ],
  "big_sausage_maker_standing": [
-  55,
-  6554,
+  27,
+  6565,
   24,
   39,
   9,
   26
  ],
  "big_carpet_weaver_standing": [
-  80,
-  6554,
+  52,
+  6565,
   27,
   36,
   13,
   22
  ],
  "big_saddler_standing": [
-  108,
-  6554,
+  80,
+  6565,
   26,
   36,
   12,
   25
  ],
  "big_tannery_standing": [
-  135,
-  6554,
+  107,
+  6565,
   27,
   38,
   12,
   24
  ],
  "big_shoe_factory_standing": [
-  163,
-  6554,
+  135,
+  6565,
   26,
   60,
   12,
   47
  ],
  "big_gasworks_standing": [
-  190,
-  6554,
+  162,
+  6565,
   33,
   55,
   13,
   41
  ],
  "big_gun_factory_standing": [
-  224,
-  6554,
+  196,
+  6565,
   27,
   34,
   12,
   21
  ],
  "big_soy_sauce_brewery_standing": [
-  252,
-  6554,
+  224,
+  6565,
   29,
   33,
   13,
   21
  ],
  "big_miso_maker_standing": [
-  282,
-  6554,
+  254,
+  6565,
   28,
   30,
   12,
   18
  ],
  "big_tofu_maker_standing": [
-  311,
-  6554,
+  283,
+  6565,
   29,
   27,
   13,
   16
  ],
  "big_fish_dryer_standing": [
-  341,
-  6554,
+  313,
+  6565,
   32,
   31,
   16,
   20
  ],
  "big_textile_mill_standing": [
-  0,
-  6620,
+  346,
+  6565,
   27,
   45,
   12,
   29
  ],
  "big_furniture_maker_standing": [
-  28,
-  6620,
+  0,
+  6626,
   34,
   44,
   13,
   29
  ],
  "big_tool_works_standing": [
-  63,
-  6620,
+  35,
+  6626,
   26,
   37,
   12,
   23
  ],
  "big_machine_works_standing": [
-  90,
-  6620,
+  62,
+  6626,
   27,
   51,
   13,
   36
  ],
  "big_paper_mill_standing": [
-  118,
-  6620,
+  90,
+  6626,
   26,
   41,
   12,
   25
  ],
  "big_printing_works_standing": [
-  145,
-  6620,
+  117,
+  6626,
   42,
   50,
   19,
   34
  ],
  "big_electronics_plant_standing": [
-  188,
-  6620,
+  160,
+  6626,
   50,
   57,
   23,
   42
  ],
  "big_chemical_works_standing": [
-  239,
-  6620,
+  211,
+  6626,
   30,
   62,
   13,
   47
  ],
  "big_appliance_factory_standing": [
-  270,
-  6620,
+  242,
+  6626,
   28,
   41,
   13,
   25
  ],
  "big_plastics_works_standing": [
-  299,
-  6620,
+  271,
+  6626,
   26,
   42,
   12,
   27
  ],
  "big_porcelain_works_standing": [
-  326,
-  6620,
+  298,
+  6626,
   28,
   35,
   12,
   21
  ],
  "big_cement_works_standing": [
-  355,
-  6620,
+  327,
+  6626,
   25,
   55,
   12,
