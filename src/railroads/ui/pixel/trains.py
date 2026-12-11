@@ -51368,7 +51368,7 @@ ENGINES: dict[str, EngineModel] = {
     "shinkansen": _pair(Series0()),
     "hst": _pair(PowerCar(HST_STREAK, 0.46)),
     "tgv": _pair(SudEst()),
-    "n700": replace(_pair(N700()), liveries=(("pink", 0.1, _finished(Series500().model)),)),
+    "n700": replace(_pair(N700()), liveries=(("pink", 0.25, _finished(Series500().model)),)),
     "transrapid": _pair(Transrapid()),
 }
 
