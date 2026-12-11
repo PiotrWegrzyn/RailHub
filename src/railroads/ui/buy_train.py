@@ -47,10 +47,12 @@ ENGINES_WIDTH = 300.0
 PICTURE_HEIGHT = 180.0
 MOST_BLOW_UP = 12
 # How many cards of an engine's figures stand side by side, the gap between two, how big an
-# engine's picture is in the list and the room between the list's rows.
+# engine's picture is in the list, how many times its art pixels it is drawn for that, about as
+# big as most show, and the room between the list's rows.
 FIGURE_COLUMNS = 3
 FIGURE_GAP = 8.0
 THUMB = (56.0, 30.0)
+THUMB_BLOW_UP = 2
 ROW_GAP = 4.0
 # How long a frame may spend drawing engines' small pictures not drawn before, in seconds: a
 # long list's would otherwise all be drawn in its first frame, which takes seconds in the
@@ -67,6 +69,7 @@ FIGURE_ICONS = {
     "Up to speed in": chr(0xF017),
     "Costs to run": chr(0xF06D),
     "Range": chr(0xF018),
+    "Takes on fuel in": chr(0xF043),
     "Cars": chr(0xF1B3),
     "Fares": chr(0xF145),
     "Runs on": chr(0xF018),
@@ -89,7 +92,7 @@ class EnginePicture(Protocol):
 type EngineGroups = list[tuple[Kind, list[str]]]
 type Summary = Callable[[Engine, float], str]
 # The tabs of the list of engines: those on sale and every engine of the game.
-AVAILABLE, ALL = "Available", "All"
+NEWEST, ALL = "Newest", "All"
 
 
 @dataclass
@@ -97,7 +100,7 @@ class BuyScreen:
     open: bool = False
     # The engine shown big, and the tab of the list it is in.
     engine: str | None = None
-    tab: str = AVAILABLE
+    tab: str = NEWEST
     # The schedule a train bought here runs: the one open when the screen was.
     schedule: str | None = None
     # Why an engine can't run a schedule, by schedule, its version, what its refuelling was
@@ -122,7 +125,7 @@ class BuyScreen:
         summary: Summary,
         picture: EnginePicture,
     ) -> str | None:
-        """Draws the screen, the engines on sale in `groups` and every engine in `every`;
+        """Draws the screen, the newest engines on sale in `groups` and every engine in `every`;
         returns the name of a train bought on it this frame."""
         if not self.open:
             return None
@@ -155,23 +158,23 @@ class BuyScreen:
         summary: Summary,
         picture: EnginePicture,
     ) -> str | None:
-        on_sale = {name for _, group in groups for name in group}
+        on_sale = set(railway.engines())
         self._thumbs_until = time.perf_counter() + THUMB_SECONDS
         self._thumbs_now = 0
         imgui.push_style_color(imgui.Col_.child_bg, imgui.ImVec4(*palette.FACE))
         imgui.begin_child("engines", (ENGINES_WIDTH, 0), imgui.ChildFlags_.borders.value)
         shown = groups
         if imgui.begin_tab_bar("engine tabs"):
-            for tab, tab_groups in ((AVAILABLE, groups), (ALL, every)):
+            for tab, tab_groups in ((NEWEST, groups), (ALL, every)):
                 count = sum(len(group) for _, group in tab_groups)
                 if imgui.begin_tab_item(f"{tab} ({count})###{tab}")[0]:
                     self.tab, shown = tab, tab_groups
                     imgui.end_tab_item()
                 tip(
-                    "The engines on sale now"
-                    if tab == AVAILABLE
-                    else "Every engine of the game: those not on sale yet say the supply tile\n"
-                    "level that opens them, those gone what replaced them"
+                    "The two newest engines on sale of each line, on plain track and on wires"
+                    if tab == NEWEST
+                    else "Every engine of the game: older ones stay on sale, and those not on\n"
+                    "sale yet say the supply tile level that opens them"
                 )
             imgui.end_tab_bar()
         names = [name for _, group in shown for name in group]
@@ -204,7 +207,7 @@ class BuyScreen:
     ) -> None:
         """An engine in the list: its small picture, its name and price over its speed, the cars
         it pulls and how far it runs, so engines compare without picking each; one not on sale
-        says instead what puts it on sale or what replaced it."""
+        says instead what puts it on sale."""
         engine = ENGINES[name]
         line = imgui.get_text_line_height()
         height = max(THUMB[1], 2 * line) + 10
@@ -233,7 +236,7 @@ class BuyScreen:
             range_text = f"{engine.tank:.0f} cells" if engine.tank else "no fuel stops"
             stats = DOT.join((f"{engine.kmh:.0f} km/h", cars_pulled(engine), range_text))
         else:
-            stats = off_sale(railway, name, short=True)
+            stats = off_sale(name, short=True)
         draw_list.push_clip_rect((left, low.y), (high.x - 4, high.y), True)
         draw_list.add_text((left, top + line + 2), color_u32(TEXT_DIM), stats)
         draw_list.pop_clip_rect()
@@ -293,7 +296,7 @@ class BuyScreen:
         label = (
             f"{fa.ICON_FA_SHOPPING_CART}  Buy for {dollars(engine.price)}"
             if on_sale
-            else off_sale(railway, name)
+            else off_sale(name)
         )
         clicked = kit.button(label, (-1, 0), main=True)
         spot("buy_engine")
@@ -381,7 +384,7 @@ class BuyScreen:
     def _draw_picture(name: str, picture: EnginePicture) -> None:
         """The engine big, as many whole times as fit, drawn fine in a display case."""
         density = max(1, round(imgui.get_io().display_framebuffer_scale.x))
-        _, (width, height) = picture(name, density)
+        _, (width, height) = picture(name, THUMB_BLOW_UP * density)
         room = imgui.get_content_region_avail().x
         times = max(1, min(MOST_BLOW_UP, int(room // width), int(PICTURE_HEIGHT // height)))
         texture, (width, height) = picture(name, times * density)
@@ -412,20 +415,10 @@ def opened_by(name: str) -> str:
     return f"{tile.value.capitalize()} supply {level}"
 
 
-def off_sale(railway: Railway, name: str, short: bool = False) -> str:
-    """Why an engine is not on sale: the supply tile level that opens it, or, once open, the
-    newer engine of its line that replaced it (railroads.sim.trains.Engine.replaces); `short`
-    leaves out the words "On sale from", for the narrow list."""
-    if not railway.engine_open(name):
-        return f"{fa.ICON_FA_LOCK}  {'' if short else 'On sale from '}{opened_by(name)}"
-    engine = ENGINES[name]
-    newer = [
-        other for other in ENGINES if railway.engine_open(other) and ENGINES[other].replaces(engine)
-    ]
-    if not newer:
-        return f"{fa.ICON_FA_CHECK}  On sale"
-    first = min(newer, key=lambda other: ENGINES[other].year)
-    return f"{fa.ICON_FA_ARCHIVE}  Replaced by {ENGINES[first].title}"
+def off_sale(name: str, short: bool = False) -> str:
+    """The supply tile level that opens an engine not on sale yet; `short` leaves out the words
+    "On sale from", for the narrow list."""
+    return f"{fa.ICON_FA_LOCK}  {'' if short else 'On sale from '}{opened_by(name)}"
 
 
 def _draw_thumb(
@@ -440,9 +433,9 @@ def _draw_thumb(
     draw_list.add_rect_filled(
         low, (low[0] + THUMB[0], low[1] + THUMB[1]), color_u32(palette.BEIGE), 5.0
     )
-    density = max(1, round(imgui.get_io().display_framebuffer_scale.x))
+    times = THUMB_BLOW_UP * max(1, round(imgui.get_io().display_framebuffer_scale.x))
     texture, (width, height) = (
-        picture(name, density) if livery is None else picture(name, density, livery)
+        picture(name, times) if livery is None else picture(name, times, livery)
     )
     scale = min((THUMB[0] - 6) / width, (THUMB[1] - 4) / height)
     left = low[0] + (THUMB[0] - width * scale) / 2

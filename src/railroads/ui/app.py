@@ -84,10 +84,37 @@ WRITING_SECONDS = 0.004
 # The least time between autosaves, in seconds of play: pickling the game stalls a frame, which at
 # the highest speed would come every few seconds.
 AUTOSAVE_GAP_S = 60.0
-# About how long each frame spends on a month, and the autosave after it, while the trains wait:
-# their steps are run several to a frame, so a month that costs little takes few frames and the
-# trains wait as briefly.
-MONTH_FRAME_SECONDS = 0.016
+# About how long each frame spends on a month, while the trains under way go on but none calls at
+# its stop: its steps are run several to a frame, so a month that costs little takes few frames.
+MONTH_FRAME_SECONDS = 0.007
+# About how long each frame spends on taking the autosave after it, while every train waits.
+TAKING_SECONDS = 0.016
+# About how long each frame spends on showing what a month changed, while the trains run again: as
+# much as leaves a frame time to be drawn at full speed.
+SHOWING_SECONDS = 0.004
+# The keys that only move the map or change what it shows.
+LOOKING_KEYS = frozenset(
+    {
+        imgui.Key.left_arrow,
+        imgui.Key.right_arrow,
+        imgui.Key.up_arrow,
+        imgui.Key.down_arrow,
+        imgui.Key.left_shift,
+        imgui.Key.right_shift,
+        imgui.Key.left_ctrl,
+        imgui.Key.right_ctrl,
+        imgui.Key.left_alt,
+        imgui.Key.right_alt,
+        imgui.Key.left_super,
+        imgui.Key.right_super,
+    }
+)
+# Every other key of the keyboard.
+ACTING_KEYS = tuple(
+    key
+    for key in map(imgui.Key, range(imgui.Key.named_key_begin, imgui.Key.gamepad_start))
+    if key not in LOOKING_KEYS
+)
 # The most play one frame lets pass, in seconds: a frame that comes late, after the browser tab
 # was hidden or the computer slept, carries on from where the game stood instead of running
 # through all the months missed.
@@ -148,6 +175,9 @@ class App:
         # and the one being written with the autosave now.
         self._milestone: str | None = None
         self._writing_milestone: str | None = None
+        # Whether the month being done is over and its autosave is being taken, which every train
+        # waits for.
+        self._taking = False
         # What the player asked to leave this game for: a save to load, or the main menu.
         self.load_wanted: str | None = None
         self.menu_wanted = False
@@ -205,26 +235,32 @@ class App:
         if self.notice and time.monotonic() > self._notice_until:
             self.notice = ""
         self._start_due_autosave()
-        if isinstance(WRITER, FrameWorker):
+        if isinstance(WRITER, FrameWorker) and not self.view.showing_month:
             WRITER.work_once(WRITING_SECONDS)
         self._check_autosave()
         goal = self.game.goal
+        seconds = min(imgui.get_io().delta_time, MOST_SECONDS_A_FRAME)
         if self._turning is not None:
+            waiting = self._taking
             self._turn_once()
+            if not (waiting or self._taking):
+                self._roll_on(seconds)
         elif self._waiting and not self.tiles.choosing:
             months, self._waiting = self._waiting, []
-            self._turning = budgeted(self._months(months), MONTH_FRAME_SECONDS)
+            self._turning = self._months(months)
             self._turn_once()
         elif goal.bankrupt is None and not goal.news and not self.tiles.choosing:
             # Time waits while the player reads news of the target or bankruptcy, and picks
             # the tiles for a new year.
             goal.watch(self.game.finances.cash)
-            self._let_time_pass(min(imgui.get_io().delta_time, MOST_SECONDS_A_FRAME))
-        # Nothing may change the game while a month is half done, so a click or a key finishes
-        # the month at once and is then taken as on any other frame.
+            self._let_time_pass(seconds)
+        if self._turning is None:
+            self.view.show_month(SHOWING_SECONDS)
+        # Nothing the player does may change the game while a month is half done, so a click or a
+        # key finishes the month at once and is then taken as on any other frame.
         while self._turning is not None and _player_acts():
             self._turn_once()
-        busy = self._turning is not None
+        busy = self._turning is not None or self.view.showing_month
         self._draw()
         # Frames come slowly while the player only watches; an autosave written a little each
         # frame is finished at full speed instead.
@@ -234,7 +270,7 @@ class App:
 
     def _let_time_pass(self, seconds: float) -> None:
         """Moves the trains and the clock on; a month that begins is done a step a frame from
-        here, with the trains and the clock waiting, and saved on the frame after it ends."""
+        here, the trains under way and the clock going on meanwhile, and saved after it ends."""
         self.view.time_passed(self.clock.months_in(seconds))
         self._keep_trains_smooth()
         first = self.clock.months
@@ -247,16 +283,25 @@ class App:
             ):
                 self._waiting = months
                 return
-            self._turning = budgeted(self._months(months), MONTH_FRAME_SECONDS)
+            self._turning = self._months(months)
             self._turn_once()
+
+    def _roll_on(self, seconds: float) -> None:
+        """Moves the clock and the trains under way on while a month goes on, up to the next
+        month at most."""
+        clock = self.clock
+        if clock.seconds + seconds * clock.speed < clock.seconds_per_month:
+            self.view.trains_roll(clock.months_in(seconds))
+            clock.advance(seconds)
 
     def _months(self, months: list[int]) -> Steps[bool]:
         """The months' steps and, if an autosave can start once they end, its snapshot's steps
-        while the game still waits; returns whether it started one. A month that begins a
+        while all of the game waits; returns whether it started one. A month that begins a
         milestone year has the autosave after it kept as that year's milestone, however soon
         after the last; milestones are kept only on the staging build (railroads.channel)."""
         for month in months:
-            yield from self.view.month_steps(self.rng, self.clock.date_of(month))
+            steps = self.view.month_steps(self.rng, self.clock.date_of(month))
+            yield from budgeted(steps, MONTH_FRAME_SECONDS)
             year, month_of_year = divmod(month, MONTHS_PER_YEAR)
             year += self.clock.first_year
             milestone = month_of_year == 0 and is_milestone_year(year) and channel.STAGING
@@ -264,13 +309,17 @@ class App:
                 self._milestone = milestone_name(self.title, year)
         if not self._can_autosave() or not self._autosave_time():
             return False
+        self._taking = True
         yield
         self._autosaved_at = time.monotonic()
         try:
-            taken = yield from snapshot_steps(self.saved(), self._autosave_memory)
+            steps = snapshot_steps(self.saved(), self._autosave_memory)
+            taken = yield from budgeted(steps, TAKING_SECONDS)
         except SaveError as error:
             self._autosave_failed(error)
             return True
+        finally:
+            self._taking = False
         self._write_autosave(taken)
         return True
 
@@ -595,6 +644,7 @@ class Shell:
         """Buys a lot next to the map (railroads.land), growing it while the waiting screen
         shows, as a new game's towns grow, then opens the game on the middle of it."""
         app.finish_autosave()
+        app.view.show_month()
         saved = app.saved()
         zoom = app.view.camera.zoom_level
         self._begin(
@@ -847,12 +897,13 @@ class Shell:
 
 
 def _player_acts() -> bool:
-    """Whether a mouse button or a key is down or let go on this frame."""
+    """Whether a mouse button is pressed or let go or a key pressed on this frame. A button held
+    down, the wheel and the keys in LOOKING_KEYS change nothing in the game: they move the map,
+    a slider or what is being dragged."""
     buttons = range(imgui.MouseButton_.count)
-    if any(imgui.is_mouse_down(button) or imgui.is_mouse_released(button) for button in buttons):
+    if any(imgui.is_mouse_clicked(button) or imgui.is_mouse_released(button) for button in buttons):
         return True
-    keys = range(imgui.Key.named_key_begin, imgui.Key.named_key_end)
-    return any(imgui.is_key_down(imgui.Key(key)) for key in keys)
+    return any(imgui.is_key_pressed(key) for key in ACTING_KEYS)
 
 
 def _over_ground() -> bool:
