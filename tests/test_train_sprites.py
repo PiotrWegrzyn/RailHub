@@ -265,7 +265,7 @@ def test_every_full_car_carries_more_than_a_bare_frame(good: Good) -> None:
         )
 
 
-@pytest.mark.parametrize("look", [(Look.ENGINE, "flying_scotsman"), (Look.ENGINE, "sd24")])
+@pytest.mark.parametrize("look", [(Look.ENGINE, "flying_scotsman"), (Look.ENGINE, "f7")])
 def test_the_finest_details_show_only_at_the_closest_zooms(look: tuple[Look, str]) -> None:
     model = MODELS[look]()
 

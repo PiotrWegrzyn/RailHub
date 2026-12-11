@@ -42645,18 +42645,6 @@ ENGINES["tgv"] = replace(
     ),
 )
 ENGINES.update({name: AHEAD[key] for name, key in REDRAWN.items() if key in AHEAD})
-STAND_INS = {
-    "p5a": "db101",
-    "e60": "db101",
-    "et22": "db101",
-    "iore": "db101",
-    "sd24": "heavy_diesel",
-    "gtel": "super_diesel",
-    "ac6000cw": "super_diesel",
-    "sd70ace_t4": "super_diesel",
-}
-for missing, drawn in STAND_INS.items():
-    ENGINES.setdefault(missing, ENGINES[drawn])
 for fake in ("sprinter", "heavy_diesel", "twin_diesel", "super_diesel"):
     del ENGINES[fake]
 
