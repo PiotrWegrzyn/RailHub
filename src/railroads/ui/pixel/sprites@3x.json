@@ -9328,578 +9328,360 @@
   27
  ],
  "big_mirror_maker_standing": [
-<<<<<<< HEAD
   110,
   6454,
-  28,
-  34,
-  12,
-  24
- ],
- "manor_standing": [
-  139,
-  6454,
-  38,
-=======
-  142,
-  6452,
   29,
   50,
   14,
   36
  ],
  "manor_standing": [
-  172,
-  6452,
-  41,
->>>>>>> staging
+  140,
+  6454,
+  38,
   27,
   22,
   17
  ],
  "theatre_standing": [
-<<<<<<< HEAD
-  178,
+  179,
   6454,
-=======
-  214,
-  6452,
->>>>>>> staging
   27,
   32,
   12,
   23
  ],
  "hospital_standing": [
-<<<<<<< HEAD
-  206,
+  207,
   6454,
-=======
-  242,
-  6452,
->>>>>>> staging
   29,
   44,
   14,
   27
  ],
  "sand_pit_standing": [
-<<<<<<< HEAD
-  236,
+  237,
   6454,
-=======
-  272,
-  6452,
->>>>>>> staging
   26,
   28,
   12,
   15
  ],
  "shoe_factory_standing": [
-<<<<<<< HEAD
-  263,
+  264,
   6454,
-=======
-  299,
-  6452,
->>>>>>> staging
   27,
   38,
   11,
   24
  ],
  "plastics_works_standing": [
-<<<<<<< HEAD
-  291,
+  292,
   6454,
-=======
-  327,
-  6452,
->>>>>>> staging
   34,
   34,
   18,
   24
  ],
  "appliance_factory_standing": [
-<<<<<<< HEAD
-  326,
+  327,
   6454,
-=======
-  0,
-  6503,
->>>>>>> staging
   30,
   27,
   15,
   18
  ],
  "hotel_standing": [
-<<<<<<< HEAD
   0,
-  6499,
-=======
-  31,
-  6503,
->>>>>>> staging
+  6505,
   33,
   41,
   16,
   29
  ],
  "big_foundry_standing": [
-<<<<<<< HEAD
   34,
-  6499,
-=======
-  65,
-  6503,
->>>>>>> staging
+  6505,
   27,
   34,
   12,
   21
  ],
  "big_glassworks_standing": [
-<<<<<<< HEAD
   62,
-  6499,
-=======
-  93,
-  6503,
->>>>>>> staging
+  6505,
   26,
   56,
   12,
   41
  ],
  "big_tile_works_standing": [
-<<<<<<< HEAD
   89,
-  6499,
-=======
-  120,
-  6503,
->>>>>>> staging
+  6505,
   27,
   33,
   12,
   19
  ],
  "big_potter_standing": [
-<<<<<<< HEAD
   117,
-  6499,
-=======
-  148,
-  6503,
->>>>>>> staging
+  6505,
   27,
   31,
   12,
   17
  ],
  "big_brickworks_standing": [
-<<<<<<< HEAD
   145,
-  6499,
-=======
-  176,
-  6503,
->>>>>>> staging
+  6505,
   27,
   52,
   12,
   38
  ],
  "big_winery_standing": [
-<<<<<<< HEAD
   173,
-  6499,
-=======
-  204,
-  6503,
->>>>>>> staging
+  6505,
   26,
   33,
   13,
   19
  ],
  "big_brewery_standing": [
-<<<<<<< HEAD
   200,
-  6499,
-=======
-  231,
-  6503,
->>>>>>> staging
+  6505,
   27,
   40,
   13,
   26
  ],
  "big_distillery_standing": [
-<<<<<<< HEAD
   228,
-  6499,
-=======
-  259,
-  6503,
->>>>>>> staging
+  6505,
   24,
   40,
   11,
   26
  ],
  "big_sake_brewery_standing": [
-<<<<<<< HEAD
   253,
-  6499,
-=======
-  284,
-  6503,
->>>>>>> staging
+  6505,
   25,
   35,
   11,
   21
  ],
  "big_barrel_maker_standing": [
-<<<<<<< HEAD
   279,
-  6499,
-=======
-  310,
-  6503,
->>>>>>> staging
+  6505,
   23,
   30,
   11,
   15
  ],
  "big_food_plant_standing": [
-<<<<<<< HEAD
   303,
-  6499,
-=======
-  334,
-  6503,
->>>>>>> staging
+  6505,
   27,
   35,
   13,
   21
  ],
  "big_sugar_refinery_standing": [
-<<<<<<< HEAD
   331,
-  6499,
-=======
-  0,
-  6560,
->>>>>>> staging
+  6505,
   27,
   65,
   13,
   51
  ],
  "big_meat_factory_standing": [
-<<<<<<< HEAD
   0,
-  6565,
-=======
-  28,
-  6560,
->>>>>>> staging
+  6571,
   26,
   36,
   12,
   22
  ],
  "big_sausage_maker_standing": [
-<<<<<<< HEAD
   27,
-  6565,
-=======
-  55,
-  6560,
->>>>>>> staging
+  6571,
   24,
   39,
   9,
   26
  ],
  "big_carpet_weaver_standing": [
-<<<<<<< HEAD
   52,
-  6565,
-=======
-  80,
-  6560,
->>>>>>> staging
+  6571,
   27,
   36,
   13,
   22
  ],
  "big_saddler_standing": [
-<<<<<<< HEAD
   80,
-  6565,
-=======
-  108,
-  6560,
->>>>>>> staging
+  6571,
   26,
   36,
   12,
   25
  ],
  "big_tannery_standing": [
-<<<<<<< HEAD
   107,
-  6565,
-=======
-  135,
-  6560,
->>>>>>> staging
+  6571,
   27,
   38,
   12,
   24
  ],
  "big_shoe_factory_standing": [
-<<<<<<< HEAD
   135,
-  6565,
-=======
-  163,
-  6560,
->>>>>>> staging
+  6571,
   26,
   60,
   12,
   47
  ],
  "big_gasworks_standing": [
-<<<<<<< HEAD
   162,
-  6565,
-=======
-  190,
-  6560,
->>>>>>> staging
+  6571,
   33,
   55,
   13,
   41
  ],
  "big_gun_factory_standing": [
-<<<<<<< HEAD
   196,
-  6565,
-=======
-  224,
-  6560,
->>>>>>> staging
+  6571,
   27,
   34,
   12,
   21
  ],
  "big_soy_sauce_brewery_standing": [
-<<<<<<< HEAD
   224,
-  6565,
-=======
-  252,
-  6560,
->>>>>>> staging
+  6571,
   29,
   33,
   13,
   21
  ],
  "big_miso_maker_standing": [
-<<<<<<< HEAD
   254,
-  6565,
-=======
-  282,
-  6560,
->>>>>>> staging
+  6571,
   28,
   30,
   12,
   18
  ],
  "big_tofu_maker_standing": [
-<<<<<<< HEAD
   283,
-  6565,
-=======
-  311,
-  6560,
->>>>>>> staging
+  6571,
   29,
   27,
   13,
   16
  ],
  "big_fish_dryer_standing": [
-<<<<<<< HEAD
   313,
-  6565,
-=======
-  341,
-  6560,
->>>>>>> staging
+  6571,
   32,
   31,
   16,
   20
  ],
  "big_textile_mill_standing": [
-<<<<<<< HEAD
   346,
-  6565,
-=======
-  0,
-  6626,
->>>>>>> staging
+  6571,
   27,
   45,
   12,
   29
  ],
  "big_furniture_maker_standing": [
-<<<<<<< HEAD
   0,
-=======
-  28,
->>>>>>> staging
-  6626,
+  6632,
   34,
   44,
   13,
   29
  ],
  "big_tool_works_standing": [
-<<<<<<< HEAD
   35,
-=======
-  63,
->>>>>>> staging
-  6626,
+  6632,
   26,
   37,
   12,
   23
  ],
  "big_machine_works_standing": [
-<<<<<<< HEAD
   62,
-=======
-  90,
->>>>>>> staging
-  6626,
+  6632,
   27,
   51,
   13,
   36
  ],
  "big_paper_mill_standing": [
-<<<<<<< HEAD
   90,
-=======
-  118,
->>>>>>> staging
-  6626,
+  6632,
   26,
   41,
   12,
   25
  ],
  "big_printing_works_standing": [
-<<<<<<< HEAD
   117,
-=======
-  145,
->>>>>>> staging
-  6626,
+  6632,
   42,
   50,
   19,
   34
  ],
  "big_electronics_plant_standing": [
-<<<<<<< HEAD
   160,
-=======
-  188,
->>>>>>> staging
-  6626,
+  6632,
   50,
   57,
   23,
   42
  ],
  "big_chemical_works_standing": [
-<<<<<<< HEAD
   211,
-=======
-  239,
->>>>>>> staging
-  6626,
+  6632,
   30,
   62,
   13,
   47
  ],
  "big_appliance_factory_standing": [
-<<<<<<< HEAD
   242,
-=======
-  270,
->>>>>>> staging
-  6626,
+  6632,
   28,
   41,
   13,
   25
  ],
  "big_plastics_works_standing": [
-<<<<<<< HEAD
   271,
-=======
-  299,
->>>>>>> staging
-  6626,
+  6632,
   26,
   42,
   12,
   27
  ],
  "big_porcelain_works_standing": [
-<<<<<<< HEAD
   298,
-=======
-  326,
->>>>>>> staging
-  6626,
+  6632,
   28,
   35,
   12,
   21
  ],
  "big_cement_works_standing": [
-<<<<<<< HEAD
   327,
-=======
-  355,
->>>>>>> staging
-  6626,
+  6632,
   25,
   55,
   12,
