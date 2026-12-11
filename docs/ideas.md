@@ -74,3 +74,9 @@ price, on a fuel market whose prices moved with demand against supply. Taken out
 set running cost a cell for every engine, as the game was complicated enough. It could come back
 as a discount on that running cost for a train setting off from a station that holds its fuel.
 Raised on 2026-12-10.
+
+## Stations that keep the look of their era
+
+A station goes up in the look of the era it is built in and keeps it until the end of the game or
+until it is raised a level, which builds it anew in the look of that day's era. So a wooden depot
+of the 1850s still stands by the line in 2000 if nobody ever raised it. Raised on 2026-12-11.
