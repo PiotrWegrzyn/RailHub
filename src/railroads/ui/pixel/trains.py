@@ -15432,7 +15432,6 @@ def _end_sheet(
 
 
 E2_BLUE: RGB = (27, 127, 217)
-E2_CREAM: RGB = (255, 247, 226)
 # What is lined and lettered on upright sides and beams, which are always in the shade: brighter
 # than any paint, so that it comes out there as cream, yellow and red, not as grey and brown.
 E2_LINE: RGB = (316, 306, 280)
@@ -50534,6 +50533,7 @@ ENGINES: dict[str, EngineModel] = {
             trim=(64, 64, 70),
         )
     ),
+    "lbscr_e2": _entry(BrightonTank(), weathered=False),
     "pannier": _entry(Pannier()),
     "ge44": _entry(GE44()),
     "class08": _entry(Class08()),

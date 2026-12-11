@@ -1357,6 +1357,7 @@ are our own.
 | GWR steam railmotor | regional | 1903 | farming supply level 18 | steam | 55 km/h | 2.5 s | 1 | $8,000 | $13.70 | 25 cells | [GWR steam rail motors, 1903](https://en.wikipedia.org/wiki/GWR_steam_rail_motors) |
 | Pacific Electric Red Car | regional | 1902 | basic goods supply level 19 | electric | 65 km/h | 1.5 s | 1 | $13,000 | $5.00 | - | [Pacific Electric Red Car, 1902](https://en.wikipedia.org/wiki/Pacific_Electric) |
 | GCR Class 8B | express | 1903 | passengers supply level 19 | steam | 140 km/h | 10 s | 5 + dining car | $66,000 | $20.10 | 50 cells | [GCR Class 8B, 1903](https://en.wikipedia.org/wiki/GCR_Class_8B) |
+| LB&SCR E2 | light | 1913 | farming supply level 20 | steam | 55 km/h | 3 s | 3 | $13,000 | $22.00 | 25 cells | [LB&SCR E2 class, 1913](https://en.wikipedia.org/wiki/LB%26SCR_E2_class) |
 | B&O Old Maud | heavy freight | 1904 | coal supply level 20 | steam | 50 km/h | 40 s | 6 | $39,000 | $55.00 | 50 cells | [Mallet locomotive (B&O No. 2400, 1904)](https://en.wikipedia.org/wiki/Mallet_locomotive) |
 | LNER Flying Scotsman | general | 1923 | coal supply level 21 | steam | 130 km/h | 9 s | 5 | $42,000 | $32.00 | 50 cells | [LNER Flying Scotsman, 1923](https://en.wikipedia.org/wiki/LNER_Class_A3_4472_Flying_Scotsman) |
 | SBB Ae 3/6 II | general | 1921 | copper and rubber supply level 21 | electric | 100 km/h | 6 s | 5 | $50,000 | $5.00 | - | [SBB Ae 3/6 II, 1921](https://en.wikipedia.org/wiki/SBB_Ae_3/6_series) |
