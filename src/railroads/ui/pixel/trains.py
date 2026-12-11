@@ -15431,6 +15431,1451 @@ def _end_sheet(
         m.faces.append(Face([(u, v, z) for v, z in outline], color, (out, 0.0, 0.0)))
 
 
+E2_BLUE: RGB = (27, 127, 217)
+E2_CREAM: RGB = (255, 247, 226)
+# What is lined and lettered on upright sides and beams, which are always in the shade: brighter
+# than any paint, so that it comes out there as cream, yellow and red, not as grey and brown.
+E2_LINE: RGB = (316, 306, 280)
+E2_YELLOW: RGB = (330, 288, 120)
+E2_FRAME: RGB = (316, 258, 84)
+E2_RED: RGB = (296, 62, 48)
+E2_PALE_RED: RGB = (330, 112, 92)
+E2_BLACK: RGB = (52, 52, 59)
+E2_STEEL: RGB = (176, 181, 188)
+E2_HEAD: RGB = (150, 153, 158)
+E2_INSIDE: RGB = (150, 98, 60)
+E2_ROOF: RGB = (66, 67, 74)
+
+
+def _rounded_off(
+    path: Sequence[tuple[float, float]], r: float | dict[int, float], steps: int = 4
+) -> list[tuple[float, float]]:
+    """A closed flat `path` with its corners eased into curves that start `r` before the corner and
+    end as far after it, or at half the shorter stretch beside it if that is less; or, with `r`
+    given by the corner's number, only those corners."""
+    points: list[tuple[float, float]] = []
+    for k, here in enumerate(path):
+        reach = r if isinstance(r, float) else r.get(k, 0.0)
+        if not reach:
+            points.append(here)
+            continue
+        before, after = path[k - 1], path[(k + 1) % len(path)]
+        reach = min(reach, math.dist(before, here) / 2, math.dist(here, after) / 2)
+        (ax, ay), (bx, by) = (
+            [h + (p - h) * reach / math.dist(q, here) for h, p in zip(here, q, strict=True)]
+            for q in (before, after)
+        )
+        for j in range(steps + 1):
+            t = j / steps
+            a, b, c = (1 - t) ** 2, 2 * t * (1 - t), t * t
+            points.append((a * ax + b * here[0] + c * bx, a * ay + b * here[1] + c * by))
+    return points
+
+
+def _oval(
+    middle: tuple[float, float], wide: float, high: float, points: int = 32
+) -> list[tuple[float, float]]:
+    """The outline of an oval reaching `wide` to each side of its `middle` and `high` up and down."""
+    turns = [2 * math.pi * k / points for k in range(points)]
+    return [(middle[0] + wide * math.cos(a), middle[1] + high * math.sin(a)) for a in turns]
+
+
+def _beside(
+    path: list[tuple[float, float]], off: float, closed: bool = True
+) -> list[tuple[float, float]]:
+    """`path` moved `off` to the left of the way it runs, its corners kept sharp."""
+    pieces = _line_along(path, 2 * off, closed)
+    return [piece[0] for piece in pieces] + ([] if closed else [pieces[-1][1]])
+
+
+def _stroke(path: list[tuple[float, float]], wide: float) -> list[tuple[float, float]]:
+    """The outline of a line `wide` along an open `path`, in one piece."""
+    pieces = _line_along(path, wide, closed=False)
+    there = [piece[0] for piece in pieces] + [pieces[-1][1]]
+    back = [piece[3] for piece in pieces] + [pieces[-1][2]]
+    return [*there, *reversed(back)]
+
+
+# How wide and how high a pixel of the map's closest zoom is on the side of a model running straight
+# across the picture: what is lettered or lined there is laid on these dots, so it stays sharp.
+DOT = (1 / 207.36, 1 / 179.58)
+# How wide the cream line along the edge of a panel is, and from where to where across it the thin
+# black one in it lies, in DOTs from the edge in.
+LINE_CREAM = 1.7
+LINE_BLACK = (0.85, 1.25)
+# The same for the red bands round the boiler.
+BAND_RED = 2.0
+BAND_BLACK = (0.75, 1.25)
+
+
+def _dot_row(on: float, row: float) -> float:
+    """How high on a model's side `on` out from its middle the foot of a `row` of DOTs lies."""
+    return on * TILT / HEIGHT_PER_WIDTH + row * DOT[1]
+
+
+def _brighton_letters() -> dict[str, tuple[float, list[tuple[float, float]]]]:
+    """The plain capitals and figures of the Brighton company's goods engines: how many dots wide
+    each is and its outline in dots from its lower left corner, five high, its strokes inside
+    single rows of dots."""
+    low, high, wide, foot, head = 0.1, 4.9, 0.8, 0.5, 4.5
+    b = [(low, low), (2.8, low), (3.9, 0.95), (3.9, 1.75), (3.0, 2.5), (3.75, 3.2)]
+    b += [(3.75, 3.95), (2.7, high), (low, high)]
+    bowls = (
+        ((0.9, 0.9), (2.55, 0.9), (3.1, 1.3), (3.1, 1.65), (2.6, 2.1), (0.9, 2.1)),
+        ((0.9, 2.9), (2.5, 2.9), (2.95, 3.35), (2.95, 3.7), (2.45, 4.1), (0.9, 4.1)),
+    )
+    s = [(3.85, head), (1.1, head), (foot, 3.95), (foot, 3.15), (1.1, 2.5), (2.9, 2.5)]
+    s += [(3.5, 1.85), (3.5, 1.15), (2.9, foot), (0.15, foot)]
+    c = [(3.6, head), (1.2, head), (foot, 3.75), (foot, 1.25), (1.2, foot), (3.6, foot)]
+    one = [(low, low), (0.9, low), (0.9, high), (0.45, high), (-0.5, 4.1), (-0.5, 3.6)]
+    nought = [(0.85, low), (2.15, low), (2.9, 1.0), (2.9, 4.0), (2.15, high), (0.85, high)]
+    nought += [(low, 4.0), (low, 1.0)]
+    hole = ((1.15, 0.9), (1.85, 0.9), (2.1, 1.25), (2.1, 3.75), (1.85, 4.1), (1.15, 4.1))
+    return {
+        "L": (3.0, _stroke([(foot, high), (foot, foot), (2.9, foot)], wide)),
+        "B": (4.0, _with_holes(tuple(b), bowls)),
+        "S": (4.0, _stroke(s, wide)),
+        "C": (3.75, _stroke(c, wide)),
+        "1": (1.0, [*one, (low, 4.0)]),
+        "0": (3.0, _with_holes(tuple(nought), [(*hole, (0.9, 3.75), (0.9, 1.25))])),
+    }
+
+
+def _brighton_lettering(text: str) -> list[list[tuple[float, float]]]:
+    """The outlines of `text` in _brighton_letters on the DOTs, from its lower left corner."""
+    shapes, across, outlines = _brighton_letters(), 0.0, []
+    for letter in text:
+        wide, outline = shapes[letter]
+        outlines.append([((across + x) * DOT[0], y * DOT[1]) for x, y in outline])
+        across += wide + 1.0
+    return outlines
+
+
+def _bitten(
+    corner: tuple[float, float],
+    way: tuple[float, float],
+    r: float,
+    inset: float,
+    both: bool = True,
+) -> list[tuple[float, float]]:
+    """The `corner` of a panel bitten out in a curve of radius `r` round it, the panel lying the `way`
+    of it along and up, `inset` further into the panel: from the panel's level edge to its
+    upright one, or unless `both` to where the curve runs level itself."""
+    reach = r + inset
+    lean = math.asin(inset / reach)
+    turns = [lean + (math.pi / 2 - (2 if both else 1) * lean) * k / 5 for k in range(6)]
+    (x, y), (across, up) = corner, way
+    return [(x + across * reach * math.cos(g), y + up * reach * math.sin(g)) for g in turns]
+
+
+def _flared_foot(
+    m: Model,
+    u: float,
+    radii: tuple[float, float],
+    rise: float,
+    drum: tuple[float, float],
+    color: RGB,
+    sides: int = 36,
+) -> None:
+    """The foot of a dome or a chimney standing at `u` on a round boiler, the `drum` given its radius
+    and how high its middle is: swept up in a smooth curve from its edge, `radii[0]` round, that
+    lies on the boiler, to its neck, `radii[1]` round, upright and level `rise` over the top."""
+    if m.skipping:
+        return
+    (low, high), (radius, middle) = radii, drum
+    level = middle + radius + rise
+
+    def build(count: int) -> None:
+        steps = 5 if count == sides else 1
+
+        def place(step: int, side: int) -> tuple[float, float, float]:
+            bend, turn = math.pi / 2 * step / steps, 2 * math.pi * side / count
+            r = low - (low - high) * math.sin(bend)
+            v = r * math.sin(turn)
+            lying = middle + math.sqrt(radius * radius - v * v)
+            return u + r * math.cos(turn), v, lying + (level - lying) * (1 - math.cos(bend))
+
+        for step, side in itertools.product(range(steps), range(count)):
+            corners = [place(step, side), place(step, side + 1)]
+            corners += [place(step + 1, side + 1), place(step + 1, side)]
+            normal = _outward(corners, (u, 0.0, middle))
+            m.faces.append(Face([*corners, corners[2], corners[3]], color, normal))
+
+    m.rounded(build, sides)
+
+
+def _bent_pipe(
+    m: Model, points: list[tuple[float, float, float]], radius: float, color: RGB, sides: int = 8
+) -> None:
+    """A round pipe, rail or hose bent through `points`, each (u, v, z), up close: its lengths meet
+    edge to edge in the bends, so nothing shows through there."""
+    if not keeping_fine() or m.skipping:
+        return
+    path = [np.array(p, dtype=np.float64) for p in points]
+    ways = [(b - a) / np.linalg.norm(b - a) for a, b in itertools.pairwise(path)]
+    ways = [ways[0], *(a + b for a, b in itertools.pairwise(ways)), ways[-1]]
+    ways = [way / np.linalg.norm(way) for way in ways]
+    side = np.cross(ways[0], (0.0, 0.0, 1.0) if abs(ways[0][2]) < 0.9 else (1.0, 0.0, 0.0))
+    rings = []
+    for at, way in zip(path, ways, strict=True):
+        side = side - way * float(side @ way)
+        side = side / np.linalg.norm(side)
+        over = np.cross(way, side)
+        turns = [2 * math.pi * (k + 0.5) / sides for k in range(sides)]
+        rays = [math.cos(t) * side + math.sin(t) * over for t in turns]
+        rings.append([(at + radius * ray, ray) for ray in rays])
+    with m.fine():
+        for near, far in itertools.pairwise(rings):
+            for k in range(sides):
+                (p0, n0), (p1, n1) = near[k - 1], near[k]
+                (q0, _), (q1, _) = far[k - 1], far[k]
+                normal = (n0 + n1) / np.linalg.norm(n0 + n1)
+                corners = [tuple(p.tolist()) for p in (p0, p1, q1, q0)]
+                m.faces.append(Face(corners, color, tuple(normal.tolist())))
+
+
+# In how many facets a smooth boiler goes round up close, how many degrees of it each is, and how
+# many degrees on they reach over the next ones down.
+SMOOTH_FACETS = 44
+FACET = 300 / SMOOTH_FACETS
+LAP = 0.5
+
+# A length of a round boiler: where it starts and ends along, its radius at both ends, its paint and
+# how many degrees down from the top it goes.
+type _Length = tuple[tuple[float, float], tuple[float, float], RGB, float]
+
+
+def _smooth_skin(
+    m: Model,
+    middle: float,
+    lengths: Iterable[_Length],
+    holes: Sequence[tuple[float, float]] = (),
+    lap: float = LAP,
+) -> None:
+    """The skin of a round boiler lying with its middle `middle` high, up close, in narrow facets each
+    of which reaches `lap` degrees down over the next, so no gap shows between them. Where the
+    radius changes from one of its `lengths` to the next a step is closed. Each of the `holes`,
+    given how far along it is and how big round, is left open for the foot of what stands there
+    (_flared_foot): the two meet edge to edge, so neither is ever painted over the other."""
+    if not keeping_fine() or m.skipping:
+        return
+    reached: tuple[float, RGB, float] | None = None
+    with m.fine():
+        for (start, end), (r0, r1), paint, down in lengths:
+            if reached and abs(reached[0] - r0) > 1e-6:
+                out, color = (-1.0, paint) if r0 > reached[0] else (1.0, reached[1])
+                inner, outer = sorted((reached[0], r0))
+                count = round(min(down, reached[2]) / FACET)
+                turns = [math.radians(k * FACET) for k in range(-count, count + 1)]
+                for a, b in itertools.pairwise(turns):
+                    ring = ((outer, a), (outer, b), (inner, b), (inner, a))
+                    corners = [(start, r * math.sin(g), middle + r * math.cos(g)) for r, g in ring]
+                    m.faces.append(Face(corners, color, (out, 0.0, 0.0)))
+            reached = r1, paint, down
+            slope = (r0 - r1) / (end - start)
+            size = math.hypot(1.0, slope)
+            for k in range(-SMOOTH_FACETS // 2, SMOOTH_FACETS // 2):
+                way = math.radians((k + 0.5) * FACET)
+                if abs(way) > math.radians(down):
+                    continue
+                low, high, over = (math.radians(a) for a in (k * FACET, (k + 1) * FACET, lap))
+                turns = (low - over, high) if way < 0 else (low, high + over)
+                normal = (slope / size, math.sin(way) / size, math.cos(way) / size)
+                edges = r0 * math.sin(turns[0]), r0 * math.sin(turns[1])
+                for piece in _facet_pieces((start, end), edges, holes):
+                    corners = []
+                    for u, edge in piece:
+                        r = r0 - (u - start) * slope
+                        turn = turns[edge]
+                        corners.append((u, r * math.sin(turn), middle + r * math.cos(turn)))
+                    m.faces.append(Face(corners, paint, normal))
+
+
+def _facet_pieces(
+    span: tuple[float, float],
+    edges: tuple[float, float],
+    holes: Sequence[tuple[float, float]],
+) -> Iterator[list[tuple[float, int]]]:
+    """A facet of a boiler's skin (_smooth_skin) from where it starts to where it ends along, its two
+    `edges` so far out from the middle, cut round the `holes` and into pieces short enough for
+    what stands on them to be painted after them: the corners of each, how far along and on
+    which edge."""
+    ends = [(span[0], span[0])]
+    for at, radius in holes:
+        reach = [math.sqrt(max(0.0, radius * radius - v * v)) for v in edges]
+        if any(reach) and span[0] < at < span[1]:
+            ends += [(at - reach[0], at - reach[1]), (at + reach[0], at + reach[1])]
+    ends.append((span[1], span[1]))
+    for (a0, a1), (b0, b1) in zip(ends[::2], ends[1::2], strict=True):
+        low, high = max(a0, a1), min(b0, b1)
+        if a0 != a1:
+            yield [(a0, 0), (low, 0), (low, 1), (a1, 1)]
+        for p, q in itertools.pairwise(_split((low, high), 0.016)):
+            yield [(p, 0), (q, 0), (q, 1), (p, 1)]
+        if b0 != b1:
+            yield [(high, 0), (b0, 0), (b1, 1), (high, 1)]
+
+
+@dataclass(frozen=True)
+class BrightonTank:
+    """The London, Brighton and South Coast Railway's No. 100, the first of Lawson Billinton's class E2
+    of 1913, six-coupled tank engines for shunting, the piloting at Victoria and local goods
+    trains: measured from the works photograph of her, with the details of a model of her. A stout
+    boiler whose black smokebox stands clear ahead of the short side tanks, a chimney with a wide
+    rolled rim, a round dome, the running plate dropping in an S to the beams at both ends, the
+    air pump before the right tank and the feed pump before the left one, a cab with round
+    windows, barred at the back, and a yellow frame round its openings, and a bunker with rails.
+    Painted as she never ran: in the sky blue of the Caledonian Railway, her panels lined in cream
+    with a thin black line in it, the bands round her boiler red as they were, the smokebox, the
+    chimney and the running plate black, a red edge to the plate, L B S C in yellow on the
+    tanks and her number on the bunker."""
+
+    half: float = 0.402
+
+    beam = 0.367
+    deck = 0.1178
+    # How high the running plate lies at the beams, and how high its valance and the beams hang.
+    sole = 0.099
+    foot = 0.1048
+    dip = 0.0716
+    side = 0.0992
+    edge = 0.1025
+    wheels = (0.2034, 0.0061, -0.1868)
+    driver = 0.0549
+    # Where the crank pins are from the middles of the wheels.
+    pin = (0.0133, -0.0133)
+    middle = 0.1946
+    boiler = 0.0608
+    # From the red band round the boiler's front end to the front ring.
+    smokebox = ((44.1 + BAND_RED) * DOT[0], 0.3232)
+    smoke_radius = 0.062
+    tank = (-0.2443, 0.1393)
+    tank_top = 0.2237
+    # How round the front corners of the tanks are.
+    bend = 0.018
+    # Where the tops of the tanks step down to the cab's doorways, and to what height.
+    step = (-0.1987, 0.2098)
+    cab = (-0.3043, -0.1547)
+    eave = 0.28
+    crown = 0.304
+    bunker = -0.3591
+    dome = 0.0481
+    valve = -0.1163
+
+    @property
+    def chimney(self) -> tuple[float, float]:
+        return 0.2695, 0.3106
+
+    def model(self) -> Model:
+        m = Model()
+        self._chassis(m)
+        self._running_plate(m)
+        self._saddle(m)
+        self._sides(m)
+        self._tanks(m)
+        self._boiler(m)
+        self._smokebox(m)
+        self._mountings(m)
+        self._pumps(m)
+        self._cab(m)
+        self._bunker(m)
+        for end in (1.0, -1.0):
+            self._beam(m, end)
+        return m
+
+    def _tint(self, z: float) -> RGB:
+        """The blue of the sides at a height: darker towards the foot, as light falls on smooth paint
+        out of doors."""
+        up = (z - self.deck) / (self.eave - self.deck)
+        return shade(E2_BLUE, 0.9 + 0.2 * max(0.0, min(1.0, up)))
+
+    def _ramp(self, end: float, high: float, low: float) -> list[tuple[float, float]]:
+        """The S in which the running plate comes down from `high` to `low` on its way to an `end`
+        of the engine, as points along and up."""
+        a, b = (0.2869, 0.3259) if end > 0 else (0.2924, 0.3298)
+        ease = [(t, 3 * t * t - 2 * t**3) for t in (k / 8 for k in range(9))]
+        return [(end * (a + (b - a) * t), high + (low - high) * e) for t, e in ease]
+
+    def _sheets(self) -> tuple[list[tuple[float, float]], list[tuple[float, float]]]:
+        """The outlines of a side of the engine: the bunker's, the doorway's and the tank's in one
+        sheet as high as the tank, its foot following the running plate, and the cab's over that,
+        each with a hair of it reaching into the other, so that what is painted on it can cover
+        the seam between them. The upper corners of the first are counted over, so that it is painted
+        after the wheels behind it from wherever it is seen."""
+        (cab, over), top, front = self.cab, self.tank_top, self.tank[1] - self.bend
+        tail = self._ramp(-1.0, self.deck, self.sole)
+        lower = [(self.bunker, self.sole), *reversed(tail), (front, self.deck)]
+        lower += [*[(front, top)] * 20, (cab, top), (cab, top + 0.003), (cab, top)]
+        lower += [(self.bunker, top)] * 5
+        upper = [(cab, top), (cab, top - 0.003), (cab, top), (over, top)]
+        return lower, [*upper, (over, self.eave), (cab, self.eave)]
+
+    def _sill(self) -> list[tuple[float, float]]:
+        """The edge the tank's top makes on its side, from its front down the step to the doorway."""
+        (back, front), top, (step, low) = self.tank, self.tank_top, self.step
+        r = top - low - 0.0035
+        turns = [math.pi / 2 * k / 5 for k in range(6)]
+        fillet = [(step - r + r * math.cos(g), low + r - r * math.sin(g)) for g in turns]
+        return [(front - self.bend, top), (step, top), *fillet, (back, low)]
+
+    def _opening(self, inset: float = 0.0) -> list[tuple[float, float]]:
+        """The edge of the opening over a doorway, from the tank's top up round its rounded corners
+        and down to the bunker, `inset` further in."""
+        a, b, high = -58 * DOT[0] + inset, -39 * DOT[0] - inset, 0.2752 - inset
+        r = 0.0144 - inset
+        turns = [math.pi / 2 * k / 5 for k in range(6)]
+        front = [(b - r + r * math.cos(g), high - r + r * math.sin(g)) for g in turns]
+        rear = [(a + r - r * math.sin(g), high - r + r * math.cos(g)) for g in turns]
+        return [(b, self.tank_top), *front, *rear, (a, self.step[1])]
+
+    def _sides(self, m: Model) -> None:
+        """The sides in blue: the lined panels of the tanks and the bunker, the shut doorways between
+        their handrails, the openings over those in yellow frames, the letters and the number."""
+        w, deck, low = self.side, self.deck, self.step[1]
+        (lower, upper), door = self._sheets(), (-58 * DOT[0], -50 * DOT[0])
+        inside = [*self._opening(), *reversed([p for p in self._sill() if p[0] <= self.step[0]])]
+        for side in (1.0, -1.0):
+            for sheet in (lower, upper):
+                corners = [(u, side * w, z) for u, z in sheet]
+                m.faces.append(Face(corners, self._tint(0.16), (0.0, side, 0.0)))
+            with m.coarse():
+                at = side * (w + parts.LAYER)
+                for (a, b), (c, d), color in (
+                    (door, (deck, low), shade(E2_BLUE, 0.7)),
+                    ((-0.275, -0.193), (low, 0.272), shade(E2_INSIDE, 0.5)),
+                ):
+                    patch = [(a, at, c), (b, at, c), (b, at, d), (a, at, d)]
+                    m.faces.append(Face(patch, color, (0.0, side, 0.0)))
+            if not keeping_fine():
+                continue
+            on = [side * (w + k * parts.LAYER) for k in range(9)]
+            with m.finest():
+                self._shaded(m, side)
+            with m.fine():
+                parts.plate(m, door, (deck, low), on[2], shade(E2_BLUE, 0.66))
+                self._paint(m, on[2], inside, shade(E2_INSIDE, 0.42))
+            with m.finest():
+                self._entrance(m, side)
+                for edge in (self._tank_panel, self._bunker_panel):
+                    self._lined(m, side, edge)
+                for piece in _line_along(self._opening(0.0022), 0.0044, closed=False):
+                    self._paint(m, on[5], piece, E2_FRAME)
+                self._cab_lines(m, side)
+        with m.finest():
+            self._letters(m)
+
+    def _paint(self, m: Model, on: float, outline: list[tuple[float, float]], color: RGB) -> None:
+        """A flat patch on the side `on` out, cut in two where the side's two sheets meet."""
+        level = self.tank_top
+        over = 0.0012 + 0.6 * (abs(on) - self.side)
+        below = _clip(outline, lambda p: level - p[1] + over)
+        for part in (below, _clip(outline, lambda p: p[1] - level + 0.0012)):
+            if len(part) > 2:
+                _flat(m, on, part, color)
+
+    def _lined(
+        self, m: Model, side: float, edge: Callable[[float], list[tuple[float, float]]]
+    ) -> None:
+        """A cream line along the outer edge of a panel on a `side` with a thin black one in it, like the
+        double lines she had: `edge` gives the panel's outline in DOTs, as far in as it is told,
+        always in as many points. Both lie on a hairline round the whole panel, so the black one is
+        painted last wherever it runs."""
+
+        def placed(inset: float) -> list[tuple[float, float]]:
+            foot = _dot_row(self.side + 3.2 * parts.LAYER, 0.0)
+            return [(x * DOT[0], foot + y * DOT[1]) for x, y in edge(inset)]
+
+        whole = placed(0.0)
+        _flat(m, side * (self.side + 2 * parts.LAYER), [*whole, *reversed(whole)], E2_LINE)
+        bands = ((2.6, (0.0, LINE_CREAM), E2_LINE), (3.2, LINE_BLACK, LINING_BLACK))
+        for at, (near, far), color in bands:
+            pairs = itertools.pairwise(zip(placed(near), placed(far), strict=True))
+            for (a0, b0), (a1, b1) in pairs:
+                _flat(m, side * (self.side + at * parts.LAYER), [a0, a1, b1, b0], color)
+
+    def _tank_panel(self, inset: float) -> list[tuple[float, float]]:
+        """The outline of a tank's lined panel `inset` DOTs in: its corners curve inwards, and at the
+        back it follows the step in the tank's top."""
+        a, b, low, high, behind = -47.95, 22.95, 12.1, 27.95, 25.95
+        path = [
+            *_bitten((a, low), (1.0, 1.0), 1.75, inset)[::-1],
+            *_bitten((b, low), (-1.0, 1.0), 1.75, inset),
+            *_bitten((b, high), (-1.0, -1.0), 1.75, inset)[::-1],
+            *_bitten((-42.2, high), (1.0, -1.0), high - behind, inset, both=False),
+            *_bitten((a, behind), (1.0, -1.0), 1.75, inset),
+        ]
+        return [*path, path[0]]
+
+    def _bunker_panel(self, inset: float) -> list[tuple[float, float]]:
+        """The outline of the bunker's lined panel `inset` DOTs in: its foot follows the running plate
+        up, and it is open at the back, where its lines run on round the corner."""
+        back, front, low, high = self.bunker / DOT[0], -61.05, 8.1, 27.95
+        foot = [(back, low), (-66.4, low), (front, 13.1), (front, 20.0), (back, 20.0)]
+        foot = _rounded_off(foot, {1: 2.2, 2: 1.8})[:-1]
+        notch = _bitten((front, high), (-1.0, -1.0), 1.75, inset)[::-1]
+        return [*_beside(foot, inset, closed=False)[:-1], *notch, (back, high - inset)]
+
+    def _cab_lines(self, m: Model, side: float) -> None:
+        """The fine cream lines of the narrow panels before and behind the opening of the cab."""
+        on = self.side + 3 * parts.LAYER
+        foot, sill = _dot_row(on, 0.0), (self.tank_top - _dot_row(on, 0.0)) / DOT[1]
+        fore = [(-33.05, sill), *_bitten((-33.05, 38.95), (-1.0, -1.0), 1.3, 0.0)[::-1]]
+        fore += [(-37.95, 38.95), (-37.95, sill)]
+        aft = [(-58.7, 38.95), *_bitten((-61.95, 38.95), (1.0, -1.0), 1.3, 0.0)]
+        aft += [(-61.95, 30.1), (-58.7, 30.1)]
+        for path in (fore, aft):
+            for piece in _line_along(_beside(path, 0.25, closed=False), 0.5, closed=False):
+                patch = [(x * DOT[0], foot + y * DOT[1]) for x, y in piece]
+                self._paint(m, side * on, patch, E2_LINE)
+
+    def _shaded(self, m: Model, side: float) -> None:
+        """The blue of a `side` in strips, each a little lighter than the one below it."""
+        at, (cab, over), top = side * (self.side + parts.LAYER), self.cab, self.tank_top
+        front, tail = self.tank[1] - self.bend, self._ramp(-1.0, self.deck, self.sole)
+        strips = list(itertools.pairwise(_split((self.deck, top), 0.0111)))
+        foot = [(self.bunker, self.sole), *reversed(tail), (front, self.deck)]
+        for k, (low, high) in enumerate(strips):
+            strip = foot if not k else [(self.bunker, low), (front, low)]
+            strip = [*strip, (front, high), (self.bunker, high)]
+            _flat(m, at, strip, self._tint((low + high) / 2))
+        for low, high in itertools.pairwise(_split((top, self.eave), 0.0111)):
+            parts.plate(m, (cab, over), (low, high), at, self._tint((low + high) / 2))
+
+    def _entrance(self, m: Model, side: float) -> None:
+        """What shows of the cab up close: its wooden floor and brown walls through the opening over
+        a doorway, darker up under the roof, and the steel handrails at either side below."""
+        w, (step, low), deck = self.side, self.step, self.deck
+        on = [side * (w + k * parts.LAYER) for k in range(5)]
+        inside = [*self._opening(), *reversed([p for p in self._sill() if p[0] <= step])]
+        floor = low + 0.0165
+        heights = (low, *_split((floor, 0.2752), 0.008))
+        for k, (z0, z1) in enumerate(itertools.pairwise(heights)):
+            band = _clip(_clip(inside, lambda p, z0=z0: p[1] - z0), lambda p, z1=z1: z1 - p[1])
+            color = shade(E2_INSIDE, 0.74 - 0.065 * k) if k else shade(FOOTPLATE_WOOD, 0.8)
+            self._paint(m, on[3], band, color)
+        for dot in (-51, -59):
+            rail = ((dot + 0.1) * DOT[0], (dot + 0.9) * DOT[0])
+            parts.plate(m, rail, (deck + 0.003, low - 0.0015), side * (w + 0.0035), E2_STEEL)
+        for at in (-57.9, -50.3):
+            seam = (at * DOT[0], at * DOT[0] + 0.0016)
+            parts.plate(m, seam, (deck, low), on[3], shade(E2_BLUE, 0.4))
+
+    def _letters(self, m: Model) -> None:
+        """L B S C along both tanks and 100 on the bunker in yellow, as they are read on each side."""
+        on = self.side + 5 * parts.LAYER
+        foot = _dot_row(on, 17)
+        spread = zip("LBSC", (-0.1141, -0.0385, 0.0378, 0.1141), strict=True)
+        places = [("100", -0.3284, 0.0), *((letter, -0.0614, along) for letter, along in spread)]
+        for side, (text, middle, along) in itertools.product((1.0, -1.0), places):
+            outlines = _brighton_lettering(text)
+            reach = [x for outline in outlines for x, _ in outline if x >= 0]
+            left = round((side * middle + along - max(reach) / 2) / DOT[0]) * DOT[0]
+            for outline in outlines:
+                points = [(side * (left + x), foot + z) for x, z in outline]
+                _flat(m, side * on, points, E2_YELLOW)
+
+    def _tanks(self, m: Model) -> None:
+        """The flat tops of the tanks with the lip that runs round them, their rounded front corners
+        and their fronts, the covers of their fillers, a vent on each and the handrail by the
+        corner."""
+        (_, front), top, deck, w, r = self.tank, self.tank_top, self.deck, self.side, self.bend
+        trough = math.sqrt(self.boiler**2 - (top - self.middle) ** 2)
+        lip, straight, blue = 0.0014, front - r, shade(E2_BLUE, 0.94)
+        turns = [math.pi / 2 * k / 6 for k in range(7)]
+        for side in (1.0, -1.0):
+            for a, b in itertools.pairwise(_split((self.cab[1] - 0.002, straight), 0.034)):
+                lid = ((a, trough), (b, trough), (b, w + lip), (a, w + lip))
+                corners = [(u, side * v, top) for u, v in lid]
+                m.faces.append(Face(corners, blue, (0.0, 0.0, 1.0), polish=-0.8))
+            around = [
+                (straight + (r + lip) * math.sin(g), side * (w - r + (r + lip) * math.cos(g)))
+                for g in turns
+            ]
+            nose = [(straight, side * trough), (front + lip, side * trough), *reversed(around)]
+            corners = [(u, v, top) for u, v in nose]
+            m.faces.append(Face(corners, blue, (0.0, 0.0, 1.0), polish=-0.8))
+            self._corner(m, side, turns)
+            heights = [self.middle - 0.04 + (top - self.middle + 0.04) * k / 8 for k in range(9)]
+            hollow = [(math.sqrt(self.boiler**2 - (z - self.middle) ** 2), z) for z in heights]
+            plate = [(w - r, deck), (w - r, top), *reversed(hollow), (hollow[0][0], deck)]
+            corners = [(front, side * v, z) for v, z in plate]
+            m.faces.append(_weighed(Face(corners, self._tint(0.17), (1.0, 0.0, 0.0)), 0.03))
+        gap = ((-0.047, deck), (0.047, deck), (0.047, 0.157), (-0.047, 0.157))
+        under = [(front, v, z) for v, z in gap]
+        m.faces.append(_weighed(Face(under, (34, 34, 39), (1.0, 0.0, 0.0)), 0.02))
+        if not keeping_fine():
+            return
+        with m.finest():
+            for side in (1.0, -1.0):
+                self._lip(m, side, lip, turns)
+                self._filler(m, side * 0.0765)
+                vent = [(0.006, top), (0.006, 0.2508), (0.0052, 0.2532), (0.003, 0.2546)]
+                vent.append((0.0004, 0.255))
+                with m.polished(-0.5):
+                    _turned_part(m, 0.1077, vent, E2_BLACK, v=side * 0.07, sides=14)
+                rail = [(0.1335, side * 0.0965, 0.1345), (0.1345, side * 0.1018, 0.1355)]
+                rail += [(0.1345, side * 0.1018, 0.169), (0.1335, side * 0.0965, 0.17)]
+                _bent_pipe(m, rail, 0.0013, E2_STEEL, 5)
+
+    def _corner(self, m: Model, side: float, turns: list[float]) -> None:
+        """The rounded front corner of a tank, from its side to its front, in upright facets; those
+        turned to the front count as standing at their feet, so what stands before the tank is
+        painted after them."""
+        (_, front), top, deck, w, r = self.tank, self.tank_top, self.deck, self.side, self.bend
+        strips = list(itertools.pairwise(_split((deck, top), 0.0111)))
+        for a, b in itertools.pairwise(turns):
+            ends = [(front - r + r * math.sin(g), side * (w - r + r * math.cos(g))) for g in (a, b)]
+            way, ahead = (a + b) / 2, (a + b) / 2 > math.pi / 4
+            normal = (math.sin(way), side * math.cos(way), 0.0)
+            for low, high in ((deck, top), *strips):
+                (u0, v0), (u1, v1) = ends
+                corners = [(u0, v0, low), (u1, v1, low), (u1, v1, high), (u0, v0, high)]
+                whole = (low, high) == (deck, top)
+                face = Face(corners, self._tint((low + high) / 2 if not whole else 0.16), normal)
+                if ahead:
+                    face = _weighed(face, 0.04 if whole else 0.02)
+                with m.coarse() if whole else m.fine():
+                    if not m.skipping:
+                        m.faces.append(face)
+
+    def _lip(self, m: Model, side: float, lip: float, turns: list[float]) -> None:
+        """The dark edge of a tank's top: along its side, down its step, and round its front."""
+        (_, front), top, w, r = self.tank, self.tank_top, self.side, self.bend
+        thick, edge, out = 0.0038, shade(E2_BLUE, 0.5), w + lip
+        for a, b in itertools.pairwise(_split((self.cab[1], front - r), 0.04)):
+            parts.plate(m, (a, b), (top - thick, top), side * out, edge)
+        step = _beside(self._sill()[1:], thick / 2, closed=False)
+        for piece in _line_along(step, thick, closed=False):
+            self._paint(m, side * out, piece, edge)
+        sill = (self._sill()[1][0], self.cab[1])
+        parts.plate(m, sill, (top - thick, top), side * out, edge)
+        for a, b in itertools.pairwise(turns):
+            u0, u1 = (front - r + (r + lip) * math.sin(g) for g in (a, b))
+            v0, v1 = (side * (w - r + (r + lip) * math.cos(g)) for g in (a, b))
+            corners = [(u0, v0, top - thick), (u1, v1, top - thick), (u1, v1, top), (u0, v0, top)]
+            way = (a + b) / 2
+            m.faces.append(Face(corners, edge, (math.sin(way), side * math.cos(way), 0.0)))
+        trough = math.sqrt(self.boiler**2 - (top - self.middle) ** 2)
+        across = tuple(sorted((side * trough, side * (w - r))))
+        parts.front_plate(m, front + lip, across, (top - thick, top), edge, 1.0)
+
+    def _filler(self, m: Model, v: float) -> None:
+        """The round cover of a tank's filler, `v` out: a low drum with its handle."""
+        top, start, blue = self.tank_top, len(m.faces), shade(E2_BLUE, 0.94)
+        with m.polished(-0.7):
+            _disc_up(m, 0.0441, 0.0152, top + 0.0004, shade(E2_BLUE, 0.45), 22)
+            drum = [(0.0138, top + 0.0005), (0.0138, top + 0.0042), (0.0122, top + 0.0054)]
+            _turned_part(m, 0.0441, drum, blue, {0: shade(E2_BLUE, 0.7)}, sides=22)
+            _disc_up(m, 0.0441, 0.0122, top + 0.0054, blue, 22)
+        grip = [(0.0381, 0.0, top + 0.0056), (0.0381, 0.0, top + 0.0078)]
+        grip += [(0.0501, 0.0, top + 0.0078), (0.0501, 0.0, top + 0.0056)]
+        _bent_pipe(m, grip, 0.001, E2_STEEL, 6)
+        m.move(start, 0.0, v)
+
+    def _boiler(self, m: Model) -> None:
+        """The boiler, sunk between the tanks and whole ahead of them, with the red bands round it,
+        each with a thin black line in it, and the steel rails along it on their knobs."""
+        z, r, blue = self.middle, self.boiler, E2_BLUE
+        front, back, end = self.tank[1], self.cab[1], self.smokebox[0]
+        starts = [(k + 0.1) * DOT[0] for k in (-18, -10, 24, 44)]
+        holes = ((self.dome, 0.0384), (self.valve, 0.0224))
+        with m.coarse():
+            m.cylinder_along((back, end + 0.002), r, z, blue)
+        lines, paints = [], (E2_RED, LINING_BLACK, E2_RED)
+        for start in starts:
+            edges = [start + k * DOT[0] for k in (0.0, *BAND_BLACK, BAND_RED)]
+            for span, color in zip(itertools.pairwise(edges), paints, strict=True):
+                lines.append((span, color))
+        cuts = sorted({back, front, end, *(round(u, 9) for span, _ in lines for u in span)})
+        with m.polished(-0.6):
+            for u, foot in holes:
+                under = math.degrees(math.asin((foot + 0.004) / r))
+                _smooth_skin(m, z, [((u - foot, u + foot), (r - 0.004, r - 0.004), blue, under)])
+            skin = [
+                ((a, b), (r, r), blue, 150.0 if a >= front else 62.0)
+                for a, b in itertools.pairwise(cuts)
+                if b - a > 1e-6
+            ]
+            _smooth_skin(m, z, skin, holes)
+            with m.finest():
+                for span, color in lines:
+                    first, down = len(m.faces), 150.0 if span[0] > front else 62.0
+                    _smooth_skin(m, z, [(span, (r + 0.001, r + 0.001), color, down)], lap=3 * LAP)
+                    # Down the sides they count as standing higher, to be painted after the skin.
+                    m.faces[first:] = [
+                        _weighed(face, 0.85) if face.normal[2] < 0.8 else face
+                        for face in m.faces[first:]
+                    ]
+        if not keeping_fine():
+            return
+        with m.finest():
+            for side in (1.0, -1.0):
+                v = side * 0.0608
+                rail = _in_stretches([(0.1395, v, 0.2212), (0.3135, v, 0.2212)], 0.02)
+                _bent_pipe(m, rail, 0.0013, E2_STEEL, 6)
+                for u in (0.1655, 0.222, 0.243, 0.3125):
+                    knob = [(u, side * 0.0535, 0.2168), (u, v, 0.2212)]
+                    _bent_pipe(m, knob, 0.0011, E2_STEEL, 5)
+                    start = len(m.faces)
+                    m.cylinder_along((u - 0.0021, u + 0.0021), 0.0023, 0.2212, E2_STEEL, sides=8)
+                    m.move(start, 0.0, v)
+
+    def _smokebox(self, m: Model) -> None:
+        """The black smokebox with its rolled front edge, the domed door with the straps and the post
+        of its hinges, its two handles and the rail over it."""
+        (start, front), r, z, black = self.smokebox, self.smoke_radius, self.middle, E2_BLACK
+        u, foot = self.chimney[0], 0.0286
+        with m.coarse():
+            m.cylinder_along((start, front), r, z, black)
+        with m.polished(-0.45):
+            under = math.degrees(math.asin((foot + 0.004) / r))
+            _smooth_skin(m, z, [((u - foot, u + foot), (r - 0.004, r - 0.004), black, under)])
+            _smooth_skin(
+                m,
+                z,
+                (
+                    ((start, 0.3105), (r, r), black, 150.0),
+                    ((0.3105, 0.313), (r, r + 0.0016), black, 180.0),
+                    ((0.313, 0.3165), (r + 0.0016, r + 0.002), black, 180.0),
+                    ((0.3165, 0.32), (r + 0.002, r + 0.0008), black, 180.0),
+                    ((0.32, 0.3222), (r + 0.0008, r - 0.0014), black, 180.0),
+                    ((0.3222, front), (r - 0.0014, r - 0.0036), black, 180.0),
+                ),
+                ((u, foot - 0.0008),),
+            )
+        if not keeping_fine():
+            return
+        rim = r - 0.0036
+        with m.fine():
+            disc = [(front, v, at) for v, at in _oval((0.0, z), rim, rim, SMOOTH_FACETS)]
+            m.faces.append(_weighed(Face(disc, shade(black, 0.94), (1.0, 0.0, 0.0)), 0.08))
+            _flat(m, front + 0.0008, _oval((0.0, z), 0.0512, 0.0512, 36), shade(black, 0.6), 1.0)
+            _flat(m, front + 0.0014, _oval((0.0, z), 0.0462, 0.0462, 30), shade(black, 1.05), 1.0)
+        with m.finest():
+            self._door(m)
+            self._door_gear(m)
+
+    def _bulge(self, v: float, z: float) -> float:
+        """How far along the smokebox door's dome reaches `v` out and `z` high."""
+        away = min(1.0, math.hypot(v, z - self.middle) / 0.0462)
+        return self.smokebox[1] + 0.0024 + 0.0092 * (1 - away * away)
+
+    def _door(self, m: Model) -> None:
+        """The smokebox door, a shallow dome on a round edge, lighter where it looks up at the sky.
+        Its facets count as standing at their feet, so what lies on them is painted after them."""
+        z, black, sides = self.middle, E2_BLACK, 30
+        radii = (0.0478, 0.0462, 0.0385, 0.028, 0.0155, 0.0)
+        out = [self.smokebox[1] + 0.0009, *(self._bulge(0.0, z + r) for r in radii[1:])]
+        for (ra, ua), (rb, ub) in itertools.pairwise(zip(radii, out, strict=True)):
+            for k in range(sides):
+                a, b = (2 * math.pi * (k + j) / sides for j in (0, 1))
+                ring = ((ra, ua, a), (ra, ua, b), (rb, ub, b), (rb, ub, a))
+                corners = [(u, r * math.cos(g), z + r * math.sin(g)) for r, u, g in ring]
+                way, lean = (a + b) / 2, min(1.0, (ra + rb) / 0.0902)
+                up = math.sin(way) * lean
+                light = 0.9 + 0.42 * max(0.0, up + 0.12)
+                light += 0.2 * max(0.0, math.sin(way - 0.5) * lean - 0.55)
+                normal = (math.sqrt(1 - lean * lean), math.cos(way) * lean, up)
+                face = Face(corners, shade(black, light), normal, polish=-0.6)
+                m.faces.append(_weighed(face, 0.08))
+
+    def _door_gear(self, m: Model) -> None:
+        """What is on the smokebox door: the steel straps of its hinges on their post, the handles that
+        screw it shut and the rail over it."""
+        z, steel, strap_steel = self.middle, (138, 142, 150), (98, 101, 108)
+        for high in (0.2112, 0.1812):
+            places = (-0.0505, -0.0395, -0.0275, -0.0155, -0.0035, 0.0095)
+            for a, b in itertools.pairwise(places):
+                ua, ub = (self._bulge(v, high) + 0.0022 for v in (a, b))
+                corners = [(ua, a, high - 0.0028), (ub, b, high - 0.0028)]
+                corners += [(ub, b, high + 0.0028), (ua, a, high + 0.0028)]
+                m.faces.append(Face(corners, strap_steel, (1.0, 0.0, 0.0)))
+                top = [(ua - 0.0016, a), (ub - 0.0016, b), (ub, b), (ua, a)]
+                corners = [(u, v, high + 0.0028) for u, v in top]
+                m.faces.append(Face(corners, strap_steel, (0.0, 0.0, 1.0)))
+        post = self._bulge(-0.0488, z) + 0.0035
+        upright = _in_stretches([(post, -0.0488, 0.1742), (post, -0.0488, 0.2188)], 0.012)
+        _bent_pipe(m, upright, 0.0019, shade(strap_steel, 1.12), 8)
+        root = self._bulge(0.0, z)
+        for radius, at, tint in ((0.0066, root + 0.0012, 0.8), (0.0046, root + 0.0024, 1.3)):
+            _flat(m, at, _oval((0.0, z), radius, radius, 18), shade(E2_BLACK, tint), 1.0)
+        _bent_pipe(m, [(root + 0.001, 0.0, z), (root + 0.0105, 0.0, z)], 0.0021, steel, 8)
+        for out, v, rise in ((0.0062, -0.0012, -0.0208), (0.0098, 0.0142, 0.0122)):
+            handle = [(root + out, 0.0, z), (root + out, v, z + rise)]
+            _bent_pipe(m, handle, 0.0015, steel, 6)
+        across = (-0.0232, -0.008, 0.008, 0.0232)
+        rail = [(self._bulge(v, 0.2298) + 0.0062, v, 0.2298) for v in across]
+        _bent_pipe(m, rail, 0.0013, steel, 6)
+        for v in (-0.0232, 0.0232):
+            foot = self._bulge(v, 0.2262)
+            _bent_pipe(m, [(foot, v, 0.2262), (foot + 0.0075, v, 0.2298)], 0.0012, steel, 5)
+
+    def _mountings(self, m: Model) -> None:
+        """What stands along the top: the black chimney with its wide rolled rim, the blue dome, and
+        the cover of the safety valves with a red cap and its easing lever."""
+        u, high = self.chimney
+        black, blue = E2_BLACK, E2_BLUE
+        box, drum = (self.smoke_radius, self.middle), (self.boiler, self.middle)
+        crest, top = sum(box), sum(drum)
+        with m.polished(-0.4):
+            _flared_foot(m, u, (0.0286, 0.0187), 0.0165, box, black, 32)
+            neck = crest + 0.0165
+            shaft = [(0.0187, neck), (0.0184, 0.2868), (0.0193, 0.2873), (0.0195, 0.2892)]
+            shaft += [(0.0213, 0.294), (0.0242, 0.298), (0.0272, 0.301), (0.0276, 0.3027)]
+            shaft += [(0.0264, 0.3045), (0.0208, 0.3053), (0.0206, 0.3084), (0.0178, high)]
+            _turned_part(m, u, shaft, black, sides=32)
+        _chimney_mouth(m, u, (0.0179, 0.0148), high, shade(black, 1.1))
+        with m.polished(-0.45):
+            _flared_foot(m, self.dome, (0.0392, 0.0327), 0.0125, drum, blue, 36)
+            r, spring = 0.032, 0.2802
+            turns = [math.pi / 2 * k / 8 for k in range(8)]
+            bell = [(0.0327, top + 0.0125), (r, spring)]
+            bell += [(r * math.cos(g), spring + 0.0262 * math.sin(g)) for g in turns[1:]]
+            _turned_part(m, self.dome, [*bell, (0.0004, spring + 0.0262)], blue, sides=36)
+            _flared_foot(m, self.valve, (0.0232, 0.017), 0.012, drum, blue, 24)
+            cover = [(0.017, top + 0.012), (0.0162, 0.272), (0.0178, 0.2749), (0.0205, 0.2764)]
+            cover += [(0.0205, 0.278), (0.015, 0.2792)]
+            _turned_part(m, self.valve, cover, blue, sides=24)
+        if not keeping_fine():
+            return
+        with m.fine(), m.polished(-0.5):
+            _disc_up(m, self.valve, 0.0154, 0.2792, shade(E2_BLACK, 0.9), 24)
+            cap = [(0.0122, 0.2793), (0.0126, 0.281), (0.0112, 0.2829), (0.0065, 0.2843)]
+            cap.append((0.0004, 0.2847))
+            _turned_part(m, self.valve, cap, E2_RED, sides=20)
+        with m.finest():
+            button = [(0.0045, 0.3058), (0.0045, 0.3073), (0.0034, 0.308), (0.0004, 0.3082)]
+            _turned_part(m, self.dome, button, shade(blue, 0.8), sides=14)
+            for v in (0.0016, -0.0016):
+                lever = [(self.valve - 0.004, v, 0.2832), (self.valve - 0.021, v, 0.2798)]
+                lever.append((self.valve - 0.0345, v, 0.2745))
+                _bent_pipe(m, lever, 0.0017, E2_RED, 6)
+
+    def _pumps(self, m: Model) -> None:
+        """What stands round the boiler ahead of the tanks: the air pump of the Westinghouse brake
+        before the right one, on the left the brake's drum and the feed pump, its brass rods
+        between a cylinder and a block that both lie across, with their pipes, and the valves where
+        the water goes into the boiler."""
+        deck, black, brass, u = self.deck, E2_BLACK, BRASS, 0.1738
+        with m.coarse():
+            for v in (0.0795, -0.0775):
+                m.box((0.1425, 0.1625), (v - 0.0105, v + 0.0105), (deck, 0.205), black)
+        if not keeping_fine():
+            return
+        with m.fine(), m.polished(-0.5):
+            r = 0.0116
+            drum = [(r + 0.0012, deck), (r + 0.0012, deck + 0.0026), (r, deck + 0.0026)]
+            pairs = (0.1226, 0.1455, 0.1795, 0.1985)
+            drum += [(r, high) for at in pairs for high in (at, at + 0.0048)]
+            drum += [(r, 0.2072), (r - 0.0018, 0.2094), (0.0004, 0.2103)]
+            _turned_part(m, 0.1526, drum, black, v=-0.0782, sides=18)
+            m.cylinder_across(u, 0.0096, 0.1905, (-0.0872, -0.0595), black, shade(black, 1.15), 14)
+            m.box((0.1602, 0.1868), (-0.0808, -0.0575), (0.1275, 0.1562), black)
+            m.cylinder_across(u, 0.0118, 0.1418, (-0.0838, -0.0808), black, shade(black, 1.2), 16)
+            self._air_pump(m)
+        with m.finest():
+            for at in pairs:
+                for inset, out, color in ((0.0, 0.0003, E2_LINE), (0.0016, 0.0006, black)):
+                    line = [(r + out, at + inset), (r + out, at + 0.0048 - inset)]
+                    _turned_part(m, 0.1526, line, color, v=-0.0782, sides=18)
+            parts.ring(m, u, 0.1905, 0.0065, -0.0872 - parts.LAYER, shade(black, 0.8), 14)
+            parts.ring(m, u, 0.1418, 0.0072, -0.0838 - parts.LAYER, shade(black, 0.85), 14)
+            gland = [(0.0024, 0.1563), (0.0024, 0.1588), (0.0014, 0.1596)]
+            for at, v in ((0.1672, -0.0778), (0.1802, -0.0735)):
+                rod = _in_stretches([(at, v, 0.156), (at, v, 0.1815)], 0.013)
+                _bent_pipe(m, rod, 0.0013, brass, 6)
+                _turned_part(m, at, gland, black, v=v, sides=10)
+            beam = [(0.1655, -0.0792, 0.1682), (0.1745, -0.0792, 0.1682), (0.1822, -0.0778, 0.172)]
+            _bent_pipe(m, beam, 0.0021, brass, 6)
+            _bent_pipe(m, [(u, -0.0838, 0.1418), (u, -0.0872, 0.1418)], 0.0017, brass, 6)
+            _bent_pipe(m, [(u, -0.0868, 0.1385), (u, -0.0868, 0.1451)], 0.0011, brass, 6)
+            steam = [(0.1712, -0.069, 0.1985), (0.1712, -0.069, 0.2095), (0.1672, -0.0672, 0.2137)]
+            steam += [(0.1565, -0.065, 0.215), (0.15, -0.0635, 0.219), (0.1405, -0.062, 0.2245)]
+            steam.append((0.128, -0.0612, 0.2235))
+            rise = ((0.1785, 0.1985), (0.1785, 0.2145), (0.1735, 0.2235), (0.163, 0.2285))
+            rise += ((0.149, 0.2295), (0.136, 0.2275), (0.1285, 0.2235))
+            feed = [(at, -0.0765, z) for at, z in rise]
+            for path, radius in ((steam, 0.0017), (feed, 0.0019)):
+                _bent_pipe(m, path, radius, (70, 70, 78), 6)
+            oiler = [(0.0026, 0.196), (0.0026, 0.205), (0.0018, 0.207), (0.0004, 0.2077)]
+            _turned_part(m, 0.1838, oiler, black, v=-0.0675, sides=12)
+            for side in (1.0, -1.0):
+                at, v = 0.2005, side * 0.0665
+                path = [(at, side * 0.073, deck), (at, side * 0.071, 0.128), (at, v, 0.1395)]
+                _bent_pipe(m, _in_stretches(path, 0.012), 0.0015, COPPER, 6)
+                valve = [(0.0036, 0.1388), (0.0036, 0.1402), (0.0027, 0.141), (0.003, 0.1438)]
+                valve += [(0.003, 0.1492), (0.0021, 0.1502), (0.0021, 0.152), (0.0004, 0.1526)]
+                _turned_part(m, at, valve, brass, v=v, sides=10)
+                _bent_pipe(m, [(at, side * 0.0535, 0.1462), (at, v, 0.1462)], 0.0028, brass, 6)
+
+    def _air_pump(self, m: Model) -> None:
+        """The Westinghouse pump before the right tank: the steam cylinder over the air one, black
+        with a cream line round each, the rods between them, its valves on top and copper pipes."""
+        u, v, black, brass = 0.1552, 0.0802, E2_BLACK, BRASS
+        drums = ((0.0112, 0.1318, 0.1588), (0.0102, 0.1728, 0.1978))
+        for r, low, high in drums:
+            body = [(r - 0.0006, low - 0.001), (r + 0.0014, low), (r + 0.0014, low + 0.0026)]
+            body += [(r, low + 0.0028), (r, high - 0.0028), (r + 0.0014, high - 0.0026)]
+            body += [(r + 0.0014, high), (r - 0.001, high + 0.0012), (0.0004, high + 0.0016)]
+            _turned_part(m, u, body, black, v=v, sides=16)
+        with m.finest():
+            for r, low, high in drums:
+                middle = (low + high) / 2
+                line = [(r + 0.0003, middle - 0.001), (r + 0.0003, middle + 0.001)]
+                _turned_part(m, u, line, E2_LINE, v=v, sides=16)
+            waist = [(0.0046, 0.1602), (0.0046, 0.1625), (0.0062, 0.163), (0.0062, 0.1655)]
+            waist += [(0.0038, 0.1662), (0.0038, 0.1712)]
+            _turned_part(m, u, waist, shade(black, 1.25), v=v, sides=12)
+            rod = [(0.0011, 0.1602), (0.0011, 0.1712)]
+            for du, dv in ((0.0082, 0.003), (-0.0082, 0.003), (0.0, 0.0085)):
+                _turned_part(m, u + du, rod, E2_STEEL, v=v + dv, sides=6)
+            for du, dv, high in ((0.0042, 0.001, 0.2132), (-0.0044, -0.001, 0.2092)):
+                plug = [(0.0033, 0.1988), (0.0033, high - 0.005), (0.002, high - 0.0046)]
+                plug += [(0.002, high - 0.0012), (0.0004, high)]
+                _turned_part(m, u + du, plug, black, {2: brass, 3: brass}, v + dv, 10)
+            cup = [(0.0014, 0.1858), (0.0034, 0.1876), (0.0036, 0.191), (0.0015, 0.1925)]
+            cup.append((0.0004, 0.1938))
+            _turned_part(m, u + 0.0105, cup, brass, v=v + 0.0078, sides=10)
+            steam = [(u + 0.0115, v - 0.003, 0.1835), (u + 0.0185, v - 0.008, 0.186)]
+            steam += [(u + 0.0215, v - 0.0135, 0.1945), (u + 0.0205, v - 0.0185, 0.206)]
+            steam.append((u + 0.0185, v - 0.0215, 0.2165))
+            _bent_pipe(m, steam, 0.0016, COPPER, 6)
+            waste = [(u + 0.0118, v + 0.002, 0.1375), (u + 0.0165, v + 0.0035, 0.1358)]
+            waste += [(u + 0.0185, v + 0.0045, 0.1305), (u + 0.0175, v + 0.005, self.deck)]
+            _bent_pipe(m, waste, 0.0016, COPPER, 6)
+
+    def _cab(self, m: Model) -> None:
+        """The cab over its sides: its blue ends with round windows, barred at the back, lined in
+        cream round the front one, two pipes up that and over the edge of the dark roof, and the
+        brass whistle."""
+        (back, front), w, eave, crown = self.cab, self.side, self.eave, self.crown
+        arch = _arch(w, eave, crown, steps=18)
+        spans = ((-w, -0.0335), (-0.0335, 0.0335), (0.0335, w))
+        for u, low, out in ((front, 0.2205, 1.0), (back, self.tank_top, -1.0)):
+            for a, b in spans:
+                part = _clip([(w, low), *arch, (-w, low)], lambda p, a=a: p[0] - a)
+                part = _clip(part, lambda p, b=b: b - p[0])
+                face = Face([(u, v, z) for v, z in part], self._tint(0.26), (out, 0.0, 0.0))
+                m.faces.append(_weighed(face, 0.03))
+        self._roof(m)
+        if not keeping_fine():
+            return
+        with m.fine():
+            for u, out, size, z in ((front, 1.0, 0.0172, 0.2545), (back, -1.0, 0.0172, 0.2525)):
+                on = [u + out * k * parts.LAYER for k in range(6)]
+                for v in (0.0555, -0.0555):
+                    _flat(m, on[1], _oval((v, z), size, size), shade(E2_BLUE, 0.4), out)
+                    _flat(m, on[2], _oval((v, z), size - 0.0018, size - 0.0018), WINDOW, out)
+                    with m.finest():
+                        if out > 0:
+                            self._gleam(m, on[3], (v, z), size - 0.0018)
+                            continue
+                        for bar in (v - 0.0084, v - 0.0028, v + 0.0028, v + 0.0084):
+                            reach = math.sqrt((size - 0.001) ** 2 - (bar - v) ** 2)
+                            across, high = (bar - 0.0005, bar + 0.0005), (z - reach, z + reach)
+                            parts.front_plate(m, on[3], across, high, (126, 130, 138), out)
+            with m.finest():
+                inner = _arch(w - 0.0062, eave - 0.001, crown - 0.0072, steps=18)
+                path = [(w - 0.0062, self.tank_top), *inner, (0.0062 - w, self.tank_top)]
+                for at, wide, color in ((3, 0.0062, E2_LINE), (4, 0.0018, LINING_BLACK)):
+                    pieces = _line_along(path, wide, closed=False)
+                    for piece, (a, b) in itertools.product(pieces, spans):
+                        part = _clip(piece, lambda p, a=a: p[0] - a)
+                        part = _clip(part, lambda p, b=b: b - p[0])
+                        if len(part) > 2:
+                            _flat(m, front + at * parts.LAYER, part, color, 1.0)
+                self._cab_pipes(m)
+                bell = [(0.003, crown), (0.003, 0.3072), (0.0021, 0.3078), (0.0021, 0.3088)]
+                bell += [(0.0036, 0.3094), (0.0036, 0.3142), (0.0027, 0.3162), (0.0012, 0.317)]
+                bell.append((0.0004, 0.3176))
+                _turned_part(m, front - 0.0225, bell, BRASS, sides=14)
+
+    def _cab_pipes(self, m: Model) -> None:
+        """The pipes that rise before the cab's front and bend back into it: the thick one on the left
+        over the edge of the roof, the other lower on the right."""
+        u, black = self.cab[1] + 0.0062, (64, 64, 71)
+        path = [(u, -0.0782, self.tank_top - 0.002), (u, -0.0782, 0.2945)]
+        path += [(u - 0.0022, -0.0782, 0.3008), (u - 0.0075, -0.0782, 0.3034)]
+        path += [(u - 0.038, -0.0782, 0.3034), (u - 0.0422, -0.0782, 0.3016)]
+        with m.polished(-0.4):
+            _bent_pipe(m, _in_stretches(path, 0.02), 0.0041, black, 10)
+            low = [(u, 0.0792, self.tank_top - 0.002), (u, 0.0792, 0.2655)]
+            low += [(u - 0.0018, 0.0792, 0.2702), (u - 0.0062, 0.0792, 0.272)]
+            _bent_pipe(m, _in_stretches(low, 0.02), 0.0034, black, 8)
+            for v, r, z in ((-0.0782, 0.0052, 0.2868), (0.0792, 0.0044, 0.2605)):
+                flange = [(r, z - 0.0016), (r, z + 0.0016), (r - 0.001, z + 0.0018)]
+                _turned_part(m, u, flange, black, v=v, sides=14)
+
+    def _gleam(self, m: Model, u: float, at: tuple[float, float], r: float) -> None:
+        """Light caught slantwise in a round window of radius `r` at `u`, its middle at `at`."""
+        (v, z), (c, s) = at, (math.cos(math.radians(28)), math.sin(math.radians(28)))
+        for a, b in ((-0.25, 0.05), (0.28, 0.4)):
+            ra, rb = math.sqrt(1 - a * a), math.sqrt(1 - b * b)
+            streak = ((a, -ra), (b, -rb), (b, rb), (a, ra))
+            points = [(v + r * (x * c + y * s), z + r * (y * c - x * s)) for x, y in streak]
+            _flat(m, u, points, shade(WINDOW, 1.7), 1.0)
+
+    def _roof(self, m: Model) -> None:
+        """The roof, a thin dark sheet bent in a shallow arch that hangs over the cab all round."""
+        (back, front), w, eave, crown = self.cab, self.side, self.eave, self.crown
+        ends, steps, thick = (back - 0.009, front + 0.0062), 28, 0.003
+        arch = _arch(w + 0.0052, eave + 0.0002, crown + 0.0034, steps=steps)
+        if not m.skipping:
+            for longest, marks in ((0.08, m.coarse), (0.028, m.fine)):
+                with marks():
+                    if m.skipping:
+                        continue
+                    for a, b in itertools.pairwise(_split(ends, longest)):
+                        for (va, za), (vb, zb) in itertools.pairwise(arch):
+                            size = math.hypot(vb - va, zb - za)
+                            out = math.copysign(abs(zb - za) / size, va + vb)
+                            corners = [(a, va, za), (b, va, za), (b, vb, zb), (a, vb, zb)]
+                            normal = (0.0, out, abs(vb - va) / size)
+                            m.faces.append(Face(corners, E2_ROOF, normal, polish=-0.7))
+        rim = shade(E2_ROOF, 0.85)
+        for u, out in ((ends[0], -1.0), (ends[1], 1.0)):
+            for (va, za), (vb, zb) in itertools.pairwise(arch):
+                corners = [(u, va, za), (u, vb, zb), (u, vb, zb - thick), (u, va, za - thick)]
+                m.faces.append(Face(corners, rim, (out, 0.0, 0.0)))
+        for v, z in (arch[0], arch[-1]):
+            corners = [(u, v, z - thick) for u in ends] + [(u, v, z) for u in reversed(ends)]
+            m.faces.append(Face(corners, rim, (0.0, math.copysign(1.0, v), 0.0)))
+
+    def _bunker(self, m: Model) -> None:
+        """The bunker behind the cab: its back with the lines of the sides running on across it, the
+        coal, the guard plates by the cab and the two rails round the top on their stands."""
+        rear, w, top, cab = self.bunker, self.side, self.tank_top, self.cab[0]
+        sheet = [(-w, self.sole), (w, self.sole), (w, top), (-w, top)]
+        face = Face([(rear, v, z) for v, z in sheet], self._tint(0.16), (-1.0, 0.0, 0.0))
+        m.faces.append(_weighed(face, 0.03))
+        wall, level = 0.0022, top - 0.004
+        for a, b in itertools.pairwise(_split((rear + wall, cab - 0.0005), 0.03)):
+            for c, d in itertools.pairwise((wall - w, -w / 2, 0.0, w / 2, w - wall)):
+                coal = [(a, c, level), (b, c, level), (b, d, level), (a, d, level)]
+                m.faces.append(Face(coal, COAL, (0.0, 0.0, 1.0), polish=-1.0))
+        edge = shade(E2_BLUE, 0.94)
+        for side in (1.0, -1.0):
+            for a, b in itertools.pairwise(_split((rear, cab), 0.03)):
+                rim = [(a, w - wall), (b, w - wall), (b, w + 0.0014), (a, w + 0.0014)]
+                corners = [(u, side * v, top) for u, v in rim]
+                m.faces.append(Face(corners, edge, (0.0, 0.0, 1.0), polish=-0.8))
+        for a, b in itertools.pairwise((-w - 0.0014, -0.0335, 0.0335, w + 0.0014)):
+            rim = [(rear - 0.0014, a), (rear + wall, a), (rear + wall, b), (rear - 0.0014, b)]
+            corners = [(u, v, top) for u, v in rim]
+            m.faces.append(Face(corners, edge, (0.0, 0.0, 1.0), polish=-0.8))
+        if not keeping_fine():
+            return
+        with m.fine(), m.polished(-0.8):
+            heap = (rear + 0.005, cab - 0.002), (-w + 0.006, w - 0.006)
+            parts.lumps(m, *heap, level, COAL, 0.0125, 0.0132)
+        dark, thick = shade(E2_BLUE, 0.5), 0.0038
+        with m.finest():
+            for side in (1.0, -1.0):
+                parts.plate(m, (rear - 0.0014, cab), (top - thick, top), side * (w + 0.0014), dark)
+            out = rear - 0.0014
+            parts.front_plate(m, out, (-w - 0.0014, w + 0.0014), (top - thick, top), dark, -1.0)
+            for low, high in itertools.pairwise(_split((self.sole, top), 0.0111)):
+                tint = self._tint((low + high) / 2)
+                parts.front_plate(m, rear - parts.LAYER, (-w, w), (low, high), tint, -1.0)
+            low = _dot_row(w + 3.2 * parts.LAYER, 0.0)
+            bands = ((2, (0.0, LINE_CREAM), E2_LINE), (3, LINE_BLACK, LINING_BLACK))
+            for at, rows, color in bands:
+                for a, b in ([8.1 + y for y in rows], [27.95 - y for y in reversed(rows)]):
+                    high = (low + a * DOT[1], low + b * DOT[1])
+                    parts.front_plate(m, rear - at * parts.LAYER, (-w, w), high, color, -1.0)
+        with m.finest():
+            self._bunker_rails(m)
+            for v in (-0.058, 0.0, 0.058):
+                hook = ((0.0005, 0.183), (0.0048, 0.1835), (0.0048, 0.1965))
+                iron = [(rear - out, v, z) for out, z in hook]
+                _bent_pipe(m, iron, 0.0015, (70, 70, 78), 4)
+            for v in (-0.0385, 0.0385):
+                step = (v - 0.0115, v + 0.0115)
+                m.box((rear - 0.0085, rear), step, (0.147, 0.149), (84, 84, 92))
+
+    def _bunker_rails(self, m: Model) -> None:
+        """The two steel-grey rails round the top of the bunker, from the guard plates by the cab
+        round the back, and the stands they run through."""
+        rear, w, top, start = self.bunker, self.side - 0.0035, self.tank_top, -0.3155
+        rail, guard = (92, 94, 102), shade(E2_BLUE, 0.86)
+        for side in (1.0, -1.0):
+            path = [(self.cab[0], top), (start - 0.0015, top), (start - 0.0015, 0.2325)]
+            path += [(start + 0.0015, 0.2408), (self.cab[0], 0.2422)]
+            for at, out in ((side * w, side), (side * (w - 0.0018), -side)):
+                corners = [(u, at, z) for u, z in path]
+                m.faces.append(Face(corners, guard, (0.0, out, 0.0)))
+        back, r = rear - 0.0048, 0.009
+        turns = [math.pi / 2 * k / 4 for k in range(5)]
+        for z in (0.2302, 0.2388):
+            bend = [(back + r - r * math.sin(g), w - r + r * math.cos(g), z) for g in turns]
+            run = [(start, w, z), *bend]
+            run += [(u, -v, z) for u, v, _ in reversed(run)]
+            _bent_pipe(m, _in_stretches(run, 0.034), 0.0015, rail, 5)
+        for u, v in ((-0.3385, w), (-0.3385, -w), (back, 0.056), (back, 0.0), (back, -0.056)):
+            foot = u if u > back else rear
+            _bent_pipe(m, [(foot, v, top), (u, v, 0.2302), (u, v, 0.2396)], 0.0017, rail, 5)
+
+    def _running_plate(self, m: Model) -> None:
+        """The black running plate, matte on top, dropping in an S to the beams at both ends, over
+        a valance as red as they are."""
+        b, deck, sole, front = self.beam + 0.0006, self.deck, self.sole, self.tank[1]
+        tail, nose = self._ramp(-1.0, deck, sole), self._ramp(1.0, deck, sole)
+        line = [(-b, sole), (self.bunker, sole), *reversed(tail)]
+        line += [(u, deck) for u in _split((tail[0][0], front, 0.2225, nose[0][0]), 0.036)[1:]]
+        line += [*nose[1:], (0.338, sole), (0.3565, sole), (b, sole)]
+        plate, under, cut, out = (60, 60, 66), (34, 34, 39), 0.0475, self.edge - 0.001
+        for (a, za), (c, zc) in itertools.pairwise(line):
+            across = [(-out, 0.002 - self.side, plate), (self.side - 0.002, out, plate)]
+            if 0.222 < a < 0.337:
+                inner = 0.0605 if a < 0.286 else 0.047
+                across = [(-out, -inner, plate), (inner, out, plate)]
+            elif a < self.bunker - 1e-6 or a > front - 1e-6:
+                middle = under if front - 1e-6 < a < 0.222 else plate
+                across = [(-out, -cut, plate), (-cut, cut, middle), (cut, out, plate)]
+            size = math.hypot(c - a, zc - za)
+            for v0, v1, color in across:
+                corners = [(a, v0, za), (c, v0, zc), (c, v1, zc), (a, v1, za)]
+                normal = ((za - zc) / size, 0.0, (c - a) / size)
+                m.faces.append(Face(corners, color, normal, polish=-0.95))
+        for side in (1.0, -1.0):
+            self._valance(m, side)
+        if not keeping_fine():
+            return
+        with m.finest(), m.polished(-0.8):
+            for v in (0.084, -0.084):
+                start = len(m.faces)
+                _disc_up(m, 0.3475, 0.0088, sole + 0.0005, (34, 34, 39), 20)
+                _disc_up(m, 0.3475, 0.0082, sole + 0.0019, (74, 74, 82), 20)
+                m.move(start, 0.0, v)
+
+    def _sweep(self, end: float) -> list[tuple[float, float]]:
+        """The foot of the valance at an `end`, from where it leaves the level down in an S and a
+        curve to the beam."""
+        a, tip, dip, shelf = 0.3458, self.beam - 0.0055, self.dip, self.foot - 0.0175
+        turns = [math.pi / 2 * k / 6 for k in range(7)]
+        curve = [(a + (tip - a) * math.sin(g), dip + (shelf - dip) * math.cos(g)) for g in turns]
+        return [*self._ramp(end, self.foot, shelf), *((end * u, z) for u, z in curve)]
+
+    def _valance(self, m: Model, side: float) -> None:
+        """The red valance under the edge of the running plate on a `side`, and the edge itself, a
+        little paler where it catches the light."""
+        deck, foot, rim = self.deck, self.foot, 0.0022
+        v, way = side * (self.edge - 0.001), (0.0, side, 0.0)
+        on = v + side * parts.LAYER
+        ends = (self._ramp(-1.0, deck, self.sole), self._ramp(1.0, deck, self.sole))
+        for a, c in itertools.pairwise(_split((ends[0][0][0], ends[1][0][0]), 0.03)):
+            corners = [(a, v, foot), (c, v, foot), (c, v, deck), (a, v, deck)]
+            m.faces.append(Face(corners, E2_RED, way))
+            with m.finest():
+                parts.plate(m, (a, c), (deck - rim, deck), on, E2_PALE_RED)
+        for end, brow in zip((-1.0, 1.0), ends, strict=True):
+            tip = end * (self.beam - 0.0005)
+            shape = [*brow, (tip, self.sole), (tip, self.dip), *reversed(self._sweep(end))]
+            m.faces.append(Face([(u, v, z) for u, z in shape], E2_RED, way))
+            if not keeping_fine():
+                continue
+            with m.finest():
+                edge = _beside([*brow, (tip, self.sole)], end * -rim / 2, closed=False)
+                for piece in _line_along(edge, rim, closed=False):
+                    _flat(m, on, piece, E2_PALE_RED)
+
+    def _saddle(self, m: Model) -> None:
+        """The black saddle the smokebox lies on: a ledge along each side, hollow under it and spread
+        again over the running plate, and before it the plate that sweeps down and out to the
+        front, with the oil cups."""
+        a, b, deck, black = 0.2225, 0.3135, self.deck, E2_BLACK
+        with m.coarse():
+            m.box((a, b + 0.012), (-0.05, 0.05), (deck, 0.15), black)
+        if not keeping_fine():
+            return
+        flank = [(0.0566, 0.16), (0.0566, 0.1582), (0.051, 0.1556), (0.0472, 0.1492)]
+        flank += [(0.0458, 0.1415), (0.0464, 0.1336), (0.0492, 0.1324), (0.0494, 0.1288)]
+        flank += [(0.0506, 0.124), (0.0556, 0.1196), (0.0615, deck)]
+        sweep = [(0.3152, 0.1325), (0.3157, 0.1288), (0.3176, 0.119), (0.322, 0.1092)]
+        sweep += [(0.329, 0.1025), (0.3395, 0.0995)]
+        with m.fine(), m.polished(-0.85):
+            for side in (1.0, -1.0):
+                for u0, u1 in itertools.pairwise(_split((a, b), 0.031)):
+                    ledge = [(u0, 0.0514), (u1, 0.0514), (u1, 0.0566), (u0, 0.0566)]
+                    corners = [(u, side * v, 0.16) for u, v in ledge]
+                    m.faces.append(Face(corners, black, (0.0, 0.0, 1.0)))
+                for (v0, z0), (v1, z1) in itertools.pairwise(flank):
+                    size = math.hypot(v1 - v0, z1 - z0)
+                    normal = (0.0, side * (z0 - z1) / size, (v1 - v0) / size)
+                    for u0, u1 in itertools.pairwise(_split((a, b), 0.031)):
+                        corners = [(u0, side * v0, z0), (u1, side * v0, z0), (u1, side * v1, z1)]
+                        m.faces.append(Face([*corners, (u0, side * v1, z1)], black, normal))
+                for u, out in ((a, -1.0), (b, 1.0)):
+                    end = [(u, side * v, z) for v, z in flank]
+                    end += [(u, side * 0.03, deck), (u, side * 0.03, 0.16)]
+                    m.faces.append(_weighed(Face(end, black, (out, 0.0, 0.0)), 0.1))
+                skirt = [*self._ramp(1.0, deck, self.sole), *reversed(sweep[1:])]
+                skirt += [(b, 0.1288), (b, deck)]
+                at = side * 0.048
+                m.faces.append(Face([(u, at, z) for u, z in skirt], black, (0.0, side, 0.0)))
+            for (u0, z0), (u1, z1) in itertools.pairwise(sweep):
+                size = math.hypot(u1 - u0, z1 - z0)
+                normal = ((z0 - z1) / size, 0.0, (u1 - u0) / size)
+                for v0, v1 in itertools.pairwise((-0.048, -0.016, 0.016, 0.048)):
+                    corners = [(u0, v0, z0), (u1, v0, z1), (u1, v1, z1), (u0, v1, z0)]
+                    m.faces.append(Face(corners, black, normal))
+            walls = ((0.3148, 0.048, 0.128, 0.1446, 1.0), (a, 0.03, deck, 0.16, -1.0))
+            for u, wide, low, high, out in walls:
+                wall = [(u, -wide, low), (u, wide, low), (u, wide, high), (u, -wide, high)]
+                m.faces.append(_weighed(Face(wall, (34, 34, 39), (out, 0.0, 0.0)), 0.02))
+        with m.finest():
+            for side in (1.0, -1.0):
+                cup = [(0.0024, 0.1362), (0.0024, 0.1402), (0.0016, 0.1415), (0.0016, 0.1432)]
+                cup += [(0.0031, 0.1446), (0.0037, 0.1472), (0.0029, 0.1498), (0.0011, 0.151)]
+                cup.append((0.0004, 0.1516))
+                u, v = 0.2585, side * 0.0545
+                _turned_part(m, u, cup, BRASS, v=v, sides=14)
+                _bent_pipe(m, [(u, side * 0.0455, 0.1382), (u, v, 0.1382)], 0.0015, BRASS, 6)
+
+    def _chassis(self, m: Model) -> None:
+        """The frames and what hangs on them: six blue wheels with thin spokes in black tyres, the
+        steel coupling rods, the steps, the guard irons, the sandboxes and the pipes."""
+        d, dark = self.driver, (40, 40, 45)
+        _dark_fill(m, (-0.292, 0.292), 0.042, (0.02, 0.1), dark, 0.03, lid=False, flanks=0.02)
+        for side, end in itertools.product((1.0, -1.0), (1.0, -1.0)):
+            frame = [(0.292, 0.036), (0.308, 0.052), (0.33, 0.064), (self.beam - 0.005, 0.07)]
+            frame += [(self.beam - 0.005, 0.096), (0.292, 0.1)]
+            corners = [(end * u, side * 0.042, z) for u, z in frame]
+            m.faces.append(_weighed(Face(corners, dark, (0.0, side, 0.0), polish=-1.0), 0.04))
+        _wheelsets(m, self.wheels, d, (58, 58, 65), tread=(88, 88, 94))
+        with m.coarse():
+            for side, u in itertools.product((1.0, -1.0), self.wheels):
+                disc = [(a, side * 0.0875, z) for a, z in _oval((u, d), d * 0.8, d * 0.8, 8)]
+                m.faces.append(Face(disc, shade(E2_BLUE, 0.9), (0.0, side, 0.0)))
+            for side in (1.0, -1.0):
+                a, b = self.wheels[2] + self.pin[0], self.wheels[0] + self.pin[0]
+                across, z = _span(side, 0.0925, 0.0955), d + self.pin[1]
+                for u0, u1 in ((a, (a + b) / 2), ((a + b) / 2, b)):
+                    m.box((u0, u1), across, (z - 0.004, z + 0.004), (134, 138, 145))
+        if not keeping_fine():
+            return
+        with m.fine():
+            for side in (1.0, -1.0):
+                for u in self.wheels:
+                    self._wheel(m, u, side)
+                self._rods(m, side)
+                self._underneath(m, side)
+
+    def _wheel(self, m: Model, u: float, side: float) -> None:
+        """The face of a wheel: a steel tread, a black tyre, and in blue the rim, thin tapering spokes
+        and the hub drawn out to the crank pin; on the middle one, which drives, the weight
+        against it at the rim."""
+        r, blue = self.driver, shade(E2_BLUE, 1.22)
+        on = [side * (0.087 + (k + 1) * parts.LAYER) for k in range(10)]
+        angle, spokes = math.atan2(self.pin[1], self.pin[0]), 14
+
+        def at(reach: float, turn: float, off: float = 0.0) -> tuple[float, float]:
+            c, s = math.cos(turn), math.sin(turn)
+            return u + r * (reach * c - off * s), r + r * (reach * s + off * c)
+
+        parts.ring(m, u, r, r, on[0], (66, 66, 73), 36)
+        parts.ring(m, u, r, r * 0.86, on[3], blue, 36)
+        with m.finest():
+            parts.ring(m, u, r, r, on[1], (150, 152, 158), 36)
+            parts.ring(m, u, r, r * 0.955, on[2], (58, 58, 65), 36)
+            parts.ring(m, u, r, r * 0.775, on[4], (32, 34, 42), 36)
+            for k in range(spokes):
+                turn = angle + math.pi * (2 * k + 1) / spokes
+                spoke = [at(0.12, turn, 0.05), at(0.79, turn, 0.034)]
+                _flat(m, on[5], [*spoke, at(0.79, turn, -0.034), at(0.12, turn, -0.05)], blue)
+            if u == self.wheels[1]:
+                turns = [angle + math.pi + math.radians(a) for a in range(-50, 51, 10)]
+                _flat(m, on[5], [at(0.79, a) for a in turns], blue)
+            half = [math.pi * k / 12 - math.pi / 2 for k in range(13)]
+            boss = [at(0.25, angle + math.pi + a) for a in half]
+            (du, dz), pin = self.pin, [at(0.17, angle + a) for a in half]
+            boss += [(x + du, z + dz) for x, z in pin]
+            _flat(m, on[6], boss, shade(blue, 1.06))
+            parts.ring(m, u, r, r * 0.15, on[7], shade(blue, 0.72), 18)
+            parts.ring(m, u, r, r * 0.115, on[8], shade(blue, 0.95), 18)
+
+    def _rods(self, m: Model, side: float) -> None:
+        """The slim steel coupling rods of a side, their ends on the pins and the knuckle between
+        them just ahead of the middle one."""
+        z, steel = self.driver + self.pin[1], (134, 138, 145)
+        pale, out = shade(steel, 1.1), 0.0975 + parts.LAYER
+        pins = [u + self.pin[0] for u in sorted(self.wheels)]
+        for a, b in itertools.pairwise(pins):
+            middle, at = (a + b) / 2, side * (0.0955 + parts.LAYER)
+            for half in ((a, middle), (middle, b)):
+                with m.polished(-0.75):
+                    m.box(half, _span(side, 0.0925, 0.0955), (z - 0.0037, z + 0.0037), steel)
+                with m.finest():
+                    parts.plate(m, half, (z - 0.0012, z + 0.0012), at, shade(steel, 0.8))
+        for u in pins:
+            m.cylinder_across(u, 0.0074, z, _span(side, 0.092, 0.0975), steel, pale, 14)
+            with m.finest():
+                parts.ring(m, u, z, 0.0048, side * out, shade(steel, 0.72), 14)
+                parts.ring(m, u, z, 0.0032, side * (out + parts.LAYER), shade(steel, 1.2), 12)
+                across, high = _span(side, 0.093, 0.0962), (z + 0.006, z + 0.0112)
+                m.box((u - 0.0026, u + 0.0026), across, high, steel)
+        with m.finest():
+            knuckle = pins[1] + 0.0142
+            m.cylinder_across(knuckle, 0.0052, z, _span(side, 0.0925, 0.0968), steel, pale, 10)
+            parts.ring(m, knuckle, z, 0.0026, side * (0.0968 + parts.LAYER), shade(steel, 0.75), 10)
+
+    def _underneath(self, m: Model, side: float) -> None:
+        """What hangs under the running plate on a side: the steps, black plates lined round in red
+        with their treads, the guard irons before the wheels, the sandbox and its pipe, and the
+        long pipe behind the valance."""
+        black, hung = E2_BLACK, 0.0984
+        on = [side * (hung + k * parts.LAYER) for k in range(3)]
+        for u in (0.146, -0.265):
+            flank = [(0.0205, 0.108), (0.0128, 0.0985), (0.0096, 0.0905), (0.0092, 0.07)]
+            flank += [(0.0098, 0.056), (0.0126, 0.0436)]
+            hanger = [(u + a, z) for a, z in flank] + [(u - a, z) for a, z in reversed(flank)]
+            _flat(m, on[0], hanger, black)
+            with m.finest():
+                edge = [(u + a - 0.0011, z) for a, z in (*flank[:-1], (0.0114, 0.0492))]
+                for path in (edge, [(2 * u - a, z) for a, z in edge]):
+                    for piece in _line_along(path, 0.0017, closed=False):
+                        _flat(m, on[1], piece, E2_RED)
+            for z, reach, wide in ((0.0752, 0.1032, 0.0128), (0.0408, 0.1072, 0.0182)):
+                with m.polished(-0.9):
+                    tread = _span(side, hung, reach)
+                    m.box((u - wide, u + wide), tread, (z, z + 0.0024), (92, 92, 99))
+            parts.plate(m, (u - 0.0172, u + 0.0172), (0.0432, 0.0492), on[1], (44, 44, 50))
+        iron = [(-0.0085, 0.0755), (0.0115, 0.0755), (0.01, 0.0525), (0.0072, 0.0335)]
+        iron += [(0.0065, 0.0085), (-0.001, 0.0085), (-0.0035, 0.0335), (-0.0045, 0.055)]
+        for at, way in ((0.3225, 1.0), (-0.3165, -1.0)):
+            _flat(m, side * 0.0742, [(at + way * a, z) for a, z in iron], (46, 46, 52))
+        with m.finest():
+            box = [(0.2905, 0.0965), (0.342, 0.0845), (0.342, 0.0782), (0.3205, 0.0695)]
+            _flat(m, side * 0.0895, [*box, (0.2905, 0.079)], (40, 40, 46))
+            sand = [(0.3, side * 0.0885, 0.075), (0.2875, side * 0.0885, 0.05)]
+            sand += [(0.2735, side * 0.0845, 0.0175), (0.265, side * 0.082, 0.0095)]
+            _bent_pipe(m, _in_stretches(sand, 0.02), 0.0016, (58, 58, 65), 6)
+            pipe = [(0.0705, side * 0.093, 0.0992), (-0.1545, side * 0.093, 0.0992)]
+            _bent_pipe(m, _in_stretches(pipe, 0.02), 0.0035, (58, 58, 65), 6)
+            for u in (0.069, -0.037, -0.153):
+                start = len(m.faces)
+                m.cylinder_along((u - 0.0028, u + 0.0028), 0.0047, 0.0992, (66, 66, 73), sides=12)
+                m.move(start, 0.0, side * 0.093)
+
+    def _beam(self, m: Model, end: float) -> None:
+        """A red buffer beam with its two big buffers, the hook and the screw coupling, the hose of
+        the air brakes and, in front, the tall irons the lamps and discs hang on."""
+        face, z, w = end * self.beam, 0.0853, self.edge - 0.0008
+        cut = 0.0475
+        for a, b in ((-w, -cut), (-cut, cut), (cut, w)):
+            ring = ((a, self.dip), (b, self.dip), (b, self.sole), (a, self.sole))
+            corners = [(face, v, at) for v, at in ring]
+            m.faces.append(_weighed(Face(corners, E2_RED, (end, 0.0, 0.0)), 0.03))
+        self._buffers(m, end, z)
+        if not keeping_fine():
+            return
+        with m.finest():
+            lip = (self.sole - 0.0017, self.sole)
+            for a, b in ((-w, -0.0793), (-0.0599, 0.0599), (0.0793, w)):
+                parts.front_plate(m, face + end * parts.LAYER, (a, b), lip, (70, 70, 78), end)
+            self._coupling(m, end, z)
+            u, sole, iron = end * (self.beam - 0.0062), self.sole, (62, 62, 69)
+            irons = ((0.064, 0.1535), (-0.064, 0.1535), (0.0, 0.1118))
+            for v, high in irons if end > 0 else irons[2:]:
+                blade = [(v - 0.0021, sole), (v + 0.0021, sole), (v + 0.0021, high - 0.0195)]
+                blade += [(v + 0.0015, high - 0.019), (v + 0.0013, high - 0.004), (v, high)]
+                blade += [(v - 0.0013, high - 0.004), (v - 0.0015, high - 0.019)]
+                blade.append((v - 0.0021, high - 0.0195))
+                if high < 0.12:
+                    blade = [*blade[:2], (v + 0.0021, high), (v - 0.0021, high)]
+                for at, out in ((u, end), (u - end * 0.0018, -end)):
+                    m.faces.append(Face([(at, a, b) for a, b in blade], iron, (out, 0.0, 0.0)))
+                for dv in (0.0021, -0.0021):
+                    top = high - 0.0195 if high > 0.12 else high
+                    strip = [(u, v + dv, sole), (u - end * 0.0018, v + dv, sole)]
+                    strip += [(u - end * 0.0018, v + dv, top), (u, v + dv, top)]
+                    m.faces.append(Face(strip, iron, (0.0, math.copysign(1.0, dv), 0.0)))
+
+    def _buffers(self, m: Model, end: float, z: float) -> None:
+        """The two buffers of a beam, each turned round: a red housing on its bolted flange, a bright
+        shank and a big polished head a little domed."""
+        face = self.beam
+        stages = (
+            (0.0, 0.0022, 0.0152, E2_RED),
+            (0.0022, 0.0038, 0.0132, E2_RED),
+            (0.0038, 0.0196, 0.0108, E2_RED),
+            (0.0196, 0.0212, 0.0098, shade(E2_RED, 0.8)),
+            (0.0212, 0.0312, 0.008, STEEL),
+            (0.0312, 0.0336, 0.0142, E2_HEAD),
+        )
+        for v in (0.0696, -0.0696):
+            start = len(m.faces)
+            for near, far, radius, color in stages:
+                span = tuple(sorted((end * (face + near), end * (face + far))))
+                m.cylinder_along(span, radius, z, color, color, 22)
+            with m.finest():
+                rings = ((0.0127, 1.12, 0.6), (0.0098, 1.24, 1.1), (0.0062, 1.34, 1.5))
+                for radius, tint, layer in rings:
+                    at = end * (face + 0.0336 + layer * parts.LAYER)
+                    _flat(m, at, _oval((0.0, z), radius, radius, 22), shade(E2_HEAD, tint), end)
+                for a, b in itertools.product((0.0091, -0.0091), (0.0091, -0.0091)):
+                    at = end * (face + 0.0022 + parts.LAYER)
+                    _flat(m, at, _oval((a, z + b), 0.0016, 0.0016, 10), shade(E2_RED, 1.1), end)
+            m.move(start, 0.0, v)
+
+    def _coupling(self, m: Model, end: float, z: float) -> None:
+        """The dark steel hook in the middle of a beam with its screw coupling hanging down, and beside
+        it the red pipe of the air brakes rising over the beam, its black hose hanging from it."""
+        face, steel = self.beam, (104, 104, 112)
+
+        def at(u: float, v: float, high: float) -> tuple[float, float, float]:
+            return end * (face + u), v, high
+
+        plate = [(v, z + b) for v, b in _round_cornered(0.0125, 0.0165, 0.0015)]
+        _flat(m, end * (face + 1.2 * parts.LAYER), plate, shade(E2_RED, 0.86), end)
+        throat = [(0.0, -0.0032), (0.0112, -0.0052), (0.0172, -0.0028), (0.0198, 0.0032)]
+        throat += [(0.0186, 0.0098), (0.0158, 0.0138), (0.0166, 0.0082), (0.0152, 0.0034)]
+        throat += [(0.0118, 0.0022), (0.0086, 0.0042), (0.006, 0.0052), (0.0, 0.0046)]
+        for side in (1.0, -1.0):
+            corners = [at(u, side * 0.0022, z + b) for u, b in throat]
+            m.faces.append(Face(corners, steel, (0.0, side, 0.0)))
+        for (ua, za), (ub, zb) in itertools.pairwise([*throat[1:], throat[0]]):
+            corners = [at(ua, -0.0022, z + za), at(ub, -0.0022, z + zb), at(ub, 0.0022, z + zb)]
+            corners.append(at(ua, 0.0022, z + za))
+            size = math.hypot(ub - ua, zb - za)
+            normal = (end * (za - zb) / size, 0.0, (ub - ua) / size)
+            m.faces.append(Face(corners, steel, tuple(-n for n in normal)))
+        low = z - 0.0262
+        for side in (1.0, -1.0):
+            for spread in (0.0135, 0.0195):
+                link = [at(0.0098, side * 0.0035, z + 0.0006)]
+                link += [
+                    at(0.0112, side * spread * 0.62, z - 0.0115),
+                    at(0.0118, side * spread, low),
+                ]
+                _bent_pipe(m, link, 0.0013, steel, 5)
+            drum = [at(0.0118, side * 0.0102, low), at(0.0118, side * 0.0225, low)]
+            _bent_pipe(m, drum, 0.0032, shade(steel, 0.9), 8)
+            cap = [at(0.0118, side * 0.0225, low), at(0.0118, side * 0.0231, low)]
+            _bent_pipe(m, cap, 0.0024, shade(steel, 1.2), 8)
+        _bent_pipe(m, [at(0.0118, -0.0105, low), at(0.0118, 0.0105, low)], 0.0019, steel, 6)
+        _bent_pipe(m, [at(0.0118, 0.0, low), at(0.0118, 0.0, low - 0.0215)], 0.0011, steel, 5)
+        knob = [at(0.0118, 0.0, low - 0.0212), at(0.0118, 0.0, low - 0.0252)]
+        _bent_pipe(m, knob, 0.0023, steel, 6)
+        v, sole, dip = end * 0.0205, self.sole, self.dip
+        out = end
+        r, crook = 0.0062, sole + 0.0235
+        riser = [at(0.0032, v, dip - 0.001), at(0.0032, v, sole), at(0.0032, v, crook)]
+        for g in (math.pi * k / 6 for k in range(1, 6)):
+            riser.append(at(0.0032, v + out * r * (1 - math.cos(g)), crook + r * math.sin(g)))
+        _bent_pipe(m, riser, 0.0022, E2_RED, 6)
+        for high in (sole - 0.0035, sole + 0.0165):
+            _bent_pipe(m, [at(0.0032, v, high), at(0.0032, v, high + 0.0022)], 0.003, E2_RED, 6)
+        hang = ((0.0, 0.0262), (0.0032, 0.0205), (0.0052, 0.0115), (0.0048, 0.001))
+        hang += ((0.0018, -0.0075), (-0.0025, -0.0138))
+        hose = [(v + out * (0.0112 + a), sole + b) for a, b in hang]
+        with m.polished(-0.4):
+            path = [at(0.0036 + 0.0035 * k / 5, a, b) for k, (a, b) in enumerate(hose)]
+            _bent_pipe(m, path, 0.0026, (58, 58, 63), 8)
+        tip = [path[-1], at(0.0075, hose[-1][0] - out * 0.0016, hose[-1][1] - 0.0026)]
+        _bent_pipe(m, tip, 0.0031, (80, 80, 88), 8)
+
+
 PANNIER_GREEN: RGB = (60, 98, 56)
 PANNIER_ROOF: RGB = (56, 58, 61)
 PANNIER_GOLD: RGB = (244, 204, 92)
@@ -32240,7 +33685,13 @@ def _sheen(
             _flat(m, at, streak, shade(WINDOW, 1.5), end)
 
 
-def _wheelsets(m: Model, axles: Iterable[float], radius: float, color: RGB) -> None:
+def _wheelsets(
+    m: Model,
+    axles: Iterable[float],
+    radius: float,
+    color: RGB,
+    tread: RGB = (126, 124, 122),
+) -> None:
     """Pairs of wheels no thicker than real ones, for engines whose wheels stand in the open: far
     out the same blocks as any other wheels."""
     if m.skipping:
@@ -32253,7 +33704,7 @@ def _wheelsets(m: Model, axles: Iterable[float], radius: float, color: RGB) -> N
         start = len(m.faces)
         with m.fine(), m.polished(-0.7):
             span, flange = _span(side, 0.0735, 0.087), _span(side, 0.0705, 0.0735)
-            m.cylinder_across(u, radius, radius, span, (126, 124, 122), color, 28)
+            m.cylinder_across(u, radius, radius, span, tread, color, 28)
             m.cylinder_across(u, radius * 1.05, radius, flange, color, color, 28)
         m.faces[start:] = [
             _sunk(face) if face.normal[1] * side > 0.9 else face for face in m.faces[start:]
@@ -48839,6 +50290,7 @@ def _entry(
     | Steam
     | LehighConsolidation
     | OldMaud
+    | BrightonTank
     | Pannier
     | PlanetType
     | General
