@@ -733,7 +733,7 @@ def _container_wagon(m: Model, good: Good, full: bool, e: Era, paint: RGB) -> No
         m.box((-h, h), (-wide, wide), (z - 0.008, z), shade(paint, 0.8))
     if keeping_fine():
         if e.bogies:
-            _side_beam(m, h, wide, z, paint, number_of(good))
+            _side_beam(m, h, wide, z, paint, number_of(good) if full else sign_of(good).name)
         else:
             low_edge(m, h, wide, z, shade(paint, 0.9))
         if not full:
@@ -1267,7 +1267,7 @@ def _trailer_wagon(m: Model, good: Good, full: bool, e: Era, paint: RGB) -> None
     with m.coarse():
         m.box((-h, h), (-wide, wide), (z - 0.01, z), (112, 110, 108))
     if keeping_fine():
-        _side_beam(m, h, wide, z, sign.board or paint, number_of(good))
+        _side_beam(m, h, wide, z, sign.board or paint, number_of(good) if full else sign.name)
         steel_floor(m, h - 0.001, wide - 0.004, z - 0.0005, (104, 102, 100))
         for v in (-wide + 0.012, wide - 0.016):
             for a, b in lengths(-h + 0.004, h - 0.004, 0.08):
