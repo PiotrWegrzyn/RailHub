@@ -149,6 +149,8 @@ def _pick(
 
 def _spread(tile_map: TileMap, mask: BoolGrid, steps: int) -> BoolGrid:
     """The cells at most `steps` steps from any cell of the mask."""
+    if not mask.any():
+        return mask
     rows, cols = tile_map.grid.neighbour_index_grids()
     for _ in range(steps):
         mask = mask | mask[rows, cols].any(axis=0)
