@@ -25,20 +25,20 @@ from railroads.sim.steps import Steps, finish
 from railroads.sim.tilemap import Relief, TileMap
 from railroads.sim.track_rules import TrackBed
 from railroads.ui.iso_camera import PIXEL_CELL_WIDTH
+from railroads.ui.pixel.drylands import DRY_TALL, DRY_WIDE, dry_land_in, dry_looks
 from railroads.ui.pixel.ground import Ground, art_pixels
 from railroads.ui.pixel.ground_palette import (
     APRON,
-    CANOPY_REACH,
     CLEARING_DROP,
     FELLED_REACH,
     IN_THE_WOODS,
     MILL_CLEARING,
-    OVERHANG,
     ROAD_REACH,
     YARD_LEAST,
     YARD_SHARE,
 )
 from railroads.ui.pixel.ground_texture import textured
+from railroads.ui.pixel.groves import GROVE_REACH, grove_looks, groves_in
 from railroads.ui.pixel.lattice import Lattice
 from railroads.ui.pixel.projection import CHUNK, PixelProjection, Rgba
 from railroads.ui.pixel.relief import (
@@ -49,12 +49,16 @@ from railroads.ui.pixel.relief import (
     raise_picture,
     raycast,
 )
-from railroads.ui.pixel.scenery import Scenery, pictures_of
+from railroads.ui.pixel.scenery import Scenery, lone_trees, pictures_of
 from railroads.ui.pixel.sheet import FINE, FINEST, ByteSheet, SpriteSheet
 from railroads.ui.pixel.track_art import TrackArt, no_track
+from railroads.ui.pixel.wheat import FIELD_REACH, WheatSprites, wheat_in
+from railroads.ui.pixel.woods import TREE_TALL, TREE_WIDE, tree_looks, trees_in
 
 # How far in art pixels a sprite can reach from where it stands.
 SPRITE_REACH = 48
+# Of how many chunks what stands in them is kept (PixelWorld.scenery_in), more than show at once.
+STOOD_KEPT = 64
 # The resolution chunks are drawn at in close views: the ground, fields and woods that fine, and
 # what stands on the ground as its pixel art from the finest sheet, each pixel blown up to a square.
 CLOSE = FINEST
@@ -186,6 +190,15 @@ class PixelWorld:
         )
         yield
         self._shade_trees()
+        # The sprites of the trees of the woods (railroads.ui.pixel.woods), the plants of groves
+        # (railroads.ui.pixel.groves), the wheat of farms (railroads.ui.pixel.wheat) and what stands
+        # about dry lands (railroads.ui.pixel.drylands), and what stands in the chunks drawn lately,
+        # they among it (scenery_in), with the scenery it is of.
+        self._tree_looks = tree_looks(sheet)
+        self._grove_looks = grove_looks(sheet)
+        self._wheat = WheatSprites.of(sheet)
+        self._dry_looks = dry_looks(sheet)
+        self._stood: dict[tuple[int, int], tuple[Scenery, Scenery]] = {}
         # Every piece of track, kept until track or stations change.
         self._pieces: list[Track] = []
         self._pieces_version = -1
@@ -296,12 +309,60 @@ class PixelWorld:
         on = (mountains > 0) | (hills > 0)
         return list(zip(x[on].tolist(), y[on].tolist(), strict=True))
 
+    def scenery_in(self, chunk_x: int, chunk_y: int) -> Scenery:
+        """Everything standing in a chunk or reaching into it, back to front, the trees of its
+        woods, orchards and plantations, the wheat of its farms and the bushes of its deserts among
+        it: worked out the first time the chunk is drawn and kept until what stands on the map
+        changes."""
+        kept = self._stood.get((chunk_x, chunk_y))
+        if kept is not None and kept[0] is self.scenery:
+            return kept[1]
+        left, top = chunk_x * CHUNK, chunk_y * CHUNK
+        below = MOST_LIFT if self.elevation.may_rise(left, top, CHUNK, CHUNK + MOST_LIFT) else 0
+        trees = trees_in(
+            self.ground,
+            self._tree_looks,
+            left - TREE_WIDE,
+            top - TREE_WIDE,
+            CHUNK + 2 * TREE_WIDE,
+            CHUNK + below + TREE_WIDE + TREE_TALL,
+        )
+        planted = groves_in(
+            self.ground,
+            self._grove_looks,
+            left - GROVE_REACH,
+            top - GROVE_REACH,
+            CHUNK + 2 * GROVE_REACH,
+            CHUNK + below + 2 * GROVE_REACH,
+        )
+        wheat = wheat_in(
+            self.ground,
+            self._wheat,
+            left - FIELD_REACH,
+            top - FIELD_REACH,
+            CHUNK + 2 * FIELD_REACH,
+            CHUNK + below + 2 * FIELD_REACH,
+        )
+        dry = dry_land_in(
+            self.ground,
+            self._dry_looks,
+            left - DRY_WIDE,
+            top - DRY_WIDE,
+            CHUNK + 2 * DRY_WIDE,
+            CHUNK + below + DRY_WIDE + DRY_TALL,
+        )
+        stood = self.scenery.near(left, top, CHUNK, CHUNK, SPRITE_REACH)
+        for stand, under in ((trees, False), (planted, False), (wheat, True), (dry, False)):
+            stood = stood.among(stand, self.tile_map, self.projection, self.elevation, under)
+        self._stood.pop((chunk_x, chunk_y), None)
+        while len(self._stood) >= STOOD_KEPT:
+            del self._stood[next(iter(self._stood))]
+        self._stood[(chunk_x, chunk_y)] = (self.scenery, stood)
+        return stood
+
     def _shade_trees(self) -> None:
         """Tells the ground where trees stand, so the grass round them lies in their shade."""
-        trees = np.isin(
-            self.scenery.sprite,
-            [i for kind in ("pine", "leafy", "acacia") for i in self.sheet.variants(kind)],
-        )
+        trees = np.isin(self.scenery.sprite, lone_trees(self.sheet))
         self.ground.trees = (
             self.scenery.x[trees].astype(np.float32),
             self.scenery.y[trees].astype(np.float32),
@@ -425,8 +486,8 @@ class PixelWorld:
         ground, without `surfaces` the chunk leaves out what lies on the ground too, the shade of
         trees, fields, yards and woods, which the graphics card lays under it
         (GroundShader.dress). With finely worked out raised ground, without `standing` the chunk
-        leaves out the track and everything standing on the ground, which the graphics card
-        stands on it then (GroundShader.stand)."""
+        leaves out the paved roads, the track and everything standing on the ground, which the
+        graphics card lays and stands on it then (StandShader.stand)."""
         self._grade()
         if fine_relief and resolution > 1:
             return self._render_fine(chunk_x, chunk_y, resolution, standing)
@@ -468,7 +529,7 @@ class PixelWorld:
             top,
             resolution,
             None,
-            lambda layer, k, shown: self.ground.canopy(
+            lambda layer, k, shown: self.ground.woods_floor(
                 layer, left, top, k, shown=shown, points=points
             ),
             flat,
@@ -496,18 +557,22 @@ class PixelWorld:
         texture: bool = True,
         crops: bool = False,
         roads: bool = False,
+        paved: bool = True,
     ) -> None:
         """Lays what `paint` draws over the ground, fields, yards and woods, onto `canvas`, `k`
         pixels to an art pixel, where it shows the map (`shown`, or wherever it isn't clear).
         Above 1 they are drawn at no more than FINE, blended between their pixels up to `k` and
         laid with the ground's texture (railroads.ui.pixel.ground_texture), so they read as the
         same lit surface as the ground under them; `crops` with blades on what grows. With
-        `roads` the dirt tracks and asphalt of towns go on at every pixel (Ground.fine_roads)
-        before the texture, so their ruts and lines stay sharp."""
+        `roads` the roads of towns go on at every pixel (Ground.fine_roads), so their ruts, setts
+        and lines stay sharp: dirt tracks before the texture, and unless not `paved`, paved ones
+        after it, which have one of their own."""
         on = canvas[..., 3] > 0 if shown is None else shown
         if k == 1:
             paint(canvas, 1, on)
             if roads:
+                self.ground.fine_roads(canvas, left, top, 1, on, paved=False)
+            if roads and paved:
                 self.ground.fine_roads(canvas, left, top, 1, on)
             return
         drawn = min(k, FINE)
@@ -517,16 +582,17 @@ class PixelWorld:
         if step > 1:
             layer = _smoothly_blown_up(layer[..., :3], layer[..., 3], step)
         if roads:
-            self.ground.fine_roads(layer, left, top, k, on)
+            self.ground.fine_roads(layer, left, top, k, on, paved=False)
         if texture:
             textured(layer, left, top, k, crops=crops)
+        if roads and paved:
+            self.ground.fine_roads(layer, left, top, k, on)
         canvas[...] = layer + canvas * (1 - layer[..., 3:])
 
     def _points(self, left: int, top: int, rows: int) -> Lattice:
         """The plane points and cells of the art pixels a chunk's layers work out from: CHUNK
-        across and `rows` down from (`left`, `top`), with the ground's apron round them and room
-        above and to the left for the shadows of woods."""
-        before = max(APRON, CANOPY_REACH + OVERHANG)
+        across and `rows` down from (`left`, `top`), with the ground's apron round them."""
+        before = APRON
         return Lattice(
             self.projection,
             left - before,
@@ -608,7 +674,7 @@ class PixelWorld:
             ground.yards(layer, left, top, kk, shown=on)
 
         def plant(layer: FloatArray, kk: int, on: npt.NDArray[np.bool_]) -> None:
-            ground.canopy(layer, left, top, kk, shown=on, points=points)
+            ground.woods_floor(layer, left, top, kk, shown=on, points=points)
 
         self._surfaces(canvas, left, top, k, shown, sow, lit is None, crops=True, roads=True)
         self._surfaces(canvas, left, top, k, shown, plant, lit is None)
@@ -639,6 +705,7 @@ class PixelWorld:
             ),
             False,
             roads=True,
+            paved=standing,
         )
         rgb = sown[..., :3] * 255
         x, y = fine.plane(left, top, CHUNK, rows)
@@ -654,7 +721,9 @@ class PixelWorld:
             top,
             k,
             None,
-            lambda layer, kk, on: self.ground.canopy(layer, left, top, kk, shown=on, points=points),
+            lambda layer, kk, on: self.ground.woods_floor(
+                layer, left, top, kk, shown=on, points=points
+            ),
             False,
         )
         canvas = raise_picture(canvas, offset, 1, crossings(raised.lift, offset))
@@ -789,8 +858,11 @@ class PixelWorld:
         (_through_mist), found in front as track finds it (_lay_lifted_track)."""
         sheet = max(k for k in self._sprites if resolution % k == 0)
         times = resolution // sheet
-        scenery, drawn, k = self.scenery, self._sprites[sheet], resolution
-        x0, y0 = scenery.corners(drawn.anchors, (left, top), k, times)
+        scenery = self.scenery_in(left // CHUNK, top // CHUNK)
+        drawn, k = self._sprites[sheet], resolution
+        x0 = np.rint((scenery.x - left) * k) - drawn.anchors[scenery.sprite, 0] * times
+        y0 = np.rint((scenery.y - scenery.lift - top) * k)
+        y0 -= drawn.anchors[scenery.sprite, 1] * times
         w, h = drawn.sizes[scenery.sprite, 0] * times, drawn.sizes[scenery.sprite, 1] * times
         span = CHUNK * k
         overlapping = (x0 < span) & (x0 + w > 0) & (y0 < span) & (y0 + h > 0)
@@ -803,7 +875,8 @@ class PixelWorld:
             if seen is not None and scenery.behind_peaks[i]:
                 lift = float(scenery.lift[i])
                 foot = None if scenery.flat[i] else float(scenery.y[i] - top) - lift
-                pixels = _through_mist(pixels, (x, y), (seen, blow, k), lift, foot)
+                hidden = bool(scenery.wild[i])
+                pixels = _through_mist(pixels, (x, y), (seen, blow, k), lift, foot, hidden)
             _blend(canvas, pixels, x, y)
 
     def through_mist(self, px: float, py: float) -> tuple[float, float] | None:
@@ -819,7 +892,8 @@ class PixelWorld:
         sizes = self._sheet_sizes()
         left = scenery.x - sheet.anchors[sprite, 0]
         top = scenery.y - scenery.lift - sheet.anchors[sprite, 1]
-        over = scenery.behind_peaks & (left <= x) & (x < left + sizes[sprite, 0])
+        over = scenery.behind_peaks & ~scenery.wild
+        over &= (left <= x) & (x < left + sizes[sprite, 0])
         over &= (top <= y) & (y < top + sizes[sprite, 1])
         if not over.any():
             return None
@@ -940,16 +1014,17 @@ def _through_mist(
     ground: tuple[FloatArray, int, int],
     lift: float,
     foot: float | None,
+    hidden: bool = False,
 ) -> npt.NDArray[np.float32]:
     """A premultiplied RGBA sprite on ground lifted `lift` art pixels, with its top-left corner
-    at `corner` in a chunk's picture `k` pixels to an art pixel, misted (MIST) where raised
-    ground stands in front of it, the ground shown lying `seen` art pixels further down the map
-    in each pixel of a picture `blow` times coarser (`ground`: seen, blow and k). A sprite lying
-    flat is behind that ground where it lies more than HIDDEN_BEYOND further down than the sprite
-    is lifted; one standing on its `foot`, the row of the chunk its anchor shows at, in art
-    pixels, is behind it above its foot where it lies more than HIDDEN_BEYOND further down the
-    map than its foot, and below it lies flat, as what reaches in front of its foot lies on the
-    ground there."""
+    at `corner` in a chunk's picture `k` pixels to an art pixel, misted (MIST), or clear if it is
+    `hidden` there as trees and rocks are, where raised ground stands in front of it, the ground
+    shown lying `seen` art pixels further down the map in each pixel of a picture `blow` times
+    coarser (`ground`: seen, blow and k). A sprite lying flat is behind that ground where it lies
+    more than HIDDEN_BEYOND further down than the sprite is lifted; one standing on its `foot`,
+    the row of the chunk its anchor shows at, in art pixels, is behind it above its foot where it
+    lies more than HIDDEN_BEYOND further down the map than its foot, and below it lies flat, as
+    what reaches in front of its foot lies on the ground there."""
     seen, blow, k = ground
     x, y = corner
     h, w = sprite.shape[:2]
@@ -962,6 +1037,8 @@ def _through_mist(
     behind = seen[down[:, None], across[None, :]] > reach[:, None]
     if not behind.any():
         return sprite
+    if hidden:
+        return np.where(behind[..., None], np.float32(0), sprite)
     mist = np.array([*(np.array(MIST) / 255 * MIST_SHARE), 0.0], dtype=np.float32)
     keep = np.array([1 - MIST_SHARE] * 3 + [1.0], dtype=np.float32)
     misted = (sprite * keep + mist * sprite[..., 3:]) * MIST_SHOWS

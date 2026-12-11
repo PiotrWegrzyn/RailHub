@@ -55,6 +55,10 @@ DOUBLE_SPACING = 0.075
 # tracks as these lie from each other, close enough that two lines of it in cells beside each
 # other keep apart.
 QUADRUPLE_OUTER = 1.5 * DOUBLE_SPACING
+# How much further apart the tracks lie in the middle of a 60 degree bend, as a share of how far
+# apart they lie on the straight: there a long engine swings out over both sides of its track, and
+# on real railways too the tracks lie further apart round bends.
+BEND_WIDENING = 0.25
 BEND = 0.5
 # How far a rail may wander across the picture, in pixels it is shown at, and still count as
 # running straight across or down it, to be kept to one row or column of pixels (_crisp).
@@ -746,8 +750,19 @@ def _spread(width: TrackWidth, station: bool = False) -> float:
 
 
 def track_spread(piece: Track, station: bool = False) -> float:
-    """How far the middle of a piece's outer tracks lie from its middle, in cells."""
+    """How far the middle of a piece's outer tracks lie from its middle at its ends, in cells."""
     return _spread(piece.width, station)
+
+
+def bend_spread(piece: Track, grid: Grid, station: bool = False) -> float:
+    """How far the middle of a piece's outer tracks lie from its middle where they lie furthest,
+    in the middle of its bend, in cells."""
+    return _spread(piece.width, station) * _widened(piece, grid)
+
+
+def _widened(piece: Track, grid: Grid) -> float:
+    """How many times as far apart as on the straight a piece's tracks lie in the middle of it."""
+    return 1 + BEND_WIDENING * grid.track_turn(*piece.ends) / 60
 
 
 def _eased(share: float) -> float:
@@ -1859,7 +1874,8 @@ class TrackArt:
         track either side of its centre line, closing up to it at an end that runs into single
         track; quadruple track two either side, the inner pair DOUBLE_SPACING apart and the
         outer ones as far again beyond them, the outer ones closing up onto the inner where it
-        runs into double track and all onto the centre line where it runs into single. Where the
+        runs into double track and all onto the centre line where it runs into single. Round a
+        bend they draw further apart towards its middle (BEND_WIDENING). Where the
         piece branches off straighter track in its cell each of its tracks leaves from a track
         of that one going its way (`_branch_lanes`), and with `forks` from each of the others
         going its way too, crossing the tracks between, each turning out of it in one curve
@@ -1896,7 +1912,8 @@ class TrackArt:
             return self._profiles[piece]
         profile = None
         if not any(self._branch_lanes(piece, point) is not None for point in piece.ends):
-            full = _lane_sides(int(piece.width))
+            widened = _widened(piece, self.tile_map.grid)
+            full = [side * widened for side in _lane_sides(int(piece.width))]
             opening = 2.0
             if piece.width == TrackWidth.QUADRUPLE and self.constructions.station_at(piece.cell):
                 half = DOUBLE_SPACING / 2

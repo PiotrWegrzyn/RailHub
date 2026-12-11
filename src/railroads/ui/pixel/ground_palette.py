@@ -81,7 +81,7 @@ FIELD_STRIPES = 9
 # Which ways a field's rows and a grove's trees run on the ground, in radians: along one of the
 # two edges of the hex that meet behind the field, in step with the farmstead's wings there.
 ROW_TURNS = (math.pi / 6, 5 * math.pi / 6)
-# Crops other than wheat and maize grow along each stripe in FIELD_CLUMPS clumps a stripe's length,
+# Crops other than maize grow along each stripe in FIELD_CLUMPS clumps a stripe's length,
 # each a round mass of leaves CLUMP_ROUND times as long along the row as it is across it, its rim
 # ruffled by noise over CLUMP_RUFFLE cells.
 FIELD_CLUMPS = 7.0
@@ -89,38 +89,51 @@ CLUMP_ROUND = 3.08
 CLUMP_RUFFLE = 1 / 60
 
 
-# Groves of trees in rows over the ground of the cell: the ground, the trees, the colours of the
-# fruit some of them bear, how many rows a cell each way and how big each crown is; a `hedge` is
-# clipped into long rows of flat-topped hedges, as tea is, rather than grown into round crowns.
+# Orchards and plantations. Their plants are models standing on the ground like the trees of the
+# woods (railroads.ui.pixel.groves, drawn by railroads.ui.pixel.art.groves), the sprites whose names
+# start with `plant`: each `gap` art pixels from the six round it, out to `reach` art pixels from
+# the middle of the cell towards each of its edges, so they fill their fence evenly, and none where
+# it would hide the farmstead (FARMSTEAD_WIDE) behind it, `tall` art pixels up the picture. Trees
+# stand in staggered rows across the picture, each row in the gaps of the next, so every one shows;
+# what grows joined into rows, such as vines, runs along an edge of the hex (ROW_TURNS) on strips of
+# `soil`. The `ground` between them is laid thinly over the grass.
 @dataclass(frozen=True)
 class Grove:
+    plant: str
+    gap: float
+    reach: float
+    tall: float
     ground: RGB
-    tree: RGB
-    fruit: tuple[RGB, ...]
-    rows: int
-    crown: float
-    hedge: bool = False
+    soil: RGB | None = None
+
+    @property
+    def turn(self) -> float:
+        """Which way its rows run on the ground, in radians."""
+        return 0.0 if self.soil is None else ROW_TURNS[0]
+
+    @property
+    def pitch(self) -> float:
+        """How far apart its rows are, in cells."""
+        return self.gap * math.sqrt(3) / 2 / PIXEL_CELL_WIDTH
 
 
 GROVES: dict[BuildingKind, Grove] = {
-    BuildingKind.ORCHARD: Grove(
-        (146, 178, 84), (58, 104, 46), ((204, 60, 46), (226, 150, 52)), 6, 0.32
+    BuildingKind.ORCHARD: Grove("apple_tree", 4.3, 11.7, 1.9, (138, 168, 80)),
+    BuildingKind.DATE_PALMS: Grove("date_palm", 5.5, 11.1, 4.6, (150, 156, 82)),
+    BuildingKind.BANANAS: Grove("banana_plant", 3.8, 11.8, 1.7, (92, 112, 56)),
+    BuildingKind.ORANGE_FARM: Grove("orange_tree", 3.8, 11.8, 1.4, (150, 160, 84)),
+    BuildingKind.VINEYARD: Grove("vine_row", 2.6, 11.3, 0.4, (146, 152, 88), (136, 106, 72)),
+    BuildingKind.COFFEE_PLANTATION: Grove(
+        "coffee_row", 2.6, 11.3, 0.5, (110, 118, 62), (112, 76, 50)
     ),
-    BuildingKind.DATE_PALMS: Grove((214, 192, 134), (78, 122, 56), ((110, 62, 36),), 5, 0.3),
-    BuildingKind.BANANAS: Grove((76, 122, 50), (44, 100, 38), ((236, 206, 64),), 7, 0.4),
-    BuildingKind.ORANGE_FARM: Grove((150, 176, 84), (50, 104, 44), ((244, 142, 36),), 6, 0.36),
-    BuildingKind.VINEYARD: Grove((150, 150, 90), (70, 110, 50), ((104, 50, 124),), 8, 0.3),
-    BuildingKind.COFFEE_PLANTATION: Grove((96, 120, 62), (40, 86, 44), ((190, 52, 44),), 7, 0.36),
-    BuildingKind.RUBBER_PLANTATION: Grove((70, 104, 56), (36, 72, 40), ((226, 224, 210),), 5, 0.38),
-    BuildingKind.HOP_GARDEN: Grove((150, 140, 96), (72, 132, 50), ((170, 214, 110),), 7, 0.34),
-    BuildingKind.TEA_PLANTATION: Grove(
-        (128, 150, 80), (56, 120, 52), ((150, 196, 96),), 6, 0.3, hedge=True
-    ),
-    BuildingKind.COCOA_PLANTATION: Grove(
-        (104, 100, 58), (38, 80, 40), ((236, 192, 58), (224, 128, 40), (190, 54, 40)), 6, 0.4
-    ),
-    BuildingKind.SILK_FARM: Grove((146, 162, 88), (72, 128, 46), ((72, 30, 58),), 7, 0.34),
+    BuildingKind.RUBBER_PLANTATION: Grove("rubber_tree", 4.3, 11.7, 2.8, (78, 104, 56)),
+    BuildingKind.HOP_GARDEN: Grove("hop_row", 4.2, 11.0, 1.4, (146, 144, 90), (128, 100, 70)),
+    BuildingKind.TEA_PLANTATION: Grove("tea_row", 2.6, 11.3, 0.3, (126, 130, 74), (116, 88, 58)),
+    BuildingKind.COCOA_PLANTATION: Grove("cocoa_tree", 4.3, 11.7, 1.6, (104, 94, 56)),
+    BuildingKind.SILK_FARM: Grove("mulberry", 4.3, 11.7, 1.6, (140, 158, 84)),
 }
+# How far either side of the middle of its cell a farmstead stands and works in its yard, in cells.
+FARMSTEAD_WIDE = 0.25
 
 
 # Maize stands far taller than any other crop, in rows so dense they hide the soil. From above
@@ -182,11 +195,15 @@ COTTON_BOLLS = 4.4
 # from green to grey-green over FLAX_STEM_SCALE cells.
 PADDY_SKY_SCALE = 0.05
 FLAX_STEM_SCALE = 0.01
-# A hedge's clipped top is flushed with young leaves in patches over HEDGE_FLUSH_SCALE cells.
-HEDGE_FLUSH_SCALE = 0.02
 
 
-FIELD_KINDS = (BuildingKind.FARM, *CROP_ROWS, *GROVES)
+# What fills its cell with a field, its farmstead standing at the back of it: farms, whose wheat is a
+# model standing on the ground (railroads.ui.pixel.wheat), and what the ground paints, crops in rows
+# and the floor of groves. Crops fill the fence round their cell, out to CROPS_REACH cells from its
+# middle towards each edge (railroads.ui.pixel.art.fences.FENCE_INSET).
+PAINTED_FIELDS = (*CROP_ROWS, *GROVES)
+FIELD_KINDS = (BuildingKind.FARM, *PAINTED_FIELDS)
+CROPS_REACH = 0.415
 
 
 # The colour of each deposit's ore, in the order of Deposit, shown in the rocks marking it.
@@ -268,52 +285,35 @@ WARP_FINE = 0.12
 WARP_BROAD = 0.3
 
 
-# Farms grow wheat, which is what they make; other crops grow in rows (CROP_ROWS) over soil.
+# The soil crops grow over in their rows (CROP_ROWS).
 SOIL = np.array((128, 88, 54), dtype=np.float32)
 SOIL_DARK = np.array((100, 68, 42), dtype=np.float32)
-WHEAT = np.array((218, 184, 86), dtype=np.float32)
-WHEAT_DARK = np.array((200, 166, 72), dtype=np.float32)
-WHEAT_LIGHT = np.array((238, 210, 116), dtype=np.float32)
-WHEAT_EARS = np.array((170, 134, 54), dtype=np.float32)
-# One farm in EASTER_EGG_ODDS (railroads.ui.building_spots) has crop circles flattened into the
-# wheat round the open middle of its field: circles and rings, each (how far along a path through
-# the middle its own middle lies, its inside radius, its outside radius), joined by paths (from,
-# to, half width) along it, in cells, the path turned from straight across the field by up to
-# CIRCLES_TURN radians either way from farm to farm. The flattened wheat is paler, its stalks
-# swirled round each circle's middle in SWIRL_SPOKES streaks twisting SWIRL_TWIST radians a cell
-# out and combed along each path, and the wheat standing round it casts a shadow FLAT_SHADOW
-# cells into it on the side towards the light.
-CROP_CIRCLES = (
-    (0.0, 0.0, 0.11),
-    (0.0, 0.15, 0.18),
-    (0.29, 0.0, 0.05),
-    (0.4, 0.0, 0.03),
-    (-0.31, 0.0, 0.016),
-    (-0.31, 0.034, 0.054),
-)
-CROP_PATHS = ((0.1, 0.4, 0.016), (-0.31, -0.1, 0.016))
-CIRCLES_TURN = 0.4
-FLAT_WHEAT = np.array((248, 234, 178), dtype=np.float32)
-SWIRL_SPOKES = 14
-SWIRL_TWIST = 120.0
-FLAT_SHADOW = 0.016
-# In one maize field in EASTER_EGG_ODDS a flying saucer hovers over its open middle and has
-# pressed a disc of maize SAUCER_CIRCLE cells in radius flat, swirled like crop circles. The maize
+# In one maize field in EASTER_EGG_ODDS (railroads.ui.building_spots) a flying saucer hovers over its
+# open middle and has pressed a disc of maize SAUCER_CIRCLE cells in radius flat, its stalks swirled
+# round the middle in SWIRL_SPOKES streaks twisting SWIRL_TWIST radians a cell out. The maize
 # standing round it is MAIZE_HIGH cells tall as it shows on the ground: its side shows behind the
 # disc and its tops hide the front of it.
 SAUCER_CIRCLE = 0.18
 FLAT_MAIZE = np.array((192, 188, 106), dtype=np.float32)
 MAIZE_HIGH = 0.08
+SWIRL_SPOKES = 14
+SWIRL_TWIST = 120.0
 # Fields are ploughed into the ground rather than laid on it: their colours are
 # FIELD_SATURATION as strong, and they fade into the grass over FIELD_FEATHER art pixels at an
 # edge frayed by noise FIELD_FRAY art pixels deep over FIELD_FRAY_SIZE cells. A grove's own
-# ground covers the grass GROVE_FLOOR fully, and its trees' shadows GROVE_SHADOW.
+# ground covers the grass GROVE_FLOOR fully out to GROVE_MARGIN cells past its outer rows, fading
+# over GROVE_SOFT cells at an edge frayed by up to GROVE_FRAY cells, and the soil its rows stand on
+# GROVE_SOIL fully, in strips STRIP of the way from row to row across.
 FIELD_SATURATION = 0.88
 FIELD_FEATHER = 2
 FIELD_FRAY = 2.0
 FIELD_FRAY_SIZE = 0.08
 GROVE_FLOOR = 0.45
-GROVE_SHADOW = 0.4
+GROVE_MARGIN = 0.034
+GROVE_SOFT = 0.02
+GROVE_FRAY = 0.03
+GROVE_SOIL = 0.8
+STRIP = 0.62
 
 
 # A tuft of grass in a 6 by 6 block: three blades, in a TUFT_SHARE of the blocks on grassy land.
@@ -352,7 +352,9 @@ MUD = ((0.0, (52, 42, 30)), (0.5, (76, 62, 44)), (1.0, (102, 86, 62)))
 SAND_FLAT = ((0.0, (166, 140, 98)), (0.5, (202, 178, 130)), (1.0, (228, 210, 162)))
 SAND_RIPPLED = ((0.0, (150, 122, 84)), (0.5, (186, 158, 112)), (1.0, (216, 192, 146)))
 GRAVEL = ((0.0, (128, 98, 74)), (0.5, (160, 126, 96)), (1.0, (190, 158, 124)))
-# Each grassland: its short grass, its rough grass and its bare patches.
+# Each grassland: its short grass, its rough grass and its bare patches, which lie where noise
+# over BARE_PATCHES[0] cells, seeded by the other, is high.
+BARE_PATCHES = (0.45, 82)
 GRASSES = {
     "meadow": (PASTURE, ROUGH, DRY),
     "savanna": (GOLDEN, DAMP, EARTH),
@@ -364,100 +366,24 @@ GRASSES = {
 # Dunes in the desert catch the light this much more for the way they face it.
 DUNE_LIGHT = 0.11
 DUNE_STEP = 0.02
-# Woods are drawn as a canopy seen from above (Ground.canopy), lit the way the mountains are
-# (railroads.ui.pixel.relief): crowns about CROWN_GAP art pixels apart, each a dome CROWN_SIZE
-# art pixels across at most, conifers in their own darker greens, the roof they make rolling
-# gently in broad swells, the whole brightened on slopes facing CROWN_LIGHT and tinted cool in
-# its shade. Their edge follows the forest cells but frays, curving round clearings where
-# something is built; their lower edge shows the dark side of the trees, and they throw a cool
-# shadow on the ground beside them.
+# Where woods are, model trees stand (railroads.ui.pixel.woods) on a floor of their own
+# (Ground.woods_floor): leaf litter and undergrowth, needles and moss in the taiga and dark and wet
+# in the jungle, blotched lighter and darker by LITTER over about LITTER_SIZE cells. Its edge
+# follows the forest cells but frays, curving round clearings where something is built: from where
+# the woods cover FLOOR_FROM of the ground round a point, give or take FLOOR_FRAY over about
+# FLOOR_FRAY_SIZE cells, it covers the ground by FLOOR_GAIN of what is past that, FLOOR_COVER at
+# most.
 WOODS = (Biome.FOREST, Biome.TAIGA, Biome.JUNGLE)
-CROWN_GAP = 4.4
-CROWN_SIZE = (2.2, 1.8)
-CROWN_LIGHT = np.array((-0.75, -0.5, 0.6)) / math.hypot(0.75, 0.5, 0.6)
-CANOPY_SWELL = 0.7
-CANOPY_SWELL_SIZE = 0.6
-CROWN_SLOPES = 0.15
-# Woods differ from stand to stand, so no two look alike: old stands of big crowns grown into
-# each other and young ones of small crowns with gaps between (by noise over STAND_SPAN art
-# pixels, crowns from YOUNG to OLD times their size), thin patches where up to THINNED of the
-# crowns are missing (over THIN_SPAN art pixels), stands of conifers among broadleaved trees
-# (over CONIFER_STANDS cells), and their greens turning darker or more golden over REGION_SPAN
-# cells, by these tints.
-STAND_SPAN = 110.0
-YOUNG, OLD = 0.7, 1.25
-THIN_SPAN = 70.0
-THINNED = 0.7
-CONIFER_STANDS = 1.3
-REGION_SPAN = 2.2
-DARK_GREENS = np.array((0.8, 0.9, 0.94), dtype=np.float32)
-GOLDEN_GREENS = np.array((1.14, 1.06, 0.84), dtype=np.float32)
-# How far round towards their rims crowns curve, how dark the hollows between them are, how
-# fine the grain of their leaves, how far in from its edge a crown shows a dark rim and how
-# dark, and from where and how much brighter the tops catching the light most are.
-CROWN_ROUND = 0.9
-CROWN_DEPTH = 0.5
-LEAF_GRAIN = 0.04
-LUMPS = 0.5
-CROWN_RIM = (0.2, 0.7)
-CROWN_SHINE = (0.85, 0.3)
-# The darkest crowns get, as a share of their colour in full light.
-CROWN_DARKEST = 0.32
-CROWN_TONES = 0.5
-# How many art pixels above and left of a block the woods are worked out, for their shadow.
-CANOPY_REACH = 4
-CONIFER_CROWNS = np.array([(58, 86, 58), (64, 90, 56)], dtype=np.float32)
-LEAFY_CROWNS = np.array([(80, 108, 54), (90, 114, 56)], dtype=np.float32)
-# Jungle grows broadleaved crowns in deeper, bluer greens, from the dark of the lower storey to
-# the light of the giants standing over it, and palms among them: PALMS[0] of its crowns where
-# few stand and PALMS[1] in their stands (the same stands conifers keep to elsewhere), in yellower
-# greens. Drawn finer, a palm is a star of PALM_FRONDS fronds, each PALM_FROND of the crown wide
-# at its widest, its leaflets PALM_LEAFLETS art pixels apart.
-JUNGLE_CROWNS = np.array([(38, 82, 46), (120, 170, 78)], dtype=np.float32)
-PALM_CROWNS = np.array([(86, 130, 54), (108, 146, 62)], dtype=np.float32)
-PALMS = (0.05, 0.5)
-PALM_FRONDS = 6
-PALM_FROND = 0.22
-PALM_LEAFLETS = 0.45
-WOODS_FLOOR = np.array((54, 70, 40), dtype=np.float32)
-# The floor between the crowns of the taiga, of needles and moss, and of the jungle, dark and wet;
-# and how much deeper the jungle's shade and brighter its lit crowns are, for it stands taller
-# and in more storeys than other woods.
-TAIGA_FLOOR = np.array((62, 70, 54), dtype=np.float32)
-JUNGLE_FLOOR = np.array((24, 38, 24), dtype=np.float32)
-JUNGLE_RELIEF = 1.7
-WOODS_SIDE = 0.7
-EDGE_SHADOW = 0.28
-# How far right and down of the crowns their shadow falls, in art pixels.
-SHADOW_REACH = (2, 3)
-SHADOW_COLOUR = np.array((18, 26, 46), dtype=np.float32)
-# Drawn two or more pixels to an art pixel, woods show more: broadleaved crowns heaped from
-# clumps of leaves about CLUMP_GAP art pixels apart, CLUMP_SIZE of that wide, each lit on its
-# own by CLUMP_LIGHT, their outline scalloped by CLUMP_EDGE, with dark hollows between them where
-# the crown is lower than HOLLOWS, showing BRANCHES branches; conifers as stars of CONIFER_POINTS
-# drooping points, CONIFER_SLIM as wide as a broadleaved crown, in CONIFER_TIERS tiers. Crowns
-# reach up to OVERHANG art pixels past the woods' edge on their own round outline, the trunks of
-# the front row show below them, TRUNK_LENGTH art pixels long, and their shadow fades at its
-# edge.
-CLUMP_GAP = 1.5
-CLUMP_SIZE = (0.62, 0.3)
-CLUMP_LIGHT = 0.5
-CLUMP_EDGE = 0.35
-HOLLOWS = 0.4
-HOLLOW_DARK = 0.5
-BRANCHES = 6
-BRANCH_WIDTH = 0.28
-BRANCH = np.array((74, 58, 40), dtype=np.float32)
-CONIFER_POINTS = 9
-CONIFER_SLIM = 1.05
-CONIFER_TIERS = 3.0
-OVERHANG = 3
-TRUNK_LENGTH = (1.0, 1.4)
-TRUNK_HALF = 0.5
-TRUNK_BELOW = 5
-TRUNK_BARK = np.array((88, 66, 46), dtype=np.float32)
-SHADOW_SOFT = 3.0
-FLOOR_FROM = 0.8
+WOODS_FLOOR = np.array((58, 70, 40), dtype=np.float32)
+TAIGA_FLOOR = np.array((62, 66, 50), dtype=np.float32)
+JUNGLE_FLOOR = np.array((30, 46, 28), dtype=np.float32)
+LITTER = 0.7
+LITTER_SIZE = 0.09
+FLOOR_FROM = 0.3
+FLOOR_FRAY = 0.5
+FLOOR_FRAY_SIZE = 0.12
+FLOOR_GAIN = 2.2
+FLOOR_COVER = 0.92
 # How mountainous ground may be before woods give way to the mountain's own bare slopes, and how
 # far below that a bound on it (Elevation.most) must stay to show none of the woods are bare.
 BARE_ABOVE = 0.3
@@ -520,20 +446,41 @@ FELLED_PATCH = 1.6
 FELLED_EDGE = 0.55
 # What grows from the land (fields, farms, groves, mines, pits, quarries, wells, logging
 # camps, fisheries) keeps its cell's own ground; everything else gets cobbled roads
-# (railroads.ui.pixel.town_roads): setts ROAD_HALF cells either side of the road's line, a kerb
-# ROAD_KERB of it at its sides, cobbles an art pixel each way laid half a cobble along each row,
-# each its own shade, joints ROAD_JOINT of an art pixel wide once cobbles are big enough; its edge
-# wavers by ROAD_WAVER cells with noise of ROAD_WAVER_SIZE cells and softens over ROAD_SOFT.
+# (railroads.ui.pixel.town_roads): setts ROAD_HALF cells either side of the road's line, between
+# kerbs of rough stones; its edge wavers by ROAD_WAVER cells with noise of ROAD_WAVER_SIZE cells.
+# A track's edge softens over ROAD_SOFT.
 GROWN_FROM_LAND = frozenset(kind for kind in MAKES if kind not in RECIPES)
-ROAD_SETTS = np.array((158, 150, 134), dtype=np.float32)
+ROAD_SETTS = np.array((182, 173, 154), dtype=np.float32)
 # The setts of streets (railroads.ui.pixel.road_surfaces.STREET): darker granite, which their
 # light kerbs and flagged pavements frame.
-STREET_SETTS = np.array((118, 116, 112), dtype=np.float32)
-ROAD_KERB_COLOUR = np.array((116, 108, 94), dtype=np.float32)
+STREET_SETTS = np.array((140, 137, 132), dtype=np.float32)
+ROAD_KERB_COLOUR = np.array((138, 129, 112), dtype=np.float32)
 ROAD_HALF = 0.06
-ROAD_KERB = 0.012
 ROAD_SOFT = 0.008
-ROAD_JOINT = 0.16
+# Setts are laid in courses across the road, stones SETT metres along and across it, as big as
+# those of the squares (railroads.ui.pixel.art.fillers.STREET_SETT), each half a stone on from the
+# course before, its own shade by up to SETT_TONES and a touch warmer or cooler, domed so the
+# edges facing the light from the upper left catch it, in joints SETT_JOINT metres wide
+# SETT_GAP as bright. Where a metre takes fewer than SETT_SHOWS[0] pixels the road is one plain
+# colour as bright as they are together, SETT_MEAN, the stones showing in full from SETT_SHOWS[1].
+SETT = (1.4, 1.0)
+SETT_TONES = (0.84, 0.26)
+SETT_JOINT = 0.2
+SETT_GAP = 0.52
+SETT_MEAN = 0.82
+SETT_SHOWS = (2.6, 5.0)
+# Where the light comes from over the ground, as a way across the plane.
+SETT_LIGHT = (-0.6, -0.8)
+# How long the stones of a cobbled road's kerb are, in metres; they are KERB_WIDE wide.
+KERB_LONG = 1.5
+# A paved road crosses a minor river on a bridge, between parapets PARAPET_WIDE metres wide of
+# blocks PARAPET_BLOCK metres long, its shadow BRIDGE_SHADE deep fading over BRIDGE_SHADOW metres
+# of the water on the side away from the light.
+PARAPET = np.array((186, 178, 160), dtype=np.float32)
+PARAPET_WIDE = 1.0
+PARAPET_BLOCK = 1.8
+BRIDGE_SHADE = 0.45
+BRIDGE_SHADOW = 2.6
 ROAD_WAVER = 0.02
 ROAD_WAVER_SIZE = 0.08
 # How far past the line of a road its cobbles, tracks or pavements may reach in the picture, in

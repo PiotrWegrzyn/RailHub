@@ -26,6 +26,7 @@ from collections.abc import Sequence
 from itertools import pairwise
 
 from railroads.ui.pixel.art.aircraft import (
+    AIR_MIDDLE,
     AIR_SITE,
     Facet,
     _air_block,
@@ -38,7 +39,7 @@ from railroads.ui.pixel.art.arms_and_rails import _clock, _rod3
 from railroads.ui.pixel.art.bakeries import _figure, _wheel
 from railroads.ui.pixel.art.grounds import lay_ground
 from railroads.ui.pixel.art.homes import Face, _ledge, _pane, _rod
-from railroads.ui.pixel.art.painter import RGB, WHITEWASH, WINDOW, Painter, Sprite, shade
+from railroads.ui.pixel.art.painter import RGB, WHITEWASH, WINDOW, Painter, Sprite, along_hex, shade
 from railroads.ui.pixel.art.parts import BEAST, METRE, SCALE, _bar, _legs
 from railroads.ui.pixel.art.provisions import CHURN, DAIRY_BLUE, HIDE, MILK, PATCH
 from railroads.ui.pixel.art.tofu_and_fish import (
@@ -135,7 +136,8 @@ def _mdt_hex(inset: float = 0.0) -> list[tuple[float, float]]:
         (-half, top / 2),
         (-half, -top / 2),
     ]
-    return [(22.5 + (x / M + 2 * y / M) / 2, 22.5 + (x / M - 2 * y / M) / 2) for x, y in corners]
+    site = [(22.5 + (x / M + 2 * y / M) / 2, 22.5 + (x / M - 2 * y / M) / 2) for x, y in corners]
+    return along_hex(site, AIR_MIDDLE)
 
 
 def _mdt_within(

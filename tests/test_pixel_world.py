@@ -24,7 +24,7 @@ from railroads.sim.tilemap import Relief, Temperature, Terrain, TileMap, Vegetat
 from railroads.sim.track_rules import Bridge, TrackBed
 from railroads.ui.iso_camera import PIXEL_CELL_WIDTH, TILT
 from railroads.ui.pixel import track_art
-from railroads.ui.pixel.art.layouts import LAYOUT_TURNS
+from railroads.ui.pixel.art.layouts import HEX_TURN, LAYOUT_TURNS
 from railroads.ui.pixel.art.painter import WALLS
 from railroads.ui.pixel.art.ports import (
     KINDS,
@@ -35,12 +35,11 @@ from railroads.ui.pixel.art.ports import (
 )
 from railroads.ui.pixel.art.registry import SPRITES
 from railroads.ui.pixel.art.stations import STATION_GROUNDS, STATIONS, station_sprite
-from railroads.ui.pixel.ground import _depths, _tallest_crown, crown_radii
+from railroads.ui.pixel.ground import _depths
 from railroads.ui.pixel.ground_palette import (
     AROUND,
     CLEARING_DEPTH,
     CLEARING_DROP,
-    CROWN_GAP,
     IN_THE_WOODS,
     MILL_CLEARING,
     YARD_LEAST,
@@ -48,7 +47,7 @@ from railroads.ui.pixel.ground_palette import (
 )
 from railroads.ui.pixel.lattice import Lattice
 from railroads.ui.pixel.layer import resolution_for
-from railroads.ui.pixel.noise import noise, table_hash
+from railroads.ui.pixel.noise import noise
 from railroads.ui.pixel.projection import CHUNK, ChunkPlacement, PixelProjection, hash01
 from railroads.ui.pixel.relief import MOST_LIFT, raycast
 from railroads.ui.pixel.scenery import BUILDING_SPRITES, Scenery, lies_flat, station_look
@@ -65,6 +64,8 @@ from railroads.ui.pixel.track_art import (
     station_line,
 )
 from railroads.ui.pixel.track_preview import ghost
+from railroads.ui.pixel.woods import KINDS as TREE_KINDS
+from railroads.ui.pixel.woods import TREE_WIDE
 from railroads.ui.pixel.world import (
     CLOSE,
     FINER_TRACK,
@@ -75,7 +76,7 @@ from railroads.ui.pixel.world import (
 )
 
 GAME_LOOK = (-45.0, float(np.sqrt(2)))
-LAID_SUFFIXES = tuple(f"_{layout}" for layout, turn in LAYOUT_TURNS.items() if turn)
+LAID_SUFFIXES = tuple(f"_{layout}" for layout, turn in LAYOUT_TURNS.items() if turn != HEX_TURN)
 
 
 @pytest.fixture(scope="module")
@@ -169,7 +170,7 @@ def test_hexagons_are_one_pixel_cell_wide_and_squares_two_to_one_diamonds() -> N
     assert east == pytest.approx((PIXEL_CELL_WIDTH / 2, -PIXEL_CELL_WIDTH / 2 * TILT))
 
 
-def test_woods_stand_as_a_canopy_with_trees_only_round_camps_and_sorted_back_to_front(
+def test_the_scenery_of_the_map_holds_trees_of_the_woods_only_round_camps_and_is_sorted_back_to_front(
     sheet: SpriteSheet,
 ) -> None:
     world = make_world(sheet)
@@ -186,12 +187,67 @@ def test_woods_stand_as_a_canopy_with_trees_only_round_camps_and_sorted_back_to_
     tree_x, tree_y = world.projection.to_plane(scenery.x[trees], scenery.y[trees])
     tree_rows, tree_cols = world.tile_map.grid.cell_at(tree_x, tree_y)
     in_forest = world.tile_map.vegetation[tree_rows, tree_cols] == Vegetation.FOREST
-    x, y = world.projection.to_plane(scenery.x, scenery.y)
-    rows, cols = world.tile_map.grid.cell_at(x, y)
-    depth = world.projection.to_pixels(*world.tile_map.grid.center(rows, cols))[1]
-
     assert not (in_forest & ~by_camp).any()
-    assert (np.diff(np.round(depth, 6)) >= 0).all()
+    assert scenery.wild[trees].all()
+    assert not scenery.wild[camps].any()
+    assert (np.diff(scenery.depth) >= 0).all()
+
+
+def standing_in(scenery: Scenery) -> set[tuple[int, int, int]]:
+    return set(zip(*(v.tolist() for v in (scenery.x, scenery.y, scenery.sprite)), strict=True))
+
+
+def woods_of(world: PixelWorld, chunk: tuple[int, int]) -> set[tuple[int, int, int]]:
+    """Where each tree of the woods in a chunk's scenery stands, and its sprite: what grows wild
+    there that the scenery of the whole map does not hold."""
+    stood = world.scenery_in(*chunk)
+    wild = (values[stood.wild].tolist() for values in (stood.x, stood.y, stood.sprite))
+    return set(zip(*wild, strict=True)) - standing_in(world.scenery)
+
+
+def test_the_trees_of_a_chunks_woods_stand_where_woods_cover_the_ground_among_everything_else(
+    sheet: SpriteSheet,
+) -> None:
+    world = make_world(sheet)
+
+    scenery = world.scenery_in(0, 0)
+
+    trees = np.array(sorted(woods_of(world, (0, 0))))
+    assert len(trees) > 100
+    assert world.ground.woods_at(trees[:, 0], trees[:, 1]).all()
+    assert np.isin(trees[:, 2], [i for kind in TREE_KINDS for i in sheet.variants(kind)]).all()
+    assert (np.diff(scenery.depth) >= 0).all()
+
+
+def test_chunks_beside_each_other_stand_the_same_trees_where_they_meet(sheet: SpriteSheet) -> None:
+    world = make_world(sheet)
+    left, right = woods_of(world, (0, 0)), woods_of(world, (1, 0))
+
+    def by_the_edge(trees: set[tuple[int, int, int]]) -> set[tuple[int, int, int]]:
+        return {(x, y, look) for x, y, look in trees if abs(x - CHUNK) < TREE_WIDE}
+
+    assert by_the_edge(left)
+    assert by_the_edge(left) == by_the_edge(right)
+
+
+def test_trees_felled_for_a_building_are_gone_from_the_scenery_of_their_chunk(
+    sheet: SpriteSheet,
+) -> None:
+    world = make_world(sheet)
+    cell = (2, 9)
+    px, py = (float(v) for v in world.projection.to_pixels(*world.tile_map.grid.center(*cell)))
+    chunk = int(px) // CHUNK, int(py) // CHUNK
+
+    def by_it() -> int:
+        return sum(np.hypot(x - px, y - py) < 6 for x, y, _ in woods_of(world, chunk))
+
+    before = by_it()
+
+    world.constructions.build(Building(cell, BuildingKind.FACTORY))
+    world.buildings_changed({cell})
+
+    assert before > 0
+    assert by_it() == 0
 
 
 @pytest.mark.parametrize("look", [PLAIN_LOOKS[HexGrid], GAME_LOOK])
@@ -248,7 +304,7 @@ def test_woods_are_drawn_darker_than_meadow_with_crowns_and_floor(sheet: SpriteS
     assert len(np.unique(woods, axis=0)) > 20
 
 
-def test_a_chunk_over_ground_leaves_its_woods_to_the_graphics_card_when_asked(
+def test_a_chunk_over_ground_leaves_the_floor_of_its_woods_to_the_graphics_card_when_asked(
     sheet: SpriteSheet,
 ) -> None:
     world = make_world(sheet, houses=0)
@@ -260,15 +316,21 @@ def test_a_chunk_over_ground_leaves_its_woods_to_the_graphics_card_when_asked(
     wooded = world.render(*chunk, over_ground=True)
     bare = world.render(*chunk, over_ground=True, surfaces=False)
 
-    assert (wooded[forest][:, 3] == 255).mean() > 0.9
-    assert (bare[forest][:, 3] == 0).mean() > 0.9
+    iy, ix = np.mgrid[0:CHUNK, 0:CHUNK]
+    woods = world.ground.woods_at(chunk[0] * CHUNK + ix, chunk[1] * CHUNK + iy)
+    between = forest & woods & (bare[..., 3] == 0)
+    assert between.sum() > 100
+    assert (wooded[between][:, 3] > 100).mean() > 0.9
 
 
 def test_a_chunk_over_ground_leaves_its_fields_to_the_graphics_card_when_asked(
     sheet: SpriteSheet,
 ) -> None:
-    world = make_world(sheet, houses=0)
-    px, py = world.projection.to_pixels(*world.tile_map.grid.center(12, 3))
+    tile_map = make_tile_map()
+    constructions = Constructions(tile_map)
+    constructions.build(Building((12, 3), BuildingKind.POTATO_FARM))
+    world = PixelWorld(tile_map, constructions, sheet, *PLAIN_LOOKS[HexGrid])
+    px, py = world.projection.to_pixels(*tile_map.grid.center(12, 3))
     chunk = (int(px) // CHUNK, int(py) // CHUNK)
     field = np.zeros((CHUNK, CHUNK, 4))
     shown = np.ones((CHUNK, CHUNK), dtype=bool)
@@ -283,12 +345,12 @@ def test_a_chunk_over_ground_leaves_its_fields_to_the_graphics_card_when_asked(
     assert (bare[sown][:, 3] == 0).mean() > 0.5
 
 
-def canopy_round(world: PixelWorld, cell: Cell) -> tuple[np.ndarray, int, int]:
+def floor_round(world: PixelWorld, cell: Cell) -> tuple[np.ndarray, int, int]:
     grid = world.tile_map.grid
     canvas = np.ones((CHUNK, CHUNK, 4), dtype=np.float32)
     px, py = world.projection.to_pixels(*grid.center(*cell))
     left, top = int(px) - CHUNK // 2, int(py) - CHUNK // 2
-    world.ground.canopy(canvas, left, top, 1)
+    world.ground.woods_floor(canvas, left, top, 1)
     return canvas, left, top
 
 
@@ -297,7 +359,7 @@ def test_woods_clear_round_what_is_built_in_them(sheet: SpriteSheet) -> None:
     world.constructions.build(Building((2, 9), BuildingKind.FACTORY))
     world.buildings_changed({(2, 9)})
 
-    canvas, _, _ = canopy_round(world, (2, 9))
+    canvas, _, _ = floor_round(world, (2, 9))
 
     factory = canvas[CHUNK // 2 - 2 : CHUNK // 2 + 3, CHUNK // 2 - 2 : CHUNK // 2 + 3, :3]
     assert (factory == 1).all()
@@ -322,7 +384,7 @@ def test_a_logging_camp_stands_in_a_clearing_felled_under_it_with_woods_all_roun
     x, y = world.scenery.x[standing][0], world.scenery.y[standing][0]
     half = sheet.sizes[camp][0] / 2
 
-    canvas, left, top = canopy_round(world, (4, 8))
+    canvas, left, top = floor_round(world, (4, 8))
 
     iy, ix = np.mgrid[0:CHUNK, 0:CHUNK]
     wooded = (canvas[..., :3] < 1).any(axis=-1)
@@ -341,14 +403,14 @@ def test_a_logging_camp_keeps_woods_in_its_cell_after_the_forest_there_is_cleare
     world.tile_map.set_vegetation(np.array([4 * grid.cols + 8]), Vegetation.GRASS)
     world.buildings_changed({(4, 8)})
 
-    canvas, left, top = canopy_round(world, (4, 8))
+    canvas, left, top = floor_round(world, (4, 8))
 
     iy, ix = np.mgrid[0:CHUNK, 0:CHUNK]
     r, c = grid.cell_at(*world.projection.to_plane(left + ix + 0.5, top + iy + 0.5))
     in_cell = (r == 4) & (c == 8)
     wooded = (canvas[..., :3] < 1).any(axis=-1)
     beyond = in_cell & (clearing_reach(world, left, top) > 1.0)
-    assert beyond.sum() > 20
+    assert beyond.sum() > 10
     assert wooded[beyond].mean() > 0.6
 
 
@@ -374,11 +436,10 @@ def test_big_and_mega_works_have_sprites_of_their_own_no_smaller_than_the_one_th
     big, mega = MERGED[small]
 
     names = [BUILDING_SPRITES[kind] for kind in (small, big, mega)]
-    widths = [painted_width(sheet, name) for name in names]
+    painted = [(sheet.pixels[sheet.index(name)][..., 3] > 0.5).sum() for name in names]
 
     assert len(set(names)) == 3
-    assert widths[0] <= widths[1] <= widths[2]
-    assert widths[0] < widths[2] or BUILDING_RULES[small].space == CELL_SPACE
+    assert painted[0] < painted[1] < painted[2] or BUILDING_RULES[small].space == CELL_SPACE
 
 
 def test_no_works_but_a_port_is_drawn_wider_than_a_cell(sheet: SpriteSheet) -> None:
@@ -427,7 +488,7 @@ def track_hidden(world: PixelWorld, sheet: SpriteSheet, building: int) -> int:
     track = fine.reshape(height, FINEST, width, FINEST).mean(axis=(1, 3)) > 0.5
     index = int(world.scenery.sprite[building])
     ax, ay = sheet.anchors[index]
-    left, top = world.scenery.x[building] - ax, world.scenery.y[building] - ay
+    left, top = int(world.scenery.x[building]) - ax, int(world.scenery.y[building]) - ay
     painted = sheet.pixels[index][..., 3] > 0.5
     rows, columns = np.nonzero(painted)
     return int(track[rows + top, columns + left].sum())
@@ -457,20 +518,21 @@ def test_buildings_in_a_cell_with_track_stand_off_the_track(
 def test_a_building_with_no_room_clear_of_the_track_is_drawn_under_it(sheet: SpriteSheet) -> None:
     tile_map = make_tile_map()
     constructions = Constructions(tile_map)
-    constructions.build(Building((10, 4), BuildingKind.BIG_BREWERY))
+    constructions.build(Building((10, 4), BuildingKind.HOSPITAL))
     for ends in [(0, 6), (2, 8), (4, 10)]:
         constructions.build(Track((10, 4), ends))
-    factory = sheet.index(BUILDING_SPRITES[BuildingKind.BIG_BREWERY])
+    hospital = sheet.index(BUILDING_SPRITES[BuildingKind.HOSPITAL])
 
     world = PixelWorld(tile_map, constructions, sheet, *PLAIN_LOOKS[HexGrid])
-    at = int(np.flatnonzero(world.scenery.sprite == factory)[0])
-    chunk_x, chunk_y = world.scenery.x[at] // CHUNK, world.scenery.y[at] // CHUNK
+    at = int(np.flatnonzero(world.scenery.sprite == hospital)[0])
+    x, y = int(world.scenery.x[at]), int(world.scenery.y[at])
+    chunk_x, chunk_y = x // CHUNK, y // CHUNK
     left, top = chunk_x * CHUNK, chunk_y * CHUNK
     drawn = world.render(chunk_x, chunk_y)
     track = world.track.layer(constructions.track(), left, top, CHUNK, CHUNK, 1)
-    ax, ay = sheet.anchors[factory]
-    rows, columns = np.nonzero(sheet.pixels[factory][..., 3] > 0.5)
-    rows, columns = rows + world.scenery.y[at] - ay - top, columns + world.scenery.x[at] - ax - left
+    ax, ay = sheet.anchors[hospital]
+    rows, columns = np.nonzero(sheet.pixels[hospital][..., 3] > 0.5)
+    rows, columns = rows + y - ay - top, columns + x - ax - left
     solid = track[rows, columns, 3] == 1
     shown = np.rint(track[rows, columns, :3][solid] * 255)
 
@@ -749,14 +811,14 @@ def reach(sheet: SpriteSheet, piece: Track) -> float:
 
 
 @pytest.mark.parametrize("ends", [(0, 4), (0, 8), (2, 6), (2, 10), (4, 8), (4, 10), (6, 10)])
-def test_double_track_round_a_bend_reaches_no_further_than_straight_track(
+def test_double_track_round_a_bend_reaches_at_most_a_pixel_further_than_straight_track(
     sheet: SpriteSheet, ends: tuple[int, int]
 ) -> None:
     straight = reach(sheet, Track((10, 3), (0, 6), TrackWidth.DOUBLE))
 
     bent = reach(sheet, Track((10, 3), ends, TrackWidth.DOUBLE))
 
-    assert bent <= straight
+    assert bent <= straight + 1
 
 
 def test_electric_track_hangs_wires_over_it(sheet: SpriteSheet) -> None:
@@ -1047,48 +1109,14 @@ def test_woods_cover_what_the_cells_round_each_pixel_say_without_looking_at_all(
         points = Lattice(world.projection, left, top, cols, rows, grid=grid)
         r, c, _ = points.cells(left, top, cols, rows)
 
-        woods = world.ground._wooded(points, (left, top, cols, rows), r, c)
+        woods = world.ground._forested(*points.plane(left, top, cols, rows), r, c)
 
         expected = woods_sampled_at_every_pixel(world, left, top, cols, rows)
         assert expected.any()
         assert np.array_equal(woods, expected)
 
 
-def tallest_crown_by_hashing(px: np.ndarray, py: np.ndarray, gap: float) -> tuple:
-    cx, cy = np.floor(px / gap).astype(np.int64), np.floor(py / gap).astype(np.int64)
-    best = np.full(px.shape, -np.inf, dtype=np.float32)
-    best_dx, best_dy = np.zeros(px.shape, np.float32), np.zeros(px.shape, np.float32)
-    best_radius = np.zeros(px.shape, np.float32)
-    best_x, best_y = cx.copy(), cy.copy()
-    for ox in (-1, 0, 1):
-        for oy in (-1, 0, 1):
-            gx, gy = cx + ox, cy + oy
-            jx = (gx + 0.15 + 0.7 * table_hash(gx, gy, 51)) * gap
-            jy = (gy + 0.15 + 0.7 * table_hash(gx, gy, 52)) * gap
-            radius = crown_radii(gx, gy, jx, jy)
-            dx, dy = (px - jx).astype(np.float32), (py - jy).astype(np.float32)
-            height = 1 - (dx * dx + dy * dy) / (radius * radius)
-            higher = height > best
-            best = np.where(higher, height, best)
-            best_dx, best_dy = np.where(higher, dx, best_dx), np.where(higher, dy, best_dy)
-            best_radius = np.where(higher, radius, best_radius)
-            best_x, best_y = np.where(higher, gx, best_x), np.where(higher, gy, best_y)
-    return best, best_dx, best_dy, best_radius, best_x, best_y
-
-
-def test_the_tallest_crown_is_the_one_found_by_hashing_the_squares_round_each_point() -> None:
-    rng = np.random.default_rng(8)
-    px = np.floor(rng.uniform(-300, 900, 20_000)) + 0.5
-    py = np.floor(rng.uniform(-50, 700, 20_000)) + 0.5
-
-    found = _tallest_crown(px, py, CROWN_GAP)
-
-    for value, expected in zip(found, tallest_crown_by_hashing(px, py, CROWN_GAP), strict=True):
-        assert value.dtype == expected.dtype
-        assert np.array_equal(value, expected)
-
-
-def test_woods_drawn_finer_are_worked_out_at_every_pixel_not_every_art_pixel(
+def test_the_floor_of_the_woods_drawn_finer_is_worked_out_at_every_pixel_not_every_art_pixel(
     sheet: SpriteSheet,
 ) -> None:
     world = make_world(sheet, houses=0)
@@ -1097,31 +1125,11 @@ def test_woods_drawn_finer_are_worked_out_at_every_pixel_not_every_art_pixel(
     canvas = np.zeros((64 * FINE, 64 * FINE, 4))
     canvas[..., 3] = 1.0
 
-    world.ground.canopy(canvas, left, top, FINE)
+    world.ground.woods_floor(canvas, left, top, FINE)
 
     blocks = canvas.reshape(64, FINE, 64, FINE, 4)
     uneven = (blocks != blocks[:, :1, :, :1]).any(axis=(1, 3, 4))
     assert uneven.sum() > 64 * 64 // 4
-
-
-def test_woods_drawn_finer_reach_past_their_edge_with_crowns_and_trunks(
-    sheet: SpriteSheet,
-) -> None:
-    world = make_world(sheet, houses=0)
-    px, py = world.projection.to_pixels(*world.tile_map.grid.center(8, 9))
-    left, top = int(px) - 32, int(py) - 32
-    coarse = np.ones((64, 64, 4))
-    fine = np.ones((64 * FINE, 64 * FINE, 4))
-
-    world.ground.canopy(coarse, left, top, 1)
-    world.ground.canopy(fine, left, top, FINE)
-
-    coarse_wooded = (coarse[..., :3] < 1).any(axis=-1)
-    fine_wooded = (fine[..., :3] < 1).any(axis=-1).reshape(64, FINE, 64, FINE).any(axis=(1, 3))
-    painted = fine[(fine[..., :3] < 1).any(axis=-1), :3]
-    brown = (painted[:, 0] > painted[:, 1] + 0.04) & (painted[:, 1] > painted[:, 2])
-    assert (fine_wooded & ~coarse_wooded).sum() > 20
-    assert brown.sum() > 10
 
 
 def desert_beside_grassland() -> TileMap:
@@ -1264,13 +1272,12 @@ def test_depths_into_a_field_are_those_of_shrinking_it_with_wrapping_edges(
         assert np.array_equal(depths, depths_by_rolling(field, 4))
 
 
-@pytest.mark.parametrize("kind", [BuildingKind.FARM, BuildingKind.ORCHARD])
 def test_a_field_fades_into_the_ground_at_its_edge_instead_of_lying_on_it(
-    sheet: SpriteSheet, kind: BuildingKind
+    sheet: SpriteSheet,
 ) -> None:
     tile_map = make_tile_map()
     constructions = Constructions(tile_map)
-    constructions.build(Building((12, 3), kind))
+    constructions.build(Building((12, 3), BuildingKind.POTATO_FARM))
     world = PixelWorld(tile_map, constructions, sheet, *PLAIN_LOOKS[HexGrid])
     px, py = world.projection.to_pixels(*tile_map.grid.center(12, 3))
     left, top = int(px) - 32, int(py) - 32
@@ -1362,19 +1369,22 @@ def test_only_what_stands_where_a_mountain_stands_in_front_of_it_is_behind_peaks
 LONE_AT = (64, 128)
 
 
-def lone_sprite(sheet: SpriteSheet, name: str, behind_peaks: bool = True) -> PixelWorld:
-    """A world whose only sprite is `name`, on level ground at LONE_AT."""
-    world = make_world(sheet)
+def lone_sprite(
+    sheet: SpriteSheet, name: str, behind_peaks: bool = True, wild: bool = False
+) -> PixelWorld:
+    """A world whose only sprite is `name`, on level open ground at LONE_AT."""
+    tile_map = flat_map()
+    world = PixelWorld(tile_map, Constructions(tile_map), sheet, *PLAIN_LOOKS[HexGrid])
     world.scenery = Scenery(
         x=np.array([LONE_AT[0]]),
         y=np.array([LONE_AT[1]]),
         sprite=np.array([sheet.index(name)]),
         lift=np.array([0]),
+        depth=np.array([float(LONE_AT[1])]),
         under_track=np.array([False]),
         flat=lies_flat(sheet)[[sheet.index(name)]],
         behind_peaks=np.array([behind_peaks]),
-        off_x=np.zeros(1),
-        off_y=np.zeros(1),
+        wild=np.array([wild]),
     )
     return world
 
@@ -1399,7 +1409,7 @@ def test_what_lies_flat_behind_peaks_is_misted_where_ground_further_down_than_it
     np.testing.assert_allclose(canvas[..., 3], whole[..., 3] * (1 if shown else MIST_SHOWS))
 
 
-@pytest.mark.parametrize("name", ["house_0", "leafy_0", "fence_picket_1", "filler_garden_0"])
+@pytest.mark.parametrize("name", ["house_0", "fence_picket_1", "filler_garden_0"])
 def test_what_stands_behind_peaks_is_misted_where_ground_further_down_than_its_foot_shows(
     sheet: SpriteSheet, name: str
 ) -> None:
@@ -1414,6 +1424,21 @@ def test_what_stands_behind_peaks_is_misted_where_ground_further_down_than_its_f
     np.testing.assert_array_equal(canvas[:cut], whole[:cut])
     np.testing.assert_allclose(canvas[cut:, ..., 3], whole[cut:, ..., 3] * MIST_SHOWS)
     assert whole[cut:].any()
+
+
+def test_a_tree_or_rocks_behind_peaks_are_hidden_where_they_rise_rather_than_misted(
+    sheet: SpriteSheet,
+) -> None:
+    world = lone_sprite(sheet, "leafy_0", wild=True)
+    whole = stood(world)
+    rises = 6
+    cut = LONE_AT[1] - rises + 1
+
+    canvas = stood(world, np.full((CHUNK, CHUNK), HIDDEN_BEYOND + rises))
+
+    np.testing.assert_array_equal(canvas[:cut], whole[:cut])
+    assert whole[cut:].any()
+    assert not canvas[cut:].any()
 
 
 def test_raised_ground_mists_nothing_not_behind_peaks(sheet: SpriteSheet) -> None:

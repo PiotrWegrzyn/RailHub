@@ -11,7 +11,7 @@ from railroads.sim.tilemap import Deposit
 from railroads.ui import building_spots
 from railroads.ui.biomes import Biome
 from railroads.ui.building_spots import farmstead_turn, field_middle
-from railroads.ui.iso_camera import TILT
+from railroads.ui.iso_camera import PIXEL_CELL_WIDTH, TILT
 from railroads.ui.pixel import ground as cpu
 from railroads.ui.pixel import ground_palette as palette
 from railroads.ui.pixel import ground_texture as texture
@@ -21,8 +21,8 @@ from railroads.ui.pixel.relief import LIGHT
 from railroads.ui.pixel.sheet import FINE
 
 # The woods are worked out this many art pixels round a chunk, as far as anything in it looks for
-# them: the crowns and shadows of trees standing there, and where crowns reach.
-WOODS_MARGIN = 16
+# them: how much of the ground round a pixel they cover.
+WOODS_MARGIN = 2
 
 
 # How far from a chunk the trees whose shade, and the middles of the cells whose fields, can reach
@@ -287,6 +287,32 @@ void main() {
     vec4 under = texelFetch(ground, art - ground_origin, 0);
     shown += under * (1.0 - shown.a);
     colour = shown.a > 0.0 ? vec4(clamp(shown.rgb / shown.a, 0.0, 1.0), shown.a) : vec4(0.0);
+}
+"""
+
+
+# Which ground each art pixel from `art_origin` shows, as RAISE finds it: how many rows further
+# down the map it lies, and how far on towards the row after that.
+SHOWN = """out vec4 colour;
+uniform ivec2 art_origin;
+uniform ivec2 relief_origin;
+uniform float metres_per_pixel;
+uniform highp sampler2D relief;
+
+float lift_at(ivec2 art) {
+    float rise = texelFetch(relief, art - relief_origin, 0).x;
+    return clamp(rise / metres_per_pixel * @EXAGGERATION@ * @TILT@, 0.0, @MOST_LIFT@);
+}
+
+void main() {
+    ivec2 art = ivec2(floor(gl_FragCoord.xy)) + art_origin;
+    int offset = 0;
+    for (int d = 1; d <= @MOST_LIFT_ROWS@; d++) {
+        if (floor(lift_at(art + ivec2(0, d))) >= float(d)) offset = d;
+    }
+    float here = lift_at(art + ivec2(0, offset)) - float(offset);
+    float drop = here - (lift_at(art + ivec2(0, offset + 1)) - float(offset) - 1.0);
+    colour = vec4(float(offset), drop > 0.0 ? clamp(here / drop, 0.0, 1.0) : 0.0, 0.0, 0.0);
 }
 """
 
@@ -890,7 +916,7 @@ float table_hash(int a, int b, int seed) {
 """
 
 
-# Which art pixels woods cover, as Ground._wooded and Ground.canopy work it out: land where the
+# Which art pixels woods cover, as Ground._wooded works it out: land where the
 # woods' share of the cells round it, frayed by noise, is over half, but for the clearings round
 # logging camps and bare mountainsides; then how deeply trees shade the grass there
 # (Ground._tree_shade) and whether the art pixel lies on the map.
@@ -960,11 +986,8 @@ void main() {
 """
 
 
-# Round the woods: which art pixels their crowns may reach over (`near`: up to OVERHANG art
-# pixels round them and OVERHANG + 3 below, finer than an art pixel to a pixel, as _spread finds
-# them; just the woods otherwise), and how much of the three by three round each the woods cover.
+# Round the woods: whether they cover each art pixel, and how much of the three by three round it.
 EDGES = """out vec4 colour;
-uniform int fine;
 uniform highp sampler2D wooded;
 
 float woods(ivec2 at) {
@@ -975,75 +998,44 @@ float woods(ivec2 at) {
 
 void main() {
     ivec2 at = ivec2(floor(gl_FragCoord.xy));
-    float near = woods(at);
-    if (fine == 1) {
-        for (int ox = -@OVERHANG@; ox <= @OVERHANG@ && near < 0.5; ox++) {
-            int side = abs(ox);
-            for (int oy = side - @BELOW@; oy <= @OVERHANG@ - side; oy++) {
-                if (woods(at + ivec2(ox, oy)) > 0.5) {
-                    near = 1.0;
-                    break;
-                }
-            }
-        }
-    }
     float around = 0.0;
     for (int dy = -1; dy <= 1; dy++) {
         for (int dx = -1; dx <= 1; dx++) around += woods(at + ivec2(dx, dy));
     }
-    colour = vec4(near, around / 9.0, 0.0, 0.0);
+    colour = vec4(woods(at), around / 9.0, 0.0, 0.0);
 }
 """
 
 
-# Groves (Ground._plant), which the woods' pass leaves out and the chunk's texture lays
-# finely (DRESS): their tables, and the grove at plane point `p`, art point `q`.
+# The ground of groves (Ground._plant), which the chunk's texture lays finely (DRESS): their tables,
+# and the ground of the grove at plane point `p`.
 GROVES = """const vec3 GROVE_GROUND[@GROVE_COUNT@] = vec3[@GROVE_COUNT@](@GROVE_GROUND@);
-const vec3 GROVE_TREE[@GROVE_COUNT@] = vec3[@GROVE_COUNT@](@GROVE_TREE@);
-const vec3 GROVE_FRUIT[@FRUIT_COUNT@] = vec3[@FRUIT_COUNT@](@GROVE_FRUIT@);
-const int GROVE_FRUIT_FROM[@GROVE_COUNT@] = int[@GROVE_COUNT@](@GROVE_FRUIT_FROM@);
-const int GROVE_FRUITS[@GROVE_COUNT@] = int[@GROVE_COUNT@](@GROVE_FRUITS@);
-const float GROVE_ROWS[@GROVE_COUNT@] = float[@GROVE_COUNT@](@GROVE_ROWS@);
-const float GROVE_CROWN[@GROVE_COUNT@] = float[@GROVE_COUNT@](@GROVE_CROWN@);
-const bool GROVE_HEDGE[@GROVE_COUNT@] = bool[@GROVE_COUNT@](@GROVE_HEDGE@);
+const vec4 GROVE_SOIL[@GROVE_COUNT@] = vec4[@GROVE_COUNT@](@GROVE_SOIL@);
+const float GROVE_PITCH[@GROVE_COUNT@] = float[@GROVE_COUNT@](@GROVE_PITCH@);
+const float GROVE_REACH[@GROVE_COUNT@] = float[@GROVE_COUNT@](@GROVE_REACH@);
 const vec2 ROW_WAYS[2] = vec2[2](@ROW_WAYS@);
 const vec2 FARM_WAYS[@EDGES@] = vec2[@EDGES@](@FARM_WAYS@);
 
 
-// A grove of trees in rows (Ground._plant), with how fully it covers the ground.
-vec4 plant(vec2 p, vec2 q, ivec2 pixel, vec4 at, int grove, float fade) {
-    vec2 along = ROW_WAYS[0], across = vec2(-ROW_WAYS[0].y, ROW_WAYS[0].x);
+// The ground of a grove (Ground._plant), with how fully it covers the ground.
+vec4 plant(vec2 p, ivec2 pixel, vec4 at, int grove, float fade) {
     vec2 off = p - at.zw;
-    vec2 uv = vec2(dot(off, along), dot(off, across)) * GROVE_ROWS[grove] + 0.5;
-    vec2 cell = uv - roundEven(uv);
-    if (GROVE_HEDGE[grove]) cell.x = 0.0;
-    vec2 d = cell.x * along + cell.y * across;
-    vec2 spot = (roundEven(uv) - 0.5) / GROVE_ROWS[grove];
-    vec2 tree = spot.x * along + spot.y * across;
+    float fray = (@N_FRAY@ - 0.5) * @GROVE_FRAY@;
+    float out_ = max(abs(off.x), max(abs(dot(off, @HEX_SIDE@)), abs(dot(off, @HEX_OTHER_SIDE@))));
     vec2 way = FARM_WAYS[(int(at.x) * 7 + int(at.y) * 13) % @EDGES@];
-    bool planted = dot(tree, way) <= @HEADLAND_FROM@ - GROVE_CROWN[grove] / GROVE_ROWS[grove];
-    float crown = planted ? GROVE_CROWN[grove] : -1.0;
+    float short_ = min(GROVE_REACH[grove] - out_, @HEADLAND_FROM@ - dot(off, way));
+    float inside = clamp((short_ + fray) / @GROVE_SOFT@, 0.0, 1.0);
+    vec3 colour = GROVE_GROUND[grove];
+    float cover = inside * @GROVE_FLOOR@;
+    if (GROVE_SOIL[grove].a > 0.0) {
+        float v = dot(off, vec2(-ROW_WAYS[0].y, ROW_WAYS[0].x)) / GROVE_PITCH[grove];
+        float from = abs(v - roundEven(v)) + fray / @GROVE_FRAY@ * 0.3;
+        float strip = 1.0 - smoothstep(@STRIP_FROM@, @STRIP_TO@, from);
+        colour = mix(colour, GROVE_SOIL[grove].rgb, strip);
+        cover = mix(cover, inside * @GROVE_SOILED@, strip);
+    }
     float grain = 1.0 + 0.12 * (table_hash(pixel.x, pixel.y, 23) - 0.5);
-    vec3 colour = GROVE_GROUND[grove] * grain;
-    float cover = fade * @GROVE_FLOOR@;
-    if (length(d - vec2(0.12, 0.1)) < crown) {
-        colour = @SHADOW_COLOUR@;
-        cover = fade * @GROVE_SHADOW@;
-    }
-    if (length(d) < crown) {
-        float lit = clamp(0.82 + 0.3 * (-(d.x + d.y) / max(crown, 1e-6)), 0.62, 1.22);
-        colour = clamp(GROVE_TREE[grove] * (lit * grain), 0.0, 255.0);
-        cover = min(fade * 3.0, 1.0);
-        if (GROVE_HEDGE[grove]) {
-            float top = 1.0 - smoothstep(-0.35, 0.1, d.y / max(crown, 1e-6));
-            vec3 flush = GROVE_FRUIT[GROVE_FRUIT_FROM[grove]];
-            colour = mix(colour, flush * grain, top * (0.35 + 0.4 * @N_FLUSH@));
-        } else if (table_hash(pixel.x, pixel.y, 21) > 0.82) {
-            int pick = int(table_hash(pixel.x, pixel.y, 22) * float(GROVE_FRUITS[grove]));
-            colour = GROVE_FRUIT[GROVE_FRUIT_FROM[grove] + pick];
-        }
-    }
-    return vec4(colour, cover);
+    return vec4(colour * grain, cover * fade);
 }
 
 """
@@ -1052,16 +1044,13 @@ vec4 plant(vec2 p, vec2 q, ivec2 pixel, vec4 at, int grove, float fade) {
 # Fields, groves and the ground round buildings, as Ground.fields and Ground.yards paint them,
 # `k` pixels to an art pixel: the plots near the chunk in `plots`, a column each holding its cell
 # (row, column), the cell's middle on the plane, which way it faces, how wide it spreads and its
-# kind (its place in FIELD_KINDS); the buildings in `yards`, where each stands in the picture,
+# kind (its place in PAINTED_FIELDS); the buildings in `yards`, where each stands in the picture,
 # how far its yard reaches and which kind of yard it is.
 # Crops sown in rows (Ground._sow), which DRESS works out at every pixel of a chunk so their rows
 # stay sharp however far a close view blows the chunk up: their tables and `sow`.
 SOWING = """const vec3 CROP_PLANT[@CROP_COUNT@] = vec3[@CROP_COUNT@](@CROP_PLANT@);
 const vec3 CROP_SOIL[@CROP_COUNT@] = vec3[@CROP_COUNT@](@CROP_SOIL@);
 const vec2 FIELD_MIDDLES[@EDGES@] = vec2[@EDGES@](@FIELD_MIDDLES@);
-const vec3 CROP_CIRCLES[@CIRCLE_COUNT@] = vec3[@CIRCLE_COUNT@](@CROP_CIRCLES@);
-const vec3 CROP_PATHS[@PATH_COUNT@] = vec3[@PATH_COUNT@](@CROP_PATHS@);
-
 const int CROP_LOOK[@CROP_COUNT@] = int[@CROP_COUNT@](@CROP_LOOK@);
 const float PI = 3.141592653589793;
 
@@ -1239,42 +1228,6 @@ float swirl(float t, float side) {
     return 0.5 + 0.5 * sin(turn * @SWIRL_SPOKES@ + length(vec2(t, side)) * @SWIRL_TWIST@);
 }
 
-// Which way the path through a farm's crop circles runs (ground.circles_path).
-vec2 circles_path(int row, int col, vec2 middle) {
-    vec2 across = vec2(-middle.y, middle.x) / length(middle);
-    float turn = (table_hash(row, col, @EGG_PATH_SEED@) - 0.5) * 2.0 * @CIRCLES_TURN@;
-    float c = cos(turn), s = sin(turn);
-    return vec2(across.x * c - across.y * s, across.x * s + across.y * c);
-}
-
-// Whether crop circles flatten the wheat at `d` from a field's middle, and how its stalks lie
-// there (ground.crop_circles).
-vec2 crop_circles(vec2 d, vec2 path) {
-    float along = dot(d, path);
-    float side = d.y * path.x - d.x * path.y;
-    for (int i = 0; i < @CIRCLE_COUNT@; i++) {
-        vec3 circle = CROP_CIRCLES[i];
-        float t = along - circle.x;
-        float r = length(vec2(t, side));
-        if (r >= circle.y && r < circle.z) return vec2(1.0, swirl(t, side));
-    }
-    for (int i = 0; i < @PATH_COUNT@; i++) {
-        vec3 way = CROP_PATHS[i];
-        if (abs(side) < way.z && along >= way.x && along <= way.y) {
-            return vec2(1.0, 0.5 + 0.5 * sin(side * @COMBED@));
-        }
-    }
-    return vec2(0.0);
-}
-
-// Wheat flattened into crop circles (ground._flatten_circles).
-vec3 flatten_circles(vec3 sown, vec2 d, vec2 path) {
-    vec2 pressed = crop_circles(d, path);
-    if (pressed.x == 0.0) return sown;
-    bool lit = crop_circles(d + @TOWARDS_LIGHT@ * @FLAT_SHADOW@, path).x > 0.0;
-    return @FLAT_WHEAT@ * ((0.86 + 0.2 * pressed.y) * (lit ? 1.0 : 0.76));
-}
-
 // Maize pressed flat in a disc under a flying saucer (ground._press_maize).
 vec3 press_maize(vec3 sown, vec2 d, float w) {
     float ahead = length(d + vec2(0.0, @MAIZE_HIGH@));
@@ -1291,8 +1244,8 @@ vec3 press_maize(vec3 sown, vec2 d, float w) {
     return sown;
 }
 
-// A field of crops in rows (Ground._sow): wheat on a farm (`crop` below 0), or another crop;
-// one wheat or maize field in EASTER_EGG_ODDS holds its surprise in its open middle.
+// A field of crops in rows (Ground._sow); one of maize in EASTER_EGG_ODDS holds its surprise in its
+// open middle.
 vec3 sow(vec2 p, vec2 q, ivec2 pixel, vec4 at, int crop) {
     int pick = int(at.x) * 7 + int(at.y) * 13;
     vec2 off = p - at.zw;
@@ -1303,26 +1256,14 @@ vec3 sow(vec2 p, vec2 q, ivec2 pixel, vec4 at, int crop) {
     float line = floor(u);
     float fu = u - line;
     vec3 sown;
-    if (crop < 0) {
-        vec3 base = mod(line, 2.0) == 0.0 ? @WHEAT@ : @WHEAT_DARK@;
-        sown = mix(base, @WHEAT_LIGHT@, 0.9 * (1.0 - smoothstep(0.0, 0.35, fu)));
-        sown = mix(sown, @WHEAT_DARK@ * 0.8, smoothstep(0.75, 1.0, fu));
-        float stalks = table_hash(int(floor(w * 40.0)), int(line), 73) - 0.5;
-        sown *= 1.0 + 0.1 * stalks + 0.1 * grain;
-        if (table_hash(pixel.x, pixel.y, 72) > 0.8 && fu > 0.25 && fu < 0.8) {
-            sown = mix(sown, @WHEAT_EARS@, 0.6);
-        }
-    } else if (crop == @MAIZE@) {
+    if (crop == @MAIZE@) {
         sown = maize(fu, line, w, pixel, true) * (1.0 + 0.12 * grain);
     } else {
         sown = crop_look(p, q, fu, line, w, pixel, grain, crop);
     }
     int row = int(at.x), col = int(at.y);
-    if ((crop < 0 || crop == @MAIZE@) && table_hash(row, col, @EGG_SEED@) > @EGG_FROM@) {
-        vec2 middle = FIELD_MIDDLES[pick % @EDGES@];
-        vec2 d = off - middle;
-        sown = crop < 0 ? flatten_circles(sown, d, circles_path(row, col, middle))
-                        : press_maize(sown, d, w);
+    if (crop == @MAIZE@ && table_hash(row, col, @EGG_SEED@) > @EGG_FROM@) {
+        sown = press_maize(sown, off - FIELD_MIDDLES[pick % @EDGES@], w);
     }
     float grey = (sown.r + sown.g + sown.b) / 3.0;
     return grey + (sown - grey) * @FIELD_SATURATION@;
@@ -1330,18 +1271,19 @@ vec3 sow(vec2 p, vec2 q, ivec2 pixel, vec4 at, int crop) {
 """
 
 
-# The dirt tracks, the kerbs and pavements of streets and the asphalt of towns as
-# railroads.ui.pixel.road_paint works them out: how far a plane point lies from a road in `roads`
-# (a row of where each starts and ends, and a row of its surface and whether roads meet it at
-# either end), and the colour and cover of the track, kerb, pavement or asphalt there, `pixels`
-# pixels to an art pixel; in metres on the plane, `m`.
+# The dirt tracks, the setts, the streets with their kerbs and pavements and the asphalt of towns
+# as railroads.ui.pixel.road_paint works them out: how far a plane point lies from a road in
+# `roads` (a row of where each starts and ends, and a row of its surface and whether roads meet it
+# at either end), and the colour and cover of the road there, `pixels` pixels to an art pixel; in
+# metres on the plane, `m`.
 ROADS = """vec4 road_from(vec2 p, int i) {
     vec4 road = texelFetch(roads, ivec2(i, 0), 0);
     vec2 a = road.xy, d = road.zw - road.xy;
     float length_ = length(d);
-    float t = clamp(dot(p - a, d) / dot(d, d), 0.0, 1.0);
     vec2 off = p - a;
-    return vec4(length(off - t * d), (off.x * d.y - off.y * d.x) / length_, t * length_, length_);
+    float forth = dot(off, d) / dot(d, d);
+    float apart = length(off - clamp(forth, 0.0, 1.0) * d);
+    return vec4(apart, (off.x * d.y - off.y * d.x) / length_, forth * length_, length_);
 }
 
 float ink(float offset, float half_, float foot) {
@@ -1407,19 +1349,86 @@ vec4 asphalt_at(vec2 p, vec2 m, vec4 near, vec2 feet, bool dashed) {
     return vec4(colour, paved_cover(p, near.x));
 }
 
-vec4 street_at(vec2 p, vec4 near, vec2 feet) {
-    float out_ = near.x * @ROAD_METRES@;
-    vec3 colour = kerbed(@STREET_SETTS@, out_, near.z * @ROAD_METRES@, near.y * @ROAD_METRES@, feet);
-    float from_kerb = clamp((out_ - @KERB@) / feet.x + 0.5, 0.0, 1.0);
-    return vec4(colour, paved_cover(p, near.x) * from_kerb);
+// The colour of setts of `base` stone `u` metres along and `v` across a road running `way`,
+// `pixels` pixels to an art pixel.
+vec3 laid_setts(vec3 base, float u, float v, vec2 way, vec2 feet, float pixels) {
+    vec2 size = @SETT@;
+    float course = floor(u / size.x);
+    float place = v / size.y + 0.5 * mod(course, 2.0)
+        + 0.3 * (table_hash(int(course), 0, 160) - 0.5);
+    float stone = floor(place);
+    vec2 d = vec2(u / size.x - course, place - stone) - 0.5;
+    vec2 light = @SETT_LIGHT@;
+    float facing = abs(d.y) >= abs(d.x) ? sign(d.y) * (way.y * light.x - way.x * light.y)
+                                        : sign(d.x) * dot(way, light);
+    float edge = max(abs(d.x), abs(d.y)) * 2.0;
+    float tone = @SETT_TONE_0@ + @SETT_TONE_1@ * table_hash(int(stone), int(course), 161);
+    tone *= 1.0 + clamp((edge - 0.45) / 0.35, 0.0, 1.0) * facing * 0.3 + (1.0 - edge) * 0.05;
+    float warm = (table_hash(int(stone), int(course), 162) - 0.5) * 0.08;
+    vec3 colour = base * tone * vec3(1.0 + warm, 1.0, 1.0 - warm);
+    vec2 to_joint = (0.5 - abs(d)) * size;
+    float joint = max(ink(to_joint.x, @SETT_JOINT@, feet.y), ink(to_joint.y, @SETT_JOINT@, feet.x));
+    colour = mix(colour, base * @SETT_GAP@, joint);
+    float shows = clamp((pixels - @SETT_SHOWS_0@) / (@SETT_SHOWS_1@ - @SETT_SHOWS_0@), 0.0, 1.0);
+    return mix(base * @SETT_MEAN@, colour, shows);
 }
 
-// The colour (0 to 255) of the track, a street's kerb and pavement or the asphalt at plane
-// point `p`, `near` it as road_from finds it, and how fully it covers what lies under it.
-vec4 fine_road(vec2 p, vec4 near, int i, float pixels) {
+vec4 setts_at(vec2 p, vec4 near, vec2 way, vec2 feet, float pixels) {
+    float waver = (@N_WAVER@ - 0.5) * @ROAD_WAVER@;
+    float u = near.z * @ROAD_METRES@, v = near.y * @ROAD_METRES@;
+    float inside = (@ROAD_HALF@ + waver - near.x) * @ROAD_METRES@;
+    vec3 colour = laid_setts(@ROAD_SETTS@, u, v, way, feet, pixels);
+    float long_ = u / @KERB_LONG@;
+    float stone = floor(long_);
+    vec3 kerb = @ROAD_KERB_COLOUR@ * (0.88 + 0.24 * table_hash(int(stone), int(sign(v)), 163));
+    float from_gap = (long_ - stone - roundEven(long_ - stone)) * @KERB_LONG@;
+    float gap = max(ink(from_gap, 0.05, feet.y), ink(inside - @KERB_WIDE@, 0.07, feet.x));
+    kerb = mix(kerb, @ROAD_KERB_COLOUR@ * 0.6, gap);
+    colour = mix(colour, kerb, clamp((@KERB_WIDE@ - inside) / feet.x + 0.5, 0.0, 1.0));
+    return vec4(colour, clamp(inside / feet.x + 0.5, 0.0, 1.0));
+}
+
+vec4 street_at(vec2 p, vec4 near, vec2 way, vec2 feet, float pixels) {
+    float u = near.z * @ROAD_METRES@, v = near.y * @ROAD_METRES@;
+    float out_ = near.x * @ROAD_METRES@;
+    vec3 colour = laid_setts(@STREET_SETTS@, u, v, way, feet, pixels);
+    colour *= 1.0 - 0.12 * smoothstep(@KERB@ - 1.6, @KERB@, out_);
+    return vec4(kerbed(colour, out_, u, v, feet), paved_cover(p, near.x));
+}
+
+// `laid`, a paved road `outer` metres wide either side of its line running `way`, with the bridge
+// it crosses a minor river on, `gap` metres off: its parapets, and its shadow on the water.
+vec4 bridged(vec4 laid, float outer, vec4 near, float gap, vec2 way, vec2 feet) {
+    float over = clamp((@BRIDGE_FROM@ - gap) / feet.y + 0.5, 0.0, 1.0);
+    if (over <= 0.0) return laid;
+    float out_ = near.x * @ROAD_METRES@, u = near.z * @ROAD_METRES@;
+    float wall = ink(out_ - (outer - @PARAPET_WIDE@ / 2.0), @PARAPET_WIDE@ / 2.0, feet.x) * over;
+    float block = floor(u / @PARAPET_BLOCK@);
+    float in_block = u / @PARAPET_BLOCK@ - block;
+    float tone = 0.9 + 0.2 * table_hash(int(block), int(sign(near.y)), 164);
+    tone *= 1.0 - 0.4 * ink((in_block - roundEven(in_block)) * @PARAPET_BLOCK@, 0.07, feet.y);
+    tone *= 1.0 - 0.45 * ink(out_ - outer, 0.12, feet.x);
+    tone *= 1.0 - 0.45 * ink(out_ - (outer - @PARAPET_WIDE@), 0.12, feet.x);
+    laid.rgb = mix(laid.rgb, @PARAPET@ * tone, wall);
+    laid.a = max(laid.a, wall);
+    vec2 light = @SETT_LIGHT@;
+    float aside = sign(near.y) * (way.y * light.x - way.x * light.y);
+    float shade = aside < 0.0 ? @BRIDGE_SHADE@ * over : 0.0;
+    shade *= clamp(1.0 - (out_ - outer) / @BRIDGE_SHADOW@, 0.0, 1.0) * (1.0 - laid.a);
+    float whole = laid.a + shade;
+    return whole > 0.0 ? vec4(laid.rgb * laid.a / whole, whole) : vec4(0.0);
+}
+
+// The colour (0 to 255) of the road at plane point `p`, `near` it as road_from finds it, and how
+// fully it covers what lies under it, `gap` metres from the nearest minor river, which a track
+// fords and a paved road crosses on a bridge.
+vec4 fine_road(vec2 p, vec4 near, int i, float pixels, float gap) {
     vec2 m = p * @ROAD_METRES@;
     vec4 about = texelFetch(roads, ivec2(i, 1), 0);
-    if (int(about.x) == @DIRT@) return track_at(p, m, near.x, near.y);
+    if (int(about.x) == @DIRT@) {
+        vec4 earth = track_at(p, m, near.x, near.y);
+        return gap < @BRIDGE_FROM@ ? vec4(earth.rgb, 0.0) : earth;
+    }
     vec4 road = texelFetch(roads, ivec2(i, 0), 0);
     vec2 u = normalize(road.zw - road.xy);
     vec2 n = vec2(-u.y, u.x);
@@ -1427,13 +1436,20 @@ vec4 fine_road(vec2 p, vec4 near, int i, float pixels) {
         abs(dot(n, to_plane[0])) + abs(dot(n, to_plane[1])),
         abs(dot(u, to_plane[0])) + abs(dot(u, to_plane[1]))
     ) / pixels * @ROAD_METRES@;
-    if (int(about.x) == @STREET@) return street_at(p, near, feet);
+    if (int(about.x) == @SETTS@) {
+        vec4 laid = setts_at(p, near, u, feet, pixels);
+        return bridged(laid, @SETTS_OUTER@ * @ROAD_METRES@, near, gap, u, feet);
+    }
+    float outer = @PAVED_OUTER@ * @ROAD_METRES@;
+    if (int(about.x) == @STREET@) {
+        return bridged(street_at(p, near, u, feet, pixels), outer, near, gap, u, feet);
+    }
     float metres = near.z * @ROAD_METRES@;
     float clear = @ASPHALT_HALF@ * @ROAD_METRES@ + 1.0;
     bool dashed = mod(metres, @DASH_EVERY@) < @DASH@
         && (about.y < 0.5 || metres > clear)
         && (about.z < 0.5 || metres < near.w * @ROAD_METRES@ - clear);
-    return asphalt_at(p, m, near, feet, dashed);
+    return bridged(asphalt_at(p, m, near, feet, dashed), outer, near, gap, u, feet);
 }
 """
 
@@ -1445,9 +1461,10 @@ const vec3 YARD_COLOURS[@YARD_COUNT@] = vec3[@YARD_COUNT@](@YARD_COLOURS@);
 bool in_plot(vec2 p, vec4 at, vec4 shape) {
     if (clamp(cell_at(p), ivec2(0), cells_size - 1) != ivec2(int(at.y), int(at.x))) return false;
     vec2 off = p - at.zw;
-    if (int(shape.w) < @GROVES_FROM@
-        && dot(off, FARM_WAYS[(int(at.x) * 7 + int(at.y) * 13) % @EDGES@]) > @HEADLAND_FROM@) {
-        return false;
+    if (int(shape.w) < @GROVES_FROM@) {
+        vec2 way = FARM_WAYS[(int(at.x) * 7 + int(at.y) * 13) % @EDGES@];
+        float aslant = max(abs(dot(off, @HEX_SIDE@)), abs(dot(off, @HEX_OTHER_SIDE@)));
+        if (max(abs(off.x), aslant) > @CROPS_REACH@ || dot(off, way) > @HEADLAND_FROM@) return false;
     }
     return shape.x * off.x + shape.y * off.y >= shape.z * length(off);
 }
@@ -1505,48 +1522,8 @@ vec4 grove_at(vec2 q, ivec2 texel, float lit) {
     return vec4(light_by, float(i + 1) + min(fade, 0.999));
 }
 
-// The colour of cobbles at pixel `pixel` (railroads.ui.pixel.ground.road_colour).
-vec3 road_colour(ivec2 pixel) {
-    float u = (float(pixel.x) + 0.5) / float(k);
-    float v = (float(pixel.y) + 0.5) / float(k);
-    float row = floor(v);
-    float along = u + 0.5 * mod(row, 2.0);
-    float cobble = floor(along);
-    vec3 colour = @ROAD_SETTS@ * (0.88 + 0.16 * table_hash(int(cobble), int(row), 93));
-    if (along - cobble < @ROAD_JOINT@ || v - row < @ROAD_JOINT@) colour *= 0.82;
-    return colour * (0.95 + 0.08 * table_hash(pixel.x, pixel.y, 94));
-}
-
-// Lays the cobbled roads near the chunk at picture point `q`, off the minor rivers, on land, where
-// the nearest road is surfaced with setts or is a street (Ground._lay_roads, road_cover).
-void lay_roads(vec2 q, ivec2 texel, inout vec4 layer) {
-    if (road_count == 0) return;
-    vec2 p = to_plane * (q + projection_origin);
-    float distance = 1e9;
-    int nearest = 0;
-    for (int i = 0; i < road_count; i++) {
-        float d = road_from(p, i).x;
-        if (d < distance) {
-            distance = d;
-            nearest = i;
-        }
-    }
-    int kind = int(texelFetch(roads, ivec2(nearest, 1), 0).x);
-    if (kind != @SETTS@ && kind != @STREET@) return;
-    float waver = kind == @STREET@ ? @ROAD_SOFT@ : (@N_WAVER@ - 0.5) * @ROAD_WAVER@;
-    float cover = clamp((@ROAD_HALF@ + waver - distance) / @ROAD_SOFT@, 0.0, 1.0);
-    bool kerb = kind == @SETTS@ && distance > @ROAD_HALF@ + waver - @ROAD_KERB@;
-    if (cover <= 0.0 || on_stream(p)) return;
-    ivec2 cell = clamp(cell_at(p), ivec2(0), cells_size - 1);
-    if (texelFetch(woodland, cell, 0).g < 0.5) return;
-    vec3 colour = kerb ? @ROAD_KERB_COLOUR@ : road_colour(chunk_origin * k + texel);
-    if (kind == @STREET@) colour *= @STREET_SETTS@ / @ROAD_SETTS@;
-    lay(layer, colour / 255.0, cover);
-}
-
-// The road whose track, kerb and pavement or asphalt DRESS lays at picture point `q`
-// (Ground.fine_roads), if the nearest road to it is one and reaches it, off the minor rivers, on
-// land; or -1.
+// The road DRESS lays at picture point `q` (Ground.fine_roads), if the nearest road to it reaches
+// it, on land; or -1.
 int fine_road_here(vec2 q) {
     if (road_count == 0) return -1;
     vec2 p = to_plane * (q + projection_origin);
@@ -1560,9 +1537,8 @@ int fine_road_here(vec2 q) {
         }
     }
     int kind = int(texelFetch(roads, ivec2(nearest, 1), 0).x);
-    if (kind == @SETTS@) return -1;
-    float outer = kind == @DIRT@ ? @DIRT_OUTER@ : @PAVED_OUTER@;
-    if (distance > outer + @FINE_MARGIN@ || on_stream(p)) return -1;
+    float outer = kind == @DIRT@ ? @DIRT_OUTER@ : kind == @SETTS@ ? @SETTS_OUTER@ : @PAVED_OUTER@;
+    if (distance > outer + @FINE_MARGIN@) return -1;
     ivec2 cell = clamp(cell_at(p), ivec2(0), cells_size - 1);
     if (texelFetch(woodland, cell, 0).g < 0.5) return -1;
     return nearest;
@@ -1605,12 +1581,11 @@ void lay_yards(ivec2 texel, inout vec4 layer) {
 """
 
 
-# The woods over a chunk, unraised, as Ground.canopy paints them over the shade of trees, `k`
-# pixels to an art pixel (one, FINE or FINEST): a roof of lit crowns, the dark side of the trees
-# along its lower edge and their shadow on the ground beside them; finer than an art pixel to a
-# pixel, crowns show their clumps of leaves and reach past the woods' edge, and the front row its
-# trunks. RGBA multiplied by alpha.
-CANOPY = """out vec4 colour;
+# What lies on the ground of a chunk, unraised, `k` pixels to an art pixel (one, FINE or FINEST):
+# the shade of trees standing alone, the floor of the woods (Ground.woods_floor) and the trodden
+# ground round buildings, or in its second mode where fields, groves and roads lie, for DRESS to
+# lay them finely. RGBA multiplied by alpha.
+SURFACES = """out vec4 colour;
 uniform ivec2 chunk_origin;
 uniform int k;
 uniform mat2 to_plane;
@@ -1639,262 +1614,36 @@ uniform int mode;
 @SUN@
 @NATURAL@
 @FIELDS@
-const float TAU = 6.283185307179586;
-const vec3 CROWN_LIGHT = @CROWN_LIGHT@;
-
-struct Dome {
-    float height;
-    vec2 d;
-    float radius;
-    ivec2 square;
-};
-
 vec4 woods_at(ivec2 art) {
     ivec2 at = clamp(art - woods_origin, ivec2(0), textureSize(wooded, 0) - 1);
     return texelFetch(wooded, at, 0);
 }
 
-bool rooted(ivec2 art) {
-    return woods_at(art).r > 0.5;
-}
-
-vec4 edges_at(ivec2 art) {
+float share_at(ivec2 art) {
     ivec2 at = clamp(art - woods_origin, ivec2(0), textureSize(edges, 0) - 1);
-    return texelFetch(edges, at, 0);
+    return texelFetch(edges, at, 0).g;
 }
 
-vec2 crown_spot(ivec2 g, float gap, int seed) {
-    return vec2((float(g.x) + 0.15 + 0.7 * table_hash(g.x, g.y, seed)) * gap,
-                (float(g.y) + 0.15 + 0.7 * table_hash(g.x, g.y, seed + 1)) * gap);
-}
-
-float crown_radius(ivec2 g, vec2 j) {
-    float size = @CROWN_SIZE_0@ + @CROWN_SIZE_1@ * table_hash(g.x, g.y, 53);
-    float age = @YOUNG@ + @AGE_SPAN@ * @N_STAND@;
-    float thin = clamp((@N_THIN@ - 0.62) * 2.2, 0.0, @THINNED@);
-    return table_hash(g.x, g.y, 54) < thin ? 0.01 : size * age;
-}
-
-float clump_radius(ivec2 g) {
-    return @CLUMP_GAP@ * (@CLUMP_SIZE_0@ + @CLUMP_SIZE_1@ * table_hash(g.x, g.y, 155));
-}
-
-// The dome standing highest over picture point `q`, domes standing one to a square `gap` art
-// pixels a side, as _tallest_dome finds it: crowns, or with `clumps` clumps of leaves.
-Dome tallest(vec2 q, float gap, int seed, bool clumps) {
-    ivec2 home = ivec2(floor(q / gap));
-    Dome best = Dome(-1e30, vec2(0.0), 1.0, home);
-    for (int ox = -1; ox <= 1; ox++) {
-        for (int oy = -1; oy <= 1; oy++) {
-            ivec2 g = home + ivec2(ox, oy);
-            vec2 j = crown_spot(g, gap, seed);
-            float r = clumps ? clump_radius(g) : crown_radius(g, j);
-            vec2 d = q - j;
-            float h = 1.0 - (d.x * d.x + d.y * d.y) / (r * r);
-            if (h > best.height) best = Dome(h, d, r, g);
-        }
-    }
-    return best;
-}
-
-// Whether `q` shows the trunk of a tree in the front row of the woods, below its crown, and its
-// bark there (_trunks).
-bool trunk(vec2 q, out vec3 bark) {
-    ivec2 home = ivec2(floor(q / @CROWN_GAP@));
-    bool on = false;
-    bark = vec3(0.0);
-    for (int ox = -1; ox <= 1; ox++) {
-        for (int oy = -2; oy <= 0; oy++) {
-            ivec2 g = home + ivec2(ox, oy);
-            vec2 j = crown_spot(g, @CROWN_GAP@, 51);
-            float r = crown_radius(g, j);
-            ivec2 foot = ivec2(floor(j));
-            int behind = foot.y + int(ceil(r * 0.7));
-            if (!rooted(foot) || rooted(ivec2(foot.x, behind)) || r <= 0.5) continue;
-            float grown = @TRUNK_LENGTH_0@ + @TRUNK_LENGTH_1@ * table_hash(g.x, g.y, 59);
-            float off = q.x - j.x, reach = q.y - j.y;
-            if (abs(off) < @TRUNK_HALF@ && reach > r * 0.55 && reach < r + grown) {
-                float out_ = clamp((reach - r) / grown, 0.0, 1.0);
-                bark = @TRUNK_BARK@ * ((off < 0.0 ? 1.15 : 0.8) * (0.55 + 0.45 * out_));
-                on = true;
-            }
-        }
-    }
-    return on;
-}
-
-float slope_light(vec2 p) {
-    return blended(light, p, @RELIEF_STEPS@).r;
-}
-
-float swell(vec2 p) {
-    float here = @N_SWELL@;
-    float gx = (@N_SWELL_X@ - here) / 0.05;
-    float gy = (@N_SWELL_Y@ - here) / 0.05;
-    return -(gx * CROWN_LIGHT.x + gy * CROWN_LIGHT.y) * @SWELL@;
-}
-
-// Paints the crown standing highest over picture point `q` in art pixel `art`, or the floor
-// between crowns inside the woods, or below the woods a trunk; returns whether it painted.
-bool crowns(vec2 q, ivec2 art, inout vec4 layer) {
-    bool fine = k > 1;
-    Dome crown = tallest(q, @CROWN_GAP@, 51, false);
-    float height = crown.height, radius = crown.radius;
-    vec2 d = crown.d;
-    ivec2 g = crown.square;
-    ivec2 foot = ivec2(floor(q - d));
-    float lowest = fine ? -(@LUMPS@ / 2.0 + @CLUMP_EDGE@) : -@LUMPS@ / 2.0;
-    bool inside;
-    if (fine) {
-        vec2 at = q - 0.5 - vec2(woods_origin);
-        ivec2 c0 = ivec2(floor(at));
-        vec2 t = at - vec2(c0);
-        float a = edges_at(c0 + woods_origin).g * (1.0 - t.x)
-            + edges_at(c0 + ivec2(1, 0) + woods_origin).g * t.x;
-        float b = edges_at(c0 + ivec2(0, 1) + woods_origin).g * (1.0 - t.x)
-            + edges_at(c0 + ivec2(1, 1) + woods_origin).g * t.x;
-        inside = a * (1.0 - t.y) + b * t.y > @FLOOR_FROM@;
-    } else {
-        inside = rooted(art + ivec2(0, -1)) && rooted(art + ivec2(0, 1))
-            && rooted(art + ivec2(-1, 0)) && rooted(art + ivec2(1, 0));
-    }
-    if (!inside && !(height > lowest && rooted(foot))) {
-        if (!fine || rooted(art)) return false;
-        bool below = false;
-        for (int up = 1; up <= @TRUNK_BELOW@; up++) below = below || rooted(art - ivec2(0, up));
-        vec3 bark;
-        if (below && trunk(q, bark)) {
-            layer = vec4(bark / 255.0, 1.0);
-            return true;
-        }
-        return false;
-    }
+// Lays the floor of the woods at picture point `q` in art pixel `art`.
+void lay_floor(vec2 q, ivec2 art, inout vec4 layer) {
+    vec2 at = q - 0.5;
+    ivec2 c0 = ivec2(floor(at));
+    vec2 t = at - vec2(c0);
+    float share = mix(
+        mix(share_at(c0), share_at(c0 + ivec2(1, 0)), t.x),
+        mix(share_at(c0 + ivec2(0, 1)), share_at(c0 + ivec2(1, 1)), t.x),
+        t.y
+    );
+    if (share <= 0.0) return;
     vec2 p = to_plane * (q + projection_origin);
+    float fray = (@N_FLOOR_FRAY@ - 0.5) * @FLOOR_FRAY@;
+    float cover = clamp((share - @FLOOR_FROM@ + fray) * @FLOOR_GAIN@, 0.0, 1.0) * @FLOOR_COVER@;
     vec2 centre = to_plane * (vec2(art) + 0.5 + projection_origin);
     uint biome = texelFetch(cells, clamp(cell_at(centre), ivec2(0), cells_size - 1), 0).r;
-    height += @LUMPS@ * (@N_GRAIN@ - 0.5);
-    float stands = clamp((@N_STANDS@ - 0.5) * 4.0 + 0.5, 0.0, 1.0);
-    bool jungle = biome == @JUNGLE@u;
-    float conifers = jungle ? 0.0 : biome == @TAIGA@u ? 0.9 : 0.05 + 0.85 * stands;
-    bool conifer = table_hash(g.x, g.y, 63) < conifers;
-    bool palm = jungle && table_hash(g.x, g.y, 69) < @PALMS_0@ + (@PALMS_1@ - @PALMS_0@) * stands;
-    float tone = table_hash(g.x, g.y, 66) * @CROWN_TONES@;
-    vec3 first = conifer ? @CONIFER_0@ : palm ? @PALM_0@ : jungle ? @JUNGLE_0@ : @LEAFY_0@;
-    vec3 last = conifer ? @CONIFER_1@ : palm ? @PALM_1@ : jungle ? @JUNGLE_1@ : @LEAFY_1@;
-    vec3 green = first + (last - first) * tone;
-    green *= 0.9 + 0.2 * @N_CROWNS@;
-    float region = @N_REGION@ * 2.0 - 1.0;
-    green *= 1.0 + ((region < 0.0 ? @DARK_GREENS@ : @GOLDEN_GREENS@) - 1.0) * abs(region);
-    float towards = (d.x * CROWN_LIGHT.x + d.y * CROWN_LIGHT.y) / radius * @CROWN_ROUND@;
-    float up = sqrt(clamp(1.0 - (1.0 - height) * @CROWN_ROUND@ * @CROWN_ROUND@, 0.0, 1.0));
-    float facing = towards + up * CROWN_LIGHT.z;
-    bool solid = height > 0.0;
-    bool hollow = false, branch = false;
-    float depth = 1.0;
-    if (fine) {
-        float grain = table_hash(int(floor(q.x * 4.0)), int(floor(q.y * 4.0)), 59);
-        bool leafy = !conifer && !palm && height > -@CLUMP_EDGE@ * 0.7;
-        float h = max(height, 0.01);
-        solid = false;
-        facing = 0.0;
-        if (leafy) {
-            Dome clump = tallest(q, @CLUMP_GAP@, 151, true);
-            float bump = sqrt(clamp(clump.height, 0.0, 1.0));
-            float crown_up = sqrt(clamp(1.0 - (1.0 - h) * @CROWN_ROUND@ * @CROWN_ROUND@, 0.0, 1.0));
-            float crown_facing = (d.x * CROWN_LIGHT.x + d.y * CROWN_LIGHT.y) / radius * @CROWN_ROUND@
-                + crown_up * CROWN_LIGHT.z;
-            float clump_facing = (clump.d.x * CROWN_LIGHT.x + clump.d.y * CROWN_LIGHT.y) / clump.radius
-                + bump * CROWN_LIGHT.z;
-            facing = (1.0 - @CLUMP_LIGHT@) * crown_facing + @CLUMP_LIGHT@ * clump_facing
-                + 0.05 * (grain - 0.5);
-            solid = h + @CLUMP_EDGE@ * (clamp(clump.height, -0.6, 1.0) - 0.3) > 0.0;
-            depth = 0.82 + 0.18 * bump;
-            hollow = solid && clump.height < (@HOLLOWS@ - h) * 0.9;
-            if (hollow) {
-                float twist = table_hash(g.x, g.y, 57);
-                float turn = atan(d.y, d.x) / TAU;
-                float ray = (roundEven(turn * @BRANCHES@ + twist) - twist) * (TAU / @BRANCHES@);
-                branch = abs(d.x * sin(ray) - d.y * cos(ray)) < @BRANCH_WIDTH@;
-            }
-        }
-        if (conifer) {
-            float far = length(d) + 1e-6;
-            float points = atan(d.y, d.x) / TAU * @CONIFER_POINTS@ + table_hash(g.x, g.y, 58);
-            float notch = abs(points - roundEven(points)) * 2.0;
-            float cone = far / (radius * @CONIFER_SLIM@ * (1.0 - 0.25 * notch));
-            float tier = fract(cone * @CONIFER_TIERS@);
-            facing = (d.x * CROWN_LIGHT.x + d.y * CROWN_LIGHT.y) / far * 0.75
-                + 0.66 * CROWN_LIGHT.z + 0.3 * (0.4 - tier) + 0.16 * (grain - 0.5);
-            solid = cone < 1.0;
-            depth = 0.92 - 0.12 * tier;
-            h = 1.0 - cone;
-        }
-        if (palm) {
-            float far = length(d) + 1e-6;
-            float spread = far / radius;
-            float turn = atan(d.y, d.x) / TAU * @PALM_FRONDS@ + table_hash(g.x, g.y, 58);
-            float aside = turn - roundEven(turn);
-            float across = abs(aside) * far * (TAU / @PALM_FRONDS@);
-            float wide = @PALM_FROND@ * radius * sin(0.5 * TAU * pow(clamp(spread, 0.0, 1.0), 0.7));
-            float leaflets = abs(fract(far / @PALM_LEAFLETS@) * 2.0 - 1.0);
-            facing = (d.x * CROWN_LIGHT.x + d.y * CROWN_LIGHT.y) / far * 0.5 * (0.6 - spread)
-                + 0.66 * CROWN_LIGHT.z + 0.25 * (0.5 - abs(aside) * 2.0) + 0.12 * leaflets
-                + 0.1 * (grain - 0.5);
-            solid = spread < 1.0 && (across < wide * (0.8 + 0.2 * leaflets) || spread < 0.15);
-            depth = 0.95 - 0.15 * spread;
-            h = 1.0 - spread * 0.7;
-        }
-        height = h;
-    }
-    facing += swell(p) + @CROWN_SLOPES@ * slope_light(p);
-    float s = clamp(facing, 0.0, 1.0);
-    float lit = clamp(1.0 + 1.3 * (s - CROWN_LIGHT.z), 0.5, 1.35);
-    float dark = clamp((0.45 - s) * 2.0, 0.0, 1.0);
-    float deep = @CROWN_DEPTH@ + (1.0 - @CROWN_DEPTH@) * sqrt(clamp(height * 2.0, 0.0, 1.0));
-    float rim = height < @CROWN_RIM_0@ ? @CROWN_RIM_1@ : 1.0;
-    float shine = 1.0 + clamp(s - @CROWN_SHINE_0@, 0.0, 1.0) * @CROWN_SHINE_1@ * 5.0;
-    float edge;
-    if (fine) {
-        rim = (height < @CROWN_RIM_0@ ? (1.0 + @CROWN_RIM_1@) / 2.0 : 1.0) * depth;
-        bool front = !rooted(ivec2(foot.x, foot.y + int(ceil(radius * 0.7))));
-        edge = front ? clamp(d.y / radius * 1.5 + 0.3, 0.0, 1.0) : 0.0;
-    } else {
-        bool side = rooted(art) && !(rooted(art + ivec2(0, 1)) && rooted(art + ivec2(0, 2)));
-        edge = side ? 1.0 : 0.0;
-    }
-    float cool = max(dark, edge);
-    float lighting = lit * (1.0 - dark * 0.35) * deep * rim * shine
-        * (1.0 - (1.0 - @WOODS_SIDE@) * edge);
-    if (jungle) lighting = pow(max(lighting, 0.0), @JUNGLE_RELIEF@);
-    vec3 leaves = green * max(lighting, @CROWN_DARKEST@);
-    leaves *= 1.0 - cool * 0.6 * (1.0 - @SHADOW_TINT@);
-    if (hollow) leaves *= @HOLLOW_DARK@;
-    if (branch) {
-        leaves = @BRANCH@ * (0.8 + 0.3 * s) * (1.0 - 0.5 * (1.0 - @SHADOW_TINT@));
-    }
-    vec3 floor_ = jungle ? @JUNGLE_FLOOR@ : biome == @TAIGA@u ? @TAIGA_FLOOR@ : @WOODS_FLOOR@;
-    if (!solid) leaves = floor_ * (0.8 + 0.4 * @N_UNDERGROWTH@);
-    if (!(inside || solid)) return false;
-    layer = vec4(leaves / 255.0, 1.0);
-    return true;
-}
-
-// Lays the woods' shadow, SHADOW_REACH art pixels down and to the right of the crowns, as
-// Ground._cast_shadow does.
-void cast_shadow(vec2 q, inout vec4 layer) {
-    vec2 from = q - @SHADOW_REACH@;
-    Dome crown = tallest(from, @CROWN_GAP@, 51, false);
-    float strength;
-    if (k > 1) {
-        bool standing = rooted(ivec2(floor(from - crown.d)));
-        strength = standing ? clamp(crown.height * @SHADOW_SOFT@, 0.0, 1.0) : 0.0;
-    } else {
-        strength = crown.height > 0.0 ? 1.0 : 0.0;
-    }
-    if (strength <= 0.0) return;
-    strength *= @EDGE_SHADOW@;
-    layer.rgb = layer.rgb * (1.0 - strength) + @SHADOW_COLOUR@ / 255.0 * strength;
-    layer.a = layer.a * (1.0 - strength) + strength;
+    vec3 ground = biome == @TAIGA@u ? @TAIGA_FLOOR@
+        : biome == @JUNGLE@u ? @JUNGLE_FLOOR@ : @WOODS_FLOOR@;
+    float litter = @N_LITTER_BROAD@ * 0.6 + @N_LITTER_FINE@ * 0.4;
+    lay(layer, ground * (1.0 + @LITTER@ * (litter - 0.5)) / 255.0, cover);
 }
 
 void main() {
@@ -1906,28 +1655,26 @@ void main() {
         colour = vec4(0.0);
         return;
     }
-    vec4 raised = texelFetch(relief, art - relief_origin, 0);
-    float lit = lit_by(sun(art).x, raised.y, raised.z);
     if (mode == 1) {
+        vec4 raised = texelFetch(relief, art - relief_origin, 0);
+        float lit = lit_by(sun(art).x, raised.y, raised.z);
         colour = grove_at(q, texel, lit);
         int road = fine_road_here(q);
         if (road >= 0) colour = vec4(1.0, 1.0, 1.0, float(@ROAD_FROM@ + road) + 0.5);
         return;
     }
     vec4 layer = vec4(0.0, 0.0, 0.0, here.g);
-    lay_roads(q, texel, layer);
+    lay_floor(q, art, layer);
     lay_yards(texel, layer);
-    bool painted = false;
-    if (edges_at(art).r > 0.5) painted = crowns(q, art, layer);
-    if (!painted && edges_at(art - @SHADOW_STEP@).r > 0.5) cast_shadow(q, layer);
     colour = layer;
 }
 """
 
 
-# A chunk's texture: the woods (CANOPY) blown up to the chunk's `k` pixels to an art pixel,
+# A chunk's texture: what lies on its ground (SURFACES) blown up to its `k` pixels to an art pixel,
 # blended between their pixels where finer, raised as RAISE raises the ground and laid with the
-# ground's texture, with the chunk the CPU drew over them, every pixel blown up `times` each way.
+# ground's texture, with the fields, groves and roads worked out at every pixel of it, blown up
+# `times` each way; or with `paving` only the paved roads, to lay over ground the CPU drew.
 DRESS = """out vec4 colour;
 uniform ivec2 chunk_origin;
 uniform int k;
@@ -1945,15 +1692,41 @@ uniform mat2 to_plane;
 uniform vec2 projection_origin;
 uniform highp sampler2D roads;
 uniform int road_count;
+uniform highp sampler2D sources;
+uniform ivec2 cells_size;
+uniform highp usampler2D cells;
+uniform int paving;
 @TEXTURE@
 @NOISE@
 @RASTER@
+@HEX@
+@STREAM@
 @GROVES@
 @SOWING@
 @ROADS@
-float lift_at(ivec2 art) {
-    float rise = texelFetch(relief, art - relief_origin, 0).x;
-    return clamp(rise / metres_per_pixel * @EXAGGERATION@ * @TILT@, 0.0, @MOST_LIFT@);
+// Which ground the art pixel `art` shows (SHOWN): how many rows further down the map it lies, and
+// how far on towards the row after.
+vec2 source_at(ivec2 art) {
+    ivec2 last = textureSize(sources, 0) - 1;
+    return texelFetch(sources, clamp(art - chunk_origin + 1, ivec2(0), last), 0).xy;
+}
+
+// How many rows further down the map the ground showing at art point `at` from the chunk's corner
+// lies, blended between the middles of the art pixels round it where they show the same slope as
+// its own, which shows ground `own` rows down, so what is laid finely climbs without steps.
+float rows_down(vec2 at, float own) {
+    vec2 c = at - 0.5;
+    ivec2 c0 = ivec2(floor(c));
+    vec2 t = c - vec2(c0);
+    float total = 0.0;
+    for (int n = 0; n < 4; n++) {
+        ivec2 o = ivec2(n % 2, n / 2);
+        vec2 from = source_at(chunk_origin + c0 + o);
+        float there = from.x + from.y;
+        if (abs(there - own) > 1.5) there = own;
+        total += there * (o.x == 1 ? t.x : 1.0 - t.x) * (o.y == 1 ? t.y : 1.0 - t.y);
+    }
+    return total;
 }
 
 // The surface at art point `at`, from the chunk's corner, blended between the middles of its
@@ -1969,11 +1742,39 @@ vec4 surface_at(vec2 at) {
     return mix(a, b, t.y);
 }
 
-// Lays the track or asphalt (ROADS) at art point `at` from the chunk's corner, `g` in the
-// groves' pixels, under `shown`, and a street's kerb and pavement over its setts there, worked
-// out at this pixel: of the nearest of the roads the woods' pass found nearest the four of those
-// pixels round it (CANOPY, `fine_road_here`).
-vec4 under_road(vec2 at, vec2 g, vec4 shown) {
+// The surface at art point `at` of ground `from` (source_at) further down the map.
+vec4 surface_from(vec2 at, vec2 from) {
+    vec4 shown = surface_at(at + vec2(0.0, from.x));
+    if (from.y > 0.0) shown += (surface_at(at + vec2(0.0, from.x + 1.0)) - shown) * from.y;
+    return shown;
+}
+
+// The surface showing at art point `at`, blended between what the art pixels round it show, as the
+// raised ground is, so a slope in front ends without steps.
+vec4 surface_shown(vec2 at) {
+    vec2 c = at - 0.5;
+    ivec2 c0 = ivec2(floor(c));
+    vec2 t = c - vec2(c0);
+    vec2 from[4];
+    bool alike = true;
+    for (int n = 0; n < 4; n++) {
+        from[n] = source_at(chunk_origin + c0 + ivec2(n % 2, n / 2));
+        alike = alike && from[n] == from[0];
+    }
+    if (alike) return surface_from(at, from[0]);
+    return mix(
+        mix(surface_from(at, from[0]), surface_from(at, from[1]), t.x),
+        mix(surface_from(at, from[2]), surface_from(at, from[3]), t.x),
+        t.y
+    );
+}
+
+// Lays the dirt track (ROADS) at art point `at` from the chunk's corner, `g` in the groves'
+// pixels, under `shown`, or gives the paved road there in `paved`, RGBA multiplied by alpha,
+// worked out at this pixel: of the nearest of the roads found nearest the four of those pixels
+// round it (SURFACES, `fine_road_here`).
+vec4 under_road(vec2 at, vec2 g, vec4 shown, out vec4 paved) {
+    paved = vec4(0.0);
     ivec2 last = textureSize(groves, 0) - 1;
     ivec2 c0 = ivec2(floor(clamp(g - 0.5, vec2(0.0), vec2(last))));
     vec2 p = to_plane * (at + vec2(chunk_origin) + projection_origin);
@@ -1989,23 +1790,27 @@ vec4 under_road(vec2 at, vec2 g, vec4 shown) {
         }
     }
     if (nearest < 0) return shown;
-    vec4 laid = fine_road(p, best, nearest, float(k * times));
+    ivec2 cell = clamp(cell_at(p), ivec2(0), cells_size - 1);
+    float gap = stream_gap(p, cell, texelFetch(cells, cell, 0).b >> 2u) * @ROAD_METRES@;
+    vec4 laid = fine_road(p, best, nearest, float(k * times), gap);
     vec4 premultiplied = vec4(laid.rgb / 255.0 * laid.a, laid.a);
-    if (int(texelFetch(roads, ivec2(nearest, 1), 0).x) == @STREET@) {
-        return premultiplied + shown * (1.0 - laid.a);
+    if (int(texelFetch(roads, ivec2(nearest, 1), 0).x) != @DIRT@) {
+        paved = premultiplied;
+        return shown;
     }
     return shown + premultiplied * (1.0 - shown.a);
 }
 
 // Lays the field (SOWING) or grove (GROVES) at art point `at` from the chunk's corner under
-// `shown`, worked out at this pixel, lit and covering the ground as the woods' pass found
-// (CANOPY, `grove_at`): a field's grain at the screen's own pixels, so its rows stay sharp.
-vec4 under_grove(vec2 at, vec4 shown) {
+// `shown`, worked out at this pixel, lit and covering the ground as SURFACES found (`grove_at`):
+// a field's grain at the screen's own pixels, so its rows stay sharp. Roads as under_road says.
+vec4 under_grove(vec2 at, vec4 shown, out vec4 paved) {
+    paved = vec4(0.0);
     ivec2 last = textureSize(groves, 0) - 1;
     vec2 g = at * float(drawn);
     vec4 here = texelFetch(groves, clamp(ivec2(floor(g)), ivec2(0), last), 0);
     int id = int(floor(here.a));
-    if (id >= @ROAD_FROM@) return under_road(at, g, shown);
+    if (id >= @ROAD_FROM@) return under_road(at, g, shown, paved);
     if (id < 1) return shown;
     vec2 c = clamp(g - 0.5, vec2(0.0), vec2(last));
     ivec2 c0 = ivec2(floor(c));
@@ -2022,8 +1827,8 @@ vec4 under_grove(vec2 at, vec4 shown) {
     vec2 p = to_plane * (q + projection_origin);
     ivec2 pixel = ivec2(floor(q * float(@FINE@)));
     ivec2 screen = ivec2(floor(q * float(k * times)));
-    vec4 laid = kind >= @GROVES_FROM@ ? plant(p, q, pixel, plot, kind - @GROVES_FROM@, fade)
-                                      : vec4(sow(p, q, screen, plot, kind - 1), fade);
+    vec4 laid = kind >= @GROVES_FROM@ ? plant(p, pixel, plot, kind - @GROVES_FROM@, fade)
+                                      : vec4(sow(p, q, screen, plot, kind), fade);
     vec3 colour = clamp(laid.rgb * here.rgb, 0.0, 255.0) / 255.0;
     return shown + vec4(colour * laid.a, laid.a) * (1.0 - shown.a);
 }
@@ -2031,26 +1836,24 @@ vec4 under_grove(vec2 at, vec4 shown) {
 void main() {
     ivec2 pixel = ivec2(floor(gl_FragCoord.xy)) / times;
     ivec2 art = chunk_origin + pixel / k;
-    int offset = 0;
-    for (int d = 1; d <= @MOST_LIFT_ROWS@; d++) {
-        if (floor(lift_at(art + ivec2(0, d))) >= float(d)) offset = d;
-    }
-    float here = lift_at(art + ivec2(0, offset)) - float(offset);
-    float drop = here - (lift_at(art + ivec2(0, offset + 1)) - float(offset) - 1.0);
-    float share = drop > 0.0 ? clamp(here / drop, 0.0, 1.0) : 0.0;
+    vec2 source = source_at(art);
+    int offset = int(source.x);
     vec2 at = gl_FragCoord.xy / float(k * times);
-    vec4 shown = surface_at(at + vec2(0.0, float(offset)));
-    if (share > 0.0) {
-        shown += (surface_at(at + vec2(0.0, float(offset + 1))) - shown) * share;
+    vec2 laid_at = at + vec2(0.0, rows_down(at, source.x + source.y));
+    vec4 paved;
+    if (paving == 1) {
+        under_grove(laid_at, vec4(0.0), paved);
+        colour = paved;
+        return;
     }
-    shown = under_grove(at + vec2(0.0, float(offset)), shown);
+    vec4 shown = under_grove(laid_at, surface_shown(at), paved);
     if (k * times > 1 && shown.a > 0.0) {
         ivec2 under = clamp(art + ivec2(0, offset) - woods_origin, ivec2(0), textureSize(edges, 0) - 1);
         bool crops = texelFetch(edges, under, 0).r < 0.5;
         shown.rgb = textured(shown.rgb / shown.a, at + vec2(chunk_origin), float(k * times), crops)
             * shown.a;
     }
-    colour = shown;
+    colour = shown + paved * (1.0 - shown.a);
 }
 """
 
@@ -2282,6 +2085,17 @@ def raise_source() -> str:
     return fill_names(RAISE, names)
 
 
+def shown_source() -> str:
+    """The shader finding which ground each art pixel shows (SHOWN), as Elevation raises it."""
+    names = {
+        "EXAGGERATION": glsl_number(relief.EXAGGERATION),
+        "TILT": glsl_number(TILT),
+        "MOST_LIFT": glsl_number(relief.MOST_LIFT),
+        "MOST_LIFT_ROWS": str(relief.MOST_LIFT),
+    }
+    return fill_names(SHOWN, names)
+
+
 def tint_source() -> str:
     """The shader tinting cells (TINT), with Elevation's numbers written in."""
     names = {
@@ -2320,14 +2134,13 @@ def woods_source() -> str:
 
 
 def edges_source() -> str:
-    """The shader finding where crowns reach round the woods (EDGES)."""
-    return fill_names(EDGES, {"OVERHANG": str(cpu.OVERHANG), "BELOW": str(cpu.OVERHANG + 3)})
+    """The shader finding how much of the ground round each art pixel woods cover (EDGES)."""
+    return fill_names(EDGES, {})
 
 
 def _fields_names() -> dict[str, str]:
     """The numbers and tables of fields, groves and yards (FIELDS)."""
     groves = list(cpu.GROVES.values())
-    fruit = [colour for grove in groves for colour in grove.fruit]
     yards = list(cpu.YARD_COLOURS)
     return {
         "CROP_COUNT": str(len(cpu.CROP_ROWS)),
@@ -2338,16 +2151,23 @@ def _fields_names() -> dict[str, str]:
         ),
         "GROVE_COUNT": str(len(groves)),
         "GROVE_GROUND": ", ".join(_vec3(grove.ground) for grove in groves),
-        "GROVE_TREE": ", ".join(_vec3(grove.tree) for grove in groves),
-        "FRUIT_COUNT": str(len(fruit)),
-        "GROVE_FRUIT": ", ".join(_vec3(colour) for colour in fruit),
-        "GROVE_FRUIT_FROM": ", ".join(
-            str(sum(len(g.fruit) for g in groves[:i])) for i in range(len(groves))
+        "GROVE_SOIL": ", ".join(
+            "vec4(0.0)" if grove.soil is None else f"vec4({_vec3(grove.soil)}, 1.0)"
+            for grove in groves
         ),
-        "GROVE_FRUITS": ", ".join(str(len(grove.fruit)) for grove in groves),
-        "GROVE_ROWS": ", ".join(glsl_number(grove.rows) for grove in groves),
-        "GROVE_CROWN": ", ".join(glsl_number(grove.crown) for grove in groves),
-        "GROVES_FROM": str(1 + len(cpu.CROP_ROWS)),
+        "GROVE_PITCH": ", ".join(glsl_number(grove.pitch) for grove in groves),
+        "GROVE_REACH": ", ".join(
+            glsl_number(grove.reach / PIXEL_CELL_WIDTH + palette.GROVE_MARGIN) for grove in groves
+        ),
+        "GROVE_SOFT": glsl_number(palette.GROVE_SOFT),
+        "GROVE_FRAY": glsl_number(palette.GROVE_FRAY),
+        "GROVE_SOILED": glsl_number(palette.GROVE_SOIL),
+        "STRIP_FROM": glsl_number(palette.STRIP / 2 - 0.12),
+        "STRIP_TO": glsl_number(palette.STRIP / 2 + 0.12),
+        "HEX_SIDE": _vec2((0.5, math.sqrt(3) / 2)),
+        "HEX_OTHER_SIDE": _vec2((-0.5, math.sqrt(3) / 2)),
+        "GROVES_FROM": str(len(cpu.CROP_ROWS)),
+        "CROPS_REACH": glsl_number(palette.CROPS_REACH),
         "YARD_COUNT": str(len(yards)),
         "CLEARING_DEPTH": glsl_number(cpu.CLEARING_DEPTH),
         "YARD_COLOURS": ", ".join(_vec3(colour) for colour in cpu.YARD_COLOURS.values()),
@@ -2367,10 +2187,6 @@ def _fields_names() -> dict[str, str]:
         "N_FRAY": _noise(cpu.FIELD_FRAY_SIZE, 74),
         "FIELD_STRIPES": glsl_number(cpu.FIELD_STRIPES),
         "FIELD_SATURATION": glsl_number(cpu.FIELD_SATURATION),
-        "WHEAT": _vec3(cpu.WHEAT),
-        "WHEAT_DARK": _vec3(cpu.WHEAT_DARK),
-        "WHEAT_LIGHT": _vec3(cpu.WHEAT_LIGHT),
-        "WHEAT_EARS": _vec3(cpu.WHEAT_EARS),
         "MAIZE": str(list(cpu.CROP_ROWS).index(BuildingKind.MAIZE_FIELD)),
         "MAIZE_PLANTS": glsl_number(cpu.MAIZE_PLANTS),
         "MAIZE_TOP": _vec3(cpu.MAIZE_TOP),
@@ -2386,8 +2202,6 @@ def _fields_names() -> dict[str, str]:
             _vec2((math.cos(farmstead_turn(edge)), math.sin(farmstead_turn(edge))))
             for edge in range(CELL_SPACE)
         ),
-        "GROVE_HEDGE": ", ".join("true" if grove.hedge else "false" for grove in groves),
-        "N_FLUSH": _noise(palette.HEDGE_FLUSH_SCALE, 106),
         "HEADLAND_FROM": glsl_number(
             building_spots.FARMSTEAD_OUT - building_spots.FARMSTEAD_HEADLAND
         ),
@@ -2412,48 +2226,33 @@ def _fields_names() -> dict[str, str]:
         "CLUMP_ROUND": glsl_number(cpu.CLUMP_ROUND),
         "N_RUFFLE": _noise(cpu.CLUMP_RUFFLE, 91),
         "EGG_SEED": str(building_spots.EASTER_EGG_SEED),
-        "EGG_PATH_SEED": str(building_spots.EASTER_EGG_SEED + 1),
         "EGG_FROM": glsl_number(1 - 1 / building_spots.EASTER_EGG_ODDS),
-        "CIRCLE_COUNT": str(len(cpu.CROP_CIRCLES)),
-        "CROP_CIRCLES": ", ".join(
-            f"vec3({', '.join(glsl_number(v) for v in circle)})" for circle in cpu.CROP_CIRCLES
-        ),
-        "PATH_COUNT": str(len(cpu.CROP_PATHS)),
-        "CROP_PATHS": ", ".join(
-            f"vec3({', '.join(glsl_number(v) for v in path)})" for path in cpu.CROP_PATHS
-        ),
-        "CIRCLES_TURN": glsl_number(cpu.CIRCLES_TURN),
         "SWIRL_SPOKES": glsl_number(cpu.SWIRL_SPOKES),
         "SWIRL_TWIST": glsl_number(cpu.SWIRL_TWIST),
-        "COMBED": glsl_number(cpu.SWIRL_TWIST * 4),
         "TOWARDS_LIGHT": _vec2(cpu.TOWARDS_LIGHT),
-        "FLAT_SHADOW": glsl_number(cpu.FLAT_SHADOW),
-        "FLAT_WHEAT": _vec3(cpu.FLAT_WHEAT),
         "SAUCER_CIRCLE": glsl_number(cpu.SAUCER_CIRCLE),
         "MAIZE_HIGH": glsl_number(cpu.MAIZE_HIGH),
         "FLAT_MAIZE": _vec3(cpu.FLAT_MAIZE),
         "SOIL_DARK": _vec3(cpu.SOIL_DARK),
         "GROVE_FLOOR": glsl_number(cpu.GROVE_FLOOR),
-        "GROVE_SHADOW": glsl_number(cpu.GROVE_SHADOW),
-        "ROAD_SETTS": _vec3(cpu.ROAD_SETTS),
+        "ROAD_SETTS": _vec3(palette.ROAD_SETTS),
         "STREET_SETTS": _vec3(palette.STREET_SETTS),
-        "ROAD_KERB_COLOUR": _vec3(cpu.ROAD_KERB_COLOUR),
-        "ROAD_JOINT": glsl_number(cpu.ROAD_JOINT),
-        "ROAD_HALF": glsl_number(cpu.ROAD_HALF),
-        "ROAD_KERB": glsl_number(cpu.ROAD_KERB),
-        "ROAD_SOFT": glsl_number(cpu.ROAD_SOFT),
-        "ROAD_WAVER": glsl_number(cpu.ROAD_WAVER),
-        "N_WAVER": _noise(cpu.ROAD_WAVER_SIZE, 95),
+        "ROAD_KERB_COLOUR": _vec3(palette.ROAD_KERB_COLOUR),
+        "ROAD_HALF": glsl_number(palette.ROAD_HALF),
+        "ROAD_SOFT": glsl_number(palette.ROAD_SOFT),
+        "ROAD_WAVER": glsl_number(palette.ROAD_WAVER),
+        "N_WAVER": _noise(palette.ROAD_WAVER_SIZE, 95),
     } | _road_names()
 
 
-# Where the woods' pass marks the track or asphalt DRESS lays (fine_road_here): the road's place
+# Where SURFACES marks the road DRESS lays (fine_road_here): the road's place
 # among those near the chunk, from this on, past the place of any field or grove.
 ROAD_FROM = 1 << 16
 
 
 def _road_names() -> dict[str, str]:
     """The numbers of railroads.ui.pixel.road_paint written into ROADS."""
+    in_art = palette.ROAD_METRES / PIXEL_CELL_WIDTH
     return {
         "ROAD_METRES": glsl_number(palette.ROAD_METRES),
         "ROAD_FROM": str(ROAD_FROM),
@@ -2462,6 +2261,7 @@ def _road_names() -> dict[str, str]:
         "STREET": str(road_surfaces.STREET),
         "KERB": glsl_number(road_paint.KERB),
         "DIRT_OUTER": glsl_number(road_paint.OUTER[road_surfaces.DIRT]),
+        "SETTS_OUTER": glsl_number(road_paint.OUTER[road_surfaces.SETTS]),
         "PAVED_OUTER": glsl_number(road_paint.OUTER[road_surfaces.ASPHALT]),
         "FINE_MARGIN": glsl_number(road_paint.FINE_MARGIN),
         "TRACK_HALF": glsl_number(palette.TRACK_HALF),
@@ -2497,110 +2297,58 @@ def _road_names() -> dict[str, str]:
         "FLAG_1": glsl_number(palette.FLAG[1]),
         "PATCH_0": glsl_number(palette.PATCH[0]),
         "PATCH_1": glsl_number(palette.PATCH[1]),
+        "SETT": f"vec2({', '.join(glsl_number(v) for v in palette.SETT)})",
+        "SETT_LIGHT": f"vec2({', '.join(glsl_number(v) for v in palette.SETT_LIGHT)})",
+        "SETT_TONE_0": glsl_number(palette.SETT_TONES[0]),
+        "SETT_TONE_1": glsl_number(palette.SETT_TONES[1]),
+        "SETT_JOINT": glsl_number(palette.SETT_JOINT / 2),
+        "SETT_GAP": glsl_number(palette.SETT_GAP),
+        "SETT_MEAN": glsl_number(palette.SETT_MEAN),
+        "SETT_SHOWS_0": glsl_number(palette.SETT_SHOWS[0] * in_art),
+        "SETT_SHOWS_1": glsl_number(palette.SETT_SHOWS[1] * in_art),
+        "KERB_LONG": glsl_number(palette.KERB_LONG),
+        "BRIDGE_FROM": glsl_number(streams.BANK_WIDTH * palette.ROAD_METRES),
+        "PARAPET": _vec3(palette.PARAPET),
+        "PARAPET_WIDE": glsl_number(palette.PARAPET_WIDE),
+        "PARAPET_BLOCK": glsl_number(palette.PARAPET_BLOCK),
+        "BRIDGE_SHADE": glsl_number(palette.BRIDGE_SHADE),
+        "BRIDGE_SHADOW": glsl_number(palette.BRIDGE_SHADOW),
         "DASH": glsl_number(palette.DASH),
         "DASH_EVERY": glsl_number(palette.DASH_EVERY),
     }
 
 
-def canopy_source() -> str:
-    """The shader painting the woods (CANOPY), with Ground.canopy's numbers written in."""
-    light = cpu.CROWN_LIGHT
+def surfaces_source() -> str:
+    """The shader painting what lies on the ground (SURFACES), with the numbers of
+    Ground.woods_floor, Ground.fields and Ground.yards written in."""
     names = (
         _shared_names()
         | _fields_names()
         | {
-            "CROWN_LIGHT": f"vec3({glsl_number(light[0])}, {glsl_number(light[1])}, {glsl_number(light[2])})",
-            "CROWN_GAP": glsl_number(cpu.CROWN_GAP),
-            "CROWN_SIZE_0": glsl_number(cpu.CROWN_SIZE[0]),
-            "CROWN_SIZE_1": glsl_number(cpu.CROWN_SIZE[1]),
-            "YOUNG": glsl_number(cpu.YOUNG),
-            "AGE_SPAN": glsl_number(cpu.OLD - cpu.YOUNG),
-            "N_STAND": _noise(cpu.STAND_SPAN, 70, "j"),
-            "N_THIN": _noise(cpu.THIN_SPAN, 71, "j"),
-            "THINNED": glsl_number(cpu.THINNED),
-            "CLUMP_GAP": glsl_number(cpu.CLUMP_GAP),
-            "CLUMP_SIZE_0": glsl_number(cpu.CLUMP_SIZE[0]),
-            "CLUMP_SIZE_1": glsl_number(cpu.CLUMP_SIZE[1]),
-            "TRUNK_LENGTH_0": glsl_number(cpu.TRUNK_LENGTH[0]),
-            "TRUNK_LENGTH_1": glsl_number(cpu.TRUNK_LENGTH[1]),
-            "TRUNK_HALF": glsl_number(cpu.TRUNK_HALF),
-            "TRUNK_BARK": _vec3(cpu.TRUNK_BARK),
-            "TRUNK_BELOW": str(cpu.TRUNK_BELOW),
             "RELIEF_STEPS": glsl_number(cpu.RELIEF_STEPS_PER_CELL),
-            "N_SWELL": _noise(cpu.CANOPY_SWELL_SIZE, 67),
-            "N_SWELL_X": _noise(cpu.CANOPY_SWELL_SIZE, 67, "p + vec2(0.05, 0.0)"),
-            "N_SWELL_Y": _noise(cpu.CANOPY_SWELL_SIZE, 67, "p + vec2(0.0, 0.05)"),
-            "SWELL": glsl_number(cpu.CANOPY_SWELL * cpu.CANOPY_SWELL_SIZE),
-            "LUMPS": glsl_number(cpu.LUMPS),
-            "CLUMP_EDGE": glsl_number(cpu.CLUMP_EDGE),
-            "FLOOR_FROM": glsl_number(cpu.FLOOR_FROM),
-            "N_GRAIN": _noise(cpu.LEAF_GRAIN, 68),
+            "SHADOW_TINT": _vec3(relief.SHADOW_TINT),
             "TAIGA": str(int(Biome.TAIGA)),
             "JUNGLE": str(int(Biome.JUNGLE)),
-            "N_STANDS": _noise(cpu.CONIFER_STANDS, 64),
-            "CROWN_TONES": glsl_number(cpu.CROWN_TONES),
-            "CONIFER_0": _vec3(cpu.CONIFER_CROWNS[0]),
-            "CONIFER_1": _vec3(cpu.CONIFER_CROWNS[1]),
-            "LEAFY_0": _vec3(cpu.LEAFY_CROWNS[0]),
-            "LEAFY_1": _vec3(cpu.LEAFY_CROWNS[1]),
-            "JUNGLE_0": _vec3(cpu.JUNGLE_CROWNS[0]),
-            "JUNGLE_1": _vec3(cpu.JUNGLE_CROWNS[1]),
-            "PALM_0": _vec3(cpu.PALM_CROWNS[0]),
-            "PALM_1": _vec3(cpu.PALM_CROWNS[1]),
-            "PALMS_0": glsl_number(cpu.PALMS[0]),
-            "PALMS_1": glsl_number(cpu.PALMS[1]),
-            "PALM_FRONDS": glsl_number(cpu.PALM_FRONDS),
-            "PALM_FROND": glsl_number(cpu.PALM_FROND),
-            "PALM_LEAFLETS": glsl_number(cpu.PALM_LEAFLETS),
-            "N_CROWNS": _noise(0.9, 65),
-            "N_REGION": _noise(cpu.REGION_SPAN, 72),
-            "DARK_GREENS": _vec3(cpu.DARK_GREENS),
-            "GOLDEN_GREENS": _vec3(cpu.GOLDEN_GREENS),
-            "CROWN_ROUND": glsl_number(cpu.CROWN_ROUND),
-            "CLUMP_LIGHT": glsl_number(cpu.CLUMP_LIGHT),
-            "HOLLOWS": glsl_number(cpu.HOLLOWS),
-            "BRANCHES": glsl_number(cpu.BRANCHES),
-            "BRANCH_WIDTH": glsl_number(cpu.BRANCH_WIDTH),
-            "CONIFER_POINTS": glsl_number(cpu.CONIFER_POINTS),
-            "CONIFER_SLIM": glsl_number(cpu.CONIFER_SLIM),
-            "CONIFER_TIERS": glsl_number(cpu.CONIFER_TIERS),
-            "CROWN_SLOPES": glsl_number(cpu.CROWN_SLOPES),
-            "CROWN_DEPTH": glsl_number(cpu.CROWN_DEPTH),
-            "CROWN_RIM_0": glsl_number(cpu.CROWN_RIM[0]),
-            "CROWN_RIM_1": glsl_number(cpu.CROWN_RIM[1]),
-            "CROWN_SHINE_0": glsl_number(cpu.CROWN_SHINE[0]),
-            "CROWN_SHINE_1": glsl_number(cpu.CROWN_SHINE[1]),
-            "WOODS_SIDE": glsl_number(cpu.WOODS_SIDE),
-            "CROWN_DARKEST": glsl_number(cpu.CROWN_DARKEST),
-            "SHADOW_TINT": _vec3(relief.SHADOW_TINT),
-            "HOLLOW_DARK": glsl_number(cpu.HOLLOW_DARK),
-            "BRANCH": _vec3(cpu.BRANCH),
             "WOODS_FLOOR": _vec3(cpu.WOODS_FLOOR),
             "TAIGA_FLOOR": _vec3(cpu.TAIGA_FLOOR),
             "JUNGLE_FLOOR": _vec3(cpu.JUNGLE_FLOOR),
-            "JUNGLE_RELIEF": glsl_number(cpu.JUNGLE_RELIEF),
-            "N_UNDERGROWTH": _noise(cpu.LEAF_GRAIN * 1.5, 73),
-            "SHADOW_REACH": f"vec2({glsl_number(cpu.SHADOW_REACH[0])}, {glsl_number(cpu.SHADOW_REACH[1])})",
-            "SHADOW_STEP": f"ivec2({cpu.SHADOW_REACH[0]}, {cpu.SHADOW_REACH[1]})",
-            "SHADOW_SOFT": glsl_number(cpu.SHADOW_SOFT),
-            "EDGE_SHADOW": glsl_number(cpu.EDGE_SHADOW),
-            "SHADOW_COLOUR": _vec3(cpu.SHADOW_COLOUR),
+            "N_FLOOR_FRAY": _noise(cpu.FLOOR_FRAY_SIZE, 74),
+            "FLOOR_FRAY": glsl_number(cpu.FLOOR_FRAY),
+            "FLOOR_FROM": glsl_number(cpu.FLOOR_FROM),
+            "FLOOR_GAIN": glsl_number(cpu.FLOOR_GAIN),
+            "FLOOR_COVER": glsl_number(cpu.FLOOR_COVER),
+            "LITTER": glsl_number(cpu.LITTER),
+            "N_LITTER_BROAD": _noise(cpu.LITTER_SIZE, 73),
+            "N_LITTER_FINE": _noise(cpu.LITTER_SIZE / 3, 75),
         }
     )
-    return fill_names(CANOPY, names)
+    return fill_names(SURFACES, names)
 
 
 def dress_source() -> str:
-    """The shader laying a chunk over its woods (DRESS), with Elevation's numbers and those of
-    groves written in."""
-    names = _fields_names() | {
-        "FINE": str(FINE),
-        "SHADOW_COLOUR": _vec3(cpu.SHADOW_COLOUR),
-        "EXAGGERATION": glsl_number(relief.EXAGGERATION),
-        "TILT": glsl_number(TILT),
-        "MOST_LIFT": glsl_number(relief.MOST_LIFT),
-        "MOST_LIFT_ROWS": str(relief.MOST_LIFT),
-    }
+    """The shader laying what lies on a chunk's ground (DRESS), with the numbers of fields, groves
+    and roads written in."""
+    names = _shared_names() | _fields_names() | {"FINE": str(FINE)}
     return fill_names(DRESS, names)
 
 

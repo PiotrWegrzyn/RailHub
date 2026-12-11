@@ -10,10 +10,10 @@ from itertools import pairwise
 
 import numpy as np
 
-from railroads.ui.pixel.art.aircraft import AIR_SITE, _air_lit
+from railroads.ui.pixel.art.aircraft import AIR_MIDDLE, AIR_SITE, _air_lit
 from railroads.ui.pixel.art.arms_and_rails import _cylinder
 from railroads.ui.pixel.art.homes import Face, _ledge, _pane, _rod
-from railroads.ui.pixel.art.painter import RGB, Painter, Point, Sprite, shade
+from railroads.ui.pixel.art.painter import RGB, Painter, Point, Sprite, along_hex, shade
 from railroads.ui.pixel.art.parts import BEAST, METRE, _bar
 from railroads.ui.pixel.art.studio_and_giga import (
     _sg_at,
@@ -54,12 +54,13 @@ def _sf_hexagon(half: float = SF_HALF) -> list[tuple[float, float]]:
         (-half, top / 2),
         (-half, -top / 2),
     )
-    return [(22.5 + (x + 2 * y) / (2 * M), 22.5 + (x - 2 * y) / (2 * M)) for x, y in corners]
+    site = [(22.5 + (x + 2 * y) / (2 * M), 22.5 + (x - 2 * y) / (2 * M)) for x, y in corners]
+    return along_hex(site, AIR_MIDDLE)
 
 
 def _sf_inside(u: float, v: float, half: float = SF_HALF) -> bool:
     """Whether (u, v) lies on the ground of a site `half` painter units either side."""
-    x, y = (u + v - 45) * M, (u - v) * M / 2
+    x, y = _sg_at(u, v)
     top = half / math.sqrt(3)
     return abs(x) <= half and abs(y) <= top - abs(x) * top / (2 * half)
 

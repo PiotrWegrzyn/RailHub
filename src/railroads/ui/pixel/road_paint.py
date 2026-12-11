@@ -1,11 +1,10 @@
-"""Dirt tracks, the kerbs and pavements of streets, and asphalt (railroads.ui.pixel.road_surfaces)
-as the CPU works them out at every pixel of the picture, as the graphics card does in
-railroads.ui.pixel.ground_glsl (DRESS): which road each point belongs to, how far it lies from the
-roads and from the line of its own, and the colour of the track, kerb, pavement or asphalt there
-and how fully it covers what lies under it. A street's setts are laid with the other setts
-(railroads.ui.pixel.ground.road_cover), its kerbs and pavements over them.
+"""Dirt tracks, setts, streets with their kerbs and pavements, and asphalt
+(railroads.ui.pixel.road_surfaces) as the CPU works them out at every pixel of the picture, as the
+graphics card does in railroads.ui.pixel.ground_glsl (DRESS): which road each point belongs to, how
+far it lies from the roads and from the line of its own, and the colour of the road there and how
+fully it covers what lies under it.
 
-The textures are measured in metres on the plane (ROAD_METRES to a cell), the ruts, lines,
+The textures are measured in metres on the plane (ROAD_METRES to a cell), the ruts, setts, lines,
 kerbs and flagstones across and along each road from where it starts. A pixel covers part of a
 line by how much of the line its width across the road takes, so lines stay smooth at every
 zoom."""
@@ -14,31 +13,47 @@ import numpy as np
 import numpy.typing as npt
 
 from railroads.sim.grids import FloatArray
+from railroads.ui.iso_camera import PIXEL_CELL_WIDTH
 from railroads.ui.pixel.ground_palette import (
     ASPHALT,
     ASPHALT_HALF,
+    BRIDGE_SHADE,
+    BRIDGE_SHADOW,
     DASH,
     DASH_EVERY,
     EDGE_LINE,
     FLAG,
     GRASS_MIDDLE,
     GUTTER,
+    KERB_LONG,
     KERB_STONE,
     KERB_WIDE,
     LINE_HALF,
     LINE_LEAST,
+    PARAPET,
+    PARAPET_BLOCK,
+    PARAPET_WIDE,
     PATCH,
     PAVEMENT,
     PAVING,
     PAVING_JOINT,
     ROAD_HALF,
+    ROAD_KERB_COLOUR,
     ROAD_METRES,
     ROAD_PAINT,
+    ROAD_SETTS,
     ROAD_SOFT,
     ROAD_WAVER,
     ROAD_WAVER_SIZE,
     RUT_FROM_MIDDLE,
     RUT_WIDE,
+    SETT,
+    SETT_GAP,
+    SETT_JOINT,
+    SETT_LIGHT,
+    SETT_MEAN,
+    SETT_SHOWS,
+    SETT_TONES,
     STREET_SETTS,
     TRACK_DRY,
     TRACK_EARTH,
@@ -49,14 +64,16 @@ from railroads.ui.pixel.ground_palette import (
 )
 from railroads.ui.pixel.noise import noise, table_hash
 from railroads.ui.pixel.road_surfaces import ASPHALT as PAVED
-from railroads.ui.pixel.road_surfaces import DIRT, STREET
+from railroads.ui.pixel.road_surfaces import DIRT, SETTS, STREET
+from railroads.ui.pixel.streams import BANK_WIDTH
 
 type Floats = npt.NDArray[np.float32]
 
-# How far from its line each kind of road reaches, in cells: a track, and streets and asphalt
-# with their pavements.
+# How far from its line each kind of road reaches, in cells: a track, setts with their kerb, and
+# streets and asphalt with their pavements.
 OUTER = {
     DIRT: TRACK_HALF + TRACK_FRAY,
+    SETTS: ROAD_HALF + ROAD_WAVER / 2,
     STREET: ASPHALT_HALF + PAVEMENT,
     PAVED: ASPHALT_HALF + PAVEMENT,
 }
@@ -73,7 +90,8 @@ def nearest_roads(
     """For each plane point: how far it lies from the nearest road in `table` (rows of x0, y0,
     x1, y1 and more), how far across that road's line it lies (to the right of it going from its
     start positive), how far along from its start, and which row it is; points further than
-    `reach` from every road keep an infinite distance and row 0."""
+    `reach` from every road keep an infinite distance and row 0. Round a road's end `along` runs
+    on past it, so its stones do not stretch there."""
     distance = np.full(x.shape, np.inf)
     across = np.zeros(x.shape)
     along = np.zeros(x.shape)
@@ -87,13 +105,14 @@ def nearest_roads(
         px, py = x[at] - x0, y[at] - y0
         dx, dy = x1 - x0, y1 - y0
         length = float(np.hypot(dx, dy))
-        t = np.clip((px * dx + py * dy) / (length * length), 0, 1)
+        forth = (px * dx + py * dy) / (length * length)
+        t = np.clip(forth, 0, 1)
         d = np.hypot(px - t * dx, py - t * dy)
         closer = d < distance[at]
         hit = tuple(index[closer] for index in at)
         distance[hit] = d[closer]
         across[hit] = ((px * dy - py * dx) / length)[closer]
-        along[hit] = (t * length)[closer]
+        along[hit] = (forth * length)[closer]
         which[hit] = row
     return distance, across, along, which
 
@@ -178,26 +197,121 @@ def asphalt(
     return colour, _paved_cover(x, y, distance)
 
 
+def _setts(
+    base: FloatArray,
+    u: FloatArray,
+    v: FloatArray,
+    way: tuple[FloatArray, FloatArray],
+    feet: tuple[FloatArray, FloatArray],
+    pixels: float,
+) -> FloatArray:
+    """The colour of setts of `base` stone (SETT) `u` metres along and `v` across a road running
+    `way` over the plane, a unit vector, `pixels` pixels to an art pixel."""
+    across_foot, along_foot = feet
+    long, wide = SETT
+    course = np.floor(u / long)
+    place = v / wide + 0.5 * np.mod(course, 2) + 0.3 * (table_hash(course, 0, 160) - 0.5)
+    stone = np.floor(place)
+    du, dv = u / long - course - 0.5, place - stone - 0.5
+    side = np.abs(dv) >= np.abs(du)
+    towards = way[0] * SETT_LIGHT[0] + way[1] * SETT_LIGHT[1]
+    aside = way[1] * SETT_LIGHT[0] - way[0] * SETT_LIGHT[1]
+    facing = np.where(side, np.sign(dv) * aside, np.sign(du) * towards)
+    edge = np.maximum(np.abs(du), np.abs(dv)) * 2
+    tone = SETT_TONES[0] + SETT_TONES[1] * table_hash(stone, course, 161)
+    tone = tone * (1 + np.clip((edge - 0.45) / 0.35, 0, 1) * facing * 0.3 + (1 - edge) * 0.05)
+    warm = (table_hash(stone, course, 162) - 0.5) * 0.08
+    colour = base * tone[..., None] * np.stack([1 + warm, np.ones_like(warm), 1 - warm], axis=-1)
+    joint = np.maximum(
+        _ink((0.5 - np.abs(du)) * long, SETT_JOINT / 2, along_foot),
+        _ink((0.5 - np.abs(dv)) * wide, SETT_JOINT / 2, across_foot),
+    )
+    colour = _mix(colour, base * SETT_GAP, joint)
+    in_metre = pixels * PIXEL_CELL_WIDTH / ROAD_METRES
+    shows = min(max((in_metre - SETT_SHOWS[0]) / (SETT_SHOWS[1] - SETT_SHOWS[0]), 0.0), 1.0)
+    return _mix(_toned(base * SETT_MEAN, np.ones(u.shape)), colour, np.full(u.shape, shows))
+
+
+def setts(
+    x: FloatArray,
+    y: FloatArray,
+    distance: FloatArray,
+    across: FloatArray,
+    along: FloatArray,
+    way: tuple[FloatArray, FloatArray],
+    feet: tuple[FloatArray, FloatArray],
+    pixels: float,
+) -> tuple[FloatArray, FloatArray]:
+    """The colour (0 to 255) of a cobbled road running `way` at plane points and how fully it
+    covers the grass, `pixels` pixels to an art pixel: setts between two kerbs of rough stones,
+    its edge wavering."""
+    fx, fy = x.astype(np.float32), y.astype(np.float32)
+    waver = (noise(fx, fy, ROAD_WAVER_SIZE, 95) - 0.5) * ROAD_WAVER
+    u, v = along * ROAD_METRES, across * ROAD_METRES
+    inside = (ROAD_HALF + waver - distance) * ROAD_METRES
+    colour = _setts(ROAD_SETTS, u, v, way, feet, pixels)
+    stone = np.floor(u / KERB_LONG)
+    kerb = _toned(ROAD_KERB_COLOUR, 0.88 + 0.24 * table_hash(stone, np.sign(v), 163))
+    gap = _ink((u / KERB_LONG - stone - np.round(u / KERB_LONG - stone)) * KERB_LONG, 0.05, feet[1])
+    gap = np.maximum(gap, _ink(inside - KERB_WIDE, 0.07, feet[0]))
+    kerb = _mix(kerb, ROAD_KERB_COLOUR * 0.6, gap)
+    kerbed = np.clip((KERB_WIDE - inside) / feet[0] + 0.5, 0, 1)
+    cover = np.clip(inside / feet[0] + 0.5, 0, 1)
+    return _mix(colour, kerb, kerbed), cover.astype(np.float32)
+
+
 def street(
     x: FloatArray,
     y: FloatArray,
     distance: FloatArray,
     across: FloatArray,
     along: FloatArray,
+    way: tuple[FloatArray, FloatArray],
+    feet: tuple[FloatArray, FloatArray],
+    pixels: float,
+) -> tuple[FloatArray, FloatArray]:
+    """The colour (0 to 255) of a street running `way` at plane points and how fully it covers
+    the grass, `pixels` pixels to an art pixel: a carriageway of setts, a little darker in its
+    gutters, its kerb and its pavement."""
+    u, v, out = along * ROAD_METRES, across * ROAD_METRES, distance * ROAD_METRES
+    worn = 1 - 0.12 * _smooth(KERB - 1.6, KERB, out)
+    colour = _setts(STREET_SETTS, u, v, way, feet, pixels) * worn[..., None]
+    return _kerbed(colour, out, u, v, feet), _paved_cover(x, y, distance)
+
+
+def bridged(
+    colour: FloatArray,
+    cover: FloatArray,
+    outer: float,
+    distance: FloatArray,
+    across: FloatArray,
+    along: FloatArray,
+    gap: FloatArray,
+    way: tuple[FloatArray, FloatArray],
     feet: tuple[FloatArray, FloatArray],
 ) -> tuple[FloatArray, FloatArray]:
-    """The colour (0 to 255) of a street's kerb and pavement at plane points and how fully they
-    cover its setts and the grass: from where its kerb starts out, as on asphalt."""
-    out = distance * ROAD_METRES
-    colour = _kerbed(
-        _toned(STREET_SETTS, np.ones(out.shape)),
-        out,
-        along * ROAD_METRES,
-        across * ROAD_METRES,
-        feet,
-    )
-    kerbed = np.clip((out - KERB) / feet[0] + 0.5, 0, 1)
-    return colour, (_paved_cover(x, y, distance) * kerbed).astype(np.float32)
+    """A paved road, `outer` cells wide either side of its line, with the bridge it crosses a minor
+    river on, `gap` cells off: between two stone parapets, its shadow on the water."""
+    over = np.clip((BANK_WIDTH - gap) * ROAD_METRES / feet[1] + 0.5, 0, 1)
+    if not over.any():
+        return colour, cover
+    out, u = distance * ROAD_METRES, along * ROAD_METRES
+    edge = outer * ROAD_METRES
+    wall = _ink(out - (edge - PARAPET_WIDE / 2), PARAPET_WIDE / 2, feet[0]) * over
+    block = np.floor(u / PARAPET_BLOCK)
+    in_block = u / PARAPET_BLOCK - block
+    tone = 0.9 + 0.2 * table_hash(block, np.sign(across), 164)
+    tone *= 1 - 0.4 * _ink((in_block - np.round(in_block)) * PARAPET_BLOCK, 0.07, feet[1])
+    for face in (edge, edge - PARAPET_WIDE):
+        tone *= 1 - 0.45 * _ink(out - face, 0.12, feet[0])
+    colour = _mix(colour, _toned(PARAPET, tone), wall)
+    cover = np.maximum(cover, wall)
+    aside = np.sign(across) * (way[1] * SETT_LIGHT[0] - way[0] * SETT_LIGHT[1])
+    shade = BRIDGE_SHADE * over * np.clip(1 - (out - edge) / BRIDGE_SHADOW, 0, 1) * (aside < 0)
+    shade *= 1 - cover
+    whole = cover + shade
+    share = np.divide(cover, whole, out=np.zeros_like(cover), where=whole > 0)
+    return colour * share[..., None], whole.astype(np.float32)
 
 
 # Where the kerb of a street or asphalt starts, in metres from the road's line.
@@ -254,19 +368,25 @@ def dashes(
     return painted
 
 
+def way_of(table: FloatArray, which: npt.NDArray[np.int64]) -> tuple[FloatArray, FloatArray]:
+    """Which way over the plane the road of each point (row `which` of `table`) runs, as a unit
+    vector."""
+    x0, y0, x1, y1 = (table[which, n] for n in range(4))
+    length = np.hypot(x1 - x0, y1 - y0)
+    return (x1 - x0) / length, (y1 - y0) / length
+
+
 def feet_of(
     table: FloatArray, which: npt.NDArray[np.int64], to_plane: FloatArray, pixels: float
 ) -> tuple[FloatArray, FloatArray]:
     """How many metres a pixel covers across and along the road of each point (row `which` of
     `table`), `pixels` pixels to an art pixel, with `to_plane` taking art pixels to the plane."""
-    x0, y0, x1, y1 = (table[which, n] for n in range(4))
-    length = np.hypot(x1 - x0, y1 - y0)
-    ux, uy = (x1 - x0) / length, (y1 - y0) / length
+    ux, uy = way_of(table, which)
     (a, b), (c, d) = to_plane
     across = (np.abs(-uy * a + ux * c) + np.abs(-uy * b + ux * d)) / pixels * ROAD_METRES
     along = (np.abs(ux * a + uy * c) + np.abs(ux * b + uy * d)) / pixels * ROAD_METRES
     return across, along
 
 
-# The widest any road reaches from its line, in cells, setts included.
-WIDEST = max(*OUTER.values(), ROAD_HALF + ROAD_SOFT)
+# The widest any road reaches from its line, in cells.
+WIDEST = max(OUTER.values())

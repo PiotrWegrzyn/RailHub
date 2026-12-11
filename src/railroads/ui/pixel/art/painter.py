@@ -1,10 +1,12 @@
 """The Painter every sprite is drawn with, the Sprite it makes, and the colours they share."""
 
 import math
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 
+import numpy as np
+import numpy.typing as npt
 from PIL import Image, ImageDraw, ImageFilter
 
 from railroads.ui.pixel.projection import RGB, Point
@@ -236,6 +238,28 @@ def turned_about(x: float, y: float, dx: float, dy: float) -> Point:
     turn = math.radians(_ground_turn)
     cos, sin = math.cos(turn), math.sin(turn)
     return x + dx * cos - 2 * dy * sin, y + (dx * sin + 2 * dy * cos) / 2
+
+
+def turned_back[N: (float, npt.NDArray[np.float32])](u: N, v: N) -> tuple[N, N]:
+    """Where (u, v) in metres round its anchor lies on a model drawn now, turned on the ground
+    (turned_on_ground), given where it would lie on the model unturned: the way back from the
+    ground to the model."""
+    if not _ground_turn:
+        return u, v
+    turn = math.radians(_ground_turn)
+    cos, sin = math.cos(turn), math.sin(turn)
+    a, b = (u + v) * cos + (u - v) * sin, (u - v) * cos - (u + v) * sin
+    return (a + b) / 2, (a - b) / 2
+
+
+def along_hex(
+    corners: Iterable[tuple[float, float]], middle: tuple[float, float] = (0.0, 0.0)
+) -> list[tuple[float, float]]:
+    """The corners (u, v) in metres of ground laid along the edges of its hex round `middle`, the
+    middle of the cell, as they lie on a model drawn turned on the ground (turned_on_ground):
+    what stands on the ground turns and the ground itself stays in line with the hex."""
+    spots = [turned_back(u - middle[0], v - middle[1]) for u, v in corners]
+    return [(middle[0] + u, middle[1] + v) for u, v in spots]
 
 
 # How much room a canvas gets round it, as a share of its width and height on every side, while

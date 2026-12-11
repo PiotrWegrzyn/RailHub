@@ -15,7 +15,7 @@ import numpy.typing as npt
 from PIL import Image, ImageDraw, ImageFilter
 
 from railroads.ui.pixel.art.homes import Frame
-from railroads.ui.pixel.art.painter import Painter, fineness
+from railroads.ui.pixel.art.painter import Painter, fineness, turned_back
 from railroads.ui.pixel.art.parts import METRE
 from railroads.ui.pixel.noise import noise, table_hash
 
@@ -201,7 +201,8 @@ def lay(
     seed: int = 0,
 ) -> None:
     """Lays `surface` over the polygon `outline` in painter units, its edge frayed `fray` metres
-    into the grass with tufts of it growing in, or ending at a kerb."""
+    into the grass with tufts of it growing in, or ending at a kerb; its stones lie along the
+    walls of the models drawn now, turned with them (painter.turned_on_ground)."""
     k = fineness()
     ax, ay = p.anchor
     mask = Image.new("L", p.image.size, 0)
@@ -216,7 +217,7 @@ def lay(
     py, px = np.mgrid[y0:y1, x0:x1].astype(np.float32)
     x = (px + 0.5 - ax) / (k * METRE)
     y = (py + 0.5 - ay) / (k * METRE)
-    u, v = (x + 2 * y) / 2, (x - 2 * y) / 2
+    u, v = turned_back((x + 2 * y) / 2, (x - 2 * y) / 2)
     rgb, tufts = SURFACES[surface](u, v, seed)
     inside = np.asarray(part, dtype=np.float32) / 255
     if kerb:

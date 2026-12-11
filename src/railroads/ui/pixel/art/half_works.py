@@ -94,7 +94,7 @@ def _half_room() -> list[tuple[float, float]]:
             angles = np.radians(60 * np.array(sixths))
             spot_x = SLOT_RADIUS * PIXEL_CELL_WIDTH * float(np.cos(angles).mean())
             spot_y = SLOT_RADIUS * PIXEL_CELL_WIDTH * float(np.sin(angles).mean())
-            if turn:
+            if layout == "standing":
                 out = TRACK_CLEARANCE * PIXEL_CELL_WIDTH / math.hypot(spot_x, spot_y)
                 spot_x, spot_y = spot_x * max(out, 1.0), spot_y * max(out, 1.0)
                 far = PIXEL_CELL_WIDTH / 2 * FOOT_REACH - math.hypot(spot_x, spot_y)

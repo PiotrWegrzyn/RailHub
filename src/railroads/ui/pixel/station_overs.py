@@ -76,8 +76,8 @@ class StationOvers:
                 or origin[1] + top * scale >= part[3]
             ):
                 continue
-            # On the very pixels the map shows it on (Scenery.corners), a texel of its picture
-            # for each where a sheet is that fine.
+            # On the very pixels the map shows it on (PixelWorld._stand_scenery), a texel of its
+            # picture for each where a sheet is that fine.
             device = max(1, int(scale * density))
             fine = sheet_for(device)
             shown = self._picture(over.sprite, fine)
@@ -105,8 +105,7 @@ class StationOvers:
         found = []
         for at in np.flatnonzero(np.isin(scenery.sprite, wanted)).tolist():
             sprite = int(scenery.sprite[at])
-            x = float(scenery.x[at] + scenery.off_x[at])
-            y = float(scenery.y[at] - scenery.lift[at] + scenery.off_y[at])
+            x, y = float(scenery.x[at]), float(scenery.y[at] - scenery.lift[at])
             (ax, ay), (height, width) = sheet.anchors[sprite], sheet.pixels[sprite].shape[:2]
             box = (x - ax - 1, y - ay - 1, x - ax + width + 1, y - ay + height + 1)
             found.append(_Over(sprite, x, y, box))

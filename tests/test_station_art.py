@@ -113,8 +113,7 @@ def test_a_station_stands_exactly_by_its_outer_track_however_wide_that_is(
     grid = constructions.tile_map.grid
     cx, cy = (float(v) for v in grid.center(*HALT))
     at = np.flatnonzero(scenery.sprite == sheet.index(station_sprite(station_look(HALT, 1), line)))
-    x = float(scenery.x[at[0]] + scenery.off_x[at[0]])
-    y = float(scenery.y[at[0]] + scenery.off_y[at[0]])
+    x, y = float(scenery.x[at[0]]), float(scenery.y[at[0]])
     away = np.array(projection.to_plane(x, y), dtype=float) - (cx, cy)
     (ax, ay), (bx, by) = (grid.track_steps()[end] for end in ENDS[line])
     along = np.array((bx - ax, by - ay)) / math.hypot(bx - ax, by - ay)

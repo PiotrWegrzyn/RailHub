@@ -292,17 +292,20 @@ and shrunk by averaging to as fine as the screen (`railroads.ui.pixel.trains.Fin
     shores, rippled water and slopes lit from the top left by the land's real heights. Meadows
     (grassland, and the ground under mountains) are shaded smoothly instead: short pasture,
     darker rough grass with blades showing and dry yellowing patches blended into each other,
-    with a fine grain, a few wild flowers and soft shade round each tree. Woods are a canopy
-    seen from above: a roof of small crowns lit towards the light, conifers darker, over a dark
-    floor, with a frayed edge that follows the forest cells without their hexagons, round
-    clearings where anything is built, and a shadow on the ground beside them. Single trees
-    stand only out on open land, and woods give way to bare slopes where mountains rise.
+    with a fine grain, a few wild flowers and soft shade round each tree. Woods lie on a dark
+    floor with a frayed edge that follows the forest cells without their hexagons, round
+    clearings where anything is built, and give way to bare slopes where mountains rise. Their
+    trees (`woods`) are sprites like the buildings, broadleaved ones, spruces and palms in three
+    sizes, each on its own spot, worked out a chunk at a time as it is drawn. So are the plants of
+    orchards and plantations (`groves`), in even rows inside their fence, the wheat of farms
+    (`wheat`), a sprite of a whole field, or of tufts along its rows where a minor river runs
+    through it, and the bushes, dry grass, boulders and, by the water, palms of the deserts
+    (`drylands`). Single trees stand only out on open land.
     Savanna is drawn like meadow in its own grasses: golden grass, greener damp patches and
-    bare red earth. Farm fields and groves are worked out at the zoom's full resolution, like
-    the sprites: lit crops in rows over darker furrows, a headland strip inside a lumpy hedge,
-    and lit trees with their shadows. Farms grow
-    potatoes, wheat or cabbages in rows behind hedges, and orchards grow rows of trees. Deposits
-    show as small signs: sheep grazing wool land, and rocks with a vein of their ore elsewhere.
+    bare red earth. Every crop but wheat and the ground under groves are worked out at the zoom's
+    full resolution, like the sprites: lit crops in rows over darker furrows, each crop its own
+    plant, and strips of soil under rows of vines, hops, coffee and tea. Deposits show as small signs:
+    sheep grazing wool land, and rocks with a vein of their ore elsewhere.
   - **Hills and mountains** (`relief`): raised ground, not sprites. Every point gets a height from
     the map's own heights, with winding ridges and valleys carved into mountains and gentle
     rolling ground on hills. A lone mountain cell still rises to a peak of its own. The picture lifts each point by its height (3.2 times as tall as
@@ -322,12 +325,12 @@ and shrunk by averaging to as fine as the screen (`railroads.ui.pixel.trains.Fin
     straight, level even on hills, past the station's platform.
   - **Models** (`models`): trains are small models of boxes, cylinders and roofs, drawn with the
     map's own projection, shaded by the light and outlined.
-  - **Lit scenes** (`art.lit_scene`): ports and stations are whole scenes of models in metres,
-    each after a real one, under one sun with its shadows. A station (`art.stations`) is drawn
-    turned along each of the four ways track runs, its platform apart from what stands on it and
-    from what reaches over the track, such as a footbridge, which trains pass under
-    (`station_overs`). Each level has two or three looks, and the cell a station stands in picks
-    one of them.
+  - **Lit scenes** (`art.lit_scene`): ports, fisheries and stations are whole scenes of models in
+    metres under one sun with its shadows, ports and stations after real ones. A station
+    (`art.stations`) is drawn turned along each of the four ways track runs, its platform apart
+    from what stands on it and from what reaches over the track, such as a footbridge, which
+    trains pass under (`station_overs`). Each level has two or three looks, and the cell a
+    station stands in picks one of them.
   - **Chunks:** the map is drawn in 256-pixel chunks as the view reaches them and kept as textures
     (`world`). Each chunk is put together from the ground, the track (`track_art`) and what stands
     on it (`scenery`); `projection` says where map points land in the picture, and `noise` gives
@@ -1362,6 +1365,7 @@ are our own.
 | GWR steam railmotor | regional | 1903 | farming supply level 18 | steam | 55 km/h | 2.5 s | 1 | $8,000 | $13.70 | 25 cells | [GWR steam rail motors, 1903](https://en.wikipedia.org/wiki/GWR_steam_rail_motors) |
 | Pacific Electric Red Car | regional | 1902 | basic goods supply level 19 | electric | 65 km/h | 1.5 s | 1 | $13,000 | $5.00 | - | [Pacific Electric Red Car, 1902](https://en.wikipedia.org/wiki/Pacific_Electric) |
 | GCR Class 8B | express | 1903 | passengers supply level 19 | steam | 140 km/h | 10 s | 5 + dining car | $66,000 | $20.10 | 50 cells | [GCR Class 8B, 1903](https://en.wikipedia.org/wiki/GCR_Class_8B) |
+| LB&SCR E2 | light | 1913 | farming supply level 20 | steam | 55 km/h | 3 s | 3 | $13,000 | $22.00 | 25 cells | [LB&SCR E2 class, 1913](https://en.wikipedia.org/wiki/LB%26SCR_E2_class) |
 | B&O Old Maud | heavy freight | 1904 | coal supply level 20 | steam | 50 km/h | 40 s | 6 | $39,000 | $55.00 | 50 cells | [Mallet locomotive (B&O No. 2400, 1904)](https://en.wikipedia.org/wiki/Mallet_locomotive) |
 | LNER Flying Scotsman | general | 1923 | coal supply level 21 | steam | 130 km/h | 9 s | 5 | $42,000 | $32.00 | 50 cells | [LNER Flying Scotsman, 1923](https://en.wikipedia.org/wiki/LNER_Class_A3_4472_Flying_Scotsman) |
 | SBB Ae 3/6 II | general | 1921 | copper and rubber supply level 21 | electric | 100 km/h | 6 s | 5 | $50,000 | $5.00 | - | [SBB Ae 3/6 II, 1921](https://en.wikipedia.org/wiki/SBB_Ae_3/6_series) |
