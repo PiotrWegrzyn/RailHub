@@ -1,15 +1,18 @@
 import pytest
 
 from builders import QUIET, flat_map
-from railroads.sim.constructions import Building, BuildingKind, Constructions, Track
+from railroads.sim.constructions import Building, BuildingKind, Constructions, Track, TrackWidth
 from railroads.sim.demolition import (
     BULLDOZE_FACTOR,
     STATION_REMOVAL,
+    TRACK_REMOVAL_SHARE,
+    BulldozeFilter,
     bulldoze,
     bulldoze_price,
     demolition_price,
     station_site_price,
 )
+from railroads.sim.finance import track_price
 from railroads.sim.game import Game
 from railroads.sim.goods import Good
 from railroads.sim.growth import Growth
@@ -197,3 +200,44 @@ def test_bulldozing_track_leaves_the_plain_line_beside_it_to_be_laid_on_from() -
     bulldoze(growth, (6, 11))
 
     assert growth.constructions.track_at((6, 10)) == (Track((6, 10), (0, 6)),)
+
+
+def test_tracks_only_takes_up_every_piece_of_track_and_leaves_the_building_beside_it() -> None:
+    growth = grown(((6, 10), BuildingKind.HOUSE))
+    constructions = growth.constructions
+    pieces = (Track((6, 10), (0, 6), TrackWidth.DOUBLE), Track((6, 10), (2, 8), electric=True))
+    for piece in pieces:
+        constructions.build(piece)
+    tile = constructions.tile_map.tile((6, 10))
+
+    price = bulldoze_price(constructions, (6, 10), anger=4, only=BulldozeFilter.TRACKS)
+    bulldoze(growth, (6, 10), BulldozeFilter.TRACKS)
+
+    assert price == sum(track_price(piece, tile) for piece in pieces) * TRACK_REMOVAL_SHARE
+    assert constructions.at((6, 10)) == (Building((6, 10), BuildingKind.HOUSE),)
+    assert growth.count(BuildingKind.HOUSE).sum() == 1
+
+
+def test_tracks_only_takes_up_the_stub_of_a_branch_as_clearing_everything_does() -> None:
+    growth = junction()
+
+    changed = bulldoze(growth, (7, 10), BulldozeFilter.TRACKS)
+
+    assert growth.constructions.track_at((6, 10)) == (Track((6, 10), (0, 6)),)
+    assert changed == {(6, 10), (7, 10)}
+
+
+def test_tracks_only_takes_nothing_where_only_a_building_or_a_station_stands() -> None:
+    growth = grown(((5, 5), BuildingKind.HOUSE))
+    build_station(growth, (5, 12))
+    constructions = growth.constructions
+
+    prices = [
+        bulldoze_price(constructions, c, only=BulldozeFilter.TRACKS) for c in ((5, 5), (5, 12))
+    ]
+    changed = [bulldoze(growth, c, BulldozeFilter.TRACKS) for c in ((5, 5), (5, 12))]
+
+    assert prices == [None, None]
+    assert changed == [set(), set()]
+    assert constructions.buildings_at((5, 5))
+    assert constructions.station_at((5, 12)) is not None

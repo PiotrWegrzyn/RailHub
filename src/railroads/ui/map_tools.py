@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 from imgui_bundle import imgui
 
 from railroads.sim.constructions import Facility, Track
+from railroads.sim.demolition import BulldozeFilter
 from railroads.sim.grids import Cell
 from railroads.sim.routes import Route, plan_route_steps, station_way
 from railroads.sim.steps import Steps, finish
@@ -107,7 +108,7 @@ class MapTools:
 
     def _bulldoze(self, cell: Cell) -> None:
         view = self._view
-        done = view.game.bulldoze(cell)
+        done = view.game.bulldoze(cell, view.build.bulldoze_only)
         if not self._said(done, "bulldoze"):
             return
         if view.station_window.station == cell:
@@ -204,11 +205,13 @@ class MapTools:
             build.hover_note = ""
             return
         if build.tool == Tool.BULLDOZE:
-            clearing = game.clearing_quote(cell)
+            tracks = build.bulldoze_only == BulldozeFilter.TRACKS
+            clearing = game.clearing_quote(cell, build.bulldoze_only)
+            if clearing.price is None:
+                build.hover_note = clearing.problem if tracks else ""
+                return
             build.hover_note = (
-                ""
-                if clearing.price is None
-                else f"Clearing {dollars(clearing.price)}"
+                f"{'Taking up the track' if tracks else 'Clearing'} {dollars(clearing.price)}"
                 f"{taking_down_note(clearing.moved, clearing.angering)}"
             )
             return
