@@ -148,7 +148,6 @@ from railroads.ui.pixel.art.mines import (
     logging_camp,
     salt_works,
     sand_pit,
-    sawmill,
 )
 from railroads.ui.pixel.art.nature import TREES, rocks, woods_tree
 from railroads.ui.pixel.art.oil_field import oil_well
@@ -183,6 +182,7 @@ from railroads.ui.pixel.art.power_plants import diesel_power_plant, gas_power_pl
 from railroads.ui.pixel.art.printing import printing_works
 from railroads.ui.pixel.art.provisions import dairy
 from railroads.ui.pixel.art.salt_and_fair import salt_cathedral, worlds_fair
+from railroads.ui.pixel.art.sawmills import sawmill
 from railroads.ui.pixel.art.sericulture import silk_farm
 from railroads.ui.pixel.art.sheep_farm import sheep_farm
 from railroads.ui.pixel.art.shipyards import shipyard
