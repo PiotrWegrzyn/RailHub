@@ -27,6 +27,7 @@ from railroads.sim.track_rules import TrackBed
 from railroads.ui.iso_camera import PIXEL_CELL_WIDTH
 from railroads.ui.pixel.crops import FIELD_REACH, crop_sprites, crops_in
 from railroads.ui.pixel.drylands import DRY_TALL, DRY_WIDE, dry_land_in, dry_looks
+from railroads.ui.pixel.farm_lands import LAND_REACH, land_sprites, lands_in
 from railroads.ui.pixel.ground import Ground, art_pixels
 from railroads.ui.pixel.ground_palette import (
     APRON,
@@ -50,7 +51,7 @@ from railroads.ui.pixel.relief import (
     raise_picture,
     raycast,
 )
-from railroads.ui.pixel.scenery import Scenery, lone_trees, pictures_of
+from railroads.ui.pixel.scenery import Scenery, farmstead_feet, lone_trees, pictures_of
 from railroads.ui.pixel.sheet import FINE, FINEST, ByteSheet, SpriteSheet
 from railroads.ui.pixel.track_art import TrackArt, no_track
 from railroads.ui.pixel.woods import TREE_TALL, TREE_WIDE, tree_looks, trees_in
@@ -191,12 +192,15 @@ class PixelWorld:
         yield
         self._shade_trees()
         # The sprites of the trees of the woods (railroads.ui.pixel.woods), the plants of groves
-        # (railroads.ui.pixel.groves), the crops of farms (railroads.ui.pixel.crops) and what stands
+        # (railroads.ui.pixel.groves), the crops of farms (railroads.ui.pixel.crops) with the ground
+        # their farmsteads stand on, the ground of animal farms (railroads.ui.pixel.farm_lands) and what stands
         # about dry lands (railroads.ui.pixel.drylands), and what stands in the chunks drawn lately,
         # they among it (scenery_in), with the scenery it is of.
         self._tree_looks = tree_looks(sheet)
         self._grove_looks = grove_looks(sheet)
-        self._crops = crop_sprites(sheet)
+        self._feet = farmstead_feet(sheet)
+        self._crops = crop_sprites(sheet, self._feet)
+        self._lands = land_sprites(sheet)
         self._dry_looks = dry_looks(sheet)
         self._stood: dict[tuple[int, int], tuple[Scenery, Scenery]] = {}
         # Every piece of track, kept until track or stations change.
@@ -318,6 +322,7 @@ class PixelWorld:
         planted = groves_in(
             self.ground,
             self._grove_looks,
+            self._feet,
             left - GROVE_REACH,
             top - GROVE_REACH,
             CHUNK + 2 * GROVE_REACH,
@@ -331,6 +336,14 @@ class PixelWorld:
             CHUNK + 2 * FIELD_REACH,
             CHUNK + below + 2 * FIELD_REACH,
         )
+        lands = lands_in(
+            self.ground,
+            self._lands,
+            left - LAND_REACH,
+            top - LAND_REACH,
+            CHUNK + 2 * LAND_REACH,
+            CHUNK + below + 2 * LAND_REACH,
+        )
         dry = dry_land_in(
             self.ground,
             self._dry_looks,
@@ -340,7 +353,13 @@ class PixelWorld:
             CHUNK + below + DRY_WIDE + DRY_TALL,
         )
         stood = self.scenery.near(left, top, CHUNK, CHUNK, SPRITE_REACH)
-        for stand, under in ((trees, False), (planted, False), (crops, True), (dry, False)):
+        for stand, under in (
+            (trees, False),
+            (planted, False),
+            (crops, True),
+            (lands, True),
+            (dry, False),
+        ):
             stood = stood.among(stand, self.tile_map, self.projection, self.elevation, under)
         self._stood.pop((chunk_x, chunk_y), None)
         while len(self._stood) >= STOOD_KEPT:

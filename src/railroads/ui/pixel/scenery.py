@@ -68,6 +68,7 @@ from railroads.ui.pixel.art.street_life import (
     cab_name,
     walker_name,
 )
+from railroads.ui.pixel.farmsteads import STAYS, Foot, moved
 from railroads.ui.pixel.ground_palette import (
     ASPHALT_HALF,
     CAMP_TREE_GAP,
@@ -540,6 +541,9 @@ class Scenery:
             look = port_sprite(BUILDING_SPRITES[spots.kinds[at]], front.heading)
             built_looks[at] = sheet.index(look)
             spot_x[at], spot_y[at] = grid.center(*front.cell)
+        for at, (across, down) in _off_rivers(tile_map, sheet, spots).items():
+            spot_x[at] += across
+            spot_y[at] += down
         xs.append(spot_x)
         ys.append(spot_y)
         sprites.append(built_looks)
@@ -1704,6 +1708,29 @@ def _jitter(
     return np.asarray(cx + dx, dtype=np.float64), np.asarray(cy + dy, dtype=np.float64)
 
 
+def farmstead_feet(sheet: SpriteSheet) -> dict[BuildingKind, Foot]:
+    """The ground the farmstead of each kind of field stands on, as its sprite shows it."""
+    return {kind: Foot.of(sheet, sheet.index(BUILDING_SPRITES[kind])) for kind in FIELD_KINDS}
+
+
+def _off_rivers(
+    tile_map: TileMap, sheet: SpriteSheet, spots: BuildingSpots
+) -> dict[int, tuple[float, float]]:
+    """How far each farmstead among the spots that a minor river would run through is moved off it
+    (farmsteads.moved), in cells, by its place among them."""
+    kinds = np.array([kind in FIELD_KINDS for kind in spots.kinds], dtype=bool)
+    rows, cols = tile_map.grid.cell_at(spots.x, spots.y)
+    crossed = kinds & (tile_map.stream[np.asarray(rows), np.asarray(cols)] > 0)
+    found = np.flatnonzero(crossed).tolist()
+    if not found:
+        return {}
+    feet = farmstead_feet(sheet)
+    moves = {
+        at: moved(tile_map, (int(rows[at]), int(cols[at])), feet[spots.kinds[at]]) for at in found
+    }
+    return {at: move for at, move in moves.items() if move != STAYS}
+
+
 def saucer_spots(constructions: Constructions) -> tuple[FloatArray, FloatArray]:
     """Where a flying saucer hovers over a maize field, at the open middle of each field that
     holds its surprise (railroads.ui.building_spots.EASTER_EGG_ODDS), in cells."""
@@ -1750,12 +1777,15 @@ def owned_tops(
     """Where every building the player controls stands, in cells, and how high its picture
     rises over that spot in the sheet's pixels: where the gold dollar over it hangs."""
     kinds = owners.kinds()
-    tops = []
+    tile_map, tops = constructions.tile_map, []
     for cell in owners.cells():
         owned = {kind for kind in kinds if owners.controls(cell, kind)}
         xs, ys, built, looks, layouts = cell_spots(constructions, cell, frozenset(FIELD_KINDS))
         for x, y, kind, look, layout in zip(xs, ys, built, looks, layouts, strict=True):
             if kind in owned:
-                rise = float(sheet.anchors[building_picture(sheet, kind, look, layout)][1])
-                tops.append((x, y, rise))
+                picture = building_picture(sheet, kind, look, layout)
+                if kind in FIELD_KINDS and tile_map.stream[cell]:
+                    across, down = moved(tile_map, cell, Foot.of(sheet, picture))
+                    x, y = x + across, y + down
+                tops.append((x, y, float(sheet.anchors[picture][1])))
     return tops

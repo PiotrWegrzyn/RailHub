@@ -102,6 +102,7 @@ from railroads.ui.pixel.art.electronics import electronics_plant
 from railroads.ui.pixel.art.estates import coffee_plantation, orchard, rubber_plantation
 from railroads.ui.pixel.art.facilities import FACILITIES
 from railroads.ui.pixel.art.factories import big_factory, factory
+from railroads.ui.pixel.art.farm_lands import LAND_SPRITES, LANDS
 from railroads.ui.pixel.art.farms import (
     fishery,
 )
@@ -115,7 +116,7 @@ from railroads.ui.pixel.art.furs_and_cocoa import cocoa_plantation, trapper
 from railroads.ui.pixel.art.gas_works import gasworks
 from railroads.ui.pixel.art.groves import GROVE_PLANTS
 from railroads.ui.pixel.art.grown import grown
-from railroads.ui.pixel.art.herds import cattle_ranch, chicken_farm, mink_farm, pig_farm
+from railroads.ui.pixel.art.herds import mink_farm
 from railroads.ui.pixel.art.homes import TOWERS, flats, house, skyscraper, tenement
 from railroads.ui.pixel.art.homesteads import (
     flax_farm,
@@ -186,7 +187,6 @@ from railroads.ui.pixel.art.printing import printing_works
 from railroads.ui.pixel.art.provisions import dairy
 from railroads.ui.pixel.art.salt_and_fair import salt_cathedral, worlds_fair
 from railroads.ui.pixel.art.sericulture import silk_farm
-from railroads.ui.pixel.art.sheep_farm import sheep_farm
 from railroads.ui.pixel.art.shipyards import shipyard
 from railroads.ui.pixel.art.showpieces import (
     big_clock_maker,
@@ -281,7 +281,7 @@ SPRITES: dict[str, Callable[[], Sprite]] = {
     "oil_well": oil_well,
     "salt_works": salt_works,
     "fishery": fishery,
-    "sheep_farm": sheep_farm,
+    "sheep_farm": LANDS[BuildingKind.SHEEP_FARM].farm,
     "cotton_field": cotton_farm,
     "vineyard": vineyard_farm,
     "coffee_plantation": coffee_plantation,
@@ -356,9 +356,9 @@ SPRITES: dict[str, Callable[[], Sprite]] = {
     "tofu_maker": tofu_maker,
     "miso_maker": miso_maker,
     "fish_dryer": fish_dryer,
-    "cattle_ranch": cattle_ranch,
-    "pig_farm": pig_farm,
-    "chicken_farm": chicken_farm,
+    "cattle_ranch": LANDS[BuildingKind.CATTLE_RANCH].farm,
+    "pig_farm": LANDS[BuildingKind.PIG_FARM].farm,
+    "chicken_farm": LANDS[BuildingKind.CHICKEN_FARM].farm,
     "flax_field": flax_farm,
     "hop_garden": hop_farm,
     "machine_works": machine_works,
@@ -406,7 +406,7 @@ SPRITES |= {
     for name, (draw, looks) in (GROVE_PLANTS | DRY_LAND).items()
     for look in range(looks)
 }
-SPRITES |= CROP_SPRITES
+SPRITES |= CROP_SPRITES | LAND_SPRITES
 
 # Big and mega works drawn as buildings of their own, by trade.
 for _module in (

@@ -16,9 +16,10 @@ import numpy as np
 from railroads.sim.constructions import BuildingKind
 from railroads.sim.grids import Cell, FloatArray, IntArray
 from railroads.ui.building_spots import easter_egg
-from railroads.ui.iso_camera import TILT
+from railroads.ui.iso_camera import PIXEL_CELL_WIDTH, TILT
 from railroads.ui.pixel.art.crops import CROPS
 from railroads.ui.pixel.art.stands import TUFT_FRAY, TUFT_LONG, Crop, field_room, on_rows
+from railroads.ui.pixel.farmsteads import Foot, clear_of, moved
 from railroads.ui.pixel.ground import Ground
 from railroads.ui.pixel.noise import table_hash
 from railroads.ui.pixel.sheet import SpriteSheet
@@ -37,19 +38,22 @@ BANK_ROOM = 0.01
 @dataclass(frozen=True)
 class CropSprites:
     """The sprites of a crop: the looks of its fields, with how likely a field is to show one up to
-    each, the one holding its surprise, if it has any, and its tufts."""
+    each, the one holding its surprise, if it has any, and its tufts; and the ground its farmstead
+    stands on."""
 
     crop: Crop
+    foot: Foot
     looks: IntArray
     shares: FloatArray
     surprise: int | None
     tufts: IntArray
 
     @classmethod
-    def of(cls, sheet: SpriteSheet, crop: Crop) -> Self:
+    def of(cls, sheet: SpriteSheet, crop: Crop, foot: Foot) -> Self:
         shares = np.array([look.share for look in crop.looks], dtype=np.float64)
         return cls(
             crop,
+            foot,
             np.array(sheet.variants(crop.fields), dtype=np.int64),
             np.cumsum(shares / shares.sum()),
             None if crop.surprise is None else sheet.index(crop.surprise),
@@ -64,9 +68,12 @@ class CropSprites:
         return int(self.looks[min(np.searchsorted(self.shares, pick), len(self.looks) - 1)])
 
 
-def crop_sprites(sheet: SpriteSheet) -> dict[BuildingKind, CropSprites]:
-    """The sprites of every crop, by the kind of farm that grows it."""
-    return {kind: CropSprites.of(sheet, crop) for kind, crop in CROPS.items()}
+def crop_sprites(
+    sheet: SpriteSheet, feet: Mapping[BuildingKind, Foot]
+) -> dict[BuildingKind, CropSprites]:
+    """The sprites of every crop, by the kind of farm that grows it, with the ground the farmstead of
+    each stands on (`feet`)."""
+    return {kind: CropSprites.of(sheet, crop, feet[kind]) for kind, crop in CROPS.items()}
 
 
 def crops_in(
@@ -90,7 +97,7 @@ def crops_in(
             middle = round(at_x), round(at_y)
             x, y, shown = np.zeros(1), np.zeros(1), np.array([crop.whole((row, col))])
             if stream:
-                x, y = _along_stream(ground, crop.crop, (row, col), middle)
+                x, y = _along_stream(ground, crop, (row, col), middle)
                 many = np.arange(len(x))
                 pick = table_hash(row * 61 + many, col * 89 + many, 123) * len(crop.tufts)
                 shown = crop.tufts[pick.astype(np.int64)]
@@ -113,12 +120,13 @@ def crops_in(
 
 
 def _along_stream(
-    ground: Ground, crop: Crop, cell: Cell, middle: tuple[int, int]
+    ground: Ground, sprites: CropSprites, cell: Cell, middle: tuple[int, int]
 ) -> tuple[FloatArray, FloatArray]:
     """Where the tufts of a crop stand in `cell`, which a minor river runs through, in art pixels on
     the ground from the art pixel `middle` its field stands round: along each row of the field as
-    far as it lies clear of the river, one more in every other row, so that they do not meet side
-    by side."""
+    far as it lies clear of the river and of the farmstead moved off it, one more in every other row,
+    so that they do not meet side by side."""
+    crop, foot = sprites.crop, sprites.foot
     most, way = math.ceil(FIELD_REACH / crop.pitch), crop.looks[0].way
     along = np.arange(-FIELD_REACH, FIELD_REACH, ROW_STEP)
     across = (np.arange(-most, most) + 0.5) * crop.pitch
@@ -126,6 +134,9 @@ def _along_stream(
     own = np.full(x.shape, cell[0], dtype=np.int64), np.full(x.shape, cell[1], dtype=np.int64)
     at = ground.projection.to_plane(middle[0] + x, middle[1] + y * TILT)
     sown = (field_room(x, y, crop.back) > 0) & ground.off_streams(*at, *own, BANK_ROOM)
+    move = moved(ground.tile_map, cell, foot)
+    wide = PIXEL_CELL_WIDTH
+    sown &= clear_of(foot, move, x / wide, y / wide, crop.tall / wide)
     turns = np.diff(np.pad(sown, ((0, 0), (1, 1))).astype(np.int8), axis=1)
     (in_rows, firsts), (_, lasts) = np.nonzero(turns > 0), np.nonzero(turns < 0)
     found = []
