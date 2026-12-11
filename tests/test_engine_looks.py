@@ -18,9 +18,12 @@ from railroads.ui.pixel.train_scale import COUPLING, SCALE
 from railroads.ui.pixel.trains import (
     AHEAD,
     CARS,
+    COACH_KINDS,
     ENGINES,
     MODELS,
     Look,
+    _area,
+    _patched,
     engine_look,
     fine_pictures,
     page_of,
@@ -394,7 +397,9 @@ def test_an_engine_of_several_sections_has_each_drawn_behind_it(
     assert all(back < next_back for (_, back), (_, next_back) in itertools.pairwise(parts))
 
 
-@pytest.mark.parametrize("streak", ["hst", "impuls"])
+@pytest.mark.parametrize(
+    "streak", ["transrapid", "hst", "impuls", "suburban_new", "light_unit_new", "modern_unit_new"]
+)
 def test_a_set_drawn_ahead_of_the_roster_has_coaches_in_its_own_colours(streak: str) -> None:
     half = car_half(Good.PASSENGERS, GENERATIONS)
 
@@ -402,6 +407,32 @@ def test_a_set_drawn_ahead_of_the_roster_has_coaches_in_its_own_colours(streak: 
 
     leading = {face.color for face in CARS[streak].model().faces}
     assert {face.color for face in coach.faces} & leading
+
+
+@pytest.mark.parametrize("kind", COACH_KINDS)
+@pytest.mark.parametrize("streak", ["suburban_new", "light_unit_new", "modern_unit_new"])
+def test_the_coaches_of_a_unit_meet_half_way_between_the_cars(streak: str, kind: str) -> None:
+    halves = [car_half(Good.PASSENGERS, generation) for generation in range(4, GENERATIONS + 1)]
+
+    coaches = [CARS[streak].coach(half, kind) for half in halves]
+
+    reaches = [max(abs(u) for face in coach.faces for u, _, _ in face.corners) for coach in coaches]
+    joints = [half + COUPLING / 2 for half in halves]
+    assert reaches == pytest.approx(joints, abs=0.003)
+
+
+def test_a_painted_shape_is_cut_up_whole_with_the_last_patch_on_top() -> None:
+    square = [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)]
+    white, red, blue = (255, 255, 255), (200, 0, 0), (0, 0, 200)
+    band = [(-0.5, 0.2), (0.6, 0.2), (0.6, 0.7), (-0.5, 0.7)]
+    triangle = [(0.6, 0.9), (0.8, 0.5), (0.4, 0.5)]
+
+    pieces = _patched(square, white, [(red, band), (blue, triangle)])
+
+    areas = dict.fromkeys((white, red, blue), 0.0)
+    for shape, color in pieces:
+        areas[color] += _area(shape)
+    assert areas == pytest.approx({white: 0.65, red: 0.27, blue: 0.08})
 
 
 def test_an_engine_pictured_from_looks_drawn_already_is_the_same_picture() -> None:
