@@ -17,7 +17,7 @@ from railroads.ui.pixel.track_art import TrackArt, centre_line
 from railroads.ui.theme import rgba_u32
 
 WIRED_COLOR: Rgba = (1.0, 0.8, 0.2, 1.0)
-PLAIN_COLOR: Rgba = (0.94, 0.9, 0.83, 0.6)
+PLAIN_COLOR: Rgba = (0.72, 0.68, 0.61, 1.0)
 GAP_COLOR: Rgba = (0.78, 0.17, 0.12, 1.0)
 # The light along the middle of the wired line; the glow round it, laid in layers each as
 # many times as wide as the line as GLOW says; and the wash dimming the map under the lens.
@@ -34,6 +34,8 @@ SIGN_SHADOW: Rgba = (0.0, 0.0, 0.0, 0.35)
 # least a line turns, in radians, for a point of it to be kept.
 CHAIN_PIECES = 16
 LEAST_TURN = 0.01
+# How far along plain track branching off wired track the sign stands.
+BRANCH_SIGN = 0.95
 
 WIRES_TITLE = "Overhead wires"
 WIRES_LEGEND: tuple[tuple[Rgba, str, bool], ...] = (
@@ -63,10 +65,11 @@ class Line:
 @dataclass(frozen=True, eq=False)
 class Wires:
     """The track with rails, that through stations included, as lines, and where wires stop while
-    plain track goes on, as a cell and the point track leaves it by."""
+    plain track goes on: the plain piece and how far along it from its first end the sign
+    stands."""
 
     lines: list[Line]
-    gaps: list[tuple[Cell, int]]
+    gaps: list[tuple[Track, float]]
 
 
 def wires_of(constructions: Constructions) -> Wires:
@@ -94,10 +97,30 @@ def _find(constructions: Constructions) -> Wires:
     for piece in pieces:
         for point in piece.ends:
             meeting.setdefault(_edge(grid, piece.cell, point), []).append(piece)
-    gaps = [
-        edge for edge, found in sorted(meeting.items()) if len({p.electric for p in found}) == 2
+    return Wires(_lines(grid, pieces, meeting), _gaps(grid, meeting))
+
+
+def _gaps(grid: Grid, meeting: dict[tuple[Cell, int], list[Track]]) -> list[tuple[Track, float]]:
+    """Where wires stop while plain track goes on: where they end altogether, right at that end;
+    where the wired track runs on and plain track only branches off it, BRANCH_SIGN of the way
+    along each branch, clear of the wired track, or half way if it branches off at both ends."""
+    gaps: dict[Track, list[float]] = {}
+    for edge, found in sorted(meeting.items()):
+        wired = {piece.cell for piece in found if piece.electric}
+        plain = [piece for piece in found if not piece.electric]
+        if not wired or not plain:
+            continue
+        for piece in plain if len(wired) == 2 else plain[:1]:
+            share = float(_edge(grid, piece.cell, piece.ends[0]) != edge)
+            if len(wired) == 2:
+                share = abs(share - BRANCH_SIGN)
+            gaps.setdefault(piece, []).append(share)
+    both = sorted((1 - BRANCH_SIGN, BRANCH_SIGN))
+    return [
+        (piece, share)
+        for piece, shares in gaps.items()
+        for share in ([0.5] if sorted(shares) == both else shares)
     ]
-    return Wires(_lines(grid, pieces, meeting), gaps)
 
 
 def _edge(grid: Grid, cell: Cell, point: int) -> tuple[Cell, int]:
@@ -186,13 +209,11 @@ def _trace(constructions: Constructions, wires: Wires, art: TrackArt | None) -> 
         points = _turning(np.concatenate([parts[0], *(part[1:] for part in parts[1:])]))
         lines.append((line, points[:, :2], points[:, 2]))
     gaps = []
-    for cell, point in wires.gaps:
-        cx, cy = grid.center(*cell)
-        x, y = float(cx + steps[point][0] / 2), float(cy + steps[point][1] / 2)
-        lift = 0.0
-        if art is not None:
-            ground = 0.0 if art.elevation is None else float(art.elevation.lift(x, y))
-            lift = ground + art.rise_at_edge(cell, (x, y))
+    for piece, share in wires.gaps:
+        points = path(piece)
+        steps_on = np.hypot(*np.diff(points[:, :2], axis=0).T)
+        along = np.concatenate([[0.0], np.cumsum(steps_on)])
+        x, y, lift = (float(np.interp(share * along[-1], along, axis)) for axis in points.T)
         gaps.append((x, y, lift))
     return _Paths(lines, gaps)
 

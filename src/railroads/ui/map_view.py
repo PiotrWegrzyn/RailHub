@@ -80,6 +80,7 @@ from railroads.ui.minimap import FRAME_PAD, Minimap, MinimapLayout, view_corners
 from railroads.ui.ornate import keep_in_front
 from railroads.ui.palette import WALNUT
 from railroads.ui.pixel.dots_shader import DotShader, dot_vertices, icon_looks
+from railroads.ui.pixel.engine_pictures import EnginePictures
 from railroads.ui.pixel.far_shader import FarShader, cell_kinds
 from railroads.ui.pixel.layer import PixelLayer
 from railroads.ui.pixel.relief import Elevation
@@ -89,7 +90,7 @@ from railroads.ui.pixel.shaded_ground import ShadedGround
 from railroads.ui.pixel.sheet import map_sheets
 from railroads.ui.pixel.signal_layer import SignalLayer
 from railroads.ui.pixel.track_preview import TrackPreview
-from railroads.ui.pixel.train_layer import TrainLayer, engine_picture
+from railroads.ui.pixel.train_layer import TrainLayer
 from railroads.ui.pixel.world import PixelWorld
 from railroads.ui.port_window import PortWindow
 from railroads.ui.route_map import soften, soften_steps
@@ -110,6 +111,8 @@ from railroads.ui.theme import (
 )
 from railroads.ui.wires_lens import WIRES_HELP, WIRES_LEGEND, WIRES_TITLE, draw_wires, wires_of
 
+# How many frames pass between asking for the pictures of engines to be drawn ahead.
+PICTURES_EVERY = 10
 BACKGROUND_COLOR = (0.08, 0.09, 0.11, 1.0)
 # How long the mouse rests on a station, in seconds, before its card shows.
 STATION_CARD_DELAY = 1.0
@@ -200,11 +203,8 @@ class MapView:
         self._pixels: PixelLayer | None = None
         self._trains: TrainLayer | None = None
         self._signals: SignalLayer | None = None
-        # Each engine's picture for the buy screen, by engine and how many times it is blown up:
-        # its texture and its size in art pixels.
-        self._engine_pictures: dict[
-            tuple[str, int, str | None], tuple[hello_imgui.TextureGpu, Vec2]
-        ] = {}
+        # The engines' pictures for the trains window and the buy screen.
+        self._engine_pictures = EnginePictures(self._train_layer)
         self._preview: TrackPreview | None = None
         self._textures: dict[bool, hello_imgui.TextureGpu] = {}
         # Which of those the frame drawn last showed, the ones a month paints again in its colours.
@@ -320,7 +320,7 @@ class MapView:
             self.railway,
             self.growth.station_trade.supplies,
             self._ground_picture,
-            self._engine_picture,
+            self._engine_pictures.get,
         )
         self.build.stations.draw(self.railway, self.visit, self.open_station)
         self.station_window.draw(
@@ -793,12 +793,15 @@ class MapView:
             layer = self.pixel_layer()
             layer.over_ground = shaded
             layer.stand = ground.stand.stand if shaded and ground.stand is not None else None
+            layer.unpack = None if ground.stand is None else ground.stand.unpack
             ready = layer.draw(
                 draw_list, self.camera, center, (top_left, bottom_right), ground_below=shaded
             )
             if not ready:
                 # Keeps frames coming while chunks are drawn, so they show without input.
                 hello_imgui.request_refresh()
+            elif imgui.get_frame_count() % PICTURES_EVERY == 0:
+                self._picture_engines()
         else:
             self._draw_smooth_map(draw_list, center, top_left, bottom_right)
         lots = self.game.lots
@@ -1273,21 +1276,12 @@ class MapView:
             self._trains = TrainLayer(self.pixel_layer().world, self.railway.trains)
         return self._trains
 
-    def _engine_picture(
-        self, engine: str, times: int, livery: str | None = None
-    ) -> tuple[imgui.ImTextureRef, Vec2]:
-        """An engine as the map draws it, in its own look or one of its other `livery`s, drawn
-        `times` times as fine each way with its fine details, for the buy screen, and its size in
-        the sheet's pixels."""
-        kept = self._engine_pictures.get((engine, times, livery))
-        if kept is None:
-            layer = self._train_layer()
-            matrix = layer.world.projection.matrix
-            pixels = engine_picture(layer.sprites, matrix, engine, times, livery)
-            texture = hello_imgui.create_texture_gpu_from_rgba_data(np.ascontiguousarray(pixels))
-            kept = (texture, (pixels.shape[1] / times, pixels.shape[0] / times))
-            self._engine_pictures[(engine, times, livery)] = kept
-        return imgui.ImTextureRef(kept[0].texture_id()), kept[1]
+    def _picture_engines(self) -> None:
+        """Has the engines the player runs or can buy pictured before a window shows them."""
+        railway = self.railway
+        engines = dict.fromkeys([train.engine for train in railway.trains] + railway.engines())
+        density = max(1, round(imgui.get_io().display_framebuffer_scale.x))
+        self._engine_pictures.draw_ahead(engines, density)
 
     def _track_preview(self) -> TrackPreview:
         if self._preview is None:

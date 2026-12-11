@@ -1,4 +1,5 @@
 import itertools
+from collections.abc import Callable
 
 import numpy as np
 import pytest
@@ -7,19 +8,34 @@ from railroads.sim.goods import Good
 from railroads.sim.grids import HexGrid
 from railroads.sim.trains import ENGINE_LENGTHS, GENERATIONS, Car, Power, Train
 from railroads.sim.trains import ENGINES as ROSTER
+from railroads.ui.pixel.models import RGB, Model
 from railroads.ui.pixel.projection import PixelProjection
-from railroads.ui.pixel.train_layer import TrainLayer, engine_picture
+from railroads.ui.pixel.train_layer import (
+    TrainLayer,
+    engine_looks,
+    engine_picture,
+    shown_heading,
+)
 from railroads.ui.pixel.train_scale import COUPLING, SCALE
 from railroads.ui.pixel.trains import (
     AHEAD,
     CARS,
+    COACH_KINDS,
     ENGINES,
     MODELS,
+    EngineModel,
     Look,
+    _area,
+    _patched,
     engine_look,
+    fine_pictures,
+    page_of,
     train_sprites,
+    turned,
 )
 from railroads.ui.pixel.wagons import PLANE_PARTS, car_half
+
+COUPLED = ["emu_new", "kiha40", "kiha40_ribbons", "kiha40_cream"]
 
 
 def sheet_key() -> tuple[float, ...]:
@@ -160,7 +176,7 @@ def express_called(engine: str, livery: str | None) -> Train:
 
 
 @pytest.mark.parametrize(
-    ("livery", "streak"), [(None, "wedge"), ("wing", "wing"), ("pink", "cone")]
+    ("livery", "streak"), [(None, "tgv"), ("wing", "n700"), ("pink", "series500")]
 )
 def test_coaches_behind_a_high_speed_train_are_drawn_in_its_livery(
     livery: str | None, streak: str
@@ -289,7 +305,7 @@ def test_every_livery_an_engine_comes_in_has_a_look() -> None:
         (name, livery) for name, model in ENGINES.items() for livery, _, _ in model.liveries
     ]
 
-    looks = [(Look.ENGINE, name, livery) for name, livery in liveries]
+    looks = [look for name, livery in liveries for look in engine_looks(name, livery)]
 
     assert liveries
     assert all(look in MODELS for look in looks)
@@ -335,8 +351,7 @@ def test_an_engine_with_no_other_liveries_always_wears_its_own() -> None:
     assert looks == {(Look.ENGINE, "planet")}
 
 
-def parts_of(name: str) -> list:
-    model = AHEAD[name]
+def parts_of(model: EngineModel) -> list:
     makes = [model.engine, *(make for make, _ in model.sections)]
     if model.tender is not None:
         makes.append(model.tender)
@@ -347,9 +362,9 @@ def parts_of(name: str) -> list:
 
 @pytest.mark.parametrize("name", list(AHEAD))
 def test_every_engine_drawn_ahead_of_the_roster_is_built_whole(name: str) -> None:
-    makes = parts_of(name)
+    model = AHEAD[name]
 
-    models = [make() for make in makes]
+    models = [make() for whole in (model, *model.wearing.values()) for make in parts_of(whole)]
 
     assert all(model.faces for model in models)
 
@@ -362,16 +377,12 @@ def test_the_engines_drawn_ahead_of_the_roster_are_painted_unlike_each_other() -
     assert not alike
 
 
-def test_an_engine_of_several_sections_has_each_drawn_behind_it(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setitem(ENGINES, "shen24", AHEAD["shen24"])
-    monkeypatch.setitem(ROSTER, "shen24", ROSTER["db101"])
+def test_an_engine_of_several_sections_has_each_drawn_behind_it() -> None:
     train = Train("Coal", engine="shen24")
 
     parts = TrainLayer._parts(train)
 
-    sections = len(AHEAD["shen24"].sections)
+    sections = len(ENGINES["shen24"].sections)
     assert [look for look, _ in parts] == [
         (Look.ENGINE, "shen24"),
         *((Look.UNIT, "shen24", index) for index in range(sections)),
@@ -379,7 +390,44 @@ def test_an_engine_of_several_sections_has_each_drawn_behind_it(
     assert all(back < next_back for (_, back), (_, next_back) in itertools.pairwise(parts))
 
 
-@pytest.mark.parametrize("streak", ["hst", "impuls"])
+@pytest.mark.parametrize("livery", [None, *ENGINES["kiha40"].wearing])
+def test_an_engine_of_several_sections_wears_one_livery_from_end_to_end(
+    livery: str | None,
+) -> None:
+    train = express_called("kiha40", livery)
+
+    looks = [look for look, _ in TrainLayer._parts(train)]
+
+    worn = ("kiha40",) if livery is None else ("kiha40", livery)
+    assert looks == [(Look.ENGINE, *worn), (Look.UNIT, *worn, 0), (Look.TAIL, *worn)]
+
+
+@pytest.mark.parametrize("livery", list(ENGINES["kiha40"].wearing))
+def test_every_part_of_an_engine_of_several_sections_is_painted_in_its_livery(livery: str) -> None:
+    def paints(make: Callable[[], Model]) -> set[RGB]:
+        return {face.color for face in make().faces}
+
+    whole = ENGINES["kiha40"].wearing[livery]
+    worn = paints(whole.engine) - paints(ENGINES["kiha40"].engine)
+
+    parts = [paints(make) for make in parts_of(whole)]
+
+    assert worn
+    assert all(len(part & worn) > len(worn) / 2 for part in parts)
+
+
+@pytest.mark.parametrize(
+    "streak",
+    [
+        "transrapid",
+        "hst",
+        "impuls",
+        "suburban_new",
+        "light_unit_new",
+        "modern_unit_new",
+        *COUPLED,
+    ],
+)
 def test_a_set_drawn_ahead_of_the_roster_has_coaches_in_its_own_colours(streak: str) -> None:
     half = car_half(Good.PASSENGERS, GENERATIONS)
 
@@ -387,3 +435,48 @@ def test_a_set_drawn_ahead_of_the_roster_has_coaches_in_its_own_colours(streak: 
 
     leading = {face.color for face in CARS[streak].model().faces}
     assert {face.color for face in coach.faces} & leading
+
+
+@pytest.mark.parametrize("kind", COACH_KINDS)
+@pytest.mark.parametrize("streak", ["suburban_new", "light_unit_new", "modern_unit_new", *COUPLED])
+def test_the_coaches_of_a_unit_meet_half_way_between_the_cars(streak: str, kind: str) -> None:
+    halves = [car_half(Good.PASSENGERS, generation) for generation in range(4, GENERATIONS + 1)]
+
+    coaches = [CARS[streak].coach(half, kind) for half in halves]
+
+    reaches = [max(abs(u) for face in coach.faces for u, _, _ in face.corners) for coach in coaches]
+    joints = [half + COUPLING / 2 for half in halves]
+    assert reaches == pytest.approx(joints, abs=0.003)
+
+
+def test_a_painted_shape_is_cut_up_whole_with_the_last_patch_on_top() -> None:
+    square = [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)]
+    white, red, blue = (255, 255, 255), (200, 0, 0), (0, 0, 200)
+    band = [(-0.5, 0.2), (0.6, 0.2), (0.6, 0.7), (-0.5, 0.7)]
+    triangle = [(0.6, 0.9), (0.8, 0.5), (0.4, 0.5)]
+
+    pieces = _patched(square, white, [(red, band), (blue, triangle)])
+
+    areas = dict.fromkeys((white, red, blue), 0.0)
+    for shape, color in pieces:
+        areas[color] += _area(shape)
+    assert areas == pytest.approx({white: 0.65, red: 0.27, blue: 0.08})
+
+
+def test_an_engine_pictured_from_looks_drawn_already_is_the_same_picture() -> None:
+    projection = PixelProjection.of(HexGrid(rows=10, cols=10, km_per_cell=2.0), 0.0, 1.0)
+    sprites = train_sprites(sheet_key())
+    key = tuple(float(v) for v in projection.matrix.ravel())
+    index = turned(shown_heading(projection.matrix))
+    drawn = {}
+    for look in engine_looks("flying_scotsman"):
+        pixels, spots = page_of(fine_pictures(key, look, 2), 512)
+        x, y, w, h, *anchor = spots[index]
+        drawn[look] = (pixels[y : y + h, x : x + w], tuple(anchor))
+
+    from_drawn = engine_picture(sprites, projection.matrix, "flying_scotsman", 2, drawn=drawn)
+
+    assert len(drawn) == 2
+    assert np.array_equal(
+        from_drawn, engine_picture(sprites, projection.matrix, "flying_scotsman", 2)
+    )

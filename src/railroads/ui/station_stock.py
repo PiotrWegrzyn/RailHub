@@ -106,7 +106,7 @@ def goods_rows(
 ) -> list[GoodsRow]:
     """A row for each good held, made around or wanted, also what was only left here, a good
     and the need of its own name sharing one."""
-    rows: dict[Good | Need, GoodsRow] = {}
+    found: dict[Good | Need, dict[str, float]] = {}
 
     def key_of(good: Good) -> Good | Need:
         try:
@@ -117,16 +117,15 @@ def goods_rows(
     for good, amount in {**goods.freight(), **goods.waiting()}.items():
         if amount >= SHOWN_AMOUNT:
             key = key_of(good)
-            rows[key] = GoodsRow(key, held=amount, limit=goods.limit(good), car=goods.car(good))
+            found[key] = {"held": amount, "limit": goods.limit(good), "car": goods.car(good)}
     for good, (amount, most) in made.items():
         if most >= SHOWN_AMOUNT:
             key = key_of(good)
-            rows[key] = replace(rows.get(key, GoodsRow(key)), made=amount, could_make=most)
+            found.setdefault(key, {}).update(made=amount, could_make=most)
     for need, capacity in demand.capacity.items():
         if capacity >= SHOWN_AMOUNT:
-            record = demand.record(need)
-            rows[need] = replace(rows.get(need, GoodsRow(need)), met=record.met, wanted=capacity)
-    return list(rows.values())
+            found.setdefault(need, {}).update(met=demand.record(need).met, wanted=capacity)
+    return [GoodsRow(key, **amounts) for key, amounts in found.items()]
 
 
 @dataclass
@@ -420,17 +419,26 @@ def flow_size(flow: Flow) -> tuple[float, float]:
 
 
 def draw_flow(
-    flow: Flow, fill: Rgba, full: bool = False, hover: Callable[[], None] | None = None
-) -> None:
+    flow: Flow,
+    fill: Rgba,
+    full: bool = False,
+    hover: Callable[[], None] | None = None,
+    button: str | None = None,
+) -> bool:
     """A good or need at a glance as a card filling from the bottom by how much there is of the
     most there could be, or for a need by how much of the most wanted was met, in `fill`, or cherry
     while `full`, with little triangles at its sides and a thin line between them at the height of the average: its icon at the top left and
     the most in bronze at the top right; at the bottom how much there is big and bold, under the icon's
     middle while it is as narrow, and at the right, greyish, the average, or for a good held how
-    many full cars of it there are by a small wagon. `hover` fills its tooltip."""
+    many full cars of it there are by a small wagon. `hover` fills its tooltip. With `button`, its
+    ID, it can be clicked and dragged; returns whether it was clicked."""
     width, height = flow_size(flow)
     low = imgui.get_cursor_screen_pos()
-    imgui.dummy((width, height))
+    clicked = False
+    if button is None:
+        imgui.dummy((width, height))
+    else:
+        clicked = imgui.invisible_button(button, (width, height))
     draw = imgui.get_window_draw_list()
     high = (low.x + width, low.y + height)
     draw.add_rect_filled(low, high, color_u32(BEIGE), 7.0)
@@ -477,6 +485,7 @@ def draw_flow(
         imgui.begin_tooltip()
         hover()
         imgui.end_tooltip()
+    return clicked
 
 
 def draw_flows(

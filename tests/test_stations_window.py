@@ -149,3 +149,21 @@ def test_stations_sort_by_how_many_cars_of_each_good_they_have_room_for() -> Non
     shown = sort_stations([small, big], ROOM, descending=True)
 
     assert [row.name for row in shown] == ["Barton", "Ashby"]
+
+
+def test_a_stations_row_is_worked_out_again_once_its_goods_or_the_filters_change() -> None:
+    railway = many_stations()
+    window = StationsWindow()
+    stations = railway.stations()
+    before = window._rows(railway, stations)
+
+    kept = window._rows(railway, stations)
+    railway.station_goods(stations[0]).stockpile[Good.COAL] = 30.0
+    stocked = window._rows(railway, stations)
+    window.filter.in_stock = True
+    filtered = window._rows(railway, stations)
+
+    assert all(old is new for old, new in zip(before, kept, strict=True))
+    assert [flow.key for flow in stocked[0].stock] == [Good.COAL]
+    assert all(old is new for old, new in zip(before[1:], stocked[1:], strict=True))
+    assert [row.station for row in filtered] == [stations[0]]
