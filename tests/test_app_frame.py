@@ -191,20 +191,88 @@ def test_a_month_is_done_over_a_few_frames_and_its_autosave_taken_in_its_last_on
     assert app.notice == "Autosaved"
 
 
-def test_the_clock_and_trains_wait_while_a_month_is_half_done(
+def test_trains_under_way_and_the_clock_go_on_while_a_month_is_half_done(
     context: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(app_module, "MONTH_FRAME_SECONDS", 0.0)
     app = made_app()
     app.clock.seconds = app.clock.seconds_per_month - 0.001
     frame(app)
-    seconds = app.clock.seconds
-    months = app.clock.months
+    seconds, along = app.clock.seconds, app.game.railway.trains[0].along
 
     frame(app)
 
     assert app._turning is not None
-    assert (app.clock.months, app.clock.seconds) == (months, seconds)
+    assert app.clock.seconds > seconds
+    assert app.game.railway.trains[0].along > along
+
+
+def test_a_train_calls_at_its_stop_only_once_the_month_is_done(
+    context: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(app_module, "MONTH_FRAME_SECONDS", 0.0)
+    app = made_app()
+    railway = app.game.railway
+    train = railway.trains[0]
+    app.clock.seconds = app.clock.seconds_per_month - 0.001
+    frame(app)
+    length = railway.network.length(train)
+    train.along = length - 0.01
+    train.pace = 1.0
+
+    arrivals = []
+    while app._turning is not None:
+        railway.run(0.01, rolling=True)
+        arrivals.append((train.arrivals, train.along < length))
+        frame(app)
+    railway.run(0.01)
+
+    assert arrivals
+    assert set(arrivals) == {(0, True)}
+    assert train.arrivals == 1
+
+
+def test_what_a_month_changed_is_shown_before_anything_is_built(context: None) -> None:
+    app = made_app()
+    view = app.view
+    view.pixel_layer()
+    shown: list[str] = []
+
+    def showing() -> Steps[None]:
+        shown.append("begun")
+        yield
+        shown.append("done")
+
+    view._month_shown = lambda changed: showing()
+    for _ in view.month_steps(np.random.default_rng(1)):
+        pass
+    view.show_month(0.0)
+    before = list(shown)
+    app.game.growth.build(Building((3, 12), BuildingKind.HOUSE))
+
+    assert before == ["begun"]
+    assert shown == ["begun", "done"]
+    assert not view.showing_month
+
+
+@pytest.mark.parametrize("held", [0, imgui.Key.left_arrow])
+def test_moving_the_map_leaves_a_month_to_its_frames(
+    context: None, monkeypatch: pytest.MonkeyPatch, held: int | imgui.Key
+) -> None:
+    monkeypatch.setattr(app_module, "MONTH_FRAME_SECONDS", 0.0)
+    app = made_app()
+    io = imgui.get_io()
+    if isinstance(held, imgui.Key):
+        io.add_key_event(held, True)
+    else:
+        io.add_mouse_button_event(held, True)
+    frame(app)
+    app.clock.seconds = app.clock.seconds_per_month - 0.001
+    frame(app)
+
+    frame(app)
+
+    assert app._turning is not None
 
 
 def test_no_autosave_is_written_while_the_month_goes_on(context: None, tmp_path: Path) -> None:
