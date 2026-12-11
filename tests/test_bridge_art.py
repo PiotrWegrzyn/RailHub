@@ -1,6 +1,7 @@
 import itertools
 import math
 
+import numpy as np
 import pytest
 
 from builders import flat_map, layer, open_boards
@@ -11,9 +12,9 @@ from railroads.sim.tilemap import Terrain
 from railroads.sim.tiles import activate
 from railroads.sim.track_rules import Bridge, TrackBed
 from railroads.sim.trains import Stop, Train
+from railroads.ui.pixel.lanes import Lanes
 from railroads.ui.pixel.projection import PixelProjection
 from railroads.ui.pixel.track_art import BRIDGE_RISE, FLYOVER_HOLD, TrackArt
-from railroads.ui.pixel.train_layer import Lanes
 
 WEST, EAST = (7, 2), (7, 16)
 RIVER = 9
@@ -121,11 +122,11 @@ def test_a_train_crossing_a_bridge_rides_on_its_deck() -> None:
     way = game.railway.route(WEST, EAST)
     assert way is not None
     train.path = way[0]
-    halfway = sum(math.dist(a, b) for a, b in itertools.pairwise(train.path)) / 2
+    train.along = sum(math.dist(a, b) for a, b in itertools.pairwise(train.path)) / 2
 
-    rise = Lanes(track).rise(train.path, halfway)
+    into, *_, rises = Lanes(track).line(train, {None: 0}).points
 
-    assert rise == pytest.approx(BRIDGE_RISE)
+    assert np.interp(train.along, into, rises) == pytest.approx(BRIDGE_RISE)
 
 
 def test_a_bridge_is_drawn_standing_up_over_the_river() -> None:
