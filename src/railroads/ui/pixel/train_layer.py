@@ -30,11 +30,11 @@ from railroads.sim.track_rules import TrackBed
 from railroads.sim.trains import IN_SHED, Car, Engine, Point, Train
 from railroads.ui.iso_camera import PIXEL_CELL_WIDTH, IsoCamera, Vec2
 from railroads.ui.pixel.art.painter import Sprite
+from railroads.ui.pixel.before_trains import HIGH, BeforeTrains, Place
 from railroads.ui.pixel.lanes import BOGIES, Lanes, Line, stand
 from railroads.ui.pixel.models import HEIGHT_PER_WIDTH
 from railroads.ui.pixel.projection import RGB, Path
 from railroads.ui.pixel.relief import MOST_LIFT
-from railroads.ui.pixel.station_overs import StationOvers
 from railroads.ui.pixel.track_art import (
     BRIDGE_RISE,
     GUIDEWAY_GROOVE,
@@ -106,9 +106,6 @@ BODIES_KEPT = 4096
 # double track lie apart. And how many guideway pieces' beams are kept drawn at once.
 COVER_SLACK = 2.0
 COVERS_KEPT = 512
-# How high over the ground a part of a train must run, in art pixels, to pass over those on the
-# ground under it: more than half way up to a bridge.
-HIGH = BRIDGE_RISE / 2
 
 
 # A page of one look's pictures: the look, how many times as fine as the sheet it is drawn, and how
@@ -162,8 +159,8 @@ class TrainLayer:
         # stands over the ground as drawn at each zoom.
         self._flyovers_kept: tuple[int, dict[Cell, list[Track]]] = (-1, {})
         self._decks: dict[tuple[Track, float, int], BridgeCover] = {}
-        # What stations reach over their track with.
-        self._overs = StationOvers(world)
+        # What stands before trains and hides them.
+        self._before = BeforeTrains(world)
 
     def draw(
         self, draw_list: imgui.ImDrawList, railway: Railway, camera: IsoCamera, center: Vec2
@@ -185,9 +182,9 @@ class TrainLayer:
             if self._pictured(train, factor, now)
         ]
         shown = self._shown(railway, in_sight, origin, scale)
-        # Back to front, maglevs last (_in_order): over a train passing under a flyover or a
-        # station's footbridge that is drawn again, and over all the trains on the rails the
-        # guideways they pass under.
+        # Back to front, maglevs last (_in_order): over a train passing under a flyover that is
+        # drawn again, over one passing behind a tower or under a station's footbridge those are,
+        # and over all the trains on the rails the guideways they pass under.
         under: list[_Picture] = []
         covered = False
         for picture in self._pictures(shown, factor, origin, scale, now):
@@ -195,10 +192,11 @@ class TrainLayer:
                 covered = True
                 self._cover(draw_list, railway, under, origin, scale, density)
             picture.draw(draw_list)
-            if picture.rise < HIGH:
+            box, place = picture.box, picture.place
+            if place.rise < HIGH:
                 self._bridge(draw_list, railway, picture, origin, scale, density)
-                self._overs.draw_over(draw_list, picture.box, origin, scale, density)
-            if picture.rise < GUIDEWAY_LIFT:
+            self._before.draw_over(draw_list, box, place, origin, scale, density)
+            if place.rise < GUIDEWAY_LIFT:
                 under.append(picture)
         if not covered:
             self._cover(draw_list, railway, under, origin, scale, density)
@@ -324,7 +322,9 @@ class TrainLayer:
         ).T.tolist()
         corners = np.stack([to_x, to_y]).transpose(2, 1, 0).tolist()
         uvs, plain, boxed = cuts.uvs.T.tolist(), as_drawn.tolist(), boxes.T.tolist()
-        guided, rises, points = shown.guided.tolist(), shown.rises.tolist(), shown.points.T.tolist()
+        guided, rises = shown.guided.tolist(), shown.rises.tolist()
+        cells = np.stack(self.world.tile_map.grid.cell_at(*shown.points)).T.tolist()
+        middles = shown.middles.T.tolist()
         fronts = _fronts(self.world, x, y)
         pictures = []
         for k in _in_order(shown, boxes, self.world.projection.matrix):
@@ -350,8 +350,7 @@ class TrainLayer:
                     clips=clips,
                     guided=guided[k],
                     stood_on=StoodOn(*grounds[k]),
-                    rise=rises[k],
-                    point=points[k],
+                    place=Place((cells[k][0], cells[k][1]), *middles[k], rises[k]),
                 )
             )
         return pictures
@@ -421,8 +420,7 @@ class TrainLayer:
         ox, oy = origin
         for picture in under:
             left, top, right, bottom = picture.box
-            row, col = grid.cell_at(*picture.point)
-            cell = (int(row), int(col))
+            cell = picture.place.cell
             for near in (cell, *grid.neighbours(*cell)):
                 for piece in guideways.get(near, ()):
                     cover = self._covering(piece, scale, density)
@@ -458,8 +456,7 @@ class TrainLayer:
         ox, oy = origin
         left, top, right, bottom = picture.box
         stood_on = picture.stood_on.seen_from(ox, oy)
-        row, col = grid.cell_at(*picture.point)
-        cell = (int(row), int(col))
+        cell = picture.place.cell
         for near in (cell, *grid.neighbours(*cell)):
             for piece in flyovers.get(near, ()):
                 cover = self._decked(piece, scale, density)
@@ -1285,7 +1282,7 @@ class _Picture:
     screen clockwise from its top left and where in the texture they lie, whether it is drawn
     just as it lies there, the colour it is drawn in, the box it covers on the screen, the
     rectangles it is clipped to, whether the part is a maglev's, the ground it stands on on the
-    screen, how many art pixels over that its track runs and where on the map it is."""
+    screen and where on the map it is."""
 
     ref: imgui.ImTextureRef
     corners: list[Vec2]
@@ -1296,8 +1293,7 @@ class _Picture:
     clips: tuple[tuple[Vec2, Vec2], ...]
     guided: bool
     stood_on: StoodOn
-    rise: float
-    point: Point
+    place: Place
 
     def draw(self, draw_list: imgui.ImDrawList) -> None:
         left, top, right, bottom = self.uv

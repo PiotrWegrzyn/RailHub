@@ -335,7 +335,8 @@ YARD_SHARE = 0.55
 YARD_LEAST = 6.0
 # Trees stand round a camp in the woods inside its clearing, CAMP_TREES of them spread round it
 # between the shares CAMP_TREE_RING of the clearing's reach out from its middle, none within
-# CAMP_TREE_GAP radians of straight in front of it, so the camp shows between them.
+# CAMP_TREE_GAP radians of straight in front of it, so the camp shows between them, and none in
+# water or before what is built next door (railroads.ui.pixel.scenery).
 CAMP_TREES = 9
 CAMP_TREE_RING = (0.72, 0.92)
 CAMP_TREE_GAP = 0.6
