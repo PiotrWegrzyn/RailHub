@@ -1019,20 +1019,14 @@ def stock_van(m: Model, good: Good, full: bool, e: Era, paint: RGB) -> None:
     if tall:
         rails = (z0 + 0.047, high - 0.004)
     else:
-        rails = (z0 + 0.034, z0 + 0.062, high - 0.004)
+        rails = (z0 + 0.0455, high - 0.004)
     _posts_and_roof(m, e, paint, (low - 0.002, top), 8, roof, rails, 0.0056)
     if tall:
-        for out in (1.0, -1.0):
-            for k in range(29):
-                u = -h + 0.008 + (2 * h - 0.016) * k / 28
-                on_side(
-                    m,
-                    (u - 0.0008, u + 0.0008),
-                    (low, high),
-                    out * (wide - 0.002),
-                    out,
-                    shade(paint, 1.16),
-                )
+        bars = max(14, round(2 * h / 0.0295))
+        with m.finest():
+            for k in range(bars + 1):
+                u = -h + 0.008 + (2 * h - 0.016) * k / bars
+                painted(m, [(u, u + 0.0004, low, high, shade(paint, 1.16))], wide - 0.002, 0.0)
 
 
 # Peaked, strong and special wagons ------------------------------------------------------------
@@ -1482,8 +1476,8 @@ def _tank_wagon(m: Model, good: Good, full: bool, e: Era, paint: RGB) -> None:
 
 
 def _gas_wagon(m: Model, good: Good, full: bool, e: Era, paint: RGB) -> None:
-    """Three long cylinders of gas strapped in a pyramid, blue with white ends, with brass valves:
-    red guards over them when they are full."""
+    """Long cylinders of gas strapped down side by side, blue with white ends and red guards over
+    their valves, a third one on top of two when the wagon is loaded."""
     h, wide, sign = e.half, e.wide, sign_of(good)
     chassis(m, e, h, shade(paint, 0.8))
     z = deck(m, e, h, shade(paint, 0.9), False)
@@ -1494,10 +1488,12 @@ def _gas_wagon(m: Model, good: Good, full: bool, e: Era, paint: RGB) -> None:
         (wide - r - 0.002, z + 0.004 + r),
         (-wide + r + 0.002, z + 0.004 + r),
         (0.0, z + 0.003 + r * 2.62),
-    )
+    )[: 3 if full else 2]
+    peak = z + (3.66 * r if full else 2 * r) + 0.004
     with m.coarse():
         m.box((-half, half), (-wide + 0.004, wide - 0.004), (z, z + 2 * r), blue)
-        m.box((-half, half), (-r * 0.8, r * 0.8), (z + 2 * r, z + 3.5 * r), shade(blue, 1.1))
+        if full:
+            m.box((-half, half), (-r * 0.8, r * 0.8), (z + 2 * r, z + 3.5 * r), shade(blue, 1.1))
     if not keeping_fine():
         return
     for n, (v, middle) in enumerate(rows):
@@ -1538,7 +1534,7 @@ def _gas_wagon(m: Model, good: Good, full: bool, e: Era, paint: RGB) -> None:
                 BRIGHT_IRON,
             )
             brace_: list[Vec3] = [(u - 0.0034, side * (wide - 0.004), z + 0.069), (u + 0.0034, side * (wide - 0.004), z + 0.069),
-                                  (u + 0.0034, 0.0, z + 3.66 * r + 0.004), (u - 0.0034, 0.0, z + 3.66 * r + 0.004)]  # fmt: skip
+                                  (u + 0.0034, 0.0, peak), (u - 0.0034, 0.0, peak)]  # fmt: skip
             add(m, brace_, BRIGHT_IRON, way_out(brace_, (u, 0.0, z)))
     out = wide - r - 0.002 + r * flat_
     painted(

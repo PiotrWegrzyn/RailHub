@@ -403,7 +403,7 @@ def _ribbon_coach(m: Model, full: bool, e: Era, paint: RGB, band: RGB, name: str
     if name is not None:
         diners(m, seats[2:], wide + 0.0024)
         a, b = bays[len(bays) // 2]
-        lettering(m, name, ((a + b) / 2, z0 + 0.0285), wide + 0.002, band, bold=True)
+        lettering(m, name, ((a + b) / 2, z0 + 0.024), wide + 0.002, band, block=True, bold=True)
     else:
         if full:
             passengers(m, seats, wide + 0.0024)
@@ -808,9 +808,10 @@ def maglev_section(
         seats += [((c - width, c - 0.001), light), ((c + 0.001, c + width), light)]
     if good is None:
         diners(m, seats, wide + 0.0026)
-        lettering(
-            m, "BISTRO", (0.0, (skirt + band[0]) / 2 - 0.006), wide + 0.003, accent, bold=True
-        )
+        for out in (1.0, -1.0):
+            for text, at in (("BIS", -0.0388), ("TRO", 0.0412)):
+                spot = (out * at, (skirt + band[0]) / 2 - 0.006)
+                lettering(m, text, spot, wide + 0.003, accent, bold=True, only=out)
     elif mail:
         _mail_door(m, 0.0, 0.048, (skirt + UP, band[1] + UP), wide + 0.002, accent, WHITE, full)
         for u in ((bays[3][0] + bays[3][1]) / 2, (bays[5][0] + bays[5][1]) / 2):
@@ -821,9 +822,10 @@ def maglev_section(
     else:
         if full:
             passengers(m, seats, wide + 0.0026)
-        lettering(
-            m, "MAGLEV", (0.0, (skirt + band[0]) / 2 - 0.006), wide + 0.003, MAGLEV_TEAL, bold=True
-        )
+        for out in (1.0, -1.0):
+            for text, at in (("MAG", -0.0465), ("LEV", 0.0437)):
+                spot = (out * at, (skirt + band[0]) / 2 - 0.006)
+                lettering(m, text, spot, wide + 0.003, MAGLEV_TEAL, bold=True, only=out)
     _ends(
         m,
         body,

@@ -9,8 +9,12 @@ from railroads.ui.pixel.early_wagons import CARRIED
 from railroads.ui.pixel.models import Model, without_fine
 from railroads.ui.pixel.projection import PixelProjection
 from railroads.ui.pixel.trains import fine_pictures
+from railroads.ui.pixel.wagon_doors import STOCKS, Thing
+from railroads.ui.pixel.wagon_emblems import EMBLEMS
 from railroads.ui.pixel.wagon_eras import ERAS
+from railroads.ui.pixel.wagon_letters import BLOCK, TALL
 from railroads.ui.pixel.wagon_loads import HERDS, LOADS
+from railroads.ui.pixel.wagon_paint import SIGNS
 from railroads.ui.pixel.wagon_shapes import Bed
 from railroads.ui.pixel.wagons import car
 
@@ -65,3 +69,44 @@ def test_a_car_built_without_fine_details_has_only_the_rest(full: bool, generati
         bare = [car(good, full, generation).faces for good in goods]
 
     assert bare == [[face for face in faces if not face.fine] for faces in whole]
+
+
+@pytest.mark.parametrize("generation", DRAWN)
+def test_every_wagon_looks_different_loaded_and_empty(generation: int) -> None:
+    looks = [(good, full, generation) for good in GOODS for full in (True, False)]
+
+    drawn = {look: np.asarray(fine_pictures(KEY, look, 4, (0,))[0].image) for look in looks}
+
+    for good in GOODS:
+        loaded, empty = drawn[good, True, generation], drawn[good, False, generation]
+        assert not np.array_equal(loaded, empty), good
+
+
+@pytest.mark.parametrize("good", GOODS, ids=lambda good: good.name)
+def test_every_name_on_a_wagon_can_be_painted(good: Good) -> None:
+    name = SIGNS[good].name
+
+    missing = [letter for letter in name if letter not in TALL or letter not in BLOCK]
+
+    assert name
+    assert not missing
+
+
+@pytest.mark.parametrize("alphabet", [TALL, BLOCK], ids=["tall", "block"])
+def test_the_rows_of_a_letter_are_as_long_as_each_other(alphabet: dict[str, str]) -> None:
+    rows = {letter: drawing.split() for letter, drawing in alphabet.items()}
+
+    uneven = [letter for letter, drawn in rows.items() if len({len(row) for row in drawn}) != 1]
+
+    assert not uneven
+    assert len({len(drawn) for drawn in rows.values()}) == 1
+
+
+def test_every_dot_of_a_picture_on_a_wagon_has_a_colour() -> None:
+    things: list[Thing] = [*EMBLEMS.values()]
+    things += [thing for stock in STOCKS.values() for thing in (*stock.things, *stock.below)]
+
+    for thing in things:
+        rows = thing.drawing.split()
+        assert len({len(row) for row in rows}) == 1, thing.drawing
+        assert set("".join(rows)) - {"."} <= set(thing.tints), thing.drawing
