@@ -403,6 +403,25 @@ def test_an_engine_of_several_sections_wears_one_livery_from_end_to_end(
     assert looks == [(Look.ENGINE, *worn), (Look.UNIT, *worn, 0), (Look.TAIL, *worn)]
 
 
+@pytest.mark.parametrize("livery", [None, *ENGINES["general"].wearing])
+def test_an_engine_with_a_tender_wears_one_livery_from_end_to_end(livery: str | None) -> None:
+    train = express_called("general", livery)
+
+    looks = [look for look, _ in TrainLayer._parts(train)]
+
+    worn = ("general",) if livery is None else ("general", livery)
+    assert looks == [(Look.ENGINE, *worn), (Look.TENDER, *worn)]
+
+
+@pytest.mark.parametrize("livery", list(ENGINES["general"].wearing))
+def test_a_tender_in_another_livery_is_painted_otherwise(livery: str) -> None:
+    own = {face.color for face in MODELS[(Look.TENDER, "general")]().faces}
+
+    worn = {face.color for face in MODELS[(Look.TENDER, "general", livery)]().faces}
+
+    assert worn != own
+
+
 @pytest.mark.parametrize("livery", list(ENGINES["kiha40"].wearing))
 def test_every_part_of_an_engine_of_several_sections_is_painted_in_its_livery(livery: str) -> None:
     def paints(make: Callable[[], Model]) -> set[RGB]:
