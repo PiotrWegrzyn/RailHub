@@ -20,9 +20,7 @@ from railroads.ui.pixel.art.collieries import (
     _speckle,
     _swell,
 )
-from railroads.ui.pixel.art.farms import (
-    _plinth,
-)
+from railroads.ui.pixel.art.farms import _plinth
 from railroads.ui.pixel.art.furs_and_cocoa import (
     CAST,
     M,

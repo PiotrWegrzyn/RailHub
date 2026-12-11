@@ -1,12 +1,11 @@
-"""What farms, mines and fisheries share: ground trodden bare or laid in a pen or a drying floor,
-and the chimneys, doors and boards of the simplest of their buildings."""
+"""What farms, mines and fisheries share: ground trodden bare or laid in a pen or a drying floor, a
+basket of what is picked and the foot of the simplest of their buildings."""
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 from railroads.ui.pixel.art import grounds
 from railroads.ui.pixel.art.painter import (
-    BRICK,
     RGB,
     Painter,
     Point,
@@ -15,28 +14,10 @@ from railroads.ui.pixel.art.painter import (
     shade,
     turned_back,
 )
-from railroads.ui.pixel.art.parts import (
-    DOOR,
-    METRE,
-    SILL,
-    _bands,
-    _on_wall,
-    _patch,
-    _ridge,
-)
+from railroads.ui.pixel.art.parts import METRE, _patch
 from railroads.ui.pixel.noise import noise
 
 WICKER: RGB = (176, 132, 76)
-
-_SCATTER: tuple[Point, ...] = (
-    (-0.9, 0.2),
-    (0.7, -0.4),
-    (-0.2, 0.7),
-    (1.0, 0.5),
-    (-0.6, -0.6),
-    (0.3, 0.1),
-    (-1.1, -0.2),
-)
 
 
 def _ground_texture(
@@ -130,52 +111,11 @@ def _floored(p: Painter, outline: list[Point], surface: str, seed: int = 3) -> N
         _ground_texture(p, *shape, surface, 1.0, False, seed)
 
 
-def _strewn(p: Painter, x: float, y: float, half: float, colour: RGB, count: int = 5) -> None:
-    """`count` bits of `colour` dropped on the ground round (x, y), up to `half` away."""
-    for k, (u, v) in enumerate(_SCATTER[:count]):
-        p.point(x + u * half, y + v * half / 2, shade(colour, 0.85 if k % 2 else 1))
-
-
-def _chimney(
-    p: Painter, top: Top, rise: float, along: float, tall: float = 2, colour: RGB = BRICK
-) -> Point:
-    """A chimney with a dark cap standing on the ridge, `along` of the way to its front. Returns
-    the top of it."""
-    ridge_back, ridge_front = _ridge(top, rise)
-    x = ridge_back[0] + (ridge_front[0] - ridge_back[0]) * along
-    y = ridge_back[1] + (ridge_front[1] - ridge_back[1]) * along
-    p.rect(x - 1, y - tall, x, y + 1, colour)
-    p.line([(x - 1, y - tall - 1), (x, y - tall - 1)], shade(colour, 0.55))
-    return x, y - tall - 1
-
-
-def _door(
-    p: Painter,
-    a: Point,
-    b: Point,
-    span: tuple[float, float],
-    drop: float,
-    foot: float,
-    fill: RGB = DOOR,
-) -> None:
-    """A door from `drop` down to `foot` on the wall under the edge from `a` to `b`, under a
-    light lintel."""
-    _patch(p, a, b, span, (drop, foot), fill)
-    p.line([_on_wall(a, b, span[0], drop - 0.4), _on_wall(a, b, span[1], drop - 0.4)], SILL)
-
-
 def _plinth(p: Painter, top: Top, wall: RGB, height: float, band: float = 0.9) -> None:
     """A darker band `band` high along the foot of both walls of a block `height` high."""
     left, front, right, _ = top
     _patch(p, left, front, (0, 1), (height - band, height), shade(wall, 0.7))
     _patch(p, front, right, (0, 1), (height - band, height), shade(wall, 0.5))
-
-
-def _boards(p: Painter, top: Top, wall: RGB, drops: tuple[float, ...]) -> None:
-    """The seams between the boards of a timber wall, `drops` down both walls."""
-    left, front, right, _ = top
-    for drop in drops:
-        _bands(p, left, front, right, drop, shade(wall, 0.84), shade(wall, 0.66))
 
 
 def _basket(p: Painter, x: float, y: float, load: RGB) -> None:
