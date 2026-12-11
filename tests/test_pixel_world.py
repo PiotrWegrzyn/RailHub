@@ -42,6 +42,7 @@ from railroads.ui.pixel.ground_palette import (
     ASPHALT_HALF,
     CLEARING_DEPTH,
     CLEARING_DROP,
+    GROVE_FLOOR,
     IN_THE_WOODS,
     MILL_CLEARING,
     YARD_LEAST,
@@ -66,8 +67,10 @@ from railroads.ui.pixel.track_art import (
     TRACK_SIZE,
     TRIANGLE_FLOATS,
     TrackShapes,
+    _Cap,
     _crisp,
     _raised_strip,
+    _sided_triangles,
     _triangles,
     station_line,
 )
@@ -331,26 +334,25 @@ def test_a_chunk_over_ground_leaves_the_floor_of_its_woods_to_the_graphics_card_
     assert (wooded[between][:, 3] > 100).mean() > 0.9
 
 
-def test_a_chunk_over_ground_leaves_its_fields_to_the_graphics_card_when_asked(
+def test_a_chunk_over_ground_leaves_the_floors_of_its_groves_to_the_graphics_card_when_asked(
     sheet: SpriteSheet,
 ) -> None:
     tile_map = make_tile_map()
     constructions = Constructions(tile_map)
-    constructions.build(Building((12, 3), BuildingKind.POTATO_FARM))
+    constructions.build(Building((12, 3), BuildingKind.DATE_PALMS))
     world = PixelWorld(tile_map, constructions, sheet, *PLAIN_LOOKS[HexGrid])
     px, py = world.projection.to_pixels(*tile_map.grid.center(12, 3))
     chunk = (int(px) // CHUNK, int(py) // CHUNK)
-    field = np.zeros((CHUNK, CHUNK, 4))
+    floor = np.zeros((CHUNK, CHUNK, 4))
     shown = np.ones((CHUNK, CHUNK), dtype=bool)
-    world.ground.fields(field, chunk[0] * CHUNK, chunk[1] * CHUNK, 1, shown=shown)
-    sown = field[..., 3] > 0.99
+    world.ground.grove_floors(floor, chunk[0] * CHUNK, chunk[1] * CHUNK, 1, shown=shown)
 
     drawn = world.render(*chunk, over_ground=True)
     bare = world.render(*chunk, over_ground=True, surfaces=False)
 
-    assert sown.sum() > 50
-    assert (drawn[sown][:, 3] == 255).mean() > 0.9
-    assert (bare[sown][:, 3] == 0).mean() > 0.5
+    between = (floor[..., 3] > 0.9 * GROVE_FLOOR) & (bare[..., 3] == 0)
+    assert between.sum() > 20
+    assert (drawn[between][:, 3] > 100).all()
 
 
 def floor_round(world: PixelWorld, cell: Cell) -> tuple[np.ndarray, int, int]:
@@ -999,7 +1001,7 @@ def test_a_station_shows_a_guideway_where_a_guideway_comes_in(
 
 
 def test_track_into_a_station_runs_on_through_it_past_its_platform(sheet: SpriteSheet) -> None:
-    line = [Track((10, c), (0, 6)) for c in (2, 3)]
+    line = [Track((10, c), (0, 6)) for c in (2, 3, 5)]
     world, chunk = track_chunk(sheet, line, stations=(Station((10, 4), (0, 6)),), resolution=FINEST)
     _, bare = track_chunk(sheet, line, resolution=FINEST)
 
@@ -1121,14 +1123,13 @@ def test_a_fine_chunk_keeps_the_grounds_colours_textured_and_draws_what_stands_o
 
 
 def test_fine_track_keeps_one_pixel_rails_over_twice_the_pixels(sheet: SpriteSheet) -> None:
-    tile_map = make_tile_map()
-    world = PixelWorld(tile_map, Constructions(tile_map), sheet, *PLAIN_LOOKS[HexGrid])
-    piece = Track((10, 3), (0, 6))
-    px, py = world.projection.to_pixels(*tile_map.grid.center(10, 3))
+    line = [Track((10, c), (0, 6)) for c in (2, 3, 4)]
+    world, _ = track_chunk(sheet, line)
+    px, py = world.projection.to_pixels(*world.tile_map.grid.center(10, 3))
     left, top = int(px) - 32, int(py) - 32
 
-    coarse = world.track.layer([piece], left, top, 64, 64)
-    fine = world.track.layer([piece], left, top, 64, 64, FINE)
+    coarse = world.track.layer(line[1:2], left, top, 64, 64)
+    fine = world.track.layer(line[1:2], left, top, 64, 64, FINE)
 
     rails = [
         np.all(np.abs(layer[..., :3] - np.array(LOOK.rail_head) / 255) < 0.01, axis=-1)
@@ -1383,21 +1384,21 @@ def test_depths_into_a_field_are_those_of_shrinking_it_with_wrapping_edges(
         assert np.array_equal(depths, depths_by_rolling(field, 4))
 
 
-def test_a_field_fades_into_the_ground_at_its_edge_instead_of_lying_on_it(
+def test_the_floor_of_a_grove_fades_into_the_ground_at_its_edge_instead_of_lying_on_it(
     sheet: SpriteSheet,
 ) -> None:
     tile_map = make_tile_map()
     constructions = Constructions(tile_map)
-    constructions.build(Building((12, 3), BuildingKind.POTATO_FARM))
+    constructions.build(Building((12, 3), BuildingKind.ORCHARD))
     world = PixelWorld(tile_map, constructions, sheet, *PLAIN_LOOKS[HexGrid])
     px, py = world.projection.to_pixels(*tile_map.grid.center(12, 3))
     left, top = int(px) - 32, int(py) - 32
     canvas = np.zeros((64, 64, 4))
     shown = np.ones((64, 64), dtype=bool)
 
-    world.ground.fields(canvas, left, top, 1, shown=shown)
+    world.ground.grove_floors(canvas, left, top, 1, shown=shown)
 
-    cover = canvas[..., 3]
+    cover = canvas[..., 3] / GROVE_FLOOR
     assert (cover > 0.99).sum() > 50
     assert ((cover > 0.05) & (cover < 0.95)).sum() > 20
 
@@ -1686,6 +1687,16 @@ def test_a_chunk_far_from_track_has_none_to_lay_out(sheet: SpriteSheet) -> None:
     assert len(shapes.triangles) == 0
 
 
+def test_a_station_shows_its_track_before_any_is_laid_on_the_map(sheet: SpriteSheet) -> None:
+    station = (10, 3)
+    world, _ = track_chunk(sheet, [], stations=(Station(station, (0, 6)),))
+
+    shapes = track_shapes_of(world, station, TRACK_FINEST)
+
+    assert world.track_near(*chunk_of(world, station))
+    assert len(shapes.triangles) > 0
+
+
 def test_track_shapes_cover_where_the_cpu_draws_the_track(sheet: SpriteSheet) -> None:
     world, _ = track_chunk(sheet, [Track((10, 3), (0, 6))])
     drawn = np.argwhere(
@@ -1759,6 +1770,15 @@ def test_a_strip_is_filled_as_the_quads_between_its_two_sides() -> None:
 
     assert len(corners) == 12
     assert {x for x, _ in corners} == {-2.0, 2.0}
+
+
+def test_the_rounded_end_of_a_strip_is_filled_out_from_its_middle_to_its_rim() -> None:
+    middle = (0.0, 0.0)
+
+    corners = _sided_triangles(_Cap([middle, (0.0, -2.0), (1.0, 0.0), (0.0, 2.0)]))
+
+    assert len(corners) == 6
+    assert all(across == (0.0 if (x, y) == middle else 1.0) for x, y, across in corners)
 
 
 def test_a_works_beside_track_running_up_and_down_its_cell_is_drawn_standing_along_it(
