@@ -511,8 +511,7 @@ def standing(
     `anchors` each blown up `times` times, as PixelWorld._stand_scenery finds it."""
     left, top = chunk[0] * CHUNK, chunk[1] * CHUNK
     sprite = scenery.sprite
-    x0 = (scenery.x - left) * scale - anchors[sprite, 0] * times
-    y0 = (scenery.y - scenery.lift - top) * scale - anchors[sprite, 1] * times
+    x0, y0 = scenery.corners(anchors, (left, top), scale, times)
     w, h = sizes[sprite, 0] * times, sizes[sprite, 1] * times
     span = CHUNK * scale
     over = (x0 < span) & (x0 + w > 0) & (y0 < span) & (y0 + h > 0)

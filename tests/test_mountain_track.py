@@ -82,6 +82,22 @@ def test_grading_a_bed_leaves_the_ground_away_from_the_track_as_it_was() -> None
     assert elevation.lift(*away) == pytest.approx(before)
 
 
+def test_a_station_on_hills_stands_on_level_ground_with_its_track_level_through_it() -> None:
+    tile_map = foothills()
+    elevation = Elevation(tile_map, PixelProjection.of(tile_map.grid, 0.0, 1.0))
+    line = line_along(tile_map, 1, 6)
+    x, y = (float(v) for v in tile_map.grid.center(ROW, 5))
+    through = np.linspace(-0.45, 0.45, 19)
+    elevation.grade([line])
+    sloping = np.ptp(elevation.lift(x + through, np.full(19, y)))
+
+    elevation.grade([line], [(x, y)])
+
+    assert sloping > 0.1
+    assert np.ptp(elevation.lift(x + through, np.full(19, y))) < 1e-3
+    assert np.ptp(elevation.lift(np.full(19, x), y - np.abs(through))) < 1e-3
+
+
 def test_laying_track_through_hills_grades_the_ground_under_it(sheet: SpriteSheet) -> None:
     world = world_with(sheet)
     pieces = [Track((ROW, col), (WEST, EAST)) for col in range(1, 7)]
