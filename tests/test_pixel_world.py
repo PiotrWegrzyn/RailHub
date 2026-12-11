@@ -22,6 +22,7 @@ from railroads.sim.constructions import (
 from railroads.sim.grids import Cell, Grid, HexGrid, SquareGrid
 from railroads.sim.tilemap import Relief, Temperature, Terrain, TileMap, Vegetation
 from railroads.sim.track_rules import Bridge, TrackBed
+from railroads.ui.building_spots import laid_out
 from railroads.ui.iso_camera import PIXEL_CELL_WIDTH, TILT
 from railroads.ui.pixel import track_art
 from railroads.ui.pixel.art.layouts import HEX_TURN, LAYOUT_TURNS
@@ -38,6 +39,7 @@ from railroads.ui.pixel.art.stations import STATION_GROUNDS, STATIONS, station_s
 from railroads.ui.pixel.ground import _depths
 from railroads.ui.pixel.ground_palette import (
     AROUND,
+    ASPHALT_HALF,
     CLEARING_DEPTH,
     CLEARING_DROP,
     IN_THE_WOODS,
@@ -486,9 +488,10 @@ def test_a_mega_works_stands_with_its_foot_inside_its_cell(sheet: SpriteSheet) -
     assert scenery.x[at] - ax + on_ground.max() <= corners[:, 0].max() + 1
 
 
-def track_hidden(world: PixelWorld, sheet: SpriteSheet, building: int) -> int:
+def track_hidden(world: PixelWorld, sheet: SpriteSheet, building: int, behind: bool = True) -> int:
     """How many pixels of the track drawn into the world at its true size, as close up, one
-    building in its scenery covers: a pixel counts as track where most of it is solid track."""
+    building in its scenery covers: a pixel counts as track where most of it is solid track.
+    Without the track `behind` it, only what it covers no further up the picture than its foot."""
     width, height = world.projection.size
     fine = world.track.layer(world.constructions.track(), 0, 0, width, height, FINEST)[..., 3]
     track = fine.reshape(height, FINEST, width, FINEST).mean(axis=(1, 3)) > 0.5
@@ -497,6 +500,8 @@ def track_hidden(world: PixelWorld, sheet: SpriteSheet, building: int) -> int:
     left, top = int(world.scenery.x[building]) - ax, int(world.scenery.y[building]) - ay
     painted = sheet.pixels[index][..., 3] > 0.5
     rows, columns = np.nonzero(painted)
+    if not behind:
+        rows, columns = rows[rows >= ay], columns[rows >= ay]
     return int(track[rows + top, columns + left].sum())
 
 
@@ -517,8 +522,53 @@ def test_buildings_in_a_cell_with_track_stand_off_the_track(
         np.isin(world.scenery.sprite, [*sheet.variants("house"), sheet.index("brickworks")])
     )
     assert len(buildings) == 4
-    assert [track_hidden(world, sheet, int(i)) for i in buildings] == [0] * 4
+    assert [track_hidden(world, sheet, int(i), behind=False) for i in buildings] == [0] * 4
     assert not world.scenery.under_track.any()
+
+
+@pytest.mark.parametrize(
+    ("kind", "ends", "width"),
+    [
+        (BuildingKind.HOSPITAL, (2, 9), TrackWidth.DOUBLE),
+        (BuildingKind.TAVERN, (0, 4), TrackWidth.QUADRUPLE),
+        (BuildingKind.SOY_SAUCE_BREWERY, (4, 10), TrackWidth.QUADRUPLE),
+        (BuildingKind.HOUSE, (0, 6), TrackWidth.QUADRUPLE),
+    ],
+)
+def test_a_building_beside_track_stays_in_its_sixths_and_off_the_road_round_its_hex(
+    sheet: SpriteSheet, kind: BuildingKind, ends: tuple[int, int], width: TrackWidth
+) -> None:
+    tile_map = make_tile_map()
+    constructions = Constructions(tile_map)
+    cell = (10, 4)
+    constructions.build(Building(cell, kind))
+    constructions.build(Track(cell, ends, width))
+    grid = tile_map.grid
+    sixths = next(sides for sides, _ in laid_out(constructions, cell) if sides)
+    projection = PixelProjection.of(grid, *PLAIN_LOOKS[HexGrid])
+
+    scenery = Scenery.of(tile_map, constructions, projection, sheet)
+
+    (at,) = np.flatnonzero(np.isin(scenery.sprite, pictures_of(sheet, kind)))
+    index = int(scenery.sprite[at])
+    painted = sheet.pixels[index][..., 3] > 0.1
+    lowest = painted.shape[0] - 1 - np.argmax(painted[::-1], axis=0)
+    anchor = sheet.anchors[index]
+    columns = np.flatnonzero(painted.any(axis=0) & (lowest >= anchor[1] - 3))
+    front = np.stack([columns, lowest[columns]], axis=1) - anchor
+    foot = np.concatenate([front, -front]) + (scenery.x[at], scenery.y[at])
+    middle = np.array(projection.to_pixels(*grid.center(*cell)))
+    corners = np.array([projection.to_pixels(*c) for c in grid.corners(*cell)]) - middle
+    edges = np.roll(corners, -1, axis=0) - corners
+    outward = np.stack([edges[:, 1], -edges[:, 0]], axis=1)
+    outward /= (
+        np.hypot(*outward.T)[:, None] * np.sign(np.einsum("ij,ij->i", outward, corners))[:, None]
+    )
+    reach = np.einsum("ij,ij->i", outward, corners)
+    way = np.array([[np.cos(np.pi * side / 3), np.sin(np.pi * side / 3)] for side in sixths])
+    off = (np.array([scenery.x[at], scenery.y[at]]) - middle) / (1.0, TILT)
+    assert ((foot - middle) @ outward.T <= reach * (1 - 2 * ASPHALT_HALF) + 1).all()
+    assert off @ way.sum(axis=0) > 0
 
 
 def test_a_building_with_no_room_clear_of_the_track_is_drawn_under_it(sheet: SpriteSheet) -> None:
