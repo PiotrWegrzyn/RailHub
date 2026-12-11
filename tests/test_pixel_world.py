@@ -1385,6 +1385,7 @@ def lone_sprite(
         flat=lies_flat(sheet)[[sheet.index(name)]],
         behind_peaks=np.array([behind_peaks]),
         wild=np.array([wild]),
+        before_guideways=np.array([False]),
     )
     return world
 
@@ -1556,11 +1557,11 @@ def test_track_shapes_come_back_as_they_were_packed() -> None:
     triangles = np.arange(3 * TRIANGLE_FLOATS, dtype=np.float32).reshape(3, TRIANGLE_FLOATS)
     lifts = np.arange(9, dtype=np.float32).reshape(3, 3)
 
-    shapes = TrackShapes.unpacked(TrackShapes(triangles, lifts, 8, 2).packed())
+    shapes = TrackShapes.unpacked(TrackShapes(triangles, lifts, 8, 2, 1).packed())
 
     np.testing.assert_array_equal(shapes.triangles, triangles)
     np.testing.assert_array_equal(shapes.lifts, lifts)
-    assert (shapes.scale, shapes.quality) == (8, 2)
+    assert (shapes.scale, shapes.quality, shapes.guideways) == (8, 2, 1)
 
 
 def test_a_chunk_far_from_track_has_none_to_lay_out(sheet: SpriteSheet) -> None:

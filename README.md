@@ -1682,7 +1682,8 @@ out, trains and track are plain shapes: two rails for double track and a dark wi
 electric track. A maglev guideway is a pale concrete beam with a darker side, darker edges and a
 groove down its middle, on pillars high over the ground and any rails under it, casting its
 shadow below; maglevs ride on top of it, and a station shows it over its track where a guideway
-comes in. Its signals are colour lights on slim grey posts on the beam.
+comes in. It runs before whatever stands behind it, stations too, and only what stands before it
+hides it. Its signals are colour lights on slim grey posts on the beam.
 
 At each stop a train unloads its cars, takes on that stop's cars and fills them from the station's
 stockpile. Cars can be dragged into another order. From the second era a good dragged onto a car

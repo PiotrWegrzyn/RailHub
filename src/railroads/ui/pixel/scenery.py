@@ -5,7 +5,7 @@ mountains rise (railroads.ui.pixel.relief)."""
 import math
 import weakref
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, fields
+from dataclasses import dataclass, fields, replace
 from typing import Self
 
 import numpy as np
@@ -108,6 +108,7 @@ from railroads.ui.pixel.track_art import (
     BANK,
     BANK_SLOPE,
     BRIDGE_WIDTH,
+    GUIDEWAY_LIFT,
     PLATFORM_WIDTH,
     TRACK_SIZE,
     TRUSS_MIDDLE,
@@ -415,7 +416,8 @@ class Scenery:
     ground showing lies further down the map than it does, and what stands where it lies further
     down than its foot; what is `wild`, a tree or rocks, is hidden there. The trees of the woods
     and of orchards and plantations and the wheat of farms stand only in the scenery of a chunk
-    (`among`)."""
+    (`among`), and only there is it known whether each stands before the maglev guideways it
+    shows over (`before`), which are drawn over everything else."""
 
     x: IntArray | FloatArray
     y: IntArray | FloatArray
@@ -426,6 +428,7 @@ class Scenery:
     flat: BoolGrid
     behind_peaks: BoolGrid
     wild: BoolGrid
+    before_guideways: BoolGrid
 
     @classmethod
     def of(
@@ -641,6 +644,7 @@ class Scenery:
             flat[order],
             behind[order],
             np.isin(sprite, [*lone_trees(sheet), sheet.index("rocks")])[order],
+            np.zeros(len(order), dtype=bool),
         )
 
     def __len__(self) -> int:
@@ -673,7 +677,7 @@ class Scenery:
         lift = np.rint(elevation.lift(x, y)).astype(np.int64)
         theirs = (
             *(trees.x, trees.y, trees.sprite, lift, np.round(trees.depth, 6)),
-            *(under, no, behind, trees.wild),
+            *(under, no, behind, trees.wild, no),
         )
         both = [
             np.concatenate([getattr(self, field.name), more])
@@ -681,6 +685,47 @@ class Scenery:
         ]
         order = np.lexsort((both[0], both[1], both[4]))
         return type(self)(*(values[order] for values in both))
+
+    def before(self, guideways: Sequence[FloatArray], sizes: IntArray, anchors: IntArray) -> Self:
+        """This with it known what stands before maglev guideways running over these lines on
+        the ground (TrackArt.guideway_lines): what stands up from the ground, shows where a
+        guideway or its piers do, its sprite one of these `sizes` and `anchors`, and stands
+        further down the map than the spot of the lines nearest it."""
+        if not guideways:
+            return self
+        starts = np.concatenate([line[:, :-1] for line in guideways], axis=1)
+        ends = np.concatenate([line[:, 1:] for line in guideways], axis=1)
+        (ax, ay, lift), (bx, by, _) = starts, ends
+        left = self.x - anchors[self.sprite, 0]
+        top = self.y - self.lift - anchors[self.sprite, 1]
+        right, bottom = left + sizes[self.sprite, 0], top + sizes[self.sprite, 1]
+        stands = np.flatnonzero(~self.flat & ~self.under_track)
+        over = (left[stands, None] < np.maximum(ax, bx) + GUIDEWAY_ASIDE) & (
+            right[stands, None] > np.minimum(ax, bx) - GUIDEWAY_ASIDE
+        )
+        over &= top[stands, None] < np.maximum(ay, by) - lift + GUIDEWAY_ASIDE
+        over &= bottom[stands, None] > np.minimum(ay, by) - lift - GUIDEWAY_LIFT - GUIDEWAY_ASIDE
+        stands = stands[over.any(axis=1)]
+        x, y = (each[stands, None].astype(np.float64) for each in (self.x, self.y))
+        # How far along each stretch of the lines its spot nearest each lies, measured on the
+        # ground, which the picture squashes down the map.
+        dx, dy = bx - ax, (by - ay) / TILT
+        share = ((x - ax) * dx + (y - ay) / TILT * dy) / np.maximum(dx * dx + dy * dy, 1e-9)
+        share = np.clip(share, 0.0, 1.0)
+        away = np.hypot(x - ax - share * dx, (y - ay) / TILT - share * dy)
+        nearest = away.argmin(axis=1)
+        rows = np.arange(len(stands))
+        spot = ay[nearest] + share[rows, nearest] * (by - ay)[nearest]
+        before = np.zeros(len(self), dtype=bool)
+        before[stands] = y[:, 0] > spot + STANDS_BEFORE
+        return replace(self, before_guideways=before)
+
+
+# How far aside of the middle of its line a maglev guideway with its piers shows, in art pixels,
+# and how much further down the map than that line something must stand to stand before it: a
+# station stands right on its own.
+GUIDEWAY_ASIDE = 6.0
+STANDS_BEFORE = 0.75
 
 
 # The fence round each kind of building (railroads.ui.pixel.art.fences): each kind of home its
