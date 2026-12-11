@@ -473,12 +473,17 @@ The ideas every change to the game should follow.
   them between kerbs. Where a minor river runs under one, it crosses on a low stone bridge.
 - A forest is made of model trees, each standing on its own spot like a building and as sharp:
   broadleaved ones, spruces, palms in the jungle. Trees standing alone are the same ones.
+- Open grassland is a wild meadow, as on a layout: short and long grass in softer and lusher
+  patches over low rolling ground, drifts of flowers, and bushes of hawthorn, hazel and
+  blackthorn, models like the trees, gathered in thickets. Above the trees mountains are bare rock
+  in blocks with stones at its foot, and snow lies high up where the slope lets it.
 - Orchards and plantations are planted with models of what they grow, in even rows inside their
   fence with their farmstead in view behind them: fruit trees, date palms, bananas, vines on their
   trellis, hops on their poles.
-- Every crop is a model too, each its own plant, sown in rows inside the fence up to the banks of
-  any river through it: wheat as tall as the people reaping it, maize and cane over their heads,
-  potatoes in their ridges, rice in water. In some fields the harvest has begun, with people at
+- Every crop is a model too, each its own plant, sown in rows up to the banks of any river through
+  it, with no fence round it: at its edge it thins out into the meadow, with poppies, cornflowers
+  and daisies, and two bushes stand by its farmstead. Wheat stands as tall as the people reaping
+  it, maize and cane over their heads, potatoes in their ridges, rice in water. In some fields the harvest has begun, with people at
   work and what they brought in standing on the bare ground, such as sheaves of wheat in stooks.
 - Animals stand on ground of their own, a model filling their fence: cattle on a flowering meadow
   with a pond, sheep on a hillside of short turf and stones, hens in a yard scratched bare, pigs

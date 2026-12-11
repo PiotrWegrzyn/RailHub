@@ -28,7 +28,7 @@ from railroads.ui.iso_camera import PIXEL_CELL_WIDTH
 from railroads.ui.pixel.crops import FIELD_REACH, crop_sprites, crops_in
 from railroads.ui.pixel.drylands import DRY_TALL, DRY_WIDE, dry_land_in, dry_looks
 from railroads.ui.pixel.farm_lands import LAND_REACH, land_sprites, lands_in
-from railroads.ui.pixel.ground import Ground, art_pixels
+from railroads.ui.pixel.ground import Ground
 from railroads.ui.pixel.ground_palette import (
     APRON,
     CLEARING_DROP,
@@ -42,6 +42,7 @@ from railroads.ui.pixel.ground_palette import (
 from railroads.ui.pixel.ground_texture import textured
 from railroads.ui.pixel.groves import GROVE_REACH, grove_looks, groves_in
 from railroads.ui.pixel.lattice import Lattice
+from railroads.ui.pixel.meadows import MEADOW_TALL, MEADOW_WIDE, meadow_in, meadow_looks
 from railroads.ui.pixel.projection import CHUNK, PixelProjection, Rgba
 from railroads.ui.pixel.relief import (
     MOST_LIFT,
@@ -51,7 +52,7 @@ from railroads.ui.pixel.relief import (
     raise_picture,
     raycast,
 )
-from railroads.ui.pixel.scenery import Scenery, farmstead_feet, lone_trees, pictures_of
+from railroads.ui.pixel.scenery import Scenery, farmstead_feet, pictures_of
 from railroads.ui.pixel.sheet import FINE, FINEST, ByteSheet, SpriteSheet
 from railroads.ui.pixel.track_art import Layer, TrackArt, no_track
 from railroads.ui.pixel.woods import TREE_TALL, TREE_WIDE, tree_looks, trees_in
@@ -190,7 +191,7 @@ class PixelWorld:
             roads=self.ground.road_table,
         )
         yield
-        self._shade_trees()
+        self._mark_yards()
         # The sprites of the trees of the woods (railroads.ui.pixel.woods), the plants of groves
         # (railroads.ui.pixel.groves), the crops of farms (railroads.ui.pixel.crops) with the ground
         # their farmsteads stand on, the ground of animal farms (railroads.ui.pixel.farm_lands) and
@@ -202,6 +203,7 @@ class PixelWorld:
         self._crops = crop_sprites(sheet, self._feet)
         self._lands = land_sprites(sheet)
         self._dry_looks = dry_looks(sheet)
+        self._meadow_looks = meadow_looks(sheet)
         self._stood: dict[tuple[int, int], tuple[Scenery, Scenery]] = {}
         # Every piece of track, kept until track or stations change.
         self._pieces: list[Track] = []
@@ -260,7 +262,7 @@ class PixelWorld:
             self.ground.road_table,
         )
         yield
-        self._shade_trees()
+        self._mark_yards()
         self.buildings_version += 1
         return self._chunks_around(cells) | self._chunks_resurfaced()
 
@@ -366,6 +368,14 @@ class PixelWorld:
             CHUNK + 2 * DRY_WIDE,
             CHUNK + below + DRY_WIDE + DRY_TALL,
         )
+        bushes = meadow_in(
+            self.ground,
+            self._meadow_looks,
+            left - MEADOW_WIDE,
+            top - MEADOW_WIDE,
+            CHUNK + 2 * MEADOW_WIDE,
+            CHUNK + below + MEADOW_WIDE + MEADOW_TALL,
+        )
         stood = self.scenery.near(left, top, CHUNK, CHUNK, SPRITE_REACH)
         for stand, under in (
             (trees, False),
@@ -373,6 +383,7 @@ class PixelWorld:
             (crops, True),
             (lands, True),
             (dry, False),
+            (bushes, False),
         ):
             stood = stood.among(stand, self.tile_map, self.projection, self.elevation, under)
         if guideways := self._guideways():
@@ -384,13 +395,9 @@ class PixelWorld:
         self._stood[(chunk_x, chunk_y)] = (self.scenery, stood)
         return stood
 
-    def _shade_trees(self) -> None:
-        """Tells the ground where trees stand, so the grass round them lies in their shade."""
-        trees = np.isin(self.scenery.sprite, lone_trees(self.sheet))
-        self.ground.trees = (
-            self.scenery.x[trees].astype(np.float32),
-            self.scenery.y[trees].astype(np.float32),
-        )
+    def _mark_yards(self) -> None:
+        """Tells the ground where buildings stand, with the yards trodden round them, and the
+        clearings felled round camps in the woods."""
         kinds = np.array([_yard_of(name) for name in self.sheet.names])
         reaches = np.array(
             [max(YARD_LEAST, float(width) * YARD_SHARE) for width in self.sheet.sizes[:, 0]],
@@ -626,7 +633,7 @@ class PixelWorld:
     ) -> Rgba:
         left, top = chunk_x * CHUNK, chunk_y * CHUNK
         points = self._points(left, top, CHUNK)
-        shown, canvas = self._over(left, top, CHUNK, k, points, surfaces)
+        shown, canvas = self._over(left, top, CHUNK, k, points)
         if surfaces:
             self._surfaces_over(canvas, left, top, k, shown, points)
         self._stand(canvas, left, top, k, on_map=shown)
@@ -642,7 +649,7 @@ class PixelWorld:
             return self._render_over_ground(chunk_x, chunk_y, k, surfaces)
         offset = raycast(raised.lift, CHUNK, CHUNK)
         rows = CHUNK + min(int(offset.max()) + 1, MOST_LIFT)
-        shown, canvas = self._over(left, top, rows, k, points, surfaces)
+        shown, canvas = self._over(left, top, rows, k, points)
         lit = lighting(raised.top(rows))
         if surfaces:
             self._surfaces_over(canvas, left, top, k, shown, points, lit)
@@ -657,17 +664,12 @@ class PixelWorld:
         return _finished(canvas)
 
     def _over(
-        self, left: int, top: int, rows: int, k: int, points: Lattice, surfaces: bool
+        self, left: int, top: int, rows: int, k: int, points: Lattice
     ) -> tuple[npt.NDArray[np.bool_], FloatArray]:
         """Which pixels of a chunk drawn over ground, CHUNK art pixels across and `rows` down
-        from (`left`, `top`), `k` pixels to each, lie on the map, and a clear canvas for it,
-        shaded under trees unless the graphics card shades it (without `surfaces`)."""
+        from (`left`, `top`), `k` pixels to each, lie on the map, and a clear canvas for it."""
         canvas = np.zeros((rows * k, CHUNK * k, 4), dtype=np.float64)
-        if surfaces:
-            inside, shade = self.ground.under(left, top, rows, points)
-            art_pixels(canvas, k)[..., 3] = shade[:, None, :, None]
-        else:
-            inside = points.cells(left, top, CHUNK, rows)[2]
+        inside = points.cells(left, top, CHUNK, rows)[2]
         return inside.repeat(k, axis=0).repeat(k, axis=1), canvas
 
     def _surfaces_over(

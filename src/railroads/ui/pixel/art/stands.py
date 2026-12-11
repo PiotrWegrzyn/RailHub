@@ -1,6 +1,7 @@
-"""How the crops of fields are drawn, each field a model filling the fence round its hex before the
-farmyard (railroads.ui.pixel.crops): ploughed in lands with a furrow between them along an edge of
-the hex, the crop sown in rows along them (Stand). In some fields the harvest has begun: the lands
+"""How the crops of fields are drawn, each field a model filling its hex before the farmyard
+(railroads.ui.pixel.crops) with no fence round it: ploughed in lands with a furrow between them
+along an edge of the hex, the crop sown in rows along them (Stand), thinning out into the grass of
+the meadow round it at its edge, where poppies, cornflowers and daisies grow. In some fields the harvest has begun: the lands
 at the front are bare, with what was brought in standing on them and people at work at the edge of
 the crop still standing.
 
@@ -38,11 +39,24 @@ type Mask = npt.NDArray[np.bool_]
 # its sprite.
 type Thing = tuple[float, float, Sprite]
 
-# How far a field reaches from the middle of its cell towards each edge, in art pixels, up to the
-# fence and the farmyard, and how far its edge frays.
+# How far a field reaches from the middle of its cell towards each edge, in art pixels, up to where
+# a fence would stand and the farmyard, and how far its edge frays.
 REACH = (0.5 - FENCE_INSET) * PIXEL_CELL_WIDTH - 0.6
 BACK = (FARMSTEAD_OUT - FARMSTEAD_HEADLAND) * PIXEL_CELL_WIDTH - 0.5
 FRAY = 0.2
+# A field thins out into the meadow round it: over its last EDGE_THIN art pixels its crop stands
+# less thickly, down to THINNEST of its full stand at the very edge, the earth under it fades into
+# the grass over its last EDGE_EARTH, and EDGE_FLOWERS flowers of EDGE_BLOOMS, poppies, cornflowers
+# and daisies, grow along that edge up to EDGE_BLOOM_HIGH art pixels over the ground.
+EDGE_THIN = 1.4
+THINNEST = 0.1
+EDGE_EARTH = 1.1
+EDGE_FLOWERS = 160
+POPPY: RGB = (206, 50, 38)
+CORNFLOWER: RGB = (86, 108, 196)
+DAISY: RGB = (238, 236, 224)
+EDGE_BLOOMS: tuple[RGB, ...] = (POPPY, CORNFLOWER, POPPY, DAISY)
+EDGE_BLOOM_HIGH = 0.5
 # How tall a crop may stand, in art pixels, with its field reaching all the way back.
 LOW = 0.6
 # How many lands it is ploughed in either side of the one in the middle, and how wide each is and
@@ -286,7 +300,7 @@ class Stand(Patch):
         off = np.clip(land - self.land, 0, 1)
         self.from_furrow = np.minimum(off, 1 - off) * LAND
         self.in_row = (off * crop.rows) % 1
-        self.thick = np.ones(self.x.shape, dtype=np.float32)
+        self.thick = np.clip(self.inside / EDGE_THIN, THINNEST, 1).astype(np.float32)
         self.ground = sown = self.inside > 0
         self.tuft = None if tuft is None else tuft_spot(tuft, self.pitch)
         if self.tuft is not None:
@@ -298,6 +312,14 @@ class Stand(Patch):
         cut = self.land > LANDS - look.cut
         self.cut = self.ground & cut
         self.standing = sown & ~cut & (self.from_furrow > FURROW)
+
+    def picture(self, things: Iterable[Thing] = ()) -> Sprite:
+        """The field's picture with `things` standing on it, and a whole field's flowers of the
+        meadow along its edge."""
+        if self.tuft is None:
+            edge = (self.inside > 0) & (self.inside < EDGE_THIN)
+            self.fleck(EDGE_BLOOMS, EDGE_FLOWERS, edge, EDGE_BLOOM_HIGH)
+        return super().picture(things)
 
     @property
     def cut_lands(self) -> range:
@@ -327,7 +349,8 @@ class Stand(Patch):
         and the shade the crop standing throws to its right on the ground and the grass beside
         it."""
         self.rgb[:] = np.where(self.cut[..., None], cut, under)
-        self.alpha[:] = self.ground
+        fading = 1.0 if self.tuft is not None else np.clip(self.inside / EDGE_EARTH, 0, 1)
+        self.alpha[:] = self.ground * fading
         step = round(0.5 * self.k)
         shaded = np.zeros(self.ground.shape, dtype=np.float32)
         for n in range(1, step + 1):
@@ -342,7 +365,8 @@ class Stand(Patch):
     def planted(self, plants: Sequence[Sprite], gap: float, room: float = 0.3) -> list[Thing]:
         """A plant of `plants` every `gap` art pixels along every row of the crop still standing,
         each a little out of line and those of every other row in the gaps of the next, `room`
-        inside the field's edge."""
+        inside the field's edge, fewer of them over the last EDGE_THIN art pixels of a whole
+        field."""
         rng = random.Random(self.seed + 30)
         many, most = math.ceil(LANDS * LAND / self.pitch) + 2, math.ceil((REACH + 2) / gap)
         found = []
@@ -353,7 +377,10 @@ class Stand(Patch):
                 along = (n + 0.5 * (row % 2) + rng.uniform(-0.14, 0.14)) * gap
                 across = middle + rng.uniform(-0.06, 0.06) * self.pitch
                 plant = rng.choice(plants)
-                if self._grows(along, middle, land, room):
+                thin = 1.0
+                if self.tuft is None:
+                    thin = min(max((self.room(along, middle) - room) / EDGE_THIN, THINNEST), 1)
+                if self._grows(along, middle, land, room) and rng.random() < thin:
                     x, y = on_rows(along, across, self.look.way)
                     found.append((x, y, plant))
         return found

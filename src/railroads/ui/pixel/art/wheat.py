@@ -1,6 +1,5 @@
 """The wheat fields of farms (railroads.ui.pixel.art.stands): ripe wheat as tall as the people
-reaping it, every stalk of it drawn from its foot to its ear, with poppies and cornflowers at its
-edges. Where the harvest has begun the ground is stubble with the sheaves stood in stooks along it,
+reaping it, every stalk of it drawn from its foot to its ear. Where the harvest has begun the ground is stubble with the sheaves stood in stooks along it,
 and reapers work at the edge of the wheat still standing. One field in a great many has crop circles
 pressed into it overnight (railroads.ui.building_spots.EASTER_EGG_ODDS)."""
 
@@ -43,8 +42,6 @@ WARMTH = np.array((0.8, 1.0, 1.35), dtype=np.float32)
 STRAW: RGB = (232, 206, 142)
 SOIL: RGB = (172, 138, 90)
 SHEAF: RGB = (232, 198, 112)
-POPPY: RGB = (206, 50, 38)
-CORNFLOWER: RGB = (86, 108, 196)
 
 # Crop circles: circles and rings, each (how far along a line across the field its middle lies, its
 # inside radius, its outside radius), joined by paths (from, to, half width) along that line, in art
@@ -97,18 +94,11 @@ def _grow(field: Stand, tall: float = TALL) -> None:
     field.stalks(short, np.where(short, low, 0), 0.9 + 0.2 * field.random(), straw, 0)
 
 
-def _flower(field: Stand) -> None:
-    """Poppies and cornflowers along the edges of the field, where no seed was sown."""
-    edge = field.standing & (field.inside < 0.55) & (field.inside > 0.1)
-    field.fleck((CORNFLOWER, POPPY, POPPY), 90, edge, TALL)
-
-
 def wheat_field(look: Look, seed: int) -> Sprite:
     """A field of wheat, standing round the middle of its cell."""
     field = Stand(look, seed, WHEAT)
     _lay(field)
     _grow(field)
-    _flower(field)
     stooks = field.in_lands(field.cut_lands, 2.6, 0.14, _stook)
     reapers = (person(940, "man", scythe), person(941, "man", scythe), person(942, "woman"))
     return field.picture([*stooks, *field.at_work(reapers)])
@@ -131,7 +121,6 @@ def circled_field() -> Sprite:
     lying = np.asarray(PRESSED, np.float32) * (0.82 + 0.2 * combed)[..., None]
     field.rgb[pressed] = lying[pressed]
     _grow(field, TALL * CIRCLED_TALL)
-    _flower(field)
     return field.picture()
 
 

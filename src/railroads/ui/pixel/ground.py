@@ -85,6 +85,11 @@ from railroads.ui.pixel.ground_palette import (
     LUSH,
     LUSH_TINT,
     MAX_SLOPE_SHADES,
+    MEADOW_DRY,
+    MEADOW_GRASS,
+    MEADOW_LIGHT,
+    MEADOW_LUSH,
+    MEADOW_SHADE,
     MEADOWS,
     OPEN_WATER,
     ORE_ROCK,
@@ -104,7 +109,6 @@ from railroads.ui.pixel.ground_palette import (
     ROLL_SPAN,
     ROLL_STEP,
     SAND,
-    SHADE_REACH,
     SHALLOW,
     SHEEP,
     SHEEP_DARK,
@@ -117,7 +121,6 @@ from railroads.ui.pixel.ground_palette import (
     SPARKLE_SHARE,
     STRIP,
     TAIGA_FLOOR,
-    TREE_SHADE,
     TUFT,
     TUFT_SHARE,
     UP_LEFT,
@@ -215,9 +218,8 @@ class Ground:
         self._wet, self._foot = self._surroundings()
         # Each cell's links along the minor rivers through it (railroads.ui.pixel.streams).
         self._streams = stream_links(tile_map)
-        # Where trees stand in the picture, which shade the grass round them, and where buildings
-        # stand, what ground lies round each and how far it reaches, both set by the world.
-        self.trees: tuple[FloatArray, FloatArray] = (np.zeros(0), np.zeros(0))
+        # Where buildings stand in the picture, what ground lies round each and how far it
+        # reaches, set by the world.
         self.buildings: tuple[FloatArray, FloatArray, npt.NDArray[np.str_], FloatArray] = (
             np.zeros(0),
             np.zeros(0),
@@ -305,9 +307,9 @@ class Ground:
         `raised` is the raised ground over at least these pixels, if any rises there; `points`
         may hold their plane points and cells already, and those of the APRON round them.
 
-        Each pixel is coloured by the one kind of ground it shows: water, one of the GRASSES
-        (meadow, savanna, tundra or desert) or the plain ramp of its biome, each worked out only
-        at its own pixels. Where raised ground
+        Each pixel is coloured by the one kind of ground it shows: water, the meadows'
+        grass (_meadow_colour), one of the GRASSES (savanna, tundra, desert, taiga or jungle) or
+        the plain ramp of its biome, each worked out only at its own pixels. Where raised ground
         takes the mountains' colours fully (relief.mountain_cover), its own colour is not
         worked out at all."""
         a = APRON
@@ -326,7 +328,7 @@ class Ground:
         if raised is not None:
             seen = mountain_cover(raised.mountains[:rows], rocky) < 1
         dry = ~wet
-        grasses = {kind: _GRASSES[kind][biomes] & dry & seen for kind in GRASSES}
+        grasses = {kind: _GRASSES[kind][biomes] & dry & seen for kind in _GRASSES}
         grassy = np.logical_or.reduce(list(grasses.values()))
         plain = dry & seen & ~grassy
         lit = grassy | plain
@@ -353,16 +355,20 @@ class Ground:
         desert = grasses["desert"]
         if desert.any():
             light[desert] += _dunes(x[desert], y[desert])
+        meadow = grasses["meadow"]
         if grassy.any():
-            shaded = self._tree_shade(left, top, x.shape)
             for kind, grass in grasses.items():
                 down, across = np.nonzero(grass)
                 if not len(down):
                     continue
+                if kind == "meadow":
+                    lush = self._lush(x[grass], y[grass])[:, None]
+                    rgb[grass] = (
+                        _meadow_colour(x[grass], y[grass]) * (1 + (LUSH_TINT - 1) * lush) * 255
+                    )
+                    continue
                 args = (x[grass], y[grass], left + across, top + down, light[grass])
-                colour = _meadow(*args, kind).astype(np.float32)
-                colour *= (1 - TREE_SHADE * shaded[grass])[:, None]
-                rgb[grass] = colour
+                rgb[grass] = _meadow(*args, kind).astype(np.float32)
         tufted = plain & _GRASSY[biomes]
         down, across = np.nonzero(tufted)
         if len(down):
@@ -372,8 +378,9 @@ class Ground:
             lower = np.maximum(shade[down, across] - 1, 0)
             rgb[down, across] = self.ramps[biomes[down, across], lower] * 0.92
         land = lit & dry
-        if land.any():
-            rgb[land] *= self._natural(x[land], y[land])
+        natural = land & ~meadow
+        if natural.any():
+            rgb[natural] *= self._natural(x[natural], y[natural])
         self._draw_streams(rgb, x, y, r, c, land, left, top)
         self._shores(rgb, water, rows, inside)
         if self.tile_map.deposits is not None:
@@ -458,6 +465,11 @@ class Ground:
         wr[near] = np.where(keep, r[near], pr)
         wc[near] = np.where(keep, c[near], pc)
         return wr, wc
+
+    def _lush(self, x: FloatArray, y: FloatArray) -> FloatArray:
+        """How lush the grass at these points is for the water round it, from 0 to LUSH."""
+        at = Blend.at(self._wet.shape, x * RELIEF_STEPS_PER_CELL, y * RELIEF_STEPS_PER_CELL)
+        return np.clip(at.read(self._wet) * WET_GAIN, 0, 1) * LUSH
 
     def _natural(self, x: FloatArray, y: FloatArray) -> FloatArray:
         """How much each colour of plain land at these points is multiplied by for the light on
@@ -585,22 +597,6 @@ class Ground:
     def mountains(self) -> BoolArray:
         """Where cells are mountains, which take the mountains' colours as they rise."""
         return self.tile_map.relief == Relief.MOUNTAINS
-
-    def under(
-        self, left: int, top: int, rows: int, points: Lattice | None = None
-    ) -> tuple[BoolArray, FloatArray]:
-        """For the CHUNK art pixels across and `rows` down from (`left`, `top`): which lie on
-        the map, and how deeply trees shade the grass there, as the cover of a black layer. For
-        a chunk drawn over ground the graphics card draws, which leaves the shade out. `points`
-        may hold their plane points and cells already."""
-        block = (left, top, CHUNK, rows)
-        points = _lattice(points, self.projection, self.tile_map.grid, block)
-        r, c, inside = points.cells(*block)
-        grass = GRASS_BIOMES[self._biomes[r, c]] & inside
-        cover = np.zeros(inside.shape, dtype=np.float32)
-        if grass.any():
-            cover[grass] = TREE_SHADE * self._tree_shade(left, top, inside.shape)[grass]
-        return inside, cover
 
     def grove_floors(
         self,
@@ -1032,25 +1028,6 @@ class Ground:
         wooded = (here > 0) | (there > 0).any(axis=0)
         return (unlike & wooded)[r - top, c - left]
 
-    def _tree_shade(self, left: int, top: int, shape: tuple[int, ...]) -> FloatArray:
-        """How deep in a tree's shade each pixel of a block from (`left`, `top`) lies, from 0 to
-        1: a soft oval reaching out from the foot of each tree, mostly to its right."""
-        shade = np.zeros(shape, dtype=np.float32)
-        xs, ys = self.trees
-        rows, cols = shape
-        reach_x, reach_y = SHADE_REACH
-        near = (xs > left - 12) & (xs < left + cols + 12) & (ys > top - 6) & (ys < top + rows + 6)
-        dy, dx = np.mgrid[-4:5, -6:11]
-        stamp = np.clip(1.2 - ((dx - 2) / reach_x) ** 2 - ((dy - 1) / reach_y) ** 2, 0, 1)
-        for x0, y0 in zip(xs[near].tolist(), ys[near].tolist(), strict=True):
-            px, py = int(x0) - left - 6, int(y0) - top - 4
-            sy = slice(max(py, 0), min(py + stamp.shape[0], rows))
-            sx = slice(max(px, 0), min(px + stamp.shape[1], cols))
-            if sy.start < sy.stop and sx.start < sx.stop:
-                part = stamp[sy.start - py : sy.stop - py, sx.start - px : sx.stop - px]
-                np.maximum(shade[sy, sx], part, out=shade[sy, sx])
-        return shade
-
     def _patches(
         self, kind: BuildingKind, origin: tuple[int, int], shape: tuple[int, ...], k: int = 1
     ) -> list[tuple[Plot, tuple[slice, slice]]]:
@@ -1300,14 +1277,6 @@ def _sign_deposits(
     rgb[down, across] = colour
 
 
-def art_pixels(picture: FloatArray, k: int) -> FloatArray:
-    """The picture seen as art pixels of `k` by `k` pixels, by row, row of pixels, column, column
-    of pixels and channel, sharing the picture's memory, so painting an art pixel paints all of
-    its pixels."""
-    rows, cols = picture.shape[0] // k, picture.shape[1] // k
-    return picture.reshape(rows, k, cols, k, picture.shape[2], copy=False)
-
-
 def _round_share(woods: BoolArray, k: int) -> FloatArray:
     """How much of the three by three art pixels round each pixel, `k` to an art pixel, the woods
     of these art pixels cover, blended between them so the woods' edge is rounded instead of the
@@ -1387,18 +1356,73 @@ def _ramp(t: FloatArray, stops: tuple[tuple[float, RGB], ...]) -> FloatArray:
     return rgb
 
 
+def _smoothstep(edge0: float, edge1: float, x: FloatArray) -> FloatArray:
+    t = np.clip((x - edge0) / (edge1 - edge0), 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+def _fbm(x: FloatArray, y: FloatArray, size: float, seed: int) -> FloatArray:
+    """Noise of three octaves over about `size` cells (MEADOW's fbm)."""
+    return (
+        0.55 * noise(x, y, size, seed)
+        + 0.28 * noise(x, y, size * 0.47, seed + 1)
+        + 0.17 * noise(x, y, size * 0.21, seed + 2)
+    )
+
+
+def _tone(rgb: FloatArray, k: FloatArray) -> FloatArray:
+    """Colours from 0 to 1 warmer where lit and cooler in the shade (MEADOW's tone): `k` from -1
+    in deep shade over 0 as they are to 1 in full light."""
+    k = np.asarray(k, dtype=np.float32)[:, None]
+    shaded = rgb + (rgb * MEADOW_SHADE - rgb) * np.minimum(-k, 1)
+    lit = rgb + (np.minimum(rgb * MEADOW_LIGHT + 0.015, 1) - rgb) * np.minimum(k, 1)
+    return np.where(k < 0, shaded, lit)
+
+
+def _rolls(x: FloatArray, y: FloatArray) -> FloatArray:
+    """The height of the low rolling ground of the meadows, in no unit (MEADOW's rolls)."""
+    wx = x + 0.35 * (noise(x, y, 1.3, 701) - 0.5)
+    wy = y + 0.35 * (noise(x, y, 1.3, 702) - 0.5)
+    fold = 1 - np.abs(2 * noise(wx, wy, 0.95, 704) - 1)
+    folded = _smoothstep(0.34, 0.66, noise(wx, wy, 1.7, 707))
+    return (
+        0.9 * noise(wx, wy, 2.1, 703)
+        + 0.34 * folded * fold * fold
+        + 0.17 * noise(wx, wy, 0.42, 705)
+        + 0.06 * noise(wx, wy, 0.17, 706)
+    )
+
+
+def _meadow_colour(x: FloatArray, y: FloatArray) -> FloatArray:
+    """The grass of the meadows at these plane points, from 0 to 1, as MEADOW colours an art
+    pixel: lusher and drier in soft patches and lit by the low rolling ground."""
+    fx, fy = np.asarray(x, dtype=np.float32), np.asarray(y, dtype=np.float32)
+    lush = _smoothstep(0.42, 0.62, _fbm(fx, fy, 0.55, 611))[:, None]
+    dry = _smoothstep(0.52, 0.72, _fbm(fx, fy, 0.45, 621))[:, None]
+    grass, lusher, drier = (
+        np.asarray(rgb, np.float32) / 255 for rgb in (MEADOW_GRASS, MEADOW_LUSH, MEADOW_DRY)
+    )
+    rgb = grass + (lusher - grass) * lush
+    rgb += (drier - rgb) * (0.8 * dry)
+    e = np.float32(0.02)
+    here = _rolls(fx, fy)
+    gx, gy = (_rolls(fx + e, fy) - here) / e, (_rolls(fx, fy + e) - here) / e
+    facing = -(gx * np.float32(LIGHT[0]) + gy * np.float32(LIGHT[1]))
+    return _tone(rgb, np.clip(0.28 * facing, -0.4, 0.4)).astype(np.float32)
+
+
 def _meadow(
     x: FloatArray,
     y: FloatArray,
     ix: IntArray,
     iy: IntArray,
     light: FloatArray,
-    grass: str = "meadow",
+    grass: str,
 ) -> FloatArray:
-    """Grass at these points, by GRASSES: for a meadow pasture, rough grass and dry patches
-    blended softly, lit with the slopes, with a fine grain and blades in the rough grass; savanna
-    the same in its own kinds. Its flowers are finer than an art pixel, in the ground's texture
-    (railroads.ui.pixel.ground_texture)."""
+    """Grass at these points, by GRASSES: for savanna, golden grass, damper green grass and bare
+    earth blended softly, lit with the slopes, with a fine grain and blades in the rougher grass;
+    tundra, desert, taiga and jungle the same in their own kinds. The meadows' grass is
+    _meadow_colour's."""
     short, tall, bare = GRASSES[grass]
     x, y = np.asarray(x, dtype=np.float32), np.asarray(y, dtype=np.float32)
     kind = noise(x, y, 0.55, 81) + 0.25 * (noise(x, y, 0.15, 85) - 0.5)
@@ -1490,4 +1514,3 @@ _GRASSES = {
     "taiga": _biome_table((Biome.TAIGA,)),
     "jungle": _biome_table((Biome.JUNGLE,)),
 }
-GRASS_BIOMES = np.logical_or.reduce(list(_GRASSES.values()))
