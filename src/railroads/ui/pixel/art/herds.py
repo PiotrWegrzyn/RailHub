@@ -264,8 +264,8 @@ def _herd_track(
 
 
 class _Land:
-    """The ground of a holding laid out on `f`: what its stock tread bare is gathered while its farm is
-    laid out, for its ground to be drawn with (railroads.ui.pixel.art.farm_lands)."""
+    """The ground of a holding laid out on `f`: what its stock tread bare is gathered while its farm
+    is laid out, for its ground to be drawn with (railroads.ui.pixel.art.farm_lands)."""
 
     def __init__(self, f: Frame) -> None:
         self.f = f
@@ -277,8 +277,8 @@ class _Land:
         return x * SCALE, y * SCALE / TILT
 
     def back(self, x: float, y: float) -> Spot:
-        """The ground point (u, v) lying (`x`, `y`) art pixels from the middle of the cell, the other
-        way round to `spot`."""
+        """The ground point (u, v) lying (`x`, `y`) art pixels from the middle of the cell, the
+        other way round to `spot`."""
         dx, dy = x / SCALE - self.f.x, y * TILT / SCALE - self.f.y
         return (dx + 2 * dy) / (2 * M), (dx - 2 * dy) / (2 * M)
 
@@ -2305,8 +2305,8 @@ def _herd_hedges(
         _hedgerow(p, f, a, b, reach * _outside(a, b, inside), rng, holes, every, blossom)
 
 
-# The herd of a cattle farm: where each stands on the ground from the middle of the cell, in art pixels
-# across and down, her coat, what she does, where she looks, and how big she is, 1 for a cow.
+# The herd of a cattle farm: where each stands on the ground from the middle of the cell, in art
+# pixels across and down, her coat, what she does, where she looks, and how big she is, 1 for a cow.
 type Beast = tuple[float, float, Coat, str, float, float, float]
 CATTLE: tuple[Beast, ...] = (
     (-10.4, -4.6, HOLSTEIN, "graze", -13.0, -4.0, 1.0),
@@ -2331,21 +2331,22 @@ CATTLE: tuple[Beast, ...] = (
     (10.6, 8.2, HOLSTEIN, "lie", 7.4, 8.6, 1.0),
     (9.0, 3.2, HOLSTEIN, "graze", 12.0, 3.6, 0.62),
 )
-# The pond of its pasture: where its middle lies and how far it reaches across and down, the same way.
+# The pond of its pasture: where its middle lies and how far it reaches across and down, the same
+# way.
 CATTLE_POND = (7.6, 6.4, 2.3, 2.0)
 
 
 def cattle_ranch_laid_out() -> tuple[Sprite, list[Trodden]]:
-    """A cattle farm: a flowering meadow filling its cell inside the game's fence
-    (pastures.meadow), grazed short in places, with a pond the herd comes down to, a path trodden across
-    it from the gate and hawthorns in the hedgerow behind. Along its back-right edge, behind a white
-    post-and-rail fence and gate running the same way (_lattice) out to the game's fence at both ends,
-    white like every fence on it (scenery.fence_style), the farmyard: a weathered red boarded barn 20 by
-    11 m with a cupola and gravel before its doors, a tower silo by its gable and a Dutch barn full of
-    hay beyond it, their long walls along the edge, round bales, a muck heap and the cart track to the
-    barn's doors. All over the meadow a herd of piebald black-and-white cows, some red-and-white, a few
-    plain red or black, with their calves, grazing, drinking, standing about and lying out in twos and
-    threes (CATTLE), drawn twice their size (BEAST)."""
+    """A cattle farm: a flowering meadow filling its cell inside the game's fence (pastures.meadow),
+    grazed short in places, with a pond the herd comes down to, a path trodden across it from the
+    gate and hawthorns in the hedgerow behind. Along its back-right edge, behind a white
+    post-and-rail fence and gate running the same way (_lattice) out to the game's fence at both
+    ends, white like every fence on it (scenery.fence_style), the farmyard: a weathered red boarded
+    barn 20 by 11 m with a cupola and gravel before its doors, a tower silo by its gable and a Dutch
+    barn full of hay beyond it, their long walls along the edge, round bales, a muck heap and the
+    cart track to the barn's doors. All over the meadow a herd of piebald black-and-white cows, some
+    red-and-white, a few plain red or black, with their calves, grazing, drinking, standing about
+    and lying out in twos and threes (CATTLE), drawn twice their size (BEAST)."""
     rng = random.Random(7)
     land = random.Random(17)
     p = Painter(80, 76, (40, 48))

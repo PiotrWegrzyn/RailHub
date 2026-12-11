@@ -193,9 +193,9 @@ class PixelWorld:
         self._shade_trees()
         # The sprites of the trees of the woods (railroads.ui.pixel.woods), the plants of groves
         # (railroads.ui.pixel.groves), the crops of farms (railroads.ui.pixel.crops) with the ground
-        # their farmsteads stand on, the ground of animal farms (railroads.ui.pixel.farm_lands) and what stands
-        # about dry lands (railroads.ui.pixel.drylands), and what stands in the chunks drawn lately,
-        # they among it (scenery_in), with the scenery it is of.
+        # their farmsteads stand on, the ground of animal farms (railroads.ui.pixel.farm_lands) and
+        # what stands about dry lands (railroads.ui.pixel.drylands), and what stands in the chunks
+        # drawn lately, they among it (scenery_in), with the scenery it is of.
         self._tree_looks = tree_looks(sheet)
         self._grove_looks = grove_looks(sheet)
         self._feet = farmstead_feet(sheet)

@@ -4,23 +4,22 @@ with a fountain and a market (railroads.ui.pixel.art.fillers), one module to a s
 ground under the sixths buildings stand on, the same as the fillers round them: a mown lawn
 among parks (MOWN), setts among squares and the market, and the land's own grass among gardens.
 
-Every cell holding a building that does not grow from the land gets fillers in its empty sixths,
-but a cell with track through it gets only the ground of its fillers there, setts or a lawn, and
-no market, so the track lies over the town's ground, and a sixth of gardens a minor river runs
-through is left to the river and its banks (RIVERSIDE). Where fewer than DENSE_NEIGHBOURHOOD of the seven cells
-round it, itself among them, hold such a building, it gets gardens, so fields and farms round a
-lone house make no town of it. Otherwise what it gets follows the people round it, in itself and
-its six neighbours, by the population the game counts for each home and WORK_PEOPLE for every
-point of industry or business a building gives
-(railroads.sim.ladders.POINTS): gardens or vegetable plots (VEGETABLE_SHARE) below PARK_FROM,
-parks from it, squares from SQUARE_FROM, and a market from MARKET_FROM in a cell with room for
-it where no neighbour with room for one is busier, ties going to the cell that comes first. So
-what a cell gets depends only on the cells round it, works in a town stand on setts, and a works
-out among the fields on a lawn. An engine shed fills its cell as a building does and stands on
-the same ground, by the people round it if the town is dense round it, though it is no part of
-the town itself. Ports keep their own ground, and so does what grows from the land, such as a clay
-pit or a mine, out on its own; standing in a town cell, it lies on the town's ground like the
-rest."""
+Every cell holding a building that does not grow from the land gets fillers in its empty sixths, but
+a cell with track through it gets only the ground of its fillers there, setts or a lawn, and no
+market, so the track lies over the town's ground, and a sixth of gardens a minor river runs through
+is left to the river and its banks (RIVERSIDE). Where fewer than DENSE_NEIGHBOURHOOD of the seven
+cells round it, itself among them, hold such a building, it gets gardens, so fields and farms round
+a lone house make no town of it. Otherwise what it gets follows the people round it, in itself and
+its six neighbours, by the population the game counts for each home and WORK_PEOPLE for every point
+of industry or business a building gives (railroads.sim.ladders.POINTS): gardens or vegetable plots
+(VEGETABLE_SHARE) below PARK_FROM, parks from it, squares from SQUARE_FROM, and a market from
+MARKET_FROM in a cell with room for it where no neighbour with room for one is busier, ties going to
+the cell that comes first. So what a cell gets depends only on the cells round it, works in a town
+stand on setts, and a works out among the fields on a lawn. An engine shed fills its cell as a
+building does and stands on the same ground, by the people round it if the town is dense round it,
+though it is no part of the town itself. Ports keep their own ground, and so does what grows from
+the land, such as a clay pit or a mine, out on its own; standing in a town cell, it lies on the
+town's ground like the rest."""
 
 import weakref
 from dataclasses import dataclass
@@ -65,8 +64,8 @@ VEGETABLE_SEED = 91
 # stand on the land's own grass.
 PAVED = ("square", "market")
 MOWN = ("park",)
-# The fillers on the land's own grass, where a minor river shows, and what fills a sixth of theirs it
-# runs through.
+# The fillers on the land's own grass, where a minor river shows, and what fills a sixth of theirs
+# it runs through.
 GARDENS = ("garden", "vegetables")
 RIVERSIDE = "riverside"
 # What keeps its own ground and stands on no lawn or setts.

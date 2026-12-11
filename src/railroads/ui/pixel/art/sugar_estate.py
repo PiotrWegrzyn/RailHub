@@ -56,8 +56,8 @@ SHUTTERED = Sash(WHITE, (2, 3), sill=WHITE)
 
 
 def _windmill(s: Scene) -> None:
-    """A round tower of coral stone, a turquoise door at its foot, under a cap of golden shakes turned
-    so that its wind shaft and sails face along u."""
+    """A round tower of coral stone, a turquoise door at its foot, under a cap of golden shakes
+    turned so that its wind shaft and sails face along u."""
     foot, head, high = 3.15, 2.75, 9.6
     s.lathe([(0.0, foot + 0.12), (0.7, foot + 0.08)], CORAL.toned(0.9), sides=28)
     s.lathe([(0.7, foot), (high * 0.5, (foot + head) / 2), (high, head)], CORAL, sides=28)
@@ -90,8 +90,8 @@ def _cap(s: Scene, z: float) -> None:
 
 
 def _sails(s: Scene, long: float) -> None:
-    """The wind shaft's end and the four sails on it, facing along u: two long stocks crossed through
-    the shaft, and along each arm an open frame of laths, braced."""
+    """The wind shaft's end and the four sails on it, facing along u: two long stocks crossed
+    through the shaft, and along each arm an open frame of laths, braced."""
     with s.placed(lean=90):
         s.lathe([(-2.6, 0.44), (0.5, 0.44)], STOCK.toned(0.86), LATHS.toned(0.9), sides=12)
     for k in range(4):
@@ -120,8 +120,8 @@ def _sails(s: Scene, long: float) -> None:
 
 
 def _mill_openings(s: Scene, heading: float) -> None:
-    """The door at the foot of the mill's tower and its windows, set into the round of its wall, each
-    facing its own way round from `heading`, as the tower does not turn with its cap."""
+    """The door at the foot of the mill's tower and its windows, set into the round of its wall,
+    each facing its own way round from `heading`, as the tower does not turn with its cap."""
     for turn, low, wide, high, reach, shut in (
         (72, 0.0, 1.5, 2.2, 3.26, True),
         (112, 1.0, 1.05, 1.15, 3.20, True),
@@ -172,7 +172,8 @@ CHIMNEY = 10.6
 
 
 def _chimney(s: Scene) -> None:
-    """The boiling house's tall square chimney, coral stone below, brick above, tapering to its cap."""
+    """The boiling house's tall square chimney, coral stone below, brick above, tapering to its
+    cap."""
     rings = ((0.0, 1.05), (1.4, 1.02), (1.4, 0.9), (7.4, 0.7))
     upper = ((7.4, 0.70), (CHIMNEY - 0.7, 0.58))
     cap = ((CHIMNEY - 0.7, 0.8), (CHIMNEY - 0.25, 0.84), (CHIMNEY - 0.25, 0.66), (CHIMNEY, 0.62))
@@ -194,9 +195,10 @@ def _chimney(s: Scene) -> None:
 
 
 def _great_house(s: Scene, long: float, deep: float, gallery: float) -> None:
-    """The planter's house, white and two storeys high on a footing of coral stone: a gallery `gallery`
-    metres deep along its front on both floors between slim white posts, tall windows with turquoise
-    shutters behind it, under a hipped roof of red tiles with a white lantern on its ridge."""
+    """The planter's house, white and two storeys high on a footing of coral stone: a gallery
+    `gallery` metres deep along its front on both floors between slim white posts, tall windows with
+    turquoise shutters behind it, under a hipped roof of red tiles with a white lantern on its
+    ridge."""
     hu, hv = long / 2, deep / 2
     wall_v, base, floor, eaves, ridge = hv - gallery, 0.6, 3.0, 5.45, 7.9
     s.box((-hu - 0.05, hu + 0.05), (-hv, hv), (0.0, base), CORAL)
@@ -304,8 +306,8 @@ def _bougainvillea(s: Scene, size: float, seed: int) -> None:
 
 
 def _palm(s: Scene, high: float, seed: int) -> None:
-    """A coconut palm: a slim trunk leaning out and curving up, and fronds arching from its head over
-    a cluster of nuts."""
+    """A coconut palm: a slim trunk leaning out and curving up, and fronds arching from its head
+    over a cluster of nuts."""
     rng = random.Random(seed)
     lean, way = high * 0.16, rng.uniform(0, math.tau)
     bends = [(lean * math.sin(t * math.pi / 2), high * t) for t in (0.0, 0.2, 0.4, 0.6, 0.8, 1.0)]
@@ -351,7 +353,8 @@ def _frond(s: Scene, top: Vec, way: float, long: float, lift: float, paint: Pain
 
 
 def _cane_wain(s: Scene) -> None:
-    """A two-wheeled cart heaped with cut cane, its stalks hanging over its tail with their leaves."""
+    """A two-wheeled cart heaped with cut cane, its stalks hanging over its tail with their
+    leaves."""
     s.box((-1.7, 1.5), (-0.85, 0.85), (0.8, 0.95), WAGON)
     for side in (-0.85, 0.85):
         s.box((-1.7, 1.5), (side - 0.05, side + 0.05), (0.95, 1.45), WAGON)

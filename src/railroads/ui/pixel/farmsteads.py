@@ -1,10 +1,11 @@
-"""Where the farmsteads of fields stand that a minor river runs through: not in the corner at the back of
-their cell (railroads.ui.building_spots.FARMSTEAD_OUT) where the water would run through the house, but
-moved along the dry one of the two edges meeting there, or, where that is not enough, to the nearest
-dry ground inside the fence. What grows in the field keeps clear of them where they stand.
+"""Where the farmsteads of fields stand that a minor river runs through: not in the corner at the
+back of their cell (railroads.ui.building_spots.FARMSTEAD_OUT) where the water would run through the
+house, but moved along the dry one of the two edges meeting there, or, where that is not enough, to
+the nearest dry ground inside the fence. What grows in the field keeps clear of them where they
+stand.
 
-Where it is not hot some farms grow something else, such as sugar beet rather than cane, and are built
-another way (is_mild)."""
+Where it is not hot some farms grow something else, such as sugar beet rather than cane, and are
+built another way (is_mild)."""
 
 import math
 from dataclasses import dataclass
@@ -49,8 +50,9 @@ def is_mild(tile_map: TileMap, cell: Cell) -> bool:
 
 @dataclass(frozen=True)
 class Foot:
-    """The ground a farmstead stands on, as its picture shows it, in strips an art pixel wide: how far
-    to the side of its spot each lies and from where to where down the ground it reaches, in cells."""
+    """The ground a farmstead stands on, as its picture shows it, in strips an art pixel wide: how
+    far to the side of its spot each lies and from where to where down the ground it reaches, in
+    cells."""
 
     across: tuple[float, ...]
     back: tuple[float, ...]
@@ -58,8 +60,8 @@ class Foot:
 
     @classmethod
     def of(cls, sheet: SpriteSheet, sprite: int) -> Self:
-        """The ground of a farmstead drawn as `sprite`: from the fence behind it, in the corner it was
-        drawn to stand in, down to the lowest of each column of its picture."""
+        """The ground of a farmstead drawn as `sprite`: from the fence behind it, in the corner it
+        was drawn to stand in, down to the lowest of each column of its picture."""
         solid = sheet.pixels[sprite][..., 3] > SOLID
         at_x, at_y = (int(v) for v in sheet.anchors[sprite])
         cols = np.flatnonzero(solid.any(axis=0))
@@ -80,8 +82,8 @@ class Foot:
 
 
 def moved(tile_map: TileMap, cell: Cell, foot: Foot) -> Move:
-    """How far from the corner at the back of `cell` the farmstead standing on `foot` of a field there
-    is moved off the minor river through it, across and down the ground in cells."""
+    """How far from the corner at the back of `cell` the farmstead standing on `foot` of a field
+    there is moved off the minor river through it, across and down the ground in cells."""
     links = int(tile_map.stream[cell])
     if not links or not isinstance(tile_map.grid, HexGrid):
         return STAYS
@@ -94,15 +96,15 @@ def moved(tile_map: TileMap, cell: Cell, foot: Foot) -> Move:
     return found
 
 
-# Where the farmsteads asked about were moved to, by the grid, the cell, the ways the river runs through
-# it and the ground they stand on, which is all it depends on; at most MOVED_KEPT of them.
+# Where the farmsteads asked about were moved to, by the grid, the cell, the ways the river runs
+# through it and the ground they stand on, which is all it depends on; at most MOVED_KEPT of them.
 MOVED_KEPT = 20_000
 _MOVED: dict[tuple[HexGrid, Cell, int, Foot], Move] = {}
 
 
 def _first_dry(tile_map: TileMap, grid: HexGrid, cell: Cell, foot: Foot) -> Move:
-    """The first of _places a farmstead standing on `foot` fits inside the fence of `cell` and keeps dry
-    in, or where the fewest of it would stand in the water if it keeps dry nowhere."""
+    """The first of _places a farmstead standing on `foot` fits inside the fence of `cell` and keeps
+    dry in, or where the fewest of it would stand in the water if it keeps dry nowhere."""
     places = _places()
     x, y = foot.spots()
     xs = x[None, :] + places[:, :1]
@@ -122,8 +124,9 @@ def _first_dry(tile_map: TileMap, grid: HexGrid, cell: Cell, foot: Foot) -> Move
 
 @lru_cache(maxsize=1)
 def _places() -> FloatArray:
-    """Every place a farmstead may move to, from the first choice to the last: the corner itself, along
-    the two edges meeting there, the nearest first, and the rest of the cell, the nearest first."""
+    """Every place a farmstead may move to, from the first choice to the last: the corner itself,
+    along the two edges meeting there, the nearest first, and the rest of the cell, the nearest
+    first."""
     down, right = math.sin(math.pi / 6), math.cos(math.pi / 6)
     along = [(way * far * right, far * down) for far in ALONG_EDGE.tolist() for way in (-1, 1)]
     rest = [
@@ -137,8 +140,8 @@ def _places() -> FloatArray:
 
 
 def clear_of(foot: Foot, move: Move, x: FloatArray, y: FloatArray, tall: float = 0.0) -> BoolArray:
-    """Which spots (`x`, `y`) cells from the middle of a field's cell something `tall` cells high may
-    grow on without standing on the ground its farmstead was moved to or hiding it."""
+    """Which spots (`x`, `y`) cells from the middle of a field's cell something `tall` cells high
+    may grow on without standing on the ground its farmstead was moved to or hiding it."""
     if move == STAYS:
         return np.ones(x.shape, dtype=bool)
     across, down = x - move[0], y - move[1] + FARMSTEAD_OUT

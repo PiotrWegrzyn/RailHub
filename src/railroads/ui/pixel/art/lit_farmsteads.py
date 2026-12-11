@@ -3,8 +3,8 @@ buildings stand along the two edges of the hex meeting at the top corner of thei
 (railroads.ui.pixel.art.yards), and how a farmstead's picture is put together.
 
 x runs across the picture and y down it towards the viewer, in metres from the farmstead's spot. A
-building is made round its own middle with its front at +v, and stands along the left edge turned LEFT
-or along the right one turned RIGHT, its front to the field."""
+building is made round its own middle with its front at +v, and stands along the left edge turned
+LEFT or along the right one turned RIGHT, its front to the field."""
 
 import math
 import random
@@ -53,8 +53,8 @@ def farmstead(
     trodden: Sequence[tuple[float, float, float]],
     smoking: Sequence[Vec] = (),
 ) -> Sprite:
-    """The picture of the farmstead `build` makes: its model lit and laid over the ground trodden bare
-    in rounds (x, y, radius), with smoke drifting from the tops of its chimneys (x, y, z)."""
+    """The picture of the farmstead `build` makes: its model lit and laid over the ground trodden
+    bare in rounds (x, y, radius), with smoke drifting from the tops of its chimneys (x, y, z)."""
     s = Scene()
     build(s)
     layers = [drawn(lit(s, ground_turn()), Part.WHOLE)]

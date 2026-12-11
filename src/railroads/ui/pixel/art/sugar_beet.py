@@ -1,7 +1,7 @@
-"""The beet fields sugar comes from in mild lands (railroads.ui.pixel.art.stands): sugar beet in rows,
-each a rosette of big glossy leaves over the white shoulder of its root. Where the harvest has begun the
-roots lie lifted in white rows on the bare earth, heaps of them wait for the cart, and people fork up the
-rest."""
+"""The beet fields sugar comes from in mild lands (railroads.ui.pixel.art.stands): sugar beet in
+rows, each a rosette of big glossy leaves over the white shoulder of its root. Where the harvest has
+begun the roots lie lifted in white rows on the bare earth, heaps of them wait for the cart, and
+people fork up the rest."""
 
 import math
 import random

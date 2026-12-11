@@ -34,7 +34,8 @@ def _bushes(fine: float, bolls: int) -> tuple[Sprite, ...]:
 
 
 def _bush(seed: int, bolls: int) -> Sprite:
-    """A cotton plant: an open bush of twigs and leaves with bolls of cotton burst open all over it."""
+    """A cotton plant: an open bush of twigs and leaves with bolls of cotton burst open all over
+    it."""
     rng = random.Random(seed)
     m = M * BIG
     p = Painter(8, 8, (4, 6.5))

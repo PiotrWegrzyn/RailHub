@@ -1,7 +1,7 @@
-"""The paddies of rice farms (railroads.ui.pixel.art.stands): rice standing in tufts in the flooded field,
-the sky shining in the water between them, each land parted from the next by a low bund. Where the
-year has only begun the seedlings have just been set in the open water, and women in broad straw hats
-plant out the rest."""
+"""The paddies of rice farms (railroads.ui.pixel.art.stands): rice standing in tufts in the flooded
+field, the sky shining in the water between them, each land parted from the next by a low bund.
+Where the year has only begun the seedlings have just been set in the open water, and women in broad
+straw hats plant out the rest."""
 
 import random
 
@@ -12,15 +12,15 @@ from railroads.ui.pixel.art.painter import RGB, Painter, Sprite, shade
 from railroads.ui.pixel.art.parts import _bar
 from railroads.ui.pixel.art.stands import TUFT_FRAY, Crop, Floats, Look, Mask, Stand, person
 
-# How tall rice and its seedlings stand and how far their tips arch over, in art pixels, how far apart
-# the tufts are along a row, and how wide the bunds are.
+# How tall rice and its seedlings stand and how far their tips arch over, in art pixels, how far
+# apart the tufts are along a row, and how wide the bunds are.
 TALL = 0.42
 SEEDLING = 0.24
 NOD = 0.2
 GAP = 0.44
 BUND = 0.26
-# The water where it is deep and where the sky shines in it, the bunds, and the rice from its foot to
-# its ripening tips.
+# The water where it is deep and where the sky shines in it, the bunds, and the rice from its foot
+# to its ripening tips.
 WATER: RGB = (74, 112, 122)
 SKY: RGB = (188, 216, 226)
 BANK: RGB = (128, 126, 72)
@@ -38,7 +38,8 @@ def _tufts(field: Stand, gap: float) -> Floats:
 
 
 def _lay(field: Stand) -> None:
-    """The water of the paddy, the sky shining in broad patches of it, and the bunds between lands."""
+    """The water of the paddy, the sky shining in broad patches of it, and the bunds between
+    lands."""
     shine = np.clip(1.7 * field.noise(3.4, 20) - 0.45 + 0.3 * field.noise(0.5, 21), 0, 1)
     ripple = 0.94 + 0.12 * field.noise(0.12, 22)
     water = (

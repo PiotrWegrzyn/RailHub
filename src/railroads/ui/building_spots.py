@@ -223,8 +223,8 @@ def _laid_out(
     return [entry for entry in found if entry is not None]
 
 
-# How hard a minor river runs through the sixth of a cell facing the edge it leaves by, as _track_past
-# counts track running through one.
+# How hard a minor river runs through the sixth of a cell facing the edge it leaves by, as
+# _track_past counts track running through one.
 RIVER_PAST = 2
 
 

@@ -726,10 +726,10 @@ def _potato_basket(p: Painter, f: Frame, u: float, v: float, rng: random.Random)
 
 
 def potato_farm() -> Sprite:
-    """A potato farm at the head of its field: along one edge the half-timbered house, the family and
-    their cattle under one steep roof, its walls the gold of a potato's skin; along the other two long
-    clamps of potatoes thatched with straw and banked with earth; in the yard a great heap of them
-    before the byre, a tip cart, sacks and baskets, and a well with its sweep."""
+    """A potato farm at the head of its field: along one edge the half-timbered house, the family
+    and their cattle under one steep roof, its walls the gold of a potato's skin; along the other
+    two long clamps of potatoes thatched with straw and banked with earth; in the yard a great heap
+    of them before the byre, a tip cart, sacks and baskets, and a well with its sweep."""
     rng = random.Random(1845)
     p = Painter(64, 52, (32, 36))
     f = SITE
@@ -749,8 +749,8 @@ def potato_farm() -> Sprite:
     return p.sprite()
 
 
-# The blue wash of the flax farm's cottage and shed, like flax in flower, their doors and shutters and
-# the shingles of their roofs.
+# The blue wash of the flax farm's cottage and shed, like flax in flower, their doors and shutters
+# and the shingles of their roofs.
 FLAX_BLUE: RGB = (126, 158, 220)
 DEEP_BLUE: RGB = (58, 88, 152)
 BLUE_SHINGLE: RGB = (92, 112, 152)
@@ -1008,8 +1008,8 @@ def flax_farm() -> Sprite:
     """A flax farm at the head of its blue-flowered field, all of it as blue as the flax: along one
     edge the cottage under its steep roof, along the other the drying shed of spaced boards open on
     bundles of flax, and in the yard between them new linen pegged out to bleach on the grass, the
-    retting pond where the flax soaks under boards and stones, a brake for breaking it and a rail hung
-    with hanks of the silvery fibre."""
+    retting pond where the flax soaks under boards and stones, a brake for breaking it and a rail
+    hung with hanks of the silvery fibre."""
     rng = random.Random(1836)
     p = Painter(64, 52, (32, 36))
     f = SITE

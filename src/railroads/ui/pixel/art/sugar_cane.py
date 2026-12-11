@@ -1,7 +1,7 @@
-"""The cane fields of sugar estates (railroads.ui.pixel.art.stands): sugar cane twice as tall as a man,
-its jointed canes showing under a surf of long leaves, here and there a silver plume. Where the harvest
-has begun the ground is strewn with the dry leaves stripped off, the canes lie cut in heaps, and men
-with knives cut the rest."""
+"""The cane fields of sugar estates (railroads.ui.pixel.art.stands): sugar cane twice as tall as a
+man, its jointed canes showing under a surf of long leaves, here and there a silver plume. Where the
+harvest has begun the ground is strewn with the dry leaves stripped off, the canes lie cut in heaps,
+and men with knives cut the rest."""
 
 import math
 import random

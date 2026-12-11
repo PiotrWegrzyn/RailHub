@@ -1,13 +1,13 @@
 """How the crops of fields are drawn, each field a model filling the fence round its hex before the
-farmyard (railroads.ui.pixel.crops): ploughed in lands with a furrow between them along an edge of the
-hex, the crop sown in rows along them (Stand). In some fields the harvest has begun: the lands at the
-front are bare, with what was brought in standing on them and people at work at the edge of the crop
-still standing.
+farmyard (railroads.ui.pixel.crops): ploughed in lands with a furrow between them along an edge of
+the hex, the crop sown in rows along them (Stand). In some fields the harvest has begun: the lands
+at the front are bare, with what was brought in standing on them and people at work at the edge of
+the crop still standing.
 
-A crop of fine stalks, such as wheat or flax, is worked out at once for all the pixels of its field, a
-slice of the stalks at a time from the ground up (Stand.stalks): at any pixel the slice furthest up
-belongs to the stalk nearest the viewer. A crop of plants big enough to tell apart, such as maize or
-potatoes, is set plant by plant along its rows (Stand.planted).
+A crop of fine stalks, such as wheat or flax, is worked out at once for all the pixels of its field,
+a slice of the stalks at a time from the ground up (Stand.stalks): at any pixel the slice furthest
+up belongs to the stalk nearest the viewer. A crop of plants big enough to tell apart, such as maize
+or potatoes, is set plant by plant along its rows (Stand.planted).
 
 Where a minor river runs through a farm its crop stands in tufts instead, each a stretch of one row
 (TUFT_LONG), which the map sets along the rows of the field up to the river's banks."""
@@ -45,15 +45,15 @@ BACK = (FARMSTEAD_OUT - FARMSTEAD_HEADLAND) * PIXEL_CELL_WIDTH - 0.5
 FRAY = 0.2
 # How tall a crop may stand, in art pixels, with its field reaching all the way back.
 LOW = 0.6
-# How many lands it is ploughed in either side of the one in the middle, and how wide each is and the
-# furrows between them, in art pixels on the ground.
+# How many lands it is ploughed in either side of the one in the middle, and how wide each is and
+# the furrows between them, in art pixels on the ground.
 LANDS = 3
 LAND = 3.6
 FURROW = 0.12
-# A tuft of a crop by a river is TUFT_LONG art pixels of a row, thinning out over TUFT_FRAY at either
-# end and bare of soil there, so that where two meet they grow into each other, grown as at each of
-# TUFTS in a whole field: how far down the field its row runs, from the back to the front, and how far
-# along it, both as shares of the way out from the middle.
+# A tuft of a crop by a river is TUFT_LONG art pixels of a row, thinning out over TUFT_FRAY at
+# either end and bare of soil there, so that where two meet they grow into each other, grown as at
+# each of TUFTS in a whole field: how far down the field its row runs, from the back to the front,
+# and how far along it, both as shares of the way out from the middle.
 TUFT_LONG = 4.0
 TUFT_FRAY = 1.3
 TUFTS = (
@@ -95,8 +95,8 @@ LOOKS = (
 @dataclass(frozen=True)
 class Crop:
     """A crop: what its sprites are named after, how many rows of it are sown in a land, how a whole
-    field of it is drawn in a look with a seed for everything left to chance, how a tuft of it is, how
-    tall it stands in art pixels, the looks its fields have, and the name of the field with its
+    field of it is drawn in a look with a seed for everything left to chance, how a tuft of it is,
+    how tall it stands in art pixels, the looks its fields have, and the name of the field with its
     surprise (railroads.ui.building_spots.EASTER_EGG_ODDS) and how that is drawn, if it has one."""
 
     name: str
@@ -151,24 +151,24 @@ def on_rows[N: (float, Floats)](along: N, across: N, way: int) -> tuple[N, N]:
 
 
 def field_room(x: Floats, y: Floats, back: float = BACK) -> Floats:
-    """How far inside the edge of a field reaching `back` art pixels back points (`x`, `y`) art pixels
-    on the ground from the middle of its cell lie, below 0 outside it."""
+    """How far inside the edge of a field reaching `back` art pixels back points (`x`, `y`) art
+    pixels on the ground from the middle of its cell lie, below 0 outside it."""
     half, high = x / 2, y * math.sqrt(3) / 2
     out = np.maximum(np.abs(x), np.maximum(np.abs(half + high), np.abs(half - high)))
     return np.minimum(REACH - out, y + back)
 
 
 def tuft_spot(index: int, pitch: float) -> tuple[float, float]:
-    """Where in a whole field tuft `index` of a crop in rows `pitch` apart is grown as: how far along
-    the rows and across them, in the middle of one."""
+    """Where in a whole field tuft `index` of a crop in rows `pitch` apart is grown as: how far
+    along the rows and across them, in the middle of one."""
     down, along = TUFTS[index]
     return along * REACH, (math.floor(down * REACH / pitch) + 0.5) * pitch
 
 
 class Patch:
     """A piece of ground round the middle of a cell as it is drawn, worked out for all its pixels at
-    once: a spot on the ground to each pixel of its picture, the colours of what shows there and what
-    stands on it."""
+    once: a spot on the ground to each pixel of its picture, the colours of what shows there and
+    what stands on it."""
 
     def __init__(self, seed: int, k: float, reach: tuple[float, float, float]) -> None:
         """Ground reaching `reach` art pixels of the picture to either side of the middle, up it and
@@ -205,10 +205,10 @@ class Patch:
         warmth: Floats | float = 1.0,
         head_from: float = 0.66,
     ) -> None:
-        """Stands a stalk on every pixel `rooted`, `tall` pixels high, coloured by `ramp` from foot to
-        tip and lit by `light` (each colour by `warmth` of it), its tip `nod` pixels aside and its
-        head, from `head_from` of the way up, twice as thick: of the stalk's own colour, or on as many
-        of the stalks as `heads` says, in one of its colours, picked by chance."""
+        """Stands a stalk on every pixel `rooted`, `tall` pixels high, coloured by `ramp` from foot
+        to tip and lit by `light` (each colour by `warmth` of it), its tip `nod` pixels aside and
+        its head, from `head_from` of the way up, twice as thick: of the stalk's own colour, or on
+        as many of the stalks as `heads` says, in one of its colours, picked by chance."""
         colours = np.asarray(ramp, dtype=np.float32)
         rows, cols = np.nonzero(rooted)
         order = np.argsort(rows, kind="stable")
@@ -240,8 +240,8 @@ class Patch:
                 self.alpha[y[ok], x[ok] + aside] = 1
 
     def fleck(self, colours: Sequence[RGB], many: int, at: Mask, high: float) -> None:
-        """Flecks `many` flowers in `colours` in turn over the spots `at`, up to `high` art pixels over
-        the ground."""
+        """Flecks `many` flowers in `colours` in turn over the spots `at`, up to `high` art pixels
+        over the ground."""
         rng = random.Random(self.seed + 20)
         rows, cols = np.nonzero(at)
         if not len(rows):
@@ -305,8 +305,8 @@ class Stand(Patch):
         return range(LANDS - self.look.cut + 1, LANDS + 1)
 
     def wind(self) -> Floats:
-        """How far the crop leans into the light where the wind runs through it, from 0 to 1, in long
-        waves across the field; a tuft stands still in the middle, so tufts are all alike."""
+        """How far the crop leans into the light where the wind runs through it, from 0 to 1, in
+        long waves across the field; a tuft stands still in the middle, so tufts are all alike."""
         if self.tuft is not None:
             return np.full(self.x.shape, 0.5, dtype=np.float32)
         broad = noise(self.x / 9, self.y / 4.5, 1.0, self.seed + 4)
@@ -315,16 +315,17 @@ class Stand(Patch):
         )
 
     def ridges(self, soil: RGB, lit: float, dark: float) -> Floats:
-        """Earth of `soil` drawn up in a ridge under every row, its side towards the light `lit` lighter
-        than the other and the furrow between two ridges `dark` as bright as their tops."""
+        """Earth of `soil` drawn up in a ridge under every row, its side towards the light `lit`
+        lighter than the other and the furrow between two ridges `dark` as bright as their tops."""
         across = (self.across / self.pitch) % 1
         top = 1 - np.abs(across - 0.5) * 2
         tone = (dark + (1 - dark) * np.sqrt(top)) * (1 + lit * (0.5 - across) * 2)
         return self.earth(soil) * tone[..., None]
 
     def lay(self, under: Floats, cut: Floats) -> None:
-        """Lays the ground the field stands on, `under` the crop and `cut` where it is brought in, and
-        the shade the crop standing throws to its right on the ground and the grass beside it."""
+        """Lays the ground the field stands on, `under` the crop and `cut` where it is brought in,
+        and the shade the crop standing throws to its right on the ground and the grass beside
+        it."""
         self.rgb[:] = np.where(self.cut[..., None], cut, under)
         self.alpha[:] = self.ground
         step = round(0.5 * self.k)
@@ -339,9 +340,9 @@ class Stand(Patch):
         self.alpha[grass] = 0.34 * shaded[grass]
 
     def planted(self, plants: Sequence[Sprite], gap: float, room: float = 0.3) -> list[Thing]:
-        """A plant of `plants` every `gap` art pixels along every row of the crop still standing, each a
-        little out of line and those of every other row in the gaps of the next, `room` inside the
-        field's edge."""
+        """A plant of `plants` every `gap` art pixels along every row of the crop still standing,
+        each a little out of line and those of every other row in the gaps of the next, `room`
+        inside the field's edge."""
         rng = random.Random(self.seed + 30)
         many, most = math.ceil(LANDS * LAND / self.pitch) + 2, math.ceil((REACH + 2) / gap)
         found = []
@@ -385,9 +386,9 @@ class Stand(Patch):
         make: Callable[[int], Callable[[], Sprite]],
         room: float = 1.3,
     ) -> list[Thing]:
-        """What `make` draws for a seed, in metres, every `gap` art pixels along each of `lands`, `off`
-        of a land towards the front from its middle, those of every other land in the gaps of the
-        next."""
+        """What `make` draws for a seed, in metres, every `gap` art pixels along each of `lands`,
+        `off` of a land towards the front from its middle, those of every other land in the gaps of
+        the next."""
         rng = random.Random(self.seed + 40)
         found = []
         for land in lands:
@@ -403,8 +404,8 @@ class Stand(Patch):
     def at_work(
         self, people: Sequence[Callable[[], Sprite]], spots: Sequence[float] = (-3.4, -0.2, 3.1)
     ) -> list[Thing]:
-        """People at work at the edge of the crop still standing, if the look has any, each at one of
-        `spots` along it."""
+        """People at work at the edge of the crop still standing, if the look has any, each at one
+        of `spots` along it."""
         if not self.look.hands:
             return []
         across = (self.cut_lands[0] - 0.33) * LAND
@@ -429,7 +430,8 @@ class Stand(Patch):
 def person(
     seed: int, kind: str, tool: Callable[[Painter], None] | None = None
 ) -> Callable[[], Sprite]:
-    """A man or woman of the 1850s at work in the fields, with the `tool` in their hands drawn by it."""
+    """A man or woman of the 1850s at work in the fields, with the `tool` in their hands drawn by
+    it."""
 
     def drawn() -> Sprite:
         figure = _fill_person(0, 0, random.Random(seed), kind).sprite

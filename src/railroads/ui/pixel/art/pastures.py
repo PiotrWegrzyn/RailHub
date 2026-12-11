@@ -1,14 +1,14 @@
-"""The ground animals are kept on, each a piece of landscape filling the fence round its hex under the
-buildings and animals of its farm (railroads.ui.pixel.art.herds, railroads.ui.pixel.art.sheep_farm),
-every blade of its grass drawn like the stalks of a field (railroads.ui.pixel.art.stands.Patch): a
-flowering meadow with a pond for cattle, the short turf of a hillside with stones in it for sheep, a
-yard scratched bare and strewn with straw and corn for hens, and ground rooted up to mud and standing
-water for pigs.
+"""The ground animals are kept on, each a piece of landscape filling the fence round its hex under
+the buildings and animals of its farm (railroads.ui.pixel.art.herds,
+railroads.ui.pixel.art.sheep_farm), every blade of its grass drawn like the stalks of a field
+(railroads.ui.pixel.art.stands.Patch): a flowering meadow with a pond for cattle, the short turf of
+a hillside with stones in it for sheep, a yard scratched bare and strewn with straw and corn for
+hens, and ground rooted up to mud and standing water for pigs.
 
 Where a minor river runs through such a farm its ground lies in clumps instead, up to the river's
 banks on either side (railroads.ui.pixel.farm_lands), and over the river where the farm's buildings
-stand, under which it runs in a culvert. Spots and ways are given in art pixels on the ground from the
-middle of the cell."""
+stand, under which it runs in a culvert. Spots and ways are given in art pixels on the ground from
+the middle of the cell."""
 
 import math
 from collections.abc import Sequence
@@ -198,7 +198,8 @@ class Pasture(Patch):
 @dataclass(frozen=True)
 class Trodden:
     """Ground the animals tread bare: the rounds of it, each where its middle lies and how many art
-    pixels it reaches from there, what shows where the grass is gone (SOILS), and how fully it is."""
+    pixels it reaches from there, what shows where the grass is gone (SOILS), and how fully it
+    is."""
 
     rounds: tuple[tuple[float, float, float], ...]
     surface: str
@@ -240,8 +241,8 @@ def meadow(
 
 
 def hillside(field: Pasture, trodden: Sequence[Trodden] = ()) -> None:
-    """A sheep run: turf nibbled short and pale with rank grass and heather left in patches of it, grey
-    stones lying about, `trodden` at its gates."""
+    """A sheep run: turf nibbled short and pale with rank grass and heather left in patches of it,
+    grey stones lying about, `trodden` at its gates."""
     rank = 1 - _grassed(field, TURF[0], TURF[0])
     field.tread(trodden)
     rows, cols = np.nonzero(field.land & (field.inside > 1))

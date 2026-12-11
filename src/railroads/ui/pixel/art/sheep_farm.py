@@ -1267,20 +1267,20 @@ def _sheep_cart(p: Painter, f: Frame, u: float, v: float) -> None:
 
 
 def sheep_farm_laid_out() -> tuple[Sprite, list[Trodden]]:
-    """A hill sheep farm sitting in the green hills, filling its cell: turf nibbled short with stones
-    and heather in it (pastures.hillside) inside the game's fence, parted by dry-stone walls of grey fieldstone that wander across it the ways
-    of the cell's edges into irregular fields and run on into the same wall the game builds round
-    it (fences, scenery.fence_style), with a fold built against two of them, field gates of oak
-    hung on oak posts, and rank grass and gorse along their feet; the grass trodden to mud at
-    the gates and round the stone trough, the yard trodden bare and the ruts of a cart track
-    running in from the gate in the wall round it through the fields to the yard. At
-    its back the farmstead in a row: the long fieldstone farmhouse under blue slate, the open
-    shearing shed with ewes penned in hurdles before it and a shearer clipping one out on a
-    board in the yard, and the thatched wool barn, woolpacks stacked by its cart doors and
-    loaded on a blue cart, one swinging up on its hoist to the loft. Over the fields the flock
-    of white ewes with dark faces and legs, drawn twice their size (BEAST), grazing, standing
-    and lying out in loose bunches with their lambs, the shorn ones slim and pale in the yard,
-    and the shepherd with his crook and his collie bringing a bunch of them in to the gate."""
+    """A hill sheep farm sitting in the green hills, filling its cell: turf nibbled short with
+    stones and heather in it (pastures.hillside) inside the game's fence, parted by dry-stone walls
+    of grey fieldstone that wander across it the ways of the cell's edges into irregular fields and
+    run on into the same wall the game builds round it (fences, scenery.fence_style), with a fold
+    built against two of them, field gates of oak hung on oak posts, and rank grass and gorse along
+    their feet; the grass trodden to mud at the gates and round the stone trough, the yard trodden
+    bare and the ruts of a cart track running in from the gate in the wall round it through the
+    fields to the yard. At its back the farmstead in a row: the long fieldstone farmhouse under blue
+    slate, the open shearing shed with ewes penned in hurdles before it and a shearer clipping one
+    out on a board in the yard, and the thatched wool barn, woolpacks stacked by its cart doors and
+    loaded on a blue cart, one swinging up on its hoist to the loft. Over the fields the flock of
+    white ewes with dark faces and legs, drawn twice their size (BEAST), grazing, standing and lying
+    out in loose bunches with their lambs, the shorn ones slim and pale in the yard, and the
+    shepherd with his crook and his collie bringing a bunch of them in to the gate."""
     rng = random.Random(5)
     p = Painter(84, 82, (42, 54))
     f = _holding(42.0, 42.0)

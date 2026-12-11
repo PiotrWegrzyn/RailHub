@@ -1,6 +1,7 @@
-"""The potato fields of potato farms (railroads.ui.pixel.art.stands): bushes of dark leaves in white and
-lilac flower along ridges of earth. Where the harvest has begun the ridges are dug open and the potatoes
-lie along them to dry, baskets and sacks of them standing by, and people dig the rest with hoes."""
+"""The potato fields of potato farms (railroads.ui.pixel.art.stands): bushes of dark leaves in white
+and lilac flower along ridges of earth. Where the harvest has begun the ridges are dug open and the
+potatoes lie along them to dry, baskets and sacks of them standing by, and people dig the rest with
+hoes."""
 
 import math
 import random
@@ -15,8 +16,8 @@ from railroads.ui.pixel.art.painter import RGB, Painter, Sprite, fineness, shade
 from railroads.ui.pixel.art.parts import _bar
 from railroads.ui.pixel.art.stands import Crop, Look, Stand, Thing, basket, hoe, person
 
-# How much bigger than life the bushes stand, how far apart they are along a ridge, in art pixels, and
-# how many of them differ.
+# How much bigger than life the bushes stand, how far apart they are along a ridge, in art pixels,
+# and how many of them differ.
 BIG = 1.3
 GAP = 0.46
 BUSHES = 18
