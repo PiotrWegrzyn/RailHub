@@ -1,8 +1,8 @@
-"""The wheat fields of farms (railroads.ui.pixel.art.stands): ripe wheat as tall as the people reaping
-it, every stalk of it drawn from its foot to its ear, with poppies and cornflowers at its edges. Where
-the harvest has begun the ground is stubble with the sheaves stood in stooks along it, and reapers work
-at the edge of the wheat still standing. One field in a great many has crop circles pressed into it
-overnight (railroads.ui.building_spots.EASTER_EGG_ODDS)."""
+"""The wheat fields of farms (railroads.ui.pixel.art.stands): ripe wheat as tall as the people
+reaping it, every stalk of it drawn from its foot to its ear, with poppies and cornflowers at its
+edges. Where the harvest has begun the ground is stubble with the sheaves stood in stooks along it,
+and reapers work at the edge of the wheat still standing. One field in a great many has crop circles
+pressed into it overnight (railroads.ui.building_spots.EASTER_EGG_ODDS)."""
 
 import random
 

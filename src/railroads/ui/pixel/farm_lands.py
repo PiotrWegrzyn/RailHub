@@ -1,8 +1,9 @@
-"""The ground under the farms animals are kept on (railroads.ui.pixel.art.farm_lands): a model filling the
-fence round its cell, laid under its farm like the crops of fields (railroads.ui.pixel.crops). Where a
-minor river runs through the cell it lies in clumps, up to the river's banks on either side and over it
-where the farm's buildings stand, under which the river runs in a culvert, so none stands in the
-water. Like the crops it is worked out a chunk at a time as it is drawn, always the same."""
+"""The ground under the farms animals are kept on (railroads.ui.pixel.art.farm_lands): a model
+filling the fence round its cell, laid under its farm like the crops of fields
+(railroads.ui.pixel.crops). Where a minor river runs through the cell it lies in clumps, up to the
+river's banks on either side and over it where the farm's buildings stand, under which the river
+runs in a culvert, so none stands in the water. Like the crops it is worked out a chunk at a time as
+it is drawn, always the same."""
 
 import math
 from collections.abc import Mapping
@@ -24,14 +25,14 @@ from railroads.ui.pixel.woods import Trees
 
 # How far the ground of a farm reaches from the middle of its cell, in art pixels.
 LAND_REACH = 17
-# How far apart its clumps lie, how far out of line each may lie and how far inside the fence, in art
-# pixels, and how far from the banks of a minor river, in cells.
+# How far apart its clumps lie, how far out of line each may lie and how far inside the fence, in
+# art pixels, and how far from the banks of a minor river, in cells.
 CLUMP_GAP = 2.0
 CLUMP_LOOSE = 0.25
 CLUMP_IN = 0.8 * CLUMP
 CLUMP_ROOM = 0.035
-# How much further up the picture than the rest of its cell it lies, in art pixels, so that everything
-# standing in its row of cells is drawn over it.
+# How much further up the picture than the rest of its cell it lies, in art pixels, so that
+# everything standing in its row of cells is drawn over it.
 LAID_FIRST = 0.5
 
 
@@ -99,7 +100,8 @@ def _by_stream(
     ground: Ground, land: Land, cell: Cell, middle: tuple[int, int]
 ) -> tuple[FloatArray, FloatArray]:
     """Where the clumps of a farm's ground lie in `cell`, which a minor river runs through, in art
-    pixels on the ground from the art pixel `middle`: clear of the river but where buildings stand."""
+    pixels on the ground from the art pixel `middle`: clear of the river but where buildings
+    stand."""
     x, y = _clump_spots()
     loose = np.arange(len(x))
     x = x + (table_hash(cell[0] * 31 + loose, cell[1], 125) - 0.5) * 2 * CLUMP_LOOSE

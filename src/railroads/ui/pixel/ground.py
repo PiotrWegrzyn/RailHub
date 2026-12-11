@@ -549,9 +549,9 @@ class Ground:
     def plots_in(
         self, kind: BuildingKind, left: int, top: int, width: int, rows: int
     ) -> tuple[IntArray, FloatArray, FloatArray]:
-        """The fields, groves or pastures of a kind whose cells' middles lie on the art pixels `width`
-        across and `rows` down from (`left`, `top`): their cells, as rows of (row, column), and
-        where those middles lie."""
+        """The fields, groves or pastures of a kind whose cells' middles lie on the art pixels
+        `width` across and `rows` down from (`left`, `top`): their cells, as rows of (row, column),
+        and where those middles lie."""
         px, py = self._plot_pixels[kind]
         near = np.flatnonzero((px >= left) & (px < left + width) & (py >= top) & (py < top + rows))
         plots = self._plots[kind]

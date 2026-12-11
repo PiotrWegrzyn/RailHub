@@ -9,6 +9,7 @@ import numpy as np
 import numpy.typing as npt
 from PIL import Image, ImageDraw, ImageFilter
 
+from railroads.ui.pixel.art.layouts import HEX_TURN
 from railroads.ui.pixel.projection import RGB, Point
 
 # The four corners of a box's top: left, front, right and back (Painter.box).
@@ -340,11 +341,29 @@ class Painter:
         self.image.alpha_composite(overlay)
 
     def shadow(self, half_width: float, half_height: float, reach: float = 3) -> None:
+        """The soft oval a building throws on the ground round its anchor, reaching `reach` further
+        on the side away from the light. It turns with a building standing beside track
+        (turned_on_ground); it is round enough to lie the same under the small HEX_TURN."""
         overlay = Image.new("RGBA", self.image.size, (0, 0, 0, 0))
-        (x0, y0), (x1, y1) = self._at(
-            [(-half_width + 1, -half_height), (half_width + reach, half_height + 1)]
-        )
-        ImageDraw.Draw(overlay).ellipse((x0, y0, x1, y1), fill=SHADOW)
+        left, right = -half_width + 1, half_width + reach
+        top, bottom = -half_height, half_height + 1
+        draw = ImageDraw.Draw(overlay)
+        if abs(_ground_turn) > abs(HEX_TURN):
+            middle_x, middle_y = (left + right) / 2, (top + bottom) / 2
+            turns = [2 * math.pi * k / 72 for k in range(72)]
+            rim = [
+                turned_about(
+                    middle_x,
+                    middle_y,
+                    (right - left) / 2 * math.cos(t),
+                    (bottom - top) / 2 * math.sin(t),
+                )
+                for t in turns
+            ]
+            draw.polygon(self._at(rim), fill=SHADOW)
+        else:
+            (x0, y0), (x1, y1) = self._at([(left, top), (right, bottom)])
+            draw.ellipse((x0, y0, x1, y1), fill=SHADOW)
         self.image.alpha_composite(overlay)
 
     def soft(

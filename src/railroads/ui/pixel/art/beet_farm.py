@@ -1,7 +1,8 @@
-"""The farmstead of a farm growing sugar beet in mild lands about 1850, built as a lit model in metres
-(railroads.ui.pixel.art.lit_farmsteads): a whitewashed farmhouse with turquoise shutters under a
-half-hipped roof of tiles, hollyhocks along its wall and storks nesting on its chimney, and the little
-brick sugar house with its round chimney, where the beets heaped in the yard are boiled down to sugar."""
+"""The farmstead of a farm growing sugar beet in mild lands about 1850, built as a lit model in
+metres (railroads.ui.pixel.art.lit_farmsteads): a whitewashed farmhouse with turquoise shutters
+under a half-hipped roof of tiles, hollyhocks along its wall and storks nesting on its chimney, and
+the little brick sugar house with its round chimney, where the beets heaped in the yard are boiled
+down to sugar."""
 
 import math
 import random
@@ -154,8 +155,8 @@ def _storks(s: Scene) -> None:
 
 
 def _stork(s: Scene, bent: float) -> None:
-    """A stork standing with its head towards u, nearly twice its size so it can be seen, its neck bent
-    down by `bent`."""
+    """A stork standing with its head towards u, nearly twice its size so it can be seen, its neck
+    bent down by `bent`."""
     with s.placed(scale=1.7), s.thin():
         for side in (-0.05, 0.05):
             s.bar((0.0, side, 0.0), (0.0, side, 0.42), 0.035, BILL)
@@ -173,8 +174,8 @@ def _stork(s: Scene, bent: float) -> None:
 
 
 def _sugar_house(s: Scene, long: float, deep: float) -> None:
-    """The sugar house: brick, its round-headed windows and its wide door framed in white, with steam
-    let out through the vent along its ridge."""
+    """The sugar house: brick, its round-headed windows and its wide door framed in white, with
+    steam let out through the vent along its ridge."""
     hu, hv, eaves, top = long / 2, deep / 2, 3.5, 5.9
     s.box((-hu, hu), (-hv, hv), (0.0, eaves), BRICK)
     front, end, _, _ = walls(s, (-hu, hu), (-hv, hv))
@@ -200,7 +201,8 @@ CHIMNEY = 11.4
 
 
 def _chimney(s: Scene) -> None:
-    """The sugar house's round chimney of brick on a square foot, a white band round it near its top."""
+    """The sugar house's round chimney of brick on a square foot, a white band round it near its
+    top."""
     s.box((-1.0, 1.0), (-1.0, 1.0), (0.0, 1.7), DARK_BRICK)
     s.box((-1.1, 1.1), (-1.1, 1.1), (1.7, 1.95), STEP)
     s.lathe([(1.95, 0.78), (CHIMNEY - 1.5, 0.53)], BRICK, sides=18)

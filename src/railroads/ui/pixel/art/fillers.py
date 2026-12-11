@@ -1,8 +1,9 @@
 """The fillers of a town's empty sixths, drawn like a model town on a layout: cottage gardens,
 vegetable gardens, the banks of a minor river running through them, town parks, city squares round
-fountains and market squares of striped stalls; and the bare ground of the sixths buildings stand on among parks and squares, mown lawn or setts,
-so every building stands on the same ground as the fillers round it. Gardens and vegetable
-gardens lie on the land's own grass, unmown, like a village among the fields.
+fountains and market squares of striped stalls; and the bare ground of the sixths buildings stand on
+among parks and squares, mown lawn or setts, so every building stands on the same ground as the
+fillers round it. Gardens and vegetable gardens lie on the land's own grass, unmown, like a village
+among the fields.
 
 A filler is laid one sixth of a cell at a time, in the wedge between the cell's centre and one
 of its edges, so the same six pieces of a kind fit each other and whatever stands in the cell's
@@ -816,8 +817,8 @@ def _fill_poplar(rng: random.Random, size: float = 1.0) -> Sprite:
 
 
 def _fill_willow(rng: random.Random, size: float = 1.0) -> Sprite:
-    """A weeping willow: boughs spreading from a short trunk, each with long thin branches hanging down
-    from it, the outer ones nearly to the ground, lit from the upper left."""
+    """A weeping willow: boughs spreading from a short trunk, each with long thin branches hanging
+    down from it, the outer ones nearly to the ground, lit from the upper left."""
     boughs = [(0.0, 0.0, 9.0 * size, 2.6 * size)]
     for way in range(7):
         a, out = math.tau * (way + rng.uniform(-0.25, 0.25)) / 7, rng.uniform(2.6, 3.7) * size
@@ -3584,20 +3585,20 @@ def _fill_vegetables(cv: _FillCanvas, w: _FillWedge, rng: random.Random) -> None
     _fill_garden_wall(cv, w, rng, w.side in (0, 2, 4))
 
 
-# How far either side of the middle of a wedge a minor river may run, its water and the bends it takes
-# (streams.HALF_WIDTH and MEANDER), in metres: nothing stands there.
+# How far either side of the middle of a wedge a minor river may run, its water and the bends it
+# takes (streams.HALF_WIDTH and MEANDER), in metres: nothing stands there.
 RIVER = 10.2
-# What lies on the bank across from the willow of each riverside wedge, by its side, and which bank the
-# willow stands on.
+# What lies on the bank across from the willow of each riverside wedge, by its side, and which bank
+# the willow stands on.
 BANKS = (("boat", 1), ("bench", -1), ("geese", 1), ("bench", 1), ("boat", -1), ("geese", -1))
 BOATS: tuple[RGB, ...] = ((54, 92, 126), (150, 54, 44), (70, 106, 74))
 
 
 def _fill_riverside(cv: _FillCanvas, w: _FillWedge, rng: random.Random) -> None:
     """The banks of a minor river running out through the middle of the wedge, over the land's own
-    grass: a garden's wall either side of it with flowers along it, a weeping willow on one bank and on
-    the other a rowing boat drawn up, a bench to watch the water from or geese (BANKS), and bushes
-    further up."""
+    grass: a garden's wall either side of it with flowers along it, a weeping willow on one bank and
+    on the other a rowing boat drawn up, a bench to watch the water from or geese (BANKS), and
+    bushes further up."""
     thing, s = BANKS[w.side]
     gate = 2 * RIVER
     _fill_flowers_along_wall(cv, w, rng, gate)

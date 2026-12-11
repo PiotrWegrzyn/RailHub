@@ -1,8 +1,9 @@
 """The maize farmstead of the Corn Belt, built like a model on a layout and measured in metres by
 the house (parts.METRE), standing at the back of its field (railroads.ui.building_spots): a
-two-storey yellow clapboard farmhouse with a porch and a Gothic cross gable, a long slatted corn crib
-on piers full of golden cobs, a round crib heaped over its top with cobs, a windmill pump over its
-stock tank and a red wagon heaped with cobs. Over one maize field in EASTER_EGG_ODDS (railroads.ui.building_spots) a flying saucer hovers."""
+two-storey yellow clapboard farmhouse with a porch and a Gothic cross gable, a long slatted corn
+crib on piers full of golden cobs, a round crib heaped over its top with cobs, a windmill pump over
+its stock tank and a red wagon heaped with cobs. Over one maize field in EASTER_EGG_ODDS
+(railroads.ui.building_spots) a flying saucer hovers."""
 
 import itertools
 import math
@@ -54,8 +55,8 @@ M = METRE
 # The ground of the maize farmstead in metres: `u` along the lit walls, `v` back along the shaded
 # ones, its spot at the back of the field at (0, 0).
 
-# The farmhouse is as yellow as its maize under shakes of honey-coloured cedar, with the green of the
-# husks on its porch and shutters.
+# The farmhouse is as yellow as its maize under shakes of honey-coloured cedar, with the green of
+# the husks on its porch and shutters.
 CLAPBOARD: RGB = (246, 204, 84)
 WHITE_TRIM: RGB = (248, 246, 238)
 SHUTTER: RGB = (58, 96, 58)
@@ -580,11 +581,12 @@ def _grain_sacks(p: Painter, site: Frame, spots: list[tuple[float, float]]) -> N
 
 
 def maize_field() -> Sprite:
-    """A maize farmstead of the Corn Belt at the head of its field, all of it as yellow as the maize:
-    along one edge the two-storey farmhouse of yellow clapboard with a porch and a Gothic cross gable,
-    and beyond it a round crib heaped over its top with cobs; along the other the long crib full of
-    them, and at its end a windmill pump over its stock tank; a red wagon heaped with cobs in the yard
-    with its track running off into the field, and sacks of shelled maize by the porch steps."""
+    """A maize farmstead of the Corn Belt at the head of its field, all of it as yellow as the
+    maize: along one edge the two-storey farmhouse of yellow clapboard with a porch and a Gothic
+    cross gable, and beyond it a round crib heaped over its top with cobs; along the other the long
+    crib full of them, and at its end a windmill pump over its stock tank; a red wagon heaped with
+    cobs in the yard with its track running off into the field, and sacks of shelled maize by the
+    porch steps."""
     p = Painter(64, 50, (32, 34))
     rng = random.Random(1205)
     f = SITE

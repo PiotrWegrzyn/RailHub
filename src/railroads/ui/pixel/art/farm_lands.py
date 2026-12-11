@@ -1,6 +1,6 @@
-"""The farms animals are kept on and the ground each stands on (railroads.ui.pixel.art.pastures): the
-farm, its buildings, fences and animals, one sprite, and its ground another under it, which lies in
-clumps where a minor river runs through the farm (railroads.ui.pixel.farm_lands)."""
+"""The farms animals are kept on and the ground each stands on (railroads.ui.pixel.art.pastures):
+the farm, its buildings, fences and animals, one sprite, and its ground another under it, which lies
+in clumps where a minor river runs through the farm (railroads.ui.pixel.farm_lands)."""
 
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -32,8 +32,8 @@ class Land:
     """The ground of one kind of animal farm: what its sprites are named after, how its farm is laid
     out, drawing it and giving back the ground trodden on it, how the ground is dressed, a seed for
     what is left to chance, and where the farm's buildings stand, under which a minor river runs out
-    of sight: rounds of it, each where its middle lies from the cell's and how far it reaches, in art
-    pixels on the ground."""
+    of sight: rounds of it, each where its middle lies from the cell's and how far it reaches, in
+    art pixels on the ground."""
 
     name: str
     laid_out: Callable[[], tuple[Sprite, list[Trodden]]]

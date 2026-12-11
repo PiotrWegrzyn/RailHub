@@ -1,7 +1,7 @@
-"""The maize fields of maize farms (railroads.ui.pixel.art.stands): maize far taller than a man, every
-plant with its arching leaves, a golden tassel at its top and a cob in its husk. Where the harvest has
-begun the stalks stand in shocks on the stubble, with pumpkins grown between them, and men cut the rest
-and fill their baskets with cobs."""
+"""The maize fields of maize farms (railroads.ui.pixel.art.stands): maize far taller than a man,
+every plant with its arching leaves, a golden tassel at its top and a cob in its husk. Where the
+harvest has begun the stalks stand in shocks on the stubble, with pumpkins grown between them, and
+men cut the rest and fill their baskets with cobs."""
 
 import math
 import random
@@ -187,8 +187,8 @@ def _cobs(p: Painter) -> None:
 
 
 def pressed_maize() -> Sprite:
-    """A field of maize with a disc in its open middle pressed flat by what hovers over it, the stalks
-    swirled round and round (railroads.ui.pixel.art.maize_farm.flying_saucer)."""
+    """A field of maize with a disc in its open middle pressed flat by what hovers over it, the
+    stalks swirled round and round (railroads.ui.pixel.art.maize_farm.flying_saucer)."""
     field = Stand(Look(0, 0), 915, MAIZE)
     across, down = (v * PIXEL_CELL_WIDTH for v in field_middle(0))
     field.pressed = (across, down, SAUCER_CIRCLE)

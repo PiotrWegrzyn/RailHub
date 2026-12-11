@@ -143,7 +143,8 @@ CROP_KINDS = (
     BuildingKind.FLAX_FIELD,
 )
 FIELD_KINDS = (*CROP_KINDS, *GROVES)
-# The farms animals are kept on, whose ground is a model too, under them (railroads.ui.pixel.farm_lands).
+# The farms animals are kept on, whose ground is a model too, under them
+# (railroads.ui.pixel.farm_lands).
 HERD_KINDS = (
     BuildingKind.CATTLE_RANCH,
     BuildingKind.SHEEP_FARM,

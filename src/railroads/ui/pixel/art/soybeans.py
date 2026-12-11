@@ -1,6 +1,7 @@
-"""The soybean fields of soy farms (railroads.ui.pixel.art.stands): low bushes shoulder to shoulder in
-rows, their leaves turning from green to gold as they ripen, with pods hanging under them. Where the
-harvest has begun the plants are pulled and stacked round poles to dry, with sacks of beans by them."""
+"""The soybean fields of soy farms (railroads.ui.pixel.art.stands): low bushes shoulder to shoulder
+in rows, their leaves turning from green to gold as they ripen, with pods hanging under them. Where
+the harvest has begun the plants are pulled and stacked round poles to dry, with sacks of beans by
+them."""
 
 import math
 import random

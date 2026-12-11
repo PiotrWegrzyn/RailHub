@@ -52,9 +52,9 @@ def groves_in(
     width: int,
     rows: int,
 ) -> Trees:
-    """The plants of the groves whose cells' middles lie on the art pixels `width` across and
-    `rows` down from (`left`, `top`), with the sprites `looks` (grove_looks) has for them, clear of
-    their farmsteads, each kind of which stands on one of `feet`, where one is moved off a river. The
+    """The plants of the groves whose cells' middles lie on the art pixels `width` across and `rows`
+    down from (`left`, `top`), with the sprites `looks` (grove_looks) has for them, clear of their
+    farmsteads, each kind of which stands on one of `feet`, where one is moved off a river. The
     plants of a cell lie level, raised with the ground in its middle as its fence is, and stand
     among what else does in it by how far down the picture they are."""
     found: list[tuple[FloatArray, ...]] = []

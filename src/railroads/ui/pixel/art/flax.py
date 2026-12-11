@@ -1,7 +1,7 @@
-"""The flax fields of flax farms (railroads.ui.pixel.art.stands): flax in flower, a haze of pale blue
-over fine green stems. Where the harvest has begun the flax is pulled up, roots and all, and lies in
-swathes on the grass for the dew to ret it, silver and gold, or stands drying in little tents, and
-women gather it."""
+"""The flax fields of flax farms (railroads.ui.pixel.art.stands): flax in flower, a haze of pale
+blue over fine green stems. Where the harvest has begun the flax is pulled up, roots and all, and
+lies in swathes on the grass for the dew to ret it, silver and gold, or stands drying in little
+tents, and women gather it."""
 
 import random
 

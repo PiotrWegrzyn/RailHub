@@ -1,10 +1,11 @@
-"""The crops of farms (railroads.ui.pixel.art.crops): each field is a model standing in the middle of its
-cell like everything else on the map (railroads.ui.pixel.scenery), inside the fence round it and in
-front of its farmstead, so it is as sharp as they are at every zoom. A field shows one of the looks its
-crop has, picked by its cell's random number, and one in EASTER_EGG_ODDS its crop's surprise, such as
-crop circles pressed into the wheat overnight. One a minor river runs through has its crop in tufts
-along its rows, up to the river's banks. Like the plants of orchards (railroads.ui.pixel.groves) the
-fields are worked out a chunk at a time as it is drawn, always the same ones."""
+"""The crops of farms (railroads.ui.pixel.art.crops): each field is a model standing in the middle
+of its cell like everything else on the map (railroads.ui.pixel.scenery), inside the fence round it
+and in front of its farmstead, so it is as sharp as they are at every zoom. A field shows one of the
+looks its crop has, picked by its cell's random number, and one in EASTER_EGG_ODDS its crop's
+surprise, such as crop circles pressed into the wheat overnight. One a minor river runs through has
+its crop in tufts along its rows, up to the river's banks. Like the plants of orchards
+(railroads.ui.pixel.groves) the fields are worked out a chunk at a time as it is drawn, always the
+same ones."""
 
 import math
 from collections.abc import Mapping
@@ -68,8 +69,8 @@ class CropSprites:
 
 
 def crop_sprites(sheet: SpriteSheet, feet: Mapping[Grown, Foot]) -> dict[Grown, CropSprites]:
-    """The sprites of every crop, by the kind of farm that grows it and whether it does on mild land,
-    with the ground the farmstead of each stands on (`feet`)."""
+    """The sprites of every crop, by the kind of farm that grows it and whether it does on mild
+    land, with the ground the farmstead of each stands on (`feet`)."""
     return {
         (kind, mild): CropSprites.of(sheet, crop_of(kind, mild), feet[kind, mild])
         for kind in CROPS
@@ -86,8 +87,8 @@ def crops_in(
     rows: int,
 ) -> Trees:
     """The crops of the farms whose cells' middles lie on the art pixels `width` across and `rows`
-    down from (`left`, `top`). The crop of a cell lies level, raised with the ground in its middle as
-    its fence is, and stands among what else does in it by how far down the picture it is."""
+    down from (`left`, `top`). The crop of a cell lies level, raised with the ground in its middle
+    as its fence is, and stands among what else does in it by how far down the picture it is."""
     found: list[tuple[FloatArray, ...]] = []
     for kind in CROPS:
         cells, middle_x, middle_y = ground.plots_in(kind, left, top, width, rows)
@@ -126,8 +127,8 @@ def _along_stream(
 ) -> tuple[FloatArray, FloatArray]:
     """Where the tufts of a crop stand in `cell`, which a minor river runs through, in art pixels on
     the ground from the art pixel `middle` its field stands round: along each row of the field as
-    far as it lies clear of the river and of the farmstead moved off it, one more in every other row,
-    so that they do not meet side by side."""
+    far as it lies clear of the river and of the farmstead moved off it, one more in every other
+    row, so that they do not meet side by side."""
     crop, foot = sprites.crop, sprites.foot
     most, way = math.ceil(FIELD_REACH / crop.pitch), crop.looks[0].way
     along = np.arange(-FIELD_REACH, FIELD_REACH, ROW_STEP)

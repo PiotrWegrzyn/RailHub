@@ -1,7 +1,7 @@
 """The farmstead of a hop farm in Kent about 1850, built as a lit model in metres
-(railroads.ui.pixel.art.lit_farmsteads) in the colours of beer: the oast house with its round kilns of
-amber brick under brown cones and white cowls like the head on a glass, its stowage where the dried
-hops are pressed into pockets, and the farmer's house with hops grown up round its door."""
+(railroads.ui.pixel.art.lit_farmsteads) in the colours of beer: the oast house with its round kilns
+of amber brick under brown cones and white cowls like the head on a glass, its stowage where the
+dried hops are pressed into pockets, and the farmer's house with hops grown up round its door."""
 
 import itertools
 import math
@@ -151,7 +151,8 @@ def _farmhouse(s: Scene, long: float, deep: float) -> None:
 
 
 def _bine(wall: Wall, way: list[Flat], seed: int) -> None:
-    """Hops trained along `way`, points along a wall and up it: leaves, and bunches of pale cones."""
+    """Hops trained along `way`, points along a wall and up it: leaves, and bunches of pale
+    cones."""
     rng = random.Random(seed)
     for (a, z0), (b, z1) in itertools.pairwise(way):
         count = max(2, round(math.dist((a, z0), (b, z1)) / 0.15))
