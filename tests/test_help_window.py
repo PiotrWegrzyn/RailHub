@@ -7,7 +7,8 @@ from railroads.sim.constructions import BuildingKind
 from railroads.sim.goods import FREIGHT_SHARE, WORKS_BONUSES, Good, Need, price_of
 from railroads.sim.lots import Lots
 from railroads.sim.ports import Tier
-from railroads.sim.trains import ENGINES, car_size
+from railroads.sim.trains import ENGINES, Kind, car_size
+from railroads.ui.engine_guide import FUELS_HELP, GUIDE, KINDS_HELP, STORIES
 from railroads.ui.help_window import GOAL_HELP, GOODS_NOTE, MAP_HELP
 from railroads.words import dollars
 
@@ -177,3 +178,33 @@ def test_every_engine_in_the_help_links_the_real_one_it_is() -> None:
     linked = {row.name for row in rows if row.origins}
 
     assert linked == set(ENGINES)
+
+
+def test_every_engine_has_a_story_of_its_own_and_no_other_does() -> None:
+    stories = set(STORIES.values())
+
+    assert STORIES.keys() == ENGINES.keys()
+    assert len(stories) == len(ENGINES)
+
+
+@pytest.mark.parametrize("kind", Kind)
+def test_the_help_says_what_every_kind_of_engine_is_for(kind: Kind) -> None:
+    named = [name.lower() for name, _ in KINDS_HELP]
+
+    assert kind.value in named
+
+
+def test_the_help_says_what_running_on_every_fuel_is_like() -> None:
+    fuels = {engine.fuel.value for engine in ENGINES.values()}
+
+    named = " ".join(name.lower() for name, _ in FUELS_HELP)
+
+    assert all(fuel in named for fuel in fuels)
+
+
+def test_the_buy_screen_explains_in_short_every_kind_still_bought_after_the_pioneers() -> None:
+    kinds = [kind.value.capitalize() for kind in Kind if kind != Kind.PIONEER]
+
+    named = [name for name, _ in dict(GUIDE)["What each kind is for"]]
+
+    assert named == kinds

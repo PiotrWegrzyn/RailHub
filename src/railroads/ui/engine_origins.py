@@ -22,7 +22,7 @@ ORIGINS: dict[str, tuple[str, str]] = {
     "sm42": ("PKP class SM42 (Fablok 6D), 1963", "PKP_class_SM42"),
     "de10": ("JNR Class DE10, 1966", "JNR_Class_DE10"),
     "mp15": ("EMD MP15DC, 1974", "EMD_MP15DC"),
-    "df7": ("China Railways DF7, 1982", "China_Railways_DF7"),
+    "df7": ("China Railways DF7, 1982", "List_of_locomotives_in_China"),
     "dg6": ("Newag 6Dg, 2010", "Newag_6Dg"),
     "railmotor": ("GWR steam rail motors, 1903", "GWR_steam_rail_motors"),
     "red_car": ("Pacific Electric Red Car, 1902", "Pacific_Electric"),

@@ -45,6 +45,7 @@ from railroads.ui.palette import (
 from railroads.ui.sound import play
 from railroads.ui.theme import (
     Rgba,
+    colored,
     draw_wagon,
     enter_page,
     leave_page,
@@ -70,6 +71,8 @@ DRAWER_GAP = 6.0
 DRAWER_LEAST = 240.0
 BAR_INSET = 3.0
 BAR_PAD = 8.0
+# How wide the text beside the names of a guide is (guide_mark).
+GUIDE_WIDTH = 400.0
 TITLE_SCALE = 1.25
 
 
@@ -624,13 +627,48 @@ def round_icon(icon: str | Glyph, size: float = ROUND) -> None:
     draw.add_text((centre[0] - glyph.x / 2, centre[1] - glyph.y / 2), rgba_u32(BONE), icon)
 
 
-def help_mark(text: str) -> None:
-    """A bronze (?) on the line, explaining `text` on hover."""
-    imgui.same_line(0, 6)
+def _question_mark() -> None:
     imgui.push_style_color(imgui.Col_.text, imgui.ImVec4(*BRONZE))
     imgui.text(fa.ICON_FA_QUESTION_CIRCLE)
     imgui.pop_style_color()
+
+
+def help_mark(text: str) -> None:
+    """A bronze (?) on the line, explaining `text` on hover."""
+    imgui.same_line(0, 6)
+    _question_mark()
     tip(text)
+
+
+def guide_mark(
+    guide: tuple[tuple[str, tuple[tuple[str, str], ...]], ...], at: tuple[float, float]
+) -> None:
+    """A bronze (?) at a place in the window, showing a small guide on hover: under each head, the
+    names on the left and what to know of each on the right."""
+    imgui.set_cursor_pos(at)
+    _question_mark()
+    if not imgui.is_item_hovered():
+        return
+    imgui.begin_tooltip()
+    names = max(imgui.calc_text_size(name).x for _, rows in guide for name, _ in rows)
+    for number, (head, rows) in enumerate(guide):
+        if number:
+            imgui.spacing()
+        imgui.push_font(None, imgui.get_font_size() * 0.85)
+        imgui.text_disabled(head.upper())
+        imgui.pop_font()
+        if not imgui.begin_table(head, 2, imgui.TableFlags_.sizing_fixed_fit.value):
+            continue
+        imgui.table_setup_column("name", imgui.TableColumnFlags_.width_fixed.value, names + 12)
+        imgui.table_setup_column("text", imgui.TableColumnFlags_.width_fixed.value, GUIDE_WIDTH)
+        for name, text in rows:
+            imgui.table_next_row()
+            imgui.table_next_column()
+            colored(BRONZE_DARK, name)
+            imgui.table_next_column()
+            imgui.text_wrapped(text)
+        imgui.end_table()
+    imgui.end_tooltip()
 
 
 def dot(colour: Rgba, size: float | None = None) -> None:
