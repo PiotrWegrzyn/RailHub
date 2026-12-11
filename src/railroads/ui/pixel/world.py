@@ -734,9 +734,9 @@ class PixelWorld:
         TRACK_FINEST, lifted with the ground where hills or mountains rise in it, packed as a
         chunk's pixels are (TrackShapes.packed)."""
         self._grade()
-        pieces = self._track_pieces()
-        if not pieces:
+        if not self._any_track():
             return no_track()
+        pieces = self._track_pieces()
         left, top = chunk_x * CHUNK, chunk_y * CHUNK
         drawn = min(scale, TRACK_FINEST)
         quality = TRACK_QUALITY.get(scale, FINER_TRACK) * scale // drawn
@@ -751,10 +751,8 @@ class PixelWorld:
         for its track to be laid out (track_shapes)."""
         version = self.constructions.railway_version
         if version != self._centres_version:
-            pieces = self._track_pieces()
-            cells = [piece.cell for piece in pieces]
-            if pieces:
-                cells += list(self.constructions.every_station_cell())
+            cells = [piece.cell for piece in self._track_pieces()]
+            cells += self.constructions.every_station_cell()
             if cells:
                 rows, cols = np.array(cells).T
                 centres = self.projection.to_pixels(*self.tile_map.grid.center(rows, cols))
@@ -776,6 +774,10 @@ class PixelWorld:
             self._pieces = self.constructions.track()
             self._pieces_version = version
         return self._pieces
+
+    def _any_track(self) -> bool:
+        """Whether any track is laid, or runs through a station with none joining it."""
+        return bool(self._track_pieces() or self.constructions.every_station_cell())
 
     def _guideways(self) -> list[Track]:
         """Every piece of track with a maglev guideway over it, found again when track
@@ -820,9 +822,9 @@ class PixelWorld:
     ) -> None:
         """Draws a layer of the track crossing the chunk over its ground (TrackArt.layer), where
         the picture shows the map: where `shown`, or else where it isn't clear."""
-        pieces = self._track_pieces()
-        if not pieces:
+        if not self._any_track():
             return
+        pieces = self._track_pieces()
         rows = canvas.shape[0] // resolution
         track = self.track.layer(pieces, left, top, CHUNK, rows, resolution, layer=layer)
         box = _drawn_box(track)
@@ -852,9 +854,9 @@ class PixelWorld:
         picture `blow` times coarser than the chunk's), is not in front of it, and the picture
         shows the map: where `on_map`, for a picture of what lies over the ground, or else where
         it isn't clear."""
-        pieces = self._track_pieces()
-        if not pieces:
+        if not self._any_track():
             return
+        pieces = self._track_pieces()
         track, lift = self.track.lifted(pieces, left, top, CHUNK, CHUNK, resolution, layer=layer)
         box = _drawn_box(track)
         if box is None:
@@ -977,12 +979,19 @@ class PixelWorld:
         return sizes
 
     def planned_track(
-        self, pieces: list[Track], left: int, top: int, width: int, height: int, resolution: int
+        self,
+        pieces: list[Track],
+        left: int,
+        top: int,
+        width: int,
+        height: int,
+        resolution: int,
+        turns: Mapping[Cell, tuple[int, int]] | None = None,
     ) -> FloatArray:
         """Track not laid yet, over `width` by `height` art pixels from (`left`, `top`), drawn
-        as laid track would be: lifted with the ground and hidden behind raised ground in front
-        of it."""
-        art = self.track.planning(pieces)
+        as laid track would be, with the stations it turns (TrackArt.planning): lifted with the
+        ground and hidden behind raised ground in front of it."""
+        art = self.track.planning(pieces, turns)
         raised = self.elevation.area(left, top, width, height + MOST_LIFT)
         if raised is None:
             return art.layer(pieces, left, top, width, height, resolution, stations=False)

@@ -324,7 +324,9 @@ and shrunk by averaging to as fine as the screen (`railroads.ui.pixel.trains.Fin
     as a skyscraper right before it, hides it and the trains behind (`before_trains`). On hills
     and mountains each point of it is lifted with the ground, so it climbs smoothly, and it is
     hidden wherever the raised ground shown in front of it lies further down the map. Through a
-    station it runs straight, level even on hills, past the station's platform.
+    station it runs straight, level even on hills, past the station's platform. Where nothing
+    joins it, it ends short of its cell's edge at a buffer stop (`track_ends`): a small model of
+    blocks in metres, drawn as flat shapes like the rest of the track.
   - **Models** (`models`): trains are small models of boxes, cylinders and roofs, drawn with the
     map's own projection, shaded by the light and outlined.
   - **Lit scenes** (`art.lit_scene`): ports, fisheries and stations are whole scenes of models in
