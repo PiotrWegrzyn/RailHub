@@ -50,7 +50,7 @@ class TrackPreview:
         key = (tuple(route.pieces), scale * density)
         if key != self._shown:
             if self._waiting == key:
-                self._make(list(route.pieces), scale * density)
+                self._make(route, scale * density)
                 self._shown = key
             else:
                 # Drawn on the next frame, as the frame a route is planned on has already spent
@@ -70,9 +70,11 @@ class TrackPreview:
             (origin_x + (left + width) * scale, origin_y + (top + height) * scale),
         )
 
-    def _make(self, pieces: list[Track], device_scale: int) -> None:
-        """Draws the pieces into a picture of the art pixels around them and uploads it."""
+    def _make(self, route: Route, device_scale: int) -> None:
+        """Draws the route's pieces into a picture of the art pixels around them and uploads
+        it."""
         self._texture = None
+        pieces = route.pieces
         if not pieces:
             return
         grid = self.world.tile_map.grid
@@ -84,7 +86,8 @@ class TrackPreview:
         width, height = int(np.max(xs)) + reach - left, int(np.max(ys)) + reach - top
         resolution = resolution_for(device_scale, self.world.resolutions)
         try:
-            planned = self.world.planned_track(pieces, left, top, width, height, resolution)
+            area = left, top, width, height, resolution
+            planned = self.world.planned_track(pieces, *area, route.turns)
         except Image.DecompressionBombError, MemoryError:
             return
         pixels = ghost(planned)

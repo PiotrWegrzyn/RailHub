@@ -297,15 +297,19 @@ and shrunk by averaging to as fine as the screen (`railroads.ui.pixel.trains.Fin
     clearings where anything is built, and give way to bare slopes where mountains rise. Their
     trees (`woods`) are sprites like the buildings, broadleaved ones, spruces and palms in three
     sizes, each on its own spot, worked out a chunk at a time as it is drawn. So are the plants of
-    orchards and plantations (`groves`), in even rows inside their fence, the wheat of farms
-    (`wheat`), a sprite of a whole field, or of tufts along its rows where a minor river runs
-    through it, and the bushes, dry grass, boulders and, by the water, palms of the deserts
-    (`drylands`). Single trees stand only out on open land.
+    orchards and plantations (`groves`), in even rows inside their fence, the crops of farms
+    (`crops`), a sprite of a whole field, or of tufts along its rows where a minor river runs
+    through it, the ground farm animals stand on (`farm_lands`), a sprite of all of it, or of
+    clumps up to the banks of such a river, and the bushes, dry grass, boulders and, by the water,
+    palms of the deserts (`drylands`). Single trees stand only out on open land.
     Savanna is drawn like meadow in its own grasses: golden grass, greener damp patches and
-    bare red earth. Every crop but wheat and the ground under groves are worked out at the zoom's
-    full resolution, like the sprites: lit crops in rows over darker furrows, each crop its own
-    plant, and strips of soil under rows of vines, hops, coffee and tea. Deposits show as small signs:
-    sheep grazing wool land, and rocks with a vein of their ore elsewhere.
+    bare red earth. The ground under groves is worked out at the zoom's full resolution, like the
+    sprites, with strips of soil under rows of vines, hops, coffee and tea. Deposits show as small
+    signs: sheep grazing wool land, and rocks with a vein of their ore elsewhere.
+  - **Farmsteads** (`farmsteads`): each stands in the corner at the back of its field, or, where a
+    minor river would run through it there, on the nearest dry ground, with nothing growing under
+    it. Where it is not hot a sugar field grows beet rather than cane, before a farmstead of its
+    own (`art.crops`).
   - **Hills and mountains** (`relief`): raised ground, not sprites. Every point gets a height from
     the map's own heights, with winding ridges and valleys carved into mountains and gentle
     rolling ground on hills. A lone mountain cell still rises to a peak of its own. The picture lifts each point by its height (3.2 times as tall as
@@ -324,15 +328,19 @@ and shrunk by averaging to as fine as the screen (`railroads.ui.pixel.trains.Fin
     as a skyscraper right before it, hides it and the trains behind (`before_trains`). On hills
     and mountains each point of it is lifted with the ground, so it climbs smoothly, and it is
     hidden wherever the raised ground shown in front of it lies further down the map. Through a
-    station it runs straight, level even on hills, past the station's platform.
+    station it runs straight, level even on hills, past the station's platform. Where nothing
+    joins it, it ends short of its cell's edge at a buffer stop (`track_ends`): a small model of
+    blocks in metres, drawn as flat shapes like the rest of the track.
   - **Models** (`models`): trains are small models of boxes, cylinders and roofs, drawn with the
     map's own projection, shaded by the light and outlined.
-  - **Lit scenes** (`art.lit_scene`): ports, fisheries, stations and the big and mega mirror works
-    are whole scenes of models in metres under one sun with its shadows, all but the fisheries
-    after real ones. Mirrors give back the sky and still water what stands round it. A station (`art.stations`) is drawn turned along each of the four ways track runs, its
-    platform apart from what stands on it and from what reaches over the track, such as a
-    footbridge, which trains pass under (`before_trains`). Each level has two or three looks, and
-    the cell a station stands in picks one of them.
+  - **Lit scenes** (`art.lit_scene`): ports, fisheries, stations, the big and mega mirror works
+    and the farmsteads of sugar and hops (`art.lit_farmsteads`) are whole scenes of models in
+    metres under one sun with its shadows, the ports, stations and mirror works after real ones.
+    Mirrors give back the sky and still water what stands round it. A station (`art.stations`)
+    is drawn turned along each of the four ways track runs, its platform apart from what stands
+    on it and from what reaches over the track, such as a footbridge, which trains pass under
+    (`before_trains`). Each level has two or three looks, and the cell a station stands in picks
+    one of them.
   - **Chunks:** the map is drawn in 256-pixel chunks as the view reaches them and kept as textures
     (`world`). Each chunk is put together from the ground, the track (`track_art`) and what stands
     on it (`scenery`); `projection` says where map points land in the picture, and `noise` gives
