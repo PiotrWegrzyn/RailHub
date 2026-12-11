@@ -12,7 +12,15 @@ from railroads.sim.grids import HexGrid
 from railroads.sim.trains import GENERATIONS
 from railroads.ui.iso_camera import LOOKS, GridLook
 from railroads.ui.pixel import trains
-from railroads.ui.pixel.models import SHADES, Model, draw_model, shade, without_fine
+from railroads.ui.pixel.models import (
+    SHADES,
+    Face,
+    Model,
+    corner_counts,
+    draw_model,
+    shade,
+    without_fine,
+)
 from railroads.ui.pixel.projection import PixelProjection
 from railroads.ui.pixel.train_layer import MAX_TEXTURE
 from railroads.ui.pixel.trains import (
@@ -195,6 +203,41 @@ def test_a_coarse_face_stands_in_only_far_out() -> None:
 
     assert blue & colours(far)
     assert not blue & colours(near)
+
+
+@pytest.mark.parametrize(("down", "seen"), [(0, True), (45, True), (59, True), (61, False)])
+def test_an_underside_shows_up_to_where_the_viewer_looks_down_from(down: int, seen: bool) -> None:
+    lean = math.radians(down)
+    out, up = 0.1 * math.sin(lean), 0.1 * math.cos(lean)
+    corners = [(-0.2, -out, 0.3 - up), (0.2, -out, 0.3 - up), (0.2, out, 0.3 + up)]
+    flank = Face([*corners, (-0.2, out, 0.3 + up)], (250, 0, 0), (0.0, up, -out))
+    model = Model()
+    model.box((0.4, 0.5), (0.0, 0.1), (0.0, 0.1), (90, 90, 90))
+    model.faces.append(flank)
+
+    image, _ = draw_model(model, 0.0, projection().matrix, 4.0)
+
+    assert bool(reds(image)) == seen
+
+
+def test_a_normal_leaning_from_the_viewer_to_shade_a_face_does_not_hide_it() -> None:
+    corners = [(-0.2, -0.1, 0.3), (0.2, -0.1, 0.3), (0.2, 0.1, 0.3), (-0.2, 0.1, 0.3)]
+    model = Model()
+    model.box((0.4, 0.5), (0.0, 0.1), (0.0, 0.1), (90, 90, 90))
+    model.faces.append(Face(corners, (250, 0, 0), (0.0, -0.9, 0.44)))
+
+    image, _ = draw_model(model, 0.0, projection().matrix, 4.0)
+
+    assert reds(image)
+
+
+def test_corners_are_counted_in_the_whole_numbers_numpy_repeats_by_on_any_platform() -> None:
+    model = boxed(low_plate)
+
+    counts = corner_counts(model.faces)
+
+    assert counts.dtype == np.intp
+    assert counts.tolist() == [len(face.corners) for face in model.faces]
 
 
 def test_a_model_built_without_fine_details_has_only_the_rest() -> None:

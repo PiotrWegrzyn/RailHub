@@ -32,17 +32,22 @@ from railroads.ui.iso_camera import TILT
 from railroads.ui.pixel import train_parts as parts
 from railroads.ui.pixel.art.painter import Sprite
 from railroads.ui.pixel.models import (
+    EDGE_ON,
     HEIGHT_PER_WIDTH,
     RGB,
     SHADES,
     Face,
     Model,
+    corner_counts,
+    corner_groups,
     decals,
     fine_shades,
     halfway,
     keeping_fine,
     outline_drawing,
     shade,
+    sight_ways,
+    turned_ways,
     without_fine,
 )
 from railroads.ui.pixel.train_scale import COUPLING, SCALE
@@ -1010,8 +1015,7 @@ def _spun(
     it for 1, upright for 2. `outline` is how far along that line each step of it is, and its
     radius there: the skin looks out where the outline runs on and in where it runs back, as
     down a chimney's mouth. `color` may go by the step and by the side round it, and only the
-    `arc` of it seen, in degrees, need be there. Skin leaning under is turned up by two thirds:
-    the picture looks lower than the way faces are left out by, and would show a gap there."""
+    `arc` of it seen, in degrees, need be there."""
     if m.skipping:
         return
     first, last = (math.radians(angle) for angle in arc)
@@ -1028,10 +1032,7 @@ def _spun(
         out, on = (d1 - d0) / size, (r0 - r1) / size
         for k, (one, two) in enumerate(itertools.pairwise(angles)):
             a, b = out * math.cos((one + two) / 2), out * math.sin((one + two) / 2)
-            x, y, up = (on, a, b) if axis == 0 else (a, on, b) if axis == 1 else (a, b, on)
-            up = up / 3 if up < 0 else up
-            length = math.hypot(x, y, up)
-            normal = (x / length, y / length, up / length)
+            normal = (on, a, b) if axis == 0 else (a, on, b) if axis == 1 else (a, b, on)
             ends = ((d0, r0, one), (d0, r0, two), (d1, r1, two), (d1, r1, one))
             tint = color(step, k) if callable(color) else color
             m.faces.append(Face([place(*end) for end in ends], tint, normal))
@@ -13264,20 +13265,6 @@ def _panel_lines(
         parts.plate(m, (u1 - wide, u1), (z0, z1), side, color)
 
 
-def _showing(out: float, up: float) -> tuple[float, float] | None:
-    """How a face turned `out` from an axis and `up` from level is to be turned to show whenever it
-    can be seen, or None if it never can. The map is drawn as from 30 degrees above, but faces count
-    as hidden as if it were seen from 60, which drops the undersides of what flares out, such as a
-    diamond stack's lower cone, and leaves a gap: turned down only a third as far they show just
-    when they should."""
-    if out * HEIGHT_PER_WIDTH + up * TILT <= 0:
-        return None
-    if up < 0:
-        up /= 3
-    size = math.hypot(out, up)
-    return out / size, up / size
-
-
 def _turned_part(
     m: Model,
     u: float,
@@ -13290,7 +13277,7 @@ def _turned_part(
     """A round part as if turned on a lathe, standing at (`u`, `v`): `profile` gives its rings from
     the foot up, each how far out and how high, all in one `color` but the `bands` between two
     rings that are painted apart. Far out it has fewer sides and only the bands big enough to
-    show there."""
+    show there. What turns down too far ever to be seen is left out."""
     if m.skipping:
         return
     apart = bands or {}
@@ -13305,11 +13292,10 @@ def _turned_part(
                     kept = [*kept, ring]
             kept = [*kept, rings[-1]]
         for (r0, z0, paint), (r1, z1, _) in itertools.pairwise(kept):
-            length = math.hypot(r1 - r0, z1 - z0)
-            facing = _showing((z1 - z0) / length, (r0 - r1) / length) if length > 1e-6 else None
-            if facing is None:
+            length = math.hypot(r1 - r0, z1 - z0) or 1.0
+            out, up = (z1 - z0) / length, (r0 - r1) / length
+            if out * HEIGHT_PER_WIDTH + up * TILT <= 0:
                 continue
-            out, up = facing
             for k in range(count):
                 a0, a1 = 2 * math.pi * k / count, 2 * math.pi * (k + 1) / count
                 mid = (a0 + a1) / 2
@@ -13377,8 +13363,6 @@ def _boiler_skin(
                     normal = (1.0 if ra > rb else -1.0, 0.0, 0.0)
                     if ub - ua > 1e-6:
                         c, d = (c0 + c1) / 2, (d0 + d1) / 2
-                        if d < 0:
-                            d /= 3
                         size = math.sqrt(slope * slope + c * c + d * d)
                         normal = (slope / size, c / size, d / size)
                     m.faces.append(Face(corners, paint, normal))
@@ -13562,6 +13546,16 @@ def _hub_star(u: float, v: float, z: float, radius: float) -> list[tuple[float, 
     return corners
 
 
+LOG_BARK: tuple[RGB, ...] = (
+    (112, 82, 62),
+    (94, 70, 56),
+    (128, 94, 68),
+    (104, 80, 66),
+    (86, 66, 54),
+)
+LOG_SAWN: tuple[RGB, ...] = ((206, 164, 118), (186, 144, 100), (214, 176, 132), (170, 132, 94))
+
+
 def _split_log(
     m: Model,
     at: tuple[float, float, float],
@@ -13683,14 +13677,6 @@ SIERRA_ROOF: RGB = (74, 73, 75)
 SIERRA_BOARD: RGB = (56, 55, 56)
 SIERRA_GEAR: RGB = (36, 35, 37)
 SIERRA_ROD: RGB = (190, 192, 194)
-SIERRA_BARK: tuple[RGB, ...] = (
-    (112, 82, 62),
-    (94, 70, 56),
-    (128, 94, 68),
-    (104, 80, 66),
-    (86, 66, 54),
-)
-SIERRA_SAWN: tuple[RGB, ...] = ((206, 164, 118), (186, 144, 100), (214, 176, 132), (170, 132, 94))
 
 
 def _banded_length(
@@ -14346,8 +14332,8 @@ def _yoked_bell(m: Model, u: float, base: float, yoke: RGB, v: float = 0.0) -> N
 class SierraTender:
     """The tender of the Sierra Railway's No. 3 on two arch-bar trucks: a riveted black tank on a
     timber frame, its rim flaring out, with SIERRA RAILROAD in white slab letters inside a white
-    frame, a round water hatch, a lamp, a ladder and the number at its back, and split logs heaped
-    over the oil it really burns, for the cameras."""
+    frame, a round water hatch, a lamp, a ladder and the number at its back, and heaped with coal,
+    which it burned when new; later it burned oil, under split logs for the cameras."""
 
     half: float = 0.26
 
@@ -14516,54 +14502,25 @@ class SierraTender:
         _paint_flat(m, _slab_lettering("SIERRA RAILROAD", 0.0385, 0.8), middle, on, SIERRA_WHITE)
 
     def _load(self, m: Model) -> None:
-        """Split logs heaped over the front of the tank, most of them across it with their pale ends
-        to the sides, others thrown on top anyhow."""
-        base = self.top - 0.002
-        (back, front), w = (-0.11, 0.204), self.tank_half - 0.004
+        """Coal heaped over the front of the tank, highest along its middle, up against the rim."""
+        (back, front), w = (-0.108, 0.206), self.tank_half - 0.004
+
+        def height(u: float, v: float) -> float:
+            mound = max(0.0, math.sin(math.pi * (u - back) / (front - back))) ** 0.45
+            return self.top - 0.006 + 0.05 * mound * (1.0 - 0.72 * (v / w) ** 2)
+
+        spans = [back + (front - back) * k / 6 for k in range(7)]
+        across = [w - 2 * w * k / 6 for k in range(7)]
         with m.coarse():
-            m.box((back, front), (-w, w), (base, base + 0.036), SIERRA_BARK[0])
+            m.loft([(u, [(v, height(u, v)) for v in across]) for u in spans], COAL)
         if not keeping_fine():
             return
-        rows = ((0.009, back + 0.006, front), (0.023, back + 0.014, front - 0.004))
-        rows += ((0.0365, back + 0.04, front - 0.012),)
         with m.fine():
-            dark = (back + 0.012, front - 0.006), (-w + 0.014, w - 0.014), (base, base + 0.024)
-            _boxes_along(m, *dark, WOOD_SHADOW, 0.05)
-            count = 0
-            for layer, (rise, u, last) in enumerate(rows):
-                while u < last:
-                    count += 1
-                    seed = (count * 37 + layer * 11) % 29
-                    size = 0.0084 + 0.003 * (seed % 7) / 6
-                    _split_log(
-                        m,
-                        (u, ((seed * 7) % 9 - 4) * 0.002, base + rise + (seed * 3 % 5) * 0.001),
-                        math.pi / 2 + ((seed * 5) % 11 - 5) * 0.028,
-                        2 * w - 0.016 - 0.022 * (seed % 5) / 4,
-                        size,
-                        math.pi / 2 + ((seed * 11) % 13 - 6) * 0.4,
-                        SIERRA_BARK[seed % len(SIERRA_BARK)],
-                        SIERRA_SAWN[seed % len(SIERRA_SAWN)],
-                    )
-                    u += size * 1.7
-            for k in range(17):
-                seed = (k * 23 + 7) % 31
-                u = back + 0.065 + (front - back - 0.105) * ((k * 7) % 17) / 16
-                v = (((k * 5) % 7) / 6 - 0.5) * 0.085
-                _split_log(
-                    m,
-                    (u, v, base + 0.049 + 0.0028 * (seed % 4) - abs(v) * 0.08),
-                    math.pi / 2 + ((seed * 7) % 13 - 6) * 0.2,
-                    0.075 + 0.03 * (seed % 6) / 5,
-                    0.0085 + 0.0026 * (seed % 5) / 4,
-                    math.pi / 2 + ((seed * 5) % 11 - 5) * 0.5,
-                    SIERRA_BARK[seed % len(SIERRA_BARK)],
-                    SIERRA_SAWN[seed % len(SIERRA_SAWN)],
-                )
+            _heap(m, (back, front), w, height, (24, 12))
 
     def _back(self, m: Model) -> None:
-        """On the bare back of the tank the round water hatch and the oil's smaller one; on its back
-        the number, a ladder and a lamp on its bracket."""
+        """On the bare back of the tank the round water hatch; on its back the number, a ladder and
+        a lamp on its bracket."""
         top, (back, _) = self.top - 0.002, self.tank
         hatch = [(0.0315, top), (0.0315, top + 0.011), (0.029, top + 0.0135), (0.0, top + 0.0145)]
         _turned_part(m, back + 0.058, hatch, SIERRA_SMOKE, sides=20)
@@ -14572,19 +14529,6 @@ class SierraTender:
         pale = shade(SIERRA_SMOKE, 1.35)
         with m.fine():
             m.box((back + 0.056, back + 0.06), (-0.033, 0.033), (top + 0.014, top + 0.0168), pale)
-            small = [(0.012, top), (0.012, top + 0.016), (0.0, top + 0.017)]
-            _turned_part(m, back + 0.1, small, pale, v=-0.05, sides=12)
-            parts.pipe(
-                m,
-                [
-                    (back + 0.1, 0.05, top),
-                    (back + 0.1, 0.05, top + 0.034),
-                    (back + 0.115, 0.05, top + 0.042),
-                ],
-                0.0042,
-                SIERRA_SMOKE,
-                8,
-            )
             on = back - parts.LAYER
             for v in (0.04, 0.0595):
                 stile = [(back - 0.006, v, 0.104), (back - 0.006, v, self.top)]
@@ -15939,8 +15883,8 @@ class EmpireTender:
                         2 * w - 0.004 - 0.01 * (seed % 5) / 4,
                         size,
                         math.pi / 2 + ((seed * 11) % 13 - 6) * 0.4,
-                        SIERRA_BARK[seed % len(SIERRA_BARK)],
-                        SIERRA_SAWN[seed % len(SIERRA_SAWN)],
+                        LOG_BARK[seed % len(LOG_BARK)],
+                        LOG_SAWN[seed % len(LOG_SAWN)],
                     )
                     u += size * 1.82
 
@@ -16330,7 +16274,7 @@ def _coal_rails(m: Model, u: tuple[float, float], half: float, top: float, color
     for side in (1.0, -1.0):
         low, high = side * half, side * (half + out)
         slant = math.hypot(rise, out)
-        normal = (0.0, side * rise / slant, out / slant)
+        normal = (0.0, side * rise / slant, -out / slant)
         corners = [(u0, low, top), (u1, low, top), (u1, high, top + rise), (u0, high, top + rise)]
         m.faces.append(Face(corners, color, normal))
         m.faces.append(Face(corners[::-1], shade(color, 0.7), (0.0, -normal[1], -normal[2])))
@@ -39946,11 +39890,13 @@ def generation_of(look: object) -> int | None:
 @dataclass(frozen=True)
 class _Sight:
     """How models.draw_model sees models on one map projection, worked out the way it does: the
-    plane-to-picture matrix, how many picture pixels tall a cell of height is, the ways to the
-    viewer and to the light, and the empty margins it leaves round a model."""
+    plane-to-picture matrix, how many picture pixels tall a cell of height is, the way to the
+    viewer, the one faces are put in order by (models.sight_ways) and the one to the light, and
+    the empty margins it leaves round a model."""
 
     scale: FloatArray
     up: float
+    eye: FloatArray
     view: FloatArray
     light: FloatArray
     shine: FloatArray
@@ -39960,16 +39906,15 @@ class _Sight:
     @classmethod
     def of(cls, matrix: FloatArray, pixels: float) -> Self:
         scale = matrix * pixels
-        towards = np.linalg.solve(matrix, np.array([0.0, 1.0]))
-        towards = towards / np.hypot(*towards)
         light_plane = np.linalg.solve(matrix, np.array([-1.0, -1.0]))
         light_plane = light_plane / np.hypot(*light_plane)
         pad = max(2, round(2 * pixels))
-        view = np.array([towards[0] * TILT, towards[1] * TILT, HEIGHT_PER_WIDTH])
+        eye, view = sight_ways(matrix)
         light = np.array([*light_plane * 0.6, 0.8])
         return cls(
             scale=scale,
             up=float(np.hypot(*scale[:, 0])) * HEIGHT_PER_WIDTH,
+            eye=eye,
             view=view,
             light=light,
             shine=halfway(light, view),
@@ -39993,11 +39938,12 @@ class _Sight:
 
 @dataclass(frozen=True)
 class _Faces:
-    """A model's faces as arrays: their normals, the corners of all of them one face after
-    another, where each face's corners start and end, each face's colour in every shade, and the
-    faces grouped by how many corners they have."""
+    """A model's faces as arrays: their normals, the ways they are turned (models.turned_ways),
+    the corners of all of them one face after another, where each face's corners start and end,
+    each face's colour in every shade, and the faces grouped by how many corners they have."""
 
     normals: FloatArray
+    ways: FloatArray
     corners: FloatArray
     counts: IntArray
     starts: list[int]
@@ -40013,22 +39959,20 @@ class _Faces:
     @classmethod
     def of(cls, model: Model, fine: bool = False, finest: bool = False) -> Self:
         faces = [face for face in model.faces if face.drawn(fine, finest)]
-        counts = np.array([len(face.corners) for face in faces])
-        starts = np.concatenate([[0], np.cumsum(counts)])
-        groups = []
-        for k in np.unique(counts).tolist():
-            alike = np.flatnonzero(counts == k)
-            groups.append((alike, starts[alike, None] + np.arange(k)))
+        counts = corner_counts(faces)
+        groups = corner_groups(counts)
         shaded = {
             color: [shade(color, level) for level in SHADES]
             for color in {face.color for face in faces}
         }
         corners = np.array([c for face in faces for c in face.corners], dtype=np.float64)
+        normals = np.array([face.normal for face in faces], dtype=np.float64)
         made = cls(
-            normals=np.array([face.normal for face in faces], dtype=np.float64),
+            normals=normals,
+            ways=turned_ways(normals, corners, groups),
             corners=corners,
             counts=counts,
-            starts=starts.tolist(),
+            starts=[0, *np.cumsum(counts).tolist()],
             shades=[shaded[face.color] for face in faces],
             groups=groups,
             decals=decals(faces) if fine else [],
@@ -40064,8 +40008,7 @@ def _picture(faces: _Faces, sight: _Sight, heading: float) -> Sprite:
     same sums in the same order as draw_model works them out one face at a time."""
     cos, sin = math.cos(heading), math.sin(heading)
     normals, corners = _turned(faces.normals, cos, sin), _turned(faces.corners, cos, sin)
-    facing = _along(normals, sight.view)
-    shown = facing > 1e-6
+    shown = _along(_turned(faces.ways, cos, sin), sight.eye) > EDGE_ON
     lit = np.clip(_along(normals, sight.light), 0, 1)
     levels = np.minimum(len(SHADES) - 1, (lit * len(SHADES)).astype(np.int64)).tolist()
     depth = faces.means(_along(corners, sight.view))
@@ -40080,7 +40023,7 @@ def _picture(faces: _Faces, sight: _Sight, heading: float) -> Sprite:
     px, py = (xs - left).tolist(), (ys - top).tolist()
     if faces.colors is not None and faces.lows is not None and faces.polish is not None:
         shine = _along(normals, sight.shine)
-        mirror = 2 * facing * normals[2] - sight.view[2]
+        mirror = 2 * _along(normals, sight.view) * normals[2] - sight.view[2]
         rgbs = fine_shades(
             faces.colors[order],
             lit[order],
