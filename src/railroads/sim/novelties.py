@@ -149,12 +149,15 @@ def _pick(
 
 def _spread(tile_map: TileMap, mask: BoolGrid, steps: int) -> BoolGrid:
     """The cells at most `steps` steps from any cell of the mask."""
-    if not mask.any():
-        return mask
-    rows, cols = tile_map.grid.neighbour_index_grids()
+    beside = np.ravel_multi_index(tile_map.grid.neighbour_index_grids(), mask.shape)
+    beside = beside.reshape(len(beside), -1)
+    spread = mask.ravel().copy()
+    edge = np.flatnonzero(spread)
     for _ in range(steps):
-        mask = mask | mask[rows, cols].any(axis=0)
-    return mask
+        reached = np.unique(beside[:, edge])
+        edge = reached[~spread[reached]]
+        spread[edge] = True
+    return spread.reshape(mask.shape)
 
 
 def _land(tile_map: TileMap) -> BoolGrid:
