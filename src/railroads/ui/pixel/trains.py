@@ -50716,7 +50716,6 @@ COACHES: dict[tuple[str, str | None], str] = {
     ("hst", None): "hst",
     ("impuls", None): "impuls",
     ("budd_rdc", None): "budd_rdc",
-    ("vt98", None): "vt98",
     ("lint", None): "lint",
     ("flirt", None): "flirt",
 }
