@@ -40,7 +40,7 @@ from railroads.ui.pixel.art.homes import (
     _steps,
     _strip,
 )
-from railroads.ui.pixel.art.painter import RGB, Painter, Point, Sprite, shade
+from railroads.ui.pixel.art.painter import RGB, Painter, Point, Sprite, along_hex, shade
 from railroads.ui.pixel.art.parts import METRE, _bar
 
 M = METRE
@@ -1998,7 +1998,7 @@ def _bake_hexagon(half: float = BAKE_HEX_HALF) -> list[tuple[float, float]]:
     for x, y in corners:
         a, b = x / M, 2 * y / M
         out.append(((a + b) / 2, (a - b) / 2))
-    return out
+    return along_hex(out)
 
 
 def _bake_cast(p: Painter, f: Frame, ground: Ground, reach: float, k: float = 0.28) -> None:

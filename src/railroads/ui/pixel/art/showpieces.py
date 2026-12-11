@@ -101,6 +101,7 @@ from railroads.ui.pixel.art.painter import (
     Point,
     Sprite,
     Top,
+    along_hex,
     shade,
 )
 from railroads.ui.pixel.art.parts import (
@@ -1261,7 +1262,7 @@ def _mega_hexagon(half: float = MEGA_HEX_HALF) -> list[tuple[float, float]]:
     for x, y in corners:
         a, b = x / M, 2 * y / M
         out.append(((a + b) / 2, (a - b) / 2))
-    return out
+    return along_hex(out)
 
 
 def _mega_yard(

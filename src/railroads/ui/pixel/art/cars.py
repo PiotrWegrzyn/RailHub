@@ -26,9 +26,18 @@ import numpy as np
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 from railroads.ui.pixel.art import grounds
-from railroads.ui.pixel.art.arms_and_rails import _clip
+from railroads.ui.pixel.art.arms_and_rails import _clip, _towards
 from railroads.ui.pixel.art.homes import Face, Frame, _pane
-from railroads.ui.pixel.art.painter import RGB, Painter, Point, Sprite, fineness, shade
+from railroads.ui.pixel.art.painter import (
+    RGB,
+    Painter,
+    Point,
+    Sprite,
+    along_hex,
+    fineness,
+    shade,
+    turned_back,
+)
 from railroads.ui.pixel.art.parts import METRE, _bar
 
 type CarSpot = tuple[float, float, float]
@@ -86,8 +95,6 @@ CAR_PAINTS: list[tuple[RGB, RGB]] = [
 
 # Where the light comes from: the left, a little towards the viewer and high up.
 CAR_LIGHT: CarSpot = (-0.15, -0.55, 0.82)
-# The way towards the viewer.
-CAR_VIEW: CarSpot = (1.0, -1.0, 1.0)
 # How far a shadow falls along the ground for every metre of height.
 CAR_SHADOW_FALL = (CAR_LIGHT[0] / -CAR_LIGHT[2], CAR_LIGHT[1] / -CAR_LIGHT[2])
 
@@ -95,7 +102,7 @@ CAR_SHADOW_FALL = (CAR_LIGHT[0] / -CAR_LIGHT[2], CAR_LIGHT[1] / -CAR_LIGHT[2])
 def _car_at(u: float, v: float, z: float = 0.0) -> Point:
     """Where a point `u` metres along the lit walls, `v` back along the shaded ones and `z` up
     from the middle of the cell shows in the sprite."""
-    return (u + v) * M, (u - v) * M / 2 - z * M
+    return CAR_SITE.at(u, v, z)
 
 
 def _car_dot(a: CarSpot, b: CarSpot) -> float:
@@ -137,7 +144,7 @@ def _car_faces(
         mid = _car_mean(face)
         if _car_dot(n, (mid[0] - centre[0], mid[1] - centre[1], mid[2] - centre[2])) < 0:
             n = (-n[0], -n[1], -n[2])
-        if _car_dot(n, CAR_VIEW) <= 1e-6:
+        if _car_dot(n, _towards()) <= 1e-6:
             continue
         fill = _car_lit(colour, n)
         p.polygon([_car_at(*q) for q in face], fill, shade(fill, outline) if outline else None)
@@ -148,7 +155,7 @@ def _car_facing(p: Painter, face: list[CarSpot], colour: RGB, outward: CarSpot) 
     n = _car_normal(face)
     if _car_dot(n, outward) < 0:
         n = (-n[0], -n[1], -n[2])
-    if _car_dot(n, CAR_VIEW) <= 1e-6:
+    if _car_dot(n, _towards()) <= 1e-6:
         return
     p.polygon([_car_at(*q) for q in face], _car_lit(colour, n))
 
@@ -198,12 +205,6 @@ def _car_block(
 def _car_flat(p: Painter, points: list[tuple[float, float]], colour: RGB, z: float = 0.0) -> None:
     """A patch lying flat `z` up through `points`."""
     p.polygon([_car_at(u, v, z) for u, v in points], colour)
-
-
-def _car_layer(p: Painter) -> Painter:
-    """A clear canvas the size of `p`'s, its anchor on the same spot."""
-    k = fineness()
-    return Painter(p.image.width / k, p.image.height / k, (p.anchor[0] / k, p.anchor[1] / k))
 
 
 def _car_pixels(p: Painter, points: list[Point]) -> list[Point]:
@@ -302,10 +303,10 @@ def _car_hex(inset: float = 0.0) -> list[tuple[float, float]]:
     """The corners of the cell's hexagon on the ground, `inset` metres in from its edges: back,
     right top, right bottom, front, left bottom and left top."""
     r = CAR_HEX - inset / math.cos(math.pi / 6)
-    return [
+    return along_hex(
         (r * math.cos(math.radians(a)), r * math.sin(math.radians(a)))
         for a in (135, 75, 15, -45, -105, -165)
-    ]
+    )
 
 
 class _CarScene:
@@ -337,7 +338,7 @@ class _CarScene:
     def render(self, p: Painter) -> None:
         for draw in self.grounds:
             draw(p)
-        layer = _car_layer(p)
+        layer = p.layer()
         for draw in self.flats:
             draw(layer)
         _car_merge(p, layer, [_car_at(u, v) for u, v in self.bound])
@@ -454,8 +455,8 @@ def _car_motor(
     def pt(a: float, b: float, h: float) -> Point:
         return _car_at(*w(a, b, h))
 
-    near = 1 if _car_dot(d(0, 1, 0), CAR_VIEW) > 0 else -1
-    front = _car_dot(d(1, 0, 0), CAR_VIEW) > 0
+    near = 1 if _car_dot(d(0, 1, 0), _towards()) > 0 else -1
+    front = _car_dot(d(1, 0, 0), _towards()) > 0
 
     def prism_b(profile: list[tuple[float, float]], b0: float, b1: float, colour: RGB) -> None:
         _car_loft(p, [w(a, b0, h) for a, h in profile], [w(a, b1, h) for a, h in profile], colour)
@@ -728,7 +729,7 @@ def _car_courses(
     every: float = 0.45,
 ) -> None:
     """Faint courses of brickwork on a wall from `s0` to `s1` and `z0` to `z1`."""
-    layer = _car_layer(p)
+    layer = p.layer()
     z = z0 + every
     while z < z1 - 0.05:
         _car_hair(layer, [face.at(s0, z), face.at(s1, z)], face.tone(shade(colour, 0.7)))
@@ -806,7 +807,7 @@ def _car_doorway(
     frame round it and its two planked leaves slid aside."""
     s0, s1 = s - wide / 2, s + wide / 2
     hole = [face.at(s0, 0), face.at(s1, 0), face.at(s1, tall), face.at(s0, tall)]
-    layer = _car_layer(p)
+    layer = p.layer()
     layer.polygon(hole, CAR_INTERIOR)
     du, dv = face.inward()
     g0, g1 = face.ground(s0 - 2), face.ground(s1 + 2)
@@ -1292,7 +1293,7 @@ def _car_stack(
     loft(r * 1.18, z1 - 0.5, z1, shade(colour, 0.85))
     p.polygon([_car_at(u + r * 1.18 * x, v + r * 1.18 * y, z1) for x, y in ring], (48, 46, 46))
     p.polygon([_car_at(u + r * 0.95 * x, v + r * 0.95 * y, z1) for x, y in ring], (22, 20, 20))
-    layer = _car_layer(p)
+    layer = p.layer()
     _car_loft(
         layer,
         [(u + r * x, v + r * y, z1 - 3.0) for x, y in ring],
@@ -1624,8 +1625,8 @@ def _car_lorry(
             p, [w(a, b0, h) for a, h in profile], [w(a, b1, h) for a, h in profile], colour, edge
         )
 
-    near = 1 if _car_dot(d(0, 1, 0), CAR_VIEW) > 0 else -1
-    front = _car_dot(d(1, 0, 0), CAR_VIEW) > 0
+    near = 1 if _car_dot(d(0, 1, 0), _towards()) > 0 else -1
+    front = _car_dot(d(1, 0, 0), _towards()) > 0
     axles = [2.3, -1.9] if load != "cars" else [2.3, -4.6, -5.8]
 
     def wheel(a0: float, side: int) -> None:
@@ -2046,7 +2047,7 @@ def _car_lay(
     py, pxs = np.mgrid[y0:y1, x0:x1].astype(np.float32)
     x = (pxs + 0.5 - ax) / (k * M)
     y = (py + 0.5 - ay) / (k * M)
-    u, v = (x + 2 * y) / 2, (x - 2 * y) / 2
+    u, v = turned_back((x + 2 * y) / 2, (x - 2 * y) / 2)
     rgb, _ = grounds.SURFACES[surface](u, v, seed)
     alpha = np.asarray(part, dtype=np.float32) / 255
     if kerb:
@@ -2168,7 +2169,7 @@ def _car_draw_faces(p: Painter, faces: list, colour: RGB, edge: float | None = N
         n = _car_normal(points)
         if _car_dot(n, outward) < 0:
             n = (-n[0], -n[1], -n[2])
-        if _car_dot(n, CAR_VIEW) <= 1e-6:
+        if _car_dot(n, _towards()) <= 1e-6:
             continue
         fill = _car_lit(colour, n)
         p.polygon([_car_at(*q) for q in points], fill, shade(fill, edge) if edge else None)
@@ -2176,7 +2177,7 @@ def _car_draw_faces(p: Painter, faces: list, colour: RGB, edge: float | None = N
 
 def _car_curve_marks(p: Painter, curve: _CarCurve, seed: int) -> None:
     """The dark bands tyres have worn round a curve's lane, and the gutter along its inside."""
-    layer = _car_layer(p)
+    layer = p.layer()
     ts = [curve.a0 + (curve.a1 - curve.a0) * k / 24 for k in range(25)]
     for share, wide in ((0.32, 0.12), (0.62, 0.1)):
         lo = curve.r_in + (curve.r_out - curve.r_in) * (share - wide)
@@ -2193,7 +2194,7 @@ def _car_lane_marks(
     p: Painter, u0: float, u1: float, v_in: float, v_out: float, z: float = 0.0
 ) -> None:
     """The dark bands tyres have worn along a straight of a test track."""
-    layer = _car_layer(p)
+    layer = p.layer()
     for share, wide in ((0.32, 0.12), (0.62, 0.1)):
         a = v_in + (v_out - v_in) * (share - wide)
         b = v_in + (v_out - v_in) * (share + wide)

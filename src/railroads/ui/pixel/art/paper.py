@@ -43,7 +43,7 @@ from railroads.ui.pixel.art.homes import (
     _strip,
 )
 from railroads.ui.pixel.art.luxury_houses import _lux_horse, _lux_wheel
-from railroads.ui.pixel.art.painter import RGB, Painter, Point, Sprite, shade
+from railroads.ui.pixel.art.painter import RGB, Painter, Point, Sprite, along_hex, shade
 from railroads.ui.pixel.art.parts import METRE, _bar
 
 M = METRE
@@ -1914,7 +1914,7 @@ def _paper_hex(inset: float = 0.0) -> list[tuple[float, float]]:
     for x, y in corners:
         a, b = x / M, 2 * y / M
         out.append(((a + b) / 2, (a - b) / 2))
-    return out
+    return along_hex(out)
 
 
 def _paper_willow(p: Painter, f: Frame, u: float, v: float, rng: random.Random) -> None:

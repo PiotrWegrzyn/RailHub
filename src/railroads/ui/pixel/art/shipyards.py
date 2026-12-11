@@ -93,14 +93,12 @@ BOLLARD: RGB = (46, 46, 50)
 GLASS: RGB = (70, 86, 104)
 
 
+FRAME = Frame(-(YARD[0] + YARD[1]) / 2 * METRE, (YARD[1] - YARD[0]) / 4 * METRE)
+
+
 def _at(u: float, v: float, z: float = 0.0) -> Point:
     """Where a point of the yard shows on the sprite, the yard's middle at the anchor."""
-    m = METRE
-    cu, cv = u - YARD[0] / 2, v - YARD[1] / 2
-    return (cu + cv) * m, (cu - cv) * m / 2 - z * m
-
-
-FRAME = Frame(*_at(0, 0))
+    return FRAME.at(u, v, z)
 
 
 def _dot(a: Vec, b: Vec) -> float:
@@ -207,7 +205,7 @@ def _cast(p: Painter, points: list[Vec], k: float = 0.32) -> None:
     """The shadow a shape through `points` casts on the yard, away from the light."""
     lu, lv, lz = LIGHT
     ground = [(u - lu / lz * z, v - lv / lz * z) for u, v, z in points]
-    layer = _layer(p)
+    layer = p.layer()
     layer.polygon([_at(u, v) for u, v in _hull2d(ground)], (24, 22, 30))
     layer.image.putalpha(layer.image.getchannel("A").point(lambda a: round(a * k)))
     _lay(p, layer, _shipyard_yard(0.0))
@@ -382,12 +380,6 @@ def _bulwark(p: Painter, side: int, high: float = 1.0) -> None:
             _bar(p, a, b, 0.14 * METRE, shade(HULL_GREY, 1.3))
 
 
-def _layer(p: Painter) -> Painter:
-    """A clear canvas as big as `p`'s, to draw on and lay onto it through a hole (_lay)."""
-    k = fineness()
-    return Painter(p.image.width / k, p.image.height / k, (p.anchor[0] / k, p.anchor[1] / k))
-
-
 def _lay(p: Painter, layer: Painter, hole: list[Point]) -> None:
     """What is drawn on `layer` laid onto `p` only inside `hole`, such as the inside of a hold
     seen through its hatch."""
@@ -407,7 +399,7 @@ def _hold(p: Painter, x0: float, x1: float, half: float) -> None:
     zt = _sheer(x1) + 1.1
     floor = 1.5
     inside = _ship((x0 + x1) / 2, 0, (zt + floor) / 2)
-    hold = _layer(p)
+    hold = p.layer()
     _facet(
         hold,
         [
@@ -920,8 +912,9 @@ def _shipyard_hexagon(inset: float = SHIPYARD_INSET) -> list[Point]:
 def _shipyard_along_u(u: float, z: float = 0.0) -> tuple[float, float, float]:
     """The edge (a, b, c) of the ground beyond `u` along the yard, seen `z` up: a point of the
     sprite lies on the yard's side of it where a x + b y is at least c."""
-    x, y = _at(u, 0, z)
-    return -1.0, -2.0, -(x + 2 * y)
+    (x0, y0), (x1, y1) = _at(u, 0, z), _at(u, 1, z)
+    a, b = y0 - y1, x1 - x0
+    return -a, -b, -(a * x0 + b * y0)
 
 
 def _shipyard_yard(beyond: float = 0.5) -> list[Point]:

@@ -50,7 +50,7 @@ from railroads.ui.pixel.art.homes import (
     _roof_plane,
 )
 from railroads.ui.pixel.art.luxury_houses import _lux_horse, _lux_wheel
-from railroads.ui.pixel.art.painter import RGB, Painter, Point, Sprite, fineness, shade
+from railroads.ui.pixel.art.painter import RGB, Painter, Point, Sprite, along_hex, fineness, shade
 from railroads.ui.pixel.art.parts import METRE, _bar
 from railroads.ui.pixel.noise import noise
 
@@ -1721,7 +1721,7 @@ def _cement_hexagon(half: float = CEMENT_HEX_HALF) -> Ground:
     for x, y in corners:
         a, b = x / M, 2 * y / M
         out.append(((a + b) / 2, (a - b) / 2))
-    return out
+    return along_hex(out)
 
 
 def _cement_clip(shape: Ground, edge: Ground) -> Ground:

@@ -63,7 +63,7 @@ from railroads.ui.pixel.art.aircraft import (
     _air_wing_at,
     _air_within,
 )
-from railroads.ui.pixel.art.painter import RGB, Painter, Point, Sprite, shade
+from railroads.ui.pixel.art.painter import RGB, Painter, Point, Sprite, shade, turned_back
 from railroads.ui.pixel.art.parts import METRE, _bar
 
 M = METRE
@@ -152,13 +152,16 @@ APH_DIGITS = {
 
 
 def _aph_uv(a: float, b: float) -> UV:
-    """The ground (u, v) of the works at (a, b)."""
-    return 22.5 + (a + b) / ROOT2, 22.5 + (a - b) / ROOT2
+    """The ground (u, v) of the works at (a, b), whichever way the works stand turned in their
+    cell (painter.turned_on_ground): the runway keeps running straight across it."""
+    u, v = turned_back((a + b) / ROOT2, (a - b) / ROOT2)
+    return 22.5 + u, 22.5 + v
 
 
 def _aph_ab(u: float, v: float) -> AB:
     """The ground (a, b) of the works at (u, v)."""
-    return (u + v - 45) / ROOT2, (u - v) / ROOT2
+    x, y = AIR_SITE.at(u, v)
+    return x / (ROOT2 * M), 2 * y / (ROOT2 * M)
 
 
 def _aph_at(a: float, b: float, z: float = 0.0) -> Point:
@@ -167,7 +170,7 @@ def _aph_at(a: float, b: float, z: float = 0.0) -> Point:
 
 def _aph_heading(da: float, db: float) -> float:
     """The heading (degrees from u towards v) of the way (da, db)."""
-    du, dv = (da + db) / ROOT2, (da - db) / ROOT2
+    du, dv = turned_back((da + db) / ROOT2, (da - db) / ROOT2)
     return math.degrees(math.atan2(dv, du))
 
 

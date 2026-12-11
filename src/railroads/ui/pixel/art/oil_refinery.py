@@ -38,7 +38,7 @@ from railroads.ui.pixel.art.industry import (
     _oil_sphere,
     _oil_wagon,
 )
-from railroads.ui.pixel.art.painter import RGB, Painter, Point, Sprite, shade
+from railroads.ui.pixel.art.painter import RGB, Painter, Point, Sprite, along_hex, shade
 from railroads.ui.pixel.art.parts import METRE, _bar, _iso, _turned
 
 type Ground = list[tuple[float, float]]
@@ -109,7 +109,7 @@ class _RefSite:
         for x, y in (*corners, (-half, top / 2), (-half, -top / 2)):
             a, b = x / METRE, 2 * y / METRE
             out.append(((a + b) / 2 + self.centre[0], (a - b) / 2 + self.centre[1]))
-        return out
+        return along_hex(out, self.centre)
 
     def lay(
         self,

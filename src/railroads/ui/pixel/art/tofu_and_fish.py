@@ -28,7 +28,6 @@ from railroads.ui.pixel.art.aircraft import (
     _air_block,
     _air_cast,
     _air_disc,
-    _air_layer,
     _air_prism,
     _air_show,
     _air_steps,
@@ -70,7 +69,7 @@ def _tf_worn(
     p: Painter, outline: Sequence[tuple[float, float]], surface: str, share: float, seed: int
 ) -> None:
     """The grass over `outline` (u, v) trodden thin, `surface` showing through it by `share`."""
-    layer = _air_layer(p)
+    layer = p.layer()
     lay_ground(layer, AIR_SITE, outline, surface, fray=1.2, seed=seed)
     layer.image.putalpha(layer.image.getchannel("A").point(lambda a: round(a * share)))
     p.image.alpha_composite(layer.image)
