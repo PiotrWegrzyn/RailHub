@@ -10545,6 +10545,16 @@ def _hub_star(u: float, v: float, z: float, radius: float) -> list[tuple[float, 
     return corners
 
 
+LOG_BARK: tuple[RGB, ...] = (
+    (112, 82, 62),
+    (94, 70, 56),
+    (128, 94, 68),
+    (104, 80, 66),
+    (86, 66, 54),
+)
+LOG_SAWN: tuple[RGB, ...] = ((206, 164, 118), (186, 144, 100), (214, 176, 132), (170, 132, 94))
+
+
 def _split_log(
     m: Model,
     at: tuple[float, float, float],
@@ -10666,14 +10676,6 @@ SIERRA_ROOF: RGB = (74, 73, 75)
 SIERRA_BOARD: RGB = (56, 55, 56)
 SIERRA_GEAR: RGB = (36, 35, 37)
 SIERRA_ROD: RGB = (190, 192, 194)
-SIERRA_BARK: tuple[RGB, ...] = (
-    (112, 82, 62),
-    (94, 70, 56),
-    (128, 94, 68),
-    (104, 80, 66),
-    (86, 66, 54),
-)
-SIERRA_SAWN: tuple[RGB, ...] = ((206, 164, 118), (186, 144, 100), (214, 176, 132), (170, 132, 94))
 
 
 def _banded_length(
@@ -11329,8 +11331,8 @@ def _yoked_bell(m: Model, u: float, base: float, yoke: RGB, v: float = 0.0) -> N
 class SierraTender:
     """The tender of the Sierra Railway's No. 3 on two arch-bar trucks: a riveted black tank on a
     timber frame, its rim flaring out, with SIERRA RAILROAD in white slab letters inside a white
-    frame, a round water hatch, a lamp, a ladder and the number at its back, and split logs heaped
-    over the oil it really burns, for the cameras."""
+    frame, a round water hatch, a lamp, a ladder and the number at its back, and heaped with coal,
+    which it burned when new; later it burned oil, under split logs for the cameras."""
 
     half: float = 0.26
 
@@ -11499,54 +11501,25 @@ class SierraTender:
         _paint_flat(m, _slab_lettering("SIERRA RAILROAD", 0.0385, 0.8), middle, on, SIERRA_WHITE)
 
     def _load(self, m: Model) -> None:
-        """Split logs heaped over the front of the tank, most of them across it with their pale ends
-        to the sides, others thrown on top anyhow."""
-        base = self.top - 0.002
-        (back, front), w = (-0.11, 0.204), self.tank_half - 0.004
+        """Coal heaped over the front of the tank, highest along its middle, up against the rim."""
+        (back, front), w = (-0.108, 0.206), self.tank_half - 0.004
+
+        def height(u: float, v: float) -> float:
+            mound = max(0.0, math.sin(math.pi * (u - back) / (front - back))) ** 0.45
+            return self.top - 0.006 + 0.05 * mound * (1.0 - 0.72 * (v / w) ** 2)
+
+        spans = [back + (front - back) * k / 6 for k in range(7)]
+        across = [w - 2 * w * k / 6 for k in range(7)]
         with m.coarse():
-            m.box((back, front), (-w, w), (base, base + 0.036), SIERRA_BARK[0])
+            m.loft([(u, [(v, height(u, v)) for v in across]) for u in spans], COAL)
         if not keeping_fine():
             return
-        rows = ((0.009, back + 0.006, front), (0.023, back + 0.014, front - 0.004))
-        rows += ((0.0365, back + 0.04, front - 0.012),)
         with m.fine():
-            dark = (back + 0.012, front - 0.006), (-w + 0.014, w - 0.014), (base, base + 0.024)
-            _boxes_along(m, *dark, WOOD_SHADOW, 0.05)
-            count = 0
-            for layer, (rise, u, last) in enumerate(rows):
-                while u < last:
-                    count += 1
-                    seed = (count * 37 + layer * 11) % 29
-                    size = 0.0084 + 0.003 * (seed % 7) / 6
-                    _split_log(
-                        m,
-                        (u, ((seed * 7) % 9 - 4) * 0.002, base + rise + (seed * 3 % 5) * 0.001),
-                        math.pi / 2 + ((seed * 5) % 11 - 5) * 0.028,
-                        2 * w - 0.016 - 0.022 * (seed % 5) / 4,
-                        size,
-                        math.pi / 2 + ((seed * 11) % 13 - 6) * 0.4,
-                        SIERRA_BARK[seed % len(SIERRA_BARK)],
-                        SIERRA_SAWN[seed % len(SIERRA_SAWN)],
-                    )
-                    u += size * 1.7
-            for k in range(17):
-                seed = (k * 23 + 7) % 31
-                u = back + 0.065 + (front - back - 0.105) * ((k * 7) % 17) / 16
-                v = (((k * 5) % 7) / 6 - 0.5) * 0.085
-                _split_log(
-                    m,
-                    (u, v, base + 0.049 + 0.0028 * (seed % 4) - abs(v) * 0.08),
-                    math.pi / 2 + ((seed * 7) % 13 - 6) * 0.2,
-                    0.075 + 0.03 * (seed % 6) / 5,
-                    0.0085 + 0.0026 * (seed % 5) / 4,
-                    math.pi / 2 + ((seed * 5) % 11 - 5) * 0.5,
-                    SIERRA_BARK[seed % len(SIERRA_BARK)],
-                    SIERRA_SAWN[seed % len(SIERRA_SAWN)],
-                )
+            _heap(m, (back, front), w, height, (24, 12))
 
     def _back(self, m: Model) -> None:
-        """On the bare back of the tank the round water hatch and the oil's smaller one; on its back
-        the number, a ladder and a lamp on its bracket."""
+        """On the bare back of the tank the round water hatch; on its back the number, a ladder and
+        a lamp on its bracket."""
         top, (back, _) = self.top - 0.002, self.tank
         hatch = [(0.0315, top), (0.0315, top + 0.011), (0.029, top + 0.0135), (0.0, top + 0.0145)]
         _turned_part(m, back + 0.058, hatch, SIERRA_SMOKE, sides=20)
@@ -11555,19 +11528,6 @@ class SierraTender:
         pale = shade(SIERRA_SMOKE, 1.35)
         with m.fine():
             m.box((back + 0.056, back + 0.06), (-0.033, 0.033), (top + 0.014, top + 0.0168), pale)
-            small = [(0.012, top), (0.012, top + 0.016), (0.0, top + 0.017)]
-            _turned_part(m, back + 0.1, small, pale, v=-0.05, sides=12)
-            parts.pipe(
-                m,
-                [
-                    (back + 0.1, 0.05, top),
-                    (back + 0.1, 0.05, top + 0.034),
-                    (back + 0.115, 0.05, top + 0.042),
-                ],
-                0.0042,
-                SIERRA_SMOKE,
-                8,
-            )
             on = back - parts.LAYER
             for v in (0.04, 0.0595):
                 stile = [(back - 0.006, v, 0.104), (back - 0.006, v, self.top)]
@@ -12922,8 +12882,8 @@ class EmpireTender:
                         2 * w - 0.004 - 0.01 * (seed % 5) / 4,
                         size,
                         math.pi / 2 + ((seed * 11) % 13 - 6) * 0.4,
-                        SIERRA_BARK[seed % len(SIERRA_BARK)],
-                        SIERRA_SAWN[seed % len(SIERRA_SAWN)],
+                        LOG_BARK[seed % len(LOG_BARK)],
+                        LOG_SAWN[seed % len(LOG_SAWN)],
                     )
                     u += size * 1.82
 
