@@ -317,15 +317,16 @@ The ideas every change to the game should follow.
   jumps far from one to the next. This is tuned by hand, not checked by a test.
 - Every engine costs a set amount to run a cell, the same loaded or empty and in every year: no
   fuel market and no fuel bought at stations. What it runs on, coal, wood, diesel fuel, heavy oil or
-  electricity, decides only how far it goes. Later engines that burn fuel cost more a cell, up to
-  twice as much in the seventh era. An electric costs $8 a cell in the fifth era, $10 in
-  the sixth and $12 from the seventh, as its trains grow; its price counts a share of the wires'
-  upkeep too.
+  electricity, decides how far it goes and how long it stands for fuel. From the fifth era on it follows the real
+  engine's power over its speed.
+- An electric costs what a diesel of its day pulling as much would, less its share of the wires'
+  upkeep with five trains on a line of 100 cells, at least $5: wires pay from about the sixth train.
+  Its price counts that share too.
 - An engine that burns fuel stands at every station while it takes it on: a steam engine 5 seconds and
   1 more for each car, a diesel 2 and half a second more. Loading goes on meanwhile. Electrics never
   stand for fuel.
-- Wires cost $500 a cell over single track, and as many times more over double and quadruple track
-  as the track itself.
+- Wires cost $500 a cell over single track and $50 a month to keep, and as many times more over double
+  and quadruple track as the track itself.
 - An engine's pull is a fixed number of tonnes of its own and never grows with the cars: a
   freight engine pulls just a full train of coal in the cars of the era it comes in, so with the
   bigger cars of a later era it no longer manages a full train.
