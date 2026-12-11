@@ -4,7 +4,7 @@ the closest zoom on a sharp screen, and square block ones, which can be painted 
 from functools import cache
 
 from railroads.ui.pixel.models import RGB, Model
-from railroads.ui.pixel.wagon_bodies import CHALK, DOT, on_dots
+from railroads.ui.pixel.wagon_bodies import CHALK, DOT, PEN, on_dots
 from railroads.ui.pixel.wagon_shapes import on_side
 
 type Alphabet = dict[str, str]
@@ -162,7 +162,7 @@ def _letters(
     bold: bool,
 ) -> None:
     (u, z), wide, high = middle, DOT[0] * size, DOT[1] * size
-    thick = (DOT[0] * (size - 1 + bold) + 0.0004, DOT[1] * (size - 1) + 0.0004)
+    thick = (DOT[0] * (size - 1 + bold) + PEN[0], DOT[1] * (size - 1) + PEN[1])
     gap += bold
     long = sum(strokes(letter, block)[0] + gap for letter in text) - gap + bold
     for out in (1.0, -1.0):

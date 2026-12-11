@@ -45,8 +45,8 @@ ALUMINIUM: RGB = (186, 190, 194)
 
 # A pixel of the closest zoom on a sharp screen, up a side and along it.
 ALONG, UP = DOT
-# A stroke a pixel wide: a polygon takes in the pixels its edges lie on.
-HAIR = 0.0004
+# A line a pixel wide, along or up, as the painter takes in the finer pixels its edges lie on.
+HAIR = 0.0039
 
 
 def running_gear(m: Model, e: Era, h: float, paint: RGB = STEEL_FRAME) -> None:

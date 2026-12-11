@@ -19,7 +19,7 @@ from railroads.ui.pixel.classic_wagons import classic_wagon
 from railroads.ui.pixel.early_carriages import carriage, dining_carriage
 from railroads.ui.pixel.early_wagons import CARRIED, early_wagon
 from railroads.ui.pixel.models import RGB, Model
-from railroads.ui.pixel.steel_carriages import maglev_section, steel_carriage, steel_dining
+from railroads.ui.pixel.steel_carriages import steel_carriage, steel_dining
 from railroads.ui.pixel.steel_wagons import steel_wagon
 from railroads.ui.pixel.wagon_eras import ERAS, half_of
 from railroads.ui.pixel.wagon_people import diners as _diners
@@ -36,18 +36,14 @@ __all__ = [
     "car_half",
     "dining",
     "plane_part",
-    "section",
 ]
 
 # Glass with people behind it: the warm dim inside a full coach or a dining car.
 INSIDE: RGB = (86, 70, 60)
 
-# The goods a maglev's sections carry, and the size of a section: half its length, half its width
-# and how high its sides stand, as the maglev's own.
+# The goods a maglev's sections carry, and half a section's length.
 SECTION_GOODS = frozenset({Good.PASSENGERS, Good.MAIL})
 SECTION_HALF = half_of(SECTION_LENGTH)
-SECTION_WIDE = 0.085
-SECTION_TOP = 0.22
 
 # What a plane wagon may carry of the planes it holds, one or the other along a train.
 PLANE_PARTS = ("fuselage", "engines", "wings")
@@ -98,12 +94,4 @@ def dining(generation: int) -> Model:
         dining_carriage if generation <= 2 else classic_dining if generation <= 4 else steel_dining
     )
     build(m, ERAS[generation])
-    return m
-
-
-def section(good: Good | None, full: bool) -> Model:
-    """A car behind a maglev in the maglev's own look, for passengers or mail, or with `good` None
-    a dining one."""
-    m = Model()
-    maglev_section(m, good, full, SECTION_HALF, SECTION_WIDE, SECTION_TOP)
     return m

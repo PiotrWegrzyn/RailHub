@@ -158,7 +158,7 @@ def _mineral_wagon(m: Model, good: Good, full: bool, e: Era, paint: RGB) -> None
                 (-door, door, z0 + 0.008, top - 0.018, dark),
                 (-door + ALONG, door - ALONG, z0 + 0.008 + UP, top - 0.018 - UP, shade(body, 1.05)),
                 (-HAIR, HAIR, z0 + 0.008, top - 0.018, dark),
-                *((u, u + HAIR * 12, z0 + 0.004, z0 + 0.02, IRONWORK) for u in (-door * 0.7, -door * 0.3, door * 0.25, door * 0.65)),
+                *((u, u + ALONG, z0 + 0.004, z0 + 0.02, IRONWORK) for u in (-door * 0.7, -door * 0.3, door * 0.25, door * 0.65)),
             ],
             wide,
             0.0018,

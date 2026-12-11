@@ -13,7 +13,7 @@ from functools import cache
 
 from railroads.sim.goods import Good
 from railroads.ui.pixel.models import RGB, Model, shade
-from railroads.ui.pixel.wagon_bodies import DOT, on_dots
+from railroads.ui.pixel.wagon_bodies import DOT, PEN, on_dots
 from railroads.ui.pixel.wagon_shapes import on_side
 
 type Tints = Mapping[str, RGB]
@@ -98,7 +98,7 @@ def show(
 
 def _strip(m: Model, half: float, z: float, wide: float, color: RGB) -> None:
     for out in (1.0, -1.0):
-        on_side(m, (-half, half), (z, z + 0.0004), out * (wide + 0.0004), out, color)
+        on_side(m, (-half, half), (z, z + PEN[1]), out * (wide + 0.0004), out, color)
 
 
 def _row(
@@ -137,7 +137,7 @@ def picture(
     each side the same way, its top cut off over `most` rows, each dot `size` pixels."""
     (u, low), tall = on_dots(*at, v), thing.size[1]
     wide, high = DOT[0] * size, DOT[1] * size
-    along, up = DOT[0] * (size - 1) + 0.0004, DOT[1] * (size - 1) + 0.0004
+    along, up = DOT[0] * (size - 1) + PEN[0], DOT[1] * (size - 1) + PEN[1]
     for c0, c1, top, r1, letter in patches(thing.drawing):
         r0 = max(top, math.ceil(tall - most))
         if r0 > r1:

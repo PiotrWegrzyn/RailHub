@@ -560,19 +560,20 @@ DIGITS = {
     "W": ("X.X", "X.X", "XXX", "XXX", "X.X"),
     "&": (".X.", "X.X", ".X.", "X.X", ".XX"),
 }
-# How far apart the dots of the numbers painted on a wagon are, along it and up it: a pixel of the
-# closest zoom on a sharp screen.
+# How far apart the dots of the letters painted on a wagon are, along it and up it: a pixel of the
+# closest zoom on a sharp screen; and how wide and tall a dot is painted, short of that pixel, as
+# the painter takes in all the finer ones its edges lie on.
 DOT = (0.0048225309, 0.0055685790)
+PEN = (0.75 * DOT[0], 0.75 * DOT[1])
 # How many pixels of that zoom further down a picture what stands a cell nearer the viewer lies.
 NEARER = 103.68
 
 
 def on_dots(x: float, z: float, v: float) -> tuple[float, float]:
-    """Where to paint something a pixel thick so it fills one row or column of pixels and not two
-    when the car is seen straight from the side: the spot on a side `v` out nearest to `x` along it
-    and `z` up."""
+    """Where to paint a dot so it fills one pixel and no other when the car is seen straight from
+    the side: the spot on a side `v` out nearest to `x` along it and `z` up."""
     along, up = x / DOT[0], z / DOT[1] - abs(v) * NEARER
-    return x + (round(along) + 0.2 - along) * DOT[0], z + (round(up) + 0.2 - up) * DOT[1]
+    return x + (round(along) + 0.1 - along) * DOT[0], z + (round(up) + 0.1 - up) * DOT[1]
 
 
 def number(m: Model, text: str, middle: tuple[float, float], v: float, color: RGB = CHALK) -> None:
@@ -588,9 +589,9 @@ def number(m: Model, text: str, middle: tuple[float, float], v: float, color: RG
                 for r, row in enumerate(DIGITS[letter]):
                     for run in runs(row):
                         a, b = (start + (4 * k + c) * wide for c in run)
-                        span = (a, b + 0.0004) if out > 0 else (-b - 0.0004, -a)
+                        span = (a, b + PEN[0]) if out > 0 else (-b - PEN[0], -a)
                         low = foot + (4 - r) * high
-                        on_side(m, span, (low, low + 0.0004), out * v, out, color)
+                        on_side(m, span, (low, low + PEN[1]), out * v, out, color)
 
 
 def runs(row: str) -> list[tuple[int, int]]:
