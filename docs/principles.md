@@ -410,6 +410,8 @@ The ideas every change to the game should follow.
   every half, none comes up, and laying such track moves one standing there aside.
 - Anything can be demolished, at a price: a house costs little, a factory a lot, and unique
   buildings cannot be removed.
+- The bulldozer clears everything in a cell or, as the player picks, only their track there: then
+  buildings, stations and facilities stay and only the track is paid for.
 
 ## Look
 

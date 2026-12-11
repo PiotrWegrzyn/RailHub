@@ -2,8 +2,8 @@ import numpy as np
 import pytest
 
 from builders import make_game
-from railroads.sim.constructions import Building, BuildingKind, Station
-from railroads.sim.demolition import BULLDOZE_FACTOR
+from railroads.sim.constructions import Building, BuildingKind, Station, Track
+from railroads.sim.demolition import BULLDOZE_FACTOR, BulldozeFilter
 from railroads.sim.finance import STATION_PRICE
 from railroads.sim.routes import plan_route, route_price
 from railroads.sim.trains import Stop
@@ -77,6 +77,37 @@ def test_the_bulldozer_clears_a_cell_for_its_price() -> None:
     assert game.finances.cash == 1_000_000.0 - BULLDOZE_FACTOR * 20_000
     assert not nothing.ok
     assert nothing.message == "Nothing here can be cleared."
+
+
+def test_tracks_only_charges_its_quote_and_raises_no_anger_over_the_building_left() -> None:
+    game = make_game()
+    game.growth.build(Building((5, 5), BuildingKind.HOUSE))
+    game.constructions.build(Track((5, 5), (0, 6)))
+    quote = game.clearing_quote((5, 5), BulldozeFilter.TRACKS)
+
+    done = game.bulldoze((5, 5), BulldozeFilter.TRACKS)
+
+    assert done.ok
+    assert (quote.moved, quote.angering) == (0, 0)
+    assert quote.price is not None
+    assert game.finances.cash == 1_000_000.0 - quote.price
+    assert game.anger.value == 0
+    assert game.constructions.buildings_at((5, 5))
+
+
+def test_tracks_only_says_there_is_no_track_and_that_a_station_keeps_its_own() -> None:
+    game = make_game()
+    game.growth.build(Building((5, 5), BuildingKind.HOUSE))
+    game.build_station((5, 12))
+    cash = game.finances.cash
+
+    house = game.bulldoze((5, 5), BulldozeFilter.TRACKS)
+    station = game.bulldoze((5, 12), BulldozeFilter.TRACKS)
+
+    assert not house.ok and not station.ok
+    assert house.message == "No track to take up here."
+    assert station.message == "No track to take up here: the station keeps its own."
+    assert game.finances.cash == cash
 
 
 def test_a_moved_station_takes_its_trains_and_costs_a_new_one() -> None:

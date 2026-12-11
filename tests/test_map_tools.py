@@ -6,6 +6,7 @@ from screens import gui_context
 from builders import flat_map
 from railroads.sim import routes
 from railroads.sim.constructions import Building, BuildingKind, Constructions, Facility
+from railroads.sim.demolition import BulldozeFilter
 from railroads.sim.game import Game
 from railroads.ui import map_tools
 from railroads.ui.build_menu import Tool
@@ -144,3 +145,23 @@ def test_an_engine_shed_being_put_up_turns_like_a_station_and_cattle_pens_do_not
     pens = view.build.placing_track
 
     assert (shed, pens) == (True, False)
+
+
+def test_the_bulldozer_notes_and_takes_only_the_track_when_set_to_tracks_only(
+    context: None,
+) -> None:
+    view = laying_track()
+    view.tools.click((8, 20))
+    view.growth.build(Building((8, 12), BuildingKind.HOUSE))
+    view.build.choose(Tool.BULLDOZE)
+    view.build.bulldoze_only = BulldozeFilter.TRACKS
+
+    view.tools.update_hover_note((8, 12))
+    before = view.build.hover_note
+    view.tools.click((8, 12))
+    view.tools.update_hover_note((8, 12))
+
+    assert before.startswith("Taking up the track $")
+    assert "taken down" not in before
+    assert view.build.hover_note == "No track to take up here."
+    assert view.constructions.buildings_at((8, 12))
