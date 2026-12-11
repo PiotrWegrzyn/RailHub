@@ -623,6 +623,33 @@ def test_the_ground_of_a_town_cell_lies_under_the_track_through_it(sheet: Sprite
     assert world.scenery.under_track[world.scenery.flat].all()
 
 
+def through(
+    constructions: Constructions, cell: Cell, ends: tuple[int, int], width: TrackWidth
+) -> None:
+    """Lays track this wide through a cell and on into the cells beyond either end of it."""
+    grid = constructions.tile_map.grid
+    constructions.build(Track(cell, ends, width))
+    for point in ends:
+        beyond, entry = grid.track_exit(cell, point)
+        count = len(grid.track_points())
+        constructions.build(Track(beyond, (entry, (entry + count // 2) % count), width))
+
+
+def corners_along(grid: Grid, cell: Cell, point: int) -> list[tuple[int, ...]]:
+    """The places among the corners of each cell beside track running out of `cell` by the corner
+    `point` and on along the edge between them, of the two corners that edge runs between."""
+    beyond, entry = grid.track_exit(cell, point)
+    ends = [np.add(grid.center(*cell), grid.track_points()[point])]
+    ends.append(np.add(grid.center(*beyond), grid.track_points()[entry]))
+    return [
+        tuple(
+            min(range(CELL_SPACE), key=lambda at: math.dist(grid.corners(*beside)[at], end))
+            for end in ends
+        )
+        for beside in grid.track_flanks(cell, point)
+    ]
+
+
 def by_side(
     world: PixelWorld,
     sheet: SpriteSheet,
@@ -651,7 +678,7 @@ def test_the_fences_meeting_where_track_leaves_a_cell_by_a_corner_lie_under_it(
     constructions = Constructions(make_tile_map())
     for _ in range(CELL_SPACE - width):
         constructions.build(Building((10, 4), BuildingKind.HOUSE))
-    constructions.build(Track((10, 4), (3, 9), width))
+    through(constructions, (10, 4), (3, 9), width)
 
     world = PixelWorld(constructions.tile_map, constructions, sheet, *PLAIN_LOOKS[HexGrid])
 
@@ -668,19 +695,19 @@ def test_the_fences_beside_track_running_up_an_edge_lie_under_it_where_it_reache
 ) -> None:
     constructions = Constructions(make_tile_map())
     grid = constructions.tile_map.grid
-    constructions.build(Track((10, 4), (3, 9), width))
+    through(constructions, (10, 4), (3, 9), width)
     beside = grid.track_flanks((10, 4), 9)
     for cell in beside:
         for _ in range(CELL_SPACE):
             constructions.build(Building(cell, BuildingKind.HOUSE))
-    corner = np.add(grid.center(10, 4), grid.track_points()[9])
 
     world = PixelWorld(constructions.tile_map, constructions, sheet, *PLAIN_LOOKS[HexGrid])
 
     fences = by_side(world, sheet, ("fence_",), FENCE_ANCHORS)
-    for cell in beside:
-        on = min(range(CELL_SPACE), key=lambda at: math.dist(grid.corners(*cell)[at], corner))
-        lying = {side: reaching and on in (side, (side + 1) % CELL_SPACE) for side in range(6)}
+    for cell, on in zip(beside, corners_along(grid, (10, 4), 9), strict=True):
+        lying = {
+            side: reaching and bool({side, (side + 1) % CELL_SPACE} & set(on)) for side in range(6)
+        }
         assert fences[cell] == lying
 
 
@@ -689,18 +716,17 @@ def test_a_garden_beside_quadruple_track_running_up_its_edge_lies_under_it_there
 ) -> None:
     constructions = Constructions(make_tile_map())
     grid = constructions.tile_map.grid
-    constructions.build(Track((10, 4), (3, 9), TrackWidth.QUADRUPLE))
+    through(constructions, (10, 4), (3, 9), TrackWidth.QUADRUPLE)
     cell = grid.track_flanks((10, 4), 9)[0]
     constructions.build(Building(cell, BuildingKind.HOUSE))
-    corner = np.add(grid.center(10, 4), grid.track_points()[9])
-    on = min(range(CELL_SPACE), key=lambda at: math.dist(grid.corners(*cell)[at], corner))
+    on = set(corners_along(grid, (10, 4), 9)[0])
 
     world = PixelWorld(constructions.tile_map, constructions, sheet, *PLAIN_LOOKS[HexGrid])
 
     gardens = by_side(world, sheet, ("filler_garden_", "filler_vegetables_"), FILLER_ANCHORS)
     lying = gardens[cell]
     assert len(lying) == CELL_SPACE - 1
-    assert lying == {side: on in (side, (side + 1) % CELL_SPACE) for side in lying}
+    assert lying == {side: bool({side, (side + 1) % CELL_SPACE} & on) for side in lying}
 
 
 @pytest.mark.parametrize("ends", [(0, 6), (2, 8), (4, 10)])
@@ -709,7 +735,7 @@ def test_no_lamp_stands_on_track_crossing_its_street(
 ) -> None:
     constructions = Constructions(make_tile_map())
     grid = constructions.tile_map.grid
-    constructions.build(Track((10, 4), ends))
+    through(constructions, (10, 4), ends, TrackWidth.SINGLE)
     corners = grid.corners(10, 4)
     streets = np.array(
         [
@@ -724,6 +750,28 @@ def test_no_lamp_stands_on_track_crossing_its_street(
     )
 
     assert np.count_nonzero(scenery.sprite == sheet.index("street_lamp")) == CELL_SPACE - 2
+
+
+def test_track_that_nothing_joins_leaves_the_lamps_of_the_street_it_ends_short_of(
+    sheet: SpriteSheet,
+) -> None:
+    constructions = Constructions(make_tile_map())
+    grid = constructions.tile_map.grid
+    constructions.build(Track((10, 4), (0, 6), TrackWidth.QUADRUPLE))
+    corners = grid.corners(10, 4)
+    streets = np.array(
+        [
+            (*start, *end, STREET)
+            for start, end in zip(corners, corners[1:] + corners[:1], strict=True)
+        ]
+    )
+    projection = PixelProjection.of(grid, *PLAIN_LOOKS[HexGrid])
+
+    scenery = Scenery.of(
+        constructions.tile_map, constructions, projection, sheet, {}, None, streets
+    )
+
+    assert np.count_nonzero(scenery.sprite == sheet.index("street_lamp")) == CELL_SPACE
 
 
 def test_buildings_beside_a_bridge_never_stand_on_the_track_climbing_to_it(

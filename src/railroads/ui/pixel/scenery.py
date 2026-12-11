@@ -857,7 +857,7 @@ def _fences_steps(
         for cell in (*(changed or ()), *constructions.every_shed_cell()):
             known.pop(cell, None)
         version = constructions.version
-        on_track = _corners_on_track(constructions)
+        on_track = _corners_on_track(constructions, projection)
         fenced = 0
         for (cell, built), (px, py) in zip(standing, nearest, strict=True):
             corners = on_track.get(cell, NO_CORNERS)
@@ -905,7 +905,9 @@ _FENCED: weakref.WeakKeyDictionary[
 ] = weakref.WeakKeyDictionary()
 
 
-def _corners_on_track(constructions: Constructions) -> dict[Cell, frozenset[int]]:
+def _corners_on_track(
+    constructions: Constructions, projection: PixelProjection
+) -> dict[Cell, frozenset[int]]:
     """The corners of each cell, by their place among Grid.corners, where the ends of its fences
     lie on the bed of track (_on_beds): where track leaves it by a corner, and where track wide
     enough to reach past the road runs along its edge. Found again only once track or stations
@@ -913,11 +915,12 @@ def _corners_on_track(constructions: Constructions) -> dict[Cell, frozenset[int]
 
     def found() -> dict[Cell, frozenset[int]]:
         grid = constructions.tile_map.grid
-        places = np.unique(_beds(constructions)[0])
+        places = np.unique(_beds(constructions, projection)[0])
         rows, cols = np.divmod(places[places >= 0], grid.cols)
         x, y = grid.center(rows[:, None], cols[:, None])
         ends_x, ends_y = np.array([edge_ends(side)[0] for side in range(CELL_SPACE)]).T
-        on = _on_beds(constructions, (x + ends_x).ravel(), (y + ends_y).ravel(), FENCE_STRAYS)
+        ends = (x + ends_x).ravel(), (y + ends_y).ravel()
+        on = _on_beds(constructions, projection, *ends, FENCE_STRAYS)
         corners = on.reshape(-1, CELL_SPACE)
         some = corners.any(axis=1)
         cells = zip(rows[some].tolist(), cols[some].tolist(), strict=True)
@@ -935,13 +938,17 @@ FENCE_STRAYS = 0.5 / PIXEL_CELL_WIDTH
 
 
 def _on_beds(
-    constructions: Constructions, x: FloatArray, y: FloatArray, clear: FloatArray | float = 0.0
+    constructions: Constructions,
+    projection: PixelProjection,
+    x: FloatArray,
+    y: FloatArray,
+    clear: FloatArray | float = 0.0,
 ) -> BoolGrid:
     """Which of these points on the map, by the edges of cells, lie on the bed of track leaving a
     cell there (_beds), or less than `clear` cells off it: within BED_STRAIGHT of the spot it
     leaves by, the way it runs there."""
     grid = constructions.tile_map.grid
-    places, beds = _beds(constructions)
+    places, beds = _beds(constructions, projection)
     rows, cols = grid.cell_on_map(x, y)
     place = np.asarray(rows) * grid.cols + np.asarray(cols)
     first, last = (np.searchsorted(places, place, side) for side in ("left", "right"))
@@ -957,15 +964,18 @@ def _on_beds(
     return found
 
 
-def _beds(constructions: Constructions) -> tuple[IntArray, FloatArray]:
+def _beds(constructions: Constructions, projection: PixelProjection) -> tuple[IntArray, FloatArray]:
     """The bed of track where it leaves a cell, for each end of every piece of it and of the track
-    through every station: once for each cell that meets there, by its place in the map laid out
-    flat and in that order, as the spot on the map it runs out by, the way it runs there and how
-    far out from its middle it reaches, in cells. Track in tunnels and maglev guideways with no
-    rails under them have none. Found again only once track or stations changed."""
+    through every station that other track or a station joins, as track that nothing joins ends
+    short of the cell's edge (TrackArt.ends_at): once for each cell that meets there, by its place
+    in the map laid out flat and in that order, as the spot on the map it runs out by, the way it
+    runs there and how far out from its middle it reaches, in cells. Track in tunnels and maglev
+    guideways with no rails under them have none. Found again only once track or stations
+    changed."""
 
     def found() -> tuple[IntArray, FloatArray]:
         grid = constructions.tile_map.grid
+        art = TrackArt(constructions.tile_map, constructions, projection)
         running = [
             piece for piece in constructions.track() if piece.bed != TrackBed.TUNNEL and piece.rails
         ]
@@ -977,6 +987,7 @@ def _beds(constructions: Constructions) -> tuple[IntArray, FloatArray]:
             (*piece.cell, point, BANK / 2 * TRACK_SIZE + track_spread(piece))
             for piece in running
             for point in piece.ends
+            if not art.ends_at(piece, point)
         ]
         rows, cols, points, reach = np.array(ends, dtype=np.float64).reshape(-1, 4).T
         leaving = points.astype(np.int64)
@@ -1120,7 +1131,8 @@ def _kerbside(
     things = np.array(placed, dtype=np.int64).reshape(-1, 3)
     px, py, sprites = things.T
     clear = ~_in_houses(constructions, projection, levels, px, py)
-    clear &= ~_on_beds(constructions, *projection.to_plane(px, py), _half_long(sheet)[sprites])
+    reach = _half_long(sheet)[sprites]
+    clear &= ~_on_beds(constructions, projection, *projection.to_plane(px, py), reach)
     px, py, sprites = things[clear].T
     return px, py, sprites, py.astype(np.float64)
 
@@ -1422,7 +1434,7 @@ def _fillers(
     if len(_FILLED) > FILLED_KEPT:
         _FILLED.clear()
     placed: list[_Filler] = []
-    on_track = _corners_on_track(constructions)
+    on_track = _corners_on_track(constructions, projection)
     for cell, kinds in (cell_sixths(constructions) if plots is None else plots).items():
         corners = on_track.get(cell, NO_CORNERS)
         key = (looks, cell, tuple(kinds), corners)
