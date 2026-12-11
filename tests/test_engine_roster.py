@@ -499,7 +499,7 @@ def test_an_express_tells_it_takes_only_passengers_and_has_a_dining_car() -> Non
     summary = engine_summary(ENGINES["shinkansen"])
 
     assert "210 km/h" in summary
-    assert "Costs $12.00 a cell to run, on electricity" in summary
+    assert "Costs $15.10 a cell to run, on electricity" in summary
     assert "As far as the wires go" in summary
     assert "7 coaches and a dining car" in summary
     assert "Passengers and mail only, 2 times the fare" in summary
