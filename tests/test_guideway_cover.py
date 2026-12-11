@@ -115,7 +115,7 @@ def test_a_maglev_over_quadruple_track_rides_a_beam_of_its_guideway(lane: int) -
     assert way is not None
     path = way[0]
     halfway = sum(math.dist(a, b) for a, b in itertools.pairwise(path)) / 2
-    train = Train("Test", path=path, along=halfway, engine="maglev")
+    train = Train("Test", path=path, along=halfway, engine="transrapid")
 
     into, _, _, ys, _ = Lanes(track.guideways()).line(train, {None: lane}).points
 

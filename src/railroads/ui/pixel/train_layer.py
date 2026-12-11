@@ -562,8 +562,8 @@ class TrainLayer:
     ) -> list[tuple[object, float]]:
         """Each part of the train and how far its middle is behind the train's front, in cells:
         its engine in the look `pulled`, or else in its train's own (engine_look), its tender, the
-        further sections of an engine of several in its engine's look, each car of the generation
-        it is built as, behind a maglev in the maglev's look, and last the second engine at its
+        further sections of an engine of several in its engine's look, each car behind it
+        (Train.behind) of the generation it is built as, behind a maglev in the maglev's look, and last the second engine at its
         back if it has one, in its engine's look too. They reach back as far as the train is long
         (Train.length)."""
         model = ENGINES[train.engine]
@@ -579,7 +579,7 @@ class TrainLayer:
             parts.append(((Look.UNIT, *pulled[1:], index), back))
             back += half
         engine = sim_trains.ENGINES[train.engine]
-        for index, car in enumerate(train.cars):
+        for index, car in enumerate(train.behind):
             turn = zlib.crc32(f"{train.name}/{index}".encode())
             look, half = _car_look(car, engine, pulled, turn)
             back += COUPLING + half

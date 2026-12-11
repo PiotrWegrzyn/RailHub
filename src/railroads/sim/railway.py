@@ -126,9 +126,12 @@ if TYPE_CHECKING:
 TRAIN_NAMES = {
     Power.STEAM: "Steam engine",
     Power.DIESEL: "Diesel",
+    Power.TURBINE: "Gas turbine",
     Power.ELECTRIC: "Electric",
     Power.MAGLEV: "Maglev",
 }
+# How many engines of each line the player is shown first, the newest on each kind of track.
+NEWEST_SHOWN = 2
 # How far a train runs in a month, in cells, on flat ground.
 CELLS_PER_MONTH = 48.0
 MAX_LEVEL = 1 + len(LEVEL_PRICES)
@@ -293,8 +296,13 @@ class Railway:
 
     def engines(self) -> list[str]:
         """The engines the player can buy now: those whose supply tile has reached its level
-        (engine_open), but not those a newer one of their line has replaced (Engine.replaces)."""
-        return list(_newest(tuple(name for name in ENGINES if self.engine_open(name))))
+        (engine_open)."""
+        return [name for name in ENGINES if self.engine_open(name)]
+
+    def newest_engines(self) -> list[str]:
+        """Of the engines the player can buy, the NEWEST_SHOWN newest of each line on each kind
+        of track (Engine.outdates), which the player is shown first."""
+        return list(_newest(tuple(self.engines())))
 
     def engine_open(self, name: str) -> bool:
         """Whether an engine is on sale: once its supply tile has reached its level in the boards
@@ -303,8 +311,8 @@ class Railway:
         return boards.of_year(self.year).supply.get(tile, 0) >= level
 
     def can_carry(self, train: Train, cargo: Cargo) -> bool:
-        """Whether a train's engine takes cars of a good: an express takes only passengers and
-        mail, general cars come with the era of GENERAL_CARS_ERA and cars of several freight goods,
+        """Whether a train's engine takes cars of a good: expresses and regional units take
+        only passengers and mail, general cars come with the era of GENERAL_CARS_ERA and cars of several freight goods,
         of any tiles, with MIXED_CARS_ERA, and vehicles only once its cars are of
         a generation that carries them (railroads.sim.trains.VEHICLES)."""
         if isinstance(cargo, Mix):
@@ -317,7 +325,7 @@ class Railway:
             return False
         if isinstance(cargo, Good) and not self.car_capacity(cargo, train.engine):
             return False
-        return not ENGINES[train.engine].express or cargo in TRAVELLERS
+        return not ENGINES[train.engine].travellers_only or cargo in TRAVELLERS
 
     def buy(self, engine: str = FIRST_ENGINE, schedule: Schedule | None = None) -> Train | None:
         """Buys a train with an engine the player can buy, running `schedule` from its first stop
@@ -340,13 +348,13 @@ class Railway:
         return train
 
     def engine_upgrades(self, train: Train) -> list[str]:
-        """The engines a train's engine can be swapped for: those on sale now of its line, newer
-        than it."""
+        """The engines a train's engine can be swapped for: the newest of its line (newest_engines)
+        that are newer than it."""
         engine = ENGINES[train.engine]
         return [
             name
-            for name in self.engines()
-            if ENGINES[name].line == engine.line and ENGINES[name].year > engine.year
+            for name in self.newest_engines()
+            if ENGINES[name].line == engine.line and ENGINES[name].opens[1] > engine.opens[1]
         ]
 
     @staticmethod
@@ -1058,6 +1066,8 @@ class Railway:
             train.status = "Needs two stops"
             train.path, train.shed = [], ""
             return
+        if not train.path or train.shed == IN_SHED:
+            train.refuelling = max(0.0, train.refuelling - months)
         if train.shed == IN_SHED:
             leaving = train.stops[(train.heading - 1) % len(train.stops)]
             if not self._wait_for_load(train, leaving, months):
@@ -1089,6 +1099,9 @@ class Railway:
                     f"Next stop {leg:.0f} cells away; it carries fuel for {engine.tank:.0f}"
                 )
                 self._leave_stuck(train)
+                return
+            if train.refuelling > 0:
+                train.status = f"Taking on fuel at {self.name_of(leaving.cell)}"
                 return
             if months <= 0:
                 train.status = "Sets off once time runs"
@@ -1179,6 +1192,7 @@ class Railway:
             train.takings += worth
             self.schedules.ridden(train, (train.heading - 1) % len(train.stops), train.leg + worth)
             self.calls.arrive(train, stop)
+            train.refuelling = engine.refuel_seconds(len(train.cars)) / SECONDS_PER_MONTH
             train.arrivals += 1
             train.heading = (train.heading + 1) % len(train.stops)
             if train.heading == 1:
@@ -1606,11 +1620,11 @@ class Railway:
 
 @cache
 def _newest(opened: tuple[str, ...]) -> tuple[str, ...]:
-    """The engines none of the others replaces (Engine.replaces)."""
+    """The engines fewer than NEWEST_SHOWN of the others outdate."""
     return tuple(
         name
         for name in opened
-        if not any(ENGINES[newer].replaces(ENGINES[name]) for newer in opened)
+        if sum(ENGINES[newer].outdates(ENGINES[name]) for newer in opened) < NEWEST_SHOWN
     )
 
 

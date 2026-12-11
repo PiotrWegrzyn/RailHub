@@ -23,7 +23,6 @@ from railroads.sim.demolition import (
 )
 from railroads.sim.facilities import REACH as FACILITY_REACH
 from railroads.sim.finance import (
-    ELECTRIC_TRACK_FACTOR,
     ELECTRIC_TRACK_UPKEEP,
     MAGLEV_TRACK_PRICE,
     MAGLEV_TRACK_UPKEEP,
@@ -32,6 +31,7 @@ from railroads.sim.finance import (
     TRACK_UPKEEP,
     TRACK_WIDTH_FACTORS,
     TRACK_WIDTH_UPKEEP_FACTORS,
+    WIRES_PRICE,
 )
 from railroads.sim.grids import Cell, FloatArray, Grid
 from railroads.sim.points import Points
@@ -137,8 +137,8 @@ DETAILS = {
         f"{times(STREAM_FACTOR)} that across a minor river, {dollars(BRIDGE_PRICE)} a wooden "
         f"bridge and more for newer ones, {dollars(TUNNEL_PRICE)} a tunnel; double track "
         f"{TRACK_WIDTH_FACTORS[TrackWidth.DOUBLE]:g} times as much, quadruple "
-        f"{TRACK_WIDTH_FACTORS[TrackWidth.QUADRUPLE]:g} times, and wires "
-        f"{ELECTRIC_TRACK_FACTOR - 1:g} times a single track's price again for each track, a "
+        f"{TRACK_WIDTH_FACTORS[TrackWidth.QUADRUPLE]:g} times, wires over it "
+        f"{dollars(WIRES_PRICE)} a cell more times the same, a "
         f"maglev guideway {dollars(MAGLEV_TRACK_PRICE)} a cell more. Buildings in the way move "
         f"aside, from {dollars(DEMOLITION_PER_POINT[Points.POPULATION])} a house or field, and "
         f"{share_of(ANGER_SURCHARGE)} that again for each point of anger people feel at your "
@@ -205,7 +205,9 @@ WIDTH_BUTTONS = (
 )
 ELECTRIC_TIP = (
     f"Wires over the track for electric engines, once electric engines are on sale: "
-    f"{ELECTRIC_TRACK_FACTOR - 1:g} times a single track's price more for each track, "
+    f"{dollars(WIRES_PRICE)} a cell more on the flat, "
+    f"{TRACK_WIDTH_FACTORS[TrackWidth.DOUBLE]:g} times as much over double track and "
+    f"{TRACK_WIDTH_FACTORS[TrackWidth.QUADRUPLE]:g} times over quadruple, "
     f"{dollars(ELECTRIC_TRACK_UPKEEP)} a month more for each track. Lay it over your track to "
     "electrify that."
 )
