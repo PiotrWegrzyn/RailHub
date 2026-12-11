@@ -1,22 +1,24 @@
 import itertools
 import math
 
+import numpy as np
 import pytest
 
 from builders import flat_map
 from railroads.sim.constructions import Constructions, Track, TrackWidth
+from railroads.sim.goods import Good
 from railroads.sim.growth import Growth
 from railroads.sim.ladders import GrowthRule
 from railroads.sim.railway import Railway
 from railroads.sim.routes import build_station, lay_route, plan_route
-from railroads.sim.trains import Stop, Train
-from railroads.ui.iso_camera import PIXEL_CELL_WIDTH, TILT
+from railroads.sim.trains import Car, Stop, Train
+from railroads.ui.pixel.lanes import Lanes, Stand, lanes_of, stand
 from railroads.ui.pixel.projection import PixelProjection
 from railroads.ui.pixel.track_art import DOUBLE_SPACING, ISLAND_TRACKS, QUADRUPLE_OUTER, TrackArt
-from railroads.ui.pixel.train_layer import Lanes, lanes_of
+from railroads.ui.pixel.train_layer import TrainLayer, _halves
+from railroads.ui.pixel.train_scale import COUPLING, SCALE
 
 WEST, EAST = (6, 3), (6, 20)
-FULL = DOUBLE_SPACING / 2 * PIXEL_CELL_WIDTH * TILT
 
 
 def line(width: TrackWidth) -> tuple[Railway, TrackArt]:
@@ -44,33 +46,41 @@ def halfway(path: list) -> float:
     return sum(math.dist(a, b) for a, b in itertools.pairwise(path)) / 2
 
 
+def ridden(
+    track: TrackArt, path: list, along: float, held: dict | None = None
+) -> tuple[float, float]:
+    """Where on the map the front of a train `along` cells into its path rides."""
+    train = Train("Test", path=path, along=along)
+    into, _, xs, ys, _ = Lanes(track).line(train, held or {None: 0}).points
+    return float(np.interp(along, into, xs)), float(np.interp(along, into, ys))
+
+
 def test_a_train_on_double_track_rides_one_track_half_the_spacing_off_the_middle() -> None:
     railway, track = line(TrackWidth.DOUBLE)
     path = path_of(railway, WEST, EAST)
 
-    shift = Lanes(track).sideways(path, halfway(path))
+    _, y = ridden(track, path, halfway(path))
 
-    assert math.hypot(*shift) == pytest.approx(FULL)
+    assert abs(y - path[0][1]) == pytest.approx(DOUBLE_SPACING / 2)
 
 
 def test_trains_going_opposite_ways_on_double_track_ride_different_tracks() -> None:
     railway, track = line(TrackWidth.DOUBLE)
     east, west = path_of(railway, WEST, EAST), path_of(railway, EAST, WEST)
 
-    eastward = Lanes(track).sideways(east, halfway(east))
-    westward = Lanes(track).sideways(west, halfway(west))
+    _, eastward = ridden(track, east, halfway(east))
+    _, westward = ridden(track, west, halfway(west))
 
-    assert eastward[0] == pytest.approx(-westward[0], abs=0.5)
-    assert eastward[1] == pytest.approx(-westward[1], abs=0.5)
+    assert eastward - east[0][1] == pytest.approx(west[0][1] - westward)
 
 
 def test_a_train_stays_on_the_middle_of_single_track() -> None:
     railway, track = line(TrackWidth.SINGLE)
     path = path_of(railway, WEST, EAST)
 
-    shifts = [Lanes(track).sideways(path, along / 10) for along in range(int(halfway(path) * 20))]
+    ways = [ridden(track, path, along / 10) for along in range(int(halfway(path) * 20))]
 
-    assert all(shift == (0.0, 0.0) for shift in shifts)
+    assert all(y == pytest.approx(path[0][1]) for _, y in ways)
 
 
 def test_the_track_a_train_rides_on_closes_in_where_double_track_runs_into_single() -> None:
@@ -148,9 +158,7 @@ def test_single_track_branching_off_quadruple_track_joins_all_four_of_its_tracks
     )
 
 
-@pytest.mark.parametrize(
-    ("lane", "off"), [(0, FULL), (1, QUADRUPLE_OUTER * PIXEL_CELL_WIDTH * TILT)]
-)
+@pytest.mark.parametrize(("lane", "off"), [(0, DOUBLE_SPACING / 2), (1, QUADRUPLE_OUTER)])
 def test_a_train_on_quadruple_track_rides_the_inner_track_fast_and_the_outer_one_slow(
     lane: int, off: float
 ) -> None:
@@ -158,9 +166,9 @@ def test_a_train_on_quadruple_track_rides_the_inner_track_fast_and_the_outer_one
     path = path_of(railway, WEST, EAST)
     middle = railway.network.cell_at(path[len(path) // 2])
 
-    shift = Lanes(track).sideways(path, halfway(path), {middle: lane})
+    _, y = ridden(track, path, halfway(path), {middle: lane})
 
-    assert math.hypot(*shift) == pytest.approx(off)
+    assert abs(y - path[0][1]) == pytest.approx(off)
 
 
 def test_quadruple_track_closes_its_outer_tracks_onto_the_inner_ones_where_it_meets_double() -> (
@@ -282,13 +290,10 @@ def test_a_train_on_the_outer_track_crosses_over_on_quadruple_track_into_double_
     constructions.build(Track((6, 11), piece.ends, TrackWidth.DOUBLE))
     constructions.build(Track((6, 11), (piece.ends[0], 4), TrackWidth.QUADRUPLE))
     path = path_of(railway, WEST, EAST)
-    lanes = Lanes(track)
 
-    shifts = [
-        lanes.sideways(path, step / 50, {None: 1}) for step in range(int(halfway(path) * 100))
-    ]
+    ways = [ridden(track, path, step / 50, {None: 1}) for step in range(int(halfway(path) * 100))]
 
-    assert max(math.dist(a, b) for a, b in itertools.pairwise(shifts)) < 1.0
+    assert max(math.dist(a, b) for a, b in itertools.pairwise(ways)) < 0.06
 
 
 def test_double_track_branching_off_quadruple_track_can_be_ridden_on_from_its_outer_track() -> None:
@@ -300,7 +305,7 @@ def test_double_track_branching_off_quadruple_track_can_be_ridden_on_from_its_ou
     end = 0.0 if branch.ends[0] == main.ends[0] else 1.0
     outer = track.riding_side(main, 0.0, True, 1)
 
-    found = track.riding_choices(branch, end, end == 0.0, 1)
+    found = track.riding_choices(branch, end == 0.0, 1)
 
     assert found is not None
     assert found[0] == main.ends[0]
@@ -316,10 +321,10 @@ def test_a_piece_ridden_before_the_track_it_branches_off_is_laid_is_ridden_as_a_
     constructions.remove(main)
     branch = Track((6, 11), (main.ends[0], 4), TrackWidth.SINGLE)
     constructions.build(branch)
-    before = track.riding_choices(branch, 0.0, True)
+    before = track.riding_choices(branch, True)
 
     constructions.build(main)
-    after = track.riding_choices(branch, 0.0, True)
+    after = track.riding_choices(branch, True)
 
     assert before is None
     assert after is not None
@@ -357,49 +362,124 @@ def curving_line() -> tuple[list, TrackArt]:
     )
 
 
-def headings(lanes: Lanes, path: list, step: float) -> list[float]:
-    found = []
-    along = 0.0
-    while along < halfway(path) * 2:
-        placed = lanes.placed(path, along)
-        if placed is not None:
-            found.append(math.degrees(math.atan2(placed[1][1], placed[1][0])))
-        along += step
-    return found
+def pulling(path: list, cars: int = 6) -> Train:
+    train = Train("Test", path=path, engine="mixed_diesel")
+    train.cars = [Car(Good.PASSENGERS) for _ in range(cars)]
+    return train
+
+
+def stood(track: TrackArt, train: Train) -> tuple[Stand, np.ndarray]:
+    """Where the parts of a train stand on the rails, and half the length of each."""
+    middles = [middle for _, middle in TrainLayer._parts(train)]
+    halves = np.array(_halves(middles))
+    ridden = Lanes(track).line(train, {None: 0})
+    return stand([ridden], [train.along], [np.array(middles)], [halves]), halves
+
+
+def along_the_way(train: Train, step: float = 0.1) -> list[float]:
+    length = halfway(train.path) * 2
+    return np.arange(train.length + 0.1, length, step).tolist()
 
 
 def test_a_train_turns_smoothly_round_a_curve_instead_of_all_at_once_in_the_middle() -> None:
     path, track = curving_line()
     turns = [abs((a - b + 180) % 360 - 180) for a, b in itertools.pairwise(path_turns(path))]
     assert max(turns) >= 30
+    train = pulling(path, cars=0)
 
-    found = headings(Lanes(track), path, 0.02)
+    found = []
+    for along in along_the_way(train, 0.02):
+        train.along = along
+        held, _ = stood(track, train)
+        dx, dy = (held.ahead - held.behind)[:2, 0]
+        found.append(math.degrees(math.atan2(dy, dx)))
 
     steps = [abs((b - a + 180) % 360 - 180) for a, b in itertools.pairwise(found)]
-    assert max(steps) < 6
+    assert max(steps) < 3
 
 
 def path_turns(path: list) -> list[float]:
     return [math.degrees(math.atan2(b[1] - a[1], b[0] - a[0])) for a, b in itertools.pairwise(path)]
 
 
-def test_a_train_rides_on_the_curve_its_track_is_drawn_along() -> None:
+def test_both_bogies_of_every_car_ride_on_the_curve_its_track_is_drawn_along() -> None:
     path, track = curving_line()
-    lanes = Lanes(track)
-    pieces = {piece.cell: piece for piece in track.constructions.track()}
+    stations = [track.station_piece(cell) for cell in track.constructions.every_station_cell()]
+    pieces = [*track.constructions.track(), *stations]
+    rails = np.concatenate([np.array(track.centre_of(piece)) for piece in pieces])
+    train = pulling(path)
 
     off = []
-    along = 0.0
-    while along < halfway(path) * 2:
-        placed = lanes.placed(path, along)
-        if placed is not None:
-            (x, y), _ = placed
-            row, col = (int(v) for v in track.tile_map.grid.cell_at(x, y))
-            piece = pieces.get((row, col))
-            if piece is not None:
-                line = track.centre_of(piece)
-                off.append(min(math.dist((x, y), point) for point in line))
-        along += 0.05
+    for along in along_the_way(train):
+        train.along = along
+        held, _ = stood(track, train)
+        x, y, _ = np.concatenate((held.ahead, held.behind), axis=1)[:, np.tile(held.out, 2)]
+        off += np.hypot(x[:, None] - rails[:, 0], y[:, None] - rails[:, 1]).min(axis=1).tolist()
 
-    assert off
     assert max(off) < 0.05
+
+
+def test_the_cars_of_a_train_keep_as_far_apart_round_a_bend_as_on_the_straight() -> None:
+    path, track = curving_line()
+    train = pulling(path)
+
+    gaps = []
+    for along in along_the_way(train):
+        train.along = along
+        held, halves = stood(track, train)
+        middles = ((held.ahead + held.behind) / 2)[:2]
+        ways = (held.ahead - held.behind)[:2]
+        ways = ways / np.hypot(*ways) * halves
+        back, front = middles - ways, middles + ways
+        gaps += np.hypot(*(back[:, :-1] - front[:, 1:])).tolist()
+
+    assert min(gaps) == pytest.approx(COUPLING * SCALE, abs=0.003)
+    assert max(gaps) == pytest.approx(COUPLING * SCALE, abs=0.006)
+
+
+def test_the_cars_behind_a_train_setting_off_are_still_inside_its_stop() -> None:
+    railway, track = line(TrackWidth.SINGLE)
+    train = pulling(path_of(railway, WEST, EAST))
+    train.along = 0.6
+
+    held, _ = stood(track, train)
+
+    assert held.out[0]
+    assert not held.out[-1]
+
+
+def coming_out(track: TrackArt, railway: Railway, from_west: bool, cleared: float) -> Stand:
+    """Where the parts of a train stand whose front is just out of its stop, its way on set so
+    far, having come there from the west or from the east it goes back to."""
+    path = path_of(railway, WEST, EAST)
+    x, y = path[0]
+    train = pulling(path)
+    train.came_by = ([(x - 4.0 if from_west else x + 4.0, y), (x, y)], 4.0)
+    train.along, train.cleared = 0.6, cleared
+    return stood(track, train)[0]
+
+
+def test_a_train_coming_out_of_a_stop_the_way_it_came_has_its_cars_on_the_way_it_came_by() -> None:
+    railway, track = line(TrackWidth.SINGLE)
+
+    held = coming_out(track, railway, from_west=True, cleared=10.0)
+
+    assert held.out.all()
+    assert held.ahead[0, -1] < track.tile_map.grid.center(*WEST)[0]
+
+
+def test_a_train_turning_back_in_a_stop_keeps_its_cars_inside_it() -> None:
+    railway, track = line(TrackWidth.SINGLE)
+
+    held = coming_out(track, railway, from_west=False, cleared=10.0)
+
+    assert held.out[0]
+    assert not held.out[-1]
+
+
+def test_a_train_waiting_for_its_way_out_of_a_stop_keeps_its_cars_inside_it() -> None:
+    railway, track = line(TrackWidth.SINGLE)
+
+    held = coming_out(track, railway, from_west=True, cleared=0.0)
+
+    assert not held.out[-1]

@@ -13,7 +13,7 @@ from railroads.ui.pixel import layer as layer_module
 from railroads.ui.pixel.chunk_painter import Painter
 from railroads.ui.pixel.copies import ChunkJob, WorldCopy
 from railroads.ui.pixel.layer import PixelLayer, painter_for
-from railroads.ui.pixel.trains import Look, fine_pictures, page_of
+from railroads.ui.pixel.trains import HEADINGS, Look, fine_pictures, page_of
 from railroads.ui.pixel.web_painter import (
     JOBS_PER_WORKER,
     WorkerPainter,
@@ -502,22 +502,24 @@ def test_a_message_whose_pixels_cant_be_copied_fails_and_the_others_still_come()
     assert taken[1] == {"worker": 1, "kind": "dead"}
 
 
-LOOK_PAGE = ((1.0, 0.0, 0.0, 0.5), (Look.ENGINE, "puffing_billy"), 2, 64)
+LOOK_PAGE = ((1.0, 0.0, 0.0, 0.5), (Look.ENGINE, "puffing_billy"), 2, 64, 0.0)
 
 
-def test_a_worker_draws_a_train_page_as_the_frames_would() -> None:
+@pytest.mark.parametrize("past", [0.0, 1 / 3])
+def test_a_worker_draws_a_train_page_as_the_frames_would(past: float) -> None:
     page = FakePage(1)
     workers = Workers(page)
     page.start(0)
     workers.poll()
-    matrix, look, times, width = LOOK_PAGE
-    workers.ask_page("page", pickle.dumps(LOOK_PAGE))
+    matrix, look, times, width, _ = LOOK_PAGE
+    workers.ask_page("page", pickle.dumps((*LOOK_PAGE[:4], past)))
     page.work(0)
 
     workers.poll()
 
     pixels, spots = workers.pages["page"]  # type: ignore[misc]
-    here, here_spots = page_of(fine_pictures(matrix, look, times), width)
+    headings = [index + past for index in range(HEADINGS)]
+    here, here_spots = page_of(fine_pictures(matrix, look, times, headings), width)
     assert np.array_equal(pixels, here)
     assert spots == here_spots
 
