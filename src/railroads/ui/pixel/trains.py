@@ -54372,6 +54372,40 @@ def _finished(
     return build
 
 
+@dataclass(frozen=True)
+class Shown:
+    """An engine drawn at a scale of its own, shown `times` as big every way from the rails' top
+    under its middle, so it stands as tall over the track as the real one did beside the wagons of
+    its day."""
+
+    engine: BrightonTank | Pannier
+    times: float
+
+    @property
+    def half(self) -> float:
+        return self.engine.half * self.times
+
+    @property
+    def chimney(self) -> tuple[float, float]:
+        u, z = self.engine.chimney
+        return u * self.times, z * self.times
+
+    def model(self) -> Model:
+        m, k = self.engine.model(), self.times
+        m.faces = [
+            replace(face, corners=[(u * k, v * k, z * k) for u, v, z in face.corners])
+            for face in m.faces
+        ]
+        m.footprints = [((a * k, b * k), (c * k, d * k)) for (a, b), (c, d) in m.footprints]
+        return m
+
+
+# How big the tank engines drawn as large as the express engines are shown: the E2 as the 3.81 m
+# from the rails to the top of its chimney that she stood, the 5700 Class as its 3.735 m.
+E2_SHOWN = 0.8353
+PANNIER_SHOWN = 0.8082
+
+
 def _entry(
     engine: Pioneer
     | Novelty
@@ -54432,7 +54466,8 @@ def _entry(
     | Ac6000
     | Et22
     | P5Modified
-    | GasTurbine,
+    | GasTurbine
+    | Shown,
     tender: Tender
     | RamsbottomTender
     | KirtleyTender
@@ -54634,8 +54669,8 @@ ENGINES: dict[str, EngineModel] = {
             trim=(64, 64, 70),
         )
     ),
-    "lbscr_e2": _entry(BrightonTank(), weathered=False),
-    "pannier": _entry(Pannier()),
+    "lbscr_e2": _entry(Shown(BrightonTank(), E2_SHOWN), weathered=False),
+    "pannier": _entry(Shown(Pannier(), PANNIER_SHOWN)),
     "ge44": _entry(GE44()),
     "class08": _entry(Class08()),
     "sm42": replace(
