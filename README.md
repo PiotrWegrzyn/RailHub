@@ -1370,6 +1370,7 @@ are our own.
 | The General | general | 1855 | wood supply level 12 | steam | 90 km/h | 11 s | 4 | $16,000 | $10.20 | 25 cells | [The General, 1855](https://en.wikipedia.org/wiki/The_General_(locomotive)) |
 | LNWR DX Goods | heavy freight | 1858 | coal supply level 12 | steam | 45 km/h | 50 s | 4 | $13,000 | $12.20 | 20 cells | [LNWR DX Goods, 1858](https://en.wikipedia.org/wiki/LNWR_DX_Goods_class) |
 | GNR Stirling Single | express | 1870 | passengers supply level 13 | steam | 135 km/h | 12 s | 4 + dining car | $42,000 | $11.30 | 30 cells | [GNR Stirling 4-2-2, 1870](https://en.wikipedia.org/wiki/GNR_Stirling_4-2-2) |
+| Midland Railway 158A | general | 1866 | coal supply level 14 | steam | 85 km/h | 10.5 s | 4 | $18,000 | $12.00 | 28 cells | [Midland Railway 158A, 1866](https://en.wikipedia.org/wiki/Midland_Railway_156_Class) |
 | V&T No. 13 Empire | heavy freight | 1873 | coal supply level 14 | steam | 60 km/h | 45 s | 5 | $19,000 | $12.60 | 30 cells | [2-6-0 Mogul (V&T No. 13 Empire, 1873)](https://en.wikipedia.org/wiki/2-6-0) |
 | Lehigh Valley Consolidation | heavy freight | 1866 | coal supply level 15 | steam | 65 km/h | 42 s | 6 | $31,000 | $21.80 | 40 cells | [2-8-0 Consolidation, 1866](https://en.wikipedia.org/wiki/2-8-0) |
 | Prussian T 3 | light | 1882 | farming supply level 16 | steam | 40 km/h | 3 s | 3 | $10,000 | $13.70 | 18 cells | [Prussian T 3, 1882](https://en.wikipedia.org/wiki/Prussian_T_3) |
@@ -1477,6 +1478,7 @@ help beside them (`railroads.ui.engine_guide`, with what each kind of engine and
 
 - **Stephenson Planet**, 1830: Robert Stephenson's next step after the Rocket: the cylinders moved to the front, under the smokebox, and the driving wheels to the back. It ran better and lasted longer, and engines were built to its plan for years.
 - **The General**, 1855: The engine with eight wheels and a wood fire that opened up America. In 1862 Union raiders stole the General in Georgia, and its conductor chased them for 87 miles, at first on foot, until it ran out of wood and water.
+- **Midland Railway 158A**, 1866: Matthew Kirtley's engine for the Midland's expresses, built at Derby in 1866, its wheels held in deep frames outside them. Rebuilt later, it worked on into the 1940s, and it is kept at Butterley in the Midland's crimson lake.
 - **Sierra Railway No. 3**, 1891: Built in 1891 and bought by a short line in the hills of California, it became the most filmed locomotive in the world. High Noon and Back to the Future Part III are two of its films.
 - **LNER Flying Scotsman**, 1923: Nigel Gresley's express engine for the line from London to Edinburgh, which it ran without a stop in 1928. In 1934 it became the first steam engine officially timed at 100 miles an hour.
 - **SBB Ae 3/6 II**, 1921: Switzerland has rivers and no coal, so it put up wires early. This engine's motors were too big to fit between the wheels, so they stand up in its body and turn them through rods, like a steam engine's.

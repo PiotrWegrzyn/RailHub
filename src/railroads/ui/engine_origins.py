@@ -37,6 +37,7 @@ ORIGINS: dict[str, tuple[str, str]] = {
     "impuls": ("Newag Impuls, 2012", "Newag_Impuls"),
     "planet": ("Planet, 1830", "Planet_(locomotive)"),
     "general": ("The General, 1855", "The_General_(locomotive)"),
+    "midland_158a": ("Midland Railway 158A, 1866", "Midland_Railway_156_Class"),
     "sierra3": ("Sierra No. 3, 1891", "Sierra_No._3"),
     "flying_scotsman": ("LNER Flying Scotsman, 1923", "LNER_Class_A3_4472_Flying_Scotsman"),
     "ae36": ("SBB Ae 3/6 II, 1921", "SBB_Ae_3/6_series"),
