@@ -13,7 +13,6 @@ import numpy as np
 from railroads.sim.grids import IntArray
 from railroads.ui.biomes import Biome
 from railroads.ui.pixel.ground import Ground
-from railroads.ui.pixel.ground_palette import BARE_PATCHES
 from railroads.ui.pixel.noise import noise, table_hash
 from railroads.ui.pixel.sheet import SpriteSheet
 from railroads.ui.pixel.woods import Trees
@@ -23,6 +22,8 @@ SQUARE = (7.0, 3.6)
 # How likely one is to hold something, on open sand and where the gravel lies thickest, and how
 # much likelier in wet ground right by the water.
 SPARSE, THICK = 0.035, 0.42
+# The gravel lies where noise over BARE_PATCHES[0] cells, seeded by the other, is high.
+BARE_PATCHES = (0.45, 82)
 BY_WATER = 0.3
 # How wet the ground must be (Ground.wet_at) for what grows by the water to grow.
 WET_FROM = 0.12
