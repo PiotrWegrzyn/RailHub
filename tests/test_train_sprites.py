@@ -1,6 +1,7 @@
 import itertools
 import math
 from collections.abc import Callable
+from dataclasses import replace
 
 import numpy as np
 import numpy.typing as npt
@@ -12,30 +13,43 @@ from railroads.sim.grids import HexGrid
 from railroads.sim.trains import GENERATIONS
 from railroads.ui.iso_camera import LOOKS, GridLook
 from railroads.ui.pixel import trains
-from railroads.ui.pixel.models import SHADES, Model, draw_model, shade, without_fine
+from railroads.ui.pixel.art.painter import Sprite
+from railroads.ui.pixel.models import (
+    SHADES,
+    Face,
+    Model,
+    corner_counts,
+    draw_model,
+    shade,
+    without_fine,
+)
 from railroads.ui.pixel.projection import PixelProjection
 from railroads.ui.pixel.train_layer import MAX_TEXTURE
 from railroads.ui.pixel.trains import (
     DETAIL,
+    DRAWN_AT,
     HEADINGS,
     MODELS,
+    PAINTED_FINER,
     SCALE,
+    Drawings,
     GrownTrainSprites,
     Look,
     TrainSprites,
+    _swollen,
     fine_pictures,
     generation_of,
     train_sprites,
 )
-from railroads.ui.pixel.wagons import HOPPERS
+from railroads.ui.pixel.wagon_loads import LOADS
 
 # Between them built of every kind of face: boxes, plates, cylinders lying and standing, slopes,
 # noses, lofts and logs moved across their car. On the tank wagon some faces lie equally far back,
 # so which is painted last hangs on their depths being summed exactly as draw_model sums them.
 EVERY_KIND_OF_FACE = {
     "planet": (Look.ENGINE, "planet"),
-    "express": (Look.ENGINE, "express"),
-    "pacific tender": (Look.TENDER, "pacific"),
+    "lint": (Look.ENGINE, "lint"),
+    "scotsman tender": (Look.TENDER, "flying_scotsman"),
     "logs": (Good.LOGS, True, 2),
     "oil": (Good.OIL, True, 4),
     "tank wagon": (Good.TANKS, True, 5),
@@ -79,7 +93,7 @@ def test_a_car_running_east_is_longer_than_it_is_tall_and_outlined() -> None:
 def test_a_full_coal_car_shows_its_load(generation: int) -> None:
     sprites = train_sprites(tuple(float(v) for v in projection().matrix.ravel()))
 
-    _, load = HOPPERS[Good.COAL]
+    load = LOADS[Good.COAL].color
     coal = {shade(load, level) for level in SHADES}
 
     empty = Image.fromarray(picture(sprites, (Good.COAL, False, generation), 0))
@@ -115,19 +129,120 @@ def test_the_nearest_heading_is_picked() -> None:
     assert east == almost_east
 
 
+def averaged(
+    image: Image.Image, anchor: tuple[int, int], by: int
+) -> tuple[npt.NDArray[np.float64], tuple[int, int]]:
+    """A picture with every `by` by `by` pixels averaged, counted from its anchor, and where the
+    anchor lands."""
+    pixels = np.asarray(image, dtype=np.float64)
+    left, top = -anchor[0] % by, -anchor[1] % by
+    right, bottom = -(pixels.shape[1] + left) % by, -(pixels.shape[0] + top) % by
+    padded = np.pad(pixels, ((top, bottom), (left, right), (0, 0)))
+    blocks = padded.reshape(padded.shape[0] // by, by, padded.shape[1] // by, by, 4)
+    return blocks.mean(axis=(1, 3)), ((anchor[0] + left) // by, (anchor[1] + top) // by)
+
+
+@pytest.mark.parametrize("times", [3, 12])
 @pytest.mark.parametrize("look", EVERY_KIND_OF_FACE.values(), ids=EVERY_KIND_OF_FACE.keys())
-def test_fine_pictures_are_the_pictures_draw_model_draws_fine(look: object) -> None:
+def test_a_close_up_picture_is_what_draw_model_draws_large_shrunk_by_averaging(
+    look: object, times: int
+) -> None:
     matrix = projection().matrix
-    drawn = [
-        draw_model(MODELS[look](), 2 * math.pi * index / HEADINGS, matrix, DETAIL * SCALE * 2, True)
-        for index in (0, 5, 13)
+    model = MODELS[look]()
+    model.faces = [replace(face, finest=False) for face in model.faces]
+    by = DRAWN_AT * PAINTED_FINER // times
+    pixels = DETAIL * SCALE * times * by
+    heading = 2 * math.pi * 5 / HEADINGS
+    large, anchor = draw_model(model, heading, matrix, pixels, fine=True, outline=False)
+    expected, (x, y) = averaged(large, anchor, by)
+    rows, cols = np.nonzero(expected[..., 3] == 255)
+
+    (drawn,) = fine_pictures(tuple(float(v) for v in matrix.ravel()), look, times, (5,))
+
+    shown = np.asarray(drawn.image, dtype=np.float64)[
+        rows + drawn.anchor[1] - y, cols + drawn.anchor[0] - x
+    ]
+    off = np.abs(shown - expected[rows, cols]).max(axis=1)
+    assert len(rows) > 20
+    assert np.quantile(off, 0.99) <= 2
+
+
+def test_every_size_of_a_close_up_picture_is_shrunk_from_one_drawing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    key = tuple(float(v) for v in projection().matrix.ravel())
+    drawn = []
+    draw = trains._picture
+    monkeypatch.setattr(trains, "DRAWINGS", Drawings())
+    monkeypatch.setattr(trains, "_picture", lambda *given: drawn.append(given) or draw(*given))
+
+    sizes = [
+        fine_pictures(key, (Look.ENGINE, "planet"), times, (3,))[0].image.width
+        for times in (2, 6, 9, 12, 24)
     ]
 
-    pictures = fine_pictures(tuple(float(v) for v in matrix.ravel()), look, 2, (0, 5, 13))
+    assert len(drawn) == 1
+    assert sizes == sorted(set(sizes))
 
-    for (image, anchor), sprite in zip(drawn, pictures, strict=True):
-        assert np.array_equal(np.asarray(sprite.image), np.asarray(image))
-        assert sprite.anchor == anchor
+
+@pytest.mark.parametrize("times", [5, 9, 18])
+def test_a_close_up_picture_of_an_odd_size_stands_where_the_others_do(times: int) -> None:
+    key = tuple(float(v) for v in projection().matrix.ravel())
+
+    reaches = []
+    for size in (times, DRAWN_AT):
+        (drawn,) = fine_pictures(key, (Look.ENGINE, "planet"), size, (3,))
+        left, top, right, bottom = drawn.image.getchannel("A").getbbox()
+        x, y = drawn.anchor
+        reaches.append(np.array([left - x, top - y, right - x, bottom - y]) / size)
+
+    odd, even = reaches
+    assert np.abs(odd - even).max() < 2 / times
+
+
+def test_a_line_thinner_than_a_pixel_fades_in_a_small_close_up_picture(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    key = tuple(float(v) for v in projection().matrix.ravel())
+    stripe = ((-0.18, 0.18), (0.2, 0.204), 0.0806, (250, 0, 0))
+    monkeypatch.setitem(MODELS, "striped", lambda: boxed(lambda model: model.panel(*stripe)))
+
+    (small,), (big,) = (fine_pictures(key, "striped", times, (0,)) for times in (2, 24))
+
+    assert reds(big.image)
+    assert not reds(small.image)
+
+
+@pytest.mark.parametrize("width", [1, 2, 3, 6, 12])
+def test_the_ring_round_a_pixel_reaches_as_many_steps_from_it_as_it_is_wide(width: int) -> None:
+    middle = width + 2
+    solid = np.zeros((2 * middle + 1, 2 * middle + 1), dtype=np.uint8)
+    solid[middle, middle] = 255
+
+    ring = _swollen(solid, width)
+
+    rows, cols = np.indices(solid.shape)
+    assert np.array_equal(ring == 255, abs(rows - middle) + abs(cols - middle) <= width)
+
+
+def test_drawings_not_asked_for_lately_are_let_go_past_their_budget(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    noise = np.random.default_rng(1).integers(0, 255, (4, 40, 40, 4), dtype=np.uint8)
+    pictures = [Sprite(Image.fromarray(pixels, "RGBa"), (3, 4)) for pixels in noise]
+    monkeypatch.setattr(trains, "DRAWINGS_BUDGET", int(3.5 * noise[0].size))
+    drawings = Drawings()
+    for name, drawing in zip("abca", (*pictures[:3], pictures[0]), strict=True):
+        drawings.keep(name, drawing)
+
+    drawings.keep("d", pictures[3])
+
+    again = drawings.get("a")
+    assert drawings.get("b") is None
+    assert again is not None
+    assert again.anchor == (3, 4)
+    assert np.array_equal(np.asarray(again.image), noise[0])
+    assert drawings.held <= trains.DRAWINGS_BUDGET
 
 
 def test_fine_pictures_are_as_many_times_as_big_as_the_sheets() -> None:
@@ -197,8 +312,43 @@ def test_a_coarse_face_stands_in_only_far_out() -> None:
     assert not blue & colours(near)
 
 
+@pytest.mark.parametrize(("down", "seen"), [(0, True), (45, True), (59, True), (61, False)])
+def test_an_underside_shows_up_to_where_the_viewer_looks_down_from(down: int, seen: bool) -> None:
+    lean = math.radians(down)
+    out, up = 0.1 * math.sin(lean), 0.1 * math.cos(lean)
+    corners = [(-0.2, -out, 0.3 - up), (0.2, -out, 0.3 - up), (0.2, out, 0.3 + up)]
+    flank = Face([*corners, (-0.2, out, 0.3 + up)], (250, 0, 0), (0.0, up, -out))
+    model = Model()
+    model.box((0.4, 0.5), (0.0, 0.1), (0.0, 0.1), (90, 90, 90))
+    model.faces.append(flank)
+
+    image, _ = draw_model(model, 0.0, projection().matrix, 4.0)
+
+    assert bool(reds(image)) == seen
+
+
+def test_a_normal_leaning_from_the_viewer_to_shade_a_face_does_not_hide_it() -> None:
+    corners = [(-0.2, -0.1, 0.3), (0.2, -0.1, 0.3), (0.2, 0.1, 0.3), (-0.2, 0.1, 0.3)]
+    model = Model()
+    model.box((0.4, 0.5), (0.0, 0.1), (0.0, 0.1), (90, 90, 90))
+    model.faces.append(Face(corners, (250, 0, 0), (0.0, -0.9, 0.44)))
+
+    image, _ = draw_model(model, 0.0, projection().matrix, 4.0)
+
+    assert reds(image)
+
+
+def test_corners_are_counted_in_the_whole_numbers_numpy_repeats_by_on_any_platform() -> None:
+    model = boxed(low_plate)
+
+    counts = corner_counts(model.faces)
+
+    assert counts.dtype == np.intp
+    assert counts.tolist() == [len(face.corners) for face in model.faces]
+
+
 def test_a_model_built_without_fine_details_has_only_the_rest() -> None:
-    make = MODELS[(Look.ENGINE, "pacific")]
+    make = MODELS[(Look.ENGINE, "flying_scotsman")]
     full = make()
 
     with without_fine():
@@ -222,7 +372,7 @@ def test_every_full_car_carries_more_than_a_bare_frame(good: Good) -> None:
         )
 
 
-@pytest.mark.parametrize("look", [(Look.ENGINE, "pacific"), (Look.ENGINE, "heavy_diesel")])
+@pytest.mark.parametrize("look", [(Look.ENGINE, "flying_scotsman"), (Look.ENGINE, "f7")])
 def test_the_finest_details_show_only_at_the_closest_zooms(look: tuple[Look, str]) -> None:
     model = MODELS[look]()
 

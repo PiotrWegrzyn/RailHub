@@ -3,6 +3,7 @@ buildings as dots on top; close up, it is pixel art (see railroads.ui.pixel). Th
 compass and the minimap go over both."""
 
 import math
+import time
 from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import Enum
@@ -189,6 +190,8 @@ class MapView:
             tile_map, maps.world_land() if world is None else world, self._town_cells()
         )
         self._spots_kept: BuildingSpots | None = None
+        # What is left of showing what the last month changed (show_month).
+        self._showing: Steps[None] | None = None
         self._tops_kept: tuple[tuple[int, int], list[tuple[float, float, float]]] | None = None
         self._look = LOOKS[tile_map.grid.kind]
         width, height = tile_map.grid.size()
@@ -551,6 +554,10 @@ class MapView:
         """Moves the trains on by this much of a month."""
         self.game.time_passed(months)
 
+    def trains_roll(self, months: float) -> None:
+        """Moves the trains under way on while a month goes on (Game.trains_roll)."""
+        self.game.trains_roll(months)
+
     def _draw_details(self) -> None:
         if self.selected is None:
             return
@@ -626,18 +633,47 @@ class MapView:
     def month_passed(self, rng: np.random.Generator, date: str = "") -> None:
         """Lets a month of the game pass and shows what changed."""
         finish(self.month_steps(rng, date))
+        self.show_month()
 
     def month_steps(self, rng: np.random.Generator, date: str = "") -> Steps[None]:
-        """month_passed in a few steps, which the app spreads over frames so no frame stalls on
-        the whole month; nothing may change the game between them."""
+        """Lets a month of the game pass in a few steps, which the app spreads over frames so no
+        frame stalls on the whole month; nothing may change the game between them. What it
+        changed is left for show_month, which the trains needn't wait for."""
+        if self._showing is not None:
+            yield from self._showing
+            self._shown()
         month = yield from self.game.month_steps(rng, date)
-        yield
-        changed = month.changed
         if month.summary is not None:
             self.summaries.add(month.summary)
         for headline in month.headlines:
             self.summaries.add(headline)
         self._satisfaction = self.growth.satisfaction()
+        self._showing = self._month_shown(month.changed)
+        self.constructions.before_change = self.show_month
+
+    @property
+    def showing_month(self) -> bool:
+        """Whether some of what the last month changed is still to be shown."""
+        return self._showing is not None
+
+    def show_month(self, seconds: float = math.inf) -> None:
+        """Shows more of what the last month changed, for about this long. Trains may run and
+        time pass before it is all shown; anything built or pulled down has it all shown first."""
+        until = time.perf_counter() + seconds
+        while self._showing is not None:
+            try:
+                next(self._showing)
+            except StopIteration:
+                self._shown()
+            if time.perf_counter() >= until:
+                return
+
+    def _shown(self) -> None:
+        self._showing = None
+        self.constructions.before_change = None
+
+    def _month_shown(self, changed: set[Cell]) -> Steps[None]:
+        """Shows what a month changed, in steps."""
         if self.growth.forests_changed:
             self._ground_version += 1
             self._colors_version += 1
@@ -1277,11 +1313,12 @@ class MapView:
         return self._trains
 
     def _picture_engines(self) -> None:
-        """Has the engines the player runs or can buy pictured before a window shows them."""
+        """Has the engines the player runs or is shown first pictured before a window shows them."""
         railway = self.railway
-        engines = dict.fromkeys([train.engine for train in railway.trains] + railway.engines())
-        density = max(1, round(imgui.get_io().display_framebuffer_scale.x))
-        self._engine_pictures.draw_ahead(engines, density)
+        engines = dict.fromkeys(
+            [train.engine for train in railway.trains] + railway.newest_engines()
+        )
+        self._engine_pictures.draw_ahead(engines)
 
     def _track_preview(self) -> TrackPreview:
         if self._preview is None:
@@ -1349,6 +1386,7 @@ class MapView:
 
     def buildings_changed(self, changed: set[Cell]) -> None:
         """Shows buildings, track and stations that changed outside the monthly growth."""
+        self.show_month()
         self._spots_kept = BuildingSpots.of(self.constructions)
         self.minimap.show_towns(self._town_cells())
         if self.search.open:

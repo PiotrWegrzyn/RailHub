@@ -35,6 +35,10 @@ FINE_CYLINDER_SIDES = 24
 # How much nearer a face drawn later may be counted than one drawn before it at the same pixel,
 # in cells: faces meeting at an edge, or lying flat on one another, show the later one.
 DEPTH_SLACK = 1e-4
+# Below what area, in square cells, a face is a mere line, and from what share turned to the
+# viewer it shows: one seen edge on does not.
+NO_AREA = 1e-12
+EDGE_ON = 1e-6
 # How far up close a body's top edges are rounded over, and in how many steps.
 BODY_ROUND = 0.014
 BODY_ARC = 3
@@ -72,10 +76,11 @@ def without_fine() -> Iterator[None]:
 @dataclass(frozen=True)
 class Face:
     """A flat face of a model; a `fine` one is a small detail drawn only when the model is drawn
-    big enough to show it, a `finest` one only when it is drawn bigger still, at the closest
-    zooms, and a `coarse` one stands in for fine ones when it is not. A `polish`ed one is
-    metal that close up mirrors that share of what is round it, from 0 for paint to 1; one below
-    0 is matte, catching that share less of the highlight paint catches, none at -1."""
+    big enough to show it, a `finest` one only when it is drawn bigger still, as trains are for
+    their close-up pictures, and a `coarse` one stands in for fine ones when it is not. A
+    `polish`ed one is metal that close up mirrors that share of what is round it, from 0 for
+    paint to 1; one below 0 is matte, catching that share less of the highlight paint catches,
+    none at -1."""
 
     corners: list[Vec3]
     color: RGB
@@ -127,7 +132,8 @@ class Model:
 
     @contextmanager
     def finest(self) -> Iterator[None]:
-        """Marks every face added within as a fine detail drawn only at the closest zooms."""
+        """Marks every face added within as a fine detail drawn only in trains' close-up pictures
+        (trains.FinePainter)."""
         start = len(self.faces)
         with self.fine():
             yield
@@ -646,58 +652,75 @@ def _normal(corners: list[Vec3], inside: Vec3) -> Vec3:
     return (float(normal[0]), float(normal[1]), float(normal[2]))
 
 
-# How far out of a flat face a fine detail may lie and still count as lying on it.
+# How far out of a flat face a fine detail may lie and still count as lying on it, and how many of
+# them are looked at together.
 ON_FACE = 0.006
+DECALS_AT_ONCE = 128
 
 
 def decals(faces: list[Face]) -> list[tuple[int, int]]:
     """Each fine detail lying flat on a bigger face, square to an axis, and the face it lies on:
     it is painted straight after that face, however far back the middles of the two lie, so it
     is never hidden under it. Each comes after the face it lies on if that is one of them."""
-    flat: dict[tuple[int, float], list[tuple[int, float, list[float]]]] = {}
-    for index, face in enumerate(faces):
-        axes = [k for k in range(3) if abs(face.normal[k]) > 1 - 1e-9]
-        if not axes:
-            continue
-        axis = axes[0]
-        corners = np.array(face.corners, dtype=np.float64)
-        if np.ptp(corners[:, axis]) > 1e-9:
-            continue
-        side = float(np.sign(face.normal[axis]))
+    if not faces:
+        return []
+    normals = np.array([face.normal for face in faces], dtype=np.float64)
+    corners = np.array([c for face in faces for c in face.corners], dtype=np.float64)
+    counts = corner_counts(faces)
+    starts = np.cumsum(counts) - counts
+    low, high = np.minimum.reduceat(corners, starts), np.maximum.reduceat(corners, starts)
+    each = np.arange(len(faces))
+    square = np.abs(normals) > 1 - 1e-9
+    axes = square.argmax(axis=1)
+    sides = np.sign(normals[each, axes])
+    outs = sides * corners[starts, axes]
+    fine = np.array([face.fine for face in faces])
+    flat = square.any(axis=1) & (high[each, axes] - low[each, axes] <= 1e-9)
+    found: list[tuple[float, float, int, int]] = []
+    for axis, side in itertools.product(range(3), (-1.0, 1.0)):
+        alike = np.flatnonzero(flat & (axes == axis) & (sides == side))
+        alike = alike[np.argsort(outs[alike], kind="stable")]
         others = [k for k in range(3) if k != axis]
-        box = [*corners[:, others].min(axis=0).tolist(), *corners[:, others].max(axis=0).tolist()]
-        flat.setdefault((axis, side), []).append((index, side * float(corners[0, axis]), box))
-    found = []
-    for group in flat.values():
-        outs = np.array([out for _, out, _ in group])
-        by_out = np.argsort(outs, kind="stable")
-        sorted_outs = outs[by_out]
-        for index, out, box in group:
-            if not faces[index].fine:
-                continue
-            area = (box[2] - box[0]) * (box[3] - box[1])
-            best = None
-            low = int(np.searchsorted(sorted_outs, out - ON_FACE - 1e-12, "left"))
-            high = int(np.searchsorted(sorted_outs, out, "right"))
-            for position in sorted(by_out[low:high].tolist()):
-                other, under, around = group[position]
-                if other == index or not 0 <= out - under <= ON_FACE:
-                    continue
-                if (
-                    around[0] > box[0] + 1e-6
-                    or around[1] > box[1] + 1e-6
-                    or around[2] < box[2] - 1e-6
-                    or around[3] < box[3] - 1e-6
-                ):
-                    continue
-                size = (around[2] - around[0]) * (around[3] - around[1])
-                if under == out and size <= area:
-                    continue
-                if best is None or (under, -size) > (best[1], -best[2]):
-                    best = (other, under, size)
-            if best is not None:
-                found.append((out, -area, index, best[0]))
+        found += _lying(alike, outs[alike], low[alike][:, others], high[alike][:, others], fine)
     return [(index, under) for _, _, index, under in sorted(found)]
+
+
+def _lying(
+    alike: npt.NDArray[np.intp],
+    outs: npt.NDArray[np.float64],
+    low: npt.NDArray[np.float64],
+    high: npt.NDArray[np.float64],
+    fine: npt.NDArray[np.bool_],
+) -> Iterator[tuple[float, float, int, int]]:
+    """Among faces `alike`, all looking one way along an axis and ordered by how far `outs` that
+    way they lie, each `fine` one lying on another, from its `low` to its `high` corner: how far
+    out it lies, less how big it is, which it is and the outermost face under it, the smallest of
+    those."""
+    sizes = (high - low).prod(axis=1)
+    details = np.flatnonzero(fine[alike])
+    for k in range(0, len(details), DECALS_AT_ONCE):
+        some = details[k : k + DECALS_AT_ONCE]
+        first = int(np.searchsorted(outs, outs[some[0]] - ON_FACE - 1e-12, "left"))
+        past = int(np.searchsorted(outs, outs[some[-1]], "right"))
+        near = slice(first, past)
+        gaps = outs[some, None] - outs[near]
+        on = (gaps >= 0) & (gaps <= ON_FACE)
+        on &= (low[near] <= low[some, None] + 1e-6).all(axis=2)
+        on &= (high[near] >= high[some, None] - 1e-6).all(axis=2)
+        on &= (gaps != 0) | (sizes[near] > sizes[some, None])
+        on &= alike[near] != alike[some, None]
+        for least in (-outs[near], sizes[near], alike[near]):
+            ranks = np.where(on, least, np.inf)
+            on &= ranks == ranks.min(axis=1, keepdims=True)
+        lies = on.any(axis=1)
+        chosen = alike[near][on.argmax(axis=1)]
+        yield from zip(
+            outs[some][lies].tolist(),
+            (-sizes[some][lies]).tolist(),
+            alike[some][lies].tolist(),
+            chosen[lies].tolist(),
+            strict=True,
+        )
 
 
 def shade(color: RGB, factor: float) -> RGB:
@@ -749,6 +772,58 @@ def halfway(light: npt.NDArray[np.float64], view: npt.NDArray[np.float64]):
     return way / np.linalg.norm(way)
 
 
+def sight_ways(
+    matrix: npt.NDArray[np.float64],
+) -> tuple[npt.NDArray[np.float64], npt.NDArray[np.float64]]:
+    """The way to the viewer over the map drawn with the plane-to-picture `matrix`, 30 degrees
+    above the ground, which tells the faces in sight from those turned away; and the way faces
+    are put in order by and shine at, from 60 degrees above: models are laid out for that order,
+    in which what stands higher is painted later."""
+    # What moves straight down the screen in the plane.
+    towards = np.linalg.solve(matrix, np.array([0.0, 1.0]))
+    x, y = towards / np.hypot(*towards)
+    eye = np.array([x * HEIGHT_PER_WIDTH, y * HEIGHT_PER_WIDTH, TILT])
+    return eye, np.array([x * TILT, y * TILT, HEIGHT_PER_WIDTH])
+
+
+def corner_counts(faces: Sequence[Face]) -> npt.NDArray[np.intp]:
+    """How many corners each face has, in whole numbers as wide as numpy's own indices: 32 bits in
+    the browser, where np.repeat takes no wider ones."""
+    return np.array([len(face.corners) for face in faces], dtype=np.intp)
+
+
+def corner_groups(
+    counts: npt.NDArray[np.intp],
+) -> list[tuple[npt.NDArray[np.intp], npt.NDArray[np.intp]]]:
+    """Faces grouped by how many corners they have, given how many each has: which faces they are,
+    and where the corners of each are among those of all faces, one face after another."""
+    starts = np.cumsum(counts) - counts
+    groups = []
+    for count in np.unique(counts).tolist():
+        alike = np.flatnonzero(counts == count)
+        groups.append((alike, starts[alike, None] + np.arange(count)))
+    return groups
+
+
+def turned_ways(
+    normals: npt.NDArray[np.float64],
+    corners: npt.NDArray[np.float64],
+    groups: list[tuple[npt.NDArray[np.intp], npt.NDArray[np.intp]]],
+) -> npt.NDArray[np.float64]:
+    """Which way faces are turned by their `corners`, grouped by corner_groups, each on the side its
+    normal points to: a normal itself may lean away from that, to shade a round part softly. One
+    without any area, a mere line, is turned the way of its normal."""
+    ways = normals.copy()
+    for alike, at in groups:
+        ring = corners[at] - corners[at[:, :1]]
+        across = np.cross(ring[:, 1:-1], ring[:, 2:]).sum(axis=1)
+        size = np.sqrt((across**2).sum(axis=1))
+        turned = across * np.where((across * normals[alike]).sum(axis=1) < 0, -1.0, 1.0)[:, None]
+        flat = size > NO_AREA
+        ways[alike[flat]] = turned[flat] / size[flat, None]
+    return ways
+
+
 def along(point: Sequence[float], way: npt.NDArray[np.float64]) -> float:
     """How far a point lies along `way`, summed one coordinate after another: `point @ way` goes
     to BLAS, whose sum differs between processors and with where the arrays lie in memory."""
@@ -776,10 +851,7 @@ def draw_model(
     scale = matrix * pixels
     cos, sin = math.cos(heading), math.sin(heading)
     up = float(np.hypot(*scale[:, 0])) * HEIGHT_PER_WIDTH
-    # The way to the viewer in the plane: what moves straight down the screen.
-    towards = np.linalg.solve(matrix, np.array([0.0, 1.0]))
-    towards = towards / np.hypot(*towards)
-    view = np.array([towards[0] * TILT, towards[1] * TILT, HEIGHT_PER_WIDTH])
+    eye, view = sight_ways(matrix)
     light_plane = np.linalg.solve(matrix, np.array(light_from))
     light_plane = light_plane / np.hypot(*light_plane)
     light = np.array([*light_plane * 0.6, 0.8])
@@ -798,12 +870,16 @@ def draw_model(
     for index, under in decals(faces) if fine else []:
         depths[index] = depths[under] + 1e-6
     shine_way = halfway(light, view)
+    ways = turned_ways(
+        np.array([face.normal for face in faces], dtype=np.float64),
+        np.array([c for face in faces for c in face.corners], dtype=np.float64),
+        corner_groups(corner_counts(faces)),
+    )
     drawn = []
-    for face, depth in zip(faces, depths, strict=True):
-        normal = np.array(world(face.normal))
-        facing = along(normal, view)
-        if facing <= 1e-6:
+    for face, way, depth in zip(faces, ways.tolist(), depths, strict=True):
+        if along(world(way), eye) <= EDGE_ON:
             continue
+        normal = np.array(world(face.normal))
         points = [world(c) for c in face.corners]
         lit = float(np.clip(along(normal, light), 0, 1))
         if fine:
@@ -814,7 +890,7 @@ def draw_model(
                 np.array([along(normal, shine_way)]),
                 np.array([low]),
                 np.array([face.polish]),
-                np.array([2 * facing * normal[2] - view[2]]),
+                np.array([2 * along(normal, view) * normal[2] - view[2]]),
             )
             color = (rgb[0], rgb[1], rgb[2])
         else:

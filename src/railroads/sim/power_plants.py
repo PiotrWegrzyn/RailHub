@@ -133,8 +133,9 @@ def _fuel_near(growth: Growth, town: Cell, kind: BuildingKind) -> float:
     reach = flat_within(growth.grid, town, FUEL_REACH).cells
     goods = FITS[PLANT_FUEL[kind]]
     return sum(
-        float(count.ravel()[reach].sum()) * MAKES[maker].get(good, 0.0)
+        float(count.ravel()[reach].sum()) * MAKES[maker][good]
         for maker, count in growth.counts.items()
         if maker in MAKES
         for good in goods
+        if good in MAKES[maker]
     )

@@ -15,13 +15,13 @@ def train(name: str, *cells: Cell, engine: str = "planet") -> Train:
 
 
 def test_a_train_is_called_after_its_engine_and_the_number_it_was_bought_as() -> None:
-    trains = [train("Steam engine 1", (0, 0), (9, 9)), train("Steam engine 2", engine="goods")]
+    trains = [train("Steam engine 1", (0, 0), (9, 9)), train("Steam engine 2", engine="dx_goods")]
 
     titles = train_titles(trains)
 
     assert titles == {
         "Steam engine 1": f"{ENGINES['planet'].title} 1",
-        "Steam engine 2": f"{ENGINES['goods'].title} 2",
+        "Steam engine 2": f"{ENGINES['dx_goods'].title} 2",
     }
 
 
