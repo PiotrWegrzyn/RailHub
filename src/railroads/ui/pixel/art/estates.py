@@ -568,9 +568,10 @@ def orchard() -> Sprite:
     return p.sprite()
 
 
-LIMEWASH: RGB = (244, 240, 230)
+CREAM_WASH: RGB = (240, 224, 190)
+MILKY_COFFEE: RGB = (158, 112, 78)
 COFFEE: RGB = (84, 54, 38)
-PANTILE: RGB = (180, 88, 58)
+COFFEE_TILE: RGB = (124, 84, 60)
 TERRACE_BRICK: RGB = (172, 96, 66)
 CHERRY: RGB = (178, 40, 38)
 DRYING: RGB = (116, 56, 42)
@@ -586,41 +587,29 @@ PULPER: RGB = (58, 88, 72)
 def _planters_house(
     p: Painter, f: Frame, u: float, v: float, rng: random.Random, turn: float = 0.0
 ) -> None:
-    """The planter's house 12 by 7 m, two storeys limewashed white on a fieldstone plinth,
-    every window and door framed in coffee brown, tall windows upstairs opening onto little iron
-    balconies, a double door up two steps under a balcony, a cornice under the eaves and a roof
-    of red pantiles with a round window in its gable."""
+    """The planter's house 12 by 7 m, two storeys washed the cream of milky coffee on a plinth
+    painted coffee brown, its corners, the band between its floors, its cornice and every window
+    and door in the same brown, tall windows upstairs opening onto little iron balconies, a double
+    door up two steps under a balcony and a roof of brown pantiles with a round window in its
+    gable."""
     long, deep, high, rise = 12.0, 7.0, 6.6, 3.0
     g = Frame(*f.at(u, v), f.turn + turn)
     _cast(p, g, (0, long, 0, deep), high + rise * 0.6)
-    lit, side = _hall(p, g, (0, long, 0, deep), 0, high, LIMEWASH)
+    lit, side = _hall(p, g, (0, long, 0, deep), 0, high, CREAM_WASH)
     for face, width in ((lit, long), (side, deep)):
-        _pane(p, face, 0, width, 0, 0.7, (150, 142, 128))
-        for _ in range(int(width * 2.5)):
-            s, z = rng.uniform(0.1, width - 0.5), rng.uniform(0.05, 0.5)
-            _pane(
-                p,
-                face,
-                s,
-                s + rng.uniform(0.25, 0.5),
-                z,
-                z + 0.16,
-                (150, 142, 128),
-                k=rng.choice((0.85, 1.1)),
-            )
-        _ledge(p, face, 0, width, 0.72, 0.08, 0.08, LIMEWASH)
-        for s0, s1 in ((0, 0.35), (width - 0.35, width)):
-            _pane(p, face, s0, s1, 0.7, high, LIMEWASH, k=0.94)
-        _ledge(p, face, -0.05, width + 0.05, 3.55, 0.08, 0.12, LIMEWASH)
-        _ledge(p, face, -0.1, width + 0.1, high, 0.2, 0.3, LIMEWASH)
-        _pane(p, face, 0, width, high - 0.3, high - 0.26, COFFEE, k=0.8)
+        _pane(p, face, 0, width, 0, 0.7, MILKY_COFFEE, k=0.9)
+        _ledge(p, face, 0, width, 0.72, 0.08, 0.08, MILKY_COFFEE)
+        for s0, s1 in ((0, 0.4), (width - 0.4, width)):
+            _pane(p, face, s0, s1, 0.7, high, MILKY_COFFEE)
+        _ledge(p, face, -0.05, width + 0.05, 3.55, 0.08, 0.16, MILKY_COFFEE)
+        _ledge(p, face, -0.1, width + 0.1, high, 0.2, 0.34, MILKY_COFFEE)
     door = 6.0
     for s in (1.5, 3.6, 8.4, 10.5):
-        _casement(p, lit, s, 1.3, 2.9, 1.0, LIMEWASH, COFFEE, bars="transom", shutters=COFFEE)
+        _casement(p, lit, s, 1.3, 2.9, 1.0, CREAM_WASH, COFFEE, bars="transom", shutters=COFFEE)
     for s in (1.5, 3.6, door, 8.4, 10.5):
-        _casement(p, lit, s, 3.9, 5.9, 1.0, LIMEWASH, COFFEE, bars="transom", sill=None)
+        _casement(p, lit, s, 3.9, 5.9, 1.0, CREAM_WASH, COFFEE, bars="transom", sill=None)
         _balcony(p, lit, s, 3.9, 1.5)
-    _door(p, lit, door, 1.5, 0.7, 2.5, LIMEWASH, COFFEE, LIMEWASH, planks=True)
+    _door(p, lit, door, 1.5, 0.7, 2.5, CREAM_WASH, COFFEE, CREAM_WASH, planks=True)
     for k in range(2):
         out = 0.9 - 0.4 * k
         _hall(
@@ -633,8 +622,8 @@ def _planters_house(
             (196, 190, 176),
         )
     for s in (1.6, 5.4):
-        _casement(p, side, s, 1.3, 2.9, 1.0, LIMEWASH, COFFEE, bars="transom", shutters=COFFEE)
-        _casement(p, side, s, 3.9, 5.9, 1.0, LIMEWASH, COFFEE, bars="transom")
+        _casement(p, side, s, 1.3, 2.9, 1.0, CREAM_WASH, COFFEE, bars="transom", shutters=COFFEE)
+        _casement(p, side, s, 3.9, 5.9, 1.0, CREAM_WASH, COFFEE, bars="transom")
 
     def oculus(wall: Wall) -> None:
         _disc(p, wall.face, deep / 2, high + 1.1, 0.5, COFFEE)
@@ -647,14 +636,14 @@ def _planters_house(
         deep,
         high + 0.1,
         rise,
-        PANTILE,
+        COFFEE_TILE,
         "pantile",
-        LIMEWASH,
+        CREAM_WASH,
         rng,
         eave=0.6,
         verge=0.35,
         dress_gable=oculus,
-        board=LIMEWASH,
+        board=MILKY_COFFEE,
     )
     _shadow(p, lit, 0, long, high - 0.9, high - 0.3, 0.3)
 
@@ -842,7 +831,7 @@ def _water_wheel(p: Painter, face: Face, s: float, z: float, radius: float, o: f
 def _pulping_house(
     p: Painter, f: Frame, u: float, v: float, rng: random.Random, turn: float = 0.0
 ) -> None:
-    """The pulping house 5 by 7 m under a roof of red pantiles, open along its side to the yard
+    """The pulping house 5 by 7 m under a roof of brown pantiles, open along its side to the yard
     on coffee-brown posts over the green iron pulper and its hopper heaped with red cherries; on
     its gable an overshot water wheel turned by a wooden flume on trestles from a stone pier the
     water rises in, and a channel carrying the water off under it."""
@@ -889,7 +878,7 @@ def _pulping_house(
         deep,
         high,
         rise,
-        shade(PANTILE, 0.94),
+        shade(COFFEE_TILE, 0.94),
         "pantile",
         shade(COFFEE, 1.2),
         rng,
@@ -948,7 +937,7 @@ def _royal_palm(seed: int) -> Sprite:
 
 def coffee_plantation() -> Sprite:
     """A coffee fazenda round a yard open to its coffee: in the corner the planter's house, two
-    storeys of white limewash framed in coffee brown with iron balconies and a roof of red
+    storeys washed cream and framed in coffee brown with iron balconies and a roof of brown
     pantiles; along the other edge the pulping house, open to the yard over the pulper and its
     hopper of cherries, with a water wheel on its gable turned by a flume on trestles; two brick
     terreiros where the coffee dries in the sun, raked out in long ridges, one before the house

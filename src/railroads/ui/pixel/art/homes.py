@@ -490,27 +490,46 @@ def _edge(points: tuple[tuple[float, float], ...], b: float) -> float:
     return first
 
 
+# How much redder, greener and bluer than the roof's own colour the slates of a heather roof are,
+# as they come out of a quarry of purple slate: plum, violet, blue-grey and the odd green one.
+HEATHER: tuple[tuple[float, float, float], ...] = (
+    (1.0, 1.0, 1.0),
+    (1.1, 0.96, 0.96),
+    (0.95, 0.98, 1.1),
+    (0.9, 1.06, 1.04),
+    (0.94, 1.16, 0.96),
+)
+
+
+def _hued(colour: RGB, by: tuple[float, float, float]) -> RGB:
+    """The colour with its red, green and blue each multiplied by `by`."""
+    r, g, b = (min(255, round(c * k)) for c, k in zip(colour, by, strict=True))
+    return r, g, b
+
+
 def _tiles_on(
     p: Painter, f: Frame, slope: Slope, colour: RGB, cover: str, rng: random.Random
 ) -> None:
     """The courses of a roof's covering on a plane of it: rolls of pantiles, courses of plain
     tiles or slates, or the standing seams of sheet metal, each slate or tile a touch lighter or
-    darker than the next, as weathering leaves them."""
+    darker than the next, as weathering leaves them; heather slates vary in hue too (HEATHER)."""
     across = math.hypot(1, slope.pitch)
     deepest = max(b for _, b in slope.top)
-    course = {"pantile": 0.42, "plain": 0.26, "slate": 0.3}.get(cover)
+    course = {"pantile": 0.42, "plain": 0.26, "slate": 0.3, "heather": 0.3}.get(cover)
     if course is not None:
         step = course / across
-        width = {"pantile": 0.36, "plain": 0.3, "slate": 0.42}[cover]
-        spread = {"pantile": 0.06, "plain": 0.08, "slate": 0.07}[cover]
+        width = {"pantile": 0.36, "plain": 0.3, "slate": 0.42, "heather": 0.42}[cover]
+        spread = {"pantile": 0.06, "plain": 0.08, "slate": 0.07, "heather": 0.1}[cover]
         rows = int(deepest / step)
         for row in range(rows):
             b0, b1 = row * step, (row + 1) * step
             lo, hi = slope.span(b1)
             a = lo + (row % 2) * width / 2
             while a + width <= hi:
-                if rng.random() < 0.45:
+                if cover == "heather" or rng.random() < 0.45:
                     tint = shade(colour, 1 + rng.uniform(-spread, spread))
+                    if cover == "heather":
+                        tint = _hued(tint, rng.choice(HEATHER))
                     corners = [(a, b0), (a + width, b0), (a + width, b1), (a, b1)]
                     p.polygon([f.spot(slope.spot(*c)) for c in corners], tint)
                 a += width
