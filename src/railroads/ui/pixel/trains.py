@@ -48128,12 +48128,16 @@ class GrownTrainSprites:
         if generation is not None and generation not in self._generations:
             self._generations.add(generation)
             self._ahead.extend(other for other in MODELS if generation_of(other) == generation)
-        self._put(look, far_pictures(self._matrix_key, look))
+        pictures = far_pictures(self._matrix_key, look)
+        self.put(look, ((np.asarray(one.image), one.anchor) for one in pictures))
 
-    def _put(self, look: object, pictures: Iterable[Sprite]) -> None:
-        """Puts a look's pictures every way round on the picture."""
-        for index, picture in enumerate(pictures):
-            w, h = picture.image.size
+    def put(
+        self, look: object, pictures: Iterable[tuple[npt.NDArray[np.uint8], tuple[int, int]]]
+    ) -> None:
+        """Puts a look's pictures every way round, each its RGBA pixels and its anchor, on the
+        picture."""
+        for index, (pixels, anchor) in enumerate(pictures):
+            h, w = pixels.shape[:2]
             if self._x + w > SHEET_WIDTH:
                 self._x, self._y, self._row = 0, self._y + self._row + 1, 0
             if self._y + h > len(self.image):
@@ -48142,18 +48146,27 @@ class GrownTrainSprites:
                 )
                 grown[: len(self.image)] = self.image
                 self.image = grown
-            self.image[self._y : self._y + h, self._x : self._x + w] = np.asarray(picture.image)
-            self.places[(look, index)] = (self._x, self._y, w, h, *picture.anchor)
+            self.image[self._y : self._y + h, self._x : self._x + w] = pixels
+            self.places[(look, index)] = (self._x, self._y, w, h, *anchor)
             self._x += w + 1
             self._row = max(self._row, h)
+
+    def next_ahead(self) -> object | None:
+        """The next look to draw ahead that is not drawn yet, for the caller to draw; None once
+        there are none."""
+        while self._ahead:
+            look = self._ahead.popleft()
+            if not self.has(look):
+                return look
+        return None
 
     def draw_ahead(self, until: float) -> None:
         """Draws looks not wanted yet, one picture after another while time.perf_counter() is
         before `until`, going on with a look half drawn from where it was left."""
         while (self._drawing or self._ahead) and time.perf_counter() < until:
             if self._drawing is None:
-                look = self._ahead.popleft()
-                if not self.has(look):
+                look = self.next_ahead()
+                if look is not None:
                     self._drawing = (look, [], far_pictures(self._matrix_key, look))
                 continue
             look, drawn, coming = self._drawing
@@ -48163,4 +48176,4 @@ class GrownTrainSprites:
                 continue
             self._drawing = None
             if not self.has(look):
-                self._put(look, drawn)
+                self.put(look, ((np.asarray(one.image), one.anchor) for one in drawn))

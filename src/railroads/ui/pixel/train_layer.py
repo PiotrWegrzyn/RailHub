@@ -140,6 +140,8 @@ class TrainLayer:
         # a worker could not draw them.
         self._asked: set[PageKey] = set()
         self._local: set[PageKey] = set()
+        # The look a worker is drawing for the sheet before it is wanted.
+        self._ahead: object | None = None
         # Pages being drawn a few pictures a frame: the pictures of each so far, and what paints
         # each look as finely, kept for its next pages, as making its model holds up a frame.
         self._painting: dict[PageKey, list[Sprite]] = {}
@@ -197,7 +199,33 @@ class TrainLayer:
             self._cover(draw_list, railway, under, origin, scale, density)
         self._smoke(draw_list, shown, origin, scale)
         self._draw_between(shown, factor)
-        self.sprites.draw_ahead(self._paging_until)
+        self._draw_ahead()
+
+    def _draw_ahead(self) -> None:
+        """Draws the next look of the sheet before it is wanted, or where the page has workers has
+        one draw it, as building an engine's model takes several frames' time."""
+        workers = page_workers()
+        if workers is None or len(workers.dead) == workers.page.count:
+            self.sprites.draw_ahead(self._paging_until)
+            return
+        if self._ahead is not None:
+            key = ("sheet", self._ahead)
+            if key not in workers.pages:
+                return
+            look, self._ahead = self._ahead, None
+            page = workers.pages.pop(key)
+            if page is not None and not self.sprites.has(look):
+                pixels, spots = page
+                places = [spots[index] for index in range(HEADINGS)]
+                self.sprites.put(
+                    look,
+                    ((pixels[y : y + h, x : x + w], (ax, ay)) for x, y, w, h, ax, ay in places),
+                )
+            return
+        if workers.ready and (look := self.sprites.next_ahead()) is not None:
+            asked = pickle.dumps((self._matrix, look), protocol=pickle.HIGHEST_PROTOCOL)
+            if workers.ask_page(("sheet", look), look, asked):
+                self._ahead = look
 
     def _shown(
         self, railway: Railway, trains: list[Train], origin: tuple[int, int], scale: float
