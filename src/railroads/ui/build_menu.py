@@ -20,6 +20,7 @@ from railroads.sim.demolition import (
     SKYSCRAPER_DEMOLITION,
     STATION_REMOVAL,
     TRACK_REMOVAL_SHARE,
+    BulldozeFilter,
 )
 from railroads.sim.facilities import REACH as FACILITY_REACH
 from railroads.sim.finance import (
@@ -124,6 +125,7 @@ HINTS = {
     Tool.ADD_FACILITY: f"Click a cell up to {FACILITY_REACH} cells from the station.",
     Tool.MOVE_STATION: "Click where the station goes.",
 }
+TRACKS_ONLY_HINT = "Click a cell to take up its track."
 CANCEL = "Right click cancels."
 TURN = "Q or the mouse wheel turns its track."
 CLEARING = "Clearing a cell costs what moving the buildings there aside does."
@@ -145,7 +147,9 @@ DETAILS = {
         "company, your own buildings excepted."
     ),
     Tool.BULLDOZE: (
-        f"One-off buildings stay. {CANCEL}\n\n"
+        "Everything clears all that stands in the cell but one-off buildings. Tracks only takes up "
+        "just your track there, bridges too, and leaves buildings, stations and facilities "
+        f"standing. {CANCEL}\n\n"
         f"Homes from {dollars(DEMOLITION_PER_POINT[Points.POPULATION])}, fields "
         f"{dollars(DEMOLITION_PER_POINT[Points.FOOD])}, factories and mines from "
         f"{dollars(DEMOLITION_PER_POINT[Points.INDUSTRY])}, a skyscraper "
@@ -175,6 +179,16 @@ TOOL_BUTTONS = (
     (Tool.STATION, f"{fa.ICON_FA_BUILDING}  Station", "Build a station (1)"),
     (Tool.TRACK, f"{fa.ICON_FA_ROAD}  Track", "Lay track (2)"),
     (Tool.BULLDOZE, f"{fa.ICON_FA_TRASH}  Bulldoze", "Clear cells, for a price (3)"),
+)
+FILTER_BUTTONS = (
+    (
+        BulldozeFilter.EVERYTHING,
+        "Clear all there is in the cell: buildings, track, stations and facilities",
+    ),
+    (
+        BulldozeFilter.TRACKS,
+        "Take up only your track in the cell and leave all else standing",
+    ),
 )
 WIDTH_BUTTONS = (
     (
@@ -296,6 +310,8 @@ class BuildMenu:
     # and the kinds that can be built yet (Railway.bridges_open).
     bridge: Bridge | None = None
     bridges_open: tuple[Bridge, ...] = (Bridge.WOOD,)
+    # What the bulldozer takes down in the cells it is used on.
+    bulldoze_only: BulldozeFilter = BulldozeFilter.EVERYTHING
     trains: TrainsWindow = field(default_factory=TrainsWindow)
     stations: StationsWindow = field(default_factory=StationsWindow)
 
@@ -326,6 +342,8 @@ class BuildMenu:
             imgui.same_line()
         if self.tool == Tool.TRACK:
             self._draw_track_options()
+        if self.tool == Tool.BULLDOZE:
+            self._draw_bulldoze_options()
         _vertical_rule()
         imgui.same_line()
         if toggle_button(
@@ -369,6 +387,14 @@ class BuildMenu:
                 self.lay(self.track_width, False, not self.maglev)
             imgui.same_line()
         self._draw_bridge_picker()
+
+    def _draw_bulldoze_options(self) -> None:
+        _vertical_rule()
+        imgui.same_line()
+        for only, tooltip in FILTER_BUTTONS:
+            if toggle_button(only.value, self.bulldoze_only == only, tooltip, (0, BUTTON_HEIGHT)):
+                self.bulldoze_only = only
+            imgui.same_line()
 
     def _draw_bridge_picker(self) -> None:
         """The kind of bridge the track tool builds, a button like the bar's others opening a list
@@ -417,17 +443,25 @@ class BuildMenu:
         if recent:
             colored(BRASS, self.message)
         if self.tool in HINTS:
-            imgui.text_disabled(HINTS[self.tool])
+            imgui.text_disabled(self.hint)
             more_tip(DETAILS[self.tool])
         if self.tool in (Tool.STATION, Tool.MOVE_STATION):
             legend(REACH_LEGEND)
         if self.tool == Tool.TRACK and self.preview is not None and self.preview_price is not None:
             moving = moving_note(self.preview_moved, self.preview_angering)
             colored(BRASS, f"This track {dollars(self.preview_price)}{moving}")
-        if self.hover_note and self.tool in PRICED_TOOLS:
+        said = recent and self.message == self.hover_note
+        if self.hover_note and not said and self.tool in PRICED_TOOLS:
             colored(BRASS, self.hover_note)
         imgui.pop_text_wrap_pos()
         imgui.spacing()
+
+    @property
+    def hint(self) -> str:
+        """What a click with the tool does, in one short line."""
+        if self.tool == Tool.BULLDOZE and self.bulldoze_only == BulldozeFilter.TRACKS:
+            return TRACKS_ONLY_HINT
+        return HINTS[self.tool]
 
     def say(self, message: str) -> None:
         """Shows a message above the build bar for a few seconds."""

@@ -53,7 +53,7 @@ from railroads.ui.pixel.relief import (
 )
 from railroads.ui.pixel.scenery import Scenery, farmstead_feet, lone_trees, pictures_of
 from railroads.ui.pixel.sheet import FINE, FINEST, ByteSheet, SpriteSheet
-from railroads.ui.pixel.track_art import TrackArt, no_track
+from railroads.ui.pixel.track_art import Layer, TrackArt, no_track
 from railroads.ui.pixel.woods import TREE_TALL, TREE_WIDE, tree_looks, trees_in
 
 # How far in art pixels a sprite can reach from where it stands.
@@ -206,6 +206,8 @@ class PixelWorld:
         # Every piece of track, kept until track or stations change.
         self._pieces: list[Track] = []
         self._pieces_version = -1
+        # The pieces among them with a maglev guideway, and those they were found among.
+        self._guided: tuple[list[Track], list[Track]] = (self._pieces, [])
         # Where track lies in the picture, kept until track or stations change.
         self._track_centres = np.zeros((0, 2))
         self._centres_version = -1
@@ -298,8 +300,20 @@ class PixelWorld:
             if found[1]:
                 beds.append(line)
         self._raised_lines = raised
-        self.elevation.grade(beds)
+        self.elevation.grade(beds, self._stations_raised())
         self._graded_version = version
+
+    def _stations_raised(self) -> list[tuple[float, float]]:
+        """The middles of the cells of stations standing on hills, where their ground is levelled
+        (Elevation.grade)."""
+        cells = self.constructions.every_station_cell()
+        if not cells:
+            return []
+        rows, cols = np.array(cells, dtype=np.int64).T
+        x, y = (np.asarray(v, dtype=np.float64) for v in self.tile_map.grid.center(rows, cols))
+        mountains, hills = self.elevation.shares(x, y)
+        on = (mountains > 0) | (hills > 0)
+        return list(zip(x[on].tolist(), y[on].tolist(), strict=True))
 
     def scenery_in(self, chunk_x: int, chunk_y: int) -> Scenery:
         """Everything standing in a chunk or reaching into it, back to front, the trees of its
@@ -361,6 +375,9 @@ class PixelWorld:
             (dry, False),
         ):
             stood = stood.among(stand, self.tile_map, self.projection, self.elevation, under)
+        if guideways := self._guideways():
+            lines = self.track.guideway_lines(guideways, left, top, CHUNK, CHUNK)
+            stood = stood.before(lines, self._sheet_sizes(), self.sheet.anchors)
         self._stood.pop((chunk_x, chunk_y), None)
         while len(self._stood) >= STOOD_KEPT:
             del self._stood[next(iter(self._stood))]
@@ -541,16 +558,11 @@ class PixelWorld:
             ),
             flat,
         )
-        if offset is None:
-            self._stand_scenery(canvas, left, top, resolution, under_track=True)
-            self._lay_track(canvas, left, top, resolution)
-        else:
+        if offset is not None:
             canvas = raise_picture(canvas, offset, resolution, crossings(raised.lift, offset))
             if resolution > 1:
                 textured(canvas, left, top, resolution, bare=True)
-            self._stand_scenery(canvas, left, top, resolution, True, offset, resolution)
-            self._lay_lifted_track(canvas, left, top, resolution, offset, resolution)
-        self._stand_scenery(canvas, left, top, resolution, False, offset, resolution)
+        self._stand(canvas, left, top, resolution, offset, resolution)
         return _finished(canvas)
 
     def _surfaces(
@@ -617,9 +629,7 @@ class PixelWorld:
         shown, canvas = self._over(left, top, CHUNK, k, points, surfaces)
         if surfaces:
             self._surfaces_over(canvas, left, top, k, shown, points)
-        self._stand_scenery(canvas, left, top, k, under_track=True)
-        self._lay_track(canvas, left, top, k, shown=shown)
-        self._stand_scenery(canvas, left, top, k)
+        self._stand(canvas, left, top, k, on_map=shown)
         return _finished(canvas)
 
     def _render_over_raised(
@@ -643,9 +653,7 @@ class PixelWorld:
             if surfaces:
                 textured(canvas, left, top, k)
             on_map = on_map.repeat(k, axis=0).repeat(k, axis=1)
-        self._stand_scenery(canvas, left, top, k, True, offset, k)
-        self._lay_lifted_track(canvas, left, top, k, offset, k, on_map)
-        self._stand_scenery(canvas, left, top, k, False, offset, k)
+        self._stand(canvas, left, top, k, offset, k, on_map)
         return _finished(canvas)
 
     def _over(
@@ -736,10 +744,7 @@ class PixelWorld:
         canvas = raise_picture(canvas, offset, 1, crossings(raised.lift, offset))
         textured(canvas, left, top, k, bare=True)
         if standing:
-            seen = offset / k
-            self._stand_scenery(canvas, left, top, k, True, seen)
-            self._lay_lifted_track(canvas, left, top, k, seen)
-            self._stand_scenery(canvas, left, top, k, False, seen)
+            self._stand(canvas, left, top, k, offset / k)
         return _finished(canvas)
 
     def track_shapes(self, chunk_x: int, chunk_y: int, scale: int) -> Rgba:
@@ -791,6 +796,38 @@ class PixelWorld:
             self._pieces_version = version
         return self._pieces
 
+    def _guideways(self) -> list[Track]:
+        """Every piece of track with a maglev guideway over it, found again when track
+        changes."""
+        pieces = self._track_pieces()
+        if self._guided[0] is not pieces:
+            self._guided = (pieces, [piece for piece in pieces if piece.maglev])
+        return self._guided[1]
+
+    def _stand(
+        self,
+        canvas: FloatArray,
+        left: int,
+        top: int,
+        k: int,
+        seen: FloatArray | None = None,
+        blow: int = 1,
+        on_map: npt.NDArray[np.bool_] | None = None,
+    ) -> None:
+        """Stands everything in a chunk on its ground: what is drawn under the track, the track,
+        the rest of what stands there, and over all of it the maglev guideways, which run high
+        over the ground, but for what stands before them (Scenery.before_guideways). `seen`,
+        `blow` and `on_map` are as _stand_scenery and _lay_lifted_track take them, over raised
+        ground, and over flat ground `on_map` as _lay_track takes it."""
+        for layer, under in ((Layer.GROUND, True), (Layer.GUIDEWAYS, False)):
+            self._stand_scenery(canvas, left, top, k, under, seen, blow)
+            if layer is Layer.GUIDEWAYS and not self._guideways():
+                continue
+            if seen is None:
+                self._lay_track(canvas, left, top, k, on_map, layer)
+            else:
+                self._lay_lifted_track(canvas, left, top, k, seen, blow, on_map, layer)
+
     def _lay_track(
         self,
         canvas: FloatArray,
@@ -798,20 +835,23 @@ class PixelWorld:
         top: int,
         resolution: int,
         shown: npt.NDArray[np.bool_] | None = None,
+        layer: Layer = Layer.GROUND,
     ) -> None:
-        """Draws the track crossing the chunk over its ground (TrackArt.layer), where the
-        picture shows the map: where `shown`, or else where it isn't clear."""
+        """Draws a layer of the track crossing the chunk over its ground (TrackArt.layer), where
+        the picture shows the map: where `shown`, or else where it isn't clear."""
         pieces = self._track_pieces()
         if not pieces:
             return
         rows = canvas.shape[0] // resolution
-        track = self.track.layer(pieces, left, top, CHUNK, rows, resolution)
+        track = self.track.layer(pieces, left, top, CHUNK, rows, resolution, layer=layer)
         box = _drawn_box(track)
         if box is None:
             return
         part, under = track[box], canvas[box]
         on_map = under[..., 3:] > 0 if shown is None else shown[box][..., None]
         alpha = part[..., 3:] * on_map
+        if layer is Layer.GUIDEWAYS:
+            alpha = alpha * self._before_guideways(left, top, resolution)[box]
         under[..., :3] = under[..., :3] * (1 - alpha) + part[..., :3] * alpha
         under[..., 3:] = under[..., 3:] * (1 - alpha) + alpha
 
@@ -824,16 +864,17 @@ class PixelWorld:
         seen: FloatArray,
         blow: int = 1,
         on_map: npt.NDArray[np.bool_] | None = None,
+        layer: Layer = Layer.GROUND,
     ) -> None:
-        """Draws the track crossing the chunk over its raised ground, lifted with it, where the
-        ground shown, `seen` art pixels further down the map in each pixel (of a picture `blow`
-        times coarser than the chunk's), is not in front of it, and the picture shows the map:
-        where `on_map`, for a picture of what lies over the ground, or else where it isn't
-        clear."""
+        """Draws a layer of the track crossing the chunk over its raised ground, lifted with it,
+        where the ground shown, `seen` art pixels further down the map in each pixel (of a
+        picture `blow` times coarser than the chunk's), is not in front of it, and the picture
+        shows the map: where `on_map`, for a picture of what lies over the ground, or else where
+        it isn't clear."""
         pieces = self._track_pieces()
         if not pieces:
             return
-        track, lift = self.track.lifted(pieces, left, top, CHUNK, CHUNK, resolution)
+        track, lift = self.track.lifted(pieces, left, top, CHUNK, CHUNK, resolution, layer=layer)
         box = _drawn_box(track)
         if box is None:
             return
@@ -843,6 +884,8 @@ class PixelWorld:
         mapped = under[..., 3] > 0 if on_map is None else on_map[box]
         shown = (seen <= lift[box] + HIDDEN_BEYOND) & mapped
         alpha = part[..., 3:] * shown[..., None]
+        if layer is Layer.GUIDEWAYS:
+            alpha = alpha * self._before_guideways(left, top, resolution, seen, blow)[box]
         under[..., :3] = under[..., :3] * (1 - alpha) + part[..., :3] * alpha
         if on_map is not None:
             under[..., 3:] = under[..., 3:] * (1 - alpha) + alpha
@@ -863,6 +906,35 @@ class PixelWorld:
         the ground shown in front of it as through mist, that ground lying `seen` art pixels
         further down the map in each pixel (of a picture `blow` times coarser than the chunk's)
         (_through_mist), found in front as track finds it (_lay_lifted_track)."""
+        wanted = self.scenery_in(left // CHUNK, top // CHUNK).under_track == under_track
+        self._stand_these(wanted, canvas, left, top, resolution, seen, blow)
+
+    def _before_guideways(
+        self,
+        left: int,
+        top: int,
+        resolution: int,
+        seen: FloatArray | None = None,
+        blow: int = 1,
+    ) -> FloatArray:
+        """How much of each pixel of a chunk what stands before the maglev guideways there
+        leaves clear (Scenery.before_guideways), standing as _stand_scenery stands it."""
+        before = np.zeros((CHUNK * resolution, CHUNK * resolution, 4))
+        wanted = self.scenery_in(left // CHUNK, top // CHUNK).before_guideways
+        self._stand_these(wanted, before, left, top, resolution, seen, blow)
+        return 1 - before[..., 3:]
+
+    def _stand_these(
+        self,
+        wanted: npt.NDArray[np.bool_],
+        canvas: FloatArray,
+        left: int,
+        top: int,
+        resolution: int,
+        seen: FloatArray | None,
+        blow: int,
+    ) -> None:
+        """Stands the `wanted` among what stands in the chunk (_stand_scenery)."""
         sheet = max(k for k in self._sprites if resolution % k == 0)
         times = resolution // sheet
         scenery = self.scenery_in(left // CHUNK, top // CHUNK)
@@ -873,8 +945,7 @@ class PixelWorld:
         w, h = drawn.sizes[scenery.sprite, 0] * times, drawn.sizes[scenery.sprite, 1] * times
         span = CHUNK * k
         overlapping = (x0 < span) & (x0 + w > 0) & (y0 < span) & (y0 + h > 0)
-        overlapping &= scenery.under_track == under_track
-        for i in np.flatnonzero(overlapping).tolist():
+        for i in np.flatnonzero(overlapping & wanted).tolist():
             pixels = drawn.premultiplied[int(scenery.sprite[i])]
             if times > 1:
                 pixels = pixels.repeat(times, axis=0).repeat(times, axis=1)

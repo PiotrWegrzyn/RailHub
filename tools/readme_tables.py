@@ -23,6 +23,7 @@ from railroads.sim.ladders import LADDERS, POINTS
 from railroads.sim.ports import TIER_GOODS, TIER_VALUES, monthly
 from railroads.sim.surroundings import Land
 from railroads.sim.tilemap import Temperature, Terrain
+from railroads.sim.trains import Kind
 from railroads.sim.yearly import bonus_of, boosts_of
 from railroads.words import dollars
 
@@ -133,6 +134,19 @@ def engines_table() -> list[str]:
         " Costs a cell | Range | Drawn after |"
     )
     return [head, "|" + "---|" * 12] + [engine_row(row) for row in engine_help()]
+
+
+def engine_stories() -> list[str]:
+    """Every engine's story, under its kind."""
+    lines = []
+    for kind in Kind:
+        lines += ["", f"**{kind.value.capitalize()}**", ""]
+        lines += [
+            f"- **{row.engine.title}**, {row.engine.year}: {row.story}"
+            for row in engine_help()
+            if row.engine.kind == kind
+        ]
+    return [*lines, ""]
 
 
 def ports_table() -> list[str]:
@@ -287,6 +301,7 @@ TABLES: dict[str, Callable[[], list[str]]] = {
     "ports": ports_table,
     "freight": freight_table,
     "engines": engines_table,
+    "engine stories": engine_stories,
 }
 
 

@@ -410,6 +410,8 @@ The ideas every change to the game should follow.
   every half, none comes up, and laying such track moves one standing there aside.
 - Anything can be demolished, at a price: a house costs little, a factory a lot, and unique
   buildings cannot be removed.
+- The bulldozer clears everything in a cell or, as the player picks, only their track there: then
+  buildings, stations and facilities stay and only the track is paid for.
 
 ## Look
 
@@ -490,7 +492,8 @@ The ideas every change to the game should follow.
   under them.
 - Trains, trees and buildings are realistic, like 3D models on a layout, never toys, with as much
   detail as can be drawn.
-- A station looks its level and matches the other buildings.
+- A station looks its level and matches the other buildings. Each level has several looks, each
+  after a real station.
 - Rarity has the same colours everywhere: green common, blue rare, purple epic, gold legendary.
 - Art is judged by eye first: a change to the art alone is shown in the game and the tests run
   only once its look is approved.
