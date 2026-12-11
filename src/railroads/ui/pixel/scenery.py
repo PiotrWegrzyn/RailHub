@@ -44,7 +44,13 @@ from railroads.ui.building_spots import (
 )
 from railroads.ui.iso_camera import PIXEL_CELL_WIDTH, TILT
 from railroads.ui.pixel.art.facilities import SHED_HEADINGS, shed_sprite
-from railroads.ui.pixel.art.fences import FENCE_ANCHORS, FOOT_REACH, edge_ends, fence_name
+from railroads.ui.pixel.art.fences import (
+    FENCE_ANCHORS,
+    FENCE_INSET,
+    FOOT_REACH,
+    edge_ends,
+    fence_name,
+)
 from railroads.ui.pixel.art.fillers import FILLER_ANCHORS, filler_kerbs
 from railroads.ui.pixel.art.layouts import LAYOUT_TURNS
 from railroads.ui.pixel.art.lit_scene import CELL_METRES
@@ -588,7 +594,7 @@ class Scenery:
         parts = [(px, py, sprite, depth, (level_x, level_y))]
         for extras in (
             lambda: fences,
-            lambda: _camp_trees(grid, projection, sheet, biomes, *camps),
+            lambda: _camp_trees(constructions, projection, sheet, biomes, built, *camps),
             lambda: _fillers(constructions, projection, sheet, plots),
             lambda: _yards_and_quays(grid, projection, sheet, spots, fronts),
             lambda: _kerbside(roads, constructions, projection, sheet, station_levels or {}),
@@ -1296,22 +1302,28 @@ def _filled(
     return [(px, py, sheet.index(name), depth, cx, cy) for px, py, name, depth in placed]
 
 
+# How far up a tree its crown is widest, as a share of its height.
+CROWN_WIDEST = 0.6
 # Which trees stand round a camp in the woods, by the biome it stands in.
 CAMP_TREE_KINDS = {Biome.TAIGA: "pine", Biome.TUNDRA: "pine", Biome.SAVANNA: "acacia"}
 
 
 def _camp_trees(
-    grid: Grid,
+    constructions: Constructions,
     projection: PixelProjection,
     sheet: SpriteSheet,
     biomes: IntArray,
+    built: BoolGrid,
     at: tuple[IntArray, IntArray],
     sprites: IntArray,
 ) -> tuple[IntArray, IntArray, IntArray, FloatArray]:
     """The trees standing round each camp in the woods (IN_THE_WOODS) inside its clearing
     (railroads.ui.pixel.ground.Ground.clearings), CAMP_TREES of them on a ring between the shares
-    CAMP_TREE_RING of its reach, leaving the front of the camp open (CAMP_TREE_GAP). Where each
-    stands in art pixels, its sprite, and how far down the picture its cell's middle lies."""
+    CAMP_TREE_RING of its reach, leaving the front of the camp open (CAMP_TREE_GAP), but for those
+    that would stand in water or hide what else is built in the cells round it or in its own
+    (_clear_of_others). Where each stands in art pixels, its sprite, and how far down the picture
+    its cell's middle lies."""
+    grid = constructions.tile_map.grid
     camps = np.isin(sprites, [i for kind in IN_THE_WOODS for i in pictures_of(sheet, kind)])
     camp_x, camp_y, camp_looks = at[0][camps], at[1][camps], sprites[camps]
     reach = (
@@ -1336,10 +1348,20 @@ def _camp_trees(
     for kind, variants in looks.items():
         mine = np.array([one == kind for one in kinds], dtype=bool)
         looked[mine] = variants[picks[mine]]
-    xs = (here[0] + out * np.cos(turn))[keep]
-    ys = (here[1] + CLEARING_DROP + out * np.sin(turn) * CLEARING_DEPTH)[keep]
+    tx = (here[0] + out * np.cos(turn))[keep].astype(np.float64)
+    ty = (here[1] + CLEARING_DROP + out * np.sin(turn) * CLEARING_DEPTH)[keep].astype(np.float64)
     names = looked[keep]
-    tx, ty = xs.astype(np.float64), ys.astype(np.float64)
+    # A camp alone in its cell has it all to itself; in one it shares, its trees keep off the rest.
+    own = np.array(
+        [
+            row * grid.cols + col if len(constructions.at((row, col))) == 1 else -1
+            for row, col in zip(rows.tolist(), cols.tolist(), strict=True)
+        ],
+        dtype=np.int64,
+    )
+    own = np.broadcast_to(own[:, None], keep.shape)[keep]
+    clear = _clear_of_others(constructions.tile_map, projection, sheet, built, (tx, ty, names), own)
+    tx, ty, names = tx[clear], ty[clear], names[clear]
     rows, cols = grid.cell_at(*projection.to_plane(tx, ty))
     depth = projection.to_pixels(*grid.center(np.asarray(rows), np.asarray(cols)))[1]
     return (
@@ -1348,6 +1370,38 @@ def _camp_trees(
         names,
         np.asarray(depth, dtype=np.float64),
     )
+
+
+def _clear_of_others(
+    tile_map: TileMap,
+    projection: PixelProjection,
+    sheet: SpriteSheet,
+    built: BoolGrid,
+    trees: tuple[FloatArray, FloatArray, IntArray],
+    own: IntArray,
+) -> BoolGrid:
+    """Which of these trees, each by where it stands in art pixels and its sprite, stand on land
+    and clear of every cell with something `built` in it but its `own`, given as that cell's place
+    in the map laid out flat: their foot off the road along it and their crown not over what
+    stands inside its fence (railroads.ui.pixel.art.fences.FENCE_INSET)."""
+    grid = tile_map.grid
+    x, y, looks = trees
+
+    def others(at_x: FloatArray, at_y: FloatArray) -> BoolGrid:
+        rows, cols = grid.cell_on_map(at_x, at_y)
+        return built[rows, cols] & (rows * grid.cols + cols != own)
+
+    foot_x, foot_y = projection.to_plane(x, y)
+    clear = np.asarray(grid.contains(*grid.cell_at(foot_x, foot_y)))
+    clear = clear & (tile_map.terrain[grid.cell_on_map(foot_x, foot_y)] == Terrain.LAND)
+    for across, down in grid.edge_normals().tolist():
+        clear &= ~others(foot_x + across * FENCE_INSET, foot_y + down * FENCE_INSET)
+    left, tall = sheet.anchors[looks].T
+    right = sheet.sizes[looks, 0] - left
+    for across, share in ((0, 1.0), (-left, CROWN_WIDEST), (right, CROWN_WIDEST)):
+        crown = projection.to_plane(x + across, y - tall * share)
+        clear &= ~(others(*crown) & (grid.edge_distance(*crown) >= FENCE_INSET))
+    return clear
 
 
 def _inside_cells(
