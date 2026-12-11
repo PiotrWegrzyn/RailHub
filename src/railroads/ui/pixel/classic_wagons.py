@@ -27,6 +27,7 @@ from railroads.ui.pixel.wagon_bodies import (
     DOT,
     INSIDE,
     IRONWORK,
+    PEN,
     TIMBER,
     canvas_roof,
     chassis,
@@ -572,15 +573,15 @@ def planked_side_pair(
 ) -> None:
     """A closed side of boards on both sides of a wagon, a seam a pixel wide showing between each
     two."""
-    (z0, z1), step = z, (z[1] - z[0]) / planks
+    z0, step = z[0], (z[1] - z[0]) / planks
     for out in (1.0, -1.0):
-        on_side(m, span, z, out * wide, out, shade(paint, 0.76))
+        on_side(m, span, z, out * wide, out, shade(paint, 0.7))
         for k in range(planks):
             tint = shade(paint, 0.95 + 0.12 * roll(seed, k, int(out)))
-            low = z0 + step * k + (DOT[1] * 1.05 if k else 0.0)
+            low = z0 + step * k + (DOT[1] * 0.85 if k else 0.0)
             board = (
                 low,
-                max(low + 0.0004, z0 + step * (k + 1) - DOT[1] * 0.95 if k + 1 < planks else z1),
+                z0 + step * (k + 1),
             )
             on_side(m, span, board, out * (wide + 0.0003), out, tint)
 
@@ -658,7 +659,7 @@ def _sliding_door(
     for k in range(count):
         c, d = a + (b - a) * k / count, a + (b - a) * (k + 1) / count
         tint = shade(paint, 1.0 + 0.12 * roll(k, int(a * 997)))
-        patches.append((c + DOT[0] * 1.02, d - DOT[0] * 0.96, low + 0.001, high - 0.001, tint))
+        patches.append((c + DOT[0] * 0.85, d, low + 0.001, high - 0.001, tint))
     patches += [
         (a, b, low, low + 0.0046, frame), (a, b, high - 0.0046, high, frame),
         (a, a + 0.0048, low, high, frame), (b - 0.0048, b, low, high, frame),
@@ -827,7 +828,7 @@ def _upright_boards(
     for k in range(count):
         c, d = a + (b - a) * k / count, a + (b - a) * (k + 1) / count
         tint = shade(color, 0.96 + 0.08 * roll(k, int(a * 997) % 99))
-        patches.append((c + DOT[0] * 1.02, d - DOT[0] * 0.96, z0, z1, tint))
+        patches.append((c + DOT[0] * 0.85, d, z0, z1, tint))
     painted(m, patches, wide, 0.0003)
 
 
@@ -1026,7 +1027,7 @@ def stock_van(m: Model, good: Good, full: bool, e: Era, paint: RGB) -> None:
         with m.finest():
             for k in range(bars + 1):
                 u = -h + 0.008 + (2 * h - 0.016) * k / bars
-                painted(m, [(u, u + 0.0004, low, high, shade(paint, 1.16))], wide - 0.002, 0.0)
+                painted(m, [(u, u + PEN[0], low, high, shade(paint, 1.16))], wide - 0.002, 0.0)
 
 
 # Peaked, strong and special wagons ------------------------------------------------------------
@@ -1161,7 +1162,10 @@ def strong_van(m: Model, good: Good, full: bool, e: Era, paint: RGB) -> None:
             for k in range(9):
                 u = a + 0.011 + (b - a - 0.022) * k / 8
                 painted(
-                    m, [(u, u + 0.0004, z0 + 0.0125, z0 + 0.0129, shade(body, 1.5))], wide, 0.002
+                    m,
+                    [(u, u + PEN[0], z0 + 0.0125, z0 + 0.0125 + PEN[1], shade(body, 1.5))],
+                    wide,
+                    0.002,
                 )
     for out in (1.0, -1.0):
         _side_sign(m, sign, (out * left, z0 + 0.0345), out * (wide + 0.0024), out)

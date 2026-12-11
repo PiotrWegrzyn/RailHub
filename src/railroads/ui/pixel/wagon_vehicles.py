@@ -16,6 +16,7 @@ from railroads.sim.goods import Good
 from railroads.ui.pixel.models import RGB, Model, Vec3, keeping_fine, shade
 from railroads.ui.pixel.wagon_bodies import (
     BRASS,
+    PEN,
     lengths,
     painted,
 )
@@ -233,7 +234,7 @@ def motor(
         near = side * (wide + 0.0004)
         on_side(
             m,
-            span(-0.0155, -0.0155 + 0.0004),
+            span(-0.0155, -0.0155 + PEN[0]),
             (z + 0.014, z + how.glass[0] - 0.005),
             near,
             side,
@@ -383,7 +384,7 @@ def _motor_rack(m: Model, full: bool, e: Era) -> None:
                 )
     for side in (1.0, -1.0):
         for a, b in lengths(-h + 0.004, h - 0.004, 0.06):
-            on_side(m, (a, b), (top - 0.006, top - 0.0056), side * (wide - 0.0004), side, light)
+            on_side(m, (a, b), (top - 0.0075, top - 0.0035), side * (wide - 0.0004), side, light)
 
 
 def _under_a_deck(m: Model, start: int, high: float) -> None:
@@ -708,7 +709,7 @@ def _fuselage(m: Model, e: Era, h: float, wide: float, z: float) -> None:
             m,
             [
                 (a, b, middle - 0.011, middle - 0.0045, line),
-                (a, a + 0.0004, middle - 0.02, middle + 0.02, shade(upper, 0.8)),
+                (a, a + PEN[0], middle - 0.02, middle + 0.02, shade(upper, 0.86)),
             ],
             flank,
             0.0006,
@@ -876,7 +877,7 @@ def _wings(m: Model, e: Era, h: float, wide: float, z: float) -> None:
             at = v + side * 0.0086
             on_side(
                 m,
-                (a, a + 0.0004),
+                (a, a + PEN[0]),
                 (base + 0.003, base + min(ha, hb) - 0.002),
                 at,
                 side,
@@ -885,7 +886,7 @@ def _wings(m: Model, e: Era, h: float, wide: float, z: float) -> None:
             on_side(
                 m,
                 (a + 0.002, b - 0.002),
-                (base + hb * 0.72, base + hb * 0.72 + 0.0004),
+                (base + hb * 0.72, base + hb * 0.72 + PEN[1]),
                 at,
                 side,
                 shade(SILVER, 0.78),
