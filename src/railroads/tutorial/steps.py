@@ -353,8 +353,9 @@ STEPS: tuple[Step, ...] = (
             (
                 "A coal or diesel engine carries only so much: a train won't set off for a stop "
                 f"further than its range. The Planet goes {PLANET_RANGE:.0f} cells; on longer lines "
-                "the game picks stations on the way to take on fuel. Electrics run as far as the "
-                "wires go."
+                "the game picks stations on the way to take on fuel. It stands at every station while "
+                "it fuels, a steam engine longest and longer the more cars it pulls. Electrics run "
+                "as far as the wires go and never stand for fuel."
             ),
             (
                 "Light engines are cheap for short lines, regional units carry passengers between "

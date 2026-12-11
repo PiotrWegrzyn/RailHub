@@ -321,6 +321,9 @@ The ideas every change to the game should follow.
   twice as much in the seventh era. An electric costs $8 a cell in the fifth era, $10 in
   the sixth and $12 from the seventh, as its trains grow; its price counts a share of the wires'
   upkeep too.
+- An engine that burns fuel stands at every station while it takes it on: a steam engine 5 seconds and
+  1 more for each car, a diesel 2 and half a second more. Loading goes on meanwhile. Electrics never
+  stand for fuel.
 - Wires cost $500 a cell over single track, and as many times more over double and quadruple track
   as the track itself.
 - An engine's pull is a fixed number of tonnes of its own and never grows with the cars: a

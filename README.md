@@ -1295,7 +1295,10 @@ fuel, Union Pacific's gas turbine on heavy oil, electrics and the maglev on elec
 engine runs on decides only how far it goes. Engines that burn fuel carry only so much, so a train
 can't set off for a stop further than its range: the first steam engines run only 4 to 12 cells, the
 Planet 21, and lines need stations to take on fuel along the way; electrics run as far as the
-wires go.
+wires go. An engine that burns fuel stands at every station it stops at while it takes it on
+(`REFUEL_SECONDS`): a steam engine 5 seconds of play at normal speed and 1 more for each car behind
+it, a diesel or the gas turbine 2 and half a second more for each; a train waiting for a load
+fuels meanwhile. Electrics and the maglev never stand for fuel.
 
 Each line has a job. Light engines are cheap to buy and run and up to speed in 3 seconds or less,
 but pull two to four cars and about half a train of coal of their length, and a load slows them
@@ -1381,6 +1384,7 @@ are our own.
 | Shinkansen 0 Series | express | 1964 | passengers supply level 27 | electric | 210 km/h | 7 s | 7 + dining car | $335,000 | $12.00 | - | [0 Series Shinkansen, 1964](https://en.wikipedia.org/wiki/0_Series_Shinkansen) |
 | EMD MP15 | light | 1974 | farming supply level 28 | diesel | 105 km/h | 2 s | 4 | $70,000 | $34.60 | 120 cells | [EMD MP15DC, 1974](https://en.wikipedia.org/wiki/EMD_MP15DC) |
 | JNR KiHa 40 | regional | 1977 | farming supply level 28 | diesel | 95 km/h | 2 s | 3 | $57,000 | $36.00 | 100 cells | [JNR KiHa 40, 1977](https://en.wikipedia.org/wiki/KiHa_40) |
+| DB Class 103 | general | 1970 | copper and rubber supply level 28 | electric | 200 km/h | 4.5 s | 7 | $214,000 | $12.00 | - | [DB Class 103, 1970](https://en.wikipedia.org/wiki/DB_Class_103) |
 | BR InterCity 125 | express | 1976 | passengers supply level 28 | diesel | 200 km/h | 5 s | 7 + dining car | $310,000 | $47.00 | 140 cells | [InterCity 125, 1976](https://en.wikipedia.org/wiki/InterCity_125) |
 | Dongfeng DF7 | light | 1982 | farming supply level 29 | diesel | 100 km/h | 2 s | 4 | $71,000 | $33.00 | 120 cells | [China Railways DF7, 1982](https://en.wikipedia.org/wiki/China_Railways_DF7) |
 | DB Class 101 | general | 1996 | copper and rubber supply level 29 | electric | 220 km/h | 4 s | 8 | $276,000 | $12.00 | - | [DB Class 101, 1996](https://en.wikipedia.org/wiki/DB_Class_101) |

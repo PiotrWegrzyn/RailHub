@@ -67,6 +67,7 @@ FIGURE_ICONS = {
     "Up to speed in": chr(0xF017),
     "Costs to run": chr(0xF06D),
     "Range": chr(0xF018),
+    "Takes on fuel in": chr(0xF043),
     "Cars": chr(0xF1B3),
     "Fares": chr(0xF145),
     "Runs on": chr(0xF018),

@@ -1,13 +1,14 @@
 import pytest
 
 from builders import flat_map
+from railroads.sim.clock import SECONDS_PER_MONTH
 from railroads.sim.constructions import Constructions
 from railroads.sim.goods import Good, Need, freight_of
 from railroads.sim.growth import Growth
 from railroads.sim.ladders import GrowthRule
 from railroads.sim.railway import Railway
 from railroads.sim.routes import build_station, lay_route, plan_route
-from railroads.sim.trains import Stop, Train
+from railroads.sim.trains import ENGINES, Stop, Train
 
 FIRST, MIDDLE, LAST = (6, 3), (6, 14), (6, 26)
 # Carries fuel for 13 cells: enough for each leg, not for the whole way.
@@ -76,10 +77,45 @@ def test_the_train_sets_off_from_a_refuelling_stop_for_the_far_station() -> None
     train = passenger_train(railway)
     run_until(railway, train, reached=1)
 
-    railway.run(0.01)
+    railway.run(ENGINES[SHORT_RANGE].refuel_seconds(1) / SECONDS_PER_MONTH)
 
     assert train.stops[train.heading % len(train.stops)].cell == LAST
     assert train.status == "Running"
+
+
+def test_a_train_stands_at_a_station_while_it_takes_on_fuel() -> None:
+    railway = line_of_three()
+    train = passenger_train(railway)
+    run_until(railway, train, reached=1)
+
+    railway.run(0.9 * ENGINES[SHORT_RANGE].refuel_seconds(1) / SECONDS_PER_MONTH)
+
+    assert not train.path
+    assert train.status == f"Taking on fuel at {railway.name_of(MIDDLE)}"
+
+
+def test_a_train_waiting_for_a_load_takes_on_fuel_meanwhile() -> None:
+    railway = line_of_three()
+    train = passenger_train(railway)
+    train.stops = [Stop(FIRST), Stop(MIDDLE, [Good.WHEAT], waits=[True])]
+    run_until(railway, train, reached=1)
+    railway.run(0.2)
+    loading = train.status
+
+    railway.station_goods(MIDDLE).stockpile[Good.WHEAT] = 1_000.0
+    railway.run(0.01)
+
+    assert loading == f"Loading at {railway.name_of(MIDDLE)}"
+    assert train.status == "Running"
+
+
+@pytest.mark.parametrize("name", list(ENGINES))
+def test_only_engines_that_burn_fuel_stand_for_it_and_longer_with_more_cars(name: str) -> None:
+    engine = ENGINES[name]
+
+    seconds = [engine.refuel_seconds(cars) for cars in (0, 3)]
+
+    assert (seconds[1] > seconds[0] > 0) if engine.tank else seconds == [0.0, 0.0]
 
 
 def test_without_a_refuelling_stop_the_far_station_is_beyond_the_engines_range() -> None:

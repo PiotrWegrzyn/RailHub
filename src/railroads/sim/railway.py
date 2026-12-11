@@ -1066,6 +1066,8 @@ class Railway:
             train.status = "Needs two stops"
             train.path, train.shed = [], ""
             return
+        if not train.path or train.shed == IN_SHED:
+            train.refuelling = max(0.0, train.refuelling - months)
         if train.shed == IN_SHED:
             leaving = train.stops[(train.heading - 1) % len(train.stops)]
             if not self._wait_for_load(train, leaving, months):
@@ -1097,6 +1099,9 @@ class Railway:
                     f"Next stop {leg:.0f} cells away; it carries fuel for {engine.tank:.0f}"
                 )
                 self._leave_stuck(train)
+                return
+            if train.refuelling > 0:
+                train.status = f"Taking on fuel at {self.name_of(leaving.cell)}"
                 return
             if months <= 0:
                 train.status = "Sets off once time runs"
@@ -1187,6 +1192,7 @@ class Railway:
             train.takings += worth
             self.schedules.ridden(train, (train.heading - 1) % len(train.stops), train.leg + worth)
             self.calls.arrive(train, stop)
+            train.refuelling = engine.refuel_seconds(len(train.cars)) / SECONDS_PER_MONTH
             train.arrivals += 1
             train.heading = (train.heading + 1) % len(train.stops)
             if train.heading == 1:
