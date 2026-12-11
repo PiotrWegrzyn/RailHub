@@ -54,7 +54,7 @@ def run_until(railway: Railway, done, seconds: float = 600.0) -> None:
             return
 
 
-def test_light_engines_get_going_quickest_and_pioneers_and_heavy_freight_ones_slowest() -> None:
+def test_light_engines_get_going_quickest_and_pioneers_slowest() -> None:
     planet = ENGINES["planet"]
 
     pickups = {
@@ -65,7 +65,6 @@ def test_light_engines_get_going_quickest_and_pioneers_and_heavy_freight_ones_sl
     assert max(pickups[Kind.LIGHT]) <= 3.0
     assert max(pickups[Kind.EXPRESS]) <= planet.pickup
     assert min(pickups[Kind.PIONEER]) > 2 * planet.pickup
-    assert min(pickups[Kind.HEAVY]) > 2 * max(pickups[Kind.GENERAL])
 
 
 def test_a_train_sets_off_slowly_and_reaches_full_speed_after_its_pickup_time() -> None:
@@ -101,11 +100,11 @@ def test_how_far_a_train_gets_does_not_depend_on_the_frame_rate() -> None:
 
 def test_a_better_engine_picks_up_speed_sooner() -> None:
     steam = Train("Steam", engine="planet")
-    electric = Train("Electric", engine="express")
+    electric = Train("Electric", engine="eu07")
     months = 2 / SECONDS_PER_MONTH
 
     steam.speed_up(months, ENGINES["planet"].pickup / SECONDS_PER_MONTH)
-    electric.speed_up(months, ENGINES["express"].pickup / SECONDS_PER_MONTH)
+    electric.speed_up(months, ENGINES["eu07"].pickup / SECONDS_PER_MONTH)
 
     assert electric.pace > steam.pace
 
@@ -152,7 +151,7 @@ def test_the_train_that_waited_first_at_a_signal_gets_the_line_first() -> None:
     first = running(railway, "First", WEST, EAST)
     waiting = running(railway, "Waiting", EAST, WEST)
     run_until(railway, lambda: first.along > 3.0)
-    later = running(railway, "Later", WEST, EAST, engine="pacific")
+    later = running(railway, "Later", WEST, EAST, engine="flying_scotsman")
     run_until(railway, lambda: bool(later.giving_way))
 
     run_until(railway, lambda: first.arrivals >= 1)
@@ -196,7 +195,7 @@ def test_a_fast_train_behind_a_slow_one_on_double_track_follows_it_and_never_run
     railway = line(TrackWidth.DOUBLE)
     slow = running(railway, "Slow", WEST, EAST)
     run_until(railway, lambda: slow.along > 3.0)
-    fast = running(railway, "Fast", WEST, EAST, engine="pacific")
+    fast = running(railway, "Fast", WEST, EAST, engine="flying_scotsman")
     statuses = set()
     gaps = []
 

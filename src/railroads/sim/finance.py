@@ -18,16 +18,16 @@ from railroads.words import dollars
 START_CASH = 100_000.0
 # Track costs TRACK_PRICE per cell times its bed's cost factor (railroads.sim.track_rules), times
 # TRACK_WIDTH_FACTORS for as many tracks side by side as it has, and a maglev guideway
-# MAGLEV_TRACK_PRICE more for each of its beams, one or two (guideway_beams). Wires cost each of its
-# tracks as much again as ELECTRIC_TRACK_FACTOR makes single electric track cost.
+# MAGLEV_TRACK_PRICE more for each of its beams, one or two (guideway_beams). Wires cost WIRES_PRICE
+# more per cell, times the same factors as the track they hang over.
 TRACK_PRICE = 600.0
-ELECTRIC_TRACK_FACTOR = 5.0
+WIRES_PRICE = 500.0
 MAGLEV_TRACK_PRICE = 100_000.0
 TRACK_WIDTH_FACTORS: Mapping[TrackWidth, float] = MappingProxyType(
     {TrackWidth.SINGLE: 1.0, TrackWidth.DOUBLE: 3.0, TrackWidth.QUADRUPLE: 5.0}
 )
 STATION_PRICE = 15_000.0
-TRAIN_PRICE = 9_000.0
+TRAIN_PRICE = 11_000.0
 # What selling a train gives back, as a share of its price.
 TRAIN_RESALE = 0.5
 # What each car costs every time a train leaves a stop with it, loaded or not: CAR_TRIP_PRICE
@@ -53,7 +53,7 @@ TRACK_UPKEEP = 2.0
 TRACK_WIDTH_UPKEEP_FACTORS: Mapping[TrackWidth, float] = MappingProxyType(
     {TrackWidth.SINGLE: 1.0, TrackWidth.DOUBLE: 2.0, TrackWidth.QUADRUPLE: 4.0}
 )
-ELECTRIC_TRACK_UPKEEP = 20.0
+ELECTRIC_TRACK_UPKEEP = 50.0
 MAGLEV_TRACK_UPKEEP = 600.0
 
 
@@ -77,10 +77,10 @@ def guideway_beams(piece: Track) -> int:
 
 def track_price(piece: Track, tile: Tile) -> float:
     """What laying this piece of track in this cell costs."""
-    bed = TRACK_PRICE * track_rules_for(tile, piece.bed, piece.bridge).price_factor
+    laid = TRACK_PRICE + (WIRES_PRICE if piece.electric else 0.0)
+    factor = track_rules_for(tile, piece.bed, piece.bridge).price_factor
     guideway = MAGLEV_TRACK_PRICE * guideway_beams(piece)
-    wires = (ELECTRIC_TRACK_FACTOR - 1.0) * bed * int(piece.width) if piece.electric else 0.0
-    return bed * TRACK_WIDTH_FACTORS[piece.width] + wires + guideway
+    return laid * factor * TRACK_WIDTH_FACTORS[piece.width] + guideway
 
 
 def track_upkeep(pieces: Iterable[Track]) -> float:

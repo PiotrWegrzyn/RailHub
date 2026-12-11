@@ -14,23 +14,17 @@ from the rails.
 import itertools
 import math
 from collections.abc import Callable
-from dataclasses import dataclass
 
 from railroads.sim.goods import Good
-from railroads.sim.trains import (
-    CAR_LENGTHS,
-    COACH_LENGTHS,
-    GENERATIONS,
-    SECTION_LENGTH,
-    car_length,
-    car_size,
-)
+from railroads.sim.trains import SECTION_LENGTH, car_length, car_size
 from railroads.ui.pixel import train_parts as parts
+from railroads.ui.pixel.early_carriages import carriage, dining_carriage
+from railroads.ui.pixel.early_wagons import CARRIED, early_wagon
 from railroads.ui.pixel.models import RGB, Face, Model, keeping_fine, shade
-from railroads.ui.pixel.train_scale import COUPLING, SCALE
+from railroads.ui.pixel.wagon_eras import ERAS, FRAME, OLD_FRAME, ROOF_GREY, Era, half_of
+from railroads.ui.pixel.wagon_people import diners as _diners
+from railroads.ui.pixel.wagon_people import passengers as _passengers
 
-FRAME: RGB = (34, 32, 34)
-OLD_FRAME: RGB = (70, 52, 40)
 IRON: RGB = (40, 40, 46)
 WINDOW: RGB = (44, 52, 68)
 # Glass with people behind it: the warm dim inside a full coach or a dining car.
@@ -38,8 +32,6 @@ INSIDE: RGB = (86, 70, 60)
 LIT_WINDOW: RGB = (236, 206, 120)
 BRASS: RGB = (206, 162, 70)
 STEEL: RGB = (150, 166, 186)
-ROOF_GREY: RGB = (110, 108, 112)
-OLD_ROOF: RGB = (84, 82, 84)
 WOOD: RGB = (128, 88, 54)
 DECK: RGB = (104, 74, 48)
 STEEL_DECK: RGB = (88, 86, 84)
@@ -79,20 +71,6 @@ COVER: RGB = (226, 186, 60)
 MAIL_VAN: RGB = (92, 54, 112)
 DINER: RGB = (98, 58, 40)
 DINER_CREAM: RGB = (232, 218, 178)
-# People seen through the windows of a full coach: their faces, coats and hair or hats; and the
-# dining car's tablecloths and table lamps.
-FACES: tuple[RGB, ...] = ((232, 194, 160), (210, 160, 122), (176, 124, 88))
-COATS: tuple[RGB, ...] = (
-    (52, 58, 84),
-    (112, 44, 40),
-    (70, 74, 62),
-    (128, 104, 70),
-    (44, 42, 46),
-    (150, 130, 158),
-)
-HAIR: tuple[RGB, ...] = ((40, 32, 28), (96, 64, 40), (150, 120, 80), (30, 30, 34))
-TABLECLOTH: RGB = (240, 238, 230)
-TABLE_LAMP: RGB = (250, 214, 130)
 ICE_HATCH: RGB = (200, 200, 196)
 # A maglev's own look, which the cars it pulls take on (section).
 MAGLEV_WHITE: RGB = (226, 232, 238)
@@ -203,144 +181,28 @@ GAUGE = 0.075
 PLANK_SHADES = (1.0, 0.92, 0.97, 0.88, 1.02, 0.94, 0.9, 0.98)
 
 
-def _half(length: float) -> float:
-    """Half the length, buffers apart, in model cells, of a car `length` cells long on the map with
-    its coupling."""
-    return (length / SCALE - COUPLING) / 2
-
-
-@dataclass(frozen=True)
-class Era:
-    """How the cars of one generation are built: the radius of their wheels, whether they ride on
-    bogies, are built of wood or steel and run on spoked wheels, whether their buffers are dumb
-    blocks of timber, how high a van stands, and half a goods wagon's length and a coach's, as
-    long as the simulation's cars of that generation."""
-
-    wheel: float
-    bogies: bool
-    wood: bool
-    spoked: bool
-    dumb: bool
-    top: float
-    # Coaches' paint: body, band, and roof.
-    livery: tuple[RGB, RGB, RGB]
-    generation: int
-
-    @property
-    def half(self) -> float:
-        return _half(CAR_LENGTHS[self.generation - 1])
-
-    @property
-    def coach_half(self) -> float:
-        return _half(COACH_LENGTHS[self.generation - 1])
-
-    @property
-    def floor(self) -> float:
-        """Where the floor lies, on top of the frame."""
-        return 2 * self.wheel + 0.02
-
-    @property
-    def frame(self) -> RGB:
-        return OLD_FRAME if self.generation <= 2 else FRAME
-
-    @property
-    def roof(self) -> RGB:
-        return OLD_ROOF if self.wood else ROOF_GREY
-
-
-# The wagons of each generation, from the pioneers' to today's.
-ERAS: dict[int, Era] = {
-    1: Era(
-        wheel=0.028,
-        bogies=False,
-        wood=True,
-        spoked=True,
-        dumb=True,
-        top=0.2,
-        livery=((226, 184, 52), (40, 40, 44), (52, 50, 48)),
-        generation=1,
-    ),
-    2: Era(
-        wheel=0.03,
-        bogies=False,
-        wood=True,
-        spoked=True,
-        dumb=False,
-        top=0.215,
-        livery=((176, 98, 46), (206, 160, 82), (128, 126, 120)),
-        generation=2,
-    ),
-    3: Era(
-        wheel=0.032,
-        bogies=False,
-        wood=True,
-        spoked=False,
-        dumb=False,
-        top=0.23,
-        livery=((46, 92, 64), (214, 200, 160), (122, 120, 114)),
-        generation=3,
-    ),
-    4: Era(
-        wheel=0.034,
-        bogies=False,
-        wood=True,
-        spoked=False,
-        dumb=False,
-        top=0.24,
-        livery=((150, 86, 44), (226, 190, 110), (90, 88, 90)),
-        generation=4,
-    ),
-    5: Era(
-        wheel=0.034,
-        bogies=False,
-        wood=False,
-        spoked=False,
-        dumb=False,
-        top=0.25,
-        livery=((140, 34, 40), (228, 210, 164), (104, 102, 106)),
-        generation=5,
-    ),
-    6: Era(
-        wheel=0.034,
-        bogies=True,
-        wood=False,
-        spoked=False,
-        dumb=False,
-        top=0.26,
-        livery=((42, 66, 112), (204, 208, 214), (96, 98, 104)),
-        generation=6,
-    ),
-    7: Era(
-        wheel=0.034,
-        bogies=True,
-        wood=False,
-        spoked=False,
-        dumb=False,
-        top=0.27,
-        livery=((238, 238, 236), (196, 32, 42), (150, 152, 156)),
-        generation=7,
-    ),
-}
-assert set(ERAS) == set(range(1, GENERATIONS + 1))
-
-
 # The goods a maglev's sections carry, and the size of a section: half its length, half its width
 # and how high its sides stand, as the maglev's own.
 SECTION_GOODS = frozenset({Good.PASSENGERS, Good.MAIL})
-SECTION_HALF = _half(SECTION_LENGTH)
+SECTION_HALF = half_of(SECTION_LENGTH)
 SECTION_WIDE = 0.085
 SECTION_TOP = 0.22
 
 
 def car_half(good: Good, generation: int) -> float:
     """Half the length of a car for a good of a generation, buffers apart, in model cells."""
-    return _half(car_length(good, generation))
+    return half_of(car_length(good, generation))
 
 
 def car(good: Good, full: bool, generation: int) -> Model:
     """A car for a good, loaded or empty, of a generation of wagons, its body by what it carries."""
     m = Model()
-    _body_of(good)(m, good, full, ERAS[generation])
+    if generation <= 2 and good in SECTION_GOODS:
+        carriage(m, good, full, ERAS[generation])
+    elif generation <= 2 and good in CARRIED:
+        early_wagon(m, good, full, ERAS[generation])
+    else:
+        _body_of(good)(m, good, full, ERAS[generation])
     return m
 
 
@@ -361,6 +223,9 @@ def dining(generation: int) -> Model:
     stovepipe through the roof."""
     m = Model()
     e = ERAS[generation]
+    if generation <= 2:
+        dining_carriage(m, e)
+        return m
     h = e.coach_half
     _chassis(m, e, h, _coach_gear(e), frame=FRAME if e.generation > 1 else None)
     top = e.top + 0.005
@@ -825,58 +690,6 @@ def _hooded_roof(m: Model, h: float, top: float, crown: float, color: RGB) -> No
             (eaves - 0.004, eaves + 0.002),
             shade(color, 0.7),
         )
-
-
-def _passengers(
-    m: Model, windows: list[tuple[tuple[float, float], tuple[float, float]]], wide: float = WIDE
-) -> None:
-    """People sitting at `windows` on both sides, `wide` out from the middle, seen through the
-    glass: a head and shoulders in most of them, in coats of many colours, now and then a seat
-    left empty."""
-    with m.fine():
-        for k, ((u0, u1), (z0, z1)) in enumerate(windows):
-            if k % 5 == 3:
-                continue
-            width, height = u1 - u0, z1 - z0
-            middle = u0 + width * (0.38, 0.5, 0.62)[k % 3]
-            half = min(width * 0.3, 0.014)
-            head = half * 0.55
-            neck = z0 + height * 0.42
-            coat = COATS[k * 5 % len(COATS)]
-            face = FACES[k * 2 % len(FACES)]
-            hair = HAIR[k * 3 % len(HAIR)]
-            for v in (wide + 0.0018, -wide - 0.0018):
-                parts.plate(m, (middle - half, middle + half), (z0 + 0.0005, neck), v, coat)
-                parts.plate(
-                    m, (middle - head, middle + head), (neck, neck + height * 0.27), v, face
-                )
-                parts.plate(
-                    m,
-                    (middle - head * 1.1, middle + head * 1.1),
-                    (neck + height * 0.21, neck + height * 0.31),
-                    v * 1.0002,
-                    hair,
-                )
-
-
-def _diners(
-    m: Model, windows: list[tuple[tuple[float, float], tuple[float, float]]], wide: float = WIDE
-) -> None:
-    """Tables laid at a dining car's `windows` on both sides, `wide` out from the middle: a
-    diner, a white tablecloth in front of them and a lamp lit on the table."""
-    _passengers(m, windows, wide)
-    with m.fine():
-        for (u0, u1), (z0, z1) in windows:
-            middle, height = (u0 + u1) / 2, z1 - z0
-            for v in (wide + 0.0019, -wide - 0.0019):
-                parts.plate(m, (u0 + 0.002, u1 - 0.002), (z0, z0 + height * 0.22), v, TABLECLOTH)
-                parts.plate(
-                    m,
-                    (middle - 0.0035, middle + 0.0035),
-                    (z0 + height * 0.22, z0 + height * 0.42),
-                    v * 1.0002,
-                    TABLE_LAMP,
-                )
 
 
 def _coach_ends(m: Model, e: Era, h: float, body: RGB, window: RGB) -> None:
