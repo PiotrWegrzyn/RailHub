@@ -76,10 +76,11 @@ def without_fine() -> Iterator[None]:
 @dataclass(frozen=True)
 class Face:
     """A flat face of a model; a `fine` one is a small detail drawn only when the model is drawn
-    big enough to show it, a `finest` one only when it is drawn bigger still, at the closest
-    zooms, and a `coarse` one stands in for fine ones when it is not. A `polish`ed one is
-    metal that close up mirrors that share of what is round it, from 0 for paint to 1; one below
-    0 is matte, catching that share less of the highlight paint catches, none at -1."""
+    big enough to show it, a `finest` one only when it is drawn bigger still, as trains are for
+    their close-up pictures, and a `coarse` one stands in for fine ones when it is not. A
+    `polish`ed one is metal that close up mirrors that share of what is round it, from 0 for
+    paint to 1; one below 0 is matte, catching that share less of the highlight paint catches,
+    none at -1."""
 
     corners: list[Vec3]
     color: RGB
@@ -131,7 +132,8 @@ class Model:
 
     @contextmanager
     def finest(self) -> Iterator[None]:
-        """Marks every face added within as a fine detail drawn only at the closest zooms."""
+        """Marks every face added within as a fine detail drawn only in trains' close-up pictures
+        (trains.FinePainter)."""
         start = len(self.faces)
         with self.fine():
             yield
@@ -650,58 +652,75 @@ def _normal(corners: list[Vec3], inside: Vec3) -> Vec3:
     return (float(normal[0]), float(normal[1]), float(normal[2]))
 
 
-# How far out of a flat face a fine detail may lie and still count as lying on it.
+# How far out of a flat face a fine detail may lie and still count as lying on it, and how many of
+# them are looked at together.
 ON_FACE = 0.006
+DECALS_AT_ONCE = 128
 
 
 def decals(faces: list[Face]) -> list[tuple[int, int]]:
     """Each fine detail lying flat on a bigger face, square to an axis, and the face it lies on:
     it is painted straight after that face, however far back the middles of the two lie, so it
     is never hidden under it. Each comes after the face it lies on if that is one of them."""
-    flat: dict[tuple[int, float], list[tuple[int, float, list[float]]]] = {}
-    for index, face in enumerate(faces):
-        axes = [k for k in range(3) if abs(face.normal[k]) > 1 - 1e-9]
-        if not axes:
-            continue
-        axis = axes[0]
-        corners = np.array(face.corners, dtype=np.float64)
-        if np.ptp(corners[:, axis]) > 1e-9:
-            continue
-        side = float(np.sign(face.normal[axis]))
+    if not faces:
+        return []
+    normals = np.array([face.normal for face in faces], dtype=np.float64)
+    corners = np.array([c for face in faces for c in face.corners], dtype=np.float64)
+    counts = corner_counts(faces)
+    starts = np.cumsum(counts) - counts
+    low, high = np.minimum.reduceat(corners, starts), np.maximum.reduceat(corners, starts)
+    each = np.arange(len(faces))
+    square = np.abs(normals) > 1 - 1e-9
+    axes = square.argmax(axis=1)
+    sides = np.sign(normals[each, axes])
+    outs = sides * corners[starts, axes]
+    fine = np.array([face.fine for face in faces])
+    flat = square.any(axis=1) & (high[each, axes] - low[each, axes] <= 1e-9)
+    found: list[tuple[float, float, int, int]] = []
+    for axis, side in itertools.product(range(3), (-1.0, 1.0)):
+        alike = np.flatnonzero(flat & (axes == axis) & (sides == side))
+        alike = alike[np.argsort(outs[alike], kind="stable")]
         others = [k for k in range(3) if k != axis]
-        box = [*corners[:, others].min(axis=0).tolist(), *corners[:, others].max(axis=0).tolist()]
-        flat.setdefault((axis, side), []).append((index, side * float(corners[0, axis]), box))
-    found = []
-    for group in flat.values():
-        outs = np.array([out for _, out, _ in group])
-        by_out = np.argsort(outs, kind="stable")
-        sorted_outs = outs[by_out]
-        for index, out, box in group:
-            if not faces[index].fine:
-                continue
-            area = (box[2] - box[0]) * (box[3] - box[1])
-            best = None
-            low = int(np.searchsorted(sorted_outs, out - ON_FACE - 1e-12, "left"))
-            high = int(np.searchsorted(sorted_outs, out, "right"))
-            for position in sorted(by_out[low:high].tolist()):
-                other, under, around = group[position]
-                if other == index or not 0 <= out - under <= ON_FACE:
-                    continue
-                if (
-                    around[0] > box[0] + 1e-6
-                    or around[1] > box[1] + 1e-6
-                    or around[2] < box[2] - 1e-6
-                    or around[3] < box[3] - 1e-6
-                ):
-                    continue
-                size = (around[2] - around[0]) * (around[3] - around[1])
-                if under == out and size <= area:
-                    continue
-                if best is None or (under, -size) > (best[1], -best[2]):
-                    best = (other, under, size)
-            if best is not None:
-                found.append((out, -area, index, best[0]))
+        found += _lying(alike, outs[alike], low[alike][:, others], high[alike][:, others], fine)
     return [(index, under) for _, _, index, under in sorted(found)]
+
+
+def _lying(
+    alike: npt.NDArray[np.intp],
+    outs: npt.NDArray[np.float64],
+    low: npt.NDArray[np.float64],
+    high: npt.NDArray[np.float64],
+    fine: npt.NDArray[np.bool_],
+) -> Iterator[tuple[float, float, int, int]]:
+    """Among faces `alike`, all looking one way along an axis and ordered by how far `outs` that
+    way they lie, each `fine` one lying on another, from its `low` to its `high` corner: how far
+    out it lies, less how big it is, which it is and the outermost face under it, the smallest of
+    those."""
+    sizes = (high - low).prod(axis=1)
+    details = np.flatnonzero(fine[alike])
+    for k in range(0, len(details), DECALS_AT_ONCE):
+        some = details[k : k + DECALS_AT_ONCE]
+        first = int(np.searchsorted(outs, outs[some[0]] - ON_FACE - 1e-12, "left"))
+        past = int(np.searchsorted(outs, outs[some[-1]], "right"))
+        near = slice(first, past)
+        gaps = outs[some, None] - outs[near]
+        on = (gaps >= 0) & (gaps <= ON_FACE)
+        on &= (low[near] <= low[some, None] + 1e-6).all(axis=2)
+        on &= (high[near] >= high[some, None] - 1e-6).all(axis=2)
+        on &= (gaps != 0) | (sizes[near] > sizes[some, None])
+        on &= alike[near] != alike[some, None]
+        for least in (-outs[near], sizes[near], alike[near]):
+            ranks = np.where(on, least, np.inf)
+            on &= ranks == ranks.min(axis=1, keepdims=True)
+        lies = on.any(axis=1)
+        chosen = alike[near][on.argmax(axis=1)]
+        yield from zip(
+            outs[some][lies].tolist(),
+            (-sizes[some][lies]).tolist(),
+            alike[some][lies].tolist(),
+            chosen[lies].tolist(),
+            strict=True,
+        )
 
 
 def shade(color: RGB, factor: float) -> RGB:

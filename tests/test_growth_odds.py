@@ -20,6 +20,7 @@ from railroads.sim.ladders import FISHERIES, FISHERIES_PER_PORT, PORTS
 from railroads.sim.points import Points
 from railroads.sim.surroundings import Land
 from railroads.sim.tilemap import Relief, Terrain
+from railroads.ui import growth_window
 from railroads.ui.growth_window import (
     GrowthOdds,
     cell_odds,
@@ -234,3 +235,19 @@ def test_a_cells_details_list_the_likeliest_kinds_first() -> None:
 )
 def test_a_cell_says_when_a_new_home_can_be_looked_for_there(chance: float, text: str) -> None:
     assert home_text(chance) == text
+
+
+def test_the_odds_from_before_show_until_those_of_a_new_month_are_worked_out(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    growth = coastal_town()
+    odds = GrowthOdds()
+    before = odds.all(growth)
+    monkeypatch.setattr(growth_window, "ODDS_SECONDS", 1e-9)
+    growth._months += 1
+
+    shown = [odds.all(growth) for _ in range(len(growth.rule.ladders) + 2)]
+
+    assert shown[0] is before
+    assert shown[-1] is not before
+    assert shown[-1].keys() == before.keys()

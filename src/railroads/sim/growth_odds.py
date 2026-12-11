@@ -263,7 +263,7 @@ def _capped(growth: Growth, ladder: Ladder) -> np.ndarray:
             else first
         )
         capped |= held >= ladder.most_per_cell
-    if ladder.most_nearby is not None:
+    if ladder.most_nearby is not None and int(first.sum()) >= ladder.most_nearby:
         # Each cell holding some adds them to every cell of its neighbourhood, as they add up
         # the same way from either end and most cells hold none.
         held_in = np.flatnonzero(first)

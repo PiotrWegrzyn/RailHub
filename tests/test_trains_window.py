@@ -214,14 +214,14 @@ def picking_selectable(name: str) -> Callable[..., tuple[bool, bool]]:
     return picked
 
 
-def test_every_engine_is_listed_in_the_order_it_was_first_built(gui: None) -> None:
+def test_every_engine_is_listed_in_the_order_it_comes_on_sale(gui: None) -> None:
     groups = all_engines()
 
     names = [name for _, group in groups for name in group]
     assert sorted(names) == sorted(ENGINES)
     for _, group in groups:
-        assert [ENGINES[name].year for name in group] == sorted(
-            ENGINES[name].year for name in group
+        assert [ENGINES[name].opens[1] for name in group] == sorted(
+            ENGINES[name].opens[1] for name in group
         )
 
 
@@ -252,12 +252,12 @@ def test_closing_the_trains_window_closes_the_buy_screen_too(gui: None) -> None:
 
 
 def test_an_express_shows_its_dining_car_and_dearer_fares_among_its_figures() -> None:
-    figures = dict(engine_figures(ENGINES["bullet"]))
+    figures = dict(engine_figures(ENGINES["shinkansen"]))
 
     pulls, fares = figures["Pulls up to"], figures["Fares"]
 
     assert pulls.endswith("coaches and a dining car")
-    assert fares == "Passengers and mail only, 2 times the fare"
+    assert fares == "2 times, no goods"
 
 
 def test_an_engines_figures_show_what_it_costs_to_run_and_how_far_it_runs_between_stops() -> None:
@@ -272,10 +272,10 @@ def test_an_engines_figures_show_what_it_costs_to_run_and_how_far_it_runs_betwee
 def test_an_engines_figures_say_which_supply_level_put_it_on_sale_and_when_it_was_first_built() -> (
     None
 ):
-    figures = dict(engine_figures(ENGINES["goods"], opened=OPENED_BY["goods"]))
+    figures = dict(engine_figures(ENGINES["dx_goods"], opened=OPENED_BY["dx_goods"]))
 
     assert figures["On sale from"] == "Coal supply 12"
-    assert figures["First built"] == str(ENGINES["goods"].year)
+    assert figures["First built"] == str(ENGINES["dx_goods"].year)
 
 
 def test_a_train_whose_way_between_two_stops_is_longer_than_its_fuel_is_warned_of() -> None:
@@ -292,16 +292,16 @@ def test_stop_cards_warn_of_the_fuel_of_the_schedules_weakest_train_not_the_engi
     None
 ):
     window = TrainsWindow()
-    window._riders = [Train("A", engine="mixed_diesel"), Train("B", engine="pacific")]
+    window._riders = [Train("A", engine="f7"), Train("B", engine="flying_scotsman")]
 
     engine = window._fuel_engine(Train("Schedule", engine="big_boy"))
 
-    assert engine == "pacific"
+    assert engine == "flying_scotsman"
 
 
 def test_stop_cards_of_a_schedule_run_by_electric_trains_warn_of_no_fuel() -> None:
     window = TrainsWindow()
-    window._riders = [Train("A", engine="boxcab")]
+    window._riders = [Train("A", engine="ae36")]
 
     engine = window._fuel_engine(Train("Schedule", engine="big_boy"))
 
@@ -469,7 +469,7 @@ def test_tonnes_show_to_a_tenth_so_two_half_tonne_cars_do_not_look_as_if_they_fi
     assert shown == text
 
 
-@pytest.mark.parametrize("engine", ["planet", "single", "tank", "goods"])
+@pytest.mark.parametrize("engine", ["planet", "stirling", "novelty", "dx_goods"])
 def test_the_table_draws_a_train_of_every_category_with_its_framed_engine(
     gui: None, engine: str
 ) -> None:
@@ -518,7 +518,7 @@ def test_the_schedules_tab_shows_the_first_schedule_with_its_trains_and_stops(gu
 def test_a_schedules_stops_hold_cars_for_the_biggest_engine_on_sale_not_only_its_trains() -> None:
     _, railway = joined_stations()
     railway.year = 1850
-    train = railway.buy("tank")
+    train = railway.buy("novelty")
     assert train is not None
 
     schedule = railway.schedules.of(train)
@@ -526,7 +526,7 @@ def test_a_schedules_stops_hold_cars_for_the_biggest_engine_on_sale_not_only_its
 
     engine = railway.schedules.biggest_engine(schedule)
 
-    assert ENGINES[engine].cars > ENGINES["tank"].cars
+    assert ENGINES[engine].cars > ENGINES["novelty"].cars
 
 
 def test_a_schedules_stop_says_how_many_of_its_cars_its_trains_take(
@@ -563,7 +563,7 @@ def test_a_trains_view_shows_its_stops_without_cards_to_change_them(
     assert len(train.stops) == 2
 
 
-@pytest.mark.parametrize(("on_sale", "said"), [(["tank"], True), (["tank", "planet"], False)])
+@pytest.mark.parametrize(("on_sale", "said"), [(["novelty"], True), (["novelty", "planet"], False)])
 def test_a_schedule_with_no_trains_says_when_no_engine_on_sale_could_run_it(
     gui: None, monkeypatch: pytest.MonkeyPatch, on_sale: list[str], said: bool
 ) -> None:
@@ -682,18 +682,10 @@ def test_a_car_given_its_own_good_again_is_still_a_car_of_it_that_a_click_takes_
     assert stops[0].cars == []
 
 
-def test_an_engine_off_sale_says_what_opens_it_or_what_replaced_it() -> None:
-    _, railway = joined_stations()
-    railway.year = 1950
-    on_sale = set(railway.engines())
-    locked = next(name for name in ENGINES if not railway.engine_open(name))
-    gone = next(name for name in ENGINES if railway.engine_open(name) and name not in on_sale)
+def test_an_engine_off_sale_says_what_opens_it() -> None:
+    text = buy_train.off_sale("gtel")
 
-    locked_text = buy_train.off_sale(railway, locked)
-    gone_text = buy_train.off_sale(railway, gone)
-
-    assert "On sale from" in locked_text
-    assert "Replaced by" in gone_text
+    assert "On sale from Oil and fuel supply 26" in text
 
 
 def test_a_frame_draws_one_new_small_picture_once_its_time_is_up(

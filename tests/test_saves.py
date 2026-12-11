@@ -359,13 +359,13 @@ def test_older_autosaves_stay_put_until_the_new_one_is_written(tmp_path: Path) -
     assert saves.load("autosave 2").clock.date == earlier.clock.date
 
 
-def test_a_snapshot_taken_in_steps_takes_a_step_for_each_big_part() -> None:
+def test_a_snapshot_taken_in_steps_takes_a_step_for_each_big_part_and_one_for_the_rest() -> None:
     saved = played_game()
     steps = snapshot_steps(saved)
 
     taken = sum(1 for _ in steps)
 
-    assert taken == len(saved.game.big_parts())
+    assert taken == len(saved.game.big_parts()) + 1
 
 
 def test_a_snapshot_unpickles_as_the_game_a_part_at_a_time() -> None:
