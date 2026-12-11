@@ -19,7 +19,7 @@ import numpy as np
 import numpy.typing as npt
 
 from railroads.ui.pixel.projection import Rgba
-from railroads.ui.pixel.trains import fine_pictures, page_of
+from railroads.ui.pixel.trains import far_pictures, fine_pictures, page_of
 from railroads.ui.pixel.world import PixelWorld
 
 type Drawing = tuple[int, int, int, bool, bool, bool, str]
@@ -164,7 +164,12 @@ class TrainPage:
 
 def train_page(message: bytes) -> TrainPage:
     """Draws the page a train layer asked for, pickled as its projection's matrix, the look, how
-    many times as fine as the sheet and how wide a page is at the least."""
+    many times as fine as the sheet, 0 for as the sheet shows it, and how wide a page is at the
+    least."""
     matrix_key, look, times, width = pickle.loads(message)
-    pixels, spots = page_of(fine_pictures(matrix_key, look, times), width)
+    if times:
+        pictures = fine_pictures(matrix_key, look, times)
+    else:
+        pictures = list(far_pictures(matrix_key, look))
+    pixels, spots = page_of(pictures, width)
     return TrainPage(np.ascontiguousarray(pixels), json.dumps(list(spots.values())))

@@ -138,6 +138,8 @@ class TrainLayer:
         # a worker could not draw them.
         self._asked: set[tuple[object, int]] = set()
         self._local: set[tuple[object, int]] = set()
+        # The look a worker is drawing for the sheet before it is wanted.
+        self._ahead: object | None = None
         # Pages being drawn a few pictures a frame: each look's painter and pictures so far.
         self._painting: dict[tuple[object, int], tuple[FinePainter, list[Sprite]]] = {}
         self.lanes = Lanes(world.track)
@@ -325,7 +327,32 @@ class TrainLayer:
             self._cover(draw_list, railway, under, origin, scale, density)
         self._let_go(drawn)
         self._smoke(draw_list, railway, in_sight, origin, scale, lanes_of)
-        self.sprites.draw_ahead(self._paging_until)
+        self._draw_ahead()
+
+    def _draw_ahead(self) -> None:
+        """Draws the next look of the sheet before it is wanted, or where the page has workers has
+        one draw it, as an engine's model takes several frames' time to build."""
+        workers = page_workers()
+        if workers is None or len(workers.dead) == workers.page.count:
+            self.sprites.draw_ahead(self._paging_until)
+            return
+        if self._ahead is not None:
+            if ("sheet", self._ahead) not in workers.pages:
+                return
+            look, self._ahead = self._ahead, None
+            page = workers.pages.pop(("sheet", look))
+            if page is not None and not self.sprites.has(look):
+                pixels, spots = page
+                places = [spots[index] for index in range(HEADINGS)]
+                self.sprites.put(
+                    look,
+                    ((pixels[y : y + h, x : x + w], (ax, ay)) for x, y, w, h, ax, ay in places),
+                )
+            return
+        if workers.ready and (look := self.sprites.next_ahead()) is not None:
+            asked = pickle.dumps((self._matrix, look, 0, 0), protocol=pickle.HIGHEST_PROTOCOL)
+            if workers.ask_page(("sheet", look), asked):
+                self._ahead = look
 
     def _cover(
         self,
