@@ -169,7 +169,6 @@ DARK_UMBER: RGB = (66, 42, 30)
 GOLD_LINE: RGB = (224, 184, 92)
 CRIMSON_LAKE: RGB = (134, 30, 36)
 LMS_YELLOW: RGB = (230, 192, 84)
-PT47_GREEN: RGB = (64, 84, 58)
 WHITE_TYRE: RGB = (236, 236, 228)
 GLOSS_BLACK: RGB = (30, 32, 38)
 VERMILION: RGB = (204, 52, 36)
@@ -8234,7 +8233,7 @@ PLANET_OAK: RGB = (178, 118, 62)
 PLANET_HOOP: RGB = (214, 188, 122)
 PLANET_LEATHER: RGB = (156, 84, 54)
 PLANET_BLOCK: RGB = (198, 160, 108)
-PLANET_IVORY: RGB = (252, 244, 214)
+PLANET_IVORY: RGB = (228, 218, 188)
 # How much lighter or darker than the next each oak stave round a Planet's boiler is.
 STAVE_SHADES = (
     1.0,
@@ -8254,6 +8253,18 @@ STAVE_SHADES = (
     0.92,
     1.06,
 )
+
+
+def _chimney_mouth(m: Model, u: float, radii: tuple[float, float], z: float, rim: RGB) -> None:
+    """The matte mouth of a chimney at `u` with its top at height `z`: its edge `radii[0]` round in
+    `rim` and the soot within `radii[1]`; far out only the soot."""
+    if m.skipping:
+        return
+    with m.coarse():
+        m.cylinder_up(u, radii[1], (z - 0.002, z), SOOT)
+    with m.fine(), m.polished(-1.0):
+        _disc_up(m, u, radii[0], z, rim, 24)
+        _disc_up(m, u, radii[1], z + 0.0004, SOOT, 24)
 
 
 def _leather_buffers(m: Model, end: float, root: float, reach: float, v: float, z: float) -> None:
@@ -8493,9 +8504,7 @@ class PlanetType:
         profile += [(0.0325, high - 0.0055), (0.0375, high - 0.0028), (0.038, high)]
         with m.polished(0.16):
             _turned_part(m, u, profile, black, sides=20)
-        with m.polished(-1.0):
-            _disc_up(m, u, 0.038, high, shade(black, 1.2), 24)
-            _disc_up(m, u, 0.0335, high + 0.0004, shade(SOOT, 1.0), 22)
+        _chimney_mouth(m, u, (0.038, 0.0335), high, shade(black, 1.2))
 
     def _mountings(self, m: Model) -> None:
         """Along the top: the brass column of the safety valve, the bolted cover of the manhole, the
@@ -8538,8 +8547,7 @@ class PlanetType:
 
     def _name(self, m: Model) -> None:
         """The name in black on an ivory plate in a brass frame, leaning on the boiler's shoulder: a
-        piece for every letter, each painted after the staves under it. The plates face out more
-        than they lean, so the one behind the boiler never shows over it."""
+        piece for every letter, each painted after the staves under it."""
         if not keeping_fine():
             return
         (near, far), cells, high = self.plate, self.cells, 0.0235
@@ -8550,7 +8558,7 @@ class PlanetType:
         def lay(side: float, shape: list[tuple[float, float]], out: float, color: RGB) -> None:
             r = self.barrel + out
             corners = [(a, side * (r * c - b * s), self.middle + r * s + b * c) for a, b in shape]
-            face = Face(corners, color, (0.0, side * 0.97, 0.243), polish=-1.0)
+            face = Face(corners, color, (0.0, side * c, s), polish=-1.0)
             m.faces.append(_weighed(face, 0.75) if color == SEAL else face)
 
         with m.fine():
@@ -9046,6 +9054,7 @@ class General:
         self._stack(m)
         self._headlight(m)
         self._domes(m)
+        self._bell(m)
         self._cab(m)
         self._motion(m)
         self._fittings(m)
@@ -9372,9 +9381,7 @@ class General:
         ]
         with m.polished(0.14):
             _turned_part(m, u, profile, shade(GENERAL_BLACK, 1.2), sides=24)
-        with m.polished(-1.0):
-            _disc_up(m, u, 0.0672, high - 0.001, shade(GENERAL_DULL, 0.9), 24)
-            _disc_up(m, u, 0.0625, high - 0.0004, SOOT, 24)
+        _chimney_mouth(m, u, (0.0672, 0.0625), high - 0.001, shade(GENERAL_DULL, 0.9))
         if not keeping_fine():
             return
         teeth = 30
@@ -9468,7 +9475,7 @@ class General:
     def _domes(self, m: Model) -> None:
         """The sand dome, a black drum with the number in gold under a fluted brass lid; the steam
         dome, its drum between a brass foot and stepped brass mouldings with two valves and the
-        whistle on top; and the bell ahead of them in a scrolled bracket."""
+        whistle on top."""
         black = GENERAL_BLACK
         u, t = self.sand, self.middle + self.radius
         with m.polished(0.14):
@@ -9512,7 +9519,6 @@ class General:
             _against_drum(
                 m, figure, (self.sand, 0.0), 0.0244, side * math.pi / 2, middle, GENERAL_GOLD
             )
-        self._bell(m)
 
     def _fluted_lid(self, m: Model, u: float, base: float) -> None:
         """The sand dome's brass lid, fluted like a melon, with an acorn on top."""
@@ -10604,9 +10610,7 @@ class LiberationMikado:
             pipe = [(0.0265, crest + 0.005), (0.0245, crest + 0.008), (0.0245, high - 0.008)]
             pipe += [(0.0275, high - 0.0055), (0.0275, high)]
             _turned_part(m, u, pipe, black, sides=20)
-        with m.polished(-1.0):
-            _disc_up(m, u, 0.0275, high, shade(black, 1.3), 20)
-            _disc_up(m, u, 0.0225, high + 0.0004, SOOT, 20)
+        _chimney_mouth(m, u, (0.0275, 0.0225), high, shade(black, 1.3))
         if not keeping_fine():
             return
         crest = self.axis + self.barrel
