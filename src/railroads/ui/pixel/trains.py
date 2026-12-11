@@ -48690,6 +48690,7 @@ REDRAWN = {
     "gcr_8b": "atlantic_new",
     "a4": "streamliner_new",
     "su46": "universal_diesel_new",
+    "db103": "express_new",
     "db101": "modern_electric_new",
     "eurorunner": "modern_diesel_new",
     "railmotor": "railmotor_new",

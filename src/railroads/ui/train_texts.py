@@ -5,6 +5,7 @@ from railroads.catalogue import (
     engine_range,
     fares_note,
     most_pulled,
+    refuelling,
     running_cost,
     track_needed,
 )
@@ -110,6 +111,9 @@ def engine_summary(engine: Engine) -> str:
         f"Costs {running_cost(engine)} to run, on {engine.fuel.value}",
         f"Range: {engine_range(engine)} between stops",
     ]
+    refuels = refuelling(engine)
+    if refuels is not None:
+        lines.append(f"Takes on fuel at every station in {refuels}")
     lines.append(f"Pulls cars up to generation {engine.top_generation}")
     fares = fares_note(engine)
     if fares is not None:

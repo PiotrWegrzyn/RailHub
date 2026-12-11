@@ -474,6 +474,14 @@ FUEL_OF = {
 }
 
 
+# How long an engine stands taking on fuel at every station it stops at, in seconds of play at
+# normal speed: so many, and so many more for each car behind it. Steam engines take on water and
+# coal, so longest; electrics and the maglev take on nothing.
+REFUEL_SECONDS: Mapping[Power, tuple[float, float]] = MappingProxyType(
+    {Power.STEAM: (5.0, 1.0), Power.DIESEL: (2.0, 0.5), Power.TURBINE: (2.0, 0.5)}
+)
+
+
 @dataclass(frozen=True, slots=True)
 class Engine:
     """An engine model: the year it was first built in history, how fast it runs against the
@@ -539,6 +547,11 @@ class Engine:
     def fuel(self) -> Fuel:
         """What it runs on: wood for a wood burner, otherwise what its power takes."""
         return Fuel.WOOD if self.wood else FUEL_OF[self.power]
+
+    def refuel_seconds(self, cars: int) -> float:
+        """How long it stands taking on fuel with so many cars behind it (REFUEL_SECONDS)."""
+        start, each = REFUEL_SECONDS.get(self.power, (0.0, 0.0))
+        return start + each * cars
 
     @property
     def slowdown(self) -> float:
@@ -1179,6 +1192,20 @@ ENGINES: dict[str, Engine] = {
         top_generation=7,
         cell_cost=12.0,
     ),
+    "db103": Engine(
+        "DB Class 103",
+        1970,
+        200 / KMH_PER_SPEED,
+        7,
+        214_000.0,
+        (Tile.COPPER, 28),
+        G,
+        ELECTRIC,
+        pickup=4.5,
+        pull=400.0,
+        top_generation=7,
+        cell_cost=12.0,
+    ),
     "db101": Engine(
         "DB Class 101",
         1996,
@@ -1622,6 +1649,7 @@ ENGINE_LENGTHS: dict[str, float] = {
     "eu07": 0.235,
     "su46": 0.281,
     "e60": 0.346,
+    "db103": 0.316,
     "db101": 0.3,
     "eurorunner": 0.302,
     "eu44": 0.307,
@@ -1927,6 +1955,8 @@ class Train:
     # stops were copied from.
     schedule: str = ""
     taken: tuple[str, int] = ("", -1)
+    # How many months longer it stands taking on fuel at the stop it is at (REFUEL_SECONDS).
+    refuelling: float = 0.0
     # How many months longer it is off the map on its way to the first stop of a new schedule.
     away: float = 0.0
     # What its round so far earned: its cargo's worth where it was unloaded (as
@@ -2012,6 +2042,7 @@ class Train:
         self.called = False
         self.arrivals = 0
         self.waiting = 0.0
+        self.refuelling = 0.0
         self.path = []
         self.pace = 0.0
         self.giving_way = ""

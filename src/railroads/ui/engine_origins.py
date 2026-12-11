@@ -45,6 +45,7 @@ ORIGINS: dict[str, tuple[str, str]] = {
     "eu07": ("PKP class EU07, 1965", "PKP_class_EU07"),
     "su46": ("PKP class SU46, 1974", "PKP_class_SU46"),
     "e60": ("GE E60, 1972", "GE_E60"),
+    "db103": ("DB Class 103, 1970", "DB_Class_103"),
     "db101": ("DB Class 101, 1996", "DB_Class_101"),
     "eurorunner": ("Siemens Eurorunner, 2002", "Eurorunner"),
     "eu44": ("Siemens EuroSprinter (PKP EU44), 2008", "EuroSprinter"),

@@ -43,6 +43,12 @@ def engine_range(engine: Engine) -> str:
     return "As far as the wires go" if engine.electric else "As far as the guideway goes"
 
 
+def refuelling(engine: Engine) -> str | None:
+    """How long an engine stands taking on fuel at a station; None for those that take none."""
+    start, each = engine.refuel_seconds(0), engine.refuel_seconds(1) - engine.refuel_seconds(0)
+    return f"{start:g} s and {each:g} s a car" if start else None
+
+
 def cars_pulled(engine: Engine) -> str:
     """The cars an engine pulls at most: "5 cars", a regional unit's coaches or an express's
     coaches and dining car."""
@@ -80,6 +86,7 @@ FIGURE_TIPS = {
     "Pulls at most": "The heaviest train it pulls, and how much slower it runs pulling that",
     "Up to speed in": "How long it takes to reach its top speed, whatever it pulls",
     "Costs to run": "What it costs for every cell it runs, loaded or empty",
+    "Takes on fuel in": "How long it stands at every station taking on fuel, while it loads",
     "Range": "How far it runs between refuelling stops",
     "Cars": "The newest generation of cars it pulls",
     "On sale from": "The supply tile level that puts it on sale",
@@ -103,6 +110,9 @@ def engine_figures(engine: Engine, opened: tuple[Tile, int] | None = None) -> li
         ("Power", f"{engine.power.value.capitalize()}, on {engine.fuel.value}"),
         ("Costs to run", running_cost(engine)),
     ]
+    refuels = refuelling(engine)
+    if refuels is not None:
+        figures.append(("Takes on fuel in", refuels))
     fares = fares_note(engine)
     if fares is not None:
         figures.append(("Fares", fares))
