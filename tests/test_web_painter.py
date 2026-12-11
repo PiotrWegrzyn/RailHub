@@ -1,11 +1,13 @@
 import ctypes
+import json
 import pickle
 from types import SimpleNamespace
 from typing import Any
 
 import numpy as np
 import pytest
-from screens import world_over_mountains
+from imgui_bundle import hello_imgui  # noqa: TID251
+from screens import FakeTexture, world_over_mountains
 
 from railroads.sim.constructions import Building, BuildingKind
 from railroads.sim.grids import HexGrid
@@ -612,3 +614,46 @@ def test_workers_draw_ahead_what_every_picture_of_an_engine_is_shrunk_from(
 
     assert asked == [1, 1, 0]
     assert pixels[..., 3].any()
+
+
+def test_a_window_shows_room_for_an_engine_until_workers_have_drawn_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    page = FakePage(2)
+    workers = Workers(page)
+    page.start(0, 1)
+    workers.poll()
+    projection = PixelProjection.of(HexGrid(rows=10, cols=10, km_per_cell=2.0), 0.0, 1.0)
+    matrix_key = tuple(float(v) for v in projection.matrix.ravel())
+    layer = SimpleNamespace(
+        world=SimpleNamespace(projection=projection), sprites=GrownTrainSprites(matrix_key)
+    )
+    monkeypatch.setattr(engine_pictures, "page_workers", lambda: workers)
+    monkeypatch.setattr(
+        hello_imgui, "create_texture_gpu_from_rgba_data", lambda pixels: FakeTexture()
+    )
+    monkeypatch.setattr(hello_imgui, "request_refresh", lambda: None)
+    pictures = EnginePictures(lambda: layer)
+
+    _, meanwhile = pictures.get("flying_scotsman", 2)
+    asked = [page.kinds(worker) for worker in (0, 1)]
+    page.work()
+    _, drawn = pictures.get("flying_scotsman", 2)
+
+    assert meanwhile == engine_pictures.ABOUT
+    assert asked == [["train page"], ["train page"]]
+    assert drawn != meanwhile
+
+
+def test_a_worker_draws_the_maps_sheet_of_a_look_as_the_page_would() -> None:
+    projection = PixelProjection.of(HexGrid(rows=10, cols=10, km_per_cell=2.0), 0.0, 1.0)
+    matrix_key = tuple(float(v) for v in projection.matrix.ravel())
+    look = (trains.Look.ENGINE, "flying_scotsman")
+    here = list(trains.far_pictures(matrix_key, look))
+
+    page = copies.train_page(pickle.dumps((matrix_key, look)))
+
+    spots = json.loads(page.spots_json)
+    for picture, (x, y, w, h, *anchor) in zip(here, spots, strict=True):
+        assert tuple(anchor) == picture.anchor
+        assert np.array_equal(page.pixels[y : y + h, x : x + w], np.asarray(picture.image))
