@@ -1,5 +1,5 @@
-"""Big and mega clock makers and mirror makers, each drawn as a building of its own: a clock
-manufactory with a domed clock tower and a great Gothic clock works whose tower rises over
+"""The big and mega clock makers and the mega mirror maker, each drawn as a building of its own: a
+clock manufactory with a domed clock tower, a great Gothic clock works whose tower rises over
 everything round it, and halls of mirrors under a glass dome."""
 
 import math
@@ -88,37 +88,20 @@ from railroads.ui.pixel.art.homes import (
     _shadow,
     _steps,
 )
-from railroads.ui.pixel.art.industry import (
-    _door,
-    _roof_rows,
-)
 from railroads.ui.pixel.art.painter import (
     LEAVES,
     RGB,
-    SLATE,
     TRUNK,
     Painter,
     Point,
     Sprite,
-    Top,
     along_hex,
     shade,
 )
 from railroads.ui.pixel.art.parts import (
     METRE,
-    _band,
     _bar,
-    _on_wall,
-    _patch,
-    _plinth,
 )
-
-MIRROR_WALL: RGB = (234, 228, 216)
-GILT: RGB = (214, 170, 60)
-MIRROR: RGB = (176, 214, 238)
-GLINT: RGB = (252, 254, 255)
-GLASSHOUSE: RGB = (196, 226, 240)
-
 
 M = METRE
 
@@ -1749,104 +1732,6 @@ def mega_clock_maker() -> Sprite:
         p, g, su0 + 7.0, sv0 - 2.2, (36, 36, 40), hat="bowler", hat_colour=(26, 26, 30), facing=-1
     )
     _cy_person(p, g, su0 + 10.5, sv0 - 2.8, (120, 96, 70), facing=1)
-    return p.sprite()
-
-
-def _mirror_window(
-    p: Painter, a: Point, b: Point, t: float, half: float, drops: tuple[float, float]
-) -> None:
-    """A tall arched mirror in a gilt frame on the wall under the edge from `a` to `b`, glinting."""
-    d0, d1 = drops
-    _patch(p, a, b, (t - half - 0.02, t + half + 0.02), (d0 - 0.6, d1 + 0.4), GILT)
-    _patch(p, a, b, (t - half, t + half), (d0, d1), MIRROR)
-    p.point(*_on_wall(a, b, t, d0 - 1), GILT)
-    p.line(
-        [_on_wall(a, b, t - half * 0.6, d1 - 1), _on_wall(a, b, t + half * 0.5, d0 + 0.8)], GLINT
-    )
-
-
-def _leaning_mirror(p: Painter, x: float, y: float, tall: float = 6) -> None:
-    """A tall mirror in a gilt frame leant on the ground at (x, y), the sky glinting in it."""
-    p.rect(x - 1.6, y - tall, x + 1.6, y, GILT)
-    p.rect(x - 0.8, y - tall + 0.8, x + 0.8, y - 0.8, MIRROR)
-    p.line([(x - 0.6, y - 2), (x + 0.6, y - tall + 1.6)], GLINT)
-
-
-def _raised(p: Painter, f: Frame, ground: Ground, high: float, wall: RGB) -> Top:
-    """The walls of a block on `ground` (u0, u1, v0, v1) `high` metres up, turning with the
-    model, and the left, front, right and back corners of its top."""
-    u0, u1, v0, v1 = ground
-    corners = f.at(u0, v0), f.at(u1, v0), f.at(u1, v1), f.at(u0, v1)
-    return p.prism(*corners, high * M, wall, None)
-
-
-def _lit_shows(top: Top) -> bool:
-    """Whether the lit wall under a block's top shows: turned on the ground to stand on its half,
-    the model shows it edge on."""
-    left, front, _, _ = top
-    return front[0] - left[0] > 0.5
-
-
-def _glasshouse(p: Painter, f: Frame, ground: Ground, high: float) -> None:
-    """A glazed workshop on `ground` (u0, u1, v0, v1), `high` metres to its eaves: pale glass
-    walls with white glazing bars under a ridged glass roof."""
-    top = _raised(p, f, ground, high, GLASSHOUSE)
-    left, front, right, _ = top
-    drop = high * M
-    if _lit_shows(top):
-        for t in (0.2, 0.4, 0.6, 0.8):
-            p.line([_on_wall(left, front, t, 0), _on_wall(left, front, t, drop)], GLINT)
-    for t in (0.33, 0.66):
-        p.line([_on_wall(front, right, t, 0), _on_wall(front, right, t, drop)], GLINT)
-    p.gable(top, 2.5, shade(GLASSHOUSE, 1.05), GLASSHOUSE)
-    if _lit_shows(top):
-        _band(p, left, front, drop - 0.6, shade(GILT, 0.8))
-
-
-# The big mirror works' hall and its glasshouse workshop (u0, u1, v0, v1), in metres round its
-# anchor, and the hall's walls' height.
-BIG_MIRROR_HALL: Ground = (-11.6, 7.07, -5.2, 4.13)
-BIG_MIRROR_GLASS: Ground = (3.0, 12.33, 4.6, 11.0)
-BIG_MIRROR_HIGH = 12.0
-
-
-def big_mirror_maker() -> Sprite:
-    """A pale mirror works 19 by 9 m with a row of tall arched mirrors in gilt frames for a front,
-    a gilded cornice, a glasshouse workshop beside its end, mirrors leant outside glinting in the
-    sun, crates packed in straw and two men carrying a big pane between them."""
-    p = Painter(38, 36, (18, 26))
-    f = Frame(0, 0)
-    u0, u1, v0, v1 = BIG_MIRROR_HALL
-    yard = [(u0 - 0.6, v0 - 3.4), (u1 + 3.2, v0 - 3.4), (u1 + 3.2, v1 + 0.5), (u0 - 0.6, v1 + 0.5)]
-    grounds.lay_ground(p, f, yard, "flagstones", kerb=True, seed=103)
-    _cy_shadow(p, f, BIG_MIRROR_GLASS, 2.0)
-    _cy_shadow(p, f, BIG_MIRROR_HALL, 3.0)
-    _glasshouse(p, f, BIG_MIRROR_GLASS, 5 / M)
-    top = _raised(p, f, BIG_MIRROR_HALL, BIG_MIRROR_HIGH, MIRROR_WALL)
-    left, front, right, _ = top
-    high = BIG_MIRROR_HIGH * M
-    lit = _lit_shows(top)
-    _plinth(p, top, high, MIRROR_WALL)
-    if lit:
-        for t in (0.14, 0.34, 0.54, 0.74):
-            _mirror_window(p, left, front, t, 0.06, (2, 7.2))
-        _door(p, left, front, (0.86, 0.96), 4.5, high, GILT)
-        _band(p, left, front, 0.6, GILT)
-    _mirror_window(p, front, right, 0.5, 0.15, (2, 6.5))
-    _band(p, front, right, 0.6, shade(GILT, 0.8))
-    p.gable(top, 4, SLATE, MIRROR_WALL)
-    _roof_rows(p, top, 4, SLATE)
-    rng = random.Random(2204)
-    for u, v in ((-10.4, -6.6), (-9.4, -7.4)):
-        _mirror_crate(p, f, u, v, rng)
-    leant = [f.at(u, v) for u, v in ((-7.0, -7.0), (-4.2, -7.2), (8.6, -7.0))]
-    _mirror_carried(p, f, 0.4, -7.6)
-    for x, y in leant:
-        _leaning_mirror(p, x, y)
-    for x, y, tall in ((*leant[0], 4.8), (*leant[2], 4.4)):
-        _mirror_flash(p, x - 0.3, y - tall, 1.4)
-    if lit:
-        _mirror_flash(p, *_on_wall(left, front, 0.39, 5.0), 1.4)
     return p.sprite()
 
 
