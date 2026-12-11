@@ -16,6 +16,7 @@ from railroads.kept import KeptFor
 from railroads.sim.anger import ANGER_PER_BUILDING, ANGER_SURCHARGE
 from railroads.sim.constructions import Constructions, Facility, Track, TrackWidth
 from railroads.sim.demolition import (
+    BULLDOZE_FACTOR,
     DEMOLITION_PER_POINT,
     SKYSCRAPER_DEMOLITION,
     STATION_REMOVAL,
@@ -150,10 +151,10 @@ DETAILS = {
         "Everything clears all that stands in the cell but one-off buildings. Tracks only takes up "
         "just your track there, bridges too, and leaves buildings, stations and facilities "
         f"standing. {CANCEL}\n\n"
-        f"Homes from {dollars(DEMOLITION_PER_POINT[Points.POPULATION])}, fields "
-        f"{dollars(DEMOLITION_PER_POINT[Points.FOOD])}, factories and mines from "
-        f"{dollars(DEMOLITION_PER_POINT[Points.INDUSTRY])}, a skyscraper "
-        f"{dollars(SKYSCRAPER_DEMOLITION)}, each not your own {share_of(ANGER_SURCHARGE)} that "
+        f"Homes from {dollars(BULLDOZE_FACTOR * DEMOLITION_PER_POINT[Points.POPULATION])}, fields "
+        f"{dollars(BULLDOZE_FACTOR * DEMOLITION_PER_POINT[Points.FOOD])}, factories and mines from "
+        f"{dollars(BULLDOZE_FACTOR * DEMOLITION_PER_POINT[Points.INDUSTRY])}, a skyscraper "
+        f"{dollars(BULLDOZE_FACTOR * SKYSCRAPER_DEMOLITION)}, each not your own {share_of(ANGER_SURCHARGE)} that "
         "again for each point of anger people feel at your company, and raising it; track "
         f"{share_of(TRACK_REMOVAL_SHARE)} of its price, a station {dollars(STATION_REMOVAL)}."
     ),
