@@ -60,7 +60,7 @@ from railroads.sim.track_network import TrackNetwork
 from railroads.sim.trains import ENGINES, Claim, Point, Train
 
 # The tracks of quadruple track each way: the inner, fast track, which express engines and
-# railcars take first, and the outer, slow one, which all others take first.
+# regional units take first, and the outer, slow one, which all others take first.
 FAST_LANE = 0
 SLOW_LANE = 1
 # How far short of a red signal a train stands, and of a train it follows, in cells.
@@ -999,13 +999,13 @@ class Signals:
         """The tracks of quadruple track a train tries in turn for the way it wants: one no train
         going its way runs on before one it would follow, so a train held up by one ahead passes
         it on the other track; of two alike the one a junction on the way leaves room beside
-        (Blocks.natural_lane), then the fast track first for an express engine or a railcar,
+        (Blocks.natural_lane), then the fast track first for an express or a regional unit,
         and the slow track first for any other; only one where the way crosses no quadruple
         track."""
         if not any(self.blocks.takes_lane(p.cell, p.entry, p.exit) for p in wanted):
             return (FAST_LANE,)
         engine = ENGINES[train.engine]
-        fast = engine.express or engine.railcar
+        fast = engine.travellers_only
         lanes = (FAST_LANE, SLOW_LANE) if fast else (SLOW_LANE, FAST_LANE)
         natural = next(
             (

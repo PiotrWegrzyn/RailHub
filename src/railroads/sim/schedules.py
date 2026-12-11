@@ -342,12 +342,12 @@ class Schedules:
         return self._plan_for(schedule.own_stops(), tank, engine)[1]
 
     def biggest_engine(self, schedule: Schedule) -> str:
-        """Of its trains' engines and those on sale but expresses, the one with room for the most
+        """Of its trains' engines and those on sale that carry freight, the one with room for the most
         cars and pulling the most: its stops hold cars for the biggest train it could get, and
         while it has no trains its refuelling stops are planned for that engine."""
         engines = {train.engine for train in self.trains(schedule)}
         railway = self._railway
-        engines |= {name for name in railway.engines() if not ENGINES[name].express}
+        engines |= {name for name in railway.engines() if not ENGINES[name].travellers_only}
         if not engines:
             return FIRST_ENGINE
         return max(engines, key=lambda name: (ENGINES[name].cars, railway.max_pull(name), name))
@@ -361,7 +361,7 @@ class Schedules:
             biggest = self.biggest_engine(schedule)
             if not ENGINES[biggest].tank:
                 return []
-            others = sorted(self._railway.engines(), key=lambda name: ENGINES[name].tank)
+            others = sorted(self._railway.newest_engines(), key=lambda name: ENGINES[name].tank)
             engines = [biggest, *others]
         else:
             engines = sorted((train.engine for train in trains), key=lambda e: ENGINES[e].tank)

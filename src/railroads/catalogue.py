@@ -24,11 +24,11 @@ from railroads.sim.trains import (
     GENERATIONS,
     OPENED_BY,
     Engine,
+    Kind,
     car_size,
-    successor,
 )
 from railroads.ui.engine_origins import origins
-from railroads.words import dollars, tonnes_text
+from railroads.words import dollars, plural, tonnes_text
 
 
 def running_cost(engine: Engine) -> str:
@@ -43,9 +43,20 @@ def engine_range(engine: Engine) -> str:
     return "As far as the wires go" if engine.electric else "As far as the guideway goes"
 
 
+def refuelling(engine: Engine) -> str | None:
+    """How long an engine stands taking on fuel at a station; None for those that take none."""
+    start, each = engine.refuel_seconds(0), engine.refuel_seconds(1) - engine.refuel_seconds(0)
+    return f"{start:g} s and {each:g} s a car" if start else None
+
+
 def cars_pulled(engine: Engine) -> str:
-    """The cars an engine pulls at most: "5 cars", or an express's coaches and dining car."""
-    return f"{engine.cars} coaches and a dining car" if engine.express else f"{engine.cars} cars"
+    """The cars an engine pulls at most: "5 cars", a regional unit's coaches or an express's
+    coaches and dining car."""
+    if engine.express:
+        return f"{engine.cars} coaches and a dining car"
+    if engine.kind == Kind.REGIONAL:
+        return "1 coach" if engine.cars == 1 else f"{engine.cars} coaches"
+    return f"{engine.cars} {plural('car', engine.cars)}"
 
 
 def most_pulled(engine: Engine) -> str:
@@ -54,9 +65,9 @@ def most_pulled(engine: Engine) -> str:
 
 
 def fares_note(engine: Engine) -> str | None:
-    """What an express carries and how many times the usual fare its passengers pay; None for
-    other engines."""
-    if not engine.express:
+    """What an express or a regional unit carries and how many times the usual fare its passengers
+    pay; None for other engines."""
+    if not engine.travellers_only:
         return None
     return f"Passengers and mail only, {engine.fare:g} times the fare"
 
@@ -75,6 +86,8 @@ FIGURE_TIPS = {
     "Pulls at most": "The heaviest train it pulls, and how much slower it runs pulling that",
     "Up to speed in": "How long it takes to reach its top speed, whatever it pulls",
     "Costs to run": "What it costs for every cell it runs, loaded or empty",
+    "Takes on fuel in": "How long it stands at every station taking on fuel, while it loads",
+    "Fares": "How many times the usual fare its passengers pay; it carries only them and mail",
     "Range": "How far it runs between refuelling stops",
     "Cars": "The newest generation of cars it pulls",
     "On sale from": "The supply tile level that puts it on sale",
@@ -86,8 +99,9 @@ ORIGIN_FIGURES = ("On sale from", "First built")
 
 def engine_figures(engine: Engine, opened: tuple[Tile, int] | None = None) -> list[tuple[str, str]]:
     """What an engine can do, as labels and values for its cards on the screen, three to a row:
-    what it pulls, how far and fast it runs, what drives it and what it costs to run; then the supply tile level that puts it on sale if given and the year
-    it was first built (ORIGIN_FIGURES)."""
+    what it pulls, how far and fast it runs, what drives it and what it costs to run; then the
+    supply tile level that puts it on sale if given and the year it was first built
+    (ORIGIN_FIGURES)."""
     figures = [
         ("Pulls up to", cars_pulled(engine)),
         ("Pulls at most", most_pulled(engine)),
@@ -98,9 +112,11 @@ def engine_figures(engine: Engine, opened: tuple[Tile, int] | None = None) -> li
         ("Power", f"{engine.power.value.capitalize()}, on {engine.fuel.value}"),
         ("Costs to run", running_cost(engine)),
     ]
-    fares = fares_note(engine)
-    if fares is not None:
-        figures.append(("Fares", fares))
+    refuels = refuelling(engine)
+    if refuels is not None:
+        figures.append(("Takes on fuel in", refuels))
+    if engine.travellers_only:
+        figures.append(("Fares", f"{engine.fare:g} times, no goods"))
     figures += [("Runs on", f"{track} track only") for track in track_needed(engine)]
     if opened is not None:
         tile, level = opened
@@ -146,8 +162,6 @@ class GoodHelp:
 class EngineHelp:
     name: str
     engine: Engine
-    # The year its sale ends and the engine that ends it, if one does.
-    sold_until: tuple[int, str] | None
     # The supply tile and level that open it for sale, in words.
     opened_by: str
     # The real engines it is drawn after, as names and Wikipedia links.
@@ -229,15 +243,13 @@ def opened_by(name: str) -> str:
 
 @cache
 def engine_help() -> tuple[EngineHelp, ...]:
-    """Every engine by the year it is first sold; worked out once."""
+    """Every engine in the order the supply levels open them; worked out once."""
     rows = []
-    for name, engine in sorted(ENGINES.items(), key=lambda item: item[1].year):
-        newer = successor(name)
+    for name, engine in sorted(ENGINES.items(), key=lambda item: item[1].opens[1]):
         rows.append(
             EngineHelp(
                 name,
                 engine,
-                (ENGINES[newer].year, ENGINES[newer].title) if newer else None,
                 opened_by(name),
                 origins(name),
             )
