@@ -1095,9 +1095,9 @@ ENGINES: dict[str, Engine] = {
         top_generation=6,
         cell_cost=10.0,
     ),
-    "pt47": Engine(
-        "PKP Pt47",
-        1948,
+    "sncf_141r": Engine(
+        "SNCF 141 R",
+        1945,
         100 / KMH_PER_SPEED,
         6,
         64_000.0,
@@ -1589,7 +1589,7 @@ ENGINE_LENGTHS: dict[str, float] = {
     "flying_scotsman": 0.421,
     "ae36": 0.251,
     "p5a": 0.281,
-    "pt47": 0.454,
+    "sncf_141r": 0.454,
     "f7": 0.243,
     "eu07": 0.235,
     "su46": 0.281,

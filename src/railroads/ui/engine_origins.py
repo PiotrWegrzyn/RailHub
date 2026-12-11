@@ -39,7 +39,7 @@ ORIGINS: dict[str, tuple[str, str]] = {
     "flying_scotsman": ("LNER Flying Scotsman, 1923", "LNER_Class_A3_4472_Flying_Scotsman"),
     "ae36": ("SBB Ae 3/6 II, 1921", "SBB_Ae_3/6_series"),
     "p5a": ("Pennsylvania Railroad class P5, 1935", "Pennsylvania_Railroad_class_P5"),
-    "pt47": ("PKP class Pt47, 1948", "PKP_class_Pt47"),
+    "sncf_141r": ("SNCF Class 141R, 1945", "SNCF_Class_141R"),
     "f7": ("EMD F7, 1949", "EMD_F7"),
     "eu07": ("PKP class EU07, 1965", "PKP_class_EU07"),
     "su46": ("PKP class SU46, 1974", "PKP_class_SU46"),

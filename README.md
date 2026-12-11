@@ -1350,7 +1350,7 @@ are our own.
 | Pacific Electric Red Car | regional | 1902 | basic goods supply level 19 | Berlin S-Bahn ET 167 | electric | 65 km/h | 1.5 s | 1 | $14,000 | $8.00 | - | [Pacific Electric Red Car, 1902](https://en.wikipedia.org/wiki/Pacific_Electric) |
 | GCR Class 8B | express | 1903 | passengers supply level 19 | LNER A4 | steam | 140 km/h | 10 s | 5 + dining car | $66,000 | $20.10 | 50 cells | [GCR Class 8B, 1903](https://en.wikipedia.org/wiki/GCR_Class_8B) |
 | B&O Old Maud | heavy freight | 1904 | coal supply level 20 | PKP Ty2 | steam | 50 km/h | 40 s | 6 | $44,000 | $25.10 | 50 cells | [Mallet locomotive (B&O No. 2400, 1904)](https://en.wikipedia.org/wiki/Mallet_locomotive) |
-| LNER Flying Scotsman | general | 1923 | coal supply level 21 | PKP Pt47 | steam | 130 km/h | 9 s | 5 | $44,000 | $21.00 | 50 cells | [LNER Flying Scotsman, 1923](https://en.wikipedia.org/wiki/LNER_Class_A3_4472_Flying_Scotsman) |
+| LNER Flying Scotsman | general | 1923 | coal supply level 21 | SNCF 141 R | steam | 130 km/h | 9 s | 5 | $44,000 | $21.00 | 50 cells | [LNER Flying Scotsman, 1923](https://en.wikipedia.org/wiki/LNER_Class_A3_4472_Flying_Scotsman) |
 | SBB Ae 3/6 II | general | 1921 | copper and rubber supply level 21 | PRR P5a Modified | electric | 100 km/h | 6 s | 5 | $53,000 | $8.00 | - | [SBB Ae 3/6 II, 1921](https://en.wikipedia.org/wiki/SBB_Ae_3/6_series) |
 | GWR 5700 Pannier | light | 1929 | farming supply level 22 | GE 44-tonner | steam | 65 km/h | 3 s | 3 | $18,000 | $15.70 | 30 cells | [GWR 5700 Class, 1929](https://en.wikipedia.org/wiki/GWR_5700_Class) |
 | GWR AEC railcar | regional | 1934 | farming supply level 23 | Budd RDC | diesel | 120 km/h | 2 s | 1 | $25,000 | $24.30 | 60 cells | [GWR railcars, 1934](https://en.wikipedia.org/wiki/GWR_railcars) |
@@ -1359,7 +1359,7 @@ are our own.
 | PKP Ty2 | heavy freight | 1942 | coal supply level 23 | Union Pacific Big Boy | steam | 80 km/h | 38 s | 6 | $79,000 | $30.60 | 55 cells | [PKP class Ty2 (DRB Class 52), 1942](https://en.wikipedia.org/wiki/DRB_Class_52) |
 | LNER A4 | express | 1935 | passengers supply level 23 | EMD E8 | steam | 160 km/h | 8 s | 6 + dining car | $161,000 | $27.70 | 60 cells | [LNER Class A4, 1935](https://en.wikipedia.org/wiki/LNER_Class_A4) |
 | GE 44-tonner | light | 1940 | farming supply level 24 | BR Class 08 | diesel | 56 km/h | 2 s | 2 | $17,000 | $24.30 | 60 cells | [GE 44-ton switcher, 1940](https://en.wikipedia.org/wiki/GE_44-ton_switcher) |
-| PKP Pt47 | general | 1948 | coal supply level 24 | EMD F7 | steam | 100 km/h | 8 s | 6 | $64,000 | $23.60 | 60 cells | [PKP class Pt47, 1948](https://en.wikipedia.org/wiki/PKP_class_Pt47) |
+| SNCF 141 R | general | 1945 | coal supply level 24 | EMD F7 | steam | 100 km/h | 8 s | 6 | $64,000 | $23.60 | 60 cells | [SNCF Class 141R, 1945](https://en.wikipedia.org/wiki/SNCF_Class_141R) |
 | Union Pacific Big Boy | heavy freight | 1941 | coal supply level 24 | EMD SD24 | steam | 110 km/h | 35 s | 7 | $120,000 | $32.90 | 60 cells | [Union Pacific Big Boy, 1941](https://en.wikipedia.org/wiki/Union_Pacific_Big_Boy) |
 | PRR GG1 | express | 1935 | passengers supply level 24 | Shinkansen 0 Series | electric | 160 km/h | 5 s | 6 + dining car | $171,000 | $10.00 | - | [Pennsylvania Railroad class GG1, 1935](https://en.wikipedia.org/wiki/Pennsylvania_Railroad_class_GG1) |
 | BR Class 08 | light | 1952 | farming supply level 25 | PKP SM42 | diesel | 32 km/h | 2 s | 3 | $18,000 | $24.30 | 90 cells | [British Rail Class 08, 1952](https://en.wikipedia.org/wiki/British_Rail_Class_08) |
