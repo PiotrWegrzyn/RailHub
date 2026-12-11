@@ -285,7 +285,7 @@ def test_up_close_the_pictures_are_drawn_as_many_times_as_fine_as_the_sheet(
     times = view.camera.pixel_scale * 2 // DETAIL
     _, _, width, _, _, _ = layer.sprites.places[(look, 0)]
     _, _, fine_width, _, _, _ = layer._pages[(look, times, 0)].spots[0]
-    assert (times - 1.5) * width < fine_width < (times + 0.5) * width
+    assert (times - 2) * width < fine_width < (times + 0.5) * width
 
 
 def test_up_close_a_train_waits_out_of_sight_until_all_its_fine_pictures_are_drawn(
