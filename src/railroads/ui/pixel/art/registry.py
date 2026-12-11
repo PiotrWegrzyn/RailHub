@@ -101,12 +101,10 @@ from railroads.ui.pixel.art.electronics import electronics_plant
 from railroads.ui.pixel.art.estates import coffee_plantation, orchard, rubber_plantation
 from railroads.ui.pixel.art.facilities import FACILITIES
 from railroads.ui.pixel.art.factories import big_factory, factory
-from railroads.ui.pixel.art.farms import (
-    fishery,
-)
 from railroads.ui.pixel.art.fences import FENCES
 from railroads.ui.pixel.art.fillers import FILLERS
 from railroads.ui.pixel.art.fire_works import foundry, tile_works
+from railroads.ui.pixel.art.fishery import FISHERIES
 from railroads.ui.pixel.art.food_works import big_dairy, food_plant
 from railroads.ui.pixel.art.fun_and_games import amusement_park, olympic_stadium
 from railroads.ui.pixel.art.furniture import furniture_maker
@@ -236,9 +234,10 @@ HOMES = ("house", "tenement", "flats", "skyscraper")
 # What stands on the map at the scale of the buildings but is not one.
 AT_HOUSE_SCALE = ("flying_saucer", *FENCES, *FILLERS, *PARKED_CARS, *STREET_LIFE)
 
-# Ports are lit models in the map's own metres (railroads.ui.pixel.art.lit_scene), which are the
-# houses' already.
-PORT_SCALE = 1.0
+# Ports and fisheries are lit models in the map's own metres (railroads.ui.pixel.art.lit_scene),
+# which are the houses' already.
+LIT = frozenset({*PORTS, *FISHERIES})
+LIT_SCALE = 1.0
 
 SPRITES: dict[str, Callable[[], Sprite]] = {
     **{
@@ -280,7 +279,7 @@ SPRITES: dict[str, Callable[[], Sprite]] = {
     "diamond_mine": diamond_mine,
     "oil_well": oil_well,
     "salt_works": salt_works,
-    "fishery": fishery,
+    **FISHERIES,
     "sheep_farm": sheep_farm,
     "cotton_field": cotton_farm,
     "vineyard": vineyard_farm,
@@ -527,8 +526,8 @@ def _base_scale(name: str) -> float:
     for prefix, tree_scale in TREE_SCALES.items():
         if name.startswith(prefix):
             return tree_scale
-    if name in PORTS or BuildingKind.__members__.get(name.upper()) in PORT_KINDS:
-        return PORT_SCALE
+    if name in LIT:
+        return LIT_SCALE
     if name.startswith(HOMES) or name in AT_HOUSE_SCALE or name.upper() in BuildingKind.__members__:
         return SCALE
     return 1.0
@@ -638,7 +637,7 @@ def _shrunk_drawing(name: str, resolutions: tuple[int, ...]) -> tuple[dict[int, 
         resolution: shrunk_from(master, MASTER_RESOLUTION // resolution)
         for resolution in resolutions
     }
-    if name in PORTS:
+    if name in LIT:
         shrunk = {resolution: few_colours(sprite) for resolution, sprite in shrunk.items()}
     return shrunk, look.hexdigest()
 
