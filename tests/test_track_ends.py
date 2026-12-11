@@ -17,12 +17,12 @@ from railroads.ui.pixel.track_art import (
     GAUGE,
     RAIL_STOPS_FROM,
     ROAD_CLEAR,
-    STEEL,
     STOP_GAUGE,
     TRACK_SIZE,
     WIRE,
     TrackArt,
 )
+from railroads.ui.pixel.track_ribbons import BANK, BED, RAILS, SHAPE
 from railroads.ui.pixel.train_layer import TrainLayer, _halves
 
 MAP = flat_map(12, 14)
@@ -70,7 +70,7 @@ def on_map(track: TrackArt, corners: np.ndarray, lifted: float = 0.0) -> np.ndar
 
 def rails(track: TrackArt, *pieces: Track, stations: bool = False) -> np.ndarray:
     corners = drawn(track, *pieces, stations=stations)
-    return on_map(track, corners[corners[:, -1] == STEEL], BED_HEIGHT)
+    return on_map(track, corners[corners[:, -1] == RAILS], BED_HEIGHT)
 
 
 @pytest.fixture
@@ -214,6 +214,26 @@ def test_no_rail_of_a_station_track_ends_at_lies_on_a_street(
     assert (loose @ GRID.edge_normals().T).max() < 0.5 - ASPHALT_HALF - PAVEMENT
 
 
+@pytest.mark.parametrize("station", [False, True])
+@pytest.mark.parametrize("width", TrackWidth)
+@pytest.mark.parametrize("ends", AXES)
+def test_nothing_of_the_ballast_or_the_ground_strewn_round_it_lies_on_a_street_where_track_ends(
+    ends: tuple[int, int], width: TrackWidth, station: bool
+) -> None:
+    last = Station(CELL, ends) if station else Track(CELL, ends, width)
+    track = track_of(last, onward(ends[0], width))
+
+    corners = drawn(track, *([] if station else [last]), stations=station)
+
+    ballast = corners[corners[:, -1] >= BED]
+    strewn = (ballast[:, -1] == BANK) & (np.abs(ballast[:, 3]) >= SHAPE.bank_foot)
+    found = np.concatenate(
+        [on_map(track, ballast[strewn]), on_map(track, ballast[~strewn], BED_HEIGHT)]
+    )
+    loose = found[found @ way(ends[1]) > 0]
+    assert (loose @ GRID.edge_normals().T).max() <= 0.5 - ROAD_CLEAR + 1e-6
+
+
 def test_the_tracks_of_a_station_on_quadruple_track_keep_as_far_apart_up_to_their_stops() -> None:
     track = track_of(Station(CELL, (0, 6)), onward(0, TrackWidth.QUADRUPLE))
 
@@ -250,7 +270,7 @@ def test_the_wires_over_track_that_ends_come_no_further_than_its_rails() -> None
     corners = drawn(track, last)
 
     wires = np.isclose(corners[:, 2:5] * 255, WIRE).all(axis=1)
-    hung, laid = (on_map(track, corners[of])[:, 0] for of in (wires, corners[:, -1] == STEEL))
+    hung, laid = (on_map(track, corners[of])[:, 0] for of in (wires, corners[:, -1] == RAILS))
     assert hung.max() == pytest.approx(0.5, abs=0.01)
     assert hung.min() > laid.min()
 
