@@ -319,11 +319,18 @@ and shrunk by averaging to as fine as the screen (`railroads.ui.pixel.trains.Fin
     steep slopes.
   - **Everything on the ground rises with it:** track, fields, trees, buildings, trains, the
     planned-track preview, cell outlines, station names and reach, and the cell the mouse picks.
-  - **Track** (`track_art`): dark and distinct, built upright on the screen so it keeps one width
-    whichever way it runs. It has a dark bank round a gravel bed, dark sleepers square to the
-    rails and two light rails, the same on both sides, with a faint shadow round it. It is drawn
-    four times finer at 1× (twice at 2×) and averaged down, so its edges are smooth. It lies in
-    the ground's picture, so trees and buildings stand over it. Buildings near it stand where
+  - **Track** (`track_art`, `track_ribbons`, `track_glsl`): a model at the trains' scale, in
+    metres, lit by the same sun as the buildings: dark timber sleepers, whole fours of them to a
+    piece, on grey-brown ballast of small stones, on a low bank that runs out into the ground
+    beside it, grass creeping over its foot where the ground is green, and thin rails with rusty
+    feet and bright heads. Each track is laid out as a few long strips, and the graphics card
+    works every sleeper, rail, shadow and stone out of how far along and across it each pixel
+    lies, so it lies in the right perspective whichever way it runs and on bends. From afar it
+    draws sleepers two or four as one and keeps each rail a whole bright line, so nothing
+    shimmers as the map moves. Where tracks part, long timbers lie under both, and where track
+    crosses other track its sleepers stop at the other's. It is drawn finer than shown and
+    averaged down, so its edges are smooth. It lies in the ground's picture, so trees and
+    buildings stand over it. Buildings near it stand where
     they hide as little of it as they can without leaving their cell; one too tall for that, such
     as a skyscraper right before it, hides it and the trains behind (`before_trains`). The fences
     and gardens running out to it stop at its bank, and no lamp, cab, car or walker stands on it
@@ -332,7 +339,7 @@ and shrunk by averaging to as fine as the screen (`railroads.ui.pixel.trains.Fin
     shown in front of it lies further down the map. Through a station it runs straight, level
     even on hills, past the station's platform. Where nothing joins it, it ends short of its
     cell's edge at a buffer stop (`track_ends`): a small model of blocks in metres, drawn as flat
-    shapes like the rest of the track.
+    shapes, with the bank rounded off past it and the ground strewn round it clear of the street.
   - **Models** (`models`): trains are small models of boxes, cylinders and roofs, drawn with the
     map's own projection, shaded by the light and outlined.
   - **Lit scenes** (`art.lit_scene`): ports, fisheries, stations, the big and mega mirror works
@@ -1778,11 +1785,12 @@ twice the map's art resolution: a car of its own for every good: red boxcars for
 cans (with an orange stripe), grain and sugar hoppers, low wagons heaped with apples or dates,
 yellow banana vans, hoppers for coal,
 flatcars with logs or steel beams, and puffs of smoke from the chimney. Closed cars show an open
-door when empty, open ones their bare deck. Track is drawn into the ground as pixel art too:
-gravel, sleepers and rails, timber decks over rivers and lakes, and portals where it enters
-mountains, rounding each turn at the middle of its cell. All the beds go down first, then all
-the sleepers, then all the rails, so pieces meeting in a cell make one junction, where a branch
-curves away from the line, or a crossing, with the rails of both running through. Double track
+door when empty, open ones their bare deck. Track is drawn into the ground as a model too:
+its bank and ballast, sleepers and rails, timber decks over rivers and lakes, and portals where
+it enters mountains, rounding each turn at the middle of its cell. All the ballast goes down
+first, then all the sleepers, then all the rails, so pieces meeting in a cell make one junction,
+where a branch curves away from the line on long timbers, or a crossing, with the rails of both
+running through. Double track
 is two tracks side by side that close up where they run into single track, and single track
 branching off double leaves from its outer track on that side. Electric track has a wire over
 each track and a galvanised mast beside it every cell, on its far side, reaching over to the

@@ -14,7 +14,7 @@ from railroads.sim.track_rules import Bridge, TrackBed
 from railroads.sim.trains import Stop, Train
 from railroads.ui.pixel.lanes import Lanes
 from railroads.ui.pixel.projection import PixelProjection
-from railroads.ui.pixel.track_art import BRIDGE_RISE, FLYOVER_HOLD, TrackArt
+from railroads.ui.pixel.track_art import BRIDGE_RISE, FLYOVER_HOLD, RAIL_TOP, TrackArt
 
 WEST, EAST = (7, 2), (7, 16)
 RIVER = 9
@@ -126,7 +126,7 @@ def test_track_away_from_a_bridge_lies_on_the_ground() -> None:
     assert rises == [0.0] * 3
 
 
-def test_a_train_crossing_a_bridge_rides_on_its_deck() -> None:
+def test_a_train_crossing_a_bridge_rides_on_the_rails_on_its_deck() -> None:
     game, track = bridged()
     train = Train("Test", stops=[Stop(WEST), Stop(EAST)])
     way = game.railway.route(WEST, EAST)
@@ -136,7 +136,7 @@ def test_a_train_crossing_a_bridge_rides_on_its_deck() -> None:
 
     into, *_, rises = Lanes(track).line(train, {None: 0}).points
 
-    assert np.interp(train.along, into, rises) == pytest.approx(BRIDGE_RISE)
+    assert np.interp(train.along, into, rises) == pytest.approx(BRIDGE_RISE + RAIL_TOP)
 
 
 def test_a_bridge_is_drawn_standing_up_over_the_river() -> None:
