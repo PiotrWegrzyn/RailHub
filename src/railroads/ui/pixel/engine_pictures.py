@@ -83,6 +83,7 @@ class EnginePictures:
                     look,
                     times,
                     PAGE_WIDTH * times,
+                    0.0,
                 )
                 message = pickle.dumps(asked, protocol=pickle.HIGHEST_PROTOCOL)
                 if workers.ask_page(("engine picture", look, times), message):
