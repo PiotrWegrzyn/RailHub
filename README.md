@@ -322,7 +322,8 @@ and shrunk by averaging to as fine as the screen (`railroads.ui.pixel.trains.Fin
     the ground's picture, so trees and buildings stand over it. Buildings near it stand where
     they hide as little of it as they can without leaving their cell; one too tall for that, such
     as a skyscraper right before it, hides it and the trains behind (`before_trains`). The fences
-    and gardens running out to it stop at its bank. On hills and mountains each point of it is
+    and gardens running out to it stop at its bank, and no lamp, cab, car or walker stands on it
+    where it crosses a street or runs along one. On hills and mountains each point of it is
     lifted with the ground, so it climbs smoothly, and it is hidden wherever the raised ground
     shown in front of it lies further down the map. Through a station it runs straight, level
     even on hills, past the station's platform.
