@@ -96,6 +96,7 @@ from railroads.ui.pixel.art.crafts import (
     saddler,
     sausage_maker,
 )
+from railroads.ui.pixel.art.crops import CROP_SPRITES
 from railroads.ui.pixel.art.drylands import DRY_LAND
 from railroads.ui.pixel.art.electronics import electronics_plant
 from railroads.ui.pixel.art.estates import coffee_plantation, orchard, rubber_plantation
@@ -207,7 +208,6 @@ from railroads.ui.pixel.art.theatre import theatre
 from railroads.ui.pixel.art.tofu_and_fish import fish_dryer, tofu_maker
 from railroads.ui.pixel.art.toolmaking import tool_works
 from railroads.ui.pixel.art.town_services import hospital, hotel, tavern
-from railroads.ui.pixel.art.wheat import WHEAT
 from railroads.ui.pixel.ground_palette import GROWN_FROM_LAND
 
 __all__ = [
@@ -406,7 +406,7 @@ SPRITES |= {
     for name, (draw, looks) in (GROVE_PLANTS | DRY_LAND).items()
     for look in range(looks)
 }
-SPRITES |= WHEAT
+SPRITES |= CROP_SPRITES
 
 # Big and mega works drawn as buildings of their own, by trade.
 for _module in (
