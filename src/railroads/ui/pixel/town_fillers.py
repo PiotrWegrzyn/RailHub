@@ -6,7 +6,8 @@ among parks (MOWN), setts among squares and the market, and the land's own grass
 
 Every cell holding a building that does not grow from the land gets fillers in its empty sixths,
 but a cell with track through it gets only the ground of its fillers there, setts or a lawn, and
-no market, so the track lies over the town's ground. Where fewer than DENSE_NEIGHBOURHOOD of the seven cells
+no market, so the track lies over the town's ground, and a sixth of gardens a minor river runs
+through is left to the river and its banks (RIVERSIDE). Where fewer than DENSE_NEIGHBOURHOOD of the seven cells
 round it, itself among them, hold such a building, it gets gardens, so fields and farms round a
 lone house make no town of it. Otherwise what it gets follows the people round it, in itself and
 its six neighbours, by the population the game counts for each home and WORK_PEOPLE for every
@@ -64,6 +65,10 @@ VEGETABLE_SEED = 91
 # stand on the land's own grass.
 PAVED = ("square", "market")
 MOWN = ("park",)
+# The fillers on the land's own grass, where a minor river shows, and what fills a sixth of theirs it
+# runs through.
+GARDENS = ("garden", "vegetables")
+RIVERSIDE = "riverside"
 # What keeps its own ground and stands on no lawn or setts.
 OWN_GROUND = frozenset(PORT_KINDS)
 
@@ -114,7 +119,7 @@ def _cell_sixths(
     """Whether fillers stand in a cell on a `level` of town, and what each of its sixths holds:
     a filler in every sixth nothing takes, or with track running `across` it only their ground,
     and the ground of the level under every building and engine shed but what keeps its own
-    (OWN_GROUND), none among gardens, where the land's own grass shows."""
+    (OWN_GROUND), none among gardens, where the land's own grass shows, a minor river with it."""
     sixths: list[str | None] = [None] * CELL_SPACE
     standing = list(constructions.at(cell))
     laid = laid_out(constructions, cell, standing)
@@ -126,8 +131,10 @@ def _cell_sixths(
         filler = ground
     elif level == "garden" and table_hash(*cell, VEGETABLE_SEED) < VEGETABLE_SHARE:
         filler = "vegetables"
+    links = int(constructions.tile_map.stream[cell])
     for side in free:
-        sixths[side] = filler
+        banks = filler in GARDENS and links >> side & 1
+        sixths[side] = RIVERSIDE if banks else filler
     if ground is not None:
         for one, (sides, _) in zip(standing, laid, strict=True):
             if isinstance(one, Annex) or isinstance(one, Building) and one.kind not in OWN_GROUND:
