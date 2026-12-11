@@ -194,7 +194,7 @@ from railroads.ui.pixel.art.silver_and_mint import mint, silver_mine
 from railroads.ui.pixel.art.small_holdings import beekeeper, incense_grove
 from railroads.ui.pixel.art.soy_and_miso import miso_maker, soy_sauce_brewery
 from railroads.ui.pixel.art.space_and_pear import pear_hq, space_center
-from railroads.ui.pixel.art.stations import SQUARE_STATIONS, TURNED_STATIONS
+from railroads.ui.pixel.art.stations import STATIONS
 from railroads.ui.pixel.art.steelworks import big_steel_mill, steel_mill
 from railroads.ui.pixel.art.street_life import STREET_LIFE
 from railroads.ui.pixel.art.studio_and_giga import film_studio, gigafactory
@@ -310,8 +310,6 @@ SPRITES: dict[str, Callable[[], Sprite]] = {
     "date_palms": date_oasis,
     "bananas": banana_farm,
     "sugar": sugar_estate,
-    **SQUARE_STATIONS,
-    **TURNED_STATIONS,
     "food_plant": food_plant,
     "bakery": bakery,
     "big_bakery": big_bakery,
@@ -395,7 +393,7 @@ SPRITES: dict[str, Callable[[], Sprite]] = {
 # from (draw_sheets): every resolution sheets are drawn at divides it.
 MASTER_RESOLUTION = 24
 
-SPRITES |= FACILITIES | PORTS | FENCES | FILLERS | PARKED_CARS | STREET_LIFE
+SPRITES |= FACILITIES | PORTS | STATIONS | FENCES | FILLERS | PARKED_CARS | STREET_LIFE
 
 # Big and mega works drawn as buildings of their own, by trade.
 for _module in (
@@ -614,7 +612,7 @@ def _shrunk_drawing(name: str, resolutions: tuple[int, ...]) -> tuple[dict[int, 
         resolution: shrunk_from(master, MASTER_RESOLUTION // resolution)
         for resolution in resolutions
     }
-    if name in PORTS:
+    if name in PORTS or name in STATIONS:
         shrunk = {resolution: few_colours(sprite) for resolution, sprite in shrunk.items()}
     return shrunk, look.hexdigest()
 

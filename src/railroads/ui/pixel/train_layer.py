@@ -34,6 +34,7 @@ from railroads.ui.pixel.lanes import BOGIES, Lanes, Line, stand
 from railroads.ui.pixel.models import HEIGHT_PER_WIDTH
 from railroads.ui.pixel.projection import RGB, Path
 from railroads.ui.pixel.relief import MOST_LIFT
+from railroads.ui.pixel.station_overs import StationOvers
 from railroads.ui.pixel.track_art import (
     BRIDGE_RISE,
     GUIDEWAY_GROOVE,
@@ -161,6 +162,8 @@ class TrainLayer:
         # stands over the ground as drawn at each zoom.
         self._flyovers_kept: tuple[int, dict[Cell, list[Track]]] = (-1, {})
         self._decks: dict[tuple[Track, float, int], BridgeCover] = {}
+        # What stations reach over their track with.
+        self._overs = StationOvers(world)
 
     def draw(
         self, draw_list: imgui.ImDrawList, railway: Railway, camera: IsoCamera, center: Vec2
@@ -182,8 +185,9 @@ class TrainLayer:
             if self._pictured(train, factor, now)
         ]
         shown = self._shown(railway, in_sight, origin, scale)
-        # Back to front, maglevs last (_in_order): over a train passing under a flyover that is
-        # drawn again, and over all the trains on the rails the guideways they pass under.
+        # Back to front, maglevs last (_in_order): over a train passing under a flyover or a
+        # station's footbridge that is drawn again, and over all the trains on the rails the
+        # guideways they pass under.
         under: list[_Picture] = []
         covered = False
         for picture in self._pictures(shown, factor, origin, scale, now):
@@ -193,6 +197,7 @@ class TrainLayer:
             picture.draw(draw_list)
             if picture.rise < HIGH:
                 self._bridge(draw_list, railway, picture, origin, scale, density)
+                self._overs.draw_over(draw_list, picture.box, origin, scale, density)
             if picture.rise < GUIDEWAY_LIFT:
                 under.append(picture)
         if not covered:

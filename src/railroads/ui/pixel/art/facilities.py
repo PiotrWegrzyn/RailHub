@@ -57,13 +57,15 @@ from railroads.ui.pixel.art.built import (
 from railroads.ui.pixel.art.fences import FOOT_REACH
 from railroads.ui.pixel.art.painter import RGB, Sprite, shade
 from railroads.ui.pixel.art.parts import METRE, SCALE
-from railroads.ui.pixel.art.stations import STONE, TIMBER, TIMBER_TRIM
 from railroads.ui.pixel.models import Face, Model
 
 Point = tuple[float, float]
 Vec3 = tuple[float, float, float]
 
 STRAW: RGB = (204, 178, 98)
+TIMBER: RGB = (200, 178, 134)
+TIMBER_TRIM: RGB = (104, 66, 44)
+STONE: RGB = (196, 188, 172)
 SOOT_BRICK: RGB = (142, 72, 54)
 SOOTED: RGB = (98, 58, 48)
 DRESSING: RGB = (214, 194, 152)

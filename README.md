@@ -319,10 +319,15 @@ and shrunk by averaging to as fine as the screen (`railroads.ui.pixel.trains.Fin
     the ground's picture, so trees and buildings stand over it. On hills and mountains each
     point of it is lifted with the ground, so it climbs smoothly, and it is hidden wherever the
     raised ground shown in front of it lies further down the map. Through a station it runs
-    past a platform, with the station house set back behind it, turned along its track.
-  - **Models** (`models`): trains and the station houses on hexes are small models of boxes,
-    cylinders and roofs, drawn with the map's own projection, shaded by the light and outlined,
-    so a station house can be drawn turned along each of the four ways track runs.
+    straight, level even on hills, past the station's platform.
+  - **Models** (`models`): trains are small models of boxes, cylinders and roofs, drawn with the
+    map's own projection, shaded by the light and outlined.
+  - **Lit scenes** (`art.lit_scene`): ports and stations are whole scenes of models in metres,
+    each after a real one, under one sun with its shadows. A station (`art.stations`) is drawn
+    turned along each of the four ways track runs, its platform apart from what stands on it and
+    from what reaches over the track, such as a footbridge, which trains pass under
+    (`station_overs`). Each level has two or three looks, and the cell a station stands in picks
+    one of them.
   - **Chunks:** the map is drawn in 256-pixel chunks as the view reaches them and kept as textures
     (`world`). Each chunk is put together from the ground, the track (`track_art`) and what stands
     on it (`scenery`); `projection` says where map points land in the picture, and `noise` gives

@@ -281,8 +281,20 @@ class PixelWorld:
             if found[1]:
                 beds.append(line)
         self._raised_lines = raised
-        self.elevation.grade(beds)
+        self.elevation.grade(beds, self._stations_raised())
         self._graded_version = version
+
+    def _stations_raised(self) -> list[tuple[float, float]]:
+        """The middles of the cells of stations standing on hills, where their ground is levelled
+        (Elevation.grade)."""
+        cells = self.constructions.every_station_cell()
+        if not cells:
+            return []
+        rows, cols = np.array(cells, dtype=np.int64).T
+        x, y = (np.asarray(v, dtype=np.float64) for v in self.tile_map.grid.center(rows, cols))
+        mountains, hills = self.elevation.shares(x, y)
+        on = (mountains > 0) | (hills > 0)
+        return list(zip(x[on].tolist(), y[on].tolist(), strict=True))
 
     def _shade_trees(self) -> None:
         """Tells the ground where trees stand, so the grass round them lies in their shade."""
@@ -778,8 +790,7 @@ class PixelWorld:
         sheet = max(k for k in self._sprites if resolution % k == 0)
         times = resolution // sheet
         scenery, drawn, k = self.scenery, self._sprites[sheet], resolution
-        x0 = (scenery.x - left) * k - drawn.anchors[scenery.sprite, 0] * times
-        y0 = (scenery.y - scenery.lift - top) * k - drawn.anchors[scenery.sprite, 1] * times
+        x0, y0 = scenery.corners(drawn.anchors, (left, top), k, times)
         w, h = drawn.sizes[scenery.sprite, 0] * times, drawn.sizes[scenery.sprite, 1] * times
         span = CHUNK * k
         overlapping = (x0 < span) & (x0 + w > 0) & (y0 < span) & (y0 + h > 0)
