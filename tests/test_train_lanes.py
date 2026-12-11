@@ -363,7 +363,7 @@ def curving_line() -> tuple[list, TrackArt]:
 
 
 def pulling(path: list, cars: int = 6) -> Train:
-    train = Train("Test", path=path, engine="mixed_diesel")
+    train = Train("Test", path=path, engine="f7")
     train.cars = [Car(Good.PASSENGERS) for _ in range(cars)]
     return train
 

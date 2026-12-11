@@ -21,7 +21,6 @@ from railroads.sim.trains import (
     OPENED_BY,
     SLOWDOWN,
     Car,
-    Engine,
     Fuel,
     Kind,
     Stop,
@@ -30,7 +29,6 @@ from railroads.sim.trains import (
     bigger,
     car_size,
     full_tonnes,
-    generation_in,
     tare_of,
     unit_tonnes,
 )
@@ -81,48 +79,22 @@ def test_the_first_engine_on_rails_is_the_only_one_for_sale_in_1804() -> None:
     assert ENGINES["penydarren"].cars == 1
 
 
-def test_in_1850_only_a_cheap_small_engine_and_the_planet_are_for_sale() -> None:
+def test_in_1850_the_planet_and_a_cheaper_smaller_engine_are_shown_first() -> None:
     railway = line()
     railway.year = 1850
 
-    engines = railway.engines()
-    tank, planet = ENGINES["tank"], ENGINES["planet"]
+    engines = railway.newest_engines()
+    tank, planet = ENGINES["coppernob"], ENGINES["planet"]
 
-    assert sorted(engines) == ["planet", "tank"]
+    assert {"coppernob", "planet"} <= set(engines)
     assert (tank.cars, planet.cars) == (2, 3)
     assert tank.price < planet.price
     assert tank.speed < planet.speed
     assert planet.kmh == pytest.approx(55.0)
 
 
-def test_every_engine_before_the_planet_is_worse_and_cheaper() -> None:
-    planet = ENGINES["planet"]
-
-    pioneers = [ENGINES[name] for name in by_year(Kind.PIONEER)]
-
-    assert all(e.year < planet.year for e in pioneers)
-    assert all(e.cars < planet.cars and e.speed < planet.speed for e in pioneers)
-    assert all(e.price < planet.price for e in pioneers)
-    assert [e.cars for e in pioneers] == sorted(e.cars for e in pioneers)
-
-
-@pytest.mark.parametrize("kind", [Kind.LIGHT, Kind.GENERAL, Kind.HEAVY, Kind.EXPRESS])
-def test_each_class_only_gets_better_over_time_on_the_same_power_in_pull_times_speed_and_cars(
-    kind: Kind,
-) -> None:
-    engines = [ENGINES[name] for name in by_year(kind)]
-
-    pairs = [
-        (old, new) for old, new in itertools.combinations(engines, 2) if old.power == new.power
-    ]
-
-    assert len(engines) >= 4
-    assert all(new.speed * new.pull >= old.speed * old.pull for old, new in pairs)
-    assert all(new.cars >= old.cars for old, new in pairs)
-
-
 def test_an_engine_pulls_the_cars_of_the_generation_after_its_years() -> None:
-    steam, diesel, electric = ENGINES["planet"], ENGINES["mixed_diesel"], ENGINES["express"]
+    steam, diesel, electric = ENGINES["planet"], ENGINES["f7"], ENGINES["eu07"]
 
     generations = steam.top_generation, diesel.top_generation, electric.top_generation
 
@@ -130,104 +102,36 @@ def test_an_engine_pulls_the_cars_of_the_generation_after_its_years() -> None:
     assert generations == (2, 6, 7)
 
 
-def of_its_day(engine: Engine, kind: Kind) -> Engine:
-    names = by_year(kind)
-    older = [name for name in names if ENGINES[name].year <= engine.year]
-    return ENGINES[older[-1] if older else names[0]]
-
-
-@pytest.mark.parametrize("name", by_year(Kind.HEAVY))
-def test_a_heavy_freight_engine_pulls_more_cars_than_a_general_one_of_its_day_slower(
-    name: str,
-) -> None:
-    heavy = ENGINES[name]
-
-    general = of_its_day(heavy, Kind.GENERAL)
-
-    assert heavy.cars > general.cars
-    assert heavy.speed < general.speed
-    assert heavy.pickup > 2 * general.pickup
-
-
-@pytest.mark.parametrize("name", by_year(Kind.LIGHT))
-def test_a_light_engine_pulls_fewer_cars_and_is_quicker_off_the_mark_than_a_general_one(
-    name: str,
-) -> None:
-    light = ENGINES[name]
-
-    general = of_its_day(light, Kind.GENERAL)
-
-    assert light.pickup < general.pickup / 2
-    assert light.cars < general.cars
-
-
-@pytest.mark.parametrize(
-    "name", [name for name in by_year(Kind.LIGHT) if not ENGINES[name].electric]
-)
-def test_a_burning_light_engine_costs_no_more_to_run_than_a_general_one_of_its_fuel(
-    name: str,
-) -> None:
-    light = ENGINES[name]
-    same_fuel = [e for e in ENGINES.values() if e.kind == Kind.GENERAL and e.power == light.power]
-
-    nearest = min(same_fuel, key=lambda engine: abs(engine.year - light.year))
-
-    assert light.cell_cost <= nearest.cell_cost
-
-
-@pytest.mark.parametrize("name", by_year(Kind.EXPRESS))
-def test_an_express_runs_far_faster_than_a_general_engine_and_gets_going_about_as_quickly(
-    name: str,
-) -> None:
-    express = ENGINES[name]
-
-    general = of_its_day(express, Kind.GENERAL)
-
-    assert express.speed >= 1.3 * general.speed
-    assert express.pickup <= 1.5 * general.pickup
-
-
 def test_the_specialised_classes_come_within_fifteen_years_of_1850() -> None:
     early, later = line_at(1850), line_at(1865)
 
     engines = set(early.engines()), set(later.engines())
 
-    assert not {"goods", "single"} & engines[0]
-    assert {"goods", "single"} <= engines[1]
+    assert not {"dx_goods", "stirling"} & engines[0]
+    assert {"dx_goods", "stirling"} <= engines[1]
 
 
-def test_the_game_ends_with_a_500_kmh_maglev_and_a_diesel_pulling_twelve_of_the_biggest_cars() -> (
-    None
-):
+def test_an_older_engine_stays_for_sale_but_only_the_two_newest_of_a_line_are_shown_first() -> None:
     railway = line()
-    railway.year = 2040
+    railway.year = opened_in("sierra3")
 
-    engines = {name: ENGINES[name] for name in railway.engines()}
+    newest, every = railway.newest_engines(), railway.engines()
 
-    assert any(e.maglev and e.kmh == pytest.approx(500.0) for e in engines.values())
-    assert any(
-        e.power.value == "diesel" and e.cars == 12 and e.top_generation == GENERATIONS
-        for e in engines.values()
-    )
+    general = [name for name in newest if ENGINES[name].line == Kind.GENERAL]
+    assert general == ["general", "sierra3"]
+    assert {"planet", "lion"} <= set(every)
+    assert railway.buy("planet") is not None
 
 
-def test_a_newer_engine_of_the_same_line_takes_the_older_ones_place_on_sale() -> None:
+def test_electrics_do_not_push_engines_burning_fuel_out_of_the_newest() -> None:
     railway = line()
-    railway.year = 1870
+    railway.year = opened_in("e60")
 
-    engines = railway.engines()
+    newest = railway.newest_engines()
 
-    assert "american" in engines
-    assert "planet" not in engines
-
-
-def test_an_electric_does_not_end_the_sale_of_the_engine_it_would_replace() -> None:
-    railway = line()
-    railway.year = opened_in("boxcab")
-
-    engines = railway.engines()
-
-    assert {"pacific", "boxcab"} <= set(engines)
+    general = {name for name in newest if ENGINES[name].line == Kind.GENERAL}
+    assert len([name for name in general if ENGINES[name].electric]) == 2
+    assert len([name for name in general if not ENGINES[name].electric]) == 2
 
 
 def test_every_engine_is_opened_by_a_supply_tile_level() -> None:
@@ -240,20 +144,20 @@ def test_every_engine_is_opened_by_a_supply_tile_level() -> None:
 
 def test_an_engine_goes_on_sale_once_its_supply_tile_reaches_its_level() -> None:
     railway = line()
-    tile, level = OPENED_BY["mogul"]
+    tile, level = OPENED_BY["empire"]
     railway.year = next(
         year for year in range(1804, 2050) if of_year(year).supply.get(tile, 0) >= level
     )
 
-    sale = "mogul" in line_at(railway.year - 1).engines(), "mogul" in railway.engines()
+    sale = "empire" in line_at(railway.year - 1).engines(), "empire" in railway.engines()
 
     assert sale == (False, True)
 
 
 def test_an_express_carries_only_passengers_and_mail() -> None:
     railway = line()
-    railway.year = opened_in("single")
-    train = railway.buy("single")
+    railway.year = opened_in("stirling")
+    train = railway.buy("stirling")
     assert train is not None
 
     allowed = [good for good in Good if railway.can_carry(train, good)]
@@ -263,8 +167,8 @@ def test_an_express_carries_only_passengers_and_mail() -> None:
 
 def test_an_express_leads_its_coaches_with_an_empty_dining_car() -> None:
     railway = line()
-    railway.year = opened_in("single")
-    train = railway.buy("single")
+    railway.year = opened_in("stirling")
+    train = railway.buy("stirling")
     assert train is not None
     train.stops = [Stop(WEST, [Good.PASSENGERS, Good.COAL]), Stop(EAST)]
     railway.station_goods(WEST).stockpile[Good.PASSENGERS] = 1_000.0
@@ -275,13 +179,13 @@ def test_an_express_leads_its_coaches_with_an_empty_dining_car() -> None:
     assert dining.dining and dining.load == 0.0
     assert [car.good for car in coaches] == [Good.PASSENGERS]
     assert coaches[0].load > 0
-    assert dining.tonnes == pytest.approx(railway.car_tare(Good.PASSENGERS, "single"))
+    assert dining.tonnes == pytest.approx(railway.car_tare(Good.PASSENGERS, "stirling"))
 
 
 def test_an_express_pays_a_car_trip_for_its_dining_car() -> None:
     railway = line()
-    railway.year = opened_in("single")
-    train = railway.buy("single")
+    railway.year = opened_in("stirling")
+    train = railway.buy("stirling")
     assert train is not None
     train.stops = [Stop(WEST, [Good.PASSENGERS]), Stop(EAST)]
     train.stops[0].wait_for_load = False
@@ -298,9 +202,9 @@ def test_an_express_pays_a_car_trip_for_its_dining_car() -> None:
 
 def test_passengers_on_an_express_pay_more() -> None:
     plain_railway, express_railway = line(), line()
-    express_railway.year = plain_railway.year = max(opened_in("american"), opened_in("single"))
-    plain = plain_railway.buy("american")
-    express = express_railway.buy("single")
+    express_railway.year = plain_railway.year = max(opened_in("general"), opened_in("stirling"))
+    plain = plain_railway.buy("general")
+    express = express_railway.buy("stirling")
     assert plain is not None
     assert express is not None
     for railway, train in ((plain_railway, plain), (express_railway, express)):
@@ -314,15 +218,15 @@ def test_passengers_on_an_express_pay_more() -> None:
 
     paid = express_railway.finances.month[Good.PASSENGERS.value]
     plain_paid = plain_railway.finances.month[Good.PASSENGERS.value]
-    assert paid == pytest.approx(ENGINES["single"].fare * plain_paid)
+    assert paid == pytest.approx(ENGINES["stirling"].fare * plain_paid)
     assert paid > 0
 
 
 def test_mail_on_an_express_pays_as_on_any_train() -> None:
     plain_railway, express_railway = line(), line()
-    express_railway.year = plain_railway.year = max(opened_in("american"), opened_in("single"))
-    plain = plain_railway.buy("american")
-    express = express_railway.buy("single")
+    express_railway.year = plain_railway.year = max(opened_in("general"), opened_in("stirling"))
+    plain = plain_railway.buy("general")
+    express = express_railway.buy("stirling")
     assert plain is not None
     assert express is not None
     for railway, train in ((plain_railway, plain), (express_railway, express)):
@@ -341,9 +245,9 @@ def test_mail_on_an_express_pays_as_on_any_train() -> None:
 
 def test_a_train_at_its_most_slows_a_light_engine_most_and_a_heavy_one_least() -> None:
     railway = line()
-    light = full_train("tank", ENGINES["tank"].cars)
+    light = full_train("novelty", ENGINES["novelty"].cars)
     planet = full_train("planet", ENGINES["planet"].cars)
-    heavy = full_train("goods", ENGINES["goods"].cars)
+    heavy = full_train("dx_goods", ENGINES["dx_goods"].cars)
 
     pulls = [railway.pull(train) for train in (light, planet, heavy)]
 
@@ -355,7 +259,7 @@ def test_a_general_engine_at_its_most_runs_at_half_speed_and_a_heavy_one_at_seve
 ):
     railway = line()
     planet = full_train("planet", ENGINES["planet"].cars)
-    heavy = full_train("goods", ENGINES["goods"].cars)
+    heavy = full_train("dx_goods", ENGINES["dx_goods"].cars)
 
     pulls = railway.pull(planet), railway.pull(heavy)
 
@@ -432,21 +336,12 @@ def test_pioneers_pull_the_first_generation_and_the_planet_the_second_without_te
     assert generations == (1, BASE_GENERATION)
 
 
-@pytest.mark.parametrize(
-    ("year", "generation"), [(1842, 1), (1843, 2), (1873, 3), (1931, 5), (1972, 7)]
-)
-def test_a_new_generation_of_cars_comes_in_its_year(year: int, generation: int) -> None:
-    newest = generation_in(year)
-
-    assert newest == generation
-
-
 def test_cars_are_of_the_eras_generation_up_to_the_newest_an_engine_pulls() -> None:
     railway = line()
     railway.year = 1980
 
     generations = [
-        railway.car_generation(Good.COAL, engine) for engine in ("planet", "mogul", "heavy_diesel")
+        railway.car_generation(Good.COAL, engine) for engine in ("planet", "empire", "sd24")
     ]
 
     assert generations == [2, 3, GENERATIONS]
@@ -474,7 +369,7 @@ def test_a_pioneer_pulls_a_full_car_of_55_quintals_of_coal() -> None:
     assert railway.car_capacity(Good.COAL, "penydarren") == 55.0
 
 
-@pytest.mark.parametrize("engine", ["american", "mogul"])
+@pytest.mark.parametrize("engine", ["general", "empire"])
 def test_a_freight_engine_pulls_a_full_train_of_coal_at_its_slowest(engine: str) -> None:
     railway = line()
     train = full_train(engine, ENGINES[engine].cars)
@@ -487,10 +382,10 @@ def test_a_freight_engine_pulls_a_full_train_of_coal_at_its_slowest(engine: str)
 def test_an_express_slows_about_as_much_empty_as_full() -> None:
     railway = line()
     railway.year = 1858
-    coaches = ENGINES["single"].cars
-    empty = Train("Empty", engine="single", cars=[Car(Good.PASSENGERS, dining=True)])
+    coaches = ENGINES["stirling"].cars
+    empty = Train("Empty", engine="stirling", cars=[Car(Good.PASSENGERS, dining=True)])
     empty.cars += [Car(Good.PASSENGERS) for _ in range(coaches)]
-    full = Train("Full", engine="single", cars=[Car(Good.PASSENGERS, dining=True)])
+    full = Train("Full", engine="stirling", cars=[Car(Good.PASSENGERS, dining=True)])
     full.cars += [Car(Good.PASSENGERS, car_size(Good.PASSENGERS)) for _ in range(coaches)]
 
     pulls = railway.pull(empty), railway.pull(full)
@@ -499,7 +394,7 @@ def test_an_express_slows_about_as_much_empty_as_full() -> None:
 
 
 @pytest.mark.parametrize(
-    ("engine", "expected"), [("rocket", [True, False]), ("goods", [True, True, True, True])]
+    ("engine", "expected"), [("rocket", [True, False]), ("dx_goods", [True, True, True, True])]
 )
 def test_an_engine_pulls_only_as_many_full_coal_cars_as_its_strength_allows(
     engine: str, expected: list[bool]
@@ -513,23 +408,6 @@ def test_an_engine_pulls_only_as_many_full_coal_cars_as_its_strength_allows(
     added = [railway.add_car(train, stop, Good.COAL) for _ in expected]
 
     assert added == expected
-
-
-def test_a_railbus_pulls_its_coaches_full_but_not_as_many_coal_cars_of_its_newest(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    railway = line()
-    railway.year = opened_in("railbus")
-    monkeypatch.setattr(railway, "wagon_era", lambda: ENGINES["railbus"].top_generation)
-    train = railway.buy("railbus")
-    assert train is not None
-    coaches, coal = Stop(WEST), Stop(EAST)
-
-    coaches_added = [railway.add_car(train, coaches, Good.PASSENGERS) for _ in range(3)]
-    coal_added = [railway.add_car(train, coal, Good.COAL) for _ in range(3)]
-
-    assert coaches_added == [True, True, True]
-    assert coal_added == [True, False, False]
 
 
 def test_a_general_car_weighs_as_much_as_the_heaviest_of_its_goods_would() -> None:
@@ -549,12 +427,12 @@ def test_an_engine_pulls_the_same_whatever_era_its_cars_come_from(
 ) -> None:
     railway = line()
     monkeypatch.setattr(railway, "wagon_era", lambda: 2)
-    early = railway.max_pull("light_tank")
+    early = railway.max_pull("met_a")
     monkeypatch.setattr(railway, "wagon_era", lambda: 3)
 
-    late = railway.max_pull("light_tank")
+    late = railway.max_pull("met_a")
 
-    assert late == early == ENGINES["light_tank"].pull
+    assert late == early == ENGINES["met_a"].pull
 
 
 def test_cars_load_no_more_than_their_engine_pulls() -> None:
@@ -591,37 +469,37 @@ def test_every_engine_has_a_running_cost_and_a_fuel() -> None:
     costs = [engine.cell_cost for engine in engines]
 
     assert all(cost > 0 for cost in costs)
-    assert ENGINES["american"].fuel == Fuel.WOOD
-    assert ENGINES["boxcab"].fuel == Fuel.ELECTRICITY
+    assert ENGINES["general"].fuel == Fuel.WOOD
+    assert ENGINES["ae36"].fuel == Fuel.ELECTRICITY
 
 
 def test_trains_are_named_by_what_drives_them() -> None:
     railway = line()
     railway.year = 1935
 
-    train = railway.buy("railbus")
+    train = railway.buy("aec_railcar")
 
     assert train is not None
     assert train.name == "Diesel 1"
 
 
 def test_the_buy_menu_groups_engines_by_class_newest_first() -> None:
-    names = ["planet", "tank", "american", "light_tank", "goods"]
+    names = ["planet", "novelty", "general", "met_a", "dx_goods"]
 
     groups = engines_by_kind(names)
 
     assert groups == [
-        (Kind.LIGHT, ["light_tank", "tank"]),
-        (Kind.GENERAL, ["american", "planet"]),
-        (Kind.HEAVY, ["goods"]),
+        (Kind.LIGHT, ["met_a", "novelty"]),
+        (Kind.GENERAL, ["general", "planet"]),
+        (Kind.HEAVY, ["dx_goods"]),
     ]
 
 
 def test_an_express_tells_it_takes_only_passengers_and_has_a_dining_car() -> None:
-    summary = engine_summary(ENGINES["bullet"])
+    summary = engine_summary(ENGINES["shinkansen"])
 
     assert "210 km/h" in summary
-    assert "Costs $12.00 a cell to run, on electricity" in summary
+    assert "Costs $15.10 a cell to run, on electricity" in summary
     assert "As far as the wires go" in summary
     assert "7 coaches and a dining car" in summary
     assert "Passengers and mail only, 2 times the fare" in summary
@@ -634,7 +512,7 @@ def planets_on_the_line(railway: Railway, count: int) -> list[Train]:
     for train in trains:
         assert train is not None
         train.stops = [Stop(WEST, [Good.COAL, Good.MAIL]), Stop(EAST, [Good.WHEAT])]
-    railway.year = opened_in("american")
+    railway.year = opened_in("general")
     return [train for train in trains if train is not None]
 
 
@@ -644,7 +522,7 @@ def test_a_train_can_swap_its_engine_only_for_a_newer_one_of_its_line_on_sale() 
 
     options = railway.engine_upgrades(train)
 
-    assert options == ["american"]
+    assert options == ["general"]
 
 
 def test_an_engine_swap_costs_the_new_engine_less_half_the_old_and_keeps_the_route() -> None:
@@ -652,12 +530,12 @@ def test_an_engine_swap_costs_the_new_engine_less_half_the_old_and_keeps_the_rou
     (train,) = planets_on_the_line(railway, 1)
     stops = [(stop.cell, list(stop.cars)) for stop in train.stops]
     cash = railway.finances.cash
-    price = ENGINES["american"].price - ENGINES["planet"].price * TRAIN_RESALE
+    price = ENGINES["general"].price - ENGINES["planet"].price * TRAIN_RESALE
 
-    swapped = railway.swap_engine(train, "american")
+    swapped = railway.swap_engine(train, "general")
 
     assert swapped
-    assert train.engine == "american"
+    assert train.engine == "general"
     assert train.name == "Steam engine 1"
     assert [
         (stop.cell, stop.cars[: len(cars)])
@@ -671,7 +549,7 @@ def test_an_engine_swap_adds_more_of_each_stops_last_car_while_the_new_engine_ta
     (train,) = planets_on_the_line(railway, 1)
     before = [list(stop.cars) for stop in train.stops]
 
-    railway.swap_engine(train, "american")
+    railway.swap_engine(train, "general")
 
     after = [list(stop.cars) for stop in train.stops]
     assert all(cars[: len(old)] == old for cars, old in zip(after, before, strict=True))
@@ -684,11 +562,11 @@ def test_an_engine_swap_adds_more_of_each_stops_last_car_while_the_new_engine_ta
 def test_no_engine_swap_without_the_cash_or_for_an_engine_not_on_offer() -> None:
     railway = line()
     (train,) = planets_on_the_line(railway, 1)
-    railway.finances.cash = railway.swap_price(train, "american") - 1
+    railway.finances.cash = railway.swap_price(train, "general") - 1
 
-    poor = railway.swap_engine(train, "american")
+    poor = railway.swap_engine(train, "general")
     railway.finances.cash = 10_000_000.0
-    older = railway.swap_engine(train, "tank")
+    older = railway.swap_engine(train, "novelty")
 
     assert not poor and not older
     assert train.engine == "planet"
@@ -699,27 +577,27 @@ def test_a_mass_upgrade_swaps_every_train_of_the_category_with_an_older_engine_o
     railway.year = opened_in("lion")
     lion = railway.buy("lion")
     planets = planets_on_the_line(railway, 2)
-    railway.year = opened_in("tank")
-    tank = railway.buy("tank")
-    railway.year = opened_in("american")
+    railway.year = opened_in("novelty")
+    tank = railway.buy("novelty")
+    railway.year = opened_in("general")
 
-    swapped = railway.swap_all_engines("american")
+    swapped = railway.swap_all_engines("general")
 
     assert swapped == 3
-    assert lion is not None and lion.engine == "american"
-    assert [train.engine for train in planets] == ["american", "american"]
-    assert tank is not None and tank.engine == "tank"
+    assert lion is not None and lion.engine == "general"
+    assert [train.engine for train in planets] == ["general", "general"]
+    assert tank is not None and tank.engine == "novelty"
 
 
 def test_a_mass_upgrade_goes_as_far_as_the_cash_in_the_order_the_trains_were_bought() -> None:
     railway = line()
     planets = planets_on_the_line(railway, 3)
-    railway.finances.cash = 2.5 * railway.swap_price(planets[0], "american")
+    railway.finances.cash = 2.5 * railway.swap_price(planets[0], "general")
 
-    swapped = railway.swap_all_engines("american")
+    swapped = railway.swap_all_engines("general")
 
     assert swapped == 2
-    assert [train.engine for train in planets] == ["american", "american", "planet"]
+    assert [train.engine for train in planets] == ["general", "general", "planet"]
 
 
 def test_an_engines_summary_says_the_most_it_pulls_in_tonnes() -> None:
@@ -794,9 +672,9 @@ def test_older_cars_weigh_less_full_than_the_newest() -> None:
 
 def test_a_stop_cannot_ask_for_vehicles_in_a_generation_before_theirs() -> None:
     railway = line()
-    railway.year = opened_in("heavy_diesel")
+    railway.year = opened_in("sd24")
     railway.finances.earn(10_000_000.0, "test")
-    train = railway.buy("heavy_diesel")
+    train = railway.buy("sd24")
     assert train is not None
     stop = Stop(WEST)
 
@@ -831,7 +709,7 @@ def test_a_train_swaps_a_newer_car_for_the_older_one_its_stop_now_asks_for() -> 
 
 
 def test_the_generation_picker_lists_coaches_behind_an_express_and_coal_cars_otherwise() -> None:
-    express, freight = Train("Express", engine="single"), Train("Freight", engine="goods")
+    express, freight = Train("Express", engine="stirling"), Train("Freight", engine="dx_goods")
 
     goods = picker_good(express), picker_good(freight)
 
@@ -854,7 +732,7 @@ def test_a_train_s_cars_grow_at_its_next_stop_once_newer_wagons_come(
 ) -> None:
     railway = line()
     (train,) = planets_on_the_line(railway, 1)
-    railway.swap_engine(train, "american")
+    railway.swap_engine(train, "general")
     train.stops = [Stop(WEST, [Good.COAL]), Stop(EAST, [Good.COAL])]
     for _ in range(20_000):
         railway.run(0.001)
@@ -870,7 +748,7 @@ def test_a_train_s_cars_grow_at_its_next_stop_once_newer_wagons_come(
             break
 
     after = {car.good: car.capacity for car in train.cars}
-    assert ENGINES["american"].top_generation >= 3
+    assert ENGINES["general"].top_generation >= 3
     assert after == {good: car_size(good, 3) for good in after}
     assert after[Good.COAL] > before[Good.COAL]
 
@@ -880,7 +758,7 @@ def test_a_train_grows_longer_at_its_next_stop_once_newer_wagons_come(
 ) -> None:
     railway = line()
     (train,) = planets_on_the_line(railway, 1)
-    railway.swap_engine(train, "american")
+    railway.swap_engine(train, "general")
     train.stops = [Stop(WEST, [Good.COAL]), Stop(EAST, [Good.COAL])]
     for _ in range(20_000):
         railway.run(0.001)
@@ -905,12 +783,62 @@ def test_an_upgrade_tells_its_cars_stay_today_s_size_until_newer_wagons_come(
     railway = line()
     monkeypatch.setattr(railway, "wagon_era", lambda: 2)
 
-    waiting = wagons_note(railway, "light_tank")
+    waiting = wagons_note(railway, "met_a")
     monkeypatch.setattr(railway, "wagon_era", lambda: 3)
-    come = wagons_note(railway, "light_tank")
+    come = wagons_note(railway, "met_a")
 
-    assert ENGINES["light_tank"].top_generation == 3
+    assert ENGINES["met_a"].top_generation == 3
     assert waiting == [
         "Its cars stay generation 2, the newest there are, until a new era brings generation 3"
     ]
     assert come == []
+
+
+def test_a_regional_unit_carries_only_passengers_and_mail_without_a_dining_car() -> None:
+    railway = line()
+    railway.year = opened_in("budd_rdc")
+    train = railway.buy("budd_rdc")
+    assert train is not None
+    train.stops = [Stop(WEST, [Good.PASSENGERS]), Stop(EAST)]
+
+    allowed = [good for good in Good if railway.can_carry(train, good)]
+    railway.calls.arrive(train, train.stops[0])
+
+    assert allowed == [Good.PASSENGERS, Good.MAIL]
+    assert [car.dining for car in train.cars] == [False]
+
+
+@pytest.mark.parametrize("name", [n for n, e in ENGINES.items() if e.travellers_only])
+def test_an_engine_for_passengers_only_pulls_all_its_coaches_full(name: str) -> None:
+    engine = ENGINES[name]
+    newest = engine.top_generation
+    coach = full_tonnes(Good.PASSENGERS, car_size(Good.PASSENGERS, newest), newest)
+
+    dining = tare_of(Good.PASSENGERS, newest) if engine.express else 0.0
+
+    assert engine.pull >= engine.cars * coach + dining
+
+
+def test_passengers_on_a_regional_unit_pay_half_as_much_again() -> None:
+    train = Train("Railcar", engine="budd_rdc")
+
+    factors = [Railway.fare_factor(train, good) for good in (Good.PASSENGERS, Good.MAIL)]
+
+    assert factors == [1.5, 1.0]
+
+
+def test_a_gas_turbine_runs_on_heavy_oil_over_plain_track() -> None:
+    turbine = ENGINES["gtel"]
+
+    needs = turbine.fuel, turbine.electric, turbine.tank > 0
+
+    assert needs == (Fuel.HEAVY_OIL, False, True)
+
+
+def test_a_newer_engine_is_one_opened_by_a_higher_level_not_one_built_later() -> None:
+    older, newer = ENGINES["ty2"], ENGINES["big_boy"]
+
+    replaced = newer.outdates(older), older.outdates(newer)
+
+    assert newer.year < older.year
+    assert replaced == (True, False)

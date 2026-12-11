@@ -79,7 +79,7 @@ def build(seed: int, harsh: bool) -> tuple[Game, random.Random]:
             game.lay_track(between, b, rnd.choice(widths))
         else:
             game.lay_track(a, b, width)
-    engines = ["planet", "tank"]
+    engines = ["planet", "novelty"]
     if harsh:
         engines = [
             name

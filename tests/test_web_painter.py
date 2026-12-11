@@ -599,7 +599,7 @@ def test_workers_draw_ahead_what_every_picture_of_an_engine_is_shrunk_from(
     asked = []
     for _ in range(3):
         monkeypatch.setattr(trains, "DRAWINGS", frames)
-        pictures.draw_ahead(["pacific"])
+        pictures.draw_ahead(["flying_scotsman"])
         asked.append(len(page.queues[0]))
         monkeypatch.setattr(trains, "DRAWINGS", worker)
         page.work(0)
@@ -608,7 +608,7 @@ def test_workers_draw_ahead_what_every_picture_of_an_engine_is_shrunk_from(
     monkeypatch.setattr(trains, "_picture", None)
     sprites = GrownTrainSprites(tuple(float(v) for v in projection.matrix.ravel()))
 
-    pixels = engine_picture(sprites, projection.matrix, "pacific", 4)
+    pixels = engine_picture(sprites, projection.matrix, "flying_scotsman", 4)
 
     assert asked == [1, 1, 0]
     assert pixels[..., 3].any()

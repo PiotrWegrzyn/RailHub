@@ -43,10 +43,10 @@ def test_money_shows_in_whole_dollars(amount: float, shown: str) -> None:
     [
         (Track((0, 0), (0, 6)), FLAT, 600),
         (Track((0, 0), (0, 6), TrackWidth.DOUBLE), FLAT, 1800),
-        (Track((0, 0), (0, 6), electric=True), FLAT, 3000),
-        (Track((0, 0), (0, 6), TrackWidth.DOUBLE, electric=True), FLAT, 6600),
+        (Track((0, 0), (0, 6), electric=True), FLAT, 1100),
+        (Track((0, 0), (0, 6), TrackWidth.DOUBLE, electric=True), FLAT, 3300),
         (Track((0, 0), (0, 6), TrackWidth.QUADRUPLE), FLAT, 3000),
-        (Track((0, 0), (0, 6), TrackWidth.QUADRUPLE, electric=True), FLAT, 12_600),
+        (Track((0, 0), (0, 6), TrackWidth.QUADRUPLE, electric=True), FLAT, 5500),
         (
             Track((0, 0), (0, 6), TrackWidth.DOUBLE, TrackBed.BRIDGE, bridge=Bridge.STONE),
             RIVER,
@@ -70,7 +70,7 @@ def test_each_cell_of_track_pays_upkeep_once_for_its_dearest_piece() -> None:
 
     upkeep = track_upkeep(pieces)
 
-    assert upkeep == pytest.approx(2 + 4 + 2 * 2 + 2 * 20)
+    assert upkeep == pytest.approx(2 + 4 + 2 * 2 + 2 * 50)
 
 
 def test_what_the_player_cant_pay_for_says_its_price_and_the_cash() -> None:
