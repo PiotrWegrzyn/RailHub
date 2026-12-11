@@ -41,7 +41,7 @@ def test_an_engine_shed_is_fenced_but_where_its_lead_leaves_its_cell() -> None:
     look = LOOKS[grid.kind]
     projection = PixelProjection.of(grid, look.angle_deg, look.cell_units)
 
-    xs, _, _, _, _ = _fences(growth.constructions, projection, SpriteSheet.load())
+    xs, *_ = _fences(growth.constructions, projection, SpriteSheet.load())
 
     assert len(xs) == 5
 

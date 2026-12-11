@@ -1,4 +1,5 @@
 import json
+import math
 import pickle
 from dataclasses import replace
 
@@ -24,6 +25,8 @@ from railroads.sim.tilemap import Relief, Temperature, Terrain, TileMap, Vegetat
 from railroads.sim.track_rules import Bridge, TrackBed
 from railroads.ui.iso_camera import PIXEL_CELL_WIDTH, TILT
 from railroads.ui.pixel import track_art
+from railroads.ui.pixel.art.fences import FENCE_ANCHORS
+from railroads.ui.pixel.art.fillers import FILLER_ANCHORS
 from railroads.ui.pixel.art.layouts import HEX_TURN, LAYOUT_TURNS
 from railroads.ui.pixel.art.painter import WALLS
 from railroads.ui.pixel.art.ports import (
@@ -615,6 +618,86 @@ def test_the_ground_of_a_town_cell_lies_under_the_track_through_it(sheet: Sprite
 
     assert world.scenery.flat.any()
     assert world.scenery.under_track[world.scenery.flat].all()
+
+
+def by_side(
+    world: PixelWorld,
+    sheet: SpriteSheet,
+    kinds: tuple[str, ...],
+    anchors: dict[int, tuple[int, int]],
+) -> dict[Cell, dict[int, bool]]:
+    """Whether each of the things standing along a side of a cell, of these `kinds` of sprite
+    named after that side and anchored on it, is drawn under the track, by cell and side."""
+    scenery, grid = world.scenery, world.tile_map.grid
+    found: dict[Cell, dict[int, bool]] = {}
+    for at, sprite in enumerate(scenery.sprite.tolist()):
+        name = sheet.names[sprite]
+        if name.startswith(kinds) and not scenery.flat[at]:
+            side = int(name.split("_")[2])
+            ax, ay = anchors[side]
+            x, y = world.projection.to_plane(scenery.x[at] - ax, scenery.y[at] - ay)
+            row, col = grid.cell_at(x, y)
+            found.setdefault((int(row), int(col)), {})[side] = bool(scenery.under_track[at])
+    return found
+
+
+@pytest.mark.parametrize("width", [TrackWidth.SINGLE, TrackWidth.DOUBLE])
+def test_the_fences_meeting_where_track_leaves_a_cell_by_a_corner_lie_under_it(
+    sheet: SpriteSheet, width: TrackWidth
+) -> None:
+    constructions = Constructions(make_tile_map())
+    for _ in range(CELL_SPACE - width):
+        constructions.build(Building((10, 4), BuildingKind.HOUSE))
+    constructions.build(Track((10, 4), (3, 9), width))
+
+    world = PixelWorld(constructions.tile_map, constructions, sheet, *PLAIN_LOOKS[HexGrid])
+
+    fences = by_side(world, sheet, ("fence_",), FENCE_ANCHORS)[(10, 4)]
+    assert len(fences) == CELL_SPACE - width
+    assert fences == {side: side in (1, 2, 4, 5) for side in fences}
+
+
+@pytest.mark.parametrize(
+    ("width", "reaching"), [(TrackWidth.SINGLE, False), (TrackWidth.QUADRUPLE, True)]
+)
+def test_the_fences_beside_track_running_up_an_edge_lie_under_it_where_it_reaches_them(
+    sheet: SpriteSheet, width: TrackWidth, reaching: bool
+) -> None:
+    constructions = Constructions(make_tile_map())
+    grid = constructions.tile_map.grid
+    constructions.build(Track((10, 4), (3, 9), width))
+    beside = grid.track_flanks((10, 4), 9)
+    for cell in beside:
+        for _ in range(CELL_SPACE):
+            constructions.build(Building(cell, BuildingKind.HOUSE))
+    corner = np.add(grid.center(10, 4), grid.track_points()[9])
+
+    world = PixelWorld(constructions.tile_map, constructions, sheet, *PLAIN_LOOKS[HexGrid])
+
+    fences = by_side(world, sheet, ("fence_",), FENCE_ANCHORS)
+    for cell in beside:
+        on = min(range(CELL_SPACE), key=lambda at: math.dist(grid.corners(*cell)[at], corner))
+        lying = {side: reaching and on in (side, (side + 1) % CELL_SPACE) for side in range(6)}
+        assert fences[cell] == lying
+
+
+def test_a_garden_beside_quadruple_track_running_up_its_edge_lies_under_it_there(
+    sheet: SpriteSheet,
+) -> None:
+    constructions = Constructions(make_tile_map())
+    grid = constructions.tile_map.grid
+    constructions.build(Track((10, 4), (3, 9), TrackWidth.QUADRUPLE))
+    cell = grid.track_flanks((10, 4), 9)[0]
+    constructions.build(Building(cell, BuildingKind.HOUSE))
+    corner = np.add(grid.center(10, 4), grid.track_points()[9])
+    on = min(range(CELL_SPACE), key=lambda at: math.dist(grid.corners(*cell)[at], corner))
+
+    world = PixelWorld(constructions.tile_map, constructions, sheet, *PLAIN_LOOKS[HexGrid])
+
+    gardens = by_side(world, sheet, ("filler_garden_", "filler_vegetables_"), FILLER_ANCHORS)
+    lying = gardens[cell]
+    assert len(lying) == CELL_SPACE - 1
+    assert lying == {side: on in (side, (side + 1) % CELL_SPACE) for side in lying}
 
 
 def test_buildings_beside_a_bridge_never_stand_on_the_track_climbing_to_it(

@@ -321,10 +321,11 @@ and shrunk by averaging to as fine as the screen (`railroads.ui.pixel.trains.Fin
     four times finer at 1× (twice at 2×) and averaged down, so its edges are smooth. It lies in
     the ground's picture, so trees and buildings stand over it. Buildings near it stand where
     they hide as little of it as they can without leaving their cell; one too tall for that, such
-    as a skyscraper right before it, hides it and the trains behind (`before_trains`). On hills
-    and mountains each point of it is lifted with the ground, so it climbs smoothly, and it is
-    hidden wherever the raised ground shown in front of it lies further down the map. Through a
-    station it runs straight, level even on hills, past the station's platform.
+    as a skyscraper right before it, hides it and the trains behind (`before_trains`). The fences
+    and gardens running out to it stop at its bank. On hills and mountains each point of it is
+    lifted with the ground, so it climbs smoothly, and it is hidden wherever the raised ground
+    shown in front of it lies further down the map. Through a station it runs straight, level
+    even on hills, past the station's platform.
   - **Models** (`models`): trains are small models of boxes, cylinders and roofs, drawn with the
     map's own projection, shaded by the light and outlined.
   - **Lit scenes** (`art.lit_scene`): ports, fisheries and stations are whole scenes of models in
