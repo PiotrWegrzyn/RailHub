@@ -177,7 +177,7 @@ def express_called(engine: str, livery: str | None) -> Train:
 
 
 @pytest.mark.parametrize(
-    ("livery", "streak"), [(None, "wedge"), ("wing", "wing"), ("pink", "cone")]
+    ("livery", "streak"), [(None, "tgv"), ("wing", "n700"), ("pink", "series500")]
 )
 def test_coaches_behind_a_high_speed_train_are_drawn_in_its_livery(
     livery: str | None, streak: str
