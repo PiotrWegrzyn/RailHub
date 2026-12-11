@@ -346,19 +346,21 @@ STEPS: tuple[Step, ...] = (
         "9. Fuel and engines",
         (
             (
-                "Steam engines run on coal (the American on wood), diesels on diesel fuel and "
+                "Steam engines run on coal (the General and the Empire on wood), diesels on diesel fuel and "
                 "electrics on electricity. Every engine costs the same to run a cell, loaded or "
                 "empty: a train pays for the way to its next stop as it sets off."
             ),
             (
                 "A coal or diesel engine carries only so much: a train won't set off for a stop "
                 f"further than its range. The Planet goes {PLANET_RANGE:.0f} cells; on longer lines "
-                "the game picks stations on the way to take on fuel. Electrics run as far as the "
-                "wires go."
+                "the game picks stations on the way to take on fuel. It stands at every station while "
+                "it fuels, a steam engine longest and longer the more cars it pulls. Electrics run "
+                "as far as the wires go and never stand for fuel."
             ),
             (
-                "Light engines are cheap for short lines, heavy ones pull more freight, and express "
-                "ones carry passengers fast."
+                "Light engines are cheap for short lines, regional units carry passengers between "
+                "small towns, heavy engines pull more freight, and express ones carry passengers "
+                "fast."
             ),
         ),
         "Open Trains, press Buy a train and compare the engines' fuel and range. You don't have "

@@ -12,6 +12,7 @@ from typing import Self, overload
 import numpy as np
 import numpy.typing as npt
 from PIL import Image
+from PIL.PngImagePlugin import PngImageFile
 
 from railroads.ui.pixel.art.layouts import laid_name
 
@@ -100,11 +101,10 @@ class SpriteSheet:
         the whole sheet's, which is quicker to load than copying each out, or from a zip, each
         unpacked when it is asked for."""
         path, index = sheet_files(resolution)
-        places = json.loads(index.read_text())
         if path.suffix == ".zip":
-            return ByteSheet.zipped(path, places)
+            return _zipped_sheet(path, index, path.stat().st_mtime_ns)
         with Image.open(path) as sheet:
-            return ByteSheet.from_image(sheet, places, copied=False)
+            return ByteSheet.from_image(sheet, json.loads(index.read_text()), copied=False)
 
     def index(self, name: str) -> int:
         found = self._indices.get(name)
@@ -175,6 +175,13 @@ class ByteSheet:
 
 
 @cache
+def _zipped_sheet(path: Path, index: Path, written: int) -> ByteSheet:
+    """The sheet in a zip last `written` then, kept once its list of sprites is read: the sprites
+    themselves are unpacked each time they are asked for."""
+    return ByteSheet.zipped(path, json.loads(index.read_text()))
+
+
+@cache
 def map_sheets() -> tuple[SpriteSheet, SpriteSheet, ByteSheet]:
     """The sheet every pixel map draws from, the same drawn finer and finest, loaded once for all
     the maps shown: the one in play and the layout behind the main menu."""
@@ -209,5 +216,6 @@ class _Zipped(Sequence[npt.NDArray[np.uint8]]):
             return [self[i] for i in range(len(self))[index]]
         if not 0 <= index < self._count:
             raise IndexError(index)
-        with Image.open(io.BytesIO(self._zip.read(sprite_name(index)))) as sprite:
+        # Opened as what it is: Image.open, told no file name, loads every kind of picture first.
+        with PngImageFile(io.BytesIO(self._zip.read(sprite_name(index)))) as sprite:
             return np.asarray(sprite.convert("RGBA"))

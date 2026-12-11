@@ -200,7 +200,7 @@ def test_supply_marks_reach_twice_as_far_ahead_as_demand_ones() -> None:
 def test_a_mark_tells_what_its_level_adds_and_brings() -> None:
     lines = mark_tip(Board.SUPPLY, Tile.FARMING, 12)
 
-    assert lines == ["Level 12: +9% supply", "New engine for sale: 0-6-2 tank engine"]
+    assert lines == ["Level 12: +9% supply", "New engine for sale: Metropolitan A Class"]
 
 
 def test_a_wood_card_tells_its_next_level_puts_up_three_drawn_from_its_kinds() -> None:
