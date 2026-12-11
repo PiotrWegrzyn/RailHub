@@ -71,6 +71,8 @@ SUN_BIAS = 0.16
 SUN_SOFT = 0.16
 # How dark a shadow falling on the map's own ground is, the same as on the scene's.
 CAST = 0.36
+# How bright a mirror is at least: it gives back the sky, so no shadow falls on it.
+MIRRORED = 0.97
 # How much darker corners and feet are for what stands within this many metres round them.
 HOLLOWS = ((0.9, 0.17), (3.2, 0.15))
 # The dark line round what stands out before something further off, and the softer one where two
@@ -118,6 +120,8 @@ class Stuff(IntEnum):
     FLOWERS = auto()
     GRAVEL = auto()
     YARD = auto()
+    RUBBLE = auto()
+    MIRROR = auto()
 
 
 @dataclass(frozen=True, slots=True)
@@ -954,6 +958,25 @@ def _ashlar(p: _Spots) -> Floats:
     return _tint(out, 1 - 0.36 * joint * rough)
 
 
+def _rubble(p: _Spots) -> Floats:
+    """Rough stones of every size bedded in lime, in courses that hardly run true: some pale, some
+    dark, the joints between them in shade."""
+    course = 0.30
+    wavering = 0.12 * (noise(p.s * 1.1 + p.face * 3.1, p.t * 0.6, 0.9, 291) - 0.5)
+    row = np.floor((p.t + wavering) / course)
+    up = p.t + wavering - row * course
+    long = 0.34 + 0.34 * table_hash(row.astype(np.int64), p.face, 292)
+    along = p.s / long + 7 * table_hash(row.astype(np.int64), p.face, 293)
+    along += 0.35 * noise(p.s * 2.0 + p.face, row * 3.7, 0.5, 294)
+    one = np.floor(along)
+    side = np.minimum(along - one, one + 1 - along) * long
+    tone = table_hash(one.astype(np.int64) + 31 * p.face, row.astype(np.int64), 295)
+    out = _tint(p.colour, 0.80 + 0.34 * tone + 0.16 * _blotches(p, 2.2, 296))
+    out = _tint(out, 1 + 0.10 * np.where(up > course * 0.55, 1.0, -1.0))
+    joint = np.maximum(_line(side, 0.012, 0.05), _line(np.minimum(up, course - up), 0.012, 0.05))
+    return _tint(out, 1 - 0.40 * joint)
+
+
 def _quay_wall(p: _Spots) -> Floats:
     """Blocks of a quay's wall down to the water: wet, dark and green with weed below, stained
     down from the top, its foot lost in the water."""
@@ -1247,6 +1270,34 @@ def _gravel(p: _Spots) -> Floats:
     return np.where((stone < 0.05)[:, None], out * np.float32(0.80), out)
 
 
+def _mirror(p: _Spots) -> Floats:
+    """Silvered glass giving back the sky: the face's colour at its top paling towards its foot, a
+    soft cloud across it and a slanting gleam; or, where `wide` and `high` are given, plates of
+    that size with fine joints between them, each giving back its own patch of sky."""
+    w, h = p.size[:, 0], np.maximum(p.size[:, 1], 0.1)
+    plates = p.measure[:, 0] > 0
+    up = np.where(plates, np.float32(0.62), p.t / h)
+    pale = _like(p.colour, (238, 244, 248))
+    sky = _mixed(pale, p.colour, 0.12 + 0.95 * up)
+    cloud = noise(p.s * 0.55 + p.face * 1.3, p.t * 1.2 + p.face * 0.7, 1.15, 351)
+    sky = _mixed(sky, (250, 252, 254), np.clip(cloud - 0.60, 0, 1) * np.where(plates, 1.0, 2.2))
+    # The gleam runs from the lower left to the upper right, a broad streak with a thin one by it.
+    slant = (p.s - 0.42 * (p.t - h / 2)) / np.maximum(w, 0.1)
+    for at, half in ((0.40, 0.055), (0.57, 0.018)):
+        gleam = np.where(plates, np.float32(0), _line(slant - np.float32(at), half, 0.035))
+        sky = _mixed(sky, (255, 255, 255), gleam * np.float32(0.85))
+    if not plates.any():
+        return sky
+    wide, high = (np.where(plates, np.maximum(p.measure[:, k], 0.1), 1e6) for k in (0, 1))
+    i, j = np.floor(p.s / wide), np.floor(p.t / high)
+    to_s = np.minimum(p.s - i * wide, (i + 1) * wide - p.s)
+    to_t = np.minimum(p.t - j * high, (j + 1) * high - p.t)
+    tone = table_hash(i.astype(np.int64) + 5 * p.face, j.astype(np.int64), 352)
+    sky = np.where(plates[:, None], _tint(sky, 0.90 + 0.20 * tone), sky)
+    joint = np.maximum(_line(to_s, 0.02, 0.05), _line(to_t, 0.02, 0.05))
+    return np.where(plates[:, None], _tint(sky, 1 - 0.22 * joint), sky).astype(np.float32)
+
+
 _LOOKS: dict[Stuff, Callable[[_Spots], Floats]] = {
     Stuff.PLAIN: _plain,
     Stuff.BRICK: _brick,
@@ -1282,6 +1333,8 @@ _LOOKS: dict[Stuff, Callable[[_Spots], Floats]] = {
     Stuff.FLOWERS: _flowers,
     Stuff.GRAVEL: _gravel,
     Stuff.YARD: _gravel,
+    Stuff.RUBBLE: _rubble,
+    Stuff.MIRROR: _mirror,
 }
 
 
@@ -1444,6 +1497,8 @@ def drawn(lighting: Lighting, part: Part, stand: tuple[int, int] = (0, 0)) -> Sp
     x, y, z = _spots_at(sight, rows, cols, near[rows, cols])
     colour, alpha = _painted(faces, face, x, y, z)
     sunlit = _sunlit(lighting.sunny, lighting.sun, x, y, z)
+    shining = np.flatnonzero(faces.stuff[face] == Stuff.MIRROR)
+    sunlit[shining] = 1.0
     if lying:
         sky = _sky_over_ground(lighting, x, y)
         behind = near
@@ -1454,7 +1509,9 @@ def drawn(lighting: Lighting, part: Part, stand: tuple[int, int] = (0, 0)) -> Sp
     leafy = np.flatnonzero(faces.stuff[face] == Stuff.LEAVES)
     if len(leafy):
         normal[leafy] = _ruffled(normal[leafy], x[leafy], y[leafy], z[leafy])
-    colour *= _light(normal, sunlit, sky, lighting.bounce)
+    light = _light(normal, sunlit, sky, lighting.bounce)
+    light[shining] = np.maximum(light[shining], MIRRORED)
+    colour *= light
     picture = np.zeros((sight.height, sight.width, 4), dtype=np.float32)
     picture[rows, cols, :3] = colour
     picture[rows, cols, 3] = alpha

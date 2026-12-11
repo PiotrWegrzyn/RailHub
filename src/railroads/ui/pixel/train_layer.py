@@ -869,13 +869,14 @@ def legs_in_front(
 
 def _draw_cover(draw_list: imgui.ImDrawList, cover: GuidewayCover, origin: tuple[int, int]) -> None:
     """Draws a guideway's beams and crossheads (TrackArt.guideway_cover) from the screen's art
-    origin `origin`, then the grooves along the beams."""
+    origin `origin`, then the grooves along the beams and what stands on them where they end."""
     ox, oy = origin
     _draw_strips(draw_list, cover.strips, origin)
     groove = _u32(GUIDEWAY_GROOVE)
     for line in cover.grooves:
         points = [imgui.ImVec2(x + ox, y + oy) for x, y in line]
         draw_list.add_polyline(points, groove, cover.groove_width, 0)
+    _draw_strips(draw_list, cover.ends, origin)
 
 
 def _draw_strips(
