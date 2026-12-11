@@ -51,8 +51,9 @@ FARMSTEAD_HEADLAND = 0.14
 # straight across the cell from its farmstead.
 FIELD_MIDDLE_OUT = 0.14
 # One field of wheat or maize in about EASTER_EGG_ODDS, picked by its cell's random number
-# (EASTER_EGG_SEED), holds a surprise in its open middle: crop circles flattened into the wheat,
-# or a flying saucer hovering over the maize it pressed flat (railroads.ui.pixel.ground).
+# (EASTER_EGG_SEED), holds a surprise in its open middle: crop circles flattened into the wheat
+# (railroads.ui.pixel.wheat), or a flying saucer hovering over the maize it pressed flat
+# (railroads.ui.pixel.ground).
 EASTER_EGG_ODDS = 2000
 EASTER_EGG_SEED = 87
 # How far from the middle of a track through its cell a building stands at least, in cells, and

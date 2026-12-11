@@ -14,7 +14,18 @@ from functools import partial
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 from railroads.ui.pixel.art import grounds
-from railroads.ui.pixel.art.painter import RGB, Painter, Point, Sprite, fineness, shade
+from railroads.ui.pixel.art.arms_and_rails import _towards
+from railroads.ui.pixel.art.homes import Frame
+from railroads.ui.pixel.art.painter import (
+    RGB,
+    Painter,
+    Point,
+    Sprite,
+    along_hex,
+    fineness,
+    shade,
+    turned_back,
+)
 from railroads.ui.pixel.art.parts import METRE, _bar
 
 type TankSpot = tuple[float, float, float]
@@ -49,11 +60,12 @@ TANK_DECK: RGB = (120, 92, 64)
 TANK_CRANE: RGB = (196, 160, 64)
 TANK_LAMP: RGB = (255, 226, 150)
 
+# The site in metres (Frame), the middle of the cell at (0, 0).
+TANK_SITE = Frame(0.0, 0.0)
+
 # Where the light comes from: the left, a little towards the viewer and high up, so walls facing
 # the viewer on the left are lit and those on the right shaded, as on the painted buildings.
 TANK_LIGHT: TankSpot = (-0.15, -0.55, 0.82)
-# The way towards the viewer: a step along it does not move a point on the picture.
-TANK_VIEW: TankSpot = (1.0, -1.0, 1.0)
 # How far a shadow falls along the ground for every metre of height.
 TANK_SHADOW_FALL = (TANK_LIGHT[0] / -TANK_LIGHT[2], TANK_LIGHT[1] / -TANK_LIGHT[2])
 
@@ -61,7 +73,7 @@ TANK_SHADOW_FALL = (TANK_LIGHT[0] / -TANK_LIGHT[2], TANK_LIGHT[1] / -TANK_LIGHT[
 def _tank_at(u: float, v: float, z: float = 0.0) -> Point:
     """Where a point `u` metres along the lit walls, `v` back along the shaded ones and `z` up
     from the middle of the cell shows in the sprite."""
-    return (u + v) * M, (u - v) * M / 2 - z * M
+    return TANK_SITE.at(u, v, z)
 
 
 def _tank_dot(a: TankSpot, b: TankSpot) -> float:
@@ -105,7 +117,7 @@ def _tank_faces(
         mid = _tank_mean(face)
         if _tank_dot(n, (mid[0] - centre[0], mid[1] - centre[1], mid[2] - centre[2])) < 0:
             n = (-n[0], -n[1], -n[2])
-        if _tank_dot(n, TANK_VIEW) <= 1e-6:
+        if _tank_dot(n, _towards()) <= 1e-6:
             continue
         fill = _tank_lit(colour, n)
         p.polygon([_tank_at(*q) for q in face], fill, shade(fill, outline) if outline else None)
@@ -156,12 +168,6 @@ def _tank_block(
 def _tank_flat(p: Painter, points: list[tuple[float, float]], colour: RGB, z: float = 0.0) -> None:
     """A patch lying flat on the ground (or `z` up) through `points`."""
     p.polygon([_tank_at(u, v, z) for u, v in points], colour)
-
-
-def _tank_layer(p: Painter) -> Painter:
-    """A clear canvas the size of `p`'s, its anchor on the same spot."""
-    k = fineness()
-    return Painter(p.image.width / k, p.image.height / k, (p.anchor[0] / k, p.anchor[1] / k))
 
 
 def _tank_pixels(p: Painter, points: list[Point]) -> list[Point]:
@@ -216,7 +222,7 @@ def _tank_camo(
     black-green over the olive under it."""
     s0, s1, t0, t1 = span
     rng = random.Random(seed)
-    layer = _tank_layer(p)
+    layer = p.layer()
     area = (s1 - s0) * (t1 - t0)
     for colour, cover, scale in zip(colours, (0.34, 0.26, 0.1), (1.0, 0.9, 0.55), strict=False):
         r = size * scale
@@ -321,7 +327,7 @@ class _TankScene:
         self.items.append(_TankItem(box, draw, cast, bias))
 
     def render(self, p: Painter) -> None:
-        layer = _tank_layer(p)
+        layer = p.layer()
         for draw in self.flats:
             draw(layer)
         _tank_merge(p, layer, [_tank_at(u, v) for u, v in self.plate])
@@ -405,7 +411,7 @@ def _tank_ground(inset: float = 0.0) -> list[tuple[float, float]]:
     for x, y in corners:
         a, b = x / M, 2 * y / M
         out.append(((a + b) / 2, (a - b) / 2))
-    return out
+    return along_hex(out)
 
 
 def _tank_model(
@@ -437,8 +443,8 @@ def _tank_model(
     def pt(a: float, b: float, h: float) -> Point:
         return _tank_at(*w(a, b, h))
 
-    near = 1 if -s - c > 0 else -1
-    front_shows = c - s > 0
+    near = 1 if _tank_dot((-s, c, 0), _towards()) > 0 else -1
+    front_shows = _tank_dot((c, s, 0), _towards()) > 0
     rng = random.Random(seed)
     steel = TANK_STEEL
     if body:
@@ -585,7 +591,7 @@ def _tank_model(
         (0.35, -1.12),
     ]
     root, muzzle = tw(1.5, 0, 2.22), tw(6.3, 0, 2.3)
-    gun_first = _tank_dot((muzzle[0] - root[0], muzzle[1] - root[1], 0), TANK_VIEW) < 0
+    gun_first = _tank_dot((muzzle[0] - root[0], muzzle[1] - root[1], 0), _towards()) < 0
 
     def gun() -> None:
         r0, r1 = _tank_at(*root), _tank_at(*muzzle)
@@ -683,7 +689,7 @@ def _tank_ribs(
     every: float = 1.1,
 ) -> None:
     """The shadows in the troughs of corrugated sheeting from `z0` to `z1` up a wall."""
-    layer = _tank_layer(p)
+    layer = p.layer()
     for k in range(1, round(length / every)):
         s = k * every
         _bar(layer, face(s, z0), face(s, z1), 0.12 * M, (16, 18, 12))
@@ -769,7 +775,7 @@ def _tank_interior(
 ) -> None:
     """What shows through an open door: the dim shop floor running in, lamps hanging in rows,
     and the next tank on the line."""
-    layer = _tank_layer(p)
+    layer = p.layer()
     s0, s1 = door.at - door.wide / 2, door.at + door.wide / 2
     hole = [face(s0, 0, 0), face(s1, 0, 0), face(s1, door.tall, 0), face(s0, door.tall, 0)]
     layer.polygon(hole, TANK_INTERIOR)
@@ -1072,7 +1078,7 @@ def _tank_ground_of(face: Callable[[float, float, float], Point], s: float) -> t
     """Where on the ground (u, v) a point `s` along a wall stands, from where it shows."""
     x, y = face(s, 0, 0)
     a, b = x / M, 2 * y / M
-    return (a + b) / 2, (a - b) / 2
+    return turned_back((a + b) / 2, (a - b) / 2)
 
 
 # How far in from the edges of the cell a works' foot may reach, in metres: the game's foot line
@@ -1321,7 +1327,7 @@ def _tank_churning(
 
 def _tank_exhaust(p: Painter, x: float, y: float) -> None:
     """A puff of grey diesel exhaust drifting up and back from (x, y)."""
-    layer = _tank_layer(p)
+    layer = p.layer()
     for k, r in enumerate((0.6, 0.9, 1.2)):
         cx, cy = x - k * 0.7 * M, y - k * 1.0 * M
         layer.blob(
@@ -2047,7 +2053,7 @@ def _tank_vault(
         return _tank_at(*on(u0 + s, a / radius))
 
     rng = random.Random(seed)
-    layer = _tank_layer(p)
+    layer = p.layer()
     length, arc = u1 - u0, (top + edge) * radius
     for colour, cover, size in (
         (TANK_KHAKI, 0.32, 3.6),
@@ -2247,7 +2253,7 @@ def _tank_fording(scene: _TankScene, u: float, v: float, heading: float, seed: i
             if (q[0] - u) - (q[1] - v) >= -0.2:
                 rim.append(q)
         rim.sort(key=lambda q: math.atan2(q[1] - v, q[0] - u))
-        layer = _tank_layer(p)
+        layer = p.layer()
         layer.polygon([_tank_at(a, b, -0.3) for a, b in rim], shade(TANK_WATER, 0.92))
         _tank_merge(p, layer, None, 0.9)
         for _ in range(16):

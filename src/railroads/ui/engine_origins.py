@@ -15,6 +15,7 @@ ORIGINS: dict[str, tuple[str, str]] = {
     "coppernob": ("Furness Railway No. 3 Coppernob, 1846", "Furness_Railway_No._3"),
     "met_a": ("Metropolitan Railway A Class, 1864", "Metropolitan_Railway_A_Class"),
     "prussian_t3": ("Prussian T 3, 1882", "Prussian_T_3"),
+    "lbscr_e2": ("LB&SCR E2 class, 1913", "LB%26SCR_E2_class"),
     "pannier": ("GWR 5700 Class, 1929", "GWR_5700_Class"),
     "ge44": ("GE 44-ton switcher, 1940", "GE_44-ton_switcher"),
     "class08": ("British Rail Class 08, 1952", "British_Rail_Class_08"),

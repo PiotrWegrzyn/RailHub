@@ -341,7 +341,7 @@ class PixelLayer:
         while the frame, begun at `now`, has not spent UPLOAD_BUDGET_S."""
         if self.stand is None or self.unpack is None:
             return True
-        return self.unpack(chunk, scale, self.world.scenery, now + UPLOAD_BUDGET_S)
+        return self.unpack(chunk, scale, self.world.scenery_in(*chunk), now + UPLOAD_BUDGET_S)
 
     def _let_go(self, shown: set[int]) -> None:
         """Lets go of the textures, and parts of them, shown longest ago while they take more
@@ -502,7 +502,7 @@ class PixelLayer:
         if self.stand is not None:
             drawn = (*chunk, scale)
             ground = self._grounds.get((*chunk, resolution))
-            scenery = self.world.scenery
+            scenery = self.world.scenery_in(*chunk)
             track = self._tracks[drawn]
             if wanted is None:
                 [texture] = self.stand(chunk, scale, resolution, scenery, track, ground)

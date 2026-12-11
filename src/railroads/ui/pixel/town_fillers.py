@@ -17,7 +17,9 @@ it where no neighbour with room for one is busier, ties going to the cell that c
 what a cell gets depends only on the cells round it, works in a town stand on setts, and a works
 out among the fields on a lawn. An engine shed fills its cell as a building does and stands on
 the same ground, by the people round it if the town is dense round it, though it is no part of
-the town itself. What grows from the land and ports keep their own ground."""
+the town itself. Ports keep their own ground, and so does what grows from the land, such as a clay
+pit or a mine, out on its own; standing in a town cell, it lies on the town's ground like the
+rest."""
 
 import weakref
 from dataclasses import dataclass
@@ -63,7 +65,7 @@ VEGETABLE_SEED = 91
 PAVED = ("square", "market")
 MOWN = ("park",)
 # What keeps its own ground and stands on no lawn or setts.
-OWN_GROUND = frozenset(PORT_KINDS) | GROWN_FROM_LAND
+OWN_GROUND = frozenset(PORT_KINDS)
 
 
 def cell_sixths(constructions: Constructions) -> dict[Cell, list[str | None]]:

@@ -6,7 +6,14 @@ import math
 import random
 from collections.abc import Callable, Sequence
 
-from railroads.ui.pixel.art.aircraft import AIR_SITE, Facet, _air_block, _air_prism, _air_show
+from railroads.ui.pixel.art.aircraft import (
+    AIR_MIDDLE,
+    AIR_SITE,
+    Facet,
+    _air_block,
+    _air_prism,
+    _air_show,
+)
 from railroads.ui.pixel.art.bakeries import _figure, _horse, _wheel
 from railroads.ui.pixel.art.commerce import _planks
 from railroads.ui.pixel.art.grounds import lay_ground
@@ -31,7 +38,7 @@ from railroads.ui.pixel.art.industry import (
     _works_wagon,
     _works_water_tower,
 )
-from railroads.ui.pixel.art.painter import DOORWAY, RGB, Painter, Sprite, shade
+from railroads.ui.pixel.art.painter import DOORWAY, RGB, Painter, Sprite, along_hex, shade
 from railroads.ui.pixel.art.parts import DOOR, METRE, SCALE, _bands, _bar, _patch, _plinth
 from railroads.ui.pixel.art.soy_and_miso import (
     INDIGO,
@@ -111,7 +118,7 @@ def _msf_hex(inset: float = 0.0) -> list[UV]:
     top = MSF_FOOT_TOP - inset * math.sqrt(1 + slope * slope)
     side = top - slope * half
     corners = [(0, -top), (half, -side), (half, side), (0, top), (-half, side), (-half, -side)]
-    return [(22.5 + x / 2 + y, 22.5 + x / 2 - y) for x, y in corners]
+    return along_hex(((22.5 + x / 2 + y, 22.5 + x / 2 - y) for x, y in corners), AIR_MIDDLE)
 
 
 def _msf_clip(points: Sequence[UV], inset: float) -> list[UV]:

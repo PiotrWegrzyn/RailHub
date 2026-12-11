@@ -10,6 +10,9 @@ from railroads.ui.pixel.layer import part_boxes
 from railroads.ui.pixel.projection import CHUNK
 from railroads.ui.pixel.sheet import DENSITIES, SpriteSheet
 from railroads.ui.pixel.stand_shader import (
+    BEHIND_FLAT,
+    BEHIND_STANDING,
+    BEHIND_WILD,
     PAGE,
     StandShader,
     around,
@@ -74,7 +77,7 @@ def test_the_sprites_standing_in_a_chunk_are_those_the_cpu_stands_there_in_its_o
     world._stand_scenery(canvas, chunk[0] * CHUNK, chunk[1] * CHUNK, 1, under_track=True)
     world._stand_scenery(canvas, chunk[0] * CHUNK, chunk[1] * CHUNK, 1)
 
-    found = standing(world.scenery, sheet.sizes, sheet.anchors, chunk, 1, 1)
+    found = standing(world.scenery_in(*chunk), sheet.sizes, sheet.anchors, chunk, 1, 1)
 
     assert [tuple(corner) for corner in found.corner.tolist()] == stood
     assert len(stood) > 3
@@ -84,18 +87,26 @@ def test_the_sprites_standing_in_a_chunk_tell_how_peaks_in_front_may_hide_each()
     sheet = SpriteSheet.load()
     world = make_world(sheet)
     count = len(world.scenery)
-    numbered = replace(world.scenery, lift=np.arange(count), behind_peaks=np.arange(count) % 3 > 0)
+    numbered = replace(
+        world.scenery,
+        lift=np.arange(count),
+        behind_peaks=np.arange(count) % 3 > 0,
+        wild=np.arange(count) % 5 == 0,
+    )
     at = int(np.flatnonzero(numbered.flat)[0])
     chunk = (int(numbered.x[at]) // CHUNK, int(numbered.y[at] - at) // CHUNK)
 
     found = standing(numbered, sheet.sizes, sheet.anchors, chunk, 1, 1)
 
     np.testing.assert_array_equal(found.sprite, numbered.sprite[found.lift])
-    np.testing.assert_array_equal(found.flat, numbered.flat[found.lift])
-    np.testing.assert_array_equal(found.behind, numbered.behind_peaks[found.lift])
     np.testing.assert_array_equal(found.foot, numbered.y[found.lift] - found.lift)
-    assert found.flat.any() and not found.flat.all()
-    assert found.behind.any() and not found.behind.all()
+    flat, behind, wild = (
+        values[found.lift] for values in (numbered.flat, numbered.behind_peaks, numbered.wild)
+    )
+    np.testing.assert_array_equal(found.behind == 0, ~behind)
+    np.testing.assert_array_equal(found.behind == BEHIND_FLAT, behind & flat)
+    np.testing.assert_array_equal(found.behind == BEHIND_WILD, behind & ~flat & wild)
+    assert set(found.behind.tolist()) == {0, BEHIND_FLAT, BEHIND_STANDING, BEHIND_WILD}
 
 
 def test_sprites_blown_up_cover_as_many_pixels_more_from_the_same_corner_scaled() -> None:

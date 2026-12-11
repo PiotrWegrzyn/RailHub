@@ -57,7 +57,7 @@ from railroads.ui.pixel.art.industry import (
     _oil_hull,
     _oval_ground,
 )
-from railroads.ui.pixel.art.nature import grown_tree
+from railroads.ui.pixel.art.nature import TREES, Tree, grown_tree
 from railroads.ui.pixel.art.painter import (
     BARREL,
     BRICK,
@@ -74,6 +74,7 @@ from railroads.ui.pixel.art.painter import (
     drawn_at,
     fineness,
     shade,
+    turned_back,
 )
 from railroads.ui.pixel.art.parts import (
     DOOR,
@@ -273,15 +274,17 @@ def _camp_tree(
     look: tuple[str, float, float, int],
     trunk: float | None = None,
 ) -> None:
-    """A tree of the woods standing in the camp at (u, v), drawn as the woods' and the lone
-    trees are (railroads.ui.pixel.art.nature.grown_tree), as big as they are on the map whatever
-    the camp is drawn at, on its soft shadow: `look` holds its kind, how many art pixels round
-    its crown is, its tone and the seed of its leaves; its trunk is `trunk` art pixels long, none
-    for a bush."""
+    """A tree of the woods standing in the camp at (u, v), drawn as the woods' are
+    (railroads.ui.pixel.art.nature.grown_tree), as big as they are on the map whatever the camp
+    is drawn at, on its soft shadow: `look` holds its kind, how many art pixels round its crown
+    is, its tone, the darkest at 0 and the lightest at 1, and the seed of its leaves; its trunk is
+    `trunk` art pixels long, none for a bush."""
     kind, radius, tone, seed = look
+    greens = sorted({tree.greens for tree in TREES[kind]})
     unit = fineness()
     with drawn_at(unit / SCALE):
-        tree = grown_tree(kind, radius, tone, seed, trunk, False, 40.0 + 17.0 * seed)
+        looks = Tree(radius, greens[min(int(tone * len(greens)), len(greens) - 1)], seed)
+        tree = grown_tree(kind, looks, trunk, False)
     x, y = f.at(u, v)
     w = radius / SCALE
     _oval_glaze(p, x - 0.4 * w, y - 0.22 * w, x + 0.8 * w, y + 0.24 * w, CAST, 0.2)
@@ -1242,7 +1245,8 @@ def _pit_ground(p: Painter, outline: list[Point], surface: str) -> None:
     py, px = np.mgrid[y0:y1, x0:x1].astype(np.float32)
     x = (px + 0.5 - ax) / (k * METRE)
     y = (py + 0.5 - ay) / (k * METRE)
-    rgb, _ = grounds.SURFACES[surface]((x + 2 * y) / 2, (x - 2 * y) / 2, 0)
+    u, v = turned_back((x + 2 * y) / 2, (x - 2 * y) / 2)
+    rgb, _ = grounds.SURFACES[surface](u, v, 0)
     alpha = np.asarray(mask.crop(box), np.float32)
     layer = Image.new("RGBA", p.image.size, (0, 0, 0, 0))
     layer.paste(Image.fromarray(np.dstack([np.clip(rgb, 0, 255), alpha]).astype(np.uint8)), box[:2])

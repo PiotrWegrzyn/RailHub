@@ -11,6 +11,7 @@ trees of the hedgerow along them, like a farm on a model railway's layout."""
 import math
 import random
 from collections.abc import Callable
+from functools import partial
 from itertools import pairwise
 
 from PIL import Image, ImageChops
@@ -50,7 +51,8 @@ from railroads.ui.pixel.art.homes import (
     _strip,
     _verge_shadow,
 )
-from railroads.ui.pixel.art.painter import RGB, Painter, Point, Sprite, drawn_at, fineness, shade
+from railroads.ui.pixel.art.nature import stand_tree, woods_tree
+from railroads.ui.pixel.art.painter import RGB, Painter, Point, Sprite, fineness, shade
 from railroads.ui.pixel.art.parts import BEAST, METRE, SCALE, _bar, _turned, _vault
 from railroads.ui.pixel.art.yards import LEFT_WING, RIGHT_WING
 
@@ -330,19 +332,9 @@ def _bush(
 
 
 def _tree(p: Painter, x: float, y: float, look: int) -> None:
-    """One of the leafy trees of the map's woods standing on (x, y), as the map draws it alone."""
-    from railroads.ui.pixel.art.nature import woods_tree
-
-    k = fineness()
-    with drawn_at(k / SCALE):
-        tree = woods_tree("leafy", look)
-    dx = round(p.anchor[0] + x * k) - tree.anchor[0]
-    dy = round(p.anchor[1] + y * k) - tree.anchor[1]
-    image = tree.image
-    if dx < 0 or dy < 0:
-        image = image.crop((max(0, -dx), max(0, -dy), image.width, image.height))
-        dx, dy = max(0, dx), max(0, dy)
-    p.image.alpha_composite(image, (dx, dy))
+    """A leafy tree of the map's woods standing on (x, y), in one of its looks
+    (railroads.ui.pixel.art.nature.TREES)."""
+    stand_tree(p, x, y, partial(woods_tree, "leafy", look))
 
 
 def _hedgerow(
@@ -2430,7 +2422,7 @@ def cattle_ranch() -> Sprite:
         if abs(s + t) < 26.0:
             pats.append(at(s, t))
     _pats_scattered(p, f, pats, rng)
-    _tree(p, *f.at(*at(30.5, -31.7)), 2)
+    _tree(p, *f.at(*at(30.5, -31.7)), 5)
     back = (RIGHT, BACK_RIGHT, BACK_LEFT, LEFT)
     through = {
         RIGHT: (yard_s - 1.2, yard_s + 1.2),
@@ -2504,7 +2496,7 @@ def cattle_ranch() -> Sprite:
         else:
             cu, cv, coat, pose, look, size = item[1]
             cow(p, *f.at(cu, cv), coat, _heading((cu, cv), look), pose, rng, size * BEAST)
-    _tree(p, *f.at(*at(-18.5, -10.0)), 0)
+    _tree(p, *f.at(*at(-18.5, -10.0)), 4)
     way = (main_gate[0] - 2.0, main_gate[1] + 2.0)
     _herd_hedges(p, f, segments, (FRONT_RIGHT, FRONT_LEFT), inside, land, {FRONT_LEFT: (way,)}, 3.4)
     return p.sprite()
@@ -2807,7 +2799,7 @@ def pig_farm() -> Sprite:
         ]
         if k == 0:
             tree = in_pen(pen, 0.62, 0.62)
-            items.append((screen_y(at(*tree)), lambda: _tree(p, *f.at(*at(*tree)), 0)))
+            items.append((screen_y(at(*tree)), lambda: _tree(p, *f.at(*at(*tree)), 4)))
         for a, b, hide, pose, heading, size in PIG_HERDS[k]:
             if a == 0.0 and b == 0.0:
                 spot = at(wallow[0] + rng.uniform(-0.4, 0.4), wallow[1] + rng.uniform(-0.3, 0.3))
@@ -2980,7 +2972,7 @@ def chicken_farm() -> Sprite:
         0.3,
     )
     back = (RIGHT, BACK_RIGHT, BACK_LEFT, LEFT)
-    _tree(p, *f.at(*at(27.4, -7.8)), 2)
+    _tree(p, *f.at(*at(27.4, -7.8)), 5)
     _herd_hedges(p, f, segments, back, inside, land, {}, 2.5, HAWTHORN)
     for i, (a, b) in enumerate(segments):
         skip = ((gate[0] - 1, gate[1] + 1),) if i == FRONT_LEFT else ()
@@ -3553,8 +3545,8 @@ def mink_farm() -> Sprite:
         )
         mink_.append(about)
     block: list[tuple[float, Callable[[], None]]] = [
-        (38.0, lambda: _tree(p, *f.at(*on(-7.0, 38.0)), 2)),
-        (30.0, lambda: _tree(p, *f.at(*on(41.0, 30.0)), 0)),
+        (38.0, lambda: _tree(p, *f.at(*on(-7.0, 38.0)), 5)),
+        (30.0, lambda: _tree(p, *f.at(*on(41.0, 30.0)), 4)),
     ]
     for k, v in enumerate(sheds):
         block.append((v, lambda v=v: _mink_shed(p, turned(shed_u, v), 0, 0, shed_long, rng)))

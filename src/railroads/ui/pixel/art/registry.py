@@ -18,6 +18,7 @@ from PIL import Image
 
 from railroads.sim.constructions import (
     BUILDING_RULES,
+    CELL_SPACE,
     HALF_SPACE,
     MERGED,
     PORT_KINDS,
@@ -95,21 +96,21 @@ from railroads.ui.pixel.art.crafts import (
     saddler,
     sausage_maker,
 )
+from railroads.ui.pixel.art.drylands import DRY_LAND
 from railroads.ui.pixel.art.electronics import electronics_plant
 from railroads.ui.pixel.art.estates import coffee_plantation, orchard, rubber_plantation
 from railroads.ui.pixel.art.facilities import FACILITIES
 from railroads.ui.pixel.art.factories import big_factory, factory
-from railroads.ui.pixel.art.farms import (
-    fishery,
-)
 from railroads.ui.pixel.art.fences import FENCES
 from railroads.ui.pixel.art.fillers import FILLERS
 from railroads.ui.pixel.art.fire_works import foundry, tile_works
+from railroads.ui.pixel.art.fishery import FISHERIES
 from railroads.ui.pixel.art.food_works import big_dairy, food_plant
 from railroads.ui.pixel.art.fun_and_games import amusement_park, olympic_stadium
 from railroads.ui.pixel.art.furniture import furniture_maker
 from railroads.ui.pixel.art.furs_and_cocoa import cocoa_plantation, trapper
 from railroads.ui.pixel.art.gas_works import gasworks
+from railroads.ui.pixel.art.groves import GROVE_PLANTS
 from railroads.ui.pixel.art.grown import grown
 from railroads.ui.pixel.art.herds import cattle_ranch, chicken_farm, mink_farm, pig_farm
 from railroads.ui.pixel.art.homes import TOWERS, flats, house, skyscraper, tenement
@@ -132,7 +133,7 @@ from railroads.ui.pixel.art.industry import (
     winery,
     works,
 )
-from railroads.ui.pixel.art.layouts import LAYOUT_TURNS, SIXTH_TURN, laid_name
+from railroads.ui.pixel.art.layouts import HEX_TURN, LAYOUT_TURNS, laid_name
 from railroads.ui.pixel.art.lit_scene import few_colours
 from railroads.ui.pixel.art.luxury_crafts import crystal_glassworks, perfumery, sculptor
 from railroads.ui.pixel.art.luxury_houses import chocolate_factory, fashion_house, piano_factory
@@ -148,7 +149,7 @@ from railroads.ui.pixel.art.mines import (
     sand_pit,
     sawmill,
 )
-from railroads.ui.pixel.art.nature import rocks, woods_tree
+from railroads.ui.pixel.art.nature import TREES, rocks, woods_tree
 from railroads.ui.pixel.art.oil_field import oil_well
 from railroads.ui.pixel.art.oil_refinery import refinery
 from railroads.ui.pixel.art.painter import (
@@ -204,6 +205,8 @@ from railroads.ui.pixel.art.theatre import theatre
 from railroads.ui.pixel.art.tofu_and_fish import fish_dryer, tofu_maker
 from railroads.ui.pixel.art.toolmaking import tool_works
 from railroads.ui.pixel.art.town_services import hospital, hotel, tavern
+from railroads.ui.pixel.art.wheat import WHEAT
+from railroads.ui.pixel.ground_palette import GROWN_FROM_LAND
 
 __all__ = [
     "SPRITES",
@@ -222,24 +225,25 @@ __all__ = [
 # than a house and a works bigger than a tenement because they are, never because they are drawn
 # bigger. A works that would not fit its cell at it is drawn smaller (MOST_WIDTH).
 #
-# How big the trees standing alone on meadows are drawn: their crowns as big as those of the
-# woods (railroads.ui.pixel.ground_palette.CROWN_SIZE), so a lone tree is one of them.
-TREE_SCALES = {"pine_": 1.0, "leafy_": 1.0, "acacia_": 1.0}
+# The trees of the woods and those standing alone are drawn in art pixels
+# (railroads.ui.pixel.art.nature.TREES).
+TREE_SCALES = {f"{kind}_": 1.0 for kind in TREES}
 
 HOMES = ("house", "tenement", "flats", "skyscraper")
 
 # What stands on the map at the scale of the buildings but is not one.
 AT_HOUSE_SCALE = ("flying_saucer", *FENCES, *FILLERS, *PARKED_CARS, *STREET_LIFE)
 
-# Ports are lit models in the map's own metres (railroads.ui.pixel.art.lit_scene), which are the
-# houses' already.
-PORT_SCALE = 1.0
+# Ports, fisheries and stations are lit models in the map's own metres
+# (railroads.ui.pixel.art.lit_scene), which are the houses' already.
+LIT = frozenset({*PORTS, *FISHERIES, *STATIONS})
+LIT_SCALE = 1.0
 
 SPRITES: dict[str, Callable[[], Sprite]] = {
     **{
         f"{kind}_{look}": (lambda kind=kind, look=look: woods_tree(kind, look))
-        for kind in ("pine", "leafy", "acacia")
-        for look in range(3)
+        for kind, looks in TREES.items()
+        for look in range(len(looks))
     },
     "rocks": rocks,
     **{f"house_{i}": (lambda i=i: house(WALLS[i], ROOFS[i], i)) for i in range(len(WALLS))},
@@ -275,7 +279,7 @@ SPRITES: dict[str, Callable[[], Sprite]] = {
     "diamond_mine": diamond_mine,
     "oil_well": oil_well,
     "salt_works": salt_works,
-    "fishery": fishery,
+    **FISHERIES,
     "sheep_farm": sheep_farm,
     "cotton_field": cotton_farm,
     "vineyard": vineyard_farm,
@@ -394,6 +398,12 @@ SPRITES: dict[str, Callable[[], Sprite]] = {
 MASTER_RESOLUTION = 24
 
 SPRITES |= FACILITIES | PORTS | STATIONS | FENCES | FILLERS | PARKED_CARS | STREET_LIFE
+SPRITES |= {
+    f"{name}_{look}": partial(draw, look)
+    for name, (draw, looks) in (GROVE_PLANTS | DRY_LAND).items()
+    for look in range(looks)
+}
+SPRITES |= WHEAT
 
 # Big and mega works drawn as buildings of their own, by trade.
 for _module in (
@@ -462,28 +472,41 @@ def _laid(model: Callable[[], Sprite], degrees: float) -> Sprite:
         return model()
 
 
-# Buildings taking half their cell, but for homes, are drawn for each way they lie on it that
-# turns them (railroads.ui.pixel.art.layouts): MODELS keeps the model each is turned from, which
-# sets the scale all its pictures are drawn at. A picture the same as its model's, of art that
-# cannot turn, is left off the sheets (draw_sheets).
+# What grows from the land and fills its cell but is no farm, its buildings built square to each
+# other like any works'.
+BUILT_ON_LAND = frozenset({BuildingKind.LOGGING_CAMP, BuildingKind.SALT_CATHEDRAL})
+# What is laid out straight across its cell as it is drawn.
+LAID_ACROSS = frozenset({BuildingKind.OLYMPIC_STADIUM, BuildingKind.AMUSEMENT_PARK})
+
+
+def _turns(name: str) -> BuildingKind | None:
+    """The kind of building the sprite is of, if its model is drawn turned by HEX_TURN: every
+    one but those laid out along the edges of their cell as they are drawn, which are ports,
+    facing the water, farms filling their cell, their walls along its edges, and LAID_ACROSS."""
+    base, _, look = name.rpartition("_")
+    kind = BuildingKind.__members__.get((base if look.isdigit() else name).upper())
+    if kind is None or kind in PORT_KINDS or kind in LAID_ACROSS:
+        return None
+    farm = kind in GROWN_FROM_LAND and kind not in BUILT_ON_LAND
+    return None if farm and BUILDING_RULES[kind].space == CELL_SPACE else kind
+
+
+# Every building is drawn turned on the ground so its front runs along edges of its hex, and works
+# taking half their cell once more for each other way they lie on it
+# (railroads.ui.pixel.art.layouts): MODELS keeps the model each is turned from, which sets the
+# scale all its pictures are drawn at. A picture the same as its model's, of art that cannot turn,
+# is left off the sheets (draw_sheets).
 MODELS: dict[str, Callable[[], Sprite]] = {}
 for _name in list(SPRITES):
-    _kind = BuildingKind.__members__.get(_name.upper())
-    if _kind is None or BUILDING_RULES[_kind].space != HALF_SPACE:
+    _kind = _turns(_name)
+    if _kind is None:
         continue
     MODELS[_name] = SPRITES[_name]
-    for _layout, _degrees in LAYOUT_TURNS.items():
-        if _degrees:
-            SPRITES[laid_name(_name, _layout)] = partial(_laid, MODELS[_name], _degrees)
-
-# Buildings taking one sixth of their cell, homes among them, are drawn turned on the ground by
-# SIXTH_TURN, so their fronts run along edges of their hex (railroads.ui.pixel.art.layouts); the
-# big and mega works grown from them keep the unturned picture.
-for _name in list(SPRITES):
-    _base, _, _look = _name.rpartition("_")
-    _kind = BuildingKind.__members__.get((_base if _look.isdigit() else _name).upper())
-    if _kind is not None and BUILDING_RULES[_kind].space == 1:
-        SPRITES[_name] = partial(_laid, SPRITES[_name], SIXTH_TURN)
+    SPRITES[_name] = partial(_laid, MODELS[_name], HEX_TURN)
+    if BUILDING_RULES[_kind].space == HALF_SPACE and not _name.startswith(HOMES):
+        for _layout, _degrees in LAYOUT_TURNS.items():
+            if _degrees != HEX_TURN:
+                SPRITES[laid_name(_name, _layout)] = partial(_laid, MODELS[_name], _degrees)
 
 
 # How wide a works may be drawn at most, in pixels, so it stands inside its cell, which is 32
@@ -501,8 +524,8 @@ def _base_scale(name: str) -> float:
     for prefix, tree_scale in TREE_SCALES.items():
         if name.startswith(prefix):
             return tree_scale
-    if name in PORTS or BuildingKind.__members__.get(name.upper()) in PORT_KINDS:
-        return PORT_SCALE
+    if name in LIT:
+        return LIT_SCALE
     if name.startswith(HOMES) or name in AT_HOUSE_SCALE or name.upper() in BuildingKind.__members__:
         return SCALE
     return 1.0
@@ -612,7 +635,7 @@ def _shrunk_drawing(name: str, resolutions: tuple[int, ...]) -> tuple[dict[int, 
         resolution: shrunk_from(master, MASTER_RESOLUTION // resolution)
         for resolution in resolutions
     }
-    if name in PORTS or name in STATIONS:
+    if name in LIT:
         shrunk = {resolution: few_colours(sprite) for resolution, sprite in shrunk.items()}
     return shrunk, look.hexdigest()
 

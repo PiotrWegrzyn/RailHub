@@ -213,7 +213,7 @@ def test_where_the_graphics_card_stands_chunks_one_without_track_near_is_made_at
 
     [(chunk, scale, k, scenery, track, ground)] = stand.asked
     assert (chunk, scale, k, ground) == (mountains, 8, 4, None)
-    assert scenery is world.scenery
+    assert scenery is world.scenery_in(*mountains)
     np.testing.assert_array_equal(track, no_track())
     assert not layer._painter.waiting()
 

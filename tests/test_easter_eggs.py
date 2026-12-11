@@ -6,6 +6,7 @@ from railroads.sim.constructions import Building, BuildingKind, Constructions
 from railroads.sim.grids import Cell, HexGrid
 from railroads.ui import building_spots
 from railroads.ui.building_spots import EASTER_EGG_ODDS, easter_egg
+from railroads.ui.pixel.art.wheat import CIRCLED
 from railroads.ui.pixel.projection import CHUNK
 from railroads.ui.pixel.scenery import Scenery
 from railroads.ui.pixel.sheet import SpriteSheet
@@ -41,20 +42,13 @@ def world_of(sheet: SpriteSheet, kind: BuildingKind, cells: list[Cell]) -> Pixel
     return PixelWorld(tile_map, constructions, sheet, *PLAIN_LOOKS[HexGrid])
 
 
-def sown(world: PixelWorld, cell: Cell) -> np.ndarray:
-    """The fields painted over a chunk's width of art pixels round a cell, cut to the cell."""
-    px, py = world.projection.to_pixels(*world.tile_map.grid.center(*cell))
-    canvas = np.zeros((48, CHUNK, 4))
-    shown = np.ones(canvas.shape[:2], dtype=bool)
-    world.ground.fields(canvas, int(px) - CHUNK // 2, int(py) - 24, 1, shown=shown)
-    return canvas[:, CHUNK // 2 - 32 : CHUNK // 2 + 32]
-
-
-def flattened(canvas: np.ndarray) -> int:
-    """How many pixels of a painted wheat field show pale flattened wheat rather than standing
-    ears, which are far yellower."""
-    _, g, b, a = np.moveaxis(canvas, -1, 0)
-    return int(((a > 0.99) & (b > 0.68 * g)).sum())
+def wheat_of(world: PixelWorld, sheet: SpriteSheet, cell: Cell) -> list[str]:
+    """The names of the sprites of wheat standing in the middle of a cell."""
+    x, y = (round(float(v)) for v in world.projection.to_pixels(*world.tile_map.grid.center(*cell)))
+    scenery = world.scenery_in(x // CHUNK, y // CHUNK)
+    here = (scenery.x == x) & (scenery.y == y)
+    names = [sheet.names[i] for i in scenery.sprite[here].tolist()]
+    return [name for name in names if name.startswith("wheat_")]
 
 
 def test_about_one_field_in_easter_egg_odds_holds_an_easter_egg() -> None:
@@ -76,28 +70,17 @@ def test_a_field_holds_its_easter_egg_or_not_each_time_its_cell_is_asked() -> No
     assert not all(first)
 
 
-def test_crop_circles_flatten_the_wheat_of_a_farm_holding_an_easter_egg_and_no_other(
+def test_crop_circles_are_pressed_into_the_wheat_of_a_farm_holding_an_easter_egg_and_no_other(
     sheet: SpriteSheet, common_eggs: tuple[Cell, Cell]
 ) -> None:
     holding, plain = common_eggs
     world = world_of(sheet, BuildingKind.FARM, [holding, plain])
 
-    circled, standing = sown(world, holding), sown(world, plain)
+    circled, standing = wheat_of(world, sheet, holding), wheat_of(world, sheet, plain)
 
-    assert flattened(circled) > 20
-    assert flattened(standing) == 0
-
-
-def test_a_farm_has_the_same_crop_circles_every_time_its_world_is_drawn(
-    sheet: SpriteSheet, common_eggs: tuple[Cell, Cell]
-) -> None:
-    holding, _ = common_eggs
-
-    first = sown(world_of(sheet, BuildingKind.FARM, [holding]), holding)
-    again = sown(world_of(sheet, BuildingKind.FARM, [holding]), holding)
-
-    assert flattened(first) > 20
-    assert np.array_equal(first, again)
+    assert circled == [CIRCLED]
+    assert len(standing) == 1
+    assert standing != circled
 
 
 def test_a_flying_saucer_hovers_over_a_maize_field_holding_an_easter_egg_and_no_other(

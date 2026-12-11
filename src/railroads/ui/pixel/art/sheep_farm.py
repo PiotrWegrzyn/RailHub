@@ -11,7 +11,6 @@ import random
 from collections.abc import Callable
 from itertools import pairwise
 
-from railroads.ui.pixel.art.aircraft import _air_layer
 from railroads.ui.pixel.art.furs_and_cocoa import _cast, _disc, _gable_roof, _oval_glaze
 from railroads.ui.pixel.art.grounds import lay
 from railroads.ui.pixel.art.herds import (
@@ -212,7 +211,7 @@ def _sheep_worn(
 ) -> None:
     """The grass over `outline` (painter units) trodden thin, `surface` showing through it by
     `share`."""
-    layer = _air_layer(p)
+    layer = p.layer()
     lay(layer, outline, surface, fray=fray, seed=seed)
     layer.image.putalpha(layer.image.getchannel("A").point(lambda a: round(a * share)))
     p.image.alpha_composite(layer.image)

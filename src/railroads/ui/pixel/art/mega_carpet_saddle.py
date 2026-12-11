@@ -68,7 +68,7 @@ from railroads.ui.pixel.art.grand_crafts import DYE_BRICK, _weave_line, _weave_s
 from railroads.ui.pixel.art.homes import Frame
 from railroads.ui.pixel.art.industry import OXBLOOD, _on_roof, _round_head, _spoked_wheel
 from railroads.ui.pixel.art.luxury_houses import _lux_horse, _lux_wheel
-from railroads.ui.pixel.art.painter import RGB, WINDOW, Painter, Point, Sprite, shade
+from railroads.ui.pixel.art.painter import RGB, WINDOW, Painter, Point, Sprite, along_hex, shade
 from railroads.ui.pixel.art.parts import (
     METRE,
     _bar,
@@ -112,7 +112,7 @@ def _cs_up(u: float, v: float, z: float) -> Point:
 def _cs_hex(inset: float) -> list[tuple[float, float]]:
     """The cell's foot line `inset` metres further in, its edges parallel to the cell's."""
     k = (CS_FOOT - inset) / CS_FOOT
-    return [(u * k, v * k) for u, v in CS_CORNERS]
+    return along_hex((u * k, v * k) for u, v in CS_CORNERS)
 
 
 def _cs_yard(

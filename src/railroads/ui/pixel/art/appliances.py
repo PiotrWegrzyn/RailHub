@@ -49,7 +49,7 @@ from railroads.ui.pixel.art.homes import (
     _rod,
     _round_band,
 )
-from railroads.ui.pixel.art.painter import LEAVES, RGB, TRUNK, Painter, Sprite, shade
+from railroads.ui.pixel.art.painter import LEAVES, RGB, TRUNK, Painter, Sprite, along_hex, shade
 from railroads.ui.pixel.art.parts import METRE, SCALE, _bar
 
 type ApplGround = tuple[float, float, float, float]
@@ -1582,7 +1582,7 @@ def _appl_hex(inset: float = 0.0) -> list[tuple[float, float]]:
         (-half, top / 2),
         (-half, -top / 2),
     ]
-    return [((x / M + 2 * y / M) / 2, (x / M - 2 * y / M) / 2) for x, y in corners]
+    return along_hex(((x / M + 2 * y / M) / 2, (x / M - 2 * y / M) / 2) for x, y in corners)
 
 
 def _appl_within(

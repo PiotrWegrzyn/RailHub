@@ -1146,10 +1146,15 @@ def _feed_cart(p: Painter, f: Frame, u: float, v: float) -> None:
 # The cocoa fazenda ---------------------------------------------------------------------------
 
 LIMEWASH: RGB = (242, 238, 228)
-OCHRE: RGB = (234, 200, 124)
 CHOCOLATE: RGB = (98, 56, 40)
-CLAY_TILE: RGB = (172, 84, 56)
-TERRACOTTA_FLOOR: RGB = (178, 104, 72)
+# The colours of the fazenda: boards as brown as milk chocolate in a frame as black as the bitter,
+# a roof between the two and a door as yellow as a ripe pod.
+MILK_CHOCOLATE: RGB = (134, 86, 60)
+BITTER: RGB = (48, 36, 32)
+COCOA_TILE: RGB = (78, 54, 46)
+POD_YELLOW: RGB = (224, 172, 60)
+CREAM: RGB = (236, 222, 192)
+PLANK_FLOOR: RGB = (150, 106, 74)
 BEANS: RGB = (122, 70, 50)
 DECK: RGB = (164, 128, 90)
 ZINC: RGB = (178, 182, 186)
@@ -1197,27 +1202,28 @@ def _hip_roof(
     _roof_plane(p, f, front, roof, cover, rng)
     _caps(p, f, right, shade(roof, 0.82))
     _caps(p, f, front, shade(roof, 0.88))
-    _band(p, f, [front.spot(0, 0), front.spot(run, 0)], 0.16, shade(WHITE_TRIM, 0.9))
-    _band(p, f, [right.spot(0, 0), right.spot(wide, 0)], 0.16, shade(WHITE_TRIM, 0.9 * SHADED))
+    _band(p, f, [front.spot(0, 0), front.spot(run, 0)], 0.16, shade(BITTER, 1.2))
+    _band(p, f, [right.spot(0, 0), right.spot(wide, 0)], 0.16, shade(BITTER, 1.2 * SHADED))
     return Roof((front, back, right))
 
 
 def _fazenda(p: Painter, f: Frame, u: float, v: float, rng: random.Random) -> None:
-    """The fazenda's house 11 by 7.5 m, one tall storey on a raised floor: walls washed the
-    yellow of a ripe pod on a plinth painted chocolate brown, tall windows behind chocolate
-    shutters folded back, a door up a flight of steps, a hipped roof of red clay tiles, and a
-    veranda along its front on white posts, floored with terracotta, a striped hammock slung
-    across it."""
+    """The fazenda's house 11 by 7.5 m, one tall storey on a raised floor: boards stained chocolate
+    brown in a frame tarred black on a black plinth, tall cream windows behind black shutters folded
+    back, a door as yellow as a ripe pod up a flight of steps, a hipped roof of dark brown tiles,
+    and a veranda along its front on black posts, a striped hammock slung across it."""
     long, deep, high, rise, floor = 11.0, 7.5, 5.0, 2.5, 0.8
     g = f.moved(u, v)
     _cast(p, g, (0, long, -2.2, deep), high + rise * 0.6)
-    lit, side = _hall(p, g, (0, long, 0, deep), 0, high, OCHRE)
+    lit, side = _hall(p, g, (0, long, 0, deep), 0, high, MILK_CHOCOLATE)
     for face, width in ((lit, long), (side, deep)):
-        _pane(p, face, 0, width, 0, floor, CHOCOLATE, k=1.1)
-        _pane(p, face, 0, width, floor - 0.08, floor, shade(CHOCOLATE, 1.5))
-        for s0, s1 in ((0, 0.3), (width - 0.3, width)):
-            _pane(p, face, s0, s1, floor, high, WHITE_TRIM, k=0.96)
-        _pane(p, face, 0, width, high - 0.35, high, WHITE_TRIM, k=0.96)
+        _boarding(p, Wall(face, width, high), floor, high, MILK_CHOCOLATE, rng)
+        _pane(p, face, 0, width, 0, floor, BITTER)
+        _pane(p, face, 0, width, floor - 0.08, floor, shade(BITTER, 1.7))
+        posts = [k * width / round(width / 2.2) for k in range(round(width / 2.2) + 1)]
+        for s in posts:
+            _pane(p, face, max(s - 0.14, 0), min(s + 0.14, width), floor, high, BITTER)
+        _pane(p, face, 0, width, high - 0.35, high, BITTER)
     for s in (1.3, 3.2, 7.8, 9.7):
         _casement(
             p,
@@ -1226,12 +1232,12 @@ def _fazenda(p: Painter, f: Frame, u: float, v: float, rng: random.Random) -> No
             floor + 0.5,
             floor + 2.9,
             1.0,
-            OCHRE,
-            WHITE_TRIM,
+            MILK_CHOCOLATE,
+            CREAM,
             bars="transom",
-            shutters=CHOCOLATE,
+            shutters=BITTER,
         )
-    _door(p, lit, 5.5, 1.4, floor, 2.9, OCHRE, CHOCOLATE, WHITE_TRIM, planks=True)
+    _door(p, lit, 5.5, 1.4, floor, 2.9, MILK_CHOCOLATE, POD_YELLOW, CREAM, planks=True)
     for s in (1.8, 5.7):
         _casement(
             p,
@@ -1240,29 +1246,27 @@ def _fazenda(p: Painter, f: Frame, u: float, v: float, rng: random.Random) -> No
             floor + 0.5,
             floor + 2.9,
             1.0,
-            OCHRE,
-            WHITE_TRIM,
+            MILK_CHOCOLATE,
+            CREAM,
             bars="transom",
-            shutters=CHOCOLATE,
+            shutters=BITTER,
         )
     _varanda(p, g, lit, long, floor, rng)
-    _hip_roof(p, g, long, deep, high, rise, CLAY_TILE, "pantile", rng, eave=0.55)
+    _hip_roof(p, g, long, deep, high, rise, COCOA_TILE, "pantile", rng, eave=0.55)
 
 
 def _varanda(
     p: Painter, f: Frame, face: Face, long: float, floor: float, rng: random.Random
 ) -> None:
-    """A veranda 2.2 m deep along a wall: a terracotta floor on a chocolate base, steps to the
-    door, a white railing of turned balusters between white posts, a striped hammock slung
-    between two of them and a lean-to roof of clay tiles."""
+    """A veranda 2.2 m deep along a wall: a plank floor on a black base, steps to the door, a
+    black railing of turned balusters between black posts, a striped hammock slung between two of
+    them and a lean-to roof of dark brown tiles."""
     out, top = 1.8, 4.4
     s0, s1 = 0.0, long
-    _hall(p, f, face.jut(s0, s1, out), 0, floor, shade(CHOCOLATE, 1.1), TERRACOTTA_FLOOR)
+    _hall(p, f, face.jut(s0, s1, out), 0, floor, shade(BITTER, 1.15), PLANK_FLOOR)
     for k in range(1, 6):
         o = out * k / 6
-        _bar(
-            p, face.at(s0, floor, o), face.at(s1, floor, o), 0.03 * M, shade(TERRACOTTA_FLOOR, 0.86)
-        )
+        _bar(p, face.at(s0, floor, o), face.at(s1, floor, o), 0.03 * M, shade(PLANK_FLOOR, 0.8))
     door = 5.5
     for k in range(4):
         reach = out + 0.3 * (4 - k)
@@ -1273,8 +1277,8 @@ def _varanda(
             (u0, u1, -reach, -out + 0.02),
             0,
             floor * (k + 1) / 4,
-            shade(WHITE_TRIM, 0.86),
-            WHITE_TRIM,
+            shade(PLANK_FLOOR, 0.8),
+            shade(PLANK_FLOOR, 1.1),
         )
     posts = [s0 + 0.15, 2.25, door - 0.95, door + 0.95, 8.75, s1 - 0.15]
     o = out - 0.15
@@ -1292,12 +1296,12 @@ def _varanda(
             continue
         x = pa + 0.3
         while x < pb - 0.15:
-            _rod(p, face, (x, floor), (x, floor + 0.6), 0.06, WHITE_TRIM, o)
+            _rod(p, face, (x, floor), (x, floor + 0.6), 0.06, BITTER, o)
             x += 0.36
-        _rod(p, face, (pa, floor + 0.62), (pb, floor + 0.62), 0.1, WHITE_TRIM, o)
-        _rod(p, face, (pa, floor + 0.06), (pb, floor + 0.06), 0.08, WHITE_TRIM, o)
+        _rod(p, face, (pa, floor + 0.62), (pb, floor + 0.62), 0.1, shade(BITTER, 1.5), o)
+        _rod(p, face, (pa, floor + 0.06), (pb, floor + 0.06), 0.08, BITTER, o)
     for x in posts:
-        _rod(p, face, (x, floor), (x, top - 0.5), 0.22, WHITE_TRIM, o)
+        _rod(p, face, (x, floor), (x, top - 0.5), 0.22, shade(BITTER, 1.2), o)
     pitch = 0.2
     lean = Slope(
         (s0 - 0.3, -out - 0.3, top - pitch * (out + 0.3)),
@@ -1307,8 +1311,8 @@ def _varanda(
         s1 - s0 + 0.6,
         ((0.0, out + 0.3), (s1 - s0 + 0.6, out + 0.3)),
     )
-    _roof_plane(p, f, lean, shade(CLAY_TILE, 1.04), "pantile", rng)
-    _band(p, f, [lean.spot(0, 0), lean.spot(lean.length, 0)], 0.18, WHITE_TRIM)
+    _roof_plane(p, f, lean, shade(COCOA_TILE, 1.08), "pantile", rng)
+    _band(p, f, [lean.spot(0, 0), lean.spot(lean.length, 0)], 0.18, shade(BITTER, 1.2))
     end = Face(f, s1 + 0.3, 0, False)
     p.polygon(
         [
@@ -1317,7 +1321,7 @@ def _varanda(
             end.at(-out - 0.3, top - pitch * (out + 0.3) - 0.18),
             end.at(0, top - 0.18),
         ],
-        shade(WHITE_TRIM, 0.78),
+        shade(BITTER, 0.9),
     )
 
 
@@ -1733,9 +1737,10 @@ def _shade_tree(p: Painter, x: float, y: float, tall: float, rng: random.Random)
 
 
 def cocoa_plantation() -> Sprite:
-    """A cocoa fazenda in the tropics round a yard open to its trees: in the corner a limewashed
-    house under a hipped roof of red tiles with a veranda along its front and a hammock slung
-    across it; along the other edge a barcaca, the platform of boards where the beans dry, its
+    """A cocoa fazenda in the tropics round a yard open to its trees: in the corner a house of
+    chocolate-brown boards framed in black under a hipped roof of dark tiles, its door the yellow
+    of a ripe pod, with a veranda along its front and a hammock slung across it; along the other
+    edge a barcaca, the platform of boards where the beans dry, its
     roof rolled back along its rails off a floor of reddish-brown beans raked in ridges; jute
     sacks of cocoa by the steps, and cocoa trees with yellow, orange and red pods hanging from
     their trunks, a tall shade tree beyond the house."""

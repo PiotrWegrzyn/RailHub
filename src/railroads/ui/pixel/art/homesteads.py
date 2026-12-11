@@ -7,6 +7,7 @@ by the house, the press house and the barrel store."""
 
 import math
 import random
+from itertools import pairwise
 
 from railroads.ui.pixel.art.estates import CAST, WHITE, _end_on_roof, _worn
 from railroads.ui.pixel.art.furs_and_cocoa import _cast, _disc, _gable_roof, _oval_glaze
@@ -1175,49 +1176,72 @@ def hop_farm() -> Sprite:
 
 
 LIMESTONE: RGB = (232, 220, 194)
-WINE_SHUTTER: RGB = (124, 40, 60)
-TERRACOTTA_ROOF: RGB = (192, 102, 68)
+WINE_SHUTTER: RGB = (108, 42, 84)
+# The purple slate of the Ardennes and of Wales that roofs the winegrower's buildings.
+PURPLE_SLATE: RGB = (112, 88, 122)
+# Wisteria's flowers, from the deep tips of a bunch to where the light catches it, its leaves and
+# its stem.
+LILAC: tuple[RGB, RGB, RGB] = ((122, 80, 160), (160, 116, 196), (206, 174, 228))
+WISTERIA_LEAF: RGB = (98, 138, 66)
+WISTERIA_STEM: RGB = (112, 94, 76)
 GRAPE: RGB = (86, 38, 82)
 MUST: RGB = (110, 34, 58)
 PRESS_OAK: RGB = (104, 76, 52)
-VINE_LEAF: RGB = (88, 128, 58)
 
 
-def _vine_on_wall(
-    p: Painter, face: Face, s0: float, s1: float, z: float, rng: random.Random
+def _wisteria(
+    p: Painter,
+    face: Face,
+    way: list[tuple[float, float]],
+    rng: random.Random,
+    long: float = 0.9,
 ) -> None:
-    """A vine trained along a wire on a wall from `s0` to `s1` at `z`, its gnarled stem rising
-    from the ground, in leaf and hung with bunches of dark grapes."""
-    stem = (96, 74, 54)
-    _rod(p, face, (s0, 0), (s0 + 0.1, z), 0.1, stem, 0.06)
-    _rod(p, face, (s0, z), (s1, z), 0.05, stem, 0.06)
-    s = s0
-    while s < s1:
-        x, y = face.at(s, z + rng.uniform(0.0, 0.25), 0.12)
-        r = 0.2 * M
-        p.blob(
-            x - r,
-            y - r * 0.8,
-            x + r,
-            y + r * 0.7,
-            face.tone(shade(VINE_LEAF, rng.uniform(0.85, 1.15))),
-        )
-        if rng.random() < 0.45:
-            gx, gy = face.at(s + 0.05, z - 0.25, 0.16)
-            p.polygon(
-                [(gx - 0.1 * M, gy - 0.12 * M), (gx + 0.1 * M, gy - 0.12 * M), (gx, gy + 0.22 * M)],
-                GRAPE,
-            )
-        s += 0.22
+    """A wisteria in full flower trained over a wall along `way`, points along and up it: its
+    twisted grey stem, fresh leaves over it and bunches of lilac flowers, the longest about `long`
+    metres, hanging from it one beside another, deep at their tips and in their shade and pale
+    where the light catches them."""
+    bunches, leaves = [], []
+    for (s0, z0), (s1, z1) in pairwise(way):
+        _rod(p, face, (s0, z0), (s1, z1), 0.14, WISTERIA_STEM, 0.08)
+        length = math.dist((s0, z0), (s1, z1))
+        upright = abs(z1 - z0) > abs(s1 - s0)
+        for k in range(max(1, round(length / 0.12))):
+            t = (k + rng.random()) / max(1, round(length / 0.12))
+            s, z = s0 + (s1 - s0) * t, z0 + (z1 - z0) * t
+            if z > 0.9:
+                leaves.append((s + rng.uniform(-0.2, 0.2), z + rng.uniform(-0.12, 0.3)))
+        for k in range(max(1, round(length / 0.36))):
+            t = (k + rng.uniform(0.2, 0.8)) / max(1, round(length / 0.36))
+            s, z = s0 + (s1 - s0) * t, z0 + (z1 - z0) * t
+            if z > 1.1:
+                aside = rng.uniform(-0.32, 0.32) if upright else 0.0
+                bunches.append((s + aside, z, long * rng.uniform(0.45, 1.0)))
+    for s, z in leaves:
+        x, y = face.at(s, z, 0.12)
+        r = rng.uniform(0.1, 0.17) * M
+        tone = face.tone(shade(WISTERIA_LEAF, rng.uniform(0.6, 1.25)))
+        p.blob(x - r, y - r * 0.7, x + r, y + r * 0.7, tone)
+    for s, z, hang in bunches:
+        rows = max(3, round(hang / 0.11))
+        for n in range(rows):
+            t = n / rows
+            wide = 0.2 * (1 - t) ** 0.7 + 0.03
+            for side in (1, 0, -1) if t < 0.6 else (0,):
+                x, y = face.at(s + side * wide * 0.6, z - 0.04 - hang * t, 0.2)
+                r = 0.085 * M
+                light = 1.15 - 0.65 * t - 0.3 * side + rng.uniform(-0.25, 0.25)
+                colour = LILAC[2 if light > 0.95 else 1 if light > 0.5 else 0]
+                p.blob(x - r, y - r, x + r, y + r, face.tone(colour))
 
 
 def _vigneron_house(
     p: Painter, f: Frame, u: float, v: float, rng: random.Random, turn: float = 0.0
 ) -> None:
-    """The winegrower's house 11 by 6.5 m, two storeys of pale limestone with dressed quoins,
-    shutters of wine red, a vine trained along its front, a stone stair climbing the front to a
-    landing under a little roof at the door of the upper floor, the arched cellar door under it,
-    and a roof of terracotta pantiles."""
+    """The winegrower's house 11 by 6.5 m, two storeys of pale limestone with dressed quoins and
+    shutters of dark wine, a wisteria in flower climbing it, along the front between its floors and
+    again under the eaves and on round the gable, violets in boxes at the upper windows, a stone
+    stair climbing the front to a landing under a little roof at the door of the upper floor, the
+    arched cellar door under it, and a roof of purple slate."""
     long, deep, high, rise = 11.0, 6.5, 6.0, 2.6
     g = Frame(*f.at(u, v), f.turn + turn)
     _cast(p, g, (0, long, 0, deep), high + rise * 0.6)
@@ -1245,11 +1269,26 @@ def _vigneron_house(
     for s in (1.4, 3.4):
         _casement(p, lit, s, 1.2, 2.6, 0.9, LIMESTONE, WHITE, bars="cross", shutters=WINE_SHUTTER)
     for s in (1.4, 3.4, 5.6):
-        _casement(p, lit, s, 3.6, 5.0, 0.9, LIMESTONE, WHITE, bars="cross", shutters=WINE_SHUTTER)
+        _casement(
+            p,
+            lit,
+            s,
+            3.6,
+            5.0,
+            0.9,
+            LIMESTONE,
+            WHITE,
+            bars="cross",
+            shutters=WINE_SHUTTER,
+            flowers=LILAC[1],
+        )
     for s in (1.6, 4.9):
         _casement(p, side, s, 3.6, 5.0, 0.9, LIMESTONE, WHITE, bars="cross", shutters=WINE_SHUTTER)
         _casement(p, side, s, 1.2, 2.6, 0.9, LIMESTONE, WHITE, bars="cross", shutters=WINE_SHUTTER)
-    _vine_on_wall(p, lit, 0.6, 5.0, 3.1, rng)
+    _wisteria(p, side, [(0.15, 0.0), (0.2, 3.3), (3.2, 3.4), (6.2, 3.25)], rng)
+    _wisteria(p, lit, [(0.35, 0.0), (0.3, 3.3), (2.4, 3.4), (4.9, 3.3), (7.6, 3.4)], rng)
+    _wisteria(p, lit, [(4.5, 3.1), (4.45, 5.7)], rng)
+    _wisteria(p, lit, [(0.3, 3.1), (0.25, 5.8), (3.6, 5.85), (7.4, 5.8)], rng, 0.7)
     cellar = 8.6
     _pane(p, lit, cellar - 0.8, cellar + 0.8, 0, 1.7, (54, 40, 36))
     x, y = lit.at(cellar, 1.7)
@@ -1265,7 +1304,7 @@ def _vigneron_house(
         _hall(p, g, (s - 0.12, s + 0.12, -1.3, -1.06), 0, 2.95, LIMESTONE, LIMESTONE)
         _rod(p, Face(g, 0, -1.25, True), (s, 3.2), (s, 5.2), 0.1, (110, 82, 58))
     lean = Slope((8.1, -1.7, 5.0), (1, 0), (0, 1), 0.4, 2.5, ((0.0, 1.7), (2.5, 1.7)))
-    _roof_plane(p, g, lean, shade(TERRACOTTA_ROOF, 1.04), "pantile", rng)
+    _roof_plane(p, g, lean, shade(PURPLE_SLATE, 1.04), "heather", rng)
     _gable_roof(
         p,
         g,
@@ -1273,8 +1312,8 @@ def _vigneron_house(
         deep,
         high + 0.15,
         rise,
-        TERRACOTTA_ROOF,
-        "pantile",
+        PURPLE_SLATE,
+        "heather",
         LIMESTONE,
         rng,
         eave=0.45,
@@ -1304,8 +1343,9 @@ def _barrel_store(
     p: Painter, f: Frame, u: float, v: float, rng: random.Random, turn: float = 0.0
 ) -> None:
     """The barrel store 6.5 by 5 m, its gable end turned to the field: pale limestone with
-    dressed quoins under terracotta pantiles, a wide arched door of wine-red boards in its gable
-    with a round window over it, and casks lying on a stone chock before it."""
+    dressed quoins under purple slate, a wide arched door of wine-red boards in its gable with a
+    round window over it, wisteria in flower over the door, and casks lying on a stone chock before
+    it."""
     long, deep, high, rise = 6.5, 5.0, 3.6, 2.2
     g = Frame(*f.at(u, v), f.turn + turn)
     _cast(p, g, (0, long, 0, deep), high + rise * 0.6)
@@ -1326,6 +1366,7 @@ def _barrel_store(
     for s in (door - 0.5, door, door + 0.5):
         _rod(p, gable, (s, 0.05), (s, 2.3 if s == door else 2.1), 0.03, shade(WINE_SHUTTER, 0.7))
     _ledge(p, gable, door - 1.15, door + 1.15, 0, 0.08, 0.3, shade(LIMESTONE, 0.9))
+    _wisteria(p, gable, [(0.3, 0.0), (0.3, 2.95), (2.5, 3.2), (4.7, 2.95), (4.7, 1.9)], rng)
 
     def oculus(wall: Wall) -> None:
         cx, cy = wall.face.at(deep / 2, high + 0.8)
@@ -1339,8 +1380,8 @@ def _barrel_store(
         deep,
         high + 0.1,
         rise,
-        TERRACOTTA_ROOF,
-        "pantile",
+        PURPLE_SLATE,
+        "heather",
         LIMESTONE,
         rng,
         eave=0.4,
@@ -1386,8 +1427,8 @@ def _beam_press(p: Painter, g: Frame, rng: random.Random) -> None:
 def _press_house(
     p: Painter, f: Frame, u: float, v: float, rng: random.Random, turn: float = 0.0
 ) -> None:
-    """The press house 5 by 8 m of rough stone under terracotta pantiles, open to the yard
-    between stone piers on its beam press, a gable with an oculus to the vines."""
+    """The press house 5 by 8 m of rough stone under purple slate, open to the yard between stone
+    piers on its beam press, a gable with an oculus to the vines grown over with wisteria."""
     long, deep, high, rise = 5.0, 8.0, 4.0, 2.2
     g = Frame(*f.at(u, v), f.turn + turn)
     _cast(p, g, (0, long, 0, deep), high + rise * 0.6)
@@ -1398,6 +1439,7 @@ def _press_house(
     _beam_press(p, g, rng)
     gable, _ = _hall(p, g, (0, long, 0, 0.3), 0, high, shade(LIMESTONE, 0.95))
     _rubble(p, Wall(gable, long, high), 0, high, rng)
+    _wisteria(p, gable, [(0.3, 0.0), (0.25, 2.9), (2.3, 3.3), (4.8, 3.1)], rng)
     _hall(p, g, (long - 0.5, long, deep - 0.6, deep), 0, high, shade(LIMESTONE, 0.95))
     front = Face(g, long, 0, False)
     for s in (0.0, deep / 2 - 0.3):
@@ -1416,8 +1458,8 @@ def _press_house(
         deep,
         high,
         rise,
-        shade(TERRACOTTA_ROOF, 0.95),
-        "pantile",
+        shade(PURPLE_SLATE, 0.95),
+        "heather",
         LIMESTONE,
         rng,
         eave=0.4,
@@ -1493,10 +1535,10 @@ def _hotte(p: Painter, f: Frame, u: float, v: float, rng: random.Random) -> None
 
 
 def vineyard_farm() -> Sprite:
-    """A winegrower's yard closed on three sides, open to the vines: along one edge the house,
-    two storeys of pale limestone with wine-red shutters and a vine along its front, a stone
-    stair to the door of its upper floor with the arched cellar door under it, under terracotta
-    pantiles; along the other the stone press house open to the yard on its great beam press,
+    """A winegrower's yard closed on three sides, open to the vines, its buildings roofed in purple
+    slate and hung with wisteria in flower: along one edge the house, two storeys of pale limestone
+    with dark wine shutters, a stone stair to the door of its upper floor with the arched cellar
+    door under it; along the other the stone press house open to the yard on its great beam press,
     and from its end the barrel store running down to the field with its gable to it; in the
     yard a cart with a tub heaped with grapes, harvest tubs and the pickers' tall baskets."""
     rng = random.Random(1855)

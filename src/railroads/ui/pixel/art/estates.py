@@ -7,6 +7,7 @@ with its tapper's shed and smokehouse."""
 
 import math
 import random
+from functools import partial
 
 from railroads.ui.pixel.art import grounds
 from railroads.ui.pixel.art.farms import _floored
@@ -38,6 +39,7 @@ from railroads.ui.pixel.art.homes import (
     _shadow,
     _stack,
 )
+from railroads.ui.pixel.art.nature import PALM, PALM_TALL, Tree, palm, stand_tree
 from railroads.ui.pixel.art.painter import RGB, Painter, Sprite, shade
 from railroads.ui.pixel.art.parts import METRE, _bar, _turned
 from railroads.ui.pixel.art.yards import (
@@ -566,9 +568,10 @@ def orchard() -> Sprite:
     return p.sprite()
 
 
-LIMEWASH: RGB = (244, 240, 230)
+CREAM_WASH: RGB = (240, 224, 190)
+MILKY_COFFEE: RGB = (158, 112, 78)
 COFFEE: RGB = (84, 54, 38)
-PANTILE: RGB = (180, 88, 58)
+COFFEE_TILE: RGB = (124, 84, 60)
 TERRACE_BRICK: RGB = (172, 96, 66)
 CHERRY: RGB = (178, 40, 38)
 DRYING: RGB = (116, 56, 42)
@@ -579,49 +582,34 @@ TARP: RGB = (70, 78, 70)
 FLUME: RGB = (124, 96, 66)
 WATER: RGB = (110, 160, 196)
 PULPER: RGB = (58, 88, 72)
-PALM_TRUNK: RGB = (176, 172, 160)
-CROWNSHAFT: RGB = (92, 140, 70)
-PALM_FROND: tuple[RGB, RGB] = ((60, 112, 52), (112, 162, 78))
 
 
 def _planters_house(
     p: Painter, f: Frame, u: float, v: float, rng: random.Random, turn: float = 0.0
 ) -> None:
-    """The planter's house 12 by 7 m, two storeys limewashed white on a fieldstone plinth,
-    every window and door framed in coffee brown, tall windows upstairs opening onto little iron
-    balconies, a double door up two steps under a balcony, a cornice under the eaves and a roof
-    of red pantiles with a round window in its gable."""
+    """The planter's house 12 by 7 m, two storeys washed the cream of milky coffee on a plinth
+    painted coffee brown, its corners, the band between its floors, its cornice and every window
+    and door in the same brown, tall windows upstairs opening onto little iron balconies, a double
+    door up two steps under a balcony and a roof of brown pantiles with a round window in its
+    gable."""
     long, deep, high, rise = 12.0, 7.0, 6.6, 3.0
     g = Frame(*f.at(u, v), f.turn + turn)
     _cast(p, g, (0, long, 0, deep), high + rise * 0.6)
-    lit, side = _hall(p, g, (0, long, 0, deep), 0, high, LIMEWASH)
+    lit, side = _hall(p, g, (0, long, 0, deep), 0, high, CREAM_WASH)
     for face, width in ((lit, long), (side, deep)):
-        _pane(p, face, 0, width, 0, 0.7, (150, 142, 128))
-        for _ in range(int(width * 2.5)):
-            s, z = rng.uniform(0.1, width - 0.5), rng.uniform(0.05, 0.5)
-            _pane(
-                p,
-                face,
-                s,
-                s + rng.uniform(0.25, 0.5),
-                z,
-                z + 0.16,
-                (150, 142, 128),
-                k=rng.choice((0.85, 1.1)),
-            )
-        _ledge(p, face, 0, width, 0.72, 0.08, 0.08, LIMEWASH)
-        for s0, s1 in ((0, 0.35), (width - 0.35, width)):
-            _pane(p, face, s0, s1, 0.7, high, LIMEWASH, k=0.94)
-        _ledge(p, face, -0.05, width + 0.05, 3.55, 0.08, 0.12, LIMEWASH)
-        _ledge(p, face, -0.1, width + 0.1, high, 0.2, 0.3, LIMEWASH)
-        _pane(p, face, 0, width, high - 0.3, high - 0.26, COFFEE, k=0.8)
+        _pane(p, face, 0, width, 0, 0.7, MILKY_COFFEE, k=0.9)
+        _ledge(p, face, 0, width, 0.72, 0.08, 0.08, MILKY_COFFEE)
+        for s0, s1 in ((0, 0.4), (width - 0.4, width)):
+            _pane(p, face, s0, s1, 0.7, high, MILKY_COFFEE)
+        _ledge(p, face, -0.05, width + 0.05, 3.55, 0.08, 0.16, MILKY_COFFEE)
+        _ledge(p, face, -0.1, width + 0.1, high, 0.2, 0.34, MILKY_COFFEE)
     door = 6.0
     for s in (1.5, 3.6, 8.4, 10.5):
-        _casement(p, lit, s, 1.3, 2.9, 1.0, LIMEWASH, COFFEE, bars="transom", shutters=COFFEE)
+        _casement(p, lit, s, 1.3, 2.9, 1.0, CREAM_WASH, COFFEE, bars="transom", shutters=COFFEE)
     for s in (1.5, 3.6, door, 8.4, 10.5):
-        _casement(p, lit, s, 3.9, 5.9, 1.0, LIMEWASH, COFFEE, bars="transom", sill=None)
+        _casement(p, lit, s, 3.9, 5.9, 1.0, CREAM_WASH, COFFEE, bars="transom", sill=None)
         _balcony(p, lit, s, 3.9, 1.5)
-    _door(p, lit, door, 1.5, 0.7, 2.5, LIMEWASH, COFFEE, LIMEWASH, planks=True)
+    _door(p, lit, door, 1.5, 0.7, 2.5, CREAM_WASH, COFFEE, CREAM_WASH, planks=True)
     for k in range(2):
         out = 0.9 - 0.4 * k
         _hall(
@@ -634,8 +622,8 @@ def _planters_house(
             (196, 190, 176),
         )
     for s in (1.6, 5.4):
-        _casement(p, side, s, 1.3, 2.9, 1.0, LIMEWASH, COFFEE, bars="transom", shutters=COFFEE)
-        _casement(p, side, s, 3.9, 5.9, 1.0, LIMEWASH, COFFEE, bars="transom")
+        _casement(p, side, s, 1.3, 2.9, 1.0, CREAM_WASH, COFFEE, bars="transom", shutters=COFFEE)
+        _casement(p, side, s, 3.9, 5.9, 1.0, CREAM_WASH, COFFEE, bars="transom")
 
     def oculus(wall: Wall) -> None:
         _disc(p, wall.face, deep / 2, high + 1.1, 0.5, COFFEE)
@@ -648,14 +636,14 @@ def _planters_house(
         deep,
         high + 0.1,
         rise,
-        PANTILE,
+        COFFEE_TILE,
         "pantile",
-        LIMEWASH,
+        CREAM_WASH,
         rng,
         eave=0.6,
         verge=0.35,
         dress_gable=oculus,
-        board=LIMEWASH,
+        board=MILKY_COFFEE,
     )
     _shadow(p, lit, 0, long, high - 0.9, high - 0.3, 0.3)
 
@@ -843,7 +831,7 @@ def _water_wheel(p: Painter, face: Face, s: float, z: float, radius: float, o: f
 def _pulping_house(
     p: Painter, f: Frame, u: float, v: float, rng: random.Random, turn: float = 0.0
 ) -> None:
-    """The pulping house 5 by 7 m under a roof of red pantiles, open along its side to the yard
+    """The pulping house 5 by 7 m under a roof of brown pantiles, open along its side to the yard
     on coffee-brown posts over the green iron pulper and its hopper heaped with red cherries; on
     its gable an overshot water wheel turned by a wooden flume on trestles from a stone pier the
     water rises in, and a channel carrying the water off under it."""
@@ -890,7 +878,7 @@ def _pulping_house(
         deep,
         high,
         rise,
-        shade(PANTILE, 0.94),
+        shade(COFFEE_TILE, 0.94),
         "pantile",
         shade(COFFEE, 1.2),
         rng,
@@ -940,79 +928,16 @@ def _pulping_house(
         p.line([(sx, sy), (sx + 0.15 * M * k, sy + 0.8 * M)], shade(WATER, 1.35))
 
 
-def _royal_palm(p: Painter, x: float, y: float, tall: float, rng: random.Random) -> None:
-    """A royal palm `tall` metres high on (x, y), the kind planted in pairs before a planter's
-    house: a smooth pale grey trunk swelling a little near its foot and its middle, a glossy
-    green crownshaft at its top and a crown of long arching fronds hung with fine leaflets."""
-    m = M
-    _oval_glaze(p, x - 0.8 * m, y - 0.25 * m, x + 1.4 * m, y + 0.3 * m, CAST, 0.22)
-    shaft = 0.8 * tall
-    steps = 10
-    pts = []
-    for i in range(steps + 1):
-        t = i / steps
-        w = 0.2 + 0.05 * math.sin(math.pi * t) + 0.1 * (1 - t) ** 4
-        pts.append((x + 0.15 * t * m, y - shaft * t * m, w * m))
-    p.polygon(
-        [(cx - w, cy) for cx, cy, w in pts] + [(cx + w * 0.2, cy) for cx, cy, w in reversed(pts)],
-        PALM_TRUNK,
-    )
-    p.polygon(
-        [(cx + w * 0.2, cy) for cx, cy, w in pts] + [(cx + w, cy) for cx, cy, w in reversed(pts)],
-        shade(PALM_TRUNK, 0.72),
-    )
-    tx, ty = x + 0.15 * m, y - shaft * m
-    p.polygon(
-        [
-            (tx - 0.22 * m, ty),
-            (tx - 0.18 * m, ty - 1.6 * m),
-            (tx + 0.2 * m, ty - 1.6 * m),
-            (tx + 0.24 * m, ty),
-        ],
-        CROWNSHAFT,
-        shade(CROWNSHAFT, 0.6),
-    )
-    p.line([(tx - 0.1 * m, ty), (tx - 0.08 * m, ty - 1.6 * m)], shade(CROWNSHAFT, 1.4))
-    cx, cy = tx, ty - 1.7 * m
-    fronds = [
-        (-3.2, 1.8),
-        (3.4, 1.6),
-        (-2.4, -0.4),
-        (2.6, -0.6),
-        (-0.4, -1.6),
-        (1.0, 2.6),
-        (-1.4, 2.8),
-        (0.6, -1.2),
-        (-3.0, 0.6),
-        (3.0, 0.4),
-    ]
-    for dx, dy in sorted(fronds, key=lambda d: d[1]):
-        dx *= rng.uniform(0.9, 1.1)
-        end = (cx + dx * m, cy + dy * m * 0.5 + 1.6 * m)
-        mid = (cx + dx * 0.6 * m, cy + dy * 0.25 * m - 0.7 * m)
-        rib = [_quad((cx, cy), mid, end, t / 10) for t in range(11)]
-        tone = PALM_FROND[1] if dy < 0.8 else PALM_FROND[0]
-        for i in range(1, 11):
-            px, py = rib[i]
-            ln = 0.6 * m * math.sin(math.pi * (i + 1) / 12)
-            for side in (-1, 1):
-                p.line([(px, py), (px + side * 0.12 * m, py + ln)], shade(tone, 0.8 + 0.12 * side))
-        p.line(rib, shade(tone, 1.2))
-
-
-def _quad(
-    a: tuple[float, float], b: tuple[float, float], c: tuple[float, float], t: float
-) -> tuple[float, float]:
-    """The point `t` along the curve from `a` bowed towards `b` to `c`."""
-    return (
-        (1 - t) ** 2 * a[0] + 2 * (1 - t) * t * b[0] + t**2 * c[0],
-        (1 - t) ** 2 * a[1] + 2 * (1 - t) * t * b[1] + t**2 * c[1],
-    )
+def _royal_palm(seed: int) -> Sprite:
+    """A royal palm, the kind planted in pairs before a planter's house, its trunk half as tall
+    again as a wild palm's."""
+    tree = Tree(1.45, PALM, seed)
+    return palm(tree, tall=PALM_TALL * 1.45, upright=5)
 
 
 def coffee_plantation() -> Sprite:
     """A coffee fazenda round a yard open to its coffee: in the corner the planter's house, two
-    storeys of white limewash framed in coffee brown with iron balconies and a roof of red
+    storeys washed cream and framed in coffee brown with iron balconies and a roof of brown
     pantiles; along the other edge the pulping house, open to the yard over the pulper and its
     hopper of cherries, with a water wheel on its gable turned by a flume on trestles; two brick
     terreiros where the coffee dries in the sun, raked out in long ridges, one before the house
@@ -1029,12 +954,12 @@ def coffee_plantation() -> Sprite:
     _terrace(p, drying, (0, 4.0, -4.0, 0), (DRIED, PARCHMENT, DRIED, PARCHMENT), rng)
     _covered_heap(p, drying, 2.4, -1.8)
     _pulping_house(p, f, *left_wing(7.0, clear_of(7.0) + 0.5, inset=INSET + 1.5), rng, LEFT_WING)
-    _royal_palm(p, *f.at(*by_left(18.5, 2.5)), 15.0, rng)
+    stand_tree(p, *f.at(*by_left(18.5, 2.5)), partial(_royal_palm, 3))
     fresh = standing(by_right(1.0, 8.0), RIGHT_WING)
     _terrace(p, fresh, (0, 5.0, -4.5, 0), (CHERRY, DRYING, CHERRY, DRYING, CHERRY), rng)
     _rodo(p, fresh, 1.0, -2.6)
     _coffee_sacks(p, standing(yard(-8.0, 11.5), RIGHT_WING), 0, 0, (3, 2, 1))
-    _royal_palm(p, *f.at(*by_right(19.5, 2.5)), 14.0, rng)
+    stand_tree(p, *f.at(*by_right(19.5, 2.5)), partial(_royal_palm, 6))
     return p.sprite()
 
 

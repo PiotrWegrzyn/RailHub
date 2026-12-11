@@ -325,7 +325,7 @@ def _pw_heap(p: Painter, u: float, v: float, r: float, high: float, colour: RGB)
 
 def _pw_inside(u: float, v: float, margin: float = 0.0) -> bool:
     """Whether (u, v) lies on the hexagonal ground, `margin` painter units in from its rim."""
-    x, y = (u + v - 45) * M, (u - v) * M / 2
+    x, y = _pw_at(u, v)
     top = 33 / math.sqrt(3)
     return abs(x) <= 33 - margin and abs(y) <= top - abs(x) * top / 66 - margin
 

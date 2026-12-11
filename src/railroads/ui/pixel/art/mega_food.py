@@ -78,7 +78,7 @@ from railroads.ui.pixel.art.painter import (
     Painter,
     Point,
     Sprite,
-    fineness,
+    along_hex,
     shade,
 )
 from railroads.ui.pixel.art.parts import (
@@ -122,7 +122,7 @@ def _mf_hex(inset: float = 0.0) -> Ground:
         (-half, top / 2),
         (-half, -top / 2),
     ]
-    return [((x / M + 2 * y / M) / 2, (x / M - 2 * y / M) / 2) for x, y in corners]
+    return along_hex(((x / M + 2 * y / M) / 2, (x / M - 2 * y / M) / 2) for x, y in corners)
 
 
 def _mf_lay(p: Painter, shape: Ground, surface: str, seed: int, fray: float = 0.9) -> None:
@@ -133,17 +133,11 @@ def _mf_lay(p: Painter, shape: Ground, surface: str, seed: int, fray: float = 0.
         grounds.lay(p, [MF.at(u, v) for u, v in cut], surface, fray=fray, seed=seed)
 
 
-def _mf_layer(p: Painter) -> Painter:
-    """A clear canvas the size of `p`, drawn at the same place, to be laid over it."""
-    k = fineness()
-    return Painter(p.image.width / k, p.image.height / k, (p.anchor[0] / k, p.anchor[1] / k))
-
-
 def _mf_meat_wagon(p: Painter, u: float, v: float) -> None:
     """A white meat wagon (industry._meat_wagon) standing at (u, v), drawn on a layer of its own
     and laid over the site, so its soft shadow darkens the yard under it rather than cutting
     through it to the grass."""
-    layer = _mf_layer(p)
+    layer = p.layer()
     _meat_wagon(layer, *MF.at(u, v))
     p.image.alpha_composite(layer.image)
 
@@ -237,7 +231,7 @@ def _can_people(p: Painter, spots: list[tuple[float, float, str]]) -> None:
     """Cannery hands at (u, v), drawn on a layer of their own so their shadows darken the yard:
     'girl' a cannery girl in a coloured frock and a white cap, 'carter' a carter in a brown coat
     and cap, 'foreman' a foreman in a dark coat and top hat."""
-    layer = _mf_layer(p)
+    layer = p.layer()
     for k, (u, v, kind) in enumerate(spots):
         facing = 1 if k % 2 else -1
         if kind == "girl":
@@ -766,7 +760,7 @@ def _meat_stables(p: Painter, u: float, v: float, long: float) -> None:
 def _meat_people(p: Painter, spots: list[tuple[float, float, str]]) -> None:
     """The meat works' people at (u, v): 'butcher' in a white smock, a blue apron and a straw
     boater, 'drover' in a brown coat and cap, 'clerk' in a dark coat and top hat."""
-    layer = _mf_layer(p)
+    layer = p.layer()
     for k, (u, v, kind) in enumerate(spots):
         facing = 1 if k % 2 else -1
         if kind == "butcher":
@@ -1055,7 +1049,7 @@ def _saus_people(p: Painter, spots: list[tuple[float, float, str]]) -> None:
     """The works' people at (u, v): 'butcher' a pork butcher in a white smock, red apron and
     white cap, 'carter' in a brown coat and cap, 'wife' a customer in a long dark dress and
     bonnet."""
-    layer = _mf_layer(p)
+    layer = p.layer()
     for k, (u, v, kind) in enumerate(spots):
         facing = 1 if k % 2 else -1
         if kind == "butcher":
