@@ -33,6 +33,7 @@ from railroads.sim.constructions import (
     Building,
     BuildingKind,
     Constructions,
+    Station,
     Track,
 )
 from railroads.sim.grids import Cell, Grid, HexGrid
@@ -68,36 +69,69 @@ OWN_GROUND = frozenset(PORT_KINDS) | GROWN_FROM_LAND
 def cell_sixths(constructions: Constructions) -> dict[Cell, list[str | None]]:
     """What each sixth of every cell with fillers or ground under its buildings holds, by the
     edge of the cell it faces: a kind of filler, "lawn" or "setts" under a building, or None
-    where the map's own ground shows."""
-    sixths: dict[Cell, list[str | None]] = {}
+    where the map's own ground shows. A cell built in no more since the last asking, on the same
+    level of town (town_levels), is as it was then."""
     levels = town_levels(constructions)
-    for cell, side, kind in (
-        *town_fillers(constructions, levels),
-        *building_grounds(constructions, levels),
-    ):
-        sixths.setdefault(cell, [None] * CELL_SPACE)[side] = kind
+    kept = _SIXTHS.get(constructions)
+    changed = None if kept is None else constructions.changed_since(kept[0])
+    known = {} if kept is None or changed is None else kept[1]
+    for cell in changed or ():
+        known.pop(cell, None)
+    railway = town_grids(constructions).railway
+    sheds = {annex.cell for annex in constructions.every_annex()}
+    sixths: dict[Cell, list[str | None]] = {}
+    # The cells no filler stands in, whose buildings may still stand on ground of the town's:
+    # they come after the rest, in the order they were built in.
+    full: dict[Cell, list[str | None]] = {}
+    for cell, level in levels.items():
+        found = known.get(cell)
+        if found is None or found[0] != level:
+            across = bool(railway[cell]) and cell not in sheds
+            found = known[cell] = (level, *_cell_sixths(constructions, cell, level, across))
+        _, filled, held = found
+        if filled:
+            sixths[cell] = held
+        elif any(held):
+            full[cell] = held
+    if full:
+        sixths |= {cell: full[cell] for cell, _ in constructions.cells() if cell in full}
+    _SIXTHS[constructions] = (constructions.version, known)
     return sixths
 
 
-def town_fillers(
-    constructions: Constructions, levels: dict[Cell, str]
-) -> list[tuple[Cell, int, str]]:
-    """Every filler on the map, from the town cells' `levels` (town_levels): its cell, the edge
-    of the cell its sixth faces, and its kind."""
-    railway = town_grids(constructions).railway
-    sheds = {annex.cell for annex in constructions.every_annex()}
-    fillers = []
-    for cell, kind in levels.items():
-        taken = {side for sides, _ in laid_out(constructions, cell) for side in sides}
-        free = [side for side in range(CELL_SPACE) if side not in taken]
-        if railway[cell] and cell not in sheds:
-            ground = ground_of(kind)
-            fillers += [(cell, side, ground) for side in free if ground is not None]
-            continue
-        if kind == "garden" and table_hash(*cell, VEGETABLE_SEED) < VEGETABLE_SHARE:
-            kind = "vegetables"
-        fillers += [(cell, side, kind) for side in free]
-    return fillers
+# The version of each Constructions cell_sixths was last asked about, and by cell the level of
+# town it was on then, whether fillers stand in it and what its sixths held.
+_SIXTHS: weakref.WeakKeyDictionary[
+    Constructions, tuple[int, dict[Cell, tuple[str, bool, list[str | None]]]]
+] = weakref.WeakKeyDictionary()
+
+
+def _cell_sixths(
+    constructions: Constructions, cell: Cell, level: str, across: bool
+) -> tuple[bool, list[str | None]]:
+    """Whether fillers stand in a cell on a `level` of town, and what each of its sixths holds:
+    a filler in every sixth nothing takes, or with track running `across` it only their ground,
+    and the ground of the level under every building and engine shed but what keeps its own
+    (OWN_GROUND), none among gardens, where the land's own grass shows."""
+    sixths: list[str | None] = [None] * CELL_SPACE
+    standing = list(constructions.at(cell))
+    laid = laid_out(constructions, cell, standing)
+    taken = {side for sides, _ in laid for side in sides}
+    free = [side for side in range(CELL_SPACE) if side not in taken]
+    ground = ground_of(level)
+    filler: str | None = level
+    if across:
+        filler = ground
+    elif level == "garden" and table_hash(*cell, VEGETABLE_SEED) < VEGETABLE_SHARE:
+        filler = "vegetables"
+    for side in free:
+        sixths[side] = filler
+    if ground is not None:
+        for one, (sides, _) in zip(standing, laid, strict=True):
+            if isinstance(one, Annex) or isinstance(one, Building) and one.kind not in OWN_GROUND:
+                for side in sides:
+                    sixths[side] = ground
+    return bool(free) and filler is not None, sixths
 
 
 def ground_of(level: str) -> str | None:
@@ -108,24 +142,6 @@ def ground_of(level: str) -> str | None:
     if level in MOWN:
         return "lawn"
     return None
-
-
-def building_grounds(
-    constructions: Constructions, levels: dict[Cell, str]
-) -> list[tuple[Cell, int, str]]:
-    """The ground under every sixth a building or an engine shed stands on, but for what keeps
-    its own ground (OWN_GROUND): its cell, the edge its sixth faces, and its ground (ground_of,
-    by the town cells' `levels`); none among gardens, where the land's own grass shows."""
-    grounds = []
-    for cell, standing in constructions.cells():
-        level = levels.get(cell)
-        ground = None if level is None else ground_of(level)
-        if ground is None:
-            continue
-        for one, (sides, _) in zip(standing, laid_out(constructions, cell, standing), strict=True):
-            if isinstance(one, Annex) or isinstance(one, Building) and one.kind not in OWN_GROUND:
-                grounds += [(cell, side, ground) for side in sides]
-    return grounds
 
 
 def town_levels(constructions: Constructions) -> dict[Cell, str]:
@@ -187,26 +203,34 @@ def town_grids(constructions: Constructions) -> TownGrids:
     key = (constructions.version, constructions.tile_map.grid)
     kept = _TOWN_GRIDS.get(constructions)
     if kept is None or kept[0] != key:
-        kept = _TOWN_GRIDS[constructions] = (key, _town_grids(constructions))
+        before, changed = None, None
+        if kept is not None and kept[0][1] == key[1]:
+            before, changed = kept[1], constructions.changed_since(kept[0][0])
+        kept = _TOWN_GRIDS[constructions] = (key, _town_grids(constructions, before, changed))
     return kept[1]
 
 
-def _town_grids(constructions: Constructions) -> TownGrids:
+def _town_grids(
+    constructions: Constructions, before: TownGrids | None = None, changed: set[Cell] | None = None
+) -> TownGrids:
+    """TownGrids of what is built, or as they were `before` but for the cells `changed` since."""
     shape = constructions.tile_map.grid.shape
-    people = np.zeros(shape, dtype=np.int64)
-    townish = np.zeros(shape, dtype=bool)
-    used = np.zeros(shape, dtype=np.int64)
-    railway = np.zeros(shape, dtype=bool)
-    for cell, standing in constructions.cells():
+    if before is None or changed is None:
+        people = np.zeros(shape, dtype=np.int64)
+        townish = np.zeros(shape, dtype=bool)
+        used = np.zeros(shape, dtype=np.int64)
+        railway = np.zeros(shape, dtype=bool)
+        built = constructions.cells()
+    else:
+        people, townish = before.people.copy(), before.townish.copy()
+        used, railway = before.used.copy(), before.railway.copy()
+        built = ((cell, constructions.at(cell)) for cell in changed)
+    for cell, standing in built:
+        homes = [one.kind for one in standing if isinstance(one, Building)]
         used[cell] = sum(one.space for one in standing)
-        for one in standing:
-            if isinstance(one, Building):
-                people[cell] += people_of(one.kind)
-                townish[cell] |= one.kind not in GROWN_FROM_LAND
-            elif isinstance(one, Track):
-                railway[cell] = True
-    for cell in constructions.every_station_cell():
-        railway[cell] = True
+        people[cell] = sum(map(people_of, homes))
+        townish[cell] = any(kind not in GROWN_FROM_LAND for kind in homes)
+        railway[cell] = any(isinstance(one, (Track, Station)) for one in standing)
     return TownGrids(people, townish, used, railway)
 
 
