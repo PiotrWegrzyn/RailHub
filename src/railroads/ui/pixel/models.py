@@ -35,6 +35,10 @@ FINE_CYLINDER_SIDES = 24
 # How much nearer a face drawn later may be counted than one drawn before it at the same pixel,
 # in cells: faces meeting at an edge, or lying flat on one another, show the later one.
 DEPTH_SLACK = 1e-4
+# Below what area, in square cells, a face is a mere line, and from what share turned to the
+# viewer it shows: one seen edge on does not.
+NO_AREA = 1e-12
+EDGE_ON = 1e-6
 # How far up close a body's top edges are rounded over, and in how many steps.
 BODY_ROUND = 0.014
 BODY_ARC = 3
@@ -749,6 +753,58 @@ def halfway(light: npt.NDArray[np.float64], view: npt.NDArray[np.float64]):
     return way / np.linalg.norm(way)
 
 
+def sight_ways(
+    matrix: npt.NDArray[np.float64],
+) -> tuple[npt.NDArray[np.float64], npt.NDArray[np.float64]]:
+    """The way to the viewer over the map drawn with the plane-to-picture `matrix`, 30 degrees
+    above the ground, which tells the faces in sight from those turned away; and the way faces
+    are put in order by and shine at, from 60 degrees above: models are laid out for that order,
+    in which what stands higher is painted later."""
+    # What moves straight down the screen in the plane.
+    towards = np.linalg.solve(matrix, np.array([0.0, 1.0]))
+    x, y = towards / np.hypot(*towards)
+    eye = np.array([x * HEIGHT_PER_WIDTH, y * HEIGHT_PER_WIDTH, TILT])
+    return eye, np.array([x * TILT, y * TILT, HEIGHT_PER_WIDTH])
+
+
+def corner_counts(faces: Sequence[Face]) -> npt.NDArray[np.intp]:
+    """How many corners each face has, in whole numbers as wide as numpy's own indices: 32 bits in
+    the browser, where np.repeat takes no wider ones."""
+    return np.array([len(face.corners) for face in faces], dtype=np.intp)
+
+
+def corner_groups(
+    counts: npt.NDArray[np.intp],
+) -> list[tuple[npt.NDArray[np.intp], npt.NDArray[np.intp]]]:
+    """Faces grouped by how many corners they have, given how many each has: which faces they are,
+    and where the corners of each are among those of all faces, one face after another."""
+    starts = np.cumsum(counts) - counts
+    groups = []
+    for count in np.unique(counts).tolist():
+        alike = np.flatnonzero(counts == count)
+        groups.append((alike, starts[alike, None] + np.arange(count)))
+    return groups
+
+
+def turned_ways(
+    normals: npt.NDArray[np.float64],
+    corners: npt.NDArray[np.float64],
+    groups: list[tuple[npt.NDArray[np.intp], npt.NDArray[np.intp]]],
+) -> npt.NDArray[np.float64]:
+    """Which way faces are turned by their `corners`, grouped by corner_groups, each on the side its
+    normal points to: a normal itself may lean away from that, to shade a round part softly. One
+    without any area, a mere line, is turned the way of its normal."""
+    ways = normals.copy()
+    for alike, at in groups:
+        ring = corners[at] - corners[at[:, :1]]
+        across = np.cross(ring[:, 1:-1], ring[:, 2:]).sum(axis=1)
+        size = np.sqrt((across**2).sum(axis=1))
+        turned = across * np.where((across * normals[alike]).sum(axis=1) < 0, -1.0, 1.0)[:, None]
+        flat = size > NO_AREA
+        ways[alike[flat]] = turned[flat] / size[flat, None]
+    return ways
+
+
 def along(point: Sequence[float], way: npt.NDArray[np.float64]) -> float:
     """How far a point lies along `way`, summed one coordinate after another: `point @ way` goes
     to BLAS, whose sum differs between processors and with where the arrays lie in memory."""
@@ -776,10 +832,7 @@ def draw_model(
     scale = matrix * pixels
     cos, sin = math.cos(heading), math.sin(heading)
     up = float(np.hypot(*scale[:, 0])) * HEIGHT_PER_WIDTH
-    # The way to the viewer in the plane: what moves straight down the screen.
-    towards = np.linalg.solve(matrix, np.array([0.0, 1.0]))
-    towards = towards / np.hypot(*towards)
-    view = np.array([towards[0] * TILT, towards[1] * TILT, HEIGHT_PER_WIDTH])
+    eye, view = sight_ways(matrix)
     light_plane = np.linalg.solve(matrix, np.array(light_from))
     light_plane = light_plane / np.hypot(*light_plane)
     light = np.array([*light_plane * 0.6, 0.8])
@@ -798,12 +851,16 @@ def draw_model(
     for index, under in decals(faces) if fine else []:
         depths[index] = depths[under] + 1e-6
     shine_way = halfway(light, view)
+    ways = turned_ways(
+        np.array([face.normal for face in faces], dtype=np.float64),
+        np.array([c for face in faces for c in face.corners], dtype=np.float64),
+        corner_groups(corner_counts(faces)),
+    )
     drawn = []
-    for face, depth in zip(faces, depths, strict=True):
-        normal = np.array(world(face.normal))
-        facing = along(normal, view)
-        if facing <= 1e-6:
+    for face, way, depth in zip(faces, ways.tolist(), depths, strict=True):
+        if along(world(way), eye) <= EDGE_ON:
             continue
+        normal = np.array(world(face.normal))
         points = [world(c) for c in face.corners]
         lit = float(np.clip(along(normal, light), 0, 1))
         if fine:
@@ -814,7 +871,7 @@ def draw_model(
                 np.array([along(normal, shine_way)]),
                 np.array([low]),
                 np.array([face.polish]),
-                np.array([2 * facing * normal[2] - view[2]]),
+                np.array([2 * along(normal, view) * normal[2] - view[2]]),
             )
             color = (rgb[0], rgb[1], rgb[2])
         else:
