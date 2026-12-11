@@ -1605,7 +1605,9 @@ every year divisible by 5, to W − ceil(log2(1 + W)): three buildings moved lea
 next cooling. The player is told when it cools, and the reports show W, what moving a building
 costs and when it cools next. The bulldozer clears a whole cell, buildings at ten times those
 prices, so clearing farms is no cheap way to steer where food goes, track
-for a quarter of what it cost to lay and a station for $5,000, buildings the player owns too. A station can be
+for a quarter of what it cost to lay and a station for $5,000, buildings the player owns too. Set to
+Tracks only, it takes up just the player's track in the cell, bridges and flyovers too, for that
+quarter and no anger, and leaves everything else standing. A station can be
 moved from its window: it costs a new station and clearing the new cell, its trains, name and
 goods go with it, and it starts again at level 1 with no extra storage. For track,
 click where it starts and then where it goes; while choosing where it goes, the planned track shows
