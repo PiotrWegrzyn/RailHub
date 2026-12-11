@@ -98,7 +98,6 @@ PANTOGRAPH: RGB = (60, 60, 66)
 WOOD: RGB = (128, 88, 54)
 COPPER: RGB = (184, 108, 58)
 LAGGING: RGB = (142, 90, 50)
-LINING: RGB = (222, 222, 212)
 OAK: RGB = (178, 98, 42)
 ROCKET_YELLOW: RGB = (236, 196, 32)
 
@@ -113,8 +112,6 @@ GLASS: RGB = (170, 200, 210)
 DARK_OAK: RGB = (92, 62, 40)
 GARTER_BLUE: RGB = (42, 88, 152)
 EXPRESS_OCHRE: RGB = (206, 160, 60)
-OLIVE: RGB = (64, 72, 40)
-CLARET: RGB = (96, 32, 38)
 WHITE_TYRE: RGB = (236, 236, 228)
 GLOSS_BLACK: RGB = (30, 32, 38)
 VERMILION: RGB = (204, 52, 36)
@@ -10152,38 +10149,6 @@ class Mallard:
             _shoe(m, u - r, 0.075, (r * 0.72, r * 1.1), shade(FRAME, 1.6))
 
 
-class Stack(Enum):
-    """The shape of a steam engine's chimney: a tall one with a capped top or a plain pipe."""
-
-    CAPPED = "capped"
-    STOVEPIPE = "stovepipe"
-
-
-class CabStyle(Enum):
-    """How a steam engine shelters its crew: a British cab cut down at the sides, or a continental
-    cab with a door at the back and a big window ahead of it."""
-
-    BRITISH = "british"
-    CONTINENTAL = "continental"
-
-
-class Valves(Enum):
-    """The safety valves on the boiler: pop valves over the firebox, Ramsbottom valves in a
-    brass trumpet, or valves standing on the dome."""
-
-    POP = "pop"
-    TRUMPET = "trumpet"
-    DOME = "dome"
-
-
-class Lamps(Enum):
-    """The lamps at the front: British oil lamps on the buffer beam, or the three electric lamps of
-    the continent."""
-
-    BRITISH = "british"
-    CONTINENTAL = "continental"
-
-
 RUNNING_BOARD = 0.09
 
 
@@ -10195,13 +10160,12 @@ def _wheel_splasher(
     v: tuple[float, float],
     color: RGB,
     beading: RGB | None,
-    slots: bool = False,
     fender: bool = False,
 ) -> None:
     """A splasher over what of a wheel `radius` round at `u` rises above the running board, from
     `v[0]` to `v[1]` out on both sides: a curved cover with flat ends, up close beaded round its
-    outer edge, and for a big single driver slotted to show the spokes turning under it; or as a
-    `fender` only a narrow band round the wheel, its ends open to show the wheel under it."""
+    outer edge; or as a `fender` only a narrow band round the wheel, its ends open to show the
+    wheel under it."""
     if m.skipping:
         return
     reach = radius + 0.008
@@ -10241,22 +10205,6 @@ def _wheel_splasher(
                     ic = (u + (c - u) * 0.9, radius + (d - radius) * 0.9)
                     corners = [(a, at, b), (c, at, d), (ic[0], at, ic[1]), (ia[0], at, ia[1])]
                     m.faces.append(Face(corners, beading, (0.0, side, 0.0)))
-            if not slots:
-                continue
-            dark = shade(color, 0.35)
-            for k in range(1, 9):
-                angle = math.pi * k / 9
-                near, far = reach * 0.42, reach * 0.8
-                if radius + near * math.sin(angle) < deck + 0.006:
-                    continue
-                parts.bar(
-                    m,
-                    (u + near * math.cos(angle), radius + near * math.sin(angle)),
-                    (u + far * math.cos(angle), radius + far * math.sin(angle)),
-                    reach * 0.07,
-                    at + side * parts.LAYER,
-                    dark,
-                )
 
 
 def _bell(m: Model, u: float, base: float, color: RGB = BRASS) -> None:
@@ -10272,26 +10220,14 @@ def _bell(m: Model, u: float, base: float, color: RGB = BRASS) -> None:
         m.cap(u, 0.014, (base + 0.03, base + 0.038), color)
 
 
-def _head_lamp(m: Model, u: float, z: float, v: float) -> None:
-    """A British oil lamp standing on its iron at `u`: a white-painted body with a handle and a
-    lit glass facing ahead."""
-    if not keeping_fine():
-        return
-    with m.fine():
-        m.box((u, u + 0.016), (v - 0.01, v + 0.01), (z, z + 0.024), LAMP_WHITE)
-        m.box((u + 0.004, u + 0.012), (v - 0.003, v + 0.003), (z + 0.024, z + 0.03), LAMP_WHITE)
-        parts.front_ring(m, u + 0.0166, z + 0.012, 0.0075, parts.LAMP, v, 10)
-
-
 @dataclass(frozen=True)
 class Steam:
-    """A steam engine with a cab, drawn after a real one: driving wheels in one group, or two
-    each with its own cylinders for an articulated engine, small wheels ahead and behind, a
-    boiler with a smokebox, chimney, domes and safety valves, and a cab of its country and
-    time. Wheels that rise above the running board run under splashers; a British engine's
-    running board hangs a lined valance. A tank engine carries its water in side tanks ahead
-    of the cab. Sizes are model cells;
-    `radius` is the boiler's. The running board's `edge` may take a colour of its own."""
+    """A steam engine with a continental cab, drawn after a real one: driving wheels in one
+    group, or two each with its own cylinders, a boiler with a smokebox, a stovepipe chimney,
+    domes with the safety valves on the last, and electric lamps. Wheels that rise above the
+    running board run under splashers; the running board may hang a valance. A tank engine
+    carries its water in side tanks ahead of the cab. Sizes are model cells; `radius` is the
+    boiler's. The running board's `edge` may take a colour of its own."""
 
     half: float
     body: RGB
@@ -10299,34 +10235,18 @@ class Steam:
     drivers: tuple[tuple[float, ...], ...]
     driver: float
     wheel: RGB
-    leading: tuple[float, ...] = ()
-    trailing: tuple[float, ...] = ()
     radius: float = 0.08
     cab: float = 0.22
-    cab_style: CabStyle = CabStyle.BRITISH
     trim: RGB = BRASS
-    lining: RGB | None = None
-    smokebox: RGB = SMOKEBOX_BLACK
     frames: RGB = FRAME
     valance: RGB | None = None
-    beam: RGB = BEAM_RED
     cylinder: RGB | None = None
     domes: tuple[float, ...] = (0.0,)
     dome: tuple[float, float] = (0.03, 0.055)
     dome_color: RGB | None = None
     stack: float = 0.09
-    chimney_style: Stack = Stack.CAPPED
-    valves: Valves = Valves.POP
-    lamps: Lamps = Lamps.BRITISH
     bell: float | None = None
-    cylinders: float | None = None
-    lead: float = 0.03
-    trailing_radius: float | None = None
     tanks: float = 0.0
-    smokebox_length: float = 0.08
-    bands: int = 3
-    plate: RGB | None = None
-    slots: bool = False
     walschaerts: bool = False
     deck: float = RUNNING_BOARD
     pitch: float = 0.0
@@ -10390,44 +10310,27 @@ class Steam:
         board, and the cylinders of each group of driving wheels."""
         d, front = self.driver, self.front
         m.box((self.cab_back + 0.012, front), (-0.062, 0.062), (0.035, 0.08), self.frames)
-        trailing = self.trailing_radius or self.lead
-        for wheels, radius in ((self.leading, self.lead), (self.trailing, trailing)):
-            m.wheels(list(wheels), radius, self.wheel, 0.075)
-            for u in wheels:
-                spokes = 10 if radius > 0.03 else 8
-                parts.spoked_wheel(m, u, radius, 0.075, self.wheel, spokes=spokes)
         spokes = 16 if d >= 0.085 else 14 if d >= 0.06 else 12 if d >= 0.05 else 10
         for group in self.drivers:
             m.wheels(list(group), d, self.wheel, 0.075)
             for u in group:
                 parts.spoked_wheel(m, u, d, 0.075, self.wheel, spokes=spokes, weight=True)
-                _wheel_splasher(
-                    m,
-                    u,
-                    d,
-                    self.deck,
-                    (0.058, 0.093),
-                    self.body,
-                    BRASS,
-                    self.slots,
-                )
+                _wheel_splasher(m, u, d, self.deck, (0.058, 0.093), self.body, BRASS)
             self._cylinders(m, self.cylinder_middle(group))
 
     def cylinder_middle(self, group: tuple[float, ...]) -> float:
-        if self.cylinders is not None and group == self.drivers[0]:
-            return self.cylinders
         return max(group) + self.driver + 0.045
 
     def _cylinders(self, m: Model, c: float) -> None:
         """A round cylinder on each side ahead of its driving wheels with a valve chest on top
         where it fits under the running board, and a saddle across between them; a square
         block far out."""
-        color = self.cylinder or self.smokebox
+        color = self.cylinder or SMOKEBOX_BLACK
         z = self.cylinder_height
         radius = 0.027
         with m.coarse():
             m.box((c - 0.035, c + 0.035), (-0.1, 0.1), (z - radius, z + radius), color)
-        out = 0.1 if self.cylinders is not None else 0.087
+        out = 0.087
         with m.fine():
             head = shade(color, 1.3)
             for v in (out, -out):
@@ -10442,7 +10345,9 @@ class Steam:
                         (z + radius - 0.004, chest),
                         color,
                     )
-            m.box((c - 0.03, c + 0.03), (-0.06, 0.06), (z - 0.012, self.deck - 0.01), self.smokebox)
+            m.box(
+                (c - 0.03, c + 0.03), (-0.06, 0.06), (z - 0.012, self.deck - 0.01), SMOKEBOX_BLACK
+            )
 
     def _running_board(self, m: Model) -> None:
         """The running board along the boiler and the cab floor, matte black, with the valance
@@ -10467,71 +10372,45 @@ class Steam:
             return
         for v in ((0.089, 0.096), (-0.096, -0.089)):
             m.box((back, front), v, (self.deck - 0.026, self.deck - 0.002), self.valance)
-        if self.lining is None or not keeping_fine():
-            return
-        with m.fine():
-            for v in (0.0962, -0.0962):
-                parts.plate(
-                    m,
-                    (back + 0.006, front - 0.006),
-                    (self.deck - 0.016, self.deck - 0.013),
-                    v,
-                    self.lining,
-                )
 
     def _boiler(self, m: Model) -> None:
         """The boiler barrel, round or tapering, a round-topped or Belpaire firebox at its back,
         the smokebox on its saddle, lined or plain bands, handrails along it and the chimney."""
         r, z, front = self.radius, self.middle, self.front
         cab_front = self.cab_front
-        smoke_back = front - 0.03 - self.smokebox_length
+        smoke_back = front - 0.11
         barrel_back = cab_front - 0.01
         m.cylinder_along((barrel_back, smoke_back), r, z, self.body)
-        m.cylinder_along((smoke_back, front - 0.006), r + 0.004, z, self.smokebox, self.smokebox)
-        m.box((smoke_back + 0.006, front - 0.012), (-0.055, 0.055), (self.deck, z), self.smokebox)
+        m.cylinder_along((smoke_back, front - 0.006), r + 0.004, z, SMOKEBOX_BLACK, SMOKEBOX_BLACK)
+        m.box((smoke_back + 0.006, front - 0.012), (-0.055, 0.055), (self.deck, z), SMOKEBOX_BLACK)
         with m.fine():
             m.cylinder_along(
                 (front - 0.008, front),
                 r - 0.004,
                 z,
-                shade(self.smokebox, 1.12),
-                shade(self.smokebox, 1.25),
+                shade(SMOKEBOX_BLACK, 1.12),
+                shade(SMOKEBOX_BLACK, 1.25),
             )
         start = barrel_back + 0.03
-        step = (smoke_back - 0.02 - start) / max(1, self.bands - 1)
-        for k in range(self.bands):
+        step = (smoke_back - 0.02 - start) / 2
+        for k in range(3):
             u = start + step * k
-            if self.lining is not None:
-                _ring_band(m, u, r, z, self.lining)
-            else:
-                with m.fine():
-                    m.cylinder_along((u - 0.005, u + 0.005), r + 0.003, z, self.trim)
+            with m.fine():
+                m.cylinder_along((u - 0.005, u + 0.005), r + 0.003, z, self.trim)
         rail = barrel_back + 0.01, smoke_back + 0.04
         _boiler_rails(m, rail, z, r + 0.004, 0.5, parts.BRIGHT, 5)
         self._chimney(m)
 
     def _chimney(self, m: Model) -> None:
-        """The chimney in its style, black with a sooty mouth."""
+        """The stovepipe chimney, black with a sooty mouth."""
         u, high = self.chimney
         base = self.top - 0.012
         iron = BLACK_IRON
-        style = self.chimney_style
-        if style is Stack.STOVEPIPE:
-            m.cylinder_up(u, 0.024, (base, high), iron)
-            with m.fine():
-                m.cylinder_up(u, 0.03, (base, base + 0.012), iron)
-                m.cylinder_up(u, 0.027, (high - 0.008, high), iron)
-            mouth = 0.02
-        else:
-            m.cylinder_up(u, 0.025, (base, high - 0.016), iron)
-            with m.coarse():
-                m.box((u - 0.032, u + 0.032), (-0.032, 0.032), (high - 0.016, high), iron)
-            with m.fine():
-                m.cylinder_up(u, 0.036, (base, base + 0.016), iron)
-                m.cylinder_up(u, 0.029, (high - 0.03, high - 0.016), iron)
-                m.cylinder_up(u, 0.033, (high - 0.016, high - 0.007), iron)
-                m.cylinder_up(u, 0.036, (high - 0.007, high), iron)
-            mouth = 0.028
+        m.cylinder_up(u, 0.024, (base, high), iron)
+        with m.fine():
+            m.cylinder_up(u, 0.03, (base, base + 0.012), iron)
+            m.cylinder_up(u, 0.027, (high - 0.008, high), iron)
+        mouth = 0.02
         with m.fine():
             parts.roof_plate(
                 m,
@@ -10542,30 +10421,14 @@ class Steam:
             )
 
     def _fittings(self, m: Model) -> None:
-        """What stands on the boiler: domes, or a long casing over the dome and sand box, the
-        safety valves, the bell, the whistle and the smoke deflectors."""
+        """What stands on the boiler: domes with the safety valves on the last, the bell and the
+        whistle."""
         top = self.top
         radius, height = self.dome
         color = self.dome_color or self.body
         for u in self.domes:
             _dome(m, u, radius, top - 0.012, height, color)
-        valve = self.cab_front + 0.035
-        if self.valves is Valves.TRUMPET:
-            m.cylinder_up(valve, 0.016, (top - 0.006, top + 0.036), BRASS)
-            with m.fine():
-                m.cylinder_up(valve, 0.026, (top - 0.008, top + 0.006), BRASS)
-                m.cylinder_up(valve, 0.02, (top + 0.006, top + 0.014), BRASS)
-                for v in (-0.007, 0.007):
-                    start = len(m.faces)
-                    m.cylinder_up(valve, 0.0045, (top + 0.036, top + 0.058), BRASS)
-                    m.move(start, 0.0, v)
-                m.box(
-                    (valve - 0.003, valve + 0.003),
-                    (-0.012, 0.012),
-                    (top + 0.05, top + 0.054),
-                    BRASS,
-                )
-        elif self.valves is Valves.DOME and self.domes:
+        if self.domes:
             dome_top = top - 0.012 + height
             with m.fine():
                 for v in (-0.01, 0.01):
@@ -10574,9 +10437,6 @@ class Steam:
                         self.domes[-1], 0.006, (dome_top - 0.004, dome_top + 0.022), BRASS
                     )
                     m.move(start, 0.0, v)
-        else:
-            m.cylinder_up(valve, 0.008, (top - 0.006, top + 0.022), BRASS)
-            m.cylinder_up(valve + 0.022, 0.008, (top - 0.006, top + 0.022), BRASS)
         whistle = self.cab_front + 0.012
         with m.fine():
             m.cylinder_up(whistle, 0.004, (top - 0.004, top + 0.04), BRASS)
@@ -10586,22 +10446,18 @@ class Steam:
             _bell(m, self.bell, top - 0.004)
 
     def _front_end(self, m: Model) -> None:
-        """The buffer beam with buffers and a coupling hook, the smokebox door and the lamps of
-        the engine's country."""
+        """The buffer beam with buffers and a coupling hook, the smokebox door and the three
+        electric lamps."""
         h, front, top = self.half, self.front, self.top
-        m.box((front, h), (-0.095, 0.095), (0.045, self.deck), self.beam)
+        m.box((front, h), (-0.095, 0.095), (0.045, self.deck), BEAM_RED)
         parts.buffers(m, h, 0.066, beam=None)
         if keeping_fine():
             with m.fine():
                 m.box((front, front + 0.012), (-0.06, 0.06), (0.02, 0.045), self.frames)
         self._smokebox_door(m)
-        if self.lamps is Lamps.BRITISH:
-            _head_lamp(m, h - 0.018, self.deck, 0.05)
-            _head_lamp(m, h - 0.018, self.deck, -0.05)
-        else:
-            self._electric_lamp(m, h - 0.006, self.deck + 0.02, 0.07, 0.014)
-            self._electric_lamp(m, h - 0.006, self.deck + 0.02, -0.07, 0.014)
-            self._electric_lamp(m, front + 0.006, top - 0.006, 0.0, 0.016)
+        self._electric_lamp(m, h - 0.006, self.deck + 0.02, 0.07, 0.014)
+        self._electric_lamp(m, h - 0.006, self.deck + 0.02, -0.07, 0.014)
+        self._electric_lamp(m, front + 0.006, top - 0.006, 0.0, 0.016)
 
     def _electric_lamp(self, m: Model, u: float, z: float, v: float, radius: float) -> None:
         """A round electric lamp facing ahead: a black housing and a bright glass."""
@@ -10619,26 +10475,18 @@ class Steam:
         front, z, r = self.front, self.middle, self.radius
         door = min(r * 0.7, 0.058)
         with m.fine():
-            parts.front_ring(m, front + 0.0006, z, door, shade(self.smokebox, 1.3), 0.0, 20)
-            parts.front_ring(m, front + 0.0012, z, door * 0.9, shade(self.smokebox, 1.08), 0.0, 20)
+            parts.front_ring(m, front + 0.0006, z, door, shade(SMOKEBOX_BLACK, 1.3), 0.0, 20)
+            parts.front_ring(m, front + 0.0012, z, door * 0.9, shade(SMOKEBOX_BLACK, 1.08), 0.0, 20)
             for at in (z - door * 0.45, z + door * 0.45):
                 parts.front_plate(
                     m,
                     front + 0.0018,
                     (-door, -door * 0.1),
                     (at - 0.003, at + 0.003),
-                    shade(self.smokebox, 0.6),
+                    shade(SMOKEBOX_BLACK, 0.6),
                 )
             parts.front_plate(m, front + 0.0018, (-0.014, 0.014), (z - 0.0022, z + 0.0022), STEEL)
             parts.front_plate(m, front + 0.0018, (-0.0022, 0.0022), (z - 0.014, z + 0.014), STEEL)
-            if self.lamps is Lamps.BRITISH:
-                parts.front_plate(
-                    m,
-                    front + 0.0018,
-                    (-door * 0.8, door * 0.8),
-                    (z + door + 0.004, z + door + 0.008),
-                    parts.BRIGHT,
-                )
 
     def _tanks(self, m: Model) -> None:
         """Side tanks from the cab forward, with filler caps."""
@@ -10652,7 +10500,6 @@ class Steam:
                 m.move(start, 0.0, v)
 
     def _cab(self, m: Model) -> None:
-        style = self.cab_style
         back, front, eave = self.cab_back, self.cab_front, self.eave
         color = self.body
         wide, overhang = 0.09, 0.014
@@ -10673,74 +10520,29 @@ class Steam:
             )
             m.box((back, front), (-wide, wide), (eave - 0.004, eave + 0.002), shade(self.roof, 0.7))
         side = wide + 0.0006
-        waist = self.deck + (eave - self.deck) * 0.42
-        if style is CabStyle.BRITISH:
-            opening = (back + 0.014, front - 0.022)
-            with m.coarse():
-                m.panel(opening, (waist, eave - 0.014), side, SEAL)
+        door = (back + 0.012, back + 0.046)
+        window = (back + 0.058, front - 0.016)
+        with m.coarse():
+            m.panel(door, (self.deck + 0.012, eave - 0.016), side, SEAL)
+        with m.fine():
+            for v in (side, -side):
+                parts.plate(m, door, (self.deck + 0.012, eave - 0.016), v, SEAL)
+        if keeping_fine():
             with m.fine():
+                middle = (window[0] + window[1]) / 2
                 for v in (side, -side):
-                    parts.plate(m, opening, (waist, eave - 0.014), v, SEAL)
-            if self.lining is not None:
-                _lining(
-                    m,
-                    (back + 0.008, front - 0.008),
-                    (self.deck + 0.012, waist - 0.008),
-                    side,
-                    self.lining,
-                )
-            if keeping_fine():
-                with m.fine():
-                    for v in (side + 0.0008, -side - 0.0008):
-                        for at in (opening[0] - 0.006, opening[1] + 0.006):
-                            parts.plate(
-                                m,
-                                (at - 0.002, at + 0.002),
-                                (waist - 0.04, eave - 0.02),
-                                v,
-                                parts.BRIGHT,
-                            )
-        else:
-            door = (back + 0.012, back + 0.046)
-            window = (back + 0.058, front - 0.016)
-            with m.coarse():
-                m.panel(door, (self.deck + 0.012, eave - 0.016), side, SEAL)
-            with m.fine():
-                for v in (side, -side):
-                    parts.plate(m, door, (self.deck + 0.012, eave - 0.016), v, SEAL)
-            if keeping_fine():
-                with m.fine():
-                    middle = (window[0] + window[1]) / 2
-                    for v in (side, -side):
-                        parts.ring(m, middle, eave - 0.05, 0.026, v * 1.002, self.trim, 16)
-                        parts.ring(m, middle, eave - 0.05, 0.021, v * 1.004, WINDOW, 16)
-            with m.coarse():
-                m.panel(
-                    (window[0] + 0.01, window[1] - 0.01),
-                    (eave - 0.07, eave - 0.03),
-                    side,
-                    WINDOW,
-                )
+                    parts.ring(m, middle, eave - 0.05, 0.026, v * 1.002, self.trim, 16)
+                    parts.ring(m, middle, eave - 0.05, 0.021, v * 1.004, WINDOW, 16)
+        with m.coarse():
+            m.panel(
+                (window[0] + 0.01, window[1] - 0.01),
+                (eave - 0.07, eave - 0.03),
+                side,
+                WINDOW,
+            )
         self._cab_front(m, front, eave)
         if keeping_fine():
             with m.fine():
-                if self.plate is not None and style is CabStyle.BRITISH:
-                    middle = (back + front) / 2
-                    for v in (side + 0.0012, -side - 0.0012):
-                        parts.plate(
-                            m,
-                            (middle - 0.024, middle + 0.024),
-                            (self.deck + 0.03, self.deck + 0.052),
-                            v,
-                            self.plate,
-                        )
-                        parts.plate(
-                            m,
-                            (middle - 0.019, middle + 0.019),
-                            (self.deck + 0.034, self.deck + 0.048),
-                            v * 1.001,
-                            shade(self.plate, 0.35),
-                        )
                 for v in ((wide, wide + 0.014), (-wide - 0.014, -wide)):
                     m.box((back + 0.006, back + 0.04), v, (0.036, 0.042), self.frames)
                     m.box((back + 0.006, back + 0.04), v, (0.058, 0.064), self.frames)
@@ -10880,7 +10682,7 @@ class Steam:
                     (c + 0.01, self.deck),
                     0.014,
                     side * (r + 0.006),
-                    self.smokebox,
+                    SMOKEBOX_BLACK,
                 )
         for side in (1.0, -1.0):
             begin = len(m.faces)
@@ -19020,41 +18822,6 @@ def _bilinear(
     )
 
 
-def _lining(
-    m: Model,
-    u: tuple[float, float],
-    z: tuple[float, float],
-    v: float,
-    line: RGB,
-    border: RGB = LINING_BLACK,
-) -> None:
-    """Lining round a panel on both sides, `v` out from the middle: a black border along its
-    edges and a thin coloured line just inside it."""
-    if not keeping_fine():
-        return
-    (u0, u1), (z0, z1) = u, z
-    with m.fine():
-        for side in (v, -v):
-            out = 1.0 if side > 0 else -1.0
-            for layer, inset, width, color in ((1, 0.0, 0.006, border), (2, 0.008, 0.005, line)):
-                at = side + out * layer * parts.LAYER
-                a0, a1, b0, b1 = u0 + inset, u1 - inset, z0 + inset, z1 - inset
-                parts.plate(m, (a0, a1), (b0, b0 + width), at, color)
-                parts.plate(m, (a0, a1), (b1 - width, b1), at, color)
-                parts.plate(m, (a0, a0 + width), (b0, b1), at, color)
-                parts.plate(m, (a1 - width, a1), (b0, b1), at, color)
-
-
-def _ring_band(m: Model, u: float, radius: float, z: float, line: RGB) -> None:
-    """A lined band round a boiler at `u`: a black band with a thin coloured line each side."""
-    if not keeping_fine():
-        return
-    with m.fine():
-        m.cylinder_along((u - 0.007, u + 0.007), radius + 0.0025, z, LINING_BLACK)
-        for at in (u - 0.011, u + 0.011):
-            m.cylinder_along((at - 0.0025, at + 0.0025), radius + 0.002, z, line)
-
-
 def _smokebox_door(
     m: Model, u: float, z: float, radius: float, color: RGB, rim: RGB, strap: RGB
 ) -> None:
@@ -25058,10 +24825,8 @@ class EmpireTender:
 
 @dataclass(frozen=True)
 class Tender:
-    """A tender behind a steam engine on wheels at `wheels`: its sides `top` high, lined in
-    `trim` or up close lined out in `lining`, heaped with its load, or for the first engines a
-    low open wagon with a water barrel on it, or for a streamlined engine cased to match it. A
-    British tender of the 1800s rides on outside frames with springs over the axle boxes."""
+    """A tender behind one of the first steam engines on wheels at `wheels`: its sides `top` high,
+    lined in `trim`, heaped with its load, or a low open wagon with a water barrel on it."""
 
     half: float
     body: RGB
@@ -25069,23 +24834,16 @@ class Tender:
     top: float = 0.22
     trim: RGB | None = BRASS
     barrel: RGB | None = None
-    width: float = 0.085
     wheel: RGB = FRAME
     tyre: RGB = parts.TYRE
     tank: RGB | None = None
     slats: bool = False
-    lining: RGB | None = None
-    frames: RGB = FRAME
-    outside: bool = False
 
     def model(self) -> Model:
         m = Model()
-        h, w, top = self.half, self.width, self.top
-        m.box((-h, h), (-0.07, 0.07), (0.035, 0.06), self.frames)
+        h, w, top = self.half, 0.085, self.top
+        m.box((-h, h), (-0.07, 0.07), (0.035, 0.06), FRAME)
         m.wheels(list(self.wheels), 0.035, self.wheel, 0.075)
-        if self.outside:
-            for v in ((0.088, 0.095), (-0.095, -0.088)):
-                m.box((-h + 0.008, h - 0.008), v, (0.046, 0.068), self.frames)
         if self.slats:
             self._slatted(m)
         else:
@@ -25113,7 +24871,7 @@ class Tender:
     def _finest(self, m: Model) -> None:
         """What shows only at the closest zooms: grab irons at the front corners, a handbrake
         column and a tool box up front, and the brake blocks at the wheels."""
-        h, w, top = self.half, self.width, self.top
+        h, w, top = self.half, 0.085, self.top
         for v in (w + 0.0012, -w - 0.0012):
             parts.bar(m, (h - 0.012, 0.08), (h - 0.012, top - 0.01), 0.004, v, parts.BRIGHT)
         if self.barrel is None and self.tank is None and not self.slats:
@@ -25134,7 +24892,7 @@ class Tender:
     def _slatted(self, m: Model) -> None:
         """An open wagon of the first years: a flat bed with low sides of posts and rails, a
         solid box far out."""
-        h, w, top = self.half, self.width, self.top
+        h, w, top = self.half, 0.085, self.top
         with m.coarse():
             m.box((-h, h), (-w, w), (0.06, top), self.body)
         with m.fine():
@@ -25152,48 +24910,17 @@ class Tender:
                 m.box((u, u + 0.008), (-w, w), (0.08, 0.088), self.body)
 
     def _running_gear(self, m: Model) -> None:
-        """Up close the wheels' spoked faces, and outside frames with axle boxes and springs, or
-        plain axle boxes."""
+        """Up close the wheels' spoked faces and their axle boxes."""
         for u in self.wheels:
             parts.spoked_wheel(m, u, 0.035, 0.075, self.wheel, spokes=8, tyre=self.tyre)
-        if not self.outside:
-            for u in self.wheels:
-                parts.axle_box(m, u, 0.035, 0.088)
-            return
-        if not keeping_fine():
-            return
-        spring = shade(self.frames, 1.6)
-        with m.fine():
-            for side in (0.0952, -0.0952):
-                out = 1.0 if side > 0 else -1.0
-                for u in self.wheels:
-                    m.box(
-                        (u - 0.014, u + 0.014),
-                        tuple(sorted((side, side + out * 0.008))),
-                        (0.024, 0.05),
-                        shade(self.frames, 1.25),
-                    )
-                    parts.plate(
-                        m, (u - 0.04, u + 0.04), (0.052, 0.058), side + out * 0.0086, spring
-                    )
-                    parts.plate(
-                        m, (u - 0.03, u + 0.03), (0.058, 0.062), side + out * 0.0086, spring
-                    )
-                    parts.plate(
-                        m,
-                        (u - 0.004, u + 0.004),
-                        (0.048, 0.064),
-                        side + out * 0.0092,
-                        shade(spring, 0.7),
-                    )
+        for u in self.wheels:
+            parts.axle_box(m, u, 0.035, 0.088)
 
     def _fine(self, m: Model) -> None:
-        """Lining or rivets, steps, the load's lumps, a water hatch, and buffers, a lamp and a
+        """Rivets, steps, the load's lumps, a water hatch, and buffers, a lamp and a
         ladder at the back."""
-        h, w, top = self.half, self.width, self.top
+        h, w, top = self.half, 0.085, self.top
         self._running_gear(m)
-        if self.lining is not None:
-            _lining(m, (-h + 0.014, h - 0.014), (0.072, top - 0.014), w + 0.0006, self.lining)
         parts.rivets(m, (-h, h), top - 0.008, w + 0.0006, shade(self.body, 0.7), 12)
         with m.fine():
             for v in ((w, w + 0.012), (-w - 0.012, -w)):
@@ -54895,17 +54622,13 @@ ENGINES: dict[str, EngineModel] = {
             deck=0.1,
             cab=0.16,
             tanks=0.075,
-            cab_style=CabStyle.CONTINENTAL,
             frames=WHEEL_RED,
             valance=WHEEL_RED,
             cylinder=BLACK_IRON,
             domes=(0.07, -0.05),
             dome=(0.03, 0.062),
             dome_color=BLACK_IRON,
-            valves=Valves.DOME,
             stack=0.13,
-            chimney_style=Stack.STOVEPIPE,
-            lamps=Lamps.CONTINENTAL,
             bell=0.33,
             walschaerts=True,
             trim=(64, 64, 70),
