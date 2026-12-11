@@ -398,7 +398,8 @@ def test_an_engine_of_several_sections_has_each_drawn_behind_it(
 
 
 @pytest.mark.parametrize(
-    "streak", ["hst", "impuls", "suburban_new", "light_unit_new", "modern_unit_new"]
+    "streak",
+    ["hst", "impuls", "suburban_new", "light_unit_new", "modern_unit_new", "diesel_railcar_new"],
 )
 def test_a_set_drawn_ahead_of_the_roster_has_coaches_in_its_own_colours(streak: str) -> None:
     half = car_half(Good.PASSENGERS, GENERATIONS)
@@ -410,7 +411,9 @@ def test_a_set_drawn_ahead_of_the_roster_has_coaches_in_its_own_colours(streak: 
 
 
 @pytest.mark.parametrize("kind", COACH_KINDS)
-@pytest.mark.parametrize("streak", ["suburban_new", "light_unit_new", "modern_unit_new"])
+@pytest.mark.parametrize(
+    "streak", ["suburban_new", "light_unit_new", "modern_unit_new", "diesel_railcar_new"]
+)
 def test_the_coaches_of_a_unit_meet_half_way_between_the_cars(streak: str, kind: str) -> None:
     halves = [car_half(Good.PASSENGERS, generation) for generation in range(4, GENERATIONS + 1)]
 
