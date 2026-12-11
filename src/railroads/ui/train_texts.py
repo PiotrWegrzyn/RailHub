@@ -5,6 +5,7 @@ from railroads.catalogue import (
     engine_range,
     fares_note,
     most_pulled,
+    refuelling,
     running_cost,
     track_needed,
 )
@@ -27,8 +28,9 @@ CARGO_WORTH = (
 
 
 def picker_good(train: Train) -> Good:
-    """The good whose cars the generation picker lists: coaches behind an express."""
-    return Good.PASSENGERS if ENGINES[train.engine].express else Good.COAL
+    """The good whose cars the generation picker lists: coaches behind an engine carrying only
+    passengers and mail."""
+    return Good.PASSENGERS if ENGINES[train.engine].travellers_only else Good.COAL
 
 
 FIRST_TIP = (
@@ -88,7 +90,9 @@ def engines_by_kind(names: list[str]) -> list[tuple[Kind, list[str]]]:
     groups = [
         (
             kind,
-            sorted((n for n in names if ENGINES[n].kind == kind), key=lambda n: -ENGINES[n].year),
+            sorted(
+                (n for n in names if ENGINES[n].kind == kind), key=lambda n: -ENGINES[n].opens[1]
+            ),
         )
         for kind in Kind
     ]
@@ -107,6 +111,9 @@ def engine_summary(engine: Engine) -> str:
         f"Costs {running_cost(engine)} to run, on {engine.fuel.value}",
         f"Range: {engine_range(engine)} between stops",
     ]
+    refuels = refuelling(engine)
+    if refuels is not None:
+        lines.append(f"Takes on fuel at every station in {refuels}")
     lines.append(f"Pulls cars up to generation {engine.top_generation}")
     fares = fares_note(engine)
     if fares is not None:

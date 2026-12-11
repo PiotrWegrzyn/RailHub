@@ -99,13 +99,6 @@ def freight_table() -> list[str]:
     return lines
 
 
-def _on_sale(row: EngineHelp) -> str:
-    if row.sold_until is None:
-        return f"{row.engine.year} on"
-    year, title = row.sold_until
-    return f"{row.engine.year}–{year} (then the {title})"
-
-
 def _opened_by(row: EngineHelp) -> str:
     return row.opened_by
 
@@ -120,7 +113,7 @@ def engine_row(row: EngineHelp) -> str:
     cells = [
         engine.title,
         engine.kind.value,
-        _on_sale(row),
+        str(row.engine.year),
         _opened_by(row),
         engine.power.value,
         f"{engine.kmh:.0f} km/h",
@@ -136,7 +129,7 @@ def engine_row(row: EngineHelp) -> str:
 
 def engines_table() -> list[str]:
     head = (
-        "| Engine | Class | On sale | For sale from | Power | Speed | To full speed | Cars | Price |"
+        "| Engine | Class | First built | For sale from | Power | Speed | To full speed | Cars | Price |"
         " Costs a cell | Range | Drawn after |"
     )
     return [head, "|" + "---|" * 12] + [engine_row(row) for row in engine_help()]

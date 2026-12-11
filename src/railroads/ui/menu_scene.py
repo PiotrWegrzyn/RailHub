@@ -227,13 +227,13 @@ FARM_KINDS = (
 )
 # The share of the cells left as meadow between the farms.
 MEADOWS = 0.25
-# The trains, the newer the further east they run, each setting out in sight: the tank engine of
-# 1837 between the old town and the farms, a Ty2 bringing goods from the old town to the city, a
+# The trains, the newer the further east they run, each setting out in sight: the Prussian T 3 of
+# 1882 between the old town and the farms, a Ty2 bringing goods from the old town to the city, a
 # post-war diesel bringing the farms' goods to the city, a modern diesel between the farms and the
 # city and another on the line under the guideway, and maglevs over it. Each runs an engine picked
 # at random among those of its power and kind that came out in its years.
-TANK = (1837, 1837)
-TY2 = (1939, 1939)
+TANK = (1882, 1882)
+TY2 = (1942, 1942)
 DIESEL = (1945, 1975)
 MODERN = (1985, 2010)
 # The view: as close as the map's zoom levels go while showing SHOWN_COLS cells across, with the
@@ -254,7 +254,7 @@ IN_VIEW = 0.6
 # parked along them.
 YEAR = 2000
 PEOPLE = (Good.PASSENGERS,)
-PASSENGER_KINDS = (Kind.PIONEER, Kind.LIGHT, Kind.GENERAL, Kind.EXPRESS)
+PASSENGER_KINDS = (Kind.PIONEER, Kind.LIGHT, Kind.REGIONAL, Kind.GENERAL, Kind.EXPRESS)
 GOODS_KINDS = (Kind.GENERAL, Kind.HEAVY)
 FARM_GOODS = (Good.WHEAT, Good.CATTLE, Good.POTATOES, Good.MILK, Good.WOOL, Good.APPLES)
 # How long each frame spends putting the layout together before it first shows, and how long it
@@ -416,15 +416,11 @@ def _sow_farms(constructions: Constructions, rng: random.Random) -> None:
 def _engines(
     power: Power, kinds: tuple[Kind, ...], years: tuple[int, int]
 ) -> Callable[[Engine], bool]:
-    """Whether an engine is of the power and one of the kinds, out in the years, and pulls cars
-    rather than being a railcar but for passengers."""
+    """Whether an engine is of the power and one of the kinds, out in the years."""
 
     def fits(engine: Engine) -> bool:
         return (
-            engine.power == power
-            and engine.kind in kinds
-            and years[0] <= engine.year <= years[1]
-            and (not engine.railcar or Kind.LIGHT in kinds)
+            engine.power == power and engine.kind in kinds and years[0] <= engine.year <= years[1]
         )
 
     return fits

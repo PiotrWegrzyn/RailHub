@@ -1,7 +1,11 @@
+import copy
+
+import numpy as np
+
 from builders import flat_map, joined_stations
 from railroads.sim.constructions import Building, BuildingKind, Constructions, Facility, Track
 from railroads.sim.routes import add_facility
-from railroads.ui.pixel.town_fillers import cell_sixths, people_of
+from railroads.ui.pixel.town_fillers import cell_sixths, people_of, town_grids
 
 WORKS = (5, 5)
 STATION, SHED = (6, 3), (6, 2)
@@ -113,3 +117,25 @@ def test_a_business_counts_as_many_people_as_a_works_of_as_many_points() -> None
     people = people_of(business), people_of(works)
 
     assert people[0] == people[1] > 0
+
+
+def test_a_town_changed_bit_by_bit_is_laid_out_as_one_built_at_once() -> None:
+    growth, _ = joined_stations()
+    constructions = growth.constructions
+    grid = constructions.tile_map.grid
+    cells = [cell for cell in grid.within(WORKS, 2) if constructions.space_left(cell) == 6]
+    kinds = (BuildingKind.TENEMENT, BuildingKind.FARM, BuildingKind.HOUSE, BuildingKind.REFINERY)
+    for at, cell in enumerate(cells):
+        constructions.build(Building(cell, kinds[at % len(kinds)]))
+        cell_sixths(constructions)
+    for cell in cells[::3]:
+        constructions.remove(constructions.buildings_at(cell)[0])
+        cell_sixths(constructions)
+    fresh = copy.deepcopy(constructions)
+
+    kept, anew = cell_sixths(constructions), cell_sixths(fresh)
+    grids, grids_anew = town_grids(constructions), town_grids(fresh)
+
+    assert list(kept.items()) == list(anew.items())
+    for name in ("people", "townish", "used", "railway"):
+        assert np.array_equal(getattr(grids, name), getattr(grids_anew, name))

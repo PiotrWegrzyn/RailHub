@@ -269,6 +269,10 @@ class Trade:
     # their trains, never to hand out.
     owned_reserved: Mapping[Cell, Mapping[Good, float]] = field(default_factory=dict)
 
+    def big_parts(self) -> list[object]:
+        """What of the trade takes longest to pickle (railroads.sim.game.Game.big_parts)."""
+        return [self.needed, self.could_make, self.goods_got, self.goods_gave, self.goods_left]
+
     def done(self, kinds: tuple[BuildingKind, ...]) -> FloatArray:
         return sum(
             (self.got[k] + self.gave[k] for k in kinds if k in self.got),
