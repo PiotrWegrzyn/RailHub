@@ -441,6 +441,9 @@ The ideas every change to the game should follow.
 - Orchards and plantations are planted with models of what they grow, in even rows inside their
   fence with their farmstead in view behind them: fruit trees, date palms, bananas, vines on their
   trellis, hops on their poles.
+- A farm's wheat is a model too: ripe, as tall as the people reaping it, sown in rows inside the
+  fence up to the banks of any river through it. In some fields the harvest has begun and the
+  sheaves stand in stooks on the stubble.
 - A desert is sand with something on it here and there, as on a layout: bushes, dry grass,
   boulders, a lone acacia, and palms by the water.
 - Every kind of building is recognisable at a glance from a middle zoom and never looks like a
@@ -466,7 +469,8 @@ The ideas every change to the game should follow.
   the tier of what it makes. Homes show theirs in their roofs: grey and green houses, blue
   tenements, purple blocks of flats and gold skyscrapers.
 - Every building stands on the ground and inside its cell: nothing floats or sticks out of its hex.
-- Fields and farms blend into the colour of the land under them.
+- The other crops in rows keep inside their fence as well and blend into the colour of the land
+  under them.
 - Trains, trees and buildings are realistic, like 3D models on a layout, never toys, with as much
   detail as can be drawn.
 - A station looks its level and matches the other buildings.

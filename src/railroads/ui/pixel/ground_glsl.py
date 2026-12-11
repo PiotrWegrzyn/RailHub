@@ -1044,16 +1044,13 @@ vec4 plant(vec2 p, ivec2 pixel, vec4 at, int grove, float fade) {
 # Fields, groves and the ground round buildings, as Ground.fields and Ground.yards paint them,
 # `k` pixels to an art pixel: the plots near the chunk in `plots`, a column each holding its cell
 # (row, column), the cell's middle on the plane, which way it faces, how wide it spreads and its
-# kind (its place in FIELD_KINDS); the buildings in `yards`, where each stands in the picture,
+# kind (its place in PAINTED_FIELDS); the buildings in `yards`, where each stands in the picture,
 # how far its yard reaches and which kind of yard it is.
 # Crops sown in rows (Ground._sow), which DRESS works out at every pixel of a chunk so their rows
 # stay sharp however far a close view blows the chunk up: their tables and `sow`.
 SOWING = """const vec3 CROP_PLANT[@CROP_COUNT@] = vec3[@CROP_COUNT@](@CROP_PLANT@);
 const vec3 CROP_SOIL[@CROP_COUNT@] = vec3[@CROP_COUNT@](@CROP_SOIL@);
 const vec2 FIELD_MIDDLES[@EDGES@] = vec2[@EDGES@](@FIELD_MIDDLES@);
-const vec3 CROP_CIRCLES[@CIRCLE_COUNT@] = vec3[@CIRCLE_COUNT@](@CROP_CIRCLES@);
-const vec3 CROP_PATHS[@PATH_COUNT@] = vec3[@PATH_COUNT@](@CROP_PATHS@);
-
 const int CROP_LOOK[@CROP_COUNT@] = int[@CROP_COUNT@](@CROP_LOOK@);
 const float PI = 3.141592653589793;
 
@@ -1231,42 +1228,6 @@ float swirl(float t, float side) {
     return 0.5 + 0.5 * sin(turn * @SWIRL_SPOKES@ + length(vec2(t, side)) * @SWIRL_TWIST@);
 }
 
-// Which way the path through a farm's crop circles runs (ground.circles_path).
-vec2 circles_path(int row, int col, vec2 middle) {
-    vec2 across = vec2(-middle.y, middle.x) / length(middle);
-    float turn = (table_hash(row, col, @EGG_PATH_SEED@) - 0.5) * 2.0 * @CIRCLES_TURN@;
-    float c = cos(turn), s = sin(turn);
-    return vec2(across.x * c - across.y * s, across.x * s + across.y * c);
-}
-
-// Whether crop circles flatten the wheat at `d` from a field's middle, and how its stalks lie
-// there (ground.crop_circles).
-vec2 crop_circles(vec2 d, vec2 path) {
-    float along = dot(d, path);
-    float side = d.y * path.x - d.x * path.y;
-    for (int i = 0; i < @CIRCLE_COUNT@; i++) {
-        vec3 circle = CROP_CIRCLES[i];
-        float t = along - circle.x;
-        float r = length(vec2(t, side));
-        if (r >= circle.y && r < circle.z) return vec2(1.0, swirl(t, side));
-    }
-    for (int i = 0; i < @PATH_COUNT@; i++) {
-        vec3 way = CROP_PATHS[i];
-        if (abs(side) < way.z && along >= way.x && along <= way.y) {
-            return vec2(1.0, 0.5 + 0.5 * sin(side * @COMBED@));
-        }
-    }
-    return vec2(0.0);
-}
-
-// Wheat flattened into crop circles (ground._flatten_circles).
-vec3 flatten_circles(vec3 sown, vec2 d, vec2 path) {
-    vec2 pressed = crop_circles(d, path);
-    if (pressed.x == 0.0) return sown;
-    bool lit = crop_circles(d + @TOWARDS_LIGHT@ * @FLAT_SHADOW@, path).x > 0.0;
-    return @FLAT_WHEAT@ * ((0.86 + 0.2 * pressed.y) * (lit ? 1.0 : 0.76));
-}
-
 // Maize pressed flat in a disc under a flying saucer (ground._press_maize).
 vec3 press_maize(vec3 sown, vec2 d, float w) {
     float ahead = length(d + vec2(0.0, @MAIZE_HIGH@));
@@ -1283,8 +1244,8 @@ vec3 press_maize(vec3 sown, vec2 d, float w) {
     return sown;
 }
 
-// A field of crops in rows (Ground._sow): wheat on a farm (`crop` below 0), or another crop;
-// one wheat or maize field in EASTER_EGG_ODDS holds its surprise in its open middle.
+// A field of crops in rows (Ground._sow); one of maize in EASTER_EGG_ODDS holds its surprise in its
+// open middle.
 vec3 sow(vec2 p, vec2 q, ivec2 pixel, vec4 at, int crop) {
     int pick = int(at.x) * 7 + int(at.y) * 13;
     vec2 off = p - at.zw;
@@ -1295,26 +1256,14 @@ vec3 sow(vec2 p, vec2 q, ivec2 pixel, vec4 at, int crop) {
     float line = floor(u);
     float fu = u - line;
     vec3 sown;
-    if (crop < 0) {
-        vec3 base = mod(line, 2.0) == 0.0 ? @WHEAT@ : @WHEAT_DARK@;
-        sown = mix(base, @WHEAT_LIGHT@, 0.9 * (1.0 - smoothstep(0.0, 0.35, fu)));
-        sown = mix(sown, @WHEAT_DARK@ * 0.8, smoothstep(0.75, 1.0, fu));
-        float stalks = table_hash(int(floor(w * 40.0)), int(line), 73) - 0.5;
-        sown *= 1.0 + 0.1 * stalks + 0.1 * grain;
-        if (table_hash(pixel.x, pixel.y, 72) > 0.8 && fu > 0.25 && fu < 0.8) {
-            sown = mix(sown, @WHEAT_EARS@, 0.6);
-        }
-    } else if (crop == @MAIZE@) {
+    if (crop == @MAIZE@) {
         sown = maize(fu, line, w, pixel, true) * (1.0 + 0.12 * grain);
     } else {
         sown = crop_look(p, q, fu, line, w, pixel, grain, crop);
     }
     int row = int(at.x), col = int(at.y);
-    if ((crop < 0 || crop == @MAIZE@) && table_hash(row, col, @EGG_SEED@) > @EGG_FROM@) {
-        vec2 middle = FIELD_MIDDLES[pick % @EDGES@];
-        vec2 d = off - middle;
-        sown = crop < 0 ? flatten_circles(sown, d, circles_path(row, col, middle))
-                        : press_maize(sown, d, w);
+    if (crop == @MAIZE@ && table_hash(row, col, @EGG_SEED@) > @EGG_FROM@) {
+        sown = press_maize(sown, off - FIELD_MIDDLES[pick % @EDGES@], w);
     }
     float grey = (sown.r + sown.g + sown.b) / 3.0;
     return grey + (sown - grey) * @FIELD_SATURATION@;
@@ -1512,9 +1461,10 @@ const vec3 YARD_COLOURS[@YARD_COUNT@] = vec3[@YARD_COUNT@](@YARD_COLOURS@);
 bool in_plot(vec2 p, vec4 at, vec4 shape) {
     if (clamp(cell_at(p), ivec2(0), cells_size - 1) != ivec2(int(at.y), int(at.x))) return false;
     vec2 off = p - at.zw;
-    if (int(shape.w) < @GROVES_FROM@
-        && dot(off, FARM_WAYS[(int(at.x) * 7 + int(at.y) * 13) % @EDGES@]) > @HEADLAND_FROM@) {
-        return false;
+    if (int(shape.w) < @GROVES_FROM@) {
+        vec2 way = FARM_WAYS[(int(at.x) * 7 + int(at.y) * 13) % @EDGES@];
+        float aslant = max(abs(dot(off, @HEX_SIDE@)), abs(dot(off, @HEX_OTHER_SIDE@)));
+        if (max(abs(off.x), aslant) > @CROPS_REACH@ || dot(off, way) > @HEADLAND_FROM@) return false;
     }
     return shape.x * off.x + shape.y * off.y >= shape.z * length(off);
 }
@@ -1878,7 +1828,7 @@ vec4 under_grove(vec2 at, vec4 shown, out vec4 paved) {
     ivec2 pixel = ivec2(floor(q * float(@FINE@)));
     ivec2 screen = ivec2(floor(q * float(k * times)));
     vec4 laid = kind >= @GROVES_FROM@ ? plant(p, pixel, plot, kind - @GROVES_FROM@, fade)
-                                      : vec4(sow(p, q, screen, plot, kind - 1), fade);
+                                      : vec4(sow(p, q, screen, plot, kind), fade);
     vec3 colour = clamp(laid.rgb * here.rgb, 0.0, 255.0) / 255.0;
     return shown + vec4(colour * laid.a, laid.a) * (1.0 - shown.a);
 }
@@ -2216,7 +2166,8 @@ def _fields_names() -> dict[str, str]:
         "STRIP_TO": glsl_number(palette.STRIP / 2 + 0.12),
         "HEX_SIDE": _vec2((0.5, math.sqrt(3) / 2)),
         "HEX_OTHER_SIDE": _vec2((-0.5, math.sqrt(3) / 2)),
-        "GROVES_FROM": str(1 + len(cpu.CROP_ROWS)),
+        "GROVES_FROM": str(len(cpu.CROP_ROWS)),
+        "CROPS_REACH": glsl_number(palette.CROPS_REACH),
         "YARD_COUNT": str(len(yards)),
         "CLEARING_DEPTH": glsl_number(cpu.CLEARING_DEPTH),
         "YARD_COLOURS": ", ".join(_vec3(colour) for colour in cpu.YARD_COLOURS.values()),
@@ -2236,10 +2187,6 @@ def _fields_names() -> dict[str, str]:
         "N_FRAY": _noise(cpu.FIELD_FRAY_SIZE, 74),
         "FIELD_STRIPES": glsl_number(cpu.FIELD_STRIPES),
         "FIELD_SATURATION": glsl_number(cpu.FIELD_SATURATION),
-        "WHEAT": _vec3(cpu.WHEAT),
-        "WHEAT_DARK": _vec3(cpu.WHEAT_DARK),
-        "WHEAT_LIGHT": _vec3(cpu.WHEAT_LIGHT),
-        "WHEAT_EARS": _vec3(cpu.WHEAT_EARS),
         "MAIZE": str(list(cpu.CROP_ROWS).index(BuildingKind.MAIZE_FIELD)),
         "MAIZE_PLANTS": glsl_number(cpu.MAIZE_PLANTS),
         "MAIZE_TOP": _vec3(cpu.MAIZE_TOP),
@@ -2279,23 +2226,10 @@ def _fields_names() -> dict[str, str]:
         "CLUMP_ROUND": glsl_number(cpu.CLUMP_ROUND),
         "N_RUFFLE": _noise(cpu.CLUMP_RUFFLE, 91),
         "EGG_SEED": str(building_spots.EASTER_EGG_SEED),
-        "EGG_PATH_SEED": str(building_spots.EASTER_EGG_SEED + 1),
         "EGG_FROM": glsl_number(1 - 1 / building_spots.EASTER_EGG_ODDS),
-        "CIRCLE_COUNT": str(len(cpu.CROP_CIRCLES)),
-        "CROP_CIRCLES": ", ".join(
-            f"vec3({', '.join(glsl_number(v) for v in circle)})" for circle in cpu.CROP_CIRCLES
-        ),
-        "PATH_COUNT": str(len(cpu.CROP_PATHS)),
-        "CROP_PATHS": ", ".join(
-            f"vec3({', '.join(glsl_number(v) for v in path)})" for path in cpu.CROP_PATHS
-        ),
-        "CIRCLES_TURN": glsl_number(cpu.CIRCLES_TURN),
         "SWIRL_SPOKES": glsl_number(cpu.SWIRL_SPOKES),
         "SWIRL_TWIST": glsl_number(cpu.SWIRL_TWIST),
-        "COMBED": glsl_number(cpu.SWIRL_TWIST * 4),
         "TOWARDS_LIGHT": _vec2(cpu.TOWARDS_LIGHT),
-        "FLAT_SHADOW": glsl_number(cpu.FLAT_SHADOW),
-        "FLAT_WHEAT": _vec3(cpu.FLAT_WHEAT),
         "SAUCER_CIRCLE": glsl_number(cpu.SAUCER_CIRCLE),
         "MAIZE_HIGH": glsl_number(cpu.MAIZE_HIGH),
         "FLAT_MAIZE": _vec3(cpu.FLAT_MAIZE),

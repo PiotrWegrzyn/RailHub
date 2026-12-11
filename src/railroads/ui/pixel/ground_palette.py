@@ -81,7 +81,7 @@ FIELD_STRIPES = 9
 # Which ways a field's rows and a grove's trees run on the ground, in radians: along one of the
 # two edges of the hex that meet behind the field, in step with the farmstead's wings there.
 ROW_TURNS = (math.pi / 6, 5 * math.pi / 6)
-# Crops other than wheat and maize grow along each stripe in FIELD_CLUMPS clumps a stripe's length,
+# Crops other than maize grow along each stripe in FIELD_CLUMPS clumps a stripe's length,
 # each a round mass of leaves CLUMP_ROUND times as long along the row as it is across it, its rim
 # ruffled by noise over CLUMP_RUFFLE cells.
 FIELD_CLUMPS = 7.0
@@ -197,7 +197,13 @@ PADDY_SKY_SCALE = 0.05
 FLAX_STEM_SCALE = 0.01
 
 
-FIELD_KINDS = (BuildingKind.FARM, *CROP_ROWS, *GROVES)
+# What fills its cell with a field, its farmstead standing at the back of it: farms, whose wheat is a
+# model standing on the ground (railroads.ui.pixel.wheat), and what the ground paints, crops in rows
+# and the floor of groves. Crops fill the fence round their cell, out to CROPS_REACH cells from its
+# middle towards each edge (railroads.ui.pixel.art.fences.FENCE_INSET).
+PAINTED_FIELDS = (*CROP_ROWS, *GROVES)
+FIELD_KINDS = (BuildingKind.FARM, *PAINTED_FIELDS)
+CROPS_REACH = 0.415
 
 
 # The colour of each deposit's ore, in the order of Deposit, shown in the rocks marking it.
@@ -279,42 +285,19 @@ WARP_FINE = 0.12
 WARP_BROAD = 0.3
 
 
-# Farms grow wheat, which is what they make; other crops grow in rows (CROP_ROWS) over soil.
+# The soil crops grow over in their rows (CROP_ROWS).
 SOIL = np.array((128, 88, 54), dtype=np.float32)
 SOIL_DARK = np.array((100, 68, 42), dtype=np.float32)
-WHEAT = np.array((218, 184, 86), dtype=np.float32)
-WHEAT_DARK = np.array((200, 166, 72), dtype=np.float32)
-WHEAT_LIGHT = np.array((238, 210, 116), dtype=np.float32)
-WHEAT_EARS = np.array((170, 134, 54), dtype=np.float32)
-# One farm in EASTER_EGG_ODDS (railroads.ui.building_spots) has crop circles flattened into the
-# wheat round the open middle of its field: circles and rings, each (how far along a path through
-# the middle its own middle lies, its inside radius, its outside radius), joined by paths (from,
-# to, half width) along it, in cells, the path turned from straight across the field by up to
-# CIRCLES_TURN radians either way from farm to farm. The flattened wheat is paler, its stalks
-# swirled round each circle's middle in SWIRL_SPOKES streaks twisting SWIRL_TWIST radians a cell
-# out and combed along each path, and the wheat standing round it casts a shadow FLAT_SHADOW
-# cells into it on the side towards the light.
-CROP_CIRCLES = (
-    (0.0, 0.0, 0.11),
-    (0.0, 0.15, 0.18),
-    (0.29, 0.0, 0.05),
-    (0.4, 0.0, 0.03),
-    (-0.31, 0.0, 0.016),
-    (-0.31, 0.034, 0.054),
-)
-CROP_PATHS = ((0.1, 0.4, 0.016), (-0.31, -0.1, 0.016))
-CIRCLES_TURN = 0.4
-FLAT_WHEAT = np.array((248, 234, 178), dtype=np.float32)
-SWIRL_SPOKES = 14
-SWIRL_TWIST = 120.0
-FLAT_SHADOW = 0.016
-# In one maize field in EASTER_EGG_ODDS a flying saucer hovers over its open middle and has
-# pressed a disc of maize SAUCER_CIRCLE cells in radius flat, swirled like crop circles. The maize
+# In one maize field in EASTER_EGG_ODDS (railroads.ui.building_spots) a flying saucer hovers over its
+# open middle and has pressed a disc of maize SAUCER_CIRCLE cells in radius flat, its stalks swirled
+# round the middle in SWIRL_SPOKES streaks twisting SWIRL_TWIST radians a cell out. The maize
 # standing round it is MAIZE_HIGH cells tall as it shows on the ground: its side shows behind the
 # disc and its tops hide the front of it.
 SAUCER_CIRCLE = 0.18
 FLAT_MAIZE = np.array((192, 188, 106), dtype=np.float32)
 MAIZE_HIGH = 0.08
+SWIRL_SPOKES = 14
+SWIRL_TWIST = 120.0
 # Fields are ploughed into the ground rather than laid on it: their colours are
 # FIELD_SATURATION as strong, and they fade into the grass over FIELD_FEATHER art pixels at an
 # edge frayed by noise FIELD_FRAY art pixels deep over FIELD_FRAY_SIZE cells. A grove's own

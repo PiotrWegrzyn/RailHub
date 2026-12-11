@@ -52,6 +52,7 @@ from railroads.ui.pixel.relief import (
 from railroads.ui.pixel.scenery import Scenery, lone_trees, pictures_of
 from railroads.ui.pixel.sheet import FINE, FINEST, ByteSheet, SpriteSheet
 from railroads.ui.pixel.track_art import TrackArt, no_track
+from railroads.ui.pixel.wheat import FIELD_REACH, WheatSprites, wheat_in
 from railroads.ui.pixel.woods import TREE_TALL, TREE_WIDE, tree_looks, trees_in
 
 # How far in art pixels a sprite can reach from where it stands.
@@ -190,11 +191,12 @@ class PixelWorld:
         yield
         self._shade_trees()
         # The sprites of the trees of the woods (railroads.ui.pixel.woods), the plants of groves
-        # (railroads.ui.pixel.groves) and what stands about dry lands (railroads.ui.pixel.drylands),
-        # and what stands in the chunks drawn lately, they among it (scenery_in), with the scenery
-        # it is of.
+        # (railroads.ui.pixel.groves), the wheat of farms (railroads.ui.pixel.wheat) and what stands
+        # about dry lands (railroads.ui.pixel.drylands), and what stands in the chunks drawn lately,
+        # they among it (scenery_in), with the scenery it is of.
         self._tree_looks = tree_looks(sheet)
         self._grove_looks = grove_looks(sheet)
+        self._wheat = WheatSprites.of(sheet)
         self._dry_looks = dry_looks(sheet)
         self._stood: dict[tuple[int, int], tuple[Scenery, Scenery]] = {}
         # Every piece of track, kept until track or stations change.
@@ -297,8 +299,9 @@ class PixelWorld:
 
     def scenery_in(self, chunk_x: int, chunk_y: int) -> Scenery:
         """Everything standing in a chunk or reaching into it, back to front, the trees of its
-        woods, orchards and plantations and the bushes of its deserts among it: worked out the
-        first time the chunk is drawn and kept until what stands on the map changes."""
+        woods, orchards and plantations, the wheat of its farms and the bushes of its deserts among
+        it: worked out the first time the chunk is drawn and kept until what stands on the map
+        changes."""
         kept = self._stood.get((chunk_x, chunk_y))
         if kept is not None and kept[0] is self.scenery:
             return kept[1]
@@ -320,6 +323,14 @@ class PixelWorld:
             CHUNK + 2 * GROVE_REACH,
             CHUNK + below + 2 * GROVE_REACH,
         )
+        wheat = wheat_in(
+            self.ground,
+            self._wheat,
+            left - FIELD_REACH,
+            top - FIELD_REACH,
+            CHUNK + 2 * FIELD_REACH,
+            CHUNK + below + 2 * FIELD_REACH,
+        )
         dry = dry_land_in(
             self.ground,
             self._dry_looks,
@@ -328,10 +339,9 @@ class PixelWorld:
             CHUNK + 2 * DRY_WIDE,
             CHUNK + below + DRY_WIDE + DRY_TALL,
         )
-        near = self.scenery.near(left, top, CHUNK, CHUNK, SPRITE_REACH)
-        for stand in (trees, planted, dry):
-            near = near.among(stand, self.tile_map, self.projection, self.elevation)
-        stood = near
+        stood = self.scenery.near(left, top, CHUNK, CHUNK, SPRITE_REACH)
+        for stand, under in ((trees, False), (planted, False), (wheat, True), (dry, False)):
+            stood = stood.among(stand, self.tile_map, self.projection, self.elevation, under)
         self._stood.pop((chunk_x, chunk_y), None)
         while len(self._stood) >= STOOD_KEPT:
             del self._stood[next(iter(self._stood))]
