@@ -234,8 +234,8 @@ def _engine_lines() -> str:
 
 ENGINES_NOTE = (
     "An engine is sold once its supply tile reaches its level on the supply and demand boards (Y),"
-    f" until a newer one of its line comes. {_engine_lines().capitalize()}. Engines are drawn"
-    " after real ones, linked to their Wikipedia pages."
+    f" and stays for sale. {_engine_lines().capitalize()}. Engines are real ones, linked to their"
+    " Wikipedia pages."
 )
 GOODS_NOTE = (
     f"A good's freight is what carrying a unit of it earns: {FREIGHT_SHARE:.0%} of its market"
@@ -517,8 +517,6 @@ def _draw_paragraphs(paragraphs: tuple[str, ...]) -> None:
 
 def _draw_built(row: EngineHelp) -> None:
     imgui.text(str(row.engine.year))
-    if row.replaced_by is not None:
-        tip(f"Sold until the {row.replaced_by} can be bought")
 
 
 def _draw_opened_by(row: EngineHelp) -> None:

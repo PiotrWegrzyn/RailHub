@@ -275,7 +275,7 @@ class TrainsWindow:
         self.open = still_open
         bought = self.buy.draw(
             railway,
-            engines_by_kind(railway.engines()),
+            engines_by_kind(railway.newest_engines()),
             all_engines(),
             engine_summary,
             picture,

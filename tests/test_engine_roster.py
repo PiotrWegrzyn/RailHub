@@ -79,14 +79,14 @@ def test_the_first_engine_on_rails_is_the_only_one_for_sale_in_1804() -> None:
     assert ENGINES["penydarren"].cars == 1
 
 
-def test_in_1850_only_a_cheap_small_engine_and_the_planet_are_for_sale() -> None:
+def test_in_1850_the_planet_and_a_cheaper_smaller_engine_are_shown_first() -> None:
     railway = line()
     railway.year = 1850
 
-    engines = railway.engines()
+    engines = railway.newest_engines()
     tank, planet = ENGINES["novelty"], ENGINES["planet"]
 
-    assert sorted(engines) == ["novelty", "planet"]
+    assert {"novelty", "planet"} <= set(engines)
     assert (tank.cars, planet.cars) == (2, 3)
     assert tank.price < planet.price
     assert tank.speed < planet.speed
@@ -111,23 +111,27 @@ def test_the_specialised_classes_come_within_fifteen_years_of_1850() -> None:
     assert {"dx_goods", "stirling"} <= engines[1]
 
 
-def test_a_newer_engine_of_the_same_line_takes_the_older_ones_place_on_sale() -> None:
+def test_an_older_engine_stays_for_sale_but_only_the_two_newest_of_a_line_are_shown_first() -> None:
     railway = line()
-    railway.year = 1870
+    railway.year = opened_in("sierra3")
 
-    engines = railway.engines()
+    newest, every = railway.newest_engines(), railway.engines()
 
-    assert "general" in engines
-    assert "planet" not in engines
+    general = [name for name in newest if ENGINES[name].line == Kind.GENERAL]
+    assert general == ["general", "sierra3"]
+    assert {"planet", "lion"} <= set(every)
+    assert railway.buy("planet") is not None
 
 
-def test_an_electric_does_not_end_the_sale_of_the_engine_it_would_replace() -> None:
+def test_electrics_do_not_push_engines_burning_fuel_out_of_the_newest() -> None:
     railway = line()
-    railway.year = opened_in("ae36")
+    railway.year = opened_in("e60")
 
-    engines = railway.engines()
+    newest = railway.newest_engines()
 
-    assert {"flying_scotsman", "ae36"} <= set(engines)
+    general = {name for name in newest if ENGINES[name].line == Kind.GENERAL}
+    assert len([name for name in general if ENGINES[name].electric]) == 2
+    assert len([name for name in general if not ENGINES[name].electric]) == 2
 
 
 def test_every_engine_is_opened_by_a_supply_tile_level() -> None:
@@ -834,7 +838,7 @@ def test_a_gas_turbine_runs_on_heavy_oil_over_plain_track() -> None:
 def test_a_newer_engine_is_one_opened_by_a_higher_level_not_one_built_later() -> None:
     older, newer = ENGINES["ty2"], ENGINES["big_boy"]
 
-    replaced = newer.replaces(older), older.replaces(newer)
+    replaced = newer.outdates(older), older.outdates(newer)
 
     assert newer.year < older.year
     assert replaced == (True, False)

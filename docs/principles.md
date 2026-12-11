@@ -305,13 +305,15 @@ The ideas every change to the game should follow.
   to the game. Where real numbers and a steady order disagree, the order of sale wins.
 - Each generation and kind of engine is a trade-off with strengths and weaknesses; no option is
   pointless.
+- Once open, an engine stays for sale. The player is shown first the two newest of each line, on
+  plain track and on wires.
 - Every engine costs what it is worth by one formula, not by its generation: $5 a point of power,
   rounded to whole thousands, or whole five hundreds under $10,000. Its power is the mean of three
   figures, each against the Planet's, times the Planet's 2,189: its economy, its pull in tonnes times
   one plus 0.3 of the natural log of one plus its cars, over what a cell costs it; its work, its pull
   times the mean of its top speed and its speed pulling all it can; and its quickness, that mean
   speed times a little more for a long range and for getting up to speed soon.
-- An engine should be no cheaper than the one it takes over from on the same fuel, and the price never
+- An engine should be no cheaper than the one before it on the same fuel, and the price never
   jumps far from one to the next. This is tuned by hand, not checked by a test.
 - Every engine costs a set amount to run a cell, the same loaded or empty and in every year: no
   fuel market and no fuel bought at stations. What it runs on, coal, wood, diesel fuel, heavy oil or

@@ -1277,9 +1277,11 @@ class MapView:
         return self._trains
 
     def _picture_engines(self) -> None:
-        """Has the engines the player runs or can buy pictured before a window shows them."""
+        """Has the engines the player runs or is shown first pictured before a window shows them."""
         railway = self.railway
-        engines = dict.fromkeys([train.engine for train in railway.trains] + railway.engines())
+        engines = dict.fromkeys(
+            [train.engine for train in railway.trains] + railway.newest_engines()
+        )
         density = max(1, round(imgui.get_io().display_framebuffer_scale.x))
         self._engine_pictures.draw_ahead(engines, density)
 

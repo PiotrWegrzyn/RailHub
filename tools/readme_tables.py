@@ -115,7 +115,6 @@ def engine_row(row: EngineHelp) -> str:
         engine.kind.value,
         str(row.engine.year),
         _opened_by(row),
-        row.replaced_by or "-",
         engine.power.value,
         f"{engine.kmh:.0f} km/h",
         f"{engine.pickup:g} s",
@@ -130,10 +129,10 @@ def engine_row(row: EngineHelp) -> str:
 
 def engines_table() -> list[str]:
     head = (
-        "| Engine | Class | First built | For sale from | Until | Power | Speed | To full speed | Cars | Price |"
+        "| Engine | Class | First built | For sale from | Power | Speed | To full speed | Cars | Price |"
         " Costs a cell | Range | Drawn after |"
     )
-    return [head, "|" + "---|" * 13] + [engine_row(row) for row in engine_help()]
+    return [head, "|" + "---|" * 12] + [engine_row(row) for row in engine_help()]
 
 
 def ports_table() -> list[str]:

@@ -682,18 +682,10 @@ def test_a_car_given_its_own_good_again_is_still_a_car_of_it_that_a_click_takes_
     assert stops[0].cars == []
 
 
-def test_an_engine_off_sale_says_what_opens_it_or_what_replaced_it() -> None:
-    _, railway = joined_stations()
-    railway.year = 1950
-    on_sale = set(railway.engines())
-    locked = next(name for name in ENGINES if not railway.engine_open(name))
-    gone = next(name for name in ENGINES if railway.engine_open(name) and name not in on_sale)
+def test_an_engine_off_sale_says_what_opens_it() -> None:
+    text = buy_train.off_sale("gtel")
 
-    locked_text = buy_train.off_sale(railway, locked)
-    gone_text = buy_train.off_sale(railway, gone)
-
-    assert "On sale from" in locked_text
-    assert "Replaced by" in gone_text
+    assert "On sale from Oil and fuel supply 26" in text
 
 
 def test_a_frame_draws_one_new_small_picture_once_its_time_is_up(

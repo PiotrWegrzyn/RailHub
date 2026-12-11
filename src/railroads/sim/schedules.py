@@ -361,7 +361,7 @@ class Schedules:
             biggest = self.biggest_engine(schedule)
             if not ENGINES[biggest].tank:
                 return []
-            others = sorted(self._railway.engines(), key=lambda name: ENGINES[name].tank)
+            others = sorted(self._railway.newest_engines(), key=lambda name: ENGINES[name].tank)
             engines = [biggest, *others]
         else:
             engines = sorted((train.engine for train in trains), key=lambda e: ENGINES[e].tank)

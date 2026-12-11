@@ -299,11 +299,11 @@ def test_maglev_track_is_laid_once_it_opens() -> None:
     assert all(piece.maglev for piece in game.constructions.track())
 
 
-def test_a_maglev_does_not_end_the_sale_of_the_fastest_electric() -> None:
+def test_a_maglev_does_not_push_the_fastest_electric_out_of_the_newest() -> None:
     railway = two_lines()
     railway.year = 2040
 
-    engines = railway.engines()
+    engines = railway.newest_engines()
 
     assert {"transrapid", "tgv"} <= set(engines)
 

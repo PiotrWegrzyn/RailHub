@@ -479,8 +479,7 @@ class Engine:
     """An engine model: the year it was first built in history, how fast it runs against the
     Planet, how many cars it pulls (an express's coaches, without its dining car), what it costs,
     the supply tile and level that open it for sale, what it is for and what drives it. Electric
-    engines run only on electrified track. Once a newer engine of its line can be bought, it is
-    no longer sold (railroads.sim.railway.Railway.engines)."""
+    engines run only on electrified track. Once open, an engine stays for sale."""
 
     title: str
     year: int
@@ -555,10 +554,9 @@ class Engine:
         """The line of engines it belongs to: pioneers lead up to the Planet's."""
         return Kind.GENERAL if self.kind == Kind.PIONEER else self.kind
 
-    def replaces(self, older: Engine) -> bool:
-        """Whether it takes an older engine's place on sale: a newer one of the same line that
-        runs on the same track, so an electric never ends the sale of a steam or diesel engine,
-        nor a maglev that of anything on rails."""
+    def outdates(self, older: Engine) -> bool:
+        """Whether it is a newer engine of the same line that runs on the same track: an electric
+        outdates no steam or diesel engine, nor a maglev anything on rails."""
         return (
             self.line == older.line
             and self.electric == older.electric
@@ -1245,7 +1243,7 @@ ENGINES: dict[str, Engine] = {
         65 / KMH_PER_SPEED,
         6,
         31_000.0,
-        (Tile.COAL, 16),
+        (Tile.COAL, 15),
         H,
         pickup=42.0,
         tank=40.0,
@@ -1630,13 +1628,6 @@ OPENED_BY: Mapping[str, tuple[Tile, int]] = MappingProxyType(
 
 
 FIRST_ENGINE = "planet"
-
-
-def successor(name: str) -> str | None:
-    """The first newer engine that ends an engine's sale (Engine.replaces) once it can be
-    bought; None for the last of its line."""
-    newer = [other for other in ENGINES if ENGINES[other].replaces(ENGINES[name])]
-    return min(newer, key=lambda other: ENGINES[other].opens[1], default=None)
 
 
 type Point = tuple[float, float]
