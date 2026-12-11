@@ -15,7 +15,7 @@ from railroads.ui.pixel.wagon_shapes import Bed
 from railroads.ui.pixel.wagons import car
 
 GOODS = sorted(CARRIED, key=lambda good: good.name)
-DRAWN = (1, 2, 3, 4, 5, 6)
+DRAWN = (1, 2, 3, 4, 5, 6, 7)
 MATRIX = PixelProjection.of(HexGrid(rows=10, cols=10, km_per_cell=2.0), 0.0, 1.0).matrix
 KEY = tuple(float(v) for v in MATRIX.ravel())
 

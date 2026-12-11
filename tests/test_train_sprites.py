@@ -35,7 +35,7 @@ from railroads.ui.pixel.trains import (
     generation_of,
     train_sprites,
 )
-from railroads.ui.pixel.wagons import HOPPERS
+from railroads.ui.pixel.wagon_loads import LOADS
 
 # Between them built of every kind of face: boxes, plates, cylinders lying and standing, slopes,
 # noses, lofts and logs moved across their car. On the tank wagon some faces lie equally far back,
@@ -87,7 +87,7 @@ def test_a_car_running_east_is_longer_than_it_is_tall_and_outlined() -> None:
 def test_a_full_coal_car_shows_its_load(generation: int) -> None:
     sprites = train_sprites(tuple(float(v) for v in projection().matrix.ravel()))
 
-    _, load = HOPPERS[Good.COAL]
+    load = LOADS[Good.COAL].color
     coal = {shade(load, level) for level in SHADES}
 
     empty = Image.fromarray(picture(sprites, (Good.COAL, False, generation), 0))

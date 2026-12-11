@@ -18,7 +18,7 @@ from collections.abc import Callable
 from dataclasses import replace
 
 from railroads.sim.goods import Good
-from railroads.ui.pixel.early_wagons import CARRIED, STAKED, numbers, stake_wagon
+from railroads.ui.pixel.early_wagons import STAKED, numbers, stake_wagon
 from railroads.ui.pixel.models import RGB, Model, Vec3, keeping_fine, shade
 from railroads.ui.pixel.wagon_bodies import (
     BRASS,
@@ -114,9 +114,6 @@ CABBED = frozenset(
 )
 CAB = 12 * DOT[0]
 
-# All that goes by these wagons.
-CLASSIC = CARRIED | {Good.CARS}
-
 # Half how wide a van's door opens.
 DOOR = 0.07
 
@@ -142,7 +139,7 @@ def _builder(good: Good, e: Era) -> Builder:
         return _company_van
     for goods, build in (
         (MINERALS, _mineral_wagon), (COVERED, _van), (COLD, _cold_van), (AIRY, _airy_van), (PEAKED, _peaked_van),
-        (STRONG, _strong_van), (HERDS, _stock_van), (STAKED, stake_wagon),
+        (STRONG, strong_van), (HERDS, stock_van), (STAKED, stake_wagon),
     ):  # fmt: skip
         if good in goods:
             return build
@@ -988,7 +985,7 @@ def _inside(m: Model, h: float, z: tuple[float, float], wide: float, color: RGB 
             on_end(m, end, side, (z0, z1), out, shade(color, 0.9))
 
 
-def _stock_van(m: Model, good: Good, full: bool, e: Era, paint: RGB) -> None:
+def stock_van(m: Model, good: Good, full: bool, e: Era, paint: RGB) -> None:
     """A cattle van: rails round the animals with the lowest boarded, a door of slats in each
     side, their backs and heads in the gaps under the roof, and the floor limed white; hens and
     sheep on two decks."""
@@ -1125,7 +1122,7 @@ def _board_roof(
         )
 
 
-def _strong_van(m: Model, good: Good, full: bool, e: Era, paint: RGB) -> None:
+def strong_van(m: Model, good: Good, full: bool, e: Era, paint: RGB) -> None:
     """A van of riveted iron plates for gold, silver and diamonds, edged in the metal it carries:
     a barred light at each end of its sides, and a heavy door with a lock, drawn back from the
     bars and chests inside when it is loaded."""
@@ -1261,7 +1258,7 @@ def plaque(
         start += wide
 
 
-def _cask_wagon(m: Model, good: Good, full: bool, e: Era, paint: RGB) -> None:
+def cask_wagon(m: Model, good: Good, full: bool, e: Era, paint: RGB) -> None:
     """Two giant casks lying along a wagon on timber cradles, hooped in iron, their name painted
     on their staves, and at the front a platform with a ladder, where a loaded one carries a few
     kegs besides."""
@@ -1351,7 +1348,7 @@ def _cask_wagon(m: Model, good: Good, full: bool, e: Era, paint: RGB) -> None:
                 )
 
 
-def _vat_wagon(m: Model, good: Good, full: bool, e: Era, paint: RGB) -> None:
+def vat_wagon(m: Model, good: Good, full: bool, e: Era, paint: RGB) -> None:
     """Three tall vats of cedar standing on a wagon, bound in plaited bamboo, for soy sauce and
     miso: lids weighed down with stones over full ones, empty ones open."""
     h, wide, sign = e.half, e.wide, sign_of(good)
@@ -1714,10 +1711,10 @@ def _wheels_under(m: Model, axles: tuple[float, float], z: float, wide: float) -
 
 
 BUILDERS: dict[Good, Builder] = {
-    Good.WINE: _cask_wagon,
-    Good.BEER: _cask_wagon,
-    Good.SOY_SAUCE: _vat_wagon,
-    Good.MISO: _vat_wagon,
+    Good.WINE: cask_wagon,
+    Good.BEER: cask_wagon,
+    Good.SOY_SAUCE: vat_wagon,
+    Good.MISO: vat_wagon,
     Good.OIL: _tank_wagon,
     Good.FUEL: _tank_wagon,
     Good.GAS: _gas_wagon,
