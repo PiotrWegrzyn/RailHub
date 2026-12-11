@@ -32567,6 +32567,7 @@ class E8:
     grille = (0.2125, 0.2435)
     middle_door = (-0.052, -0.016)
     portholes = (0.2285, 0.044, -0.115, -0.338)
+    parted = -0.16
     housing = (-0.52, -0.435, -0.35, -0.265, -0.18)
     stacks = (0.02, 0.215)
     # The two headlights: where each reaches along the nose, its height and how wide it is.
@@ -32591,7 +32592,23 @@ class E8:
         self._lights(m)
         self._warbonnet(m)
         self._fittings(m)
+        self._part(m)
         return m
+
+    def _part(self, m: Model) -> None:
+        """Cuts the long faces of the sides, and what is painted along them, in two ahead of the
+        back bogie, which would else be painted over their foot as the engine runs away."""
+        faces = []
+        for face in m.faces:
+            ends = sorted({u for u, _, _ in face.corners})
+            along = len(ends) == 2 and len({v for _, v, _ in face.corners}) == 1
+            if not along or not ends[0] < self.parted < ends[1]:
+                faces.append(face)
+                continue
+            for moved in ends:
+                corners = [(self.parted if u == moved else u, v, z) for u, v, z in face.corners]
+                faces.append(replace(face, corners=corners))
+        m.faces = faces
 
     def _sides(self, m: Model) -> None:
         """The steel sides from the back to the cab's door over their sill, the red stripe and the
