@@ -110,6 +110,14 @@ class Stuff(IntEnum):
     WATER = auto()
     LEAVES = auto()
     COAL = auto()
+    CLAPBOARD = auto()
+    SEAMED = auto()
+    GLAZED = auto()
+    LATTICE = auto()
+    LETTERS = auto()
+    FLOWERS = auto()
+    GRAVEL = auto()
+    YARD = auto()
 
 
 @dataclass(frozen=True, slots=True)
@@ -177,6 +185,11 @@ class Scene:
         self.water: tuple[float, float] | None = None
         # How far out along u what stands is parted in two drawn apart (Part), if it is.
         self.parted: float | None = None
+        # How much light the ground throws back up on upright faces, over what fills the shade.
+        self.bounce = 0.0
+        # From where to where across v the map lays something over the scene's ground, such as
+        # track: the shadows falling there are drawn with what stands, over it.
+        self.covered: tuple[float, float] | None = None
         self._thing = 0
         self.corners: list[Vec] = []
         self.counts: list[int] = []
@@ -845,7 +858,7 @@ def _slates(p: _Spots) -> Floats:
 
 def _shingles(p: _Spots) -> Floats:
     side, _, up, tone = _laid(p.s, p.t, 0.30, 0.44, 41, 0.37)
-    out = _tint(p.colour, 0.74 + 0.46 * tone + 0.16 * _blotches(p, 2.4, 42))
+    out = _tint(p.colour, 0.79 + 0.36 * tone + 0.18 * _blotches(p, 2.4, 42))
     out = _tint(out, np.where(up < 0.2, 0.62, 1.0))
     return _tint(out, 1 - 0.35 * _line(side, 0.012, 0.045))
 
@@ -931,12 +944,14 @@ def _setts(p: _Spots) -> Floats:
 
 
 def _ashlar(p: _Spots) -> Floats:
+    """Blocks of cut stone, `high` telling how much they differ from one another if it is given:
+    less for the finest."""
     side, row, _, tone = _laid(p.s, p.t, 1.35, 0.55, 101)
-    out = _tint(
-        p.colour, 0.86 + 0.24 * tone + 0.20 * _blotches(p, 2.6, 102) + 0.08 * _grain(p, 0.2, 103)
-    )
+    rough = np.where(p.measure[:, 1] > 0, p.measure[:, 1], np.float32(1))
+    varied = 0.24 * (tone - 0.5) + 0.20 * _blotches(p, 2.6, 102) + 0.08 * _grain(p, 0.2, 103)
+    out = _tint(p.colour, 0.98 + varied * rough)
     joint = np.maximum(_line(side, 0.015, 0.05), _line(row, 0.015, 0.05))
-    return _tint(out, 1 - 0.36 * joint)
+    return _tint(out, 1 - 0.36 * joint * rough)
 
 
 def _quay_wall(p: _Spots) -> Floats:
@@ -1116,6 +1131,122 @@ def _coal(p: _Spots) -> Floats:
     return np.where(((lump > 0.8) & (fine > 0.6))[:, None], out + np.float32(46), out)
 
 
+def _clapboard(p: _Spots) -> Floats:
+    """Weatherboards laid one over the next, each casting a line of shade on the one below, worn
+    to bare grey wood in patches as `high` asks for."""
+    wide = np.where(p.measure[:, 0] > 0, p.measure[:, 0], np.float32(0.26))
+    up = p.t / wide
+    row = np.floor(up)
+    part = up - row
+    shift = table_hash(row.astype(np.int64), p.face, 261) * 5
+    along = (p.s + shift) / 5.0
+    one = np.floor(along)
+    tone = table_hash(one.astype(np.int64) + 17 * row.astype(np.int64), p.face, 262)
+    butt = np.minimum(along - one, one + 1 - along) * 5.0
+    out = _tint(p.colour, 0.95 + 0.09 * tone + 0.10 * _blotches(p, 2.4, 263))
+    out = _tint(out, np.where(part > 0.70, 0.80, 1.0 + 0.05 * (1 - part)))
+    out = _tint(out, 1 - 0.20 * _line(butt, 0.01, 0.04))
+    worn = p.measure[:, 1]
+    if worn.any():
+        peel = noise(p.s * 0.9 + p.face, p.t * 2.4, 0.8, 264) + 0.35 * (tone - 0.5)
+        bare = _tint(_like(p.colour, (150, 140, 124)), 0.86 + 0.28 * tone)
+        out = _mixed(out, bare, np.clip((peel - (1 - worn)) / 0.12, 0, 1) * 0.8)
+    low = np.clip(1 - p.t / 0.7, 0, 1)
+    return _tint(out, 1 - 0.16 * low)
+
+
+def _seamed(p: _Spots) -> Floats:
+    """Sheets of painted metal running down a roof between standing seams `wide` apart."""
+    wide = np.where(p.measure[:, 0] > 0, p.measure[:, 0], np.float32(0.62))
+    along = p.s / wide
+    one = np.floor(along)
+    aside = (along - one) * wide
+    tone = table_hash(one.astype(np.int64), p.face, 271)
+    out = _tint(p.colour, 0.94 + 0.10 * tone + 0.18 * _blotches(p, 2.8, 272))
+    streak = np.clip(noise(p.s * 1.8 + p.face, p.t * 0.14, 0.8, 273) - 0.58, 0, 1)
+    out = _tint(out, 1 - 0.5 * streak)
+    out = _tint(out, 1 + 0.16 * _line(aside - 0.05, 0.02, 0.04))
+    return _tint(out, 1 - 0.34 * _line(aside - wide + 0.04, 0.02, 0.05))
+
+
+def _glazed(p: _Spots) -> Floats:
+    """A roof of glass: panes `wide` by `high` between bars of the face's colour, each giving
+    back a little more or less of the sky, smoked along the ridge."""
+    wide = np.where(p.measure[:, 0] > 0, p.measure[:, 0], np.float32(0.62))
+    high = np.where(p.measure[:, 1] > 0, p.measure[:, 1], np.float32(1.7))
+    i, j = np.floor(p.s / wide), np.floor(p.t / high)
+    to_s = np.minimum(p.s - i * wide, (i + 1) * wide - p.s)
+    to_t = np.minimum(p.t - j * high, (j + 1) * high - p.t)
+    sky = table_hash(i.astype(np.int64) + 5 * p.face, j.astype(np.int64), 281)
+    glass = _tint(
+        _like(p.colour, (150, 178, 188)), 0.78 + 0.30 * sky + 0.24 * _blotches(p, 4.0, 282)
+    )
+    glass = _mixed(glass, (214, 230, 234), np.clip(sky - 0.80, 0, 1) * 2.6)
+    soot = np.clip(p.t / np.maximum(p.size[:, 1], 0.1) - 0.55, 0, 1)
+    glass = _mixed(glass, (104, 112, 112), soot * 0.55)
+    bars = np.maximum(_line(to_s, 0.025, 0.045), _line(to_t, 0.015, 0.04))
+    return _mixed(glass, p.colour, bars)
+
+
+def _lattice(p: _Spots) -> Floats:
+    """A window of small diamond panes `wide` across, leaded in the face's colour."""
+    wide = np.where(p.measure[:, 0] > 0, p.measure[:, 0], np.float32(0.30))
+    w, h = p.size[:, 0], p.size[:, 1]
+    edge = np.minimum(np.minimum(p.s, w - p.s), np.minimum(p.t, h - p.t))
+    a, b = (p.s + p.t * 0.62) / wide, (p.s - p.t * 0.62) / wide
+    to_a, to_b = (np.abs(x - np.floor(x) - 0.5) for x in (a, b))
+    bars = np.maximum(
+        _line((0.5 - to_a) * wide, 0.02, 0.04), _line((0.5 - to_b) * wide, 0.02, 0.04)
+    )
+    glint = table_hash(np.floor(a).astype(np.int64), np.floor(b).astype(np.int64) + p.face, 291)
+    glass = _tint(_like(p.colour, (54, 66, 80)), 0.82 + 0.40 * glint)
+    return _mixed(glass, p.colour, np.maximum(_line(edge, 0.06, 0.04), 0.85 * bars))
+
+
+def _letters(p: _Spots) -> Floats:
+    """A painted board with a line of lettering, each letter `wide` across, dark on a pale board
+    and pale on a dark one, within a border."""
+    wide = np.where(p.measure[:, 0] > 0, p.measure[:, 0], np.float32(0.34))
+    w, h = p.size[:, 0], p.size[:, 1]
+    out = _tint(p.colour, 0.98 + 0.08 * _blotches(p, 1.4, 301))
+    pale = p.colour.mean(axis=1) > 130
+    ink = np.where(pale[:, None], np.float32(38), np.float32(238)).astype(np.float32)
+    ink = np.repeat(ink, 3, axis=1)
+    edge = np.minimum(np.minimum(p.s, w - p.s), np.minimum(p.t, h - p.t))
+    count = np.maximum(np.floor((w - 2 * wide) / wide), 1)
+    along = (p.s - (w - count * wide) / 2) / wide
+    one = np.floor(along)
+    part, up = along - one, (p.t / np.maximum(h, 1e-3) - 0.24) / 0.52
+    shown = (one >= 0) & (one < count) & (up > 0) & (up < 1) & (part < 0.78)
+    kind = table_hash(one.astype(np.int64), p.face, 302)
+    # Each letter an upright and one or two strokes across, as many as can be told apart.
+    stem = part < 0.26
+    far = (part > 0.52) & (kind > 0.3)
+    top, middle, foot = (np.abs(up - at) < 0.15 for at in (0.88, 0.5, 0.12))
+    stroke = stem | far | (top & (kind > 0.4)) | (middle & (kind < 0.7)) | (foot & (kind < 0.35))
+    out = _mixed(out, ink, (shown & stroke) * 0.88)
+    return _mixed(out, ink, _line(edge - 0.07, 0.012, 0.03) * 0.5)
+
+
+def _flowers(p: _Spots) -> Floats:
+    """Low leaves thick with blossom of the face's colour."""
+    i, j = np.floor(p.x * 5.5).astype(np.int64), np.floor((p.y - 1.7 * p.z) * 4.5).astype(np.int64)
+    bloom, leaf = table_hash(i, j, 311), table_hash(i, j, 312)
+    green = _tint(_like(p.colour, (84, 118, 56)), 0.66 + 0.62 * leaf)
+    blossom = _tint(p.colour, 0.84 + 0.30 * leaf)
+    return np.where((bloom > 0.50)[:, None], blossom, green)
+
+
+def _gravel(p: _Spots) -> Floats:
+    """Loose stones trodden into the ground, raked lighter and darker in patches."""
+    i, j = np.floor(p.x * 8.0).astype(np.int64), np.floor(p.y * 6.0).astype(np.int64)
+    stone = table_hash(i, j, 321)
+    out = _tint(p.colour, 0.91 + 0.17 * stone + 0.24 * _blotches(p, 3.4, 322))
+    out = _tint(out, 1 + 0.12 * _blotches(p, 0.6, 323))
+    out = np.where((stone > 0.95)[:, None], out * np.float32(1.10), out)
+    return np.where((stone < 0.05)[:, None], out * np.float32(0.80), out)
+
+
 _LOOKS: dict[Stuff, Callable[[_Spots], Floats]] = {
     Stuff.PLAIN: _plain,
     Stuff.BRICK: _brick,
@@ -1143,6 +1274,14 @@ _LOOKS: dict[Stuff, Callable[[_Spots], Floats]] = {
     Stuff.WATER: _water,
     Stuff.LEAVES: _leaves,
     Stuff.COAL: _coal,
+    Stuff.CLAPBOARD: _clapboard,
+    Stuff.SEAMED: _seamed,
+    Stuff.GLAZED: _glazed,
+    Stuff.LATTICE: _lattice,
+    Stuff.LETTERS: _letters,
+    Stuff.FLOWERS: _flowers,
+    Stuff.GRAVEL: _gravel,
+    Stuff.YARD: _gravel,
 }
 
 
@@ -1228,14 +1367,18 @@ def _open_to_sky(near: Floats, k: float) -> Floats:
 @dataclass
 class Lighting:
     """What a scene's picture is drawn with: the faces and what the sun sees of them, how high
-    the water lies beyond the edge of the land, if the scene has any (Scene.water), and which
-    faces lie past the line it is parted along (Scene.parted), by their middles."""
+    the water lies beyond the edge of the land, if the scene has any (Scene.water), which faces
+    lie past the line it is parted along (Scene.parted), by their middles, how much light its
+    ground throws back up (Scene.bounce), and the strip of it the map lays something over
+    (Scene.covered), as which way across it runs and from where to where."""
 
     faces: _Faces
     sun: _Sight
     sunny: Floats
     water: tuple[float, float, float, float] | None
     past: Bools
+    bounce: float = 0.0
+    covered: tuple[float, float, float, float] | None = None
     over_ground: tuple[_Sight, Floats] | None = None
 
     def level(self, x: Floats, y: Floats) -> Floats:
@@ -1257,14 +1400,17 @@ def lit(scene: Scene, heading: float, mirrored: bool = False) -> Lighting:
     out = faces.points[:, 0] * nx + faces.points[:, 1] * ny
     line = math.inf if scene.parted is None else scene.parted
     past = np.add.reduceat(out, faces.starts) / faces.counts > line
+    flip = -1.0 if mirrored else 1.0
+    covered = None if scene.covered is None else (-ny * flip, nx * flip, *scene.covered)
     casting = np.flatnonzero((faces.flags & (SHADELESS | LYING)) == 0)
     if not len(casting):
         # Nothing stands here to cast a shadow: the sun sees every spot.
         sight = _Sight(np.eye(3), SUN_PIXELS, 0, 0, 1, 1)
-        return Lighting(faces, sight, np.full((1, 1), -np.inf, dtype=np.float32), water, past)
+        dark = np.full((1, 1), -np.inf, dtype=np.float32)
+        return Lighting(faces, sight, dark, water, past, scene.bounce, covered)
     sight = _sun_sight(faces, casting)
     near, _ = _seen(faces, casting, sight, both_sides=True, least=1.2)
-    return Lighting(faces, sight, near, water, past)
+    return Lighting(faces, sight, near, water, past, scene.bounce, covered)
 
 
 class Part(Enum):
@@ -1289,7 +1435,8 @@ def drawn(lighting: Lighting, part: Part, stand: tuple[int, int] = (0, 0)) -> Sp
     on_ground = (faces.flags & LYING) != 0
     shown = np.flatnonzero(on_ground) if lying else np.arange(len(on_ground))
     ax, ay = round(stand[0] * pixels) * times, round(stand[1] * pixels) * times
-    sight = _picture(faces, shown, k, times, lying or whole, (ax, ay))
+    shadows = lying or whole or lighting.covered is not None
+    sight = _picture(faces, shown, k, times, shadows, (ax, ay))
     near, found = _seen(faces, shown, sight, both_sides=False)
     found[np.append((faces.flags & UNSEEN) != 0, False)[found]] = -1
     rows, cols = np.nonzero(found >= 0)
@@ -1303,7 +1450,11 @@ def drawn(lighting: Lighting, part: Part, stand: tuple[int, int] = (0, 0)) -> Sp
     else:
         behind = _with_ground(near, sight, lighting)
         sky = _open_to_sky(behind, k)[rows, cols]
-    colour *= _light(faces.normal[face].astype(np.float32), sunlit, sky)
+    normal = faces.normal[face].astype(np.float32)
+    leafy = np.flatnonzero(faces.stuff[face] == Stuff.LEAVES)
+    if len(leafy):
+        normal[leafy] = _ruffled(normal[leafy], x[leafy], y[leafy], z[leafy])
+    colour *= _light(normal, sunlit, sky, lighting.bounce)
     picture = np.zeros((sight.height, sight.width, 4), dtype=np.float32)
     picture[rows, cols, :3] = colour
     picture[rows, cols, 3] = alpha
@@ -1313,7 +1464,21 @@ def drawn(lighting: Lighting, part: Part, stand: tuple[int, int] = (0, 0)) -> Sp
         _cast_past(picture, lighting, sight)
     else:
         picture[~_parted(found, ~on_ground, lighting.past, part, times)] = 0.0
+        if part is Part.SHORT and lighting.covered is not None:
+            _cast_past(picture, lighting, sight, lighting.covered)
     return _shrunk(picture, times, (ax - sight.left, ay - sight.top))
+
+
+def _ruffled(normal: Floats, x: Floats, y: Floats, z: Floats) -> Floats:
+    """Which way leaves face, each clump its own way about the one its face does, so a crown made
+    of flat faces looks round and full of leaves."""
+    along, down = x + 0.6 * z, y - 0.8 * z
+    ways = [
+        noise(along, down, 0.55, seed) + 0.5 * noise(along, down, 0.22, seed + 5)
+        for seed in (341, 342, 343)
+    ]
+    out = normal + np.float32(1.15) * (np.stack(ways, axis=1).astype(np.float32) - np.float32(0.75))
+    return out / np.maximum(np.linalg.norm(out, axis=1, keepdims=True), 1e-6)
 
 
 def _parted(found: Ints, standing: Bools, past: Bools, part: Part, times: int) -> Bools:
@@ -1329,9 +1494,9 @@ def _parted(found: Ints, standing: Bools, past: Bools, part: Part, times: int) -
     return short | (beyond & meeting.repeat(times, axis=0).repeat(times, axis=1))
 
 
-def _light(normal: Floats, sunlit: Floats, sky: Floats) -> Floats:
-    """How bright faces turned each way are, by how much of the sun and the sky each spot sees, in
-    red, green and blue."""
+def _light(normal: Floats, sunlit: Floats, sky: Floats, bounce: float = 0.0) -> Floats:
+    """How bright faces turned each way are, by how much of the sun and the sky each spot sees and
+    how much light the ground throws back, in red, green and blue."""
     towards = _VIEW[2].astype(np.float32)
     faced = np.sign(normal[:, 1] * towards[1] + normal[:, 2] * towards[2])
     normal = normal * np.where(faced == 0, 1, faced)[:, None]
@@ -1340,6 +1505,8 @@ def _light(normal: Floats, sunlit: Floats, sky: Floats) -> Floats:
     filled = np.clip(normal[:, 0] * fill[0] + normal[:, 1] * fill[1] + normal[:, 2] * fill[2], 0, 1)
     shade = (AMBIENT + AMBIENT_UP * normal[:, 2] + AMBIENT_FILL * filled) * sky
     direct = SUNLIGHT * facing * sunlit * (0.55 + 0.45 * sky)
+    if bounce:
+        direct = direct + np.float32(bounce) * np.clip(1 - np.abs(normal[:, 2]) * 1.6, 0, 1)
     return shade[:, None] * SHADE_TINT + direct[:, None] * SUN_TINT
 
 
@@ -1384,7 +1551,8 @@ def _picture(
 def _painted(faces: _Faces, face: Ints, x: Floats, y: Floats, z: Floats) -> tuple[Floats, Floats]:
     """The colour of the stuff at each spot, before any light, and how solid it is: all of it but
     water told to run out into the map's own over its last `wide` metres along and over the first
-    `high` metres across, from the side its first corner is on."""
+    `high` metres across, from the side its first corner is on, and the ground of a yard, which
+    frays into the map's own round its edges."""
     colour = faces.colour[face]
     alpha = np.ones(len(face), dtype=np.float32)
     stuff = faces.stuff[face]
@@ -1417,7 +1585,25 @@ def _painted(faces: _Faces, face: Ints, x: Floats, y: Floats, z: Floats) -> tupl
             beside += 0.7 * waver * np.clip(beside, 0, 1)
             alpha[at] = np.where(out > 0, np.clip(ahead, 0, 1), 1)
             alpha[at] *= np.where(aside > 0, np.clip(beside, 0, 1), 1)
+        elif kind == Stuff.YARD:
+            alpha[at] = _frayed(spots)
     return colour, alpha
+
+
+def _frayed(p: _Spots) -> Floats:
+    """How solid the ground of a yard is: worn bare in the middle of its face and broken into
+    patches by the grass over its outer `wide` metres, stone by stone."""
+    w, h = p.size.T
+    edge = np.maximum(p.measure[:, 0], np.float32(0.5))
+    # How far each spot lies within the face, its corners rounded off.
+    a = np.clip(1 - np.minimum(p.s, w - p.s) / edge, 0, 1)
+    b = np.clip(1 - np.minimum(p.t, h - p.t) / edge, 0, 1)
+    inside = 1 - np.sqrt(a * a + b * b)
+    tufts = 0.6 * noise(p.x, p.y, 1.5, 331) + 0.4 * noise(p.x, p.y, 0.45, 332)
+    grit = table_hash(np.floor(p.x * 6.5).astype(np.int64), np.floor(p.y * 5).astype(np.int64), 333)
+    return np.clip(
+        (inside - 0.15 - 0.75 * (tufts - 0.18) + 0.16 * (grit - 0.5)) / 0.18, 0, 1
+    ).astype(np.float32)
 
 
 def _flat_depth(sight: _Sight, level: Floats | float) -> Floats:
@@ -1544,9 +1730,15 @@ def _line_edges(picture: Floats, faces: _Faces, found: Ints, near: Floats, times
     colours[at, :3] = toned
 
 
-def _cast_past(picture: Floats, lighting: Lighting, sight: _Sight) -> None:
+def _cast_past(
+    picture: Floats,
+    lighting: Lighting,
+    sight: _Sight,
+    strip: tuple[float, float, float, float] | None = None,
+) -> None:
     """Darkens the map's own ground and water where the scene's shadows fall past its own, and
-    softly round the feet of what stands there."""
+    softly round the feet of what stands there: all of it, or only a `strip` of it, as which way
+    across it runs and from where to where (Lighting.covered)."""
     rows, cols = np.nonzero(picture[..., 3] < 1)
     if not len(rows):
         return
@@ -1554,6 +1746,13 @@ def _cast_past(picture: Floats, lighting: Lighting, sight: _Sight) -> None:
     x = ((cols + sight.left + 0.5) / sight.k).astype(np.float32)
     b = ((rows + sight.top + 0.5) / sight.k).astype(np.float32)
     y = (b + level.astype(np.float32) * np.float32(_RISE)) / np.float32(TILT)
+    if strip is not None:
+        nx, ny, low, high = strip
+        across = x * np.float32(nx) + y * np.float32(ny)
+        kept = (across > low) & (across < high)
+        rows, cols, level, x, y = (part[kept] for part in (rows, cols, level, x, y))
+        if not len(rows):
+            return
     z = level.astype(np.float32)
     sunlit = _sunlit(lighting.sunny, lighting.sun, x, y, z, 0.05)
     hidden = 1 - _sky_over_ground(lighting, x, y)

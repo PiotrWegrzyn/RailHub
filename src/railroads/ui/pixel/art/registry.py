@@ -103,12 +103,10 @@ from railroads.ui.pixel.art.estates import coffee_plantation, orchard, rubber_pl
 from railroads.ui.pixel.art.facilities import FACILITIES
 from railroads.ui.pixel.art.factories import big_factory, factory
 from railroads.ui.pixel.art.farm_lands import LAND_SPRITES, LANDS
-from railroads.ui.pixel.art.farms import (
-    fishery,
-)
 from railroads.ui.pixel.art.fences import FENCES
 from railroads.ui.pixel.art.fillers import FILLERS
 from railroads.ui.pixel.art.fire_works import foundry, tile_works
+from railroads.ui.pixel.art.fishery import FISHERIES
 from railroads.ui.pixel.art.food_works import big_dairy, food_plant
 from railroads.ui.pixel.art.fun_and_games import amusement_park, olympic_stadium
 from railroads.ui.pixel.art.furniture import furniture_maker
@@ -151,7 +149,6 @@ from railroads.ui.pixel.art.mines import (
     logging_camp,
     salt_works,
     sand_pit,
-    sawmill,
 )
 from railroads.ui.pixel.art.nature import TREES, rocks, woods_tree
 from railroads.ui.pixel.art.oil_field import oil_well
@@ -186,6 +183,7 @@ from railroads.ui.pixel.art.power_plants import diesel_power_plant, gas_power_pl
 from railroads.ui.pixel.art.printing import printing_works
 from railroads.ui.pixel.art.provisions import dairy
 from railroads.ui.pixel.art.salt_and_fair import salt_cathedral, worlds_fair
+from railroads.ui.pixel.art.sawmills import sawmill
 from railroads.ui.pixel.art.sericulture import silk_farm
 from railroads.ui.pixel.art.shipyards import shipyard
 from railroads.ui.pixel.art.showpieces import (
@@ -198,7 +196,7 @@ from railroads.ui.pixel.art.silver_and_mint import mint, silver_mine
 from railroads.ui.pixel.art.small_holdings import beekeeper, incense_grove
 from railroads.ui.pixel.art.soy_and_miso import miso_maker, soy_sauce_brewery
 from railroads.ui.pixel.art.space_and_pear import pear_hq, space_center
-from railroads.ui.pixel.art.stations import SQUARE_STATIONS, TURNED_STATIONS
+from railroads.ui.pixel.art.stations import STATIONS
 from railroads.ui.pixel.art.steelworks import big_steel_mill, steel_mill
 from railroads.ui.pixel.art.street_life import STREET_LIFE
 from railroads.ui.pixel.art.studio_and_giga import film_studio, gigafactory
@@ -236,9 +234,10 @@ HOMES = ("house", "tenement", "flats", "skyscraper")
 # What stands on the map at the scale of the buildings but is not one.
 AT_HOUSE_SCALE = ("flying_saucer", *FENCES, *FILLERS, *PARKED_CARS, *STREET_LIFE)
 
-# Ports are lit models in the map's own metres (railroads.ui.pixel.art.lit_scene), which are the
-# houses' already.
-PORT_SCALE = 1.0
+# Ports, fisheries and stations are lit models in the map's own metres
+# (railroads.ui.pixel.art.lit_scene), which are the houses' already.
+LIT = frozenset({*PORTS, *FISHERIES, *STATIONS})
+LIT_SCALE = 1.0
 
 SPRITES: dict[str, Callable[[], Sprite]] = {
     **{
@@ -280,7 +279,7 @@ SPRITES: dict[str, Callable[[], Sprite]] = {
     "diamond_mine": diamond_mine,
     "oil_well": oil_well,
     "salt_works": salt_works,
-    "fishery": fishery,
+    **FISHERIES,
     "sheep_farm": LANDS[BuildingKind.SHEEP_FARM].farm,
     "cotton_field": cotton_farm,
     "vineyard": vineyard_farm,
@@ -315,8 +314,6 @@ SPRITES: dict[str, Callable[[], Sprite]] = {
     "date_palms": date_oasis,
     "bananas": banana_farm,
     "sugar": sugar_estate,
-    **SQUARE_STATIONS,
-    **TURNED_STATIONS,
     "food_plant": food_plant,
     "bakery": bakery,
     "big_bakery": big_bakery,
@@ -400,7 +397,7 @@ SPRITES: dict[str, Callable[[], Sprite]] = {
 # from (draw_sheets): every resolution sheets are drawn at divides it.
 MASTER_RESOLUTION = 24
 
-SPRITES |= FACILITIES | PORTS | FENCES | FILLERS | PARKED_CARS | STREET_LIFE
+SPRITES |= FACILITIES | PORTS | STATIONS | FENCES | FILLERS | PARKED_CARS | STREET_LIFE
 SPRITES |= {
     f"{name}_{look}": partial(draw, look)
     for name, (draw, looks) in (GROVE_PLANTS | DRY_LAND).items()
@@ -527,8 +524,8 @@ def _base_scale(name: str) -> float:
     for prefix, tree_scale in TREE_SCALES.items():
         if name.startswith(prefix):
             return tree_scale
-    if name in PORTS or BuildingKind.__members__.get(name.upper()) in PORT_KINDS:
-        return PORT_SCALE
+    if name in LIT:
+        return LIT_SCALE
     if name.startswith(HOMES) or name in AT_HOUSE_SCALE or name.upper() in BuildingKind.__members__:
         return SCALE
     return 1.0
@@ -638,7 +635,7 @@ def _shrunk_drawing(name: str, resolutions: tuple[int, ...]) -> tuple[dict[int, 
         resolution: shrunk_from(master, MASTER_RESOLUTION // resolution)
         for resolution in resolutions
     }
-    if name in PORTS:
+    if name in LIT:
         shrunk = {resolution: few_colours(sprite) for resolution, sprite in shrunk.items()}
     return shrunk, look.hexdigest()
 

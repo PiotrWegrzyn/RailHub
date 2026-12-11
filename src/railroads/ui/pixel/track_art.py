@@ -3,7 +3,8 @@ whichever way it runs: a dark bank round a gravel bed, dark sleepers lying squar
 and two light rails, the same on both sides, with a faint shadow round it. Over water it runs on
 a timber deck with railings, and over electric track masts hold wires. A tunnel is out of sight
 but for a stone portal where it comes out of the mountains facing the viewer. Through a station it
-runs straight between the station's two ends, past a platform on the station's side.
+runs straight between the station's two ends, quadruple track round two island platforms; the
+station's own platform is drawn with the station (railroads.ui.pixel.art.stations).
 
 Each layer is drawn several times finer than it is shown and averaged down, so its edges and
 rails come out smooth instead of stepped. Where hills and mountains rise, track is laid out flat
@@ -17,6 +18,7 @@ import itertools
 import math
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
+from enum import Enum, auto
 from typing import NamedTuple, Protocol, Self
 
 import numpy as np
@@ -29,7 +31,6 @@ from railroads.sim.steps import Steps, finish
 from railroads.sim.tilemap import Relief, TileMap
 from railroads.sim.track_rules import Bridge, TrackBed
 from railroads.ui.iso_camera import PIXEL_CELL_WIDTH, TILT
-from railroads.ui.pixel.art.painter import PLATFORM, PLATFORM_EDGE
 from railroads.ui.pixel.projection import RGB, Path, PixelProjection, Point
 from railroads.ui.pixel.relief import MOST_LIFT, Elevation
 
@@ -93,15 +94,13 @@ SLOPE_SHADE = 0.82
 # chunks round a view of a busy railway draw, and few enough that a big railway's pieces do not
 # fill memory.
 PIECES_KEPT = 1 << 11
-# A station's platform beside its track, in cells of the picture's width.
+# How far out from the bank of its track a station's platform and house reach, in cells of the
+# picture's width, for what stands near it to keep clear of.
 PLATFORM_WIDTH = 0.06
 # How far apart the two tracks either side of an island platform lie in a station on quadruple
 # track, in cells, and how far into the station's cell from each end they have opened out to that.
 ISLAND_TRACKS = 0.1
 ISLAND_FROM = 0.22
-# How far from the track's middle a station house stands, in cells of the picture's width: on
-# its platform (railroads.ui.pixel.art.stations.by_platform).
-SET_BACK = 0.1
 # How gently a track branching off other track turns out of it: round a circle of this radius,
 # in cells, or as wide as there is room for; and how many cells along that track another track of
 # it crosses over to the track that turns out for each cell it crosses, as a crossover does.
@@ -361,6 +360,18 @@ def _pier_shapes(
     return shapes
 
 
+def _shade_guideway(
+    paint: Paint, lanes: list[Path], lifts: list[float], cell: float, s: int
+) -> None:
+    """The shadow a maglev guideway running over these lanes (_lay_guideway) casts on the ground
+    below."""
+    up = GUIDEWAY_LIFT * s
+    for lane in lanes:
+        cast = [(x + up * 0.6, y + up * 0.35) for x, y in lane]
+        strip = _raised_strip(cast, lifts, GUIDEWAY_WIDTH / 2 * cell)
+        paint.polygon(strip, fill=(0, 0, 0, GUIDEWAY_SHADE))
+
+
 def _lay_guideway(
     paint: Paint,
     lanes: list[Path],
@@ -371,17 +382,13 @@ def _lay_guideway(
     piers: tuple[Path, float] | None = None,
 ) -> None:
     """A maglev guideway high over the ground and any rails under it: a pale concrete beam over
-    each of its lanes with a darker side, darker edges and a groove down its middle, casting its
-    shadow on the ground below, on `piers` every PILLAR_GAP cells along their line: a single
-    pillar where they straddle nothing, else a frame of two legs either side of the rails with a
-    crosshead under the beam."""
+    each of its lanes with a darker side, darker edges and a groove down its middle, on `piers`
+    every PILLAR_GAP cells along their line: a single pillar where they straddle nothing, else a
+    frame of two legs either side of the rails with a crosshead under the beam."""
     up = GUIDEWAY_LIFT * s
     deck = [lift + up for lift in lifts]
     under = [lift + up - GUIDEWAY_DEPTH * s for lift in lifts]
     half = GUIDEWAY_WIDTH / 2 * cell
-    for lane in lanes:
-        cast = [(x + up * 0.6, y + up * 0.35) for x, y in lane]
-        paint.polygon(_raised_strip(cast, lifts, half), fill=(0, 0, 0, GUIDEWAY_SHADE))
     if piers is not None:
         _lay_piers(paint, piers, lifts, cell, s)
     for lane in lanes:
@@ -414,16 +421,14 @@ class GuidewayCover:
 
 
 class _Cover:
-    """Keeps what _lay_guideway paints solid: its beams' strips and grooves, not the see-through
-    shadows it casts."""
+    """Keeps what _lay_guideway paints: its beams' strips and grooves."""
 
     def __init__(self) -> None:
         self.strips: list[tuple[Path, RGB]] = []
         self.grooves: list[Path] = []
 
     def polygon(self, xy: Sequence[Point], fill: tuple[int, ...], **_: object) -> None:
-        if fill[3] == 255:
-            self.strips.append((list(xy), (fill[0], fill[1], fill[2])))
+        self.strips.append((list(xy), (fill[0], fill[1], fill[2])))
 
     def line(self, xy: Sequence[Point], **_: object) -> None:
         self.grooves.append(list(xy))
@@ -688,33 +693,46 @@ def station_side(projection: PixelProjection, steps: FloatArray, run: tuple[int,
     return (nx, ny) if ny < 0 else (-nx, -ny)
 
 
-def station_line(constructions: Constructions, cell: Cell) -> str:
-    """Which way the track through a station runs on the screen, as the station house is drawn
-    turned to it (railroads.ui.pixel.art.stations.TURNED_LINES): across, falling to the right,
-    rising to the right or up and down."""
-    grid = constructions.tile_map.grid
-    steps = grid.track_steps()
+def station_line(constructions: Constructions, projection: PixelProjection, cell: Cell) -> str:
+    """Which way the track through a station runs over the ground as the screen shows it, as the
+    station is drawn turned to it (railroads.ui.pixel.art.stations.TURNED_LINES): across, falling
+    to the right, rising to the right or up and down."""
+    steps = constructions.tile_map.grid.track_steps()
     a, b = constructions.station_ends(cell)
-    dx, dy = steps[b] - steps[a]
-    angle = math.degrees(math.atan2(dy, dx)) % 180
+    dx, dy = projection.matrix @ (steps[b] - steps[a])
+    angle = math.degrees(math.atan2(dy / TILT, dx)) % 180
     lines = {"across": 0.0, "falling": 60.0, "upright": 90.0, "rising": 120.0}
     return min(
         lines, key=lambda line: min(abs(angle - lines[line]), 180 - abs(angle - lines[line]))
     )
 
 
-def station_house(constructions: Constructions, projection: PixelProjection, cell: Cell) -> Point:
-    """How far across the picture, in art pixels, a station's house stands from the middle of
-    its cell: set back from the track through it, clear of both tracks where that is double, as
-    far across the picture as its picture is drawn to stand (railroads.ui.pixel.art.stations);
-    the platform paves the ground from the track to it (TrackArt._lay_platform)."""
-    grid = constructions.tile_map.grid
-    steps = grid.track_steps()
+def station_back(constructions: Constructions, projection: PixelProjection, cell: Cell) -> Point:
+    """Which way back from its track a station stands, as a unit vector on the map: square across
+    the track on the side station_side gives."""
+    steps = constructions.tile_map.grid.track_steps()
     run = constructions.station_ends(cell)
+    dx, dy = steps[run[1]] - steps[run[0]]
+    length = math.hypot(dx, dy)
+    nx, ny = -dy / length, dx / length
     side = station_side(projection, steps, run)
-    cells = SET_BACK + _spread(station_width(constructions, cell), station=True)
-    width = float(np.hypot(*(projection.matrix @ steps[0])))
-    return side[0] * cells * width, side[1] * cells * width
+    px, py = projection.matrix @ (nx, ny)
+    return (nx, ny) if px * side[0] + py * side[1] > 0 else (-nx, -ny)
+
+
+def station_spot(constructions: Constructions, projection: PixelProjection, cell: Cell) -> Point:
+    """How far from the middle of its cell a station is drawn from, in cells on the map: from the
+    middle of the track nearest its platform (station_back); the middle of the cell on single
+    track."""
+    nx, ny = station_back(constructions, projection, cell)
+    out = _spread(station_width(constructions, cell), station=True)
+    return nx * out, ny * out
+
+
+def track_across(tracks: int) -> float:
+    """How far apart the middles of the outermost tracks through a station lie where there are
+    this many, in cells."""
+    return 2 * _spread(TrackWidth(tracks), station=True)
 
 
 def station_width(constructions: Constructions, cell: Cell) -> TrackWidth:
@@ -945,6 +963,21 @@ class _Laid:
     forks: tuple[bool, bool] = (False, False)
 
 
+def is_guided(laid: _Laid) -> bool:
+    """Whether a maglev guideway shows over a piece of track as it is drawn."""
+    return laid.piece.maglev and laid.piece.bed != TrackBed.TUNNEL
+
+
+class Layer(Enum):
+    """What of the track is drawn: all of it; all but the maglev guideways, only their shadows on
+    the ground; or the guideways alone, which run high over the ground and so are drawn over what
+    stands behind them (Scenery.before_guideways)."""
+
+    ALL = auto()
+    GROUND = auto()
+    GUIDEWAYS = auto()
+
+
 # How many pieces of track TrackArt.beds_steps lays out in a step.
 BEDS_STEP = 300
 
@@ -966,8 +999,8 @@ class TrackArt:
         self.constructions = constructions
         self.projection = projection
         self.elevation = elevation
-        # Each station's level (railroads.sim.railway), which picks the platform it is built
-        # with (PLATFORM_LOOKS).
+        # Each station's level (railroads.sim.railway), which picks what its island platforms
+        # are built of (ISLAND_LOOKS).
         self.station_levels: Mapping[Cell, int] = {} if station_levels is None else station_levels
         # Whether this art lays out the maglev guideways alone, each as track of its own
         # (guideway_of), with no rails under them: what maglevs ride on.
@@ -1116,6 +1149,7 @@ class TrackArt:
         height: int,
         resolution: int = 1,
         stations: bool = True,
+        layer: Layer = Layer.ALL,
     ) -> FloatArray:
         """These pieces of track, and with `stations` the track through stations, as RGBA
         pixels from 0 to 1 over the art pixels from `left`, `top` across `width` by `height`,
@@ -1123,7 +1157,7 @@ class TrackArt:
         drawn layer by layer, banks, then beds, then sleepers, then rails, so the pieces meeting
         in a cell make one junction or crossing. Double track is two tracks side by side that
         close up where they run into single track."""
-        return self._draw(pieces, left, top, width, height, resolution, stations, False)[0]
+        return self._draw(pieces, left, top, width, height, resolution, stations, False, layer)[0]
 
     def lifted(
         self,
@@ -1134,10 +1168,11 @@ class TrackArt:
         height: int,
         resolution: int = 1,
         stations: bool = True,
+        layer: Layer = Layer.ALL,
     ) -> tuple[FloatArray, FloatArray]:
         """The same track as `layer`, each point of it lifted with the ground there, and how
         many art pixels the track in each pixel is lifted."""
-        return self._draw(pieces, left, top, width, height, resolution, stations, True)
+        return self._draw(pieces, left, top, width, height, resolution, stations, True, layer)
 
     def _draw(
         self,
@@ -1149,11 +1184,14 @@ class TrackArt:
         resolution: int,
         stations: bool,
         lifted: bool,
+        layer: Layer,
     ) -> tuple[FloatArray, FloatArray]:
         k = resolution
         smoothing = SMOOTHING.get(k, 1)
         s = k * smoothing
         laid = self._laid_near(pieces, left, top, width, height, stations, lifted)
+        if layer is Layer.GUIDEWAYS:
+            laid = [each for each in laid if is_guided(each)]
         if not laid:
             empty = np.zeros((height * k, width * k, 4), dtype=np.float32)
             return empty, np.zeros((height * k, width * k), dtype=np.float32)
@@ -1166,7 +1204,7 @@ class TrackArt:
             ImageDraw.Draw(shadow),
             ImageDraw.Draw(heights),
         )
-        self._lay_out(paint, shade, measure, laid, left, top, s, smoothing, lifted)
+        self._lay_out(paint, shade, measure, laid, left, top, s, smoothing, lifted, layer)
         return _averaged(picture, shadow, smoothing), _highest(heights, smoothing)
 
     def shapes(
@@ -1191,8 +1229,12 @@ class TrackArt:
             return None
         s = scale * quality
         shapes = _Recorder(s)
+        rest = (left, top, s, quality, lifted)
+        self._lay_out(shapes, shapes.shadow, shapes.heights, laid, *rest, Layer.GROUND, True, blown)
+        shapes.start_guideways()
+        guided = [each for each in laid if is_guided(each)]
         self._lay_out(
-            shapes, shapes.shadow, shapes.heights, laid, left, top, s, quality, lifted, True, blown
+            shapes, shapes.shadow, _Nothing(), guided, *rest, Layer.GUIDEWAYS, True, blown
         )
         return shapes.shapes(scale, quality)
 
@@ -1227,12 +1269,14 @@ class TrackArt:
         s: int,
         smoothing: int,
         lifted: bool,
+        layer: Layer,
         card: bool = False,
         blown: bool = False,
     ) -> None:
         """Draws the laid pieces `s` pixels to an art pixel from (`left`, `top`): the track with
         `paint`, its shadow with `shade` and, raised, how far each stretch is lifted with
-        `measure`; `smoothing` pixels make one shown. Rails are as wide as the look says, but
+        `measure`, or only the `layer` of it asked for; `smoothing` pixels make one shown. Rails
+        are as wide as the look says, but
         never narrower than a pixel shown unless drawn for the graphics card (`card`), which
         leaves a rail narrower than a pixel far off to show only as faint as its share of the
         pixel, as everything else drawn finely and shrunk does, and lays the see-through
@@ -1264,6 +1308,48 @@ class TrackArt:
             if raise_up:
                 ground = grounds.get(id(each))
                 self._measure(measure, each, line, lanes, lifts, cell, s, ground)
+        if layer is not Layer.GUIDEWAYS:
+            self._lay_ground(
+                *(paint, shade, drawn, grounds, screen),
+                *(cell, wide, s, smoothing, card, blown),
+            )
+        rail = max(1 if card else smoothing, round(LOOK.rail * GAUGE * wide))
+        guided = [
+            (each, line, lanes, lifts, self._beams(each, line, cell))
+            for each, line, lanes, lifts in drawn
+            if is_guided(each)
+        ]
+        guided.sort(key=lambda item: float(np.mean([y for _, y in item[1]])))
+        if layer is not Layer.GUIDEWAYS:
+            for _, _, _, lifts, beams in guided:
+                _shade_guideway(paint, beams, lifts, wide, s)
+        if layer is Layer.GROUND:
+            return
+        for each, line, lanes, lifts, beams in guided:
+            straddle = (
+                (_lane_spread(lanes, cell) + TRACK_BED / 2 + PIER_CLEARANCE) * wide
+                if each.piece.rails
+                else 0.0
+            )
+            piers = None if each.platform is not None else (line, straddle)
+            _lay_guideway(paint, beams, lifts, wide, rail, s, piers)
+
+    def _lay_ground(
+        self,
+        paint: Paint,
+        shade: Canvas,
+        drawn: list[tuple[_Laid, Path, list[Path], list[float]]],
+        grounds: dict[int, list[float]],
+        screen: Callable[[_Laid], tuple[Path, list[float]]],
+        cell: float,
+        wide: float,
+        s: int,
+        smoothing: int,
+        card: bool,
+        blown: bool,
+    ) -> None:
+        """Draws the track on the ground and on bridges of the pieces `drawn` (_lay_out), each
+        with its line, lanes and lifts on the picture, `screen` putting any other piece there."""
         # Flyovers are drawn after the track they cross, with the track beside them their decks
         # run on over, each deck in one piece over it all.
         is_flyover = self.constructions.is_flyover
@@ -1286,24 +1372,6 @@ class TrackArt:
                 cast = _cast([middle], tops, unders, half)
                 paint.polygon(cast, fill=(0, 0, 0, FLYOVER_SHADE))
         self._lay_level(paint, shade, over, grounds, decks, cell, wide, s, smoothing, card, blown)
-        rail = max(1 if card else smoothing, round(LOOK.rail * GAUGE * wide))
-        guided = sorted(
-            (
-                item
-                for item in drawn
-                if item[0].piece.maglev and item[0].piece.bed != TrackBed.TUNNEL
-            ),
-            key=lambda item: float(np.mean([y for _, y in item[1]])),
-        )
-        for each, line, lanes, lifts in guided:
-            beams = self._beams(each, line, cell)
-            straddle = (
-                (_lane_spread(lanes, cell) + TRACK_BED / 2 + PIER_CLEARANCE) * wide
-                if each.piece.rails
-                else 0.0
-            )
-            piers = None if each.platform is not None else (line, straddle)
-            _lay_guideway(paint, beams, lifts, wide, rail, s, piers)
 
     def _lay_level(
         self,
@@ -1385,11 +1453,8 @@ class TrackArt:
             for each, line, lanes, lifts in ground
         ]
         for each, line, lanes, lifts in ground:
-            if each.platform is not None:
-                paving = self._platform_look(each.piece.cell)
-                self._lay_platform(
-                    paint, line, lanes, lifts, each.platform, (cell, wide), s, paving
-                )
+            if each.platform is not None and len(lanes) == 4:
+                self._lay_islands(paint, line, lifts, cell, s, self._island_look(each.piece.cell))
         railed = [item for item in ground if item[0].piece.rails]
         for each, *_ in railed:
             bed = beds.get(id(each))
@@ -1445,7 +1510,8 @@ class TrackArt:
         for each, line, lanes, lifts in ground:
             if each.piece.electric:
                 stops = self.wire_stops(each.piece)
-                self._hang_wires(paint, line, lanes, lifts, (cell, wide), s, smoothing, stops)
+                wires = (paint, line, lanes, lifts, (cell, wide), s, smoothing, stops)
+                self._hang_wires(*wires, masts=each.platform is None)
 
     def _flyover_deck(
         self,
@@ -1630,9 +1696,9 @@ class TrackArt:
 
     def _through_stations(self, near: tuple[int, int, int, int]) -> list[_Laid]:
         """The track through each station and added platform near the area, straight between its
-        two ends with its platform beside it: double where double track comes in, electric where
-        electric track comes in at either end, with rails where track with rails comes in and a
-        guideway over them where a guideway comes in."""
+        two ends: double where double track comes in, electric where electric track comes in at
+        either end, with rails where track with rails comes in and a guideway over them where a
+        guideway comes in."""
         laid = []
         for cell in self.constructions.every_station_cell():
             if not self._near(cell, near):
@@ -1675,6 +1741,26 @@ class TrackArt:
             beams = guideways._laid(guideway_of(piece))
         return [_offset(line, [side * cell for side in sides]) for sides in beams.sides]
 
+    def _raised_line(self, laid: _Laid) -> tuple[list[float], list[float], list[float]]:
+        """Where the points of a piece's centre line land in the picture and how many art pixels
+        each is lifted, with the ground and over it on a bridge."""
+        xs, ys = self._placed_line(laid)
+        lifts = self._lifted_line(laid) if self.elevation is not None else [0.0] * len(xs)
+        rises = self._rise_line(laid)
+        if rises is not None:
+            lifts = [lift + rise for lift, rise in zip(lifts, rises, strict=True)]
+        return xs, ys, lifts
+
+    def guideway_lines(
+        self, pieces: list[Track], left: int, top: int, width: int, height: int
+    ) -> list[FloatArray]:
+        """The line on the ground under each maglev guideway, of these pieces and through
+        stations, that can show over the art pixels from `left`, `top` across `width` by
+        `height`: a row of how far across the picture its points lie, one of how far down, and
+        one of how many art pixels each is lifted."""
+        near = self._laid_near(pieces, left, top, width, height, True, self.elevation is not None)
+        return [np.array(self._raised_line(laid)) for laid in near if is_guided(laid)]
+
     def guideway_cover(self, piece: Track, s: float, density: float = 1.0) -> GuidewayCover:
         """A piece's maglev guideway as the map draws it, `s` points to an art pixel from the
         art origin, `density` screen pixels to a point: the beams, their grooves and the
@@ -1682,11 +1768,7 @@ class TrackArt:
         stand over, without the shadows, for trains passing under it to be drawn under it and
         behind the legs standing in front of them (railroads.ui.pixel.train_layer)."""
         laid = self._laid(piece)
-        xs, ys = self._placed_line(laid)
-        lifts = self._lifted_line(laid) if self.elevation is not None else [0.0] * len(xs)
-        rises = self._rise_line(laid)
-        if rises is not None:
-            lifts = [lift + rise for lift, rise in zip(lifts, rises, strict=True)]
+        xs, ys, lifts = self._raised_line(laid)
         line = [(x * s, y * s) for x, y in zip(xs, ys, strict=True)]
         lifts = [lift * s for lift in lifts]
         cell = PIXEL_CELL_WIDTH * s
@@ -2109,50 +2191,15 @@ class TrackArt:
             return int(piece.width)
         return max(int(other.width) for other in joined)
 
-    def _platform_look(self, cell: Cell) -> PlatformLook:
-        """The platform the station in a cell is built with, by the level of the station it
-        belongs to: an added platform is built as its station's."""
+    def _island_look(self, cell: Cell) -> IslandLook:
+        """What the island platforms of the station in a cell are built of, by the level of the
+        station it belongs to: an added platform's are built as its station's."""
         main = self.constructions.main_station(cell) or cell
         level = self.station_levels.get(main, 1)
-        return PLATFORM_LOOKS[min(max(level, 1), len(PLATFORM_LOOKS)) - 1]
-
-    def _lay_platform(
-        self,
-        paint: Paint,
-        line: Path,
-        lanes: list[Path],
-        lifts: list[float],
-        side: Point,
-        cells: tuple[float, float],
-        s: int,
-        look: PlatformLook,
-    ) -> None:
-        """The station's platform along its side of its track, as long as its look has it:
-        a slab lying on the ground, its ends square to the track there, its edge by the
-        track's bank, reaching back as far across the picture as it would on track running up
-        and down, to the house standing there (station_house), its middle on the ground by the
-        house's: the house stands square across the picture from the track, beyond the outer
-        track where there are more, which on track slanting across the map moves it along the
-        track on the ground. On quadruple track an island
-        platform between the two tracks each way too, edged along both. `cells` is a cell's
-        width in the picture's pixels, and as wide as the track is drawn (widened)."""
-        cell, wide = cells
-        if len(lanes) == 4:
-            self._lay_islands(paint, line, lifts, cell, s, look)
-        (x0, y0), (x1, y1) = line[0], line[-1]
-        nx, ny = -(y1 - y0), x1 - x0
-        sign = 1.0 if nx * side[0] + ny * side[1] > 0 else -1.0
-        spread = _lane_spread(lanes, cell) * cell
-        near = spread + BANK / 2 * wide
-        along, across = _ground_step(line)
-        far = (near + PLATFORM_WIDTH * cell) / abs(across)
-        line, lifts = _middle_part(line, lifts, look.length, sign * spread * along / across)
-        if len(line) < 2:
-            return
-        _lay_paving(paint, line, lifts, (sign * near, sign * far), (cell, s), look)
+        return ISLAND_LOOKS[min(max(level, 1), len(ISLAND_LOOKS)) - 1]
 
     def _lay_islands(
-        self, paint: Paint, line: Path, lifts: list[float], cell: float, s: int, look: PlatformLook
+        self, paint: Paint, line: Path, lifts: list[float], cell: float, s: int, look: IslandLook
     ) -> None:
         """The two island platforms of a station on quadruple track, along the middle of its
         cell where the tracks either side of them have opened out."""
@@ -2169,9 +2216,7 @@ class TrackArt:
         half = (ISLAND_TRACKS - TRACK_BED) / 2
         for sign in (-1.0, 1.0):
             near, far = (centre - half) * cell, (centre + half) * cell
-            _lay_paving(
-                paint, middle, raised, (sign * near, sign * far), (cell, s), look, both=True
-            )
+            _lay_paving(paint, middle, raised, (sign * near, sign * far), (cell, s), look)
 
     def _portals(
         self, laid: _Laid, line: Path, lanes: list[Path], lifts: list[float], cell: float
@@ -2230,10 +2275,13 @@ class TrackArt:
         s: int,
         smoothing: int,
         stops: tuple[bool, bool] = (False, False),
+        masts: bool = True,
     ) -> None:
         """A wire over each track, and masts at even steps along the piece on the far side of
-        it from the viewer, each with an arm reaching over the track to hold the wires; at an end
-        where the wires stop (`stops`), they are pulled down onto an anchor mast held by a stay.
+        it from the viewer, each with an arm reaching over the track to hold the wires, or none
+        along a station's platform, over which they run from the masts either side of it; at an
+        end where the wires stop (`stops`), they are pulled down onto an anchor mast held by a
+        stay.
         `cells` holds a cell's width on the picture and the width track's parts are measured
         by."""
         cell, wide = cells
@@ -2245,7 +2293,7 @@ class TrackArt:
         length = lengths[-1]
         start = ANCHOR_IN * cell if stops[0] else 0.0
         stop = length - ANCHOR_IN * cell if stops[1] else length
-        count = max(1, round(length / (MAST_GAP * cell)))
+        count = max(1, round(length / (MAST_GAP * cell))) if masts else 0
 
         def standing(along: float) -> tuple[Point, Point, float, list[Point], Point]:
             """Where a mast stands `along` the piece, which way it runs there, how far it is
@@ -3194,11 +3242,10 @@ MATERIALS: dict[tuple[int, ...], int] = {
 
 
 @dataclass(frozen=True)
-class PlatformLook:
-    """What a station's platform is built of: its top and what that is made of (MATERIALS),
-    its edge by the track, how wide that is in art pixels and
-    how long each of its pieces is in cells (0 for one piece all along), and how much of the
-    station's cell it runs along."""
+class IslandLook:
+    """What the island platforms of a station are built of: their top and what that is made of
+    (MATERIALS), their edges by the track, how wide those are in art pixels and how long each of
+    their pieces is in cells (0 for one piece all along)."""
 
     top: RGB
     top_made: int
@@ -3206,42 +3253,17 @@ class PlatformLook:
     edge_made: int
     edge_width: float
     edge_piece: float
-    length: float
 
 
-# The platform of a station at each level, from a country halt up: gravel edged with timber
-# planks, then a brick edge, stone flags with an ashlar coping, flags with a whitened edge, and
-# only the grand central station's long concrete.
-PLATFORM_LOOKS = (
-    PlatformLook((214, 212, 196), BALLAST, (124, 92, 62), TIMBER, 0.4, 0.09, 0.5),
-    PlatformLook((186, 188, 184), BALLAST, (172, 88, 60), MASONRY, 0.4, 0.0, 0.68),
-    PlatformLook((184, 172, 150), MASONRY, (226, 216, 192), MASONRY, 0.45, 0.0, 0.85),
-    PlatformLook((166, 164, 158), MASONRY, PLATFORM_EDGE, PAINT, 0.5, 0.0, 0.95),
-    PlatformLook(PLATFORM, PAINT, PLATFORM_EDGE, PLAIN, 0.5, 0.0, 1.0),
+# The island platforms of a station at each level: gravel edged with timber planks, then stone
+# flags with a coping, finer and paler the higher the level.
+ISLAND_LOOKS = (
+    IslandLook((190, 178, 150), BALLAST, (124, 92, 62), TIMBER, 0.4, 0.09),
+    IslandLook((158, 152, 140), MASONRY, (194, 188, 174), MASONRY, 0.4, 0.0),
+    IslandLook((162, 152, 132), MASONRY, (208, 198, 174), MASONRY, 0.45, 0.0),
+    IslandLook((162, 156, 144), MASONRY, (210, 204, 188), MASONRY, 0.5, 0.0),
+    IslandLook((184, 176, 160), MASONRY, (226, 220, 204), MASONRY, 0.5, 0.0),
 )
-
-
-def _middle_part(
-    line: Path, lifts: list[float], share: float, shift: float = 0.0
-) -> tuple[Path, list[float]]:
-    """The middle `share` of a line along its length, moved `shift` along it as far as the line
-    reaches, with the lift of each of its points."""
-    if share >= 1.0:
-        return line, lifts
-    total = _lengths(line)[-1]
-    start = min(max(total * (1 - share) / 2 + shift, 0.0), total * (1 - share))
-    return _part(line, lifts, start, start + total * share)
-
-
-def _ground_step(line: Path) -> tuple[float, float]:
-    """How far along a straight line in the picture, and how far square across it to its
-    left, a point moved one pixel to its left on the ground (_offset) moves in the picture."""
-    (x0, y0), (x1, y1) = line[0], line[-1]
-    length = math.hypot(x1 - x0, y1 - y0) or 1.0
-    ux, uy = (x1 - x0) / length, (y1 - y0) / length
-    (mx, my), _ = _offset([(x0, y0), (x1, y1)], 1.0)
-    dx, dy = mx - x0, my - y0
-    return dx * ux + dy * uy, (dy * ux - dx * uy) or 1.0
 
 
 def _pieces(line: Path, lifts: list[float], length: float) -> list[tuple[Path, list[float]]]:
@@ -3274,23 +3296,18 @@ def _lay_paving(
     lifts: list[float],
     sides: tuple[float, float],
     cells: tuple[float, int],
-    look: PlatformLook,
-    both: bool = False,
+    look: IslandLook,
 ) -> None:
-    """A platform's top lying on the ground from `sides[0]` to `sides[1]` left of the line,
-    its edge along the first, and along the second too where it is an island (`both`).
-    `cells` is a cell's width in the picture's pixels and how many of them one pixel of the
-    finest drawing takes."""
+    """An island platform's top lying on the ground from `sides[0]` to `sides[1]` left of the
+    line, edged along both. `cells` is a cell's width in the picture's pixels and how many of
+    them one pixel of the finest drawing takes."""
     near, far = sides
     cell, s = cells
     top = _raised_strip(line, lifts, near, far)
     paint.polygon(top, fill=(*look.top, 255), made=look.top_made)
     width = max(1, round(look.edge_width * s))
     sign = 1.0 if far > near else -1.0
-    edges = [near + sign * width / 2]
-    if both:
-        edges.append(far - sign * width / 2)
-    for edge in edges:
+    for edge in (near + sign * width / 2, far - sign * width / 2):
         for piece, raised in _pieces(line, lifts, look.edge_piece * cell):
             paint.line(
                 _raised(_offset(piece, edge), raised),
@@ -3309,40 +3326,42 @@ LIFT_FLOATS = 3
 class TrackShapes:
     """Track as triangles for the graphics card (TrackArt.shapes), laid out `scale` pixels to an
     art pixel and `quality` times finer still from the corner of the chunk: its shadow and then
-    the track itself, each vertex with its colour, from 0 to 1, in the order they are drawn, and
-    triangles marking how far each stretch is lifted, in art pixels, over all it can cover."""
+    the track itself, each vertex with its colour, from 0 to 1, in the order they are drawn, the
+    maglev guideways last, from the vertex `guideways` on, and triangles marking how far each
+    stretch is lifted, in art pixels, over all it can cover."""
 
     triangles: npt.NDArray[np.float32]
     lifts: npt.NDArray[np.float32]
     scale: int
     quality: int
+    guideways: int
 
     def packed(self) -> npt.NDArray[np.uint8]:
         """The shapes as bytes in the form of a chunk's pixels, rows of one pixel of four bytes,
         to go wherever drawn chunks go (railroads.ui.pixel.copies)."""
-        head = np.array(
-            [len(self.triangles), len(self.lifts), self.scale, self.quality], dtype=np.float32
-        )
+        counts = (len(self.triangles), len(self.lifts), self.scale, self.quality, self.guideways)
+        head = np.array(counts, dtype=np.float32)
         floats = np.concatenate([head, self.triangles.ravel(), self.lifts.ravel()])
         return floats.astype(np.float32).view(np.uint8).reshape(-1, 1, 4)
 
     @classmethod
     def unpacked(cls, packed: npt.NDArray[np.uint8]) -> Self:
         floats = np.ascontiguousarray(packed).reshape(-1).view(np.float32)
-        triangles, lifts, scale, quality = (int(v) for v in floats[:4])
-        at = 4 + triangles * TRIANGLE_FLOATS
+        triangles, lifts, scale, quality, guideways = (int(v) for v in floats[:5])
+        at = 5 + triangles * TRIANGLE_FLOATS
         return cls(
-            floats[4:at].reshape(-1, TRIANGLE_FLOATS),
+            floats[5:at].reshape(-1, TRIANGLE_FLOATS),
             floats[at : at + lifts * LIFT_FLOATS].reshape(-1, LIFT_FLOATS),
             scale,
             quality,
+            guideways,
         )
 
 
 def no_track() -> npt.NDArray[np.uint8]:
     """Shapes (TrackShapes.packed) of a chunk with no track."""
     empty = np.zeros((0, 1), dtype=np.float32)
-    return TrackShapes(empty, empty, 0, 0).packed()
+    return TrackShapes(empty, empty, 0, 0, 0).packed()
 
 
 class _Recorder:
@@ -3356,6 +3375,7 @@ class _Recorder:
         self._shadow: list[float] = []
         self._track: list[float] = []
         self._lifts: list[float] = []
+        self._guideways = 0
         self.shadow = _Marks(self._shadow, None)
         self.heights = _Marks(self._lifts, 0.0)
 
@@ -3396,6 +3416,10 @@ class _Recorder:
         for x, y, across in corners:
             self._track.extend((x, y, r, g, b, a, across, seed, material))
 
+    def start_guideways(self) -> None:
+        """Takes what is drawn from now on for the maglev guideways (TrackShapes)."""
+        self._guideways = len(self._track) // TRIANGLE_FLOATS
+
     def shapes(self, scale: int, quality: int) -> TrackShapes:
         shadow = np.array(self._shadow, dtype=np.float32).reshape(-1, 2)
         dark = np.zeros((len(shadow), TRIANGLE_FLOATS - 2), dtype=np.float32)
@@ -3403,7 +3427,7 @@ class _Recorder:
         track = np.array(self._track, dtype=np.float32).reshape(-1, TRIANGLE_FLOATS)
         triangles = np.concatenate([np.hstack([shadow, dark]), track])
         lifts = np.array(self._lifts, dtype=np.float32).reshape(-1, LIFT_FLOATS)
-        return TrackShapes(triangles, lifts, scale, quality)
+        return TrackShapes(triangles, lifts, scale, quality, len(shadow) + self._guideways)
 
 
 class _Marks:

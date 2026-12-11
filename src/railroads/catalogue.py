@@ -27,6 +27,7 @@ from railroads.sim.trains import (
     Kind,
     car_size,
 )
+from railroads.ui.engine_guide import story
 from railroads.ui.engine_origins import origins
 from railroads.words import dollars, plural, tonnes_text
 
@@ -166,6 +167,8 @@ class EngineHelp:
     opened_by: str
     # The real engines it is drawn after, as names and Wikipedia links.
     origins: tuple[tuple[str, str], ...]
+    # What the real engine was and what it was known for.
+    story: str
 
 
 def _opening(kind: BuildingKind) -> str:
@@ -252,6 +255,7 @@ def engine_help() -> tuple[EngineHelp, ...]:
                 engine,
                 opened_by(name),
                 origins(name),
+                story(name),
             )
         )
     return tuple(rows)

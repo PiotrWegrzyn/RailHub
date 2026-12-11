@@ -34,7 +34,7 @@ from railroads.ui.pixel.art.ports import (
     port_sprite,
 )
 from railroads.ui.pixel.art.registry import SPRITES
-from railroads.ui.pixel.art.stations import TURNED_LINES
+from railroads.ui.pixel.art.stations import STATION_GROUNDS, STATIONS, station_sprite
 from railroads.ui.pixel.ground import _depths
 from railroads.ui.pixel.ground_palette import (
     AROUND,
@@ -50,7 +50,7 @@ from railroads.ui.pixel.layer import resolution_for
 from railroads.ui.pixel.noise import noise
 from railroads.ui.pixel.projection import CHUNK, ChunkPlacement, PixelProjection, hash01
 from railroads.ui.pixel.relief import MOST_LIFT, raycast
-from railroads.ui.pixel.scenery import BUILDING_SPRITES, Scenery, lies_flat
+from railroads.ui.pixel.scenery import BUILDING_SPRITES, Scenery, lies_flat, station_look
 from railroads.ui.pixel.sheet import FINE, FINEST, SHEET_INDEX, SpriteSheet
 from railroads.ui.pixel.track_art import (
     GAUGE,
@@ -61,6 +61,7 @@ from railroads.ui.pixel.track_art import (
     _crisp,
     _raised_strip,
     _triangles,
+    station_line,
 )
 from railroads.ui.pixel.track_preview import ghost
 from railroads.ui.pixel.woods import KINDS as TREE_KINDS
@@ -107,7 +108,7 @@ def test_every_sprite_stands_on_an_anchor_inside_it(drawn_sheets: DrawnSheets) -
     }
 
     beside_their_spot = {port_quayside(kind, way) for kind in KINDS for way in PORT_HEADINGS}
-    assert outside <= beside_their_spot | PORT_GROUNDS.keys()
+    assert outside <= beside_their_spot | PORT_GROUNDS.keys() | STATIONS.keys()
 
 
 def test_shipped_sheet_has_the_sprites_the_game_draws() -> None:
@@ -271,7 +272,8 @@ def test_a_station_house_is_drawn_over_the_buildings_in_the_cells_behind_it(
     scenery = Scenery.of(tile_map, constructions, projection, sheet)
 
     names = [sheet.names[i] for i in scenery.sprite.tolist()]
-    station_house = names.index(next(name for name in names if name.startswith("station")))
+    line = station_line(constructions, projection, station)
+    station_house = names.index(station_sprite(station_look(station, 1), line))
     houses = np.isin(scenery.sprite, sheet.variants("house"))
     assert np.flatnonzero(houses).max() < station_house
 
@@ -486,7 +488,7 @@ def track_hidden(world: PixelWorld, sheet: SpriteSheet, building: int) -> int:
     track = fine.reshape(height, FINEST, width, FINEST).mean(axis=(1, 3)) > 0.5
     index = int(world.scenery.sprite[building])
     ax, ay = sheet.anchors[index]
-    left, top = world.scenery.x[building] - ax, world.scenery.y[building] - ay
+    left, top = int(world.scenery.x[building]) - ax, int(world.scenery.y[building]) - ay
     painted = sheet.pixels[index][..., 3] > 0.5
     rows, columns = np.nonzero(painted)
     return int(track[rows + top, columns + left].sum())
@@ -523,13 +525,14 @@ def test_a_building_with_no_room_clear_of_the_track_is_drawn_under_it(sheet: Spr
 
     world = PixelWorld(tile_map, constructions, sheet, *PLAIN_LOOKS[HexGrid])
     at = int(np.flatnonzero(world.scenery.sprite == hospital)[0])
-    chunk_x, chunk_y = world.scenery.x[at] // CHUNK, world.scenery.y[at] // CHUNK
+    x, y = int(world.scenery.x[at]), int(world.scenery.y[at])
+    chunk_x, chunk_y = x // CHUNK, y // CHUNK
     left, top = chunk_x * CHUNK, chunk_y * CHUNK
     drawn = world.render(chunk_x, chunk_y)
     track = world.track.layer(constructions.track(), left, top, CHUNK, CHUNK, 1)
     ax, ay = sheet.anchors[hospital]
     rows, columns = np.nonzero(sheet.pixels[hospital][..., 3] > 0.5)
-    rows, columns = rows + world.scenery.y[at] - ay - top, columns + world.scenery.x[at] - ax - left
+    rows, columns = rows + y - ay - top, columns + x - ax - left
     solid = track[rows, columns, 3] == 1
     shown = np.rint(track[rows, columns, :3][solid] * 255)
 
@@ -890,36 +893,13 @@ def test_track_into_a_station_runs_on_through_it_past_its_platform(sheet: Sprite
     _, bare = track_chunk(sheet, line, resolution=FINEST)
 
     column, row = at_cell(world, (10, 4), 0.4, FINEST)
-    platform, _ = at_cell(world, (10, 4), 0.2, FINEST)
+    platform, _ = at_cell(world, (10, 4), 0.1, FINEST)
 
     track = slice(row - 3, row + 4)
+    beside = slice(row - 12, row - 5)
     assert rails_across(chunk, column, track) > 0
     assert rails_across(bare, column, track) == 0
-    assert (chunk[row - 12 : row - 3, platform, :3].min(axis=-1) > 170).any()
-
-
-def test_a_station_house_stands_back_from_its_track_turned_along_it(sheet: SpriteSheet) -> None:
-    across, _ = track_chunk(sheet, [], stations=(Station((10, 4), (0, 6)),))
-    upright, _ = track_chunk(sheet, [], stations=(Station((10, 4), (3, 9)),))
-
-    houses = [
-        (int(world.scenery.x[found][0]), int(world.scenery.y[found][0]))
-        for world, name in ((across, "station_across"), (upright, "station_upright"))
-        if (found := world.scenery.sprite == sheet.index(name)).any()
-    ]
-
-    x, y = (float(v) for v in across.projection.to_pixels(*across.tile_map.grid.center(10, 4)))
-    assert len(houses) == 2
-    assert houses[0][1] < y - 2 and abs(houses[0][0] - x) <= 1
-    assert houses[1][0] < x - 2 and abs(houses[1][1] - y) <= 1
-
-
-def test_a_station_house_is_drawn_turned_each_way_track_runs_through_it(sheet: SpriteSheet) -> None:
-    looks = [sheet.index(f"station_{line}") for line in TURNED_LINES]
-
-    sizes = {tuple(sheet.sizes[index]) for index in looks}
-
-    assert len(sizes) == len(TURNED_LINES)
+    assert (chunk[beside, platform] != bare[beside, platform]).any(axis=-1).all()
 
 
 def test_planned_track_shows_as_the_real_track_faded_to_a_see_through_grey() -> None:
@@ -1349,7 +1329,7 @@ def test_a_raised_chunk_drawn_over_ground_leaves_its_ground_and_lifts_what_lies_
     assert np.percentile(difference, 99) <= 2
 
 
-def test_only_the_ground_of_town_plots_and_ports_and_the_kerbs_between_plots_lie_flat(
+def test_only_the_ground_of_plots_ports_and_stations_and_the_kerbs_between_plots_lie_flat(
     sheet: SpriteSheet,
 ) -> None:
     names = sheet.names
@@ -1358,7 +1338,8 @@ def test_only_the_ground_of_town_plots_and_ports_and_the_kerbs_between_plots_lie
 
     assert {"filler_garden_0_ground", "filler_lawn_0", "filler_setts_0", "filler_kerb_0"} <= flat
     assert flat.isdisjoint({"filler_garden_0", "house_0", "pine_0"})
-    assert all(name.startswith("filler_") or name in PORT_GROUNDS for name in flat)
+    grounds = PORT_GROUNDS.keys() | STATION_GROUNDS.keys()
+    assert all(name.startswith("filler_") or name in grounds for name in flat)
 
 
 def plot_chunk(world: PixelWorld) -> tuple[int, int]:
@@ -1404,6 +1385,7 @@ def lone_sprite(
         flat=lies_flat(sheet)[[sheet.index(name)]],
         behind_peaks=np.array([behind_peaks]),
         wild=np.array([wild]),
+        before_guideways=np.array([False]),
     )
     return world
 
@@ -1575,11 +1557,11 @@ def test_track_shapes_come_back_as_they_were_packed() -> None:
     triangles = np.arange(3 * TRIANGLE_FLOATS, dtype=np.float32).reshape(3, TRIANGLE_FLOATS)
     lifts = np.arange(9, dtype=np.float32).reshape(3, 3)
 
-    shapes = TrackShapes.unpacked(TrackShapes(triangles, lifts, 8, 2).packed())
+    shapes = TrackShapes.unpacked(TrackShapes(triangles, lifts, 8, 2, 1).packed())
 
     np.testing.assert_array_equal(shapes.triangles, triangles)
     np.testing.assert_array_equal(shapes.lifts, lifts)
-    assert (shapes.scale, shapes.quality) == (8, 2)
+    assert (shapes.scale, shapes.quality, shapes.guideways) == (8, 2, 1)
 
 
 def test_a_chunk_far_from_track_has_none_to_lay_out(sheet: SpriteSheet) -> None:
