@@ -71,8 +71,12 @@ SUN_BIAS = 0.16
 SUN_SOFT = 0.16
 # How dark a shadow falling on the map's own ground is, the same as on the scene's.
 CAST = 0.36
-# How bright a mirror is at least: it gives back the sky, so no shadow falls on it.
+# How bright a mirror is at least: it gives back the sky, so no shadow falls on it. And how much
+# of its own colour still water keeps where it gives back what stands round it, which has to
+# stand at least STANDS_OUT metres out of the water.
 MIRRORED = 0.97
+OWN_COLOUR = 0.24
+STANDS_OUT = 0.5
 # How much darker corners and feet are for what stands within this many metres round them.
 HOLLOWS = ((0.9, 0.17), (3.2, 0.15))
 # The dark line round what stands out before something further off, and the softer one where two
@@ -121,6 +125,7 @@ class Stuff(IntEnum):
     GRAVEL = auto()
     YARD = auto()
     MIRROR = auto()
+    POOL = auto()
 
 
 @dataclass(frozen=True, slots=True)
@@ -1278,6 +1283,13 @@ def _mirror(p: _Spots) -> Floats:
     return np.where(plates[:, None], _tint(sky, 1 - 0.22 * joint), sky).astype(np.float32)
 
 
+def _pool(p: _Spots) -> Floats:
+    """Still water in a basin, giving back the sky with its clouds; what stands round it is given
+    back over that (_given_back)."""
+    cloud = noise(p.x * 0.30, p.y * 0.75, 1.6, 361) + 0.4 * noise(p.x * 0.8, p.y * 1.9, 1.1, 362)
+    return _mixed(p.colour, (244, 248, 251), np.clip(cloud - 0.74, 0, 1) * 1.9)
+
+
 _LOOKS: dict[Stuff, Callable[[_Spots], Floats]] = {
     Stuff.PLAIN: _plain,
     Stuff.BRICK: _brick,
@@ -1314,6 +1326,7 @@ _LOOKS: dict[Stuff, Callable[[_Spots], Floats]] = {
     Stuff.GRAVEL: _gravel,
     Stuff.YARD: _gravel,
     Stuff.MIRROR: _mirror,
+    Stuff.POOL: _pool,
 }
 
 
@@ -1476,7 +1489,10 @@ def drawn(lighting: Lighting, part: Part, stand: tuple[int, int] = (0, 0)) -> Sp
     x, y, z = _spots_at(sight, rows, cols, near[rows, cols])
     colour, alpha = _painted(faces, face, x, y, z)
     sunlit = _sunlit(lighting.sunny, lighting.sun, x, y, z)
-    shining = np.flatnonzero(faces.stuff[face] == Stuff.MIRROR)
+    still = np.flatnonzero(faces.stuff[face] == Stuff.POOL)
+    shining = np.flatnonzero(
+        (faces.stuff[face] == Stuff.MIRROR) | (faces.stuff[face] == Stuff.POOL)
+    )
     sunlit[shining] = 1.0
     if lying:
         sky = _sky_over_ground(lighting, x, y)
@@ -1491,6 +1507,10 @@ def drawn(lighting: Lighting, part: Part, stand: tuple[int, int] = (0, 0)) -> Sp
     light = _light(normal, sunlit, sky, lighting.bounce)
     light[shining] = np.maximum(light[shining], MIRRORED)
     colour *= light
+    for level in np.unique(faces.origin[face[still], 2]).tolist():
+        at = still[faces.origin[face[still], 2] == level]
+        shows, given = _given_back(lighting, sight, rows[at], cols[at], level)
+        colour[at[shows]] = _mixed(given, colour[at[shows]], np.full(len(given), OWN_COLOUR))
     picture = np.zeros((sight.height, sight.width, 4), dtype=np.float32)
     picture[rows, cols, :3] = colour
     picture[rows, cols, 3] = alpha
@@ -1503,6 +1523,46 @@ def drawn(lighting: Lighting, part: Part, stand: tuple[int, int] = (0, 0)) -> Sp
         if part is Part.SHORT and lighting.covered is not None:
             _cast_past(picture, lighting, sight, lighting.covered)
     return _shrunk(picture, times, (ax - sight.left, ay - sight.top))
+
+
+def _given_back(
+    lighting: Lighting, sight: _Sight, rows: Ints, cols: Ints, level: float
+) -> tuple[Ints, Floats]:
+    """What still water `level` high gives back at pixels showing it: which of them show anything
+    of the scene, seen standing on its head in the water, and its colour there, in the light it
+    has where it stands."""
+    faces = lighting.faces
+    upside_down = np.array([1.0, 1.0, -1.0])
+    turned = replace(
+        faces,
+        points=faces.points * upside_down + np.array([0.0, 0.0, 2 * level]),
+        normal=faces.normal * upside_down,
+    )
+    tall = np.maximum.reduceat(faces.points[:, 2], faces.starts) > level + STANDS_OUT
+    top, left = int(rows.min()), int(cols.min())
+    rows, cols = rows - top, cols - left
+    window = replace(
+        sight,
+        left=sight.left + left,
+        top=sight.top + top,
+        width=int(cols.max()) + 1,
+        height=int(rows.max()) + 1,
+    )
+    standing = np.flatnonzero(tall & ((faces.flags & LYING) == 0))
+    near, found = _seen(turned, standing, window, both_sides=False)
+    shows = np.flatnonzero(found[rows, cols] >= 0)
+    rows, cols = rows[shows], cols[shows]
+    face = found[rows, cols].astype(np.int64)
+    x, y, z = _spots_at(window, rows, cols, near[rows, cols])
+    z = np.float32(2 * level) - z
+    colour, _ = _painted(faces, face, x, y, z)
+    sunlit = _sunlit(lighting.sunny, lighting.sun, x, y, z)
+    shining = np.flatnonzero(faces.stuff[face] == Stuff.MIRROR)
+    sunlit[shining] = 1.0
+    normal = faces.normal[face].astype(np.float32)
+    light = _light(normal, sunlit, np.ones_like(sunlit), lighting.bounce)
+    light[shining] = np.maximum(light[shining], MIRRORED)
+    return shows, colour * light
 
 
 def _ruffled(normal: Floats, x: Floats, y: Floats, z: Floats) -> Floats:
