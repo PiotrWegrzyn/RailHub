@@ -430,7 +430,8 @@ The ideas every change to the game should follow.
   bed, with no spikes at bends.
 - Of what is underground, only the entrances are drawn: tunnel portals.
 - The perspective is consistent, as in Railroad Tycoon 2: track lies under the trees and stations
-  stand turned along their track. The art is our own.
+  stand turned along their track. What stands before track, such as a skyscraper, hides it and the
+  trains passing behind; nothing is drawn across its front. The art is our own.
 - A building stands on the land it works with: a logging camp among trees.
 - Buildings fill a cell's six sixths in a ring, each sixth facing one edge of the hex, and stay
   inside the sixths they take: neighbours in a cell never run into each other.

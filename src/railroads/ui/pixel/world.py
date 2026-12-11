@@ -358,7 +358,7 @@ class PixelWorld:
             stood = stood.among(stand, self.tile_map, self.projection, self.elevation, under)
         if guideways := self._guideways():
             lines = self.track.guideway_lines(guideways, left, top, CHUNK, CHUNK)
-            stood = stood.before(lines, self._sheet_sizes(), self.sheet.anchors)
+            stood = stood.before(lines, self.sheet_sizes, self.sheet.anchors)
         self._stood.pop((chunk_x, chunk_y), None)
         while len(self._stood) >= STOOD_KEPT:
             del self._stood[next(iter(self._stood))]
@@ -948,7 +948,7 @@ class PixelWorld:
             return None
         x, y = int(np.floor(px)), int(np.floor(py))
         sprite = scenery.sprite
-        sizes = self._sheet_sizes()
+        sizes = self.sheet_sizes
         left = scenery.x - sheet.anchors[sprite, 0]
         top = scenery.y - scenery.lift - sheet.anchors[sprite, 1]
         over = scenery.behind_peaks & ~scenery.wild
@@ -968,7 +968,9 @@ class PixelWorld:
             return float(foot_x), float(foot_y)
         return None
 
-    def _sheet_sizes(self) -> npt.NDArray[np.int64]:
+    @property
+    def sheet_sizes(self) -> npt.NDArray[np.int64]:
+        """Width and height of each sprite of its sheet."""
         sizes = self.__dict__.get("_sizes")
         if sizes is None:
             sizes = self.__dict__["_sizes"] = self.sheet.sizes
