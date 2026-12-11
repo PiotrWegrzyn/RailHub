@@ -483,3 +483,22 @@ def test_an_engine_pictured_from_looks_drawn_already_is_the_same_picture() -> No
     assert np.array_equal(
         from_drawn, engine_picture(sprites, projection.matrix, "flying_scotsman", 2)
     )
+
+
+@pytest.mark.parametrize("name", [n for n, e in ROSTER.items() if e.own_cars])
+def test_a_unit_of_several_cars_is_drawn_with_as_many_as_it_carries_in_itself(name: str) -> None:
+    train = Train("Unit", engine=name)
+    train.cars = [Car(Good.PASSENGERS) for _ in range(ROSTER[name].cars)]
+
+    parts = TrainLayer._parts(train)
+
+    assert len(parts) == ROSTER[name].cars
+
+
+def test_a_unit_of_several_cars_is_as_long_as_it_is_drawn() -> None:
+    train = Train("Unit", engine="en57")
+    train.cars = [Car(Good.PASSENGERS) for _ in range(3)]
+
+    length = train.length
+
+    assert length == ENGINE_LENGTHS["en57"]

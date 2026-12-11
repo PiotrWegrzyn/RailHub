@@ -1303,7 +1303,8 @@ fuels meanwhile. Electrics and the maglev never stand for fuel.
 Each line has a job. Light engines are cheap to buy and run and up to speed in 3 seconds or less,
 but pull two to four cars and about half a train of coal of their length, and a load slows them
 most: for short lines with many stops. Regional units are as quick off the mark and carry only
-passengers and mail, in one to three coaches, whose passengers pay one and a half times the fare: for
+passengers and mail, in one to three coaches, those of a unit of several cars, such as the EN57,
+being the unit itself, and their passengers pay one and a half times the fare: for
 small towns. The electric ones, from the Red Car on, are a cheap way to build up an electric
 network bit by bit. Heavy freight engines pull full trains of coal, and a load slows them less than
 the Planet, but steam and diesel ones take 22 to 50 seconds to get up to speed and cost a lot to

@@ -521,6 +521,9 @@ class Engine:
     # How many times the usual fare its passengers pay: half as much again on a regional unit,
     # twice on an express, the most on a maglev.
     fare: float = 1.0
+    # How many of its cars are the unit itself, for a regional one of several cars: an EN57 is its
+    # three cars, so none run behind it.
+    own_cars: int = 0
     # What it costs to run a cell, in dollars, whatever it pulls and whenever it runs: a light
     # engine about three quarters of what the general engine of its era and fuel costs, an
     # electric $8 in the fifth era, $10 in the sixth and $12 from the seventh, as its trains grow.
@@ -925,6 +928,7 @@ ENGINES: dict[str, Engine] = {
         top_generation=6,
         cell_cost=10.0,
         fare=1.5,
+        own_cars=2,
     ),
     "budd_rdc": Engine(
         "Budd RDC",
@@ -957,6 +961,7 @@ ENGINES: dict[str, Engine] = {
         top_generation=6,
         cell_cost=24.3,
         fare=1.5,
+        own_cars=2,
     ),
     "en57": Engine(
         "PKP EN57",
@@ -972,6 +977,7 @@ ENGINES: dict[str, Engine] = {
         top_generation=7,
         cell_cost=12.0,
         fare=1.5,
+        own_cars=3,
     ),
     "kiha40": Engine(
         "JNR KiHa 40",
@@ -988,6 +994,7 @@ ENGINES: dict[str, Engine] = {
         top_generation=7,
         cell_cost=36.0,
         fare=1.5,
+        own_cars=3,
     ),
     "lint": Engine(
         "Alstom Coradia LINT",
@@ -1004,6 +1011,7 @@ ENGINES: dict[str, Engine] = {
         top_generation=7,
         cell_cost=36.0,
         fare=1.5,
+        own_cars=2,
     ),
     "flirt": Engine(
         "Stadler FLIRT",
@@ -1019,6 +1027,7 @@ ENGINES: dict[str, Engine] = {
         top_generation=7,
         cell_cost=12.0,
         fare=1.5,
+        own_cars=2,
     ),
     "impuls": Engine(
         "Newag Impuls",
@@ -1034,6 +1043,7 @@ ENGINES: dict[str, Engine] = {
         top_generation=7,
         cell_cost=12.0,
         fare=1.5,
+        own_cars=2,
     ),
     "planet": Engine(
         "Stephenson Planet",
@@ -1977,6 +1987,11 @@ class Train:
         return carried
 
     @property
+    def behind(self) -> list[Car]:
+        """The cars that run behind its engine: all but those a unit carries in itself."""
+        return self.cars[ENGINES[self.engine].own_cars :]
+
+    @property
     def tonnes(self) -> float:
         """What its cars weigh, in tonnes."""
         return sum(car.tonnes for car in self.cars)
@@ -1987,15 +2002,15 @@ class Train:
 
     @property
     def length(self) -> float:
-        """How long the train is on the map, its engine and each car of the generation it is
-        built as, in cells; worked out again only once it has other cars or another engine, as
+        """How long the train is on the map, its engine and each car behind it of the generation
+        it is built as, in cells; worked out again only once it has other cars or another engine, as
         trains ask many times a frame."""
         kept = self.length_kept
         if kept is not None and kept[0] == self.engine and kept[1] is self.cars:
             return kept[2]
         engine = ENGINES[self.engine]
         length = ENGINE_LENGTHS[self.engine] + sum(
-            car_length(car.good, car.built_as(engine), engine.maglev) for car in self.cars
+            car_length(car.good, car.built_as(engine), engine.maglev) for car in self.behind
         )
         self.length_kept = (self.engine, self.cars, length)
         return length
