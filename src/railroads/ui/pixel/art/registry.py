@@ -133,6 +133,7 @@ from railroads.ui.pixel.art.industry import (
     works,
 )
 from railroads.ui.pixel.art.layouts import LAYOUT_TURNS, SIXTH_TURN, laid_name
+from railroads.ui.pixel.art.lit_scene import few_colours
 from railroads.ui.pixel.art.luxury_crafts import crystal_glassworks, perfumery, sculptor
 from railroads.ui.pixel.art.luxury_houses import chocolate_factory, fashion_house, piano_factory
 from railroads.ui.pixel.art.machines import machine_works
@@ -230,9 +231,9 @@ HOMES = ("house", "tenement", "flats", "skyscraper")
 # What stands on the map at the scale of the buildings but is not one.
 AT_HOUSE_SCALE = ("flying_saucer", *FENCES, *FILLERS, *PARKED_CARS, *STREET_LIFE)
 
-# Ports fill their cell to its edges and reach out of it over the water
-# (railroads.ui.pixel.art.ports), drawn to the cell at a scale of their own.
-PORT_SCALE = 0.7
+# Ports are lit models in the map's own metres (railroads.ui.pixel.art.lit_scene), which are the
+# houses' already.
+PORT_SCALE = 1.0
 
 SPRITES: dict[str, Callable[[], Sprite]] = {
     **{
@@ -576,7 +577,7 @@ def draw_sheets(
     resolutions: tuple[int, ...], padding: int = 1, mapped: Callable = map
 ) -> dict[str, tuple[Image.Image, dict[str, list[int]]]]:
     """A sheet (draw_sheet) at each of `resolutions`. Every building is drawn at SCALE, but for
-    ports, drawn to their cell, and works too wide for their cell (_scale_of). Each
+    works too wide for their cell (_scale_of). Each
     sprite is drawn once, MASTER_RESOLUTION times finer than an art pixel
     (fine_sprite), and every sheet holds it shrunk from that drawing (shrunk_from), so a sprite
     is the very same picture on every sheet, only smaller or bigger: lines a pixel wide where it
@@ -613,6 +614,8 @@ def _shrunk_drawing(name: str, resolutions: tuple[int, ...]) -> tuple[dict[int, 
         resolution: shrunk_from(master, MASTER_RESOLUTION // resolution)
         for resolution in resolutions
     }
+    if name in PORTS:
+        shrunk = {resolution: few_colours(sprite) for resolution, sprite in shrunk.items()}
     return shrunk, look.hexdigest()
 
 
