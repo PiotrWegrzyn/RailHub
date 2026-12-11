@@ -167,6 +167,11 @@ STORIES: dict[str, str] = {
         " raiders stole the General in Georgia, and its conductor chased them for 87 miles, at"
         " first on foot, until it ran out of wood and water."
     ),
+    "midland_158a": (
+        "Matthew Kirtley's engine for the Midland's expresses, built at Derby in 1866, its wheels held"
+        " in deep frames outside them. Rebuilt later, it worked on into the 1940s, and it is"
+        " kept at Butterley in the Midland's crimson lake."
+    ),
     "sierra3": (
         "Built in 1891 and bought by a short line in the hills of California, it became the most"
         " filmed locomotive in the world. High Noon and Back to the Future Part III are two of its"
