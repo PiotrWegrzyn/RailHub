@@ -327,9 +327,9 @@ and shrunk by averaging to as fine as the screen (`railroads.ui.pixel.trains.Fin
     station it runs straight, level even on hills, past the station's platform.
   - **Models** (`models`): trains are small models of boxes, cylinders and roofs, drawn with the
     map's own projection, shaded by the light and outlined.
-  - **Lit scenes** (`art.lit_scene`): ports, fisheries, stations and the big mirror works are whole
-    scenes of models in metres under one sun with its shadows, all but the fisheries after real
-    ones. A station (`art.stations`) is drawn turned along each of the four ways track runs, its
+  - **Lit scenes** (`art.lit_scene`): ports, fisheries, stations and the big and mega mirror works
+    are whole scenes of models in metres under one sun with its shadows, all but the fisheries
+    after real ones. Mirrors give back the sky and still water what stands round it. A station (`art.stations`) is drawn turned along each of the four ways track runs, its
     platform apart from what stands on it and from what reaches over the track, such as a
     footbridge, which trains pass under (`before_trains`). Each level has two or three looks, and
     the cell a station stands in picks one of them.

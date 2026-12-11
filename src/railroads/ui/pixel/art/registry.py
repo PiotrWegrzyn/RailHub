@@ -148,6 +148,7 @@ from railroads.ui.pixel.art.mines import (
     salt_works,
     sand_pit,
 )
+from railroads.ui.pixel.art.mirror_palace import mega_mirror_maker
 from railroads.ui.pixel.art.mirror_works import big_mirror_maker
 from railroads.ui.pixel.art.nature import TREES, rocks, woods_tree
 from railroads.ui.pixel.art.oil_field import oil_well
@@ -186,11 +187,7 @@ from railroads.ui.pixel.art.sawmills import sawmill
 from railroads.ui.pixel.art.sericulture import silk_farm
 from railroads.ui.pixel.art.sheep_farm import sheep_farm
 from railroads.ui.pixel.art.shipyards import shipyard
-from railroads.ui.pixel.art.showpieces import (
-    big_clock_maker,
-    mega_clock_maker,
-    mega_mirror_maker,
-)
+from railroads.ui.pixel.art.showpieces import big_clock_maker, mega_clock_maker
 from railroads.ui.pixel.art.silver_and_mint import mint, silver_mine
 from railroads.ui.pixel.art.small_holdings import beekeeper, incense_grove
 from railroads.ui.pixel.art.soy_and_miso import miso_maker, soy_sauce_brewery
@@ -234,9 +231,9 @@ HOMES = ("house", "tenement", "flats", "skyscraper")
 # What stands on the map at the scale of the buildings but is not one.
 AT_HOUSE_SCALE = ("flying_saucer", *FENCES, *FILLERS, *PARKED_CARS, *STREET_LIFE)
 
-# Ports, fisheries, stations and the big mirror works are lit models in the map's own metres
-# (railroads.ui.pixel.art.lit_scene), which are the houses' already.
-MIRROR_WORKS = {laid_name("big_mirror_maker", layout) for layout in LAYOUT_TURNS}
+# Ports, fisheries, stations and the big and mega mirror works are lit models in the map's own
+# metres (railroads.ui.pixel.art.lit_scene), which are the houses' already.
+MIRROR_WORKS = {"mega_mirror_maker", *(laid_name("big_mirror_maker", way) for way in LAYOUT_TURNS)}
 LIT = frozenset({*PORTS, *FISHERIES, *STATIONS, *MIRROR_WORKS})
 LIT_SCALE = 1.0
 
