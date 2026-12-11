@@ -36,3 +36,48 @@ not pixel art. Every change follows the guiding principles below; read them befo
   (`.github/workflows/tests.yml`), about 8 minutes. After a push the user asked for, check it:
   `gh run list --workflow tests.yml --commit $(git rev-parse HEAD)` and
   `gh run watch <id> --exit-status`; fix a red run right away. Master is promoted only on green.
+
+## Drawing
+
+What got the user's yes at the first showing. Notes and tools are in the shared notes folder
+`~/Library/Application Support/Claude/side-session-notes/local_e49ea589-68b1-491a-bd9d-0b79fac488fe/`.
+Every engine drawn so far is in `engines-round-2.md` there, and the track in `tory-6/README.md`.
+
+Anything: buildings, track, ground, props.
+- Find what the user said about the thing before (old sessions' transcripts, the shared notes, their
+  photos) and work from that.
+- Measure in metres against what stands beside it before drawing. A metre is 0.0137 cells for
+  buildings (`lit_scene.CELL_METRES`) and 0.0188 for trains and track. When the user says the
+  perspective or the detail is off, look first at proportions (too fat, too coarse), then at the
+  light: `lit_scene.SUN`, whose shadows fall right and a little up. The projection is right.
+- Build the pattern first as a lit model in metres (`art/lit_scene.py`), with a train or a house
+  beside it, then make the game's drawing match it.
+- It is a filmed model layout: matte and weathered, set into the ground with no halo, textures at
+  their true size, one model at every zoom, drawn once at the finest and shrunk.
+- Detail from afar: at 4 to 6 pixels an art pixel it still reads, and nothing shimmers when the map
+  moves. Soften edges by how much of a pixel they cover, put straight edges on whole pixels, and
+  merge small repeated details far out.
+- Iterate off screen in seconds with the game's own shaders (`buffer-stops/tools/cases.py`). Use the
+  web build in headless Chrome only for final shots and timings. In the browser, laying out polygons
+  in Python is dear and drawing a chunk on the graphics card cheap: prefer a few strips and let the
+  shader draw the detail. Measure before and after.
+- Show the same places before and after, from afar and close, in the game with trains and stations
+  on real grass. Look at every picture at full size first and say what is still weak. Ask one neutral
+  question, never "Looks good". Tests, commit and merge come only after the user's yes.
+- Other sessions often touch the same files: tell them what you change, keep their hooks, merge
+  staging often, and leave notes and tools in the shared folder.
+
+Trains: engines, tenders, cars, units, railcars.
+- A real machine in its real era, after several photos, the user's own first. One or two engines a
+  round, each a class built of its own parts. None may look like another engine of the roster.
+- Shape and length first, then livery and lettering, then details: at least 0.058 model cells a
+  metre over the buffers, and wheels and gear never wider than the body. Solve the photo's camera
+  from parts of known size (`ahead-engines/tools/like_photo.py`) and show the model beside it.
+- A look is drawn once at 24 times and shrunk, so draw details at their true width. Faces are
+  painted in the order of their middles: cut long faces into lengths (`_split`, `_along_boiler`).
+  What is drawn after `if not keeping_fine()` goes inside `m.fine()`.
+- Before showing, run these from `ahead-engines/tools/` (README there): `painter_check.py` over all
+  72 headings (wrong pixels down to tens), `pannier-session/far_same.py`, `defined_twice.py` after
+  every merge, and `ingame.py` at 12 and 24 times.
+- `ENGINE_LENGTHS` in `sim/trains.py` = (2 x half + 0.04 + 2 x tender half) x 0.27. A new engine
+  goes into `ENGINES` and `sim/trains.py` in one change. Write it into `engines-round-2.md`.

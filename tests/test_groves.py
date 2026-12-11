@@ -215,3 +215,40 @@ def test_nothing_of_the_desert_stands_where_something_is_built(sheet: SpriteShee
     after = set(zip(*(values.tolist() for values in stood(world, sheet, *names)), strict=True))
     assert cells
     assert after.isdisjoint(cells)
+
+
+def meadow() -> TileMap:
+    """A map half grassland and half bare badlands."""
+    vegetation = np.full((24, 12), Vegetation.BARREN, dtype=np.uint8)
+    vegetation[:, :6] = Vegetation.GRASS
+    temperature = np.full(vegetation.shape, Temperature.NORMAL, dtype=np.uint8)
+    return flat_map(24, 12, vegetation=vegetation, temperature=temperature)
+
+
+BUSHES = ("hawthorn", "hazel", "blackthorn")
+
+
+def test_bushes_stand_about_the_meadows_but_not_the_bare_land(sheet: SpriteSheet) -> None:
+    tile_map = meadow()
+    world = PixelWorld(tile_map, Constructions(tile_map), sheet, *PLAIN_LOOKS[HexGrid])
+
+    rows, cols = stood(world, sheet, *BUSHES)
+
+    assert len(rows) > 5
+    assert (tile_map.vegetation[rows, cols] == Vegetation.GRASS).all()
+
+
+def test_no_bush_of_the_meadows_stands_where_something_is_built(sheet: SpriteSheet) -> None:
+    tile_map = meadow()
+    constructions = Constructions(tile_map)
+    world = PixelWorld(tile_map, constructions, sheet, *PLAIN_LOOKS[HexGrid])
+    rows, cols = stood(world, sheet, *BUSHES)
+    cells = sorted(set(zip(rows.tolist(), cols.tolist(), strict=True)))[:3]
+
+    for cell in cells:
+        constructions.build(Building(cell, BuildingKind.HOUSE))
+    world.buildings_changed(cells)
+
+    after = set(zip(*(values.tolist() for values in stood(world, sheet, *BUSHES)), strict=True))
+    assert cells
+    assert after.isdisjoint(cells)

@@ -466,9 +466,10 @@ class PixelLayer:
         self, drawn: tuple[int, int, int], now: float, kept: tuple[int, int, int] | None = None
     ) -> None:
         """Asks for a chunk to be drawn again with fine raised ground, if it has any and is not
-        drawn finely already; `kept` is what is kept of the chunk meanwhile."""
+        drawn finely already, unless the graphics card raises the ground for every pixel of the
+        screen itself (GroundShader.picture); `kept` is what is kept of the chunk meanwhile."""
         resolution = drawn[2]
-        if not self._refines or resolution == 1:
+        if not self._refines or self.over_ground or resolution == 1:
             return
         if drawn in self._refined or (drawn if kept is None else kept) not in self._kept():
             return

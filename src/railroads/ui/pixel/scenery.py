@@ -103,6 +103,7 @@ from railroads.ui.pixel.ground_palette import (
     CAMP_TREES,
     CLEARING_DEPTH,
     CLEARING_DROP,
+    CROP_KINDS,
     FIELD_KINDS,
     GROWN_FROM_LAND,
     IN_THE_WOODS,
@@ -633,6 +634,7 @@ class Scenery:
         for extras in (
             lambda: fences,
             lambda: _camp_trees(constructions, projection, sheet, biomes, built, *camps),
+            lambda: _farm_bushes(constructions, projection, sheet),
             lambda: _fillers(constructions, projection, sheet, plots),
             lambda: _yards_and_quays(grid, projection, sheet, spots, fronts),
             lambda: _kerbside(roads, constructions, projection, sheet, station_levels or {}),
@@ -800,7 +802,8 @@ def _nearest_stretch(
 # The fence round each kind of building (railroads.ui.pixel.art.fences): each kind of home its
 # own, the farms whose fields are parted inside the same fence or wall that runs round them, what
 # else grows from the land a timber one, and everything else iron railings; and what stands in no
-# fence at all, the camps deep in the woods.
+# fence at all, the camps deep in the woods and the farms whose crops thin out into the meadow
+# round them (railroads.ui.pixel.art.stands).
 OWN_FENCES = {
     BuildingKind.HOUSE: "picket",
     BuildingKind.TENEMENT: "brick",
@@ -810,7 +813,10 @@ OWN_FENCES = {
     BuildingKind.PIG_FARM: "red",
     BuildingKind.SHEEP_FARM: "stone",
 }
-UNFENCED = frozenset(IN_THE_WOODS)
+UNFENCED = frozenset((*IN_THE_WOODS, *CROP_KINDS))
+# Two bushes of the meadow stand by the farmstead of every farm of a crop, inside the back corners
+# of its cell, these many art pixels across and down the picture from its middle.
+FARM_BUSHES = ((-11.5, -5.0), (10.5, -4.5))
 
 
 def fence_style(kind: BuildingKind) -> str:
@@ -1518,6 +1524,39 @@ def _filled(
 CROWN_WIDEST = 0.6
 # Which trees stand round a camp in the woods, by the biome it stands in.
 CAMP_TREE_KINDS = {Biome.TAIGA: "pine", Biome.TUNDRA: "pine", Biome.SAVANNA: "acacia"}
+
+
+def _farm_bushes(
+    constructions: Constructions, projection: PixelProjection, sheet: SpriteSheet
+) -> tuple[IntArray, IntArray, IntArray, FloatArray, tuple[FloatArray, FloatArray]]:
+    """The bushes standing by the farmstead of every farm of a crop (FARM_BUSHES), each a hawthorn
+    or a hazel picked by chance: where each stands in art pixels, its sprite, how far down the
+    picture its cell's middle lies and the point whose ground it is raised with, that middle, as
+    the farmstead is."""
+    grid = constructions.tile_map.grid
+    farms = [
+        built.cell
+        for built in constructions
+        if isinstance(built, Building) and built.kind in CROP_KINDS
+    ]
+    rows, cols = np.array(farms, dtype=np.int64).reshape(-1, 2).T
+    middle_x, middle_y = (
+        np.asarray(at, dtype=np.float64) for at in projection.to_pixels(*grid.center(rows, cols))
+    )
+    looks = np.array([*sheet.variants("hawthorn"), *sheet.variants("hazel")], dtype=np.int64)
+    xs, ys, names = [], [], []
+    for k, (across, down) in enumerate(FARM_BUSHES):
+        xs.append(middle_x + across)
+        ys.append(middle_y + down)
+        names.append(looks[(hash01(rows, cols, k, 21) * len(looks)).astype(np.int64)])
+    level = (np.tile(middle_x, len(FARM_BUSHES)), np.tile(middle_y, len(FARM_BUSHES)))
+    return (
+        np.rint(np.concatenate(xs)).astype(np.int64),
+        np.rint(np.concatenate(ys)).astype(np.int64),
+        np.concatenate(names),
+        level[1],
+        level,
+    )
 
 
 def _camp_trees(

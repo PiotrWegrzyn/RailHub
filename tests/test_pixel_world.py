@@ -66,19 +66,14 @@ from railroads.ui.pixel.scenery import (
 )
 from railroads.ui.pixel.sheet import FINE, FINEST, SHEET_INDEX, SpriteSheet
 from railroads.ui.pixel.track_art import (
-    GAUGE,
-    LOOK,
-    TRACK_SIZE,
     TRIANGLE_FLOATS,
     TrackShapes,
-    _Cap,
-    _crisp,
     _raised_strip,
-    _sided_triangles,
     _triangles,
     station_line,
 )
 from railroads.ui.pixel.track_preview import ghost
+from railroads.ui.pixel.track_ribbons import FLAT_SHINE, RAILS, RAILS_REACH, SHAPE
 from railroads.ui.pixel.woods import KINDS as TREE_KINDS
 from railroads.ui.pixel.woods import TREE_WIDE
 from railroads.ui.pixel.world import (
@@ -213,10 +208,14 @@ def standing_in(scenery: Scenery) -> set[tuple[int, int, int]]:
 
 
 def woods_of(world: PixelWorld, chunk: tuple[int, int]) -> set[tuple[int, int, int]]:
-    """Where each tree of the woods in a chunk's scenery stands, and its sprite: what grows wild
-    there that the scenery of the whole map does not hold."""
+    """Where each tree of the woods in a chunk's scenery stands, and its sprite: the trees growing
+    wild there that the scenery of the whole map does not hold."""
     stood = world.scenery_in(*chunk)
-    wild = (values[stood.wild].tolist() for values in (stood.x, stood.y, stood.sprite))
+    sheet = world.sheet
+    trees = stood.wild & np.isin(
+        stood.sprite, [i for kind in TREE_KINDS for i in sheet.variants(kind)]
+    )
+    wild = (values[trees].tolist() for values in (stood.x, stood.y, stood.sprite))
     return set(zip(*wild, strict=True)) - standing_in(world.scenery)
 
 
@@ -1006,6 +1005,14 @@ def track_chunk(
     return world, world.render(int(px // CHUNK), int(py // CHUNK), resolution)
 
 
+def track_drawn(chunk: np.ndarray, bare: np.ndarray) -> np.ndarray:
+    """Where track is drawn over the chunk `bare` without it: the pixels it changed that are not the
+    green of the grass the bushes it cleared away stood on."""
+    rgb = chunk[..., :3].astype(int)
+    green = rgb[..., 1] > np.maximum(rgb[..., 0], rgb[..., 2]) + 8
+    return (chunk != bare).any(axis=-1) & ~green
+
+
 def rails(chunk: np.ndarray) -> np.ndarray:
     """The pixels lit mostly by a rail: on grass and dark track, only rails are this light."""
     return chunk[..., :3].min(axis=-1) > 140
@@ -1114,7 +1121,7 @@ def test_a_guideway_on_its_own_is_a_beam_without_rails(sheet: SpriteSheet) -> No
 
 
 def _rail_coloured(chunk: np.ndarray) -> int:
-    return int((np.abs(chunk[..., :3].astype(int) - LOOK.rail_head).max(axis=-1) < 12).sum())
+    return int((np.abs(chunk[..., :3].astype(int) - FLAT_SHINE).max(axis=-1) < 12).sum())
 
 
 def _concrete(chunk: np.ndarray) -> int:
@@ -1123,15 +1130,17 @@ def _concrete(chunk: np.ndarray) -> int:
     return int((grey & (rgb.min(axis=-1) > 150) & (rgb.max(axis=-1) < 220)).sum())
 
 
-def test_track_keeps_one_width_on_the_screen_whichever_way_it_runs(sheet: SpriteSheet) -> None:
+def test_track_running_across_the_picture_shows_narrower_than_running_up_it(
+    sheet: SpriteSheet,
+) -> None:
     bare = track_chunk(sheet, [])[1]
 
     across = track_chunk(sheet, [Track((10, 3), (0, 6))])[1]
     upright = track_chunk(sheet, [Track((10, 3), (3, 9))])[1]
 
-    across_width = ((across != bare).any(axis=-1)).any(axis=1).sum()
-    upright_width = ((upright != bare).any(axis=-1)).any(axis=0).sum()
-    assert abs(across_width - upright_width) <= 2
+    across_width = track_drawn(across, bare).any(axis=1).sum()
+    upright_width = track_drawn(upright, bare).any(axis=0).sum()
+    assert across_width < upright_width
 
 
 @pytest.mark.parametrize(
@@ -1287,7 +1296,7 @@ def test_fine_track_keeps_one_pixel_rails_over_twice_the_pixels(sheet: SpriteShe
     fine = world.track.layer(line[1:2], left, top, 64, 64, FINE)
 
     rails = [
-        np.all(np.abs(layer[..., :3] - np.array(LOOK.rail_head) / 255) < 0.01, axis=-1)
+        np.all(np.abs(layer[..., :3] - np.array(FLAT_SHINE) / 255) < 0.01, axis=-1)
         for layer in (coarse, fine)
     ]
     assert fine.shape == (128, 128, 4)
@@ -1312,26 +1321,10 @@ def test_meadow_grass_is_shaded_smoothly_rather_than_in_a_few_steps(sheet: Sprit
     assert len(shades) > 40
 
 
-def test_grass_lies_darker_in_the_shade_of_a_tree(sheet: SpriteSheet) -> None:
-    world = make_world(sheet, houses=0)
-    px, py = world.projection.to_pixels(*world.tile_map.grid.center(12, 4))
-    left, top = int(px) - 40, int(py) - 20
-    world.ground.trees = (np.zeros(0, np.float32), np.zeros(0, np.float32))
-    open_grass, _ = world.ground.render(left, top, 40)
-
-    world.ground.trees = (np.array([px], np.float32), np.array([py], np.float32))
-    shaded, _ = world.ground.render(left, top, 40)
-
-    foot = (20 + 1, 40 + 3)
-    assert shaded[foot].sum() < 0.85 * open_grass[foot].sum()
-    assert np.array_equal(shaded[:, :20], open_grass[:, :20])
-
-
 def test_a_chunk_drawn_over_ground_laid_on_its_ground_matches_the_whole_chunk(
     sheet: SpriteSheet,
 ) -> None:
     world = make_world(sheet)
-    world.ground.trees = (np.zeros(0), np.zeros(0))
     rgb, alpha = world.ground.render(0, 0, CHUNK)
 
     whole = world.render(0, 0)
@@ -1582,7 +1575,6 @@ def test_a_raised_chunk_drawn_over_ground_leaves_its_ground_and_lifts_what_lies_
     constructions = Constructions(tile_map)
     constructions.build(Building((12, 6), BuildingKind.FARM))
     world = PixelWorld(tile_map, constructions, sheet, *PLAIN_LOOKS[HexGrid])
-    world.ground.trees = (np.zeros(0), np.zeros(0))
     rises = world.rises(0, 0)
 
     whole = world.render(0, 0)
@@ -1639,8 +1631,9 @@ LONE_AT = (64, 128)
 def lone_sprite(
     sheet: SpriteSheet, name: str, behind_peaks: bool = True, wild: bool = False
 ) -> PixelWorld:
-    """A world whose only sprite is `name`, on level open ground at LONE_AT."""
-    tile_map = flat_map()
+    """A world whose only sprite is `name`, on level open tundra at LONE_AT, where no bush grows."""
+    cold = flat_map()
+    tile_map = flat_map(temperature=np.full(cold.grid.shape, Temperature.COLD, dtype=np.uint8))
     world = PixelWorld(tile_map, Constructions(tile_map), sheet, *PLAIN_LOOKS[HexGrid])
     world.scenery = Scenery(
         x=np.array([LONE_AT[0]]),
@@ -1810,7 +1803,7 @@ def test_both_rails_of_straight_track_show_as_full_bright_lines(
     layer = world.track.layer([piece], left, top, 64, 64, resolution)
 
     row = layer[layer.shape[0] // 2, :, :3].min(axis=-1)
-    bright = np.flatnonzero(row > LOOK.rail_head[2] / 255 - 0.05)
+    bright = np.flatnonzero(row > min(FLAT_SHINE) / 255 - 0.05)
     assert len(bright) == 2
     assert bright[1] - bright[0] > 1
 
@@ -1878,23 +1871,17 @@ def offset_of(world: PixelWorld, cell: Cell = (10, 3)) -> tuple[int, int]:
     return chunk[0] * CHUNK, chunk[1] * CHUNK
 
 
-def test_rails_the_graphics_card_draws_are_as_wide_as_the_look_says_and_fade_far_off(
+def test_the_graphics_card_gets_the_rails_of_a_track_as_one_strip_over_both_of_them(
     sheet: SpriteSheet,
 ) -> None:
     world, _ = track_chunk(sheet, [Track((10, 3), (0, 6))])
-    rail = np.array([*LOOK.rail_head, 255]) / 255
 
-    widths = {}
-    for scale in (2, TRACK_FINEST):
-        shapes = track_shapes_of(world, (10, 3), scale)
-        lit = shapes.triangles[np.all(np.isclose(shapes.triangles[:, 2:6], rail), axis=1)]
-        quads = lit[:6, :2] / shapes.quality
-        widths[scale] = float(np.linalg.norm(quads[0] - quads[5]))
+    shapes = track_shapes_of(world, (10, 3), TRACK_FINEST)
 
-    assert widths[2] < 1.0
-    finest = LOOK.rail * GAUGE * PIXEL_CELL_WIDTH * TRACK_FINEST * TRACK_SIZE
-    assert widths[TRACK_FINEST] == pytest.approx(finest, abs=0.5)
-    assert widths[TRACK_FINEST] < GAUGE * PIXEL_CELL_WIDTH * TRACK_FINEST / 4
+    across = shapes.triangles[shapes.triangles[:, -1] == RAILS, 3]
+    assert across.min() == pytest.approx(-RAILS_REACH)
+    assert across.max() == pytest.approx(RAILS_REACH)
+    assert RAILS_REACH > (SHAPE.gauge + SHAPE.rail_foot) / 2
 
 
 def test_track_shown_closer_than_its_finest_is_drawn_as_finely_and_averaged_to_its_finest(
@@ -1908,16 +1895,6 @@ def test_track_shown_closer_than_its_finest_is_drawn_as_finely_and_averaged_to_i
     assert shapes.scale * shapes.quality == 24 * FINER_TRACK
 
 
-def test_a_wide_straight_rail_is_moved_so_both_its_edges_lie_between_pixels() -> None:
-    rail = [(0.0, 10.3), (50.0, 10.3)]
-
-    moved = _crisp(rail, 2, 6)
-
-    assert (moved[0][1] - 3) % 2 == pytest.approx(0)
-    assert (moved[0][1] + 3) % 2 == pytest.approx(0)
-    assert abs(moved[0][1] - 10.3) <= 1
-
-
 def test_a_strip_is_filled_as_the_quads_between_its_two_sides() -> None:
     strip = _raised_strip([(0.0, 0.0), (0.0, 10.0), (0.0, 20.0)], [0.0, 0.0, 0.0], 2.0)
 
@@ -1925,15 +1902,6 @@ def test_a_strip_is_filled_as_the_quads_between_its_two_sides() -> None:
 
     assert len(corners) == 12
     assert {x for x, _ in corners} == {-2.0, 2.0}
-
-
-def test_the_rounded_end_of_a_strip_is_filled_out_from_its_middle_to_its_rim() -> None:
-    middle = (0.0, 0.0)
-
-    corners = _sided_triangles(_Cap([middle, (0.0, -2.0), (1.0, 0.0), (0.0, 2.0)]))
-
-    assert len(corners) == 6
-    assert all(across == (0.0 if (x, y) == middle else 1.0) for x, y, across in corners)
 
 
 def test_a_works_beside_track_running_up_and_down_its_cell_is_drawn_standing_along_it(

@@ -37,7 +37,7 @@ import numpy as np
 import numpy.typing as npt
 
 from railroads.ui.iso_camera import TILT
-from railroads.ui.pixel import relief
+from railroads.ui.pixel import relief, track_ribbons
 from railroads.ui.pixel.gl_util import (
     GL,
     HEADER,
@@ -70,8 +70,11 @@ from railroads.ui.pixel.track_art import (
     SLOPE,
     STEEL,
     TIMBER,
+    TRACK_SIZE,
     TrackShapes,
+    widened,
 )
+from railroads.ui.pixel.track_glsl import track_source as ribbon_source
 from railroads.ui.pixel.world import HIDDEN_BEYOND, MIST, MIST_SHARE, MIST_SHOWS
 
 # Part of a chunk's texture, in its pixels: left, top, width and height.
@@ -188,12 +191,11 @@ void main() {
 # with the look of what it is made of (railroads.ui.pixel.track_art.materials), worked out from
 # where each pixel lies on the map, so it is the same at every zoom, and from how far across its
 # strip or line it lies, which gives each its edges lit on the side facing the light from the top
-# left of the screen and shaded on the other (`toward`). Ballast is round stones, lit on the side
-# facing the light, some tinted and some rusty, with dark gaps between them, darker and browner
-# between the sleepers; the bed and its shoulders fall away at their edges, and the shoulders fray
-# into the grass with weeds growing on them. Each sleeper's timber is its own shade with a grain
-# along it and bevelled edges; the rails' feet are rusty, and their heads catch the light on the
-# side facing it. Bridges are built of stone blocks laid in courses, each block its own shade, with
+# left of the screen and shaded on the other (`toward`). The track itself, its banks, ballast,
+# sleepers and rails, is worked out from how far along and across it each pixel lies, in metres
+# (`track`, railroads.ui.pixel.track_glsl), over the ground already drawn under it (`under`).
+# Ballast elsewhere, as on islands between tracks, is the same stones, darker and browner between
+# the sleepers. Bridges are built of stone blocks laid in courses, each block its own shade, with
 # darker mortar between them, of timber, or of steel and concrete painted matte and weathered in
 # streaks running down them; the embankments up to them are grassed in tufts, their slopes
 # fraying into the ground at their foot in clumps (FRAY).
@@ -204,6 +206,8 @@ in float seed;
 flat in float material;
 uniform vec2 chunk_art;
 uniform float fine_per_art;
+uniform highp sampler2D under;
+uniform float to_under;
 out vec4 colour;
 
 float hash(ivec2 p, uint salt) {
@@ -225,59 +229,28 @@ float noise(vec2 p, uint salt) {
         f.y);
 }
 
+@TRACK@
 void main() {
     vec3 rgb = painted.rgb;
     float alpha = painted.a;
     int made = int(material + 0.5);
     vec2 art = chunk_art + at / fine_per_art;
+    if (made >= @BED@) {
+        ivec2 last = textureSize(under, 0) - 1;
+        vec3 below = texelFetch(under, clamp(ivec2(at * to_under), ivec2(0), last), 0).rgb;
+        colour = track(made, painted.xy, art, seed, at / shown, below);
+        return;
+    }
     float side = abs(across);
     vec2 slope = vec2(dFdx(across), dFdy(across));
     float facing = 0.0;
     if (dot(slope, slope) > 0.0) facing = dot(normalize(slope), @LIGHT@);
     float toward = across * facing;
     if (made == @BALLAST@ || made == @SHOULDER@) {
-        vec2 grain = art * @STONES@;
-        ivec2 home = ivec2(floor(grain));
-        ivec2 stone = home;
-        float nearest = 9.0;
-        float next = 9.0;
-        vec2 from_middle = vec2(0.0);
-        for (int dy = -1; dy <= 1; dy++) {
-            for (int dx = -1; dx <= 1; dx++) {
-                ivec2 cell = home + ivec2(dx, dy);
-                vec2 middle = vec2(cell) + 0.5
-                    + 0.8 * (vec2(hash(cell, 7u), hash(cell, 8u)) - 0.5);
-                float d = distance(grain, middle);
-                if (d < nearest) {
-                    next = nearest;
-                    nearest = d;
-                    stone = cell;
-                    from_middle = grain - middle;
-                } else if (d < next) {
-                    next = d;
-                }
-            }
-        }
-        float shade = hash(stone, 1u);
-        float gap = 1.0 - smoothstep(0.04, 0.16, next - nearest);
-        float lit = dot(from_middle, @LIGHT@) * 1.2;
-        rgb *= (1.0 - 0.5 * @CONTRAST@ + @CONTRAST@ * shade) * (1.0 + 0.5 * @CONTRAST@ * lit);
-        rgb *= 1.0 - @GAPS@ * gap;
-        if (hash(stone, 9u) > 0.5) rgb *= @STONE_TINT@;
-        if (hash(stone, 2u) > 1.0 - @RUSTY@) {
-            rgb = mix(rgb, @RUSTY_STONE@ * (0.8 + 0.4 * shade), 0.5);
-        }
+        rgb = stones(art, rgb);
         if (made == @BALLAST@) {
             float inner = 1.0 - smoothstep(0.5, 0.85, side);
             rgb *= (1.0 - @CRIB@ * inner) * mix(vec3(1.0), vec3(1.03, 0.96, 0.89), inner);
-        }
-        float falling = smoothstep(made == @SHOULDER@ ? 0.2 : 0.75, 1.0, side);
-        rgb *= 1.0 + @SLOPE_LIGHT@ * facing * sign(across) * falling;
-        if (made == @SHOULDER@) {
-            if (side > 0.5 && noise(art * @WEED_GRAIN@, 3u) > @WEEDS_FROM@) {
-                rgb = @WEED@ * (0.7 + 0.6 * hash(stone, 4u));
-            }
-            alpha *= 1.0 - smoothstep(0.55, 1.0, side + (noise(art * 3.0, 19u) - 0.5) * 0.5);
         }
     } else if (made == @TIMBER@) {
         float bevel = toward * smoothstep(0.45, 1.0, side);
@@ -320,15 +293,10 @@ void main() {
 """
 # How many stone blocks of a bridge lie along an art pixel and how many courses of them up it.
 BLOCKS = (1.6, 2.8)
-# How many patches of the shoulders weeds may grow in along an art pixel, and their colour; the
-# colour rusty stones take; and where the light comes from, as a way across the screen.
-WEED_GRAIN = 3.0
+# The colour of weeds in the grass of embankments, and where the light comes from, as a way across
+# the screen.
 WEED = (0.31, 0.44, 0.2)
-RUSTY_STONE = (0.47, 0.36, 0.27)
 LIGHT = (-0.7071, -0.7071)
-# How much further down from 1 smooth noise (`noise` in SHAPE) is cut to leave a small share of it
-# above: blended between its corners, it gathers round the middle.
-NOISE_SPREAD = 1.5
 
 LIFT_VERTEX = """layout(location = 0) in vec2 corner;
 layout(location = 1) in float lift;
@@ -452,20 +420,12 @@ def shape_source() -> str:
         "BLOCKS": "vec2({}, {})".format(*map(glsl_number, BLOCKS)),
         "RUST": str(RUST),
         "STEEL": str(STEEL),
-        "STONES": glsl_number(look.stones),
-        "CONTRAST": glsl_number(look.stone_contrast),
-        "GAPS": glsl_number(look.stone_gaps),
-        "STONE_TINT": "vec3({}, {}, {})".format(*map(glsl_number, look.stone_tint)),
-        "RUSTY": glsl_number(look.rusty_stones),
         "CRIB": glsl_number(look.crib),
-        "WEED_GRAIN": glsl_number(WEED_GRAIN),
-        "WEEDS_FROM": glsl_number(1.0 - NOISE_SPREAD * look.weeds),
         "WEED": "vec3({}, {}, {})".format(*map(glsl_number, WEED)),
-        "RUSTY_STONE": "vec3({}, {}, {})".format(*map(glsl_number, RUSTY_STONE)),
-        "SLOPE_LIGHT": glsl_number(look.slope_light),
         "LIGHT": "vec2({}, {})".format(*map(glsl_number, LIGHT)),
     }
     source = SHAPE
+    names = {"TRACK": ribbon_source(), "BED": str(track_ribbons.BED), **names}
     for name, value in names.items():
         source = source.replace(f"@{name}@", value)
     assert "@" not in source
@@ -869,6 +829,17 @@ class StandShader:
             looks = place | {
                 "chunk_art": ("2f", tuple(float(v) for v in inputs.chunk_origin)),
                 "fine_per_art": ("1f", (float(shapes.scale * q),)),
+                "metre": (
+                    "1f",
+                    (
+                        track_ribbons.cells_to_pixels(
+                            shapes.scale * q, widened(shapes.scale) / TRACK_SIZE
+                        ),
+                    ),
+                ),
+                "shown": ("1f", (float(q),)),
+                "under": ("1i", (0,)),
+                "to_under": ("1f", (blown / q,)),
             }
             self._clear(self._fine)
             self._draw(
@@ -876,7 +847,7 @@ class StandShader:
                 fine,
                 self._programs.shape,
                 looks,
-                (),
+                (self._made.texture,),
                 self._shapes,
                 (0, self._shapes.count),
                 (GL_FUNC_ADD, GL_ONE, GL_ONE_MINUS_SRC_ALPHA),
