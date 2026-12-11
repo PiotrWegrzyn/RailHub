@@ -559,11 +559,11 @@ class TrainLayer:
         train: Train, pulled: tuple[object, ...] | None = None
     ) -> list[tuple[object, float]]:
         """Each part of the train and how far its middle is behind the train's front, in cells:
-        its engine in the look `pulled`, or else in its train's own (engine_look), its tender and
-        the further sections of an engine of several, each car of
-        the generation it is built as, behind a maglev in the maglev's look, and last the second
-        engine at its back if it has one, in its engine's look. They reach back as far as the
-        train is long (Train.length)."""
+        its engine in the look `pulled`, or else in its train's own (engine_look), its tender, the
+        further sections of an engine of several in its engine's look, each car of the generation
+        it is built as, behind a maglev in the maglev's look, and last the second engine at its
+        back if it has one, in its engine's look too. They reach back as far as the train is long
+        (Train.length)."""
         model = ENGINES[train.engine]
         pulled = pulled or engine_look(train.engine, train.name)
         parts: list[tuple[object, float]] = [(pulled, model.half)]
@@ -574,7 +574,7 @@ class TrainLayer:
             back += model.tender_half
         for index, (_, half) in enumerate(model.sections):
             back += COUPLING + half
-            parts.append(((Look.UNIT, train.engine, index), back))
+            parts.append(((Look.UNIT, *pulled[1:], index), back))
             back += half
         engine = sim_trains.ENGINES[train.engine]
         for index, car in enumerate(train.cars):

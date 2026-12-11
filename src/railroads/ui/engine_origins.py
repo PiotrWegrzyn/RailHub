@@ -12,7 +12,10 @@ ORIGINS: dict[str, tuple[tuple[str, str], ...]] = {
     "rocket": (("Stephenson's Rocket, 1829", "Stephenson%27s_Rocket"),),
     "lion": (("LMR 57 Lion, 1838", "LMR_57_Lion"),),
     "planet": (("Planet, 1830", "Planet_(locomotive)"),),
-    "tank": (("Tank locomotive (type)", "Tank_locomotive"),),
+    "tank": (
+        ("GER Class S56, 1904", "GER_Class_S56"),
+        ("Tank locomotive (type)", "Tank_locomotive"),
+    ),
     "goods": (
         ("LNWR DX Goods, 1858", "LNWR_DX_Goods_class"),
         ("0-6-0 goods engine (type)", "0-6-0"),
