@@ -165,67 +165,22 @@ def tuft_spot(index: int, pitch: float) -> tuple[float, float]:
     return along * REACH, (math.floor(down * REACH / pitch) + 0.5) * pitch
 
 
-class Stand:
-    """A field of a crop as it is drawn: its ground, a spot to each pixel of its picture, where the
-    crop stands on it and where it is cut, and the picture."""
+class Patch:
+    """A piece of ground round the middle of a cell as it is drawn, worked out for all its pixels at
+    once: a spot on the ground to each pixel of its picture, the colours of what shows there and what
+    stands on it."""
 
-    def __init__(self, look: Look, seed: int, crop: Crop, tuft: int | None = None) -> None:
-        self.look, self.crop = look, crop
-        self.k = k = fineness()
-        self.seed = seed
+    def __init__(self, seed: int, k: float, reach: tuple[float, float, float]) -> None:
+        """Ground reaching `reach` art pixels of the picture to either side of the middle, up it and
+        down it, `k` pixels to an art pixel, everything left to chance on it picked by `seed`."""
+        self.k, self.seed = k, seed
         self.rng = np.random.default_rng(seed)
-        self.pitch = crop.pitch
-        # A disc the crop is pressed flat in: where its middle lies on the ground, and its radius.
-        self.pressed: tuple[float, float, float] | None = None
-        wide = math.ceil((REACH + 1.5) * k)
-        up, down = (
-            math.ceil((BACK / 2 + 2.5) * k),
-            math.ceil((REACH / math.cos(math.pi / 6) / 2 + 1) * k),
-        )
+        wide, up, down = (math.ceil(far * k) for far in reach)
         self.foot = (wide, up)
         yy, xx = np.mgrid[-up:down, -wide:wide].astype(np.float32) + 0.5
         self.x, self.y = xx / k, 2 * yy / k
         self.rgb = np.zeros((*xx.shape, 3), dtype=np.float32)
         self.alpha = np.zeros(xx.shape, dtype=np.float32)
-        turn = ROW_TURNS[look.way]
-        self.along = self.x * math.cos(turn) + self.y * math.sin(turn)
-        self.across = self.y * math.cos(turn) - self.x * math.sin(turn)
-        if look.way:
-            self.across = -self.across
-        fray = (self.noise(0.9, 1) - 0.5) * 2 * FRAY + (self.noise(0.2, 2) - 0.5) * FRAY
-        self.inside = field_room(self.x, self.y, crop.back) + fray
-        land = self.across / LAND + 0.5
-        self.land = np.clip(np.floor(land), -LANDS, LANDS).astype(np.int64)
-        off = np.clip(land - self.land, 0, 1)
-        self.from_furrow = np.minimum(off, 1 - off) * LAND
-        self.in_row = (off * crop.rows) % 1
-        self.thick = np.ones(self.x.shape, dtype=np.float32)
-        self.ground = sown = self.inside > 0
-        self.tuft = None if tuft is None else tuft_spot(tuft, self.pitch)
-        if self.tuft is not None:
-            middle, row = self.tuft
-            ends = TUFT_LONG / 2 - np.abs(self.along - middle)
-            self.thick = np.clip(ends / TUFT_FRAY, 0, 1)
-            sown = (ends > 0) & (np.abs(self.across - row) < self.pitch * 0.56)
-            self.ground = sown & (ends > TUFT_FRAY * (0.8 + 0.4 * self.noise(0.25, 8)))
-        cut = self.land > LANDS - look.cut
-        self.cut = self.ground & cut
-        self.standing = sown & ~cut & (self.from_furrow > FURROW)
-
-    @property
-    def cut_lands(self) -> range:
-        """The lands that are cut, the one beside the crop still standing first."""
-        return range(LANDS - self.look.cut + 1, LANDS + 1)
-
-    def wind(self) -> Floats:
-        """How far the crop leans into the light where the wind runs through it, from 0 to 1, in long
-        waves across the field; a tuft stands still in the middle, so tufts are all alike."""
-        if self.tuft is not None:
-            return np.full(self.x.shape, 0.5, dtype=np.float32)
-        broad = noise(self.x / 9, self.y / 4.5, 1.0, self.seed + 4)
-        return (0.7 * broad + 0.3 * noise(self.x / 3.4, self.y / 1.8, 1.0, self.seed + 7)).astype(
-            np.float32
-        )
 
     def noise(self, size: float, seed: int) -> Floats:
         """Noise over the ground varying over `size` art pixels."""
@@ -238,30 +193,6 @@ class Stand:
         """Earth of `soil`, lighter and darker in clods about `size` art pixels across."""
         clods = 0.84 + 0.3 * self.noise(size, 3) + 0.14 * (self.random() - 0.5)
         return np.asarray(soil, np.float32) * clods[..., None]
-
-    def ridges(self, soil: RGB, lit: float, dark: float) -> Floats:
-        """Earth of `soil` drawn up in a ridge under every row, its side towards the light `lit` lighter
-        than the other and the furrow between two ridges `dark` as bright as their tops."""
-        across = (self.across / self.pitch) % 1
-        top = 1 - np.abs(across - 0.5) * 2
-        tone = (dark + (1 - dark) * np.sqrt(top)) * (1 + lit * (0.5 - across) * 2)
-        return self.earth(soil) * tone[..., None]
-
-    def lay(self, under: Floats, cut: Floats) -> None:
-        """Lays the ground the field stands on, `under` the crop and `cut` where it is brought in, and
-        the shade the crop standing throws to its right on the ground and the grass beside it."""
-        self.rgb[:] = np.where(self.cut[..., None], cut, under)
-        self.alpha[:] = self.ground
-        step = round(0.5 * self.k)
-        shaded = np.zeros(self.ground.shape, dtype=np.float32)
-        for n in range(1, step + 1):
-            moved = np.roll(self.standing, (n // 4, n), axis=(0, 1))
-            shaded = np.maximum(shaded, moved * (1 - 0.6 * n / step))
-        shaded *= ~self.standing
-        self.rgb *= (1 - 0.4 * shaded)[..., None]
-        grass = ~self.ground & (shaded > 0)
-        self.rgb[grass] = (20, 26, 16)
-        self.alpha[grass] = 0.34 * shaded[grass]
 
     def stalks(
         self,
@@ -323,6 +254,89 @@ class Stand:
             self.rgb[y : y + size, x : x + size] = colour * rng.uniform(0.85, 1.2)
             self.alpha[y : y + size, x : x + size] = 1
             self.rgb[y + size - 1, x : x + size] = colour * 0.7
+
+    def picture(self, things: Iterable[Thing] = ()) -> Sprite:
+        """The field's picture with `things` standing on it, the nearest the viewer last."""
+        pixels = np.concatenate([np.clip(self.rgb, 0, 255), self.alpha[..., None] * 255], axis=-1)
+        image = Image.fromarray(np.rint(pixels).astype(np.uint8), "RGBA")
+        for x, y, thing in sorted(things, key=lambda one: one[1]):
+            _fill_paste(image, thing, self.foot[0] + x * self.k, self.foot[1] + y * TILT * self.k)
+        return Sprite(image, self.foot)
+
+
+class Stand(Patch):
+    """A field of a crop as it is drawn: where the crop stands on it and where it is cut."""
+
+    def __init__(self, look: Look, seed: int, crop: Crop, tuft: int | None = None) -> None:
+        front = REACH / math.cos(math.pi / 6) / 2 + 1
+        super().__init__(seed, fineness(), (REACH + 1.5, BACK / 2 + 2.5, front))
+        self.look, self.crop = look, crop
+        self.pitch = crop.pitch
+        # A disc the crop is pressed flat in: where its middle lies on the ground, and its radius.
+        self.pressed: tuple[float, float, float] | None = None
+        turn = ROW_TURNS[look.way]
+        self.along = self.x * math.cos(turn) + self.y * math.sin(turn)
+        self.across = self.y * math.cos(turn) - self.x * math.sin(turn)
+        if look.way:
+            self.across = -self.across
+        fray = (self.noise(0.9, 1) - 0.5) * 2 * FRAY + (self.noise(0.2, 2) - 0.5) * FRAY
+        self.inside = field_room(self.x, self.y, crop.back) + fray
+        land = self.across / LAND + 0.5
+        self.land = np.clip(np.floor(land), -LANDS, LANDS).astype(np.int64)
+        off = np.clip(land - self.land, 0, 1)
+        self.from_furrow = np.minimum(off, 1 - off) * LAND
+        self.in_row = (off * crop.rows) % 1
+        self.thick = np.ones(self.x.shape, dtype=np.float32)
+        self.ground = sown = self.inside > 0
+        self.tuft = None if tuft is None else tuft_spot(tuft, self.pitch)
+        if self.tuft is not None:
+            middle, row = self.tuft
+            ends = TUFT_LONG / 2 - np.abs(self.along - middle)
+            self.thick = np.clip(ends / TUFT_FRAY, 0, 1)
+            sown = (ends > 0) & (np.abs(self.across - row) < self.pitch * 0.56)
+            self.ground = sown & (ends > TUFT_FRAY * (0.8 + 0.4 * self.noise(0.25, 8)))
+        cut = self.land > LANDS - look.cut
+        self.cut = self.ground & cut
+        self.standing = sown & ~cut & (self.from_furrow > FURROW)
+
+    @property
+    def cut_lands(self) -> range:
+        """The lands that are cut, the one beside the crop still standing first."""
+        return range(LANDS - self.look.cut + 1, LANDS + 1)
+
+    def wind(self) -> Floats:
+        """How far the crop leans into the light where the wind runs through it, from 0 to 1, in long
+        waves across the field; a tuft stands still in the middle, so tufts are all alike."""
+        if self.tuft is not None:
+            return np.full(self.x.shape, 0.5, dtype=np.float32)
+        broad = noise(self.x / 9, self.y / 4.5, 1.0, self.seed + 4)
+        return (0.7 * broad + 0.3 * noise(self.x / 3.4, self.y / 1.8, 1.0, self.seed + 7)).astype(
+            np.float32
+        )
+
+    def ridges(self, soil: RGB, lit: float, dark: float) -> Floats:
+        """Earth of `soil` drawn up in a ridge under every row, its side towards the light `lit` lighter
+        than the other and the furrow between two ridges `dark` as bright as their tops."""
+        across = (self.across / self.pitch) % 1
+        top = 1 - np.abs(across - 0.5) * 2
+        tone = (dark + (1 - dark) * np.sqrt(top)) * (1 + lit * (0.5 - across) * 2)
+        return self.earth(soil) * tone[..., None]
+
+    def lay(self, under: Floats, cut: Floats) -> None:
+        """Lays the ground the field stands on, `under` the crop and `cut` where it is brought in, and
+        the shade the crop standing throws to its right on the ground and the grass beside it."""
+        self.rgb[:] = np.where(self.cut[..., None], cut, under)
+        self.alpha[:] = self.ground
+        step = round(0.5 * self.k)
+        shaded = np.zeros(self.ground.shape, dtype=np.float32)
+        for n in range(1, step + 1):
+            moved = np.roll(self.standing, (n // 4, n), axis=(0, 1))
+            shaded = np.maximum(shaded, moved * (1 - 0.6 * n / step))
+        shaded *= ~self.standing
+        self.rgb *= (1 - 0.4 * shaded)[..., None]
+        grass = ~self.ground & (shaded > 0)
+        self.rgb[grass] = (20, 26, 16)
+        self.alpha[grass] = 0.34 * shaded[grass]
 
     def planted(self, plants: Sequence[Sprite], gap: float, room: float = 0.3) -> list[Thing]:
         """A plant of `plants` every `gap` art pixels along every row of the crop still standing, each a
@@ -398,14 +412,6 @@ class Stand:
             (*on_rows(along, across, self.look.way), _metres(person))
             for along, person in zip(spots, people, strict=False)
         ]
-
-    def picture(self, things: Iterable[Thing] = ()) -> Sprite:
-        """The field's picture with `things` standing on it, the nearest the viewer last."""
-        pixels = np.concatenate([np.clip(self.rgb, 0, 255), self.alpha[..., None] * 255], axis=-1)
-        image = Image.fromarray(np.rint(pixels).astype(np.uint8), "RGBA")
-        for x, y, thing in sorted(things, key=lambda one: one[1]):
-            _fill_paste(image, thing, self.foot[0] + x * self.k, self.foot[1] + y * TILT * self.k)
-        return Sprite(image, self.foot)
 
     def tuft_picture(self, things: Iterable[Thing] = ()) -> Sprite:
         """The picture of the tuft alone, standing round the middle of its stretch of a row."""

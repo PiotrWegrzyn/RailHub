@@ -11,8 +11,10 @@ import random
 from collections.abc import Callable
 from itertools import pairwise
 
+from railroads.ui.iso_camera import TILT
 from railroads.ui.pixel.art.furs_and_cocoa import _cast, _disc, _gable_roof, _oval_glaze
 from railroads.ui.pixel.art.grounds import lay
+from railroads.ui.pixel.art.groves import _laid_over
 from railroads.ui.pixel.art.herds import (
     FENCE_HEX,
     LIGHT_TONE,
@@ -49,7 +51,8 @@ from railroads.ui.pixel.art.homes import (
     _verge_shadow,
 )
 from railroads.ui.pixel.art.painter import RGB, Painter, Point, Sprite, shade
-from railroads.ui.pixel.art.parts import BEAST, METRE, _bar, _turned
+from railroads.ui.pixel.art.parts import BEAST, METRE, SCALE, _bar, _turned
+from railroads.ui.pixel.art.pastures import Trodden, hillside
 from railroads.ui.pixel.art.yards import RIGHT_WING
 
 M = METRE
@@ -1265,8 +1268,8 @@ def _sheep_cart(p: Painter, f: Frame, u: float, v: float) -> None:
 
 
 def sheep_farm() -> Sprite:
-    """A hill sheep farm sitting in the green hills, filling its cell: the land's own grass inside
-    the game's fence, parted by dry-stone walls of grey fieldstone that wander across it the ways
+    """A hill sheep farm sitting in the green hills, filling its cell: turf nibbled short with stones
+    and heather in it (pastures.hillside) inside the game's fence, parted by dry-stone walls of grey fieldstone that wander across it the ways
     of the cell's edges into irregular fields and run on into the same wall the game builds round
     it (fences, scenery.fence_style), with a fold built against two of them, field gates of oak
     hung on oak posts, and rank grass and gorse along their feet; the grass trodden to mud at
@@ -1350,6 +1353,11 @@ def sheep_farm() -> Sprite:
     ]
     for k, off in enumerate((-0.55, 0.55)):
         _sheep_worn(p, _sheep_strip(f, track, 0.9, off), "earth", 0.9, 20 + k, 0.4)
+    worn = [(x * SCALE, y * SCALE / TILT, 0.75) for x, y in track]
+    muddy = [(gate_in[0] * SCALE, gate_in[1] * SCALE / TILT, 1.0)]
+    for (hinge, latch), _ in gates:
+        x, y = f.at((hinge[0] + latch[0]) / 2, (hinge[1] + latch[1]) / 2)
+        muddy.append((x * SCALE, y * SCALE / TILT, 1.2))
     lay(
         p,
         [
@@ -1515,4 +1523,5 @@ def sheep_farm() -> Sprite:
         things.append((u - v, lambda x=x, y=y, r=r, b=blossom: _bush(p, x, y, r, rng, b)))
     for _, draw in sorted(things, key=lambda t: t[0]):
         draw()
-    return p.sprite()
+    turf = hillside(67, [Trodden(tuple(worn), "earth", 0.9), Trodden(tuple(muddy), "mud", 0.9)])
+    return _laid_over(turf.picture(), p.sprite())
