@@ -109,6 +109,8 @@ class KeptRoads:
         self._cluster_of: dict[Corner, int] = {}
         self._next = 0
         self._rows: dict[Edge, tuple[float, float, float, float]] = {}
+        # The edges of the roads in order.
+        self._order: list[Edge] = []
         self._roads = Roads.none()
 
     def __getstate__(self) -> dict[str, object]:
@@ -186,6 +188,8 @@ class KeptRoads:
                 if corner in self._cluster_of:
                     redone.add(self._cluster_of[corner])
         edges = set(new)
+        lifted: set[Edge] = set()
+        laid: set[Edge] = set()
         for number in redone:
             own, joined = self._clusters.pop(number)
             edges |= own
@@ -194,6 +198,7 @@ class KeptRoads:
                     del self._cluster_of[corner]
             for edge in joined:
                 del self._rows[edge]
+            lifted |= joined
         edges -= gone
         for own in _clusters(edges):
             number = self._next
@@ -204,8 +209,13 @@ class KeptRoads:
                 self._cluster_of[a] = self._cluster_of[b] = number
             for edge in joined:
                 self._rows[edge] = (*corner_point(edge[0]), *corner_point(edge[1]))
+            laid |= joined
         rows = self._rows
-        segments = np.array([rows[edge] for edge in sorted(rows)], dtype=np.float64)
+        # Nearly in order already, which sorts many times faster than from nothing.
+        self._order = [edge for edge in self._order if edge in rows]
+        self._order += sorted(laid - lifted)
+        self._order.sort()
+        segments = np.array([rows[edge] for edge in self._order], dtype=np.float64)
         self._roads = Roads(segments.reshape(-1, 4))
 
 
