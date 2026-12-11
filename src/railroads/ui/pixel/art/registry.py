@@ -148,6 +148,7 @@ from railroads.ui.pixel.art.mines import (
     salt_works,
     sand_pit,
 )
+from railroads.ui.pixel.art.mirror_works import big_mirror_maker
 from railroads.ui.pixel.art.nature import TREES, rocks, woods_tree
 from railroads.ui.pixel.art.oil_field import oil_well
 from railroads.ui.pixel.art.oil_refinery import refinery
@@ -187,7 +188,6 @@ from railroads.ui.pixel.art.sheep_farm import sheep_farm
 from railroads.ui.pixel.art.shipyards import shipyard
 from railroads.ui.pixel.art.showpieces import (
     big_clock_maker,
-    big_mirror_maker,
     mega_clock_maker,
     mega_mirror_maker,
 )
@@ -234,9 +234,10 @@ HOMES = ("house", "tenement", "flats", "skyscraper")
 # What stands on the map at the scale of the buildings but is not one.
 AT_HOUSE_SCALE = ("flying_saucer", *FENCES, *FILLERS, *PARKED_CARS, *STREET_LIFE)
 
-# Ports, fisheries and stations are lit models in the map's own metres
+# Ports, fisheries, stations and the big mirror works are lit models in the map's own metres
 # (railroads.ui.pixel.art.lit_scene), which are the houses' already.
-LIT = frozenset({*PORTS, *FISHERIES, *STATIONS})
+MIRROR_WORKS = {laid_name("big_mirror_maker", layout) for layout in LAYOUT_TURNS}
+LIT = frozenset({*PORTS, *FISHERIES, *STATIONS, *MIRROR_WORKS})
 LIT_SCALE = 1.0
 
 SPRITES: dict[str, Callable[[], Sprite]] = {
