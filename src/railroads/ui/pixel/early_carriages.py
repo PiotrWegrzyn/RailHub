@@ -10,20 +10,24 @@ Sizes are in model cells, as in railroads.ui.pixel.trains: u along the track, v 
 from the rails.
 """
 
-import math
-
 from railroads.sim.goods import Good
-from railroads.ui.pixel.early_wagons import (
+from railroads.ui.pixel.models import RGB, Model, Vec3, keeping_fine, shade
+from railroads.ui.pixel.wagon_bodies import (
     BRASS,
     BRIGHT_IRON,
     INSIDE,
     IRONWORK,
+    Patch,
+    canvas_roof,
     chassis,
+    glazed,
     lengths,
+    luggage_rails,
     number,
+    oil_lamp,
+    painted,
     planked_side,
 )
-from railroads.ui.pixel.models import RGB, Model, Vec3, keeping_fine, shade
 from railroads.ui.pixel.wagon_eras import Era
 from railroads.ui.pixel.wagon_people import diners, passengers
 from railroads.ui.pixel.wagon_shapes import (
@@ -37,7 +41,6 @@ from railroads.ui.pixel.wagon_shapes import (
     pick,
     pillow,
     roll,
-    skin,
     turned,
 )
 
@@ -56,9 +59,6 @@ GLASS: RGB = (58, 70, 92)
 LIT: RGB = (112, 90, 74)
 SACKCLOTH: RGB = (226, 212, 178)
 
-# A patch on a carriage's side: from where to where along it and up it, and its colour.
-type Patch = tuple[float, float, float, float, RGB]
-
 
 def carriage(m: Model, good: Good, full: bool, e: Era) -> None:
     """A carriage of the first two generations for passengers or mail."""
@@ -68,13 +68,6 @@ def carriage(m: Model, good: Good, full: bool, e: Era) -> None:
         _stagecoaches(m, full, e)
     else:
         _compartments(m, full, e)
-
-
-def _painted(m: Model, patches: list[Patch], wide: float, lift: float = 0.0006) -> None:
-    """Patches on both sides of a body `wide` out, the later over the earlier."""
-    for k, (a, b, c, d, color) in enumerate(patches):
-        for out in (1.0, -1.0):
-            on_side(m, (a, b), (c, d), out * (wide + lift + 0.00012 * k), out, color)
 
 
 def _far_body(
@@ -93,76 +86,6 @@ def _far_body(
         m.box((-h, h), (-wide, wide), (z0, waist), lower)
         m.box((-h, h), (-wide, wide), (waist, z1), upper)
         m.box((-h, h), (-wide - 0.004, wide + 0.004), (z1, crown), roof)
-
-
-def _roof(
-    m: Model, h: float, wide: float, top: float, rise: float, color: RGB, seams: float
-) -> None:
-    """An arched roof of canvas, its seams across it, a gutter along each eave and soot in the
-    middle of it."""
-    half, arc = wide + 0.0045, 7
-    cuts: list[tuple[float, bool]] = [(-h - 0.005, False), (-h + 0.004, False)]
-    inner = lengths(-h + 0.004, h - 0.004, seams)
-    for k, (_, b) in enumerate(inner):
-        if k + 1 < len(inner):
-            cuts += [(b - 0.0022, False), (b + 0.0022, True)]
-    cuts += [(h - 0.004, False), (h + 0.005, False)]
-    sections = []
-    for k, (u, _) in enumerate(cuts):
-        less = 0.82 if k in (0, len(cuts) - 1) else 1.0
-        sections.append(
-            (
-                u,
-                [
-                    (
-                        half * math.cos(math.pi * j / arc),
-                        top + rise * less * math.sin(math.pi * j / arc),
-                    )
-                    for j in range(arc + 1)
-                ],
-            )
-        )
-
-    def paint(i: int, j: int) -> RGB:
-        if cuts[i + 1][1]:
-            return shade(color, 0.74)
-        soot = 0.9 if j in (3,) else 1.0
-        return shade(color, soot * (0.96 + 0.08 * roll(i, j)))
-
-    skin(m, sections, paint)
-    for a, b in lengths(-h - 0.004, h + 0.004, 0.06):
-        for out in (1.0, -1.0):
-            eave = tuple(sorted((out * half, out * (half + 0.0016))))
-            block(
-                m, (a, b), eave, (top - 0.004, top + 0.0012), shade(color, 0.56), shade(color, 0.8)
-            )
-
-
-def _lamp(m: Model, u: float, high: float, color: RGB = (92, 90, 90)) -> None:
-    """An oil lamp let into the roof, its chimney capped."""
-    profile = (
-        (0.0095, 0.0),
-        (0.0085, 0.007),
-        (0.0052, 0.0085),
-        (0.0052, 0.013),
-        (0.0078, 0.0135),
-        (0.0062, 0.0175),
-    )
-    shades = (color, shade(color, 1.1), shade(color, 0.8), shade(color, 1.2), color)
-    turned(m, (u, 0.0, high - 0.003), profile, shades, sides=7, top=shade(color, 1.3))
-
-
-def _rack(m: Model, span: tuple[float, float], wide: float, z: float) -> None:
-    """Low iron rails round a place for luggage on a roof."""
-    u0, u1 = span
-    for a, b in lengths(u0, u1, 0.06):
-        for v in (wide, -wide):
-            block(m, (a, b), (v - 0.0016, v + 0.0016), (z + 0.0085, z + 0.0115), BRIGHT_IRON)
-    for u in (u0, u1):
-        block(m, (u - 0.0016, u + 0.0016), (-wide, wide), (z + 0.0085, z + 0.0115), BRIGHT_IRON)
-    for a, _ in [*lengths(u0, u1, 0.045), (u1, 0.0)]:
-        for v in (wide, -wide):
-            block(m, (a - 0.0017, a + 0.0017), (v - 0.0017, v + 0.0017), (z, z + 0.0085), IRONWORK)
 
 
 def _luggage(m: Model, bed: Bed, seed: int = 0) -> None:
@@ -256,30 +179,6 @@ def _coach_body(
         on_side(m, (a, b), (waist - 0.002, waist + 0.0026), out * (wide + 0.0009), out, GILT)
 
 
-def _glazed(
-    m: Model,
-    at: float,
-    half: float,
-    z: tuple[float, float],
-    wide: float,
-    frame: RGB,
-    glass: RGB,
-    lift: float,
-) -> None:
-    """A window in both sides: its frame, the glass and a glint across its corner."""
-    z0, z1 = z
-    _painted(
-        m,
-        [
-            (at - half - 0.0044, at + half + 0.0044, z0 - 0.0044, z1 + 0.0044, frame),
-            (at - half, at + half, z0, z1, glass),
-            (at - half, at - half + 0.0044, z1 - 0.0115, z1, shade(glass, 1.7)),
-        ],
-        wide,
-        lift,
-    )
-
-
 def _stagecoaches(m: Model, full: bool, e: Era) -> None:
     """Three stagecoach bodies side by side, yellow below and black above, a door with a drop
     light in each between two smaller windows, luggage on the roof and the guard's seat at the
@@ -308,20 +207,20 @@ def _stagecoaches(m: Model, full: bool, e: Era) -> None:
         c = (a + b) / 2
         _coach_body(m, (a + 0.0008, b - 0.0008), wide, (z0, waist, top), (YELLOW, LACQUER))
         light = (waist + 0.0085, top - 0.0105)
-        _glazed(m, c, 0.0125, light, wide, YELLOW, glass, 0.0014)
+        glazed(m, c, 0.0125, light, wide, YELLOW, glass, 0.0014)
         seats.append(((c - 0.0125, c + 0.0125), light))
         for way in (1.0, -1.0):
             at = c + way * 0.041
-            _glazed(m, at, 0.0105, light, wide, shade(YELLOW, 0.92), glass, 0.0014)
+            glazed(m, at, 0.0105, light, wide, shade(YELLOW, 0.92), glass, 0.0014)
             seats.append(((at - 0.0105, at + 0.0105), light))
             edge = c + way * 0.0205
-            _painted(
+            painted(
                 m,
                 [(edge - 0.0012, edge + 0.0012, z0 + 0.004, top - 0.004, (96, 76, 40))],
                 wide,
                 0.0016,
             )
-        _painted(m, [(c + 0.0125, c + 0.0185, waist - 0.0075, waist - 0.0045, BRASS)], wide, 0.002)
+        painted(m, [(c + 0.0125, c + 0.0185, waist - 0.0075, waist - 0.0045, BRASS)], wide, 0.002)
         _steps(m, c, wide, e.floor)
     if full:
         passengers(m, seats, wide + 0.001)
@@ -331,7 +230,7 @@ def _stagecoaches(m: Model, full: bool, e: Era) -> None:
         block(m, (a, b), (-wide - 0.003, wide + 0.003), (top, top + 0.0065), shade(LACQUER, 1.1),
               shade(LEATHER_ROOF, 0.94 + 0.12 * roll(int(a * 997))), tile=0.034)  # fmt: skip
     roof = top + 0.0065
-    _rack(m, (-body + 0.056, body - 0.012), wide - 0.007, roof)
+    luggage_rails(m, (-body + 0.056, body - 0.012), wide - 0.007, roof)
     if full:
         _luggage(m, Bed(body - 0.036, wide - 0.012, roof, 0.022), 5)
     seat = -body + 0.026
@@ -413,15 +312,15 @@ def _compartments(m: Model, full: bool, e: Era) -> None:
             )
         patches.append((c - 0.0115, c + 0.0115, top - 0.0065, top - 0.0035, TEAK_DARK))
         patches.append((c + 0.0135, c + 0.0195, waist - 0.0065, waist - 0.0035, BRASS))
-        _painted(m, patches, wide)
+        painted(m, patches, wide)
         for at, half in ((c, 0.0125), (c - 0.0415, 0.0115), (c + 0.0415, 0.0115)):
-            _glazed(m, at, half, light, wide, TEAK_LIGHT, glass, 0.0028)
+            glazed(m, at, half, light, wide, TEAK_LIGHT, glass, 0.0028)
             seats.append(((at - half, at + half), light))
-        _lamp(m, c, top + rise)
+        oil_lamp(m, c, top + rise)
     if full:
         passengers(m, seats, wide + 0.002)
     _teak_ends(m, body, wide, (z0, waist, top), light, glass)
-    _roof(m, body, wide, top, rise, CANVAS, 0.085)
+    canvas_roof(m, body, wide, top, rise, CANVAS, 0.085)
     for a, b in lengths(-body + 0.01, body - 0.01, 0.06):
         for out in (1.0, -1.0):
             board = tuple(sorted((out * (wide - 0.009), out * (wide + 0.0025))))
@@ -435,7 +334,7 @@ def _compartments(m: Model, full: bool, e: Era) -> None:
             )
     rack = bays[1][0] + 0.012, bays[2][1] - 0.012
     shelf = top + rise * 0.8
-    _rack(m, rack, 0.044, shelf)
+    luggage_rails(m, rack, 0.044, shelf)
     if full:
         half = (rack[1] - rack[0]) / 2
         _luggage(m, Bed(half - 0.004, 0.04, shelf + 0.002), 9)
@@ -514,14 +413,14 @@ def _mail(m: Model, full: bool, e: Era) -> None:
             patches += [
                 (at, at + 0.0032, z0, top, shade(PURPLE, 0.66)) for at in (a + 0.0005, b - 0.0037)
             ]
-        _painted(m, patches, wide, 0.001)
+        painted(m, patches, wide, 0.001)
         if middle:
-            _sorting_door(m, (c, half - 0.004), (z0 + 0.006, top - 0.009), wide, full)
+            sorting_door(m, (c, half - 0.004), (z0 + 0.006, top - 0.009), wide, full)
         else:
-            _glazed(m, c, 0.0155, (waist + 0.0105, top - 0.0145), wide, GILT, glass, 0.002)
+            glazed(m, c, 0.0155, (waist + 0.0105, top - 0.0145), wide, GILT, glass, 0.002)
         if k == count // 2 + 1:
             box = (c - 0.013, c + 0.013, z0 + 0.023, z0 + 0.034)
-            _painted(
+            painted(
                 m,
                 [(*box, BRASS), (c - 0.0095, c + 0.0095, z0 + 0.0275, z0 + 0.0305, (44, 30, 48))],
                 wide,
@@ -541,19 +440,19 @@ def _mail(m: Model, full: bool, e: Era) -> None:
                 shade(PURPLE, 0.6),
             )
         on_end(m, end + out * 0.0008, (-wide, wide), (top - 0.006, top - 0.0025), out, GILT)
-    _catcher(m, body, wide, z0)
-    _roof(m, body, wide, top, rise, roof, 0.085)
+    mail_catcher(m, body, wide, z0)
+    canvas_roof(m, body, wide, top, rise, roof, 0.085)
     ends = (-body * 0.66, body * 0.66)
     for u in ends:
-        _lamp(m, u, top + rise)
+        oil_lamp(m, u, top + rise)
     rack = (-body * 0.5, body * 0.5)
     shelf = top + rise * 0.8
-    _rack(m, rack, wide * 0.66, shelf)
+    luggage_rails(m, rack, wide * 0.66, shelf)
     if full:
         _mail_bags(m, Bed(body * 0.5 - 0.004, wide * 0.6, shelf + 0.001))
 
 
-def _sorting_door(
+def sorting_door(
     m: Model, at: tuple[float, float], z: tuple[float, float], wide: float, full: bool
 ) -> None:
     """The door in the middle of a mail van: open on rows of pigeonholes stuffed with letters and
@@ -567,7 +466,7 @@ def _sorting_door(
             (u, u + 0.0026, z0 + 0.0036, z1 - 0.0036, shade(PURPLE, 0.8)) for u in (c - 0.0013,)
         ]
         shut.append((c - 0.0015, c + 0.0115, (z0 + z1) / 2 - 0.002, (z0 + z1) / 2 + 0.0025, BRASS))
-        _painted(m, shut, wide, 0.0016)
+        painted(m, shut, wide, 0.0016)
         return
     open_: list[Patch] = [(c - half, c + half, z0, z1, (52, 38, 34))]
     rows, columns = 4, 5
@@ -582,7 +481,7 @@ def _sorting_door(
                 open_.append(
                     (u, u + (2 * half - 0.012) / columns - 0.0042, low, low + 0.0085, paper)
                 )
-    _painted(m, open_, wide, 0.0016)
+    painted(m, open_, wide, 0.0016)
     for out in (1.0, -1.0):
         for n, (du, color) in enumerate(((-0.018, SACKCLOTH), (0.013, shade(SACKCLOTH, 0.9)))):
             bag: list[Vec3] = [(c + du - 0.015, out * (wide + 0.0046), z0), (c + du + 0.015, out * (wide + 0.0046), z0),
@@ -593,7 +492,7 @@ def _sorting_door(
                     (126, 60, 128) if n else (176, 60, 54))  # fmt: skip
 
 
-def _catcher(m: Model, body: float, wide: float, z0: float) -> None:
+def mail_catcher(m: Model, body: float, wide: float, z0: float) -> None:
     """An iron arm with a net at one end of both sides, folded back along it."""
     a, b = -body + 0.008, -body + 0.05
     for out in (1.0, -1.0):
@@ -657,10 +556,10 @@ def dining_carriage(m: Model, e: Era) -> None:
                                 (a, b, waist - 0.0015, waist + 0.003, GILT), (a, b, top - 0.0045, top - 0.0015, GILT),
                                 (a + 0.007, b - 0.007, z0 + 0.011, waist - 0.0085, shade(UMBER, 0.66)),
                                 (a + 0.0105, b - 0.0105, z0 + 0.0145, waist - 0.012, shade(UMBER, 1.14))]  # fmt: skip
-        _painted(m, patches, wide)
+        painted(m, patches, wide)
         if k == 0:
             for at in (c - half * 0.4, c + half * 0.4):
-                _glazed(
+                glazed(
                     m,
                     at,
                     0.0085,
@@ -672,8 +571,8 @@ def dining_carriage(m: Model, e: Era) -> None:
                 )
             continue
         width = half - 0.0115
-        _glazed(m, c, width, light, wide, shade(UMBER, 1.1), LIT, 0.002)
-        _painted(m, [(c - 0.0013, c + 0.0013, light[0], light[1], shade(UMBER, 1.1))], wide, 0.0032)
+        glazed(m, c, width, light, wide, shade(UMBER, 1.1), LIT, 0.002)
+        painted(m, [(c - 0.0013, c + 0.0013, light[0], light[1], shade(UMBER, 1.1))], wide, 0.0032)
         tables += [((c - width, c - 0.0016), light), ((c + 0.0016, c + width), light)]
     diners(m, tables, wide + 0.0014)
     for out in (1.0, -1.0):
@@ -697,9 +596,9 @@ def dining_carriage(m: Model, e: Era) -> None:
             out,
             shade(UMBER, 1.16),
         )
-    _roof(m, body, wide, top, rise, CANVAS, 0.085)
+    canvas_roof(m, body, wide, top, rise, CANVAS, 0.085)
     pipe = (bays[0][0] + bays[0][1]) / 2
     turned(m, (pipe, 0.0, top + rise - 0.004), ((0.0082, 0.0), (0.0082, 0.026), (0.0118, 0.026), (0.0105, 0.032)),
            (IRONWORK, shade(IRONWORK, 1.2), shade(IRONWORK, 1.1)), sides=8, top=INSIDE)  # fmt: skip
     for a, b in bays[1:]:
-        _lamp(m, (a + b) / 2, top + rise)
+        oil_lamp(m, (a + b) / 2, top + rise)

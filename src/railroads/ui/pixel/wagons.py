@@ -18,6 +18,8 @@ from collections.abc import Callable
 from railroads.sim.goods import Good
 from railroads.sim.trains import SECTION_LENGTH, car_length, car_size
 from railroads.ui.pixel import train_parts as parts
+from railroads.ui.pixel.classic_carriages import classic_carriage, classic_dining
+from railroads.ui.pixel.classic_wagons import classic_wagon
 from railroads.ui.pixel.early_carriages import carriage, dining_carriage
 from railroads.ui.pixel.early_wagons import CARRIED, early_wagon
 from railroads.ui.pixel.models import RGB, Face, Model, keeping_fine, shade
@@ -199,8 +201,12 @@ def car(good: Good, full: bool, generation: int) -> Model:
     m = Model()
     if generation <= 2 and good in SECTION_GOODS:
         carriage(m, good, full, ERAS[generation])
+    elif generation <= 3 and good in SECTION_GOODS:
+        classic_carriage(m, good, full, ERAS[generation])
     elif generation <= 2 and good in CARRIED:
         early_wagon(m, good, full, ERAS[generation])
+    elif generation <= 3 and good in CARRIED:
+        classic_wagon(m, good, full, ERAS[generation])
     else:
         _body_of(good)(m, good, full, ERAS[generation])
     return m
@@ -225,6 +231,9 @@ def dining(generation: int) -> Model:
     e = ERAS[generation]
     if generation <= 2:
         dining_carriage(m, e)
+        return m
+    if generation <= 3:
+        classic_dining(m, e)
         return m
     h = e.coach_half
     _chassis(m, e, h, _coach_gear(e), frame=FRAME if e.generation > 1 else None)
