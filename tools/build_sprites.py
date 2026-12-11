@@ -13,6 +13,7 @@ import json
 import zipfile
 from pathlib import Path
 
+import numpy as np
 from PIL import Image
 
 from railroads.ui.pixel.art.registry import draw_sheets
@@ -26,10 +27,24 @@ def zip_sprites(sheet: Image.Image, places: dict[str, list[int]], path: Path) ->
     """Each sprite on the sheet as its own PNG in a zip (ByteSheet.zipped)."""
     with zipfile.ZipFile(path, "w", zipfile.ZIP_STORED) as sprites:
         for index, (x, y, w, h, _, _) in enumerate(places.values()):
-            png = io.BytesIO()
-            sheet.crop((x, y, x + w, y + h)).save(png, "PNG", optimize=True)
             entry = zipfile.ZipInfo(sprite_name(index), date_time=ZIPPED_ON)
-            sprites.writestr(entry, png.getvalue())
+            sprites.writestr(entry, png_of(sheet.crop((x, y, x + w, y + h))))
+
+
+def png_of(sprite: Image.Image) -> bytes:
+    """The sprite as a PNG: with a palette where its colours are few enough for one, which holds
+    the very same picture in much less."""
+    png = io.BytesIO()
+    pixels = np.asarray(sprite.convert("RGBA")).reshape(-1, 4)
+    colours, which = np.unique(pixels.view(np.uint32).ravel(), return_inverse=True)
+    if len(colours) > 256:
+        sprite.save(png, "PNG", optimize=True)
+        return png.getvalue()
+    palette = colours.view(np.uint8).reshape(-1, 4)
+    indexed = Image.fromarray(which.astype(np.uint8).reshape(sprite.height, sprite.width), "P")
+    indexed.putpalette(palette[:, :3].tobytes())
+    indexed.save(png, "PNG", optimize=True, transparency=palette[:, 3].tobytes())
+    return png.getvalue()
 
 
 def main() -> None:

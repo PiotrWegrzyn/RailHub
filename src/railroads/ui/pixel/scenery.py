@@ -4,7 +4,7 @@ mountains rise (railroads.ui.pixel.relief)."""
 
 import math
 import weakref
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Self
 
@@ -48,7 +48,18 @@ from railroads.ui.pixel.art.fences import FENCE_ANCHORS, FOOT_REACH, edge_ends, 
 from railroads.ui.pixel.art.fillers import FILLER_ANCHORS, filler_kerbs
 from railroads.ui.pixel.art.layouts import LAYOUT_TURNS
 from railroads.ui.pixel.art.parked_cars import CAR_COLOURS, car_heading, car_name
-from railroads.ui.pixel.art.ports import PORT_HEADINGS, port_sprite
+from railroads.ui.pixel.art.ports import (
+    CORNER_ANCHORS,
+    PORT_GROUNDS,
+    PORT_HEADINGS,
+    QUAY_ANCHORS,
+    port_quayside,
+    port_sprite,
+    port_yard,
+    quay_corner,
+    quay_end,
+    quay_sprite,
+)
 from railroads.ui.pixel.art.street_life import (
     CAB_HORSES,
     CAB_SIDES,
@@ -308,12 +319,26 @@ def facility_spot(constructions: Constructions, annex: Annex) -> tuple[float, fl
     return x, y, shed_sprite(round(angle / step) * step % 360, annex.level, annex.sand_tower)
 
 
-def _ports_facing(tile_map: TileMap, spots: BuildingSpots) -> dict[int, tuple[Cell, int]]:
-    """Every port among the spots, by its place among them, with its cell and the way its piers
-    run out on the map (PORT_HEADINGS): towards the water beside its cell, the middle way where
-    more than one cell beside it is water. Ports with no water beside them are left out."""
+@dataclass(frozen=True)
+class Waterfront:
+    """Where a port stands: its cell, the headings of the cell's edges that water lies beyond
+    (PORT_HEADINGS), the one of them the port faces, with its ships before it, and whether a
+    bridge crosses that water nearer the viewer than the port."""
+
+    cell: Cell
+    water: tuple[int, ...]
+    heading: int
+    behind_bridge: bool
+
+
+def _waterfronts(constructions: Constructions, spots: BuildingSpots) -> dict[int, Waterfront]:
+    """Every port among the spots, by its place among them. A port faces water no track crosses
+    before water a bridge does, then the cell with the most water on either side of it, where its
+    ships have the most room, and of those as good the one nearest the viewer. Ports with no water
+    beside them are left out."""
+    tile_map = constructions.tile_map
     grid = tile_map.grid
-    facing: dict[int, tuple[Cell, int]] = {}
+    fronts: dict[int, Waterfront] = {}
     step = PORT_HEADINGS[1] - PORT_HEADINGS[0]
     for at, kind in enumerate(spots.kinds):
         if kind not in PORT_KINDS:
@@ -321,17 +346,26 @@ def _ports_facing(tile_map: TileMap, spots: BuildingSpots) -> dict[int, tuple[Ce
         rows, cols = grid.cell_at(spots.x[at], spots.y[at])
         cell = (int(rows), int(cols))
         cx, cy = grid.center(*cell)
-        dx = dy = 0.0
+        beside: dict[int, Cell] = {}
         for near in grid.neighbours(*cell):
             if tile_map.terrain[near] != Terrain.LAND:
                 nx, ny = grid.center(*near)
-                length = math.hypot(nx - cx, ny - cy) or 1.0
-                dx, dy = dx + (nx - cx) / length, dy + (ny - cy) / length
-        if dx == dy == 0.0:
+                angle = math.degrees(math.atan2(float(ny - cy), float(nx - cx)))
+                beside[round(angle / step) * step % 360] = near
+        if not beside:
             continue
-        angle = math.degrees(math.atan2(dy, dx))
-        facing[at] = (cell, round(angle / step) * step % 360)
-    return facing
+
+        def room(heading: int, beside: dict[int, Cell] = beside) -> tuple[bool, int, float, int]:
+            either = sum((heading + way) % 360 in beside for way in (-step, step))
+            nearer = round(math.sin(math.radians(heading)), 6)
+            return not constructions.track_at(beside[heading]), either, nearer, -heading
+
+        water = tuple(sorted(beside))
+        heading = max(water, key=room)
+        bridged = bool(constructions.track_at(beside[heading]))
+        nearer = math.sin(math.radians(heading)) > -0.5
+        fronts[at] = Waterfront(cell, water, heading, bridged and nearer)
+    return fronts
 
 
 # The highest level whose house a station shows: above it a station grows platforms rather than
@@ -492,10 +526,11 @@ class Scenery:
         before = sum(len(x) for x in xs)
         spot_x = np.array(spots.x, dtype=np.float64)
         spot_y = np.array(spots.y, dtype=np.float64)
-        facing = _ports_facing(tile_map, spots)
-        for at, (cell, heading) in facing.items():
-            built_looks[at] = sheet.index(port_sprite(BUILDING_SPRITES[spots.kinds[at]], heading))
-            spot_x[at], spot_y[at] = grid.center(*cell)
+        fronts = _waterfronts(constructions, spots)
+        for at, front in fronts.items():
+            look = port_sprite(BUILDING_SPRITES[spots.kinds[at]], front.heading)
+            built_looks[at] = sheet.index(look)
+            spot_x[at], spot_y[at] = grid.center(*front.cell)
         xs.append(spot_x)
         ys.append(spot_y)
         sprites.append(built_looks)
@@ -513,7 +548,7 @@ class Scenery:
             [
                 at
                 for at, kind in enumerate(spots.kinds)
-                if kind not in FIELD_KINDS and at not in facing
+                if kind not in FIELD_KINDS and at not in fronts
             ],
             dtype=np.int64,
         )
@@ -531,8 +566,10 @@ class Scenery:
         sprite = np.concatenate(sprites).astype(np.int64)
         rows, cols = grid.cell_at(spots.x, spots.y)
         cells = list(zip(np.asarray(rows).tolist(), np.asarray(cols).tolist(), strict=True))
+        # A port stands where its yard and quays lie, whatever runs beside it.
+        moving = [None if at in fronts else cell for at, cell in enumerate(cells)]
         under = yield from _off_track(
-            constructions, projection, sheet, (px, py), sprite, before, cells
+            constructions, projection, sheet, (px, py), sprite, before, moving
         )
         camps = (px, py), sprite
         yield
@@ -551,7 +588,9 @@ class Scenery:
             lambda: fences,
             lambda: _camp_trees(grid, projection, sheet, biomes, *camps),
             lambda: _fillers(constructions, projection, sheet, plots),
+            lambda: _yards_and_quays(grid, projection, sheet, spots, fronts),
             lambda: _kerbside(roads, tile_map, projection, sheet),
+            lambda: _quaysides(grid, projection, sheet, spots, fronts),
         ):
             yield
             extra_x, extra_y, extra, extra_depth, *level = extras()
@@ -568,7 +607,12 @@ class Scenery:
         )
         yield
         flat = lies_flat(sheet)[sprite]
-        under |= flat | _under_raised(constructions, projection, sheet, (px, py), sprite)
+        raised = _under_raised(constructions, projection, sheet, (px, py), sprite)
+        # A port stands before any track raised behind it, and only a bridge across the water it
+        # faces passes before it, no further in than its quayside.
+        raised[before + np.array(list(fronts), dtype=np.int64)] = False
+        raised[len(px) - len(fronts) :] = [front.behind_bridge for front in fronts.values()]
+        under |= flat | raised
         yield
         lift = np.zeros(px.shape, dtype=np.int64)
         if elevation is not None and px.size:
@@ -911,16 +955,80 @@ def _peaks_before(tile_map: TileMap, rows: IntArray, cols: IntArray) -> BoolGrid
 
 def lies_flat(sheet: SpriteSheet) -> BoolGrid:
     """Which of a sheet's sprites lie flat on the ground rather than stand on it: the ground of
-    the sixths of town cells and the kerbs between them (_fillers)."""
+    the sixths of town cells and the kerbs between them (_fillers), and the yards and quays of
+    ports (_yards_and_quays)."""
     bare = tuple(f"filler_{kind}_" for kind in BARE_GROUND)
     return np.array(
         [
             name.startswith((*bare, "filler_kerb_"))
             or (name.startswith("filler_") and name.endswith("_ground"))
+            or name in PORT_GROUNDS
             for name in sheet.names
         ],
         dtype=bool,
     )
+
+
+def _yards_and_quays(
+    grid: Grid,
+    projection: PixelProjection,
+    sheet: SpriteSheet,
+    spots: BuildingSpots,
+    fronts: Mapping[int, Waterfront],
+) -> tuple[IntArray, IntArray, IntArray, FloatArray, tuple[FloatArray, FloatArray]]:
+    """What ports (_waterfronts) lay on the ground: a quay along every edge of their cell water
+    lies beyond, a paved corner wherever two of those meet and boulders round their ends
+    elsewhere, and over them their yard, all from the pixel nearest the cell's middle, so the
+    pieces join. Where each lies in art pixels, its sprite, how far down the picture its cell's
+    middle lies, less GROUND_FIRST for the quays and half that for the yard, and where that pixel
+    is, which the ground is lifted by under the port and everything round it alike."""
+    placed: list[tuple[int, int, int, float, float, float]] = []
+    for at, front in fronts.items():
+        kind = BUILDING_SPRITES[spots.kinds[at]]
+        cx, cy = (float(v) for v in projection.to_pixels(*grid.center(*front.cell)))
+        x, y = round(cx), round(cy)
+        pieces = [(quay_sprite(kind, way), QUAY_ANCHORS[way], GROUND_FIRST) for way in front.water]
+        for way in front.water:
+            before, after = (way - 60) % 360, (way + 60) % 360
+            if after in front.water:
+                pieces.append((quay_corner(kind, way), CORNER_ANCHORS[way], GROUND_FIRST))
+            else:
+                pieces.append((quay_end(kind, way, 1), CORNER_ANCHORS[way], GROUND_FIRST))
+            if before not in front.water:
+                pieces.append((quay_end(kind, way, -1), CORNER_ANCHORS[before], GROUND_FIRST))
+        pieces.append((port_yard(kind, front.heading), (0, 0), GROUND_FIRST / 2))
+        placed += [
+            (x + dx, y + dy, sheet.index(name), cy - first, float(x), float(y))
+            for name, (dx, dy), first in pieces
+        ]
+    x, y, sprite, depth, level_x, level_y = np.array(placed, dtype=np.float64).reshape(-1, 6).T
+    return (
+        x.astype(np.int64),
+        y.astype(np.int64),
+        sprite.astype(np.int64),
+        depth,
+        (level_x, level_y),
+    )
+
+
+def _quaysides(
+    grid: Grid,
+    projection: PixelProjection,
+    sheet: SpriteSheet,
+    spots: BuildingSpots,
+    fronts: Mapping[int, Waterfront],
+) -> tuple[IntArray, IntArray, IntArray, FloatArray]:
+    """What stands along the quay each of the ports faces and floats before it (_waterfronts), in
+    their order: where each stands in art pixels, the pixel its port does, its sprite, and how far
+    down the picture its port's cell's middle lies."""
+    middles = [projection.to_pixels(*grid.center(*front.cell)) for front in fronts.values()]
+    x, y = np.array(middles, dtype=np.float64).reshape(-1, 2).T
+    sprites = [
+        sheet.index(port_quayside(BUILDING_SPRITES[spots.kinds[at]], front.heading))
+        for at, front in fronts.items()
+    ]
+    nearest = np.rint(x).astype(np.int64), np.rint(y).astype(np.int64)
+    return *nearest, np.array(sprites, dtype=np.int64), y
 
 
 def _fillers(
@@ -1095,13 +1203,14 @@ def _off_track(
     at: tuple[IntArray, IntArray],
     sprite: IntArray,
     first: int,
-    cells: list[Cell],
+    cells: Sequence[Cell | None],
 ) -> Steps[BoolGrid]:
     """Moves each building in or next to a cell with track to where it hides as little of the
     track as it can (_placed_off_track), changing where things stand in `at`; returns which still
     hide some, to be drawn under the track. The buildings are everything from `first` on, and
-    `cells` holds the cell of each. Stations fill their cells, so no building shares one. A step
-    ends after each PLACED_STEP cells whose buildings were placed again."""
+    `cells` holds the cell of each, None for one that stays where it is. Stations fill their
+    cells, so no building shares one. A step ends after each PLACED_STEP cells whose buildings
+    were placed again."""
     px, py = at
     under = np.zeros(len(px), dtype=bool)
     near = _track_near(constructions, projection)
@@ -1110,7 +1219,7 @@ def _off_track(
     grid = constructions.tile_map.grid
     here: dict[Cell, list[int]] = {}
     for i, cell in enumerate(cells, start=first):
-        if cell in near:
+        if cell is not None and cell in near:
             here.setdefault(cell, []).append(i)
     known = _KNOWN.setdefault(constructions, {})
     if not here:
