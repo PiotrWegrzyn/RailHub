@@ -586,7 +586,16 @@ class Scenery:
         plots = cell_sixths(constructions)
         yield
         level_x, level_y = px.astype(np.float64), py.astype(np.float64)
-        on_plots = np.array([at for at, cell in enumerate(cells) if cell in plots], dtype=np.int64)
+        # What stands on a town's plot is lifted with the middle of its cell as the plot is, and a
+        # farmstead with its field and the fence round them.
+        on_plots = np.array(
+            [
+                at
+                for at, (cell, kind) in enumerate(zip(cells, spots.kinds, strict=True))
+                if cell in plots or kind in FIELD_KINDS
+            ],
+            dtype=np.int64,
+        )
         if on_plots.size:
             plot_rows = np.array([cells[at][0] for at in on_plots.tolist()], dtype=np.int64)
             plot_cols = np.array([cells[at][1] for at in on_plots.tolist()], dtype=np.int64)
