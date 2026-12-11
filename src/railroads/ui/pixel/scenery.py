@@ -25,7 +25,15 @@ from railroads.sim.constructions import (
     Track,
     TrackWidth,
 )
-from railroads.sim.grids import BoolGrid, Cell, FloatArray, Grid, HexGrid, IntArray
+from railroads.sim.grids import (
+    HEX_RADIUS,
+    BoolGrid,
+    Cell,
+    FloatArray,
+    Grid,
+    HexGrid,
+    IntArray,
+)
 from railroads.sim.ownership import Owners
 from railroads.sim.rarity import RARITY
 from railroads.sim.sheds import lead_end
@@ -126,6 +134,7 @@ from railroads.ui.pixel.track_art import (
     station_line,
     station_spot,
     station_width,
+    track_spread,
 )
 from railroads.ui.pixel.woods import Trees
 
@@ -419,15 +428,16 @@ class Scenery:
     whole but for stations, which stand exactly by their track at every zoom (_stations), and the
     plants of orchards and plantations (railroads.ui.pixel.groves), which sprite it is, how many
     art pixels the ground under it is lifted, whether it is drawn under the track, as everything
-    lying flat on the ground and a building that cannot stand clear of the track are, so the
-    track shows over it, whether it lies flat on the ground (lies_flat) rather than stands on it,
-    and whether it stands behind peaks (_peaks_before), so it shows through raised ground in
-    front of it as through mist where that ground would hide track: what lies flat where the
-    ground showing lies further down the map than it does, and what stands where it lies further
-    down than its foot; what is `wild`, a tree or rocks, is hidden there. The trees of the woods
-    and of orchards and plantations and the wheat of farms stand only in the scenery of a chunk
-    (`among`), and only there is it known whether each stands before the maglev guideways it
-    shows over (`before`), which are drawn over everything else."""
+    lying flat on the ground, a building that cannot stand clear of the track and the fences and
+    gardens running out to it are, so the track shows over it, whether it lies flat on the ground
+    (lies_flat) rather than stands on it, and whether it stands behind peaks (_peaks_before), so
+    it shows through raised ground in front of it as through mist where that ground would hide
+    track: what lies flat where the ground showing lies further down the map than it does, and
+    what stands where it lies further down than its foot; what is `wild`, a tree or rocks, is
+    hidden there. The trees of the woods and of orchards and plantations and the wheat of farms
+    stand only in the scenery of a chunk (`among`), and only there is it known whether each
+    stands before the maglev guideways it shows over (`before`), which are drawn over everything
+    else."""
 
     x: IntArray | FloatArray
     y: IntArray | FloatArray
@@ -595,7 +605,7 @@ class Scenery:
             middle_x, middle_y = projection.to_pixels(*grid.center(plot_rows, plot_cols))
             level_x[before + on_plots], level_y[before + on_plots] = middle_x, middle_y
         fences = yield from _fences_steps(constructions, projection, sheet)
-        parts = [(px, py, sprite, depth, (level_x, level_y))]
+        parts = [(px, py, sprite, depth, (level_x, level_y), under)]
         for extras in (
             lambda: fences,
             lambda: _camp_trees(constructions, projection, sheet, biomes, built, *camps),
@@ -606,10 +616,12 @@ class Scenery:
             lambda: _quaysides(grid, projection, sheet, spots, fronts),
         ):
             yield
-            extra_x, extra_y, extra, extra_depth, *level = extras()
-            parts.append((extra_x, extra_y, extra, extra_depth, (level or [(extra_x, extra_y)])[0]))
+            extra_x, extra_y, extra, extra_depth, *more = extras()
+            level = more[0] if more else (extra_x, extra_y)
+            below = more[1] if len(more) > 1 else np.zeros(len(extra), dtype=bool)
+            parts.append((extra_x, extra_y, extra, extra_depth, level, below))
         yield
-        under = np.concatenate([under, np.zeros(sum(len(part[2]) for part in parts[1:]), bool)])
+        under = np.concatenate([part[5] for part in parts])
         at_x, at_y, depth = (
             np.concatenate([np.asarray(part[n], dtype=np.float64) for part in parts])
             for n in (0, 1, 3)
@@ -780,27 +792,30 @@ FENCED_STEP = 1500
 
 def _fences(
     constructions: Constructions, projection: PixelProjection, sheet: SpriteSheet
-) -> tuple[IntArray, IntArray, IntArray, FloatArray, tuple[FloatArray, FloatArray]]:
+) -> tuple[IntArray, IntArray, IntArray, FloatArray, tuple[FloatArray, FloatArray], BoolGrid]:
     """_fences_steps all at once."""
     return finish(_fences_steps(constructions, projection, sheet))
 
 
 def _fences_steps(
     constructions: Constructions, projection: PixelProjection, sheet: SpriteSheet
-) -> Steps[tuple[IntArray, IntArray, IntArray, FloatArray, tuple[FloatArray, FloatArray]]]:
+) -> Steps[
+    tuple[IntArray, IntArray, IntArray, FloatArray, tuple[FloatArray, FloatArray], BoolGrid]
+]:
     """The fences round every building but UNFENCED ones, in the style of its kind (fence_style),
     and round every engine shed, in iron, one along each edge of its cell that the slots it takes
-    face, inside the road there, and none where track or a shed's lead leaves the cell, where
-    water lies beyond the edge or in a station's cell. The edge nearest the viewer has the gate,
-    in the colour of the building's rarity. Each stands on its side's anchor (FENCE_ANCHORS) from
-    the pixel nearest its cell's middle, so the fences of a cell meet at its corners. Where each
-    stands in art pixels, its sprite, how far down the picture its cell's middle lies, which
-    orders it with the rest of its cell, less BACK_FENCE_FIRST for the two at the back of the cell,
-    so what stands by them, such as a farmstead, stands in front of them, and where that middle is,
-    which the ground under it is lifted by, so the fences of a cell on a slope lie level and still
-    meet."""
+    face, inside the road there, and none where track leaves the cell across the edge or a shed's
+    lead does, where water lies beyond the edge or in a station's cell. The edge nearest the
+    viewer has the gate, in the colour of the building's rarity. Each stands on its side's anchor
+    (FENCE_ANCHORS) from the pixel nearest its cell's middle, so the fences of a cell meet at its
+    corners. Where each stands in art pixels, its sprite, how far down the picture its cell's
+    middle lies, which orders it with the rest of its cell, less BACK_FENCE_FIRST for the two at
+    the back of the cell, so what stands by them, such as a farmstead, stands in front of them,
+    where that middle is, which the ground under it is lifted by, so the fences of a cell on a
+    slope lie level and still meet, and whether one of its ends lies on track
+    (_corners_on_track), so it is drawn under it and stops at its bed."""
     grid = constructions.tile_map.grid
-    placed: list[tuple[int, int, int, float, float]] = []
+    placed: list[_Fence] = []
     if isinstance(grid, HexGrid):
         land = (constructions.tile_map.terrain == Terrain.LAND).tolist()
         stations = set(constructions.every_station_cell())
@@ -824,28 +839,33 @@ def _fences_steps(
         for cell in (*(changed or ()), *constructions.every_shed_cell()):
             known.pop(cell, None)
         version = constructions.version
+        on_track = _corners_on_track(constructions)
         fenced = 0
         for (cell, built), (px, py) in zip(standing, nearest, strict=True):
+            corners = on_track.get(cell, NO_CORNERS)
             fences = known.get(cell)
-            if fences is None:
+            if fences is None or fences[0] != corners:
                 if cell in stations:
                     continue
                 leads = tuple(
                     lead_end(constructions, cell) for one in built if isinstance(one, Annex)
                 )
-                fences = known[cell] = [
-                    (x, y, sheet.index(name), cx, cy)
-                    for x, y, name, cx, cy in _cell_fences(
-                        constructions, land, cell, built, leads, (px, py)
-                    )
-                ]
+                fences = known[cell] = (
+                    corners,
+                    [
+                        (x, y, sheet.index(name), cx, cy, under)
+                        for x, y, name, cx, cy, under in _cell_fences(
+                            constructions, land, cell, built, leads, corners, (px, py)
+                        )
+                    ],
+                )
                 fenced += 1
                 if fenced % FENCED_STEP == 0:
                     yield
-            placed += fences
+            placed += fences[1]
         _FENCED[constructions] = (looks, version, known)
         yield
-    x, y, sprites, centre_x, centre_y = np.array(placed, dtype=np.float64).reshape(-1, 5).T
+    x, y, sprites, centre_x, centre_y, under = np.array(placed, np.float64).reshape(-1, 6).T
     level = projection.to_pixels(centre_x, centre_y)
     return (
         x.astype(np.int64),
@@ -853,14 +873,117 @@ def _fences_steps(
         sprites.astype(np.int64),
         level[1] - np.where(y < level[1] - 1, BACK_FENCE_FIRST, 0.0),
         level,
+        under > 0,
     )
 
 
-# The fences _cell_fences put up in each cell, with their sprites' places in the sheet, for each
-# Constructions, with the look of the map and the version of what was built they are of.
+# A fence as _cell_fences puts it up, with its sprite's place in the sheet for its name.
+type _Fence = tuple[int, int, int, float, float, bool]
+# The fences of each cell, with the corners of it on track (_corners_on_track) they were put up
+# for, for each Constructions, with the look of the map and the version of what was built they
+# are of.
 _FENCED: weakref.WeakKeyDictionary[
-    Constructions, tuple[tuple | None, int, dict[Cell, list[tuple[int, int, int, float, float]]]]
+    Constructions, tuple[tuple | None, int, dict[Cell, tuple[frozenset[int], list[_Fence]]]]
 ] = weakref.WeakKeyDictionary()
+
+
+def _corners_on_track(constructions: Constructions) -> dict[Cell, frozenset[int]]:
+    """The corners of each cell, by their place among Grid.corners, where the ends of its fences
+    lie on the bed of track (_on_beds): where track leaves it by a corner, and where track wide
+    enough to reach past the road runs along its edge. Found again only once track or stations
+    changed."""
+
+    def found() -> dict[Cell, frozenset[int]]:
+        grid = constructions.tile_map.grid
+        places = np.unique(_beds(constructions)[0])
+        rows, cols = np.divmod(places[places >= 0], grid.cols)
+        x, y = grid.center(rows[:, None], cols[:, None])
+        ends_x, ends_y = np.array([edge_ends(side)[0] for side in range(CELL_SPACE)]).T
+        on = _on_beds(constructions, (x + ends_x).ravel(), (y + ends_y).ravel(), FENCE_STRAYS)
+        corners = on.reshape(-1, CELL_SPACE)
+        some = corners.any(axis=1)
+        cells = zip(rows[some].tolist(), cols[some].tolist(), strict=True)
+        each = (frozenset(np.flatnonzero(lying).tolist()) for lying in corners[some])
+        return dict(zip(cells, each, strict=True))
+
+    return _CORNERS_ON_TRACK.get(constructions, constructions.railway_version, found)
+
+
+_CORNERS_ON_TRACK: KeptFor[Constructions, dict[Cell, frozenset[int]]] = KeptFor(weak=True)
+NO_CORNERS: frozenset[int] = frozenset()
+# How far from its place along its cell's edge a fence may show, standing on a whole art pixel, in
+# cells.
+FENCE_STRAYS = 0.5 / PIXEL_CELL_WIDTH
+
+
+def _on_beds(
+    constructions: Constructions, x: FloatArray, y: FloatArray, clear: FloatArray | float = 0.0
+) -> BoolGrid:
+    """Which of these points on the map, by the edges of cells, lie on the bed of track leaving a
+    cell there (_beds), or less than `clear` cells off it: within BED_STRAIGHT of the spot it
+    leaves by, the way it runs there."""
+    grid = constructions.tile_map.grid
+    places, beds = _beds(constructions)
+    rows, cols = grid.cell_on_map(x, y)
+    place = np.asarray(rows) * grid.cols + np.asarray(cols)
+    first, last = (np.searchsorted(places, place, side) for side in ("left", "right"))
+    many = last - first
+    which = np.repeat(np.arange(len(place)), many)
+    bed = beds[np.arange(len(which)) - np.repeat(np.cumsum(many) - last, many)]
+    spot_x, spot_y, way_x, way_y, reach = bed.T
+    dx, dy = x[which] - spot_x, y[which] - spot_y
+    on = np.abs(dx * way_y - dy * way_x) < reach + np.broadcast_to(clear, x.shape)[which]
+    on &= np.abs(dx * way_x + dy * way_y) < BED_STRAIGHT
+    found = np.zeros(len(place), dtype=bool)
+    found[which[on]] = True
+    return found
+
+
+def _beds(constructions: Constructions) -> tuple[IntArray, FloatArray]:
+    """The bed of track where it leaves a cell, for each end of every piece of it and of the track
+    through every station: once for each cell that meets there, by its place in the map laid out
+    flat and in that order, as the spot on the map it runs out by, the way it runs there and how
+    far out from its middle it reaches, in cells. Track in tunnels and maglev guideways with no
+    rails under them have none. Found again only once track or stations changed."""
+
+    def found() -> tuple[IntArray, FloatArray]:
+        grid = constructions.tile_map.grid
+        running = [
+            piece for piece in constructions.track() if piece.bed != TrackBed.TUNNEL and piece.rails
+        ]
+        running += [
+            Track(cell, constructions.station_ends(cell), station_width(constructions, cell))
+            for cell in constructions.every_station_cell()
+        ]
+        ends = [
+            (*piece.cell, point, BANK / 2 * TRACK_SIZE + track_spread(piece))
+            for piece in running
+            for point in piece.ends
+        ]
+        rows, cols, points, reach = np.array(ends, dtype=np.float64).reshape(-1, 4).T
+        leaving = points.astype(np.int64)
+        spots = np.column_stack(grid.center(rows, cols)) + grid.track_points()[leaving]
+        ways = grid.track_steps()[leaving]
+        ways /= np.linalg.norm(ways, axis=1, keepdims=True)
+        left = np.column_stack([ways[:, 1], -ways[:, 0]])
+        # Back into its own cell, and half left and half right of its way on: one cell beyond an
+        # edge, two either side of track running out by a corner.
+        meeting = np.concatenate(
+            [spots - ways / 8, spots + (ways + left) / 8, spots + (ways - left) / 8]
+        )
+        in_rows, in_cols = grid.cell_at(*meeting.T)
+        places = np.where(grid.contains(in_rows, in_cols), in_rows * grid.cols + in_cols, -1)
+        order = np.argsort(places, kind="stable")
+        beds = np.column_stack([spots, ways, reach])
+        return places[order], np.tile(beds, (3, 1))[order]
+
+    return _BEDS.get(constructions, constructions.railway_version, found)
+
+
+_BEDS: KeptFor[Constructions, tuple[IntArray, FloatArray]] = KeptFor(weak=True)
+# How far track runs straight either way of where it leaves a cell, in cells: past half an edge,
+# where track running out by a corner meets the track of the cell beyond.
+BED_STRAIGHT = 0.6 * HEX_RADIUS
 
 
 def _cell_fences(
@@ -869,40 +992,41 @@ def _cell_fences(
     cell: Cell,
     built: list[Construction],
     leads: tuple[int, ...],
+    on_track: frozenset[int],
     nearest: tuple[float, float],
-) -> list[tuple[int, int, str, float, float]]:
+) -> list[tuple[int, int, str, float, float, bool]]:
     """The fences of one cell, as _fences_steps puts them up, given which cells are `land`, the
-    end of the track each engine shed's lead runs out by and the pixel nearest the cell's middle:
-    where each stands, its sprite's name and where the cell's middle is on the map."""
+    end of the track each engine shed's lead runs out by, the corners of the cell `on_track`
+    (_corners_on_track) and the pixel nearest the cell's middle: where each stands, its sprite's
+    name, where the cell's middle is on the map and whether it is drawn under the track. No gate
+    stands on an edge with both corners on track, which runs along it, if the building has
+    another."""
     grid = constructions.tile_map.grid
-    steps = grid.track_steps() / 2
     row, col = cell
     px, py = nearest
     cx, cy = (float(v) for v in grid.center(row, col))
-    crossed = [
-        (cx + float(steps[point][0]), cy + float(steps[point][1]))
+    crossed = {
+        point // 2
         for piece in built
         if isinstance(piece, Track)
         for point in piece.ends
-    ]
-    corners = grid.corners(row, col)
+        if point % 2 == 0
+    }
     sheds = iter(leads)
     placed = []
     for one, (taken, _) in zip(built, laid_out(constructions, cell, built), strict=True):
-        passes = crossed
+        passed = crossed
         if isinstance(one, Annex):
             style, rarity = "iron", None
-            lx, ly = grid.track_points()[next(sheds)]
-            passes = [*crossed, (cx + float(lx), cy + float(ly))]
+            lead = next(sheds)
+            passed = crossed | {lead // 2, (lead + 1) // 2 % CELL_SPACE}
         elif isinstance(one, Building) and one.kind not in UNFENCED:
             style, rarity = fence_style(one.kind), RARITY.get(one.kind)
         else:
             continue
         sides = []
         for side in taken:
-            a, b = corners[side], corners[(side + 1) % CELL_SPACE]
-            ends = (a, b, ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2))
-            if any(math.dist(q, e) < 0.05 for q in passes for e in ends):
+            if side in passed:
                 continue
             turn = math.radians(60 * side)
             beyond_row, beyond_col = cell_at_point(
@@ -916,11 +1040,13 @@ def _cell_fences(
                 sides.append(side)
         if not sides:
             continue
-        gate = max(sides, key=lambda side: edge_ends(side)[2][::-1])
+        ends = {side: {side, (side + 1) % CELL_SPACE} & on_track for side in sides}
+        open_ones = [side for side in sides if len(ends[side]) < 2]
+        gate = max(open_ones or sides, key=lambda side: edge_ends(side)[2][::-1])
         for side in sides:
             ax, ay = FENCE_ANCHORS[side]
             name = fence_name(style, side, rarity if side == gate else None)
-            placed.append((int(px) + ax, int(py) + ay, name, cx, cy))
+            placed.append((int(px) + ax, int(py) + ay, name, cx, cy, bool(ends[side])))
     return placed
 
 
@@ -1254,40 +1380,49 @@ def _fillers(
     projection: PixelProjection,
     sheet: SpriteSheet,
     plots: dict[Cell, list[str | None]] | None = None,
-) -> tuple[IntArray, IntArray, IntArray, FloatArray, tuple[FloatArray, FloatArray]]:
+) -> tuple[IntArray, IntArray, IntArray, FloatArray, tuple[FloatArray, FloatArray], BoolGrid]:
     """What fills the sixths of town cells and the ground under the sixths buildings stand on
     (railroads.ui.pixel.town_fillers): each sixth's ground and the kerbs between paved and other
     ground drawn before the rest of its cell, and what stands on a filler with it. Each module
     stands on its wedge's anchor (FILLER_ANCHORS) from the pixel nearest its cell's middle, so the
     modules of a cell join. Where each stands in art pixels, its sprite, how far down the
-    picture its cell's middle lies, less GROUND_FIRST for what lies on the ground, and where its
+    picture its cell's middle lies, less GROUND_FIRST for what lies on the ground, where its
     cell's middle is, which the ground is lifted by under all of the cell's plot (`plots`, by
-    default cell_sixths), so a plot on a slope lies level."""
+    default cell_sixths), so a plot on a slope lies level, and whether track runs over a corner
+    of it (_corners_on_track), so it is drawn under the track like the fences there."""
     looks = (id(sheet), projection.matrix.tobytes(), projection.origin)
     if len(_FILLED) > FILLED_KEPT:
         _FILLED.clear()
-    placed: list[tuple[int, int, int, float, float, float]] = []
+    placed: list[_Filler] = []
+    on_track = _corners_on_track(constructions)
     for cell, kinds in (cell_sixths(constructions) if plots is None else plots).items():
-        key = (looks, cell, tuple(kinds))
+        corners = on_track.get(cell, NO_CORNERS)
+        key = (looks, cell, tuple(kinds), corners)
         found = _FILLED.get(key)
         if found is None:
             found = _FILLED[key] = _filled(
-                constructions.tile_map.grid, projection, sheet, cell, kinds
+                constructions.tile_map.grid, projection, sheet, cell, kinds, corners
             )
         placed += found
-    x, y, sprite, depth, middle_x, middle_y = np.array(placed, dtype=np.float64).reshape(-1, 6).T
+    x, y, sprite, depth, middle_x, middle_y, under = (
+        np.array(placed, dtype=np.float64).reshape(-1, 7).T
+    )
     return (
         x.astype(np.int64),
         y.astype(np.int64),
         sprite.astype(np.int64),
         depth,
         (middle_x, middle_y),
+        under > 0,
     )
 
 
-# What _filled worked out for each look of the map, cell and what its sixths hold, for up to
-# FILLED_KEPT of them.
-_FILLED: dict[tuple, list[tuple[int, int, int, float, float, float]]] = {}
+# What stands or lies in a sixth as _filled places it: where, its sprite, how far down the picture
+# it is drawn, where its cell's middle is and whether it is drawn under the track.
+type _Filler = tuple[int, int, int, float, float, float, bool]
+# What _filled worked out for each look of the map, cell, what its sixths hold and its corners on
+# track, for up to FILLED_KEPT of them.
+_FILLED: dict[tuple, list[_Filler]] = {}
 FILLED_KEPT = 200_000
 
 
@@ -1297,23 +1432,27 @@ def _filled(
     sheet: SpriteSheet,
     cell: Cell,
     kinds: list[str | None],
-) -> list[tuple[int, int, int, float, float, float]]:
-    """What stands in the sixths of one cell, as _fillers places it: where each stands, its
-    sprite, how far down the picture it is drawn and where its cell's middle is."""
+    on_track: frozenset[int],
+) -> list[_Filler]:
+    """What stands in the sixths of one cell, as _fillers places it, given the corners of the
+    cell `on_track` (_corners_on_track)."""
     cx, cy = (float(v) for v in projection.to_pixels(*grid.center(*cell)))
     x, y = round(cx), round(cy)
-    placed: list[tuple[int, int, str, float]] = []
+    placed: list[tuple[int, int, str, float, bool]] = []
     for side, kind in enumerate(kinds):
         if kind is None:
             continue
         ax, ay = FILLER_ANCHORS[side]
         if kind in BARE_GROUND:
-            placed.append((x + ax, y + ay, f"filler_{kind}_{side}", cy - GROUND_FIRST))
+            placed.append((x + ax, y + ay, f"filler_{kind}_{side}", cy - GROUND_FIRST, True))
             continue
-        placed.append((x + ax, y + ay, f"filler_{kind}_{side}_ground", cy - GROUND_FIRST))
-        placed.append((x + ax, y + ay, f"filler_{kind}_{side}", cy))
-    placed += [(x, y, name, cy - GROUND_FIRST / 2) for name in filler_kerbs(kinds)]
-    return [(px, py, sheet.index(name), depth, cx, cy) for px, py, name, depth in placed]
+        under = not on_track.isdisjoint((side, (side + 1) % CELL_SPACE))
+        placed.append((x + ax, y + ay, f"filler_{kind}_{side}_ground", cy - GROUND_FIRST, under))
+        placed.append((x + ax, y + ay, f"filler_{kind}_{side}", cy, under))
+    placed += [(x, y, name, cy - GROUND_FIRST / 2, True) for name in filler_kerbs(kinds)]
+    return [
+        (px, py, sheet.index(name), depth, cx, cy, under) for px, py, name, depth, under in placed
+    ]
 
 
 # How far up a tree its crown is widest, as a share of its height.
