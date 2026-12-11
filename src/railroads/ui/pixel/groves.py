@@ -21,6 +21,7 @@ from railroads.ui.building_spots import (
     first_edge,
 )
 from railroads.ui.iso_camera import PIXEL_CELL_WIDTH, TILT
+from railroads.ui.pixel.farmsteads import Foot, clear_of, moved
 from railroads.ui.pixel.ground import Ground
 from railroads.ui.pixel.ground_palette import FARMSTEAD_WIDE, GROVES
 from railroads.ui.pixel.noise import table_hash
@@ -45,13 +46,15 @@ def grove_looks(sheet: SpriteSheet) -> dict[BuildingKind, IntArray]:
 def groves_in(
     ground: Ground,
     looks: Mapping[BuildingKind, IntArray],
+    feet: Mapping[BuildingKind, Foot],
     left: int,
     top: int,
     width: int,
     rows: int,
 ) -> Trees:
     """The plants of the groves whose cells' middles lie on the art pixels `width` across and
-    `rows` down from (`left`, `top`), with the sprites `looks` (grove_looks) has for them. The
+    `rows` down from (`left`, `top`), with the sprites `looks` (grove_looks) has for them, clear of
+    their farmsteads, each kind of which stands on one of `feet`, where one is moved off a river. The
     plants of a cell lie level, raised with the ground in its middle as its fence is, and stand
     among what else does in it by how far down the picture they are."""
     found: list[tuple[FloatArray, ...]] = []
@@ -66,6 +69,8 @@ def groves_in(
             cx, cy = grid.center(row, col)
             own = np.full(len(x), row, dtype=np.int64), np.full(len(x), col, dtype=np.int64)
             dry = ground.off_streams(cx + x, cy + y, *own, BANK_ROOM)
+            move = moved(ground.tile_map, (row, col), feet[kind])
+            dry &= clear_of(feet[kind], move, x, y, GROVES[kind].tall / PIXEL_CELL_WIDTH)
             pick = table_hash(row * 61 + many, col * 89 + many, 121) * len(sprites)
             found.append(
                 tuple(

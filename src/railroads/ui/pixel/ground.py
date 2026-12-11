@@ -76,6 +76,7 @@ from railroads.ui.pixel.ground_palette import (
     GROVE_SOFT,
     GROVE_SOIL,
     GROVES,
+    HERD_KINDS,
     HILL_LIFT,
     IN_THE_WOODS,
     JUNGLE_FLOOR,
@@ -283,7 +284,7 @@ class Ground:
         self.resurfaced = np.array(resurfaced, dtype=np.float64).reshape(-1, 4)
         yield
         grid = self.tile_map.grid
-        self._plots = plots_of(self.constructions, FIELD_KINDS)
+        self._plots = plots_of(self.constructions, (*FIELD_KINDS, *HERD_KINDS))
         # Where each kind's fields sit in the picture, to find those near a block quickly.
         self._plot_pixels: dict[BuildingKind, tuple[FloatArray, FloatArray]] = {}
         for kind, plots in self._plots.items():
@@ -548,7 +549,7 @@ class Ground:
     def plots_in(
         self, kind: BuildingKind, left: int, top: int, width: int, rows: int
     ) -> tuple[IntArray, FloatArray, FloatArray]:
-        """The fields or groves of a kind whose cells' middles lie on the art pixels `width`
+        """The fields, groves or pastures of a kind whose cells' middles lie on the art pixels `width`
         across and `rows` down from (`left`, `top`): their cells, as rows of (row, column), and
         where those middles lie."""
         px, py = self._plot_pixels[kind]

@@ -32,7 +32,6 @@ from railroads.ui.pixel.art.furs_and_cocoa import (
     _oval_glaze,
     _ranch_house,
 )
-from railroads.ui.pixel.art.groves import _laid_over
 from railroads.ui.pixel.art.homes import (
     SHADED,
     Face,
@@ -55,7 +54,7 @@ from railroads.ui.pixel.art.homes import (
 from railroads.ui.pixel.art.nature import stand_tree, woods_tree
 from railroads.ui.pixel.art.painter import RGB, Painter, Point, Sprite, fineness, shade
 from railroads.ui.pixel.art.parts import BEAST, METRE, SCALE, _bar, _turned, _vault
-from railroads.ui.pixel.art.pastures import Pasture, Trodden, hen_yard, meadow, pig_ground
+from railroads.ui.pixel.art.pastures import Trodden
 from railroads.ui.pixel.art.yards import LEFT_WING, RIGHT_WING
 
 M = METRE
@@ -265,8 +264,8 @@ def _herd_track(
 
 
 class _Land:
-    """The ground of a holding laid out on `f` (railroads.ui.pixel.art.pastures): what its stock tread
-    bare is gathered while its farm is laid out, and the ground drawn under it once all of it is."""
+    """The ground of a holding laid out on `f`: what its stock tread bare is gathered while its farm is
+    laid out, for its ground to be drawn with (railroads.ui.pixel.art.farm_lands)."""
 
     def __init__(self, f: Frame) -> None:
         self.f = f
@@ -288,10 +287,6 @@ class _Land:
         reach = M * math.sqrt(2) * SCALE
         laid = tuple((*self.spot(u, v), r * reach) for u, v, r in rounds)
         self.trodden.append(Trodden(laid, surface, share))
-
-    def under(self, ground: Pasture, farm: Sprite) -> Sprite:
-        """`farm` standing on `ground`."""
-        return _laid_over(ground.picture(), farm)
 
 
 def _herd_lay(
@@ -2340,7 +2335,7 @@ CATTLE: tuple[Beast, ...] = (
 CATTLE_POND = (7.6, 6.4, 2.3, 2.0)
 
 
-def cattle_ranch() -> Sprite:
+def cattle_ranch_laid_out() -> tuple[Sprite, list[Trodden]]:
     """A cattle farm: a flowering meadow filling its cell inside the game's fence
     (pastures.meadow), grazed short in places, with a pond the herd comes down to, a path trodden across
     it from the gate and hawthorns in the hedgerow behind. Along its back-right edge, behind a white
@@ -2416,7 +2411,7 @@ def cattle_ranch() -> Sprite:
         )
     for _, draw in sorted(things, key=lambda thing: thing[0]):
         draw()
-    return ground.under(meadow(61, ground.trodden, CATTLE_POND), p.sprite())
+    return p.sprite(), ground.trodden
 
 
 # A pig farm's paddocks (_lattice): from `t0` to `t1` down the back-right edge's way and from `s0`
@@ -2467,7 +2462,7 @@ PIG_HERDS: tuple[tuple[tuple[float, float, Hide, str, float, float], ...], ...] 
 )
 
 
-def pig_farm() -> Sprite:
+def pig_farm_laid_out() -> tuple[Sprite, list[Trodden]]:
     """A pig farm sitting in the green countryside: a holding filling its cell inside the game's
     fence, bushes and rank grass of the hedgerow along its edges and a tree in a paddock, laid
     out along the ways of the cell's edges (_lattice). Along its back-left edge the long pink
@@ -2709,7 +2704,7 @@ def pig_farm() -> Sprite:
     fence((-edge, out[1]), (lane[1], out[1]))
     paddock(6)
     _herd_hedges(p, f, segments, (FRONT_RIGHT, FRONT_LEFT), inside, land, gaps, 3.4)
-    return ground.under(pig_ground(63, ground.trodden), p.sprite())
+    return p.sprite(), ground.trodden
 
 
 HEN_POST: RGB = (150, 132, 106)
@@ -2757,7 +2752,7 @@ def _flock(
     return birds
 
 
-def chicken_farm() -> Sprite:
+def chicken_farm_laid_out() -> tuple[Sprite, list[Trodden]]:
     """A poultry farm sitting in the green countryside: a free range filling its cell inside the
     game's fence, bushes and rank grass of the hedgerow along its edges and a tree in the range;
     across the middle, along the cell's back-right edge's way (_lattice), a long henhouse of
@@ -2955,7 +2950,7 @@ def chicken_farm() -> Sprite:
         draw(item)
     way = (gate[0] - 2.0, gate[1] + 2.0)
     _herd_hedges(p, f, segments, (FRONT_RIGHT, FRONT_LEFT), inside, land, {FRONT_LEFT: (way,)}, 3.4)
-    return ground.under(hen_yard(65, ground.trodden), p.sprite())
+    return p.sprite(), ground.trodden
 
 
 # The ranch's mink drawn big enough to tell, and its sign --------------------------------------
