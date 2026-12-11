@@ -25,7 +25,7 @@ ORIGINS: dict[str, tuple[str, str]] = {
     "dg6": ("Newag 6Dg, 2010", "Newag_6Dg"),
     "railmotor": ("GWR steam rail motors, 1903", "GWR_steam_rail_motors"),
     "red_car": ("Pacific Electric Red Car, 1902", "Pacific_Electric"),
-    "aec_railcar": ("GWR railcars, 1934", "GWR_railcars"),
+    "aec_railcar": ("GWR railcar No. 22, 1940", "GWR_railcars"),
     "et167": ("DRG Class ET 167, 1938", "DRG_Class_ET_167"),
     "budd_rdc": ("Budd Rail Diesel Car, 1949", "Budd_Rail_Diesel_Car"),
     "vt98": ("Uerdingen railbus, 1955", "Uerdingen_railbus"),

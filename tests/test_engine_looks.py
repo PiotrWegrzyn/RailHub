@@ -18,7 +18,6 @@ from railroads.ui.pixel.train_layer import (
 )
 from railroads.ui.pixel.train_scale import COUPLING, SCALE
 from railroads.ui.pixel.trains import (
-    AHEAD,
     CARS,
     COACH_KINDS,
     ENGINES,
@@ -35,7 +34,7 @@ from railroads.ui.pixel.trains import (
 )
 from railroads.ui.pixel.wagons import PLANE_PARTS, car_half
 
-COUPLED = ["emu_new", "kiha40", "kiha40_ribbons", "kiha40_cream"]
+COUPLED = ["en57", "kiha40", "kiha40_ribbons", "kiha40_cream"]
 
 
 def sheet_key() -> tuple[float, ...]:
@@ -358,19 +357,21 @@ def parts_of(model: EngineModel) -> list:
     return makes
 
 
-@pytest.mark.parametrize("name", list(AHEAD))
-def test_every_engine_drawn_ahead_of_the_roster_is_built_whole(name: str) -> None:
-    model = AHEAD[name]
+@pytest.mark.parametrize("name", list(ENGINES))
+def test_every_engine_is_built_whole(name: str) -> None:
+    model = ENGINES[name]
 
     models = [make() for whole in (model, *model.wearing.values()) for make in parts_of(whole)]
 
     assert all(model.faces for model in models)
 
 
-def test_the_engines_drawn_ahead_of_the_roster_are_painted_unlike_each_other() -> None:
-    paints = {name: frozenset(face.color for face in AHEAD[name].engine().faces) for name in AHEAD}
+def test_engines_are_painted_unlike_each_other() -> None:
+    paints = {
+        name: frozenset(face.color for face in ENGINES[name].engine().faces) for name in ENGINES
+    }
 
-    alike = [(a, b) for a, b in itertools.combinations(AHEAD, 2) if paints[a] == paints[b]]
+    alike = [(a, b) for a, b in itertools.combinations(ENGINES, 2) if paints[a] == paints[b]]
 
     assert not alike
 
@@ -420,15 +421,15 @@ def test_every_part_of_an_engine_of_several_sections_is_painted_in_its_livery(li
         "transrapid",
         "hst",
         "impuls",
-        "suburban_new",
-        "light_unit_new",
-        "modern_unit_new",
-        "diesel_railcar_new",
+        "et167",
+        "lint",
+        "flirt",
+        "budd_rdc",
         "vt98",
         *COUPLED,
     ],
 )
-def test_a_set_drawn_ahead_of_the_roster_has_coaches_in_its_own_colours(streak: str) -> None:
+def test_a_set_has_coaches_in_its_own_colours(streak: str) -> None:
     half = car_half(Good.PASSENGERS, GENERATIONS)
 
     coach = CARS[streak].coach(half, "full")
@@ -440,7 +441,7 @@ def test_a_set_drawn_ahead_of_the_roster_has_coaches_in_its_own_colours(streak: 
 @pytest.mark.parametrize("kind", COACH_KINDS)
 @pytest.mark.parametrize(
     "streak",
-    ["suburban_new", "light_unit_new", "modern_unit_new", "diesel_railcar_new", "vt98", *COUPLED],
+    ["et167", "lint", "flirt", "budd_rdc", "vt98", *COUPLED],
 )
 def test_the_coaches_of_a_unit_meet_half_way_between_the_cars(streak: str, kind: str) -> None:
     halves = [car_half(Good.PASSENGERS, generation) for generation in range(4, GENERATIONS + 1)]
