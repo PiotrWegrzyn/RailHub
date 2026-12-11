@@ -34,6 +34,7 @@ import itertools
 import math
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, replace
+from functools import cache
 from types import MappingProxyType
 from typing import TYPE_CHECKING
 
@@ -293,12 +294,7 @@ class Railway:
     def engines(self) -> list[str]:
         """The engines the player can buy now: those whose supply tile has reached its level
         (engine_open), but not those a newer one of their line has replaced (Engine.replaces)."""
-        opened = [name for name in ENGINES if self.engine_open(name)]
-        return [
-            name
-            for name in opened
-            if not any(ENGINES[newer].replaces(ENGINES[name]) for newer in opened)
-        ]
+        return list(_newest(tuple(name for name in ENGINES if self.engine_open(name))))
 
     def engine_open(self, name: str) -> bool:
         """Whether an engine is on sale: once its supply tile has reached its level in the boards
@@ -1606,6 +1602,16 @@ class Railway:
                 stop.cell = move.cell(stop.cell)
         self.network = TrackNetwork(self.constructions)
         growth.station_trade.update_reach()
+
+
+@cache
+def _newest(opened: tuple[str, ...]) -> tuple[str, ...]:
+    """The engines none of the others replaces (Engine.replaces)."""
+    return tuple(
+        name
+        for name in opened
+        if not any(ENGINES[newer].replaces(ENGINES[name]) for newer in opened)
+    )
 
 
 def gave_way_status(train: Train) -> str:
