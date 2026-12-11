@@ -23,7 +23,7 @@ from railroads.sim.trains import (
     Kind,
 )
 from railroads.ui import kit, palette
-from railroads.ui.engine_guide import GUIDE_TIP, story
+from railroads.ui.engine_guide import GUIDE, story
 from railroads.ui.iso_camera import Vec2
 from railroads.ui.ornate import begin_ornate, end_ornate, spaced, spaced_text
 from railroads.ui.pixel.trains import liveries_of
@@ -181,7 +181,7 @@ class BuyScreen:
                 )
             imgui.end_tab_bar()
         under = imgui.get_cursor_pos()
-        kit.help_mark(GUIDE_TIP, (mark, head.y + imgui.get_style().frame_padding.y))
+        kit.guide_mark(GUIDE, (mark, head.y + imgui.get_style().frame_padding.y))
         imgui.set_cursor_pos(under)
         names = [name for _, group in shown for name in group]
         if self.engine not in names:

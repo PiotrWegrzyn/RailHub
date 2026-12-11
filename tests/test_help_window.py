@@ -8,7 +8,7 @@ from railroads.sim.goods import FREIGHT_SHARE, WORKS_BONUSES, Good, Need, price_
 from railroads.sim.lots import Lots
 from railroads.sim.ports import Tier
 from railroads.sim.trains import ENGINES, Kind, car_size
-from railroads.ui.engine_guide import FUELS_HELP, GUIDE_TIP, KINDS_HELP, STORIES
+from railroads.ui.engine_guide import FUELS_HELP, GUIDE, KINDS_HELP, STORIES
 from railroads.ui.help_window import GOAL_HELP, GOODS_NOTE, MAP_HELP
 from railroads.words import dollars
 
@@ -205,4 +205,6 @@ def test_the_help_says_what_running_on_every_fuel_is_like() -> None:
 def test_the_buy_screen_explains_in_short_every_kind_still_bought_after_the_pioneers() -> None:
     kinds = [kind.value.capitalize() for kind in Kind if kind != Kind.PIONEER]
 
-    assert all(f"{kind}:" in GUIDE_TIP for kind in kinds)
+    named = [name for name, _ in dict(GUIDE)["What each kind is for"]]
+
+    assert named == kinds
