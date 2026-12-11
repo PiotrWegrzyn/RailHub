@@ -426,11 +426,15 @@ The ideas every change to the game should follow.
   laid against its side runs on round into one of them.
 - Track is dark and distinct and readable at every zoom, and lies in the same perspective as
   everything else: running across the picture it shows narrower than running up it, its ballast
-  bed a little above the ground. On hills and mountains it rises with the ground on a smoothed
-  bed, with no spikes at bends.
+  bed a little above the ground. It is a model at the trains' scale, lit by the same sun as the
+  buildings: dark timber sleepers on grey-brown ballast of small stones, on a low bank that runs
+  out into the ground beside it with no dark rim round it, and thin rails whose heads catch the
+  light. Where tracks part, long timbers lie under both. From afar its sleepers are drawn two or
+  four as one rather than melt into stripes. On hills and mountains it rises with the ground on
+  a smoothed bed, with no spikes at bends.
 - Track that nothing joins ends inside its cell, at a station and in the open alike: its rails,
-  sleepers and bed stop short of any street along the cell's edge, with a buffer stop across every
-  track. Once track joins that end, the stop goes and the track runs on to the edge. The stops are
+  sleepers and bank, rounded off with the ground strewn round it, stop short of any street along
+  the cell's edge, with a buffer stop across every track. Once track joins that end, the stop goes and the track runs on to the edge. The stops are
   models of real ones at their size beside the rails: a box of old sleepers filled with gravel, at
   stations from level 3 up bent rails with buffers, and on a maglev guideway a steel frame of its
   own. None stands where trains cross over to a platform beside.

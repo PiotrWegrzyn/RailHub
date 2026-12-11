@@ -319,11 +319,18 @@ and shrunk by averaging to as fine as the screen (`railroads.ui.pixel.trains.Fin
     steep slopes.
   - **Everything on the ground rises with it:** track, fields, trees, buildings, trains, the
     planned-track preview, cell outlines, station names and reach, and the cell the mouse picks.
-  - **Track** (`track_art`): dark and distinct, built upright on the screen so it keeps one width
-    whichever way it runs. It has a dark bank round a gravel bed, dark sleepers square to the
-    rails and two light rails, the same on both sides, with a faint shadow round it. It is drawn
-    four times finer at 1× (twice at 2×) and averaged down, so its edges are smooth. It lies in
-    the ground's picture, so trees and buildings stand over it. Buildings near it stand where
+  - **Track** (`track_art`, `track_ribbons`, `track_glsl`): a model at the trains' scale, in
+    metres, lit by the same sun as the buildings: dark timber sleepers, whole fours of them to a
+    piece, on grey-brown ballast of small stones, on a low bank that runs out into the ground
+    beside it, grass creeping over its foot where the ground is green, and thin rails with rusty
+    feet and bright heads. Each track is laid out as a few long strips, and the graphics card
+    works every sleeper, rail, shadow and stone out of how far along and across it each pixel
+    lies, so it lies in the right perspective whichever way it runs and on bends. From afar it
+    draws sleepers two or four as one and keeps each rail a whole bright line, so nothing
+    shimmers as the map moves. Where tracks part, long timbers lie under both, and where track
+    crosses other track its sleepers stop at the other's. It is drawn finer than shown and
+    averaged down, so its edges are smooth. It lies in the ground's picture, so trees and
+    buildings stand over it. Buildings near it stand where
     they hide as little of it as they can without leaving their cell; one too tall for that, such
     as a skyscraper right before it, hides it and the trains behind (`before_trains`). The fences
     and gardens running out to it stop at its bank, and no lamp, cab, car or walker stands on it
@@ -332,7 +339,7 @@ and shrunk by averaging to as fine as the screen (`railroads.ui.pixel.trains.Fin
     shown in front of it lies further down the map. Through a station it runs straight, level
     even on hills, past the station's platform. Where nothing joins it, it ends short of its
     cell's edge at a buffer stop (`track_ends`): a small model of blocks in metres, drawn as flat
-    shapes like the rest of the track.
+    shapes, with the bank rounded off past it and the ground strewn round it clear of the street.
   - **Models** (`models`): trains are small models of boxes, cylinders and roofs, drawn with the
     map's own projection, shaded by the light and outlined.
   - **Lit scenes** (`art.lit_scene`): ports, fisheries, stations, the big and mega mirror works
@@ -1370,6 +1377,7 @@ are our own.
 | The General | general | 1855 | wood supply level 12 | steam | 90 km/h | 11 s | 4 | $16,000 | $10.20 | 25 cells | [The General, 1855](https://en.wikipedia.org/wiki/The_General_(locomotive)) |
 | LNWR DX Goods | heavy freight | 1858 | coal supply level 12 | steam | 45 km/h | 50 s | 4 | $13,000 | $12.20 | 20 cells | [LNWR DX Goods, 1858](https://en.wikipedia.org/wiki/LNWR_DX_Goods_class) |
 | GNR Stirling Single | express | 1870 | passengers supply level 13 | steam | 135 km/h | 12 s | 4 + dining car | $42,000 | $11.30 | 30 cells | [GNR Stirling 4-2-2, 1870](https://en.wikipedia.org/wiki/GNR_Stirling_4-2-2) |
+| Midland Railway 158A | general | 1866 | coal supply level 14 | steam | 85 km/h | 10.5 s | 4 | $18,000 | $12.00 | 28 cells | [Midland Railway 158A, 1866](https://en.wikipedia.org/wiki/Midland_Railway_156_Class) |
 | V&T No. 13 Empire | heavy freight | 1873 | coal supply level 14 | steam | 60 km/h | 45 s | 5 | $19,000 | $12.60 | 30 cells | [2-6-0 Mogul (V&T No. 13 Empire, 1873)](https://en.wikipedia.org/wiki/2-6-0) |
 | Lehigh Valley Consolidation | heavy freight | 1866 | coal supply level 15 | steam | 65 km/h | 42 s | 6 | $31,000 | $21.80 | 40 cells | [2-8-0 Consolidation, 1866](https://en.wikipedia.org/wiki/2-8-0) |
 | Prussian T 3 | light | 1882 | farming supply level 16 | steam | 40 km/h | 3 s | 3 | $10,000 | $13.70 | 18 cells | [Prussian T 3, 1882](https://en.wikipedia.org/wiki/Prussian_T_3) |
@@ -1477,6 +1485,7 @@ help beside them (`railroads.ui.engine_guide`, with what each kind of engine and
 
 - **Stephenson Planet**, 1830: Robert Stephenson's next step after the Rocket: the cylinders moved to the front, under the smokebox, and the driving wheels to the back. It ran better and lasted longer, and engines were built to its plan for years.
 - **The General**, 1855: The engine with eight wheels and a wood fire that opened up America. In 1862 Union raiders stole the General in Georgia, and its conductor chased them for 87 miles, at first on foot, until it ran out of wood and water.
+- **Midland Railway 158A**, 1866: Matthew Kirtley's engine for the Midland's expresses, built at Derby in 1866, its wheels held in deep frames outside them. Rebuilt later, it worked on into the 1940s, and it is kept at Butterley in the Midland's crimson lake.
 - **Sierra Railway No. 3**, 1891: Built in 1891 and bought by a short line in the hills of California, it became the most filmed locomotive in the world. High Noon and Back to the Future Part III are two of its films.
 - **LNER Flying Scotsman**, 1923: Nigel Gresley's express engine for the line from London to Edinburgh, which it ran without a stop in 1928. In 1934 it became the first steam engine officially timed at 100 miles an hour.
 - **SBB Ae 3/6 II**, 1921: Switzerland has rivers and no coal, so it put up wires early. This engine's motors were too big to fit between the wheels, so they stand up in its body and turn them through rods, like a steam engine's.
@@ -1778,11 +1787,12 @@ twice the map's art resolution: a car of its own for every good: red boxcars for
 cans (with an orange stripe), grain and sugar hoppers, low wagons heaped with apples or dates,
 yellow banana vans, hoppers for coal,
 flatcars with logs or steel beams, and puffs of smoke from the chimney. Closed cars show an open
-door when empty, open ones their bare deck. Track is drawn into the ground as pixel art too:
-gravel, sleepers and rails, timber decks over rivers and lakes, and portals where it enters
-mountains, rounding each turn at the middle of its cell. All the beds go down first, then all
-the sleepers, then all the rails, so pieces meeting in a cell make one junction, where a branch
-curves away from the line, or a crossing, with the rails of both running through. Double track
+door when empty, open ones their bare deck. Track is drawn into the ground as a model too:
+its bank and ballast, sleepers and rails, timber decks over rivers and lakes, and portals where
+it enters mountains, rounding each turn at the middle of its cell. All the ballast goes down
+first, then all the sleepers, then all the rails, so pieces meeting in a cell make one junction,
+where a branch curves away from the line on long timbers, or a crossing, with the rails of both
+running through. Double track
 is two tracks side by side that close up where they run into single track, and single track
 branching off double leaves from its outer track on that side. Electric track has a wire over
 each track and a galvanised mast beside it every cell, on its far side, reaching over to the
