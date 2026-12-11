@@ -151,30 +151,32 @@ def laid_out(
     and nothing took before it (clear_halves), lying on the upper or lower half, the one tried
     first differing from cell to cell, and standing on the right or left one only where track
     leaves it neither; and the rest take as many sixths side by side as they need, the first
-    free ones round the cell from its first edge (first_edge), those track runs past last. On a
-    grid of squares, which has no sixths, each takes its slots round the cell in turn."""
+    free ones round the cell from its first edge (first_edge), those track runs past or a minor
+    river runs through last, as the half with the less of the river in it goes first. On a grid of
+    squares, which has no sixths, each takes its slots round the cell in turn."""
     built = list(constructions.at(cell)) if built is None else built
     grid = constructions.tile_map.grid
-    key = (grid, cell, tuple(built))
+    links = int(constructions.tile_map.stream[cell])
+    key = (grid, cell, tuple(built), links)
     found = _LAID_OUT.get(key)
     if found is None:
         if len(_LAID_OUT) > LAID_OUT_KEPT:
             _LAID_OUT.clear()
-        found = _LAID_OUT[key] = _laid_out(grid, cell, built)
+        found = _LAID_OUT[key] = _laid_out(grid, cell, built, links)
     return found
 
 
-# laid_out of every cell asked about, by the grid, the cell and what stands in it, which is all
-# it depends on: the scenery asks for every cell of the map each month, and few change; at most
-# LAID_OUT_KEPT of them.
+# laid_out of every cell asked about, by the grid, the cell, what stands in it and the ways a minor
+# river runs through it, which is all it depends on: the scenery asks for every cell of the map each
+# month, and few change; at most LAID_OUT_KEPT of them.
 LAID_OUT_KEPT = 200_000
 _LAID_OUT: dict[
-    tuple[Grid, Cell, tuple[Construction, ...]], list[tuple[tuple[int, ...], str | None]]
+    tuple[Grid, Cell, tuple[Construction, ...], int], list[tuple[tuple[int, ...], str | None]]
 ] = {}
 
 
 def _laid_out(
-    grid: Grid, cell: Cell, built: list[Construction]
+    grid: Grid, cell: Cell, built: list[Construction], links: int
 ) -> list[tuple[tuple[int, ...], str | None]]:
     row, col = cell
     edge = first_edge(row, col)
@@ -188,10 +190,15 @@ def _laid_out(
         return laid
     points = {point for one in built if isinstance(one, Track) for point in one.ends}
     past = _track_past(grid, points)
+    wet = {side for side in range(CELL_SPACE) if links >> side & 1}
+    for side in wet:
+        past[side] += RIVER_PAST
     tried = []
     for layout, halves in HALVES.items():
         turn = (row * 7 + col * 13) % len(halves)
-        tried += [(layout, half) for half in halves[turn:] + halves[:turn]]
+        turned = halves[turn:] + halves[:turn]
+        driest = sorted(turned, key=lambda half: len(wet.intersection(half)))
+        tried += [(layout, half) for half in driest]
     clear = clear_halves(grid, points)
     taken: set[int] = set()
     found: list[tuple[tuple[int, ...], str | None] | None] = [None] * len(built)
@@ -215,6 +222,11 @@ def _laid_out(
         found[at] = (sides, None)
         taken.update(sides)
     return [entry for entry in found if entry is not None]
+
+
+# How hard a minor river runs through the sixth of a cell facing the edge it leaves by, as _track_past
+# counts track running through one.
+RIVER_PAST = 2
 
 
 def _track_past(grid: Grid, points: set[int]) -> dict[int, int]:

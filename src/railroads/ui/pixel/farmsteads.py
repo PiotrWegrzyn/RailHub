@@ -25,6 +25,9 @@ DRY_ROOM = 0.02
 # in cells: along the edges, and over the rest of the cell.
 ALONG_EDGE = np.arange(0.0, 0.37, 0.015)
 STEP = 0.04
+# How opaque a pixel of its picture must be to stand for something on the ground: no more than the
+# thin legs of a windmill make one.
+SOLID = 0.2
 # How far inside the fence it keeps, and how far what grows keeps from it, in cells.
 FENCED = 0.5 - FENCE_INSET + 1e-6
 ROOM = 0.03
@@ -46,7 +49,7 @@ class Foot:
     def of(cls, sheet: SpriteSheet, sprite: int) -> Self:
         """The ground of a farmstead drawn as `sprite`: from the fence behind it, in the corner it was
         drawn to stand in, down to the lowest of each column of its picture."""
-        solid = sheet.pixels[sprite][..., 3] > 0.5
+        solid = sheet.pixels[sprite][..., 3] > SOLID
         at_x, at_y = (int(v) for v in sheet.anchors[sprite])
         cols = np.flatnonzero(solid.any(axis=0))
         across = (cols + 0.5 - at_x) / PIXEL_CELL_WIDTH

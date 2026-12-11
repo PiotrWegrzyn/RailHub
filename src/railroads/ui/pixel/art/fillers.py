@@ -1,6 +1,6 @@
 """The fillers of a town's empty sixths, drawn like a model town on a layout: cottage gardens,
-vegetable gardens, town parks, city squares round fountains and market squares of striped stalls;
-and the bare ground of the sixths buildings stand on among parks and squares, mown lawn or setts,
+vegetable gardens, the banks of a minor river running through them, town parks, city squares round
+fountains and market squares of striped stalls; and the bare ground of the sixths buildings stand on among parks and squares, mown lawn or setts,
 so every building stands on the same ground as the fillers round it. Gardens and vegetable
 gardens lie on the land's own grass, unmown, like a village among the fields.
 
@@ -653,6 +653,7 @@ GREENS: dict[str, tuple[RGB, RGB, RGB]] = {
     "poplar": ((40, 64, 32), (80, 112, 52), (138, 166, 80)),
     "copper": ((58, 30, 30), (108, 54, 50), (160, 96, 80)),
     "birch": ((52, 78, 34), (102, 132, 58), (170, 190, 96)),
+    "willow": ((44, 66, 32), (94, 122, 52), (166, 186, 92)),
 }
 
 
@@ -812,6 +813,49 @@ def _fill_poplar(rng: random.Random, size: float = 1.0) -> Sprite:
         z += 1.3 * size
     trunk = (0.22, 3.0, (92, 80, 62), 0.0)
     return _fill_foliage(lumps, GREENS["poplar"], rng.randrange(1000), grain=0.25, trunk=trunk)
+
+
+def _fill_willow(rng: random.Random, size: float = 1.0) -> Sprite:
+    """A weeping willow: boughs spreading from a short trunk, each with long thin branches hanging down
+    from it, the outer ones nearly to the ground, lit from the upper left."""
+    boughs = [(0.0, 0.0, 9.0 * size, 2.6 * size)]
+    for way in range(7):
+        a, out = math.tau * (way + rng.uniform(-0.25, 0.25)) / 7, rng.uniform(2.6, 3.7) * size
+        up = rng.uniform(5.6, 7.8) * size
+        boughs.append((out * math.cos(a), out * math.sin(a), up, rng.uniform(1.7, 2.3) * size))
+    dark, mid, light = GREENS["willow"]
+    strands = []
+    for x, y, up, wide in boughs:
+        for _ in range(int(230 * size)):
+            a, share = rng.uniform(0, math.tau), math.sqrt(rng.random())
+            X, Y = x + wide * share * math.cos(a), y + wide * share * math.sin(a)
+            top = up + wide * 0.55 * math.sqrt(1 - share * share)
+            low = top - (0.3 + 0.7 * share**2) * (top - rng.uniform(0.4, 3.0) * size)
+            lit = 0.46 - 0.22 * (X - x) / wide - 0.05 * X / size + 0.06 * (up / size - 7)
+            strands.append((Y, X, top, low, lit + rng.uniform(-0.2, 0.2)))
+
+    def toned(lit: float) -> RGB:
+        lo, hi, t = (dark, mid, lit * 2) if lit < 0.5 else (mid, light, lit * 2 - 1)
+        t = min(1.0, max(0.0, t))
+        r, g, b = (round(x + (y - x) * t) for x, y in zip(lo, hi, strict=True))
+        return r, g, b
+
+    def draw(p: Painter, at_) -> None:
+        _bar(p, at_(0, 0, 0), at_(0.3, 0, 6 * size), 0.8 * size * M, (92, 76, 54))
+        _bar(p, at_(-0.2, 0, 0), at_(0.1, 0, 6 * size), 0.24 * size * M, (128, 108, 80))
+        for x, y, up, wide in boughs:
+            cx, cy = at_(x, y, up - wide * 0.4)
+            across, high = wide * 0.85 * M, wide * 0.9 * M
+            p.blob(cx - across, cy - high, cx + across, cy + high, shade(dark, 0.8))
+        for Y, X, top, low, lit in sorted(strands):
+            ends = [
+                at_(X * (1 + 0.1 * t), Y * (1 + 0.1 * t), top + (low - top) * t)
+                for t in (0, 0.35, 1)
+            ]
+            _bar(p, ends[0], ends[1], 0.2 * M, toned(lit + 0.22))
+            _bar(p, ends[1], ends[2], 0.14 * M, toned(lit - 0.1))
+
+    return _fill_painted(0.0, 0.0, draw, 8, 13, 5).sprite
 
 
 def _fill_cone(rng: random.Random, tall: float, wide: float, greens: str = "yew") -> Sprite:
@@ -1502,6 +1546,95 @@ def _fill_hens(X: float, Y: float, rng: random.Random, n: int = 5) -> _FillThing
             p.polygon(tail, shade(c, 0.9))
 
     return _fill_painted(X, Y, draw, 4, 2, 3)
+
+
+def _fill_geese(X: float, Y: float, rng: random.Random, n: int = 5) -> _FillThing:
+    """White geese grazing and looking about, drawn twice their size like every farm animal."""
+    spots = [
+        (
+            rng.uniform(-2.8, 2.8),
+            rng.uniform(-2.4, 2.4),
+            rng.choice((-1, 1)),
+            rng.random() < 0.4,
+        )
+        for _ in range(n)
+    ]
+
+    def draw(p: Painter, at_) -> None:
+        for dx, dy, turn, grazes in sorted(spots, key=lambda q: q[1]):
+            x, y = at_(X + dx, Y + dy)
+            m = M * 2
+            p.blob(x - 0.2 * m, y - 0.03 * m, x + 0.26 * m, y + 0.05 * m, (30, 36, 24), 60)
+            for leg in (-0.05, 0.07):
+                _bar(p, (x + leg * m, y), (x + leg * m, y - 0.12 * m), 0.04 * m, (226, 140, 50))
+            p.blob(x - 0.24 * m, y - 0.34 * m, x + 0.24 * m, y - 0.08 * m, (244, 242, 234))
+            p.blob(x - 0.14 * m, y - 0.2 * m, x + 0.2 * m, y - 0.08 * m, (206, 204, 198))
+            breast = (x + turn * 0.19 * m, y - 0.24 * m)
+            head = (
+                (x + turn * 0.4 * m, y - 0.06 * m)
+                if grazes
+                else (x + turn * 0.26 * m, y - 0.56 * m)
+            )
+            _bar(p, breast, head, 0.08 * m, (244, 242, 234))
+            hx, hy = head
+            p.blob(hx - 0.06 * m, hy - 0.05 * m, hx + 0.06 * m, hy + 0.05 * m, (248, 246, 240))
+            bill = (hx + turn * 0.12 * m, hy + (0.04 if grazes else 0.01) * m)
+            _bar(p, (hx + turn * 0.05 * m, hy), bill, 0.04 * m, (232, 146, 50))
+
+    return _fill_painted(X, Y, draw, 4, 2.5, 3)
+
+
+def _fill_rowboat(X: float, Y: float, along: float, colour: RGB) -> _FillThing:
+    """A clinker-built rowing boat drawn up on the grass, its bow pointing `along`, its oars laid
+    across its thwarts."""
+    ux, uy = _fill_unit(along)
+    vx, vy = -uy, ux
+    plan = [
+        (-2.7, -0.75),
+        (-0.6, -1.05),
+        (1.3, -0.85),
+        (3.0, 0.0),
+        (1.3, 0.85),
+        (-0.6, 1.05),
+        (-2.7, 0.75),
+    ]
+    inside = (126, 92, 58)
+
+    def P(a: float, b: float) -> tuple[float, float]:
+        return (X + ux * a + vx * b, Y + uy * a + vy * b)
+
+    def draw(p: Painter, at_) -> None:
+        rim = [P(a, b) for a, b in plan]
+        keel = [P(a * 0.86, b * 0.6) for a, b in plan]
+        p.polygon([at_(x + 0.5, y + 0.3) for x, y in keel], (26, 30, 18))
+        far = [at_(*q, 0.95) for q in rim]
+        p.polygon(far, shade(inside, 0.62))
+        p.polygon([at_(*P(a * 0.8, b * 0.62), 0.3) for a, b in plan], inside)
+        for a in (-1.7, -0.2, 1.2):
+            _bar(p, at_(*P(a, -0.85), 0.72), at_(*P(a, 0.85), 0.72), 0.26 * M, shade(inside, 1.35))
+        for b in (-0.3, 0.3):
+            _bar(p, at_(*P(-2.3, b), 1.0), at_(*P(2.2, b * 0.6), 1.0), 0.09 * M, (206, 176, 122))
+        for k in range(len(plan)):
+            (x0, y0), (x1, y1) = rim[k], rim[(k + 1) % len(rim)]
+            (a0, b0), (a1, b1) = keel[k], keel[(k + 1) % len(rim)]
+            nx, ny = y0 - y1, x1 - x0
+            if nx * (X - x0) + ny * (Y - y0) > 0:
+                nx, ny = -nx, -ny
+            if ny <= 0:
+                continue
+            tone = _fill_tone(nx, ny)
+            for low, high, light in ((0.0, 0.5, 0.82), (0.5, 0.78, 0.94), (0.78, 1.0, 1.28)):
+                ends = [
+                    (a0 + (x0 - a0) * low, b0 + (y0 - b0) * low, 0.95 * low),
+                    (a1 + (x1 - a1) * low, b1 + (y1 - b1) * low, 0.95 * low),
+                    (a1 + (x1 - a1) * high, b1 + (y1 - b1) * high, 0.95 * high),
+                    (a0 + (x0 - a0) * high, b0 + (y0 - b0) * high, 0.95 * high),
+                ]
+                p.polygon([at_(*end) for end in ends], shade(colour, tone * light))
+        for q0, q1 in pairwise([*far, far[0]]):
+            _bar(p, q0, q1, 0.12 * M, shade(colour, 1.45))
+
+    return _fill_painted(X, Y, draw, 4, 2.5, 3)
 
 
 def _fill_tall_flowers(
@@ -2740,6 +2873,7 @@ KIND_SEEDS = {
     "vegetables": 5,
     "lawn": 6,
     "setts": 7,
+    "riverside": 8,
 }
 # What fruit hangs in the orchards.
 FRUITS: list[RGB] = [(200, 40, 36), (214, 70, 40), (196, 190, 80), (96, 50, 110), (150, 20, 40)]
@@ -2757,6 +2891,8 @@ CROPS: dict[str, tuple[float, float]] = {
     "strawberry": (0.62, 0.4),
     "beans": (1.4, 0.0),
 }
+# How wide the gate in the wall of a garden is, in metres.
+GATE = 2.2
 # How far in from the wall the cultivated plots of gardens and vegetable gardens begin, in metres,
 # past the strip of flowers along it.
 PLOT_IN = 2.6
@@ -3179,24 +3315,28 @@ def _fill_fruit_bushes(
             cv.add(_fill_bush(cv, rng, X0, Y0, rng.uniform(0.6, 0.85), "leafy", berries))
 
 
-def _fill_flowers_along_wall(cv: _FillCanvas, w: _FillWedge, rng: random.Random) -> None:
-    """A strip of cottage flowers inside the wall either side of the gate, hollyhocks or
-    sunflowers by the gate."""
+def _fill_flowers_along_wall(
+    cv: _FillCanvas, w: _FillWedge, rng: random.Random, gate: float = GATE
+) -> None:
+    """A strip of cottage flowers inside the wall either side of its gate, `gate` metres wide,
+    hollyhocks or sunflowers by the gate."""
     along = math.degrees(math.atan2(w.ty, w.tx))
     end = w.half(w.wall - 0.9, SIDE_GAP + 0.6)
     for s in (-1, 1):
-        a, b = w.point(w.wall - 0.9, s * 2.0), w.point(w.wall - 0.9, s * end)
+        a, b = w.point(w.wall - 0.9, s * (gate / 2 + 0.9)), w.point(w.wall - 0.9, s * end)
         _fill_flower_strip(cv, a, b, 1.0, rng)
         if rng.random() < 0.85:
-            q = w.point(w.wall - 1.0, s * rng.uniform(3.4, 5.0))
+            q = w.point(w.wall - 1.0, s * (gate / 2 + rng.uniform(2.3, 3.9)))
             kind = rng.choice(("hollyhock", "hollyhock", "sunflower"))
             cv.add(_fill_tall_flowers(q[0], q[1], along, rng, kind, rng.uniform(2.5, 4.0)))
 
 
-def _fill_garden_wall(cv: _FillCanvas, w: _FillWedge, rng: random.Random, brick: bool) -> None:
-    """A garden's low wall of stone or brick along its edge, with a clipped hedge behind it where
-    it faces the viewer."""
-    a, b, gaps = _fill_wall(cv, w, rng, WALLS["garden_brick" if brick else "garden_stone"], 2.2)
+def _fill_garden_wall(
+    cv: _FillCanvas, w: _FillWedge, rng: random.Random, brick: bool, gate: float = GATE
+) -> None:
+    """A garden's low wall of stone or brick along its edge, with a gap `gate` metres wide for its
+    gate and a clipped hedge behind it where it faces the viewer."""
+    a, b, gaps = _fill_wall(cv, w, rng, WALLS["garden_brick" if brick else "garden_stone"], gate)
     if w.ny > 0.3:
         length = math.dist(a, b)
         ux, uy = (b[0] - a[0]) / length, (b[1] - a[1]) / length
@@ -3442,6 +3582,52 @@ def _fill_vegetables(cv: _FillCanvas, w: _FillWedge, rng: random.Random) -> None
             taken.append((q[0], q[1], 1.0))
     _fill_fruit_bushes(cv, w, rng, rng.randint(3, 5), rho0 - 4.0, taken, clear)
     _fill_garden_wall(cv, w, rng, w.side in (0, 2, 4))
+
+
+# How far either side of the middle of a wedge a minor river may run, its water and the bends it takes
+# (streams.HALF_WIDTH and MEANDER), in metres: nothing stands there.
+RIVER = 10.2
+# What lies on the bank across from the willow of each riverside wedge, by its side, and which bank the
+# willow stands on.
+BANKS = (("boat", 1), ("bench", -1), ("geese", 1), ("bench", 1), ("boat", -1), ("geese", -1))
+BOATS: tuple[RGB, ...] = ((54, 92, 126), (150, 54, 44), (70, 106, 74))
+
+
+def _fill_riverside(cv: _FillCanvas, w: _FillWedge, rng: random.Random) -> None:
+    """The banks of a minor river running out through the middle of the wedge, over the land's own
+    grass: a garden's wall either side of it with flowers along it, a weeping willow on one bank and on
+    the other a rowing boat drawn up, a bench to watch the water from or geese (BANKS), and bushes
+    further up."""
+    thing, s = BANKS[w.side]
+    gate = 2 * RIVER
+    _fill_flowers_along_wall(cv, w, rng, gate)
+    size = rng.uniform(0.8, 0.9)
+    q = w.point(34.5, s * 14.6)
+    if not w.hides(*q, 0.8):
+        _fill_shadow(cv, q[0], q[1], 4.8, 4.4, 0.3, 3.6, 1.2)
+        cv.add(_FillThing(*q, _fill_willow(rng, size)))
+    along = math.degrees(math.atan2(w.ty, w.tx))
+    q = w.point(34.0, -s * 14.0)
+    if thing == "boat":
+        _fill_patch(cv, *q, 3.6, 2.6, TRODDEN, False, 0.5)
+        _fill_shadow(cv, *q, 3.0, 1.6, 0.25)
+        cv.add(_fill_rowboat(*q, w.theta + rng.uniform(-24, 24), rng.choice(BOATS)))
+        cv.add(_fill_person(*w.point(37.5, -s * 12.4), rng, "man"))
+    elif thing == "bench":
+        q = w.point(34.0, -s * 12.6)
+        _fill_patch(cv, *q, 2.4, 1.8, TRODDEN, False, 0.6)
+        cv.add(_fill_bench(*q, along if s > 0 else along + 180, WOOD_BENCH))
+        for rho, lam, kind in ((37.4, 13.6, "woman"), (38.6, 12.4, "child")):
+            cv.add(_fill_person(*w.point(rho, -s * lam), rng, kind))
+    else:
+        _fill_patch(cv, *q, 3.6, 2.8, TRODDEN, False, 0.35)
+        cv.add(_fill_geese(*q, rng, 6))
+        cv.add(_fill_person(*w.point(38.0, -s * 16.6), rng, "child"))
+    for rho, lam in ((25.5, s * 12.0), (26.5, -s * 12.2), (29.0, -s * 14.2)):
+        greens = rng.choice(("leafy", "lime", "box"))
+        flowers = rng.choice((None, (240, 236, 226), (226, 130, 170)))
+        cv.add(_fill_bush(cv, rng, *w.point(rho, lam), rng.uniform(0.9, 1.3), greens, flowers))
+    _fill_garden_wall(cv, w, rng, w.side in (1, 4), gate)
 
 
 # Where a wedge's park, square or market has its middle, in metres out from the cell's centre,
@@ -4041,7 +4227,7 @@ def _fill_setts_ground(cv: _FillCanvas, w: _FillWedge, rng: random.Random) -> No
     cv.lay(_fill_soft(w.ground_sd(X, Y), 0.08), tex, sl, base=True)
 
 
-# The kinds of filler and how each lays out its wedge: four with things standing on them, and two
+# The kinds of filler and how each lays out its wedge: six with things standing on them, and two
 # of bare ground for the sixths buildings stand on.
 LAYOUTS: dict[str, Callable[[_FillCanvas, _FillWedge, random.Random], None]] = {
     "garden": _fill_garden,
@@ -4049,6 +4235,7 @@ LAYOUTS: dict[str, Callable[[_FillCanvas, _FillWedge, random.Random], None]] = {
     "square": _fill_square,
     "market": _fill_market,
     "vegetables": _fill_vegetables,
+    "riverside": _fill_riverside,
     "lawn": _fill_lawn_ground,
     "setts": _fill_setts_ground,
 }
@@ -4057,10 +4244,11 @@ LAYOUTS: dict[str, Callable[[_FillCanvas, _FillWedge, random.Random], None]] = {
 # The kinds whose wedges have things standing on them, drawn apart from their ground, and the
 # surface each kind's ground is: the wedges of one surface join with no seam, and where a paved
 # surface meets any other a kerb runs along their common side (filler_kerbs).
-STANDING = ("garden", "vegetables", "park", "square", "market")
+STANDING = ("garden", "vegetables", "riverside", "park", "square", "market")
 SURFACES = {
     "garden": "lawn",
     "vegetables": "lawn",
+    "riverside": "lawn",
     "park": "lawn",
     "lawn": "lawn",
     "square": "square",

@@ -9966,5 +9966,101 @@
   4,
   4,
   2
+ ],
+ "filler_riverside_0": [
+  141,
+  4645,
+  12,
+  17,
+  7,
+  9
+ ],
+ "filler_riverside_1": [
+  154,
+  4645,
+  28,
+  15,
+  11,
+  9
+ ],
+ "filler_riverside_2": [
+  183,
+  4645,
+  28,
+  15,
+  17,
+  9
+ ],
+ "filler_riverside_3": [
+  212,
+  4645,
+  12,
+  19,
+  5,
+  11
+ ],
+ "filler_riverside_4": [
+  225,
+  4645,
+  27,
+  13,
+  17,
+  7
+ ],
+ "filler_riverside_5": [
+  0,
+  4678,
+  27,
+  14,
+  10,
+  8
+ ],
+ "filler_riverside_0_ground": [
+  28,
+  4678,
+  12,
+  16,
+  7,
+  8
+ ],
+ "filler_riverside_1_ground": [
+  41,
+  4678,
+  26,
+  12,
+  10,
+  6
+ ],
+ "filler_riverside_2_ground": [
+  68,
+  4678,
+  26,
+  12,
+  16,
+  6
+ ],
+ "filler_riverside_3_ground": [
+  95,
+  4678,
+  13,
+  16,
+  5,
+  8
+ ],
+ "filler_riverside_4_ground": [
+  109,
+  4678,
+  26,
+  12,
+  16,
+  6
+ ],
+ "filler_riverside_5_ground": [
+  136,
+  4678,
+  26,
+  12,
+  10,
+  6
  ]
 }
