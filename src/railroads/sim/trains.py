@@ -1686,7 +1686,7 @@ ENGINE_LENGTHS: dict[str, float] = {
     "consolidation": 0.378,
     "old_maud": 0.454,
     "ty2": 0.486,
-    "big_boy": 0.529,
+    "big_boy": 0.749,
     "sd24": 0.324,
     "gtel": 0.923,
     "et22": 0.281,
