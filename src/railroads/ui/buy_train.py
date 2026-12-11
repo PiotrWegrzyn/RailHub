@@ -23,6 +23,7 @@ from railroads.sim.trains import (
     Kind,
 )
 from railroads.ui import kit, palette
+from railroads.ui.engine_guide import GUIDE, story
 from railroads.ui.iso_camera import Vec2
 from railroads.ui.ornate import begin_ornate, end_ornate, spaced, spaced_text
 from railroads.ui.pixel.trains import liveries_of
@@ -40,11 +41,11 @@ from railroads.ui.theme import (
 )
 from railroads.words import dollars
 
-SCREEN_SIZE = (940.0, 620.0)
+SCREEN_SIZE = (940.0, 680.0)
 ENGINES_WIDTH = 300.0
 # How tall the engine's picture may be drawn, and how many times its art pixels it is blown up
 # at the most.
-PICTURE_HEIGHT = 180.0
+PICTURE_HEIGHT = 150.0
 MOST_BLOW_UP = 12
 # How many cards of an engine's figures stand side by side, the gap between two, how big an
 # engine's picture is in the list, how many times its art pixels it is drawn for that, about as
@@ -164,6 +165,8 @@ class BuyScreen:
         imgui.push_style_color(imgui.Col_.child_bg, imgui.ImVec4(*palette.FACE))
         imgui.begin_child("engines", (ENGINES_WIDTH, 0), imgui.ChildFlags_.borders.value)
         shown = groups
+        head = imgui.get_cursor_pos()
+        mark = head.x + imgui.get_content_region_avail().x - imgui.get_font_size()
         if imgui.begin_tab_bar("engine tabs"):
             for tab, tab_groups in ((NEWEST, groups), (ALL, every)):
                 count = sum(len(group) for _, group in tab_groups)
@@ -177,6 +180,9 @@ class BuyScreen:
                     "sale yet say the supply tile level that opens them"
                 )
             imgui.end_tab_bar()
+        under = imgui.get_cursor_pos()
+        kit.guide_mark(GUIDE, (mark, head.y + imgui.get_style().frame_padding.y))
+        imgui.set_cursor_pos(under)
         names = [name for _, group in shown for name in group]
         if self.engine not in names:
             self.engine = names[0] if names else None
@@ -328,7 +334,7 @@ class BuyScreen:
     def _draw_figures(railway: Railway, name: str, picture: EnginePicture) -> None:
         """The engine in its display case, its name in spaced capitals with its price and its
         line, what it can do on cards with icons, FIGURE_COLUMNS side by side, and under them
-        where it comes from."""
+        its story and where it comes from."""
         engine = ENGINES[name]
         BuyScreen._draw_picture(name, picture)
         BuyScreen._draw_looks(name, picture)
@@ -358,6 +364,8 @@ class BuyScreen:
         _draw_tiles(able, width)
         imgui.spacing()
         kit.section("Where it comes from")
+        imgui.text_wrapped(story(name))
+        imgui.spacing()
         _draw_tiles(origin, width)
 
     @staticmethod
