@@ -78,6 +78,14 @@ float line_at(float to, float from, float per) {
 
 // How far to move a line that the picture shows `at` pixels across or down for it to lie in the
 // middle of a pixel, or `even`ly between two.
+// How much a colour of the ground is of something growing, from 0 to 1: grass, meadow, crops or
+// jungle, green no less than red and well above blue; not sand, rock, snow or paving.
+float growing(vec3 ground) {
+    float lit = max(ground.g, 0.02);
+    return smoothstep(-0.02, 0.06, (ground.g - ground.r) / lit)
+        * clamp((ground.g - ground.b) / lit * 2.5 - 0.3, 0.0, 1.0);
+}
+
 float settle(float at, bool even) {
     return (even ? floor(at) + 0.5 : floor(at + 0.5)) - at;
 }
@@ -99,9 +107,10 @@ vec4 track(int made, vec2 uv, vec2 art, float seed, vec2 spot, vec3 below) {
     float lean = upward.y, fall = shade.y;
     // Where track runs straight across the picture or up and down it, its rails and sleepers are
     // moved by less than a pixel to lie in the middles of pixels, so far off they show as sharp
-    // lines rather than smeared over two: `level` and `upright` tell how straight it runs so.
-    float level = 1.0 - smoothstep(0.02, 0.07, abs(across.y) / max(abs(downward.y), 1e-9));
-    float upright = 1.0 - smoothstep(0.02, 0.07, abs(downward.y) / max(abs(across.y), 1e-9));
+    // lines rather than smeared over two: `level` and `upright` tell how straight it runs so,
+    // within a pixel in some 250, so track climbing a hill is never moved in steps.
+    float level = 1.0 - smoothstep(0.001, 0.004, abs(across.y) / max(abs(downward.y), 1e-9));
+    float upright = 1.0 - smoothstep(0.001, 0.004, abs(downward.y) / max(abs(across.y), 1e-9));
     if (max(abs(across.y), abs(downward.y)) < 1e-6) level = upright = 0.0;
     // The track moved across by `moved` metres to put the middle between the tops of its rails in
     // the middle of a pixel, or between two, as many pixels apart as the rails are, rounded.
@@ -131,7 +140,7 @@ vec4 track(int made, vec2 uv, vec2 art, float seed, vec2 spot, vec3 below) {
         rgb = mix(rgb, rgb * vec3(1.0, 0.88, 0.76), 0.45 * rusty);
         rgb *= lit(vec3(0.0, 0.0, 1.0), 1.0, 1.0);
         // Tufts of whatever grows round it seed in the shoulders, out beyond the sleepers.
-        float green = clamp((below.g - max(below.r, below.b)) / max(below.g, 0.02) * 4.0, 0.0, 1.0);
+        float green = growing(below);
         float tuft = smoothstep(0.66, 0.8, noise(art * vec2(7.0, 2.6), 60u));
         tuft *= green * smoothstep(1.45, 1.75, side);
         return vec4(mix(rgb, below * (0.8 + 0.25 * noise(art * 14.0, 61u)), 0.85 * tuft), 1.0);
@@ -142,7 +151,7 @@ vec4 track(int made, vec2 uv, vec2 art, float seed, vec2 spot, vec3 below) {
         // Where something grows on the ground under it, the greener that is, its blades creep up
         // over the foot of the ballast in tufts and the earth beside it is trodden bare, with
         // loose stones strewn in it; on paving, sand or snow the ballast ends in a ragged edge.
-        float green = clamp((below.g - max(below.r, below.b)) / max(below.g, 0.02) * 4.0, 0.0, 1.0);
+        float green = growing(below);
         float clump = noise(art * vec2(1.3, 2.2), 47u);
         float blades = noise(art * vec2(16.0, 4.5), 48u);
         float grit = hash(ivec2(floor(art * 12.0)), 41u);
@@ -151,11 +160,14 @@ vec4 track(int made, vec2 uv, vec2 art, float seed, vec2 spot, vec3 below) {
         vec3 rgb = stones(art, @BALLAST@ * vec3(0.98, 0.97, 0.95));
         float foot = smoothstep(@FOOT@ - 0.3, @FOOT@ + 0.05, side);
         rgb *= mix(lit(slope, 1.0, 1.0), lit(vec3(0.0, 0.0, 1.0), 1.0, 0.9), foot);
+        float tuft = smoothstep(0.62, 0.78, noise(art * vec2(9.0, 3.2), 62u));
+        tuft *= green * smoothstep(@FOOT@ - 0.75, @FOOT@ - 0.25, side);
+        rgb = mix(rgb, below * (0.82 + 0.28 * blades), 0.85 * tuft);
         float solid = 1.0 - smoothstep(@FOOT@ - mix(0.12, 0.30, green), @FOOT@ + 0.02, ragged);
         float strewn = step(1.0 - 0.32 * exp(-max(ragged - @FOOT@ + 0.2, 0.0) * 3.5), grit);
         strewn *= step(0.5, mix(1.0, blades, green)) * mix(0.35, 1.0, green);
         solid = max(solid, 0.7 * strewn * (1.0 - smoothstep(@APRON@ - 0.7, @APRON@, side)));
-        float earth = 0.3 * green * (1.0 - smoothstep(@FOOT@ - 0.3, @APRON@ - 0.3, ragged));
+        float earth = 0.45 * green * (1.0 - smoothstep(@FOOT@ - 0.3, @APRON@ - 0.3, ragged));
         earth *= smoothstep(0.25, 0.6, blades + 0.3 * clump);
         vec3 dirt = @DIRT@ * (0.86 + 0.28 * noise(art * 5.0, 49u))
             * lit(vec3(0.0, 0.0, 1.0), 1.0, 0.9);
