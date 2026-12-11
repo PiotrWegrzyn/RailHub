@@ -1,6 +1,7 @@
 import itertools
 import math
 
+import numpy as np
 import pytest
 
 from builders import flat_map
@@ -9,10 +10,12 @@ from railroads.sim.growth import Growth
 from railroads.sim.ladders import GrowthRule
 from railroads.sim.railway import Railway
 from railroads.sim.routes import build_station, lay_route, plan_route
-from railroads.ui.iso_camera import PIXEL_CELL_WIDTH, TILT
+from railroads.sim.trains import Train
+from railroads.ui.iso_camera import PIXEL_CELL_WIDTH
+from railroads.ui.pixel.lanes import Lanes
 from railroads.ui.pixel.projection import PixelProjection
 from railroads.ui.pixel.track_art import DOUBLE_SPACING, GUIDEWAY, PILLAR_SHADED, TrackArt
-from railroads.ui.pixel.train_layer import COVER_SLACK, Lanes, in_front, legs_in_front
+from railroads.ui.pixel.train_layer import COVER_SLACK, StoodOn, in_front, legs_in_front
 
 ROW = 6
 WEST, EAST = (ROW, 3), (ROW, 14)
@@ -27,9 +30,9 @@ def guideway() -> tuple[TrackArt, Track]:
     return track, constructions.track_at((ROW, 8))[0]
 
 
-def part_at(track: TrackArt, cell: tuple[int, int]) -> tuple[tuple[float, float], float]:
+def part_at(track: TrackArt, cell: tuple[int, int]) -> tuple[tuple[float, float], StoodOn]:
     x, y = track.projection.to_pixels(*track.tile_map.grid.center(*cell))
-    return (float(x) - 8.0, float(x) + 8.0), float(y)
+    return (float(x) - 8.0, float(x) + 8.0), StoodOn(float(y))
 
 
 def test_a_guideway_is_drawn_again_as_its_concrete_beams_over_the_ground_it_stands_on() -> None:
@@ -39,7 +42,7 @@ def test_a_guideway_is_drawn_again_as_its_concrete_beams_over_the_ground_it_stan
 
     assert GUIDEWAY in {colour for _, colour in cover.strips}
     assert len(cover.grooves) == 2
-    middle = part_at(track, (ROW, 8))[1]
+    middle = part_at(track, (ROW, 8))[1].ground
     assert all(abs(y - middle) < 1.0 for _, y in cover.ground)
 
 
@@ -112,10 +115,12 @@ def test_a_maglev_over_quadruple_track_rides_a_beam_of_its_guideway(lane: int) -
     assert way is not None
     path = way[0]
     halfway = sum(math.dist(a, b) for a, b in itertools.pairwise(path)) / 2
+    train = Train("Test", path=path, along=halfway, engine="transrapid")
 
-    shift = Lanes(track.guideways()).sideways(path, halfway, {None: lane})
+    into, _, _, ys, _ = Lanes(track.guideways()).line(train, {None: lane}).points
 
-    assert math.hypot(*shift) == pytest.approx(DOUBLE_SPACING / 2 * PIXEL_CELL_WIDTH * TILT)
+    off = np.interp(halfway, into, ys) - path[0][1]
+    assert abs(off) == pytest.approx(DOUBLE_SPACING / 2)
 
 
 def test_of_a_guideway_over_rails_only_the_legs_on_the_near_side_stand_in_front_of_a_train() -> (
@@ -140,7 +145,18 @@ def test_of_a_guideway_over_rails_only_the_legs_on_the_near_side_stand_in_front_
 
     assert in_front_of_it
     assert len(in_front_of_it) < len(cover.legs)
-    assert all(max(y for _, y in shape) > ground for shape, _ in in_front_of_it)
+    assert all(max(y for _, y in shape) > ground.ground for shape, _ in in_front_of_it)
+
+
+def test_a_leg_behind_a_car_on_slanting_track_stays_behind_its_lower_end() -> None:
+    leg = [(30.0, 10.0), (34.0, 10.0), (34.0, 24.0), (30.0, 24.0)]
+    slanting = StoodOn(20.0, middle=0.0, slope=0.5, reach=40.0)
+
+    level = legs_in_front([(leg, GUIDEWAY, 24.0)], (-40.0, 40.0), StoodOn(20.0))
+    lower_end = legs_in_front([(leg, GUIDEWAY, 24.0)], (-40.0, 40.0), slanting)
+
+    assert level
+    assert not lower_end
 
 
 def test_a_guideway_over_rails_is_drawn_again_with_the_crossheads_of_its_piers() -> None:
