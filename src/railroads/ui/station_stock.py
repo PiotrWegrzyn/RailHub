@@ -106,7 +106,7 @@ def goods_rows(
 ) -> list[GoodsRow]:
     """A row for each good held, made around or wanted, also what was only left here, a good
     and the need of its own name sharing one."""
-    rows: dict[Good | Need, GoodsRow] = {}
+    found: dict[Good | Need, dict[str, float]] = {}
 
     def key_of(good: Good) -> Good | Need:
         try:
@@ -117,16 +117,15 @@ def goods_rows(
     for good, amount in {**goods.freight(), **goods.waiting()}.items():
         if amount >= SHOWN_AMOUNT:
             key = key_of(good)
-            rows[key] = GoodsRow(key, held=amount, limit=goods.limit(good), car=goods.car(good))
+            found[key] = {"held": amount, "limit": goods.limit(good), "car": goods.car(good)}
     for good, (amount, most) in made.items():
         if most >= SHOWN_AMOUNT:
             key = key_of(good)
-            rows[key] = replace(rows.get(key, GoodsRow(key)), made=amount, could_make=most)
+            found.setdefault(key, {}).update(made=amount, could_make=most)
     for need, capacity in demand.capacity.items():
         if capacity >= SHOWN_AMOUNT:
-            record = demand.record(need)
-            rows[need] = replace(rows.get(need, GoodsRow(need)), met=record.met, wanted=capacity)
-    return list(rows.values())
+            found.setdefault(need, {}).update(met=demand.record(need).met, wanted=capacity)
+    return [GoodsRow(key, **amounts) for key, amounts in found.items()]
 
 
 @dataclass

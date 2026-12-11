@@ -1,3 +1,4 @@
+import itertools
 import math
 from collections.abc import Callable
 
@@ -10,6 +11,7 @@ from railroads.sim.goods import Good
 from railroads.sim.grids import HexGrid
 from railroads.sim.trains import GENERATIONS
 from railroads.ui.iso_camera import LOOKS, GridLook
+from railroads.ui.pixel import trains
 from railroads.ui.pixel.models import SHADES, Model, draw_model, shade, without_fine
 from railroads.ui.pixel.projection import PixelProjection
 from railroads.ui.pixel.train_layer import MAX_TEXTURE
@@ -296,3 +298,20 @@ def test_every_look_drawn_ahead_fits_in_one_texture() -> None:
 
     assert {look for look, _ in grown.places} == set(MODELS)
     assert grown.height <= MAX_TEXTURE
+
+
+def test_a_look_half_drawn_ahead_is_finished_the_next_time_there_is_time(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    key = tuple(float(v) for v in projection().matrix.ravel())
+    at_once, in_parts = GrownTrainSprites(key), GrownTrainSprites(key)
+    now = itertools.count()
+    monkeypatch.setattr(trains.time, "perf_counter", lambda: float(next(now)))
+
+    at_once.draw_ahead(40.0)
+    for until in range(45, 85, 5):
+        in_parts.draw_ahead(float(until))
+
+    look = next(look for look, _ in at_once.places)
+    assert in_parts.has(look)
+    assert np.array_equal(in_parts.image[: in_parts.height], at_once.image[: at_once.height])

@@ -40,6 +40,12 @@ _HEX_STEPS = (
 )
 
 
+# Where the cells up to so many steps away lie from a cell clear of the map's edges, as rows down,
+# columns across and steps away, by the kind of grid, whether the cell's row is odd, and how many
+# steps (Grid.within).
+_WITHIN: dict[tuple[type, int, int], tuple[tuple[int, int, int], ...]] = {}
+
+
 @dataclass(frozen=True, slots=True)
 class Grid(ABC):
     rows: int
@@ -97,6 +103,22 @@ class Grid(ABC):
     def within(self, cell: Cell, steps: int) -> dict[Cell, int]:
         """Every cell at most `steps` steps from this one, cell to neighbouring cell, and how
         many steps away it is."""
+        row, col = cell
+        inside = steps <= row < self.rows - steps and steps <= col < self.cols - steps
+        if not inside:
+            return self._find_within(cell, steps)
+        # Clear of the map's edges the cells lie the same way round every cell of an even row, and
+        # of an odd one.
+        key = (type(self), row % 2, steps)
+        around = _WITHIN.get(key)
+        if around is None:
+            found = self._find_within(cell, steps)
+            around = _WITHIN[key] = tuple(
+                (r - row, c - col, away) for (r, c), away in found.items()
+            )
+        return {(row + down, col + across): away for down, across, away in around}
+
+    def _find_within(self, cell: Cell, steps: int) -> dict[Cell, int]:
         reached = {cell: 0}
         edge = [cell]
         for step in range(1, steps + 1):
@@ -132,16 +154,9 @@ class Grid(ABC):
 
     def neighbour_index_grids(self) -> tuple[IntArray, IntArray]:
         """Row and column of every cell's neighbour in each direction of `edge_normals`, as
-        arrays of shape (directions, rows, cols). Off the map, a cell is its own neighbour."""
-        x, y = self.centers()
-        rows, cols = np.indices(self.shape)
-        neighbour_rows, neighbour_cols = [], []
-        for dx, dy in self.edge_normals():
-            row, col = self.cell_at(x + dx, y + dy)
-            inside = self.contains(row, col)
-            neighbour_rows.append(np.where(inside, row, rows))
-            neighbour_cols.append(np.where(inside, col, cols))
-        return np.stack(neighbour_rows), np.stack(neighbour_cols)
+        arrays of shape (directions, rows, cols), never to be changed in place: they are kept.
+        Off the map, a cell is its own neighbour."""
+        return _neighbour_index_grids(self)
 
     def track_steps(self) -> FloatArray:
         """From a cell's centre to the centre of the cell that track leaving through each track
@@ -401,6 +416,22 @@ def _track_steps(grid: Grid) -> FloatArray:
         steps = _STEPS[type(grid)] = grid._find_track_steps()
         steps.flags.writeable = False
     return steps
+
+
+@lru_cache(maxsize=4)
+def _neighbour_index_grids(grid: Grid) -> tuple[IntArray, IntArray]:
+    x, y = grid.centers()
+    rows, cols = np.indices(grid.shape)
+    neighbour_rows, neighbour_cols = [], []
+    for dx, dy in grid.edge_normals():
+        row, col = grid.cell_at(x + dx, y + dy)
+        inside = grid.contains(row, col)
+        neighbour_rows.append(np.where(inside, row, rows))
+        neighbour_cols.append(np.where(inside, col, cols))
+    found = np.stack(neighbour_rows), np.stack(neighbour_cols)
+    for neighbours in found:
+        neighbours.flags.writeable = False
+    return found
 
 
 @lru_cache(maxsize=64)
