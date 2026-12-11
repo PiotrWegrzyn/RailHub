@@ -54,11 +54,11 @@ DRILL = 0.42
 THICK = 0.34
 # Wheat from the foot of its stalks to its ears, stubble and the soil between it.
 STALKS: tuple[RGB, ...] = (
-    (104, 76, 38),
-    (150, 110, 52),
-    (194, 150, 72),
-    (224, 180, 90),
-    (246, 214, 130),
+    (104, 76, 36),
+    (151, 109, 48),
+    (196, 149, 65),
+    (226, 179, 80),
+    (247, 212, 117),
 )
 # Straw shaded from the light turns warmer, not greyer: how much each of its colours dims with it.
 WARMTH = np.array((0.8, 1.0, 1.35), dtype=np.float32)

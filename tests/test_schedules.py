@@ -13,7 +13,7 @@ from railroads.sim.trains import ENGINES, Stop, Train
 FIRST, MIDDLE, LAST = (6, 3), (6, 14), (6, 26)
 ALONE = (20, 14)
 # Carries fuel for 13 cells: enough from one station of the line to the next, not for the whole way.
-SHORT_RANGE = "tank"
+SHORT_RANGE = "novelty"
 
 
 def line_of_three() -> Railway:
@@ -311,7 +311,7 @@ def test_an_engine_swap_plans_the_refuelling_stops_again() -> None:
     stops_before = len(schedule.stops)
     railway.year = 1860
 
-    railway.swap_engine(train, "american")
+    railway.swap_engine(train, "general")
 
     assert stops_before == 4
     assert [stop.cell for stop in schedule.stops] == [FIRST, LAST]

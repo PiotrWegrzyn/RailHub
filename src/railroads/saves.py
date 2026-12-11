@@ -225,6 +225,7 @@ def snapshot_steps(saved: SavedGame, memory: ReusedMemory | None = None) -> Step
         pickler.dump(saved)
     except (pickle.PicklingError, AttributeError, TypeError) as error:
         raise SaveError(f"The game couldn't be saved: {error}") from error
+    yield
     data: Buffer
     if memory is None:
         data = b"".join(pieces.parts)

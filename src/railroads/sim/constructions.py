@@ -8,7 +8,7 @@ and skyscrapers take three, and works, shops and churches too big for one take t
 """
 
 import math
-from collections.abc import Collection, Iterator
+from collections.abc import Callable, Collection, Iterator
 from dataclasses import dataclass, replace
 from enum import IntEnum
 
@@ -751,6 +751,10 @@ LOCKED = "That land isn't yours: buy it first"
 class Constructions:
     """Everything built on one map, kept per cell, and the rules for building more."""
 
+    # Called just before anything is built or removed, while something that reads what is built
+    # a step at a time is under way and must finish first (railroads.ui.map_view.MapView).
+    before_change: Callable[[], None] | None = None
+
     def __init__(self, tile_map: TileMap) -> None:
         self.tile_map = tile_map
         self._cells: dict[Cell, list[Construction]] = {}
@@ -776,6 +780,7 @@ class Constructions:
         """What a saved game keeps of what is built: each building as its kind alone, in its
         cell's list, which pickles many times faster than the buildings themselves."""
         state = dict(self.__dict__)
+        state.pop("before_change", None)
         state["_cells"] = {
             cell: [built.kind if type(built) is Building else built for built in here]
             for cell, here in self._cells.items()
@@ -962,6 +967,8 @@ class Constructions:
     def build(self, construction: Construction) -> None:
         if (problem := self.why_not(construction)) is not None:
             raise CannotBuild(problem)
+        if self.before_change is not None:
+            self.before_change()
         self._cells.setdefault(construction.cell, []).append(construction)
         self._changed(construction.cell)
         self._index(construction, 1)
@@ -970,6 +977,8 @@ class Constructions:
         built = self._cells.get(construction.cell, [])
         if construction not in built:
             raise ValueError(f"{construction} is not built")
+        if self.before_change is not None:
+            self.before_change()
         built.remove(construction)
         if not built:
             del self._cells[construction.cell]

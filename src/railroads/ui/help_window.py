@@ -234,8 +234,8 @@ def _engine_lines() -> str:
 
 ENGINES_NOTE = (
     "An engine is sold once its supply tile reaches its level on the supply and demand boards (Y),"
-    f" until a newer one of its line comes. {_engine_lines().capitalize()}. Engines are drawn"
-    " after real ones, linked to their Wikipedia pages."
+    f" and stays for sale. {_engine_lines().capitalize()}. Engines are real ones, linked to their"
+    " Wikipedia pages."
 )
 GOODS_NOTE = (
     f"A good's freight is what carrying a unit of it earns: {FREIGHT_SHARE:.0%} of its market"
@@ -463,7 +463,7 @@ class HelpWindow:
             return
         imgui.table_setup_scroll_freeze(1, 1)
         imgui.table_setup_column("Engine")
-        imgui.table_setup_column("On sale")
+        imgui.table_setup_column("First built")
         imgui.table_setup_column("For sale from", imgui.TableColumnFlags_.width_stretch.value, 1.2)
         imgui.table_setup_column("Speed")
         imgui.table_setup_column("Cars")
@@ -484,7 +484,7 @@ class HelpWindow:
             tip("\n".join(f"{label}: {value}" for label, value in figures))
             imgui.text_disabled(f"{engine.kind.value}, {engine.power.value}")
             imgui.table_next_column()
-            _draw_sale(row)
+            _draw_built(row)
             imgui.table_next_column()
             _draw_opened_by(row)
             imgui.table_next_column()
@@ -493,7 +493,7 @@ class HelpWindow:
             imgui.table_next_column()
             imgui.text(f"{engine.cars} + dining" if engine.express else str(engine.cars))
             imgui.text_disabled(f"up to gen {engine.top_generation}")
-            if engine.express:
+            if engine.travellers_only:
                 tip(f"Passengers pay {engine.fare:g} times the fare")
             imgui.table_next_column()
             imgui.text(f"{tonnes_text(engine.tonnes)} t")
@@ -515,13 +515,8 @@ def _draw_paragraphs(paragraphs: tuple[str, ...]) -> None:
         imgui.spacing()
 
 
-def _draw_sale(row: EngineHelp) -> None:
-    if row.sold_until is None:
-        imgui.text(f"{row.engine.year} on")
-        return
-    year, title = row.sold_until
-    imgui.text(f"{row.engine.year}-{year}")
-    tip(f"Sold until the {title} can be bought")
+def _draw_built(row: EngineHelp) -> None:
+    imgui.text(str(row.engine.year))
 
 
 def _draw_opened_by(row: EngineHelp) -> None:
