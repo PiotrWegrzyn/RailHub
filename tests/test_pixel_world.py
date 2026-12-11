@@ -740,14 +740,14 @@ def reach(sheet: SpriteSheet, piece: Track) -> float:
 
 
 @pytest.mark.parametrize("ends", [(0, 4), (0, 8), (2, 6), (2, 10), (4, 8), (4, 10), (6, 10)])
-def test_double_track_round_a_bend_reaches_no_further_than_straight_track(
+def test_double_track_round_a_bend_reaches_at_most_a_pixel_further_than_straight_track(
     sheet: SpriteSheet, ends: tuple[int, int]
 ) -> None:
     straight = reach(sheet, Track((10, 3), (0, 6), TrackWidth.DOUBLE))
 
     bent = reach(sheet, Track((10, 3), ends, TrackWidth.DOUBLE))
 
-    assert bent <= straight
+    assert bent <= straight + 1
 
 
 def test_electric_track_hangs_wires_over_it(sheet: SpriteSheet) -> None:

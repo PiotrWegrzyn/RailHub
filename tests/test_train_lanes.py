@@ -197,6 +197,25 @@ def test_quadruple_track_closes_its_outer_tracks_onto_the_inner_ones_where_it_me
     )
 
 
+@pytest.mark.parametrize("width", [TrackWidth.DOUBLE, TrackWidth.QUADRUPLE])
+def test_tracks_lie_further_apart_in_the_middle_of_a_bend_than_at_its_ends(
+    width: TrackWidth,
+) -> None:
+    constructions = Constructions(flat_map())
+    piece = Track((6, 6), (2, 6), width)
+    constructions.build(piece)
+    for end in piece.ends:
+        cell, entry = constructions.tile_map.grid.track_exit(piece.cell, end)
+        constructions.build(Track(cell, (entry, (entry + 6) % 12), width))
+    projection = PixelProjection.of(constructions.tile_map.grid, 0.0, 1.0)
+    track = TrackArt(constructions.tile_map, constructions, projection)
+
+    start, middle, end = np.array(track._sides_at(piece, [0.0, 0.5, 1.0])).T
+
+    assert (np.diff(middle) > np.diff(start) * 1.1).all()
+    assert (np.diff(middle) > np.diff(end) * 1.1).all()
+
+
 def test_a_station_on_quadruple_track_opens_its_outer_tracks_round_two_island_platforms() -> None:
     constructions = Constructions(flat_map())
     growth = Growth(constructions, GrowthRule(trades=False))

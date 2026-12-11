@@ -91,11 +91,11 @@ from railroads.ui.pixel.track_art import (
     TRUSS_MIDDLE,
     Rise,
     TrackArt,
+    bend_spread,
     centre_line,
     station_house,
     station_line,
     station_width,
-    track_spread,
 )
 
 # What grows on each biome as single trees: how many per cell (a fraction is a chance of one)
@@ -1434,7 +1434,7 @@ def _track_masks(
     for piece, station, rise in pieces:
         bridge = piece.bed == TrackBed.BRIDGE
         side = (BRIDGE_WIDTH if bridge else BANK) / 2 * TRACK_SIZE
-        side += track_spread(piece, station)
+        side += bend_spread(piece, grid, station)
         side += PLATFORM_WIDTH if station else 0.0
         line = centre_line(grid, steps, projection.matrix, piece, side * PIXEL_CELL_WIDTH)
         x, y = projection.to_pixels(*np.array(line).T)
