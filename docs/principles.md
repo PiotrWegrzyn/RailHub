@@ -493,8 +493,11 @@ The ideas every change to the game should follow.
   maize, blue for flax, amber and brown for hops and a purple roof for wine.
 - Sugar looks like what it is made from: beet before a whitewashed farmhouse and a brick sugar
   house in mild lands, cane before a stone windmill and a planter's white house in hot ones.
-- A desert is sand with something on it here and there, as on a layout: bushes, dry grass,
-  boulders, a lone acacia, and palms by the water.
+- A desert is sand the wind heaped into dunes, lit along their crests and rippled across the wind,
+  with gravel where they lie low and something on it here and there, as on a layout: bushes, dry
+  grass, boulders, a lone acacia, and palms by the water. The jungle's floor is lush grass with
+  ferns and broad leaves, deeper green where it is lusher, and patches of red earth.
+- A deposit shows here and there as a model lying on the ground: a boulder with a vein of its ore.
 - Every kind of building is recognisable at a glance from a middle zoom and never looks like a
   house or like another kind: it shows what it is by its shape and by one subtle sign, such as a
   gilt diamond on a jeweller's roof, never by a cottage with a sign on it.
