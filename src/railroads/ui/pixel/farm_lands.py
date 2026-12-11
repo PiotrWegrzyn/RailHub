@@ -30,6 +30,9 @@ CLUMP_GAP = 2.0
 CLUMP_LOOSE = 0.25
 CLUMP_IN = 0.8 * CLUMP
 CLUMP_ROOM = 0.035
+# How much further up the picture than the rest of its cell it lies, in art pixels, so that everything
+# standing in its row of cells is drawn over it.
+LAID_FIRST = 0.5
 
 
 @dataclass(frozen=True)
@@ -88,7 +91,8 @@ def lands_in(
         else (np.zeros(0) for _ in range(5))
     )
     wild = np.zeros(len(x), dtype=bool)
-    return Trees(x, y, sprite.astype(np.int64), level_x, level_y, level_y, wild)
+    depth = level_y - LAID_FIRST
+    return Trees(x, y, sprite.astype(np.int64), level_x, level_y, depth, wild)
 
 
 def _by_stream(
