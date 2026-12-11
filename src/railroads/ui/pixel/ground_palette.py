@@ -276,40 +276,41 @@ MEADOW_SNOW = ((116, 140, 182), (196, 212, 232), (253, 252, 248))
 MEADOW_SNOW_SHADOW = (0.6, 0.66, 0.78)
 SEED_HEADS = (158, 160, 84)
 MEADOW_FLOWERS = ((240, 238, 226), (240, 208, 78), (214, 72, 52), (160, 114, 208))
+# The desert (railroads.ui.pixel.ground_glsl.MEADOW) is sand of DESERT_SAND in broad patches, with
+# DESERT_GRAVEL where its dunes lie low and stones of DESERT_PEBBLES on it; the light warms sand by
+# SAND_LIGHT and the lee of its dunes reddens it by SAND_SHADE. The jungle's floor is JUNGLE_GRASS,
+# deeper where it is lusher, with patches of red JUNGLE_EARTH, blades of JUNGLE_BLADE, and
+# JUNGLE_FERNS: ferns, broad leaves and their lighter tips.
+DESERT_SAND = ((216, 184, 132), (226, 200, 152))
+DESERT_GRAVEL = (192, 158, 116)
+DESERT_PEBBLES = ((186, 152, 114), (164, 144, 124))
+SAND_LIGHT = np.array((1.13, 1.14, 1.2), dtype=np.float32)
+SAND_SHADE = np.array((0.56, 0.49, 0.48), dtype=np.float32)
+JUNGLE_GRASS = ((86, 126, 58), (62, 104, 50))
+JUNGLE_EARTH = (128, 92, 60)
+JUNGLE_BLADE = (84, 126, 54)
+JUNGLE_FERNS = ((78, 122, 50), (70, 116, 54), (104, 136, 58))
 # Savanna is smooth grass of three kinds side by side, each a ramp of colours from shaded to lit:
 # golden grass, greener grass where it is damper, and patches of bare red earth.
 GOLDEN = ((0.0, (137, 126, 71)), (0.5, (178, 167, 100)), (1.0, (208, 201, 138)))
 DAMP = ((0.0, (121, 118, 64)), (0.5, (155, 152, 87)), (1.0, (188, 186, 119)))
 EARTH = ((0.0, (124, 97, 67)), (0.5, (156, 127, 90)), (1.0, (186, 162, 120)))
-# Tundra is drawn the same way as moss, brownish heath and pale lichen, and desert as sand,
-# rippled sand and reddish gravel, lit along its dunes.
+# Tundra is drawn the same way as moss, brownish heath and pale lichen.
 MOSS = ((0.0, (80, 92, 60)), (0.5, (112, 122, 82)), (1.0, (146, 152, 110)))
 HEATH = ((0.0, (86, 80, 58)), (0.5, (118, 108, 78)), (1.0, (150, 140, 106)))
 LICHEN = ((0.0, (106, 110, 98)), (0.5, (142, 146, 132)), (1.0, (178, 182, 168)))
-# Taiga lies on cold moss, brown needle litter and patches of old snow; jungle on dark wet grass,
-# ferns and mud.
+# Taiga lies on cold moss, brown needle litter and patches of old snow.
 BOREAL_MOSS = ((0.0, (64, 76, 56)), (0.5, (92, 104, 78)), (1.0, (124, 134, 106)))
 NEEDLES = ((0.0, (70, 60, 44)), (0.5, (100, 88, 64)), (1.0, (130, 118, 90)))
 OLD_SNOW = ((0.0, (150, 160, 166)), (0.5, (190, 198, 200)), (1.0, (222, 228, 228)))
-WET_GRASS = ((0.0, (30, 54, 28)), (0.5, (46, 78, 38)), (1.0, (70, 104, 52)))
-FERNS = ((0.0, (26, 56, 32)), (0.5, (40, 84, 44)), (1.0, (62, 114, 60)))
-MUD = ((0.0, (52, 42, 30)), (0.5, (76, 62, 44)), (1.0, (102, 86, 62)))
-SAND_FLAT = ((0.0, (166, 140, 98)), (0.5, (202, 178, 130)), (1.0, (228, 210, 162)))
-SAND_RIPPLED = ((0.0, (150, 122, 84)), (0.5, (186, 158, 112)), (1.0, (216, 192, 146)))
-GRAVEL = ((0.0, (128, 98, 74)), (0.5, (160, 126, 96)), (1.0, (190, 158, 124)))
 # Each grassland: its short grass, its rough grass and its bare patches, which lie where noise
 # over BARE_PATCHES[0] cells, seeded by the other, is high.
 BARE_PATCHES = (0.45, 82)
 GRASSES = {
     "savanna": (GOLDEN, DAMP, EARTH),
     "tundra": (MOSS, HEATH, LICHEN),
-    "desert": (SAND_FLAT, SAND_RIPPLED, GRAVEL),
     "taiga": (BOREAL_MOSS, NEEDLES, OLD_SNOW),
-    "jungle": (WET_GRASS, FERNS, MUD),
 }
-# Dunes in the desert catch the light this much more for the way they face it.
-DUNE_LIGHT = 0.11
-DUNE_STEP = 0.02
 # Where woods are, model trees stand (railroads.ui.pixel.woods) on a floor of their own
 # (Ground.woods_floor): leaf litter and undergrowth, needles and moss in the taiga and dark and wet
 # in the jungle, blotched lighter and darker by LITTER over about LITTER_SIZE cells. Its edge
@@ -320,7 +321,7 @@ DUNE_STEP = 0.02
 WOODS = (Biome.FOREST, Biome.TAIGA, Biome.JUNGLE)
 WOODS_FLOOR = np.array((80, 92, 50), dtype=np.float32)
 TAIGA_FLOOR = np.array((62, 66, 50), dtype=np.float32)
-JUNGLE_FLOOR = np.array((30, 46, 28), dtype=np.float32)
+JUNGLE_FLOOR = np.array((44, 66, 36), dtype=np.float32)
 LITTER = 0.7
 LITTER_SIZE = 0.09
 FLOOR_FROM = 0.36
