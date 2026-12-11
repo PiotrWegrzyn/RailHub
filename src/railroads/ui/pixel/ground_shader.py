@@ -15,8 +15,8 @@ view, the cells or the bed graded for track change.
 
 What lies on the ground is drawn here too, a chunk at a time as its texture is made
 (GroundShader.lay_surfaces): where woods cover each art pixel round the chunk (WOODS) and how much
-of the ground round it (EDGES), then the floor of the woods, the shade trees standing alone cast on
-the grass and the ground round buildings the way railroads.ui.pixel.ground paints them (SURFACES),
+of the ground round it (EDGES), then the floor of the woods and the ground round buildings the way
+railroads.ui.pixel.ground paints them (SURFACES),
 and last all of it raised with the ground and with its texture into the chunk's texture, with the
 fields, groves and roads worked out at every pixel of it (DRESS), over which
 railroads.ui.pixel.stand_shader stands the track and everything standing on the ground, the trees
@@ -55,14 +55,12 @@ from railroads.ui.pixel.gl_util import (
     use,
 )
 from railroads.ui.pixel.ground_glsl import (
-    BLOW_UP,
     PLOT_REACH,
-    TREE_SHADE_REACH,
     VERTEX,
     WOODS_MARGIN,
+    blow_up_source,
     dress_source,
     edges_source,
-    fill_names,
     fragment_source,
     raise_source,
     relief_source,
@@ -231,7 +229,9 @@ class GroundShader:
         self._terraces = 0
         self._relief = RenderTarget(floats=True)
         self._lit = RenderTarget(floats=True)
+        self._lit_params = RenderTarget()
         self._art = RenderTarget()
+        self._view_shown = RenderTarget(floats=True)
         self._screen = RenderTarget()
         self._tinted = RenderTarget()
         self._tints = new_texture()
@@ -243,7 +243,6 @@ class GroundShader:
         self.bed_version = -1
         self.set_bed(None, -1)
         self._woodland = new_texture()
-        self._trees = np.zeros((0, 2), dtype=np.float32)
         self._clearings = np.zeros((0, 4), dtype=np.float32)
         self._roads = np.zeros((0, 8))
         self._road_boxes = np.zeros((0, 4))
@@ -291,7 +290,7 @@ class GroundShader:
                 relief_source(),
                 raise_source(),
                 shown_source(),
-                fill_names(BLOW_UP, {}),
+                blow_up_source(),
                 tint_source(),
                 woods_source(),
                 edges_source(),
@@ -407,6 +406,8 @@ class GroundShader:
         relief_origin = (view.left - 1, view.top - 1)
         self._relief.fit(view.width + 2, view.height + reach + 2)
         self._lit.fit(view.width, view.height + reach)
+        self._lit_params.fit(view.width, view.height + reach)
+        self._view_shown.fit(view.width, view.height)
         plane = self._plane_uniforms()
         rows, cols = self._heights.hills.shape
         uniforms = plane | {
@@ -421,7 +422,18 @@ class GroundShader:
         inputs = (self._table, self._rasters, self._beds, self._terraces)
         self._run(self._relief, self._programs.relief, uniforms, inputs)
         uniforms = self._ground_uniforms(view) | {"relief_origin": ("2i", relief_origin)}
-        self._run(self._lit, self._programs.ground, uniforms, self._inputs())
+        self._run(
+            self._lit,
+            self._programs.ground,
+            uniforms | {"params_out": ("1i", (0,))},
+            self._inputs(),
+        )
+        self._run(
+            self._lit_params,
+            self._programs.ground,
+            uniforms | {"params_out": ("1i", (1,))},
+            self._inputs(),
+        )
         uniforms = {
             "art_origin": ("2i", (view.left, view.top)),
             "ground_origin": ("2i", (view.left, view.top)),
@@ -432,6 +444,8 @@ class GroundShader:
         }
         inputs = (self._lit.texture, self._relief.texture)
         self._run(self._art, self._programs.raised, uniforms, inputs)
+        shown = uniforms | {"relief": ("1i", (0,))}
+        self._run(self._view_shown, self._programs.shown, shown, (self._relief.texture,))
 
     def picture(self, view: View, screen: Screen, blend: bool = False) -> int:
         """The texture holding the ground's art pixels in `view` blown up for `screen`, each a
@@ -447,8 +461,26 @@ class GroundShader:
                 "blend": ("1i", (int(blend),)),
                 "premultiply": ("1i", (0,)),
                 "art": ("1i", (0,)),
-            }
-            self._run(self._screen, self._programs.blow_up, uniforms, (art,))
+                "params": ("1i", (1,)),
+                "table": ("1i", (2,)),
+                "relief": ("1i", (3,)),
+                "view_shown": ("1i", (4,)),
+                "lit": ("1i", (5,)),
+                "relief_origin": ("2i", (view.left - 1, view.top - 1)),
+                "metres_per_pixel": ("1f", (self._heights.metres_per_pixel,)),
+                "with_params": ("1i", (1,)),
+                "slope": self._ground_uniforms(view)["slope"],
+                "metres_per_unit": ("1f", (self._heights.metres_per_unit,)),
+            } | self._plane_uniforms()
+            inputs = (
+                art,
+                self._lit_params.texture,
+                self._table,
+                self._relief.texture,
+                self._view_shown.texture,
+                self._lit.texture,
+            )
+            self._run(self._screen, self._programs.blow_up, uniforms, inputs)
             self._shown = shown
         return self._screen.texture
 
@@ -474,20 +506,19 @@ class GroundShader:
             "blend": ("1i", (0,)),
             "premultiply": ("1i", (1,)),
             "art": ("1i", (0,)),
+            "with_params": ("1i", (0,)),
         }
         self._run(target, self._programs.blow_up, uniforms, (small,), region)
         GL.glDeleteTextures(1, [small])
 
     def set_surfaces(self, ground: cpu.Ground, version: object) -> None:
         """Takes what is drawn over the ground from `ground`: each cell's say in the woods and
-        whether it is land, where trees stand, whose shade lies on the grass round them, where
-        logging camps clear the woods round them, the fields and groves, the buildings' yards and
-        the roads of towns."""
+        whether it is land, where logging camps clear the woods round them, the fields and groves,
+        the buildings' yards and the roads of towns."""
         GL.glDeleteTextures(1, [self._woodland])
         self._woodland = _floats(np.pad(ground.woodland, ((0, 0), (0, 0), (0, 2))))
         self._roads = ground.road_table
         self._road_boxes = ground.road_boxes
-        self._trees = np.stack(ground.trees, axis=-1).astype(np.float32).reshape(-1, 2)
         xs, feet, reaches = (np.asarray(values, dtype=np.float64) for values in ground.clearings)
         ys = feet + cpu.CLEARING_DROP
         seeds = (xs * 7 + ys * 13).astype(np.int64) & 1023
@@ -500,7 +531,7 @@ class GroundShader:
         """Works out what lies on a chunk's ground, `k` pixels to an art pixel (no finer than
         SURFACES_FINEST): its raised ground (RELIEF) and which of it each art pixel shows (SHOWN),
         where woods cover it (WOODS) and how much of the ground round each art pixel (EDGES), the
-        floor of the woods, the shade of trees and yards over it (SURFACES), and where its
+        floor of the woods and yards over it (SURFACES), and where its
         fields, groves and roads lie and how they are lit (SURFACES' second mode), for
         `dress_onto` to lay and for what stands on it to read (`chunk_inputs`)."""
         drawn = min(k, SURFACES_FINEST)
@@ -534,26 +565,23 @@ class GroundShader:
         }
         self._run(self._sources, self._programs.shown, uniforms, (self._chunk_relief.texture,))
         size = self._wooded.size
-        trees = _near(self._trees, woods_origin, size, TREE_SHADE_REACH)
         mills = self._clearings
         most = float(mills[:, 2].max(initial=0.0)) * (1 + cpu.CLEARING_WOBBLE / 2)
         mills = _near(mills, woods_origin, size, most + 1)
         uniforms = plane | {
             "art_origin": ("2i", woods_origin),
             "cells_size": ("2i", (self._shape[1], self._shape[0])),
-            "tree_count": ("1i", (len(trees),)),
             "mill_count": ("1i", (len(mills),)),
             "table": ("1i", (0,)),
             "cells": ("1i", (1,)),
             "woods": ("1i", (2,)),
             "heights": ("1i", (3,)),
-            "trees": ("1i", (4,)),
-            "mills": ("1i", (5,)),
+            "mills": ("1i", (4,)),
         }
-        listed = (_floats(_row(trees)), _floats(_row(mills)))
-        inputs = (self._table, self._cells, self._woodland, self._rasters, *listed)
+        listed = _floats(_row(mills))
+        inputs = (self._table, self._cells, self._woodland, self._rasters, listed)
         self._run(self._wooded, self._programs.woods, uniforms, inputs)
-        GL.glDeleteTextures(2, list(listed))
+        GL.glDeleteTextures(1, [listed])
         uniforms = {"wooded": ("1i", (0,))}
         self._run(self._edges, self._programs.edges, uniforms, (self._wooded.texture,))
         chunk_size = (CHUNK, rows)

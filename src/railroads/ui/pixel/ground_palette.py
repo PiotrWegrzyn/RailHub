@@ -258,13 +258,26 @@ GRASSY = (Biome.GRASSLAND, Biome.SAVANNA, Biome.TUNDRA, Biome.FOREST, Biome.TAIG
 # Grassland is drawn as meadow, and so is the ground under mountains, which shows where they rise
 # only a little, and under the temperate woods, which shows in their clearings.
 MEADOWS = (Biome.GRASSLAND, Biome.MOUNTAIN, Biome.FOREST)
-# Meadows are smooth grass of three kinds side by side, each a ramp of colours from shaded to lit:
-# short pasture, darker rough grass whose blades show, and dry yellowing patches.
-PASTURE = ((0.0, (62, 95, 42)), (0.5, (92, 132, 62)), (1.0, (134, 166, 88)))
-ROUGH = ((0.0, (54, 84, 38)), (0.5, (79, 114, 53)), (1.0, (115, 147, 74)))
-DRY = ((0.0, (98, 115, 57)), (0.5, (127, 142, 75)), (1.0, (159, 168, 100)))
-# Savanna is drawn the same way in its own three kinds: golden grass, greener grass where it is
-# damper, and patches of bare red earth.
+# The meadows' grass (railroads.ui.pixel.ground_glsl.MEADOW) is MEADOW_GRASS, MEADOW_LUSH in soft
+# lusher patches and MEADOW_DRY in drier ones, lit by low rolling ground: the light warms a colour
+# by MEADOW_LIGHT and the shade cools it by MEADOW_SHADE. Where mountains rise it turns to
+# MEADOW_ALPINE, and above the trees to bare rock, MEADOW_ROCK, warmer and colder in patches, with
+# snow from MEADOW_SNOW's shaded blue over its white to its lit white, the ground just below it
+# cooled by MEADOW_SNOW_SHADOW. Up close the long grass ripens to SEED_HEADS, and the flowers in
+# drifts over it are MEADOW_FLOWERS: daisies, buttercups, poppies and clover.
+MEADOW_GRASS = (122, 152, 74)
+MEADOW_LUSH = (104, 141, 66)
+MEADOW_DRY = (146, 156, 86)
+MEADOW_LIGHT = np.array((1.34, 1.26, 1.12), dtype=np.float32)
+MEADOW_SHADE = np.array((0.46, 0.56, 0.6), dtype=np.float32)
+MEADOW_ALPINE = (118, 138, 74)
+MEADOW_ROCK = ((150, 146, 136), (166, 150, 126), (130, 134, 134))
+MEADOW_SNOW = ((116, 140, 182), (196, 212, 232), (253, 252, 248))
+MEADOW_SNOW_SHADOW = (0.6, 0.66, 0.78)
+SEED_HEADS = (158, 160, 84)
+MEADOW_FLOWERS = ((240, 238, 226), (240, 208, 78), (214, 72, 52), (160, 114, 208))
+# Savanna is smooth grass of three kinds side by side, each a ramp of colours from shaded to lit:
+# golden grass, greener grass where it is damper, and patches of bare red earth.
 GOLDEN = ((0.0, (137, 126, 71)), (0.5, (178, 167, 100)), (1.0, (208, 201, 138)))
 DAMP = ((0.0, (121, 118, 64)), (0.5, (155, 152, 87)), (1.0, (188, 186, 119)))
 EARTH = ((0.0, (124, 97, 67)), (0.5, (156, 127, 90)), (1.0, (186, 162, 120)))
@@ -288,7 +301,6 @@ GRAVEL = ((0.0, (128, 98, 74)), (0.5, (160, 126, 96)), (1.0, (190, 158, 124)))
 # over BARE_PATCHES[0] cells, seeded by the other, is high.
 BARE_PATCHES = (0.45, 82)
 GRASSES = {
-    "meadow": (PASTURE, ROUGH, DRY),
     "savanna": (GOLDEN, DAMP, EARTH),
     "tundra": (MOSS, HEATH, LICHEN),
     "desert": (SAND_FLAT, SAND_RIPPLED, GRAVEL),
@@ -306,16 +318,16 @@ DUNE_STEP = 0.02
 # FLOOR_FRAY_SIZE cells, it covers the ground by FLOOR_GAIN of what is past that, FLOOR_COVER at
 # most.
 WOODS = (Biome.FOREST, Biome.TAIGA, Biome.JUNGLE)
-WOODS_FLOOR = np.array((58, 70, 40), dtype=np.float32)
+WOODS_FLOOR = np.array((80, 92, 50), dtype=np.float32)
 TAIGA_FLOOR = np.array((62, 66, 50), dtype=np.float32)
 JUNGLE_FLOOR = np.array((30, 46, 28), dtype=np.float32)
 LITTER = 0.7
 LITTER_SIZE = 0.09
-FLOOR_FROM = 0.3
-FLOOR_FRAY = 0.5
-FLOOR_FRAY_SIZE = 0.12
-FLOOR_GAIN = 2.2
-FLOOR_COVER = 0.92
+FLOOR_FROM = 0.36
+FLOOR_FRAY = 0.55
+FLOOR_FRAY_SIZE = 0.05
+FLOOR_GAIN = 7.0
+FLOOR_COVER = 0.74
 # How mountainous ground may be before woods give way to the mountain's own bare slopes, and how
 # far below that a bound on it (Elevation.most) must stay to show none of the woods are bare.
 BARE_ABOVE = 0.3
@@ -459,10 +471,6 @@ LINE_LEAST = 0.35
 DASH = 3.0
 DASH_EVERY = 6.0
 PATCH = (2.6, 1.8)
-# How dark the grass in a tree's shade gets, and how far the shade reaches from its foot, in art
-# pixels across and down.
-TREE_SHADE = 0.24
-SHADE_REACH = (7.0, 3.5)
 
 
 # Deposits show in one in DEPOSIT_SIGNS of the 12 by 12 blocks over them: a sheep on wool land,

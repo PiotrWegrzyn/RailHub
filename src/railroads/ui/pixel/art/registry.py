@@ -142,6 +142,7 @@ from railroads.ui.pixel.art.luxury_crafts import crystal_glassworks, perfumery, 
 from railroads.ui.pixel.art.luxury_houses import chocolate_factory, fashion_house, piano_factory
 from railroads.ui.pixel.art.machines import machine_works
 from railroads.ui.pixel.art.maize_farm import flying_saucer, maize_field
+from railroads.ui.pixel.art.meadows import MEADOW
 from railroads.ui.pixel.art.mega_soy_factory import mega_factory
 from railroads.ui.pixel.art.military import base, headquarters, outpost
 from railroads.ui.pixel.art.mines import (
@@ -409,7 +410,7 @@ MASTER_RESOLUTION = 24
 SPRITES |= FACILITIES | PORTS | STATIONS | FENCES | FILLERS | PARKED_CARS | STREET_LIFE
 SPRITES |= {
     f"{name}_{look}": partial(draw, look)
-    for name, (draw, looks) in (GROVE_PLANTS | DRY_LAND).items()
+    for name, (draw, looks) in (GROVE_PLANTS | DRY_LAND | MEADOW).items()
     for look in range(looks)
 }
 SPRITES |= CROP_SPRITES | LAND_SPRITES

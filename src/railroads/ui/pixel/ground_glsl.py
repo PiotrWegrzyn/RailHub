@@ -25,11 +25,7 @@ from railroads.ui.pixel.sheet import FINE
 WOODS_MARGIN = 2
 
 
-# How far from a chunk the trees whose shade, and the middles of the cells whose fields, can reach
-# into it lie, in art pixels.
-TREE_SHADE_REACH = 12
-
-
+# How far from a chunk the middles of the cells whose fields can reach into it lie, in art pixels.
 PLOT_REACH = 32
 
 
@@ -368,6 +364,308 @@ vec3 natural(vec2 p, vec4 around) {
 """
 
 
+# The meadows of plain land, hills and mountains, as the art pixels show them (MEADOWS): short and
+# long grass in soft patches of lusher and drier green, lit by low rolling ground, and where
+# mountains rise, bare rock above the trees, loose stones at its foot and snow up high. What the
+# art pixels cannot hold, the blades, tufts, flowers and stones and the faces of the rock, the
+# ground gets as it is blown up (MEADOW_DETAIL), from how lush the grass is and how bare and snowy
+# the ground, which a second run of FRAGMENT writes instead of the colour (`params_out`).
+MEADOW = """float n2(vec2 q, float size, int seed) {
+    return noise(q, 1.0 / size, float(seed) * 37.1 + 500.0, float(seed) * 11.3 + 500.0);
+}
+float fbm(vec2 q, float size, int seed) {
+    return 0.55 * n2(q, size, seed) + 0.28 * n2(q, size * 0.47, seed + 1)
+        + 0.17 * n2(q, size * 0.21, seed + 2);
+}
+vec3 tone(vec3 c, float k) {
+    return k < 0.0 ? mix(c, c * @MEADOW_SHADE@, min(-k, 1.0))
+        : mix(c, min(c * @MEADOW_LIGHT@ + 0.015, 1.0), min(k, 1.0));
+}
+float rolls(vec2 p) {
+    vec2 w = p + 0.35 * vec2(n2(p, 1.3, 701) - 0.5, n2(p, 1.3, 702) - 0.5);
+    float fold = 1.0 - abs(2.0 * n2(w, 0.95, 704) - 1.0);
+    float folded = smoothstep(0.34, 0.66, n2(w, 1.7, 707));
+    return 0.9 * n2(w, 2.1, 703) + 0.34 * folded * fold * fold + 0.17 * n2(w, 0.42, 705)
+        + 0.06 * n2(w, 0.17, 706);
+}
+float rolls_light(vec2 p) {
+    float e = 0.02, here = rolls(p);
+    float gx = (rolls(p + vec2(e, 0.0)) - here) / e, gy = (rolls(p + vec2(0.0, e)) - here) / e;
+    return -(gx * @LIGHT_X@ + gy * @LIGHT_Y@);
+}
+float meadow_lush = 0.0;
+float meadow_bare = -1.0;
+float meadow_snow = -1.0;
+vec3 meadow_colour(vec2 p, vec4 around) {
+    float l = smoothstep(0.42, 0.62, fbm(p, 0.55, 611));
+    float d = smoothstep(0.52, 0.72, fbm(p, 0.45, 621));
+    meadow_lush = l;
+    vec3 c = mix(@MEADOW_GRASS@, @MEADOW_LUSH@, l);
+    c = mix(c, @MEADOW_DRY@, 0.8 * d);
+    c *= mix(vec3(1.0), @LUSH_TINT@, clamp(around.g * @WET_GAIN@, 0.0, 1.0) * @LUSH@);
+    return tone(c, clamp(0.28 * rolls_light(p), -0.4, 0.4));
+}
+vec2 sun_wide(ivec2 art) {
+    float per_col = (height_at(art + ivec2(2, 0)) - height_at(art - ivec2(2, 0))) * 0.25;
+    float per_row = (height_at(art + ivec2(0, 2)) - height_at(art - ivec2(0, 2))) * 0.25;
+    float gx = (per_col * slope.x + per_row * slope.y) / metres_per_unit;
+    float gy = (per_col * slope.z + per_row * slope.w) / metres_per_unit;
+    float nz = 1.0 / sqrt(1.0 + gx * gx + gy * gy);
+    return vec2((-gx * @LIGHT_X@ - gy * @LIGHT_Y@ + @LIGHT_Z@) * nz, 1.0 - nz);
+}
+vec3 rock_colour(vec2 p) {
+    vec3 c = mix(@MEADOW_ROCK@, @MEADOW_ROCK_WARM@, smoothstep(0.42, 0.6, fbm(p, 0.5, 841)));
+    return mix(c, @MEADOW_ROCK_COLD@, 0.8 * smoothstep(0.5, 0.66, fbm(p, 0.35, 845)));
+}
+vec3 meadow_raised(vec3 c, vec4 raised, ivec2 art, vec2 p) {
+    float above = raised.x, m = raised.y, h = raised.z;
+    vec2 facing = sun(art);
+    float s = facing.x, steep = facing.y;
+    c = mix(c, @MEADOW_ALPINE@, 0.8 * m);
+    c = tone(c, clamp(smoothstep(0.0, 0.5, m + h) * 1.5 * (s - 0.54), -0.8, 0.6));
+    if (m <= 0.0) return c;
+    vec2 wide = sun_wide(art);
+    vec2 a = vec2(art);
+    float edge = (n2(a, 1.7, 861) - 0.5) * 0.5 + (n2(a, 0.55, 862) - 0.5) * 0.35;
+    float treeline = @TREELINE@ + @TREELINE_SPREAD@ * n2(p, 0.7, 8);
+    float bare = ((above - treeline) / 260.0 + (0.6 * steep + 0.4 * wide.y) * 1.5 - 0.5) * m
+        + 0.5 * edge - 0.6 * (1.0 - smoothstep(0.0, 0.35, m));
+    meadow_bare = bare;
+    float rocks = smoothstep(0.1, 0.14, bare);
+    c = tone(c, -0.35 * smoothstep(-0.2, 0.1, bare));
+    if (rocks > 0.0) {
+        float k = 1.8 * (s - 0.46);
+        k = k < 0.0 ? k / (1.0 - 0.55 * k) : k / (1.0 + 0.35 * k);
+        vec3 r = tone(rock_colour(p), clamp(1.15 * k, -1.0, 1.0));
+        c = mix(c, r * mix(0.75, 1.0, smoothstep(0.1, 0.35, bare)), rocks);
+    }
+    float snowline = @SNOWLINE@ + @SNOWLINE_SPREAD@ * n2(p, 0.6, 9) - 140.0 * (1.0 - s);
+    float lying = 1.75 - (0.5 * steep + 0.5 * wide.y) * 2.4;
+    float snow = min((above - snowline) / 200.0, lying) + 0.8 * edge;
+    meadow_snow = snow;
+    float white = smoothstep(0.3, 0.34, snow);
+    c = mix(c, c * @MEADOW_SNOW_SHADOW@, (1.0 - white) * smoothstep(0.1, 0.3, snow) * 0.5);
+    if (white > 0.0) {
+        float t = 0.6 * s + 0.4 * wide.x
+            + 0.16 * (n2(a + vec2(-0.5), 2.2, 851) - n2(a + vec2(0.5), 2.2, 851));
+        float k = clamp((t + 0.12) / 0.95, 0.0, 1.0);
+        vec3 w = k < 0.55 ? mix(@MEADOW_SNOW_SHADE@, @MEADOW_SNOW@, k / 0.55)
+            : mix(@MEADOW_SNOW@, @MEADOW_SNOW_LIT@, (k - 0.55) / 0.45);
+        c = mix(c, w, white);
+    }
+    return c;
+}
+"""
+
+
+# The ground of the meadows up close, as BLOW_UP lays it over the art pixels by what FRAGMENT's
+# second run wrote of them (MEADOW): fine short blades, tufts of grass and of longer grass with
+# their shade, drifts of flowers, loose stones at the foot of the rock, the faces of the rock in
+# blocks of four sizes with fissures between the biggest, and the snow's soft relief; each is
+# left out where it would take less than a pixel or two.
+MEADOW_DETAIL = """float mhash(int a, int b, int seed) {
+    uint h = uint(a + 1048576) * 73856093u ^ uint(b + 1048576) * 19349663u
+        ^ uint(seed) * 83492791u;
+    h ^= h >> 16u;
+    h *= 0x7FEB352Du;
+    h ^= h >> 15u;
+    h *= 0x846CA68Bu;
+    h ^= h >> 16u;
+    return float(h & 0xFFFFFFu) / 16777216.0;
+}
+float n2(vec2 q, float size, int seed) {
+    return noise(q, 1.0 / size, float(seed) * 37.1 + 500.0, float(seed) * 11.3 + 500.0);
+}
+float fbm(vec2 q, float size, int seed) {
+    return 0.55 * n2(q, size, seed) + 0.28 * n2(q, size * 0.47, seed + 1)
+        + 0.17 * n2(q, size * 0.21, seed + 2);
+}
+vec3 tone(vec3 c, float k) {
+    return k < 0.0 ? mix(c, c * @MEADOW_SHADE@, min(-k, 1.0))
+        : mix(c, min(c * @MEADOW_LIGHT@ + 0.015, 1.0), min(k, 1.0));
+}
+float seen(float size) {
+    return smoothstep(0.0, 1.0, clamp((size * scale - 1.0) / 2.0, 0.0, 1.0));
+}
+float nap(vec2 a, float wide, int seed) {
+    float lean = (n2(a, wide * 9.0, seed) - 0.5) * 0.5;
+    vec2 b = vec2(a.x + lean * fract(a.y / (wide * 9.0)) * wide, a.y);
+    float i = floor(b.x / wide);
+    float v = b.y / (wide * 4.2) + mhash(int(i), 7, seed + 1) * 7.0;
+    float j = floor(v);
+    float own = mhash(int(i), int(j), seed + 2);
+    float round_ = 1.0 - abs(b.x / wide - i - 0.5) * 1.1;
+    return ((own - 0.5) * 0.9 + ((1.0 - (v - j)) - 0.5) * 0.7) * round_;
+}
+vec3 tufts(vec2 a, float size, float share, int seed) {
+    vec2 box = size * vec2(1.0, 0.6);
+    ivec2 c = ivec2(floor(a / box));
+    float front = -1e9, shade = 0.0;
+    vec2 found = vec2(0.0);
+    for (int dj = -1; dj <= 2; dj++) {
+        for (int di = -1; di <= 1; di++) {
+            ivec2 g = c + ivec2(di, dj);
+            if (mhash(g.x, g.y, seed) >= share) continue;
+            vec2 root = (vec2(g) + vec2(mhash(g.x, g.y, seed + 1), mhash(g.x, g.y, seed + 2)))
+                * box;
+            float tall = size * (0.62 + 0.6 * mhash(g.x, g.y, seed + 3));
+            vec2 d = a - root;
+            vec2 s = (d - vec2(0.42, 0.02) * tall) / (vec2(0.62, 0.24) * tall);
+            shade = max(shade, smoothstep(1.0, 0.3, dot(s, s)));
+            if (root.y <= front) continue;
+            float v = -d.y / tall;
+            if (v < 0.0 || v > 1.0) continue;
+            float l = d.x / (tall * 0.6 * (0.3 + 0.7 * v));
+            if (abs(l) >= 1.0) continue;
+            float k = (l * 0.5 + 0.5) * 7.0;
+            int blade = int(floor(k));
+            float own = mhash(g.x * 7 + blade, g.y * 3 + blade, seed + 4);
+            float most = (0.55 + 0.45 * own) * (1.0 - 0.35 * l * l);
+            if (v > most) continue;
+            float t = v / most;
+            if (abs(fract(k) - 0.5) > 0.5 * (1.15 - t)) continue;
+            found = vec2(-0.75 + 1.35 * t - 0.3 * l + 0.5 * (own - 0.5), 1.0);
+            front = root.y;
+        }
+    }
+    return vec3(found, shade);
+}
+vec4 blooms(vec2 a, vec2 p, float share) {
+    float gap = 0.3, size = 0.13;
+    vec4 found = vec4(0.0);
+    for (int layer = 0; layer < 2; layer++) {
+        int sd = 671 + layer * 20;
+        vec2 b = layer == 0 ? a : vec2(a.x * 0.83 + a.y * 0.71, a.y * 0.83 - a.x * 0.35);
+        vec2 box = vec2(gap, gap * 0.75) * (layer == 0 ? 1.0 : 1.23);
+        ivec2 g = ivec2(floor(b / box));
+        if (mhash(g.x, g.y, sd + 5) > share) continue;
+        vec2 root = (vec2(g) + 0.12 + 0.76 * vec2(mhash(g.x, g.y, sd), mhash(g.x, g.y, sd + 1)))
+            * box;
+        float kind = n2(p, 0.8, 673) + 0.1 * (mhash(g.x, g.y, sd + 3) - 0.5);
+        float radius = 0.5 * size * (0.6 + 0.8 * mhash(g.x, g.y, sd + 6)) * scale;
+        float reach = max(radius, 0.7);
+        float d = length((b - root) * vec2(1.0, 1.3)) * scale;
+        float cover = clamp(reach + 0.5 - d, 0.0, 1.0)
+            * min((radius / reach) * (radius / reach) * 1.2, 1.0);
+        vec3 c = kind < 0.42 ? @DAISY@ : kind < 0.58 ? @BUTTERCUP@ : kind < 0.68 ? @POPPY@ : @CLOVER@;
+        if (cover > found.a) found = vec4(c, cover);
+    }
+    return found;
+}
+float facet(vec2 q, int seed, out ivec2 id, out vec2 from) {
+    ivec2 c = ivec2(floor(q));
+    float f1 = 99.0, f2 = 99.0;
+    id = c;
+    from = vec2(0.0);
+    for (int j = -1; j <= 1; j++) {
+        for (int i = -1; i <= 1; i++) {
+            ivec2 g = c + ivec2(i, j);
+            vec2 o = vec2(g) + vec2(mhash(g.x, g.y, seed), mhash(g.x, g.y, seed + 1));
+            float m = length(o - q);
+            if (m < f1) {
+                f2 = f1;
+                f1 = m;
+                id = g;
+                from = q - o;
+            } else if (m < f2) {
+                f2 = m;
+            }
+        }
+    }
+    return f2 - f1;
+}
+vec2 blocks(vec2 a, int seed) {
+    vec2 w = a + vec2(1.5 * (n2(a, 2.9, seed) - 0.5), 1.2 * (n2(a, 3.7, seed + 1) - 0.5))
+        + 0.34 * vec2(n2(a, 0.75, seed + 2) - 0.5, n2(a, 0.75, seed + 3) - 0.5);
+    float k = 0.0, dark = 0.0;
+    float sizes[4] = float[4](6.2, 2.7, 1.2, 0.46);
+    float deep[4] = float[4](0.55, 0.62, 0.5, 0.36);
+    for (int i = 0; i < 4; i++) {
+        float shown = seen(sizes[i] * 0.34);
+        if (shown <= 0.0) continue;
+        ivec2 id;
+        vec2 from;
+        float lean = (mhash(i, seed, 5) - 0.5) * 0.5;
+        float squash = i == 0 ? 2.6 : i == 1 ? 2.1 : 1.5;
+        float gap = facet(vec2(w.x + lean * w.y, w.y / squash) / sizes[i], seed + 10 + i * 10,
+                          id, from);
+        vec2 tilt = vec2(mhash(id.x, id.y, seed + 13 + i * 10),
+                         mhash(id.x, id.y, seed + 14 + i * 10)) - 0.5;
+        k += shown * deep[i] * (-tilt.x * 1.5 - tilt.y * 0.8 - 0.45 * from.y - 0.35 * from.x);
+        if (i < 2) {
+            float fissure = step(0.62, mhash(id.x, id.y, seed + 15 + i * 10))
+                * (0.4 - 0.14 * float(i)) * (1.0 - smoothstep(0.0, 0.3 / sizes[i], gap));
+            dark = max(dark, shown * fissure);
+        }
+    }
+    return vec2(k, dark);
+}
+vec3 stones(vec2 a, float size, float share, int seed) {
+    vec2 box = size * vec2(1.0, 0.7);
+    ivec2 c = ivec2(floor(a / box));
+    vec3 found = vec3(0.0);
+    for (int dj = -1; dj <= 1; dj++) {
+        for (int di = -1; di <= 1; di++) {
+            ivec2 g = c + ivec2(di, dj);
+            if (mhash(g.x, g.y, seed) >= share) continue;
+            vec2 at = (vec2(g) + vec2(mhash(g.x, g.y, seed + 1), mhash(g.x, g.y, seed + 2)))
+                * box;
+            float r = size * (0.2 + 0.28 * mhash(g.x, g.y, seed + 3));
+            vec2 d = (a - at) / vec2(r, r * 0.72);
+            float turn = atan(d.y, d.x);
+            float edge = 1.0 + 0.2 * sin(turn * 3.0 + 6.0 * mhash(g.x, g.y, seed + 4))
+                + 0.12 * sin(turn * 5.0 + 9.0 * mhash(g.x, g.y, seed + 5));
+            vec2 under = d - vec2(0.55, 0.4);
+            found.z = max(found.z, smoothstep(1.15, 0.6, length(under)));
+            if (length(d) / edge < 1.0) {
+                found = vec3(0.55 * (-d.x * 0.6 - d.y * 0.9)
+                             + 0.4 * (mhash(g.x, g.y, seed + 6) - 0.4), 1.0, found.z);
+            }
+        }
+    }
+    return found;
+}
+vec3 stone_colour(vec2 p) {
+    return mix(@MEADOW_ROCK@, @MEADOW_ROCK_WARM@, smoothstep(0.42, 0.6, fbm(p, 0.5, 841)));
+}
+// Which the ground at a point is by what FRAGMENT's second run wrote there: 0 grass, 1 bare rock,
+// 2 snow.
+int meadow_kind(vec4 written) {
+    if (written.a * 0.8 - 0.2 >= 0.32) return 2;
+    if (written.b * 0.8 - 0.4 >= 0.12) return 1;
+    return 0;
+}
+// The grass of plane point `p` up close, at art point `a` of the screen, as lush as `l`, with
+// flowers fading out and stones lying thicker towards bare rock as `bare` rises.
+vec3 grass_detail(vec3 rgb, vec2 a, vec2 p, float l, float bare) {
+    rgb = tone(rgb, 0.75 * seen(0.12) * nap(a, 0.075, 641));
+    if (seen(0.45) > 0.0) {
+        vec3 t = tufts(a, 0.62, 0.3 + 0.5 * l, 651);
+        rgb = tone(rgb, -0.3 * t.z * seen(0.4));
+        rgb = mix(rgb, tone(rgb * 1.02, t.x), t.y * seen(0.45));
+    }
+    if (seen(0.6) > 0.0) {
+        vec3 u = tufts(a, 1.0, 0.55 * l + 0.1, 661);
+        vec3 blade = mix(rgb * 1.02, @SEED_HEADS@, 0.35);
+        rgb = tone(rgb, -0.35 * u.z * seen(0.6));
+        rgb = mix(rgb, tone(blade, u.x), u.y * seen(0.6));
+    }
+    float drift = smoothstep(0.5, 0.7, fbm(p, 0.3, 675)) * (1.0 - smoothstep(-0.3, 0.05, bare));
+    if (drift > 0.0) {
+        vec4 f = blooms(a, p, 0.5 * drift);
+        rgb = mix(rgb, f.rgb, f.a);
+    }
+    float loose = smoothstep(-0.3, 0.05, bare) * smoothstep(0.35, 0.6, n2(a, 3.0, 887));
+    if (loose > 0.0 && seen(0.35) > 0.0) {
+        vec3 st = stones(a, 0.75, 0.6 * loose, 881);
+        rgb = tone(rgb, -0.5 * st.z * seen(0.35));
+        rgb = mix(rgb, tone(stone_colour(p), st.x), st.y * seen(0.35));
+    }
+    return rgb;
+}
+"""
+
+
 FRAGMENT = """out vec4 colour;
 uniform ivec2 art_origin;
 uniform mat2 to_plane;
@@ -381,6 +679,7 @@ uniform float metres_per_unit;
 uniform highp sampler2D light;
 uniform highp sampler2D relief;
 uniform highp sampler2D terraces;
+uniform int params_out;
 @NOISE@
 @HEX@
 @TERRACE@
@@ -420,6 +719,33 @@ float hash(int a, int b, int seed) {
 }
 
 @SUN@
+// The terrace a building stands on in the mountains over the ground's colour `col`: a gravel
+// floor where it is level and walls of stone in courses where it is cut into the slope.
+vec3 terraced_colour(vec3 col, vec4 raised, ivec2 art, vec2 p) {
+    float above = raised.x;
+    vec2 facing = sun(art);
+    float s = facing.x, st = facing.y;
+    vec2 terrace = terraced(p);
+    if (terrace.x > 0.0) {
+        float t = terrace.x;
+        float wall = min(t * 4.0, 1.0) * smoothstep(0.04, 0.2, st);
+        float floor_ = clamp((t - 0.6) / 0.4, 0.0, 1.0) * (1.0 - wall);
+        vec3 gravel = @GRAVEL_DARK@ + (@GRAVEL_LIT@ - @GRAVEL_DARK@)
+            * clamp(s * 1.3 - 0.2, 0.0, 1.0);
+        gravel *= 0.9 + 0.2 * @F_05_7@;
+        col = mix(col, gravel, floor_);
+        float lift = above * @EXAGGERATION@ * @TILT@ * length(slope.xy) / metres_per_unit;
+        float course = floor(lift / @COURSE@);
+        bool joint = fract(lift / @COURSE@) < 0.22
+            || fmod(art.x + (int(course) & 1) * 2, int(@STONE@)) == 0;
+        vec3 stone = @WALL_DARK@ + (@WALL_LIT@ - @WALL_DARK@) * clamp(s * 1.4 - 0.2, 0.0, 1.0);
+        stone *= 0.88 + 0.24 * hash(int(course), fdiv(art.x + (int(course) & 1) * 2,
+                                                      int(@STONE@)), 77);
+        col = mix(col, joint ? @MORTAR@ : stone, wall);
+    }
+    return col;
+}
+
 // Raised ground lit and coloured as railroads.ui.pixel.relief.Elevation.colour does: by the
 // light on its slope, and with foothills, bare rock and snow where it is mountainous.
 vec3 raised_colour(vec3 rgb, vec4 raised, ivec2 art, vec2 p, bool rocky) {
@@ -447,24 +773,7 @@ vec3 raised_colour(vec3 rgb, vec4 raised, ivec2 art, vec2 p, bool rocky) {
         vec3 white = @SNOW_DARK@ + (@SNOW_LIT@ - @SNOW_DARK@) * clamp(s * 1.5 - 0.35, 0.0, 1.0);
         col = col * (1.0 - snow) + white * snow;
     }
-    vec2 terrace = terraced(p);
-    if (terrace.x > 0.0) {
-        float t = terrace.x;
-        float wall = min(t * 4.0, 1.0) * smoothstep(0.04, 0.2, st);
-        float floor_ = clamp((t - 0.6) / 0.4, 0.0, 1.0) * (1.0 - wall);
-        vec3 gravel = @GRAVEL_DARK@ + (@GRAVEL_LIT@ - @GRAVEL_DARK@)
-            * clamp(s * 1.3 - 0.2, 0.0, 1.0);
-        gravel *= 0.9 + 0.2 * @F_05_7@;
-        col = mix(col, gravel, floor_);
-        float lift = above * @EXAGGERATION@ * @TILT@ * length(slope.xy) / metres_per_unit;
-        float course = floor(lift / @COURSE@);
-        bool joint = fract(lift / @COURSE@) < 0.22
-            || fmod(art.x + (int(course) & 1) * 2, int(@STONE@)) == 0;
-        vec3 stone = @WALL_DARK@ + (@WALL_LIT@ - @WALL_DARK@) * clamp(s * 1.4 - 0.2, 0.0, 1.0);
-        stone *= 0.88 + 0.24 * hash(int(course), fdiv(art.x + (int(course) & 1) * 2,
-                                                      int(@STONE@)), 77);
-        col = mix(col, joint ? @MORTAR@ : stone, wall);
-    }
+    col = terraced_colour(col, raised, art, p);
     float dark = clamp((0.45 - s) * 2.0, 0.0, 1.0) * (m + 0.3 * h);
     return col * (1.0 - dark * (1.0 - @SHADOW_TINT@) * 0.6);
 }
@@ -481,6 +790,7 @@ vec4 surroundings(vec2 p) {
 }
 
 @NATURAL@
+@MEADOW@
 vec2 wound(vec2 q) {
     float wx = q.x + @WARP@ * 2.0 * (@W_7_211@ - 0.5) + @WARP_FINE@ * 2.0 * (@W_2_213@ - 0.5);
     float wy = q.y + @WARP@ * 2.0 * (@W_7_212@ - 0.5) + @WARP_FINE@ * 2.0 * (@W_2_214@ - 0.5);
@@ -496,9 +806,7 @@ vec3 ramp(float t, vec3 c0, vec3 c1, vec3 c2) {
 
 vec3 grass(vec2 p, int ix, int iy, float lit, int kind_of_grass) {
     vec3 s0, s1, s2, t0, t1, t2, b0, b1, b2;
-    if (kind_of_grass == 0) {
-        @MEADOW_RAMPS@
-    } else if (kind_of_grass == 1) {
+    if (kind_of_grass == 1) {
         @SAVANNA_RAMPS@
     } else if (kind_of_grass == 2) {
         @TUNDRA_RAMPS@
@@ -627,6 +935,8 @@ void main() {
     }
     vec4 around = surroundings(p);
     float lit = around.r;
+    bool meadow = !water && in_set(biome, @MEADOWS@u);
+    float grassy = meadow ? 1.0 : 0.0;
     float value = 1.45 + 1.6 * (@N_24_41@ - 0.5) + 0.8 * (@N_75_42@ - 0.5);
     value += 0.45 * (@N_22_43@ - 0.5) + 0.45 * BAYER[fmod(iy, 4) * 4 + fmod(ix, 4)];
     value += lit + @HILL_LIFT@ * float(info.b & 1u);
@@ -634,8 +944,8 @@ void main() {
     vec3 rgb = RAMPS[int(biome) * 4 + shade];
     if (water) {
         rgb = water_colour(p, ix, iy, around.g);
-    } else if (in_set(biome, @MEADOWS@u)) {
-        rgb = grass(p, ix, iy, lit, 0);
+    } else if (meadow) {
+        rgb = meadow_colour(p, around) * 255.0;
     } else if (biome == @SAVANNA@u) {
         rgb = grass(p, ix, iy, lit, 1);
     } else if (biome == @TUNDRA@u) {
@@ -654,18 +964,24 @@ void main() {
         }
     }
     if (!water) {
-        rgb *= natural(p, around);
+        if (!meadow) rgb *= natural(p, around);
         float gap = stream_gap(p, cell, info.b >> 2u);
-        if (gap < @STREAM_BANK_WIDTH@) rgb *= @STREAM_BANK@;
+        if (gap < @STREAM_BANK_WIDTH@) {
+            rgb *= @STREAM_BANK@;
+            grassy = 0.0;
+        }
         if (gap < @STREAM_HALF_WIDTH@) {
             rgb = (water_colour(p, ix, iy, around.g) + @STREAM_WATER@) * 0.5;
         }
     }
+    vec3 dry = rgb;
     rgb = shore(rgb, art, water);
+    if (rgb != dry) grassy = 0.0;
     uint deposit = info.g;
     if (!water && deposit > 0u && deposit != @GARRISON@u
             && hash(fdiv(ix, 12), fdiv(iy, 12), 71) > @SIGNS_ABOVE@) {
         int lx = fmod(ix, 12), ly = fmod(iy, 12);
+        if (lx >= 3 && lx <= 8 && ly >= 5 && ly <= 9) grassy = 0.0;
         if (deposit == @WOOL@u) {
             if (lx >= 4 && lx <= 7 && ly >= 5 && ly <= 7) rgb = @SHEEP@;
             if (lx == 3 && ly == 5) rgb = @SHEEP_DARK@;
@@ -681,7 +997,14 @@ void main() {
     }
     vec4 raised = texelFetch(relief, art - relief_origin, 0);
     if (raised.y > 0.0 || raised.z > 0.0) {
-        rgb = raised_colour(rgb, raised, art, p, rocky);
+        rgb = meadow && grassy > 0.0
+            ? terraced_colour(meadow_raised(rgb / 255.0, raised, art, p) * 255.0, raised, art, p)
+            : raised_colour(rgb, raised, art, p, rocky);
+    }
+    if (params_out == 1) {
+        colour = vec4(grassy, meadow_lush, clamp((meadow_bare + 0.4) / 0.8, 0.0, 1.0),
+                      clamp((meadow_snow + 0.2) / 0.8, 0.0, 1.0));
+        return;
     }
     colour = vec4(clamp(rgb, 0.0, 255.0) / 255.0, 1.0);
 }
@@ -874,12 +1197,171 @@ uniform ivec2 art_origin;
 uniform int blend;
 uniform int premultiply;
 uniform highp sampler2D art;
+uniform highp sampler2D params;
+uniform highp sampler2D relief;
+uniform highp sampler2D view_shown;
+uniform highp sampler2D lit;
+uniform ivec2 relief_origin;
+uniform float metres_per_pixel;
+uniform vec4 slope;
+uniform float metres_per_unit;
+uniform int with_params;
+uniform mat2 to_plane;
+uniform vec2 projection_origin;
+@NOISE@
 @TEXTURE@
+@MEADOW_DETAIL@
+vec4 relief_at(vec2 at) {
+    vec2 c = at - vec2(relief_origin) - 0.5;
+    ivec2 i = ivec2(floor(c));
+    vec2 t = c - vec2(i);
+    ivec2 last = textureSize(relief, 0) - 1;
+    vec4 a = texelFetch(relief, clamp(i, ivec2(0), last), 0);
+    vec4 b = texelFetch(relief, clamp(i + ivec2(1, 0), ivec2(0), last), 0);
+    vec4 c0 = texelFetch(relief, clamp(i + ivec2(0, 1), ivec2(0), last), 0);
+    vec4 d = texelFetch(relief, clamp(i + ivec2(1, 1), ivec2(0), last), 0);
+    return mix(mix(a, b, t.x), mix(c0, d, t.x), t.y);
+}
+float lift_at(vec2 at) {
+    float rise = relief_at(at).x;
+    return clamp(rise / metres_per_pixel * @EXAGGERATION@ * @TILT@, 0.0, @MOST_LIFT@);
+}
+const vec3 LIGHT = vec3(@LIGHT_X@, @LIGHT_Y@, @LIGHT_Z@);
+// Which way the ground at art point `at` faces, from its heights `e` art pixels either side.
+vec3 normal_at(vec2 at, float e) {
+    vec4 l = relief_at(at - vec2(e, 0.0)), r = relief_at(at + vec2(e, 0.0));
+    vec4 u = relief_at(at - vec2(0.0, e)), d = relief_at(at + vec2(0.0, e));
+    float per_col = ((r.x + r.w) - (l.x + l.w)) / (2.0 * e);
+    float per_row = ((d.x + d.w) - (u.x + u.w)) / (2.0 * e);
+    float gx = (per_col * slope.x + per_row * slope.y) / metres_per_unit;
+    float gy = (per_col * slope.z + per_row * slope.w) / metres_per_unit;
+    return vec3(-gx, -gy, 1.0) / sqrt(1.0 + gx * gx + gy * gy);
+}
+vec3 rock_colour(vec2 p) {
+    vec3 c = mix(@MEADOW_ROCK@, @MEADOW_ROCK_WARM@, smoothstep(0.42, 0.6, fbm(p, 0.5, 841)));
+    return mix(c, @MEADOW_ROCK_COLD@, 0.8 * smoothstep(0.5, 0.66, fbm(p, 0.35, 845)));
+}
+// How bare the mountain ground at art point `g` of plane point `p` is and how much snow lies on
+// it, with the light on it and on the slope round it, as MEADOW works them out for art pixels.
+vec4 mountain_at(vec2 g, vec2 a, vec2 p, vec4 up, out vec3 n, out vec3 wide) {
+    n = normal_at(g, 0.6);
+    wide = normal_at(g, 2.2);
+    float above = up.x, m = up.y;
+    float steep = 1.0 - n.z, s = dot(n, LIGHT);
+    float edge = (n2(a, 1.7, 861) - 0.5) * 0.5 + (n2(a, 0.55, 862) - 0.5) * 0.35 * seen(0.5)
+        + (n2(a, 0.16, 863) - 0.5) * 0.2 * seen(0.16);
+    float treeline = @TREELINE@ + @TREELINE_SPREAD@ * n2(p, 0.7, 8);
+    float bare = ((above - treeline) / 260.0 + (0.6 * steep + 0.4 * (1.0 - wide.z)) * 1.5 - 0.5)
+        * m + 0.5 * edge - 0.6 * (1.0 - smoothstep(0.0, 0.35, m));
+    float snowline = @SNOWLINE@ + @SNOWLINE_SPREAD@ * n2(p, 0.6, 9) - 140.0 * (1.0 - s);
+    float lying = 1.75 - (0.5 * steep + 0.5 * (1.0 - wide.z)) * 2.4;
+    float snow = min((above - snowline) / 200.0, lying) + 0.8 * edge;
+    return vec4(bare, snow, s, dot(wide, LIGHT));
+}
+vec3 rock_face(vec2 a, vec2 p, float s, float bare) {
+    vec2 b = blocks(a, 821);
+    float k = b.x + 1.8 * (s - 0.46) + 0.3 * seen(0.13) * (n2(a, 0.13, 871) - 0.5);
+    k = k < 0.0 ? k / (1.0 - 0.55 * k) : k / (1.0 + 0.35 * k);
+    return tone(rock_colour(p), clamp(1.15 * k, -1.0, 1.0)) * (1.0 - b.y)
+        * mix(0.75, 1.0, smoothstep(0.1, 0.35, bare));
+}
+vec3 snowed(vec2 a, float s, float wide) {
+    float t = 0.6 * s + 0.4 * wide;
+    t += 0.16 * (n2(a + vec2(-0.5), 2.2, 851) - n2(a + vec2(0.5), 2.2, 851))
+        + 0.1 * seen(0.5) * (n2(a + vec2(-0.14), 0.6, 852) - n2(a + vec2(0.14), 0.6, 852));
+    float k = clamp((t + 0.12) / 0.95, 0.0, 1.0);
+    return k < 0.55 ? mix(@MEADOW_SNOW_SHADE@, @MEADOW_SNOW@, k / 0.55)
+        : mix(@MEADOW_SNOW@, @MEADOW_SNOW_LIT@, (k - 0.55) / 0.45);
+}
+// How many art pixels further down the map the ground showing at art point `p` lies: the
+// furthest down that is lifted into it, looked for round what SHOWN found for its art pixel and
+// the ones above and below it, the furthest first, and found to a sixteenth of a pixel.
+float shown_rise(vec2 p) {
+    ivec2 size = textureSize(view_shown, 0);
+    ivec2 here = clamp(ivec2(floor(p)) - art_origin, ivec2(0), size - 1);
+    vec2 sa = texelFetch(view_shown, max(here - ivec2(0, 1), ivec2(0)), 0).xy;
+    vec2 sh = texelFetch(view_shown, here, 0).xy;
+    vec2 sb = texelFetch(view_shown, min(here + ivec2(0, 1), size - 1), 0).xy;
+    vec3 seeds = vec3(sa.x + sa.y, sh.x + sh.y, sb.x + sb.y);
+    if (max(seeds.x, max(seeds.y, seeds.z)) <= 0.0 && lift_at(p) <= 0.0
+            && lift_at(p + vec2(0.0, 1.0)) <= 0.0) {
+        return 0.0;
+    }
+    float first = max(seeds.x, max(seeds.y, seeds.z)), last = min(seeds.x, min(seeds.y, seeds.z));
+    float middle = seeds.x + seeds.y + seeds.z - first - last;
+    float tried = 1e9;
+    for (int n = 0; n < 3; n++) {
+        float seed = n == 0 ? first : n == 1 ? middle : last;
+        for (float d = min(seed + 2.5, tried - 0.5); d >= max(seed - 3.0, 0.0); d -= 0.5) {
+            if (lift_at(p + vec2(0.0, d)) >= d) {
+                float a = d, b = d + 0.5;
+                for (int k = 0; k < 4; k++) {
+                    float m = 0.5 * (a + b);
+                    if (lift_at(p + vec2(0.0, m)) >= m) a = m; else b = m;
+                }
+                return a;
+            }
+        }
+        tried = max(seed - 3.0, 0.0);
+    }
+    return last;
+}
+vec4 raised_ground(vec2 p) {
+    float rise = shown_rise(p);
+    vec2 g = vec2(p.x, p.y + rise);
+    vec2 q = g - 0.5;
+    vec2 f = fract(q);
+    ivec2 last = textureSize(lit, 0) - 1;
+    ivec2 at = ivec2(floor(q)) - art_origin;
+    ivec2 i00 = clamp(at, ivec2(0), last), i10 = clamp(at + ivec2(1, 0), ivec2(0), last);
+    ivec2 i01 = clamp(at + ivec2(0, 1), ivec2(0), last);
+    ivec2 i11 = clamp(at + ivec2(1, 1), ivec2(0), last);
+    vec4 a = texelFetch(lit, i00, 0), b = texelFetch(lit, i10, 0);
+    vec4 c = texelFetch(lit, i01, 0), d = texelFetch(lit, i11, 0);
+    vec4 pa = texelFetch(params, i00, 0), pb = texelFetch(params, i10, 0);
+    vec4 pc = texelFetch(params, i01, 0), pd = texelFetch(params, i11, 0);
+    vec4 colour = mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+    vec4 written = mix(mix(pa, pb, f.x), mix(pc, pd, f.x), f.y);
+    if (written.r < 0.5) {
+        colour.rgb = detailed(colour.rgb, p, scale);
+        return colour;
+    }
+    vec2 plane_at = to_plane * (g + projection_origin);
+    vec4 up = relief_at(g);
+    float bare = -1.0, rocks = 0.0, white = 0.0;
+    vec4 hill = vec4(0.0);
+    vec3 n, wide;
+    if (up.y > 0.0) {
+        vec4 w = vec4((1.0 - f.x) * (1.0 - f.y), f.x * (1.0 - f.y), (1.0 - f.x) * f.y, f.x * f.y);
+        w *= vec4(meadow_kind(pa) == 0, meadow_kind(pb) == 0, meadow_kind(pc) == 0,
+                  meadow_kind(pd) == 0);
+        float total = w.x + w.y + w.z + w.w;
+        hill = mountain_at(g, p, plane_at, up, n, wide);
+        bare = hill.x;
+        rocks = smoothstep(0.1, 0.14, bare);
+        white = smoothstep(0.3, 0.34, hill.y);
+        if (total > 0.0001) {
+            colour = (a * w.x + b * w.y + c * w.z + d * w.w) / total;
+        } else {
+            colour.rgb = rock_face(p, plane_at, hill.z, bare);
+        }
+    }
+    if (rocks < 1.0 && white < 1.0) {
+        colour.rgb = grass_detail(colour.rgb, p, plane_at, written.g, bare);
+    }
+    if (rocks > 0.0) colour.rgb = mix(colour.rgb, rock_face(p, plane_at, hill.z, bare), rocks);
+    if (white > 0.0) colour.rgb = mix(colour.rgb, snowed(p, hill.z, hill.w), white);
+    return colour;
+}
 void main() {
     vec2 p = (gl_FragCoord.xy - origin) / scale;
     if (blend == 0) {
         colour = texelFetch(art, ivec2(floor(p)) - art_origin, 0);
         if (premultiply == 1) colour.rgb *= colour.a;
+        return;
+    }
+    if (with_params == 1) {
+        colour = raised_ground(p);
         return;
     }
     vec2 q = p - 0.5;
@@ -918,8 +1400,7 @@ float table_hash(int a, int b, int seed) {
 
 # Which art pixels woods cover, as Ground._wooded works it out: land where the
 # woods' share of the cells round it, frayed by noise, is over half, but for the clearings round
-# logging camps and bare mountainsides; then how deeply trees shade the grass there
-# (Ground._tree_shade) and whether the art pixel lies on the map.
+# logging camps and bare mountainsides; then whether the art pixel lies on the map.
 WOODS = """out vec4 colour;
 uniform ivec2 art_origin;
 uniform mat2 to_plane;
@@ -928,8 +1409,6 @@ uniform ivec2 cells_size;
 uniform highp usampler2D cells;
 uniform highp sampler2D woods;
 uniform highp sampler2D heights;
-uniform highp sampler2D trees;
-uniform int tree_count;
 uniform highp sampler2D mills;
 uniform int mill_count;
 @NOISE@
@@ -970,18 +1449,7 @@ void main() {
                       clamp(here.w * @PEAK_GAIN@ - @PEAK_FROM@, 0.0, 1.0));
         wooded = m < @BARE_ABOVE@;
     }
-    float shade = 0.0;
-    uint biome = texelFetch(cells, held(cell), 0).r;
-    if (inside && ((@GRASS@u >> biome) & 1u) != 0u) {
-        for (int i = 0; i < tree_count; i++) {
-            vec2 d = vec2(art) - floor(texelFetch(trees, ivec2(i, 0), 0).xy);
-            if (d.x >= -6.0 && d.x <= 10.0 && d.y >= -4.0 && d.y <= 4.0) {
-                vec2 e = (d - vec2(2.0, 1.0)) / vec2(@SHADE_X@, @SHADE_Y@);
-                shade = max(shade, clamp(1.2 - e.x * e.x - e.y * e.y, 0.0, 1.0));
-            }
-        }
-    }
-    colour = vec4(wooded ? 1.0 : 0.0, @TREE_SHADE@ * shade, inside ? 1.0 : 0.0, 0.0);
+    colour = vec4(wooded ? 1.0 : 0.0, 0.0, inside ? 1.0 : 0.0, 0.0);
 }
 """
 
@@ -1354,7 +1822,7 @@ void lay_yards(ivec2 texel, inout vec4 layer) {
 
 
 # What lies on the ground of a chunk, unraised, `k` pixels to an art pixel (one, FINE or FINEST):
-# the shade of trees standing alone, the floor of the woods (Ground.woods_floor) and the trodden
+# the floor of the woods (Ground.woods_floor) and the trodden
 # ground round buildings, or in its second mode where fields, groves and roads lie, for DRESS to
 # lay them finely. RGBA multiplied by alpha.
 SURFACES = """out vec4 colour;
@@ -1435,7 +1903,7 @@ void main() {
         if (road >= 0) colour = vec4(1.0, 1.0, 1.0, float(@ROAD_FROM@ + road) + 0.5);
         return;
     }
-    vec4 layer = vec4(0.0, 0.0, 0.0, here.g);
+    vec4 layer = vec4(0.0);
     lay_floor(q, art, layer);
     lay_yards(texel, layer);
     colour = layer;
@@ -1702,6 +2170,35 @@ def _shared_names() -> dict[str, str]:
     }
 
 
+def _meadow_names() -> dict[str, str]:
+    """The colours of the meadows (MEADOW, MEADOW_DETAIL), from 0 to 1."""
+    colours = {
+        "MEADOW_GRASS": palette.MEADOW_GRASS,
+        "MEADOW_LUSH": palette.MEADOW_LUSH,
+        "MEADOW_DRY": palette.MEADOW_DRY,
+        "MEADOW_ALPINE": palette.MEADOW_ALPINE,
+        "MEADOW_ROCK": palette.MEADOW_ROCK[0],
+        "MEADOW_ROCK_WARM": palette.MEADOW_ROCK[1],
+        "MEADOW_ROCK_COLD": palette.MEADOW_ROCK[2],
+        "MEADOW_SNOW_SHADE": palette.MEADOW_SNOW[0],
+        "MEADOW_SNOW": palette.MEADOW_SNOW[1],
+        "MEADOW_SNOW_LIT": palette.MEADOW_SNOW[2],
+        "SEED_HEADS": palette.SEED_HEADS,
+        "DAISY": palette.MEADOW_FLOWERS[0],
+        "BUTTERCUP": palette.MEADOW_FLOWERS[1],
+        "POPPY": palette.MEADOW_FLOWERS[2],
+        "CLOVER": palette.MEADOW_FLOWERS[3],
+    }
+    factors = {
+        "MEADOW_LIGHT": palette.MEADOW_LIGHT,
+        "MEADOW_SHADE": palette.MEADOW_SHADE,
+        "MEADOW_SNOW_SHADOW": palette.MEADOW_SNOW_SHADOW,
+    }
+    return {name: _vec3(np.asarray(rgb) / 255) for name, rgb in colours.items()} | {
+        name: _vec3(factor) for name, factor in factors.items()
+    }
+
+
 def fragment_source() -> str:
     """The fragment shader with the CPU ground's tables and numbers written in."""
     ramps = [_vec3(cpu.RAMPS[biome][shade]) for biome in Biome for shade in range(4)]
@@ -1717,7 +2214,6 @@ def fragment_source() -> str:
             "SPECKS": ", ".join(_vec3(s) for s in cpu.DEPOSIT_SPECKS),
             "LAST_WATER": str(max(int(b) for b in cpu.WATER)),
             "STEPS": glsl_number(cpu.RELIEF_STEPS_PER_CELL),
-            "MEADOW_RAMPS": _grass_ramps("meadow"),
             "SAVANNA_RAMPS": _grass_ramps("savanna"),
             "HILL_LIFT": glsl_number(cpu.HILL_LIFT),
             "MEADOWS": str(_bits(cpu.MEADOWS)),
@@ -1808,6 +2304,7 @@ def fragment_source() -> str:
             "TILT": glsl_number(TILT),
         }
         | _terrace_names()
+        | _meadow_names()
     )
     return fill_names(FRAGMENT, names)
 
@@ -1854,6 +2351,23 @@ def raise_source() -> str:
     return fill_names(RAISE, names)
 
 
+def blow_up_source() -> str:
+    """The shader blowing the ground up for the screen (BLOW_UP), raising it again there."""
+    names = {
+        "EXAGGERATION": glsl_number(relief.EXAGGERATION),
+        "TILT": glsl_number(TILT),
+        "MOST_LIFT": glsl_number(relief.MOST_LIFT),
+        "LIGHT_X": glsl_number(LIGHT[0]),
+        "LIGHT_Y": glsl_number(LIGHT[1]),
+        "LIGHT_Z": glsl_number(relief.LIGHT[2]),
+        "TREELINE": glsl_number(relief.TREELINE),
+        "TREELINE_SPREAD": glsl_number(relief.TREELINE_SPREAD),
+        "SNOWLINE": glsl_number(relief.SNOWLINE),
+        "SNOWLINE_SPREAD": glsl_number(relief.SNOWLINE_SPREAD),
+    } | _meadow_names()
+    return fill_names(BLOW_UP, names)
+
+
 def shown_source() -> str:
     """The shader finding which ground each art pixel shows (SHOWN), as Elevation raises it."""
     names = {
@@ -1877,7 +2391,7 @@ def tint_source() -> str:
 
 
 def woods_source() -> str:
-    """The shader finding where woods are and how deeply trees shade the grass (WOODS)."""
+    """The shader finding where woods are (WOODS)."""
     names = {
         "AROUND_COUNT": str(len(cpu.AROUND)),
         "AROUND": ", ".join(f"vec2({glsl_number(x)}, {glsl_number(y)})" for x, y in cpu.AROUND),
@@ -1894,10 +2408,6 @@ def woods_source() -> str:
         "CLEARING_FRAY": glsl_number(cpu.CLEARING_FRAY),
         "CLEARING_WOBBLE": glsl_number(cpu.CLEARING_WOBBLE),
         "N_BAYS": _noise(cpu.CLEARING_BAYS, 44, "(vec2(art) + 0.5)"),
-        "GRASS": str(sum(1 << i for i, grass in enumerate(cpu.GRASS_BIOMES) if grass)),
-        "SHADE_X": glsl_number(cpu.SHADE_REACH[0]),
-        "SHADE_Y": glsl_number(cpu.SHADE_REACH[1]),
-        "TREE_SHADE": glsl_number(cpu.TREE_SHADE),
     }
     return fill_names(WOODS, names)
 
@@ -2132,6 +2642,7 @@ def fill_names(source: str, names: dict[str, str]) -> str:
     source = source.replace("@FIELDS@", FIELDS).replace("@STREAM@", STREAM)
     source = source.replace("@GROVES@", GROVES)
     source = source.replace("@ROADS@", ROADS).replace("@TERRACE@", TERRACE)
+    source = source.replace("@MEADOW@", MEADOW).replace("@MEADOW_DETAIL@", MEADOW_DETAIL)
     if TEXTURE in source:
         names = _texture_names() | names
     for name, value in (names | {"MASK": str(TABLE_SIZE - 1)}).items():
