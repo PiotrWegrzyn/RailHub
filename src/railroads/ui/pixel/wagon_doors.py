@@ -13,7 +13,7 @@ from functools import cache
 
 from railroads.sim.goods import Good
 from railroads.ui.pixel.models import RGB, Model, shade
-from railroads.ui.pixel.wagon_bodies import DOT
+from railroads.ui.pixel.wagon_bodies import DOT, on_dots
 from railroads.ui.pixel.wagon_shapes import on_side
 
 type Tints = Mapping[str, RGB]
@@ -128,7 +128,7 @@ def _row(
 def picture(m: Model, thing: Thing, at: tuple[float, float], v: float, most: float = 99) -> None:
     """A thing drawn on both sides `v` out with its lower back corner `at`, (u, z), read from
     each side the same way, its top cut off over `most` rows."""
-    (u, low), tall = at, thing.size[1]
+    (u, low), tall = on_dots(*at, v), thing.size[1]
     for c0, c1, top, r1, letter in patches(thing.drawing):
         r0 = max(top, math.ceil(tall - most))
         if r0 > r1:

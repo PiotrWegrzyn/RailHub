@@ -89,7 +89,10 @@ def chassis(
                 )
     if keeping_fine():
         for u in axles:
-            spoked_pair(m, u, r, spokes=5 if steel else 4)
+            if e.spoked:
+                spoked_pair(m, u, r, spokes=5 if steel else 4)
+            else:
+                disc_pair(m, u, r, (116, 112, 110))
         for a, b in lengths(-h, h, 0.07):
             for out in (1.0, -1.0):
                 tint = shade(paint, 0.92 + 0.12 * roll(int(a * 1000), int(out)))
@@ -555,7 +558,17 @@ DIGITS = {
 }
 # How far apart the dots of the numbers painted on a wagon are, along it and up it: a pixel of the
 # closest zoom on a sharp screen.
-DOT = (0.004823, 0.005569)
+DOT = (0.0048225309, 0.0055685790)
+# How many pixels of that zoom further down a picture what stands a cell nearer the viewer lies.
+NEARER = 103.68
+
+
+def on_dots(x: float, z: float, v: float) -> tuple[float, float]:
+    """Where to paint something a pixel thick so it fills one row or column of pixels and not two
+    when the car is seen straight from the side: the spot on a side `v` out nearest to `x` along it
+    and `z` up."""
+    along, up = x / DOT[0], z / DOT[1] - abs(v) * NEARER
+    return x + (round(along) + 0.2 - along) * DOT[0], z + (round(up) + 0.2 - up) * DOT[1]
 
 
 def number(m: Model, text: str, middle: tuple[float, float], v: float, color: RGB = CHALK) -> None:
@@ -566,12 +579,13 @@ def number(m: Model, text: str, middle: tuple[float, float], v: float, color: RG
     columns = 4 * len(text) - 2
     with m.finest():
         for out in (1.0, -1.0):
+            start, foot = on_dots(out * u - columns / 2 * wide, z - 2 * high, v)
             for k, letter in enumerate(text):
                 for r, row in enumerate(DIGITS[letter]):
                     for run in runs(row):
-                        a, b = ((4 * k + c - columns / 2) * wide for c in run)
-                        span = (u + a, u + b + 0.0004) if out > 0 else (u - b - 0.0004, u - a)
-                        low = z + (2 - r) * high
+                        a, b = (start + (4 * k + c) * wide for c in run)
+                        span = (a, b + 0.0004) if out > 0 else (-b - 0.0004, -a)
+                        low = foot + (4 - r) * high
                         on_side(m, span, (low, low + 0.0004), out * v, out, color)
 
 

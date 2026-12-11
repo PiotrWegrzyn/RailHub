@@ -23,6 +23,8 @@ from railroads.ui.pixel.classic_wagons import CLASSIC, classic_wagon
 from railroads.ui.pixel.early_carriages import carriage, dining_carriage
 from railroads.ui.pixel.early_wagons import CARRIED, early_wagon
 from railroads.ui.pixel.models import RGB, Face, Model, keeping_fine, shade
+from railroads.ui.pixel.steel_carriages import steel_carriage, steel_dining
+from railroads.ui.pixel.steel_wagons import STEEL_GOODS, steel_wagon
 from railroads.ui.pixel.wagon_eras import ERAS, FRAME, OLD_FRAME, ROOF_GREY, Era, half_of
 from railroads.ui.pixel.wagon_people import diners as _diners
 from railroads.ui.pixel.wagon_people import passengers as _passengers
@@ -203,10 +205,14 @@ def car(good: Good, full: bool, generation: int) -> Model:
         carriage(m, good, full, ERAS[generation])
     elif generation <= 4 and good in SECTION_GOODS:
         classic_carriage(m, good, full, ERAS[generation])
+    elif generation == 5 and good in SECTION_GOODS:
+        steel_carriage(m, good, full, ERAS[generation])
     elif generation <= 2 and good in CARRIED:
         early_wagon(m, good, full, ERAS[generation])
     elif generation <= 4 and good in CLASSIC:
         classic_wagon(m, good, full, ERAS[generation])
+    elif generation == 5 and good in STEEL_GOODS:
+        steel_wagon(m, good, full, ERAS[generation])
     else:
         _body_of(good)(m, good, full, ERAS[generation])
     return m
@@ -219,7 +225,10 @@ PLANE_PARTS = ("fuselage", "engines", "wings")
 def plane_part(part: str, generation: int) -> Model:
     """A full plane wagon of a generation carrying one of PLANE_PARTS."""
     m = Model()
-    _plane_carrier(m, Good.PLANES, True, ERAS[generation], part)
+    if generation == 5:
+        steel_wagon(m, Good.PLANES, True, ERAS[generation], part)
+    else:
+        _plane_carrier(m, Good.PLANES, True, ERAS[generation], part)
     return m
 
 
@@ -234,6 +243,9 @@ def dining(generation: int) -> Model:
         return m
     if generation <= 4:
         classic_dining(m, e)
+        return m
+    if generation == 5:
+        steel_dining(m, e)
         return m
     h = e.coach_half
     _chassis(m, e, h, _coach_gear(e), frame=FRAME if e.generation > 1 else None)
