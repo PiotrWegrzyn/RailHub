@@ -12,6 +12,7 @@ ORIGINS: dict[str, tuple[str, str]] = {
     "rocket": ("Stephenson's Rocket, 1829", "Stephenson%27s_Rocket"),
     "lion": ("LMR 57 Lion, 1838", "LMR_57_Lion"),
     "novelty": ("Novelty, 1829", "Novelty_(locomotive)"),
+    "coppernob": ("Furness Railway No. 3 Coppernob, 1846", "Furness_Railway_No._3"),
     "met_a": ("Metropolitan Railway A Class, 1864", "Metropolitan_Railway_A_Class"),
     "prussian_t3": ("Prussian T 3, 1882", "Prussian_T_3"),
     "pannier": ("GWR 5700 Class, 1929", "GWR_5700_Class"),

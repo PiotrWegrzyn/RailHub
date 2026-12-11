@@ -84,9 +84,9 @@ def test_in_1850_the_planet_and_a_cheaper_smaller_engine_are_shown_first() -> No
     railway.year = 1850
 
     engines = railway.newest_engines()
-    tank, planet = ENGINES["novelty"], ENGINES["planet"]
+    tank, planet = ENGINES["coppernob"], ENGINES["planet"]
 
-    assert {"novelty", "planet"} <= set(engines)
+    assert {"coppernob", "planet"} <= set(engines)
     assert (tank.cars, planet.cars) == (2, 3)
     assert tank.price < planet.price
     assert tank.speed < planet.speed
