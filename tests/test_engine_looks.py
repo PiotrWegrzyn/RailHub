@@ -180,7 +180,7 @@ def express_called(engine: str, livery: str | None) -> Train:
 
 
 @pytest.mark.parametrize(
-    ("livery", "streak"), [(None, "wedge"), ("wing", "wing"), ("pink", "cone")]
+    ("livery", "streak"), [(None, "tgv"), ("wing", "n700"), ("pink", "series500")]
 )
 def test_coaches_behind_a_high_speed_train_are_drawn_in_its_livery(
     livery: str | None, streak: str
@@ -398,7 +398,7 @@ def test_an_engine_of_several_sections_has_each_drawn_behind_it(
 
 
 @pytest.mark.parametrize(
-    "streak", ["hst", "impuls", "suburban_new", "light_unit_new", "modern_unit_new"]
+    "streak", ["transrapid", "hst", "impuls", "suburban_new", "light_unit_new", "modern_unit_new"]
 )
 def test_a_set_drawn_ahead_of_the_roster_has_coaches_in_its_own_colours(streak: str) -> None:
     half = car_half(Good.PASSENGERS, GENERATIONS)
