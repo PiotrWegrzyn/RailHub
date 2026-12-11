@@ -46,9 +46,9 @@ from railroads.ui.pixel.ground_palette import (
     DEPOSIT_SPECKS,
     DEPTH_FROM,
     DEPTH_SPAN,
+    DESERT_GRAVEL,
+    DESERT_SAND,
     DRIER_PLAINS,
-    DUNE_LIGHT,
-    DUNE_STEP,
     FELLED_BRACKEN,
     FELLED_EARTH,
     FELLED_EDGE,
@@ -79,7 +79,9 @@ from railroads.ui.pixel.ground_palette import (
     HERD_KINDS,
     HILL_LIFT,
     IN_THE_WOODS,
+    JUNGLE_EARTH,
     JUNGLE_FLOOR,
+    JUNGLE_GRASS,
     LITTER,
     LITTER_SIZE,
     LUSH,
@@ -140,7 +142,7 @@ from railroads.ui.pixel.ground_palette import (
     Grove,
 )
 from railroads.ui.pixel.lattice import BoolArray, Lattice
-from railroads.ui.pixel.noise import Floats, noise, ridged, table_hash
+from railroads.ui.pixel.noise import Floats, noise, table_hash
 from railroads.ui.pixel.projection import CHUNK, RGB, PixelProjection
 from railroads.ui.pixel.relief import (
     LIGHT,
@@ -308,8 +310,9 @@ class Ground:
         may hold their plane points and cells already, and those of the APRON round them.
 
         Each pixel is coloured by the one kind of ground it shows: water, the meadows'
-        grass (_meadow_colour), one of the GRASSES (savanna, tundra, desert, taiga or jungle) or
-        the plain ramp of its biome, each worked out only at its own pixels. Where raised ground
+        grass (_meadow_colour), the desert's sand (_sand_colour), the jungle's floor
+        (_jungle_colour), one of the GRASSES (savanna, tundra or taiga) or the plain ramp of
+        its biome, each worked out only at its own pixels. Where raised ground
         takes the mountains' colours fully (relief.mountain_cover), its own colour is not
         worked out at all."""
         a = APRON
@@ -352,10 +355,8 @@ class Ground:
             value += light[plain] + HILL_LIFT * self._hills[r[plain], c[plain]]
             shade[plain] = np.clip(np.rint(value), 0, 3).astype(np.int64)
         rgb[plain] = self.ramps[biomes[plain], shade[plain]]
-        desert = grasses["desert"]
-        if desert.any():
-            light[desert] += _dunes(x[desert], y[desert])
         meadow = grasses["meadow"]
+        laid = meadow | grasses["desert"] | grasses["jungle"]
         if grassy.any():
             for kind, grass in grasses.items():
                 down, across = np.nonzero(grass)
@@ -366,6 +367,9 @@ class Ground:
                     rgb[grass] = (
                         _meadow_colour(x[grass], y[grass]) * (1 + (LUSH_TINT - 1) * lush) * 255
                     )
+                    continue
+                if kind in _LAID:
+                    rgb[grass] = _LAID[kind](x[grass], y[grass]) * 255
                     continue
                 args = (x[grass], y[grass], left + across, top + down, light[grass])
                 rgb[grass] = _meadow(*args, kind).astype(np.float32)
@@ -378,7 +382,7 @@ class Ground:
             lower = np.maximum(shade[down, across] - 1, 0)
             rgb[down, across] = self.ramps[biomes[down, across], lower] * 0.92
         land = lit & dry
-        natural = land & ~meadow
+        natural = land & ~laid
         if natural.any():
             rgb[natural] *= self._natural(x[natural], y[natural])
         self._draw_streams(rgb, x, y, r, c, land, left, top)
@@ -1307,22 +1311,6 @@ def _box_of(px: IntArray, py: IntArray) -> tuple[int, int, int, int]:
     return left, top, int(px.max()) - left + 1, int(py.max()) - top + 1
 
 
-def _dunes(x: FloatArray, y: FloatArray) -> Floats:
-    """How much more desert at these points faces the light for the dunes it lies in."""
-    fx, fy = np.asarray(x, np.float32), np.asarray(y, np.float32)
-    e = np.float32(DUNE_STEP)
-    here = _dune_height(fx, fy)
-    gx = (_dune_height(fx + e, fy) - here) / e
-    gy = (_dune_height(fx, fy + e) - here) / e
-    return -(gx * np.float32(LIGHT[0]) + gy * np.float32(LIGHT[1])) * np.float32(DUNE_LIGHT)
-
-
-def _dune_height(x: Floats, y: Floats) -> Floats:
-    """How high the desert's dunes rise at these points: crests winding across it."""
-    bent = x + np.float32(0.3) * noise(x, y, 0.8, 311)
-    return ridged(bent, y, 0.45, 312) + np.float32(0.3) * noise(x, y, 0.15, 313)
-
-
 def _waves(x: Floats, y: Floats) -> Floats:
     """How high the low waves on water rise at these points."""
     return noise(x, y, 0.1, 401) + np.float32(0.5) * noise(x, y, 0.045, 402)
@@ -1411,6 +1399,29 @@ def _meadow_colour(x: FloatArray, y: FloatArray) -> FloatArray:
     return _tone(rgb, np.clip(0.28 * facing, -0.4, 0.4)).astype(np.float32)
 
 
+def _sand_colour(x: FloatArray, y: FloatArray) -> FloatArray:
+    """The sand of the desert at these plane points, from 0 to 1, as MEADOW's sand_colour: paler in
+    broad patches, with gravel where the dunes lie low."""
+    fx, fy = np.asarray(x, dtype=np.float32), np.asarray(y, dtype=np.float32)
+    sand, paler = (np.asarray(rgb, np.float32) / 255 for rgb in DESERT_SAND)
+    rgb = sand + (paler - sand) * _smoothstep(0.35, 0.65, _fbm(fx, fy, 1.1, 911))[:, None]
+    open_ = _smoothstep(0.42, 0.6, noise(fx, fy, 2.6, 912) + 0.25 * (noise(fx, fy, 0.9, 913) - 0.5))
+    gravel = _smoothstep(0.56, 0.64, _fbm(fx, fy, 0.7, 941)) * (1 - _smoothstep(0.05, 0.3, open_))
+    stones = np.asarray(DESERT_GRAVEL, np.float32) / 255
+    return (rgb + (stones - rgb) * (0.75 * gravel)[:, None]).astype(np.float32)
+
+
+def _jungle_colour(x: FloatArray, y: FloatArray) -> FloatArray:
+    """The floor of the jungle at these plane points, from 0 to 1, as MEADOW's jungle_colour: grass,
+    darker where it is lusher, and red earth."""
+    fx, fy = np.asarray(x, dtype=np.float32), np.asarray(y, dtype=np.float32)
+    grass, deep = (np.asarray(rgb, np.float32) / 255 for rgb in JUNGLE_GRASS)
+    rgb = grass + (deep - grass) * _smoothstep(0.4, 0.6, _fbm(fx, fy, 0.55, 971))[:, None]
+    earth = np.asarray(JUNGLE_EARTH, np.float32) / 255
+    bare = 0.85 * _smoothstep(0.66, 0.74, _fbm(fx, fy, 0.42, 981))
+    return (rgb + (earth - rgb) * bare[:, None]).astype(np.float32)
+
+
 def _meadow(
     x: FloatArray,
     y: FloatArray,
@@ -1421,8 +1432,8 @@ def _meadow(
 ) -> FloatArray:
     """Grass at these points, by GRASSES: for savanna, golden grass, damper green grass and bare
     earth blended softly, lit with the slopes, with a fine grain and blades in the rougher grass;
-    tundra, desert, taiga and jungle the same in their own kinds. The meadows' grass is
-    _meadow_colour's."""
+    tundra and taiga the same in their own kinds. The meadows' grass is _meadow_colour's, the
+    desert's sand _sand_colour's and the jungle's floor _jungle_colour's."""
     short, tall, bare = GRASSES[grass]
     x, y = np.asarray(x, dtype=np.float32), np.asarray(y, dtype=np.float32)
     kind = noise(x, y, 0.55, 81) + 0.25 * (noise(x, y, 0.15, 85) - 0.5)
@@ -1506,6 +1517,7 @@ def _round(grid: Grid) -> FloatArray:
 _WATER = _biome_table(WATER)
 _MEADOW = _biome_table(MEADOWS)
 _GRASSY = _biome_table(GRASSY)
+_LAID = {"desert": _sand_colour, "jungle": _jungle_colour}
 _GRASSES = {
     "meadow": _MEADOW,
     "savanna": _biome_table((Biome.SAVANNA,)),
