@@ -118,6 +118,7 @@ class Stuff(IntEnum):
     FLOWERS = auto()
     GRAVEL = auto()
     YARD = auto()
+    RUBBLE = auto()
 
 
 @dataclass(frozen=True, slots=True)
@@ -954,6 +955,25 @@ def _ashlar(p: _Spots) -> Floats:
     return _tint(out, 1 - 0.36 * joint * rough)
 
 
+def _rubble(p: _Spots) -> Floats:
+    """Rough stones of every size bedded in lime, in courses that hardly run true: some pale, some
+    dark, the joints between them in shade."""
+    course = 0.30
+    wavering = 0.12 * (noise(p.s * 1.1 + p.face * 3.1, p.t * 0.6, 0.9, 291) - 0.5)
+    row = np.floor((p.t + wavering) / course)
+    up = p.t + wavering - row * course
+    long = 0.34 + 0.34 * table_hash(row.astype(np.int64), p.face, 292)
+    along = p.s / long + 7 * table_hash(row.astype(np.int64), p.face, 293)
+    along += 0.35 * noise(p.s * 2.0 + p.face, row * 3.7, 0.5, 294)
+    one = np.floor(along)
+    side = np.minimum(along - one, one + 1 - along) * long
+    tone = table_hash(one.astype(np.int64) + 31 * p.face, row.astype(np.int64), 295)
+    out = _tint(p.colour, 0.80 + 0.34 * tone + 0.16 * _blotches(p, 2.2, 296))
+    out = _tint(out, 1 + 0.10 * np.where(up > course * 0.55, 1.0, -1.0))
+    joint = np.maximum(_line(side, 0.012, 0.05), _line(np.minimum(up, course - up), 0.012, 0.05))
+    return _tint(out, 1 - 0.40 * joint)
+
+
 def _quay_wall(p: _Spots) -> Floats:
     """Blocks of a quay's wall down to the water: wet, dark and green with weed below, stained
     down from the top, its foot lost in the water."""
@@ -1282,6 +1302,7 @@ _LOOKS: dict[Stuff, Callable[[_Spots], Floats]] = {
     Stuff.FLOWERS: _flowers,
     Stuff.GRAVEL: _gravel,
     Stuff.YARD: _gravel,
+    Stuff.RUBBLE: _rubble,
 }
 
 

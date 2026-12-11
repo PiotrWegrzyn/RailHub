@@ -118,11 +118,11 @@ from railroads.ui.pixel.art.herds import mink_farm
 from railroads.ui.pixel.art.homes import TOWERS, flats, house, skyscraper, tenement
 from railroads.ui.pixel.art.homesteads import (
     flax_farm,
-    hop_farm,
     potato_farm,
     vineyard_farm,
     wheat_farm,
 )
+from railroads.ui.pixel.art.hop_farm import hop_farm
 from railroads.ui.pixel.art.industry import (
     brewery,
     brickworks,
@@ -174,7 +174,6 @@ from railroads.ui.pixel.art.plantations import (
     cotton_farm,
     date_oasis,
     orange_finca,
-    sugar_estate,
 )
 from railroads.ui.pixel.art.plastics import plastics_works
 from railroads.ui.pixel.art.porcelain import porcelain_works
@@ -200,6 +199,7 @@ from railroads.ui.pixel.art.stations import STATIONS
 from railroads.ui.pixel.art.steelworks import big_steel_mill, steel_mill
 from railroads.ui.pixel.art.street_life import STREET_LIFE
 from railroads.ui.pixel.art.studio_and_giga import film_studio, gigafactory
+from railroads.ui.pixel.art.sugar_estate import sugar_estate
 from railroads.ui.pixel.art.tank_works import tank_factory
 from railroads.ui.pixel.art.textile import textile_mill
 from railroads.ui.pixel.art.theatre import theatre
@@ -234,9 +234,10 @@ HOMES = ("house", "tenement", "flats", "skyscraper")
 # What stands on the map at the scale of the buildings but is not one.
 AT_HOUSE_SCALE = ("flying_saucer", *FENCES, *FILLERS, *PARKED_CARS, *STREET_LIFE)
 
-# Ports, fisheries and stations are lit models in the map's own metres
-# (railroads.ui.pixel.art.lit_scene), which are the houses' already.
-LIT = frozenset({*PORTS, *FISHERIES, *STATIONS})
+# Ports, fisheries, stations and the farmsteads of sugar and hops are lit models in the map's own
+# metres (railroads.ui.pixel.art.lit_scene), which are the houses' already.
+LIT_FARMS: dict[str, Callable[[], Sprite]] = {"sugar": sugar_estate, "hop_garden": hop_farm}
+LIT = frozenset({*PORTS, *FISHERIES, *STATIONS, *LIT_FARMS})
 LIT_SCALE = 1.0
 
 SPRITES: dict[str, Callable[[], Sprite]] = {
@@ -313,7 +314,7 @@ SPRITES: dict[str, Callable[[], Sprite]] = {
     "plane_factory": plane_factory,
     "date_palms": date_oasis,
     "bananas": banana_farm,
-    "sugar": sugar_estate,
+    **LIT_FARMS,
     "food_plant": food_plant,
     "bakery": bakery,
     "big_bakery": big_bakery,
@@ -357,7 +358,6 @@ SPRITES: dict[str, Callable[[], Sprite]] = {
     "pig_farm": LANDS[BuildingKind.PIG_FARM].farm,
     "chicken_farm": LANDS[BuildingKind.CHICKEN_FARM].farm,
     "flax_field": flax_farm,
-    "hop_garden": hop_farm,
     "machine_works": machine_works,
     "brickworks": brickworks,
     "cement_works": cement_works,
