@@ -87,6 +87,7 @@ FIGURE_TIPS = {
     "Up to speed in": "How long it takes to reach its top speed, whatever it pulls",
     "Costs to run": "What it costs for every cell it runs, loaded or empty",
     "Takes on fuel in": "How long it stands at every station taking on fuel, while it loads",
+    "Fares": "How many times the usual fare its passengers pay; it carries only them and mail",
     "Range": "How far it runs between refuelling stops",
     "Cars": "The newest generation of cars it pulls",
     "On sale from": "The supply tile level that puts it on sale",
@@ -98,8 +99,9 @@ ORIGIN_FIGURES = ("On sale from", "First built")
 
 def engine_figures(engine: Engine, opened: tuple[Tile, int] | None = None) -> list[tuple[str, str]]:
     """What an engine can do, as labels and values for its cards on the screen, three to a row:
-    what it pulls, how far and fast it runs, what drives it and what it costs to run; then the supply tile level that puts it on sale if given and the year
-    it was first built (ORIGIN_FIGURES)."""
+    what it pulls, how far and fast it runs, what drives it and what it costs to run; then the
+    supply tile level that puts it on sale if given and the year it was first built
+    (ORIGIN_FIGURES)."""
     figures = [
         ("Pulls up to", cars_pulled(engine)),
         ("Pulls at most", most_pulled(engine)),
@@ -113,9 +115,8 @@ def engine_figures(engine: Engine, opened: tuple[Tile, int] | None = None) -> li
     refuels = refuelling(engine)
     if refuels is not None:
         figures.append(("Takes on fuel in", refuels))
-    fares = fares_note(engine)
-    if fares is not None:
-        figures.append(("Fares", fares))
+    if engine.travellers_only:
+        figures.append(("Fares", f"{engine.fare:g} times, no goods"))
     figures += [("Runs on", f"{track} track only") for track in track_needed(engine)]
     if opened is not None:
         tile, level = opened

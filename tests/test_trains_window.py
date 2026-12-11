@@ -257,7 +257,7 @@ def test_an_express_shows_its_dining_car_and_dearer_fares_among_its_figures() ->
     pulls, fares = figures["Pulls up to"], figures["Fares"]
 
     assert pulls.endswith("coaches and a dining car")
-    assert fares == "Passengers and mail only, 2 times the fare"
+    assert fares == "2 times, no goods"
 
 
 def test_an_engines_figures_show_what_it_costs_to_run_and_how_far_it_runs_between_stops() -> None:
