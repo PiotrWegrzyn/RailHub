@@ -172,10 +172,20 @@ STORIES: dict[str, str] = {
         " in deep frames outside them. Rebuilt later, it worked on into the 1940s, and it is"
         " kept at Butterley in the Midland's crimson lake."
     ),
+    "gladstone": (
+        "William Stroudley's express engine for the line from London to Brighton, with its two big"
+        " driving wheels in front and none ahead of them. No. 214 Gladstone was the first of 36, and in"
+        " 1927 a society bought it to save it: it stands in York in Stroudley's ochre."
+    ),
     "sierra3": (
         "Built in 1891 and bought by a short line in the hills of California, it became the most"
         " filmed locomotive in the world. High Noon and Back to the Future Part III are two of its"
         " films."
+    ),
+    "gwr_4300": (
+        "George Jackson Churchward's engine for any train on the Great Western, built from 1911: 342"
+        " of them, as at home with goods as with passengers. Some went to France in the war of 1914,"
+        " painted in the army's khaki."
     ),
     "flying_scotsman": (
         "Nigel Gresley's express engine for the line from London to Edinburgh, which it ran"
