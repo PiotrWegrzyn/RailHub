@@ -95,23 +95,6 @@ def test_the_help_lists_every_engine_in_the_order_they_open() -> None:
     assert [row.engine.opens[1] for row in rows] == sorted(row.engine.opens[1] for row in rows)
 
 
-@pytest.mark.parametrize(
-    ("name", "newer"),
-    [
-        ("lion", "planet"),
-        ("novelty", "met_a"),
-        ("met_a", "prussian_t3"),
-        ("big_boy", "sd24"),
-        ("eu44", None),
-        ("sd70ace_t4", None),
-    ],
-)
-def test_the_help_says_until_when_an_engine_is_sold(name: str, newer: str | None) -> None:
-    row = engine_row(name)
-
-    assert row.replaced_by == (ENGINES[newer].title if newer else None)
-
-
 def test_the_help_gives_the_supply_tile_level_that_opens_an_engine() -> None:
     row = engine_row("flying_scotsman")
 

@@ -130,6 +130,8 @@ TRAIN_NAMES = {
     Power.ELECTRIC: "Electric",
     Power.MAGLEV: "Maglev",
 }
+# How many engines of each line the player is shown first, the newest on each kind of track.
+NEWEST_SHOWN = 2
 # How far a train runs in a month, in cells, on flat ground.
 CELLS_PER_MONTH = 48.0
 MAX_LEVEL = 1 + len(LEVEL_PRICES)
@@ -294,8 +296,13 @@ class Railway:
 
     def engines(self) -> list[str]:
         """The engines the player can buy now: those whose supply tile has reached its level
-        (engine_open), but not those a newer one of their line has replaced (Engine.replaces)."""
-        return list(_newest(tuple(name for name in ENGINES if self.engine_open(name))))
+        (engine_open)."""
+        return [name for name in ENGINES if self.engine_open(name)]
+
+    def newest_engines(self) -> list[str]:
+        """Of the engines the player can buy, the NEWEST_SHOWN newest of each line on each kind
+        of track (Engine.outdates), which the player is shown first."""
+        return list(_newest(tuple(self.engines())))
 
     def engine_open(self, name: str) -> bool:
         """Whether an engine is on sale: once its supply tile has reached its level in the boards
@@ -341,12 +348,12 @@ class Railway:
         return train
 
     def engine_upgrades(self, train: Train) -> list[str]:
-        """The engines a train's engine can be swapped for: those on sale now of its line, newer
-        than it."""
+        """The engines a train's engine can be swapped for: the newest of its line (newest_engines)
+        that are newer than it."""
         engine = ENGINES[train.engine]
         return [
             name
-            for name in self.engines()
+            for name in self.newest_engines()
             if ENGINES[name].line == engine.line and ENGINES[name].opens[1] > engine.opens[1]
         ]
 
@@ -1607,11 +1614,11 @@ class Railway:
 
 @cache
 def _newest(opened: tuple[str, ...]) -> tuple[str, ...]:
-    """The engines none of the others replaces (Engine.replaces)."""
+    """The engines fewer than NEWEST_SHOWN of the others outdate."""
     return tuple(
         name
         for name in opened
-        if not any(ENGINES[newer].replaces(ENGINES[name]) for newer in opened)
+        if sum(ENGINES[newer].outdates(ENGINES[name]) for newer in opened) < NEWEST_SHOWN
     )
 
 

@@ -26,7 +26,6 @@ from railroads.sim.trains import (
     Engine,
     Kind,
     car_size,
-    successor,
 )
 from railroads.ui.engine_origins import origins
 from railroads.words import dollars, plural, tonnes_text
@@ -152,8 +151,6 @@ class GoodHelp:
 class EngineHelp:
     name: str
     engine: Engine
-    # The engine that ends its sale, if one does.
-    replaced_by: str | None
     # The supply tile and level that open it for sale, in words.
     opened_by: str
     # The real engines it is drawn after, as names and Wikipedia links.
@@ -238,12 +235,10 @@ def engine_help() -> tuple[EngineHelp, ...]:
     """Every engine in the order the supply levels open them; worked out once."""
     rows = []
     for name, engine in sorted(ENGINES.items(), key=lambda item: item[1].opens[1]):
-        newer = successor(name)
         rows.append(
             EngineHelp(
                 name,
                 engine,
-                ENGINES[newer].title if newer else None,
                 opened_by(name),
                 origins(name),
             )
