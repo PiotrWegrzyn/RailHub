@@ -125,16 +125,25 @@ def _row(
         at += thing.size[0] + 1 + spare
 
 
-def picture(m: Model, thing: Thing, at: tuple[float, float], v: float, most: float = 99) -> None:
+def picture(
+    m: Model,
+    thing: Thing,
+    at: tuple[float, float],
+    v: float,
+    most: float = 99,
+    size: int = 1,
+) -> None:
     """A thing drawn on both sides `v` out with its lower back corner `at`, (u, z), read from
-    each side the same way, its top cut off over `most` rows."""
+    each side the same way, its top cut off over `most` rows, each dot `size` pixels."""
     (u, low), tall = on_dots(*at, v), thing.size[1]
+    wide, high = DOT[0] * size, DOT[1] * size
+    along, up = DOT[0] * (size - 1) + 0.0004, DOT[1] * (size - 1) + 0.0004
     for c0, c1, top, r1, letter in patches(thing.drawing):
         r0 = max(top, math.ceil(tall - most))
         if r0 > r1:
             continue
-        a, b = u + c0 * DOT[0], u + c1 * DOT[0] + 0.0004
-        c, d = low + (tall - 1 - r1) * DOT[1], low + (tall - 1 - r0) * DOT[1] + 0.0004
+        a, b = u + c0 * wide, u + c1 * wide + along
+        c, d = low + (tall - 1 - r1) * high, low + (tall - 1 - r0) * high + up
         for out in (1.0, -1.0):
             span = (a, b) if out > 0 else (-b, -a)
             on_side(m, span, (c, d), out * v, out, thing.tints[letter])

@@ -16,15 +16,15 @@ import math
 from collections.abc import Callable
 
 from railroads.sim.goods import Good
-from railroads.sim.trains import SECTION_LENGTH, car_length, car_size
+from railroads.sim.trains import SECTION_LENGTH, VEHICLES, car_length, car_size
 from railroads.ui.pixel import train_parts as parts
 from railroads.ui.pixel.classic_carriages import classic_carriage, classic_dining
-from railroads.ui.pixel.classic_wagons import CLASSIC, classic_wagon
+from railroads.ui.pixel.classic_wagons import classic_wagon
 from railroads.ui.pixel.early_carriages import carriage, dining_carriage
 from railroads.ui.pixel.early_wagons import CARRIED, early_wagon
 from railroads.ui.pixel.models import RGB, Face, Model, keeping_fine, shade
 from railroads.ui.pixel.steel_carriages import steel_carriage, steel_dining
-from railroads.ui.pixel.steel_wagons import STEEL_GOODS, steel_wagon
+from railroads.ui.pixel.steel_wagons import steel_wagon
 from railroads.ui.pixel.wagon_eras import ERAS, FRAME, OLD_FRAME, ROOF_GREY, Era, half_of
 from railroads.ui.pixel.wagon_people import diners as _diners
 from railroads.ui.pixel.wagon_people import passengers as _passengers
@@ -200,22 +200,29 @@ def car_half(good: Good, generation: int) -> float:
 
 def car(good: Good, full: bool, generation: int) -> Model:
     """A car for a good, loaded or empty, of a generation of wagons, its body by what it carries."""
-    m = Model()
-    if generation <= 2 and good in SECTION_GOODS:
-        carriage(m, good, full, ERAS[generation])
-    elif generation <= 4 and good in SECTION_GOODS:
-        classic_carriage(m, good, full, ERAS[generation])
-    elif generation == 5 and good in SECTION_GOODS:
-        steel_carriage(m, good, full, ERAS[generation])
-    elif generation <= 2 and good in CARRIED:
-        early_wagon(m, good, full, ERAS[generation])
-    elif generation <= 4 and good in CLASSIC:
-        classic_wagon(m, good, full, ERAS[generation])
-    elif generation == 5 and good in STEEL_GOODS:
-        steel_wagon(m, good, full, ERAS[generation])
+    m, e = Model(), ERAS[generation]
+    if good in SECTION_GOODS:
+        build = (
+            carriage if generation <= 2 else classic_carriage if generation <= 4 else steel_carriage
+        )
     else:
-        _body_of(good)(m, good, full, ERAS[generation])
+        good = _carried(good, generation) if generation < 7 else good
+        build = (
+            early_wagon if generation <= 2 else classic_wagon if generation <= 4 else steel_wagon
+        )
+    if generation == 7:
+        build = _body_of(good)
+    build(m, good, full, e)
     return m
+
+
+def _carried(good: Good, generation: int) -> Good:
+    """What a wagon is drawn loaded with: the good itself, machinery for vehicles before the
+    generation they are first carried in, and crates for what never goes by train."""
+    first, _ = VEHICLES.get(good, (1, 0.0))
+    if generation < first:
+        return Good.MACHINERY
+    return good if good in CARRIED or good in VEHICLES else Good.GOODS
 
 
 # What a plane wagon may carry of the planes it holds, one or the other along a train.
@@ -225,7 +232,7 @@ PLANE_PARTS = ("fuselage", "engines", "wings")
 def plane_part(part: str, generation: int) -> Model:
     """A full plane wagon of a generation carrying one of PLANE_PARTS."""
     m = Model()
-    if generation == 5:
+    if 5 <= generation <= 6:
         steel_wagon(m, Good.PLANES, True, ERAS[generation], part)
     else:
         _plane_carrier(m, Good.PLANES, True, ERAS[generation], part)
@@ -244,7 +251,7 @@ def dining(generation: int) -> Model:
     if generation <= 4:
         classic_dining(m, e)
         return m
-    if generation == 5:
+    if generation <= 6:
         steel_dining(m, e)
         return m
     h = e.coach_half

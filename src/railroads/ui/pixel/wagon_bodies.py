@@ -36,6 +36,7 @@ BRIGHT_IRON: RGB = (146, 140, 132)
 BRASS: RGB = (206, 162, 70)
 CHALK: RGB = (206, 200, 184)
 STEEL_FRAME: RGB = (74, 70, 70)
+PRESSED: RGB = (116, 112, 110)
 
 # How far from the middle the wheels run, over the rails, and half how thick they are; and how
 # far within a wagon's sides its solebars stand, with room for the guards and boxes of its axles.
@@ -71,9 +72,12 @@ def chassis(
     axles: tuple[float, ...] | None = None,
     sunk: float = 0.0,
 ) -> None:
-    """A frame of timber, or from the fourth generation on of steel, on spoked wheels: solebars and
-    headstocks `sunk` under the floor, the wheels on the rails inside them, each axle in an iron
+    """A frame of timber, or from the fourth generation on of steel, on spoked wheels, or later on
+    bogies: solebars and headstocks `sunk` under the floor, the wheels on the rails inside them, each axle in an iron
     guard under a leaf spring, a hand brake along one side, buffers, hooks and a chain."""
+    if e.bogies:
+        frame_on_bogies(m, e, h, STEEL_FRAME, PRESSED)
+        return
     start = len(m.faces)
     steel = e.generation >= 4
     h, paint = h + e.less, STEEL_FRAME if steel else paint
@@ -92,7 +96,7 @@ def chassis(
             if e.spoked:
                 spoked_pair(m, u, r, spokes=5 if steel else 4)
             else:
-                disc_pair(m, u, r, (116, 112, 110))
+                disc_pair(m, u, r, PRESSED)
         for a, b in lengths(-h, h, 0.07):
             for out in (1.0, -1.0):
                 tint = shade(paint, 0.92 + 0.12 * roll(int(a * 1000), int(out)))
