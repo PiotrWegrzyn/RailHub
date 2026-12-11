@@ -609,7 +609,7 @@ def painted(m: Model, patches: list[Patch], wide: float, lift: float = 0.0006) -
     """Patches on both sides of a body `wide` out, the later over the earlier."""
     for k, (a, b, c, d, color) in enumerate(patches):
         for out in (1.0, -1.0):
-            on_side(m, (a, b), (c, d), out * (wide + lift + 0.00012 * k), out, color)
+            on_side(m, (a, b), (c, d), out * (wide + lift + 0.00012 * min(k, 20)), out, color)
 
 
 def canvas_roof(

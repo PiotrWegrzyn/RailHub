@@ -412,7 +412,7 @@ def _ribbon_coach(m: Model, full: bool, e: Era, paint: RGB, band: RGB, name: str
             lettering(m, text, (c, z0 + 0.0285), wide + 0.002, (70, 74, 82), bold=True)
     _ends(m, body, wide, (z0, top), bands)
     bellows(m, body, (z0 + 0.006, top + 0.006), 0.038)
-    arched_roof(m, body, wide - 0.001, (top, crown), roof, 0.2)
+    arched_roof(m, body, wide - 0.001, (top, crown), roof, 0.1)
     for u in (-body * 0.58, body * 0.58):
         block(
             m,
@@ -702,3 +702,158 @@ def steel_dining(m: Model, e: Era) -> None:
             sides=8,
             top=INSIDE,
         )
+
+
+# A maglev's sections ---------------------------------------------------------------------------
+
+# A maglev's own look, which the cars it pulls take on.
+MAGLEV_WHITE: RGB = (236, 241, 246)
+MAGLEV_TEAL: RGB = (0, 160, 170)
+MAGLEV_BAND: RGB = (38, 46, 60)
+LIT_WINDOW: RGB = (240, 212, 136)
+
+
+def maglev_section(
+    m: Model, good: Good | None, full: bool, half: float, wide: float, top: float
+) -> None:
+    """A car behind a maglev in the maglev's own look: a white body floating on a teal skirt over
+    its guideway, a ribbon of dark glass along it with windows lit for those in it, plug doors at
+    its ends; the mail's with an envelope and a wide door, and a dining section, `good` None, with
+    its tables laid."""
+    h, body, skirt, floor = half, half - 0.004, 0.06, 0.02
+    mail = good == Good.MAIL
+    accent = (138, 84, 170) if mail else (186, 108, 56) if good is None else MAGLEV_TEAL
+    band = (top - 0.084, top - 0.03)
+    lit = good is None or full
+    glass = LIT_WINDOW if lit else (74, 92, 112)
+    with m.coarse():
+        m.box((-h + 0.03, h - 0.03), (-0.07, 0.07), (0.0, 0.03), (44, 42, 46))
+        m.box((-h, h), (-wide, wide), (floor, skirt), MAGLEV_TEAL)
+        m.box((-h, h), (-wide, wide), (skirt, band[0]), MAGLEV_WHITE)
+        m.box(
+            (-h, h),
+            (-wide, wide),
+            (band[0], band[1]),
+            MAGLEV_BAND if mail or not lit else shade(LIT_WINDOW, 0.62),
+        )
+        m.box((-h, h), (-wide, wide), (band[1], top), MAGLEV_WHITE)
+        if mail:
+            m.box((-0.05, 0.05), (-wide - 0.001, wide + 0.001), (skirt + 0.01, band[1]), accent)
+        if good is None:
+            m.box(
+                (-h, h), (-wide - 0.001, wide + 0.001), (band[0] - 0.018, band[0] - 0.004), accent
+            )
+        m.box((-h, h), (-wide, wide), (top, top + 0.018), shade(MAGLEV_WHITE, 0.96))
+    if not keeping_fine():
+        return
+    for a, b in lengths(-h + 0.03, h - 0.03, 0.12):
+        block(m, (a, b), (-0.066, 0.066), (0.0, floor), (52, 50, 54))
+    end, count = 0.056, 7 if mail else 8
+    bays = [
+        (-body, -body + end),
+        *lengths(-body + end, body - end, 2 * (body - end) / count + 1e-6),
+        (body - end, body),
+    ]
+    light = (band[0] + 0.0062, band[1] - 0.0062)
+    seats = []
+    for k, (a, b) in enumerate(bays):
+        c, reach = (a + b) / 2, (b - a) / 2
+        for out in (1.0, -1.0):
+            on_side(m, (a, b), (floor, top), out * wide, out, MAGLEV_WHITE)
+        painted(
+            m,
+            [
+                (a, b, floor, skirt, MAGLEV_TEAL), (a, b, floor, floor + UP, shade(MAGLEV_TEAL, 0.55)),
+                (a, b, floor + 0.0165, floor + 0.0165 + HAIR, (150, 244, 246)), (a, b, skirt, skirt + HAIR, shade(MAGLEV_WHITE, 0.7)),
+                (a, a + HAIR, floor, skirt, shade(MAGLEV_TEAL, 0.7)), (a, b, band[0] - 0.0115, band[0] - 0.0115 + UP, accent),
+                (a, b, *band, MAGLEV_BAND), (a, b, band[0] + HAIR, band[0] + 2 * HAIR, shade(MAGLEV_BAND, 1.8)),
+            ],
+            wide,
+            0.0004,
+        )  # fmt: skip
+        if k in (0, len(bays) - 1):
+            _door(
+                m,
+                c,
+                (skirt + UP, band[1] + UP * 1.6),
+                light,
+                wide,
+                shade(MAGLEV_WHITE, 0.97),
+                glass,
+                0.003,
+            )
+            painted(
+                m, [(c - 0.0205, c + 0.0205, skirt + UP, skirt + UP * 2.4, accent)], wide, 0.0052
+            )
+            continue
+        if mail and k not in (1, len(bays) - 2):
+            continue
+        width = reach - 0.0042
+        painted(
+            m,
+            [
+                (c - width, c + width, *light, glass),
+                (
+                    c - width,
+                    c - width + ALONG * 2,
+                    light[1] - UP * 2,
+                    light[1],
+                    shade(glass, 1.3 if lit else 1.8),
+                ),
+            ],
+            wide,
+            0.003,
+        )
+        painted(m, [(c, c + HAIR, *light, shade(MAGLEV_BAND, 1.5))], wide, 0.0038)
+        seats += [((c - width, c - 0.001), light), ((c + 0.001, c + width), light)]
+    if good is None:
+        diners(m, seats, wide + 0.0026)
+        lettering(
+            m, "BISTRO", (0.0, (skirt + band[0]) / 2 - 0.006), wide + 0.003, accent, bold=True
+        )
+    elif mail:
+        _mail_door(m, 0.0, 0.048, (skirt + UP, band[1] + UP), wide + 0.002, accent, WHITE, full)
+        for u in ((bays[3][0] + bays[3][1]) / 2, (bays[5][0] + bays[5][1]) / 2):
+            _envelope(m, (u, (band[0] + band[1]) / 2 - 0.002), wide + 0.0016, accent)
+            lettering(
+                m, "MAIL", (u, (skirt + band[0]) / 2 - 0.006), wide + 0.003, accent, bold=True
+            )
+    else:
+        if full:
+            passengers(m, seats, wide + 0.0026)
+        lettering(
+            m, "MAGLEV", (0.0, (skirt + band[0]) / 2 - 0.006), wide + 0.003, MAGLEV_TEAL, bold=True
+        )
+    _ends(
+        m,
+        body,
+        wide,
+        (floor, top),
+        [
+            (floor, skirt, MAGLEV_TEAL),
+            (skirt, band[0], MAGLEV_WHITE),
+            (band[0], band[1], MAGLEV_WHITE),
+            (band[1], top, MAGLEV_WHITE),
+        ],
+    )
+    bellows(m, body, (skirt, top + 0.002), 0.046)
+    arched_roof(m, body, wide - 0.002, (top, top + 0.021), shade(MAGLEV_WHITE, 0.97), 0.1)
+    for u in (-body * 0.5, body * 0.5):
+        block(
+            m,
+            (u - 0.085, u + 0.085),
+            (-0.04, 0.04),
+            (top + 0.015, top + 0.0265),
+            shade(MAGLEV_WHITE, 0.78),
+            shade(MAGLEV_WHITE, 0.94),
+            tile=0.045,
+        )
+        for c in (u - 0.048, u, u + 0.048):
+            for v in (-0.02, 0.0, 0.02):
+                flat(
+                    m,
+                    (c - 0.017, c + 0.017),
+                    (v - 0.0062, v + 0.0062),
+                    top + 0.0269,
+                    (112, 124, 134),
+                )

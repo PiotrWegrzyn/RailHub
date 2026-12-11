@@ -21,14 +21,14 @@ from railroads.ui.pixel.classic_wagons import (
     COVERED,
     MINERALS,
     STRONG,
-    _cask_wagon,
-    _stock_van,
-    _strong_van,
-    _vat_wagon,
     big_letters,
+    cask_wagon,
     doorway,
+    stock_van,
+    strong_van,
+    vat_wagon,
 )
-from railroads.ui.pixel.early_wagons import CARRIED, STAKED, stake_wagon
+from railroads.ui.pixel.early_wagons import STAKED, stake_wagon
 from railroads.ui.pixel.models import RGB, Model, Vec3, keeping_fine, shade
 from railroads.ui.pixel.steel_parts import (
     ALONG,
@@ -111,9 +111,6 @@ TANKS: dict[Good, tuple[RGB, RGB, RGB]] = {
     Good.SOY_SAUCE: ((132, 84, 62), (186, 50, 42), (250, 226, 170)),
 }
 
-# All that goes by these wagons.
-STEEL_GOODS = CARRIED | VEHICLES
-
 # Half how wide a steel van's door opens.
 DOOR = 0.08
 
@@ -134,7 +131,7 @@ def _builder(good: Good, e: Era) -> Builder:
         return special
     for goods, build in (
         (MINERALS, _mineral_wagon), (TANKS, _tank_wagon), (BULK, _covered_hopper), (COVERED, _steel_van), (COLD | FRUIT, _cold_van),
-        (STRONG, _strong_van), (HERDS, _stock_van), (STAKED, stake_wagon),
+        (STRONG, strong_van), (HERDS, stock_van), (STAKED, stake_wagon),
     ):  # fmt: skip
         if good in goods:
             return build
@@ -732,14 +729,10 @@ def _container_wagon(m: Model, good: Good, full: bool, e: Era, paint: RGB) -> No
             _side_beam(m, h, wide, z, paint, sign_of(good))
         else:
             low_edge(m, h, wide, z, shade(paint, 0.9))
-        steel_floor(
-            m,
-            h - 0.001,
-            wide - 0.004,
-            z - 0.0005,
-            (120, 96, 74) if e.generation == 5 else (92, 92, 94),
-        )
-        for u in (-h * 0.9, -h * 0.08, h * 0.08, h * 0.9):
+        if not full:
+            planks = (120, 96, 74) if e.generation == 5 else (92, 92, 94)
+            steel_floor(m, h - 0.001, wide - 0.004, z - 0.0005, planks)
+        for u in () if full else (-h * 0.9, -h * 0.08, h * 0.08, h * 0.9):
             for v in (-wide + 0.012, wide - 0.012):
                 block(
                     m,
@@ -1004,42 +997,31 @@ def _end_platforms(m: Model, h: float, wide: float, floor: float, top: float) ->
 def _hopper_rim(
     m: Model, lean: float, wide: float, z: tuple[float, float], body: RGB, full: bool
 ) -> None:
-    """The edge round an open hopper, and its inside, polished by its loads, sloping into the dark."""
+    """The edge round an open hopper, and its inside, polished by its loads, its floor sloping down
+    from both ends into the dark."""
     z0, top = z
     inner, inside = wide - 0.0055, mixed(shade(body, 0.74), (150, 110, 86), 0.4)
     for a, b in lengths(-lean, lean, 0.07):
+        far = min(1.0, abs(a + b) / 2 / lean)
+        floor = z0 + 0.004 + 0.05 * far**2
         for out in (1.0, -1.0):
-            flat(
-                m, (a, b), tuple(sorted((out * inner, out * wide))), top + 0.0002, shade(body, 1.34)
-            )
+            edge = tuple(sorted((out * inner, out * wide)))
+            flat(m, (a, b), edge, top + 0.0002, shade(body, 1.34))
             if not full:
-                on_side(
-                    m,
-                    (a, b),
-                    (z0, top),
-                    out * inner,
-                    -out,
-                    shade(inside, 0.9 + 0.2 * roll(int(a * 997), int(out))),
-                )
+                worn = shade(inside, 0.9 + 0.2 * roll(int(a * 997), int(out)))
+                on_side(m, (a, b), (floor, top), out * inner, -out, worn)
         for side in ((-inner, 0.0), (0.0, inner)):
             if full:
                 flat(m, (a, b), side, top - 0.003, (46, 40, 36))
             else:
-                far = min(1.0, abs(a + b) / 2 / lean)
-                flat(m, (a, b), side, z0 + 0.004 + 0.05 * far**2, shade(inside, 0.5 + 0.5 * far))
+                flat(m, (a, b), side, floor, shade(inside, 0.5 + 0.5 * far))
     for out in (1.0, -1.0):
         end = out * lean
-        flat(
-            m,
-            tuple(sorted((end, end - out * 0.0055))),
-            (-wide, wide),
-            top + 0.0004,
-            shade(body, 1.34),
-        )
+        rim = tuple(sorted((end, end - out * 0.0055)))
+        flat(m, rim, (-wide, wide), top + 0.0004, shade(body, 1.34))
         if not full:
-            on_end(
-                m, end - out * 0.0055, (-inner, inner), (z0 + 0.04, top), -out, shade(inside, 0.96)
-            )
+            back = end - out * 0.0055
+            on_end(m, back, (-inner, inner), (z0 + 0.054, top), -out, shade(inside, 0.96))
 
 
 def _side_beam(m: Model, h: float, wide: float, z: float, body: RGB, sign: Sign) -> None:
@@ -1542,9 +1524,9 @@ LATER: dict[Good, Builder] = {
 }
 SPECIAL: dict[int, dict[Good, Builder]] = {
     5: {
-        Good.WINE: _cask_wagon,
-        Good.MISO: _vat_wagon,
-        Good.SOY_SAUCE: _vat_wagon,
+        Good.WINE: cask_wagon,
+        Good.MISO: vat_wagon,
+        Good.SOY_SAUCE: vat_wagon,
         Good.FURNITURE: _container_wagon,
         Good.LUXURIES: _container_wagon,
         Good.PORCELAIN: _container_wagon,
