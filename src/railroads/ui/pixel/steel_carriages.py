@@ -241,7 +241,7 @@ def _crimson(m: Model, full: bool, e: Era) -> None:
         )
     _ends(m, body, wide, (z0, top), bands)
     bellows(m, body, (z0 + 0.004, top + 0.004))
-    arched_roof(m, body, wide - 0.001, (top, crown), roof, 0.12)
+    arched_roof(m, body, wide - 0.001, (top, crown), roof, 0.07)
     _roof_vents(m, [body * s for s in (-0.8, -0.48, -0.16, 0.16, 0.48, 0.8)], crown, roof)
 
 
@@ -320,7 +320,7 @@ def _silver(m: Model, full: bool, e: Era) -> None:
         lettering(m, text, (c, z0 + 0.031), wide + 0.0028, WHITE)
     _ends(m, body, wide, (z0, top), bands)
     bellows(m, body, (z0 + 0.004, top + 0.006))
-    arched_roof(m, body, wide - 0.001, (top, crown), roof, 0.14)
+    arched_roof(m, body, wide - 0.001, (top, crown), roof, 0.07)
     for a, b in lengths(-body * 0.62, body * 0.62, 0.07):
         block(
             m,
@@ -412,7 +412,7 @@ def _ribbon_coach(m: Model, full: bool, e: Era, paint: RGB, band: RGB, name: str
             lettering(m, text, (c, z0 + 0.0285), wide + 0.002, (70, 74, 82), bold=True)
     _ends(m, body, wide, (z0, top), bands)
     bellows(m, body, (z0 + 0.006, top + 0.006), 0.038)
-    arched_roof(m, body, wide - 0.001, (top, crown), roof, 0.1)
+    arched_roof(m, body, wide - 0.001, (top, crown), roof, 0.07)
     for u in (-body * 0.58, body * 0.58):
         block(
             m,
@@ -521,7 +521,7 @@ def _mail(m: Model, full: bool, e: Era) -> None:
                 )
     _ends(m, body, wide, (z0, top), bands)
     bellows(m, body, (z0 + 0.004, top + 0.004))
-    arched_roof(m, body, wide - 0.001, (top, crown), roof, 0.14)
+    arched_roof(m, body, wide - 0.001, (top, crown), roof, 0.07)
     _roof_vents(m, [body * s for s in (-0.7, -0.35, 0.0, 0.35, 0.7)], crown, roof)
 
 
@@ -691,7 +691,7 @@ def steel_dining(m: Model, e: Era) -> None:
             lettering(m, text, (c, z0 + 0.029), wide + 0.0024, GILT, block=True, only=out)
     _ends(m, body, wide, (z0, top), bands)
     bellows(m, body, (z0 + 0.004, top + 0.004))
-    arched_roof(m, body, wide - 0.001, (top, crown), roof, 0.13)
+    arched_roof(m, body, wide - 0.001, (top, crown), roof, 0.07)
     _roof_vents(m, [body * s for s in (-0.2, 0.15, 0.5, 0.85)], crown, roof)
     for u in (bays[0][0] + 0.05, bays[1][1] - 0.04):
         turned(

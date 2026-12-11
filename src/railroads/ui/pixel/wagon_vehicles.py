@@ -484,7 +484,7 @@ def armour(m: Model, u: float, z: float, color: RGB, age: int) -> None:
         for (a0, b0), (a1, b1) in itertools.pairwise([*track[2:], track[0]]):
             size = math.hypot(a1 - a0, b1 - b0)
             nu, nz = (b1 - b0) / size, -(a1 - a0) / size
-            if nz < -0.5:
+            if abs(nz) > 0.95:
                 continue
             for p in range(3):
                 c0, c1 = a0 + (a1 - a0) * p / 3, a0 + (a1 - a0) * (p + 1) / 3

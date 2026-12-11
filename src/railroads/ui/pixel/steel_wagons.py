@@ -174,7 +174,7 @@ def _mineral_wagon(m: Model, good: Good, full: bool, e: Era, paint: RGB) -> None
                 WHITE,
             )
         sign = sign_of(good)
-        reaches = spread(sign.name, h - 0.071, (door - ALONG, h / 3 + 0.005))
+        reaches = spread(sign.name, h - 0.071, ((door - ALONG, h / 3 + 0.005),))
         big_letters(m, sign, reaches, (z0 + top) / 2 + 0.0005, wide + 0.0028)
         data_panel(m, number_of(good, 3), (-h + 0.036, z0 + 0.0215), wide, body)
     if full:
@@ -472,14 +472,9 @@ def _covered_hopper(m: Model, good: Good, full: bool, e: Era, paint: RGB) -> Non
         return
     for u in (-h + 0.005, h - 0.005):
         for v in (-wide + 0.008, wide - 0.008):
-            block(
-                m,
-                (u - 0.003, u + 0.003),
-                (v - 0.003, v + 0.003),
-                (e.floor - 0.002, top - 0.004),
-                IRONWORK,
-                BRIGHT_IRON,
-            )
+            for z in ((e.floor - 0.002, waist), (waist, top - 0.002)):
+                post = (u - 0.003, u + 0.003), (v - 0.003, v + 0.003)
+                block(m, *post, z, IRONWORK, BRIGHT_IRON)
     for a, b in ((-h, -h + 0.04), (-h + 0.04, -h + 0.075), (h - 0.075, h - 0.04), (h - 0.04, h)):
         for side in ((-wide + 0.006, 0.0), (0.0, wide - 0.006)):
             flat(m, (a, b), side, e.floor + 0.0005, shade(STEEL_FRAME, 1.1))
@@ -529,12 +524,17 @@ def _dark_or_light(color: RGB) -> RGB:
 
 
 def _hopper_shell(
-    m: Model, ends: tuple[float, float], z: tuple[float, float, float], wide: float, body: RGB
+    m: Model,
+    ends: tuple[float, float],
+    z: tuple[float, float, float],
+    wide: float,
+    body: RGB,
+    bays: int = 3,
 ) -> None:
     """A hopper's two sides, upright down to their waist and sloping in at both ends under it to the
     chutes, ribbed, with the slopes at its ends."""
     (lean, foot), (low, waist, top) = ends, z
-    for a, b in lengths(-lean, lean, 2 * lean / 3 + 1e-6):
+    for a, b in lengths(-lean, lean, 2 * lean / bays + 1e-6):
         steel_side(m, (a, b), (waist, top), wide, body, 0.05, 0.6)
     inner, chin = foot + 0.02, low + 0.016
     for out in (1.0, -1.0):
@@ -553,9 +553,12 @@ def _hopper_shell(
             on_side(m, (u, u + HAIR), (reach, waist), out * (wide + 0.0006), out, shade(body, 1.2))
     for out in (1.0, -1.0):
         end = out * lean
-        on_end(m, end, (-wide, wide), (waist, top), out, shade(body, 0.96))
+        edge = wide - 0.016
+        for part in ((-wide, -edge), (-edge, edge), (edge, wide)):
+            on_end(m, end, part, (waist, top), out, shade(body, 0.96))
         for v in (-wide, -wide * 0.34, wide * 0.34 - 0.004, wide - 0.004):
-            on_end(m, end + out * 0.0005, (v, v + 0.004), (waist, top), out, shade(body, 1.2))
+            rib = (waist, top - 0.012)
+            on_end(m, end + out * 0.0005, (v, v + 0.004), rib, out, shade(body, 1.2))
         slope: list[Vec3] = [
             (end, -wide, waist),
             (end, wide, waist),
@@ -658,11 +661,13 @@ def _tank_wagon(m: Model, good: Good, full: bool, e: Era, paint: RGB) -> None:
         return
     low_edge(m, h, wide, z + 0.0012, shade(STEEL_FRAME, 1.1))
     steel_floor(m, h - 0.001, wide - 0.004, z + 0.0012, (96, 92, 90))
-    cut = half - 0.045
-    profile = [(r * 0.62, -half), (r * 0.92, -half + 0.008), (r, -half + 0.02), (r, -cut - 0.0012), (r, -cut + 0.0012), (r, -belt), (r, belt),
-               (r, cut - 0.0012), (r, cut + 0.0012), (r, half - 0.02), (r * 0.92, half - 0.008), (r * 0.62, half)]  # fmt: skip
+    cut, by_ladder = half - 0.045, belt + 0.04
+    front = [(r, belt), (r, by_ladder), (r, cut - 0.0012), (r, cut + 0.0012), (r, half - 0.02),
+             (r * 0.92, half - 0.008), (r * 0.62, half)]  # fmt: skip
+    profile = [*((wide_, -u) for wide_, u in reversed(front)), *front]
     seam, cap = shade(shell, 0.74), shade(shell, 1.05)
-    bands = (cap, cap, shell, seam, shell, band, shell, seam, shell, cap, cap)
+    tints = (shell, shell, seam, shell, cap, cap)
+    bands = (*reversed(tints), band, *tints)
     near = r * drum(m, (0.0, 0.0, middle), profile, bands, shade(shell, 0.96))
     lettering(m, sign.name, (0.0, middle), near + 0.001, ink, bold=True)
     for u in (-half + 0.05, half - 0.05, -belt - 0.02, belt + 0.02):
@@ -951,19 +956,21 @@ def _open_hopper(m: Model, good: Good, full: bool, e: Era, paint: RGB) -> None:
                 (70, 58, 50),
             )
     if keeping_fine():
-        _end_platforms(m, h, wide, e.floor, top)
-        _hopper_shell(m, (lean, foot), (low, waist, top), wide, body)
+        _end_platforms(m, h, wide, (e.floor, waist, top))
+        _hopper_shell(m, (lean, foot), (low, waist, top), wide, body, 6)
         _hopper_rim(m, lean, wide, (waist, top), body, full)
         size = 3 if len(sign.name) < 6 else 2
-        reaches = spread(sign.name, lean - 0.015, (lean / 3 - 0.005, lean / 3 + 0.005), size)
+        seams = tuple((lean * k / 3 - 0.005, lean * k / 3 + 0.005) for k in (1, 2))
+        reaches = spread(sign.name, lean - 0.015, seams, size)
         big_letters(m, sign, reaches, (waist + top) / 2 + 0.003, wide + 0.003, size)
         data_panel(m, number_of(good), (0.0, waist - 0.017), wide - 0.002, body)
     if full:
         loaded(m, good, Bed(lean - 0.0115, wide - 0.0075, top - 0.0015))
 
 
-def _end_platforms(m: Model, h: float, wide: float, floor: float, top: float) -> None:
+def _end_platforms(m: Model, h: float, wide: float, z: tuple[float, float, float]) -> None:
     """The open ends over a hopper's bogies: a platform, posts up to the body and a handrail."""
+    floor, waist, top = z
     for out in (1.0, -1.0):
         for a, b in ((0.0, 0.045), (0.045, 0.09), (0.09, 0.15)):
             u = tuple(sorted((out * (h - a), out * (h - b))))
@@ -971,9 +978,8 @@ def _end_platforms(m: Model, h: float, wide: float, floor: float, top: float) ->
                 flat(m, u, side, floor + 0.0005, shade(STEEL_FRAME, 1.15))
         for v in (-wide + 0.008, wide - 0.008):
             post = tuple(sorted((out * (h - 0.004), out * (h - 0.009))))
-            block(
-                m, post, (v - 0.003, v + 0.003), (floor - 0.002, top - 0.008), IRONWORK, BRIGHT_IRON
-            )
+            for piece in ((floor - 0.002, waist), (waist, top - 0.002)):
+                block(m, post, (v - 0.003, v + 0.003), piece, IRONWORK, BRIGHT_IRON)
 
 
 def _hopper_rim(
