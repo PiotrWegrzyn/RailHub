@@ -279,6 +279,13 @@ def test_looks_are_drawn_ahead_only_while_there_is_time() -> None:
     }
 
 
+@pytest.mark.parametrize("look", [(Look.UNIT, "kiha40", 3), (Look.UNIT, "kiha40", "cream", 3)])
+def test_a_further_section_of_an_engine_is_of_no_generation_of_wagons(look: object) -> None:
+    generation = generation_of(look)
+
+    assert generation is None
+
+
 def test_the_cars_of_a_generation_of_wagons_are_drawn_ahead_once_one_of_them_is_wanted() -> None:
     key = tuple(float(v) for v in projection().matrix.ravel())
     grown = GrownTrainSprites(key, [(Good.COAL, True, 3)])
