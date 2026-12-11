@@ -12,6 +12,7 @@ Freight remembers where it came from as parcels: how much from each station."""
 
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from functools import cache
 from types import MappingProxyType
 from typing import TYPE_CHECKING
 
@@ -247,6 +248,7 @@ GOOD_KG: Mapping[Good, float] = MappingProxyType(
 )
 
 
+@cache
 def car_size(good: Good, generation: int = BASE_GENERATION) -> float:
     """How much of a good one car of a generation carries;
     no VEHICLES before the generation they are first carried in."""

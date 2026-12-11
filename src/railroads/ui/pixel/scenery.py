@@ -443,6 +443,7 @@ class Scenery:
         xs.append(x)
         ys.append(y)
         sprites.append(np.full(len(x), sheet.index("flying_saucer")))
+        yield
         stations = constructions.every_station_cell()
         station_from = sum(len(x) for x in xs)
         if stations:
@@ -574,7 +575,9 @@ class Scenery:
         if elevation is not None and px.size:
             x, y = projection.to_plane(level_x, level_y)
             lift = np.rint(elevation.lift(x, y)).astype(np.int64)
+            yield
         order = np.lexsort((px, py, np.round(depth, 6)))
+        yield
         rows, cols = grid.cell_at(*projection.to_plane(level_x, level_y))
         behind = _peaks_before(tile_map, np.asarray(rows), np.asarray(cols))
         return cls(
@@ -638,7 +641,7 @@ def _fences_steps(
     orders it with the rest of its cell, and where that middle is, which the ground under it is
     lifted by, so the fences of a cell on a slope lie level and still meet."""
     grid = constructions.tile_map.grid
-    placed: list[tuple[int, int, str, float, float]] = []
+    placed: list[tuple[int, int, int, float, float]] = []
     if isinstance(grid, HexGrid):
         land = (constructions.tile_map.terrain == Terrain.LAND).tolist()
         stations = set(constructions.every_station_cell())
@@ -648,33 +651,57 @@ def _fences_steps(
         cols = np.array([cell[1] for cell, _ in standing], dtype=np.int64)
         middle_x, middle_y = projection.to_pixels(*grid.center(rows, cols))
         nearest = zip(np.rint(middle_x).tolist(), np.rint(middle_y).tolist(), strict=True)
-        known = _FENCED.setdefault(constructions, {})
-        looks = (projection.matrix.tobytes(), projection.origin, id(constructions.tile_map))
+        looks = (
+            (projection.matrix.tobytes(), projection.origin),
+            id(constructions.tile_map),
+            id(sheet),
+        )
+        before, version, known = _FENCED.get(constructions, (None, -1, {}))
+        changed = constructions.changed_since(version) if before == looks else None
+        if changed is None:
+            known = {}
+        # An engine shed's fence opens for its lead, which runs to track that may have changed in
+        # another cell.
+        for cell in (*(changed or ()), *constructions.every_shed_cell()):
+            known.pop(cell, None)
+        version = constructions.version
         fenced = 0
         for (cell, built), (px, py) in zip(standing, nearest, strict=True):
-            if cell in stations:
-                continue
-            leads = tuple(lead_end(constructions, cell) for one in built if isinstance(one, Annex))
-            key = (looks, tuple(built), leads)
-            entry = known.get(cell)
-            if entry is None or entry[0] != key:
-                fences = _cell_fences(constructions, land, cell, built, leads, (px, py))
-                entry = known[cell] = (key, fences)
+            fences = known.get(cell)
+            if fences is None:
+                if cell in stations:
+                    continue
+                leads = tuple(
+                    lead_end(constructions, cell) for one in built if isinstance(one, Annex)
+                )
+                fences = known[cell] = [
+                    (x, y, sheet.index(name), cx, cy)
+                    for x, y, name, cx, cy in _cell_fences(
+                        constructions, land, cell, built, leads, (px, py)
+                    )
+                ]
                 fenced += 1
                 if fenced % FENCED_STEP == 0:
                     yield
-            placed += entry[1]
-    x, y, names, centre_x, centre_y = zip(*placed, strict=True) if placed else ((),) * 5
-    level = projection.to_pixels(
-        np.array(centre_x, dtype=np.float64), np.array(centre_y, dtype=np.float64)
+            placed += fences
+        _FENCED[constructions] = (looks, version, known)
+        yield
+    x, y, sprites, centre_x, centre_y = np.array(placed, dtype=np.float64).reshape(-1, 5).T
+    level = projection.to_pixels(centre_x, centre_y)
+    return (
+        x.astype(np.int64),
+        y.astype(np.int64),
+        sprites.astype(np.int64),
+        level[1],
+        level,
     )
-    sprites = np.array([sheet.index(name) for name in names], dtype=np.int64)
-    return np.array(x, dtype=np.int64), np.array(y, dtype=np.int64), sprites, level[1], level
 
 
-# The fences _cell_fences put up in each cell, for each Constructions, with what they were worked
-# out from.
-_FENCED: weakref.WeakKeyDictionary[Constructions, dict[Cell, tuple]] = weakref.WeakKeyDictionary()
+# The fences _cell_fences put up in each cell, with their sprites' places in the sheet, for each
+# Constructions, with the look of the map and the version of what was built they are of.
+_FENCED: weakref.WeakKeyDictionary[
+    Constructions, tuple[tuple | None, int, dict[Cell, list[tuple[int, int, int, float, float]]]]
+] = weakref.WeakKeyDictionary()
 
 
 def _cell_fences(
@@ -774,33 +801,71 @@ def _kerbside(
     round it changes; cars and cabs face the way the traffic on their side goes. Where each
     stands in art pixels, its sprite, and how far down the picture it stands, which orders it
     between the cells either side of its road."""
+    paved = np.zeros((0, 5)) if roads is None else roads[:, :5]
+    paved = paved[(paved[:, 4] == PAVED) | (paved[:, 4] == STREET)]
+    known = _KERBS.of(tile_map, sheet, projection)
+    wanted: list[_Road] = [(x0, y0, x1, y1, kind) for x0, y0, x1, y1, kind in paved.tolist()]
+    if new := [road for road in wanted if road not in known]:
+        _line(new, known, tile_map, projection, sheet)
+    placed = [thing for road in wanted for thing in known[road]]
+    px, py, sprites = np.array(placed, dtype=np.int64).reshape(-1, 3).T
+    return px, py, sprites, py.astype(np.float64)
+
+
+def _line(
+    roads: list[_Road],
+    known: dict[_Road, list[tuple[int, int, int]]],
+    tile_map: TileMap,
+    projection: PixelProjection,
+    sheet: SpriteSheet,
+) -> None:
+    """Puts what stands along each of these streets and asphalt roads (_kerbs) into `known`:
+    the art pixel each thing stands on (_snapped) and its sprite, those on land alone."""
     places: list[tuple[float, float, float, float, float, float, float]] = []
     names: list[str] = []
-    if len(_KERBS) > KERBS_KEPT:
-        _KERBS.clear()
-    for x0, y0, x1, y1, kind, *_ in [] if roads is None else roads.tolist():
-        if kind not in (PAVED, STREET):
-            continue
-        road = (x0, y0, x1, y1, kind)
-        found = _KERBS.get(road)
-        if found is None:
-            found = _KERBS[road] = _kerbs(*road)
-        places += found[0]
-        names += found[1]
+    owners: list[_Road] = []
+    for road in roads:
+        known[road] = []
+        stands, looks = _kerbs(*road)
+        places += stands
+        names += looks
+        owners += [road] * len(looks)
     px, py, miss = _snapped(np.array(places, dtype=np.float64).reshape(-1, 7), projection)
     x, y = projection.to_plane(px, py)
     rows, cols = tile_map.grid.cell_on_map(x, y)
     kept = (tile_map.terrain[rows, cols] == Terrain.LAND) & (miss * ROAD_METRES <= SNAP_MISS)
-    sprites = np.array([sheet.index(name) for name in names], dtype=np.int64)[kept]
-    return px[kept].astype(np.int64), py[kept].astype(np.int64), sprites, py[kept]
+    across, down = px.astype(np.int64).tolist(), py.astype(np.int64).tolist()
+    for at in np.flatnonzero(kept).tolist():
+        known[owners[at]].append((across[at], down[at], sheet.index(names[at])))
 
 
-# What stands along each street and asphalt road (_kerbs), by where it runs and its surface, for
-# up to KERBS_KEPT roads.
-_KERBS: dict[
-    tuple[float, float, float, float, float],
-    tuple[list[tuple[float, float, float, float, float, float, float]], list[str]],
-] = {}
+# A street or asphalt road, as its row in the road table: where it starts and ends and what it is
+# surfaced with.
+type _Road = tuple[float, float, float, float, float]
+
+
+class _Kerbs:
+    """What stands along each street and asphalt road (_line) of the map last asked about, for
+    up to KERBS_KEPT roads."""
+
+    def __init__(self) -> None:
+        self._look: tuple[object, ...] = ()
+        self._known: dict[_Road, list[tuple[int, int, int]]] = {}
+
+    def of(
+        self, tile_map: TileMap, sheet: SpriteSheet, projection: PixelProjection
+    ) -> dict[_Road, list[tuple[int, int, int]]]:
+        look = (tile_map, sheet, projection.matrix.tobytes(), projection.origin)
+        same = len(self._look) == len(look) and all(
+            old is new or (index > 1 and old == new)
+            for index, (old, new) in enumerate(zip(self._look, look, strict=True))
+        )
+        if not same or len(self._known) > KERBS_KEPT:
+            self._look, self._known = look, {}
+        return self._known
+
+
+_KERBS = _Kerbs()
 KERBS_KEPT = 200_000
 
 

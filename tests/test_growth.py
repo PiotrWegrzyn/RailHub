@@ -46,6 +46,7 @@ from railroads.sim.ladders import (
 from railroads.sim.ownership import SHARES
 from railroads.sim.points import Points
 from railroads.sim.room import SPILL_STEPS
+from railroads.sim.steps import finish
 from railroads.sim.surroundings import Land
 from railroads.sim.tilemap import Relief, Temperature, Terrain, TileMap, Vegetation
 from railroads.sim.trade import Trade
@@ -417,7 +418,7 @@ def test_a_served_factory_breeds_by_its_own_kind_and_a_tenth_as_much_by_industry
     breeding = breeding_of(FACTORIES, growth.rule.points)
     points, value = growth.rule.points[BuildingKind.FACTORY]
 
-    growth._count_served(industry_trade(tile_map, (5, 5)))
+    finish(growth._count_served(industry_trade(tile_map, (5, 5))))
 
     steel = industry * growth.rule.points[BuildingKind.STEEL_MILL][1]
     drawing = people + value + steel
@@ -692,7 +693,7 @@ def test_served_buildings_add_their_points_by_the_square_of_how_served_to_their_
     neighbour = tile_map.grid.neighbours(5, 5)[0]
     neighbour_before = growth.chances(TOWNS)[neighbour]
 
-    growth._count_served(houses_trade(tile_map, (5, 5), got, 2.0))
+    finish(growth._count_served(houses_trade(tile_map, (5, 5), got, 2.0)))
 
     chances = growth.chances(TOWNS)
     base = CHANCE_UNIT * TOWNS.base
@@ -708,9 +709,9 @@ def test_the_served_bonus_goes_once_a_cell_is_no_longer_served() -> None:
     build(constructions, (5, 5), BuildingKind.HOUSE, 4)
     growth = Growth(constructions, NO_TRADE)
     unserved = growth.chances(TOWNS)[5, 5]
-    growth._count_served(houses_trade(tile_map, (5, 5), 2.0, 2.0))
+    finish(growth._count_served(houses_trade(tile_map, (5, 5), 2.0, 2.0)))
 
-    growth._count_served(houses_trade(tile_map, (5, 5), 0.0, 2.0))
+    finish(growth._count_served(houses_trade(tile_map, (5, 5), 0.0, 2.0)))
 
     assert growth.chances(TOWNS)[5, 5] == pytest.approx(unserved)
 
@@ -725,7 +726,7 @@ def test_a_served_house_breeds_faster_the_more_people_live_around_it(around: int
         build(constructions, neighbour, BuildingKind.HOUSE, around)
     growth = Growth(constructions, NO_TRADE)
 
-    growth._count_served(houses_trade(tile_map, (5, 5), 2.0, 2.0))
+    finish(growth._count_served(houses_trade(tile_map, (5, 5), 2.0, 2.0)))
 
     base = CHANCE_UNIT * TOWNS.base
     people = DRAWN_BY[Points.POPULATION][Points.POPULATION]
@@ -932,7 +933,7 @@ def test_a_served_sawmill_breeds_sawmills_and_no_works_that_merge() -> None:
     one = {BuildingKind.SAWMILL: np.ones(1)}
     nothing = {BuildingKind.SAWMILL: np.zeros(1)}
 
-    growth._count_served(Trade(cells, one, one, nothing, nothing))
+    finish(growth._count_served(Trade(cells, one, one, nothing, nothing)))
 
     sawmill, other = (
         growth.chances(ladder)[5, 5] - before

@@ -106,7 +106,7 @@ from railroads.sim.yearly import (
 )
 
 # About how long a month's trade works before it pauses for the next frame.
-STEP_SECONDS = 0.008
+STEP_SECONDS = 0.004
 
 # Every good and where it stands among them, for what the stations hold, a row per good.
 GOODS = tuple(Good)
@@ -459,6 +459,7 @@ class MonthOfTrade:
         for good in Good:
             self._gather_owned(good)
         self._gather()
+        yield
         return (yield from self._settle())
 
     def _wants(self, need: Need) -> dict[BuildingKind, FloatArray]:
@@ -1037,7 +1038,7 @@ class MonthOfTrade:
 
     def _settle(self) -> Steps[Trade]:
         """Counts what every building got and gave, uses up the inputs of what the processors
-        made, and keeps their stockpiles for next month, pausing once between."""
+        made, and keeps their stockpiles for next month, pausing between."""
         got = {k: self.zero.copy() for k in self.count}
         needed = {k: self.zero.copy() for k in self.count}
         gave = {k: self.zero.copy() for k in self.count}
@@ -1075,6 +1076,7 @@ class MonthOfTrade:
                 score + weight * divided(np.minimum(received, wanted), wanted),
                 weights + weight * (wanted > 0),
             )
+        yield
         for kind, (score, weights) in weighed.items():
             got[kind] = needed[kind] * divided(score, weights)
         for kind in HOME_MUSTS:
