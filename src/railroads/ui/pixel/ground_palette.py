@@ -77,16 +77,9 @@ WATER_FURTHER = [(0, 2), (0, -2), (2, 0), (-2, 0)]
 UP_LEFT = [(1, 1), (2, 1), (2, 2)]
 
 
-FIELD_STRIPES = 9
 # Which ways a field's rows and a grove's trees run on the ground, in radians: along one of the
 # two edges of the hex that meet behind the field, in step with the farmstead's wings there.
 ROW_TURNS = (math.pi / 6, 5 * math.pi / 6)
-# Crops other than maize grow along each stripe in FIELD_CLUMPS clumps a stripe's length,
-# each a round mass of leaves CLUMP_ROUND times as long along the row as it is across it, its rim
-# ruffled by noise over CLUMP_RUFFLE cells.
-FIELD_CLUMPS = 7.0
-CLUMP_ROUND = 3.08
-CLUMP_RUFFLE = 1 / 60
 
 
 # Orchards and plantations. Their plants are models standing on the ground like the trees of the
@@ -127,7 +120,7 @@ GROVES: dict[BuildingKind, Grove] = {
         "coffee_row", 2.6, 11.3, 0.5, (110, 118, 62), (112, 76, 50)
     ),
     BuildingKind.RUBBER_PLANTATION: Grove("rubber_tree", 4.3, 11.7, 2.8, (78, 104, 56)),
-    BuildingKind.HOP_GARDEN: Grove("hop_row", 4.2, 11.0, 1.4, (146, 144, 90), (128, 100, 70)),
+    BuildingKind.HOP_GARDEN: Grove("hop_row", 3.7, 11.1, 1.5, (146, 144, 90), (128, 100, 70)),
     BuildingKind.TEA_PLANTATION: Grove("tea_row", 2.6, 11.3, 0.3, (126, 130, 74), (116, 88, 58)),
     BuildingKind.COCOA_PLANTATION: Grove("cocoa_tree", 4.3, 11.7, 1.6, (104, 94, 56)),
     BuildingKind.SILK_FARM: Grove("mulberry", 4.3, 11.7, 1.6, (140, 158, 84)),
@@ -136,74 +129,28 @@ GROVES: dict[BuildingKind, Grove] = {
 FARMSTEAD_WIDE = 0.25
 
 
-# Maize stands far taller than any other crop, in rows so dense they hide the soil. From above
-# each row is a band of golden yellow-green tops flecked with pale tassels over its deep green
-# side, with a dark crease of shade where the row in front hides the stalks; rows running away
-# from the eye show a lit side and a shaded one either side of their tops. MAIZE_PLANTS plants
-# stand to a stripe along a row, the odd one with a cob in its pale husk.
-MAIZE_TOP: RGB = (200, 192, 74)
-MAIZE_TASSEL: RGB = (240, 216, 126)
-MAIZE_LEAF: RGB = (72, 120, 38)
-MAIZE_SHADE: RGB = (44, 80, 28)
-MAIZE_CREASE: RGB = (26, 44, 20)
-MAIZE_HUSK: RGB = (214, 208, 132)
-MAIZE_PLANTS = 3
-
-
-# Crops in rows, like a farm's furrows.
-CROP_ROWS: dict[BuildingKind, tuple[RGB, RGB]] = {
-    BuildingKind.SUGAR: ((156, 200, 100), (70, 112, 52)),
-    BuildingKind.COTTON_FIELD: ((70, 112, 58), (140, 118, 84)),
-    BuildingKind.POTATO_FARM: ((84, 128, 60), (150, 120, 80)),
-    BuildingKind.RICE_PADDY: ((132, 200, 76), (92, 134, 152)),
-    BuildingKind.SOY_FIELD: ((100, 152, 60), (134, 108, 72)),
-    BuildingKind.MAIZE_FIELD: (MAIZE_TOP, MAIZE_LEAF),
-    BuildingKind.FLAX_FIELD: ((132, 160, 228), (104, 138, 78)),
-}
-
-# How each crop in rows looks, every one its own plant (railroads.ui.pixel.ground.crop_look): leafy
-# haulms on earthed-up ridges flowering white and lilac, round leaflets yellowing here and there,
-# tufts of rice standing in the flooded paddy between low bunds, fine stems starred with flowers,
-# bushes hung with white bolls, or tall cane with its long leaves crossing. Maize has its own rows
-# (MAIZE_TOP and the rest).
-CROP_LOOKS = ("haulms", "leaflets", "paddy", "flowers", "bolls", "cane")
-CROP_LOOK: dict[BuildingKind, str] = {
-    BuildingKind.SUGAR: "cane",
-    BuildingKind.COTTON_FIELD: "bolls",
-    BuildingKind.POTATO_FARM: "haulms",
-    BuildingKind.RICE_PADDY: "paddy",
-    BuildingKind.SOY_FIELD: "leaflets",
-    BuildingKind.MAIZE_FIELD: "haulms",
-    BuildingKind.FLAX_FIELD: "flowers",
-}
-# Their other colours: the flowers of potatoes, the yellowing of soy, the sky in the paddy's water,
-# its bunds and the tips of its blades, the flax's stems, cotton's bolls and the cane's stalks.
-POTATO_FLOWERS: tuple[RGB, RGB] = ((236, 232, 240), (196, 166, 222))
-SOY_YELLOW: RGB = (188, 178, 82)
-PADDY_SKY: RGB = (190, 214, 220)
-PADDY_BUND: RGB = (96, 88, 62)
-RICE_TIP: RGB = (214, 222, 132)
-FLAX_STEM: RGB = (128, 162, 88)
-COTTON_BOLL: RGB = (246, 244, 236)
-CANE_STALK: RGB = (140, 110, 88)
-# Rice stands in tufts RICE_TUFTS to an art pixel each way, flax flowers FLAX_FLOWERS across and
-# twice as many up, cotton bolls COTTON_BOLLS across.
-RICE_TUFTS = 1.3
-FLAX_FLOWERS = 3.7
-COTTON_BOLLS = 4.4
-# The sky shows in the paddy's water in patches over PADDY_SKY_SCALE cells; flax's stems shade
-# from green to grey-green over FLAX_STEM_SCALE cells.
-PADDY_SKY_SCALE = 0.05
-FLAX_STEM_SCALE = 0.01
-
-
-# What fills its cell with a field, its farmstead standing at the back of it: farms, whose wheat is a
-# model standing on the ground (railroads.ui.pixel.wheat), and what the ground paints, crops in rows
-# and the floor of groves. Crops fill the fence round their cell, out to CROPS_REACH cells from its
-# middle towards each edge (railroads.ui.pixel.art.fences.FENCE_INSET).
-PAINTED_FIELDS = (*CROP_ROWS, *GROVES)
-FIELD_KINDS = (BuildingKind.FARM, *PAINTED_FIELDS)
-CROPS_REACH = 0.415
+# What grows in rows on farms, every field of it a model standing on the ground
+# (railroads.ui.pixel.crops), and everything that fills its cell with what it grows, crops and the
+# plants of groves, its farmstead standing at the back of it.
+CROP_KINDS = (
+    BuildingKind.FARM,
+    BuildingKind.SUGAR,
+    BuildingKind.COTTON_FIELD,
+    BuildingKind.POTATO_FARM,
+    BuildingKind.RICE_PADDY,
+    BuildingKind.SOY_FIELD,
+    BuildingKind.MAIZE_FIELD,
+    BuildingKind.FLAX_FIELD,
+)
+FIELD_KINDS = (*CROP_KINDS, *GROVES)
+# The farms animals are kept on, whose ground is a model too, under them
+# (railroads.ui.pixel.farm_lands).
+HERD_KINDS = (
+    BuildingKind.CATTLE_RANCH,
+    BuildingKind.SHEEP_FARM,
+    BuildingKind.CHICKEN_FARM,
+    BuildingKind.PIG_FARM,
+)
 
 
 # The colour of each deposit's ore, in the order of Deposit, shown in the rocks marking it.
@@ -285,29 +232,14 @@ WARP_FINE = 0.12
 WARP_BROAD = 0.3
 
 
-# The soil crops grow over in their rows (CROP_ROWS).
-SOIL = np.array((128, 88, 54), dtype=np.float32)
-SOIL_DARK = np.array((100, 68, 42), dtype=np.float32)
-# In one maize field in EASTER_EGG_ODDS (railroads.ui.building_spots) a flying saucer hovers over its
-# open middle and has pressed a disc of maize SAUCER_CIRCLE cells in radius flat, its stalks swirled
-# round the middle in SWIRL_SPOKES streaks twisting SWIRL_TWIST radians a cell out. The maize
-# standing round it is MAIZE_HIGH cells tall as it shows on the ground: its side shows behind the
-# disc and its tops hide the front of it.
-SAUCER_CIRCLE = 0.18
-FLAT_MAIZE = np.array((192, 188, 106), dtype=np.float32)
-MAIZE_HIGH = 0.08
-SWIRL_SPOKES = 14
-SWIRL_TWIST = 120.0
-# Fields are ploughed into the ground rather than laid on it: their colours are
-# FIELD_SATURATION as strong, and they fade into the grass over FIELD_FEATHER art pixels at an
-# edge frayed by noise FIELD_FRAY art pixels deep over FIELD_FRAY_SIZE cells. A grove's own
-# ground covers the grass GROVE_FLOOR fully out to GROVE_MARGIN cells past its outer rows, fading
-# over GROVE_SOFT cells at an edge frayed by up to GROVE_FRAY cells, and the soil its rows stand on
-# GROVE_SOIL fully, in strips STRIP of the way from row to row across.
-FIELD_SATURATION = 0.88
-FIELD_FEATHER = 2
-FIELD_FRAY = 2.0
-FIELD_FRAY_SIZE = 0.08
+# A grove's own ground covers the grass GROVE_FLOOR fully out to GROVE_MARGIN cells past its outer
+# rows, fading over GROVE_SOFT cells at an edge frayed by up to GROVE_FRAY cells, and the soil its
+# rows stand on GROVE_SOIL fully, in strips STRIP of the way from row to row across. At the edges of
+# its cell it fades over PLOT_FEATHER art pixels, frayed by noise PLOT_FRAY art pixels deep over
+# PLOT_FRAY_SIZE cells.
+PLOT_FEATHER = 2
+PLOT_FRAY = 2.0
+PLOT_FRAY_SIZE = 0.08
 GROVE_FLOOR = 0.45
 GROVE_MARGIN = 0.034
 GROVE_SOFT = 0.02

@@ -20,10 +20,7 @@ from railroads.ui.building_spots import (
     FARMSTEAD_HEADLAND,
     FARMSTEAD_OUT,
     Plot,
-    behind_headland,
-    easter_egg,
     farmstead_turn,
-    field_middle,
     first_edge,
     plots_of,
 )
@@ -38,20 +35,12 @@ from railroads.ui.pixel.ground_palette import (
     BAYER,
     BEACH,
     BESIDE,
-    CANE_STALK,
     CLEARING,
     CLEARING_BAYS,
     CLEARING_DEPTH,
     CLEARING_DROP,
     CLEARING_FRAY,
     CLEARING_WOBBLE,
-    CLUMP_ROUND,
-    CLUMP_RUFFLE,
-    COTTON_BOLL,
-    COTTON_BOLLS,
-    CROP_LOOK,
-    CROP_ROWS,
-    CROPS_REACH,
     DEEP_WATER,
     DEPOSIT_SIGNS,
     DEPOSIT_SPECKS,
@@ -67,17 +56,7 @@ from railroads.ui.pixel.ground_palette import (
     FELLED_LITTER,
     FELLED_MOSS,
     FELLED_PATCH,
-    FIELD_CLUMPS,
-    FIELD_FEATHER,
-    FIELD_FRAY,
-    FIELD_FRAY_SIZE,
     FIELD_KINDS,
-    FIELD_SATURATION,
-    FIELD_STRIPES,
-    FLAT_MAIZE,
-    FLAX_FLOWERS,
-    FLAX_STEM,
-    FLAX_STEM_SCALE,
     FLOOR_COVER,
     FLOOR_FRAY,
     FLOOR_FRAY_SIZE,
@@ -97,6 +76,7 @@ from railroads.ui.pixel.ground_palette import (
     GROVE_SOFT,
     GROVE_SOIL,
     GROVES,
+    HERD_KINDS,
     HILL_LIFT,
     IN_THE_WOODS,
     JUNGLE_FLOOR,
@@ -104,30 +84,18 @@ from railroads.ui.pixel.ground_palette import (
     LITTER_SIZE,
     LUSH,
     LUSH_TINT,
-    MAIZE_CREASE,
-    MAIZE_HIGH,
-    MAIZE_HUSK,
-    MAIZE_LEAF,
-    MAIZE_PLANTS,
-    MAIZE_SHADE,
-    MAIZE_TASSEL,
-    MAIZE_TOP,
     MAX_SLOPE_SHADES,
     MEADOWS,
     OPEN_WATER,
     ORE_ROCK,
-    PADDY_BUND,
-    PADDY_SKY,
-    PADDY_SKY_SCALE,
-    PAINTED_FIELDS,
     PLAINS_SPAN,
     PLAINS_TINT,
-    POTATO_FLOWERS,
+    PLOT_FEATHER,
+    PLOT_FRAY,
+    PLOT_FRAY_SIZE,
     RAMPS,
     RELIEF_SMOOTHING_CELLS,
     RELIEF_STEPS_PER_CELL,
-    RICE_TIP,
-    RICE_TUFTS,
     ROAD_REACH,
     ROLL_LEAST,
     ROLL_LIGHT,
@@ -135,9 +103,7 @@ from railroads.ui.pixel.ground_palette import (
     ROLL_RANGE,
     ROLL_SPAN,
     ROLL_STEP,
-    ROW_TURNS,
     SAND,
-    SAUCER_CIRCLE,
     SHADE_REACH,
     SHALLOW,
     SHEEP,
@@ -145,16 +111,11 @@ from railroads.ui.pixel.ground_palette import (
     SHORE_MIX,
     SHORE_WATER,
     SLOPE_LIGHT,
-    SOIL,
-    SOIL_DARK,
-    SOY_YELLOW,
     SPARKLE,
     SPARKLE_FACING,
     SPARKLE_MIX,
     SPARKLE_SHARE,
     STRIP,
-    SWIRL_SPOKES,
-    SWIRL_TWIST,
     TAIGA_FLOOR,
     TREE_SHADE,
     TUFT,
@@ -323,7 +284,7 @@ class Ground:
         self.resurfaced = np.array(resurfaced, dtype=np.float64).reshape(-1, 4)
         yield
         grid = self.tile_map.grid
-        self._plots = plots_of(self.constructions, FIELD_KINDS)
+        self._plots = plots_of(self.constructions, (*FIELD_KINDS, *HERD_KINDS))
         # Where each kind's fields sit in the picture, to find those near a block quickly.
         self._plot_pixels: dict[BuildingKind, tuple[FloatArray, FloatArray]] = {}
         for kind, plots in self._plots.items():
@@ -562,13 +523,12 @@ class Ground:
 
     @property
     def plot_table(self) -> FloatArray:
-        """Every field and grove the ground paints, a row each, for the graphics card: where the
-        middle of its cell lies in the picture, its cell's row and column, that middle on the
-        plane, which way the plot faces, how wide it spreads, and its kind as its place in
-        PAINTED_FIELDS."""
+        """Every grove, a row each, for the graphics card: where the middle of its cell lies in the
+        picture, its cell's row and column, that middle on the plane, which way the plot faces, how
+        wide it spreads, and its kind as its place in GROVES."""
         grid = self.tile_map.grid
         parts = []
-        for code, kind in enumerate(PAINTED_FIELDS):
+        for code, kind in enumerate(GROVES):
             plots = self._plots[kind]
             if not plots:
                 continue
@@ -589,9 +549,9 @@ class Ground:
     def plots_in(
         self, kind: BuildingKind, left: int, top: int, width: int, rows: int
     ) -> tuple[IntArray, FloatArray, FloatArray]:
-        """The fields or groves of a kind whose cells' middles lie on the art pixels `width`
-        across and `rows` down from (`left`, `top`): their cells, as rows of (row, column), and
-        where those middles lie."""
+        """The fields, groves or pastures of a kind whose cells' middles lie on the art pixels
+        `width` across and `rows` down from (`left`, `top`): their cells, as rows of (row, column),
+        and where those middles lie."""
         px, py = self._plot_pixels[kind]
         near = np.flatnonzero((px >= left) & (px < left + width) & (py >= top) & (py < top + rows))
         plots = self._plots[kind]
@@ -642,7 +602,7 @@ class Ground:
             cover[grass] = TREE_SHADE * self._tree_shade(left, top, inside.shape)[grass]
         return inside, cover
 
-    def fields(
+    def grove_floors(
         self,
         canvas: FloatArray,
         left: int,
@@ -652,22 +612,17 @@ class Ground:
         shown: BoolArray | None = None,
         points: Lattice | None = None,
     ) -> None:
-        """Paints crops and the floor of groves over a picture of the ground from (`left`, `top`),
-        `k` pixels to an art pixel, RGB from 0 to 1 multiplied by its alpha, worked out at that
-        resolution so they keep up with the buildings drawn as finely; `lit` brightens or
-        darkens each art pixel with the slope it lies on. They go only where the picture shows the
-        map: where `shown`, or else where it isn't clear. Only the patches round fields are
-        worked out, from `points` where they hold them at this resolution."""
+        """Paints the floors of groves over a picture of the ground from (`left`, `top`), `k` pixels
+        to an art pixel, RGB from 0 to 1 multiplied by its alpha, worked out at that resolution so
+        they keep up with the buildings drawn as finely; `lit` brightens or darkens each art pixel
+        with the slope it lies on. They go only where the picture shows the map: where `shown`, or
+        else where it isn't clear. Only the patches round groves are worked out, from `points` where
+        they hold them at this resolution."""
         rows, a = canvas.shape[0] // k, APRON
         shape = (rows + 2 * a, CHUNK + 2 * a)
         origin = (left - a, top - a)
         jobs = [
-            (plot, patch, crop, None)
-            for crop in CROP_ROWS
-            for plot, patch in self._patches(crop, origin, shape, k)
-        ]
-        jobs += [
-            (plot, patch, kind, grove)
+            (plot, patch, grove)
             for kind, grove in GROVES.items()
             for plot, patch in self._patches(kind, origin, shape, k)
         ]
@@ -675,23 +630,23 @@ class Ground:
             return
         # Patches are slices of a picture of the ground with the apron round it; paint covers
         # just the box round all of them.
-        down = min(patch[0].start for _, patch, _, _ in jobs)
-        across = min(patch[1].start for _, patch, _, _ in jobs)
-        bottom = max(patch[0].stop for _, patch, _, _ in jobs)
-        right = max(patch[1].stop for _, patch, _, _ in jobs)
+        down = min(patch[0].start for _, patch, _ in jobs)
+        across = min(patch[1].start for _, patch, _ in jobs)
+        bottom = max(patch[0].stop for _, patch, _ in jobs)
+        right = max(patch[1].stop for _, patch, _ in jobs)
         paint = np.empty((bottom - down, right - across, 3), dtype=np.float32)
         painted = np.zeros(paint.shape[:2], dtype=np.float32)
         # Each patch works out the plane points and cells of its own pixels, unless patches
         # overlap so much that working them out once over the box round all of them is less.
-        boxes = {(p[0].start, p[0].stop, p[1].start, p[1].stop) for _, p, _, _ in jobs}
+        boxes = {(p[0].start, p[0].stop, p[1].start, p[1].stop) for _, p, _ in jobs}
         shared = None
         if sum((b[1] - b[0]) * (b[3] - b[2]) for b in boxes) > paint.shape[0] * paint.shape[1]:
             shared = self._patch_points((down, bottom, across, right), left - a, top - a, k, points)
         worked: dict[tuple[int, int, int, int], tuple] = {}
-        # Where each patch's pixels lie off the minor rivers and their banks, which fields leave
+        # Where each patch's pixels lie off the minor rivers and their banks, which groves leave
         # showing.
         dry: dict[tuple[int, int, int, int], FloatArray | float] = {}
-        for plot, patch, crop, grove in jobs:
+        for plot, patch, grove in jobs:
             box = (patch[0].start, patch[0].stop, patch[1].start, patch[1].stop)
             place = (slice(box[0] - down, box[1] - down), slice(box[2] - across, box[3] - across))
             if box not in worked:
@@ -700,11 +655,7 @@ class Ground:
                     if shared is None
                     else tuple(values[place] for values in shared)
                 )
-            args = (paint[place], *worked[box])
-            if grove is None:
-                cover = self._sow(*args, plot, crop, k)
-            else:
-                cover = self._plant(*args, plot, grove, k)
+            cover = self._plant(paint[place], *worked[box], plot, grove, k)
             if box not in dry:
                 dry[box] = self._off_streams(*worked[box][:3])
             np.maximum(painted[place], cover * dry[box], out=painted[place])
@@ -1143,69 +1094,12 @@ class Ground:
         length = math.hypot(x, y)
         return x / length, y / length
 
-    def _sow(
-        self,
-        rgb: FloatArray,
-        x: FloatArray,
-        y: FloatArray,
-        cells: IntArray,
-        ix: IntArray,
-        iy: IntArray,
-        plot: Plot,
-        crop: BuildingKind,
-        k: int = 1,
-    ) -> FloatArray:
-        """Lays a field of crops in rows over the cell they fill, `k` pixels to an art pixel,
-        ploughed into the ground rather than laid on it: maize grows in tall dense rows (maize),
-        other crops in rows lit on the side towards the light, with darker soil in the furrows, the
-        whole lit and tinted like the plains round it (_natural) and fading into the grass at a
-        frayed edge inside the fence (CROPS_REACH), which runs round the headland in front of its
-        farmstead (building_spots.behind_headland). One maize field in EASTER_EGG_ODDS has a disc
-        in its open middle flattened under a flying saucer. Returns how fully each pixel of the
-        block the field covers."""
-        grid = self.tile_map.grid
-        row, col = plot.cell
-        fx, fy = grid.center(row, col)
-        field = (cells == row * grid.cols + col) & plot.covers(x - fx, y - fy)
-        ox, oy = x - np.float32(fx), y - np.float32(fy)
-        field &= (_out_of_middle(ox, oy) <= np.float32(CROPS_REACH)) & ~behind_headland(
-            ox, oy, first_edge(row, col)
-        )
-        cover = np.zeros(field.shape, dtype=np.float32)
-        if not field.any():
-            return cover
-        pick = row * 7 + col * 13
-        turn = ROW_TURNS[pick % 2]
-        ax, ay = np.float32(math.cos(turn)), np.float32(math.sin(turn))
-        dx, dy = x[field] - np.float32(fx), y[field] - np.float32(fy)
-        u, w = (dy * ax - dx * ay) * FIELD_STRIPES, (dx * ax + dy * ay) * FIELD_STRIPES
-        px, py = ix[field], iy[field]
-        grain = (table_hash(px, py, 71) - 0.5)[:, None]
-        gx, gy = x[field].astype(np.float32), y[field].astype(np.float32)
-        line = np.floor(u).astype(np.int64)
-        fu = u - line
-        out = np.empty((u.size, 3), dtype=np.float32)
-        if crop == BuildingKind.MAIZE_FIELD:
-            out[:] = maize(fu, line, w, px, py, True) * (1 + 0.12 * grain)
-        else:
-            qx, qy = (px + np.float32(0.5)) / k, (py + np.float32(0.5)) / k
-            out[:] = crop_look(crop, fu, line, w, gx, gy, qx, qy, px, py, grain)
-        if crop == BuildingKind.MAIZE_FIELD and easter_egg(row, col):
-            mx, my = field_middle(first_edge(row, col))
-            _press_maize(out, gx - np.float32(fx + mx), gy - np.float32(fy + my), w)
-        grey = out.mean(axis=1, keepdims=True)
-        out = grey + (out - grey) * FIELD_SATURATION
-        out *= self._natural(x[field], y[field])
-        rgb[field] = out
-        cover[field] = self._feathered(field, gx, gy, k)
-        return cover
-
     def _feathered(self, field: BoolArray, x: Floats, y: Floats, k: int) -> FloatArray:
         """How fully each pixel of a field covers the ground, from 0 at its frayed edge up to
-        1 FIELD_FEATHER art pixels in, in the order of the field's pixels."""
-        depth = _depths(field, FIELD_FEATHER * k).astype(np.float32)
-        fray = (noise(x, y, FIELD_FRAY_SIZE, 74) - 0.5) * FIELD_FRAY * k
-        return np.clip((depth + 0.5 + fray) / (FIELD_FEATHER * k), 0, 1)
+        1 PLOT_FEATHER art pixels in, in the order of the field's pixels."""
+        depth = _depths(field, PLOT_FEATHER * k).astype(np.float32)
+        fray = (noise(x, y, PLOT_FRAY_SIZE, 74) - 0.5) * PLOT_FRAY * k
+        return np.clip((depth + 0.5 + fray) / (PLOT_FEATHER * k), 0, 1)
 
     def _plant(
         self,
@@ -1234,7 +1128,7 @@ class Ground:
         grain = 1 + 0.12 * (table_hash(ix[ground], iy[ground], 23) - 0.5)
         gx, gy = x[ground].astype(np.float32), y[ground].astype(np.float32)
         ox, oy = gx - np.float32(fx), gy - np.float32(fy)
-        fray = (noise(gx, gy, FIELD_FRAY_SIZE, 74) - 0.5) * np.float32(GROVE_FRAY)
+        fray = (noise(gx, gy, PLOT_FRAY_SIZE, 74) - 0.5) * np.float32(GROVE_FRAY)
         inside = grove_ground(grove, ox, oy, first_edge(row, col), fray)
         colours = np.broadcast_to(np.float32(grove.ground), (*gx.shape, 3)).copy()
         laid = inside * np.float32(GROVE_FLOOR)
@@ -1282,269 +1176,6 @@ def _smooth(edge0: float, edge1: float, x: Floats) -> Floats:
     """GLSL's smoothstep: 0 up to `edge0`, 1 from `edge1`, eased between."""
     s = np.clip((x - np.float32(edge0)) / np.float32(edge1 - edge0), 0, 1)
     return s * s * (3 - 2 * s)
-
-
-def _masses(
-    fu: Floats,
-    line: IntArray,
-    w: Floats,
-    per: float,
-    round_: float,
-    ruffle: Floats | float,
-    size: float,
-    centre: float,
-    seed: int,
-) -> tuple[Floats, Floats, Floats]:
-    """Round masses of leaves along each row, `per` to a stripe's length, `size` across or more,
-    `round_` times as long along the row as across it, around `centre` across the row, `seed`
-    telling apart rows of them sharing a stripe: how fully they cover each point, how it is
-    shaded towards the light, and the random number of the mass on it."""
-    lump = w * np.float32(per)
-    row = line * 3 + seed
-    cover = np.zeros(fu.shape, dtype=np.float32)
-    shaded = np.zeros(fu.shape, dtype=np.float32)
-    tone = np.zeros(fu.shape, dtype=np.float32)
-    for step in (-1, 0, 1):
-        cell = np.floor(lump).astype(np.int64) + step
-        cx = cell + 0.5 + 0.35 * (table_hash(cell, row, 88) - 0.5)
-        cy = centre + 0.12 * (table_hash(cell, row, 89) - 0.5)
-        r = size * (1 + 0.4 * table_hash(cell, row, 90))
-        dx = (lump - cx) / np.float32(per) * np.float32(round_)
-        dy = fu - cy
-        c = 1 - _smooth_each(r - 0.03, r + 0.03, np.hypot(dx, dy) + ruffle)
-        nearer = c > cover
-        shaded = np.where(nearer, np.clip(0.5 + (dx + dy) / (2 * r), 0, 1), shaded)
-        tone = np.where(nearer, table_hash(cell, row, 94), tone)
-        cover = np.maximum(cover, c)
-    return cover, shaded, tone
-
-
-def _to_segment(
-    x: Floats, y: Floats, a: tuple[float, float], b: tuple[float, float]
-) -> tuple[Floats, Floats]:
-    """How far each point lies from the segment from `a` to `b`, and how far along it the
-    nearest point of it is."""
-    dx, dy = b[0] - a[0], b[1] - a[1]
-    t = np.clip(((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy), 0, 1)
-    return np.hypot(x - a[0] - t * dx, y - a[1] - t * dy), t
-
-
-def crop_look(
-    crop: BuildingKind,
-    fu: Floats,
-    line: IntArray,
-    w: Floats,
-    x: Floats,
-    y: Floats,
-    qx: Floats,
-    qy: Floats,
-    px: IntArray,
-    py: IntArray,
-    grain: FloatArray,
-) -> FloatArray:
-    """The colours of a crop in rows (CROP_LOOK) at `fu` across its rows (0 to 1 a row), in row
-    `line`, `w` stripes along it, at plane points (`x`, `y`), picture points (`qx`, `qy`) in art
-    pixels and pixel places `px`, `py`."""
-    plant_rgb, soil_rgb = CROP_ROWS[crop]
-    plant = np.array(plant_rgb, dtype=np.float32)
-    soil = np.array(soil_rgb, dtype=np.float32) * 0.8 + SOIL * 0.2
-    look = CROP_LOOK[crop]
-    g = grain[:, 0]
-    ruffle = noise(x, y, CLUMP_RUFFLE, 91) * np.float32(0.06)
-    furrow = (1 - _smooth(0, 0.2, fu)) + _smooth(0.85, 1, fu)
-    if look == "haulms":
-        out = soil * ((0.7 + 0.4 * np.cos((fu - 0.5) * np.pi)) * (1 + 0.1 * g))[:, None]
-        cover, shaded, _ = _masses(fu, line, w, FIELD_CLUMPS, CLUMP_ROUND, ruffle, 0.26, 0.45, 0)
-        leaf = plant * ((1.25 - 0.55 * shaded) * (1 + 0.16 * g))[:, None]
-        out += (leaf - out) * cover[:, None]
-        bloom = (cover > 0.6) & (shaded < 0.6) & (table_hash(px // 2, py // 2, 96) > 0.93)
-        white = table_hash(px, py, 97) > 0.5
-        out[bloom & white] = POTATO_FLOWERS[0]
-        out[bloom & ~white] = POTATO_FLOWERS[1]
-        return out
-    if look == "leaflets":
-        out = soil * (1 + 0.12 * g)[:, None]
-        out += (SOIL_DARK - out) * (0.55 * furrow)[:, None]
-        best = np.zeros((3, fu.size), dtype=np.float32)
-        for k in range(3):
-            m = np.stack(_masses(fu, line, w, 14.0, 2.0, 0.0, 0.13, 0.32 + 0.18 * k, k))
-            best = np.where(m[0] > best[0], m, best)
-        cover, shaded, tone = best
-        yellow = np.array(SOY_YELLOW, dtype=np.float32)
-        leaf = plant + (yellow - plant) * (_smooth(0.6, 0.95, tone) * 0.85)[:, None]
-        leaf *= ((1.25 - 0.55 * shaded) * (1 + 0.1 * g))[:, None]
-        return out + (leaf - out) * cover[:, None]
-    if look == "paddy":
-        sky = _smooth(0.35, 0.85, noise(x, y, PADDY_SKY_SCALE, 31))
-        out = (soil + (np.array(PADDY_SKY, np.float32) - soil) * (sky * 0.75)[:, None]) * (
-            1 + 0.04 * g
-        )[:, None]
-        gx, gy = qx * np.float32(RICE_TUFTS), qy * np.float32(RICE_TUFTS)
-        cover = np.zeros(fu.shape, dtype=np.float32)
-        tip = np.zeros(fu.shape, dtype=np.float32)
-        mirrored = np.zeros(fu.shape, dtype=np.float32)
-        for dy in (0, 1):
-            cy = np.floor(gy).astype(np.int64) + dy
-            cx = np.floor(gx).astype(np.int64)
-            hx = table_hash(cx, cy, 92)
-            lx, ly = gx - (cx + 0.5 + (hx - 0.5) * 0.15), gy - (cy + 0.75)
-            for k in range(4):
-                t = (k - 1.5) / 1.5
-                tall = 0.55 + 0.25 * table_hash(cx * 4 + k, cy, 93)
-                d, along = _blade(lx, ly, t, tall)
-                c = 1 - _smooth(0.05, 0.1, d)
-                nearer = c > cover
-                tip = np.where(nearer, along, tip)
-                cover = np.maximum(cover, c)
-                dr, _ = _to_segment(lx, ly, (0.04 * t, 0.0), (0.12 * t, 0.3))
-                mirrored = np.maximum(mirrored, 1 - _smooth(0.04, 0.08, dr))
-        out += ((out + (plant * 0.5 - out) * 0.5) - out) * (mirrored * (1 - cover))[:, None]
-        tip_rgb = plant + (np.array(RICE_TIP, np.float32) - plant) * 0.2
-        leaf = (plant * 0.62 + (tip_rgb - plant * 0.62) * tip[:, None]) * (1 + 0.1 * g)[:, None]
-        out += (leaf - out) * cover[:, None]
-        bund = (line % 3 == 0) & (fu < 0.06)
-        out[bund] = np.array(PADDY_BUND, np.float32) * (1 + 0.15 * g[bund])[:, None]
-        return out
-    if look == "flowers":
-        stems = noise(x, y, FLAX_STEM_SCALE, 98) * 0.6
-        out = (soil + (np.array(FLAX_STEM, np.float32) - soil) * stems[:, None]) * (1 + 0.1 * g)[
-            :, None
-        ]
-        streak = table_hash(
-            np.floor(qx * 13).astype(np.int64), np.floor(qy * 5.6).astype(np.int64), 99
-        )
-        out *= (0.94 + 0.12 * streak)[:, None]
-        gx, gy = qx * np.float32(FLAX_FLOWERS), qy * np.float32(2 * FLAX_FLOWERS)
-        cx, cy = np.floor(gx).astype(np.int64), np.floor(gy).astype(np.int64)
-        h = table_hash(cx, cy, 100)
-        j = table_hash(cx, cy, 101) * 0.4 - 0.2
-        d = np.hypot(gx - cx - 0.5 - j, (gy - cy - 0.5) * 0.7)
-        bloom = (h > 0.4) & (d < 0.3)
-        petal = np.where((h > 0.96)[:, None], np.array(POTATO_FLOWERS[0], np.float32), plant)
-        lit = (1.1 - 0.5 * np.clip(d * 2, 0, 1))[:, None]
-        out[bloom] = (petal * lit)[bloom]
-        return out * (1 - 0.22 * (1 - _smooth(0, 0.06, fu)))[:, None]
-    if look == "bolls":
-        out = soil * (1 + 0.12 * g)[:, None]
-        out += (SOIL_DARK - out) * (0.5 * furrow)[:, None]
-        cover, shaded, _ = _masses(fu, line, w, FIELD_CLUMPS, CLUMP_ROUND, ruffle, 0.3, 0.5, 0)
-        leaf = plant * ((1.2 - 0.5 * shaded) * (1 + 0.14 * g))[:, None]
-        out += (leaf - out) * cover[:, None]
-        gx, gy = qx * np.float32(COTTON_BOLLS), qy * np.float32(2 * COTTON_BOLLS)
-        cx, cy = np.floor(gx).astype(np.int64), np.floor(gy).astype(np.int64)
-        h = table_hash(cx, cy, 101)
-        j = table_hash(cx, cy, 102) * 0.3 - 0.15
-        dx, dy = gx - cx - 0.5 - j, (gy - cy - 0.5) * 0.8
-        boll = (h > 0.5) & (np.hypot(dx, dy) < 0.3) & (cover > 0.4)
-        lit = 1.08 - 0.5 * np.clip((dx + dy) / 0.6 + 0.5, 0, 1)
-        out[boll] = (np.array(COTTON_BOLL, np.float32) * lit[:, None])[boll]
-        return out
-    out = soil + (plant - soil) * ((1 - _smooth(0.2, 0.95, fu)) * 0.85)[:, None]
-    for side in (0, 1):
-        a = fu + line + (1.5 if side == 0 else -1.5) * w
-        k = np.floor(a * 6).astype(np.int64)
-        off = table_hash(k, line, 102 + side)
-        leafy = np.abs((a * 6 + off) % 1 - 0.5) < 0.12
-        out[leafy] *= (1.1 + 0.15 * (off[leafy] - 0.5))[:, None]
-    out *= (1 + 0.1 * g)[:, None]
-    stalk = np.where(
-        (np.floor(w * 40) % 2 == 0)[:, None], np.array(CANE_STALK, np.float32), soil * 0.7
-    )
-    return out + (stalk - out) * (1 - _smooth(0, 0.12, fu))[:, None]
-
-
-def _blade(lx: Floats, ly: Floats, t: float, tall: Floats) -> tuple[Floats, Floats]:
-    """How far each point (`lx`, `ly`) from the foot of a tuft of rice lies from its blade `t`
-    out from the middle of the tuft (-1 to 1), `tall` high, and how far up the blade it is."""
-    ax, ay = 0.04 * t, 0.0
-    bx, by = 0.16 * t, -tall
-    dx, dy = bx - ax, by - ay
-    s = np.clip(((lx - ax) * dx + (ly - ay) * dy) / (dx * dx + dy * dy), 0, 1)
-    return np.hypot(lx - ax - s * dx, ly - ay - s * dy), s
-
-
-def _smooth_each(edge0: Floats, edge1: Floats, x: Floats) -> Floats:
-    """smoothstep with edges that differ from point to point."""
-    s = np.clip((x - edge0) / (edge1 - edge0), 0, 1)
-    return s * s * (3 - 2 * s)
-
-
-def maize(
-    fu: Floats, line: IntArray, w: Floats, px: IntArray, py: IntArray, facing: bool
-) -> FloatArray:
-    """The colours of maize at `fu` across its rows (0 to 1 a row), in row `line`, `w` stripes
-    along it and pixel places `px`, `py`: tall rows, each a band of golden tops flecked with
-    tassels, its crown bulging plant by plant, over its side, with a dark crease between rows.
-    Rows `facing` the eye run across the picture and show their shaded front below their tops;
-    others run away from it, lit on one side and shaded on the other."""
-    plants = w * MAIZE_PLANTS
-    plant = np.floor(plants)
-    bulge = plants - plant
-    crown = 0.16 * (1 - (2 * bulge - 1) ** 2) + 0.08 * (table_hash(plant, line, 85) - 0.5)
-    fleck = table_hash(px, py, 84)
-    out = np.empty((fu.size, 3), dtype=np.float32)
-    leaf, shade = np.array(MAIZE_LEAF, np.float32), np.array(MAIZE_SHADE, np.float32)
-    gold = np.array(MAIZE_TOP, np.float32)
-    if facing:
-        top_end = 0.5 + crown
-        top = fu < top_end
-        crease = fu > 0.9
-        down = np.clip((fu - top_end) / np.maximum(0.9 - top_end, 0.05), 0, 1)
-        out[:] = leaf + (shade - leaf) * down[:, None]
-        sun = 1.1 - 0.2 * np.clip(fu / top_end, 0, 1)
-    else:
-        top = (fu >= 0.14) & (fu < 0.64 + 0.5 * crown)
-        crease = fu > 0.86
-        lit = fu < 0.14
-        out[:] = np.where(lit[:, None], (leaf + gold) / 2, shade)
-        sun = 1.12 - 0.24 * np.clip((fu - 0.14) / 0.5, 0, 1)
-    side = ~top & ~crease
-    out[crease] = MAIZE_CREASE
-    out[top] = gold * sun[top, None]
-    out[top & (fleck > 0.58)] = MAIZE_TASSEL
-    out[top & (fleck < 0.12)] = (leaf + gold) / 2
-    out[side & (fleck > 0.84)] = leaf * 1.35
-    if facing:
-        tips = side & (fu < top_end + 0.14) & (table_hash(px, py, 87) > 0.5)
-        out[tips] = (leaf + gold) * 0.55
-    cob = side & (table_hash(px, py, 86) > 0.97)
-    out[cob] = MAIZE_HUSK
-    return out
-
-
-def _swirl(t: Floats, side: Floats) -> Floats:
-    """How flattened stalks lie at (`t`, `side`) from the middle they swirl round, from 0 to 1."""
-    twist = np.arctan2(side, t) * np.float32(SWIRL_SPOKES)
-    return (0.5 + 0.5 * np.sin(twist + np.hypot(t, side) * np.float32(SWIRL_TWIST))).astype(
-        np.float32
-    )
-
-
-# Which way the light comes from on the plane, as a unit vector.
-TOWARDS_LIGHT = (LIGHT[:2] / np.hypot(*LIGHT[:2])).astype(np.float32)
-
-
-def _press_maize(out: FloatArray, dx: Floats, dy: Floats, w: Floats) -> None:
-    """Presses a disc of the maize coloured `out` flat round (0, 0), its stalks swirled (_swirl):
-    the maize standing behind it shows its side over the back of the disc, the maize in front
-    hides its front, and the side towards the light lies in the standing maize's shadow."""
-    r = np.hypot(dx, dy)
-    ahead = np.hypot(dx, dy + MAIZE_HIGH)
-    inside, seen = r < SAUCER_CIRCLE, ahead < SAUCER_CIRCLE
-    floor = inside & seen
-    wall = ~inside & seen
-    if floor.any():
-        lit = (
-            np.hypot(dx + TOWARDS_LIGHT[0] * MAIZE_HIGH, dy + TOWARDS_LIGHT[1] * MAIZE_HIGH)
-            < SAUCER_CIRCLE
-        )
-        tone = (0.76 + 0.4 * _swirl(dx, dy)) * np.where(lit, 1.0, 0.7)
-        out[floor] = FLAT_MAIZE * tone[floor, None]
-    if wall.any():
-        up = np.clip((ahead - (SAUCER_CIRCLE - MAIZE_HIGH)) / MAIZE_HIGH, 0, 1)
-        leaf = np.array(MAIZE_LEAF, dtype=np.float32)
-        stalks = 0.85 + 0.3 * (np.floor(w * MAIZE_PLANTS * 2) % 2)
-        out[wall] = leaf * ((0.5 + 0.55 * up) * stalks)[wall, None]
 
 
 def _depths(field: BoolArray, most: int) -> npt.NDArray[np.int16]:
