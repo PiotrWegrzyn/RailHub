@@ -1740,7 +1740,7 @@ ENGINE_LENGTHS: dict[str, float] = {
     "iore": 0.702,
     "sd70ace_t4": 0.378,
     "shen24": 1.35,
-    "stirling": 0.356,
+    "stirling": 0.393,
     "gcr_8b": 0.4,
     "a4": 0.454,
     "gg1": 0.335,
