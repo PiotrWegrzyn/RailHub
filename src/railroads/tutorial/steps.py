@@ -346,7 +346,7 @@ STEPS: tuple[Step, ...] = (
         "9. Fuel and engines",
         (
             (
-                "Steam engines run on coal (the General on wood), diesels on diesel fuel and "
+                "Steam engines run on coal (the General and the Empire on wood), diesels on diesel fuel and "
                 "electrics on electricity. Every engine costs the same to run a cell, loaded or "
                 "empty: a train pays for the way to its next stop as it sets off."
             ),

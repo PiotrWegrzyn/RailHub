@@ -1290,7 +1290,7 @@ times the mean of three figures, each taken against the Planet's:
 Every engine costs a set amount to run a cell, the same loaded or empty and in every year, paid for
 the way to its next stop as the train sets off: more for later engines that burn fuel, and for an
 electric $8 in the fifth era, $10 in the sixth and $12 from the seventh, as its trains grow. Steam
-engines run on coal, except the General, which runs on wood as the real one did, diesels on diesel
+engines run on coal, except the General and the Empire, which run on wood as the real ones did, diesels on diesel
 fuel, Union Pacific's gas turbine on heavy oil, electrics and the maglev on electricity; what an
 engine runs on decides only how far it goes. Engines that burn fuel carry only so much, so a train
 can't set off for a stop further than its range: the first steam engines run only 4 to 12 cells, the
