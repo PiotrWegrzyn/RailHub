@@ -38,7 +38,7 @@ from railroads.sim.ownership import Owners
 from railroads.sim.rarity import RARITY
 from railroads.sim.sheds import lead_end
 from railroads.sim.steps import Steps, finish
-from railroads.sim.tilemap import Relief, Terrain, TileMap
+from railroads.sim.tilemap import Relief, Temperature, Terrain, TileMap
 from railroads.sim.track_rules import Bridge, TrackBed
 from railroads.ui.biomes import Biome, biome_grid
 from railroads.ui.building_spots import (
@@ -94,6 +94,7 @@ from railroads.ui.pixel.art.street_life import (
     cab_name,
     walker_name,
 )
+from railroads.ui.pixel.farmsteads import STAYS, Foot, Grown, is_mild, moved
 from railroads.ui.pixel.ground_palette import (
     ASPHALT_HALF,
     CAMP_TREE_GAP,
@@ -337,6 +338,9 @@ BUILDING_SPRITES = {
     BuildingKind.JUICE_WORKS: "winery",
     BuildingKind.COLA_BOTTLER: "cola_bottler",
 }
+# The farmsteads built another way where it is not hot and their fields grow something else
+# (railroads.ui.pixel.art.crops.MILD_CROPS).
+MILD_SPRITES = {BuildingKind.SUGAR: "sugar_beet"}
 
 # Big and mega works have sprites of their own (railroads.ui.pixel.art.registry.GROWN_WIDTH).
 for _grown, _kind in GREW_FROM.items():
@@ -435,7 +439,7 @@ class Scenery:
     it shows through raised ground in front of it as through mist where that ground would hide
     track: what lies flat where the ground showing lies further down the map than it does, and
     what stands where it lies further down than its foot; what is `wild`, a tree or rocks, is
-    hidden there. The trees of the woods and of orchards and plantations and the wheat of farms
+    hidden there. The trees of the woods and of orchards and plantations and the crops of farms
     stand only in the scenery of a chunk (`among`), and only there is it known whether each
     stands before the maglev guideways it shows over (`before`), which are drawn over everything
     else."""
@@ -536,16 +540,18 @@ class Scenery:
         spots = BuildingSpots.of(constructions, frozenset(FIELD_KINDS))
         yield
         looks = {kind: sheet.variants(name) for kind, name in VARIED_SPRITES.items()}
+        rows, cols = (np.asarray(at) for at in grid.cell_at(spots.x, spots.y))
+        mild = tile_map.temperature[rows, cols] != Temperature.HOT
         built_looks = np.array(
             [
                 sheet.laid(
                     looks[kind][variant % len(looks[kind])]
                     if kind in looks
-                    else sheet.index(BUILDING_SPRITES[kind]),
+                    else sheet.index(building_sprite(kind, on_mild)),
                     layout,
                 )
-                for kind, variant, layout in zip(
-                    spots.kinds, spots.variants, spots.layouts, strict=True
+                for kind, variant, layout, on_mild in zip(
+                    spots.kinds, spots.variants, spots.layouts, mild.tolist(), strict=True
                 )
             ],
             dtype=np.int64,
@@ -558,6 +564,9 @@ class Scenery:
             look = port_sprite(BUILDING_SPRITES[spots.kinds[at]], front.heading)
             built_looks[at] = sheet.index(look)
             spot_x[at], spot_y[at] = grid.center(*front.cell)
+        for at, (across, down) in _off_rivers(tile_map, sheet, spots).items():
+            spot_x[at] += across
+            spot_y[at] += down
         xs.append(spot_x)
         ys.append(spot_y)
         sprites.append(built_looks)
@@ -587,8 +596,7 @@ class Scenery:
         yield
         px, py = np.rint(px).astype(np.int64), np.rint(py).astype(np.int64)
         sprite = np.concatenate(sprites).astype(np.int64)
-        rows, cols = grid.cell_at(spots.x, spots.y)
-        cells = list(zip(np.asarray(rows).tolist(), np.asarray(cols).tolist(), strict=True))
+        cells = list(zip(rows.tolist(), cols.tolist(), strict=True))
         # A port stands where its yard and quays lie, whatever runs beside it.
         moving = [None if at in fronts else cell for at, cell in enumerate(cells)]
         under = yield from _off_track(
@@ -599,7 +607,16 @@ class Scenery:
         plots = cell_sixths(constructions)
         yield
         level_x, level_y = px.astype(np.float64), py.astype(np.float64)
-        on_plots = np.array([at for at, cell in enumerate(cells) if cell in plots], dtype=np.int64)
+        # What stands on a town's plot is lifted with the middle of its cell as the plot is, and a
+        # farmstead with its field and the fence round them.
+        on_plots = np.array(
+            [
+                at
+                for at, (cell, kind) in enumerate(zip(cells, spots.kinds, strict=True))
+                if cell in plots or kind in FIELD_KINDS
+            ],
+            dtype=np.int64,
+        )
         if on_plots.size:
             plot_rows = np.array([cells[at][0] for at in on_plots.tolist()], dtype=np.int64)
             plot_cols = np.array([cells[at][1] for at in on_plots.tolist()], dtype=np.int64)
@@ -2083,6 +2100,35 @@ def _jitter(
     return np.asarray(cx + dx, dtype=np.float64), np.asarray(cy + dy, dtype=np.float64)
 
 
+def farmstead_feet(sheet: SpriteSheet) -> dict[Grown, Foot]:
+    """The ground the farmstead of each kind of field stands on, as its sprite shows it, where it is
+    hot and where it is not."""
+    return {
+        (kind, mild): Foot.of(sheet, sheet.index(building_sprite(kind, mild)))
+        for kind in FIELD_KINDS
+        for mild in (False, True)
+    }
+
+
+def _off_rivers(
+    tile_map: TileMap, sheet: SpriteSheet, spots: BuildingSpots
+) -> dict[int, tuple[float, float]]:
+    """How far each farmstead among the spots that a minor river would run through is moved off it
+    (farmsteads.moved), in cells, by its place among them."""
+    kinds = np.array([kind in FIELD_KINDS for kind in spots.kinds], dtype=bool)
+    rows, cols = tile_map.grid.cell_at(spots.x, spots.y)
+    crossed = kinds & (tile_map.stream[np.asarray(rows), np.asarray(cols)] > 0)
+    found = np.flatnonzero(crossed).tolist()
+    if not found:
+        return {}
+    feet = farmstead_feet(sheet)
+    moves = {}
+    for at in found:
+        cell = int(rows[at]), int(cols[at])
+        moves[at] = moved(tile_map, cell, feet[spots.kinds[at], is_mild(tile_map, cell)])
+    return {at: move for at, move in moves.items() if move != STAYS}
+
+
 def saucer_spots(constructions: Constructions) -> tuple[FloatArray, FloatArray]:
     """Where a flying saucer hovers over a maize field, at the open middle of each field that
     holds its surprise (railroads.ui.building_spots.EASTER_EGG_ODDS), in cells."""
@@ -2097,16 +2143,26 @@ def saucer_spots(constructions: Constructions) -> tuple[FloatArray, FloatArray]:
     return x, y
 
 
+def building_sprite(kind: BuildingKind, mild: bool) -> str:
+    """The sprite of a kind of building with no looks to pick from, where it is hot or on `mild`
+    land (MILD_SPRITES)."""
+    return MILD_SPRITES.get(kind, BUILDING_SPRITES[kind]) if mild else BUILDING_SPRITES[kind]
+
+
 def building_picture(
-    sheet: SpriteSheet, kind: BuildingKind, look: int, layout: str | None = None
+    sheet: SpriteSheet,
+    kind: BuildingKind,
+    look: int,
+    layout: str | None = None,
+    mild: bool = False,
 ) -> int:
     """Which of the sheet's sprites a building of `kind` is drawn with: one of its kind's looks,
     picked by the number BuildingSpots gives it, or its one sprite, as it lies `layout` way on
-    its half if it takes one (railroads.ui.pixel.art.layouts)."""
+    its half if it takes one (railroads.ui.pixel.art.layouts), or as it looks on `mild` land."""
     if kind in VARIED_SPRITES:
         looks = sheet.variants(VARIED_SPRITES[kind])
         return sheet.laid(looks[look % len(looks)], layout)
-    return sheet.laid(sheet.index(BUILDING_SPRITES[kind]), layout)
+    return sheet.laid(sheet.index(building_sprite(kind, mild)), layout)
 
 
 def lone_trees(sheet: SpriteSheet) -> list[int]:
@@ -2129,12 +2185,15 @@ def owned_tops(
     """Where every building the player controls stands, in cells, and how high its picture
     rises over that spot in the sheet's pixels: where the gold dollar over it hangs."""
     kinds = owners.kinds()
-    tops = []
+    tile_map, tops = constructions.tile_map, []
     for cell in owners.cells():
         owned = {kind for kind in kinds if owners.controls(cell, kind)}
         xs, ys, built, looks, layouts = cell_spots(constructions, cell, frozenset(FIELD_KINDS))
         for x, y, kind, look, layout in zip(xs, ys, built, looks, layouts, strict=True):
             if kind in owned:
-                rise = float(sheet.anchors[building_picture(sheet, kind, look, layout)][1])
-                tops.append((x, y, rise))
+                picture = building_picture(sheet, kind, look, layout, is_mild(tile_map, cell))
+                if kind in FIELD_KINDS and tile_map.stream[cell]:
+                    across, down = moved(tile_map, cell, Foot.of(sheet, picture))
+                    x, y = x + across, y + down
+                tops.append((x, y, float(sheet.anchors[picture][1])))
     return tops

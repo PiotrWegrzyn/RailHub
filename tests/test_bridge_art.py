@@ -78,6 +78,16 @@ def test_a_bridge_carries_its_track_high_over_the_river() -> None:
     assert rises == [BRIDGE_RISE] * 3
 
 
+def test_a_bridge_nothing_joins_at_its_far_end_stays_level_up_to_it() -> None:
+    game, track = bridged()
+    game.constructions.remove(piece_in(game, RIVER + 1))
+    bridge = piece_in(game, RIVER)
+
+    rises = [track.rise_at(bridge, share) for share in (0.0, 0.5, 1.0)]
+
+    assert rises == [BRIDGE_RISE] * 3
+
+
 def test_track_beside_a_bridge_climbs_from_the_ground_to_its_deck() -> None:
     game, track = bridged()
     beside = piece_in(game, RIVER + 1)

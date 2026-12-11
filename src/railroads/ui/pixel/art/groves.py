@@ -54,7 +54,7 @@ YELLOW: RGB = (222, 196, 70)
 ORANGES: RGB = (244, 142, 36)
 CHERRY: RGB = (194, 40, 36)
 GRAPES: RGB = (84, 44, 112)
-CONES: RGB = (186, 208, 116)
+CONES: RGB = (204, 222, 130)
 DATES: tuple[RGB, RGB] = ((168, 92, 36), (206, 150, 58))
 PODS: tuple[RGB, ...] = ((232, 178, 52), (220, 118, 38), (184, 52, 38), (150, 158, 60))
 
@@ -475,45 +475,55 @@ def _bunch(p: Painter, at: Point) -> None:
 
 
 def hop_row(look: int) -> Sprite:
-    """A stretch of a row of hops: a tall pole with a wire along its top and the bines climbing
-    it and the strings beside it, hung with pale cones."""
+    """A stretch of a row of hops: a tall pole and the wires strung along the poles' tops, and from
+    every plant two bines trained up strings that lean apart, thin at their feet and grown together
+    under the wires into a green curtain hung all over with pale cones."""
     rng = random.Random(601 + look)
     long = LONG["hop_row"]
-    tall = 5.7
+    tall, hills = 6.0, 5
 
     def grown() -> Sprite:
         p = Painter(20, 20, (10, 16))
-        _bar(p, _by_row(-long / 2 - LAP, tall), _by_row(long / 2 + LAP, tall), 0.06 * M, WIRE)
-        places = [-long / 2 + long * (k + 0.5) / 4 for k in range(4)]
-        for k, along in enumerate(places):
-            if k == 0:
-                _bar(p, _by_row(along), _by_row(along, tall + 0.35), 0.2 * M, POST)
-                side = along + 0.06
-                _bar(p, _by_row(side), _by_row(side, tall + 0.35), 0.07 * M, shade(POST, 0.7))
-            else:
-                _bar(p, _by_row(along), _by_row(along, tall), 0.05 * M, (176, 160, 120))
+        pole = -long / 2 + long * 0.1
+        for up, out in ((tall, 0.0), (tall - 0.25, 0.14)):
+            _bar(
+                p,
+                _by_row(-long / 2 - LAP, up, out),
+                _by_row(long / 2 + LAP, up, out),
+                0.06 * M,
+                WIRE,
+            )
+        _bar(p, _by_row(pole), _by_row(pole, tall + 0.4), 0.24 * M, POST)
+        _bar(p, _by_row(pole + 0.07), _by_row(pole + 0.07, tall + 0.4), 0.08 * M, shade(POST, 0.7))
         lumps = []
-        for along in places:
-            sway = rng.uniform(-0.15, 0.15)
-            for n in range(13):
-                t = n / 12
-                up = 0.4 + (tall - 0.5) * t
-                size = (0.46 + 0.24 * t) * rng.uniform(0.82, 1.12)
-                off = along + sway * math.sin(3 * t) + rng.uniform(-0.1, 0.1)
-                lumps.append((off * ROW[0], off * ROW[1], up, size))
-        spots = [(rng.uniform(-1, 1), rng.uniform(0.18, 1.0)) for _ in range(210)]
+        apart = long / hills
+        for hill in range(hills):
+            foot = -long / 2 + apart * (hill + 0.5)
+            lumps.append((foot * ROW[0], foot * ROW[1], 0.35, 0.42))
+            for side in (-1, 1):
+                reach = side * apart * rng.uniform(0.2, 0.3)
+                top = _by_row(foot + reach, tall)
+                _bar(p, _by_row(foot), top, 0.05 * M, (186, 170, 130))
+                for n in range(12):
+                    t = (n + rng.uniform(0.2, 0.8)) / 12
+                    along = foot + reach * t + rng.uniform(-0.12, 0.12)
+                    out = rng.uniform(-0.16, 0.16)
+                    size = (0.34 + 0.36 * t**0.8) * rng.uniform(0.85, 1.2)
+                    x, y = along * ROW[0] - out * ROW[1], along * ROW[1] + out * ROW[0]
+                    lumps.append((x, y, 0.3 + (tall - 0.45) * t, size))
+        spots = [(rng.uniform(-1, 1), 1 - 0.85 * rng.random() ** 1.6) for _ in range(300)]
 
         def cones(rgba, jj, ii, solid, lam) -> None:
             ppm = _fill_ppm()
             for u, v in spots:
                 along = u * long / 2
                 cx, cy = along * ROW[0], along * ROW[1] / 2 - v * tall
-                near = (np.abs(jj / ppm - cx) < 0.11) & (np.abs(ii / ppm - cy) < 0.17)
+                near = np.hypot((jj / ppm - cx) / 0.11, (ii / ppm - cy) / 0.19) < 1
                 if near.any() and solid[near].all():
-                    tone = 0.72 + 0.42 * float(lam[near].mean())
-                    rgba[near, :3] = np.clip(np.asarray(CONES) * tone, 0, 255)
+                    lit = 0.74 + 0.36 * float(lam[near].mean()) + 0.5 * (cx - jj[near] / ppm)
+                    rgba[near, :3] = np.clip(np.asarray(CONES) * lit[:, None], 0, 255)
 
-        bines = _fill_foliage(lumps, HOP, 610 + look, grain=0.2, ragged=0.34, extra=cones)
+        bines = _fill_foliage(lumps, HOP, 610 + look, grain=0.22, ragged=0.42, extra=cones)
         return _laid_over(p.sprite(), bines)
 
     return _metres(grown)
