@@ -98,47 +98,50 @@ BOUNCE = 0.13
 # The mirrors.
 
 
-def _great_mirror(wall: Wall, at: float, low: float, wide: float, high: float) -> None:
+def great_mirror(
+    wall: Wall, at: float, low: float, wide: float, high: float, frame: float = 1.0
+) -> None:
     """A round-headed mirror as high as the wall it stands on, in a moulded gilt frame on a sill
-    of stone, a gilt shell at its crown."""
+    of stone, a gilt shell at its crown; `frame` times as broad a frame as most."""
     rise = wide / 2
-    lay(wall, opening(at, low - 0.1, wide, high + 0.1, rise, 0.56), SMOOTH, 0.08)
-    lay(wall, opening(at, low - 0.1, wide, high + 0.1, rise, 0.40), GOLD, 0.12)
-    lay(wall, opening(at, low, wide, high, rise, 0.17), GOLD.toned(0.72), 0.14)
-    lay(wall, opening(at, low, wide, high, rise, 0.10), GOLD.toned(1.06), 0.16)
+    lay(wall, opening(at, low - 0.1, wide, high + 0.1, rise, 0.56 * frame), SMOOTH, 0.08)
+    lay(wall, opening(at, low - 0.1, wide, high + 0.1, rise, 0.40 * frame), GOLD, 0.12)
+    lay(wall, opening(at, low, wide, high, rise, 0.17 * frame), GOLD.toned(0.72), 0.14)
+    lay(wall, opening(at, low, wide, high, rise, 0.10 * frame), GOLD.toned(1.06), 0.16)
     lay(wall, opening(at, low + 0.04, wide, high - 0.04, rise), SILVER, 0.18)
-    wall.block((at - rise - 0.62, at + rise + 0.62), (low - 0.42, low - 0.06), 0.36, DRESSED)
+    sill = rise + 0.62 * frame
+    wall.block((at - sill, at + sill), (low - 0.42, low - 0.06), 0.36, DRESSED)
     crown = low + high
     shell = [(math.cos(math.pi * k / 8), math.sin(math.pi * k / 8)) for k in range(9)]
-    for reach, paint, out in ((0.52, GOLD, 0.22), (0.30, GOLD.toned(0.74), 0.25)):
+    for reach, paint, out in ((0.52 * frame, GOLD, 0.22), (0.30 * frame, GOLD.toned(0.74), 0.25)):
         points = [(at + reach * c, crown + 0.06 + reach * 1.15 * z) for c, z in shell]
         lay(wall, points, paint, out)
 
 
-def _ring_of(at: float, z: float, wide: float, high: float, count: int = 20) -> list[Flat]:
+def ring_of(at: float, z: float, wide: float, high: float, count: int = 20) -> list[Flat]:
     """An oval on a wall round (`at`, `z`), `wide` and `high` from its middle to its rim."""
     turns = [2 * math.pi * k / count for k in range(count)]
     return [(at + wide * math.cos(t), z + high * math.sin(t)) for t in turns]
 
 
-def _round_mirror(wall: Wall, at: float, z: float, wide: float, high: float | None = None) -> None:
+def round_mirror(wall: Wall, at: float, z: float, wide: float, high: float | None = None) -> None:
     """A round or oval window of mirror glass in a gilt ring."""
     high = wide if high is None else high
-    lay(wall, _ring_of(at, z, wide + 0.30, high + 0.30), SMOOTH, 0.06)
-    lay(wall, _ring_of(at, z, wide + 0.17, high + 0.17), GOLD, 0.10)
-    lay(wall, _ring_of(at, z, wide, high), SILVER, 0.14)
+    lay(wall, ring_of(at, z, wide + 0.30, high + 0.30), SMOOTH, 0.06)
+    lay(wall, ring_of(at, z, wide + 0.17, high + 0.17), GOLD, 0.10)
+    lay(wall, ring_of(at, z, wide, high), SILVER, 0.14)
 
 
-def _crest(wall: Wall, at: float, z: float) -> None:
+def crest(wall: Wall, at: float, z: float) -> None:
     """The works' sign in a gable: an oval mirror in a scrolled gilt frame under a crown."""
     for side in (-1.0, 1.0):
         for du, dz, reach in ((0.92, 0.30, 0.30), (0.96, -0.26, 0.26), (0.62, -0.78, 0.24)):
-            lay(wall, _ring_of(at + side * du, z + dz, reach, reach, 12), GOLD.toned(0.92), 0.12)
-            small = _ring_of(at + side * du, z + dz, reach * 0.45, reach * 0.45, 10)
+            lay(wall, ring_of(at + side * du, z + dz, reach, reach, 12), GOLD.toned(0.92), 0.12)
+            small = ring_of(at + side * du, z + dz, reach * 0.45, reach * 0.45, 10)
             lay(wall, small, GOLD.toned(0.64), 0.14)
-    lay(wall, _ring_of(at, z, 0.92, 1.10), GOLD, 0.16)
-    lay(wall, _ring_of(at, z, 0.74, 0.92), GOLD.toned(0.70), 0.18)
-    lay(wall, _ring_of(at, z, 0.64, 0.82), SILVER, 0.20)
+    lay(wall, ring_of(at, z, 0.92, 1.10), GOLD, 0.16)
+    lay(wall, ring_of(at, z, 0.74, 0.92), GOLD.toned(0.70), 0.18)
+    lay(wall, ring_of(at, z, 0.64, 0.82), SILVER, 0.20)
     foot = z + 1.02
     wall.patch((at - 0.52, at + 0.52), (foot, foot + 0.20), GOLD.toned(1.05), 0.22)
     for side in (-0.40, 0.0, 0.40):
@@ -146,16 +149,16 @@ def _crest(wall: Wall, at: float, z: float) -> None:
         lay(wall, [*tip, (at + side * 1.25, foot + (0.66 if side == 0 else 0.54))], GOLD, 0.22)
 
 
-def _heading() -> float:
+def heading() -> float:
     """Which way u runs on the map, in degrees from its x axis towards the viewer."""
     return 45 + ground_turn()
 
 
-def _sparkle(s: Scene, at: Sequence[float], size: float) -> None:
+def sparkle(s: Scene, at: Sequence[float], size: float) -> None:
     """The sun flashing off glass: a small white star, its arms up and down and straight across
     the picture."""
     u, v, z = at
-    across = math.radians(-_heading())
+    across = math.radians(-heading())
     du, dv = math.cos(across), math.sin(across)
     white = Paint((255, 255, 255), Stuff.MIRROR)
     for long, wide in ((size, 0.13), (size * 0.55, 0.30)):
@@ -164,35 +167,38 @@ def _sparkle(s: Scene, at: Sequence[float], size: float) -> None:
         s.rope((u - a, v - b, z), (u + a, v + b, z), wide, white)
 
 
-def _flash_on(s: Scene, u: float, v: float, z: float, radius: float) -> None:
+def flash_on(s: Scene, u: float, v: float, z: float, radius: float) -> None:
     """The sun flashing where a round thing gives it back to the viewer: half way between the
     ways to the two of them."""
     way = SUN + np.array([0.0, math.sqrt(1 - TILT**2), TILT])
     x, y, up = (float(a) for a in way / np.linalg.norm(way) * radius)
-    c, n = math.cos(math.radians(_heading())), math.sin(math.radians(_heading()))
-    _sparkle(s, (u + x * c + y * n, v + y * c - x * n, z + up), 1.7)
+    c, n = math.cos(math.radians(heading())), math.sin(math.radians(heading()))
+    sparkle(s, (u + x * c + y * n, v + y * c - x * n, z + up), 1.7)
 
 
 # The pavilions.
 
 
-def _gable_line(long: float) -> list[Flat]:
+def gable_line(long: float, tall: float = 1.0) -> list[Flat]:
     """The outline of a curved gable over a wall `long` across, along it and up from its top: flat
-    shoulders, a scroll sweeping up either side and a round head between them."""
+    shoulders, a scroll sweeping up either side and a round head between them, `tall` times as
+    high as over a pavilion."""
     quarter = [math.pi / 2 * k / 8 for k in range(9)]
-    scroll = [(0.09 + 0.17 * math.sin(t), 1.4 * (1 - math.cos(t))) for t in quarter]
-    head = [(0.5 - 0.24 * math.cos(t), 1.4 + 1.55 * math.sin(t)) for t in quarter[1:]]
+    scroll = [(0.09 + 0.17 * math.sin(t), tall * 1.4 * (1 - math.cos(t))) for t in quarter]
+    head = [(0.5 - 0.24 * math.cos(t), tall * (1.4 + 1.55 * math.sin(t))) for t in quarter[1:]]
     half = [(0.0, 0.0), *scroll, *head]
     line = half + [(1 - a, z) for a, z in reversed(half[:-1])]
     return [(a * long, z) for a, z in line]
 
 
-def _curved_gable(s: Scene, wall: Wall, z: float, urns: Sequence[float] = (0.0, 1.0)) -> None:
-    """A curved gable standing over a wall, coped in dressed stone, the works' sign in its round
-    head and an urn on each of its shoulders named, 0 for the left one and 1 for the right."""
+def curved_gable(
+    s: Scene, wall: Wall, z: float, urns: Sequence[float] = (0.0, 1.0), tall: float = 1.0
+) -> None:
+    """A curved gable standing over a wall, coped in dressed stone, an urn on each of its
+    shoulders named, 0 for the left one and 1 for the right."""
     s.thing()
     thick = 0.55
-    line = _gable_line(wall.long)
+    line = gable_line(wall.long, tall)
     back = Wall(s, wall.spot(0.0, 0.0, -thick)[:2], wall.spot(wall.long, 0.0, -thick)[:2])
     for (a, high), (b, higher) in itertools.pairwise(line):
         if b - a < 1e-6:
@@ -200,15 +206,14 @@ def _curved_gable(s: Scene, wall: Wall, z: float, urns: Sequence[float] = (0.0, 
         corners = [(a, z), (b, z), (b, z + higher), (a, z + high)]
         lay(wall, corners, SMOOTH, 0.0)
         s.face([back.spot(p, q) for p, q in corners], SMOOTH, (-wall.out[0], -wall.out[1], 0.0))
-    _coping(wall, [(a, z + high) for a, high in line], thick)
+    coping(wall, [(a, z + high) for a, high in line], thick)
     for side in urns:
         u, v, _ = wall.spot(0.42 + side * (wall.long - 0.84), 0.0, -0.42)
         s.box((u - 0.36, u + 0.36), (v - 0.36, v + 0.36), (z, z + 0.62), DRESSED)
         urn(s, u, v, z + 0.62, GOLD, 1.35)
-    _crest(wall, wall.long / 2, z + 1.42)
 
 
-def _coping(wall: Wall, line: Sequence[Flat], thick: float) -> None:
+def coping(wall: Wall, line: Sequence[Flat], thick: float) -> None:
     """Stones along the top of a curved wall `thick` metres through, its outline `line`, standing
     out a little from both its faces."""
     out, high = 0.17, 0.24
@@ -226,7 +231,7 @@ def _coping(wall: Wall, line: Sequence[Flat], thick: float) -> None:
         wall.s.face([*near, *far], SMOOTH, (-rise * du, -rise * dv, run))
 
 
-def _pilaster(wall: Wall, at: float, z: Flat, wide: float = 0.62) -> None:
+def pilaster(wall: Wall, at: float, z: Flat, wide: float = 0.62) -> None:
     """A flat pillar of dressed stone on a wall, gilt at its head."""
     (low, top), half = z, wide / 2
     wall.block((at - half, at + half), (low, top), 0.20, SMOOTH)
@@ -235,7 +240,7 @@ def _pilaster(wall: Wall, at: float, z: Flat, wide: float = 0.62) -> None:
     wall.block((at - half - 0.18, at + half + 0.18), (top - 0.14, top), 0.38, SMOOTH)
 
 
-def _entablature(sides: Sequence[Wall], z: float) -> None:
+def entablature(sides: Sequence[Wall], z: float) -> None:
     """The mouldings a pavilion's roof or gable stands on, a gilt band under its cornice."""
     band(sides, (z - 1.0, z - 0.62), 0.12, DRESSED)
     band(sides, (z - 0.62, z - 0.46), 0.18, GOLD)
@@ -243,7 +248,7 @@ def _entablature(sides: Sequence[Wall], z: float) -> None:
     band(sides, (z - 0.22, z), 0.52, DRESSED.toned(1.02))
 
 
-def _mirror_window(wall: Wall, at: float, low: float, wide: float, high: float) -> None:
+def mirror_window(wall: Wall, at: float, low: float, wide: float, high: float) -> None:
     """A round-headed window glazed with mirror glass, its frame and bars gilt."""
     rise = wide / 2
     lay(wall, opening(at, low - 0.02, wide, high, rise, 0.30), SMOOTH, 0.05)
@@ -261,7 +266,7 @@ def _mirror_window(wall: Wall, at: float, low: float, wide: float, high: float) 
     wall.block((at - rise - 0.34, at + rise + 0.34), (low - 0.24, low), 0.24, DRESSED)
 
 
-def _dome(s: Scene, u: float, v: float, z: float) -> None:
+def dome(s: Scene, u: float, v: float, z: float) -> None:
     """A dome on an eight-sided drum, a round-headed window in each side: glass between gilt
     ribs, a lantern with a gilt cap on top and a gilt vane over that."""
     half, corner = 3.35, 3.35 / math.cos(math.pi / 8)
@@ -279,7 +284,7 @@ def _dome(s: Scene, u: float, v: float, z: float) -> None:
         with s.placed(u, v, 0.0, 45 * k):
             side = corner * math.sin(math.pi / 8)
             wall = Wall(s, (half, side), (half, -side))
-            _mirror_window(wall, side, z + 0.62, 1.15, 1.55)
+            mirror_window(wall, side, z + 0.62, 1.15, 1.55)
             for at in (0.0, 2 * side):
                 wall.patch((at - 0.18, at + 0.18), (z + 0.36, top - 0.62), DRESSED, 0.05)
     s.thing()
@@ -338,11 +343,11 @@ def _dome(s: Scene, u: float, v: float, z: float) -> None:
             GOLD,
             sides=8,
         )
-    _vane(s, u, v, cap + 1.2)
-    _flash_on(s, u, v, top + 0.9, corner + 0.7)
+    vane(s, u, v, cap + 1.2)
+    flash_on(s, u, v, top + 0.9, corner + 0.7)
 
 
-def _vane(s: Scene, u: float, v: float, z: float) -> None:
+def vane(s: Scene, u: float, v: float, z: float) -> None:
     """A gilt ball and a weathervane turning over it."""
     ball(s, u, v, z + 0.3, 0.34, GOLD, 10)
     s.lathe([(z + 0.5, 0.07), (z + 2.5, 0.04)], GOLD, at=(u, v), sides=6)
@@ -356,59 +361,56 @@ def _vane(s: Scene, u: float, v: float, z: float) -> None:
                 s.face(points, GOLD, (0, side, 0))
 
 
-def _pavilion(s: Scene, u: Flat, end_front: bool) -> None:
-    """A pavilion of the works: cream walls on a plinth of stone, a great mirror to its front
-    between pilasters and under a curved gable, and its dome over slates. The one at the works'
-    end along +u shows a second, wider front there (`end_front`)."""
+def pavilion(s: Scene, u: Flat, v: Flat, high: float, second_front: bool) -> None:
+    """A pavilion of the works over `u` by `v`: cream walls `high` on a plinth of stone, a great
+    mirror to its front between pilasters and under a curved gable holding the works' sign, and
+    its dome over slates. The one at the works' end along +u shows a second, wider front there
+    (`second_front`)."""
     s.thing()
-    s.box(u, DEEP, (0.0, 0.95), STONE)
-    s.box(u, DEEP, (0.95, WALL_HIGH), CREAM)
-    sides = walls(s, u, DEEP)
+    s.box(u, v, (0.0, 0.95), STONE)
+    s.box(u, v, (0.95, high), CREAM)
+    sides = walls(s, u, v)
     for wall in sides:
         wall.block((-0.1, wall.long + 0.1), (0.95, 1.12), 0.12, DRESSED)
-    _entablature(sides, WALL_HIGH)
+    entablature(sides, high)
     front, end = sides[:2]
-    _mirror_front(front, 2.75)
-    middle = sum(u) / 2
-    half_u, half_v = (u[1] - u[0]) / 2, (DEEP[1] - DEEP[0]) / 2
-    stacked(
-        s,
-        middle,
-        DOMES_AT,
-        [(WALL_HIGH, half_u - 0.3, half_v - 0.3), (WALL_HIGH + 1.7, 3.3, 3.3)],
-        SLATES,
-    )
-    _curved_gable(s, front, WALL_HIGH)
-    if end_front:
-        _end_front(end)
-        _curved_gable(s, end, WALL_HIGH, (1.0,))
+    mirror_front(front, high, 2.75)
+    middle = (sum(u) / 2, sum(v) / 2)
+    half_u, half_v = (u[1] - u[0]) / 2, (v[1] - v[0]) / 2
+    stacked(s, *middle, [(high, half_u - 0.3, half_v - 0.3), (high + 1.7, 3.3, 3.3)], SLATES)
+    curved_gable(s, front, high)
+    crest(front, front.long / 2, high + 1.42)
+    if second_front:
+        end_front(end, high)
+        curved_gable(s, end, high, (1.0,))
+        crest(end, end.long / 2, high + 1.42)
     else:
-        _pilaster(end, 0.42, (0.95, WALL_HIGH - 1.0))
-    _dome(s, middle, DOMES_AT, WALL_HIGH + 1.5)
+        pilaster(end, 0.42, (0.95, high - 1.0))
+    dome(s, *middle, high + 1.5)
 
 
-def _mirror_front(wall: Wall, wide: float) -> None:
-    """A front of a pavilion: a great mirror `wide` across in its middle and two pilasters either
-    side of it."""
-    middle, top = wall.long / 2, WALL_HIGH - 1.0
+def mirror_front(wall: Wall, high: float, wide: float) -> None:
+    """A front of a pavilion `high`: a great mirror `wide` across in its middle and two pilasters
+    either side of it."""
+    middle, top = wall.long / 2, high - 1.0
     for side in (-1.0, 1.0):
         for at in (wide / 2 + 0.95, middle - 0.45):
-            _pilaster(wall, middle + side * at, (0.95, top))
-    _great_mirror(wall, middle, 1.5, wide, top - 2.25)
+            pilaster(wall, middle + side * at, (0.95, top))
+    great_mirror(wall, middle, 1.5, wide, top - 2.25)
 
 
-def _end_front(wall: Wall) -> None:
+def end_front(wall: Wall, high: float) -> None:
     """The wide front at the works' end: the greatest mirror, and either side of it, between the
     pilasters, a door under a round window."""
     wide, middle = 3.5, wall.long / 2
-    _mirror_front(wall, wide)
+    mirror_front(wall, high, wide)
     for side in (-1.0, 1.0):
         at = middle + side * (wide / 2 + middle + 0.5) / 2
-        _plum_door(wall, at, 0.12, 1.45, 3.0)
-        _round_mirror(wall, at, 5.75, 0.56)
+        plum_door(wall, at, 0.12, 1.45, 3.0)
+        round_mirror(wall, at, 5.75, 0.56)
 
 
-def _plum_door(wall: Wall, at: float, low: float, wide: float, high: float) -> None:
+def plum_door(wall: Wall, at: float, low: float, wide: float, high: float) -> None:
     """A round-headed double door of plum boards with gilt panels, in a surround of stone."""
     rise = wide / 2
     lay(wall, opening(at, low, wide, high, rise, 0.30), DRESSED, 0.24)
@@ -458,7 +460,7 @@ def _hall(s: Scene) -> None:
     for k in range(bays):
         at = long * (k + 0.5) / bays
         if k != bays // 2:
-            _mirror_window(street, at, 1.42, 1.32, 2.3)
+            mirror_window(street, at, 1.42, 1.32, 2.3)
     for k in range(1, bays):
         street.block(
             (long * k / bays - 0.17, long * k / bays + 0.17), (1.12, aisle - 0.4), 0.14, DRESSED
@@ -467,7 +469,7 @@ def _hall(s: Scene) -> None:
     raised.block((0.0, long), (eaves - 0.5, eaves - 0.34), 0.14, GOLD)
     raised.block((0.0, long), (eaves - 0.34, eaves), 0.28, DRESSED)
     for k in range(bays):
-        _round_mirror(raised, long * (k + 0.5) / bays, (spring + eaves) / 2 - 0.16, 0.62)
+        round_mirror(raised, long * (k + 0.5) / bays, (spring + eaves) / 2 - 0.16, 0.62)
     _lights(s, (before, front + 0.42), (aisle - 0.1, spring))
     s.thing()
     gabled(
@@ -529,8 +531,8 @@ def _gate(s: Scene, at: float, front: float) -> None:
     for edge in (0.26, 2 * half - 0.26):
         wall.block((edge - 0.24, edge + 0.24), (0.95, eaves - 0.1), 0.14, DRESSED)
         wall.block((edge - 0.3, edge + 0.3), (eaves - 0.46, eaves - 0.1), 0.2, GOLD)
-    _plum_door(wall, half, 0.04, 2.2, 3.7)
-    _round_mirror(wall, half, eaves + 0.42, 0.30, 0.36)
+    plum_door(wall, half, 0.04, 2.2, 3.7)
+    round_mirror(wall, half, eaves + 0.42, 0.30, 0.36)
 
 
 # The forecourt and what stands on it.
@@ -553,7 +555,7 @@ def _court(s: Scene) -> None:
                 s.face([(u, v, z) for u, v in points], paint, (0, 0, 1), (1, 0, 0))
 
 
-def _orange_tree(s: Scene) -> None:
+def orange_tree(s: Scene) -> None:
     """An orange tree clipped round in a white box on feet, as in a palace's garden."""
     s.box((-0.52, 0.52), (-0.52, 0.52), (0.12, 1.0), BOX_WHITE)
     for a in (-0.5, 0.5):
@@ -569,7 +571,7 @@ def _orange_tree(s: Scene) -> None:
         ball(s, *spot, 0.15, ORANGES, 6)
 
 
-def _standing_mirror(s: Scene, wide: float, high: float) -> None:
+def standing_mirror(s: Scene, wide: float, high: float) -> None:
     """A round-headed mirror in a broad gilt frame leaning back on its stand, its face to +u."""
     for side in (-1.0, 1.0):
         v = side * wide * 0.3
@@ -582,7 +584,7 @@ def _standing_mirror(s: Scene, wide: float, high: float) -> None:
             (frame, GOLD, 0.0),
             (opening(middle, 0.5, wide, high - 0.25, rise, 0.08), GOLD.toned(0.7), 0.03),
             (opening(middle, 0.55, wide, high - 0.3, rise), SILVER, 0.06),
-            (_ring_of(middle, high + 0.59, 0.42, 0.34, 12), GOLD.toned(1.05), 0.05),
+            (ring_of(middle, high + 0.59, 0.42, 0.34, 12), GOLD.toned(1.05), 0.05),
         ):
             lay(face, points, paint, out)
         s.face([face.spot(a, z, -thick) for a, z in frame], OAK, (-1, 0, 0))
@@ -591,7 +593,7 @@ def _standing_mirror(s: Scene, wide: float, high: float) -> None:
             s.face([*edge, face.spot(a, z0, -thick)], GOLD.toned(0.8))
 
 
-def _plates(s: Scene, long: float, count: int) -> None:
+def plates(s: Scene, long: float, count: int) -> None:
     """Plates of mirror glass standing in a rack of oak along v, leaning back, their faces to
     +u."""
     half = long / 2
@@ -616,7 +618,7 @@ def _plates(s: Scene, long: float, count: int) -> None:
                 s.face(corners, SILVER if n == 0 else GLASS_EDGE, (1, 0, 0))
 
 
-def _glazier(s: Scene, cap: Paint) -> None:
+def glazier(s: Scene, cap: Paint) -> None:
     """A man of the works in shirt sleeves and a long white apron, facing along u, his arms out
     in front of him."""
     with s.placed(scale=FIGURE):
@@ -631,19 +633,19 @@ def _glazier(s: Scene, cap: Paint) -> None:
         s.lathe([(1.62, 0.16), (1.68, 0.16), (1.78, 0.10)], cap, cap, sides=8)
 
 
-def _carried_mirror(s: Scene) -> None:
+def carried_mirror(s: Scene) -> None:
     """Two men carrying a gilt-framed mirror as tall as they are between them, along u, its face
     to -v."""
     for at, turn, cap in ((-1.95, 0.0, CAPS[1]), (1.95, 180.0, CAPS[0])):
         with s.placed(at, 0.0, 0.0, turn):
-            _glazier(s, cap)
+            glazier(s, cap)
     face, back = Wall(s, (1.5, 0.0), (-1.5, 0.0)), Wall(s, (-1.5, 0.06), (1.5, 0.06))
     for wall, paint in ((face, SILVER), (back, OAK)):
         wall.patch((0.0, wall.long), (0.75, 2.85), GOLD, 0.0)
         wall.patch((0.16, wall.long - 0.16), (0.91, 2.69), paint)
 
 
-def _dray_load(s: Scene) -> None:
+def dray_load(s: Scene) -> None:
     """Plates of mirror glass roped to a frame on a dray, leaning together either side of it."""
     long, high = 3.3, 1.95
     for side in (-1.0, 1.0):
@@ -662,7 +664,7 @@ def _dray_load(s: Scene) -> None:
     s.bar((-long / 2 - 0.1, 0.0, high + 0.22), (long / 2 + 0.1, 0.0, high + 0.22), 0.12, OAK)
 
 
-def _facing(turn: float) -> float:
+def facing(turn: float) -> float:
     """Towards the viewer, half way between how the works shows lying and standing, so what is
     turned so shows its face both ways; `turn` degrees further round."""
     return 30.0 + turn
@@ -671,24 +673,24 @@ def _facing(turn: float) -> float:
 def _life(s: Scene) -> None:
     """Who and what is about the forecourt: mirrors out in the light, one being carried, a dray
     loaded for the railway, a couple come to buy, orange trees and lamps."""
-    with s.placed(-14.4, 6.9, 0.03, _facing(8.0)):
-        _standing_mirror(s, 2.1, 3.3)
+    with s.placed(-14.4, 6.9, 0.03, facing(8.0)):
+        standing_mirror(s, 2.1, 3.3)
     with s.placed(-12.0, 8.0, 0.03, 168):
         lady(s, 3)
     with s.placed(-11.2, 7.1, 0.03, 186):
         gentleman(s, 0)
-    with s.placed(-5.2, 6.0, 0.03, _facing(4.0)):
-        _plates(s, 4.4, 4)
-    with s.placed(0.4, 6.6, 0.03, _facing(90.0)):
-        _carried_mirror(s)
+    with s.placed(-5.2, 6.0, 0.03, facing(4.0)):
+        plates(s, 4.4, 4)
+    with s.placed(0.4, 6.6, 0.03, facing(90.0)):
+        carried_mirror(s)
     with s.placed(9.8, 7.5, 0.03, 2):
-        dray(s, 0, _dray_load)
+        dray(s, 0, dray_load)
     for u, v in ((-16.8, 5.5), (-10.7, 5.5), (8.7, 5.5), (15.1, 5.5)):
         with s.placed(u, v, 0.03):
-            _orange_tree(s)
+            orange_tree(s)
     for v in (-2.75, 2.75):
         with s.placed(18.5, DOMES_AT + v, 0.03):
-            _orange_tree(s)
+            orange_tree(s)
     for u, v in ((-8.6, 8.5), (16.0, 8.5)):
         with s.placed(u, v, 0.03):
             lantern(s, 3.9)
@@ -701,8 +703,8 @@ def works(s: Scene) -> None:
     """The big mirror works."""
     _court(s)
     _hall(s)
-    _pavilion(s, WEST, False)
-    _pavilion(s, EAST, True)
+    pavilion(s, WEST, DEEP, WALL_HIGH, False)
+    pavilion(s, EAST, DEEP, WALL_HIGH, True)
     _life(s)
 
 
@@ -721,10 +723,10 @@ def big_mirror_maker() -> Sprite:
     s.bounce = BOUNCE
     works(s)
     room = STANDING_ROOM if ground_turn() == LAYOUT_TURNS["standing"] else LYING_ROOM
-    return _kept_in(drawn(lit(s, _heading()), Part.WHOLE), room)
+    return kept_in(drawn(lit(s, heading()), Part.WHOLE), room)
 
 
-def _kept_in(sprite: Sprite, room: Flat) -> Sprite:
+def kept_in(sprite: Sprite, room: Flat) -> Sprite:
     """The sprite with its shadow fading out before the edge of the ground it may take."""
     pixels = np.asarray(sprite.image).copy()
     shadow = (pixels[..., 3] > 0) & (pixels[..., 3] < 255) & (pixels[..., :3].max(axis=2) < 8)
@@ -732,7 +734,7 @@ def _kept_in(sprite: Sprite, room: Flat) -> Sprite:
     k = fineness() * PIXEL_CELL_WIDTH / CELL_METRES
     x = (cols + 0.5 - sprite.anchor[0]) / k
     y = (rows + 0.5 - sprite.anchor[1]) / k / TILT
-    c, n = math.cos(math.radians(_heading())), math.sin(math.radians(_heading()))
+    c, n = math.cos(math.radians(heading())), math.sin(math.radians(heading()))
     along, across = np.abs(x * c + y * n), np.abs(y * c - x * n)
     aside = (room[1] - SLANT * across - along) * math.cos(math.pi / 6)
     kept = np.clip(np.minimum(room[0] - across, aside) / FADE, 0, 1)
