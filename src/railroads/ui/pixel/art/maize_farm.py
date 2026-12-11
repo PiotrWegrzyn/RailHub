@@ -1,15 +1,15 @@
 """The maize farmstead of the Corn Belt, built like a model on a layout and measured in metres by
 the house (parts.METRE), standing at the back of its field (railroads.ui.building_spots): a
-two-storey clapboard farmhouse with a porch and a Gothic cross gable, a long slatted corn crib on
-piers full of golden cobs, a round crib heaped over its top with cobs, a windmill pump over its
-stock tank, a red wagon heaped with cobs and a few rows of standing maize with a scarecrow. Over
-one maize field in EASTER_EGG_ODDS (railroads.ui.building_spots) a flying saucer hovers."""
+two-storey yellow clapboard farmhouse with a porch and a Gothic cross gable, a long slatted corn crib
+on piers full of golden cobs, a round crib heaped over its top with cobs, a windmill pump over its
+stock tank and a red wagon heaped with cobs. Over one maize field in EASTER_EGG_ODDS (railroads.ui.building_spots) a flying saucer hovers."""
 
 import itertools
 import math
 import random
 
 from railroads.ui.pixel.art import grounds
+from railroads.ui.pixel.art.estates import _end_on_roof
 from railroads.ui.pixel.art.farms import _laid
 from railroads.ui.pixel.art.homes import (
     SHADED,
@@ -37,10 +37,13 @@ from railroads.ui.pixel.art.homes import _stack as _chimney_stack
 from railroads.ui.pixel.art.painter import BRICK, RGB, WINDOW, Painter, Point, Sprite, shade
 from railroads.ui.pixel.art.parts import METRE, _bar, _turned
 from railroads.ui.pixel.art.yards import (
+    LEFT_WING,
     RIGHT_WING,
     SITE,
     by_left,
     by_right,
+    clear_of,
+    left_wing,
     right_wing,
     standing,
     yard,
@@ -51,15 +54,18 @@ M = METRE
 # The ground of the maize farmstead in metres: `u` along the lit walls, `v` back along the shaded
 # ones, its spot at the back of the field at (0, 0).
 
-CLAPBOARD: RGB = (234, 220, 168)
+# The farmhouse is as yellow as its maize under shakes of honey-coloured cedar, with the green of the
+# husks on its porch and shutters.
+CLAPBOARD: RGB = (246, 204, 84)
 WHITE_TRIM: RGB = (248, 246, 238)
 SHUTTER: RGB = (58, 96, 58)
-SHINGLE: RGB = (92, 96, 90)
-PORCH_ROOF: RGB = (74, 106, 74)
+SHINGLE: RGB = (206, 156, 80)
+PORCH_ROOF: RGB = (96, 134, 66)
 PORCH_DECK: RGB = (150, 150, 140)
 FOUNDATION: RGB = (150, 92, 70)
 COB: RGB = (232, 176, 44)
 LATH: RGB = (140, 120, 96)
+CRIB_LATH: RGB = (236, 226, 196)
 HUSK: RGB = (190, 200, 120)
 SILK: RGB = (150, 92, 50)
 GALVANISED: RGB = (168, 172, 176)
@@ -316,6 +322,64 @@ def _cob_heap(
             p.blob(cx + dx - r0, cy + dy - r0, cx + dx + r0, cy + dy + r0, (214, 196, 150))
 
 
+def _long_crib(
+    p: Painter, f: Frame, u: float, v: float, rng: random.Random, turn: float = 0.0
+) -> None:
+    """A corn crib 2.8 by 10.5 m on brick piers, golden cobs heaped to its eaves behind walls of
+    upright laths the wind blows through, under a long roof of cedar shakes with a cupola to let the
+    damp out."""
+    long, deep, lift, high = 2.8, 10.5, 0.6, 3.6
+    g = Frame(*f.at(u, v), f.turn + turn)
+    _cast_shadow(p, g, (0, long, 0, deep), high + 1.6)
+    for s in (0.3, 2.8, 5.3, 7.8, 10.2):
+        x, y = g.at(long - 0.2, s)
+        p.rect(x - 0.2 * M, y - (lift + 0.1) * M, x + 0.2 * M, y, shade(BRICK, 0.8))
+    for s in (0.25, long - 0.25):
+        x, y = g.at(s, 0.1)
+        p.rect(x - 0.2 * M, y - (lift + 0.1) * M, x + 0.2 * M, y, BRICK)
+    gable, front = _hall(p, g, (0, long, 0, deep), lift, high, shade(COB, 0.72))
+    for face, width in ((gable, long), (front, deep)):
+        for _ in range(int(width * 62)):
+            s, z = rng.uniform(0.08, width - 0.08), rng.uniform(lift + 0.05, high - 0.05)
+            x, y = face.at(s, z)
+            across, down = rng.uniform(0.1, 0.16) * M, rng.uniform(0.06, 0.1) * M
+            tone = face.tone(shade(COB, rng.uniform(0.82, 1.22)))
+            p.blob(x - across, y - down, x + across, y + down, tone)
+        many = round(width / 0.42)
+        for n in range(many + 1):
+            s = min(max(width * n / many, 0.05), width - 0.05)
+            _rod(p, face, (s, lift), (s, high), 0.075, CRIB_LATH, 0.05)
+        for z in (lift + 0.08, (lift + high) / 2, high - 0.08):
+            _rod(p, face, (0, z), (width, z), 0.13, shade(CRIB_LATH, 0.9), 0.08)
+    rise = 1.5
+    _end_on_roof(
+        p,
+        g,
+        long,
+        deep,
+        high,
+        rise,
+        SHINGLE,
+        "plain",
+        CLAPBOARD,
+        rng,
+        eave=0.45,
+        verge=0.4,
+        board=WHITE_TRIM,
+    )
+    cupola = g.moved(long / 2 - 0.4, deep / 2 - 0.5)
+    lit, side = _hall(p, cupola, (0, 0.8, 0, 1.0), high + rise - 0.3, high + rise + 0.7, CLAPBOARD)
+    for face, width in ((lit, 0.8), (side, 1.0)):
+        for z in (0.1, 0.35, 0.6):
+            level = high + rise + z
+            _rod(p, face, (0.1, level), (width - 0.1, level), 0.1, shade(CLAPBOARD, 0.6))
+    top = high + rise + 0.7
+    peak = cupola.at(0.4, 0.5, top + 0.7)
+    corners = [cupola.at(*at, top) for at in ((-0.15, -0.15), (0.95, -0.15), (0.95, 1.15))]
+    p.polygon([corners[0], corners[1], peak], SHINGLE)
+    p.polygon([corners[1], corners[2], peak], shade(SHINGLE, 0.76))
+
+
 def _round_crib(p: Painter, site: Frame, u: float, v: float, rng: random.Random) -> None:
     """A round crib 4 m across standing at (u, v): a ring of weathered snow fence 2.4 m high
     wired round three posts, golden cobs showing between its laths, heaped up over its top in a
@@ -417,32 +481,6 @@ def _cob_wagon(p: Painter, site: Frame, u: float, v: float, rng: random.Random) 
     _bar(p, *tongue, 0.1 * M, (120, 92, 64))
 
 
-def _scarecrow(p: Painter, site: Frame, u: float, v: float) -> None:
-    """A scarecrow 1.9 m tall standing at (u, v) on a post: arms out on a crossbar in a faded
-    red shirt, blue overalls, straw sticking out at its cuffs and a battered straw hat."""
-    a = site.at
-    post, shirt, overalls, straw = (112, 86, 60), (178, 60, 48), (64, 86, 130), (222, 196, 112)
-    x, y = a(u, v)
-    p.blob(x - 0.2 * M, y - 0.06 * M, x + 0.5 * M, y + 0.1 * M, CAST_SHADE, 80)
-    _bar(p, (x, y), (x, y - 1.9 * M), 0.07 * M, post)
-    hands = a(u - 0.55, v + 0.15, 1.45), a(u + 0.55, v - 0.15, 1.45)
-    _bar(p, *hands, 0.06 * M, post)
-    _bar(p, a(u - 0.5, v + 0.14, 1.45), a(u + 0.5, v - 0.14, 1.45), 0.16 * M, shirt)
-    _bar(p, a(u - 0.45, v + 0.13, 1.47), a(u, v, 1.47), 0.05 * M, shade(shirt, 1.2))
-    for hand in hands:
-        for dx in (-0.06, 0.0, 0.06):
-            _bar(p, hand, (hand[0] + dx * M, hand[1] + 0.14 * M), 0.025 * M, straw)
-    bib = [(-0.16, 1.55), (0.16, 1.55), (0.14, 0.95), (-0.14, 0.95)]
-    p.polygon([(x + dx * M, y - dz * M) for dx, dz in bib], overalls)
-    _bar(p, (x - 0.08 * M, y - 0.95 * M), (x - 0.1 * M, y - 0.5 * M), 0.1 * M, shade(overalls, 0.9))
-    _bar(
-        p, (x + 0.08 * M, y - 0.95 * M), (x + 0.1 * M, y - 0.5 * M), 0.1 * M, shade(overalls, 0.75)
-    )
-    p.blob(x - 0.13 * M, y - 1.8 * M, x + 0.13 * M, y - 1.55 * M, (226, 210, 170))
-    p.blob(x - 0.27 * M, y - 1.86 * M, x + 0.27 * M, y - 1.74 * M, straw)
-    p.blob(x - 0.13 * M, y - 2.0 * M, x + 0.13 * M, y - 1.8 * M, shade(straw, 0.9))
-
-
 def _cart_ruts(p: Painter, site: Frame, points: list[tuple[float, float]]) -> None:
     """A cart track over the ground through `points` (u, v): two dark ruts worn into it,
     softened at their edges."""
@@ -542,11 +580,11 @@ def _grain_sacks(p: Painter, site: Frame, spots: list[tuple[float, float]]) -> N
 
 
 def maize_field() -> Sprite:
-    """A maize farmstead of the Corn Belt at the head of its field, the house alone in the
-    corner: a two-storey farmhouse of straw clapboard with a porch and a Gothic cross gable; along
-    the other edge a windmill pump over its stock tank and a round crib heaped over its top with
-    cobs; a red wagon heaped with cobs with its track running off into the field, sacks of
-    shelled maize by the porch steps, and out in the maize a scarecrow."""
+    """A maize farmstead of the Corn Belt at the head of its field, all of it as yellow as the maize:
+    along one edge the two-storey farmhouse of yellow clapboard with a porch and a Gothic cross gable,
+    and beyond it a round crib heaped over its top with cobs; along the other the long crib full of
+    them, and at its end a windmill pump over its stock tank; a red wagon heaped with cobs in the yard
+    with its track running off into the field, and sacks of shelled maize by the porch steps."""
     p = Painter(64, 50, (32, 34))
     rng = random.Random(1205)
     f = SITE
@@ -554,13 +592,13 @@ def maize_field() -> Sprite:
     grounds.lay_ground(p, f, [yard(x, y) for x, y in trodden], "earth", fray=0.7, seed=1205)
     _cart_ruts(p, f, [yard(x, y) for x, y in ((0.5, 13.0), (1.2, 14.2), (2.2, 15.3))])
     _corn_belt_house(p, standing(right_wing(6.0), RIGHT_WING), 0, 0, rng)
-    _windpump(p, f, *by_left(12.0, 3.5))
-    _stock_tank(p, f, *by_left(13.5, 6.0), by_left(12.0, 3.5))
-    _round_crib(p, f, *by_left(17.0, 3.0), rng)
+    _round_crib(p, f, *by_right(13.6, 3.2), rng)
+    _long_crib(p, f, *left_wing(10.5, clear_of(6.0) + 1.5), rng, LEFT_WING)
+    _windpump(p, f, *by_left(22.4, 1.6))
+    _stock_tank(p, f, *by_left(22.6, 4.4), by_left(22.4, 1.6))
     _grain_sacks(p, f, [by_right(a, i) for a, i in ((4.0, 9.2), (4.6, 9.5), (3.5, 9.6))])
-    _dropped_cobs(p, f, [by_left(a, i) for a, i in ((15.0, 6.0), (16.5, 7.0))], rng)
+    _dropped_cobs(p, f, [by_left(a, i) for a, i in ((12.0, 5.0), (15.0, 5.6))], rng)
     _cob_wagon(p, standing(yard(-1.5, 11.0), RIGHT_WING), 0, 0, rng)
-    _scarecrow(p, f, *yard(-7.0, 18.5))
     return p.sprite()
 
 

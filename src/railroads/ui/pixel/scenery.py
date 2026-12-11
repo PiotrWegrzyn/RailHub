@@ -401,7 +401,7 @@ class Scenery:
     it shows through raised ground in front of it as through mist where that ground would hide
     track: what lies flat where the ground showing lies further down the map than it does, and
     what stands where it lies further down than its foot; what is `wild`, a tree or rocks, is
-    hidden there. The trees of the woods and of orchards and plantations and the wheat of farms
+    hidden there. The trees of the woods and of orchards and plantations and the crops of farms
     stand only in the scenery of a chunk (`among`)."""
 
     x: IntArray | FloatArray

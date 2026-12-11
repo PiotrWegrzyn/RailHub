@@ -25,6 +25,7 @@ from railroads.sim.steps import Steps, finish
 from railroads.sim.tilemap import Relief, TileMap
 from railroads.sim.track_rules import TrackBed
 from railroads.ui.iso_camera import PIXEL_CELL_WIDTH
+from railroads.ui.pixel.crops import FIELD_REACH, crop_sprites, crops_in
 from railroads.ui.pixel.drylands import DRY_TALL, DRY_WIDE, dry_land_in, dry_looks
 from railroads.ui.pixel.ground import Ground, art_pixels
 from railroads.ui.pixel.ground_palette import (
@@ -52,7 +53,6 @@ from railroads.ui.pixel.relief import (
 from railroads.ui.pixel.scenery import Scenery, lone_trees, pictures_of
 from railroads.ui.pixel.sheet import FINE, FINEST, ByteSheet, SpriteSheet
 from railroads.ui.pixel.track_art import TrackArt, no_track
-from railroads.ui.pixel.wheat import FIELD_REACH, WheatSprites, wheat_in
 from railroads.ui.pixel.woods import TREE_TALL, TREE_WIDE, tree_looks, trees_in
 
 # How far in art pixels a sprite can reach from where it stands.
@@ -191,12 +191,12 @@ class PixelWorld:
         yield
         self._shade_trees()
         # The sprites of the trees of the woods (railroads.ui.pixel.woods), the plants of groves
-        # (railroads.ui.pixel.groves), the wheat of farms (railroads.ui.pixel.wheat) and what stands
+        # (railroads.ui.pixel.groves), the crops of farms (railroads.ui.pixel.crops) and what stands
         # about dry lands (railroads.ui.pixel.drylands), and what stands in the chunks drawn lately,
         # they among it (scenery_in), with the scenery it is of.
         self._tree_looks = tree_looks(sheet)
         self._grove_looks = grove_looks(sheet)
-        self._wheat = WheatSprites.of(sheet)
+        self._crops = crop_sprites(sheet)
         self._dry_looks = dry_looks(sheet)
         self._stood: dict[tuple[int, int], tuple[Scenery, Scenery]] = {}
         # Every piece of track, kept until track or stations change.
@@ -299,7 +299,7 @@ class PixelWorld:
 
     def scenery_in(self, chunk_x: int, chunk_y: int) -> Scenery:
         """Everything standing in a chunk or reaching into it, back to front, the trees of its
-        woods, orchards and plantations, the wheat of its farms and the bushes of its deserts among
+        woods, orchards and plantations, the crops of its farms and the bushes of its deserts among
         it: worked out the first time the chunk is drawn and kept until what stands on the map
         changes."""
         kept = self._stood.get((chunk_x, chunk_y))
@@ -323,9 +323,9 @@ class PixelWorld:
             CHUNK + 2 * GROVE_REACH,
             CHUNK + below + 2 * GROVE_REACH,
         )
-        wheat = wheat_in(
+        crops = crops_in(
             self.ground,
-            self._wheat,
+            self._crops,
             left - FIELD_REACH,
             top - FIELD_REACH,
             CHUNK + 2 * FIELD_REACH,
@@ -340,7 +340,7 @@ class PixelWorld:
             CHUNK + below + DRY_WIDE + DRY_TALL,
         )
         stood = self.scenery.near(left, top, CHUNK, CHUNK, SPRITE_REACH)
-        for stand, under in ((trees, False), (planted, False), (wheat, True), (dry, False)):
+        for stand, under in ((trees, False), (planted, False), (crops, True), (dry, False)):
             stood = stood.among(stand, self.tile_map, self.projection, self.elevation, under)
         self._stood.pop((chunk_x, chunk_y), None)
         while len(self._stood) >= STOOD_KEPT:
@@ -504,7 +504,7 @@ class PixelWorld:
             resolution,
             None,
             lambda layer, k, shown: (
-                self.ground.fields(layer, left, top, k, lit, shown=shown, points=points),
+                self.ground.grove_floors(layer, left, top, k, lit, shown=shown, points=points),
                 self.ground.yards(layer, left, top, k, shown=shown),
             ),
             flat,
@@ -658,7 +658,7 @@ class PixelWorld:
         ground = self.ground
 
         def sow(layer: FloatArray, kk: int, on: npt.NDArray[np.bool_]) -> None:
-            ground.fields(layer, left, top, kk, lit, shown=on, points=points)
+            ground.grove_floors(layer, left, top, kk, lit, shown=on, points=points)
             ground.yards(layer, left, top, kk, shown=on)
 
         def plant(layer: FloatArray, kk: int, on: npt.NDArray[np.bool_]) -> None:
@@ -688,7 +688,7 @@ class PixelWorld:
             k,
             None,
             lambda layer, kk, on: (
-                self.ground.fields(layer, left, top, kk, shown=on),
+                self.ground.grove_floors(layer, left, top, kk, shown=on),
                 self.ground.yards(layer, left, top, kk, shown=on),
             ),
             False,

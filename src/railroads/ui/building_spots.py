@@ -51,9 +51,8 @@ FARMSTEAD_HEADLAND = 0.14
 # straight across the cell from its farmstead.
 FIELD_MIDDLE_OUT = 0.14
 # One field of wheat or maize in about EASTER_EGG_ODDS, picked by its cell's random number
-# (EASTER_EGG_SEED), holds a surprise in its open middle: crop circles flattened into the wheat
-# (railroads.ui.pixel.wheat), or a flying saucer hovering over the maize it pressed flat
-# (railroads.ui.pixel.ground).
+# (EASTER_EGG_SEED), holds a surprise in its open middle: crop circles flattened into the wheat, or
+# a flying saucer hovering over the maize it pressed flat (railroads.ui.pixel.crops).
 EASTER_EGG_ODDS = 2000
 EASTER_EGG_SEED = 87
 # How far from the middle of a track through its cell a building stands at least, in cells, and
@@ -359,15 +358,6 @@ def farmstead_offset(edge: int) -> tuple[float, float]:
     in a cell whose first slot faces `edge` (first_edge)."""
     turn = farmstead_turn(edge)
     return FARMSTEAD_OUT * math.cos(turn), FARMSTEAD_OUT * math.sin(turn)
-
-
-def behind_headland(dx: FloatArray, dy: FloatArray, edge: int) -> npt.NDArray[np.bool_]:
-    """Which points (`dx`, `dy`) cells from the middle of a cell whose first slot faces `edge`
-    (first_edge) lie behind the headland of its field of crops, on the farmstead's side
-    (FARMSTEAD_HEADLAND)."""
-    turn = farmstead_turn(edge)
-    toward = dx * np.float32(math.cos(turn)) + dy * np.float32(math.sin(turn))
-    return toward > np.float32(FARMSTEAD_OUT - FARMSTEAD_HEADLAND)
 
 
 def field_middle(edge: int) -> tuple[float, float]:
