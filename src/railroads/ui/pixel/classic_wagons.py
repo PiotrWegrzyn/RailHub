@@ -18,7 +18,7 @@ from collections.abc import Callable
 from dataclasses import replace
 
 from railroads.sim.goods import Good
-from railroads.ui.pixel.early_wagons import STAKED, numbers, stake_wagon
+from railroads.ui.pixel.early_wagons import CARRIED, STAKED, numbers, stake_wagon
 from railroads.ui.pixel.models import RGB, Model, Vec3, keeping_fine, shade
 from railroads.ui.pixel.wagon_bodies import (
     BRASS,
@@ -38,7 +38,7 @@ from railroads.ui.pixel.wagon_bodies import (
     side_door,
     walls,
 )
-from railroads.ui.pixel.wagon_doors import DARK, STOCKS, show
+from railroads.ui.pixel.wagon_doors import DARK, STOCKS, Stock, picture, show
 from railroads.ui.pixel.wagon_eras import Era
 from railroads.ui.pixel.wagon_letters import lettering, strokes, width
 from railroads.ui.pixel.wagon_loads import HERDS, LOADS, keg, loaded, sheet
@@ -58,9 +58,11 @@ from railroads.ui.pixel.wagon_shapes import (
     on_side,
     pick,
     roll,
+    rolled,
     turned,
     way_out,
 )
+from railroads.ui.pixel.wagon_vehicles import VINTAGE, grown, vintage
 
 # The grey of a lead-painted roof, the white of an insulated van and the sheets thrown over part of
 # a load.
@@ -91,19 +93,53 @@ SHEETED = frozenset(
      Good.POTATOES, Good.RUBBER}
 )  # fmt: skip
 
+# Goods whose wagons have a brakeman's cab in the fourth generation, and how long it is.
+CABBED = frozenset(
+    {
+        Good.IRON,
+        Good.LIMESTONE,
+        Good.STEEL,
+        Good.LOGS,
+        Good.OIL,
+        Good.BEER,
+        Good.BRICKS,
+        Good.COTTON,
+        Good.CHEMICALS,
+        Good.CEMENT,
+        Good.CASTINGS,
+        Good.MACHINERY,
+        Good.GUNS,
+        Good.BARRELS,
+    }
+)
+CAB = 0.056
+
+# All that goes by these wagons.
+CLASSIC = CARRIED | {Good.CARS}
+
 # Half how wide a van's door opens.
 DOOR = 0.07
 
 
 def classic_wagon(m: Model, good: Good, full: bool, e: Era) -> None:
-    """A wagon of the third or fourth generation for a good, loaded or empty."""
-    _builder(good)(m, good, full, e, faded(good))
+    """A wagon of the third or fourth generation for a good, loaded or empty; some of the fourth
+    with a brakeman's cab at the back."""
+    build, paint = _builder(good, e), faded(good)
+    if e.generation == 3 or good not in CABBED:
+        build(m, good, full, e, paint)
+        return
+    start = len(m.faces)
+    build(m, good, full, replace(e, less=CAB / 2), paint)
+    m.move(start, CAB / 2, 0.0)
+    _brake_cab(m, e, -e.half, paint)
 
 
 type Builder = Callable[[Model, Good, bool, Era, RGB], None]
 
 
-def _builder(good: Good) -> Builder:
+def _builder(good: Good, e: Era) -> Builder:
+    if e.generation == 4 and good in COVERED:
+        return _company_van
     for goods, build in (
         (MINERALS, _mineral_wagon), (COVERED, _van), (COLD, _cold_van), (AIRY, _airy_van), (PEAKED, _peaked_van),
         (STRONG, _strong_van), (HERDS, _stock_van), (STAKED, stake_wagon),
@@ -160,7 +196,7 @@ def _mineral_wagon(m: Model, good: Good, full: bool, e: Era, paint: RGB) -> None
     sides and a door in each."""
     h, wide = e.half, e.wide
     chassis(m, e, h, shade(paint, 0.84))
-    z0, top = e.floor, e.floor + (0.072 if e.generation == 3 else 0.088)
+    z0, top = e.floor, e.floor + (0.072 if e.generation == 3 else 0.096)
     walls(m, h, wide, (z0, top), paint, 5, full)
     if keeping_fine():
         side_door(m, h / 3, (z0, top), wide)
@@ -292,6 +328,240 @@ def _van_number(m: Model, good: Good, middle: tuple[float, float], v: float, sig
         start = len(m.faces)
         lettering(m, text, (out * middle[0], middle[1]), v, sign.ink, block=True)
         m.faces[start:] = [face for face in m.faces[start:] if face.normal[1] * out > 0]
+
+
+def _company_van(m: Model, good: Good, full: bool, e: Era, paint: RGB) -> None:
+    """A firm's van of the 1910s, painted to be seen: upright boards in a frame of steel, the good's
+    name in big letters on a broad band, a picture of it by the door on the other side, torpedo
+    ventilators along the roof; loaded, its door is drawn back over the picture."""
+    h, wide, sign = e.half - 0.003, e.wide, sign_of(good)
+    chassis(m, e, e.half, paint)
+    z = (e.floor + 0.002, e.top)
+    roof, rise = mixed((128, 124, 118), paint, 0.2), 0.026
+    body = shade(paint, 1.06)
+    _far_van(m, h, wide, z, body, roof, e.top + rise)
+    band = (z[1] - 0.0735, z[1] - 0.0075)
+    board = sign.board or shade(paint, 0.72)
+    with m.coarse():
+        for span in ((-h, -DOOR), (DOOR, h)):
+            m.box(span, (-wide - 0.001, wide + 0.001), band, board)
+    if full:
+        _far_door(m, good, wide, z, DOOR)
+    if not keeping_fine():
+        return
+    frame = shade(paint, 0.5)
+    for span in ((-h, -DOOR), (DOOR, h)):
+        _upright_boards(m, span, z, wide, body)
+        a, b = span
+        painted(
+            m,
+            [
+                (a, b, z[0], z[0] + 0.0055, frame), (a, a + 0.0052, z[0], z[1], frame),
+                (b - 0.0052, b, z[0], z[1], frame), (a, b, band[0] - 0.0085, band[0] - 0.005, shade(board, 0.9)),
+                (a + 0.0052, b - 0.0052, band[0], band[1], board),
+            ],
+            wide,
+            0.001,
+        )  # fmt: skip
+        for out in (1.0, -1.0):
+            brace(
+                m, (a + 0.006, z[0] + 0.007) if a < 0 else (a + 0.006, band[0] - 0.01),
+                (b - 0.006, band[0] - 0.01) if a < 0 else (b - 0.006, z[0] + 0.007), 0.0056, out * (wide + 0.0014), out, frame,
+            )  # fmt: skip
+    middle, at = (band[0] + band[1]) / 2, (-h - DOOR) / 2
+    room = h - DOOR - 0.012
+    for out in (1.0, -1.0):
+        big_sign(m, sign, (out * at, middle), wide + 0.002, out, room)
+    if not full:
+        stock = STOCKS.get(good)
+        if stock is None:
+            _van_number(m, good, (-at, middle), wide + 0.002, sign)
+        else:
+            poster(m, stock, (-at, middle), wide + 0.0016, band[1] - band[0] - 0.004)
+    _van_ends(m, h, wide, z, body)
+    if full:
+        doorway(m, good, DOOR, wide, z, paint)
+        _sliding_door(m, (DOOR + 0.003, h - 0.004), z, wide, body)
+    else:
+        planked_side_pair(m, (-DOOR, DOOR), z, wide, shade(paint, 0.9), 7, 3)
+        _sliding_door(m, (-DOOR + 0.001, DOOR - 0.001), z, wide, body)
+    for a, b in ((-DOOR, DOOR), (DOOR, h - 0.002)):
+        for out in (1.0, -1.0):
+            rail = (z[1] - 0.0068, z[1] - 0.0034)
+            ledge(m, (a, b), out * (wide + 0.0006), 0.004, rail, out, IRONWORK, BRIGHT_IRON)
+    canvas_roof(m, h, wide, z[1], rise, roof, 0.1)
+    for u in (-h * 0.62, 0.0, h * 0.62):
+        _ventilator(m, u, z[1] + rise, roof)
+
+
+def big_sign(
+    m: Model, sign: Sign, middle: tuple[float, float], v: float, out: float, room: float
+) -> None:
+    """A name on the side that looks the way `out` says as big as fits in the `room` along it:
+    block letters twice the size, bold tall ones, thin ones, or small ones."""
+    for size, block_, bold in (
+        (2, True, False),
+        (1, False, True),
+        (1, False, False),
+        (1, True, False),
+    ):
+        if width(sign.name, block_, bold) * size * DOT[0] <= room:
+            break
+    lettering(m, sign.name, middle, v, sign.ink, size, block_, bold=bold, only=out)
+
+
+def poster(m: Model, stock: Stock, middle: tuple[float, float], v: float, high: float) -> None:
+    """A picture of a good pasted on both sides of its van, on a pale sheet in a thin frame."""
+    things = stock.things[:2] if len(stock.things) > 1 else stock.things * 2
+    long = sum(thing.size[0] + 1 for thing in things) - 1
+    tall = max(thing.size[1] for thing in things)
+    u, z = middle
+    half, rise = (long / 2 + 1.6) * DOT[0], min(high / 2, (tall / 2 + 1.4) * DOT[1])
+    sheet_ = [
+        (u - half, u + half, z - rise, z + rise, (112, 92, 66)),
+        (
+            u - half + 0.0016,
+            u + half - 0.0016,
+            z - rise + 0.0018,
+            z + rise - 0.0018,
+            (250, 240, 212),
+        ),
+    ]
+    for out in (1.0, -1.0):
+        for a, b, c, d, tint in sheet_:
+            span = (a, b) if out > 0 else (-b, -a)
+            on_side(m, span, (c, d), out * v, out, tint)
+    start = -(long * DOT[0]) / 2
+    with m.finest():
+        for thing in things:
+            picture(
+                m,
+                thing,
+                (u + start, z - (thing.size[1] * DOT[1]) / 2),
+                v + 0.0006,
+                high / DOT[1] - 2,
+            )
+            start += (thing.size[0] + 1) * DOT[0]
+
+
+def _ventilator(m: Model, u: float, high: float, color: RGB) -> None:
+    """A torpedo ventilator along the middle of a roof."""
+    tint = shade(color, 1.16)
+    block(
+        m, (u - 0.004, u + 0.004), (-0.004, 0.004), (high - 0.004, high + 0.004), shade(color, 0.7)
+    )
+    rolled(
+        m, (u, 0.0, high + 0.0085), ((0.003, -0.0165), (0.0062, -0.0115), (0.0062, 0.0115), (0.003, 0.0165)),
+        (shade(tint, 0.8), tint, shade(tint, 0.8)), sides=7, ends=shade(color, 0.6), across=False,
+    )  # fmt: skip
+
+
+def _brake_cab(m: Model, e: Era, back: float, paint: RGB) -> None:
+    """A brakeman's cab over the back buffers, high enough to see over the train: boarded, glazed
+    all round, with its own arched roof and steps up from the track."""
+    a, b, wide = back + 0.004, back + CAB - 0.004, 0.05
+    z0, z1 = e.floor, e.top + 0.026
+    body, roof = mixed(paint, (126, 92, 66), 0.3), (112, 108, 104)
+    with m.coarse():
+        m.box((a, b), (-wide, wide), (z0, z1), body)
+        m.box((a - 0.004, b + 0.004), (-wide - 0.004, wide + 0.004), (z1, z1 + 0.012), roof)
+    if not keeping_fine():
+        return
+    for k in range(3):
+        c, d = z0 + (z1 - z0) * k / 3, z0 + (z1 - z0) * (k + 1) / 3
+        for out in (1.0, -1.0):
+            on_side(m, (a, b), (c, d), out * wide, out, shade(body, 0.8))
+            for n in range(3):
+                p = a + (b - a) * n / 3
+                q = a + (b - a) * (n + 1) / 3
+                on_side(
+                    m,
+                    (p + DOT[0] * 0.9, q - DOT[0] * 0.5),
+                    (c, d),
+                    out * (wide + 0.0003),
+                    out,
+                    shade(body, 0.98 + 0.1 * roll(n, k)),
+                )
+        for end, out in ((b, 1.0), (a, -1.0)):
+            on_end(m, end, (-wide, wide), (c, d), out, shade(body, 0.94 + 0.06 * (k % 2)))
+    pane = (z1 - 0.041, z1 - 0.0125)
+    for out in (1.0, -1.0):
+        middle = (a + b) / 2
+        on_side(
+            m,
+            (middle - 0.0155, middle + 0.0155),
+            (pane[0] - 0.004, pane[1] + 0.004),
+            out * (wide + 0.0008),
+            out,
+            shade(body, 1.35),
+        )
+        on_side(
+            m, (middle - 0.011, middle + 0.011), pane, out * (wide + 0.0012), out, (70, 88, 110)
+        )
+        on_side(
+            m,
+            (middle - 0.011, middle - 0.006),
+            (pane[1] - 0.011, pane[1]),
+            out * (wide + 0.0016),
+            out,
+            (150, 172, 190),
+        )
+        for low in (e.floor - 0.012, e.floor - 0.034):
+            board = tuple(sorted((out * (wide + 0.004), out * (e.wide + 0.002))))
+            block(
+                m,
+                (middle - 0.013, middle + 0.013),
+                board,
+                (low, low + 0.0034),
+                IRONWORK,
+                BRIGHT_IRON,
+            )
+    for end, out in ((b, 1.0), (a, -1.0)):
+        for v in (-0.023, 0.023):
+            on_end(
+                m,
+                end + out * 0.0006,
+                (v - 0.016, v + 0.016),
+                (pane[0] - 0.003, pane[1] + 0.003),
+                out,
+                shade(body, 1.35),
+            )
+            on_end(m, end + out * 0.001, (v - 0.0125, v + 0.0125), pane, out, (70, 88, 110))
+    start = len(m.faces)
+    canvas_roof(m, (b - a) / 2, wide, z1, 0.0125, roof, 0.07)
+    m.move(start, (a + b) / 2, 0.0)
+
+
+def _motor_wagon(m: Model, good: Good, full: bool, e: Era, paint: RGB) -> None:
+    """A flat wagon for motor cars, three of them roped down behind one another, each in another
+    colour, between low ends."""
+    h, wide = e.half, e.wide
+    chassis(m, e, h, paint)
+    z = deck(m, e, h, (168, 92, 70), full)
+    step = (2 * h - 0.012) / 3
+    for k in range(3 if full else 0):
+        u = -h + 0.006 + step * (k + 0.5)
+        color = VINTAGE[k]
+        with m.coarse():
+            m.box((u - 0.07, u + 0.07), (-0.034, 0.034), (z + 0.008, z + 0.044), color)
+            m.box(
+                (u - 0.072, u + 0.024), (-0.032, 0.032), (z + 0.044, z + 0.073), shade(color, 0.7)
+            )
+        if keeping_fine():
+            start = len(m.faces)
+            vintage(m, u, z, 1.0, color)
+            grown(m, start, (u, z), 1.2)
+    if keeping_fine():
+        for u in (-h + 0.0045, h - 0.0045):
+            for side in ((0.0, wide - 0.001), (-wide + 0.001, 0.0)):
+                block(
+                    m,
+                    (u - 0.003, u + 0.003),
+                    side,
+                    (z - 0.001, z + 0.017),
+                    (150, 82, 62),
+                    (206, 130, 100),
+                )
 
 
 def planked_side_pair(
@@ -709,7 +979,7 @@ def _airy_van(m: Model, good: Good, full: bool, e: Era, paint: RGB) -> None:
 def _inside(m: Model, h: float, z: tuple[float, float], wide: float, color: RGB = DARK) -> None:
     """The dark under a roof, closing the view through an airy van."""
     z0, z1 = z
-    for a, b in lengths(-h + 0.004, h - 0.004, 0.06):
+    for a, b in lengths(-h + 0.018, h - 0.018, 0.06):
         for low, high in ((z0, (z0 + z1) / 2), ((z0 + z1) / 2, z1)):
             for out in (1.0, -1.0):
                 on_side(m, (a, b), (low, high), out * 0.0005, out, color)
@@ -1453,4 +1723,5 @@ BUILDERS: dict[Good, Builder] = {
     Good.GAS: _gas_wagon,
     Good.CHEMICALS: _jar_wagon,
     Good.FURNITURE: _furniture_van,
+    Good.CARS: _motor_wagon,
 }

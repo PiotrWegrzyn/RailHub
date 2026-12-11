@@ -6,6 +6,7 @@ A thing is drawn row by row from its top, a letter for each dot, a pixel of the 
 sharp screen, and "." where it shows nothing; its letters' colours come with it.
 """
 
+import math
 from collections.abc import Mapping
 from dataclasses import dataclass
 from functools import cache
@@ -120,17 +121,23 @@ def _row(
     spare = (columns - taken + 1) / max(1, len(row))
     at = spare / 2
     for thing in row:
-        long, tall = thing.size
-        for c0, c1, top, r1, letter in patches(thing.drawing):
-            r0 = max(top, tall - most)
-            if r0 > r1:
-                continue
-            a, b = -half + (at + c0) * DOT[0], -half + (at + c1) * DOT[0] + 0.0004
-            c, d = low + (tall - 1 - r1) * DOT[1], low + (tall - 1 - r0) * DOT[1] + 0.0004
-            for out in (1.0, -1.0):
-                span = (a, b) if out > 0 else (-b, -a)
-                on_side(m, span, (c, d), out * (wide + 0.0006), out, thing.tints[letter])
-        at += long + 1 + spare
+        picture(m, thing, (-half + at * DOT[0], low), wide + 0.0006, most)
+        at += thing.size[0] + 1 + spare
+
+
+def picture(m: Model, thing: Thing, at: tuple[float, float], v: float, most: float = 99) -> None:
+    """A thing drawn on both sides `v` out with its lower back corner `at`, (u, z), read from
+    each side the same way, its top cut off over `most` rows."""
+    (u, low), tall = at, thing.size[1]
+    for c0, c1, top, r1, letter in patches(thing.drawing):
+        r0 = max(top, math.ceil(tall - most))
+        if r0 > r1:
+            continue
+        a, b = u + c0 * DOT[0], u + c1 * DOT[0] + 0.0004
+        c, d = low + (tall - 1 - r1) * DOT[1], low + (tall - 1 - r0) * DOT[1] + 0.0004
+        for out in (1.0, -1.0):
+            span = (a, b) if out > 0 else (-b, -a)
+            on_side(m, span, (c, d), out * v, out, thing.tints[letter])
 
 
 def _in(drawing: str, *tints: Tints) -> tuple[Thing, ...]:

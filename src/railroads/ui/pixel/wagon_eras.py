@@ -39,10 +39,13 @@ class Era:
     wide: float = 0.08
     # How far over its wheels a wagon's floor lies.
     clearance: float = 0.02
+    # How much shorter at each end a goods wagon's body is than its frame, all of it left at the
+    # back for a brakeman's cab.
+    less: float = 0.0
 
     @property
     def half(self) -> float:
-        return half_of(CAR_LENGTHS[self.generation - 1])
+        return half_of(CAR_LENGTHS[self.generation - 1]) - self.less
 
     @property
     def coach_half(self) -> float:
@@ -101,14 +104,16 @@ ERAS: dict[int, Era] = {
         clearance=0.012,
     ),
     4: Era(
-        wheel=0.034,
+        wheel=0.035,
         bogies=False,
         wood=True,
-        spoked=False,
+        spoked=True,
         dumb=False,
-        top=0.24,
+        top=0.222,
         livery=((150, 86, 44), (226, 190, 110), (90, 88, 90)),
         generation=4,
+        wide=0.08,
+        clearance=0.014,
     ),
     5: Era(
         wheel=0.034,

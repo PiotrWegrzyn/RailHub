@@ -29,7 +29,7 @@ from railroads.ui.pixel.wagon_bodies import (
 from railroads.ui.pixel.wagon_eras import Era
 from railroads.ui.pixel.wagon_letters import lettering
 from railroads.ui.pixel.wagon_people import diners, passengers
-from railroads.ui.pixel.wagon_shapes import add, block, on_end, on_side, roll, skin, turned
+from railroads.ui.pixel.wagon_shapes import add, block, flat, on_end, on_side, roll, skin, turned
 
 GILT: RGB = (238, 196, 96)
 UMBER: RGB = (136, 82, 54)
@@ -123,15 +123,26 @@ def _ends(
         block(m, (body, body + 0.006), (0.04, 0.056), (low, low + 0.003), BRIGHT_IRON)
 
 
-def _bellows(m: Model, h: float, z: tuple[float, float]) -> None:
-    """The leather bellows a passenger walks through from one long coach to the next."""
-    z0, z1 = z
+def bellows(m: Model, h: float, z: tuple[float, float], wide: float = 0.034) -> None:
+    """The leather bellows a passenger walks through from one long coach to the next, its folds
+    showing."""
+    z0, z1 = z[0], z[1] - 0.008
     for out in (1.0, -1.0):
-        for k in range(3):
-            a, b = sorted((out * (h - 0.004 + 0.006 * k), out * (h + 0.002 + 0.006 * k)))
-            less = 0.0 if k % 2 == 0 else 0.0035
-            block(m, (a, b), (-0.034 + less, 0.034 - less), (z0 + less, z1 - less - 0.008),
-                  shade(BELLOWS, 1.0 if k % 2 == 0 else 0.7), shade(BELLOWS, 1.4))  # fmt: skip
+        a, b = sorted((out * (h - 0.002), out * (h + 0.015)))
+        block(m, (a, b), (-wide, wide), (z0, z1), BELLOWS, shade(BELLOWS, 1.5))
+        for k in range(2):
+            fold = tuple(sorted((out * (h + 0.0028 + 0.0062 * k), out * (h + 0.0034 + 0.0062 * k))))
+            flat(m, fold, (-wide, wide), z1 + 0.0004, shade(BELLOWS, 0.7))
+            for side in (1.0, -1.0):
+                on_side(m, fold, (z0, z1), side * (wide + 0.0004), side, shade(BELLOWS, 1.6))
+        on_end(
+            m,
+            out * (h + 0.0154),
+            (-wide + 0.0055, wide - 0.0055),
+            (z0 + 0.0055, z1 - 0.006),
+            out,
+            shade(BELLOWS, 0.66),
+        )
 
 
 def arched_roof(
@@ -371,7 +382,7 @@ def _saloon(m: Model, full: bool, e: Era) -> None:
     if full:
         passengers(m, seats, wide + 0.0022)
     _ends(m, body, wide, (z0, waist, top), brown, shade(brown, 1.06))
-    _bellows(m, body, (z0 + 0.002, top - 0.004))
+    bellows(m, body, (z0 + 0.002, top - 0.004))
     arched_roof(m, body, wide, (top, crown), roof, 0.13)
     _clerestory_windows(m, body, (crown - 0.004, crown + 0.0235), roof, full)
 
@@ -493,7 +504,7 @@ def _mail(m: Model, full: bool, e: Era) -> None:
         _step_boards(m, e, body)
     else:
         arched_roof(m, body, wide, (top, crown), roof, 0.13)
-        _bellows(m, body, (z0 + 0.002, top - 0.004))
+        bellows(m, body, (z0 + 0.002, top - 0.004))
     for a, b in bays[::2]:
         oil_lamp(m, (a + b) / 2, crown - 0.001, (118, 112, 116))
 
@@ -558,7 +569,7 @@ def classic_dining(m: Model, e: Era) -> None:
         for a, b in bays[1:]:
             oil_lamp(m, (a + b) / 2, crown - 0.001, (122, 118, 112))
     else:
-        _bellows(m, body, (z0 + 0.002, top - 0.004))
+        bellows(m, body, (z0 + 0.002, top - 0.004))
         arched_roof(m, body, wide, (top, crown), roof, 0.13)
         _clerestory_windows(m, body, (crown - 0.004, crown + 0.0235), roof, True)
     pipe = (bays[0][0] + bays[0][1]) / 2

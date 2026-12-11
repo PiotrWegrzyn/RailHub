@@ -122,9 +122,9 @@ def strokes(letter: str, block: bool = False) -> tuple[int, int, tuple[Stroke, .
     return len(rows[0]), len(rows), tuple(found)
 
 
-def width(text: str, block: bool = False) -> int:
+def width(text: str, block: bool = False, bold: bool = False) -> int:
     """How many dots wide a text is."""
-    return sum(strokes(letter, block)[0] + 1 for letter in text) - 1
+    return sum(strokes(letter, block)[0] + (2 if bold else 1) for letter in text) - 1
 
 
 def lettering(
@@ -136,16 +136,18 @@ def lettering(
     size: int = 1,
     block: bool = False,
     gap: int = 1,
+    bold: bool = False,
+    only: float = 0.0,
 ) -> None:
     """`text` painted on both sides `v` out round `middle`, (u, z), so it reads right from each,
-    in TALL letters or BLOCK ones `gap` dots apart, each dot `size` pixels of the closest zoom;
-    letters twice the size show from further off, the rest only up close."""
-    if size > 1:
-        with m.fine():
-            _letters(m, text, middle, v, color, size, block, gap)
-    else:
-        with m.finest():
-            _letters(m, text, middle, v, color, size, block, gap)
+    or on the `only` one that looks the way it says: in TALL letters or BLOCK ones `gap` dots
+    apart, each dot `size` pixels of the closest zoom, their upright strokes a dot thicker when
+    `bold`. Letters twice the size show from further off, the rest only up close."""
+    start = len(m.faces)
+    with m.fine() if size > 1 else m.finest():
+        _letters(m, text, middle, v, color, size, block, gap, bold)
+    if only:
+        m.faces[start:] = [face for face in m.faces[start:] if face.normal[1] * only > 0]
 
 
 def _letters(
@@ -157,10 +159,12 @@ def _letters(
     size: int,
     block: bool,
     gap: int,
+    bold: bool,
 ) -> None:
     (u, z), wide, high = middle, DOT[0] * size, DOT[1] * size
-    thick = (DOT[0] * (size - 1) + 0.0004, DOT[1] * (size - 1) + 0.0004)
-    long = sum(strokes(letter, block)[0] + gap for letter in text) - gap
+    thick = (DOT[0] * (size - 1 + bold) + 0.0004, DOT[1] * (size - 1) + 0.0004)
+    gap += bold
+    long = sum(strokes(letter, block)[0] + gap for letter in text) - gap + bold
     start = -(long * wide - DOT[0]) / 2
     for letter in text:
         columns, rows, lines = strokes(letter, block)
