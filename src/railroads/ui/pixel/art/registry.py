@@ -70,6 +70,7 @@ from railroads.ui.pixel.art.appliances import appliance_factory
 from railroads.ui.pixel.art.arms_and_rails import gun_factory, railway_works
 from railroads.ui.pixel.art.asian_farms import rice_farm, soy_farm, tea_estate
 from railroads.ui.pixel.art.bakeries import bakery, big_bakery, mega_bakery
+from railroads.ui.pixel.art.beet_farm import beet_farm
 from railroads.ui.pixel.art.cars import car_factory
 from railroads.ui.pixel.art.cement import cement_works
 from railroads.ui.pixel.art.chemical import chemical_works
@@ -236,7 +237,11 @@ AT_HOUSE_SCALE = ("flying_saucer", *FENCES, *FILLERS, *PARKED_CARS, *STREET_LIFE
 
 # Ports, fisheries, stations and the farmsteads of sugar and hops are lit models in the map's own
 # metres (railroads.ui.pixel.art.lit_scene), which are the houses' already.
-LIT_FARMS: dict[str, Callable[[], Sprite]] = {"sugar": sugar_estate, "hop_garden": hop_farm}
+LIT_FARMS: dict[str, Callable[[], Sprite]] = {
+    "sugar": sugar_estate,
+    "sugar_beet": beet_farm,
+    "hop_garden": hop_farm,
+}
 LIT = frozenset({*PORTS, *FISHERIES, *STATIONS, *LIT_FARMS})
 LIT_SCALE = 1.0
 

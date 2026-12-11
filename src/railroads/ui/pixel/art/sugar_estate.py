@@ -368,7 +368,7 @@ def _cane_wain(s: Scene) -> None:
                 s.bar((end, v * 1.15, z + 0.05), tip, 0.24, CANE_LEAF, 0.05)
 
 
-def _sugar_loaves(s: Scene) -> None:
+def sugar_loaves(s: Scene) -> None:
     """White cones of sugar set out on a table to dry."""
     s.box((-1.5, 1.5), (-0.55, 0.55), (0.72, 0.82), DECK)
     for u in (-1.3, 1.3):
@@ -416,7 +416,7 @@ def _estate(s: Scene) -> None:
     with s.placed(-2.6, 7.4, 0.0, 158):
         _cane_wain(s)
     with s.placed(-0.4, 3.9, 0.0, -30):
-        _sugar_loaves(s)
+        sugar_loaves(s)
     for u, v, size in ((2.0, 2.3, 1.7), (2.9, 3.0, 1.6), (1.9, 3.5, 1.6)):
         with s.placed(u, v):
             barrel(s, size)

@@ -30,7 +30,7 @@ from railroads.sim.ownership import Owners
 from railroads.sim.rarity import RARITY
 from railroads.sim.sheds import lead_end
 from railroads.sim.steps import Steps, finish
-from railroads.sim.tilemap import Relief, Terrain, TileMap
+from railroads.sim.tilemap import Relief, Temperature, Terrain, TileMap
 from railroads.sim.track_rules import Bridge, TrackBed
 from railroads.ui.biomes import Biome, biome_grid
 from railroads.ui.building_spots import (
@@ -79,7 +79,7 @@ from railroads.ui.pixel.art.street_life import (
     cab_name,
     walker_name,
 )
-from railroads.ui.pixel.farmsteads import STAYS, Foot, moved
+from railroads.ui.pixel.farmsteads import STAYS, Foot, Grown, is_mild, moved
 from railroads.ui.pixel.ground_palette import (
     ASPHALT_HALF,
     CAMP_TREE_GAP,
@@ -318,6 +318,9 @@ BUILDING_SPRITES = {
     BuildingKind.JUICE_WORKS: "winery",
     BuildingKind.COLA_BOTTLER: "cola_bottler",
 }
+# The farmsteads built another way where it is not hot and their fields grow something else
+# (railroads.ui.pixel.art.crops.MILD_CROPS).
+MILD_SPRITES = {BuildingKind.SUGAR: "sugar_beet"}
 
 # Big and mega works have sprites of their own (railroads.ui.pixel.art.registry.GROWN_WIDTH).
 for _grown, _kind in GREW_FROM.items():
@@ -516,16 +519,18 @@ class Scenery:
         spots = BuildingSpots.of(constructions, frozenset(FIELD_KINDS))
         yield
         looks = {kind: sheet.variants(name) for kind, name in VARIED_SPRITES.items()}
+        rows, cols = (np.asarray(at) for at in grid.cell_at(spots.x, spots.y))
+        mild = tile_map.temperature[rows, cols] != Temperature.HOT
         built_looks = np.array(
             [
                 sheet.laid(
                     looks[kind][variant % len(looks[kind])]
                     if kind in looks
-                    else sheet.index(BUILDING_SPRITES[kind]),
+                    else sheet.index(building_sprite(kind, on_mild)),
                     layout,
                 )
-                for kind, variant, layout in zip(
-                    spots.kinds, spots.variants, spots.layouts, strict=True
+                for kind, variant, layout, on_mild in zip(
+                    spots.kinds, spots.variants, spots.layouts, mild.tolist(), strict=True
                 )
             ],
             dtype=np.int64,
@@ -570,8 +575,7 @@ class Scenery:
         yield
         px, py = np.rint(px).astype(np.int64), np.rint(py).astype(np.int64)
         sprite = np.concatenate(sprites).astype(np.int64)
-        rows, cols = grid.cell_at(spots.x, spots.y)
-        cells = list(zip(np.asarray(rows).tolist(), np.asarray(cols).tolist(), strict=True))
+        cells = list(zip(rows.tolist(), cols.tolist(), strict=True))
         # A port stands where its yard and quays lie, whatever runs beside it.
         moving = [None if at in fronts else cell for at, cell in enumerate(cells)]
         under = yield from _off_track(
@@ -1817,9 +1821,14 @@ def _jitter(
     return np.asarray(cx + dx, dtype=np.float64), np.asarray(cy + dy, dtype=np.float64)
 
 
-def farmstead_feet(sheet: SpriteSheet) -> dict[BuildingKind, Foot]:
-    """The ground the farmstead of each kind of field stands on, as its sprite shows it."""
-    return {kind: Foot.of(sheet, sheet.index(BUILDING_SPRITES[kind])) for kind in FIELD_KINDS}
+def farmstead_feet(sheet: SpriteSheet) -> dict[Grown, Foot]:
+    """The ground the farmstead of each kind of field stands on, as its sprite shows it, where it is
+    hot and where it is not."""
+    return {
+        (kind, mild): Foot.of(sheet, sheet.index(building_sprite(kind, mild)))
+        for kind in FIELD_KINDS
+        for mild in (False, True)
+    }
 
 
 def _off_rivers(
@@ -1834,9 +1843,10 @@ def _off_rivers(
     if not found:
         return {}
     feet = farmstead_feet(sheet)
-    moves = {
-        at: moved(tile_map, (int(rows[at]), int(cols[at])), feet[spots.kinds[at]]) for at in found
-    }
+    moves = {}
+    for at in found:
+        cell = int(rows[at]), int(cols[at])
+        moves[at] = moved(tile_map, cell, feet[spots.kinds[at], is_mild(tile_map, cell)])
     return {at: move for at, move in moves.items() if move != STAYS}
 
 
@@ -1854,16 +1864,26 @@ def saucer_spots(constructions: Constructions) -> tuple[FloatArray, FloatArray]:
     return x, y
 
 
+def building_sprite(kind: BuildingKind, mild: bool) -> str:
+    """The sprite of a kind of building with no looks to pick from, where it is hot or on `mild`
+    land (MILD_SPRITES)."""
+    return MILD_SPRITES.get(kind, BUILDING_SPRITES[kind]) if mild else BUILDING_SPRITES[kind]
+
+
 def building_picture(
-    sheet: SpriteSheet, kind: BuildingKind, look: int, layout: str | None = None
+    sheet: SpriteSheet,
+    kind: BuildingKind,
+    look: int,
+    layout: str | None = None,
+    mild: bool = False,
 ) -> int:
     """Which of the sheet's sprites a building of `kind` is drawn with: one of its kind's looks,
     picked by the number BuildingSpots gives it, or its one sprite, as it lies `layout` way on
-    its half if it takes one (railroads.ui.pixel.art.layouts)."""
+    its half if it takes one (railroads.ui.pixel.art.layouts), or as it looks on `mild` land."""
     if kind in VARIED_SPRITES:
         looks = sheet.variants(VARIED_SPRITES[kind])
         return sheet.laid(looks[look % len(looks)], layout)
-    return sheet.laid(sheet.index(BUILDING_SPRITES[kind]), layout)
+    return sheet.laid(sheet.index(building_sprite(kind, mild)), layout)
 
 
 def lone_trees(sheet: SpriteSheet) -> list[int]:
@@ -1892,7 +1912,7 @@ def owned_tops(
         xs, ys, built, looks, layouts = cell_spots(constructions, cell, frozenset(FIELD_KINDS))
         for x, y, kind, look, layout in zip(xs, ys, built, looks, layouts, strict=True):
             if kind in owned:
-                picture = building_picture(sheet, kind, look, layout)
+                picture = building_picture(sheet, kind, look, layout, is_mild(tile_map, cell))
                 if kind in FIELD_KINDS and tile_map.stream[cell]:
                     across, down = moved(tile_map, cell, Foot.of(sheet, picture))
                     x, y = x + across, y + down
