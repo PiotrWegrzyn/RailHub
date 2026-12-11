@@ -165,6 +165,7 @@ VARIED_SPRITES = {
     BuildingKind.TENEMENT: "tenement",
     BuildingKind.FLATS: "flats",
     BuildingKind.SKYSCRAPER: "skyscraper",
+    BuildingKind.FISHERY: "fishery",
 }
 
 
@@ -182,7 +183,6 @@ BUILDING_SPRITES = {
     BuildingKind.DIAMOND_MINE: "diamond_mine",
     BuildingKind.OIL_WELL: "oil_well",
     BuildingKind.SALT_WORKS: "salt_works",
-    BuildingKind.FISHERY: "fishery",
     BuildingKind.SHEEP_FARM: "sheep_farm",
     BuildingKind.COTTON_FIELD: "cotton_field",
     BuildingKind.VINEYARD: "vineyard",
