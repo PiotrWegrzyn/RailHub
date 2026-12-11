@@ -13,6 +13,7 @@ from PIL import Image, ImageDraw
 
 from railroads.kept import KeptFor
 from railroads.sim.constructions import (
+    BUILDING_RULES,
     CELL_SPACE,
     GREW_FROM,
     PORT_KINDS,
@@ -127,6 +128,7 @@ from railroads.ui.pixel.track_art import (
     station_line,
     station_spot,
     station_width,
+    strip_along,
 )
 from railroads.ui.pixel.woods import Trees
 
@@ -165,21 +167,22 @@ GROUND_REACH = 3
 
 # Buildings near track stand where they hide as little of it as they can, so it shows: each art
 # pixel of track a building would cover where it stands counts HIDE_COST against standing there,
-# each pixel its foot reaches out of its cell OUT_COST, each pixel of another building in its cell
-# it covers or is covered by CROWD_COST and each pixel it is moved from where it would stand
-# MOVE_COST. It moves to a spot where its foot reaches no more than OUT_MORE pixels further out of
-# its cell than where it would stand and where the others cover or are covered by no more than
-# CROWD_MOST of it, and it stands no further than SHORE_SHARE of the way from the cell's middle to
-# an edge water lies beyond. Track counts TRACK_MARGIN pixels wider either side than its bank, and
-# a sprite's pixel covers what is under it from HIDING_ALPHA.
+# each pixel its foot reaches out past its foot line (railroads.ui.pixel.art.fences.FOOT_REACH)
+# OUT_COST, each pixel of another building in its cell it covers or is covered by CROWD_COST and
+# each pixel it is moved from where it would stand MOVE_COST. It moves only to a spot where its
+# foot reaches no further out than OUT_MOST of the way to each edge of its cell, to the kerb of the
+# road along it, or than where it would stand, and where the others cover or are covered by no
+# more than CROWD_MOST of it, and it stands no further than SHORE_SHARE of the way from the cell's
+# middle to an edge water lies beyond. Track counts TRACK_MARGIN pixels wider either side than its
+# bank, and a sprite's pixel covers what is under it from HIDING_ALPHA.
 HIDE_COST = 10.0
 OUT_COST = 4.0
-OUT_MORE = 1.5
+OUT_MOST = 1 - 2 * ASPHALT_HALF
 CROWD_COST = 0.5
 CROWD_MOST = 0.5
 MOVE_COST = 0.3
 SHORE_SHARE = 0.6
-TRACK_MARGIN = 1.0
+TRACK_MARGIN = 1
 HIDING_ALPHA = 0.5
 
 
@@ -587,7 +590,10 @@ class Scenery:
         sprite = np.concatenate(sprites).astype(np.int64)
         cells = list(zip(rows.tolist(), cols.tolist(), strict=True))
         # A port stands where its yard and quays lie, whatever runs beside it.
-        moving = [None if at in fronts else cell for at, cell in enumerate(cells)]
+        moving = [
+            None if at in fronts else (cell, BUILDING_RULES[kind].space)
+            for at, (cell, kind) in enumerate(zip(cells, spots.kinds, strict=True))
+        ]
         under = yield from _off_track(
             constructions, projection, sheet, (px, py), sprite, before, moving
         )
@@ -754,6 +760,20 @@ def stands_before(
     """Whether what stands at each of these art pixels stands before lines on the ground running
     in stretches from `starts` to `ends`: further down the map than the spot of them nearest it,
     as measured on the ground, which the picture squashes down the map."""
+    nearest, share = _nearest_stretch(starts, ends, x, y)
+    ay, by = starts[1], ends[1]
+    return np.asarray(y) > ay[nearest] + share * (by - ay)[nearest] + STANDS_BEFORE
+
+
+def _nearest_stretch(
+    starts: tuple[FloatArray, FloatArray],
+    ends: tuple[FloatArray, FloatArray],
+    x: IntArray | FloatArray,
+    y: IntArray | FloatArray,
+) -> tuple[IntArray, FloatArray]:
+    """Which of the stretches of line from `starts` to `ends` on the picture comes nearest each
+    of these art pixels, and how far along it, from 0 to 1, its nearest spot lies, as measured on
+    the ground, which the picture squashes down the map."""
     (ax, ay), (bx, by) = starts, ends
     at_x, at_y = np.asarray(x, np.float64)[:, None], np.asarray(y, np.float64)[:, None]
     dx, dy = bx - ax, (by - ay) / TILT
@@ -761,8 +781,7 @@ def stands_before(
     share = np.clip(along / np.maximum(dx * dx + dy * dy, 1e-9), 0.0, 1.0)
     away = np.hypot(at_x - ax - share * dx, (at_y - ay) / TILT - share * dy)
     nearest = away.argmin(axis=1)
-    spot = ay[nearest] + share[np.arange(len(nearest)), nearest] * (by - ay)[nearest]
-    return at_y[:, 0] > spot + STANDS_BEFORE
+    return nearest, share[np.arange(len(nearest)), nearest]
 
 
 # The fence round each kind of building (railroads.ui.pixel.art.fences): each kind of home its
@@ -1474,9 +1493,9 @@ def _cell_edges(grid: Grid, projection: PixelProjection) -> tuple[FloatArray, Fl
     return outward, np.einsum("ij,ij->i", outward, corners)
 
 
-# A building standing in a cell: its sprite and where it stands, in pixels from the pixel nearest
-# the cell's middle.
-Standing = tuple[int, int, int]
+# A building standing in a cell: its sprite, where it stands, in pixels from the pixel nearest the
+# cell's middle, and how many sixths of the cell it takes.
+Standing = tuple[int, int, int, int]
 
 
 def _off_track(
@@ -1486,14 +1505,14 @@ def _off_track(
     at: tuple[IntArray, IntArray],
     sprite: IntArray,
     first: int,
-    cells: Sequence[Cell | None],
+    cells: Sequence[tuple[Cell, int] | None],
 ) -> Steps[BoolGrid]:
     """Moves each building in or next to a cell with track to where it hides as little of the
     track as it can (_placed_off_track), changing where things stand in `at`; returns which still
     hide some they do not stand before, to be drawn under it. The buildings are everything from
-    `first` on, and `cells` holds the cell of each, None for one that stays where it is. Stations
-    fill their cells, so no building shares one. A step ends after each PLACED_STEP cells whose
-    buildings were placed again."""
+    `first` on, and `cells` holds the cell of each with how many sixths of it it takes, None for
+    one that stays where it is. Stations fill their cells, so no building shares one. A step ends
+    after each PLACED_STEP cells whose buildings were placed again."""
     px, py = at
     under = np.zeros(len(px), dtype=bool)
     near = _track_near(constructions, projection)
@@ -1501,9 +1520,11 @@ def _off_track(
         return under
     grid = constructions.tile_map.grid
     here: dict[Cell, list[int]] = {}
-    for i, cell in enumerate(cells, start=first):
-        if cell is not None and cell in near:
-            here.setdefault(cell, []).append(i)
+    sixths: dict[int, int] = {}
+    for i, place in enumerate(cells, start=first):
+        if place is not None and place[0] in near:
+            here.setdefault(place[0], []).append(i)
+            sixths[i] = place[1]
     known = _KNOWN.setdefault(constructions, {})
     if not here:
         return under
@@ -1519,7 +1540,8 @@ def _off_track(
     placing = 0
     for (cell, found), origin in zip(here.items(), origins, strict=True):
         wanted = tuple(
-            (int(sprite[i]), int(px[i]) - origin[0], int(py[i]) - origin[1]) for i in found
+            (int(sprite[i]), int(px[i]) - origin[0], int(py[i]) - origin[1], sixths[i])
+            for i in found
         )
         key = (id(sheet), looks, near[cell], wanted)
         entry = known.get(cell)
@@ -1631,7 +1653,7 @@ def _under_raised(
         key = (looks, cell, pieces, wanted)
         hiding = _UNDER_RAISED.get(key)
         if hiding is None:
-            rails, body, behind = _track_masks(grid, projection, cell, pieces, half, 0.0)
+            rails, body, behind = _track_masks(grid, projection, cell, pieces, half)
             hiding = _UNDER_RAISED[key] = [
                 (
                     _covered(rails, mask, anchor, half, dx, dy) > 0
@@ -1670,11 +1692,13 @@ def _placed_off_track(
     pixel nearest the cell's middle, and whether it is drawn under the track. One clear of the
     track where it is stays there; the others, biggest first, stand where hiding the track,
     reaching out of the cell, crowding the others in it and moving cost least (HIDE_COST and the
-    rest), with their anchor inside the cell and further in from the shore (_room), neither far
-    out of the cell nor crowded (OUT_MORE, CROWD_MOST). One that hides track wherever it could
-    stand so stays where it was wanted if it stands before that track there, as a skyscraper
-    rising high before the track behind it, and hides it. If not, it stands wherever in the cell
-    costs least, and is drawn under the track it still hides."""
+    rest), of the spots it may stand on: its anchor inside the cell and further in from the shore
+    (_room), inside the sixths it takes (_in_sixths), on the same side of the track through the
+    cell as where it was wanted (_on_side), its foot no further out of the cell than the kerb of
+    the road round it (OUT_MOST) or than where it was wanted, and not crowded (CROWD_MOST). One
+    that still hides track it does not stand before there is drawn under it, unless it stands
+    before all the track it hides where it was wanted, as a skyscraper rising high before the
+    track behind it: then it stays there, and hides it."""
     grid = tile_map.grid
     cx, cy = projection.to_pixels(*grid.center(*cell))
     middle = np.array([cx - np.rint(cx), cy - np.rint(cy)])
@@ -1682,18 +1706,29 @@ def _placed_off_track(
     corners = np.array([projection.to_pixels(*c) for c in grid.corners(0, 0)])
     sx, sy = np.ceil(np.ptp(corners, axis=0) / 2).astype(int).tolist()
     half = 2 * max(sx, sy) + int(sheet.sizes.max()) + 1
-    track = _track_mask(grid, projection, cell, pieces, half, TRACK_MARGIN)
-    bare = _track_masks(grid, projection, cell, pieces, half, 0.0)[0]
+    bare, body, _ = _track_masks(grid, projection, cell, pieces, half)
+    track = _wider(np.maximum(bare, body), TRACK_MARGIN)
     crowded = np.zeros_like(track)
     masks = {
         index: (sheet.pixels[index][..., 3] > HIDING_ALPHA).astype(np.float32)
-        for index, _, _ in wanted
+        for index, *_ in wanted
     }
     offsets = np.stack(np.meshgrid(np.arange(-sx, sx + 1), np.arange(-sy, sy + 1)), axis=-1)
     inside = ((offsets - middle) @ outward.T <= reach).all(axis=-1)
+    through = [near for near in pieces if near[0].cell == cell]
+
+    def drawn_under(mask: FloatArray, anchor: IntArray, x: int, y: int) -> bool:
+        """Whether a sprite standing at `x`, `y` hides track it does not stand before."""
+        if _covered(bare, mask, anchor, half, x, y) == 0:
+            return False
+        at = float(np.rint(cx) + x), float(np.rint(cy) + y)
+        beside = tuple(near for near in pieces if not _is_before(grid, projection, near, at))
+        rest = _track_masks(grid, projection, cell, beside, half)[0]
+        return _covered(rest, mask, anchor, half, x, y) > 0
+
     placed: list[tuple[int, int, bool] | None] = [None] * len(wanted)
     order = []
-    for n, (index, dx, dy) in enumerate(wanted):
+    for n, (index, dx, dy, _) in enumerate(wanted):
         if _covered(track, masks[index], sheet.anchors[index], half, dx, dy) == 0:
             placed[n] = (dx, dy, False)
             _stamp(crowded, masks[index], sheet.anchors[index], half, dx, dy)
@@ -1702,36 +1737,54 @@ def _placed_off_track(
     order.sort(key=lambda n: -masks[wanted[n][0]].sum())
     feet = _feet(sheet, np.array([wanted[n][0] for n in order], dtype=np.int64))
     for n, foot in zip(order, feet, strict=True):
-        index, dx, dy = wanted[n]
+        index, dx, dy, sixths = wanted[n]
         mask, anchor = masks[index], sheet.anchors[index]
         hidden = _covering(track, mask, anchor, half, (sx, sy))
         crowding = _covering(crowded, mask, anchor, half, (sx, sy))
-        reached = (offsets[:, :, None, :] - middle + foot) @ outward.T - reach * FOOT_REACH
-        out = np.clip(reached, 0, None)
-        own = np.clip(
-            (np.array([dx, dy]) - middle + foot) @ outward.T - reach * FOOT_REACH, 0, None
-        )
+        # What stands on the ground at its ends and at its front stands on as much of it at its
+        # back, which its walls hide.
+        ground = np.concatenate([foot, -foot]) - middle
+        out = ((offsets[:, :, None, :] + ground) @ outward.T).max(axis=2)
+        own = ((ground + (dx, dy)) @ outward.T).max(axis=0)
         moved = np.hypot(offsets[..., 0] - dx, offsets[..., 1] - dy)
         cost = HIDE_COST * hidden + CROWD_COST * crowding + MOVE_COST * moved
-        cost += OUT_COST * out.sum(axis=(2, 3))
-        cost[~inside] = np.inf
-        free = (out.max(axis=(2, 3)) <= own.max() + OUT_MORE) & (
-            crowding <= CROWD_MOST * mask.sum()
-        )
+        cost += OUT_COST * np.clip(out - reach * FOOT_REACH, 0, None).sum(axis=-1)
+        free = inside & (out <= np.maximum(own, reach * OUT_MOST) + 1e-6).all(axis=-1)
+        free &= crowding <= CROWD_MOST * mask.sum()
+        free &= _in_sixths(offsets - middle, np.array([dx, dy]) - middle, sixths)
+        for near in through:
+            free &= _on_side(grid, projection, near, (cx, cy), offsets, (dx, dy))
         x, y = _cheapest(offsets, np.where(free, cost, np.inf)) or (dx, dy)
-        under = _covered(bare, mask, anchor, half, x, y) > 0
-        if under:
-            at = float(np.rint(cx) + dx), float(np.rint(cy) + dy)
-            beside = tuple(near for near in pieces if not _is_before(grid, projection, near, at))
-            rest = _track_masks(grid, projection, cell, beside, half, 0.0)[0]
-            if _covered(rest, mask, anchor, half, dx, dy) == 0:
-                x, y, under = dx, dy, False
-            else:
-                x, y = _cheapest(offsets, cost) or (dx, dy)
-                under = _covered(bare, mask, anchor, half, x, y) > 0
+        under = drawn_under(mask, anchor, x, y)
+        if under and not drawn_under(mask, anchor, dx, dy):
+            x, y, under = dx, dy, False
         placed[n] = (x, y, under)
         _stamp(crowded, mask, anchor, half, x, y)
     return [spot for spot in placed if spot is not None]
+
+
+def _in_sixths(spots: FloatArray, at: FloatArray, sixths: int) -> BoolGrid:
+    """Which of these spots, in pixels from a cell's middle on the picture, lie inside the sixths
+    of the cell a building taking `sixths` of them takes, as measured on the ground: no further
+    round from the way it was wanted at `at` than half of them reach."""
+    if sixths >= CELL_SPACE or not at.any():
+        return np.ones(spots.shape[:-1], dtype=bool)
+    ground = spots / (1.0, TILT)
+    way = at / (1.0, TILT)
+    turned = ground @ way / np.maximum(np.hypot(ground[..., 0], ground[..., 1]), 1e-9)
+    return turned >= math.cos(math.pi * sixths / CELL_SPACE) * float(np.hypot(*way)) - 1e-6
+
+
+def _wider(mask: FloatArray, by: int) -> FloatArray:
+    """The mask with every pixel up to `by` beside what it marks marked too."""
+    for _ in range(by):
+        wider = mask.copy()
+        np.maximum(wider[1:], mask[:-1], out=wider[1:])
+        np.maximum(wider[:-1], mask[1:], out=wider[:-1])
+        np.maximum(wider[:, 1:], mask[:, :-1], out=wider[:, 1:])
+        np.maximum(wider[:, :-1], mask[:, 1:], out=wider[:, :-1])
+        mask = wider
+    return mask
 
 
 def _cheapest(offsets: IntArray, cost: FloatArray) -> tuple[int, int] | None:
@@ -1746,6 +1799,27 @@ def _is_before(grid: Grid, projection: PixelProjection, near: Near, at: Point) -
     x, y = projection.to_pixels(*_piece_line(grid, projection, piece, station))
     spot = np.array([at[0]]), np.array([at[1]])
     return bool(stands_before((x[:-1], y[:-1]), (x[1:], y[1:]), *spot)[0])
+
+
+def _on_side(
+    grid: Grid,
+    projection: PixelProjection,
+    near: Near,
+    middle: Point,
+    offsets: IntArray,
+    at: tuple[int, int],
+) -> BoolGrid:
+    """Which of these spots lie on the same side of a piece of track as `at`, all in pixels from
+    the pixel nearest `middle`: what stands beside track never changes sides."""
+    piece, station, _ = near
+    x, y = projection.to_pixels(*_piece_line(grid, projection, piece, station))
+    x, y = x - np.rint(middle[0]), y - np.rint(middle[1])
+    spots = np.concatenate([offsets.reshape(-1, 2), [at]]).astype(np.float64)
+    starts, ends = (x[:-1], y[:-1]), (x[1:], y[1:])
+    nearest, _ = _nearest_stretch(starts, ends, spots[:, 0], spots[:, 1])
+    dx, dy = np.diff(x)[nearest], np.diff(y)[nearest]
+    side = np.sign(dx * (spots[:, 1] - y[nearest]) - dy * (spots[:, 0] - x[nearest]))
+    return (side[:-1] * side[-1] >= 0).reshape(offsets.shape[:2])
 
 
 def _piece_line(grid: Grid, projection: PixelProjection, piece: Track, station: bool) -> FloatArray:
@@ -1779,62 +1853,44 @@ def _room(
     return outward, reach
 
 
-def _track_mask(
-    grid: Grid,
-    projection: PixelProjection,
-    cell: Cell,
-    pieces: tuple[Near, ...],
-    half: int,
-    margin: float,
-) -> FloatArray:
-    """Where the track and what carries it lie round a cell in the picture (_track_masks), as 1
-    where they do and 0 elsewhere."""
-    rails, body, _ = _track_masks(grid, projection, cell, pieces, half, margin)
-    return np.maximum(rails, body)
-
-
 def _track_masks(
     grid: Grid,
     projection: PixelProjection,
     cell: Cell,
     pieces: tuple[Near, ...],
     half: int,
-    margin: float,
 ) -> tuple[FloatArray, FloatArray, FloatArray]:
     """Where the track lies round a cell in the picture, over 2 * `half` pixels each way with the
     pixel nearest the cell's middle at (`half`, `half`), each as 1 where it does and 0
-    elsewhere: the track itself, as wide as its bank, both tracks of double track, a bridge's
-    deck or a station's platform reach, and `margin` pixels more either side, at the height it
-    runs at; where it runs raised, on a bridge or an embankment, what carries it, from the ground
-    up to its deck and a steel bridge's truss over it; and the ground under that and behind it,
-    which it hides."""
+    elsewhere: the track itself, as far out over the ground as its bank, both tracks of double
+    track, a bridge's deck or a station's platform reach (_track_side), at the height it runs at;
+    where it runs raised, on a bridge or an embankment, what carries it, from the ground up to its
+    deck and a steel bridge's truss over it; and the ground under that and behind it, which it
+    hides."""
     cx, cy = projection.to_pixels(*grid.center(*cell))
     left, top = np.rint(cx) - half + 0.5, np.rint(cy) - half + 0.5
     images = [Image.new("L", (2 * half, 2 * half)) for _ in range(3)]
     rails, body, behind = (ImageDraw.Draw(image) for image in images)
     for piece, station, rise in pieces:
-        bridge = piece.bed == TrackBed.BRIDGE
-        side = _track_side(grid, piece, station)
+        side = _track_side(grid, piece, station) * PIXEL_CELL_WIDTH
         line = _piece_line(grid, projection, piece, station)
         x, y = projection.to_pixels(*line)
-        x, y = x - left, y - top
-        width = 2 * (side * PIXEL_CELL_WIDTH + margin)
-        ground = list(zip(x.tolist(), y.tolist(), strict=True))
+        ground = list(zip((x - left).tolist(), (y - top).tolist(), strict=True))
         if not rise.first and not rise.second:
-            rails.line(ground, fill=255, width=round(width), joint="curve")
+            rails.polygon(strip_along(ground, side), fill=255)
             continue
         along = np.concatenate([[0.0], np.cumsum(np.hypot(*np.diff(line)))])
-        up = np.array([rise.at(share) for share in along / (along[-1] or 1.0)])
-        deck = list(zip(x.tolist(), (y - up).tolist(), strict=True))
-        rails.line(deck, fill=255, width=round(width), joint="curve")
-        up += TRUSS_MIDDLE if bridge and piece.bridge == Bridge.STEEL else 0.0
-        over = list(zip(x.tolist(), (y - up).tolist(), strict=True))
-        foot = width + 2 * BANK_SLOPE * float(up.max())
-        body.polygon(ground + over[::-1], fill=255)
-        body.line(over, fill=255, width=round(width), joint="curve")
-        body.line(ground, fill=255, width=round(foot), joint="curve")
-        near_foot = [(a, b + foot / 2) for a, b in ground]
-        behind.polygon(near_foot + [(a, b - 2 * half) for a, b in ground[::-1]], fill=255)
+        up = [rise.at(share) for share in (along / (along[-1] or 1.0)).tolist()]
+        rails.polygon(strip_along(ground, side, up), fill=255)
+        if piece.bed == TrackBed.BRIDGE and piece.bridge == Bridge.STEEL:
+            up = [lift + TRUSS_MIDDLE for lift in up]
+        over = [(px, py - lift) for (px, py), lift in zip(ground, up, strict=True)]
+        foot = strip_along(ground, side + BANK_SLOPE * max(up))
+        for shape in (ground + over[::-1], strip_along(ground, side, up), foot):
+            body.polygon(shape, fill=255)
+        far = [(px, py - 2 * half) for px, py in ground]
+        for edge in (foot[: len(ground)], foot[: len(ground) - 1 : -1]):
+            behind.polygon(edge + far[::-1], fill=255)
     masks = [(np.asarray(image) > 0).astype(np.float32) for image in images]
     return masks[0], masks[1], masks[2]
 

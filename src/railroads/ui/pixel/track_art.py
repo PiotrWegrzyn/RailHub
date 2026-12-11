@@ -606,6 +606,13 @@ def _raised_strip(path: Path, lifts: list[float], left: float, right: float | No
     return _Strip(_raised(_offset(path, left), lifts) + _raised(_offset(path, right), lifts)[::-1])
 
 
+def strip_along(line: Path, side: float, lifts: list[float] | None = None) -> Path:
+    """The outline of the ground up to `side` pixels either side of a line lying flat on the
+    picture, squashed as the picture squashes the ground (_offset), each point of the line lifted
+    by its own lift if it has any: along the line's left edge and back along its right one."""
+    return _raised_strip(line, lifts or [0.0] * len(line), side)
+
+
 # How many cells from where track or stations change the look of a piece of track can change:
 # a piece follows the track it branches off in its cell, which follows how wide the track it
 # runs into is next door, which follows the station track beyond that.
