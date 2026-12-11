@@ -130,28 +130,24 @@ def width(text: str, block: bool = False, bold: bool = False) -> int:
 
 
 @cache
-def spread(name: str, reach: float, seam: tuple[float, float], size: int = 2) -> Reaches:
+def spread(name: str, reach: float, seams: Reaches, size: int = 2) -> Reaches:
     """From where to where along a side each of a name's block letters lies, `size` pixels a dot:
     evenly spaced over `reach` each way of the middle, or as near to that as keeps them clear of
-    the `seam` on either side of it, given from its near edge to its far one, by a pixel if there
-    is room."""
+    the `seams`, which run alike on either side of it, by a pixel if there is room."""
     halves = [strokes(letter, True)[0] * size * DOT[0] / 2 for letter in name]
     even, least = 2 * reach / len(name), 2 * max(halves) + DOT[0]
+    both = [*seams, *((-far, -near) for near, far in seams)]
     for clear in (DOT[0], DOT[0] / 2, 0.0):
-        near, far = seam[0] - clear, seam[1] + clear
         for step in sorted(range(-200, 201), key=abs):
             pitch = even + step * DOT[0] / 8
             middles = [(k - (len(name) - 1) / 2) * pitch for k in range(len(name))]
             spans = [(u - half, u + half) for u, half in zip(middles, halves, strict=True)]
-            if pitch >= least and all(_fits(span, reach, near, far) for span in spans):
+            if pitch >= least and all(
+                max(-a, b) <= reach and all(b <= c - clear or a >= d + clear for c, d in both)
+                for a, b in spans
+            ):
                 return tuple(spans)
     raise ValueError(f"no room for {name}")
-
-
-def _fits(span: tuple[float, float], reach: float, near: float, far: float) -> bool:
-    """Whether a letter lies within `reach` of the middle and off the seams either side of it."""
-    a, b = span
-    return max(-a, b) <= reach and all(b <= c or a >= d for c, d in ((near, far), (-far, -near)))
 
 
 def lettering(

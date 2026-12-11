@@ -2160,7 +2160,8 @@ def machinery(m: Model, bed: Bed) -> None:
     grey, green = (112, 118, 130), (66, 104, 84)
     a, b = bed.part(0.36, 0.72).span
     z = bed.z
-    block(m, (a, b), (-0.048, 0.048), (z, z + 0.018), green, shade(green, 1.14))
+    for c, d in pieces((a, b), 0.045):
+        block(m, (c, d), (-0.048, 0.048), (z, z + 0.018), green, shade(green, 1.14), tile=0.05)
     block(
         m,
         (a + 0.006, a + 0.05),

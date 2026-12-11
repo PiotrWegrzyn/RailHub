@@ -392,7 +392,7 @@ def _saloon(m: Model, full: bool, e: Era) -> None:
     if full:
         passengers(m, seats, wide + 0.0022)
     _ends(m, body, wide, (z0, waist, top), brown, shade(brown, 1.06))
-    bellows(m, body, (z0 + 0.002, top - 0.004))
+    bellows(m, body, (z0 + 0.002, top + 0.006))
     arched_roof(m, body, wide, (top, crown), roof, 0.13)
     _clerestory_windows(m, body, (crown - 0.004, crown + 0.0235), roof, full)
 
@@ -512,7 +512,7 @@ def _mail(m: Model, full: bool, e: Era) -> None:
         _step_boards(m, e, body)
     else:
         arched_roof(m, body, wide, (top, crown), roof, 0.13)
-        bellows(m, body, (z0 + 0.002, top - 0.004))
+        bellows(m, body, (z0 + 0.002, top + 0.006))
     for a, b in bays[::2]:
         oil_lamp(m, (a + b) / 2, crown - 0.001, (118, 112, 116))
 
@@ -568,7 +568,7 @@ def classic_dining(m: Model, e: Era) -> None:
         for a, b in bays[1:]:
             oil_lamp(m, (a + b) / 2, crown - 0.001, (122, 118, 112))
     else:
-        bellows(m, body, (z0 + 0.002, top - 0.004))
+        bellows(m, body, (z0 + 0.002, top + 0.006))
         arched_roof(m, body, wide, (top, crown), roof, 0.13)
         _clerestory_windows(m, body, (crown - 0.004, crown + 0.0235), roof, True)
     pipe = (bays[0][0] + bays[0][1]) / 2

@@ -131,7 +131,7 @@ def classic_wagon(m: Model, good: Good, full: bool, e: Era) -> None:
     start = len(m.faces)
     build(m, good, full, replace(e, less=CAB / 2), paint)
     m.move(start, CAB / 2, 0.0)
-    _brake_cab(m, e, -e.half, paint)
+    _brake_cab(m, e, -e.half, paint, e.floor + SIDES.get(build, 0.0))
 
 
 type Builder = Callable[[Model, Good, bool, Era, RGB], None]
@@ -151,13 +151,17 @@ def _builder(good: Good, e: Era) -> Builder:
 
 # Open wagons ----------------------------------------------------------------------------------
 
+# How high over its floor the sides of an open wagon and of a mineral one of the fourth generation
+# stand.
+OPEN, DEEP = 0.047, 0.096
+
 
 def _open_wagon(m: Model, good: Good, full: bool, e: Era, paint: RGB) -> None:
     """A planked open wagon, its name on its sides, its load standing over them and the bulky
     ones partly under a tarpaulin."""
     h, wide = e.half, e.wide
     chassis(m, e, h, shade(paint, 0.84))
-    top = e.floor + 0.047
+    top = e.floor + OPEN
     walls(m, h, wide, (e.floor, top), paint, 3, full)
     if keeping_fine():
         sign = sign_of(good)
@@ -197,7 +201,7 @@ def _mineral_wagon(m: Model, good: Good, full: bool, e: Era, paint: RGB) -> None
     sides and a door in each."""
     h, wide = e.half, e.wide
     chassis(m, e, h, shade(paint, 0.84))
-    z0, top = e.floor, e.floor + (0.072 if e.generation == 3 else 0.096)
+    z0, top = e.floor, e.floor + (0.072 if e.generation == 3 else DEEP)
     walls(m, h, wide, (z0, top), paint, 5, full)
     if keeping_fine():
         sign = sign_of(good)
@@ -215,9 +219,9 @@ def big_letters(m: Model, sign: Sign, reaches: Reaches, z: float, v: float, size
             lettering(m, letter, (out * (a + b) / 2, z), v, sign.ink, size, block=True, only=out)
 
 
-def _strap(h: float) -> tuple[float, float]:
+def _strap(h: float) -> Reaches:
     """Where the iron strap between two bays of a side `h` long each way runs."""
-    return h / 3 - 0.0042, h / 3 + 0.0042
+    return ((h / 3 - 0.0042, h / 3 + 0.0042),)
 
 
 # Covered vans ---------------------------------------------------------------------------------
@@ -436,9 +440,10 @@ def _ventilator(m: Model, u: float, high: float, color: RGB) -> None:
     )  # fmt: skip
 
 
-def _brake_cab(m: Model, e: Era, back: float, paint: RGB) -> None:
+def _brake_cab(m: Model, e: Era, back: float, paint: RGB, hidden: float) -> None:
     """A brakeman's cab over the back buffers, high enough to see over the train: boarded, glazed
-    all round, with its own arched roof and steps up from the track."""
+    all round, with its own arched roof and steps up from the track, its front `hidden` up to
+    there by the wagon's end before it."""
     a, b, wide = back + 0.004, back + CAB - 0.004, 0.05
     z0, z1 = e.floor, e.top + 0.026
     body, roof = mixed(paint, (126, 92, 66), 0.3), (112, 108, 104)
@@ -462,8 +467,9 @@ def _brake_cab(m: Model, e: Era, back: float, paint: RGB) -> None:
                     out,
                     shade(body, 0.98 + 0.1 * roll(n, k)),
                 )
-        for end, out in ((b, 1.0), (a, -1.0)):
-            on_end(m, end, (-wide, wide), (c, d), out, shade(body, 0.94 + 0.06 * (k % 2)))
+        for end, out, low in ((b, 1.0, max(c, hidden)), (a, -1.0, c)):
+            if low < d:
+                on_end(m, end, (-wide, wide), (low, d), out, shade(body, 0.94 + 0.06 * (k % 2)))
     pane = (z1 - 0.041, z1 - 0.0125)
     for out in (1.0, -1.0):
         middle = (a + b) / 2
@@ -718,9 +724,11 @@ def doorway(
     hung from its ceiling, the dark behind them, the sill and the lintel."""
     z0, z1 = z
     sill, lintel = z0 + 0.004, z1 - 0.005
-    for u, out in ((-half, 1.0), (half, -1.0)):
+    for (u, out), piece in itertools.product(
+        ((-half, 1.0), (half, -1.0)), lengths(z0, z1, (z1 - z0) / 4 + 1e-6)
+    ):
         for side in ((0.0, wide - 0.001), (-wide + 0.001, 0.0)):
-            on_end(m, u, side, (z0, z1), out, shade(paint, 0.5))
+            on_end(m, u, side, piece, out, shade(paint, 0.5))
     stock = STOCKS.get(good)
     if stock is not None:
         for a, b in lengths(-half, half, 0.05):
@@ -783,7 +791,7 @@ def _cold_van(m: Model, good: Good, full: bool, e: Era, paint: RGB) -> None:
         _upright_boards(m, (-half, half), z, wide, body)
         _cold_door(m, (-half + 0.001, half - 0.001), z, wide, body, False)
     both_sides(m, start)
-    canvas_roof(m, h, wide, z1, rise, roof, 0.12)
+    canvas_roof(m, h, wide, z1, rise, roof, 0.07)
     for u in (-h + 0.036, h - 0.036):
         for v in (-0.031, 0.031):
             high = z1 + rise * 0.82
@@ -1710,6 +1718,9 @@ def _wheels_under(m: Model, axles: tuple[float, float], z: float, wide: float) -
                 TIMBER,
             )
 
+
+# How high over the floor the end of a wagon with a cab behind it hides the cab.
+SIDES: dict[Builder, float] = {_open_wagon: OPEN, _mineral_wagon: DEEP}
 
 BUILDERS: dict[Good, Builder] = {
     Good.WINE: cask_wagon,
