@@ -17,6 +17,7 @@ from railroads.ui.pixel.stand_shader import (
     StandShader,
     around,
     lift_source,
+    shape_source,
     sheet_for,
     sprite_source,
     standing,
@@ -159,6 +160,12 @@ def test_the_shaders_hiding_behind_raised_ground_have_every_number_of_the_cpu_re
     sources = [track_source(), lift_source(), sprite_source()]
 
     assert all("@" not in source for source in sources)
+
+
+def test_the_shader_drawing_track_has_every_number_of_the_track_model_written_in() -> None:
+    source = shape_source()
+
+    assert "@" not in source
 
 
 def test_without_a_ground_shader_nothing_stands_on_the_graphics_card() -> None:
