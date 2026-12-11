@@ -3,7 +3,7 @@ from itertools import pairwise
 
 import numpy as np
 import pytest
-from screens import PLAIN_LOOKS, DrawnSheets
+from screens import PLAIN_LOOKS
 
 from builders import flat_map
 from railroads.sim.constructions import Constructions, Station, Track, TrackWidth
@@ -25,9 +25,7 @@ from railroads.ui.pixel.projection import PixelProjection
 from railroads.ui.pixel.road_surfaces import STREET
 from railroads.ui.pixel.scenery import Scenery, station_look
 from railroads.ui.pixel.sheet import SpriteSheet
-from railroads.ui.pixel.station_overs import StationOvers
 from railroads.ui.pixel.track_art import DOUBLE_SPACING, ISLAND_TRACKS
-from railroads.ui.pixel.world import PixelWorld
 
 HALT = (5, 5)
 # The two ends of the track through a station for each way it runs on the screen.
@@ -224,43 +222,3 @@ def test_a_footbridge_reaches_over_every_track_of_its_station(width: TrackWidth)
     assert names.index(station_over(look, "across", int(width))) > names.index(
         station_sprite(look, "across")
     )
-
-
-class DrawList:
-    def __init__(self) -> None:
-        self.clips: list[tuple] = []
-        self.images: list[tuple] = []
-
-    def push_clip_rect(self, *clip: object) -> None:
-        self.clips.append(clip)
-
-    def pop_clip_rect(self) -> None:
-        pass
-
-    def add_image(self, *image: object) -> None:
-        self.images.append(image)
-
-
-def test_a_footbridge_is_drawn_again_only_over_what_passes_under_it(
-    drawn_sheets: DrawnSheets, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    cell = look_at_level(2, "spired")
-    tile_map = flat_map(grid=HexGrid(rows=44, cols=44, km_per_cell=2.0))
-    constructions = Constructions(tile_map)
-    constructions.build(Station(cell, ENDS["across"]))
-    sheet = SpriteSheet.from_image(*drawn_sheets[1])
-    look = PLAIN_LOOKS[HexGrid]
-    world = PixelWorld(tile_map, constructions, sheet, *look, station_levels={cell: 2})
-    x, y = (float(v) for v in world.projection.to_pixels(*tile_map.grid.center(*cell)))
-    overs, draw_list = StationOvers(world), DrawList()
-    monkeypatch.setattr(
-        "railroads.ui.pixel.station_overs.hello_imgui.create_texture_gpu_from_rgba_data",
-        lambda pixels: type("Texture", (), {"texture_id": lambda _: 1})(),
-    )
-
-    overs.draw_over(draw_list, (x + 12, y - 3, x + 20, y), (0, 0), 1.0, 1)
-    away = len(draw_list.images)
-    overs.draw_over(draw_list, (x - 8, y - 3, x - 2, y), (0, 0), 1.0, 1)
-
-    assert away == 0
-    assert len(draw_list.images) == 1

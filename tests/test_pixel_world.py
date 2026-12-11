@@ -50,7 +50,13 @@ from railroads.ui.pixel.layer import resolution_for
 from railroads.ui.pixel.noise import noise
 from railroads.ui.pixel.projection import CHUNK, ChunkPlacement, PixelProjection, hash01
 from railroads.ui.pixel.relief import MOST_LIFT, raycast
-from railroads.ui.pixel.scenery import BUILDING_SPRITES, Scenery, lies_flat, station_look
+from railroads.ui.pixel.scenery import (
+    BUILDING_SPRITES,
+    Scenery,
+    lies_flat,
+    pictures_of,
+    station_look,
+)
 from railroads.ui.pixel.sheet import FINE, FINEST, SHEET_INDEX, SpriteSheet
 from railroads.ui.pixel.track_art import (
     GAUGE,
@@ -540,6 +546,61 @@ def test_a_building_with_no_room_clear_of_the_track_is_drawn_under_it(sheet: Spr
     assert world.scenery.under_track.sum() == 1
     assert solid.sum() > 0
     assert np.abs(drawn[rows, columns, :3][solid] - shown).max() <= 1
+
+
+@pytest.mark.parametrize("kind", [BuildingKind.SKYSCRAPER, BuildingKind.MEGA_CLOCK_MAKER])
+def test_a_building_too_tall_to_clear_the_track_behind_it_keeps_its_place_and_hides_it(
+    sheet: SpriteSheet, kind: BuildingKind
+) -> None:
+    constructions = Constructions(make_tile_map())
+    constructions.build(Building((11, 4), kind))
+    look = PLAIN_LOOKS[HexGrid]
+    alone = PixelWorld(constructions.tile_map, constructions, sheet, *look)
+    for col in (3, 4, 5):
+        constructions.build(Track((10, col), (0, 6)))
+
+    world = PixelWorld(constructions.tile_map, constructions, sheet, *look)
+
+    own = pictures_of(sheet, kind)
+    (at,), (before,) = (
+        np.flatnonzero(np.isin(each.scenery.sprite, own)) for each in (world, alone)
+    )
+    assert world.scenery.x[at] == alone.scenery.x[before]
+    assert world.scenery.y[at] == alone.scenery.y[before]
+    assert track_hidden(world, sheet, int(at)) > 0
+    assert not world.scenery.under_track[at]
+
+
+def test_homes_with_little_room_beside_track_never_stand_on_one_spot(sheet: SpriteSheet) -> None:
+    constructions = Constructions(make_tile_map())
+    constructions.build(Track((10, 4), (6, 10), TrackWidth.QUADRUPLE))
+    for _ in range(2):
+        constructions.build(Building((10, 4), BuildingKind.TENEMENT))
+
+    scenery = PixelWorld(
+        constructions.tile_map, constructions, sheet, *PLAIN_LOOKS[HexGrid]
+    ).scenery
+
+    homes = np.flatnonzero(np.isin(scenery.sprite, sheet.variants("tenement")))
+    apart = np.hypot(np.diff(scenery.x[homes]), np.diff(scenery.y[homes]))
+    assert len(homes) == 2
+    assert apart[0] >= sheet.sizes[scenery.sprite[homes], 0].max() / 2
+
+
+def test_a_tower_before_a_bridge_stands_before_it(sheet: SpriteSheet) -> None:
+    land = make_tile_map()
+    terrain = land.terrain.copy()
+    terrain[10, 5] = Terrain.RIVER
+    constructions = Constructions(replace(land, terrain=terrain))
+    for col in (3, 4, 6):
+        constructions.build(Track((10, col), (0, 6)))
+    constructions.build(Track((10, 5), (0, 6), bed=TrackBed.BRIDGE, bridge=Bridge.STONE))
+    constructions.build(Building((11, 5), BuildingKind.SKYSCRAPER))
+
+    world = PixelWorld(constructions.tile_map, constructions, sheet, *PLAIN_LOOKS[HexGrid])
+
+    (tower,) = np.flatnonzero(np.isin(world.scenery.sprite, sheet.variants("skyscraper")))
+    assert not world.scenery.under_track[tower]
 
 
 def test_the_ground_of_a_town_cell_lies_under_the_track_through_it(sheet: SpriteSheet) -> None:
