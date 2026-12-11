@@ -12,7 +12,6 @@ from the rails.
 
 import math
 from collections.abc import Callable
-from dataclasses import replace
 
 from railroads.sim.goods import Good
 from railroads.ui.pixel.classic_wagons import (
@@ -60,7 +59,7 @@ from railroads.ui.pixel.wagon_bodies import (
     painted,
 )
 from railroads.ui.pixel.wagon_eras import Era
-from railroads.ui.pixel.wagon_letters import lettering, width
+from railroads.ui.pixel.wagon_letters import lettering, spread, width
 from railroads.ui.pixel.wagon_loads import HERDS, LOADS, loaded
 from railroads.ui.pixel.wagon_paint import Sign, faded, sign_of
 from railroads.ui.pixel.wagon_shapes import (
@@ -68,6 +67,7 @@ from railroads.ui.pixel.wagon_shapes import (
     Bed,
     add,
     block,
+    both_sides,
     brace,
     circle,
     drum,
@@ -173,7 +173,9 @@ def _mineral_wagon(m: Model, good: Good, full: bool, e: Era, paint: RGB) -> None
                 out,
                 WHITE,
             )
-        big_letters(m, sign_of(good), h, (z0 + top) / 2 + 0.0005, wide + 0.0028)
+        sign = sign_of(good)
+        reaches = spread(sign.name, h - 0.071, (door - ALONG, h / 3 + 0.005))
+        big_letters(m, sign, reaches, (z0 + top) / 2 + 0.0005, wide + 0.0028)
         data_panel(m, number_of(good, 3), (-h + 0.036, z0 + 0.0215), wide, body)
     if full:
         loaded(m, good, Bed(h - 0.0115, wide - 0.0075, top - 0.0015))
@@ -184,12 +186,12 @@ def _low_wagon(m: Model, good: Good, full: bool, e: Era, paint: RGB) -> None:
     h, wide, sign = e.half, e.wide, sign_of(good)
     running_gear(m, e, h)
     z0, top = e.floor, e.floor + 0.046
-    steel_walls(m, h, wide, (z0, top), paint, full, 0.06)
+    steel_walls(m, h, wide, (z0, top), paint, full, 0.06, bays=5 if e.bogies else 3)
     if keeping_fine():
         middle = (z0 + top) / 2 + 0.001
-        half = (width(sign.name, True, True) / 2 + 2) * ALONG
+        half = (width(sign.name, True) / 2 + 2) * ALONG
         painted(m, [(-half, half, z0 + 0.004, top - 0.006, shade(paint, 0.74))], wide, 0.0018)
-        lettering(m, sign.name, (0.0, middle), wide + 0.0024, sign.ink, block=True, bold=True)
+        lettering(m, sign.name, (0.0, middle), wide + 0.0024, sign.ink, block=True)
         for out in (1.0, -1.0):
             for u in (-h / 3, h / 3):
                 on_side(
@@ -208,7 +210,7 @@ def _low_wagon(m: Model, good: Good, full: bool, e: Era, paint: RGB) -> None:
                     out,
                     IRONWORK,
                 )
-        data_panel(m, number_of(good), (-h + 0.04, middle), wide, paint)
+        data_panel(m, number_of(good), (-h + 0.056, middle), wide, paint)
     bed = Bed(h - 0.0115, wide - 0.0075, top - 0.0015)
     if full and e.bogies:
         loaded(m, good, bed.part(0.0, 0.497))
@@ -239,6 +241,7 @@ def _steel_van(m: Model, good: Good, full: bool, e: Era, paint: RGB) -> None:
     sliding door, drawn back on a loaded one from what is stacked inside."""
     h, wide, sign = e.half - 0.003, e.wide, sign_of(good)
     running_gear(m, e, e.half)
+    start = len(m.faces)
     z = z0, z1 = (e.floor + 0.002, e.top)
     roof, crown = mixed((146, 148, 150), paint, 0.16), z1 + 0.017
     far_body(m, h, wide, z, paint, roof, crown)
@@ -264,9 +267,7 @@ def _steel_van(m: Model, good: Good, full: bool, e: Era, paint: RGB) -> None:
             wide,
             0.0018,
         )
-    for out in (1.0, -1.0):
-        span = (-h + 0.006, -DOOR - 0.004) if out > 0 else (DOOR + 0.004, h - 0.006)
-        name_band(m, sign, span, band, wide, out, 3)
+    name_band(m, sign, (-h + 0.006, -DOOR - 0.004), band, wide, 3)
     data_panel(
         m, number_of(good), (-h + 0.036, z0 + (0.024 if e.generation == 5 else 0.013)), wide, paint
     )
@@ -289,6 +290,7 @@ def _steel_van(m: Model, good: Good, full: bool, e: Era, paint: RGB) -> None:
             m, (-DOOR + 0.001, DOOR - 0.001), (z0 + 0.004, z1 - 0.006), wide, shade(paint, 1.08)
         )
     door_rails(m, (-DOOR, h - 0.003), (z0 + 0.003, z1 - 0.003), wide, DOOR)
+    both_sides(m, start)
     steel_roof(m, h, wide, (z1, crown), roof)
 
 
@@ -307,6 +309,7 @@ def _cold_van(m: Model, good: Good, full: bool, e: Era, paint: RGB) -> None:
     body = mixed(PALE, vivid, 0.08) if not fruit else shade(vivid, 1.08)
     stripe = vivid if not fruit else PALE
     running_gear(m, e, e.half)
+    start = len(m.faces)
     z = z0, z1 = (e.floor + 0.002, e.top)
     roof, crown = mixed((214, 214, 208), paint, 0.06), z1 + 0.019
     far_body(m, h, wide, z, body, roof, crown)
@@ -335,9 +338,8 @@ def _cold_van(m: Model, good: Good, full: bool, e: Era, paint: RGB) -> None:
             0.0006,
         )  # fmt: skip
     ink = sign.ink if sign.board or fruit else shade(vivid, 0.7)
-    for out in (1.0, -1.0):
-        span = (-h + 0.004, -DOOR - 0.004) if out > 0 else (DOOR + 0.004, h - 0.004)
-        name_band(m, Sign(sign.name, ink), span, (foot[1] + 0.004, head[0]), wide, out, 3)
+    span = (-h + 0.004, -DOOR - 0.004)
+    name_band(m, Sign(sign.name, ink), span, (foot[1] + 0.004, head[0]), wide, 3)
     for end, out in ((h, 1.0), (-h, -1.0)):
         on_end(m, end, (-wide, wide), z, out, shade(body, 0.97))
         on_end(m, end + out * 0.0005, (-wide, wide), foot, out, stripe)
@@ -368,9 +370,11 @@ def _cold_van(m: Model, good: Good, full: bool, e: Era, paint: RGB) -> None:
         for out in (1.0, -1.0):
             on_side(m, (-DOOR, DOOR), z, out * wide, out, shade(body, 0.8))
         _thick_door(m, (-DOOR + 0.001, DOOR - 0.001), z, wide, body, False)
-    steel_roof(m, h, wide, (z1, crown), roof)
     if e.bogies:
         _cooler(m, h, z, wide, body)
+    both_sides(m, start)
+    steel_roof(m, h, wide, (z1, crown), roof)
+    if e.bogies:
         return
     for u in (-h + 0.04, h - 0.04):
         for v in (-0.04, 0.04):
@@ -488,7 +492,7 @@ def _covered_hopper(m: Model, good: Good, full: bool, e: Era, paint: RGB) -> Non
     ink = Sign(sign.name, _dark_or_light(body))
     for out in (1.0, -1.0):
         a, b = bays[0] if out > 0 else bays[2]
-        name_band(m, ink, (a + 0.002, b - 0.002), board, wide, out)
+        name_band(m, ink, (a + 0.002, b - 0.002), board, wide, only=out)
     middle, badge = (bays[2][0] + bays[2][1]) / 2, (board[0] + board[1]) / 2
     emblem(m, good, (middle, badge + 0.001), 0.0285, wide, shade(body, 0.55))
     data_panel(m, number_of(good), (0.0, waist - 0.02), wide - 0.002, body)
@@ -534,12 +538,15 @@ def _hopper_shell(
         steel_side(m, (a, b), (waist, top), wide, body, 0.05, 0.6)
     inner, chin = foot + 0.02, low + 0.016
     for out in (1.0, -1.0):
-        for shape in (
-            [(-lean, waist), (-inner, waist), (-inner, chin)],
-            [(-inner, waist), (inner, waist), (inner, chin), (-inner, chin)],
-            [(inner, waist), (lean, waist), (inner, chin)],
-        ):
-            add(m, [(u, out * wide, c) for u, c in shape], shade(body, 0.86), (0, out, 0))
+        for a, b in ((-lean, -inner), (lean, inner)):
+            slanted: list[Vec3] = [
+                (a, out * wide, waist),
+                (b, out * wide, waist),
+                (b, out * wide, chin),
+            ]
+            add(m, slanted, shade(body, 0.86), (0, out, 0))
+        for a, b in (*lengths(-inner, -0.055, 0.07), (-0.055, 0.055), *lengths(0.055, inner, 0.07)):
+            on_side(m, (a, b), (chin, waist), out * wide, out, shade(body, 0.86))
         for k in range(1, 8):
             u = -lean + 2 * lean * k / 8
             reach = waist - (waist - low - 0.016) * min(1.0, (lean - abs(u)) / (lean - foot - 0.02))
@@ -720,13 +727,13 @@ def _container_wagon(m: Model, good: Good, full: bool, e: Era, paint: RGB) -> No
     """A flat wagon for containers: two boxes locked down on a loaded one, from 1972 a single long
     one, and the bare deck with its locks on an empty one."""
     h, wide = e.half, e.wide
-    running_gear(m, e, h, mixed(STEEL_FRAME, paint, 0.3))
+    running_gear(m, e, h, mixed(STEEL_FRAME, paint, 0.3), solebars=False)
     z = e.floor + 0.003
     with m.coarse():
         m.box((-h, h), (-wide, wide), (z - 0.008, z), shade(paint, 0.8))
     if keeping_fine():
         if e.bogies:
-            _side_beam(m, h, wide, z, paint, sign_of(good))
+            _side_beam(m, h, wide, z, paint, number_of(good))
         else:
             low_edge(m, h, wide, z, shade(paint, 0.9))
         if not full:
@@ -775,8 +782,7 @@ def container(
         patches.append((u, u + HAIR, z, top, light if k in (0, count) else shade(body, 0.8)))
     painted(m, patches, wide, 0.0006)
     middle = (a + b) / 2
-    for out in (1.0, -1.0):
-        name_band(m, sign, (a + 0.004, b - 0.004), (z + 0.066, top - 0.004), wide, out)
+    name_band(m, sign, (a + 0.004, b - 0.004), (z + 0.066, top - 0.004), wide)
     _wide_emblem(m, good, (middle, z + 0.036), wide, edge_of(body))
     for end, out in ((b, 1.0), (a, -1.0)):
         on_end(m, end, (-wide, wide), (z, top), out, shade(body, 0.96))
@@ -831,10 +837,10 @@ def iso_container(
     middle = (a + b) / 2
     long_ = e.generation == 7
     at = middle if not long_ else middle - long * 0.15
-    high = z + (top - z) * (0.62 if not long_ else 0.54)
+    high = z + (top - z) * 0.54 if long_ else top - 10.2 * UP
     painted(m, patches, wide, 0.0005)
     if board is not None:
-        tall = (5 * size / 2 + 1.6) * UP
+        tall = (5 * size / 2 + (1.6 if long_ else 1.0)) * UP
         reach = (width(sign.name, True) * size / 2 + 2.5) * ALONG
         for out in (1.0, -1.0):
             c = at if out > 0 or not long_ else 2 * middle - at
@@ -868,7 +874,7 @@ def iso_container(
             )
             m.faces[start:] = [face for face in m.faces[start:] if face.normal[1] * out > 0]
     else:
-        _wide_emblem(m, good, (middle, z + 0.033), wide, ring, 0.0275)
+        _wide_emblem(m, good, (middle, z + 5.6 * UP), wide, ring, 4.6 * UP)
     _container_ends(m, (a, b), wide, (z, top), body)
 
 
@@ -948,36 +954,12 @@ def _open_hopper(m: Model, good: Good, full: bool, e: Era, paint: RGB) -> None:
         _end_platforms(m, h, wide, e.floor, top)
         _hopper_shell(m, (lean, foot), (low, waist, top), wide, body)
         _hopper_rim(m, lean, wide, (waist, top), body, full)
-        letters = len(sign.name)
-        size = 3 if letters < 6 else 2
-        pitch = (2 * lean - 0.05) / letters
-        for out in (1.0, -1.0):
-            for k, letter in enumerate(sign.name):
-                at = _clear_of(
-                    (k - (letters - 1) / 2) * pitch, lean / 3, 0.026 if size == 3 else 0.02
-                )
-                lettering(
-                    m,
-                    letter,
-                    (out * at, (waist + top) / 2 + 0.003),
-                    wide + 0.003,
-                    sign.ink,
-                    size,
-                    True,
-                    only=out,
-                )
+        size = 3 if len(sign.name) < 6 else 2
+        reaches = spread(sign.name, lean - 0.015, (lean / 3 - 0.005, lean / 3 + 0.005), size)
+        big_letters(m, sign, reaches, (waist + top) / 2 + 0.003, wide + 0.003, size)
         data_panel(m, number_of(good), (0.0, waist - 0.017), wide - 0.002, body)
     if full:
         loaded(m, good, Bed(lean - 0.0115, wide - 0.0075, top - 0.0015))
-
-
-def _clear_of(at: float, seam: float, half: float) -> float:
-    """The nearest place to `at` where a thing `half` wide each way is clear of the seams either side
-    of the middle."""
-    for edge in (-seam, seam):
-        if abs(at - edge) < half:
-            return edge + (half if at >= edge else -half)
-    return at
 
 
 def _end_platforms(m: Model, h: float, wide: float, floor: float, top: float) -> None:
@@ -1024,10 +1006,11 @@ def _hopper_rim(
             on_end(m, back, (-inner, inner), (z0 + 0.054, top), -out, shade(inside, 0.96))
 
 
-def _side_beam(m: Model, h: float, wide: float, z: float, body: RGB, sign: Sign) -> None:
-    """The deep beam along both sides of a long flat wagon, its edge lit, with the name of what it
-    is for in the middle."""
-    for a, b in lengths(-h, h, 2 * h / 5 + 1e-6):
+def _side_beam(m: Model, h: float, wide: float, z: float, body: RGB, text: str) -> None:
+    """The deep beam along both sides of a long flat wagon, its edge lit, with its good's name or
+    its number in the middle."""
+    half = (width(text, True) / 2 + 2) * ALONG
+    for a, b in (*lengths(-h, -half, 0.14), (-half, half), *lengths(half, h, 0.14)):
         for out in (1.0, -1.0):
             on_side(m, (a, b), (z - 0.036, z), out * wide, out, body)
             on_side(
@@ -1052,8 +1035,8 @@ def _side_beam(m: Model, h: float, wide: float, z: float, body: RGB, sign: Sign)
             )
     for end, out in ((h, 1.0), (-h, -1.0)):
         on_end(m, end, (-wide, wide), (z - 0.024, z), out, shade(body, 0.94))
-    bold = width(sign.name, True, True) * ALONG < 2 * h / 5 - 2 * ALONG
-    lettering(m, sign.name, (0.0, z - 0.0185), wide + 0.002, WHITE, block=True, bold=bold)
+    ink = WHITE if sum(body) < 460 else (74, 66, 58)
+    lettering(m, text, (0.0, z - 0.0185), wide + 0.002, ink, block=True)
 
 
 def _bulkhead_flat(m: Model, good: Good, full: bool, e: Era, paint: RGB) -> None:
@@ -1061,14 +1044,14 @@ def _bulkhead_flat(m: Model, good: Good, full: bool, e: Era, paint: RGB) -> None
     long to box stacked between, its name on both bulkheads' sides and along the floor."""
     h, wide, sign = e.half, e.wide, sign_of(good)
     body = mixed(paint, (150, 76, 52), 0.3)
-    running_gear(m, e, h, mixed(STEEL_FRAME, body, 0.3))
+    running_gear(m, e, h, mixed(STEEL_FRAME, body, 0.3), solebars=False)
     z, top = e.floor + 0.003, e.top - 0.006
     with m.coarse():
         m.box((-h, h), (-wide, wide), (z - 0.014, z), body)
         for out in (1.0, -1.0):
             m.box(tuple(sorted((out * h, out * (h - 0.014)))), (-wide, wide), (z, top), body)
     if keeping_fine():
-        _side_beam(m, h, wide, z, body, sign)
+        _side_beam(m, h, wide, z, body, sign.name)
         steel_floor(m, h - 0.014, wide - 0.004, z, (118, 96, 76))
         for out in (1.0, -1.0):
             a, b = sorted((out * h, out * (h - 0.013)))
@@ -1122,7 +1105,7 @@ def _coil_wagon(m: Model, good: Good, full: bool, e: Era, paint: RGB) -> None:
     and from 1972 half under a hood that slides along the wagon."""
     h, wide, sign = e.half, e.wide, sign_of(good)
     body = mixed(paint, (70, 96, 140), 0.4)
-    running_gear(m, e, h, mixed(STEEL_FRAME, body, 0.3))
+    running_gear(m, e, h, mixed(STEEL_FRAME, body, 0.3), solebars=False)
     z = e.floor + 0.003
     r = 0.056 if e.generation == 6 else 0.062
     hooded = e.generation == 7
@@ -1157,7 +1140,7 @@ def _coil_wagon(m: Model, good: Good, full: bool, e: Era, paint: RGB) -> None:
                 out,
                 shade(body, 1.5),
             )
-    lettering(m, sign.name, (0.0, z - 0.005), wide + 0.002, WHITE, block=True, bold=True)
+    lettering(m, sign.name, (0.0, z - 0.005), wide + 0.002, WHITE, block=True)
     data_panel(m, number_of(good), (-h + 0.05, z - 0.005), wide, body)
     for end, out in ((h, 1.0), (-h, -1.0)):
         on_end(m, end, (-wide, wide), (z - 0.024, z + 0.014), out, shade(body, 0.95))
@@ -1279,12 +1262,12 @@ def _trailer_wagon(m: Model, good: Good, full: bool, e: Era, paint: RGB) -> None
     """A lorry's trailer riding on a low flat wagon, on its wheels at the back and its legs in front,
     lettered along its whole side; the deck bare, with the hitch folded down, when it is empty."""
     h, wide, sign = e.half, e.wide, sign_of(good)
-    running_gear(m, e, h, mixed(STEEL_FRAME, paint, 0.2))
+    running_gear(m, e, h, mixed(STEEL_FRAME, paint, 0.2), solebars=False)
     z = e.floor + 0.003
     with m.coarse():
         m.box((-h, h), (-wide, wide), (z - 0.01, z), (112, 110, 108))
     if keeping_fine():
-        _side_beam(m, h, wide, z, sign.board or paint, sign)
+        _side_beam(m, h, wide, z, sign.board or paint, number_of(good))
         steel_floor(m, h - 0.001, wide - 0.004, z - 0.0005, (104, 102, 100))
         for v in (-wide + 0.012, wide - 0.016):
             for a, b in lengths(-h + 0.004, h - 0.004, 0.08):
@@ -1345,38 +1328,19 @@ def _trailer_wagon(m: Model, good: Good, full: bool, e: Era, paint: RGB) -> None
             (160, 162, 166),
         )
     block(m, (b - 0.06, b - 0.03), (-0.02, 0.02), (z, low), (222, 176, 50), (246, 208, 96))
-    for out in (1.0, -1.0):
-        on_side(m, (a, b), (low, top), out * w, out, board)
-    patches = [
-        (a, b, low, low + UP * 1.4, silver),
-        (a, b, top - UP * 1.2, top, silver),
-        (a, a + ALONG, low, top, silver),
-        (b - ALONG * 1.2, b, low, top, silver),
-    ]
-    count = round((b - a) / 0.05)
-    patches += [
-        (
-            a + (b - a) * k / count,
-            a + (b - a) * k / count + HAIR,
-            low + UP * 2,
-            top - UP * 1.6,
-            shade(board, 0.84),
-        )
-        for k in range(1, count)
-    ]
-    painted(m, patches, w, 0.0005)
     size = 3 if width(sign.name, True) * 3 * ALONG < (b - a) * 0.62 else 2
-    for out in (1.0, -1.0):
-        lettering(
-            m,
-            sign.name,
-            (out * ((a + b) / 2 - 0.05), (low + top) / 2),
-            w + 0.002,
-            sign.ink,
-            size,
-            True,
-            only=out,
-        )
+    reach = (width(sign.name, True) * size / 2 + 2) * ALONG
+    patches = [(a, a + ALONG, low, top, silver), (b - ALONG * 1.2, b, low, top, silver)]
+    for c, d in ((a, -reach), (-reach, reach), (reach, b)):
+        for out in (1.0, -1.0):
+            on_side(m, (c, d), (low, top), out * w, out, board)
+        patches += [(c, d, low, low + UP * 1.4, silver), (c, d, top - UP * 1.2, top, silver)]
+        count = round((d - c) / 0.05)
+        for k in range(1 if c == a else 0, count):
+            u = c + (d - c) * k / count
+            patches.append((u, u + HAIR, low + UP * 2, top - UP * 1.6, shade(board, 0.84)))
+    painted(m, patches, w, 0.0005)
+    lettering(m, sign.name, (0.0, (low + top) / 2), w + 0.002, sign.ink, size, block=True)
     emblem(m, good, (b - 0.085, (low + top) / 2), 0.056, w, edge_of(board), 2)
     for end, out in ((b, 1.0), (a, -1.0)):
         on_end(m, end, (-w, w), (low, top), out, shade(board, 0.94) if out > 0 else silver)
@@ -1403,9 +1367,9 @@ def _trailer_wagon(m: Model, good: Good, full: bool, e: Era, paint: RGB) -> None
 
 
 def _sliding_van(m: Model, good: Good, full: bool, e: Era, paint: RGB) -> None:
-    """Today's van, whose whole sides are four tall doors sliding past one another: its name across
-    two of them, a big emblem on the third, and on a loaded one the last drawn back from pallets
-    stacked to the roof."""
+    """Today's van, whose whole sides are four tall doors sliding past one another: its name on the
+    first of them, a big emblem on the third and its number on the last, the second on a loaded
+    one drawn back from pallets stacked to the roof."""
     h, wide, sign = e.half - 0.003, e.wide, sign_of(good)
     running_gear(m, e, e.half)
     z = z0, z1 = (e.floor - 0.004, e.top)
@@ -1413,67 +1377,58 @@ def _sliding_van(m: Model, good: Good, full: bool, e: Era, paint: RGB) -> None:
     roof, crown = (196, 198, 200), z1 + 0.02
     far_body(m, h, wide, z, body, roof, crown)
     cuts = lengths(-h, h, 2 * h / 4 + 1e-6)
+    _, opened, pictured, numbered = ((a + b) / 2 for a, b in cuts)
     if full:
-        load = LOADS[good]
         with m.coarse():
-            m.box(cuts[1], (-wide - 0.001, wide + 0.001), (z0 + 0.01, z1 - 0.012), load.color)
+            for door, side in ((cuts[1], (0.0, wide + 0.001)), (cuts[2], (-wide - 0.001, 0.0))):
+                m.box(door, side, (z0 + 0.01, z1 - 0.012), LOADS[good].color)
     if not keeping_fine():
         return
-    for k, (a, b) in enumerate(cuts):
-        if full and k == 1:
-            continue
-        for out in (1.0, -1.0):
-            on_side(m, (a, b), z, out * wide, out, shade(body, 1.0 if k % 2 else 0.94))
-        patches = [(a, a + HAIR, z0, z1, shade(body, 0.56)), (a + ALONG, a + ALONG + HAIR, z0, z1, shade(body, 1.2)),
-                   (a, b, z0, z0 + UP * 1.4, (92, 94, 98)), (a, b, z1 - UP * 1.6, z1, (150, 152, 156)), (b - ALONG * 3, b - ALONG * 3 + HAIR, z0 + 0.03, z0 + 0.06, BRIGHT_IRON)]  # fmt: skip
-        patches += [
-            (
-                a + (b - a) * n / 5,
-                a + (b - a) * n / 5 + HAIR,
-                z0 + UP * 2.4,
-                z1 - UP * 2.6,
-                shade(body, 0.88),
-            )
-            for n in range(1, 5)
-        ]
-        patches.append(
-            (a + ALONG * 2, b, z0 + UP * 3, z0 + UP * 3 + UP * 2, sign.board or shade(body, 0.6))
-        )
-        painted(m, patches, wide, 0.0006)
+    start = len(m.faces)
     board = sign.board or shade(body, 0.6)
-    ink = Sign(
-        sign.name,
-        board
-        if sum(body) > 420 and sum(board) < 420
-        else (WHITE if sum(body) < 480 else (52, 50, 56)),
-    )
-    for out in (1.0, -1.0):
-        spot = cuts[0] if out > 0 else (-cuts[0][1], -cuts[0][0])
-        name_band(m, ink, spot, (z0 + 0.036, z1 - 0.016), wide, out, 3)
-    emblem(m, good, ((cuts[2][0] + cuts[2][1]) / 2, (z0 + z1) / 2 + 0.008), 0.056, wide, board, 2)
-    data_panel(m, number_of(good), ((cuts[3][0] + cuts[3][1]) / 2, z0 + 0.04), wide, body)
-    pressed_ends(m, h, wide, z, body, 8)
+    for k, cut in enumerate(cuts):
+        if not full or k != 1:
+            _tall_door(m, cut, z, wide, shade(body, 1.0 if k % 2 else 0.94), board)
+    pale = sum(body) > 420 and sum(board) < 420
+    ink = board if pale else (WHITE if sum(body) < 480 else (52, 50, 56))
+    name_band(m, Sign(sign.name, ink), cuts[0], (z0 + 0.036, z1 - 0.016), wide, 3)
+    emblem(m, good, (pictured, (z0 + z1) / 2 + 0.008), 0.056, wide, board, 2)
+    data_panel(m, number_of(good), (numbered, z0 + 0.04), wide, body)
     if full:
-        half = (cuts[1][1] - cuts[1][0]) / 2
-        start = len(m.faces)
-        doorway(m, good, half - 0.002, wide, z, body)
-        _shift_sides(m, start, cuts[1][0] + half)
+        inside = len(m.faces)
+        doorway(m, good, h / 4 - 0.002, wide, z, body)
+        m.move(inside, opened, 0.0)
+    both_sides(m, start, middle=True)
+    pressed_ends(m, h, wide, z, body, 8)
     steel_roof(m, h, wide, (z1, crown), roof)
 
 
-def _shift_sides(m: Model, start: int, by: float) -> None:
-    """Moves what was built since `start` along the wagon, so it lies at the same place seen from
-    either side: what looks right the other way."""
-    m.faces[start:] = [
-        replace(
-            face,
-            corners=[
-                (u + (by if sum(c[1] for c in face.corners) >= 0 else -by), v, z)
-                for u, v, z in face.corners
-            ],
-        )
-        for face in m.faces[start:]
+def _tall_door(
+    m: Model,
+    span: tuple[float, float],
+    z: tuple[float, float],
+    wide: float,
+    color: RGB,
+    stripe: RGB,
+) -> None:
+    """One of the tall doors of a sliding van: ribbed, with a stripe low across it, on rails above
+    and below, and a long handle."""
+    (a, b), (z0, z1) = span, z
+    for out in (1.0, -1.0):
+        on_side(m, span, z, out * wide, out, color)
+    grip = b - ALONG * 3
+    patches = [
+        (a, a + HAIR, z0, z1, shade(color, 0.56)),
+        (a + ALONG, a + ALONG + HAIR, z0, z1, shade(color, 1.2)),
+        (a, b, z0, z0 + UP * 1.4, (92, 94, 98)),
+        (a, b, z1 - UP * 1.6, z1, (150, 152, 156)),
+        (grip, grip + HAIR, z0 + 0.03, z0 + 0.06, BRIGHT_IRON),
+        (a + ALONG * 2, b, z0 + UP * 3, z0 + UP * 5, stripe),
     ]
+    for k in range(1, 5):
+        u = a + (b - a) * k / 5
+        patches.append((u, u + HAIR, z0 + UP * 2.4, z1 - UP * 2.6, shade(color, 0.88)))
+    painted(m, patches, wide, 0.0006)
 
 
 def _vehicle_wagon(m: Model, good: Good, full: bool, e: Era, part: str) -> None:

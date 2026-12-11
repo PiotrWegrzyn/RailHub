@@ -19,6 +19,7 @@ from railroads.sim.goods import Good
 from railroads.ui.pixel.models import RGB, Model, Vec3, keeping_fine, shade
 from railroads.ui.pixel.wagon_bodies import (
     BRIGHT_IRON,
+    CHALK,
     INSIDE,
     IRONWORK,
     THICK,
@@ -59,6 +60,8 @@ MINERALS = frozenset(
 STAKED = frozenset({Good.LOGS, Good.PLANKS, Good.STEEL, Good.SUGAR})
 BARRED = frozenset({Good.GOLD, Good.SILVER, Good.DIAMONDS})
 CARRIED = frozenset(LOADS) | frozenset(HERDS)
+# The colour of a number on a pale wagon, where chalk would not show.
+TAR: RGB = (84, 76, 66)
 
 
 def early_wagon(m: Model, good: Good, full: bool, e: Era) -> None:
@@ -126,7 +129,8 @@ def _round_end(m: Model, end: float, out: float, top: float, wide: float, paint:
 
 def numbers(m: Model, h: float, z: tuple[float, float], wide: float, good: Good) -> None:
     text = str(100 + int(899 * roll(len(good.value), ord(good.value[0]), ord(good.value[-1]))))
-    number(m, text, (-h * 0.68, (z[0] + z[1]) / 2), wide + 0.0016)
+    color = CHALK if sum(faded(good)) < 430 else TAR
+    number(m, text, (-h * 0.68, (z[0] + z[1]) / 2), wide + 0.0016, color)
 
 
 def _chaldron(m: Model, good: Good, full: bool, e: Era, paint: RGB) -> None:

@@ -29,7 +29,17 @@ from railroads.ui.pixel.wagon_bodies import (
 from railroads.ui.pixel.wagon_eras import Era
 from railroads.ui.pixel.wagon_letters import lettering
 from railroads.ui.pixel.wagon_people import diners, passengers
-from railroads.ui.pixel.wagon_shapes import add, block, flat, on_end, on_side, roll, skin, turned
+from railroads.ui.pixel.wagon_shapes import (
+    add,
+    block,
+    both_sides,
+    flat,
+    on_end,
+    on_side,
+    roll,
+    skin,
+    turned,
+)
 
 GILT: RGB = (238, 196, 96)
 UMBER: RGB = (136, 82, 54)
@@ -466,7 +476,7 @@ def _mail(m: Model, full: bool, e: Era) -> None:
             )
     if not keeping_fine():
         return
-    count = 5 if e.generation == 3 else 7
+    start, count = len(m.faces), 5 if e.generation == 3 else 7
     glass = LIT if full else GLASS
     bays = lengths(-body, body, 2 * body / count + 1e-6)
     for k, (a, b) in enumerate(bays):
@@ -492,13 +502,9 @@ def _mail(m: Model, full: bool, e: Era) -> None:
             box = (c - 0.013, c + 0.013, z0 + 0.0205, z0 + 0.0325)
             slot = (c - 0.0095, c + 0.0095, z0 + 0.0256, z0 + 0.0288, (44, 30, 48))
             painted(m, [(*box, BRASS), slot], wide, 0.003)
-    for out in (1.0, -1.0):
-        begin = len(m.faces)
-        u = out * (bays[count // 2 + 1][0] + bays[count // 2 + 1][1]) / 2
-        lettering(
-            m, "MAIL", (u, (z0 + waist) / 2 + 0.001), wide + 0.0034, GILT, block=True, bold=True
-        )
-        m.faces[begin:] = [face for face in m.faces[begin:] if face.normal[1] * out > 0]
+    at = (sum(bays[count // 2 + 1]) / 2, (z0 + waist) / 2 + 0.001)
+    lettering(m, "MAIL", at, wide + 0.0034, GILT, block=True)
+    both_sides(m, start)
     _ends(m, body, wide, (z0, waist, top), purple, shade(purple, 0.94))
     mail_catcher(m, body, wide, z0)
     if e.generation == 3:
@@ -553,17 +559,8 @@ def classic_dining(m: Model, e: Era) -> None:
     diners(m, tables, wide + 0.0018)
     for text, n in (("DINING", count // 2), ("CAR", count // 2 + 1)):
         for out in (1.0, -1.0):
-            begin = len(m.faces)
-            at = (bays[n][0] + bays[n][1]) / 2
-            lettering(
-                m,
-                text,
-                (at if out > 0 else -at, (z0 + waist) / 2 + 0.001),
-                wide + 0.0034,
-                GILT,
-                block=True,
-            )
-            m.faces[begin:] = [face for face in m.faces[begin:] if face.normal[1] * out > 0]
+            at = (out * sum(bays[n]) / 2, (z0 + waist) / 2 + 0.001)
+            lettering(m, text, at, wide + 0.0034, GILT, block=True, only=out)
     _ends(m, body, wide, (z0, waist, top), UMBER, CREAM)
     if e.generation == 3:
         arched_roof(m, body, wide, (top, crown), roof, 0.1, 0.034)

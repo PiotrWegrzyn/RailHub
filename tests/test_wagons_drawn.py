@@ -5,10 +5,11 @@ import pytest
 
 from railroads.sim.goods import Good
 from railroads.sim.grids import HexGrid
+from railroads.ui.pixel.classic_wagons import COLD, COVERED, STRONG
 from railroads.ui.pixel.early_wagons import CARRIED
 from railroads.ui.pixel.models import Model, without_fine
 from railroads.ui.pixel.projection import PixelProjection
-from railroads.ui.pixel.trains import fine_pictures
+from railroads.ui.pixel.trains import HEADINGS, fine_pictures
 from railroads.ui.pixel.wagon_doors import STOCKS, Thing
 from railroads.ui.pixel.wagon_emblems import EMBLEMS
 from railroads.ui.pixel.wagon_eras import ERAS
@@ -20,6 +21,8 @@ from railroads.ui.pixel.wagons import car
 
 GOODS = sorted(CARRIED, key=lambda good: good.name)
 DRAWN = (1, 2, 3, 4, 5, 6, 7)
+# Goods that later go in lorry trailers on flat wagons, whose wheels are at one end.
+ROAD_TRAILERS = {Good.BREAD, Good.COLA}
 MATRIX = PixelProjection.of(HexGrid(rows=10, cols=10, km_per_cell=2.0), 0.0, 1.0).matrix
 KEY = tuple(float(v) for v in MATRIX.ravel())
 
@@ -80,6 +83,20 @@ def test_every_wagon_looks_different_loaded_and_empty(generation: int) -> None:
     for good in GOODS:
         loaded, empty = drawn[good, True, generation], drawn[good, False, generation]
         assert not np.array_equal(loaded, empty), good
+
+
+@pytest.mark.parametrize("generation", range(3, 8))
+@pytest.mark.parametrize("full", [True, False], ids=["full", "empty"])
+def test_a_van_shows_its_name_door_and_goods_from_either_side(full: bool, generation: int) -> None:
+    vans = (COVERED | COLD | STRONG) - ROAD_TRAILERS
+
+    for good in vans:
+        left, right = (
+            np.asarray(picture.image).astype(int)[..., :3]
+            for picture in fine_pictures(KEY, (good, full, generation), 12, (0, HEADINGS // 2))
+        )
+        unlike = np.abs(left - right).max(axis=2) > 48
+        assert unlike.mean() < 0.006, good
 
 
 @pytest.mark.parametrize("good", GOODS, ids=lambda good: good.name)

@@ -49,13 +49,16 @@ ALONG, UP = DOT
 HAIR = 0.0039
 
 
-def running_gear(m: Model, e: Era, h: float, paint: RGB = STEEL_FRAME) -> None:
+def running_gear(
+    m: Model, e: Era, h: float, paint: RGB = STEEL_FRAME, solebars: bool = True
+) -> None:
     """What a steel wagon runs on: two axles on pressed wheels, or two bogies, with the brake's
-    cylinder and air tank hung between them."""
+    cylinder and air tank hung between them. A wagon on bogies with a beam of its own along its
+    sides has no `solebars` to be seen."""
     if not e.bogies:
         chassis(m, e, h, paint)
     else:
-        frame_on_bogies(m, e, h, paint, WHEEL_STEEL)
+        frame_on_bogies(m, e, h, paint, WHEEL_STEEL, solebars=solebars)
     if not keeping_fine():
         return
     top = e.floor - 0.02
@@ -265,11 +268,11 @@ def name_band(
     span: tuple[float, float],
     z: tuple[float, float],
     wide: float,
-    out: float,
     most: int = 2,
+    only: float = 0.0,
 ) -> None:
-    """A name in the middle of a stretch of a side, `span` as it lies on the side that looks the way
-    `out` says, in letters as big as fit in it and in the height `z`."""
+    """A name in the middle of a stretch of both sides, or of the `only` one that looks the way it
+    says, in letters as big as fit in it and in the height `z`."""
     (a, b), (z0, z1) = span, z
     room, high = b - a - 2 * ALONG, (z1 - z0) / UP
     for size, block_, bold, tall in (
@@ -282,7 +285,7 @@ def name_band(
         if size <= most and tall <= high and width(sign.name, block_, bold) * size * ALONG <= room:
             break
     at = ((a + b) / 2, (z0 + z1) / 2)
-    lettering(m, sign.name, at, wide + 0.003, sign.ink, size, block_, bold=bold, only=out)
+    lettering(m, sign.name, at, wide + 0.003, sign.ink, size, block_, bold=bold, only=only)
 
 
 def emblem(
@@ -346,6 +349,7 @@ def steel_walls(
     full: bool,
     pitch: float = 0.054,
     thick: float = 0.0055,
+    bays: int = 3,
 ) -> None:
     """The sides and ends of an open steel body, ribbed outside, and its rusty inside when it
     stands empty."""
@@ -362,7 +366,7 @@ def steel_walls(
             )
     if not keeping_fine():
         return
-    for a, b in lengths(-h, h, 2 * h / 3 + 1e-6):
+    for a, b in lengths(-h, h, 2 * h / bays + 1e-6):
         steel_side(m, (a, b), z, wide, paint, pitch)
         for c, d in lengths(a, b, 0.07):
             for out in (1.0, -1.0):

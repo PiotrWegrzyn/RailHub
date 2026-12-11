@@ -7,6 +7,7 @@ from the rails.
 """
 
 import math
+from collections.abc import Sequence
 
 from railroads.ui.pixel.models import RGB, Model, Vec3, keeping_fine, shade
 from railroads.ui.pixel.wagon_eras import Era
@@ -120,9 +121,16 @@ def chassis(
 
 
 def frame_on_bogies(
-    m: Model, e: Era, h: float, paint: RGB, wheels: RGB | None = None, sprung: RGB | None = None
+    m: Model,
+    e: Era,
+    h: float,
+    paint: RGB,
+    wheels: RGB | None = None,
+    sprung: RGB | None = None,
+    solebars: bool = True,
 ) -> None:
-    """The frame of a long car riding on two bogies: solebars, headstocks, buffers and hooks."""
+    """The frame of a long car riding on two bogies: headstocks, buffers, hooks and, unless a
+    deeper beam along its sides hides them, solebars."""
     top, sole = e.floor, e.wide - SOLE_WITHIN
     low = top - 0.02
     with m.coarse():
@@ -131,7 +139,7 @@ def frame_on_bogies(
         bogie(m, e, at, low, shade(IRONWORK, 0.8), wheels, sprung)
     if not keeping_fine():
         return
-    for a, b in lengths(-h, h, 0.07):
+    for a, b in lengths(-h, h, 0.07) if solebars else ():
         for out in (1.0, -1.0):
             on_side(m, (a, b), (low, top), out * sole, out, paint)
             on_side(m, (a, b), (low, low + 0.0036), out * (sole + 0.0004), out, shade(paint, 0.66))
@@ -524,22 +532,47 @@ def deck(m: Model, e: Era, h: float, paint: RGB, full: bool) -> float:
     return rail
 
 
-def side_door(m: Model, half: float, z: tuple[float, float], wide: float) -> None:
+def side_door(
+    m: Model,
+    half: float,
+    z: tuple[float, float],
+    wide: float,
+    letters: Sequence[tuple[float, float]] = (),
+) -> None:
     """The ironwork of a door in each side: a hinge strap near each end, a pin, and the braces
-    of the bays beside it."""
+    of the bays beside it. Straps and pins keep clear of the `letters` painted on the door, given
+    as they reach along the left side, and are left off where there is no room beside them."""
     z0, z1 = z
     middle = (z0 + z1) / 2
+    straps = [_beside(u, letters, 0.0032, half - 0.0042) for u in (-half * 0.55, half * 0.55)]
+    pins = [u for u in (-half + 0.011, half - 0.011) if _beside(u, letters, 0.003, half) == u]
     for out in (1.0, -1.0):
         v = out * (wide + 0.0012)
-        for u in (-half * 0.55, half * 0.55):
+        for u in (out * strap for strap in straps if strap is not None):
             on_side(m, (u - 0.0032, u + 0.0032), (z0 + 0.001, z1 - 0.002), v, out, IRONWORK)
         for lean in (1.0, -1.0):
             brace(m, (lean * (half + 0.009), z0 + 0.004), (lean * (3 * half - 0.01), z1 - 0.004), 0.0046, v,
                   out, IRONWORK)  # fmt: skip
-        for u in (-half + 0.011, half - 0.011):
+        for u in (out * pin for pin in pins):
             on_side(
                 m, (u - 0.003, u + 0.003), (middle - 0.002, middle + 0.002), v, out, BRIGHT_IRON
             )
+
+
+def _beside(
+    u: float, letters: Sequence[tuple[float, float]], half: float, end: float
+) -> float | None:
+    """The place nearest to `u` and within `end` of the middle where a strap reaching `half` to
+    each side stands a pixel clear of all the `letters`, if there is one."""
+    room = half + DOT[0]
+    places = [u, *(a - room for a, _ in letters), *(b + room for _, b in letters)]
+    clear = [
+        place
+        for place in places
+        if abs(place) + half <= end + 1e-9
+        and all(place <= a - room + 1e-9 or place >= b + room - 1e-9 for a, b in letters)
+    ]
+    return min(clear, key=lambda place: abs(place - u), default=None)
 
 
 # Letters -----------------------------------------------------------------------------------------

@@ -403,7 +403,7 @@ def _ribbon_coach(m: Model, full: bool, e: Era, paint: RGB, band: RGB, name: str
     if name is not None:
         diners(m, seats[2:], wide + 0.0024)
         a, b = bays[len(bays) // 2]
-        lettering(m, name, ((a + b) / 2, z0 + 0.024), wide + 0.002, band, block=True, bold=True)
+        lettering(m, name, ((a + b) / 2, z0 + 0.024), wide + 0.002, band, block=True)
     else:
         if full:
             passengers(m, seats, wide + 0.0024)

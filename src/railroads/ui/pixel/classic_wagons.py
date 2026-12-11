@@ -42,13 +42,14 @@ from railroads.ui.pixel.wagon_bodies import (
 )
 from railroads.ui.pixel.wagon_doors import DARK, STOCKS, Stock, picture, show
 from railroads.ui.pixel.wagon_eras import Era
-from railroads.ui.pixel.wagon_letters import lettering, strokes, width
+from railroads.ui.pixel.wagon_letters import Reaches, lettering, spread, strokes, width
 from railroads.ui.pixel.wagon_loads import HERDS, LOADS, keg, loaded, sheet
 from railroads.ui.pixel.wagon_paint import Sign, faded, sign_of
 from railroads.ui.pixel.wagon_shapes import (
     Bed,
     add,
     block,
+    both_sides,
     brace,
     circle,
     dome,
@@ -159,8 +160,9 @@ def _open_wagon(m: Model, good: Good, full: bool, e: Era, paint: RGB) -> None:
     top = e.floor + 0.047
     walls(m, h, wide, (e.floor, top), paint, 3, full)
     if keeping_fine():
-        side_door(m, h / 3, (e.floor, top), wide)
         sign = sign_of(good)
+        reach = width(sign.name, block=True) * DOT[0] / 2
+        side_door(m, h / 3, (e.floor, top), wide, [(-reach, reach)])
         lettering(m, sign.name, (0.0, e.floor + 0.0235), wide + 0.002, sign.ink, block=True)
         numbers(m, h, (e.floor, top), wide, good)
     if full:
@@ -198,39 +200,24 @@ def _mineral_wagon(m: Model, good: Good, full: bool, e: Era, paint: RGB) -> None
     z0, top = e.floor, e.floor + (0.072 if e.generation == 3 else 0.096)
     walls(m, h, wide, (z0, top), paint, 5, full)
     if keeping_fine():
-        side_door(m, h / 3, (z0, top), wide)
         sign = sign_of(good)
-        big_letters(m, sign, h, (z0 + top) / 2, wide + 0.002)
+        reaches = spread(sign.name, h - 0.012, _strap(h))
+        side_door(m, h / 3, (z0, top), wide, reaches)
+        big_letters(m, sign, reaches, (z0 + top) / 2, wide + 0.002)
     if full:
         loaded(m, good, Bed(h - 0.0125, wide - 0.0085, top - 0.0015))
 
 
-def big_letters(m: Model, sign: Sign, h: float, z: float, v: float) -> None:
-    """A name in letters twice the size spread along a wagon's side, each clear of the straps
-    between its bays."""
-    count = len(sign.name)
-    pitch = (2 * h - 0.07) / count
-    for k, letter in enumerate(sign.name):
-        u = (k - (count - 1) / 2) * pitch
-        for at in (-h / 3, h / 3):
-            if abs(u - at) < 0.0205:
-                u = at + math.copysign(0.0205, u - at)
+def big_letters(m: Model, sign: Sign, reaches: Reaches, z: float, v: float, size: int = 2) -> None:
+    """A name in letters `size` pixels a dot along a wagon's two sides, each where it `reaches`."""
+    for letter, (a, b) in zip(sign.name, reaches, strict=True):
         for out in (1.0, -1.0):
-            _one_sided(m, letter, (out * u, z), out * v, out, sign.ink)
+            lettering(m, letter, (out * (a + b) / 2, z), v, sign.ink, size, block=True, only=out)
 
 
-def _one_sided(
-    m: Model,
-    letter: str,
-    middle: tuple[float, float],
-    v: float,
-    out: float,
-    ink: RGB,
-    size: int = 2,
-) -> None:
-    start = len(m.faces)
-    lettering(m, letter, middle, abs(v), ink, size, True)
-    m.faces[start:] = [face for face in m.faces[start:] if face.normal[1] * out > 0]
+def _strap(h: float) -> tuple[float, float]:
+    """Where the iron strap between two bays of a side `h` long each way runs."""
+    return h / 3 - 0.0042, h / 3 + 0.0042
 
 
 # Covered vans ---------------------------------------------------------------------------------
@@ -266,6 +253,7 @@ def _van(m: Model, good: Good, full: bool, e: Era, paint: RGB) -> None:
     a loaded one drawn back from the goods stacked on two shelves inside."""
     h, wide, sign = e.half - 0.003, e.wide, sign_of(good)
     chassis(m, e, e.half, shade(paint, 0.8))
+    start = len(m.faces)
     z = (e.floor + 0.002, e.top)
     roof, rise = mixed(LEAD, paint, 0.22), 0.022 if e.generation == 3 else 0.026
     _far_van(m, h, wide, z, paint, roof, e.top + rise)
@@ -283,9 +271,7 @@ def _van(m: Model, good: Good, full: bool, e: Era, paint: RGB) -> None:
         board = sign.board or shade(paint, 0.74)
         a, b = span[0] + 0.0065, span[1] - 0.0065
         painted(m, [(a, b, waist + 0.0085, z[1] - 0.0085, board)], wide, 0.0016)
-    for out in (1.0, -1.0):
-        at = (out * signed[0], signed[1])
-        _side_sign(m, sign, at, out * (wide + 0.0022), out, h - DOOR - 0.014)
+    _side_sign(m, sign, signed, wide + 0.0022, h - DOOR - 0.014)
     if not full:
         _van_number(m, good, (-signed[0], signed[1]), wide + 0.0022, sign)
     _van_ends(m, h, wide, z, paint)
@@ -307,26 +293,22 @@ def _van(m: Model, good: Good, full: bool, e: Era, paint: RGB) -> None:
                 IRONWORK,
                 BRIGHT_IRON,
             )
+    both_sides(m, start)
     canvas_roof(m, h, wide, z[1], rise, roof, 0.085)
 
 
 def _side_sign(
-    m: Model, sign: Sign, middle: tuple[float, float], v: float, out: float, room: float = 1.0
+    m: Model, sign: Sign, middle: tuple[float, float], v: float, room: float = 1.0
 ) -> None:
-    """A name painted on one side only, the one that looks the way `out` says, in block letters if
-    the tall ones do not fit in the `room` there is along it."""
-    start = len(m.faces)
+    """A name on a wagon's left side, in block letters if the tall ones do not fit in the `room`
+    there is along it."""
     block_ = width(sign.name) * DOT[0] > room
-    lettering(m, sign.name, middle, abs(v), sign.ink, block=block_)
-    m.faces[start:] = [face for face in m.faces[start:] if face.normal[1] * out > 0]
+    lettering(m, sign.name, middle, v, sign.ink, block=block_, only=1.0)
 
 
 def _van_number(m: Model, good: Good, middle: tuple[float, float], v: float, sign: Sign) -> None:
     text = str(1000 + int(8999 * roll(len(good.value), ord(good.value[0]), ord(good.value[-1]))))
-    for out in (1.0, -1.0):
-        start = len(m.faces)
-        lettering(m, text, (out * middle[0], middle[1]), v, sign.ink, block=True)
-        m.faces[start:] = [face for face in m.faces[start:] if face.normal[1] * out > 0]
+    lettering(m, text, middle, v, sign.ink, block=True, only=1.0)
 
 
 def _company_van(m: Model, good: Good, full: bool, e: Era, paint: RGB) -> None:
@@ -335,6 +317,7 @@ def _company_van(m: Model, good: Good, full: bool, e: Era, paint: RGB) -> None:
     ventilators along the roof; loaded, its door is drawn back over the picture."""
     h, wide, sign = e.half - 0.003, e.wide, sign_of(good)
     chassis(m, e, e.half, paint)
+    start = len(m.faces)
     z = (e.floor + 0.002, e.top)
     roof, rise = mixed((128, 124, 118), paint, 0.2), 0.026
     body = shade(paint, 1.06)
@@ -369,8 +352,7 @@ def _company_van(m: Model, good: Good, full: bool, e: Era, paint: RGB) -> None:
             )  # fmt: skip
     middle, at = (band[0] + band[1]) / 2, (-h - DOOR) / 2
     room = h - DOOR - 0.012
-    for out in (1.0, -1.0):
-        big_sign(m, sign, (out * at, middle), wide + 0.002, out, room)
+    big_sign(m, sign, (at, middle), wide + 0.002, room)
     if not full:
         stock = STOCKS.get(good)
         if stock is None:
@@ -388,16 +370,15 @@ def _company_van(m: Model, good: Good, full: bool, e: Era, paint: RGB) -> None:
         for out in (1.0, -1.0):
             rail = (z[1] - 0.0068, z[1] - 0.0034)
             ledge(m, (a, b), out * (wide + 0.0006), 0.004, rail, out, IRONWORK, BRIGHT_IRON)
+    both_sides(m, start)
     canvas_roof(m, h, wide, z[1], rise, roof, 0.1)
     for u in (-h * 0.62, 0.0, h * 0.62):
         _ventilator(m, u, z[1] + rise, roof)
 
 
-def big_sign(
-    m: Model, sign: Sign, middle: tuple[float, float], v: float, out: float, room: float
-) -> None:
-    """A name on the side that looks the way `out` says as big as fits in the `room` along it:
-    block letters twice the size, bold tall ones, thin ones, or small ones."""
+def big_sign(m: Model, sign: Sign, middle: tuple[float, float], v: float, room: float) -> None:
+    """A name on a wagon's left side as big as fits in the `room` along it: block letters twice
+    the size, bold tall ones, thin ones, or small ones."""
     for size, block_, bold in (
         (2, True, False),
         (1, False, True),
@@ -406,7 +387,7 @@ def big_sign(
     ):
         if width(sign.name, block_, bold) * size * DOT[0] <= room:
             break
-    lettering(m, sign.name, middle, v, sign.ink, size, block_, bold=bold, only=out)
+    lettering(m, sign.name, middle, v, sign.ink, size, block_, bold=bold, only=1.0)
 
 
 def poster(m: Model, stock: Stock, middle: tuple[float, float], v: float, high: float) -> None:
@@ -765,6 +746,7 @@ def _cold_van(m: Model, good: Good, full: bool, e: Era, paint: RGB) -> None:
     h, wide, sign = e.half - 0.003, e.wide, sign_of(good)
     body = mixed(PALE, paint, 0.14)
     chassis(m, e, e.half, shade(paint, 0.8))
+    start = len(m.faces)
     z = (e.floor + 0.002, e.top)
     roof, rise = mixed(PALE, paint, 0.1), 0.022 if e.generation == 3 else 0.026
     _far_van(m, h, wide, z, body, roof, e.top + rise)
@@ -792,9 +774,7 @@ def _cold_van(m: Model, good: Good, full: bool, e: Era, paint: RGB) -> None:
             wide,
             0.001,
         )
-    left = (-h - half) / 2
-    for out in (1.0, -1.0):
-        _side_sign(m, sign, (out * left, z0 + 0.074), out * (wide + 0.002), out)
+    _side_sign(m, sign, ((-h - half) / 2, z0 + 0.074), wide + 0.002)
     _pale_ends(m, h, wide, z, body, paint)
     if full:
         doorway(m, good, half, wide, z, body)
@@ -802,6 +782,7 @@ def _cold_van(m: Model, good: Good, full: bool, e: Era, paint: RGB) -> None:
     else:
         _upright_boards(m, (-half, half), z, wide, body)
         _cold_door(m, (-half + 0.001, half - 0.001), z, wide, body, False)
+    both_sides(m, start)
     canvas_roof(m, h, wide, z1, rise, roof, 0.12)
     for u in (-h + 0.036, h - 0.036):
         for v in (-0.031, 0.031):
@@ -987,6 +968,30 @@ def _inside(m: Model, h: float, z: tuple[float, float], wide: float, color: RGB 
             on_end(m, end, side, (z0, z1), out, shade(color, 0.9))
 
 
+def _within(m: Model, start: int, end: float) -> None:
+    """Keeps what was built since `start` within `end` of the middle along the wagon."""
+    m.faces[start:] = [
+        replace(face, corners=[(min(max(u, -end), end), v, z) for u, v, z in face.corners])
+        for face in m.faces[start:]
+    ]
+
+
+def _far_walls(
+    m: Model, h: float, z: tuple[float, float], wide: float, color: RGB, herd: float
+) -> None:
+    """The dark far side of a stock van, behind the whole herd, which stands `herd` high at its
+    foot, for whoever looks in from either side, and the dark within its ends."""
+    z0, z1 = z
+    heights = [z0, z0 + herd * 0.5, z0 + herd, (z0 + herd + z1) / 2, z1]
+    for a, b in lengths(-h + 0.004, h - 0.004, 0.06):
+        for low, high in itertools.pairwise(heights):
+            for out in (1.0, -1.0):
+                on_side(m, (a, b), (low, high), -out * wide, out, color)
+    for end, out in ((h - 0.004, 1.0), (-h + 0.004, -1.0)):
+        for side in ((0.0, wide), (-wide, 0.0)):
+            on_end(m, end, side, (z0, z1), out, shade(color, 0.9))
+
+
 def stock_van(m: Model, good: Good, full: bool, e: Era, paint: RGB) -> None:
     """A cattle van: rails round the animals with the lowest boarded, a door of slats in each
     side, their backs and heads in the gaps under the roof, and the floor limed white; hens and
@@ -1010,13 +1015,15 @@ def stock_van(m: Model, good: Good, full: bool, e: Era, paint: RGB) -> None:
         planked_side_pair(m, span, (z0, low), wide, paint, 1, k)
     for end, out in ((h, 1.0), (-h, -1.0)):
         planked_end(m, end, out, (z0, low), paint, 1, wide)
-    _inside(m, h, (low, top), wide, (58, 48, 42))
+    _far_walls(m, h, (low, top), wide - 0.004, (58, 48, 42), 0.04)
     floor = z0 + 0.008
     for a, b in lengths(-h + 0.004, h - 0.004, 0.05):
         for side in ((0.0, wide - 0.004), (-wide + 0.004, 0.0)):
             flat(m, (a, b), side, floor, shade((206, 196, 168), 0.8 + 0.2 * roll(int(a * 997))))
     if full:
+        start = len(m.faces)
         herd.build(m, Bed(h - 0.008, wide - 0.0085, floor + 0.0004))
+        _within(m, start, h - 0.006)
     high = top - 0.0035
     if tall:
         rails = (z0 + 0.047, high - 0.004)
@@ -1063,8 +1070,9 @@ def _peaked_van(m: Model, good: Good, full: bool, e: Era, paint: RGB) -> None:
         planked_side_pair(m, (a, b), (z0, eaves), wide, paint, 5, k)
         for c in (a, b - 0.0042):
             painted(m, [(c, c + 0.0042, z0, eaves, IRONWORK)], wide, 0.001)
-    side_door(m, h / 3, (z0, eaves), wide)
-    big_letters(m, sign, h, (z0 + eaves) / 2, wide + 0.002)
+    reaches = spread(sign.name, h - 0.012, _strap(h))
+    side_door(m, h / 3, (z0, eaves), wide, reaches)
+    big_letters(m, sign, reaches, (z0 + eaves) / 2, wide + 0.002)
     for end, out in ((h, 1.0), (-h, -1.0)):
         planked_end(m, end, out, (z0, eaves), paint, 5, wide)
         gable: list[Vec3] = [(end, -wide, eaves), (end, wide, eaves), (end, 0.0, ridge)]
@@ -1126,6 +1134,7 @@ def strong_van(m: Model, good: Good, full: bool, e: Era, paint: RGB) -> None:
     trim = {Good.GOLD: (212, 164, 66), Good.SILVER: (188, 196, 208)}.get(good, (140, 194, 222))
     body = shade(paint, 1.2)
     chassis(m, e, e.half, shade(paint, 0.9))
+    start = len(m.faces)
     z = z0, z1 = (e.floor + 0.002, e.top)
     rise = 0.02
     roof = mixed((120, 120, 126), paint, 0.4)
@@ -1168,11 +1177,9 @@ def strong_van(m: Model, good: Good, full: bool, e: Era, paint: RGB) -> None:
                     wide,
                     0.002,
                 )
-    for out in (1.0, -1.0):
-        _side_sign(m, sign, (out * left, z0 + 0.0345), out * (wide + 0.0024), out)
-        _side_sign(
-            m, Sign("BANK", sign.ink), (-out * left, z0 + 0.0345), out * (wide + 0.0024), out
-        )
+    _side_sign(m, sign, (left, z0 + 0.0345), wide + 0.0024)
+    if not full:
+        _side_sign(m, Sign("BANK", sign.ink), (-left, z0 + 0.0345), wide + 0.0024)
     for end, out in ((h, 1.0), (-h, -1.0)):
         on_end(m, end, (-wide, wide), z, out, shade(body, 0.96))
         for v in (-wide, -0.002, wide - 0.005):
@@ -1186,6 +1193,7 @@ def strong_van(m: Model, good: Good, full: bool, e: Era, paint: RGB) -> None:
         for out in (1.0, -1.0):
             on_side(m, (-DOOR, DOOR), z, out * wide, out, body)
     _strong_door(m, span, (z0 + 0.004, z1 - 0.0075), wide, body, trim)
+    both_sides(m, start)
     canvas_roof(m, h, wide, z1, rise, roof, 0.11)
 
 
@@ -1251,7 +1259,7 @@ def plaque(
             on_side(m, span, (z - high, z + high), out * v, out, shade(board, 0.62))
             on_side(m, span, (z - high + 0.0036, z + high - 0.0036), out * (v + 0.0002), out, board)
             at = start + (dots - 1) * DOT[0] / 2
-            _one_sided(m, letter, (out * at, z), out * (v + 0.0005), out, ink, 1)
+            lettering(m, letter, (out * at, z), v + 0.0005, ink, block=True, only=out)
             start += (dots + 1) * DOT[0]
 
 
@@ -1647,14 +1655,8 @@ def _furniture_van(m: Model, good: Good, full: bool, e: Era, paint: RGB) -> None
         mid = (a + b) / 2
         for out in (1.0, -1.0):
             for text, du in (("REMO", -long / 2), ("VALS", long / 2)):
-                at = mid + (du if out > 0 else -du)
-                _side_sign(
-                    m,
-                    Sign(text, (244, 206, 120)),
-                    (at, (low + high) / 2 - 0.008),
-                    out * (w + 0.0024),
-                    out,
-                )
+                at = (mid + out * du, (low + high) / 2 - 0.008)
+                lettering(m, text, at, w + 0.0024, (244, 206, 120), only=out)
         for end, out in ((b, 1.0), (a, -1.0)):
             on_end(m, end, (-w, w), (low, high), out, shade(body, 0.94))
             on_end(m, end + out * 0.0005, (-w, w), (high - 0.02, high), out, (232, 208, 150))

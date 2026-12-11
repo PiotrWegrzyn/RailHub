@@ -10,7 +10,7 @@ from the rails.
 import itertools
 import math
 from collections.abc import Callable, Iterator, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import cache
 
 from railroads.ui.pixel.models import RGB, Face, Model, Vec3, shade
@@ -94,6 +94,28 @@ def circle(sides: int) -> tuple[list[tuple[float, float]], list[tuple[float, flo
 
 def add(m: Model, corners: list[Vec3], color: RGB, normal: Vec3, polish: float = MATTE) -> None:
     m.faces.append(Face(corners, color, normal, fine=True, polish=polish))
+
+
+def both_sides(m: Model, start: int, middle: bool = False) -> None:
+    """Makes the right side of the fine details built since `start` their left one turned round, so
+    whoever looks from either side sees the same name, door and goods in the same places; with
+    `middle`, what stands right across the middle is turned round too."""
+    left = [face for face in m.faces[start:] if not face.fine or _across(face) > -1e-6]
+    right = [
+        replace(
+            face,
+            corners=[(-u, -v, z) for u, v, z in face.corners],
+            normal=(-face.normal[0], -face.normal[1], face.normal[2]),
+        )
+        for face in left
+        if face.fine and (middle or _across(face) > 1e-6)
+    ]
+    m.faces[start:] = left + right
+
+
+def _across(face: Face) -> float:
+    """How far to the left of the middle a face lies."""
+    return sum(v for _, v, _ in face.corners) / len(face.corners)
 
 
 def turned(
