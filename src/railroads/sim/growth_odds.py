@@ -14,6 +14,7 @@ from itertools import pairwise
 
 import numpy as np
 
+from railroads.kept import KeptFor
 from railroads.sim.clock import MONTHS_PER_YEAR
 from railroads.sim.constructions import BuildingKind
 from railroads.sim.events import military_growth
@@ -263,14 +264,20 @@ def _capped(growth: Growth, ladder: Ladder) -> np.ndarray:
         )
         capped |= held >= ladder.most_per_cell
     if ladder.most_nearby is not None:
-        padded = np.append(first, 0)
-        capped |= first + padded[growth.around].sum(axis=0) >= ladder.most_nearby
+        # Each cell holding some adds them to every cell of its neighbourhood, as they add up
+        # the same way from either end and most cells hold none.
+        held_in = np.flatnonzero(first)
+        around = growth.around[:, held_in]
+        nearby = np.bincount(
+            around.ravel(), np.broadcast_to(first[held_in], around.shape).ravel(), first.size + 1
+        )
+        capped |= first + nearby[:-1] >= ladder.most_nearby
     if ladder.apart is not None:
-        standing = sum(growth.count(kind) for kind in ladder.kinds)
-        cols = growth.grid.cols
-        for row, col in np.argwhere(standing > 0).tolist():
-            for near in growth.grid.within((row, col), ladder.apart):
-                capped[near[0] * cols + near[1]] = True
+        near = sum(growth.count(kind).ravel() for kind in ladder.kinds) > 0
+        beside = growth.economy.neighbourhoods.index
+        for _ in range(ladder.apart):
+            near = near | np.append(near, False)[beside].any(axis=0)
+        capped |= near
     return capped
 
 
@@ -292,9 +299,18 @@ def _cap_reasons(growth: Growth, ladder: Ladder, cell: Cell) -> list[str]:
     return reasons
 
 
+_BUILT_ON: KeptFor[Growth, np.ndarray] = KeptFor(weak=True)
+
+
 def _built_on_open_field(growth: Growth) -> np.ndarray:
     """Which flat cells are open flat grassland with something on them, where only one turn in a
-    land's open field goes ahead."""
+    land's open field goes ahead; worked out again only once the buildings change."""
+    return _BUILT_ON.get(
+        growth, growth.constructions.version, lambda: _find_built_on_open_field(growth)
+    )
+
+
+def _find_built_on_open_field(growth: Growth) -> np.ndarray:
     tile_map = growth.constructions.tile_map
     cols = growth.grid.cols
     built = np.zeros(growth.grid.rows * cols, dtype=bool)

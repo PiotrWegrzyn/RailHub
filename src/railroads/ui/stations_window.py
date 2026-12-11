@@ -7,15 +7,16 @@ with such goods and show only those goods; the window keeps them while the game 
 on a column's head sorts by it."""
 
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import astuple, dataclass, field
 
 from imgui_bundle import icons_fontawesome_4 as fa
 from imgui_bundle import imgui
 
+from railroads.sim.demand import StationDemand
 from railroads.sim.goods import TRAVELLERS, Good, Need
 from railroads.sim.grids import Cell
 from railroads.sim.railway import MAX_LEVEL, Railway
-from railroads.sim.station_goods import LEVEL_CARS, STORAGE_CARS
+from railroads.sim.station_goods import LEVEL_CARS, STORAGE_CARS, StationGoods
 from railroads.ui import kit
 from railroads.ui.ornate import keep_in_front
 from railroads.ui.palette import MADE_FILL, MET_FILL, MUTED, Rgba
@@ -291,6 +292,8 @@ class StationsWindow:
     # month's trade it was worked out for.
     _made: dict[Cell, dict[Good, tuple[float, float]]] = field(default_factory=dict)
     _made_for: object = None
+    # Each station's row, None where the filters leave it out, with all it was worked out from.
+    _kept: dict[Cell, tuple[object, StationRow | None]] = field(default_factory=dict)
 
     def draw(
         self,
@@ -359,32 +362,66 @@ class StationsWindow:
                 self._made[station] = trade.made_around(station)
             held, demand = railway.station_goods(station), railway.station_demand(station)
             made = self._made.get(station, {})
-            goods = goods_rows(held, demand, made)
-            name = railway.name_of(station)
-            kept = self.filter.station_rows(name, goods)
-            if kept is None:
-                continue
-            names = {row.key.value for row in kept}
-            supply = supply_flows(held, with_travellers(made, demand))
-            wants = demand_flows(held, demand)
-            stock = [flow for flow in stock_flows(held) if flow.key not in TRAVELLERS]
-            if self.filter.active:
-                supply = [flow for flow in supply if flow.key.value in names]
-                wants = [flow for flow in wants if flow.key.value in names]
-                stock = [flow for flow in stock if flow.key.value in names]
-            rows.append(
-                StationRow(
-                    station,
-                    name,
-                    railway.level(station),
-                    tuple(kept),
-                    held.cars,
-                    supply=tuple(supply),
-                    demand=tuple(wants),
-                    stock=tuple(stock),
-                )
+            name, level = railway.name_of(station), railway.level(station)
+            key = (
+                name,
+                level,
+                (held.storage, held.level, held.generation, demand.year),
+                [
+                    tuple(amounts.items())
+                    for amounts in (
+                        held.stockpile,
+                        held.brought,
+                        held.reserved,
+                        demand.capacity,
+                        demand.used,
+                        demand.fresh,
+                        made,
+                    )
+                ],
+                held.months_got,
+                demand.months,
+                astuple(self.filter),
             )
+            kept = self._kept.get(station)
+            if kept is None or kept[0] != key:
+                row = self._row(station, name, level, held, demand, made)
+                kept = self._kept[station] = (key, row)
+            if kept[1] is not None:
+                rows.append(kept[1])
         return rows
+
+    def _row(
+        self,
+        station: Cell,
+        name: str,
+        level: int,
+        held: StationGoods,
+        demand: StationDemand,
+        made: dict[Good, tuple[float, float]],
+    ) -> StationRow | None:
+        """A station's row with the goods the filters keep, None where they leave it out."""
+        kept = self.filter.station_rows(name, goods_rows(held, demand, made))
+        if kept is None:
+            return None
+        names = {row.key.value for row in kept}
+        supply = supply_flows(held, with_travellers(made, demand))
+        wants = demand_flows(held, demand)
+        stock = [flow for flow in stock_flows(held) if flow.key not in TRAVELLERS]
+        if self.filter.active:
+            supply = [flow for flow in supply if flow.key.value in names]
+            wants = [flow for flow in wants if flow.key.value in names]
+            stock = [flow for flow in stock if flow.key.value in names]
+        return StationRow(
+            station,
+            name,
+            level,
+            tuple(kept),
+            held.cars,
+            supply=tuple(supply),
+            demand=tuple(wants),
+            stock=tuple(stock),
+        )
 
     def _draw_table(
         self,
