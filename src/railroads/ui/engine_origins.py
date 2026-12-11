@@ -64,7 +64,7 @@ ORIGINS: dict[str, tuple[tuple[str, str], ...]] = {
         ("LMS Jubilee Class, 1934", "LMS_Jubilee_Class"),
         ("4-6-0 Ten-wheeler (type)", "4-6-0"),
     ),
-    "mikado": (("PKP class Pt47", "PKP_class_Pt47"), ("2-8-2 Mikado (type)", "2-8-2")),
+    "mikado": (("SNCF 141 R, 1945", "SNCF_Class_141R"), ("2-8-2 Mikado (type)", "2-8-2")),
     "universal_diesel": (("PKP class SU46", "PKP_class_SU46"),),
     "modern_diesel": (("Siemens Eurorunner", "Siemens_Eurorunner"),),
     "branch_tank": (("Prussian T 3", "Prussian_T_3"),),
