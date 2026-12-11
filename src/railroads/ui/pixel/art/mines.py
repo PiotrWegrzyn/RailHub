@@ -1,4 +1,4 @@
-"""Mines, wells, pits, quarries, logging camps and sawmills."""
+"""Mines, wells, pits, quarries and logging camps."""
 
 import itertools
 import math
@@ -20,13 +20,7 @@ from railroads.ui.pixel.art.collieries import (
     _speckle,
     _swell,
 )
-from railroads.ui.pixel.art.farms import (
-    _boards,
-    _chimney,
-    _door,
-    _plinth,
-    _strewn,
-)
+from railroads.ui.pixel.art.farms import _plinth
 from railroads.ui.pixel.art.furs_and_cocoa import (
     CAST,
     M,
@@ -87,12 +81,10 @@ from railroads.ui.pixel.art.parts import (
     _patch,
     _tiles,
     _turned,
-    _window,
 )
 
 RAIL: RGB = (138, 136, 144)
 SLEEPER: RGB = (92, 70, 50)
-RUT: RGB = (98, 80, 56)
 
 
 def _mine_ellipse(
@@ -104,19 +96,6 @@ def _mine_ellipse(
         (x + rx * math.cos(a), y + ry * math.sin(a))
         for a in np.linspace(0, 2 * math.pi, count + 1)[:-1]
     ]
-
-
-def _mine_path(
-    p: Painter, points: list[Point], wide: float = 1, surface: str = "earth", ruts: bool = False
-) -> None:
-    """A trodden way of `surface` `wide` across along the ground through `points`, its edges
-    frayed into the grass, with two cart ruts worn into it if `ruts`."""
-    for a, b in itertools.pairwise(points):
-        ends = [*_oval_ground(*a, wide, 12), *_oval_ground(*b, wide, 12)]
-        grounds.lay(p, _oil_hull(ends), surface, fray=0.4, seed=5)
-    if ruts:
-        for side in (-0.7, 0.7):
-            p.line([(x + side, y + side / 3) for x, y in points], RUT)
 
 
 def _mine_footing(p: Painter, top: Top, height: float, reach: float = 1) -> None:
@@ -137,66 +116,6 @@ def _mine_footing(p: Painter, top: Top, height: float, reach: float = 1) -> None
         (34, 30, 22),
         0.3,
     )
-
-
-def sawmill() -> Sprite:
-    """A boarded steam sawmill with a door, a window and a chimney, its circular saw
-    showing through the open side, with a stack of logs cut to show their rings, a heap of
-    sawdust and a pile of sawn planks."""
-    p = Painter(28, 24, (13, 19))
-    sawdust = (222, 194, 140)
-    _mine_path(p, [(5, 3.2), (9, 4.4), (13, 5.4)], 1.4, ruts=True)
-    _mine_path(p, [(-5.2, 3), (-6, 4.6), (-5.4, 6)])
-    grounds.lay(p, _oval_ground(-5.2, 3, 2.2), "earth", fray=0.5)
-    grounds.lay(p, _mine_ellipse(-2.4, 1.8, 6.4, 6), "earth", fray=0.5)
-    p.blob(-1, 2.4, 5.4, 5.4, shade(sawdust, 0.92))
-    grounds.lay(p, _mine_ellipse(2.6, 0.2, 14.4, 3.4), "earth", fray=0.5)
-    grounds.lay(p, _mine_ellipse(-11.4, 1.6, -3.6, 5), "earth", fray=0.5)
-    p.shadow(11, 3)
-    roof = (96, 84, 70)
-    top = p.box(-3, 0, 7, 6, TIMBER, None)
-    left, front, right, _ = top
-    _mine_footing(p, top, 6)
-    _boards(p, top, TIMBER, (1.5, 3, 4.5))
-    _plinth(p, top, TIMBER, 6)
-    _window(p, left, front, (0.12, 0.3), 1.2)
-    _door(p, left, front, (0.58, 0.78), 1.8, 6)
-    _patch(p, front, right, (0.12, 0.72), (1.4, 6), DOORWAY)
-    bx, by = _on_wall(front, right, 0.42, 3.6)
-    p.ellipse(bx - 1.8, by - 1.8, bx + 1.8, by + 1.8, METAL)
-    p.point(bx - 1, by - 1, shade(METAL, 1.3))
-    p.point(bx, by, shade(METAL, 0.45))
-    p.line([_on_wall(front, right, 0.12, 5), _on_wall(front, right, 0.72, 5)], (138, 96, 58))
-    p.gable(top, 4, roof, TIMBER)
-    _tiles(p, top, 4, roof)
-    _chimney(p, top, 4, 0.2, 2.5)
-    _log_pile(p, 6.0, 0.2, (4, 3, 2), 7)
-    plank = (200, 166, 116)
-    p.hall(-8, 2.4, 5, 1.6, 1.4, plank, shade(plank, 1.1))
-    p.line([(-11, 1.9), (-6, 4.4)], shade(plank, 0.7))
-    _heap(p, 1.5, 4.5, 2, 1.8, sawdust)
-    _strewn(p, 1.4, 3.6, 4.4, shade(sawdust, 1.06), 7)
-    return p.sprite()
-
-
-def _log_pile(p: Painter, x: float, y: float, rows: tuple[int, ...], long: float) -> None:
-    """Felled trunks `long` metres long and 0.8 m thick stacked in a pyramid at (x, y), `rows`
-    trunks a row from the bottom up, lying along the ground to the front right with their cut
-    ends showing their rings."""
-    m = METRE
-    thick = 0.8 * m
-    log, end = (128, 88, 52), (220, 184, 130)
-    for row, count in enumerate(rows):
-        for k in reversed(range(count)):
-            bx = x - (k + row / 2) * thick * 0.9
-            by = y + (k + row / 2) * thick * 0.45 - row * thick * 0.8
-            ex, ey = bx + long * m, by + long * m / 2
-            p.polygon(
-                [(bx, by - thick), (ex, ey - thick), (ex, ey), (bx, by)], log, shade(log, 0.65)
-            )
-            p.line([(bx, by - thick * 0.6), (ex, ey - thick * 0.6)], shade(log, 1.15))
-            p.ellipse(ex - thick / 2, ey - thick, ex + thick / 2, ey, end)
-            p.point(ex, ey - thick / 2, shade(end, 0.7))
 
 
 # The logging camp -------------------------------------------------------------------------
