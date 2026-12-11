@@ -495,7 +495,9 @@ def _mail(m: Model, full: bool, e: Era) -> None:
     for out in (1.0, -1.0):
         begin = len(m.faces)
         u = out * (bays[count // 2 + 1][0] + bays[count // 2 + 1][1]) / 2
-        lettering(m, "MAIL", (u, (z0 + waist) / 2 + 0.001), wide + 0.0034, GILT)
+        lettering(
+            m, "MAIL", (u, (z0 + waist) / 2 + 0.001), wide + 0.0034, GILT, block=True, bold=True
+        )
         m.faces[begin:] = [face for face in m.faces[begin:] if face.normal[1] * out > 0]
     _ends(m, body, wide, (z0, waist, top), purple, shade(purple, 0.94))
     mail_catcher(m, body, wide, z0)
