@@ -624,9 +624,13 @@ def round_icon(icon: str | Glyph, size: float = ROUND) -> None:
     draw.add_text((centre[0] - glyph.x / 2, centre[1] - glyph.y / 2), rgba_u32(BONE), icon)
 
 
-def help_mark(text: str) -> None:
-    """A bronze (?) on the line, explaining `text` on hover."""
-    imgui.same_line(0, 6)
+def help_mark(text: str, at: tuple[float, float] | None = None) -> None:
+    """A bronze (?) on the line, or at a place in the window if given, explaining `text` on
+    hover."""
+    if at is None:
+        imgui.same_line(0, 6)
+    else:
+        imgui.set_cursor_pos(at)
     imgui.push_style_color(imgui.Col_.text, imgui.ImVec4(*BRONZE))
     imgui.text(fa.ICON_FA_QUESTION_CIRCLE)
     imgui.pop_style_color()
