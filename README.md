@@ -1300,7 +1300,7 @@ the way to its next stop as the train sets off. From the fifth era on it follows
 power over its speed, from $10 for the AEC railcar to $120 for Union Pacific's gas turbine. An
 electric costs what a diesel of its day pulling as much would, less $17.86, its share of the
 $50 a month each cell of wires costs with five trains on a line of 100 cells, but at least $5: so
-wires pay from about the sixth train on such a line, and from fewer on a shorter one. Steam
+a train under wires is cheap to run, while the wires cost the same however many trains use them. Steam
 engines run on coal, except the General and the Empire, which run on wood as the real ones did, diesels on diesel
 fuel, Union Pacific's gas turbine on heavy oil, electrics and the maglev on electricity; what an
 engine runs on decides how far it goes and how long it stands for fuel. Engines that burn fuel carry only so much, so a train
@@ -1437,7 +1437,7 @@ help beside them (`railroads.ui.engine_guide`, with what each kind of engine and
 - **Furness Coppernob**, 1846: Named after the great copper dome over its firebox, it hauled iron ore and slate on the Furness Railway for over 50 years. Splinters of a bomb that fell on Barrow station in 1941 left holes in the copper that are still there.
 - **Metropolitan A Class**, 1864: It worked the first underground railway in the world, in London. In the tunnels it turned its used steam back into water in the side tanks instead of blowing it up the chimney, to keep the air a little clearer.
 - **Prussian T 3**, 1882: A small, simple tank engine for German branch lines and yards. More than 1,500 were built from 1882 on, and many went on to work for factories: the last was withdrawn in Poland in 1988.
-- **LB&SCR E2**, 1913: Ten were built in Brighton from 1913 to move goods wagons and empty carriages about. They were strong for their size but carried little water, so they kept to short trips. The sky blue is ours: the real ones were never painted so.
+- **LB&SCR E2**, 1913: Ten were built in Brighton from 1913 to move goods wagons and empty carriages about. They were strong for their size but carried little water, so they kept to short trips.
 - **GWR 5700 Pannier**, 1929: The Great Western's maid of all work: 863 were built from 1929 to 1950 for yards, branch lines and local passenger trains. Its water hangs in two flat tanks either side of the boiler, like a donkey's panniers.
 - **GE 44-tonner**, 1940: It weighs 44 tons for a reason: from 45 tons on, American railroads had to put a second man in the cab. With one driver and no fire to look after it was cheap to keep, just right for small yards and short lines.
 - **BR Class 08**, 1952: Britain's standard yard engine: almost a thousand were built from 1952, and around a hundred still work today. It is slow but very strong for its size, made to start heavy trains and stop them again all day long.

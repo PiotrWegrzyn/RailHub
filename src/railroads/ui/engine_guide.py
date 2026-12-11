@@ -63,8 +63,7 @@ STORIES: dict[str, str] = {
     ),
     "lbscr_e2": (
         "Ten were built in Brighton from 1913 to move goods wagons and empty carriages about. They"
-        " were strong for their size but carried little water, so they kept to short trips. The"
-        " sky blue is ours: the real ones were never painted so."
+        " were strong for their size but carried little water, so they kept to short trips."
     ),
     "pannier": (
         "The Great Western's maid of all work: 863 were built from 1929 to 1950 for yards, branch"
@@ -483,11 +482,10 @@ FUELS_HELP: tuple[tuple[str, str], ...] = (
     (
         "Electricity",
         (
-            "Electrics never stand for fuel, run as far as the wires go, get up to speed quickly and"
-            f" cost less to run. But the wires cost {dollars(WIRES_PRICE)} a cell over single track and"
-            f" {dollars(ELECTRIC_TRACK_UPKEEP)} a month to keep, and more over double and quadruple"
-            " track. On a line of 100 cells they start to pay from about the sixth train, so put them up"
-            " where many trains run."
+            "Electrics are cheap to run, get up to speed quickly, never stand for fuel and go as far as"
+            f" the wires do. The wires cost {dollars(WIRES_PRICE)} a cell to put up over single track"
+            f" and {dollars(ELECTRIC_TRACK_UPKEEP)} a month to keep, more over double and quadruple"
+            " track, and that stays the same however many trains run under them."
         ),
     ),
 )
@@ -521,22 +519,34 @@ ENGINES_HELP: tuple[tuple[str, str], ...] = (
     ),
 )
 
-# The kinds and the fuels in short, for the (?) on the buy screen.
-GUIDE_TIP = "\n".join(
+# The kinds and the fuels in short, for the (?) on the buy screen: under each head, names and what
+# to know of them.
+GUIDE: tuple[tuple[str, tuple[tuple[str, str], ...]], ...] = (
     (
-        "WHAT EACH KIND IS FOR",
-        "Light: short lines, many stops, small loads",
-        f"Regional: passengers and mail between small towns, {_FARE:g} times the fare",
-        "General: anything, at a fair speed",
-        "Heavy freight: full trains of bulk goods, few stops",
-        f"Express: passengers and mail between big towns far apart, {_EXPRESS_FARE:g} times the fare",
-        "",
-        "WHAT IT RUNS ON",
-        "Coal and wood: cheap engines, short range, long stops for fuel",
-        "Diesel: long range, short stops, dearer to run",
-        "Electricity: quick, no stops for fuel, cheaper to run, but needs wires,",
-        "    which pay from about six trains on a long line",
-        "",
-        "More under Kinds of trains in the help",
-    )
+        "What each kind is for",
+        (
+            ("Light", "Short lines, many stops, small loads"),
+            ("Regional", f"Passengers and mail between small towns, {_FARE:g} times the fare"),
+            ("General", "Anything, at a fair speed"),
+            ("Heavy freight", "Full trains of bulk goods, few stops"),
+            (
+                "Express",
+                f"Passengers and mail between big towns far apart, {_EXPRESS_FARE:g} times the fare",
+            ),
+        ),
+    ),
+    (
+        "What it runs on",
+        (
+            ("Coal and wood", "Cheap to buy, short range, long stops for fuel"),
+            ("Diesel", "Long range, short stops for fuel, dearer to run"),
+            (
+                "Electricity",
+                (
+                    "Cheap to run, no stops for fuel. The wires cost the same every month, however many"
+                    " trains run under them"
+                ),
+            ),
+        ),
+    ),
 )
