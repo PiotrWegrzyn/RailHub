@@ -1280,8 +1280,7 @@ class MapView:
         """Has the engines the player runs or can buy pictured before a window shows them."""
         railway = self.railway
         engines = dict.fromkeys([train.engine for train in railway.trains] + railway.engines())
-        density = max(1, round(imgui.get_io().display_framebuffer_scale.x))
-        self._engine_pictures.draw_ahead(engines, density)
+        self._engine_pictures.draw_ahead(engines)
 
     def _track_preview(self) -> TrackPreview:
         if self._preview is None:

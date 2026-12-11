@@ -109,10 +109,6 @@ COVER_SLACK = 2.0
 COVERS_KEPT = 512
 
 
-# A look drawn one way round: its RGBA pixels and its anchor on them.
-type DrawnLook = tuple[Pixels, tuple[int, int]]
-
-
 class Texture(Protocol):
     def texture_id(self) -> int: ...
 
@@ -745,7 +741,7 @@ class TrainLayer:
                     (self._matrix, look, factor, PAGE_WIDTH * factor),
                     protocol=pickle.HIGHEST_PROTOCOL,
                 )
-                if workers.ask_page(key, asked):
+                if workers.ask_page(key, look, asked):
                     self._asked.add(key)
                     return None
             elif key not in workers.pages:
@@ -1301,14 +1297,12 @@ def engine_picture(
     engine: str,
     times: int = 1,
     livery: str | None = None,
-    drawn: Mapping[object, DrawnLook] | None = None,
 ) -> Pixels:
     """An engine with its tender, as the map draws it, facing SHOWN_FACING, in its own look or
     in one of its other `livery`s: RGBA at the size of the sprite sheet, or `times` as many
-    pixels each way with its fine details, the looks in `drawn` drawn so already."""
+    pixels each way with its fine details."""
     shown = _engine_shown(engine, livery)
-    train = Train("", engine=engine)
-    return train_picture(sprites, matrix, train, times, shown=shown, drawn=drawn)
+    return train_picture(sprites, matrix, Train("", engine=engine), times, shown=shown)
 
 
 def _engine_shown(engine: str, livery: str | None) -> tuple[object, ...]:
@@ -1342,12 +1336,10 @@ def train_picture(
     times: int = 1,
     shown_facing: tuple[float, float] = SHOWN_FACING,
     shown: tuple[object, ...] | None = None,
-    drawn: Mapping[object, DrawnLook] | None = None,
 ) -> Pixels:
     """A whole train, its engine, tender and cars, as the map draws it, facing `shown_facing` on
     the screen, its engine in the look `shown` if given: RGBA at the size of the sprite sheet,
-    or `times` as many pixels each way with its fine details, the looks in `drawn` drawn so
-    already."""
+    or `times` as many pixels each way with its fine details."""
     heading = shown_heading(matrix, shown_facing)
     ahead = matrix @ (math.cos(heading), math.sin(heading)) * DETAIL * times
     key = tuple(float(v) for v in matrix.ravel())
@@ -1357,8 +1349,6 @@ def train_picture(
         if times == 1:
             x, y, w, h, anchor_x, anchor_y = sprites.place(look, heading)
             pixels = sprites.image[y : y + h, x : x + w]
-        elif drawn is not None and look in drawn:
-            pixels, (anchor_x, anchor_y) = drawn[look]
         else:
             (picture,) = fine_pictures(key, look, times, [turned(heading)])
             pixels = np.asarray(picture.image)

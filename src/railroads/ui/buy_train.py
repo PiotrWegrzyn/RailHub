@@ -47,10 +47,12 @@ ENGINES_WIDTH = 300.0
 PICTURE_HEIGHT = 180.0
 MOST_BLOW_UP = 12
 # How many cards of an engine's figures stand side by side, the gap between two, how big an
-# engine's picture is in the list and the room between the list's rows.
+# engine's picture is in the list, how many times its art pixels it is drawn for that, about as
+# big as most show, and the room between the list's rows.
 FIGURE_COLUMNS = 3
 FIGURE_GAP = 8.0
 THUMB = (56.0, 30.0)
+THUMB_BLOW_UP = 2
 ROW_GAP = 4.0
 # How long a frame may spend drawing engines' small pictures not drawn before, in seconds: a
 # long list's would otherwise all be drawn in its first frame, which takes seconds in the
@@ -381,7 +383,7 @@ class BuyScreen:
     def _draw_picture(name: str, picture: EnginePicture) -> None:
         """The engine big, as many whole times as fit, drawn fine in a display case."""
         density = max(1, round(imgui.get_io().display_framebuffer_scale.x))
-        _, (width, height) = picture(name, density)
+        _, (width, height) = picture(name, THUMB_BLOW_UP * density)
         room = imgui.get_content_region_avail().x
         times = max(1, min(MOST_BLOW_UP, int(room // width), int(PICTURE_HEIGHT // height)))
         texture, (width, height) = picture(name, times * density)
@@ -440,9 +442,9 @@ def _draw_thumb(
     draw_list.add_rect_filled(
         low, (low[0] + THUMB[0], low[1] + THUMB[1]), color_u32(palette.BEIGE), 5.0
     )
-    density = max(1, round(imgui.get_io().display_framebuffer_scale.x))
+    times = THUMB_BLOW_UP * max(1, round(imgui.get_io().display_framebuffer_scale.x))
     texture, (width, height) = (
-        picture(name, density) if livery is None else picture(name, density, livery)
+        picture(name, times) if livery is None else picture(name, times, livery)
     )
     scale = min((THUMB[0] - 6) / width, (THUMB[1] - 4) / height)
     left = low[0] + (THUMB[0] - width * scale) / 2
