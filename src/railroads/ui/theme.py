@@ -647,6 +647,7 @@ def good_icon(good: Good | Need, *, framed: bool = False, size: float = ICON_SIZ
     tip(icon_name(good))
 
 
+@cache
 def icon_name(good: Good | Need) -> str:
     """What hovering a good's icon says: its name and what one unit of it is, and for a category
     of goods what is in it."""

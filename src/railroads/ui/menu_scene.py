@@ -575,6 +575,7 @@ class MenuScene:
         stand = layout.ground.stand
         layout.pixels.over_ground = shaded
         layout.pixels.stand = stand.stand if shaded and stand is not None else None
+        layout.pixels.unpack = None if stand is None else stand.unpack
         complete = layout.pixels.draw(draw_list, camera, center, board, ground_below=shaded)
         self._waited += seconds
         if self._shown == 0.0:
