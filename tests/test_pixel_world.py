@@ -213,10 +213,14 @@ def standing_in(scenery: Scenery) -> set[tuple[int, int, int]]:
 
 
 def woods_of(world: PixelWorld, chunk: tuple[int, int]) -> set[tuple[int, int, int]]:
-    """Where each tree of the woods in a chunk's scenery stands, and its sprite: what grows wild
-    there that the scenery of the whole map does not hold."""
+    """Where each tree of the woods in a chunk's scenery stands, and its sprite: the trees growing
+    wild there that the scenery of the whole map does not hold."""
     stood = world.scenery_in(*chunk)
-    wild = (values[stood.wild].tolist() for values in (stood.x, stood.y, stood.sprite))
+    sheet = world.sheet
+    trees = stood.wild & np.isin(
+        stood.sprite, [i for kind in TREE_KINDS for i in sheet.variants(kind)]
+    )
+    wild = (values[trees].tolist() for values in (stood.x, stood.y, stood.sprite))
     return set(zip(*wild, strict=True)) - standing_in(world.scenery)
 
 
@@ -1006,6 +1010,14 @@ def track_chunk(
     return world, world.render(int(px // CHUNK), int(py // CHUNK), resolution)
 
 
+def track_drawn(chunk: np.ndarray, bare: np.ndarray) -> np.ndarray:
+    """Where track is drawn over the chunk `bare` without it: the pixels it changed that are not the
+    green of the grass the bushes it cleared away stood on."""
+    rgb = chunk[..., :3].astype(int)
+    green = rgb[..., 1] > np.maximum(rgb[..., 0], rgb[..., 2]) + 8
+    return (chunk != bare).any(axis=-1) & ~green
+
+
 def rails(chunk: np.ndarray) -> np.ndarray:
     """The pixels lit mostly by a rail: on grass and dark track, only rails are this light."""
     return chunk[..., :3].min(axis=-1) > 140
@@ -1129,8 +1141,8 @@ def test_track_keeps_one_width_on_the_screen_whichever_way_it_runs(sheet: Sprite
     across = track_chunk(sheet, [Track((10, 3), (0, 6))])[1]
     upright = track_chunk(sheet, [Track((10, 3), (3, 9))])[1]
 
-    across_width = ((across != bare).any(axis=-1)).any(axis=1).sum()
-    upright_width = ((upright != bare).any(axis=-1)).any(axis=0).sum()
+    across_width = track_drawn(across, bare).any(axis=1).sum()
+    upright_width = track_drawn(upright, bare).any(axis=0).sum()
     assert abs(across_width - upright_width) <= 2
 
 
@@ -1312,26 +1324,10 @@ def test_meadow_grass_is_shaded_smoothly_rather_than_in_a_few_steps(sheet: Sprit
     assert len(shades) > 40
 
 
-def test_grass_lies_darker_in_the_shade_of_a_tree(sheet: SpriteSheet) -> None:
-    world = make_world(sheet, houses=0)
-    px, py = world.projection.to_pixels(*world.tile_map.grid.center(12, 4))
-    left, top = int(px) - 40, int(py) - 20
-    world.ground.trees = (np.zeros(0, np.float32), np.zeros(0, np.float32))
-    open_grass, _ = world.ground.render(left, top, 40)
-
-    world.ground.trees = (np.array([px], np.float32), np.array([py], np.float32))
-    shaded, _ = world.ground.render(left, top, 40)
-
-    foot = (20 + 1, 40 + 3)
-    assert shaded[foot].sum() < 0.85 * open_grass[foot].sum()
-    assert np.array_equal(shaded[:, :20], open_grass[:, :20])
-
-
 def test_a_chunk_drawn_over_ground_laid_on_its_ground_matches_the_whole_chunk(
     sheet: SpriteSheet,
 ) -> None:
     world = make_world(sheet)
-    world.ground.trees = (np.zeros(0), np.zeros(0))
     rgb, alpha = world.ground.render(0, 0, CHUNK)
 
     whole = world.render(0, 0)
@@ -1582,7 +1578,6 @@ def test_a_raised_chunk_drawn_over_ground_leaves_its_ground_and_lifts_what_lies_
     constructions = Constructions(tile_map)
     constructions.build(Building((12, 6), BuildingKind.FARM))
     world = PixelWorld(tile_map, constructions, sheet, *PLAIN_LOOKS[HexGrid])
-    world.ground.trees = (np.zeros(0), np.zeros(0))
     rises = world.rises(0, 0)
 
     whole = world.render(0, 0)
@@ -1639,8 +1634,9 @@ LONE_AT = (64, 128)
 def lone_sprite(
     sheet: SpriteSheet, name: str, behind_peaks: bool = True, wild: bool = False
 ) -> PixelWorld:
-    """A world whose only sprite is `name`, on level open ground at LONE_AT."""
-    tile_map = flat_map()
+    """A world whose only sprite is `name`, on level open tundra at LONE_AT, where no bush grows."""
+    cold = flat_map()
+    tile_map = flat_map(temperature=np.full(cold.grid.shape, Temperature.COLD, dtype=np.uint8))
     world = PixelWorld(tile_map, Constructions(tile_map), sheet, *PLAIN_LOOKS[HexGrid])
     world.scenery = Scenery(
         x=np.array([LONE_AT[0]]),

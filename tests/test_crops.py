@@ -16,9 +16,9 @@ from railroads.ui.pixel.art.fences import FENCE_INSET, FENCE_SIDES, edge_ends, f
 from railroads.ui.pixel.art.stands import LOW, Crop
 from railroads.ui.pixel.crops import FIELD_REACH
 from railroads.ui.pixel.farmsteads import is_mild
-from railroads.ui.pixel.ground_palette import FIELD_KINDS
+from railroads.ui.pixel.ground_palette import CROP_KINDS, FIELD_KINDS
 from railroads.ui.pixel.projection import CHUNK
-from railroads.ui.pixel.scenery import Scenery, building_sprite, fence_style
+from railroads.ui.pixel.scenery import UNFENCED, Scenery, building_sprite, fence_style
 from railroads.ui.pixel.sheet import FINE, SpriteSheet
 from railroads.ui.pixel.streams import BANK_WIDTH, stream_distance
 from railroads.ui.pixel.world import PixelWorld
@@ -176,7 +176,7 @@ def test_sugar_comes_from_cane_in_hot_lands_and_from_beet_in_mild_ones(
     assert [name.rsplit("_", 1)[0] for name in standing if "_field_" in name] == [field]
 
 
-@pytest.mark.parametrize("kind", FIELD_KINDS)
+@pytest.mark.parametrize("kind", [kind for kind in FIELD_KINDS if kind not in UNFENCED])
 def test_a_farmstead_stands_in_front_of_the_fence_at_the_back_of_its_field(
     sheet: SpriteSheet, kind: BuildingKind
 ) -> None:
@@ -188,3 +188,15 @@ def test_a_farmstead_stands_in_front_of_the_fence_at_the_back_of_its_field(
     fences = [order.index(fence_name(fence_style(kind), side)) for side in back]
     assert len(back) == 2
     assert max(fences) < order.index(building_sprite(kind, is_mild(world.tile_map, CELL)))
+
+
+@pytest.mark.parametrize("kind", CROP_KINDS)
+def test_a_farm_of_a_crop_stands_in_no_fence_with_two_bushes_by_its_farmstead(
+    sheet: SpriteSheet, kind: BuildingKind
+) -> None:
+    world = world_with(sheet, kind, CELL)
+
+    names = [sheet.names[i] for i in world.scenery.sprite.tolist()]
+
+    assert not [name for name in names if name.startswith("fence_")]
+    assert len([name for name in names if name.startswith(("hawthorn", "hazel"))]) == 2
