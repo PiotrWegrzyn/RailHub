@@ -1,7 +1,7 @@
 """The help window: every building with what it makes and wants in a month and how rare it is,
 every good with what it earns, who makes and wants it and what a car of it holds and is worth,
-every engine with what it can do, when and with
-which supply level it is sold, and the real engines it is drawn after, how towns work, the target
+every engine with what it can do, when and with which supply level it is sold, the real engine it is
+drawn after and its story, what each kind of engine and each fuel is for, how towns work, the target
 set for the company and going bankrupt, and why a game starts on a quarter of its place."""
 
 from dataclasses import dataclass
@@ -52,13 +52,17 @@ from railroads.sim.railway import GENERAL_CARS_ERA, MIXED_CARS_ERA
 from railroads.sim.rarity import DRAW_CAPS, DRAW_WEIGHTS, WEIGHT_TARGETS
 from railroads.sim.tilemap import START_SHARE
 from railroads.sim.trains import GENERATIONS
+from railroads.ui import kit
+from railroads.ui.engine_guide import ENGINES_HELP, FUELS_HELP, KINDS_HELP
 from railroads.ui.ornate import begin_ornate, end_ornate
 from railroads.ui.port_window import tier_dot
 from railroads.ui.search import goods_of
 from railroads.ui.theme import (
     BRASS,
     LIST_TABLE_FLAGS,
+    TEXT,
     building_name,
+    color_u32,
     colored,
     good_amount,
     good_icon,
@@ -283,6 +287,9 @@ class HelpWindow:
                 if imgui.begin_tab_item("Engines")[0]:
                     self._draw_engines()
                     imgui.end_tab_item()
+                if imgui.begin_tab_item("Kinds of trains")[0]:
+                    self._draw_kinds()
+                    imgui.end_tab_item()
                 if imgui.begin_tab_item("Ports")[0]:
                     self._draw_ports()
                     imgui.end_tab_item()
@@ -461,7 +468,7 @@ class HelpWindow:
         imgui.text_wrapped(ENGINES_NOTE)
         if not imgui.begin_table("all engines", 9, LIST_TABLE_FLAGS):
             return
-        imgui.table_setup_scroll_freeze(1, 1)
+        imgui.table_setup_scroll_freeze(0, 1)
         imgui.table_setup_column("Engine")
         imgui.table_setup_column("First built")
         imgui.table_setup_column("For sale from", imgui.TableColumnFlags_.width_stretch.value, 1.2)
@@ -470,49 +477,65 @@ class HelpWindow:
         imgui.table_setup_column("Pulls at most")
         imgui.table_setup_column("Price")
         imgui.table_setup_column("Fuel and range")
-        imgui.table_setup_column("Drawn after", imgui.TableColumnFlags_.width_stretch.value, 1.0)
+        imgui.table_setup_column("Read more")
         imgui.table_headers_row()
         for row in engine_help():
-            engine = row.engine
-            names = (engine.title, engine.kind.value, engine.power.value)
+            names = (row.engine.title, row.engine.kind.value, row.engine.power.value)
             if not self._shown(*names, *(name for name, _ in row.origins)):
                 continue
             imgui.table_next_row()
-            imgui.table_next_column()
-            imgui.text(engine.title)
-            figures = [("Price", dollars(engine.price)), *engine_figures(engine)]
-            tip("\n".join(f"{label}: {value}" for label, value in figures))
-            imgui.text_disabled(f"{engine.kind.value}, {engine.power.value}")
-            imgui.table_next_column()
-            _draw_built(row)
-            imgui.table_next_column()
-            _draw_opened_by(row)
-            imgui.table_next_column()
-            imgui.text(f"{engine.kmh:.0f} km/h")
-            imgui.text_disabled(f"full in {engine.pickup:g} s")
-            imgui.table_next_column()
-            imgui.text(f"{engine.cars} + dining" if engine.express else str(engine.cars))
-            imgui.text_disabled(f"up to gen {engine.top_generation}")
-            if engine.travellers_only:
-                tip(f"Passengers pay {engine.fare:g} times the fare")
-            imgui.table_next_column()
-            imgui.text(f"{tonnes_text(engine.tonnes)} t")
-            imgui.text_disabled(f"{engine.slowdown:.0%} slower full")
-            imgui.table_next_column()
-            imgui.text(dollars(engine.price))
-            imgui.table_next_column()
-            imgui.text(running_cost(engine))
-            tip(f"Runs on {engine.fuel.value}")
-            imgui.text_disabled(f"{engine.tank:.0f} cells range" if engine.tank else "no limit")
-            imgui.table_next_column()
-            _draw_origins(row)
+            left = foot = 0.0
+            for draw in ENGINE_CELLS:
+                imgui.table_next_column()
+                if not foot:
+                    left = imgui.get_cursor_screen_pos().x
+                draw(row)
+                foot = max(foot, imgui.get_cursor_screen_pos().y)
+            right = imgui.get_cursor_screen_pos().x + imgui.get_content_region_avail().x
+            imgui.table_set_column_index(0)
+            _draw_across(row.story, (left, foot), right - left)
         imgui.end_table()
+
+    def _draw_kinds(self) -> None:
+        for title, parts in (
+            ("What each kind is for", KINDS_HELP),
+            ("What it runs on", FUELS_HELP),
+            ("Every engine", ENGINES_HELP),
+        ):
+            shown = [part for part in parts if self._shown(*part)]
+            if not shown:
+                continue
+            kit.section(title)
+            for name, text in shown:
+                colored(BRASS, name)
+                imgui.text_wrapped(text)
+                imgui.spacing()
 
 
 def _draw_paragraphs(paragraphs: tuple[str, ...]) -> None:
     for paragraph in paragraphs:
         imgui.text_wrapped(paragraph)
         imgui.spacing()
+
+
+def _draw_across(text: str, at: tuple[float, float], width: float) -> None:
+    """A text across all the columns of a table's row, under what stands in them."""
+    tall = imgui.calc_text_size(text, wrap_width=width).y
+    imgui.set_cursor_screen_pos(at)
+    imgui.internal.table_push_background_channel()
+    imgui.get_window_draw_list().add_text(
+        imgui.get_font(), imgui.get_font_size(), at, color_u32(TEXT), text, wrap_width=width
+    )
+    imgui.internal.table_pop_background_channel()
+    imgui.dummy((1, tall + 4))
+
+
+def _draw_engine(row: EngineHelp) -> None:
+    engine = row.engine
+    colored(BRASS, engine.title)
+    figures = [("Price", dollars(engine.price)), *engine_figures(engine)]
+    tip("\n".join(f"{label}: {value}" for label, value in figures))
+    imgui.text_disabled(f"{engine.kind.value}, {engine.power.value}")
 
 
 def _draw_built(row: EngineHelp) -> None:
@@ -524,11 +547,52 @@ def _draw_opened_by(row: EngineHelp) -> None:
 
 
 def _draw_origins(row: EngineHelp) -> None:
-    if not row.origins:
-        imgui.text_disabled("our own design")
     for name, url in row.origins:
-        imgui.text_link_open_url(name, url)
+        imgui.text_link_open_url(f"Wikipedia##{row.name} {name}", url)
         tip(f"{name}\n{url}")
+
+
+def _draw_speed(row: EngineHelp) -> None:
+    imgui.text(f"{row.engine.kmh:.0f} km/h")
+    imgui.text_disabled(f"full in {row.engine.pickup:g} s")
+
+
+def _draw_pulls(row: EngineHelp) -> None:
+    engine = row.engine
+    imgui.text(f"{engine.cars} + dining" if engine.express else str(engine.cars))
+    imgui.text_disabled(f"up to gen {engine.top_generation}")
+    if engine.travellers_only:
+        tip(f"Passengers pay {engine.fare:g} times the fare")
+
+
+def _draw_tonnes(row: EngineHelp) -> None:
+    imgui.text(f"{tonnes_text(row.engine.tonnes)} t")
+    imgui.text_disabled(f"{row.engine.slowdown:.0%} slower full")
+
+
+def _draw_price(row: EngineHelp) -> None:
+    imgui.text(dollars(row.engine.price))
+
+
+def _draw_fuel(row: EngineHelp) -> None:
+    engine = row.engine
+    imgui.text(running_cost(engine))
+    tip(f"Runs on {engine.fuel.value}")
+    imgui.text_disabled(f"{engine.tank:.0f} cells range" if engine.tank else "no limit")
+
+
+# What stands in each column of the engines' table, in their order.
+ENGINE_CELLS = (
+    _draw_engine,
+    _draw_built,
+    _draw_opened_by,
+    _draw_speed,
+    _draw_pulls,
+    _draw_tonnes,
+    _draw_price,
+    _draw_fuel,
+    _draw_origins,
+)
 
 
 _NO_MAKER = {Good.PASSENGERS: "every building", Good.MAIL: "every building"}

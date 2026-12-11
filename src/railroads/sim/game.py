@@ -24,6 +24,7 @@ from railroads.sim.clock import MONTHS_PER_YEAR, START_YEAR
 from railroads.sim.company import Goal, News, company_value
 from railroads.sim.constructions import Building, Constructions, Facility, TrackWidth
 from railroads.sim.demolition import (
+    BulldozeFilter,
     bulldoze,
     bulldoze_price,
     bulldozed_buildings,
@@ -239,11 +240,23 @@ class Game:
         many = "building" if quote.angering == 1 else "buildings"
         return f" {quote.angering} {many} {done}; anger with the company is {self.anger.value}."
 
-    def clearing_quote(self, cell: Cell) -> Quote:
-        """What clearing the cell with the bulldozer costs, and how many buildings it takes down."""
+    def clearing_quote(self, cell: Cell, only: BulldozeFilter = BulldozeFilter.EVERYTHING) -> Quote:
+        """What clearing the cell with the bulldozer costs and how many buildings it takes down,
+        or why there is nothing for it to take."""
         owners = self.growth.owners
-        price = bulldoze_price(self.constructions, cell, self.anger.value, owners)
-        return self._leaving(price, 0.0, bulldozed_buildings(self.constructions, cell))
+        price = bulldoze_price(self.constructions, cell, self.anger.value, owners, only)
+        if price is None:
+            return Quote(None, problem=self._nothing_to_clear(cell, only))
+        return self._leaving(price, 0.0, bulldozed_buildings(self.constructions, cell, only))
+
+    def _nothing_to_clear(self, cell: Cell, only: BulldozeFilter) -> str:
+        if only == BulldozeFilter.EVERYTHING:
+            return "Nothing here can be cleared."
+        if self.constructions.station_at(cell) is not None:
+            return "No track to take up here: the station keeps its own."
+        if self.constructions.shed_at(cell) is not None:
+            return "No track to take up here: the engine shed keeps its own."
+        return "No track to take up here."
 
     def build_station(self, cell: Cell, ends: tuple[int, int] | None = None) -> Outcome:
         quote = self.station_quote(cell)
@@ -311,20 +324,21 @@ class Game:
         """How new track bridges with this kind of bridge picked, None for the cheapest open."""
         return routes.Bridging(bridge, self.railway.bridges_open)
 
-    def bulldoze(self, cell: Cell) -> Outcome:
+    def bulldoze(self, cell: Cell, only: BulldozeFilter = BulldozeFilter.EVERYTHING) -> Outcome:
         finances = self.finances
-        quote = self.clearing_quote(cell)
+        quote = self.clearing_quote(cell, only)
         price = quote.price
         if price is None:
-            return Outcome("Nothing here can be cleared.")
+            return Outcome(quote.problem)
         if short := finances.short_of(price, "Clearing this"):
             return Outcome(short)
         stations = set(self.railway.stations())
-        changed = bulldoze(self.growth, cell)
+        changed = bulldoze(self.growth, cell, only)
         self.railway.drop_stops(stations - set(self.railway.stations()))
         finances.spend(price, "demolition")
         angered = self._angered(quote, "taken down")
-        return Outcome(f"Cleared for {dollars(price)}.{angered}", changed, ok=True)
+        what = "Track taken up" if only == BulldozeFilter.TRACKS else "Cleared"
+        return Outcome(f"{what} for {dollars(price)}.{angered}", changed, ok=True)
 
     def add_platform(
         self, station: Cell, cell: Cell, ends: tuple[int, int] | None = None

@@ -1399,7 +1399,7 @@ are our own.
 | JNR KiHa 40 | regional | 1977 | farming supply level 28 | diesel | 95 km/h | 2 s | 3 | $63,000 | $16.00 | 100 cells | [JNR KiHa 40, 1977](https://en.wikipedia.org/wiki/KiHa_40) |
 | DB Class 103 | general | 1970 | copper and rubber supply level 28 | electric | 200 km/h | 4.5 s | 7 | $212,000 | $10.10 | - | [DB Class 103, 1970](https://en.wikipedia.org/wiki/DB_Class_103) |
 | BR InterCity 125 | express | 1976 | passengers supply level 28 | diesel | 200 km/h | 5 s | 7 + dining car | $314,000 | $33.00 | 140 cells | [InterCity 125, 1976](https://en.wikipedia.org/wiki/InterCity_125) |
-| Dongfeng DF7 | light | 1982 | farming supply level 29 | diesel | 100 km/h | 2 s | 4 | $70,000 | $35.00 | 120 cells | [China Railways DF7, 1982](https://en.wikipedia.org/wiki/China_Railways_DF7) |
+| Dongfeng DF7 | light | 1982 | farming supply level 29 | diesel | 100 km/h | 2 s | 4 | $70,000 | $35.00 | 120 cells | [China Railways DF7, 1982](https://en.wikipedia.org/wiki/List_of_locomotives_in_China) |
 | DB Class 101 | general | 1996 | copper and rubber supply level 29 | electric | 220 km/h | 4 s | 8 | $275,000 | $8.90 | - | [DB Class 101, 1996](https://en.wikipedia.org/wiki/DB_Class_101) |
 | SNCF TGV Sud-Est | express | 1981 | passengers supply level 29 | electric | 270 km/h | 6 s | 8 + dining car | $468,000 | $19.30 | - | [SNCF TGV Sud-Est, 1981](https://en.wikipedia.org/wiki/SNCF_TGV_Sud-Est) |
 | GE AC6000CW | heavy freight | 1995 | oil and fuel supply level 30 | diesel | 120 km/h | 25 s | 9 | $375,000 | $65.00 | 160 cells | [GE AC6000CW, 1995](https://en.wikipedia.org/wiki/GE_AC6000CW) |
@@ -1414,6 +1414,101 @@ are our own.
 | Shinkansen N700 | express | 2007 | passengers supply level 32 | electric | 300 km/h | 4 s | 9 + dining car | $574,000 | $23.70 | - | [N700 Series Shinkansen, 2007](https://en.wikipedia.org/wiki/N700_Series_Shinkansen) |
 | EMD SD70ACe-T4 | heavy freight | 2016 | oil and fuel supply level 33 | diesel | 113 km/h | 22 s | 10 | $412,000 | $52.00 | 200 cells | [EMD SD70ACe-T4, 2016](https://en.wikipedia.org/wiki/EMD_SD70_series) |
 | Shenhua 24 | heavy freight | 2020 | copper and rubber supply level 33 | electric | 120 km/h | 12 s | 14 | $575,000 | $52.00 | - | [Shen 24, 2020](https://en.wikipedia.org/wiki/List_of_most_powerful_locomotives) |
+<!-- end table -->
+
+What each engine was and what it was known for, as the Buy screen tells it under its figures and the
+help beside them (`railroads.ui.engine_guide`, with what each kind of engine and each fuel is for):
+
+<!-- table: engine stories -->
+
+**Pioneer**
+
+- **Penydarren steam wagon**, 1804: Richard Trevithick's engine pulled the first train ever moved by steam on rails, at the Penydarren ironworks in Wales on 21 February 1804. It drew ten tons of iron and 70 men, but it was so heavy that it broke the brittle cast iron rails.
+- **Catch Me Who Can**, 1808: Trevithick's last railway engine ran round a circle of track in London in 1808, and anyone who paid could ride behind it: the first passengers to buy a ride on a steam train. The rails broke under it, and the show soon closed.
+- **Salamanca**, 1812: The first steam engine to pay its way, built by Matthew Murray for the Middleton coal railway in Leeds. It pulls itself along by a cogwheel on a toothed rail, as few then trusted smooth wheels to grip, and it was the first with two cylinders.
+- **Puffing Billy**, 1813: Built for the Wylam colliery near Newcastle, it took coal down to the river for almost 50 years and showed that smooth wheels grip smooth rails. It is the oldest steam locomotive still in existence.
+- **Locomotion**, 1825: George and Robert Stephenson's engine pulled the opening train of the Stockton and Darlington in 1825, the first steam train to carry passengers on a public railway. Rods join its wheels, so that they slip less.
+- **Rocket**, 1829: It won the Rainhill Trials of 1829, held to choose the engines of the Liverpool and Manchester Railway. Its boiler full of small tubes made far more steam than any before, and nearly every steam engine after it was built that way.
+- **Lion**, 1838: Built in Leeds for the goods trains of the Liverpool and Manchester Railway. When its days on the line were over it pumped water at the Liverpool docks until the 1920s, and in 1953 it starred in the film The Titfield Thunderbolt.
+
+**Light**
+
+- **Novelty**, 1829: The crowd's favourite at the Rainhill Trials of 1829: light, pretty and the fastest there, until it broke down and left the prize to the Rocket. It carries its own water and coke, so it counts as the first tank engine.
+- **Furness Coppernob**, 1846: Named after the great copper dome over its firebox, it hauled iron ore and slate on the Furness Railway for over 50 years. Splinters of a bomb that fell on Barrow station in 1941 left holes in the copper that are still there.
+- **Metropolitan A Class**, 1864: It worked the first underground railway in the world, in London. In the tunnels it turned its used steam back into water in the side tanks instead of blowing it up the chimney, to keep the air a little clearer.
+- **Prussian T 3**, 1882: A small, simple tank engine for German branch lines and yards. More than 1,500 were built from 1882 on, and many went on to work for factories: the last was withdrawn in Poland in 1988.
+- **LB&SCR E2**, 1913: Ten were built in Brighton from 1913 to move goods wagons and empty carriages about. They were strong for their size but carried little water, so they kept to short trips. The sky blue is ours: the real ones were never painted so.
+- **GWR 5700 Pannier**, 1929: The Great Western's maid of all work: 863 were built from 1929 to 1950 for yards, branch lines and local passenger trains. Its water hangs in two flat tanks either side of the boiler, like a donkey's panniers.
+- **GE 44-tonner**, 1940: It weighs 44 tons for a reason: from 45 tons on, American railroads had to put a second man in the cab. With one driver and no fire to look after it was cheap to keep, just right for small yards and short lines.
+- **BR Class 08**, 1952: Britain's standard yard engine: almost a thousand were built from 1952, and around a hundred still work today. It is slow but very strong for its size, made to start heavy trains and stop them again all day long.
+- **PKP SM42**, 1963: Poland's best known yard engine, built by Fablok in Chrzanów for 30 years from 1963. Railwaymen call it Stonka, the potato beetle. It sorts wagons, runs short goods trains and is still met all over the country.
+- **JNR DE10**, 1966: Japan's diesel for yards and branch lines: 708 were built from 1966. Five axles spread its weight over light track, and it passes its power to the wheels through oil instead of electric motors.
+- **EMD MP15**, 1974: Its name says what it is: MP for multi purpose, 15 for 1,500 horsepower. General Motors built it to sort wagons in American yards and then take them down the line itself, steadily enough for the open road.
+- **Dongfeng DF7**, 1982: A six-axle diesel from Beijing, built from 1982 for the big Chinese yards and for heavy trains between them. Dongfeng, the name of China's diesels, means the east wind.
+- **Newag 6Dg**, 2010: An old SM42 made new by Newag in Nowy Sącz: the frame stayed, the rest is modern. A cleaner engine, a low nose to see over and a computer in charge, and the driver can even run it by remote control from the ground.
+
+**Regional**
+
+- **GWR steam railmotor**, 1903: A small steam engine and a carriage in one body. It could be driven from either end, so it needed no turning at the end of a branch, and it stopped at tiny halts to win back the people the new trams had taken.
+- **Pacific Electric Red Car**, 1902: Red cars like this ran all over Los Angeles on the Pacific Electric, in the 1920s the largest electric railway in the world. The line to Long Beach opened in 1902, and whole towns grew up along the tracks.
+- **GWR AEC railcar**, 1940: The Great Western's streamlined diesel railcars were nicknamed Flying Bananas. They served quiet lines a steam train was too dear for, with engines much like those of London's buses. This is No. 22, built in 1940.
+- **Berlin S-Bahn ET 167**, 1938: A two-car electric train of the Berlin S-Bahn, built from 1938 and quick away from its many stops. These trains outlived the war and the divided city: the last were retired in 2003.
+- **Budd RDC**, 1949: A railcar of stainless steel with its diesels under the floor. It let North American railroads keep running lines too quiet for a whole train, and several coupled together are driven from the front one. 398 were built.
+- **Uerdingen Railbus VT 98**, 1955: The red railbus that kept the branch lines of West Germany open. It is light as a bus and cheap to run, so it paid where steam trains no longer did. With its sister types, some 3,300 cars were built.
+- **PKP EN57**, 1961: The train every Pole has ridden. Pafawag in Wrocław built over 1,400 of these three-car electric sets in more than 30 years, for city suburbs and long trips alike, and rebuilt ones still run.
+- **JNR KiHa 40**, 1977: The diesel railcar of the Japanese countryside, 888 of them built from 1977. It is heavy and sturdy enough for the snows of the north, and it ran for over 40 years on lines with only a few passengers a day.
+- **Alstom Coradia LINT**, 1999: A light diesel for country lines, built in Germany, with low floors to step straight in from the platform. Its name is short for the German for light innovative local railcar.
+- **Stadler FLIRT**, 2004: A light, fast electric from Switzerland, quick away from every stop. FLIRT stands for Fast Light Innovative Regional Train, and railways in more than 20 countries have bought it, the Polish ones among them.
+- **Newag Impuls**, 2012: Newag's electric train from Nowy Sącz, built from 2012 and now at work in most of Poland. On trial one ran at over 220 km/h, the fastest any Polish train has gone.
+
+**General**
+
+- **Stephenson Planet**, 1830: Robert Stephenson's next step after the Rocket: the cylinders moved to the front, under the smokebox, and the driving wheels to the back. It ran better and lasted longer, and engines were built to its plan for years.
+- **The General**, 1855: The engine with eight wheels and a wood fire that opened up America. In 1862 Union raiders stole the General in Georgia, and its conductor chased them for 87 miles, at first on foot, until it ran out of wood and water.
+- **Sierra Railway No. 3**, 1891: Built in 1891 and bought by a short line in the hills of California, it became the most filmed locomotive in the world. High Noon and Back to the Future Part III are two of its films.
+- **LNER Flying Scotsman**, 1923: Nigel Gresley's express engine for the line from London to Edinburgh, which it ran without a stop in 1928. In 1934 it became the first steam engine officially timed at 100 miles an hour.
+- **SBB Ae 3/6 II**, 1921: Switzerland has rivers and no coal, so it put up wires early. This engine's motors were too big to fit between the wheels, so they stand up in its body and turn them through rods, like a steam engine's.
+- **PRR P5a Modified**, 1935: The Pennsylvania Railroad's electric for any train. After a crash at a level crossing killed a driver, the last ones got a cab in the middle, safe behind a long nose: that is what Modified means.
+- **SNCF 141 R**, 1945: France came out of the war short of engines, and factories in America and Canada built it 1,340 of these. Seventeen went down with their ship in a storm; the rest pulled everything, everywhere, until the end of French steam.
+- **EMD F7**, 1949: The round-nosed diesel that took over from steam across America. General Motors sold it for freight, but it pulled famous passenger trains just as well, and thousands were built in less than five years.
+- **PKP EU07**, 1965: The workhorse of Poland's electric lines, grown from a British design and built at home from 1965. It takes passenger trains and freight alike, and after 60 years it is still seen every day.
+- **PKP SU46**, 1974: A Polish diesel from Cegielski in Poznań for the main lines without wires, at home with passengers and freight. Where older diesels carried a boiler for it, this one heats its coaches with electricity. Only 54 were built.
+- **GE E60**, 1972: General Electric built it for a coal railway in Arizona and then for Amtrak, to take over from the GG1. It was very strong, but it ran badly at high speed and was never let go as fast as planned.
+- **DB Class 103**, 1970: The flagship of West Germany's railways, red and cream and shaped for speed. From 1970 it led the best expresses at 200 km/h, and for 30 years no engine stood for fast trains the way it did.
+- **DB Class 101**, 1996: It took over Germany's Intercity trains from the Class 103: 145 were built from 1996 to 1999. Its modern motors pull harder and need less care, and when it brakes it sends power back into the wires.
+- **Siemens Eurorunner**, 2002: Siemens' diesel for the lines without wires. Austria bought the first hundred and calls it Hercules; Lithuania runs a longer one with six axles.
+- **PKP EU44 Husarz**, 2008: A Siemens EuroSprinter bought to take Polish expresses to Berlin, where the wires carry another current. In Poland it is the Husarz, the winged hussar. In 2006 a sister engine reached 357 km/h, a world record for a locomotive.
+
+**Heavy freight**
+
+- **LNWR DX Goods**, 1858: John Ramsbottom's plain goods engine for the London and North Western. 943 were built, more than of any other steam engine in Britain, all from the same parts, so that mending them was quick.
+- **V&T No. 13 Empire**, 1873: It worked the Virginia and Truckee in Nevada, the line that brought down the silver of the Comstock mines. It burns wood and shines with paint and brass, as engines did then, and stands today in a museum in Sacramento.
+- **Lehigh Valley Consolidation**, 1866: The first engine of its kind, with eight driving wheels to take coal over the hills of Pennsylvania. It was named after the merger of two railways in 1866, and became the pattern for the freight engines of all America.
+- **B&O Old Maud**, 1904: America's first Mallet: two engines under one long boiler, jointed so that they follow the curves. In 1904 nothing was stronger. It pushed trains over the mountains of the Baltimore and Ohio, and its crews named it after a stubborn mule in the comics.
+- **PKP Ty2**, 1942: A German war engine, made simple so that it could be built fast: more than 6,000 were. After the war over a thousand stayed in Poland as the Ty2, and they hauled its freight into the 1980s.
+- **Union Pacific Big Boy**, 1941: 25 of them were built to take freight over the mountains of Wyoming and Utah without a helper. Engine and tender are 40 metres long and weigh over 500 tonnes. One, No. 4014, has run again since 2019.
+- **EMD SD24**, 1958: The first diesel from General Motors with a turbocharger as standard. The thin air of the mountains takes nothing from its 2,400 horsepower. This one wears the red of the Burlington.
+- **Union Pacific GTEL**, 1958: A jet engine's cousin on rails: a gas turbine of 8,500 horsepower, burning oil too thick for a diesel. It was the strongest engine of its day, and so loud that it was called the Big Blow. When its fuel grew dear, it was gone.
+- **PKP ET22**, 1969: Poland's great freight engine: nearly 1,200 were built in Wrocław from 1969 to 1989. Railwaymen call it Byk, the bull. Coal trains are its trade, but it has pulled passengers too.
+- **Union Pacific Centennial**, 1969: The strongest diesel ever built on one frame: two engines, 6,600 horsepower and 30 metres long. It is named for the hundredth birthday, in 1969, of the first railway across America.
+- **GE AC6000CW**, 1995: 6,000 horsepower from a single diesel, among the strongest there are. In Australia in 2001 eight of them moved the longest and heaviest train ever run: 7.3 km of iron ore wagons weighing almost 100,000 tonnes.
+- **LKAB IORE**, 2000: Two halves that work as one. They bring iron ore from Kiruna in the far north of Sweden to the port of Narvik, 68 wagons and 8,600 tonnes at a time. Running loaded downhill, they make power as they brake.
+- **EMD SD70ACe-T4**, 2016: General Motors' old locomotive works built it to meet America's strictest rules on exhaust. For that it got a new kind of engine, after more than 70 years of building on the one before.
+- **Shenhua 24**, 2020: Six sections and 24 axles, built in China in 2020: the most powerful electric locomotive in the world. It takes coal trains of 10,000 tonnes through the hills on its own.
+
+**Express**
+
+- **GNR Stirling Single**, 1870: One pair of driving wheels over two metres tall sends Patrick Stirling's engine down the line from London to York. Its kind ran in the races to the north of 1888 and 1895, when railways fought over the fastest train to Scotland.
+- **GCR Class 8B**, 1903: John Robinson's express engine for the Great Central, and one of the most handsome of its day. Its crews called it the Jersey Lily, after the actress Lillie Langtry.
+- **LNER A4**, 1935: Nigel Gresley's streamlined engine for the fast trains from London to the north. In 1938 one of the class, Mallard, reached 126 miles an hour, and no steam engine has ever been faster.
+- **PRR GG1**, 1935: The Pennsylvania Railroad's electric for the line from New York to Washington, in a smooth welded shell that Raymond Loewy had a hand in. 139 were built, and they worked for almost 50 years.
+- **EMD E8**, 1949: General Motors' passenger diesel, with two engines behind its long nose, so that one could bring the train home. It led the silver streamliners of the 1950s; this one wears the red and silver of the Santa Fe.
+- **Shinkansen 0 Series**, 1964: The first bullet train. It opened the new line from Tokyo to Osaka in October 1964, days before the Olympics, and cut the trip from more than six hours to four. No train before it ran so fast every day.
+- **BR InterCity 125**, 1976: A power car at each end and coaches between, and no wires needed. Britain built it to tide it over until something better came; it ran for over 40 years and set the record for diesels, nearly 240 km/h.
+- **SNCF TGV Sud-Est**, 1981: France's first high speed train, from Paris to Lyon in 1981. Neighbouring coaches share a bogie, which keeps it steady. Before it carried a passenger, one ran at 380 km/h, a world record.
+- **Transrapid Shanghai**, 2004: Magnets hold it about a centimetre off its guideway and pull it along, with no wheel touching anything. Its one line in daily service links Shanghai with its airport, 30 km in under eight minutes.
+- **Shinkansen N700**, 2007: It leans a little into the curves, so it hardly slows for them, and gets up to speed faster than any bullet train before it. Now and then a pink 500 Series comes in its place.
+
 <!-- end table -->
 
 Electric engines run only on electrified track, and the maglev only on a maglev guideway, which can
@@ -1605,7 +1700,9 @@ every year divisible by 5, to W − ceil(log2(1 + W)): three buildings moved lea
 next cooling. The player is told when it cools, and the reports show W, what moving a building
 costs and when it cools next. The bulldozer clears a whole cell, buildings at ten times those
 prices, so clearing farms is no cheap way to steer where food goes, track
-for a quarter of what it cost to lay and a station for $5,000, buildings the player owns too. A station can be
+for a quarter of what it cost to lay and a station for $5,000, buildings the player owns too. Set to
+Tracks only, it takes up just the player's track in the cell, bridges and flyovers too, for that
+quarter and no anger, and leaves everything else standing. A station can be
 moved from its window: it costs a new station and clearing the new cell, its trains, name and
 goods go with it, and it starts again at level 1 with no extra storage. For track,
 click where it starts and then where it goes; while choosing where it goes, the planned track shows
