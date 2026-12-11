@@ -8,6 +8,7 @@ from railroads.sim.goods import Good
 from railroads.sim.grids import HexGrid
 from railroads.sim.trains import ENGINE_LENGTHS, GENERATIONS, Car, Power, Train
 from railroads.sim.trains import ENGINES as ROSTER
+from railroads.ui.pixel import trains
 from railroads.ui.pixel.models import RGB, Model
 from railroads.ui.pixel.projection import PixelProjection
 from railroads.ui.pixel.train_layer import (
@@ -21,15 +22,16 @@ from railroads.ui.pixel.trains import (
     AHEAD,
     CARS,
     COACH_KINDS,
+    DRAWN_AT,
     ENGINES,
     MODELS,
+    Drawings,
     EngineModel,
+    FinePainter,
     Look,
     _area,
     _patched,
     engine_look,
-    fine_pictures,
-    page_of,
     train_sprites,
     turned,
 )
@@ -481,18 +483,21 @@ def test_a_painted_shape_is_cut_up_whole_with_the_last_patch_on_top() -> None:
     assert areas == pytest.approx({white: 0.65, red: 0.27, blue: 0.08})
 
 
-def test_an_engine_pictured_from_looks_drawn_already_is_the_same_picture() -> None:
+def test_an_engine_drawn_elsewhere_is_pictured_from_that_drawing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     projection = PixelProjection.of(HexGrid(rows=10, cols=10, km_per_cell=2.0), 0.0, 1.0)
     sprites = train_sprites(sheet_key())
-    key = tuple(float(v) for v in projection.matrix.ravel())
     index = turned(shown_heading(projection.matrix))
-    drawn = {}
-    for look in engine_looks("pacific"):
-        pixels, spots = page_of(fine_pictures(key, look, 2), 512)
-        x, y, w, h, *anchor = spots[index]
-        drawn[look] = (pixels[y : y + h, x : x + w], tuple(anchor))
+    painters = [FinePainter(sheet_key(), look, DRAWN_AT) for look in engine_looks("pacific")]
+    drawings = [painter.drawing(index) for painter in painters]
+    expected = engine_picture(sprites, projection.matrix, "pacific", 4)
+    monkeypatch.setattr(trains, "DRAWINGS", Drawings())
+    monkeypatch.setattr(trains, "_picture", None)
+    for painter, drawing in zip(painters, drawings, strict=True):
+        painter.keep(index, drawing)
 
-    from_drawn = engine_picture(sprites, projection.matrix, "pacific", 2, drawn=drawn)
+    pictured = engine_picture(sprites, projection.matrix, "pacific", 4)
 
-    assert len(drawn) == 2
-    assert np.array_equal(from_drawn, engine_picture(sprites, projection.matrix, "pacific", 2))
+    assert len(painters) == 2
+    assert np.array_equal(pictured, expected)

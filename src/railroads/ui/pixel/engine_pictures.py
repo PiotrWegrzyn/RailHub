@@ -1,8 +1,8 @@
 """Engines' pictures for the windows, as the map draws them (train_layer.engine_picture), each a
-texture kept once made. Making an engine's first one builds its model, which holds up a frame, so in
-the browser the page's workers draw the engines the player can buy or runs while the game goes on, one
-look at a time, and a window opened then only shrinks them to the sizes it shows; one not drawn yet
-is drawn at once."""
+texture kept once made. Making an engine's first one builds its model, which holds up a frame, so
+in the browser the page's workers draw the engines the player can buy or runs while the game goes
+on, one look at a time, and a window opened then only shrinks them to the sizes it shows; one not
+drawn yet is drawn at once."""
 
 import pickle
 from collections.abc import Callable, Iterable

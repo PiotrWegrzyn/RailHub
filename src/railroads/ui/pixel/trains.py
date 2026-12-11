@@ -21,7 +21,7 @@ from collections.abc import Callable, Hashable, Iterable, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from enum import Enum
-from functools import cache, cached_property
+from functools import cache, cached_property, lru_cache
 from typing import Self
 
 import numpy as np
@@ -79,8 +79,10 @@ DETAIL = 2
 # painted, to be averaged down to that.
 DRAWN_AT = 24
 PAINTED_FINER = 2
-# How many bytes of drawings, packed, are kept before those not shown lately are let go.
+# How many bytes of drawings, packed, are kept before those not shown lately are let go, and of
+# how many looks drawn lately the faces are kept, as a look is drawn a page of headings at a time.
 DRAWINGS_BUDGET = 32 * 1024 * 1024
+FACES_KEPT = 12
 
 BLACK_IRON: RGB = (48, 48, 54)
 SMOKEBOX: RGB = (72, 72, 80)
@@ -51126,10 +51128,13 @@ class _Faces:
         faces = [face for face in model.faces if face.drawn(fine, finest=fine)]
         counts = corner_counts(faces)
         groups = corner_groups(counts)
-        shaded = {
-            color: [shade(color, level) for level in SHADES]
-            for color in ({face.color for face in faces} if not fine else ())
-        }
+        shades: list[list[RGB]] = []
+        if not fine:
+            shaded = {
+                color: [shade(color, level) for level in SHADES]
+                for color in {face.color for face in faces}
+            }
+            shades = [shaded[face.color] for face in faces]
         corners = np.array([c for face in faces for c in face.corners], dtype=np.float64)
         normals = np.array([face.normal for face in faces], dtype=np.float64)
         made = cls(
@@ -51138,7 +51143,7 @@ class _Faces:
             corners=corners,
             counts=counts,
             starts=[0, *np.cumsum(counts).tolist()],
-            shades=[shaded[face.color] for face in faces] if not fine else [],
+            shades=shades,
             groups=groups,
             decals=decals(faces) if fine else [],
         )
@@ -51184,9 +51189,9 @@ def _picture(faces: _Faces, sight: _Sight, heading: float, mode: str = "RGBA") -
     left, top, width, height = sight.frame(xs[on], ys[on])
     image = Image.new(mode, (width, height), (0, 0, 0, 0))
     paint = ImageDraw.Draw(image)
-    spots = np.empty(2 * len(xs))
-    spots[::2], spots[1::2] = xs - left, ys - top
-    outlines = spots.tolist()
+    points = np.empty(2 * len(xs))
+    points[::2], points[1::2] = xs - left, ys - top
+    flat = points.tolist()
     if faces.colors is not None and faces.lows is not None and faces.polish is not None:
         shine = _along(normals, sight.shine)
         mirror = 2 * _along(normals, sight.view) * normals[2] - sight.view[2]
@@ -51202,7 +51207,7 @@ def _picture(faces: _Faces, sight: _Sight, heading: float, mode: str = "RGBA") -
     else:
         colors = [(*faces.shades[f][levels[f]], 255) for f in order]
     for f, color in zip(order, colors, strict=True):
-        paint.polygon(outlines[2 * faces.starts[f] : 2 * faces.starts[f + 1]], fill=color)
+        paint.polygon(flat[2 * faces.starts[f] : 2 * faces.starts[f + 1]], fill=color)
     return Sprite(image, (-left, -top))
 
 
@@ -51250,8 +51255,9 @@ class Drawings:
 
     def keep(self, key: Hashable, drawing: Sprite) -> None:
         packed = zlib.compress(drawing.image.tobytes(), 1)
+        before, _, _ = self._packed.pop(key, (b"", (0, 0), (0, 0)))
         self._packed[key] = (packed, drawing.image.size, drawing.anchor)
-        self.held += len(packed)
+        self.held += len(packed) - len(before)
         while self.held > DRAWINGS_BUDGET:
             _, (let_go, _, _) = self._packed.popitem(last=False)
             self.held -= len(let_go)
@@ -51265,7 +51271,7 @@ class FinePainter:
     details and an outline about half as wide as the sheet's blown up, one heading at a time: for
     the close zooms and the windows, whose pictures would otherwise be the sheet's blown up. Each
     is shrunk from a drawing DRAWN_AT, or finer for a finer picture, which is kept for the others
-    (DRAWINGS). Its model and faces are made once, when the first one not kept is drawn."""
+    (DRAWINGS)."""
 
     def __init__(
         self, matrix_key: tuple[float, float, float, float], look: object, times: int
@@ -51282,10 +51288,6 @@ class FinePainter:
         sight = _Sight.of(matrix, DETAIL * SCALE * self._drawn_at * PAINTED_FINER)
         return replace(sight, pad=0, edge=1)
 
-    @cached_property
-    def _faces(self) -> _Faces:
-        return _Faces.of(self._make(), fine=True)
-
     def picture(self, index: float) -> Sprite:
         """The look running heading `index` of HEADINGS, or between two of them."""
         return _ringed(_shrunk(self.drawing(index), self._smaller), self._outline)
@@ -51297,7 +51299,8 @@ class FinePainter:
         if kept is not None:
             return kept
         heading = 2 * math.pi * index / HEADINGS
-        drawing = _shrunk(_picture(self._faces, self._sight, heading, "RGBa"), PAINTED_FINER)
+        painted = _picture(_fine_faces(self._make), self._sight, heading, "RGBa")
+        drawing = _shrunk(painted, PAINTED_FINER)
         self.keep(index, drawing)
         return drawing
 
@@ -51307,6 +51310,12 @@ class FinePainter:
 
     def _key(self, index: float) -> Hashable:
         return self._matrix_key, self._make, self._drawn_at, index
+
+
+@lru_cache(maxsize=FACES_KEPT)
+def _fine_faces(make: Callable[[], Model]) -> _Faces:
+    """The faces of the model a look is made by, with all its fine details."""
+    return _Faces.of(make(), fine=True)
 
 
 def _shrunk(drawing: Sprite, by: float) -> Sprite:
@@ -51341,12 +51350,12 @@ def _ringed(drawing: Sprite, width: int) -> Sprite:
     inside, margin = np.asarray(drawing.image), width + 1
     pixels = np.pad(inside, ((margin, margin), (margin, margin), (0, 0)))
     solid = pixels[..., 3]
-    ring = np.minimum(_grown(RING_ROUND[solid], width), 255 - solid)
+    ring = np.minimum(_swollen(RING_ROUND[solid], width), 255 - solid)
     image = Image.fromarray(pixels + RING_COLORS[ring], "RGBa").convert("RGBA")
     return Sprite(image, (drawing.anchor[0] + margin, drawing.anchor[1] + margin))
 
 
-def _grown(solid: npt.NDArray[np.uint8], width: int) -> npt.NDArray[np.uint8]:
+def _swollen(solid: npt.NDArray[np.uint8], width: int) -> npt.NDArray[np.uint8]:
     """Each pixel as solid as the most solid of those up to `width` steps from it, across and up or
     down, where the margins all round are clear and wider than that: those up to one step less
     along both diagonals, found by doubling, then those a step each way."""

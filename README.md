@@ -269,7 +269,8 @@ the map as one smooth picture; the six closest show it as pixel art, at 1, 2, 3,
 screen pixels per art pixel. The ground under it is blended between its pixels and laid with a
 lit texture of grass and earth (`railroads.ui.pixel.ground_texture`), fields and woods too, so it
 reads as one surface at every zoom, while buildings stay pixel art. The closest is there for the
-trains: up close each engine and car is drawn from its 3D model as fine as the screen.
+trains: up close and in the windows each engine and car is drawn from its 3D model once, large,
+and shrunk by averaging to as fine as the screen (`railroads.ui.pixel.trains.FinePainter`).
 
 - `railroads.ui.biomes`: every cell is a biome picked from terrain, relief, temperature and
   vegetation. Water is always water, mountains are grey rock or snow, hot and barren is desert,
