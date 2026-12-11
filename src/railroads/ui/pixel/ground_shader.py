@@ -13,14 +13,15 @@ texture the size of the map on screen, every art pixel a crisp square, which the
 any picture under the chunks (railroads.ui.pixel.layer). A picture is drawn again only when the
 view, the cells or the bed graded for track change.
 
-The woods, and the shade trees cast on the grass, are drawn here too, a chunk at a time as its
-texture is made (GroundShader.lay_surfaces): where woods cover each art pixel round the chunk
-(WOODS), how far crowns reach round them (EDGES), then the crowns, the floor between them, trunks
-and shadows the way railroads.ui.pixel.ground paints them (Ground.canopy), finely where an art
-pixel covers several of the chunk's pixels (CANOPY), with fields and yards, and last all of it
-raised with the ground and with its texture into the chunk's texture (DRESS), over which
-railroads.ui.pixel.stand_shader stands the track and everything standing on the ground. The crowns
-differ from the CPU's only by the grain of that texture, as the ground does. Where the CPU works
+What lies on the ground is drawn here too, a chunk at a time as its texture is made
+(GroundShader.lay_surfaces): where woods cover each art pixel round the chunk (WOODS) and how much
+of the ground round it (EDGES), then the floor of the woods, the shade trees standing alone cast on
+the grass and the ground round buildings the way railroads.ui.pixel.ground paints them (SURFACES),
+and last all of it raised with the ground and with its texture into the chunk's texture, with the
+fields, groves and roads worked out at every pixel of it (DRESS), over which
+railroads.ui.pixel.stand_shader stands the track and everything standing on the ground, the trees
+of the woods among it. It differs from the CPU's only by the grain of that texture, as the ground
+does. Where the CPU works
 out a chunk's raised ground finely, that is blown up into the chunk's texture instead
 (GroundShader.blow_up_onto).
 
@@ -59,13 +60,14 @@ from railroads.ui.pixel.ground_glsl import (
     TREE_SHADE_REACH,
     VERTEX,
     WOODS_MARGIN,
-    canopy_source,
     dress_source,
     edges_source,
     fill_names,
     fragment_source,
     raise_source,
     relief_source,
+    shown_source,
+    surfaces_source,
     tint_source,
     woods_source,
 )
@@ -74,10 +76,13 @@ from railroads.ui.pixel.projection import CHUNK, PixelProjection
 from railroads.ui.pixel.relief import Heights
 from railroads.ui.pixel.sheet import FINEST
 
-# The finest the woods, fields and yards are worked out, in pixels to an art pixel: as fine as
-# close views draw their chunks (railroads.ui.pixel.world.CLOSE), so up close crowns keep their
-# clumps of leaves and branches rather than blur as they are blown up to the screen.
+# The finest the floor of the woods and yards, and where fields and roads lie, are worked out, in
+# pixels to an art pixel: as fine as close views draw their chunks (railroads.ui.pixel.world.CLOSE).
 SURFACES_FINEST = FINEST
+
+GL_ONE = 1
+GL_SRC_ALPHA = 0x0302
+GL_ONE_MINUS_SRC_ALPHA = 0x0303
 
 
 def cell_info(
@@ -158,13 +163,15 @@ def screen_of(
 @dataclass(frozen=True)
 class ChunkInputs:
     """What the ground shader worked out for a chunk that what stands on it reads: where the
-    chunk starts, its raised ground (RELIEF) and where its first art pixel lies, whether each art
-    pixel lies on the map (WOODS, its third channel) and where its first lies, and the metres
-    an art pixel of lift stands for."""
+    chunk starts, its raised ground (RELIEF) and where its first art pixel lies, which of it each
+    art pixel shows (SHOWN), one more of them round the chunk, whether each art pixel lies on the
+    map (WOODS, its third channel) and where its first lies, and the metres an art pixel of lift
+    stands for."""
 
     chunk_origin: tuple[int, int]
     relief: int
     relief_origin: tuple[int, int]
+    sources: int
     wooded: int
     woods_origin: tuple[int, int]
     metres_per_pixel: float
@@ -175,11 +182,12 @@ class _Programs:
     ground: int
     relief: int
     raised: int
+    shown: int
     blow_up: int
     tint: int
     woods: int
     edges: int
-    canopy: int
+    surfaces: int
     dress: int
 
 
@@ -243,9 +251,10 @@ class GroundShader:
         self._yards = np.zeros((0, 4), dtype=np.float32)
         self.surfaces_version: object = None
         self._chunk_relief = RenderTarget(floats=True)
+        self._sources = RenderTarget(floats=True)
         self._wooded = RenderTarget(floats=True)
         self._edges = RenderTarget(floats=True)
-        self._canopy = RenderTarget(floats=True)
+        self._surfaces = RenderTarget(floats=True)
         self._groves = RenderTarget(floats=True)
         self._chunk_plots = 0
         self._chunk_roads = 0
@@ -281,11 +290,12 @@ class GroundShader:
                 fragment_source(),
                 relief_source(),
                 raise_source(),
+                shown_source(),
                 fill_names(BLOW_UP, {}),
                 tint_source(),
                 woods_source(),
                 edges_source(),
-                canopy_source(),
+                surfaces_source(),
                 dress_source(),
             )
         ]
@@ -488,10 +498,11 @@ class GroundShader:
 
     def lay_surfaces(self, chunk: tuple[int, int], k: int) -> None:
         """Works out what lies on a chunk's ground, `k` pixels to an art pixel (no finer than
-        SURFACES_FINEST): its raised ground (RELIEF), where woods cover it (WOODS) and how far
-        round them their crowns reach (EDGES), the woods, the shade of trees, fields and yards
-        over it (CANOPY), and where its groves lie and how they are lit (CANOPY's
-        second mode), for `dress_onto` to lay and for what stands on it to read (`chunk_inputs`)."""
+        SURFACES_FINEST): its raised ground (RELIEF) and which of it each art pixel shows (SHOWN),
+        where woods cover it (WOODS) and how much of the ground round each art pixel (EDGES), the
+        floor of the woods, the shade of trees and yards over it (SURFACES), and where its
+        fields, groves and roads lie and how they are lit (SURFACES' second mode), for
+        `dress_onto` to lay and for what stands on it to read (`chunk_inputs`)."""
         drawn = min(k, SURFACES_FINEST)
         left, top = chunk[0] * CHUNK, chunk[1] * CHUNK
         rows = CHUNK + relief.MOST_LIFT + 2
@@ -500,8 +511,8 @@ class GroundShader:
         self._chunk_relief.fit(CHUNK + 2, rows + 2)
         self._wooded.fit(CHUNK + 2 * WOODS_MARGIN, rows + 2 * WOODS_MARGIN)
         self._edges.fit(*self._wooded.size)
-        self._canopy.fit(CHUNK * drawn, rows * drawn)
-        self._groves.fit(*self._canopy.size)
+        self._surfaces.fit(CHUNK * drawn, rows * drawn)
+        self._groves.fit(*self._surfaces.size)
         plane = self._plane_uniforms()
         uniforms = plane | {
             "art_origin": ("2i", relief_origin),
@@ -514,6 +525,14 @@ class GroundShader:
         }
         inputs = (self._table, self._rasters, self._beds, self._terraces)
         self._run(self._chunk_relief, self._programs.relief, uniforms, inputs)
+        self._sources.fit(CHUNK + 2, CHUNK + 2)
+        uniforms = {
+            "art_origin": ("2i", (left - 1, top - 1)),
+            "relief_origin": ("2i", relief_origin),
+            "metres_per_pixel": ("1f", (self._heights.metres_per_pixel,)),
+            "relief": ("1i", (0,)),
+        }
+        self._run(self._sources, self._programs.shown, uniforms, (self._chunk_relief.texture,))
         size = self._wooded.size
         trees = _near(self._trees, woods_origin, size, TREE_SHADE_REACH)
         mills = self._clearings
@@ -535,7 +554,7 @@ class GroundShader:
         inputs = (self._table, self._cells, self._woodland, self._rasters, *listed)
         self._run(self._wooded, self._programs.woods, uniforms, inputs)
         GL.glDeleteTextures(2, list(listed))
-        uniforms = {"fine": ("1i", (int(drawn > 1),)), "wooded": ("1i", (0,))}
+        uniforms = {"wooded": ("1i", (0,))}
         self._run(self._edges, self._programs.edges, uniforms, (self._wooded.texture,))
         chunk_size = (CHUNK, rows)
         plots = _near(self._plots, (left, top), chunk_size, PLOT_REACH)[:, 2:]
@@ -572,8 +591,9 @@ class GroundShader:
             self._woodland,
         )
         inputs = (self._cells, self._light, self._table, self._chunk_relief.texture, *textures)
-        self._run(self._canopy, self._programs.canopy, uniforms | {"mode": ("1i", (0,))}, inputs)
-        self._run(self._groves, self._programs.canopy, uniforms | {"mode": ("1i", (1,))}, inputs)
+        lay = self._programs.surfaces
+        self._run(self._surfaces, lay, uniforms | {"mode": ("1i", (0,))}, inputs)
+        self._run(self._groves, lay, uniforms | {"mode": ("1i", (1,))}, inputs)
         GL.glDeleteTextures(1, [listed])
 
     def dress_onto(
@@ -583,49 +603,55 @@ class GroundShader:
         k: int,
         times: int,
         region: Region | None = None,
+        paving: bool = False,
     ) -> None:
         """Draws what `lay_surfaces` worked out for a chunk into `target`, premultiplied by its
         alpha, raised with the ground where it rises and laid with the ground's texture finely,
-        crops out of the reach of crowns with blades, groves worked out at every pixel
-        under it: `k` pixels to an art pixel, blown up `times` times each way (DRESS); with
-        `region` only into those of its pixels."""
+        crops with blades, fields, groves and roads worked out at every pixel under it: `k`
+        pixels to an art pixel, blown up `times` times each way (DRESS); with
+        `region` only into those of its pixels. With `paving` only its paved roads, over what is
+        drawn there."""
         left, top = chunk[0] * CHUNK, chunk[1] * CHUNK
         uniforms = {
             "chunk_origin": ("2i", (left, top)),
             "k": ("1i", (k,)),
             "drawn": ("1i", (min(k, SURFACES_FINEST),)),
             "times": ("1i", (times,)),
-            "relief_origin": ("2i", (left - 1, top - 1)),
-            "metres_per_pixel": ("1f", (self._heights.metres_per_pixel,)),
+            "paving": ("1i", (int(paving),)),
+            "cells_size": ("2i", (self._shape[1], self._shape[0])),
             "woods_origin": ("2i", (left - WOODS_MARGIN, top - WOODS_MARGIN)),
             "surface": ("1i", (0,)),
-            "relief": ("1i", (1,)),
+            "sources": ("1i", (1,)),
             "edges": ("1i", (2,)),
             "groves": ("1i", (3,)),
             "plots": ("1i", (4,)),
             "table": ("1i", (5,)),
             "roads": ("1i", (6,)),
             "road_count": ("1i", (self._chunk_road_count,)),
+            "cells": ("1i", (7,)),
         } | self._plane_uniforms()
         inputs = (
-            self._canopy.texture,
-            self._chunk_relief.texture,
+            self._surfaces.texture,
+            self._sources.texture,
             self._edges.texture,
             self._groves.texture,
             self._chunk_plots,
             self._table,
             self._chunk_roads,
+            self._cells,
         )
-        self._run(target, self._programs.dress, uniforms, inputs, region)
+        self._run(target, self._programs.dress, uniforms, inputs, region, over=paving)
 
     def chunk_inputs(self, chunk: tuple[int, int]) -> ChunkInputs:
         """What `lay_surfaces` last worked out that what stands on a chunk reads: its raised
-        ground and whether each art pixel lies on the map, with where each starts."""
+        ground, which of it each art pixel shows and whether each lies on the map, with where
+        each starts."""
         left, top = chunk[0] * CHUNK, chunk[1] * CHUNK
         return ChunkInputs(
             (left, top),
             self._chunk_relief.texture,
             (left - 1, top - 1),
+            self._sources.texture,
             self._wooded.texture,
             (left - WOODS_MARGIN, top - WOODS_MARGIN),
             self._heights.metres_per_pixel,
@@ -663,19 +689,27 @@ class GroundShader:
         uniforms: dict[str, tuple[str, tuple]],
         inputs: tuple[int, ...],
         region: Region | None = None,
+        over: bool = False,
     ) -> None:
         """Draws `program` over the whole of `target`, or only `region` of it, reading `inputs`
-        from texture units 0 on."""
+        from texture units 0 on: in place of what is there, or `over` it, what it draws being
+        multiplied by its alpha."""
         saved = saved_gl_state()
         try:
             GL.glBindFramebuffer(GL.GL_FRAMEBUFFER, target.framebuffer)
             GL.glViewport(0, 0, *target.size)
-            GL.glDisable(GL.GL_BLEND)
+            if over:
+                GL.glEnable(GL.GL_BLEND)
+                GL.glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA)
+            else:
+                GL.glDisable(GL.GL_BLEND)
             cut_to(region)
             use(program, uniforms, inputs)
             GL.glBindVertexArray(self._vao)
             GL.glDrawArrays(GL.GL_TRIANGLE_STRIP, 0, 4)
         finally:
+            if over:
+                GL.glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
             restore_gl_state(saved)
 
 

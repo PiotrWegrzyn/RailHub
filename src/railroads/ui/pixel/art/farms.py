@@ -18,6 +18,7 @@ from railroads.ui.pixel.art.painter import (
     Top,
     fineness,
     shade,
+    turned_back,
 )
 from railroads.ui.pixel.art.parts import (
     DOOR,
@@ -70,7 +71,7 @@ def _ground_texture(
     left, top = at[0] + box[0], at[1] + box[1]
     py, px = np.mgrid[top : at[1] + box[3], left : at[0] + box[2]].astype(np.float32)
     x, y = (px + 0.5 - ax) / (k * METRE), (py + 0.5 - ay) / (k * METRE)
-    u, v = (x + 2 * y) / 2, (x - 2 * y) / 2
+    u, v = turned_back((x + 2 * y) / 2, (x - 2 * y) / 2)
     rgb, tufts = grounds.SURFACES[surface](u, v, seed)
     cover = np.asarray(mask.crop(box), dtype=np.float32) / 255
     if soft:
@@ -243,69 +244,6 @@ def _basket(p: Painter, x: float, y: float, load: RGB) -> None:
     )
     p.line([(x - 0.9 * h, y - 0.6 * h), (x + 0.9 * h, y - 0.6 * h)], shade(WICKER, 0.7))
     p.point(x - 0.5 * h, y - 1.75 * h, shade(load, 1.3))
-
-
-def _frond(p: Painter, x: float, y: float, reach: Point, arch: float, tone: float) -> None:
-    """A feather-shaped palm frond springing from a crown at (x, y) to its tip `reach` away,
-    bowed up `arch` in its middle, with a lit midrib and a fringe of leaflets hanging under it."""
-    lit, leaf = shade((136, 186, 82), tone), shade((56, 112, 48), tone)
-    dx, dy = reach
-
-    def at(t: float) -> Point:
-        return x + dx * t, y + dy * t - arch * math.sin(math.pi * t**0.6)
-
-    steps = 7
-    rib = [at(i / steps) for i in range(steps + 1)]
-    hang = [
-        (px - 0.25 * dx / abs(dx or 1), py + 1.5 * math.sin(math.pi * (0.15 + 0.85 * i / steps)))
-        for i, (px, py) in enumerate(rib)
-    ]
-    p.polygon(rib + hang[::-1], shade(leaf, 0.85))
-    for i in range(1, steps, 2):
-        p.line([rib[i], (hang[i + 1][0], hang[i + 1][1] + 0.4)], leaf)
-    p.line(rib, lit)
-
-
-def _palm(p: Painter, x: float, y: float, tall: float, lean: float, date: RGB) -> None:
-    """A date palm rooted at (x, y): a curving ringed trunk `tall` high leaning `lean` across at
-    its crown, a crown of arching fronds and bunches of dates hung under it."""
-    trunk = (128, 96, 62)
-
-    def spine(t: float) -> Point:
-        return x + lean * t**2, y - tall * t
-
-    steps = 8
-    core = [spine(i / steps) for i in range(steps + 1)]
-    width = [1.1 - 0.35 * i / steps for i in range(steps + 1)]
-    lit = [(cx - w, cy) for (cx, cy), w in zip(core, width, strict=True)]
-    mid = [(cx + 0.2, cy) for cx, cy in core]
-    dark = [(cx + w, cy) for (cx, cy), w in zip(core, width, strict=True)]
-    p.polygon(lit + mid[::-1], trunk)
-    p.polygon(mid + dark[::-1], shade(trunk, 0.72))
-    for i in range(1, steps * 2):
-        cx, cy = spine(i / (steps * 2))
-        w = 1.1 - 0.35 * i / (steps * 2)
-        p.line([(cx - w, cy + 0.4), (cx + w, cy - 0.3)], shade(trunk, 0.58 if i % 2 else 1.22))
-    tx, ty = spine(1)
-    for reach, arch in (((-4.5, -3), 1.8), ((4.5, -3.5), 1.8), ((0.5, -5.5), 0.6)):
-        _frond(p, tx, ty, reach, arch, 0.78)
-    stalk = (206, 164, 82)
-    for side in (-1, 1):
-        p.line([(tx, ty), (tx + 1.4 * side, ty + 1.6)], stalk)
-        bx, by = tx + 1.6 * side, ty + 2
-        p.blob(bx - 1.1, by, bx + 1.1, by + 3, shade(date, 0.8 if side > 0 else 1))
-        p.point(bx - 0.6, by + 0.6, shade(date, 1.25))
-        p.point(bx, by + 2.4, shade(date, 0.62))
-    p.blob(tx - 1.1, ty - 0.8, tx + 1.1, ty + 0.8, shade(trunk, 0.8))
-    for reach, arch in (
-        ((-6.5, 3), 2.8),
-        ((6.5, 2.5), 2.8),
-        ((-6, -1), 2.6),
-        ((6, -1.5), 2.6),
-        ((-2.5, 4.5), 1.8),
-        ((3, 4.5), 1.8),
-    ):
-        _frond(p, tx, ty, reach, arch, 1.0)
 
 
 def _boat(p: Painter, x: float, y: float, long: float, wide: float, hull: RGB, stripe: RGB) -> None:

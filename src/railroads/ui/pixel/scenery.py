@@ -5,7 +5,7 @@ mountains rise (railroads.ui.pixel.relief)."""
 import math
 import weakref
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
 from typing import Self
 
 import numpy as np
@@ -97,15 +97,18 @@ from railroads.ui.pixel.track_art import (
     station_width,
     track_spread,
 )
+from railroads.ui.pixel.woods import Trees
 
 # What grows on each biome as single trees: how many per cell (a fraction is a chance of one)
-# and which kinds, by sprite name prefix. Woods are drawn into the ground as a canopy instead
-# (railroads.ui.pixel.ground).
+# and which kinds, by sprite name prefix. The trees of the woods are worked out a chunk at a time
+# instead (railroads.ui.pixel.woods).
 TREES: dict[Biome, tuple[float, tuple[str, ...]]] = {
     Biome.GRASSLAND: (0.06, ("leafy",)),
     Biome.SAVANNA: (0.04, ("acacia",)),
     Biome.TUNDRA: (0.03, ("pine",)),
 }
+# The trees that stand alone or round a camp, by sprite name prefix.
+LONE_TREES = ("leafy", "pine", "acacia")
 
 
 ROCKS_ON = (Biome.MOUNTAIN, Biome.SNOW)
@@ -355,22 +358,27 @@ class Scenery:
     """Everything standing on the ground, sorted back to front: cell by cell, by how far the
     middle of the cell each stands in lies from the viewer, and within a cell by where it stands,
     so what stands in a cell nearer the viewer, such as a station house wider than its cell, is
-    drawn over what stands in the cells behind. For each: where it stands in art pixels, which
+    drawn over what stands in the cells behind. For each: where it stands in art pixels, which are
+    whole but for the plants of orchards and plantations (railroads.ui.pixel.groves), which
     sprite it is, how many art pixels the ground under it is lifted, whether it is drawn
     under the track, as everything lying flat on the ground and a building that cannot stand
     clear of the track are, so the track shows over it, whether it lies flat on the ground
     (lies_flat) rather than stands on it, and whether it stands behind peaks (_peaks_before), so
     it shows through raised ground in front of it as through mist where that ground would hide
     track: what lies flat where the ground showing lies further down the map than it does, and
-    what stands where it lies further down than its foot."""
+    what stands where it lies further down than its foot; what is `wild`, a tree or rocks, is
+    hidden there. The trees of the woods and of orchards and plantations stand only in the
+    scenery of a chunk (`among`)."""
 
-    x: IntArray
-    y: IntArray
+    x: IntArray | FloatArray
+    y: IntArray | FloatArray
     sprite: IntArray
     lift: IntArray
+    depth: FloatArray
     under_track: BoolGrid
     flat: BoolGrid
     behind_peaks: BoolGrid
+    wild: BoolGrid
 
     @classmethod
     def of(
@@ -582,13 +590,45 @@ class Scenery:
             py[order],
             sprite[order],
             lift[order],
+            np.round(depth, 6)[order],
             under[order],
             flat[order],
             behind[order],
+            np.isin(sprite, [*lone_trees(sheet), sheet.index("rocks")])[order],
         )
 
     def __len__(self) -> int:
         return len(self.x)
+
+    def near(self, left: int, top: int, width: int, rows: int, reach: int) -> Self:
+        """What stands within `reach` art pixels of the art pixels `width` across and `rows` down
+        from (`left`, `top`), where it shows."""
+        shown = self.y - self.lift
+        here = (self.x >= left - reach) & (self.x < left + width + reach)
+        here &= (shown >= top - reach) & (shown < top + rows + reach)
+        return type(self)(*(getattr(self, field.name)[here] for field in fields(self)))
+
+    def among(
+        self, trees: Trees, tile_map: TileMap, projection: PixelProjection, elevation: Elevation
+    ) -> Self:
+        """This with trees worked out for a chunk standing among it."""
+        if not len(trees.x):
+            return self
+        x, y = projection.to_plane(trees.level_x, trees.level_y)
+        rows, cols = tile_map.grid.cell_on_map(x, y)
+        behind = _peaks_before(tile_map, np.asarray(rows), np.asarray(cols))
+        no = np.zeros(len(trees.x), dtype=bool)
+        lift = np.rint(elevation.lift(x, y)).astype(np.int64)
+        theirs = (
+            *(trees.x, trees.y, trees.sprite, lift, np.round(trees.depth, 6)),
+            *(no, no, behind, trees.wild),
+        )
+        both = [
+            np.concatenate([getattr(self, field.name), more])
+            for field, more in zip(fields(self), theirs, strict=True)
+        ]
+        order = np.lexsort((both[0], both[1], both[4]))
+        return type(self)(*(values[order] for values in both))
 
 
 # The fence round each kind of building (railroads.ui.pixel.art.fences): each kind of home its
@@ -1503,6 +1543,11 @@ def building_picture(
         looks = sheet.variants(VARIED_SPRITES[kind])
         return sheet.laid(looks[look % len(looks)], layout)
     return sheet.laid(sheet.index(BUILDING_SPRITES[kind]), layout)
+
+
+def lone_trees(sheet: SpriteSheet) -> list[int]:
+    """The sprites of the trees that stand alone or round a camp (LONE_TREES)."""
+    return [i for kind in LONE_TREES for i in sheet.variants(kind)]
 
 
 def pictures_of(sheet: SpriteSheet, kind: BuildingKind) -> list[int]:
