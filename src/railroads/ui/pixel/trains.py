@@ -10812,7 +10812,7 @@ class Class101:
     and a door between long rails at each cab; and a grey roof of slanted panels with its grilles
     round a trough where two single-arm pantographs lie, the back one raised."""
 
-    half: float = 0.46
+    half: float = 0.555
     number: str = "101 012-3"
 
     width = 0.098
@@ -10825,23 +10825,26 @@ class Class101:
     shoulder = 0.2665
     crest = (0.036, 0.279)
     floor = 0.2645
-    cab = 0.262
-    plates = 0.2 + PAN_BASE / 3
-    joint = 0.06
-    bogie = 0.25
-    axle = 0.066
-    wheel = 0.036
-    rails = (0.2725, 0.3145)
+    cab = 0.342
+    pan = 0.2736
+    plates = pan + PAN_BASE / 3
+    joint = 0.0785
+    bogie = 0.3137
+    axle = 0.0766
+    wheel = 0.0365
+    rails = (0.3645, 0.4095)
+    # Where the walls between the middle of the engine and its cab's window are cut.
+    cuts = (joint, 0.21, cab, *rails)
     # The front from its foot to the roof: how far out, how far either side of the middle, how high.
     front = (
-        (0.434, 0.0795, 0.0895),
-        (0.4117, 0.0755, 0.178),
-        (0.382, 0.0728, 0.2285),
-        (0.356, 0.0715, 0.2575),
-        (0.344, 0.066, 0.264),
+        (0.529, 0.0795, 0.0895),
+        (0.5067, 0.0755, 0.178),
+        (0.477, 0.0728, 0.2285),
+        (0.451, 0.0715, 0.2575),
+        (0.439, 0.066, 0.264),
     )
     # Where the cut-off corner ends on the side, from the foot up: how far out, how high.
-    corner = ((0.404, 0.0895), (0.3912, 0.133), (0.3652, 0.178), (0.3405, 0.2256))
+    corner = ((0.499, 0.0895), (0.4862, 0.133), (0.4602, 0.178), (0.4355, 0.2256))
 
     @property
     def chimney(self) -> None:
@@ -10869,11 +10872,12 @@ class Class101:
         """A bogie behind the skirts, with only the lower halves of its wheels in sight, the brakes
         between them, and half of the transformer's tank in the middle."""
         c = self.bogie
-        _half_wheels(m, (c - self.axle, c + self.axle), self.wheel, 0.087, 0.0355, DB101_DARK)
+        _half_wheels(m, (c - self.axle, c + self.axle), self.wheel, 0.087, 0.036, DB101_DARK)
         with m.polished(-1.0):
-            m.box((c - 0.026, c + 0.026), (-0.084, 0.084), (0.014, 0.0335), DB101_DARK)
-            m.box((c + 0.108, c + 0.138), (-0.08, 0.08), (0.014, 0.031), DB101_DARK)
-            _boxes_along(m, (0.0, 0.1), (-0.088, 0.088), (0.016, 0.036), DB101_DARK)
+            m.box((c - 0.036, c + 0.036), (-0.084, 0.084), (0.014, 0.0335), DB101_DARK)
+            m.box((c + 0.119, c + 0.149), (-0.08, 0.08), (0.014, 0.031), DB101_DARK)
+            m.box((c - 0.146, c - 0.121), (-0.08, 0.08), (0.018, 0.031), DB101_DARK)
+            _boxes_along(m, (0.0, 0.13), (-0.088, 0.088), (0.016, 0.036), DB101_DARK)
 
     def _cab(self, m: Model) -> None:
         """The cab's shell round its front: the cut-off corners in planes from the foot up to the
@@ -10908,7 +10912,7 @@ class Class101:
                 _skin(m, roof, color, polish=-0.9)
         low = (self.cab, w - (self.floor - self.eave) / self.slant, self.floor)
         wall = [(low[0], -low[1], low[2]), low, back, (back[0], -back[1], back[2])]
-        _skin(m, wall, DB101_DARK, inside=(0.4, 0.0, 0.27))
+        _skin(m, wall, DB101_DARK, inside=(self.half, 0.0, 0.27))
 
     def _front(self, m: Model) -> None:
         """The front: its lower half with the lamps, the number, the badge between the white
@@ -10979,7 +10983,7 @@ class Class101:
         w, sill, eave = self.width, self.sill, self.eave
         # The walls run on a little past the roof's foot, so no gap shows between them.
         top = eave + 0.0006
-        near, far = self.rails
+        _, far = self.rails
         back = [(u, z) for u, z in self.corner]
         up = (sill - back[0][1]) / (back[1][1] - back[0][1])
         tip = back[0][0] + (back[1][0] - back[0][0]) * up
@@ -10989,7 +10993,7 @@ class Class101:
                 corners = [(u, side * w, z) for u, z in points]
                 m.faces.append(_weighed(Face(corners, color, (0.0, side, 0.0))))
 
-            for a, b in itertools.pairwise((self.joint, self.cab, near, far)):
+            for a, b in itertools.pairwise(self.cuts):
                 wall([(a, sill), (b, sill), (b, top), (a, top)], DB101_RED)
                 wall([(a, self.foot), (b, self.foot), (b, sill), (a, sill)], DB101_GREY)
             wall([(far, sill), (tip, sill), *back[1:], (far, eave)], DB101_RED)
@@ -11003,7 +11007,9 @@ class Class101:
             ]
             wall(heel, DB101_RED)
             with m.coarse():
-                pane = [(far + 0.005, 0.18), (0.36, 0.18), (0.338, 0.22), (far + 0.005, 0.22)]
+                (heel_at, _), (head_at, _) = self.corner[2:]
+                pane = [(far + 0.005, 0.18), (heel_at - 0.005, 0.18), (head_at - 0.002, 0.22)]
+                pane.append((far + 0.005, 0.22))
                 corners = [(u, side * (w + parts.LAYER), z) for u, z in pane]
                 m.faces.append(Face(corners, WINDOW, (0.0, side, 0.0)))
         if not keeping_fine():
@@ -11016,12 +11022,27 @@ class Class101:
         near, far = self.rails
         seam = shade(DB101_RED, 0.66)
         low, high = 0.1785, 0.2205
-        window = [(far + 0.005, low), (far + 0.005, high), (0.3395, high), (0.3628, low)]
+        # Where the cut-off corner crosses the window's sill and its top.
+        (heel, _), (head, _) = self.corner[2:]
+        window = [
+            (far + 0.005, low),
+            (far + 0.005, high),
+            (head - 0.001, high),
+            (heel - 0.0024, low),
+        ]
         pane = [(far + 0.0066, low + 0.0017), (far + 0.0066, high - 0.0017)]
-        pane += [(0.3386, high - 0.0017), (0.3465, 0.2048), (0.3465, low + 0.0017)]
-        tip = [(0.3482, low + 0.0017), (0.3482, 0.2019), (0.3598, low + 0.0017)]
-        shine = [(far + 0.0085, 0.2), (far + 0.0085, high - 0.0035), (0.332, high - 0.0035)]
-        shine.append((0.3265, 0.2))
+        pane += [
+            (head - 0.0019, high - 0.0017),
+            (head + 0.006, 0.2048),
+            (head + 0.006, low + 0.0017),
+        ]
+        tip = [
+            (head + 0.0077, low + 0.0017),
+            (head + 0.0077, 0.2019),
+            (heel - 0.0054, low + 0.0017),
+        ]
+        shine = [(far + 0.0085, 0.2), (far + 0.0085, high - 0.0035), (head - 0.0085, high - 0.0035)]
+        shine.append((head - 0.014, 0.2))
         for side in (1.0, -1.0):
             at = self.width + parts.LAYER
             for layer, (points, color) in enumerate(
@@ -11058,18 +11079,18 @@ class Class101:
                 parts.plate(m, hole, (z, z + 0.002), v + side * parts.LAYER, parts.BRIGHT)
             for u in ((near - 0.036, near - 0.0352), (far + 0.012, far + 0.0128)):
                 parts.plate(m, u, (self.foot, self.flaps), v, shade(DB101_GREY, 0.6))
-            for u0, u1 in ((self.joint, near), (near, far)):
+            for u0, u1 in itertools.pairwise(self.cuts):
                 line = (self.flaps - 0.0008, self.flaps + 0.0004)
                 parts.plate(m, (u0, u1), line, v, shade(DB101_GREY, 0.62))
             line = (self.flaps - 0.0008, self.flaps + 0.0004)
-            parts.plate(m, (far, 0.385), line, v, shade(DB101_GREY, 0.62))
-            for u in (0.133, far + 0.036):
+            parts.plate(m, (far, self.corner[0][0] - 0.019), line, v, shade(DB101_GREY, 0.62))
+            for u in (0.158, far + 0.048):
                 parts.plate(m, (u, u + 0.0125), (0.0455, 0.0655), v, shade(DB101_GREY, 0.86))
                 eye = (u + 0.0025, u + 0.01)
                 parts.plate(m, eye, (0.052, 0.0625), v + side * parts.LAYER, DB101_BLACK)
-            for u, wide, z in ((0.21, 0.012, 0.0875), (0.24, 0.009, 0.085), (0.098, 0.016, 0.0865)):
+            for u, wide, z in ((0.262, 0.012, 0.0875), (0.3, 0.009, 0.085), (0.12, 0.016, 0.0865)):
                 parts.plate(m, (u, u + wide), (z, z + 0.0016), v, shade(DB101_WHITE, 0.85))
-            parts.plate(m, (0.185, 0.197), (0.0765, 0.0885), v, DB101_BLACK)
+            parts.plate(m, (0.232, 0.244), (0.0765, 0.0885), v, DB101_BLACK)
             parts.plate(m, (far + 0.015, far + 0.0185), (0.103, 0.111), v, DB101_WHITE)
             for drop in (middle - 0.013, middle + 0.0105):
                 frame = tuple(sorted((v - side * 0.003, v)))
@@ -11115,7 +11136,7 @@ class Class101:
         band = [(-j, w, self.foot), (j, w, self.foot), (j, w, self.sill), (-j, w, self.sill)]
         m.faces.append(_weighed(Face(band, DB101_GREY, (0.0, 1.0, 0.0))))
         panels = []
-        for u0, u1 in ((-0.2539, -0.205), (0.116, 0.1644), (0.206, 0.2548)):
+        for u0, u1 in ((-0.331, -0.2675), (0.1514, 0.2143), (0.2686, 0.3322)):
             if keeping_fine():
                 frame = (u0 - 0.004, u1 + 0.004)
                 panels.append(Patch(frame, (0.2325, 0.2635), shade(DB101_ROOF, 1.08)))
@@ -11127,7 +11148,7 @@ class Class101:
         along = (-self.cab, self.cab)
         heights = (self.eave, self.shoulder)
         _laid(m, self._slope(1.0), lambda z: along, heights, DB101_ROOF, panels, -0.6, 0.06)
-        run = (-self.plates, self.plates)
+        run, step = (-self.plates, self.plates), self.plates / 9
         rise = (lean - crest) / (top - self.shoulder)
 
         def over(u: float, z: float) -> tuple[float, float, float]:
@@ -11135,19 +11156,19 @@ class Class101:
 
         gaps = [Patch((u - 0.0012, u + 0.0012), (self.shoulder, top), DB101_DARK) for u in (-j, j)]
         plates = (self.shoulder, top)
-        _laid(m, over, lambda z: run, plates, shade(DB101_ROOF, 1.06), gaps, -0.6, 0.031)
+        _laid(m, over, lambda z: run, plates, shade(DB101_ROOF, 1.06), gaps, -0.6, step)
         inner = (self.floor, top)
         trough = (0.0, 0.06, 0.27)
         wall = shade(DB101_ROOF, 0.7)
-        _laid(m, lambda u, z: (u, crest, z), lambda z: run, inner, wall, (), 0.0, 0.031, trough)
+        _laid(m, lambda u, z: (u, crest, z), lambda z: run, inner, wall, (), 0.0, step, trough)
         if keeping_fine():
             with m.fine():
                 self._badge(m)
         _half_turned(m, start)
         reach = self.width - (self.floor - self.eave) / self.slant
-        step = 2 * self.plates / 14
-        ends = [side * (0.2 + PAN_BASE) for side in (-1, 1)]
-        stops = sorted([-self.cab, *ends, *(step * k - self.plates for k in range(15)), self.cab])
+        ends = [side * (self.pan + PAN_BASE) for side in (-1, 1)]
+        along = (step * k - self.plates for k in range(19))
+        stops = sorted([-self.cab, *ends, *along, self.cab])
         for a, b in itertools.pairwise(stops):
             half = reach if max(abs(a), abs(b)) > self.plates + 1e-6 else crest
             for c, d in itertools.pairwise((-half, -0.017, 0.017, half)):
@@ -11171,12 +11192,13 @@ class Class101:
     def _gear(self, m: Model) -> None:
         """What stands in the roof's trough: the pantograph of the back cab raised and the front
         one's lowered, and between them the line that joins them on its insulators."""
-        _pan(m, -0.2, self.floor, 1.0, raised=True)
-        _pan(m, 0.2, self.floor, -1.0, raised=False)
+        _pan(m, -self.pan, self.floor, 1.0, raised=True)
+        _pan(m, self.pan, self.floor, -1.0, raised=False)
         if not keeping_fine():
             return
         with m.fine():
-            for u in (-0.1077, -0.0461, 0.0154):
+            for k in (-9, -3, 3):
+                u = self.plates * k / 18
                 start = len(m.faces)
                 m.cylinder_up(u, 0.0062, (self.floor, self.floor + 0.004), (120, 76, 58), 10)
                 m.cylinder_up(
@@ -11187,7 +11209,7 @@ class Class101:
                 )
                 m.move(start, 0.0, 0.012)
             z = self.floor + 0.0185
-            _tube(m, [(0.05 * k - 0.15, 0.012, z) for k in range(6)], 0.0012, SPRING)
+            _tube(m, [(0.05 * k - 0.18, 0.012, z) for k in range(7)], 0.0012, SPRING)
 
 
 ER20_YELLOW: RGB = (255, 232, 74)
@@ -11212,7 +11234,7 @@ class Eurorunner:
     from either side, yellow with the roof over them; two fans and a row of slots in the roof
     over the radiators, and two bogies with dampers in plain sight and a tank between them."""
 
-    half: float = 0.48
+    half: float = 0.56
     number: str = "ER 20-010"
 
     width = 0.097
@@ -11222,27 +11244,27 @@ class Eurorunner:
     cant = (0.092, 0.256)
     edge = (0.0575, 0.289)
     crown = (0.027, 0.2995)
-    cab = 0.276
+    cab = 0.356
     # How many panels each side has between the cabs; the first two from its left are yellow.
-    panels = 8
-    yellow = 0.138
-    bogie = 0.238
-    axle = 0.064
+    panels = 9
+    yellow = cab * 5 / 9
+    bogie = 0.298
+    axle = 0.0776
     wheel = 0.034
-    rails = (0.2884, 0.3343)
-    hinge = 0.3886
+    rails = (0.3684, 0.4143)
+    hinge = 0.4686
     # The front from its foot up: how far out, how far either side of the middle, how high.
-    front = ((0.452, 0.067, 0.086), (0.4435, 0.0655, 0.18), (0.41, 0.0625, 0.2455))
+    front = ((0.532, 0.067, 0.086), (0.5235, 0.0655, 0.18), (0.49, 0.0625, 0.2455))
     # The dark cap behind it over the roof: how far along, its edges (v, z) and its middle's.
     cap = (
-        (0.41, (0.0625, 0.2455), (0.03, 0.2455)),
-        (0.3865, (0.0605, 0.273), (0.03, 0.2755)),
-        (0.3685, (0.059, 0.2825), (0.03, 0.2868)),
-        (0.332, (0.0575, 0.2885), (0.029, 0.296)),
-        (0.276, (0.0575, 0.289), (0.027, 0.2995)),
+        (0.49, (0.0625, 0.2455), (0.03, 0.2455)),
+        (0.4665, (0.0605, 0.273), (0.03, 0.2755)),
+        (0.4485, (0.059, 0.2825), (0.03, 0.2868)),
+        (0.412, (0.0575, 0.2885), (0.029, 0.296)),
+        (0.356, (0.0575, 0.289), (0.027, 0.2995)),
     )
     # Where the cut corner ends at its foot and at the height of the windscreen's sill.
-    corner = ((0.4316, 0.0912, 0.0553), (0.4186, 0.0925, 0.18))
+    corner = ((0.5116, 0.0912, 0.0553), (0.4986, 0.0925, 0.18))
 
     @property
     def chimney(self) -> None:
@@ -11266,12 +11288,12 @@ class Eurorunner:
     def _under(self, m: Model) -> None:
         """The fuel tank slung between the bogies, with the filler on each side."""
         with m.polished(-1.0):
-            _boxes_along(m, (-0.112, 0.112), (-0.088, 0.088), (0.015, 0.0495), ER20_TRUCK, 0.06)
+            _boxes_along(m, (-0.166, 0.166), (-0.088, 0.088), (0.015, 0.0495), ER20_TRUCK, 0.06)
         if not keeping_fine():
             return
         with m.fine():
             for side in parts.both(0.0886):
-                for k in range(-2, 2):
+                for k in range(-3, 3):
                     dent = (k * 0.054 + 0.007, k * 0.054 + 0.04)
                     parts.plate(m, dent, (0.019, 0.04), side, shade(ER20_TRUCK, 0.72))
 
@@ -11282,11 +11304,11 @@ class Eurorunner:
         axles = (c - self.axle, c + self.axle)
         _half_wheels(m, axles, r, 0.083, 0.0465, ER20_TRUCK)
         with m.polished(-1.0):
-            m.box((c + 0.102, c + 0.135), (-0.08, 0.08), (0.016, 0.045), UNDERFRAME)
+            m.box((c + 0.117, c + 0.147), (-0.08, 0.08), (0.016, 0.045), UNDERFRAME)
             for side in (1.0, -1.0):
                 out = tuple(sorted((side * 0.086, side * 0.0895)))
-                m.box((c - 0.034, c + 0.034), out, (0.017, 0.0375), shade(ER20_TRUCK, 0.8))
-                m.box((c - 0.1, c + 0.1), out, (0.0375, 0.05), shade(ER20_TRUCK, 0.62))
+                m.box((c - 0.044, c + 0.044), out, (0.017, 0.0375), shade(ER20_TRUCK, 0.8))
+                m.box((c - 0.112, c + 0.112), out, (0.0375, 0.05), shade(ER20_TRUCK, 0.62))
         if not keeping_fine():
             return
         with m.fine(), m.polished(-1.0):
@@ -11320,14 +11342,13 @@ class Eurorunner:
         the cab that stands on the left, two pairs of them ribbed grilles on the side of the
         radiators and one on the other."""
         left = -side
-        grilles = {0, 1, 5, 6} if side > 0 else {6, 7}
+        grilles = {0, 1, 6, 7} if side > 0 else {7, 8}
         wide = 2 * self.cab / self.panels
         for k in range(self.panels):
             a, b = sorted((left * (self.cab - k * wide), left * (self.cab - (k + 1) * wide)))
             color = ER20_YELLOW if k < 2 else ER20_SILVER
-            self._wall(
-                m, side, [(a, self.sole), (b, self.sole), (b, self.wall), (a, self.wall)], color
-            )
+            for low, high in ((self.foot, self.sole), (self.sole, self.wall)):
+                self._wall(m, side, [(a, low), (b, low), (b, high), (a, high)], color)
             if keeping_fine():
                 with m.fine():
                     self._panel(m, side, (a, b), color, k in grilles)
@@ -11336,26 +11357,21 @@ class Eurorunner:
                 hole = [(a + 0.004, v, 0.1), (b - 0.004, v, 0.1), (b - 0.004, v, 0.229)]
                 hole.append((a + 0.004, v, 0.229))
                 m.faces.append(Face(hole, shade(color, 0.72), (0.0, side, 0.0)))
-        for k in (0, 2, 4, 6):
-            a, b = sorted((left * (self.cab - k * wide), left * (self.cab - (k + 2) * wide)))
-            color = ER20_YELLOW if k < 2 else ER20_SILVER
-            corners = [(a, self.foot), (b, self.foot), (b, self.sole)]
-            self._wall(m, side, [*corners, ((a + b) / 2, self.sole), (a, self.sole)], color)
         if not keeping_fine():
             return
         with m.fine():
             v = side * (self.width + parts.LAYER)
-            for u, z, long in ((left * -0.116, 0.073, 0.011), (left * 0.245, 0.0705, 0.009)):
+            for u, z, long in ((left * -1.7 * wide, 0.073, 0.011), (left * 0.303, 0.0705, 0.009)):
                 parts.plate(m, (u - long / 2, u + long / 2), (z, z + 0.0045), v, ER20_LINE)
-            for u, paint in ((left * 0.2, ER20_YELLOW), (left * -0.19, ER20_SILVER)):
+            for u, paint in ((left * 0.258, ER20_YELLOW), (left * -0.245, ER20_SILVER)):
                 parts.ring(m, u, 0.0735, 0.0062, v, shade(paint, 0.72), 12)
                 parts.ring(m, u, 0.0735, 0.0046, v + side * parts.LAYER, ER20_LINE, 12)
             for k in range(3):
-                mark = (left * 0.232 - 0.006, left * 0.232 + 0.006)
+                mark = (left * 0.29 - 0.006, left * 0.29 + 0.006)
                 z = 0.083 - k * 0.0052
                 parts.plate(m, mark, (z, z + 0.0016), v, ER20_LINE)
         start = len(m.faces)
-        at = (left * -0.066, 0.0745)
+        at = (left * -wide, 0.0745)
         _letters(m, self.number, at, self.width + parts.LAYER, ER20_LINE, 0.0015)
         m.faces[start:] = [face for face in m.faces[start:] if face.normal[1] * side > 0]
 
@@ -11388,9 +11404,10 @@ class Eurorunner:
         (cv, cz), (ev, ez), (tv, tz) = self.cant, self.edge, self.crown
         run = (-self.cab, self.cab)
         dull = -0.7
-        deck = 0.0
+        tile = 2 * self.cab / self.panels
+        deck = 5 * tile - self.cab
         # The joints between the lids of the engine's cover, at the front edge of each.
-        seams = (-0.1392, -0.0702, deck - 0.0012)
+        seams = tuple(k * tile - self.cab - 0.0012 for k in (2, 3, 4, 5))
         for side in (1.0, -1.0):
             left = -side
             zone = tuple(sorted((left * self.cab, left * self.yellow)))
@@ -11405,7 +11422,7 @@ class Eurorunner:
                 return (u, side * (ev + (tv - ev) * (z - ez) / (tz - ez)), z)
 
             bright = [Patch(zone, (self.wall, cz), ER20_YELLOW, dull)]
-            _laid(m, strip, lambda z: run, (self.wall, cz), ER20_SILVER, bright, dull, 0.07)
+            _laid(m, strip, lambda z: run, (self.wall, cz), ER20_SILVER, bright, dull, tile)
             panels, lids = [Patch(zone, (cz, ez), ER20_YELLOW, dull)], []
             if keeping_fine():
                 panels.append(Patch(run, (cz, cz + 0.0011), shade(ER20_ROOF, ER20_JOINT), dull))
@@ -11416,10 +11433,10 @@ class Eurorunner:
                     )
                     lids.append(Patch((u, u + 0.0012), (ez, tz), shade(ER20_ROOF, 0.6), dull))
             for k in range(5):
-                slot = (0.018 + 0.036 * k, 0.043 + 0.036 * k)
+                slot = (0.062 + 0.0475 * k, 0.097 + 0.0475 * k)
                 panels.append(Patch(slot, (0.2765, 0.2845), ER20_LINE, dull))
-            _laid(m, slope, lambda z: run, (cz, ez), ER20_ROOF, panels, dull, 0.07)
-            _laid(m, cover, lambda z: (-self.cab, deck), (ez, tz), ER20_ROOF, lids, dull, 0.07)
+            _laid(m, slope, lambda z: run, (cz, ez), ER20_ROOF, panels, dull, tile)
+            _laid(m, cover, lambda z: (-self.cab, deck), (ez, tz), ER20_ROOF, lids, dull, tile)
             end = [(deck, side * ev, ez), (deck, side * tv, tz), (deck, side * tv, ez)]
             _skin(m, end, shade(ER20_ROOF, 0.8), dull, (-0.1, 0.0, 0.28))
         step = [(deck, -tv, ez), (deck, tv, ez), (deck, tv, tz), (deck, -tv, tz)]
@@ -11427,9 +11444,10 @@ class Eurorunner:
         joints = [Patch((u, u + 0.0012), (-tv, tv), shade(ER20_ROOF, 0.6), -1.0) for u in seams]
         length = (-self.cab, deck)
         _laid(
-            m, lambda u, v: (u, v, tz), lambda v: length, (-tv, tv), ER20_ROOF, joints, -1.0, 0.07
+            m, lambda u, v: (u, v, tz), lambda v: length, (-tv, tv), ER20_ROOF, joints, -1.0, tile
         )
-        fans, hatch = (0.016, 0.105, 0.194), (0.205, 0.262)
+        fans, hatch = (0.056, 0.153, 0.25), (0.268, 0.336)
+        middles = tuple((a + b) / 2 for a, b in itertools.pairwise(fans))
         floors = [((a, b), (-ev, ev)) for a, b in ((deck, fans[0]), (fans[2], hatch[0]))]
         floors.append(((hatch[1], self.cab), (-ev, ev)))
         for side in (1.0, -1.0):
@@ -11446,18 +11464,18 @@ class Eurorunner:
             for a, b in itertools.pairwise(fans):
                 m.box((a, b), (-0.045, 0.045), (ez, ez + 0.0075), ER20_ROOF)
             m.box(hatch, (-0.034, 0.034), (ez, ez + 0.006), shade(ER20_ROOF, 0.9))
-            m.box((-0.0555, -0.0135), (-0.018, 0.018), (tz, tz + 0.004), shade(ER20_ROOF, 0.85))
-        for u in (0.0605, 0.1495):
+            m.box((-0.021, 0.021), (-0.018, 0.018), (tz, tz + 0.004), shade(ER20_ROOF, 0.85))
+        for u in middles:
             with m.coarse():
                 m.box((u - 0.034, u + 0.034), (-0.034, 0.034), (ez + 0.0075, ez + 0.009), ER20_CAP)
         if not keeping_fine():
             return
         with m.fine():
-            for u in (0.0605, 0.1495):
+            for u in middles:
                 _fan(m, u, ez + 0.0082, 0.0385, ER20_FAN)
             with m.polished(-1.0):
                 mouth = tz + 0.004 + parts.LAYER
-                parts.roof_plate(m, (-0.0515, -0.0175), (-0.014, 0.014), mouth, ER20_LINE)
+                parts.roof_plate(m, (-0.017, 0.017), (-0.014, 0.014), mouth, ER20_LINE)
 
     def _cab(self, m: Model) -> None:
         """A cab's yellow shell round the front and the dark cap: its sides with the door, the
@@ -11520,7 +11538,7 @@ class Eurorunner:
             _skin(m, sheet, ER20_CAP, -0.8)
         (v, z), (mv, mz) = self.cap[-1][1:]
         step = [(-v, z), (-mv, mz), (mv, mz), (v, z)]
-        _skin(m, [(self.cab, a, b) for a, b in step], ER20_CAP, -0.8, (0.4, 0.0, 0.28))
+        _skin(m, [(self.cab, a, b) for a, b in step], ER20_CAP, -0.8, (self.half, 0.0, 0.28))
         if not keeping_fine():
             return
         with m.fine():
