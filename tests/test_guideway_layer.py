@@ -17,7 +17,8 @@ from railroads.ui.pixel.projection import CHUNK
 from railroads.ui.pixel.scenery import Scenery, station_look
 from railroads.ui.pixel.sheet import SpriteSheet
 from railroads.ui.pixel.stand_shader import standing
-from railroads.ui.pixel.track_art import GUIDEWAY, LOOK, Layer, TrackShapes
+from railroads.ui.pixel.track_art import GUIDEWAY, Layer, TrackShapes
+from railroads.ui.pixel.track_ribbons import RAILS
 from railroads.ui.pixel.world import PixelWorld
 
 HALT = (6, 4)
@@ -121,11 +122,9 @@ def test_the_graphics_card_draws_the_guideways_after_the_rest_of_the_track() -> 
 
     shapes = TrackShapes.unpacked(world.track_shapes(0, 0, 2))
 
-    def painted(colour: tuple[int, int, int]) -> np.ndarray:
-        wanted = np.array(colour) / 255
-        return np.flatnonzero(np.isclose(shapes.triangles[:, 2:5], wanted, atol=1e-4).all(axis=1))
-
-    rails, concrete = painted(LOOK.rail_head), painted(GUIDEWAY)
+    wanted = np.array(GUIDEWAY) / 255
+    concrete = np.flatnonzero(np.isclose(shapes.triangles[:, 2:5], wanted, atol=1e-4).all(axis=1))
+    rails = np.flatnonzero(shapes.triangles[:, -1] == RAILS)
     assert 0 < shapes.guideways < len(shapes.triangles)
     assert len(rails) and rails.max() < shapes.guideways
     assert len(concrete) and concrete.min() >= shapes.guideways
