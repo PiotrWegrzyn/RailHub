@@ -93,6 +93,7 @@ from railroads.ui.pixel.art.painter import (
     Point,
     Sprite,
     Top,
+    along_hex,
     shade,
 )
 from railroads.ui.pixel.art.parts import (
@@ -127,7 +128,7 @@ def _cellars_hexagon(half: float = CELLARS_REACH) -> Ground:
         (-half, top / 2),
         (-half, -top / 2),
     )
-    return [((x / M + 2 * y / M) / 2, (x / M - 2 * y / M) / 2) for x, y in corners]
+    return along_hex(((x / M + 2 * y / M) / 2, (x / M - 2 * y / M) / 2) for x, y in corners)
 
 
 def _cellars_clip(shape: Ground, edge: Ground) -> Ground:

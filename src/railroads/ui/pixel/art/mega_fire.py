@@ -108,7 +108,7 @@ from railroads.ui.pixel.art.industry import (
     _steel_trestle,
     _tall_chimney,
 )
-from railroads.ui.pixel.art.painter import RGB, Painter, Point, Sprite, Top, shade
+from railroads.ui.pixel.art.painter import RGB, Painter, Point, Sprite, Top, along_hex, shade
 from railroads.ui.pixel.art.parts import METRE, _bar, _gable_across, _iso
 
 M = METRE
@@ -144,7 +144,7 @@ def _mfire_hexagon(share: float = 1.0) -> Ground:
     half, top = MFIRE_HALF * share, MFIRE_TOP * share
     corners = ((0, -top), (half, -top / 2), (half, top / 2), (0, top), (-half, top / 2))
     corners += ((-half, -top / 2),)
-    return [((x + 2 * y) / M / 2, (x - 2 * y) / M / 2) for x, y in corners]
+    return along_hex(((x + 2 * y) / M / 2, (x - 2 * y) / M / 2) for x, y in corners)
 
 
 def _mfire_clip(shape: Ground, edge: Ground) -> Ground:

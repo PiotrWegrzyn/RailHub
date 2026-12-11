@@ -60,7 +60,7 @@ from railroads.ui.pixel.art.homes import (
     _roof_plane,
 )
 from railroads.ui.pixel.art.luxury_houses import _lux_horse, _lux_wheel
-from railroads.ui.pixel.art.painter import RGB, Painter, Sprite, shade
+from railroads.ui.pixel.art.painter import RGB, Painter, Sprite, along_hex, shade
 from railroads.ui.pixel.art.parts import METRE, SCALE, _bar
 
 type Vec = tuple[float, float, float]
@@ -1779,7 +1779,7 @@ def _mw_hex(inset: float) -> list[tuple[float, float]]:
     half, top = MW_FOOT_HALF - inset * M * 1.15, MW_FOOT_TOP - inset * M * 0.66
     corners = [(0, -top), (half, -top / 2), (half, top / 2), (0, top), (-half, top / 2)]
     corners.append((-half, -top / 2))
-    return [((x / M + 2 * y / M) / 2, (x / M - 2 * y / M) / 2) for x, y in corners]
+    return along_hex(((x / M + 2 * y / M) / 2, (x / M - 2 * y / M) / 2) for x, y in corners)
 
 
 def _mw_inside(points: list[tuple[float, float]], inset: float) -> list[tuple[float, float]]:

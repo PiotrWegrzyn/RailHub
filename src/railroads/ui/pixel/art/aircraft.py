@@ -10,7 +10,15 @@ from PIL import ImageChops
 
 from railroads.ui.pixel.art import grounds
 from railroads.ui.pixel.art.homes import Face, Frame, _ledge, _pane, _rod
-from railroads.ui.pixel.art.painter import RGB, Painter, Point, Sprite, fineness, ground_turn, shade
+from railroads.ui.pixel.art.painter import (
+    RGB,
+    Painter,
+    Point,
+    Sprite,
+    along_hex,
+    ground_turn,
+    shade,
+)
 from railroads.ui.pixel.art.parts import METRE, _bar
 
 type P3 = tuple[float, float, float]
@@ -18,6 +26,7 @@ type P3 = tuple[float, float, float]
 # The ground of an aircraft works in metres: `u` along the lit walls, `v` back along the shaded
 # ones, with the middle of the cell at (22.5, 22.5).
 AIR_SITE = Frame(-45 * METRE, 0)
+AIR_MIDDLE = (22.5, 22.5)
 
 # The way to the eye, and the half-way between it and the light, in (u, v, z).
 EYE: P3 = (1.0, -1.0, 1.0)
@@ -140,23 +149,17 @@ def _air_flat(p: Painter, points: Sequence[tuple[float, float]], colour: RGB, z:
     p.polygon([AIR_SITE.at(u, v, z) for u, v in points], colour)
 
 
-def _air_layer(p: Painter) -> Painter:
-    """A clear canvas the size of `p`, drawn at the same place, to be laid over it."""
-    k = fineness()
-    return Painter(p.image.width / k, p.image.height / k, (p.anchor[0] / k, p.anchor[1] / k))
-
-
 def _air_cast(
     p: Painter, ground: Sequence[Point], shapes: Sequence[Sequence[P3]], deep: float
 ) -> None:
     """The shadows `shapes` throw over the ground, `deep` dark, kept to the `ground` outline."""
-    dark = _air_layer(p)
+    dark = p.layer()
     for shape in shapes:
         dark.polygon(
             [AIR_SITE.at(u + z * AIR_THROW[0], v + z * AIR_THROW[1]) for u, v, z in shape],
             AIR_SHADE_INK,
         )
-    keep = _air_layer(p)
+    keep = p.layer()
     keep.polygon(list(ground), (255, 255, 255))
     alpha = ImageChops.multiply(dark.image.getchannel("A"), keep.image.getchannel("A"))
     dark.image.putalpha(alpha.point(lambda a: round(a * deep)))
@@ -915,7 +918,8 @@ def _air_hexagon(k: float = 1.0) -> list[tuple[float, float]]:
         (-half, -top / 2),
     )
     m = METRE
-    return [(22.5 + (x + 2 * y) / (2 * m), 22.5 + (x - 2 * y) / (2 * m)) for x, y in corners]
+    site = [(22.5 + (x + 2 * y) / (2 * m), 22.5 + (x - 2 * y) / (2 * m)) for x, y in corners]
+    return along_hex(site, AIR_MIDDLE)
 
 
 def _air_within(points: Sequence[tuple[float, float]], k: float = 1.0) -> list[tuple[float, float]]:

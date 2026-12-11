@@ -56,7 +56,7 @@ from railroads.ui.pixel.art.homes import (
     _shadow,
 )
 from railroads.ui.pixel.art.luxury_houses import _lux_horse, _lux_wheel
-from railroads.ui.pixel.art.painter import RGB, Painter, Sprite, shade
+from railroads.ui.pixel.art.painter import RGB, Painter, Sprite, along_hex, shade
 from railroads.ui.pixel.art.parts import METRE, _bar
 
 type Vec = tuple[float, float, float]
@@ -138,7 +138,8 @@ def _chem_hex(centre: tuple[float, float], inset: float = 0.0) -> list[tuple[flo
     cu, cv = centre
     corners = [(0, -top), (half, -top / 2), (half, top / 2), (0, top), (-half, top / 2)]
     corners.append((-half, -top / 2))
-    return [(cu + (x / M + 2 * y / M) / 2, cv + (x / M - 2 * y / M) / 2) for x, y in corners]
+    site = [(cu + (x / M + 2 * y / M) / 2, cv + (x / M - 2 * y / M) / 2) for x, y in corners]
+    return along_hex(site, centre)
 
 
 def _chem_sprite(p: Painter) -> Sprite:

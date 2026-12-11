@@ -10,7 +10,7 @@ import numpy as np
 from PIL import Image, ImageChops, ImageDraw
 
 from railroads.ui.pixel.art import grounds
-from railroads.ui.pixel.art.aircraft import _air_clipped, _air_lit, _air_unit
+from railroads.ui.pixel.art.aircraft import AIR_MIDDLE, _air_clipped, _air_lit, _air_unit
 from railroads.ui.pixel.art.homes import (
     SHADED,
     Face,
@@ -24,7 +24,7 @@ from railroads.ui.pixel.art.homes import (
     _shadow,
     _tiles_on,
 )
-from railroads.ui.pixel.art.painter import RGB, Painter, Point, Sprite, fineness, shade
+from railroads.ui.pixel.art.painter import RGB, Painter, Point, Sprite, along_hex, fineness, shade
 from railroads.ui.pixel.art.parts import BEAST, METRE, _bar
 from railroads.ui.pixel.art.studio_and_giga import (
     _sg_box,
@@ -58,7 +58,8 @@ def _ps_hex(half: float = PS_HALF) -> list[UV]:
     top = half / math.sqrt(3)
     corners = ((0, -top), (half, -top / 2), (half, top / 2), (0, top), (-half, top / 2))
     corners += ((-half, -top / 2),)
-    return [(22.5 + (x + 2 * y) / (2 * M), 22.5 + (x - 2 * y) / (2 * M)) for x, y in corners]
+    site = [(22.5 + (x + 2 * y) / (2 * M), 22.5 + (x - 2 * y) / (2 * M)) for x, y in corners]
+    return along_hex(site, AIR_MIDDLE)
 
 
 def _ps_cut(shape: Sequence[UV], half: float = PS_HALF) -> list[UV]:

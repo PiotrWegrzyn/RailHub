@@ -55,7 +55,7 @@ from railroads.ui.pixel.art.homes import (
     _stack,
 )
 from railroads.ui.pixel.art.luxury_houses import _lux_horse, _lux_wheel
-from railroads.ui.pixel.art.painter import RGB, Painter, Sprite, shade
+from railroads.ui.pixel.art.painter import RGB, Painter, Sprite, along_hex, shade
 from railroads.ui.pixel.art.parts import METRE, _bar
 
 type Vec = tuple[float, float, float]
@@ -2546,7 +2546,7 @@ def _print_hex(inset: float) -> list[tuple[float, float]]:
     ):
         a, b = x / M, 2 * y / M
         out.append((cu + (a + b) / 2, cv + (a - b) / 2))
-    return out
+    return along_hex(out, PRINT_MEGA_CENTRE)
 
 
 def _print_motor_wheel(p: Painter, f: Frame, at: Local, a: float, s: float, r: float) -> None:

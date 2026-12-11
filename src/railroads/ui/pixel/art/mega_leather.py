@@ -46,7 +46,15 @@ from railroads.ui.pixel.art.industry import (
     _tan_louvres,
     _tan_pit,
 )
-from railroads.ui.pixel.art.painter import CHIMNEY_SHARE, RGB, Painter, Sprite, Top, shade
+from railroads.ui.pixel.art.painter import (
+    CHIMNEY_SHARE,
+    RGB,
+    Painter,
+    Sprite,
+    Top,
+    along_hex,
+    shade,
+)
 from railroads.ui.pixel.art.parts import (
     METRE,
     SCALE,
@@ -85,7 +93,7 @@ def _leather_cell(inset: float = 0.0) -> list[tuple[float, float]]:
     half, top = LEATHER_HALF * reach, LEATHER_TOP * reach
     corners = [(0, -top), (half, -top / 2), (half, top / 2), (0, top), (-half, top / 2)]
     corners.append((-half, -top / 2))
-    return [((x + 2 * y) / 2 / M, (x - 2 * y) / 2 / M) for x, y in corners]
+    return along_hex(((x + 2 * y) / 2 / M, (x - 2 * y) / 2 / M) for x, y in corners)
 
 
 def _leather_clip(points: list[tuple[float, float]], inset: float) -> list[tuple[float, float]]:

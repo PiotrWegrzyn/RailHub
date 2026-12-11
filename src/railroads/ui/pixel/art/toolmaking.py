@@ -45,7 +45,7 @@ from railroads.ui.pixel.art.homes import (
     _strip,
 )
 from railroads.ui.pixel.art.luxury_houses import _lux_horse, _lux_wheel
-from railroads.ui.pixel.art.painter import RGB, Painter, Point, Sprite, shade
+from railroads.ui.pixel.art.painter import RGB, Painter, Point, Sprite, along_hex, shade
 from railroads.ui.pixel.art.parts import METRE, _bar
 
 M = METRE
@@ -2303,7 +2303,7 @@ def _tool_hex(inset: float = 0.0) -> list[tuple[float, float]]:
     out = []
     for x, y in ((0, -t), (h, -t / 2), (h, t / 2), (0, t), (-h, t / 2), (-h, -t / 2)):
         out.append(((x + 2 * y) / 2 * k, (x - 2 * y) / 2 * k))
-    return out
+    return along_hex(out)
 
 
 def _tool_along(a: tuple[float, float], b: tuple[float, float], t: float) -> tuple[float, float]:

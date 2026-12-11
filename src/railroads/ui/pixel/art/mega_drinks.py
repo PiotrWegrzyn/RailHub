@@ -81,6 +81,7 @@ from railroads.ui.pixel.art.painter import (
     Point,
     Sprite,
     Top,
+    along_hex,
     shade,
 )
 from railroads.ui.pixel.art.parts import (
@@ -128,7 +129,7 @@ def _drinks_hex(inset: float = 0.0) -> list[tuple[float, float]]:
     top = DRINKS_TOP * DRINKS_REACH - inset * M * 0.66
     corners = [(0, -top), (half, -top / 2), (half, top / 2), (0, top), (-half, top / 2)]
     corners.append((-half, -top / 2))
-    return [((x / M + 2 * y / M) / 2, (x / M - 2 * y / M) / 2) for x, y in corners]
+    return along_hex(((x / M + 2 * y / M) / 2, (x / M - 2 * y / M) / 2) for x, y in corners)
 
 
 def _drinks_yard(
