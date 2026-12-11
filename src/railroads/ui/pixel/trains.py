@@ -47831,8 +47831,8 @@ class FinePainter:
         self._faces = _Faces.of(MODELS[look](), fine=True, finest=times >= FINEST_FROM)
         self.outline_drawing = max(1, times // 2)
 
-    def picture(self, index: int) -> Sprite:
-        """The look running heading `index` of HEADINGS."""
+    def picture(self, index: float) -> Sprite:
+        """The look running heading `index` of HEADINGS, or between two of them."""
         picture = _picture(self._faces, self._sight, 2 * math.pi * index / HEADINGS)
         outline_drawing(picture.image, self.outline_drawing)
         return picture
@@ -47842,7 +47842,7 @@ def fine_pictures(
     matrix_key: tuple[float, float, float, float],
     look: object,
     times: int,
-    indices: Iterable[int] = range(HEADINGS),
+    indices: Iterable[float] = range(HEADINGS),
 ) -> list[Sprite]:
     """A look every way round, or running the headings given, drawn by a FinePainter."""
     painter = FinePainter(matrix_key, look, times)

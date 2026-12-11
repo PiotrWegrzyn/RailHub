@@ -1,4 +1,6 @@
+import math
 from collections.abc import Iterator
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -15,14 +17,20 @@ from railroads.ui import map_view
 from railroads.ui.iso_camera import ZOOM_CELL_WIDTHS
 from railroads.ui.map_view import MapView
 from railroads.ui.pixel import signal_layer, train_layer
+from railroads.ui.pixel.lanes import BOGIES
+from railroads.ui.pixel.projection import PixelProjection
 from railroads.ui.pixel.relief import Elevation
 from railroads.ui.pixel.signal_layer import SignalLayer
+from railroads.ui.pixel.track_art import BRIDGE_RISE
 from railroads.ui.pixel.train_layer import (
+    BETWEEN,
     TrainLayer,
     _hidden_below,
-    _on_track,
-    _tilted,
+    _in_order,
+    _nearest,
+    _Shown,
     _tilts,
+    _turns,
 )
 from railroads.ui.pixel.trains import DETAIL, HEADINGS
 
@@ -91,7 +99,7 @@ def test_the_pixel_map_draws_its_trains_from_the_train_sheet(
     assert drawn == [view.railway]
 
 
-def test_the_ground_under_every_trains_smoke_is_looked_up_in_one_go(
+def test_the_ground_under_every_part_of_every_train_is_looked_up_in_one_go(
     context: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     view = railway_seen_in_pixel_art(TrackWidth.DOUBLE)
@@ -115,8 +123,8 @@ def test_the_ground_under_every_trains_smoke_is_looked_up_in_one_go(
     layer.draw(imgui.get_foreground_draw_list(), view.railway, view.camera, (640.0, 400.0))
 
     imgui.end_frame()
-    assert len(looked) == 2
-    assert looked[1] == 2
+    parts = sum(len(layer._parts(train)) for train in view.railway.trains)
+    assert looked == [2 * parts]
 
 
 def test_a_layer_draws_up_front_only_the_looks_of_the_trains_it_is_given(context: None) -> None:
@@ -214,7 +222,8 @@ def test_up_close_only_the_looks_on_screen_are_blown_up(
 
     imgui.end_frame()
     looks = {look for look, _ in layer._parts(train)}
-    assert len(made) == len(looks)
+    assert {look for look, _, _ in layer._pages} == looks
+    assert len(made) == len(layer._pages)
     assert sum(made) < 64 * 1024 * 1024
 
 
@@ -275,7 +284,7 @@ def test_up_close_the_pictures_are_drawn_as_many_times_as_fine_as_the_sheet(
     look, _ = layer._parts(train)[0]
     times = view.camera.pixel_scale * 2 // DETAIL
     _, _, width, _, _, _ = layer.sprites.places[(look, 0)]
-    _, _, fine_width, _, _, _ = layer._pages[(look, times)].spots[0]
+    _, _, fine_width, _, _, _ = layer._pages[(look, times, 0)].spots[0]
     assert (times - 2) * width < fine_width < (times + 0.5) * width
 
 
@@ -298,7 +307,8 @@ def test_up_close_a_train_waits_out_of_sight_until_all_its_fine_pictures_are_dra
     assert not appeared_in_no_time
     assert layer._sheet is None
     assert train.name in layer._appeared
-    assert len(layer._pages) == len({look for look, _ in layer._parts(train)})
+    firsts = {look for look, _, between in layer._pages if not between}
+    assert firsts == {look for look, _ in layer._parts(train)}
 
 
 class Clock:
@@ -324,15 +334,57 @@ def test_up_close_a_page_is_drawn_a_few_pictures_a_frame(
         imgui.end_frame()
 
     frame()
-    after_one = len(layer._pages), sum(len(done) for _, done in layer._painting.values())
-    for _ in range(HEADINGS * len(looks)):
+    after_one = len(layer._pages), sum(len(done) for done in layer._painting.values())
+    for _ in range(BETWEEN * HEADINGS * len(looks)):
         frame()
     times = view.camera.pixel_scale * 2 // DETAIL
 
     assert after_one[0] == 0
     assert 0 < after_one[1] < HEADINGS
-    assert set(layer._pages) == {(look, times) for look in looks}
+    assert set(layer._pages) == {(look, times, k) for look in looks for k in range(BETWEEN)}
     assert not layer._painting
+
+
+def test_up_close_the_headings_between_are_drawn_only_once_every_look_shown_has_its_first_page(
+    context: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    view, train = train_up_close()
+    layer = TrainLayer(view.pixel_layer().world)
+    monkeypatch.setattr(train_layer, "time", Clock(train_layer.PAGES_TIME / 3))
+    looks = {look for look, _ in layer._parts(train)}
+    drawn: list[tuple[object, int, int]] = []
+    plain = TrainLayer._made_page
+    monkeypatch.setattr(
+        TrainLayer,
+        "_made_page",
+        lambda layer, key, *page: drawn.append(key) or plain(layer, key, *page),
+    )
+
+    for _ in range(BETWEEN * HEADINGS * len(looks)):
+        imgui.new_frame()
+        layer.draw(imgui.get_foreground_draw_list(), view.railway, view.camera, (640.0, 400.0))
+        imgui.end_frame()
+
+    between = [bool(key[2]) for key in drawn]
+    assert between == sorted(between)
+    assert between.count(True) == (BETWEEN - 1) * len(looks)
+
+
+def test_up_close_the_headings_between_are_not_drawn_past_the_pages_budget(
+    context: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    view, _ = train_up_close()
+    layer = TrainLayer(view.pixel_layer().world)
+    monkeypatch.setattr(train_layer, "PAGES_TIME", 10.0)
+    monkeypatch.setattr(train_layer, "PAGES_BUDGET", 1)
+
+    for _ in range(3):
+        imgui.new_frame()
+        layer.draw(imgui.get_foreground_draw_list(), view.railway, view.camera, (640.0, 400.0))
+        imgui.end_frame()
+
+    assert layer._pages
+    assert not any(between for _, _, between in layer._pages)
 
 
 def test_up_close_the_pages_of_a_zoom_left_are_kept_for_coming_back_to_it(
@@ -352,7 +404,7 @@ def test_up_close_the_pages_of_a_zoom_left_are_kept_for_coming_back_to_it(
     imgui.end_frame()
 
     look, _ = layer._parts(train)[0]
-    assert (look, first) in layer._pages
+    assert (look, first, 0) in layer._pages
 
 
 def test_zoomed_out_past_the_pixel_art_trains_still_show_their_pictures(context: None) -> None:
@@ -403,84 +455,145 @@ def test_signals_show_clear_on_free_track_and_danger_behind_a_train(
 
 
 def test_a_part_on_track_climbing_ahead_of_it_leans_up_towards_its_front() -> None:
-    ends = [((0.05, 0.0), (-0.05, 0.0), 2.0)]
+    runs, climbs = np.array([[20.0], [0.0]]), np.array([2.0])
 
-    (tilt,) = _tilts(ends, np.array([10.0, -10.0]), np.array([0.0, 0.0]), np.zeros(2))
+    (lean,), (stretch,) = _tilts(runs, climbs)
 
-    assert tilt is not None
-    front, back = _tilted(tilt, 0.0, 0.0, 10.0, 0.0), _tilted(tilt, 0.0, 0.0, -10.0, 0.0)
-    assert front[1] < 0.0 < back[1]
+    assert lean * 10.0 == pytest.approx(-1.0)
+    assert stretch == pytest.approx(1.0)
 
 
 def test_a_part_on_level_track_is_drawn_as_it_is() -> None:
-    ends = [((0.05, 0.0), (-0.05, 0.0), 0.0)]
+    lean, stretch = _tilts(np.array([[20.0], [0.0]]), np.array([0.0]))
 
-    tilts = _tilts(ends, np.array([10.0, -10.0]), np.array([0.0, 0.0]), np.zeros(2))
-
-    assert tilts == [None]
-
-
-def test_a_part_on_a_hillside_leans_with_the_ground() -> None:
-    ends = [((0.05, 0.0), (-0.05, 0.0), 0.0)]
-
-    (tilt,) = _tilts(ends, np.array([10.0, -10.0]), np.array([0.0, 0.0]), np.array([3.0, 0.0]))
-
-    assert tilt is not None
-    assert _tilted(tilt, 0.0, 0.0, 10.0, 0.0)[1] < 0.0
-
-
-def test_a_part_on_a_slope_slanting_across_the_screen_keeps_its_width() -> None:
-    ends = [((0.05, 0.05), (-0.05, -0.05), 4.0)]
-
-    (tilt,) = _tilts(ends, np.array([10.0, -10.0]), np.array([10.0, -10.0]), np.zeros(2))
-
-    assert tilt is not None
-    left, right = _tilted(tilt, 0.0, 0.0, -10.0, 10.0), _tilted(tilt, 0.0, 0.0, 10.0, -10.0)
-    assert (left[0], right[0]) == pytest.approx((-10.0, 10.0))
+    assert lean.tolist() == [0.0]
+    assert stretch.tolist() == [1.0]
 
 
 def test_a_part_climbing_up_the_screen_is_drawn_longer_along_it_not_turned() -> None:
-    ends = [((0.0, 0.05), (0.0, -0.05), 2.0)]
+    (lean,), (stretch,) = _tilts(np.array([[0.0], [-20.0]]), np.array([2.0]))
 
-    (tilt,) = _tilts(ends, np.array([0.0, 0.0]), np.array([-10.0, 10.0]), np.zeros(2))
-
-    assert tilt is not None
-    a, b, c, d = tilt
-    assert (a, b, c) == pytest.approx((1.0, 0.0, 0.0))
-    assert d > 1.0
+    assert lean == pytest.approx(0.0)
+    assert stretch > 1.0
 
 
-CAME_IN = [(0.0, 0.0), (1.0, 0.0), (2.0, 0.0)]
+PROJECTION = PixelProjection.of(HexGrid(rows=20, cols=24, km_per_cell=2.0), 0.0, 1.0)
+HALF = 0.15
 
 
-def coming_out(path: list[tuple[float, float]], cleared: float = 5.0) -> Train:
-    train = Train("Leaving", path=path, along=0.3, came_by=(CAME_IN, 2.0))
-    train.cleared = cleared
-    return train
+def standing(
+    parts: list[tuple[Train, tuple[float, float], float, float]], lift: float = 0.0
+) -> _Shown:
+    """Parts of trains standing on the map, each of its train with its middle there, running a
+    heading in degrees and so many art pixels over the ground, which rises `lift` art pixels for
+    each cell east."""
+    world = SimpleNamespace(
+        projection=PROJECTION, elevation=SimpleNamespace(lift=lambda x, _: np.asarray(x) * lift)
+    )
+    ends = []
+    for way in (BOGIES * HALF, -BOGIES * HALF):
+        points = [
+            (x + math.cos(math.radians(a)) * way, y + math.sin(math.radians(a)) * way, rise)
+            for _, (x, y), a, rise in parts
+        ]
+        ends.append(np.array(points).T)
+    trains = [train for train, *_ in parts]
+    count = len(parts)
+    return _Shown.of(
+        world, trains, [None] * count, [False] * count, np.full(count, HALF), *ends, {}
+    )
 
 
-def test_a_train_coming_out_of_a_stop_the_way_it_came_has_its_cars_on_the_way_it_came_by() -> None:
-    train = coming_out([(2.0, 0.0), (3.0, 0.0), (4.0, 0.0)])
-
-    track = _on_track(train, 1.0)
-
-    assert track == (CAME_IN, pytest.approx(1.3))
-
-
-def test_a_train_turning_back_in_a_stop_keeps_its_cars_inside_it() -> None:
-    train = coming_out([(2.0, 0.0), (1.0, 0.0), (0.0, 0.0)])
-
-    track = _on_track(train, 1.0)
-
-    assert track is None
+def drawn_order(shown: _Shown) -> list[int]:
+    """The order the parts are drawn in, the picture of each 14 art pixels wide and 8 high."""
+    x, y = shown.middles[0], shown.middles[1] - shown.rises
+    boxes = np.stack([x - 7.0, y - 5.0, x + 7.0, y + 3.0])
+    return _in_order(shown, boxes, PROJECTION.matrix)
 
 
-def test_a_train_waiting_for_its_way_out_of_a_stop_keeps_its_cars_inside_it() -> None:
-    train = coming_out([(2.0, 0.0), (3.0, 0.0), (4.0, 0.0)], cleared=0.0)
+def test_a_part_on_a_hillside_climbs_with_the_ground() -> None:
+    shown = standing([(Train("Climbing"), (5.0, 5.0), 0.0, 0.0)], lift=10.0)
 
-    track = _on_track(train, 1.0)
+    assert shown.climbs.tolist() == pytest.approx([10.0 * 2 * BOGIES * HALF])
 
-    assert track is None
+
+def test_of_two_trains_side_by_side_the_one_on_the_nearer_track_is_drawn_over_the_other() -> None:
+    near, far = Train("Near"), Train("Far")
+    way = math.radians(30.0)
+    right = (-math.sin(way) * 0.075, math.cos(way) * 0.075)
+    along = [(5.0 + math.cos(way) * k * 0.3, 5.0 + math.sin(way) * k * 0.3) for k in range(4)]
+    parts = [(far, (x, y), 30.0, 0.0) for x, y in along]
+    parts += [(near, (x + right[0] - 0.1, y + right[1] - 0.06), 30.0, 0.0) for x, y in along]
+
+    order = drawn_order(standing(parts))
+
+    over = {index: order.index(index) for index in range(len(parts))}
+    assert over[4] > over[0]
+    assert all(over[4 + k] > over[k] and over[4 + k] > over[k - 1] for k in range(1, 4))
+
+
+def test_the_cars_of_a_train_winding_down_the_screen_are_drawn_each_over_the_one_above_it() -> None:
+    train, other = Train("Winding"), Train("Beside")
+    parts = [
+        (train, (5.0, 5.0), 60.0, 0.0),
+        (train, (5.08, 5.28), 90.0, 0.0),
+        (train, (5.0, 5.56), 120.0, 0.0),
+        (train, (4.92, 5.84), 90.0, 0.0),
+        (other, (5.1, 5.84), 90.0, 0.0),
+    ]
+
+    order = drawn_order(standing(parts))
+
+    assert [index for index in order if index < 4] == [0, 1, 2, 3]
+
+
+def test_a_train_on_a_bridge_is_drawn_over_the_one_passing_right_under_it() -> None:
+    over, under = Train("Over"), Train("Under")
+    parts = [(over, (5.0, 5.0), 90.0, BRIDGE_RISE), (under, (5.0, 5.04), 0.0, 0.0)]
+    shown = standing(parts)
+    boxes = np.array([[150.0] * 2, [60.0] * 2, [170.0] * 2, [90.0] * 2])
+
+    order = _in_order(shown, boxes, PROJECTION.matrix)
+
+    assert order == [1, 0]
+
+
+def test_a_car_coming_down_off_a_bridge_is_drawn_over_the_one_still_up_on_it() -> None:
+    train = Train("Coming down")
+    parts = [(train, (5.0, 5.3), 90.0, 1.0), (train, (5.0, 5.0), 90.0, BRIDGE_RISE)]
+
+    order = drawn_order(standing(parts))
+
+    assert order == [1, 0]
+
+
+def test_a_part_shows_the_picture_running_closest_to_its_way_of_those_its_look_is_drawn_at() -> (
+    None
+):
+    step = 2 * math.pi / HEADINGS
+    headings = np.array([4.3 * step, 4.3 * step])
+    drawn = np.array([[True] * BETWEEN, [True] + [False] * (BETWEEN - 1)])
+
+    index, between, turned_by = _nearest(headings, drawn)
+
+    assert list(zip(index.tolist(), between.tolist(), strict=True)) == [(4, 1), (4, 0)]
+    assert turned_by.tolist() == pytest.approx([(4.3 - 4 - 1 / BETWEEN) * step, 0.3 * step])
+
+
+@pytest.mark.parametrize("degrees", [0.0, 35.0, 60.0, 90.0, 145.0, 270.0])
+def test_a_picture_turned_the_rest_of_the_way_keeps_a_cars_ends_on_the_rails(
+    degrees: float,
+) -> None:
+    by = math.pi / HEADINGS / BETWEEN
+    heading = np.array([math.radians(degrees)])
+    matrix = PROJECTION.matrix
+    was = matrix @ (math.cos(heading[0] - by) * HALF, math.sin(heading[0] - by) * HALF)
+    end = matrix @ (math.cos(heading[0]) * HALF, math.sin(heading[0]) * HALF)
+
+    turn = _turns(matrix, heading, np.array([by]), np.array([HALF]))[..., 0]
+
+    moved = turn[:2] @ was + turn[2]
+    assert math.dist(moved, end) < min(0.12, math.dist(was, end))
 
 
 def test_ground_rising_in_front_of_a_part_hides_it_below_the_ridge() -> None:
@@ -499,34 +612,3 @@ def test_level_ground_in_front_of_a_part_hides_nothing() -> None:
     hidden_below = _hidden_below((100.0, reach), 90.0, 95.0, 1.0)
 
     assert hidden_below is None
-
-
-def side_by_side(owner: int, middle: tuple[float, float]) -> train_layer._Picture:
-    x, y = middle
-    return train_layer._Picture(
-        order=(False, False, y, 0.0),
-        ref=None,
-        box=(x - 100.0, y - 40.0, x + 100.0, y + 20.0),
-        uv=(0.0, 0.0, 1.0, 1.0),
-        color=0,
-        middle=middle,
-        tilt=None,
-        clips=(),
-        slant=0.5,
-        owner=owner,
-        point=(0.0, 0.0),
-    )
-
-
-def test_of_two_trains_side_by_side_the_one_on_the_nearer_track_is_drawn_over_the_other() -> None:
-    near = side_by_side(1, (300.0, 300.0))
-    far = side_by_side(2, (360.0, 320.0))
-
-    strips = train_layer._strips([near, far], 40.0)
-
-    drawn = [(picture.owner, (left + right) // 80.0) for picture, (left, right) in strips]
-    both = {column for owner, column in drawn if owner == 1} & {
-        column for owner, column in drawn if owner == 2
-    }
-    assert both
-    assert all(drawn.index((1, column)) > drawn.index((2, column)) for column in both)
