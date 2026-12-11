@@ -4,8 +4,9 @@
 Each chunk's texture is made here, as big as the chunk shows on screen, and every pixel of it is
 drawn at that size, so up close nothing is a smaller picture blown up into squares. The ground,
 woods, fields and yards are laid first (GroundShader.dress_onto), or the ground the CPU worked out
-finely where hills and mountains rise; then the sprites drawn under the track, the track, and the
-rest of the sprites, back to front, as the CPU stands them (PixelWorld.render).
+finely where hills and mountains rise; then the sprites drawn under the track, the track, the rest
+of the sprites, back to front, and over them the maglev guideways, cut out where something stands
+before them (Scenery.before_guideways), as the CPU stands it all (PixelWorld.render).
 
 Sprites come from the sheet drawn at exactly as many pixels to an art pixel as the screen shows
 (railroads.ui.pixel.sheet.DENSITIES), so a sprite pixel is a screen pixel at every zoom: the same
@@ -85,6 +86,7 @@ PAGE = 2048
 SHEETS_KEPT = 3
 
 GL_TRIANGLES = 0x0004
+GL_ZERO = 0
 GL_ONE = 1
 GL_SRC_ALPHA = 0x0302
 GL_ONE_MINUS_SRC_ALPHA = 0x0303
@@ -102,13 +104,16 @@ BEHIND_WILD = 3.0
 SPRITE_VERTEX = """layout(location = 0) in vec2 corner;
 layout(location = 1) in vec2 texel;
 layout(location = 2) in vec3 ground;
+uniform vec2 origin;
 uniform vec2 size;
 out vec2 at;
+out vec2 spot;
 flat out vec3 behind;
 void main() {
     at = texel;
+    spot = corner;
     behind = ground;
-    gl_Position = vec4(corner / size * 2.0 - 1.0, 0.0, 1.0);
+    gl_Position = vec4((corner - origin) / size * 2.0 - 1.0, 0.0, 1.0);
 }
 """
 
@@ -122,6 +127,7 @@ void main() {
 # behind it without steps, lies further down the map than the sprite is lifted, plus how far above
 # its foot the pixel lies for what stands, by more than HIDDEN_BEYOND.
 SPRITE = """in vec2 at;
+in vec2 spot;
 flat in vec3 behind;
 out vec4 colour;
 uniform int scale;
@@ -145,7 +151,7 @@ float rows_down(vec2 art) {
 void main() {
     vec4 pixel = texelFetch(page, ivec2(floor(at)), 0);
     if (behind.x > 0.5 && pixel.a > 0.0) {
-        vec2 art = gl_FragCoord.xy / float(scale);
+        vec2 art = spot / float(scale);
         float reach = behind.y + @HIDDEN_BEYOND@;
         if (behind.x > 1.5) reach += max(behind.z - float(chunk_origin.y) - floor(art.y), 0.0);
         if (rows_down(art) > reach) {
@@ -494,7 +500,8 @@ class Standing:
     each one's sprite, the corner of its box in the chunk's pixels, and its width and height
     there, how many of them stand under the track, and for each what `behind` tells SPRITE of it
     (Scenery.behind_peaks, Scenery.flat and Scenery.wild), how many art pixels it is lifted
-    (Scenery.lift) and the row of art pixels its foot shows at."""
+    (Scenery.lift), the row of art pixels its foot shows at and whether it stands before the
+    maglev guideways there (Scenery.before_guideways)."""
 
     sprite: npt.NDArray[np.int64]
     corner: npt.NDArray[np.int64]
@@ -503,6 +510,7 @@ class Standing:
     behind: npt.NDArray[np.float64]
     lift: npt.NDArray[np.int64]
     foot: npt.NDArray[np.int64]
+    before: npt.NDArray[np.bool_]
 
 
 def standing(
@@ -538,6 +546,7 @@ def standing(
         (standing_as * scenery.behind_peaks)[order],
         lift,
         foot,
+        scenery.before_guideways[order],
     )
 
 
@@ -744,9 +753,10 @@ class StandShader:
         laid = standing_in(pages, scenery, chunk, scale)
         self._stand_sprites(laid, span, scale, inputs, 0, laid.under, region)
         shapes = TrackShapes.unpacked(track)
-        if len(shapes.triangles):
-            self._lay_track(shapes, span, inputs, region)
+        ground_track, guideways = np.split(shapes.triangles, [shapes.guideways])
+        self._lay_track(shapes, ground_track, span, inputs, region)
         self._stand_sprites(laid, span, scale, inputs, laid.under, len(laid.sprite), region)
+        self._lay_track(shapes, guideways, span, inputs, region, laid.only(laid.before))
         return [self._finished(box) for box in parts or ((0, 0, span, span),)]
 
     def unpack(self, chunk: tuple[int, int], scale: int, scenery: Scenery, until: float) -> bool:
@@ -789,13 +799,7 @@ class StandShader:
             return
         vertices, runs = laid.vertices[first * 6 : last * 6], laid.runs(first, last)
         self._sprites.fill(vertices)
-        uniforms = {
-            "size": ("2f", (float(span), float(span))),
-            "scale": ("1i", (scale,)),
-            "chunk_origin": ("2i", inputs.chunk_origin),
-            "page": ("1i", (0,)),
-            "sources": ("1i", (1,)),
-        }
+        uniforms = self._sprite_uniforms((0.0, 0.0), (float(span), float(span)), scale, inputs)
         start, count, texture = runs[0]
         self._draw(
             FrameBuffer(self._made.framebuffer, (span, span)),
@@ -810,18 +814,46 @@ class StandShader:
             runs[1:],
         )
 
+    @staticmethod
+    def _sprite_uniforms(
+        origin: tuple[float, float], size: tuple[float, float], scale: int, inputs: ChunkInputs
+    ) -> dict[str, tuple[str, tuple]]:
+        """What SPRITE is told to draw the part of a chunk `size` pixels big from `origin`."""
+        return {
+            "origin": ("2f", origin),
+            "size": ("2f", size),
+            "scale": ("1i", (scale,)),
+            "chunk_origin": ("2i", inputs.chunk_origin),
+            "page": ("1i", (0,)),
+            "sources": ("1i", (1,)),
+        }
+
     def _lay_track(
-        self, shapes: TrackShapes, span: int, inputs: ChunkInputs, region: Region | None
+        self,
+        shapes: TrackShapes,
+        triangles: npt.NDArray[np.float32],
+        span: int,
+        inputs: ChunkInputs,
+        region: Region | None,
+        before: _Laid | None = None,
     ) -> None:
+        """Draws these triangles of the track's `shapes`, cut out where the sprites `before`
+        them stand."""
+        if not len(triangles):
+            return
         q = shapes.quality
         blown = span / (CHUNK * shapes.scale)
-        corners = shapes.triangles[:, :2] / q * blown
+        corners = triangles[:, :2] / q * blown
         box = (*(corners.min(axis=0) - blown), *(corners.max(axis=0) + blown))
         laid = tiles(span, int((PAGE // q - 2) * blown), box)
         if region is not None:
             laid = [tile for tile in laid if _overlap(tile, region)]
-        self._shapes.fill(shapes.triangles)
+        self._shapes.fill(triangles)
         self._lifts.fill(shapes.lifts)
+        cut: list[tuple[int, int, int]] = []
+        if before is not None and len(before.sprite):
+            cut = before.runs(0, len(before.sprite))
+            self._sprites.fill(before.vertices)
         add = (GL_FUNC_ADD, GL_ONE, GL_ONE_MINUS_SRC_ALPHA)
         for left, top, width, height in laid:
             first, last = (
@@ -849,6 +881,24 @@ class StandShader:
                 (0, self._shapes.count),
                 (GL_FUNC_ADD, GL_ONE, GL_ONE_MINUS_SRC_ALPHA),
             )
+            if cut:
+                start, count, texture = cut[0]
+                self._draw(
+                    self._fine,
+                    fine,
+                    self._programs.sprite,
+                    self._sprite_uniforms(
+                        (first[0] * blown, first[1] * blown),
+                        (across / q * blown, down / q * blown),
+                        span // CHUNK,
+                        inputs,
+                    ),
+                    (texture, inputs.sources),
+                    self._sprites,
+                    (start, count),
+                    (GL_FUNC_ADD, GL_ZERO, GL_ONE_MINUS_SRC_ALPHA),
+                    more=cut[1:],
+                )
             self._clear(self._heights)
             if self._lifts.count:
                 self._draw(
@@ -986,6 +1036,12 @@ class _Laid:
     textures: npt.NDArray[np.int64]
     under: int
     sprite: npt.NDArray[np.int64]
+    before: npt.NDArray[np.bool_]
+
+    def only(self, these: npt.NDArray[np.bool_]) -> _Laid:
+        """These of the sprites alone, none of them under the track."""
+        vertices = self.vertices[np.repeat(these, 6)]
+        return _Laid(vertices, self.textures[these], 0, self.sprite[these], self.before[these])
 
     def runs(self, first: int, last: int) -> list[tuple[int, int, int]]:
         """The sprites from `first` to `last` as runs on one page each: the first vertex of the
@@ -1006,7 +1062,8 @@ def standing_in(pages: _Pages, scenery: Scenery, chunk: tuple[int, int], scale: 
     laid = standing(scenery, sheet.sizes, sheet.anchors, chunk, scale, scale // sheet_for(scale))
     vertices = np.zeros((len(laid.sprite) * 6, 7), dtype=np.float32)
     if not len(laid.sprite):
-        return _Laid(vertices, np.zeros(0, dtype=np.int64), laid.under, laid.sprite)
+        none = np.zeros(0, dtype=np.int64)
+        return _Laid(vertices, none, laid.under, laid.sprite, laid.before)
     looks, which = np.unique(laid.sprite, return_inverse=True)
     places = np.array([pages.place(sprite) for sprite in looks.tolist()], dtype=np.int64)[which]
     x0, y0 = laid.corner[:, 0], laid.corner[:, 1]
@@ -1019,4 +1076,4 @@ def standing_in(pages: _Pages, scenery: Scenery, chunk: tuple[int, int], scale: 
     for n, values in enumerate(corners):
         vertices[n::6] = np.stack([*values, laid.behind, laid.lift, laid.foot], axis=-1)
     textures = np.array(pages.textures, dtype=np.int64)[places[:, 0]]
-    return _Laid(vertices, textures, laid.under, laid.sprite)
+    return _Laid(vertices, textures, laid.under, laid.sprite, laid.before)

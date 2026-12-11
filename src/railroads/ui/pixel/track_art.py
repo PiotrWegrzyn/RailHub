@@ -18,6 +18,7 @@ import itertools
 import math
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
+from enum import Enum, auto
 from typing import NamedTuple, Protocol, Self
 
 import numpy as np
@@ -359,6 +360,18 @@ def _pier_shapes(
     return shapes
 
 
+def _shade_guideway(
+    paint: Paint, lanes: list[Path], lifts: list[float], cell: float, s: int
+) -> None:
+    """The shadow a maglev guideway running over these lanes (_lay_guideway) casts on the ground
+    below."""
+    up = GUIDEWAY_LIFT * s
+    for lane in lanes:
+        cast = [(x + up * 0.6, y + up * 0.35) for x, y in lane]
+        strip = _raised_strip(cast, lifts, GUIDEWAY_WIDTH / 2 * cell)
+        paint.polygon(strip, fill=(0, 0, 0, GUIDEWAY_SHADE))
+
+
 def _lay_guideway(
     paint: Paint,
     lanes: list[Path],
@@ -369,17 +382,13 @@ def _lay_guideway(
     piers: tuple[Path, float] | None = None,
 ) -> None:
     """A maglev guideway high over the ground and any rails under it: a pale concrete beam over
-    each of its lanes with a darker side, darker edges and a groove down its middle, casting its
-    shadow on the ground below, on `piers` every PILLAR_GAP cells along their line: a single
-    pillar where they straddle nothing, else a frame of two legs either side of the rails with a
-    crosshead under the beam."""
+    each of its lanes with a darker side, darker edges and a groove down its middle, on `piers`
+    every PILLAR_GAP cells along their line: a single pillar where they straddle nothing, else a
+    frame of two legs either side of the rails with a crosshead under the beam."""
     up = GUIDEWAY_LIFT * s
     deck = [lift + up for lift in lifts]
     under = [lift + up - GUIDEWAY_DEPTH * s for lift in lifts]
     half = GUIDEWAY_WIDTH / 2 * cell
-    for lane in lanes:
-        cast = [(x + up * 0.6, y + up * 0.35) for x, y in lane]
-        paint.polygon(_raised_strip(cast, lifts, half), fill=(0, 0, 0, GUIDEWAY_SHADE))
     if piers is not None:
         _lay_piers(paint, piers, lifts, cell, s)
     for lane in lanes:
@@ -412,16 +421,14 @@ class GuidewayCover:
 
 
 class _Cover:
-    """Keeps what _lay_guideway paints solid: its beams' strips and grooves, not the see-through
-    shadows it casts."""
+    """Keeps what _lay_guideway paints: its beams' strips and grooves."""
 
     def __init__(self) -> None:
         self.strips: list[tuple[Path, RGB]] = []
         self.grooves: list[Path] = []
 
     def polygon(self, xy: Sequence[Point], fill: tuple[int, ...], **_: object) -> None:
-        if fill[3] == 255:
-            self.strips.append((list(xy), (fill[0], fill[1], fill[2])))
+        self.strips.append((list(xy), (fill[0], fill[1], fill[2])))
 
     def line(self, xy: Sequence[Point], **_: object) -> None:
         self.grooves.append(list(xy))
@@ -956,6 +963,21 @@ class _Laid:
     forks: tuple[bool, bool] = (False, False)
 
 
+def is_guided(laid: _Laid) -> bool:
+    """Whether a maglev guideway shows over a piece of track as it is drawn."""
+    return laid.piece.maglev and laid.piece.bed != TrackBed.TUNNEL
+
+
+class Layer(Enum):
+    """What of the track is drawn: all of it; all but the maglev guideways, only their shadows on
+    the ground; or the guideways alone, which run high over the ground and so are drawn over what
+    stands behind them (Scenery.before_guideways)."""
+
+    ALL = auto()
+    GROUND = auto()
+    GUIDEWAYS = auto()
+
+
 # How many pieces of track TrackArt.beds_steps lays out in a step.
 BEDS_STEP = 300
 
@@ -1127,6 +1149,7 @@ class TrackArt:
         height: int,
         resolution: int = 1,
         stations: bool = True,
+        layer: Layer = Layer.ALL,
     ) -> FloatArray:
         """These pieces of track, and with `stations` the track through stations, as RGBA
         pixels from 0 to 1 over the art pixels from `left`, `top` across `width` by `height`,
@@ -1134,7 +1157,7 @@ class TrackArt:
         drawn layer by layer, banks, then beds, then sleepers, then rails, so the pieces meeting
         in a cell make one junction or crossing. Double track is two tracks side by side that
         close up where they run into single track."""
-        return self._draw(pieces, left, top, width, height, resolution, stations, False)[0]
+        return self._draw(pieces, left, top, width, height, resolution, stations, False, layer)[0]
 
     def lifted(
         self,
@@ -1145,10 +1168,11 @@ class TrackArt:
         height: int,
         resolution: int = 1,
         stations: bool = True,
+        layer: Layer = Layer.ALL,
     ) -> tuple[FloatArray, FloatArray]:
         """The same track as `layer`, each point of it lifted with the ground there, and how
         many art pixels the track in each pixel is lifted."""
-        return self._draw(pieces, left, top, width, height, resolution, stations, True)
+        return self._draw(pieces, left, top, width, height, resolution, stations, True, layer)
 
     def _draw(
         self,
@@ -1160,11 +1184,14 @@ class TrackArt:
         resolution: int,
         stations: bool,
         lifted: bool,
+        layer: Layer,
     ) -> tuple[FloatArray, FloatArray]:
         k = resolution
         smoothing = SMOOTHING.get(k, 1)
         s = k * smoothing
         laid = self._laid_near(pieces, left, top, width, height, stations, lifted)
+        if layer is Layer.GUIDEWAYS:
+            laid = [each for each in laid if is_guided(each)]
         if not laid:
             empty = np.zeros((height * k, width * k, 4), dtype=np.float32)
             return empty, np.zeros((height * k, width * k), dtype=np.float32)
@@ -1177,7 +1204,7 @@ class TrackArt:
             ImageDraw.Draw(shadow),
             ImageDraw.Draw(heights),
         )
-        self._lay_out(paint, shade, measure, laid, left, top, s, smoothing, lifted)
+        self._lay_out(paint, shade, measure, laid, left, top, s, smoothing, lifted, layer)
         return _averaged(picture, shadow, smoothing), _highest(heights, smoothing)
 
     def shapes(
@@ -1202,8 +1229,12 @@ class TrackArt:
             return None
         s = scale * quality
         shapes = _Recorder(s)
+        rest = (left, top, s, quality, lifted)
+        self._lay_out(shapes, shapes.shadow, shapes.heights, laid, *rest, Layer.GROUND, True, blown)
+        shapes.start_guideways()
+        guided = [each for each in laid if is_guided(each)]
         self._lay_out(
-            shapes, shapes.shadow, shapes.heights, laid, left, top, s, quality, lifted, True, blown
+            shapes, shapes.shadow, _Nothing(), guided, *rest, Layer.GUIDEWAYS, True, blown
         )
         return shapes.shapes(scale, quality)
 
@@ -1238,12 +1269,14 @@ class TrackArt:
         s: int,
         smoothing: int,
         lifted: bool,
+        layer: Layer,
         card: bool = False,
         blown: bool = False,
     ) -> None:
         """Draws the laid pieces `s` pixels to an art pixel from (`left`, `top`): the track with
         `paint`, its shadow with `shade` and, raised, how far each stretch is lifted with
-        `measure`; `smoothing` pixels make one shown. Rails are as wide as the look says, but
+        `measure`, or only the `layer` of it asked for; `smoothing` pixels make one shown. Rails
+        are as wide as the look says, but
         never narrower than a pixel shown unless drawn for the graphics card (`card`), which
         leaves a rail narrower than a pixel far off to show only as faint as its share of the
         pixel, as everything else drawn finely and shrunk does, and lays the see-through
@@ -1275,6 +1308,48 @@ class TrackArt:
             if raise_up:
                 ground = grounds.get(id(each))
                 self._measure(measure, each, line, lanes, lifts, cell, s, ground)
+        if layer is not Layer.GUIDEWAYS:
+            self._lay_ground(
+                *(paint, shade, drawn, grounds, screen),
+                *(cell, wide, s, smoothing, card, blown),
+            )
+        rail = max(1 if card else smoothing, round(LOOK.rail * GAUGE * wide))
+        guided = [
+            (each, line, lanes, lifts, self._beams(each, line, cell))
+            for each, line, lanes, lifts in drawn
+            if is_guided(each)
+        ]
+        guided.sort(key=lambda item: float(np.mean([y for _, y in item[1]])))
+        if layer is not Layer.GUIDEWAYS:
+            for _, _, _, lifts, beams in guided:
+                _shade_guideway(paint, beams, lifts, wide, s)
+        if layer is Layer.GROUND:
+            return
+        for each, line, lanes, lifts, beams in guided:
+            straddle = (
+                (_lane_spread(lanes, cell) + TRACK_BED / 2 + PIER_CLEARANCE) * wide
+                if each.piece.rails
+                else 0.0
+            )
+            piers = None if each.platform is not None else (line, straddle)
+            _lay_guideway(paint, beams, lifts, wide, rail, s, piers)
+
+    def _lay_ground(
+        self,
+        paint: Paint,
+        shade: Canvas,
+        drawn: list[tuple[_Laid, Path, list[Path], list[float]]],
+        grounds: dict[int, list[float]],
+        screen: Callable[[_Laid], tuple[Path, list[float]]],
+        cell: float,
+        wide: float,
+        s: int,
+        smoothing: int,
+        card: bool,
+        blown: bool,
+    ) -> None:
+        """Draws the track on the ground and on bridges of the pieces `drawn` (_lay_out), each
+        with its line, lanes and lifts on the picture, `screen` putting any other piece there."""
         # Flyovers are drawn after the track they cross, with the track beside them their decks
         # run on over, each deck in one piece over it all.
         is_flyover = self.constructions.is_flyover
@@ -1297,24 +1372,6 @@ class TrackArt:
                 cast = _cast([middle], tops, unders, half)
                 paint.polygon(cast, fill=(0, 0, 0, FLYOVER_SHADE))
         self._lay_level(paint, shade, over, grounds, decks, cell, wide, s, smoothing, card, blown)
-        rail = max(1 if card else smoothing, round(LOOK.rail * GAUGE * wide))
-        guided = sorted(
-            (
-                item
-                for item in drawn
-                if item[0].piece.maglev and item[0].piece.bed != TrackBed.TUNNEL
-            ),
-            key=lambda item: float(np.mean([y for _, y in item[1]])),
-        )
-        for each, line, lanes, lifts in guided:
-            beams = self._beams(each, line, cell)
-            straddle = (
-                (_lane_spread(lanes, cell) + TRACK_BED / 2 + PIER_CLEARANCE) * wide
-                if each.piece.rails
-                else 0.0
-            )
-            piers = None if each.platform is not None else (line, straddle)
-            _lay_guideway(paint, beams, lifts, wide, rail, s, piers)
 
     def _lay_level(
         self,
@@ -1684,6 +1741,26 @@ class TrackArt:
             beams = guideways._laid(guideway_of(piece))
         return [_offset(line, [side * cell for side in sides]) for sides in beams.sides]
 
+    def _raised_line(self, laid: _Laid) -> tuple[list[float], list[float], list[float]]:
+        """Where the points of a piece's centre line land in the picture and how many art pixels
+        each is lifted, with the ground and over it on a bridge."""
+        xs, ys = self._placed_line(laid)
+        lifts = self._lifted_line(laid) if self.elevation is not None else [0.0] * len(xs)
+        rises = self._rise_line(laid)
+        if rises is not None:
+            lifts = [lift + rise for lift, rise in zip(lifts, rises, strict=True)]
+        return xs, ys, lifts
+
+    def guideway_lines(
+        self, pieces: list[Track], left: int, top: int, width: int, height: int
+    ) -> list[FloatArray]:
+        """The line on the ground under each maglev guideway, of these pieces and through
+        stations, that can show over the art pixels from `left`, `top` across `width` by
+        `height`: a row of how far across the picture its points lie, one of how far down, and
+        one of how many art pixels each is lifted."""
+        near = self._laid_near(pieces, left, top, width, height, True, self.elevation is not None)
+        return [np.array(self._raised_line(laid)) for laid in near if is_guided(laid)]
+
     def guideway_cover(self, piece: Track, s: float, density: float = 1.0) -> GuidewayCover:
         """A piece's maglev guideway as the map draws it, `s` points to an art pixel from the
         art origin, `density` screen pixels to a point: the beams, their grooves and the
@@ -1691,11 +1768,7 @@ class TrackArt:
         stand over, without the shadows, for trains passing under it to be drawn under it and
         behind the legs standing in front of them (railroads.ui.pixel.train_layer)."""
         laid = self._laid(piece)
-        xs, ys = self._placed_line(laid)
-        lifts = self._lifted_line(laid) if self.elevation is not None else [0.0] * len(xs)
-        rises = self._rise_line(laid)
-        if rises is not None:
-            lifts = [lift + rise for lift, rise in zip(lifts, rises, strict=True)]
+        xs, ys, lifts = self._raised_line(laid)
         line = [(x * s, y * s) for x, y in zip(xs, ys, strict=True)]
         lifts = [lift * s for lift in lifts]
         cell = PIXEL_CELL_WIDTH * s
@@ -3253,40 +3326,42 @@ LIFT_FLOATS = 3
 class TrackShapes:
     """Track as triangles for the graphics card (TrackArt.shapes), laid out `scale` pixels to an
     art pixel and `quality` times finer still from the corner of the chunk: its shadow and then
-    the track itself, each vertex with its colour, from 0 to 1, in the order they are drawn, and
-    triangles marking how far each stretch is lifted, in art pixels, over all it can cover."""
+    the track itself, each vertex with its colour, from 0 to 1, in the order they are drawn, the
+    maglev guideways last, from the vertex `guideways` on, and triangles marking how far each
+    stretch is lifted, in art pixels, over all it can cover."""
 
     triangles: npt.NDArray[np.float32]
     lifts: npt.NDArray[np.float32]
     scale: int
     quality: int
+    guideways: int
 
     def packed(self) -> npt.NDArray[np.uint8]:
         """The shapes as bytes in the form of a chunk's pixels, rows of one pixel of four bytes,
         to go wherever drawn chunks go (railroads.ui.pixel.copies)."""
-        head = np.array(
-            [len(self.triangles), len(self.lifts), self.scale, self.quality], dtype=np.float32
-        )
+        counts = (len(self.triangles), len(self.lifts), self.scale, self.quality, self.guideways)
+        head = np.array(counts, dtype=np.float32)
         floats = np.concatenate([head, self.triangles.ravel(), self.lifts.ravel()])
         return floats.astype(np.float32).view(np.uint8).reshape(-1, 1, 4)
 
     @classmethod
     def unpacked(cls, packed: npt.NDArray[np.uint8]) -> Self:
         floats = np.ascontiguousarray(packed).reshape(-1).view(np.float32)
-        triangles, lifts, scale, quality = (int(v) for v in floats[:4])
-        at = 4 + triangles * TRIANGLE_FLOATS
+        triangles, lifts, scale, quality, guideways = (int(v) for v in floats[:5])
+        at = 5 + triangles * TRIANGLE_FLOATS
         return cls(
-            floats[4:at].reshape(-1, TRIANGLE_FLOATS),
+            floats[5:at].reshape(-1, TRIANGLE_FLOATS),
             floats[at : at + lifts * LIFT_FLOATS].reshape(-1, LIFT_FLOATS),
             scale,
             quality,
+            guideways,
         )
 
 
 def no_track() -> npt.NDArray[np.uint8]:
     """Shapes (TrackShapes.packed) of a chunk with no track."""
     empty = np.zeros((0, 1), dtype=np.float32)
-    return TrackShapes(empty, empty, 0, 0).packed()
+    return TrackShapes(empty, empty, 0, 0, 0).packed()
 
 
 class _Recorder:
@@ -3300,6 +3375,7 @@ class _Recorder:
         self._shadow: list[float] = []
         self._track: list[float] = []
         self._lifts: list[float] = []
+        self._guideways = 0
         self.shadow = _Marks(self._shadow, None)
         self.heights = _Marks(self._lifts, 0.0)
 
@@ -3340,6 +3416,10 @@ class _Recorder:
         for x, y, across in corners:
             self._track.extend((x, y, r, g, b, a, across, seed, material))
 
+    def start_guideways(self) -> None:
+        """Takes what is drawn from now on for the maglev guideways (TrackShapes)."""
+        self._guideways = len(self._track) // TRIANGLE_FLOATS
+
     def shapes(self, scale: int, quality: int) -> TrackShapes:
         shadow = np.array(self._shadow, dtype=np.float32).reshape(-1, 2)
         dark = np.zeros((len(shadow), TRIANGLE_FLOATS - 2), dtype=np.float32)
@@ -3347,7 +3427,7 @@ class _Recorder:
         track = np.array(self._track, dtype=np.float32).reshape(-1, TRIANGLE_FLOATS)
         triangles = np.concatenate([np.hstack([shadow, dark]), track])
         lifts = np.array(self._lifts, dtype=np.float32).reshape(-1, LIFT_FLOATS)
-        return TrackShapes(triangles, lifts, scale, quality)
+        return TrackShapes(triangles, lifts, scale, quality, len(shadow) + self._guideways)
 
 
 class _Marks:
