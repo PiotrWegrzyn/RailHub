@@ -591,8 +591,8 @@ class TrainLayer:
         train: Train, pulled: tuple[object, ...] | None = None
     ) -> list[tuple[object, float]]:
         """Each part of the train and how far its middle is behind the train's front, in cells:
-        its engine in the look `pulled`, or else in its train's own (engine_look), its tender, the
-        further sections of an engine of several in its engine's look, each car behind it
+        its engine in the look `pulled`, or else in its train's own (engine_look), its tender and
+        the further sections of an engine of several in its engine's look, each car behind it
         (Train.behind) of the generation it is built as, behind a maglev in the maglev's look, and last the second engine at its
         back if it has one, in its engine's look too. They reach back as far as the train is long
         (Train.length)."""
@@ -602,7 +602,7 @@ class TrainLayer:
         back = 2 * model.half
         if model.tender is not None:
             back += COUPLING + model.tender_half
-            parts.append(((Look.TENDER, train.engine), back))
+            parts.append(((Look.TENDER, *pulled[1:]), back))
             back += model.tender_half
         for index, (_, half) in enumerate(model.sections):
             back += COUPLING + half
