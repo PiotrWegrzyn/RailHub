@@ -54,6 +54,8 @@ if TYPE_CHECKING:
 MAIL_PER_PASSENGERS = 2
 # How far from a building the town it stands in is looked for.
 TOWN_NEAR = 2
+# How many stations settling a month's trade counts in a step.
+STATIONS_STEP = 12
 # The needs each good meets, in the order a month's trade hands them out.
 # Needs met only by goods that go by wire (WIRED), which no train brings to a station.
 BY_WIRE = frozenset(need for need, goods in FITS.items() if goods and set(goods) <= WIRED)
@@ -160,6 +162,8 @@ class StationTrade:
             needs = self._short_after_local(station, wanted, trade)
             capacity[station] = capacity_of(needs | as_needs(travellers))
             homes[station] = self._homes_share(station, counts, wanted | as_needs(travellers))
+            if len(homes) % STATIONS_STEP == 0:
+                yield
         railway.year = self._growth.year
         railway.turn_month(capacity, homes)
         yield

@@ -130,11 +130,16 @@ class Game:
     def big_parts(self) -> list[object]:
         """What of the game takes longest to pickle, in parts a save pickles one at a time before
         the rest (railroads.saves.snapshot_steps)."""
-        return [self.constructions, *self.growth.big_parts()]
+        return [self.constructions, *self.growth.big_parts(), *self.railway.big_parts()]
 
     def time_passed(self, months: float) -> None:
         """Moves the trains on by this much of a month."""
         self.railway.run(months)
+
+    def trains_roll(self, months: float) -> None:
+        """Moves only the trains under way on, none of them reaching its stop: all of the game
+        that may go on between the steps of a month (month_steps), which never look at them."""
+        self.railway.run(months, rolling=True)
 
     def month(self, rng: np.random.Generator, date: str = "") -> Month:
         """Grows the towns by a month, or lets the stand-in player play it, notes what the company
@@ -144,7 +149,7 @@ class Game:
 
     def month_steps(self, rng: np.random.Generator, date: str = "") -> Steps[Month]:
         """The month in a few steps, which a caller can spread over frames; nothing else may
-        change the game between them."""
+        change the game between them but trains under way (trains_roll)."""
         railway = self.railway
         reach = self._reach.of(
             railway.stations(), lambda s: railway.reach(s)[1], self.constructions.platforms
@@ -154,6 +159,7 @@ class Game:
                 changed = yield from self.growth.month_steps(rng)
             else:
                 changed = yield from self.stand_in.month_steps(rng)
+        yield
         growth = self.growth
         month = growth.months % MONTHS_PER_YEAR
         self.goal.begin_month(growth.year, month, company_value(railway))
