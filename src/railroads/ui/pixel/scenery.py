@@ -367,8 +367,8 @@ class Scenery:
     it shows through raised ground in front of it as through mist where that ground would hide
     track: what lies flat where the ground showing lies further down the map than it does, and
     what stands where it lies further down than its foot; what is `wild`, a tree or rocks, is
-    hidden there. The trees of the woods and of orchards and plantations stand only in the
-    scenery of a chunk (`among`)."""
+    hidden there. The trees of the woods and of orchards and plantations and the wheat of farms
+    stand only in the scenery of a chunk (`among`)."""
 
     x: IntArray | FloatArray
     y: IntArray | FloatArray
@@ -609,19 +609,25 @@ class Scenery:
         return type(self)(*(getattr(self, field.name)[here] for field in fields(self)))
 
     def among(
-        self, trees: Trees, tile_map: TileMap, projection: PixelProjection, elevation: Elevation
+        self,
+        trees: Trees,
+        tile_map: TileMap,
+        projection: PixelProjection,
+        elevation: Elevation,
+        under_track: bool = False,
     ) -> Self:
-        """This with trees worked out for a chunk standing among it."""
+        """This with trees worked out for a chunk standing among it, or crops, drawn under the
+        track where it runs along the edge of their field."""
         if not len(trees.x):
             return self
         x, y = projection.to_plane(trees.level_x, trees.level_y)
         rows, cols = tile_map.grid.cell_on_map(x, y)
         behind = _peaks_before(tile_map, np.asarray(rows), np.asarray(cols))
-        no = np.zeros(len(trees.x), dtype=bool)
+        no, under = np.zeros(len(trees.x), dtype=bool), np.full(len(trees.x), under_track)
         lift = np.rint(elevation.lift(x, y)).astype(np.int64)
         theirs = (
             *(trees.x, trees.y, trees.sprite, lift, np.round(trees.depth, 6)),
-            *(no, no, behind, trees.wild),
+            *(under, no, behind, trees.wild),
         )
         both = [
             np.concatenate([getattr(self, field.name), more])
@@ -654,6 +660,9 @@ def fence_style(kind: BuildingKind) -> str:
     return "rail" if kind in GROWN_FROM_LAND else "iron"
 
 
+# How much earlier than what stands in its cell the fence at the back of it is drawn, in art pixels
+# down the picture: after the ground of the cell's sixths (GROUND_FIRST).
+BACK_FENCE_FIRST = 0.1
 # How many cells _fences_steps puts fences up in again in a step.
 FENCED_STEP = 1500
 
@@ -675,8 +684,10 @@ def _fences_steps(
     in the colour of the building's rarity. Each stands on its side's anchor (FENCE_ANCHORS) from
     the pixel nearest its cell's middle, so the fences of a cell meet at its corners. Where each
     stands in art pixels, its sprite, how far down the picture its cell's middle lies, which
-    orders it with the rest of its cell, and where that middle is, which the ground under it is
-    lifted by, so the fences of a cell on a slope lie level and still meet."""
+    orders it with the rest of its cell, less BACK_FENCE_FIRST for the two at the back of the cell,
+    so what stands by them, such as a farmstead, stands in front of them, and where that middle is,
+    which the ground under it is lifted by, so the fences of a cell on a slope lie level and still
+    meet."""
     grid = constructions.tile_map.grid
     placed: list[tuple[int, int, str, float, float]] = []
     if isinstance(grid, HexGrid):
@@ -709,7 +720,9 @@ def _fences_steps(
         np.array(centre_x, dtype=np.float64), np.array(centre_y, dtype=np.float64)
     )
     sprites = np.array([sheet.index(name) for name in names], dtype=np.int64)
-    return np.array(x, dtype=np.int64), np.array(y, dtype=np.int64), sprites, level[1], level
+    at_x, at_y = np.array(x, dtype=np.int64), np.array(y, dtype=np.int64)
+    depth = level[1] - np.where(at_y < level[1] - 1, BACK_FENCE_FIRST, 0.0)
+    return at_x, at_y, sprites, depth, level
 
 
 # The fences _cell_fences put up in each cell, for each Constructions, with what they were worked

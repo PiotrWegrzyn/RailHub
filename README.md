@@ -296,13 +296,14 @@ trains: up close each engine and car is drawn from its 3D model as fine as the s
     clearings where anything is built, and give way to bare slopes where mountains rise. Their
     trees (`woods`) are sprites like the buildings, broadleaved ones, spruces and palms in three
     sizes, each on its own spot, worked out a chunk at a time as it is drawn. So are the plants of
-    orchards and plantations (`groves`), in even rows inside their fence, and the bushes, dry
-    grass, boulders and, by the water, palms of the deserts (`drylands`). Single trees stand only
-    out on open land.
+    orchards and plantations (`groves`), in even rows inside their fence, the wheat of farms
+    (`wheat`), a sprite of a whole field, or of tufts along its rows where a minor river runs
+    through it, and the bushes, dry grass, boulders and, by the water, palms of the deserts
+    (`drylands`). Single trees stand only out on open land.
     Savanna is drawn like meadow in its own grasses: golden grass, greener damp patches and
-    bare red earth. Farm fields and the ground under groves are worked out at the zoom's full
-    resolution, like the sprites: lit crops in rows over darker furrows, each crop its own plant,
-    and strips of soil under rows of vines, hops, coffee and tea. Deposits show as small signs:
+    bare red earth. Every crop but wheat and the ground under groves are worked out at the zoom's
+    full resolution, like the sprites: lit crops in rows over darker furrows, each crop its own
+    plant, and strips of soil under rows of vines, hops, coffee and tea. Deposits show as small signs:
     sheep grazing wool land, and rocks with a vein of their ore elsewhere.
   - **Hills and mountains** (`relief`): raised ground, not sprites. Every point gets a height from
     the map's own heights, with winding ridges and valleys carved into mountains and gentle
