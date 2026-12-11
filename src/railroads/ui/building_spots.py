@@ -21,6 +21,8 @@ from railroads.sim.constructions import (
     CELL_SPACE,
     HALF_SPACE,
     HALVES,
+    MAX_TURN_DEG,
+    TURN_SLACK_DEG,
     Building,
     BuildingKind,
     Construction,
@@ -187,8 +189,9 @@ def _laid_out(
             start, first = first, first + one.space
             laid.append((tuple(ring[slot % CELL_SPACE] for slot in range(start, first)), None))
         return laid
-    points = {point for one in built if isinstance(one, Track) for point in one.ends}
-    past = _track_past(grid, points)
+    pieces = [one.ends for one in built if isinstance(one, Track)]
+    points = {point for ends in pieces for point in ends}
+    past = _track_past(grid, pieces)
     tried = []
     for layout, halves in HALVES.items():
         turn = (row * 7 + col * 13) % len(halves)
@@ -218,18 +221,27 @@ def _laid_out(
     return [entry for entry in found if entry is not None]
 
 
-def _track_past(grid: Grid, points: set[int]) -> dict[int, int]:
-    """How hard track runs past each sixth of a cell, by the track points it leaves by: through
-    the sixth, out by the middle of its edge, 2; along its side, out by a corner of it, 1."""
+def _track_past(grid: Grid, pieces: list[tuple[int, int]]) -> dict[int, int]:
+    """How hard track runs past each sixth of a cell, by the track points its pieces leave by:
+    through the sixth, out by the middle of its edge, 2; along its side, out by a corner of it,
+    1; and round it, in the sixth between the ends of a bend as sharp as track turns, which
+    the bend cuts into, 1."""
     past = dict.fromkeys(range(CELL_SPACE), 0)
     count = len(grid.track_points())
-    for point in points:
+    for point in {point for ends in pieces for point in ends}:
         side, corner = divmod(point * CELL_SPACE * 2 // count, 2)
         if corner:
             past[side] += 1
             past[(side + 1) % CELL_SPACE] += 1
         else:
             past[side] += 2
+    for start, end in pieces:
+        if grid.track_turn(start, end) < MAX_TURN_DEG - TURN_SLACK_DEG:
+            continue
+        inside = (start + end) // 2 + (count // 2 if abs(end - start) > count // 2 else 0)
+        side, corner = divmod(inside % count * CELL_SPACE * 2 // count, 2)
+        if not corner:
+            past[side] += 1
     return past
 
 
