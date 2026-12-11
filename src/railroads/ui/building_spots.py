@@ -150,10 +150,10 @@ def laid_out(
     none; every building taking half the cell takes the first of its halves no track runs into
     and nothing took before it (clear_halves), lying on the upper or lower half, the one tried
     first differing from cell to cell, and standing on the right or left one only where track
-    leaves it neither; and the rest take as many sixths side by side as they need, the first
-    free ones round the cell from its first edge (first_edge), those track runs past or a minor
-    river runs through last, as the half with the less of the river in it goes first. On a grid of
-    squares, which has no sixths, each takes its slots round the cell in turn."""
+    leaves it neither or a minor river runs through fewer of its sixths there; and the rest take as
+    many sixths side by side as they need, the first free ones round the cell from its first edge
+    (first_edge), those track runs past or a minor river runs through last. On a grid of squares,
+    which has no sixths, each takes its slots round the cell in turn."""
     built = list(constructions.at(cell)) if built is None else built
     grid = constructions.tile_map.grid
     links = int(constructions.tile_map.stream[cell])
@@ -196,9 +196,8 @@ def _laid_out(
     tried = []
     for layout, halves in HALVES.items():
         turn = (row * 7 + col * 13) % len(halves)
-        turned = halves[turn:] + halves[:turn]
-        driest = sorted(turned, key=lambda half: len(wet.intersection(half)))
-        tried += [(layout, half) for half in driest]
+        tried += [(layout, half) for half in halves[turn:] + halves[:turn]]
+    tried.sort(key=lambda way: len(wet.intersection(way[1])))
     clear = clear_halves(grid, points)
     taken: set[int] = set()
     found: list[tuple[tuple[int, ...], str | None] | None] = [None] * len(built)
