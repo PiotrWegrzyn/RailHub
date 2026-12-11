@@ -112,7 +112,7 @@ CABBED = frozenset(
         Good.BARRELS,
     }
 )
-CAB = 0.056
+CAB = 12 * DOT[0]
 
 # All that goes by these wagons.
 CLASSIC = CARRIED | {Good.CARS}

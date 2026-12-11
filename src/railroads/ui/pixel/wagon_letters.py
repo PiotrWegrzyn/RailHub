@@ -4,7 +4,7 @@ the closest zoom on a sharp screen, and square block ones, which can be painted 
 from functools import cache
 
 from railroads.ui.pixel.models import RGB, Model
-from railroads.ui.pixel.wagon_bodies import CHALK, DOT
+from railroads.ui.pixel.wagon_bodies import CHALK, DOT, on_dots
 from railroads.ui.pixel.wagon_shapes import on_side
 
 type Alphabet = dict[str, str]
@@ -165,14 +165,16 @@ def _letters(
     thick = (DOT[0] * (size - 1 + bold) + 0.0004, DOT[1] * (size - 1) + 0.0004)
     gap += bold
     long = sum(strokes(letter, block)[0] + gap for letter in text) - gap + bold
-    start = -(long * wide - DOT[0]) / 2
-    for letter in text:
-        columns, rows, lines = strokes(letter, block)
-        half = (rows * high - DOT[1]) / 2
-        for r0, c0, r1, c1 in lines:
-            a, b = start + c0 * wide, start + c1 * wide + thick[0]
-            low, top = z + half - r1 * high - thick[1], z + half - r0 * high
-            for out in (1.0, -1.0):
-                span = (u + a, u + b) if out > 0 else (u - b, u - a)
+    for out in (1.0, -1.0):
+        tall = strokes(text[0], block)[1]
+        start, foot = on_dots(
+            out * u - (long * wide - DOT[0]) / 2, z - (tall * high - DOT[1]) / 2, v
+        )
+        for letter in text:
+            columns, rows, lines = strokes(letter, block)
+            for r0, c0, r1, c1 in lines:
+                a, b = start + c0 * wide, start + c1 * wide + thick[0]
+                low, top = foot + (rows - 1 - r1) * high, foot + (rows - 1 - r0) * high + thick[1]
+                span = (a, b) if out > 0 else (-b, -a)
                 on_side(m, span, (low, top), out * v, out, color)
-        start += (columns + gap) * wide
+            start += (columns + gap) * wide
