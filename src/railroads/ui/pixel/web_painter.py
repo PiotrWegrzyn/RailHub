@@ -73,14 +73,19 @@ class Workers:
         self.pages: dict[Hashable, TrainPageDone | None] = {}
         self._page_jobs = itertools.count()
         self._next_worker = 0
+        # Which worker draws each look's pages, and so keeps its drawings (trains.DRAWINGS).
+        self._drawers: dict[Hashable, int] = {}
 
-    def ask_page(self, key: Hashable, message: bytes) -> bool:
+    def ask_page(self, key: Hashable, look: Hashable, message: bytes) -> bool:
         """Asks a worker to draw a train look's page (copies.train_page) from its pickled
-        `message`, kept in `pages` by `key` once drawn; returns whether a worker was asked."""
+        `message`, kept in `pages` by `key` once drawn; returns whether a worker was asked. Every
+        page of a `look` is asked of the same worker, which only shrinks what it drew before."""
         if not self.ready:
             return False
-        worker = self.ready[self._next_worker % len(self.ready)]
-        self._next_worker += 1
+        worker = self._drawers.get(look)
+        if worker not in self.ready:
+            worker = self._drawers[look] = self.ready[self._next_worker % len(self.ready)]
+            self._next_worker += 1
         job = next(self._page_jobs)
         try:
             self.page.post(worker, {"kind": "train page", "job": job, "data": message})

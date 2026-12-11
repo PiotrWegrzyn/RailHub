@@ -8,12 +8,23 @@ import pytest
 from screens import world_over_mountains
 
 from railroads.sim.constructions import Building, BuildingKind
-from railroads.ui.pixel import copies, web_painter
+from railroads.sim.grids import HexGrid
+from railroads.ui.pixel import copies, engine_pictures, trains, web_painter
 from railroads.ui.pixel import layer as layer_module
 from railroads.ui.pixel.chunk_painter import Painter
 from railroads.ui.pixel.copies import ChunkJob, WorldCopy
+from railroads.ui.pixel.engine_pictures import EnginePictures
 from railroads.ui.pixel.layer import PixelLayer, painter_for
-from railroads.ui.pixel.trains import Look, fine_pictures, page_of
+from railroads.ui.pixel.projection import PixelProjection
+from railroads.ui.pixel.train_layer import engine_picture
+from railroads.ui.pixel.trains import (
+    HEADINGS,
+    Drawings,
+    GrownTrainSprites,
+    Look,
+    fine_pictures,
+    page_of,
+)
 from railroads.ui.pixel.web_painter import (
     JOBS_PER_WORKER,
     WorkerPainter,
@@ -502,22 +513,24 @@ def test_a_message_whose_pixels_cant_be_copied_fails_and_the_others_still_come()
     assert taken[1] == {"worker": 1, "kind": "dead"}
 
 
-LOOK_PAGE = ((1.0, 0.0, 0.0, 0.5), (Look.ENGINE, "puffing_billy"), 2, 64)
+LOOK_PAGE = ((1.0, 0.0, 0.0, 0.5), (Look.ENGINE, "puffing_billy"), 2, 64, 0.0)
 
 
-def test_a_worker_draws_a_train_page_as_the_frames_would() -> None:
+@pytest.mark.parametrize("past", [0.0, 1 / 3])
+def test_a_worker_draws_a_train_page_as_the_frames_would(past: float) -> None:
     page = FakePage(1)
     workers = Workers(page)
     page.start(0)
     workers.poll()
-    matrix, look, times, width = LOOK_PAGE
-    workers.ask_page("page", pickle.dumps(LOOK_PAGE))
+    matrix, look, times, width, _ = LOOK_PAGE
+    workers.ask_page("page", look, pickle.dumps((*LOOK_PAGE[:4], past)))
     page.work(0)
 
     workers.poll()
 
     pixels, spots = workers.pages["page"]  # type: ignore[misc]
-    here, here_spots = page_of(fine_pictures(matrix, look, times), width)
+    headings = [index + past for index in range(HEADINGS)]
+    here, here_spots = page_of(fine_pictures(matrix, look, times, headings), width)
     assert np.array_equal(pixels, here)
     assert spots == here_spots
 
@@ -527,7 +540,7 @@ def test_a_train_page_asked_of_a_worker_that_fails_is_left_to_the_frames() -> No
     workers = Workers(page)
     page.start(0)
     workers.poll()
-    workers.ask_page("page", pickle.dumps(LOOK_PAGE))
+    workers.ask_page("page", LOOK_PAGE[1], pickle.dumps(LOOK_PAGE))
     page.fail(0)
 
     workers.poll()
@@ -539,7 +552,63 @@ def test_no_train_page_is_asked_for_before_a_worker_is_ready() -> None:
     page = FakePage(1)
     workers = Workers(page)
 
-    asked = workers.ask_page("page", pickle.dumps(LOOK_PAGE))
+    asked = workers.ask_page("page", LOOK_PAGE[1], pickle.dumps(LOOK_PAGE))
 
     assert not asked
     assert page.queues == [[]]
+
+
+def test_every_page_of_a_look_is_drawn_by_the_worker_that_drew_its_first() -> None:
+    page = FakePage(2)
+    workers = Workers(page)
+    page.start(0, 1)
+    workers.poll()
+
+    for size, look in enumerate(("engine", "car", "car", "engine", "car")):
+        workers.ask_page((look, size), look, b"")
+
+    assert [len(queue) for queue in page.queues] == [2, 3]
+
+
+def test_a_look_goes_to_another_worker_once_its_own_fails() -> None:
+    page = FakePage(2)
+    workers = Workers(page)
+    page.start(0, 1)
+    workers.poll()
+    workers.ask_page("big", "engine", b"")
+    page.fail(0)
+    workers.poll()
+
+    workers.ask_page("small", "engine", b"")
+
+    assert page.kinds(1) == ["train page"]
+
+
+def test_workers_draw_ahead_what_every_picture_of_an_engine_is_shrunk_from(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    page = FakePage(1)
+    workers = Workers(page)
+    page.start(0)
+    workers.poll()
+    projection = PixelProjection.of(HexGrid(rows=10, cols=10, km_per_cell=2.0), 0.0, 1.0)
+    layer = SimpleNamespace(world=SimpleNamespace(projection=projection))
+    monkeypatch.setattr(engine_pictures, "page_workers", lambda: workers)
+    pictures = EnginePictures(lambda: layer)
+    frames, worker = Drawings(), Drawings()
+    asked = []
+    for _ in range(3):
+        monkeypatch.setattr(trains, "DRAWINGS", frames)
+        pictures.draw_ahead(["flying_scotsman"])
+        asked.append(len(page.queues[0]))
+        monkeypatch.setattr(trains, "DRAWINGS", worker)
+        page.work(0)
+        workers.poll()
+    monkeypatch.setattr(trains, "DRAWINGS", frames)
+    monkeypatch.setattr(trains, "_picture", None)
+    sprites = GrownTrainSprites(tuple(float(v) for v in projection.matrix.ravel()))
+
+    pixels = engine_picture(sprites, projection.matrix, "flying_scotsman", 4)
+
+    assert asked == [1, 1, 0]
+    assert pixels[..., 3].any()
