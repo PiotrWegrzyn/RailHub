@@ -95,7 +95,7 @@ def test_nothing_of_a_station_stands_before_its_own_guideway(line: str) -> None:
     ("line", "cell", "kind", "before"),
     [
         ("falling", (7, 3), BuildingKind.SKYSCRAPER, True),
-        ("across", (6, 2), BuildingKind.TENEMENT, False),
+        ("across", (6, 3), BuildingKind.TENEMENT, False),
     ],
 )
 def test_a_guideway_hides_what_stands_behind_it_and_not_what_stands_before_it(
