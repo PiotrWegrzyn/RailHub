@@ -1,4 +1,5 @@
 import itertools
+from collections.abc import Callable
 
 import numpy as np
 import pytest
@@ -7,6 +8,7 @@ from railroads.sim.goods import Good
 from railroads.sim.grids import HexGrid
 from railroads.sim.trains import ENGINE_LENGTHS, GENERATIONS, Car, Power, Train
 from railroads.sim.trains import ENGINES as ROSTER
+from railroads.ui.pixel.models import RGB, Model
 from railroads.ui.pixel.projection import PixelProjection
 from railroads.ui.pixel.train_layer import (
     TrainLayer,
@@ -21,6 +23,7 @@ from railroads.ui.pixel.trains import (
     COACH_KINDS,
     ENGINES,
     MODELS,
+    EngineModel,
     Look,
     _area,
     _patched,
@@ -31,6 +34,8 @@ from railroads.ui.pixel.trains import (
     turned,
 )
 from railroads.ui.pixel.wagons import PLANE_PARTS, car_half
+
+COUPLED = ["emu_new", "kiha40", "kiha40_ribbons", "kiha40_cream"]
 
 
 def sheet_key() -> tuple[float, ...]:
@@ -180,7 +185,7 @@ def express_called(engine: str, livery: str | None) -> Train:
 
 
 @pytest.mark.parametrize(
-    ("livery", "streak"), [(None, "wedge"), ("wing", "wing"), ("pink", "cone")]
+    ("livery", "streak"), [(None, "tgv"), ("wing", "n700"), ("pink", "series500")]
 )
 def test_coaches_behind_a_high_speed_train_are_drawn_in_its_livery(
     livery: str | None, streak: str
@@ -307,7 +312,7 @@ def test_every_livery_an_engine_comes_in_has_a_look() -> None:
         (name, livery) for name, model in ENGINES.items() for livery, _, _ in model.liveries
     ]
 
-    looks = [(Look.ENGINE, name, livery) for name, livery in liveries]
+    looks = [look for name, livery in liveries for look in engine_looks(name, livery)]
 
     assert liveries
     assert all(look in MODELS for look in looks)
@@ -353,8 +358,7 @@ def test_an_engine_with_no_other_liveries_always_wears_its_own() -> None:
     assert looks == {(Look.ENGINE, "planet")}
 
 
-def parts_of(name: str) -> list:
-    model = AHEAD[name]
+def parts_of(model: EngineModel) -> list:
     makes = [model.engine, *(make for make, _ in model.sections)]
     if model.tender is not None:
         makes.append(model.tender)
@@ -365,9 +369,9 @@ def parts_of(name: str) -> list:
 
 @pytest.mark.parametrize("name", list(AHEAD))
 def test_every_engine_drawn_ahead_of_the_roster_is_built_whole(name: str) -> None:
-    makes = parts_of(name)
+    model = AHEAD[name]
 
-    models = [make() for make in makes]
+    models = [make() for whole in (model, *model.wearing.values()) for make in parts_of(whole)]
 
     assert all(model.faces for model in models)
 
@@ -397,8 +401,45 @@ def test_an_engine_of_several_sections_has_each_drawn_behind_it(
     assert all(back < next_back for (_, back), (_, next_back) in itertools.pairwise(parts))
 
 
+@pytest.mark.parametrize("livery", [None, *AHEAD["kiha40"].wearing])
+def test_an_engine_of_several_sections_wears_one_livery_from_end_to_end(
+    monkeypatch: pytest.MonkeyPatch, livery: str | None
+) -> None:
+    monkeypatch.setitem(ENGINES, "kiha40", AHEAD["kiha40"])
+    monkeypatch.setitem(ROSTER, "kiha40", ROSTER["modern_electric"])
+    train = express_called("kiha40", livery)
+
+    looks = [look for look, _ in TrainLayer._parts(train)]
+
+    worn = ("kiha40",) if livery is None else ("kiha40", livery)
+    assert looks == [(Look.ENGINE, *worn), (Look.UNIT, *worn, 0), (Look.TAIL, *worn)]
+
+
+@pytest.mark.parametrize("livery", list(AHEAD["kiha40"].wearing))
+def test_every_part_of_an_engine_of_several_sections_is_painted_in_its_livery(livery: str) -> None:
+    def paints(make: Callable[[], Model]) -> set[RGB]:
+        return {face.color for face in make().faces}
+
+    whole = AHEAD["kiha40"].wearing[livery]
+    worn = paints(whole.engine) - paints(AHEAD["kiha40"].engine)
+
+    parts = [paints(make) for make in parts_of(whole)]
+
+    assert worn
+    assert all(len(part & worn) > len(worn) / 2 for part in parts)
+
+
 @pytest.mark.parametrize(
-    "streak", ["hst", "impuls", "suburban_new", "light_unit_new", "modern_unit_new"]
+    "streak",
+    [
+        "transrapid",
+        "hst",
+        "impuls",
+        "suburban_new",
+        "light_unit_new",
+        "modern_unit_new",
+        *COUPLED,
+    ],
 )
 def test_a_set_drawn_ahead_of_the_roster_has_coaches_in_its_own_colours(streak: str) -> None:
     half = car_half(Good.PASSENGERS, GENERATIONS)
@@ -410,7 +451,7 @@ def test_a_set_drawn_ahead_of_the_roster_has_coaches_in_its_own_colours(streak: 
 
 
 @pytest.mark.parametrize("kind", COACH_KINDS)
-@pytest.mark.parametrize("streak", ["suburban_new", "light_unit_new", "modern_unit_new"])
+@pytest.mark.parametrize("streak", ["suburban_new", "light_unit_new", "modern_unit_new", *COUPLED])
 def test_the_coaches_of_a_unit_meet_half_way_between_the_cars(streak: str, kind: str) -> None:
     halves = [car_half(Good.PASSENGERS, generation) for generation in range(4, GENERATIONS + 1)]
 
