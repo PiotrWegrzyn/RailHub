@@ -35,6 +35,7 @@ WELL: RGB = (40, 36, 34)
 BRIGHT_IRON: RGB = (146, 140, 132)
 BRASS: RGB = (206, 162, 70)
 CHALK: RGB = (206, 200, 184)
+STEEL_FRAME: RGB = (74, 70, 70)
 
 # How far from the middle the wheels run, over the rails, and half how thick they are; and how
 # far within a wagon's sides its solebars stand, with room for the guards and boxes of its axles.
@@ -70,9 +71,12 @@ def chassis(
     axles: tuple[float, ...] | None = None,
     sunk: float = 0.0,
 ) -> None:
-    """A timber frame on spoked wheels: solebars and headstocks `sunk` under the floor, the
-    wheels on the rails inside them, each axle in an iron guard under a leaf spring, a hand brake
-    along one side, buffers, hooks and a chain."""
+    """A frame of timber, or from the fourth generation on of steel, on spoked wheels: solebars and
+    headstocks `sunk` under the floor, the wheels on the rails inside them, each axle in an iron
+    guard under a leaf spring, a hand brake along one side, buffers, hooks and a chain."""
+    start = len(m.faces)
+    steel = e.generation >= 4
+    h, paint = h + e.less, STEEL_FRAME if steel else paint
     r, top, sole = e.wheel, e.floor - sunk, e.wide - SOLE_WITHIN
     low = top - 0.02
     axles = axles or (h * 0.58, -h * 0.58)
@@ -83,22 +87,29 @@ def chassis(
                 m.box(
                     (u - r * 0.9, u + r * 0.9), (v - THICK, v + THICK), (0.0, 2 * r), (70, 64, 60)
                 )
-    if not keeping_fine():
-        return
-    for u in axles:
-        spoked_pair(m, u, r)
-    for a, b in lengths(-h, h, 0.07):
-        for out in (1.0, -1.0):
-            tint = shade(paint, 0.92 + 0.12 * roll(int(a * 1000), int(out)))
-            on_side(m, (a, b), (low, top), out * sole, out, tint)
-            on_side(m, (a, b), (low, low + 0.004), out * (sole + 0.0004), out, shade(paint, 0.66))
-    for end, out in ((h, 1.0), (-h, -1.0)):
-        on_end(m, end, (-e.wide * 0.96, e.wide * 0.96), (low - 0.001, top), out, shade(paint, 0.9))
-    for u in axles:
-        for out in (1.0, -1.0):
-            axle_guard(m, u, r, low, sole + 0.0012, out)
-    brake_gear(m, axles, r, low, sole + 0.0052)
-    drawgear(m, e, h, low, top)
+    if keeping_fine():
+        for u in axles:
+            spoked_pair(m, u, r, spokes=5 if steel else 4)
+        for a, b in lengths(-h, h, 0.07):
+            for out in (1.0, -1.0):
+                tint = shade(paint, 0.92 + 0.12 * roll(int(a * 1000), int(out)))
+                on_side(m, (a, b), (low, top), out * sole, out, tint)
+                on_side(
+                    m, (a, b), (low, low + 0.004), out * (sole + 0.0004), out, shade(paint, 0.66)
+                )
+                if steel:
+                    flange = (top - 0.0046, top)
+                    on_side(m, (a, b), flange, out * (sole + 0.0004), out, shade(paint, 1.34))
+        for end, out in ((h, 1.0), (-h, -1.0)):
+            face = (-e.wide * 0.96, e.wide * 0.96)
+            on_end(m, end, face, (low - 0.001, top), out, shade(paint, 0.9))
+        for u in axles:
+            for out in (1.0, -1.0):
+                axle_guard(m, u, r, low, sole + 0.0012, out)
+        brake_gear(m, axles, r, low, sole + 0.0052)
+        drawgear(m, e, h, low, top)
+    if e.less:
+        m.move(start, -e.less, 0.0)
 
 
 def frame_on_bogies(
