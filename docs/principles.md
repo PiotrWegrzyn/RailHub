@@ -428,6 +428,12 @@ The ideas every change to the game should follow.
   everything else: running across the picture it shows narrower than running up it, its ballast
   bed a little above the ground. On hills and mountains it rises with the ground on a smoothed
   bed, with no spikes at bends.
+- Track that nothing joins ends inside its cell, at a station and in the open alike: its rails,
+  sleepers and bed stop short of any street along the cell's edge, with a buffer stop across every
+  track. Once track joins that end, the stop goes and the track runs on to the edge. The stops are
+  models of real ones at their size beside the rails: a box of old sleepers filled with gravel, at
+  stations from level 3 up bent rails with buffers, and on a maglev guideway a steel frame of its
+  own. None stands where trains cross over to a platform beside.
 - Of what is underground, only the entrances are drawn: tunnel portals.
 - The perspective is consistent, as in Railroad Tycoon 2: track lies under the trees and stations
   stand turned along their track. What stands before track, such as a skyscraper, hides it and the

@@ -46,6 +46,41 @@ def test_a_guideway_is_drawn_again_as_its_concrete_beams_over_the_ground_it_stan
     assert all(abs(y - middle) < 1.0 for _, y in cover.ground)
 
 
+def test_a_stop_stands_on_a_guideway_only_where_no_guideway_runs_on_from_it() -> None:
+    track, inner = guideway()
+    last = track.constructions.track_at((ROW, 12))[0]
+
+    ending, running_on = (track.guideway_cover(piece, 1.0) for piece in (last, inner))
+
+    assert ending.ends
+    assert not running_on.ends
+
+
+def test_a_guideway_that_stops_over_rails_running_on_ends_on_its_own() -> None:
+    constructions = Constructions(flat_map())
+    for col in range(3, 13):
+        constructions.build(Track((ROW, col), (0, 6), maglev=col <= 8))
+    projection = PixelProjection.of(constructions.tile_map.grid, 0.0, 1.0)
+    track = TrackArt(constructions.tile_map, constructions, projection)
+    last = constructions.track_at((ROW, 8))[0]
+
+    cover = track.guideway_cover(last, 1.0)
+
+    assert cover.ends
+    assert not any(track.ends_at(last, point) for point in last.ends)
+
+
+def test_a_pier_stands_under_the_end_of_a_guideway() -> None:
+    track, _ = guideway()
+    last = track.constructions.track_at((ROW, 12))[0]
+
+    cover = track.guideway_cover(last, 1.0)
+
+    beam_end = max(x for line in cover.grooves for x, _ in line)
+    nearest = max(x for shape, _, _ in cover.legs for x, _ in shape)
+    assert beam_end - 0.1 * PIXEL_CELL_WIDTH < nearest < beam_end
+
+
 def test_a_guideway_stands_in_front_of_a_train_on_the_ground_under_it() -> None:
     track, piece = guideway()
     cover = track.guideway_cover(piece, 1.0)

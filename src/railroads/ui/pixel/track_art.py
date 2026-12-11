@@ -4,7 +4,9 @@ and two light rails, the same on both sides, with a faint shadow round it. Over 
 a timber deck with railings, and over electric track masts hold wires. A tunnel is out of sight
 but for a stone portal where it comes out of the mountains facing the viewer. Through a station it
 runs straight between the station's two ends, quadruple track round two island platforms; the
-station's own platform is drawn with the station (railroads.ui.pixel.art.stations).
+station's own platform is drawn with the station (railroads.ui.pixel.art.stations). Where nothing
+joins it, it ends inside its cell, clear of any street along the cell's edge, at a buffer stop
+(railroads.ui.pixel.track_ends).
 
 Each layer is drawn several times finer than it is shown and averaged down, so its edges and
 rails come out smooth instead of stepped. Where hills and mountains rise, track is laid out flat
@@ -17,7 +19,7 @@ import bisect
 import itertools
 import math
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import Enum, auto
 from typing import NamedTuple, Protocol, Self
 
@@ -31,6 +33,8 @@ from railroads.sim.steps import Steps, finish
 from railroads.sim.tilemap import Relief, TileMap
 from railroads.sim.track_rules import Bridge, TrackBed
 from railroads.ui.iso_camera import PIXEL_CELL_WIDTH, TILT
+from railroads.ui.pixel import track_ends
+from railroads.ui.pixel.ground_palette import ASPHALT_HALF, PAVEMENT
 from railroads.ui.pixel.projection import RGB, Path, PixelProjection, Point
 from railroads.ui.pixel.relief import MOST_LIFT, Elevation
 
@@ -107,6 +111,22 @@ ISLAND_FROM = 0.22
 TURNOUT_RADIUS = 0.6
 CROSSOVER_SLOPE = 4.0
 
+# Track nothing joins ends inside its cell, the shoulders of its ballast ROAD_CLEAR cells in from
+# every edge of it, which is clear of a street along the edge and its kerb: its rails, with a stop
+# across their end (railroads.ui.pixel.track_ends), PAST_RAILS short of that, as far as the
+# shoulders and the bed on them are rounded off past the rails (ROUNDED, in ROUND_STEPS steps) and
+# the deck of a bridge runs on. STOP_ROOM is how much of the track a stop takes, with a little
+# before it, in cells, and STOP_GAUGE the gauge of real track, in metres, which stops are
+# measured by. At a station raised to RAIL_STOPS_FROM the stops are of bent rails, elsewhere of
+# old sleepers.
+ROAD_CLEAR = ASPHALT_HALF + PAVEMENT + 0.012
+ROUNDED = (0.018, 0.009)
+ROUND_STEPS = 12
+PAST_RAILS = ROUNDED[0] * TRACK_SIZE
+STOP_ROOM = 0.105
+STOP_GAUGE = 1.435
+RAIL_STOPS_FROM = 3
+
 # Overhead wires on electric track: how far beside the track their masts stand and how far
 # apart, in cells, and how tall the masts are and how high the wires hang, in art pixels; and how
 # thick the wires, the masts and the arms holding the wires over the track are, in cells, though
@@ -125,6 +145,9 @@ ANCHOR_IN = 0.2
 ANCHOR_RISE = 1
 ANCHOR_WIDTH = 0.02
 STAY_REACH = 0.12
+# Where the track ends, the mast stands beside its buffer stop, this far in from the end of the
+# rails, in cells, with no room for a stay.
+END_MAST = 0.02
 # Maglev track's concrete beam: how wide it is and how wide its darker edges, in cells; how high
 # over the ground its top runs and how deep it is, in art pixels, over the wires of electric track;
 # how far apart its pillars stand, in cells, and how wide each is, in cells.
@@ -134,6 +157,8 @@ GUIDEWAY_LIFT = 7.0
 GUIDEWAY_DEPTH = 1.2
 PILLAR_GAP = 0.34
 PILLAR_WIDTH = 0.018
+# How far in from its end the last pier of a guideway that ends stands, in cells.
+END_PIER = 0.035
 # How far clear of the bed of the rails under a guideway the legs of its piers stand, in cells.
 PIER_CLEARANCE = 0.03
 
@@ -313,32 +338,56 @@ def widened(pixels: float) -> float:
     return max(TRACK_SIZE, LEAST_BANK / (BANK * PIXEL_CELL_WIDTH * pixels))
 
 
-def _lay_piers(
-    paint: Paint, piers: tuple[Path, float], lifts: list[float], cell: float, s: float
-) -> None:
-    """The piers of a guideway along a line (_pier_shapes)."""
-    for shape, colour, _ in _pier_shapes(piers, lifts, cell, s):
+class _Beams(NamedTuple):
+    """A guideway on the picture as far as it runs: the line down its middle, each of its beams,
+    how far each of their points is lifted with the ground, whether it ends at each end of that
+    line and whether with a stop, and how far either side of the line its piers straddle the
+    rails under it."""
+
+    line: Path
+    lanes: list[Path]
+    lifts: list[float]
+    ends: tuple[bool, bool]
+    stops: tuple[bool, bool]
+    straddle: float
+
+    def piers(self, cell: float, held: bool) -> list[float]:
+        """Where along the line its piers stand, as shares of it: about PILLAR_GAP cells apart,
+        none through a station (`held`), and right under the end of it (END_PIER) where it
+        ends."""
+        length, gap = _lengths(self.line)[-1], PILLAR_GAP * cell
+        count = max(1, round(length / gap))
+        near = END_PIER * cell / length
+        first = near if self.ends[0] else 0.5 / count
+        last = 1.0 - (near if self.ends[1] else 0.5 / count)
+        if held:
+            return [share for share, end in zip((first, last), self.ends, strict=True) if end]
+        spans = max(1, round((last - first) * length / gap)) if any(self.ends) else count - 1
+        return [first + (last - first) * k / max(1, spans) for k in range(spans + 1)]
+
+
+def _lay_piers(paint: Paint, beams: _Beams, held: bool, cell: float, s: float) -> None:
+    """The piers of a guideway (_pier_shapes)."""
+    for shape, colour, _ in _pier_shapes(beams, held, cell, s):
         paint.polygon(shape, fill=(*colour, 255))
 
 
 def _pier_shapes(
-    piers: tuple[Path, float], lifts: list[float], cell: float, s: float
+    beams: _Beams, held: bool, cell: float, s: float
 ) -> list[tuple[Path, RGB, float | None]]:
-    """The piers of a guideway along a line, every PILLAR_GAP cells: a single pillar on the
-    line, or with a `straddle` a leg that far either side of it joined by a crosshead under the
-    beam. Each shape with its colour and, for a leg, how far down the picture its foot stands on
-    the ground, for trains on the rails between to be drawn behind the near one; None for a
+    """The piers of a guideway along its line (_Beams.piers): a single pillar on the line, or
+    where it straddles rails a leg either side of them joined by a crosshead under the beam. Each
+    shape with its colour and, for a leg, how far down the picture its foot stands on the
+    ground, for trains on the rails between to be drawn behind the near one; None for a
     crosshead, which hangs under the beam."""
-    line, straddle = piers
+    line, straddle, lifts = beams.line, beams.straddle, beams.lifts
     up = GUIDEWAY_LIFT * s
     width = max(s, PILLAR_WIDTH * cell)
     legs = [line] if not straddle else [_offset(line, straddle), _offset(line, -straddle)]
     lengths = [_lengths(leg) for leg in legs]
     middle = _lengths(line)
-    count = max(1, round(middle[-1] / (PILLAR_GAP * cell)))
     shapes: list[tuple[Path, RGB, float | None]] = []
-    for k in range(count):
-        share = (k + 0.5) / count
+    for share in beams.piers(cell, held):
         lift = float(np.interp(share * middle[-1], middle, lifts))
         tops = []
         for leg, leg_lengths in zip(legs, lengths, strict=True):
@@ -360,37 +409,23 @@ def _pier_shapes(
     return shapes
 
 
-def _shade_guideway(
-    paint: Paint, lanes: list[Path], lifts: list[float], cell: float, s: int
-) -> None:
-    """The shadow a maglev guideway running over these lanes (_lay_guideway) casts on the ground
-    below."""
+def _shade_guideway(paint: Paint, beams: _Beams, cell: float, s: int) -> None:
+    """The shadow the beams of a maglev guideway (_lay_guideway) cast on the ground below."""
     up = GUIDEWAY_LIFT * s
-    for lane in lanes:
+    for lane in beams.lanes:
         cast = [(x + up * 0.6, y + up * 0.35) for x, y in lane]
-        strip = _raised_strip(cast, lifts, GUIDEWAY_WIDTH / 2 * cell)
+        strip = _raised_strip(cast, beams.lifts, GUIDEWAY_WIDTH / 2 * cell)
         paint.polygon(strip, fill=(0, 0, 0, GUIDEWAY_SHADE))
 
 
-def _lay_guideway(
-    paint: Paint,
-    lanes: list[Path],
-    lifts: list[float],
-    cell: float,
-    line: int,
-    s: int,
-    piers: tuple[Path, float] | None = None,
-) -> None:
-    """A maglev guideway high over the ground and any rails under it: a pale concrete beam over
-    each of its lanes with a darker side, darker edges and a groove down its middle, on `piers`
-    every PILLAR_GAP cells along their line: a single pillar where they straddle nothing, else a
-    frame of two legs either side of the rails with a crosshead under the beam."""
+def _lay_guideway(paint: Paint, beams: _Beams, cell: float, line: int, s: int) -> None:
+    """The beams of a maglev guideway high over the ground and any rails under it: each of pale
+    concrete with a darker side, darker edges and a groove down its middle."""
     up = GUIDEWAY_LIFT * s
-    deck = [lift + up for lift in lifts]
-    under = [lift + up - GUIDEWAY_DEPTH * s for lift in lifts]
+    lanes = beams.lanes
+    deck = [lift + up for lift in beams.lifts]
+    under = [lift + up - GUIDEWAY_DEPTH * s for lift in beams.lifts]
     half = GUIDEWAY_WIDTH / 2 * cell
-    if piers is not None:
-        _lay_piers(paint, piers, lifts, cell, s)
     for lane in lanes:
         side = _Strip(
             _raised(_offset(lane, -half), deck) + _raised(_offset(lane, -half), under)[::-1]
@@ -405,30 +440,62 @@ def _lay_guideway(
         paint.line(groove, fill=(*GUIDEWAY_GROOVE, 255), width=line, joint="curve")
 
 
+def _end_guideway(paint: Paint, beams: _Beams, cell: float, s: int) -> None:
+    """The ends of the beams of a maglev guideway that ends: the face of each where it is turned
+    to the viewer, and the stop on top of it if it has one (track_ends), the furthest first."""
+    up = GUIDEWAY_LIFT * s
+    deck = [lift + up for lift in beams.lifts]
+    metre = GAUGE * cell / STOP_GAUGE
+    ends = [
+        (lane, deck, beams.stops[1]) if end else (lane[::-1], deck[::-1], beams.stops[0])
+        for end in (0, 1)
+        if beams.ends[end]
+        for lane in beams.lanes
+    ]
+    for lane, tops, stopped in sorted(ends, key=lambda end: end[0][-1][1]):
+        x, y = lane[-1]
+        gx, gy = _way_out(lane, 0.0)
+        half = GUIDEWAY_WIDTH / 2 * cell
+        if gy > 1e-6:
+            left, right = (
+                (x - gy * side, y + gx * TILT * side - tops[-1]) for side in (half, -half)
+            )
+            foot = [(a, b + GUIDEWAY_DEPTH * s) for a, b in (right, left)]
+            paint.polygon([left, right, *foot], fill=_lit(GUIDEWAY, (gx, gy)))
+        if stopped:
+            stop = track_ends.stood("guideway", gx, gy)
+            _lay_stop(paint, stop, lane, tops, metre, shaded=False)
+
+
 @dataclass(frozen=True)
 class GuidewayCover:
     """A guideway as the map draws it (TrackArt.guideway_cover): strips of concrete high over
     the ground, its beams and the crossheads under them, each its points down one side and back
     up the other with its colour, the grooves down the beams and how wide they are, the line on
-    the ground the beams stand over, and the legs of its piers, each with its colour and how far
-    down the picture its foot stands on the ground."""
+    the ground the beams stand over, the legs of its piers, each with its colour and how far
+    down the picture its foot stands on the ground, and over all that what stands on the beams
+    where they end, as more such strips."""
 
     strips: tuple[tuple[Path, RGB], ...]
     grooves: tuple[Path, ...]
     groove_width: float
     ground: Path
     legs: tuple[tuple[Path, RGB, float], ...] = ()
+    ends: tuple[tuple[Path, RGB], ...] = ()
 
 
 class _Cover:
-    """Keeps what _lay_guideway paints: its beams' strips and grooves."""
+    """Keeps what _lay_guideway and _end_guideway paint: strips, a shape with an odd number of
+    corners taking its last twice to be one, and grooves."""
 
     def __init__(self) -> None:
         self.strips: list[tuple[Path, RGB]] = []
         self.grooves: list[Path] = []
 
     def polygon(self, xy: Sequence[Point], fill: tuple[int, ...], **_: object) -> None:
-        self.strips.append((list(xy), (fill[0], fill[1], fill[2])))
+        corners = list(xy)
+        corners += corners[-1:] * (len(corners) % 2)
+        self.strips.append((corners, (fill[0], fill[1], fill[2])))
 
     def line(self, xy: Sequence[Point], **_: object) -> None:
         self.grooves.append(list(xy))
@@ -548,6 +615,11 @@ CHANGE_REACH = 3
 class _Strip(list[Point]):
     """The outline of a strip along a path: its points along one side, then back along the
     other, which the graphics card fills as the quads between the two sides."""
+
+
+class _Cap(list[Point]):
+    """The outline of the rounded end of a strip: the middle of where the strip ends, then the
+    points round its rim, as far across the strip as its sides are."""
 
 
 # How much of the way from the middle of a cell to its edge a curve reaches at the most: nearly
@@ -953,14 +1025,18 @@ def _joined(constructions: Constructions, cell: Cell, point: int) -> list[Track]
 class _Laid:
     """A piece of track as it is drawn: the piece, its centre line through its cell in the
     plane as a row of x and a row of y, how far to its left each of its tracks lies at each
-    point of that line, in cells, and the side its station's platform is on if it runs through
-    a station."""
+    point of that line, in cells, the side its station's platform is on if it runs through
+    a station, whether it branches off other track at each of its ends, how far along that line
+    from each end its track stops short of it, in cells, and whether as nothing joins it there,
+    its bed rounded off and a stop across it."""
 
     piece: Track
     line: FloatArray
     sides: list[list[float]]
     platform: Point | None = None
     forks: tuple[bool, bool] = (False, False)
+    short: tuple[float, float] = (0.0, 0.0)
+    ended: tuple[bool, bool] = (False, False)
 
 
 def is_guided(laid: _Laid) -> bool:
@@ -994,6 +1070,7 @@ class TrackArt:
         planned: tuple[Track, ...] = (),
         guided: bool = False,
         station_levels: Mapping[Cell, int] | None = None,
+        turns: Mapping[Cell, tuple[int, int]] | None = None,
     ) -> None:
         self.tile_map = tile_map
         self.constructions = constructions
@@ -1002,10 +1079,14 @@ class TrackArt:
         # Each station's level (railroads.sim.railway), which picks what its island platforms
         # are built of (ISLAND_LOOKS).
         self.station_levels: Mapping[Cell, int] = {} if station_levels is None else station_levels
+        # The stations that planned track turns, each with the ends it turns to (Route.turns).
+        self._turns: Mapping[Cell, tuple[int, int]] = {} if turns is None else turns
         # Whether this art lays out the maglev guideways alone, each as track of its own
         # (guideway_of), with no rails under them: what maglevs ride on.
         self.guided = guided
         self._guideways: TrackArt | None = None
+        # The art of the track as built, where this one lays out track planned among it.
+        self._built: TrackArt | None = None
         # How each piece of track opens up or shifts at its ends (`_ends`), each piece as it is
         # drawn (`_laid`), and where the points of its line land in the picture and how far they
         # are lifted, kept until track or stations change, and the last three for no more than
@@ -1101,18 +1182,24 @@ class TrackArt:
         self._placed.clear()
         self._lifts.clear()
 
-    def planning(self, pieces: list[Track]) -> TrackArt:
+    def planning(
+        self, pieces: list[Track], turns: Mapping[Cell, tuple[int, int]] | None = None
+    ) -> TrackArt:
         """Track art that draws track as it will be once these pieces are laid, each in place
         of built track between the same two points of its cell, so planned double track widens
-        and narrows by the planned track round it rather than by what is built there now."""
-        return TrackArt(
+        and narrows by the planned track round it rather than by what is built there now, and
+        runs on into the stations it turns, lying as they will (`turns`, Route.turns)."""
+        art = TrackArt(
             self.tile_map,
             self.constructions,
             self.projection,
             self.elevation,
             tuple(pieces),
             station_levels=self.station_levels,
+            turns=turns,
         )
+        art._built = self
+        return art
 
     def guideways(self) -> TrackArt:
         """Track art laying out the maglev guideways alone, each as track of its own with no
@@ -1120,7 +1207,13 @@ class TrackArt:
         the maglevs riding them, keep to its tracks."""
         if self._guideways is None:
             self._guideways = TrackArt(
-                self.tile_map, self.constructions, self.projection, self.elevation, guided=True
+                self.tile_map,
+                self.constructions,
+                self.projection,
+                self.elevation,
+                tuple(piece for planned in self._planned.values() for piece in planned),
+                guided=True,
+                turns=self._turns,
             )
         self._guideways.elevation = self.elevation
         return self._guideways
@@ -1131,14 +1224,14 @@ class TrackArt:
         return self._track_at(cell)
 
     def _track_at(self, cell: Cell) -> list[Track]:
-        built = self.constructions.track_at(cell)
-        if self.guided:
-            return [guideway_of(piece) for piece in built if piece.maglev]
+        pieces = list(self.constructions.track_at(cell))
         planned = self._planned.get(cell)
-        if not planned:
-            return list(built)
-        ends = {piece.ends for piece in planned}
-        return [piece for piece in built if piece.ends not in ends] + planned
+        if planned:
+            ends = {piece.ends for piece in planned}
+            pieces = [piece for piece in pieces if piece.ends not in ends] + planned
+        if self.guided:
+            return [guideway_of(piece) for piece in pieces if piece.maglev]
+        return pieces
 
     def layer(
         self,
@@ -1256,7 +1349,35 @@ class TrackArt:
         laid = [self._laid(piece) for piece in pieces if self._near(piece.cell, near)]
         if stations:
             laid += self._through_stations(near)
+        if self._built is not None:
+            laid += self._running_on(self._built, pieces)
         return laid
+
+    def _running_on(self, built: TrackArt, pieces: list[Track]) -> list[_Laid]:
+        """The stretches of track that ends now (`built`) but will run on once these planned
+        pieces are laid: from before its stop up to where they join it."""
+        grid, stations = self.tile_map.grid, self.constructions.station_at
+        planned = {(piece.cell, piece.ends) for piece in pieces}
+        joined = {grid.track_exit(piece.cell, point) for piece in pieces for point in piece.ends}
+        found = []
+        for cell, point in joined:
+            if not grid.contains(*cell):
+                continue
+            if stations(cell) is not None:
+                piece = built.station_piece(cell)
+                side = station_side(self.projection, self._steps, piece.ends)
+                there = [built._laid(piece, side)]
+            else:
+                kept = [each for each in built.track_at(cell) if (cell, each.ends) not in planned]
+                there = [built._laid(each) for each in kept]
+            for laid in there:
+                for end, at in enumerate(laid.piece.ends):
+                    if at != point or not laid.ended[end]:
+                        continue
+                    run = _plan_lengths(laid)[-1] - laid.short[end] - STOP_ROOM
+                    short = (run, 0.0) if end else (0.0, run)
+                    found.append(replace(laid, short=short, ended=(False, False)))
+        return found
 
     def _lay_out(
         self,
@@ -1315,24 +1436,20 @@ class TrackArt:
             )
         rail = max(1 if card else smoothing, round(LOOK.rail * GAUGE * wide))
         guided = [
-            (each, line, lanes, lifts, self._beams(each, line, cell))
+            (each.platform is not None, self._beams(each, line, lanes, lifts, cell, wide))
             for each, line, lanes, lifts in drawn
             if is_guided(each)
         ]
-        guided.sort(key=lambda item: float(np.mean([y for _, y in item[1]])))
+        guided.sort(key=lambda item: float(np.mean([y for _, y in item[1].line])))
         if layer is not Layer.GUIDEWAYS:
-            for _, _, _, lifts, beams in guided:
-                _shade_guideway(paint, beams, lifts, wide, s)
+            for _, beams in guided:
+                _shade_guideway(paint, beams, wide, s)
         if layer is Layer.GROUND:
             return
-        for each, line, lanes, lifts, beams in guided:
-            straddle = (
-                (_lane_spread(lanes, cell) + TRACK_BED / 2 + PIER_CLEARANCE) * wide
-                if each.piece.rails
-                else 0.0
-            )
-            piers = None if each.platform is not None else (line, straddle)
-            _lay_guideway(paint, beams, lifts, wide, rail, s, piers)
+        for held, beams in guided:
+            _lay_piers(paint, beams, held, wide, s)
+            _lay_guideway(paint, beams, wide, rail, s)
+            _end_guideway(paint, beams, wide, s)
 
     def _lay_ground(
         self,
@@ -1400,7 +1517,10 @@ class TrackArt:
         for each, _, lanes, lifts in ground:
             if each.piece.bed == TrackBed.BRIDGE and not self.constructions.is_flyover(each.piece):
                 half = _lane_spread(lanes, cell) * cell + BRIDGE_WIDTH / 2 * wide
-                shade.polygon(_cast(lanes, lifts, grounds[id(each)], half), fill=255)
+                over, low, *along = self._as_far(
+                    each, lifts, grounds[id(each)], *lanes, past=PAST_RAILS
+                )
+                shade.polygon(_cast(along, over, low, half), fill=255)
         # What of track on the ground lies on it, rather than on a flyover's deck running on
         # over it, which carries only its sleepers and rails.
         beds = {
@@ -1418,7 +1538,8 @@ class TrackArt:
                 span = decks.get(id(each))
                 if span is None:
                     ends = self.rise_ends(each.piece).abutted
-                    deck = _Deck(lanes, lifts, under, cell, wide, s)
+                    over, low, *along = self._as_far(each, lifts, under, *lanes, past=PAST_RAILS)
+                    deck = _Deck(along, over, low, cell, wide, s)
                 else:
                     middle, tops, unders, ends = span
                     deck = _Deck(lanes, tops, unders, cell, wide, s, middle)
@@ -1435,6 +1556,7 @@ class TrackArt:
             for each, *_ in ground
             if (bed := beds.get(id(each))) is not None and each.piece.rails
         ]
+        self._round_off(paint, ground, beds, wide, s)
         foot = _plain(look.shoulder, SLOPE_SHADE)
         for lanes, lifts, raised in banked:
             for lane in lanes:
@@ -1454,7 +1576,12 @@ class TrackArt:
         ]
         for each, line, lanes, lifts in ground:
             if each.platform is not None and len(lanes) == 4:
-                self._lay_islands(paint, line, lifts, cell, s, self._island_look(each.piece.cell))
+                self._lay_islands(paint, each, line, lifts, cell, s)
+        ground = [
+            (each, run[0], run[2:], run[1])
+            for each, line, lanes, lifts in ground
+            for run in [self._as_far(each, line, lifts, *lanes)]
+        ]
         railed = [item for item in ground if item[0].piece.rails]
         for each, *_ in railed:
             bed = beds.get(id(each))
@@ -1502,6 +1629,7 @@ class TrackArt:
             paint.line(rail_line, fill=(*look.rail_foot, 255), width=rail + side, joint="curve")
         for rail_line in rails:
             paint.line(rail_line, fill=(*look.rail_head, 255), width=rail, joint="curve")
+        self._stand_stops(paint, railed, wide)
         parts.draw(paint, FRONT, FRONT)
         for each, line, lanes, lifts in drawn:
             if each.piece.bed == TrackBed.TUNNEL:
@@ -1511,7 +1639,7 @@ class TrackArt:
             if each.piece.electric:
                 stops = self.wire_stops(each.piece)
                 wires = (paint, line, lanes, lifts, (cell, wide), s, smoothing, stops)
-                self._hang_wires(*wires, masts=each.platform is None)
+                self._hang_wires(*wires, each.platform, self._stopped(each))
 
     def _flyover_deck(
         self,
@@ -1526,7 +1654,9 @@ class TrackArt:
         lifted and the ground under it: running on at each end over the stretch of the track
         beside it it holds up (FLYOVER_HOLD), where it ends on an abutment, laid out with
         `screen` as the flyover was."""
-        middle, tops, unders = list(line), list(lifts), list(ground)
+        middle, tops, unders = (
+            list(each) for each in self._as_far(laid, line, lifts, ground, past=PAST_RAILS)
+        )
         abutted = list(self.rise_ends(laid.piece).abutted)
         grid = self.tile_map.grid
         for end, point in enumerate(laid.piece.ends):
@@ -1559,17 +1689,85 @@ class TrackArt:
         self, laid: _Laid, lanes: list[Path], lifts: list[float], ground: list[float]
     ) -> tuple[list[Path], list[float], list[float]] | None:
         """The stretch of a piece of track on the ground no flyover's deck runs on over
-        (FLYOVER_HOLD): its lanes, how far each of their points is lifted and the ground under
-        it; None where a deck runs on over all of it."""
+        (FLYOVER_HOLD), as far as its track runs (_Laid.short): its lanes, how far each of their
+        points is lifted and the ground under it; None where a deck runs on over all of it."""
         held = self.rise_ends(laid.piece).held
-        if not any(held):
+        if not any(held) and not any(laid.short):
             return lanes, lifts, ground
         lengths = _plan_lengths(laid)
-        start, stop = held[0] * lengths[-1], (1.0 - held[1]) * lengths[-1]
+        start = max(held[0] * lengths[-1], laid.short[0])
+        stop = lengths[-1] - max(held[1] * lengths[-1], laid.short[1])
         if stop <= start:
             return None
         cut = _between(lengths, start, stop, lifts, ground, *lanes)
         return cut[2:], cut[0], cut[1]
+
+    @staticmethod
+    def _as_far[T: (float, Point)](
+        laid: _Laid, *series: list[T], past: float = 0.0
+    ) -> list[list[T]]:
+        """Each series of values at the points of a piece's line cut to as far as its track runs
+        (_Laid.short), or `past` cells further."""
+        if not any(laid.short):
+            return list(series)
+        lengths = _plan_lengths(laid)
+        first, last = (max(0.0, short - past) if short else 0.0 for short in laid.short)
+        return _between(lengths, first, lengths[-1] - last, *series)
+
+    def _round_off(
+        self,
+        paint: Paint,
+        ground: list[tuple[_Laid, Path, list[Path], list[float]]],
+        beds: dict[int, tuple[list[Path], list[float], list[float]] | None],
+        wide: float,
+        s: int,
+    ) -> None:
+        """The ends of the ballast where track ends: its shoulders and the bed on them rounded off
+        ROUNDED past the end of each track, with the slope down from them to the ground."""
+        foot = _plain(LOOK.shoulder, SLOPE_SHADE)
+        for each, *_ in ground:
+            bed = beds.get(id(each))
+            if bed is None or not each.piece.rails:
+                continue
+            for lane, lifts in _running_out(each, bed[0], bed[1]):
+                low = lifts[-1]
+                high = low + BED_HEIGHT * s
+                crest = _rim(lane, BANK / 2 * wide, ROUNDED[0] * wide, high)
+                ground_rim = _rim(lane, BANK / 2 * wide, ROUNDED[0] * wide, low)
+                paint.polygon(_Strip(crest + ground_rim[::-1]), fill=foot, made=BALLAST)
+                middle = lane[-1][0], lane[-1][1] - high
+                paint.polygon(_Cap([middle, *crest]), fill=(*LOOK.shoulder, 255))
+                bedded = _rim(lane, TRACK_BED / 2 * wide, ROUNDED[1] * wide, high)
+                paint.polygon(_Cap([middle, *bedded]), fill=(*LOOK.ballast, 255))
+
+    def _stand_stops(
+        self,
+        paint: Paint,
+        railed: list[tuple[_Laid, Path, list[Path], list[float]]],
+        wide: float,
+    ) -> None:
+        """The buffer stops across the rails where track ends, one on each of its tracks, back to
+        front; where several pieces end at one point of their cell only on the widest, the
+        straightest of those."""
+        found: dict[tuple[Cell, int], tuple[tuple[int, float], list[tuple[Path, list[float]]]]] = {}
+        for each, _, lanes, lifts in railed:
+            piece = each.piece
+            rank = -int(piece.width), self.tile_map.grid.track_turn(*piece.ends)
+            stopped = self._stopped(each)
+            for end, point in enumerate(piece.ends):
+                key = piece.cell, point
+                if stopped[end] and (key not in found or rank < found[key][0]):
+                    own = lanes[: int(piece.width)]
+                    found[key] = rank, _running_out(each, own, lifts, end)
+        metre = GAUGE * wide / STOP_GAUGE
+        stops = [
+            (lane, lifts, self._stop_look(cell))
+            for (cell, _), (_, ends) in found.items()
+            for lane, lifts in ends
+        ]
+        for lane, lifts, look in sorted(stops, key=lambda stop: stop[0][-1][1]):
+            stop = track_ends.stood(look, *_way_out(lane, track_ends.LONGEST * metre))
+            _lay_stop(paint, stop, lane, lifts, metre)
 
     def _bedded(self, laid: _Laid, lifts: list[float], s: int) -> list[float]:
         """How far each point of a piece of track on the ground is lifted with BED_HEIGHT added
@@ -1638,6 +1836,10 @@ class TrackArt:
             rises = (*rises, GUIDEWAY_LIFT * s)
         if laid.piece.electric:
             half += MAST_SIDE * cell
+        if any(laid.ended) or laid.piece.maglev:
+            metre = GAUGE * TRACK_SIZE / STOP_GAUGE * cell
+            tall = track_ends.TALLEST * track_ends.RISE * metre
+            rises = (*rises, *(rise + tall for rise in rises))
         if ground is not None:
             half += BANK_SLOPE * BRIDGE_RISE * s
             heights = range(-math.ceil(BRIDGE_RISE), 1)
@@ -1671,11 +1873,89 @@ class TrackArt:
         sides = self._sides(piece, line)
         forks = tuple(self._branch_lanes(piece, point) is not None for point in piece.ends)
         plane = np.array([[x for x, _ in line], [y for _, y in line]])
-        laid = _Laid(piece, plane, sides, platform, (forks[0], forks[1]))
+        short = tuple(
+            self._short_by(piece, point, max(abs(side[at]) for side in sides))
+            for at, point in zip((0, -1), piece.ends, strict=True)
+        )
+        laid = _Laid(
+            *(piece, plane, sides, platform),
+            (forks[0], forks[1]),
+            (short[0], short[1]),
+            (short[0] > 0, short[1] > 0),
+        )
         if len(self._laid_pieces) >= PIECES_KEPT:
             self._forget_laid()
         self._laid_pieces[piece, platform] = (version, laid)
         return laid
+
+    def ends_at(self, piece: Track, point: int) -> bool:
+        """Whether the piece's track ends at its end `point`, nothing joining it there to run on:
+        its rails no other rails and no station's or engine shed's track, or the guideway of a
+        piece without rails no other guideway."""
+        grid = self.tile_map.grid
+        beyond, entry = grid.track_exit(piece.cell, point)
+        if not grid.contains(*beyond):
+            return True
+        if self.constructions.is_stop(beyond):
+            return entry not in self._station_ends(beyond)
+        return not any(
+            entry in other.ends and (other.rails if piece.rails else other.maglev)
+            for other in self._track_at(beyond)
+        )
+
+    def _short_by(self, piece: Track, point: int, spread: float) -> float:
+        """How far from its end `point` the piece's track stops, its outer tracks lying `spread`
+        cells from its middle there: nowhere where other track joins it or in a tunnel, else as
+        far as its shoulders, rounded off, stay ROAD_CLEAR cells in from every edge of its cell,
+        or up to the edge where trains cross over to the platform beyond it."""
+        if piece.bed == TrackBed.TUNNEL or not self.ends_at(piece, point):
+            return 0.0
+        if self._crossed_to(piece.cell, point):
+            return PAST_RAILS
+        return self._out_of_road(point, spread + BANK / 2 * TRACK_SIZE) + PAST_RAILS
+
+    def _crossed_to(self, cell: Cell, point: int) -> bool:
+        """Whether another platform of the station in a cell lies beside it where its track
+        leaves it by `point`: trains cross over to it there (TrackNetwork), so no stop stands in
+        their way."""
+        main = self.constructions.main_station(cell)
+        beyond, _ = self.tile_map.grid.track_exit(cell, point)
+        return (
+            main is not None
+            and beyond in self.tile_map.grid.neighbours(*cell)
+            and self.constructions.main_station(beyond) == main
+        )
+
+    def _stopped(self, laid: _Laid) -> tuple[bool, bool]:
+        """Whether a stop stands at each end of a piece: where its track ends, but for where trains
+        cross over to another platform."""
+        piece = laid.piece
+        first, second = (
+            ended and not self._crossed_to(piece.cell, point)
+            for ended, point in zip(laid.ended, piece.ends, strict=True)
+        )
+        return first, second
+
+    def _stop_look(self, cell: Cell) -> str:
+        """Which kind of buffer stop (track_ends.STOPS) stands where track ends in a cell: of bent
+        rails at a station raised to RAIL_STOPS_FROM or a platform of one, else of old sleepers."""
+        main = self.constructions.main_station(cell)
+        high = main is not None and self.station_levels.get(main, 1) >= RAIL_STOPS_FROM
+        return "rails" if high else "sleepers"
+
+    def _out_of_road(self, point: int, half: float) -> float:
+        """How far back from where track leaves its cell by `point` a strip along it `half` cells
+        either side of its middle lies ROAD_CLEAR cells in from every edge of the cell."""
+        step = self._steps[point] / 2
+        long = float(np.hypot(*step))
+        ux, uy = (step / long).tolist()
+        reach = long
+        for nx, ny in self.tile_map.grid.edge_normals().tolist():
+            ahead = ux * nx + uy * ny
+            if ahead > 1e-6:
+                room = 0.5 - ROAD_CLEAR - half * abs(ux * ny - uy * nx)
+                reach = min(reach, room / ahead)
+        return long - reach
 
     def _placed_line(self, laid: _Laid) -> tuple[list[float], list[float]]:
         """Where the points of a piece's centre line land in the picture."""
@@ -1711,7 +1991,7 @@ class TrackArt:
         """The track drawn through a station, straight between its two ends: double where
         double track comes in, electric where electric track comes in at either end, with rails
         where track with rails comes in and a guideway over them where a guideway comes in."""
-        run = self.constructions.station_ends(cell)
+        run = self._station_ends(cell)
         joined = [self._joined(cell, point) for point in run]
         electric = any(piece.electric for found in joined for piece in found)
         coming_in = [piece for found in joined for piece in found]
@@ -1719,6 +1999,11 @@ class TrackArt:
         rails = not coming_in or any(piece.rails for piece in coming_in)
         width = max((piece.width for found in joined for piece in found), default=TrackWidth.SINGLE)
         return Track(cell, run, width, TrackBed.GROUND, electric and rails, maglev, rails=rails)
+
+    def _station_ends(self, cell: Cell) -> tuple[int, int]:
+        """The two track points the station or engine shed in the cell joins track by, once the
+        track planned has turned it."""
+        return self._turns.get(cell) or self.constructions.station_ends(cell)
 
     def _joined(self, cell: Cell, point: int) -> list[Track]:
         """The track that track leaving the cell by this point runs onto, as this art lays it
@@ -1729,17 +2014,33 @@ class TrackArt:
             return []
         return [piece for piece in self._track_at(beyond) if entry in piece.ends]
 
-    def _beams(self, laid: _Laid, line: Path, cell: float) -> list[Path]:
-        """The lanes a laid piece's guideway beams run along over its centre line `line`, its
-        tracks `cell` apart: the guideway's own tracks, single or double, laid out as track of
-        their own (guideways), whatever the rails under them."""
+    def _beams(
+        self,
+        laid: _Laid,
+        line: Path,
+        rails: list[Path],
+        lifts: list[float],
+        cell: float,
+        wide: float,
+    ) -> _Beams:
+        """A laid piece's guideway over its centre line `line`, its tracks `cell` apart, as far as
+        it runs: the guideway's own tracks, single or double, laid out as track of their own
+        (guideways), whatever the `rails` under them, which its piers straddle."""
         guideways = self.guideways()
         piece = laid.piece
         if laid.platform is not None:
-            beams = guideways._laid(guideways.station_piece(piece.cell), laid.platform)
+            own = guideways._laid(guideways.station_piece(piece.cell), laid.platform)
         else:
-            beams = guideways._laid(guideway_of(piece))
-        return [_offset(line, [side * cell for side in sides]) for sides in beams.sides]
+            own = guideways._laid(guideway_of(piece))
+        if any(laid.short) and not any(laid.ended):
+            # Only a stretch of the piece is drawn (_running_on), of its guideway too.
+            own = replace(own, short=laid.short, ended=laid.ended)
+        lanes = [_offset(line, [side * cell for side in sides]) for sides in own.sides]
+        straddle = 0.0
+        if piece.rails:
+            straddle = (_lane_spread(rails, cell) + TRACK_BED / 2 + PIER_CLEARANCE) * wide
+        line, lifts, *lanes = self._as_far(own, line, lifts, *lanes)
+        return _Beams(line, lanes, lifts, own.ended, self._stopped(own), straddle)
 
     def _raised_line(self, laid: _Laid) -> tuple[list[float], list[float], list[float]]:
         """Where the points of a piece's centre line land in the picture and how many art pixels
@@ -1773,22 +2074,19 @@ class TrackArt:
         lifts = [lift * s for lift in lifts]
         cell = PIXEL_CELL_WIDTH * s
         wide = cell * widened(s * density)
-        beams = self._beams(laid, line, cell)
-        groove = max(1.0 / density, LOOK.rail * GAUGE * wide)
-        cover = _Cover()
-        _lay_guideway(cover, beams, lifts, wide, groove, s)  # type: ignore[arg-type]
-        ground = [(x, y - lift) for (x, y), lift in zip(line, lifts, strict=True)]
         rails = [_offset(line, [side * cell for side in sides]) for sides in laid.sides]
-        straddle = (
-            (_lane_spread(rails, cell) + TRACK_BED / 2 + PIER_CLEARANCE) * wide
-            if piece.rails
-            else 0.0
-        )
-        piers = _pier_shapes((line, straddle), lifts, wide, s)
+        beams = self._beams(laid, line, rails, lifts, cell, wide)
+        groove = max(1.0 / density, LOOK.rail * GAUGE * wide)
+        cover, ends = _Cover(), _Cover()
+        _lay_guideway(cover, beams, wide, groove, s)  # type: ignore[arg-type]
+        _end_guideway(ends, beams, wide, s)  # type: ignore[arg-type]
+        ground = [(x, y - lift) for (x, y), lift in zip(beams.line, beams.lifts, strict=True)]
+        piers = _pier_shapes(beams, False, wide, s)
         heads = [(shape, colour) for shape, colour, foot in piers if foot is None]
         legs = [(shape, colour, foot) for shape, colour, foot in piers if foot is not None]
         strips = (*heads, *cover.strips)
-        return GuidewayCover(strips, tuple(cover.grooves), groove, ground, tuple(legs))
+        grooves = tuple(cover.grooves)
+        return GuidewayCover(strips, grooves, groove, ground, tuple(legs), tuple(ends.strips))
 
     def bridge_cover(self, piece: Track, s: float, density: float = 1.0) -> BridgeCover:
         """A flyover as the map draws it, `s` points to an art pixel from the art origin,
@@ -1828,8 +2126,8 @@ class TrackArt:
 
     def rise_ends(self, piece: Track) -> Rise:
         """How high a piece's track runs at each of its ends and between them: a bridge at its
-        deck's height, BRIDGE_RISE, but where it runs into a station, a tunnel or no track at
-        all, which it comes down to, and on an abutment wherever no bridge carries on; track on
+        deck's height, BRIDGE_RISE, but where it runs into a station or a tunnel, which it comes
+        down to, and on an abutment wherever other track but no bridge carries on; track on
         the ground at the deck's height where it runs onto a bridge, so it climbs to it across its
         cell on an embankment, the deck of a flyover running on over FLYOVER_HOLD of it first;
         anything else on the ground. Kept until track or stations change."""
@@ -1850,6 +2148,8 @@ class TrackArt:
         if piece.bed != TrackBed.BRIDGE:
             flyover = any(self.constructions.is_flyover(other) for other in bridged)
             return (BRIDGE_RISE if bridged else 0.0), False, (FLYOVER_HOLD if flyover else 0.0)
+        if self.ends_at(piece, point):
+            return BRIDGE_RISE, False, 0.0
         joined = self._joined_at(piece, point)
         up = bool(joined) and all(other.bed != TrackBed.TUNNEL for other in joined)
         return (BRIDGE_RISE if up else 0.0), not bridged, 0.0
@@ -1992,7 +2292,11 @@ class TrackArt:
                 half = DOUBLE_SPACING / 2
                 full = [-(half + ISLAND_TRACKS), -half, half, half + ISLAND_TRACKS]
                 opening = 1 / ISLAND_FROM
-            profile = (full, opening, self._ends(piece))
+            at_start, at_end = (
+                full if self.ends_at(piece, point) else sides
+                for point, sides in zip(piece.ends, self._ends(piece), strict=True)
+            )
+            profile = (full, opening, (at_start, at_end))
         self._profiles[piece] = profile
         return profile
 
@@ -2199,21 +2503,24 @@ class TrackArt:
         return ISLAND_LOOKS[min(max(level, 1), len(ISLAND_LOOKS)) - 1]
 
     def _lay_islands(
-        self, paint: Paint, line: Path, lifts: list[float], cell: float, s: int, look: IslandLook
+        self, paint: Paint, laid: _Laid, line: Path, lifts: list[float], cell: float, s: int
     ) -> None:
         """The two island platforms of a station on quadruple track, along the middle of its
-        cell where the tracks either side of them have opened out."""
-        lengths = _lengths(line)
-        total = lengths[-1] or 1.0
-        keep = [
-            k for k, along in enumerate(lengths) if ISLAND_FROM <= along / total <= 1 - ISLAND_FROM
-        ]
-        if len(keep) < 2:
-            return
-        middle = [line[k] for k in keep]
-        raised = [lifts[k] for k in keep]
+        cell where the tracks either side of them have opened out, short of any street along the
+        cell's edges and of the stops where the track ends."""
+        lengths = _plan_lengths(laid)
         centre = DOUBLE_SPACING / 2 + ISLAND_TRACKS / 2
         half = (ISLAND_TRACKS - TRACK_BED) / 2
+        first, last = (
+            max(
+                ISLAND_FROM * lengths[-1],
+                self._out_of_road(point, centre + half),
+                short + STOP_ROOM if ended else 0.0,
+            )
+            for point, short, ended in zip(laid.piece.ends, laid.short, laid.ended, strict=True)
+        )
+        middle, raised = _between(lengths, first, lengths[-1] - last, line, lifts)
+        look = self._island_look(laid.piece.cell)
         for sign in (-1.0, 1.0):
             near, far = (centre - half) * cell, (centre + half) * cell
             _lay_paving(paint, middle, raised, (sign * near, sign * far), (cell, s), look)
@@ -2275,13 +2582,15 @@ class TrackArt:
         s: int,
         smoothing: int,
         stops: tuple[bool, bool] = (False, False),
-        masts: bool = True,
+        platform: Point | None = None,
+        at_stops: tuple[bool, bool] = (False, False),
     ) -> None:
         """A wire over each track, and masts at even steps along the piece on the far side of
         it from the viewer, each with an arm reaching over the track to hold the wires, or none
-        along a station's platform, over which they run from the masts either side of it; at an
-        end where the wires stop (`stops`), they are pulled down onto an anchor mast held by a
-        stay.
+        through a station, its `platform` on the side given, where they run from the masts either
+        side of it; at an end where the wires stop (`stops`), they are pulled down onto an anchor
+        mast held by a stay, or where the track ends (`at_stops`) onto one beside its buffer
+        stop, on the side away from a station's platform.
         `cells` holds a cell's width on the picture and the width track's parts are measured
         by."""
         cell, wide = cells
@@ -2291,17 +2600,30 @@ class TrackArt:
         )
         lengths = _lengths(line)
         length = lengths[-1]
-        start = ANCHOR_IN * cell if stops[0] else 0.0
-        stop = length - ANCHOR_IN * cell if stops[1] else length
-        count = max(1, round(length / (MAST_GAP * cell))) if masts else 0
+        on_ground = _lengths(_ground(line))
+        by_stop = np.interp(
+            [END_MAST * cell, on_ground[-1] - END_MAST * cell], on_ground, lengths
+        ).tolist()
+        inner = ANCHOR_IN * cell, length - ANCHOR_IN * cell
+        start, stop = (
+            beside if ends else short
+            for beside, ends, short in zip(by_stop, at_stops, inner, strict=True)
+        )
+        start, stop = start if stops[0] else 0.0, stop if stops[1] else length
+        count = max(1, round(length / (MAST_GAP * cell))) if platform is None else 0
 
-        def standing(along: float) -> tuple[Point, Point, float, list[Point], Point]:
+        def standing(
+            along: float, away: Point | None = None
+        ) -> tuple[Point, Point, float, list[Point], Point]:
             """Where a mast stands `along` the piece, which way it runs there, how far it is
-            lifted, where it crosses each lane, nearest the viewer first, and the far side."""
+            lifted, where it crosses each lane, nearest the viewer first, and the far side, or the
+            side `away` points to."""
             _, (ux, uy) = _point_at(line, lengths, along)
             lift = float(np.interp(along, lengths, lifts))
             left = _across(ux, uy)
             far = left if ux < 0 else (-left[0], -left[1])
+            if away is not None and far[0] * away[0] + far[1] * away[1] < 0:
+                far = (-far[0], -far[1])
             overs = []
             for lane in lanes:
                 lane_lengths = _lengths(lane)
@@ -2344,14 +2666,15 @@ class TrackArt:
         for end, (stopped, along) in enumerate(zip(stops, (start, stop), strict=True)):
             if not stopped:
                 continue
-            foot, (ux, uy), lift, overs, _ = standing(along)
+            away = None
+            if platform is not None and at_stops[end]:
+                away = (-platform[0], -platform[1])
+            foot, (ux, uy), lift, overs, _ = standing(along, away)
             top = (foot[0], foot[1] - (MAST_HEIGHT + ANCHOR_RISE) * s)
-            out = -1.0 if end == 0 else 1.0
-            ground = (
-                foot[0] + out * ux * STAY_REACH * cell,
-                foot[1] + out * uy * STAY_REACH * cell,
-            )
-            paint.line([top, ground], fill=(*WIRE, 255), width=wire)
+            if not at_stops[end]:
+                out = STAY_REACH * cell * (1.0 if end else -1.0)
+                ground = (foot[0] + out * ux, foot[1] + out * uy)
+                paint.line([top, ground], fill=(*WIRE, 255), width=wire)
             for over in overs:
                 paint.line(
                     [(over[0], over[1] - lift - WIRE_HEIGHT * s), top],
@@ -2359,6 +2682,62 @@ class TrackArt:
                     width=wire,
                 )
             stand(foot, top, anchor)
+
+
+def _running_out(
+    laid: _Laid, lanes: list[Path], lifts: list[float], end: int | None = None
+) -> list[tuple[Path, list[float]]]:
+    """These lanes of a piece and how far each of their points is lifted, turned to run towards
+    each of its ends where its track ends, or only towards its `end`."""
+    found = []
+    for at in (0, 1) if end is None else (end,):
+        if laid.ended[at]:
+            for lane in lanes:
+                found.append((lane, lifts) if at else (lane[::-1], lifts[::-1]))
+    return found
+
+
+def _way_out(lane: Path, back: float) -> Point:
+    """The way a lane runs over the ground (_ground) as it comes to its end, as a unit vector: from
+    the point `back` pixels before its end, or along its last stretch."""
+    ground = _ground(lane)
+    (x, y), (bx, by) = ground[-1], ground[-2]
+    if back > 0:
+        lengths = _lengths(ground)
+        (bx, by), _ = _point_at(ground, lengths, max(0.0, lengths[-1] - back))
+    length = math.hypot(x - bx, y - by) or 1.0
+    return (x - bx) / length, (y - by) / length
+
+
+def _rim(lane: Path, half: float, out: float, lift: float) -> Path:
+    """The way round the end of a strip `half` either side of a lane, from its left to its right:
+    rounded off `out` past the lane's end on the ground and lifted by `lift`."""
+    (x, y), (gx, gy) = lane[-1], _way_out(lane, 0.0)
+    turns = (math.pi * k / ROUND_STEPS for k in range(ROUND_STEPS + 1))
+    ahead = [(out * math.sin(t), half * math.cos(t)) for t in turns]
+    return [(x + gx * a - gy * b, y + (gy * a + gx * b) * TILT - lift) for a, b in ahead]
+
+
+def _lay_stop(
+    paint: Paint,
+    stop: track_ends.Stood,
+    lane: Path,
+    lifts: list[float],
+    metre: float,
+    shaded: bool = True,
+) -> None:
+    """A stop across the end of a lane, `metre` pixels to a metre, lifted with the track under it,
+    and if `shaded` its shadow on the ground beside it."""
+    lengths = _lengths(_ground(lane))
+    (x, y), corners = lane[-1], stop.corners
+    lifted = np.interp(lengths[-1] + corners[:, 2] * metre, lengths, lifts)
+    at = np.stack([x + corners[:, 0] * metre, y + corners[:, 1] * metre - lifted], axis=-1)
+    points = [(px, py) for px, py in at.tolist()]
+    for strip in stop.shadow if shaded else ():
+        paint.polygon([points[k] for k in strip], fill=(0, 0, 0, track_ends.SHADOW))
+    for face, colour, stones in stop.faces:
+        made = SHOULDER if stones else PLAIN
+        paint.polygon([points[k] for k in face], fill=(*colour, 255), made=made)
 
 
 @dataclass(frozen=True)
@@ -3468,8 +3847,11 @@ def _seed(x: float, y: float) -> float:
 
 def _sided_triangles(xy: Sequence[Point]) -> list[tuple[float, float, float]]:
     """The corners of triangles filling a polygon (_triangles), each with how far across its
-    strip it lies: 1 on the strip's first side, -1 on its other, 0 off a strip."""
+    strip it lies: 1 on the strip's first side, -1 on its other, 0 off a strip; and in its rounded
+    end (_Cap) 1 all round its rim and 0 in its middle."""
     corners = _triangles(xy)
+    if isinstance(xy, _Cap):
+        return [(x, y, 1.0 if k % 3 else 0.0) for k, (x, y) in enumerate(corners)]
     if not isinstance(xy, _Strip):
         return [(x, y, 0.0) for x, y in corners]
     sides = (1.0, 1.0, -1.0, 1.0, -1.0, -1.0)

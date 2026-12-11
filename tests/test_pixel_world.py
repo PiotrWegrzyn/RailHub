@@ -64,8 +64,10 @@ from railroads.ui.pixel.track_art import (
     TRACK_SIZE,
     TRIANGLE_FLOATS,
     TrackShapes,
+    _Cap,
     _crisp,
     _raised_strip,
+    _sided_triangles,
     _triangles,
     station_line,
 )
@@ -949,7 +951,7 @@ def test_a_station_shows_a_guideway_where_a_guideway_comes_in(
 
 
 def test_track_into_a_station_runs_on_through_it_past_its_platform(sheet: SpriteSheet) -> None:
-    line = [Track((10, c), (0, 6)) for c in (2, 3)]
+    line = [Track((10, c), (0, 6)) for c in (2, 3, 5)]
     world, chunk = track_chunk(sheet, line, stations=(Station((10, 4), (0, 6)),), resolution=FINEST)
     _, bare = track_chunk(sheet, line, resolution=FINEST)
 
@@ -1071,14 +1073,13 @@ def test_a_fine_chunk_keeps_the_grounds_colours_textured_and_draws_what_stands_o
 
 
 def test_fine_track_keeps_one_pixel_rails_over_twice_the_pixels(sheet: SpriteSheet) -> None:
-    tile_map = make_tile_map()
-    world = PixelWorld(tile_map, Constructions(tile_map), sheet, *PLAIN_LOOKS[HexGrid])
-    piece = Track((10, 3), (0, 6))
-    px, py = world.projection.to_pixels(*tile_map.grid.center(10, 3))
+    line = [Track((10, c), (0, 6)) for c in (2, 3, 4)]
+    world, _ = track_chunk(sheet, line)
+    px, py = world.projection.to_pixels(*world.tile_map.grid.center(10, 3))
     left, top = int(px) - 32, int(py) - 32
 
-    coarse = world.track.layer([piece], left, top, 64, 64)
-    fine = world.track.layer([piece], left, top, 64, 64, FINE)
+    coarse = world.track.layer(line[1:2], left, top, 64, 64)
+    fine = world.track.layer(line[1:2], left, top, 64, 64, FINE)
 
     rails = [
         np.all(np.abs(layer[..., :3] - np.array(LOOK.rail_head) / 255) < 0.01, axis=-1)
@@ -1636,6 +1637,16 @@ def test_a_chunk_far_from_track_has_none_to_lay_out(sheet: SpriteSheet) -> None:
     assert len(shapes.triangles) == 0
 
 
+def test_a_station_shows_its_track_before_any_is_laid_on_the_map(sheet: SpriteSheet) -> None:
+    station = (10, 3)
+    world, _ = track_chunk(sheet, [], stations=(Station(station, (0, 6)),))
+
+    shapes = track_shapes_of(world, station, TRACK_FINEST)
+
+    assert world.track_near(*chunk_of(world, station))
+    assert len(shapes.triangles) > 0
+
+
 def test_track_shapes_cover_where_the_cpu_draws_the_track(sheet: SpriteSheet) -> None:
     world, _ = track_chunk(sheet, [Track((10, 3), (0, 6))])
     drawn = np.argwhere(
@@ -1709,6 +1720,15 @@ def test_a_strip_is_filled_as_the_quads_between_its_two_sides() -> None:
 
     assert len(corners) == 12
     assert {x for x, _ in corners} == {-2.0, 2.0}
+
+
+def test_the_rounded_end_of_a_strip_is_filled_out_from_its_middle_to_its_rim() -> None:
+    middle = (0.0, 0.0)
+
+    corners = _sided_triangles(_Cap([middle, (0.0, -2.0), (1.0, 0.0), (0.0, 2.0)]))
+
+    assert len(corners) == 6
+    assert all(across == (0.0 if (x, y) == middle else 1.0) for x, y, across in corners)
 
 
 def test_a_works_beside_track_running_up_and_down_its_cell_is_drawn_standing_along_it(
