@@ -13,13 +13,12 @@ from typing import Self
 
 import numpy as np
 
-from railroads.sim.constructions import BuildingKind
 from railroads.sim.grids import Cell, FloatArray, IntArray
 from railroads.ui.building_spots import easter_egg
 from railroads.ui.iso_camera import PIXEL_CELL_WIDTH, TILT
-from railroads.ui.pixel.art.crops import CROPS
+from railroads.ui.pixel.art.crops import CROPS, crop_of
 from railroads.ui.pixel.art.stands import TUFT_FRAY, TUFT_LONG, Crop, field_room, on_rows
-from railroads.ui.pixel.farmsteads import Foot, clear_of, moved
+from railroads.ui.pixel.farmsteads import Foot, Grown, clear_of, is_mild, moved
 from railroads.ui.pixel.ground import Ground
 from railroads.ui.pixel.noise import table_hash
 from railroads.ui.pixel.sheet import SpriteSheet
@@ -68,17 +67,19 @@ class CropSprites:
         return int(self.looks[min(np.searchsorted(self.shares, pick), len(self.looks) - 1)])
 
 
-def crop_sprites(
-    sheet: SpriteSheet, feet: Mapping[BuildingKind, Foot]
-) -> dict[BuildingKind, CropSprites]:
-    """The sprites of every crop, by the kind of farm that grows it, with the ground the farmstead of
-    each stands on (`feet`)."""
-    return {kind: CropSprites.of(sheet, crop, feet[kind]) for kind, crop in CROPS.items()}
+def crop_sprites(sheet: SpriteSheet, feet: Mapping[Grown, Foot]) -> dict[Grown, CropSprites]:
+    """The sprites of every crop, by the kind of farm that grows it and whether it does on mild land,
+    with the ground the farmstead of each stands on (`feet`)."""
+    return {
+        (kind, mild): CropSprites.of(sheet, crop_of(kind, mild), feet[kind, mild])
+        for kind in CROPS
+        for mild in (False, True)
+    }
 
 
 def crops_in(
     ground: Ground,
-    sprites: Mapping[BuildingKind, CropSprites],
+    sprites: Mapping[Grown, CropSprites],
     left: int,
     top: int,
     width: int,
@@ -88,12 +89,13 @@ def crops_in(
     down from (`left`, `top`). The crop of a cell lies level, raised with the ground in its middle as
     its fence is, and stands among what else does in it by how far down the picture it is."""
     found: list[tuple[FloatArray, ...]] = []
-    for kind, crop in sprites.items():
+    for kind in CROPS:
         cells, middle_x, middle_y = ground.plots_in(kind, left, top, width, rows)
         streams = ground.streams[cells[:, 0], cells[:, 1]] > 0
         for (row, col), at_x, at_y, stream in zip(
             cells.tolist(), middle_x.tolist(), middle_y.tolist(), streams.tolist(), strict=True
         ):
+            crop = sprites[kind, is_mild(ground.tile_map, (row, col))]
             middle = round(at_x), round(at_y)
             x, y, shown = np.zeros(1), np.zeros(1), np.array([crop.whole((row, col))])
             if stream:

@@ -21,7 +21,7 @@ from railroads.ui.building_spots import (
     first_edge,
 )
 from railroads.ui.iso_camera import PIXEL_CELL_WIDTH, TILT
-from railroads.ui.pixel.farmsteads import Foot, clear_of, moved
+from railroads.ui.pixel.farmsteads import Foot, Grown, clear_of, is_mild, moved
 from railroads.ui.pixel.ground import Ground
 from railroads.ui.pixel.ground_palette import FARMSTEAD_WIDE, GROVES
 from railroads.ui.pixel.noise import table_hash
@@ -46,7 +46,7 @@ def grove_looks(sheet: SpriteSheet) -> dict[BuildingKind, IntArray]:
 def groves_in(
     ground: Ground,
     looks: Mapping[BuildingKind, IntArray],
-    feet: Mapping[BuildingKind, Foot],
+    feet: Mapping[Grown, Foot],
     left: int,
     top: int,
     width: int,
@@ -69,8 +69,9 @@ def groves_in(
             cx, cy = grid.center(row, col)
             own = np.full(len(x), row, dtype=np.int64), np.full(len(x), col, dtype=np.int64)
             dry = ground.off_streams(cx + x, cy + y, *own, BANK_ROOM)
-            move = moved(ground.tile_map, (row, col), feet[kind])
-            dry &= clear_of(feet[kind], move, x, y, GROVES[kind].tall / PIXEL_CELL_WIDTH)
+            foot = feet[kind, is_mild(ground.tile_map, (row, col))]
+            move = moved(ground.tile_map, (row, col), foot)
+            dry &= clear_of(foot, move, x, y, GROVES[kind].tall / PIXEL_CELL_WIDTH)
             pick = table_hash(row * 61 + many, col * 89 + many, 121) * len(sprites)
             found.append(
                 tuple(

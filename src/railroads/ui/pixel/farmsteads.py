@@ -1,7 +1,10 @@
 """Where the farmsteads of fields stand that a minor river runs through: not in the corner at the back of
 their cell (railroads.ui.building_spots.FARMSTEAD_OUT) where the water would run through the house, but
 moved along the dry one of the two edges meeting there, or, where that is not enough, to the nearest
-dry ground inside the fence. What grows in the field keeps clear of them where they stand."""
+dry ground inside the fence. What grows in the field keeps clear of them where they stand.
+
+Where it is not hot some farms grow something else, such as sugar beet rather than cane, and are built
+another way (is_mild)."""
 
 import math
 from dataclasses import dataclass
@@ -10,8 +13,9 @@ from typing import Self
 
 import numpy as np
 
+from railroads.sim.constructions import BuildingKind
 from railroads.sim.grids import Cell, FloatArray, HexGrid
-from railroads.sim.tilemap import TileMap
+from railroads.sim.tilemap import Temperature, TileMap
 from railroads.ui.building_spots import FARMSTEAD_OUT
 from railroads.ui.iso_camera import PIXEL_CELL_WIDTH, TILT
 from railroads.ui.pixel.art.fences import FENCE_INSET
@@ -34,6 +38,13 @@ ROOM = 0.03
 
 type Move = tuple[float, float]
 STAYS: Move = (0.0, 0.0)
+# A kind of farm, and whether it stands where it is not hot (is_mild).
+type Grown = tuple[BuildingKind, bool]
+
+
+def is_mild(tile_map: TileMap, cell: Cell) -> bool:
+    """Whether a cell lies where it is not hot."""
+    return int(tile_map.temperature[cell]) != Temperature.HOT
 
 
 @dataclass(frozen=True)
