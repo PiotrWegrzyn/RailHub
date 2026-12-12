@@ -1,4 +1,5 @@
 import math
+import threading
 from collections.abc import Iterator
 from types import SimpleNamespace
 
@@ -112,9 +113,11 @@ def test_the_ground_under_every_part_of_every_train_is_looked_up_in_one_go(
     layer = TrainLayer(view.pixel_layer().world)
     looked: list[int] = []
     plain = Elevation.lift
+    drawing = threading.get_ident()
 
     def counted(elevation: Elevation, x: object, y: object) -> object:
-        looked.append(np.size(x))
+        if threading.get_ident() == drawing:  # map painters look heights up on their own threads
+            looked.append(np.size(x))
         return plain(elevation, x, y)
 
     monkeypatch.setattr(Elevation, "lift", counted)
