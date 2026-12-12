@@ -60,9 +60,14 @@ from railroads.ui.pixel.art.fences import (
     edge_ends,
     fence_name,
 )
-from railroads.ui.pixel.art.fillers import FILLER_ANCHORS, filler_kerbs
 from railroads.ui.pixel.art.layouts import LAYOUT_TURNS
 from railroads.ui.pixel.art.lit_scene import CELL_METRES
+from railroads.ui.pixel.art.plot_grounds import (
+    GROUND_ANCHORS,
+    PLOT_GROUNDS,
+    ground_name,
+    kerbs,
+)
 from railroads.ui.pixel.art.ports import (
     CORNER_ANCHORS,
     PORT_GROUNDS,
@@ -102,6 +107,7 @@ from railroads.ui.pixel.ground_palette import (
     YARD_SHARE,
 )
 from railroads.ui.pixel.kerbside import along_roads
+from railroads.ui.pixel.plots import Laid, laid
 from railroads.ui.pixel.projection import PixelProjection, Point, hash01
 from railroads.ui.pixel.relief import MOST_LIFT, Elevation
 from railroads.ui.pixel.road_surfaces import NO_STREETS, Streets
@@ -110,7 +116,6 @@ from railroads.ui.pixel.town_fillers import cell_sixths
 from railroads.ui.pixel.town_roads import cell_at_point
 from railroads.ui.pixel.track_art import (
     BANK,
-    BANK_SLOPE,
     BRIDGE_WIDTH,
     GUIDEWAY_LIFT,
     PLATFORM_WIDTH,
@@ -630,7 +635,7 @@ class Scenery:
             lambda: fences,
             lambda: _camp_trees(constructions, projection, sheet, biomes, built, *camps),
             lambda: _farm_bushes(constructions, projection, sheet),
-            lambda: _fillers(constructions, projection, sheet, plots),
+            lambda: _plot_grounds(constructions, projection, sheet, plots),
             lambda: _yards_and_quays(grid, projection, sheet, spots, fronts),
             lambda: _kerbside(
                 roads, streets, constructions, projection, sheet, station_levels or {}
@@ -1166,9 +1171,21 @@ def _in_houses(
 
 
 # How much earlier than the rest of its cell the ground of its sixths is drawn, in art pixels
-# down the picture, so everything in the cell stands on it; and the sixths that are ground alone.
+# down the picture, so everything in the cell stands on it.
 GROUND_FIRST = 0.5
-BARE_GROUND = ("lawn", "setts")
+# The ground (railroads.ui.pixel.art.plot_grounds) of what the sixths of town cells hold, the plots
+# laid out on them (railroads.ui.pixel.plots) and what lies under buildings alike, if it is not the
+# land's own.
+PLOT_GROUND = {
+    "garden": None,
+    "vegetables": None,
+    "riverside": None,
+    "park": "lawn",
+    "lawn": "lawn",
+    "square": "paving",
+    "market": "paving",
+    "setts": "paving",
+}
 
 
 # How many rows of cells down the map a mountain may stand from a cell and still rise over it on
@@ -1194,15 +1211,11 @@ def _peaks_before(tile_map: TileMap, rows: IntArray, cols: IntArray) -> BoolGrid
 
 def lies_flat(sheet: SpriteSheet) -> BoolGrid:
     """Which of a sheet's sprites lie flat on the ground rather than stand on it: the ground of
-    the sixths of town cells and the kerbs between them (_fillers), the yards and quays of ports
+    the sixths of town cells and the kerbs between them (_plot_grounds), the yards and quays of ports
     (_yards_and_quays) and the platforms and yards of stations (_stations)."""
-    bare = tuple(f"filler_{kind}_" for kind in BARE_GROUND)
     return np.array(
         [
-            name.startswith((*bare, "filler_kerb_"))
-            or (name.startswith("filler_") and name.endswith("_ground"))
-            or name in PORT_GROUNDS
-            or name in STATION_GROUNDS
+            name in PLOT_GROUNDS or name in PORT_GROUNDS or name in STATION_GROUNDS
             for name in sheet.names
         ],
         dtype=bool,
@@ -1271,84 +1284,77 @@ def _quaysides(
     return *nearest, np.array(sprites, dtype=np.int64), y
 
 
-def _fillers(
+def laid_plots(constructions: Constructions, projection: PixelProjection, age: int) -> Laid:
+    """What is laid out on the empty sixths of a map's town cells (railroads.ui.pixel.plots) in an
+    age of the streets."""
+    grid, sixths = constructions.tile_map.grid, cell_sixths(constructions)
+    return laid(grid, projection, sixths, _corners_on_track(constructions, projection), age)
+
+
+def _plot_grounds(
     constructions: Constructions,
     projection: PixelProjection,
     sheet: SpriteSheet,
-    plots: dict[Cell, list[str | None]] | None = None,
+    plots: dict[Cell, list[str | None]],
 ) -> tuple[IntArray, IntArray, IntArray, FloatArray, tuple[FloatArray, FloatArray], BoolGrid]:
-    """What fills the sixths of town cells and the ground under the sixths buildings stand on
-    (railroads.ui.pixel.town_fillers): each sixth's ground and the kerbs between paved and other
-    ground drawn before the rest of its cell, and what stands on a filler with it. Each module
-    stands on its wedge's anchor (FILLER_ANCHORS) from the pixel nearest its cell's middle, so the
-    modules of a cell join. Where each stands in art pixels, its sprite, how far down the
-    picture its cell's middle lies, less GROUND_FIRST for what lies on the ground, where its
-    cell's middle is, which the ground is lifted by under all of the cell's plot (`plots`, by
-    default cell_sixths), so a plot on a slope lies level, and whether track runs over a corner
-    of it (_corners_on_track), so it is drawn under the track like the fences there."""
+    """The ground of the sixths of town cells, under their buildings and under what is laid out on
+    the empty ones alike (`plots`, railroads.ui.pixel.town_fillers.cell_sixths): a lawn in parks
+    and paving on squares and markets (PLOT_GROUND), with a kerb where paving ends against
+    anything else. Each piece lies from the pixel nearest its cell's middle (GROUND_ANCHORS), so
+    the pieces of a cell join. Where each lies in art pixels, its sprite, how far down the picture
+    its cell's middle lies, less GROUND_FIRST, where that middle is, which the ground is lifted by
+    under all of the cell's plot, so a plot on a slope lies level, and that it is drawn under the
+    track."""
     looks = (id(sheet), projection.matrix.tobytes(), projection.origin)
-    if len(_FILLED) > FILLED_KEPT:
-        _FILLED.clear()
-    placed: list[_Filler] = []
-    on_track = _corners_on_track(constructions, projection)
-    for cell, kinds in (cell_sixths(constructions) if plots is None else plots).items():
-        corners = on_track.get(cell, NO_CORNERS)
-        key = (looks, cell, tuple(kinds), corners)
-        found = _FILLED.get(key)
+    if len(_GROUNDED) > GROUNDED_KEPT:
+        _GROUNDED.clear()
+    grid = constructions.tile_map.grid
+    laid: list[FloatArray] = []
+    for cell, kinds in plots.items():
+        key = (looks, cell, tuple(kinds))
+        found = _GROUNDED.get(key)
         if found is None:
-            found = _FILLED[key] = _filled(
-                constructions.tile_map.grid, projection, sheet, cell, kinds, corners
-            )
-        placed += found
-    x, y, sprite, depth, middle_x, middle_y, under = (
-        np.array(placed, dtype=np.float64).reshape(-1, 7).T
-    )
+            found = _GROUNDED[key] = _cell_ground(grid, projection, sheet, cell, kinds)
+        laid.append(found)
+    pieces = np.concatenate(laid) if laid else np.zeros((0, 6))
+    x, y, sprite, depth, middle_x, middle_y = pieces.T
+    under = np.ones(len(pieces), dtype=bool)
     return (
-        x.astype(np.int64),
-        y.astype(np.int64),
-        sprite.astype(np.int64),
-        depth,
-        (middle_x, middle_y),
-        under > 0,
+        *(x.astype(np.int64), y.astype(np.int64), sprite.astype(np.int64)),
+        *(depth, (middle_x, middle_y), under),
     )
 
 
-# What stands or lies in a sixth as _filled places it: where, its sprite, how far down the picture
-# it is drawn, where its cell's middle is and whether it is drawn under the track.
-type _Filler = tuple[int, int, int, float, float, float, bool]
-# What _filled worked out for each look of the map, cell, what its sixths hold and its corners on
-# track, for up to FILLED_KEPT of them.
-_FILLED: dict[tuple, list[_Filler]] = {}
-FILLED_KEPT = 200_000
+# What _cell_ground laid for each look of the map, cell and what its sixths hold, for up to
+# GROUNDED_KEPT of them.
+_GROUNDED: dict[tuple, FloatArray] = {}
+GROUNDED_KEPT = 200_000
 
 
-def _filled(
+def _cell_ground(
     grid: Grid,
     projection: PixelProjection,
     sheet: SpriteSheet,
     cell: Cell,
     kinds: list[str | None],
-    on_track: frozenset[int],
-) -> list[_Filler]:
-    """What stands in the sixths of one cell, as _fillers places it, given the corners of the
-    cell `on_track` (_corners_on_track)."""
+) -> FloatArray:
+    """The ground of the sixths of one cell, as _plot_grounds lays it."""
     cx, cy = (float(v) for v in projection.to_pixels(*grid.center(*cell)))
     x, y = round(cx), round(cy)
-    placed: list[tuple[int, int, str, float, bool]] = []
-    for side, kind in enumerate(kinds):
-        if kind is None:
-            continue
-        ax, ay = FILLER_ANCHORS[side]
-        if kind in BARE_GROUND:
-            placed.append((x + ax, y + ay, f"filler_{kind}_{side}", cy - GROUND_FIRST, True))
-            continue
-        under = not on_track.isdisjoint((side, (side + 1) % CELL_SPACE))
-        placed.append((x + ax, y + ay, f"filler_{kind}_{side}_ground", cy - GROUND_FIRST, under))
-        placed.append((x + ax, y + ay, f"filler_{kind}_{side}", cy, under))
-    placed += [(x, y, name, cy - GROUND_FIRST / 2, True) for name in filler_kerbs(kinds)]
-    return [
-        (px, py, sheet.index(name), depth, cx, cy, under) for px, py, name, depth, under in placed
+    grounds = [None if kind is None else PLOT_GROUND[kind] for kind in kinds]
+    pieces = [
+        (x + GROUND_ANCHORS[side][0], y + GROUND_ANCHORS[side][1], ground_name(ground, side), 1.0)
+        for side, ground in enumerate(grounds)
+        if ground is not None
     ]
+    pieces += [(x, y, name, 0.5) for name in kerbs(grounds)]
+    return np.array(
+        [
+            (px, py, sheet.index(name), cy - GROUND_FIRST * first, cx, cy)
+            for px, py, name, first in pieces
+        ],
+        dtype=np.float64,
+    ).reshape(-1, 6)
 
 
 # How far up a tree its crown is widest, as a share of its height.
@@ -1645,8 +1651,8 @@ def _under_raised(
     sprite: IntArray,
 ) -> BoolGrid:
     """Which of the things standing where `at` holds are drawn under track raised over the
-    ground round them, on a bridge or the embankment up to it: what hides any of that track
-    without standing before it, and what stands behind it and reaches up into the embankment or
+    ground round them, on a bridge or the ramp up to it: what hides any of that track
+    without standing before it, and what stands behind it and reaches up into the ramp or
     bridge carrying it, which hides its foot rather than it stand on them (_track_masks)."""
     px, py = at
     under = np.zeros(len(px), dtype=bool)
@@ -1896,7 +1902,7 @@ def _track_masks(
     pixel nearest the cell's middle at (`half`, `half`), each as 1 where it does and 0
     elsewhere: the track itself, as far out over the ground as its bank, both tracks of double
     track, a bridge's deck or a station's platform reach (_track_side), at the height it runs at;
-    where it runs raised, on a bridge or an embankment, what carries it, from the ground up to its
+    where it runs raised, on a bridge or a ramp, what carries it, from the ground up to its
     deck and a steel bridge's truss over it; and the ground under that and behind it, which it
     hides."""
     cx, cy = projection.to_pixels(*grid.center(*cell))
@@ -1917,7 +1923,7 @@ def _track_masks(
         if piece.bed == TrackBed.BRIDGE and piece.bridge == Bridge.STEEL:
             up = [lift + TRUSS_MIDDLE for lift in up]
         over = [(px, py - lift) for (px, py), lift in zip(ground, up, strict=True)]
-        foot = strip_along(ground, side + BANK_SLOPE * max(up))
+        foot = strip_along(ground, side)
         for shape in (ground + over[::-1], strip_along(ground, side, up), foot):
             body.polygon(shape, fill=255)
         far = [(px, py - 2 * half) for px, py in ground]

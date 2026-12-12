@@ -122,3 +122,14 @@ def test_trees_are_no_wider_than_a_house_in_any_size(sheet: SpriteSheet) -> None
     widest = max(YOUNG, GROWN, OLD) * 2
 
     assert widest <= houses[:, 0].max()
+
+
+def test_trees_whose_foot_a_bridge_hides_or_whose_crown_reaches_into_it_are_left_out() -> None:
+    at_x, at_y = np.array([5.0, -2.0, -9.0, 5.0]), np.array([5.0, 5.0, 5.0, 12.0])
+    same = np.zeros(4)
+    trees = Trees(at_x, at_y, np.zeros(4, dtype=np.int64), same, same, same, same > 0)
+    box = np.array([[0.0, 0.0, 10.0, 10.0]])
+
+    clear = trees.clear_of(box, np.array([[6, 8]]), np.array([[3, 7]]))
+
+    assert list(zip(clear.x.tolist(), clear.y.tolist(), strict=True)) == [(-9.0, 5.0), (5.0, 12.0)]

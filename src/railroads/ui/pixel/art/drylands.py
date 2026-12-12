@@ -10,7 +10,7 @@ from collections.abc import Callable
 import numpy as np
 from PIL import Image
 
-from railroads.ui.pixel.art.fillers import (
+from railroads.ui.pixel.art.foliage import (
     LIGHT,
     _fill_dome,
     _fill_foliage,

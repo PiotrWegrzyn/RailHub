@@ -27,9 +27,9 @@ from railroads.ui.building_spots import laid_out
 from railroads.ui.iso_camera import PIXEL_CELL_WIDTH, TILT
 from railroads.ui.pixel import track_art
 from railroads.ui.pixel.art.fences import FENCE_ANCHORS
-from railroads.ui.pixel.art.fillers import FILLER_ANCHORS
 from railroads.ui.pixel.art.layouts import HEX_TURN, LAYOUT_TURNS
 from railroads.ui.pixel.art.painter import WALLS
+from railroads.ui.pixel.art.plot_grounds import PLOT_GROUNDS
 from railroads.ui.pixel.art.ports import (
     KINDS,
     PORT_GROUNDS,
@@ -55,6 +55,7 @@ from railroads.ui.pixel.ground_palette import (
 from railroads.ui.pixel.lattice import Lattice
 from railroads.ui.pixel.layer import resolution_for
 from railroads.ui.pixel.noise import noise
+from railroads.ui.pixel.plot_layouts import LAYOUTS
 from railroads.ui.pixel.projection import CHUNK, ChunkPlacement, PixelProjection, hash01
 from railroads.ui.pixel.relief import MOST_LIFT, raycast
 from railroads.ui.pixel.road_surfaces import STREET
@@ -839,8 +840,14 @@ def test_a_garden_beside_quadruple_track_running_up_its_edge_lies_under_it_there
 
     world = PixelWorld(constructions.tile_map, constructions, sheet, *PLAIN_LOOKS[HexGrid])
 
-    gardens = by_side(world, sheet, ("filler_garden_", "filler_vegetables_"), FILLER_ANCHORS)
-    lying = gardens[cell]
+    plots = world.plots
+    lying = {
+        side: under
+        for layout, side, under in zip(
+            plots.layout.tolist(), plots.side.tolist(), plots.under.tolist(), strict=True
+        )
+        if layout >= len(LAYOUTS)
+    }
     assert len(lying) == CELL_SPACE - 1
     assert lying == {side: bool({side, (side + 1) % CELL_SPACE} & on) for side in lying}
 
@@ -910,7 +917,8 @@ def test_buildings_beside_a_bridge_never_stand_on_the_track_climbing_to_it(
 
     homes = np.flatnonzero(np.isin(world.scenery.sprite, sheet.variants("tenement")))
     over_track = [
-        track_hidden(world, sheet, int(i)) > 0 and not world.scenery.under_track[i] for i in homes
+        track_hidden(world, sheet, int(i), behind=False) > 0 and not world.scenery.under_track[i]
+        for i in homes
     ]
     assert len(homes) == 4
     assert over_track == [False] * 4
@@ -1662,15 +1670,13 @@ def test_only_the_ground_of_plots_ports_and_stations_and_the_kerbs_between_plots
 
     flat = {name for name, lying in zip(names, lies_flat(sheet), strict=True) if lying}
 
-    assert {"filler_garden_0_ground", "filler_lawn_0", "filler_setts_0", "filler_kerb_0"} <= flat
-    assert flat.isdisjoint({"filler_garden_0", "house_0", "pine_0"})
-    grounds = PORT_GROUNDS.keys() | STATION_GROUNDS.keys()
-    assert all(name.startswith("filler_") or name in grounds for name in flat)
+    assert flat == PLOT_GROUNDS.keys() | PORT_GROUNDS.keys() | STATION_GROUNDS.keys()
 
 
 def plot_chunk(world: PixelWorld) -> tuple[int, int]:
-    """The corner of the chunk the first sprite lying flat on the ground stands in."""
-    at = int(np.flatnonzero(world.scenery.flat)[0])
+    """The corner of the chunk the first house stands in."""
+    houses = np.isin(world.scenery.sprite, world.sheet.variants("house"))
+    at = int(np.flatnonzero(houses)[0])
     return int(world.scenery.x[at]) // CHUNK * CHUNK, int(world.scenery.y[at]) // CHUNK * CHUNK
 
 
@@ -1687,7 +1693,6 @@ def test_only_what_stands_where_a_mountain_stands_in_front_of_it_is_behind_peaks
 
     house = np.isin(below.scenery.sprite, sheet.variants("house"))
     assert not plain.scenery.behind_peaks.any()
-    assert below.scenery.behind_peaks[below.scenery.flat].any()
     assert below.scenery.behind_peaks[house].any()
 
 
@@ -1727,7 +1732,7 @@ def stood(world: PixelWorld, seen: np.ndarray | None = None) -> np.ndarray:
 def test_what_lies_flat_behind_peaks_is_misted_where_ground_further_down_than_it_shows(
     sheet: SpriteSheet, seen: float, shown: bool
 ) -> None:
-    world = lone_sprite(sheet, "filler_garden_0_ground")
+    world = lone_sprite(sheet, "plot_lawn_0")
     whole = stood(world)
 
     canvas = stood(world, np.full((CHUNK, CHUNK), seen))
@@ -1737,7 +1742,7 @@ def test_what_lies_flat_behind_peaks_is_misted_where_ground_further_down_than_it
     np.testing.assert_allclose(canvas[..., 3], whole[..., 3] * (1 if shown else MIST_SHOWS))
 
 
-@pytest.mark.parametrize("name", ["house_0", "fence_picket_1", "filler_garden_0"])
+@pytest.mark.parametrize("name", ["house_0", "fence_picket_1", "plot_shed_0_0"])
 def test_what_stands_behind_peaks_is_misted_where_ground_further_down_than_its_foot_shows(
     sheet: SpriteSheet, name: str
 ) -> None:
@@ -1806,7 +1811,7 @@ def covered_by(world: PixelWorld, kind: str, left: int, top: int) -> np.ndarray:
     return covered
 
 
-@pytest.mark.parametrize("kind", ["filler_garden_", "house_", "fence_"])
+@pytest.mark.parametrize("kind", ["house_", "fence_"])
 def test_a_ridge_in_front_of_a_town_cell_mists_its_plot_and_what_stands_on_it_where_it_rises(
     sheet: SpriteSheet, kind: str
 ) -> None:
@@ -1883,11 +1888,13 @@ def track_shapes_of(world: PixelWorld, cell: Cell, scale: int) -> TrackShapes:
 def test_track_shapes_come_back_as_they_were_packed() -> None:
     triangles = np.arange(3 * TRIANGLE_FLOATS, dtype=np.float32).reshape(3, TRIANGLE_FLOATS)
     lifts = np.arange(9, dtype=np.float32).reshape(3, 3)
+    near = triangles[::-1] + 0.5
 
-    shapes = TrackShapes.unpacked(TrackShapes(triangles, lifts, 8, 2, 1).packed())
+    shapes = TrackShapes.unpacked(TrackShapes(triangles, lifts, near, 8, 2, 1).packed())
 
     np.testing.assert_array_equal(shapes.triangles, triangles)
     np.testing.assert_array_equal(shapes.lifts, lifts)
+    np.testing.assert_array_equal(shapes.near, near)
     assert (shapes.scale, shapes.quality, shapes.guideways) == (8, 2, 1)
 
 

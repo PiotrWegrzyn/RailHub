@@ -6,7 +6,7 @@ import pytest
 from screens import PLAIN_LOOKS
 
 from builders import flat_map
-from railroads.sim.constructions import Building, BuildingKind, Constructions
+from railroads.sim.constructions import CELL_SPACE, Building, BuildingKind, Constructions
 from railroads.sim.grids import HexGrid
 from railroads.sim.tilemap import Temperature, Terrain, TileMap, Vegetation
 from railroads.ui.building_spots import FARMSTEAD_HEADLAND, FARMSTEAD_OUT
@@ -246,7 +246,8 @@ def test_no_bush_of_the_meadows_stands_where_something_is_built(sheet: SpriteShe
     cells = sorted(set(zip(rows.tolist(), cols.tolist(), strict=True)))[:3]
 
     for cell in cells:
-        constructions.build(Building(cell, BuildingKind.HOUSE))
+        for _ in range(CELL_SPACE):
+            constructions.build(Building(cell, BuildingKind.HOUSE))
     world.buildings_changed(cells)
 
     after = set(zip(*(values.tolist() for values in stood(world, sheet, *BUSHES)), strict=True))

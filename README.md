@@ -319,6 +319,14 @@ fine as the screen (`railroads.ui.pixel.trains.FinePainter`).
     say who walks, what drives and what waits at the kerbs of which roads in which ages and how
     often. All the roads are worked out at once, so that nothing comes twice along one and alike
     things lie far apart, and a road keeps what it has while the town round it changes.
+  - **Gardens, parks, squares and markets** (`town_fillers`, `plots`, `plot_layouts`): what
+    fills the empty sixths of town cells, by the people round them. A layout says what stands
+    where, in metres, on one sixth of a cell, on two side by side or in the middle of a cell with
+    room for it, and in which ages of the streets; what it leaves to chance, such as what grows in
+    a bed, comes out different for every bed of a cell. Each cell takes its layouts in an order of
+    its own, and their things, every one a sprite, are set down a chunk at a time as it is drawn,
+    like the trees of the woods. To add a thing, build it in one of the modules
+    `art.plot_things` names and list it there; to add a layout, write it into `plot_layouts`.
   - **Farmsteads** (`farmsteads`): each stands in the corner at the back of its field, or, where a
     minor river would run through it there, on the nearest dry ground, with nothing growing under
     it. Where it is not hot a sugar field grows beet rather than cane, before a farmstead of its
@@ -346,7 +354,11 @@ fine as the screen (`railroads.ui.pixel.trains.FinePainter`).
     lies, so it lies in the right perspective whichever way it runs and on bends. From afar it
     draws sleepers two or four as one and keeps each rail a whole bright line, so nothing
     shimmers as the map moves. Where tracks part, long timbers lie under both, and where track
-    crosses other track its sleepers stop at the other's. It is drawn finer than shown and
+    crosses other track its sleepers stop at the other's. Beside a bridge it climbs on a ramp on
+    supports like the bridge's, and what stands on a bridge's near side, its railing, parapet or
+    truss, comes as a picture of its own laid over the trains crossing it
+    (`PixelLayer.draw_near_sides`); nothing grows where raised track would hide it. It is drawn
+    finer than shown and
     averaged down, so its edges are smooth. It lies in the ground's picture, so trees and
     buildings stand over it. Buildings near it stand where
     they hide as little of it as they can without leaving their cell; one too tall for that, such
@@ -370,6 +382,9 @@ fine as the screen (`railroads.ui.pixel.trains.FinePainter`).
     the six ways a road runs: people put together from a list of what they wear (`art.figures`,
     `art.street_folk`), carriages and carts, bicycles, and cars, lorries and buses whose bodies are
     a few lines along them (`art.motor_parts`).
+    So is what stands in gardens, parks and squares (`art.plot_things`), but for its trees
+    (`art.plot_trees`), made like those of the woods, and its lawns and paving
+    (`art.plot_grounds`).
     A station (`art.stations`) is drawn turned along each of the four ways track runs, its
     platform apart from what stands on it and from what reaches over the track, such as a
     footbridge, which trains pass under (`before_trains`). Each level has two or three looks, and
@@ -1858,9 +1873,11 @@ any food or any common goods, takes whichever of its goods pays best at the next
 each car says whether the train waits there for that car to fill; a big lock at the head of the cars
 locks or frees them all, and all are free at first. A train with locked cars waits until they are
 full, topping them up and the free ones too as the station gathers more, and a locked car of several
-goods takes one the station can fill it with. Trains run through stations on the way that are not
-among their
-stops, and can turn round in any station, but not on open track. Each time a train sets off it takes
+goods takes one the station can fill it with: of several, first one the station has no more room
+for, then one filling at least 70% of its room there, and of goods as full, the one a full car of
+which pays best at the next stop (`docs/loading-cars.md`; in the game the Loading cars tab of
+the help and the (?) over a schedule's stops). Trains run through
+stations on the way that are not among their stops, and can turn round in any station, but not on open track. Each time a train sets off it takes
 the shortest way to its next stop over all the track there is. Trains keep out of each other's way
 by block signals: semaphores, striped red and white, stand wherever track leaves a station, runs
 into a junction or crossing, changes from single to double track, or where the two tracks each way

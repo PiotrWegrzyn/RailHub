@@ -14,7 +14,7 @@ from railroads.sim.track_rules import Bridge, TrackBed
 from railroads.sim.trains import Stop, Train
 from railroads.ui.pixel.lanes import Lanes
 from railroads.ui.pixel.projection import PixelProjection
-from railroads.ui.pixel.track_art import BRIDGE_RISE, FLYOVER_HOLD, RAIL_TOP, TrackArt
+from railroads.ui.pixel.track_art import BED_HEIGHT, BRIDGE_RISE, FLYOVER_HOLD, RAIL_TOP, TrackArt
 
 WEST, EAST = (7, 2), (7, 16)
 RIVER = 9
@@ -22,14 +22,16 @@ NORTH, SOUTH = (1, 9), (13, 9)
 CROSSING = (7, 9)
 
 
-def bridged() -> tuple[Game, TrackArt]:
+def bridged(bridge: Bridge = Bridge.WOOD) -> tuple[Game, TrackArt]:
     terrain = layer(14, 20, Terrain.LAND)
     terrain[:, RIVER] = Terrain.RIVER
     game = Game(Constructions(flat_map(14, 20, terrain=terrain)))
     game.finances.cash = 100_000_000.0
     game.build_station(WEST)
     game.build_station(EAST)
-    assert game.lay_track(WEST, EAST, bridge=Bridge.WOOD).ok
+    activate(open_boards())
+    game.railway.year = 1950
+    assert game.lay_track(WEST, EAST, bridge=bridge).ok
     constructions = game.constructions
     projection = PixelProjection.of(constructions.tile_map.grid, 0.0, 1.0)
     return game, TrackArt(constructions.tile_map, constructions, projection)
@@ -173,3 +175,57 @@ def test_the_ground_a_flyover_covers_trains_over_reaches_onto_the_track_beside_i
     cover = track.bridge_cover(flyover, 1.0)
 
     assert len(cover.ground) > len(own)
+
+
+def near_sides_in(track: TrackArt, piece: Track) -> np.ndarray:
+    """The corners of the near sides round a piece's cell, from the middle of it."""
+    x, y = (int(v) for v in track.projection.to_pixels(*track.tile_map.grid.center(*piece.cell)))
+    shapes = track.shapes([piece], x - 32, y - 32, 64, 64, 1, 1, lifted=False)
+    assert shapes is not None
+    return shapes.near[:, :2] - 32
+
+
+@pytest.mark.parametrize("bridge", list(Bridge))
+def test_the_near_side_of_a_bridge_stands_up_from_its_deck_apart_from_the_track(
+    bridge: Bridge,
+) -> None:
+    game, track = bridged(bridge)
+
+    near = near_sides_in(track, piece_in(game, RIVER))
+
+    assert len(near)
+    assert near[:, 1].max() < -BRIDGE_RISE / 2
+
+
+def test_track_on_the_ground_has_no_near_side() -> None:
+    game, track = bridged()
+
+    near = near_sides_in(track, piece_in(game, RIVER + 3))
+
+    assert not len(near)
+
+
+def test_track_climbs_to_a_bridge_on_a_deck_and_lies_on_ballast_only_at_its_foot() -> None:
+    game, track = bridged()
+    ramp = piece_in(game, RIVER + 1)
+    up = track.rise_at(ramp, 0.0) > 0
+    shares = (0.5, 0.99) if up else (0.5, 0.01)
+
+    high, low = (track.bed_at(ramp, share) for share in shares)
+
+    assert high == pytest.approx(RAIL_TOP)
+    assert low == pytest.approx(RAIL_TOP + BED_HEIGHT)
+
+
+def test_a_bridge_and_its_ramps_hide_the_ground_behind_them_and_not_that_before_them() -> None:
+    game, track = bridged()
+    bridge = piece_in(game, RIVER)
+    x, y = (float(v) for v in track.projection.to_pixels(*game.tile_map.grid.center(*bridge.cell)))
+
+    boxes = track.raised_boxes([bridge], int(x) - 64, int(y) - 64, 128, 128)
+
+    def hidden(down: float) -> bool:
+        left, top, right, bottom = boxes.T
+        return bool(((left < x) & (x < right) & (top < y + down) & (y + down < bottom)).any())
+
+    assert [hidden(down) for down in (-30.0, -BRIDGE_RISE, 4.0)] == [False, True, False]

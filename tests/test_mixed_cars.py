@@ -100,6 +100,37 @@ def test_a_locked_car_of_several_goods_takes_only_one_the_station_can_fill_it_wi
     assert train.status == "Running"
 
 
+@pytest.mark.parametrize(
+    ("wheat", "coal", "taken"),
+    [
+        (1.0, 0.9, Good.WHEAT),
+        (1.0, 1.0, Good.COAL),
+        (0.7, 0.6, Good.WHEAT),
+        (0.9, 0.7, Good.COAL),
+        (0.6, 0.4, Good.COAL),
+    ],
+)
+def test_a_locked_car_of_several_goods_takes_a_full_store_then_one_nearly_full_then_the_best_paid(
+    wheat: float, coal: float, taken: Good, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _, railway = joined_stations()
+    train = railway.buy()
+    assert train is not None
+    train.stops = [Stop(HERE, [Mix((Good.WHEAT, Good.COAL))], waits=[True]), Stop(THERE)]
+    goods = railway.station_goods(HERE)
+    goods.stockpile[Good.WHEAT] = wheat * goods.limit(Good.WHEAT)
+    goods.stockpile[Good.COAL] = coal * goods.limit(Good.COAL)
+    monkeypatch.setattr(
+        railway, "worth_at", lambda _, cargo: [float(good is Good.COAL) for good, _ in cargo]
+    )
+
+    railway.calls.arrive(train, train.stops[0])
+
+    (car,) = train.cars
+    assert car.good == taken
+    assert car.load == pytest.approx(car.capacity)
+
+
 def test_a_locked_car_of_several_goods_waits_empty_while_none_can_fill_it() -> None:
     _, railway = joined_stations()
     train = railway.buy()

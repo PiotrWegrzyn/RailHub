@@ -5,7 +5,7 @@ soft shadow, measured in metres at the scale of the buildings (railroads.ui.pixe
 import random
 from collections.abc import Callable
 
-from railroads.ui.pixel.art.fillers import _fill_dome, _fill_foliage
+from railroads.ui.pixel.art.foliage import _fill_dome, _fill_foliage
 from railroads.ui.pixel.art.groves import METRES, _metres
 from railroads.ui.pixel.art.nature import Greens, _on_shadow
 from railroads.ui.pixel.art.painter import Sprite

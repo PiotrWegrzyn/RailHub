@@ -47,6 +47,7 @@ from imgui_bundle import hello_imgui, imgui
 from railroads.ui.iso_camera import IsoCamera, Vec2
 from railroads.ui.pixel.chunk_painter import Painter
 from railroads.ui.pixel.copies import GROUND, TRACK, ChunkJob
+from railroads.ui.pixel.gl_util import NearSides
 from railroads.ui.pixel.projection import CHUNK, ChunkPlacement, Rgba
 from railroads.ui.pixel.scenery import Scenery
 from railroads.ui.pixel.sheet import FINE, drawn_densities
@@ -135,7 +136,7 @@ class Parts:
 
     def nbytes(self) -> int:
         boxes = part_boxes(self.span)
-        return sum(boxes[part][2] * boxes[part][3] * 4 for part in self.textures)
+        return sum(taken(texture, *boxes[part][2:]) for part, texture in self.textures.items())
 
     def rects(self, rect: Rect) -> list[Rect]:
         """Where each part shows on screen, the chunk showing at `rect`."""
@@ -225,6 +226,9 @@ class PixelLayer:
         self._grounds: dict[tuple[int, int, int], Rgba] = {}
         # The sheets of sprites here when chunks were last stood (sheet.drawn_densities).
         self._densities = drawn_densities()
+        # The near sides of the bridges in the chunks shown on this frame, and where they go on
+        # the screen.
+        self._near_sides: list[tuple[Texture, Rect]] = []
 
     def waiting(self) -> int:
         """How many chunks wait to be painted."""
@@ -309,7 +313,7 @@ class PixelLayer:
         waiting = ground_below and self._moved(camera, now, pointer)
         uploaded = False
         complete = True
-        shown: set[int] = set()
+        shown: list[tuple[Texture, Rect]] = []
         missing = sum((*chunk, scale) not in self._textures for chunk in placement.chunks)
         jumped = 2 * missing > len(placement.chunks)
         until = now + (JUMP_BUDGET_S if jumped else UPLOAD_BUDGET_S)
@@ -337,14 +341,19 @@ class PixelLayer:
                 if texture is None or not made(texture, self._wanted(scale, rect, clip, 0.0)):
                     before = self._shown_before(chunk, scale)
                     if before is not None:
-                        show(draw_list, before, rect, clip, shown)
+                        shown += show(draw_list, before, rect, clip)
                 if texture is None and before is None:
                     continue
             self._refine((*chunk, fine), now, drawn)
             if texture is not None:
                 self._textures.move_to_end(key)
-                show(draw_list, texture, rect, clip, shown)
-        self._let_go(shown)
+                shown += show(draw_list, texture, rect, clip)
+        self._near_sides = [
+            (near.texture, within(rect, near.box))
+            for texture, rect in shown
+            if (near := near_sides(texture)) is not None
+        ]
+        self._let_go({id(texture) for texture, _ in shown})
         looked = camera.center_x, camera.center_y, camera.pixel_scale
         if looked != self._looked:
             self._looked, self._moved_at = looked, now
@@ -353,6 +362,12 @@ class PixelLayer:
         if not self._painter.threaded and not waiting:
             self._painter.work_once(now)
         return complete and not self._painter.waiting()
+
+    def draw_near_sides(self, draw_list: imgui.ImDrawList) -> None:
+        """Draws the near sides of the bridges in the chunks just drawn (NearSides), which stand
+        before the trains on them, over the trains drawn since."""
+        for texture, rect in self._near_sides:
+            draw_list.add_image(imgui.ImTextureRef(texture.texture_id()), *rect)
 
     def _worked_out(self, chunk: ChunkKey, scale: int, until: float) -> bool:
         """Whether all that a chunk's texture is made from is there, what stands in it and its
@@ -526,7 +541,9 @@ class PixelLayer:
 
     def _texture_bytes(self) -> int:
         return sum(
-            texture.nbytes() if isinstance(texture, Parts) else (CHUNK * key[2]) ** 2 * 4
+            texture.nbytes()
+            if isinstance(texture, Parts)
+            else taken(texture, CHUNK * key[2], CHUNK * key[2])
             for key, texture in self._textures.items()
         )
 
@@ -570,19 +587,40 @@ def made(texture: Texture | Parts, wanted: set[int] | None) -> bool:
 
 
 def show(
-    draw_list: imgui.ImDrawList, texture: Texture | Parts, rect: Rect, clip: Rect, shown: set[int]
-) -> None:
+    draw_list: imgui.ImDrawList, texture: Texture | Parts, rect: Rect, clip: Rect
+) -> list[tuple[Texture, Rect]]:
     """Draws a chunk's texture at `rect` on screen, of a cut one only the parts made that show
-    in `clip`, and adds what it drew to `shown`, by id."""
-    if not isinstance(texture, Parts):
-        draw_list.add_image(imgui.ImTextureRef(texture.texture_id()), *rect)
-        shown.add(id(texture))
-        return
-    rects = texture.rects(rect)
-    for part in texture.near(rect, clip, 0.0) & texture.textures.keys():
-        made_part = texture.textures[part]
-        draw_list.add_image(imgui.ImTextureRef(made_part.texture_id()), *rects[part])
-        shown.add(id(made_part))
+    in `clip`; returns what it drew and where."""
+    if isinstance(texture, Parts):
+        rects = texture.rects(rect)
+        showing = texture.near(rect, clip, 0.0) & texture.textures.keys()
+        drawn = [(texture.textures[part], rects[part]) for part in showing]
+    else:
+        drawn = [(texture, rect)]
+    for each, place in drawn:
+        draw_list.add_image(imgui.ImTextureRef(each.texture_id()), *place)
+    return drawn
+
+
+def near_sides(texture: Texture) -> NearSides | None:
+    """The near sides of the bridges in a chunk's texture the graphics card made, if any: one the
+    CPU painted holds them itself, and trains run over them."""
+    return getattr(texture, "near", None)
+
+
+def taken(texture: Texture, width: int, height: int) -> int:
+    """How many bytes a texture of this size takes on the graphics card, with its near sides."""
+    near = near_sides(texture)
+    left, top, right, bottom = (0.0, 0.0, 0.0, 0.0) if near is None else near.box
+    return round(width * height * 4 * (1 + (right - left) * (bottom - top)))
+
+
+def within(rect: Rect, box: tuple[float, float, float, float]) -> Rect:
+    """The part of `rect` a box covers, given as shares of its width and height."""
+    (left, top), (right, bottom) = rect
+    width, height = right - left, bottom - top
+    x0, y0, x1, y1 = box
+    return (left + x0 * width, top + y0 * height), (left + x1 * width, top + y1 * height)
 
 
 def blown_up(pixels: Rgba, times: int) -> Rgba:

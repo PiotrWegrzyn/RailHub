@@ -8,7 +8,7 @@ so the CPU (railroads.ui.pixel.world) can work it out once and tile it, and the 
 The bare ground has finer detail still, one model of it at every zoom: blades of grass, clover
 and flowers in it, pebbles and crumbs in the earth, ripples on the water. The grass is measured
 in metres at the scale of the buildings (railroads.ui.pixel.art.parts), a meadow a little longer
-and rougher than the mown lawn of the towns (railroads.ui.pixel.art.fillers). Each detail shows
+and rougher than the mown lawn of the towns (railroads.ui.pixel.art.foliage). Each detail shows
 as far as the pixels on screen can draw it and fades into its average where they are too coarse
 (`visible`), so the closer the view, the more of it shows, while from further off the ground
 keeps its colour."""

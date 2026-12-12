@@ -217,6 +217,9 @@ PAGE_COLOURS.update(
 )
 CHIP_SIZE = (24.0, 28.0)
 CHIP_ICON = 20.0
+# The icon of a good still gathering for a car, and the letters of how much of it there is.
+GATHERING_ICON = 15.0
+GATHERING_FONT = 11.5
 # On-screen size of a good's icon, drawn smaller than it lies on its sheet (ICON_PIXELS).
 ICON_SIZE = 20.0
 # Room one good and its figure take in a row of them.
@@ -668,6 +671,12 @@ def good_amount(good: Good | Need, amount: str, *, framed: bool = False) -> None
     imgui.text(amount)
 
 
+def gathered(held: float, size: float) -> int:
+    """How much of a good there is of what fills a car, in whole units; never as much while it is
+    still short."""
+    return min(round(held), math.ceil(size) - 1)
+
+
 def car_chip(
     key: str,
     good: Good | General | Mix,
@@ -677,11 +686,23 @@ def car_chip(
     gathering: bool = False,
 ) -> bool:
     """A car drawn as a small upright chip with its good's icon, filled from the bottom by its
-    load out of its capacity when one is given (_draw_load); returns whether it was clicked."""
+    load out of its capacity when one is given (_draw_load), and while `gathering` with how much
+    of it there is under the icon; returns whether it was clicked."""
     clicked, draw_list, low, high = _chip(key)
     _draw_load(draw_list, good, load, capacity, low, high, 3.0, gathering)
-    icon_x = low.x + (CHIP_SIZE[0] - CHIP_ICON) / 2
-    draw_good_icon(draw_list, good, (icon_x, low.y + (CHIP_SIZE[1] - CHIP_ICON) / 2), CHIP_ICON)
+    if gathering and load is not None and capacity:
+        icon = GATHERING_ICON
+        top = low.y + 1
+        text = f"{gathered(load, capacity):,}"
+        with bold():
+            wide = imgui.calc_text_size(text).x / imgui.get_font_size()
+        size = min(GATHERING_FONT, (CHIP_SIZE[0] - 2) / wide)
+        corner = (low.x + (CHIP_SIZE[0] - wide * size) / 2, high.y - size - 0.5)
+        draw_list.add_text(bold_font(), size, corner, color_u32(palette.INK), text)
+    else:
+        icon = CHIP_ICON
+        top = low.y + (CHIP_SIZE[1] - CHIP_ICON) / 2
+    draw_good_icon(draw_list, good, (low.x + (CHIP_SIZE[0] - icon) / 2, top), icon)
     _chip_edge(draw_list, low, high, tooltip)
     return clicked
 

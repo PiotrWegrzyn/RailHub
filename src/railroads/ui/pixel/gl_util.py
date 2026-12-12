@@ -55,16 +55,28 @@ def let_go(*textures: int) -> None:
 
 class ChunkTexture:
     """A chunk's texture made by the graphics card (StandShader.stand), shown like any
-    texture imgui made and deleted once nothing holds it."""
+    texture imgui made and deleted once nothing holds it, with the `near` sides of the bridges
+    in it, if there are any, for what is drawn over the chunk before them."""
 
-    def __init__(self, texture: int) -> None:
+    def __init__(self, texture: int, near: NearSides | None = None) -> None:
         self._texture = texture
+        self.near = near
 
     def texture_id(self) -> int:
         return self._texture
 
     def __del__(self) -> None:
         let_go(self._texture)
+
+
+@dataclass(frozen=True)
+class NearSides:
+    """The near sides of the bridges in a chunk's texture, which stand before the trains on them
+    (TrackShapes.near), on a texture of their own, and the part of the chunk's they lie over, as
+    shares of its width and height: left, top, right and bottom."""
+
+    texture: ChunkTexture
+    box: tuple[float, float, float, float]
 
 
 def free_textures() -> None:
