@@ -18,12 +18,12 @@ from imgui_bundle import icons_fontawesome_4 as fa
 from PIL import Image
 
 from railroads.sim.constructions import BuildingKind
-from railroads.sim.goods import FITS, General, Good, Mix, Need
+from railroads.sim.goods import FITS, Good, Mix, Need
 from railroads.sim.ports import TIER_COLOURS, Tier
 from railroads.sim.rarity import RARITY
 from railroads.sim.trains import car_size, unit_label
 from railroads.ui import palette
-from railroads.ui.pixel.good_icons import ICON_PIXELS, ICONS_INDEX, ICONS_PNG, NEED_ICONS
+from railroads.ui.pixel.good_icons import ICON_PIXELS, ICONS_INDEX, ICONS_PNG
 from railroads.ui.pixel.layer import blown_up_texture
 from railroads.ui.sound import play
 
@@ -607,13 +607,12 @@ def _icon_atlas() -> IconAtlas:
         name: ((x / width, y / height), ((x + ICON_PIXELS) / width, (y + ICON_PIXELS) / height))
         for name, (x, y) in json.loads(ICONS_INDEX.read_text()).items()
     }
-    places.update({general.value: places[need.value] for general, need in NEED_ICONS.items()})
     return IconAtlas(blown_up_texture(rgba, 1), places)
 
 
 def draw_good_icon(
     draw_list: imgui.ImDrawList,
-    good: Good | Need | General | Mix,
+    good: Good | Need | Mix,
     top_left: tuple[float, float],
     size: float = ICON_SIZE,
     tall: float | None = None,
@@ -679,7 +678,7 @@ def gathered(held: float, size: float) -> int:
 
 def car_chip(
     key: str,
-    good: Good | General | Mix,
+    good: Good | Mix,
     load: float | None = None,
     tooltip: str = "",
     capacity: float | None = None,
@@ -766,7 +765,7 @@ def dining_chip(key: str, tooltip: str = "") -> None:
 
 def draw_small_car(
     draw_list: imgui.ImDrawList,
-    good: Good | General | Mix | None,
+    good: Good | Mix | None,
     load: float,
     capacity: float,
     top_left: tuple[float, float],
@@ -837,7 +836,7 @@ def draw_wagon(
 
 def _draw_load(
     draw_list: imgui.ImDrawList,
-    good: Good | General,
+    good: Good,
     load: float | None,
     capacity: float | None,
     low: imgui.ImVec2,
@@ -892,7 +891,6 @@ def _chip_edge(
         imgui.set_tooltip(tooltip)
 
 
-OFFER_SIZE = (72.0, 34.0)
 EMPTY_SLOT = (0.13, 0.12, 0.1, 1.0)
 
 
@@ -903,37 +901,6 @@ def empty_car_slot() -> None:
     draw_list = imgui.get_window_draw_list()
     draw_list.add_rect_filled(low, high, color_u32(EMPTY_SLOT), 3.0)
     draw_list.add_rect(low, high, color_u32(BORDER), 3.0, 1.0)
-
-
-def offer_chip(
-    key: str, good: Good | General, amount: str, wanted: bool, per_month: str = ""
-) -> bool:
-    """A good to load, as a wide chip with its icon and how much of it waits, under that
-    `per_month`, small, if given, outlined in green when the next stop wants it; returns whether
-    it was clicked."""
-    clicked = imgui.invisible_button(key, OFFER_SIZE)
-    low, high = imgui.get_item_rect_min(), imgui.get_item_rect_max()
-    hovered = imgui.is_item_hovered()
-    draw_list = imgui.get_window_draw_list()
-    fill = FRAME_HOVER if hovered else FRAME
-    draw_list.add_rect_filled(low, high, color_u32(fill), 4.0)
-    icon_y = low.y + (OFFER_SIZE[1] - CHIP_ICON) / 2
-    draw_good_icon(draw_list, good, (low.x + 4, icon_y), CHIP_ICON)
-    text_size = imgui.calc_text_size(amount)
-    text_color = TEXT if wanted else TEXT_DIM
-    small = imgui.get_font_size() * CAPTION_SCALE
-    lines = text_size.y + (small if per_month else 0.0)
-    top = low.y + (OFFER_SIZE[1] - lines) / 2
-    draw_list.add_text((high.x - 6 - text_size.x, top), color_u32(text_color), amount)
-    if per_month:
-        width = imgui.calc_text_size(per_month).x * CAPTION_SCALE
-        corner = (high.x - 6 - width, top + text_size.y - 1)
-        draw_list.add_text(imgui.get_font(), small, corner, color_u32(TEXT_DIM), per_month)
-    if wanted:
-        draw_list.add_rect(low, high, color_u32(GROWN), 4.0, 2.5)
-    elif hovered:
-        draw_list.add_rect(low, high, color_u32(BORDER), 4.0, 1.0)
-    return clicked
 
 
 def rows_that_fit() -> tuple[float, int]:

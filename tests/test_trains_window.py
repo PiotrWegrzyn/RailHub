@@ -7,7 +7,7 @@ from screens import FakeTexture, gui_context
 from builders import joined_stations
 from railroads.catalogue import engine_figures
 from railroads.sim.demand import StationDemand
-from railroads.sim.goods import General, Good, Mix, Need
+from railroads.sim.goods import Good, Mix, Need
 from railroads.sim.railway import Railway, Ride
 from railroads.sim.trains import ENGINES, OPENED_BY, Car, Stop, Train
 from railroads.ui import buy_train, help_window, trains_window
@@ -24,7 +24,6 @@ from railroads.ui.trains_window import (
     TRAINS,
     TrainsWindow,
     all_engines,
-    general_wanted,
     sort_offers,
     wanted_next,
 )
@@ -666,21 +665,6 @@ def test_hovering_a_car_on_a_trains_stops_shows_on_its_map_where_that_good_is_wa
     draw_frames(window, railway, 2)
 
     assert window.map.good == Good.COAL
-
-
-@pytest.mark.parametrize(
-    ("next_stop_wants", "wanted"),
-    [({Need.COAL: 40.0}, False), ({Need.FISH: 40.0}, False), ({Need.FOOD: 40.0}, True)],
-)
-def test_a_general_food_car_is_wanted_only_where_the_next_stop_wants_every_food_waiting_here(
-    next_stop_wants: dict[Need, float], wanted: bool
-) -> None:
-    demand = StationDemand(capacity=next_stop_wants)
-    waiting = {Good.WHEAT: 30.0, Good.FISH: 10.0}
-
-    shown = general_wanted(General.FOOD, lambda good: waiting.get(good, 0.0), demand)
-
-    assert shown == wanted
 
 
 def test_a_long_table_scrolls_far_enough_to_show_its_last_train(

@@ -315,20 +315,6 @@ PROCESSED_FOODS = (
 )
 
 
-class General(Keyed):
-    """A car for a whole kind of goods (railroads.sim.trains), which takes whichever of them pays
-    best where the train goes next."""
-
-    FOOD = "general food"
-    COMMON = "general common goods"
-
-
-GENERAL_GOODS: Mapping[General, tuple[Good, ...]] = MappingProxyType(
-    {
-        General.FOOD: FOODS,
-        General.COMMON: COMMON_GOODS,
-    }
-)
 # The most goods a car of several takes whichever of.
 MIX_MOST = 3
 
@@ -336,18 +322,13 @@ MIX_MOST = 3
 @dataclass(frozen=True)
 class Mix:
     """A car for any of a few goods the player picked (railroads.sim.trains), which takes
-    whichever of them pays best where the train goes next, as a general car does."""
+    whichever of them pays best where the train goes next."""
 
     goods: tuple[Good, ...]
 
     @property
     def value(self) -> str:
         return " or ".join(good.value for good in self.goods)
-
-
-def choices(kind: General | Mix) -> tuple[Good, ...]:
-    """The goods a car of a kind takes whichever of."""
-    return kind.goods if isinstance(kind, Mix) else GENERAL_GOODS[kind]
 
 
 def with_good(cargo: Good | Mix, good: Good) -> Mix:

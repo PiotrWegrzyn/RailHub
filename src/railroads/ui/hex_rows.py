@@ -31,7 +31,6 @@ from railroads.sim.growth import Growth
 from railroads.sim.ledger import Takings
 from railroads.sim.ownership import CONTROL, HOLD_MONTHS, LOT, LOTS, SHARES
 from railroads.sim.points import Points
-from railroads.sim.railway import REACH_LEVEL
 from railroads.sim.station_trade import MEETS
 from railroads.sim.tilemap import Deposit, TileMap
 from railroads.sim.track_rules import bed_name
@@ -46,7 +45,7 @@ from railroads.sim.yearly import (
     weights_of,
 )
 from railroads.ui.biomes import biome_of
-from railroads.words import dollars, plural
+from railroads.words import dollars
 
 
 @dataclass(frozen=True)
@@ -104,10 +103,6 @@ FRESH_S = 0.25
 KEPT = 4
 
 
-# How far from a building no station hands goods out to the nearest one is looked for.
-STATION_NEAR = 8
-
-
 _last: list[tuple[weakref.ref[Growth], Cell, float, HexDetails]] = []
 
 
@@ -124,24 +119,6 @@ def recently_described(
     others = [kept for kept in _last if kept[1] != cell]
     _last[:] = [(weakref.ref(growth), cell, now, details), *others[: KEPT - 1]]
     return details
-
-
-def unsupplied(growth: Growth, cell: Cell) -> str:
-    """Why no train can bring a building in a cell anything: no station hands goods out there, and
-    how far the nearest falls short; empty where one does, or before there is a railway."""
-    railway, trade = growth.railway, growth.station_trade
-    if railway is None or trade.hands_out_to(cell):
-        return ""
-    nearest = trade.nearest(cell, STATION_NEAR)
-    if nearest is None:
-        return f"No train can bring it anything: no station stands within {STATION_NEAR} cells."
-    station, away = nearest
-    reach = railway.reach(station)[0]
-    further = " A higher level reaches further." if railway.level(station) < REACH_LEVEL else ""
-    return (
-        f"No train can bring it anything: {railway.name_of(station)} hands goods out"
-        f" up to {reach} {plural('cell', reach)} away, and this stands {away} away.{further}"
-    )
 
 
 def describe(
@@ -248,7 +225,6 @@ def describe(
                 growth.owners.reserves(cell, kind),
                 _shares_of(weights),
                 explained,
-                unsupplied(growth, cell) if demands else "",
             )
         )
     return HexDetails(
@@ -813,8 +789,6 @@ class BuildingRow:
     # month was worked out, in words.
     weights: dict[Need, float] = field(default_factory=dict)
     explained: str = ""
-    # Why no train can bring it anything, if none can (unsupplied).
-    unsupplied: str = ""
 
     @property
     def held_back(self) -> int:
