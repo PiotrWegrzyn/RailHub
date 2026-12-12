@@ -489,8 +489,9 @@ The ideas every change to the game should follow.
   with a pond, sheep on a hillside of short turf and stones, hens in a yard scratched bare, pigs
   in mud they rooted up.
 - A farm is told by its farmstead as much as by its field: the buildings that crop needs, such as
-  oast houses for hops or a windmill for cane, in colours that go with it, such as yellow for
-  maize, blue for flax, amber and brown for hops and a purple roof for wine.
+  a red barn with a pair of silos for wheat, oast houses for hops or a windmill for cane, in
+  colours that go with it, such as yellow for maize, blue for flax, amber and brown for hops and a
+  purple roof for wine.
 - Sugar looks like what it is made from: beet before a whitewashed farmhouse and a brick sugar
   house in mild lands, cane before a stone windmill and a planter's white house in hot ones.
 - A desert is sand the wind heaped into dunes, lit along their crests and rippled across the wind,

@@ -127,12 +127,15 @@ class Stuff(IntEnum):
     RUBBLE = auto()
     MIRROR = auto()
     POOL = auto()
+    STRAW = auto()
+    PAINTED = auto()
 
 
 @dataclass(frozen=True, slots=True)
 class Paint:
     """What a face shows: its colour and its stuff. `wide` and `high` are what the stuff is
-    measured by: a window's panes across and up, the width of a board or a plate."""
+    measured by: a window's panes across and up, the width of a board or a plate, how far along and
+    up its straw a face begins."""
 
     colour: RGB
     stuff: Stuff = Stuff.PLAIN
@@ -1310,6 +1313,38 @@ def _pool(p: _Spots) -> Floats:
     return _mixed(p.colour, (244, 248, 251), np.clip(cloud - 0.74, 0, 1) * 1.9)
 
 
+def _straw(p: _Spots) -> Floats:
+    """Straw combed down a rick or a roof, greyed by the weather in patches and darker at its foot,
+    where it stays wet. `wide` and `high` tell how far along it and up it the face begins, so that
+    straw rounded off in many small faces is all one coat."""
+    a, b = p.measure[:, 0] + p.s, p.measure[:, 1] + p.t
+    lock = noise(a * 2.6, b * 0.38, 1.0, 371) - 0.5
+    stalk = noise(a * 7.5, b * 0.9, 1.0, 372) - 0.5
+    laid = noise(a * 0.7, b * 2.4, 1.0, 373) - 0.5
+    grey = np.clip(noise(a * 0.45, b * 0.62, 1.3, 374) - 0.46, 0, 1)
+    out = _mixed(p.colour, (150, 132, 100), grey * 1.1)
+    out = _tint(out, 1 + 0.30 * lock + 0.34 * stalk + 0.12 * laid + 0.16 * _blotches(p, 3.0, 375))
+    return _mixed(out, (104, 80, 52), np.clip(1 - b / 0.7, 0, 1) * 0.42)
+
+
+def _painted_boards(p: _Spots) -> Floats:
+    """Painted boards standing side by side, `wide` across, the paint a little sunned, each board
+    its own shade, and flaked off down the grain to the bare wood as far as `high` asks."""
+    wide = np.where(p.measure[:, 0] > 0, p.measure[:, 0], np.float32(0.28))
+    along = p.s / wide + p.face * np.float32(0.37)
+    one = np.floor(along)
+    tone = table_hash(one.astype(np.int64), p.face, 401)
+    gap = np.minimum(along - one, one + 1 - along) * wide
+    grain = noise(p.s * 7 + p.face, p.t * 0.7, 1.0, 402) - 0.5
+    out = _tint(p.colour, 0.93 + 0.15 * tone + 0.12 * grain + 0.12 * _blotches(p, 2.6, 403))
+    flaked = noise(p.s * 4.5 + p.face * 1.3, p.t * 0.55, 1.0, 404) + 0.30 * (tone - 0.5)
+    flaked += 0.35 * (noise(p.s * 1.1 + p.face, p.t * 0.6, 1.6, 405) - 0.5)
+    bare = _tint(_like(p.colour, (198, 180, 154)), 0.90 + 0.25 * grain)
+    worn = p.measure[:, 1]
+    out = _mixed(out, bare, np.clip((flaked - (1 - worn)) / 0.14, 0, 1) * 0.72 * (worn > 0))
+    return _tint(out, 1 - 0.34 * _line(gap, 0.012, 0.045))
+
+
 _LOOKS: dict[Stuff, Callable[[_Spots], Floats]] = {
     Stuff.PLAIN: _plain,
     Stuff.BRICK: _brick,
@@ -1348,6 +1383,8 @@ _LOOKS: dict[Stuff, Callable[[_Spots], Floats]] = {
     Stuff.RUBBLE: _rubble,
     Stuff.MIRROR: _mirror,
     Stuff.POOL: _pool,
+    Stuff.STRAW: _straw,
+    Stuff.PAINTED: _painted_boards,
 }
 
 
