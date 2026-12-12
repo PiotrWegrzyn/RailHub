@@ -910,7 +910,8 @@ def test_buildings_beside_a_bridge_never_stand_on_the_track_climbing_to_it(
 
     homes = np.flatnonzero(np.isin(world.scenery.sprite, sheet.variants("tenement")))
     over_track = [
-        track_hidden(world, sheet, int(i)) > 0 and not world.scenery.under_track[i] for i in homes
+        track_hidden(world, sheet, int(i), behind=False) > 0 and not world.scenery.under_track[i]
+        for i in homes
     ]
     assert len(homes) == 4
     assert over_track == [False] * 4
@@ -1883,11 +1884,13 @@ def track_shapes_of(world: PixelWorld, cell: Cell, scale: int) -> TrackShapes:
 def test_track_shapes_come_back_as_they_were_packed() -> None:
     triangles = np.arange(3 * TRIANGLE_FLOATS, dtype=np.float32).reshape(3, TRIANGLE_FLOATS)
     lifts = np.arange(9, dtype=np.float32).reshape(3, 3)
+    near = triangles[::-1] + 0.5
 
-    shapes = TrackShapes.unpacked(TrackShapes(triangles, lifts, 8, 2, 1).packed())
+    shapes = TrackShapes.unpacked(TrackShapes(triangles, lifts, near, 8, 2, 1).packed())
 
     np.testing.assert_array_equal(shapes.triangles, triangles)
     np.testing.assert_array_equal(shapes.lifts, lifts)
+    np.testing.assert_array_equal(shapes.near, near)
     assert (shapes.scale, shapes.quality, shapes.guideways) == (8, 2, 1)
 
 

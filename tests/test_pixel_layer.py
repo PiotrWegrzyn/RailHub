@@ -11,6 +11,7 @@ from test_pixel_world import chunk_of, track_chunk
 from railroads.sim.constructions import Track
 from railroads.sim.grids import SquareGrid
 from railroads.ui.pixel import layer as layer_module
+from railroads.ui.pixel.gl_util import NearSides
 from railroads.ui.pixel.layer import (
     SETTLE_S,
     Parts,
@@ -18,6 +19,8 @@ from railroads.ui.pixel.layer import (
     blown_up,
     middle_out,
     part_boxes,
+    taken,
+    within,
 )
 from railroads.ui.pixel.projection import CHUNK, ChunkPlacement, PixelProjection
 from railroads.ui.pixel.sheet import SpriteSheet
@@ -414,3 +417,41 @@ def test_as_the_map_moves_what_stands_in_the_chunks_round_the_view_is_worked_out
     layer._look_ahead(camera, (640.0, 400.0), ((600.0, 360.0), (680.0, 440.0)), math.inf)
 
     assert all(chunk in world._stood for chunk in (plains, beside))
+
+
+class Drawn:
+    """A draw list that keeps where each texture goes."""
+
+    def __init__(self) -> None:
+        self.images: list[tuple] = []
+
+    def add_image(self, _: object, low: tuple, high: tuple) -> None:
+        self.images.append((low, high))
+
+
+def test_the_near_sides_of_bridges_are_drawn_after_the_map_where_their_chunk_shows() -> None:
+    gui = imgui.create_context()
+    imgui.get_io().display_size = imgui.ImVec2(1280, 800)
+    world, mountains, _ = world_over_mountains()
+    layer = PixelLayer(world, threads=False)
+    texture = FakeTexture()
+    texture.near = NearSides(FakeTexture(), (0.25, 0.5, 0.75, 1.0))  # type: ignore[attr-defined]
+    layer._textures[(*mountains, 1)] = texture
+    center = world.projection.to_plane(*((np.array(mountains) + 0.5) * CHUNK))
+    camera = SimpleNamespace(center_x=float(center[0]), center_y=float(center[1]), pixel_scale=1)
+    chunks, over = Drawn(), Drawn()
+
+    layer.draw(chunks, camera, (640.0, 400.0), ((0.0, 0.0), (1280.0, 800.0)))
+    layer.draw_near_sides(over)
+
+    imgui.destroy_context(gui)
+    assert over.images == [within(chunks.images[0], (0.25, 0.5, 0.75, 1.0))]
+
+
+def test_a_texture_takes_as_much_more_room_as_its_near_sides_cover() -> None:
+    plain, bridged = FakeTexture(), FakeTexture()
+    bridged.near = NearSides(FakeTexture(), (0.0, 0.0, 0.5, 0.5))  # type: ignore[attr-defined]
+
+    sizes = [taken(texture, 8, 8) for texture in (plain, bridged)]  # type: ignore[arg-type]
+
+    assert sizes == [256, 320]

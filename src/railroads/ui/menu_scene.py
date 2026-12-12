@@ -581,7 +581,7 @@ class MenuScene:
         if self._shown < 1.0 and (complete or self._waited > READY_AT_LATEST):
             self._shown = 1.0 if _page_fades() else min(1.0, self._shown + seconds / FADE_IN)
         layout.signals.draw(draw_list, railway, camera, center, near=False)
-        layout.trains.draw(draw_list, railway, camera, center)
+        layout.trains.draw(draw_list, railway, camera, center, layout.pixels.draw_near_sides)
         layout.signals.draw(draw_list, railway, camera, center, near=True)
         if self._shown < 1.0:
             draw_list.add_rect_filled(low, high, color_u32((*DEEP[:3], 1.0 - self._shown)))

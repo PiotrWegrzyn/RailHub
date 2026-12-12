@@ -218,6 +218,8 @@ class PixelWorld:
         self._pieces_version = -1
         # The pieces among them with a maglev guideway, and those they were found among.
         self._guided: tuple[list[Track], list[Track]] = (self._pieces, [])
+        # And those on bridges.
+        self._bridged: tuple[list[Track], list[Track]] = (self._pieces, [])
         # Where track lies in the picture, kept until track or stations change.
         self._track_centres = np.zeros((0, 2))
         self._centres_version = -1
@@ -417,6 +419,11 @@ class PixelWorld:
         )
         yield
         stood = self.scenery.near(left, top, CHUNK, CHUNK, SPRITE_REACH)
+        raised = self.track.raised_boxes(self._bridges(), left, top, CHUNK, CHUNK)
+        planted, dry, *wild = (
+            trees.clear_of(raised, self.sheet_sizes, self.sheet.anchors)
+            for trees in (planted, dry, *wild)
+        )
         stands = [(planted, False), (crops, True), (lands, True), (dry, False)]
         stands += [(stand, False) for stand in wild]
         stood = stood.among(stands, self.tile_map, self.projection, self.elevation)
@@ -848,6 +855,14 @@ class PixelWorld:
         if self._guided[0] is not pieces:
             self._guided = (pieces, [piece for piece in pieces if piece.maglev])
         return self._guided[1]
+
+    def _bridges(self) -> list[Track]:
+        """Every piece of track on a bridge, found again when track changes."""
+        pieces = self._track_pieces()
+        if self._bridged[0] is not pieces:
+            bridges = [piece for piece in pieces if piece.bed == TrackBed.BRIDGE]
+            self._bridged = (pieces, bridges)
+        return self._bridged[1]
 
     def _stand(
         self,

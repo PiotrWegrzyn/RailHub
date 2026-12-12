@@ -580,3 +580,33 @@ def test_level_ground_in_front_of_a_part_hides_nothing() -> None:
     hidden_below = _hidden_below((100.0, reach), 90.0, 95.0, 1.0)
 
     assert hidden_below is None
+
+
+def test_the_near_sides_of_bridges_are_drawn_over_trains_on_the_rails_and_under_maglevs(
+    context: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    view = railway_seen_in_pixel_art()
+    layer = TrainLayer(view.pixel_layer().world)
+    order: list[str] = []
+
+    def part(name: str, guided: bool) -> SimpleNamespace:
+        place = SimpleNamespace(rise=BRIDGE_RISE, cell=(10, 8))
+        return SimpleNamespace(
+            guided=guided, box=(0, 0, 1, 1), place=place, draw=lambda _: order.append(name)
+        )
+
+    parts = [part("train", False), part("maglev", True)]
+    monkeypatch.setattr(layer, "_pictures", lambda *_: parts)
+    monkeypatch.setattr(layer._before, "draw_over", lambda *_: None)
+    imgui.new_frame()
+
+    layer.draw(
+        imgui.get_foreground_draw_list(),
+        view.railway,
+        view.camera,
+        (640.0, 400.0),
+        lambda _: order.append("near sides"),
+    )
+
+    imgui.end_frame()
+    assert order == ["train", "near sides", "maglev"]
