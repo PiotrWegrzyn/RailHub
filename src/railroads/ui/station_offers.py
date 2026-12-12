@@ -24,7 +24,7 @@ def goods_to_load(railway: Railway, station: Cell, supplied: Mapping[Good, float
     """The goods a train can take on at a station: what is made around it and what waits
     there, gathered or brought by other trains, leaving out goods not yet invented."""
     goods = railway.station_goods(station)
-    waiting = {g: goods.stockpile.get(g, 0.0) + goods.brought.get(g, 0.0) for g in Good}
+    waiting = {g: goods.held(g) for g in Good}
     known = set(supplied) | {g for g, a in waiting.items() if a >= 0.5}
     return [
         Offer(good, waiting[good], supplied.get(good, 0.0))

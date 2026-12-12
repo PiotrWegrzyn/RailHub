@@ -9,7 +9,7 @@ from railroads.catalogue import (
     running_cost,
     track_needed,
 )
-from railroads.sim.goods import Good
+from railroads.sim.goods import General, Good, Mix, choices
 from railroads.sim.railway import NO_WAY_ON, Railway, Ride
 from railroads.sim.trains import (
     ENGINES,
@@ -129,7 +129,29 @@ def carried_in(train: Train, index: int) -> list[Good]:
     if not train.stops:
         return []
     before = train.stops[train.before(index)]
-    return list(dict.fromkeys(cargo for cargo in before.cars if isinstance(cargo, Good)))
+    goods = (
+        good
+        for cargo in before.cars
+        if not isinstance(cargo, General)
+        for good in (choices(cargo) if isinstance(cargo, Mix) else (cargo,))
+    )
+    return list(dict.fromkeys(goods))
+
+
+def brought_in(railway: Railway, train: Train, index: int) -> dict[Good, float]:
+    """Up to how much of each good (carried_in) a train's cars bring into its stop at `index`, each
+    car full of the good, or of any one of its goods."""
+    if not train.stops or train.before(index) == index:
+        return {}
+    brought: dict[Good, float] = {}
+    for cargo, asked in train.stops[train.before(index)].asked():
+        if isinstance(cargo, General) or not railway.can_carry(train, cargo):
+            continue
+        mix = cargo if isinstance(cargo, Mix) else None
+        for good in choices(cargo) if isinstance(cargo, Mix) else (cargo,):
+            carries = railway.car_capacity(good, train.engine, mix, asked)
+            brought[good] = brought.get(good, 0.0) + carries
+    return brought
 
 
 def signed(amount: float) -> str:

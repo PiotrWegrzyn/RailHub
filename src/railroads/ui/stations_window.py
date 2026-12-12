@@ -21,7 +21,6 @@ from railroads.ui import kit
 from railroads.ui.ornate import keep_in_front
 from railroads.ui.palette import MADE_FILL, MET_FILL, MUTED, Rgba
 from railroads.ui.station_stock import (
-    FLOW_GAP,
     SHOWN_AMOUNT,
     STOCK_FILL,
     Flow,
@@ -38,6 +37,7 @@ from railroads.ui.station_stock import (
     stock_tip,
     supply_flows,
     supply_tip,
+    unfold_room,
     with_travellers,
 )
 from railroads.ui.theme import LIST_TABLE_FLAGS, draw_good_icon, tip, window_top
@@ -52,6 +52,9 @@ GOOD_GAP = 6.0
 LINE_GAP = 2.0
 # Room kept at a line's end for how many more goods there are than fit on it.
 MORE_ROOM = 28.0
+# How far apart two cards stand, and that count from the last of them.
+CARD_GAP = 10.0
+MORE_GAP = 8.0
 LOOK_WIDTH = 30.0
 
 # The list's columns: their heads, their widths as shares of the list (none for a fixed one) and
@@ -69,7 +72,7 @@ COLUMNS = (
     ),
     (
         "Stockpile",
-        0.25,
+        0.24,
         (
             "The freight it holds, trains brought it or it gathered it, the most first: how much, "
             "big, the most it can hold in bronze and how many full cars of it by the wagon; each "
@@ -79,19 +82,20 @@ COLUMNS = (
     ("Waiting", 0.1, "The passengers and mail waiting for a train"),
     (
         "Supply",
-        0.2,
+        0.21,
         (
-            "What came to it this month, big, a month on average over the last three beside it, "
-            "and in bronze the most the buildings it gathers from could make a month"
+            "On the left what it holds now, filling up to all it can hold; on the right, from the "
+            "top, the most the buildings around could make a month, what came a month on average "
+            "over the last three and what came last month. Sorts by what came last month"
         ),
     ),
     (
         "Demand",
-        0.2,
+        0.21,
         (
-            "What the buildings it hands out to still take this month, big, what they were still "
-            "short of as a month ended on average over the last three beside it, and in bronze "
-            "the most they want of it a month"
+            "What the buildings it hands out to still want, each card filling as it is met: on the "
+            "left this month; on the right, from the top, the most they want a month, what they "
+            "lacked on average as the last three ended and what they lacked as last month ended"
         ),
     ),
     ("", 0.0, ""),
@@ -161,7 +165,7 @@ def sort_stations(rows: list[StationRow], column: int, descending: bool) -> list
         ROOM: lambda row: row.cars,
         STOCKPILE: fullness,
         WAITING: lambda row: sum(row.held(travellers=True).values()),
-        SUPPLY: lambda row: sum(flow.amount for flow in row.supply),
+        SUPPLY: lambda row: sum(flow.last or 0.0 for flow in row.supply),
         DEMAND: lambda row: sum(flow.amount for flow in row.demand),
     }
     return sorted(by_name, key=keys.get(column, keys[STATION]), reverse=descending)
@@ -252,10 +256,12 @@ def _draw_flow_line(
         kit.none_mark()
         return
     room = imgui.get_content_region_avail().x
+    if flows[0].last is not None:
+        room -= unfold_room()
     fitting, used = 0, 0.0
     for number, flow in enumerate(flows):
-        width = flow_size(flow)[0] + (FLOW_GAP if number else 0.0)
-        rest = MORE_ROOM if number < len(flows) - 1 else 0.0
+        width = flow_size(flow)[0] + (CARD_GAP if number else 0.0)
+        rest = MORE_GAP + MORE_ROOM if number < len(flows) - 1 else 0.0
         if fitting and used + width + rest > room:
             break
         used += width
@@ -264,10 +270,10 @@ def _draw_flow_line(
     imgui.set_cursor_pos_y(top + max(0.0, (ROW_HEIGHT - flow_size(flows[0])[1]) / 2))
     for number, flow in enumerate(flows[:fitting]):
         if number:
-            imgui.same_line(0, FLOW_GAP)
+            imgui.same_line(0, CARD_GAP)
         draw_flow(flow, fill, full(flow), lambda flow=flow: hover(flow))
     if fitting < len(flows):
-        imgui.same_line(0, FLOW_GAP)
+        imgui.same_line(0, MORE_GAP)
         imgui.set_cursor_pos_y(top + (ROW_HEIGHT - imgui.get_text_line_height()) / 2)
         imgui.text_disabled(f"+{len(flows) - fitting}")
         tip("\n".join(f"{flow.key.value}: {flow.amount:,.0f}" for flow in flows[fitting:]))

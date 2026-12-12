@@ -90,6 +90,8 @@ LAST_ROUND_TIP = (
 SORT_ARROW = 20.0
 # The least of a good a train carries for it to count among what it carries.
 SHOWN_LOAD = 0.5
+# The most goods gathering for a car its tooltip lists.
+MOST_GATHERING = 5
 
 
 @dataclass(frozen=True)
@@ -102,6 +104,9 @@ class Row:
     stuck: bool = False
     carrying: tuple[tuple[Good, float], ...] = ()
     wagons: tuple[Car, ...] = ()
+    # For its empty cars waiting for enough of one of their goods, by their place among the
+    # wagons, how much of each there is and how much fills one (StationCalls.gathering).
+    gathering: dict[int, list[tuple[Good, float, float]]] = field(default_factory=dict)
     last_round: float | None = None
     # What its cars weigh now and the most its engine pulls, in tonnes.
     tonnes: float = 0.0
@@ -136,6 +141,28 @@ def shown_status(status: str, titles: dict[str, str]) -> str:
     return status
 
 
+def gathered_text(good: Good, held: float, size: float) -> str:
+    """How much of a good there is of what fills a car; never as much while it is still short."""
+    return f"{good.value} {min(round(held), math.ceil(size) - 1):,} of {size:,.0f}"
+
+
+def gathering_tip(goods: list[tuple[Good, float, float]]) -> str:
+    """What a car waiting for enough of one of its goods waits for."""
+    shown = [each for each in goods if each[1] >= SHOWN_LOAD][:MOST_GATHERING] or goods[:1]
+    lines = "\n".join(gathered_text(*each) for each in shown)
+    return f"Waits until the station holds enough of one good to fill it:\n{lines}"
+
+
+def standing_text(railway: Railway, train: Train, titles: dict[str, str]) -> str:
+    """A train's status (shown_status) and, while a car of it waits for enough of one of its
+    goods, how near the nearest is to filling it."""
+    status = shown_status(train.status, titles)
+    gathering = railway.calls.gathering(train)
+    if gathering:
+        status += f": {gathered_text(*next(iter(gathering.values()))[0])}"
+    return status
+
+
 def heading_of(railway: Railway, train: Train, titles: dict[str, str]) -> str:
     """What a train is doing: where it runs to while it runs, or why it stands, or that it is
     off the map."""
@@ -143,7 +170,7 @@ def heading_of(railway: Railway, train: Train, titles: dict[str, str]) -> str:
         stop = train.stops[train.heading % len(train.stops)]
         name = railway.name_of(stop.cell)
         return f"to {name} to refuel" if stop.refuel_only else f"to {name}"
-    return shown_status(train.status, titles)
+    return standing_text(railway, train, titles)
 
 
 def train_rows(railway: Railway, titles: dict[str, str]) -> list[Row]:
@@ -160,9 +187,10 @@ def train_rows(railway: Railway, titles: dict[str, str]) -> list[Row]:
                 train.status in NO_WAY_ON or bool(railway.long_legs(train)),
                 carried(train),
                 tuple(train.cars),
-                train.last_round,
-                train.tonnes,
-                railway.max_pull(train.engine),
+                last_round=train.last_round,
+                tonnes=train.tonnes,
+                most=railway.max_pull(train.engine),
+                gathering=railway.calls.gathering(train),
             )
         )
     return rows
@@ -405,7 +433,7 @@ class TrainTable:
             _cell(LAST_ROUND, dollars(row.last_round), BRASS if row.last_round >= 0 else GONE)
         tip(LAST_ROUND_TIP)
         imgui.table_set_column_index(CARRYING)
-        _draw_wagons(row.wagons)
+        _draw_wagons(row.wagons, row.gathering)
         return clicked
 
 
@@ -455,8 +483,11 @@ def cars_width(rows: list[Row]) -> float:
     return max(wagons, head, imgui.calc_text_size("no cars").x)
 
 
-def _draw_wagons(wagons: tuple[Car, ...]) -> None:
-    """The cars a train pulls now, each filled from the bottom by its share of what it holds."""
+def _draw_wagons(
+    wagons: tuple[Car, ...], gathering: dict[int, list[tuple[Good, float, float]]]
+) -> None:
+    """The cars a train pulls now, each filled from the bottom by its share of what it holds, or
+    paler by how much of the good nearest to filling it has gathered at the station."""
     if not wagons:
         _cell(CARRYING, "no cars", TEXT_DIM)
         return
@@ -467,6 +498,11 @@ def _draw_wagons(wagons: tuple[Car, ...]) -> None:
             imgui.same_line(0, WAGON_GAP)
         imgui.dummy(WAGON)
         low = imgui.get_item_rect_min()
+        if number in gathering:
+            nearest, held, size = gathering[number][0]
+            draw_small_car(draw_list, nearest, held, size, (low.x, low.y), WAGON, gathering=True)
+            tip(gathering_tip(gathering[number]))
+            continue
         good = None if car.dining else car.good
         draw_small_car(draw_list, good, car.load, car.capacity, (low.x, low.y), WAGON)
         if car.dining:

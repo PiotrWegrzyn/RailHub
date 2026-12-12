@@ -176,7 +176,8 @@ def entertainment():
 
 
 def building_materials():
-    """A builder's pallet: a stack of red bricks, a sack of cement and a few planks."""
+    """A builder's pallet with a stack of red bricks and a sack of cement, and limestone blocks
+    before it."""
     stage(azimuth=-32, elevation=26)
     brick = material("brick", (170, 70, 48), rough=0.88, spec=0.25)
     paper = material("sack", (196, 174, 138), rough=0.82, spec=0.25, sheen=0.2)
@@ -203,11 +204,12 @@ def building_materials():
     sack.location = (0.4, 0.0, 0.33)
     sack.rotation_euler = (0, 0, 1.5)
     objs.append(give(sack, paper))
-    for k in range(3):
-        plank = box("plank", (1.9, 0.22, 0.07), (0.05, -0.78 + k * 0.03, 0.04 + k * 0.075))
-        plank.rotation_euler = (0, 0, 0.08 - k * 0.05)
-        bevel(plank, 0.01, 1)
-        objs.append(give(plank, pine(f"plank{k}", (k * 0.41, 0.3, 0.1))))
+    stone = material("limestone", (222, 212, 190), rough=0.92, spec=0.2)
+    for x, z in ((-0.62, 0.11), (-0.08, 0.11), (0.46, 0.11), (-0.35, 0.335)):
+        block = box("block", (0.5, 0.26, 0.21), (x, -0.82 + rnd.uniform(-0.02, 0.02), z))
+        block.rotation_euler = (0, 0, rnd.uniform(-0.06, 0.06))
+        bevel(block, 0.02, 2)
+        objs.append(give(block, stone))
     return objs
 
 

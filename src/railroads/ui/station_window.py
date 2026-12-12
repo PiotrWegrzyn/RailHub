@@ -366,13 +366,16 @@ FLOWS_GAP = 36.0
 DIVIDER = (*BRONZE[:3], 0.7)
 STOCK_HELP = "Big: held now\nBronze: the most it can hold\nBy the wagon: full cars of it"
 DEMAND_HELP = (
-    "Big: still wanted this month\nBronze: the most they want a month\n"
-    f"Small: still wanted as a month ended, the last {QUARTER} months' average"
+    "Numbers: still wanted. Colour: met\n"
+    "Left: this month. Right: last month\n"
+    f"Triangles: on average over the last {QUARTER} months\n"
+    "Rest the cursor on a card to see which number is which"
 )
 SUPPLY_HELP = (
-    "Big: still waiting of what came this month\n"
-    "Bronze: the most the buildings around could make a month\n"
-    f"Small: came a month, on average over the last {QUARTER} months"
+    "Left: at the station now, full at all it can hold\n"
+    "Right: came last month, full at the most that could\n"
+    f"Triangles: on average over the last {QUARTER} months\n"
+    "Rest the cursor on a card to see which number is which"
 )
 
 

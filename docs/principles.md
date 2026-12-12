@@ -105,7 +105,8 @@ The ideas every change to the game should follow.
 - Producers of what the land gives never starve to death; fields go only when a town grows over
   them. Homes starving for ten years die out, everything else after thirty.
 - A processor is satisfied only by what it makes and sells and by the bonus goods it builds
-  with, the building materials every works takes, never by a full stockpile.
+  with, the building materials every works takes but those that make them, never by a full
+  stockpile.
 
 ## Economy
 
@@ -154,7 +155,8 @@ The ideas every change to the game should follow.
   demand, and someone to sell large amounts to.
 - Most money comes from the needs of grown homes, not from food or passengers.
 - Goods fall into categories of need: food, common goods, heating, building materials and drink.
-  Any kind of good in a category meets that need.
+  Any kind of good in a category meets that need. Planks belong to none, so that they are left
+  for the works that make things of them.
 - Base goods are needed; comforts and novelties, such as newspapers, chairs or beer, are only a
   bonus. Every home must have food, heating, building materials and common goods, tenements and
   blocks of flats luxury goods too, and diesel for their cars once cars come; drink, faith,
@@ -501,8 +503,9 @@ The ideas every change to the game should follow.
   with a pond, sheep on a hillside of short turf and stones, hens in a yard scratched bare, pigs
   in mud they rooted up.
 - A farm is told by its farmstead as much as by its field: the buildings that crop needs, such as
-  oast houses for hops or a windmill for cane, in colours that go with it, such as yellow for
-  maize, blue for flax, amber and brown for hops and a purple roof for wine.
+  a red barn with a pair of silos for wheat, oast houses for hops or a windmill for cane, in
+  colours that go with it, such as yellow for maize, blue for flax, amber and brown for hops and a
+  purple roof for wine.
 - Sugar looks like what it is made from: beet before a whitewashed farmhouse and a brick sugar
   house in mild lands, cane before a stone windmill and a planter's white house in hot ones.
 - A desert is sand the wind heaped into dunes, lit along their crests and rippled across the wind,
@@ -544,7 +547,12 @@ The ideas every change to the game should follow.
   detail as can be drawn.
 - A station looks its level and matches the other buildings. Each level has several looks, each
   after a real station.
+- Signs, boards and liveries carry real words in Latin letters, never strokes that only look like
+  writing.
 - Rarity has the same colours everywhere: green common, blue rare, purple epic, gold legendary.
+- What the map marks, such as a station's reach or how satisfied buildings are, is a light wash
+  that what stands there shows through, glowing towards a thin line along its border; cells
+  marked alike run together with no lines between them.
 - Art is judged by eye first: a change to the art alone is shown in the game and the tests run
   only once its look is approved.
 
