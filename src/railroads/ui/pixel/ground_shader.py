@@ -51,6 +51,7 @@ from railroads.ui.pixel.gl_util import (
     RenderTarget,
     cut_to,
     gl_program,
+    let_go,
     new_texture,
     restore_gl_state,
     saved_gl_state,
@@ -277,6 +278,10 @@ class GroundShader:
         self._chunk_plots = 0
         self._chunk_roads = 0
         self._chunk_road_count = 0
+
+    def __del__(self) -> None:
+        let_go(self._cells, self._light, self._table, self._rasters, self._beds, self._terraces)
+        let_go(self._woodland, self._chunk_plots, self._chunk_roads)
 
     @classmethod
     def make(

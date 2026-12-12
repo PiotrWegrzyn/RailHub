@@ -48,6 +48,7 @@ from railroads.ui.pixel.gl_util import (
     cut_to,
     free_textures,
     gl_program,
+    let_go,
     new_texture,
     restore_gl_state,
     saved_gl_state,
@@ -596,6 +597,9 @@ class _Pages:
         if self.textures:
             GL.glDeleteTextures(len(self.textures), self.textures)
         self.textures = []
+
+    def __del__(self) -> None:
+        let_go(*self.textures)
 
 
 class _Geometry:

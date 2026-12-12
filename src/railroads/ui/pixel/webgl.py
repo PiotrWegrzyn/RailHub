@@ -107,6 +107,11 @@ def glDeleteTextures(count: int, textures: list[int]) -> None:
     _call("glDeleteTextures", count, address(ids))
 
 
+def glDeleteFramebuffers(count: int, framebuffers: list[int]) -> None:
+    ids = np.array(framebuffers, np.uint32)
+    _call("glDeleteFramebuffers", count, address(ids))
+
+
 def glBufferData(target: int, size: int, data: np.ndarray, usage: int) -> None:
     _call("glBufferData", target, size, address(data), usage)
 

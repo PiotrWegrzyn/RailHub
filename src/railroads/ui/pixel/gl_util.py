@@ -42,9 +42,15 @@ def cut_to(region: Region | None) -> None:
         GL.glScissor(*region)
 
 
-# Textures of chunks let go of since GL was last reached, deleted then: they can be let go of by
-# whichever thread drops the last hold on them, and GL is reached from the frames only.
+# Textures and framebuffers let go of since GL was last reached, deleted then: they can be let go
+# of by whichever thread drops the last hold on them, and GL is reached from the frames only.
 _UNWANTED: list[int] = []
+_UNWANTED_FRAMEBUFFERS: list[int] = []
+
+
+def let_go(*textures: int) -> None:
+    """Has textures nothing holds any more deleted on a frame to come (free_textures)."""
+    _UNWANTED.extend(textures)
 
 
 class ChunkTexture:
@@ -58,22 +64,29 @@ class ChunkTexture:
         return self._texture
 
     def __del__(self) -> None:
-        _UNWANTED.append(self._texture)
+        let_go(self._texture)
 
 
 def free_textures() -> None:
-    """Deletes the chunks' textures nothing holds any more; called from the frames."""
+    """Deletes the textures let go of and the framebuffers of render targets nothing holds any
+    more; called from the frames."""
     if _UNWANTED:
         unwanted = [_UNWANTED.pop() for _ in range(len(_UNWANTED))]
         GL.glDeleteTextures(len(unwanted), unwanted)
+    if _UNWANTED_FRAMEBUFFERS:
+        unwanted = [_UNWANTED_FRAMEBUFFERS.pop() for _ in range(len(_UNWANTED_FRAMEBUFFERS))]
+        GL.glDeleteFramebuffers(len(unwanted), unwanted)
 
 
 class RenderTarget:
     """A texture the shaders draw into, with its framebuffer: of bytes, or of floats where
-    `floats`, for what is worked on before it is shown."""
+    `floats`, for what is worked on before it is shown. Both are deleted once nothing holds it,
+    as a game left behind holds some as big as the window."""
+
+    texture = 0
+    framebuffer = 0
 
     def __init__(self, floats: bool = False) -> None:
-        self.texture = 0
         self.framebuffer = GL.glGenFramebuffers(1)
         self.size = (0, 0)
         self._form = (GL.GL_RGBA32F, GL.GL_FLOAT) if floats else (GL.GL_RGBA8, GL.GL_UNSIGNED_BYTE)
@@ -98,6 +111,10 @@ class RenderTarget:
             raise RuntimeError("The graphics card can't draw into this texture")
         self.size = (width, height)
         return True
+
+    def __del__(self) -> None:
+        let_go(self.texture)
+        _UNWANTED_FRAMEBUFFERS.append(self.framebuffer)
 
 
 def use(program: int, uniforms: dict[str, tuple[str, tuple]], inputs: tuple[int, ...]) -> None:

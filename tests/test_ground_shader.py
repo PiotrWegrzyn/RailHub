@@ -4,7 +4,7 @@ import pytest
 from builders import flat_map
 from railroads.ui.map_view import LOOKS
 from railroads.ui.pixel import gl_util, ground_glsl, ground_shader
-from railroads.ui.pixel.gl_util import ChunkTexture
+from railroads.ui.pixel.gl_util import ChunkTexture, RenderTarget
 from railroads.ui.pixel.ground_shader import GroundShader, screen_of, view_of
 from railroads.ui.pixel.projection import PixelProjection
 from railroads.ui.pixel.relief import Elevation
@@ -60,19 +60,36 @@ def test_each_cell_hands_the_shader_its_biome_deposit_and_hills() -> None:
 
 
 class DeletingGL:
+    GL_RGBA8 = GL_UNSIGNED_BYTE = 0
+
     def __init__(self) -> None:
+        self.framebuffers = 0
         self.deleted: list[int] = []
+        self.deleted_framebuffers: list[int] = []
+
+    def glGenFramebuffers(self, count: int) -> int:
+        self.framebuffers += count
+        return self.framebuffers
 
     def glDeleteTextures(self, count: int, textures: list[int]) -> None:
         self.deleted += textures[:count]
 
+    def glDeleteFramebuffers(self, count: int, framebuffers: list[int]) -> None:
+        self.deleted_framebuffers += framebuffers[:count]
 
-def test_a_blown_up_chunk_texture_is_deleted_on_a_frame_after_nothing_holds_it(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+
+@pytest.fixture
+def gl(monkeypatch: pytest.MonkeyPatch) -> DeletingGL:
     gl = DeletingGL()
     monkeypatch.setattr(gl_util, "GL", gl)
     monkeypatch.setattr(gl_util, "_UNWANTED", [])
+    monkeypatch.setattr(gl_util, "_UNWANTED_FRAMEBUFFERS", [])
+    return gl
+
+
+def test_a_blown_up_chunk_texture_is_deleted_on_a_frame_after_nothing_holds_it(
+    gl: DeletingGL,
+) -> None:
     kept, dropped = ChunkTexture(7), ChunkTexture(8)
     del dropped
 
@@ -81,6 +98,19 @@ def test_a_blown_up_chunk_texture_is_deleted_on_a_frame_after_nothing_holds_it(
 
     assert gl.deleted == [8]
     assert kept.texture_id() == 7
+
+
+def test_a_render_target_is_deleted_on_a_frame_after_nothing_holds_it(gl: DeletingGL) -> None:
+    kept, dropped = RenderTarget(), RenderTarget()
+    dropped.texture = 5
+    del dropped
+
+    gl_util.free_textures()
+    gl_util.free_textures()
+
+    assert gl.deleted == [5]
+    assert gl.deleted_framebuffers == [2]
+    assert kept.framebuffer == 1
 
 
 def test_the_raised_ground_shaders_have_every_number_of_the_cpu_relief_written_in() -> None:
