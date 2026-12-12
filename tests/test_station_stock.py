@@ -1,12 +1,21 @@
+import pytest
+from imgui_bundle import imgui  # noqa: TID251
+from screens import gui_context
+
 from railroads.sim.demand import StationDemand
 from railroads.sim.goods import Good, Need
 from railroads.sim.station_goods import StationGoods
+from railroads.ui import station_stock
+from railroads.ui.palette import MADE_FILL
 from railroads.ui.station_stock import (
     OTHERS,
+    Flow,
     GoodsFilter,
     GoodsRow,
+    Rest,
     category_of,
     demand_flows,
+    draw_flow,
     full_cars,
     short_amount,
     stock_flows,
@@ -66,21 +75,82 @@ def test_what_a_station_holds_comes_the_most_first() -> None:
     assert held == [Good.WHEAT, Good.COAL]
 
 
-def test_supply_counts_what_still_waits_of_this_months_and_the_quarters_average() -> None:
-    goods = StationGoods(stockpile={Good.COAL: 25.0})
+def test_supply_shows_all_the_station_holds_with_last_months_the_average_and_the_most() -> None:
+    goods = StationGoods(stockpile={Good.COAL: 80.0})
+    goods.bring(Good.COAL, {(1, 1): 5.0})
     for came in (10.0, 20.0, 60.0):
         goods.count_month({Good.COAL: came})
 
     coal = supply_flows(goods, {Good.COAL: (60.0, 100.0)})[0]
 
-    assert (coal.amount, coal.came, coal.average, coal.most) == (25.0, 60.0, 30.0, 100.0)
+    assert (coal.amount, coal.last, coal.average, coal.most) == (85.0, 60.0, 30.0, 100.0)
 
 
 def test_demand_fills_by_what_was_met_of_the_most_wanted() -> None:
     demand = StationDemand()
     demand.turn_month({Need.FOOD: 80.0})
+    demand.use(Need.FOOD, 30.0)
+    demand.turn_month({Need.FOOD: 80.0})
     demand.use(Need.FOOD, 60.0)
 
     food = demand_flows(StationGoods(), demand)[0]
 
-    assert (food.amount, food.share, food.usual) == (20.0, 0.75, 1.0)
+    assert (food.amount, food.share, food.last, food.lately) == (20.0, 0.75, 50.0, 0.375)
+
+
+def test_a_need_not_counted_yet_shows_nothing_met() -> None:
+    demand = StationDemand(capacity={Need.FOOD: 80.0})
+
+    food = demand_flows(StationGoods(), demand)[0]
+
+    assert (food.last, food.average, food.lately, food.usual) == (80.0, 80.0, 0.0, 0.0)
+
+
+def test_a_card_unfolds_once_the_cursor_stayed_on_it_and_folds_as_it_leaves() -> None:
+    rest = Rest()
+    for now in (0.0, 0.4, 0.8, 1.2, 1.6, 2.0):
+        rest.see(1, True, now)
+
+    waiting, half, whole = (rest.unfolded(1, now) for now in (1.9, 2.1, 3.0))
+    rest.see(1, False, 3.0)
+
+    assert (waiting, half, whole) == (0.0, pytest.approx(0.5), 1.0)
+    assert rest.unfolded(1, 3.0) == 0.0
+
+
+def test_a_break_makes_the_cursors_rest_start_over() -> None:
+    rest = Rest()
+    rest.see(1, True, 0.0)
+    rest.see(1, True, 3.0)
+
+    unfolded = rest.unfolded(1, 3.5)
+
+    assert unfolded == 0.0
+
+
+def test_an_unfolded_card_stands_the_ones_after_it_aside(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(station_stock, "draw_good_icon", lambda *_: None)
+    monkeypatch.setattr(station_stock, "REST_SECONDS", 0.0)
+    monkeypatch.setattr(station_stock, "UNFOLD_SECONDS", 0.01)
+    coal = Flow(Good.COAL, 40.0, 60.0, 10.0, average=20.0, last=30.0, room=100.0)
+    food = Flow(Need.FOOD, 40.0, 60.0, average=20.0, last=30.0, met=True)
+    starts: list[float] = []
+
+    with gui_context():
+        for _ in range(8):
+            io = imgui.get_io()
+            io.delta_time = 1 / 60
+            io.add_mouse_pos_event(120.0, 120.0)
+            imgui.new_frame()
+            imgui.set_next_window_pos((100.0, 100.0))
+            imgui.begin("cards")
+            imgui.set_cursor_screen_pos((110.0, 110.0))
+            draw_flow(coal, MADE_FILL, button="coal")
+            imgui.same_line(0, 10)
+            starts.append(imgui.get_cursor_screen_pos().x)
+            draw_flow(food, MADE_FILL)
+            room = station_stock.unfold_room()
+            imgui.end()
+            imgui.render()
+
+    assert starts[-1] - starts[0] == pytest.approx(room, abs=1.0)

@@ -342,14 +342,16 @@ and shrunk by averaging to as fine as the screen (`railroads.ui.pixel.trains.Fin
     shapes, with the bank rounded off past it and the ground strewn round it clear of the street.
   - **Models** (`models`): trains are small models of boxes, cylinders and roofs, drawn with the
     map's own projection, shaded by the light and outlined.
-  - **Lit scenes** (`art.lit_scene`): ports, fisheries, stations, the big and mega mirror works
-    and the farmsteads of sugar and hops (`art.lit_farmsteads`) are whole scenes of models in
-    metres under one sun with its shadows, the ports, stations and mirror works after real ones.
-    Mirrors give back the sky and still water what stands round it. A station (`art.stations`)
-    is drawn turned along each of the four ways track runs, its platform apart from what stands
-    on it and from what reaches over the track, such as a footbridge, which trains pass under
-    (`before_trains`). Each level has two or three looks, and the cell a station stands in picks
-    one of them.
+  - **Lit scenes** (`art.lit_scene`): ports, fisheries, stations, the mirror works, the oil well
+    (`art.oil_field`), the oil refineries (`art.oil_refinery`) and the farmsteads of wheat, sugar
+    and hops (`art.lit_farmsteads`) are whole scenes of models in metres under one sun with its
+    shadows, the ports, stations, mirror works, oil well and refineries after real ones. Mirrors
+    give back the sky, and still water and oil what stands round them. Smoke, steam and flames
+    are drawn apart and laid over the model (`art.oil_parts`), and name boards spell real words.
+    A station (`art.stations`) is drawn turned along each of the four ways track runs, its
+    platform apart from what stands on it and from what reaches over the track, such as a
+    footbridge, which trains pass under (`before_trains`). Each level has two or three looks, and
+    the cell a station stands in picks one of them.
   - **Chunks:** the map is drawn in 256-pixel chunks as the view reaches them and kept as textures
     (`world`). Each chunk is put together from the ground, the track (`track_art`) and what stands
     on it (`scenery`); `projection` says where map points land in the picture, and `noise` gives
@@ -532,7 +534,7 @@ than dry land unless a row names it:
 | Coffee plantation | 0.00027 + 0.00027 per doubling + 0.0011 per satisfied point | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population | from 1700, 1 a cell, 1 a neighbourhood | only over coffee deposits |
 | Rubber plantation | 0.002 + 0.002 per doubling + 0.0081 per satisfied point | population, food x2; kept off by ore, heavy industry x2 |  | 1 a cell, 1 a neighbourhood | only over rubber deposits |
 | Incense grove | 0.0011 + 0.0011 per doubling + 0.0045 per satisfied point | population, food x2; kept off by ore, heavy industry x2 |  | 1 a cell, 1 a neighbourhood | only over incense deposits |
-| Sawmill | 0.00000052 + 0.00000052 per doubling + 0.0000021 per satisfied point (sawmill x10, industry x0.1) | population, ore x2, industry, trade x4, military |  |  | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
+| Sawmill | 0.00000022 + 0.00000022 per doubling + 0.0000009 per satisfied point (sawmill x10, industry x0.1) | population, ore x2, industry, trade x4, military |  |  | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
 | Textile mill, big textile mill, mega textile mill | 0.00000012 + 0.00000012 per doubling + 0.0019 per satisfied point (textile mill x0.5) | population, ore x2, industry, trade x4, military |  | from 1780 | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
 | Furniture maker, big furniture maker, mega furniture maker | 0.000000074 + 0.000000074 per doubling + 0.0019 per satisfied point (furniture maker x0.5) | population, ore x2, industry, trade x4, military |  |  | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
 | Winery, big winery, mega winery | 0.00000003 + 0.00000003 per doubling + 0.0019 per satisfied point (winery x0.5) | population, ore x2, industry, trade x4, military |  |  | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
@@ -787,9 +789,9 @@ window (H) lists the same.
 | Dairy | 70 dairy products | 46.2 milk | 0.4301 building materials |
 | Railway works |  | 120 steel (from era 2) | 4 castings (from 1800) |
 | Machine works (era 3) | 25 machinery | 18.75 steel (from era 2), 9.375 copper (from era 4) | 1.25 castings (from 1800), 3.828 building materials |
-| Brickworks | 26 bricks | 111.8 clay | 26 heating, 1.055 building materials |
-| Cement works (era 3) | 9 cement | 45 limestone | 9 heating, 1.001 building materials |
-| Glassworks | 40 glass | 20 sand | 10 heating, 10 limestone, 0.475 building materials |
+| Brickworks | 26 bricks | 111.8 clay | 26 heating |
+| Cement works (era 3) | 9 cement | 45 limestone | 9 heating |
+| Glassworks | 40 glass | 20 sand | 10 heating, 10 limestone |
 | Brewery | 22 beer | 7.333 hops | 2.2 barrels (from wood demand 4), 0.09625 building materials |
 | Distillery (1600) | 2 vodka | 10 potatoes | 0.8 glass, 0.16 building materials |
 | Sake brewery | 10 sake | 20 rice | 0.1065 building materials |
@@ -848,12 +850,12 @@ window (H) lists the same.
 | Mega car factory (era 4) | 112.5 cars | 371.2 steel (from era 2), 153 fuel (from era 2) | 112.5 leather (from vehicles demand 12), 22.5 castings (from 1800), 297.6 building materials |
 | Big machine works (era 3) | 93.75 machinery | 70.31 steel (from era 2), 35.16 copper (from era 4) | 4.688 castings (from 1800), 14.36 building materials |
 | Mega machine works (era 3) | 234.4 machinery | 175.8 steel (from era 2), 87.89 copper (from era 4) | 11.72 castings (from 1800), 35.89 building materials |
-| Big brickworks | 97.5 bricks | 419.2 clay | 97.5 heating, 3.955 building materials |
-| Mega brickworks | 243.8 bricks | 1,048 clay | 243.8 heating, 9.887 building materials |
-| Big cement works (era 3) | 33.75 cement | 168.8 limestone | 33.75 heating, 3.755 building materials |
-| Mega cement works (era 3) | 84.38 cement | 421.9 limestone | 84.38 heating, 9.387 building materials |
-| Big glassworks | 150 glass | 75 sand | 37.5 heating, 37.5 limestone, 1.781 building materials |
-| Mega glassworks | 375 glass | 187.5 sand | 93.75 heating, 93.75 limestone, 4.453 building materials |
+| Big brickworks | 97.5 bricks | 419.2 clay | 97.5 heating |
+| Mega brickworks | 243.8 bricks | 1,048 clay | 243.8 heating |
+| Big cement works (era 3) | 33.75 cement | 168.8 limestone | 33.75 heating |
+| Mega cement works (era 3) | 84.38 cement | 421.9 limestone | 84.38 heating |
+| Big glassworks | 150 glass | 75 sand | 37.5 heating, 37.5 limestone |
+| Mega glassworks | 375 glass | 187.5 sand | 93.75 heating, 93.75 limestone |
 | Big brewery | 82.5 beer | 27.5 hops | 8.25 barrels (from wood demand 4), 0.3609 building materials |
 | Mega brewery | 206.2 beer | 68.75 hops | 20.62 barrels (from wood demand 4), 0.9023 building materials |
 | Big distillery (1600) | 7.5 vodka | 37.5 potatoes | 3 glass, 0.6 building materials |
@@ -999,7 +1001,7 @@ doesn't join to another gathers and hands out nothing. Goods handed out on their
 player nothing.
 
 What a building needs comes in two lists, what it must get and its bonus goods. A home must get
-food, heating, building materials (any of bricks, cement, glass, limestone and planks) and common
+food, heating, building materials (any of bricks, cement, glass and limestone) and common
 goods, a tenement and a block of flats luxury goods too, every home diesel fuel once the vehicles
 tile opens cars for it, and a skyscraper appliances besides (`HOME_MUSTS`); it wants as much again
 of each as a bonus, and everything else it wants is a bonus: drink of any kind, faith,
@@ -1036,9 +1038,10 @@ that makes things counts what it gave away alongside what it got, and processors
 what they actually make, not on what they could.
 
 Processors have boosts that raise what they make, and bonus goods only for what they build
-with: a steel mill needs its iron ore to make steel, and every works takes a unit of building
-materials a month for each $20,000 of its trade (`TRADE_A_MATERIAL`) as a bonus good that raises
-its satisfaction but not what it makes. A building whose every need is a bonus good keeps them as demands, since
+with: a steel mill needs its iron ore to make steel, and every works but those that make building
+materials (brickworks, cement works and glassworks) takes a unit of them a month for
+each $20,000 of its trade (`TRADE_A_MATERIAL`) as a bonus good that raises its satisfaction but
+not what it makes. A building whose every need is a bonus good keeps them as demands, since
 they are all it is for: a jeweller demands its gold and diamonds. The hex details show what each
 building got of what it must have and of its bonus goods apart, with its satisfaction as a
 percentage.
@@ -1650,7 +1653,8 @@ its inner area were left short of after the goods buildings around hand out on t
 passengers and mail the buildings around send; what they take, and the passengers and mail getting
 off, use it up until the month turns. Passengers and mail pay their figure while that demand
 lasts and nothing past it. The station window shows, need by need, how much of it was met this
-month.
+month and last, and good by good what the station holds now and what came last month, as the stops
+of a schedule do for the goods to load there and for what the next stop wants.
 
 The figures in the table are a good's base; what a unit earns follows a price list
 (`railroads.sim.tiles`): 1.67 times its tile's demand over its supply, to the power of 0.8, both

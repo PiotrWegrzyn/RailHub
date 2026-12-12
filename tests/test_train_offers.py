@@ -5,6 +5,7 @@ from railroads.sim.clock import QUARTER
 from railroads.sim.constructions import Building, BuildingKind
 from railroads.sim.goods import TRAVELLERS, Good
 from railroads.sim.station_goods import StationGoods
+from railroads.sim.trains import Stop
 from railroads.sim.yearly import makes_of
 from railroads.ui.station_offers import goods_to_load
 
@@ -79,3 +80,20 @@ def test_goods_not_yet_invented_are_not_offered() -> None:
     offers = goods_to_load(railway, (6, 20), {Good.ELECTRONICS: 10.0, Good.COAL: 5.0})
 
     assert [o.good for o in offers] == [Good.COAL]
+
+
+def test_what_waits_to_be_loaded_counts_all_the_station_holds_and_falls_as_a_train_loads() -> None:
+    _, railway = joined_stations()
+    goods = railway.station_goods((6, 3))
+    goods.stockpile[Good.WHEAT] = 60.0
+    goods.reserve(Good.WHEAT, 40.0)
+    train = railway.buy()
+    train.stops = [Stop((6, 3), [Good.WHEAT]), Stop((6, 20))]
+
+    before = goods_to_load(railway, (6, 3), {})
+    railway.run(0.1)
+    after = goods_to_load(railway, (6, 3), {})
+
+    assert [(o.good, o.waiting) for o in before] == [(Good.WHEAT, 100.0)]
+    assert sum(o.waiting for o in after) == pytest.approx(100.0 - train.cars[0].load)
+    assert train.cars[0].load > 0

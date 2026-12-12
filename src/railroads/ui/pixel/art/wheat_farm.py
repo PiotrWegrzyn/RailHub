@@ -27,7 +27,7 @@ ASH = Paint((168, 130, 88), Stuff.TIMBER)
 LEATHER = Paint((66, 46, 34))
 LOUVRES = Paint((224, 218, 204), Stuff.PLANKS, 0.18)
 SHADE = Paint((46, 36, 30))
-STRAW = Paint((212, 172, 104), Stuff.STRAW, 0.0, 1.0)
+STRAW = Paint((168, 136, 82))
 STALK = Paint((222, 186, 112))
 SHEAF, EARS = Paint((230, 188, 106)), Paint((240, 196, 96))
 # The cut ends of a sheaf's stalks.
@@ -112,7 +112,7 @@ def _loft(wall: Wall, at: float, z: Flat, wide: float) -> None:
     (low, high), half = z, wide / 2
     wall.patch((at - half - 0.16, at + half + 0.16), (low - 0.16, high + 0.16), TRIM, 0.05)
     wall.patch((at - half, at + half), (low, high), SHADE, 0.08)
-    wall.patch((at - half, at + half), (low, low + 1.5), STRAW.toned(0.82), 0.1)
+    wall.patch((at - half, at + half), (low, low + 1.5), STRAW, 0.1)
     rng = random.Random(8)
     for _ in range(230):
         a, top = at + rng.uniform(0.05 - half, half - 0.05), low + rng.uniform(0.0, 1.75)
