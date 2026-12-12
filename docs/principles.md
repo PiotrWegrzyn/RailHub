@@ -497,6 +497,10 @@ The ideas every change to the game should follow.
   with gravel where they lie low and something on it here and there, as on a layout: bushes, dry
   grass, boulders, a lone acacia, and palms by the water. The jungle's floor is lush grass with
   ferns and broad leaves, deeper green where it is lusher, and patches of red earth.
+- The savanna is golden grass in tall tussocks, greener where it is damper, with patches of red
+  earth and the termites' mounds. The tundra is moss over low hummocks with heath, pale lichen,
+  stones and the white heads of cotton grass, and the taiga's floor moss, needles, bilberry and
+  reindeer lichen.
 - A deposit shows here and there as a model lying on the ground: a boulder with a vein of its ore.
 - Every kind of building is recognisable at a glance from a middle zoom and never looks like a
   house or like another kind: it shows what it is by its shape and by one subtle sign, such as a

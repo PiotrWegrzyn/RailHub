@@ -248,13 +248,6 @@ GROVE_SOIL = 0.8
 STRIP = 0.62
 
 
-# A tuft of grass in a 6 by 6 block: three blades, in a TUFT_SHARE of the blocks on grassy land.
-TUFT = np.zeros((6, 6), dtype=bool)
-for _dx, _dy in ((0, 3), (0, 4), (1, 2), (2, 1), (2, 2), (2, 3), (2, 4), (3, 2), (4, 3), (4, 4)):
-    TUFT[_dy, _dx] = True
-TUFT_SHARE = 0.2
-GRASSY = (Biome.GRASSLAND, Biome.SAVANNA, Biome.TUNDRA, Biome.FOREST, Biome.TAIGA, Biome.JUNGLE)
-
 # Grassland is drawn as meadow, and so is the ground under mountains, which shows where they rise
 # only a little, and under the temperate woods, which shows in their clearings.
 MEADOWS = (Biome.GRASSLAND, Biome.MOUNTAIN, Biome.FOREST)
@@ -290,27 +283,26 @@ JUNGLE_GRASS = ((86, 126, 58), (62, 104, 50))
 JUNGLE_EARTH = (128, 92, 60)
 JUNGLE_BLADE = (84, 126, 54)
 JUNGLE_FERNS = ((78, 122, 50), (70, 116, 54), (104, 136, 58))
-# Savanna is smooth grass of three kinds side by side, each a ramp of colours from shaded to lit:
-# golden grass, greener grass where it is damper, and patches of bare red earth.
-GOLDEN = ((0.0, (137, 126, 71)), (0.5, (178, 167, 100)), (1.0, (208, 201, 138)))
-DAMP = ((0.0, (121, 118, 64)), (0.5, (155, 152, 87)), (1.0, (188, 186, 119)))
-EARTH = ((0.0, (124, 97, 67)), (0.5, (156, 127, 90)), (1.0, (186, 162, 120)))
-# Tundra is drawn the same way as moss, brownish heath and pale lichen.
-MOSS = ((0.0, (80, 92, 60)), (0.5, (112, 122, 82)), (1.0, (146, 152, 110)))
-HEATH = ((0.0, (86, 80, 58)), (0.5, (118, 108, 78)), (1.0, (150, 140, 106)))
-LICHEN = ((0.0, (106, 110, 98)), (0.5, (142, 146, 132)), (1.0, (178, 182, 168)))
-# Taiga lies on cold moss, brown needle litter and patches of old snow.
-BOREAL_MOSS = ((0.0, (64, 76, 56)), (0.5, (92, 104, 78)), (1.0, (124, 134, 106)))
-NEEDLES = ((0.0, (70, 60, 44)), (0.5, (100, 88, 64)), (1.0, (130, 118, 90)))
-OLD_SNOW = ((0.0, (150, 160, 166)), (0.5, (190, 198, 200)), (1.0, (222, 228, 228)))
-# Each grassland: its short grass, its rough grass and its bare patches, which lie where noise
-# over BARE_PATCHES[0] cells, seeded by the other, is high.
-BARE_PATCHES = (0.45, 82)
-GRASSES = {
-    "savanna": (GOLDEN, DAMP, EARTH),
-    "tundra": (MOSS, HEATH, LICHEN),
-    "taiga": (BOREAL_MOSS, NEEDLES, OLD_SNOW),
-}
+# The savanna is golden SAVANNA_GRASS, SAVANNA_DAMP where it is damper and SAVANNA_DRY where it is
+# driest, with patches of red SAVANNA_EARTH, tall tussocks with SAVANNA_TIPS and the termites'
+# mounds of TERMITE_EARTH. The tundra is TUNDRA_MOSS, reddish TUNDRA_HEATH and pale TUNDRA_LICHEN
+# in patches, with stones and the white heads of COTTON_GRASS in the damp moss. The taiga's floor is
+# TAIGA_MOSS, TAIGA_NEEDLES where the litter lies thick, dark TAIGA_BERRY bilberry and pale
+# TAIGA_LICHEN, reindeer lichen.
+SAVANNA_GRASS = (186, 160, 92)
+SAVANNA_DAMP = (150, 146, 78)
+SAVANNA_DRY = (208, 188, 128)
+SAVANNA_EARTH = (162, 102, 64)
+SAVANNA_TIPS = (226, 206, 146)
+TERMITE_EARTH = (146, 98, 66)
+TUNDRA_MOSS = (118, 128, 78)
+TUNDRA_HEATH = (120, 98, 72)
+TUNDRA_LICHEN = (184, 182, 152)
+COTTON_GRASS = (244, 242, 232)
+TAIGA_MOSS = (88, 104, 66)
+TAIGA_NEEDLES = (120, 98, 66)
+TAIGA_BERRY = (64, 86, 54)
+TAIGA_LICHEN = (168, 176, 150)
 # Where woods are, model trees stand (railroads.ui.pixel.woods) on a floor of their own
 # (Ground.woods_floor): leaf litter and undergrowth, needles and moss in the taiga and dark and wet
 # in the jungle, blotched lighter and darker by LITTER over about LITTER_SIZE cells. Its edge

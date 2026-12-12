@@ -31,7 +31,6 @@ from railroads.ui.pixel.ground_palette import (
     BANK_SHADE,
     BARE_ABOVE,
     BARE_MARGIN,
-    BARE_PATCHES,
     BAYER,
     BEACH,
     BESIDE,
@@ -67,8 +66,6 @@ from railroads.ui.pixel.ground_palette import (
     FOOT_SHADE,
     FOOT_TINT,
     FURTHER,
-    GRASSES,
-    GRASSY,
     GREENER_PLAINS,
     GROVE_FLOOR,
     GROVE_FRAY,
@@ -111,6 +108,10 @@ from railroads.ui.pixel.ground_palette import (
     ROLL_SPAN,
     ROLL_STEP,
     SAND,
+    SAVANNA_DAMP,
+    SAVANNA_DRY,
+    SAVANNA_EARTH,
+    SAVANNA_GRASS,
     SHALLOW,
     SHEEP,
     SHEEP_DARK,
@@ -122,9 +123,14 @@ from railroads.ui.pixel.ground_palette import (
     SPARKLE_MIX,
     SPARKLE_SHARE,
     STRIP,
+    TAIGA_BERRY,
     TAIGA_FLOOR,
-    TUFT,
-    TUFT_SHARE,
+    TAIGA_LICHEN,
+    TAIGA_MOSS,
+    TAIGA_NEEDLES,
+    TUNDRA_HEATH,
+    TUNDRA_LICHEN,
+    TUNDRA_MOSS,
     UP_LEFT,
     WARP,
     WARP_BROAD,
@@ -311,8 +317,8 @@ class Ground:
 
         Each pixel is coloured by the one kind of ground it shows: water, the meadows'
         grass (_meadow_colour), the desert's sand (_sand_colour), the jungle's floor
-        (_jungle_colour), one of the GRASSES (savanna, tundra or taiga) or the plain ramp of
-        its biome, each worked out only at its own pixels. Where raised ground
+        (_jungle_colour), the savanna's grass (_savanna_colour), the tundra (_tundra_colour),
+        the taiga's floor (_taiga_colour) or the plain ramp of its biome, each worked out only at its own pixels. Where raised ground
         takes the mountains' colours fully (relief.mountain_cover), its own colour is not
         worked out at all."""
         a = APRON
@@ -336,8 +342,8 @@ class Ground:
         plain = dry & seen & ~grassy
         lit = grassy | plain
         light = np.zeros(x.shape, dtype=np.float64)
-        light[lit] = sample(
-            self._relief_light, x[lit] * RELIEF_STEPS_PER_CELL, y[lit] * RELIEF_STEPS_PER_CELL
+        light[plain] = sample(
+            self._relief_light, x[plain] * RELIEF_STEPS_PER_CELL, y[plain] * RELIEF_STEPS_PER_CELL
         )
         rgb = np.zeros((*x.shape, 3), dtype=np.float32)
         shade = np.zeros(x.shape, dtype=np.int64)
@@ -355,34 +361,16 @@ class Ground:
             value += light[plain] + HILL_LIFT * self._hills[r[plain], c[plain]]
             shade[plain] = np.clip(np.rint(value), 0, 3).astype(np.int64)
         rgb[plain] = self.ramps[biomes[plain], shade[plain]]
-        meadow = grasses["meadow"]
-        laid = meadow | grasses["desert"] | grasses["jungle"]
-        if grassy.any():
-            for kind, grass in grasses.items():
-                down, across = np.nonzero(grass)
-                if not len(down):
-                    continue
-                if kind == "meadow":
-                    lush = self._lush(x[grass], y[grass])[:, None]
-                    rgb[grass] = (
-                        _meadow_colour(x[grass], y[grass]) * (1 + (LUSH_TINT - 1) * lush) * 255
-                    )
-                    continue
-                if kind in _LAID:
-                    rgb[grass] = _LAID[kind](x[grass], y[grass]) * 255
-                    continue
-                args = (x[grass], y[grass], left + across, top + down, light[grass])
-                rgb[grass] = _meadow(*args, kind).astype(np.float32)
-        tufted = plain & _GRASSY[biomes]
-        down, across = np.nonzero(tufted)
-        if len(down):
-            ix, iy = left + across, top + down
-            tuft = (table_hash(ix // 6, iy // 6, 51) > 1 - TUFT_SHARE) & TUFT[iy % 6, ix % 6]
-            down, across = down[tuft], across[tuft]
-            lower = np.maximum(shade[down, across] - 1, 0)
-            rgb[down, across] = self.ramps[biomes[down, across], lower] * 0.92
+        for kind, grass in grasses.items():
+            if not grass.any():
+                continue
+            if kind == "meadow":
+                lush = self._lush(x[grass], y[grass])[:, None]
+                rgb[grass] = _meadow_colour(x[grass], y[grass]) * (1 + (LUSH_TINT - 1) * lush) * 255
+            else:
+                rgb[grass] = _LAID[kind](x[grass], y[grass]) * 255
         land = lit & dry
-        natural = land & ~laid
+        natural = land & ~grassy
         if natural.any():
             rgb[natural] *= self._natural(x[natural], y[natural])
         self._draw_streams(rgb, x, y, r, c, land, left, top)
@@ -1333,17 +1321,6 @@ def _wound(x: Floats, y: Floats) -> tuple[Floats, Floats]:
     return wx, wy
 
 
-def _ramp(t: FloatArray, stops: tuple[tuple[float, RGB], ...]) -> FloatArray:
-    """Colours along a smooth ramp of (t, colour) stops for t from 0 to 1, held to that range
-    already."""
-    marks = np.array([at for at, _ in stops], dtype=np.float32)
-    colours = np.array([colour for _, colour in stops], dtype=np.float32)
-    rgb = np.empty((*np.shape(t), 3), dtype=np.float64)
-    for k in range(3):
-        rgb[..., k] = np.interp(t, marks, colours[:, k])
-    return rgb
-
-
 def _smoothstep(edge0: float, edge1: float, x: FloatArray) -> FloatArray:
     t = np.clip((x - edge0) / (edge1 - edge0), 0, 1)
     return t * t * (3 - 2 * t)
@@ -1392,11 +1369,54 @@ def _meadow_colour(x: FloatArray, y: FloatArray) -> FloatArray:
     )
     rgb = grass + (lusher - grass) * lush
     rgb += (drier - rgb) * (0.8 * dry)
+    return _tone(rgb, np.clip(0.28 * _rolls_light(fx, fy), -0.4, 0.4)).astype(np.float32)
+
+
+def _rolls_light(fx: FloatArray, fy: FloatArray) -> FloatArray:
+    """How much the low rolling ground at these plane points faces the light (MEADOW's
+    rolls_light)."""
     e = np.float32(0.02)
     here = _rolls(fx, fy)
     gx, gy = (_rolls(fx + e, fy) - here) / e, (_rolls(fx, fy + e) - here) / e
-    facing = -(gx * np.float32(LIGHT[0]) + gy * np.float32(LIGHT[1]))
-    return _tone(rgb, np.clip(0.28 * facing, -0.4, 0.4)).astype(np.float32)
+    return -(gx * np.float32(LIGHT[0]) + gy * np.float32(LIGHT[1]))
+
+
+def _mixed(rgb: FloatArray, colour: RGB, share: FloatArray) -> FloatArray:
+    """`rgb` mixed this share of the way to `colour`, from 0 to 255, as GLSL's mix."""
+    return rgb + (np.asarray(colour, np.float32) / 255 - rgb) * share[:, None]
+
+
+def _savanna_colour(x: FloatArray, y: FloatArray) -> FloatArray:
+    """The savanna's grass at these plane points, from 0 to 1, as MEADOW's savanna_colour: golden,
+    greener where it is damper, paler where it is driest, with patches of red earth, lit by the
+    low rolling ground."""
+    fx, fy = np.asarray(x, dtype=np.float32), np.asarray(y, dtype=np.float32)
+    rgb = np.broadcast_to(np.asarray(SAVANNA_GRASS, np.float32) / 255, (len(fx), 3))
+    rgb = _mixed(rgb, SAVANNA_DAMP, _smoothstep(0.45, 0.65, _fbm(fx, fy, 0.6, 1001)))
+    rgb = _mixed(rgb, SAVANNA_DRY, 0.8 * _smoothstep(0.55, 0.72, _fbm(fx, fy, 0.45, 1005)))
+    rgb = _mixed(rgb, SAVANNA_EARTH, 0.85 * _smoothstep(0.68, 0.76, _fbm(fx, fy, 0.4, 1011)))
+    return _tone(rgb, np.clip(0.24 * _rolls_light(fx, fy), -0.35, 0.35)).astype(np.float32)
+
+
+def _tundra_colour(x: FloatArray, y: FloatArray) -> FloatArray:
+    """The tundra at these plane points, from 0 to 1, as MEADOW's tundra_colour: moss, reddish
+    heath and pale lichen in patches over hummocky ground."""
+    fx, fy = np.asarray(x, dtype=np.float32), np.asarray(y, dtype=np.float32)
+    rgb = np.broadcast_to(np.asarray(TUNDRA_MOSS, np.float32) / 255, (len(fx), 3))
+    rgb = _mixed(rgb, TUNDRA_HEATH, 0.45 * _smoothstep(0.4, 0.7, _fbm(fx, fy, 0.3, 1031)))
+    rgb = _mixed(rgb, TUNDRA_LICHEN, 0.5 * _smoothstep(0.58, 0.75, _fbm(fx, fy, 0.25, 1037)))
+    return _tone(rgb, np.clip(0.24 * _rolls_light(fx, fy), -0.35, 0.35)).astype(np.float32)
+
+
+def _taiga_colour(x: FloatArray, y: FloatArray) -> FloatArray:
+    """The taiga's floor at these plane points, from 0 to 1, as MEADOW's taiga_colour: moss, brown
+    needles where the litter lies thick, dark bilberry and pale reindeer lichen."""
+    fx, fy = np.asarray(x, dtype=np.float32), np.asarray(y, dtype=np.float32)
+    rgb = np.broadcast_to(np.asarray(TAIGA_MOSS, np.float32) / 255, (len(fx), 3))
+    rgb = _mixed(rgb, TAIGA_NEEDLES, 0.8 * _smoothstep(0.5, 0.66, _fbm(fx, fy, 0.45, 1061)))
+    rgb = _mixed(rgb, TAIGA_BERRY, 0.7 * _smoothstep(0.5, 0.64, _fbm(fx, fy, 0.35, 1067)))
+    rgb = _mixed(rgb, TAIGA_LICHEN, 0.6 * _smoothstep(0.6, 0.72, _fbm(fx, fy, 0.35, 1071)))
+    return _tone(rgb, np.clip(0.2 * _rolls_light(fx, fy), -0.3, 0.3)).astype(np.float32)
 
 
 def _sand_colour(x: FloatArray, y: FloatArray) -> FloatArray:
@@ -1420,40 +1440,6 @@ def _jungle_colour(x: FloatArray, y: FloatArray) -> FloatArray:
     earth = np.asarray(JUNGLE_EARTH, np.float32) / 255
     bare = 0.85 * _smoothstep(0.66, 0.74, _fbm(fx, fy, 0.42, 981))
     return (rgb + (earth - rgb) * bare[:, None]).astype(np.float32)
-
-
-def _meadow(
-    x: FloatArray,
-    y: FloatArray,
-    ix: IntArray,
-    iy: IntArray,
-    light: FloatArray,
-    grass: str,
-) -> FloatArray:
-    """Grass at these points, by GRASSES: for savanna, golden grass, damper green grass and bare
-    earth blended softly, lit with the slopes, with a fine grain and blades in the rougher grass;
-    tundra and taiga the same in their own kinds. The meadows' grass is _meadow_colour's, the
-    desert's sand _sand_colour's and the jungle's floor _jungle_colour's."""
-    short, tall, bare = GRASSES[grass]
-    x, y = np.asarray(x, dtype=np.float32), np.asarray(y, dtype=np.float32)
-    kind = noise(x, y, 0.55, 81) + 0.25 * (noise(x, y, 0.15, 85) - 0.5)
-    t = 0.5 + 0.36 * (noise(x, y, 2.4, 41) - 0.5) + 0.14 * (noise(x, y, 0.4, 42) - 0.5) + light / 3
-    rough = np.clip((kind - 0.55) * 3.5, 0, 1)
-    dry = np.clip((noise(x, y, *BARE_PATCHES) - 0.74) * 3.5, 0, 1) * (1 - rough)
-    pasture = 1 - rough - dry
-    t = np.clip(t, 0, 1)
-    rgb = (
-        _ramp(t, short) * pasture[:, None]
-        + _ramp(t, tall) * rough[:, None]
-        + _ramp(t, bare) * dry[:, None]
-    )
-    # Blades stand in even rows and their tips in the odd rows below, two rows to a hash.
-    odd = iy % 2 == 1
-    tall_grass = table_hash(ix, (iy + odd) // 2, 83) > 0.72
-    blade, tip = tall_grass & ~odd, tall_grass & odd
-    rgb *= (1 - 0.14 * rough * blade + 0.1 * rough * tip)[:, None]
-    rgb += ((table_hash(ix, iy, 84) - 0.5) * 8 + (noise(x, y, 0.03, 86) - 0.5) * 10)[:, None]
-    return rgb
 
 
 def _near(
@@ -1516,8 +1502,13 @@ def _round(grid: Grid) -> FloatArray:
 
 _WATER = _biome_table(WATER)
 _MEADOW = _biome_table(MEADOWS)
-_GRASSY = _biome_table(GRASSY)
-_LAID = {"desert": _sand_colour, "jungle": _jungle_colour}
+_LAID = {
+    "desert": _sand_colour,
+    "jungle": _jungle_colour,
+    "savanna": _savanna_colour,
+    "tundra": _tundra_colour,
+    "taiga": _taiga_colour,
+}
 _GRASSES = {
     "meadow": _MEADOW,
     "savanna": _biome_table((Biome.SAVANNA,)),
