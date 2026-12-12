@@ -13,9 +13,9 @@ from typing import TYPE_CHECKING
 from railroads.sim.amounts import EPSILON
 from railroads.sim.constructions import Station
 from railroads.sim.facilities import Facility
-from railroads.sim.goods import TRAVELLERS, General, Good, Mix, choices
+from railroads.sim.goods import TRAVELLERS, General, Good, Mix, choices, freight_of
 from railroads.sim.grids import Cell
-from railroads.sim.station_goods import StationGoods
+from railroads.sim.station_goods import StationGoods, add
 from railroads.sim.trains import ENGINES, Car, Cargo, Parcels, Stop, Train, unit_tonnes
 
 WAIT_MONTHS = math.inf
@@ -51,8 +51,13 @@ class StationCalls:
                 if car.load <= 0:
                     continue
                 if car.good in TRAVELLERS:
+                    wanted_there = demand.take_in(car.good, car.load)
+                    add(goods.moved.unloaded, car.good, car.load)
+                    for need, amount in wanted_there.items():
+                        add(goods.moved.at_once, (need, car.good), amount)
                     earned = (
-                        demand.deliver(car.good, car.load)
+                        freight_of(car.good)
+                        * sum(wanted_there.values())
                         * self._railway.price_factor(car.good)
                         * self._railway.fare_factor(train, car.good)
                         * self._railway.facility_pay(stop.cell, car.good)
@@ -64,8 +69,9 @@ class StationCalls:
                 unloaded = min(car.load, goods.room(car.good))
                 if unloaded > 0:
                     self._store(goods, stop.cell, car.good, car.empty(unloaded))
+                    add(goods.moved.unloaded, car.good, unloaded)
                     self._railway.history.deliver(self._railway.year, car.good)
-                    self._railway.hand_out_now(stop.cell, car.good)
+                    self._railway.hand_out_now(stop.cell, car.good, unloaded)
             aboard = self._next_cars(aboard, wanted, train.engine)
         coach = self._railway.car_tare(Good.PASSENGERS, train.engine)
         built = self._railway.car_generation(Good.PASSENGERS, train.engine)
@@ -217,6 +223,7 @@ class StationCalls:
         kept, left = self._match_cars(cars, wanted, engine)
         for car in left:
             if car.load > 0:
+                add(goods.moved.loaded, car.good, -car.load)
                 self._store(goods, station, car.good, car.empty(car.load))
         return kept
 
@@ -256,12 +263,14 @@ class StationCalls:
                 if take > 0:
                     car.fill({stop.cell: take})
                     store[car.good] -= take
+                    add(goods.moved.loaded, car.good, take)
                     tonnes = train.tonnes
             spare = goods.brought.get(car.good, 0.0)
             spare -= self._railway.station_demand(stop.cell).monthly_want(car.good)
             transfer = min(self._room(tonnes, car, most), spare)
             if transfer > 0:
                 car.fill(goods.release(car.good, transfer))
+                add(goods.moved.loaded, car.good, transfer)
                 tonnes = train.tonnes
 
     def room_for(self, train: Train, stop: Stop) -> dict[Good, float]:

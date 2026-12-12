@@ -247,6 +247,19 @@ def test_the_players_farm_sells_its_goods_at_the_market_price_as_they_enter_the_
     assert growth.railway.finances.month.get("cargo", 0.0) == 0.0
 
 
+@pytest.mark.parametrize("reserved", [False, True])
+def test_what_the_players_farm_brings_into_a_station_counts_as_come_from_around(
+    reserved: bool,
+) -> None:
+    growth = joined_with_owned_farm(SHARES)
+    growth.owners.reserve((6, 22), BuildingKind.FARM, reserved)
+
+    growth.trade_goods()
+
+    came = growth.railway.station_goods((6, 20)).came(1)
+    assert came[Good.WHEAT] == pytest.approx(WHEAT_A_MONTH)
+
+
 @pytest.mark.parametrize(("months", "said"), [(HOLD_MONTHS - 1, "from 1855"), (HOLD_MONTHS, None)])
 def test_shares_can_be_sold_only_five_years_after_they_were_bought(
     months: int, said: str | None
