@@ -234,9 +234,9 @@ HOMES = ("house", "tenement", "flats", "skyscraper")
 # What stands on the map at the scale of the buildings but is not one.
 AT_HOUSE_SCALE = ("flying_saucer", *FENCES, *FILLERS, *PARKED_CARS, *STREET_LIFE)
 
-# Ports, fisheries, stations, the mirror works of every size and the farmsteads of sugar and hops
-# are lit models in the map's own metres (railroads.ui.pixel.art.lit_scene), which are the
-# houses' already.
+# Ports, fisheries, stations, the oil well, the mirror works of every size and the farmsteads of
+# sugar and hops are lit models in the map's own metres (railroads.ui.pixel.art.lit_scene), which
+# are the houses' already.
 MIRROR_WORKS = {
     "mirror_maker",
     "mega_mirror_maker",
@@ -247,7 +247,7 @@ LIT_FARMS: dict[str, Callable[[], Sprite]] = {
     "sugar_beet": beet_farm,
     "hop_garden": hop_farm,
 }
-LIT = frozenset({*PORTS, *FISHERIES, *STATIONS, *MIRROR_WORKS, *LIT_FARMS})
+LIT = frozenset({*PORTS, *FISHERIES, *STATIONS, "oil_well", *MIRROR_WORKS, *LIT_FARMS})
 LIT_SCALE = 1.0
 
 SPRITES: dict[str, Callable[[], Sprite]] = {
