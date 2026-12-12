@@ -440,6 +440,13 @@ The ideas every change to the game should follow.
   models of real ones at their size beside the rails: a box of old sleepers filled with gravel, at
   stations from level 3 up bent rails with buffers, and on a maglev guideway a steel frame of its
   own. None stands where trains cross over to a platform beside.
+- A signal stands on the right of its own track, a little before the block it guards, so a train
+  waits beside its own red light. It is a model of a real semaphore, as tall beside a station as a
+  real one: a mast banded red and white under a crown, on a black lattice foot, lower than the
+  smallest station and the truss of a steel bridge. Only its arm and its glasses, which could not be
+  read at their true size, are drawn bigger. The arm rises as its light turns from red to green. It
+  keeps its size beside everything round it at every zoom, and from far off only its lamp shows. On
+  a maglev guideway signals are colour lights on slim posts.
 - Of what is underground, only the entrances are drawn: tunnel portals.
 - The perspective is consistent, as in Railroad Tycoon 2: track lies under the trees and stations
   stand turned along their track. What stands before track, such as a skyscraper, hides it and the
@@ -473,6 +480,14 @@ The ideas every change to the game should follow.
   stations never lay a road.
 - The roads of a town are laid stone by stone, as sharp as its buildings: setts in courses across
   them between kerbs. Where a minor river runs under one, it crosses on a low stone bridge.
+- Villages and towns are alive, and their roads tell where and when one is: who walks them, what
+  drives along them and waits at their kerbs, and the lamps beside them go by how many people live
+  round a road and by the age the world has come to. A shepherd, a hay cart and hens belong on a
+  village's track, omnibuses, cabs and strollers in the middle of a town, and as the years go on
+  crinolines give way to bustles, cloches and jeans, and carriages to the first motor cars, round
+  saloons of the 1940s, hatchbacks and electric buses. Each is a model after a real one of its
+  years, in many looks: nothing comes twice along one road, and alike things stand far apart. They
+  are there to be looked at and change nothing in the game.
 - A forest is made of model trees, each standing on its own spot like a building and as sharp:
   broadleaved ones, spruces, palms in the jungle. Trees standing alone are the same ones. They are
   measured by the houses, as the trees of the parks are: a broadleaved tree stands as high as a
@@ -541,7 +556,8 @@ The ideas every change to the game should follow.
   every zoom.
 - One scale for every building, measured by houses: a barn a touch bigger than a house, a works
   bigger than a tenement, a station fitting the buildings around it. Only what could not be read
-  at its true size is drawn bigger: farm animals are twice their size.
+  at its true size is drawn bigger: farm animals are twice their size, people on the roads and
+  their own animals two thirds over it and what horses draw half. Cars are as big as the trains.
 - A building's colours follow what it makes and its tier: amber and copper for beer, white and
   blue for milk, glowing metal and steel grey for steel, each touched with the colour of its tier,
   the tier of what it makes. Homes show theirs in their roofs: grey and green houses, blue
