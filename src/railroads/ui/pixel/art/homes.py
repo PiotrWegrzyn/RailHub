@@ -4408,113 +4408,6 @@ def _blue_tower(p: Painter, rng: random.Random) -> None:
     )
 
 
-def _postmodern_tower(p: Painter, rng: random.Random) -> None:
-    """A postmodern tower of the 1980s in pink granite banded darker at every floor, punched
-    windows round a strip of mirror glass up the middle of each face, a great round-arched
-    entrance glazed in gold, and on top a broken pediment with a round notch cut in its peak,
-    edged in gilt round a gilt oculus."""
-    f = _centred(11.0, 11.0)
-    granite, band, mirror = (210, 166, 152), (164, 110, 100), (70, 84, 102)
-    width, top = 11.0, 56.0
-    lit, side = _hall(p, f, (0, width, 0, width), 0, top, granite)
-    storey = 3.3
-    for face in (lit, side):
-        _pane(p, face, 0, width, 0, 1.0, band)
-        z = 13.0
-        while z < top - 2.0:
-            _pane(p, face, 0, width, z, z + 0.45, band)
-            for s in (1.3, 3.0, 8.0, 9.7):
-                light = rng.choice(WARM_LIGHTS) if rng.random() < 0.35 else mirror
-                _pane(p, face, s - 0.55, s + 0.55, z + 0.95, z + 2.7, shade(granite, 0.7))
-                _pane(p, face, s - 0.48, s + 0.48, z + 1.0, z + 2.65, light)
-            z += storey
-        _pane(p, face, 4.2, 6.8, 13.0, top - 2.2, mirror)
-        z = 13.0
-        while z < top - 2.5:
-            _rod(p, face, (4.2, z), (6.8, z), 0.06, TOWER_GOLD)
-            z += storey
-        for s in (4.2, 5.5, 6.8):
-            _rod(
-                p,
-                face,
-                (s, 13.0),
-                (s, top - 2.2),
-                0.06,
-                TOWER_GOLD if s == 5.5 else shade(mirror, 1.4),
-            )
-        _pane(p, face, 0, width, 11.6, 13.0, band)
-        _pane(p, face, 0, width, top - 1.6, top, band)
-    for s in (1.8, 9.2):
-        _pane(p, side, s - 1.0, s + 1.0, 1.0, 6.0, (96, 70, 64))
-        top_arc = [
-            side.at(s + 1.0 * math.cos(math.pi * k / 8), 6.0 + 1.0 * math.sin(math.pi * k / 8))
-            for k in range(9)
-        ]
-        p.polygon(top_arc, side.tone((96, 70, 64)))
-
-    def arch(r: float, z: float) -> list[Point]:
-        return [
-            lit.at(5.5 + r * math.cos(math.pi * k / 12), z + r * math.sin(math.pi * k / 12))
-            for k in range(13)
-        ]
-
-    p.polygon([lit.at(7.9, 1.0), *arch(2.4, 8.6), lit.at(3.1, 1.0)], TOWER_GOLD)
-    p.polygon([lit.at(7.6, 1.0), *arch(2.1, 8.6), lit.at(3.4, 1.0)], (246, 206, 128))
-    for s in (4.45, 5.5, 6.55):
-        _rod(p, lit, (s, 1.0), (s, 10.4), 0.07, shade(TOWER_GOLD, 0.8))
-    for z in (3.6, 6.2, 8.6):
-        _rod(p, lit, (3.4, z), (7.6, z), 0.07, shade(TOWER_GOLD, 0.8))
-    _pane(p, lit, 4.6, 6.4, 1.0, 3.4, (150, 104, 50))
-    _steps(p, f, lit, 3.0, 8.0, 0.4, 1.1, shade(granite, 1.05))
-    rise = 7.0
-    k = rise / (width / 2)
-    notch, gap = width / 2, 1.7
-    deep = notch - gap
-    edge = top + k * deep
-    _postmodern_groove(p, f, (notch, edge), gap, width, granite)
-    right = Slope((width, 0, top), (0, 1), (-1, 0), k, width, ((0.0, deep), (width, deep)))
-    _roof_plane(p, f, right, shade(granite, 0.62), "slate", rng)
-    _caps(p, f, right, TOWER_GOLD)
-    cut = [
-        (notch + gap * math.cos(-math.pi * j / 10), edge + gap * math.sin(-math.pi * j / 10))
-        for j in range(11)
-    ]
-    outline = [(0.0, top), (width, top), *cut, (0.0, top)]
-    p.polygon([lit.at(s, z) for s, z in outline[:-1]], granite)
-    for start, end in (
-        ((0.0, top + 0.1), (notch - gap, edge)),
-        ((notch + gap, edge), (width, top + 0.1)),
-    ):
-        _rod(p, lit, start, end, 0.35, TOWER_GOLD, 0.05)
-    for a, b in pairwise(cut):
-        _rod(p, lit, a, b, 0.3, TOWER_GOLD, 0.05)
-    x, y = lit.at(notch, top + 2.4)
-    m = METRE
-    p.ellipse(x - 1.1 * m, y - 1.1 * m, x + 1.1 * m, y + 1.1 * m, TOWER_GOLD)
-    p.ellipse(x - 0.82 * m, y - 0.82 * m, x + 0.82 * m, y + 0.82 * m, (246, 206, 128))
-    for face, long in ((lit, width), (side, width)):
-        _rod(p, face, (0, top + 0.05), (long, top + 0.05), 0.3, TOWER_GOLD, 0.05)
-
-
-def _postmodern_groove(
-    p: Painter, f: Frame, middle: tuple[float, float], gap: float, long: float, colour: RGB
-) -> None:
-    """The half-round groove a postmodern tower's broken pediment opens into, `gap` either way
-    of `middle` (along the front and up) and `long` back through the roof, with gilt along its
-    far rim; the roof this side of it is to be drawn over the half that turns away."""
-    u, z = middle
-    arc = [
-        (u - gap * math.cos(math.pi * j / 16), z - gap * math.sin(math.pi * j / 16))
-        for j in range(17)
-    ]
-    for j, ((u0, z0), (u1, z1)) in enumerate(pairwise(arc)):
-        corners = [f.at(u0, 0, z0), f.at(u1, 0, z1), f.at(u1, long, z1), f.at(u0, long, z0)]
-        p.polygon(corners, shade(colour, 0.42 + 0.05 * min(j, 8)))
-    start, end = f.at(u - gap, 0, z), f.at(u - gap, long, z)
-    _bar(p, start, end, 0.34 * METRE, shade(TOWER_GOLD, 0.92))
-    _bar(p, (start[0], start[1] - 0.05), (end[0], end[1] - 0.05), 0.12 * METRE, (255, 238, 122))
-
-
 type Flat = list[tuple[float, float]]
 
 # A cloud reflected in glass: its middle (x, z) and reach (rx, rz) in metres, and how white it is.
@@ -6237,7 +6130,6 @@ TOWERS = (
     _deco_tower,
     _glass_slab,
     _blue_tower,
-    _postmodern_tower,
     _one_wtc,
     _zlota_44,
     _twin_towers,
@@ -6249,9 +6141,10 @@ TOWERS = (
 def skyscraper(look: int = 0) -> Sprite:
     """A skyscraper, the legendary tier of homes, every one picked out in gold: `look` picks
     one of TOWERS, a terraced modern tower of flats, an Art Deco tower floodlit in gold, a
-    glass slab of the 1960s, a slim blue glass tower of the 1970s, a postmodern tower of the
-    1980s, or one of the famous towers: One World Trade Center, Złota 44, the twin towers of
-    the World Trade Center, the Sears Tower and the Burj Khalifa."""
+    glass slab of the 1960s, a slim blue glass tower of the 1970s, or one of the famous towers:
+    One World Trade Center, Złota 44, the twin towers of the World Trade Center, the Sears Tower
+    and the Burj Khalifa. Slender ones are built as lit models (railroads.ui.pixel.art.slim_towers
+    and deco_towers)."""
     p = Painter(34, 125, (15, 117))
     p.shadow(8, 2.8, 9)
     TOWERS[look](p, random.Random(look * 389 + 11))
