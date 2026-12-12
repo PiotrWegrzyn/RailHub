@@ -1,8 +1,10 @@
-"""Oil refineries, small, big and mega, each a lit model in metres (railroads.ui.pixel.art.lit_scene)
-of its own time and place: a lamp oil works of the 1860s (railroads.ui.pixel.art.oil_stills), a
-refinery of the 1930s and one of today. All three keep their crude in a squat black tank under a
-pale roof, and what they make shows amber."""
+"""Oil refineries, small, big and mega, each a lit model in metres
+(railroads.ui.pixel.art.lit_scene) of its own time and place: a lamp oil works of the 1860s
+(railroads.ui.pixel.art.oil_stills), a refinery of the 1930s (railroads.ui.pixel.art.oil_towers)
+and one of today (railroads.ui.pixel.art.oil_crackers). All three keep their crude in a squat black
+tank under a pale roof, and what they make shows amber."""
 
+import math
 from collections.abc import Callable, Sequence
 
 from railroads.ui.pixel.art import oil_crackers, oil_stills, oil_towers
@@ -24,7 +26,7 @@ from railroads.ui.pixel.art.painter import Sprite
 # How far from the middle of the hex to each of its edges the works' ground may reach, in metres,
 # inside the railing along the road, and how far the corners of that ground lie.
 EDGE = FOOT_REACH / 2 * CELL_METRES
-CORNER = EDGE / 0.8660254
+CORNER = EDGE / math.cos(math.pi / 6)
 
 
 def _works(
