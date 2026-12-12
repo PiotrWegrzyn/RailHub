@@ -100,6 +100,11 @@ MAGLEV_RIDE = 0.4
 # chunks round a view of a busy railway draw, and few enough that a big railway's pieces do not
 # fill memory.
 PIECES_KEPT = 1 << 11
+# The strips a piece of track is drawn in (_Ribbons), in the order they are laid: its ballast, then
+# what lies on it; and how little its points' lifts may differ, in art pixels, for it to lie level.
+BALLAST_LAYERS = ("banks", "rounded_sides", "fills", "beds", "rounded_tops")
+RAIL_LAYERS = ("sleepers", "shades", "rails")
+LIFTED_ALIKE = 1e-6
 # How far out from the bank of its track a station's platform and house reach, in cells of the
 # picture's width, for what stands near it to keep clear of.
 PLATFORM_WIDTH = 0.06
@@ -1510,12 +1515,12 @@ class TrackArt:
             if each.piece.rails
         ]
         origin = (paint.left, paint.top)
-        for layer in ("banks", "rounded_sides", "fills", "beds", "rounded_tops"):
+        for layer in BALLAST_LAYERS:
             paint.ribbons([block for each in ribbons for block in getattr(each, layer)], origin)
         for each, line, lanes, lifts in ground:
             if each.platform is not None and len(lanes) == 4:
                 self._lay_islands(paint, each, line, self._bedded(each, lifts, s), cell, s)
-        for layer in ("sleepers", "shades", "rails"):
+        for layer in RAIL_LAYERS:
             paint.ribbons([block for each in ribbons for block in getattr(each, layer)], origin)
         railed = [
             (each, run[0], run[2:], run[1])
@@ -1729,6 +1734,11 @@ class TrackArt:
             lying,
             ends,
         )
+        # Whether the piece is lifted alike all along, which the shader needs to know of each vertex.
+        flat = float(max(lifts) - min(lifts) < LIFTED_ALIKE)
+        for layer in BALLAST_LAYERS + RAIL_LAYERS:
+            for part in getattr(made, layer):
+                part[:, 4] = flat
         if len(self._ribbons_kept) >= PIECES_KEPT:
             self._ribbons_kept.clear()
         self._ribbons_kept[key] = (self._shapes_version, made)
