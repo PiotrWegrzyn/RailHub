@@ -526,6 +526,7 @@ def test_a_step_takes_the_view_to_the_cells_it_marks(context: None) -> None:
     app = App.from_saved(saved)
 
     frame(app)
+    frame(app)
 
     camera = app.view.camera
     assert (camera.center_x, camera.center_y) == pytest.approx(
@@ -537,6 +538,7 @@ def test_the_view_is_left_where_the_player_moved_it_within_a_step(context: None)
     saved = make_tutorial()
     saved = replace(saved, tutorial=Tutorial(step=2))
     app = App.from_saved(saved)
+    frame(app)
     frame(app)
     app.view.look_at(ASHFORD)
 
@@ -552,6 +554,7 @@ def test_next_puts_the_tool_away_and_clears_the_map(context: None) -> None:
     saved = make_tutorial()
     saved.game.build_station(ASHFORD_STATION)
     app = App.from_saved(replace(saved, tutorial=Tutorial(step=1)))
+    frame(app)
     frame(app)
     app.view.build.tool = Tool.STATION
     app.view.selected = ASHFORD
