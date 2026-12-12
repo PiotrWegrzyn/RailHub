@@ -28,9 +28,12 @@ WOODS_MARGIN = 2
 # How far from a chunk the middles of the cells whose fields can reach into it lie, in art pixels.
 PLOT_REACH = 32
 
-# On laid ground FRAGMENT marks a deposit's sign by writing its params' red this many 255ths under
-# its kind, for BLOW_UP to lay the sign there as a model.
-SIGN_MARK = 20
+# The ground FRAGMENT lays itself, as BLOW_UP details it, by the kind it writes into its params'
+# red as kind / KINDS: 0 anything else, 1 desert, 2 jungle, 3 meadow, 4 savanna, 5 tundra and
+# 6 taiga. On laid ground it marks a deposit's sign by writing that red SIGN_MARK 255ths lower, for
+# BLOW_UP to lay the sign there as a model.
+KINDS = 8
+SIGN_MARK = 10
 
 
 VERTEX = """layout(location = 0) in vec2 corner;
@@ -435,6 +438,35 @@ vec3 jungle_colour(vec2 p) {
     vec3 c = mix(@JUNGLE_GRASS@, @JUNGLE_DEEP@, smoothstep(0.4, 0.6, lush));
     return mix(c, @JUNGLE_EARTH@, 0.85 * smoothstep(0.66, 0.74, earth));
 }
+// The savanna's grass at plane point `p`: golden, greener where it is damper, paler where it is
+// driest, with patches of red earth, lit by the low rolling ground.
+vec3 savanna_colour(vec2 p) {
+    vec3 c = mix(@SAVANNA_GRASS@, @SAVANNA_DAMP@, smoothstep(0.45, 0.65, fbm(p, 0.6, 1001)));
+    c = mix(c, @SAVANNA_DRY@, 0.8 * smoothstep(0.55, 0.72, fbm(p, 0.45, 1005)));
+    c = mix(c, @SAVANNA_EARTH@, 0.85 * smoothstep(0.68, 0.76, fbm(p, 0.4, 1011)));
+    return tone(c, clamp(0.24 * rolls_light(p), -0.35, 0.35));
+}
+// The tundra at plane point `p`: moss, reddish heath and pale lichen in patches over hummocky
+// ground.
+vec3 tundra_colour(vec2 p) {
+    vec3 c = mix(@TUNDRA_MOSS@, @TUNDRA_HEATH@, 0.45 * smoothstep(0.4, 0.7, fbm(p, 0.3, 1031)));
+    c = mix(c, @TUNDRA_LICHEN@, 0.5 * smoothstep(0.58, 0.75, fbm(p, 0.25, 1037)));
+    return tone(c, clamp(0.24 * rolls_light(p), -0.35, 0.35));
+}
+// The taiga's floor at plane point `p`: moss, brown needles where the litter lies thick, dark
+// bilberry and pale reindeer lichen.
+vec3 taiga_colour(vec2 p) {
+    vec3 c = mix(@TAIGA_MOSS@, @TAIGA_NEEDLES@, 0.8 * smoothstep(0.5, 0.66, fbm(p, 0.45, 1061)));
+    c = mix(c, @TAIGA_BERRY@, 0.7 * smoothstep(0.5, 0.64, fbm(p, 0.35, 1067)));
+    c = mix(c, @TAIGA_LICHEN@, 0.6 * smoothstep(0.6, 0.72, fbm(p, 0.35, 1071)));
+    return tone(c, clamp(0.2 * rolls_light(p), -0.3, 0.3));
+}
+// The colour of the ground FRAGMENT lays itself, by its kind (KINDS), at plane point `p`.
+vec3 laid_colour(int kind, vec2 p, vec4 around) {
+    return kind == 3 ? meadow_colour(p, around) : kind == 1 ? sand_colour(p)
+        : kind == 2 ? jungle_colour(p) : kind == 4 ? savanna_colour(p)
+        : kind == 5 ? tundra_colour(p) : taiga_colour(p);
+}
 vec3 meadow_raised(vec3 c, vec4 raised, ivec2 art, vec2 p, bool alpine) {
     float above = raised.x, m = raised.y, h = raised.z;
     vec2 facing = sun(art);
@@ -646,6 +678,10 @@ vec3 stones(vec2 a, float size, float share, int seed) {
 vec3 stone_colour(vec2 p) {
     return mix(@MEADOW_ROCK@, @MEADOW_ROCK_WARM@, smoothstep(0.42, 0.6, fbm(p, 0.5, 841)));
 }
+// How the edges of patches fray up close, about -0.5 to 0.5: noise over half an art pixel and finer.
+float frayed(vec2 a) {
+    return (n2(a, 0.5, 601) - 0.5) * 0.6 * seen(0.5) + (n2(a, 0.16, 602) - 0.5) * 0.5 * seen(0.16);
+}
 // Dunes the wind from the west heaped, `size` cells apart and up to `most` high: how the sand at a
 // point is lit (below 0 on the steep lee side in the shade) and how far up its dune it lies.
 vec2 dune(vec2 p, float size, int seed, float most) {
@@ -678,7 +714,7 @@ vec3 sand_tone(vec3 c, float k) {
 // The sand of the desert up close: its dunes, big and small, lit with crisp crests, ripples across
 // the wind, a fine grain, and stones lying thicker on the gravel.
 vec3 sand_detail(vec3 rgb, vec2 a, vec2 p) {
-    float edge = (n2(a, 0.5, 601) - 0.5) * 0.6 * seen(0.5) + (n2(a, 0.16, 602) - 0.5) * 0.5 * seen(0.16);
+    float edge = frayed(a);
     float open = smoothstep(0.42, 0.6, n2(p, 2.6, 912) + 0.25 * (n2(p, 0.9, 913) - 0.5));
     vec2 d = dune(p, 1.05, 921, open);
     vec2 small = dune(p + 3.0, 0.4, 931, 0.5 * (1.0 - 0.6 * open));
@@ -742,7 +778,7 @@ vec4 ferns(vec2 a, float size, float share, int seed, inout float cast_) {
 // The floor of the jungle up close: fine blades, tufts, ferns and broad leaves where it is lush,
 // and patches of red earth among them.
 vec3 jungle_detail(vec3 rgb, vec2 a, vec2 p) {
-    float edge = (n2(a, 0.5, 601) - 0.5) * 0.6 * seen(0.5) + (n2(a, 0.16, 602) - 0.5) * 0.5 * seen(0.16);
+    float edge = frayed(a);
     float lush = fbm(p, 0.55, 971) + 0.1 * edge, earth = fbm(p, 0.42, 981) + 0.16 * edge;
     float bare = smoothstep(0.66, 0.74, earth);
     rgb = tone(rgb, 0.8 * seen(0.12) * nap(a, 0.085, 641) * (1.0 - 0.6 * bare)
@@ -773,7 +809,8 @@ vec3 deposit_sign(vec3 rgb, vec2 g) {
     ivec2 size = textureSize(params, 0);
     if (at.x < 0 || at.y < 0 || at.x >= size.x || at.y >= size.y) return rgb;
     vec4 mark = texelFetch(params, at, 0);
-    if (mark.r * 255.0 - round(mark.r * 3.0) * 85.0 > -0.5 * @SIGN_MARK_BYTES@) return rgb;
+    float kind = round(mark.r * float(@KINDS@));
+    if (mark.r * 255.0 - kind * 255.0 / float(@KINDS@) > -0.5 * @SIGN_MARK_BYTES@) return rgb;
     vec3 vein = VEINS[clamp(int(round(mark.g * 255.0)), 0, @SPECK_COUNT@ - 1)];
     vec2 jiggle = vec2(mhash(block.x, block.y, 1301), mhash(block.x, block.y, 1302)) - 0.5;
     vec2 middles[3] = vec2[3](vec2(6.1, 7.5) + 0.4 * jiggle, vec2(3.7, 8.6) - 0.3 * jiggle,
@@ -828,6 +865,134 @@ vec3 deposit_sign(vec3 rgb, vec2 g) {
         rgb = mix(rgb, here, cover);
     }
     return rgb;
+}
+// Small round heads, such as cotton grass, one in a share of the boxes 0.3 art pixels across: how
+// much of the pixel they cover.
+float heads(vec2 a, float share, float size, int seed) {
+    vec2 box = vec2(0.3, 0.225);
+    ivec2 g = ivec2(floor(a / box));
+    if (mhash(g.x, g.y, seed) > share) return 0.0;
+    vec2 root = (vec2(g) + 0.12 + 0.76 * vec2(mhash(g.x, g.y, seed + 1), mhash(g.x, g.y, seed + 2)))
+        * box;
+    float radius = 0.5 * size * (0.6 + 0.8 * mhash(g.x, g.y, seed + 3)) * scale;
+    float reach = max(radius, 0.7);
+    float d = length((a - root) * vec2(1.0, 1.3)) * scale;
+    return clamp(reach + 0.5 - d, 0.0, 1.0) * min((radius / reach) * (radius / reach) * 1.2, 1.0);
+}
+// Hummocks of moss about `size` art pixels across: how much a point faces the light on them, about
+// -1 to 1.
+float hummocks(vec2 a, float size, int seed) {
+    float e = 0.15 * size;
+    vec2 q = vec2(a.x, a.y * 1.5);
+    float h = n2(q, size, seed) + 0.5 * n2(q, size * 0.45, seed + 1);
+    float hx = n2(q + vec2(e, 0.0), size, seed) + 0.5 * n2(q + vec2(e, 0.0), size * 0.45, seed + 1);
+    float hy = n2(q + vec2(0.0, e), size, seed) + 0.5 * n2(q + vec2(0.0, e), size * 0.45, seed + 1);
+    return -((hx - h) * 0.6 + (hy - h) * 0.8) / e * size;
+}
+// Termite mounds, one in a share of the boxes `size` art pixels across: tapering cones of earth lit
+// from the left, their tone and cover, and the shade they cast in z.
+vec3 mounds(vec2 a, float size, float share, int seed) {
+    vec2 box = size * vec2(1.0, 0.62);
+    ivec2 c = ivec2(floor(a / box));
+    vec3 found = vec3(0.0);
+    float front = -1e9;
+    float soft = 0.7 / max(scale, 1.0);
+    for (int dj = -1; dj <= 2; dj++) {
+        for (int di = -1; di <= 1; di++) {
+            ivec2 g = c + ivec2(di, dj);
+            if (mhash(g.x, g.y, seed) >= share) continue;
+            vec2 root = (vec2(g) + vec2(mhash(g.x, g.y, seed + 1), mhash(g.x, g.y, seed + 2)))
+                * box;
+            float tall = size * (0.3 + 0.22 * mhash(g.x, g.y, seed + 3));
+            float wide = tall * (0.42 + 0.16 * mhash(g.x, g.y, seed + 4));
+            vec2 d = a - root;
+            vec2 s = (d - vec2(0.9, 0.12) * wide) / vec2(1.4 * wide, 0.42 * wide);
+            found.z = max(found.z, smoothstep(1.0, 0.35, dot(s, s)));
+            if (root.y <= front) continue;
+            float v = clamp(-d.y / tall, 0.0, 1.0);
+            float lump = 1.0 + 0.14 * sin(v * 11.0 + 6.2832 * mhash(g.x, g.y, seed + 5))
+                + 0.12 * (n2(vec2(d.x * 2.0, d.y), 0.25 * wide, seed + 7) - 0.5);
+            float half_ = wide * pow(1.0 - v, 0.8) * lump + 0.05 * wide;
+            float body = d.y <= 0.0 && -d.y <= tall ? abs(d.x) - half_ : 1e3;
+            float foot = (length(d / vec2(wide, 0.38 * wide)) - 1.0) * 0.38 * wide;
+            float cover = 1.0 - smoothstep(-soft, soft, min(body, foot));
+            if (cover <= 0.0) continue;
+            float across = clamp(d.x / max(half_, 0.05), -1.0, 1.0);
+            found.xy = vec2(-0.7 * across + 0.25 * v - 0.15 + 0.35 * (n2(a, 0.12, seed + 6) - 0.5)
+                            + 0.25 * seen(0.1) * (n2(vec2(a.x * 3.0, a.y), 0.15, seed + 8) - 0.5),
+                            cover);
+            front = root.y;
+        }
+    }
+    return found;
+}
+// The savanna up close: fine blades, tall tussocks with pale heads where it is dry, red earth with a
+// few stones, and the termites' mounds.
+vec3 savanna_detail(vec3 rgb, vec2 a, vec2 p) {
+    float edge = frayed(a);
+    float bare = smoothstep(0.68, 0.76, fbm(p, 0.4, 1011) + 0.16 * edge);
+    float dry = smoothstep(0.55, 0.72, fbm(p, 0.45, 1005));
+    rgb = tone(rgb, 0.85 * seen(0.12) * nap(a, 0.08, 1021) * (1.0 - 0.7 * bare)
+                    + 0.35 * bare * seen(0.08) * (n2(a, 0.07, 1022) - 0.5));
+    if (seen(0.45) > 0.0) {
+        vec3 t = tufts(a, 0.8, 0.5 * (1.0 - bare), 1023);
+        rgb = tone(rgb, -0.35 * t.z * seen(0.45));
+        rgb = mix(rgb, tone(rgb * 1.04, t.x), t.y * seen(0.45));
+    }
+    if (seen(0.7) > 0.0) {
+        vec3 u = tufts(a, 1.45, (0.3 + 0.25 * dry) * (1.0 - bare), 1025);
+        vec3 blade = mix(rgb * 1.05, @SAVANNA_TIPS@, 0.45);
+        rgb = tone(rgb, -0.4 * u.z * seen(0.7));
+        rgb = mix(rgb, tone(blade, u.x), u.y * seen(0.7));
+    }
+    if (seen(0.35) > 0.0) {
+        vec3 st = stones(a, 0.7, 0.3 * bare, 1027);
+        rgb = tone(rgb, -0.45 * st.z * seen(0.35));
+        rgb = mix(rgb, tone(stone_colour(p) * vec3(1.04, 0.96, 0.9), st.x), st.y * seen(0.35));
+    }
+    vec3 m = mounds(a, 6.0, 0.015 + 0.035 * dry, 1029);
+    rgb = tone(rgb, -0.45 * m.z);
+    return mix(rgb, tone(@TERMITE_EARTH@, m.x), m.y);
+}
+// The tundra up close: hummocks of moss, low shrubs of heath, crusts of pale lichen, stones, and the
+// white heads of cotton grass in the damp moss.
+vec3 tundra_detail(vec3 rgb, vec2 a, vec2 p) {
+    float edge = frayed(a);
+    float heath = smoothstep(0.4, 0.7, fbm(p, 0.3, 1031) + 0.1 * edge);
+    float lichen = smoothstep(0.58, 0.75, fbm(p, 0.25, 1037) + 0.14 * edge);
+    rgb = tone(rgb, 0.3 * seen(0.3) * hummocks(a, 0.9, 1041));
+    rgb = tone(rgb, 0.6 * seen(0.1) * nap(a, 0.06, 1043));
+    if (seen(0.4) > 0.0) {
+        vec3 t = tufts(a, 0.5, 0.12 + 0.45 * heath * (1.0 - lichen), 1044);
+        rgb = tone(rgb, -0.3 * t.z * seen(0.4));
+        rgb = mix(rgb, tone(@TUNDRA_HEATH@ * 0.95, t.x), t.y * seen(0.4));
+    }
+    float crust = smoothstep(0.5, 0.58, n2(a, 0.22, 1045)) * lichen * seen(0.15);
+    rgb = mix(rgb, tone(@TUNDRA_LICHEN@, 0.3 * (n2(a, 0.05, 1046) - 0.5)), 0.7 * crust);
+    if (seen(0.35) > 0.0) {
+        vec3 st = stones(a, 0.85, 0.05 + 0.2 * lichen, 1047);
+        rgb = tone(rgb, -0.45 * st.z * seen(0.35));
+        rgb = mix(rgb, tone(stone_colour(p), st.x), st.y * seen(0.35));
+    }
+    float damp = (1.0 - heath) * (1.0 - lichen) * smoothstep(0.5, 0.65, fbm(p, 0.3, 1049));
+    if (damp > 0.0) rgb = mix(rgb, @COTTON_GRASS@, heads(a, 0.3 * damp, 0.11, 1051));
+    return rgb;
+}
+// The taiga's floor up close: hummocks of moss, needles where the litter lies thick, clumps of
+// bilberry and crusts of pale reindeer lichen.
+vec3 taiga_detail(vec3 rgb, vec2 a, vec2 p) {
+    float edge = frayed(a);
+    float needles = smoothstep(0.5, 0.66, fbm(p, 0.45, 1061) + 0.1 * edge);
+    float berry = smoothstep(0.5, 0.64, fbm(p, 0.35, 1067) + 0.12 * edge);
+    float lichen = smoothstep(0.6, 0.72, fbm(p, 0.35, 1071) + 0.14 * edge);
+    rgb = tone(rgb, 0.3 * seen(0.25) * hummocks(a, 0.6, 1081) * (1.0 - needles));
+    rgb = tone(rgb, seen(0.07) * (0.25 + 0.45 * needles) * (n2(a, 0.05, 1083) - 0.5));
+    float clumps = smoothstep(0.5, 0.56, n2(a, 0.35, 1085) + 0.35 * (berry - 0.5)) * seen(0.2)
+        * (1.0 - lichen);
+    rgb = tone(rgb, -0.3 * clumps);
+    rgb = mix(rgb, tone(@TAIGA_BERRY@, 0.45 * hummocks(a, 0.16, 1086)), clumps);
+    float crust = smoothstep(0.56, 0.62, n2(a, 0.18, 1087) + 0.4 * (lichen - 0.5)) * seen(0.15);
+    return mix(rgb, tone(@TAIGA_LICHEN@, 0.35 * (n2(a, 0.05, 1088) - 0.5)), 0.7 * crust);
 }
 // Which the ground at a point is by what FRAGMENT's second run wrote there: 0 grass, 1 bare rock,
 // 2 snow.
@@ -886,7 +1051,6 @@ uniform int params_out;
 @TERRACE@
 const vec3 RAMPS[@RAMP_COUNT@] = vec3[@RAMP_COUNT@](@RAMPS@);
 const float BAYER[16] = float[16](@BAYER@);
-const int TUFT_ROWS[6] = int[6](@TUFT_ROWS@);
 const vec3 SPECKS[@SPECK_COUNT@] = vec3[@SPECK_COUNT@](@SPECKS@);
 
 int fdiv(int a, int b) {
@@ -1000,35 +1164,6 @@ vec2 wound(vec2 q) {
     return vec2(wx, wy);
 }
 
-vec3 ramp(float t, vec3 c0, vec3 c1, vec3 c2) {
-    t = clamp(t, 0.0, 1.0);
-    return t < 0.5 ? mix(c0, c1, t * 2.0) : mix(c1, c2, (t - 0.5) * 2.0);
-}
-
-vec3 grass(vec2 p, int ix, int iy, float lit, int kind_of_grass) {
-    vec3 s0, s1, s2, t0, t1, t2, b0, b1, b2;
-    if (kind_of_grass == 1) {
-        @SAVANNA_RAMPS@
-    } else if (kind_of_grass == 2) {
-        @TUNDRA_RAMPS@
-    } else {
-        @TAIGA_RAMPS@
-    }
-    float kind = @N_55_81@ + 0.25 * (@N_15_85@ - 0.5);
-    float t = 0.5 + 0.36 * (@N_24_41@ - 0.5) + 0.14 * (@N_4_42@ - 0.5) + lit / 3.0;
-    float rough = clamp((kind - 0.55) * 3.5, 0.0, 1.0);
-    float dry = clamp((@N_45_82@ - 0.74) * 3.5, 0.0, 1.0) * (1.0 - rough);
-    float pasture = 1.0 - rough - dry;
-    vec3 rgb = ramp(t, s0, s1, s2) * pasture + ramp(t, t0, t1, t2) * rough
-        + ramp(t, b0, b1, b2) * dry;
-    bool even = fmod(iy, 2) == 0;
-    float blade = (even && hash(ix, fdiv(iy, 2), 83) > 0.72) ? 1.0 : 0.0;
-    float tip = (!even && hash(ix, fdiv(iy + 1, 2), 83) > 0.72) ? 1.0 : 0.0;
-    rgb *= 1.0 - 0.14 * rough * blade + 0.1 * rough * tip;
-    rgb += (hash(ix, iy, 84) - 0.5) * 8.0 + (@N_03_86@ - 0.5) * 10.0;
-    return rgb;
-}
-
 bool water_at(ivec2 art) {
     return is_water(cell_info(cell_at(plane(art))).r);
 }
@@ -1118,10 +1253,11 @@ void main() {
     }
     vec4 around = surroundings(p);
     float lit = around.r;
-    bool meadow = !water && in_set(biome, @MEADOWS@u);
-    bool sand = !water && biome == @DESERT@u, jungle = !water && biome == @JUNGLE@u;
-    bool laid = meadow || sand || jungle;
-    float grassy = meadow ? 1.0 : jungle ? 2.0 / 3.0 : sand ? 1.0 / 3.0 : 0.0;
+    int laid_kind = water ? 0 : in_set(biome, @MEADOWS@u) ? 3 : biome == @DESERT@u ? 1
+        : biome == @JUNGLE@u ? 2 : biome == @SAVANNA@u ? 4 : biome == @TUNDRA@u ? 5
+        : biome == @TAIGA@u ? 6 : 0;
+    bool meadow = laid_kind == 3, laid = laid_kind > 0;
+    float grassy = float(laid_kind) / float(@KINDS@);
     float value = 1.45 + 1.6 * (@N_24_41@ - 0.5) + 0.8 * (@N_75_42@ - 0.5);
     value += 0.45 * (@N_22_43@ - 0.5) + 0.45 * BAYER[fmod(iy, 4) * 4 + fmod(ix, 4)];
     value += lit + @HILL_LIFT@ * float(info.b & 1u);
@@ -1129,24 +1265,8 @@ void main() {
     vec3 rgb = RAMPS[int(biome) * 4 + shade];
     if (water) {
         rgb = water_colour(p, ix, iy, around.g);
-    } else if (meadow) {
-        rgb = meadow_colour(p, around) * 255.0;
-    } else if (biome == @SAVANNA@u) {
-        rgb = grass(p, ix, iy, lit, 1);
-    } else if (biome == @TUNDRA@u) {
-        rgb = grass(p, ix, iy, lit, 2);
-    } else if (sand) {
-        rgb = sand_colour(p) * 255.0;
-    } else if (biome == @TAIGA@u) {
-        rgb = grass(p, ix, iy, lit, 4);
-    } else if (jungle) {
-        rgb = jungle_colour(p) * 255.0;
-    } else if (in_set(biome, @GRASSY@u)) {
-        bool tuft = hash(fdiv(ix, 6), fdiv(iy, 6), 51) > @TUFT_ABOVE@
-            && ((TUFT_ROWS[fmod(iy, 6)] >> fmod(ix, 6)) & 1) != 0;
-        if (tuft) {
-            rgb = RAMPS[int(biome) * 4 + max(shade - 1, 0)] * 0.92;
-        }
+    } else if (laid) {
+        rgb = laid_colour(laid_kind, p, around) * 255.0;
     }
     if (!water) {
         if (!laid) rgb *= natural(p, around);
@@ -1520,11 +1640,12 @@ vec4 raised_ground(vec2 p) {
     vec4 colour = mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
     vec4 written = mix(mix(pa, pb, f.x), mix(pc, pd, f.x), f.y);
     vec4 near = vec4((1.0 - f.x) * (1.0 - f.y), f.x * (1.0 - f.y), (1.0 - f.x) * f.y, f.x * f.y);
-    ivec4 kinds = ivec4(round(vec4(pa.r, pb.r, pc.r, pd.r) * 3.0));
-    vec4 most = vec4(0.0);
+    ivec4 kinds = clamp(ivec4(round(vec4(pa.r, pb.r, pc.r, pd.r) * float(@KINDS@))), 0, @KINDS@ - 1);
+    float most[@KINDS@];
+    for (int k = 0; k < @KINDS@; k++) most[k] = 0.0;
     for (int k = 0; k < 4; k++) most[kinds[k]] += near[k];
     int kind = 0;
-    for (int k = 1; k < 4; k++) if (most[k] > most[kind]) kind = k;
+    for (int k = 1; k < @KINDS@; k++) if (most[k] > most[kind]) kind = k;
     if (kind == 0) {
         colour.rgb = deposit_sign(detailed(colour.rgb, p, scale), g);
         return colour;
@@ -1554,7 +1675,10 @@ vec4 raised_ground(vec2 p) {
     }
     if (rocks < 1.0 && white < 1.0) {
         colour.rgb = kind == 3 ? grass_detail(colour.rgb, p, plane_at, written.g, bare)
-            : kind == 2 ? jungle_detail(colour.rgb, p, plane_at) : sand_detail(colour.rgb, p, plane_at);
+            : kind == 2 ? jungle_detail(colour.rgb, p, plane_at)
+            : kind == 1 ? sand_detail(colour.rgb, p, plane_at)
+            : kind == 4 ? savanna_detail(colour.rgb, p, plane_at)
+            : kind == 5 ? tundra_detail(colour.rgb, p, plane_at) : taiga_detail(colour.rgb, p, plane_at);
     }
     if (rocks > 0.0) colour.rgb = mix(colour.rgb, rock_face(p, plane_at, hill.z, bare), rocks);
     if (white > 0.0) colour.rgb = mix(colour.rgb, snowed(p, hill.z, hill.w), white);
@@ -2331,15 +2455,6 @@ def _bits(biomes: tuple[Biome, ...]) -> int:
     return sum(1 << int(biome) for biome in set(biomes))
 
 
-def _grass_ramps(name: str) -> str:
-    short, tall, bare = cpu.GRASSES[name]
-    lines = []
-    for prefix, stops in (("s", short), ("t", tall), ("b", bare)):
-        assert [at for at, _ in stops] == [0.0, 0.5, 1.0]
-        lines += [f"{prefix}{i} = {_vec3(colour)};" for i, (_, colour) in enumerate(stops)]
-    return " ".join(lines)
-
-
 def _shared_names() -> dict[str, str]:
     """The numbers of the snippets the ground and what lies on it share (SUN, NATURAL, STREAM)."""
     return {
@@ -2410,6 +2525,20 @@ def _meadow_names() -> dict[str, str]:
         "FERN": palette.JUNGLE_FERNS[0],
         "BROAD_LEAF": palette.JUNGLE_FERNS[1],
         "FERN_TIP": palette.JUNGLE_FERNS[2],
+        "SAVANNA_GRASS": palette.SAVANNA_GRASS,
+        "SAVANNA_DAMP": palette.SAVANNA_DAMP,
+        "SAVANNA_DRY": palette.SAVANNA_DRY,
+        "SAVANNA_EARTH": palette.SAVANNA_EARTH,
+        "SAVANNA_TIPS": palette.SAVANNA_TIPS,
+        "TERMITE_EARTH": palette.TERMITE_EARTH,
+        "TUNDRA_MOSS": palette.TUNDRA_MOSS,
+        "TUNDRA_HEATH": palette.TUNDRA_HEATH,
+        "TUNDRA_LICHEN": palette.TUNDRA_LICHEN,
+        "COTTON_GRASS": palette.COTTON_GRASS,
+        "TAIGA_MOSS": palette.TAIGA_MOSS,
+        "TAIGA_NEEDLES": palette.TAIGA_NEEDLES,
+        "TAIGA_BERRY": palette.TAIGA_BERRY,
+        "TAIGA_LICHEN": palette.TAIGA_LICHEN,
     }
     factors = {
         "MEADOW_LIGHT": palette.MEADOW_LIGHT,
@@ -2426,26 +2555,19 @@ def _meadow_names() -> dict[str, str]:
 def fragment_source() -> str:
     """The fragment shader with the CPU ground's tables and numbers written in."""
     ramps = [_vec3(cpu.RAMPS[biome][shade]) for biome in Biome for shade in range(4)]
-    tuft_rows = [sum(1 << x for x in range(6) if cpu.TUFT[y, x]) for y in range(6)]
     names = (
         _shared_names()
         | {
             "RAMP_COUNT": str(len(ramps)),
             "RAMPS": ", ".join(ramps),
             "BAYER": ", ".join(glsl_number(v) for v in cpu.BAYER.ravel()),
-            "TUFT_ROWS": ", ".join(str(row) for row in tuft_rows),
             "SPECK_COUNT": str(len(cpu.DEPOSIT_SPECKS)),
             "SPECKS": ", ".join(_vec3(s) for s in cpu.DEPOSIT_SPECKS),
             "LAST_WATER": str(max(int(b) for b in cpu.WATER)),
             "STEPS": glsl_number(cpu.RELIEF_STEPS_PER_CELL),
-            "SAVANNA_RAMPS": _grass_ramps("savanna"),
             "HILL_LIFT": glsl_number(cpu.HILL_LIFT),
             "MEADOWS": str(_bits(cpu.MEADOWS)),
-            "GRASSY": str(_bits(cpu.GRASSY)),
             "SAVANNA": str(int(Biome.SAVANNA)),
-            "TUFT_ABOVE": glsl_number(1 - cpu.TUFT_SHARE),
-            "TUNDRA_RAMPS": _grass_ramps("tundra"),
-            "TAIGA_RAMPS": _grass_ramps("taiga"),
             "TUNDRA": str(int(Biome.TUNDRA)),
             "TAIGA": str(int(Biome.TAIGA)),
             "JUNGLE": str(int(Biome.JUNGLE)),
@@ -2481,11 +2603,6 @@ def fragment_source() -> str:
             "N_24_41": _noise(2.4, 41),
             "N_75_42": _noise(0.75, 42),
             "N_22_43": _noise(0.22, 43),
-            "N_55_81": _noise(0.55, 81),
-            "N_15_85": _noise(0.15, 85),
-            "N_4_42": _noise(0.4, 42),
-            "N_45_82": _noise(0.45, 82),
-            "N_03_86": _noise(0.03, 86),
             "W_7_211": _noise(0.7, 211, "q"),
             "W_7_212": _noise(0.7, 212, "q"),
             "W_2_213": _noise(0.2, 213, "q"),
@@ -2522,7 +2639,7 @@ def fragment_source() -> str:
         }
         | _terrace_names()
         | _meadow_names()
-        | _sign_names()
+        | _laid_names()
     )
     return fill_names(FRAGMENT, names)
 
@@ -2588,14 +2705,16 @@ def blow_up_source() -> str:
             "ORE_ROCK": _vec3(np.asarray(cpu.ORE_ROCK) / 255),
         }
         | _meadow_names()
-        | _sign_names()
+        | _laid_names()
     )
     return fill_names(BLOW_UP, names)
 
 
-def _sign_names() -> dict[str, str]:
-    """How FRAGMENT marks a deposit's sign for BLOW_UP: its params' red SIGN_MARK under its kind."""
+def _laid_names() -> dict[str, str]:
+    """How FRAGMENT tells BLOW_UP what it laid: the kind of ground in its params' red, out of
+    KINDS, and a deposit's sign SIGN_MARK under it."""
     return {
+        "KINDS": str(KINDS),
         "SIGN_MARK": glsl_number(SIGN_MARK / 255),
         "SIGN_MARK_BYTES": glsl_number(SIGN_MARK),
     }
