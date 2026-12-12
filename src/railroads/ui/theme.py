@@ -210,6 +210,8 @@ GOOD_COLORS: Mapping[Good, Rgba] = {
 }
 CAR_EMPTY = (0.17, 0.15, 0.13, 1.0)
 CAR_LOADED = (0.62, 0.45, 0.2, 0.75)
+# How opaque a load still gathering at the station for a car is, as a share of one in it.
+GATHERING_SHARE = 0.45
 PAGE_COLOURS.update(
     {CAR_EMPTY: palette.from_hex("#D9CAB4"), CAR_LOADED: (*palette.BRONZE[:3], 0.75)}
 )
@@ -672,11 +674,12 @@ def car_chip(
     load: float | None = None,
     tooltip: str = "",
     capacity: float | None = None,
+    gathering: bool = False,
 ) -> bool:
     """A car drawn as a small upright chip with its good's icon, filled from the bottom by its
-    load out of its capacity when one is given; returns whether it was clicked."""
+    load out of its capacity when one is given (_draw_load); returns whether it was clicked."""
     clicked, draw_list, low, high = _chip(key)
-    _draw_load(draw_list, good, load, capacity, low, high, 3.0)
+    _draw_load(draw_list, good, load, capacity, low, high, 3.0, gathering)
     icon_x = low.x + (CHIP_SIZE[0] - CHIP_ICON) / 2
     draw_good_icon(draw_list, good, (icon_x, low.y + (CHIP_SIZE[1] - CHIP_ICON) / 2), CHIP_ICON)
     _chip_edge(draw_list, low, high, tooltip)
@@ -747,9 +750,10 @@ def draw_small_car(
     capacity: float,
     top_left: tuple[float, float],
     size: tuple[float, float],
+    gathering: bool = False,
 ) -> None:
     """A car as a small chip drawn at a place on the screen, like car_chip's but not clickable;
-    no good is a dining car."""
+    no good is a dining car. `gathering` as _draw_load has it."""
     low = imgui.ImVec2(*top_left)
     high = imgui.ImVec2(top_left[0] + size[0], top_left[1] + size[1])
     rounding = min(3.0, size[0] / 5)
@@ -758,7 +762,7 @@ def draw_small_car(
     if good is None:
         _draw_cup(draw_list, low, high, icon)
     else:
-        _draw_load(draw_list, good, load, capacity, low, high, rounding)
+        _draw_load(draw_list, good, load, capacity, low, high, rounding, gathering)
         corner = (low.x + (size[0] - icon) / 2, low.y + (size[1] - icon) / 2)
         draw_good_icon(draw_list, good, corner, icon)
     draw_list.add_rect(low, high, color_u32((0.0, 0.0, 0.0, 0.6)), rounding)
@@ -818,15 +822,20 @@ def _draw_load(
     low: imgui.ImVec2,
     high: imgui.ImVec2,
     rounding: float,
+    gathering: bool = False,
 ) -> None:
-    """A car's load, filling it from the bottom by its share of the car's capacity."""
+    """A car's load, filling it from the bottom by its share of the car's capacity; paler, under
+    a line, while `gathering`: the load still lies at the station."""
     if load is None:
         return
     size = capacity or (car_size(good) if isinstance(good, Good) else 0.0)
     share = max(0.0, min(1.0, load / size)) if size else 0.0
     if share > 0:
         top = high.y - (high.y - low.y) * share
-        draw_list.add_rect_filled((low.x, top), high, color_u32(CAR_LOADED), rounding)
+        paint = (*CAR_LOADED[:3], CAR_LOADED[3] * GATHERING_SHARE) if gathering else CAR_LOADED
+        draw_list.add_rect_filled((low.x, top), high, color_u32(paint), rounding)
+        if gathering:
+            draw_list.add_line((low.x, top), (high.x, top), color_u32(CAR_LOADED), 1.5)
 
 
 def _draw_cup(
