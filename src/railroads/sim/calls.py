@@ -312,7 +312,7 @@ class StationCalls:
         station holds enough of to fill it count, and it takes one the station holds all it can of before one filling NEARLY_FULL of its room there, and that before the rest,
         what it would earn deciding between goods as pressing. Returns whether it found one."""
         assert car.mix is not None
-        destination = self._railway.destination(train)
+        destination = self.next_cell(train, stop)
         goods = self._railway.station_goods(stop.cell)
         best: tuple[int, float, float, Good] | None = None
         for good in car.mix.goods:
