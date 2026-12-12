@@ -1853,9 +1853,9 @@ any food or any common goods, takes whichever of its goods pays best at the next
 each car says whether the train waits there for that car to fill; a big lock at the head of the cars
 locks or frees them all, and all are free at first. A train with locked cars waits until they are
 full, topping them up and the free ones too as the station gathers more, and a locked car of several
-goods takes one the station can fill it with. Trains run through stations on the way that are not
-among their
-stops, and can turn round in any station, but not on open track. Each time a train sets off it takes
+goods takes one the station can fill it with: of several, the one the station's room is fullest of,
+and of goods it holds all it can of, the one that pays best at the next stop. Trains run through
+stations on the way that are not among their stops, and can turn round in any station, but not on open track. Each time a train sets off it takes
 the shortest way to its next stop over all the track there is. Trains keep out of each other's way
 by block signals: semaphores, striped red and white, stand wherever track leaves a station, runs
 into a junction or crossing, changes from single to double track, or where the two tracks each way
