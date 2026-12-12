@@ -3,6 +3,7 @@ railroads.ui.pixel.ground written into them (fragment_source and the rest), so t
 draws the ground as the CPU does."""
 
 import math
+from collections.abc import Sequence
 
 import numpy as np
 
@@ -202,6 +203,40 @@ void main() {
 """
 
 
+# How high the hills stand at plane point `p`, as railroads.ui.pixel.relief._downs finds it.
+DOWNS = """float down_hash(ivec2 at, int seed) {
+    return tbl(at.x * 13 + seed * 71, at.y * 7 + seed * 131);
+}
+float downs(vec2 p) {
+    vec2 w = p;
+@WANDERING@
+    ivec2 square = ivec2(floor(w / @GAP@));
+    float total = 0.0;
+    for (int dy = -1; dy <= 1; dy++) {
+        for (int dx = -1; dx <= 1; dx++) {
+            ivec2 at = square + ivec2(dx, dy);
+            float broad = mix(@BROAD@, down_hash(at, 23));
+            vec2 stray = vec2(down_hash(at, 25), down_hash(at, 26)) - 0.5;
+            vec2 off = w - (vec2(at) + 0.5 + @STRAY@ * stray) * @GAP@;
+            if (dot(off, off) >= broad * broad) continue;
+            float turn = down_hash(at, 24) * 3.14159265;
+            float along = off.x * cos(turn) + off.y * sin(turn);
+            float long_ = mix(@LONG@, down_hash(at, 29));
+            float across = (off.y * cos(turn) - off.x * sin(turn)) * long_;
+            float near = max(1.0 - (along * along + across * across) / (broad * broad), 0.0);
+            float full = min(broad / long_ / @FULL@, 1.0);
+            float one = mix(@HIGH@, down_hash(at, 27)) * full * near * near;
+            total += one * one * one;
+        }
+    }
+    float run = clamp((@RUNS@ - 0.3) * 2.5, 0.0, 1.0);
+    float high = pow(total, 1.0 / 3.0) * mix(@LOWEST@, 1.0, run);
+    float spurs = @SPURS@ * 2.0 - 1.0;
+    float flank = clamp(high * 3.0, 0.0, 1.0) * clamp((1.0 - high) * 2.0, 0.0, 1.0);
+    return high * (1.0 + @SPUR@ * flank * (0.25 - spurs * spurs));
+}"""
+
+
 # The raised ground of each art pixel from the rasters of railroads.ui.pixel.relief.Elevation, as
 # Elevation._rise works it out: how many metres it rises above its valley, how mountainous and
 # how hilly it is, and the valley floor's height.
@@ -223,7 +258,7 @@ float ridges(vec2 p) {
     return 0.55 * big + 0.28 * big * crest(@R_1_2@) + 0.12 * crest(@R_42_3@)
         + 0.05 * crest(@R_16_6@);
 }
-
+@DOWNS@
 void main() {
     ivec2 art = ivec2(floor(gl_FragCoord.xy)) + art_origin;
     vec2 p = to_plane * (vec2(art) + 0.5 + projection_origin);
@@ -250,9 +285,7 @@ void main() {
             rise += pow(m, 1.6) * (@MOUNTAIN_FLOOR@ + @MOUNTAIN_RIDGES@ * ridges(p));
         }
         float rolls = h * (1.0 - m) * @HILL_ROLL@;
-        if (rolls != 0.0) {
-            rise += rolls * (0.6 * @N_9_4@ + 0.4 * @N_35_5@);
-        }
+        if (rolls != 0.0) rise += rolls * downs(p);
         rise = mix(rise, terrace.y, terrace.x);
         rise = rise * (1.0 - bed.y) + bed.z;
     }
@@ -342,7 +375,9 @@ vec2 sun(ivec2 art) {
 }
 
 float lit_by(float s, float m, float h) {
-    float lit = clamp(1.0 + 1.3 * (s - @LIGHT_Z@), 0.55, 1.3);
+    float hills = clamp(h * 2.0, 0.0, 1.0) * clamp(1.0 - m * 4.0, 0.0, 1.0);
+    float gain = mix(@SLOPE_GAIN@, @HILL_GAIN@, hills);
+    float lit = clamp(1.0 + gain * (s - @LIGHT_Z@), 0.55, 1.3);
     return 1.0 + (lit - 1.0) * clamp((m + h) * 4.0, 0.0, 1.0);
 }
 """
@@ -398,10 +433,20 @@ float rolls(vec2 p) {
     return 0.9 * n2(w, 2.1, 703) + 0.34 * folded * fold * fold + 0.17 * n2(w, 0.42, 705)
         + 0.06 * n2(w, 0.17, 706);
 }
+// How hilly the ground is: the plain's own low rolls fade out where real hills rise. And which land
+// it is (KINDS): sand has a light and shade of its own.
+float hilly = 0.0;
+int land_kind = 0;
+vec3 slope_tone(vec3 c, float k) {
+    if (land_kind != 1) return tone(c, k);
+    return k < 0.0 ? mix(c, c * @SAND_SHADE@, min(-k, 1.0))
+        : mix(c, min(c * @SAND_LIGHT@ + 0.01, 1.0), min(k * 1.2, 1.0));
+}
 float rolls_light(vec2 p) {
+    if (hilly >= 1.0) return 0.0;
     float e = 0.02, here = rolls(p);
     float gx = (rolls(p + vec2(e, 0.0)) - here) / e, gy = (rolls(p + vec2(0.0, e)) - here) / e;
-    return -(gx * @LIGHT_X@ + gy * @LIGHT_Y@);
+    return -(gx * @LIGHT_X@ + gy * @LIGHT_Y@) * (1.0 - hilly);
 }
 float meadow_lush = 0.0;
 float meadow_bare = -1.0;
@@ -422,6 +467,27 @@ vec2 sun_wide(ivec2 art) {
     float gy = (per_col * slope.z + per_row * slope.w) / metres_per_unit;
     float nz = 1.0 / sqrt(1.0 + gx * gx + gy * gy);
     return vec2((-gx * @LIGHT_X@ - gy * @LIGHT_Y@ + @LIGHT_Z@) * nz, 1.0 - nz);
+}
+@DOWNS@
+// How much the hillside at an art pixel faces the light, by how steep it is.
+float hill_light(ivec2 art) {
+    float per_col = (height_at(art + ivec2(1, 0)) - height_at(art - ivec2(1, 0))) * 0.5;
+    float per_row = (height_at(art + ivec2(0, 1)) - height_at(art - ivec2(0, 1))) * 0.5;
+    float gx = (per_col * slope.x + per_row * slope.y) / metres_per_unit;
+    float gy = (per_col * slope.z + per_row * slope.w) / metres_per_unit;
+    return -(gx * @LIGHT_X@ + gy * @LIGHT_Y@);
+}
+// How deep an art pixel lies in the shade of the hills towards the light.
+float hill_shade(ivec2 art) {
+    const float FAR[@SHADES@] = float[@SHADES@](@HILL_SHADE@);
+    vec2 sun = vec2(@LIGHT_X@, @LIGHT_Y@) / length(vec2(@LIGHT_X@, @LIGHT_Y@));
+    vec2 step_ = vec2(slope.x * sun.x + slope.z * sun.y, slope.y * sun.x + slope.w * sun.y);
+    float here = height_at(art), over = 0.0;
+    for (int i = 0; i < @SHADES@; i++) {
+        float ray = here + FAR[i] * metres_per_unit * @HILL_SUN@;
+        over = max(over, height_at(art + ivec2(round(step_ * FAR[i]))) - ray);
+    }
+    return clamp(over / @HILL_SHADE_SOFT@, 0.0, 1.0);
 }
 vec3 rock_colour(vec2 p) {
     vec3 c = mix(@MEADOW_ROCK@, @MEADOW_ROCK_WARM@, smoothstep(0.42, 0.6, fbm(p, 0.5, 841)));
@@ -484,7 +550,17 @@ vec3 meadow_raised(vec3 c, vec4 raised, ivec2 art, vec2 p, bool alpine) {
     vec2 facing = sun(art);
     float s = facing.x, steep = facing.y;
     if (alpine) c = mix(c, @MEADOW_ALPINE@, 0.8 * m);
-    c = tone(c, clamp(smoothstep(0.0, 0.5, m + h) * 1.5 * (s - 0.54), -0.8, 0.6));
+    float k = smoothstep(0.0, 0.5, m + h) * 1.5 * (s - 0.54);
+    if (hilly > 0.0) {
+        float up = downs(p);
+        if (alpine) c = mix(c, @HILL_TOP@, @HILL_TURF@ * hilly * smoothstep(@HILL_TOPS@, up));
+        if (land_kind != 1 && land_kind != 7) {
+            c *= mix(vec3(1.0), @HILL_HOLLOW@, hilly * (1.0 - smoothstep(0.3, 0.5, up)));
+        }
+        k = mix(k, @HILL_LIGHT@ * hill_light(art), hilly);
+        k = mix(k, min(k, -@HILL_SHADE_DEEP@), hill_shade(art) * hilly);
+    }
+    c = slope_tone(c, clamp(k, -0.85, 0.75));
     if (m <= 0.0) return c;
     vec2 wide = sun_wide(art);
     vec2 a = vec2(art);
@@ -1297,6 +1373,8 @@ void main() {
     bool buried = raised.y > @BURIED@;
     if (buried && is_water(biome)) biome = @MOUNTAIN@u;
     bool water = is_water(biome);
+    // Water lies level whatever hills stand round it.
+    if (water) raised.z = 0.0;
     bool rocky = (info.b & 2u) != 0u;
     if (!water) {
         uvec4 warped = cell_info(cell_at(wound(p)));
@@ -1307,10 +1385,12 @@ void main() {
     }
     vec4 around = surroundings(p);
     float lit = around.r;
+    hilly = smoothstep(0.0, 0.5, raised.z) * (1.0 - smoothstep(0.0, 0.3, raised.y));
     int laid_kind = water ? 0 : in_set(biome, @MEADOWS@u) ? 3 : biome == @DESERT@u ? 1
         : biome == @JUNGLE@u ? 2 : biome == @SAVANNA@u ? 4 : in_set(biome, @TUNDRAS@u) ? 5
         : biome == @TAIGA@u ? 6 : biome == @BADLANDS@u ? 7 : 0;
     bool meadow = laid_kind == 3, laid = laid_kind > 0;
+    land_kind = laid_kind;
     float grassy = float(laid_kind) / float(@KINDS@);
     float value = 1.45 + 1.6 * (@N_24_41@ - 0.5) + 0.8 * (@N_75_42@ - 0.5);
     value += 0.45 * (@N_22_43@ - 0.5) + 0.45 * BAYER[fmod(iy, 4) * 4 + fmod(ix, 4)];
@@ -1787,7 +1867,7 @@ float table_hash(int a, int b, int seed) {
 
 # Which art pixels woods cover, as Ground._wooded works it out: land where the
 # woods' share of the cells round it, frayed by noise, is over half, but for the clearings round
-# logging camps and bare mountainsides; then whether the art pixel lies on the map.
+# logging camps and the mountains past the treeline; then whether the art pixel lies on the map.
 WOODS = """out vec4 colour;
 uniform ivec2 art_origin;
 uniform mat2 to_plane;
@@ -1795,7 +1875,7 @@ uniform vec2 projection_origin;
 uniform ivec2 cells_size;
 uniform highp usampler2D cells;
 uniform highp sampler2D woods;
-uniform highp sampler2D heights;
+uniform highp sampler2D relief;
 uniform highp sampler2D mills;
 uniform int mill_count;
 @NOISE@
@@ -1820,8 +1900,7 @@ void main() {
     bool land = texelFetch(woods, held(cell), 0).g > 0.5;
     bool wooded = land && share >= 1.0;
     if (land && share > 0.0 && share < 1.0) {
-        float edge = @N_55_61@ * 0.55 + @N_16_62@ * 0.3;
-        wooded = share + (edge - 0.42) * 0.9 > 0.5;
+        wooded = share + @EDGE_WANDERS@ > 0.5;
     }
     for (int i = 0; i < mill_count && wooded; i++) {
         vec4 mill = texelFetch(mills, ivec2(i, 0), 0);
@@ -1830,11 +1909,10 @@ void main() {
         float fray = table_hash(art.x, art.y, int(mill.w)) * @CLEARING_FRAY@;
         if (length(off) + bays + fray < 1.0) wooded = false;
     }
-    if (wooded) {
-        vec4 here = blended(heights, p, @STEPS@);
-        float m = max(clamp(here.z * @MOUNTAIN_GAIN@ - @MOUNTAIN_FROM@, 0.0, 1.0),
-                      clamp(here.w * @PEAK_GAIN@ - @PEAK_FROM@, 0.0, 1.0));
-        wooded = m < @BARE_ABOVE@;
+    vec4 raised = texelFetch(relief, art - art_origin, 0);
+    if (wooded && raised.y > 0.0) {
+        float up = raised.x * clamp(raised.y * 3.0, 0.0, 1.0);
+        wooded = up < max(@TREELINE_AT@ + @TREELINE_WANDERS@, 1.0);
     }
     colour = vec4(wooded ? 1.0 : 0.0, 0.0, inside ? 1.0 : 0.0, 0.0);
 }
@@ -2251,6 +2329,17 @@ float share_at(ivec2 art) {
     return texelFetch(edges, at, 0).g;
 }
 
+// How the slope of the ground at an art pixel lights the woods' floor lying on it, and how much of
+// the floor lies there: none up where the mountains are bare.
+vec2 floor_on(ivec2 art) {
+    vec4 raised = texelFetch(relief, art - relief_origin, 0);
+    if (raised.y <= 0.0 && raised.z <= 0.0) return vec2(1.0);
+    float climbed = raised.x * clamp(raised.y * 3.0, 0.0, 1.0);
+    return vec2(
+        lit_by(sun(art).x, raised.y, raised.z), 1.0 - smoothstep(@FLOOR_CLIMBS@, climbed)
+    );
+}
+
 // Lays the floor of the woods at picture point `q` in art pixel `art`.
 void lay_floor(vec2 q, ivec2 art, inout vec4 layer) {
     vec2 at = q - 0.5;
@@ -2270,7 +2359,12 @@ void lay_floor(vec2 q, ivec2 art, inout vec4 layer) {
     vec3 ground = biome == @TAIGA@u ? @TAIGA_FLOOR@
         : biome == @JUNGLE@u ? @JUNGLE_FLOOR@ : @WOODS_FLOOR@;
     float litter = @N_LITTER_BROAD@ * 0.6 + @N_LITTER_FINE@ * 0.4;
-    lay(layer, ground * (1.0 + @LITTER@ * (litter - 0.5)) / 255.0, cover);
+    vec2 on = mix(
+        mix(floor_on(c0), floor_on(c0 + ivec2(1, 0)), t.x),
+        mix(floor_on(c0 + ivec2(0, 1)), floor_on(c0 + ivec2(1, 1)), t.x),
+        t.y
+    );
+    lay(layer, ground * on.x * (1.0 + @LITTER@ * (litter - 0.5)) / 255.0, cover * on.y);
 }
 
 void main() {
@@ -2545,7 +2639,32 @@ def _shared_names() -> dict[str, str]:
         "LUSH_TINT": _vec3(cpu.LUSH_TINT),
         "FOOT_TINT": _vec3(cpu.FOOT_TINT),
         "LIGHT_Z": glsl_number(relief.LIGHT[2]),
+        "SLOPE_GAIN": glsl_number(relief.SLOPE_GAIN),
+        "HILL_GAIN": glsl_number(relief.HILL_GAIN),
     }
+
+
+def _downs() -> str:
+    """The shader's twin of railroads.ui.pixel.relief._downs."""
+    wandering = "\n".join(
+        f"    w += {glsl_number(far)} * vec2({_noise(size, seed)} - 0.5,"
+        f" {_noise(size, seed + 1)} - 0.5);"
+        for size, far, seed in relief.DOWN_WANDERS
+    )
+    numbers = {
+        "WANDERING": wandering,
+        "GAP": glsl_number(relief.DOWN_GAP),
+        "STRAY": glsl_number(relief.DOWN_STRAY),
+        "LONG": ", ".join(glsl_number(v) for v in relief.DOWN_LONG),
+        "RUNS": _noise(relief.DOWN_RUNS[0], 33),
+        "LOWEST": glsl_number(relief.DOWN_RUNS[1]),
+        "FULL": glsl_number(relief.DOWN_FULL),
+        "BROAD": ", ".join(glsl_number(v) for v in relief.DOWN_BROAD),
+        "HIGH": ", ".join(glsl_number(v) for v in relief.DOWN_HIGH),
+        "SPURS": _noise(relief.DOWN_SPURS[0], 28, "w"),
+        "SPUR": glsl_number(relief.DOWN_SPURS[1]),
+    }
+    return fill_names(DOWNS, numbers)
 
 
 def _meadow_names() -> dict[str, str]:
@@ -2555,6 +2674,7 @@ def _meadow_names() -> dict[str, str]:
         "MEADOW_LUSH": palette.MEADOW_LUSH,
         "MEADOW_DRY": palette.MEADOW_DRY,
         "MEADOW_ALPINE": palette.MEADOW_ALPINE,
+        "HILL_TOP": palette.HILL_TOP,
         "MEADOW_ROCK": palette.MEADOW_ROCK[0],
         "MEADOW_ROCK_WARM": palette.MEADOW_ROCK[1],
         "MEADOW_ROCK_COLD": palette.MEADOW_ROCK[2],
@@ -2607,10 +2727,24 @@ def _meadow_names() -> dict[str, str]:
         "MEADOW_SNOW_SHADOW": palette.MEADOW_SNOW_SHADOW,
         "SAND_LIGHT": palette.SAND_LIGHT,
         "SAND_SHADE": palette.SAND_SHADE,
+        "HILL_HOLLOW": palette.HILL_HOLLOW,
     }
-    return {name: _vec3(np.asarray(rgb) / 255) for name, rgb in colours.items()} | {
-        name: _vec3(factor) for name, factor in factors.items()
+    numbers = {
+        "HILL_LIGHT": glsl_number(palette.HILL_LIGHT),
+        "HILL_TURF": glsl_number(palette.HILL_TURF),
+        "HILL_SUN": glsl_number(palette.HILL_SUN),
+        "SHADES": str(len(palette.HILL_SHADE)),
+        "HILL_SHADE": ", ".join(glsl_number(far) for far in palette.HILL_SHADE),
+        "HILL_SHADE_SOFT": glsl_number(palette.HILL_SHADE_SOFT),
+        "HILL_SHADE_DEEP": glsl_number(palette.HILL_SHADE_DEEP),
+        "HILL_TOPS": ", ".join(glsl_number(at) for at in palette.HILL_TOPS),
+        "DOWNS": _downs(),
     }
+    return (
+        {name: _vec3(np.asarray(rgb) / 255) for name, rgb in colours.items()}
+        | {name: _vec3(factor) for name, factor in factors.items()}
+        | numbers
+    )
 
 
 def fragment_source() -> str:
@@ -2733,8 +2867,7 @@ def relief_source() -> str:
         "R_1_2": _noise(1.0, 2, "w"),
         "R_42_3": _noise(0.42, 3, "w"),
         "R_16_6": _noise(0.16, 6, "w"),
-        "N_9_4": _noise(0.9, 4),
-        "N_35_5": _noise(0.35, 5),
+        "DOWNS": _downs(),
     }
     return fill_names(RELIEF, names)
 
@@ -2806,20 +2939,23 @@ def tint_source() -> str:
     return fill_names(TINT, names)
 
 
+def _wandering(wanders: Sequence[tuple[float, float, int]]) -> str:
+    """How far a line wanders at plane point `p`: noise round nought over each size, as far as it is
+    told, by its seed."""
+    return " + ".join(
+        f"{glsl_number(far)} * ({_noise(size, seed)} - 0.5)" for size, far, seed in wanders
+    )
+
+
 def woods_source() -> str:
     """The shader finding where woods are (WOODS)."""
     names = {
         "AROUND_COUNT": str(len(cpu.AROUND)),
         "AROUND": ", ".join(f"vec2({glsl_number(x)}, {glsl_number(y)})" for x, y in cpu.AROUND),
         "AROUND_FLOAT": glsl_number(len(cpu.AROUND)),
-        "N_55_61": _noise(0.55, 61),
-        "N_16_62": _noise(0.16, 62),
-        "STEPS": glsl_number(relief.STEPS),
-        "MOUNTAIN_GAIN": glsl_number(relief.MOUNTAIN_GAIN),
-        "MOUNTAIN_FROM": glsl_number(relief.MOUNTAIN_FROM),
-        "PEAK_GAIN": glsl_number(relief.PEAK_GAIN),
-        "PEAK_FROM": glsl_number(relief.PEAK_FROM),
-        "BARE_ABOVE": glsl_number(cpu.BARE_ABOVE),
+        "EDGE_WANDERS": _wandering(cpu.EDGE_WANDERS),
+        "TREELINE_AT": glsl_number(cpu.TREELINE_AT),
+        "TREELINE_WANDERS": _wandering(cpu.TREELINE_WANDERS),
         "CLEARING_DEPTH": glsl_number(cpu.CLEARING_DEPTH),
         "CLEARING_FRAY": glsl_number(cpu.CLEARING_FRAY),
         "CLEARING_WOBBLE": glsl_number(cpu.CLEARING_WOBBLE),
@@ -2984,6 +3120,7 @@ def surfaces_source() -> str:
             "FLOOR_FROM": glsl_number(cpu.FLOOR_FROM),
             "FLOOR_GAIN": glsl_number(cpu.FLOOR_GAIN),
             "FLOOR_COVER": glsl_number(cpu.FLOOR_COVER),
+            "FLOOR_CLIMBS": ", ".join(glsl_number(rise) for rise in cpu.FLOOR_CLIMBS),
             "LITTER": glsl_number(cpu.LITTER),
             "N_LITTER_BROAD": _noise(cpu.LITTER_SIZE, 73),
             "N_LITTER_FINE": _noise(cpu.LITTER_SIZE / 3, 75),

@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 import numpy as np
 import pytest
 from screens import COLS, ROWS, mountain_map, world_over_mountains
@@ -182,6 +184,137 @@ def test_a_lone_mountain_cell_rises_to_a_peak_of_its_own() -> None:
 
     assert float(elevation.lift(x, y)) > 20
     assert float(elevation.lift(x + 1.0, y)) < 5
+
+
+def hills(rows: int = 20, cols: int = 20) -> TileMap:
+    return flat_map(rows, cols, relief=layer(rows, cols, Relief.HILLS))
+
+
+def marked(tile_map: TileMap, *cells: tuple[int, int]) -> np.ndarray:
+    found = np.zeros(tile_map.grid.shape, dtype=bool)
+    for cell in cells:
+        found[cell] = True
+    return found
+
+
+def test_hills_stand_apart_over_level_valleys() -> None:
+    elevation = elevation_of(hills())
+    x, y = (axis.ravel() for axis in np.meshgrid(np.linspace(3, 16, 200), np.linspace(3, 13, 200)))
+
+    lift = elevation.lift(x, y)
+
+    assert lift.max() > 5
+    assert (lift < lift.max() / 20).mean() > 0.1
+
+
+def test_ground_among_hills_lies_level_under_what_stands_on_it() -> None:
+    tile_map = hills()
+    elevation = elevation_of(tile_map)
+    x, y = ring_around(tile_map, (9, 9))
+    far = tile_map.grid.center(np.arange(2, 6), np.full(4, 9))
+    rolling, far_before = elevation.lift(x, y), elevation.lift(*far)
+
+    changed = elevation.settle(marked(tile_map, (9, 9)))
+
+    assert changed
+    assert rolling.max() > 0
+    assert (elevation.lift(x, y) == 0).all()
+    np.testing.assert_array_equal(elevation.lift(*far), far_before)
+
+
+def test_a_minor_river_runs_level_among_hills() -> None:
+    tile_map = hills()
+    stream = np.zeros(tile_map.grid.shape, dtype=np.uint8)
+    stream[9, 5:12] = 1
+    elevation = elevation_of(replace(tile_map, stream=stream))
+
+    lifts = [elevation.lift(*ring_around(tile_map, (9, col))).max() for col in range(6, 11)]
+
+    assert max(lifts) == 0
+
+
+def test_ground_levelled_a_cell_at_a_time_lies_as_if_levelled_at_once() -> None:
+    tile_map = hills()
+    cells = [(9, 9), (9, 10), (3, 2), (0, 0), (19, 19)]
+    stepwise, at_once = elevation_of(tile_map), elevation_of(tile_map)
+
+    for count in range(1, len(cells) + 1):
+        stepwise.settle(marked(tile_map, *cells[:count]))
+    stepwise.settle(marked(tile_map, *cells[1:]))
+    at_once.settle(marked(tile_map, *cells[1:]))
+
+    np.testing.assert_allclose(stepwise.hills, at_once.hills, atol=1e-5)
+
+
+def test_what_stands_on_a_plain_levels_no_ground() -> None:
+    tile_map = mountain_map()
+    elevation = elevation_of(tile_map)
+    before = elevation.grades
+
+    changed = elevation.settle(marked(tile_map, (10, 3)))
+
+    assert not changed
+    assert elevation.grades == before
+
+
+def test_the_parts_levelled_since_hold_every_step_of_the_ground_that_changed() -> None:
+    tile_map = hills()
+    elevation = elevation_of(tile_map)
+    elevation.settle(marked(tile_map, (3, 3)))
+    seen, before = elevation.grades, elevation.hills
+    elevation.settle(marked(tile_map, (3, 3), (12, 8)))
+
+    parts = elevation.settled_since(seen)
+
+    assert parts is not None
+    outside = before != elevation.hills
+    assert outside.any()
+    for part in parts:
+        outside[part] = False
+    assert not outside.any()
+
+
+def test_the_parts_levelled_are_not_told_apart_once_track_is_graded() -> None:
+    tile_map = mountain_map()
+    elevation = elevation_of(tile_map)
+    seen = elevation.grades
+    elevation.settle(marked(tile_map, (10, 11)))
+
+    elevation.grade([np.array([np.linspace(20, 22, 20), np.full(20, 8.0)])])
+
+    assert elevation.settled_since(seen) is None
+    assert elevation.settled_since(elevation.grades) == []
+
+
+def test_the_lie_of_the_land_is_the_ground_itself_and_alike_for_parts_side_by_side() -> None:
+    elevation = elevation_of(hills())
+    px, py = (axis.ravel() for axis in np.meshgrid(np.arange(250, 262), np.arange(40, 130)))
+
+    left, right = elevation.lie(0, 10, 264, 200), elevation.lie(248, 10, 264, 200)
+
+    assert left is not None and right is not None
+    lift = elevation.lift(*elevation.projection.to_plane(px, py))
+    assert np.abs(left.lifted(px, py) - lift).max() < 0.75
+    np.testing.assert_array_equal(left.lifted(px, py), right.lifted(px, py))
+    np.testing.assert_array_equal(
+        left.shown[left.nearest(px, py)], right.shown[right.nearest(px, py)]
+    )
+
+
+def test_only_ground_that_a_slope_before_it_hides_does_not_show() -> None:
+    elevation = elevation_of(hills())
+    lie = elevation.lie(0, 0, 400, 300)
+    assert lie is not None
+    px, py = np.meshgrid(np.arange(60, 380, 8), np.arange(300))
+    lift = elevation.lift(*elevation.projection.to_plane(px, py))
+
+    shown = lie.shown[lie.nearest(px, py)][60:260]
+
+    before = [lift[60 + row : 260 + row] - row for row in range(1, 17)]
+    over = np.max(before, axis=0) - lift[60:260]
+    assert shown[over <= 0].mean() > 0.99
+    assert (over > 1).any()
+    assert shown[over > 1].mean() < 0.5
 
 
 def test_a_remembered_lift_is_the_same_as_working_it_out() -> None:

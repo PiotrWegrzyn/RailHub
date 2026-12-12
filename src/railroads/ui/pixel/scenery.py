@@ -708,28 +708,34 @@ class Scenery:
 
     def among(
         self,
-        trees: Trees,
+        stands: Sequence[tuple[Trees, bool]],
         tile_map: TileMap,
         projection: PixelProjection,
         elevation: Elevation,
-        under_track: bool = False,
     ) -> Self:
-        """This with trees worked out for a chunk standing among it, or crops, drawn under the
-        track where it runs along the edge of their field."""
-        if not len(trees.x):
+        """This with all that is worked out for a chunk standing among it: trees and the like, each
+        with whether it is drawn under the track, as crops are where it runs along the edge of
+        their field."""
+        stands = [(trees, under) for trees, under in stands if len(trees.x)]
+        if not stands:
             return self
-        x, y = projection.to_plane(trees.level_x, trees.level_y)
-        rows, cols = tile_map.grid.cell_on_map(x, y)
-        behind = _peaks_before(tile_map, np.asarray(rows), np.asarray(cols))
-        no, under = np.zeros(len(trees.x), dtype=bool), np.full(len(trees.x), under_track)
-        lift = np.rint(elevation.lift(x, y)).astype(np.int64)
-        theirs = (
-            *(trees.x, trees.y, trees.sprite, lift, np.round(trees.depth, 6)),
-            *(under, no, behind, trees.wild, no),
-        )
+        theirs = []
+        for trees, under_track in stands:
+            x, y = projection.to_plane(trees.level_x, trees.level_y)
+            rows, cols = tile_map.grid.cell_on_map(x, y)
+            behind = _peaks_before(tile_map, np.asarray(rows), np.asarray(cols))
+            no, under = np.zeros(len(trees.x), dtype=bool), np.full(len(trees.x), under_track)
+            lift = elevation.lift(x, y) if trees.lift is None else trees.lift
+            lift = np.rint(lift).astype(np.int64)
+            theirs.append(
+                (
+                    *(trees.x, trees.y, trees.sprite, lift, np.round(trees.depth, 6)),
+                    *(under, no, behind, trees.wild, no),
+                )
+            )
         both = [
-            np.concatenate([getattr(self, field.name), more])
-            for field, more in zip(fields(self), theirs, strict=True)
+            np.concatenate([getattr(self, field.name), *more])
+            for field, more in zip(fields(self), zip(*theirs, strict=True), strict=True)
         ]
         order = np.lexsort((both[0], both[1], both[4]))
         return type(self)(*(values[order] for values in both))

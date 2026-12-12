@@ -1,3 +1,4 @@
+import math
 import time
 from types import SimpleNamespace
 
@@ -12,7 +13,6 @@ from railroads.sim.grids import SquareGrid
 from railroads.ui.pixel import layer as layer_module
 from railroads.ui.pixel.layer import (
     SETTLE_S,
-    UPLOAD_BUDGET_S,
     Parts,
     PixelLayer,
     blown_up,
@@ -368,6 +368,7 @@ def test_chunks_whose_finer_sheet_came_are_stood_again_and_the_rest_kept() -> No
 
 def test_a_chunk_waits_for_its_sprites_to_be_unpacked_before_its_texture_is_made() -> None:
     world, _, plains = world_over_mountains()
+    world.scenery_in(*plains)
     layer = PixelLayer(world, threads=False)
     layer.stand = Standing()
     answers = iter([False, True])
@@ -379,10 +380,33 @@ def test_a_chunk_waits_for_its_sprites_to_be_unpacked_before_its_texture_is_made
 
     layer.unpack = unpack
 
-    ready = [layer._unpacked(plains, 8, 1.0), layer._unpacked(plains, 8, 2.0)]
+    ready = [layer._worked_out(plains, 8, 1.0), layer._worked_out(plains, 8, 2.0)]
 
     assert ready == [False, True]
-    assert asked == [
-        (plains, 8, 1.0 + UPLOAD_BUDGET_S),
-        (plains, 8, 2.0 + UPLOAD_BUDGET_S),
-    ]
+    assert asked == [(plains, 8, 1.0), (plains, 8, 2.0)]
+
+
+def test_a_chunk_waits_for_what_stands_in_it_to_be_worked_out_before_its_texture_is_made() -> None:
+    world, _, plains = world_over_mountains()
+    layer = PixelLayer(world, threads=False)
+    layer.stand = Standing()
+
+    tries = 1
+    while not layer._worked_out(plains, 8, 0.0):
+        tries += 1
+
+    assert tries > 1
+    assert world.scenery_ready(plains, 0.0)
+
+
+def test_as_the_map_moves_what_stands_in_the_chunks_round_the_view_is_worked_out() -> None:
+    world, _, plains = world_over_mountains()
+    layer = PixelLayer(world, threads=False)
+    layer.stand = Standing()
+    x, y = world.projection.to_plane(*((np.array(plains) + 0.5) * CHUNK))
+    camera = SimpleNamespace(center_x=float(x), center_y=float(y), pixel_scale=1)
+    beside = (plains[0] + 1, plains[1])
+
+    layer._look_ahead(camera, (640.0, 400.0), ((600.0, 360.0), (680.0, 440.0)), math.inf)
+
+    assert all(chunk in world._stood for chunk in (plains, beside))
