@@ -127,6 +127,7 @@ class Stuff(IntEnum):
     RUBBLE = auto()
     MIRROR = auto()
     POOL = auto()
+    PLATES = auto()
 
 
 @dataclass(frozen=True, slots=True)
@@ -1231,28 +1232,60 @@ def _lattice(p: _Spots) -> Floats:
     return _mixed(glass, p.colour, np.maximum(_line(edge, 0.06, 0.04), 0.85 * bars))
 
 
+# The letters painted on boards, five strokes wide and seven high, and the words they spell, by how
+# many letters they take. Boards carry real words: strokes that only look like writing read as some
+# other alphabet's.
+GLYPHS = {
+    "A": (".###.", "#...#", "#...#", "#####", "#...#", "#...#", "#...#"),
+    "B": ("####.", "#...#", "#...#", "####.", "#...#", "#...#", "####."),
+    "D": ("####.", "#...#", "#...#", "#...#", "#...#", "#...#", "####."),
+    "E": ("#####", "#....", "#....", "####.", "#....", "#....", "#####"),
+    "H": ("#...#", "#...#", "#...#", "#####", "#...#", "#...#", "#...#"),
+    "I": (".###.", "..#..", "..#..", "..#..", "..#..", "..#..", ".###."),
+    "L": ("#....", "#....", "#....", "#....", "#....", "#....", "#####"),
+    "N": ("#...#", "##..#", "##..#", "#.#.#", "#..##", "#..##", "#...#"),
+    "O": (".###.", "#...#", "#...#", "#...#", "#...#", "#...#", ".###."),
+    "P": ("####.", "#...#", "#...#", "####.", "#....", "#....", "#...."),
+    "R": ("####.", "#...#", "#...#", "####.", "#.#..", "#..#.", "#...#"),
+    "S": (".####", "#....", "#....", ".###.", "....#", "....#", "####."),
+    "T": ("#####", "..#..", "..#..", "..#..", "..#..", "..#..", "..#.."),
+    "U": ("#...#", "#...#", "#...#", "#...#", "#...#", "#...#", ".###."),
+}
+WORDS = ("DEPOT", "STATION", "RAILHUB")
+# How much of a letter's room it takes itself, and how much wider than it was asked for a letter
+# may be drawn to fill its board.
+LETTER_SHARE, LETTERS_STRETCHED = 0.80, 1.7
+
+
 def _letters(p: _Spots) -> Floats:
-    """A painted board with a line of lettering, each letter `wide` across, dark on a pale board
-    and pale on a dark one, within a border."""
-    wide = np.where(p.measure[:, 0] > 0, p.measure[:, 0], np.float32(0.34))
+    """A painted board with a word on it (WORDS), its letters `wide` across or as much wider as the
+    board has room for, dark on a pale board and pale on a dark one, within a border."""
+    least = np.where(p.measure[:, 0] > 0, p.measure[:, 0], np.float32(0.34))
     w, h = p.size[:, 0], p.size[:, 1]
     out = _tint(p.colour, 0.98 + 0.08 * _blotches(p, 1.4, 301))
     pale = p.colour.mean(axis=1) > 130
     ink = np.where(pale[:, None], np.float32(38), np.float32(238)).astype(np.float32)
     ink = np.repeat(ink, 3, axis=1)
     edge = np.minimum(np.minimum(p.s, w - p.s), np.minimum(p.t, h - p.t))
-    count = np.maximum(np.floor((w - 2 * wide) / wide), 1)
-    along = (p.s - (w - count * wide) / 2) / wide
-    one = np.floor(along)
-    part, up = along - one, (p.t / np.maximum(h, 1e-3) - 0.24) / 0.52
-    shown = (one >= 0) & (one < count) & (up > 0) & (up < 1) & (part < 0.78)
-    kind = table_hash(one.astype(np.int64), p.face, 302)
-    # Each letter an upright and one or two strokes across, as many as can be told apart.
-    stem = part < 0.26
-    far = (part > 0.52) & (kind > 0.3)
-    top, middle, foot = (np.abs(up - at) < 0.15 for at in (0.88, 0.5, 0.12))
-    stroke = stem | far | (top & (kind > 0.4)) | (middle & (kind < 0.7)) | (foot & (kind < 0.35))
-    out = _mixed(out, ink, (shown & stroke) * 0.88)
+    stroke = np.zeros(len(p.s), dtype=bool)
+    for face in np.unique(p.face).tolist():
+        at = np.flatnonzero(p.face == face)
+        long, high, wide = float(w[at[0]]), float(h[at[0]]), float(least[at[0]])
+        fitting = [word for word in WORDS if len(word) * wide <= long - 0.3] or [WORDS[0]]
+        word = fitting[-1 - (face % 2 if len(fitting) == len(WORDS) else 0)]
+        pitch = min((long - 0.3) / len(word), LETTERS_STRETCHED * wide)
+        tall = min(0.70 * high, 1.25 * pitch)
+        along = (p.s[at] - (long - pitch * (len(word) - 1 + LETTER_SHARE)) / 2) / pitch
+        down = (high / 2 + tall / 2 - p.t[at]) / tall * 7
+        one = np.floor(along)
+        across = (along - one) / LETTER_SHARE * 5
+        on = (one >= 0) & (one < len(word)) & (across < 5) & (down >= 0) & (down < 7)
+        shapes = np.array([[[c == "#" for c in row] for row in GLYPHS[letter]] for letter in word])
+        kept = np.flatnonzero(on)
+        stroke[at[kept]] = shapes[
+            one[kept].astype(np.int64), down[kept].astype(np.int64), across[kept].astype(np.int64)
+        ]
+    out = _mixed(out, ink, stroke * 0.92)
     return _mixed(out, ink, _line(edge - 0.07, 0.012, 0.03) * 0.5)
 
 
@@ -1304,10 +1337,41 @@ def _mirror(p: _Spots) -> Floats:
 
 
 def _pool(p: _Spots) -> Floats:
-    """Still water in a basin, giving back the sky with its clouds; what stands round it is given
-    back over that (_given_back)."""
+    """Still water in a basin, giving back the sky with its clouds, or oil, which keeps more of its
+    own colour as `wide` says (_own_share); what stands round it is given back over that
+    (_given_back)."""
     cloud = noise(p.x * 0.30, p.y * 0.75, 1.6, 361) + 0.4 * noise(p.x * 0.8, p.y * 1.9, 1.1, 362)
-    return _mixed(p.colour, (244, 248, 251), np.clip(cloud - 0.74, 0, 1) * 1.9)
+    own = _own_share(p.measure[:, 0])
+    sky = (1 - own) / np.float32(1 - OWN_COLOUR)
+    out = _mixed(p.colour, (244, 248, 251), np.clip(cloud - 0.74, 0, 1) * 1.9 * sky)
+    # Oil lies deep and dark under the rim of what holds it.
+    half = np.maximum(p.size / 2, 0.1)
+    rim = np.hypot(p.s / half[:, 0] - 1, p.t / half[:, 1] - 1)
+    return _tint(
+        out, np.where(p.measure[:, 0] > 0, 1 - 0.34 * np.clip((rim - 0.62) / 0.36, 0, 1), 1)
+    )
+
+
+def _own_share(wide: Floats) -> Floats:
+    """How much of its own colour a still surface keeps where it gives back what stands round it:
+    as much as it is told, or as water does."""
+    return np.where(wide > 0, wide, np.float32(OWN_COLOUR))
+
+
+def _plates(p: _Spots) -> Floats:
+    """Iron plates riveted in rings round a tank, each a little its own shade, the laps between
+    them catching the light over a line of shade, streaked by rain and oil from the top. `wide` is
+    how far round the tank the face starts, so the rings run on from face to face, and `high` how
+    high each ring is."""
+    high = np.where(p.measure[:, 1] > 0, p.measure[:, 1], np.float32(1.5))
+    round_ = p.s + p.measure[:, 0]
+    side, row, up, tone = _laid(round_, p.t, 2.9, high, 371)
+    out = _tint(p.colour, 0.90 + 0.18 * tone + 0.14 * _blotches(p, 2.8, 372))
+    streak = np.clip(noise(round_ * 1.5, p.t * 0.10, 0.8, 373) - 0.60, 0, 1)
+    out = _mixed(out, (84, 58, 42), streak * 0.9)
+    out = _tint(out, 1 - 0.38 * np.maximum(_line(side, 0.02, 0.05), _line(row, 0.02, 0.05)))
+    lap = (up * high > 0.07) & (up * high < 0.19)
+    return _mixed(out, (214, 216, 216), np.where(lap, 0.15, 0.0))
 
 
 _LOOKS: dict[Stuff, Callable[[_Spots], Floats]] = {
@@ -1348,6 +1412,7 @@ _LOOKS: dict[Stuff, Callable[[_Spots], Floats]] = {
     Stuff.RUBBLE: _rubble,
     Stuff.MIRROR: _mirror,
     Stuff.POOL: _pool,
+    Stuff.PLATES: _plates,
 }
 
 
@@ -1531,7 +1596,8 @@ def drawn(lighting: Lighting, part: Part, stand: tuple[int, int] = (0, 0)) -> Sp
     for level in np.unique(faces.origin[face[still], 2]).tolist():
         at = still[faces.origin[face[still], 2] == level]
         shows, given = _given_back(lighting, sight, rows[at], cols[at], level)
-        colour[at[shows]] = _mixed(given, colour[at[shows]], np.full(len(given), OWN_COLOUR))
+        own = _own_share(faces.measure[face[at[shows]], 0])
+        colour[at[shows]] = _mixed(given, colour[at[shows]], own)
     picture = np.zeros((sight.height, sight.width, 4), dtype=np.float32)
     picture[rows, cols, :3] = colour
     picture[rows, cols, 3] = alpha
@@ -1906,7 +1972,7 @@ def _shrunk(picture: Floats, times: int, anchor: tuple[int, int]) -> Sprite:
 
 # How many colours a lit scene's picture is kept in, and how few of them at least go to its
 # shadows and soft edges, which show what is under them. From how opaque a spot counts as solid.
-COLOURS, VEIL_LEAST = 255, 36
+COLOURS, VEIL_LEAST = 255, 72
 SOLID = 250
 
 
@@ -1928,7 +1994,61 @@ def few_colours(sprite: Sprite) -> Sprite:
         out[solid, :3] = np.asarray(few.convert("RGB"))[0]
         out[solid, 3] = 255
     if veil.any():
-        colours = Image.fromarray(np.ascontiguousarray(pixels[veil][None]))
-        few = colours.quantize(veils, Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE)
-        out[veil] = np.asarray(few.convert("RGBA"))[0]
+        out[veil] = _few_veils(pixels[veil], veils, *np.nonzero(veil))
     return Sprite(Image.fromarray(out), sprite.anchor)
+
+
+# How unlike two see-through colours may look and still be strewn among each other where one passes
+# into the other.
+STREWN = 40.0
+
+
+def _few_veils(
+    pixels: npt.NDArray[np.uint8], most: int, rows: Ints, cols: Ints
+) -> npt.NDArray[np.uint8]:
+    """See-through pixels, at `rows` down and `cols` across, in no more than `most` colours, parted
+    again and again where they look the most unlike one another over what is under them. A pixel
+    between two of those takes either, by how near it is to each, so a shadow's edge, smoke and
+    steam fade without steps."""
+    colours, which, many = np.unique(pixels, axis=0, return_inverse=True, return_counts=True)
+    which = which.ravel()
+    alpha = colours[:, 3:].astype(np.int64)
+    looks = np.concatenate([colours[:, :3] * alpha // 255, alpha], axis=1)
+
+    def parted(box: Ints) -> tuple[float, int, float]:
+        """How unlike one another the colours of a box look at most, along which of red, green,
+        blue and cover, and where along it their middle lies."""
+        weights, values = many[box][:, None], looks[box]
+        count, total = int(weights.sum()), (weights * values).sum(axis=0)
+        unlike = (weights * values * values).sum(axis=0) - total * total / count
+        axis = int(unlike.argmax())
+        return float(unlike[axis]), axis, float(total[axis] / count)
+
+    boxes = [np.arange(len(colours))]
+    parts = [parted(boxes[0])]
+    while len(boxes) < most:
+        widest = max(range(len(boxes)), key=lambda k: parts[k][0])
+        unlike, axis, middle = parts[widest]
+        if unlike <= 0:
+            break
+        box = boxes[widest]
+        low = looks[box, axis] <= middle
+        boxes[widest], parts[widest] = box[low], parted(box[low])
+        boxes.append(box[~low])
+        parts.append(parted(box[~low]))
+    means = np.array(
+        [(many[box][:, None] * looks[box]).sum(axis=0) / many[box].sum() for box in boxes]
+    )
+    few = np.empty((len(boxes), 4), dtype=np.uint8)
+    few[:, :3] = np.clip(np.rint(means[:, :3] * 255 / np.maximum(means[:, 3:], 1)), 0, 255)
+    few[:, 3] = np.maximum(1, np.rint(means[:, 3]))
+    if len(boxes) == 1:
+        return few[np.zeros(len(pixels), dtype=np.int64)]
+    far = np.stack([((looks - mean) ** 2).sum(axis=1) for mean in means], axis=1)
+    near = np.argsort(far, axis=1, kind="stable")[:, :2]
+    one, two = means[near[:, 0]], means[near[:, 1]]
+    apart = ((two - one) ** 2).sum(axis=1)
+    share = ((looks - one) * (two - one)).sum(axis=1) / np.maximum(apart, 1e-9)
+    share = np.where(apart < STREWN**2, np.clip(share, 0, 1), 0)
+    second = table_hash(cols, rows, 411) < share[which]
+    return few[np.where(second, near[which, 1], near[which, 0])]
