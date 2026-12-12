@@ -434,7 +434,8 @@ class App:
         if tutorial is None:
             return
         step = tutorial.current
-        if step is not None and tutorial.step != self._shown_step:
+        (left, _), (right, _) = self.view.map_rect
+        if step is not None and tutorial.step != self._shown_step and right > left:
             begun = self._shown_step >= 0
             self._shown_step = tutorial.step
             if begun:
