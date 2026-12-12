@@ -5,6 +5,7 @@ import pytest
 from PIL import Image
 
 from railroads.ui.iso_camera import PIXEL_CELL_WIDTH, TILT
+from railroads.ui.pixel.art import lit_scene
 from railroads.ui.pixel.art.lit_scene import (
     CELL_METRES,
     COLOURS,
@@ -145,3 +146,23 @@ def test_the_back_of_a_face_shows_only_well_before_what_faces_the_viewer(
     red, _, blue, _ = middle_of(scene)
 
     assert (blue > red) == back_shows
+
+
+def test_faces_found_all_at_once_make_the_same_picture_as_found_one_by_one(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def picture() -> Sprite:
+        scene = Scene()
+        for turn in (0, 35, 70):
+            with scene.placed(turn / 40, turn / 60, turn=turn):
+                scene.box((-0.4, 0.4), (-0.2, 0.2), (0.0, 0.9), Paint((180, 60, 50), Stuff.BRICK))
+                scene.lathe([(0.9, 0.3), (1.4, 0.12), (1.5, 0.12)], Paint((70, 90, 130)), sides=14)
+        with drawn_at(40):
+            return drawn(lit(scene, 20), Part.WHOLE)
+
+    at_once = picture()
+    monkeypatch.setattr(lit_scene, "AT_ONCE", -1)
+    one_by_one = picture()
+
+    assert at_once.anchor == one_by_one.anchor
+    np.testing.assert_array_equal(np.asarray(at_once.image), np.asarray(one_by_one.image))
