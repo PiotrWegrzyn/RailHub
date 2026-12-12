@@ -27,6 +27,7 @@ from railroads.sim.goods import Good
 from railroads.sim.grids import Cell
 from railroads.sim.growth import Growth
 from railroads.sim.ladder_types import Ladder
+from railroads.sim.lots import Lots
 from railroads.sim.railway import Railway
 from railroads.sim.station_trade import StationPreview
 from railroads.sim.steps import Steps, finish
@@ -49,7 +50,7 @@ from railroads.ui.growth_window import GrowthWindow, draw_cell_odds, draw_legend
 from railroads.ui.hex_details import draw_hex_details, draw_shares
 from railroads.ui.hex_rows import HexDetails, details_title, recently_described
 from railroads.ui.iso_camera import LOOKS, PIXEL_CELL_WIDTH, ZOOM_CELL_WIDTHS, IsoCamera, Vec2
-from railroads.ui.land_offers import LandOffers
+from railroads.ui.land_offers import Board, Box, LandOffers, PlacePicture
 from railroads.ui.map_input import MapInput
 from railroads.ui.map_overlays import (
     MOODS_LEGEND,
@@ -166,6 +167,17 @@ class Lens(Enum):
     WIRES = "wires"
 
 
+def _whole_pixels(top_left: Vec2, bottom_right: Vec2) -> Box:
+    """The box of the screen between these corners, in points, grown to whole device pixels."""
+    density = imgui.get_io().display_framebuffer_scale.x
+    return (
+        math.floor(top_left[0] * density) / density,
+        math.floor(top_left[1] * density) / density,
+        math.ceil(bottom_right[0] * density) / density,
+        math.ceil(bottom_right[1] * density) / density,
+    )
+
+
 class OnGround:
     """A camera that puts map points on the raised ground of the pixel map: like the camera it
     stands for, but each point lifted by the ground under it (railroads.ui.pixel.relief)."""
@@ -236,6 +248,8 @@ class MapView:
         self._far: FarShader | None = None
         self._far_tried = False
         self._far_relief: list[FarRelief] | None = None
+        # The board of the land for sale round the map, with the picture of that land it shows.
+        self._land_board: tuple[PlacePicture, FarShader] | None = None
         self.hovered: Cell | None = None
         # The art pixel last looked up under the mouse and the ground point showing there, as the
         # mouse often rests while frames go on.
@@ -850,7 +864,8 @@ class MapView:
         if lots is not None:
             world = self.minimap.world_texture()
             cash = self.game.finances.cash
-            self.land.draw(draw_list, self.camera, center, self.tile_map, lots, world, cash)
+            board = self._board_for_sale(center, top_left, bottom_right, lots)
+            self.land.draw(draw_list, self.camera, center, self.tile_map, lots, world, cash, board)
         if self.camera.pixel_scale:
             signals = self._signal_layer()
             signals.draw(draw_list, self.railway, self.camera, center, near=False)
@@ -1025,21 +1040,51 @@ class MapView:
         if shader.cells_version != self._ground_version:
             kinds = cell_kinds(self.tile_map)
             shader.set_cells(self._ground_colors(), kinds, self._ground_version)
-        density = imgui.get_io().display_framebuffer_scale.x
-        left, top = math.floor(top_left[0] * density), math.floor(top_left[1] * density)
-        right = math.ceil(bottom_right[0] * density)
-        bottom = math.ceil(bottom_right[1] * density)
-        corner = (left / density, top / density)
-        e, f = self.camera.to_screen(0.0, 0.0, center)
-        a, c = self.camera.to_screen(1.0, 0.0, center)
-        b, d = self.camera.to_screen(0.0, 1.0, center)
-        to_screen = (a - e, b - e, c - f, d - f, e - corner[0], f - corner[1])
-        light = self.camera.map_direction(*LIGHT_ON_SCREEN)
-        texture = shader.draw((right - left, bottom - top), to_screen, density, light)
-        draw_list.add_image(
-            imgui.ImTextureRef(texture), corner, (right / density, bottom / density)
-        )
+        box = _whole_pixels(top_left, bottom_right)
+        draw_list.add_image(self._board_texture(shader, center, box), box[:2], box[2:])
         return True
+
+    def _board_texture(
+        self, shader: FarShader, center: Vec2, box: Box, origin: Vec2 = (0.0, 0.0)
+    ) -> imgui.ImTextureRef:
+        """The picture of a board of cells over a box of the screen, the corner of the board's
+        plane lying at `origin` on the map."""
+        size, density, to_screen = self._laid_over(box, center, origin)
+        light = self.camera.map_direction(*LIGHT_ON_SCREEN)
+        return imgui.ImTextureRef(shader.draw(size, to_screen, density, light))
+
+    def _laid_over(
+        self, box: Box, center: Vec2, origin: Vec2 = (0.0, 0.0)
+    ) -> tuple[tuple[int, int], float, tuple[float, float, float, float, float, float]]:
+        """How a texture over a box of the screen shows the map: its size in device pixels, how
+        many of them there are to a point, and where a point as far from `origin` on the map lies
+        in the box, as the shaders take it (FarShader.draw)."""
+        density = imgui.get_io().display_framebuffer_scale.x
+        size = round((box[2] - box[0]) * density), round((box[3] - box[1]) * density)
+        x, y = origin
+        e, f = self.camera.to_screen(x, y, center)
+        a, c = self.camera.to_screen(x + 1.0, y, center)
+        b, d = self.camera.to_screen(x, y + 1.0, center)
+        return size, density, (a - e, b - e, c - f, d - f, e - box[0], f - box[1])
+
+    def _board_for_sale(
+        self, center: Vec2, top_left: Vec2, bottom_right: Vec2, lots: Lots
+    ) -> Board | None:
+        """The land for sale as a board of cells like the zoomed-out map's own, where the place
+        it lies on is known and the graphics card can draw it."""
+        place, shader = self.land.place, self._far_shader()
+        if place is None or shader is None:
+            return None
+        box = _whole_pixels(top_left, bottom_right)
+
+        def drawn() -> imgui.ImTextureRef:
+            if self._land_board is None or self._land_board[0] is not place:
+                board = shader.another(place.relief)
+                board.set_cells(place.pixels, place.kinds, 0)
+                self._land_board = place, board
+            return self._board_texture(self._land_board[1], center, box, place.origin(lots))
+
+        return Board(box, drawn)
 
     def _draw_shaded_dots(
         self, draw_list: imgui.ImDrawList, center: Vec2, top_left: Vec2, bottom_right: Vec2
@@ -1053,20 +1098,11 @@ class MapView:
         if shader.dots_version is not spots:
             radii, colours = icon_looks(list(spots.kinds))
             shader.set_dots(dot_vertices(spots.x, spots.y, radii, colours), spots)
-        density = imgui.get_io().display_framebuffer_scale.x
-        left, top = math.floor(top_left[0] * density), math.floor(top_left[1] * density)
-        right = math.ceil(bottom_right[0] * density)
-        bottom = math.ceil(bottom_right[1] * density)
-        corner = (left / density, top / density)
-        e, f = self.camera.to_screen(0.0, 0.0, center)
-        a, c = self.camera.to_screen(1.0, 0.0, center)
-        b, d = self.camera.to_screen(0.0, 1.0, center)
-        to_screen = (a - e, b - e, c - f, d - f, e - corner[0], f - corner[1])
+        box = _whole_pixels(top_left, bottom_right)
+        size, density, to_screen = self._laid_over(box, center)
         unit = self.camera.cell_width / self.camera.cell_units
-        texture = shader.draw((right - left, bottom - top), density, to_screen, unit)
-        draw_list.add_image(
-            imgui.ImTextureRef(texture), corner, (right / density, bottom / density)
-        )
+        texture = shader.draw(size, density, to_screen, unit)
+        draw_list.add_image(imgui.ImTextureRef(texture), box[:2], box[2:])
         return True
 
     def _consumers_of(self, cell: Cell) -> tuple[Cell, ...]:
@@ -1505,6 +1541,7 @@ class MapView:
         loaded on the frames of a real window: compiling them takes a frame of its own."""
         if hello_imgui.is_using_hello_imgui():
             self._shaded_ground().made()
+            self._far_shader()
             self._dot_shader()
             self.minimap.world_texture()
 

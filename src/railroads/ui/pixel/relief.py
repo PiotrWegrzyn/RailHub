@@ -1009,12 +1009,18 @@ def _downs(x: FloatArray, y: FloatArray) -> Floats:
     )
 
 
-def hill_tops(width: float, height: float) -> tuple[Floats, Floats, Floats, Floats]:
-    """The hills of _downs over a plane this many cells wide and high, one for each square of it: the x
-    and y of each one's top, how far its foot reaches to either side of that, and how high it is."""
-    rows, cols = (math.ceil(size / DOWN_GAP) + 1 for size in (height, width))
-    iy, ix = (part.ravel() for part in np.indices((rows, cols)))
-    top_x, top_y, across, both, up, high = _hills(ix, iy)
+def hill_tops(x: FloatArray, y: FloatArray) -> tuple[Floats, Floats, Floats, Floats]:
+    """The hills of _downs whose tops may lie within a cell of these plane points, one to a square:
+    the x and y of each one's top, how far its foot reaches to either side of that, and how high it
+    is."""
+    # An outline wanders less than a square, so each stands in a square round one of the points.
+    ix, iy = (np.floor(part / DOWN_GAP).astype(np.int64) + 1 for part in (x, y))
+    near = np.zeros((iy.max(initial=0) + 2, ix.max(initial=0) + 2), dtype=np.bool_)
+    for dy in (-1, 0, 1):
+        for dx in (-1, 0, 1):
+            near[iy + dy, ix + dx] = True
+    iy, ix = np.nonzero(near)
+    top_x, top_y, across, both, up, high = _hills(ix - 1, iy - 1)
     # Its top lies where its outline wanders to from the top found, so each step takes off what
     # the last one still wandered past it.
     x, y = top_x, top_y

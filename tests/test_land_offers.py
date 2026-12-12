@@ -5,6 +5,7 @@ import numpy as np
 import pytest
 
 from builders import flat_map
+from railroads.sim.grids import HEX_ROW_STEP
 from railroads.sim.lots import Lots
 from railroads.ui.iso_camera import IsoCamera
 from railroads.ui.land_offers import (
@@ -101,6 +102,31 @@ def test_a_lot_is_shown_with_the_ground_of_the_places_map_where_it_lies() -> Non
     assert v == pytest.approx((lots.middle[0] + 0.5 - picture.top) / picture.pixels.shape[0])
 
 
+def test_the_board_leaves_out_the_players_land_but_no_cell_of_a_lot_shown() -> None:
+    place = flat_map(80, 70)
+    lots = Lots.around_middle(place)
+
+    picture = PlacePicture.of(place, lots)
+
+    left_out = picture.kinds[..., 3] > 0
+    window = (picture.top, picture.left, *left_out.shape)
+    shown = {lot for lot, _ in shown_lots(lots)}
+    assert left_out[lots.in_lots(window, {(0, 0)})].all()
+    assert not left_out[lots.in_lots(window, shown)].any()
+
+
+def test_the_board_lies_where_its_land_does_beside_the_games_map() -> None:
+    place = flat_map(80, 70)
+    lots = Lots.around_middle(place)
+    x, y = lots.centre((1, 0))
+
+    picture = PlacePicture.of(place, lots)
+    left, top = picture.origin(lots)
+
+    on_board = (x - picture.left, y - picture.top * HEX_ROW_STEP)
+    assert (left + on_board[0], top + on_board[1]) == pytest.approx(lots.map_point((x, y)))
+
+
 def test_past_the_places_map_a_lot_shows_sea() -> None:
     place = flat_map(80, 70)
     lots = Lots.around_middle(place)
@@ -177,6 +203,23 @@ def test_a_chain_has_only_the_links_on_the_screen() -> None:
     links = chain_links(corners, (40.0, -5.0, 200.0, 5.0))
 
     assert sorted(round(at.x) for at, _, _ in links) == [48, 57, 66, 75, 84, 88]
+
+
+def test_a_lot_shows_the_part_of_the_board_it_lies_over() -> None:
+    tile_map = flat_map(80, 70)
+    lots = Lots.around_middle(tile_map)
+    camera = IsoCamera(40.0, 35.0, angle_deg=0.0, cell_units=1.0)
+    box = (0.0, 0.0, 1280.0, 800.0)
+
+    found = LandOffers()._drawn(
+        camera, (640.0, 400.0), ScreenBox(), tile_map, lots, on_place=True, box=box
+    )
+
+    assert found
+    for lot in found:
+        assert lot.on_place
+        for uv, point in zip(lot.uvs, lot.points, strict=True):
+            assert (uv.x * 1280, uv.y * 800) == pytest.approx((point.x, point.y), abs=0.01)
 
 
 def test_the_lots_in_sight_are_found_again_only_once_the_camera_moves() -> None:
