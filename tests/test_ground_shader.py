@@ -186,3 +186,56 @@ def test_mountain_cells_are_marked_beside_hills_for_the_shader() -> None:
     info = ground_shader.cell_info(biomes, None, hills, mountains)
 
     assert info[0, :, 2].tolist() == [1, 2, 0]
+
+
+class StateGL:
+    GL_FRAMEBUFFER_BINDING, GL_VIEWPORT, GL_CURRENT_PROGRAM = 1, 2, 3
+    GL_VERTEX_ARRAY_BINDING, GL_ACTIVE_TEXTURE, GL_BLEND, GL_SCISSOR_TEST = 4, 5, 6, 7
+    GL_FRAMEBUFFER = GL_TEXTURE_2D = GL_TEXTURE0 = 0
+
+    def __init__(self) -> None:
+        self.asked = 0
+        self.told: list[tuple] = []
+
+    def glGetIntegerv(self, name: int) -> list[int] | int:
+        self.asked += 1
+        return [0, 0, 8, 8] if name == self.GL_VIEWPORT else 0
+
+    def glIsEnabled(self, name: int) -> bool:
+        return False
+
+    def glGetUniformLocation(self, program: int, name: str) -> int:
+        return 0
+
+    def glUniform1i(self, at: int, value: int) -> None:
+        self.told.append((at, value))
+
+    def __getattr__(self, name: str) -> object:
+        return lambda *args: None
+
+
+@pytest.fixture
+def state_gl(monkeypatch: pytest.MonkeyPatch) -> StateGL:
+    gl = StateGL()
+    monkeypatch.setattr(gl_util, "GL", gl)
+    monkeypatch.setattr(gl_util, "_TOLD", {})
+    monkeypatch.setattr(gl_util, "_UNIFORMS", {})
+    return gl
+
+
+def test_passes_inside_one_kept_state_ask_for_it_once(state_gl: StateGL) -> None:
+    with gl_util.gl_state_kept():
+        once = state_gl.asked
+        for _ in range(3):
+            with gl_util.gl_state_kept():
+                pass
+
+    assert state_gl.asked == once > 0
+
+
+def test_a_program_is_told_a_uniform_again_only_once_it_changes(state_gl: StateGL) -> None:
+    with gl_util.gl_state_kept():
+        for value in (4, 4, 5):
+            gl_util.use(1, {"scale": ("1i", (value,))}, (9,))
+
+    assert state_gl.told == [(0, 4), (0, 5)]
