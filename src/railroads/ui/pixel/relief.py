@@ -63,6 +63,8 @@ DOWN_FULL = 0.55
 DOWN_WANDERS = ((1.1, 0.55, 21), (0.38, 0.2, 31))
 DOWN_SPURS = (0.36, 0.75)
 DOWN_RUNS = (2.6, 0.72)
+# In how many steps the top of a hill is found where its outline wanders to (hill_tops).
+TOP_STEPS = 4
 # Where the ground lies level among the hills: under towns, farms, track, rivers and water, out to
 # the edge of their cells and sloping up into the hills from there, by LEVEL_GAIN of how much of the
 # ground LEVEL_SMOOTHING steps round is such cells.
@@ -974,11 +976,7 @@ def _downs(x: FloatArray, y: FloatArray) -> Floats:
     total = np.zeros(fx.shape, dtype=np.float32)
     if not total.size:
         return total
-    wx, wy = fx, fy
-    for size, far, seed in DOWN_WANDERS:
-        wx = wx + np.float32(far) * (noise(fx, fy, size, seed) - np.float32(0.5))
-        wy = wy + np.float32(far) * (noise(fx, fy, size, seed + 1) - np.float32(0.5))
-    wx, wy = wx.astype(np.float32), wy.astype(np.float32)
+    wx, wy = _wandered(fx, fy)
     gx, gy = np.floor(wx / DOWN_GAP).astype(np.int64), np.floor(wy / DOWN_GAP).astype(np.int64)
     # The hills of all squares in the box round the points and beside it are worked out once, unless
     # the points lie so far apart that working them out for each point is less.
@@ -1003,13 +1001,42 @@ def _downs(x: FloatArray, y: FloatArray) -> Floats:
             np.maximum(near, 0, out=near)
             near *= near
             total += high * near * near * near
-    run = np.clip((noise(fx, fy, DOWN_RUNS[0], 33) - np.float32(0.3)) * np.float32(2.5), 0, 1)
-    high = np.cbrt(total) * (np.float32(DOWN_RUNS[1]) + np.float32(1 - DOWN_RUNS[1]) * run)
+    high = np.cbrt(total) * _run(fx, fy)
     spurs = (noise(wx, wy, DOWN_SPURS[0], 28) * 2 - 1).astype(np.float32)
     flank = np.clip(high * 3, 0, 1) * np.clip((1 - high) * 2, 0, 1)
     return (high * (1 + np.float32(DOWN_SPURS[1]) * flank * (np.float32(0.25) - spurs**2))).astype(
         np.float32
     )
+
+
+def hill_tops(width: float, height: float) -> tuple[Floats, Floats, Floats, Floats]:
+    """The hills of _downs over a plane this many cells wide and high, one for each square of it: the x
+    and y of each one's top, how far its foot reaches to either side of that, and how high it is."""
+    rows, cols = (math.ceil(size / DOWN_GAP) + 1 for size in (height, width))
+    iy, ix = (part.ravel() for part in np.indices((rows, cols)))
+    top_x, top_y, across, both, up, high = _hills(ix, iy)
+    # Its top lies where its outline wanders to from the top found, so each step takes off what
+    # the last one still wandered past it.
+    x, y = top_x, top_y
+    for _ in range(TOP_STEPS):
+        wx, wy = _wandered(x, y)
+        x, y = x + top_x - wx, y + top_y - wy
+    return x, y, np.sqrt(up / (across * up - both * both / 4)), np.cbrt(high) * _run(x, y)
+
+
+def _wandered(x: Floats, y: Floats) -> tuple[Floats, Floats]:
+    """Where plane points lie to the hills of _downs, whose outlines wander."""
+    wx, wy = x, y
+    for size, far, seed in DOWN_WANDERS:
+        wx = wx + np.float32(far) * (noise(x, y, size, seed) - np.float32(0.5))
+        wy = wy + np.float32(far) * (noise(x, y, size, seed + 1) - np.float32(0.5))
+    return wx.astype(np.float32), wy.astype(np.float32)
+
+
+def _run(x: Floats, y: Floats) -> Floats:
+    """How much of their height hills have at plane points, in a run of high ones or of low ones."""
+    run = np.clip((noise(x, y, DOWN_RUNS[0], 33) - np.float32(0.3)) * np.float32(2.5), 0, 1)
+    return np.float32(DOWN_RUNS[1]) + np.float32(1 - DOWN_RUNS[1]) * run
 
 
 def _hills(ix: npt.NDArray[np.int64], iy: npt.NDArray[np.int64]) -> tuple[Floats, ...]:
