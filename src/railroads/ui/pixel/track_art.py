@@ -462,35 +462,49 @@ class _Cover:
 
 @dataclass(frozen=True)
 class BridgeCover:
-    """A flyover as the map draws it over the ground (TrackArt.bridge_cover): its solid shapes,
-    each as triangles with its colour, its lines, each with its colour and width, and the line
-    along the ground under it, for trains passing under it to be drawn under it."""
+    """Where a flyover stands over the ground on the map (TrackArt.bridge_cover): the shapes it is
+    drawn in, each as corners of four-sided ones, a row each, the line along the ground under its
+    middle and how far out from that its deck reaches, for what the map shows there to be drawn
+    again over trains passing under it."""
 
-    triangles: tuple[tuple[Path, RGB], ...]
-    lines: tuple[tuple[Path, RGB, float], ...]
+    shapes: FloatArray
     ground: Path
+    half: float
 
 
 class _Solid:
-    """Keeps what bridge art paints solid over the ground: its shapes as triangles and its
-    lines, not the see-through shadows it casts nor what stands on the ground in the PIER
-    layer (_Parts.draw), which a train passing beside it may stand in front of."""
+    """Keeps where bridge art paints solid over the ground, as corners of four-sided shapes, not
+    the see-through shadows it casts nor what stands on the ground in the PIER layer
+    (_Parts.draw), which a train passing beside it may stand in front of."""
 
     def __init__(self) -> None:
-        self.triangles: list[tuple[Path, RGB]] = []
-        self.lines: list[tuple[Path, RGB, float]] = []
+        self.shapes: list[tuple[Point, Point, Point, Point]] = []
 
     def polygon(
         self, xy: Sequence[Point], fill: float | tuple[int, ...] | None = None, **_: object
     ) -> None:
-        if isinstance(fill, tuple) and fill[3] == 255:
-            self.triangles.append((_triangles(xy), (fill[0], fill[1], fill[2])))
+        if not isinstance(fill, tuple) or fill[3] < 255:
+            return
+        points = list(xy)
+        if isinstance(xy, _Strip):
+            half = len(points) // 2
+            sides = zip(points[:half], points[half:][::-1], strict=True)
+            self.shapes += [(a, c, d, b) for (a, b), (c, d) in itertools.pairwise(sides)]
+            return
+        for k in range(1, len(points) - 1, 2):
+            one, two, three = points[0], points[k], points[k + 1]
+            self.shapes.append((one, two, three, points[min(k + 2, len(points) - 1)]))
 
     def line(
         self, xy: Sequence[Point], fill: tuple[int, ...] | None = None, width: int = 0, **_: object
     ) -> None:
-        if fill is not None and fill[3] == 255:
-            self.lines.append((list(xy), (fill[0], fill[1], fill[2]), float(width)))
+        if fill is None or fill[3] < 255:
+            return
+        corners = [(x, y) for x, y, _ in _wide_line(xy, width, False)]
+        self.shapes += [
+            (corners[k], corners[k + 1], corners[k + 2], corners[k + 5])
+            for k in range(0, len(corners), 6)
+        ]
 
 
 class _Nothing:
@@ -1496,7 +1510,9 @@ class TrackArt:
                 for bridge, *along in self._ramps(each, lanes, lifts, under):
                     _build_ramp(parts, _Deck(*along, cell, wide, s), bridge, railed)
         parts.draw(paint, FAR, TOP)
-        if isinstance(paint, _Recorder):
+        if isinstance(paint, _Solid):
+            self._wire(paint, self._railed(ground, beds, s), cell, wide, s, smoothing)
+        elif isinstance(paint, _Recorder):
             self._lay_ribbons(paint, parts, drawn, ground, beds, cell, wide, s, smoothing)
         else:
             self._lay_flat(paint, parts, drawn, ground, beds, cell, wide, s, smoothing)
@@ -1532,30 +1548,14 @@ class TrackArt:
                 self._lay_islands(paint, each, line, self._bedded(each, lifts, s), cell, s)
         for layer in RAIL_LAYERS:
             paint.ribbons([block for each in ribbons for block in getattr(each, layer)], origin)
-        railed = [
-            (each, run[0], run[2:], run[1])
-            for each, line, lanes, lifts in ground
-            if each.piece.rails
-            for run in [
-                self._as_far(
-                    each,
-                    line,
-                    self._bedded(each, lifts, s) if id(each) in beds else lifts,
-                    *lanes,
-                )
-            ]
-        ]
+        railed = self._railed(ground, beds, s)
         self._stand_stops(paint, railed, wide)
         parts.draw(paint.near, FRONT, FRONT)
         for each, line, lanes, lifts in drawn:
             if each.piece.bed == TrackBed.TUNNEL:
                 for portal in self._portals(each, line, lanes, lifts, cell):
                     _lay_portal(paint, portal, s)
-        for each, line, lanes, lifts in railed:
-            if each.piece.electric:
-                stops = self.wire_stops(each.piece)
-                wires = (paint, line, lanes, lifts, (cell, wide), s, smoothing, stops)
-                self._hang_wires(*wires, each.platform, self._stopped(each))
+        self._wire(paint, railed, cell, wide, s, smoothing)
 
     def _lay_flat(
         self,
@@ -1622,7 +1622,7 @@ class TrackArt:
                 for rung in track_ribbons.rungs(lane, plan):
                     paint.polygon(placed(rung), fill=(*track_ribbons.FLAT_SLEEPER, 255))
         head = max(
-            1 if isinstance(paint, _Solid) else smoothing,
+            smoothing,
             round(shape.rail_head * track_ribbons.METRE * cell * factor),
         )
         foot = max(head + 1, round(shape.rail_foot * track_ribbons.METRE * cell * factor))
@@ -1644,7 +1644,23 @@ class TrackArt:
                         width=head,
                         joint="curve",
                     )
-        railed = [
+        railed = self._railed(ground, beds, s)
+        self._stand_stops(paint, railed, wide)
+        parts.draw(paint, FRONT, FRONT)
+        for each, line, lanes, lifts in drawn:
+            if each.piece.bed == TrackBed.TUNNEL:
+                for portal in self._portals(each, line, lanes, lifts, cell):
+                    _lay_portal(paint, portal, s)
+        self._wire(paint, railed, cell, wide, s, smoothing)
+
+    def _railed(
+        self,
+        ground: list[tuple[_Laid, Path, list[Path], list[float]]],
+        beds: dict[int, tuple[list[Path], list[float], list[float]] | None],
+        s: int,
+    ) -> list[tuple[_Laid, Path, list[Path], list[float]]]:
+        """The pieces with rails, each with its line, lanes and lifts as far as its rails run."""
+        return [
             (each, run[0], run[2:], run[1])
             for each, line, lanes, lifts in ground
             if each.piece.rails
@@ -1657,12 +1673,16 @@ class TrackArt:
                 )
             ]
         ]
-        self._stand_stops(paint, railed, wide)
-        parts.draw(paint, FRONT, FRONT)
-        for each, line, lanes, lifts in drawn:
-            if each.piece.bed == TrackBed.TUNNEL:
-                for portal in self._portals(each, line, lanes, lifts, cell):
-                    _lay_portal(paint, portal, s)
+
+    def _wire(
+        self,
+        paint: Paint,
+        railed: list[tuple[_Laid, Path, list[Path], list[float]]],
+        cell: float,
+        wide: float,
+        s: int,
+        smoothing: int,
+    ) -> None:
         for each, line, lanes, lifts in railed:
             if each.piece.electric:
                 stops = self.wire_stops(each.piece)
@@ -2319,11 +2339,11 @@ class TrackArt:
         return GuidewayCover(strips, grooves, groove, ground, tuple(legs), tuple(ends.strips))
 
     def bridge_cover(self, piece: Track, s: float, density: float = 1.0) -> BridgeCover:
-        """A flyover as the map draws it, `s` points to an art pixel from the art origin,
-        `density` screen pixels to a point: what of it stands high over the ground, its deck
-        and the track on it, without the piers standing on the ground and its shadow, and the
-        line along the ground under it and the track running on from it, for trains passing
-        under it to be drawn under it (railroads.ui.pixel.train_layer)."""
+        """Where a flyover lies on the map, `s` points to an art pixel from the art origin,
+        `density` screen pixels to a point: what of it stands high over the ground, its deck and
+        what stands on it, without the piers standing on the ground and its shadow, and the line
+        along the ground under it and the track running on from it, for trains passing under it
+        to be drawn under it (railroads.ui.pixel.train_layer)."""
         laid = self._laid(piece)
         ground = []
         ramps = [other for point in piece.ends for other in self._joined_at(piece, point)]
@@ -2333,8 +2353,9 @@ class TrackArt:
             ground += [(x * s, (y - lift) * s) for x, y, lift in zip(xs, ys, lifts, strict=True)]
         solid = _Solid()
         nothing = _Nothing()
-        self._lay_out(solid, nothing, nothing, [laid], 0, 0, s, 1 / density, True, True, True)  # type: ignore[arg-type]
-        return BridgeCover(tuple(solid.triangles), tuple(solid.lines), ground)
+        self._lay_out(solid, nothing, nothing, [laid], 0, 0, s, 1 / density, True, Layer.GROUND)  # type: ignore[arg-type]
+        half = BRIDGE_WIDTH / 2 * widened(s * density) + track_spread(piece)
+        return BridgeCover(np.array(solid.shapes), ground, half * PIXEL_CELL_WIDTH * s)
 
     def rise_at(self, piece: Track, share: float) -> float:
         """How many art pixels over the ground a piece's track runs `share` of the way along it

@@ -869,11 +869,12 @@ class MapView:
         if self.camera.pixel_scale:
             signals = self._signal_layer()
             signals.draw(draw_list, self.railway, self.camera, center, near=False)
-            near_sides = self.pixel_layer().draw_near_sides
+            pixels = self.pixel_layer()
             if self.railway.trains:
-                self._train_layer().draw(draw_list, self.railway, self.camera, center, near_sides)
+                over = pixels.draw_near_sides, pixels.draw_again
+                self._train_layer().draw(draw_list, self.railway, self.camera, center, *over)
             else:
-                near_sides(draw_list)
+                pixels.draw_near_sides(draw_list)
             signals.draw(draw_list, self.railway, self.camera, center, near=True)
         else:
             draw_track(draw_list, self.constructions, self.camera, center)

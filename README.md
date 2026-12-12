@@ -357,9 +357,9 @@ fine as the screen (`railroads.ui.pixel.trains.FinePainter`).
     crosses other track its sleepers stop at the other's. Beside a bridge it climbs on a ramp on
     supports like the bridge's, and what stands on a bridge's near side, its railing, parapet or
     truss, comes as a picture of its own laid over the trains crossing it
-    (`PixelLayer.draw_near_sides`); nothing grows where raised track would hide it. It is drawn
-    finer than shown and
-    averaged down, so its edges are smooth. It lies in the ground's picture, so trees and
+    (`PixelLayer.draw_near_sides`). Over trains passing under a flyover what the map shows of it
+    is drawn again, cut to its shape (`PixelLayer.draw_again`). Nothing grows where raised track
+    would hide it. It is drawn finer than shown and averaged down, so its edges are smooth. It lies in the ground's picture, so trees and
     buildings stand over it. Buildings near it stand where
     they hide as little of it as they can without leaving their cell; one too tall for that, such
     as a skyscraper right before it, hides it and the trains behind (`before_trains`). The fences

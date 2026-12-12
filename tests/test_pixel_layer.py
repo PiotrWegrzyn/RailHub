@@ -424,6 +424,16 @@ class Drawn:
 
     def __init__(self) -> None:
         self.images: list[tuple] = []
+        self.quads: list[tuple] = []
+
+    def add_image_quad(self, _: object, *corners: list[float]) -> None:
+        self.quads.append(corners)
+
+    def push_clip_rect(self, *_: object) -> None:
+        pass
+
+    def pop_clip_rect(self) -> None:
+        pass
 
     def add_image(self, _: object, low: tuple, high: tuple) -> None:
         self.images.append((low, high))
@@ -455,3 +465,19 @@ def test_a_texture_takes_as_much_more_room_as_its_near_sides_cover() -> None:
     sizes = [taken(texture, 8, 8) for texture in (plain, bridged)]  # type: ignore[arg-type]
 
     assert sizes == [256, 320]
+
+
+def test_what_the_map_shows_is_drawn_again_from_the_chunk_lying_under_it() -> None:
+    world, *_ = world_over_mountains()
+    layer = PixelLayer(world, threads=False)
+    layer._shown = [
+        (FakeTexture(), ((100.0, 200.0), (300.0, 400.0))),
+        (FakeTexture(), ((300.0, 200.0), (500.0, 400.0))),
+    ]
+    shape = [[150.0, 250.0], [200.0, 250.0], [200.0, 300.0], [150.0, 300.0]]
+    again = Drawn()
+
+    layer.draw_again(again, np.array([shape]))  # type: ignore[arg-type]
+
+    shares = [[0.25, 0.25], [0.5, 0.25], [0.5, 0.5], [0.25, 0.5]]
+    assert again.quads == [(*shape, *shares)]
