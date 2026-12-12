@@ -238,7 +238,7 @@ void main() {
     if (made >= @BED@) {
         ivec2 last = textureSize(under, 0) - 1;
         vec3 below = texelFetch(under, clamp(ivec2(at * to_under), ivec2(0), last), 0).rgb;
-        colour = track(made, painted.xy, art, seed, at / shown, below);
+        colour = track(made, painted.xy, painted.z > 0.5, art, seed, at / shown, below);
         return;
     }
     float side = abs(across);
