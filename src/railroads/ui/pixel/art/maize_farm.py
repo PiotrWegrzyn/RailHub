@@ -1,0 +1,684 @@
+"""The maize farmstead of the Corn Belt, built like a model on a layout and measured in metres by
+the house (parts.METRE), standing at the back of its field (railroads.ui.building_spots): a
+two-storey yellow clapboard farmhouse with a porch and a Gothic cross gable, a long slatted corn
+crib on piers full of golden cobs, a round crib heaped over its top with cobs, a windmill pump over
+its stock tank and a red wagon heaped with cobs. Over one maize field in EASTER_EGG_ODDS
+(railroads.ui.building_spots) a flying saucer hovers."""
+
+import itertools
+import math
+import random
+
+from railroads.ui.pixel.art import grounds
+from railroads.ui.pixel.art.estates import _end_on_roof
+from railroads.ui.pixel.art.farms import _laid
+from railroads.ui.pixel.art.homes import (
+    SHADED,
+    Face,
+    Frame,
+    Roof,
+    Slope,
+    Wall,
+    _boarding,
+    _caps,
+    _casement,
+    _gutter,
+    _hall,
+    _ledge,
+    _pane,
+    _rod,
+    _roof_plane,
+    _shadow,
+    _strip,
+    _verge_shadow,
+)
+from railroads.ui.pixel.art.homes import _band as _fascia
+from railroads.ui.pixel.art.homes import _door as _front_door
+from railroads.ui.pixel.art.homes import _stack as _chimney_stack
+from railroads.ui.pixel.art.painter import BRICK, RGB, WINDOW, Painter, Point, Sprite, shade
+from railroads.ui.pixel.art.parts import METRE, _bar, _turned
+from railroads.ui.pixel.art.yards import (
+    LEFT_WING,
+    RIGHT_WING,
+    SITE,
+    by_left,
+    by_right,
+    clear_of,
+    left_wing,
+    right_wing,
+    standing,
+    yard,
+)
+
+M = METRE
+
+# The ground of the maize farmstead in metres: `u` along the lit walls, `v` back along the shaded
+# ones, its spot at the back of the field at (0, 0).
+
+# The farmhouse is as yellow as its maize under shakes of honey-coloured cedar, with the green of
+# the husks on its porch and shutters.
+CLAPBOARD: RGB = (246, 204, 84)
+WHITE_TRIM: RGB = (248, 246, 238)
+SHUTTER: RGB = (58, 96, 58)
+SHINGLE: RGB = (206, 156, 80)
+PORCH_ROOF: RGB = (96, 134, 66)
+PORCH_DECK: RGB = (150, 150, 140)
+FOUNDATION: RGB = (150, 92, 70)
+COB: RGB = (232, 176, 44)
+LATH: RGB = (140, 120, 96)
+CRIB_LATH: RGB = (236, 226, 196)
+HUSK: RGB = (190, 200, 120)
+SILK: RGB = (150, 92, 50)
+GALVANISED: RGB = (168, 172, 176)
+STOCK_WATER: RGB = (92, 124, 140)
+WAGON_RED: RGB = (156, 60, 44)
+WHEEL_OCHRE: RGB = (204, 152, 64)
+FURROW: RGB = (128, 104, 70)
+BURLAP: RGB = (196, 170, 120)
+CAST_SHADE: RGB = (24, 22, 30)
+BLACK: RGB = (0, 0, 0)
+
+
+def _cast_shadow(
+    p: Painter, site: Frame, ground: tuple[float, float, float, float], high: float, k: float = 0.22
+) -> None:
+    """The shadow a block `high` metres tall on `ground` (u0, u1, v0, v1) casts over the ground
+    away from the light, to the right."""
+    u0, u1, v0, v1 = ground
+    d = high * k
+    a = site.at
+    p.glaze(
+        [a(u0, v0), a(u1, v0), a(u1 + d, v0 + d), a(u1 + d, v1 + d), a(u0 + d, v1 + d), a(u0, v1)],
+        CAST_SHADE,
+        0.28,
+    )
+
+
+def _gothic_window(p: Painter, face: Face, s: float, z0: float, z1: float, wide: float) -> None:
+    """A pointed Gothic window `wide` across at `s` along a wall, from `z0` up to its point at
+    `z1`: a white frame, dark glass with the sky in its top, a mullion and a transom."""
+    a = face.at
+    h = wide / 2
+    spring = z1 - wide * 0.75
+
+    def outline(grow: float) -> list[Point]:
+        return [
+            a(s - h - grow, z0 - grow),
+            a(s + h + grow, z0 - grow),
+            a(s + h + grow, spring),
+            a(s, z1 + grow),
+            a(s - h - grow, spring),
+        ]
+
+    p.polygon(outline(0.12), face.tone(WHITE_TRIM))
+    p.polygon(outline(-0.06), face.tone(WINDOW))
+    p.polygon(
+        [a(s - h + 0.06, spring), a(s, z1 - 0.06), a(s, spring - 0.3)],
+        face.tone(shade(WINDOW, 1.55)),
+    )
+    _rod(p, face, (s, z0), (s, z1 - 0.1), 0.06, WHITE_TRIM)
+    _rod(p, face, (s - h, spring - 0.25), (s + h, spring - 0.25), 0.05, WHITE_TRIM)
+    _ledge(p, face, s - h - 0.1, s + h + 0.1, z0, 0.12, 0.07, WHITE_TRIM)
+
+
+def _corn_belt_house(p: Painter, site: Frame, u: float, v: float, rng: random.Random) -> None:
+    """A Corn Belt farmhouse 9.5 by 6 m with its left corner at (u, v): two storeys of straw
+    clapboard on a brick foundation, white corner boards, sash windows with green shutters, a
+    gable roof of grey shingles with a steep cross gable over the door holding a pointed Gothic
+    window, a brick stack inside each gable and a porch along its front on white posts, under a
+    green tin roof."""
+    f = site.moved(u, v)
+    long, deep, high, rise = 9.5, 6.0, 5.6, 3.0
+    floor = 0.75
+    door = long / 2
+    _cast_shadow(p, site, (u, u + long, v, v + deep), high + rise * 0.6)
+    lit, side = _hall(p, f, (0, long, 0, deep), 0, high, CLAPBOARD)
+    for face, width in ((lit, long), (side, deep)):
+        _boarding(p, Wall(face, width, high), floor, high, CLAPBOARD, rng)
+        _pane(p, face, 0, width, 0, floor, FOUNDATION)
+        for course in (0.25, 0.5):
+            _rod(p, face, (0, course), (width, course), 0.03, shade(FOUNDATION, 0.8))
+        _ledge(p, face, 0, width, floor, 0.06, 0.08, WHITE_TRIM)
+        for s0, s1 in ((0, 0.2), (width - 0.2, width)):
+            _pane(p, face, s0, s1, floor, high, WHITE_TRIM)
+        _pane(p, face, 0, width, high - 0.3, high, WHITE_TRIM)
+    sash = {"bars": "sash", "shutters": SHUTTER}
+    for s in (1.2, 3.0, door, long - 3.0, long - 1.2):
+        if s != door:
+            _casement(p, lit, s, 1.35, 2.95, 0.8, CLAPBOARD, WHITE_TRIM, **sash)
+        _casement(p, lit, s, 3.65, 5.0, 0.8, CLAPBOARD, WHITE_TRIM, **sash)
+    _front_door(p, lit, door, 1.0, floor, 2.25, CLAPBOARD, (96, 62, 44), WHITE_TRIM, glazed=True)
+    for s in (1.6, deep - 1.6):
+        _casement(p, side, s, 1.35, 2.95, 0.8, CLAPBOARD, WHITE_TRIM, **sash)
+        _casement(p, side, s, 3.65, 5.0, 0.8, CLAPBOARD, WHITE_TRIM, **sash)
+    eave, verge, lift = 0.4, 0.3, 0.2
+    k = (rise - lift) / (deep / 2)
+    ze, zt = high + lift - eave * k, high + rise
+    _shadow(p, lit, 0, long, ze - 0.35, high, 0.26)
+    run, reach = long + 2 * verge, deep / 2 + eave
+    ridge = ((0, reach), (run, reach))
+    front = Slope((-verge, -eave, ze), (1, 0), (0, 1), k, run, ridge)
+    back = Slope((long + verge, deep + eave, ze), (-1, 0), (0, -1), k, run, ridge)
+    end = Face(f, long, 0, False)
+    _roof_plane(p, f, back, shade(SHINGLE, 0.62), "slate", rng)
+    p.polygon(
+        [end.at(0, high - 0.1), end.at(deep, high - 0.1), end.at(deep / 2, zt)],
+        end.tone(CLAPBOARD),
+    )
+    gable = Wall(end, deep, high, zt)
+    _boarding(p, gable, high, zt, CLAPBOARD, rng)
+    _casement(p, end, deep / 2, 6.15, 7.1, 0.7, CLAPBOARD, WHITE_TRIM, bars="sash")
+    _verge_shadow(p, gable)
+    _strip(p, f, back, 0, verge, shade(SHINGLE, 0.62))
+    _roof_plane(p, f, front, SHINGLE, "slate", rng)
+    _caps(p, f, front, SHINGLE)
+    roof = Roof((front, back))
+    for u0 in (0.6, long - 1.3):
+        _chimney_stack(p, f, roof, (u0, u0 + 0.7, deep / 2 - 0.3, deep / 2 + 0.4), zt + 0.9, BRICK)
+    _cross_gable(p, f, door, 1.45, high, 2.9, (k, ze, eave), rng)
+    verge_line = [
+        (long + verge, -eave, ze),
+        (long + verge, deep / 2, zt),
+        (long + verge, deep + eave, ze),
+    ]
+    _fascia(p, f, verge_line, 0.22, shade(WHITE_TRIM, SHADED))
+    _gutter(p, f, front, WHITE_TRIM, 1)
+    _house_porch(p, f, lit, long, door, floor, rng)
+
+
+def _cross_gable(
+    p: Painter,
+    f: Frame,
+    s: float,
+    half: float,
+    high: float,
+    rise: float,
+    roof: tuple[float, float, float],
+    rng: random.Random,
+) -> None:
+    """A steep gable `half` wide either side of `s` rising `rise` over the eaves out of the
+    front of a roof of pitch, eave height and overhang `roof`, its face flush with the lit wall
+    under it, clapboarded, with a pointed window, white bargeboards and a finial; its far plane
+    faces away and does not show."""
+    k, ze, eave = roof
+    top = high + rise
+    meet = (top - ze) / k - eave
+    a = f.at
+    over, out = 0.3, 0.25
+    face = Face(f, s - half, 0, True)
+    p.polygon(
+        [face.at(0, high - 0.3), face.at(2 * half, high - 0.3), face.at(half, top)], CLAPBOARD
+    )
+    gable = Wall(face, 2 * half, high - 0.3, top)
+    _boarding(p, gable, high - 0.3, top, CLAPBOARD, rng)
+    _gothic_window(p, face, half, high + 0.2, top - 0.5, 0.62)
+    _verge_shadow(p, gable)
+    apex, back = a(s, -eave - out, top + 0.15), a(s, meet, top + 0.15)
+    p.polygon(
+        [a(s + half + over, -eave, ze), apex, back], shade(SHINGLE, 0.86), shade(SHINGLE, 0.6)
+    )
+    _bar(p, apex, back, 0.18 * M, shade(SHINGLE, 1.2))
+    for end in (s - half - over, s + half + over):
+        _bar(p, a(end, -eave - 0.05, ze), apex, 0.2 * M, WHITE_TRIM)
+    _bar(p, apex, (apex[0], apex[1] - 0.8 * M), 0.1 * M, WHITE_TRIM)
+
+
+def _house_porch(
+    p: Painter, f: Frame, face: Face, long: float, door: float, floor: float, rng: random.Random
+) -> None:
+    """A porch along a farmhouse's lit wall `long` metres: a deck of grey boards over white
+    lattice in the shade of its roof, steps up to the door at `door`, turned white posts with a
+    railing of balusters between them and a lean-to roof of green tin with a white frieze."""
+    s0, s1, out, eave = 0.3, long - 0.3, 2.2, 2.95
+    lattice = shade(WHITE_TRIM, 0.9)
+    lit, side = _hall(p, f, face.jut(s0, s1, out), 0, floor, lattice, PORCH_DECK)
+    at = face.at
+    for board in range(1, 8):
+        o = out * board / 8
+        _bar(p, at(s0, floor, o), at(s1, floor, o), 0.03 * M, shade(PORCH_DECK, 0.85))
+    p.glaze(
+        [at(s0, floor), at(s1, floor), at(s1, eave + 0.45), at(s0, eave + 0.45)], CAST_SHADE, 0.3
+    )
+    p.glaze(
+        [at(s0, floor), at(s1, floor), at(s1, floor, out * 0.7), at(s0, floor, out * 0.7)],
+        CAST_SHADE,
+        0.2,
+    )
+    for skirt, length in ((lit, s1 - s0), (side, out)):
+        x = 0.15
+        while x < length - 0.1:
+            _rod(p, skirt, (x, 0.05), (x + 0.5, floor - 0.08), 0.04, shade(lattice, 0.7))
+            _rod(p, skirt, (x + 0.5, 0.05), (x, floor - 0.08), 0.04, shade(lattice, 0.7))
+            x += 0.5
+    u0, u1, _, _ = face.jut(door - 0.75, door + 0.75, 0)
+    for step in range(3):
+        reach = out + 0.3 * (3 - step)
+        ground = (u0, u1, -reach, -out + 0.02)
+        _hall(p, f, ground, 0, floor * (step + 1) / 3, shade(PORCH_DECK, 0.85), PORCH_DECK)
+    posts = [s0 + 0.12, door - 2.3, door - 0.85, door + 0.85, door + 2.3, s1 - 0.12]
+    rail, o = floor + 0.85, out - 0.12
+    for left, right in itertools.pairwise(posts):
+        if left < door < right:
+            continue
+        x = left + 0.17
+        while x < right - 0.1:
+            _rod(p, face, (x, floor), (x, rail), 0.05, WHITE_TRIM, o)
+            x += 0.17
+        _rod(p, face, (left, rail), (right, rail), 0.09, WHITE_TRIM, o)
+        _rod(p, face, (left, floor + 0.1), (right, floor + 0.1), 0.06, WHITE_TRIM, o)
+    for x in posts:
+        _rod(p, face, (x, floor), (x, eave), 0.15, WHITE_TRIM, o)
+        _rod(p, face, (x, floor), (x, floor + 0.25), 0.22, WHITE_TRIM, o)
+        _rod(p, face, (x, eave - 0.35), (x, eave - 0.2), 0.22, WHITE_TRIM, o)
+    run, reach = s1 - s0 + 0.3, out + 0.25
+    lean = Slope(
+        (s0 - 0.15, -reach, eave), (1, 0), (0, 1), 0.45 / reach, run, ((0, reach), (run, reach))
+    )
+    _roof_plane(p, f, lean, shade(PORCH_ROOF, 1.08), "seam", rng)
+    _fascia(p, f, [lean.spot(0, 0), lean.spot(lean.length, 0)], 0.22, WHITE_TRIM)
+    end = s1 + 0.15
+    p.polygon(
+        [
+            at(end, eave + 0.45),
+            at(end, eave, reach),
+            at(end, eave - 0.22, reach),
+            at(end, eave + 0.25),
+        ],
+        shade(WHITE_TRIM, SHADED),
+    )
+
+
+def _cob_heap(
+    p: Painter, x: float, y: float, wide: float, tall: float, rng: random.Random, deep: float = 0.5
+) -> None:
+    """A heap of golden cobs on (x, y) on the screen, `wide` metres across, `deep` times as deep
+    back and `tall` high: a mound lit on the left, every cob a short gold stroke laid on it from
+    the back of the heap to its front, a pale stalk end showing here and there."""
+    rx, ry = wide / 2 * M, wide / 2 * deep * M
+
+    def lift(r: float) -> float:
+        return tall * M * (1 - r**1.6) ** 0.8
+
+    rim = [
+        (x + rx * math.cos(t), y + ry * math.sin(t)) for t in (math.pi * k / 12 for k in range(13))
+    ]
+    crown = [
+        (x + rx * 0.75 * math.cos(t), y + ry * 0.75 * math.sin(t) - lift(0.75))
+        for t in (math.pi + math.pi * k / 8 for k in range(9))
+    ]
+    p.polygon([*rim, (x - rx, y), *crown[::-1], (x + rx, y)], shade(COB, 0.86))
+    cobs = []
+    for _ in range(int(wide * wide * deep * (1 + tall) * 42)):
+        r, t = rng.uniform(0, 1) ** 0.55, rng.uniform(0, 2 * math.pi)
+        cobs.append((math.sin(t) * r, r, t))
+    for _, r, t in sorted(cobs):
+        cx, cy = x + rx * r * math.cos(t), y + ry * r * math.sin(t) - lift(r)
+        light = 1 - 0.22 * r**0.6 * math.cos(t) + 0.1 * (1 - r)
+        turn = rng.uniform(0, math.pi)
+        dx, dy = math.cos(turn) * 0.11 * M, math.sin(turn) * 0.055 * M
+        tone = light * rng.choice((0.8, 0.92, 1.0, 1.06, 1.12))
+        _bar(p, (cx - dx, cy - dy), (cx + dx, cy + dy), 0.075 * M, shade(COB, tone))
+        if rng.random() < 0.12:
+            r0 = 0.03 * M
+            p.blob(cx + dx - r0, cy + dy - r0, cx + dx + r0, cy + dy + r0, (214, 196, 150))
+
+
+def _long_crib(
+    p: Painter, f: Frame, u: float, v: float, rng: random.Random, turn: float = 0.0
+) -> None:
+    """A corn crib 2.8 by 10.5 m on brick piers, golden cobs heaped to its eaves behind walls of
+    upright laths the wind blows through, under a long roof of cedar shakes with a cupola to let the
+    damp out."""
+    long, deep, lift, high = 2.8, 10.5, 0.6, 3.6
+    g = Frame(*f.at(u, v), f.turn + turn)
+    _cast_shadow(p, g, (0, long, 0, deep), high + 1.6)
+    for s in (0.3, 2.8, 5.3, 7.8, 10.2):
+        x, y = g.at(long - 0.2, s)
+        p.rect(x - 0.2 * M, y - (lift + 0.1) * M, x + 0.2 * M, y, shade(BRICK, 0.8))
+    for s in (0.25, long - 0.25):
+        x, y = g.at(s, 0.1)
+        p.rect(x - 0.2 * M, y - (lift + 0.1) * M, x + 0.2 * M, y, BRICK)
+    gable, front = _hall(p, g, (0, long, 0, deep), lift, high, shade(COB, 0.72))
+    for face, width in ((gable, long), (front, deep)):
+        for _ in range(int(width * 62)):
+            s, z = rng.uniform(0.08, width - 0.08), rng.uniform(lift + 0.05, high - 0.05)
+            x, y = face.at(s, z)
+            across, down = rng.uniform(0.1, 0.16) * M, rng.uniform(0.06, 0.1) * M
+            tone = face.tone(shade(COB, rng.uniform(0.82, 1.22)))
+            p.blob(x - across, y - down, x + across, y + down, tone)
+        many = round(width / 0.42)
+        for n in range(many + 1):
+            s = min(max(width * n / many, 0.05), width - 0.05)
+            _rod(p, face, (s, lift), (s, high), 0.075, CRIB_LATH, 0.05)
+        for z in (lift + 0.08, (lift + high) / 2, high - 0.08):
+            _rod(p, face, (0, z), (width, z), 0.13, shade(CRIB_LATH, 0.9), 0.08)
+    rise = 1.5
+    _end_on_roof(
+        p,
+        g,
+        long,
+        deep,
+        high,
+        rise,
+        SHINGLE,
+        "plain",
+        CLAPBOARD,
+        rng,
+        eave=0.45,
+        verge=0.4,
+        board=WHITE_TRIM,
+    )
+    cupola = g.moved(long / 2 - 0.4, deep / 2 - 0.5)
+    lit, side = _hall(p, cupola, (0, 0.8, 0, 1.0), high + rise - 0.3, high + rise + 0.7, CLAPBOARD)
+    for face, width in ((lit, 0.8), (side, 1.0)):
+        for z in (0.1, 0.35, 0.6):
+            level = high + rise + z
+            _rod(p, face, (0.1, level), (width - 0.1, level), 0.1, shade(CLAPBOARD, 0.6))
+    top = high + rise + 0.7
+    peak = cupola.at(0.4, 0.5, top + 0.7)
+    corners = [cupola.at(*at, top) for at in ((-0.15, -0.15), (0.95, -0.15), (0.95, 1.15))]
+    p.polygon([corners[0], corners[1], peak], SHINGLE)
+    p.polygon([corners[1], corners[2], peak], shade(SHINGLE, 0.76))
+
+
+def _round_crib(p: Painter, site: Frame, u: float, v: float, rng: random.Random) -> None:
+    """A round crib 4 m across standing at (u, v): a ring of weathered snow fence 2.4 m high
+    wired round three posts, golden cobs showing between its laths, heaped up over its top in a
+    mound of cobs."""
+    radius, high = 2.0, 2.4
+    x, y = site.at(u, v)
+    rx, ry = radius * M, radius * M / 2
+
+    def ring(z: float, t0: float = 0, turns: float = 1, steps: int = 16) -> list[Point]:
+        return [
+            (x + rx * math.cos(t), y + ry * math.sin(t) - z * M)
+            for t in (t0 + math.pi * turns * k / steps for k in range(steps + 1))
+        ]
+
+    shadow = [(px + 1.0 * M, py + 0.15 * M) for px, py in ring(0, 0, 2, 24)]
+    p.glaze(shadow, CAST_SHADE, 0.3)
+    p.polygon(ring(high, math.pi) + ring(0), shade(COB, 0.82))
+    for _ in range(320):
+        t, z = rng.uniform(0, math.pi), rng.uniform(0.05, high - 0.05)
+        cx, cy = x + rx * math.cos(t), y + ry * math.sin(t) - z * M
+        r = rng.uniform(0.06, 0.1) * M
+        light = (1.14 - 0.18 * (1 + math.cos(t))) * rng.choice((0.84, 0.94, 1.0, 1.1))
+        p.blob(cx - r, cy - r * 0.7, cx + r, cy + r * 0.7, shade(COB, light))
+    for k in range(20):
+        t = math.pi * (k + 0.5) / 20
+        cx, cy = x + rx * math.cos(t), y + ry * math.sin(t)
+        light = 1.05 - 0.175 * (1 + math.cos(t))
+        _bar(p, (cx, cy + 0.04 * M), (cx, cy - (high + 0.12) * M), 0.045 * M, shade(LATH, light))
+    for z in (0.3, high - 0.3):
+        hoop = ring(z)
+        for p0, p1 in itertools.pairwise(hoop):
+            _bar(p, p0, p1, 0.035 * M, (84, 82, 80))
+    for t in (0.15 * math.pi, 0.5 * math.pi, 0.85 * math.pi):
+        cx, cy = x + rx * math.cos(t), y + ry * math.sin(t)
+        post = shade((112, 92, 70), 1.05 - 0.15 * (1 + math.cos(t)))
+        _bar(p, (cx, cy + 0.05 * M), (cx, cy - (high + 0.2) * M), 0.1 * M, post)
+    _cob_heap(p, x, y - high * M, 2 * radius + 0.1, 1.4, rng)
+
+
+def _dropped_cobs(
+    p: Painter, site: Frame, spots: list[tuple[float, float]], rng: random.Random
+) -> None:
+    """A few cobs dropped on the ground round each of `spots` (u, v)."""
+    for u, v in spots:
+        for _ in range(5):
+            x, y = site.at(u + rng.uniform(-0.9, 0.9), v + rng.uniform(-0.6, 0.6))
+            turn = rng.uniform(0, math.pi)
+            dx, dy = math.cos(turn) * 0.1 * M, math.sin(turn) * 0.05 * M
+            tone = rng.choice((0.9, 1.05))
+            _bar(p, (x - dx, y - dy), (x + dx, y + dy), 0.07 * M, shade(COB, tone))
+
+
+def _wagon_wheel(p: Painter, site: Frame, u: float, v: float, radius: float, paint: RGB) -> None:
+    """A spoked wagon wheel `radius` metres standing along the lit walls at (u, v): a painted
+    felloe and twelve spokes in an iron tyre round a dark hub."""
+    a = site.at
+
+    def rim(r: float, t: float) -> Point:
+        return a(u + r * math.cos(t), v, radius + r * math.sin(t))
+
+    hub = a(u, v, radius)
+    for k in range(12):
+        _bar(p, hub, rim(radius * 0.9, 2 * math.pi * k / 12), 0.045 * M, shade(paint, 1.1))
+    for r, wide, colour in ((radius * 0.92, 0.09, paint), (radius, 0.06, (54, 52, 52))):
+        tyre = [rim(r, 2 * math.pi * k / 24) for k in range(25)]
+        for p0, p1 in itertools.pairwise(tyre):
+            _bar(p, p0, p1, wide * M, colour)
+    r0 = 0.11 * M
+    p.blob(hub[0] - r0, hub[1] - r0, hub[0] + r0, hub[1] + r0, (60, 58, 56))
+
+
+def _cob_wagon(p: Painter, site: Frame, u: float, v: float, rng: random.Random) -> None:
+    """A farm wagon 3.6 m long with its back left corner at (u, v): a red box of boards on four
+    spoked wheels painted ochre with iron tyres, heaped over its sides with golden cobs, its
+    tongue down on the ground."""
+    a = site.at
+    long, wide, floor, sides = 3.6, 1.5, 0.95, 0.6
+    _cast_shadow(p, site, (u, u + long, v, v + wide), 1.6)
+    wheels = ((u + 0.7, 0.55), (u + long - 0.6, 0.45))
+    for uu, r in wheels:
+        _wagon_wheel(p, site, uu, v + wide + 0.1, r, shade(WHEEL_OCHRE, 0.7))
+    _bar(p, a(u + 0.7, v + 0.2, 0.55), a(u + long - 0.6, v + 0.2, 0.45), 0.12 * M, (60, 50, 44))
+    f = Frame(*a(u, v))
+    lit, side = _hall(p, f, (0, long, 0, wide), floor, floor + sides, WAGON_RED, None)
+    for face, width in ((lit, long), (side, wide)):
+        for z in (floor + 0.2, floor + 0.4):
+            _rod(p, face, (0, z), (width, z), 0.03, shade(WAGON_RED, 0.72))
+        for s in (0.05, width - 0.05):
+            _rod(p, face, (s, floor), (s, floor + sides), 0.08, shade(WAGON_RED, 0.8))
+    top = floor + sides
+    load = [f.at(0, 0, top), f.at(long, 0, top), f.at(long, wide, top), f.at(0, wide, top)]
+    p.polygon(load, shade(COB, 0.8))
+    _cob_heap(p, *f.at(long / 2, wide / 2, top), 3.2, 0.7, rng, 0.38)
+    _bar(p, lit.at(0, top), lit.at(long, top), 0.07 * M, shade(WAGON_RED, 1.15))
+    _bar(p, side.at(0, top), side.at(wide, top), 0.07 * M, shade(WAGON_RED, 0.95))
+    for uu, r in wheels:
+        _wagon_wheel(p, site, uu, v - 0.1, r, WHEEL_OCHRE)
+    tongue = a(u + long, v + wide / 2, 0.55), a(u + long + 2.0, v + wide / 2 - 0.2, 0.05)
+    _bar(p, *tongue, 0.1 * M, (120, 92, 64))
+
+
+def _cart_ruts(p: Painter, site: Frame, points: list[tuple[float, float]]) -> None:
+    """A cart track over the ground through `points` (u, v): two dark ruts worn into it,
+    softened at their edges."""
+    a = site.at
+    blobs = []
+    for side in (-0.55, 0.55):
+        for (u0, v0), (u1, v1) in itertools.pairwise(points):
+            steps = max(1, round(math.hypot(u1 - u0, v1 - v0) / 0.3))
+            for i in range(steps + 1):
+                x, y = a(u0 + (u1 - u0) * i / steps, v0 + (v1 - v0) * i / steps + side)
+                blobs.append((x - 0.3 * M, y - 0.15 * M, x + 0.3 * M, y + 0.15 * M))
+    _laid(p, blobs, "mud", 0.45, 0.2)
+
+
+def _windpump(p: Painter, site: Frame, u: float, v: float) -> None:
+    """A windmill water pump on a lattice steel tower 9 m tall standing at (u, v): four legs
+    tapering up to its head, braced crosswise, a wheel of eighteen sheet-steel sails turned to
+    the wind with its tail vane behind, and the pump rod down its middle."""
+    a = site.at
+    base, head, tall = 1.2, 0.3, 9.0
+    corners = [(-1, -1), (1, -1), (1, 1), (-1, 1)]
+
+    def leg(i: int, z: float) -> Point:
+        su, sv = corners[i]
+        h = base + (head - base) * z / tall
+        return a(u + su * h, v + sv * h, z)
+
+    for i in (3, 2, 0, 1):
+        _bar(p, leg(i, 0), leg(i, tall), 0.12 * M, shade(GALVANISED, 0.9 if i in (0, 3) else 0.75))
+    for z0, z1 in ((0.3, 2.6), (2.6, 4.8), (4.8, 6.9), (6.9, 8.8)):
+        for i, j in ((0, 1), (1, 2)):
+            tone = shade(GALVANISED, 0.85 if i == 0 else 0.68)
+            _bar(p, leg(i, z0), leg(j, z1), 0.05 * M, tone)
+            _bar(p, leg(j, z0), leg(i, z1), 0.05 * M, tone)
+            _bar(p, leg(i, z1), leg(j, z1), 0.06 * M, tone)
+    _bar(p, a(u, v, 0.3), a(u, v, tall), 0.05 * M, (90, 88, 86))
+    hub = a(u + 0.3, v - 0.3, tall + 0.7)
+    _bar(p, a(u - 0.4, v + 0.4, tall + 0.7), a(u - 2.2, v + 2.0, tall + 0.75), 0.08 * M, GALVANISED)
+    vane = [
+        a(u - 1.5, v + 1.4, tall + 0.55),
+        a(u - 2.4, v + 2.2, tall + 0.4),
+        a(u - 2.4, v + 2.2, tall + 1.25),
+        a(u - 1.5, v + 1.4, tall + 0.95),
+    ]
+    p.polygon(vane, shade(GALVANISED, 1.05), shade(GALVANISED, 0.6))
+    _bar(p, a(u, v, tall), hub, 0.18 * M, (80, 80, 82))
+
+    def rim(r: float, t: float) -> Point:
+        return hub[0] + r * math.cos(t) * M * 0.7, hub[1] - r * (
+            math.sin(t) - 0.12 * math.cos(t)
+        ) * M
+
+    for k in range(18):
+        t = 2 * math.pi * (k + 0.5) / 18
+        sail = [rim(0.35, t - 0.12), rim(1.25, t - 0.15), rim(1.25, t + 0.1), rim(0.35, t + 0.08)]
+        p.polygon(sail, shade(GALVANISED, 1.15 if math.cos(t) < 0 else 0.92))
+    r0 = 0.15 * M
+    p.blob(hub[0] - r0, hub[1] - r0, hub[0] + r0, hub[1] + r0, (70, 70, 72))
+
+
+def _stock_tank(p: Painter, site: Frame, u: float, v: float, pump: tuple[float, float]) -> None:
+    """A round galvanised stock tank 2.2 m across standing at (u, v), full to its rim with
+    water, which a pipe brings from the pump at `pump` (u, v)."""
+    a = site.at
+    x, y = a(u, v)
+    radius, high = 1.1 * M, 0.7 * M
+    p.blob(x - radius, y - radius * 0.3, x + radius * 1.6, y + radius * 0.6, CAST_SHADE, 70)
+    _turned(p, x, y, [(0, radius), (high, radius)], GALVANISED, STOCK_WATER)
+    for z in (0.2 * M, 0.45 * M):
+        hoop = [
+            (x + radius * math.cos(t), y - z + radius / 2 * math.sin(t))
+            for t in (math.pi * k / 10 for k in range(11))
+        ]
+        for p0, p1 in itertools.pairwise(hoop):
+            _bar(p, p0, p1, 0.04 * M, shade(GALVANISED, 0.8))
+    p.blob(
+        x - radius * 0.6,
+        y - high - radius * 0.2,
+        x - radius * 0.1,
+        y - high,
+        shade(STOCK_WATER, 1.35),
+    )
+    _bar(p, a(*pump, 0.9), a(u + 0.4, v + 0.6, 0.85), 0.07 * M, (80, 80, 82))
+    _bar(p, a(*pump, 0.3), a(*pump, 1.0), 0.16 * M, (96, 96, 98))
+
+
+def _grain_sacks(p: Painter, site: Frame, spots: list[tuple[float, float]]) -> None:
+    """Burlap sacks of shelled maize standing at each of `spots` (u, v), tied off at their
+    necks."""
+    w, h = 0.36 * M, 0.95 * M
+    for u, v in sorted(spots, key=lambda spot: spot[0] - spot[1]):
+        x, y = site.at(u, v)
+        p.blob(x - w * 1.3, y - 0.12 * M, x + w * 1.6, y + 0.18 * M, CAST_SHADE, 70)
+        p.ellipse(x - w, y - h, x + w, y + 0.05 * M, BURLAP)
+        p.blob(x - w * 0.7, y - h * 0.9, x - w * 0.05, y - h * 0.3, shade(BURLAP, 1.1))
+        p.blob(x - w * 0.35, y - h - 0.12 * M, x + w * 0.35, y - h + 0.08 * M, shade(BURLAP, 0.85))
+
+
+def maize_field() -> Sprite:
+    """A maize farmstead of the Corn Belt at the head of its field, all of it as yellow as the
+    maize: along one edge the two-storey farmhouse of yellow clapboard with a porch and a Gothic
+    cross gable, and beyond it a round crib heaped over its top with cobs; along the other the long
+    crib full of them, and at its end a windmill pump over its stock tank; a red wagon heaped with
+    cobs in the yard with its track running off into the field, and sacks of shelled maize by the
+    porch steps."""
+    p = Painter(64, 50, (32, 34))
+    rng = random.Random(1205)
+    f = SITE
+    trodden = ((-3, 9.5), (3, 9.5), (5.5, 11.5), (3, 15.3), (-1, 15.3), (-4, 12.5))
+    grounds.lay_ground(p, f, [yard(x, y) for x, y in trodden], "earth", fray=0.7, seed=1205)
+    _cart_ruts(p, f, [yard(x, y) for x, y in ((0.5, 13.0), (1.2, 14.2), (2.2, 15.3))])
+    _corn_belt_house(p, standing(right_wing(6.0), RIGHT_WING), 0, 0, rng)
+    _round_crib(p, f, *by_right(13.6, 3.2), rng)
+    _long_crib(p, f, *left_wing(10.5, clear_of(6.0) + 1.5), rng, LEFT_WING)
+    _windpump(p, f, *by_left(22.4, 1.6))
+    _stock_tank(p, f, *by_left(22.6, 4.4), by_left(22.4, 1.6))
+    _grain_sacks(p, f, [by_right(a, i) for a, i in ((4.0, 9.2), (4.6, 9.5), (3.5, 9.6))])
+    _dropped_cobs(p, f, [by_left(a, i) for a, i in ((12.0, 5.0), (15.0, 5.6))], rng)
+    _cob_wagon(p, standing(yard(-1.5, 11.0), RIGHT_WING), 0, 0, rng)
+    return p.sprite()
+
+
+SAUCER_METAL: RGB = (194, 200, 210)
+SAUCER_UNDERSIDE: RGB = (98, 104, 118)
+SAUCER_GLASS: RGB = (104, 188, 208)
+SAUCER_BEAM: RGB = (204, 244, 255)
+SAUCER_LIGHTS: tuple[RGB, ...] = (
+    (255, 72, 58),
+    (255, 200, 64),
+    (96, 236, 112),
+    (84, 204, 255),
+    (240, 104, 232),
+)
+
+
+def _arc(
+    x: float, y: float, rx: float, ry: float, start: float, end: float, steps: int = 24
+) -> list[Point]:
+    """Points along an ellipse round (x, y) with radii `rx` and `ry`, from angle `start` to
+    `end` in radians, measured clockwise on the screen from the right."""
+    return [
+        (x + rx * math.cos(a), y + ry * math.sin(a))
+        for a in (start + (end - start) * i / steps for i in range(steps + 1))
+    ]
+
+
+def flying_saucer() -> Sprite:
+    """A flying saucer 26 m across hovering 9 m over the maize it pressed flat, standing on the
+    middle of the flattened disc: a lens of polished metal lit from the top left, darker on its
+    underside, a dark band round its rim set with coloured lights, a glass dome on top, and a
+    pale beam shining down from its belly onto a glow on the ground."""
+    p = Painter(32, 26, (16, 18))
+    r, rim = 13 * M, -10.4 * M
+    p.soft([(-10 * M, -4.6 * M, 10 * M, 4.6 * M)], SAUCER_BEAM, 0.5, 1.2)
+    beam = [(-3.6 * M, -9.2 * M), (3.6 * M, -9.2 * M), *_arc(0, 0, 9 * M, 4.2 * M, 0, math.pi)]
+    p.glaze(beam, SAUCER_BEAM, 0.2)
+    core = [(-1.8 * M, -9.2 * M), (1.8 * M, -9.2 * M), *_arc(0, 0, 5 * M, 2.3 * M, 0, math.pi)]
+    p.glaze(core, SAUCER_BEAM, 0.16)
+    belly = [(r, rim), *_arc(0, rim + 1.7 * M, 0.62 * r, 0.31 * r, 0, math.pi), (-r, rim)]
+    p.polygon(belly, SAUCER_UNDERSIDE)
+    p.glaze([(0, rim), *_arc(0, rim + 1.7 * M, 0.62 * r, 0.31 * r, 0, 0.5 * math.pi)], BLACK, 0.2)
+    p.blob(-2.8 * M, rim + 2.2 * M, 2.8 * M, rim + 3.4 * M, SAUCER_BEAM)
+    band = 0.7 * M
+    p.polygon(_arc(0, rim + band, r, r / 2, 0, 2 * math.pi, 48), shade(SAUCER_METAL, 0.5))
+    top_y, top_r = rim - 2.8 * M, 0.4 * r
+    steps = 7
+    for i in range(steps + 1):
+        t = i / steps
+        y = rim + (top_y - rim) * t
+        rr = r + (top_r - r) * t**0.6
+        tone = 0.8 + 0.42 * math.sin(t * math.pi * 0.8)
+        p.polygon(_arc(0, y, rr, rr / 2, 0, 2 * math.pi, 48), shade(SAUCER_METAL, tone * 0.72))
+        lit = _arc(-0.05 * rr, y - 0.01 * rr, 0.95 * rr, 0.47 * rr, 0, 2 * math.pi, 48)
+        p.polygon(lit, shade(SAUCER_METAL, tone))
+    lights = 9
+    for i in range(lights):
+        a = math.pi * (i + 0.5) / lights
+        x, y = 0.98 * r * math.cos(a), rim + band / 2 + 0.49 * r * math.sin(a)
+        colour = SAUCER_LIGHTS[i % len(SAUCER_LIGHTS)]
+        p.soft([(x - 1.2 * M, y - 1.2 * M, x + 1.2 * M, y + 1.2 * M)], colour, 0.5, 0.5)
+        p.blob(x - 0.55 * M, y - 0.55 * M, x + 0.55 * M, y + 0.55 * M, colour)
+        p.blob(x - 0.3 * M, y - 0.35 * M, x + 0.05 * M, y - 0.05 * M, shade(colour, 1.4))
+    dome_r, dome_h = 0.3 * r, 3.4 * M
+    dome = [
+        *_arc(0, top_y, dome_r, dome_r / 2, 0, math.pi),
+        *_arc(0, top_y, dome_r, dome_h, math.pi, 2 * math.pi),
+    ]
+    p.polygon(dome, SAUCER_GLASS)
+    p.glaze(
+        [
+            *_arc(0, top_y, dome_r, dome_h, 1.62 * math.pi, 2 * math.pi, 12),
+            *_arc(0, top_y, dome_r, dome_r / 2, 0, 0.4 * math.pi, 6),
+        ],
+        BLACK,
+        0.3,
+    )
+    p.blob(
+        -0.66 * dome_r, top_y - 0.8 * dome_h, -0.18 * dome_r, top_y - 0.42 * dome_h, (236, 252, 255)
+    )
+    return p.sprite()

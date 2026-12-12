@@ -1,11 +1,12 @@
 from collections.abc import Iterator
 
 import pytest
-from imgui_bundle import imgui  # noqa: TID251
+from screens import gui_context
 
 from builders import flat_map
 from railroads.sim import routes
-from railroads.sim.constructions import Building, BuildingKind, Constructions
+from railroads.sim.constructions import Building, BuildingKind, Constructions, Facility
+from railroads.sim.demolition import BulldozeFilter
 from railroads.sim.game import Game
 from railroads.ui import map_tools
 from railroads.ui.build_menu import Tool
@@ -14,10 +15,8 @@ from railroads.ui.map_view import MapView
 
 @pytest.fixture
 def context() -> Iterator[None]:
-    gui = imgui.create_context()
-    imgui.get_io().display_size = imgui.ImVec2(1280, 800)
-    yield
-    imgui.destroy_context(gui)
+    with gui_context(textures=False):
+        yield
 
 
 def laying_track() -> MapView:
@@ -52,6 +51,16 @@ def test_clicking_where_the_previewed_track_ends_lays_it_without_planning_again(
     assert previewed is not None
     assert len(planned) == 1
     assert all(piece in view.constructions.at(piece.cell) for piece in previewed.pieces)
+
+
+def test_laying_track_redraws_the_map_around_it(context: None) -> None:
+    view = laying_track()
+    world = view.pixel_layer().world
+    before = world.buildings_version
+
+    view.tools.click((8, 20))
+
+    assert world.buildings_version == before + 1
 
 
 def test_track_is_planned_again_if_anything_was_built_since_the_preview(
@@ -101,3 +110,58 @@ def test_clicking_while_the_route_is_being_planned_lays_it_once_it_is_done(
     assert view.build.preview_to is None
     assert len(planned) == 1
     assert view.constructions.track_at((8, 26))
+
+
+def test_turning_a_station_back_undoes_turning_it_on(context: None) -> None:
+    view = MapView(Game(Constructions(flat_map(rows=16, cols=30))))
+    view.build.choose(Tool.STATION)
+    first = view.tools.station_ends((8, 10))
+
+    view.tools.turn_station((8, 10), 2)
+    view.tools.turn_station((8, 10), -2)
+
+    assert view.tools.station_ends((8, 10)) == first
+
+
+def test_a_station_turned_once_back_runs_the_last_way_before_its_own(context: None) -> None:
+    view = MapView(Game(Constructions(flat_map(rows=16, cols=30))))
+    view.build.choose(Tool.STATION)
+    ways = view.tools.station_ways()
+    first = view.tools.station_ends((8, 10))
+
+    view.tools.turn_station((8, 10), -1)
+
+    assert view.tools.station_ends((8, 10)) == ways[ways.index(first) - 1]
+
+
+def test_an_engine_shed_being_put_up_turns_like_a_station_and_cattle_pens_do_not(
+    context: None,
+) -> None:
+    view = MapView(Game(Constructions(flat_map(rows=16, cols=30))))
+
+    view.tools.start_adding_facility((8, 10), Facility.ENGINE_SHED)
+    shed = view.build.placing_track
+    view.tools.start_adding_facility((8, 10), Facility.CATTLE_PENS)
+    pens = view.build.placing_track
+
+    assert (shed, pens) == (True, False)
+
+
+def test_the_bulldozer_notes_and_takes_only_the_track_when_set_to_tracks_only(
+    context: None,
+) -> None:
+    view = laying_track()
+    view.tools.click((8, 20))
+    view.growth.build(Building((8, 12), BuildingKind.HOUSE))
+    view.build.choose(Tool.BULLDOZE)
+    view.build.bulldoze_only = BulldozeFilter.TRACKS
+
+    view.tools.update_hover_note((8, 12))
+    before = view.build.hover_note
+    view.tools.click((8, 12))
+    view.tools.update_hover_note((8, 12))
+
+    assert before.startswith("Taking up the track $")
+    assert "taken down" not in before
+    assert view.build.hover_note == "No track to take up here."
+    assert view.constructions.buildings_at((8, 12))

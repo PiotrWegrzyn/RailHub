@@ -50,10 +50,10 @@ def test_a_coal_power_plant_goes_up_by_the_town_when_electricity_is_wanted() -> 
     growth = town(2030)
 
     changed = build_power_plants(growth)
-
     plants_built = built(growth)
-    assert list(plants_built) == [BuildingKind.POWER_PLANT]
     (cell,) = plants_built[BuildingKind.POWER_PLANT]
+
+    assert list(plants_built) == [BuildingKind.POWER_PLANT]
     assert changed == {cell}
     assert cell in growth.grid.within((20, 20), PLANT_APART)
 
@@ -73,7 +73,7 @@ def two_towns(year: int, maker: BuildingKind, *standing: BuildingKind) -> Growth
     ("year", "maker", "plant", "standing"),
     [
         (1890, BuildingKind.MINE, BuildingKind.POWER_PLANT, ()),
-        (1910, BuildingKind.REFINERY, BuildingKind.DIESEL_POWER_PLANT, (BuildingKind.POWER_PLANT,)),
+        (1940, BuildingKind.REFINERY, BuildingKind.DIESEL_POWER_PLANT, (BuildingKind.POWER_PLANT,)),
         (
             2030,
             BuildingKind.GASWORKS,
@@ -93,7 +93,7 @@ def test_the_first_plant_of_a_kind_goes_up_by_the_town_making_most_of_its_fuel(
     assert abs(row - 30) <= PLACE_STEPS and abs(col - 30) <= PLACE_STEPS
 
 
-def test_a_plant_of_every_open_kind_goes_up_one_a_year_whatever_the_map_wants() -> None:
+def test_the_first_plant_of_every_open_kind_goes_up_whatever_the_map_wants() -> None:
     growth = town(2030)
 
     for _ in range(10):

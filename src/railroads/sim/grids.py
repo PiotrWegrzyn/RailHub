@@ -10,7 +10,7 @@ a grid never changes, and every month the simulation asks again for the cells ar
 
 import math
 from abc import ABC, abstractmethod
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import lru_cache
 from typing import ClassVar, Literal, Self
 
@@ -25,6 +25,10 @@ type Index = int | npt.NDArray[np.int64]
 FloatArray = npt.NDArray[np.float64]
 IntArray = npt.NDArray[np.int64]
 BoolGrid = npt.NDArray[np.bool_]
+# Cells as their flat indices into a map's layers, row by row.
+FlatIndices = npt.NDArray[np.intp]
+# How many kilometres across a cell of every map is.
+KM_PER_CELL = 2.0
 
 HEX_RADIUS = 1 / math.sqrt(3)
 HEX_ROW_STEP = 1.5 * HEX_RADIUS
@@ -34,6 +38,12 @@ _HEX_STEPS = (
     ((1, 0), (0, -1), (-1, -1), (-1, 0), (-1, 1), (0, 1)),
     ((1, 0), (1, -1), (0, -1), (-1, 0), (0, 1), (1, 1)),
 )
+
+
+# Where the cells up to so many steps away lie from a cell clear of the map's edges, as rows down,
+# columns across and steps away, by the kind of grid, whether the cell's row is odd, and how many
+# steps (Grid.within).
+_WITHIN: dict[tuple[type, int, int], tuple[tuple[int, int, int], ...]] = {}
 
 
 @dataclass(frozen=True, slots=True)
@@ -93,6 +103,22 @@ class Grid(ABC):
     def within(self, cell: Cell, steps: int) -> dict[Cell, int]:
         """Every cell at most `steps` steps from this one, cell to neighbouring cell, and how
         many steps away it is."""
+        row, col = cell
+        inside = steps <= row < self.rows - steps and steps <= col < self.cols - steps
+        if not inside:
+            return self._find_within(cell, steps)
+        # Clear of the map's edges the cells lie the same way round every cell of an even row, and
+        # of an odd one.
+        key = (type(self), row % 2, steps)
+        around = _WITHIN.get(key)
+        if around is None:
+            found = self._find_within(cell, steps)
+            around = _WITHIN[key] = tuple(
+                (r - row, c - col, away) for (r, c), away in found.items()
+            )
+        return {(row + down, col + across): away for down, across, away in around}
+
+    def _find_within(self, cell: Cell, steps: int) -> dict[Cell, int]:
         reached = {cell: 0}
         edge = [cell]
         for step in range(1, steps + 1):
@@ -128,22 +154,18 @@ class Grid(ABC):
 
     def neighbour_index_grids(self) -> tuple[IntArray, IntArray]:
         """Row and column of every cell's neighbour in each direction of `edge_normals`, as
-        arrays of shape (directions, rows, cols). Off the map, a cell is its own neighbour."""
-        x, y = self.centers()
-        rows, cols = np.indices(self.shape)
-        neighbour_rows, neighbour_cols = [], []
-        for dx, dy in self.edge_normals():
-            row, col = self.cell_at(x + dx, y + dy)
-            inside = self.contains(row, col)
-            neighbour_rows.append(np.where(inside, row, rows))
-            neighbour_cols.append(np.where(inside, col, cols))
-        return np.stack(neighbour_rows), np.stack(neighbour_cols)
+        arrays of shape (directions, rows, cols), never to be changed in place: they are kept.
+        Off the map, a cell is its own neighbour."""
+        return _neighbour_index_grids(self)
 
     def track_steps(self) -> FloatArray:
         """From a cell's centre to the centre of the cell that track leaving through each track
         point runs into, as an (n, 2) array. The points go round the cell, alternating the middle
         of an edge, which leads to the neighbour across it, and a corner, which leads along the
         edge between the two cells beside it to the cell beyond."""
+        return _track_steps(self).copy()
+
+    def _find_track_steps(self) -> FloatArray:
         normals = self.edge_normals()
         beyond_corners = normals + np.roll(normals, -1, axis=0)
         return np.stack([normals, beyond_corners], axis=1).reshape(-1, 2)
@@ -165,18 +187,27 @@ class Grid(ABC):
         return tuple(range(len(self.track_steps())))
 
     def track_exit(self, cell: Cell, point: int) -> tuple[Cell, int]:
-        """The cell that track leaving through this point runs into, and the point it enters by."""
-        steps = self.track_steps()
-        x, y = self.center(*cell)
-        row, col = self.cell_at(x + steps[point, 0], y + steps[point, 1])
-        return (int(row), int(col)), (point + len(steps) // 2) % len(steps)
+        """The cell that track leaving through this point runs into, and the point it enters by;
+        worked out once for each cell and point, as the railway asks thousands of times each
+        time it changes."""
+        exits = _EXITS.get(self)
+        if exits is None:
+            exits = _EXITS[self] = {}
+        key = (cell, point)
+        found = exits.get(key)
+        if found is None:
+            steps = _track_steps(self)
+            x, y = self.center(*cell)
+            row, col = self.cell_at(x + steps[point, 0], y + steps[point, 1])
+            found = exits[key] = ((int(row), int(col)), (point + len(steps) // 2) % len(steps))
+        return found
 
     def track_flanks(self, cell: Cell, point: int) -> list[Cell]:
         """The two cells that track through a corner runs between; none at the middle of an
         edge."""
         if point % 2 == 0:
             return []
-        count = len(self.track_steps())
+        count = len(_track_steps(self))
         return [self.track_exit(cell, side % count)[0] for side in (point - 1, point + 1)]
 
     def track_turn(self, start: int, end: int) -> float:
@@ -370,6 +401,39 @@ def flat_within_any(grid: Grid, cells: tuple[Cell, ...], steps: int) -> Within:
     return Within(found, away)
 
 
+# Where track leaving each cell by each point runs into, by grid (Grid.track_exit).
+_EXITS: dict[Grid, dict[tuple[Cell, int], tuple[Cell, int]]] = {}
+# Grid.track_steps of each kind of grid, which are the same for every grid of the kind.
+_STEPS: dict[type[Grid], FloatArray] = {}
+
+
+def _track_steps(grid: Grid) -> FloatArray:
+    """Grid.track_steps, worked out once for each kind of grid: track asks for them many
+    thousands of times when the railway changes. Never changed in place: Grid.track_steps
+    hands out copies."""
+    steps = _STEPS.get(type(grid))
+    if steps is None:
+        steps = _STEPS[type(grid)] = grid._find_track_steps()
+        steps.flags.writeable = False
+    return steps
+
+
+@lru_cache(maxsize=4)
+def _neighbour_index_grids(grid: Grid) -> tuple[IntArray, IntArray]:
+    x, y = grid.centers()
+    rows, cols = np.indices(grid.shape)
+    neighbour_rows, neighbour_cols = [], []
+    for dx, dy in grid.edge_normals():
+        row, col = grid.cell_at(x + dx, y + dy)
+        inside = grid.contains(row, col)
+        neighbour_rows.append(np.where(inside, row, rows))
+        neighbour_cols.append(np.where(inside, col, cols))
+    found = np.stack(neighbour_rows), np.stack(neighbour_cols)
+    for neighbours in found:
+        neighbours.flags.writeable = False
+    return found
+
+
 @lru_cache(maxsize=64)
 def _track_ends(grid: Grid) -> tuple[int, ...]:
     return grid._find_track_ends()
@@ -378,3 +442,26 @@ def _track_ends(grid: Grid) -> tuple[int, ...]:
 @lru_cache(maxsize=4096)
 def _track_turn(grid: Grid, start: int, end: int) -> float:
     return grid._find_track_turn(start, end)
+
+
+type Offsets = tuple[tuple[int, int, int], ...]
+
+
+@lru_cache(maxsize=64)
+def parity_steps(grid: Grid, steps: int) -> tuple[Offsets, Offsets]:
+    """Every cell at most `steps` steps from a cell on an even row, and from one on an odd row,
+    as its row and column offsets and how many steps away it is, nearest first: on a hex grid
+    the offsets depend on the row. Worked out on a grid of the same kind big enough that none
+    is cut off by its edge."""
+    middle = 2 * steps + 2
+    roomy = replace(grid, rows=2 * middle + 2, cols=2 * middle + 2)
+    even, odd = (
+        tuple(
+            (r - row, c - middle, away)
+            for (r, c), away in sorted(
+                roomy.within((row, middle), steps).items(), key=lambda item: item[1]
+            )
+        )
+        for row in (middle, middle + 1)
+    )
+    return even, odd

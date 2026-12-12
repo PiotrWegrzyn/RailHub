@@ -1,15 +1,15 @@
 """The map in the trains window: the ground seen from above, softened, with the track and stations
-on it, the chosen train's stops numbered. The wheel zooms it around the mouse, dragging moves it,
-clicking a station adds it to the train's stops, and hovering one sums up what it wants and makes.
-While the player hovers a good, the stations around which it is wanted or made are ringed, a ring
-for each of three kinds, its shade by how much a month (SHADE_FROM): yellow to red where homes
-want it for a general need like food, heating or mail, light to dark violet where some
-building wants it for a need only it meets, and light to dark blue where more than LEAST_MADE of it
-is made."""
+on it, the chosen train's stops numbered and a dot where it is now. The wheel zooms it around the
+mouse, dragging moves it, clicking a station adds it to the train's stops, and hovering one sums
+up what it wants and what came to it. While the player hovers a good, each station around which it
+is wanted or which it came to gets a tag with how much a month: what the homes want, what the
+other buildings want, and what came to the station to load, if more than LEAST_MADE over the last
+quarter. A circle round the station grows with what is wanted there and a blue ring with what
+came, and a tag at each side of the map sums up the stations off it that way."""
 
 import math
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -17,13 +17,16 @@ from imgui_bundle import icons_fontawesome_4 as fa
 from imgui_bundle import imgui
 from PIL import Image, ImageFilter
 
+from railroads.kept import Kept
+from railroads.sim.clock import QUARTER
 from railroads.sim.constructions import TrackWidth
-from railroads.sim.demand import DEMAND_PER_NEED, StationDemand
-from railroads.sim.goods import FITS, Good, Need
+from railroads.sim.goods import Good, Need
 from railroads.sim.grids import Cell
 from railroads.sim.railway import Railway
 from railroads.sim.steps import Steps
 from railroads.sim.trains import Stop, Train
+from railroads.ui import kit, palette
+from railroads.ui.demand_view import draw_wants
 from railroads.ui.iso_camera import Vec2
 from railroads.ui.minimap import Panel
 from railroads.ui.station_offers import Offer, Supplies, goods_to_load
@@ -31,25 +34,32 @@ from railroads.ui.theme import (
     BRASS,
     Rgba,
     color_u32,
-    draw_good_icon,
+    colored,
     good_amount,
     good_icon,
-    tip,
 )
 
 # How many times as close as the whole map the map can show.
 MOST_ZOOM = 24.0
 ZOOM_STEP = 1.25
+# How big the zoom buttons are.
+ZOOM = 24.0
 # How far, in pixels, from a station's spot a click still picks it.
 PICK_REACH = 9.0
+# How long, in seconds, the mouse rests on a station before its summary shows, and how many of
+# its wants go on a row of it.
+TOOLTIP_DELAY = 0.3
+TOOLTIP_WANTS_PER_ROW = 6
 # How far, in pixels, the mouse moves before a press is a drag rather than a click.
 DRAG_START = 3.0
 # How much room round a train's stops is shown when the map frames them, as a share of the
 # distance they spread over.
 FRAME_MARGIN = 0.6
-HIGHLIGHT_ICON = 16.0
-# How far inside the map's edge a station off it that wants the hovered good is pointed at.
-EDGE_INSET = 10.0
+# How many times as close as the whole map the map comes at most when it frames a train's stops,
+# so a first stop or two near each other still show a large part of the map round them.
+MOST_FRAMING_ZOOM = 3.0
+# How far inside the map's edge the tag summing up the stations off it that way stands.
+EDGE_INSET = 6.0
 # How many of what a station wants and makes its summary shows, the most first.
 SUMMARY_MOST = 5
 # How often, in seconds, where the hovered good is made is worked out again.
@@ -68,33 +78,32 @@ LABEL_SHADOW = (0.0, 0.0, 0.0, 0.75)
 DIMMED = (0.0, 0.0, 0.0, 0.35)
 NEEDED = (0.95, 0.27, 0.22, 1.0)
 MADE = (0.35, 0.65, 1.0, 1.0)
+# Where the train is now: a dot this colour, ringed.
+TRAIN_DOT = (0.35, 0.95, 0.45, 1.0)
 
 
-# Needs homes everywhere have: food, common goods and heating, which many goods meet, and the
-# passengers and mail every station both sends and wants. Any other need is a special one.
-GENERAL_NEEDS = frozenset({Need.FOOD, Need.COMMON, Need.HEATING, Need.PASSENGERS, Need.MAIL})
-# How much of a good made around a station a month marks it as made there.
-LEAST_MADE = 10.0
-# The amounts a month from which a mark takes its second and third shade.
-SHADE_FROM = (40.0, 120.0)
-# The three shades, least to most, of each kind of mark.
-GENERAL_SHADES: tuple[Rgba, Rgba, Rgba] = (
-    (1.0, 0.88, 0.2, 1.0),
-    (1.0, 0.55, 0.1, 1.0),
-    (0.93, 0.18, 0.15, 1.0),
-)
-SPECIAL_SHADES: tuple[Rgba, Rgba, Rgba] = (
-    (0.84, 0.66, 1.0, 1.0),
-    (0.62, 0.36, 0.92, 1.0),
-    (0.4, 0.13, 0.66, 1.0),
-)
-MADE_SHADES: tuple[Rgba, Rgba, Rgba] = (
-    (0.6, 0.85, 1.0, 1.0),
-    (0.25, 0.56, 0.96, 1.0),
-    (0.08, 0.24, 0.72, 1.0),
-)
+# How much of a good coming to a station over the last quarter marks it as made there, and how much
+# wanted a month marks it as wanted: a unit, rounded.
+LEAST_MADE = 30.0
+LEAST_WANTED = 0.5
+# The circle round a station the hovered good is wanted at: its radius in pixels, from the least,
+# grows with the square root of the amount a month, so its area grows with the amount.
+CIRCLE_LEAST = 4.0
+CIRCLE_STEP = 1.5
+CIRCLE_MOST = 24.0
+WANTED_FILL = (*palette.CHERRY[:3], 0.3)
+# A tag on the map: how far its text stands inside its edge, and the gap round the line between
+# its parts.
+TAG_PAD = 4.0
+TAG_GAP = 3.0
+TAG_ROUNDING = 4.0
+# How far, in pixels, a tag summing up the stations off the map slides at a time to get clear of
+# the others, and how far from them it keeps.
+TAG_STEP = 4.0
+TAG_APART = 10.0
+TAG_SHADOW = (0.0, 0.0, 0.0, 0.35)
 
-# The picture of the ground (railroads.ui.ground) and its size in map units.
+# The picture of the ground (railroads.ui.ground_picture) and its size in map units.
 type GroundPicture = Callable[[], tuple[imgui.ImTextureRef, Vec2]]
 
 
@@ -173,51 +182,67 @@ def edge_spot(panel: Panel, x: float, y: float, inset: float) -> Vec2:
 
 @dataclass(frozen=True)
 class Marks:
-    """How much of a good a station's buildings want a month for general needs and for special
-    ones, and how much of it is made around the station a month, if more than LEAST_MADE."""
+    """How much of a good the homes around a station want a month and how much the other
+    buildings, and how much of it came to the station over the last quarter, if more than
+    LEAST_MADE."""
 
-    general: float = 0.0
-    special: float = 0.0
+    homes: float = 0.0
+    others: float = 0.0
     made: float = 0.0
 
-    def shades(self) -> list[Rgba]:
-        """A shade for each kind of mark the station has: general, special, then made."""
-        kinds = (
-            (self.general, GENERAL_SHADES),
-            (self.special, SPECIAL_SHADES),
-            (self.made, MADE_SHADES),
-        )
-        return [shades[shade_of(amount)] for amount, shades in kinds if amount > 0]
+    @property
+    def wanted(self) -> float:
+        return self.homes + self.others
+
+    def parts(self) -> list[tuple[str, Rgba, float]]:
+        """What a tag shows of it: an icon, its colour and an amount a month, for each part
+        there is."""
+        parts = [
+            (HOMES_ICON, palette.CHERRY, self.homes),
+            (OTHERS_ICON, palette.CHERRY, self.others),
+            (MADE_ICON, palette.MADE_FILL, self.made / QUARTER),
+        ]
+        return [part for part in parts if part[2] >= LEAST_WANTED]
 
 
-def shade_of(amount: float) -> int:
-    """Which of a mark's three shades an amount a month takes: the first under SHADE_FROM[0]."""
-    return sum(amount >= least for least in SHADE_FROM)
+HOMES_ICON, OTHERS_ICON, MADE_ICON = fa.ICON_FA_HOME, fa.ICON_FA_INDUSTRY, fa.ICON_FA_ARROW_UP
 
 
-def needed(demand: StationDemand, good: Good) -> tuple[float, float]:
-    """How much of a good the buildings around a station could use a month, for general needs
-    and for special ones."""
-    general = special = 0.0
-    for need, capacity in demand.capacity.items():
-        if good in FITS[need]:
-            if need in GENERAL_NEEDS:
-                general += capacity / DEMAND_PER_NEED
-            else:
-                special += capacity / DEMAND_PER_NEED
-    return general, special
+def circle_radius(amount: float) -> float:
+    """The radius of the circle round a station where this much is wanted a month."""
+    return min(CIRCLE_LEAST + CIRCLE_STEP * math.sqrt(max(amount, 0.0)), CIRCLE_MOST)
 
 
 def marks_at(railway: Railway, good: Good, made: Mapping[Cell, Offer]) -> dict[Cell, Marks]:
     """The stations a good is wanted or made at, given where a train can load it."""
     found = {}
     for station in railway.stations():
-        general, special = needed(railway.station_demand(station), good)
+        homes, others = railway.station_demand(station).wanted_by(good)
         offer = made.get(station)
-        making = offer.made if offer is not None and offer.made > LEAST_MADE else 0.0
-        if general > 0 or special > 0 or making > 0:
-            found[station] = Marks(general, special, making)
+        making = offer.gathered if offer is not None and offer.gathered > LEAST_MADE else 0.0
+        if homes >= LEAST_WANTED or others >= LEAST_WANTED or making > 0:
+            found[station] = Marks(homes, others, making)
     return found
+
+
+def side_of(panel: Panel, x: float, y: float) -> str:
+    """The side of the map a station off it lies beyond: the one its edge spot is nearest."""
+    ex, ey = edge_spot(panel, x, y, 0.0)
+    gaps = {
+        "left": ex - panel.left,
+        "right": panel.right - ex,
+        "top": ey - panel.top,
+        "bottom": panel.bottom - ey,
+    }
+    return min(gaps, key=gaps.__getitem__)
+
+
+SIDE_ARROWS = {
+    "left": fa.ICON_FA_ARROW_LEFT,
+    "right": fa.ICON_FA_ARROW_RIGHT,
+    "top": fa.ICON_FA_ARROW_UP,
+    "bottom": fa.ICON_FA_ARROW_DOWN,
+}
 
 
 def made_at(railway: Railway, good: Good, supplies: Supplies) -> dict[Cell, Offer]:
@@ -234,7 +259,8 @@ def made_at(railway: Railway, good: Good, supplies: Supplies) -> dict[Cell, Offe
 class Summary:
     """What a station wants, need by need with what its buildings are still short of this month
     (or, before they have traded, the demand left), and what a train can load
-    there, good by good with how much is made a month, or waits if none is made; the most
+    there, good by good with how much came to it over the last quarter, or waits if none
+    came; the most
     first, at most SUMMARY_MOST of each, and how many more there are."""
 
     wants: list[tuple[Need, float]] = field(default_factory=list)
@@ -252,7 +278,7 @@ def summary_of(railway: Railway, station: Cell, made: Mapping[Good, float]) -> S
         left = [(need, demand.record(need).left) for need in Need]
     wants = sorted(((n, a) for n, a in left if a >= 0.5), key=lambda w: -w[1])
     offers = goods_to_load(railway, station, made)
-    amounts = [(o.good, o.made if o.made > 0 else o.waiting) for o in offers]
+    amounts = [(o.good, o.gathered if o.gathered > 0 else o.waiting) for o in offers]
     makes = sorted(((g, a) for g, a in amounts if a >= 0.5), key=lambda m: -m[1])
     return Summary(
         wants[:SUMMARY_MOST],
@@ -301,6 +327,18 @@ def blur_reach(radius: float) -> int:
     return 3 * (math.floor(radius) + 1)
 
 
+def rest_on(
+    hover: tuple[Cell, float] | None, hovered: Cell | None, now: float
+) -> tuple[tuple[Cell, float] | None, bool]:
+    """The station the mouse is over and since when, given what it was over before, and whether
+    it has rested there TOOLTIP_DELAY yet."""
+    if hovered is None:
+        return None, False
+    if hover is None or hover[0] != hovered:
+        hover = (hovered, now)
+    return hover, now - hover[1] >= TOOLTIP_DELAY
+
+
 def can_stop_at(train: Train, station: Cell) -> bool:
     """Whether a station can be added as the train's next stop: any but the one it ends with."""
     return not train.stops or train.stops[-1].cell != station
@@ -315,15 +353,18 @@ class RouteMap:
         self.good: Good | None = None
         # Where the hovered good was last found to be made: when, which good, and the stations.
         self._made: tuple[float, Good, dict[Cell, Offer]] | None = None
-        # The train the map was last framed on, to frame the next one chosen.
-        self._framed: str | None = None
+        # The train the map was last framed on, and whether it had stops then, to frame the next
+        # one chosen and a train again once it gets its first stops.
+        self._framed: tuple[str, bool] | None = None
         self._dragged = False
+        # The station the mouse is over and since when, its summary showing after TOOLTIP_DELAY.
+        self._hover: tuple[Cell, float] | None = None
         # The track as lines on the map and their boxes, kept until track changes (_track_lines).
-        self._track: tuple[int, list[tuple[np.ndarray, bool]], np.ndarray] | None = None
+        self._track: Kept[tuple[list[tuple[np.ndarray, bool]], np.ndarray]] = Kept()
 
     def frame(self, railway: Railway, train: Train, map_size: Vec2, panel: Panel) -> None:
         """Centres the map on the train's stops, close enough to show them all."""
-        self._framed = train.name
+        self._framed = framing(train)
         grid = railway.constructions.tile_map.grid
         points = [grid.center(*stop.cell) for stop in train.stops]
         if not points:
@@ -334,7 +375,7 @@ class RouteMap:
         spread_x = (max(xs) - min(xs)) * (1 + FRAME_MARGIN) + 8
         spread_y = (max(ys) - min(ys)) * (1 + FRAME_MARGIN) + 8
         wanted = min(panel.width / spread_x, panel.height / spread_y)
-        self.zoom = min(max(wanted / _fit(panel, map_size), 1.0), MOST_ZOOM)
+        self.zoom = min(max(wanted / _fit(panel, map_size), 1.0), MOST_FRAMING_ZOOM)
 
     def zoom_at(self, frame: MapFrame, map_size: Vec2, x: float, y: float, steps: float) -> None:
         """Zooms in (steps above 0) or out, keeping the map point under (x, y) where it is."""
@@ -346,6 +387,22 @@ class RouteMap:
         focus = (origin[0] + panel.width / scale / 2, origin[1] + panel.height / scale / 2)
         self.focus = MapFrame.of(panel, map_size, self.zoom, focus).center
 
+    def zoom_on_stops(
+        self, railway: Railway, train: Train, frame: MapFrame, map_size: Vec2, steps: float
+    ) -> None:
+        """Zooms in (steps above 0) or out on the middle of the train's stops, or of the panel
+        while it has none, and centres the map on it as far as the map's edges let it."""
+        panel = frame.panel
+        grid = railway.constructions.tile_map.grid
+        points = [grid.center(*stop.cell) for stop in train.stops]
+        if not points:
+            self.zoom_at(frame, map_size, *panel_middle(panel), steps)
+            return
+        xs, ys = [float(x) for x, _ in points], [float(y) for _, y in points]
+        middle = ((min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2)
+        self.zoom_at(frame, map_size, *frame.to_screen(*middle), steps)
+        self.focus = MapFrame.of(panel, map_size, self.zoom, middle).center
+
     def made(self, railway: Railway, good: Good, supplies: Supplies) -> dict[Cell, Offer]:
         """Where a good can be loaded, kept for a moment so hovering it stays cheap."""
         now = time.monotonic()
@@ -356,21 +413,29 @@ class RouteMap:
         return kept[2]
 
     def draw(
-        self, railway: Railway, train: Train, ground: GroundPicture, supplies: Supplies
+        self,
+        railway: Railway,
+        train: Train,
+        ground: GroundPicture,
+        supplies: Supplies,
+        riders: Sequence[Train] | None = None,
+        adding: bool = True,
     ) -> None:
-        """Draws a row of zoom buttons and a hint, and the map below them in the space left."""
+        """Draws a row of zoom buttons and a hint, and the map below them in the space left,
+        with a dot where each of `riders` is, the train itself if none are given; a station
+        clicked is added as a stop if `adding`."""
         texture, map_size = ground()
         good = self.good
         marks = {} if good is None else marks_at(railway, good, self.made(railway, good, supplies))
-        steps = self._draw_buttons(marks)
+        steps = self._draw_buttons(marks, adding)
         low = imgui.get_cursor_screen_pos()
         width, height = imgui.get_content_region_avail()
         panel = Panel(low.x, low.y, max(width, 40.0), max(height, 40.0))
-        if self._framed != train.name:
+        if self._framed != framing(train):
             self.frame(railway, train, map_size, panel)
         frame = MapFrame.of(panel, map_size, self.zoom, self.focus)
         if steps:
-            self.zoom_at(frame, map_size, panel.left + width / 2, panel.top + height / 2, steps)
+            self.zoom_on_stops(railway, train, frame, map_size, steps)
         imgui.invisible_button("route map", (panel.width, panel.height))
         hovering, clicked = self._handle_mouse(frame, map_size)
         frame = MapFrame.of(panel, map_size, self.zoom, self.focus)
@@ -389,50 +454,56 @@ class RouteMap:
                 (panel.left, panel.top), (panel.right, panel.bottom), color_u32(DIMMED)
             )
         self._draw_stations(draw_list, railway, train, spots, marks, hovered, frame)
+        for rider in [train] if riders is None else riders:
+            _draw_train(draw_list, railway, rider, frame)
         draw_list.pop_clip_rect()
+        self._hover, rested = rest_on(self._hover, hovered, time.monotonic())
         if hovered is not None:
-            self._station_tooltip(railway, train, hovered, supplies)
-            if clicked and can_stop_at(train, hovered):
+            if rested:
+                self._station_tooltip(railway, train, hovered, supplies)
+            if adding and clicked and can_stop_at(train, hovered):
                 add_stop(train, hovered)
 
-    def _draw_buttons(self, marks: Mapping[Cell, Marks]) -> int:
+    def _draw_buttons(self, marks: Mapping[Cell, Marks], adding: bool) -> int:
         """The zoom buttons and a line on what the map shows; returns the zoom steps pressed."""
         steps = 0
-        if imgui.small_button(f"{fa.ICON_FA_SEARCH_PLUS}##zoom in"):
+        if kit.round_button(
+            fa.ICON_FA_SEARCH_PLUS, "##zoom in", "Zoom in, or turn the wheel over the map", ZOOM
+        ):
             steps = 2
-        tip("Zoom in, or turn the wheel over the map")
-        imgui.same_line(0, 3)
-        if imgui.small_button(f"{fa.ICON_FA_SEARCH_MINUS}##zoom out"):
+        imgui.same_line(0, 4)
+        if kit.round_button(
+            fa.ICON_FA_SEARCH_MINUS, "##zoom out", "Zoom out; drag the map to move it", ZOOM
+        ):
             steps = -2
-        tip("Zoom out; drag the map to move it")
-        imgui.same_line(0, 10)
         if self.good is None:
-            imgui.text_disabled("Click a station to add it")
+            if adding:
+                imgui.same_line(0, 10)
+                imgui.text_disabled("Click a station to add it")
             return steps
         good_icon(self.good)
-        low, high = f"{SHADE_FROM[0]:.0f}", f"{SHADE_FROM[1]:.0f}"
-        counts = (
-            (
-                "needed",
-                GENERAL_SHADES,
-                sum(m.general > 0 for m in marks.values()),
-                "Wanted for food or heating",
-            ),
-            (
-                "special",
-                SPECIAL_SHADES,
-                sum(m.special > 0 for m in marks.values()),
-                "Wanted by buildings that need just this",
-            ),
-            ("made", MADE_SHADES, sum(m.made > 0 for m in marks.values()), "Made around"),
+        imgui.same_line(0, 6)
+        imgui.text(self.good.value)
+        keys = (
+            (HOMES_ICON, palette.CHERRY, "homes want"),
+            (OTHERS_ICON, palette.CHERRY, "other buildings want"),
+            (MADE_ICON, palette.MADE_FILL, "to load"),
         )
-        for label, shades, count, why in counts:
-            imgui.same_line(0, 8)
-            imgui.text_colored(imgui.ImVec4(*shades[1]), f"{label} {count}")
-            if imgui.is_item_hovered():
-                imgui.set_tooltip(
-                    f"{why}: lightest under {low} a month, middle {low}-{high}, darkest {high}+"
-                )
+        for index, (icon, rgba, label) in enumerate(keys):
+            if index:
+                imgui.same_line(0, 12)
+                width = imgui.calc_text_size(icon).x + imgui.calc_text_size(label).x + 4
+                if imgui.get_content_region_avail().x < width:
+                    imgui.new_line()
+            colored(rgba, icon)
+            imgui.same_line(0, 4)
+            imgui.text(label)
+        imgui.same_line(0, 6)
+        kit.help_mark(
+            "A month at each station: what the homes and the other buildings it hands goods out "
+            "to are still short of, and what came to it to load over the last quarter. The "
+            "bigger the circle, the more is wanted there."
+        )
         return steps
 
     def _handle_mouse(self, frame: MapFrame, map_size: Vec2) -> tuple[bool, bool]:
@@ -487,8 +558,9 @@ class RouteMap:
     def _track_lines(self, railway: Railway) -> tuple[list[tuple[np.ndarray, bool]], np.ndarray]:
         """The track as lines on the map (track_lines), with the box round each, worked out
         again only when track has changed."""
-        version = railway.constructions.railway_version
-        if self._track is None or self._track[0] != version:
+        constructions = railway.constructions
+
+        def track() -> tuple[list[tuple[np.ndarray, bool]], np.ndarray]:
             grid = railway.constructions.tile_map.grid
             offsets = grid.track_steps() / 2
             pieces = railway.constructions.track()
@@ -497,13 +569,14 @@ class RouteMap:
                 center = np.asarray(grid.center(*piece.cell), dtype=float)
                 start, end = (offsets[point] for point in piece.ends)
                 points[index] = (center + start, center, center + end)
-            double = [piece.width == TrackWidth.DOUBLE for piece in pieces]
+            double = [piece.width >= TrackWidth.DOUBLE for piece in pieces]
             lines = track_lines(points, double)
             boxes = np.array([(*line.min(axis=0), *line.max(axis=0)) for line, _ in lines]).reshape(
                 -1, 4
             )
-            self._track = (version, lines, boxes)
-        return self._track[1], self._track[2]
+            return lines, boxes
+
+        return self._track.get((constructions, constructions.railway_version), track)
 
     def _draw_stations(
         self,
@@ -530,6 +603,8 @@ class RouteMap:
         if self.good is not None:
             self._draw_marks(draw_list, railway, spots, marks, half, frame.panel)
         for station, numbers in stops.items():
+            if station not in spots:
+                continue
             x, y = spots[station]
             text = ",".join(map(str, numbers))
             left = x - half - 3 - imgui.calc_text_size(text).x
@@ -544,40 +619,58 @@ class RouteMap:
         half: float,
         panel: Panel,
     ) -> None:
-        """Rings each station the hovered good is wanted or made at, a ring for each kind of
-        mark, and points from the map's edge at those off it."""
-        assert self.good is not None
-        pulse = 1.5 * (1 + math.sin(time.monotonic() * 5))
+        """Circles each station the hovered good is wanted or made at by how much and tags it
+        with the amounts, and sums up the stations off the map in a tag at each side."""
+        shown: list[tuple[Cell, Marks, Vec2]] = []
+        beyond: dict[str, list[tuple[Marks, Vec2]]] = {}
         for station, mark in marks.items():
             x, y = spots[station]
-            colors = mark.shades()
-            if not panel.contains(x, y):
-                ex, ey = edge_spot(panel, x, y, EDGE_INSET)
-                tip = _toward((ex, ey), (x, y), 14.0)
-                draw_list.add_line((ex, ey), tip, color_u32(colors[0]), 3.0)
-                outer = 5.0 + 2.5 * len(colors) + pulse / 2
-                for ring, color in enumerate(colors):
-                    draw_list.add_circle_filled((ex, ey), outer - ring * 2.5, color_u32(color))
-                draw_list.add_circle((ex, ey), outer, color_u32(LABEL_SHADOW), 0, 1.5)
-                continue
-            radius = half + 4 + pulse
-            for ring, color in enumerate(colors):
-                r = radius + ring * 4.0
-                draw_list.add_circle((x, y), r, color_u32(LABEL_SHADOW), 0, 5.0)
-                draw_list.add_circle((x, y), r, color_u32(color), 0, 2.5)
-            outer = radius + (len(colors) - 1) * 4.0
-            icon = (x - HIGHLIGHT_ICON / 2, y - outer - HIGHLIGHT_ICON - 2)
-            draw_good_icon(draw_list, self.good, icon, HIGHLIGHT_ICON)
-            _label(draw_list, (x + outer + 4, y - 7), railway.name_of(station), (1, 1, 1, 1))
+            if panel.contains(x, y):
+                shown.append((station, mark, (x, y)))
+            else:
+                beyond.setdefault(side_of(panel, x, y), []).append((mark, (x, y)))
+        for _, mark, spot in sorted(shown, key=lambda found: -found[1].wanted):
+            if mark.wanted >= LEAST_WANTED:
+                radius = circle_radius(mark.wanted)
+                draw_list.add_circle_filled(spot, radius, color_u32(WANTED_FILL))
+                draw_list.add_circle(spot, radius, color_u32(palette.CHERRY), 0, 2.0)
+            if mark.made > 0:
+                radius = circle_radius(mark.made / QUARTER)
+                draw_list.add_circle(spot, radius, color_u32(LABEL_SHADOW), 0, 5.0)
+                draw_list.add_circle(spot, radius, color_u32(palette.MADE_FILL), 0, 3.0)
+        height = imgui.get_text_line_height() + 4
+        taken: list[Box] = []
+        for station, mark, (x, y) in sorted(shown, key=lambda found: found[1].wanted):
+            name, parts = railway.name_of(station), mark.parts()
+            width = tag_width(name, parts)
+            left = x + half + 6
+            if left + width > panel.right - 2:
+                left = x - half - 6 - width
+            taken.append(tag_box((left, y), width, height))
+            draw_tag(draw_list, (left, y), name, parts)
+        for side, found in beyond.items():
+            total = Marks(
+                sum(mark.homes for mark, _ in found),
+                sum(mark.others for mark, _ in found),
+                sum(mark.made for mark, _ in found),
+            )
+            name, parts = f"{SIDE_ARROWS[side]} {len(found)} more", total.parts()
+            width = tag_width(name, parts)
+            start = side_spot(panel, side, width, [spot for _, spot in found])
+            at = free_spot(start, (width, height), side in ("left", "right"), panel, taken)
+            taken.append(tag_box(at, width, height))
+            draw_tag(draw_list, at, name, parts)
 
     @staticmethod
     def _station_tooltip(railway: Railway, train: Train, station: Cell, supplies: Supplies) -> None:
-        """A short summary of a station: what it wants and what a train can load there."""
+        """A summary of a station: everything its buildings want, and what a train can load
+        there."""
         summary = summary_of(railway, station, supplies(station))
         imgui.begin_tooltip()
         imgui.text(railway.name_of(station))
-        _summary_row("Wants", NEEDED, summary.wants, summary.more_wants)
-        _summary_row("Makes", MADE, summary.makes, summary.more_makes)
+        colored(NEEDED, "Wants")
+        draw_wants(railway.station_demand(station), TOOLTIP_WANTS_PER_ROW)
+        _summary_row("To load", MADE, summary.makes, summary.more_makes)
         if can_stop_at(train, station):
             imgui.text_disabled("Click to add it as a stop")
         else:
@@ -591,8 +684,8 @@ def _summary_row(
     items: list[tuple[Need, float]] | list[tuple[Good, float]],
     more: int,
 ) -> None:
-    imgui.text_colored(imgui.ImVec4(*rgba), title)
-    imgui.same_line(56)
+    colored(rgba, title)
+    imgui.same_line(64)
     if not items:
         imgui.text_disabled("nothing")
         return
@@ -653,19 +746,147 @@ def track_lines(pieces: np.ndarray, double: list[bool]) -> list[tuple[np.ndarray
     return lines
 
 
+def train_spot(railway: Railway, train: Train) -> Vec2 | None:
+    """Where on the map the train is now: on its way, or at the station it stands at."""
+    placed = railway.position(train)
+    if placed is not None:
+        return placed[0]
+    if not train.stops:
+        return None
+    standing = train.stops[(train.heading - 1) % len(train.stops)].cell
+    x, y = railway.constructions.tile_map.grid.center(*standing)
+    return float(x), float(y)
+
+
+def _draw_train(
+    draw_list: imgui.ImDrawList, railway: Railway, train: Train, frame: MapFrame
+) -> None:
+    spot = None if train.away > 0 else train_spot(railway, train)
+    if spot is None:
+        return
+    x, y = frame.to_screen(*spot)
+    radius = min(max(frame.scale * 0.4, 4.0), 9.0)
+    draw_list.add_circle_filled((x, y), radius + 2.0, color_u32(STATION_EDGE))
+    draw_list.add_circle_filled((x, y), radius, color_u32(TRAIN_DOT))
+
+
 def add_stop(train: Train, station: Cell) -> None:
     train.stops.append(Stop(station))
     train.restart()
+
+
+def framing(train: Train) -> tuple[str, bool]:
+    """What the route map is framed for: the train, and whether it has any stops."""
+    return train.name, bool(train.stops)
+
+
+def panel_middle(panel: Panel) -> Vec2:
+    return panel.left + panel.width / 2, panel.top + panel.height / 2
 
 
 def _fit(panel: Panel, map_size: Vec2) -> float:
     return min(panel.width / map_size[0], panel.height / map_size[1])
 
 
-def _toward(start: Vec2, end: Vec2, length: float) -> Vec2:
-    dx, dy = end[0] - start[0], end[1] - start[1]
-    distance = math.hypot(dx, dy) or 1.0
-    return start[0] + dx / distance * length, start[1] + dy / distance * length
+def tag_width(name: str, parts: Sequence[tuple[str, Rgba, float]]) -> float:
+    """How wide a tag is with this name and these parts."""
+    width = imgui.calc_text_size(name).x + TAG_PAD * 2
+    for icon, _, amount in parts:
+        width += TAG_GAP * 2 + imgui.calc_text_size(icon).x + 2
+        width += imgui.calc_text_size(f"{amount:.0f}").x
+    return width
+
+
+def side_spot(panel: Panel, side: str, width: float, beyond: Sequence[Vec2]) -> Vec2:
+    """Where the tag summing up the stations off one side of the map starts: EDGE_INSET inside
+    that side, across from where those stations lie on average, kept inside the map and, on the
+    left and right, off the rows the tags at the top and bottom take."""
+    along_x = sum(x for x, _ in beyond) / len(beyond)
+    along_y = sum(y for _, y in beyond) / len(beyond)
+    reach = EDGE_INSET + imgui.get_text_line_height() / 2 + 2
+    row = imgui.get_text_line_height() + 4 + TAG_APART
+    x = min(max(along_x - width / 2, panel.left + EDGE_INSET), panel.right - EDGE_INSET - width)
+    y = min(max(along_y, panel.top + reach + row), panel.bottom - reach - row)
+    return {
+        "left": (panel.left + EDGE_INSET, y),
+        "right": (panel.right - EDGE_INSET - width, y),
+        "top": (x, panel.top + reach),
+        "bottom": (x, panel.bottom - reach),
+    }[side]
+
+
+# A box on screen: its left, top, right and bottom.
+type Box = tuple[float, float, float, float]
+
+
+def tag_box(at: Vec2, width: float, height: float) -> Box:
+    """The box a tag `width` by `height` takes with its left edge's middle at `at`."""
+    x, y = at
+    return x, y - height / 2, x + width, y + height / 2
+
+
+def free_spot(
+    start: Vec2, size: tuple[float, float], upright: bool, panel: Panel, taken: Sequence[Box]
+) -> Vec2:
+    """Where a tag of `size` meant to stand with its left edge's middle at `start` goes instead,
+    slid along the side of the map it stands at, up and down if `upright`, else across, to the
+    nearest place inside the map clear of the `taken` boxes; where it was if there is none."""
+    width, height = size
+    low, high = (panel.top, panel.bottom - height) if upright else (panel.left, panel.right - width)
+    first = start[1] - height / 2 if upright else start[0]
+    for step in range(int((high - low) / TAG_STEP) * 2 + 1):
+        shift = TAG_STEP * ((step + 1) // 2) * (1 if step % 2 else -1)
+        place = first + shift
+        if not low <= place <= high:
+            continue
+        at = (start[0], place + height / 2) if upright else (place, start[1])
+        box = tag_box(at, width, height)
+        if not any(_overlap(box, other) for other in taken):
+            return at
+    return start
+
+
+def _overlap(one: Box, other: Box) -> bool:
+    """Whether two boxes come closer than TAG_APART to each other."""
+    return (
+        one[0] < other[2] + TAG_APART
+        and other[0] < one[2] + TAG_APART
+        and one[1] < other[3] + TAG_APART
+        and other[1] < one[3] + TAG_APART
+    )
+
+
+def draw_tag(
+    draw_list: imgui.ImDrawList,
+    at: Vec2,
+    name: str,
+    parts: Sequence[tuple[str, Rgba, float]],
+) -> None:
+    """A cream tag on the map with its left edge's middle at `at`: a name in ink, then each
+    part's icon in its colour and its amount, parted by thin lines."""
+    x, y = at
+    height = imgui.get_text_line_height()
+    low = (x, y - height / 2 - 2)
+    high = (x + tag_width(name, parts), y + height / 2 + 2)
+    draw_list.add_rect_filled(
+        (low[0] + 1, low[1] + 2), (high[0] + 1, high[1] + 2), color_u32(TAG_SHADOW), TAG_ROUNDING
+    )
+    draw_list.add_rect_filled(low, high, color_u32(palette.CREAM), TAG_ROUNDING)
+    draw_list.add_rect(low, high, color_u32(palette.BRONZE), TAG_ROUNDING, 1.0)
+    left, top = low[0] + TAG_PAD, low[1] + 2
+    draw_list.add_text((left, top), color_u32(palette.INK), name)
+    left += imgui.calc_text_size(name).x
+    for icon, rgba, amount in parts:
+        left += TAG_GAP
+        draw_list.add_line(
+            (left, low[1] + 3), (left, high[1] - 3), color_u32(palette.HAIRLINE), 1.0
+        )
+        left += TAG_GAP
+        draw_list.add_text((left, top), color_u32(rgba), icon)
+        left += imgui.calc_text_size(icon).x + 2
+        number = f"{amount:.0f}"
+        draw_list.add_text((left, top), color_u32(palette.INK), number)
+        left += imgui.calc_text_size(number).x
 
 
 def _label(draw_list: imgui.ImDrawList, at: Vec2, text: str, rgba: Rgba) -> None:

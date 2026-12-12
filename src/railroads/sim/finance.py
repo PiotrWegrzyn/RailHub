@@ -5,58 +5,63 @@ Building needs the cash for it; upkeep is charged whatever the cash, so it can r
 """
 
 from collections import defaultdict
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
+from types import MappingProxyType
 
+from railroads.sim.amounts import EPSILON
 from railroads.sim.constructions import Track, TrackWidth
 from railroads.sim.tilemap import Tile
 from railroads.sim.track_rules import track_rules_for
+from railroads.words import dollars
 
-START_CASH = 80_000.0
-# Track costs TRACK_PRICE per cell times its bed's cost factor (railroads.sim.track_rules), and
-# electrifying it ELECTRIC_TRACK_PRICE more, or making it a maglev guideway MAGLEV_TRACK_PRICE
-# more; double track costs DOUBLE_TRACK_FACTOR as much.
-TRACK_PRICE = 300.0
-ELECTRIC_TRACK_PRICE = 450.0
-MAGLEV_TRACK_PRICE = 4_000.0
-DOUBLE_TRACK_FACTOR = 1.8
+START_CASH = 100_000.0
+# Track costs TRACK_PRICE per cell times its bed's cost factor (railroads.sim.track_rules), times
+# TRACK_WIDTH_FACTORS for as many tracks side by side as it has, and a maglev guideway
+# MAGLEV_TRACK_PRICE more for each of its beams, one or two (guideway_beams). Wires cost WIRES_PRICE
+# more per cell, times the same factors as the track they hang over.
+TRACK_PRICE = 1_200.0
+WIRES_PRICE = 500.0
+MAGLEV_TRACK_PRICE = 100_000.0
+TRACK_WIDTH_FACTORS: Mapping[TrackWidth, float] = MappingProxyType(
+    {TrackWidth.SINGLE: 1.0, TrackWidth.DOUBLE: 3.0, TrackWidth.QUADRUPLE: 5.0}
+)
 STATION_PRICE = 15_000.0
-TRAIN_PRICE = 10_000.0
+TRAIN_PRICE = 11_000.0
 # What selling a train gives back, as a share of its price.
 TRAIN_RESALE = 0.5
-# What each car costs every time a train leaves a stop with it, loaded or not: CAR_TRIP_PRICE,
-# and CAR_PLACE_PRICE more for every CAR_PLACES it holds.
-CAR_TRIP_PRICE = 15.0
+# What each car costs every time a train leaves a stop with it, loaded or not: CAR_TRIP_PRICE
+# times the Fibonacci number of its generation (CAR_GENERATION_STEPS: 1, 2, 3, 5, 8, 13 and 21 for
+# generations 1 to 7), and CAR_PLACE_PRICE more for every CAR_PLACES it holds.
+CAR_TRIP_PRICE = 8.0
+CAR_GENERATION_STEPS = (1, 2, 3, 5, 8, 13, 21)
 CAR_PLACE_PRICE = 1.0
 CAR_PLACES = 10
-# What raising a station to level 2, and then to level 3, costs; and the first storage upgrade,
+# What raising a station to each level above the first costs; and the first storage upgrade,
 # each one after costing STORAGE_GROWTH times the one before (storage_price).
 LEVEL_PRICES = (50_000.0, 250_000.0, 1_500_000.0, 10_000_000.0)
 STORAGE_PRICE = 10_000.0
 STORAGE_GROWTH = 2.0
-# What each facility at a station costs (railroads.sim.facilities).
-ENGINE_SHED_PRICE = 40_000.0
-SAND_TOWER_PRICE = 25_000.0
-POST_OFFICE_PRICE = 30_000.0
-REFRESHMENT_ROOM_PRICE = 30_000.0
-MARKET_HALL_PRICE = 50_000.0
-CATTLE_PENS_PRICE = 35_000.0
-WAREHOUSE_PRICE = 60_000.0
 # What a station of each level costs to keep a month, every station alike, rising by
 # STATION_UPKEEP_RISE a year, compounded, from the year play began.
 STATION_UPKEEP = (150.0, 400.0, 1_200.0, 3_500.0, 9_000.0)
 STATION_UPKEEP_RISE = 0.02
-# Every cell of track costs TRACK_UPKEEP a month, ELECTRIC_TRACK_UPKEEP more where it is
-# electric, MAGLEV_TRACK_UPKEEP more where it is maglev, and DOUBLE_TRACK_FACTOR as much where
-# it is double.
+# Every cell of track costs TRACK_UPKEEP a month times TRACK_WIDTH_UPKEEP_FACTORS for as many
+# tracks as it has, ELECTRIC_TRACK_UPKEEP more for each of its tracks where it is electric, and
+# MAGLEV_TRACK_UPKEEP more for each beam of its guideway.
 TRACK_UPKEEP = 2.0
-ELECTRIC_TRACK_UPKEEP = 40.0
-MAGLEV_TRACK_UPKEEP = 60.0
+TRACK_WIDTH_UPKEEP_FACTORS: Mapping[TrackWidth, float] = MappingProxyType(
+    {TrackWidth.SINGLE: 1.0, TrackWidth.DOUBLE: 2.0, TrackWidth.QUADRUPLE: 4.0}
+)
+ELECTRIC_TRACK_UPKEEP = 25.0
+MAGLEV_TRACK_UPKEEP = 600.0
 
 
-def car_trip_price(places: float) -> float:
-    """What a car holding this much costs each time a train leaves a stop with it."""
-    return CAR_TRIP_PRICE + CAR_PLACE_PRICE * (int(places) // CAR_PLACES)
+def car_trip_price(places: float, generation: int) -> float:
+    """What a car of a generation holding this much costs each time a train leaves a stop
+    with it."""
+    step = CAR_GENERATION_STEPS[min(max(generation, 1), len(CAR_GENERATION_STEPS)) - 1]
+    return CAR_TRIP_PRICE * step + CAR_PLACE_PRICE * (int(places) // CAR_PLACES)
 
 
 def storage_price(upgrades: int) -> float:
@@ -64,17 +69,18 @@ def storage_price(upgrades: int) -> float:
     return STORAGE_PRICE * STORAGE_GROWTH**upgrades
 
 
+def guideway_beams(piece: Track) -> int:
+    """How many beams a piece's maglev guideway has: one on a single guideway, two on a double
+    one, however many tracks the rails under it have; none where it has no guideway."""
+    return int(piece.guideway) if piece.guideway is not None else 0
+
+
 def track_price(piece: Track, tile: Tile) -> float:
     """What laying this piece of track in this cell costs."""
-    price = TRACK_PRICE * track_rules_for(tile, piece.bed).price_factor
-    return _dressed(price, piece, ELECTRIC_TRACK_PRICE, MAGLEV_TRACK_PRICE)
-
-
-def _dressed(base: float, piece: Track, electric: float, maglev: float) -> float:
-    """A piece's base cost with what its wires or guideway add, the whole doubled up for double
-    track."""
-    cost = base + (electric if piece.electric else 0.0) + (maglev if piece.maglev else 0.0)
-    return cost * (DOUBLE_TRACK_FACTOR if piece.width == TrackWidth.DOUBLE else 1.0)
+    laid = TRACK_PRICE + (WIRES_PRICE if piece.electric else 0.0)
+    factor = track_rules_for(tile, piece.bed, piece.bridge).price_factor
+    guideway = MAGLEV_TRACK_PRICE * guideway_beams(piece)
+    return laid * factor * TRACK_WIDTH_FACTORS[piece.width] + guideway
 
 
 def track_upkeep(pieces: Iterable[Track]) -> float:
@@ -82,7 +88,9 @@ def track_upkeep(pieces: Iterable[Track]) -> float:
     dearest piece in it."""
     dearest: dict[tuple[int, int], float] = {}
     for piece in pieces:
-        upkeep = _dressed(TRACK_UPKEEP, piece, ELECTRIC_TRACK_UPKEEP, MAGLEV_TRACK_UPKEEP)
+        wires = ELECTRIC_TRACK_UPKEEP * int(piece.width) if piece.electric else 0.0
+        guideway = MAGLEV_TRACK_UPKEEP * guideway_beams(piece)
+        upkeep = TRACK_UPKEEP * TRACK_WIDTH_UPKEEP_FACTORS[piece.width] + wires + guideway
         dearest[piece.cell] = max(upkeep, dearest.get(piece.cell, 0.0))
     return sum(dearest.values())
 
@@ -97,9 +105,19 @@ class Finances:
     # month on the books now, None until the first month closes.
     years: dict[int, dict[str, float]] = field(default_factory=dict)
     books_year: int | None = None
+    # Each month's money in and out as months close: its year, its month in that year from 0,
+    # and what it went on.
+    months: list[tuple[int, int, dict[str, float]]] = field(default_factory=list)
 
     def can_afford(self, price: float) -> bool:
-        return price <= self.cash + 1e-9
+        return price <= self.cash + EPSILON
+
+    def short_of(self, price: float, what: str) -> str | None:
+        """Why the player can't pay for something: "{what} costs $X; you have $Y."; None if
+        they can."""
+        if self.can_afford(price):
+            return None
+        return f"{what} costs {dollars(price)}; you have {dollars(self.cash)}."
 
     def pay(self, price: float, what: str) -> bool:
         """Spends the price if there is cash enough; whether it was paid."""
@@ -124,10 +142,31 @@ class Finances:
             books = self.years.setdefault(filed, {})
             for what, amount in self.month.items():
                 books[what] = books.get(what, 0.0) + amount
+            self.months.append((filed, self._month_number(filed), dict(self.month)))
         if year is not None:
             self.books_year = year
         self.last_month = dict(self.month)
         self.month = defaultdict(float)
+
+    def _month_number(self, year: int) -> int:
+        """Which month of `year` the month on the books now is, from 0."""
+        if self.months and self.months[-1][0] == year:
+            return self.months[-1][1] + 1
+        return 0
+
+    def periods(self, length: int, year: int) -> list[tuple[int, int, dict[str, float]]]:
+        """Money in and out over every period of `length` months (1, 3 or 12) so far, oldest
+        first: its year, which of that year's periods it is from 0, and what it went on. The last
+        holds the month on the books now, in `year` until a month has closed."""
+        found: dict[tuple[int, int], dict[str, float]] = {}
+        filed = [*self.months]
+        now = self.books_year if self.books_year is not None else year
+        filed.append((now, self._month_number(now), self.month))
+        for at, month, books in filed:
+            period = found.setdefault((at, month // length), {})
+            for what, amount in books.items():
+                period[what] = period.get(what, 0.0) + amount
+        return [(at, index, books) for (at, index), books in sorted(found.items())]
 
     def year_books(self, year: int) -> dict[str, float]:
         """A year's money in and out by what it was for, with this month's if it is on the
@@ -137,9 +176,3 @@ class Finances:
             for what, amount in self.month.items():
                 books[what] = books.get(what, 0.0) + amount
         return books
-
-
-def dollars(amount: float) -> str:
-    """An amount of money as the game shows it: $15,000, or -$1,200 in debt."""
-    sign = "-" if amount < -0.5 else ""
-    return f"{sign}${abs(amount):,.0f}"

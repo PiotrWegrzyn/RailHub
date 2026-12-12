@@ -4,16 +4,21 @@ from collections.abc import Iterator
 import numpy as np
 import pytest
 from imgui_bundle import imgui
+from screens import gui_context
 
 from railroads.sim.constructions import Building, BuildingKind, Constructions, Track, TrackWidth
 from railroads.sim.geo import Bounds
 from railroads.sim.grids import Grid, HexGrid, SquareGrid
+from railroads.sim.ports import TIER_COLOURS
+from railroads.sim.rarity import RARITY
 from railroads.sim.tilemap import Relief, Temperature, Terrain, TileMap, Vegetation
 from railroads.ui import building_spots
-from railroads.ui.build_menu import draw_track
+from railroads.ui.build_menu import _parallel_lines, draw_track
 from railroads.ui.building_spots import BuildingSpots, Plot, plots_of
-from railroads.ui.buildings import draw_building_dots
+from railroads.ui.buildings import DOTS, dot_looks, draw_building_dots
 from railroads.ui.iso_camera import IsoCamera
+from railroads.ui.pixel import dots_shader
+from railroads.ui.pixel.dots_shader import dot_vertices, icon_looks
 
 
 def make_constructions(grid_type: type[Grid] = HexGrid) -> Constructions:
@@ -62,14 +67,10 @@ def make_constructions(grid_type: type[Grid] = HexGrid) -> Constructions:
 
 @pytest.fixture
 def draw_list() -> Iterator[imgui.ImDrawList]:
-    context = imgui.create_context()
-    io = imgui.get_io()
-    io.display_size = imgui.ImVec2(1280, 800)
-    io.backend_flags |= imgui.BackendFlags_.renderer_has_textures.value
-    imgui.new_frame()
-    yield imgui.get_background_draw_list()
-    imgui.render()
-    imgui.destroy_context(context)
+    with gui_context():
+        imgui.new_frame()
+        yield imgui.get_background_draw_list()
+        imgui.render()
 
 
 @pytest.mark.parametrize("grid_type", [HexGrid, SquareGrid], ids=["hex", "square"])
@@ -123,6 +124,39 @@ def test_buildings_off_screen_are_not_drawn(draw_list: imgui.ImDrawList) -> None
     draw_building_dots(draw_list, camera, (640.0, 400.0), ((0.0, 0.0), (1280.0, 800.0)), spots)
 
     assert draw_list.vtx_buffer.size() == before
+
+
+def test_each_building_dot_is_two_triangles_at_its_spot_in_its_kinds_colour() -> None:
+    spots = BuildingSpots.of(make_constructions())
+    radii, colours = dot_looks(spots)
+
+    vertices = dot_vertices(spots.x, spots.y, radii, colours).reshape(len(spots.kinds), 6)
+
+    first = vertices[0]
+    rgb, radius = DOTS[spots.kinds[0]]
+    assert len(vertices) == len(spots.kinds)
+    assert np.allclose(first["place"], (spots.x[0], spots.y[0]))
+    assert {tuple(corner) for corner in first["corner"]} == {(-1, -1), (1, -1), (1, 1), (-1, 1)}
+    assert np.allclose(first["radius"], radius)
+    assert (first["tint"] == (*rgb, 255)).all()
+
+
+@pytest.mark.parametrize(
+    ("kind", "glyph"),
+    [
+        (BuildingKind.TENEMENT, dots_shader.HOME),
+        (BuildingKind.FARM, dots_shader.FARM),
+        (BuildingKind.IRON_MINE, dots_shader.MINE),
+        (BuildingKind.BAKERY, dots_shader.WORKS),
+        (BuildingKind.HOSPITAL, dots_shader.OTHER),
+    ],
+)
+def test_a_badge_shows_its_buildings_rarity_and_kind(kind: BuildingKind, glyph: int) -> None:
+    radii, colours = icon_looks([kind])
+
+    assert tuple(colours[0, :3]) == TIER_COLOURS[RARITY[kind]]
+    assert 255 - colours[0, 3] == glyph
+    assert radii[0] == dots_shader.ICON
 
 
 def test_a_field_covers_its_whole_cell() -> None:
@@ -235,3 +269,31 @@ def test_zoomed_out_track_is_drawn_anew_once_more_is_laid(draw_list: imgui.ImDra
     draw_track(draw_list, constructions, camera, (640.0, 400.0))
 
     assert draw_list.vtx_buffer.size() - once == 2 * once
+
+
+def test_a_straight_line_of_track_moved_aside_runs_alongside_it(
+    draw_list: imgui.ImDrawList,
+) -> None:
+    xs, ys = np.array([[0.0, 10.0, 20.0]]), np.array([[5.0, 5.0, 5.0]])
+
+    moved = _parallel_lines(xs, ys, 2.0)
+
+    assert [(point.x, point.y) for point in moved[0]] == [(0.0, 7.0), (10.0, 7.0), (20.0, 7.0)]
+
+
+def test_track_drawn_again_from_the_same_view_draws_the_same_and_moves_with_the_view(
+    draw_list: imgui.ImDrawList,
+) -> None:
+    constructions = make_constructions()
+    camera = IsoCamera(center_x=2.5, center_y=2.0, angle_deg=0.0, cell_units=1.0)
+    camera.zoom_level = 2
+    draw_track(draw_list, constructions, camera, (640.0, 400.0))
+    first = draw_list.vtx_buffer.size()
+    draw_track(draw_list, constructions, camera, (640.0, 400.0))
+    again = draw_list.vtx_buffer.size() - first
+    camera.pan(5000.0, 0.0)
+
+    draw_track(draw_list, constructions, camera, (640.0, 400.0))
+
+    assert again == first
+    assert draw_list.vtx_buffer.size() == 2 * first

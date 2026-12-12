@@ -1,0 +1,937 @@
+"""Warm-country farmsteads at the head of their fields and groves (railroads.ui.building_spots),
+their wings along the edges of the hex (railroads.ui.pixel.art.yards), built like models on a
+layout and measured in metres by the house (parts.METRE): a cotton farm with its gin house and
+screw press, an orange finca with its packing arcade and water tank, a banana farm's lone packing
+shed, and a date grower's house of mud brick in an oasis."""
+
+import math
+import random
+from functools import partial
+
+from railroads.ui.pixel.art import grounds
+from railroads.ui.pixel.art.bakeries import _awning
+from railroads.ui.pixel.art.estates import CAST, WHITE, _end_on_roof, _worn
+from railroads.ui.pixel.art.farms import _basket
+from railroads.ui.pixel.art.furs_and_cocoa import _cast, _disc, _gable_roof, _oval_glaze
+from railroads.ui.pixel.art.groves import date_palm
+from railroads.ui.pixel.art.homes import (
+    SHADED,
+    Face,
+    Frame,
+    Slope,
+    Wall,
+    _band,
+    _boarding,
+    _casement,
+    _door,
+    _hall,
+    _ledge,
+    _pane,
+    _rod,
+    _roof_plane,
+    _rubble,
+    _shadow,
+)
+from railroads.ui.pixel.art.homesteads import _wheel
+from railroads.ui.pixel.art.nature import stand_tree
+from railroads.ui.pixel.art.painter import RGB, Painter, Sprite, shade
+from railroads.ui.pixel.art.parts import BEAST, METRE, _bar, _turned
+from railroads.ui.pixel.art.yards import (
+    LEFT_WING,
+    RIGHT_WING,
+    SITE,
+    by_left,
+    by_right,
+    clear_of,
+    left_wing,
+    right_wing,
+    standing,
+    yard,
+)
+
+M = METRE
+
+WEATHERED: RGB = (150, 140, 124)
+SILVER_BOARD: RGB = (170, 164, 150)
+COTTON: RGB = (248, 246, 240)
+BURLAP: RGB = (196, 172, 126)
+TIN_ROOF: RGB = (150, 152, 150)
+PRESS_TIMBER: RGB = (118, 92, 64)
+CHIMNEY_STONE: RGB = (150, 136, 116)
+
+
+def _arcade(
+    p: Painter, face: Face, spans: list[tuple[float, float]], spring: float, colour: RGB
+) -> None:
+    """Round-headed openings along a wall, one over each of `spans` (s0, s1), their heads
+    springing `spring` up, dark with the shade inside."""
+    for s0, s1 in spans:
+        half = (s1 - s0) / 2
+        mid = (s0 + s1) / 2
+        _pane(p, face, s0, s1, 0, spring, colour)
+        arc = [
+            face.at(mid + half * math.cos(t), spring + half * 0.9 * math.sin(t))
+            for t in [math.pi * k / 10 for k in range(11)]
+        ]
+        p.polygon(arc, face.tone(colour))
+
+
+def _dogtrot_house(
+    p: Painter, f: Frame, u: float, v: float, rng: random.Random, turn: float = 0.0
+) -> None:
+    """The cotton grower's dogtrot house 5.5 by 12 m: two pens of grey weathered boards with an
+    open passage between them under one roof of shingles, a porch along its front turned to the
+    yard on slim posts, and a fieldstone chimney rising up the outside of its gable."""
+    long, deep, high, rise = 5.5, 12.0, 3.0, 2.6
+    pen, trot = 4.5, 3.0
+    g = Frame(*f.at(u, v), f.turn + turn)
+    _cast(p, g, (0, long, 0, deep), high + rise * 0.6)
+    inner, side = _hall(p, g, (0, long, pen + trot, deep), 0, high, SILVER_BOARD)
+    for face, width in ((inner, long), (side, deep - pen - trot)):
+        _boarding(p, Wall(face, width, high), 0.2, high, SILVER_BOARD, rng)
+    _door(p, inner, long / 2, 0.9, 0.3, 2.0, SILVER_BOARD, (92, 74, 58), WHITE, planks=True)
+    _hall(p, g, (0, long, pen, pen + trot), 0, 0.3, (120, 104, 82), (150, 132, 104))
+    gable, front = _hall(p, g, (0, long, 0, pen), 0, high, SILVER_BOARD)
+    for face, width in ((gable, long), (front, pen)):
+        _boarding(p, Wall(face, width, high), 0.2, high, SILVER_BOARD, rng)
+    for s in (1.4, 2.9):
+        _casement(p, side, s, 0.9, 2.2, 0.8, SILVER_BOARD, WHITE, bars="sash")
+    _casement(p, front, 1.2, 0.9, 2.2, 0.8, SILVER_BOARD, WHITE, bars="sash")
+    _door(p, front, 3.2, 0.9, 0.3, 2.0, SILVER_BOARD, (92, 74, 58), WHITE, planks=True)
+    _casement(p, gable, 1.2, 0.9, 2.2, 0.8, SILVER_BOARD, WHITE, bars="sash")
+    _end_on_roof(
+        p,
+        g,
+        long,
+        deep,
+        high,
+        rise,
+        (104, 94, 82),
+        "plain",
+        SILVER_BOARD,
+        rng,
+        eave=0.4,
+        verge=0.3,
+        board=shade(WHITE, 0.9),
+    )
+    out = 1.8
+    _hall(p, g, (long, long + out, 0, deep), 0, 0.3, (120, 104, 82), (150, 132, 104))
+    porch = Face(g, long + out - 0.1, 0, False)
+    for s in (0.15, 3.0, 6.0, 9.0, deep - 0.15):
+        _rod(p, porch, (s, 0.3), (s, high - 0.35), 0.12, WHITE)
+    lean = Slope(
+        (long + out + 0.2, -0.3, high - 0.45),
+        (0, 1),
+        (-1, 0),
+        0.22,
+        deep + 0.6,
+        ((0.0, out + 0.2), (deep + 0.6, out + 0.2)),
+    )
+    _roof_plane(p, g, lean, shade((104, 94, 82), SHADED * 1.05), "seam", rng)
+    _band(p, g, [lean.spot(0, 0), lean.spot(deep + 0.6, 0)], 0.14, shade(WHITE, 0.8))
+    _hall(
+        p,
+        g,
+        (long / 2 - 0.7, long / 2 + 0.7, -0.8, 0),
+        0,
+        high + rise + 0.8,
+        CHIMNEY_STONE,
+        shade(CHIMNEY_STONE, 0.7),
+    )
+    stone = Face(g, long / 2 - 0.7, -0.8, True)
+    _rubble(p, Wall(stone, 1.4, high + rise + 0.8), 0, high + rise + 0.8, rng)
+
+
+def _gin_house(
+    p: Painter, f: Frame, u: float, v: float, rng: random.Random, turn: float = 0.0
+) -> None:
+    """The gin house 10 by 6 m, two storeys of weathered boards on brick piers: below, the
+    horse walk under the floor; above, where the gin stands, a loft door with seed cotton
+    spilling from it and a hoist beam, under a roof of tin."""
+    long, deep, high, rise, lift = 10.0, 6.0, 6.2, 2.4, 1.0
+    g = Frame(*f.at(u, v), f.turn + turn)
+    _cast(p, g, (0, long, 0, deep), high + rise * 0.6)
+    for su in (0.2, long / 2, long - 0.2):
+        for sv in (deep - 0.2, 0.2):
+            _hall(
+                p,
+                g,
+                (su - 0.25, su + 0.25, sv - 0.25, sv + 0.25),
+                0,
+                lift,
+                (160, 84, 62),
+                (160, 84, 62),
+            )
+    _hall(p, g, (0.5, long - 0.5, 0.5, deep - 0.5), 0, lift, (44, 38, 34))
+    lit, side = _hall(p, g, (0, long, 0, deep), lift, high, WEATHERED)
+    for face, width in ((lit, long), (side, deep)):
+        s = 0.2
+        while s < width:
+            _rod(p, face, (s, lift), (s, high), 0.05, shade(WEATHERED, 0.7))
+            s += 0.32
+        for _ in range(int(width * 1.5)):
+            s0, z0 = rng.uniform(0.1, width - 0.4), rng.uniform(lift + 0.2, high - 0.6)
+            _pane(
+                p,
+                face,
+                s0,
+                s0 + 0.3,
+                z0,
+                z0 + rng.uniform(0.6, 1.6),
+                WEATHERED,
+                k=rng.choice((0.88, 1.12)),
+            )
+    for s in (1.6, 8.4):
+        _pane(p, lit, s - 0.45, s + 0.45, 3.2, 4.2, (44, 38, 34))
+    _pane(p, lit, 4.2, 5.8, 3.0, 5.4, (44, 38, 34))
+    for k in range(6):
+        x, y = lit.at(4.4 + 0.25 * k, 3.05 + 0.1 * (k % 2), 0.1)
+        p.blob(x - 0.2 * M, y - 0.15 * M, x + 0.2 * M, y + 0.12 * M, COTTON)
+    _bar(p, lit.at(5.0, high + 0.4), lit.at(5.0, high + 0.4, 1.3), 0.14 * M, PRESS_TIMBER)
+    _bar(p, lit.at(5.0, high + 0.35, 1.2), lit.at(5.0, 1.6, 1.2), 0.03 * M, (70, 66, 60))
+    p.blob(*lit.at(4.6, 1.9, 1.2), *lit.at(5.4, 1.3, 1.2), COTTON)
+    _pane(p, side, 2.4, 3.6, 3.0, 4.2, (44, 38, 34))
+    _gable_roof(
+        p,
+        g,
+        long,
+        deep,
+        high,
+        rise,
+        TIN_ROOF,
+        "seam",
+        WEATHERED,
+        rng,
+        eave=0.4,
+        verge=0.3,
+    )
+    _shadow(p, lit, 0, long, high - 0.4, high, 0.26)
+
+
+def _screw_press(p: Painter, f: Frame, u: float, v: float, rng: random.Random) -> None:
+    """The cotton screw press: a tall frame of heavy timbers 8 m high round a wooden box where
+    the lint is pressed into bales, the great wooden screw rising out of its top through a cap
+    of shingles, and the two long sweeps slanting down from the screw to where the mules walk
+    round it."""
+    g = f.moved(u, v)
+    _cast(p, g, (0, 2.0, 0, 2.0), 8.0, 0.15)
+    box = (0.2, 1.8, 0.2, 1.8)
+    for su, sv in ((0, 0), (2.0, 0), (0, 2.0), (2.0, 2.0)):
+        if (su, sv) == (2.0, 2.0):
+            continue
+        x, y = g.at(su, sv)
+        _bar(p, (x, y), g.at(su, sv, 7.0), 0.28 * M, PRESS_TIMBER)
+    lit, side = _hall(p, g, box, 0.3, 2.6, shade(PRESS_TIMBER, 1.15))
+    for face in (lit, side):
+        for z in (0.9, 1.6, 2.3):
+            _rod(p, face, (0, z), (1.6, z), 0.08, shade(PRESS_TIMBER, 0.75))
+    x, y = g.at(2.0, 2.0)
+    _bar(p, (x, y), g.at(2.0, 2.0, 7.0), 0.28 * M, PRESS_TIMBER)
+    _hall(p, g, (-0.2, 2.2, -0.2, 2.2), 6.8, 7.2, PRESS_TIMBER, shade(PRESS_TIMBER, 1.2))
+    sx, sy = g.at(1.0, 1.0, 7.2)
+    top = g.at(1.0, 1.0, 9.2)
+    _bar(p, (sx, sy), g.at(1.0, 1.0, 2.6), 0.5 * M, (150, 116, 78))
+    for k in range(10):
+        h = 2.8 + 0.42 * k
+        a = g.at(1.0, 1.0, h)
+        p.line(
+            [(a[0] - 0.25 * M, a[1] + 0.12 * M), (a[0] + 0.25 * M, a[1] - 0.08 * M)], (96, 74, 52)
+        )
+    _bar(p, (sx, sy), top, 0.5 * M, (150, 116, 78))
+    p.polygon(
+        [
+            (top[0] - 0.9 * M, top[1] + 0.3 * M),
+            (top[0], top[1] - 0.9 * M),
+            (top[0] + 0.9 * M, top[1] + 0.3 * M),
+            (top[0], top[1] + 0.7 * M),
+        ],
+        (104, 94, 82),
+        shade((104, 94, 82), 0.6),
+    )
+    for end in ((-4.0, 2.5), (5.5, -1.5)):
+        _bar(p, g.at(1.0, 1.0, 8.4), g.at(end[0], end[1], 1.0), 0.18 * M, shade(PRESS_TIMBER, 1.1))
+
+
+def _cotton_bales(p: Painter, f: Frame, spots: list[tuple[float, float, int]]) -> None:
+    """Pressed bales of cotton wrapped in burlap and bound with iron ties, standing on end, two
+    high at some of `spots` (u, v, stacked)."""
+    for u, v, stacked in sorted(spots, key=lambda s: s[0] - s[1]):
+        g = f.moved(u, v)
+        for level in range(stacked):
+            z = level * 1.35
+            lit, side = _hall(p, g, (0, 0.9, 0, 0.55), z, z + 1.3, BURLAP, shade(BURLAP, 1.1))
+            for face, width in ((lit, 0.9), (side, 0.55)):
+                for t in (0.3, 0.65, 1.0):
+                    _rod(p, face, (0, z + t), (width, z + t), 0.04, (84, 80, 76))
+                _pane(p, face, 0.1, width - 0.1, z + 0.05, z + 0.12, COTTON, k=0.95)
+
+
+def _cotton_scale(p: Painter, f: Frame, u: float, v: float) -> None:
+    """The weighing tripod: three poles leant together over a beam scale hung from their top,
+    a basket of picked cotton hooked under it."""
+    x, y = f.at(u, v)
+    pole = (128, 100, 70)
+    apex = (x, y - 3.4 * M)
+    for dx, dy in ((-1.0, 0.2), (0.9, 0.35), (0.1, -0.6)):
+        _bar(p, (x + dx * M, y + dy * M), apex, 0.08 * M, pole)
+    _bar(p, (apex[0], apex[1] + 0.2 * M), (apex[0], apex[1] + 0.9 * M), 0.03 * M, (70, 66, 60))
+    _bar(
+        p,
+        (apex[0] - 0.7 * M, apex[1] + 0.95 * M),
+        (apex[0] + 0.5 * M, apex[1] + 0.85 * M),
+        0.06 * M,
+        (70, 66, 60),
+    )
+    p.blob(
+        apex[0] - 0.75 * M, apex[1] + 0.9 * M, apex[0] - 0.55 * M, apex[1] + 1.15 * M, (60, 58, 56)
+    )
+    bx, by = apex[0] + 0.45 * M, apex[1] + 2.0 * M
+    _bar(p, (apex[0] + 0.45 * M, apex[1] + 0.9 * M), (bx, by - 0.7 * M), 0.03 * M, (70, 66, 60))
+    _turned(p, bx, by, [(0, 0.3 * M), (0.5 * M, 0.4 * M)], (176, 140, 90))
+    p.blob(bx - 0.4 * M, by - 0.8 * M, bx + 0.4 * M, by - 0.4 * M, COTTON)
+
+
+def _cotton_wagon(p: Painter, f: Frame, u: float, v: float, rng: random.Random) -> None:
+    """A wagon with high board sides heaped over them with seed cotton fresh from the field."""
+    g = f.moved(u, v)
+    long, wide = 3.6, 1.7
+    _cast(p, g, (0, long, 0, wide), 2.2, 0.2)
+    lit, _ = _hall(p, g, (0, long, 0, wide), 0.8, 1.7, (126, 96, 66), COTTON)
+    for z in (1.1, 1.4):
+        _rod(p, lit, (0, z), (long, z), 0.03, (96, 72, 50))
+    for _ in range(14):
+        x, y = g.at(
+            rng.uniform(0.3, long - 0.3), rng.uniform(0.2, wide - 0.2), 1.7 + rng.uniform(0.1, 0.7)
+        )
+        r = rng.uniform(0.3, 0.55) * M
+        p.blob(x - r, y - r * 0.7, x + r, y + r * 0.6, shade(COTTON, rng.uniform(0.9, 1.0)))
+    _wheel(p, lit, 0.8, 0.55, 0.55, 0.12, (118, 88, 60))
+    _wheel(p, lit, 2.9, 0.65, 0.65, 0.12, (118, 88, 60))
+    for dv in (0.3, wide - 0.3):
+        _bar(p, g.at(-0.1, dv, 0.9), g.at(-2.0, dv, 0.05), 0.07 * M, (118, 88, 60))
+
+
+def cotton_farm() -> Sprite:
+    """A cotton farm round a yard open to its field: along one edge the dogtrot house of grey
+    weathered boards, two pens under one roof with an open passage between them, a porch
+    along its front and a fieldstone chimney up its gable; in the corner the two-storey gin
+    house on brick piers with seed cotton spilling from its loft door; in the yard the tall
+    timber screw press with its long sweeps, bales of cotton in burlap, a weighing tripod with
+    a basket of cotton on its scale and a wagon heaped with seed cotton."""
+    rng = random.Random(1859)
+    p = Painter(64, 56, (32, 40))
+    f = SITE
+    trodden = ((-6, 10), (-1, 8.5), (5, 9.5), (7, 12), (2, 15.3), (-2, 15.3), (-6.5, 13))
+    _worn(p, [yard(x, y) for x, y in trodden], 41)
+    _gin_house(p, f, *right_wing(6.0), rng, RIGHT_WING)
+    _cotton_bales(
+        p, standing(by_right(1.5, 7.0), RIGHT_WING), [(0, -0.6, 2), (1.0, -0.6, 1), (0.2, -1.5, 1)]
+    )
+    _dogtrot_house(p, f, *left_wing(12.0, clear_of(6.0) + 1.0), rng, LEFT_WING)
+    _cotton_wagon(p, standing(by_right(5.0, 9.0), RIGHT_WING), 0, 0, rng)
+    _screw_press(p, f, *yard(-4.5, 12.0), rng)
+    _cotton_scale(p, f, *yard(7.5, 12.5))
+    return p.sprite()
+
+
+FINCA_WHITE: RGB = (246, 242, 232)
+ORANGE_WASH: RGB = (238, 156, 72)
+FINCA_TILE: RGB = (208, 106, 56)
+SHUTTER_ORANGE: RGB = (222, 102, 34)
+ORANGE: RGB = (244, 142, 36)
+ORANGE_LEAF: RGB = (62, 108, 54)
+SUNBLIND: tuple[RGB, RGB] = ((236, 128, 40), (250, 240, 220))
+GLAZED_BLUE: RGB = (70, 110, 158)
+CRATE_WOOD: RGB = (196, 164, 112)
+TANK_STONE: RGB = (202, 192, 170)
+ACEQUIA: RGB = (92, 142, 170)
+
+
+def _orange_crates(
+    p: Painter, f: Frame, stacks: list[tuple[float, float, int]], rng: random.Random
+) -> None:
+    """Stacks of slatted crates of oranges, `count` high at each (u, v, count), back to front."""
+    for u, v, count in sorted(stacks, key=lambda s: s[0] - s[1]):
+        g = f.moved(u, v)
+        for k in range(count):
+            z = k * 0.36
+            lit, side = _hall(
+                p, g, (0, 0.65, 0, 0.42), z, z + 0.34, CRATE_WOOD, shade(ORANGE, 0.75)
+            )
+            for face, width in ((lit, 0.65), (side, 0.42)):
+                _rod(
+                    p,
+                    face,
+                    (0.02, z + 0.17),
+                    (width - 0.02, z + 0.17),
+                    0.05,
+                    shade(CRATE_WOOD, 0.6),
+                )
+            if k == count - 1:
+                for du, dv in ((0.15, 0.12), (0.45, 0.1), (0.3, 0.3), (0.5, 0.32), (0.12, 0.3)):
+                    x, y = g.at(du, dv, z + 0.4)
+                    r = 0.11 * M
+                    p.blob(x - r, y - r, x + r, y + r, shade(ORANGE, rng.uniform(0.9, 1.1)))
+
+
+def _finca_house(
+    p: Painter, f: Frame, u: float, v: float, rng: random.Random, turn: float = 0.0
+) -> None:
+    """The finca 12 by 7 m: two storeys of whitewash, an arcade of three round arches along its
+    ground floor turned to the yard in the shade of an orange and cream striped sunblind, a panel of
+    glazed tiles painted with an orange by the orange door between two little orange trees in tubs,
+    its foot, its eaves and its upper windows washed orange, with orange shutters, a roof of bright
+    terracotta pantiles, a little bell gable on its ridge and a great orange painted on its end."""
+    long, deep, high, rise = 12.0, 7.0, 6.2, 2.4
+    g = Frame(*f.at(u, v), f.turn + turn)
+    _cast(p, g, (0, long, 0, deep), high + rise * 0.6)
+    lit, side = _hall(p, g, (0, long, 0, deep), 0, high, FINCA_WHITE)
+    for face, width in ((lit, long), (side, deep)):
+        _pane(p, face, 0, width, 0, 0.45, ORANGE_WASH)
+        _ledge(p, face, -0.05, width + 0.05, high, 0.15, 0.22, ORANGE_WASH)
+        for _ in range(int(width * 1.4)):
+            s0, z0 = rng.uniform(0.2, width - 0.5), rng.uniform(0.6, high - 0.4)
+            _pane(p, face, s0, s0 + rng.uniform(0.3, 0.6), z0, z0 + 0.06, FINCA_WHITE, k=0.93)
+    _arcade(p, lit, [(0.8, 3.0), (3.6, 5.8), (6.4, 8.6)], 2.4, (66, 52, 44))
+    for s0, s1 in ((0.8, 3.0), (3.6, 5.8), (6.4, 8.6)):
+        _ledge(p, lit, s0 - 0.15, s0 + 0.05, 2.45, 0.08, 0.1, ORANGE_WASH)
+        _ledge(p, lit, s1 - 0.05, s1 + 0.15, 2.45, 0.08, 0.1, ORANGE_WASH)
+    _painted_orange(p, side, deep / 2, 1.95, 0.95)
+    _door(p, lit, 10.3, 1.2, 0.0, 2.4, FINCA_WHITE, SHUTTER_ORANGE, ORANGE_WASH, planks=True)
+    _tile_panel(p, lit, 10.3, 2.95)
+    for s in (1.9, 4.7, 7.5, 10.3):
+        _pane(p, lit, s - 0.62, s + 0.62, 3.5, 5.3, ORANGE_WASH)
+        _casement(
+            p, lit, s, 3.65, 5.15, 0.9, ORANGE_WASH, WHITE, bars="cross", shutters=SHUTTER_ORANGE
+        )
+    for s in (1.8, 5.2):
+        _pane(p, side, s - 0.62, s + 0.62, 3.5, 5.3, ORANGE_WASH)
+        _casement(
+            p, side, s, 3.65, 5.15, 0.9, ORANGE_WASH, WHITE, bars="cross", shutters=SHUTTER_ORANGE
+        )
+    _gable_roof(
+        p,
+        g,
+        long,
+        deep,
+        high,
+        rise,
+        FINCA_TILE,
+        "pantile",
+        FINCA_WHITE,
+        rng,
+        eave=0.45,
+        verge=0.25,
+        board=ORANGE_WASH,
+    )
+    _shadow(p, lit, 0, long, high - 0.5, high, 0.24)
+    bell = Face(g, 2.4, deep / 2, True)
+    zt = high + rise
+    _hall(
+        p,
+        g,
+        (1.8, 3.0, deep / 2 - 0.2, deep / 2 + 0.2),
+        zt - 0.4,
+        zt + 1.6,
+        FINCA_WHITE,
+        FINCA_WHITE,
+    )
+    a = bell.at
+    p.polygon([a(-0.6, zt + 1.6), a(0.6, zt + 1.6), a(0, zt + 2.3)], bell.tone(FINCA_WHITE))
+    _pane(p, bell, -0.3, 0.3, zt + 0.5, zt + 1.3, (66, 52, 44))
+    x, y = bell.at(0, zt + 1.05, 0.05)
+    p.blob(x - 0.22 * M, y - 0.3 * M, x + 0.22 * M, y + 0.2 * M, (176, 136, 60))
+    _awning(p, g, lit, 0.5, 8.9, 3.25, 1.5, 0.75, SUNBLIND)
+    for s in (9.3, 11.4):
+        _tub_tree(p, *lit.at(s, 0, 0.8), rng)
+
+
+def _painted_orange(p: Painter, face: Face, s: float, z: float, r: float) -> None:
+    """An orange `r` metres round painted on a wall, centred `s` along it and `z` up, lit on one
+    side, with a leaf at its stalk."""
+    _disc(p, face, s, z, r, shade(ORANGE, 0.82))
+    _disc(p, face, s - 0.06 * r, z + 0.06 * r, r * 0.9, ORANGE)
+    _disc(p, face, s - 0.3 * r, z + 0.34 * r, r * 0.34, shade(ORANGE, 1.22))
+    a = face.at
+    p.polygon(
+        [
+            a(s, z + 0.95 * r),
+            a(s + 0.35 * r, z + 1.45 * r),
+            a(s + 0.95 * r, z + 1.4 * r),
+            a(s + 0.6 * r, z + 1.0 * r),
+        ],
+        face.tone(ORANGE_LEAF),
+    )
+
+
+def _tile_panel(p: Painter, face: Face, s: float, z: float) -> None:
+    """A panel of glazed tiles over a door, centred `s` along the wall, its foot `z` up: an orange
+    with its leaf on white in a border of blue."""
+    _pane(p, face, s - 0.5, s + 0.5, z, z + 0.4, GLAZED_BLUE)
+    _pane(p, face, s - 0.42, s + 0.42, z + 0.06, z + 0.34, FINCA_WHITE)
+    for k in (-1, 0, 1):
+        _disc(p, face, s + 0.26 * k, z + 0.19, 0.1, ORANGE)
+
+
+def _tub_tree(p: Painter, x: float, y: float, rng: random.Random) -> None:
+    """A little orange tree clipped round, hung with fruit, in a tub standing on (x, y)."""
+    _turned(p, x, y, [(0, 0.26 * M), (0.5 * M, 0.34 * M)], SHUTTER_ORANGE)
+    _bar(p, (x, y - 0.5 * M), (x, y - 1.0 * M), 0.1 * M, (112, 86, 60))
+    r, cy = 0.55 * M, y - 1.45 * M
+    p.blob(x - r, cy - r, x + r, cy + r, shade(ORANGE_LEAF, 0.72))
+    p.blob(x - r, cy - r, x + r * 0.6, cy + r * 0.55, ORANGE_LEAF)
+    p.blob(x - r * 0.7, cy - r * 0.8, x, cy - r * 0.1, shade(ORANGE_LEAF, 1.3))
+    for _ in range(9):
+        turn, out = rng.uniform(0, math.tau), rng.uniform(0.2, 0.85) * r
+        fx, fy, q = x + out * math.cos(turn), cy + out * math.sin(turn), 0.1 * M
+        p.blob(fx - q, fy - q, fx + q, fy + q, shade(ORANGE, rng.uniform(0.9, 1.15)))
+
+
+def _packing_arcade(
+    p: Painter, f: Frame, u: float, v: float, rng: random.Random, turn: float = 0.0
+) -> None:
+    """The packing house 5.5 by 10 m, whitewashed, open to the yard along its side through four
+    round arches on square piers onto crates of oranges and the sorting table, under a roof of
+    terracotta pantiles running back from its gable."""
+    long, deep, high, rise = 5.5, 10.0, 4.0, 2.0
+    g = Frame(*f.at(u, v), f.turn + turn)
+    _cast(p, g, (0, long, 0, deep), high + rise * 0.6)
+    back = Face(g, 0, 0, False)
+    _pane(p, back, 0, deep, 0, high, shade(FINCA_WHITE, 0.82))
+    _shadow(p, back, 0, deep, 0, high, 0.35)
+    _hall(p, g, (1.2, 2.4, 1.0, deep - 1.0), 0, 0.9, CRATE_WOOD, shade(ORANGE, 0.8))
+    for k in range(int((deep - 2.2) / 0.35)):
+        x, y = g.at(1.5 + 0.5 * (k % 2), 1.2 + 0.35 * k, 1.0)
+        p.blob(x - 0.12 * M, y - 0.12 * M, x + 0.12 * M, y + 0.12 * M, ORANGE)
+    _orange_crates(p, g, [(0.3, 1.0, 3), (0.3, 1.7, 3), (0.3, 7.8, 2), (0.3, 8.5, 3)], rng)
+    gable, _ = _hall(p, g, (0, long, 0, 0.3), 0, high, FINCA_WHITE)
+    _pane(p, gable, 0, long, 0, 0.45, ORANGE_WASH)
+    _hall(p, g, (long - 0.5, long, deep - 0.3, deep), 0, high, FINCA_WHITE)
+    piers = [0.0, 2.4, 4.8, 7.2, deep - 0.5]
+    front = Face(g, long, 0, False)
+    for s in piers:
+        _hall(p, g, (long - 0.5, long, s, s + 0.5), 0, high, FINCA_WHITE, FINCA_WHITE)
+    for s0, s1 in zip([x + 0.5 for x in piers[:-1]], piers[1:], strict=True):
+        mid, half = (s0 + s1) / 2, (s1 - s0) / 2
+        _pane(p, front, s0, s1, 2.5, high, FINCA_WHITE)
+        arc_under = [
+            front.at(mid + half * math.cos(t), 2.5 + half * 0.75 * math.sin(t))
+            for t in [math.pi * k / 10 for k in range(11)]
+        ]
+        p.polygon([front.at(s0, 2.5), *arc_under[::-1], front.at(s1, 2.5)], (66, 52, 44))
+    _pane(p, front, 0, deep, high - 0.3, high, ORANGE_WASH)
+
+    def oculus(wall: Wall) -> None:
+        _painted_orange(p, wall.face, long / 2, high + 0.7, 0.5)
+
+    _end_on_roof(
+        p,
+        g,
+        long,
+        deep,
+        high,
+        rise,
+        shade(FINCA_TILE, 0.95),
+        "pantile",
+        FINCA_WHITE,
+        rng,
+        eave=0.4,
+        verge=0.25,
+        dress_gable=oculus,
+        board=ORANGE_WASH,
+    )
+
+
+def _alberca(p: Painter, f: Frame, u: float, v: float, rng: random.Random) -> None:
+    """The alberca, a square tank of whitewashed stone a metre high holding the water for the
+    grove, its channel running off along the ground to the trees with a little sluice in it."""
+    g = f.moved(u, v)
+    size, high = 3.2, 1.0
+    _cast(p, g, (0, size, 0, size), high, 0.4)
+    lit, side = _hall(p, g, (0, size, 0, size), 0, high, TANK_STONE, TANK_STONE)
+    a = g.at
+    p.polygon(
+        [
+            a(0.25, 0.25, high),
+            a(size - 0.25, 0.25, high),
+            a(size - 0.25, size - 0.25, high),
+            a(0.25, size - 0.25, high),
+        ],
+        ACEQUIA,
+    )
+    p.polygon(
+        [
+            a(0.25, size - 0.25, high),
+            a(size - 0.25, size - 0.25, high),
+            a(size - 0.25, size - 0.6, high),
+            a(0.25, size - 0.6, high),
+        ],
+        shade(ACEQUIA, 0.7),
+    )
+    _bar(p, a(0.6, 0.8, high), a(2.4, 1.4, high), 0.05 * M, shade(ACEQUIA, 1.4))
+    for face, width in ((lit, size), (side, size)):
+        for _ in range(4):
+            s0 = rng.uniform(0.2, width - 0.6)
+            _pane(p, face, s0, s0 + 0.4, 0.2, 0.45, TANK_STONE, k=0.88)
+    run = [a(size - 0.2, 1.2), a(size + 4.0, 1.2), a(size + 4.0, 1.9), a(size - 0.2, 1.9)]
+    p.polygon(run, shade(TANK_STONE, 0.85), shade(TANK_STONE, 0.6))
+    p.polygon(
+        [a(size - 0.2, 1.35), a(size + 4.0, 1.35), a(size + 4.0, 1.75), a(size - 0.2, 1.75)],
+        ACEQUIA,
+    )
+    _hall(p, g, (size + 1.6, size + 1.75, 1.15, 1.95), 0, 0.6, (110, 82, 58), (110, 82, 58))
+
+
+def _crate_cart(p: Painter, f: Frame, u: float, v: float, rng: random.Random) -> None:
+    """A two-wheeled cart painted orange loaded with crates of oranges, its shafts down."""
+    g = f.moved(u, v)
+    long, wide = 2.6, 1.5
+    paint = shade(SHUTTER_ORANGE, 0.95)
+    _cast(p, g, (0, long, 0, wide), 1.8, 0.2)
+    lit, _ = _hall(p, g, (0, long, 0, wide), 0.7, 0.9, paint, shade(CRATE_WOOD, 0.9))
+    _orange_crates(
+        p,
+        g.moved(0.1, 0.1),
+        [(0.0, 0.0, 2), (0.7, 0.0, 2), (1.4, 0.0, 1), (0.0, 0.5, 1), (0.7, 0.5, 2)],
+        rng,
+    )
+    _wheel(p, lit, long / 2, 0.62, 0.62, 0.12, (104, 78, 56))
+    for dv in (0.25, wide - 0.25):
+        _bar(p, g.at(-0.1, dv, 0.8), g.at(-1.9, dv, 0.05), 0.07 * M, paint)
+
+
+def orange_finca() -> Sprite:
+    """An orange finca round a yard open to its grove: in the corner the finca, two storeys of
+    whitewash with an arcade along its ground floor under a striped sunblind, windows, shutters and
+    door painted orange and a bell gable on its roof of terracotta pantiles; along the other edge
+    the packing house open to the yard through round arches onto crates of oranges; in the yard the
+    alberca tank of water with its channel running off to the trees, crates of oranges stacked and
+    an orange cart loaded with them."""
+    rng = random.Random(1872)
+    p = Painter(64, 54, (32, 38))
+    f = SITE
+    trodden = ((-7, 11), (-2, 9), (4, 9.5), (6, 12), (2, 15.3), (-2, 15.3), (-7, 13.5))
+    _worn(p, [yard(x, y) for x, y in trodden], 43)
+    _finca_house(p, f, *right_wing(7.0), rng, RIGHT_WING)
+    _packing_arcade(p, f, *left_wing(10.0, clear_of(7.0) + 1.0), rng, LEFT_WING)
+    _orange_crates(
+        p,
+        standing(by_left(14.0, 6.2), RIGHT_WING),
+        [(0, 0, 3), (0, -0.7, 2), (0.7, -0.35, 3), (2.6, -0.2, 2), (3.3, -0.2, 3)],
+        rng,
+    )
+    _alberca(p, standing(yard(-2.5, 10.5), RIGHT_WING), 0, 0, rng)
+    _crate_cart(p, standing(by_right(6.0, 8.6), RIGHT_WING), 0, 0, rng)
+    return p.sprite()
+
+
+RED_TIN: RGB = (168, 70, 54)
+GREEN_STEM: RGB = (104, 150, 60)
+BANANA_LEAF: RGB = (78, 140, 62)
+RAIL: RGB = (70, 66, 62)
+SLEEPER: RGB = (104, 84, 64)
+
+
+def _banana_stem(p: Painter, x: float, y: float, hang: bool, rng: random.Random) -> None:
+    """A stem of green bananas 1.2 m long, its hands of fruit clustered round its stalk, hung
+    from a hook or laid on its side."""
+    if hang:
+        _bar(p, (x, y - 1.5 * M), (x, y + 0.05 * M), 0.06 * M, (120, 100, 70))
+        for k in range(6):
+            hy = y - 1.2 * M + 0.2 * M * k
+            w = (0.32 - 0.02 * abs(k - 2)) * M
+            p.blob(
+                x - w, hy - 0.12 * M, x + w, hy + 0.12 * M, shade(GREEN_STEM, 0.9 + 0.05 * (k % 2))
+            )
+            p.blob(x - w * 0.8, hy - 0.12 * M, x - w * 0.1, hy, shade(GREEN_STEM, 1.2))
+    else:
+        for k in range(6):
+            hx = x - 0.5 * M + 0.2 * M * k
+            p.blob(
+                hx - 0.14 * M,
+                y - 0.5 * M,
+                hx + 0.14 * M,
+                y,
+                shade(GREEN_STEM, 0.9 + 0.08 * (k % 2)),
+            )
+            p.blob(hx - 0.12 * M, y - 0.5 * M, hx, y - 0.3 * M, shade(GREEN_STEM, 1.2))
+
+
+def _packing_shed(
+    p: Painter, f: Frame, u: float, v: float, rng: random.Random, turn: float = 0.0
+) -> None:
+    """The packing shed 10 by 5.5 m under a roof of red-painted tin on tall posts, its floor a
+    loading deck at the height of a wagon bed, hung along its front with stems of green bananas
+    and stacked with them, a narrow-gauge track running along it out to the front."""
+    long, deep, high, rise, deck = 10.0, 5.5, 4.4, 1.6, 1.1
+    g = Frame(*f.at(u, v), f.turn + turn)
+    _cast(p, g, (0, long, 0, deep), high + rise * 0.6)
+    _hall(p, g, (0.2, long - 0.2, 0.2, deep - 0.2), 0, deck, (120, 96, 70), (156, 126, 90))
+    floor = Face(g, 0.2, 0.2, True)
+    for s in [0.5 + 0.6 * k for k in range(16)]:
+        _rod(p, floor, (s, 0), (s, deck), 0.05, (96, 76, 56))
+    for k in range(9):
+        x, y = g.at(1.0 + 0.9 * k, 2.8, deck)
+        _banana_stem(p, x, y, False, rng)
+    for su in (0.1, long / 2, long - 0.1):
+        for sv in (0.1, deep - 0.1):
+            x, y = g.at(su, sv)
+            _bar(p, (x, y), g.at(su, sv, high), 0.18 * M, (110, 86, 62))
+    _bar(p, g.at(0.1, 0.4, high - 0.5), g.at(long - 0.1, 0.4, high - 0.5), 0.1 * M, (110, 86, 62))
+    for k in range(11):
+        x, y = g.at(0.6 + 0.85 * k, 0.4, 1.9)
+        _banana_stem(p, x, y, True, rng)
+    _gable_roof(
+        p,
+        g,
+        long,
+        deep,
+        high,
+        rise,
+        RED_TIN,
+        "seam",
+        (122, 98, 72),
+        rng,
+        eave=0.5,
+        verge=0.4,
+    )
+    sv0 = -1.6
+    a = g.at
+    for k in range(14):
+        su = -0.5 + 0.9 * k
+        _bar(p, a(su, sv0 - 0.65), a(su, sv0 + 0.65), 0.18 * M, SLEEPER)
+    for dv in (-0.45, 0.45):
+        _bar(p, a(-0.8, sv0 + dv, 0.08), a(12.0, sv0 + dv, 0.08), 0.06 * M, RAIL)
+    wagon = g.moved(6.6, sv0 - 0.7)
+    lit, _ = _hall(p, wagon, (0, 2.6, 0, 1.4), 0.45, 0.7, (88, 80, 72), (122, 104, 80))
+    for s in (0.5, 2.1):
+        _disc(p, lit, s, 0.3, 0.28, (54, 52, 50), 0.02)
+    for k in range(5):
+        x, y = wagon.at(0.3 + 0.45 * k, 0.7, 0.7)
+        _banana_stem(p, x, y, False, rng)
+
+
+def banana_farm() -> Sprite:
+    """A banana farm's packing shed standing alone at the head of its plants, the foreman
+    living in the company town: its loading deck hung and stacked with stems of green bananas
+    under red-painted tin, a narrow-gauge track along it with a little flat wagon loaded with
+    stems, and before it stems laid on banana leaves waiting to be packed."""
+    rng = random.Random(1899)
+    p = Painter(64, 56, (32, 40))
+    f = SITE
+    trodden = ((-1, 9), (5, 9), (8, 11), (5, 15.3), (1, 15.3), (-2, 12))
+    _worn(p, [yard(x, y) for x, y in trodden], 53)
+    _packing_shed(p, f, *right_wing(5.5, 3.0), rng, RIGHT_WING)
+    for a, i in ((4.6, 8.4), (5.6, 8.2), (6.6, 8.6), (5.2, 9.4)):
+        x, y = f.at(*by_right(a, i))
+        p.polygon(
+            [(x - 0.9 * M, y), (x, y - 0.3 * M), (x + 1.0 * M, y + 0.1 * M), (x, y + 0.4 * M)],
+            BANANA_LEAF,
+            shade(BANANA_LEAF, 0.7),
+        )
+        _banana_stem(p, x, y, False, rng)
+    return p.sprite()
+
+
+ADOBE: RGB = (200, 152, 108)
+ADOBE_LIGHT: RGB = (220, 178, 132)
+DOOR_BLUE: RGB = (58, 104, 150)
+DATES: RGB = (120, 62, 36)
+MAT: RGB = (186, 160, 104)
+CAMEL: RGB = (198, 162, 112)
+BLANKET: RGB = (168, 52, 48)
+PALM_BEAM: RGB = (110, 84, 60)
+
+
+def _parapet(p: Painter, g: Frame, ground: tuple[float, float, float, float], z: float) -> None:
+    """A parapet of mud brick 0.6 m high round the flat roof on `ground` (u0, u1, v0, v1) at `z`,
+    stepped up into little merlons at its corners."""
+    u0, u1, v0, v1 = ground
+    t = 0.3
+    for part in (
+        (u0, u1, v1 - t, v1),
+        (u0, u0 + t, v0, v1),
+        (u0, u1, v0, v0 + t),
+        (u1 - t, u1, v0, v1),
+    ):
+        _hall(p, g, part, z, z + 0.6, ADOBE, ADOBE_LIGHT)
+    for cu, cv in ((u0, v0), (u1 - 0.6, v0), (u1 - 0.6, v1 - 0.6)):
+        _hall(p, g, (cu, cu + 0.6, cv, cv + 0.6), z + 0.6, z + 1.1, ADOBE, ADOBE_LIGHT)
+
+
+def _date_mats(
+    p: Painter, g: Frame, spots: list[tuple[float, float]], z: float, rng: random.Random
+) -> None:
+    """Mats of woven palm leaf laid out with dates spread on them to dry in the sun."""
+    a = g.at
+    for u, v in spots:
+        p.polygon(
+            [a(u, v, z), a(u + 1.6, v, z), a(u + 1.6, v + 1.1, z), a(u, v + 1.1, z)],
+            MAT,
+            shade(MAT, 0.7),
+        )
+        for _ in range(14):
+            x, y = a(u + rng.uniform(0.15, 1.45), v + rng.uniform(0.15, 0.95), z + 0.02)
+            r = 0.07 * M
+            p.blob(x - r, y - r * 0.6, x + r, y + r * 0.6, shade(DATES, rng.uniform(0.8, 1.25)))
+
+
+def _adobe_house(
+    p: Painter, f: Frame, u: float, v: float, rng: random.Random, turn: float = 0.0
+) -> None:
+    """The date grower's house 6 by 9 m of mud brick smoothed with mud plaster, its flat roof
+    behind a parapet with merlons at its corners and the ends of its palm-trunk beams sticking
+    out under it, small grilled windows, a blue door turned to the yard and dates drying on
+    mats on its roof."""
+    long, deep, high = 6.0, 9.0, 4.2
+    g = Frame(*f.at(u, v), f.turn + turn)
+    _cast(p, g, (0, long, 0, deep), high + 0.8)
+    gable, front = _hall(p, g, (0, long, 0, deep), 0, high, ADOBE, ADOBE_LIGHT)
+    for face, width in ((gable, long), (front, deep)):
+        for _ in range(int(width * 3)):
+            s0, z0 = rng.uniform(0.1, width - 0.5), rng.uniform(0.1, high - 0.3)
+            _pane(
+                p,
+                face,
+                s0,
+                s0 + rng.uniform(0.2, 0.6),
+                z0,
+                z0 + rng.uniform(0.1, 0.4),
+                ADOBE,
+                k=rng.choice((0.9, 0.95, 1.06)),
+            )
+        _pane(p, face, 0, width, 0, 0.35, ADOBE, k=0.82)
+        s = 0.6
+        while s < width - 0.3:
+            _bar(
+                p,
+                face.at(s, high - 0.35, 0),
+                face.at(s, high - 0.35, 0.5),
+                0.16 * M,
+                face.tone(PALM_BEAM),
+            )
+            s += 0.9
+    for s in (1.4, 7.4):
+        _pane(p, front, s - 0.35, s + 0.35, 2.4, 3.2, (60, 44, 36))
+        for k in range(3):
+            _rod(
+                p,
+                front,
+                (s - 0.35 + 0.23 * (k + 0.5), 2.4),
+                (s - 0.35 + 0.23 * (k + 0.5), 3.2),
+                0.04,
+                PALM_BEAM,
+                0.02,
+            )
+    _pane(p, front, 3.8, 5.2, 0, 2.6, shade(ADOBE, 0.7))
+    _door(p, front, 4.5, 1.1, 0.0, 2.3, ADOBE, DOOR_BLUE, shade(ADOBE_LIGHT, 1.05), planks=True)
+    _pane(p, gable, long / 2 - 0.3, long / 2 + 0.3, 2.4, 3.1, (60, 44, 36))
+    _date_mats(p, g, [(0.6, 1.0), (0.6, 2.6), (2.6, 5.4), (0.8, 6.8)], high, rng)
+    _parapet(p, g, (0, long, 0, deep), high)
+
+
+def _date_store(
+    p: Painter, f: Frame, u: float, v: float, rng: random.Random, turn: float = 0.0
+) -> None:
+    """The date store, a tower of mud brick 4.5 m square and 8 m high with slits for air, its
+    top crowned with merlons, and beside it a lower storeroom with a plank door to the yard."""
+    g = Frame(*f.at(u, v), f.turn + turn)
+    _cast(p, g, (0, 9.0, 0, 4.5), 8.0)
+    low_lit, _ = _hall(p, g, (0, 4.5, 0.4, 4.5), 0, 3.4, ADOBE, ADOBE_LIGHT)
+    _door(
+        p, low_lit, 2.2, 1.2, 0.0, 2.2, ADOBE, (110, 84, 60), shade(ADOBE_LIGHT, 1.05), planks=True
+    )
+    _parapet(p, g, (0, 4.5, 0.4, 4.5), 3.4)
+    lit, side = _hall(p, g, (4.5, 9.0, 0, 4.5), 0, 8.0, ADOBE, ADOBE_LIGHT)
+    for face, width in ((lit, 4.5), (side, 4.5)):
+        for _ in range(int(width * 6)):
+            s0, z0 = rng.uniform(0.1, width - 0.4), rng.uniform(0.1, 7.6)
+            _pane(
+                p,
+                face,
+                s0,
+                s0 + rng.uniform(0.2, 0.5),
+                z0,
+                z0 + rng.uniform(0.1, 0.4),
+                ADOBE,
+                k=rng.choice((0.9, 0.95, 1.06)),
+            )
+        for z in (2.4, 4.4, 6.4):
+            for s in (1.2, 3.3):
+                _pane(p, face, s - 0.1, s + 0.1, z, z + 0.8, (60, 44, 36))
+        _pane(p, face, 0, width, 0, 0.35, ADOBE, k=0.82)
+    _parapet(p, g, (4.5, 9.0, 0, 4.5), 8.0)
+
+
+def _camel(p: Painter, x: float, y: float) -> None:
+    """A camel couched on the ground facing left, drawn twice its size: its legs folded under
+    its body, its hump under a red striped blanket, its long neck curving up to its head."""
+    b = BEAST
+    _oval_glaze(p, x - 1.0 * b, y - 0.2 * b, x + 1.2 * b, y + 0.25 * b, CAST, 0.25)
+    p.blob(x - 0.85 * b, y - 0.75 * b, x + 0.9 * b, y + 0.05 * b, shade(CAMEL, 0.82))
+    p.blob(x - 0.8 * b, y - 0.8 * b, x + 0.75 * b, y - 0.05 * b, CAMEL)
+    p.blob(x - 0.35 * b, y - 1.25 * b, x + 0.45 * b, y - 0.55 * b, CAMEL)
+    p.polygon(
+        [
+            (x - 0.4 * b, y - 1.05 * b),
+            (x + 0.45 * b, y - 1.05 * b),
+            (x + 0.5 * b, y - 0.55 * b),
+            (x - 0.45 * b, y - 0.55 * b),
+        ],
+        BLANKET,
+        shade(BLANKET, 0.6),
+    )
+    for k in range(3):
+        yy = y - (0.95 - 0.15 * k) * b
+        p.line(
+            [(x - 0.42 * b, yy), (x + 0.47 * b, yy)], (226, 196, 90) if k % 2 == 0 else (60, 60, 90)
+        )
+    neck = [
+        (x - 0.7 * b, y - 0.55 * b),
+        (x - 1.05 * b, y - 0.9 * b),
+        (x - 1.2 * b, y - 1.4 * b),
+        (x - 1.05 * b, y - 1.45 * b),
+        (x - 0.9 * b, y - 1.0 * b),
+        (x - 0.55 * b, y - 0.75 * b),
+    ]
+    p.polygon(neck, CAMEL, shade(CAMEL, 0.7))
+    p.blob(x - 1.55 * b, y - 1.65 * b, x - 1.0 * b, y - 1.35 * b, CAMEL)
+    p.blob(x - 1.35 * b, y - 1.6 * b, x - 1.25 * b, y - 1.52 * b, (40, 32, 28))
+    for dx in (-0.6, -0.1, 0.4):
+        p.line([(x + dx * b, y), (x + (dx + 0.35) * b, y + 0.02 * b)], shade(CAMEL, 0.6))
+
+
+def _draw_well(p: Painter, f: Frame, u: float, v: float) -> None:
+    """A well with a round curb of mud brick, two posts and a beam over it with a wooden pulley,
+    its rope down to a leather bucket on the curb."""
+    x, y = f.at(u, v)
+    r = 0.9 * M
+    _turned(p, x, y, [(0, r), (0.8 * M, r)], ADOBE, (54, 48, 44))
+    for dx in (-r, r):
+        _bar(p, (x + dx, y - 0.4 * M), (x + dx, y - 2.6 * M), 0.12 * M, PALM_BEAM)
+    _bar(p, (x - r - 0.2 * M, y - 2.6 * M), (x + r + 0.2 * M, y - 2.6 * M), 0.12 * M, PALM_BEAM)
+    p.blob(x - 0.2 * M, y - 2.6 * M, x + 0.2 * M, y - 2.2 * M, (130, 100, 70))
+    _bar(p, (x, y - 2.3 * M), (x, y - 1.2 * M), 0.03 * M, (150, 130, 100))
+    _turned(p, x + 0.3 * M, y - 0.8 * M, [(0, 0.18 * M), (0.35 * M, 0.22 * M)], (120, 80, 52))
+
+
+def date_oasis() -> Sprite:
+    """A date grower's place round a sandy yard open to the palms: in the corner the house of mud
+    brick, its flat roof behind a parapet with merlons and dates drying on mats on it, the ends
+    of its palm-trunk beams sticking out and a blue door to the yard; along the other edge the
+    tall date store with slits for air; in the yard a well with its pulley, baskets of dates and
+    a camel couched under its striped blanket, and a date palm at either end."""
+    rng = random.Random(1849)
+    p = Painter(64, 62, (32, 46))
+    f = SITE
+    sand = ((-9, 7), (-3, 4), (3, 5), (9, 8), (10, 12.5), (5, 15.3), (-4, 15.3), (-10, 12))
+    grounds.lay_ground(p, f, [yard(x, y) for x, y in sand], "sand", fray=0.7, seed=59)
+    _adobe_house(p, f, *left_wing(9.0), rng, LEFT_WING)
+    stand_tree(p, *f.at(*by_left(12.5, 3.0)), partial(date_palm, 0))
+    _date_store(p, f, *right_wing(4.5, clear_of(6.0) + 1.0), rng, RIGHT_WING)
+    _draw_well(p, f, *yard(2.0, 10.5))
+    for x, y in ((6.5, 12.0), (7.1, 12.4)):
+        _basket(p, *f.at(*yard(x, y)), DATES)
+    stand_tree(p, *f.at(*by_right(19.5, 2.5)), partial(date_palm, 1))
+    _camel(p, *f.at(*yard(-3.0, 12.5)))
+    return p.sprite()

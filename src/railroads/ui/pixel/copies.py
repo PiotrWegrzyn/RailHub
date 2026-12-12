@@ -4,10 +4,13 @@ browser (railroads.ui.pixel.web_painter), so the frames never wait on painting.
 A copy starts from the whole world pickled as it is, its heights, ground and scenery already worked
 out, which is quicker than working them out again and needs far less memory on the way. It then
 keeps up with the changes the world has since: buildings, track, stations and forests, taken up the
-way the world takes them up (PixelWorld.buildings_changed), and the satisfaction the ground glows
-with. Painted the same way from the same state, a copy's chunks are the very pixels the world
-paints itself. Nothing here needs imgui, which a worker doesn't load."""
+way the world takes them up (PixelWorld.buildings_changed). Painted the same way from the same state, a copy's chunks are the very pixels the world
+paints itself. Nothing here needs imgui, which a worker doesn't load.
 
+A worker also draws the fine pictures of a train's look (train_page), which take a frame of their
+own to make on the page."""
+
+import json
 import pickle
 from dataclasses import dataclass, field
 from typing import Self
@@ -16,16 +19,33 @@ import numpy as np
 import numpy.typing as npt
 
 from railroads.ui.pixel.projection import Rgba
+from railroads.ui.pixel.trains import (
+    DRAWN_AT,
+    HEADINGS,
+    FinePainter,
+    far_pictures,
+    fine_pictures,
+    page_of,
+)
 from railroads.ui.pixel.world import PixelWorld
 
-type Drawing = tuple[int, int, int, bool, bool]
+type Drawing = tuple[int, int, int, bool, bool, bool, str]
+
+# What a job paints: the chunk's picture (PixelWorld.render), the same without the track and
+# everything standing on its ground (`standing`), or only its track, for the graphics card to draw
+# (PixelWorld.track_shapes).
+PICTURE = "picture"
+GROUND = "ground"
+TRACK = "track"
 
 
 @dataclass(frozen=True)
 class ChunkJob:
     """A chunk to paint (PixelWorld.render): where, at what resolution, with its raised ground
-    worked out finely or not, and over ground the graphics card draws or not. Called, the world
-    paints it."""
+    worked out finely or not, over ground the graphics card draws or not, with what lies on its
+    ground or without, which the graphics card then draws, and what of it (`what`): its whole
+    picture, its ground alone, or its track as shapes `resolution` pixels to an art pixel.
+    Called, the world paints it."""
 
     world: PixelWorld = field(repr=False, compare=False)
     chunk_x: int
@@ -33,14 +53,32 @@ class ChunkJob:
     resolution: int
     fine_relief: bool = False
     over_ground: bool = False
+    surfaces: bool = True
+    what: str = PICTURE
 
     def __call__(self) -> Rgba:
-        return self.world.render(*self.drawing)
+        return paint(self.world, self.drawing)
 
     @property
     def drawing(self) -> Drawing:
         """What a copy of the world needs to paint the same chunk."""
-        return (self.chunk_x, self.chunk_y, self.resolution, self.fine_relief, self.over_ground)
+        return (
+            self.chunk_x,
+            self.chunk_y,
+            self.resolution,
+            self.fine_relief,
+            self.over_ground,
+            self.surfaces,
+            self.what,
+        )
+
+
+def paint(world: PixelWorld, drawing: Drawing) -> Rgba:
+    """What a job (ChunkJob.drawing) paints, painted from `world`."""
+    *chunk, what = drawing
+    if what == TRACK:
+        return world.track_shapes(*chunk[:3])
+    return world.render(*chunk, standing=what != GROUND)
 
 
 def world_message(world: PixelWorld) -> bytes:
@@ -50,15 +88,14 @@ def world_message(world: PixelWorld) -> bytes:
 
 @dataclass(frozen=True)
 class Seen:
-    """How far a copy has caught up with its world: the world's counts of changes to buildings
-    and to satisfaction when the copy last heard of them."""
+    """How far a copy has caught up with its world: the world's count of changes to buildings
+    when the copy last heard of them."""
 
     buildings: int
-    satisfaction: int
 
     @classmethod
     def now(cls, world: PixelWorld) -> Self:
-        return cls(world.buildings_version, world.satisfaction_version)
+        return cls(world.buildings_version)
 
 
 def update_message(world: PixelWorld, seen: Seen) -> bytes | None:
@@ -67,12 +104,13 @@ def update_message(world: PixelWorld, seen: Seen) -> bytes | None:
     by one, so a copy that missed some catches up all the same."""
     update: dict[str, object] = {}
     if world.buildings_version != seen.buildings:
-        constructions = vars(world.constructions)
+        # As a save keeps them (Constructions.__getstate__): buildings as their kinds, which pickle
+        # many times faster than the buildings themselves.
+        constructions = world.constructions.__getstate__()
         update["constructions"] = {k: v for k, v in constructions.items() if k != "tile_map"}
         update["vegetation"] = world.tile_map.vegetation
         update["station_levels"] = dict(world.station_levels)
-    if world.satisfaction_version != seen.satisfaction:
-        update["satisfaction"] = world.satisfaction
+        update["streets"] = world.ground.streets
     if not update:
         return None
     return pickle.dumps(update, protocol=pickle.HIGHEST_PROTOCOL)
@@ -104,18 +142,49 @@ class WorldCopy:
             # cell from them and is still right is kept (railroads.ui.building_spots).
             state = update["constructions"]
             state["tile_map"] = world.tile_map
-            vars(world.constructions).update(state)
+            world.constructions.__setstate__(state)
             vegetation: npt.NDArray[np.uint8] = update["vegetation"]
             vegetation.setflags(write=False)
             object.__setattr__(world.tile_map, "vegetation", vegetation)
             world.station_levels = update["station_levels"]
+            world.track.station_levels = world.station_levels
+            world.ground.streets = update["streets"]
             world.buildings_changed(())
-        if "satisfaction" in update:
-            world.satisfaction = update["satisfaction"]
 
     def paint(self, number: int, drawing: Drawing) -> Rgba | None:
         """The chunk (ChunkJob.drawing) painted from its world, or None if the chunk is of a world
         it no longer has."""
         if self.world is None or number != self.number:
             return None
-        return self.world.render(*drawing)
+        return paint(self.world, tuple(drawing))
+
+
+@dataclass(frozen=True)
+class TrainPage:
+    """A look's pictures every way round drawn finely (railroads.ui.pixel.trains.FinePainter) and
+    packed on one page (page_of), as a worker hands them back: its RGBA pixels, and each
+    picture's x, y, width, height and anchor on it, as JSON for the page to pass on."""
+
+    pixels: npt.NDArray[np.uint8]
+    spots_json: str
+
+
+def train_page(message: bytes) -> TrainPage:
+    """Draws the page a train layer asked for, pickled as its projection's matrix, the look, how
+    many times as fine as the sheet, how wide a page is at the least and how far past each of
+    HEADINGS towards the next its pictures run, as a share of the step between them; or, pickled
+    as the matrix, the look and a heading alone, the one drawing every picture of the look running
+    it is shrunk from (trains.FinePainter.drawing); or as the matrix and the look alone, its
+    pictures as the sheet of every look holds them (trains.far_pictures)."""
+    matrix_key, look, *page = pickle.loads(message)
+    if not page:
+        pixels, spots = page_of(list(far_pictures(matrix_key, look)), 0)
+    elif len(page) == 1:
+        drawing = FinePainter(matrix_key, look, DRAWN_AT).drawing(*page)
+        pixels = np.asarray(drawing.image)
+        spots = {0: (0, 0, *drawing.image.size, *drawing.anchor)}
+    else:
+        times, width, past = page
+        headings = [index + past for index in range(HEADINGS)]
+        pixels, spots = page_of(fine_pictures(matrix_key, look, times, headings), width)
+    return TrainPage(np.ascontiguousarray(pixels), json.dumps(list(spots.values())))

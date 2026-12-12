@@ -14,13 +14,13 @@ from railroads.mapgen.strategies import (
     VegetationPlaceholder,
     WaterFromShapes,
 )
+from railroads.mapgen.streams import StreamLines, StreamsFromLines
 
 OCEAN_FILE = "ne_10m_ocean.geojson"
 LAKE_FILES = ("ne_10m_lakes.geojson", "ne_10m_lakes_europe.geojson")
 RIVER_FILES = ("ne_10m_rivers_lake_centerlines.geojson", "ne_10m_rivers_europe.geojson")
 REGIONS_FILE = "ne_10m_geography_regions_polys.geojson"
 MIN_RIVER_KM = 200.0
-ETOPO_SOURCE = "Elevation: NOAA ETOPO1, 1 arc-minute, public domain"
 NATURAL_EARTH_SOURCE = "Sea, lakes, rivers and deserts: Natural Earth 1:10m, public domain"
 
 
@@ -46,13 +46,14 @@ class NaturalEarth:
 
 
 def real_world_strategies(
-    data: NaturalEarth, elevation: Elevation, seed: int
+    data: NaturalEarth, elevation: Elevation, seed: int, streams: StreamLines | None = None
 ) -> dict[str, Strategy]:
     return {
         "height_m": HeightFromElevation(elevation),
         "terrain": WaterFromShapes(
             lakes=data.lakes, rivers=data.rivers, sea=data.ocean, min_river_km=MIN_RIVER_KM
         ),
+        "stream": StreamsFromLines(StreamLines.empty() if streams is None else streams),
         "relief": ReliefFromSlopes(),
         "temperature": TemperatureFromClimate(deserts=data.deserts),
         "vegetation": VegetationPlaceholder(deserts=data.deserts, seed=seed),

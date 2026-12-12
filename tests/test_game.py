@@ -1,18 +1,13 @@
 import numpy as np
 import pytest
 
-from builders import flat_map
-from railroads.sim.constructions import Building, BuildingKind, Constructions, Station
-from railroads.sim.finance import STATION_PRICE, dollars
-from railroads.sim.game import Game
+from builders import make_game
+from railroads.sim.constructions import Building, BuildingKind, Station, Track
+from railroads.sim.demolition import BULLDOZE_FACTOR, BulldozeFilter
+from railroads.sim.finance import STATION_PRICE
 from railroads.sim.routes import plan_route, route_price
 from railroads.sim.trains import Stop
-
-
-def make_game(cash: float = 1_000_000.0) -> Game:
-    game = Game(Constructions(flat_map()))
-    game.finances.cash = cash
-    return game
+from railroads.words import dollars
 
 
 def test_a_station_costs_its_price_and_clearing_its_site() -> None:
@@ -24,8 +19,8 @@ def test_a_station_costs_its_price_and_clearing_its_site() -> None:
 
     assert done.ok
     assert (5, 5) in done.changed
-    assert game.finances.cash == 1_000_000.0 - STATION_PRICE - 1_000
-    assert done.message == f"Station built for {dollars(STATION_PRICE + 1_000)}."
+    assert game.finances.cash == 1_000_000.0 - STATION_PRICE - 10_000
+    assert done.message.startswith(f"Station built for {dollars(STATION_PRICE + 10_000)}.")
 
 
 def test_a_station_is_built_turned_the_way_the_player_chose() -> None:
@@ -79,9 +74,40 @@ def test_the_bulldozer_clears_a_cell_for_its_price() -> None:
     nothing = game.bulldoze((5, 5))
 
     assert done.ok
-    assert game.finances.cash == 1_000_000.0 - 20_000
+    assert game.finances.cash == 1_000_000.0 - BULLDOZE_FACTOR * 20_000
     assert not nothing.ok
     assert nothing.message == "Nothing here can be cleared."
+
+
+def test_tracks_only_charges_its_quote_and_raises_no_anger_over_the_building_left() -> None:
+    game = make_game()
+    game.growth.build(Building((5, 5), BuildingKind.HOUSE))
+    game.constructions.build(Track((5, 5), (0, 6)))
+    quote = game.clearing_quote((5, 5), BulldozeFilter.TRACKS)
+
+    done = game.bulldoze((5, 5), BulldozeFilter.TRACKS)
+
+    assert done.ok
+    assert (quote.moved, quote.angering) == (0, 0)
+    assert quote.price is not None
+    assert game.finances.cash == 1_000_000.0 - quote.price
+    assert game.anger.value == 0
+    assert game.constructions.buildings_at((5, 5))
+
+
+def test_tracks_only_says_there_is_no_track_and_that_a_station_keeps_its_own() -> None:
+    game = make_game()
+    game.growth.build(Building((5, 5), BuildingKind.HOUSE))
+    game.build_station((5, 12))
+    cash = game.finances.cash
+
+    house = game.bulldoze((5, 5), BulldozeFilter.TRACKS)
+    station = game.bulldoze((5, 12), BulldozeFilter.TRACKS)
+
+    assert not house.ok and not station.ok
+    assert house.message == "No track to take up here."
+    assert station.message == "No track to take up here: the station keeps its own."
+    assert game.finances.cash == cash
 
 
 def test_a_moved_station_takes_its_trains_and_costs_a_new_one() -> None:
@@ -117,3 +143,31 @@ def test_a_month_grows_the_map_and_sums_up_what_changed_near_the_stations() -> N
     assert any(month.changed for month in months)
     assert any(month.summary is not None for month in months)
     assert all(isinstance(x, Station) for x in game.constructions.at((6, 6)))
+
+
+def test_a_station_costs_what_its_quote_says() -> None:
+    game = make_game()
+    quote = game.station_quote((5, 5))
+
+    game.build_station((5, 5))
+
+    assert quote.price is not None
+    assert game.finances.cash == pytest.approx(1_000_000.0 - quote.price)
+
+
+def test_a_station_quote_says_why_it_cant_go_where_a_station_stands() -> None:
+    game = make_game()
+    game.build_station((5, 5))
+
+    quote = game.station_quote((5, 5))
+
+    assert quote.price is None
+    assert quote.problem
+
+
+def test_an_empty_cell_has_nothing_to_clear() -> None:
+    game = make_game()
+
+    quote = game.clearing_quote((5, 5))
+
+    assert quote.price is None

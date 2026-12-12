@@ -4,12 +4,14 @@ import pytest
 from builders import flat_map
 from railroads.mapgen.deposits import allowed_land, place_deposits
 from railroads.sim.constructions import Building, BuildingKind, Constructions
-from railroads.sim.demand import StationDemand, price_of
-from railroads.sim.goods import MAKES, Good, Need, needs_of
+from railroads.sim.dying import dies_after
+from railroads.sim.events import want_factor
+from railroads.sim.goods import NEEDS, Need
 from railroads.sim.grids import HexGrid
 from railroads.sim.growth import Growth
 from railroads.sim.ladders import JEWELLERS, RESOURCES, WORKS, GrowthRule
-from railroads.sim.tilemap import Deposit, Relief, Terrain, TileMap
+from railroads.sim.tilemap import Deposit, Relief, TileMap
+from railroads.sim.yearly import needs_of
 
 GOLD_MINES = next(ladder for ladder in RESOURCES if ladder.kinds[0] == BuildingKind.GOLD_MINE)
 TOOL_WORKS = next(ladder for ladder in WORKS if ladder.kinds[0] == BuildingKind.TOOL_WORKS)
@@ -30,11 +32,14 @@ def test_deposits_lie_only_on_land_that_allows_them() -> None:
     tile_map = make_map()
 
     layer = place_deposits(tile_map, np.random.default_rng(1))
+    misplaced = [
+        deposit
+        for deposit, mask in allowed_land(tile_map).items()
+        if ((layer == deposit) & ~mask).any()
+    ]
 
-    allowed = allowed_land(tile_map)
     assert (layer == Deposit.GOLD).any()
-    for deposit, mask in allowed.items():
-        assert not ((layer == deposit) & ~mask).any()
+    assert misplaced == []
 
 
 def test_the_same_seed_gives_the_same_deposits() -> None:
@@ -51,26 +56,8 @@ def test_a_map_without_the_land_for_a_resource_simply_has_none() -> None:
 
     layer = place_deposits(tile_map, np.random.default_rng(1))
 
-    assert not np.isin(layer, [Deposit.GOLD, Deposit.IRON, Deposit.DIAMONDS]).any()
+    assert not np.isin(layer, [Deposit.GOLD, Deposit.COPPER, Deposit.DIAMONDS]).any()
     assert (layer == Deposit.OIL).any()
-
-
-def river_map(rivers: int) -> TileMap:
-    terrain = np.full((60, 60), Terrain.LAND, dtype=np.uint8)
-    for river in range(rivers):
-        terrain[:, 5 + 10 * river] = Terrain.RIVER
-    return flat_map(60, 60, terrain=terrain)
-
-
-@pytest.mark.parametrize(("rivers", "least", "most"), [(0, 0, 0), (3, 6, 14), (6, 12, 28)])
-def test_fishing_grounds_come_with_the_land_beside_rivers(
-    rivers: int, least: int, most: int
-) -> None:
-    tile_map = river_map(rivers)
-
-    layer = place_deposits(tile_map, np.random.default_rng(1))
-
-    assert least <= (layer == Deposit.FISH).sum() <= most
 
 
 def test_where_little_land_allows_a_resource_its_clusters_still_fit() -> None:
@@ -78,7 +65,7 @@ def test_where_little_land_allows_a_resource_its_clusters_still_fit() -> None:
 
     layer = place_deposits(tile_map, np.random.default_rng(2))
 
-    assert (layer == Deposit.IRON).sum() >= 6
+    assert (layer == Deposit.COPPER).sum() >= 4
 
 
 def test_a_mine_opens_only_on_its_deposit() -> None:
@@ -91,21 +78,11 @@ def test_a_mine_opens_only_on_its_deposit() -> None:
     assert weights[5, 6] == 0
 
 
-def test_diamonds_cars_and_gold_are_worth_a_lot_but_only_where_someone_wants_them() -> None:
-    wanted = StationDemand(capacity={Need.DIAMONDS: 2.0})
-    elsewhere = StationDemand(capacity={Need.FOOD: 20.0})
-
-    earned = wanted.pay(Need.DIAMONDS, Good.DIAMONDS, 1.0)
-
-    assert earned == pytest.approx(price_of(Good.DIAMONDS))
-    assert elsewhere.deliver(Good.DIAMONDS, 1.0) == 0.0
-    assert price_of(Good.CARS) == 5000
-
-
 def test_a_map_only_holds_its_few_jewellers() -> None:
     constructions = Constructions(make_map(200, False))
     rule = GrowthRule(trades=False, ladders=(JEWELLERS,), forests=None)
     growth = Growth(constructions, rule)
+    growth.build(Building((150, 150), BuildingKind.GOLD_MINE))
     cap = 40_000 // JEWELLERS.land_cells_each
 
     built = [
@@ -129,31 +106,29 @@ def test_buildings_of_a_later_era_do_not_open_before_their_year() -> None:
     assert growth.year == 1860
 
 
-def test_needs_start_in_their_year() -> None:
-    before = needs_of(BuildingKind.FLATS, 1909)
-    after = needs_of(BuildingKind.FLATS, 1910)
+def test_needs_start_in_the_era_of_their_goods() -> None:
+    before = needs_of(BuildingKind.FLATS, 1842)
+    after = needs_of(BuildingKind.FLATS, 1843)
 
     assert Need.FUEL not in before
-    assert after[Need.FUEL] == 30
+    assert after[Need.FUEL] == pytest.approx(
+        NEEDS[BuildingKind.FLATS][Need.FUEL] * want_factor(BuildingKind.FLATS, Need.FUEL, 1843)
+    )
 
 
-def test_works_with_nothing_to_work_from_stay_open() -> None:
+def test_works_with_nothing_to_work_from_close_after_exactly_thirty_years_starving() -> None:
     constructions = Constructions(make_map(40, False))
-    constructions.build(Building((20, 20), BuildingKind.TEXTILE_MILL))
+    constructions.build(Building((20, 20), BuildingKind.SAWMILL))
     growth = Growth(constructions, GrowthRule(ladders=(), forests=None))
+    standing = []
 
-    for _ in range(240):
-        growth.trade_goods()
+    for months in (dies_after(BuildingKind.SAWMILL) - 2, 1):
+        for _ in range(months):
+            growth.trade_goods()
+        standing.append(int(growth.count(BuildingKind.SAWMILL).sum()))
 
-    assert growth.count(BuildingKind.TEXTILE_MILL).sum() == 1
-
-
-def test_flats_want_a_car_from_1930() -> None:
-    before = needs_of(BuildingKind.FLATS, 1929)
-    after = needs_of(BuildingKind.FLATS, 1930)
-
-    assert Need.CARS not in before
-    assert after[Need.CARS] == 3
+    assert growth.died_out == 1
+    assert standing == [1, 0]
 
 
 @pytest.mark.parametrize(("gap", "opens"), [(6, False), (12, True)])
@@ -161,21 +136,9 @@ def test_jewellers_keep_far_apart(gap: int, opens: bool) -> None:
     constructions = Constructions(make_map(mountains=False))
     rule = GrowthRule(trades=False, ladders=(JEWELLERS,), forests=None)
     growth = Growth(constructions, rule)
+    growth.build(Building((100, 100), BuildingKind.GOLD_MINE))
     growth._turn((200, 200), JEWELLERS, np.random.default_rng(0))
 
     built = growth._turn((200, 200 + gap), JEWELLERS, np.random.default_rng(0))
 
     assert bool(built) == opens
-
-
-def test_a_map_holds_only_a_few_printing_works_each_printing_thousands_of_newspapers() -> None:
-    constructions = Constructions(make_map(mountains=False))
-    rule = GrowthRule(trades=False, ladders=(PRINTING_WORKS,), forests=None)
-    growth = Growth(constructions, rule)
-    cap = 160_000 // PRINTING_WORKS.land_cells_each
-
-    for i in range(cap + 3):
-        growth._turn((200, 20 + 10 * i), PRINTING_WORKS, np.random.default_rng(0))
-
-    assert growth.count(BuildingKind.PRINTING_WORKS).sum() == cap == 4
-    assert MAKES[BuildingKind.PRINTING_WORKS][Good.NEWSPAPERS] == 3000

@@ -9,11 +9,12 @@ world as the map is made, while a game loads, then whatever changed in it before
 for after the change, and hands them the chunks the frames want, the most wanted first and a
 couple to each at a time, so a worker starts the next the moment one is done.
 
-WorkerPainter has the interface of railroads.ui.pixel.painter.Painter. Until a worker is ready,
+WorkerPainter has the interface of railroads.ui.pixel.chunk_painter.Painter. Until a worker is ready,
 and if every worker fails, chunks are painted on the frames the way Painter does there; a chunk a
 worker could not paint is painted on a frame too."""
 
 import itertools
+import json
 import sys
 import weakref
 from collections.abc import Hashable
@@ -22,9 +23,10 @@ from typing import Any, Protocol
 
 import numpy as np
 
+from railroads.ui.pixel.chunk_painter import PaintJob, PaintQueue
 from railroads.ui.pixel.copies import ChunkJob, Seen, update_message, world_message
-from railroads.ui.pixel.painter import _Job, _Queue
 from railroads.ui.pixel.world import PixelWorld
+from railroads.version import VERSION
 
 if sys.platform == "emscripten":
     import js
@@ -34,6 +36,8 @@ if sys.platform == "emscripten":
 JOBS_PER_WORKER = 2
 
 type Message = dict[str, Any]
+# A train page a worker drew: its RGBA pixels and each picture's x, y, width, height and anchor.
+type TrainPageDone = tuple[np.ndarray, dict[int, tuple[int, int, int, int, int, int]]]
 type Done = tuple[Hashable, object, BaseException | None]
 
 
@@ -62,6 +66,51 @@ class Workers:
         self.dead: set[int] = set()
         self._painter: weakref.ref[WorkerPainter] | None = None
         self._worlds = itertools.count(1)
+        # Train pages asked for (ask_page) by their job numbers, each with its key and worker,
+        # and those drawn, by key: their pixels and each picture's place, or None if the worker
+        # could not draw one.
+        self._pages_asked: dict[int, tuple[Hashable, int]] = {}
+        self.pages: dict[Hashable, TrainPageDone | None] = {}
+        self._page_jobs = itertools.count()
+        self._next_worker = 0
+        # Which worker draws each look's pages, and so keeps its drawings (trains.DRAWINGS).
+        self._drawers: dict[Hashable, int] = {}
+
+    def ask_page(self, key: Hashable, look: Hashable, message: bytes) -> bool:
+        """Asks a worker to draw a train look's page (copies.train_page) from its pickled
+        `message`, kept in `pages` by `key` once drawn; returns whether a worker was asked. Every
+        page of a `look` is asked of the same worker, which only shrinks what it drew before."""
+        if not self.ready:
+            return False
+        worker = self._drawers.get(look)
+        if worker not in self.ready:
+            worker = self._drawers[look] = self.ready[self._next_worker % len(self.ready)]
+            self._next_worker += 1
+        job = next(self._page_jobs)
+        try:
+            self.page.post(worker, {"kind": "train page", "job": job, "data": message})
+        except Exception as error:  # noqa: BLE001 - the frames draw the page instead
+            print(f"A worker can't be asked for a train page: {error}", file=sys.stderr)
+            return False
+        self._pages_asked[job] = (key, worker)
+        return True
+
+    def _heard_page(self, message: Message) -> None:
+        """Keeps a train page a worker drew, or that it could not."""
+        asked = self._pages_asked.pop(message.get("job"), None)
+        if asked is None:
+            return
+        key, _ = asked
+        if message["kind"] == "train page":
+            pixels = _pixels(message)
+            if pixels is not None:
+                spots = {
+                    index: tuple(spot) for index, spot in enumerate(json.loads(message["spots"]))
+                }
+                self.pages[key] = (pixels, spots)  # type: ignore[assignment]
+                return
+        print(f"A worker could not draw a train page: {message.get('error')}", file=sys.stderr)
+        self.pages[key] = None
 
     @property
     def painter(self) -> WorkerPainter | None:
@@ -77,15 +126,29 @@ class Workers:
         return next(self._worlds)
 
     def poll(self) -> None:
-        """Takes what the workers sent and hands it to the painter they paint for."""
+        """Takes what the workers sent and hands it to the painter they paint for. A worker
+        running another version of the game, as a browser may keep an older web/painter.js for a
+        while after a new one is published, counts as failed: it could not take this one's
+        world."""
         for message in self.page.take():
             worker, kind = message["worker"], message["kind"]
+            if kind in ("train page", "train page failed"):
+                self._heard_page(message)
+                continue
+            if kind == "ready" and message.get("version") != VERSION:
+                error = f"it runs version {message.get('version')}, not {VERSION}"
+                message = {"worker": worker, "kind": "dead", "error": error}
+                kind = "dead"
             if kind == "ready":
                 self.ready.append(worker)
             elif kind == "dead":
                 self.dead.add(worker)
                 if worker in self.ready:
                     self.ready.remove(worker)
+                for job, (key, holder) in list(self._pages_asked.items()):
+                    if holder == worker:
+                        del self._pages_asked[job]
+                        self.pages[key] = None
                 print(f"A painting worker failed: {message.get('error')}", file=sys.stderr)
             painter = self.painter
             if painter is not None:
@@ -94,21 +157,21 @@ class Workers:
 
 class WorkerPainter:
     """Paints chunks (railroads.ui.pixel.copies.ChunkJob) in the page's workers, with the
-    interface of railroads.ui.pixel.painter.Painter."""
+    interface of railroads.ui.pixel.chunk_painter.Painter."""
 
     def __init__(self, world: PixelWorld, workers: Workers) -> None:
         self._world = world
         self._workers = workers
-        self._queue = _Queue()
+        self._queue = PaintQueue()
         # The workers sent this world, ready or still starting, and what they have seen of its
         # changes.
         self._holding: set[int] = set()
         self._seen = Seen.now(world)
         # Jobs given to workers by their numbers, each with its key and its worker.
-        self._given: dict[int, tuple[Hashable, _Job, int]] = {}
+        self._given: dict[int, tuple[Hashable, PaintJob, int]] = {}
         self._numbers = itertools.count()
         # Jobs a worker could not paint, to paint on the frames instead.
-        self._failed: list[tuple[Hashable, _Job]] = []
+        self._failed: list[tuple[Hashable, PaintJob]] = []
         self._number = workers.serve(self)
         workers.poll()
         # Sent as the map is made, while a game loads, the world waits in the messages of

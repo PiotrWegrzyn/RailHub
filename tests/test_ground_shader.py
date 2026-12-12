@@ -3,9 +3,11 @@ import pytest
 
 from builders import flat_map
 from railroads.ui.map_view import LOOKS
-from railroads.ui.pixel import ground_shader
-from railroads.ui.pixel.ground_shader import ChunkTexture, GroundShader, screen_of, view_of
+from railroads.ui.pixel import gl_util, ground_glsl, ground_shader
+from railroads.ui.pixel.gl_util import ChunkTexture, RenderTarget
+from railroads.ui.pixel.ground_shader import GroundShader, screen_of, view_of
 from railroads.ui.pixel.projection import PixelProjection
+from railroads.ui.pixel.relief import Elevation
 
 
 def test_the_view_holds_every_art_pixel_showing_in_the_map_area() -> None:
@@ -32,49 +34,105 @@ def test_without_opengl_there_is_no_shader_and_the_map_keeps_its_ground_picture(
     tile_map = flat_map()
     look = LOOKS[tile_map.grid.kind]
     projection = PixelProjection.of(tile_map.grid, look.angle_deg, look.cell_units)
+    heights = Elevation(tile_map, projection).heights
     monkeypatch.setattr(ground_shader, "GL", None)
 
-    shader = GroundShader.make(projection, tile_map, np.zeros((4, 4)))
+    shader = GroundShader.make(projection, tile_map.grid.shape, np.zeros((4, 4)), heights)
 
     assert shader is None
 
 
 def test_the_shader_has_every_table_and_number_of_the_cpu_ground_written_in() -> None:
-    source = ground_shader.fragment_source()
+    source = ground_glsl.fragment_source()
 
     assert "@" not in source
     assert source.count("vec3(") > 52
 
 
-def test_each_cell_hands_the_shader_its_biome_deposit_hills_and_glow() -> None:
+def test_each_cell_hands_the_shader_its_biome_deposit_and_hills() -> None:
     biomes = np.array([[7, 0]])
     deposits = np.array([[8, 0]])
     hills = np.array([[True, False]])
 
-    info = ground_shader.cell_info(biomes, deposits, hills, np.array([[0.24, 0.0]]))
+    info = ground_shader.cell_info(biomes, deposits, hills)
 
-    assert info.tolist() == [[[7, 8, 1, 60], [0, 0, 0, 0]]]
+    assert info.tolist() == [[[7, 8, 1, 0], [0, 0, 0, 0]]]
 
 
 class DeletingGL:
+    GL_RGBA8 = GL_UNSIGNED_BYTE = 0
+
     def __init__(self) -> None:
+        self.framebuffers = 0
         self.deleted: list[int] = []
+        self.deleted_framebuffers: list[int] = []
+
+    def glGenFramebuffers(self, count: int) -> int:
+        self.framebuffers += count
+        return self.framebuffers
 
     def glDeleteTextures(self, count: int, textures: list[int]) -> None:
         self.deleted += textures[:count]
 
+    def glDeleteFramebuffers(self, count: int, framebuffers: list[int]) -> None:
+        self.deleted_framebuffers += framebuffers[:count]
+
+
+@pytest.fixture
+def gl(monkeypatch: pytest.MonkeyPatch) -> DeletingGL:
+    gl = DeletingGL()
+    monkeypatch.setattr(gl_util, "GL", gl)
+    monkeypatch.setattr(gl_util, "_UNWANTED", [])
+    monkeypatch.setattr(gl_util, "_UNWANTED_FRAMEBUFFERS", [])
+    return gl
+
 
 def test_a_blown_up_chunk_texture_is_deleted_on_a_frame_after_nothing_holds_it(
-    monkeypatch: pytest.MonkeyPatch,
+    gl: DeletingGL,
 ) -> None:
-    gl = DeletingGL()
-    monkeypatch.setattr(ground_shader, "GL", gl)
-    monkeypatch.setattr(ground_shader, "_UNWANTED", [])
     kept, dropped = ChunkTexture(7), ChunkTexture(8)
     del dropped
 
-    ground_shader.free_textures()
-    ground_shader.free_textures()
+    gl_util.free_textures()
+    gl_util.free_textures()
 
     assert gl.deleted == [8]
     assert kept.texture_id() == 7
+
+
+def test_a_render_target_is_deleted_on_a_frame_after_nothing_holds_it(gl: DeletingGL) -> None:
+    kept, dropped = RenderTarget(), RenderTarget()
+    dropped.texture = 5
+    del dropped
+
+    gl_util.free_textures()
+    gl_util.free_textures()
+
+    assert gl.deleted == [5]
+    assert gl.deleted_framebuffers == [2]
+    assert kept.framebuffer == 1
+
+
+def test_the_raised_ground_shaders_have_every_number_of_the_cpu_relief_written_in() -> None:
+    sources = [
+        ground_glsl.relief_source(),
+        ground_glsl.raise_source(),
+        ground_glsl.tint_source(),
+        ground_glsl.woods_source(),
+        ground_glsl.edges_source(),
+        ground_glsl.surfaces_source(),
+        ground_glsl.dress_source(),
+    ]
+
+    assert all("@" not in source for source in sources)
+    assert "1700.0" in sources[0]
+
+
+def test_mountain_cells_are_marked_beside_hills_for_the_shader() -> None:
+    biomes = np.array([[7, 0, 0]])
+    hills = np.array([[True, False, False]])
+    mountains = np.array([[False, True, False]])
+
+    info = ground_shader.cell_info(biomes, None, hills, mountains)
+
+    assert info[0, :, 2].tolist() == [1, 2, 0]

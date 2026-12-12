@@ -1,79 +1,82 @@
-"""What the player can put up beside a station besides raising it, each using a good a month:
+"""What the player can put up at a station besides raising it. An engine shed, a roundhouse round
+a turntable with track of its own that track is laid to as to a station, fills a cell up to REACH
+cells from the station or one of its platforms (railroads.sim.constructions.ANNEX_SPACE); the others stand in
+the station itself and take no room on the map:
 
-- an engine shed burns COAL_A_MONTH of coal and lets trains setting off from the station run
-  ENGINE_SHED_SPEED times as fast;
-- a sand tower uses SAND_A_MONTH of sand and lets them pick up speed in SAND_TOWER_PICKUP of the
-  time;
-- a post office, a refreshment room, a market hall and cattle pens make what is delivered at the
-  station pay more (PAYS_MORE): mail, passengers, food and livestock;
-- a warehouse adds WAREHOUSE_ROOM to the room for every kind of freight.
+- trains waiting at the station for a full load it holds too little to fill wait in an engine
+  shed, on its own track, SHED_STALLS of them for each of its SHED_LEVELS levels, which it is
+  raised through for SHED_PRICES (railroads.sim.sheds);
+- a sand tower, standing by the engine shed it needs (BY_SHED), lets them pick up speed in
+  SAND_TOWER_PICKUP of the time;
+- a post office, a refreshment room and cattle pens make what is delivered at the station pay
+  more (PAYS_MORE): mail, passengers and livestock.
 
-Each takes its good at the start of every month from what the station holds, gathered or brought,
-kept for trains or not, and works that month only if it got all of it."""
+Putting one up costs PRICE_MONTHS of the good it uses at the market price (price), and then each
+uses that good every month (USES) and costs what that much of it fetches on the market
+(railroads.sim.railway.Railway.market_price): the share of it the station holds, gathered or
+brought, it takes from there at DELIVERED_SHARE of that price, the rest it buys at the full
+price. Each works whatever it got. A station can have one of each, from
+the level each asks (LEVEL)."""
 
-from collections.abc import Mapping
-from enum import Enum
+from collections.abc import Callable, Mapping
 from types import MappingProxyType
 
-from railroads.sim.finance import (
-    CATTLE_PENS_PRICE,
-    ENGINE_SHED_PRICE,
-    MARKET_HALL_PRICE,
-    POST_OFFICE_PRICE,
-    REFRESHMENT_ROOM_PRICE,
-    SAND_TOWER_PRICE,
-    WAREHOUSE_PRICE,
-)
-from railroads.sim.goods import FOODS, Good
-from railroads.sim.station_goods import StationGoods
+from railroads.sim.constructions import ANNEX_SPACE, Facility
+from railroads.sim.goods import Good, Need
+from railroads.sim.station_goods import StationGoods, add
 
-ENGINE_SHED_SPEED = 1.2
+__all__ = ["Facility"]
+
 SAND_TOWER_PICKUP = 0.5
-COAL_A_MONTH = 50.0
-SAND_A_MONTH = 15.0
-WAREHOUSE_ROOM = 500.0
+REACH = 2
+DELIVERED_SHARE = 0.5
+# How many months of what a facility uses putting it up costs.
+PRICE_MONTHS = 12
 
 
-class Facility(Enum):
-    ENGINE_SHED = "engine shed"
-    SAND_TOWER = "sand tower"
-    POST_OFFICE = "post office"
-    REFRESHMENT_ROOM = "refreshment room"
-    MARKET_HALL = "market hall"
-    CATTLE_PENS = "cattle pens"
-    WAREHOUSE = "warehouse"
-
-
-# What each facility uses a month, how much of it, and what it costs to put up.
+# The facilities that stand in a cell beside their station rather than in the station itself.
+# The facilities that stand by a station's engine shed, which they need: the sand tower by its
+# lead track.
+BY_SHED = frozenset({Facility.SAND_TOWER})
+PLACED = frozenset(ANNEX_SPACE)
+# What each facility uses a month, and how much of it.
 USES: Mapping[Facility, tuple[Good, float]] = MappingProxyType(
     {
-        Facility.ENGINE_SHED: (Good.COAL, COAL_A_MONTH),
-        Facility.SAND_TOWER: (Good.SAND, SAND_A_MONTH),
-        Facility.POST_OFFICE: (Good.PAPER, 10.0),
-        Facility.REFRESHMENT_ROOM: (Good.BEER, 30.0),
-        Facility.MARKET_HALL: (Good.LUMBER, 20.0),
-        Facility.CATTLE_PENS: (Good.WHEAT, 30.0),
-        Facility.WAREHOUSE: (Good.BRICKS, 20.0),
+        Facility.ENGINE_SHED: (Good.COAL, 15.0),
+        Facility.SAND_TOWER: (Good.SAND, 4.5),
+        Facility.POST_OFFICE: (Good.PAPER, 3.0),
+        Facility.REFRESHMENT_ROOM: (Good.COFFEE, 2.0),
+        Facility.CATTLE_PENS: (Good.WHEAT, 10.0),
     }
 )
-PRICES: Mapping[Facility, float] = MappingProxyType(
+# The level a station must be raised to before each facility can go up beside it.
+LEVEL: Mapping[Facility, int] = MappingProxyType(
     {
-        Facility.ENGINE_SHED: ENGINE_SHED_PRICE,
-        Facility.SAND_TOWER: SAND_TOWER_PRICE,
-        Facility.POST_OFFICE: POST_OFFICE_PRICE,
-        Facility.REFRESHMENT_ROOM: REFRESHMENT_ROOM_PRICE,
-        Facility.MARKET_HALL: MARKET_HALL_PRICE,
-        Facility.CATTLE_PENS: CATTLE_PENS_PRICE,
-        Facility.WAREHOUSE: WAREHOUSE_PRICE,
+        Facility.ENGINE_SHED: 3,
+        Facility.SAND_TOWER: 1,
+        Facility.POST_OFFICE: 1,
+        Facility.REFRESHMENT_ROOM: 1,
+        Facility.CATTLE_PENS: 1,
     }
 )
 
-# The goods each facility makes pay more where it works, and how many times as much.
+# How many trains an engine shed holds for each of its levels, a stall of its roundhouse each
+# (railroads.sim.sheds), and what raising it to each level above the first costs.
+SHED_STALLS = 3
+SHED_PRICES = (200_000.0, 800_000.0)
+SHED_LEVELS = 1 + len(SHED_PRICES)
+
+
+def shed_stalls(level: int) -> int:
+    """How many trains an engine shed of `level` holds."""
+    return SHED_STALLS * level
+
+
+# The goods each facility makes pay more where it stands, and how many times as much.
 PAYS_MORE: Mapping[Facility, tuple[frozenset[Good], float]] = MappingProxyType(
     {
         Facility.POST_OFFICE: (frozenset({Good.MAIL}), 1.5),
         Facility.REFRESHMENT_ROOM: (frozenset({Good.PASSENGERS}), 1.25),
-        Facility.MARKET_HALL: (frozenset(FOODS), 1.25),
         Facility.CATTLE_PENS: (
             frozenset({Good.CATTLE, Good.PIGS, Good.CHICKENS, Good.SHEEP}),
             1.3,
@@ -82,24 +85,43 @@ PAYS_MORE: Mapping[Facility, tuple[frozenset[Good], float]] = MappingProxyType(
 )
 
 
-def pay_factor(working: set[Facility], good: Good) -> float:
-    """How many times as much a good delivered at a station pays with these facilities working."""
+def pay_factor(facilities: set[Facility], good: Good) -> float:
+    """How many times as much a good delivered at a station pays with these facilities."""
     factor = 1.0
-    for facility in working:
+    for facility in facilities:
         goods, more = PAYS_MORE.get(facility, (frozenset(), 1.0))
         if good in goods:
             factor *= more
     return factor
 
 
-def supply(goods: StationGoods, facility: Facility) -> bool:
-    """Takes a month of what a facility uses from what a station holds, its stockpile first;
-    returns whether there was all of it."""
+def price(facility: Facility, market_price: float) -> float:
+    """What putting a facility up costs: PRICE_MONTHS of the good it uses, at its market
+    price."""
+    _, amount = USES[facility]
+    return PRICE_MONTHS * amount * market_price
+
+
+def monthly_cost(facility: Facility, held: float, price: float) -> float:
+    """What a month of a facility costs where its station holds `held` of what it uses, a unit
+    of which fetches `price` on the market."""
+    _, amount = USES[facility]
+    taken = min(amount, max(held, 0.0))
+    return (taken * DELIVERED_SHARE + amount - taken) * price
+
+
+def supply(goods: StationGoods, facility: Facility, price: Callable[[Good], float]) -> float:
+    """Takes a month of what a facility uses from what a station holds, its stockpile first, as
+    much as there is, and returns what the month costs (monthly_cost) at `price`."""
     good, amount = USES[facility]
-    if goods.held(good) < amount - 1e-9:
-        return False
-    stocked = min(amount, goods.stockpile.get(good, 0.0))
-    goods.stockpile[good] = goods.stockpile.get(good, 0.0) - stocked
-    if amount - stocked > 0:
-        goods.release(good, amount - stocked)
-    return True
+    held = goods.held(good)
+    cost = monthly_cost(facility, held, price(good))
+    taken = min(amount, held)
+    stocked = min(taken, goods.stockpile.get(good, 0.0))
+    if stocked > 0:
+        goods.stockpile[good] -= stocked
+    if taken - stocked > 0:
+        goods.release(good, taken - stocked)
+    if taken > 0:
+        add(goods.moved.handed, (Need(good.value), good), taken)
+    return cost

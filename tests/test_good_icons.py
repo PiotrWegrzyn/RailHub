@@ -5,7 +5,8 @@ import pytest
 from PIL import Image
 
 from railroads.sim.goods import Good, Need
-from railroads.ui.pixel.good_icons import ICON_PIXELS, ICONS, ICONS_INDEX, ICONS_PNG
+from railroads.ui.pixel.good_icons import ICON_PIXELS, ICONS_INDEX, ICONS_PNG
+from railroads.ui.theme import GOOD_COLORS, icon_name
 
 
 @pytest.mark.parametrize("good", [*Good, *Need], ids=lambda good: good.value)
@@ -20,6 +21,24 @@ def test_every_good_and_need_has_a_picture_on_the_sheet(good: Good | Need) -> No
 
 
 def test_no_two_icons_are_the_same_picture() -> None:
-    drawn = [draw().image.tobytes() for draw in ICONS.values()]
+    places = json.loads(ICONS_INDEX.read_text())
+    with Image.open(ICONS_PNG) as sheet:
+        rgba = np.asarray(sheet.convert("RGBA"))
+
+    drawn = [rgba[y : y + ICON_PIXELS, x : x + ICON_PIXELS].tobytes() for x, y in places.values()]
 
     assert len(set(drawn)) == len(drawn)
+
+
+def test_hovering_a_category_names_the_goods_in_it() -> None:
+    named = icon_name(Need.ALCOHOL), icon_name(Good.BEER)
+
+    assert named == ("alcohol: beer, wine, vodka, sake", "beer: 1 barrel = 200 kg")
+
+
+def test_no_two_goods_share_a_colour() -> None:
+    colours = list(GOOD_COLORS.values())
+
+    shared = len(colours) - len(set(colours))
+
+    assert shared == 0

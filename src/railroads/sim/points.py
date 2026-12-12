@@ -1,12 +1,13 @@
 """The kinds of points buildings give (railroads.sim.ladders says which give what)."""
 
-from enum import Enum
+from railroads.sim.keyed import Keyed
 
 
-class Points(Enum):
+class Points(Keyed):
     POPULATION = "population"
     FOOD = "food"
     ORE = "ore"
+    OIL = "oil"
     TIMBER = "timber"
     TRADE = "trade"
     INDUSTRY = "industry"
@@ -14,3 +15,5 @@ class Points(Enum):
     MILITARY = "military"
     AIR = "air travel"
     WORSHIP = "worship"
+    HEAVY = "heavy industry"
+    ENTERTAINMENT = "entertainment"

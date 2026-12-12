@@ -1,431 +1,215 @@
 """The ground of the pixel map, worked out at one pixel per art pixel: broad soft patches of a few
 shades per biome, meadow, savanna, tundra and desert blended from their own kinds of ground,
 water shallow by the shore and deep away from it with lit waves, soft sandy shores, slopes lit from
-the top left by the land's real heights, a warm glow where buildings are served, small signs of
-deposits (sheep grazing wool land, rocks showing their ore elsewhere), fields of crops ploughed
+the top left by the land's real heights, small signs of deposits (sheep grazing wool land, rocks showing their ore elsewhere), fields of crops ploughed
 into the ground under farms and rows of trees under orchards. Hills and mountains are raised, lit
 and coloured by railroads.ui.pixel.relief. Textures come from noise over the map's plane and from
 each pixel's place, so chunks meet without seams and look the same each time they are drawn."""
 
 import math
-from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import replace
 
 import numpy as np
 import numpy.typing as npt
 
 from railroads.sim.constructions import Building, BuildingKind, Constructions
-from railroads.sim.economy import Satisfaction
-from railroads.sim.grids import FloatArray, Grid, IntArray
+from railroads.sim.grids import Cell, FloatArray, Grid, HexGrid, IntArray
+from railroads.sim.steps import Steps, finish
 from railroads.sim.tilemap import Deposit, Relief, Terrain, TileMap
 from railroads.ui.biomes import Biome, biome_grid
-from railroads.ui.building_spots import Plot, plots_of
+from railroads.ui.building_spots import (
+    FARMSTEAD_HEADLAND,
+    FARMSTEAD_OUT,
+    Plot,
+    farmstead_turn,
+    first_edge,
+    plots_of,
+)
+from railroads.ui.iso_camera import PIXEL_CELL_WIDTH
+from railroads.ui.pixel.ground_palette import (
+    APRON,
+    AROUND,
+    BADLANDS_CLAY,
+    BADLANDS_EARTH,
+    BADLANDS_GRASS,
+    BADLANDS_SAGE,
+    BANK_SHADE,
+    BAYER,
+    BEACH,
+    BESIDE,
+    CLEARING,
+    CLEARING_BAYS,
+    CLEARING_DEPTH,
+    CLEARING_DROP,
+    CLEARING_FRAY,
+    CLEARING_WOBBLE,
+    DEEP_WATER,
+    DEPOSIT_SIGNS,
+    DEPOSIT_SPECKS,
+    DEPTH_FROM,
+    DEPTH_SPAN,
+    DESERT_GRAVEL,
+    DESERT_SAND,
+    DRIER_PLAINS,
+    EDGE_WANDERS,
+    FELLED_BRACKEN,
+    FELLED_EARTH,
+    FELLED_EDGE,
+    FELLED_FLOCK,
+    FELLED_LITTER,
+    FELLED_MOSS,
+    FELLED_PATCH,
+    FIELD_KINDS,
+    FLOOR_CLIMBS,
+    FLOOR_COVER,
+    FLOOR_FRAY,
+    FLOOR_FRAY_SIZE,
+    FLOOR_FROM,
+    FLOOR_GAIN,
+    FOOT_GAIN,
+    FOOT_REACH,
+    FOOT_SHADE,
+    FOOT_TINT,
+    FURTHER,
+    GREENER_PLAINS,
+    GROVE_FLOOR,
+    GROVE_FRAY,
+    GROVE_MARGIN,
+    GROVE_SOFT,
+    GROVE_SOIL,
+    GROVES,
+    HERD_KINDS,
+    HILL_LIFT,
+    IN_THE_WOODS,
+    JUNGLE_EARTH,
+    JUNGLE_FLOOR,
+    JUNGLE_GRASS,
+    LITTER,
+    LITTER_SIZE,
+    LUSH,
+    LUSH_TINT,
+    MAX_SLOPE_SHADES,
+    MEADOW_DRY,
+    MEADOW_GRASS,
+    MEADOW_LIGHT,
+    MEADOW_LUSH,
+    MEADOW_SHADE,
+    MEADOWS,
+    OPEN_WATER,
+    ORE_ROCK,
+    PLAINS_SPAN,
+    PLAINS_TINT,
+    PLOT_FEATHER,
+    PLOT_FRAY,
+    PLOT_FRAY_SIZE,
+    RAMPS,
+    RELIEF_SMOOTHING_CELLS,
+    RELIEF_STEPS_PER_CELL,
+    ROAD_REACH,
+    ROLL_LEAST,
+    ROLL_LIGHT,
+    ROLL_MOST,
+    ROLL_RANGE,
+    ROLL_SPAN,
+    ROLL_STEP,
+    SAND,
+    SAVANNA_DAMP,
+    SAVANNA_DRY,
+    SAVANNA_EARTH,
+    SAVANNA_GRASS,
+    SHALLOW,
+    SHEEP,
+    SHEEP_DARK,
+    SHORE_MIX,
+    SHORE_WATER,
+    SLOPE_LIGHT,
+    SLOPES,
+    SPARKLE,
+    SPARKLE_FACING,
+    SPARKLE_MIX,
+    SPARKLE_SHARE,
+    STRIP,
+    TAIGA_BERRY,
+    TAIGA_FLOOR,
+    TAIGA_LICHEN,
+    TAIGA_MOSS,
+    TAIGA_NEEDLES,
+    TREELINE_AT,
+    TREELINE_WANDERS,
+    TUNDRA_HEATH,
+    TUNDRA_LICHEN,
+    TUNDRA_MOSS,
+    TUNDRAS,
+    UP_LEFT,
+    WARP,
+    WARP_BROAD,
+    WARP_FINE,
+    WATER,
+    WATER_FURTHER,
+    WAVE_LIGHT,
+    WAVE_RANGE,
+    WAVE_STEP,
+    WET_GAIN,
+    WET_REACH,
+    WOODS,
+    WOODS_FLOOR,
+    YARD_COLOURS,
+    Grove,
+)
 from railroads.ui.pixel.lattice import BoolArray, Lattice
-from railroads.ui.pixel.noise import Floats, noise, ridged, table_hash
+from railroads.ui.pixel.noise import Floats, noise, table_hash
 from railroads.ui.pixel.projection import CHUNK, RGB, PixelProjection
 from railroads.ui.pixel.relief import (
     LIGHT,
-    SHADOW_TINT,
     Blend,
     Elevation,
     Raised,
+    lighting,
     mountain_cover,
     sample,
     smooth,
 )
-
-# Ground is worked out this far past a chunk's edges, so shores meet across chunks.
-APRON = 2
-
-
-# Four shades per biome, dark to light; broad patches of noise pick between them.
-RAMPS: dict[Biome, list[RGB]] = {
-    Biome.SEA: [(26, 56, 110), (34, 72, 136), (44, 90, 160), (110, 150, 200)],
-    Biome.LAKE: [(30, 70, 130), (40, 88, 156), (52, 106, 178), (120, 164, 214)],
-    Biome.RIVER: [(30, 70, 130), (40, 88, 156), (52, 106, 178), (120, 164, 214)],
-    Biome.SNOW: [(174, 186, 188), (202, 212, 210), (223, 232, 226), (243, 250, 239)],
-    Biome.TUNDRA: [(124, 128, 99), (143, 147, 115), (160, 165, 130), (180, 185, 149)],
-    Biome.TAIGA: [(38, 59, 42), (48, 72, 52), (60, 86, 62), (77, 103, 77)],
-    Biome.BADLANDS: [(138, 124, 91), (157, 143, 107), (175, 161, 122), (192, 180, 141)],
-    Biome.GRASSLAND: [(69, 105, 48), (86, 125, 57), (103, 142, 66), (129, 164, 83)],
-    Biome.FOREST: [(37, 63, 32), (47, 77, 39), (59, 92, 46), (75, 109, 55)],
-    Biome.DESERT: [(171, 152, 104), (190, 171, 120), (205, 189, 136), (222, 209, 158)],
-    Biome.SAVANNA: [(138, 137, 78), (157, 154, 91), (174, 172, 105), (192, 190, 123)],
-    Biome.JUNGLE: [(26, 62, 32), (35, 76, 41), (45, 91, 49), (60, 108, 61)],
-    Biome.MOUNTAIN: [(83, 83, 78), (106, 105, 95), (131, 130, 118), (165, 166, 150)],
-}
-
-
-WATER = (Biome.SEA, Biome.LAKE, Biome.RIVER)
-
-
-SAND: RGB = (200, 184, 128)
-
-
-# Water is lit like the land: shallow and light by the shore, deeper and darker away from it,
-# by how much water lies round it (Ground._surroundings) from DEPTH_FROM to DEPTH_FROM and
-# DEPTH_SPAN more; low waves brighten or darken it by WAVE_LIGHT a unit of slope towards LIGHT,
-# within WAVE_RANGE, and a SPARKLE_SHARE of the pixels on waves facing it more than
-# SPARKLE_FACING glint, SPARKLE_MIX of the way to SPARKLE.
-SHALLOW = np.array((64, 128, 146), dtype=np.float32)
-OPEN_WATER = np.array((38, 86, 134), dtype=np.float32)
-DEEP_WATER = np.array((24, 56, 104), dtype=np.float32)
-DEPTH_FROM = 0.45
-DEPTH_SPAN = 0.5
-WAVE_LIGHT = 0.012
-WAVE_RANGE = (0.82, 1.2)
-WAVE_STEP = 0.01
-SPARKLE = np.array((206, 224, 232), dtype=np.float32)
-SPARKLE_FACING = 0.17
-SPARKLE_SHARE = 0.15
-SPARKLE_MIX = 0.55
-# Shores are soft: sand covers the land BEACH[0] fully beside the water and BEACH[1] a pixel
-# further, the water is SHORE_MIX of the way to SHORE_WATER beside the land and a pixel
-# further, and the bank shades the water below and right of it by BANK_SHADE.
-BEACH = (0.8, 0.4)
-SHORE_WATER = np.array((110, 160, 168), dtype=np.float32)
-SHORE_MIX = (0.6, 0.25)
-BANK_SHADE = SHADOW_TINT * 0.85
-# The pixels round a pixel that a shore looks at: beside it, a pixel further, and up and left of
-# it for the bank's shade, as (down, across) steps back to them.
-BESIDE = [(0, 1), (0, -1), (1, 0), (-1, 0)]
-FURTHER = [(0, 2), (0, -2), (2, 0), (-2, 0), (1, 1), (-1, -1), (1, -1), (-1, 1)]
-WATER_FURTHER = [(0, 2), (0, -2), (2, 0), (-2, 0)]
-UP_LEFT = [(1, 1), (2, 1), (2, 2)]
-
-
-FIELD_STRIPES = 9
-
-
-# Groves of trees in rows over the ground of the cell: the ground, the trees, the colours of the
-# fruit some of them bear, how many rows a cell each way and how big each crown is.
-@dataclass(frozen=True)
-class Grove:
-    ground: RGB
-    tree: RGB
-    fruit: tuple[RGB, ...]
-    rows: int
-    crown: float
-
-
-GROVES: dict[BuildingKind, Grove] = {
-    BuildingKind.ORCHARD: Grove(
-        (146, 178, 84), (58, 104, 46), ((204, 60, 46), (226, 150, 52)), 6, 0.32
-    ),
-    BuildingKind.DATE_PALMS: Grove((214, 192, 134), (78, 122, 56), ((110, 62, 36),), 5, 0.3),
-    BuildingKind.BANANAS: Grove((76, 122, 50), (44, 100, 38), ((236, 206, 64),), 7, 0.4),
-    BuildingKind.ORANGE_FARM: Grove((150, 176, 84), (50, 104, 44), ((244, 142, 36),), 6, 0.36),
-    BuildingKind.VINEYARD: Grove((150, 150, 90), (70, 110, 50), ((104, 50, 124),), 8, 0.3),
-    BuildingKind.COFFEE_PLANTATION: Grove((96, 120, 62), (40, 86, 44), ((190, 52, 44),), 7, 0.36),
-    BuildingKind.RUBBER_PLANTATION: Grove((70, 104, 56), (36, 72, 40), ((226, 224, 210),), 5, 0.38),
-    BuildingKind.SHEEP_FARM: Grove((140, 182, 86), (238, 234, 222), ((60, 56, 54),), 4, 0.2),
-    BuildingKind.CATTLE_RANCH: Grove((132, 176, 80), (120, 78, 48), ((236, 232, 224),), 4, 0.24),
-    BuildingKind.PIG_FARM: Grove((140, 150, 90), (120, 92, 60), ((226, 160, 156),), 4, 0.24),
-    BuildingKind.CHICKEN_FARM: Grove((150, 176, 90), (196, 170, 110), ((244, 240, 230),), 5, 0.2),
-    BuildingKind.HOP_GARDEN: Grove((150, 140, 96), (72, 132, 50), ((170, 214, 110),), 7, 0.34),
-}
-
-
-# Crops in rows, like a farm's furrows.
-CROP_ROWS: dict[BuildingKind, tuple[RGB, RGB]] = {
-    BuildingKind.SUGAR: ((156, 200, 100), (118, 162, 74)),
-    BuildingKind.COTTON_FIELD: ((238, 236, 226), (150, 172, 100)),
-    BuildingKind.POTATO_FARM: ((150, 120, 80), (96, 140, 64)),
-    BuildingKind.FLAX_FIELD: ((140, 166, 226), (130, 160, 90)),
-}
-
-
-FIELD_KINDS = (BuildingKind.FARM, *CROP_ROWS, *GROVES)
-
-
-# The colour of each deposit's ore, in the order of Deposit, shown in the rocks marking it.
-DEPOSIT_SPECKS = np.array(
-    [
-        (0, 0, 0),
-        (172, 96, 70),
-        (206, 130, 76),
-        (255, 214, 60),
-        (196, 240, 255),
-        (24, 22, 28),
-        (240, 240, 244),
-        (120, 176, 210),
-        (236, 230, 212),
-        (116, 58, 136),
-        (248, 248, 244),
-        (92, 58, 38),
-        (58, 62, 54),
-        (0, 0, 0),
-        (226, 196, 128),
-    ],
-    dtype=np.float64,
+from railroads.ui.pixel.road_paint import (
+    FINE_MARGIN,
+    JOIN_END,
+    JOIN_START,
+    KIND,
+    OUTER,
+    WIDEST,
+    asphalt,
+    bridged,
+    dashes,
+    feet_of,
+    nearest_roads,
+    setts,
+    street,
+    track,
+    way_of,
 )
-
-
-BAYER = np.array([[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]) / 16 - 0.5
-
-
-HILL_LIFT = 0.3
-
-
-# Slopes are lit from the top left of the screen, from the land's real heights. Heights are
-# smoothed over a raster this many steps per cell wide, so slopes run across cell edges.
-RELIEF_STEPS_PER_CELL = 4
-
-
-RELIEF_SMOOTHING_CELLS = 0.75
-
-
-# Shades of brightening per unit of grade facing the light (0.05 is a 5% grade), and the most
-# a slope can brighten or darken.
-SLOPE_LIGHT = 16.0
-
-
-MAX_SLOPE_SHADES = 1.5
-
-
-# Plains are lit and coloured like the mountains beside them (railroads.ui.pixel.relief): they
-# roll in low swells that catch the light from LIGHT, brightening or darkening by up to
-# ROLL_RANGE, are greener near water and lie in a cool shade at the mountains' foot. How far
-# the water and the mountains reach, in cells, how strongly near they count, and how much
-# greener and darker they make the ground at the most.
-ROLL_LIGHT = 0.14
-# The plains differ from place to place too: their swells are low in some and deeper in others,
-# from ROLL_LEAST to ROLL_MOST times ROLL_LIGHT over ROLL_SPAN cells, and their grass is drier or
-# greener over PLAINS_SPAN cells, by up to these tints.
-ROLL_SPAN = 2.5
-ROLL_LEAST, ROLL_MOST = 0.3, 1.7
-PLAINS_SPAN = 3.0
-DRIER_PLAINS = np.array((1.06, 1.02, 0.88), dtype=np.float32)
-GREENER_PLAINS = np.array((0.92, 1.0, 0.94), dtype=np.float32)
-PLAINS_TINT = 0.6
-ROLL_RANGE = (0.72, 1.24)
-ROLL_STEP = 0.04
-WET_REACH = 1.5
-FOOT_REACH = 2.5
-WET_GAIN = 2.5
-FOOT_GAIN = 2.2
-LUSH = 0.4
-LUSH_TINT = np.array((0.72, 1.0, 0.7), dtype=np.float32)
-FOOT_SHADE = 0.45
-FOOT_TINT = SHADOW_TINT * 0.8
-# Biomes and mountains on land meet along a winding line instead of the cells' edges: each pixel
-# takes the biome and mountains of the cell under a point near it, pushed by noise up to WARP
-# cells, WARP_FINE more on a smaller scale and WARP_BROAD more on a broader one, unless that
-# cell is water. Together they push a point less than two rings of cells away.
-WARP = 0.32
-WARP_FINE = 0.12
-WARP_BROAD = 0.3
-
-
-# Land whose buildings are content or thriving is washed with a warm glow: how strongly, by
-# their satisfaction.
-GLOW: RGB = (255, 214, 110)
-
-
-SERVED_GLOW = {
-    Satisfaction.UNSATISFIED: 0.0,
-    Satisfaction.CONTENT: 0.12,
-    Satisfaction.THRIVING: 0.24,
-}
-
-
-# Farms grow wheat, which is what they make; other crops grow in rows (CROP_ROWS) over soil.
-SOIL = np.array((128, 88, 54), dtype=np.float32)
-SOIL_DARK = np.array((100, 68, 42), dtype=np.float32)
-WHEAT = np.array((218, 184, 86), dtype=np.float32)
-WHEAT_DARK = np.array((200, 166, 72), dtype=np.float32)
-WHEAT_LIGHT = np.array((238, 210, 116), dtype=np.float32)
-WHEAT_EARS = np.array((170, 134, 54), dtype=np.float32)
-# Fields are ploughed into the ground rather than laid on it: their colours are
-# FIELD_SATURATION as strong, and they fade into the grass over FIELD_FEATHER art pixels at an
-# edge frayed by noise FIELD_FRAY art pixels deep over FIELD_FRAY_SIZE cells. A grove's own
-# ground covers the grass GROVE_FLOOR fully, and its trees' shadows GROVE_SHADOW.
-FIELD_SATURATION = 0.88
-FIELD_FEATHER = 2
-FIELD_FRAY = 2.0
-FIELD_FRAY_SIZE = 0.08
-GROVE_FLOOR = 0.45
-GROVE_SHADOW = 0.4
-
-
-# A tuft of grass in a 6 by 6 block: three blades, in a TUFT_SHARE of the blocks on grassy land.
-TUFT = np.zeros((6, 6), dtype=bool)
-for _dx, _dy in ((0, 3), (0, 4), (1, 2), (2, 1), (2, 2), (2, 3), (2, 4), (3, 2), (4, 3), (4, 4)):
-    TUFT[_dy, _dx] = True
-TUFT_SHARE = 0.2
-GRASSY = (Biome.GRASSLAND, Biome.SAVANNA, Biome.TUNDRA, Biome.FOREST, Biome.TAIGA, Biome.JUNGLE)
-
-# Grassland is drawn as meadow, and so is the ground under mountains, which shows where they rise
-# only a little, and under woods, which shows in their clearings.
-MEADOWS = (Biome.GRASSLAND, Biome.MOUNTAIN, Biome.FOREST, Biome.TAIGA, Biome.JUNGLE)
-# Meadows are smooth grass of three kinds side by side, each a ramp of colours from shaded to lit:
-# short pasture, darker rough grass whose blades show, and dry yellowing patches.
-PASTURE = ((0.0, (62, 95, 42)), (0.5, (92, 132, 62)), (1.0, (134, 166, 88)))
-ROUGH = ((0.0, (54, 84, 38)), (0.5, (79, 114, 53)), (1.0, (115, 147, 74)))
-DRY = ((0.0, (98, 115, 57)), (0.5, (127, 142, 75)), (1.0, (159, 168, 100)))
-# Savanna is drawn the same way in its own three kinds: golden grass, greener grass where it is
-# damper, and patches of bare red earth.
-GOLDEN = ((0.0, (137, 126, 71)), (0.5, (178, 167, 100)), (1.0, (208, 201, 138)))
-DAMP = ((0.0, (121, 118, 64)), (0.5, (155, 152, 87)), (1.0, (188, 186, 119)))
-EARTH = ((0.0, (124, 97, 67)), (0.5, (156, 127, 90)), (1.0, (186, 162, 120)))
-# Tundra is drawn the same way as moss, brownish heath and pale lichen, and desert as sand,
-# rippled sand and reddish gravel, lit along its dunes.
-MOSS = ((0.0, (80, 92, 60)), (0.5, (112, 122, 82)), (1.0, (146, 152, 110)))
-HEATH = ((0.0, (86, 80, 58)), (0.5, (118, 108, 78)), (1.0, (150, 140, 106)))
-LICHEN = ((0.0, (106, 110, 98)), (0.5, (142, 146, 132)), (1.0, (178, 182, 168)))
-SAND_FLAT = ((0.0, (166, 140, 98)), (0.5, (202, 178, 130)), (1.0, (228, 210, 162)))
-SAND_RIPPLED = ((0.0, (150, 122, 84)), (0.5, (186, 158, 112)), (1.0, (216, 192, 146)))
-GRAVEL = ((0.0, (128, 98, 74)), (0.5, (160, 126, 96)), (1.0, (190, 158, 124)))
-# Each grassland, and how rare wild flowers are in it (1 for none).
-GRASSES = {
-    "meadow": (PASTURE, ROUGH, DRY, 0.997),
-    "savanna": (GOLDEN, DAMP, EARTH, 1.0),
-    "tundra": (MOSS, HEATH, LICHEN, 0.998),
-    "desert": (SAND_FLAT, SAND_RIPPLED, GRAVEL, 1.0),
-}
-# Dunes in the desert catch the light this much more for the way they face it.
-DUNE_LIGHT = 0.11
-DUNE_STEP = 0.02
-# The colours of wild flowers in meadows.
-FLOWERS = np.array([(244, 240, 232), (246, 214, 80), (196, 130, 210), (226, 90, 70)], np.float32)
-# Woods are drawn as a canopy seen from above (Ground.canopy), lit the way the mountains are
-# (railroads.ui.pixel.relief): crowns about CROWN_GAP art pixels apart, each a dome CROWN_SIZE
-# art pixels across at most, conifers in their own darker greens, the roof they make rolling
-# gently in broad swells, the whole brightened on slopes facing CROWN_LIGHT and tinted cool in
-# its shade. Their edge follows the forest cells but frays, curving round clearings where
-# something is built; their lower edge shows the dark side of the trees, and they throw a cool
-# shadow on the ground beside them.
-WOODS = (Biome.FOREST, Biome.TAIGA, Biome.JUNGLE)
-CROWN_GAP = 4.4
-CROWN_SIZE = (2.2, 1.8)
-CROWN_LIGHT = np.array((-0.75, -0.5, 0.6)) / math.hypot(0.75, 0.5, 0.6)
-CANOPY_SWELL = 0.7
-CANOPY_SWELL_SIZE = 0.6
-CROWN_SLOPES = 0.15
-# Woods differ from stand to stand, so no two look alike: old stands of big crowns grown into
-# each other and young ones of small crowns with gaps between (by noise over STAND_SPAN art
-# pixels, crowns from YOUNG to OLD times their size), thin patches where up to THINNED of the
-# crowns are missing (over THIN_SPAN art pixels), stands of conifers among broadleaved trees
-# (over CONIFER_STANDS cells), and their greens turning darker or more golden over REGION_SPAN
-# cells, by these tints.
-STAND_SPAN = 110.0
-YOUNG, OLD = 0.7, 1.25
-THIN_SPAN = 70.0
-THINNED = 0.7
-CONIFER_STANDS = 1.3
-REGION_SPAN = 2.2
-DARK_GREENS = np.array((0.8, 0.9, 0.94), dtype=np.float32)
-GOLDEN_GREENS = np.array((1.14, 1.06, 0.84), dtype=np.float32)
-# How far round towards their rims crowns curve, how dark the hollows between them are, how
-# fine the grain of their leaves, how far in from its edge a crown shows a dark rim and how
-# dark, and from where and how much brighter the tops catching the light most are.
-CROWN_ROUND = 0.9
-CROWN_DEPTH = 0.5
-LEAF_GRAIN = 0.04
-LUMPS = 0.5
-CROWN_RIM = (0.2, 0.7)
-CROWN_SHINE = (0.85, 0.3)
-# The darkest crowns get, as a share of their colour in full light.
-CROWN_DARKEST = 0.32
-CROWN_TONES = 0.5
-# How many art pixels above and left of a block the woods are worked out, for their shadow.
-CANOPY_REACH = 4
-CONIFER_CROWNS = np.array([(58, 86, 58), (64, 90, 56)], dtype=np.float32)
-LEAFY_CROWNS = np.array([(80, 108, 54), (90, 114, 56)], dtype=np.float32)
-WOODS_FLOOR = np.array((54, 70, 40), dtype=np.float32)
-WOODS_SIDE = 0.7
-EDGE_SHADOW = 0.28
-# How far right and down of the crowns their shadow falls, in art pixels.
-SHADOW_REACH = (2, 3)
-SHADOW_COLOUR = np.array((18, 26, 46), dtype=np.float32)
-# Drawn two or more pixels to an art pixel, woods show more: broadleaved crowns heaped from
-# clumps of leaves about CLUMP_GAP art pixels apart, CLUMP_SIZE of that wide, each lit on its
-# own by CLUMP_LIGHT, their outline scalloped by CLUMP_EDGE, with dark hollows between them where
-# the crown is lower than HOLLOWS, showing BRANCHES branches; conifers as stars of CONIFER_POINTS
-# drooping points, CONIFER_SLIM as wide as a broadleaved crown, in CONIFER_TIERS tiers. Crowns
-# reach up to OVERHANG art pixels past the woods' edge on their own round outline, the trunks of
-# the front row show below them, TRUNK_LENGTH art pixels long, and their shadow fades at its
-# edge.
-CLUMP_GAP = 1.5
-CLUMP_SIZE = (0.62, 0.3)
-CLUMP_LIGHT = 0.5
-CLUMP_EDGE = 0.35
-HOLLOWS = 0.4
-HOLLOW_DARK = 0.5
-BRANCHES = 6
-BRANCH_WIDTH = 0.28
-BRANCH = np.array((74, 58, 40), dtype=np.float32)
-CONIFER_POINTS = 9
-CONIFER_SLIM = 1.05
-CONIFER_TIERS = 3.0
-OVERHANG = 3
-TRUNK_LENGTH = (1.0, 1.4)
-TRUNK_HALF = 0.5
-TRUNK_BELOW = 5
-TRUNK_BARK = np.array((88, 66, 46), dtype=np.float32)
-SHADOW_SOFT = 3.0
-FLOOR_FROM = 0.8
-# How mountainous ground may be before woods give way to the mountain's own bare slopes, and how
-# far below that a bound on it (Elevation.most) must stay to show none of the woods are bare.
-BARE_ABOVE = 0.3
-BARE_MARGIN = 1e-4
-CLEARING = -4.0
-# Lumber mills stand in the woods: their cells keep their trees, but for a small clearing round
-# the mill itself, MILL_CLEARING of its yard's reach across and half that down, its edge frayed,
-# its middle CLEARING_DROP art pixels in front of the mill so its yard shows below it.
-IN_THE_WOODS = (BuildingKind.LUMBER_MILL,)
-MILL_CLEARING = 1.2
-CLEARING_DROP = 3.0
-# Where the woods' share of the ground is worked out around each point: the point itself and six
-# around it, in cells.
-AROUND = (
-    (0.0, 0.0),
-    (0.45, 0.0),
-    (-0.45, 0.0),
-    (0.22, 0.39),
-    (-0.22, 0.39),
-    (0.22, -0.39),
-    (-0.22, -0.39),
+from railroads.ui.pixel.road_surfaces import (
+    ASPHALT,
+    DIRT,
+    NO_STREETS,
+    SETTS,
+    STREET,
+    RoadSurfaces,
+    Streets,
+    road_surfaces,
 )
-# The ground round buildings, so they stand in it rather than on untouched grass: trodden earth
-# round a cottage with a vegetable garden beside it and round a farmstead at the back of its
-# field, paving round town buildings and flagstones round churches and landmarks, gravel round
-# works, spoil round mines and pits, and sand under palms. Each is an oval its building's reach
-# across and half that down, its edge frayed; a cottage's and a farmstead's reach is fixed.
-YARD_REACH = {"cottage": 7.5, "farmyard": 11.0}
-YARD_COLOURS = {
-    "cottage": (150, 128, 88),
-    "farmyard": (150, 128, 88),
-    "paved": (168, 164, 152),
-    "flagstones": (182, 176, 160),
-    "gravel": (148, 142, 128),
-    "spoil": (118, 102, 84),
-    "sand": (214, 192, 134),
-}
-GARDEN_LEAVES = np.array((84, 132, 52), dtype=np.float32)
-# How dark the grass in a tree's shade gets, and how far the shade reaches from its foot, in art
-# pixels across and down.
-TREE_SHADE = 0.24
-SHADE_REACH = (7.0, 3.5)
-
-
-# Deposits show in one in DEPOSIT_SIGNS of the 12 by 12 blocks over them: a sheep on wool land,
-# elsewhere a rock with a vein of its ore.
-DEPOSIT_SIGNS = 0.18
-SHEEP = np.array((240, 236, 226), dtype=np.float32)
-SHEEP_DARK = np.array((40, 36, 34), dtype=np.float32)
-ORE_ROCK = np.array((112, 106, 98), dtype=np.float32)
-
-
-def glow_strength(levels: npt.NDArray[np.int8]) -> FloatArray:
-    """How strongly each cell glows for its Satisfaction; -1 (nothing trading) does not."""
-    table = np.array([0.0, *(SERVED_GLOW[level] for level in Satisfaction)])
-    return table[levels.astype(np.int64) + 1]
+from railroads.ui.pixel.streams import (
+    BANK_WIDTH,
+    HALF_WIDTH,
+    STREAM_BANK,
+    STREAM_WATER,
+    stream_distance,
+    stream_links,
+)
+from railroads.ui.pixel.town_roads import KeptRoads, Roads, town_roads
 
 
 class Ground:
     """The ground of one map, drawn a block of art pixels at a time, and what it is drawn from:
-    each cell's biome, the slopes' light, the fields and groves, and how satisfied each cell is."""
+    each cell's biome, the slopes' light, and the fields and groves."""
 
     def __init__(
         self,
@@ -434,32 +218,36 @@ class Ground:
         projection: PixelProjection,
         angle_deg: float,
         elevation: Elevation,
+        streets: Streets = NO_STREETS,
     ) -> None:
         self.tile_map = tile_map
         self.constructions = constructions
         self.projection = projection
         self.elevation = elevation
+        # What the streets of towns are like (railroads.ui.pixel.road_surfaces.Streets), set by the
+        # world as the years go by, and what they were like when last worked out.
+        self.streets = streets
+        self._streets_shown = streets
         self._biomes = biome_grid(tile_map)
         land = tile_map.terrain == Terrain.LAND
         self._land = land
         # The cells round each cell that points AROUND a point in it can lie in, and where cells
         # round a cell lie off the map, which never change.
         self._round, self._off_round = _cells_round(tile_map.grid)
-        # Each cell's Satisfaction, or -1 where nothing trades.
-        self.satisfaction = np.full(tile_map.grid.shape, -1, dtype=np.int8)
         self._hills = land & (tile_map.relief == Relief.HILLS)
         self._relief_light = self._light_slopes(angle_deg)
         self._wet, self._foot = self._surroundings()
-        # Where trees stand in the picture, which shade the grass round them, and where buildings
-        # stand, what ground lies round each and how far it reaches, both set by the world.
-        self.trees: tuple[FloatArray, FloatArray] = (np.zeros(0), np.zeros(0))
+        # Each cell's links along the minor rivers through it (railroads.ui.pixel.streams).
+        self._streams = stream_links(tile_map)
+        # Where buildings stand in the picture, what ground lies round each and how far it
+        # reaches, set by the world.
         self.buildings: tuple[FloatArray, FloatArray, npt.NDArray[np.str_], FloatArray] = (
             np.zeros(0),
             np.zeros(0),
             np.zeros(0, dtype=str),
             np.zeros(0),
         )
-        # Where lumber mills stand in the picture and how far the clearing round each reaches.
+        # Where logging camps stand in the picture and how far the clearing round each reaches.
         self.clearings: tuple[FloatArray, FloatArray, FloatArray] = (
             np.zeros(0),
             np.zeros(0),
@@ -468,29 +256,68 @@ class Ground:
         self.ramps = np.zeros((len(Biome), 4, 3), dtype=np.float32)
         for biome, ramp in RAMPS.items():
             self.ramps[biome] = ramp
+        self._kept_roads = KeptRoads()
         self.refresh()
 
     def refresh(self) -> None:
         """Works out the biomes and fields again after buildings or forests changed."""
+        finish(self.refresh_steps())
+
+    def refresh_steps(self) -> Steps[None]:
+        """refresh in steps, the biomes, the woods and the town roads each in one of their own."""
         self._biomes = biome_grid(self.tile_map)
         # Cells with another biome or mountains within two rings of cells round them, whose
         # pixels may take them: those unlike a cell round them, and those beside such a cell.
         kind = self._biomes * 2 + (self.tile_map.relief == Relief.MOUNTAINS)
         unlike = self._off_round | (kind.ravel()[self._round] != kind).any(axis=0)
         self._mixed = unlike | unlike.ravel()[self._round].any(axis=0)
+        yield
         built = np.zeros(self.tile_map.grid.shape, dtype=bool)
         woodland = np.zeros(self.tile_map.grid.shape, dtype=bool)
+        in_woods: list[Cell] = []
+        elsewhere: list[Cell] = []
         for construction in self.constructions:
             if isinstance(construction, Building) and construction.kind in IN_THE_WOODS:
-                woodland[construction.cell] = True
+                in_woods.append(construction.cell)
             else:
-                built[construction.cell] = True
-        # Each cell's say in whether woods cover a point near it: 1 for woods and lumber mills,
-        # 0 for open land, and CLEARING where anything else is built, so the woods give it room.
+                elsewhere.append(construction.cell)
+        for mask, cells in ((woodland, in_woods), (built, elsewhere)):
+            if cells:
+                rows, cols = np.array(cells, dtype=np.int64).T
+                mask[rows, cols] = True
+        # Each cell's say in whether woods cover a point near it: 1 for woods and logging camps, the
+        # share of woods round it for mountains, 0 for open land, and CLEARING where anything else
+        # is built, so the woods give it room; and the biome whose woods they are.
         woods = np.isin(self._biomes, WOODS) | woodland
-        self._woods = np.where(built, CLEARING, woods).astype(np.float32)
+        slopes = self._land & np.isin(self._biomes, SLOPES) & ~woods
+        around = woods.ravel()[self._round]
+        say = np.where(slopes, around.mean(axis=0), woods)
+        self._woods = np.where(built, CLEARING, say).astype(np.float32)
+        self._woods_of = self._biomes.copy()
+        for biome in WOODS:
+            of = (self._biomes == biome).ravel()[self._round].sum(axis=0)
+            self._woods_of[slopes & (2 * of >= around.sum(axis=0)) & (of > 0)] = biome
+        yield
+        roads = town_roads(self.constructions, self._kept_roads)
+        yield
+        surfaces = road_surfaces(self.constructions, roads, self.streets.motoring)
+        yield
+        self.roads, self.surfaces = roads, surfaces
+        self.road_table = _road_table(self.roads, self.surfaces)
+        self._road_boxes = _road_boxes(self.roads, self.projection)
+        before = getattr(self, "_surfaced", {})
+        self._surfaced = dict(
+            zip(map(tuple, self.roads.segments.tolist()), self.surfaces.kinds.tolist(), strict=True)
+        )
+        aged = self.streets.age != self._streets_shown.age
+        self._streets_shown = self.streets
+        resurfaced = [
+            edge for edge, kind in self._surfaced.items() if aged or before.get(edge, kind) != kind
+        ]
+        self.resurfaced = np.array(resurfaced, dtype=np.float64).reshape(-1, 4)
+        yield
         grid = self.tile_map.grid
-        self._plots = plots_of(self.constructions, FIELD_KINDS)
+        self._plots = plots_of(self.constructions, (*FIELD_KINDS, *HERD_KINDS))
         # Where each kind's fields sit in the picture, to find those near a block quickly.
         self._plot_pixels: dict[BuildingKind, tuple[FloatArray, FloatArray]] = {}
         for kind, plots in self._plots.items():
@@ -511,9 +338,11 @@ class Ground:
         `raised` is the raised ground over at least these pixels, if any rises there; `points`
         may hold their plane points and cells already, and those of the APRON round them.
 
-        Each pixel is coloured by the one kind of ground it shows: water, one of the GRASSES
-        (meadow, savanna, tundra or desert) or the plain ramp of its biome, each worked out only
-        at its own pixels. Where raised ground
+        Each pixel is coloured by the one kind of ground it shows: water, the meadows'
+        grass (_meadow_colour), the desert's sand (_sand_colour), the jungle's floor
+        (_jungle_colour), the savanna's grass (_savanna_colour), the tundra (_tundra_colour),
+        the taiga's floor (_taiga_colour), the badlands (_badlands_colour) or the plain ramp of
+        its biome, each worked out only at its own pixels. Where raised ground
         takes the mountains' colours fully (relief.mountain_cover), its own colour is not
         worked out at all."""
         a = APRON
@@ -532,13 +361,13 @@ class Ground:
         if raised is not None:
             seen = mountain_cover(raised.mountains[:rows], rocky) < 1
         dry = ~wet
-        grasses = {kind: _GRASSES[kind][biomes] & dry & seen for kind in GRASSES}
+        grasses = {kind: _GRASSES[kind][biomes] & dry & seen for kind in _GRASSES}
         grassy = np.logical_or.reduce(list(grasses.values()))
         plain = dry & seen & ~grassy
         lit = grassy | plain
         light = np.zeros(x.shape, dtype=np.float64)
-        light[lit] = sample(
-            self._relief_light, x[lit] * RELIEF_STEPS_PER_CELL, y[lit] * RELIEF_STEPS_PER_CELL
+        light[plain] = sample(
+            self._relief_light, x[plain] * RELIEF_STEPS_PER_CELL, y[plain] * RELIEF_STEPS_PER_CELL
         )
         rgb = np.zeros((*x.shape, 3), dtype=np.float32)
         shade = np.zeros(x.shape, dtype=np.int64)
@@ -556,43 +385,46 @@ class Ground:
             value += light[plain] + HILL_LIFT * self._hills[r[plain], c[plain]]
             shade[plain] = np.clip(np.rint(value), 0, 3).astype(np.int64)
         rgb[plain] = self.ramps[biomes[plain], shade[plain]]
-        desert = grasses["desert"]
-        if desert.any():
-            light[desert] += _dunes(x[desert], y[desert])
-        if grassy.any():
-            shaded = self._tree_shade(left, top, x.shape)
-            for kind, grass in grasses.items():
-                down, across = np.nonzero(grass)
-                if not len(down):
-                    continue
-                args = (x[grass], y[grass], left + across, top + down, light[grass])
-                colour = _meadow(*args, kind).astype(np.float32)
-                colour *= (1 - TREE_SHADE * shaded[grass])[:, None]
-                rgb[grass] = colour
-        tufted = plain & _GRASSY[biomes]
-        down, across = np.nonzero(tufted)
-        if len(down):
-            ix, iy = left + across, top + down
-            tuft = (table_hash(ix // 6, iy // 6, 51) > 1 - TUFT_SHARE) & TUFT[iy % 6, ix % 6]
-            down, across = down[tuft], across[tuft]
-            lower = np.maximum(shade[down, across] - 1, 0)
-            rgb[down, across] = self.ramps[biomes[down, across], lower] * 0.92
+        for kind, grass in grasses.items():
+            if not grass.any():
+                continue
+            if kind == "meadow":
+                lush = self._lush(x[grass], y[grass])[:, None]
+                rgb[grass] = _meadow_colour(x[grass], y[grass]) * (1 + (LUSH_TINT - 1) * lush) * 255
+            else:
+                rgb[grass] = _LAID[kind](x[grass], y[grass]) * 255
         land = lit & dry
-        if land.any():
-            rgb[land] *= self._natural(x[land], y[land])
+        natural = land & ~grassy
+        if natural.any():
+            rgb[natural] *= self._natural(x[natural], y[natural])
+        self._draw_streams(rgb, x, y, r, c, land, left, top)
         self._shores(rgb, water, rows, inside)
-        # Ground that does not glow keeps its colour exactly, so only glowing ground is blended.
-        strength = glow_strength(self.satisfaction[r, c])
-        glowing = (strength > 0) & dry
-        if glowing.any():
-            served = strength[glowing].astype(np.float32)[:, None]
-            rgb[glowing] = rgb[glowing] * (1 - served) + np.array(GLOW, np.float32) * served
         if self.tile_map.deposits is not None:
             _sign_deposits(rgb, self.tile_map.deposits[r, c], left, top, wet)
         alpha = inside.astype(np.float32)
         if raised is not None:
-            self.elevation.colour(rgb, raised.top(rows), x, y, rocky)
+            over = raised.top(rows)
+            # Water lies level whatever hills stand round it.
+            over = replace(over, hills=np.where(wet, np.float32(0), over.hills))
+            self.elevation.colour(rgb, over, x, y, rocky)
         return np.clip(rgb, 0, 255) * alpha[..., None], alpha
+
+    def _draw_streams(
+        self, rgb: FloatArray, x: FloatArray, y: FloatArray, r: IntArray, c: IntArray,
+        land: BoolArray, left: int, top: int,
+    ) -> None:  # fmt: skip
+        """Draws the minor rivers over the land of a block: water along their lines and darker
+        banks beside it."""
+        grid = self.tile_map.grid
+        if not isinstance(grid, HexGrid) or not (land & (self._streams[r, c] > 0)).any():
+            return
+        gap = stream_distance(self._streams, grid, x, y, r, c)
+        rgb[land & (gap < BANK_WIDTH)] *= STREAM_BANK
+        down, across = np.nonzero(land & (gap < HALF_WIDTH))
+        if len(down):
+            at = (down, across)
+            water = self._water(x[at], y[at], left + across, top + down)
+            rgb[at] = (water + np.array(STREAM_WATER, dtype=np.float32)) / 2
 
     def _water(self, x: FloatArray, y: FloatArray, ix: IntArray, iy: IntArray) -> FloatArray:
         """The colour of water at plane points `x`, `y`, art pixels `ix`, `iy`: shallow or deep
@@ -653,6 +485,11 @@ class Ground:
         wc[near] = np.where(keep, c[near], pc)
         return wr, wc
 
+    def _lush(self, x: FloatArray, y: FloatArray) -> FloatArray:
+        """How lush the grass at these points is for the water round it, from 0 to LUSH."""
+        at = Blend.at(self._wet.shape, x * RELIEF_STEPS_PER_CELL, y * RELIEF_STEPS_PER_CELL)
+        return np.clip(at.read(self._wet) * WET_GAIN, 0, 1) * LUSH
+
     def _natural(self, x: FloatArray, y: FloatArray) -> FloatArray:
         """How much each colour of plain land at these points is multiplied by for the light on
         its swells, the water and the mountains near it."""
@@ -703,23 +540,84 @@ class Ground:
         """Where land is hilly."""
         return self._hills
 
-    def under(
-        self, left: int, top: int, rows: int, points: Lattice | None = None
-    ) -> tuple[BoolArray, FloatArray]:
-        """For the CHUNK art pixels across and `rows` down from (`left`, `top`): which lie on
-        the map, and how deeply trees shade the grass there, as the cover of a black layer. For
-        a chunk drawn over ground the graphics card draws, which leaves the shade out. `points`
-        may hold their plane points and cells already."""
-        block = (left, top, CHUNK, rows)
-        points = _lattice(points, self.projection, self.tile_map.grid, block)
-        r, c, inside = points.cells(*block)
-        grass = _GRASS[self._biomes[r, c]] & inside
-        cover = np.zeros(inside.shape, dtype=np.float32)
-        if grass.any():
-            cover[grass] = TREE_SHADE * self._tree_shade(left, top, inside.shape)[grass]
-        return inside, cover
+    @property
+    def woodland(self) -> FloatArray:
+        """Each cell's say in whether woods cover a point near it and 1 where it is land, as
+        (rows, cols, 2) floats, for the graphics card."""
+        return np.stack([self._woods, self._land.astype(np.float32)], axis=-1)
 
-    def fields(
+    @property
+    def road_boxes(self) -> FloatArray:
+        """The box each of the town roads covers in the picture, as rows of left, top, right
+        and bottom in art pixels."""
+        return self._road_boxes
+
+    @property
+    def plot_table(self) -> FloatArray:
+        """Every grove, a row each, for the graphics card: where the middle of its cell lies in the
+        picture, its cell's row and column, that middle on the plane, which way the plot faces, how
+        wide it spreads, and its kind as its place in GROVES."""
+        grid = self.tile_map.grid
+        parts = []
+        for code, kind in enumerate(GROVES):
+            plots = self._plots[kind]
+            if not plots:
+                continue
+            px, py = self._plot_pixels[kind]
+            cells = np.array([plot.cell for plot in plots], dtype=np.int64).reshape(-1, 2)
+            cx, cy = grid.center(cells[:, 0], cells[:, 1])
+            facing = np.array([plot.facing for plot in plots], dtype=np.float64).reshape(-1, 2)
+            spread = np.array([plot.spread for plot in plots], dtype=np.float64)
+            parts.append(
+                np.column_stack(
+                    [px, py, cells, cx, cy, facing, spread, np.full(len(plots), float(code))]
+                ).astype(np.float32)
+            )
+        if not parts:
+            return np.zeros((0, 10), dtype=np.float32)
+        return np.concatenate(parts)
+
+    def plots_in(
+        self, kind: BuildingKind, left: int, top: int, width: int, rows: int
+    ) -> tuple[IntArray, FloatArray, FloatArray]:
+        """The fields, groves or pastures of a kind whose cells' middles lie on the art pixels
+        `width` across and `rows` down from (`left`, `top`): their cells, as rows of (row, column),
+        and where those middles lie."""
+        px, py = self._plot_pixels[kind]
+        near = np.flatnonzero((px >= left) & (px < left + width) & (py >= top) & (py < top + rows))
+        plots = self._plots[kind]
+        cells = np.array([plots[i].cell for i in near.tolist()], dtype=np.int64).reshape(-1, 2)
+        return cells, px[near], py[near]
+
+    def off_streams(
+        self, x: FloatArray, y: FloatArray, rows: IntArray, cols: IntArray, room: float
+    ) -> BoolArray:
+        """Which plane points (`x`, `y`), in cells (`rows`, `cols`), lie `room` cells or more clear
+        of the minor rivers and their banks."""
+        gap = self._stream_gap(x, y, rows * self.tile_map.grid.cols + cols)
+        return np.ones(x.shape, dtype=bool) if gap is None else gap >= BANK_WIDTH + room
+
+    @property
+    def yard_table(self) -> FloatArray:
+        """Every building's yard, a row each, for the graphics card: where the building stands
+        in the picture, how far its yard reaches, and its kind as its place in YARD_COLOURS."""
+        xs, ys, kinds, reaches = self.buildings
+        codes = [list(YARD_COLOURS).index(kind) for kind in kinds.tolist()]
+        return np.stack([xs, ys, reaches, np.array(codes, dtype=np.float32)], axis=-1).astype(
+            np.float32
+        )
+
+    @property
+    def streams(self) -> npt.NDArray[np.uint8]:
+        """Each cell's links along the minor rivers through it (streams.stream_links)."""
+        return self._streams
+
+    @property
+    def mountains(self) -> BoolArray:
+        """Where cells are mountains, which take the mountains' colours as they rise."""
+        return self.tile_map.relief == Relief.MOUNTAINS
+
+    def grove_floors(
         self,
         canvas: FloatArray,
         left: int,
@@ -729,24 +627,17 @@ class Ground:
         shown: BoolArray | None = None,
         points: Lattice | None = None,
     ) -> None:
-        """Paints farms' fields and groves over a picture of the ground from (`left`, `top`),
-        `k` pixels to an art pixel, RGB from 0 to 1 multiplied by its alpha, worked out at that
-        resolution so they keep up with the buildings drawn as finely; `lit` brightens or
-        darkens each art pixel with the slope it lies on. They go only where the picture shows the
-        map: where `shown`, or else where it isn't clear. Only the patches round fields are
-        worked out, from `points` where they hold them at this resolution."""
+        """Paints the floors of groves over a picture of the ground from (`left`, `top`), `k` pixels
+        to an art pixel, RGB from 0 to 1 multiplied by its alpha, worked out at that resolution so
+        they keep up with the buildings drawn as finely; `lit` brightens or darkens each art pixel
+        with the slope it lies on. They go only where the picture shows the map: where `shown`, or
+        else where it isn't clear. Only the patches round groves are worked out, from `points` where
+        they hold them at this resolution."""
         rows, a = canvas.shape[0] // k, APRON
         shape = (rows + 2 * a, CHUNK + 2 * a)
         origin = (left - a, top - a)
         jobs = [
-            (plot, patch, crop, None)
-            for crop in (None, *CROP_ROWS)
-            for plot, patch in self._patches(
-                BuildingKind.FARM if crop is None else crop, origin, shape, k
-            )
-        ]
-        jobs += [
-            (plot, patch, None, grove)
+            (plot, patch, grove)
             for kind, grove in GROVES.items()
             for plot, patch in self._patches(kind, origin, shape, k)
         ]
@@ -754,20 +645,23 @@ class Ground:
             return
         # Patches are slices of a picture of the ground with the apron round it; paint covers
         # just the box round all of them.
-        down = min(patch[0].start for _, patch, _, _ in jobs)
-        across = min(patch[1].start for _, patch, _, _ in jobs)
-        bottom = max(patch[0].stop for _, patch, _, _ in jobs)
-        right = max(patch[1].stop for _, patch, _, _ in jobs)
+        down = min(patch[0].start for _, patch, _ in jobs)
+        across = min(patch[1].start for _, patch, _ in jobs)
+        bottom = max(patch[0].stop for _, patch, _ in jobs)
+        right = max(patch[1].stop for _, patch, _ in jobs)
         paint = np.empty((bottom - down, right - across, 3), dtype=np.float32)
         painted = np.zeros(paint.shape[:2], dtype=np.float32)
         # Each patch works out the plane points and cells of its own pixels, unless patches
         # overlap so much that working them out once over the box round all of them is less.
-        boxes = {(p[0].start, p[0].stop, p[1].start, p[1].stop) for _, p, _, _ in jobs}
+        boxes = {(p[0].start, p[0].stop, p[1].start, p[1].stop) for _, p, _ in jobs}
         shared = None
         if sum((b[1] - b[0]) * (b[3] - b[2]) for b in boxes) > paint.shape[0] * paint.shape[1]:
             shared = self._patch_points((down, bottom, across, right), left - a, top - a, k, points)
         worked: dict[tuple[int, int, int, int], tuple] = {}
-        for plot, patch, crop, grove in jobs:
+        # Where each patch's pixels lie off the minor rivers and their banks, which groves leave
+        # showing.
+        dry: dict[tuple[int, int, int, int], FloatArray | float] = {}
+        for plot, patch, grove in jobs:
             box = (patch[0].start, patch[0].stop, patch[1].start, patch[1].stop)
             place = (slice(box[0] - down, box[1] - down), slice(box[2] - across, box[3] - across))
             if box not in worked:
@@ -776,12 +670,10 @@ class Ground:
                     if shared is None
                     else tuple(values[place] for values in shared)
                 )
-            args = (paint[place], *worked[box])
-            if grove is None:
-                cover = self._sow(*args, plot, crop, k)
-            else:
-                cover = self._plant(*args, plot, grove, k)
-            np.maximum(painted[place], cover, out=painted[place])
+            cover = self._plant(paint[place], *worked[box], plot, grove, k)
+            if box not in dry:
+                dry[box] = self._off_streams(*worked[box][:3])
+            np.maximum(painted[place], cover * dry[box], out=painted[place])
         top_row, left_col = max(down, a * k), max(across, a * k)
         bottom_row, right_col = min(bottom, (a + rows) * k), min(right, (a + CHUNK) * k)
         if top_row >= bottom_row or left_col >= right_col:
@@ -811,6 +703,21 @@ class Ground:
             colour = colour * lit[art_rows, art_cols][:, None]
         under[laid, :3] = under[laid, :3] * (1 - cover) + np.clip(colour, 0, 255) / 255 * cover
         under[laid, 3:] = under[laid, 3:] * (1 - cover) + cover
+
+    def _off_streams(self, x: FloatArray, y: FloatArray, flat: IntArray) -> FloatArray | float:
+        """1 where pixels at plane points `x`, `y` in flat cells `flat` lie off the minor rivers
+        and their banks, 0 on them."""
+        gap = self._stream_gap(x, y, flat)
+        return 1.0 if gap is None else (gap >= BANK_WIDTH).astype(np.float32)
+
+    def _stream_gap(self, x: FloatArray, y: FloatArray, flat: IntArray) -> FloatArray | None:
+        """How far plane points `x`, `y` in flat cells `flat` lie from the minor river through
+        their cell, in cells, or None where none runs through any."""
+        grid = self.tile_map.grid
+        if not isinstance(grid, HexGrid) or not (self._streams.ravel()[flat] > 0).any():
+            return None
+        r, c = np.divmod(flat, grid.cols)
+        return stream_distance(self._streams, grid, x, y, r, c)
 
     def _patch_points(
         self,
@@ -859,7 +766,74 @@ class Ground:
             reaches[near].tolist(),
             strict=True,
         ):
-            self._yard(canvas, shown, (x0 - left) * k, (y0 - top) * k, kind, out, k)
+            self._yard(canvas, shown, (x0 - left) * k, (y0 - top) * k, kind, out, k, (left, top))
+
+    def fine_roads(
+        self,
+        canvas: FloatArray,
+        left: int,
+        top: int,
+        k: int,
+        shown: BoolArray | None = None,
+        paved: bool = True,
+    ) -> None:
+        """Lays the `paved` roads of towns, of setts and asphalt, or the dirt tracks
+        (railroads.ui.pixel.road_paint) over a picture from (`left`, `top`), `k` pixels to an art
+        pixel, worked out at each of its pixels near them, on land, where the picture shows the
+        map. Tracks ford the minor rivers and paved roads cross them on bridges."""
+        rows, cols = canvas.shape[0] // k, canvas.shape[1] // k
+        table = near_roads(self.road_table, self._road_boxes, (left, top), (cols, rows))
+        if not ((table[:, KIND] != DIRT) == paved).any():
+            return
+        reach = WIDEST + FINE_MARGIN
+        x, y, _, _, _ = self._patch_points((0, rows, 0, cols), left, top, 1, None)
+        distance, _, _, which = nearest_roads(x, y, table, reach)
+        kinds = table[which, KIND].astype(np.int64)
+        outer = np.array([OUTER[kind] for kind in sorted(OUTER)])[kinds] + FINE_MARGIN
+        art_rows, art_cols = np.nonzero(((kinds != DIRT) == paved) & (distance < outer))
+        if not art_rows.size:
+            return
+        sub_rows, sub_cols = np.divmod(np.arange(k * k), k)
+        fy = (art_rows[:, None] * k + sub_rows).ravel()
+        fx = (art_cols[:, None] * k + sub_cols).ravel()
+        x, y = self.projection.to_plane(left + (fx + 0.5) / k, top + (fy + 0.5) / k)
+        distance, across, along, which = nearest_roads(x, y, table, reach)
+        kinds = table[which, KIND]
+        colour = np.zeros((len(fx), 3), dtype=np.float32)
+        cover = np.zeros(len(fx), dtype=np.float32)
+        to_plane = np.linalg.inv(self.projection.matrix)
+        grid = self.tile_map.grid
+        cell_rows, cell_cols = grid.cell_on_map(x, y)
+        flat = cell_rows * grid.cols + cell_cols
+        gap = self._stream_gap(x, y, flat)
+        for kind in (SETTS, STREET, ASPHALT) if paved else (DIRT,):
+            on = kinds == kind
+            if not on.any():
+                continue
+            at = (x[on], y[on], distance[on], across[on])
+            if kind == DIRT:
+                colour[on], cover[on] = track(*at)
+                if gap is not None:
+                    cover[on] *= gap[on] >= BANK_WIDTH
+                continue
+            row = which[on]
+            feet, way = feet_of(table, row, to_plane, k), way_of(table, row)
+            if kind == ASPHALT:
+                length = np.hypot(*(table[row, 2:4] - table[row, :2]).T)
+                joins = table[row, JOIN_START] > 0, table[row, JOIN_END] > 0
+                painted = dashes(along[on], length, *joins)
+                colour[on], cover[on] = asphalt(*at, along[on], feet, painted)
+            else:
+                lay = setts if kind == SETTS else street
+                colour[on], cover[on] = lay(*at, along[on], way, feet, k)
+            if gap is not None:
+                by = OUTER[kind], distance[on], across[on], along[on], gap[on], way, feet
+                colour[on], cover[on] = bridged(colour[on], cover[on], *by)
+        cover *= self._land.ravel()[flat]
+        cover *= _on_map(canvas, shown)[fy, fx]
+        laid = cover[:, None]
+        canvas[fy, fx, :3] = canvas[fy, fx, :3] * (1 - laid) + colour / 255 * laid
+        canvas[fy, fx, 3] = canvas[fy, fx, 3] * (1 - cover) + cover
 
     def _yard(
         self,
@@ -870,9 +844,10 @@ class Ground:
         kind: str,
         reach: float,
         k: int,
+        origin: tuple[int, int] = (0, 0),
     ) -> None:
         rx = reach * k
-        ry = rx / 2
+        ry = rx * CLEARING_DEPTH
         x0, x1 = max(int(cx - rx) - 1, 0), min(int(cx + rx) + 2, canvas.shape[1])
         y0, y1 = max(int(cy - ry) - 1, 0), min(int(cy + ry) + 2, canvas.shape[0])
         if x0 >= x1 or y0 >= y1:
@@ -883,33 +858,26 @@ class Ground:
         fray = table_hash(fx // max(k, 1), fy // max(k, 1), seed) * 0.35
         cover = np.clip((1.0 - d - fray * 0.6) * 4, 0, 1)
         base = np.array(YARD_COLOURS[kind], dtype=np.float32)
-        if kind == "cottage":
-            colour = base * (0.9 + 0.2 * table_hash(fx, fy, 31))[..., None]
-            u = (fx + 0.5 - cx) / k
-            v = (fy + 0.5 - cy) / k
-            garden = (u > 1.5) & (u < 6.5) & (v > -3.4) & (v < -0.6)
-            colour[garden] = SOIL * 0.95
-            rows = garden & (np.floor((v + 3.4) * 1.4) % 2 == 0)
-            leaves = rows & (table_hash(fx, fy, 32) > 0.25)
-            colour[leaves] = (
-                GARDEN_LEAVES * (0.9 + 0.3 * table_hash(fx[leaves], fy[leaves], 33))[:, None]
-            )
-            cover = np.maximum(cover, garden.astype(np.float32))
-        elif kind in ("paved", "flagstones"):
-            size = 2 if kind == "paved" else 3
-            colour = base * (0.92 + 0.12 * table_hash(fx // (size * k), fy // k, 34))[..., None]
-            joints = ((fx // (size * k)) + (fy // k)) % 3 == 0
-            colour[joints & (table_hash(fx, fy, 35) > 0.5)] *= 0.88
-        elif kind == "spoil":
-            colour = base * (0.8 + 0.35 * table_hash(fx, fy, 38))[..., None]
-            stones = table_hash(fx // max(k, 1), fy // max(k, 1), 39) > 0.9
-            colour[stones] = np.array((150, 144, 134), dtype=np.float32)
-        else:
-            colour = base * (0.86 + 0.24 * table_hash(fx, fy, 36))[..., None]
+        colour = base * (0.9 + 0.2 * table_hash(fx, fy, 36))[..., None]
+        tuft = table_hash(fx, fy, 44)
+        colour[tuft > 0.8] = FELLED_FLOCK[0]
+        colour[tuft < 0.15] = FELLED_FLOCK[1]
+        qx = (origin[0] + (fx + 0.5) / k).astype(np.float32)
+        qy = (origin[1] + (fy + 0.5) / k).astype(np.float32)
+        moss = np.clip((noise(qx, qy, FELLED_PATCH * 1.7, 42) - 0.5) * 3, 0, 0.8)
+        litter = np.clip((noise(qx, qy, FELLED_PATCH, 41) - 0.6) * 3, 0, 0.75)
+        earth = np.clip((noise(qx, qy, FELLED_PATCH * 1.3, 45) - 0.68) * 3, 0, 0.7)
+        fronds = np.clip(noise(qx, qy, FELLED_PATCH * 0.8, 46) * 2.5 - 0.6, 0, 1)
+        bracken = np.clip((d - FELLED_EDGE) * 4, 0, 1) * fronds
+        colour += (FELLED_MOSS - colour) * moss[..., None]
+        colour += (FELLED_LITTER - colour) * litter[..., None]
+        colour += (FELLED_EARTH - colour) * earth[..., None]
+        tufts = FELLED_BRACKEN * (0.75 + 0.5 * table_hash(fx, fy, 47))[..., None]
+        colour += (tufts - colour) * bracken[..., None]
         cover *= shown[y0:y1, x0:x1]
         _over(canvas[y0:y1, x0:x1], colour / 255, cover)
 
-    def canopy(
+    def woods_floor(
         self,
         canvas: FloatArray,
         left: int,
@@ -917,233 +885,175 @@ class Ground:
         k: int,
         shown: BoolArray | None = None,
         points: Lattice | None = None,
+        slope: tuple[Floats, Floats] | None = None,
     ) -> None:
-        """Paints the woods over a picture of the ground from (`left`, `top`), `k` pixels to an
-        art pixel, RGB from 0 to 1 multiplied by its alpha: a roof of lit crowns, the dark side
-        of the trees along its lower edge and their shadow on the ground beside them, worked out
-        at every pixel of the picture like the mountains, so they are as smooth as the picture is
-        fine, where the picture shows the map, as `fields` says. Finer than an art pixel to a
-        pixel, crowns show their clumps of leaves and reach past the woods' edge, and the front
-        row its trunks. `points` may hold the plane points and cells of the art pixels already."""
+        """Paints the floor of the woods, which shows between the trees standing on it
+        (railroads.ui.pixel.woods), over a picture of the ground from (`left`, `top`), `k` pixels
+        to an art pixel, RGB from 0 to 1 multiplied by its alpha, where the picture shows the
+        map, as `fields` says: dark under the trees, littered with leaves, needles in the taiga
+        and wet in the jungle, and frayed into the ground at the woods' edge. On raised ground
+        `slope` (floor_on) lights it and bares the slopes. `points` may hold the plane points and
+        cells of the art pixels already."""
         rows, cols = canvas.shape[0] // k, canvas.shape[1] // k
-        fine = k > 1
-        reach = CANOPY_REACH + (OVERHANG if fine else 0)
-        after = (reach, reach) if fine else (1, 2)
-        block = (left - reach, top - reach, cols + reach + after[0], rows + reach + after[1])
+        block = (left - 2, top - 2, cols + 4, rows + 4)
         points = _lattice(points, self.projection, self.tile_map.grid, block)
         r, c, _ = points.cells(*block)
         if not (self._woods[r.min() : r.max() + 2, c.min() : c.max() + 2] > 0).any():
             return
-        woods = self._wooded(points, block, r, c)
-        if woods.any():
-            self._clear_round_mills(woods, block)
-        if woods.any() and self.elevation.most(*block)[0] >= BARE_ABOVE - BARE_MARGIN:
-            x, y = points.plane(*block)
-            woods[woods] = self.elevation.mountainous(x[woods], y[woods]) < BARE_ABOVE
-
-        def shifted(grid: BoolArray, down: int, across: int) -> BoolArray:
-            return grid[reach + down : reach + down + rows, reach + across : reach + across + cols]
-
-        near = _spread(woods, OVERHANG, OVERHANG + 3) if fine else woods
-        shadow = shifted(near, -SHADOW_REACH[1], -SHADOW_REACH[0])
-        side = shifted(woods, 0, 0) & ~(shifted(woods, 1, 0) & shifted(woods, 2, 0))
-        # Inside the woods the floor shows between crowns; at their edge, the ground does.
-        inner = (
-            shifted(woods, -1, 0)
-            & shifted(woods, 1, 0)
-            & shifted(woods, 0, -1)
-            & shifted(woods, 0, 1)
-        )
-        over = shifted(near, 0, 0)
-        if k > 1:
-            over, shadow, side = (np.repeat(np.repeat(a, k, 0), k, 1) for a in (over, shadow, side))
-            inner = _rounded(woods[reach - 2 : reach + rows + 2, reach - 2 : reach + cols + 2], k)
-        shown = _on_map(canvas, shown)
-        painted = np.zeros(over.shape, dtype=bool)
-        down, across = np.nonzero(over & shown)
-        if len(down):
-            edges = (side, inner, woods)
-            self._crowns(canvas, painted, down, across, (left, top, k), points, block, edges)
-        self._cast_shadow(canvas, shadow & shown & ~painted, (left, top, k), block, woods)
-
-    def _crowns(
-        self,
-        canvas: FloatArray,
-        painted: BoolArray,
-        down: IntArray,
-        across: IntArray,
-        place: tuple[int, int, int],
-        points: Lattice,
-        block: tuple[int, int, int, int],
-        edges: tuple[BoolArray, BoolArray, BoolArray],
-    ) -> None:
-        """Paints the crowns over the woods' pixels `down`, `across` of a picture from
-        (`left`, `top`), `k` pixels to an art pixel, and the floor between them inside the woods,
-        marking the pixels painted. `edges` holds which pixels show the dark side of the trees
-        along the woods' lower edge, which lie inside the woods rather than at their edge, and
-        which art pixels of the block the woods cover: at their edge only crowns standing in the
-        woods show, and the ground between them."""
-        side, inner, rooted = edges
-        left, top, k = place
-        fine = k > 1
-        reach = left - block[0]
-        px, py = left + (across + 0.5) / k, top + (down + 0.5) / k
-        height, dx, dy, radius, gx, gy = _tallest_crown(px, py, CROWN_GAP)
-        foot_x = np.floor(px - dx).astype(np.int64) - block[0]
-        foot_y = np.floor(py - dy).astype(np.int64) - block[1]
-        foot_x = np.clip(foot_x, 0, rooted.shape[1] - 1)
-        foot_y = np.clip(foot_y, 0, rooted.shape[0] - 1)
-        # Crowns rise by their lumps up to LUMPS / 2 and their clumps up to CLUMP_EDGE * 0.7.
-        lowest = -(LUMPS / 2 + CLUMP_EDGE) if fine else -LUMPS / 2
-        inside = inner[down, across]
-        keep = inside | ((height > lowest) & rooted[foot_y, foot_x])
-        art_down, art_across = down // k + reach, across // k + reach
-        if fine:
-            hidden = ~keep & _below(rooted, TRUNK_BELOW)[art_down, art_across]
-            trunk, bark = _trunks(px[hidden], py[hidden], rooted, block)
-            hidden = np.flatnonzero(hidden)[trunk]
-            canvas[down[hidden], across[hidden], :3] = bark[trunk] / 255
-            canvas[down[hidden], across[hidden], 3] = 1.0
-            painted[down[hidden], across[hidden]] = True
-        down, across, px, py, inside = down[keep], across[keep], px[keep], py[keep], inside[keep]
-        height, dx, dy, radius, gx, gy = (a[keep] for a in (height, dx, dy, radius, gx, gy))
-        foot_x, foot_y = foot_x[keep], foot_y[keep]
-        art_down, art_across = art_down[keep], art_across[keep]
-        r, c, _ = points.cells(*block)
-        if k == 1:
-            x, y = points.plane(*block)
-            x, y = x[art_down, art_across], y[art_down, art_across]
-        else:
-            x, y = self.projection.to_plane(px, py)
-        fx, fy = x.astype(np.float32), y.astype(np.float32)
-        biomes = self._biomes[r[art_down, art_across], c[art_down, art_across]]
-        grain = noise(fx, fy, LEAF_GRAIN, 68) - 0.5
-        height += LUMPS * grain
-        conifers = np.where(biomes == Biome.TAIGA, 0.9, 0.0)
-        broadleaved = (biomes != Biome.TAIGA) & (biomes != Biome.JUNGLE)
-        stands = noise(fx[broadleaved], fy[broadleaved], CONIFER_STANDS, 64)
-        conifers[broadleaved] = 0.05 + 0.85 * np.clip((stands - 0.5) * 4 + 0.5, 0, 1)
-        is_conifer = table_hash(gx, gy, 63) < conifers
-        conifer = is_conifer[:, None]
-        tone = table_hash(gx, gy, 66)[:, None] * CROWN_TONES
-        first = np.where(conifer, CONIFER_CROWNS[0], LEAFY_CROWNS[0])
-        crowns = first + (np.where(conifer, CONIFER_CROWNS[1], LEAFY_CROWNS[1]) - first) * tone
-        crowns *= (0.9 + 0.2 * noise(fx, fy, 0.9, 65))[:, None]
-        region = noise(fx, fy, REGION_SPAN, 72)[:, None] * 2 - 1
-        crowns *= 1 + (np.where(region < 0, DARK_GREENS, GOLDEN_GREENS) - 1) * np.abs(region)
-        towards = (dx * CROWN_LIGHT[0] + dy * CROWN_LIGHT[1]) / radius * CROWN_ROUND
-        up = np.sqrt(np.clip(1 - (1 - height) * CROWN_ROUND**2, 0, 1))
-        facing = towards + up * CROWN_LIGHT[2]
-        solid = height > 0
-        if fine:
-            detail = _crown_detail(px, py, dx, dy, radius, height, is_conifer, gx, gy)
-            solid, facing, hollow, branch, depth, height = detail
-        facing += self._swell(fx, fy) + CROWN_SLOPES * sample(
-            self._relief_light, x * RELIEF_STEPS_PER_CELL, y * RELIEF_STEPS_PER_CELL
-        )
-        s = np.clip(facing, 0, 1).astype(np.float32)
-        lit = np.clip(1 + 1.3 * (s - np.float32(CROWN_LIGHT[2])), 0.5, 1.35)
-        dark = np.clip((0.45 - s) * 2, 0, 1)
-        deep = CROWN_DEPTH + (1 - CROWN_DEPTH) * np.sqrt(np.clip(height * 2, 0, 1))
-        rim = np.where(height < CROWN_RIM[0], CROWN_RIM[1], 1.0)
-        shine = 1 + np.clip(s - CROWN_SHINE[0], 0, 1) * CROWN_SHINE[1] * 5
-        if fine:
-            rim = np.where(height < CROWN_RIM[0], (1 + CROWN_RIM[1]) / 2, 1.0) * depth
-            behind = np.clip(
-                foot_y + np.ceil(radius * 0.7).astype(np.int64), 0, rooted.shape[0] - 1
-            )
-            front = ~rooted[behind, foot_x]
-            edge = np.where(front, np.clip(dy / radius * 1.5 + 0.3, 0, 1), np.float32(0))
-        else:
-            edge = side[down, across].astype(np.float32)
-        cool = np.maximum(dark, edge)
-        light = lit * (1 - dark * 0.35) * deep * rim * shine * (1 - (1 - WOODS_SIDE) * edge)
-        leaves = crowns * np.maximum(light, CROWN_DARKEST)[:, None]
-        leaves *= 1 - (cool * 0.6)[:, None] * (1 - SHADOW_TINT)
-        if fine:
-            leaves[hollow] *= HOLLOW_DARK
-            bark = BRANCH * (0.8 + 0.3 * np.clip(s[branch], 0, 1))[:, None]
-            leaves[branch] = bark * (1 - 0.5 * (1 - SHADOW_TINT))
-        gap = ~solid
-        undergrowth = 0.8 + 0.4 * noise(fx[gap], fy[gap], LEAF_GRAIN * 1.5, 73)
-        leaves[gap] = WOODS_FLOOR * undergrowth[:, None]
-        shows = inside | solid
-        down, across = down[shows], across[shows]
-        canvas[down, across, :3] = leaves[shows] / 255
-        canvas[down, across, 3] = 1.0
-        painted[down, across] = True
-
-    def _cast_shadow(
-        self,
-        canvas: FloatArray,
-        under: BoolArray,
-        place: tuple[int, int, int],
-        block: tuple[int, int, int, int],
-        rooted: BoolArray,
-    ) -> None:
-        """Lays the woods' shadow over the pixels `under` woods SHADOW_REACH art pixels up and
-        to the left of them, where a crown stands there, so it takes the crowns' round shapes;
-        finer than an art pixel to a pixel, only of crowns standing in the woods, fading out at
-        its edge."""
-        left, top, k = place
-        down, across = np.nonzero(under)
+        py, px = np.mgrid[block[1] : block[1] + block[3], block[0] : block[0] + block[2]]
+        woods = self._wooded(px, py, *points.plane(*block), r, c)
+        if not woods.any():
+            return
+        down, across = np.nonzero((_round_share(woods, k) > 0) & _on_map(canvas, shown))
         if not len(down):
             return
-        px = left + (across + 0.5) / k - SHADOW_REACH[0]
-        py = top + (down + 0.5) / k - SHADOW_REACH[1]
-        height, dx, dy, *_ = _tallest_crown(px, py, CROWN_GAP)
-        if k > 1:
-            foot_x = np.clip(np.floor(px - dx).astype(np.int64) - block[0], 0, rooted.shape[1] - 1)
-            foot_y = np.clip(np.floor(py - dy).astype(np.int64) - block[1], 0, rooted.shape[0] - 1)
-            strength = np.clip(height * SHADOW_SOFT, 0, 1) * rooted[foot_y, foot_x]
+        share = _round_share(woods, k)[down, across]
+        x, y = self.projection.to_plane(left + (across + 0.5) / k, top + (down + 0.5) / k)
+        fx, fy = x.astype(np.float32), y.astype(np.float32)
+        fray = (noise(fx, fy, FLOOR_FRAY_SIZE, 74) - 0.5) * FLOOR_FRAY
+        cover = np.clip((share - FLOOR_FROM + fray) * FLOOR_GAIN, 0, 1) * FLOOR_COVER
+        biomes = self._biomes[r[2 + down // k, 2 + across // k], c[2 + down // k, 2 + across // k]]
+        floor = np.where(
+            (biomes == Biome.TAIGA)[:, None],
+            TAIGA_FLOOR,
+            np.where((biomes == Biome.JUNGLE)[:, None], JUNGLE_FLOOR, WOODS_FLOOR),
+        )
+        litter = noise(fx, fy, LITTER_SIZE, 73) * 0.6 + noise(fx, fy, LITTER_SIZE / 3, 75) * 0.4
+        floor = floor * (1 + LITTER * (litter - 0.5))[:, None]
+        if slope is not None:
+            lit, lies = (values[down // k, across // k] for values in slope)
+            floor, cover = floor * lit[:, None], cover * lies
+        under = canvas[down, across]
+        under[:, :3] = under[:, :3] * (1 - cover)[:, None] + floor / 255 * cover[:, None]
+        under[:, 3] = under[:, 3] * (1 - cover) + cover
+        canvas[down, across] = under
+
+    def woods_at(self, px: IntArray, py: IntArray) -> BoolArray:
+        """Whether woods cover each of these art pixels, on the map."""
+        x, y = self.projection.to_plane(px + 0.5, py + 0.5)
+        grid = self.tile_map.grid
+        r, c = grid.cell_at(x, y)
+        inside = grid.contains(r, c)
+        r, c = np.clip(r, 0, grid.rows - 1), np.clip(c, 0, grid.cols - 1)
+        if not inside.any():
+            return inside
+        return inside & self._wooded(px, py, x, y, r, c)
+
+    def trees_at(self, px: IntArray, py: IntArray) -> tuple[Floats, Floats, IntArray, Floats]:
+        """For trees of the woods on these art pixels: their plane points, the biome whose woods
+        they are of and how far up the mountains they stand (_up_slope)."""
+        x, y = self.projection.to_plane(px + 0.5, py + 0.5)
+        r, c = self.tile_map.grid.cell_on_map(x, y)
+        if len(px) and self.elevation.most(*_box_of(px, py))[0] > 0:
+            up = self._up_slope(x, y)
         else:
-            strength = (height > 0).astype(np.float32)
-        cast = strength > 0
-        down, across, strength = down[cast], across[cast], strength[cast] * EDGE_SHADOW
-        shaded = canvas[down, across]
-        s = strength[:, None]
-        shaded[:, :3] = shaded[:, :3] * (1 - s) + SHADOW_COLOUR / 255 * s
-        shaded[:, 3] = shaded[:, 3] * (1 - strength) + strength
-        canvas[down, across] = shaded
+            up = np.zeros(len(px), dtype=np.float32)
+        return x.astype(np.float32), y.astype(np.float32), self._woods_of[r, c], up
 
-    def _swell(self, x: Floats, y: Floats) -> Floats:
-        """How much more the woods' roof faces CROWN_LIGHT for the broad swells it rolls in."""
-        e = np.float32(0.05)
-        here = noise(x, y, CANOPY_SWELL_SIZE, 67)
-        gx = (noise(x + e, y, CANOPY_SWELL_SIZE, 67) - here) / e
-        gy = (noise(x, y + e, CANOPY_SWELL_SIZE, 67) - here) / e
-        return -(gx * CROWN_LIGHT[0] + gy * CROWN_LIGHT[1]) * CANOPY_SWELL * CANOPY_SWELL_SIZE
+    def off_roads(self, px: IntArray, py: IntArray, room: float) -> BoolArray:
+        """Which of these art pixels lie `room` cells clear of every town road."""
+        clear = np.ones(len(px), dtype=bool)
+        if not len(px):
+            return clear
+        left, top, width, rows = _box_of(px, py)
+        roads = near_roads(self.road_table, self._road_boxes, (left, top), (width, rows))
+        if not len(roads):
+            return clear
+        x, y = self.projection.to_plane(px + 0.5, py + 0.5)
+        return nearest_roads(x, y, roads, WIDEST + room)[0] > WIDEST + room
 
-    def _clear_round_mills(self, woods: BoolArray, block: tuple[int, int, int, int]) -> None:
-        """Takes the woods out of the clearing round each lumber mill in the block, an oval
-        frayed at its edge like a yard's."""
-        left, top = block[0], block[1]
-        rows, cols = woods.shape
+    def open_at(self, px: FloatArray, py: FloatArray, room: float, banks: float) -> BoolArray:
+        """Which of these art pixels lie on open land of the map, where nothing is built, no
+        further than `room` cells from the middle of their cell and `banks` cells clear of minor
+        rivers."""
+        x, y = self.projection.to_plane(px + 0.5, py + 0.5)
+        grid = self.tile_map.grid
+        r, c = grid.cell_at(x, y)
+        inside = grid.contains(r, c)
+        r, c = np.clip(r, 0, grid.rows - 1), np.clip(c, 0, grid.cols - 1)
+        cx, cy = grid.center(r, c)
+        clear = inside & self._land[r, c] & (self._woods[r, c] > CLEARING)
+        clear &= np.hypot(x - cx, y - cy) <= room
+        return clear & self.off_streams(x, y, r, c, banks)
+
+    def wet_at(self, x: FloatArray, y: FloatArray) -> FloatArray:
+        """How much water lies round these plane points, from 0 to 1 (WET_REACH)."""
+        steps = RELIEF_STEPS_PER_CELL
+        return sample(self._wet, x * steps, y * steps)
+
+    def plane_at(
+        self, px: IntArray, py: IntArray
+    ) -> tuple[Floats, Floats, npt.NDArray[np.integer]]:
+        """The plane point of each of these art pixels on the map, and the biome of its cell."""
+        x, y = self.projection.to_plane(px + 0.5, py + 0.5)
+        r, c = self.tile_map.grid.cell_on_map(x, y)
+        return x.astype(np.float32), y.astype(np.float32), self._biomes[r, c]
+
+    def _wooded(
+        self,
+        px: IntArray,
+        py: IntArray,
+        x: FloatArray,
+        y: FloatArray,
+        r: IntArray,
+        c: IntArray,
+    ) -> BoolArray:
+        """Which of the art pixels (`px`, `py`) woods cover, their plane points being (`x`, `y`)
+        in cells (`r`, `c`): where the forest covers them, but for the clearings round logging
+        camps and bare mountainsides."""
+        woods = self._forested(x, y, r, c)
+        if woods.any():
+            woods &= ~self._felled(px, py)
+        if woods.any() and self.elevation.most(*_box_of(px, py))[0] > 0:
+            woods[woods] = self._up_slope(x[woods], y[woods]) < 1
+        return woods
+
+    def _up_slope(self, x: FloatArray, y: FloatArray) -> Floats:
+        """How far up the mountains plane points lie: 0 off them, rising to 1 at the treeline."""
+        m, _ = self.elevation.shares(x, y)
+        up = np.zeros(np.shape(x), dtype=np.float32)
+        on = m > 0
+        if on.any():
+            x, y = np.asarray(x)[on], np.asarray(y)[on]
+            fx, fy = x.astype(np.float32), y.astype(np.float32)
+            line = TREELINE_AT + sum(
+                far * (noise(fx, fy, size, seed) - 0.5) for size, far, seed in TREELINE_WANDERS
+            )
+            # Hills at a mountain's foot rise too, but keep their trees.
+            rise = self.elevation.rise(x, y)[0]
+            up[on] = rise * np.clip(m[on] * 3, 0, 1) / np.maximum(line, 1)
+        return up
+
+    def _felled(self, px: IntArray, py: IntArray) -> BoolArray:
+        """Which of these art pixels lie in the clearing round a logging camp, an oval winding in
+        and out and frayed at its edge."""
+        felled = np.zeros(px.shape, dtype=bool)
         xs, ys, reaches = self.clearings
-        reach = float(reaches.max()) + CLEARING_DROP if reaches.size else 0.0
-        near = (xs > left - reach) & (xs < left + cols + reach)
-        near &= (ys > top - reach) & (ys < top + rows + reach)
+        if not reaches.size or not px.size:
+            return felled
+        grow = 1 + CLEARING_WOBBLE / 2
+        reach = float(reaches.max()) * grow + abs(CLEARING_DROP)
+        near = (xs > px.min() - reach) & (xs < px.max() + reach)
+        near &= (ys > py.min() - reach) & (ys < py.max() + reach)
         for cx, foot, rx in zip(
             xs[near].tolist(), ys[near].tolist(), reaches[near].tolist(), strict=True
         ):
-            cy, ry = foot + CLEARING_DROP, rx / 2
-            x0, x1 = max(int(cx - rx) - 1, left), min(int(cx + rx) + 2, left + cols)
-            y0, y1 = max(int(cy - ry) - 1, top), min(int(cy + ry) + 2, top + rows)
-            if x0 >= x1 or y0 >= y1:
+            cy, ry = foot + CLEARING_DROP, rx * CLEARING_DEPTH
+            by_it = (np.abs(px - cx) <= rx * grow + 1) & (np.abs(py - cy) <= ry * grow + 1)
+            fx, fy = px[by_it], py[by_it]
+            if not fx.size:
                 continue
-            fy, fx = np.mgrid[y0:y1, x0:x1]
             seed = int(cx * 7 + cy * 13) & 1023
             d = np.hypot((fx + 0.5 - cx) / rx, (fy + 0.5 - cy) / ry)
-            clear = d + table_hash(fx, fy, seed) * 0.35 < 1.0
-            woods[y0 - top : y1 - top, x0 - left : x1 - left] &= ~clear
+            d += (noise(fx + 0.5, fy + 0.5, CLEARING_BAYS, 44) - 0.5) * CLEARING_WOBBLE
+            felled[by_it] |= d + table_hash(fx, fy, seed) * CLEARING_FRAY < 1.0
+        return felled
 
-    def _wooded(
-        self, points: Lattice, block: tuple[int, int, int, int], r: IntArray, c: IntArray
-    ) -> BoolArray:
-        """Which art pixels of the block woods cover, before bare mountainsides are taken out:
-        land where the woods' share of the ground round it, frayed by noise, is over half.
+    def _forested(self, x: FloatArray, y: FloatArray, r: IntArray, c: IntArray) -> BoolArray:
+        """Which of the plane points (`x`, `y`) in cells (`r`, `c`) forest covers: land where the
+        woods' share of the ground round it, frayed by noise, is over half.
 
-        A pixel takes the share of the cells AROUND it, which all lie in its own cell or the
+        A point takes the share of the cells AROUND it, which all lie in its own cell or the
         cells round it, so where those cells all have the same say as its own, the share is its
         own cell's say, and where none has woods there are no woods, without looking. Woods
         cover all of a share of 1 whatever the noise, and none of a share of 0 or less, so only
@@ -1152,11 +1062,10 @@ class Ground:
         share = self._woods[r, c]
         unsure = self._unsure_woods(r, c)
         if unsure.any():
-            x, y = points.plane(*block)
-            x, y = x[unsure], y[unsure]
-            around = np.zeros(x.shape, dtype=np.float32)
+            at_x, at_y = x[unsure], y[unsure]
+            around = np.zeros(at_x.shape, dtype=np.float32)
             for dx, dy in AROUND:
-                sr, sc = grid.cell_on_map(x + dx, y + dy)
+                sr, sc = grid.cell_on_map(at_x + dx, at_y + dy)
                 around += self._woods[sr, sc]
             around /= len(AROUND)
             share[unsure] = around
@@ -1164,10 +1073,11 @@ class Ground:
         woods = land & (share >= 1)
         frayed = land & (share > 0) & (share < 1)
         if frayed.any():
-            x, y = points.plane(*block)
             fx, fy = x[frayed].astype(np.float32), y[frayed].astype(np.float32)
-            edge = noise(fx, fy, 0.55, 61) * 0.55 + noise(fx, fy, 0.16, 62) * 0.3
-            woods[frayed] = share[frayed] + (edge - 0.42) * 0.9 > 0.5
+            edge = sum(
+                deep * (noise(fx, fy, size, seed) - 0.5) for size, deep, seed in EDGE_WANDERS
+            )
+            woods[frayed] = share[frayed] + edge > 0.5
         return woods
 
     def _unsure_woods(self, r: IntArray, c: IntArray) -> BoolArray:
@@ -1182,25 +1092,6 @@ class Ground:
         unlike = self._off_round[block] | (there != here).any(axis=0)
         wooded = (here > 0) | (there > 0).any(axis=0)
         return (unlike & wooded)[r - top, c - left]
-
-    def _tree_shade(self, left: int, top: int, shape: tuple[int, ...]) -> FloatArray:
-        """How deep in a tree's shade each pixel of a block from (`left`, `top`) lies, from 0 to
-        1: a soft oval reaching out from the foot of each tree, mostly to its right."""
-        shade = np.zeros(shape, dtype=np.float32)
-        xs, ys = self.trees
-        rows, cols = shape
-        reach_x, reach_y = SHADE_REACH
-        near = (xs > left - 12) & (xs < left + cols + 12) & (ys > top - 6) & (ys < top + rows + 6)
-        dy, dx = np.mgrid[-4:5, -6:11]
-        stamp = np.clip(1.2 - ((dx - 2) / reach_x) ** 2 - ((dy - 1) / reach_y) ** 2, 0, 1)
-        for x0, y0 in zip(xs[near].tolist(), ys[near].tolist(), strict=True):
-            px, py = int(x0) - left - 6, int(y0) - top - 4
-            sy = slice(max(py, 0), min(py + stamp.shape[0], rows))
-            sx = slice(max(px, 0), min(px + stamp.shape[1], cols))
-            if sy.start < sy.stop and sx.start < sx.stop:
-                part = stamp[sy.start - py : sy.stop - py, sx.start - px : sx.stop - px]
-                np.maximum(shade[sy, sx], part, out=shade[sy, sx])
-        return shade
 
     def _patches(
         self, kind: BuildingKind, origin: tuple[int, int], shape: tuple[int, ...], k: int = 1
@@ -1245,75 +1136,12 @@ class Ground:
         length = math.hypot(x, y)
         return x / length, y / length
 
-    def _sow(
-        self,
-        rgb: FloatArray,
-        x: FloatArray,
-        y: FloatArray,
-        cells: IntArray,
-        ix: IntArray,
-        iy: IntArray,
-        plot: Plot,
-        crop: BuildingKind | None,
-        k: int = 1,
-    ) -> FloatArray:
-        """Lays a field of crops in rows over the half of a cell a farm or crop takes up, `k`
-        pixels to an art pixel, ploughed into the ground rather than laid on it: a farm grows
-        wheat, other crops grow in rows, lit on the side towards the light, with darker soil in
-        the furrows, the whole lit and tinted like the plains round it (_natural) and fading
-        into the grass at a frayed edge. Returns how fully each pixel of the block the field
-        covers."""
-        grid = self.tile_map.grid
-        row, col = plot.cell
-        fx, fy = grid.center(row, col)
-        field = (cells == row * grid.cols + col) & plot.covers(x - fx, y - fy)
-        cover = np.zeros(field.shape, dtype=np.float32)
-        if not field.any():
-            return cover
-        pick = row * 7 + col * 13
-        across, along = (x - fx, y - fy) if pick % 2 else (y - fy, x - fx)
-        u, w = across[field] * FIELD_STRIPES, along[field] * FIELD_STRIPES
-        px, py = ix[field], iy[field]
-        grain = (table_hash(px, py, 71) - 0.5)[:, None]
-        gx, gy = x[field].astype(np.float32), y[field].astype(np.float32)
-        line = np.floor(u).astype(np.int64)
-        fu = u - line
-        out = np.empty((u.size, 3), dtype=np.float32)
-        if crop is None:
-            out[:] = np.where((line % 2 == 0)[:, None], WHEAT, WHEAT_DARK)
-            out[fu < 0.2] = WHEAT_LIGHT
-            out[fu > 0.88] = WHEAT_DARK * 0.86
-            out *= 1 + 0.14 * grain
-            out[(table_hash(px, py, 72) > 0.72) & (fu > 0.3) & (fu < 0.85)] = WHEAT_EARS
-        else:
-            plant_rgb, ground_rgb = CROP_ROWS[crop]
-            soil = np.array(ground_rgb, dtype=np.float32) * 0.8 + SOIL * 0.2
-            plant = np.array(plant_rgb, dtype=np.float32)
-            light = np.minimum(plant * 1.18, 255)
-            out[:] = soil * (1 + 0.16 * grain)
-            out[fu < 0.12] = SOIL_DARK
-            lump = w * 2.2
-            bushes = table_hash(np.floor(lump).astype(np.int64), line, 81) > 0.18
-            round_ = np.hypot(fu - 0.5, (lump - np.floor(lump) - 0.5) * 0.7) < 0.34
-            bush = round_ & bushes
-            out[bush] = plant * (1 + 0.1 * grain[bush])
-            out[bush & (fu < 0.42)] = light
-            out[bush & (fu > 0.66)] = plant * 0.7
-            leaf = bush & (table_hash(px, py, 82) > 0.86)
-            out[leaf] = light * 1.08
-        grey = out.mean(axis=1, keepdims=True)
-        out = grey + (out - grey) * FIELD_SATURATION
-        out *= self._natural(x[field], y[field])
-        rgb[field] = out
-        cover[field] = self._feathered(field, gx, gy, k)
-        return cover
-
     def _feathered(self, field: BoolArray, x: Floats, y: Floats, k: int) -> FloatArray:
         """How fully each pixel of a field covers the ground, from 0 at its frayed edge up to
-        1 FIELD_FEATHER art pixels in, in the order of the field's pixels."""
-        depth = _depths(field, FIELD_FEATHER * k).astype(np.float32)
-        fray = (noise(x, y, FIELD_FRAY_SIZE, 74) - 0.5) * FIELD_FRAY * k
-        return np.clip((depth + 0.5 + fray) / (FIELD_FEATHER * k), 0, 1)
+        1 PLOT_FEATHER art pixels in, in the order of the field's pixels."""
+        depth = _depths(field, PLOT_FEATHER * k).astype(np.float32)
+        fray = (noise(x, y, PLOT_FRAY_SIZE, 74) - 0.5) * PLOT_FRAY * k
+        return np.clip((depth + 0.5 + fray) / (PLOT_FEATHER * k), 0, 1)
 
     def _plant(
         self,
@@ -1327,11 +1155,11 @@ class Ground:
         grove: Grove,
         k: int = 1,
     ) -> FloatArray:
-        """Lays a grove of trees in rows over the half of a cell an orchard, date palms or
-        plantation takes up: each crown lit on the side towards the light, with its shadow on
-        the ground beside it, and some bearing fruit, over ground of the grove's own colour
-        laid thinly over the grass, the whole lit and tinted like the plains round it. Returns
-        how fully each pixel of the block the grove covers."""
+        """Lays the ground of an orchard or plantation, whose plants stand on it in rows
+        (railroads.ui.pixel.groves): its own colour laid thinly over the grass inside its rows,
+        up to the headland in front of its farmstead (FARMSTEAD_HEADLAND), and the strips of soil
+        its rows stand on where they are joined into one, the whole lit and tinted like the plains
+        round it. Returns how fully each pixel of the block it covers."""
         grid = self.tile_map.grid
         row, col = plot.cell
         fx, fy = grid.center(row, col)
@@ -1339,34 +1167,57 @@ class Ground:
         cover = np.zeros(ground.shape, dtype=np.float32)
         if not ground.any():
             return cover
-        u = (x[ground] - fx) * grove.rows + 0.5
-        v = (y[ground] - fy) * grove.rows + 0.5
-        du, dv = u - np.round(u), v - np.round(v)
-        near = np.hypot(du, dv)
-        px, py = ix[ground], iy[ground]
-        grain = 1 + 0.12 * (table_hash(px, py, 23) - 0.5)
-        floor = np.array(grove.ground, dtype=np.float32)
-        colors = (floor * grain[:, None]).astype(np.float32)
+        grain = 1 + 0.12 * (table_hash(ix[ground], iy[ground], 23) - 0.5)
         gx, gy = x[ground].astype(np.float32), y[ground].astype(np.float32)
-        fade = self._feathered(ground, gx, gy, k)
-        here = fade * GROVE_FLOOR
-        shadow = np.hypot(du - 0.12, dv - 0.1) < grove.crown
-        colors[shadow] = SHADOW_COLOUR
-        here[shadow] = fade[shadow] * GROVE_SHADOW
-        tree = near < grove.crown
-        leaves = np.array(grove.tree, dtype=np.float32)
-        towards = -(du + dv) / max(grove.crown, 1e-6)
-        lit = np.clip(0.82 + 0.3 * towards, 0.62, 1.22)
-        colors[tree] = np.clip(leaves * (lit[tree] * grain[tree])[:, None], 0, 255)
-        here[tree] = np.minimum(fade[tree] * 3, 1)
-        fruit = tree & (table_hash(px, py, 21) > 0.82)
-        pick = (table_hash(px, py, 22) * len(grove.fruit)).astype(np.int64)
-        for index, color in enumerate(grove.fruit):
-            colors[fruit & (pick == index)] = color
-        colors *= self._natural(x[ground], y[ground])
-        rgb[ground] = colors
-        cover[ground] = here
+        ox, oy = gx - np.float32(fx), gy - np.float32(fy)
+        fray = (noise(gx, gy, PLOT_FRAY_SIZE, 74) - 0.5) * np.float32(GROVE_FRAY)
+        inside = grove_ground(grove, ox, oy, first_edge(row, col), fray)
+        colours = np.broadcast_to(np.float32(grove.ground), (*gx.shape, 3)).copy()
+        laid = inside * np.float32(GROVE_FLOOR)
+        if grove.soil is not None:
+            strip = grove_strips(grove, ox, oy, fray)
+            colours += (np.float32(grove.soil) - colours) * strip[:, None]
+            laid += (inside * np.float32(GROVE_SOIL) - laid) * strip
+        rgb[ground] = colours * grain[:, None] * self._natural(x[ground], y[ground])
+        cover[ground] = laid * self._feathered(ground, gx, gy, k)
         return cover
+
+
+def _out_of_middle(ox: Floats, oy: Floats) -> Floats:
+    """How far out of the middle of their cell points (`ox`, `oy`) cells from it lie, towards the
+    edge of the hexagon nearest them."""
+    half, high = np.float32(0.5), np.float32(math.sqrt(3) / 2)
+    out = np.maximum(np.abs(ox), np.abs(ox * half + oy * high))
+    return np.maximum(out, np.abs(oy * high - ox * half))
+
+
+def grove_ground(grove: Grove, ox: Floats, oy: Floats, edge: int, fray: Floats) -> Floats:
+    """How fully points (`ox`, `oy`) cells from the middle of a grove's cell, whose first slot
+    faces `edge` (first_edge), lie on its ground, inside the hexagon its rows fill and before its
+    headland, `fray` cells further in or out."""
+    out = _out_of_middle(ox, oy)
+    turn = farmstead_turn(edge)
+    toward = ox * np.float32(math.cos(turn)) + oy * np.float32(math.sin(turn))
+    short = np.minimum(
+        np.float32(grove.reach / PIXEL_CELL_WIDTH + GROVE_MARGIN) - out,
+        np.float32(FARMSTEAD_OUT - FARMSTEAD_HEADLAND) - toward,
+    )
+    return np.clip((short + fray) / np.float32(GROVE_SOFT), 0, 1)
+
+
+def grove_strips(grove: Grove, ox: Floats, oy: Floats, fray: Floats) -> Floats:
+    """How fully points (`ox`, `oy`) cells from the middle of a grove's cell lie on the strip of
+    soil one of its rows stands on, `fray` cells further in or out."""
+    across = oy * np.float32(math.cos(grove.turn)) - ox * np.float32(math.sin(grove.turn))
+    at = across / np.float32(grove.pitch)
+    off = np.abs(at - np.round(at)) + fray / np.float32(GROVE_FRAY) * np.float32(0.3)
+    return 1 - _smooth(STRIP / 2 - 0.12, STRIP / 2 + 0.12, off)
+
+
+def _smooth(edge0: float, edge1: float, x: Floats) -> Floats:
+    """GLSL's smoothstep: 0 up to `edge0`, 1 from `edge1`, eased between."""
+    s = np.clip((x - np.float32(edge0)) / np.float32(edge1 - edge0), 0, 1)
+    return s * s * (3 - 2 * s)
 
 
 def _depths(field: BoolArray, most: int) -> npt.NDArray[np.int16]:
@@ -1401,6 +1252,49 @@ def _shrunk(inside: BoolArray) -> BoolArray:
     both[:, :-1] &= rows[:, 1:]
     both[:, -1:] &= rows[:, :1]
     return both
+
+
+def _road_table(roads: Roads, surfaces: RoadSurfaces) -> FloatArray:
+    """Each town road as a row of where it starts and ends on the plane, what it is surfaced
+    with and whether other roads meet it at its start and at its end
+    (railroads.ui.pixel.road_paint.KIND, JOIN_START, JOIN_END), and a spare place."""
+    table = np.zeros((len(roads.segments), 8))
+    table[:, :4] = roads.segments
+    table[:, KIND] = surfaces.kinds
+    table[:, JOIN_START : JOIN_END + 1] = surfaces.joins
+    return table
+
+
+def _road_boxes(roads: Roads, projection: PixelProjection) -> FloatArray:
+    """The box each road covers in the picture (Ground.road_boxes)."""
+    ax, ay = projection.to_pixels(roads.segments[:, 0], roads.segments[:, 1])
+    bx, by = projection.to_pixels(roads.segments[:, 2], roads.segments[:, 3])
+    reach = ROAD_REACH
+    return np.stack(
+        [
+            np.minimum(ax, bx) - reach,
+            np.minimum(ay, by) - reach,
+            np.maximum(ax, bx) + reach,
+            np.maximum(ay, by) + reach,
+        ],
+        axis=-1,
+    ).reshape(-1, 4)
+
+
+def near_roads(
+    table: FloatArray,
+    boxes: FloatArray,
+    origin: tuple[int, int],
+    size: tuple[int, int],
+) -> FloatArray:
+    """The rows of the road table (Ground.road_table) whose boxes (Ground.road_boxes) reach the
+    art pixels `size` across and down from `origin`."""
+    left, top = origin
+    right, bottom = left + size[0], top + size[1]
+
+    near = (boxes[:, 0] < right) & (boxes[:, 2] > left)
+    near &= (boxes[:, 1] < bottom) & (boxes[:, 3] > top)
+    return table[near]
 
 
 def _on_map(canvas: FloatArray, shown: BoolArray | None) -> BoolArray:
@@ -1448,28 +1342,10 @@ def _sign_deposits(
     rgb[down, across] = colour
 
 
-def art_pixels(picture: FloatArray, k: int) -> FloatArray:
-    """The picture seen as art pixels of `k` by `k` pixels, by row, row of pixels, column, column
-    of pixels and channel, sharing the picture's memory, so painting an art pixel paints all of
-    its pixels."""
-    rows, cols = picture.shape[0] // k, picture.shape[1] // k
-    return picture.reshape(rows, k, cols, k, picture.shape[2], copy=False)
-
-
-def crown_radii(gx: IntArray, gy: IntArray, jx: FloatArray, jy: FloatArray) -> Floats:
-    """How wide the crowns of the squares `gx`, `gy` standing at picture points `jx`, `jy`
-    are: CROWN_SIZE, grown from YOUNG to OLD with the age of their stand, and none at all where
-    a thin patch leaves them out."""
-    size = CROWN_SIZE[0] + CROWN_SIZE[1] * table_hash(gx, gy, 53)
-    age = YOUNG + (OLD - YOUNG) * noise(jx, jy, STAND_SPAN, 70)
-    thin = np.clip((noise(jx, jy, THIN_SPAN, 71) - 0.62) * 2.2, 0, THINNED)
-    gone = table_hash(gx, gy, 54) < thin
-    return np.where(gone, np.float32(0.01), size * age).astype(np.float32)
-
-
-def _rounded(woods: BoolArray, k: int) -> BoolArray:
-    """Which pixels, `k` to an art pixel, lie well inside the woods of these art pixels, by a
-    rounded outline instead of the art pixels' steps; the art pixels hold two more each way."""
+def _round_share(woods: BoolArray, k: int) -> FloatArray:
+    """How much of the three by three art pixels round each pixel, `k` to an art pixel, the woods
+    of these art pixels cover, blended between them so the woods' edge is rounded instead of the
+    art pixels' steps; the art pixels hold two more each way."""
     rows, cols = woods.shape
     filled = np.pad(woods.astype(np.float32), 1, mode="edge")
     blurred = sum(
@@ -1487,215 +1363,13 @@ def _rounded(woods: BoolArray, k: int) -> BoolArray:
     c0, c1, tc = between(cols)
     upper = blurred[r0][:, c0] * (1 - tc) + blurred[r0][:, c1] * tc
     lower = blurred[r1][:, c0] * (1 - tc) + blurred[r1][:, c1] * tc
-    return upper * (1 - tr[:, None]) + lower * tr[:, None] > FLOOR_FROM
+    return upper * (1 - tr[:, None]) + lower * tr[:, None]
 
 
-def _spread(woods: BoolArray, around: int, below: int) -> BoolArray:
-    """The art pixels within `around` art pixels of the woods, and up to `below` below them."""
-    near = woods.copy()
-    for _ in range(around):
-        grown = near.copy()
-        grown[1:] |= near[:-1]
-        grown[:-1] |= near[1:]
-        grown[:, 1:] |= near[:, :-1]
-        grown[:, :-1] |= near[:, 1:]
-        near = grown
-    spread = near.copy()
-    for step in range(1, below - around + 1):
-        spread[step:] |= near[:-step]
-    return spread
-
-
-def _below(woods: BoolArray, rows: int) -> BoolArray:
-    """The art pixels outside the woods with woods up to `rows` rows above them."""
-    above = np.zeros_like(woods)
-    for step in range(1, rows + 1):
-        above[step:] |= woods[:-step]
-    return above & ~woods
-
-
-def _crown_detail(
-    px: FloatArray,
-    py: FloatArray,
-    dx: Floats,
-    dy: Floats,
-    radius: Floats,
-    height: Floats,
-    conifer: BoolArray,
-    gx: IntArray,
-    gy: IntArray,
-) -> tuple[BoolArray, Floats, BoolArray, BoolArray, Floats, Floats]:
-    """What a crown shows at picture points finer than art pixels, given the crown standing
-    highest over them: where it is solid, how much it faces CROWN_LIGHT, where its hollows and
-    the branches in them show, how deep in its shade it lies and how high it stands. Broadleaved
-    crowns are heaped from clumps of leaves, each lit on its own; conifers are stars of drooping
-    points in tiers."""
-    light = CROWN_LIGHT
-    solid = np.zeros(px.shape, dtype=bool)
-    facing = np.zeros(px.shape, dtype=np.float32)
-    hollow = np.zeros(px.shape, dtype=bool)
-    branch = np.zeros(px.shape, dtype=bool)
-    depth = np.ones(px.shape, dtype=np.float32)
-    leafy = np.flatnonzero(~conifer & (height > -CLUMP_EDGE * 0.7))
-    height = np.maximum(height, np.float32(0.01)).astype(np.float32)
-    grain = table_hash(np.floor(px * 4).astype(np.int64), np.floor(py * 4).astype(np.int64), 59)
-    if leafy.size:
-        lx, ly, lh, lr = dx[leafy], dy[leafy], height[leafy], radius[leafy]
-        clump, cdx, cdy, cr, *_ = _tallest_dome(px[leafy], py[leafy], CLUMP_GAP, 151, clump_radii)
-        bump = np.sqrt(np.clip(clump, 0, 1))
-        crown_up = np.sqrt(np.clip(1 - (1 - lh) * CROWN_ROUND**2, 0, 1))
-        crown_facing = (lx * light[0] + ly * light[1]) / lr * CROWN_ROUND + crown_up * light[2]
-        clump_facing = (cdx * light[0] + cdy * light[1]) / cr + bump * light[2]
-        facing[leafy] = (
-            (1 - CLUMP_LIGHT) * crown_facing
-            + CLUMP_LIGHT * clump_facing
-            + 0.05 * (grain[leafy] - 0.5)
-        )
-        whole = lh + CLUMP_EDGE * (np.clip(clump, -0.6, 1) - 0.3) > 0
-        solid[leafy] = whole
-        depth[leafy] = 0.82 + 0.18 * bump
-        holes = whole & (clump < (HOLLOWS - lh) * 0.9)
-        hollow[leafy] = holes
-        at = leafy[holes]
-        if at.size:
-            hx, hy = dx[at], dy[at]
-            twist = table_hash(gx[at], gy[at], 57)
-            turn = np.arctan2(hy, hx) / np.float32(2 * math.pi)
-            ray = (np.round(turn * BRANCHES + twist) - twist) * np.float32(2 * math.pi / BRANCHES)
-            branch[at] = np.abs(hx * np.sin(ray) - hy * np.cos(ray)) < BRANCH_WIDTH
-    needles = np.flatnonzero(conifer)
-    if needles.size:
-        nx, ny = dx[needles], dy[needles]
-        d = np.hypot(nx, ny) + np.float32(1e-6)
-        points = np.arctan2(ny, nx) / np.float32(2 * math.pi) * CONIFER_POINTS
-        points += table_hash(gx[needles], gy[needles], 58)
-        notch = np.abs(points - np.round(points)) * 2
-        cone = d / (radius[needles] * CONIFER_SLIM * (1 - 0.25 * notch))
-        tier = (cone * CONIFER_TIERS) % 1
-        facing[needles] = (
-            (nx * light[0] + ny * light[1]) / d * 0.75
-            + 0.66 * light[2]
-            + 0.3 * (0.4 - tier)
-            + 0.16 * (grain[needles] - 0.5)
-        )
-        solid[needles] = cone < 1
-        depth[needles] = 0.92 - 0.12 * tier
-        height[needles] = 1 - cone
-    return solid, facing, hollow, branch, depth, height
-
-
-def _trunks(
-    px: FloatArray, py: FloatArray, rooted: BoolArray, block: tuple[int, int, int, int]
-) -> tuple[BoolArray, FloatArray]:
-    """Which of these picture points show the trunk of a tree in the front row of the woods,
-    below its crown, and the colour of its bark there, lit on its left; `rooted` says which art
-    pixels of the block the woods cover."""
-    on = np.zeros(px.shape, dtype=bool)
-    bark = np.zeros((*px.shape, 3), dtype=np.float32)
-    if not px.size:
-        return on, bark
-    rows, cols = rooted.shape
-    cx, cy = np.floor(px / CROWN_GAP).astype(np.int64), np.floor(py / CROWN_GAP).astype(np.int64)
-    first_x, first_y = int(cx.min()) - 1, int(cy.min()) - 2
-    gx = np.arange(first_x, int(cx.max()) + 2)[None, :]
-    gy = np.arange(first_y, int(cy.max()) + 1)[:, None]
-    jx, jy = crown_spot(gx, gy, CROWN_GAP)
-    radius = crown_radii(gx, gy, jx, jy)
-    fx = np.clip(np.floor(jx).astype(np.int64) - block[0], 0, cols - 1)
-    fy = np.clip(np.floor(jy).astype(np.int64) - block[1], 0, rows - 1)
-    behind = np.clip(fy + np.ceil(radius * 0.7).astype(np.int64), 0, rows - 1)
-    front = (rooted[fy, fx] & ~rooted[behind, fx] & (radius > 0.5)).ravel()
-    length = (TRUNK_LENGTH[0] + TRUNK_LENGTH[1] * table_hash(gx, gy, 59)).ravel()
-    jx, jy, radius = jx.ravel(), jy.ravel(), radius.ravel()
-    width = gx.shape[1]
-    home = (cy - first_y) * width + (cx - first_x)
-    for ox in (-1, 0, 1):
-        for oy in (-2, -1, 0):
-            square = home + (oy * width + ox)
-            off = px - jx[square]
-            reach = py - jy[square]
-            here = front[square] & (np.abs(off) < TRUNK_HALF) & (reach > radius[square] * 0.55)
-            here &= reach < radius[square] + length[square]
-            if not here.any():
-                continue
-            out = np.clip((reach[here] - radius[square][here]) / length[square][here], 0, 1)
-            shade = np.where(off[here] < 0, 1.15, 0.8) * (0.55 + 0.45 * out)
-            bark[here] = TRUNK_BARK * shade[:, None]
-            on |= here
-    return on, bark
-
-
-def _tallest_crown(
-    px: FloatArray, py: FloatArray, gap: float
-) -> tuple[FloatArray, FloatArray, FloatArray, FloatArray, IntArray, IntArray]:
-    """The crown standing highest over each picture point, crowns standing one to a square `gap`
-    pixels a side at a random spot in it, each a dome as wide as crown_radii says: how high it stands
-    there as a share of its top (below 0 where no crown covers the point), which way the point
-    lies from its middle, how wide it is and which square it stands in. Where the crown of every
-    square round the points stands is worked out once a square; ties go to the square met
-    first, going down each column of the three by three round a point's own."""
-    return _tallest_dome(px, py, gap, 51, crown_radii)
-
-
-def crown_spot(gx: IntArray, gy: IntArray, gap: float, seed: int = 51) -> tuple[Floats, Floats]:
-    """Where in the squares `gx`, `gy`, `gap` pixels a side, a crown (or a clump of leaves, by
-    its own `seed`) stands."""
-    jx = (gx + 0.15 + 0.7 * table_hash(gx, gy, seed)) * gap
-    jy = (gy + 0.15 + 0.7 * table_hash(gx, gy, seed + 1)) * gap
-    return jx, jy
-
-
-def clump_radii(gx: IntArray, gy: IntArray, jx: FloatArray, jy: FloatArray) -> Floats:
-    """How wide the clumps of leaves of the squares `gx`, `gy` are."""
-    size = CLUMP_SIZE[0] + CLUMP_SIZE[1] * table_hash(gx, gy, 155)
-    return (CLUMP_GAP * size).astype(np.float32)
-
-
-def _tallest_dome(
-    px: FloatArray,
-    py: FloatArray,
-    gap: float,
-    seed: int,
-    radii_of: Callable[[IntArray, IntArray, FloatArray, FloatArray], Floats],
-) -> tuple[FloatArray, FloatArray, FloatArray, FloatArray, IntArray, IntArray]:
-    cx, cy = np.floor(px / gap).astype(np.int64), np.floor(py / gap).astype(np.int64)
-    first_x, first_y = int(cx.min()) - 1, int(cy.min()) - 1
-    gx = np.arange(first_x, int(cx.max()) + 2)[None, :]
-    gy = np.arange(first_y, int(cy.max()) + 2)[:, None]
-    jx, jy = crown_spot(gx, gy, gap, seed)
-    radii = radii_of(gx, gy, jx, jy).ravel()
-    jx, jy = jx.ravel(), jy.ravel()
-    width = gx.shape[1]
-    home = (cy - first_y) * width + (cx - first_x)
-    best = np.full(px.shape, -np.inf, dtype=np.float32)
-    tallest = home.copy()
-    for ox in (-1, 0, 1):
-        for oy in (-1, 0, 1):
-            square = home + (oy * width + ox)
-            dx, dy = (px - jx[square]).astype(np.float32), (py - jy[square]).astype(np.float32)
-            radius = radii[square]
-            height = 1 - (dx * dx + dy * dy) / (radius * radius)
-            higher = height > best
-            np.copyto(best, height, where=higher)
-            np.copyto(tallest, square, where=higher)
-    dx, dy = (px - jx[tallest]).astype(np.float32), (py - jy[tallest]).astype(np.float32)
-    return best, dx, dy, radii[tallest], tallest % width + first_x, tallest // width + first_y
-
-
-def _dunes(x: FloatArray, y: FloatArray) -> Floats:
-    """How much more desert at these points faces the light for the dunes it lies in."""
-    fx, fy = np.asarray(x, np.float32), np.asarray(y, np.float32)
-    e = np.float32(DUNE_STEP)
-    here = _dune_height(fx, fy)
-    gx = (_dune_height(fx + e, fy) - here) / e
-    gy = (_dune_height(fx, fy + e) - here) / e
-    return -(gx * np.float32(LIGHT[0]) + gy * np.float32(LIGHT[1])) * np.float32(DUNE_LIGHT)
-
-
-def _dune_height(x: Floats, y: Floats) -> Floats:
-    """How high the desert's dunes rise at these points: crests winding across it."""
-    bent = x + np.float32(0.3) * noise(x, y, 0.8, 311)
-    return ridged(bent, y, 0.45, 312) + np.float32(0.3) * noise(x, y, 0.15, 313)
+def _box_of(px: IntArray, py: IntArray) -> tuple[int, int, int, int]:
+    """The smallest block of art pixels holding all of these: left, top, width and rows."""
+    left, top = int(px.min()), int(py.min())
+    return left, top, int(px.max()) - left + 1, int(py.max()) - top + 1
 
 
 def _waves(x: Floats, y: Floats) -> Floats:
@@ -1720,53 +1394,139 @@ def _wound(x: Floats, y: Floats) -> tuple[Floats, Floats]:
     return wx, wy
 
 
-def _ramp(t: FloatArray, stops: tuple[tuple[float, RGB], ...]) -> FloatArray:
-    """Colours along a smooth ramp of (t, colour) stops for t from 0 to 1, held to that range
-    already."""
-    marks = np.array([at for at, _ in stops], dtype=np.float32)
-    colours = np.array([colour for _, colour in stops], dtype=np.float32)
-    rgb = np.empty((*np.shape(t), 3), dtype=np.float64)
-    for k in range(3):
-        rgb[..., k] = np.interp(t, marks, colours[:, k])
-    return rgb
+def _smoothstep(edge0: float, edge1: float, x: FloatArray) -> FloatArray:
+    t = np.clip((x - edge0) / (edge1 - edge0), 0, 1)
+    return t * t * (3 - 2 * t)
 
 
-def _meadow(
-    x: FloatArray,
-    y: FloatArray,
-    ix: IntArray,
-    iy: IntArray,
-    light: FloatArray,
-    grass: str = "meadow",
-) -> FloatArray:
-    """Grass at these points, by GRASSES: for a meadow pasture, rough grass and dry patches
-    blended softly, lit with the slopes, with a fine grain, blades in the rough grass and a few
-    wild flowers; savanna the same in its own kinds."""
-    short, tall, bare, rarity = GRASSES[grass]
-    x, y = np.asarray(x, dtype=np.float32), np.asarray(y, dtype=np.float32)
-    kind = noise(x, y, 0.55, 81) + 0.25 * (noise(x, y, 0.15, 85) - 0.5)
-    t = 0.5 + 0.36 * (noise(x, y, 2.4, 41) - 0.5) + 0.14 * (noise(x, y, 0.4, 42) - 0.5) + light / 3
-    rough = np.clip((kind - 0.55) * 3.5, 0, 1)
-    dry = np.clip((noise(x, y, 0.45, 82) - 0.74) * 3.5, 0, 1) * (1 - rough)
-    pasture = 1 - rough - dry
-    t = np.clip(t, 0, 1)
-    rgb = (
-        _ramp(t, short) * pasture[:, None]
-        + _ramp(t, tall) * rough[:, None]
-        + _ramp(t, bare) * dry[:, None]
+def _fbm(x: FloatArray, y: FloatArray, size: float, seed: int) -> FloatArray:
+    """Noise of three octaves over about `size` cells (MEADOW's fbm)."""
+    return (
+        0.55 * noise(x, y, size, seed)
+        + 0.28 * noise(x, y, size * 0.47, seed + 1)
+        + 0.17 * noise(x, y, size * 0.21, seed + 2)
     )
-    # Blades stand in even rows and their tips in the odd rows below, two rows to a hash.
-    odd = iy % 2 == 1
-    tall_grass = table_hash(ix, (iy + odd) // 2, 83) > 0.72
-    blade, tip = tall_grass & ~odd, tall_grass & odd
-    rgb *= (1 - 0.14 * rough * blade + 0.1 * rough * tip)[:, None]
-    rgb += ((table_hash(ix, iy, 84) - 0.5) * 8 + (noise(x, y, 0.03, 86) - 0.5) * 10)[:, None]
-    bloom = table_hash(ix, iy, 92) > rarity
-    if bloom.any():
-        bloom[bloom] = noise(x[bloom], y[bloom], 0.5, 91) > 0.6
-        flower = (table_hash(ix[bloom], iy[bloom], 93) * len(FLOWERS)).astype(np.int64)
-        rgb[bloom] = FLOWERS[flower]
-    return rgb
+
+
+def _tone(rgb: FloatArray, k: FloatArray) -> FloatArray:
+    """Colours from 0 to 1 warmer where lit and cooler in the shade (MEADOW's tone): `k` from -1
+    in deep shade over 0 as they are to 1 in full light."""
+    k = np.asarray(k, dtype=np.float32)[:, None]
+    shaded = rgb + (rgb * MEADOW_SHADE - rgb) * np.minimum(-k, 1)
+    lit = rgb + (np.minimum(rgb * MEADOW_LIGHT + 0.015, 1) - rgb) * np.minimum(k, 1)
+    return np.where(k < 0, shaded, lit)
+
+
+def _rolls(x: FloatArray, y: FloatArray) -> FloatArray:
+    """The height of the low rolling ground of the meadows, in no unit (MEADOW's rolls)."""
+    wx = x + 0.35 * (noise(x, y, 1.3, 701) - 0.5)
+    wy = y + 0.35 * (noise(x, y, 1.3, 702) - 0.5)
+    fold = 1 - np.abs(2 * noise(wx, wy, 0.95, 704) - 1)
+    folded = _smoothstep(0.34, 0.66, noise(wx, wy, 1.7, 707))
+    return (
+        0.9 * noise(wx, wy, 2.1, 703)
+        + 0.34 * folded * fold * fold
+        + 0.17 * noise(wx, wy, 0.42, 705)
+        + 0.06 * noise(wx, wy, 0.17, 706)
+    )
+
+
+def _meadow_colour(x: FloatArray, y: FloatArray) -> FloatArray:
+    """The grass of the meadows at these plane points, from 0 to 1, as MEADOW colours an art
+    pixel: lusher and drier in soft patches and lit by the low rolling ground."""
+    fx, fy = np.asarray(x, dtype=np.float32), np.asarray(y, dtype=np.float32)
+    lush = _smoothstep(0.42, 0.62, _fbm(fx, fy, 0.55, 611))[:, None]
+    dry = _smoothstep(0.52, 0.72, _fbm(fx, fy, 0.45, 621))[:, None]
+    grass, lusher, drier = (
+        np.asarray(rgb, np.float32) / 255 for rgb in (MEADOW_GRASS, MEADOW_LUSH, MEADOW_DRY)
+    )
+    rgb = grass + (lusher - grass) * lush
+    rgb += (drier - rgb) * (0.8 * dry)
+    return _tone(rgb, np.clip(0.28 * _rolls_light(fx, fy), -0.4, 0.4)).astype(np.float32)
+
+
+def _rolls_light(fx: FloatArray, fy: FloatArray) -> FloatArray:
+    """How much the low rolling ground at these plane points faces the light (MEADOW's
+    rolls_light)."""
+    e = np.float32(0.02)
+    here = _rolls(fx, fy)
+    gx, gy = (_rolls(fx + e, fy) - here) / e, (_rolls(fx, fy + e) - here) / e
+    return -(gx * np.float32(LIGHT[0]) + gy * np.float32(LIGHT[1]))
+
+
+def _mixed(rgb: FloatArray, colour: RGB, share: FloatArray) -> FloatArray:
+    """`rgb` mixed this share of the way to `colour`, from 0 to 255, as GLSL's mix."""
+    return rgb + (np.asarray(colour, np.float32) / 255 - rgb) * share[:, None]
+
+
+def _savanna_colour(x: FloatArray, y: FloatArray) -> FloatArray:
+    """The savanna's grass at these plane points, from 0 to 1, as MEADOW's savanna_colour: golden,
+    greener where it is damper, paler where it is driest, with patches of red earth, lit by the
+    low rolling ground."""
+    fx, fy = np.asarray(x, dtype=np.float32), np.asarray(y, dtype=np.float32)
+    rgb = np.broadcast_to(np.asarray(SAVANNA_GRASS, np.float32) / 255, (len(fx), 3))
+    rgb = _mixed(rgb, SAVANNA_DAMP, _smoothstep(0.45, 0.65, _fbm(fx, fy, 0.6, 1001)))
+    rgb = _mixed(rgb, SAVANNA_DRY, 0.8 * _smoothstep(0.55, 0.72, _fbm(fx, fy, 0.45, 1005)))
+    rgb = _mixed(rgb, SAVANNA_EARTH, 0.85 * _smoothstep(0.68, 0.76, _fbm(fx, fy, 0.4, 1011)))
+    return _tone(rgb, np.clip(0.24 * _rolls_light(fx, fy), -0.35, 0.35)).astype(np.float32)
+
+
+def _tundra_colour(x: FloatArray, y: FloatArray) -> FloatArray:
+    """The tundra at these plane points, from 0 to 1, as MEADOW's tundra_colour: moss, reddish
+    heath and pale lichen in patches over hummocky ground."""
+    fx, fy = np.asarray(x, dtype=np.float32), np.asarray(y, dtype=np.float32)
+    rgb = np.broadcast_to(np.asarray(TUNDRA_MOSS, np.float32) / 255, (len(fx), 3))
+    rgb = _mixed(rgb, TUNDRA_HEATH, 0.45 * _smoothstep(0.4, 0.7, _fbm(fx, fy, 0.3, 1031)))
+    rgb = _mixed(rgb, TUNDRA_LICHEN, 0.5 * _smoothstep(0.58, 0.75, _fbm(fx, fy, 0.25, 1037)))
+    return _tone(rgb, np.clip(0.24 * _rolls_light(fx, fy), -0.35, 0.35)).astype(np.float32)
+
+
+def _taiga_colour(x: FloatArray, y: FloatArray) -> FloatArray:
+    """The taiga's floor at these plane points, from 0 to 1, as MEADOW's taiga_colour: moss, brown
+    needles where the litter lies thick, dark bilberry and pale reindeer lichen."""
+    fx, fy = np.asarray(x, dtype=np.float32), np.asarray(y, dtype=np.float32)
+    rgb = np.broadcast_to(np.asarray(TAIGA_MOSS, np.float32) / 255, (len(fx), 3))
+    rgb = _mixed(rgb, TAIGA_NEEDLES, 0.8 * _smoothstep(0.5, 0.66, _fbm(fx, fy, 0.45, 1061)))
+    rgb = _mixed(rgb, TAIGA_BERRY, 0.7 * _smoothstep(0.5, 0.64, _fbm(fx, fy, 0.35, 1067)))
+    rgb = _mixed(rgb, TAIGA_LICHEN, 0.6 * _smoothstep(0.6, 0.72, _fbm(fx, fy, 0.35, 1071)))
+    return _tone(rgb, np.clip(0.2 * _rolls_light(fx, fy), -0.3, 0.3)).astype(np.float32)
+
+
+def _sand_colour(x: FloatArray, y: FloatArray) -> FloatArray:
+    """The sand of the desert at these plane points, from 0 to 1, as MEADOW's sand_colour: paler in
+    broad patches, with gravel where the dunes lie low."""
+    fx, fy = np.asarray(x, dtype=np.float32), np.asarray(y, dtype=np.float32)
+    sand, paler = (np.asarray(rgb, np.float32) / 255 for rgb in DESERT_SAND)
+    rgb = sand + (paler - sand) * _smoothstep(0.35, 0.65, _fbm(fx, fy, 1.1, 911))[:, None]
+    open_ = _smoothstep(0.42, 0.6, noise(fx, fy, 2.6, 912) + 0.25 * (noise(fx, fy, 0.9, 913) - 0.5))
+    gravel = _smoothstep(0.56, 0.64, _fbm(fx, fy, 0.7, 941)) * (1 - _smoothstep(0.05, 0.3, open_))
+    stones = np.asarray(DESERT_GRAVEL, np.float32) / 255
+    return (rgb + (stones - rgb) * (0.75 * gravel)[:, None]).astype(np.float32)
+
+
+def _jungle_colour(x: FloatArray, y: FloatArray) -> FloatArray:
+    """The floor of the jungle at these plane points, from 0 to 1, as MEADOW's jungle_colour: grass,
+    darker where it is lusher, and red earth."""
+    fx, fy = np.asarray(x, dtype=np.float32), np.asarray(y, dtype=np.float32)
+    grass, deep = (np.asarray(rgb, np.float32) / 255 for rgb in JUNGLE_GRASS)
+    rgb = grass + (deep - grass) * _smoothstep(0.4, 0.6, _fbm(fx, fy, 0.55, 971))[:, None]
+    earth = np.asarray(JUNGLE_EARTH, np.float32) / 255
+    bare = 0.85 * _smoothstep(0.66, 0.74, _fbm(fx, fy, 0.42, 981))
+    return (rgb + (earth - rgb) * bare[:, None]).astype(np.float32)
+
+
+def _badlands_colour(x: FloatArray, y: FloatArray) -> FloatArray:
+    """The badlands at these plane points, from 0 to 1, as MEADOW's badlands_colour: gravelly earth,
+    paler in patches, under dry grass, with grey sage and small pans of clay, lit by the low
+    rolling ground."""
+    fx, fy = np.asarray(x, dtype=np.float32), np.asarray(y, dtype=np.float32)
+    earth, paler = BADLANDS_EARTH
+    rgb = np.broadcast_to(np.asarray(earth, np.float32) / 255, (len(fx), 3))
+    rgb = _mixed(rgb, paler, _smoothstep(0.4, 0.65, _fbm(fx, fy, 0.9, 1101)))
+    rgb = _mixed(rgb, BADLANDS_GRASS, 0.8 * _smoothstep(0.36, 0.6, _fbm(fx, fy, 0.5, 1105)))
+    rgb = _mixed(rgb, BADLANDS_SAGE, 0.45 * _smoothstep(0.54, 0.72, _fbm(fx, fy, 0.32, 1107)))
+    rgb = _mixed(rgb, BADLANDS_CLAY, 0.8 * _smoothstep(0.73, 0.8, _fbm(fx, fy, 0.42, 1109)))
+    return _tone(rgb, np.clip(0.11 * _rolls_light(fx, fy), -0.2, 0.2)).astype(np.float32)
 
 
 def _near(
@@ -1778,6 +1538,15 @@ def _near(
     for down, across in shifts:
         near |= mask[apron - down : apron - down + rows, apron - across : apron - across + CHUNK]
     return near
+
+
+def floor_on(raised: Raised) -> tuple[Floats, Floats]:
+    """How the slope of each pixel of raised ground lights the woods' floor lying on it, and how
+    much of the floor lies there: none up where the mountains are bare (FLOOR_CLIMBS)."""
+    low, high = FLOOR_CLIMBS
+    climbed = raised.rise * np.clip(raised.mountains * 3, 0, 1)
+    up = np.clip((climbed - low) / (high - low), 0, 1)
+    return lighting(raised), (1 - up * up * (3 - 2 * up)).astype(np.float32)
 
 
 def _lattice(
@@ -1829,11 +1598,20 @@ def _round(grid: Grid) -> FloatArray:
 
 _WATER = _biome_table(WATER)
 _MEADOW = _biome_table(MEADOWS)
-_GRASSY = _biome_table(GRASSY)
+_LAID = {
+    "desert": _sand_colour,
+    "jungle": _jungle_colour,
+    "savanna": _savanna_colour,
+    "tundra": _tundra_colour,
+    "taiga": _taiga_colour,
+    "badlands": _badlands_colour,
+}
 _GRASSES = {
     "meadow": _MEADOW,
     "savanna": _biome_table((Biome.SAVANNA,)),
-    "tundra": _biome_table((Biome.TUNDRA,)),
+    "tundra": _biome_table(TUNDRAS),
+    "badlands": _biome_table((Biome.BADLANDS,)),
     "desert": _biome_table((Biome.DESERT,)),
+    "taiga": _biome_table((Biome.TAIGA,)),
+    "jungle": _biome_table((Biome.JUNGLE,)),
 }
-_GRASS = np.logical_or.reduce(list(_GRASSES.values()))

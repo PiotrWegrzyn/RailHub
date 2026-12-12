@@ -3,6 +3,7 @@ from collections.abc import Iterator
 import numpy as np
 import pytest
 from imgui_bundle import imgui
+from screens import gui_context
 
 from builders import flat_map
 from railroads.mapgen.world import WorldLand
@@ -11,6 +12,7 @@ from railroads.sim.tilemap import TileMap
 from railroads.ui.iso_camera import IsoCamera
 from railroads.ui.minimap import (
     MIN_BOX,
+    OVERVIEW_LONGEST,
     OVERVIEW_SIDE,
     WORLD_NORTH,
     WORLD_SOUTH,
@@ -29,14 +31,10 @@ def make_tile_map() -> TileMap:
 
 @pytest.fixture
 def draw_list() -> Iterator[imgui.ImDrawList]:
-    context = imgui.create_context()
-    io = imgui.get_io()
-    io.display_size = imgui.ImVec2(*SCREEN)
-    io.backend_flags |= imgui.BackendFlags_.renderer_has_textures.value
-    imgui.new_frame()
-    yield imgui.get_background_draw_list()
-    imgui.render()
-    imgui.destroy_context(context)
+    with gui_context(SCREEN):
+        imgui.new_frame()
+        yield imgui.get_background_draw_list()
+        imgui.render()
 
 
 def test_both_maps_sit_side_by_side_in_the_corner() -> None:
@@ -185,11 +183,21 @@ def test_the_overview_zooms_in_and_out_within_its_steps() -> None:
     assert minimap.zoom == 4
 
 
-def test_the_overview_of_a_long_thin_map_keeps_its_shape_within_the_same_side() -> None:
+def test_the_overview_of_a_long_thin_map_keeps_its_shape_within_the_longest_side() -> None:
     layout = MinimapLayout.of((80.0, 250.0), SCREEN)
 
     overview = layout.overview
 
     assert overview is not None
-    assert overview.height == pytest.approx(OVERVIEW_SIDE)
+    assert overview.height == pytest.approx(OVERVIEW_LONGEST)
     assert overview.width / overview.height == pytest.approx(80.0 / 250.0)
+
+
+def test_the_overview_of_a_tall_map_takes_as_much_room_as_a_square_one() -> None:
+    tall = MinimapLayout.of((200.0, 300.0), SCREEN).overview
+    square = MinimapLayout.of((250.0, 250.0), SCREEN).overview
+
+    assert tall is not None
+    assert square is not None
+    assert tall.width * tall.height == pytest.approx(square.width * square.height)
+    assert square.width == pytest.approx(OVERVIEW_SIDE)
