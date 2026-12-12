@@ -293,10 +293,13 @@ and shrunk by averaging to as fine as the screen (`railroads.ui.pixel.trains.Fin
     (grassland, and the ground under mountains) are shaded smoothly instead: short pasture,
     darker rough grass with blades showing and dry yellowing patches blended into each other,
     with a fine grain, a few wild flowers and soft shade round each tree. Woods lie on a dark
-    floor with a frayed edge that follows the forest cells without their hexagons, round
-    clearings where anything is built, and give way to bare slopes where mountains rise. Their
-    trees (`woods`) are sprites like the buildings, broadleaved ones, spruces and palms in three
-    sizes, each on its own spot, worked out a chunk at a time as it is drawn. So are the plants of
+    floor with a frayed edge that wanders off the sides of the forest cells in tongues and bays,
+    round clearings where anything is built, and climb the mountains beside them to a ragged
+    treeline, here right up to the rock and there far below it. Their trees (`woods`) are sprites
+    like the buildings, broadleaved ones, spruces and palms in three sizes to the houses' scale,
+    crown to crown but each on its own spot off the roads, worked out a chunk at a time as it is
+    drawn; up the slopes they are spruces, thinner and smaller the higher they stand, and on hills
+    the sunny sides are lighter and the far ones darker. So are the plants of
     orchards and plantations (`groves`), in even rows inside their fence, the crops of farms
     (`crops`), a sprite of a whole field, or of tufts along its rows where a minor river runs
     through it, the ground farm animals stand on (`farm_lands`), a sprite of all of it, or of
@@ -311,12 +314,17 @@ and shrunk by averaging to as fine as the screen (`railroads.ui.pixel.trains.Fin
     it. Where it is not hot a sugar field grows beet rather than cane, before a farmstead of its
     own (`art.crops`).
   - **Hills and mountains** (`relief`): raised ground, not sprites. Every point gets a height from
-    the map's own heights, with winding ridges and valleys carved into mountains and gentle
-    rolling ground on hills. A lone mountain cell still rises to a peak of its own. The picture lifts each point by its height (3.2 times as tall as
-    true), so peaks stand up and hide what lies behind them. Raised ground is lit from a low sun
-    in the top left and coloured by its height above the valley and its steepness: green
-    foothills, bare rock above the treeline, and snow above a wavy snowline with rock ribs on
-    steep slopes.
+    the map's own heights, with winding ridges and valleys carved into mountains. Hills stand one
+    by one (`_downs`), each with a top, a shape and spurs of its own, over level valleys, and
+    where they meet they run into each other. The ground lies level under everything built, track
+    and rivers (`Elevation.settle`), so towns and lines lie in the valleys, and building among
+    hills flattens the cell. A lone mountain cell still rises to a peak of its own. The picture
+    lifts each point by its height (3.2 times as tall as true), so peaks and hills stand up and
+    hide what lies behind them. Raised ground is lit from a low sun in the top left and coloured
+    by its height above the valley and its steepness: green foothills, bare rock above the
+    treeline, and snow above a wavy snowline with rock ribs on steep slopes. Hills catch the sun
+    on one side and cast shade past the other; their tops are short pale turf, and the hollows
+    between them lush, with bushes and small trees.
   - **Everything on the ground rises with it:** track, fields, trees, buildings, trains, the
     planned-track preview, cell outlines, station names and reach, and the cell the mouse picks.
   - **Track** (`track_art`, `track_ribbons`, `track_glsl`): a model at the trains' scale, in
@@ -368,6 +376,9 @@ and shrunk by averaging to as fine as the screen (`railroads.ui.pixel.trains.Fin
     the chunks in view first, newest first, and forgets ones nobody asked for in the last second;
     the view fills in from its middle out. A game being loaded draws its first view's chunks
     during loading.
+    What stands in a chunk, some 16,000 trees in deep woods, is worked out in short steps, a few
+    milliseconds of each frame, and while the map moves ahead of the view
+    (`PixelWorld.scenery_ready`).
   - **Web workers** (`web_painter`, `copies`, `web/painter.js`): in the browser, where Python
     can't start threads, the page starts up to four web workers, each a Python of its own with a
     copy of the pixel world, pickled whole while a game loads and kept up with the buildings,

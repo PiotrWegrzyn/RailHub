@@ -67,8 +67,10 @@ class Tree:
 METRES = 1 / (METRE * SCALE)
 
 # How big the trees of the woods are: the radius of the crown of a young tree, a grown one and an
-# old one (railroads.ui.pixel.woods picks each by the age of its stand).
-YOUNG, GROWN, OLD = 1.9, 2.6, 3.3
+# old one (railroads.ui.pixel.woods picks each by the age of its stand). They are measured by the
+# houses, as the trees of the parks and gardens are: a grown broadleaved tree stands as high as a
+# house and a grown spruce a third higher.
+YOUNG, GROWN, OLD = 1.15, 1.55, 2.0
 
 # Every look of each kind of tree, the sprites named by their kind and place here.
 TREES: dict[str, tuple[Tree, ...]] = {

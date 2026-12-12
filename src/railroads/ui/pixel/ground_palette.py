@@ -266,6 +266,22 @@ MEADOW_DRY = (146, 156, 86)
 MEADOW_LIGHT = np.array((1.34, 1.26, 1.12), dtype=np.float32)
 MEADOW_SHADE = np.array((0.46, 0.56, 0.6), dtype=np.float32)
 MEADOW_ALPINE = (118, 138, 74)
+# Hills are lit by how steep they are, HILL_LIGHT of their slope, so they stand out from the plain,
+# whose own low rolls fade out on them. Their tops are short turf bleached by the sun, HILL_TURF of
+# the way to HILL_TOP from HILL_TOPS of their height up, and the grass in the hollows between is lush,
+# HILL_HOLLOW as bright.
+HILL_LIGHT = 3.2
+# The sun stands low over the hills, climbing HILL_SUN metres for every one along the ground, so each
+# throws a shadow over the valley behind it: how far that is looked for, in cells, how many metres
+# under the top of the shade it turns from light to dark, and how dark it is.
+HILL_SUN = 0.3
+HILL_SHADE = (0.08, 0.17, 0.28, 0.42, 0.6)
+HILL_SHADE_SOFT = 70.0
+HILL_SHADE_DEEP = 0.5
+HILL_TOPS = (0.5, 0.68)
+HILL_TOP = (172, 172, 98)
+HILL_TURF = 0.34
+HILL_HOLLOW = np.array((0.84, 0.94, 0.82), dtype=np.float32)
 MEADOW_ROCK = ((150, 146, 136), (166, 150, 126), (130, 134, 134))
 MEADOW_SNOW = ((116, 140, 182), (196, 212, 232), (253, 252, 248))
 MEADOW_SNOW_SHADOW = (0.6, 0.66, 0.78)
@@ -331,10 +347,20 @@ FLOOR_FRAY = 0.55
 FLOOR_FRAY_SIZE = 0.05
 FLOOR_GAIN = 7.0
 FLOOR_COVER = 0.74
-# How mountainous ground may be before woods give way to the mountain's own bare slopes, and how
-# far below that a bound on it (Elevation.most) must stay to show none of the woods are bare.
-BARE_ABOVE = 0.3
-BARE_MARGIN = 1e-4
+# Up the mountains the floor thins out and gives way to bare slopes and rock, which the last trees
+# stand right on: from the first to the second of these heights in metres above the valley.
+FLOOR_CLIMBS = (150.0, 280.0)
+# The edge of the woods wanders off the sides of the hexes: woods cover a point where the share of
+# them round it (AROUND) is over half, give or take EDGE_WANDERS by noise over each of these sizes
+# in cells, so it runs out into the open in tongues and back in bays.
+EDGE_WANDERS = ((1.15, 0.85, 60), (0.45, 0.5, 61), (0.15, 0.22, 62))
+# Woods climb the slopes of mountains up to the treeline: where the ground rises TREELINE_AT metres
+# above its valley, give or take TREELINE_WANDERS metres by noise over each of these sizes in
+# cells, so they run up the valleys in tongues and leave the ridges bare. A mountain's cell (SLOPES)
+# has as much woods as the cells round it.
+TREELINE_AT = 300.0
+TREELINE_WANDERS = ((1.3, 660.0, 76), (0.4, 260.0, 77), (0.1, 140.0, 78))
+SLOPES = (Biome.MOUNTAIN, Biome.SNOW)
 CLEARING = -4.0
 # Logging camps and trappers' camps stand in the woods: their cells keep their trees round a
 # clearing felled for the camp, an oval MILL_CLEARING of its yard's reach across and CLEARING_DEPTH

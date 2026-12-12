@@ -7,6 +7,7 @@ and coloured by railroads.ui.pixel.relief. Textures come from noise over the map
 each pixel's place, so chunks meet without seams and look the same each time they are drawn."""
 
 import math
+from dataclasses import replace
 
 import numpy as np
 import numpy.typing as npt
@@ -33,8 +34,6 @@ from railroads.ui.pixel.ground_palette import (
     BADLANDS_GRASS,
     BADLANDS_SAGE,
     BANK_SHADE,
-    BARE_ABOVE,
-    BARE_MARGIN,
     BAYER,
     BEACH,
     BESIDE,
@@ -52,6 +51,7 @@ from railroads.ui.pixel.ground_palette import (
     DESERT_GRAVEL,
     DESERT_SAND,
     DRIER_PLAINS,
+    EDGE_WANDERS,
     FELLED_BRACKEN,
     FELLED_EARTH,
     FELLED_EDGE,
@@ -60,6 +60,7 @@ from railroads.ui.pixel.ground_palette import (
     FELLED_MOSS,
     FELLED_PATCH,
     FIELD_KINDS,
+    FLOOR_CLIMBS,
     FLOOR_COVER,
     FLOOR_FRAY,
     FLOOR_FRAY_SIZE,
@@ -122,6 +123,7 @@ from railroads.ui.pixel.ground_palette import (
     SHORE_MIX,
     SHORE_WATER,
     SLOPE_LIGHT,
+    SLOPES,
     SPARKLE,
     SPARKLE_FACING,
     SPARKLE_MIX,
@@ -132,6 +134,8 @@ from railroads.ui.pixel.ground_palette import (
     TAIGA_LICHEN,
     TAIGA_MOSS,
     TAIGA_NEEDLES,
+    TREELINE_AT,
+    TREELINE_WANDERS,
     TUNDRA_HEATH,
     TUNDRA_LICHEN,
     TUNDRA_MOSS,
@@ -160,6 +164,7 @@ from railroads.ui.pixel.relief import (
     Blend,
     Elevation,
     Raised,
+    lighting,
     mountain_cover,
     sample,
     smooth,
@@ -277,10 +282,18 @@ class Ground:
             if cells:
                 rows, cols = np.array(cells, dtype=np.int64).T
                 mask[rows, cols] = True
-        # Each cell's say in whether woods cover a point near it: 1 for woods and logging camps,
-        # 0 for open land, and CLEARING where anything else is built, so the woods give it room.
+        # Each cell's say in whether woods cover a point near it: 1 for woods and logging camps, the
+        # share of woods round it for mountains, 0 for open land, and CLEARING where anything else
+        # is built, so the woods give it room; and the biome whose woods they are.
         woods = np.isin(self._biomes, WOODS) | woodland
-        self._woods = np.where(built, CLEARING, woods).astype(np.float32)
+        slopes = self._land & np.isin(self._biomes, SLOPES) & ~woods
+        around = woods.ravel()[self._round]
+        say = np.where(slopes, around.mean(axis=0), woods)
+        self._woods = np.where(built, CLEARING, say).astype(np.float32)
+        self._woods_of = self._biomes.copy()
+        for biome in WOODS:
+            of = (self._biomes == biome).ravel()[self._round].sum(axis=0)
+            self._woods_of[slopes & (2 * of >= around.sum(axis=0)) & (of > 0)] = biome
         yield
         roads = town_roads(self.constructions, self._kept_roads)
         yield
@@ -385,7 +398,10 @@ class Ground:
             _sign_deposits(rgb, self.tile_map.deposits[r, c], left, top, wet)
         alpha = inside.astype(np.float32)
         if raised is not None:
-            self.elevation.colour(rgb, raised.top(rows), x, y, rocky)
+            over = raised.top(rows)
+            # Water lies level whatever hills stand round it.
+            over = replace(over, hills=np.where(wet, np.float32(0), over.hills))
+            self.elevation.colour(rgb, over, x, y, rocky)
         return np.clip(rgb, 0, 255) * alpha[..., None], alpha
 
     def _draw_streams(
@@ -864,13 +880,15 @@ class Ground:
         k: int,
         shown: BoolArray | None = None,
         points: Lattice | None = None,
+        slope: tuple[Floats, Floats] | None = None,
     ) -> None:
         """Paints the floor of the woods, which shows between the trees standing on it
         (railroads.ui.pixel.woods), over a picture of the ground from (`left`, `top`), `k` pixels
         to an art pixel, RGB from 0 to 1 multiplied by its alpha, where the picture shows the
         map, as `fields` says: dark under the trees, littered with leaves, needles in the taiga
-        and wet in the jungle, and frayed into the ground at the woods' edge. `points` may hold
-        the plane points and cells of the art pixels already."""
+        and wet in the jungle, and frayed into the ground at the woods' edge. On raised ground
+        `slope` (floor_on) lights it and bares the slopes. `points` may hold the plane points and
+        cells of the art pixels already."""
         rows, cols = canvas.shape[0] // k, canvas.shape[1] // k
         block = (left - 2, top - 2, cols + 4, rows + 4)
         points = _lattice(points, self.projection, self.tile_map.grid, block)
@@ -897,6 +915,9 @@ class Ground:
         )
         litter = noise(fx, fy, LITTER_SIZE, 73) * 0.6 + noise(fx, fy, LITTER_SIZE / 3, 75) * 0.4
         floor = floor * (1 + LITTER * (litter - 0.5))[:, None]
+        if slope is not None:
+            lit, lies = (values[down // k, across // k] for values in slope)
+            floor, cover = floor * lit[:, None], cover * lies
         under = canvas[down, across]
         under[:, :3] = under[:, :3] * (1 - cover)[:, None] + floor / 255 * cover[:, None]
         under[:, 3] = under[:, 3] * (1 - cover) + cover
@@ -912,6 +933,29 @@ class Ground:
         if not inside.any():
             return inside
         return inside & self._wooded(px, py, x, y, r, c)
+
+    def trees_at(self, px: IntArray, py: IntArray) -> tuple[Floats, Floats, IntArray, Floats]:
+        """For trees of the woods on these art pixels: their plane points, the biome whose woods
+        they are of and how far up the mountains they stand (_up_slope)."""
+        x, y = self.projection.to_plane(px + 0.5, py + 0.5)
+        r, c = self.tile_map.grid.cell_on_map(x, y)
+        if len(px) and self.elevation.most(*_box_of(px, py))[0] > 0:
+            up = self._up_slope(x, y)
+        else:
+            up = np.zeros(len(px), dtype=np.float32)
+        return x.astype(np.float32), y.astype(np.float32), self._woods_of[r, c], up
+
+    def off_roads(self, px: IntArray, py: IntArray, room: float) -> BoolArray:
+        """Which of these art pixels lie `room` cells clear of every town road."""
+        clear = np.ones(len(px), dtype=bool)
+        if not len(px):
+            return clear
+        left, top, width, rows = _box_of(px, py)
+        roads = near_roads(self.road_table, self._road_boxes, (left, top), (width, rows))
+        if not len(roads):
+            return clear
+        x, y = self.projection.to_plane(px + 0.5, py + 0.5)
+        return nearest_roads(x, y, roads, WIDEST + room)[0] > WIDEST + room
 
     def open_at(self, px: FloatArray, py: FloatArray, room: float, banks: float) -> BoolArray:
         """Which of these art pixels lie on open land of the map, where nothing is built, no
@@ -955,9 +999,25 @@ class Ground:
         woods = self._forested(x, y, r, c)
         if woods.any():
             woods &= ~self._felled(px, py)
-        if woods.any() and self.elevation.most(*_box_of(px, py))[0] >= BARE_ABOVE - BARE_MARGIN:
-            woods[woods] = self.elevation.mountainous(x[woods], y[woods]) < BARE_ABOVE
+        if woods.any() and self.elevation.most(*_box_of(px, py))[0] > 0:
+            woods[woods] = self._up_slope(x[woods], y[woods]) < 1
         return woods
+
+    def _up_slope(self, x: FloatArray, y: FloatArray) -> Floats:
+        """How far up the mountains plane points lie: 0 off them, rising to 1 at the treeline."""
+        m, _ = self.elevation.shares(x, y)
+        up = np.zeros(np.shape(x), dtype=np.float32)
+        on = m > 0
+        if on.any():
+            x, y = np.asarray(x)[on], np.asarray(y)[on]
+            fx, fy = x.astype(np.float32), y.astype(np.float32)
+            line = TREELINE_AT + sum(
+                far * (noise(fx, fy, size, seed) - 0.5) for size, far, seed in TREELINE_WANDERS
+            )
+            # Hills at a mountain's foot rise too, but keep their trees.
+            rise = self.elevation.rise(x, y)[0]
+            up[on] = rise * np.clip(m[on] * 3, 0, 1) / np.maximum(line, 1)
+        return up
 
     def _felled(self, px: IntArray, py: IntArray) -> BoolArray:
         """Which of these art pixels lie in the clearing round a logging camp, an oval winding in
@@ -1009,8 +1069,10 @@ class Ground:
         frayed = land & (share > 0) & (share < 1)
         if frayed.any():
             fx, fy = x[frayed].astype(np.float32), y[frayed].astype(np.float32)
-            edge = noise(fx, fy, 0.55, 61) * 0.55 + noise(fx, fy, 0.16, 62) * 0.3
-            woods[frayed] = share[frayed] + (edge - 0.42) * 0.9 > 0.5
+            edge = sum(
+                deep * (noise(fx, fy, size, seed) - 0.5) for size, deep, seed in EDGE_WANDERS
+            )
+            woods[frayed] = share[frayed] + edge > 0.5
         return woods
 
     def _unsure_woods(self, r: IntArray, c: IntArray) -> BoolArray:
@@ -1471,6 +1533,15 @@ def _near(
     for down, across in shifts:
         near |= mask[apron - down : apron - down + rows, apron - across : apron - across + CHUNK]
     return near
+
+
+def floor_on(raised: Raised) -> tuple[Floats, Floats]:
+    """How the slope of each pixel of raised ground lights the woods' floor lying on it, and how
+    much of the floor lies there: none up where the mountains are bare (FLOOR_CLIMBS)."""
+    low, high = FLOOR_CLIMBS
+    climbed = raised.rise * np.clip(raised.mountains * 3, 0, 1)
+    up = np.clip((climbed - low) / (high - low), 0, 1)
+    return lighting(raised), (1 - up * up * (3 - 2 * up)).astype(np.float32)
 
 
 def _lattice(

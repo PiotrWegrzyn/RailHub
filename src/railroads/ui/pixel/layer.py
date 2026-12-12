@@ -10,7 +10,8 @@ Where the ground shader runs, the graphics card makes every chunk's texture itse
 it shows on screen (railroads.ui.pixel.stand_shader): what lies on the ground, the shade of
 trees, fields, yards and woods, and everything standing on it and the track, so a sprite pixel
 is a screen pixel at every zoom. Only the track is laid out away from the frames, as triangles; a
-chunk with no track near is made as soon as it shows.
+chunk with no track near is made as soon as it shows. What stands in a chunk, thousands of trees in
+the woods, is worked out a few milliseconds of every frame, while the map moves ahead of the view.
 
 Chunks where hills or mountains rise show first as they are quickly drawn, over the ground the
 graphics card raises where it can, then are drawn again whole with the heights, lift and colours of
@@ -33,6 +34,7 @@ Up close a chunk's texture is so big (151 MB at the closest zoom) that the few o
 take more than the graphics card is given for them, so there it is cut into PARTS x PARTS parts,
 and only those on screen and around it are made and kept, each let go of on its own."""
 
+import math
 import time
 from collections import OrderedDict
 from functools import cache
@@ -51,11 +53,16 @@ from railroads.ui.pixel.sheet import FINE, drawn_densities
 from railroads.ui.pixel.stand_shader import Box, sheet_for
 from railroads.ui.pixel.track_art import no_track
 from railroads.ui.pixel.web_painter import WorkerPainter, page_workers
-from railroads.ui.pixel.world import CLOSE, PixelWorld
+from railroads.ui.pixel.world import CLOSE, STOOD_KEPT, PixelWorld
 from railroads.ui.workers import threads_start
 
 # Time a frame may spend turning drawn chunks into textures; at least one is always made.
 UPLOAD_BUDGET_S = 0.006
+# Time a frame may spend working out what stands in the chunks once the view has jumped, more than
+# half of its chunks missing, which fills sooner that way; and how long after the view moved what
+# stands in the chunks round it, the next to show, is worked out on frames with time to spare.
+JUMP_BUDGET_S = 0.04
+AHEAD_S = 1.0
 # Most chunks drawn while a game loads, enough to fill a large window.
 PREPARED_CHUNKS = 48
 # How long the view must stand still before chunks are drawn on frames, where they wait for it.
@@ -200,6 +207,9 @@ class PixelLayer:
         self._rises: dict[ChunkKey, bool] = {}
         self._view: tuple | None = None
         self._still_since = 0.0
+        # Where the map was last looked at from and when that last moved.
+        self._looked: tuple[float, float, float] | None = None
+        self._moved_at = -math.inf
         # Whether the graphics card draws and raises the ground beneath, so chunks are drawn
         # without theirs.
         self.over_ground = False
@@ -300,6 +310,9 @@ class PixelLayer:
         uploaded = False
         complete = True
         shown: set[int] = set()
+        missing = sum((*chunk, scale) not in self._textures for chunk in placement.chunks)
+        jumped = 2 * missing > len(placement.chunks)
+        until = now + (JUMP_BUDGET_S if jumped else UPLOAD_BUDGET_S)
         for chunk in middle_out(placement, center):
             key = (*chunk, scale)
             rect = placement.screen_rect(chunk)
@@ -312,7 +325,7 @@ class PixelLayer:
                 late = uploaded and time.perf_counter() - now > UPLOAD_BUDGET_S
                 if drawn not in kept:
                     self._ask(drawn, now)
-                if drawn in kept and not late and not self._unpacked(chunk, scale, now):
+                if drawn in kept and not late and not self._worked_out(chunk, scale, until):
                     uploaded = late = True
                 if drawn in kept and not late:
                     texture = self._upload(chunk, scale, fine, wanted)
@@ -332,16 +345,40 @@ class PixelLayer:
                 self._textures.move_to_end(key)
                 show(draw_list, texture, rect, clip, shown)
         self._let_go(shown)
+        looked = camera.center_x, camera.center_y, camera.pixel_scale
+        if looked != self._looked:
+            self._looked, self._moved_at = looked, now
+        if complete and not uploaded and self.stand is not None and now - self._moved_at < AHEAD_S:
+            self._look_ahead(camera, center, clip, until)
         if not self._painter.threaded and not waiting:
             self._painter.work_once(now)
         return complete and not self._painter.waiting()
 
-    def _unpacked(self, chunk: ChunkKey, scale: int, now: float) -> bool:
-        """Whether the sprites a chunk's texture is made from are all unpacked, unpacking some
-        while the frame, begun at `now`, has not spent UPLOAD_BUDGET_S."""
-        if self.stand is None or self.unpack is None:
+    def _worked_out(self, chunk: ChunkKey, scale: int, until: float) -> bool:
+        """Whether all that a chunk's texture is made from is there, what stands in it and its
+        sprites unpacked, working out some of it while time.perf_counter() is before `until`."""
+        if self.stand is None:
             return True
-        return self.unpack(chunk, scale, self.world.scenery_in(*chunk), now + UPLOAD_BUDGET_S)
+        if not self.world.scenery_ready(chunk, until):
+            return False
+        return self.unpack is None or self.unpack(
+            chunk, scale, self.world.scenery_in(*chunk), until
+        )
+
+    def _look_ahead(
+        self, camera: IsoCamera, center: Vec2, clip: tuple[Vec2, Vec2], until: float
+    ) -> None:
+        """Works out what stands in the chunks round the view while time.perf_counter() is before
+        `until`, so that as the map moves they are made as soon as they show."""
+        (left, top), (right, bottom) = clip
+        ahead = CHUNK * camera.pixel_scale
+        wider = (left - ahead, top - ahead), (right + ahead, bottom + ahead)
+        chunks = self._placement(camera, center, wider).chunks
+        if len(chunks) > STOOD_KEPT:
+            return
+        for chunk in chunks:
+            if time.perf_counter() >= until or not self.world.scenery_ready(chunk, until):
+                return
 
     def _let_go(self, shown: set[int]) -> None:
         """Lets go of the textures, and parts of them, shown longest ago while they take more

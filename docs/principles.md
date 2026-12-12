@@ -474,7 +474,19 @@ The ideas every change to the game should follow.
 - The roads of a town are laid stone by stone, as sharp as its buildings: setts in courses across
   them between kerbs. Where a minor river runs under one, it crosses on a low stone bridge.
 - A forest is made of model trees, each standing on its own spot like a building and as sharp:
-  broadleaved ones, spruces, palms in the jungle. Trees standing alone are the same ones.
+  broadleaved ones, spruces, palms in the jungle. Trees standing alone are the same ones. They are
+  measured by the houses, as the trees of the parks are: a broadleaved tree stands as high as a
+  house, a spruce a third higher. They stand close, crown to crown, with only a glade here and
+  there.
+- The edge of a forest wanders: it follows neither the sides of the hexes nor the foot of a
+  mountain. Here woods climb right up to the rock, there they leave a wide meadow below it; up
+  the slopes they are spruces, thinner and smaller towards the treeline.
+- Hills are real hills, never light on flat ground, but low and gentle: each stands by itself with
+  a rounded top of its own, the highest half as high again as a house, one side bright in the low
+  sun and the other in shade. Their tops are bare, short pale turf, and bushes and small trees
+  grow in the lush hollows between them; in the desert they are big dunes, and under woods they
+  show in the trees. Towns, farms, track and rivers lie level in the valleys. The plain stays calm
+  beside them.
 - Open grassland is a wild meadow, as on a layout: short and long grass in softer and lusher
   patches over low rolling ground, drifts of flowers, and bushes of hawthorn, hazel and
   blackthorn, models like the trees, gathered in thickets. Above the trees mountains are bare rock

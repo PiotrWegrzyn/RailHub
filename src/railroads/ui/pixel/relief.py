@@ -27,7 +27,7 @@ from railroads.sim.grids import FloatArray
 from railroads.sim.tilemap import Relief, Terrain, TileMap
 from railroads.ui.iso_camera import TILT
 from railroads.ui.pixel.lattice import Lattice
-from railroads.ui.pixel.noise import Floats, noise, ridged
+from railroads.ui.pixel.noise import Floats, noise, ridged, table_hash
 from railroads.ui.pixel.projection import PixelProjection
 
 # Heights are kept on a raster this many steps per cell, smoothed over SMOOTHING steps, and the
@@ -47,7 +47,39 @@ LIFTS_KEPT = 1 << 17
 # more along the ridges; hills roll up to HILL_ROLL.
 MOUNTAIN_FLOOR = 200.0
 MOUNTAIN_RIDGES = 1700.0
-HILL_ROLL = 140.0
+HILL_ROLL = 300.0
+# Hills stand one by one over level valleys (_downs): one to a square so many cells a side, how far
+# off its middle its top may lie, as a share of the square; how high, how broad, in cells, and how
+# many times longer than wide the least and the most of them are; by how many cells their outline
+# wanders over each size in cells, with a seed; how broad the spurs down their sides are, with how
+# much those add to them; and over how many cells a run of high hills turns to low ones, which are
+# how high. A hill narrower than DOWN_FULL cells from its ridge to its foot is as much lower.
+DOWN_GAP = 0.95
+DOWN_STRAY = 0.9
+DOWN_HIGH = (0.5, 1.0)
+DOWN_BROAD = (0.58, 1.0)
+DOWN_LONG = (1.0, 1.8)
+DOWN_FULL = 0.55
+DOWN_WANDERS = ((1.1, 0.55, 21), (0.38, 0.2, 31))
+DOWN_SPURS = (0.36, 0.75)
+DOWN_RUNS = (2.6, 0.72)
+# Where the ground lies level among the hills: under towns, farms, track, rivers and water, out to
+# the edge of their cells and sloping up into the hills from there, by LEVEL_GAIN of how much of the
+# ground LEVEL_SMOOTHING steps round is such cells.
+LEVEL_SMOOTHING = 2
+LEVEL_GAIN = 4.0
+# How many steps from the middle of a cell its level ground reaches, and up to how many cells that
+# changed have the ground round them levelled one by one rather than the whole map's.
+LEVEL_REACH = math.ceil(STEPS / math.sqrt(3)) + 2 * LEVEL_SMOOTHING + 1
+LEVELLED_ALONE = 64
+# How much the slope of mountains and of hills, which are far lower, counts in their light.
+SLOPE_GAIN, HILL_GAIN = 1.3, 3.6
+# Trees and bushes read how the land lies round them from a coarse picture of it (Elevation.lie), at
+# points LIE_APART art pixels apart across and down the picture, which is as far on the ground both
+# ways; a slope before one of them hides its foot where it rises over it within HIDDEN_WITHIN art
+# pixels down the picture.
+LIE_APART = (4, 2)
+HIDDEN_WITHIN = 16
 # How mountainous ground is from its share of mountain cells round it: that share times the gain
 # less where it starts, or more where the peak of a single mountain cell stands.
 MOUNTAIN_GAIN = 2.4
@@ -181,6 +213,10 @@ class Heights:
     metres_per_unit: float
 
 
+# A part of the rasters: its rows and columns of steps.
+type Box = tuple[slice, slice]
+
+
 @dataclass(frozen=True)
 class Raised:
     """The raised ground over a block of art pixels: how far each is lifted, how high it rises
@@ -200,11 +236,58 @@ class Raised:
         return Raised(*(getattr(self, name)[:rows] for name in self.__dataclass_fields__))
 
 
+@dataclass(frozen=True)
+class Lie:
+    """How the land lies over a part of the picture, at points LIE_APART art pixels apart from
+    (`left`, `top`), `across` of them in a row, row by row: how many art pixels it is lifted, how
+    hilly it is, how high up the highest hill each lies (0 in the valleys, 1 on its top), how much
+    light its slope catches (LIGHT[2] on flat ground) and whether it shows or a slope before it
+    hides it."""
+
+    left: int
+    top: int
+    across: int
+    lift: Floats
+    hills: Floats
+    high: Floats
+    shade: Floats
+    shown: npt.NDArray[np.bool_]
+
+    def nearest(self, px: FloatArray, py: FloatArray) -> npt.NDArray[np.int64]:
+        """Which of the points lies nearest each of these spots in the picture."""
+        cols = np.rint((px - self.left) / LIE_APART[0]).astype(np.int64)
+        return np.rint((py - self.top) / LIE_APART[1]).astype(np.int64) * self.across + cols
+
+    def lifted(self, px: FloatArray, py: FloatArray) -> FloatArray:
+        """How many art pixels the ground is lifted at each of these spots in the picture, blended
+        from the points round it."""
+        u, v = (px - self.left) / LIE_APART[0], (py - self.top) / LIE_APART[1]
+        col, row = np.floor(u).astype(np.int64), np.floor(v).astype(np.int64)
+        u, v = u - col, v - row
+        at = row * self.across + col
+        above = self.lift[at] * (1 - u) + self.lift[at + 1] * u
+        at += self.across
+        return above * (1 - v) + (self.lift[at] * (1 - u) + self.lift[at + 1] * u) * v
+
+
+def _beside(cells: npt.NDArray[np.bool_]) -> npt.NDArray[np.bool_]:
+    """The marked cells and all beside them, in a frame of one cell off the map."""
+    rows, cols = cells.shape
+    found = np.zeros((rows + 2, cols + 2), dtype=np.bool_)
+    for row in range(3):
+        for col in range(3):
+            found[row : row + rows, col : col + cols] |= cells
+    return found
+
+
 def lighting(raised: Raised) -> Floats:
     """How much brighter or darker each pixel of raised ground is for the way its slope faces
-    the light, as a factor: 1 on flat ground."""
+    the light, as a factor: 1 on flat ground. Hills are low, so their slopes count HILL_GAIN as
+    much, against SLOPE_GAIN for mountains."""
     m, h, s = raised.mountains, raised.hills, raised.shade
-    lit = np.clip(1 + 1.3 * (s - np.float32(LIGHT[2])), 0.55, 1.3)
+    hilly = np.clip(h * 2, 0, 1) * np.clip(1 - m * 4, 0, 1)
+    gain = np.float32(SLOPE_GAIN) + np.float32(HILL_GAIN - SLOPE_GAIN) * hilly
+    lit = np.clip(1 + gain * (s - np.float32(LIGHT[2])), 0.55, 1.3)
     return 1 + (lit - 1) * np.clip((m + h) * 4, 0, 1)
 
 
@@ -224,11 +307,34 @@ class Elevation:
         mountains = (land & (relief == Relief.MOUNTAINS)).astype(np.float32)
         self._mountains = smooth(mountains, SMOOTHING).astype(np.float32)
         self._peaks = smooth(mountains, PEAK_SMOOTHING).astype(np.float32)
-        self._hills = smooth((land & (relief == Relief.HILLS)).astype(np.float32), 3)
-        self._hills = self._hills.astype(np.float32)
+        # How hilly each step is before anything levels it, and the cells always level: water and
+        # those a minor river runs through.
+        hills = smooth((land & (relief == Relief.HILLS)).astype(np.float32), 3)
+        self._hills_bare = hills.astype(np.float32)
+        self._step_cells = rows, cols
+        # The cells by the hills, the only ones whose level ground changes any.
+        hilly = np.zeros(grid.shape, dtype=np.bool_)
+        hilly[rows[hills > 0], cols[hills > 0]] = True
+        self._by_hills = _beside(hilly)[1:-1, 1:-1]
+        self._always_level = self._by_hills & (
+            (tile_map.terrain != Terrain.LAND) | (tile_map.stream != 0)
+        )
+        self._levelled = self._always_level
+        self._hills = self._levelled_hills(slice(0, rows.shape[0]), slice(0, rows.shape[1]))
+        # The parts of the rasters levelled since `grades` last counted anything else, each with
+        # how many it counted then.
+        self._settled: list[tuple[int, Box]] = []
+        self._relaid = 0
         self._metres_per_pixel = grid.km_per_cell * 1000 / float(np.hypot(*projection.matrix[:, 0]))
         self._metres_per_unit = grid.km_per_cell * 1000
+        # How far hills are lifted at the most, where three of the highest run into one.
+        above = np.maximum(self._base - self._valley, 0)[self._hills_bare > 0].max(initial=0)
+        highest = np.float32(above / 2 + HILL_ROLL * math.cbrt(3) * DOWN_HIGH[1])
+        self._hills_lift = min(math.ceil(float(self.to_lift(highest))) + 1, MOST_LIFT)
         self._lifts: dict[tuple[float, float], float] = {}
+        # The last lie of the land worked out, with the part of the picture it is of and `grades`
+        # then: trees and bushes ask for it, and for parts of it, one after the other.
+        self._lay: tuple[tuple[int, int, int, int, int], Lie | None] | None = None
         # How fully the ground at each step is graded into a bed for track, and the bed's rise
         # there times that share (`grade`), or None where no track is.
         self._bed: tuple[Floats, Floats] | None = None
@@ -253,6 +359,66 @@ class Elevation:
             self._metres_per_pixel,
             self._metres_per_unit,
         )
+
+    def _levelled_hills(self, rows: slice, cols: slice) -> Floats:
+        """How hilly the steps of a part of the rasters are once the ground of the levelled cells
+        lies level among the hills round them."""
+        reach = 2 * LEVEL_SMOOTHING
+        top, left = max(rows.start - reach, 0), max(cols.start - reach, 0)
+        round_it = slice(top, rows.stop + reach), slice(left, cols.stop + reach)
+        step_rows, step_cols = self._step_cells
+        levelled = self._levelled[step_rows[round_it], step_cols[round_it]]
+        share = smooth(levelled.astype(np.float32), LEVEL_SMOOTHING)
+        share = share[rows.start - top : rows.stop - top, cols.start - left : cols.stop - left]
+        level = np.clip(share * LEVEL_GAIN, 0, 1)
+        return (self._hills_bare[rows, cols] * (1 - level)).astype(np.float32)
+
+    def settle(self, cells: npt.NDArray[np.bool_]) -> bool:
+        """Lays the ground level under every marked cell, one with a building, track or a station
+        in it, as rivers and water always lie; returns whether that changed any hill."""
+        cells = (cells & self._by_hills) | self._always_level
+        changed = np.argwhere(cells != self._levelled)
+        if not len(changed):
+            return False
+        self._levelled = cells
+        height, width = self._hills.shape
+        self._lifts.clear()
+        if len(changed) > LEVELLED_ALONE:
+            self._hills = self._levelled_hills(slice(0, height), slice(0, width))
+            self._relay()
+            return True
+        hills = self._hills.copy()
+        boxes = []
+        for row, col in changed.tolist():
+            x, y = (int(float(v) * STEPS) for v in self._grid.center(row, col))
+            box = (
+                slice(max(y - LEVEL_REACH, 0), min(y + LEVEL_REACH + 1, height)),
+                slice(max(x - LEVEL_REACH, 0), min(x + LEVEL_REACH + 1, width)),
+            )
+            hills[box] = self._levelled_hills(*box)
+            boxes.append(box)
+        self._hills = hills
+        self.grades += 1
+        self._settled += [(self.grades, box) for box in boxes]
+        return True
+
+    def _relay(self) -> None:
+        """Counts a change of the ground that may reach anywhere on the map."""
+        self.grades += 1
+        self._relaid = self.grades
+        self._settled.clear()
+
+    def settled_since(self, grades: int) -> list[Box] | None:
+        """The parts of the rasters where the ground was levelled, all that changed in it since
+        `grades` counted this many, or None where more than that did."""
+        if grades < self._relaid:
+            return None
+        return [box for at, box in self._settled if at > grades]
+
+    @property
+    def hills(self) -> Floats:
+        """How hilly the ground is at each step, level where something stands on it (settle)."""
+        return self._hills
 
     @property
     def terraces(self) -> Floats:
@@ -281,15 +447,9 @@ class Elevation:
             return False
         self._terraces = terraces
         self._any_terrace = bool((terraces >= 0).any())
-        self._near_terrace = np.zeros((self._grid.rows + 2, self._grid.cols + 2), dtype=np.bool_)
-        for row in range(3):
-            for col in range(3):
-                beside = self._near_terrace[
-                    row : row + self._grid.rows, col : col + self._grid.cols
-                ]
-                beside |= terraces >= 0
+        self._near_terrace = _beside(terraces >= 0)
         self._lifts.clear()
-        self.grades += 1
+        self._relay()
         return True
 
     def terraced(self, x: FloatArray, y: FloatArray) -> tuple[Floats, Floats]:
@@ -353,6 +513,46 @@ class Elevation:
         """How mountainous the ground is at plane points, from 0 to 1, as `shares` says."""
         return self._mountainous(Blend.at(self._mountains.shape, x * STEPS, y * STEPS))
 
+    def lie(self, left: int, top: int, width: int, rows: int) -> Lie | None:
+        """How the land lies over `width` by `rows` art pixels from (`left`, `top`), for what stands
+        on it to read; None where nothing there rises. Its points are the same ones whichever part
+        of the picture is asked for, so what stands by the edge of a chunk stands alike in the next."""
+        if self._lay is not None:
+            (x0, y0, x1, y1, grades), lie = self._lay
+            inside = x0 <= left and y0 <= top and left + width <= x1 and top + rows <= y1
+            if inside and grades == self.grades:
+                return lie
+        lie = self._lie(left, top, width, rows)
+        self._lay = (left, top, left + width, top + rows, self.grades), lie
+        return lie
+
+    def _lie(self, left: int, top: int, width: int, rows: int) -> Lie | None:
+        if not self.may_rise(left, top, width, rows + HIDDEN_WITHIN):
+            return None
+        aside, down = LIE_APART
+        first_col, first_row = left // aside, top // down
+        cols = (left + width) // aside + 2 - first_col
+        wanted = (top + rows) // down + 2 - first_row
+        below = HIDDEN_WITHIN // down
+        py, px = np.mgrid[0 : wanted + below, 0:cols]
+        x, y = self.projection.to_plane((first_col + px) * aside, (first_row + py) * down)
+        at = Blend.at(self._base.shape, x * STEPS, y * STEPS)
+        base, valley = at.read(self._base), at.read(self._valley)
+        rise, _, hills = self._rise(x, y, at, valley)
+        shade, _ = self._light(valley.astype(np.float32) + rise, (1 / down, 1 / aside))
+        lift = self.to_lift(rise)
+        shown = np.ones((wanted, cols), dtype=np.bool_)
+        for row in range(1, below + 1):
+            shown &= lift[row : row + wanted] - row * down <= lift[:wanted] + 0.5
+        high = rise - hills * np.maximum(base - valley, 0) / 2
+        high = np.clip(high / HILL_ROLL, 0, 1).astype(np.float32)
+        return Lie(
+            first_col * aside,
+            first_row * down,
+            cols,
+            *(part[:wanted].ravel() for part in (lift, hills, high, shade, shown)),
+        )
+
     def _mountainous(self, at: Blend) -> Floats:
         m = np.clip(at.read(self._mountains) * MOUNTAIN_GAIN - MOUNTAIN_FROM, 0, 1)
         peak = np.clip(at.read(self._peaks) * PEAK_GAIN - PEAK_FROM, 0, 1)
@@ -377,6 +577,13 @@ class Elevation:
         mountains = float(self._mountains[steps].max()) * MOUNTAIN_GAIN - MOUNTAIN_FROM
         peaks = float(self._peaks[steps].max()) * PEAK_GAIN - PEAK_FROM
         return max(mountains, peaks) + BOUND_MARGIN, float(self._hills[steps].max())
+
+    def most_lift(self, left: float, top: float, width: float, rows: float) -> int:
+        """How many art pixels the ground over these art pixels may be lifted at the most."""
+        mountains, hills = self.most(left, top, width, rows)
+        if mountains > 0:
+            return MOST_LIFT
+        return self._hills_lift if hills > 0 else 0
 
     def may_rise(self, left: float, top: float, width: float, rows: float) -> bool:
         """Whether any ground over these art pixels may rise, by `most`: False only where none
@@ -405,10 +612,10 @@ class Elevation:
     @cached_property
     def _rising_steps(self) -> npt.NDArray[np.int32]:
         """How many steps of the rasters before each row and column hold ground that `may_rise`
-        counts as rising."""
+        counts as rising, level ones among hills too."""
         mountains = self._mountains.astype(np.float64) * MOUNTAIN_GAIN - MOUNTAIN_FROM
         peaks = self._peaks.astype(np.float64) * PEAK_GAIN - PEAK_FROM
-        rising = (np.maximum(mountains, peaks) + BOUND_MARGIN > 0) | (self._hills > 0)
+        rising = (np.maximum(mountains, peaks) + BOUND_MARGIN > 0) | (self._hills_bare > 0)
         height, width = rising.shape
         sums = np.zeros((height + 1, width + 1), dtype=np.int32)
         sums[1:, 1:] = rising.cumsum(axis=0, dtype=np.int32).cumsum(axis=1, dtype=np.int32)
@@ -459,9 +666,7 @@ class Elevation:
             rolls = rh * (1 - rm) * HILL_ROLL
             rolling = rolls != 0
             if rolling.any():
-                fx, fy = rx[rolling].astype(np.float32), ry[rolling].astype(np.float32)
-                ground = 0.6 * noise(fx, fy, 0.9, 4) + 0.4 * noise(fx, fy, 0.35, 5)
-                lifted[rolling] += rolls[rolling] * ground
+                lifted[rolling] += rolls[rolling] * _downs(rx[rolling], ry[rolling])
             if share is not None:
                 levelled = share[raised]
                 lifted = lifted * (1 - levelled) + level[raised] * levelled
@@ -531,7 +736,7 @@ class Elevation:
         whatever keeps lifts worked out under the old one knows to forget them."""
         self._bed = bed
         self._lifts.clear()
-        self.grades += 1
+        self._relay()
 
     def to_lift(self, rise: Floats) -> Floats:
         """How many art pixels ground that rises so many metres is lifted in the picture."""
@@ -578,23 +783,26 @@ class Elevation:
         if not (m > 0).any() and not (h > 0).any():
             return None
         height = valley.astype(np.float32) + rise
-        shade, steep = self._light(height, k)
+        shade, steep = self._light(height, (k, k))
         return Raised(self.to_lift(rise) * k, rise, m, h, shade, steep, terrace[0])
 
     def rises_in(self, left: int, top: int, width: int, rows: int) -> bool:
-        """Whether any ground over these art pixels rises, from a sample every few pixels."""
-        if not self.may_rise(left, top, width, rows):
+        """Whether any ground over these art pixels rises, or would if nothing stood on it, from a
+        sample every few pixels."""
+        if not self.may_rise_each(np.array([left]), np.array([top]), width, rows)[0]:
             return False
         py, px = np.mgrid[0:rows:4, 0:width:4]
         x, y = self.projection.to_plane(left + px + 0.5, top + py + 0.5)
-        m, h = self.shares(x, y)
-        return bool((m > 0).any() or (h > 0).any())
+        at = Blend.at(self._mountains.shape, x * STEPS, y * STEPS)
+        return bool((self._mountainous(at) > 0).any() or (at.read(self._hills_bare) > 0).any())
 
-    def _light(self, height: Floats, resolution: int = 1) -> tuple[Floats, Floats]:
-        """How much light ground of these heights, `resolution` to an art pixel each way,
-        catches, and how steep it is (0 flat, nearing 1 sheer)."""
+    def _light(
+        self, height: Floats, resolution: tuple[float, float] = (1, 1)
+    ) -> tuple[Floats, Floats]:
+        """How much light ground of these heights, `resolution` of them to an art pixel down and
+        across, catches, and how steep it is (0 flat, nearing 1 sheer)."""
         per_row, per_col = np.gradient(height)
-        per_row, per_col = per_row * resolution, per_col * resolution
+        per_row, per_col = per_row * resolution[0], per_col * resolution[1]
         # A plane step moves the pixel by the projection's columns, so height per plane unit is
         # height per pixel along them.
         m = self.projection.matrix
@@ -754,6 +962,76 @@ def _ridges(x: FloatArray, y: FloatArray) -> FloatArray:
     big = ridged(fx, fy, 2.6, 1)
     ridges = 0.55 * big + 0.28 * big * ridged(fx, fy, 1.0, 2)
     return ridges + 0.12 * ridged(fx, fy, 0.42, 3) + 0.05 * ridged(fx, fy, 0.16, 6)
+
+
+def _downs(x: FloatArray, y: FloatArray) -> Floats:
+    """How high hills stand at plane points, from 0 on the floor of the valleys between them to about
+    1 on the highest. Each is a hill of its own: one to a square DOWN_GAP cells a side, its top
+    somewhere in it, as high as DOWN_HIGH and as broad as DOWN_BROAD tell by chance, longer one way
+    than the other and lying any way round, its outline wandering and spurs running down its sides;
+    hills that meet run into each other over a saddle."""
+    fx, fy = x.astype(np.float32), y.astype(np.float32)
+    total = np.zeros(fx.shape, dtype=np.float32)
+    if not total.size:
+        return total
+    wx, wy = fx, fy
+    for size, far, seed in DOWN_WANDERS:
+        wx = wx + np.float32(far) * (noise(fx, fy, size, seed) - np.float32(0.5))
+        wy = wy + np.float32(far) * (noise(fx, fy, size, seed + 1) - np.float32(0.5))
+    wx, wy = wx.astype(np.float32), wy.astype(np.float32)
+    gx, gy = np.floor(wx / DOWN_GAP).astype(np.int64), np.floor(wy / DOWN_GAP).astype(np.int64)
+    # The hills of all squares in the box round the points and beside it are worked out once, unless
+    # the points lie so far apart that working them out for each point is less.
+    west, north = int(gx.min()) - 1, int(gy.min()) - 1
+    cols, rows = int(gx.max()) + 2 - west, int(gy.max()) + 2 - north
+    boxed = None
+    if cols * rows <= 9 * total.size:
+        boxed = _hills(
+            *(part.ravel() for part in np.mgrid[west : west + cols, north : north + rows])
+        )
+    middle = (gx - west) * rows + gy - north
+    for dx in (-1, 0, 1):
+        for dy in (-1, 0, 1):
+            if boxed is None:
+                hill = _hills(gx + dx, gy + dy)
+            else:
+                square = middle + dx * rows + dy
+                hill = tuple(part[square] for part in boxed)
+            top_x, top_y, across, both, up, high = hill
+            off_x, off_y = wx - top_x, wy - top_y
+            near = 1 - (across * off_x + both * off_y) * off_x - up * off_y * off_y
+            np.maximum(near, 0, out=near)
+            near *= near
+            total += high * near * near * near
+    run = np.clip((noise(fx, fy, DOWN_RUNS[0], 33) - np.float32(0.3)) * np.float32(2.5), 0, 1)
+    high = np.cbrt(total) * (np.float32(DOWN_RUNS[1]) + np.float32(1 - DOWN_RUNS[1]) * run)
+    spurs = (noise(wx, wy, DOWN_SPURS[0], 28) * 2 - 1).astype(np.float32)
+    flank = np.clip(high * 3, 0, 1) * np.clip((1 - high) * 2, 0, 1)
+    return (high * (1 + np.float32(DOWN_SPURS[1]) * flank * (np.float32(0.25) - spurs**2))).astype(
+        np.float32
+    )
+
+
+def _hills(ix: npt.NDArray[np.int64], iy: npt.NDArray[np.int64]) -> tuple[Floats, ...]:
+    """The hill of each of these squares of _downs: where its top lies in the plane; how far down its
+    side a point is, 0 on the top and 1 at its foot, as the parts of how far off the top it lies
+    squared across the plane, across times up it and squared up it; and how high it is, cubed."""
+
+    def one(low: float, most: float, seed: int) -> Floats:
+        return np.float32(low) + np.float32(most - low) * table_hash(ix, iy, seed)
+
+    stray = DOWN_STRAY / 2
+    top_x = (ix + one(0.5 - stray, 0.5 + stray, 25)) * DOWN_GAP
+    top_y = (iy + one(0.5 - stray, 0.5 + stray, 26)) * DOWN_GAP
+    broad, long, turn = one(*DOWN_BROAD, 23), one(*DOWN_LONG, 29), one(0.0, math.pi, 24)
+    c, s = np.cos(turn), np.sin(turn)
+    thin = long * long
+    parts = (c * c + thin * s * s, 2 * c * s * (1 - thin), s * s + thin * c * c)
+    high = one(*DOWN_HIGH, 27) * np.minimum(broad / long / np.float32(DOWN_FULL), 1)
+    return tuple(
+        part.astype(np.float32)
+        for part in (top_x, top_y, *(part / (broad * broad) for part in parts), high**3)
+    )
 
 
 def _steps_read(low: float, high: float, size: int) -> slice:
