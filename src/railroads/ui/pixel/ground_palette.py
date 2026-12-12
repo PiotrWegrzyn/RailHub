@@ -251,6 +251,8 @@ STRIP = 0.62
 # Grassland is drawn as meadow, and so is the ground under mountains, which shows where they rise
 # only a little, and under the temperate woods, which shows in their clearings.
 MEADOWS = (Biome.GRASSLAND, Biome.MOUNTAIN, Biome.FOREST)
+# Cold land is drawn as tundra, and so is the ground at the foot of cold mountains.
+TUNDRAS = (Biome.TUNDRA, Biome.SNOW)
 # The meadows' grass (railroads.ui.pixel.ground_glsl.MEADOW) is MEADOW_GRASS, MEADOW_LUSH in soft
 # lusher patches and MEADOW_DRY in drier ones, lit by low rolling ground: the light warms a colour
 # by MEADOW_LIGHT and the shade cools it by MEADOW_SHADE. Where mountains rise it turns to
@@ -303,6 +305,19 @@ TAIGA_MOSS = (88, 104, 66)
 TAIGA_NEEDLES = (120, 98, 66)
 TAIGA_BERRY = (64, 86, 54)
 TAIGA_LICHEN = (168, 176, 150)
+# The badlands are cracked clay, BADLANDS_CLAY and paler, under BADLANDS_GRASS where dry grass
+# holds, and low buttes BUTTE art pixels high, whose walls show BADLANDS_STRATA, from the foot up.
+BADLANDS_CLAY = ((188, 162, 122), (206, 186, 148))
+BADLANDS_GRASS = (164, 152, 96)
+BUTTE = 3.2
+BADLANDS_STRATA = (
+    (186, 148, 108),
+    (212, 186, 144),
+    (180, 124, 90),
+    (206, 176, 134),
+    (192, 152, 110),
+    (170, 126, 100),
+)
 # Where woods are, model trees stand (railroads.ui.pixel.woods) on a floor of their own
 # (Ground.woods_floor): leaf litter and undergrowth, needles and moss in the taiga and dark and wet
 # in the jungle, blotched lighter and darker by LITTER over about LITTER_SIZE cells. Its edge

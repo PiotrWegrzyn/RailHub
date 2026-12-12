@@ -28,6 +28,8 @@ from railroads.ui.iso_camera import PIXEL_CELL_WIDTH
 from railroads.ui.pixel.ground_palette import (
     APRON,
     AROUND,
+    BADLANDS_CLAY,
+    BADLANDS_GRASS,
     BANK_SHADE,
     BARE_ABOVE,
     BARE_MARGIN,
@@ -131,6 +133,7 @@ from railroads.ui.pixel.ground_palette import (
     TUNDRA_HEATH,
     TUNDRA_LICHEN,
     TUNDRA_MOSS,
+    TUNDRAS,
     UP_LEFT,
     WARP,
     WARP_BROAD,
@@ -318,7 +321,8 @@ class Ground:
         Each pixel is coloured by the one kind of ground it shows: water, the meadows'
         grass (_meadow_colour), the desert's sand (_sand_colour), the jungle's floor
         (_jungle_colour), the savanna's grass (_savanna_colour), the tundra (_tundra_colour),
-        the taiga's floor (_taiga_colour) or the plain ramp of its biome, each worked out only at its own pixels. Where raised ground
+        the taiga's floor (_taiga_colour), the badlands (_badlands_colour) or the plain ramp of
+        its biome, each worked out only at its own pixels. Where raised ground
         takes the mountains' colours fully (relief.mountain_cover), its own colour is not
         worked out at all."""
         a = APRON
@@ -1442,6 +1446,17 @@ def _jungle_colour(x: FloatArray, y: FloatArray) -> FloatArray:
     return (rgb + (earth - rgb) * bare[:, None]).astype(np.float32)
 
 
+def _badlands_colour(x: FloatArray, y: FloatArray) -> FloatArray:
+    """The badlands at these plane points, from 0 to 1, as MEADOW's badlands_colour: clay, paler in
+    patches, with dry grass where it holds."""
+    fx, fy = np.asarray(x, dtype=np.float32), np.asarray(y, dtype=np.float32)
+    clay, paler = BADLANDS_CLAY
+    rgb = np.broadcast_to(np.asarray(clay, np.float32) / 255, (len(fx), 3))
+    rgb = _mixed(rgb, paler, _smoothstep(0.4, 0.65, _fbm(fx, fy, 0.9, 1101)))
+    rgb = _mixed(rgb, BADLANDS_GRASS, 0.8 * _smoothstep(0.46, 0.62, _fbm(fx, fy, 0.6, 1105)))
+    return rgb.astype(np.float32)
+
+
 def _near(
     mask: npt.NDArray[np.bool_], apron: int, rows: int, shifts: list[tuple[int, int]]
 ) -> npt.NDArray[np.bool_]:
@@ -1508,11 +1523,13 @@ _LAID = {
     "savanna": _savanna_colour,
     "tundra": _tundra_colour,
     "taiga": _taiga_colour,
+    "badlands": _badlands_colour,
 }
 _GRASSES = {
     "meadow": _MEADOW,
     "savanna": _biome_table((Biome.SAVANNA,)),
-    "tundra": _biome_table((Biome.TUNDRA,)),
+    "tundra": _biome_table(TUNDRAS),
+    "badlands": _biome_table((Biome.BADLANDS,)),
     "desert": _biome_table((Biome.DESERT,)),
     "taiga": _biome_table((Biome.TAIGA,)),
     "jungle": _biome_table((Biome.JUNGLE,)),
