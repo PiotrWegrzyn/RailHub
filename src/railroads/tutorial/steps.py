@@ -2,42 +2,47 @@
 and says when it is done: from the game itself, or from what the player has open on the screen
 (Seen), which the window tells it every frame. A step with nothing to do is done once read.
 
+A step may take a few clicks; it frames one at a time, the next one to make (Step.spots). What
+the player does counts however they do it.
+
 The player's progress (Tutorial) is kept with the saved game, so a tutorial saved, loaded or
 moved onto a bigger map by land bought goes on where it was."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 
-from railroads.sim.anger import ANGER_SURCHARGE
-from railroads.sim.clock import MONTHS_PER_YEAR
+from railroads.sim.clock import MONTHS_PER_YEAR, SECONDS_PER_MONTH
 from railroads.sim.demolition import DEMOLITION_PER_POINT
 from railroads.sim.finance import TRACK_PRICE
 from railroads.sim.game import Game
-from railroads.sim.goods import FOODS, FREIGHT_SHARE, MIX_MOST, Good
+from railroads.sim.goods import FREIGHT_SHARE, MIX_MOST, TRAVELLERS, Good, Mix, freight_of
 from railroads.sim.grids import Cell
 from railroads.sim.lots import FIRST_FIBONACCI, PRICE_UNIT, Lots, fibonacci
-from railroads.sim.ownership import CONTROL, HOLD_MONTHS, LOTS, SHARES
+from railroads.sim.ownership import CONTROL, HOLD_MONTHS, LOTS
 from railroads.sim.points import Points
-from railroads.sim.railway import (
-    PLATFORM_LEVEL,
-    PLATFORM_REACH,
-    QUADRUPLE_ERA,
-    REACH_LEVEL,
-)
-from railroads.sim.reach import LOCAL_REACH, WIRED_REACH
+from railroads.sim.reach import LOCAL_REACH
+from railroads.sim.schedules import Schedule
+from railroads.sim.station_goods import Moved
+from railroads.sim.tiles import DEMAND_PICKS, SUPPLY_PICKS
 from railroads.sim.trade import BONUS_PER_GOOD, COLLECTION_RADIUS
-from railroads.sim.trains import ENGINES, FIRST_ENGINE, Stop
+from railroads.sim.trains import ENGINES, FIRST_ENGINE, Cargo, Stop
 from railroads.tutorial.place import ASHFORD_STATION, BROOKBY_STATION, SHOWN_FARM
-from railroads.words import dollars, share_of
+from railroads.words import dollars
 
 # How far from the cell the tutorial marks a station may stand and still count.
 NEAR = 2
-PLANET_RANGE = ENGINES[FIRST_ENGINE].tank
 FIRST_LOT = fibonacci(FIRST_FIBONACCI) * PRICE_UNIT
 # What moving a house or field out of the way costs at the least.
 MOVE_ASIDE = DEMOLITION_PER_POINT[Points.POPULATION]
-# How many shares can be bought at once, in words: "100, 200 or 600".
-SHARE_LOTS = ", ".join(f"{lot:,}" for lot in LOTS[:-1]) + f" or {LOTS[-1]:,}"
+# The speed the tutorial asks for while there is something to wait for.
+WAITING_SPEED = 6
+# The cheap engine that can't reach Brookby, and how far it is.
+SHORT_ENGINE = "lion"
+LINE_CELLS = BROOKBY_STATION[1] - ASHFORD_STATION[1]
+# What Ashford has to share a car with its wheat, in the order the tutorial drags it there.
+SHARING = (Good.APPLES, Good.CHICKENS, Good.WHEAT)
+# The tab of the trains window the schedules are on.
+SCHEDULES_TAB = "Schedules"
 
 
 @dataclass(frozen=True)
@@ -50,8 +55,14 @@ class Seen:
     selected: Cell | None = None
     # Whether the supply and demand boards are open.
     boards_open: bool = False
-    # Whether the screen for buying a train is open.
+    # The tab open in the trains window, and the schedule shown there; None while it is shut.
+    trains_tab: str | None = None
+    schedule: str | None = None
+    # Whether the screen for buying a train is open, and the engine picked on it.
     buying_train: bool = False
+    engine: str | None = None
+    # How many times as fast as usual time runs, 0 while it stands.
+    speed: int = 1
 
 
 def near(game: Game, cell: Cell) -> list[Cell]:
@@ -63,6 +74,11 @@ def near(game: Game, cell: Cell) -> list[Cell]:
     )
 
 
+def both_towns(game: Game) -> list[Cell]:
+    """The player's station at each town, where there is one."""
+    return near(game, ASHFORD_STATION)[:1] + near(game, BROOKBY_STATION)[:1]
+
+
 def joined(game: Game) -> bool:
     """Whether track joins a station at Ashford to one at Brookby."""
     connected = game.railway.connected()
@@ -71,32 +87,169 @@ def joined(game: Game) -> bool:
     )
 
 
-def train_set_off(game: Game) -> bool:
-    """Whether a train runs a schedule with two stops or more, carrying passengers and some food
-    out of one of them."""
-    return any(
-        len(stops) >= 2
-        and any(
-            Good.PASSENGERS in stop.cars and any(cargo in FOODS for cargo in stop.cars)
-            for stop in stops
-        )
-        for stops in _trains_stops(game)
+def gathered(game: Game) -> bool:
+    """Whether a station at Ashford has goods to load."""
+    return any(game.railway.station_goods(cell).freight() for cell in near(game, ASHFORD_STATION))
+
+
+def gathering_told(game: Game) -> str:
+    """What a station at Ashford gathered."""
+    cell = near(game, ASHFORD_STATION)[0]
+    goods = game.railway.station_goods(cell).freight()
+    most = sorted(goods.items(), key=lambda each: -each[1])
+    return f"Ashford has {_listed(most)}."
+
+
+def _listed(goods: Iterable[tuple[Good, float]]) -> str:
+    """Goods and how much of each: "85 wheat, 13 apples and 15 passengers"."""
+    said = [f"{amount:,.0f} {good.value}" for good, amount in goods if amount >= 0.5]
+    return " and ".join(filter(None, (", ".join(said[:-1]), *said[-1:])))
+
+
+@dataclass(frozen=True)
+class Line:
+    """A schedule between the two towns: its stops at Ashford and at Brookby, by their place in
+    it, None for one it lacks."""
+
+    schedule: Schedule
+    out: int | None
+    back: int | None
+
+    @property
+    def complete(self) -> bool:
+        return self.out is not None and self.back is not None
+
+    def cars(self, index: int | None) -> list[Cargo]:
+        return [] if index is None else self.schedule.stops[index].cars
+
+
+def line(game: Game, seen: Seen | None = None) -> Line | None:
+    """The schedule the tutorial works on: of those calling at most of the two towns the one the
+    player has open, or else the first."""
+    stations = [near(game, cell) for cell in (ASHFORD_STATION, BROOKBY_STATION)]
+    shown = None if seen is None else seen.schedule
+    lines = [
+        Line(schedule, *(_stop_at(schedule.stops, cells) for cells in stations))
+        for schedule in game.railway.schedules.all
+    ]
+    return max(
+        lines,
+        key=lambda each: (
+            (each.out is not None) + (each.back is not None),
+            each.schedule.name == shown,
+        ),
+        default=None,
     )
 
 
-def cars_both_ways(game: Game) -> bool:
-    """Whether a train's schedule has cars out of two of its stops or more."""
-    return any(sum(1 for stop in stops if stop.cars) >= 2 for stops in _trains_stops(game))
+def _stop_at(stops: list[Stop], stations: list[Cell]) -> int | None:
+    return next((index for index, stop in enumerate(stops) if stop.cell in stations), None)
 
 
-def _trains_stops(game: Game) -> list[list[Stop]]:
-    """The stops of the schedule each train runs."""
+def has_stops(game: Game) -> bool:
+    found = line(game)
+    return found is not None and found.complete
+
+
+def freight_car(cars: list[Cargo]) -> int | None:
+    """The place of the first car for goods, not passengers or mail."""
+    return next((index for index, cargo in enumerate(cars) if cargo not in TRAVELLERS), None)
+
+
+def cars_out(game: Game) -> bool:
+    """Whether a schedule takes two cars or more out of Ashford, one of them for goods."""
+    found = line(game)
+    if found is None:
+        return False
+    cars = found.cars(found.out)
+    return len(cars) > 1 and freight_car(cars) is not None
+
+
+def cars_back(game: Game) -> bool:
+    """Whether a schedule takes two cars or more back from Brookby."""
+    found = line(game)
+    return found is not None and len(found.cars(found.back)) > 1
+
+
+def train_runs(game: Game) -> bool:
+    """Whether a train runs between the two towns behind an engine that can get there."""
     schedules = game.railway.schedules
-    return [
-        schedule.stops
-        for schedule in (schedules.of(train) for train in game.railway.trains)
-        if schedule is not None
-    ]
+    found = line(game)
+    return (
+        found is not None
+        and found.complete
+        and any(
+            not schedules.cannot_run(found.schedule, train.engine)
+            for train in schedules.trains(found.schedule)
+        )
+    )
+
+
+def delivered(game: Game) -> bool:
+    """Whether a train brought Brookby something."""
+    return any(_delivery_month(game, cell) for cell in near(game, BROOKBY_STATION))
+
+
+def _delivery_month(game: Game, station: Cell) -> Moved | None:
+    """What went through a station in the latest month trains brought it anything."""
+    goods = game.railway.station_goods(station)
+    months = (goods.moved, *reversed(goods.months_moved))
+    return next((month for month in months if any(month.unloaded.values())), None)
+
+
+def delivery_told(game: Game) -> str:
+    """What the first train brought Brookby and what it earned."""
+    month = next(
+        filter(None, (_delivery_month(game, cell) for cell in near(game, BROOKBY_STATION))), None
+    )
+    if month is None:
+        return ""
+    paid = sum(
+        amount * freight_of(good) * game.railway.price_factor(good)
+        for taken in (month.at_once, month.handed)
+        for (_, good), amount in taken.items()
+    )
+    return f"The train brought {_listed(month.unloaded.items())}. You earned {dollars(paid)}."
+
+
+def mixed(goods: int) -> Callable[[Game, Seen], bool]:
+    """Whether any car out of a stop takes whichever of this many goods or more."""
+
+    def done(game: Game, seen: Seen) -> bool:
+        return any(
+            isinstance(cargo, Mix) and len(cargo.goods) >= goods
+            for schedule in game.railway.schedules.all
+            for stop in schedule.stops
+            for cargo in stop.cars
+        )
+
+    return done
+
+
+def _mixed_load(game: Game) -> tuple[Good, float] | None:
+    """What a car of several goods carries now, if any train pulls one loaded."""
+    return next(
+        (
+            (car.good, car.load)
+            for train in game.railway.trains
+            for car in train.cars
+            if car.mix is not None and car.load >= 0.5
+        ),
+        None,
+    )
+
+
+def mix_told(game: Game) -> str:
+    """Which of its goods a car of several took."""
+    load = _mixed_load(game)
+    if load is None:
+        return ""
+    good, amount = load
+    worth = amount * freight_of(good) * game.railway.price_factor(good)
+    return (
+        f"This time it took {amount:,.0f} {good.value}, worth up to {dollars(worth)}. Next time "
+        "it may be another."
+    )
 
 
 def lot_offers(lots: Lots | None) -> list[Cell]:
@@ -115,6 +268,84 @@ def money_for_a_lot(game: Game) -> None:
         game.finances.earn(game.lots.price(), "tutorial")
 
 
+type Spots = Callable[[Game, Seen], tuple[str, ...]]
+
+
+def spots(*names: str) -> Spots:
+    """The same buttons to frame all through a step."""
+    return lambda game, seen: names
+
+
+def to_schedules(seen: Seen) -> tuple[str, ...]:
+    """The button that leads to the schedules next; none once they are open."""
+    if seen.trains_tab is None:
+        return ("trains",)
+    return () if seen.trains_tab == SCHEDULES_TAB else (f"tab:{SCHEDULES_TAB}",)
+
+
+def _schedule_spots(game: Game, seen: Seen) -> tuple[str, ...]:
+    return to_schedules(seen) or ("new_schedule",)
+
+
+def _stop_spots(game: Game, seen: Seen) -> tuple[str, ...]:
+    """The list of stations, and on it the one missing."""
+    if leading := to_schedules(seen):
+        return leading
+    found = line(game, seen)
+    missing = ASHFORD_STATION if found is None or found.out is None else BROOKBY_STATION
+    names = [f"stop:{game.railway.name_of(cell)}" for cell in near(game, missing)[:1]]
+    return ("add_stop", *names)
+
+
+def _car_spots(game: Game, seen: Seen) -> tuple[str, ...]:
+    """Wheat to load at Ashford until a car takes goods, then passengers."""
+    found = line(game, seen)
+    if leading := to_schedules(seen):
+        return leading
+    if found is None or found.out is None:
+        return ()
+    good = Good.WHEAT if freight_car(found.cars(found.out)) is None else Good.PASSENGERS
+    return (f"cargo:{found.out}:{good.value}",)
+
+
+def _car_back_spots(game: Game, seen: Seen) -> tuple[str, ...]:
+    """Passengers to load at Brookby, then mail."""
+    found = line(game, seen)
+    if leading := to_schedules(seen):
+        return leading
+    if found is None or found.back is None:
+        return ()
+    good = Good.MAIL if Good.PASSENGERS in found.cars(found.back) else Good.PASSENGERS
+    return (f"cargo:{found.back}:{good.value}",)
+
+
+def _buy_spots(game: Game, seen: Seen) -> tuple[str, ...]:
+    """The way to the first engine's Buy button, which is framed only once that one is picked."""
+    if seen.buying_train:
+        return ("buy_engine",) if seen.engine == FIRST_ENGINE else (f"engine:{FIRST_ENGINE}",)
+    return to_schedules(seen) or ("buy_train",)
+
+
+def _faster(game: Game, seen: Seen) -> tuple[str, ...]:
+    """The button for WAITING_SPEED, unless time runs as fast already."""
+    return () if seen.speed >= WAITING_SPEED else (f"speed:{WAITING_SPEED}",)
+
+
+def _drag_spots(game: Game, seen: Seen) -> tuple[str, ...]:
+    """The next good to share a car with wheat, to load at Ashford, and the car there to drop it
+    on."""
+    if leading := to_schedules(seen):
+        return leading
+    found = line(game, seen)
+    car = None if found is None else freight_car(found.cars(found.out))
+    if found is None or car is None:
+        return ()
+    cargo = found.cars(found.out)[car]
+    taken = cargo.goods if isinstance(cargo, Mix) else (cargo,)
+    good = next((good for good in SHARING if good not in taken), None)
+    return () if good is None else (f"cargo:{found.out}:{good.value}", f"car:{found.out}:{car}")
+
+
 @dataclass(frozen=True)
 class Step:
     title: str
@@ -125,9 +356,19 @@ class Step:
     done: Callable[[Game, Seen], bool] | None = None
     # The cells to click on the map and the buttons to click (railroads.ui.spotlight).
     cells: Callable[[Game], list[Cell]] = lambda game: []
-    spots: tuple[str, ...] = ()
-    # What the step does to the game as it begins.
+    spots: Spots = lambda game, seen: ()
+    # The cells to take the view to where there is nothing to click on the map.
+    sights: Callable[[Game], list[Cell]] = lambda game: []
+    # Whether the first of its spots is dragged onto the second, with an arrow between them.
+    drags: bool = False
+    # What the step does to the game as it begins, and what it tells once it is done.
     begin: Callable[[Game], None] = lambda game: None
+    told: Callable[[Game], str] = lambda game: ""
+    # Whether the step goes on in the windows open, time running at its usual speed; the others
+    # begin with the map in sight.
+    in_windows: bool = False
+    # Whether the tutorial stands on the left, clear of the lenses and what they say.
+    on_left: bool = False
 
 
 STEPS: tuple[Step, ...] = (
@@ -135,250 +376,263 @@ STEPS: tuple[Step, ...] = (
         "Welcome to RailHub",
         (
             (
-                "It is 1850. Towns grow on their own, but only as well as they are supplied. Your "
-                "trains bring them what they lack: they pay you for it, and the towns grow faster."
+                "It is 1850. Ashford grows more food than it eats, and Brookby goes hungry. Join "
+                "them by rail: towns pay for what your trains bring, and grow faster the better "
+                "they are supplied."
             ),
             "Drag the map to look around and scroll to zoom in and out.",
         ),
     ),
     Step(
-        "1. A station",
+        "A station",
         (
             (
-                "A station is where goods meet trains. It gives goods to the buildings a cell "
-                "around it (shaded) and takes what the buildings within "
-                f"{COLLECTION_RADIUS} cells have left over (the blue line). Each level reaches a "
-                f"cell further, up to level {REACH_LEVEL}; from level {PLATFORM_LEVEL} each level "
-                f"adds a platform up to {PLATFORM_REACH} cells away instead."
+                f"A station gathers what buildings within {COLLECTION_RADIUS} cells have left over "
+                "(the blue line) and hands goods out to those right around it (shaded). Raising "
+                "its level later widens both."
             ),
-            "A station does nothing on its own: track has to join it to another station.",
         ),
-        "Pick Station in the bar at the bottom (or press 1) and click the marked cell in Ashford.",
+        "Pick Station in the bar at the bottom (1) and click the marked cell in Ashford.",
         lambda game, seen: bool(near(game, ASHFORD_STATION)),
         lambda game: [ASHFORD_STATION],
-        ("tool:Station",),
+        spots("tool:Station"),
     ),
     Step(
-        "1. A second station",
+        "A second station",
         (
             (
-                "Ashford has farms, but Brookby, east of it, has none near, so its houses go short "
-                "of food. A station there can hand them the food your trains bring."
+                "Brookby has no farm near, so its houses go short of food. A station there can "
+                "hand them what your trains bring."
             ),
         ),
-        "Build a station on the marked cell in Brookby.",
+        "Pick Station again and click the marked cell in Brookby.",
         lambda game, seen: bool(near(game, BROOKBY_STATION)),
         lambda game: [BROOKBY_STATION],
-        ("tool:Station",),
+        spots("tool:Station"),
     ),
     Step(
-        "1. Track",
+        "Track",
         (
             (
-                f"Track costs {dollars(TRACK_PRICE)} a cell on the flat, more in hills and much more "
-                "over water or through mountains. It joins a station only at its two ends, and the "
-                "first track laid to a station turns it to face the track."
-            ),
-            (
-                f"Buildings in the way are moved aside, from {dollars(MOVE_ASIDE)} each, and "
-                f"{share_of(ANGER_SURCHARGE)} that again for each point of anger people feel at "
-                "your company; every building moved makes them angrier."
+                f"Track costs {dollars(TRACK_PRICE)} a cell on flat land, and more in hills, over "
+                "water or through mountains. Buildings in its way are moved aside, from "
+                f"{dollars(MOVE_ASIDE)} each, and that angers people."
             ),
         ),
         "Pick Track (2), click the Ashford station, then the Brookby station.",
         lambda game, seen: joined(game),
-        lambda game: near(game, ASHFORD_STATION)[:1] + near(game, BROOKBY_STATION)[:1],
-        ("tool:Track",),
+        both_towns,
+        spots("tool:Track"),
     ),
     Step(
-        "2. A train",
+        "Time",
         (
             (
-                "A train runs its schedule from stop to stop. At each stop it unloads, then takes "
-                "on the cars set for the way to the next stop and fills them from the station."
-            ),
-            (
-                "Every car costs a little each time it leaves a stop, full or not, so take only "
-                "cars that will fill. A shut padlock over a car makes the train wait until it is "
-                "full; open, as it starts, the train leaves with what there is."
+                "Buildings fill your stations as each month ends. A month lasts "
+                f"{SECONDS_PER_MONTH:.0f} seconds, or less if you speed time up. Space stops it "
+                "whenever you want to think."
             ),
         ),
-        "Open Trains (T) and its Schedules tab, press New schedule and add Ashford and Brookby "
-        "as stops. Press Buy a train and buy the Planet for it. Under Ashford, click passengers "
-        "and a food in Load here, each a car to Brookby.",
-        lambda game, seen: train_set_off(game),
-        lambda game: [],
-        (
-            "trains",
-            "new_schedule",
-            "add_stop",
-            "buy_train",
-            f"engine:{FIRST_ENGINE}",
-            "buy_engine",
-            "cargo:0:passengers",
-            "cargo:0:wheat",
-            "cargo:0:bread",
-        ),
+        f"Press x{WAITING_SPEED} at the top and wait until Ashford has goods to load.",
+        lambda game, seen: gathered(game),
+        spots=_faster,
+        sights=lambda game: near(game, ASHFORD_STATION)[:1],
+        told=gathering_told,
     ),
     Step(
-        "3. Cars and hubs",
-        (
-            "The way back can carry other goods than the way out: each stop has its own cars.",
-            (
-                "Drag a good onto a car of another good, such as beer onto bread or grain onto "
-                f"coal, and the car takes up to {MIX_MOST} goods, whichever pays best at the next "
-                "stop."
-            ),
-            (
-                "What a train brings beyond what the buildings around can use in a month stays at "
-                "the station, and another train can take it on from there: a station can be a hub. "
-                "Goods taken back to the station they were loaded at only go back into its stock."
-            ),
-        ),
-        "Under Brookby, click passengers in Load here: a car back to Ashford.",
-        lambda game, seen: cars_both_ways(game),
-        lambda game: [],
-        ("trains", "cargo:1:passengers"),
+        "A schedule",
+        ("Trains run by schedules: a list of stops they go round and round.",),
+        f"Open Trains (T) and its {SCHEDULES_TAB} tab, and press New schedule.",
+        lambda game, seen: bool(game.railway.schedules.all),
+        spots=_schedule_spots,
+        in_windows=True,
     ),
     Step(
-        "4. Making and using goods",
+        "Its stops",
+        ("A train runs from the first stop to the last, then starts again from the first.",),
+        "Press Add a stop and pick Ashford, then once more for Brookby.",
+        lambda game, seen: has_stops(game),
+        spots=_stop_spots,
+        in_windows=True,
+    ),
+    Step(
+        "Cars",
         (
             (
-                "Every month each building first hands what it makes to the buildings around it, "
-                f"the nearest first, up to {LOCAL_REACH} cells away ({WIRED_REACH} for "
-                "electricity, faith and entertainment, which go by wire), and less the further "
-                "they are."
-            ),
-            (
-                f"Only what is left goes into a station within {COLLECTION_RADIUS} cells. A station "
-                "hands out all it holds, what trains brought and what it gathered, nearest first: "
-                "to your own buildings first, and what buildings must have before any bonus."
-            ),
-            (
-                f"You earn {FREIGHT_SHARE:.0%} of a good's market price on every unit buildings "
-                "take out of your stations, and they take only what they are short of. Goods "
-                "handed out on their own earn nothing."
+                "Load here shows what Ashford has; a green edge means Brookby wants it. Each "
+                "click adds a car. A car costs a little every time it leaves a stop, full or not, "
+                "so take only those that fill."
             ),
         ),
-        "Right-click the marked farm to see what it made last month.",
+        "Under Ashford, click wheat in Load here, then passengers.",
+        lambda game, seen: cars_out(game),
+        spots=_car_spots,
+        in_windows=True,
+    ),
+    Step(
+        "The way back",
+        (
+            (
+                "Each stop has cars of its own, so a train can bring something else home. "
+                "Passengers and mail go both ways."
+            ),
+        ),
+        "Under Brookby, click passengers in Load here, then mail.",
+        lambda game, seen: cars_back(game),
+        spots=_car_back_spots,
+        in_windows=True,
+    ),
+    Step(
+        "A train",
+        (
+            (
+                "An engine carries fuel for only so many cells. The "
+                f"{ENGINES[SHORT_ENGINE].title} is cheap, but it goes "
+                f"{ENGINES[SHORT_ENGINE].tank:.0f} and Brookby is {LINE_CELLS} away. The "
+                f"{ENGINES[FIRST_ENGINE].title} goes {ENGINES[FIRST_ENGINE].tank:.0f}."
+            ),
+        ),
+        f"Press Buy a train, pick the {ENGINES[FIRST_ENGINE].title} and buy it.",
+        lambda game, seen: train_runs(game),
+        spots=_buy_spots,
+        in_windows=True,
+    ),
+    Step(
+        "The first delivery",
+        (
+            (
+                "You are paid when buildings take goods out of your stations: "
+                f"{FREIGHT_SHARE:.0%} of the good's market price. They take only what they are "
+                "short of, so bring what is missing."
+            ),
+        ),
+        f"Press x{WAITING_SPEED} again and watch your train bring its first load to Brookby.",
+        lambda game, seen: delivered(game),
+        spots=_faster,
+        sights=both_towns,
+        told=delivery_told,
+    ),
+    Step(
+        "One car, two goods",
+        (
+            (
+                f"A car can take whichever of up to {MIX_MOST} goods you drop on it. Passengers "
+                "and mail need cars of their own."
+            ),
+        ),
+        f"Open Trains and its {SCHEDULES_TAB} tab. Under Ashford, drag another good, such as "
+        "apples, from Load here onto the wheat car.",
+        mixed(2),
+        spots=_drag_spots,
+        drags=True,
+        in_windows=True,
+    ),
+    Step(
+        "A third good",
+        (
+            (
+                "The car carries one of its goods at a time, never two together: whichever earns "
+                "most of what the station has."
+            ),
+        ),
+        "Drag one more good onto the same car, such as chickens.",
+        mixed(MIX_MOST),
+        spots=_drag_spots,
+        drags=True,
+        in_windows=True,
+    ),
+    Step(
+        "What will it take?",
+        (
+            (
+                "New cars join the train at its next visit. The small padlock over a car makes "
+                "the train wait until that car is full; open, it leaves with what there is."
+            ),
+        ),
+        f"Press x{WAITING_SPEED} and watch the train load its new car at Ashford.",
+        lambda game, seen: _mixed_load(game) is not None,
+        spots=_faster,
+        sights=both_towns,
+        told=mix_told,
+    ),
+    Step(
+        "Making and using goods",
+        (
+            (
+                "Every month a building hands what it makes to those around it first, up to "
+                f"{LOCAL_REACH} cells away. That earns you nothing: only what is left over comes "
+                "to your station."
+            ),
+        ),
+        "Right-click the marked farm to see who got its wheat last month.",
         lambda game, seen: seen.selected == SHOWN_FARM,
         lambda game: [SHOWN_FARM],
     ),
     Step(
-        "5. Satisfaction",
+        "Satisfaction",
         (
             (
-                "A building's satisfaction is the share of what it needs that it got, the most "
-                "important needs weighing most, such as food for homes. Bonus goods, such as beer "
-                f"or newspapers, add {BONUS_PER_GOOD:.0%} each on top."
-            ),
-            (
-                "The more satisfied buildings are, the faster more of their kind come up around "
-                "them, so the towns you serve grow and want more."
+                "Satisfaction is how much of what it needs a building got. Food matters most to "
+                f"homes, and extras such as beer add {BONUS_PER_GOOD:.0%} each. The more satisfied "
+                "buildings are, the faster more come up, so the towns you serve grow."
             ),
         ),
         "Turn on the Satisfaction lens above the minimap, or hold Shift.",
         lambda game, seen: seen.lens == "satisfaction",
-        lambda game: [],
-        ("lens:satisfaction",),
+        spots=spots("lens:satisfaction"),
+        sights=both_towns,
+        on_left=True,
     ),
     Step(
-        "6. Passengers and towns",
+        "Passengers and towns",
         (
             (
-                "Every place that sends passengers belongs to a town, each in its own colour. Towns "
-                "that grow into each other merge. A station belongs to the town around it."
-            ),
-            (
-                "Passengers and mail only ride between stations of different towns. Those no train "
-                "takes are gone the next month."
+                "Passengers and mail ride only between different towns, each in its own colour. "
+                "Those no train takes are gone the next month."
             ),
         ),
         "Turn on the Towns lens.",
         lambda game, seen: seen.lens == "towns",
-        lambda game: [],
-        ("lens:towns",),
+        spots=spots("lens:towns"),
+        sights=both_towns,
+        on_left=True,
     ),
     Step(
-        "7. Shares",
+        "Shares",
         (
             (
-                "You can buy shares of any building that makes something: farms, mines, mills and "
-                f"works. A building has {SHARES:,} shares, bought {SHARE_LOTS} at a time, priced by how "
-                f"satisfied it was last quarter. They can be sold {HOLD_MONTHS // MONTHS_PER_YEAR} years after "
-                "they are bought."
-            ),
-            (
-                "Your part of what it makes goes into your stations around it first, and they buy "
-                "it from you at the market price. With no station near it pays nothing. With "
-                f"{CONTROL:.0%} of the shares you control it and can keep its goods for your trains."
+                "You can buy shares of any building that makes something. Your part of what it "
+                f"makes goes to your stations first, and they pay you for it. With {CONTROL:.0%} "
+                "you control the building. Shares can be sold "
+                f"{HOLD_MONTHS // MONTHS_PER_YEAR} years after you buy them."
             ),
         ),
         f"Right-click the marked farm, press Shares, then Buy {LOTS[0]}.",
         lambda game, seen: game.growth.owners.count() > 0,
         lambda game: [SHOWN_FARM],
-        ("buy_shares",),
+        spots("buy_shares"),
     ),
     Step(
-        "8. Supply and demand",
+        "Supply and demand",
         (
             (
-                "Every January you raise two supply tiles and one demand tile: what the world "
-                "makes grows faster than what it wants, so prices fall as the years go by."
-            ),
-            (
-                "Supply levels put up new buildings and bring new engines; demand levels open new "
-                "kinds of buildings, new needs and new ways of making things. Once every supply "
-                "card reaches a level, a new era brings bigger wagons."
-            ),
-            (
-                "The marks above each card stand for its levels: one with a picture brings an "
-                "engine, an era or new buyers. Hover it to see what."
+                f"Every January you raise {SUPPLY_PICKS} supply cards and {DEMAND_PICKS} demand "
+                "card. Supply brings new "
+                "buildings and engines but lowers prices; demand opens new buyers and raises them."
             ),
         ),
-        "Open the supply and demand boards (Y, or the scales at the top).",
+        "Open the supply and demand boards (Y, or the scales at the top) and hover the marks "
+        "over a card.",
         lambda game, seen: seen.boards_open,
-        lambda game: [],
-        ("boards",),
+        spots=spots("boards"),
     ),
     Step(
-        "9. Fuel and engines",
+        "More land",
         (
             (
-                "Steam engines run on coal (the General and the Empire on wood), diesels on diesel fuel and "
-                "electrics on electricity. Every engine costs the same to run a cell, loaded or "
-                "empty: a train pays for the way to its next stop as it sets off."
-            ),
-            (
-                "A coal or diesel engine carries only so much: a train won't set off for a stop "
-                f"further than its range. The Planet goes {PLANET_RANGE:.0f} cells; on longer lines "
-                "the game picks stations on the way to take on fuel. It stands at every station while "
-                "it fuels, a steam engine longest and longer the more cars it pulls. Electrics run "
-                "as far as the wires go and never stand for fuel."
-            ),
-            (
-                "Light engines are cheap for short lines, regional units carry passengers between "
-                "small towns, heavy engines pull more freight, and express ones carry passengers "
-                "fast."
-            ),
-        ),
-        "Open Trains, press Buy a train and compare the engines' fuel and range. You don't have "
-        "to buy one.",
-        lambda game, seen: seen.buying_train,
-        lambda game: [],
-        ("trains", "buy_train"),
-    ),
-    Step(
-        "10. More land",
-        (
-            (
-                "The land around the map can be bought a lot at a time. Each lot next to yours shows "
-                f"its land behind a padlock with its price: the first {dollars(FIRST_LOT)}, each next "
-                "one dearer."
-            ),
-            (
-                "A lot bought grows on its own up to today, so it comes as built up as the rest. For "
-                "the tutorial you have been given the money for one."
+                "Land past the map's edge is sold a lot at a time, the first for "
+                f"{dollars(FIRST_LOT)} and each next one dearer. It comes as built up as the rest. "
+                "You have been given the money for one."
             ),
         ),
         "Click a padlocked lot past the map's edge and confirm.",
@@ -390,18 +644,13 @@ STEPS: tuple[Step, ...] = (
         "That's it",
         (
             (
-                "Build more stations and track, and give your trains goods that are missing where "
-                "they go. Help (H) lists every building, good and engine."
+                "Find what a town is short of, and bring it. Raise a station's level to reach more "
+                "buildings, lay double track where trains wait for each other, and on long lines "
+                "leave a station on the way to refuel at."
             ),
             (
-                "Trains sharing track wait at signals for the way ahead, the first come the first "
-                "let on; Go first in a train's window puts it ahead of the rest. On double track "
-                f"trains going opposite ways pass each other, and from era {QUADRUPLE_ERA} "
-                "quadruple track gives fast trains a pair of their own."
-            ),
-            (
-                "Right-click a station to raise its level, add storage and put up facilities "
-                "beside it, such as an engine shed or cattle pens: each uses goods every month."
+                "Help (H) lists every building, good and engine. To play a real game, leave for "
+                "the main menu with the house at the top and start a new one."
             ),
         ),
     ),
@@ -415,7 +664,10 @@ class Tutorial:
     step: int = 0
     finished: set[int] = field(default_factory=set)
     begun: int = -1
-    # Whether the player closed the tutorial.
+    # What each step told once it was done, if it tells anything.
+    told: dict[int, str] = field(default_factory=dict)
+    # Whether the player folded the tutorial away to a small plate, and whether it is over.
+    folded: bool = False
     closed: bool = False
 
     @property
@@ -438,8 +690,11 @@ class Tutorial:
         if self.begun != self.step:
             self.begun = self.step
             step.begin(game)
-        if step.done is not None and step.done(game, seen):
-            self.finished.add(self.step)
+        if step.done is None or self.step in self.finished or not step.done(game, seen):
+            return
+        self.finished.add(self.step)
+        if told := step.told(game):
+            self.told[self.step] = told
 
     def next(self) -> None:
         """Goes on to the next step, if the one shown is done."""
