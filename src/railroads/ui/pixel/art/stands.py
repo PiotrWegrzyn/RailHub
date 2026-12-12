@@ -26,7 +26,7 @@ from PIL import Image
 from railroads.ui.building_spots import FARMSTEAD_HEADLAND, FARMSTEAD_OUT
 from railroads.ui.iso_camera import PIXEL_CELL_WIDTH, TILT
 from railroads.ui.pixel.art.fences import FENCE_INSET
-from railroads.ui.pixel.art.fillers import _fill_paste, _fill_person
+from railroads.ui.pixel.art.foliage import _fill_paste, _fill_person
 from railroads.ui.pixel.art.groves import M, _metres
 from railroads.ui.pixel.art.painter import RGB, Painter, Sprite, fineness, shade
 from railroads.ui.pixel.art.parts import _bar

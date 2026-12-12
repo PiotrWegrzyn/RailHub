@@ -42,7 +42,7 @@ MIRRORED = (120, 180, 240)
 SIDE, FRONT, BACK = "side", "front", "back"
 SEEN = {0: SIDE, 180: SIDE, 60: FRONT, 120: FRONT, 240: BACK, 300: BACK}
 # The edge of the cell, where the water begins, and of its yard, where the road along an edge of
-# land does (railroads.ui.pixel.art.fillers.ROAD_EDGE), in metres from the cell's middle.
+# land does (railroads.ui.pixel.art.foliage.ROAD_EDGE), in metres from the cell's middle.
 EDGE = CELL_METRES / 2
 YARD = EDGE - 0.072 * CELL_METRES
 # How far in from the water the long stones along the edge of a quay reach, and how far what
