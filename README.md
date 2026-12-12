@@ -1422,7 +1422,7 @@ are our own.
 | Locomotion | pioneer | 1825 | coal supply level 6 | steam | 18 km/h | 38 s | 2 | $1,840 | $5.30 | 8 cells | [Locomotion No. 1, 1825](https://en.wikipedia.org/wiki/Locomotion_No._1) |
 | Rocket | pioneer | 1829 | passengers supply level 7 | steam | 24 km/h | 36 s | 2 | $2,760 | $5.30 | 10 cells | [Stephenson's Rocket, 1829](https://en.wikipedia.org/wiki/Stephenson%27s_Rocket) |
 | Lion | pioneer | 1838 | coal supply level 8 | steam | 27 km/h | 35 s | 2 | $3,680 | $5.30 | 12 cells | [LMR 57 Lion, 1838](https://en.wikipedia.org/wiki/LMR_57_Lion) |
-| Novelty | light | 1829 | farming supply level 8 | steam | 45 km/h | 3 s | 1 | $5,500 | $4.00 | 13 cells | [Novelty, 1829](https://en.wikipedia.org/wiki/Novelty_(locomotive)) |
+| Novelty | light | 1829 | farming supply level 8 | steam | 45 km/h | 3 s | 1 | $4,000 | $4.00 | 13 cells | [Novelty, 1829](https://en.wikipedia.org/wiki/Novelty_(locomotive)) |
 | Furness Coppernob | light | 1846 | farming supply level 10 | steam | 50 km/h | 3 s | 2 | $7,000 | $6.40 | 15 cells | [Furness Railway No. 3 Coppernob, 1846](https://en.wikipedia.org/wiki/Furness_Railway_No._3) |
 | Stephenson Planet | general | 1830 | coal supply level 10 | steam | 55 km/h | 12 s | 3 | $11,000 | $6.70 | 21 cells | [Planet, 1830](https://en.wikipedia.org/wiki/Planet_(locomotive)) |
 | Metropolitan A Class | light | 1864 | farming supply level 12 | steam | 60 km/h | 3 s | 2 | $8,500 | $7.70 | 16 cells | [Metropolitan Railway A Class, 1864](https://en.wikipedia.org/wiki/Metropolitan_Railway_A_Class) |
