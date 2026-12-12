@@ -1461,6 +1461,8 @@ def _bas_campanile(p: Painter, f: Frame, rng: random.Random) -> None:
         _ledge(p, face, -0.2, long + 0.2, top + 0.3, 0.24, 0.32, BAS_MARBLE)
     cu, cv = (u0 + u1) / 2, (v0 + v1) / 2
     zr = top + 0.3
+    flat = ((u0, v0 - 0.1), (u1 + 0.1, v0 - 0.1), (u1 + 0.1, v1), (u0, v1))
+    p.polygon([f.at(u, v, zr) for u, v in flat], shade(BAS_STONE, 0.78))
     for du, dv in ((-1, 1),):
         _cylinder(
             p,
@@ -3119,6 +3121,7 @@ def _stp_body(p: Painter, f: Frame, rng: random.Random) -> None:
         _pane(p, panel, 0, long, high - 4.2, high - 3.4, STP_TRAVERTINE, 0.2, 1.06)
         _ledge(p, panel, -0.1, long + 0.1, high, 0.3, 0.35, STP_TRAVERTINE)
         _ch_grime(p, panel, long, high, 0.1)
+    p.polygon([f.at(u, v, high) for u, v in corners], shade(STP_TRAVERTINE, 0.94))
     roof = [
         (u0 + 0.3, v0 + 0.3, high + 0.05),
         (u1 - 0.3, v0 + 0.3, high + 0.05),

@@ -619,6 +619,7 @@ def _bell_tower(s: Scene, front: float, floor: float) -> None:
         (top + 3.8, 1.7, 1.7),
         (top + 4.3, 1.05, 1.05),
         (top + 4.6, 0.3, 0.3),
+        (top + 4.6, 0.0, 0.0),
     ]
     stacked(s, 0.0, middle, bell, GREEN_SLATE.toned(0.94))
     face = Wall(s, (-half, front + 0.95 + 0.1), (half, front + 0.95 + 0.1))

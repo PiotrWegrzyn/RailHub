@@ -962,6 +962,7 @@ def _low_pavilion(s: Scene, u: Flat, front: float, floor: float) -> None:
             (eaves + 3.0, a * 0.74, b * 0.74),
             (eaves + 4.2, a * 0.36, b * 0.36),
             (eaves + 4.5, 0.4, 0.4),
+            (eaves + 4.5, 0.0, 0.0),
         ],
         GREEN_COPPER,
     )
