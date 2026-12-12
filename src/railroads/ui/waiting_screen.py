@@ -5,6 +5,7 @@ hexes that fall away to show it, each hex carrying the part of the screen it cov
 picture of the map growing, or the plain background, and the lines shown over it."""
 
 import math
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Self
 
@@ -29,7 +30,8 @@ from railroads.sim.tiles import DEMAND_PICKS, SUPPLY_PICKS
 
 RANDOM_JOKES = ("Random bullshit coming!",)
 JOKE_SECONDS = 5.0
-# The make-believe work, the web page's loading lines too (web/index.html).
+# The make-believe work, the web page's loading lines too (web/index.html), in an order shuffled for
+# each wait, as the tips are (shuffled).
 WORK = (
     "Turning cogs",
     "Steaming the engine",
@@ -133,9 +135,9 @@ LONGEST_STEP = 0.1
 HALVES = ((0, 1, 2, 3), (3, 4, 5, 0))
 
 
-def tips_for(rng: np.random.Generator) -> list[str]:
-    """The tips for one wait, in the order they show."""
-    return [TIPS[int(i)] for i in rng.permutation(len(TIPS))]
+def shuffled(lines: Sequence[str], rng: np.random.Generator) -> list[str]:
+    """The tips or the lines of work for one wait, in the order they show."""
+    return [lines[int(i)] for i in rng.permutation(len(lines))]
 
 
 def tip_shown(tips: list[str], seconds: float) -> str:
@@ -143,13 +145,14 @@ def tip_shown(tips: list[str], seconds: float) -> str:
     return tips[int(seconds // TIP_SECONDS) % len(tips)]
 
 
-def waiting_line(seconds: float, random_place: bool) -> str:
-    """The line shown `seconds` after a new game began to be set up."""
+def waiting_line(seconds: float, random_place: bool, work: Sequence[str]) -> str:
+    """The line shown `seconds` after a new game began to be set up: the joke first for a random
+    place, then the lines of `work` in turn."""
     if random_place:
         if seconds < JOKE_SECONDS * len(RANDOM_JOKES):
             return RANDOM_JOKES[int(seconds // JOKE_SECONDS)]
         seconds -= JOKE_SECONDS * len(RANDOM_JOKES)
-    return WORK[int(seconds // WORK_SECONDS) % len(WORK)]
+    return work[int(seconds // WORK_SECONDS) % len(work)]
 
 
 @dataclass(frozen=True)

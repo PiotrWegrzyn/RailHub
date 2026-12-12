@@ -69,3 +69,11 @@ def test_workers_run_the_wheel_the_page_loaded_rather_than_fetching_their_own() 
 
     assert not fetched_by_worker
     assert handed_over
+
+
+def test_every_file_of_the_game_the_page_fetches_changes_its_address_with_the_version() -> None:
+    page = PAGE.read_text()
+
+    assert "sprites/${name}?v=__VERSION__" in page
+    assert "painter.js?v=__VERSION__" in page
+    assert "wheels/railroads-__VERSION__" in page
