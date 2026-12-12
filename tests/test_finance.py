@@ -4,14 +4,19 @@ from railroads.sim.constructions import Track, TrackWidth
 from railroads.sim.finance import (
     ELECTRIC_TRACK_UPKEEP,
     START_CASH,
+    TRACK_PRICE,
+    TRACK_WIDTH_FACTORS,
+    WIRES_PRICE,
     Finances,
     track_price,
     track_upkeep,
 )
 from railroads.sim.tilemap import Relief, Temperature, Terrain, Tile, Vegetation
-from railroads.sim.track_rules import Bridge, TrackBed
+from railroads.sim.track_rules import BRIDGES, Bridge, TrackBed
 from railroads.words import dollars
 
+DOUBLE = TRACK_WIDTH_FACTORS[TrackWidth.DOUBLE]
+QUADRUPLE = TRACK_WIDTH_FACTORS[TrackWidth.QUADRUPLE]
 FLAT = Tile(Terrain.LAND, Vegetation.GRASS, Temperature.NORMAL, 0, Relief.FLAT)
 RIVER = Tile(Terrain.RIVER, Vegetation.GRASS, Temperature.NORMAL, 0, Relief.FLAT)
 
@@ -47,16 +52,24 @@ def test_money_shows_in_whole_dollars(amount: float, shown: str) -> None:
 @pytest.mark.parametrize(
     ("piece", "tile", "price"),
     [
-        (Track((0, 0), (0, 6)), FLAT, 600),
-        (Track((0, 0), (0, 6), TrackWidth.DOUBLE), FLAT, 1800),
-        (Track((0, 0), (0, 6), electric=True), FLAT, 1100),
-        (Track((0, 0), (0, 6), TrackWidth.DOUBLE, electric=True), FLAT, 3300),
-        (Track((0, 0), (0, 6), TrackWidth.QUADRUPLE), FLAT, 3000),
-        (Track((0, 0), (0, 6), TrackWidth.QUADRUPLE, electric=True), FLAT, 5500),
+        (Track((0, 0), (0, 6)), FLAT, TRACK_PRICE),
+        (Track((0, 0), (0, 6), TrackWidth.DOUBLE), FLAT, DOUBLE * TRACK_PRICE),
+        (Track((0, 0), (0, 6), electric=True), FLAT, TRACK_PRICE + WIRES_PRICE),
+        (
+            Track((0, 0), (0, 6), TrackWidth.DOUBLE, electric=True),
+            FLAT,
+            DOUBLE * (TRACK_PRICE + WIRES_PRICE),
+        ),
+        (Track((0, 0), (0, 6), TrackWidth.QUADRUPLE), FLAT, QUADRUPLE * TRACK_PRICE),
+        (
+            Track((0, 0), (0, 6), TrackWidth.QUADRUPLE, electric=True),
+            FLAT,
+            QUADRUPLE * (TRACK_PRICE + WIRES_PRICE),
+        ),
         (
             Track((0, 0), (0, 6), TrackWidth.DOUBLE, TrackBed.BRIDGE, bridge=Bridge.STONE),
             RIVER,
-            90_000,
+            DOUBLE * TRACK_PRICE * BRIDGES[Bridge.STONE].price_factor,
         ),
     ],
 )

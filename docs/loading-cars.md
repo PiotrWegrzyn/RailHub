@@ -10,12 +10,11 @@ tab of the help. Change all three together.
 - A car of **one good** carries that good alone.
 - A car of **several goods**, from era 2, takes up to three goods of any kinds dropped on it. It
   carries one of them at a time, never two together.
-- A **general** car, from era 3, takes any food or any common goods, one at a time.
 
 ## Lock open
 
-The car loads at once whatever is there and the train does not wait for it. A car of several goods and
-a general one take the good that pays most at the next stop for what they can load now, full or not.
+The car loads at once whatever is there and the train does not wait for it. A car of several goods
+takes the one that pays most at the next stop for what it can load now, full or not.
 
 ## Lock shut
 
@@ -31,7 +30,6 @@ The train waits for the car.
   3. any other.
 
   Between goods on the same step, the one a full car of which pays most at the next stop.
-- **General**: it too waits for enough of one good, and takes the best paid of those.
 
 ## The train
 

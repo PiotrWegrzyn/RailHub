@@ -28,17 +28,21 @@ from railroads.sim.railway import Railway
 from railroads.sim.signals import blocks_of
 from railroads.sim.track_rules import TrackBed
 from railroads.sim.trains import IN_SHED, Car, Engine, Point, Train
-from railroads.ui.iso_camera import PIXEL_CELL_WIDTH, IsoCamera, Vec2
+from railroads.ui.iso_camera import PIXEL_CELL_WIDTH, TILT, IsoCamera, Vec2
 from railroads.ui.pixel.art.painter import Sprite
 from railroads.ui.pixel.before_trains import HIGH, BeforeTrains, Place
 from railroads.ui.pixel.lanes import BOGIES, Lanes, Line, stand
+from railroads.ui.pixel.layer import overlapping
 from railroads.ui.pixel.models import HEIGHT_PER_WIDTH
-from railroads.ui.pixel.projection import RGB, Path
+from railroads.ui.pixel.projection import RGB, FloatArray, Path
 from railroads.ui.pixel.relief import MOST_LIFT
 from railroads.ui.pixel.track_art import (
+    BED_HEIGHT,
     BRIDGE_RISE,
     GUIDEWAY_GROOVE,
     GUIDEWAY_LIFT,
+    RAIL_TOP,
+    RAMP_FROM,
     BridgeCover,
     GuidewayCover,
 )
@@ -106,6 +110,9 @@ BODIES_KEPT = 4096
 # double track lie apart. And how many guideway pieces' beams are kept drawn at once.
 COVER_SLACK = 2.0
 COVERS_KEPT = 512
+# How high over the ground a part of a train runs at the most, in art pixels, before it is on the
+# ramp up to a bridge rather than on the ground.
+ON_THE_GROUND = RAIL_TOP + BED_HEIGHT + RAMP_FROM
 
 
 # A page of one look's pictures: the look, how many times as fine as the sheet it is drawn, and how
@@ -169,9 +176,12 @@ class TrainLayer:
         camera: IsoCamera,
         center: Vec2,
         near_sides: Callable[[imgui.ImDrawList], None] = lambda draw_list: None,
+        again: Callable[[imgui.ImDrawList, FloatArray], None] = lambda draw_list, shapes: None,
     ) -> None:
         """Draws the trains, those on the rails before the `near_sides` of bridges
-        (PixelLayer.draw_near_sides) and the maglevs, which run high over them, after."""
+        (PixelLayer.draw_near_sides) and the maglevs, which run high over them, after; and over
+        those passing under a flyover what the map shows of it, drawn `again`
+        (PixelLayer.draw_again)."""
         projection = self.world.projection
         scale = camera.pixel_scale or camera.cell_width / PIXEL_CELL_WIDTH
         density = max(1, round(imgui.get_io().display_framebuffer_scale.x))
@@ -193,6 +203,7 @@ class TrainLayer:
         # drawn again, over one passing behind a tower or under a station's footbridge those are,
         # and over all the trains on the rails the guideways they pass under.
         under: list[_Picture] = []
+        high: list[_Picture] = []
         covered = False
         for picture in self._pictures(shown, factor, origin, scale, now):
             if picture.guided and not covered:
@@ -201,8 +212,10 @@ class TrainLayer:
                 self._cover(draw_list, railway, under, origin, scale, density)
             picture.draw(draw_list)
             box, place = picture.box, picture.place
-            if place.rise < HIGH:
-                self._bridge(draw_list, railway, picture, origin, scale, density)
+            if place.rise < ON_THE_GROUND:
+                self._bridge(draw_list, railway, picture, again, high, origin, scale, density)
+            elif place.rise >= HIGH and not picture.guided:
+                high.append(picture)
             self._before.draw_over(draw_list, box, place, origin, scale, density)
             if place.rise < GUIDEWAY_LIFT:
                 under.append(picture)
@@ -450,18 +463,20 @@ class TrainLayer:
         draw_list: imgui.ImDrawList,
         railway: Railway,
         picture: _Picture,
+        again: Callable[[imgui.ImDrawList, FloatArray], None],
+        high: list[_Picture],
         origin: tuple[int, int],
         scale: float,
         density: int,
     ) -> None:
-        """Draws again what of each flyover stands over a part of a train just drawn: a train
-        passing under a flyover runs under its deck, as the track under it does. A flyover
-        further up the map than the part stands behind it."""
+        """Draws `again` what of each flyover stands over a part of a train just drawn: a train
+        passing under a flyover runs under its deck, as the track under it does, and so under
+        the parts of trains on it drawn before (`high`), drawn again too. A flyover further up
+        the map than the part stands behind it."""
         flyovers = self._flyovers(railway)
         if not flyovers:
             return
         grid = self.lanes.track.tile_map.grid
-        behind = COVER_SLACK * scale
         ox, oy = origin
         left, top, right, bottom = picture.box
         stood_on = picture.stood_on.seen_from(ox, oy)
@@ -469,10 +484,18 @@ class TrainLayer:
         for near in (cell, *grid.neighbours(*cell)):
             for piece in flyovers.get(near, ()):
                 cover = self._decked(piece, scale, density)
-                if not in_front(cover.ground, (left - ox, right - ox), stood_on, behind):
+                across = (left - ox - cover.half, right - ox + cover.half)
+                behind = COVER_SLACK * scale + cover.half * TILT
+                if not in_front(cover.ground, across, stood_on, behind):
+                    continue
+                shapes = overlapping(cover.shapes + origin, (left, top, right, bottom))
+                if not len(shapes):
                     continue
                 draw_list.push_clip_rect((left, top), (right, bottom), True)
-                _draw_deck(draw_list, cover, origin)
+                again(draw_list, shapes)
+                for part in high:
+                    if _meet(part.box, picture.box):
+                        part.draw(draw_list)
                 draw_list.pop_clip_rect()
 
     def _flyovers(self, railway: Railway) -> dict[Cell, list[Track]]:
@@ -860,6 +883,11 @@ def in_front(line: Path, across: tuple[float, float], stood_on: StoodOn, behind:
     return any(left <= x <= right and y >= stood_on.at(x) - behind for x, y in line)
 
 
+def _meet(one: tuple[float, ...], other: tuple[float, ...]) -> bool:
+    """Whether two boxes on the screen, left, top, right and bottom, overlap."""
+    return one[0] < other[2] and other[0] < one[2] and one[1] < other[3] and other[1] < one[3]
+
+
 def legs_in_front(
     legs: Sequence[tuple[Path, RGB, float]], across: tuple[float, float], stood_on: StoodOn
 ) -> list[tuple[Path, RGB]]:
@@ -904,22 +932,6 @@ def _draw_strips(
             draw_list.add_quad_filled(
                 (ax + ox, ay + oy), (bx + ox, by + oy), (cx + ox, cy + oy), (dx + ox, dy + oy), fill
             )
-
-
-def _draw_deck(draw_list: imgui.ImDrawList, cover: BridgeCover, origin: tuple[int, int]) -> None:
-    """Draws what of a flyover stands over the ground (TrackArt.bridge_cover) from the screen's
-    art origin `origin`: its shapes, then its lines."""
-    ox, oy = origin
-    for triangles, colour in cover.triangles:
-        fill = _u32(colour)
-        for k in range(0, len(triangles) - 2, 3):
-            (ax, ay), (bx, by), (cx, cy) = triangles[k : k + 3]
-            draw_list.add_triangle_filled(
-                (ax + ox, ay + oy), (bx + ox, by + oy), (cx + ox, cy + oy), fill
-            )
-    for line, colour, width in cover.lines:
-        points = [imgui.ImVec2(x + ox, y + oy) for x, y in line]
-        draw_list.add_polyline(points, _u32(colour), width, 0)
 
 
 @cache

@@ -4,7 +4,7 @@ head a name and what to know of it. docs/loading-cars.md tells the same at more 
 
 from railroads.sim.calls import NEARLY_FULL
 from railroads.sim.goods import MIX_MOST
-from railroads.sim.railway import GENERAL_CARS_ERA, MIXED_CARS_ERA
+from railroads.sim.railway import MIXED_CARS_ERA
 
 LOADING_GUIDE: tuple[tuple[str, tuple[tuple[str, str], ...]], ...] = (
     (
@@ -17,10 +17,6 @@ LOADING_GUIDE: tuple[tuple[str, tuple[tuple[str, str], ...]], ...] = (
                     f"From era {MIXED_CARS_ERA}: drop up to {MIX_MOST} goods on a car. It carries one"
                     " of them at a time, never two together."
                 ),
-            ),
-            (
-                "General",
-                f"From era {GENERAL_CARS_ERA}: any food, or any common goods, one at a time.",
             ),
         ),
     ),
@@ -57,7 +53,6 @@ LOADING_GUIDE: tuple[tuple[str, tuple[tuple[str, str], ...]], ...] = (
                     " car of which pays most at the next stop."
                 ),
             ),
-            ("General", "Waits for enough of one good too, and takes the best paid."),
         ),
     ),
     (

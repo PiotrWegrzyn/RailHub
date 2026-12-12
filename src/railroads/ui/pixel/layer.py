@@ -48,7 +48,7 @@ from railroads.ui.iso_camera import IsoCamera, Vec2
 from railroads.ui.pixel.chunk_painter import Painter
 from railroads.ui.pixel.copies import GROUND, TRACK, ChunkJob
 from railroads.ui.pixel.gl_util import NearSides
-from railroads.ui.pixel.projection import CHUNK, ChunkPlacement, Rgba
+from railroads.ui.pixel.projection import CHUNK, ChunkPlacement, FloatArray, Rgba
 from railroads.ui.pixel.scenery import Scenery
 from railroads.ui.pixel.sheet import FINE, drawn_densities
 from railroads.ui.pixel.stand_shader import Box, sheet_for
@@ -226,8 +226,9 @@ class PixelLayer:
         self._grounds: dict[tuple[int, int, int], Rgba] = {}
         # The sheets of sprites here when chunks were last stood (sheet.drawn_densities).
         self._densities = drawn_densities()
-        # The near sides of the bridges in the chunks shown on this frame, and where they go on
-        # the screen.
+        # The chunks shown on this frame and the near sides of the bridges in them, and where
+        # they go on the screen.
+        self._shown: list[tuple[Texture, Rect]] = []
         self._near_sides: list[tuple[Texture, Rect]] = []
 
     def waiting(self) -> int:
@@ -348,6 +349,7 @@ class PixelLayer:
             if texture is not None:
                 self._textures.move_to_end(key)
                 shown += show(draw_list, texture, rect, clip)
+        self._shown = shown
         self._near_sides = [
             (near.texture, within(rect, near.box))
             for texture, rect in shown
@@ -368,6 +370,20 @@ class PixelLayer:
         before the trains on them, over the trains drawn since."""
         for texture, rect in self._near_sides:
             draw_list.add_image(imgui.ImTextureRef(texture.texture_id()), *rect)
+
+    def draw_again(self, draw_list: imgui.ImDrawList, shapes: FloatArray) -> None:
+        """Draws what the chunks just drawn show within these four-sided shapes on the screen,
+        a row of corners each, over what was drawn since."""
+        for texture, rect in self._shown:
+            found = overlapping(shapes, (*rect[0], *rect[1]))
+            if not len(found):
+                continue
+            shares = (found - rect[0]) / np.subtract(rect[1], rect[0])
+            ref = imgui.ImTextureRef(texture.texture_id())
+            draw_list.push_clip_rect(*rect, True)
+            for corners, uvs in zip(found.tolist(), shares.tolist(), strict=True):
+                draw_list.add_image_quad(ref, *corners, *uvs)
+            draw_list.pop_clip_rect()
 
     def _worked_out(self, chunk: ChunkKey, scale: int, until: float) -> bool:
         """Whether all that a chunk's texture is made from is there, what stands in it and its
@@ -606,6 +622,13 @@ def near_sides(texture: Texture) -> NearSides | None:
     """The near sides of the bridges in a chunk's texture the graphics card made, if any: one the
     CPU painted holds them itself, and trains run over them."""
     return getattr(texture, "near", None)
+
+
+def overlapping(shapes: FloatArray, box: tuple[float, float, float, float]) -> FloatArray:
+    """The shapes, a row of corners each, whose own boxes reach into `box`: left, top, right and
+    bottom."""
+    low, high = shapes.min(axis=1), shapes.max(axis=1)
+    return shapes[((low < box[2:]) & (high > box[:2])).all(axis=1)]
 
 
 def taken(texture: Texture, width: int, height: int) -> int:

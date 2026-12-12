@@ -273,12 +273,12 @@ The ideas every change to the game should follow.
 - The game is hard: its costs keep the player under pressure.
 - Technology is earned only by delivering goods of its category, more for every point of the
   buildings of that tree the player owns.
-- Technology takes micromanagement off the player over time, with general cars and bigger cars, so
-  they can move on to the next needs. A step before the general cars, a car can take whichever
-  of up to three goods the player drops on it, of any tiles, coal with grain too; with its lock
-  shut it takes one that fills it: first one the station has no more room for, then one filling
-  70% of its room there, and between goods as full the one that pays most. From the third era one general car carries all
-  food, taking whichever pays most at the next stop.
+- Technology takes micromanagement off the player over time, with bigger cars and cars of several
+  goods, so they can move on to the next needs. A car can take whichever of up to three goods the
+  player drops on it, of any tiles, coal with grain too, but none takes a whole kind of goods: what
+  a train carries is the player's choice. With its lock shut it takes one that fills it: first one
+  the station has no more room for, then one filling 70% of its room there, and between goods as
+  full the one that pays most.
 - Physical limits shape the network: a train's fuel range makes the player build refuelling stops.
 - Running an engine costs the same every year; only station upkeep rises, by a fixed 2% a year.
 - Bigger things cost disproportionately more to keep: a station's upkeep doubles with each level
@@ -586,6 +586,11 @@ The ideas every change to the game should follow.
 - What the map marks, such as a station's reach or how satisfied buildings are, is a light wash
   that what stands there shows through, glowing towards a thin line along its border; cells
   marked alike run together with no lines between them.
+- A building the player right-clicks shows what it traded last month as see-through lines low over
+  the ground: red from every place that brought it anything it needs or takes as a bonus, green to
+  every place that took what it made, other buildings and the player's stations alike; what came by
+  train comes from the station that handed it out. Glints run along each line the way the goods
+  went, and their icons lie on it.
 - Art is judged by eye first: a change to the art alone is shown in the game and the tests run
   only once its look is approved.
 

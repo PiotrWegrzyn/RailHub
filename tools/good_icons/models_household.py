@@ -479,7 +479,7 @@ def fibre():
     return spool()
 
 
-# ---------------------------------------------------------------- general common goods
+# ---------------------------------------------------------------- common goods
 
 
 GARMENTS = {
@@ -699,7 +699,7 @@ def wardrobe(open_angle=2.2):
 
 def common_goods():
     """Common goods: an open wardrobe of clothes with brown boots, a chair and a cast-iron
-    cauldron before it, what every home needs and the general car for them carries."""
+    cauldron before it, what every home needs."""
     from models_minerals import cauldron, shiny_world
 
     stage(azimuth=-24, elevation=20)

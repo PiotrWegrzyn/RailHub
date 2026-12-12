@@ -161,8 +161,8 @@ def test_what_a_flyover_draws_over_trains_under_it_stands_clear_over_the_ground(
 
     cover = track.bridge_cover(flyover, 1.0)
 
-    lowest = max(y for triangles, _ in cover.triangles for _, y in triangles)
-    assert cover.triangles
+    lowest = cover.shapes[..., 1].max()
+    assert len(cover.shapes)
     assert lowest < max(y for _, y in cover.ground) - BRIDGE_RISE / 2
 
 
@@ -229,3 +229,15 @@ def test_a_bridge_and_its_ramps_hide_the_ground_behind_them_and_not_that_before_
         return bool(((left < x) & (x < right) & (top < y + down) & (y + down < bottom)).any())
 
     assert [hidden(down) for down in (-30.0, -BRIDGE_RISE, 4.0)] == [False, True, False]
+
+
+def test_a_flyover_covers_trains_over_the_whole_width_of_its_deck() -> None:
+    game, track = flown_over()
+    constructions = game.constructions
+    flyover = next(p for p in constructions.track_at(CROSSING) if constructions.is_flyover(p))
+    middle = float(track.projection.to_pixels(*game.tile_map.grid.center(*CROSSING))[0])
+
+    cover = track.bridge_cover(flyover, 1.0)
+
+    x = cover.shapes[..., 0]
+    assert (middle - x.min(), x.max() - middle) == pytest.approx((cover.half, cover.half), abs=0.5)

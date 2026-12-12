@@ -86,11 +86,12 @@ from railroads.sim.trade import (
     HandOuts,
     OwnedShare,
     Satisfaction,
+    Sent,
     StationOrder,
     Stockpiles,
     Trade,
     input_stock,
-    keep_hand_outs,
+    sent_between,
     worth_to,
 )
 from railroads.sim.year_caches import year_cached
@@ -207,6 +208,9 @@ class Economy:
     # by kind and need, then cell: the month's trade counts it as got and hands out only the rest.
     # None in saves from before stations handed goods out at once.
     taken: dict[tuple[BuildingKind, Need], dict[int, float]] | None = None
+    # Where all that buildings took so went, whatever they are: per good, how much from each
+    # station to each cell, as flat cells. None in saves from before it was kept.
+    arrived: dict[Good, dict[tuple[int, int], float]] | None = None
 
     def __init__(self, tile_map: TileMap) -> None:
         self.tile_map = tile_map
@@ -292,6 +296,11 @@ class Economy:
                 key: {move.flat(cell): amount for cell, amount in taken.items()}
                 for key, taken in self.taken.items()
             }
+        if self.arrived is not None:
+            new.arrived = {
+                good: {(move.flat(a), move.flat(b)): amount for (a, b), amount in came.items()}
+                for good, came in self.arrived.items()
+            }
         return new
 
 
@@ -375,12 +384,15 @@ class MonthOfTrade:
         self.position = np.full(economy.cells, -1, dtype=np.intp)
         self.position[cells] = np.arange(cells.size)
         self.pairs: dict[Good, tuple[*_Pairs, tuple[float, ...]]] = {}
-        # Per good, where what each traded cell made went, as positions among the traded cells:
-        # to other cells, and into stations, by their place among them (_hand_outs).
-        self.to_cells: dict[Good, list[tuple[npt.NDArray[np.intp], ...]]] = {}
-        self.to_stations: dict[Good, list[tuple[npt.NDArray[np.intp], ...]]] = {}
-        self.to_cell_amounts: dict[Good, list[FloatArray]] = {}
-        self.to_station_amounts: dict[Good, list[FloatArray]] = {}
+        # Per good, what went from cell to cell, from cells into stations and from stations to
+        # cells, first what their buildings took as trains brought it (HandOuts).
+        self.to_cells: dict[Good, list[Sent]] = {}
+        self.to_stations: dict[Good, list[Sent]] = {}
+        self.from_stations: dict[Good, list[Sent]] = {}
+        for good, came in (economy.arrived or {}).items():
+            left, reached = np.array(list(came)).reshape(-1, 2).T
+            amounts = np.array(list(came.values()))
+            self.from_stations[good] = [sent_between(left, reached, amounts)]
         self.padded: tuple[npt.NDArray[np.intp], tuple[npt.NDArray[np.intp], ...]] | None = None
         # What buildings had taken as goods reached their station when their need was served:
         # what they take after that, while the month's trade is still going, counts for the next.
@@ -402,6 +414,10 @@ class MonthOfTrade:
         # What each station holds of each good, brought and gathered before, and the room it has
         # left for it: a row per good (GOOD_AT) and a column per station, in order.
         self.station_cells = list(stations)
+        cols = economy.tile_map.grid.cols
+        self.flat_stations = np.array(
+            [row * cols + col for row, col in self.station_cells], dtype=np.intp
+        )
         self.brought = np.zeros((len(GOODS), len(stations)))
         self.room = np.zeros((len(GOODS), len(stations)))
         for at, order in enumerate(stations.values()):
@@ -644,7 +660,10 @@ class MonthOfTrade:
         sellers, buyers, bounds = self._station_pairs()
         left = brought.copy()
         short = demand - received
-        distribute(sellers, buyers, bounds, left, short)
+        went, sent = distribute(sellers, buyers, bounds, left, short)
+        self.from_stations.setdefault(good, []).append(
+            sent_between(self.flat_stations[sellers[went]], self.cells[buyers[went]], sent)
+        )
         received[:] = demand - short
         gave = brought - left
         self.brought[row] = left
@@ -741,8 +760,9 @@ class MonthOfTrade:
         )
         used = np.zeros(sellers.size) if used is None else used
         used[went] += sent
-        self.to_cells.setdefault(good, []).append((sellers[went], buyers[went]))
-        self.to_cell_amounts.setdefault(good, []).append(sent)
+        self.to_cells.setdefault(good, []).append(
+            sent_between(self.cells[sellers[went]], self.cells[buyers[went]], sent)
+        )
         above = np.bincount(
             sellers[went], sent * (self.worth_to[buyers[went]] - 1.0), minlength=self.cells.size
         )
@@ -878,9 +898,13 @@ class MonthOfTrade:
         near = self._gather_pairs()[0]
         for good_row in np.unique(good_rows).tolist():
             here = good_rows == good_row
-            good = goods[good_row]
-            self.to_stations.setdefault(good, []).append((near[near_at[here]], station_at[here]))
-            self.to_station_amounts.setdefault(good, []).append(sent[here])
+            self.to_stations.setdefault(goods[good_row], []).append(
+                sent_between(
+                    self.cells[near[near_at[here]]],
+                    self.flat_stations[station_at[here]],
+                    sent[here],
+                )
+            )
         flat[cells] = left
         self.room[rows] = short.reshape(room.shape)
         return room - self.room[rows]
@@ -904,26 +928,6 @@ class MonthOfTrade:
             gathered = self.gathered[self.station_cells[station_at]]
             good = goods[good_at]
             gathered[good] = gathered.get(good, 0.0) + float(taken[good_at, station_at])
-
-    def _hand_outs(self) -> HandOuts:
-        """Where the month's goods went, as flat cells over the map (HandOuts)."""
-        to_cells = {
-            good: (
-                self.cells[np.concatenate([sellers for sellers, _ in parts])],
-                self.cells[np.concatenate([buyers for _, buyers in parts])],
-                np.concatenate(self.to_cell_amounts[good]),
-            )
-            for good, parts in self.to_cells.items()
-        }
-        to_stations = {
-            good: (
-                self.cells[np.concatenate([sellers for sellers, _ in parts])],
-                tuple(self.station_cells[at] for _, stations in parts for at in stations.tolist()),
-                np.concatenate(self.to_station_amounts[good]),
-            )
-            for good, parts in self.to_stations.items()
-        }
-        return HandOuts(to_cells, to_stations)
 
     def _produce(self, kind: BuildingKind) -> None:
         """Offers what a kind of processor could make from its stockpile: what its inputs allow,
@@ -1123,6 +1127,7 @@ class MonthOfTrade:
             stock[:] = 0.0
             stock[self.cells] = held
         self.economy.taken = self._taken_since_served()
+        self.economy.arrived = {}
         trade = Trade(
             self.cells,
             got,
@@ -1145,8 +1150,8 @@ class MonthOfTrade:
             self.owned_sent,
             goods_left,
             self.owned_reserved,
+            HandOuts.joined(self.to_cells, self.to_stations, self.from_stations),
         )
-        keep_hand_outs(trade, self._hand_outs())
         self.economy.levels[:] = Satisfaction.UNSATISFIED
         self.economy.levels[self.cells] = trade.levels()
         month = np.ones(self.economy.cells)

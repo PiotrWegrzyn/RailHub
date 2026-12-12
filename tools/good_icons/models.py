@@ -897,7 +897,7 @@ def mail():
     return group(objs, rotation=(0, math.radians(-7), 0), location=(0, 0, 0.1))
 
 
-# ---------------------------------------------------------------- general food
+# ---------------------------------------------------------------- food
 
 
 def apple_mat(name):
