@@ -20,14 +20,12 @@ from railroads.ui.pixel.art.harbour import IRON, WEATHERED, Wall, person
 from railroads.ui.pixel.art.lit_farmsteads import ACROSS, UP, _over
 from railroads.ui.pixel.art.lit_scene import Flat, Paint, Part, Scene, Stuff, Vec, drawn, lit
 from railroads.ui.pixel.art.mirror_works import kept_in
+from railroads.ui.pixel.art.oil_parts import HOOP, barrel_stack, oil, pipe, standing_barrel
 from railroads.ui.pixel.art.painter import Painter, Sprite, drawn_at, fineness, ground_turn
 from railroads.ui.pixel.art.parts import SCALE
 from railroads.ui.pixel.art.station_parts import walls
 
-# Crude gives back less of the sky and of what stands round it than water does: CRUDE_OWN of what
-# it shows is its own black.
-CRUDE_OWN = 0.8
-CRUDE = Paint((20, 17, 17), Stuff.POOL, CRUDE_OWN)
+CRUDE = oil((20, 17, 17), 0.8)
 SOAKED = Paint((64, 51, 42), Stuff.YARD, 1.5)
 
 # The timbers of a rig: sawn pine weathered by the sun, darker on the sides away from the viewer so
@@ -42,57 +40,15 @@ BELT = Paint((92, 62, 44))
 RUSTY = Paint((122, 74, 52), Stuff.STEEL)
 SHADE = Paint((38, 32, 30))
 
-# How far from the middle of the well its shadow shows, in metres across v and along u: a little past
-# its two sixths of the hex, on which the derrick's does not end.
+# How far from the middle of the well its shadow shows before it has faded away, in metres across v
+# and along u: a little past its two sixths of the hex, too few for a shadow as long as the derrick's.
 SHADOW_ROOM: Flat = (16.2, 18.7)
 
 FLAME = (Paint((244, 128, 40)), Paint((255, 226, 130)))
-# Barrels of oil: staves in the blue of the rare tier oil is of (railroads.sim.ports.TIER_COLOURS),
-# darkened, as Standard Oil's were, and white heads.
-BLUE_STAVES = Paint((64, 108, 168), Stuff.BOARDS, 0.17)
-WHITE_HEAD = Paint((228, 224, 212))
-HOOP = Paint((58, 54, 54))
 TANK_STAVES = Paint((166, 124, 82), Stuff.BOARDS, 0.26)
 
 
-# Round timbers, pipes and wheels.
-
-
-def _pole(
-    s: Scene,
-    a: Sequence[float],
-    b: Sequence[float],
-    thick: Flat,
-    paint: Paint,
-    cap: Paint | None = None,
-    sides: int = 8,
-) -> None:
-    """A round log or pipe from `a` to `b`, leaning any way, its radius `thick[0]` at `a` and
-    `thick[1]` at `b`, closed at `b` in `cap`."""
-    d = [q - p for p, q in zip(a, b, strict=True)]
-    long = math.hypot(*d)
-    d = [x / long for x in d]
-    ref = (0.0, 0.0, 1.0) if abs(d[2]) < 0.9 else (1.0, 0.0, 0.0)
-    p = _cross(d, ref)
-    size = math.hypot(*p)
-    p = [x / size for x in p]
-    q = _cross(d, p)
-
-    def rim(middle: Sequence[float], radius: float, turn: float) -> Vec:
-        c, n = radius * math.cos(turn), radius * math.sin(turn)
-        return tuple(m + c * x + n * y for m, x, y in zip(middle, p, q, strict=True))  # type: ignore[return-value]
-
-    turns = [2 * math.pi * k / sides for k in range(sides + 1)]
-    for one, two in itertools.pairwise(turns):
-        out = rim((0.0, 0.0, 0.0), 1.0, (one + two) / 2)
-        corners = [rim(a, thick[0], one), rim(b, thick[1], one)]
-        corners += [rim(b, thick[1], two), rim(a, thick[0], two)]
-        s.face(corners, paint, out)
-    s.face([rim(b, thick[1], turn) for turn in turns[:-1]], cap or paint, d)
-
-
-def _cross(a: Sequence[float], b: Sequence[float]) -> list[float]:
-    return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+# Wheels, vats and pits.
 
 
 def _big_wheel(s: Scene, radius: float, wide: float, paint: Paint, spokes: int = 6) -> None:
@@ -118,45 +74,7 @@ def _big_wheel(s: Scene, radius: float, wide: float, paint: Paint, spokes: int =
         c, n = math.cos(math.pi * k / spokes), math.sin(math.pi * k / spokes)
         r = radius - rim / 2
         s.bar((-r * c, 0.0, -r * n), (r * c, 0.0, r * n), wide * 0.45, paint.toned(0.82), 0.2)
-    _pole(s, (0.0, -wide * 0.8, 0.0), (0.0, wide * 0.8, 0.0), (0.2, 0.2), IRON)
-
-
-# Barrels, vats and pits.
-
-
-def _barrel(s: Scene, size: float = 1.25) -> None:
-    """A barrel of oil standing on its end, its staves blue and its head white."""
-    r, h = 0.34 * size, 0.95 * size
-    s.lathe([(0.0, r * 0.84), (h / 2, r), (h, r * 0.84)], BLUE_STAVES, WHITE_HEAD, sides=12)
-    for at in (0.16, 0.84):
-        wide = r * (0.84 + 0.16 * (1 - abs(at - 0.5) * 2)) + 0.02
-        s.lathe([(h * at - 0.05, wide), (h * at + 0.05, wide)], HOOP, sides=12)
-
-
-def _barrel_lying(s: Scene, size: float = 1.25) -> None:
-    """A barrel of oil on its side along u, its white heads to either end."""
-    r, h = 0.34 * size, 0.95 * size
-    sections = (-h / 2, 0.84 * r), (0.0, r), (h / 2, 0.84 * r)
-    ring = [(math.cos(math.pi * k / 6), math.sin(math.pi * k / 6)) for k in range(13)]
-    skin = [[(u, wide * c, r + wide * z) for c, z in ring] for u, wide in sections]
-    s.skin(skin, BLUE_STAVES, (0.0, r))
-    for end, way in ((0, -1.0), (2, 1.0)):
-        s.face(skin[end][:-1], WHITE_HEAD, (way, 0.0, 0.0), (0.0, 1.0, 0.0))
-    for at in (-0.33, 0.33):
-        wide = r * (1 - 0.32 * abs(at)) + 0.02
-        hoop = [
-            [(u, wide * c, r + wide * z) for c, z in ring] for u in (h * at - 0.05, h * at + 0.05)
-        ]
-        s.skin(hoop, HOOP, (0.0, r))
-
-
-def _stack(s: Scene, rows: Sequence[int], size: float = 1.25) -> None:
-    """Barrels lying side by side along v, their heads to +u, `rows` of them from the ground up."""
-    step = 0.70 * size
-    for tier, count in enumerate(rows):
-        for k in range(count):
-            with s.placed(0.0, (k - (count - 1) / 2) * step, tier * 0.59 * size):
-                _barrel_lying(s, size)
+    pipe(s, ((0.0, -wide * 0.8, 0.0), (0.0, wide * 0.8, 0.0)), 0.2)
 
 
 def _vat(s: Scene, radius: float, high: float, full: float = 0.4) -> None:
@@ -257,8 +175,8 @@ def _walking_beam(s: Scene, post: float, wheel: float) -> None:
             for t in (at - 0.012, at + 0.012)
         )
         s.bar(one, two, 0.56, IRON, 0.86)
-    _pole(s, (0.0, 0.0, 0.5), (0.0, 0.0, 1.5), (0.24, 0.24), IRON)
-    _pole(s, (0.0, 0.0, 1.5), (0.0, 0.0, 4.75), (0.06, 0.06), IRON)
+    pipe(s, ((0.0, 0.0, 0.5), (0.0, 0.0, 1.5)), 0.24)
+    pipe(s, ((0.0, 0.0, 1.5), (0.0, 0.0, 4.75)), 0.06)
     with s.placed(wheel, 0.75, 1.85):
         _big_wheel(s, 1.62, 0.42, RIG)
     crank = (wheel - 0.35, 0.0, 1.25)
@@ -333,10 +251,10 @@ def rig(s: Scene) -> None:
     with s.placed(5.6, 6.6):
         _vat(s, 2.5, 3.2)
     with s.placed(0.9, 8.8, 0.0, 62):
-        _stack(s, (4, 3, 2))
+        barrel_stack(s, 4, 3)
     for u, v in ((4.5, 10.2), (5.5, 10.0), (3.6, 10.6)):
         with s.placed(u, v):
-            _barrel(s)
+            standing_barrel(s)
     with s.placed(-0.6, 5.0, 0.0, 200):
         person(s, 2)
     with s.placed(2.6, 9.4, 0.0, 30):
@@ -358,17 +276,16 @@ def _gas_flare(s: Scene, high: float) -> None:
 
 
 def _flow_line(s: Scene, points: Sequence[Vec], radius: float = 0.14) -> None:
-    """An iron pipe through `points`, a collar at each bend, on posts where it runs level."""
+    """An iron pipe through `points`, on posts where it runs level."""
+    pipe(s, points, radius)
     for a, b in itertools.pairwise(points):
-        _pole(s, a, b, (radius, radius), IRON)
-        if a[2] == b[2]:
-            count = max(1, round(math.dist(a, b) / 3.2))
-            for k in range(count):
-                t = (k + 0.5) / count
-                u, v = (p + (q - p) * t for p, q in zip(a[:2], b[:2], strict=True))
-                s.box((u - 0.12, u + 0.12), (v - 0.12, v + 0.12), (0.0, a[2] - radius), OILED)
-    for u, v, z in points[1:-1]:
-        _pole(s, (u, v, z - 0.2), (u, v, z + 0.2), (radius + 0.08, radius + 0.08), IRON)
+        if a[2] != b[2]:
+            continue
+        count = max(1, round(math.dist(a, b) / 3.2))
+        for k in range(count):
+            t = (k + 0.5) / count
+            u, v = (p + (q - p) * t for p, q in zip(a[:2], b[:2], strict=True))
+            s.box((u - 0.12, u + 0.12), (v - 0.12, v + 0.12), (0.0, a[2] - radius), OILED)
 
 
 # Where the ground is trodden bare, in rounds of earth (u, v, r) `r` metres across, where crude has
