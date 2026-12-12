@@ -188,8 +188,7 @@ def _whole_pixels(top_left: Vec2, bottom_right: Vec2) -> Box:
     )
 
 
-# Up to how many points' lifts are looked up one by one, as each is remembered, rather than worked out
-# together.
+# Up to how many points at once have their lifts remembered, rather than worked out every time.
 FEW_MARKS = 256
 
 
@@ -212,9 +211,7 @@ class OnGround:
         if np.size(x) <= FEW_MARKS:
             # Where marks stand, such as the dollars over the player's buildings, frame after frame.
             xs, ys = np.broadcast_arrays(x, y)
-            points = zip(xs.ravel().tolist(), ys.ravel().tolist(), strict=True)
-            lifts = np.array([self._elevation.lift_at(*point) for point in points])
-            return sx, sy - lifts.reshape(xs.shape) * self._camera.pixel_scale
+            return sx, sy - self._elevation.lifts_at(xs, ys) * self._camera.pixel_scale
         return sx, sy - self._elevation.lift(x, y) * self._camera.pixel_scale
 
 

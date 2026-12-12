@@ -760,6 +760,18 @@ class Elevation:
             lift = self._lifts[(x, y)] = float(self.lift(x, y))
         return lift
 
+    def lifts_at(self, x: FloatArray, y: FloatArray) -> FloatArray:
+        """lift_at of several points, those not remembered yet worked out together."""
+        points = list(zip(x.ravel().tolist(), y.ravel().tolist(), strict=True))
+        missing = [point for point in dict.fromkeys(points) if point not in self._lifts]
+        if missing:
+            if len(self._lifts) + len(missing) > LIFTS_KEPT:
+                self._lifts.clear()
+                missing = list(dict.fromkeys(points))
+            lifts = self.lift(*np.array(missing).T)
+            self._lifts.update(zip(missing, lifts.tolist(), strict=True))
+        return np.array([self._lifts[point] for point in points]).reshape(x.shape)
+
     def area(
         self,
         left: int,
