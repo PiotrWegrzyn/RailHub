@@ -66,8 +66,8 @@ E, SE, S, SW, W, NW, N, NE = 0, 2, 3, 4, 6, 8, 9, 10
 LINE = 24
 WEST, OLD_TOWN, FARMS, CITY = (LINE, 2), (LINE, 15), (LINE, 20), (26, 25)
 PLATFORM, PLATFORM_WAY = (27, 26), (NW, SE)
-CITY_LEVEL = 4
-FARMS_LEVEL = 2
+CITY_LEVEL = 5
+FARMS_LEVEL = 3
 # The airport's station behind the city, and the station out of sight down the coast at the
 # other end of the line under the maglev's guideway.
 AIRPORT, COAST_END = (22, 30), (41, 17)
@@ -340,7 +340,7 @@ def layout_game(rng: random.Random) -> Game:
     _build_towns(game.constructions)
     _sow_farms(game.constructions, random.Random(3))
     for stops, power, kinds, years, goods in (
-        ((OLD_TOWN, FARMS), Power.STEAM, PASSENGER_KINDS, TANK, PEOPLE),
+        ((OLD_TOWN, FARMS), Power.STEAM, (Kind.LIGHT,), TANK, PEOPLE),
         ((OLD_TOWN, CITY, OLD_TOWN, WEST), Power.STEAM, GOODS_KINDS, TY2, FARM_GOODS),
         ((FARMS, CITY), Power.DIESEL, GOODS_KINDS, DIESEL, FARM_GOODS),
         ((FARMS, CITY), Power.DIESEL, PASSENGER_KINDS, MODERN, PEOPLE),
