@@ -129,6 +129,19 @@ class RenderTarget:
         _UNWANTED_FRAMEBUFFERS.append(self.framebuffer)
 
 
+def copy_moved(source: RenderTarget, target: RenderTarget, x: int, y: int) -> None:
+    """Copies what `source` holds into `target`, as big, moved by (`x`, `y`) pixels, leaving out
+    what falls beside it."""
+    width, height = target.size
+    size = width - abs(x), height - abs(y)
+    saved = saved_gl_state()
+    GL.glBindFramebuffer(GL.GL_FRAMEBUFFER, source.framebuffer)
+    GL.glBindTexture(GL.GL_TEXTURE_2D, target.texture)
+    to, at = (max(x, 0), max(y, 0)), (max(-x, 0), max(-y, 0))
+    GL.glCopyTexSubImage2D(GL.GL_TEXTURE_2D, 0, *to, *at, *size)
+    restore_gl_state(saved)
+
+
 def use(program: int, uniforms: dict[str, tuple[str, tuple]], inputs: tuple[int, ...]) -> None:
     """Draws with `program` from now on, with these uniforms, reading `inputs` from texture
     units 0 on."""
