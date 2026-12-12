@@ -5,8 +5,8 @@ chunk at a time as it is drawn (trees_in), always the same ones: one to a square
 pixels a side, at a spot of its own in it, wherever woods cover that spot
 (railroads.ui.pixel.ground.Ground.woods_at).
 
-Woods differ from stand to stand, so no two look alike: old stands of big trees grown into each
-other and young ones of small trees with gaps between, thin patches where trees are missing,
+The trees stand close, crown to crown, and woods differ from stand to stand, so no two look alike:
+old stands of big trees and young ones of smaller, a glade here and there where some are missing,
 stands of spruces among broadleaved trees and palms in the jungle, and their greens turning darker
 in some regions and more golden in others."""
 
