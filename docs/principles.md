@@ -501,6 +501,8 @@ The ideas every change to the game should follow.
   earth and the termites' mounds. The tundra is moss over low hummocks with heath, pale lichen,
   stones and the white heads of cotton grass, and the taiga's floor moss, needles, bilberry and
   reindeer lichen.
+- The badlands are cracked clay and dry grass, with low buttes whose steep walls show their strata.
+  Cold mountains rise from tundra, and mountains hide the rivers their slopes rise over.
 - A deposit shows here and there as a model lying on the ground: a boulder with a vein of its ore.
 - Every kind of building is recognisable at a glance from a middle zoom and never looks like a
   house or like another kind: it shows what it is by its shape and by one subtle sign, such as a
