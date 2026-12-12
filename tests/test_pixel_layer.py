@@ -300,7 +300,11 @@ def test_a_chunk_texture_cut_into_parts_covers_each_of_its_pixels_once() -> None
     assert (covered == 1).all()
 
 
-def test_up_close_only_the_parts_of_a_chunk_around_the_view_are_made() -> None:
+def test_up_close_only_the_parts_of_a_chunk_around_the_view_are_made(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(layer_module, "UPLOAD_BUDGET_S", math.inf)
+    monkeypatch.setattr(layer_module, "JUMP_BUDGET_S", math.inf)
     gui = imgui.create_context()
     io = imgui.get_io()
     io.display_size = imgui.ImVec2(1280, 800)

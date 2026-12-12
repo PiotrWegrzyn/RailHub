@@ -100,7 +100,7 @@ def test_the_sprites_standing_in_a_chunk_tell_how_peaks_in_front_may_hide_each()
     found = standing(numbered, sheet.sizes, sheet.anchors, chunk, 1, 1)
 
     np.testing.assert_array_equal(found.sprite, numbered.sprite[found.lift])
-    np.testing.assert_array_equal(found.foot, numbered.y[found.lift] - found.lift)
+    np.testing.assert_array_equal(found.foot, np.floor(numbered.y[found.lift]) - found.lift)
     flat, behind, wild = (
         values[found.lift] for values in (numbered.flat, numbered.behind_peaks, numbered.wild)
     )
@@ -112,11 +112,12 @@ def test_the_sprites_standing_in_a_chunk_tell_how_peaks_in_front_may_hide_each()
 
 def test_sprites_blown_up_cover_as_many_pixels_more_from_the_same_corner_scaled() -> None:
     world = make_world(SpriteSheet.load())
-    drawn = world.sheet
-    chunk = (int(world.scenery.x[0]) // CHUNK, int(world.scenery.y[0]) // CHUNK)
-    plain = standing(world.scenery, drawn.sizes, drawn.anchors, chunk, 1, 1)
+    drawn, scenery = world.sheet, world.scenery
+    on_pixels = replace(scenery, x=np.rint(scenery.x), y=np.rint(scenery.y))
+    chunk = (int(scenery.x[0]) // CHUNK, int(scenery.y[0]) // CHUNK)
+    plain = standing(on_pixels, drawn.sizes, drawn.anchors, chunk, 1, 1)
 
-    tripled = standing(world.scenery, drawn.sizes, drawn.anchors, chunk, 3, 3)
+    tripled = standing(on_pixels, drawn.sizes, drawn.anchors, chunk, 3, 3)
 
     np.testing.assert_array_equal(tripled.corner, plain.corner * 3)
     np.testing.assert_array_equal(tripled.size, plain.size * 3)

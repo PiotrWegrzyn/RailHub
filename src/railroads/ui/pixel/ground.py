@@ -189,9 +189,11 @@ from railroads.ui.pixel.road_paint import (
 from railroads.ui.pixel.road_surfaces import (
     ASPHALT,
     DIRT,
+    NO_STREETS,
     SETTS,
     STREET,
     RoadSurfaces,
+    Streets,
     road_surfaces,
 )
 from railroads.ui.pixel.streams import (
@@ -216,15 +218,16 @@ class Ground:
         projection: PixelProjection,
         angle_deg: float,
         elevation: Elevation,
-        motoring: bool = False,
+        streets: Streets = NO_STREETS,
     ) -> None:
         self.tile_map = tile_map
         self.constructions = constructions
         self.projection = projection
         self.elevation = elevation
-        # Whether the streets of towns are asphalt yet (railroads.ui.pixel.road_surfaces.motoring),
-        # set by the world as the years go by.
-        self.motoring = motoring
+        # What the streets of towns are like (railroads.ui.pixel.road_surfaces.Streets), set by the
+        # world as the years go by, and what they were like when last worked out.
+        self.streets = streets
+        self._streets_shown = streets
         self._biomes = biome_grid(tile_map)
         land = tile_map.terrain == Terrain.LAND
         self._land = land
@@ -297,7 +300,7 @@ class Ground:
         yield
         roads = town_roads(self.constructions, self._kept_roads)
         yield
-        surfaces = road_surfaces(self.constructions, roads, self.motoring)
+        surfaces = road_surfaces(self.constructions, roads, self.streets.motoring)
         yield
         self.roads, self.surfaces = roads, surfaces
         self.road_table = _road_table(self.roads, self.surfaces)
@@ -306,8 +309,10 @@ class Ground:
         self._surfaced = dict(
             zip(map(tuple, self.roads.segments.tolist()), self.surfaces.kinds.tolist(), strict=True)
         )
+        aged = self.streets.age != self._streets_shown.age
+        self._streets_shown = self.streets
         resurfaced = [
-            edge for edge, kind in self._surfaced.items() if before.get(edge, kind) != kind
+            edge for edge, kind in self._surfaced.items() if aged or before.get(edge, kind) != kind
         ]
         self.resurfaced = np.array(resurfaced, dtype=np.float64).reshape(-1, 4)
         yield

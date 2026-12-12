@@ -28,9 +28,9 @@ def flat_boards() -> Iterator[None]:
 def drawn_sheets(
     tmp_path_factory: pytest.TempPathFactory,
 ) -> dict[int, tuple[Image.Image, dict[str, list[int]]]]:
-    """The sprite sheet drawn from the art code at each of SHEET_RESOLUTIONS. Drawing it takes about
-    a minute on one core, so a test run draws it once, on every core: under xdist the first
-    worker to need it draws it and leaves it in the run's temporary folder for the others."""
+    """The sprite sheet drawn from the art code at each of SHEET_RESOLUTIONS. Drawing its thousands
+    of sprites takes long, so a test run draws it once, on every core: under xdist the first worker
+    to need it draws it and leaves it in the run's temporary folder for the others."""
     if "PYTEST_XDIST_WORKER" not in os.environ:
         return _drawn_sheets()
     shared = tmp_path_factory.getbasetemp().parent / "drawn_sheets.pickle"
