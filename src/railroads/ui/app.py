@@ -59,7 +59,15 @@ from railroads.ui.theme import apply_theme, color_u32
 from railroads.ui.tiles_window import TilesWindow
 from railroads.ui.top_bar import draw_pause_banner, draw_top_bar
 from railroads.ui.tutorial_panel import Place, draw_tutorial
-from railroads.ui.waiting_screen import Label, Shatter, tip_shown, tips_for, waiting_line
+from railroads.ui.waiting_screen import (
+    TIPS,
+    WORK,
+    Label,
+    Shatter,
+    shuffled,
+    tip_shown,
+    waiting_line,
+)
 from railroads.ui.web_setup import go_back_to_landing, page_setup
 from railroads.ui.workers import FRAME_SECONDS, FrameWorker, submit_steps, worker
 
@@ -599,6 +607,7 @@ class Shell:
         self._began = 0.0
         self._labels: list[Label] = []
         self._tips: list[str] = []
+        self._work: list[str] = []
         self._shatter: Shatter | None = None
         # The pictures of a new map's history, kept until the screen has broken up, and the size
         # in points of the window they are drawn for.
@@ -707,7 +716,8 @@ class Shell:
         self._pictured = pictured
         self._began = time.monotonic()
         self._shatter = None
-        self._tips = tips_for(np.random.default_rng())
+        rng = np.random.default_rng()
+        self._tips, self._work = shuffled(TIPS, rng), shuffled(WORK, rng)
         self._progress = ""
         self._done = None
         self._frame_seconds = FRAME_SECONDS
@@ -924,7 +934,7 @@ class Shell:
         if self._new_game_on is None or self._pictured:
             return self._doing
         random_place = self._new_game_on == MapChoice.WORLD
-        return waiting_line(time.monotonic() - self._began, random_place)
+        return waiting_line(time.monotonic() - self._began, random_place, self._work)
 
     @staticmethod
     def _text(text: str, colour: imgui.ImVec4) -> Label:

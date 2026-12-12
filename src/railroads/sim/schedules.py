@@ -216,8 +216,10 @@ class Schedules:
         return stops
 
     def taken(self, train: Train, template: Stop) -> int:
-        """How many of a stop's cars a train takes on there: from the left, while its engine has
-        room for them and can pull them, leaving out those it can't carry."""
+        """How many of a stop's cars a train takes on there at the most: from the left, while its
+        engine has room for them and can pull them, those of several goods full of the lightest of
+        them, leaving out those it can't carry. Heavier loads in front may leave the last of them
+        at the station (railroads.sim.calls.StationCalls.left_behind)."""
         stop = Stop(template.cell)
         if not template.refuel_only:
             self._fill(train, stop, template)

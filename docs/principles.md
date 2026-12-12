@@ -278,7 +278,8 @@ The ideas every change to the game should follow.
   player drops on it, of any tiles, coal with grain too, but none takes a whole kind of goods: what
   a train carries is the player's choice. With its lock shut it takes one that fills it: first one
   the station has no more room for, then one filling 70% of its room there, and between goods as
-  full the one that pays most.
+  full the one that pays most. Cars weigh what they really load: from the front, each takes only
+  what its engine can still pull it full of, and one with nothing light enough stays behind.
 - Physical limits shape the network: a train's fuel range makes the player build refuelling stops.
 - Running an engine costs the same every year; only station upkeep rises, by a fixed 2% a year.
 - Bigger things cost disproportionately more to keep: a station's upkeep doubles with each level

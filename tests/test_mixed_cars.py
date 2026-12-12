@@ -257,3 +257,81 @@ def test_a_car_of_several_goods_carries_processed_food_in_a_medium_car() -> None
     assert car.good == Good.BREAD
     assert car.capacity == pytest.approx(MEDIUM_CAR)
     assert car.capacity < railway.car_capacity(Good.BREAD, train.engine)
+
+
+WHEAT_OR_APPLES = Mix((Good.WHEAT, Good.APPLES))
+
+
+@pytest.mark.parametrize(
+    ("waiting", "taken"),
+    [
+        (Good.WHEAT, [Good.WHEAT, Good.WHEAT]),
+        (Good.APPLES, [Good.APPLES, Good.APPLES, Good.APPLES]),
+    ],
+    ids=["heavy loads in front", "light loads in front"],
+)
+@pytest.mark.parametrize("locked", [True, False])
+def test_a_car_goes_along_only_if_the_engine_pulls_it_full_on_top_of_those_in_front(
+    waiting: Good, taken: list[Good], locked: bool
+) -> None:
+    _, railway = joined_stations()
+    train = railway.buy()
+    assert train is not None
+    cars = [WHEAT_OR_APPLES] * 3
+    train.stops = [Stop(HERE, cars, waits=[locked] * 3), Stop(THERE)]
+    railway.station_goods(HERE).stockpile[waiting] = 1_000.0
+
+    railway.run(0.1)
+
+    assert train.status == "Running"
+    assert [car.good for car in train.cars] == taken
+    assert all(car.load == pytest.approx(car.capacity) for car in train.cars)
+    assert train.tonnes <= railway.max_pull(train.engine)
+
+
+def test_a_car_of_several_goods_takes_only_one_light_enough_for_what_the_engine_has_left() -> None:
+    _, railway = joined_stations()
+    train = railway.buy()
+    assert train is not None
+    last = Mix((Good.COAL, Good.APPLES))
+    train.stops = [Stop(HERE, [Good.WHEAT, Good.APPLES, last], waits=[True] * 3), Stop(THERE)]
+    railway.station_goods(HERE).stockpile.update(
+        {Good.WHEAT: 1_000.0, Good.APPLES: 1_000.0, Good.COAL: 1_000.0}
+    )
+
+    railway.run(0.1)
+
+    assert [car.good for car in train.cars] == [Good.WHEAT, Good.APPLES, Good.APPLES]
+
+
+def test_a_car_waits_to_choose_until_those_in_front_have_chosen() -> None:
+    _, railway = joined_stations()
+    train = railway.buy()
+    assert train is not None
+    train.stops = [Stop(HERE, [WHEAT_OR_APPLES] * 3, waits=[True] * 3), Stop(THERE)]
+    stock = railway.station_goods(HERE).stockpile
+    size = railway.car_capacity(Good.APPLES, train.engine, WHEAT_OR_APPLES)
+    stock[Good.APPLES] = size
+    railway.run(0.05)
+    one_filled = [car.load > 0 for car in train.cars]
+    stock[Good.APPLES] = 2 * size
+
+    railway.run(0.05)
+
+    assert one_filled == [True, False, False]
+    assert train.status == "Running"
+    assert [car.good for car in train.cars] == [Good.APPLES] * 3
+
+
+def test_a_schedules_train_takes_along_cars_that_may_turn_out_light_enough() -> None:
+    _, railway = joined_stations()
+    train = railway.buy()
+    assert train is not None
+    schedule = railway.schedules.of(train)
+    assert schedule is not None
+    schedule.stops = [Stop(HERE, [WHEAT_OR_APPLES] * 3), Stop(THERE, [Good.WHEAT] * 3)]
+    railway.schedules.settle(schedule)
+
+    taken = [len(stop.cars) for stop in train.stops]
+
+    assert taken == [3, 2]
