@@ -732,14 +732,16 @@ LAP = (
 
 
 def _woman(s: Scene, look: Woman) -> dict[str, Vec]:
-    skin = Paint(SKINS[look.skin])
+    _below_her_waist(s, look)
+    return _above_her_waist(s, look)
+
+
+def _below_her_waist(s: Scene, look: Woman) -> None:
     cloth = Paint(look.dress)
-    bodice = Paint(look.bodice or look.dress)
     skirt = SKIRTS[look.cut]
     levels = list(reversed(skirt))
     if look.seated:
         _her_lap(s, look, skirt[-1][0] > 0.2)
-        skirt = ((1.09, 0.0, 0.095, 0.12),)
     elif look.cut == "slacks":
         _legs(s, look.stride, look.dress, look.shoes, slim=0.92)
         hips = [(0.84, -0.01, 0.125, 0.165), (0.96, -0.01, 0.125, 0.168), (1.08, 0.0, 0.10, 0.125)]
@@ -757,11 +759,16 @@ def _woman(s: Scene, look: Woman) -> dict[str, Vec]:
             _tiers(s, levels, Paint(look.trim), look.cut == "bustle")
         if look.apron is not None:
             _apron(s, levels, Paint(look.apron))
-    waist = skirt[0][0]
+
+
+def _above_her_waist(s: Scene, look: Woman) -> dict[str, Vec]:
+    skin = Paint(SKINS[look.skin])
+    bodice = Paint(look.bodice or look.dress)
+    waist, _, deep, broad = (1.09, 0.0, 0.095, 0.12) if look.seated else SKIRTS[look.cut][0]
     oval(
         s,
         [
-            (waist - 0.03, 0.0, skirt[0][2] * 1.05, skirt[0][3] * 1.05),
+            (waist - 0.03, 0.0, deep * 1.05, broad * 1.05),
             (1.20, 0.012, 0.108, 0.145),
             (1.32, 0.018, 0.118, 0.160),
             (1.40, 0.004, 0.090, 0.160),
@@ -868,6 +875,54 @@ def from_the_hips(s: Scene, look: Man) -> None:
     """A man from the hips up, for one whose legs are drawn apart."""
     with s.thin():
         _man(s, look)
+
+
+# How high someone bends, and how high the hips of someone kneeling are lower than standing.
+HIPS = 0.96
+KNEELING = 0.50
+
+
+def bent(s: Scene, look: Man | Woman, lean: float) -> dict[str, Vec]:
+    """Someone standing bent `lean` degrees forward over what they are doing; returns where their
+    hands are."""
+    with s.thin():
+        if isinstance(look, Man):
+            below = (look.socks or SKINS[look.skin]) if look.shorts else None
+            _legs(s, look.stride, look.trousers, look.shoes, look.wide_legs, below)
+        else:
+            _below_her_waist(s, look)
+        return _leaning(s, look, lean, 0.0)
+
+
+def kneeling(s: Scene, look: Man | Woman, lean: float) -> dict[str, Vec]:
+    """Someone on their knees, bent `lean` degrees forward; returns where their hands are."""
+    with s.thin():
+        if isinstance(look, Man):
+            cloth, shoe = Paint(look.trousers), Paint(look.shoes)
+            for side in (-0.11, 0.11):
+                hip, knee = (0.0, side, HIPS - KNEELING + 0.02), (0.16, side * 1.1, 0.10)
+                limb(s, (hip, knee), (0.10, 0.085), cloth, 8, ends=True)
+                limb(s, (knee, (-0.30, side * 1.1, 0.08)), (0.08, 0.055), cloth, 8, ends=True)
+                egg(s, (-0.36, side * 1.1, 0.07), (0.10, 0.05, 0.06), shoe, 8, 4)
+        else:
+            lap = (
+                (0.02, -0.12, 0.42, 0.31),
+                (0.22, -0.10, 0.38, 0.29),
+                (0.42, -0.03, 0.22, 0.22),
+                (HIPS - KNEELING + 0.12, 0.0, 0.10, 0.125),
+            )
+            oval(s, lap, Paint(look.dress), 14, (Paint(look.dress).toned(0.5), None))
+        return _leaning(s, look, lean, KNEELING)
+
+
+def _leaning(s: Scene, look: Man | Woman, lean: float, lower: float) -> dict[str, Vec]:
+    with s.placed(0.0, 0.0, HIPS - lower, lean=-lean), s.placed(0.0, 0.0, -HIPS):
+        hands = _man(s, look) if isinstance(look, Man) else _above_her_waist(s, look)
+    c, n = math.cos(math.radians(lean)), math.sin(math.radians(lean))
+    return {
+        name: (u * c + (z - HIPS) * n, v, (z - HIPS) * c - u * n + HIPS - lower)
+        for name, (u, v, z) in hands.items()
+    }
 
 
 def child(s: Scene, build: Callable[[Scene], object], tall: float = 0.68) -> None:

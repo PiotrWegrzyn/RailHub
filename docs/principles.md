@@ -472,7 +472,7 @@ The ideas every change to the game should follow.
 - Buildings stand off a minor river wherever their cell has room for them beside it: homes and
   works take the sixths it runs through last, a big building the half with less of it, and a
   farmstead moves along the back of its field to dry ground. The gardens it runs through are its
-  banks, with reeds, a willow, geese or a rowing boat.
+  banks, with reeds, a willow, an angler or a rowing boat.
 - A town is made of whole hexagons, never loose triangles. A cell with anything that does not grow
   from the land (homes, works, shops, churches, ports) gets a road all round it, along every edge
   it shares with land, and its empty sixths are filled: gardens, parks, squares and markets by
@@ -483,6 +483,13 @@ The ideas every change to the game should follow.
   Fields, farms, mines, quarries and logging camps keep their own ground and no road; a mine,
   pit or quarry standing in a town cell lies on the town's ground like the rest of it. Track and
   stations never lay a road.
+- What fills the empty sixths of a town is laid out thing by thing, as on a layout: in gardens
+  beds of vegetables, fruit trees, wells, beehives, washing and a pond inside a fence of their
+  own, in parks walks, old trees and a bandstand, on squares cafes, kiosks and limes, and on
+  markets stalls, each a model after a real one, with people of the age at work and at rest among
+  them. No cell has the same corner twice, cells beside each other differ, and a cell has one
+  grand thing at most, such as a fountain, a market hall or a bandstand. Nothing there hides a
+  building of its cell or turns its back to the viewer.
 - The roads of a town are laid stone by stone, as sharp as its buildings: setts in courses across
   them between kerbs. Where a minor river runs under one, it crosses on a low stone bridge.
 - Villages and towns are alive, and their roads tell where and when one is: who walks them, what
@@ -561,8 +568,9 @@ The ideas every change to the game should follow.
   every zoom.
 - One scale for every building, measured by houses: a barn a touch bigger than a house, a works
   bigger than a tenement, a station fitting the buildings around it. Only what could not be read
-  at its true size is drawn bigger: farm animals are twice their size, people on the roads and
-  their own animals two thirds over it and what horses draw half. Cars are as big as the trains.
+  at its true size is drawn bigger: farm animals are twice their size, people and their own
+  animals two thirds over it, and what horses draw and what people use in gardens and on squares
+  half. Cars are as big as the trains.
 - A building's colours follow what it makes and its tier: amber and copper for beer, white and
   blue for milk, glowing metal and steel grey for steel, each touched with the colour of its tier,
   the tier of what it makes. Homes show theirs in their roofs: grey and green houses, blue

@@ -1,6 +1,6 @@
 """What fills the empty sixths of town cells, so every cell with a building of a town reads as a
 whole hexagon of a model town rather than houses dotted over a meadow: gardens, parks, squares
-with a fountain and a market (railroads.ui.pixel.art.fillers), one module to a sixth; and the
+with a fountain and a market (railroads.ui.pixel.art.foliage), one module to a sixth; and the
 ground under the sixths buildings stand on, the same as the fillers round them: a mown lawn
 among parks (MOWN), setts among squares and the market, and the land's own grass among gardens.
 
@@ -77,8 +77,10 @@ def cell_sixths(constructions: Constructions) -> dict[Cell, list[str | None]]:
     edge of the cell it faces: a kind of filler, "lawn" or "setts" under a building, or None
     where the map's own ground shows. A cell built in no more since the last asking, on the same
     level of town (town_levels), is as it was then."""
-    levels = town_levels(constructions)
     kept = _SIXTHS.get(constructions)
+    if kept is not None and kept[0] == constructions.version:
+        return kept[2]
+    levels = town_levels(constructions)
     changed = None if kept is None else constructions.changed_since(kept[0])
     known = {} if kept is None or changed is None else kept[1]
     for cell in changed or ():
@@ -101,14 +103,15 @@ def cell_sixths(constructions: Constructions) -> dict[Cell, list[str | None]]:
             full[cell] = held
     if full:
         sixths |= {cell: full[cell] for cell, _ in constructions.cells() if cell in full}
-    _SIXTHS[constructions] = (constructions.version, known)
+    _SIXTHS[constructions] = (constructions.version, known, sixths)
     return sixths
 
 
-# The version of each Constructions cell_sixths was last asked about, and by cell the level of
-# town it was on then, whether fillers stand in it and what its sixths held.
+# The version of each Constructions cell_sixths was last asked about; by cell the level of town it
+# was on then, whether fillers stand in it and what its sixths held; and what it answered.
 _SIXTHS: weakref.WeakKeyDictionary[
-    Constructions, tuple[int, dict[Cell, tuple[str, bool, list[str | None]]]]
+    Constructions,
+    tuple[int, dict[Cell, tuple[str, bool, list[str | None]]], dict[Cell, list[str | None]]],
 ] = weakref.WeakKeyDictionary()
 
 

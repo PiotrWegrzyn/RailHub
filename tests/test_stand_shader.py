@@ -94,6 +94,7 @@ def test_the_sprites_standing_in_a_chunk_tell_how_peaks_in_front_may_hide_each()
         lift=np.arange(count),
         behind_peaks=np.arange(count) % 3 > 0,
         wild=np.arange(count) % 5 == 0,
+        flat=np.arange(count) % 7 == 0,
     )
     at = int(np.flatnonzero(numbered.flat)[0])
     chunk = (int(numbered.x[at]) // CHUNK, int(numbered.y[at] - at) // CHUNK)

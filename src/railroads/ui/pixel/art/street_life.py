@@ -29,7 +29,7 @@ BOUNCE = 0.14
 
 @dataclass(frozen=True)
 class Passer:
-    """Something that goes along the roads: what builds its model in each of its `looks` (_built),
+    """Something that goes along the roads: what builds its model in each of its `looks` (built),
     how many times its true size it is drawn, how far it reaches ahead and behind its middle and
     how far out its body stands to either side, its mirrors and awnings left out, in metres at its
     true size."""
@@ -183,7 +183,7 @@ def passer_name(kind: str, look: int, side: int, way: int) -> str:
 
 @dataclass(frozen=True)
 class Light:
-    """A lamp whose arm reaches out over the road: what builds it (_built) and how many times its
+    """A lamp whose arm reaches out over the road: what builds it (built) and how many times its
     true size it is drawn."""
 
     build: str
@@ -209,14 +209,16 @@ def road_heading(side: int, way: int) -> float:
     return (90 + 60 * side + 180 * way) % 360
 
 
-def _built(name: str) -> Callable[..., None]:
+def built(name: str) -> Callable[..., None]:
     """What builds a model, by its module among these and its own name. It is looked up only when a
     picture is drawn: the game goes by the pictures and has no need to load all that draws them."""
     module, _, build = name.partition(".")
     return getattr(import_module(f"{__package__}.{module}"), build)
 
 
-def _modelled(build: Callable[[Scene], None], heading: float, size: float) -> Sprite:
+def modelled(build: Callable[[Scene], None], heading: float, size: float) -> Sprite:
+    """What `build` builds, with its shadow, facing `heading` degrees round from straight across
+    the map towards straight down it, `size` times its size."""
     s = Scene()
     s.sun_pixels = SHADOW_PIXELS
     s.bounce = BOUNCE
@@ -229,18 +231,18 @@ def _modelled(build: Callable[[Scene], None], heading: float, size: float) -> Sp
 def passer(kind: str, look: int, side: int, way: int) -> Sprite:
     """One of PASSERS as passer_name names it."""
     one = PASSERS[kind]
-    build = _built(one.build)
-    return _modelled(lambda s: build(s, look), road_heading(side, way), one.size)
+    build = built(one.build)
+    return modelled(lambda s: build(s, look), road_heading(side, way), one.size)
 
 
 def street_lamp() -> Sprite:
     """A gas lamp on the pavement."""
-    return _modelled(_built("street_lamps.gas_lamp"), 30.0, DRAWN)
+    return modelled(built("street_lamps.gas_lamp"), 30.0, DRAWN)
 
 
 def street_light(kind: str, way: int) -> Sprite:
     """One of LIGHTS as light_name names it."""
-    return _modelled(_built(LIGHTS[kind].build), 60.0 * way, LIGHTS[kind].size)
+    return modelled(built(LIGHTS[kind].build), 60.0 * way, LIGHTS[kind].size)
 
 
 STREET_LIFE: dict[str, Callable[[], Sprite]] = {

@@ -9,7 +9,7 @@ from functools import cache
 
 import numpy as np
 
-from railroads.ui.pixel.art.fillers import _fill_foliage
+from railroads.ui.pixel.art.foliage import _fill_foliage
 from railroads.ui.pixel.art.groves import M, _laid_over, _metres
 from railroads.ui.pixel.art.nature import Greens
 from railroads.ui.pixel.art.painter import RGB, Painter, Sprite, fineness, shade
