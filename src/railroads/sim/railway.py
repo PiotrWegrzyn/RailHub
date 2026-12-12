@@ -133,7 +133,7 @@ TRAIN_NAMES = {
 # How many engines of each line the player is shown first, the newest on each kind of track.
 NEWEST_SHOWN = 2
 # How far a train runs in a month, in cells, on flat ground.
-CELLS_PER_MONTH = 48.0
+CELLS_PER_MONTH = 24.0
 MAX_LEVEL = 1 + len(LEVEL_PRICES)
 # From this level up, each level lets a station have one more platform beside it, with its own way
 # through, so lines come in from more sides.

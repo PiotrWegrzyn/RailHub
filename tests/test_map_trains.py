@@ -266,7 +266,7 @@ def train_up_close() -> tuple[MapView, Train]:
     train = view.railway.buy()
     assert train is not None
     train.stops = [Stop((10, 6)), Stop((10, 16))]
-    view.time_passed(0.1)
+    view.time_passed(0.2)
     view.camera.zoom_level = len(ZOOM_CELL_WIDTHS) - 1
     imgui.get_io().display_framebuffer_scale = imgui.ImVec2(2, 2)
     return view, train
