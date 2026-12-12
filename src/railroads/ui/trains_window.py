@@ -49,9 +49,10 @@ from railroads.ui.palette import (
 )
 from railroads.ui.route_map import GroundPicture, RouteMap, add_stop, can_stop_at
 from railroads.ui.spotlight import spot
-from railroads.ui.station_offers import Offer, Supplies, goods_to_load
+from railroads.ui.station_offers import Offer, Supplies, goods_to_load, only_goes_back
 from railroads.ui.station_stock import (
     CARD_WIDTH,
+    TAG_ROOM,
     Flow,
     demand_flows,
     demand_tip,
@@ -1426,19 +1427,22 @@ class TrainsWindow:
         def heavy(tonnes: float) -> bool:
             return tonnes > spare + EPSILON
 
-        offers = sort_offers(offers, demand, self.by_wanted)
-        supply = self._supply_cards(railway, stop.cell)
+        following = train.stops[train.onward(index)].cell
         brought = brought_in(railway, train, index)
+        # What the station has only from the next stop, which pays nothing to have it back.
+        back = {
+            offer.good
+            for offer in offers
+            if offer.good not in brought and only_goes_back(waiting_here, offer, following)
+        }
+        offers = sort_offers(offers, demand, self.by_wanted)
+        if self.by_wanted:
+            offers.sort(key=lambda offer: offer.good in back)
+        supply = self._supply_cards(railway, stop.cell)
         tiles = [
             replace(
                 supply.get(offer.good)
-                or Flow(
-                    offer.good,
-                    offer.waiting,
-                    0.0,
-                    last=0.0,
-                    room=waiting_here.limit(offer.good),
-                ),
+                or Flow(offer.good, offer.waiting, 0.0, room=waiting_here.limit(offer.good)),
                 car=railway.car_capacity(offer.good, train.engine, None, asked),
                 by_train=brought.get(offer.good, 0.0),
             )
@@ -1448,24 +1452,29 @@ class TrainsWindow:
         pitch = max((flow_size(goods)[0] for goods in tiles), default=CARD_WIDTH) + OFFER_GAP
         room = imgui.get_content_region_avail().x - unfold_room()
         per_row = max(1, int((room + OFFER_GAP) // pitch))
-        # How far the tiles of a row stand aside for the one before them that is unfolded.
-        aside = 0.0
-        following = train.stops[train.onward(index)].cell
+        # How far the tiles of a row stand aside for the one before them that is unfolded, and
+        # where the row begins: lower where a tag stands out over one of them.
+        aside = row_top = 0.0
 
         def place(slot: int) -> None:
+            nonlocal row_top
             if slot and not slot % per_row:
                 caption_room()
             next_good_slot(slot, left, per_row, gap=OFFER_GAP)
-            imgui.set_cursor_pos_x(left + slot % per_row * pitch + aside)
+            if not slot % per_row:
+                tagged = any(goods.tagged for goods in tiles[slot : slot + per_row])
+                row_top = imgui.get_cursor_pos_y() + (TAG_ROOM if tagged else 0.0)
+            imgui.set_cursor_pos((left + slot % per_row * pitch + aside, row_top))
 
         for number, (offer, goods) in enumerate(zip(offers, tiles, strict=True)):
             if not number % per_row:
                 aside = 0.0
             place(number)
-            wanted = wanted_next(demand, offer.good)
+            returned = offer.good in back
+            wanted = not returned and wanted_next(demand, offer.good)
             tonnes = railway.car_tonnes(offer.good, train.engine, asked)
             blocked = full or heavy(tonnes)
-            pay = unit_pay(railway, train, following, offer.good)
+            pay = 0.0 if returned else unit_pay(railway, train, following, offer.good)
             mixing = railway.can_carry(train, Mix((offer.good,)))
             if blocked:
                 style = imgui.get_style()
@@ -1485,7 +1494,8 @@ class TrainsWindow:
             if imgui.is_item_hovered():
                 self._shown_map.good = offer.good
                 before = railway.name_of(train.stops[train.before(index)].cell)
-                _offer_tip(goods, pay, tonnes, before)
+                home = railway.name_of(following) if returned else ""
+                _offer_tip(goods, pay, tonnes, before, home)
             caption_under(f"{pay_text(pay)} · {car_weight(tonnes)}")
         for number, general in enumerate(generals, start=len(offers)):
             place(number)
@@ -1566,9 +1576,10 @@ def _offer_card(card: Flow, wanted: bool) -> bool:
     )
 
 
-def _offer_tip(card: Flow, pay: float, tonnes: float, before: str) -> None:
+def _offer_tip(card: Flow, pay: float, tonnes: float, before: str, home: str) -> None:
     """The good's supply card's tooltip, how much of it the train itself brings from the stop
-    `before`, if any, and what a unit pays at the next stop and what a full car weighs."""
+    `before`, if any, and what a unit pays at the next stop and what a full car weighs; `home` is
+    the next stop's name if all of it came from there."""
     place_tip(gap=24.0)
     imgui.begin_tooltip()
     if card.only_by_train:
@@ -1580,7 +1591,10 @@ def _offer_tip(card: Flow, pay: float, tonnes: float, before: str) -> None:
         imgui.text(f"This train brings up to {card.by_train:,.0f} from {before}")
         imgui.text_disabled("Add a car for it to carry on what this station has no use for")
     imgui.text_disabled(f"A full car weighs {car_weight(tonnes)}")
-    imgui.text_disabled(f"A unit pays {pay_text(pay)} at the next stop")
+    if home:
+        imgui.text_disabled(f"All of it came from {home}, which pays nothing to have it back")
+    else:
+        imgui.text_disabled(f"A unit pays {pay_text(pay)} at the next stop")
     imgui.end_tooltip()
 
 

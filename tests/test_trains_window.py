@@ -47,7 +47,7 @@ def test_a_stop_offers_the_cars_the_train_brings_in_from_the_stop_before() -> No
 
 def test_a_stop_offers_every_good_of_the_mixed_cars_the_train_brings_in() -> None:
     mixes = [Mix((Good.WHEAT, Good.APPLES)), Mix((Good.MAIZE, Good.WHEAT))]
-    train = train_calling_at(Stop((1, 1), [*mixes]), Stop((5, 5)))
+    train = train_calling_at(Stop((1, 1), [*mixes]), Stop((5, 5)), Stop((9, 9)))
 
     carried = carried_in(train, 1)
 
@@ -68,18 +68,28 @@ def test_the_cars_let_go_at_a_stop_are_those_it_has_none_like_of() -> None:
 
 
 def test_the_first_stop_offers_what_the_train_brings_back_from_the_last() -> None:
-    train = train_calling_at(Stop((1, 1)), Stop((5, 5), [Good.WHEAT]))
+    train = train_calling_at(Stop((1, 1)), Stop((5, 5)), Stop((9, 9), [Good.WHEAT]))
 
     carried = carried_in(train, 0)
 
     assert carried == [Good.WHEAT]
 
 
+def test_goods_are_never_offered_for_the_ride_right_back_to_where_the_train_took_them_on() -> None:
+    there_and_back = train_calling_at(
+        Stop((1, 1), [Good.CHICKENS, Good.MILK]), Stop((3, 3), refuel_only=True), Stop((5, 5))
+    )
+
+    carried = carried_in(there_and_back, 2)
+
+    assert carried == []
+
+
 def test_a_stop_offers_up_to_what_the_trains_cars_bring_from_the_one_before() -> None:
     _, railway = joined_stations()
     train = railway.buy()
     assert train is not None
-    train.stops = [Stop((6, 3), [Good.APPLES, Good.APPLES]), Stop((6, 20))]
+    train.stops = [Stop((6, 3), [Good.APPLES, Good.APPLES]), Stop((6, 20)), Stop((6, 27))]
     car = railway.car_capacity(Good.APPLES, train.engine)
 
     brought = [brought_in(railway, train, index) for index in (0, 1)]
