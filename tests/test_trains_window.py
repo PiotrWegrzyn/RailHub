@@ -617,6 +617,32 @@ def test_a_schedule_with_no_trains_says_when_no_engine_on_sale_could_run_it(
     assert any("No engine on sale could run it" in note for note in notes) == said
 
 
+def test_a_locked_car_waiting_empty_is_drawn_with_the_good_nearest_to_filling_it(
+    gui: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _, railway = joined_stations()
+    train = railway.buy()
+    assert train is not None
+    mix = Mix((Good.WHEAT, Good.APPLES))
+    train.stops = [Stop((6, 3), [mix], waits=[True]), Stop((6, 20))]
+    size = railway.car_capacity(Good.APPLES, train.engine, mix)
+    railway.station_goods((6, 3)).stockpile[Good.APPLES] = size / 2
+    railway.run(0.1)
+    drawn = []
+    chip = trains_window.car_chip
+    monkeypatch.setattr(
+        trains_window,
+        "car_chip",
+        lambda key, good, load=None, *rest, **named: (
+            drawn.append((key, good, load)) or chip(key, good, load, *rest, **named)
+        ),
+    )
+
+    draw_frames(TrainsWindow(open=True, chosen=train.name), railway)
+
+    assert ("pulled0", Good.APPLES, size / 2) in drawn
+
+
 def test_hovering_a_car_on_a_trains_stops_shows_on_its_map_where_that_good_is_wanted(
     gui: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
