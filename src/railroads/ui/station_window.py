@@ -43,6 +43,7 @@ from railroads.ui.demand_view import draw_demand_line
 from railroads.ui.glyphs import Glyph
 from railroads.ui.ornate import hover_card, keep_in_front
 from railroads.ui.palette import BRONZE, CHERRY, HAIRLINE, MADE_FILL, MET_FILL
+from railroads.ui.spotlight import spot
 from railroads.ui.station_preview import preview_lines
 from railroads.ui.station_stock import (
     demand_flows,
@@ -414,7 +415,9 @@ def _draw_footer(
             f"gathering as far round it as the station does"
         )
         affordable = railway.finances.can_afford(price)
-        if _priced_button(label, affordable, detail, -1, main=True) and railway.upgrade(station):
+        pressed = _priced_button(label, affordable, detail, -1, main=True)
+        spot("upgrade_station")
+        if pressed and railway.upgrade(station):
             upgraded(station)
     half = (imgui.get_content_region_avail().x - imgui.get_style().item_spacing.x) / 2
     goods = railway.station_goods(station)

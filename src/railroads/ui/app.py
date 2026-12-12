@@ -138,6 +138,8 @@ AHEAD_AFTER_S = 1.0
 GROWN = 0.85
 TAKEN_UP = 0.9
 PREPARE_STEP = 0.1
+# How far right of the middle the tutorial shows a building whose card opens on the left.
+BESIDE_CARD = 200.0
 LIVELY = Lively()
 
 
@@ -385,11 +387,15 @@ class App:
         if not typing and imgui.is_key_pressed(imgui.Key.f5, repeat=False):
             self.toggle_saves()
 
+    def _window_over_map(self) -> bool:
+        """Whether the trains window or a station's covers the map."""
+        return self.view.build.trains.open or self.view.station_window.station is not None
+
     def _tutorial_place(self) -> Place:
         """Where the tutorial stands: clear of the windows open and what the step is about."""
         if self.tiles.open:
             return Place.STRIP
-        if self.view.build.trains.open:
+        if self._window_over_map():
             return Place.BOTTOM_LEFT
         step = None if self.tutorial is None else self.tutorial.current
         return Place.LEFT if step is not None and step.on_left else Place.RIGHT
@@ -421,9 +427,9 @@ class App:
     def _point_the_way(self) -> None:
         """Frames what the tutorial's step wants clicked and marks its cells on the map, until
         it is done or while it is folded away. As a step begins, the tool in hand is put away, so
-        a click too many on Next builds nothing, the view goes to the step's cells, and the
-        windows over the map close and the lens goes off, or for a step that goes on in them time
-        slows to its usual speed, so months don't pass meanwhile."""
+        a click too many on Next builds nothing, time slows to its usual speed, so months don't
+        pass while the player reads, the view goes to the step's cells, and unless it goes on in
+        the trains window the windows over the map close and the lens goes off."""
         tutorial = self.tutorial
         if tutorial is None:
             return
@@ -433,14 +439,17 @@ class App:
             self._shown_step = tutorial.step
             if begun:
                 self.view.build.choose(Tool.NONE)
+                self.clock.speed = 1
                 if step.in_windows:
-                    self.clock.speed = 1
+                    self.view.station_window.station = None
                 else:
                     self.close_windows()
                     self.view.lens = None
             if cells := step.cells(self.game) or step.sights(self.game):
                 self.view.show(cells)
-        hidden = self.tiles.open or self.view.build.trains.open
+                if step.opens_card:
+                    self.view.camera.pan(BESIDE_CARD, 0.0)
+        hidden = self.tiles.open or self._window_over_map()
         if hidden and not self._map_hidden:
             # A building's card left open stays in front of every window and would hide the step.
             self.view.selected = self.view.shares_of = None
@@ -681,9 +690,10 @@ class Shell:
         pictures = HistoryPictures(self._window, see, over_ground)
         return (yield from make_game_steps(settings, self.report, self.advance, pictures))
 
-    def start_tutorial(self) -> None:
-        """Starts the tutorial's premade game (railroads.tutorial), the same every time."""
-        self._begin("Setting up the tutorial", lambda: _at_once(make_tutorial))
+    def start_tutorial(self, chapter: int = 0) -> None:
+        """Starts the tutorial's premade game (railroads.tutorial) from a chapter, the same every
+        time."""
+        self._begin("Setting up the tutorial", lambda: _at_once(lambda: make_tutorial(chapter)))
 
     def load(self, name: str) -> None:
         self._begin(f"Loading '{name}'", lambda: _at_once(lambda: self.saves.load(name)))
@@ -853,8 +863,8 @@ class Shell:
         match choice:
             case NewGameChoice(settings):
                 self.start(settings)
-            case TutorialChoice():
-                self.start_tutorial()
+            case TutorialChoice(chapter):
+                self.start_tutorial(chapter)
             case LoadChoice(name):
                 self.load(name)
             case QuitChoice() if IN_BROWSER:
