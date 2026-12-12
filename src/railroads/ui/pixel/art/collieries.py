@@ -284,7 +284,7 @@ def _cone(
         (x + w * math.cos(a), y + w / 2 * math.sin(a)) for a in np.linspace(turn, math.pi, 8)
     ]
     dark_foot = [(x + w * math.cos(a), y + w / 2 * math.sin(a)) for a in np.linspace(0, turn, 6)]
-    p.polygon([*lit_crest, front, *lit_foot[::-1][:-1]], colour)
+    p.polygon([*lit_crest, front, *lit_foot[1:]], colour)
     p.polygon([*dark_crest, *dark_foot[:-1][::-1], front], shade(colour, 0.74))
     p.polygon(
         [crest(-0.95), crest(-0.45), (x - 0.42 * w, y + 0.12 * w), (x - 0.9 * w, y + 0.1 * w)],

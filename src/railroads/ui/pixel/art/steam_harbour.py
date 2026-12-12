@@ -597,6 +597,7 @@ def _clock_tower(s: Scene) -> None:
             VERDIGRIS,
             way,
         )
+    s.face([(*corner, peak) for corner in inner], VERDIGRIS.toned(0.8), (0, 0, 1))
     s.lathe([(peak, 0.10), (peak + 3.6, 0.06)], WHITE, sides=6)
     ball(s, 0.0, 0.0, peak + 2.1, 0.62, Paint((186, 54, 42)), 12)
     ball(s, 0.0, 0.0, peak + 3.7, 0.16, GOLD, 8)

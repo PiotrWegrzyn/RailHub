@@ -1187,6 +1187,7 @@ def _fur_showroom(
         _shadow(p, face, 0, width, eave - 0.8, eave - 0.35, 0.25)
     para = 1.0
     for face, width in ((lit, long), (side, deep)):
+        _pane(p, face, 0, width, eave, eave + para + 0.1, shade(FUR_SLATE, 0.6))
         _pane(p, face, -0.1, width + 0.1, eave, eave + 0.2, shade(FUR_STUCCO, 0.9), o=0.15)
         s = 0.3
         while s < width - 0.2:

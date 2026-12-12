@@ -103,3 +103,45 @@ def test_oil_keeps_more_of_its_own_colour_before_a_wall_than_water_does() -> Non
     water, oil = middle(0.0), middle(0.8)
 
     assert oil[0] - oil[2] > water[0] - water[2] + 60
+
+
+CREAM, BLUE = Paint((220, 200, 150)), Paint((40, 60, 160))
+
+
+def middle_of(scene: Scene) -> np.ndarray:
+    """The pixel in the middle of what stands in a scene, seen along -v, or a clear one where
+    nothing does."""
+    with drawn_at(8):
+        picture = np.asarray(drawn(lit(scene, 0), Part.WHOLE).image).astype(int)
+    solid = np.argwhere(picture[..., 3] == 255)
+    if not len(solid):
+        return np.zeros(4, dtype=int)
+    row, col = (solid.min(axis=0) + solid.max(axis=0)) // 2
+    return picture[row, col]
+
+
+def test_a_slope_turned_away_shows_its_underside_and_not_the_ground() -> None:
+    scene = Scene()
+    slope = [(-3.0, -2.0, 0.0), (3.0, -2.0, 0.0), (3.0, 0.0, 3.0), (-3.0, 0.0, 3.0)]
+    with scene.shadeless():
+        scene.face(slope, BLUE, (0, -3, 2))
+
+    red, _, blue, cover = middle_of(scene)
+
+    assert cover == 255
+    assert blue > red
+
+
+@pytest.mark.parametrize(("before", "back_shows"), [(0.2, False), (1.0, True)])
+def test_the_back_of_a_face_shows_only_well_before_what_faces_the_viewer(
+    before: float, back_shows: bool
+) -> None:
+    scene = Scene()
+    with scene.shadeless():
+        for v, paint, way in ((0.0, CREAM, 1), (before, BLUE, -1)):
+            wall = [(-3.0, v, 0.0), (3.0, v, 0.0), (3.0, v, 4.0), (-3.0, v, 4.0)]
+            scene.face(wall, paint, (0, way, 0))
+
+    red, _, blue, _ = middle_of(scene)
+
+    assert (blue > red) == back_shows
