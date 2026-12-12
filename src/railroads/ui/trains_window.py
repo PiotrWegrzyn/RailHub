@@ -140,6 +140,7 @@ BIG_LOCK = 26.0
 LOCK_ROW = 14.0
 # Where a stop card's rows start, after their labels.
 CARD_LABEL = 130.0
+KEEP_CARS = "Keep cars"
 # How often, in seconds, what a train's cargo is worth is worked out again.
 WORTH_EVERY = 0.5
 TRAINS, SCHEDULES = "Trains", "Schedules"
@@ -1207,6 +1208,7 @@ class TrainsWindow:
         for slot in range(len(stop.cars), self._slots(railway, train, stop)):
             place(slot)
             empty_car_slot()
+        self._draw_keep_cars(railway, train, index, stop, onward, left)
         if stop.cars:
             planned = railway.stop_tonnes(train, stop)
             if self._editing is not None:
@@ -1246,6 +1248,32 @@ class TrainsWindow:
         caption_room()
         self._draw_taken(railway, stop)
 
+    def _draw_keep_cars(
+        self, railway: Railway, train: Train, index: int, stop: Stop, onward: str, left: float
+    ) -> None:
+        """A button taking on at this stop the cars the train would leave here (cars_let_go) as
+        well, unlocked, so that what the station has no use for rides on to the next."""
+        let_go = train.cars_let_go(index)
+        if not let_go or len(stop.cars) >= self._most_cars(railway, train):
+            return
+        style = imgui.get_style()
+        wide = imgui.calc_text_size(KEEP_CARS).x + 2 * style.frame_padding.x
+        right = imgui.get_cursor_pos_x() + imgui.get_content_region_avail().x
+        imgui.same_line(0, 10)
+        if imgui.get_cursor_pos_x() + wide > right:
+            imgui.new_line()
+            caption_room()
+            imgui.set_cursor_pos_x(left)
+        if imgui.button(KEEP_CARS):
+            for cargo, asked in let_go:
+                self._add_car(railway, train, stop, cargo, asked)
+            train.cars_changed(index)
+        came_from = railway.name_of(train.stops[train.before(index)].cell)
+        tip(
+            f"Keep the cars it comes with from {came_from} too: what this station has no use\n"
+            f"for rides on to {onward}"
+        )
+
     def _draw_last_ride(self, index: int, following: str) -> None:
         """What the last ride from a schedule's stop to the next earned, once one was made on its
         stops as they are."""
@@ -1278,7 +1306,7 @@ class TrainsWindow:
         return MOST_CARS if self._editing is not None else railway.most_cars(train)
 
     def _add_car(
-        self, railway: Railway, train: Train, stop: Stop, cargo: Good | General, asked: int
+        self, railway: Railway, train: Train, stop: Stop, cargo: Cargo, asked: int
     ) -> None:
         if self._editing is not None:
             railway.schedules.add_car(train, stop, cargo, asked)
