@@ -37,6 +37,7 @@ from railroads.ui.pixel.art.homes import (
     SOIL,
     Face,
     Frame,
+    Roof,
     Slope,
     Wall,
     _blooms,
@@ -52,6 +53,7 @@ from railroads.ui.pixel.art.homes import (
     _rod,
     _roof_plane,
     _shadow,
+    _stack,
 )
 from railroads.ui.pixel.art.painter import RGB, Painter, Point, Sprite, shade
 from railroads.ui.pixel.art.parts import METRE, _bar
@@ -1322,11 +1324,12 @@ def _hotel_dormer(
     )
 
 
-def _hotel_stack(p: Painter, f: Frame, u: float, v: float, z0: float, z1: float) -> None:
-    """A tall chimney stack of stucco with a moulded cap and a row of four pots."""
+def _hotel_stack(p: Painter, f: Frame, roof: Roof, u: float, v: float, z1: float) -> None:
+    """A tall chimney stack of stucco up through a roof to `z1`, with a moulded cap and a row of
+    four pots."""
     g = (u - 0.45, u + 0.45, v - 1.1, v + 1.1)
-    lit, side = _hall(p, f, g, z0, z1, HOTEL_STUCCO, None)
-    for face, long in ((lit, 0.9), (side, 2.2)):
+    _stack(p, f, roof, g, z1, HOTEL_STUCCO, cap=HOTEL_DRESS, courses=False)
+    for face, long in ((Face(f, g[0], g[2], True), 0.9), (Face(f, g[1], g[2], False), 2.2)):
         _pane(p, face, 0, long, z1 - 0.9, z1 - 0.75, HOTEL_DRESS, k=0.9)
     _hall(
         p,
@@ -1478,8 +1481,15 @@ def _hotel_centre(p: Painter, f: Frame, ground: Ground, rng: random.Random) -> N
         (u0 - 0.1, u1 + 0.1, v0 - 0.1, v1 + 0.1), high + 0.05, 3.2, 1.1, 0.32
     )
     _roof_plane(p, f, tops[3], shade(HOTEL_SLATE, 0.95), "slate", rng)
+    far = random.Random(1867)
+    _roof_plane(p, f, lower[2], shade(HOTEL_SLATE, 0.7), "slate", far)
+    _roof_plane(p, f, tops[2], shade(HOTEL_SLATE, 0.84), "slate", far)
+    _roof_plane(p, f, lower[1], shade(HOTEL_SLATE, SHADED), "slate", far)
+    _roof_plane(p, f, tops[1], shade(HOTEL_SLATE, 0.9), "slate", far)
+    _caps(p, f, tops[1], HOTEL_LEAD)
+    roof = Roof((*tops, *lower))
     for u, v in ((u0 + 2.8, v1 - 3.2), (u1 - 2.8, v1 - 3.2)):
-        _hotel_stack(p, f, u, v, brk, brk + 3.4)
+        _hotel_stack(p, f, roof, u, v, brk + 3.4)
     _roof_plane(p, f, tops[0], shade(HOTEL_SLATE, 1.06), "slate", rng)
     _caps(p, f, tops[0], HOTEL_LEAD)
     _roof_plane(p, f, lower[0], HOTEL_SLATE, "slate", rng)

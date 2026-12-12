@@ -377,7 +377,8 @@ def pavilion(s: Scene, u: Flat, v: Flat, high: float, second_front: bool) -> Non
     mirror_front(front, high, 2.75)
     middle = (sum(u) / 2, sum(v) / 2)
     half_u, half_v = (u[1] - u[0]) / 2, (v[1] - v[0]) / 2
-    stacked(s, *middle, [(high, half_u - 0.3, half_v - 0.3), (high + 1.7, 3.3, 3.3)], SLATES)
+    slates = [(high, half_u - 0.3, half_v - 0.3), (high + 1.7, 3.3, 3.3), (high + 1.7, 0.0, 0.0)]
+    stacked(s, *middle, slates, SLATES)
     curved_gable(s, front, high)
     crest(front, front.long / 2, high + 1.42)
     if second_front:

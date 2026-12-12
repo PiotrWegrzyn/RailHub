@@ -3014,8 +3014,18 @@ def _mansard(
     right = Slope((SIDE, 0, base), (0, 1), (-1, 0), steep, SIDE, lower)
     top_front = Slope((inset, inset, brk), (1, 0), (0, 1), flat, inner, upper)
     top_right = Slope((SIDE - inset, inset, brk), (0, 1), (-1, 0), flat, inner, upper)
+    top_back = Slope((SIDE - inset, SIDE - inset, brk), (-1, 0), (0, -1), flat, inner, upper)
+    top_left = Slope((inset, SIDE - inset, brk), (0, -1), (1, 0), flat, inner, upper)
+    _hall(p, f, (0, SIDE, 0, SIDE), TENEMENT_HIGH - 0.05, base + 0.05, shade(LEAD_GREY, 0.75))
+    far = random.Random(31)
+    _roof_plane(p, f, top_left, shade(tiles, 1.04), "plain", far)
+    _roof_plane(p, f, top_back, shade(tiles, 0.86), "plain", far)
+    _caps(p, f, top_back, shade(tiles, 1.0))
+    for plane in (top_left, top_back):
+        _bar(p, f.spot(plane.spot(0, 0)), f.spot(plane.spot(inner, 0)), 0.16 * METRE, LEAD_GREY)
     _roof_plane(p, f, top_front, shade(tiles, 1.1), "plain", rng)
     _roof_plane(p, f, top_right, shade(tiles, 0.92), "plain", rng)
+    _caps(p, f, top_right, shade(tiles, 1.0))
     _caps(p, f, top_front, shade(tiles, 1.05))
     _roof_plane(p, f, front, tiles, "plain", rng)
     _roof_plane(p, f, right, shade(tiles, SHADED), "plain", rng)
@@ -3038,8 +3048,6 @@ def _mansard(
     for face in (lit, side):
         for s in (1.45, 4.0, 6.55):
             _town_dormer(p, face, s, base + 0.15, wall, plan)
-    top_back = Slope((SIDE - inset, SIDE - inset, brk), (-1, 0), (0, -1), flat, inner, upper)
-    top_left = Slope((inset, SIDE - inset, brk), (0, -1), (1, 0), flat, inner, upper)
     roof = Roof((front, right, top_front, top_right, top_back, top_left))
     for u, v in ((2.2, 4.4), (5.8, 4.4)):
         _stack(p, f, roof, (u - 0.45, u + 0.45, v - 0.3, v + 0.3), brk + 1.9, BRICK, pots=2)
@@ -3272,13 +3280,6 @@ def _flat_roof(p: Painter, f: Frame, colour: RGB, parapet: float, coping: RGB) -
     felt = high - parapet
     a = f.at
     p.polygon(
-        [a(0, side - t, high), a(side, side - t, high), a(side, side, high), a(0, side, high)],
-        shade(coping, 1.05),
-    )
-    p.polygon(
-        [a(0, 0, high), a(t, 0, high), a(t, side, high), a(0, side, high)], shade(coping, 1.05)
-    )
-    p.polygon(
         [a(t, t, felt), a(side - t, t, felt), a(side - t, side - t, felt), a(t, side - t, felt)],
         colour,
     )
@@ -3289,18 +3290,26 @@ def _flat_roof(p: Painter, f: Frame, colour: RGB, parapet: float, coping: RGB) -
             [a(u, v, felt), a(u + 1.0, v, felt), a(u + 1.0, v + 0.6, felt), a(u, v + 0.6, felt)],
             shade(colour, rng.choice((0.92, 0.96, 1.05))),
         )
+    under = high + 0.08
     p.polygon(
         [
-            a(t, side - t, high),
-            a(side - t, side - t, high),
+            a(t, side - t, under),
+            a(side - t, side - t, under),
             a(side - t, side - t, felt),
             a(t, side - t, felt),
         ],
         shade(coping, 0.86),
     )
     p.polygon(
-        [a(t, t, high), a(t, side - t, high), a(t, side - t, felt), a(t, t, felt)],
+        [a(t, t, under), a(t, side - t, under), a(t, side - t, felt), a(t, t, felt)],
         shade(coping, 0.7),
+    )
+    p.polygon(
+        [a(0, side - t, high), a(side, side - t, high), a(side, side, high), a(0, side, high)],
+        shade(coping, 1.05),
+    )
+    p.polygon(
+        [a(0, 0, high), a(t, 0, high), a(t, side, high), a(0, side, high)], shade(coping, 1.05)
     )
     return felt
 
@@ -3929,7 +3938,7 @@ def _terraced_tower(p: Painter, rng: random.Random) -> None:
     while s < rnd.length:
         _round_band(p, f, rnd, 4.45, 4.95, TOWER_GOLD, 0.07, s + 0.4, min(s + 1.6, rnd.length))
         s += 2.4
-    _round_band(p, f, rnd, 5.2, 6.4, (196, 192, 184), 0.0)
+    _round_band(p, f, rnd, 5.1, 6.4, (196, 192, 184), 0.0)
     for a in joints:
         _round_band(p, f, rnd, 0.5, 4.2, (60, 62, 66), 0.04, a, a + 0.12)
     lo, hi = rnd.length * 0.33, rnd.length * 0.33 + 3.0
@@ -3947,9 +3956,10 @@ def _terraced_tower(p: Painter, rng: random.Random) -> None:
     terraces: list[tuple[tuple[float, float, float, float], float]] = [(podium, 6.4)]
     for ground, z0, z1, r in tiers:
         rnd = _round(ground, r)
+        _round_band(p, f, rnd, z0, z1, (90, 60, 48), 0.1)
         z = z0
         while z < z1 - 0.5:
-            joints = _floor_glass(p, f, rnd, z + 0.35, z + storey, 1.5, rng)
+            joints = _floor_glass(p, f, rnd, z + 0.15, z + storey, 1.5, rng)
             _round_band(p, f, rnd, z, z + 0.35, terracotta, 0.12)
             for a in joints:
                 _round_band(p, f, rnd, z + 0.35, z + storey, (90, 60, 48), 0.04, a + 0.06, a + 0.16)
@@ -3959,7 +3969,9 @@ def _terraced_tower(p: Painter, rng: random.Random) -> None:
         under, at = terraces[-1]
         _terrace(p, f, under, ground, at, rng)
         terraces.append((ground, z1 + 0.9))
-        _round_top(p, f, ground, r, z1 + 0.9, (164, 170, 156))
+        u0, u1, v0, v1 = ground
+        roof = (u0 - 0.12, u1 + 0.12, v0 - 0.12, v1 + 0.12)
+        _round_top(p, f, roof, r + 0.12, z1 + 0.9, (164, 170, 156))
     ground, z = terraces[-1]
     rnd = _round(ground, 1.5)
     _round_band(p, f, rnd, z - 1.1, z, TOWER_GOLD, 0.14)
@@ -4456,27 +4468,19 @@ def _postmodern_tower(p: Painter, rng: random.Random) -> None:
     _steps(p, f, lit, 3.0, 8.0, 0.4, 1.1, shade(granite, 1.05))
     rise = 7.0
     k = rise / (width / 2)
-    right = Slope(
-        (width, 0, top), (0, 1), (-1, 0), k, width, ((0.0, width / 2), (width, width / 2))
-    )
-    left = Slope((0, width, top), (0, -1), (1, 0), k, width, ((0.0, width / 2), (width, width / 2)))
-    _roof_plane(p, f, left, shade(granite, 0.7), "slate", rng)
+    notch, gap = width / 2, 1.7
+    deep = notch - gap
+    edge = top + k * deep
+    _postmodern_groove(p, f, (notch, edge), gap, width, granite)
+    right = Slope((width, 0, top), (0, 1), (-1, 0), k, width, ((0.0, deep), (width, deep)))
     _roof_plane(p, f, right, shade(granite, 0.62), "slate", rng)
     _caps(p, f, right, TOWER_GOLD)
-
-    def slope_z(s: float) -> float:
-        return top + rise * (1 - abs(s - width / 2) / (width / 2))
-
-    notch, gap = width / 2, 1.7
-    edge = slope_z(notch + gap)
     cut = [
         (notch + gap * math.cos(-math.pi * j / 10), edge + gap * math.sin(-math.pi * j / 10))
         for j in range(11)
     ]
     outline = [(0.0, top), (width, top), *cut, (0.0, top)]
     p.polygon([lit.at(s, z) for s, z in outline[:-1]], granite)
-    p.polygon([lit.at(s, z) for s, z in cut], shade(granite, 0.62))
-    p.polygon([lit.at(s, z, -0.6) for s, z in cut[2:-2]], shade(granite, 0.5))
     for start, end in (
         ((0.0, top + 0.1), (notch - gap, edge)),
         ((notch + gap, edge), (width, top + 0.1)),
@@ -4490,6 +4494,25 @@ def _postmodern_tower(p: Painter, rng: random.Random) -> None:
     p.ellipse(x - 0.82 * m, y - 0.82 * m, x + 0.82 * m, y + 0.82 * m, (246, 206, 128))
     for face, long in ((lit, width), (side, width)):
         _rod(p, face, (0, top + 0.05), (long, top + 0.05), 0.3, TOWER_GOLD, 0.05)
+
+
+def _postmodern_groove(
+    p: Painter, f: Frame, middle: tuple[float, float], gap: float, long: float, colour: RGB
+) -> None:
+    """The half-round groove a postmodern tower's broken pediment opens into, `gap` either way
+    of `middle` (along the front and up) and `long` back through the roof, with gilt along its
+    far rim; the roof this side of it is to be drawn over the half that turns away."""
+    u, z = middle
+    arc = [
+        (u - gap * math.cos(math.pi * j / 16), z - gap * math.sin(math.pi * j / 16))
+        for j in range(17)
+    ]
+    for j, ((u0, z0), (u1, z1)) in enumerate(pairwise(arc)):
+        corners = [f.at(u0, 0, z0), f.at(u1, 0, z1), f.at(u1, long, z1), f.at(u0, long, z0)]
+        p.polygon(corners, shade(colour, 0.42 + 0.05 * min(j, 8)))
+    start, end = f.at(u - gap, 0, z), f.at(u - gap, long, z)
+    _bar(p, start, end, 0.34 * METRE, shade(TOWER_GOLD, 0.92))
+    _bar(p, (start[0], start[1] - 0.05), (end[0], end[1] - 0.05), 0.12 * METRE, (255, 238, 122))
 
 
 type Flat = list[tuple[float, float]]
@@ -6041,7 +6064,8 @@ def _tube_face(p: Painter, face: Face, top: float, lobby: float, rng: random.Ran
     _pane(p, face, 0, width, lobby - 0.9, lobby, BLACK_STEEL)
     for k in range(3):
         s = width * k / 2
-        _pane(p, face, s - 0.16, s + 0.16, 0.25, lobby - 0.9, BLACK_STEEL, 0.25)
+        for out in (0.0, 0.12, 0.25):
+            _pane(p, face, s - 0.16, s + 0.16, 0.25, lobby - 0.9, BLACK_STEEL, out)
     _fade(p, face, 0, width, lobby, top, (170, 190, 214), 0.04, 0.2 if face.lit else 0.07)
 
 

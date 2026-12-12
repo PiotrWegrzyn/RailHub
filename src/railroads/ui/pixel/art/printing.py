@@ -1171,6 +1171,8 @@ def _print_office(
     cornice, and stacks for the editors' fires. Returns its walls and its roof."""
     u0, u1, v0, v1 = block
     long, deep = u1 - u0, v1 - v0
+    gutter = [f.at(u, v, cornice) for u, v in ((u0, v0), (u1, v0), (u1, v1), (u0, v1))]
+    p.polygon(gutter, shade(PRINT_SLATE, 0.5))
     roof = _print_hip_roof(p, f, block, cornice, 2.6, rng)
     for su, sv in stacks:
         _stack(
