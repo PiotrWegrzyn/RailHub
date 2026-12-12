@@ -1687,7 +1687,7 @@ ENGINE_LENGTHS: dict[str, float] = {
     "novelty": 0.146,
     "coppernob": 0.277,
     "met_a": 0.227,
-    "prussian_t3": 0.216,
+    "prussian_t3": 0.1615,
     "lbscr_e2": 0.1813,
     "pannier": 0.1746,
     "ge44": 0.189,
