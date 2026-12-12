@@ -12,7 +12,7 @@ from railroads.sim.trains import ENGINES, Stop, Train
 
 FIRST, MIDDLE, LAST = (6, 3), (6, 14), (6, 26)
 # Carries fuel for 13 cells: enough for each leg, not for the whole way.
-SHORT_RANGE = "novelty"
+SHORT_RANGE = "coppernob"
 
 
 def line_of_three() -> Railway:

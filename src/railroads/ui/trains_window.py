@@ -887,6 +887,7 @@ class TrainsWindow:
             imgui.same_line()
             imgui.text_disabled("no cars")
         gathering = railway.calls.gathering(train)
+        left = railway.calls.left_behind(train, leaving) if waited else []
         for index, (car, worth) in enumerate(zip(train.cars, worths, strict=True)):
             imgui.same_line(0, 4 if index else 12)
             if index in gathering:
@@ -895,6 +896,14 @@ class TrainsWindow:
                 car_chip(f"pulled{index}", good, held, tooltip, size, gathering=True)
                 caption_under(f"of {size:,.0f}")
                 _lock_over(True)
+                continue
+            if any(car is each for each in left):
+                tooltip = (
+                    "Stays at the station unless the cars in front load something lighter: its "
+                    "engine can't pull it full on top of them"
+                )
+                car_chip(f"pulled{index}", car.cargo, tooltip=tooltip)
+                caption_under("stays")
                 continue
             if car.dining:
                 dining_chip(f"pulled{index}", "Dining car: carries nothing, costs its trips")
@@ -1231,10 +1240,11 @@ class TrainsWindow:
         if stop.cars:
             planned = railway.stop_tonnes(train, stop)
             if self._editing is not None:
-                weight = f"{tonnes_text(planned)} t full"
+                mixed = any(isinstance(cargo, Mix) for cargo in stop.cars)
+                weight = f"{'up to ' if mixed else ''}{tonnes_text(planned)} t full"
                 weight_tip = (
                     "What these cars weigh full. Each train takes them from the left while its\n"
-                    "engine has room for them and can pull them"
+                    "engine has room for them and can pull them, by what each really loads"
                 )
             else:
                 most_pull = tonnes_text(railway.max_pull(train.engine))
@@ -1392,8 +1402,9 @@ class TrainsWindow:
                 taken[rider.engine] = railway.schedules.taken(rider, stop)
         if all(count == len(stop.cars) for count in taken.values()):
             return
+        most = "at most " if any(isinstance(cargo, Mix) for cargo in stop.cars) else ""
         note = "; ".join(
-            f"trains behind a {ENGINES[engine].title} take the first {count}"
+            f"trains behind a {ENGINES[engine].title} take {most}the first {count}"
             for engine, count in sorted(taken.items(), key=lambda pair: pair[1])
         )
         note = note[0].upper() + note[1:]
@@ -1403,7 +1414,8 @@ class TrainsWindow:
         imgui.pop_text_wrap_pos()
         tip(
             "A train takes a stop's cars from the left while its engine has room for them and\n"
-            "can pull them full; the rest are for bigger engines"
+            "can pull them full; the rest are for bigger engines. A car of several goods takes\n"
+            "only one light enough for what the cars in front leave, or stays at the station"
         )
 
     def _draw_offers(

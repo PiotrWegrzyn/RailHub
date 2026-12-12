@@ -35,6 +35,12 @@ The train waits for the car.
 
 - Cars choose one by one from the front, each on its own: two may take the same good even where the
   next stop pays for one load only.
+- Cars weigh what they really load. Each takes only a good its engine can pull it full of on top of
+  the cars in front (`StationCalls.rooms`); one the train still waits to fill counts as the heaviest
+  of its goods that fits. With 30 t to pull, two cars of 13 t leave too little for a third, two of
+  10 t leave room for one of up to 10 t.
+- A car none of whose goods is light enough stays at the station and is not waited for. A train of
+  cars for one good each is given only as many as its engine pulls full, so nothing changes there.
 - It leaves once every locked car is full or the engine pulls no more.
 - It can load what the station gathered, what is reserved for the player's trains, and what trains
   brought that the buildings around have no use for this month.

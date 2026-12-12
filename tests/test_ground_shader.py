@@ -5,7 +5,16 @@ from builders import flat_map
 from railroads.ui.map_view import LOOKS
 from railroads.ui.pixel import gl_util, ground_glsl, ground_shader
 from railroads.ui.pixel.gl_util import ChunkTexture, RenderTarget
-from railroads.ui.pixel.ground_shader import GroundShader, screen_of, view_of
+from railroads.ui.pixel.ground_shader import (
+    LEAST_STRIP,
+    MARGIN,
+    GroundShader,
+    Screen,
+    coming_into_view,
+    screen_of,
+    view_of,
+    view_under,
+)
 from railroads.ui.pixel.projection import PixelProjection
 from railroads.ui.pixel.relief import Elevation
 
@@ -26,6 +35,47 @@ def test_the_screen_measures_the_map_in_device_pixels_from_its_corner() -> None:
     assert (screen.width, screen.height) == (1600, 1200)
     assert screen.origin == (240.0, 60.0)
     assert screen.scale == 8
+
+
+def moved_to(x: float, y: float, scale: float = 8.0) -> Screen:
+    return Screen(1000, 600, (x, y), scale)
+
+
+def test_only_the_strips_beside_and_below_a_moved_picture_are_drawn() -> None:
+    before = moved_to(50.0, 40.0)
+
+    strips = coming_into_view(before, moved_to(80.0, 28.0))
+
+    assert strips == ((0, 0, 30, 600), (30, 588, 970, 12))
+
+
+def test_a_picture_moved_straight_along_draws_one_strip() -> None:
+    strips = coming_into_view(moved_to(0.0, 0.0), moved_to(-25.0, 0.0))
+
+    assert strips == ((975, 0, 25, 600), None)
+
+
+@pytest.mark.parametrize(
+    "screen",
+    [
+        moved_to(900.0, 0.0),
+        moved_to(0.0, 5.0, scale=4.0),
+        moved_to(0.5, 0.0),
+        moved_to(-2000.0, -2000.0),
+    ],
+)
+def test_a_picture_that_cannot_be_moved_along_is_drawn_whole(screen: Screen) -> None:
+    assert coming_into_view(moved_to(0.0, 0.0), screen) is None
+
+
+def test_a_strip_is_worked_out_with_the_ground_round_it() -> None:
+    screen = moved_to(16.0, 0.0)
+
+    view = view_under((0, 0, 30, 600), screen)
+
+    assert (view.left, view.top) == (-2 - MARGIN, -MARGIN)
+    assert view.width == LEAST_STRIP
+    assert view.height == 75 + 2 * MARGIN
 
 
 def test_without_opengl_there_is_no_shader_and_the_map_keeps_its_ground_picture(

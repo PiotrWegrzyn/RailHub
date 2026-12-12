@@ -1,6 +1,9 @@
 import random
+from types import SimpleNamespace
 
 import pytest
+from imgui_bundle import imgui
+from screens import gui_context
 
 from railroads.sim.constructions import Building, BuildingKind, Constructions
 from railroads.sim.facilities import SHED_LEVELS
@@ -15,6 +18,7 @@ from railroads.ui.menu_scene import (
     OLD_TOWN,
     PLATFORM,
     SHOWN_COLS,
+    MenuScene,
     layout_camera,
     layout_game,
     zoom_for,
@@ -135,3 +139,42 @@ def test_the_menu_on_a_narrow_screen_looks_no_further_out_than_the_pixel_art_is_
     camera.zoom_level = zoom_for(width)
 
     assert camera.pixel_scale >= 1
+
+
+class PaintedOnTheThirdFrame:
+    """A layout whose map is whole on the third frame, noting the order things are asked in."""
+
+    def __init__(self) -> None:
+        self.asked: list[str] = []
+        self.frames = 0
+        self.game = SimpleNamespace(railway=SimpleNamespace(run=lambda months: None, trains=[]))
+        self.ground = SimpleNamespace(draw=lambda *_: True, stand=None)
+        self.pixels = SimpleNamespace(
+            draw=self._draw_map, waiting=lambda: 0, draw_near_sides=None, draw_again=None
+        )
+        self.signals = SimpleNamespace(draw=lambda *_, **__: None)
+        self.trains = SimpleNamespace(
+            pages_ready=lambda *_: self.asked.append("pages") or True,
+            draw=lambda *_: self.asked.append("trains"),
+        )
+
+    def _draw_map(self, *_: object, **__: object) -> bool:
+        self.frames += 1
+        self.asked.append("map")
+        return self.frames == 3
+
+
+def test_the_menus_trains_wait_until_its_whole_map_is_painted() -> None:
+    layout = PaintedOnTheThirdFrame()
+    scene = MenuScene()
+    scene._layout = layout  # type: ignore[assignment]
+
+    with gui_context():
+        for _ in range(4):
+            imgui.new_frame()
+            imgui.begin("menu")
+            scene.draw(imgui.ImVec2(0, 0), imgui.ImVec2(1280, 800))
+            imgui.end()
+            imgui.end_frame()
+
+    assert layout.asked == ["map", "map", "map", "pages", "trains", "map", "trains"]
