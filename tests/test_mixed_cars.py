@@ -80,6 +80,27 @@ def test_a_car_of_several_goods_takes_the_one_the_station_holds() -> None:
     assert car.load == pytest.approx(car.capacity)
 
 
+def test_a_car_of_several_goods_takes_what_pays_best_at_the_next_stop_as_its_train_comes_in(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _, railway = joined_stations()
+    train = railway.buy()
+    assert train is not None
+    train.stops = [Stop(HERE, [Mix((Good.WHEAT, Good.APPLES))]), Stop(THERE)]
+    train.heading = 0
+    railway.station_goods(HERE).stockpile.update({Good.WHEAT: 80.0, Good.APPLES: 30.0})
+    monkeypatch.setattr(
+        railway,
+        "worth_at",
+        lambda cell, cargo: [float(cell == THERE and good is Good.APPLES) for good, _ in cargo],
+    )
+
+    railway.calls.arrive(train, train.stops[0])
+
+    (car,) = train.cars
+    assert car.good == Good.APPLES
+
+
 def test_a_locked_car_of_several_goods_takes_only_one_the_station_can_fill_it_with() -> None:
     _, railway = joined_stations()
     train = railway.buy()
