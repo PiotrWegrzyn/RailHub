@@ -157,9 +157,26 @@ vec2 terraced(vec2 p) {
 """
 
 
-# Each screen pixel of the map tinted by the cell it shows (cells' colours in `tints`): the map
-# point under it where the map is flat (`flat`), or in pixel art the ground raised up to it, as
-# RAISE finds it.
+# How strongly cells are tinted (TINT), as shares of their tint's own strength: all over, more from
+# afar, where cells are fewer device pixels across than these; and at most by their edges, over
+# this much of a cell in from them. The line along the edge is this opaque and this much paler
+# than the tint, or in the cell's own colour for its edge and this many times as wide, and a few
+# device pixels wide, but no narrower or wider than these shares of a cell.
+TINT_WASH = 0.42
+TINT_FAR_WASH = 0.75
+TINT_FAR_CELLS = (40.0, 220.0)
+TINT_GLOW = 1.1
+TINT_GLOW_REACH = 0.3
+TINT_LINE = 0.9
+TINT_LINE_PALER = 0.3
+TINT_LINE_PIXELS = 2.5
+TINT_LINE_WIDTHS = (0.008, 0.06)
+TINT_EDGED = 1.6
+# Each screen pixel of the map tinted by the cell it shows (cells' colours in `tints`, and below
+# them those of their edges): the map point under it where the map is flat (`flat`), or in pixel
+# art the ground raised up to it, as RAISE finds it. A cell is washed thinly in its tint, so that
+# what stands in it still shows, and only where the cell beside it is tinted otherwise does the
+# tint grow stronger towards their edge, into a line along it: cells tinted alike run together.
 TINT = """out vec4 colour;
 uniform int lifted;
 uniform mat2 screen_to_plane;
@@ -174,6 +191,27 @@ uniform ivec2 cells_size;
 uniform highp sampler2D tints;
 uniform highp sampler2D relief;
 @HEX@
+const vec2 EDGES[6] = vec2[6](
+    vec2(1.0, 0.0), vec2(0.5, 0.8660254), vec2(-0.5, 0.8660254),
+    vec2(-1.0, 0.0), vec2(-0.5, -0.8660254), vec2(0.5, -0.8660254));
+
+// The cell across each of EDGES, from a cell in an even row and from one in an odd row.
+const ivec2 ACROSS[12] = ivec2[12](
+    ivec2(1, 0), ivec2(0, 1), ivec2(-1, 1), ivec2(-1, 0), ivec2(-1, -1), ivec2(0, -1),
+    ivec2(1, 0), ivec2(1, 1), ivec2(0, 1), ivec2(-1, 0), ivec2(0, -1), ivec2(1, -1));
+
+bool on_map(ivec2 cell) {
+    return cell.x >= 0 && cell.y >= 0 && cell.x < cells_size.x && cell.y < cells_size.y;
+}
+
+vec4 tint_of(ivec2 cell) {
+    return on_map(cell) ? texelFetch(tints, cell, 0) : vec4(0.0);
+}
+
+vec4 edge_of(ivec2 cell) {
+    return on_map(cell) ? texelFetch(tints, cell + ivec2(0, cells_size.y), 0) : vec4(0.0);
+}
+
 float lift_at(ivec2 art) {
     float rise = texelFetch(relief, art - relief_origin, 0).x;
     return clamp(rise / metres_per_pixel * @EXAGGERATION@ * @TILT@, 0.0, @MOST_LIFT@);
@@ -193,11 +231,34 @@ void main() {
         p = screen_to_plane * gl_FragCoord.xy + plane_origin;
     }
     ivec2 cell = cell_at(p);
-    if (cell.x < 0 || cell.y < 0 || cell.x >= cells_size.x || cell.y >= cells_size.y) {
+    vec4 tint = tint_of(cell);
+    vec4 edge = edge_of(cell);
+    if (tint.a == 0.0) {
         colour = vec4(0.0);
         return;
     }
-    colour = texelFetch(tints, cell, 0);
+    float pixel = lifted == 1 ? length(to_plane[0]) / scale : length(screen_to_plane[0]);
+    vec2 middle = vec2(float(cell.x) + 0.5 + 0.5 * float(cell.y & 1),
+                       HEX_RADIUS + float(cell.y) * 1.5 * HEX_RADIUS);
+    float wide = (edge.a > 0.0 ? @EDGED@ : 1.0) * clamp(@LINE_PIXELS@ * pixel, @LEAST_LINE@, @MOST_LINE@);
+    float glow = 0.0, line = 0.0;
+    for (int i = 0; i < 6; i++) {
+        float gap = 0.5 - dot(p - middle, EDGES[i]);
+        if (gap > @GLOW_REACH@) continue;
+        ivec2 other = cell + ACROSS[(cell.y & 1) * 6 + i];
+        vec4 beside = tint_of(other);
+        float apart = edge != edge_of(other) ? 1.0
+            : clamp(distance(tint.rgb * sign(tint.a), beside.rgb * sign(beside.a)) * 4.0, 0.0, 1.0);
+        float near = 1.0 - max(gap, 0.0) / @GLOW_REACH@;
+        glow = max(glow, apart * near * near);
+        line = max(line, apart * (1.0 - smoothstep(wide - 0.5 * pixel, wide + 0.5 * pixel, gap)));
+    }
+    vec3 bound = edge.a > 0.0 ? edge.rgb : mix(tint.rgb, vec3(1.0), @LINE_PALER@);
+    vec3 shade = mix(tint.rgb, edge.rgb, glow * edge.a);
+    float all_over = mix(@FAR_WASH@, @WASH@, smoothstep(@FAR_CELL@, @NEAR_CELL@, 1.0 / pixel));
+    float wash = tint.a * max(all_over, glow * @GLOW@);
+    float drawn = line * @LINE@;
+    colour = vec4(mix(shade, bound, drawn), mix(wash, 1.0, drawn));
 }
 """
 
@@ -2798,6 +2859,18 @@ def shown_source() -> str:
 def tint_source() -> str:
     """The shader tinting cells (TINT), with Elevation's numbers written in."""
     names = {
+        "WASH": glsl_number(TINT_WASH),
+        "FAR_WASH": glsl_number(TINT_FAR_WASH),
+        "FAR_CELL": glsl_number(TINT_FAR_CELLS[0]),
+        "NEAR_CELL": glsl_number(TINT_FAR_CELLS[1]),
+        "EDGED": glsl_number(TINT_EDGED),
+        "GLOW": glsl_number(TINT_GLOW),
+        "GLOW_REACH": glsl_number(TINT_GLOW_REACH),
+        "LINE": glsl_number(TINT_LINE),
+        "LINE_PALER": glsl_number(TINT_LINE_PALER),
+        "LINE_PIXELS": glsl_number(TINT_LINE_PIXELS),
+        "LEAST_LINE": glsl_number(TINT_LINE_WIDTHS[0]),
+        "MOST_LINE": glsl_number(TINT_LINE_WIDTHS[1]),
         "EXAGGERATION": glsl_number(relief.EXAGGERATION),
         "TILT": glsl_number(TILT),
         "MOST_LIFT": glsl_number(relief.MOST_LIFT),

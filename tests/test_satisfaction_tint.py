@@ -140,7 +140,18 @@ def test_tinted_cells_hand_the_graphics_card_their_colours_as_bytes() -> None:
 
     tints = tint_colours((2, 3), cells, colors)
 
-    assert tints.shape == (2, 3, 4)
+    assert tints.shape == (4, 3, 4)
     assert tints[0, 1].tolist() == [0x30, 0x20, 0x10, 0x80]
     assert tints[1, 2].tolist() == [1, 0, 0, 0xFF]
     assert tints[0, 0].tolist() == [0, 0, 0, 0]
+    assert not tints[2:].any()
+
+
+def test_edged_cells_have_the_colour_of_their_edge_below_the_tints() -> None:
+    cells, edged = np.array([1, 5]), np.array([5])
+
+    tints = tint_colours((2, 3), cells, [0x80102030, 0xFF000001], edged, (1.0, 1.0, 1.0, 1.0))
+
+    edges = tints[2:]
+    assert edges[1, 2].tolist() == [255, 255, 255, 255]
+    assert np.count_nonzero(edges[..., 3]) == 1

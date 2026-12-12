@@ -7,7 +7,15 @@ from builders import flat_map
 from railroads.sim.constructions import Constructions
 from railroads.sim.game import Game
 from railroads.sim.grids import HexGrid
-from railroads.ui.build_menu import _border, draw_station_reach, reach_border
+from railroads.ui.build_menu import (
+    FOCUS_FILL,
+    OTHER_FILL,
+    SHARED_FILL,
+    _border,
+    draw_station_reach,
+    reach_border,
+    station_reach_fills,
+)
 from railroads.ui.map_view import MapView
 from railroads.ui.pixel.relief import Elevation
 
@@ -106,4 +114,18 @@ def test_a_stations_reach_is_lifted_onto_the_ground_in_one_go(
     )
 
     assert len(looked) == 1
-    assert looked[0] == 6 * drawn.calls.count("cell") + 2 * drawn.calls.count("border")
+    border = len(reach_border(game.tile_map.grid, ((10, 8),), game.railway.reach((10, 8))[1]))
+    assert looked[0] == 6 * drawn.calls.count("cell") + 2 * border
+
+
+def test_cells_a_station_hands_goods_to_are_coloured_by_whose_they_are() -> None:
+    focus, other = (10, 8), (10, 10)
+
+    fills, standing = station_reach_fills(GRID, focus, [other], lambda _: (1, 3))
+
+    assert set(standing) == {focus, other}
+    assert (fills[(10, 7)], fills[(10, 9)], fills[(10, 11)]) == (
+        FOCUS_FILL,
+        SHARED_FILL,
+        OTHER_FILL,
+    )
