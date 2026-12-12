@@ -9,7 +9,7 @@ from railroads.catalogue import (
     running_cost,
     track_needed,
 )
-from railroads.sim.goods import Good
+from railroads.sim.goods import General, Good, Mix, choices
 from railroads.sim.railway import NO_WAY_ON, Railway, Ride
 from railroads.sim.trains import (
     ENGINES,
@@ -129,7 +129,13 @@ def carried_in(train: Train, index: int) -> list[Good]:
     if not train.stops:
         return []
     before = train.stops[train.before(index)]
-    return list(dict.fromkeys(cargo for cargo in before.cars if isinstance(cargo, Good)))
+    goods = (
+        good
+        for cargo in before.cars
+        if not isinstance(cargo, General)
+        for good in (choices(cargo) if isinstance(cargo, Mix) else (cargo,))
+    )
+    return list(dict.fromkeys(goods))
 
 
 def signed(amount: float) -> str:

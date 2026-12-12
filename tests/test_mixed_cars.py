@@ -163,3 +163,20 @@ def test_a_car_moved_along_its_stop_keeps_its_lock_and_generation() -> None:
 
     assert stop.cars == [Good.COAL, Good.FISH, Good.WHEAT]
     assert (stop.car_waits(), stop.generations) == ([False, False, True], [0, 0, 2])
+
+
+def test_goods_in_a_car_kept_at_a_stop_with_no_use_for_them_ride_on() -> None:
+    _, railway = joined_stations()
+    train = railway.buy()
+    assert train is not None
+    mix = Mix((Good.WHEAT, Good.APPLES))
+    train.stops = [Stop(HERE, [mix]), Stop(THERE), Stop(HERE)]
+    (kept,) = train.cars_let_go(1)
+    railway.add_car(train, train.stops[1], *kept)
+    railway.station_goods(HERE).stockpile[Good.APPLES] = 20.0
+    railway.calls.arrive(train, train.stops[0])
+
+    railway.calls.arrive(train, train.stops[1])
+
+    (car,) = train.cars
+    assert (car.good, car.load) == (Good.APPLES, pytest.approx(20.0))
