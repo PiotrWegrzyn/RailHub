@@ -1434,6 +1434,7 @@ are our own.
 | Rocket | pioneer | 1829 | passengers supply level 7 | steam | 24 km/h | 36 s | 2 | $2,760 | $5.30 | 10 cells | [Stephenson's Rocket, 1829](https://en.wikipedia.org/wiki/Stephenson%27s_Rocket) |
 | Lion | pioneer | 1838 | coal supply level 8 | steam | 27 km/h | 35 s | 2 | $3,680 | $5.30 | 12 cells | [LMR 57 Lion, 1838](https://en.wikipedia.org/wiki/LMR_57_Lion) |
 | Novelty | light | 1829 | farming supply level 8 | steam | 45 km/h | 3 s | 1 | $4,000 | $4.00 | 13 cells | [Novelty, 1829](https://en.wikipedia.org/wiki/Novelty_(locomotive)) |
+| Adler | light | 1835 | farming supply level 9 | steam | 50 km/h | 3 s | 1 | $5,500 | $5.00 | 14 cells | [Adler, 1835](https://en.wikipedia.org/wiki/Adler_(locomotive)) |
 | Furness Coppernob | light | 1846 | farming supply level 10 | steam | 50 km/h | 3 s | 2 | $6,500 | $6.40 | 15 cells | [Furness Railway No. 3 Coppernob, 1846](https://en.wikipedia.org/wiki/Furness_Railway_No._3) |
 | Stephenson Planet | general | 1830 | coal supply level 10 | steam | 55 km/h | 12 s | 3 | $11,000 | $6.70 | 21 cells | [Planet, 1830](https://en.wikipedia.org/wiki/Planet_(locomotive)) |
 | Metropolitan A Class | light | 1864 | farming supply level 12 | steam | 60 km/h | 3 s | 2 | $9,000 | $7.70 | 16 cells | [Metropolitan Railway A Class, 1864](https://en.wikipedia.org/wiki/Metropolitan_Railway_A_Class) |
@@ -1519,6 +1520,7 @@ help beside them (`railroads.ui.engine_guide`, with what each kind of engine and
 **Light**
 
 - **Novelty**, 1829: The crowd's favourite at the Rainhill Trials of 1829: light, pretty and the fastest there, until it broke down and left the prize to the Rocket. It carries its own water and coke, so it counts as the first tank engine.
+- **Adler**, 1835: Built by the Stephensons in Newcastle, it opened Germany's first steam railway in 1835, from Nuremberg to Fürth, and took nine minutes over it. It pulled up to nine carriages with 192 people, but coal was so dear there that horses still drew most of the trains.
 - **Furness Coppernob**, 1846: Named after the great copper dome over its firebox, it hauled iron ore and slate on the Furness Railway for over 50 years. Splinters of a bomb that fell on Barrow station in 1941 left holes in the copper that are still there.
 - **Metropolitan A Class**, 1864: It worked the first underground railway in the world, in London. In the tunnels it turned its used steam back into water in the side tanks instead of blowing it up the chimney, to keep the air a little clearer.
 - **Prussian T 3**, 1882: A small, simple tank engine for German branch lines and yards. More than 1,500 were built from 1882 on, and many went on to work for factories: the last was withdrawn in Poland in 1988.
