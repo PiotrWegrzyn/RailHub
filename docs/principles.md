@@ -534,7 +534,10 @@ The ideas every change to the game should follow.
   the models and the layout: never its characters, faces, names or liveries.
 - One model at every zoom: it is drawn once at its largest and shrunk, never drawn again for each
   zoom, so the style never drifts.
-- At every zoom above 3 the ground looks the same.
+- At every zoom above 3 the ground looks the same. The three furthest show the map as a board of
+  hexagons with the buildings as badges on it, and hills and mountains standing where they stand
+  closer up, the highest for all the rest. The two furthest are there to see where buildings are, so
+  hills and mountains are small and faint on them.
 - One scale for every building, measured by houses: a barn a touch bigger than a house, a works
   bigger than a tenement, a station fitting the buildings around it. Only what could not be read
   at its true size is drawn bigger: farm animals are twice their size.
