@@ -21,9 +21,10 @@ from railroads.ui.pixel import train_layer
 from railroads.ui.pixel.lanes import BOGIES
 from railroads.ui.pixel.projection import PixelProjection
 from railroads.ui.pixel.relief import Elevation
-from railroads.ui.pixel.track_art import BRIDGE_RISE
+from railroads.ui.pixel.track_art import BRIDGE_RISE, BridgeCover
 from railroads.ui.pixel.train_layer import (
     BETWEEN,
+    StoodOn,
     TrainLayer,
     _hidden_below,
     _in_order,
@@ -610,3 +611,53 @@ def test_the_near_sides_of_bridges_are_drawn_over_trains_on_the_rails_and_under_
 
     imgui.end_frame()
     assert order == ["train", "near sides", "maglev"]
+
+
+@pytest.mark.parametrize(
+    ("left", "rise", "order"),
+    [
+        (12.0, 0.0, ["over", "under", "deck", "over"]),
+        (30.0, 0.0, ["over", "under"]),
+        (12.0, 2.0, ["over", "under"]),
+    ],
+    ids=["half out from under it", "past it", "climbing to it"],
+)
+def test_a_flyover_hides_trains_on_the_ground_under_any_of_its_deck_but_not_those_on_it(
+    context: None, monkeypatch: pytest.MonkeyPatch, left: float, rise: float, order: list[str]
+) -> None:
+    view = railway_seen_in_pixel_art()
+    layer = TrainLayer(view.pixel_layer().world)
+    drawn: list[str] = []
+
+    def part(name: str, box: tuple[float, ...], rise: float) -> SimpleNamespace:
+        place = SimpleNamespace(rise=rise, cell=(10, 8))
+        level = SimpleNamespace(seen_from=lambda *_: StoodOn(50.0, 0.0, 0.0, 100.0))
+        return SimpleNamespace(
+            guided=False, box=box, place=place, stood_on=level, draw=lambda _: drawn.append(name)
+        )
+
+    deck = np.array([[[-15.0, 0.0], [15.0, 0.0], [15.0, 100.0], [-15.0, 100.0]]])
+    cover = BridgeCover(deck, [(0.0, 0.0), (0.0, 100.0)], 15.0)
+    parts = [
+        part("over", (-5.0, 30.0, 14.0, 60.0), BRIDGE_RISE),
+        part("under", (left, 40.0, left + 20.0, 55.0), rise),
+    ]
+    monkeypatch.setattr(layer, "_pictures", lambda *_: parts)
+    monkeypatch.setattr(layer, "_flyovers", lambda _: {(10, 8): [object()]})
+    monkeypatch.setattr(layer, "_decked", lambda *_: cover)
+    monkeypatch.setattr(layer._before, "draw_over", lambda *_: None)
+    middle = layer.world.projection.to_pixels(view.camera.center_x, view.camera.center_y)
+    scale = view.camera.pixel_scale
+    center = tuple(float(v) * scale for v in middle)
+    imgui.new_frame()
+
+    layer.draw(
+        imgui.get_foreground_draw_list(),
+        view.railway,
+        view.camera,
+        center,
+        again=lambda *_: drawn.append("deck"),
+    )
+
+    imgui.end_frame()
+    assert drawn == order
