@@ -218,7 +218,7 @@ def glIsEnabled(capability: int) -> bool:
 
 def _forward(name: str, kind: type = int):
     def call(*args: float) -> Any:
-        return _call(name, *(kind(arg) for arg in args))
+        return _function(name)(*map(kind, args))
 
     call.__name__ = name
     return call

@@ -188,6 +188,11 @@ def _whole_pixels(top_left: Vec2, bottom_right: Vec2) -> Box:
     )
 
 
+# Up to how many points' lifts are looked up one by one, as each is remembered, rather than worked out
+# together.
+FEW_MARKS = 256
+
+
 class OnGround:
     """A camera that puts map points on the raised ground of the pixel map: like the camera it
     stands for, but each point lifted by the ground under it (railroads.ui.pixel.relief)."""
@@ -204,6 +209,12 @@ class OnGround:
         if np.ndim(x) == 0 and np.ndim(y) == 0:
             lift = self._elevation.lift_at(float(x), float(y)) * self._camera.pixel_scale
             return float(sx), float(sy - lift)
+        if np.size(x) <= FEW_MARKS:
+            # Where marks stand, such as the dollars over the player's buildings, frame after frame.
+            xs, ys = np.broadcast_arrays(x, y)
+            points = zip(xs.ravel().tolist(), ys.ravel().tolist(), strict=True)
+            lifts = np.array([self._elevation.lift_at(*point) for point in points])
+            return sx, sy - lifts.reshape(xs.shape) * self._camera.pixel_scale
         return sx, sy - self._elevation.lift(x, y) * self._camera.pixel_scale
 
 

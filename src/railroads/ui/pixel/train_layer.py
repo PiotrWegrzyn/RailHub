@@ -168,6 +168,9 @@ class TrainLayer:
         self._decks: dict[tuple[Track, float, int], BridgeCover] = {}
         # What stands before trains and hides them.
         self._before = BeforeTrains(world)
+        # How high the ground before each part last drawn stands (_fronts), by where the part is,
+        # for as many times as the ground had been graded.
+        self._fronts_kept: tuple[int, dict[Vec2, npt.NDArray[np.float64] | None]] = (-1, {})
 
     def draw(
         self,
@@ -310,6 +313,20 @@ class TrainLayer:
             {n: noses[k] for n, k in enumerate(seen) if k in noses},
         )
 
+    def _fronts(
+        self, x: npt.NDArray[np.float64], y: npt.NDArray[np.float64]
+    ) -> list[npt.NDArray[np.float64] | None]:
+        """_fronts of these parts, those that have not moved since the last frame as they were."""
+        grades = self.world.elevation.grades
+        kept = self._fronts_kept[1] if self._fronts_kept[0] == grades else {}
+        places = list(zip(x.tolist(), y.tolist(), strict=True))
+        moved = [n for n, place in enumerate(places) if place not in kept]
+        new = _fronts(self.world, x[moved], y[moved])
+        found = {places[n]: front for n, front in zip(moved, new, strict=True)}
+        fronts = [found[place] if place in found else kept[place] for place in places]
+        self._fronts_kept = grades, dict(zip(places, fronts, strict=True))
+        return fronts
+
     def _pictures(
         self, shown: _Shown, factor: int, origin: tuple[int, int], scale: float, now: float
     ) -> list[_Picture]:
@@ -347,7 +364,7 @@ class TrainLayer:
         guided, rises = shown.guided.tolist(), shown.rises.tolist()
         cells = np.stack(self.world.tile_map.grid.cell_at(*shown.points)).T.tolist()
         middles = shown.middles.T.tolist()
-        fronts = _fronts(self.world, x, y)
+        fronts = self._fronts(x, y)
         pictures = []
         for k in _in_order(shown, boxes, self.world.projection.matrix):
             _, top, _, bottom = boxed[k]
