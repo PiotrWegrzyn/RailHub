@@ -414,7 +414,7 @@ def car_length(good: Good, generation: int, maglev: bool = False) -> float:
 
 class Kind(Keyed):
     """What an engine is for. Pioneers come before the Planet and are slow to get going. Light
-    engines are cheap to buy and run and are up to speed at once, but pull three or four cars,
+    engines are cheap to buy and run and are up to speed at once, but pull one to four cars,
     slowly, and a heavy load slows them most: for short lines with many stops. General ones are
     the Planet and its heirs. Heavy freight engines pull twice as many cars or more and are hardly
     slowed by a full load, but run slowly, take longest of all to get going and cost the most to
@@ -698,15 +698,15 @@ ENGINES: dict[str, Engine] = {
         "Novelty",
         1829,
         45 / KMH_PER_SPEED,
-        2,
-        6_500.0,
+        1,
+        5_500.0,
         (Tile.FARMING, 8),
         L,
         pickup=3.0,
         tank=13.0,
-        pull=15.0,
+        pull=10.0,
         top_generation=2,
-        cell_cost=5.0,
+        cell_cost=4.0,
     ),
     "coppernob": Engine(
         "Furness Coppernob",
