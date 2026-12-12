@@ -17,12 +17,12 @@ from types import MappingProxyType
 from typing import TYPE_CHECKING
 
 from railroads.sim.finance import TRAIN_PRICE
-from railroads.sim.goods import PROCESSED_FOODS, General, Good, Mix
+from railroads.sim.goods import PROCESSED_FOODS, Good, Mix
 from railroads.sim.keyed import Keyed
 from railroads.sim.move import Move
 
 # What a stop asks for a car of: one good, a whole kind of goods, or a few the player picked.
-type Cargo = Good | General | Mix
+type Cargo = Good | Mix
 from railroads.sim.grids import Cell
 from railroads.sim.tiles import Tile
 
@@ -259,15 +259,13 @@ def car_size(good: Good, generation: int = BASE_GENERATION) -> float:
     return bigger(CAR_UNITS.get(good, CAR_CAPACITY), generation - BASE_GENERATION)
 
 
-# The most of a good a general car carries: processed food rides in it a medium car's worth.
-GENERAL_CAR_MOST: Mapping[Good, float] = MappingProxyType(
-    dict.fromkeys(PROCESSED_FOODS, MEDIUM_CAR)
-)
+# The most of a good a car of several carries: processed food rides in it a medium car's worth.
+MIXED_CAR_MOST: Mapping[Good, float] = MappingProxyType(dict.fromkeys(PROCESSED_FOODS, MEDIUM_CAR))
 
 
-def general_car_size(good: Good, generation: int = BASE_GENERATION) -> float:
-    """How much of a good one general car, or car of several, of a generation carries."""
-    most = GENERAL_CAR_MOST.get(good)
+def mixed_car_size(good: Good, generation: int = BASE_GENERATION) -> float:
+    """How much of a good one car of several goods of a generation carries."""
+    most = MIXED_CAR_MOST.get(good)
     size = car_size(good, generation)
     return size if most is None else min(size, bigger(most, generation - BASE_GENERATION))
 
@@ -1785,9 +1783,9 @@ def take_parcels(parcels: Parcels, amount: float, total: float) -> Parcels:
 
 @dataclass
 class Car:
-    """A car for one good, how much of it it carries, and where that came from. A general car
-    takes any good of its kind, and a car of several (Mix) any of those, one at a time: `good` is
-    the one it carries, or carried last."""
+    """A car for one good, how much of it it carries, and where that came from. A car of
+    several (Mix) takes any of those, one at a time: `good` is the one it carries, or carried
+    last."""
 
     good: Good
     load: float = 0.0
@@ -1795,8 +1793,8 @@ class Car:
     capacity: float = 0.0
     # An express's dining car, which carries nothing.
     dining: bool = False
-    # The kind of goods it takes whichever of, for a general car or a car of several.
-    general: General | Mix | None = None
+    # The goods it takes whichever of, for a car of several.
+    mix: Mix | None = None
     # What it weighs empty, in tonnes: its good's tare_of at its car size unless given.
     tare: float = 0.0
     # The generation of cars the stop asked for it in; 0 for the newest its engine pulls.
@@ -1821,8 +1819,8 @@ class Car:
 
     @property
     def cargo(self) -> Cargo:
-        """What a stop asks for to get this car: its kind of goods if it is general."""
-        return self.general or self.good
+        """What a stop asks for to get this car: its goods if it takes several."""
+        return self.mix or self.good
 
     @property
     def tonnes(self) -> float:

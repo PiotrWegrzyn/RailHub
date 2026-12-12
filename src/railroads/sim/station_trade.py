@@ -517,27 +517,6 @@ class StationTrade:
         radius = DELIVERY_RADIUS if railway is None else railway.reach(station)[0]
         return self._within(station, radius).cells
 
-    def hands_out_to(self, cell: Cell) -> bool:
-        """Whether a station track joins to another hands goods out to a cell."""
-        flat = cell[0] * self._growth.grid.cols + cell[1]
-        railway = self._growth.railway
-        return railway is not None and any(
-            flat in self.inner_ring(station) for station in railway.connected()
-        )
-
-    def nearest(self, cell: Cell, most: int) -> tuple[Cell, int] | None:
-        """The station track joins to another nearest to a cell, counting its platforms, and how
-        many cells away it is; None if none is within `most`."""
-        flat = cell[0] * self._growth.grid.cols + cell[1]
-        railway = self._growth.railway
-        found = []
-        for station in sorted(railway.connected()) if railway is not None else ():
-            within = self._within(station, most)
-            at = np.flatnonzero(within.cells == flat)
-            if at.size:
-                found.append((int(within.steps[at[0]]), station))
-        return (min(found)[1], min(found)[0]) if found else None
-
     def _within(self, station: Cell, radius: int) -> Within:
         """The cells within `radius` of a station or any of its platforms."""
         cells = tuple(self._growth.constructions.station_cells(station))

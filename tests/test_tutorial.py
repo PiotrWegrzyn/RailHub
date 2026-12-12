@@ -18,7 +18,6 @@ from railroads.sim.goods import FREIGHT_SHARE, MIX_MOST, Good
 from railroads.sim.ownership import CONTROL, HOLD_MONTHS, SHARES
 from railroads.sim.points import Points
 from railroads.sim.railway import (
-    GENERAL_CARS_ERA,
     PLATFORM_LEVEL,
     PLATFORM_REACH,
     QUADRUPLE_ERA,
@@ -490,7 +489,6 @@ def test_the_tutorial_gives_the_numbers_the_game_has() -> None:
     numbers = [
         f"{FREIGHT_SHARE:.0%} of a good's market price on every unit buildings take",
         f"the car takes up to {MIX_MOST} goods",
-        f"From era {GENERAL_CARS_ERA} general cars",
         f"With {CONTROL:.0%} of the shares",
         f"add {BONUS_PER_GOOD:.0%} each",
         f"{SHARES:,} shares, bought {SHARE_LOTS} at a time",

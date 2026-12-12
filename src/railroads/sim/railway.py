@@ -72,11 +72,9 @@ from railroads.sim.finance import (
 from railroads.sim.goods import (
     MIX_MOST,
     TRAVELLERS,
-    General,
     Good,
     Mix,
     Need,
-    choices,
     freight_of,
     price_of,
     with_good,
@@ -111,7 +109,7 @@ from railroads.sim.trains import (
     Train,
     car_size,
     full_tonnes,
-    general_car_size,
+    mixed_car_size,
     tare_of,
 )
 from railroads.sim.year_caches import forget
@@ -162,11 +160,8 @@ SHORT_OF_STOP = 1e-3
 # The era of the boards from which quadruple track can be laid: the first lines of four tracks
 # came in the 1870s to 1890s.
 QUADRUPLE_ERA = 3
-# General cars, taking whichever good of their kind pays best, come with this era (railroads.sim.tiles),
-# the one of the third generation of wagons.
-GENERAL_CARS_ERA = 3
-# Cars of a few goods the player picks, taking whichever of them pays best, come an era before, a
-# step towards the general cars.
+# Cars of a few goods the player picks, taking whichever of them pays best, come with this era
+# (railroads.sim.tiles).
 MIXED_CARS_ERA = 2
 # What a train waits with when no track it can run on joins where it stands to its next stop.
 NO_TRACK_ON = "No track to its next stop"
@@ -315,18 +310,16 @@ class Railway:
 
     def can_carry(self, train: Train, cargo: Cargo) -> bool:
         """Whether a train's engine takes cars of a good: expresses and regional units take
-        only passengers and mail, general cars come with the era of GENERAL_CARS_ERA and cars of several freight goods,
-        of any tiles, with MIXED_CARS_ERA, and vehicles only once its cars are of
-        a generation that carries them (railroads.sim.trains.VEHICLES)."""
+        only passengers and mail, cars of several freight goods, of any tiles, come with the era
+        of MIXED_CARS_ERA, and vehicles only once its cars are of a generation that carries them
+        (railroads.sim.trains.VEHICLES)."""
         if isinstance(cargo, Mix):
             if boards.of_year(self.year).era < MIXED_CARS_ERA:
                 return False
             if any(good in TRAVELLERS for good in cargo.goods):
                 return False
             return all(self.can_carry(train, good) for good in cargo.goods)
-        if isinstance(cargo, General) and boards.of_year(self.year).era < GENERAL_CARS_ERA:
-            return False
-        if isinstance(cargo, Good) and not self.car_capacity(cargo, train.engine):
+        if not self.car_capacity(cargo, train.engine):
             return False
         return not ENGINES[train.engine].travellers_only or cargo in TRAVELLERS
 
@@ -458,14 +451,13 @@ class Railway:
 
     def car_tonnes(self, cargo: Cargo, engine: str, asked: int = 0) -> float:
         """What a full car for some cargo weighs behind an engine, in tonnes, of the generation
-        asked (0 for the newest); a general car, or car of several, as much as the heaviest of
-        its goods would."""
-        goods = choices(cargo) if isinstance(cargo, General | Mix) else (cargo,)
-        general = cargo if isinstance(cargo, General | Mix) else None
+        asked (0 for the newest); a car of several as much as the heaviest of its goods would."""
+        mix = cargo if isinstance(cargo, Mix) else None
+        goods = (cargo,) if mix is None else mix.goods
         return max(
             full_tonnes(
                 good,
-                self.car_capacity(good, engine, general, asked),
+                self.car_capacity(good, engine, mix, asked),
                 self.car_generation(good, engine, asked),
             )
             for good in goods
@@ -493,12 +485,10 @@ class Railway:
         return stop.add_car(cargo, self.most_cars(train), asked, wait)
 
     def takes_too(self, train: Train, stop: Stop, index: int, good: Good) -> bool:
-        """Whether a stop's car can take `good` too, as a car of several (Mix): one that isn't a
-        general car or a car taking it already, with fewer than MIX_MOST goods, on a train that
+        """Whether a stop's car can take `good` too, as a car of several (Mix): one not
+        taking it already, with fewer than MIX_MOST goods, on a train that
         carries such a car (can_carry)."""
         cargo = stop.cars[index]
-        if isinstance(cargo, General):
-            return False
         goods = cargo.goods if isinstance(cargo, Mix) else (cargo,)
         if good in goods or len(goods) >= MIX_MOST:
             return False
@@ -510,7 +500,7 @@ class Railway:
         """Lets a stop's car take `good` too, if it can (takes_too) and, `weighed`, the train's
         engine can still pull all the stop's cars full; False if not."""
         cargo = stop.cars[index]
-        if isinstance(cargo, General) or not self.takes_too(train, stop, index, good):
+        if not self.takes_too(train, stop, index, good):
             return False
         mixed = with_good(cargo, good)
         stop.cars[index] = mixed
@@ -535,18 +525,14 @@ class Railway:
         self,
         good: Good,
         engine: str | None = None,
-        general: General | Mix | None = None,
+        mix: Mix | None = None,
         asked: int = 0,
     ) -> float:
-        """How much of a good one car of its car_generation carries, a general car of a kind
-        (general_car_size) or one for the good alone;
-        nothing in a generation before the good's first."""
+        """How much of a good one car of its car_generation carries, one of several goods
+        (mixed_car_size) or one for the good alone; nothing in a generation before the good's
+        first."""
         generation = self.car_generation(good, engine, asked)
-        if general is None:
-            size = car_size(good, generation)
-        else:
-            size = general_car_size(good, generation)
-        return size
+        return car_size(good, generation) if mix is None else mixed_car_size(good, generation)
 
     def car_generation(self, good: Good, engine: str | None = None, asked: int = 0) -> int:
         """The generation of a good's cars: the one asked for if older, or else the newest

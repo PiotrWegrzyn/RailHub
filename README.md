@@ -75,7 +75,7 @@ fixed seed, so they play out the same too. A window walks the player through it 
 or in the windows (`railroads.ui.spotlight`), and Next waits until it is done, which can be
 skipped. In order: a station at Ashford and one at Brookby, with what a station hands out and
 gathers; track between them; a train with a passenger car and a food car; cars of its own for the
-way back, general cars and hubs; what buildings hand out on their own before stations; the
+way back, cars of several goods and hubs; what buildings hand out on their own before stations; the
 Satisfaction lens; the Towns lens and passengers riding only between towns; buying shares of a
 farm; the supply and demand boards; fuel, range and the kinds of engine on the buy screen; and buying a lot,
 for which the tutorial gives the money. The progress is saved with the game.
@@ -1868,8 +1868,7 @@ hides it. Its signals are colour lights on slim grey posts off the side of the b
 At each stop a train unloads its cars, takes on that stop's cars and fills them from the station's
 stockpile. Cars can be dragged into another order. From the second era a good dragged onto a car
 lets it take that good too, up to three goods of any supply tiles, such as wheat and apples or
-coal and grain, and such a car, like the general cars of the third era for
-any food or any common goods, takes whichever of its goods pays best at the next stop. A lock over
+coal and grain, and such a car takes whichever of its goods pays best at the next stop. A lock over
 each car says whether the train waits there for that car to fill; a big lock at the head of the cars
 locks or frees them all, and all are free at first. A train with locked cars waits until they are
 full, topping them up and the free ones too as the station gathers more, and a locked car of several

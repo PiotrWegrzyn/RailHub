@@ -1,8 +1,8 @@
 import pytest
 
 from builders import joined_stations
-from railroads.sim.goods import General, Good, Mix
-from railroads.sim.trains import Stop
+from railroads.sim.goods import Good, Mix
+from railroads.sim.trains import MEDIUM_CAR, Stop
 
 HERE, THERE = (6, 3), (6, 20)
 FIRST_ERA, SECOND_ERA = 1830, 1850
@@ -41,23 +41,19 @@ def test_a_good_dropped_on_a_car_lets_it_take_either(first: Good, second: Good) 
 @pytest.mark.parametrize(
     ("cargo", "good"),
     [
-        (General.FOOD, Good.APPLES),
         (Mix((Good.WHEAT, Good.APPLES, Good.POTATOES)), Good.SUGAR),
         (Good.FISH, Good.PASSENGERS),
         (Good.APPLES, Good.APPLES),
         (Mix((Good.WHEAT, Good.APPLES)), Good.APPLES),
     ],
     ids=[
-        "general car",
         "fourth good",
         "passengers",
         "its own good",
         "a good it takes",
     ],
 )
-def test_a_car_takes_no_more_goods_than_a_car_of_several_may(
-    cargo: General | Mix | Good, good: Good
-) -> None:
+def test_a_car_takes_no_more_goods_than_a_car_of_several_may(cargo: Mix | Good, good: Good) -> None:
     _, railway = joined_stations()
     train = railway.buy()
     assert train is not None
@@ -80,7 +76,7 @@ def test_a_car_of_several_goods_takes_the_one_the_station_holds() -> None:
     railway.calls.arrive(train, train.stops[0])
 
     (car,) = train.cars
-    assert (car.general, car.good) == (Mix((Good.WHEAT, Good.APPLES)), Good.APPLES)
+    assert (car.mix, car.good) == (Mix((Good.WHEAT, Good.APPLES)), Good.APPLES)
     assert car.load == pytest.approx(car.capacity)
 
 
@@ -211,3 +207,32 @@ def test_goods_in_a_car_kept_at_a_stop_with_no_use_for_them_ride_on() -> None:
 
     (car,) = train.cars
     assert (car.good, car.load) == (Good.APPLES, pytest.approx(20.0))
+
+
+def test_with_nothing_wanted_ahead_a_car_of_several_goods_takes_what_there_is_most_of() -> None:
+    _, railway = joined_stations()
+    train = railway.buy()
+    assert train is not None
+    train.stops = [Stop(HERE, [Mix((Good.SHOES, Good.POTS))]), Stop(THERE)]
+    railway.station_goods(HERE).stockpile.update({Good.SHOES: 5.0, Good.POTS: 40.0})
+
+    railway.calls.arrive(train, train.stops[0])
+
+    (car,) = train.cars
+    assert (car.good, car.load) == (Good.POTS, pytest.approx(min(40.0, car.capacity)))
+
+
+def test_a_car_of_several_goods_carries_processed_food_in_a_medium_car() -> None:
+    _, railway = joined_stations()
+    train = railway.buy()
+    assert train is not None
+    railway.year = 1880
+    train.stops = [Stop(HERE, [Mix((Good.BREAD, Good.FISH))]), Stop(THERE)]
+    railway.station_goods(HERE).stockpile[Good.BREAD] = 100.0
+
+    railway.calls.arrive(train, train.stops[0])
+
+    (car,) = train.cars
+    assert car.good == Good.BREAD
+    assert car.capacity == pytest.approx(MEDIUM_CAR)
+    assert car.capacity < railway.car_capacity(Good.BREAD, train.engine)

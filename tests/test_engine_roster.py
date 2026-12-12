@@ -5,7 +5,7 @@ import pytest
 from builders import flat_map
 from railroads.sim.constructions import Constructions
 from railroads.sim.finance import TRAIN_RESALE, car_trip_price
-from railroads.sim.goods import GENERAL_GOODS, General, Good, Need
+from railroads.sim.goods import Good, Mix, Need
 from railroads.sim.growth import Growth
 from railroads.sim.ladders import GrowthRule
 from railroads.sim.railway import Railway, trip_price
@@ -410,14 +410,14 @@ def test_an_engine_pulls_only_as_many_full_coal_cars_as_its_strength_allows(
     assert added == expected
 
 
-def test_a_general_car_weighs_as_much_as_the_heaviest_of_its_goods_would() -> None:
+def test_a_car_of_several_goods_weighs_as_much_as_the_heaviest_of_its_goods_would() -> None:
     railway = line()
+    mix = Mix((Good.APPLES, Good.COAL, Good.BREAD))
     heaviest = max(
-        full_tonnes(good, railway.car_capacity(good, "planet", General.FOOD))
-        for good in GENERAL_GOODS[General.FOOD]
+        full_tonnes(good, railway.car_capacity(good, "planet", mix)) for good in mix.goods
     )
 
-    weight = railway.car_tonnes(General.FOOD, "planet")
+    weight = railway.car_tonnes(mix, "planet")
 
     assert weight == pytest.approx(heaviest)
 

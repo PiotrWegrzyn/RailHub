@@ -635,10 +635,6 @@ def draw_shares(
             imgui.table_next_column()
             imgui.text(value)
         imgui.end_table()
-    if row.unsupplied:
-        imgui.push_style_color(imgui.Col_.text, color_u32(GONE))
-        imgui.text_wrapped(f"{fa.ICON_FA_EXCLAMATION_TRIANGLE}  {row.unsupplied}")
-        imgui.pop_style_color()
     reserved = draw_reserved(row)
     if reserved is not None and reserve is not None:
         reserve(reserved)

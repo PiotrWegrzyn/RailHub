@@ -48,7 +48,7 @@ from railroads.sim.ports import (
     Tier,
     monthly,
 )
-from railroads.sim.railway import GENERAL_CARS_ERA, MIXED_CARS_ERA
+from railroads.sim.railway import MIXED_CARS_ERA
 from railroads.sim.rarity import DRAW_CAPS, DRAW_WEIGHTS, WEIGHT_TARGETS
 from railroads.sim.tilemap import START_SHARE
 from railroads.sim.trains import GENERATIONS
@@ -185,8 +185,7 @@ CARS_NOTE = (
     f" not, times {', '.join(f'{step:g}' for step in CAR_GENERATION_STEPS)} for generations 1"
     f" to {len(CAR_GENERATION_STEPS)}, and {dollars(CAR_PLACE_PRICE)} more for every"
     f" {CAR_PLACES} units it holds. From era {MIXED_CARS_ERA} a car can take whichever of up to"
-    f" {MIX_MOST} goods of any kinds pays best, and from era {GENERAL_CARS_ERA} general"
-    " cars take any food or any common goods."
+    f" {MIX_MOST} goods of any kinds pays best."
 )
 RARITY_HELP = (
     (
