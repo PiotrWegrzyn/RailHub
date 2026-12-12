@@ -34,10 +34,12 @@ from railroads.sim.tilemap import TileMap
 from railroads.sim.year_caches import boards_changed
 from railroads.ui import kit
 from railroads.ui.build_menu import (
+    STATION_EDGE,
     BuildMenu,
     Tool,
     draw_station_reach,
     draw_track,
+    station_reach_fills,
 )
 from railroads.ui.building_spots import BuildingSpots
 from railroads.ui.buildings import draw_building_dots
@@ -83,6 +85,7 @@ from railroads.ui.palette import WALNUT
 from railroads.ui.pixel.dots_shader import DotShader, dot_vertices, icon_looks
 from railroads.ui.pixel.engine_pictures import EnginePictures
 from railroads.ui.pixel.far_shader import FarShader, cell_kinds
+from railroads.ui.pixel.ground_shader import GroundShader, TintLayer
 from railroads.ui.pixel.layer import PixelLayer
 from railroads.ui.pixel.relief import Elevation
 from railroads.ui.pixel.road_surfaces import motoring
@@ -865,9 +868,11 @@ class MapView:
             if self.lens == Lens.GOODS
             else self._growth_tints()
         )
-        if tints is not None and not self._draw_shaded_tints(
-            draw_list, center, top_left, bottom_right, *tints
-        ):
+        starving = self._starving_cells() if self._showing_moods() else None
+        shaded = tints is not None and self._draw_shaded_tints(
+            draw_list, center, top_left, bottom_right, *tints, starving
+        )
+        if tints is not None and not shaded:
             draw_moods(
                 draw_list, marks, self.tile_map.grid, center, (top_left, bottom_right), *tints
             )
@@ -881,14 +886,9 @@ class MapView:
                 center,
                 (top_left, bottom_right),
             )
-        if self._showing_moods():
+        if starving is not None and not shaded:
             draw_starving(
-                draw_list,
-                marks,
-                self.tile_map.grid,
-                center,
-                (top_left, bottom_right),
-                self._starving_cells(),
+                draw_list, marks, self.tile_map.grid, center, (top_left, bottom_right), starving
             )
         if self.build.track_from is not None:
             draw_outline(
@@ -904,15 +904,9 @@ class MapView:
             hovered_station = self.constructions.main_station(self.hovered)
             if self.build.tool == Tool.STATION or hovered_station is not None:
                 stations = self.railway.stations() if self.build.tool == Tool.STATION else []
-                draw_station_reach(
-                    draw_list,
-                    self.tile_map.grid,
-                    self.hovered if hovered_station is None else hovered_station,
-                    stations,
-                    marks,
-                    center,
-                    self.railway.reach,
-                    self.constructions.platforms,
+                station = self.hovered if hovered_station is None else hovered_station
+                self._draw_reach(
+                    draw_list, marks, center, top_left, bottom_right, station, stations
                 )
         opened = self.station_window.station
         if (
@@ -926,16 +920,7 @@ class MapView:
             )
             and self.build.tool != Tool.STATION
         ):
-            draw_station_reach(
-                draw_list,
-                self.tile_map.grid,
-                opened,
-                [],
-                marks,
-                center,
-                self.railway.reach,
-                self.constructions.platforms,
-            )
+            self._draw_reach(draw_list, marks, center, top_left, bottom_right, opened, [])
         if self.build.preview is not None:
             if self.camera.pixel_scale:
                 self._track_preview().draw(draw_list, self.build.preview, self.camera, center)
@@ -1409,14 +1394,75 @@ class MapView:
         bottom_right: Vec2,
         cells: npt.NDArray[np.intp],
         colors: list[int],
+        edged: npt.NDArray[np.intp] | None = None,
     ) -> bool:
         """Tints the cells in their packed colours with the shader, each pixel by the cell it
-        shows, if it runs here and the cells are hexagons; returns whether it did."""
-        shader = self._shaded_ground().made() if self.tile_map.grid.kind == "hex" else None
+        shows, and edges the `edged` ones, if it runs here and the cells are hexagons; returns
+        whether it did."""
+        shader = self._tint_shader()
         if shader is None:
             return False
-        if shader.tints_version is not colors:
-            shader.set_tints(tint_colours(self.tile_map.grid.shape, cells, colors), colors)
+        if shader.lens.version is not colors:
+            shape = self.tile_map.grid.shape
+            shader.set_tints(shader.lens, tint_colours(shape, cells, colors, edged), colors)
+        self._draw_tints(draw_list, shader, shader.lens, center, top_left, bottom_right)
+        return True
+
+    def _draw_reach(
+        self,
+        draw_list: imgui.ImDrawList,
+        marks: IsoCamera | OnGround,
+        center: Vec2,
+        top_left: Vec2,
+        bottom_right: Vec2,
+        focus: Cell,
+        stations: list[Cell],
+    ) -> None:
+        """Shades the cells the focused station and the others reach with the shader if it runs
+        here, and draws the rest of draw_station_reach."""
+        grid, railway = self.tile_map.grid, self.railway
+        platforms = self.constructions.platforms
+        shader = self._tint_shader()
+        if shader is not None:
+            reaches = tuple(
+                (station, railway.reach(station), tuple(platforms(station)))
+                for station in (focus, *stations)
+            )
+            if shader.reach.version != reaches:
+                fills, standing = station_reach_fills(
+                    grid, focus, stations, railway.reach, platforms
+                )
+                cells = np.array([row * grid.cols + col for row, col in fills], dtype=np.intp)
+                colors = [rgba_u32(fill) for fill in fills.values()]
+                own = np.array([row * grid.cols + col for row, col in standing], dtype=np.intp)
+                tints = tint_colours(grid.shape, cells, colors, own, STATION_EDGE)
+                shader.set_tints(shader.reach, tints, reaches)
+            self._draw_tints(draw_list, shader, shader.reach, center, top_left, bottom_right)
+        draw_station_reach(
+            draw_list,
+            grid,
+            focus,
+            stations,
+            marks,
+            center,
+            railway.reach,
+            platforms,
+            shaded=shader is not None,
+        )
+
+    def _tint_shader(self) -> GroundShader | None:
+        """The shader tinting cells, if it runs here and the cells are hexagons."""
+        return self._shaded_ground().made() if self.tile_map.grid.kind == "hex" else None
+
+    def _draw_tints(
+        self,
+        draw_list: imgui.ImDrawList,
+        shader: GroundShader,
+        layer: TintLayer,
+        center: Vec2,
+        top_left: Vec2,
+        bottom_right: Vec2,
+    ) -> None:
         density = max(1, round(imgui.get_io().display_framebuffer_scale.x))
         size = (bottom_right[0] - top_left[0], bottom_right[1] - top_left[1])
         pixels = (round(size[0] * density), round(size[1] * density))
@@ -1427,9 +1473,8 @@ class MapView:
         raised = None
         if self.camera.pixel_scale:
             raised = self._shaded_ground().view(self.camera, center, top_left, bottom_right)
-        texture = shader.tinted(pixels, flat, raised)
+        texture = shader.tinted(layer, pixels, flat, raised)
         draw_list.add_image(imgui.ImTextureRef(texture), top_left, bottom_right)
-        return True
 
     def _far_shader(self) -> FarShader | None:
         """The board's shader, made the first time the map shows zoomed out in a real window."""

@@ -999,3 +999,22 @@ def test_a_station_holds_more_of_each_good_once_the_era_brings_bigger_cars() -> 
     assert before == (5 * before[1], before[1])
     assert after == (5 * after[1], after[1])
     assert after[1] > before[1]
+
+
+def test_what_a_train_loaded_at_one_stop_rides_on_past_the_next_one_with_no_use_for_it() -> None:
+    growth, railway = joined_stations()
+    build_station(growth, (6, 27))
+    route = plan_route(growth.constructions, (6, 20), (6, 27))
+    assert route is not None
+    lay_route(growth, route)
+    railway.station_goods((6, 3)).stockpile[Good.WHEAT] = 50.0
+    railway.station_demand((6, 20)).capacity[Need.WHEAT] = 30.0
+    train = railway.buy()
+    assert train is not None
+    train.stops = [Stop((6, 3), [Good.WHEAT]), Stop((6, 20), [Good.WHEAT]), Stop((6, 27))]
+
+    while train.heading != 2:
+        railway.run(0.05)
+
+    assert railway.station_goods((6, 20)).held(Good.WHEAT) == pytest.approx(30.0)
+    assert sum(car.load for car in train.cars) == pytest.approx(20.0)

@@ -84,12 +84,16 @@ FLAT_DOUBLE_SPACING = 0.28
 # Track not laid yet is drawn in this grey, this see-through.
 PLANNED_GREY = 0.82
 PLANNED_OPACITY = 0.7
-FOCUS_FILL = (0.9, 0.72, 0.45, 0.6)
+# The cells stations hand goods out to, shaded by the graphics card (GroundShader.tinted) or, where
+# it can't, filled; and the stations' own cells, edged in STATION_EDGE or filled.
+FOCUS_FILL = (0.98, 0.78, 0.36, 0.6)
 OTHER_FILL = (0.92, 0.6, 0.65, 0.5)
 SHARED_FILL = (0.82, 0.86, 0.82, 0.6)
-STATION_FILL = (0.27, 0.35, 0.8, 0.85)
+STATION_FILL = (0.96, 0.92, 0.84, 0.35)
+STATION_EDGE = (0.98, 0.95, 0.88, 1.0)
 CELL_LINE = (0.25, 0.22, 0.2, 0.5)
-COLLECTION_RING = (0.4, 0.6, 1.0, 0.95)
+COLLECTION_RING = (0.56, 0.74, 1.0, 0.95)
+COLLECTION_RING_EDGE = (0.08, 0.14, 0.3, 0.3)
 
 # How far above the bottom of the map the build bar floats, how wide its hints run, and how long
 # a message stays up, in seconds.
@@ -533,6 +537,31 @@ def _vertical_rule() -> None:
     diamond(BUTTON_HEIGHT)
 
 
+def station_reach_fills(
+    grid: Grid,
+    focus: Cell,
+    stations: list[Cell],
+    reach: Callable[[Cell], tuple[int, int]],
+    platforms: Callable[[Cell], list[Cell]] = lambda _: [],
+) -> tuple[dict[Cell, Rgba], list[Cell]]:
+    """The colours of the cells stations hand goods out to, from their own cells and their
+    `platforms`, cell by cell as in Civilization: those of the focused station (being placed,
+    under the mouse or open) in its own colour and cells two stations share in another; and the
+    stations' own cells. `reach` says how far each station hands goods out and gathers them."""
+    owners: dict[Cell, set[Cell]] = {}
+    shown = {*stations, focus}
+    standing = [own for station in shown for own in (station, *platforms(station))]
+    for station in shown:
+        for own in (station, *platforms(station)):
+            for cell in grid.within(own, reach(station)[0]):
+                owners.setdefault(cell, set()).add(station)
+    fills = {
+        cell: SHARED_FILL if len(by) > 1 else FOCUS_FILL if focus in by else OTHER_FILL
+        for cell, by in owners.items()
+    }
+    return fills, standing
+
+
 def draw_station_reach(
     draw_list: imgui.ImDrawList,
     grid: Grid,
@@ -542,32 +571,17 @@ def draw_station_reach(
     center: Vec2,
     reach: Callable[[Cell], tuple[int, int]],
     platforms: Callable[[Cell], list[Cell]] = lambda _: [],
+    shaded: bool = False,
 ) -> None:
-    """Shades the cells stations reach, from their own cells and their `platforms`, cell by
-    cell as in Civilization: every station's area
-    where it hands goods out, the focused one (being placed, under the mouse or open) in its own
-    colour, cells two stations share in grey, the border of where the focused station gathers
-    goods, and the stations' own cells in solid blue. `reach` says how far each station hands
-    goods out and gathers them. Every corner is put on screen in one go: on raised ground each
-    is lifted, which takes nearly as long for one point as for all of them."""
-    owners: dict[Cell, set[Cell]] = {}
-    shown = {*stations, focus}
-    for station in shown:
-        for own in (station, *platforms(station)):
-            for cell in grid.within(own, reach(station)[0]):
-                owners.setdefault(cell, set()).add(station)
-    hexes = [
-        (
-            grid.corners(*cell),
-            SHARED_FILL if len(by) > 1 else FOCUS_FILL if focus in by else OTHER_FILL,
-        )
-        for cell, by in owners.items()
-    ]
-    hexes += [
-        (grid.corners(*own), STATION_FILL)
-        for station in shown
-        for own in (station, *platforms(station))
-    ]
+    """Draws the border of where the focused station gathers goods and, unless the graphics card
+    has `shaded` them, the cells stations reach (station_reach_fills). Every corner is put on
+    screen in one go: on raised ground each is lifted, which takes nearly as long for one point
+    as for all of them."""
+    hexes: list[tuple[list[tuple[float, float]], Rgba]] = []
+    if not shaded:
+        fills, standing = station_reach_fills(grid, focus, stations, reach, platforms)
+        hexes = [(grid.corners(*cell), fill) for cell, fill in fills.items()]
+        hexes += [(grid.corners(*own), STATION_FILL) for own in standing]
     border = reach_border(grid, (focus, *platforms(focus)), reach(focus)[1])
     plane = [corner for corners, _ in hexes for corner in corners]
     plane += [end for edge in border for end in edge]
@@ -581,7 +595,9 @@ def draw_station_reach(
         draw_list.add_convex_poly_filled(polygon, rgba_u32(fill))
         draw_list.add_polyline(polygon, rgba_u32(CELL_LINE), 1.0, imgui.ImDrawFlags_.closed.value)
     for a, b in itertools.batched(points[start:], 2, strict=True):
-        draw_list.add_line(a, b, rgba_u32(COLLECTION_RING), 2.5)
+        draw_list.add_line(a, b, rgba_u32(COLLECTION_RING_EDGE), 5.0)
+    for a, b in itertools.batched(points[start:], 2, strict=True):
+        draw_list.add_line(a, b, rgba_u32(COLLECTION_RING), 2.0)
 
 
 @lru_cache(maxsize=64)

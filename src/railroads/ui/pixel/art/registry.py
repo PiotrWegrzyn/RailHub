@@ -117,12 +117,7 @@ from railroads.ui.pixel.art.groves import GROVE_PLANTS
 from railroads.ui.pixel.art.grown import grown
 from railroads.ui.pixel.art.herds import mink_farm
 from railroads.ui.pixel.art.homes import TOWERS, flats, house, skyscraper, tenement
-from railroads.ui.pixel.art.homesteads import (
-    flax_farm,
-    potato_farm,
-    vineyard_farm,
-    wheat_farm,
-)
+from railroads.ui.pixel.art.homesteads import flax_farm, potato_farm, vineyard_farm
 from railroads.ui.pixel.art.hop_farm import hop_farm
 from railroads.ui.pixel.art.industry import (
     brewery,
@@ -206,6 +201,7 @@ from railroads.ui.pixel.art.theatre import theatre
 from railroads.ui.pixel.art.tofu_and_fish import fish_dryer, tofu_maker
 from railroads.ui.pixel.art.toolmaking import tool_works
 from railroads.ui.pixel.art.town_services import hospital, hotel, tavern
+from railroads.ui.pixel.art.wheat_farm import wheat_farm
 from railroads.ui.pixel.ground_palette import GROWN_FROM_LAND
 
 __all__ = [
@@ -234,20 +230,22 @@ HOMES = ("house", "tenement", "flats", "skyscraper")
 # What stands on the map at the scale of the buildings but is not one.
 AT_HOUSE_SCALE = ("flying_saucer", *FENCES, *FILLERS, *PARKED_CARS, *STREET_LIFE)
 
-# Ports, fisheries, stations, the mirror works of every size and the farmsteads of sugar and hops
-# are lit models in the map's own metres (railroads.ui.pixel.art.lit_scene), which are the
-# houses' already.
+# Ports, fisheries, stations, the oil well, the mirror works of every size and the farmsteads of
+# wheat, sugar and hops are lit models in the map's own metres (railroads.ui.pixel.art.lit_scene),
+# which are the houses' already.
 MIRROR_WORKS = {
     "mirror_maker",
     "mega_mirror_maker",
     *(laid_name("big_mirror_maker", way) for way in LAYOUT_TURNS),
 }
 LIT_FARMS: dict[str, Callable[[], Sprite]] = {
+    "farm": wheat_farm,
     "sugar": sugar_estate,
     "sugar_beet": beet_farm,
     "hop_garden": hop_farm,
 }
-LIT = frozenset({*PORTS, *FISHERIES, *STATIONS, *MIRROR_WORKS, *LIT_FARMS})
+REFINERIES = {"refinery", "big_refinery", "mega_refinery"}
+LIT = frozenset({*PORTS, *FISHERIES, *STATIONS, "oil_well", *MIRROR_WORKS, *LIT_FARMS, *REFINERIES})
 LIT_SCALE = 1.0
 
 SPRITES: dict[str, Callable[[], Sprite]] = {
@@ -264,7 +262,6 @@ SPRITES: dict[str, Callable[[], Sprite]] = {
     },
     **{f"flats_{i}": (lambda i=i: flats(FLAT_WALLS[i], i)) for i in range(len(FLAT_WALLS))},
     **{f"skyscraper_{i}": (lambda i=i: skyscraper(i)) for i in range(len(TOWERS))},
-    "farm": wheat_farm,
     "factory": factory,
     "big_factory": big_factory,
     "mega_factory": mega_factory,

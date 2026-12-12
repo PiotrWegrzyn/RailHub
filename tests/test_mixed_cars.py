@@ -114,6 +114,35 @@ def test_a_locked_car_of_several_goods_waits_empty_while_none_can_fill_it() -> N
     assert train.status == f"Loading at {railway.name_of(HERE)}"
 
 
+def test_a_locked_car_waiting_empty_tells_how_near_each_of_its_goods_is_to_filling_it() -> None:
+    _, railway = joined_stations()
+    train = railway.buy()
+    assert train is not None
+    mix = Mix((Good.WHEAT, Good.APPLES))
+    train.stops = [Stop(HERE, [mix], waits=[True]), Stop(THERE)]
+    wheat, apples = (railway.car_capacity(good, train.engine, mix) for good in mix.goods)
+    railway.station_goods(HERE).stockpile.update({Good.WHEAT: wheat / 4, Good.APPLES: apples / 2})
+    railway.run(0.1)
+
+    gathering = railway.calls.gathering(train)
+
+    assert gathering == {
+        0: [(Good.APPLES, apples / 2, apples), (Good.WHEAT, wheat / 4, wheat)],
+    }
+
+
+def test_a_train_with_a_car_filled_or_not_waited_for_gathers_nothing() -> None:
+    _, railway = joined_stations()
+    train = railway.buy()
+    assert train is not None
+    train.stops = [Stop(HERE, [Mix((Good.WHEAT, Good.APPLES))]), Stop(THERE)]
+    railway.run(0.1)
+
+    gathering = railway.calls.gathering(train)
+
+    assert gathering == {}
+
+
 def test_a_car_of_several_goods_takes_goods_of_any_supply_tiles() -> None:
     _, railway = joined_stations()
     train = railway.buy()
@@ -134,3 +163,20 @@ def test_a_car_moved_along_its_stop_keeps_its_lock_and_generation() -> None:
 
     assert stop.cars == [Good.COAL, Good.FISH, Good.WHEAT]
     assert (stop.car_waits(), stop.generations) == ([False, False, True], [0, 0, 2])
+
+
+def test_goods_in_a_car_kept_at_a_stop_with_no_use_for_them_ride_on() -> None:
+    _, railway = joined_stations()
+    train = railway.buy()
+    assert train is not None
+    mix = Mix((Good.WHEAT, Good.APPLES))
+    train.stops = [Stop(HERE, [mix]), Stop(THERE), Stop(HERE)]
+    (kept,) = train.cars_let_go(1)
+    railway.add_car(train, train.stops[1], *kept)
+    railway.station_goods(HERE).stockpile[Good.APPLES] = 20.0
+    railway.calls.arrive(train, train.stops[0])
+
+    railway.calls.arrive(train, train.stops[1])
+
+    (car,) = train.cars
+    assert (car.good, car.load) == (Good.APPLES, pytest.approx(20.0))
