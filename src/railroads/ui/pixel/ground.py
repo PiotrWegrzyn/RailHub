@@ -29,7 +29,9 @@ from railroads.ui.pixel.ground_palette import (
     APRON,
     AROUND,
     BADLANDS_CLAY,
+    BADLANDS_EARTH,
     BADLANDS_GRASS,
+    BADLANDS_SAGE,
     BANK_SHADE,
     BARE_ABOVE,
     BARE_MARGIN,
@@ -1447,14 +1449,17 @@ def _jungle_colour(x: FloatArray, y: FloatArray) -> FloatArray:
 
 
 def _badlands_colour(x: FloatArray, y: FloatArray) -> FloatArray:
-    """The badlands at these plane points, from 0 to 1, as MEADOW's badlands_colour: clay, paler in
-    patches, with dry grass where it holds."""
+    """The badlands at these plane points, from 0 to 1, as MEADOW's badlands_colour: gravelly earth,
+    paler in patches, under dry grass, with grey sage and small pans of clay, lit by the low
+    rolling ground."""
     fx, fy = np.asarray(x, dtype=np.float32), np.asarray(y, dtype=np.float32)
-    clay, paler = BADLANDS_CLAY
-    rgb = np.broadcast_to(np.asarray(clay, np.float32) / 255, (len(fx), 3))
+    earth, paler = BADLANDS_EARTH
+    rgb = np.broadcast_to(np.asarray(earth, np.float32) / 255, (len(fx), 3))
     rgb = _mixed(rgb, paler, _smoothstep(0.4, 0.65, _fbm(fx, fy, 0.9, 1101)))
-    rgb = _mixed(rgb, BADLANDS_GRASS, 0.8 * _smoothstep(0.46, 0.62, _fbm(fx, fy, 0.6, 1105)))
-    return rgb.astype(np.float32)
+    rgb = _mixed(rgb, BADLANDS_GRASS, 0.8 * _smoothstep(0.36, 0.6, _fbm(fx, fy, 0.5, 1105)))
+    rgb = _mixed(rgb, BADLANDS_SAGE, 0.45 * _smoothstep(0.54, 0.72, _fbm(fx, fy, 0.32, 1107)))
+    rgb = _mixed(rgb, BADLANDS_CLAY, 0.8 * _smoothstep(0.73, 0.8, _fbm(fx, fy, 0.42, 1109)))
+    return _tone(rgb, np.clip(0.11 * _rolls_light(fx, fy), -0.2, 0.2)).astype(np.float32)
 
 
 def _near(

@@ -13,6 +13,7 @@ from railroads.ui.pixel.projection import PixelProjection
 from railroads.ui.pixel.relief import Elevation
 from railroads.ui.pixel.sheet import SpriteSheet
 from railroads.ui.pixel.track_art import PORTAL_HEIGHT
+from railroads.ui.pixel.track_ribbons import BED
 from railroads.ui.pixel.world import PixelWorld
 
 WEST, EAST = 6, 0
@@ -70,6 +71,17 @@ def test_every_pixel_of_track_bending_through_hills_is_marked_as_lifted(sheet: S
     covered = track[..., 3] > 0.5
     assert covered.sum() > 1000
     assert (lifts[covered] > 0).all()
+
+
+def test_track_on_hills_is_not_told_to_lie_level(sheet: SpriteSheet) -> None:
+    piece = Track((ROW, 3), (0, 6))
+    world = world_with(sheet, piece)
+
+    shapes = world.track.shapes([piece], 0, 0, *world.projection.size, 2, 1, lifted=True)
+
+    assert shapes is not None
+    ribbons = shapes.triangles[shapes.triangles[:, -1] >= BED]
+    assert set(ribbons[:, 4].tolist()) == {0.0}
 
 
 def test_track_through_hills_climbs_a_bed_smoother_than_the_ground_round_it() -> None:
