@@ -9,7 +9,7 @@ from enum import Enum
 from imgui_bundle import icons_fontawesome_4 as fa
 from imgui_bundle import imgui
 
-from railroads.tutorial.steps import STEPS, Step, Tutorial
+from railroads.tutorial.steps import STEPS, Step, Tutorial, chapter_of
 from railroads.ui import kit, spotlight
 from railroads.ui.ornate import keep_in_front
 from railroads.ui.palette import WALNUT
@@ -120,10 +120,13 @@ def _draw_task(tutorial: Tutorial, step: Step) -> None:
 
 
 def _draw_buttons(tutorial: Tutorial, step: Step) -> None:
+    """Next, or Finish on the last step; at the end of a chapter before the last both, the next
+    chapter and leaving off there."""
     last = tutorial.step == len(STEPS) - 1
+    ends_chapter = not last and chapter_of(tutorial.step + 1) is not chapter_of(tutorial.step)
     done = tutorial.done
     imgui.begin_disabled(not done)
-    if kit.button("Finish" if last else NEXT, (120, 0), main=True):
+    if kit.button("Finish" if last else "Next chapter" if ends_chapter else NEXT, (120, 0), True):
         if last:
             tutorial.closed = True
         else:
@@ -131,6 +134,10 @@ def _draw_buttons(tutorial: Tutorial, step: Step) -> None:
     imgui.end_disabled()
     if step.task and done:
         spotlight.frame(imgui.get_item_rect_min(), imgui.get_item_rect_max())
+    if ends_chapter and done:
+        imgui.same_line()
+        if kit.button("Stop here"):
+            tutorial.closed = True
     if step.task and not done:
         imgui.same_line()
         if kit.button("Skip this step"):
@@ -156,7 +163,7 @@ def _draw_plate(tutorial: Tutorial, place: Place, in_front: bool) -> None:
     """The tutorial folded away: a small plate that opens it again."""
     _stand(place, fixed=True)
     with _plate(in_front):
-        if imgui.button(f"{fa.ICON_FA_GRADUATION_CAP}  Tutorial: {_count(tutorial).lower()}"):
+        if imgui.button(f"{fa.ICON_FA_GRADUATION_CAP}  {_count(tutorial)}"):
             tutorial.folded = False
 
 
@@ -179,7 +186,9 @@ def _plate(in_front: bool) -> Iterator[None]:
 
 
 def _count(tutorial: Tutorial) -> str:
-    return f"Step {tutorial.step + 1} of {len(STEPS)}"
+    """The chapter and how far through it the player is."""
+    chapter = chapter_of(tutorial.step)
+    return f"{chapter.title}, {tutorial.step - chapter.first + 1} of {len(chapter.steps)}"
 
 
 def keep_on_screen(display: imgui.ImVec2) -> None:

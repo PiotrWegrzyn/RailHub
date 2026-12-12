@@ -315,7 +315,7 @@ def test_the_saves_window_lists_the_saves_on_disk_once_shown(context: None, tmp_
     assert [info.name for info in app.saves_window.listing] == ["Earlier"]
 
 
-@pytest.mark.parametrize("page", ["main", "new", "load"])
+@pytest.mark.parametrize("page", ["main", "new", "tutorial", "load"])
 def test_every_page_of_the_main_menu_draws(context: None, tmp_path: Path, page: Page) -> None:
     saves = Saves(tmp_path)
     saves.save("Earlier", made_app().saved())
@@ -329,7 +329,7 @@ def test_every_page_of_the_main_menu_draws(context: None, tmp_path: Path, page: 
     assert shell.menu.page == page
 
 
-@pytest.mark.parametrize("page", ["main", "new", "load"])
+@pytest.mark.parametrize("page", ["main", "new", "tutorial", "load"])
 def test_the_menu_draws_nothing_past_its_buttons(context: None, tmp_path: Path, page: Page) -> None:
     menu = MainMenu(Saves(tmp_path))
     menu.go_to(page)

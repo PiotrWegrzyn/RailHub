@@ -27,13 +27,14 @@ from railroads.tutorial.game import make_tutorial
 from railroads.tutorial.place import (
     ASHFORD,
     ASHFORD_STATION,
+    BREWERY,
     BROOKBY_STATION,
     BUILDINGS,
     MAP_COLS,
     MAP_ROWS,
     SHOWN_FARM,
 )
-from railroads.tutorial.steps import SHORT_ENGINE, STEPS, Seen, Step, Tutorial
+from railroads.tutorial.steps import CHAPTERS, SHORT_ENGINE, STEPS, Seen, Step, Tutorial
 from railroads.ui.app import App, Shell
 from railroads.ui.build_menu import Tool
 from railroads.ui.main_menu import TutorialChoice
@@ -43,6 +44,8 @@ from railroads.words import dollars
 __all__ = ["context"]
 
 NOTHING_SEEN = Seen()
+# How many moves the trains' running is taken in a month.
+TRAIN_STEPS = 50
 
 
 def step(title: str) -> Step:
@@ -343,7 +346,9 @@ def test_the_land_step_gives_the_money_for_a_lot_and_buying_one_does_it() -> Non
     assert game.lots is not None
     cash = game.finances.cash
     land = step("More land")
-    land.begin(game)
+    tutorial = Tutorial(step=STEPS.index(land))
+    tutorial.update(game, NOTHING_SEEN)
+    saved = replace(saved, tutorial=tutorial)
     lot = game.lots.offers[0]
 
     bought = finish(buy_lot_steps(saved, lot, report=lambda text: None))
@@ -351,6 +356,79 @@ def test_the_land_step_gives_the_money_for_a_lot_and_buying_one_does_it() -> Non
     assert bought.game.finances.cash == pytest.approx(cash)
     assert bought.tutorial == saved.tutorial
     assert land.done(bought.game, NOTHING_SEEN)
+
+
+@pytest.mark.parametrize("title", ["A wider station", "More land"])
+def test_the_money_a_step_gave_is_taken_back_if_it_is_skipped(title: str) -> None:
+    game = make_tutorial(1).game
+    cash = game.finances.cash
+    tutorial = Tutorial(step=STEPS.index(step(title)))
+    tutorial.update(game, NOTHING_SEEN)
+    given = game.finances.cash - cash
+
+    tutorial.skip()
+    tutorial.update(game, NOTHING_SEEN)
+
+    assert given > 0
+    assert game.finances.cash == pytest.approx(cash)
+
+
+def test_raising_the_station_does_the_wider_station_step_and_tells_how_far_it_reaches() -> None:
+    game = make_tutorial(1).game
+    tutorial = Tutorial(step=STEPS.index(step("A wider station")))
+    tutorial.update(game, NOTHING_SEEN)
+    waited = tutorial.done
+
+    game.railway.upgrade(BROOKBY_STATION)
+    tutorial.update(game, NOTHING_SEEN)
+
+    assert not waited and tutorial.done
+    delivery, collection = game.railway.reach(BROOKBY_STATION)
+    assert (
+        f"out {delivery} cells away and gathers them from {collection}"
+        in tutorial.told[tutorial.step]
+    )
+
+
+@pytest.mark.parametrize(("level", "brews"), [(1, False), (2, True)])
+def test_hops_reach_the_brewery_only_once_the_station_is_raised(level: int, brews: bool) -> None:
+    saved = make_tutorial(1)
+    game = saved.game
+    game.finances.cash = 1_000_000.0
+    if level > 1:
+        game.railway.upgrade(BROOKBY_STATION)
+    schedules = game.railway.schedules
+    schedules.all[0].stops[0].cars.append(Good.HOPS)
+    schedules.settle(schedules.all[0], replan=True)
+
+    for _ in range(4):
+        for _ in range(TRAIN_STEPS):
+            game.time_passed(1 / TRAIN_STEPS)
+        game.month(saved.rng)
+
+    assert step("Hops for the brewery").done(game, NOTHING_SEEN)
+    assert step("From hops to beer").done(game, NOTHING_SEEN) == brews
+
+
+def test_every_step_is_in_one_chapter_and_a_chapter_starts_at_its_first_step() -> None:
+    starts = [make_tutorial(index).tutorial for index in range(len(CHAPTERS))]
+
+    assert sum(len(chapter.steps) for chapter in CHAPTERS) == len(STEPS)
+    assert [None if start is None else start.current for start in starts] == [
+        chapter.steps[0] for chapter in CHAPTERS
+    ]
+
+
+@pytest.mark.parametrize("chapter", range(1, len(CHAPTERS)))
+def test_a_later_chapter_starts_with_what_the_first_teaches_built(chapter: int) -> None:
+    saved = make_tutorial(chapter)
+
+    basics = [each for each in CHAPTERS[0].steps if each.done is not None]
+    undone = [each.title for each in basics if not each.done(saved.game, NOTHING_SEEN)]
+
+    assert set(undone) <= {"What will it take?"}
+    assert saved.game.finances.cash > 0
+    assert saved.clock.months == saved.game.growth.months
 
 
 def test_the_land_step_marks_the_middle_of_every_lot_for_sale() -> None:
@@ -448,6 +526,7 @@ def test_a_step_takes_the_view_to_the_cells_it_marks(context: None) -> None:
     app = App.from_saved(saved)
 
     frame(app)
+    frame(app)
 
     camera = app.view.camera
     assert (camera.center_x, camera.center_y) == pytest.approx(
@@ -459,6 +538,7 @@ def test_the_view_is_left_where_the_player_moved_it_within_a_step(context: None)
     saved = make_tutorial()
     saved = replace(saved, tutorial=Tutorial(step=2))
     app = App.from_saved(saved)
+    frame(app)
     frame(app)
     app.view.look_at(ASHFORD)
 
@@ -474,6 +554,7 @@ def test_next_puts_the_tool_away_and_clears_the_map(context: None) -> None:
     saved = make_tutorial()
     saved.game.build_station(ASHFORD_STATION)
     app = App.from_saved(replace(saved, tutorial=Tutorial(step=1)))
+    frame(app)
     frame(app)
     app.view.build.tool = Tool.STATION
     app.view.selected = ASHFORD
@@ -502,24 +583,22 @@ def test_the_trains_window_stays_open_for_the_steps_in_it(context: None) -> None
     assert app.view.build.trains.open
 
 
-def test_the_tutorial_chosen_in_the_menu_opens_on_its_first_step(
-    context: None, tmp_path: Path
+@pytest.mark.parametrize("chapter", range(len(CHAPTERS)))
+def test_a_chapter_chosen_in_the_menu_opens_on_its_first_step(
+    context: None, tmp_path: Path, chapter: int
 ) -> None:
     shell = Shell(Saves(tmp_path))
 
-    shell._choose(TutorialChoice())
+    shell._choose(TutorialChoice(chapter))
     assert shell._task is not None
     shell._task.result()
     shell_frame(shell)
 
     assert shell.app is not None
-    assert shell.app.tutorial == Tutorial()
+    assert shell.app.tutorial is not None
+    assert shell.app.tutorial.current is CHAPTERS[chapter].steps[0]
     assert shell.app.game.lots is not None
     assert shell.app.view.land.wanted is None
-
-
-# How many steps a month of the trains' running is taken in by months_pass.
-TRAIN_STEPS = 50
 
 
 def months_pass(app: App, months: int) -> None:
@@ -585,10 +664,15 @@ def test_the_tutorial_plays_through_to_the_end_with_the_year_going_by(context: N
     do_next(months=2)
     do_next(lambda: cars(0, wheat_or_apples, Good.PASSENGERS))
     do_next(lambda: cars(0, three, Good.PASSENGERS))
-    do_next(months=9)
+    do_next(months=4)
     earned = game.finances.cash - with_a_train
     do_next(lambda: setattr(view, "selected", SHOWN_FARM))
     do_next(lambda: setattr(view, "lens", Lens.SATISFACTION))
+    do_next(lambda: setattr(view, "selected", BREWERY))
+    do_next(lambda: game.railway.upgrade(BROOKBY_STATION))
+    do_next(lambda: cars(0, three, Good.PASSENGERS, Good.HOPS))
+    do_next(months=4)
+    do_next(lambda: setattr(view, "selected", BREWERY))
     do_next(lambda: setattr(view, "lens", Lens.TOWNS))
     do_next(lambda: game.growth.owners.buy(SHOWN_FARM, BuildingKind.FARM))
     do_next(lambda: setattr(app.tiles, "open", True))
@@ -607,7 +691,7 @@ def test_the_tutorial_plays_through_to_the_end_with_the_year_going_by(context: N
 
     assert shown == [step.title for step in STEPS[:-1]]
     assert earned > 0
-    assert app.clock.date == "January 1851"
+    assert app.clock.months == 11
     assert tutorial.current is None
     assert tutorial.finished == set(range(1, len(STEPS) - 1))
 

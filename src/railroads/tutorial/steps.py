@@ -12,21 +12,32 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 
 from railroads.sim.clock import MONTHS_PER_YEAR, SECONDS_PER_MONTH
+from railroads.sim.constructions import BuildingKind
 from railroads.sim.demolition import DEMOLITION_PER_POINT
-from railroads.sim.finance import TRACK_PRICE
+from railroads.sim.finance import LEVEL_PRICES, STATION_UPKEEP, TRACK_PRICE
 from railroads.sim.game import Game
-from railroads.sim.goods import FREIGHT_SHARE, MIX_MOST, TRAVELLERS, Good, Mix, freight_of
+from railroads.sim.goods import (
+    FREIGHT_SHARE,
+    MIX_MOST,
+    RECIPES,
+    TRAVELLERS,
+    Good,
+    Mix,
+    Need,
+    freight_of,
+)
 from railroads.sim.grids import Cell
 from railroads.sim.lots import FIRST_FIBONACCI, PRICE_UNIT, Lots, fibonacci
 from railroads.sim.ownership import CONTROL, HOLD_MONTHS, LOTS
 from railroads.sim.points import Points
+from railroads.sim.railway import REACH_LEVEL
 from railroads.sim.reach import LOCAL_REACH
 from railroads.sim.schedules import Schedule
 from railroads.sim.station_goods import Moved
 from railroads.sim.tiles import DEMAND_PICKS, SUPPLY_PICKS
-from railroads.sim.trade import BONUS_PER_GOOD, COLLECTION_RADIUS
+from railroads.sim.trade import BONUS_PER_GOOD, COLLECTION_RADIUS, DELIVERY_RADIUS
 from railroads.sim.trains import ENGINES, FIRST_ENGINE, Cargo, Stop
-from railroads.tutorial.place import ASHFORD_STATION, BROOKBY_STATION, SHOWN_FARM
+from railroads.tutorial.place import ASHFORD_STATION, BREWERY, BROOKBY_STATION, SHOWN_FARM
 from railroads.words import dollars
 
 # How far from the cell the tutorial marks a station may stand and still count.
@@ -39,8 +50,13 @@ WAITING_SPEED = 6
 # The cheap engine that can't reach Brookby, and how far it is.
 SHORT_ENGINE = "lion"
 LINE_CELLS = BROOKBY_STATION[1] - ASHFORD_STATION[1]
+# What the brewery the tutorial shows makes a month, and the hops each beer takes.
+BREWING = RECIPES[BuildingKind.BREWERY]
+HOPS_A_BEER = BREWING.per_unit[Need.HOPS]
+# The speed it asks for while the brewery waits for its hops, which takes a round or two.
+BREWING_SPEED = 10
 # What Ashford has to share a car with its wheat, in the order the tutorial drags it there.
-SHARING = (Good.APPLES, Good.CHICKENS, Good.WHEAT)
+SHARING = (Good.APPLES, Good.CHICKENS)
 # The tab of the trains window the schedules are on.
 SCHEDULES_TAB = "Schedules"
 
@@ -262,10 +278,62 @@ def lot_offers(lots: Lots | None) -> list[Cell]:
     return cells
 
 
-def money_for_a_lot(game: Game) -> None:
-    """Gives the price of a lot, so the tutorial can show buying one."""
-    if game.lots is not None:
-        game.finances.earn(game.lots.price(), "tutorial")
+def price_of_a_lot(game: Game) -> float:
+    return 0.0 if game.lots is None else game.lots.price()
+
+
+def price_of_a_level(game: Game) -> float:
+    """What raising the station at Brookby a level costs, if it is still at the first."""
+    return 0.0 if raised(game) else LEVEL_PRICES[0]
+
+
+def raised(game: Game) -> bool:
+    """Whether a station at Brookby was raised a level."""
+    return any(game.railway.level(cell) > 1 for cell in near(game, BROOKBY_STATION))
+
+
+def reach_told(game: Game) -> str:
+    """How far the raised station reaches now."""
+    station = max(near(game, BROOKBY_STATION), key=game.railway.level)
+    delivery, collection = game.railway.reach(station)
+    return (
+        f"It now hands goods out {delivery} cells away and gathers them from {collection}, "
+        "passengers too."
+    )
+
+
+def hops_car(game: Game) -> bool:
+    """Whether a car out of Ashford takes hops."""
+    found = line(game)
+    return found is not None and any(
+        Good.HOPS in (cargo.goods if isinstance(cargo, Mix) else (cargo,))
+        for cargo in found.cars(found.out)
+    )
+
+
+def beer_brewed(game: Game) -> float:
+    """How much beer the marked brewery handed out last month."""
+    trade = game.growth.last_trade
+    if trade is None:
+        return 0.0
+    gave = trade.goods_gave.get((BuildingKind.BREWERY, Good.BEER))
+    row, col = BREWERY
+    here = trade.cells == row * game.tile_map.grid.shape[1] + col
+    return 0.0 if gave is None else float(gave[0][here].sum())
+
+
+def beer_told(game: Game) -> str:
+    """What the brewery made of its hops, and what both are worth."""
+
+    def worth(good: Good, amount: float) -> str:
+        return dollars(amount * freight_of(good) * game.railway.price_factor(good))
+
+    beer = beer_brewed(game)
+    hops = beer * HOPS_A_BEER
+    return (
+        f"It brewed {beer:,.0f} beer of {hops:,.0f} hops. The hops earned you "
+        f"{worth(Good.HOPS, hops)}; the beer would earn {worth(Good.BEER, beer)} by train."
+    )
 
 
 type Spots = Callable[[Game, Seen], tuple[str, ...]]
@@ -326,9 +394,16 @@ def _buy_spots(game: Game, seen: Seen) -> tuple[str, ...]:
     return to_schedules(seen) or ("buy_train",)
 
 
-def _faster(game: Game, seen: Seen) -> tuple[str, ...]:
-    """The button for WAITING_SPEED, unless time runs as fast already."""
-    return () if seen.speed >= WAITING_SPEED else (f"speed:{WAITING_SPEED}",)
+def _at_speed(speed: int) -> Spots:
+    """The button for a speed, unless time runs as fast already."""
+    return lambda game, seen: () if seen.speed >= speed else (f"speed:{speed}",)
+
+
+def _hops_spots(game: Game, seen: Seen) -> tuple[str, ...]:
+    if leading := to_schedules(seen):
+        return leading
+    found = line(game, seen)
+    return () if found is None or found.out is None else (f"cargo:{found.out}:{Good.HOPS.value}",)
 
 
 def _drag_spots(game: Game, seen: Seen) -> tuple[str, ...]:
@@ -342,7 +417,7 @@ def _drag_spots(game: Game, seen: Seen) -> tuple[str, ...]:
         return ()
     cargo = found.cars(found.out)[car]
     taken = cargo.goods if isinstance(cargo, Mix) else (cargo,)
-    good = next((good for good in SHARING if good not in taken), None)
+    good = next((good for good in (*SHARING, Good.WHEAT) if good not in taken), None)
     return () if good is None else (f"cargo:{found.out}:{good.value}", f"car:{found.out}:{car}")
 
 
@@ -361,17 +436,20 @@ class Step:
     sights: Callable[[Game], list[Cell]] = lambda game: []
     # Whether the first of its spots is dragged onto the second, with an arrow between them.
     drags: bool = False
-    # What the step does to the game as it begins, and what it tells once it is done.
-    begin: Callable[[Game], None] = lambda game: None
+    # The money the step gives as it begins, taken back if it is skipped, and what it tells once it
+    # is done.
+    gift: Callable[[Game], float] = lambda game: 0.0
     told: Callable[[Game], str] = lambda game: ""
-    # Whether the step goes on in the windows open, time running at its usual speed; the others
-    # begin with the map in sight.
+    # Whether the step goes on in the trains window; the others begin with the map in sight.
     in_windows: bool = False
+    # Whether a click on its cell opens the card of what stands there, beside which the cell is
+    # shown rather than under it.
+    opens_card: bool = False
     # Whether the tutorial stands on the left, clear of the lenses and what they say.
     on_left: bool = False
 
 
-STEPS: tuple[Step, ...] = (
+BASICS: tuple[Step, ...] = (
     Step(
         "Welcome to RailHub",
         (
@@ -435,7 +513,7 @@ STEPS: tuple[Step, ...] = (
         ),
         f"Press x{WAITING_SPEED} at the top and wait until Ashford has goods to load.",
         lambda game, seen: gathered(game),
-        spots=_faster,
+        spots=_at_speed(WAITING_SPEED),
         sights=lambda game: near(game, ASHFORD_STATION)[:1],
         told=gathering_told,
     ),
@@ -508,7 +586,7 @@ STEPS: tuple[Step, ...] = (
         ),
         f"Press x{WAITING_SPEED} again and watch your train bring its first load to Brookby.",
         lambda game, seen: delivered(game),
-        spots=_faster,
+        spots=_at_speed(WAITING_SPEED),
         sights=both_towns,
         told=delivery_told,
     ),
@@ -551,10 +629,14 @@ STEPS: tuple[Step, ...] = (
         ),
         f"Press x{WAITING_SPEED} and watch the train load its new car at Ashford.",
         lambda game, seen: _mixed_load(game) is not None,
-        spots=_faster,
+        spots=_at_speed(WAITING_SPEED),
         sights=both_towns,
         told=mix_told,
     ),
+)
+
+
+GOODS: tuple[Step, ...] = (
     Step(
         "Making and using goods",
         (
@@ -567,6 +649,7 @@ STEPS: tuple[Step, ...] = (
         "Right-click the marked farm to see who got its wheat last month.",
         lambda game, seen: seen.selected == SHOWN_FARM,
         lambda game: [SHOWN_FARM],
+        opens_card=True,
     ),
     Step(
         "Satisfaction",
@@ -583,6 +666,84 @@ STEPS: tuple[Step, ...] = (
         sights=both_towns,
         on_left=True,
     ),
+    Step(
+        "Out of reach",
+        (
+            (
+                "Your station in Brookby hands goods out only to the buildings "
+                f"{DELIVERY_RADIUS} cell around it. The brewery stands a cell too far, so it would "
+                "stay dry however many hops you brought."
+            ),
+        ),
+        "Right-click the marked brewery to see what it needs.",
+        lambda game, seen: seen.selected == BREWERY,
+        lambda game: [BREWERY],
+        opens_card=True,
+    ),
+    Step(
+        "A wider station",
+        (
+            (
+                f"Up to level {REACH_LEVEL} each level reaches a cell further. Level 2 costs "
+                f"{dollars(LEVEL_PRICES[0])}, and the station's upkeep goes from "
+                f"{dollars(STATION_UPKEEP[0])} to {dollars(STATION_UPKEEP[1])} a month, so raise "
+                "one where there is more to reach. You have been given the money."
+            ),
+        ),
+        "Right-click the Brookby station and press Upgrade.",
+        lambda game, seen: raised(game),
+        lambda game: near(game, BROOKBY_STATION)[:1],
+        spots("upgrade_station"),
+        gift=price_of_a_level,
+        told=reach_told,
+    ),
+    Step(
+        "Hops for the brewery",
+        (
+            (
+                "Now that the brewery is within reach, Load here outlines hops in green: Brookby "
+                "wants them. If the train has no place left, click a car you can spare to take "
+                "it off."
+            ),
+        ),
+        f"Open Trains and its {SCHEDULES_TAB} tab. Under Ashford, click hops in Load here.",
+        lambda game, seen: hops_car(game),
+        spots=_hops_spots,
+        in_windows=True,
+    ),
+    Step(
+        "From hops to beer",
+        (
+            (
+                "Works turn goods into dearer ones or into more of them, so a chain of them earns "
+                "more at every stage. A brewery makes "
+                f"{BREWING.most:.0f} beer of {BREWING.most * HOPS_A_BEER:.0f} hops a month."
+            ),
+        ),
+        f"Press x{BREWING_SPEED} and wait until the hops come and the brewery brews.",
+        lambda game, seen: beer_brewed(game) >= 1,
+        spots=_at_speed(BREWING_SPEED),
+        sights=both_towns,
+        told=beer_told,
+    ),
+    Step(
+        "Where it all goes",
+        (
+            (
+                "A building you open shows its trade last month on the map: red lines from where "
+                "its goods came, green ones to where they went. Homes near the brewery now drink "
+                "its beer, which lifts their satisfaction."
+            ),
+        ),
+        "Right-click the brewery again.",
+        lambda game, seen: seen.selected == BREWERY,
+        lambda game: [BREWERY],
+        opens_card=True,
+    ),
+)
+
+
+COMPANY: tuple[Step, ...] = (
     Step(
         "Passengers and towns",
         (
@@ -611,6 +772,7 @@ STEPS: tuple[Step, ...] = (
         lambda game, seen: game.growth.owners.count() > 0,
         lambda game: [SHOWN_FARM],
         spots("buy_shares"),
+        opens_card=True,
     ),
     Step(
         "Supply and demand",
@@ -638,7 +800,7 @@ STEPS: tuple[Step, ...] = (
         "Click a padlocked lot past the map's edge and confirm.",
         lambda game, seen: game.lots is not None and game.lots.bought > 0,
         lambda game: lot_offers(game.lots),
-        begin=money_for_a_lot,
+        gift=price_of_a_lot,
     ),
     Step(
         "That's it",
@@ -657,6 +819,36 @@ STEPS: tuple[Step, ...] = (
 )
 
 
+@dataclass(frozen=True)
+class Chapter:
+    """A part of the tutorial that can be played on its own."""
+
+    title: str
+    # What it teaches, and about how many minutes it takes.
+    about: str
+    minutes: int
+    steps: tuple[Step, ...]
+
+    @property
+    def first(self) -> int:
+        """The place of its first step in STEPS."""
+        return STEPS.index(self.steps[0])
+
+
+CHAPTERS = (
+    Chapter("Basics", "Stations, track, a train and its first delivery", 7, BASICS),
+    Chapter("Goods", "Who gets what, how far a station reaches and a first chain", 4, GOODS),
+    Chapter("The company", "Towns, shares, supply and demand, and more land", 3, COMPANY),
+)
+# Every step, the chapters one after another.
+STEPS: tuple[Step, ...] = tuple(step for chapter in CHAPTERS for step in chapter.steps)
+
+
+def chapter_of(step: int) -> Chapter:
+    """The chapter a step of STEPS is in."""
+    return next(chapter for chapter in reversed(CHAPTERS) if step >= chapter.first)
+
+
 @dataclass
 class Tutorial:
     """How far the player has got: the step shown, the steps done and the last step begun."""
@@ -664,6 +856,8 @@ class Tutorial:
     step: int = 0
     finished: set[int] = field(default_factory=set)
     begun: int = -1
+    # The money the step begun last gave.
+    given: float = 0.0
     # What each step told once it was done, if it tells anything.
     told: dict[int, str] = field(default_factory=dict)
     # Whether the player folded the tutorial away to a small plate, and whether it is over.
@@ -683,13 +877,19 @@ class Tutorial:
         return step is not None and (step.done is None or self.step in self.finished)
 
     def update(self, game: Game, seen: Seen) -> None:
-        """Begins the step shown, once, and notes whether its task is done."""
+        """Begins the step shown, once, taking back what a step skipped gave, and notes whether
+        its task is done."""
         step = self.current
         if step is None:
             return
         if self.begun != self.step:
+            if self.given and self.begun not in self.finished:
+                left = min(self.given, max(game.finances.cash, 0.0))
+                game.finances.spend(left, "tutorial")
             self.begun = self.step
-            step.begin(game)
+            self.given = step.gift(game)
+            if self.given:
+                game.finances.earn(self.given, "tutorial")
         if step.done is None or self.step in self.finished or not step.done(game, seen):
             return
         self.finished.add(self.step)
