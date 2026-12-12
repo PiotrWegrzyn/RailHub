@@ -44,6 +44,7 @@ from railroads.ui.pixel.ground_texture import textured
 from railroads.ui.pixel.groves import GROVE_REACH, grove_looks, groves_in
 from railroads.ui.pixel.lattice import Lattice
 from railroads.ui.pixel.meadows import MEADOW_TALL, MEADOW_WIDE, meadow_in, meadow_looks
+from railroads.ui.pixel.plots import PlotLooks, things_in
 from railroads.ui.pixel.projection import CHUNK, PixelProjection, Rgba
 from railroads.ui.pixel.relief import (
     MOST_LIFT,
@@ -54,7 +55,7 @@ from railroads.ui.pixel.relief import (
     raycast,
 )
 from railroads.ui.pixel.road_surfaces import NO_STREETS, Streets
-from railroads.ui.pixel.scenery import Scenery, farmstead_feet, pictures_of
+from railroads.ui.pixel.scenery import Scenery, farmstead_feet, laid_plots, pictures_of
 from railroads.ui.pixel.sheet import FINE, FINEST, ByteSheet, SpriteSheet
 from railroads.ui.pixel.track_art import Layer, TrackArt, no_track
 from railroads.ui.pixel.woods import TREE_TALL, TREE_WIDE, tree_looks, trees_in
@@ -196,6 +197,8 @@ class PixelWorld:
             streets=self.ground.streets,
         )
         yield
+        self.plots = laid_plots(constructions, self.projection, self.ground.streets.age)
+        yield
         self._mark_yards()
         # The sprites of the trees of the woods (railroads.ui.pixel.woods), the plants of groves
         # (railroads.ui.pixel.groves), the crops of farms (railroads.ui.pixel.crops) with the ground
@@ -209,6 +212,7 @@ class PixelWorld:
         self._lands = land_sprites(sheet)
         self._dry_looks = dry_looks(sheet)
         self._meadow_looks = meadow_looks(sheet)
+        self._plot_looks = PlotLooks(sheet)
         self._stood: dict[tuple[int, int], tuple[Scenery, Scenery]] = {}
         # The chunks whose trees and the like are being worked out a step at a time
         # (scenery_ready), with the scenery they stand among.
@@ -277,6 +281,8 @@ class PixelWorld:
             self.ground.road_table,
             self.ground.streets,
         )
+        yield
+        self.plots = laid_plots(self.constructions, self.projection, self.ground.streets.age)
         yield
         self._mark_yards()
         self.buildings_version += 1
@@ -426,6 +432,7 @@ class PixelWorld:
         )
         stands = [(planted, False), (crops, True), (lands, True), (dry, False)]
         stands += [(stand, False) for stand in wild]
+        stands += things_in(self.plots, self._plot_looks, left, top, CHUNK, CHUNK + below)
         stood = stood.among(stands, self.tile_map, self.projection, self.elevation)
         if guideways := self._guideways():
             lines = self.track.guideway_lines(guideways, left, top, CHUNK, CHUNK)

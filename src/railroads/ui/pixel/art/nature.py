@@ -12,7 +12,7 @@ from dataclasses import dataclass
 import numpy as np
 from PIL import Image, ImageDraw
 
-from railroads.ui.pixel.art.fillers import _fill_dome, _fill_foliage
+from railroads.ui.pixel.art.foliage import _fill_dome, _fill_foliage
 from railroads.ui.pixel.art.painter import (
     RGB,
     ROCK,
