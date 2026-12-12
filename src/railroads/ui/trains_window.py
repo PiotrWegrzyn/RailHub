@@ -101,6 +101,7 @@ from railroads.ui.train_table import (
 from railroads.ui.train_texts import (
     CARGO_WORTH,
     FIRST_TIP,
+    brought_from,
     car_weight,
     carried_in,
     engine_summary,
@@ -1481,7 +1482,9 @@ class TrainsWindow:
             spot(f"cargo:{index}:{offer.good.value}")
             if imgui.is_item_hovered():
                 self._shown_map.good = offer.good
-                _offer_tip(goods, pay, tonnes)
+                origin = brought_from(train, index, offer.good)
+                comes_from = railway.name_of(origin) if origin is not None else ""
+                _offer_tip(goods, pay, tonnes, comes_from)
             caption_under(f"{pay_text(pay)} · {car_weight(tonnes)}")
         for number, general in enumerate(generals, start=len(offers)):
             place(number)
@@ -1562,12 +1565,14 @@ def _offer_card(card: Flow, wanted: bool) -> bool:
     )
 
 
-def _offer_tip(card: Flow, pay: float, tonnes: float) -> None:
-    """The good's supply card's tooltip, and what a unit pays at the next stop and what a full
-    car weighs."""
+def _offer_tip(card: Flow, pay: float, tonnes: float, comes_from: str = "") -> None:
+    """The good's supply card's tooltip, where the train itself brings it from, if it does, and
+    what a unit pays at the next stop and what a full car weighs."""
     place_tip(gap=24.0)
     imgui.begin_tooltip()
     supply_tip(card)
+    if comes_from:
+        imgui.text(f"This train brings it from {comes_from}: a car for it carries it on")
     imgui.text_disabled(f"A full car weighs {car_weight(tonnes)}")
     imgui.text_disabled(f"A unit pays {pay_text(pay)} at the next stop")
     imgui.end_tooltip()

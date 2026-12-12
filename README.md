@@ -1653,7 +1653,8 @@ its inner area were left short of after the goods buildings around hand out on t
 passengers and mail the buildings around send; what they take, and the passengers and mail getting
 off, use it up until the month turns. Passengers and mail pay their figure while that demand
 lasts and nothing past it. The station window shows, need by need, how much of it was met this
-month.
+month and last, and good by good what the station holds now and what came last month, as the stops
+of a schedule do for the goods to load there and for what the next stop wants.
 
 The figures in the table are a good's base; what a unit earns follows a price list
 (`railroads.sim.tiles`): 1.67 times its tile's demand over its supply, to the power of 0.8, both
