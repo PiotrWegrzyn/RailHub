@@ -128,11 +128,22 @@ class SpriteSheet:
 
     def variants(self, prefix: str) -> list[int]:
         """Indices of the sprites named prefix_0, prefix_1 and so on."""
-        return [
-            i
-            for i, name in enumerate(self.names)
-            if name.startswith(f"{prefix}_") and name.removeprefix(f"{prefix}_").isdigit()
-        ]
+        return list(self._variants.get(prefix, ()))
+
+    @cached_property
+    def _variants(self) -> dict[str, list[int]]:
+        variants: dict[str, list[int]] = {}
+        for i, name in enumerate(self.names):
+            prefix, _, number = name.rpartition("_")
+            if number.isdigit():
+                variants.setdefault(prefix, []).append(i)
+        return variants
+
+    def over_anchor(self, index: int) -> int:
+        """How many pixels what a sprite shows rises right over its anchor."""
+        x, y = self.anchors[index]
+        drawn = (self.pixels[index][:y, max(0, x - 1) : x + 2, 3] > 0.5).any(axis=1)
+        return int(y - drawn.argmax()) if drawn.any() else 0
 
     @property
     def sizes(self) -> npt.NDArray[np.int64]:

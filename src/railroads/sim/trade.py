@@ -168,50 +168,82 @@ class CellGoods:
         return result
 
 
+# What of a good went from place to place: the flat cells it left, those it went to and how much,
+# in numbers half as long as the trade's own, as they are saved with the game every month.
+type Sent = tuple[npt.NDArray[np.int32], npt.NDArray[np.int32], npt.NDArray[np.float32]]
+
+
+def sent_between(
+    left: npt.NDArray[np.integer], reached: npt.NDArray[np.integer], amounts: FloatArray
+) -> Sent:
+    """What went from the flat cells it `left` to those it `reached`."""
+    return left.astype(np.int32), reached.astype(np.int32), amounts.astype(np.float32)
+
+
 @dataclass(frozen=True)
 class HandOuts:
-    """Where what the buildings in each cell made went in a month: per good, to the buildings in
-    other cells (flat cells of sellers and buyers, and how much), and into stations (flat cells
-    of sellers, the stations, and how much)."""
+    """Where goods went in a month, per good: from the buildings in each cell to those in other
+    cells and into stations, and from stations to the buildings around them, what they handed out
+    in the month's trade and, before it, as trains brought it."""
 
-    to_cells: Mapping[Good, tuple[npt.NDArray[np.intp], npt.NDArray[np.intp], FloatArray]]
-    to_stations: Mapping[Good, tuple[npt.NDArray[np.intp], tuple[Cell, ...], FloatArray]]
+    to_cells: Mapping[Good, Sent]
+    to_stations: Mapping[Good, Sent]
+    from_stations: Mapping[Good, Sent]
 
-    def from_cell(self, flat: int) -> list[tuple[Good, int | Cell, bool, float]]:
-        """What went from one flat cell: each good, where it went (a flat cell, or a station's
-        cell), whether that is a station, and how much, the most first."""
-        went: dict[tuple[Good, int | Cell, bool], float] = {}
-        for good, (sellers, buyers, amounts) in self.to_cells.items():
-            for buyer, amount in zip(
-                buyers[sellers == flat].tolist(), amounts[sellers == flat].tolist(), strict=True
+    @classmethod
+    def joined(cls, *went: Mapping[Good, list[Sent]]) -> HandOuts:
+        """The month's, from what went at every step of it: to cells, to stations and from
+        stations."""
+        return cls(
+            *(
+                {
+                    good: tuple(np.concatenate(each) for each in zip(*parts, strict=True))
+                    for good, parts in sent.items()
+                }
+                for sent in went
+            )
+        )
+
+    def from_cell(self, flat: int) -> list[tuple[Good, int, bool, float]]:
+        """What went from the buildings in a flat cell: each good, the flat cell it went to,
+        whether to a station there, and how much, the most first."""
+        return _most_first((self.to_cells, False), (self.to_stations, True), at=0, flat=flat)
+
+    def into_cell(self, flat: int) -> list[tuple[Good, int, bool, float]]:
+        """What came to the buildings in a flat cell, as from_cell: each good, the flat cell it
+        came from, whether from a station there, and how much."""
+        return _most_first((self.to_cells, False), (self.from_stations, True), at=1, flat=flat)
+
+    def moved(self, move: Move) -> HandOuts:
+        """These on the moved cells."""
+
+        def moved(sent: Mapping[Good, Sent]) -> dict[Good, Sent]:
+            return {
+                good: sent_between(move.flats(left), move.flats(reached), amounts)
+                for good, (left, reached, amounts) in sent.items()
+            }
+
+        return HandOuts(
+            *(moved(sent) for sent in (self.to_cells, self.to_stations, self.from_stations))
+        )
+
+
+def _most_first(
+    *went: tuple[Mapping[Good, Sent], bool], at: int, flat: int
+) -> list[tuple[Good, int, bool, float]]:
+    """What left a flat cell (`at` 0) or reached it (`at` 1): each good, the flat cell at the
+    other end, whether it is a station's, as each of `went` says, and how much, the most first."""
+    amounts: dict[tuple[Good, int, bool], float] = {}
+    for sent_by_good, station in went:
+        for good, sent in sent_by_good.items():
+            here = sent[at] == flat
+            for other, amount in zip(
+                sent[1 - at][here].tolist(), sent[2][here].tolist(), strict=True
             ):
-                key = (good, int(buyer), False)
-                went[key] = went.get(key, 0.0) + amount
-        for good, (sellers, stations, amounts) in self.to_stations.items():
-            for station, amount in zip(
-                [s for s, here in zip(stations, sellers == flat, strict=True) if here],
-                amounts[sellers == flat].tolist(),
-                strict=True,
-            ):
-                key = (good, station, True)
-                went[key] = went.get(key, 0.0) + amount
-        rows = [(good, to, station, amount) for (good, to, station), amount in went.items()]
-        return sorted((row for row in rows if row[3] > EPSILON), key=lambda row: -row[3])
-
-
-# Where each trade's goods went (HandOuts), by the trade's id, while the trade lasts: kept apart
-# from the trade, which is saved with the game.
-_HAND_OUTS: dict[int, HandOuts] = {}
-
-
-def keep_hand_outs(trade: Trade, hand_outs: HandOuts) -> None:
-    _HAND_OUTS[id(trade)] = hand_outs
-    weakref.finalize(trade, _HAND_OUTS.pop, id(trade), None)
-
-
-def hand_outs_of(trade: Trade) -> HandOuts | None:
-    """Where a month's goods went, if it is known: not for a trade loaded with a saved game."""
-    return _HAND_OUTS.get(id(trade))
+                key = (good, other, station)
+                amounts[key] = amounts.get(key, 0.0) + amount
+    rows = [(*key, amount) for key, amount in amounts.items() if amount > EPSILON]
+    return sorted(rows, key=lambda row: -row[3])
 
 
 # What Trade.share works out, by the trade's id and kinds, while the trade lasts: a trade is
@@ -268,10 +300,19 @@ class Trade:
     # Per station, what it took of the player's share of their own buildings' goods to keep for
     # their trains, never to hand out.
     owned_reserved: Mapping[Cell, Mapping[Good, float]] = field(default_factory=dict)
+    # Where the goods went; None where it is not known.
+    hand_outs: HandOuts | None = None
 
     def big_parts(self) -> list[object]:
         """What of the trade takes longest to pickle (railroads.sim.game.Game.big_parts)."""
-        return [self.needed, self.could_make, self.goods_got, self.goods_gave, self.goods_left]
+        return [
+            self.needed,
+            self.could_make,
+            self.goods_got,
+            self.goods_gave,
+            self.goods_left,
+            self.hand_outs,
+        ]
 
     def done(self, kinds: tuple[BuildingKind, ...]) -> FloatArray:
         return sum(
@@ -366,6 +407,7 @@ class Trade:
             worth=arrays(self.worth),
             owned_brought=move.keys(self.owned_brought),
             owned_reserved=move.keys(self.owned_reserved),
+            hand_outs=None if self.hand_outs is None else self.hand_outs.moved(move),
         )
 
 

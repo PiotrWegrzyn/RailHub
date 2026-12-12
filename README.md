@@ -429,7 +429,8 @@ fine as the screen (`railroads.ui.pixel.trains.FinePainter`).
 - `railroads.ui.map_view`: the map view, which owns the layers and the order they draw in. Beside it:
   `map_input` (mouse and keys), `map_tools` (what clicks do with each build tool), `map_overlays`
   (outlines, grid lines, station names, compass, search marks, the status strip, hover card and
-  the Shift satisfaction tint) and `top_bar`.
+  the Shift satisfaction tint), `supply_lines` (what the building looked at traded with whom last
+  month) and `top_bar`.
 - `railroads.ui.minimap`: the world with the map marked on it, from a quarter-degree picture of
   the world's land baked into `src/railroads/maps/world-land.npz`, next to the whole map.
 
@@ -1813,8 +1814,11 @@ nothing took, and what the buildings it hands out to are still short of after th
 player sees how much it hands out on the spot and how much is left for trains. A right click cancels whatever is being built;
 with nothing being built it opens the details of a cell: its land, points, and every building
 with what it makes and needs and what it got and gave last month. While they are open, the map
-draws a gold border round how far the cell's goods go on their own (6 cells) and shades in green
-the cells in it with a building that needs any of them. Clicking a station, left or
+draws a gold border round how far the cell's goods go on their own (6 cells) and washes lightly
+the cells in it with a building that needs any of them. Over them run the lines of what the cell's
+buildings traded last month: red from every building and station that brought them anything they
+need or take as a bonus, green to every one that took what they made, with glints running the way
+the goods went and the goods' icons on them. Clicking a station, left or
 right, opens the station instead: its level and reach, its stockpile, waiting passengers and mail, demand and
 the trains that call there, with its reach shaded on the map. There it can be raised a level,
 up to level 5 (see the money above), each level up to level 3 handing goods out and gathering them one

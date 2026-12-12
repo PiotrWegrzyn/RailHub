@@ -254,9 +254,11 @@ class GroundShader:
         self._art = RenderTarget()
         self._view_shown = RenderTarget(floats=True)
         self._screen = RenderTarget()
-        # The cells a lens tints, and those the stations shown reach.
+        # The cells a lens tints, those the stations shown reach, and those whose buildings take
+        # what the building looked at makes.
         self.lens = TintLayer()
         self.reach = TintLayer()
+        self.consumers = TintLayer()
         self._drawn: tuple[View, int, int] | None = None
         self._shown: tuple[View, Screen, int, int, bool] | None = None
         self.cells_version = -1
