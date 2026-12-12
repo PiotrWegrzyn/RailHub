@@ -46,6 +46,11 @@ STORIES: dict[str, str] = {
         " there, until it broke down and left the prize to the Rocket. It carries its own water"
         " and coke, so it counts as the first tank engine."
     ),
+    "adler": (
+        "Built by the Stephensons in Newcastle, it opened Germany's first steam railway in 1835,"
+        " from Nuremberg to Fürth, and took nine minutes over it. It pulled up to nine carriages"
+        " with 192 people, but coal was so dear there that horses still drew most of the trains."
+    ),
     "coppernob": (
         "Named after the great copper dome over its firebox, it hauled iron ore and slate on the"
         " Furness Railway for over 50 years. Splinters of a bomb that fell on Barrow station in"
