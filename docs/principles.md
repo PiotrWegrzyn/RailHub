@@ -105,7 +105,8 @@ The ideas every change to the game should follow.
 - Producers of what the land gives never starve to death; fields go only when a town grows over
   them. Homes starving for ten years die out, everything else after thirty.
 - A processor is satisfied only by what it makes and sells and by the bonus goods it builds
-  with, the building materials every works takes, never by a full stockpile.
+  with, the building materials every works takes but those that make them, never by a full
+  stockpile.
 
 ## Economy
 
