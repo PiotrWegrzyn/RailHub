@@ -44,6 +44,9 @@ type Flat = tuple[float, float]
 CELL_METRES = PIXEL_CELL_WIDTH / (SCALE * METRE * math.sqrt(2))
 # How many times finer a scene is worked out than it is drawn.
 SUPERSAMPLED = 2
+# How many pixels the faces of a scene may take in all, counted as boxes, for them to be found all
+# at once (_nearest_at_once) rather than one by one, which needs less memory.
+AT_ONCE = 24_000_000
 # How much nearer the viewer than what faces them the back of a face has to be to show, in metres, so
 # that of the two sides of a thin thing, such as a ship's bulwark, the one facing the viewer does;
 # and how squarely it has to lie across the view.
@@ -133,6 +136,7 @@ class Stuff(IntEnum):
     POOL = auto()
     PLATES = auto()
     PAINTED = auto()
+    HAY = auto()
 
 
 @dataclass(frozen=True, slots=True)
@@ -205,6 +209,9 @@ class Scene:
         # From where to where across v the map lays something over the scene's ground, such as
         # track: the shadows falling there are drawn with what stands, over it.
         self.covered: tuple[float, float] | None = None
+        # How many pixels a metre takes where what the sun sees is worked out: more for a scene of
+        # small things, such as people, whose hats and arms cast shadows of their own.
+        self.sun_pixels = SUN_PIXELS
         self._thing = 0
         self.corners: list[Vec] = []
         self.counts: list[int] = []
@@ -728,11 +735,18 @@ def _seen(
     x1 = np.minimum(np.ceil(boxes[1][kept]) + 1, sight.width).astype(np.int64).tolist()
     y0 = np.maximum(np.floor(boxes[2][kept]), 0).astype(np.int64).tolist()
     y1 = np.minimum(np.ceil(boxes[3][kept]) + 1, sight.height).astype(np.int64).tolist()
+    indices = which[kept]
+    starts, counts = first, faces.counts[indices]
+    flat = [line.astype(np.float32) for line in (a, b, c)]
+    corners = np.array([x0, x1, y0, y1], dtype=np.int64).reshape(4, -1)
+    if int(((corners[1] - corners[0]) * (corners[3] - corners[2])).sum()) <= AT_ONCE:
+        _nearest_at_once(near, found, indices, corners, (xs, ys), (starts, counts), flat)
+        return near, found
     right = np.arange(sight.width, dtype=np.float32) + np.float32(0.5)
     below = (np.arange(sight.height, dtype=np.float32) + np.float32(0.5))[:, None]
-    starts, counts = first.tolist(), faces.counts[which[kept]].tolist()
+    starts, counts = first.tolist(), counts.tolist()
     x_list, y_list = xs.tolist(), ys.tolist()
-    for number, index in enumerate(which[kept].tolist()):
+    for number, index in enumerate(indices.tolist()):
         start = starts[number]
         end = start + counts[number]
         rows, cols = slice(y0[number], y1[number]), slice(x0[number], x1[number])
@@ -746,6 +760,88 @@ def _seen(
         np.copyto(here, depth, where=inside)
         np.copyto(found[rows, cols], index, where=inside)
     return near, found
+
+
+def _nearest_at_once(
+    near: Floats,
+    found: Ints,
+    indices: Ints,
+    corners: Ints,
+    points: tuple[npt.NDArray[np.float64], npt.NDArray[np.float64]],
+    runs: tuple[Ints, Ints],
+    planes: list[Floats],
+) -> None:
+    """What _seen does face by face for all the faces `indices` at once, many times quicker where
+    they are many and small, and the same to the last bit: every pixel within each face is found,
+    and then one face after another is taken at all the pixels, in the order they come."""
+    x0, x1, y0, y1 = corners
+    starts, counts = runs
+    wide, high = x1 - x0, y1 - y0
+    # Faces as big as one another, with as many corners, are looked at together.
+    sizes = [
+        np.exp2(np.ceil(np.log2(np.maximum(side, 2)))).astype(np.int64) for side in (wide, high)
+    ]
+    kinds = (sizes[0] * 100_000 + sizes[1]) * 100 + np.minimum(counts, 99)
+    pixels, depths, orders = [], [], []
+    for kind in np.unique(kinds).tolist():
+        same = np.flatnonzero(kinds == kind)
+        across, down = int(sizes[0][same[0]]), int(sizes[1][same[0]])
+        step = max(1, 4_000_000 // (across * down))
+        for count in np.unique(counts[same]).tolist():
+            alike = same[counts[same] == count]
+            for part in range(0, len(alike), step):
+                here = alike[part : part + step]
+                place = starts[here][:, None] + np.arange(count)
+                px = (x0[here][:, None] + np.arange(across)).astype(np.float32) + np.float32(0.5)
+                py = (y0[here][:, None] + np.arange(down)).astype(np.float32) + np.float32(0.5)
+                inside = _all_inside(points[0][place], points[1][place], px, py)
+                inside &= (np.arange(across) < wide[here][:, None])[:, None, :]
+                inside &= (np.arange(down) < high[here][:, None])[:, :, None]
+                face, row, col = np.nonzero(inside)
+                a, b, c = (plane[here][face] for plane in planes)
+                depths.append(px[face, col] * a + (py[face, row] * b + c))
+                pixels.append((y0[here][face] + row) * near.shape[1] + x0[here][face] + col)
+                orders.append(here[face])
+    if not pixels:
+        return
+    pixel, depth, order = (np.concatenate(part) for part in (pixels, depths, orders))
+    sorting = np.argsort(pixel * len(indices) + order, kind="stable")
+    pixel, depth, order = pixel[sorting], depth[sorting], order[sorting]
+    places = np.arange(len(pixel))
+    new = np.append(True, pixel[1:] != pixel[:-1]) if len(pixel) else np.zeros(0, dtype=bool)
+    turn = places - np.maximum.accumulate(np.where(new, places, 0))
+    by_turn = np.argsort(turn, kind="stable")
+    ends = np.cumsum(np.bincount(turn)).tolist()
+    nearest, whose = near.reshape(-1), found.reshape(-1)
+    for start, end in zip([0, *ends], ends, strict=False):
+        at = by_turn[start:end]
+        spot, far = pixel[at], depth[at]
+        wins = far > nearest[spot] - np.float32(1e-4)
+        nearest[spot[wins]] = far[wins]
+        whose[spot[wins]] = indices[order[at[wins]]]
+
+
+def _all_inside(
+    x: npt.NDArray[np.float64], y: npt.NDArray[np.float64], px: Floats, py: Floats
+) -> Bools:
+    """What _inside says for many outlines at once, each with its own pixels: a picture for each."""
+    nx, ny = np.roll(x, -1, axis=1), np.roll(y, -1, axis=1)
+    area = np.zeros(len(x))
+    for corner in range(x.shape[1]):
+        area = area + (x[:, corner] * ny[:, corner] - nx[:, corner] * y[:, corner])
+    sign = np.where(area > 0, 1.0, -1.0)
+    inside = np.broadcast_to(
+        (np.abs(area) >= 1e-9)[:, None, None], (len(x), py.shape[1], px.shape[1])
+    ).copy()
+    for corner in range(x.shape[1]):
+        ax, ay = x[:, corner], y[:, corner]
+        ex, ey = (nx[:, corner] - ax) * sign, (ny[:, corner] - ay) * sign
+        along = (
+            py * ex.astype(np.float32)[:, None] + (ey * ax - ex * ay).astype(np.float32)[:, None]
+        )
+        side = along[:, :, None] - (px * ey.astype(np.float32)[:, None])[:, None, :]
+        inside &= side >= np.float32(-2e-3)
+    return inside
 
 
 def _visible(faces: _Faces, which: Ints, sight: _Sight) -> tuple[Floats, Ints]:
@@ -1204,6 +1300,20 @@ def _leaves(p: _Spots) -> Floats:
     return _tint(p.colour, 0.62 + 0.56 * clump + 0.30 * leaf)
 
 
+def _hay(p: _Spots) -> Floats:
+    """Loose hay or straw: short stalks, most of them hanging down and some lying across, each its
+    own shade, paler where an armful stands out and darker in the hollows between."""
+    along, down = p.x + 0.55 * p.y, p.z + 0.8 * p.y
+    lean = 0.6 * (noise(along, down, 0.7, 245) - 0.5)
+    one = np.floor((along + lean * down) * 19).astype(np.int64)
+    part = np.floor(down * 3.2 + 4 * table_hash(one, one * 0, 246)).astype(np.int64)
+    other = np.floor((down + 0.5 * along) * 15).astype(np.int64)
+    piece = np.floor(along * 2.6 + 4 * table_hash(other, other * 0, 247)).astype(np.int64)
+    stalk, across = table_hash(one, part, 248), table_hash(other, piece, 249)
+    armful = noise(along, down * 1.4, 0.5, 250)
+    return _tint(p.colour, 0.62 + 0.30 * stalk + 0.16 * across + 0.26 * armful)
+
+
 def _coal(p: _Spots) -> Floats:
     lump = table_hash(
         np.floor(p.s * 4.5).astype(np.int64), np.floor(p.t * 4.5).astype(np.int64) + p.face, 251
@@ -1291,11 +1401,16 @@ def _lattice(p: _Spots) -> Floats:
 GLYPHS = {
     "A": (".###.", "#...#", "#...#", "#####", "#...#", "#...#", "#...#"),
     "B": ("####.", "#...#", "#...#", "####.", "#...#", "#...#", "####."),
+    "C": (".####", "#....", "#....", "#....", "#....", "#....", ".####"),
     "D": ("####.", "#...#", "#...#", "#...#", "#...#", "#...#", "####."),
     "E": ("#####", "#....", "#....", "####.", "#....", "#....", "#####"),
+    "F": ("#####", "#....", "#....", "####.", "#....", "#....", "#...."),
+    "G": (".####", "#....", "#....", "#..##", "#...#", "#...#", ".####"),
     "H": ("#...#", "#...#", "#...#", "#####", "#...#", "#...#", "#...#"),
     "I": (".###.", "..#..", "..#..", "..#..", "..#..", "..#..", ".###."),
+    "K": ("#...#", "#..#.", "#.#..", "##...", "#.#..", "#..#.", "#...#"),
     "L": ("#....", "#....", "#....", "#....", "#....", "#....", "#####"),
+    "M": ("#...#", "##.##", "#.#.#", "#.#.#", "#...#", "#...#", "#...#"),
     "N": ("#...#", "##..#", "##..#", "#.#.#", "#..##", "#..##", "#...#"),
     "O": (".###.", "#...#", "#...#", "#...#", "#...#", "#...#", ".###."),
     "P": ("####.", "#...#", "#...#", "####.", "#....", "#....", "#...."),
@@ -1303,6 +1418,10 @@ GLYPHS = {
     "S": (".####", "#....", "#....", ".###.", "....#", "....#", "####."),
     "T": ("#####", "..#..", "..#..", "..#..", "..#..", "..#..", "..#.."),
     "U": ("#...#", "#...#", "#...#", "#...#", "#...#", "#...#", ".###."),
+    "V": ("#...#", "#...#", "#...#", "#...#", "#...#", ".#.#.", "..#.."),
+    "W": ("#...#", "#...#", "#...#", "#.#.#", "#.#.#", "##.##", "#...#"),
+    "X": ("#...#", "#...#", ".#.#.", "..#..", ".#.#.", "#...#", "#...#"),
+    "Y": ("#...#", "#...#", ".#.#.", "..#..", "..#..", "..#..", "..#.."),
 }
 WORDS = ("DEPOT", "STATION", "RAILHUB")
 # How much of a letter's room it takes itself, and how much wider than it was asked for a letter
@@ -1485,6 +1604,7 @@ _LOOKS: dict[Stuff, Callable[[_Spots], Floats]] = {
     Stuff.POOL: _pool,
     Stuff.PLATES: _plates,
     Stuff.PAINTED: _painted_boards,
+    Stuff.HAY: _hay,
 }
 
 
@@ -1498,18 +1618,18 @@ def _corners_of(faces: _Faces, which: Ints) -> npt.NDArray[np.float64]:
     return faces.points[np.repeat(wanted, faces.counts)]
 
 
-def _sun_sight(faces: _Faces, which: Ints) -> _Sight:
-    """The scene as the sun sees it."""
+def _sun_sight(faces: _Faces, which: Ints, k: float) -> _Sight:
+    """The scene as the sun sees it, `k` pixels to a metre."""
     across = np.cross(np.array([0.0, 0.0, 1.0]), SUN)
     across = across / np.linalg.norm(across)
     down = np.cross(SUN, across)
     axes = np.stack([across, down, SUN])
     points = _corners_of(faces, which)
-    x, y = _dot(points, across) * SUN_PIXELS, _dot(points, down) * SUN_PIXELS
+    x, y = _dot(points, across) * k, _dot(points, down) * k
     left, top = math.floor(x.min()) - 3, math.floor(y.min()) - 3
     return _Sight(
         axes,
-        SUN_PIXELS,
+        k,
         left,
         top,
         math.ceil(x.max()) + 3 - left,
@@ -1518,9 +1638,13 @@ def _sun_sight(faces: _Faces, which: Ints) -> _Sight:
 
 
 def _sunlit(
-    near: Floats, sight: _Sight, x: Floats, y: Floats, z: Floats, bias: float = SUN_BIAS
+    near: Floats, sight: _Sight, x: Floats, y: Floats, z: Floats, bias: float | None = None
 ) -> Floats:
-    """How much of the sun each spot sees, from 0 to 1: softly where a shadow ends."""
+    """How much of the sun each spot sees, from 0 to 1: softly where a shadow ends. It is looked at
+    `bias` metres off its face, by default SUN_BIAS or as much less as the sun's picture is finer
+    than SUN_PIXELS."""
+    if bias is None:
+        bias = SUN_BIAS * SUN_PIXELS / sight.k
     across, down, towards = sight.axes.astype(np.float32)
     u = (x * across[0] + y * across[1] + z * across[2]) * np.float32(sight.k) - sight.left
     v = (x * down[0] + y * down[1] + z * down[2]) * np.float32(sight.k) - sight.top
@@ -1611,7 +1735,7 @@ def lit(scene: Scene, heading: float, mirrored: bool = False) -> Lighting:
         sight = _Sight(np.eye(3), SUN_PIXELS, 0, 0, 1, 1)
         dark = np.full((1, 1), -np.inf, dtype=np.float32)
         return Lighting(faces, sight, dark, water, past, scene.bounce, covered)
-    sight = _sun_sight(faces, casting)
+    sight = _sun_sight(faces, casting, scene.sun_pixels)
     near, _ = _seen(faces, casting, sight, both_sides=True, least=1.2)
     return Lighting(faces, sight, near, water, past, scene.bounce, covered)
 
