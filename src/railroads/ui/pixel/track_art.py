@@ -1974,7 +1974,8 @@ class TrackArt:
             for portal in self._portals(laid, line, lanes, lifts, cell):
                 measure.polygon(_arch(portal, s), fill=portal.lift / s)
             return
-        half = (max(BANK, BRIDGE_WIDTH) / 2 + _lane_spread(lanes, cell) + SHADOW_REACH) * cell
+        widest = max(STREWN, max(BANK, BRIDGE_WIDTH) / 2 * TRACK_SIZE)
+        half = (widest + _lane_spread(lanes, cell) + SHADOW_REACH) * cell
         rises: tuple[float, ...] = (0, (MAST_HEIGHT + 1) * s) if laid.piece.electric else (0,)
         if laid.piece.maglev:
             rises = (*rises, GUIDEWAY_LIFT * s)
@@ -1988,15 +1989,20 @@ class TrackArt:
             half += BANK_SLOPE * BRIDGE_RISE * s
             heights = range(-math.ceil(BRIDGE_RISE), 1)
             rises = tuple(sorted({*rises, *(height * s for height in heights)}))
-        for k in range(len(line) - 1):
-            a, b, la, lb = line[k], line[k + 1], lifts[k], lifts[k + 1]
-            for rise in rises:
-                if rise >= 0 or ground is None:
-                    stretch = _raised_strip([a, b], [la + rise, lb + rise], half)
-                    measure.polygon(stretch, fill=(la + lb) / 2 / s)
-                    continue
-                ta, tb = max(ground[k], la + rise), max(ground[k + 1], lb + rise)
-                measure.polygon(_raised_strip([a, b], [ta, tb], half), fill=(ta + tb) / 2 / s)
+        # Each stretch between two points of the line is marked on its own, with its own lift,
+        # between the sides of the whole line moved out, so the stretches of a bend meet with no
+        # gap between them through which raised ground could show over the track.
+        left, right = _offset(line, half), _offset(line, -half)
+        for rise in rises:
+            if rise >= 0 or ground is None:
+                tops, marked = [lift + rise for lift in lifts], lifts
+            else:
+                tops = [max(low, lift + rise) for low, lift in zip(ground, lifts, strict=True)]
+                marked = tops
+            near, far = _raised(left, tops), _raised(right, tops)
+            for k in range(len(line) - 1):
+                stretch = _Strip([near[k], near[k + 1], far[k + 1], far[k]])
+                measure.polygon(stretch, fill=(marked[k] + marked[k + 1]) / 2 / s)
 
     def _near(self, cell: Cell, near: tuple[int, int, int, int]) -> bool:
         centre = self._centres.get(cell)
