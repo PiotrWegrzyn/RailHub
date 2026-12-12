@@ -1304,10 +1304,25 @@ def _mirror(p: _Spots) -> Floats:
 
 
 def _pool(p: _Spots) -> Floats:
-    """Still water in a basin, giving back the sky with its clouds; what stands round it is given
-    back over that (_given_back)."""
+    """Still water in a basin, giving back the sky with its clouds, or oil, which keeps more of its
+    own colour as `wide` says (_own_share); what stands round it is given back over that
+    (_given_back)."""
     cloud = noise(p.x * 0.30, p.y * 0.75, 1.6, 361) + 0.4 * noise(p.x * 0.8, p.y * 1.9, 1.1, 362)
-    return _mixed(p.colour, (244, 248, 251), np.clip(cloud - 0.74, 0, 1) * 1.9)
+    own = _own_share(p.measure[:, 0])
+    sky = (1 - own) / np.float32(1 - OWN_COLOUR)
+    out = _mixed(p.colour, (244, 248, 251), np.clip(cloud - 0.74, 0, 1) * 1.9 * sky)
+    # Oil lies deep and dark under the rim of what holds it.
+    half = np.maximum(p.size / 2, 0.1)
+    rim = np.hypot(p.s / half[:, 0] - 1, p.t / half[:, 1] - 1)
+    return _tint(
+        out, np.where(p.measure[:, 0] > 0, 1 - 0.34 * np.clip((rim - 0.62) / 0.36, 0, 1), 1)
+    )
+
+
+def _own_share(wide: Floats) -> Floats:
+    """How much of its own colour a still surface keeps where it gives back what stands round it:
+    as much as it is told, or as water does."""
+    return np.where(wide > 0, wide, np.float32(OWN_COLOUR))
 
 
 _LOOKS: dict[Stuff, Callable[[_Spots], Floats]] = {
@@ -1531,7 +1546,8 @@ def drawn(lighting: Lighting, part: Part, stand: tuple[int, int] = (0, 0)) -> Sp
     for level in np.unique(faces.origin[face[still], 2]).tolist():
         at = still[faces.origin[face[still], 2] == level]
         shows, given = _given_back(lighting, sight, rows[at], cols[at], level)
-        colour[at[shows]] = _mixed(given, colour[at[shows]], np.full(len(given), OWN_COLOUR))
+        own = _own_share(faces.measure[face[at[shows]], 0])
+        colour[at[shows]] = _mixed(given, colour[at[shows]], own)
     picture = np.zeros((sight.height, sight.width, 4), dtype=np.float32)
     picture[rows, cols, :3] = colour
     picture[rows, cols, 3] = alpha
