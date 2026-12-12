@@ -125,10 +125,12 @@ def engine_summary(engine: Engine) -> str:
 def carried_in(train: Train, index: int) -> list[Good]:
     """The goods a train's cars bring into its stop at `index`: what it takes on at the stop
     before, past any it only refuels at, so a train can carry them on past a station that has no
-    use for them."""
+    use for them. None where it goes right back to that stop, which pays nothing for its own."""
     if not train.stops:
         return []
     before = train.stops[train.before(index)]
+    if before.cell == train.stops[train.onward(index)].cell:
+        return []
     goods = (
         good
         for cargo in before.cars
@@ -141,7 +143,7 @@ def carried_in(train: Train, index: int) -> list[Good]:
 def brought_in(railway: Railway, train: Train, index: int) -> dict[Good, float]:
     """Up to how much of each good (carried_in) a train's cars bring into its stop at `index`, each
     car full of the good, or of any one of its goods."""
-    if not train.stops or train.before(index) == index:
+    if not carried_in(train, index):
         return {}
     brought: dict[Good, float] = {}
     for cargo, asked in train.stops[train.before(index)].asked():
