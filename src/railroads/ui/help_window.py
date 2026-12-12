@@ -54,7 +54,8 @@ from railroads.sim.tilemap import START_SHARE
 from railroads.sim.trains import GENERATIONS
 from railroads.ui import kit
 from railroads.ui.engine_guide import ENGINES_HELP, FUELS_HELP, KINDS_HELP
-from railroads.ui.ornate import begin_ornate, end_ornate
+from railroads.ui.loading_guide import LOADING_GUIDE
+from railroads.ui.ornate import begin_ornate, end_ornate, section
 from railroads.ui.port_window import tier_dot
 from railroads.ui.search import goods_of
 from railroads.ui.theme import (
@@ -284,6 +285,9 @@ class HelpWindow:
                 if imgui.begin_tab_item("Cars")[0]:
                     self._draw_cars()
                     imgui.end_tab_item()
+                if imgui.begin_tab_item("Loading cars")[0]:
+                    _draw_guide(LOADING_GUIDE)
+                    imgui.end_tab_item()
                 if imgui.begin_tab_item("Engines")[0]:
                     self._draw_engines()
                     imgui.end_tab_item()
@@ -510,6 +514,25 @@ class HelpWindow:
                 colored(BRASS, name)
                 imgui.text_wrapped(text)
                 imgui.spacing()
+
+
+def _draw_guide(guide: tuple[tuple[str, tuple[tuple[str, str], ...]], ...]) -> None:
+    """A guide across the window: under each head, the names on the left and what to know of each
+    on the right."""
+    names = max(imgui.calc_text_size(name).x for _, rows in guide for name, _ in rows)
+    for head, rows in guide:
+        section(head)
+        if not imgui.begin_table(head, 2):
+            continue
+        imgui.table_setup_column("name", imgui.TableColumnFlags_.width_fixed.value, names + 12)
+        imgui.table_setup_column("text", imgui.TableColumnFlags_.width_stretch.value)
+        for name, text in rows:
+            imgui.table_next_row()
+            imgui.table_next_column()
+            colored(BRASS, name)
+            imgui.table_next_column()
+            imgui.text_wrapped(text)
+        imgui.end_table()
 
 
 def _draw_paragraphs(paragraphs: tuple[str, ...]) -> None:

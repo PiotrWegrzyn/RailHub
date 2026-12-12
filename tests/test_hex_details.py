@@ -3,7 +3,7 @@ from dataclasses import replace
 import numpy as np
 import pytest
 
-from builders import flat_map
+from builders import flat_map, joined_stations
 from railroads.sim.constructions import Building, BuildingKind, Constructions, Station
 from railroads.sim.game import Game
 from railroads.sim.goods import HOME_MUSTS, RECIPES, Good, Need
@@ -36,6 +36,7 @@ from railroads.ui.hex_rows import (
     result_lines,
     sell_lots,
     share_lines,
+    unsupplied,
 )
 
 
@@ -459,3 +460,37 @@ def test_st_peters_card_says_it_is_always_satisfied_by_a_miracle() -> None:
     )
 
     assert mood_text(row) == hex_rows.MIRACLE_MOOD
+
+
+@pytest.mark.parametrize(
+    ("cell", "told"),
+    [
+        ((6, 4), ""),
+        (
+            (6, 5),
+            (
+                "No train can bring it anything: {station} hands goods out up to 1 cell away, and this"
+                " stands 2 away. A higher level reaches further."
+            ),
+        ),
+        ((6, 29), "No train can bring it anything: no station stands within 8 cells."),
+    ],
+)
+def test_a_building_no_station_hands_goods_out_to_says_so_and_how_far_the_nearest_falls_short(
+    cell: tuple[int, int], told: str
+) -> None:
+    growth, railway = joined_stations()
+
+    said = unsupplied(growth, cell)
+
+    assert said == told.format(station=railway.name_of((6, 3)))
+
+
+def test_a_higher_level_of_the_station_brings_a_building_further_off_within_reach() -> None:
+    growth, railway = joined_stations()
+    railway.finances.cash = 1_000_000.0
+    railway.upgrade((6, 3))
+
+    said = unsupplied(growth, (6, 5))
+
+    assert said == ""
