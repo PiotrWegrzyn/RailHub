@@ -42,7 +42,7 @@ from railroads.ui.build_menu import (
     draw_track,
     station_reach_fills,
 )
-from railroads.ui.building_spots import BuildingSpots
+from railroads.ui.building_spots import BuildingSpots, cell_spots
 from railroads.ui.buildings import draw_building_dots
 from railroads.ui.goods_search import draw_cell_good, draw_goods_legend
 from railroads.ui.ground_picture import GroundLayout, GroundPictures, Pixels, cell_colors
@@ -53,6 +53,7 @@ from railroads.ui.iso_camera import LOOKS, PIXEL_CELL_WIDTH, ZOOM_CELL_WIDTHS, I
 from railroads.ui.land_offers import Board, Box, LandOffers, PlacePicture
 from railroads.ui.map_input import MapInput
 from railroads.ui.map_overlays import (
+    CONSUMER_WASH,
     MOODS_LEGEND,
     MOODS_TITLE,
     SELECTED_COLOR,
@@ -72,6 +73,8 @@ from railroads.ui.map_overlays import (
     draw_starving,
     draw_station_names,
     draw_status,
+    draw_supply_goods,
+    draw_supply_lines,
     hand_out_reach,
     mood_tint,
     status_text,
@@ -91,10 +94,12 @@ from railroads.ui.pixel.ground_shader import GroundShader, TintLayer
 from railroads.ui.pixel.layer import PixelLayer
 from railroads.ui.pixel.relief import Elevation
 from railroads.ui.pixel.road_surfaces import Streets
-from railroads.ui.pixel.scenery import owned_tops
+from railroads.ui.pixel.scenery import buildings_drawn, owned_tops
 from railroads.ui.pixel.shaded_ground import ShadedGround
 from railroads.ui.pixel.sheet import map_sheets
 from railroads.ui.pixel.signal_layer import SignalLayer
+from railroads.ui.pixel.supply_line_shader import SupplyLineShader
+from railroads.ui.pixel.track_ends import RISE
 from railroads.ui.pixel.track_preview import TrackPreview
 from railroads.ui.pixel.train_layer import TrainLayer
 from railroads.ui.pixel.world import PixelWorld
@@ -106,6 +111,7 @@ from railroads.ui.spotlight import pulsing_brass, spot
 from railroads.ui.station_preview import draw_station_preview
 from railroads.ui.station_window import StationWindow, draw_station_card
 from railroads.ui.summaries_panel import SummariesPanel
+from railroads.ui.supply_lines import End, SupplyLine, line_width, supply_lines
 from railroads.ui.theme import (
     BRASS,
     DOT,
@@ -138,6 +144,10 @@ MINIMAP_TOWN_POINTS = 12
 LENS_GAP = 8.0
 # How thick the outline is round a cell the tutorial wants clicked.
 SPOT_WIDTH = 4.0
+# How much of what lies under them the lines to the places a building trades with hide, and how high
+# they end on a building, as a share of how high it rises over the spot it stands on.
+LINES_OPACITY = 0.7
+LINES_END = 0.7
 
 
 # How loud sounds on the map are with it zoomed all the way out, against all the way in.
@@ -258,6 +268,13 @@ class MapView:
         self.selected: Cell | None = None
         # The buildings that take what the selected cell makes.
         self._consumers: Kept[tuple[Cell, ...]] = Kept()
+        # The lines to the places the building looked at trades with, the shader drawing them, once
+        # tried, and for how many seconds their glints have run, as they do while time passes.
+        self._supply_lines: Kept[list[SupplyLine]] = Kept()
+        self._lines: SupplyLineShader | None = None
+        self._lines_tried = False
+        self._glinted = 0.0
+        self._time_passes = False
         # The cells Shift tints by how satisfied their buildings are, their packed colours, and
         # those where a kind of building gets nothing.
         self._moods: Kept[tuple[npt.NDArray[np.intp], list[int], npt.NDArray[np.intp]]] = Kept()
@@ -572,10 +589,12 @@ class MapView:
 
     def time_passed(self, months: float) -> None:
         """Moves the trains on by this much of a month."""
+        self._time_passes = months > 0
         self.game.time_passed(months)
 
     def trains_roll(self, months: float) -> None:
         """Moves the trains under way on while a month goes on (Game.trains_roll)."""
+        self._time_passes = months > 0
         self.game.trains_roll(months)
 
     def _draw_details(self) -> None:
@@ -956,12 +975,15 @@ class MapView:
             consumers = self._consumers_of(self.selected)
             if consumers:
                 reach = hand_out_reach(self.constructions, self.selected, self.growth.year)
+                washed = self._wash_consumers(draw_list, center, top_left, bottom_right, consumers)
+                filled = () if washed else consumers
                 draw_hand_out(
-                    draw_list, marks, self.tile_map.grid, center, self.selected, consumers, reach
+                    draw_list, marks, self.tile_map.grid, center, self.selected, filled, reach
                 )
             draw_outline(
                 draw_list, marks, self.tile_map.grid, center, self.selected, SELECTED_COLOR
             )
+        self._draw_supply_lines(draw_list, center, top_left, bottom_right)
         for cell in self.summaries.outlined():
             draw_outline(draw_list, marks, self.tile_map.grid, center, cell, BRASS)
         for cell in self.spotlit:
@@ -1116,6 +1138,59 @@ class MapView:
         return self._consumers.get(
             key, lambda: consumers_in_reach(self.constructions, cell, self.growth.year)
         )
+
+    def _draw_supply_lines(
+        self, draw_list: imgui.ImDrawList, center: Vec2, top_left: Vec2, bottom_right: Vec2
+    ) -> None:
+        """Draws the lines between the building whose window is open and the places it traded with
+        last month (supply_lines), with the graphics card if it can here, and what went along
+        each."""
+        cell = self.port_window.cell if self.selected is None else self.selected
+        if cell is None:
+            return
+        camera = self.camera
+        close = camera.pixel_scale > 0
+        key = (cell, close, self.growth.last_trade, self.constructions.version)
+        lines = self._supply_lines.get(
+            key, lambda: supply_lines(self.growth, cell, self._line_ends)
+        )
+        if not lines:
+            return
+        unit = camera.cell_width / camera.cell_units
+        shader = self._line_shader()
+        if shader is None:
+            draw_supply_lines(draw_list, camera, center, lines, LINES_OPACITY)
+        else:
+            if shader.version is not lines:
+                shader.set_lines(lines, lines)
+            if self._time_passes:
+                self._time_passes = False
+                self._glinted += imgui.get_io().delta_time
+                hello_imgui.request_refresh()
+            box = _whole_pixels(top_left, bottom_right)
+            size, density, to_screen = self._laid_over(box, center)
+            wide = line_width(camera.cell_width)
+            texture = shader.draw(size, density, to_screen, unit, wide, self._glinted)
+            tint = rgba_u32((1.0, 1.0, 1.0, LINES_OPACITY))
+            draw_list.add_image(
+                imgui.ImTextureRef(texture), box[:2], box[2:], (0.0, 0.0), (1.0, 1.0), tint
+            )
+        draw_supply_goods(draw_list, camera, center, (top_left, bottom_right), lines)
+
+    def _line_ends(self, cell: Cell) -> list[tuple[BuildingKind | None, End]]:
+        """Where a supply line may end in a cell (railroads.ui.supply_lines.Ends): close up on the
+        buildings' roofs, and on the zoomed-out board where their badges lie."""
+        x, y = (float(at) for at in self.tile_map.grid.center(*cell))
+        if not self.camera.pixel_scale:
+            spots = zip(*cell_spots(self.constructions, cell)[:3], strict=True)
+            return [(kind, (bx, by, 0.0)) for bx, by, kind in spots] or [(None, (x, y, 0.0))]
+        pixels = PIXEL_CELL_WIDTH / self.camera.cell_units * RISE
+        ground = self.pixel_layer().world.elevation.lift_at(x, y)
+        sheet = map_sheets()[0]
+        return [
+            (kind, (bx, by, (ground + LINES_END * sheet.over_anchor(picture)) / pixels))
+            for kind, bx, by, picture in buildings_drawn(self.constructions, cell, sheet)
+        ] or [(None, (x, y, ground / pixels))]
 
     def _draw_lenses(self) -> None:
         """Buttons over the bottom-right corner of the map, above the minimap, that turn a lens
@@ -1495,6 +1570,28 @@ class MapView:
             shaded=shader is not None,
         )
 
+    def _wash_consumers(
+        self,
+        draw_list: imgui.ImDrawList,
+        center: Vec2,
+        top_left: Vec2,
+        bottom_right: Vec2,
+        consumers: tuple[Cell, ...],
+    ) -> bool:
+        """Washes the cells whose buildings take what the selected one makes with the shader, if it
+        runs here; returns whether it did."""
+        shader = self._tint_shader()
+        if shader is None:
+            return False
+        if shader.consumers.version is not consumers:
+            rows, cols = self.tile_map.grid.shape
+            cells = np.array([row * cols + col for row, col in consumers], dtype=np.intp)
+            colours = [rgba_u32(CONSUMER_WASH)] * len(consumers)
+            tints = tint_colours((rows, cols), cells, colours)
+            shader.set_tints(shader.consumers, tints, consumers)
+        self._draw_tints(draw_list, shader, shader.consumers, center, top_left, bottom_right)
+        return True
+
     def _tint_shader(self) -> GroundShader | None:
         """The shader tinting cells, if it runs here and the cells are hexagons."""
         return self._shaded_ground().made() if self.tile_map.grid.kind == "hex" else None
@@ -1540,6 +1637,14 @@ class MapView:
                 self._dots = DotShader.make()
         return self._dots
 
+    def _line_shader(self) -> SupplyLineShader | None:
+        """The supply lines' shader, made the first time it is wanted in a real window."""
+        if not self._lines_tried:
+            self._lines_tried = True
+            if hello_imgui.is_using_hello_imgui():
+                self._lines = SupplyLineShader.make()
+        return self._lines
+
     def ready_shaders(self) -> None:
         """Makes the shaders and the world's texture the first frame would, where the game is
         loaded on the frames of a real window: compiling them takes a frame of its own."""
@@ -1547,6 +1652,7 @@ class MapView:
             self._shaded_ground().made()
             self._far_shader()
             self._dot_shader()
+            self._line_shader()
             self.minimap.world_texture()
 
     def _draw_ground(

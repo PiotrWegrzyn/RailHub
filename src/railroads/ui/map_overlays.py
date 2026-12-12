@@ -42,7 +42,9 @@ from railroads.ui.minimap import MinimapLayout
 from railroads.ui.ornate import hover_card
 from railroads.ui.palette import BONE
 from railroads.ui.pixel.layer import blown_up_texture
+from railroads.ui.pixel.track_ends import RISE
 from railroads.ui.search import BuildingSearch, pulse
+from railroads.ui.supply_lines import BRINGS, PIECES, TAKES, SupplyLine, line_width
 from railroads.ui.theme import (
     DOT,
     MOODS,
@@ -52,6 +54,7 @@ from railroads.ui.theme import (
     building_name,
     color_u32,
     colored,
+    draw_good_icon,
     good_icon,
     rgba_u32,
     town_tint,
@@ -63,8 +66,10 @@ HOVER_COLOR = (1.0, 1.0, 1.0, 0.9)
 SELECTED_COLOR = (1.0, 0.85, 0.2, 1.0)
 COMPASS_COLOR = (1.0, 1.0, 1.0, 0.85)
 FOUND_COLOR = (0.3, 0.95, 1.0, 1.0)
-# The selected cell's hand-out range and the buildings in it that take what it makes.
+# The selected cell's hand-out range and the buildings in it that take what it makes: washed, or
+# filled and outlined where the graphics card can't wash them.
 HAND_OUT_RING = (1.0, 0.85, 0.3, 0.95)
+CONSUMER_WASH = (0.8, 1.0, 0.72, 0.5)
 CONSUMER_FILL = (0.25, 0.85, 0.3, 0.35)
 CONSUMER_LINE = (0.3, 0.95, 0.35, 0.95)
 # What Shift lays over the land under buildings by how much of what they want they get: all,
@@ -115,6 +120,12 @@ STATUS_PADDING = 10.0
 STATUS_COMPASS_ROOM = 80.0
 # How big the goods' icons are in the card of the hovered cell's buildings.
 HOVER_ICON = 16.0
+# The icons of the goods on the supply lines: from how wide a cell they show, and how big they are
+# as a share of a cell's width, in points at the least and at the most.
+LINE_GOODS_FROM = 64
+LINE_GOOD_SIZE = 0.19
+LEAST_LINE_GOOD = 15.0
+MOST_LINE_GOOD = 26.0
 # Lower left, upper left, top and upper right corner: three edges per hexagon draw the whole grid.
 _HEX_EDGE_ANGLES = np.radians([150, 210, 270, 330])
 
@@ -571,6 +582,55 @@ def draw_hand_out(
         )
     for a, b in itertools.batched(points[start:], 2, strict=True):
         draw_list.add_line(a, b, rgba_u32(HAND_OUT_RING), 2.5)
+
+
+def _on_screen(
+    camera: IsoCamera, center: Vec2, places: FloatArray
+) -> tuple[FloatArray, FloatArray]:
+    """Where points x, y and high on the map in cells, an (n, 3) array, show on screen."""
+    sx, sy = camera.to_screen(places[:, 0], places[:, 1], center)
+    return sx, sy - places[:, 2] * camera.cell_width / camera.cell_units * RISE
+
+
+def draw_supply_lines(
+    draw_list: imgui.ImDrawList,
+    camera: IsoCamera,
+    center: Vec2,
+    lines: list[SupplyLine],
+    opacity: float,
+) -> None:
+    """The supply lines (railroads.ui.supply_lines) as plain lines, for where the graphics card
+    can't draw them."""
+    along = np.linspace(0.0, 1.0, PIECES + 1)
+    for line in lines:
+        xs, ys = _on_screen(camera, center, line.at(along)[0])
+        points = [imgui.ImVec2(x, y) for x, y in zip(xs.tolist(), ys.tolist(), strict=True)]
+        r, g, b = (channel / 255 for channel in (BRINGS if line.brings else TAKES))
+        wide = line_width(camera.cell_width)
+        draw_list.add_polyline(points, rgba_u32((r, g, b, opacity)), wide, 0)
+
+
+def draw_supply_goods(
+    draw_list: imgui.ImDrawList,
+    camera: IsoCamera,
+    center: Vec2,
+    clip: tuple[Vec2, Vec2],
+    lines: list[SupplyLine],
+) -> None:
+    """What went along each supply line, the icons of its goods side by side on it, once a cell is
+    LINE_GOODS_FROM points across; only those within `clip`."""
+    width = camera.cell_width
+    if width < LINE_GOODS_FROM or not lines:
+        return
+    size = min(max(width * LINE_GOOD_SIZE, LEAST_LINE_GOOD), MOST_LINE_GOOD)
+    (left, top), (right, bottom) = clip
+    xs, ys = _on_screen(camera, center, np.array([line.goods_spot for line in lines]))
+    for line, x, y in zip(lines, xs.tolist(), ys.tolist(), strict=True):
+        half = size * len(line.goods) / 2
+        if x + half < left or x - half > right or y + size < top or y - size > bottom:
+            continue
+        for at, good in enumerate(line.goods):
+            draw_good_icon(draw_list, good, (x - half + at * size, y - size / 2), size)
 
 
 def cell_moods(
