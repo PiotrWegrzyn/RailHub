@@ -25,7 +25,6 @@ def test_every_works_but_the_makers_of_building_materials_takes_them_as_a_bonus(
     makers = {kind for kind in RECIPES if not MAKES[kind].keys().isdisjoint(FITS[Need.MATERIALS])}
     assert takers == set(RECIPES) - makers
     assert {
-        BuildingKind.SAWMILL,
         BuildingKind.BRICKWORKS,
         BuildingKind.CEMENT_WORKS,
         BuildingKind.GLASSWORKS,

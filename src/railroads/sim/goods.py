@@ -378,7 +378,7 @@ FITS: Mapping[Need, tuple[Good, ...]] = MappingProxyType(
         Need.PRECIOUS: (Good.GOLD, Good.SILVER, Good.DIAMONDS),
         Need.BULLION: (Good.GOLD, Good.SILVER),
         Need.HEATING: (Good.LOGS, Good.COAL, Good.GAS, Good.ELECTRICITY),
-        Need.MATERIALS: (Good.BRICKS, Good.CEMENT, Good.GLASS, Good.LIMESTONE, Good.PLANKS),
+        Need.MATERIALS: (Good.BRICKS, Good.CEMENT, Good.GLASS, Good.LIMESTONE),
         Need.BOILER_FUEL: (Good.COAL, Good.OIL, Good.GAS),
     }
 )
