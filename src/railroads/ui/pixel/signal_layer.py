@@ -1,21 +1,23 @@
-"""Shows the block signals (railroads.sim.signals) over the pixel map as old semaphores, lit from the
-top left like the buildings: a mast striped red and white on a dark footing beside the track, on
-the right of the way trains pass it, topped with a white finial, with a red arm striped white at its
-end that reaches over towards the track. Its spectacle holds a red glass and a green one in front
-of the lamp: at danger the arm lies level and the lamp shows red; once the way past the signal is
-set for a train coming to it, the arm rises and the lamp shows green, the arm swinging and the
-light fading from one to the other. On a maglev guideway a signal is a slim grey steel post on
-the beam with a black head lighting a red lamp over a green one instead. From far off
-only the lamps show, as points of light that tell at a glance where trains wait."""
+"""Shows the block signals (railroads.sim.signals) over the pixel map as old semaphores, models lit
+like the trains and buildings (railroads.ui.pixel.art.signals): each stands on the right of the way
+trains pass it, a little before the block it guards and clear of the track's bank and of any street
+along the cell's edge, its arm reaching over towards the track. At danger the arm lies level and
+its lantern shines red; once the way past the signal is set for a train coming to it, the arm rises
+and the lantern shines green through its other glass. On a maglev guideway a signal is a post off
+the side of the beam with a board of two lamps instead. A signal is as big beside what it stands by
+at every zoom; from far off only its lamps show, as points of light that tell at a glance where
+trains wait."""
 
 import math
-from functools import cache
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import NamedTuple
 
 import numpy as np
 import numpy.typing as npt
 from imgui_bundle import imgui
 
-from railroads.sim.constructions import Constructions
+from railroads.sim.constructions import Constructions, guideway_of
 from railroads.sim.grids import Cell
 from railroads.sim.railway import Railway
 from railroads.sim.signals import (
@@ -27,169 +29,102 @@ from railroads.sim.signals import (
 )
 from railroads.sim.trains import ENGINES, Point
 from railroads.ui.iso_camera import PIXEL_CELL_WIDTH, TILT, IsoCamera, Vec2
-from railroads.ui.pixel.models import HEIGHT_PER_WIDTH
+from railroads.ui.pixel.art import signals as art
+from railroads.ui.pixel.art.lit_scene import CELL_METRES
+from railroads.ui.pixel.before_trains import BeforeTrains, Box, Place
 from railroads.ui.pixel.relief import Elevation
-from railroads.ui.pixel.track_art import DOUBLE_SPACING, GUIDEWAY_LIFT, track_spread
+from railroads.ui.pixel.signal_pictures import SignalSheet, fine_for
+from railroads.ui.pixel.track_art import (
+    BRIDGE_WIDTH,
+    GUIDEWAY_LIFT,
+    GUIDEWAY_WIDTH,
+    TRACK_SIZE,
+    track_spread,
+)
 from railroads.ui.pixel.world import PixelWorld
 
-# How far to the side of the middle of the outer track a signal stands, in cells, beside single
-# or double track and beside quadruple track.
-SIDE = 0.055
-# How tall a mast is, how wide, and how many red and white stripes it has, in cells; how long its
-# arm is and how thick; how big its lamp's glasses are.
-MAST = 0.13
-MAST_WIDTH = 0.0075
-STRIPES = 6
-ARM = 0.05
-ARM_WIDTH = 0.0095
-GLASS = 0.0075
-# How far the arm rises at clear, in degrees.
-RISE = 45.0
+type Floats = npt.NDArray[np.float64]
+type Bools = npt.NDArray[np.bool_]
+
+# How far to the side of the middle of the outer track a signal stands, in cells, clear of its
+# bank; and how far before the edge of the cell its block begins in, short of a street along it
+# and just past the front of a train waiting at it (railroads.sim.signals.SIGNAL_GAP).
+SIDE = 0.068
+BEFORE = 0.13
+# How far before that edge one on a bracket stands, with no street to keep clear of, and how far
+# past it one stands where the cell before it is a tunnel: beside the portal.
+BEFORE_ON_BRACKET = 0.05
+PAST_PORTAL = 0.04
+# How far from the middle of the outer track one on the side of a bridge and of a guideway stands,
+# on its bracket, in cells.
+OFF_BRIDGE = BRIDGE_WIDTH / 2 * TRACK_SIZE + art.BRACKET / CELL_METRES
+OFF_GUIDEWAY = GUIDEWAY_WIDTH / 2 + art.BRACKET / CELL_METRES
+# Signals standing closer than this, in cells, share a mast, with an arm for each, at most
+# railroads.ui.pixel.art.signals.MOST_ARMS of them.
+SHARED = 0.1
 # How long a signal takes to change from danger to clear or back, in seconds.
 SWING = 0.5
-# How many screen pixels a cell must take before masts show; below it only the lamps do, and
-# below the second no signals at all.
-MASTS_FROM = 96.0
-LAMPS_FROM = 10.0
-# Signals standing closer than this, in cells, share a mast, with an arm for each, at most
-# MOST_ARMS of them.
-SHARED = 0.5
-MOST_ARMS = 3
-RED = (0.95, 0.2, 0.14)
-GREEN = (0.3, 0.95, 0.4)
-SIGNAL_RED = (0.78, 0.12, 0.1)
-SIGNAL_RED_SHADED = (0.55, 0.08, 0.07)
-WHITE = (0.93, 0.92, 0.88)
-WHITE_SHADED = (0.7, 0.69, 0.66)
-OUTLINE = (0.09, 0.08, 0.08)
-FOOTING = (0.14, 0.16, 0.22)
-RIM = (0.72, 0.73, 0.75)
-SHADOW = (0.0, 0.0, 0.0, 0.28)
-# A colour-light signal beside a maglev guideway: its post, footing and head.
-POST = (0.66, 0.68, 0.7)
-POST_SHADED = (0.46, 0.48, 0.5)
-CONCRETE = (0.74, 0.73, 0.7)
-HEAD = (0.12, 0.13, 0.14)
-HEAD_RIM = (0.3, 0.31, 0.33)
+# How many pixels of the screen an art pixel must cover before masts show; below it only the lamps
+# do.
+MASTS_FROM = 4
+# How fine the signals must be shown for the shadows of their arms to show.
+ARMS_CAST_FROM = 8
+WHITE = 0xFFFFFFFF
 
 
-# A semaphore arm: how clear it shows, from 0 at danger to 1 clear, whether it reaches towards the
-# right (1) or the left (-1), and its lamp's colour.
-type Arm = tuple[float, float, tuple[float, float, float]]
+class _Arm(NamedTuple):
+    """A signal hung on a mast: which it is, by whether it stands on a guideway, the cell its
+    block begins in and the point trains enter that by, and the way its arm reaches."""
+
+    key: tuple[bool, Cell, Point]
+    way: int
 
 
-@cache
-def _u32(color: tuple[float, ...], alpha: float = 1.0) -> int:
-    rgba = color if len(color) == 4 else (*color, alpha)
-    return imgui.color_convert_float4_to_u32(imgui.ImVec4(*rgba))
+class _Mast(NamedTuple):
+    """The arms of a mast, the highest first, whether it stands on a guideway, whether trains pass
+    behind it or under its arms, the way the bracket it stands on reaches, if it does, and where
+    they pass it."""
+
+    arms: list[_Arm]
+    guided: bool
+    near: bool
+    bracket: int | None
+    place: Place
+
+
+@dataclass(frozen=True, eq=False)
+class _Masts:
+    """Every mast, back to front: where each stands on the map and on the picture were the ground
+    level, and how many art pixels over the ground."""
+
+    masts: list[_Mast]
+    points: Floats
+    x: Floats
+    y: Floats
+    rises: Floats
+
+
+class _Shown(NamedTuple):
+    """A mast on the screen: where its foot stands there and how clear each of its arms shows."""
+
+    mast: _Mast
+    foot: Vec2
+    clear: list[float]
 
 
 class SignalLayer:
     def __init__(self, world: PixelWorld) -> None:
         self.world = world
-        # How clear each signal shows, from 0 at danger to 1 clear, by where it stands.
-        self._clear: dict[tuple, float] = {}
-        self._spread_for: tuple[list[SignalSpot], npt.NDArray[np.float64]] | None = None
-        self._placed_for: tuple[list[SignalSpot], tuple[npt.NDArray[np.float64], ...]] | None = None
-        # How far the ground under each signal is lifted, for the ground it was worked out on.
-        self._lifts_for: tuple[list[SignalSpot], Elevation, int, npt.NDArray[np.float64]] | None = (
-            None
-        )
-        self._spots_for: tuple[Blocks, Blocks, list[SignalSpot], list[bool]] | None = None
-        # The signals cleared and occupied, by rails and guideways, for the frame they were found
-        # on: the far and the near signals are drawn on the same frame.
-        self._states_for: tuple[int, dict[bool, set], dict[bool, set]] | None = None
-
-    def _spots(self, constructions: Constructions) -> tuple[list[SignalSpot], list[bool]]:
-        """The signals of the rails and of the maglev guideways, and whether each stands on a
-        guideway: worked out again only when the signals change."""
-        rails, guideways = blocks_of(constructions), blocks_of(constructions, guided=True)
-        kept = self._spots_for
-        if kept is not None and kept[0] is rails and kept[1] is guideways:
-            return kept[2], kept[3]
-        spots = rails.spots + guideways.spots
-        guided = [False] * len(rails.spots) + [True] * len(guideways.spots)
-        self._spots_for = (rails, guideways, spots, guided)
-        return spots, guided
-
-    def _spreads(self, railway: Railway, spots: list[SignalSpot]) -> npt.NDArray[np.float64]:
-        """How far the outer track lies from the middle of the track by each signal, in cells,
-        never less than double track's: worked out again only when the signals change."""
-        kept = self._spread_for
-        if kept is not None and kept[0] is spots:
-            return kept[1]
-        constructions = railway.constructions
-        spreads = np.array(
-            [
-                max(
-                    [DOUBLE_SPACING / 2]
-                    + [track_spread(piece) for piece in constructions.track_at(spot.cell)]
-                )
-                for spot in spots
-            ]
-        )
-        self._spread_for = (spots, spreads)
-        return spreads
-
-    def _placed(self, spots: list[SignalSpot]) -> tuple[npt.NDArray[np.float64], ...]:
-        """Where each signal stands on the map and in the picture, the way it faces in the
-        picture as a unit vector, and how many art pixels over the ground its track runs there,
-        on a bridge or the embankment up to one: worked out again only when the signals
-        change."""
-        kept = self._placed_for
-        if kept is not None and kept[0] is spots:
-            return kept[1]
-        projection = self.world.projection
-        xs = np.array([spot.at[0] for spot in spots])
-        ys = np.array([spot.at[1] for spot in spots])
-        lengths = np.array([math.hypot(*spot.heading) or 1.0 for spot in spots])
-        hx = np.array([spot.heading[0] for spot in spots]) / lengths
-        hy = np.array([spot.heading[1] for spot in spots]) / lengths
-        ax, ay = projection.to_pixels(xs, ys)
-        bx, by = projection.to_pixels(xs + hx * 0.1, ys + hy * 0.1)
-        dx, dy = bx - ax, by - ay
-        way = np.hypot(dx, dy)
-        way[way == 0] = 1.0
-        track = self.world.track
-        rises = np.array([track.rise_at_edge(spot.cell, spot.at) for spot in spots])
-        placed = (xs, ys, ax, ay, dx / way, dy / way, rises)
-        self._placed_for = (spots, placed)
-        return placed
-
-    def _lifts(
-        self, spots: list[SignalSpot], xs: npt.NDArray[np.float64], ys: npt.NDArray[np.float64]
-    ) -> npt.NDArray[np.float64]:
-        """How many art pixels the ground under each signal is lifted: worked out again only when
-        the signals or the ground change."""
-        elevation = self.world.elevation
-        kept = self._lifts_for
-        if (
-            kept is None
-            or kept[0] is not spots
-            or kept[1] is not elevation
-            or kept[2] != elevation.grades
-        ):
-            kept = (spots, elevation, elevation.grades, elevation.lift(xs, ys))
-            self._lifts_for = kept
-        return kept[3]
-
-    def _states(
-        self, railway: Railway
-    ) -> tuple[dict[bool, set[tuple[Cell, Point]]], dict[bool, set[tuple[Cell, Point]]]]:
-        """The signals cleared for a train and those whose block a train is in, by rails and
-        guideways, found once a frame."""
-        frame = imgui.get_frame_count()
-        kept = self._states_for
-        if kept is not None and kept[0] == frame:
-            return kept[1], kept[2]
-        cleared: dict[bool, set[tuple[Cell, Point]]] = {}
-        occupied: dict[bool, set[tuple[Cell, Point]]] = {}
-        for level in (False, True):
-            trains = [t for t in railway.trains if ENGINES[t.engine].maglev == level]
-            cleared[level] = cleared_signals(trains)
-            occupied[level] = occupied_signals(blocks_of(railway.constructions, level), trains)
-        self._states_for = (frame, cleared, occupied)
-        return cleared, occupied
+        # How clear each signal shows, from 0 at danger to 1 clear.
+        self._clear: dict[tuple[bool, Cell, Point], float] = {}
+        self._masts_for: tuple[Blocks, Blocks, _Masts] | None = None
+        # How far the ground under each mast is lifted, for the ground it was worked out on.
+        self._lifts_for: tuple[_Masts, Elevation, int, Floats] | None = None
+        self._sheets: dict[tuple[int, bool], SignalSheet] = {}
+        self._before = BeforeTrains(world)
+        # The masts that show, for the frame they were found on: the far and the near signals are
+        # drawn on the same frame.
+        self._shown_for: tuple[int, list[_Shown]] | None = None
 
     def draw(
         self,
@@ -200,226 +135,322 @@ class SignalLayer:
         near: bool,
     ) -> None:
         """Draws the signals on the far side of their track from the viewer, to show behind the
-        trains drawn next, or with `near` those on the near side, drawn after the trains so they
-        show in front of them."""
-        spots, guided = self._spots(railway.constructions)
-        projection = self.world.projection
+        trains drawn next, with the shadows of all of them, or with `near` those on the near side,
+        drawn after the trains so they show in front of them."""
         scale = camera.pixel_scale or camera.cell_width / PIXEL_CELL_WIDTH
-        per_cell = PIXEL_CELL_WIDTH * scale
-        if not spots or per_cell < LAMPS_FROM:
-            return
-        camera_pixel = projection.to_pixels(camera.center_x, camera.center_y)
+        density = max(1, round(imgui.get_io().display_framebuffer_scale.x))
+        device = max(1, int(scale * density))
+        middle = self.world.projection.to_pixels(camera.center_x, camera.center_y)
         origin = (
-            center[0] - float(camera_pixel[0]) * scale,
-            center[1] - float(camera_pixel[1]) * scale,
+            round(center[0] - float(middle[0]) * scale),
+            round(center[1] - float(middle[1]) * scale),
         )
-        xs, ys, ax, ay, dx, dy, rises = self._placed(spots)
-        side = (SIDE + self._spreads(railway, spots)) * PIXEL_CELL_WIDTH
-        lift = self._lifts(spots, xs, ys) + rises
-        across = np.hypot(dx, dy / TILT)
-        sx = origin[0] + (ax - dy / TILT / across * side) * scale
-        sy = (
-            origin[1]
-            + (ay + dx * TILT / across * side - lift - np.where(guided, GUIDEWAY_LIFT, 0.0)) * scale
-        )
-        size = imgui.get_io().display_size
-        reach = MAST * per_cell * 2
-        shown = (sx > -reach) & (sx < size.x + reach) & (sy > -reach) & (sy < size.y + 2 * reach)
-        shown &= (dx > 0) if near else (dx <= 0)
-        indices = np.flatnonzero(shown)
-        if not indices.size:
+        shown = self._shown(railway, origin, scale, density, again=near)
+        if not shown:
             return
-        hidden = self.world.underground_all(xs[indices].tolist(), ys[indices].tolist())
-        cleared, occupied = self._states(railway)
-        step = min(1.0, imgui.get_io().delta_time / SWING)
-        up = float(np.hypot(*projection.matrix[:, 0])) * HEIGHT_PER_WIDTH * scale
-        masts = per_cell >= MASTS_FROM
-        order = sorted(
-            (float(sy[k]), float(sx[k]), k)
-            for k, under in zip(indices.tolist(), hidden, strict=True)
-            if not under
+        fine, lamps = fine_for(device), device < MASTS_FROM
+        pen = _Pen(draw_list, self._sheet(fine, lamps), device // fine / density)
+        if lamps:
+            for each in shown:
+                if each.mast.near == near:
+                    pen.lamps(*each)
+            return
+        if not near:
+            for each in shown:
+                if each.mast.bracket is None:
+                    pen.shadow(*each)
+        for each in shown:
+            if each.mast.near == near:
+                pen.mast(*each)
+                pen.lamps(*each)
+                box, place = pen.box(each.mast, each.foot), each.mast.place
+                self._before.draw_over(draw_list, box, place, origin, scale, density)
+
+    def _sheet(self, fine: int, lamps: bool) -> SignalSheet:
+        sheet = self._sheets.get((fine, lamps))
+        if sheet is None:
+            glass = art.GLASS * art.ACROSS
+            sheet = self._sheets[fine, lamps] = SignalSheet(fine, glass, lamps)
+        return sheet
+
+    def _shown(
+        self, railway: Railway, origin: tuple[int, int], scale: float, density: int, again: bool
+    ) -> list[_Shown]:
+        """The masts on the screen, each with its foot on a whole pixel: found once a frame, and
+        their arms moved on as they are."""
+        frame = imgui.get_frame_count()
+        if again and self._shown_for is not None and self._shown_for[0] == frame:
+            return self._shown_for[1]
+        masts = self._masts(railway.constructions)
+        shown: list[_Shown] = []
+        if masts.masts:
+            up = masts.y - self._lifts(masts) - masts.rises
+            x = np.round((origin[0] + masts.x * scale) * density) / density
+            y = np.round((origin[1] + up * scale) * density) / density
+            size, room = imgui.get_io().display_size, ROOM * scale
+            on_screen = (x > -room) & (x < size.x + room) & (y > -room) & (y < size.y + room)
+            index = np.flatnonzero(on_screen)
+            if index.size:
+                wanted = self._wanted(railway)
+                step = min(1.0, imgui.get_io().delta_time / SWING)
+                for k in index.tolist():
+                    mast = masts.masts[k]
+                    clear = [self._moved(arm, wanted(arm.key), step) for arm in mast.arms]
+                    shown.append(_Shown(mast, (float(x[k]), float(y[k])), clear))
+        self._shown_for = (frame, shown)
+        return shown
+
+    def _moved(self, arm: _Arm, wanted: float, step: float) -> float:
+        """How clear an arm shows once moved on towards how it should."""
+        clear = self._clear.get(arm.key, wanted)
+        clear += max(-step, min(step, wanted - clear))
+        self._clear[arm.key] = clear
+        return clear
+
+    def _wanted(self, railway: Railway) -> Callable[[tuple[bool, Cell, Point]], float]:
+        """What tells how clear a signal should show: 1 where the way past it is set for a train
+        or no train is in its block, 0 otherwise."""
+        cleared: dict[bool, set[tuple[Cell, Point]]] = {}
+        occupied: dict[bool, set[tuple[Cell, Point]]] = {}
+        for level in (False, True):
+            trains = [t for t in railway.trains if ENGINES[t.engine].maglev == level]
+            cleared[level] = cleared_signals(trains)
+            occupied[level] = occupied_signals(blocks_of(railway.constructions, level), trains)
+
+        def wanted(key: tuple[bool, Cell, Point]) -> float:
+            level, cell, at = key
+            spot = (cell, at)
+            return 1.0 if spot in cleared[level] or spot not in occupied[level] else 0.0
+
+        return wanted
+
+    def _lifts(self, masts: _Masts) -> Floats:
+        """How many art pixels the ground under each mast is lifted: worked out again only when
+        the masts or the ground change."""
+        elevation = self.world.elevation
+        kept = self._lifts_for
+        if (
+            kept is None
+            or kept[0] is not masts
+            or kept[1] is not elevation
+            or kept[2] != elevation.grades
+        ):
+            kept = (masts, elevation, elevation.grades, elevation.lift(*masts.points))
+            self._lifts_for = kept
+        return kept[3]
+
+    def _masts(self, constructions: Constructions) -> _Masts:
+        """The masts of the signals of the rails and of the maglev guideways: put up again only
+        when the signals change."""
+        blocks = blocks_of(constructions), blocks_of(constructions, guided=True)
+        kept = self._masts_for
+        if kept is None or kept[0] is not blocks[0] or kept[1] is not blocks[1]:
+            kept = (*blocks, self._put_up(constructions, *(each.spots for each in blocks)))
+            self._masts_for = kept
+        return kept[2]
+
+    def _put_up(
+        self, constructions: Constructions, rails: list[SignalSpot], guideways: list[SignalSpot]
+    ) -> _Masts:
+        spots = rails + guideways
+        guided = [False] * len(rails) + [True] * len(guideways)
+        if not spots:
+            nothing = np.zeros(0)
+            return _Masts([], np.zeros((2, 0)), nothing, nothing, nothing)
+        at = np.array([spot.at for spot in spots]).T
+        ahead = np.array([spot.heading for spot in spots]).T
+        ahead = ahead / np.maximum(np.hypot(*ahead), 1e-9)
+        right = np.stack([-ahead[1], ahead[0]])
+        rises = np.array([self.world.track.rise_at_edge(spot.cell, spot.at) for spot in spots])
+        rises += np.where(guided, GUIDEWAY_LIFT, 0.0)
+        out = np.array(
+            [
+                _spread(constructions, spot, level)
+                + (OFF_GUIDEWAY if level else OFF_BRIDGE if rise else SIDE)
+                for spot, level, rise in zip(spots, guided, rises.tolist(), strict=True)
+            ]
         )
-        groups: list[tuple[Vec2, bool, list[Arm]]] = []
-        for y, x, k in order:
-            spot, level = spots[k], guided[k]
-            key = (spot.cell, spot.at)
-            wanted = 1.0 if key in cleared[level] or key not in occupied[level] else 0.0
-            clear = self._clear.get((level, *key), wanted)
-            clear += max(-step, min(step, wanted - clear))
-            self._clear[level, *key] = clear
-            lamp = tuple(r + (g - r) * clear for r, g in zip(RED, GREEN, strict=True))
-            if not masts:
-                _glow(draw_list, (x, y - MAST * up * 0.8), max(1.6, GLASS * per_cell), lamp)
-                continue
-            arm = (clear, 1.0 if dy[k] >= 0 else -1.0, lamp)
-            near = next(
-                (
-                    arms
-                    for (gx, gy), kind, arms in groups
-                    if kind == guided[k]
-                    and len(arms) < MOST_ARMS
-                    and math.hypot(gx - x, gy - y) < SHARED * per_cell
-                ),
-                None,
-            )
-            if near is None:
-                groups.append(((x, y), guided[k], [arm]))
+        on_track = at - ahead * np.where(rises > 0, BEFORE_ON_BRACKET, BEFORE)
+        inside = self._underground(on_track + right * out)
+        on_track = np.where(inside, at + ahead * PAST_PORTAL, on_track)
+        points = on_track + right * out
+        hidden = inside & self._underground(points)
+        x, y = self.world.projection.to_pixels(*points)
+        # What stands before the trains passing a signal stands before it too.
+        passed = np.stack(self.world.projection.to_pixels(*on_track)).T.tolist()
+        cells = np.stack(constructions.tile_map.grid.cell_at(*points)).T.tolist()
+        ways = self._ways(at, ahead)
+        order = [k for k in np.lexsort((x, y)).tolist() if not hidden[k]]
+        masts: list[_Mast] = []
+        stand: list[int] = []
+        for k in order:
+            level, way = guided[k], ways[k]
+            arm = _Arm((level, spots[k].cell, spots[k].at), _seen_way(way))
+            bracket = _nearest(way, art.BRACKETS) if rises[k] else None
+            near = _passed_behind(way)
+            for mast, first in zip(masts, stand, strict=True):
+                if (
+                    (mast.guided, mast.near, mast.bracket) == (level, near, bracket)
+                    and len(mast.arms) < art.MOST_ARMS
+                    and math.hypot(x[first] - x[k], (y[first] - y[k]) / TILT)
+                    < SHARED * PIXEL_CELL_WIDTH
+                ):
+                    mast.arms.append(arm)
+                    break
             else:
-                near.append(arm)
-        for foot, kind, arms in groups:
-            (_colour_light if kind else _semaphore)(draw_list, foot, per_cell, up, arms)
+                (row, col), (px, py) = cells[k], passed[k]
+                place = Place((row, col), px, py, float(rises[k]))
+                masts.append(_Mast([arm], level, near, bracket, place))
+                stand.append(k)
+        return _Masts(masts, points[:, stand], x[stand], y[stand], rises[stand])
+
+    def _underground(self, points: Floats) -> Bools:
+        return np.array(self.world.underground_all(*points.tolist()), dtype=bool)
+
+    def _ways(self, at: Floats, ahead: Floats) -> list[float]:
+        """The way from each signal square to its track, in degrees the way the hands of a clock
+        go from the right of the picture."""
+        to_pixels = self.world.projection.to_pixels
+        (ax, ay), (bx, by) = to_pixels(*at), to_pixels(*(at + ahead))
+        headings = np.degrees(np.arctan2((by - ay) / TILT, bx - ax))
+        return ((headings - 90) % 360).tolist()
 
 
-def _semaphore(
-    draw_list: imgui.ImDrawList,
-    foot: Vec2,
-    per_cell: float,
-    up: float,
-    arms: list[Arm],
-) -> None:
-    """One semaphore standing at `foot` on the screen with its arms, the first at the top: each
-    reaching towards the right (1) or the left (-1), risen as clear as it shows from danger to
-    clear, its lamp lit."""
-    x, y = foot
-    line = max(1.0, 0.005 * per_cell)
-    draw_list.add_ellipse_filled(
-        (x + 0.05 * per_cell, y + 0.008 * per_cell),
-        (0.08 * per_cell, 0.022 * per_cell),
-        _u32(SHADOW),
-    )
-    legs = 0.035 * per_cell
-    knee = y - 0.05 * up
-    for spread in (-legs, legs * 0.55, legs):
-        draw_list.add_line((x, knee), (x + spread, y), _u32(OUTLINE), line * 2.4)
-        draw_list.add_line((x, knee), (x + spread, y), _u32(FOOTING), line * 1.3)
-    top = y - MAST * up
-    half = max(0.8, MAST_WIDTH * per_cell / 2)
-    draw_list.add_rect_filled((x - half - line, top), (x + half + line, knee), _u32(OUTLINE))
-    band = (knee - top) / STRIPES
-    for stripe in range(STRIPES):
-        lit, shaded = (SIGNAL_RED, SIGNAL_RED_SHADED) if stripe % 2 else (WHITE, WHITE_SHADED)
-        y0, y1 = top + stripe * band, top + (stripe + 1) * band
-        draw_list.add_rect_filled((x - half, y0), (x, y1), _u32(lit))
-        draw_list.add_rect_filled((x, y0), (x + half, y1), _u32(shaded))
-    finial = max(1.2, 0.012 * per_cell)
-    draw_list.add_circle_filled((x, top - finial * 0.6), finial + line, _u32(OUTLINE))
-    draw_list.add_circle_filled((x, top - finial * 0.6), finial, _u32(WHITE))
-    for index, (clear, towards, lamp) in enumerate(arms):
-        _arm(draw_list, (x, top + band * (0.6 + 1.6 * index)), per_cell, line, clear, towards, lamp)
+# How far off the screen a mast's foot may stand and the mast or its shadow still show on it, in art
+# pixels.
+ROOM = 12.0
 
 
-def _colour_light(
-    draw_list: imgui.ImDrawList,
-    foot: Vec2,
-    per_cell: float,
-    up: float,
-    arms: list[Arm],
-) -> None:
-    """One colour-light signal standing at `foot` on the screen beside a maglev guideway: a
-    slim grey post on a concrete footing with a black head for each signal, the first at the
-    top, each lighting its red lamp over its green one as clear as it shows."""
-    x, y = foot
-    line = max(1.0, 0.005 * per_cell)
-    draw_list.add_ellipse_filled(
-        (x + 0.04 * per_cell, y + 0.006 * per_cell),
-        (0.05 * per_cell, 0.016 * per_cell),
-        _u32(SHADOW),
-    )
-    base = 0.016 * per_cell
-    draw_list.add_rect_filled(
-        (x - base - line, y - 0.03 * up - line), (x + base + line, y + line), _u32(OUTLINE)
-    )
-    draw_list.add_rect_filled((x - base, y - 0.03 * up), (x, y), _u32(CONCRETE))
-    draw_list.add_rect_filled((x, y - 0.03 * up), (x + base, y), _u32(WHITE_SHADED))
-    top = y - MAST * up
-    half = max(0.7, MAST_WIDTH * per_cell * 0.4)
-    draw_list.add_rect_filled(
-        (x - half - line, top), (x + half + line, y - 0.03 * up), _u32(OUTLINE)
-    )
-    draw_list.add_rect_filled((x - half, top), (x, y - 0.03 * up), _u32(POST))
-    draw_list.add_rect_filled((x, top), (x + half, y - 0.03 * up), _u32(POST_SHADED))
-    glass = max(1.1, GLASS * per_cell)
-    width, height = glass * 1.9, glass * 4.6
-    for index, (clear, towards, _lamp) in enumerate(arms):
-        cx = x + towards * (half + width * 0.9)
-        cy = top + height * 0.55 + index * height * 1.15
-        corner = glass * 0.7
-        draw_list.add_rect_filled(
-            (cx - width - line, cy - height / 2 - line),
-            (cx + width + line, cy + height / 2 + line),
-            _u32(OUTLINE),
-            corner,
-        )
-        draw_list.add_rect_filled(
-            (cx - width, cy - height / 2), (cx + width, cy + height / 2), _u32(HEAD), corner
-        )
-        draw_list.add_rect_filled(
-            (cx - width, cy - height / 2),
-            (cx - width * 0.55, cy + height / 2),
-            _u32(HEAD_RIM),
-            corner,
-        )
-        draw_list.add_line((x, cy), (cx - towards * width, cy), _u32(OUTLINE), line * 1.6)
-        for offset, color, lit in ((-1.0, RED, 1.0 - clear), (1.0, GREEN, clear)):
-            centre = (cx, cy + offset * glass * 1.15)
-            draw_list.add_circle_filled(centre, glass, _u32(tuple(c * 0.3 for c in color)))
-            if lit > 0.05:
-                _glow(
-                    draw_list,
-                    centre,
-                    glass * 0.95,
-                    tuple(c * lit + 0.3 * c * (1 - lit) for c in color),
-                )
+def _spread(constructions: Constructions, spot: SignalSpot, guided: bool) -> float:
+    """How far the outer track lies from the middle of the track a signal stands beside, in cells:
+    of the track running over the edge its block begins at, in the cell before it, or past it
+    where that is a station, whose platforms hold its tracks further apart."""
+    grid = constructions.tile_map.grid
+    steps = grid.track_steps()
+    x, y = spot.at
+    row, col = grid.cell_at(x - 0.02 * spot.heading[0], y - 0.02 * spot.heading[1])
+    before = int(row), int(col)
+    station = constructions.station_at(before) is not None
+    for cell in (before, spot.cell):
+        middle = grid.center(*cell)
+        pieces = [
+            guideway_of(piece) if guided else piece
+            for piece in constructions.track_at(cell)
+            if (piece.maglev if guided else piece.rails)
+            and any(math.dist(middle + steps[end] / 2, spot.at) < 1e-3 for end in piece.ends)
+        ]
+        if pieces:
+            return max(track_spread(piece, station) for piece in pieces)
+    return 0.0
 
 
-def _arm(
-    draw_list: imgui.ImDrawList,
-    pivot: Vec2,
-    per_cell: float,
-    line: float,
-    clear: float,
-    towards: float,
-    lamp: tuple[float, float, float],
-) -> None:
-    """A semaphore's arm on its pivot, with its spectacle and lamp."""
-    angle = math.radians(RISE * clear)
-    ax, ay = towards * math.cos(angle), -math.sin(angle)
-    nx, ny = -ay, ax
-    length, thick = ARM * per_cell, max(1.0, ARM_WIDTH * per_cell / 2)
-
-    def bar(start: float, end: float, color: tuple[float, float, float], grow: float) -> None:
-        width = thick + grow
-        a = (pivot[0] + ax * start, pivot[1] + ay * start)
-        b = (pivot[0] + ax * end, pivot[1] + ay * end)
-        draw_list.add_quad_filled(
-            (a[0] + nx * width, a[1] + ny * width),
-            (b[0] + nx * width, b[1] + ny * width),
-            (b[0] - nx * width, b[1] - ny * width),
-            (a[0] - nx * width, a[1] - ny * width),
-            _u32(color),
-        )
-
-    bar(-length * 0.15 - line, length + line, OUTLINE, line)
-    bar(-length * 0.15, length, SIGNAL_RED, 0.0)
-    bar(length * 0.7, length * 0.82, WHITE, 0.0)
-    glass = max(1.1, GLASS * per_cell)
-    spectacle = (pivot[0] - towards * glass * 1.4, pivot[1] + glass * 1.6)
-    draw_list.add_line(pivot, spectacle, _u32(OUTLINE), line * 1.5)
-    for offset, color in ((-1.0, RED), (1.0, GREEN)):
-        centre = (spectacle[0] + offset * towards * glass * 1.1, spectacle[1])
-        draw_list.add_circle_filled(centre, glass + line, _u32(RIM))
-        draw_list.add_circle_filled(centre, glass, _u32(tuple(c * 0.45 for c in color)))
-    lit = (spectacle[0] + (2 * clear - 1) * towards * glass * 1.1, spectacle[1])
-    _glow(draw_list, lit, glass * 1.05, lamp)
+def _apart(one: float, other: float) -> float:
+    """How far apart two ways are, in degrees."""
+    return abs((one - other + 180) % 360 - 180)
 
 
-def _glow(
-    draw_list: imgui.ImDrawList, at: Vec2, radius: float, color: tuple[float, float, float]
-) -> None:
-    """A lit lamp: a soft halo round a bright core."""
-    draw_list.add_circle_filled(at, radius * 3.2, _u32(color, 0.12))
-    draw_list.add_circle_filled(at, radius * 2.0, _u32(color, 0.28))
-    draw_list.add_circle_filled(at, radius, _u32(color))
-    draw_list.add_circle_filled(
-        (at[0] - radius * 0.3, at[1] - radius * 0.3), radius * 0.4, _u32((1.0, 1.0, 1.0), 0.6)
-    )
+def _nearest(way: float, ways: tuple[int, ...]) -> int:
+    return min(ways, key=lambda each: _apart(way, each))
+
+
+def _passed_behind(way: float) -> bool:
+    """Whether trains pass behind a signal whose track lies this way from it, or under its arms
+    where the track runs straight up the picture beside it."""
+    return _apart(way, 270) < 91
+
+
+def _seen_way(way: float) -> int:
+    """The way the arm of a signal reaches whose track lies this way from it: straight over to the
+    track, or where that is straight up or down the picture and the arm would not show, turned to
+    the trains' side and the viewer's."""
+    if _apart(way, 270) < 15:
+        return 210
+    if _apart(way, 90) < 15:
+        return 150
+    return _nearest(way, art.WAYS)
+
+
+class _Pen:
+    """Draws masts and what hangs on them from one sheet of pictures, `pixel` points to each of its
+    pixels."""
+
+    def __init__(self, draw_list: imgui.ImDrawList, sheet: SignalSheet, pixel: float) -> None:
+        self._draw_list = draw_list
+        self._sheet = sheet
+        self._pixel = pixel
+
+    def _put(self, name: str, at: Vec2, colour: int = WHITE) -> None:
+        self._sheet.draw(self._draw_list, name, at, self._pixel, colour)
+
+    def _from(self, at: Vec2, off: Vec2) -> Vec2:
+        """The point `off` from another in art pixels, on a whole pixel of the sheet's."""
+        fine, pixel = self._sheet.fine, self._pixel
+        return at[0] + round(off[0] * fine) * pixel, at[1] + round(off[1] * fine) * pixel
+
+    def box(self, mast: _Mast, foot: Vec2) -> Box:
+        """The box of the screen a mast, its arms, their light and its shadow lie in."""
+        count = len(mast.arms)
+        top = art.board_height(count, 0) if mast.guided else art.arm_height(count, 0)
+        art_pixel = self._sheet.fine * self._pixel
+        metre = art.ACROSS * art_pixel
+        light = art.GLASSES * metre + self._sheet.pictures["red"].right * self._pixel
+        out = max((art.END + art.END_ROUND) * metre, light)
+        x, y = foot
+        shadow = art.shadow_of(top)[0] * art_pixel
+        return x - out, y - top * art.UPWARDS * art_pixel - out, x + shadow + out, y + 2 * metre
+
+    def shadow(self, mast: _Mast, foot: Vec2, clear: list[float]) -> None:
+        """The shadow of a semaphore on the ground, its arms' only where they are big enough to
+        see."""
+        count = len(mast.arms)
+        left = art.faces_left(mast.arms[0].way)
+        self._put(art.shadow_name(art.mast_name(count, left)), foot)
+        if self._sheet.fine < ARMS_CAST_FROM:
+            return
+        lone = art.shadow_of(art.TOP_ARM)
+        for index, (arm, risen) in enumerate(zip(mast.arms, clear, strict=True)):
+            falls = art.shadow_of(art.arm_height(count, index))
+            at = self._from(foot, (falls[0] - lone[0], falls[1] - lone[1]))
+            self._put(art.shadow_name(art.arm_name(arm.way, _step(risen))), at)
+
+    def mast(self, mast: _Mast, foot: Vec2, clear: list[float]) -> None:
+        """A mast with its arms or boards, their lamps dark."""
+        count = len(mast.arms)
+        if mast.bracket is not None:
+            self._put(f"bracket-{mast.bracket}", foot)
+        if mast.guided:
+            self._put(f"post-{count}", foot)
+        else:
+            self._put(art.mast_name(count, art.faces_left(mast.arms[0].way)), foot)
+        for index, (arm, risen) in enumerate(zip(mast.arms, clear, strict=True)):
+            if mast.guided:
+                self._put(f"board-{arm.way}", self._hung(foot, art.board_height(count, index)))
+            else:
+                at = self._hung(foot, art.arm_height(count, index))
+                self._put(art.arm_name(arm.way, _step(risen)), at)
+
+    def lamps(self, mast: _Mast, foot: Vec2, clear: list[float]) -> None:
+        """The light of a mast's lamps, red fading out before green comes in."""
+        count = len(mast.arms)
+        for index, (arm, risen) in enumerate(zip(mast.arms, clear, strict=True)):
+            if mast.guided:
+                at = self._hung(foot, art.board_height(count, index))
+                red, green = art.lamps_at(arm.way)
+            else:
+                at = self._hung(foot, art.arm_height(count, index))
+                red = green = art.lantern_at(arm.way)
+            for name, off, light in (
+                ("red", red, 1 - 2.5 * risen),
+                ("green", green, 2.5 * risen - 1.5),
+            ):
+                if light > 0:
+                    shine = round(255 * min(1.0, light)) << 24 | 0xFFFFFF
+                    self._put(name, self._from(at, off), shine)
+
+    def _hung(self, foot: Vec2, height: float) -> Vec2:
+        return self._from(foot, (0.0, -height * art.UPWARDS))
+
+
+def _step(clear: float) -> int:
+    """Which of the pictures of an arm rising shows how clear it stands."""
+    return round(clear * (art.STEPS - 1))

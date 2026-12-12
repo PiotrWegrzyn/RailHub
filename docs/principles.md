@@ -440,6 +440,13 @@ The ideas every change to the game should follow.
   models of real ones at their size beside the rails: a box of old sleepers filled with gravel, at
   stations from level 3 up bent rails with buffers, and on a maglev guideway a steel frame of its
   own. None stands where trains cross over to a platform beside.
+- A signal stands on the right of its own track, a little before the block it guards, so a train
+  waits beside its own red light. It is a model of a real semaphore, as tall beside a station as a
+  real one: a mast banded red and white under a crown, on a black lattice foot, lower than the
+  smallest station and the truss of a steel bridge. Only its arm and its glasses, which could not be
+  read at their true size, are drawn bigger. The arm rises as its light turns from red to green. It
+  keeps its size beside everything round it at every zoom, and from far off only its lamp shows. On
+  a maglev guideway signals are colour lights on slim posts.
 - Of what is underground, only the entrances are drawn: tunnel portals.
 - The perspective is consistent, as in Railroad Tycoon 2: track lies under the trees and stations
   stand turned along their track. What stands before track, such as a skyscraper, hides it and the

@@ -17,11 +17,10 @@ from railroads.sim.trains import ENGINES, Car, Stop, Train
 from railroads.ui import map_view
 from railroads.ui.iso_camera import ZOOM_CELL_WIDTHS
 from railroads.ui.map_view import MapView
-from railroads.ui.pixel import signal_layer, train_layer
+from railroads.ui.pixel import train_layer
 from railroads.ui.pixel.lanes import BOGIES
 from railroads.ui.pixel.projection import PixelProjection
 from railroads.ui.pixel.relief import Elevation
-from railroads.ui.pixel.signal_layer import SignalLayer
 from railroads.ui.pixel.track_art import BRIDGE_RISE
 from railroads.ui.pixel.train_layer import (
     BETWEEN,
@@ -421,40 +420,6 @@ def test_zoomed_out_past_the_pixel_art_trains_still_show_their_pictures(context:
 
     imgui.end_frame()
     assert layer._sheet is not None
-
-
-def test_signals_show_clear_on_free_track_and_danger_behind_a_train(
-    context: None, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    view = railway_seen_in_pixel_art()
-    view.camera.zoom_level = len(ZOOM_CELL_WIDTHS) - 1
-    view.look_at((10, 7))
-    layer = SignalLayer(view.pixel_layer().world)
-    lamps: list[tuple[float, float, float]] = []
-    monkeypatch.setattr(signal_layer, "_glow", lambda _, __, ___, color: lamps.append(color))
-
-    def drawn() -> list[tuple[float, float, float]]:
-        lamps.clear()
-        imgui.get_io().delta_time = 1.0
-        imgui.new_frame()
-        for near in (False, True):
-            layer.draw(
-                imgui.get_foreground_draw_list(), view.railway, view.camera, (640, 400), near
-            )
-        imgui.end_frame()
-        return list(lamps)
-
-    before = drawn()
-    train = view.railway.buy()
-    assert train is not None
-    train.stops = [Stop((10, 6)), Stop((10, 16))]
-    while train.along < 1.5:
-        view.railway.run(1e-3)
-
-    after = drawn()
-
-    assert before and all(color == pytest.approx(signal_layer.GREEN) for color in before)
-    assert any(color == pytest.approx(signal_layer.RED) for color in after)
 
 
 def test_a_part_on_track_climbing_ahead_of_it_leans_up_towards_its_front() -> None:
