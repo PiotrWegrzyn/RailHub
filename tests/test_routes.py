@@ -3,6 +3,7 @@ import pytest
 
 from builders import flat_map
 from railroads.sim.constructions import (
+    CELL_SPACE,
     Building,
     BuildingKind,
     Constructions,
@@ -10,15 +11,25 @@ from railroads.sim.constructions import (
     Track,
     TrackWidth,
 )
+from railroads.sim.finance import TRACK_PRICE, TRACK_WIDTH_FACTORS, WIRES_PRICE
 from railroads.sim.grids import Cell, Grid, HexGrid, SquareGrid
 from railroads.sim.growth import Growth
 from railroads.sim.ladders import GrowthRule
 from railroads.sim.railway import Railway
-from railroads.sim.routes import Route, build_station, lay_route, plan_route, route_price
+from railroads.sim.routes import (
+    Route,
+    add_platform,
+    build_station,
+    lay_route,
+    plan_route,
+    route_price,
+)
 from railroads.sim.tilemap import Relief, Terrain, TileMap
 from railroads.sim.track_rules import TrackBed
 
 NO_TRADE = GrowthRule(trades=False)
+DOUBLE = TRACK_WIDTH_FACTORS[TrackWidth.DOUBLE]
+QUADRUPLE = TRACK_WIDTH_FACTORS[TrackWidth.QUADRUPLE]
 
 
 def make_map(
@@ -65,13 +76,14 @@ def test_a_route_over_open_land_runs_cell_to_cell_and_can_all_be_laid() -> None:
     growth = Growth(constructions, NO_TRADE)
 
     route = plan_route(constructions, (6, 2), (6, 12))
-
     assert route is not None
-    assert route.cells[0] == (6, 2) and route.cells[-1] == (6, 12)
-    assert len(route.pieces) == len(route.cells)
-    assert all(constructions.why_not(piece) is None for piece in route.pieces)
+    refused = [piece for piece in route.pieces if constructions.why_not(piece) is not None]
     lay_route(growth, route)
     laid = [built for built in constructions if isinstance(built, Track)]
+
+    assert route.cells[0] == (6, 2) and route.cells[-1] == (6, 12)
+    assert len(route.pieces) == len(route.cells)
+    assert refused == []
     assert len(laid) == len(route.pieces)
 
 
@@ -84,6 +96,22 @@ def test_rivers_are_bridged_and_mountains_tunnelled() -> None:
     beds = {piece.bed for piece in route.pieces}
     assert {TrackBed.BRIDGE, TrackBed.TUNNEL} <= beds
     assert all(constructions.why_not(piece) is None for piece in route.pieces)
+
+
+def test_track_from_a_station_by_a_river_is_laid_whole_not_through_a_corner_over_water() -> None:
+    grid = HexGrid(rows=12, cols=20, km_per_cell=2.0)
+    terrain = np.full(grid.shape, Terrain.LAND, dtype=np.uint8)
+    terrain[5, 3:5] = Terrain.RIVER
+    constructions = Constructions(flat_map(grid=grid, terrain=terrain))
+    growth = Growth(constructions, NO_TRADE)
+    build_station(growth, (4, 4))
+    build_station(growth, (8, 4))
+    route = plan_route(constructions, (4, 4), (8, 4))
+    assert route is not None
+
+    lay_route(growth, route)
+
+    assert all(piece in constructions.at(piece.cell) for piece in route.pieces)
 
 
 def test_track_keeps_to_empty_land_when_it_can() -> None:
@@ -109,7 +137,7 @@ def test_track_goes_round_a_farm_rather_than_moving_it() -> None:
     assert (6, 8) not in route.cells
 
 
-def test_laying_track_moves_buildings_aside_or_pulls_down_the_lowest() -> None:
+def test_room_for_a_merged_works_pulls_down_the_lowest_building_and_moves_none() -> None:
     tile_map = make_map()
     constructions = Constructions(tile_map)
     for _ in range(5):
@@ -124,11 +152,42 @@ def test_laying_track_moves_buildings_aside_or_pulls_down_the_lowest() -> None:
         1 for b in constructions if isinstance(b, Building) and b.kind == BuildingKind.HOUSE
     )
     assert constructions.space_left((6, 5)) == 1
-    assert houses_here == 4 and houses == 5
-    assert len(changed) == 2
+    assert houses_here == 4 and houses == 4
+    assert changed == {(6, 5)}
 
 
-def test_with_nowhere_to_move_the_lowest_building_comes_down() -> None:
+def test_moving_aside_spills_the_lowest_building_to_a_cell_nearby() -> None:
+    tile_map = make_map()
+    constructions = Constructions(tile_map)
+    for _ in range(5):
+        constructions.build(Building((6, 5), BuildingKind.HOUSE))
+    constructions.build(Building((6, 5), BuildingKind.FLATS))
+    growth = Growth(constructions, NO_TRADE)
+
+    changed = growth.room.move_aside((6, 5), 1)
+
+    houses_here = sum(1 for b in constructions.at((6, 5)) if b.kind == BuildingKind.HOUSE)
+    (spilled,) = changed - {(6, 5)}
+    assert constructions.space_left((6, 5)) == 1
+    assert houses_here == 4
+    assert growth.count(BuildingKind.HOUSE).sum() == 5
+    assert growth.count(BuildingKind.HOUSE)[spilled] == 1
+
+
+def test_moving_aside_carries_the_players_shares_with_the_building() -> None:
+    constructions = Constructions(make_map())
+    constructions.build(Building((6, 5), BuildingKind.FARM))
+    growth = Growth(constructions, NO_TRADE)
+    growth.owners.own((6, 5), BuildingKind.FARM, 300)
+
+    changed = growth.room.move_aside((6, 5), CELL_SPACE)
+
+    (spilled,) = changed - {(6, 5)}
+    assert growth.owners.shares(BuildingKind.FARM)[spilled] == 300
+    assert growth.owners.shares(BuildingKind.FARM)[6, 5] == 0
+
+
+def test_room_for_a_merged_works_with_nowhere_free_pulls_the_lowest_building_down() -> None:
     tile_map = make_map()
     constructions = Constructions(tile_map)
     for _ in range(5):
@@ -146,7 +205,9 @@ def test_with_nowhere_to_move_the_lowest_building_comes_down() -> None:
     assert growth.count(BuildingKind.HOUSE).sum() == 0
 
 
-def test_a_station_clears_its_cell_and_track_joins_it_without_entering() -> None:
+def test_a_station_moves_aside_what_stands_in_its_cell_and_track_joins_it_without_entering() -> (
+    None
+):
     constructions = Constructions(make_map())
     for _ in range(3):
         constructions.build(Building((6, 12), BuildingKind.HOUSE))
@@ -157,19 +218,17 @@ def test_a_station_clears_its_cell_and_track_joins_it_without_entering() -> None
 
     assert constructions.station_at((6, 12)) is not None
     assert growth.count(BuildingKind.HOUSE).sum() == 3
+    assert growth.count(BuildingKind.HOUSE)[6, 12] == 0
     assert route is not None
     assert all(piece.cell != (6, 12) for piece in route.pieces)
 
 
-def test_no_route_into_the_sea() -> None:
-    tile_map = make_map()
-    terrain = tile_map.terrain.copy()
-    constructions = Constructions(tile_map)
+def test_no_route_from_a_cell_to_itself() -> None:
+    constructions = Constructions(make_map())
 
     route = plan_route(constructions, (6, 2), (6, 2))
 
     assert route is None
-    assert (terrain == tile_map.terrain).all()
 
 
 def test_track_runs_straight_through_corners_where_edges_would_zigzag() -> None:
@@ -262,11 +321,11 @@ def test_a_junction_cell_holds_the_line_and_a_branch_that_shares_one_end_with_it
     line = laid(constructions, (6, 2), (6, 10))
 
     laid(constructions, (6, 5), (2, 8))
-
     junctions = [cell for cell in line.cells if len(constructions.track_at(cell)) == 2]
-    assert len(junctions) == 1
     through, branch = constructions.track_at(junctions[0])
     shared = set(through.ends) & set(branch.ends)
+
+    assert len(junctions) == 1
     assert len(shared) == 1
     assert constructions.tile_map.grid.track_turn(*branch.ends) <= 60 + 1e-6
 
@@ -282,7 +341,7 @@ def test_track_laid_on_from_a_dead_end_turns_it_instead_of_leaving_a_stub() -> N
 
     assert constructions.track_at((6, 6)) == (Track((6, 6), (6, 10)),)
     assert len(dead_ends(constructions)) == 2
-    assert price == pytest.approx(300 * (len(route.pieces) - 1))
+    assert price == pytest.approx(TRACK_PRICE * (len(route.pieces) - 1))
 
 
 def test_track_ending_on_a_line_joins_it_so_trains_run_onto_it() -> None:
@@ -303,10 +362,10 @@ def test_track_crossing_a_line_crosses_it_in_one_cell() -> None:
     line = laid(constructions, (6, 2), (6, 10))
 
     laid(constructions, (2, 6), (10, 6))
-
     crossings = [cell for cell in line.cells if len(constructions.track_at(cell)) == 2]
-    assert len(crossings) == 1
     first, second = constructions.track_at(crossings[0])
+
+    assert len(crossings) == 1
     assert not set(first.ends) & set(second.ends)
     assert len(dead_ends(constructions)) == 4
 
@@ -314,10 +373,11 @@ def test_track_crossing_a_line_crosses_it_in_one_cell() -> None:
 @pytest.mark.parametrize(
     ("width", "electric", "per_cell"),
     [
-        (TrackWidth.SINGLE, False, 300),
-        (TrackWidth.DOUBLE, False, 540),
-        (TrackWidth.SINGLE, True, 750),
-        (TrackWidth.DOUBLE, True, 1350),
+        (TrackWidth.SINGLE, False, TRACK_PRICE),
+        (TrackWidth.DOUBLE, False, DOUBLE * TRACK_PRICE),
+        (TrackWidth.SINGLE, True, TRACK_PRICE + WIRES_PRICE),
+        (TrackWidth.DOUBLE, True, DOUBLE * (TRACK_PRICE + WIRES_PRICE)),
+        (TrackWidth.QUADRUPLE, False, QUADRUPLE * TRACK_PRICE),
     ],
 )
 def test_double_and_electric_track_cost_more_a_cell(
@@ -344,9 +404,10 @@ def test_electric_track_is_electrified_once_laid() -> None:
 @pytest.mark.parametrize(
     ("width", "electric", "per_cell"),
     [
-        (TrackWidth.DOUBLE, False, 240),
-        (TrackWidth.SINGLE, True, 450),
-        (TrackWidth.DOUBLE, True, 1050),
+        (TrackWidth.DOUBLE, False, (DOUBLE - 1) * TRACK_PRICE),
+        (TrackWidth.SINGLE, True, WIRES_PRICE),
+        (TrackWidth.DOUBLE, True, DOUBLE * (TRACK_PRICE + WIRES_PRICE) - TRACK_PRICE),
+        (TrackWidth.QUADRUPLE, False, (QUADRUPLE - 1) * TRACK_PRICE),
     ],
 )
 def test_laying_along_a_line_widens_or_electrifies_it_without_new_track(
@@ -384,10 +445,12 @@ def test_a_station_built_on_a_line_takes_the_place_of_its_track_and_keeps_it_joi
     assert Railway(constructions).route((6, 2), (6, 14)) is not None
 
 
-def test_track_from_the_side_comes_round_into_a_station_by_one_of_its_ends() -> None:
+def test_track_from_the_side_comes_round_into_a_joined_station_by_one_of_its_ends() -> None:
     constructions = Constructions(make_map())
     growth = Growth(constructions, NO_TRADE)
     build_station(growth, (6, 10), (3, 9))
+    build_station(growth, (2, 10))
+    laid(constructions, (2, 10), (6, 10))
 
     route = plan_route(constructions, (6, 2), (6, 10))
 
@@ -398,10 +461,68 @@ def test_track_from_the_side_comes_round_into_a_station_by_one_of_its_ends() -> 
     assert any(cell == (6, 10) and entry in (3, 9) for cell, entry in into)
 
 
-def test_track_leaves_a_station_straight_out_of_one_of_its_ends() -> None:
+def test_track_into_the_side_of_a_station_no_track_joins_turns_the_station() -> None:
+    constructions = Constructions(make_map())
+    growth = Growth(constructions, NO_TRADE)
+    build_station(growth, (6, 10), (3, 9))
+    route = plan_route(constructions, (6, 2), (6, 10))
+    assert route is not None
+
+    lay_route(growth, route)
+
+    assert constructions.station_ends((6, 10)) == (0, 6)
+    assert dead_ends(constructions) == [((6, 2), 6)]
+
+
+def test_track_into_the_side_of_a_platform_no_track_joins_turns_the_platform() -> None:
+    constructions = Constructions(make_map())
+    growth = Growth(constructions, NO_TRADE)
+    build_station(growth, (8, 10), (3, 9))
+    add_platform(growth, (8, 10), (8, 12), (3, 9))
+    route = plan_route(constructions, (8, 18), (8, 12))
+    assert route is not None
+
+    lay_route(growth, route)
+
+    assert constructions.station_ends((8, 12)) == (0, 6)
+    assert constructions.main_station((8, 12)) == (8, 10)
+
+
+def test_track_ending_against_the_side_of_a_station_no_track_joins_turns_it_to_join() -> None:
+    constructions = Constructions(make_map())
+    growth = Growth(constructions, NO_TRADE)
+    build_station(growth, (6, 8))
+    build_station(growth, (10, 10))
+    route = plan_route(constructions, (10, 10), (7, 8))
+    assert route is not None
+
+    lay_route(growth, route)
+
+    assert constructions.station_ends((6, 8)) == (2, 8)
+    assert Railway(constructions).route((10, 10), (6, 8)) is not None
+
+
+def test_track_ending_against_the_side_of_a_joined_station_runs_on_into_an_end() -> None:
+    constructions = Constructions(make_map())
+    growth = Growth(constructions, NO_TRADE)
+    build_station(growth, (6, 8))
+    build_station(growth, (6, 2))
+    build_station(growth, (10, 10))
+    laid(constructions, (6, 2), (6, 8))
+
+    laid(constructions, (10, 10), (7, 8))
+
+    assert constructions.station_ends((6, 8)) == (0, 6)
+    assert dead_ends(constructions) == []
+    assert Railway(constructions).route((10, 10), (6, 8)) is not None
+
+
+def test_track_leaves_a_joined_station_straight_out_of_one_of_its_ends() -> None:
     constructions = Constructions(make_map())
     growth = Growth(constructions, NO_TRADE)
     build_station(growth, (6, 4), (3, 9))
+    build_station(growth, (2, 4))
+    laid(constructions, (2, 4), (6, 4))
 
     route = plan_route(constructions, (6, 4), (6, 14))
 

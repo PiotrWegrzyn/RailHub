@@ -3,110 +3,189 @@ buildings as dots on top; close up, it is pixel art (see railroads.ui.pixel). Th
 compass and the minimap go over both."""
 
 import math
+import time
+from collections.abc import Sequence
 from dataclasses import dataclass
-from functools import cache
+from enum import Enum
 
 import numpy as np
+import numpy.typing as npt
 from imgui_bundle import hello_imgui, imgui
+from imgui_bundle import icons_fontawesome_4 as fa
 
 from railroads import maps
+from railroads.kept import Kept, KeptFor
 from railroads.mapgen.world import WorldLand
 from railroads.sim.constructions import (
+    BuildingKind,
     Constructions,
     Station,
 )
 from railroads.sim.game import Game
 from railroads.sim.geo import Coord
-from railroads.sim.grids import Cell, GridKind
+from railroads.sim.goods import Good
+from railroads.sim.grids import Cell
 from railroads.sim.growth import Growth
+from railroads.sim.ladder_types import Ladder
+from railroads.sim.lots import Lots
 from railroads.sim.railway import Railway
+from railroads.sim.station_trade import StationPreview
 from railroads.sim.steps import Steps, finish
-from railroads.sim.tilemap import Terrain, TileMap
+from railroads.sim.tilemap import TileMap
+from railroads.sim.year_caches import boards_changed
+from railroads.ui import kit
 from railroads.ui.build_menu import (
+    STATION_EDGE,
     BuildMenu,
     Tool,
     draw_station_reach,
     draw_track,
-    draw_trains,
+    station_reach_fills,
 )
-from railroads.ui.building_spots import BuildingSpots
+from railroads.ui.building_spots import BuildingSpots, cell_spots
 from railroads.ui.buildings import draw_building_dots
-from railroads.ui.ground import GroundLayout, GroundPictures, Pixels, cell_colors
-from railroads.ui.hex_details import draw_hex_details, recently_described
-from railroads.ui.iso_camera import IsoCamera, Vec2
+from railroads.ui.goods_search import draw_cell_good, draw_goods_legend
+from railroads.ui.ground_picture import GroundLayout, GroundPictures, Pixels, cell_colors
+from railroads.ui.growth_window import GrowthWindow, draw_cell_odds, draw_legend
+from railroads.ui.hex_details import draw_hex_details, draw_shares
+from railroads.ui.hex_rows import HexDetails, details_title, recently_described
+from railroads.ui.iso_camera import LOOKS, PIXEL_CELL_WIDTH, ZOOM_CELL_WIDTHS, IsoCamera, Vec2
+from railroads.ui.land_offers import Board, Box, LandOffers, PlacePicture
 from railroads.ui.map_input import MapInput
 from railroads.ui.map_overlays import (
+    CONSUMER_WASH,
+    MOODS_LEGEND,
+    MOODS_TITLE,
     SELECTED_COLOR,
+    TOWNS_NOTE,
+    TOWNS_TITLE,
+    cell_moods,
+    consumers_in_reach,
     draw_compass,
     draw_found,
     draw_found_on_overview,
     draw_grid_lines,
+    draw_hand_out,
     draw_hovered_buildings,
+    draw_moods,
     draw_outline,
+    draw_owned_markers,
+    draw_starving,
     draw_station_names,
     draw_status,
+    draw_supply_goods,
+    draw_supply_lines,
+    hand_out_reach,
+    mood_tint,
     status_text,
+    tint_colours,
+    town_cells,
     visible_area,
 )
 from railroads.ui.map_tools import MapTools
-from railroads.ui.minimap import Minimap, MinimapLayout, view_corners
-from railroads.ui.pixel.ground import GLOW, glow_strength
-from railroads.ui.pixel.ground_shader import (
-    GroundShader,
-    cell_info,
-    free_textures,
-    screen_of,
-    view_of,
-)
+from railroads.ui.minimap import FRAME_PAD, Minimap, MinimapLayout, view_corners
+from railroads.ui.ornate import keep_in_front
+from railroads.ui.palette import WALNUT
+from railroads.ui.pixel.dots_shader import DotShader, dot_vertices, icon_looks
+from railroads.ui.pixel.engine_pictures import EnginePictures
+from railroads.ui.pixel.far_relief import FarRelief, far_relief
+from railroads.ui.pixel.far_shader import FarShader, cell_kinds
+from railroads.ui.pixel.ground_shader import GroundShader, TintLayer
 from railroads.ui.pixel.layer import PixelLayer
 from railroads.ui.pixel.relief import Elevation
-from railroads.ui.pixel.sheet import SpriteSheet
+from railroads.ui.pixel.road_surfaces import Streets
+from railroads.ui.pixel.scenery import buildings_drawn, owned_tops
+from railroads.ui.pixel.shaded_ground import ShadedGround
+from railroads.ui.pixel.sheet import map_sheets
+from railroads.ui.pixel.signal_layer import SignalLayer
+from railroads.ui.pixel.supply_line_shader import SupplyLineShader
+from railroads.ui.pixel.track_ends import RISE
 from railroads.ui.pixel.track_preview import TrackPreview
-from railroads.ui.pixel.train_layer import TrainLayer, engine_picture
+from railroads.ui.pixel.train_layer import TrainLayer
 from railroads.ui.pixel.world import PixelWorld
+from railroads.ui.port_window import PortWindow
 from railroads.ui.route_map import soften, soften_steps
 from railroads.ui.search import BuildingSearch
-from railroads.ui.station_window import StationWindow
+from railroads.ui.sound import SOUND, heard_on_screen, play
+from railroads.ui.spotlight import pulsing_brass, spot
+from railroads.ui.station_preview import draw_station_preview
+from railroads.ui.station_window import StationWindow, draw_station_card
 from railroads.ui.summaries_panel import SummariesPanel
-from railroads.ui.theme import BRASS, SIDE_WINDOW_POS, rgba_u32
+from railroads.ui.supply_lines import End, SupplyLine, line_width, supply_lines
+from railroads.ui.theme import (
+    BRASS,
+    DOT,
+    OVERLAY_FLAGS,
+    SIDE_WINDOW_POS,
+    legend,
+    rgba_u32,
+    toggle_button,
+)
+from railroads.ui.wires_lens import WIRES_HELP, WIRES_LEGEND, WIRES_TITLE, draw_wires, wires_of
 
+# How many frames pass between asking for the pictures of engines to be drawn ahead.
+PICTURES_EVERY = 10
 BACKGROUND_COLOR = (0.08, 0.09, 0.11, 1.0)
-DETAILS_SIZE = (680.0, 340.0)
+# How long the mouse rests on a station, in seconds, before its card shows.
+STATION_CARD_DELAY = 1.0
+DETAILS_SIZE = (660.0, 420.0)
+SHARES_SIZE = (400.0, 400.0)
 # Stepping to a building found zooms in at least this far, so it can be seen.
-VISIT_ZOOM = 4
+VISIT_ZOOM = ZOOM_CELL_WIDTHS.index(2 * PIXEL_CELL_WIDTH)
+# How much of the map's width cells shown together (show) may take, the rest left to windows,
+# and the furthest out it zooms for them, where lots and towns can still be told apart.
+SHOWN_SHARE = 0.5
+SHOWN_ZOOM_MOST = ZOOM_CELL_WIDTHS.index(PIXEL_CELL_WIDTH // 2)
 # Slopes are lit from the top-left of the screen.
 LIGHT_ON_SCREEN = (-1.0, -1.0)
 # Population points a cell needs to show as a town on the minimap.
 MINIMAP_TOWN_POINTS = 12
+# How far above the minimap, or the map's corner without one, the lens buttons sit.
+LENS_GAP = 8.0
+# How thick the outline is round a cell the tutorial wants clicked.
+SPOT_WIDTH = 4.0
+# How much of what lies under them the lines to the places a building trades with hide, and how high
+# they end on a building, as a share of how high it rises over the spot it stands on.
+LINES_OPACITY = 0.7
+LINES_END = 0.7
+
+
+# How loud sounds on the map are with it zoomed all the way out, against all the way in.
+QUIETEST_ZOOMED_OUT = 0.25
 
 
 @dataclass(frozen=True)
-class GridLook:
-    """How a grid sits on screen. Squares are diamonds with north at the top-left, like RT2;
-    hexagons have north up."""
+class TrainHeard:
+    """What a train was doing as the map last listened: whether it was on its way, how many
+    stops it had reached and what its cars held."""
 
-    angle_deg: float
-    cell_units: float
-    # Cell widths in pixels from which the grid shows: first baked into the ground picture, while
-    # there are too many cells to outline one by one, then as sharp lines drawn on top.
-    baked_lines_from: int | None
-    drawn_lines_from: int
+    moving: bool
+    arrivals: int
+    load: float
 
 
-LOOKS: dict[GridKind, GridLook] = {
-    "square": GridLook(-45.0, math.sqrt(2), baked_lines_from=None, drawn_lines_from=16),
-    "hex": GridLook(0.0, 1.0, baked_lines_from=8, drawn_lines_from=24),
-}
+class Lens(Enum):
+    """What the map can be tinted by: how satisfied buildings are, which town they are in, or
+    the chance of a kind of building coming up (railroads.ui.growth_window), where a good is made
+    and wanted (railroads.ui.goods_search), or where track has overhead wires
+    (railroads.ui.wires_lens)."""
+
+    SATISFACTION = "satisfaction"
+    TOWNS = "towns"
+    GROWTH = "growth"
+    GOODS = "goods"
+    WIRES = "wires"
 
 
-@cache
-def _sprite_sheet() -> SpriteSheet:
-    return SpriteSheet.load()
-
-
-@cache
-def _fine_sprite_sheet() -> SpriteSheet:
-    return SpriteSheet.load_fine()
+def _whole_pixels(top_left: Vec2, bottom_right: Vec2) -> Box:
+    """The box of the screen between these corners, in points, grown to whole device pixels."""
+    density = imgui.get_io().display_framebuffer_scale.x
+    return (
+        math.floor(top_left[0] * density) / density,
+        math.floor(top_left[1] * density) / density,
+        math.ceil(bottom_right[0] * density) / density,
+        math.ceil(bottom_right[1] * density) / density,
+    )
 
 
 class OnGround:
@@ -136,7 +215,10 @@ class MapView:
         self.minimap = Minimap(
             tile_map, maps.world_land() if world is None else world, self._town_cells()
         )
-        self._spots = BuildingSpots.of(self.constructions)
+        self._spots_kept: BuildingSpots | None = None
+        # What is left of showing what the last month changed (show_month).
+        self._showing: Steps[None] | None = None
+        self._tops_kept: tuple[tuple[int, int], list[tuple[float, float, float]]] | None = None
         self._look = LOOKS[tile_map.grid.kind]
         width, height = tile_map.grid.size()
         self.camera = IsoCamera(
@@ -149,9 +231,9 @@ class MapView:
         self._pictures: GroundPictures | None = None
         self._pixels: PixelLayer | None = None
         self._trains: TrainLayer | None = None
-        # Each engine's picture for the buy screen, by engine and how many times it is blown up:
-        # its texture and its size in art pixels.
-        self._engine_pictures: dict[tuple[str, int], tuple[hello_imgui.TextureGpu, Vec2]] = {}
+        self._signals: SignalLayer | None = None
+        # The engines' pictures for the trains window and the buy screen.
+        self._engine_pictures = EnginePictures(self._train_layer)
         self._preview: TrackPreview | None = None
         self._textures: dict[bool, hello_imgui.TextureGpu] = {}
         # Which of those the frame drawn last showed, the ones a month paints again in its colours.
@@ -164,20 +246,50 @@ class MapView:
         self._soft: tuple[int, Pixels] | None = None
         self._softening: Steps[tuple[int, Pixels]] | None = None
         self._soft_texture: tuple[int, hello_imgui.TextureGpu] | None = None
-        # The ground shader for the pixel map, once tried (railroads.ui.pixel.ground_shader), and
-        # how many times the cells' colours have changed, so it takes them up again.
-        self._shader: GroundShader | None = None
-        self._shader_tried = False
+        # The pixel map's ground as the graphics card draws it (railroads.ui.pixel.shaded_ground),
+        # and how many times the cells' colours have changed, so it takes them up again.
+        self._shaded: ShadedGround | None = None
         self._colors_version = 0
+        # The shader drawing the building dots zoomed out, once tried.
+        self._dots: DotShader | None = None
+        self._dots_tried = False
+        # The shader drawing the zoomed-out ground as a board of cells, once tried, and the hills
+        # and mountains standing on it.
+        self._far: FarShader | None = None
+        self._far_tried = False
+        self._far_relief: list[FarRelief] | None = None
+        # The board of the land for sale round the map, with the picture of that land it shows.
+        self._land_board: tuple[PlacePicture, FarShader] | None = None
         self.hovered: Cell | None = None
         # The art pixel last looked up under the mouse and the ground point showing there, as the
         # mouse often rests while frames go on.
         self._under: tuple[tuple[float, float], tuple[float, float]] | None = None
         # The cell whose details are open, picked by clicking without dragging.
         self.selected: Cell | None = None
+        # The buildings that take what the selected cell makes.
+        self._consumers: Kept[tuple[Cell, ...]] = Kept()
+        # The lines to the places the building looked at trades with, the shader drawing them, once
+        # tried, and for how many seconds their glints have run, as they do while time passes.
+        self._supply_lines: Kept[list[SupplyLine]] = Kept()
+        self._lines: SupplyLineShader | None = None
+        self._lines_tried = False
+        self._glinted = 0.0
+        self._time_passes = False
+        # The cells Shift tints by how satisfied their buildings are, their packed colours, and
+        # those where a kind of building gets nothing.
+        self._moods: Kept[tuple[npt.NDArray[np.intp], list[int], npt.NDArray[np.intp]]] = Kept()
+        # The lens turned on above the minimap, if any, and the town tints.
+        self.lens: Lens | None = None
+        self._towns: Kept[tuple[npt.NDArray[np.intp], list[int]]] = Kept()
+        # The top of the minimap on screen, which the lens buttons sit above.
+        self._minimap_top: float | None = None
+        # The left and right of the map the lens buttons sit over, if one is shown.
+        self._minimap_span: tuple[float, float] | None = None
         self.build = BuildMenu()
-        # What came of the last Buy pressed in the hex details.
+        # What came of the last Buy or Sell pressed in the shares window, and the kind of building
+        # in the selected cell whose shares it shows, if open.
         self._bought = ""
+        self.shares_of: tuple[Cell, BuildingKind] | None = None
         # The station levels the map shows, to redraw stations raised since.
         self._shown_levels: dict[Cell, int] = dict(self.railway.levels)
         # What the build tools do with clicks, and the mouse and keys (railroads.ui.map_tools,
@@ -185,9 +297,29 @@ class MapView:
         self.tools = MapTools(self)
         self.input = MapInput(self)
         self._map_rect: tuple[Vec2, Vec2] = ((0.0, 0.0), (0.0, 0.0))
+        # What a station built in the cell under the mouse would reach, and what each station
+        # standing reaches.
+        self._station_previewed: Kept[StationPreview] = Kept()
+        self._built_previewed: KeptFor[Cell, StationPreview] = KeptFor()
+        # The station the mouse rests on, and since when, in imgui's seconds.
+        self._resting: tuple[Cell, float] | None = None
         self.summaries = SummariesPanel()
         self.station_window = StationWindow()
+        self.port_window = PortWindow()
         self.search = BuildingSearch()
+        # The growth window and the kind the growth lens shows (railroads.ui.growth_window).
+        self.growth_window = GrowthWindow()
+        # The top of the lens buttons on screen, which the growth lens's legend sits above.
+        self._lenses_top: float | None = None
+        # The land around the map the player can buy (railroads.ui.land_offers).
+        self.land = LandOffers()
+        # The cells the tutorial wants clicked, marked on the map (railroads.ui.spotlight).
+        self.spotlit: list[Cell] = []
+        # Whether a window as big as the screen, such as the supply and demand boards, covers
+        # the map, which then shows no status strip in the gap above it.
+        self.covered = False
+        # What each train was doing when the map last listened to it (_hear_trains).
+        self._heard_trains: dict[str, TrainHeard] = {}
 
     @property
     def tile_map(self) -> TileMap:
@@ -219,24 +351,56 @@ class MapView:
         self._draw_map()
         self._draw_details()
         self.build.maglev_open = self.railway.maglev_open
+        self.build.electric_open = self.railway.electric_open
+        self.build.quadruple_open = self.railway.quadruple_open
+        self.build.bridges_open = self.railway.bridges_open
         self.build.draw(*self._map_rect)
+        self._draw_lenses()
         self.build.trains.draw(
             self.railway,
             self.growth.station_trade.supplies,
             self._ground_picture,
-            self._engine_picture,
+            self._engine_pictures.get,
         )
-        self.build.stations.draw(self.railway, self.look_at, self.open_station)
+        self.build.stations.draw(self.railway, self.visit, self.open_station)
         self.station_window.draw(
             self.railway,
-            self.look_at,
+            self.visit,
             self.growth.station_trade.measure_demand,
             self.tools.start_moving,
-            self.growth.station_trade.supplies,
+            self._built_station_preview,
             self.tools.start_adding_platform,
+            self.tools.start_adding_facility,
+            self.buildings_changed,
+            self.show_trains_at,
         )
+        self.port_window.draw(self.growth, self.visit, self.open_shares)
         self.summaries.draw(*self._map_rect, self.look_at, self.railway.name_of)
-        self.search.draw(self.growth, self.visit, self._view_center)
+        self.search.draw(self.growth, self.visit, self._view_center, self._good_picked)
+        self.growth_window.draw(self.growth, self.visit, self._growth_picked)
+        self._draw_growth_legend()
+        self._draw_goods_legend()
+        self._draw_moods_legend()
+        self._draw_towns_legend()
+        self._draw_wires_legend()
+        self.land.confirm(self.game.lots, self.game.finances)
+
+    def _owned_tops(self) -> list[tuple[float, float, float]]:
+        """Where the gold dollar hangs over each building the player controls
+        (scenery.owned_tops), worked out again only once the shares or the buildings change."""
+        owners = self.growth.owners
+        key = (owners.version, self.constructions.version)
+        if self._tops_kept is None or self._tops_kept[0] != key:
+            self._tops_kept = (key, owned_tops(self.constructions, owners, map_sheets()[0]))
+        return self._tops_kept[1]
+
+    @property
+    def _spots(self) -> BuildingSpots:
+        """Where every building stands (BuildingSpots), worked out the first time it is wanted,
+        which a game loading does on a step of its own (prepare_steps)."""
+        if self._spots_kept is None:
+            self._spots_kept = BuildingSpots.of(self.constructions)
+        return self._spots_kept
 
     def _view_center(self) -> Vec2:
         return self.camera.center_x, self.camera.center_y
@@ -245,6 +409,26 @@ class MapView:
         """Takes the view to a cell, close enough to see what stands there."""
         self.camera.zoom_level = max(self.camera.zoom_level, VISIT_ZOOM)
         self.look_at(cell)
+
+    def show(self, cells: Sequence[Cell]) -> None:
+        """Takes the view to the middle of some cells, as close as VISIT_ZOOM while they all fit
+        in SHOWN_SHARE of the map's width, which windows on the right leave free, and never
+        further out than SHOWN_ZOOM_MOST."""
+        points = [self.tile_map.grid.center(*cell) for cell in cells]
+        xs, ys = [float(x) for x, _ in points], [float(y) for _, y in points]
+        self.camera.center_x, self.camera.center_y = (
+            (min(xs) + max(xs)) / 2,
+            (min(ys) + max(ys)) / 2,
+        )
+        units = max(max(xs) - min(xs), max(ys) - min(ys), 1.0) / self.camera.cell_units
+        (left, _), (right, _) = self._map_rect
+        room = (right - left) * SHOWN_SHARE or float(ZOOM_CELL_WIDTHS[VISIT_ZOOM])
+        fitting = [
+            level
+            for level in range(SHOWN_ZOOM_MOST, VISIT_ZOOM + 1)
+            if units * ZOOM_CELL_WIDTHS[level] <= room
+        ]
+        self.camera.zoom_level = fitting[-1] if fitting else SHOWN_ZOOM_MOST
 
     def visit_biggest_town(self) -> None:
         """Takes the view to the cell with the most people around it, and of those to the one with
@@ -261,60 +445,277 @@ class MapView:
             self.search.open = True
             self.search.refresh(self.growth)
 
+    def toggle_growth(self) -> None:
+        self.growth_window.open = not self.growth_window.open
+
+    def _growth_picked(self) -> None:
+        """Turns the growth lens on for the kind just picked in the growth window."""
+        self.lens = Lens.GROWTH
+
+    def shows_growth(self) -> bool:
+        """Whether the growth or the goods lens is on, which right-clicks pick cells for."""
+        return self.lens in (Lens.GROWTH, Lens.GOODS)
+
+    def _good_picked(self) -> None:
+        """Turns the goods lens on for the good just picked in the search window."""
+        self.lens = Lens.GOODS
+
+    def _goods_lens(self) -> Good | None:
+        """The good the goods lens shows, if it is on with one picked."""
+        return self.search.goods.good if self.lens == Lens.GOODS else None
+
+    def _draw_goods_legend(self) -> None:
+        """The goods lens's scales over the map, above the lens buttons."""
+        good = self._goods_lens()
+        tints = self.search.goods.tints(self.growth)
+        if good is None or tints is None or self._lenses_top is None:
+            return
+        self._begin_legend()
+        draw_goods_legend(good, tints, self.search.goods.gaps)
+        imgui.end()
+
+    def _begin_legend(self) -> None:
+        """Begins a lens's legend window over the map, above the lens buttons."""
+        _, (right, _) = self._map_rect
+        imgui.set_next_window_pos(
+            (right - LENS_GAP, (self._lenses_top or 0.0) - LENS_GAP),
+            imgui.Cond_.always.value,
+            (1.0, 1.0),
+        )
+        imgui.push_style_color(imgui.Col_.window_bg, imgui.ImVec4(*WALNUT))
+        imgui.begin("##lenslegend", flags=OVERLAY_FLAGS | imgui.WindowFlags_.no_move.value)
+        imgui.pop_style_color()
+        kit.draw_wood()
+
+    def _draw_moods_legend(self) -> None:
+        """What the satisfaction lens's colours mean, over the map above the lens buttons."""
+        if not self._showing_moods() or self.covered or self._lenses_top is None:
+            return
+        self._begin_legend()
+        imgui.text(MOODS_TITLE)
+        legend(MOODS_LEGEND[:-1])
+        legend(MOODS_LEGEND[-1:])
+        imgui.end()
+
+    def _draw_towns_legend(self) -> None:
+        """What the towns lens's colours mean, over the map above the lens buttons."""
+        if self.lens != Lens.TOWNS or self.covered or self._lenses_top is None:
+            return
+        self._begin_legend()
+        imgui.text(TOWNS_TITLE)
+        imgui.text_disabled(TOWNS_NOTE)
+        imgui.end()
+
+    def _draw_wires_legend(self) -> None:
+        """What the wires lens's colours mean, over the map above the lens buttons."""
+        if self.lens != Lens.WIRES or self.covered or self._lenses_top is None:
+            return
+        self._begin_legend()
+        imgui.text(WIRES_TITLE)
+        kit.help_mark(WIRES_HELP)
+        legend(WIRES_LEGEND)
+        gaps = len(wires_of(self.constructions).gaps)
+        if gaps:
+            imgui.text_disabled(f"Wires stop in {gaps:,} place{'s' if gaps > 1 else ''}")
+        imgui.end()
+
+    def _growth_lens(self) -> Ladder | None:
+        """The kind of building the growth lens shows, if it is on with one picked."""
+        return self.growth_window.ladder if self.lens == Lens.GROWTH else None
+
+    def _draw_growth_legend(self) -> None:
+        """The growth lens's scale over the map, above the lens buttons."""
+        ladder = self._growth_lens()
+        if ladder is None or self._lenses_top is None:
+            return
+        self._begin_legend()
+        draw_legend(ladder, self.growth_window.odds.tints(self.growth, ladder))
+        imgui.end()
+
+    def close_windows(self) -> None:
+        """Closes the windows over the map: trains, stations, a station's, a cell's details and
+        its shares, a month's summary, the search and the growth window."""
+        self.growth_window.open = False
+        self.build.trains.open = self.build.trains.buy.open = False
+        self.build.stations.open = False
+        self.station_window.station = None
+        self.port_window.cell = None
+        self.selected = None
+        self.shares_of = None
+        self._bought = ""
+        self.summaries.open = None
+        if self.search.open:
+            self.search.close()
+
+    def show_trains_at(self, station: Cell) -> None:
+        """Opens the trains window on the list of the trains calling at a station, putting the
+        tool away as opening it does, and closes the station window standing in front of it."""
+        if not self.build.trains.open:
+            self.build.toggle_trains()
+        self.build.trains.show_calling_at(station)
+        self.station_window.station = None
+
     def open_station(self, station: Cell) -> None:
         """Opens a station's details in place of any cell's."""
         self.station_window.station = station
         self.selected = None
+
+    def open_cell(self, cell: Cell) -> None:
+        """Opens what a left click on a cell with no station shows: a port's window, or the
+        cell's details."""
+        if self.growth.ports.kind_at(cell) is not None and not self.shows_growth():
+            self.port_window.cell = cell
+            self.selected = None
+        else:
+            self.selected = cell
+            self.port_window.cell = None
+        self.station_window.station = None
+
+    def open_shares(self, cell: Cell, kind: BuildingKind) -> None:
+        """Opens a cell's details with the shares window of a kind of building there."""
+        self.selected = cell
+        self.shares_of = (cell, kind)
+        self._bought = ""
 
     def look_at(self, cell: Cell) -> None:
         """Centres the view on a cell."""
         x, y = self.tile_map.grid.center(*cell)
         self.camera.center_x, self.camera.center_y = float(x), float(y)
 
+    @property
+    def map_rect(self) -> tuple[Vec2, Vec2]:
+        """The map's top left and bottom right corners on the screen, as last drawn."""
+        return self._map_rect
+
     def time_passed(self, months: float) -> None:
         """Moves the trains on by this much of a month."""
+        self._time_passes = months > 0
         self.game.time_passed(months)
+
+    def trains_roll(self, months: float) -> None:
+        """Moves the trains under way on while a month goes on (Game.trains_roll)."""
+        self._time_passes = months > 0
+        self.game.trains_roll(months)
 
     def _draw_details(self) -> None:
         if self.selected is None:
             return
         imgui.set_next_window_pos(SIDE_WINDOW_POS, imgui.Cond_.first_use_ever.value)
-        imgui.set_next_window_size(DETAILS_SIZE, imgui.Cond_.first_use_ever.value)
-        expanded, still_open = imgui.begin("Hex details", True)
+        imgui.set_next_window_size_constraints((DETAILS_SIZE[0], 0), (DETAILS_SIZE[0], 1e6))
+        cell = self.selected
+        details = recently_described(self.growth, cell, self._satisfaction)
+        flags = imgui.WindowFlags_.always_auto_resize.value
+        expanded, still_open = kit.begin_window(
+            f"{details_title(details)}###details",
+            fa.ICON_FA_MAP_MARKER,
+            flags,
+            subtitle=f"{details.title}{DOT}{details.land}",
+            buttons=[(fa.ICON_FA_CROSSHAIRS, "Look at it on the map", lambda: self.visit(cell))],
+        )
+        keep_in_front()
         if expanded:
-            details = recently_described(self.growth, self.selected, self._satisfaction)
-            bought = draw_hex_details(details)
-            if bought is not None:
-                self._bought = (
-                    self.growth.owners.buy(self.selected, bought) or f"You own a {bought.value}"
-                )
-            if self._bought:
-                imgui.text_disabled(self._bought)
-        imgui.end()
+            pressed = draw_hex_details(details)
+            if pressed is not None:
+                self.shares_of = (cell, pressed)
+                self._bought = ""
+            if (good := self._goods_lens()) is not None:
+                draw_cell_good(self.growth, good, cell)
+            draw_cell_odds(self.growth, self.growth_window.odds, cell, self._growth_lens())
+        beside = kit.window_rect()
+        kit.end_window()
         if not still_open:
             self.selected = None
+            self.shares_of = None
+            self._bought = ""
+            return
+        if expanded:
+            self._draw_shares(details, beside)
+
+    def _draw_shares(self, details: HexDetails, beside: tuple[imgui.ImVec2, imgui.ImVec2]) -> None:
+        """The shares of the kind of building in the selected cell whose Shares button was
+        pressed, in a drawer sliding out of the details' side."""
+        cell = self.selected
+        if self.shares_of is None or self.shares_of[0] != cell:
+            self.shares_of = None
+            return
+        row = next((r for r in details.buildings if r.kind == self.shares_of[1]), None)
+        if cell is None or row is None or row.kind is None:
+            self.shares_of = None
+            return
+        count = f"{row.owned:,} of {row.total:,}"
+        shown, still_open = kit.begin_drawer("Shares", "shares", count, beside, SHARES_SIZE[0])
+        keep_in_front()
+        try:
+            if shown:
+                kind = row.kind
+
+                def reserve(on: bool) -> None:
+                    self._bought = self.growth.owners.reserve(cell, kind, on) or ""
+
+                pressed = draw_shares(row, f"{cell[0]}, {cell[1]}", reserve)
+                if pressed is not None:
+                    owners = self.growth.owners
+                    kind = row.kind
+                    buying, lot = pressed
+                    trade = owners.buy if buying else owners.sell
+                    said = trade(cell, kind, lot)
+                    held = int(owners.shares(kind)[cell])
+                    self._bought = said or f"You own {held:,} shares of the {kind.value}s here"
+                if self._bought:
+                    imgui.text_disabled(self._bought)
+        finally:
+            kit.end_drawer()
+        if not still_open:
+            self.shares_of = None
             self._bought = ""
 
     def month_passed(self, rng: np.random.Generator, date: str = "") -> None:
         """Lets a month of the game pass and shows what changed."""
         finish(self.month_steps(rng, date))
+        self.show_month()
 
     def month_steps(self, rng: np.random.Generator, date: str = "") -> Steps[None]:
-        """month_passed in a few steps, which the app spreads over frames so no frame stalls on
-        the whole month; nothing may change the game between them."""
+        """Lets a month of the game pass in a few steps, which the app spreads over frames so no
+        frame stalls on the whole month; nothing may change the game between them. What it
+        changed is left for show_month, which the trains needn't wait for."""
+        if self._showing is not None:
+            yield from self._showing
+            self._shown()
         month = yield from self.game.month_steps(rng, date)
-        yield
-        changed = month.changed
         if month.summary is not None:
             self.summaries.add(month.summary)
-        satisfaction = self.growth.satisfaction()
-        moods_changed = not np.array_equal(satisfaction, self._satisfaction)
-        self._satisfaction = satisfaction
-        if moods_changed or self.growth.forests_changed:
+        for headline in month.headlines:
+            self.summaries.add(headline)
+        self._satisfaction = self.growth.satisfaction()
+        self._showing = self._month_shown(month.changed)
+        self.constructions.before_change = self.show_month
+
+    @property
+    def showing_month(self) -> bool:
+        """Whether some of what the last month changed is still to be shown."""
+        return self._showing is not None
+
+    def show_month(self, seconds: float = math.inf) -> None:
+        """Shows more of what the last month changed, for about this long. Trains may run and
+        time pass before it is all shown; anything built or pulled down has it all shown first."""
+        until = time.perf_counter() + seconds
+        while self._showing is not None:
+            try:
+                next(self._showing)
+            except StopIteration:
+                self._shown()
+            if time.perf_counter() >= until:
+                return
+
+    def _shown(self) -> None:
+        self._showing = None
+        self.constructions.before_change = None
+
+    def _month_shown(self, changed: set[Cell]) -> Steps[None]:
+        """Shows what a month changed, in steps."""
+        if self.growth.forests_changed:
             self._ground_version += 1
             self._colors_version += 1
-            if self._pixels is not None:
-                self._pixels.refresh(self._pixels.world.satisfaction_changed(satisfaction))
             # The ground pictures the last frame showed are painted again in the new colours in
             # steps of their own, the old ones showing until then, rather than all on one frame.
             # The others are dropped, to be painted when they next show.
@@ -324,22 +725,39 @@ class MapView:
                 yield
                 self._textures.pop(with_lines, None)
                 self._ground_texture(with_lines)
-        if not changed:
+        streets = Streets.of(self.growth.year)
+        resurfaced = self._pixels is not None and self._pixels.world.ground.streets != streets
+        if self._pixels is not None:
+            self._pixels.world.ground.streets = streets
+        self._hear_growth(changed)
+        if not changed and not resurfaced:
             return
         yield
-        self._spots = BuildingSpots.of(self.constructions)
+        self._spots_kept = BuildingSpots.of(self.constructions)
+        yield
         self.minimap.show_towns(self._town_cells())
         if self.search.open:
             self.search.refresh(self.growth)
         if self._pixels is not None:
             yield
-            chunks = self._pixels.world.buildings_changed(changed)
+            chunks = yield from self._pixels.world.buildings_changed_steps(changed)
             # Copies of the world painting elsewhere hear of the change on a frame of its own;
             # asking for the changed chunks on this one would add that to it.
             yield
             self._pixels.catch_up()
             self._pixels.refresh(chunks)
             self._colors_version += 1
+
+    def _hear_growth(self, changed: set[Cell]) -> None:
+        """A soft tock for a building that came up or merged on screen this month."""
+        if not SOUND.on:
+            return
+        grid, constructions = self.tile_map.grid, self.constructions
+        for cell in changed:
+            at = grid.center(*cell)
+            if constructions.buildings_at(cell) and SOUND.heard_at((float(at[0]), float(at[1]))):
+                play("grow", at=(float(at[0]), float(at[1])))
+                return
 
     def _town_cells(self) -> list[Cell]:
         """Cells big enough to show as towns on the minimap."""
@@ -409,16 +827,8 @@ class MapView:
         return self._textures[with_lines]
 
     def _ground_colors(self) -> Pixels:
-        """Every cell's colour on the ground picture, tinted towards GLOW on land that is served."""
-        colors = cell_colors(self.tile_map)
-        strength = glow_strength(self._satisfaction).ravel()
-        land = (self.tile_map.terrain == Terrain.LAND).ravel()
-        glowing = np.flatnonzero(land & (strength > 0))
-        share = strength[glowing, None]
-        flat = colors.reshape(-1, 4)
-        tinted = flat[glowing, :3] * (1 - share) + np.array(GLOW) * share
-        flat[glowing, :3] = tinted.astype(np.uint8)
-        return colors
+        """Every cell's colour on the ground picture."""
+        return cell_colors(self.tile_map)
 
     def _draw_map(self) -> None:
         origin = imgui.get_cursor_screen_pos()
@@ -439,40 +849,88 @@ class MapView:
             if shown or world_shown
             else None
         )
+        under = None if minimap is None else minimap.overview or minimap.world
+        self._minimap_top = None if under is None else under.top
+        self._minimap_span = None if under is None else (under.left, under.right)
         self.input.handle_mouse(center, minimap)
+        self._listen(center, top_left, bottom_right)
 
         draw_list = imgui.get_window_draw_list()
         draw_list.push_clip_rect(top_left, bottom_right, True)
         draw_list.add_rect_filled(top_left, bottom_right, rgba_u32(BACKGROUND_COLOR))
         if self.camera.pixel_scale:
-            shaded = self._draw_shaded_ground(draw_list, center, top_left, bottom_right)
+            ground = self._shaded_ground()
+            shaded = ground.draw(
+                draw_list, self.camera, center, top_left, bottom_right, self._colors_version
+            )
             if not shaded:
                 self._draw_ground(draw_list, center, self._ground_texture(False))
-            layer = self._pixel_layer()
+            layer = self.pixel_layer()
             layer.over_ground = shaded
-            layer.blow_up = self._shader.blow_up if shaded and self._shader is not None else None
+            layer.stand = ground.stand.stand if shaded and ground.stand is not None else None
+            layer.unpack = None if ground.stand is None else ground.stand.unpack
             ready = layer.draw(
                 draw_list, self.camera, center, (top_left, bottom_right), ground_below=shaded
             )
             if not ready:
                 # Keeps frames coming while chunks are drawn, so they show without input.
                 hello_imgui.request_refresh()
+            elif imgui.get_frame_count() % PICTURES_EVERY == 0:
+                self._picture_engines()
         else:
             self._draw_smooth_map(draw_list, center, top_left, bottom_right)
+        lots = self.game.lots
+        if lots is not None:
+            world = self.minimap.world_texture()
+            cash = self.game.finances.cash
+            board = self._board_for_sale(center, top_left, bottom_right, lots)
+            self.land.draw(draw_list, self.camera, center, self.tile_map, lots, world, cash, board)
         if self.camera.pixel_scale:
+            signals = self._signal_layer()
+            signals.draw(draw_list, self.railway, self.camera, center, near=False)
+            pixels = self.pixel_layer()
             if self.railway.trains:
-                self._train_layer().draw(draw_list, self.railway, self.camera, center)
+                over = pixels.draw_near_sides, pixels.draw_again
+                self._train_layer().draw(draw_list, self.railway, self.camera, center, *over)
+            else:
+                pixels.draw_near_sides(draw_list)
+            signals.draw(draw_list, self.railway, self.camera, center, near=True)
         else:
             draw_track(draw_list, self.constructions, self.camera, center)
-            draw_trains(draw_list, self.railway, self.camera, center)
-        if self.build.preview is not None:
-            if self.camera.pixel_scale:
-                self._track_preview().draw(draw_list, self.build.preview, self.camera, center)
-            else:
-                draw_track(
-                    draw_list, self.constructions, self.camera, center, self.build.preview.pieces
-                )
+            if self.railway.trains:
+                self._train_layer().draw(draw_list, self.railway, self.camera, center)
         marks = self._marks_camera()
+        tints = (
+            self._mood_tints()
+            if self._showing_moods()
+            else self._town_tints()
+            if self.lens == Lens.TOWNS
+            else self._goods_tints()
+            if self.lens == Lens.GOODS
+            else self._growth_tints()
+        )
+        starving = self._starving_cells() if self._showing_moods() else None
+        shaded = tints is not None and self._draw_shaded_tints(
+            draw_list, center, top_left, bottom_right, *tints, starving
+        )
+        if tints is not None and not shaded:
+            draw_moods(
+                draw_list, marks, self.tile_map.grid, center, (top_left, bottom_right), *tints
+            )
+        if self.lens == Lens.WIRES and not self._showing_moods():
+            art = self.pixel_layer().world.track if self.camera.pixel_scale else None
+            draw_wires(
+                draw_list,
+                self.constructions,
+                self.camera,
+                art,
+                center,
+                (top_left, bottom_right),
+            )
+        if starving is not None and not shaded:
+            draw_starving(
+                draw_list, marks, self.tile_map.grid, center, (top_left, bottom_right), starving
+            )
         if self.build.track_from is not None:
             draw_outline(
                 draw_list,
@@ -487,15 +945,9 @@ class MapView:
             hovered_station = self.constructions.main_station(self.hovered)
             if self.build.tool == Tool.STATION or hovered_station is not None:
                 stations = self.railway.stations() if self.build.tool == Tool.STATION else []
-                draw_station_reach(
-                    draw_list,
-                    self.tile_map.grid,
-                    self.hovered if hovered_station is None else hovered_station,
-                    stations,
-                    marks,
-                    center,
-                    self.railway.reach,
-                    self.constructions.platforms,
+                station = self.hovered if hovered_station is None else hovered_station
+                self._draw_reach(
+                    draw_list, marks, center, top_left, bottom_right, station, stations
                 )
         opened = self.station_window.station
         if (
@@ -509,25 +961,41 @@ class MapView:
             )
             and self.build.tool != Tool.STATION
         ):
-            draw_station_reach(
-                draw_list,
-                self.tile_map.grid,
-                opened,
-                [],
-                marks,
-                center,
-                self.railway.reach,
-                self.constructions.platforms,
-            )
+            self._draw_reach(draw_list, marks, center, top_left, bottom_right, opened, [])
+        if self.build.preview is not None:
+            if self.camera.pixel_scale:
+                self._track_preview().draw(draw_list, self.build.preview, self.camera, center)
+            else:
+                draw_track(
+                    draw_list, self.constructions, self.camera, center, self.build.preview.pieces
+                )
+            if self.hovered is not None and self.build.placing_track:
+                draw_outline(draw_list, marks, self.tile_map.grid, center, self.hovered)
         if self.selected is not None:
+            consumers = self._consumers_of(self.selected)
+            if consumers:
+                reach = hand_out_reach(self.constructions, self.selected, self.growth.year)
+                washed = self._wash_consumers(draw_list, center, top_left, bottom_right, consumers)
+                filled = () if washed else consumers
+                draw_hand_out(
+                    draw_list, marks, self.tile_map.grid, center, self.selected, filled, reach
+                )
             draw_outline(
                 draw_list, marks, self.tile_map.grid, center, self.selected, SELECTED_COLOR
             )
+        self._draw_supply_lines(draw_list, center, top_left, bottom_right)
         for cell in self.summaries.outlined():
             draw_outline(draw_list, marks, self.tile_map.grid, center, cell, BRASS)
+        for cell in self.spotlit:
+            draw_outline(
+                draw_list, marks, self.tile_map.grid, center, cell, pulsing_brass(), SPOT_WIDTH
+            )
+        if self.spotlit:
+            hello_imgui.request_refresh()
         draw_found(
             draw_list, marks, self.tile_map.grid, self.search, center, top_left, bottom_right
         )
+        draw_owned_markers(draw_list, marks, self._owned_tops(), center, (top_left, bottom_right))
         draw_station_names(draw_list, marks, self.tile_map.grid, self.railway, center)
         draw_compass(draw_list, self.camera, (bottom_right[0] - 36, top_left[1] + 36))
         self._draw_status(draw_list, top_left, bottom_right)
@@ -539,6 +1007,38 @@ class MapView:
             draw_found_on_overview(draw_list, self.tile_map.grid, self.search, minimap)
         draw_list.pop_clip_rect()
 
+    def _listen(self, center: Vec2, top_left: Vec2, bottom_right: Vec2) -> None:
+        """Has sounds with a place heard from the part of the map on screen, quieter the further
+        out it is zoomed, and the trains heard setting off and paid."""
+        if not SOUND.on:
+            return
+        camera = self._marks_camera()
+        zoom = self.camera.zoom_level
+        loudness = max(QUIETEST_ZOOMED_OUT, (zoom + 1) / len(ZOOM_CELL_WIDTHS))
+
+        def to_screen(x: float, y: float) -> tuple[float, float]:
+            sx, sy = camera.to_screen(x, y, center)
+            return float(sx), float(sy)
+
+        SOUND.hear_from(heard_on_screen(to_screen, top_left, bottom_right, loudness))
+        self._hear_trains()
+
+    def _hear_trains(self) -> None:
+        """A whistle for a train setting off, and coins for one paid where it stopped."""
+        heard: dict[str, TrainHeard] = {}
+        for train in self.railway.trains:
+            now = TrainHeard(bool(train.path), train.arrivals, sum(c.load for c in train.cars))
+            before = self._heard_trains.get(train.name)
+            heard[train.name] = now
+            if before is None:
+                continue
+            arrived = now.arrivals != before.arrivals
+            if arrived and now.load < before.load and train.came_by[0]:
+                play("clink", at=train.came_by[0][-1])
+            if now.moving and (arrived or not before.moving) and not train.shed:
+                play("whistle", at=train.path[0])
+        self._heard_trains = heard
+
     def _draw_smooth_map(
         self, draw_list: imgui.ImDrawList, center: Vec2, top_left: Vec2, bottom_right: Vec2
     ) -> None:
@@ -546,33 +1046,307 @@ class MapView:
         drawn_lines = cell_width >= self._look.drawn_lines_from
         baked_from = self._look.baked_lines_from
         baked_lines = not drawn_lines and baked_from is not None and cell_width >= baked_from
-        self._draw_ground(draw_list, center, self._ground_texture(baked_lines))
+        if not self._draw_board(draw_list, center, top_left, bottom_right):
+            self._draw_ground(draw_list, center, self._ground_texture(baked_lines))
         if drawn_lines:
             visible = visible_area(self.camera, center, top_left, bottom_right)
             draw_grid_lines(draw_list, self.camera, self.tile_map.grid, center, visible)
-        draw_building_dots(draw_list, self.camera, center, (top_left, bottom_right), self._spots)
+        if not self._draw_shaded_dots(draw_list, center, top_left, bottom_right):
+            clip = (top_left, bottom_right)
+            draw_building_dots(draw_list, self.camera, center, clip, self._spots)
+
+    def _draw_board(
+        self, draw_list: imgui.ImDrawList, center: Vec2, top_left: Vec2, bottom_right: Vec2
+    ) -> bool:
+        """Draws the ground as a board of cells with the graphics card, if it can here, into a
+        texture laid on whole device pixels; returns whether it did."""
+        shader = self._far_shader()
+        if shader is None:
+            return False
+        if shader.cells_version != self._ground_version:
+            kinds = cell_kinds(self.tile_map)
+            shader.set_cells(self._ground_colors(), kinds, self._ground_version)
+        box = _whole_pixels(top_left, bottom_right)
+        draw_list.add_image(self._board_texture(shader, center, box), box[:2], box[2:])
+        return True
+
+    def _board_texture(
+        self, shader: FarShader, center: Vec2, box: Box, origin: Vec2 = (0.0, 0.0)
+    ) -> imgui.ImTextureRef:
+        """The picture of a board of cells over a box of the screen, the corner of the board's
+        plane lying at `origin` on the map."""
+        size, density, to_screen = self._laid_over(box, center, origin)
+        light = self.camera.map_direction(*LIGHT_ON_SCREEN)
+        return imgui.ImTextureRef(shader.draw(size, to_screen, density, light))
+
+    def _laid_over(
+        self, box: Box, center: Vec2, origin: Vec2 = (0.0, 0.0)
+    ) -> tuple[tuple[int, int], float, tuple[float, float, float, float, float, float]]:
+        """How a texture over a box of the screen shows the map: its size in device pixels, how
+        many of them there are to a point, and where a point as far from `origin` on the map lies
+        in the box, as the shaders take it (FarShader.draw)."""
+        density = imgui.get_io().display_framebuffer_scale.x
+        size = round((box[2] - box[0]) * density), round((box[3] - box[1]) * density)
+        x, y = origin
+        e, f = self.camera.to_screen(x, y, center)
+        a, c = self.camera.to_screen(x + 1.0, y, center)
+        b, d = self.camera.to_screen(x, y + 1.0, center)
+        return size, density, (a - e, b - e, c - f, d - f, e - box[0], f - box[1])
+
+    def _board_for_sale(
+        self, center: Vec2, top_left: Vec2, bottom_right: Vec2, lots: Lots
+    ) -> Board | None:
+        """The land for sale as a board of cells like the zoomed-out map's own, where the place
+        it lies on is known and the graphics card can draw it."""
+        place, shader = self.land.place, self._far_shader()
+        if place is None or shader is None:
+            return None
+        box = _whole_pixels(top_left, bottom_right)
+
+        def drawn() -> imgui.ImTextureRef:
+            if self._land_board is None or self._land_board[0] is not place:
+                board = shader.another(place.relief)
+                board.set_cells(place.pixels, place.kinds, 0)
+                self._land_board = place, board
+            return self._board_texture(self._land_board[1], center, box, place.origin(lots))
+
+        return Board(box, drawn)
+
+    def _draw_shaded_dots(
+        self, draw_list: imgui.ImDrawList, center: Vec2, top_left: Vec2, bottom_right: Vec2
+    ) -> bool:
+        """Draws the building dots with the graphics card, if it can here, into a texture laid
+        on whole device pixels; returns whether it did."""
+        shader = self._dot_shader()
+        if shader is None:
+            return False
+        spots = self._spots
+        if shader.dots_version is not spots:
+            radii, colours = icon_looks(list(spots.kinds))
+            shader.set_dots(dot_vertices(spots.x, spots.y, radii, colours), spots)
+        box = _whole_pixels(top_left, bottom_right)
+        size, density, to_screen = self._laid_over(box, center)
+        unit = self.camera.cell_width / self.camera.cell_units
+        texture = shader.draw(size, density, to_screen, unit)
+        draw_list.add_image(imgui.ImTextureRef(texture), box[:2], box[2:])
+        return True
+
+    def _consumers_of(self, cell: Cell) -> tuple[Cell, ...]:
+        """consumers_in_reach of the cell, found again only once its buildings, the year or the
+        boards changed: the hex details are drawn every frame."""
+        key = (cell, self.constructions.version, self.growth.year, boards_changed())
+        return self._consumers.get(
+            key, lambda: consumers_in_reach(self.constructions, cell, self.growth.year)
+        )
+
+    def _draw_supply_lines(
+        self, draw_list: imgui.ImDrawList, center: Vec2, top_left: Vec2, bottom_right: Vec2
+    ) -> None:
+        """Draws the lines between the building whose window is open and the places it traded with
+        last month (supply_lines), with the graphics card if it can here, and what went along
+        each."""
+        cell = self.port_window.cell if self.selected is None else self.selected
+        if cell is None:
+            return
+        camera = self.camera
+        close = camera.pixel_scale > 0
+        key = (cell, close, self.growth.last_trade, self.constructions.version)
+        lines = self._supply_lines.get(
+            key, lambda: supply_lines(self.growth, cell, self._line_ends)
+        )
+        if not lines:
+            return
+        unit = camera.cell_width / camera.cell_units
+        shader = self._line_shader()
+        if shader is None:
+            draw_supply_lines(draw_list, camera, center, lines, LINES_OPACITY)
+        else:
+            if shader.version is not lines:
+                shader.set_lines(lines, lines)
+            if self._time_passes:
+                self._time_passes = False
+                self._glinted += imgui.get_io().delta_time
+                hello_imgui.request_refresh()
+            box = _whole_pixels(top_left, bottom_right)
+            size, density, to_screen = self._laid_over(box, center)
+            wide = line_width(camera.cell_width)
+            texture = shader.draw(size, density, to_screen, unit, wide, self._glinted)
+            tint = rgba_u32((1.0, 1.0, 1.0, LINES_OPACITY))
+            draw_list.add_image(
+                imgui.ImTextureRef(texture), box[:2], box[2:], (0.0, 0.0), (1.0, 1.0), tint
+            )
+        draw_supply_goods(draw_list, camera, center, (top_left, bottom_right), lines)
+
+    def _line_ends(self, cell: Cell) -> list[tuple[BuildingKind | None, End]]:
+        """Where a supply line may end in a cell (railroads.ui.supply_lines.Ends): close up on the
+        buildings' roofs, and on the zoomed-out board where their badges lie."""
+        x, y = (float(at) for at in self.tile_map.grid.center(*cell))
+        if not self.camera.pixel_scale:
+            spots = zip(*cell_spots(self.constructions, cell)[:3], strict=True)
+            return [(kind, (bx, by, 0.0)) for bx, by, kind in spots] or [(None, (x, y, 0.0))]
+        pixels = PIXEL_CELL_WIDTH / self.camera.cell_units * RISE
+        ground = self.pixel_layer().world.elevation.lift_at(x, y)
+        sheet = map_sheets()[0]
+        return [
+            (kind, (bx, by, (ground + LINES_END * sheet.over_anchor(picture)) / pixels))
+            for kind, bx, by, picture in buildings_drawn(self.constructions, cell, sheet)
+        ] or [(None, (x, y, ground / pixels))]
+
+    def _draw_lenses(self) -> None:
+        """Buttons over the bottom-right corner of the map, above the minimap, that turn a lens
+        on or off: one at a time."""
+        _, (right, bottom) = self._map_rect
+        top = self._minimap_top if self._minimap_top is not None else bottom
+        flags = OVERLAY_FLAGS | imgui.WindowFlags_.no_move.value
+        if self._minimap_span is None:
+            imgui.set_next_window_pos(
+                (right - LENS_GAP, top - LENS_GAP), imgui.Cond_.always.value, (1.0, 1.0)
+            )
+        else:
+            left, edge = self._minimap_span
+            imgui.set_next_window_pos(
+                (edge + FRAME_PAD, top - FRAME_PAD - LENS_GAP),
+                imgui.Cond_.always.value,
+                (1.0, 1.0),
+            )
+            height = imgui.get_frame_height() + 2 * imgui.get_style().window_padding.y
+            imgui.set_next_window_size((edge - left + 2 * FRAME_PAD, height))
+            flags &= ~imgui.WindowFlags_.always_auto_resize.value
+        imgui.push_style_color(imgui.Col_.window_bg, imgui.ImVec4(*WALNUT))
+        imgui.push_style_color(imgui.Col_.border, imgui.ImVec4(0, 0, 0, 0))
+        imgui.begin("##lenses", flags=flags)
+        imgui.pop_style_color(2)
+        self._lenses_top = imgui.get_window_pos().y
+        kit.draw_wood()
+        with kit.wood_buttons():
+            self._draw_lens_buttons(self._minimap_span is not None)
+        imgui.end()
+
+    def _draw_lens_buttons(self, fill: bool) -> None:
+        """The lens buttons side by side, sharing the window's width between them if `fill`, and
+        showing only their icons where their names would not fit."""
+        spacing = imgui.get_style().item_spacing.x
+        count = len(Lens)
+        width = (
+            (imgui.get_content_region_avail().x - spacing * (count - 1)) / count if fill else 0.0
+        )
+        buttons = (
+            (
+                Lens.SATISFACTION,
+                fa.ICON_FA_SMILE,
+                "Satisfaction",
+                "Tint the land by how satisfied its buildings are (or hold Shift)",
+            ),
+            (
+                Lens.TOWNS,
+                fa.ICON_FA_USERS,
+                "Towns",
+                "Tint the land by town; passengers and mail only travel between towns",
+            ),
+            (
+                Lens.GOODS,
+                fa.ICON_FA_CUBES,
+                "Goods",
+                "Tint the land by where a good is made and wanted; pick it in the search window",
+            ),
+            (
+                Lens.GROWTH,
+                fa.ICON_FA_LEAF,
+                "Growth",
+                "Tint the land by the chance of a kind of building coming up in a year",
+            ),
+            (
+                Lens.WIRES,
+                fa.ICON_FA_BOLT,
+                "Wires",
+                "Show track with overhead wires in yellow and, in red, where the wires stop",
+            ),
+        )
+        padding = 2 * imgui.get_style().frame_padding.x
+        named = all(
+            imgui.calc_text_size(f"{icon}  {name}").x + padding <= width or not fill
+            for _, icon, name, _ in buttons
+        )
+        for lens, icon, name, tooltip in buttons:
+            label = f"{icon}  {name}" if named else icon
+            if not named:
+                tooltip = f"{name}: {tooltip}"
+            if lens != Lens.SATISFACTION:
+                imgui.same_line()
+            if toggle_button(label, self.lens == lens, tooltip, (width, 0)):
+                self.lens = None if self.lens == lens else lens
+                if self.lens == Lens.GROWTH and self.growth_window.ladder is None:
+                    self.growth_window.open = True
+                if self.lens == Lens.GOODS and self.search.goods.good is None:
+                    if not self.search.open:
+                        self.toggle_search()
+                    self.search.goods_to_front = True
+            spot(f"lens:{lens.value}")
+
+    def _showing_moods(self) -> bool:
+        """Whether the satisfaction lens is on, or Shift is held for it, not while typing."""
+        io = imgui.get_io()
+        return self.lens == Lens.SATISFACTION or (io.key_shift and not io.want_text_input)
+
+    def _goods_tints(self) -> tuple[npt.NDArray[np.intp], list[int]] | None:
+        """The goods lens's cells and tints, if it is on with a good picked."""
+        if self._goods_lens() is None:
+            return None
+        tints = self.search.goods.tints(self.growth)
+        return None if tints is None else (tints.cells, tints.colors)
+
+    def _growth_tints(self) -> tuple[npt.NDArray[np.intp], list[int]] | None:
+        """The growth lens's cells and tints, if it is on with a kind picked."""
+        ladder = self._growth_lens()
+        if ladder is None:
+            return None
+        tints = self.growth_window.odds.tints(self.growth, ladder)
+        return tints.cells, tints.colors
+
+    def _town_tints(self) -> tuple[npt.NDArray[np.intp], list[int]]:
+        """town_cells, worked out again only once the buildings changed."""
+        return self._towns.get(self.constructions.version, lambda: town_cells(self.growth.towns))
+
+    def _mood_tints(self) -> tuple[npt.NDArray[np.intp], list[int]]:
+        """cell_moods's cells and their tints, worked out again only once the month's trade
+        or the buildings changed."""
+        return self._cell_moods()[:2]
+
+    def _starving_cells(self) -> npt.NDArray[np.intp]:
+        """The cells cell_moods finds a kind of building getting nothing in."""
+        return self._cell_moods()[2]
+
+    def _cell_moods(self) -> tuple[npt.NDArray[np.intp], list[int], npt.NDArray[np.intp]]:
+        def moods() -> tuple[npt.NDArray[np.intp], list[int], npt.NDArray[np.intp]]:
+            cells, shares, starving = cell_moods(self.growth.last_trade, self.growth.assumed_shares)
+            return cells, [rgba_u32(mood_tint(share)) for share in shares.tolist()], cells[starving]
+
+        return self._moods.get((self.growth.last_trade, self.constructions.version), moods)
 
     def _marks_camera(self) -> IsoCamera | OnGround:
         """The camera marks on the map are drawn with: lifted onto raised ground in pixel art."""
         if not self.camera.pixel_scale:
             return self.camera
-        return OnGround(self.camera, self._pixel_layer().world.elevation)
+        return OnGround(self.camera, self.pixel_layer().world.elevation)
 
     def ground_under(self, screen_x: float, screen_y: float, center: Vec2) -> tuple[float, float]:
-        """The map point showing at a spot on screen, on raised ground where it rises."""
+        """The map point showing at a spot on screen, on raised ground where it rises, or under
+        the foot of what shows there through the mist of a mountain in front of it."""
         x, y = self.camera.to_plane(screen_x, screen_y, center)
         if not self.camera.pixel_scale:
             return x, y
-        world = self._pixel_layer().world
+        world = self.pixel_layer().world
         px, py = world.projection.to_pixels(x, y)
         pixel = (float(px), float(py))
         if self._under is None or self._under[0] != pixel:
-            self._under = (pixel, world.elevation.ground_at(*pixel))
+            self._under = (pixel, world.through_mist(*pixel) or world.elevation.ground_at(*pixel))
         return self._under[1]
 
     def _draw_status(self, draw_list: imgui.ImDrawList, top_left: Vec2, bottom_right: Vec2) -> None:
         """What is under the mouse, in a strip along the top of the map, and the card of the
-        hovered cell's buildings below it."""
+        hovered cell's buildings below it; nothing while a window covers the map."""
+        if self.covered or self.build.trains.open:
+            return
         over_minimap = self.input.over_minimap
         text = status_text(
             self.camera,
@@ -583,41 +1357,92 @@ class MapView:
             over_minimap,
         )
         below = draw_status(draw_list, top_left, bottom_right, text)
-        if self.hovered is not None and not over_minimap:
+        if self.hovered is None or over_minimap or self._side_window_open():
+            return
+        if self.build.tool in (Tool.STATION, Tool.MOVE_STATION):
+            draw_station_preview(self._station_preview(self.hovered), below)
+            return
+        station = self.rested_station(imgui.get_time())
+        if station is not None:
+            draw_station_card(self.railway, station, below)
+        else:
             draw_hovered_buildings(self.growth, self.hovered, below, self._satisfaction)
+
+    def _side_window_open(self) -> bool:
+        """Whether a window stands where the hovered cell's card would go: a station's, a
+        port's or a cell's details."""
+        return (
+            self.station_window.station is not None
+            or self.port_window.cell is not None
+            or self.selected is not None
+        )
+
+    def rested_station(self, now: float) -> Cell | None:
+        """The station under the mouse once it has rested there STATION_CARD_DELAY seconds."""
+        station = None if self.hovered is None else self.constructions.main_station(self.hovered)
+        if station is None:
+            self._resting = None
+            return None
+        if self._resting is None or self._resting[0] != station:
+            self._resting = (station, now)
+        return station if now - self._resting[1] >= STATION_CARD_DELAY else None
+
+    def _built_station_preview(self, station: Cell) -> StationPreview:
+        """What a station standing reaches, with its own reach and platforms, worked out again
+        once the buildings, its reach or its platforms change or a month on."""
+        delivery, collection = self.railway.reach(station)
+        platforms = tuple(self.constructions.platforms(station))
+        key = (self.constructions.version, delivery, collection, platforms, self.growth.last_trade)
+        return self._built_previewed.get(
+            station,
+            key,
+            lambda: self.growth.station_trade.preview(station, delivery, collection, platforms),
+        )
+
+    def _station_preview(self, cell: Cell) -> StationPreview:
+        """What a station built in a cell would reach, worked out again only for another cell,
+        once the buildings change or a month on."""
+        key = (cell, self.constructions.version, self.growth.last_trade)
+        return self._station_previewed.get(key, lambda: self.growth.station_trade.preview(cell))
+
+    def _signal_layer(self) -> SignalLayer:
+        if self._signals is None:
+            self._signals = SignalLayer(self.pixel_layer().world)
+        return self._signals
 
     def _train_layer(self) -> TrainLayer:
         if self._trains is None:
-            self._trains = TrainLayer(self._pixel_layer().world, self.railway.trains)
+            self._trains = TrainLayer(self.pixel_layer().world, self.railway.trains)
         return self._trains
 
-    def _engine_picture(self, engine: str, times: int) -> tuple[imgui.ImTextureRef, Vec2]:
-        """An engine as the map draws it, drawn `times` times as fine each way with its fine
-        details, for the buy screen, and its size in the sheet's pixels."""
-        kept = self._engine_pictures.get((engine, times))
-        if kept is None:
-            layer = self._train_layer()
-            pixels = engine_picture(layer.sprites, layer.world.projection.matrix, engine, times)
-            texture = hello_imgui.create_texture_gpu_from_rgba_data(np.ascontiguousarray(pixels))
-            kept = (texture, (pixels.shape[1] / times, pixels.shape[0] / times))
-            self._engine_pictures[(engine, times)] = kept
-        return imgui.ImTextureRef(kept[0].texture_id()), kept[1]
+    def _picture_engines(self) -> None:
+        """Has the engines the player runs or is shown first pictured before a window shows them."""
+        railway = self.railway
+        engines = dict.fromkeys(
+            [train.engine for train in railway.trains] + railway.newest_engines()
+        )
+        self._engine_pictures.draw_ahead(engines)
 
     def _track_preview(self) -> TrackPreview:
         if self._preview is None:
-            self._preview = TrackPreview(self._pixel_layer().world)
+            self._preview = TrackPreview(self.pixel_layer().world)
         return self._preview
 
     def prepare(self, size: Vec2, density: int, chunks: bool = True) -> None:
         """Builds what the map needs before its first frame, in a window of `size` screen pixels
         with `density` device pixels to each, so that work can run while a game loads: the
         ground picture with and without grid lines and its softened copy for the trains window,
-        the pixel world, the trains' sprites and, with `chunks`, the chunks the first frame
-        shows. Nothing here touches the graphics card."""
+        the hills and mountains of the zoomed-out board, the pixel world, the trains' sprites and,
+        with `chunks`, the chunks the first frame shows. Nothing here touches the graphics card."""
         finish(self.prepare_steps(size, density, chunks))
 
     def prepare_steps(self, size: Vec2, density: int, chunks: bool = True) -> Steps[None]:
         """prepare a part at a time, for a page to go on drawing frames between them."""
+        if self._spots_kept is None:
+            self._spots_kept = BuildingSpots.of(self.constructions)
+        yield
+        self._far_relief = far_relief(self.tile_map)
+        yield
         plain = self._plain_picture()
         yield
         self._soft = (self._ground_version, (yield from soften_steps(plain)))
@@ -626,32 +1451,35 @@ class MapView:
         yield
         if self._pixels is None:
             yield from self._pixel_layer_steps()
-        layer = self._pixel_layer()
+        layer = self.pixel_layer()
         if self.railway.trains:
             yield
             self._train_layer()
         if chunks and self.camera.pixel_scale:
             yield
             center = (size[0] / 2, size[1] / 2)
-            layer.prepare(self.camera, center, ((0.0, 0.0), size), density)
+            standing = hello_imgui.is_using_hello_imgui()
+            layer.prepare(self.camera, center, ((0.0, 0.0), size), density, standing)
 
-    def _pixel_layer(self) -> PixelLayer:
+    def pixel_layer(self) -> PixelLayer:
         if self._pixels is None:
             finish(self._pixel_layer_steps())
         assert self._pixels is not None
         return self._pixels
 
     def _pixel_layer_steps(self) -> Steps[None]:
+        sheet, fine, finest = map_sheets()
         world = yield from PixelWorld.built(
             self.tile_map,
             self.constructions,
-            _sprite_sheet(),
+            sheet,
             self._look.angle_deg,
             self._look.cell_units,
-            fine=_fine_sprite_sheet(),
+            fine=fine,
             station_levels=self.railway.levels,
+            finest=finest,
+            streets=Streets.of(self.growth.year),
         )
-        world.satisfaction = self._satisfaction.copy()
         self._pixels = PixelLayer(world)
 
     def simulate(self, years: int, rng: np.random.Generator) -> None:
@@ -663,58 +1491,169 @@ class MapView:
 
     def buildings_changed(self, changed: set[Cell]) -> None:
         """Shows buildings, track and stations that changed outside the monthly growth."""
-        self._spots = BuildingSpots.of(self.constructions)
+        self.show_month()
+        self._spots_kept = BuildingSpots.of(self.constructions)
         self.minimap.show_towns(self._town_cells())
         if self.search.open:
             self.search.refresh(self.growth)
         if self._pixels is not None:
+            self._pixels.world.ground.streets = Streets.of(self.growth.year)
             self._pixels.refresh(self._pixels.world.buildings_changed(changed))
             self._colors_version += 1
 
-    def _draw_shaded_ground(
-        self, draw_list: imgui.ImDrawList, center: Vec2, top_left: Vec2, bottom_right: Vec2
+    def _shaded_ground(self) -> ShadedGround:
+        if self._shaded is None:
+            self._shaded = ShadedGround(self.pixel_layer().world)
+        return self._shaded
+
+    def _draw_shaded_tints(
+        self,
+        draw_list: imgui.ImDrawList,
+        center: Vec2,
+        top_left: Vec2,
+        bottom_right: Vec2,
+        cells: npt.NDArray[np.intp],
+        colors: list[int],
+        edged: npt.NDArray[np.intp] | None = None,
     ) -> bool:
-        """Draws the pixel map's ground with the shader, if it runs here; returns whether it
-        did."""
-        shader = self._ground_shader()
+        """Tints the cells in their packed colours with the shader, each pixel by the cell it
+        shows, and edges the `edged` ones, if it runs here and the cells are hexagons; returns
+        whether it did."""
+        shader = self._tint_shader()
         if shader is None:
             return False
-        world = self._pixel_layer().world
-        if shader.cells_version != self._colors_version:
-            ground = world.ground
-            info = cell_info(
-                ground.biomes,
-                self.tile_map.deposits,
-                ground.hills,
-                glow_strength(ground.satisfaction),
-            )
-            shader.set_cells(info, self._colors_version)
-        projection = world.projection
-        camera_pixel = projection.to_pixels(self.camera.center_x, self.camera.center_y)
-        scale = self.camera.pixel_scale
-        origin = (
-            round(center[0] - float(camera_pixel[0]) * scale),
-            round(center[1] - float(camera_pixel[1]) * scale),
-        )
-        size = (bottom_right[0] - top_left[0], bottom_right[1] - top_left[1])
-        density = max(1, round(imgui.get_io().display_framebuffer_scale.x))
-        view = view_of(origin, scale, top_left, size)
-        screen = screen_of(origin, scale, top_left, size, density)
-        texture = shader.picture(view, screen, blend=True)
-        draw_list.add_image(imgui.ImTextureRef(texture), top_left, bottom_right)
-        free_textures()
+        if shader.lens.version is not colors:
+            shape = self.tile_map.grid.shape
+            shader.set_tints(shader.lens, tint_colours(shape, cells, colors, edged), colors)
+        self._draw_tints(draw_list, shader, shader.lens, center, top_left, bottom_right)
         return True
 
-    def _ground_shader(self) -> GroundShader | None:
-        """The ground shader, made the first time the pixel map shows in a real window."""
-        if not self._shader_tried:
-            self._shader_tried = True
-            if hello_imgui.is_using_hello_imgui():
-                world = self._pixel_layer().world
-                self._shader = GroundShader.make(
-                    world.projection, self.tile_map, world.ground.shading
+    def _draw_reach(
+        self,
+        draw_list: imgui.ImDrawList,
+        marks: IsoCamera | OnGround,
+        center: Vec2,
+        top_left: Vec2,
+        bottom_right: Vec2,
+        focus: Cell,
+        stations: list[Cell],
+    ) -> None:
+        """Shades the cells the focused station and the others reach with the shader if it runs
+        here, and draws the rest of draw_station_reach."""
+        grid, railway = self.tile_map.grid, self.railway
+        platforms = self.constructions.platforms
+        shader = self._tint_shader()
+        if shader is not None:
+            reaches = tuple(
+                (station, railway.reach(station), tuple(platforms(station)))
+                for station in (focus, *stations)
+            )
+            if shader.reach.version != reaches:
+                fills, standing = station_reach_fills(
+                    grid, focus, stations, railway.reach, platforms
                 )
-        return self._shader
+                cells = np.array([row * grid.cols + col for row, col in fills], dtype=np.intp)
+                colors = [rgba_u32(fill) for fill in fills.values()]
+                own = np.array([row * grid.cols + col for row, col in standing], dtype=np.intp)
+                tints = tint_colours(grid.shape, cells, colors, own, STATION_EDGE)
+                shader.set_tints(shader.reach, tints, reaches)
+            self._draw_tints(draw_list, shader, shader.reach, center, top_left, bottom_right)
+        draw_station_reach(
+            draw_list,
+            grid,
+            focus,
+            stations,
+            marks,
+            center,
+            railway.reach,
+            platforms,
+            shaded=shader is not None,
+        )
+
+    def _wash_consumers(
+        self,
+        draw_list: imgui.ImDrawList,
+        center: Vec2,
+        top_left: Vec2,
+        bottom_right: Vec2,
+        consumers: tuple[Cell, ...],
+    ) -> bool:
+        """Washes the cells whose buildings take what the selected one makes with the shader, if it
+        runs here; returns whether it did."""
+        shader = self._tint_shader()
+        if shader is None:
+            return False
+        if shader.consumers.version is not consumers:
+            rows, cols = self.tile_map.grid.shape
+            cells = np.array([row * cols + col for row, col in consumers], dtype=np.intp)
+            colours = [rgba_u32(CONSUMER_WASH)] * len(consumers)
+            tints = tint_colours((rows, cols), cells, colours)
+            shader.set_tints(shader.consumers, tints, consumers)
+        self._draw_tints(draw_list, shader, shader.consumers, center, top_left, bottom_right)
+        return True
+
+    def _tint_shader(self) -> GroundShader | None:
+        """The shader tinting cells, if it runs here and the cells are hexagons."""
+        return self._shaded_ground().made() if self.tile_map.grid.kind == "hex" else None
+
+    def _draw_tints(
+        self,
+        draw_list: imgui.ImDrawList,
+        shader: GroundShader,
+        layer: TintLayer,
+        center: Vec2,
+        top_left: Vec2,
+        bottom_right: Vec2,
+    ) -> None:
+        density = max(1, round(imgui.get_io().display_framebuffer_scale.x))
+        size = (bottom_right[0] - top_left[0], bottom_right[1] - top_left[1])
+        pixels = (round(size[0] * density), round(size[1] * density))
+        e, f = self.camera.to_plane(top_left[0], top_left[1], center)
+        a, c = self.camera.to_plane(top_left[0] + 1 / density, top_left[1], center)
+        b, d = self.camera.to_plane(top_left[0], top_left[1] + 1 / density, center)
+        flat = (a - e, b - e, c - f, d - f, e, f)
+        raised = None
+        if self.camera.pixel_scale:
+            raised = self._shaded_ground().view(self.camera, center, top_left, bottom_right)
+        texture = shader.tinted(layer, pixels, flat, raised)
+        draw_list.add_image(imgui.ImTextureRef(texture), top_left, bottom_right)
+
+    def _far_shader(self) -> FarShader | None:
+        """The board's shader, made the first time the map shows zoomed out in a real window."""
+        if not self._far_tried:
+            self._far_tried = True
+            if hello_imgui.is_using_hello_imgui():
+                if self._far_relief is None:
+                    self._far_relief = far_relief(self.tile_map)
+                self._far = FarShader.make(self._far_relief)
+        return self._far
+
+    def _dot_shader(self) -> DotShader | None:
+        """The building dots' shader, made the first time the map shows zoomed out in a real
+        window."""
+        if not self._dots_tried:
+            self._dots_tried = True
+            if hello_imgui.is_using_hello_imgui():
+                self._dots = DotShader.make()
+        return self._dots
+
+    def _line_shader(self) -> SupplyLineShader | None:
+        """The supply lines' shader, made the first time it is wanted in a real window."""
+        if not self._lines_tried:
+            self._lines_tried = True
+            if hello_imgui.is_using_hello_imgui():
+                self._lines = SupplyLineShader.make()
+        return self._lines
+
+    def ready_shaders(self) -> None:
+        """Makes the shaders and the world's texture the first frame would, where the game is
+        loaded on the frames of a real window: compiling them takes a frame of its own."""
+        if hello_imgui.is_using_hello_imgui():
+            self._shaded_ground().made()
+            self._far_shader()
+            self._dot_shader()
+            self._line_shader()
+            self.minimap.world_texture()
 
     def _draw_ground(
         self, draw_list: imgui.ImDrawList, center: Vec2, texture: hello_imgui.TextureGpu

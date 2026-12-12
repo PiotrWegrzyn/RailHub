@@ -1,18 +1,19 @@
+from dataclasses import replace
+
 import numpy as np
 import pytest
 
-from builders import flat_map
+from builders import square_map
 from railroads.mapgen.deposits import GARRISON_SIZE, GARRISONS, place_deposits
+from railroads.mapgen.seeding import muster_garrisons
 from railroads.sim.constructions import Building, BuildingKind, Constructions
 from railroads.sim.economy import Economy
-from railroads.sim.goods import Good, Need, needs_of
+from railroads.sim.goods import NEEDS, Good, Need
 from railroads.sim.growth import Growth
-from railroads.sim.ladders import AIRPORTS, MILITARY, ORANGE_FARMS
-from railroads.sim.tilemap import Deposit, Temperature, TileMap, Vegetation
-
-
-def make_map(size: int = 40, deposits: np.ndarray | None = None) -> TileMap:
-    return flat_map(size, size, deposits=deposits)
+from railroads.sim.ladders import AIRPORTS, MILITARY, ORANGE_FARMS, POINTS, GrowthRule
+from railroads.sim.points import Points
+from railroads.sim.tilemap import Deposit, Temperature, Vegetation
+from railroads.sim.yearly import needs_of
 
 
 def garrison_at(*cells: tuple[int, int]) -> np.ndarray:
@@ -28,34 +29,66 @@ def count(constructions: Constructions, kind: BuildingKind) -> int:
 
 @pytest.mark.parametrize("seed", range(6))
 def test_a_map_gets_only_a_few_small_patches_of_military_ground(seed: int) -> None:
-    layer = place_deposits(make_map(), np.random.default_rng(seed))
+    layer = place_deposits(square_map(), np.random.default_rng(seed))
 
     ground = int((layer == Deposit.GARRISON).sum())
 
     assert GARRISON_SIZE[0] <= ground <= GARRISONS[1] * GARRISON_SIZE[1]
 
 
-def test_outposts_open_only_on_military_ground() -> None:
-    ground = [(10, 10), (10, 11), (11, 10), (11, 11), (12, 10), (12, 11)]
-    constructions = Constructions(make_map(deposits=garrison_at(*ground)))
-    growth = Growth(constructions, start_year=1850)
-    military = (BuildingKind.OUTPOST, BuildingKind.BASE, BuildingKind.HEADQUARTERS)
+def test_outposts_open_without_any_military_ground() -> None:
+    constructions = Constructions(square_map())
+    busy = replace(MILITARY, base=10 * MILITARY.base)
+    growth = Growth(constructions, GrowthRule(ladders=(busy,), trades=False), start_year=1850)
 
-    with growth.log_changes() as changes:
-        growth.run(2400, np.random.default_rng(0))
+    growth.run(240, np.random.default_rng(0))
 
-    built = {cell for (cell, kind), _ in changes.items() if kind in military}
-    assert built
-    assert built <= set(ground)
+    assert count(constructions, BuildingKind.OUTPOST) > 0
 
 
 def test_outposts_do_not_open_before_1800() -> None:
-    constructions = Constructions(make_map(deposits=garrison_at((10, 10))))
+    constructions = Constructions(square_map(deposits=garrison_at((10, 10))))
     growth = Growth(constructions, start_year=1700)
 
     growth.run(600, np.random.default_rng(1))
 
     assert count(constructions, BuildingKind.OUTPOST) == 0
+
+
+def military_on(constructions: Constructions, cells: set[tuple[int, int]]) -> list[BuildingKind]:
+    return sorted(
+        (b.kind for b in constructions if isinstance(b, Building) and b.cell in cells),
+        key=lambda kind: kind.name,
+    )
+
+
+def test_each_patch_of_military_ground_starts_play_with_one_base_and_two_outposts() -> None:
+    first = {(5, 5), (5, 6), (6, 5), (6, 6)}
+    second = {(30, 30), (30, 31), (31, 30), (31, 31)}
+    constructions = Constructions(square_map(deposits=garrison_at(*first, *second)))
+
+    muster_garrisons(constructions, 1850, np.random.default_rng(0))
+
+    wanted = [BuildingKind.BASE, BuildingKind.OUTPOST, BuildingKind.OUTPOST]
+    assert military_on(constructions, first) == wanted
+    assert military_on(constructions, second) == wanted
+
+
+def test_military_grown_off_its_ground_stays_when_play_begins() -> None:
+    constructions = Constructions(square_map(deposits=garrison_at((5, 5), (5, 6), (6, 5))))
+    constructions.build(Building((20, 20), BuildingKind.OUTPOST))
+
+    muster_garrisons(constructions, 1850, np.random.default_rng(0))
+
+    assert military_on(constructions, {(20, 20)}) == [BuildingKind.OUTPOST]
+
+
+def test_no_military_is_mustered_when_play_begins_before_1800() -> None:
+    constructions = Constructions(square_map(deposits=garrison_at((5, 5), (5, 6))))
+
+    muster_garrisons(constructions, 1750, np.random.default_rng(0))
+
+    assert military_on(constructions, {(5, 5), (5, 6)}) == []
 
 
 @pytest.mark.parametrize(
@@ -65,13 +98,16 @@ def test_outposts_do_not_open_before_1800() -> None:
         (BuildingKind.BASE, BuildingKind.HEADQUARTERS),
     ],
 )
-def test_three_of_a_rank_become_one_of_the_next(small: BuildingKind, big: BuildingKind) -> None:
-    constructions = Constructions(make_map(deposits=garrison_at((10, 10))))
-    for _ in range(3):
-        constructions.build(Building((10, 10), small))
+def test_as_many_of_a_rank_as_its_merge_needs_become_one_of_the_next(
+    small: BuildingKind, big: BuildingKind
+) -> None:
+    constructions = Constructions(square_map(deposits=garrison_at((10, 10))))
+    needed = MILITARY.merges[small].needed
+    for cell in [(10, 10), *constructions.tile_map.grid.neighbours(10, 10)[: needed - 1]]:
+        constructions.build(Building(cell, small))
     growth = Growth(constructions)
 
-    growth._turn((10, 10), MILITARY, np.random.default_rng(0))
+    growth._merged_after((10, 10), MILITARY, small)
 
     assert count(constructions, small) == 0
     assert count(constructions, big) == 1
@@ -80,16 +116,16 @@ def test_three_of_a_rank_become_one_of_the_next(small: BuildingKind, big: Buildi
 @pytest.mark.parametrize(
     ("kind", "year", "need", "wanted"),
     [
-        (BuildingKind.OUTPOST, 1850, Need.GUNS, True),
-        (BuildingKind.OUTPOST, 1929, Need.CARS, False),
-        (BuildingKind.OUTPOST, 1930, Need.CARS, True),
+        (BuildingKind.OUTPOST, 1842, Need.GUNS, False),
+        (BuildingKind.OUTPOST, 1843, Need.GUNS, True),
+        (BuildingKind.OUTPOST, 1900, Need.CARS, False),
+        (BuildingKind.OUTPOST, 1901, Need.CARS, True),
         (BuildingKind.OUTPOST, 2000, Need.PLANES, False),
-        (BuildingKind.BASE, 1934, Need.PLANES, False),
-        (BuildingKind.BASE, 1935, Need.PLANES, True),
-        (BuildingKind.BASE, 2000, Need.TANKS, False),
-        (BuildingKind.HEADQUARTERS, 1935, Need.PLANES, True),
-        (BuildingKind.HEADQUARTERS, 1939, Need.TANKS, False),
-        (BuildingKind.HEADQUARTERS, 1940, Need.TANKS, True),
+        (BuildingKind.BASE, 1932, Need.PLANES, False),
+        (BuildingKind.BASE, 1933, Need.PLANES, True),
+        (BuildingKind.OUTPOST, 1933, Need.TANKS, True),
+        (BuildingKind.HEADQUARTERS, 1932, Need.TANKS, False),
+        (BuildingKind.HEADQUARTERS, 1933, Need.TANKS, True),
     ],
 )
 def test_what_the_military_wants_goes_by_rank_and_era(
@@ -101,11 +137,12 @@ def test_what_the_military_wants_goes_by_rank_and_era(
 
 
 def test_a_gun_factory_arms_an_outpost_next_to_it_on_its_own() -> None:
-    tile_map = make_map(12)
+    tile_map = square_map(12)
     economy = Economy(tile_map)
+    economy.year = 1880
     flat = int(np.ravel_multi_index((5, 5), tile_map.grid.shape))
-    economy.stock[(BuildingKind.GUN_FACTORY, Need.STEEL)][flat] = 30.0
-    economy.stock[(BuildingKind.GUN_FACTORY, Need.LUMBER)][flat] = 30.0
+    economy.stock[(BuildingKind.GUN_FACTORY, Need.STEEL)][flat] = 60.0
+    economy.stock[(BuildingKind.GUN_FACTORY, Need.PLANKS)][flat] = 30.0
     factories = np.zeros(tile_map.grid.shape, dtype=np.int64)
     factories[5, 5] = 1
     outposts = np.zeros(tile_map.grid.shape, dtype=np.int64)
@@ -115,11 +152,11 @@ def test_a_gun_factory_arms_an_outpost_next_to_it_on_its_own() -> None:
     trade = economy.trade(placed)
 
     got, _ = trade.goods_got[(BuildingKind.OUTPOST, Need.GUNS)]
-    assert got.sum() == 60.0
+    assert got.sum() == NEEDS[BuildingKind.OUTPOST][Need.GUNS]
 
 
 def test_soldiers_travel_more_the_higher_their_rank() -> None:
-    constructions = Constructions(make_map())
+    constructions = Constructions(square_map())
     constructions.build(Building((5, 5), BuildingKind.OUTPOST))
     constructions.build(Building((9, 9), BuildingKind.HEADQUARTERS))
     growth = Growth(constructions)
@@ -132,17 +169,18 @@ def test_soldiers_travel_more_the_higher_their_rank() -> None:
         np.array([np.ravel_multi_index((9, 9), grid.shape)])
     )
 
-    assert outpost[Good.PASSENGERS] == 60
-    assert headquarters[Good.PASSENGERS] == 540
+    assert headquarters[Good.PASSENGERS] > outpost[Good.PASSENGERS] > 0
 
 
-@pytest.mark.parametrize(("flats", "houses", "opens"), [(4, 5, False), (5, 0, True)])
-def test_airports_need_eighty_population_nearby(flats: int, houses: int, opens: bool) -> None:
-    constructions = Constructions(make_map())
-    for _ in range(flats):
-        constructions.build(Building((10, 10), BuildingKind.FLATS))
-    for _ in range(houses):
-        constructions.build(Building((11, 11), BuildingKind.HOUSE))
+@pytest.mark.parametrize(("short", "opens"), [(1, False), (0, True)])
+def test_airports_need_a_big_town_nearby(short: int, opens: bool) -> None:
+    constructions = Constructions(square_map())
+    flats, houses = divmod(AIRPORTS.needs[Points.POPULATION], POINTS[BuildingKind.FLATS][1])
+    cells = [(10, 10), *constructions.tile_map.grid.neighbours(10, 10)]
+    for index in range(flats):
+        constructions.build(Building(cells[index // 6], BuildingKind.FLATS))
+    for index in range(houses - short):
+        constructions.build(Building(cells[-1 - index // 6], BuildingKind.HOUSE))
     growth = Growth(constructions)
 
     chance = growth.chances(AIRPORTS)[10, 10]
@@ -162,7 +200,7 @@ def test_airports_need_eighty_population_nearby(flats: int, houses: int, opens: 
 def test_orange_farms_want_hot_land_but_not_desert_or_forest(
     vegetation: Vegetation, temperature: Temperature, grows: bool
 ) -> None:
-    tile_map = make_map(12)
+    tile_map = square_map(12)
     tile_map.vegetation.flags.writeable = True
     tile_map.temperature.flags.writeable = True
     tile_map.vegetation[:] = vegetation

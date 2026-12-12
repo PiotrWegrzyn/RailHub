@@ -3,10 +3,11 @@ change to the drawing code left every pixel as it was. It grows the seeded map o
 years of stand-in play, lays single, double and electric track between its towns and into the
 mountains, then draws chunks of flat land, coast, lakes and rivers, towns, fields, woods, hills and
 mountains, track, bridges, tunnels and stations, the map's edge and beyond it: each at both
-resolutions, plain and over the ground the graphics card draws, and with fine raised ground where
-the land rises. Track being planned, the lift of points on raised ground and the ground showing at
-pixels are saved too. Last, every cell round a flat chunk and a hilly one that will take them is
-filled with fields and groves, crowded far more than any real farmland, and both are drawn again.
+resolutions, plain and over the ground the graphics card draws and raises, and with fine raised
+ground where the land rises. Track being planned, the lift of points on raised ground and the
+ground showing at pixels are saved too. Last, every cell round a flat chunk and a hilly one that
+will take them is filled with fields and groves, crowded far more than any real farmland, and both
+are drawn again.
 
 Run it on the code before a change, then on the code after; the check names every difference:
     uv run python tools/chunk_pixels.py save build/chunks.npz --game build/chunks-game.save
@@ -26,17 +27,19 @@ from pathlib import Path
 import numpy as np
 from fingerprint import towns
 
-from railroads.newgame import MapChoice, Settings, allowed_start_year, make_game
+from railroads.newgame import allowed_start_year, make_game
 from railroads.saves import SavedGame, Saves
-from railroads.sim.clock import HISTORY_START
-from railroads.sim.constructions import Building, BuildingKind, Track, TrackWidth
+from railroads.settings import MapChoice, Settings
+from railroads.sim.clock import HISTORY_START, MONTHS_PER_YEAR
+from railroads.sim.constructions import Building, Track, TrackWidth
 from railroads.sim.grids import Cell
 from railroads.sim.growth import MONTHS_BEFORE_PLAY
 from railroads.sim.tilemap import Relief, Terrain
 from railroads.sim.track_rules import TrackBed
 from railroads.ui.biomes import Biome
 from railroads.ui.map_view import LOOKS
-from railroads.ui.pixel.ground import CROP_ROWS, GROVES
+from railroads.ui.pixel.art.crops import CROPS
+from railroads.ui.pixel.ground_palette import GROVES
 from railroads.ui.pixel.projection import CHUNK
 from railroads.ui.pixel.sheet import FINE, SpriteSheet
 from railroads.ui.pixel.world import PixelWorld
@@ -55,7 +58,7 @@ def build_game(cache: Path | None) -> SavedGame:
     settings = Settings(
         seed=SEED,
         map=MapChoice.POLAND,
-        start_year=allowed_start_year(HISTORY_START + MONTHS_BEFORE_PLAY // 12),
+        start_year=allowed_start_year(HISTORY_START + MONTHS_BEFORE_PLAY // MONTHS_PER_YEAR),
         stand_in_years=STAND_IN_YEARS,
     )
     with contextlib.redirect_stdout(io.StringIO()):
@@ -119,7 +122,6 @@ def world_of(saved: SavedGame) -> PixelWorld:
         fine=SpriteSheet.load_fine(),
         station_levels=saved.game.railway.levels,
     )
-    world.satisfaction = saved.game.growth.satisfaction().copy()
     return world
 
 
@@ -181,8 +183,8 @@ def pick_chunks(world: PixelWorld, saved: SavedGame, track: list[Cell]) -> dict[
 
 
 def drawings(world: PixelWorld, chunks: dict[str, tuple]) -> Iterator[tuple[str, np.ndarray]]:
-    """Every way each chunk is drawn, by name: plain and over ground at both resolutions where
-    nothing rises, and plain at both resolutions and with fine raised ground where it does."""
+    """Every way each chunk is drawn, by name: plain and over ground at both resolutions, and
+    with fine raised ground where the land rises."""
     seen: set[tuple[int, int]] = set()
     for name, chunk in chunks.items():
         if chunk in seen:
@@ -191,11 +193,10 @@ def drawings(world: PixelWorld, chunks: dict[str, tuple]) -> Iterator[tuple[str,
         label = f"{name} {chunk[0]} {chunk[1]}"
         for k in (1, FINE):
             yield f"{label} x{k}", world.render(*chunk, k)
+        for k in (1, FINE):
+            yield f"{label} over x{k}", world.render(*chunk, k, over_ground=True)
         if world.rises(*chunk):
             yield f"{label} fine x{FINE}", world.render(*chunk, FINE, fine_relief=True)
-        else:
-            for k in (1, FINE):
-                yield f"{label} over x{k}", world.render(*chunk, k, over_ground=True)
 
 
 def extras(world: PixelWorld, saved: SavedGame) -> Iterator[tuple[str, np.ndarray]]:
@@ -229,7 +230,7 @@ def crowd_fields(world: PixelWorld, chunks: list[tuple[int, int]]) -> None:
     """Builds fields, crops or a grove in every cell round these chunks that will take one, a
     different kind from cell to cell, so their patches overlap more than in any real farmland."""
     grid = world.tile_map.grid
-    kinds = [BuildingKind.FARM, *CROP_ROWS, *GROVES]
+    kinds = [*CROPS, *GROVES]
     px, py = world.projection.to_pixels(*grid.center(*np.indices(grid.shape)))
     built = []
     for cx, cy in chunks:

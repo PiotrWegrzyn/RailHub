@@ -1,16 +1,19 @@
 """Novelties: one-off buildings that fill a whole hex, want and send only goods the game already
 has, and come up in some games and not in others.
 
-When a game starts its seed picks NOVELTIES_PER_GAME of them, more on a bigger map
-(REFERENCE_LAND). Nothing is worked out cell by cell: once a year each picked novelty whose era
+When a game starts its seed picks NOVELTIES_PER_GAME of them, more on a place with more land
+(REFERENCE_LAND), counting the whole place with the lots for sale, not only the land a game starts
+on. Nothing is worked out cell by cell: once a year each picked novelty whose era
 has come rolls YEARLY_CHANCE, and only on a hit does it look for a hex by its own rules, building
 nothing that year if none fits. Olympic stadiums are apart from the pick: in every real Summer
 Games year a map hosts one with OLYMPIC_CHANCE, scaled by its land, in its biggest town without a
 stadium yet. Railway works are apart from the pick too: from RAILWAY_WORKS_YEAR a map gets a
 few of them, RAILWAY_WORKS_PER_GAME scaled by its land, one a year at most with YEARLY_CHANCE,
-each by the biggest town no other stands near.
+each by the biggest town no other stands near, a town by the player's stations counting
+STATION_PULL times its people.
 """
 
+import itertools
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
@@ -21,10 +24,11 @@ import numpy.typing as npt
 from railroads.sim.constructions import Building, BuildingKind
 from railroads.sim.grids import BoolGrid, Cell
 from railroads.sim.growth import Growth
-from railroads.sim.ladders import Points
-from railroads.sim.tilemap import Deposit, Relief, Terrain, TileMap
+from railroads.sim.ladder_types import TownLevel, town_needed
+from railroads.sim.move import Move
+from railroads.sim.points import Points
+from railroads.sim.tilemap import REFERENCE_LAND, Deposit, Relief, Terrain, TileMap
 
-REFERENCE_LAND = 121_000
 NOVELTIES_PER_GAME = (2, 3)
 RAILWAY_WORKS_PER_GAME = (2, 3)
 RAILWAY_WORKS_YEAR = 1855
@@ -49,12 +53,14 @@ def olympic_year(year: int) -> bool:
 # How far from its town a novelty looks for a free hex, and how far apart host towns must be.
 TOWN_STEPS = 8
 HOSTS_APART = 10
+# How many times its people a town within STATION_REACH steps of a station of the player's counts
+# when railway works look for the biggest town to stand by.
+STATION_PULL = 5.0
+STATION_REACH = 3
 # How much likelier the space center is near military ground, and how near that is.
 NEAR_MILITARY = 20.0
 MILITARY_STEPS = 10
 SPACE_CENTER_TRIES = 200
-FILM_TOWN = 150
-FAIR_TOWN = 100
 
 Placer = Callable[[Growth, BuildingKind, np.random.Generator], Cell | None]
 
@@ -64,7 +70,20 @@ class Novelty:
     kind: BuildingKind
     from_year: int
     place: Placer
+    # Where it goes up, as the player reads it when no place fits.
+    where: str
     until_year: int = 9999
+
+
+@dataclass(frozen=True, slots=True)
+class NoveltyOdds:
+    """A one-off building this game may get: its chance in a year it may come up, when that is,
+    and why none can come up now if so."""
+
+    kind: BuildingKind
+    chance: float
+    when: str
+    why_none: str | None = None
 
 
 def _free(growth: Growth, kind: BuildingKind, cell: Cell) -> bool:
@@ -84,28 +103,28 @@ def _highest(values: npt.NDArray[Any]) -> Cell:
     return int(best[0]), int(best[1])
 
 
-def _nearest_free(growth: Growth, kind: BuildingKind, centre: Cell) -> Cell | None:
-    reached = growth.constructions.tile_map.grid.within(centre, TOWN_STEPS)
-    for cell, _ in sorted(reached.items(), key=lambda item: item[1]):
-        if _free(growth, kind, cell):
-            return cell
-    return None
-
-
-def _by_biggest_town(
-    growth: Growth, kind: BuildingKind, away_from: list[Cell]
+def by_biggest_town(
+    growth: Growth, kind: BuildingKind, away_from: list[Cell], by_stations: bool = False
 ) -> tuple[Cell, Cell] | None:
     """Builds the kind as near as it can to the biggest town more than HOSTS_APART steps from
-    each of `away_from`; the town and the building's cell, or None if there was none."""
+    each of `away_from`, with `by_stations` a town by the player's stations counting
+    STATION_PULL times its people; the town and the building's cell, or None if there was
+    none."""
     grid = growth.constructions.tile_map.grid
     near = growth.nearby(Points.POPULATION).astype(np.float64)
+    if by_stations:
+        pulled = np.zeros(near.shape, dtype=bool)
+        for station in growth.constructions.stations():
+            for cell in grid.within(station, STATION_REACH):
+                pulled[cell] = True
+        near[pulled] *= STATION_PULL
     for spot in away_from:
         for cell in grid.within(spot, HOSTS_APART):
             near[cell] = -1
     town = _highest(near)
     if near[town] <= 0:
         return None
-    cell = _nearest_free(growth, kind, town)
+    cell = growth.constructions.nearest_free(kind, town, TOWN_STEPS)
     if cell is None:
         return None
     growth.build(Building(cell, kind))
@@ -130,10 +149,15 @@ def _pick(
 
 def _spread(tile_map: TileMap, mask: BoolGrid, steps: int) -> BoolGrid:
     """The cells at most `steps` steps from any cell of the mask."""
-    rows, cols = tile_map.grid.neighbour_index_grids()
+    beside = np.ravel_multi_index(tile_map.grid.neighbour_index_grids(), mask.shape)
+    beside = beside.reshape(len(beside), -1)
+    spread = mask.ravel().copy()
+    edge = np.flatnonzero(spread)
     for _ in range(steps):
-        mask = mask | mask[rows, cols].any(axis=0)
-    return mask
+        reached = np.unique(beside[:, edge])
+        edge = reached[~spread[reached]]
+        spread[edge] = True
+    return spread.reshape(mask.shape)
 
 
 def _land(tile_map: TileMap) -> BoolGrid:
@@ -159,7 +183,7 @@ def place_pear_hq(growth: Growth, kind: BuildingKind, rng: np.random.Generator) 
     if not towers.any():
         return None
     near = np.where(towers, growth.nearby(Points.POPULATION), -1)
-    return _nearest_free(growth, kind, _highest(near))
+    return growth.constructions.nearest_free(kind, _highest(near), TOWN_STEPS)
 
 
 def place_royal_palace(growth: Growth, kind: BuildingKind, rng: np.random.Generator) -> Cell | None:
@@ -204,18 +228,38 @@ class ByTown:
 
     def __call__(self, growth: Growth, kind: BuildingKind, rng: np.random.Generator) -> Cell | None:
         town = _town(growth, self.least)
-        return None if town is None else _nearest_free(growth, kind, town)
+        return None if town is None else growth.constructions.nearest_free(kind, town, TOWN_STEPS)
+
+
+def _by_town(least: int) -> str:
+    return f"by the biggest town, once it is {town_needed(Points.POPULATION, least)}"
 
 
 NOVELTIES = (
-    Novelty(BuildingKind.ROYAL_PALACE, 1850, place_royal_palace),
-    Novelty(BuildingKind.SALT_CATHEDRAL, 1850, place_salt_cathedral),
-    Novelty(BuildingKind.SPA_RESORT, 1850, place_spa),
-    Novelty(BuildingKind.WORLDS_FAIR, 1880, ByTown(FAIR_TOWN), until_year=1940),
-    Novelty(BuildingKind.FILM_STUDIO, 1920, ByTown(FILM_TOWN)),
-    Novelty(BuildingKind.AMUSEMENT_PARK, 1950, ByTown(FAIR_TOWN)),
-    Novelty(BuildingKind.SPACE_CENTER, 1960, place_space_center),
-    Novelty(BuildingKind.PEAR_HQ, 1980, place_pear_hq),
+    Novelty(BuildingKind.ROYAL_PALACE, 1850, place_royal_palace, "by the biggest town"),
+    Novelty(BuildingKind.SALT_CATHEDRAL, 1850, place_salt_cathedral, "on a salt deposit"),
+    Novelty(BuildingKind.SPA_RESORT, 1850, place_spa, "in hills beside a river or a lake"),
+    Novelty(
+        BuildingKind.WORLDS_FAIR,
+        1880,
+        ByTown(TownLevel.METROPOLIS),
+        _by_town(TownLevel.METROPOLIS),
+        until_year=1940,
+    ),
+    Novelty(
+        BuildingKind.FILM_STUDIO, 1920, ByTown(TownLevel.METROPOLIS), _by_town(TownLevel.METROPOLIS)
+    ),
+    Novelty(
+        BuildingKind.AMUSEMENT_PARK,
+        1950,
+        ByTown(TownLevel.METROPOLIS),
+        _by_town(TownLevel.METROPOLIS),
+    ),
+    Novelty(BuildingKind.SPACE_CENTER, 1960, place_space_center, "on flat land"),
+    Novelty(BuildingKind.PEAR_HQ, 1980, place_pear_hq, "by a skyscraper"),
+    Novelty(
+        BuildingKind.GIGAFACTORY, 2030, ByTown(TownLevel.METROPOLIS), _by_town(TownLevel.METROPOLIS)
+    ),
 )
 
 
@@ -233,9 +277,10 @@ class Novelties:
     works: list[Cell] = field(default_factory=list)
 
     @classmethod
-    def pick(cls, tile_map: TileMap, rng: np.random.Generator) -> Novelties:
-        """Picks this game's novelties, more of them on a map with more land."""
-        land = int(_land(tile_map).sum()) / REFERENCE_LAND
+    def pick(cls, place: TileMap, rng: np.random.Generator) -> Novelties:
+        """Picks this game's novelties, more of them on a place with more land: the map of the
+        whole place, lots for sale included."""
+        land = int(_land(place).sum()) / REFERENCE_LAND
         low, high = NOVELTIES_PER_GAME
         count = min(len(NOVELTIES), max(1, round(int(rng.integers(low, high + 1)) * land)))
         chosen = rng.choice(len(NOVELTIES), size=count, replace=False)
@@ -267,9 +312,58 @@ class Novelties:
             changed |= self._railway_works(growth, works)
         return changed
 
+    def odds(self, growth: Growth) -> list[NoveltyOdds]:
+        """Each one-off building this game may get, with its chance and why none comes up now."""
+        year = growth.year
+        found = []
+        for novelty in self.picked:
+            when = f"a year from {novelty.from_year}"
+            if novelty.until_year < 9999:
+                when += f" to {novelty.until_year}"
+            why = None
+            if novelty.kind in self.built:
+                why = "Built: one a game."
+            elif year < novelty.from_year:
+                why = f"Not before {novelty.from_year}."
+            elif year > novelty.until_year:
+                why = f"Only until {novelty.until_year}."
+            elif novelty.place(growth, novelty.kind, np.random.default_rng(0)) is None:
+                why = f"No place fits now: it goes up {novelty.where}"
+                if isinstance(novelty.place, ByTown):
+                    biggest = int(growth.nearby(Points.POPULATION).max())
+                    why += f", and the biggest town has {biggest}"
+                why += "."
+            found.append(NoveltyOdds(novelty.kind, YEARLY_CHANCE, when, why))
+        games = next(y for y in itertools.count(year) if olympic_year(y))
+        found.append(
+            NoveltyOdds(
+                BuildingKind.OLYMPIC_STADIUM,
+                self.olympic_chance,
+                f"in each Summer Games year, next in {games}, in the biggest town without one",
+            )
+        )
+        wanted = getattr(self, "railway_works", 0)
+        works = len(getattr(self, "works", []))
+        why = None
+        if works >= wanted:
+            why = f"All {wanted} this map gets stand."
+        elif year < RAILWAY_WORKS_YEAR:
+            why = f"Not before {RAILWAY_WORKS_YEAR}."
+        found.append(
+            NoveltyOdds(
+                BuildingKind.RAILWAY_WORKS,
+                YEARLY_CHANCE,
+                f"a year, {works} of {wanted} built, by the biggest town with none near,"
+                " a town by your stations counting five times",
+                why,
+            )
+        )
+        return found
+
     def _railway_works(self, growth: Growth, works: list[Cell]) -> set[Cell]:
-        """Puts railway works by the biggest town with none near it yet."""
-        built = _by_biggest_town(growth, BuildingKind.RAILWAY_WORKS, works)
+        """Puts railway works by the biggest town with none near it yet, the player's stations
+        drawing them."""
+        built = by_biggest_town(growth, BuildingKind.RAILWAY_WORKS, works, by_stations=True)
         if built is None:
             return set()
         works.append(built[1])
@@ -278,8 +372,13 @@ class Novelties:
 
     def _host(self, growth: Growth) -> set[Cell]:
         """Puts a stadium in the biggest town far enough from every earlier host."""
-        built = _by_biggest_town(growth, BuildingKind.OLYMPIC_STADIUM, self.hosts)
+        built = by_biggest_town(growth, BuildingKind.OLYMPIC_STADIUM, self.hosts)
         if built is None:
             return set()
         self.hosts.append(built[0])
         return {built[1]}
+
+    def move(self, move: Move) -> None:
+        """Moves the hosts and railway works onto the moved map."""
+        self.hosts = [move.cell(cell) for cell in self.hosts]
+        self.works = [move.cell(cell) for cell in self.works]

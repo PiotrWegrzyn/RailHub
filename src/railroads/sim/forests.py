@@ -2,9 +2,12 @@
 
 Each month a forest cell may be cleared, by chance: CLEARING_PER_POINT for every population or
 industry point in its neighbourhood (the cell and the cells next to it), and CLEARING_PER_MILL,
-a hundred times as much, for every lumber mill there. Open grassland may turn to forest, by
-SPREAD_PER_FOREST for every forest cell next to it, where nothing is built. A lumber mill with
-fewer than MILLS_CLOSE_BELOW forest cells in its neighbourhood closes. POPULATION_PER_CLEARING_POINT
+fifty times as much, for every logging camp there times how satisfied it is: nothing for a camp
+that sold none of its logs, twice it for one at 200%. So a fully satisfied camp among five to
+seven forest cells clears one every twelve to seventeen years. Open grassland may turn to forest, by SPREAD_PER_FOREST for every
+forest cell next to it, where nothing is built. A logging camp with fewer than MILLS_CLOSE_BELOW
+forest cells in its neighbourhood closes, and another comes up in the nearest cell one could go
+up in (Growth.fits), picked at random among those as near. POPULATION_PER_CLEARING_POINT
 population points clear a forest as fast as one point of industry.
 """
 
@@ -15,7 +18,7 @@ import numpy as np
 import numpy.typing as npt
 
 from railroads.sim.constructions import Building, BuildingKind
-from railroads.sim.grids import Cell
+from railroads.sim.grids import Cell, FlatIndices
 from railroads.sim.points import Points
 from railroads.sim.tilemap import Terrain, TileMap, Vegetation
 
@@ -23,12 +26,12 @@ if TYPE_CHECKING:
     from railroads.sim.growth import Growth
 
 CLEARING_PER_POINT = 0.00002
-CLEARING_PER_MILL = 100 * CLEARING_PER_POINT
+CLEARING_PER_MILL = 50 * CLEARING_PER_POINT
 SPREAD_PER_FOREST = 0.00004
 MILLS_CLOSE_BELOW = 3
-POPULATION_PER_CLEARING_POINT = 4
-
-type Cells = npt.NDArray[np.intp]
+# How far from a closed logging camp the next one is looked for, in cells.
+NEXT_CAMP_STEPS = 12
+POPULATION_PER_CLEARING_POINT = 6
 
 
 @dataclass(frozen=True, slots=True)
@@ -43,7 +46,7 @@ FORESTS = ForestRule()
 
 
 def forests_nearby(
-    tile_map: TileMap, near: Cells, cells: Cells | None = None
+    tile_map: TileMap, near: FlatIndices, cells: FlatIndices | None = None
 ) -> npt.NDArray[np.int64]:
     """How many forest cells each cell's neighbourhood holds, as a flat array, or each of the
     given flat cells alone. `near` holds every cell's neighbours as flat indices, one past the
@@ -57,15 +60,16 @@ def forests_nearby(
 
 def forest_turn(
     tile_map: TileMap,
-    near: Cells,
+    near: FlatIndices,
     people: npt.NDArray[np.float64] | npt.NDArray[np.int64],
-    mills: npt.NDArray[np.int64],
+    mills: npt.NDArray[np.float64] | npt.NDArray[np.int64],
     rule: ForestRule,
     months: int,
     rng: np.random.Generator,
-) -> tuple[Cells, Cells]:
+) -> tuple[FlatIndices, FlatIndices]:
     """Which forest cells are cleared and which grassland cells turn to forest over `months`,
-    from the population and industry points and the lumber mills in each neighbourhood. Says
+    from the population and industry points and the logging camps in each neighbourhood, each
+    camp counted by how satisfied it is. Says
     nothing of what stands in the cells; the vegetation is left as it is."""
     land = tile_map.terrain.ravel() == Terrain.LAND
     vegetation = tile_map.vegetation.ravel()
@@ -92,7 +96,7 @@ def _over(chance: npt.NDArray[np.float64], months: int) -> npt.NDArray[np.float6
 def change_forests(
     growth: Growth, rule: ForestRule, months: int, rng: np.random.Generator
 ) -> set[Cell]:
-    """Clears and spreads forests over `months`, closes the lumber mills left without
+    """Clears and spreads forests over `months`, closes the logging camps left without
     forest, and has growth weigh the land again around them; returns the cells that changed."""
     constructions = growth.constructions
     tile_map, grid, near = constructions.tile_map, growth.grid, growth.near
@@ -100,7 +104,8 @@ def change_forests(
         growth.nearby(Points.POPULATION) / POPULATION_PER_CLEARING_POINT
         + growth.nearby(Points.INDUSTRY)
     ).ravel()
-    mills = growth.nearby(Points.TIMBER).ravel()
+    served = np.append(growth.served(Points.TIMBER), 0.0)
+    mills = served[:-1] + served[near].sum(axis=0)
     cleared, grown = forest_turn(tile_map, near, people, mills, rule, months, rng)
     cols = grid.cols
     grown = np.array(
@@ -114,16 +119,45 @@ def change_forests(
     changed_cells = np.concatenate([cleared, grown])
     growth.forests_changed = {divmod(index, cols) for index in changed_cells.tolist()}
     changed = set(growth.forests_changed)
-    if BuildingKind.LUMBER_MILL in growth.counts:
-        count = growth.counts[BuildingKind.LUMBER_MILL]
+    if BuildingKind.LOGGING_CAMP in growth.counts:
+        count = growth.counts[BuildingKind.LOGGING_CAMP]
         mills = np.flatnonzero(count)
         forests = forests_nearby(tile_map, near, mills)
         closing = mills[forests < rule.mills_close_below]
+        closed = []
         for row, col in (divmod(int(index), cols) for index in closing):
             for _ in range(int(count[row, col])):
-                mill = Building((row, col), BuildingKind.LUMBER_MILL)
-                if growth.take_down(mill):
-                    changed |= growth.room.relocate(mill)
+                mill = Building((row, col), BuildingKind.LOGGING_CAMP)
+                growth.take_down(mill)
+                closed.append((row, col))
             changed.add((row, col))
+        growth.reweigh_land(changed_cells)
+        for cell in closed:
+            changed |= _next_camp(growth, cell, rng)
+        return changed
     growth.reweigh_land(changed_cells)
     return changed
+
+
+def _next_camp(growth: Growth, closed: Cell, rng: np.random.Generator) -> set[Cell]:
+    """Puts up a logging camp in place of one closed in a cell: in the nearest cell one could go
+    up in, picked at random among those as near; returns the cell, if it found one."""
+    ladder = next(
+        (ladder for ladder in growth.rule.ladders if ladder.kinds[0] == BuildingKind.LOGGING_CAMP),
+        None,
+    )
+    if ladder is None:
+        return set()
+    weights = growth.land_weights(ladder)
+    cols = growth.grid.cols
+    by_steps: dict[int, list[Cell]] = {}
+    for cell, steps in growth.grid.within(closed, NEXT_CAMP_STEPS).items():
+        if steps and weights[cell[0] * cols + cell[1]] > 0:
+            by_steps.setdefault(steps, []).append(cell)
+    for steps in sorted(by_steps):
+        cells = [cell for cell in by_steps[steps] if growth.fits(ladder, cell)]
+        if cells:
+            cell = cells[int(rng.integers(len(cells)))]
+            growth.build(Building(cell, BuildingKind.LOGGING_CAMP))
+            return {cell}
+    return set()

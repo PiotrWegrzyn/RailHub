@@ -19,7 +19,7 @@ class Dialog:
 def test_an_export_is_written_where_the_save_dialog_says_with_the_save_ending(
     tmp_path: Path,
 ) -> None:
-    files = DesktopFiles(saving=[(Dialog(str(tmp_path / "my line")), b"save bytes")])
+    files = DesktopFiles(saving=[(Dialog(str(tmp_path / "my line")), b"save bytes", ".save")])
 
     files.poll()
 
@@ -49,7 +49,7 @@ def test_dialogs_still_open_are_asked_again_on_the_next_frame(tmp_path: Path) ->
 
 
 def test_cancelling_the_save_dialog_writes_nothing(tmp_path: Path) -> None:
-    files = DesktopFiles(saving=[(Dialog(""), b"save bytes")])
+    files = DesktopFiles(saving=[(Dialog(""), b"save bytes", ".save")])
 
     files.poll()
 

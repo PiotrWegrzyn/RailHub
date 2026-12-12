@@ -16,7 +16,7 @@ import time
 import numpy as np
 from imgui_bundle import hello_imgui, imgui
 
-from railroads.ui import app
+from railroads.ui import app, cli
 from railroads.ui.pixel.web_painter import Message, WorkerPainter
 from railroads.ui.pixel.world import PixelWorld
 
@@ -56,12 +56,27 @@ def _timed_render(
     resolution: int = 1,
     fine_relief: bool = False,
     over_ground: bool = False,
+    surfaces: bool = True,
+    standing: bool = True,
 ):
     before = time.perf_counter()
-    pixels = _plain_render(self, chunk_x, chunk_y, resolution, fine_relief, over_ground)
+    pixels = _plain_render(
+        self, chunk_x, chunk_y, resolution, fine_relief, over_ground, surfaces, standing
+    )
     kind = _kind(self, chunk_x, chunk_y, resolution, fine_relief, over_ground)
     _renders.append((kind, time.perf_counter() - before))
     return pixels
+
+
+_plain_track_shapes = PixelWorld.track_shapes
+
+
+def _timed_track_shapes(self: PixelWorld, chunk_x: int, chunk_y: int, scale: int):
+    before = time.perf_counter()
+    shapes = _plain_track_shapes(self, chunk_x, chunk_y, scale)
+    kind = "raised" if self.rises(chunk_x, chunk_y) else "flat"
+    _renders.append((f"track {kind} x{scale}", time.perf_counter() - before))
+    return shapes
 
 
 def _kind(
@@ -71,13 +86,19 @@ def _kind(
     resolution: int,
     fine_relief: bool,
     over_ground: bool,
+    surfaces: bool = True,
+    what: str = "picture",
 ) -> str:
+    del surfaces
+    if what == "track":
+        kind = "raised" if world.rises(chunk_x, chunk_y) else "flat"
+        return f"track {kind} x{resolution}"
     if fine_relief and resolution > 1:
         kind = "fine raised"
-    elif world.rises(chunk_x, chunk_y):
-        kind = "raised"
     else:
-        kind = "flat over ground" if over_ground else "flat"
+        kind = "raised" if world.rises(chunk_x, chunk_y) else "flat"
+        if over_ground:
+            kind += " over ground"
     return f"{kind} x{resolution}"
 
 
@@ -147,8 +168,9 @@ def _report() -> None:
 
 
 PixelWorld.render = _timed_render
+PixelWorld.track_shapes = _timed_track_shapes
 WorkerPainter.heard = _timed_heard
 app.App.gui = _timed_gui
 
 if __name__ == "__main__":
-    app.main()
+    cli.main()

@@ -3,12 +3,13 @@ from typing import Any
 import pytest
 
 from railroads import newgame
-from railroads.newgame import EARLIEST_START_YEAR, MapChoice, Settings, allowed_start_year
+from railroads.newgame import EARLIEST_START_YEAR, allowed_start_year
 from railroads.saves import Saves
+from railroads.settings import MapChoice, Settings
 from railroads.sim.clock import END_YEAR, HISTORY_START, START_YEAR
 from railroads.sim.constructions import Constructions
 from railroads.sim.steps import Steps
-from railroads.ui.app import parse_args, settings_from
+from railroads.ui.cli import parse_args, settings_from
 from railroads.ui.main_menu import MainMenu
 
 
@@ -29,17 +30,13 @@ def test_play_begins_no_earlier_than_1804(wished: int, allowed: int) -> None:
     assert year == allowed
 
 
-def test_the_earliest_start_is_1804_and_the_suggested_one_1850() -> None:
-    assert (EARLIEST_START_YEAR, START_YEAR) == (1804, 1850)
-
-
 def test_a_new_game_wished_to_begin_too_early_begins_in_1804(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     grown: list[int] = []
 
     def quick_growth(
-        tile_map: Any, rng: Any, months: int, history: Any, progress: Any
+        tile_map: Any, rng: Any, months: int, history: Any, progress: Any, look: Any
     ) -> Steps[Constructions]:
         grown.append(months)
         yield

@@ -2,7 +2,6 @@ import numpy as np
 
 from railroads.sim.clock import GameClock
 from railroads.sim.constructions import Building, BuildingKind, Constructions
-from railroads.sim.economy import COLLECTION_RADIUS
 from railroads.sim.geo import Bounds
 from railroads.sim.grids import HexGrid
 from railroads.sim.growth import Growth
@@ -10,6 +9,7 @@ from railroads.sim.ladders import GrowthRule
 from railroads.sim.routes import build_station
 from railroads.sim.summaries import Reach, summarize
 from railroads.sim.tilemap import Relief, Temperature, Terrain, TileMap, Vegetation
+from railroads.sim.trade import COLLECTION_RADIUS
 
 
 def make_growth() -> Growth:
@@ -43,10 +43,10 @@ def test_a_summary_lists_what_was_built_within_reach_of_a_station_and_where() ->
         put_up(growth, (10, 25), BuildingKind.FARM)
 
     summary = summarize("March 1850", growth.rule.points, reach, changes)
-
     assert summary is not None
-    assert summary.date == "March 1850"
     (station,) = summary.stations
+
+    assert summary.date == "March 1850"
     assert station.station == (10, 10)
     assert station.changes == {BuildingKind.HOUSE: 2}
     assert station.cells == ((10, 12),)

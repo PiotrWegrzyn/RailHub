@@ -1,17 +1,32 @@
 import ctypes
+import json
+import pickle
 from types import SimpleNamespace
 from typing import Any
 
 import numpy as np
 import pytest
-from test_elevation import world_over_mountains
+from imgui_bundle import hello_imgui  # noqa: TID251
+from screens import FakeTexture, world_over_mountains
 
 from railroads.sim.constructions import Building, BuildingKind
-from railroads.ui.pixel import copies, web_painter
+from railroads.sim.grids import HexGrid
+from railroads.ui.pixel import copies, engine_pictures, trains, web_painter
 from railroads.ui.pixel import layer as layer_module
+from railroads.ui.pixel.chunk_painter import Painter
 from railroads.ui.pixel.copies import ChunkJob, WorldCopy
+from railroads.ui.pixel.engine_pictures import EnginePictures
 from railroads.ui.pixel.layer import PixelLayer, painter_for
-from railroads.ui.pixel.painter import Painter
+from railroads.ui.pixel.projection import PixelProjection
+from railroads.ui.pixel.train_layer import engine_picture
+from railroads.ui.pixel.trains import (
+    HEADINGS,
+    Drawings,
+    GrownTrainSprites,
+    Look,
+    fine_pictures,
+    page_of,
+)
 from railroads.ui.pixel.web_painter import (
     JOBS_PER_WORKER,
     WorkerPainter,
@@ -20,6 +35,7 @@ from railroads.ui.pixel.web_painter import (
     page_workers,
 )
 from railroads.ui.pixel.world import PixelWorld
+from railroads.version import VERSION
 
 
 class FakePage:
@@ -42,8 +58,10 @@ class FakePage:
         taken, self.inbox = self.inbox, []
         return taken
 
-    def start(self, *workers: int) -> None:
-        self.inbox += [{"worker": worker, "kind": "ready"} for worker in workers]
+    def start(self, *workers: int, version: str = VERSION) -> None:
+        self.inbox += [
+            {"worker": worker, "kind": "ready", "version": version} for worker in workers
+        ]
 
     def fail(self, worker: int) -> None:
         self.queues[worker] = []
@@ -57,6 +75,15 @@ class FakePage:
             queue, self.queues[worker] = self.queues[worker], []
             copy = self.copies[worker]
             for message in queue:
+                if message["kind"] == "train page":
+                    page = copies.train_page(message["data"])
+                    pixels = page.pixels
+                    self.inbox.append(
+                        {"worker": worker, "kind": "train page", "job": message["job"]}
+                        | {"pixels": pixels.tobytes(), "shape": list(pixels.shape)}
+                        | {"spots": page.spots_json}
+                    )
+                    continue
                 kind, number = message["kind"], message["world"]
                 if kind == "world":
                     copy.start(number, message["data"])
@@ -92,7 +119,7 @@ def test_until_a_worker_is_ready_chunks_are_painted_on_the_frames() -> None:
     done = painted(painter)
 
     assert not painter.threaded
-    np.testing.assert_array_equal(done["chunk"], world.render(*mountains, 2))
+    assert np.array_equal(done["chunk"], world.render(*mountains, 2))
 
 
 def test_a_ready_worker_paints_the_chunks_and_one_still_starting_only_holds_the_world() -> None:
@@ -110,8 +137,8 @@ def test_a_ready_worker_paints_the_chunks_and_one_still_starting_only_holds_the_
 
     assert painter.threaded
     assert starting == ["world"]
-    np.testing.assert_array_equal(done["mountains"], world.render(*mountains, 2))
-    np.testing.assert_array_equal(done["plains"], world.render(*plains, 2))
+    assert np.array_equal(done["mountains"], world.render(*mountains, 2))
+    assert np.array_equal(done["plains"], world.render(*plains, 2))
     assert painter.waiting() == 0
 
 
@@ -158,7 +185,7 @@ def test_changes_reach_a_worker_before_any_chunk_asked_for_after_them() -> None:
     done = painted(painter)
 
     assert kinds == ["update", "paint"]
-    np.testing.assert_array_equal(done["plains"], world.render(*plains, 2))
+    assert np.array_equal(done["plains"], world.render(*plains, 2))
 
 
 def test_a_layer_catching_up_sends_a_change_so_the_chunks_asked_for_next_go_out_alone(
@@ -201,7 +228,7 @@ def test_a_failed_workers_chunks_go_to_another() -> None:
 
     assert lost
     assert set(done) == {mountains, plains}
-    np.testing.assert_array_equal(done[lost[0]], world.render(*lost[0], 2))
+    assert np.array_equal(done[lost[0]], world.render(*lost[0], 2))
 
 
 def test_once_every_worker_failed_the_frames_paint_again() -> None:
@@ -219,7 +246,25 @@ def test_once_every_worker_failed_the_frames_paint_again() -> None:
     done = painted(painter)
 
     assert not threaded
-    np.testing.assert_array_equal(done["chunk"], world.render(*mountains, 2))
+    assert np.array_equal(done["chunk"], world.render(*mountains, 2))
+
+
+def test_a_worker_of_another_version_counts_as_failed_and_the_frames_paint() -> None:
+    world, mountains, _ = world_over_mountains()
+    page = FakePage(1)
+    page.start(0, version="0.5.47")
+    workers = Workers(page)
+    painter = WorkerPainter(world, workers)
+    painter.finished()
+    painter.want("chunk", job(world, mountains), True, 1.0)
+
+    painter.work_once(1.0)
+    done = painted(painter)
+
+    assert workers.dead == {0}
+    assert not painter.threaded
+    assert page.kinds(0) == []
+    assert np.array_equal(done["chunk"], world.render(*mountains, 2))
 
 
 def test_a_chunk_a_worker_could_not_paint_is_painted_on_a_frame(
@@ -280,7 +325,7 @@ def test_a_new_map_takes_the_workers_over_and_the_old_one_paints_on_its_frames()
     assert not first.threaded
     assert first.waiting() == 1
     assert set(done) == {"new"}
-    np.testing.assert_array_equal(done["new"], new.render(*plains, 2))
+    assert np.array_equal(done["new"], new.render(*plains, 2))
 
 
 def test_workers_still_starting_get_the_world_as_the_map_is_made_and_never_again(
@@ -323,8 +368,8 @@ def test_a_worker_ready_later_paints_the_world_as_it_is_then() -> None:
     done = painted(painter)
 
     assert painting == [1, 1]
-    np.testing.assert_array_equal(done["mountains"], world.render(*mountains, 2))
-    np.testing.assert_array_equal(done["plains"], world.render(*plains, 2))
+    assert np.array_equal(done["mountains"], world.render(*mountains, 2))
+    assert np.array_equal(done["plains"], world.render(*plains, 2))
 
 
 def test_a_worker_that_cant_be_posted_to_paints_no_more_and_another_takes_its_chunk(
@@ -375,7 +420,7 @@ def test_with_workers_the_layer_never_waits_and_draws_raised_chunks_as_the_frame
     assert not layer._moved(camera, 1.0)
     assert taken == {mountains}
     assert layer._painter.waiting() == 0
-    np.testing.assert_array_equal(layer._chunks[(*mountains, 2)], world.render(*mountains, 2))
+    assert np.array_equal(layer._chunks[(*mountains, 2)], world.render(*mountains, 2))
 
 
 class FakeJsMessage:
@@ -468,3 +513,147 @@ def test_a_message_whose_pixels_cant_be_copied_fails_and_the_others_still_come()
     assert taken[0]["job"] == 5
     assert "out of bounds" in taken[0]["error"]
     assert taken[1] == {"worker": 1, "kind": "dead"}
+
+
+LOOK_PAGE = ((1.0, 0.0, 0.0, 0.5), (Look.ENGINE, "puffing_billy"), 2, 64, 0.0)
+
+
+@pytest.mark.parametrize("past", [0.0, 1 / 3])
+def test_a_worker_draws_a_train_page_as_the_frames_would(past: float) -> None:
+    page = FakePage(1)
+    workers = Workers(page)
+    page.start(0)
+    workers.poll()
+    matrix, look, times, width, _ = LOOK_PAGE
+    workers.ask_page("page", look, pickle.dumps((*LOOK_PAGE[:4], past)))
+    page.work(0)
+
+    workers.poll()
+
+    pixels, spots = workers.pages["page"]  # type: ignore[misc]
+    headings = [index + past for index in range(HEADINGS)]
+    here, here_spots = page_of(fine_pictures(matrix, look, times, headings), width)
+    assert np.array_equal(pixels, here)
+    assert spots == here_spots
+
+
+def test_a_train_page_asked_of_a_worker_that_fails_is_left_to_the_frames() -> None:
+    page = FakePage(1)
+    workers = Workers(page)
+    page.start(0)
+    workers.poll()
+    workers.ask_page("page", LOOK_PAGE[1], pickle.dumps(LOOK_PAGE))
+    page.fail(0)
+
+    workers.poll()
+
+    assert workers.pages == {"page": None}
+
+
+def test_no_train_page_is_asked_for_before_a_worker_is_ready() -> None:
+    page = FakePage(1)
+    workers = Workers(page)
+
+    asked = workers.ask_page("page", LOOK_PAGE[1], pickle.dumps(LOOK_PAGE))
+
+    assert not asked
+    assert page.queues == [[]]
+
+
+def test_every_page_of_a_look_is_drawn_by_the_worker_that_drew_its_first() -> None:
+    page = FakePage(2)
+    workers = Workers(page)
+    page.start(0, 1)
+    workers.poll()
+
+    for size, look in enumerate(("engine", "car", "car", "engine", "car")):
+        workers.ask_page((look, size), look, b"")
+
+    assert [len(queue) for queue in page.queues] == [2, 3]
+
+
+def test_a_look_goes_to_another_worker_once_its_own_fails() -> None:
+    page = FakePage(2)
+    workers = Workers(page)
+    page.start(0, 1)
+    workers.poll()
+    workers.ask_page("big", "engine", b"")
+    page.fail(0)
+    workers.poll()
+
+    workers.ask_page("small", "engine", b"")
+
+    assert page.kinds(1) == ["train page"]
+
+
+def test_workers_draw_ahead_what_every_picture_of_an_engine_is_shrunk_from(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    page = FakePage(1)
+    workers = Workers(page)
+    page.start(0)
+    workers.poll()
+    projection = PixelProjection.of(HexGrid(rows=10, cols=10, km_per_cell=2.0), 0.0, 1.0)
+    layer = SimpleNamespace(world=SimpleNamespace(projection=projection))
+    monkeypatch.setattr(engine_pictures, "page_workers", lambda: workers)
+    pictures = EnginePictures(lambda: layer)
+    frames, worker = Drawings(), Drawings()
+    asked = []
+    for _ in range(3):
+        monkeypatch.setattr(trains, "DRAWINGS", frames)
+        pictures.draw_ahead(["flying_scotsman"])
+        asked.append(len(page.queues[0]))
+        monkeypatch.setattr(trains, "DRAWINGS", worker)
+        page.work(0)
+        workers.poll()
+    monkeypatch.setattr(trains, "DRAWINGS", frames)
+    monkeypatch.setattr(trains, "_picture", None)
+    sprites = GrownTrainSprites(tuple(float(v) for v in projection.matrix.ravel()))
+
+    pixels = engine_picture(sprites, projection.matrix, "flying_scotsman", 4)
+
+    assert asked == [1, 1, 0]
+    assert pixels[..., 3].any()
+
+
+def test_a_window_shows_room_for_an_engine_until_workers_have_drawn_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    page = FakePage(2)
+    workers = Workers(page)
+    page.start(0, 1)
+    workers.poll()
+    projection = PixelProjection.of(HexGrid(rows=10, cols=10, km_per_cell=2.0), 0.0, 1.0)
+    matrix_key = tuple(float(v) for v in projection.matrix.ravel())
+    layer = SimpleNamespace(
+        world=SimpleNamespace(projection=projection), sprites=GrownTrainSprites(matrix_key)
+    )
+    monkeypatch.setattr(engine_pictures, "page_workers", lambda: workers)
+    monkeypatch.setattr(
+        hello_imgui, "create_texture_gpu_from_rgba_data", lambda pixels: FakeTexture()
+    )
+    monkeypatch.setattr(hello_imgui, "request_refresh", lambda: None)
+    pictures = EnginePictures(lambda: layer)
+
+    _, meanwhile = pictures.get("flying_scotsman", 2)
+    asked = [page.kinds(worker) for worker in (0, 1)]
+    page.work()
+    _, drawn = pictures.get("flying_scotsman", 2)
+
+    assert meanwhile == engine_pictures.ABOUT
+    assert asked == [["train page"], ["train page"]]
+    assert drawn != meanwhile
+
+
+def test_a_worker_draws_the_maps_sheet_of_a_look_as_the_page_would() -> None:
+    projection = PixelProjection.of(HexGrid(rows=10, cols=10, km_per_cell=2.0), 0.0, 1.0)
+    matrix_key = tuple(float(v) for v in projection.matrix.ravel())
+    look = (trains.Look.ENGINE, "flying_scotsman")
+    here = list(trains.far_pictures(matrix_key, look))
+
+    page = copies.train_page(pickle.dumps((matrix_key, look)))
+
+    spots = json.loads(page.spots_json)
+    for picture, (x, y, w, h, *anchor) in zip(here, spots, strict=True):
+        assert tuple(anchor) == picture.anchor
+        assert np.array_equal(page.pixels[y : y + h, x : x + w], np.asarray(picture.image))

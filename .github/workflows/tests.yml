@@ -1,0 +1,39 @@
+name: Tests
+
+# The full suite runs here on every push, so sessions run only the tests their change touches
+# (uv run pytest --testmon) and check this run after pushing. Promoting to master waits for a
+# green run on the staging commit it releases.
+on:
+  push:
+    branches: [master, staging]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ruff:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.14"
+          enable-cache: true
+      - run: uv run ruff check
+      - run: uv run ruff format --check
+
+  pytest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.14"
+          enable-cache: true
+      - run: sudo apt-get update && sudo apt-get install -y libgl1 libegl1 libxrandr2 libxinerama1 libxcursor1 libxi6
+      - run: uv run pytest -q -n auto --durations=20

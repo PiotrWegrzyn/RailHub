@@ -1,41 +1,99 @@
 """What the map view draws over the map: cell outlines and grid lines, station names, the compass,
-the buildings a search found, the status strip saying what is under the pointer and the card of
-the hovered cell's buildings."""
+the buildings a search found, the status strip saying what is under the pointer, the card of
+the hovered cell's buildings and, while Shift is held, how satisfied buildings are."""
 
+import itertools
 import math
 from collections import Counter
+from functools import cache
 
 import numpy as np
-from imgui_bundle import imgui
+import numpy.typing as npt
+from imgui_bundle import hello_imgui, imgui
+from imgui_bundle import icons_fontawesome_4 as fa
+from PIL import Image, ImageDraw, ImageFilter
 
-from railroads.sim.constructions import Building, Construction, Constructions, Station, Track
-from railroads.sim.economy import Satisfaction
-from railroads.sim.grids import HEX_RADIUS, HEX_ROW_STEP, Cell, Grid
+from railroads.sim.amounts import EPSILON
+from railroads.sim.constructions import (
+    Annex,
+    Building,
+    BuildingKind,
+    Construction,
+    Constructions,
+    Station,
+    Track,
+)
+from railroads.sim.goods import HANDED_OUT
+from railroads.sim.grids import HEX_RADIUS, HEX_ROW_STEP, Cell, FloatArray, Grid
 from railroads.sim.growth import Growth
 from railroads.sim.railway import Railway
+from railroads.sim.reach import reach_of
 from railroads.sim.tilemap import Relief, TileMap
-from railroads.sim.track_rules import TrackBed
+from railroads.sim.towns import Towns
+from railroads.sim.track_rules import TrackBed, bed_name
+from railroads.sim.trade import HALF_SATISFIED, Satisfaction, Trade
+from railroads.sim.yearly import makes_of, needs_of
+from railroads.ui import kit
 from railroads.ui.biomes import biome_of
-from railroads.ui.hex_details import mood_text, recently_described
-from railroads.ui.iso_camera import ZOOM_CELL_WIDTHS, IsoCamera, Vec2
+from railroads.ui.build_menu import reach_border
+from railroads.ui.hex_rows import mood_text, recently_described
+from railroads.ui.iso_camera import PIXEL_CELL_WIDTH, ZOOM_CELL_WIDTHS, IsoCamera, Vec2
 from railroads.ui.minimap import MinimapLayout
+from railroads.ui.ornate import hover_card
+from railroads.ui.palette import BONE
+from railroads.ui.pixel.layer import blown_up_texture
+from railroads.ui.pixel.track_ends import RISE
 from railroads.ui.search import BuildingSearch, pulse
+from railroads.ui.supply_lines import BRINGS, PIECES, TAKES, SupplyLine, line_width
 from railroads.ui.theme import (
+    DOT,
     MOODS,
     OVERLAY,
-    OVERLAY_FLAGS,
     TEXT,
     Rgba,
+    building_name,
     color_u32,
+    colored,
+    draw_good_icon,
     good_icon,
     rgba_u32,
+    town_tint,
 )
+from railroads.words import times_over
 
 GRID_COLOR = (0.0, 0.0, 0.0, 0.25)
 HOVER_COLOR = (1.0, 1.0, 1.0, 0.9)
 SELECTED_COLOR = (1.0, 0.85, 0.2, 1.0)
 COMPASS_COLOR = (1.0, 1.0, 1.0, 0.85)
 FOUND_COLOR = (0.3, 0.95, 1.0, 1.0)
+# The selected cell's hand-out range and the buildings in it that take what it makes: washed, or
+# filled and outlined where the graphics card can't wash them.
+HAND_OUT_RING = (1.0, 0.85, 0.3, 0.95)
+CONSUMER_WASH = (0.8, 1.0, 0.72, 0.5)
+CONSUMER_FILL = (0.25, 0.85, 0.3, 0.35)
+CONSUMER_LINE = (0.3, 0.95, 0.35, 0.95)
+# What Shift lays over the land under buildings by how much of what they want they get: all,
+# at least half, short of half and nothing at all.
+SATISFIED_TINT = (0.2, 0.85, 0.25, 0.5)
+HALF_SATISFIED_TINT = (0.95, 0.88, 0.15, 0.5)
+LITTLE_SATISFIED_TINT = (1.0, 0.5, 0.1, 0.5)
+UNSATISFIED_TINT = (0.9, 0.12, 0.1, 0.5)
+# The edge drawn round a cell in which some kind of building gets nothing at all.
+STARVING_EDGE = (0.35, 0.02, 0.02, 0.95)
+STARVING_RIM = (0.42, 0.02, 0.02, 0.1)
+# What the satisfaction lens's colours mean, as its legend shows them (theme.legend).
+MOODS_LEGEND = (
+    (SATISFIED_TINT, "all", False),
+    (HALF_SATISFIED_TINT, f"{HALF_SATISFIED:.0%}+", False),
+    (LITTLE_SATISFIED_TINT, f"under {HALF_SATISFIED:.0%}", False),
+    (UNSATISFIED_TINT, "nothing", False),
+    (STARVING_EDGE, "a kind gets nothing", True),
+)
+MOODS_TITLE = "Share of what buildings want"
+TOWNS_TITLE = "Towns: a colour each"
+TOWNS_NOTE = "Passengers and mail travel only between towns."
+# From this cell width the tint fills each cell's hexagon; further out it is a square.
+TINT_HEXES_FROM = 8
 # From this cell width, buildings found are outlined; further out each is a small square.
 OUTLINE_FOUND_FROM = 16
 MOST_OUTLINES = 1500
@@ -43,12 +101,31 @@ MOST_FOUND_MARKS = 6000
 MOST_MINIMAP_MARKS = 3000
 # Station names show from this zoom level in, this many cell widths above the station's middle.
 NAMES_FROM_ZOOM = 2
+# The gold dollar hanging over every building the player controls (railroads.sim.ownership.CONTROL):
+# from how wide a cell it shows, how tall it is and how far over the top of the building's picture
+# it hangs, both in cell widths.
+MARKERS_FROM_WIDTH = 24.0
+MARKER_HEIGHT = 0.12
+MARKER_GAP = 0.02
+# The dollar is drawn this many pixels wide and high, and its gold side this many pixels deep,
+# before the screen shrinks it.
+DOLLAR_WIDTH = 96
+DOLLAR_HEIGHT = 128
+DOLLAR_DEPTH = 7
 NAME_LIFT = 0.55
 NAME_PADDING = 6.0
 STATUS_MARGIN = 10.0
 STATUS_PADDING = 10.0
+# How much of the map's top right the status strip leaves to the compass.
+STATUS_COMPASS_ROOM = 80.0
 # How big the goods' icons are in the card of the hovered cell's buildings.
 HOVER_ICON = 16.0
+# The icons of the goods on the supply lines: from how wide a cell they show, and how big they are
+# as a share of a cell's width, in points at the least and at the most.
+LINE_GOODS_FROM = 64
+LINE_GOOD_SIZE = 0.19
+LEAST_LINE_GOOD = 15.0
+MOST_LINE_GOOD = 26.0
 # Lower left, upper left, top and upper right corner: three edges per hexagon draw the whole grid.
 _HEX_EDGE_ANGLES = np.radians([150, 210, 270, 330])
 
@@ -60,9 +137,10 @@ def draw_outline(
     center: Vec2,
     cell: Cell,
     rgba: Rgba = HOVER_COLOR,
+    thickness: float = 2.0,
 ) -> None:
     points = [imgui.ImVec2(*camera.to_screen(x, y, center)) for x, y in grid.corners(*cell)]
-    draw_list.add_polyline(points, rgba_u32(rgba), 2.0, imgui.ImDrawFlags_.closed.value)
+    draw_list.add_polyline(points, rgba_u32(rgba), thickness, imgui.ImDrawFlags_.closed.value)
 
 
 def visible_area(
@@ -124,6 +202,10 @@ def _draw_hex_lines(
         draw_list.add_polyline([imgui.ImVec2(x, y) for x, y in points], line, 1.0, 0)
 
 
+# How far off the screen, in points, a station can be for its name's tag to still reach it.
+TAG_REACH = 600.0
+
+
 def draw_station_names(
     draw_list: imgui.ImDrawList, camera: IsoCamera, grid: Grid, railway: Railway, center: Vec2
 ) -> None:
@@ -131,9 +213,12 @@ def draw_station_names(
     if camera.zoom_level < NAMES_FROM_ZOOM:
         return
     width = camera.cell_width
+    screen = imgui.get_io().display_size
     for station in railway.stations():
-        name = railway.name_of(station)
         x, y = camera.to_screen(*grid.center(*station), center)
+        if not (-TAG_REACH <= x <= screen.x + TAG_REACH and 0 <= y <= screen.y + TAG_REACH):
+            continue
+        name = railway.name_of(station)
         size = imgui.calc_text_size(name)
         left = x - size.x / 2 - NAME_PADDING
         bottom = y - width * NAME_LIFT
@@ -142,6 +227,104 @@ def draw_station_names(
             (left, top), (x + size.x / 2 + NAME_PADDING, bottom), color_u32(OVERLAY), 5.0
         )
         draw_list.add_text((x - size.x / 2, top + NAME_PADDING / 2), color_u32(TEXT), name)
+
+
+def draw_owned_markers(
+    draw_list: imgui.ImDrawList,
+    camera: IsoCamera,
+    tops: list[tuple[float, float, float]],
+    center: Vec2,
+    clip: tuple[Vec2, Vec2],
+) -> None:
+    """A gold dollar hanging over every building the player controls (scenery.owned_tops), once a
+    cell is MARKERS_FROM_WIDTH pixels wide; only those within `clip`."""
+    width = camera.cell_width
+    if width < MARKERS_FROM_WIDTH or not tops:
+        return
+    texture = imgui.ImTextureRef(_dollar_texture().texture_id())
+    xs, ys = camera.to_screen(
+        np.array([top[0] for top in tops]), np.array([top[1] for top in tops]), center
+    )
+    pixel = width / PIXEL_CELL_WIDTH
+    (left, top_edge), (right, bottom) = clip
+    for (_, _, rise), x, y in zip(tops, xs.tolist(), ys.tolist(), strict=True):
+        high = width * MARKER_HEIGHT
+        wide = high * DOLLAR_WIDTH / DOLLAR_HEIGHT
+        foot = y - rise * pixel - width * MARKER_GAP
+        if x + wide < left or x - wide > right or foot < top_edge or foot - high > bottom:
+            continue
+        draw_list.add_image(texture, (x - wide / 2, foot - high), (x + wide / 2, foot))
+
+
+@cache
+def _dollar_texture() -> hello_imgui.TextureGpu:
+    return blown_up_texture(dollar_picture(), 1)
+
+
+def _shifted(mask: npt.NDArray[np.float32], dx: int, dy: int) -> npt.NDArray[np.float32]:
+    """A mask moved `dx` pixels right and `dy` down, what it leaves empty."""
+    out = np.zeros_like(mask)
+    h, w = mask.shape
+    out[max(dy, 0) : h + min(dy, 0), max(dx, 0) : w + min(dx, 0)] = mask[
+        max(-dy, 0) : h + min(-dy, 0), max(-dx, 0) : w + min(-dx, 0)
+    ]
+    return out
+
+
+def _dollar_glyph() -> npt.NDArray[np.float32]:
+    """Where the dollar sign is solid: an S of two round strokes and a bar through it."""
+    mask = Image.new("L", (DOLLAR_WIDTH, DOLLAR_HEIGHT), 0)
+    draw = ImageDraw.Draw(mask)
+    stroke = 7.5
+    path = [
+        (46 + 21 * math.cos(math.radians(a)), 43 + 20 * math.sin(math.radians(a)))
+        for a in np.linspace(-25, -270, 120)
+    ] + [
+        (46 + 21 * math.cos(math.radians(a)), 83 + 20 * math.sin(math.radians(a)))
+        for a in np.linspace(-90, 155, 120)
+    ]
+    for x, y in path:
+        draw.ellipse((x - stroke, y - stroke, x + stroke, y + stroke), fill=255)
+    draw.rectangle((41, 10, 51, 116), fill=255)
+    return np.asarray(mask, dtype=np.float32) / 255
+
+
+def dollar_picture() -> npt.NDArray[np.uint8]:
+    """A gold dollar sign like a model's: its face shading from pale to deep gold, lit on its
+    upper left edges and shaded on its lower right, a glint across it, its gold side showing
+    down to the right and a dark outline round it so it reads on any ground."""
+    face = _dollar_glyph()
+    rgb = np.zeros((DOLLAR_HEIGHT, DOLLAR_WIDTH, 3), np.float32)
+    alpha = np.zeros((DOLLAR_HEIGHT, DOLLAR_WIDTH), np.float32)
+    for k in range(DOLLAR_DEPTH, 0, -1):
+        side = _shifted(face, k, k // 2 + 1)
+        t = k / DOLLAR_DEPTH
+        colour = np.array([150, 96, 22]) * (1 - t) + np.array([96, 58, 10]) * t
+        rgb = rgb * (1 - side[..., None]) + colour * side[..., None]
+        alpha = np.maximum(alpha, side)
+    down = np.linspace(0, 1, DOLLAR_HEIGHT)[:, None]
+    pale, gold, deep = np.array([255, 236, 150]), np.array([240, 182, 52]), np.array([196, 132, 26])
+    shading = np.where(
+        down < 0.5,
+        pale * (1 - down * 2) + gold * down * 2,
+        gold * (2 - down * 2) + deep * (down * 2 - 1),
+    )
+    shading = np.repeat(shading[:, None, :], DOLLAR_WIDTH, axis=1)
+    rgb = rgb * (1 - face[..., None]) + shading * face[..., None]
+    alpha = np.maximum(alpha, face)
+    lit = face * (1 - _shifted(face, 2, 2)) * 0.8
+    shade = face * (1 - _shifted(face, -2, -2)) * 0.6
+    rgb = rgb * (1 - lit[..., None]) + np.array([255, 248, 210]) * lit[..., None]
+    rgb = rgb * (1 - shade[..., None]) + np.array([140, 88, 14]) * shade[..., None]
+    rows, cols = np.mgrid[0:DOLLAR_HEIGHT, 0:DOLLAR_WIDTH]
+    glint = (np.abs(cols - 0.5 * rows - 10) < 4) * face * 0.45
+    rgb = rgb * (1 - glint[..., None]) + np.array([255, 252, 230]) * glint[..., None]
+    solid = Image.fromarray(((alpha > 0.5) * 255).astype(np.uint8))
+    grown = np.asarray(solid.filter(ImageFilter.MaxFilter(3)), dtype=np.float32) / 255
+    outline = grown * (1 - np.asarray(solid, dtype=np.float32) / 255)
+    rgb = rgb * (1 - outline[..., None]) + np.array([70, 42, 6]) * outline[..., None]
+    alpha = np.maximum(alpha, outline)
+    return np.dstack([np.clip(rgb, 0, 255), alpha * 255]).astype(np.uint8)
 
 
 def draw_compass(draw_list: imgui.ImDrawList, camera: IsoCamera, anchor: Vec2) -> None:
@@ -234,39 +417,47 @@ def status_text(
     hovered: Cell | None,
     over_minimap: bool,
 ) -> str:
-    """What the status strip says: the zoom, and what is under the pointer."""
-    zoom = f"Zoom {camera.zoom_level + 1}/{len(ZOOM_CELL_WIDTHS)}"
-    if over_minimap:
-        return f"{zoom}. Click or drag on the map overview to look there, scroll to zoom it."
-    if hovered is None:
-        return f"{zoom}. Drag to pan, scroll or -/+ to zoom."
+    """What the status strip says: the zoom, and what is under the pointer, in short parts."""
+    zoom = f"{fa.ICON_FA_SEARCH} {camera.zoom_level + 1}/{len(ZOOM_CELL_WIDTHS)}"
+    if over_minimap or hovered is None:
+        return zoom
     tile = tile_map.tile(hovered)
     row, col = hovered
-    hills = " hills" if tile.relief == Relief.HILLS else ""
-    built = _built_note(constructions, hovered)
+    land = biome_of(tile).name.title()
+    land += " hills" if tile.relief == Relief.HILLS else ""
+    land += ", minor river" if tile.stream else ""
+    parts = [zoom, land, *_built_notes(constructions, hovered)]
     level = int(satisfaction[row, col])
-    mood = f"; {Satisfaction(level).name.lower()}" if level >= 0 else ""
-    return f"{zoom}. {biome_of(tile).name.title()}{hills}{built}{mood}"
+    if level >= 0:
+        parts.append(Satisfaction(level).name.lower())
+    return DOT.join(parts)
 
 
-def _built_note(constructions: Constructions, cell: Cell) -> str:
+def _built_notes(constructions: Constructions, cell: Cell) -> list[str]:
     built = constructions.at(cell)
     if not built:
-        return ""
-    counts = Counter(_construction_name(construction) for construction in built)
-    listed = ", ".join(name if n == 1 else f"{name} x{n}" for name, n in counts.items())
+        return []
+    counts = Counter(_construction_name(construction, constructions) for construction in built)
+    listed = ", ".join(times_over(name, n) for name, n in counts.items())
     left = constructions.space_left(cell)
-    return f"; {listed}, " + (f"room for {left} more" if left else "full")
+    return [listed, f"room for {left}" if left else "full"]
 
 
-def _construction_name(construction: Construction) -> str:
+def _construction_name(construction: Construction, constructions: Constructions) -> str:
     match construction:
         case Building():
             return construction.kind.value
         case Station():
             return "station"
+        case Annex():
+            return construction.facility.value
         case Track():
-            bed = "" if construction.bed == TrackBed.GROUND else f" {construction.bed.name.lower()}"
+            over = constructions.is_flyover(construction)
+            bed = (
+                ""
+                if construction.bed == TrackBed.GROUND
+                else f" on a {bed_name(construction.bed, construction.bridge, over)}"
+            )
             kind = (
                 " maglev" if construction.maglev else " electric" if construction.electric else ""
             )
@@ -274,17 +465,22 @@ def _construction_name(construction: Construction) -> str:
 
 
 def draw_status(draw_list: imgui.ImDrawList, top_left: Vec2, bottom_right: Vec2, text: str) -> Vec2:
-    """The status text in a strip along the top of the map; returns where the space below it
+    """The status text on a strip of walnut along the top of the map, running on to more lines where it
+    is wider than the map leaves room for beside the compass; returns where the space below it
     starts."""
-    size = imgui.calc_text_size(text)
     x, y = top_left[0] + STATUS_MARGIN, top_left[1] + STATUS_MARGIN
-    right = min(x + size.x + 2 * STATUS_PADDING, bottom_right[0] - 80)
-    draw_list.add_rect_filled(
-        (x, y), (right, y + size.y + 2 * STATUS_PADDING * 0.6), color_u32(OVERLAY), 6.0
+    room = max(40.0, bottom_right[0] - STATUS_COMPASS_ROOM - x - 2 * STATUS_PADDING)
+    size = imgui.calc_text_size(text, wrap_width=room)
+    right = x + size.x + 2 * STATUS_PADDING
+    kit.wood_rect(draw_list, (x, y), (right, y + size.y + 2 * STATUS_PADDING * 0.6), 6.0, fill=True)
+    draw_list.add_text(
+        imgui.get_font(),
+        imgui.get_font_size(),
+        (x + STATUS_PADDING, y + STATUS_PADDING * 0.6),
+        color_u32(BONE),
+        text,
+        room,
     )
-    draw_list.push_clip_rect((x, y), (right - STATUS_PADDING / 2, bottom_right[1]), True)
-    draw_list.add_text((x + STATUS_PADDING, y + STATUS_PADDING * 0.6), color_u32(TEXT), text)
-    draw_list.pop_clip_rect()
     return x, y + size.y + 2 * STATUS_PADDING * 0.6 + STATUS_MARGIN / 2
 
 
@@ -293,25 +489,279 @@ def draw_hovered_buildings(
 ) -> None:
     """The buildings in the cell under the mouse, one to a line, in a small card below the
     status strip: how satisfied each is, and icons of what it makes, what it demands and its
-    bonus goods. `satisfaction` is every cell's, if known (railroads.ui.hex_details.describe)."""
+    bonus goods. `satisfaction` is every cell's, if known (railroads.ui.hex_rows.describe)."""
     rows = recently_described(growth, cell, satisfaction).buildings
     if not rows:
         return
-    imgui.set_next_window_pos(top_left)
-    imgui.set_next_window_bg_alpha(OVERLAY[3])
-    flags = OVERLAY_FLAGS | imgui.WindowFlags_.no_inputs.value
-    if imgui.begin("##hovered buildings", None, flags):
-        for row in rows:
-            imgui.text(row.name if row.count == 1 else f"{row.name} x{row.count}")
-            if row.satisfaction in MOODS:
-                imgui.same_line(0, 8)
-                imgui.text_colored(imgui.ImVec4(*MOODS[row.satisfaction]), mood_text(row))
-            for goods, label in ((row.makes, "makes"), (row.needs, "needs"), (row.bonus, "bonus")):
-                if not goods:
-                    continue
-                imgui.same_line(0, 10)
-                imgui.text_disabled(label)
-                for good, _ in goods:
-                    imgui.same_line(0, 2)
-                    good_icon(good, size=HOVER_ICON)
-    imgui.end()
+    with hover_card("##hovered buildings", top_left) as shown:
+        if shown:
+            for row in rows:
+                building_name(BuildingKind(row.name), times_over(row.name, row.count))
+                if row.satisfaction in MOODS:
+                    imgui.same_line(0, 8)
+                    colored(MOODS[row.satisfaction], mood_text(row))
+                for goods, label in (
+                    (row.makes, "makes"),
+                    (row.needs, "needs"),
+                    (row.bonus, "bonus"),
+                ):
+                    if not goods:
+                        continue
+                    imgui.same_line(0, 10)
+                    imgui.text_disabled(label)
+                    for good, _ in goods:
+                        imgui.same_line(0, 2)
+                        good_icon(good, size=HOVER_ICON)
+
+
+def consumers_in_reach(constructions: Constructions, cell: Cell, year: int) -> tuple[Cell, ...]:
+    """The cells within reach_of a good the buildings in `cell` make that have a building needing
+    it: where those goods can go on their own (railroads.sim.economy)."""
+    made = {
+        good
+        for building in constructions.buildings_at(cell)
+        for good in makes_of(building.kind, year)
+    }
+    needs = {
+        need: max(reach_of(good) for good in made.intersection(goods))
+        for need, goods in HANDED_OUT.items()
+        if made.intersection(goods)
+    }
+    if not needs:
+        return ()
+    return tuple(
+        near
+        for near, away in constructions.tile_map.grid.within(cell, max(needs.values())).items()
+        if any(
+            away <= needs.get(need, -1)
+            for building in constructions.buildings_at(near)
+            for need in needs_of(building.kind, year)
+        )
+    )
+
+
+def hand_out_reach(constructions: Constructions, cell: Cell, year: int) -> int:
+    """How far the furthest-going good the buildings in `cell` make goes on its own."""
+    return max(
+        (
+            reach_of(good)
+            for building in constructions.buildings_at(cell)
+            for good in makes_of(building.kind, year)
+        ),
+        default=0,
+    )
+
+
+def draw_hand_out(
+    draw_list: imgui.ImDrawList,
+    camera: IsoCamera,
+    grid: Grid,
+    center: Vec2,
+    cell: Cell,
+    consumers: tuple[Cell, ...],
+    reach: int,
+) -> None:
+    """The border of how far the goods made in `cell` go on their own, `reach` cells, and the
+    cells in it whose buildings take any of them in green."""
+    hexes = [grid.corners(*near) for near in consumers]
+    border = reach_border(grid, (cell,), reach)
+    plane = [corner for corners in hexes for corner in corners]
+    plane += [end for edge in border for end in edge]
+    if not plane:
+        return
+    xs, ys = (np.array(values, dtype=np.float64) for values in zip(*plane, strict=True))
+    sx, sy = camera.to_screen(xs, ys, center)
+    points = [imgui.ImVec2(x, y) for x, y in zip(sx.tolist(), sy.tolist(), strict=True)]
+    start = 0
+    for corners in hexes:
+        polygon = points[start : start + len(corners)]
+        start += len(corners)
+        draw_list.add_convex_poly_filled(polygon, rgba_u32(CONSUMER_FILL))
+        draw_list.add_polyline(
+            polygon, rgba_u32(CONSUMER_LINE), 2.0, imgui.ImDrawFlags_.closed.value
+        )
+    for a, b in itertools.batched(points[start:], 2, strict=True):
+        draw_list.add_line(a, b, rgba_u32(HAND_OUT_RING), 2.5)
+
+
+def _on_screen(
+    camera: IsoCamera, center: Vec2, places: FloatArray
+) -> tuple[FloatArray, FloatArray]:
+    """Where points x, y and high on the map in cells, an (n, 3) array, show on screen."""
+    sx, sy = camera.to_screen(places[:, 0], places[:, 1], center)
+    return sx, sy - places[:, 2] * camera.cell_width / camera.cell_units * RISE
+
+
+def draw_supply_lines(
+    draw_list: imgui.ImDrawList,
+    camera: IsoCamera,
+    center: Vec2,
+    lines: list[SupplyLine],
+    opacity: float,
+) -> None:
+    """The supply lines (railroads.ui.supply_lines) as plain lines, for where the graphics card
+    can't draw them."""
+    along = np.linspace(0.0, 1.0, PIECES + 1)
+    for line in lines:
+        xs, ys = _on_screen(camera, center, line.at(along)[0])
+        points = [imgui.ImVec2(x, y) for x, y in zip(xs.tolist(), ys.tolist(), strict=True)]
+        r, g, b = (channel / 255 for channel in (BRINGS if line.brings else TAKES))
+        wide = line_width(camera.cell_width)
+        draw_list.add_polyline(points, rgba_u32((r, g, b, opacity)), wide, 0)
+
+
+def draw_supply_goods(
+    draw_list: imgui.ImDrawList,
+    camera: IsoCamera,
+    center: Vec2,
+    clip: tuple[Vec2, Vec2],
+    lines: list[SupplyLine],
+) -> None:
+    """What went along each supply line, the icons of its goods side by side on it, once a cell is
+    LINE_GOODS_FROM points across; only those within `clip`."""
+    width = camera.cell_width
+    if width < LINE_GOODS_FROM or not lines:
+        return
+    size = min(max(width * LINE_GOOD_SIZE, LEAST_LINE_GOOD), MOST_LINE_GOOD)
+    (left, top), (right, bottom) = clip
+    xs, ys = _on_screen(camera, center, np.array([line.goods_spot for line in lines]))
+    for line, x, y in zip(lines, xs.tolist(), ys.tolist(), strict=True):
+        half = size * len(line.goods) / 2
+        if x + half < left or x - half > right or y + size < top or y - size > bottom:
+            continue
+        for at, good in enumerate(line.goods):
+            draw_good_icon(draw_list, good, (x - half + at * size, y - size / 2), size)
+
+
+def cell_moods(
+    trade: Trade | None, assumed: FloatArray | None = None
+) -> tuple[npt.NDArray[np.intp], FloatArray, npt.NDArray[np.bool_]]:
+    """The flat cells whose buildings want anything; how much of all they want together each
+    cell's buildings get, each kind counting by how much it wants (Trade.share); and whether a
+    kind of building in it gets nothing at all. `assumed` as Growth.assumed_shares stands in for
+    both where it is given."""
+    if trade is None:
+        return np.zeros(0, dtype=np.intp), np.zeros(0), np.zeros(0, dtype=bool)
+    least = np.full(trade.cells.size, np.nan)
+    for kind in trade.got:
+        least = np.fmin(least, trade.share((kind,), empty=np.nan))
+    wanting = ~np.isnan(least)
+    shares = trade.share(tuple(trade.got), empty=np.nan)[wanting]
+    cells, starving = trade.cells[wanting], least[wanting] <= 0.0
+    if assumed is not None:
+        given = assumed[cells]
+        shares = np.where(np.isnan(given), shares, given)
+        starving = np.where(np.isnan(given), starving, given <= 0.0)
+    return cells, shares, starving
+
+
+def town_cells(towns: Towns) -> tuple[npt.NDArray[np.intp], list[int]]:
+    """The flat cells that belong to a town, and each one's packed town colour."""
+    cells = np.flatnonzero((towns.town.ravel() > 0) & (towns.sending.ravel() > 0))
+    colors = [rgba_u32(town_tint(town)) for town in towns.town.ravel()[cells].tolist()]
+    return cells, colors
+
+
+def mood_tint(share: float) -> Rgba:
+    """The tint of a cell whose buildings get `share` of what they want, as levels_of judges it."""
+    if share >= 1.0 - EPSILON:
+        return SATISFIED_TINT
+    if share >= HALF_SATISFIED:
+        return HALF_SATISFIED_TINT
+    if share > 0.0:
+        return LITTLE_SATISFIED_TINT
+    return UNSATISFIED_TINT
+
+
+def tint_colours(
+    shape: tuple[int, int],
+    cells: npt.NDArray[np.intp],
+    colors: list[int],
+    edged: npt.NDArray[np.intp] | None = None,
+    edge: Rgba = STARVING_RIM,
+) -> npt.NDArray[np.uint8]:
+    """Each cell's tint as (rows, cols, 4) RGBA bytes from the flat `cells` and their packed
+    colours, clear where a cell has none, and under them as many rows again with the colour of the
+    edges of the `edged` cells, its alpha how much of it spreads into them, for the graphics card to tint them
+    (railroads.ui.pixel.ground_shader.GroundShader.set_tints)."""
+    rows, cols = shape
+    tints = np.zeros((2 * rows * cols, 4), dtype=np.uint8)
+    tints[cells] = np.array(colors, dtype=np.uint32).view(np.uint8).reshape(-1, 4)
+    if edged is not None:
+        tints[rows * cols + edged] = np.array([rgba_u32(edge)], dtype=np.uint32).view(np.uint8)
+    return tints.reshape(2 * rows, cols, 4)
+
+
+def draw_moods(
+    draw_list: imgui.ImDrawList,
+    camera: IsoCamera,
+    grid: Grid,
+    center: Vec2,
+    clip: tuple[Vec2, Vec2],
+    cells: npt.NDArray[np.intp],
+    colors: list[int],
+) -> None:
+    """Fills each of the flat `cells` on screen in its packed colour: its hexagon, or a square
+    once cells are smaller than TINT_HEXES_FROM."""
+    for i, polygon in _cell_shapes(camera, grid, center, clip, cells):
+        draw_list.add_convex_poly_filled(polygon, colors[i])
+
+
+def draw_starving(
+    draw_list: imgui.ImDrawList,
+    camera: IsoCamera,
+    grid: Grid,
+    center: Vec2,
+    clip: tuple[Vec2, Vec2],
+    cells: npt.NDArray[np.intp],
+) -> None:
+    """Edges each of the flat `cells` on screen in which a kind of building gets nothing."""
+    thickness = max(1.0, min(3.0, camera.cell_width / 12))
+    for _, polygon in _cell_shapes(camera, grid, center, clip, cells):
+        draw_list.add_polyline(
+            polygon, rgba_u32(STARVING_EDGE), thickness, imgui.ImDrawFlags_.closed.value
+        )
+
+
+def _cell_shapes(
+    camera: IsoCamera,
+    grid: Grid,
+    center: Vec2,
+    clip: tuple[Vec2, Vec2],
+    cells: npt.NDArray[np.intp],
+) -> list[tuple[int, list[imgui.ImVec2]]]:
+    """The flat `cells` on screen, by their index among `cells`, each as its corners on screen:
+    its hexagon, or a square once cells are smaller than TINT_HEXES_FROM. The corners of every
+    cell are put on screen in one go, as in draw_hand_out."""
+    if not cells.size:
+        return []
+    width = camera.cell_width
+    cx, cy = grid.center(*np.divmod(cells, grid.cols))
+    sx, sy = camera.to_screen(cx, cy, center)
+    (left, top), (right, bottom) = clip
+    shown = np.flatnonzero(
+        (sx > left - width) & (sx < right + width) & (sy > top - width) & (sy < bottom + width)
+    )
+    if width < TINT_HEXES_FROM:
+        half = max(1.0, width / 2)
+        return [
+            (
+                i,
+                [
+                    imgui.ImVec2(x - half, y - half),
+                    imgui.ImVec2(x + half, y - half),
+                    imgui.ImVec2(x + half, y + half),
+                    imgui.ImVec2(x - half, y + half),
+                ],
+            )
+            for i, x, y in zip(shown.tolist(), sx[shown].tolist(), sy[shown].tolist(), strict=True)
+        ]
+    offsets = np.array(grid.corners(0, 0)) - np.array(grid.center(0, 0))
+    px = np.asarray(cx)[shown, None] + offsets[:, 0]
+    py = np.asarray(cy)[shown, None] + offsets[:, 1]
+    hx, hy = camera.to_screen(px.ravel(), py.ravel(), center)
+    corners = np.stack([hx, hy], axis=1).reshape(shown.size, len(offsets), 2).tolist()
+    return [
+        (i, [imgui.ImVec2(x, y) for x, y in polygon])
+        for i, polygon in zip(shown.tolist(), corners, strict=True)
+    ]

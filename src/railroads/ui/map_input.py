@@ -1,13 +1,14 @@
-"""The mouse and keys on the map view: dragging pans, the wheel and -/+ zoom, a press without a
+"""The mouse and keys on the map view: dragging pans, the wheel zooms, a press without a
 drag is a click for the build tools (railroads.ui.map_tools), a right click picks a cell or
-station or cancels building, and letter keys open windows and choose tools."""
+station or cancels building, or with the growth lens on picks a cell to show its chances, and
+letter keys open windows and choose tools."""
 
 from typing import TYPE_CHECKING, Literal
 
 from imgui_bundle import imgui
 
 from railroads.sim.constructions import Station
-from railroads.ui.build_menu import STATION_TOOLS, Tool
+from railroads.ui.build_menu import Tool
 from railroads.ui.iso_camera import Vec2
 from railroads.ui.minimap import MinimapLayout
 
@@ -21,6 +22,9 @@ TOOL_KEYS = (
     (imgui.Key._2, Tool.TRACK),
     (imgui.Key._3, Tool.BULLDOZE),
 )
+
+# How fast the arrow keys move the map, in screen pixels a second.
+PAN_SPEED = 900.0
 
 
 def key_pressed(*keys: imgui.Key) -> bool:
@@ -79,22 +83,32 @@ class MapInput:
             steps = int(self._wheel)
             if steps:
                 self._wheel -= steps
-                camera.zoom(steps, (io.mouse_pos.x, io.mouse_pos.y), center)
-        camera.keep_within(*grid.size())
+                if view.build.placing_track and view.hovered is not None:
+                    view.tools.turn_station(view.hovered, steps)
+                else:
+                    camera.zoom(steps, (io.mouse_pos.x, io.mouse_pos.y), center)
+        lots = view.game.lots
+        margin = (0.0, 0.0) if lots is None else (2 * lots.radius, 2 * lots.radius)
+        camera.keep_within(*grid.size(), margin)
         view.hovered = None
+        on_map = None
         if hovered:
             x, y = view.ground_under(io.mouse_pos.x, io.mouse_pos.y, center)
             row, col = grid.cell_at(x, y)
             cell = int(row), int(col)
-            if grid.contains(*cell):
+            if grid.contains(*cell) and not view.tile_map.is_locked(cell):
                 view.hovered = cell
+            elif not grid.contains(*cell) or view.tile_map.is_locked(cell):
+                on_map = camera.to_plane(io.mouse_pos.x, io.mouse_pos.y, center)
+        view.land.hover(lots, on_map)
         clicked = imgui.is_item_deactivated() and self._dragged < CLICK_SLOP
-        if clicked and self._pressed_on is None and view.hovered is not None:
-            view.tools.click(view.hovered)
+        if clicked and self._pressed_on is None:
+            if view.hovered is not None:
+                view.tools.click(view.hovered)
+            else:
+                view.land.click(lots)
         if imgui.is_item_clicked(imgui.MouseButton_.right.value):
             self._right_click()
-        if key_pressed(imgui.Key.escape):
-            view.build.stop()
         view.tools.update_preview(view.hovered)
         view.tools.update_hover_note(view.hovered)
 
@@ -104,24 +118,30 @@ class MapInput:
         if view.build.tool != Tool.NONE:
             view.build.choose(Tool.NONE)
             view.build.say("Building cancelled.")
+        elif hovered is not None and view.shows_growth():
+            view.selected = hovered
+            view.station_window.station = None
         elif hovered is not None and any(
             isinstance(built, Station) for built in view.constructions.at(hovered)
         ):
             opened = view.station_window.station == hovered
             view.station_window.station = None if opened else hovered
+            view.port_window.cell = None
+            view.selected = None
+        elif hovered is not None and view.growth.ports.kind_at(hovered) is not None:
+            opened = view.port_window.cell == hovered
+            view.port_window.cell = None if opened else hovered
+            view.station_window.station = None
             view.selected = None
         elif hovered is not None:
             view.selected = None if view.selected == hovered else hovered
             view.station_window.station = None
+            view.port_window.cell = None
 
     def handle_keys(self) -> None:
         view = self._view
         if imgui.get_io().want_text_input:
             return
-        if key_pressed(imgui.Key.minus, imgui.Key.keypad_subtract):
-            view.camera.zoom(-1, (0, 0), (0, 0))
-        if key_pressed(imgui.Key.equal, imgui.Key.keypad_add):
-            view.camera.zoom(1, (0, 0), (0, 0))
         if key_pressed(imgui.Key.m):
             view.minimap.shown = not view.minimap.shown
         if key_pressed(imgui.Key.w):
@@ -129,10 +149,10 @@ class MapInput:
         for key, tool in TOOL_KEYS:
             if key_pressed(key):
                 view.build.choose(Tool.NONE if view.build.tool == tool else tool)
-        if key_pressed(imgui.Key.q) and view.build.tool in STATION_TOOLS:
+        if key_pressed(imgui.Key.q) and view.build.placing_track:
             view.tools.turn_station(view.hovered)
         if key_pressed(imgui.Key.t):
-            view.build.trains.open = not view.build.trains.open
+            view.build.toggle_trains()
         if key_pressed(imgui.Key.s):
             view.build.stations.open = not view.build.stations.open
         if key_pressed(imgui.Key.f):
@@ -141,3 +161,13 @@ class MapInput:
             for key, by in ((imgui.Key.left_arrow, -1), (imgui.Key.right_arrow, 1)):
                 if imgui.is_key_pressed(key) and (cell := view.search.step(by)) is not None:
                     view.visit(cell)
+            return
+        step = PAN_SPEED * imgui.get_io().delta_time
+        for key, (x, y) in (
+            (imgui.Key.left_arrow, (step, 0.0)),
+            (imgui.Key.right_arrow, (-step, 0.0)),
+            (imgui.Key.up_arrow, (0.0, step)),
+            (imgui.Key.down_arrow, (0.0, -step)),
+        ):
+            if imgui.is_key_down(key):
+                view.camera.pan(x, y)

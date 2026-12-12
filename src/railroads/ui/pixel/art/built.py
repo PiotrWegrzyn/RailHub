@@ -12,16 +12,14 @@ import math
 from collections.abc import Callable
 from dataclasses import replace
 
-import numpy as np
 from PIL import Image, ImageDraw
 
 from railroads.sim.grids import HexGrid
-from railroads.ui.pixel import train_parts as parts
-from railroads.ui.pixel.art.painter import RGB, SHADOW, Sprite, fineness, shade
+from railroads.ui.pixel.art.painter import RGB, SHADOW, Sprite, chimney_top, fineness, shade
 from railroads.ui.pixel.models import HEIGHT_PER_WIDTH, Face, Model, draw_model
 from railroads.ui.pixel.projection import PixelProjection
 
-# The hex map's look (railroads.ui.map_view.LOOKS): not turned, a cell wide per cell.
+# The hex map's look (railroads.ui.iso_camera.LOOKS): not turned, a cell wide per cell.
 PROJECTION = PixelProjection.of(HexGrid(rows=1, cols=1, km_per_cell=1.0), 0.0, 1.0)
 # How a building is turned: its u axis runs down to the right of the screen, so its long front
 # wall faces the viewer on the left and its end wall on the right, lit from the top left.
@@ -50,16 +48,23 @@ CRATE: RGB = (156, 108, 62)
 
 
 def modelled(
-    build: Callable[[], Model], across: float = 1.0, up: float = 1.0, shadow: float = 1.0
+    build: Callable[[], Model],
+    across: float = 1.0,
+    up: float = 1.0,
+    shadow: float = 1.0,
+    heading: float = HEADING,
+    paved: bool = False,
 ) -> Callable[[], Sprite]:
     """The draw function of a building built by `build`: its model stretched `across` the ground
-    and `up`, drawn at the fineness the sheet asks, standing in a soft shadow `shadow` times as
-    wide as its footprint. Stretching lets a model be built in handy sizes and match the size and
-    tall look of the painted buildings beside it."""
+    and `up`, turned `heading` radians, drawn at the fineness the sheet asks, standing in a soft
+    shadow `shadow` times as wide as its footprint. Stretching lets a model be built in handy sizes and match the size and
+    tall look of the painted buildings beside it. A `paved` one's shadow falls over the patches
+    it lays on the ground, as a painted building's falls over its paving, rather than under
+    them."""
 
     def draw() -> Sprite:
         pixels = fineness()
-        model = _stretched(build(), across, up)
+        model = stretched(build(), across, up)
         ground, standing = Model(), Model()
         for face in model.faces:
             (ground if _lying(face) else standing).faces.append(face)
@@ -67,7 +72,7 @@ def modelled(
             Sprite(
                 *draw_model(
                     part,
-                    HEADING,
+                    heading,
                     PROJECTION.matrix,
                     pixels,
                     fine=pixels >= FINE_FROM,
@@ -79,7 +84,10 @@ def modelled(
             for part in (ground, standing)
             if part.faces
         ]
-        return _shadowed(_stacked(sprites), model, pixels * shadow)
+        if paved and ground.faces:
+            under = _shadowed(sprites[0], model, pixels, shadow, heading, over=True)
+            return _stacked([under, *sprites[1:]])
+        return _shadowed(_stacked(sprites), model, pixels, shadow, heading)
 
     return draw
 
@@ -101,32 +109,36 @@ def _stacked(sprites: list[Sprite]) -> Sprite:
     return Sprite(image, (left, top))
 
 
-def _stretched(model: Model, across: float, up: float) -> Model:
+def stretched(model: Model, across: float, up: float) -> Model:
     """The model `across` times as wide and long and `up` times as tall, its faces still facing
     the right way."""
     if across == 1.0 and up == 1.0:
         return model
-    stretched = Model()
-    stretched.footprints = [
+    out = Model()
+    out.footprints = [
         ((u0 * across, u1 * across), (v0 * across, v1 * across))
         for (u0, u1), (v0, v1) in model.footprints
     ]
     for face in model.faces:
         nu, nv, nz = face.normal[0] / across, face.normal[1] / across, face.normal[2] / up
         length = math.sqrt(nu * nu + nv * nv + nz * nz) or 1.0
-        stretched.faces.append(
+        out.faces.append(
             replace(
                 face,
                 corners=[(u * across, v * across, z * up) for u, v, z in face.corners],
                 normal=(nu / length, nv / length, nz / length),
             )
         )
-    return stretched
+    return out
 
 
-def _shadowed(sprite: Sprite, model: Model, pixels: float) -> Sprite:
-    """The sprite with a soft dark shadow on the ground under it, reaching out to the lower right
-    away from the light, as the painted buildings have."""
+def _shadowed(
+    sprite: Sprite, model: Model, pixels: float, shadow: float, heading: float, over: bool = False
+) -> Sprite:
+    """The sprite with a soft dark shadow `shadow` times as wide as its footprint on the ground
+    under the footprint, seen turned `heading`, reaching out to the lower right away from the
+    light, as the painted buildings have; laid `over` the sprite rather than under it if asked,
+    for patches lying on the ground."""
     if model.footprints:
         us = [u for (u0, u1), _ in model.footprints for u in (u0, u1)]
         vs = [v for _, (v0, v1) in model.footprints for v in (v0, v1)]
@@ -137,22 +149,30 @@ def _shadowed(sprite: Sprite, model: Model, pixels: float) -> Sprite:
     if not us:
         return sprite
     reach = max(max(us) - min(us), max(vs) - min(vs))
+    middle_u, middle_v = (min(us) + max(us)) / 2, (min(vs) + max(vs)) / 2
+    cos, sin = math.cos(heading), math.sin(heading)
     scale = PROJECTION.matrix * pixels
-    half_w = float(abs(scale[0, 0]) * reach * 0.62) + 1
+    off_x, off_y = scale @ (middle_u * cos - middle_v * sin, middle_u * sin + middle_v * cos)
+    half_w = float(abs(scale[0, 0]) * reach * 0.62 * shadow) + 1
     half_h = half_w * 0.42
     w, h = sprite.image.size
     ax, ay = sprite.anchor
-    pad = math.ceil(half_w * 0.5)
-    image = Image.new("RGBA", (w + pad, h + pad), (0, 0, 0, 0))
+    pad = math.ceil(half_w * 2 + abs(off_x) + abs(off_y))
+    image = Image.new("RGBA", (w + 2 * pad, h + 2 * pad), (0, 0, 0, 0))
     overlay = Image.new("RGBA", image.size, (0, 0, 0, 0))
-    cx, cy = ax + half_w * 0.3, ay + half_h * 0.35
+    cx = pad + ax + float(off_x) + half_w * 0.3
+    cy = pad + ay + float(off_y) + half_h * 0.35
     ImageDraw.Draw(overlay).ellipse(
         (cx - half_w, cy - half_h, cx + half_w, cy + half_h), fill=SHADOW
     )
-    image.alpha_composite(overlay)
-    image.alpha_composite(sprite.image)
+    if over:
+        image.alpha_composite(sprite.image, (pad, pad))
+        image.alpha_composite(overlay)
+    else:
+        image.alpha_composite(overlay)
+        image.alpha_composite(sprite.image, (pad, pad))
     box = image.getchannel("A").getbbox() or (0, 0, 1, 1)
-    return Sprite(image.crop(box), (ax - box[0], ay - box[1]))
+    return Sprite(image.crop(box), (pad + ax - box[0], pad + ay - box[1]))
 
 
 def walls(
@@ -172,9 +192,11 @@ def walls(
         low = 0.014
     m.box(u, v, (low, height), color)
     with m.fine():
-        (u0, u1), (v0, v1) = u, v
-        for side in (v0 - 0.0006, v1 + 0.0006):
-            m.panel((u0, u1), (0.0, 0.004), side, SOIL)
+        if not m.skipping:
+            (u0, u1), (v0, v1) = u, v
+            for side, out in ((v0 - 0.0006, -1.0), (v1 + 0.0006, 1.0)):
+                corners = [(u0, side, 0.0), (u1, side, 0.0), (u1, side, 0.004), (u0, side, 0.004)]
+                m.faces.append(Face(corners, SOIL, (0.0, out, 0.0)))
 
 
 def gable_roof(
@@ -209,18 +231,6 @@ def gable_roof(
         )
 
 
-def flat_roof(
-    m: Model, u: tuple[float, float], v: tuple[float, float], height: float, color: RGB, wall: RGB
-) -> None:
-    """A flat roof at `height` behind a low parapet in the wall's colour."""
-    (u0, u1), (v0, v1) = u, v
-    m.box(u, v, (height, height + 0.004), color)
-    for side in ((v0, v0 + 0.006), (v1 - 0.006, v1)):
-        m.box(u, side, (height, height + 0.014), shade(wall, 0.95))
-    for side in ((u0, u0 + 0.006), (u1 - 0.006, u1)):
-        m.box(side, v, (height, height + 0.014), shade(wall, 0.95))
-
-
 def window(
     m: Model,
     u: tuple[float, float],
@@ -240,28 +250,6 @@ def window(
         for edge in ((u0 - 0.0016, u0), (u1, u1 + 0.0016)):
             m.panel(edge, z, v + 0.0012, frame)
         m.panel(u, (z1, z1 + 0.0016), v + 0.0012, frame)
-
-
-def end_window(
-    m: Model,
-    end: float,
-    v: tuple[float, float],
-    z: tuple[float, float],
-    glass: RGB,
-    frame: RGB = FRAME,
-) -> None:
-    """A window on the end wall at `end`, with a frame, cross bar and sill up close."""
-    out = 1.0 if end > 0 else -1.0
-    parts.front_plate(m, end + out * 0.0006, v, z, glass)
-    if not parts.keeping_fine():
-        return
-    (v0, v1), (z0, z1) = v, z
-    with m.fine():
-        at = end + out * 0.0012
-        parts.front_plate(m, at, (v0 - 0.003, v1 + 0.003), (z0 - 0.004, z0), SILL)
-        mid_v, mid_z = (v0 + v1) / 2, (z0 + z1) / 2
-        parts.front_plate(m, at, (mid_v - 0.0012, mid_v + 0.0012), z, frame)
-        parts.front_plate(m, at, v, (mid_z - 0.0012, mid_z + 0.0012), frame)
 
 
 def door(m: Model, u: tuple[float, float], height: float, v: float, color: RGB = DOOR) -> None:
@@ -303,14 +291,6 @@ def chimney(
     )
     with m.fine():
         upright(m, u, v, half * 0.45, (top + 0.005, top + 0.012), (150, 84, 58))
-
-
-def cornice(
-    m: Model, u: tuple[float, float], v: tuple[float, float], height: float, color: RGB
-) -> None:
-    """A thin ledge round the walls at `height`, standing out a little."""
-    (u0, u1), (v0, v1) = u, v
-    m.box((u0 - 0.003, u1 + 0.003), (v0 - 0.003, v1 + 0.003), (height, height + 0.005), color)
 
 
 # Placing parts where the painted sprites draw them: the Painter lays a sprite out in art pixels
@@ -478,13 +458,6 @@ def plinth(
     )
 
 
-def worn(m: Model, x: float, y: float, half: float, colour: RGB = EARTH) -> None:
-    """A patch of bare trodden earth on the ground at the painted sprite's (x, y), `half` across,
-    its rim worn into the grass."""
-    blob(m, x, y, half, half / 2, WORN, 0.0006)
-    blob(m, x, y, half * 0.68, half * 0.3, colour, 0.0009)
-
-
 def track(m: Model, points: list[tuple[float, float]], wide_px: float = 1.0) -> None:
     """A trodden track `wide_px` across along the ground through the painted sprite's points."""
     for (x0, y0), (x1, y1) in itertools.pairwise(points):
@@ -496,12 +469,6 @@ def track(m: Model, points: list[tuple[float, float]], wide_px: float = 1.0) -> 
             [(x0 + nx, y0 + ny), (x1 + nx, y1 + ny), (x1 - nx, y1 - ny), (x0 - nx, y0 - ny)],
             EARTH,
         )
-
-
-def footing(m: Model, u: tuple[float, float], v: tuple[float, float]) -> None:
-    """A dark damp strip on the ground round a block's walls."""
-    (u0, u1), (v0, v1) = u, v
-    m.box((u0 - 0.012, u1 + 0.012), (v0 - 0.012, v1 + 0.012), (0.0, 0.0005), FOOTING)
 
 
 def along(u: tuple[float, float], t: float) -> float:
@@ -518,30 +485,6 @@ def below(height: float, drop: float, size: float) -> tuple[float, float]:
     """The heights of a patch `drop` pixels below the top of a wall `height` pixels high, `size`
     pixels tall."""
     return tall(height - drop - size), tall(height - drop)
-
-
-def lit_window(
-    m: Model,
-    u: tuple[float, float],
-    v: tuple[float, float],
-    span: tuple[float, float],
-    height: float,
-    drop: float,
-) -> None:
-    window(m, (along(u, span[0]), along(u, span[1])), below(height, drop, 1.2), v[1], WINDOW)
-
-
-def side_window(
-    m: Model,
-    u: tuple[float, float],
-    v: tuple[float, float],
-    span: tuple[float, float],
-    height: float,
-    drop: float,
-) -> None:
-    """A window `span` of the way along the shaded end wall of a block `height` pixels high."""
-    ends = sorted((across(v, span[0]), across(v, span[1])))
-    end_window(m, u[1], (ends[0], ends[1]), below(height, drop, 1.2), shade(WINDOW, 0.8))
 
 
 def log(
@@ -604,77 +547,6 @@ def barrel(m: Model, u: float, v: float, radius: float, height: float, color: RG
                 shade(color, 0.55),
             )
         dome(m, u, v, radius * 0.98, (height, height + 0.002), shade(color, 0.8))
-
-
-def strut(
-    m: Model,
-    a: tuple[float, float, float],
-    b: tuple[float, float, float],
-    thick: float,
-    color: RGB,
-) -> None:
-    """A square beam `thick` across from point `a` to point `b`: a frame's leg or brace, a pole."""
-    d = np.array(b, dtype=np.float64) - np.array(a, dtype=np.float64)
-    length = float(np.linalg.norm(d)) or 1.0
-    d /= length
-    side = np.cross(d, (0.0, 0.0, 1.0))
-    if np.linalg.norm(side) < 1e-6:
-        side = np.array((1.0, 0.0, 0.0))
-    side /= np.linalg.norm(side)
-    up = np.cross(side, d)
-    half = thick / 2
-    corners = [
-        np.array(a) + (s * side + t * up) * half for s, t in ((-1, -1), (1, -1), (1, 1), (-1, 1))
-    ]
-    far = [c + d * length for c in corners]
-    for k in range(4):
-        quad = [corners[k], corners[(k + 1) % 4], far[(k + 1) % 4], far[k]]
-        middle = (corners[k] + corners[(k + 1) % 4]) / 2 - np.array(a)
-        normal = middle / (np.linalg.norm(middle) or 1.0)
-        m.faces.append(
-            Face([tuple(float(x) for x in c) for c in quad], color, tuple(float(x) for x in normal))
-        )
-    for cap, sign in ((corners, -1.0), (far, 1.0)):
-        m.faces.append(
-            Face(
-                [tuple(float(x) for x in c) for c in cap], color, tuple(float(x) for x in d * sign)
-            )
-        )
-
-
-def arch_window(
-    m: Model,
-    u: tuple[float, float],
-    z: tuple[float, float],
-    v: float,
-    glass: RGB,
-    lintel: RGB | None = None,
-) -> None:
-    """A round-arched window on the long wall `v` out, from `z[0]` up to the springing of its
-    arch at `z[1]`, with up close a lighter brick arch over it."""
-    (u0, u1), (z0, z1) = u, z
-    half = (u1 - u0) / 2
-    middle = u0 + half
-
-    def arch(grow: float) -> list[tuple[float, float, float]]:
-        points = [(u0 - grow, v, z0), (u1 + grow, v, z0)]
-        points += [
-            (
-                middle + (half + grow) * math.cos(math.pi * k / 8),
-                v,
-                z1 + (half + grow) * math.sin(math.pi * k / 8),
-            )
-            for k in range(9)
-        ]
-        return points
-
-    normal = (0.0, 1.0 if v >= 0 else -1.0, 0.0)
-    if lintel is not None:
-        with m.fine():
-            m.faces.append(
-                Face([(a, v + normal[1] * 0.0004, c) for a, _, c in arch(0.003)], lintel, normal)
-            )
-    m.faces.append(Face([(a, v + normal[1] * 0.0008, c) for a, _, c in arch(0.0)], glass, normal))
 
 
 def paddock(m: Model, x: float, y: float, half: float) -> None:
@@ -751,7 +623,6 @@ def stack(
 ) -> float:
     """The painted sprite's chimney stack drawn from `foot` up to `top` at x (lowered as the
     painted ones are), standing on the ground behind; returns how high its cap is."""
-    from railroads.ui.pixel.art.painter import chimney_top
 
     u, v = spot(x + width / 2, foot)
     high = tall(foot - chimney_top(foot, top))
@@ -766,102 +637,3 @@ def stack(
     if puffs:
         smoke(m, u, v, high + 0.006, puffs)
     return high
-
-
-def sawtooth(
-    m: Model,
-    u: tuple[float, float],
-    v: tuple[float, float],
-    high: float,
-    teeth: int,
-    rise: float,
-    roof: RGB,
-    glass: RGB,
-    wall: RGB,
-) -> None:
-    """A sawtooth roof over walls `u` by `v` from `high`: `teeth` ridges across it, each sloping
-    down towards the front from a strip of glazing along its crest."""
-    (u0, u1), (v0, v1) = u, v
-    step = (u1 - u0) / teeth
-    slant = math.hypot(step, rise) or 1.0
-    for k in range(teeth):
-        a, b = u0 + step * k, u0 + step * (k + 1)
-        m.faces.append(
-            Face(
-                [(a, v0, high + rise), (b, v0, high), (b, v1, high), (a, v1, high + rise)],
-                roof,
-                (rise / slant, 0.0, step / slant),
-            )
-        )
-        m.faces.append(
-            Face(
-                [(a, v0, high), (a, v0, high + rise), (a, v1, high + rise), (a, v1, high)],
-                glass,
-                (-1.0, 0.0, 0.0),
-            )
-        )
-        for side, out in ((v0, -1.0), (v1, 1.0)):
-            m.faces.append(
-                Face(
-                    [(a, side, high), (b, side, high), (a, side, high + rise)],
-                    wall,
-                    (0.0, out, 0.0),
-                )
-            )
-
-
-def heap(m: Model, x: float, y: float, half: float, height: float, color: RGB) -> None:
-    """The painted sprite's heap at (x, y), `half` pixels across and `height` high."""
-    u, v = spot(x, y)
-    cone(m, u, v, wide(half), tall(height), color)
-
-
-def roofed_hall(
-    m: Model,
-    u: tuple[float, float],
-    v: tuple[float, float],
-    height: float,
-    wall: RGB,
-    roof: RGB | None,
-    rise: float = 0,
-    flat: RGB | None = None,
-) -> float:
-    """Walls `u` by `v` `height` pixels high on a plinth, under a gable roof `rise` pixels high if
-    `roof` is given, or a flat roof in `flat`; returns how high the walls stand."""
-    high = tall(height)
-    footing(m, u, v)
-    walls(m, u, v, high, wall)
-    plinth(m, u, v, tall(0.9), shade(wall, 0.72))
-    if roof is not None and rise:
-        gable_roof(m, u, v, (high, high + tall(rise)), roof, wall)
-    elif flat is not None:
-        flat_roof(m, u, v, high, flat, wall)
-    return high
-
-
-def windows_at(
-    m: Model,
-    u: tuple[float, float],
-    v: tuple[float, float],
-    height: float,
-    spans: tuple[float, ...],
-    drops: tuple[float, ...],
-    size: float,
-    glass: RGB = WINDOW,
-    lintel: RGB | None = None,
-    ends: tuple[float, ...] = (),
-) -> None:
-    """Windows as the painted sprites' _windows place them: centred `spans` of the way along the
-    lit wall, `drops` pixels below the top of a wall `height` pixels high, `size` pixels tall,
-    round-arched with a `lintel` if given; and at `ends` along the end wall too."""
-    for drop in drops:
-        z0, z1 = below(height, drop, size)
-        for t in spans:
-            span = (along(u, t - 0.05), along(u, t + 0.05))
-            if lintel is not None:
-                arch_window(m, span, (z0, z1 - (span[1] - span[0]) / 2), v[1], glass, lintel)
-            else:
-                window(m, span, (z0, z1), v[1], glass)
-        for t in ends:
-            across_ = sorted((across(v, t - 0.07), across(v, t + 0.07)))
-            end_window(m, u[1], (across_[0], across_[1]), (z0, z1), shade(glass, 0.8))

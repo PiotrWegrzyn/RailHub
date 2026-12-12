@@ -279,3 +279,26 @@ def test_the_cells_kept_within_reach_cannot_be_changed() -> None:
 
     with pytest.raises(ValueError, match="read-only"):
         within.cells[0] = 0
+
+
+def test_track_steps_handed_out_can_be_changed_without_changing_the_grids() -> None:
+    grid = HexGrid(rows=4, cols=4, km_per_cell=2.0)
+    steps = grid.track_steps()
+
+    steps *= 0.0
+
+    assert grid.track_steps().any()
+    assert grid.track_exit((2, 2), 0)[0] != (2, 2)
+
+
+@pytest.mark.parametrize("grid", [type(grid)(12, 12, 2.0) for grid in GRIDS])
+@pytest.mark.parametrize("cell", [(5, 5), (6, 5), (6, 7), (0, 0), (11, 4), (1, 10)])
+def test_the_cells_within_steps_are_those_reached_from_neighbour_to_neighbour(
+    grid: Grid, cell: tuple[int, int]
+) -> None:
+    grid.within((5, 6), 3)
+    grid.within((6, 6), 3)
+
+    within = grid.within(cell, 3)
+
+    assert list(within.items()) == list(grid._find_within(cell, 3).items())

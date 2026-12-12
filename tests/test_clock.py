@@ -33,14 +33,6 @@ def test_the_calendar_runs_on_past_the_last_year_play_can_begin_in() -> None:
     assert clock.months_in(SECONDS_PER_MONTH) == 1.0
 
 
-def test_from_the_usual_start_to_the_last_start_year_is_a_hundred_hours_at_normal_speed() -> None:
-    months = (END_YEAR - START_YEAR) * 12
-
-    hours = months * SECONDS_PER_MONTH / 3600
-
-    assert hours == pytest.approx(100)
-
-
 def test_at_six_times_speed_a_month_takes_a_sixth_of_its_seconds() -> None:
     clock = GameClock(speed=6)
 
@@ -56,3 +48,25 @@ def test_a_clock_starts_where_the_maps_history_left_off() -> None:
     shown = clock.date
 
     assert shown == "January 1950"
+
+
+@pytest.mark.parametrize(
+    ("speed", "steps", "after"), [(1, 1, 2), (6, 1, 10), (10, 1, 10), (2, -1, 1), (1, -1, 1)]
+)
+def test_the_speed_steps_up_and_down_its_settings_up_to_ten_times(
+    speed: int, steps: int, after: int
+) -> None:
+    clock = GameClock(speed=speed)
+
+    clock.faster(steps)
+
+    assert clock.speed == after
+
+
+def test_a_paused_clock_lets_no_time_pass_at_any_speed() -> None:
+    clock = GameClock(speed=10, paused=True)
+
+    turned = clock.advance(SECONDS_PER_MONTH * 3)
+
+    assert turned == 0
+    assert clock.months_in(SECONDS_PER_MONTH) == 0.0

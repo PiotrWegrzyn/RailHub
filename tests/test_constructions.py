@@ -3,6 +3,9 @@ import pytest
 
 from builders import flat_map
 from railroads.sim.constructions import (
+    BUILT_LOG,
+    CELL_SPACE,
+    RAILWAY_LOG,
     Building,
     BuildingKind,
     CannotBuild,
@@ -13,7 +16,7 @@ from railroads.sim.constructions import (
 )
 from railroads.sim.grids import Grid, HexGrid, SquareGrid
 from railroads.sim.tilemap import Relief, Terrain, TileMap
-from railroads.sim.track_rules import TrackBed
+from railroads.sim.track_rules import Bridge, TrackBed
 
 LEGEND = {
     ".": (Terrain.LAND, Relief.FLAT),
@@ -89,14 +92,16 @@ def test_track_on_the_ground_needs_land_off_the_mountains(cells: str, problem: s
     [
         (".r.", None),
         (".l.", None),
-        (".s.", "Bridges go over rivers and lakes"),
-        ("...", "Bridges go over rivers and lakes"),
+        (".s.", "Bridges go over rivers, lakes and track"),
+        ("...", "A stone bridge goes only over rivers and lakes"),
     ],
 )
-def test_bridges_go_over_rivers_and_lakes(cells: str, problem: str | None) -> None:
+def test_stone_bridges_go_over_rivers_and_lakes(cells: str, problem: str | None) -> None:
     constructions = Constructions(make_map(cells))
 
-    found = constructions.why_not(Track((0, 1), (0, 6), TrackWidth.DOUBLE, TrackBed.BRIDGE))
+    found = constructions.why_not(
+        Track((0, 1), (0, 6), TrackWidth.DOUBLE, TrackBed.BRIDGE, bridge=Bridge.STONE)
+    )
 
     assert found == problem
 
@@ -208,7 +213,7 @@ def test_a_port_needs_water_next_to_it() -> None:
     assert inland == "A port needs water next to it"
 
 
-def test_only_mines_salt_works_and_town_buildings_can_be_built_in_mountains() -> None:
+def test_only_mines_quarries_salt_works_and_town_buildings_can_be_built_in_mountains() -> None:
     constructions = Constructions(make_map("m"))
 
     allowed = {
@@ -218,6 +223,7 @@ def test_only_mines_salt_works_and_town_buildings_can_be_built_in_mountains() ->
     assert allowed == {
         BuildingKind.MINE,
         BuildingKind.IRON_MINE,
+        BuildingKind.SILVER_MINE,
         BuildingKind.COPPER_MINE,
         BuildingKind.GOLD_MINE,
         BuildingKind.DIAMOND_MINE,
@@ -231,8 +237,7 @@ def test_only_mines_salt_works_and_town_buildings_can_be_built_in_mountains() ->
         BuildingKind.MEGA_BAKERY,
         BuildingKind.TAVERN,
         BuildingKind.CLUB,
-        BuildingKind.FILLING_STATION,
-        BuildingKind.DEPARTMENT_STORE,
+        BuildingKind.SUSHI_HUT,
         BuildingKind.HOTEL,
         BuildingKind.LIMESTONE_QUARRY,
     }
@@ -289,21 +294,66 @@ def test_a_cell_is_electrified_when_all_its_track_is_electric() -> None:
     assert not constructions.electrified((2, 3))
 
 
-@pytest.mark.parametrize(
-    ("kind", "space"),
-    [
-        (BuildingKind.BIG_GLASSWORKS, 3),
-        (BuildingKind.MEGA_GLASSWORKS, 4),
-        (BuildingKind.BIG_TEXTILE_MILL, 3),
-        (BuildingKind.MEGA_TEXTILE_MILL, 4),
-        (BuildingKind.MEGA_REFINERY, 6),
-    ],
-)
-def test_big_works_take_half_a_cell_and_mega_works_two_thirds_or_all_their_works_took(
-    kind: BuildingKind, space: int
-) -> None:
-    building = Building((0, 0), kind)
+def test_track_branching_off_track_in_its_cell_takes_only_the_room_its_widest_piece_does() -> None:
+    constructions = Constructions(flat_map())
+    constructions.build(Track((6, 6), (0, 6), TrackWidth.QUADRUPLE))
+    branch = Track((6, 6), (2, 6), TrackWidth.QUADRUPLE)
 
-    taken = building.space
+    problem = constructions.why_not(branch)
+    constructions.build(branch)
 
-    assert taken == space
+    assert problem is None
+    assert constructions.space_left((6, 6)) == CELL_SPACE - 4
+
+
+def test_constructions_tell_the_cells_built_in_or_cleared_since_a_version() -> None:
+    constructions = Constructions(flat_map())
+    house = Building((4, 4), BuildingKind.HOUSE)
+    constructions.build(house)
+    before = constructions.version
+    constructions.build(Track((2, 3), (0, 6)))
+    constructions.remove(house)
+
+    changed = constructions.changed_since(before)
+
+    assert changed == {(2, 3), (4, 4)}
+    assert constructions.changed_since(constructions.version) == set()
+
+
+def test_constructions_cannot_tell_what_changed_further_back_than_they_keep() -> None:
+    constructions = Constructions(flat_map())
+    before = constructions.version
+    for _ in range(BUILT_LOG // 2 + 1):
+        piece = Track((2, 3), (0, 6))
+        constructions.build(piece)
+        constructions.remove(piece)
+
+    changed = constructions.changed_since(before)
+
+    assert changed is None
+
+
+def test_the_railway_tells_the_cells_it_changed_in_since_a_version() -> None:
+    constructions = Constructions(flat_map())
+    before = constructions.railway_version
+    constructions.build(Track((2, 3), (0, 6)))
+    constructions.build(Building((4, 4), BuildingKind.HOUSE))
+    constructions.build(Track((5, 6), (0, 6)))
+
+    changed = constructions.railway_changed_since(before)
+
+    assert changed == {(2, 3), (5, 6)}
+    assert constructions.railway_changed_since(constructions.railway_version) == set()
+
+
+def test_the_railway_cannot_tell_what_changed_further_back_than_it_keeps() -> None:
+    constructions = Constructions(flat_map())
+    before = constructions.railway_version
+    for _ in range(RAILWAY_LOG // 2 + 1):
+        piece = Track((2, 3), (0, 6))
+        constructions.build(piece)
+        constructions.remove(piece)
+
+    changed = constructions.railway_changed_since(before)
+
+    assert changed is None

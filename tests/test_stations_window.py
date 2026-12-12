@@ -2,22 +2,31 @@ from collections.abc import Iterator
 
 import pytest
 from imgui_bundle import imgui  # noqa: TID251
+from screens import FakeTexture, gui_context
 
 from builders import flat_map
 from railroads.sim.constructions import Constructions
 from railroads.sim.game import Game
+from railroads.sim.goods import Good
 from railroads.sim.railway import Railway
-from railroads.ui.stations_window import StationsWindow
+from railroads.sim.station_goods import StationGoods
+from railroads.ui import glyphs, station_stock, stations_window
+from railroads.ui.stations_window import (
+    GOOD_GAP,
+    ROOM,
+    StationRow,
+    StationsWindow,
+    counted,
+    fitting_on_a_line,
+    places,
+    sort_stations,
+)
 
 
 @pytest.fixture
 def gui() -> Iterator[None]:
-    context = imgui.create_context()
-    io = imgui.get_io()
-    io.display_size = imgui.ImVec2(1280, 800)
-    io.backend_flags |= imgui.BackendFlags_.renderer_has_textures.value
-    yield
-    imgui.destroy_context(context)
+    with gui_context():
+        yield
 
 
 def many_stations() -> Railway:
@@ -52,3 +61,94 @@ def test_rows_of_stations_out_of_sight_are_not_drawn(
     draw_frames(window, railway, 1)
 
     assert 0 < len(drawn) < len(railway.stations())
+
+
+def test_goods_are_counted_in_whole_units_the_most_first_leaving_out_crumbs() -> None:
+    goods = {Good.COAL: 12.4, Good.POTATOES: 107.6, Good.LOGS: 0.3}
+
+    shown = counted(goods)
+
+    assert shown == [(Good.POTATOES, 108), (Good.COAL, 12)]
+
+
+def test_goods_that_fit_stay_on_one_line() -> None:
+    widths = [30.0, 30.0]
+
+    placed = places(widths, 100.0)
+
+    assert placed == [(0.0, 0), (30.0 + GOOD_GAP, 0)]
+
+
+def test_a_good_that_would_run_past_the_edge_begins_a_new_line() -> None:
+    widths = [40.0, 40.0, 40.0]
+
+    placed = places(widths, 100.0)
+
+    assert placed == [(0.0, 0), (40.0 + GOOD_GAP, 0), (0.0, 1)]
+
+
+def test_a_good_wider_than_the_column_still_shows_on_its_own_line() -> None:
+    widths = [150.0, 150.0]
+
+    placed = places(widths, 100.0)
+
+    assert placed == [(0.0, 0), (0.0, 1)]
+
+
+def test_a_station_shows_who_waits_there_and_then_its_goods_the_most_held_first(
+    gui: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    railway = many_stations()
+    station = railway.stations()[0]
+    goods = railway.station_goods(station)
+    goods.stockpile.update(
+        {Good.COAL: goods.limit(Good.COAL), Good.POTATOES: 1.0, Good.PASSENGERS: 12.0}
+    )
+    monkeypatch.setattr(glyphs, "_texture", lambda *_: FakeTexture())
+    drawn: list[str] = []
+    for module in (station_stock, stations_window):
+        monkeypatch.setattr(
+            module, "draw_good_icon", lambda _list, good, *_: drawn.append(good.value)
+        )
+    window = StationsWindow(open=True)
+
+    draw_frames(window, railway, 1)
+
+    waiting, *supply = drawn
+    assert waiting == Good.PASSENGERS.value
+    assert supply == [Good.COAL.value, Good.PASSENGERS.value, Good.POTATOES.value]
+
+
+def test_goods_that_dont_fit_on_a_line_leave_room_for_how_many_more_there_are() -> None:
+    widths = [30.0] * 5
+
+    every, some = fitting_on_a_line(widths, 200.0), fitting_on_a_line(widths, 120.0)
+
+    assert (every, some) == (5, 2)
+
+
+def test_stations_sort_by_how_many_cars_of_each_good_they_have_room_for() -> None:
+    small = StationRow((0, 0), "Ashby", 1, (), cars=StationGoods(level=1).cars)
+    big = StationRow((0, 1), "Barton", 3, (), cars=StationGoods(level=3, storage=2).cars)
+
+    shown = sort_stations([small, big], ROOM, descending=True)
+
+    assert [row.name for row in shown] == ["Barton", "Ashby"]
+
+
+def test_a_stations_row_is_worked_out_again_once_its_goods_or_the_filters_change() -> None:
+    railway = many_stations()
+    window = StationsWindow()
+    stations = railway.stations()
+    before = window._rows(railway, stations)
+
+    kept = window._rows(railway, stations)
+    railway.station_goods(stations[0]).stockpile[Good.COAL] = 30.0
+    stocked = window._rows(railway, stations)
+    window.filter.in_stock = True
+    filtered = window._rows(railway, stations)
+
+    assert all(old is new for old, new in zip(before, kept, strict=True))
+    assert [flow.key for flow in stocked[0].supply] == [Good.COAL]
+    assert all(old is new for old, new in zip(before[1:], stocked[1:], strict=True))
+    assert [row.station for row in filtered] == [stations[0]]

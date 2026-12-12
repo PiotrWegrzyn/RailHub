@@ -1,101 +1,255 @@
-"""The trains window: every train in a list on the left; the chosen one's cars and route on the
-right, a card for each stop with the cars it pulls on to the next, the goods made or waiting there
-to click into cars, those the next stop wants outlined, and what the next stop wants; and beside the
-cards a map to add stops on, which marks where a hovered good is wanted (railroads.ui.route_map).
-The chosen train's engine can be upgraded to a newer one of its line, alone or with every train of
-that line with an older engine."""
+"""The trains window, in two tabs. Trains: every train in a list on the left; the chosen one's
+cars and its schedule's stops on the right, a card for each stop with the cars it pulls on to the
+next, the goods made or waiting there to click into cars, those the next stop wants outlined, and
+what the next stop wants; and beside the cards a map to add stops on, which marks where a hovered
+good is wanted (railroads.ui.route_map). The chosen train's engine can be upgraded to a newer one
+of its line, alone or with every train of that line with an older engine. Schedules: every
+schedule in a list (railroads.sim.schedules); the chosen one's trains in a table, how its
+refuelling stops are set, and its stops as cards and on the map, as for a train."""
 
-import time
+import math
+from collections import Counter
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from imgui_bundle import icons_fontawesome_4 as fa
 from imgui_bundle import imgui
 
+from railroads.kept import Fresh
+from railroads.sim.amounts import EPSILON
+from railroads.sim.calls import NEARLY_FULL
 from railroads.sim.demand import StationDemand
-from railroads.sim.finance import TRAIN_RESALE, dollars
-from railroads.sim.goods import GENERAL_GOODS, General, Good
+from railroads.sim.finance import TRAIN_RESALE
+from railroads.sim.goods import Good, Mix, freight_of, without_good
 from railroads.sim.grids import Cell
-from railroads.sim.railway import Railway
-from railroads.sim.trains import ENGINES, EXPRESS_FARE, MAGLEV_FARE, Engine, Kind, Stop, Train
-from railroads.ui.buy_train import BuyScreen, EnginePicture, engine_range, fuel_use
-from railroads.ui.demand_view import draw_demand
+from railroads.sim.railway import Railway, Ride
+from railroads.sim.schedules import MOST_CARS, Schedule
+from railroads.sim.trains import (
+    ENGINES,
+    Car,
+    Cargo,
+    Kind,
+    Stop,
+    Train,
+    amount_of,
+    unit_name,
+)
+from railroads.ui import kit
+from railroads.ui.buy_train import BuyScreen, EnginePicture
+from railroads.ui.demand_view import needs_of
+from railroads.ui.loading_guide import LOADING_GUIDE
+from railroads.ui.ornate import card, ornate_window, section, tile
+from railroads.ui.palette import (
+    BRONZE,
+    BRONZE_DARK,
+    BRONZE_LIGHT,
+    GUNMETAL,
+    MADE_FILL,
+    MET_FILL,
+    MUTED,
+    Rgba,
+)
 from railroads.ui.route_map import GroundPicture, RouteMap, add_stop, can_stop_at
-from railroads.ui.station_offers import Offer, Supplies, goods_to_load
+from railroads.ui.spotlight import spot
+from railroads.ui.station_offers import Offer, Supplies, goods_to_load, only_goes_back
+from railroads.ui.station_stock import (
+    CARD_WIDTH,
+    TAG_ROOM,
+    Flow,
+    demand_flows,
+    demand_tip,
+    draw_flow,
+    draw_flows,
+    flow_size,
+    place_tip,
+    supply_flows,
+    supply_tip,
+    unfold_room,
+    with_travellers,
+)
 from railroads.ui.theme import (
+    BORDER,
     BRASS,
-    CARDS_WIDTH,
-    OFFER_SIZE,
-    TEXT_DIM,
+    CHIP_SIZE,
+    DOT,
+    GONE,
+    GROWN,
+    caption_room,
+    caption_under,
     car_chip,
     color_u32,
+    colored,
     danger_button,
     dining_chip,
-    draw_small_car,
+    draw_good_icon,
     empty_car_slot,
-    offer_chip,
+    mixed_chip,
+    next_good_slot,
+    tip,
+    toggle_button,
+    window_top,
 )
+from railroads.ui.train_table import (
+    CAR_ICON,
+    ICON_BOX,
+    ROW_HEIGHT,
+    TrainTable,
+    draw_cargo_counts,
+    engine_icon,
+    gathering_tip,
+    standing_text,
+    train_rows,
+)
+from railroads.ui.train_texts import (
+    CARGO_WORTH,
+    FIRST_TIP,
+    brought_in,
+    car_weight,
+    carried_in,
+    engine_summary,
+    engines_by_kind,
+    leg_warning,
+    picker_good,
+    ride_rows,
+    ride_tiles,
+    signed,
+    train_warning,
+    wagons_note,
+)
+from railroads.words import dollars, plural, share_of, tonnes_text
 
-WINDOW_SIZE = (980.0, 500.0)
-# The window can't be made smaller than this, so the map beside the stop cards keeps its room.
-SMALLEST_WINDOW = (900.0, 440.0)
-WINDOW_TOP = 96.0
-LIST_WIDTH = 190.0
-# Where the cars start in a train's row in the list, under its name and status.
-ROW_CARS_TOP = 39.0
-# The size of a car in a train's row, and the gap between cars and between their lines.
-ROW_CAR = 16.0
-ROW_CAR_GAP = 2.0
-# The most lines a train's cars take in its row; a train too long for them has its cars narrowed.
-ROW_CAR_LINES = 3
-# The share of the space beside the list of trains the map takes.
+# The share of the window the table of trains takes at first, the least it can be dragged to and
+# the least it leaves the chosen train beside it.
+LIST_SHARE = 0.55
+# The share of the window the list of schedules takes, leaving the stop cards more room.
+SCHEDULES_SHARE = 0.38
+LEAST_LIST = 420.0
+LEAST_TRAIN = 700.0
+# How wide the bar between the table and the chosen train is, which drags the split.
+SPLIT_WIDTH = 8.0
+# The room between two goods to load at a stop.
+OFFER_GAP = 8.0
+# The room a train's name takes on its top line besides its text, for its gaps and the rename
+# button.
+NAME_ROOM = 60.0
+# The share of the space beside the chosen train's stop cards the map takes.
 MAP_SHARE = 0.45
+# How far from a stop card's right edge its top line's buttons start: the ones making it a stop
+# only for fuel and waiting for a full load, the arrows moving the stop and the one removing it,
+# each this far from the next.
+HEAD_STEP = 28.0
+# How big the small round buttons are: a stop's and a name's.
+SMALL = 22.0
+HEAD_BUTTONS = 3 * HEAD_STEP + 30.0
+# What a dragged good or car is called while held, and how big its icon is beside the mouse.
+DROPPED_GOOD, DROPPED_CAR = "good", "car"
+DRAG_ICON = 20.0
+# How big the lock at the head of a stop's cars is, and the room over a row of cars for the small
+# lock over each of them.
+BIG_LOCK = 26.0
+LOCK_ROW = 14.0
 # Where a stop card's rows start, after their labels.
 CARD_LABEL = 130.0
+KEEP_CARS = "Keep cars"
 # How often, in seconds, what a train's cargo is worth is worked out again.
 WORTH_EVERY = 0.5
+TRAINS, SCHEDULES = "Trains", "Schedules"
+# How many rows of trains a schedule's table shows before it scrolls.
+SCHEDULE_ROWS = 6
+# How much of a need the next stop must still be short of this month for a good meeting it to be
+# outlined as wanted there.
+WANTED_LEFT = 0.5
 
 
 @dataclass
 class TrainsWindow:
     open: bool = False
-    # The name of the train shown on the right.
+    # The name of the train shown on the right, and whether it fills the window.
     chosen: str | None = None
-    # What each train's cars would earn at its destination, worked out at most every
-    # WORTH_EVERY seconds, by train name: when, and per car.
-    _worth: dict[str, tuple[float, list[float]]] = field(default_factory=dict)
+    maximized: bool = False
+    table: TrainTable = field(default_factory=TrainTable)
+    # How wide the player dragged the table, if they did.
+    list_width: float | None = None
+    _drawn: bool = False
+    # The name being typed for the chosen train.
+    _naming: str = ""
+    # Whether the goods on the stop cards come in the order the next stop wants them most, or
+    # in the order the most of them waits at the stop.
+    by_wanted: bool = True
+    # What each train's cars would earn at its destination, and its ride to its next stop,
+    # worked out at most every WORTH_EVERY seconds, by train name.
+    _worth: Fresh[str, list[float]] = field(default_factory=lambda: Fresh(WORTH_EVERY))
+    _rides: Fresh[str, Ride | None] = field(default_factory=lambda: Fresh(WORTH_EVERY))
     map: RouteMap = field(default_factory=RouteMap)
-    # The screen trains are bought on, and the map on it for the route of a train just bought.
+    # The screen trains are bought on.
     buy: BuyScreen = field(default_factory=BuyScreen)
-    buy_map: RouteMap = field(default_factory=RouteMap)
     # How tall each stop card was last drawn, by train, stop and width: a card out of sight
     # only takes up its room.
     _card_heights: dict[tuple[str, int, int], float] = field(default_factory=dict)
     # The map of the train drawn now, which shows where a good hovered on its stop cards is wanted.
     _shown_map: RouteMap = field(default_factory=RouteMap)
     # What each stop's station has to send on each month, worked out at most every WORTH_EVERY
-    # seconds, by station: when, and the goods.
-    _supplied: dict[Cell, tuple[float, Mapping[Good, float]]] = field(default_factory=dict)
+    # seconds, by station.
+    _supplied: Fresh[Cell, Mapping[Good, float]] = field(default_factory=lambda: Fresh(WORTH_EVERY))
+    # What the buildings around each stop's station made last month and could make, as often.
+    _made: Fresh[Cell, dict[Good, tuple[float, float]]] = field(
+        default_factory=lambda: Fresh(WORTH_EVERY)
+    )
+    # The generation of cars added to each train's stops, by train name: 0 for the newest.
+    _asked: dict[str, int] = field(default_factory=dict)
+    # Stop cards the player folded away or opened, by schedule and stop; the rest are open but
+    # for those only for refuelling.
+    _folded: dict[tuple[str, int], bool] = field(default_factory=dict)
+    # The tab shown, and the one to show next, picked by a button rather than its tab.
+    tab: str = TRAINS
+    _pick_tab: str | None = None
+    # The schedule shown on the Schedules tab, how wide the player dragged its list, the table
+    # of its trains and the map of its stops.
+    chosen_schedule: str | None = None
+    schedules_width: float | None = None
+    schedule_table: TrainTable = field(default_factory=TrainTable)
+    schedule_map: RouteMap = field(default_factory=RouteMap)
+    # The schedule whose stops are drawn now, and the train they are drawn for, if any.
+    _editing: Schedule | None = None
+    _riders: list[Train] = field(default_factory=list)
+    # The stop a car is being dragged along, to another place among its cars.
+    _dragged: Stop | None = None
 
     def worth(self, railway: Railway, train: Train) -> list[float]:
         """What each of the train's cars would earn at its destination now, kept for a moment
         so the list of trains stays cheap to draw."""
-        now = time.monotonic()
-        kept = self._worth.get(train.name)
-        if kept is None or now - kept[0] > WORTH_EVERY or len(kept[1]) != len(train.cars):
-            kept = (now, railway.cargo_worth(train))
-            self._worth[train.name] = kept
-        return kept[1]
+        return self._worth.get(train.name, lambda: railway.cargo_worth(train), key=len(train.cars))
+
+    def ride(self, railway: Railway, train: Train) -> Ride | None:
+        """What the train's ride to its next stop earns and costs, kept like its cars' worth."""
+        return self._rides.get(train.name, lambda: railway.ride(train, self.worth(railway, train)))
+
+    def _supply_cards(self, railway: Railway, station: Cell) -> dict[Good, Flow]:
+        """A stop's goods as the station window's supply cards, what the buildings around make
+        kept for a moment as it changes only monthly."""
+        trade = railway.station_trade
+        made = self._made.get(station, lambda: {} if trade is None else trade.made_around(station))
+        around = with_travellers(made, railway.station_demand(station))
+        cards = supply_flows(railway.station_goods(station), around)
+        return {Good(card.key.value): card for card in cards}
 
     def supplied(self, supplies: Supplies, station: Cell) -> Mapping[Good, float]:
         """What a station has to send on each month, kept for a moment as it changes only
         monthly and the stop cards ask every frame."""
-        now = time.monotonic()
-        kept = self._supplied.get(station)
-        if kept is None or now - kept[0] > WORTH_EVERY:
-            kept = (now, supplies(station))
-            self._supplied[station] = kept
-        return kept[1]
+        return self._supplied.get(station, lambda: supplies(station))
+
+    def open_schedule(self, name: str) -> None:
+        """Shows a schedule on the Schedules tab with the cards of its stops open but for those
+        only for refuelling."""
+        self.chosen_schedule = name
+        self._folded = {key: value for key, value in self._folded.items() if key[0] != name}
+
+    def show_calling_at(self, station: Cell) -> None:
+        """Opens on the list of trains, showing only those calling at a station."""
+        self.open = True
+        self.table.station = station
+        self.table.schedule = None
+        self._pick_tab = TRAINS
 
     def draw(
         self,
@@ -106,89 +260,514 @@ class TrainsWindow:
     ) -> None:
         if not self.open:
             self.buy.open = False
-        if not self.buy.open:
-            railway.let_go()
-        if not self.open:
+            self._drawn = False
             return
+        for kept in (self._worth, self._rides, self._supplied):
+            kept.forget_old()
+        if not self._drawn:
+            imgui.set_next_window_focus()
+            self._drawn = True
         display = imgui.get_io().display_size
-        imgui.set_next_window_pos(
-            (max(8.0, display.x - WINDOW_SIZE[0] - CARDS_WIDTH - 16), WINDOW_TOP),
-            imgui.Cond_.first_use_ever.value,
+        top = window_top()
+        imgui.set_next_window_pos((0.0, top))
+        imgui.set_next_window_size((display.x, display.y - top))
+        flags = (
+            imgui.WindowFlags_.no_move.value
+            | imgui.WindowFlags_.no_resize.value
+            | imgui.WindowFlags_.no_collapse.value
+            | imgui.WindowFlags_.no_saved_settings.value
         )
-        imgui.set_next_window_size(WINDOW_SIZE, imgui.Cond_.first_use_ever.value)
-        imgui.set_next_window_size_constraints(SMALLEST_WINDOW, (1e6, 1e6))
-        expanded, self.open = imgui.begin(f"{fa.ICON_FA_TRAIN}  Trains###trains", self.open)
-        if expanded:
-            train = self._draw_list(railway)
-            imgui.same_line()
-            imgui.begin_child("train", (0, 0))
-            if train is None:
-                _centered_hint("Buy a train, then give it two stations joined by track.")
-            else:
-                self._draw_train(railway, train, supplies, ground, self.map)
-            imgui.end_child()
-        imgui.end()
+        with ornate_window(f"{fa.ICON_FA_TRAIN}  Trains", "trains", flags) as (
+            expanded,
+            still_open,
+        ):
+            if expanded:
+                self._draw_tabs(railway, supplies, ground, picture)
+        self.open = still_open
         bought = self.buy.draw(
             railway,
-            engines_by_kind(railway.engines()),
+            engines_by_kind(railway.newest_engines()),
+            all_engines(),
             engine_summary,
             picture,
-            lambda shown: self._draw_train(railway, shown, supplies, ground, self.buy_map),
         )
         if bought is not None:
-            self.chosen = bought
+            self._bought(railway, bought)
 
-    def _draw_list(self, railway: Railway) -> Train | None:
-        """The Buy a train button, always at the top, over the list of trains, which scrolls on
-        its own; only the trains in sight are drawn."""
-        imgui.begin_child("list", (LIST_WIDTH, 0), imgui.ChildFlags_.borders.value)
-        if imgui.button(f"{fa.ICON_FA_PLUS}  Buy a train", (-1, 0)):
-            self.buy.open_for(next((t for t in railway.trains if t.name == self.chosen), None))
-        imgui.spacing()
-        imgui.begin_child("rows", (0, 0))
-        trains = railway.trains
-        for train in trains:
-            self._draw_row(railway, train)
-        imgui.end_child()
-        imgui.end_child()
-        chosen = next((t for t in trains if t.name == self.chosen), None)
-        if chosen is None and trains and self.chosen is None:
-            self.chosen = trains[0].name
-        return chosen
+    def _bought(self, railway: Railway, name: str) -> None:
+        """Picks a train just bought, and shows its schedule when that has no stops yet."""
+        self.chosen = name
+        train = next(t for t in railway.trains if t.name == name)
+        schedule = railway.schedules.of(train)
+        if schedule is not None and len(schedule.stops) < 2:
+            self.chosen_schedule = schedule.name
+            self._pick_tab = SCHEDULES
 
-    def _draw_row(self, railway: Railway, train: Train) -> None:
-        """A train's row: its name, status and cargo's worth over its cars, in up to
-        ROW_CAR_LINES lines; a row out of sight only takes up its room."""
-        width = imgui.get_content_region_avail().x
-        car_width, per_line = row_cars(len(train.cars), width - 12)
-        lines = -(-len(train.cars) // per_line)
-        height = ROW_CARS_TOP + lines * (ROW_CAR + ROW_CAR_GAP) + 1
-        if not imgui.is_rect_visible((width, height)):
-            imgui.dummy((width, height))
+    def _draw_tabs(
+        self,
+        railway: Railway,
+        supplies: Supplies,
+        ground: GroundPicture,
+        picture: EnginePicture,
+    ) -> None:
+        if not imgui.begin_tab_bar("trains tabs"):
             return
-        picked = train.name == self.chosen
-        if imgui.selectable(f"##{train.name}", picked, 0, (0, height))[0]:
-            self.chosen = train.name
-        low = imgui.get_item_rect_min()
-        draw_list = imgui.get_window_draw_list()
-        draw_list.add_text((low.x + 6, low.y + 3), imgui.get_color_u32(imgui.Col_.text), train.name)
-        status_color = imgui.get_color_u32(imgui.ImVec4(*TEXT_DIM))
-        draw_list.add_text((low.x + 6, low.y + 21), status_color, train.status)
-        worth = sum(self.worth(railway, train))
-        if worth >= 0.5:
-            money = dollars(worth)
-            right = imgui.get_item_rect_max().x - 6 - imgui.calc_text_size(money).x
-            draw_list.add_text((right, low.y + 3), color_u32(BRASS), money)
-            if imgui.is_item_hovered():
-                imgui.set_tooltip(f"Its cargo is worth about {money} where it is going")
-        for index, car in enumerate(train.cars):
-            line, place = divmod(index, per_line)
-            left = low.x + 6 + place * (car_width + ROW_CAR_GAP)
-            top = low.y + ROW_CARS_TOP + line * (ROW_CAR + ROW_CAR_GAP)
-            good = None if car.dining else car.good
-            draw_small_car(
-                draw_list, good, car.load, car.capacity, (left, top), (car_width, ROW_CAR)
+        picked = self._pick_tab
+        for tab in (TRAINS, SCHEDULES):
+            flags = imgui.TabItemFlags_.set_selected.value if picked == tab else 0
+            if imgui.begin_tab_item(tab, None, flags)[0]:
+                self.tab = tab
+                if tab == TRAINS:
+                    self._draw_panes(railway, supplies, ground, picture)
+                else:
+                    self._draw_schedule_panes(railway, supplies, ground, picture)
+                imgui.end_tab_item()
+        if self._pick_tab == picked:
+            self._pick_tab = None
+        imgui.end_tab_bar()
+
+    def _draw_panes(
+        self,
+        railway: Railway,
+        supplies: Supplies,
+        ground: GroundPicture,
+        picture: EnginePicture,
+    ) -> None:
+        """The table of trains on the left and the chosen train on the right, with a bar
+        between them to drag; or the chosen train alone, filling the window."""
+        trains = railway.trains
+        if self.chosen is None and trains:
+            self.chosen = trains[0].name
+        train = next((t for t in trains if t.name == self.chosen), None)
+        if train is None:
+            self.maximized = False
+        if not self.maximized:
+            room = imgui.get_content_region_avail().x
+            width = list_width(room, self.list_width)
+            imgui.begin_child("list", (width, 0))
+            self._draw_list(railway, picture)
+            imgui.end_child()
+            dragged = _draw_split(width)
+            if dragged is not None:
+                self.list_width = dragged
+        imgui.begin_child("train", (0, 0))
+        if train is None:
+            _centered_hint("Buy a train, then give its schedule two stations joined by track.")
+        else:
+            self._draw_maximize()
+            imgui.same_line(0, 10)
+            self._draw_train(railway, train, supplies, ground, self.map, picture)
+        imgui.end_child()
+
+    def _draw_schedule_panes(
+        self,
+        railway: Railway,
+        supplies: Supplies,
+        ground: GroundPicture,
+        picture: EnginePicture,
+    ) -> None:
+        """The list of schedules on the left and the chosen one on the right."""
+        schedules = railway.schedules
+        schedule = None if self.chosen_schedule is None else schedules.named(self.chosen_schedule)
+        if schedule is None and schedules.all:
+            schedule = schedules.all[0]
+            self.chosen_schedule = schedule.name
+        width = list_width(
+            imgui.get_content_region_avail().x, self.schedules_width, SCHEDULES_SHARE
+        )
+        imgui.begin_child("schedules", (width, 0))
+        self._draw_schedule_list(railway, schedule)
+        imgui.end_child()
+        dragged = _draw_split(width)
+        if dragged is not None:
+            self.schedules_width = dragged
+        imgui.begin_child("schedule", (0, 0))
+        if schedule is None:
+            _centered_hint(
+                "Buy a train: it runs a schedule of its own, which more trains can join."
             )
+        else:
+            self._draw_schedule(railway, schedule, supplies, ground, picture)
+        imgui.end_child()
+
+    def _draw_schedule_list(self, railway: Railway, chosen: Schedule | None) -> None:
+        """The buttons making a schedule and buying a train for the one chosen, over a table of
+        every schedule: its trains, its stops and what its trains' rides earn."""
+        schedules = railway.schedules
+        if imgui.button(f"{fa.ICON_FA_PLUS}  New schedule"):
+            self.chosen_schedule = schedules.new().name
+        spot("new_schedule")
+        imgui.same_line()
+        self._buy_button(railway, chosen)
+        imgui.spacing()
+        members: dict[str, list[Train]] = {}
+        for train in railway.trains:
+            members.setdefault(train.schedule, []).append(train)
+        flags = (
+            imgui.TableFlags_.row_bg.value
+            | imgui.TableFlags_.scroll_y.value
+            | imgui.TableFlags_.borders_outer_h.value
+        )
+        if not imgui.begin_table("schedules", 5, flags):
+            return
+        imgui.table_setup_scroll_freeze(0, 1)
+        stretch, fixed = (
+            imgui.TableColumnFlags_.width_stretch.value,
+            imgui.TableColumnFlags_.width_fixed.value,
+        )
+        imgui.table_setup_column("Schedule", stretch, 1.2)
+        imgui.table_setup_column("Carries", stretch, 1.0)
+        imgui.table_setup_column("Trains", fixed, 52.0)
+        imgui.table_setup_column("Stops", fixed, 44.0)
+        imgui.table_setup_column("Last rounds", fixed, 90.0)
+        imgui.table_headers_row()
+        for schedule in schedules.all:
+            trains = members.get(schedule.name, [])
+            imgui.table_next_row(0, ROW_HEIGHT)
+            imgui.table_next_column()
+            top = imgui.get_cursor_pos_y()
+            title = schedules.title(schedule)
+            flags = imgui.SelectableFlags_.span_all_columns.value
+            if imgui.selectable(f"##{schedule.name}", schedule is chosen, flags, (0, ROW_HEIGHT))[
+                0
+            ]:
+                self.open_schedule(schedule.name)
+            imgui.same_line(0, 0)
+            imgui.set_cursor_pos_y(top + (ROW_HEIGHT - imgui.get_text_line_height()) / 2)
+            if schedule.problem:
+                colored(GONE, f"{fa.ICON_FA_EXCLAMATION_TRIANGLE}  {title}")
+                tip(schedule.problem)
+            elif schedule is chosen:
+                colored(BRASS, title)
+            else:
+                imgui.text(title)
+            imgui.table_next_column()
+            draw_cargo_counts(carries(schedule), "taken on over its round")
+            for number, text in ((2, f"{len(trains)}"), (3, f"{len(schedule.own_stops())}")):
+                imgui.table_set_column_index(number)
+                imgui.set_cursor_pos_y(top + (ROW_HEIGHT - imgui.get_text_line_height()) / 2)
+                imgui.text(text)
+            imgui.table_next_column()
+            imgui.set_cursor_pos_y(top + (ROW_HEIGHT - imgui.get_text_line_height()) / 2)
+            rounds = [t.last_round for t in trains if t.last_round is not None]
+            if rounds:
+                total = sum(rounds)
+                colored(BRASS if total >= 0 else GONE, dollars(total))
+                tip(
+                    "What its trains' last whole rounds earned together: their cargo's worth\n"
+                    "where it was unloaded, less their fuel and car trips"
+                )
+            else:
+                imgui.text_disabled("-")
+        imgui.end_table()
+
+    def _draw_schedule(
+        self,
+        railway: Railway,
+        schedule: Schedule,
+        supplies: Supplies,
+        ground: GroundPicture,
+        picture: EnginePicture,
+    ) -> None:
+        """A schedule: its name and buttons, how its refuelling stops are set, the table of its
+        trains, and its stops as cards beside the map."""
+        schedules = railway.schedules
+        trains = schedules.trains(schedule)
+        title = schedules.title(schedule)
+        imgui.align_text_to_frame_padding()
+        colored(BRASS, title)
+        imgui.same_line(0, 4)
+        self._rename_schedule(schedule, title)
+        imgui.same_line(0, 16)
+        self._buy_button(railway, schedule, "##schedule")
+        imgui.same_line()
+        self._draw_add_train(railway, schedule)
+        imgui.same_line()
+        imgui.begin_disabled(bool(trains))
+        if danger_button(f"{fa.ICON_FA_TRASH}  Delete"):
+            schedules.remove(schedule)
+            self.chosen_schedule = None
+            imgui.end_disabled()
+            return
+        imgui.end_disabled()
+        tip("Move or sell its trains first" if trains else "Delete this schedule", disabled=True)
+        self._draw_refuel_mode(railway, schedule)
+        problem = schedule.problem if trains else self._none_on_sale(railway, schedule)
+        if problem:
+            imgui.push_text_wrap_pos(0.0)
+            colored(GONE, f"{fa.ICON_FA_EXCLAMATION_TRIANGLE}  {problem}")
+            imgui.pop_text_wrap_pos()
+        section(f"{len(trains)} {plural('train', len(trains))}")
+        rows = [
+            row
+            for row in train_rows(railway, railway.titles())
+            if row.train.schedule == schedule.name
+        ]
+        clicked, _ = self.schedule_table.draw(
+            rows,
+            None,
+            picture,
+            picking=False,
+            schedules=False,
+            rows_shown=SCHEDULE_ROWS,
+            loads=True,
+        )
+        if clicked is not None:
+            self.chosen = clicked
+            self.maximized = False
+            self._pick_tab = TRAINS
+        view = _view(schedule, schedules.biggest_engine(schedule))
+        self.schedule_map.good = None
+        self._shown_map = self.schedule_map
+        map_width = imgui.get_content_region_avail().x * MAP_SHARE
+        imgui.begin_child("route", (-map_width, 0))
+        section("Stops")
+        self._draw_sort_choice()
+        self._draw_stops(railway, view, supplies, schedule, riders=trains)
+        imgui.end_child()
+        imgui.same_line()
+        imgui.begin_child("map", (0, 0), imgui.ChildFlags_.borders.value)
+        self.schedule_map.draw(railway, view, ground, supplies, trains)
+        imgui.end_child()
+        schedules.settle(schedule)
+
+    def _buy_button(self, railway: Railway, schedule: Schedule | None, key: str = "") -> None:
+        """The button opening the screen to buy a train for the schedule open, greyed out while
+        none is."""
+        imgui.begin_disabled(schedule is None)
+        if imgui.button(f"{fa.ICON_FA_SHOPPING_CART}  Buy a train{key}") and schedule is not None:
+            self.buy.open_for(schedule)
+        imgui.end_disabled()
+        spot("buy_train")
+        tip(
+            "Open a schedule first: a train is bought for the schedule open"
+            if schedule is None
+            else f"Buy a train that runs {railway.schedules.title(schedule)}",
+            disabled=True,
+        )
+
+    def _none_on_sale(self, railway: Railway, schedule: Schedule) -> str:
+        """That no engine on sale could run the schedule, and why the one carrying fuel the
+        furthest couldn't; "" if one could."""
+        engines = sorted(railway.engines(), key=lambda name: -ENGINES[name].tank)
+        reasons = [self.buy.cannot_run(railway, schedule, name) for name in engines]
+        if not reasons or not all(reasons):
+            return ""
+        return f"No engine on sale could run it: {reasons[0]}"
+
+    @staticmethod
+    def _draw_add_train(railway: Railway, schedule: Schedule) -> None:
+        """A list of the trains running other schedules, one picked moving to this one."""
+        schedules = railway.schedules
+        others = [train for train in railway.trains if train.schedule != schedule.name]
+        imgui.set_next_item_width(170)
+        imgui.begin_disabled(not others)
+        if imgui.begin_combo("##add train", f"{fa.ICON_FA_PLUS}  Add a train"):
+            titles = railway.titles()
+            for train in others:
+                own = schedules.of(train)
+                came = "" if own is None else f"  (from {schedules.title(own)})"
+                label = f"{titles.get(train.name, train.name)}{came}##{train.name}"
+                if imgui.selectable(label, False)[0]:
+                    schedules.join(train, schedule)
+            imgui.end_combo()
+        imgui.end_disabled()
+        tip(
+            "Move a train here from its schedule: it finishes its round first, then runs to\n"
+            "this one's first stop, off the map for as long as the way there takes",
+            disabled=True,
+        )
+
+    @staticmethod
+    def _draw_refuel_mode(railway: Railway, schedule: Schedule) -> None:
+        """Who sets the refuelling stops, the game or the player, and a button giving them back
+        to the game."""
+        if schedule.manual:
+            imgui.align_text_to_frame_padding()
+            imgui.text_disabled(f"{fa.ICON_FA_FIRE}  Refuelling stops by hand")
+            imgui.same_line()
+            if imgui.button("Let the game set them"):
+                railway.schedules.set_manual(schedule, False)
+            tip(
+                "Takes out every refuelling stop and puts in those its weakest train needs,\n"
+                "planned again whenever its stops, its trains or the track change"
+            )
+            return
+        if schedule.tank:
+            imgui.text_disabled(
+                f"{fa.ICON_FA_FIRE}  Refuelling stops by the game{DOT}fuel for "
+                f"{schedule.tank:.0f} cells"
+            )
+        else:
+            imgui.text_disabled(f"{fa.ICON_FA_FIRE}  Refuelling stops by the game{DOT}none needed")
+        tip(
+            "The fewest stations on the way for its weakest train that can make the round,\n"
+            "planned again whenever its stops, its trains or the track change.\n"
+            "Changing one of them sets them all by hand from then on."
+        )
+
+    def _rename_schedule(self, schedule: Schedule, title: str) -> None:
+        """A small pencil opening a box to name the schedule, or to give it back its stations'
+        name."""
+        if kit.round_button(fa.ICON_FA_EDIT, "##rename schedule", "Name this schedule", SMALL):
+            self._naming = schedule.label or title
+            imgui.open_popup("rename schedule")
+        if not imgui.begin_popup("rename schedule"):
+            return
+        if imgui.is_window_appearing():
+            imgui.set_keyboard_focus_here()
+        imgui.set_next_item_width(260)
+        entered, self._naming = imgui.input_text(
+            "##name", self._naming, imgui.InputTextFlags_.enter_returns_true.value
+        )
+        imgui.same_line()
+        if imgui.button("Name it") or entered:
+            schedule.label = self._naming.strip()
+            imgui.close_current_popup()
+        imgui.begin_disabled(not schedule.label)
+        if imgui.button("Use its stations' name"):
+            schedule.label = ""
+            imgui.close_current_popup()
+        imgui.end_disabled()
+        imgui.end_popup()
+
+    def _draw_maximize(self) -> None:
+        """The button letting the chosen train fill the window, or taking it back beside the
+        table."""
+        if self.maximized:
+            if imgui.button(f"{fa.ICON_FA_ARROW_LEFT}  All trains"):
+                self.maximized = False
+            tip("Back to the table of trains")
+            return
+        if imgui.button(fa.ICON_FA_EXPAND):
+            self.maximized = True
+        tip("Fill the window with this train; a double click on its row does too")
+
+    def _draw_list(self, railway: Railway, picture: EnginePicture) -> None:
+        """The Buy a train button, the schedule filter and what to do with the trains picked,
+        always at the top, over the table of trains, which scrolls on its own."""
+        schedules = railway.schedules
+        chosen = next((t for t in railway.trains if t.name == self.chosen), None)
+        schedule = None if chosen is None else schedules.of(chosen)
+        if self.table.schedule is not None:
+            schedule = schedules.named(self.table.schedule)
+        self._buy_button(railway, schedule)
+        imgui.same_line(0, 12)
+        self.table.draw_filter(railway)
+        self._draw_picked(railway)
+        imgui.spacing()
+        rows = train_rows(railway, railway.titles())
+        clicked, twice = self.table.draw(rows, self.chosen, picture)
+        if clicked is not None:
+            self.chosen = clicked
+            self.maximized = twice
+
+    def _draw_picked(self, railway: Railway) -> None:
+        """At the end of the top line: how many trains are ticked, and buttons upgrading or
+        selling them all at once, dimmed until one is (the box in the table's head ticks
+        them all)."""
+        names = {train.name for train in railway.trains}
+        self.table.picked &= names
+        picked = [train for train in railway.trains if train.name in self.table.picked]
+        upgrades = sorted(
+            {name for train in picked for name in railway.engine_upgrades(train)},
+            key=lambda name: (ENGINES[name].opens[1], name),
+        )
+        resale = sum(ENGINES[train.engine].price * TRAIN_RESALE for train in picked)
+        count = f"{len(picked)} picked" if picked else ""
+        square = imgui.get_frame_height()
+        gap = imgui.get_style().item_spacing.x
+        width = 2 * square + gap + (imgui.calc_text_size(count).x + gap if count else 0)
+        imgui.same_line()
+        imgui.set_cursor_pos_x(
+            imgui.get_cursor_pos_x() + max(0.0, imgui.get_content_region_avail().x - width)
+        )
+        if count:
+            imgui.align_text_to_frame_padding()
+            colored(BRASS, count)
+            imgui.same_line()
+        none = "Tick trains to upgrade or sell several at once"
+        imgui.begin_disabled(not upgrades)
+        if imgui.button(f"{fa.ICON_FA_ARROW_UP}##upgrade picked", (square, 0)):
+            imgui.open_popup("upgrade picked")
+        imgui.end_disabled()
+        tip(
+            none
+            if not picked
+            else "Swap the engines of the trains picked for a newer one of their line"
+            if upgrades
+            else "No newer engine is on sale for the trains picked",
+            disabled=True,
+        )
+        imgui.same_line()
+        imgui.begin_disabled(not picked)
+        if danger_button(f"{fa.ICON_FA_TRASH}##sell picked", (square, 0)):
+            imgui.open_popup("sell picked")
+        imgui.end_disabled()
+        tip(f"Sell the trains picked for {dollars(resale)}" if picked else none, disabled=True)
+        if imgui.begin_popup("upgrade picked"):
+            for name in upgrades:
+                trains = [train for train in picked if name in railway.engine_upgrades(train)]
+                total = sum(railway.swap_price(train, name) for train in trains)
+                label = (
+                    f"{ENGINES[name].title}: {len(trains)} {plural('train', len(trains))}"
+                    f"  {dollars(total)}##{name}"
+                )
+                if imgui.selectable(label, False)[0]:
+                    for train in trains:
+                        railway.swap_engine(train, name)
+                tip(
+                    "\n".join(
+                        [
+                            engine_summary(ENGINES[name]),
+                            *wagons_note(railway, name),
+                            "As many as the cash allows, in the order bought",
+                        ]
+                    )
+                )
+            imgui.end_popup()
+        if imgui.begin_popup("sell picked"):
+            imgui.text(f"Sell {len(picked)} {plural('train', len(picked))} for {dollars(resale)}?")
+            if danger_button("Sell them"):
+                for train in picked:
+                    railway.sell(train)
+                self.table.picked.clear()
+                if self.chosen not in {train.name for train in railway.trains}:
+                    self.chosen = None
+                imgui.close_current_popup()
+            imgui.same_line()
+            if imgui.button("Keep them"):
+                imgui.close_current_popup()
+            imgui.end_popup()
+
+    def _rename_button(self, train: Train, title: str) -> None:
+        """A small pencil opening a box to name the train, or to give it back its route's
+        name."""
+        if kit.round_button(fa.ICON_FA_EDIT, "##rename", "Name this train", SMALL):
+            self._naming = train.label or title
+            imgui.open_popup("rename train")
+        if not imgui.begin_popup("rename train"):
+            return
+        if imgui.is_window_appearing():
+            imgui.set_keyboard_focus_here()
+        imgui.set_next_item_width(260)
+        entered, self._naming = imgui.input_text(
+            "##name", self._naming, imgui.InputTextFlags_.enter_returns_true.value
+        )
+        if entered:
+            train.label = self._naming.strip()
+            imgui.close_current_popup()
+        imgui.same_line()
+        if imgui.button("Name it"):
+            train.label = self._naming.strip()
+            imgui.close_current_popup()
+        imgui.begin_disabled(not train.label)
+        if imgui.button("Use its route's name"):
+            train.label = ""
+            imgui.close_current_popup()
+        imgui.end_disabled()
+        tip("Called after its first and last stations and its category, as it was", disabled=True)
+        imgui.end_popup()
 
     def _draw_train(
         self,
@@ -197,71 +776,209 @@ class TrainsWindow:
         supplies: Supplies,
         ground: GroundPicture,
         route_map: RouteMap,
+        picture: EnginePicture,
     ) -> None:
-        imgui.push_style_color(imgui.Col_.text, imgui.ImVec4(*BRASS))
-        imgui.text(train.name)
-        imgui.pop_style_color()
+        titles = railway.titles()
+        title = titles.get(train.name, train.name)
+        left = imgui.get_cursor_pos_x()
+        right = left + imgui.get_content_region_avail().x
+        engine_icon(picture, train)
+        imgui.same_line(0, 8)
+        imgui.align_text_to_frame_padding()
+        colored(BRASS, title)
+        imgui.same_line(0, 4)
+        self._rename_button(train, title)
+        named = left + ICON_BOX[0] + imgui.calc_text_size(title).x + NAME_ROOM
+        buttons = head_buttons_width(train)
+        if named + buttons <= right:
+            imgui.same_line(right - buttons)
+        else:
+            imgui.set_cursor_pos_x(max(imgui.get_cursor_pos_x(), right - buttons))
+        first_button(train)
         imgui.same_line()
-        imgui.text_disabled(f"{ENGINES[train.engine].title} - {train.status}")
-        width = imgui.get_content_region_avail().x
-        imgui.same_line(max(0.0, imgui.get_cursor_pos_x() + width - 210))
         upgrade_button(railway, train)
         imgui.same_line()
-        sold = danger_button(f"{fa.ICON_FA_TRASH}  Sell")
-        if imgui.is_item_hovered():
-            imgui.set_tooltip(f"Sell it for {dollars(ENGINES[train.engine].price * TRAIN_RESALE)}")
+        sold = danger_button(SELL_LABEL)
+        tip(f"Sell it for {dollars(ENGINES[train.engine].price * TRAIN_RESALE)}")
         if sold:
             railway.sell(train)
             self.chosen = None
             return
         upgrade_menu(railway, train)
+        imgui.text_disabled(
+            f"{ENGINES[train.engine].title}{DOT}{standing_text(railway, train, titles)}"
+        )
+        schedule = railway.schedules.of(train)
+        if schedule is not None:
+            self._draw_schedule_line(railway, train, schedule)
         imgui.separator()
+        destination = railway.destination(train)
+        onward = "" if destination is None else railway.name_of(destination)
+        if warning := train_warning(railway, train):
+            imgui.push_text_wrap_pos(0.0)
+            colored(GONE, f"{fa.ICON_FA_EXCLAMATION_TRIANGLE}  {warning}")
+            imgui.pop_text_wrap_pos()
+        worths = self.worth(railway, train)
+        ride = railway.ride(train, worths)
+        self._draw_pulling(railway, train, worths, destination, onward)
+        if ride is not None:
+            _draw_tiles(railway, ride, onward)
+            if imgui.tree_node_ex(f"The ride's bill###bill{train.name}"):
+                self._draw_ride(ride, onward)
+                imgui.tree_pop()
+        imgui.spacing()
+        map_width = imgui.get_content_region_avail().x * MAP_SHARE
+        imgui.begin_child("route", (-map_width, 0))
+        section("Its stops")
+        route_map.good = _draw_calls(railway, train)
+        imgui.end_child()
+        imgui.same_line()
+        imgui.begin_child("map", (0, 0), imgui.ChildFlags_.borders.value)
+        route_map.draw(railway, train, ground, supplies, [train], adding=False)
+        imgui.end_child()
+        if schedule is not None:
+            railway.schedules.settle(schedule)
+
+    def _draw_schedule_line(self, railway: Railway, train: Train, schedule: Schedule) -> None:
+        """The schedule the train runs, in a list moving it to another, and a button showing it."""
+        schedules = railway.schedules
+        imgui.align_text_to_frame_padding()
+        imgui.text_disabled("Schedule")
+        imgui.same_line(0, 8)
+        imgui.set_next_item_width(280)
+        if imgui.begin_combo("##schedule", schedules.title(schedule)):
+            for other in schedules.all:
+                picked = imgui.selectable(
+                    f"{schedules.title(other)}##{other.name}", other is schedule
+                )
+                inline_cars(carries(other, most=6))
+                if picked[0] and other is not schedule:
+                    schedules.join(train, other)
+            imgui.end_combo()
+        tip(
+            "Move it to another schedule: it finishes its round first, then runs to that one's\n"
+            "first stop, off the map for as long as the way there takes"
+        )
+        imgui.same_line()
+        if imgui.button(f"{fa.ICON_FA_LIST}  Open schedule"):
+            self.open_schedule(schedule.name)
+            self._pick_tab = SCHEDULES
+        if train.taken != (schedule.name, schedule.version) and train.away <= 0:
+            imgui.same_line(0, 10)
+            imgui.text_disabled("takes up the schedule's new stops after this round")
+
+    @staticmethod
+    def _draw_pulling(
+        railway: Railway, train: Train, worths: list[float], destination: Cell | None, onward: str
+    ) -> None:
+        """The cars the train pulls now, each with its load, and what its cargo is worth."""
+        waited: list[Car] = []
+        if train.stops and not train.path:
+            leaving = train.stops[(train.heading - 1) % len(train.stops)]
+            waited = railway.calls.waited_for(train, leaving)
+        if waited:
+            imgui.dummy((1, LOCK_ROW))
         imgui.align_text_to_frame_padding()
         imgui.text_disabled("Pulling")
         if not train.cars:
             imgui.same_line()
             imgui.text_disabled("no cars")
-        destination = railway.destination(train)
-        onward = "" if destination is None else railway.name_of(destination)
-        worths = self.worth(railway, train)
+        gathering = railway.calls.gathering(train)
+        left = railway.calls.left_behind(train, leaving) if waited else []
         for index, (car, worth) in enumerate(zip(train.cars, worths, strict=True)):
             imgui.same_line(0, 4 if index else 12)
+            if index in gathering:
+                good, held, size = gathering[index][0]
+                tooltip = gathering_tip(gathering[index])
+                car_chip(f"pulled{index}", good, held, tooltip, size, gathering=True)
+                caption_under(f"of {size:,.0f}")
+                _lock_over(True)
+                continue
+            if any(car is each for each in left):
+                tooltip = (
+                    "Stays at the station unless the cars in front load something lighter: its "
+                    "engine can't pull it full on top of them"
+                )
+                car_chip(f"pulled{index}", car.cargo, tooltip=tooltip)
+                caption_under("stays")
+                continue
             if car.dining:
                 dining_chip(f"pulled{index}", "Dining car: carries nothing, costs its trips")
+                caption_under(f"{tonnes_text(car.tonnes)} t")
                 continue
-            tooltip = f"{car.good.value}: {car.load:.0f}/{car.capacity:.0f}"
-            if car.general is not None:
-                tooltip = f"{car.general.value} car, now {tooltip}"
+            tooltip = (
+                f"{car.good.value}: {car.load:.0f}/{car.capacity:.0f} "
+                f"{unit_name(car.good, car.capacity)}, {tonnes_text(car.tonnes)} t"
+            )
+            if car.mix is not None:
+                tooltip = f"{car.mix.value} car, now {tooltip}"
             if destination is not None and car.load >= 0.5:
                 tooltip += f"\nWorth about {dollars(worth)} at {onward}"
             car_chip(f"pulled{index}", car.good, car.load, tooltip, car.capacity)
+            caption_under(f"{tonnes_text(car.tonnes)} t")
+            if any(car is other for other in waited):
+                _lock_over(True)
         if destination is not None and any(car.load >= 0.5 for car in train.cars):
             imgui.same_line(0, 14)
-            imgui.text_colored(imgui.ImVec4(*BRASS), f"worth about {dollars(sum(worths))}")
-            if imgui.is_item_hovered():
-                imgui.set_tooltip(
-                    f"What its cargo would earn if it were unloaded at {onward} now, at the "
-                    "demand left there.\nFreight is paid as the buildings around take it, and "
-                    f"cargo that came from {onward} earns nothing."
-                )
+            colored(BRASS, f"worth about {dollars(sum(worths))}")
+            tip(
+                f"What its cargo would earn if it were unloaded at {onward} now.\n{CARGO_WORTH}"
+                f"\nCargo that came from {onward} only goes back into its stockpile."
+            )
             imgui.same_line()
             imgui.text_disabled(f"at {onward}")
-        imgui.spacing()
-        route_map.good = None
-        self._shown_map = route_map
-        map_width = imgui.get_content_region_avail().x * MAP_SHARE
-        imgui.begin_child("route", (-map_width, 0))
-        imgui.text_disabled("Route")
-        self._draw_stops(railway, train, supplies)
-        imgui.end_child()
-        imgui.same_line()
-        imgui.begin_child("map", (0, 0), imgui.ChildFlags_.borders.value)
-        route_map.draw(railway, train, ground, supplies)
-        imgui.end_child()
+        if train.cars:
+            imgui.same_line(0, 14)
+            draw_tonnage(railway, train)
+            caption_room()
 
-    def _draw_stops(self, railway: Railway, train: Train, supplies: Supplies) -> None:
-        stops = len(train.stops)
-        current = train.heading % stops if stops and train.path else (train.heading - 1)
+    @staticmethod
+    def _draw_ride(ride: Ride, onward: str) -> None:
+        """The ride to the next stop as a bill: what the cargo earns there, less the fuel for
+        the way and the trips of its loaded and empty cars."""
+        imgui.text_disabled(f"Ride to {onward}, {ride.cells:.0f} cells")
+        if imgui.begin_table("ride", 2, imgui.TableFlags_.sizing_fixed_fit.value):
+            for label, amount, hint in ride_rows(ride):
+                imgui.table_next_row()
+                imgui.table_next_column()
+                imgui.text_disabled(label)
+                if hint:
+                    tip(hint)
+                imgui.table_next_column()
+                colour = BRASS if amount >= 0 else GONE
+                colored(colour, signed(amount))
+            imgui.end_table()
+
+    def _draw_sort_choice(self) -> None:
+        """Which order the goods to load at each stop and those the next stop wants come in,
+        the same in both."""
+        imgui.align_text_to_frame_padding()
+        imgui.text_disabled("Goods by")
+        imgui.same_line()
+        if toggle_button("wanted next", self.by_wanted, "The goods the next stop wants most first"):
+            self.by_wanted = True
+        imgui.same_line(0, 4)
+        if toggle_button(
+            "waiting here", not self.by_wanted, "The goods the most of waits here first"
+        ):
+            self.by_wanted = False
+        imgui.same_line(0, 16)
+        imgui.align_text_to_frame_padding()
+        imgui.text_disabled("How cars load")
+        imgui.same_line(0, 6)
+        kit.guide_mark(LOADING_GUIDE, imgui.get_cursor_pos())
+
+    def _draw_stops(
+        self,
+        railway: Railway,
+        train: Train,
+        supplies: Supplies,
+        schedule: Schedule,
+        riders: list[Train],
+    ) -> None:
+        """The stop cards of a schedule's stops through `train` standing in for it (_view), and
+        a list adding one; under each stop's cars, how many of them `riders` take on."""
+        self._editing, self._riders = schedule, riders
         width = imgui.get_content_region_avail().x
         for index, stop in enumerate(list(train.stops)):
             key = (train.name, index, round(width))
@@ -273,8 +990,7 @@ class TrainsWindow:
                 imgui.dummy((width, height))
                 continue
             imgui.push_id(index)
-            here = stops > 1 and index == current % stops
-            removed = self._draw_stop(railway, train, index, stop, here, supplies)
+            removed = self._draw_stop(railway, train, index, stop, supplies)
             imgui.pop_id()
             if removed:
                 self._card_heights.clear()
@@ -290,9 +1006,11 @@ class TrainsWindow:
                 if imgui.selectable(railway.name_of(station), False)[0]:
                     add_stop(train, station)
             imgui.end_combo()
+        else:
+            spot("add_stop")
         imgui.same_line()
         if len(train.stops) == 1:
-            imgui.text_disabled("A train needs a second stop to run.")
+            imgui.text_disabled("A schedule needs a second stop to run.")
         else:
             imgui.text_disabled("or click one on the map")
 
@@ -302,87 +1020,395 @@ class TrainsWindow:
         train: Train,
         index: int,
         stop: Stop,
-        here: bool,
         supplies: Supplies,
     ) -> bool:
         """One stop as a card: where it is, the cars the train takes on from it, the goods it
-        has to load, and what the next stop wants; returns whether it was removed."""
-        flags = imgui.ChildFlags_.borders.value | imgui.ChildFlags_.auto_resize_y.value
-        imgui.begin_child("stop", (0, 0), flags)
-        removed = self._draw_stop_head(railway, train, index, stop, here)
-        if not removed:
-            following = train.stops[(index + 1) % len(train.stops)]
-            if len(train.stops) > 1:
+        has to load, and what the next stop wants; returns whether it was removed or moved."""
+        with card("stop"):
+            key = (train.name, index)
+            opened = self._folded.setdefault(key, not stop.refuel_only)
+            removed, toggled, moved = self._draw_stop_head(railway, train, index, stop, opened)
+            if moved:
+                return True
+            engine = self._fuel_engine(train)
+            leg = dict(railway.long_legs(train, engine)).get(index)
+            if leg is not None and not removed:
+                warning = leg_warning(railway, train, index, leg, engine)
+                imgui.push_text_wrap_pos(0.0)
+                colored(GONE, f"{fa.ICON_FA_EXCLAMATION_TRIANGLE}  {warning}")
+                imgui.pop_text_wrap_pos()
+            if toggled:
+                opened = not opened
+                self._folded[key] = opened
+            if removed:
+                self._folded = {k: v for k, v in self._folded.items() if k[0] != train.name}
+            elif opened and len(train.stops) > 1:
+                following = train.stops[train.onward(index)]
+                if self._draw_refuel(railway, stop, following):
+                    return removed
                 demand = railway.station_demand(following.cell)
                 self._draw_cars(railway, train, index, stop, railway.name_of(following.cell))
+                self._draw_last_ride(index, railway.name_of(following.cell))
                 self._draw_offers(railway, train, index, stop, demand, supplies)
                 imgui.align_text_to_frame_padding()
-                imgui.text_disabled(f"{railway.name_of(following.cell)} wants")
+                _text_before(f"{railway.name_of(following.cell)} wants", CARD_LABEL, dim=True)
                 imgui.same_line(CARD_LABEL)
-                draw_demand(demand)
-        imgui.end_child()
+                offers = self._offers(railway, train, index, stop, supplies)
+                goods = [offer.good for offer in sort_offers(offers, demand, self.by_wanted)]
+                needs = needs_of(demand, goods)
+                if self.by_wanted:
+                    needs.sort(key=lambda need: -demand.record(need).left)
+                wants = demand_flows(railway.station_goods(following.cell), demand)
+                flows = [flow for need in needs for flow in wants if flow.key == need]
+                draw_flows(flows, MET_FILL, demand_tip, "none", gap=OFFER_GAP)
         return removed
 
+    def _fuel_engine(self, train: Train) -> str:
+        """The engine whose fuel the stop cards warn of: of the schedule's trains the one with
+        the smallest tank, as it is the first to stand, or one burning none; with no trains the
+        engine standing in for the schedule (_view)."""
+        if not self._riders:
+            return train.engine
+        tanked = [rider.engine for rider in self._riders if ENGINES[rider.engine].tank]
+        return min(tanked, key=lambda name: ENGINES[name].tank, default=self._riders[0].engine)
+
     def _draw_stop_head(
-        self, railway: Railway, train: Train, index: int, stop: Stop, here: bool
-    ) -> bool:
+        self, railway: Railway, train: Train, index: int, stop: Stop, opened: bool
+    ) -> tuple[bool, bool, bool]:
+        """A stop card's top line: a button folding the card away or opening it, the stop's
+        number and name, when folded the cars it sends on, and buttons moving it up or down the
+        route and removing it; returns whether the stop was removed, whether the card was folded
+        or opened and whether the stop was moved."""
         right = imgui.get_cursor_pos_x() + imgui.get_content_region_avail().x
+        arrow = fa.ICON_FA_CARET_DOWN if opened else fa.ICON_FA_CARET_RIGHT
+        what = "Fold this stop away" if opened else "Show this stop's cars and goods"
+        toggled = kit.round_button(arrow, "##fold", what, SMALL)
+        imgui.same_line(0, 6)
         imgui.align_text_to_frame_padding()
         imgui.text_disabled(f"{index + 1}")
         imgui.same_line(0, 10)
-        name = railway.name_of(stop.cell)
-        if here:
-            imgui.text_colored(imgui.ImVec4(*BRASS), f"{fa.ICON_FA_TRAIN}  {name}")
-            imgui.same_line()
-            imgui.text_disabled("heading here" if train.path else "standing here")
-        else:
-            imgui.text(name)
-        imgui.same_line(right - 190)
-        _, stop.wait_for_load = imgui.checkbox("Wait for full load", stop.wait_for_load)
-        if imgui.is_item_hovered():
-            imgui.set_tooltip("Wait here, up to a month, for every car to fill")
+        _text_before(railway.name_of(stop.cell), right - HEAD_BUTTONS)
+        if stop.auto:
+            tip("The game put this refuelling stop in; changing it sets them all by hand")
+        if not opened and len(train.stops) > 1:
+            following = railway.name_of(train.stops[train.onward(index)].cell)
+            note = (
+                ("refuels, set by the game" if stop.auto else "only refuels")
+                if stop.refuel_only
+                else f"{len(stop.cars)} {plural('car', len(stop.cars))} to {following}"
+                + _locks_note(stop)
+            )
+            _note_before(note, right - HEAD_BUTTONS)
+        imgui.same_line(right - HEAD_STEP * 3 - 22)
+        if _small_toggle(f"{fa.ICON_FA_FIRE}##refuel", stop.refuel_only):
+            self._set_by_hand(railway, stop)
+            stop.refuel_only = not stop.refuel_only
+        tip(
+            "Only refuels here: on. Its cars ride on with their goods, passengers and mail"
+            if stop.refuel_only
+            else "Only refuel here: off. Click for a way longer than the engine carries fuel "
+            "for: the train only takes on fuel here and goes on with its cars"
+        )
+        moved = False
+        for step, icon, left, tip_text in (
+            (-1, fa.ICON_FA_ARROW_UP, HEAD_STEP * 2 + 22, "Call here one stop earlier"),
+            (1, fa.ICON_FA_ARROW_DOWN, HEAD_STEP + 22, "Call here one stop later"),
+        ):
+            imgui.same_line(right - left)
+            other = index + step
+            imgui.begin_disabled(not 0 <= other < len(train.stops))
+            if kit.round_button(icon, f"##move{step}", f"{tip_text}, with its cars", SMALL):
+                self._set_by_hand(railway, stop, train.stops[other])
+                self._move_stop(train, index, other)
+                moved = True
+            imgui.end_disabled()
         imgui.same_line(right - 22)
-        if imgui.small_button(fa.ICON_FA_TIMES):
+        if kit.round_button(fa.ICON_FA_TIMES, "##remove stop", "Remove this stop", SMALL):
+            self._set_by_hand(railway, stop)
             train.stops.pop(index)
             train.restart()
-            return True
-        if imgui.is_item_hovered():
-            imgui.set_tooltip("Remove this stop")
-        return False
+            return True, toggled, False
+        return False, toggled, moved
+
+    def _move_stop(self, train: Train, index: int, other: int) -> None:
+        """Swaps a stop with the one before or after it, cars, flags and folding and all, and
+        sends the train back to its first stop."""
+        stops = train.stops
+        stops[index], stops[other] = stops[other], stops[index]
+        here, there = (train.name, index), (train.name, other)
+        folded_here, folded_there = self._folded.get(here), self._folded.get(there)
+        for key, value in ((here, folded_there), (there, folded_here)):
+            if value is None:
+                self._folded.pop(key, None)
+            else:
+                self._folded[key] = value
+        train.restart()
+
+    def _set_by_hand(self, railway: Railway, *stops: Stop) -> None:
+        """Sets the refuelling stops of the schedule drawn now by hand, once the player changes
+        one the game put in."""
+        if self._editing is not None and any(stop.auto for stop in stops):
+            railway.schedules.set_manual(self._editing, True)
+
+    @staticmethod
+    def _draw_refuel(railway: Railway, stop: Stop, following: Stop) -> bool:
+        """For a stop the train only refuels at (the flame on its top line), that its cars
+        ride on; returns whether the stop is one."""
+        if stop.refuel_only:
+            imgui.text_disabled(
+                f"{fa.ICON_FA_FIRE}  Only refuels: its cars ride on to "
+                f"{railway.name_of(following.cell)}"
+            )
+        return stop.refuel_only
 
     def _draw_cars(
         self, railway: Railway, train: Train, index: int, stop: Stop, onward: str
     ) -> None:
+        imgui.dummy((1, LOCK_ROW))
         imgui.align_text_to_frame_padding()
-        imgui.text_disabled(f"Cars to {onward}")
+        _text_before(f"Cars to {onward}", CARD_LABEL, dim=True)
         imgui.same_line(CARD_LABEL)
-        most = railway.most_cars(train)
-        for car_index, cargo in enumerate(list(stop.cars)):
-            if car_index:
+        if stop.cars:
+            _big_lock(stop)
+        else:
+            imgui.dummy((BIG_LOCK, 1))
+        imgui.same_line(0, 10)
+        left = imgui.get_cursor_pos_x()
+        per_row = max(1, int((imgui.get_content_region_avail().x + 4) // (CHIP_SIZE[0] + 4)))
+
+        def place(slot: int) -> None:
+            if slot % per_row:
                 imgui.same_line(0, 4)
-            if isinstance(cargo, General):
+            elif slot:
+                caption_room()
+                imgui.dummy((1, LOCK_ROW))
+                imgui.set_cursor_pos_x(left)
+
+        for car_index, (cargo, asked) in enumerate(stop.asked()):
+            place(car_index)
+            good = cargo.goods[0] if isinstance(cargo, Mix) else cargo
+            generation = railway.car_generation(good, train.engine, asked)
+            tonnes = railway.car_tonnes(cargo, train.engine, asked)
+            if isinstance(cargo, Mix):
                 tooltip = (
-                    f"{cargo.value} car: takes whichever of its goods pays best at the next stop"
-                    " - click to remove"
+                    f"G{generation} car of {cargo.value}: takes whichever pays best at the next"
+                    " stop. With its lock shut it waits for enough of one to fill it, and of several"
+                    " takes first one the station is full of, then one it is"
+                    f" {NEARLY_FULL:.0%} full of, then the best paid - click a good to take it off"
+                    f"\nWeighs up to {tonnes_text(tonnes)} t full"
                 )
             else:
-                size = railway.car_capacity(cargo, train.engine)
-                tooltip = f"{cargo.value} car of {size:.0f} - click to remove"
-            removed = car_chip(f"car{car_index}", cargo, tooltip=tooltip)
+                size = railway.car_capacity(cargo, train.engine, asked=asked)
+                tooltip = (
+                    f"G{generation} {cargo.value} car of {amount_of(cargo, size)} - click to remove"
+                    f"\nWeighs {tonnes_text(tonnes)} t full"
+                )
+            tooltip += "\nDrag it to move it; drop a good on it to take either"
+            dragged = _was_dragged()
+            removed = False
+            if isinstance(cargo, Mix):
+                taken_off = mixed_chip(f"car{car_index}", cargo, tooltip=tooltip)
+                if taken_off is not None and not dragged:
+                    stop.cars[car_index] = without_good(cargo, taken_off)
+                    train.cars_changed(index)
+            else:
+                removed = car_chip(f"car{car_index}", cargo, tooltip=tooltip) and not dragged
+            moved = self._car_drag(railway, train, index, stop, car_index)
+            caption_under(f"{tonnes_text(tonnes)} t")
+            _car_lock(stop, car_index)
             if imgui.is_item_hovered() and isinstance(cargo, Good):
                 self._shown_map.good = cargo
+            if moved is not None:
+                stop.move_car(*moved)
+                train.cars_changed(index)
+                break
             if removed:
-                stop.cars.pop(car_index)
+                stop.remove_car(car_index)
                 train.cars_changed(index)
-        for slot in range(len(stop.cars), most):
-            if slot:
-                imgui.same_line(0, 4)
+        for slot in range(len(stop.cars), self._slots(railway, train, stop)):
+            place(slot)
             empty_car_slot()
+        self._draw_keep_cars(railway, train, index, stop, onward, left)
         if stop.cars:
+            planned = railway.stop_tonnes(train, stop)
+            if self._editing is not None:
+                mixed = any(isinstance(cargo, Mix) for cargo in stop.cars)
+                weight = f"{'up to ' if mixed else ''}{tonnes_text(planned)} t full"
+                weight_tip = (
+                    "What these cars weigh full. Each train takes them from the left while its\n"
+                    "engine has room for them and can pull them, by what each really loads"
+                )
+            else:
+                most_pull = tonnes_text(railway.max_pull(train.engine))
+                weight = f"{tonnes_text(planned)} / {most_pull} t full"
+                weight_tip = (
+                    "What these cars weigh full, against the most its engine pulls;\n"
+                    f"full, it runs at {speed_share(railway, train, planned):.0%} of its top speed"
+                )
+            style = imgui.get_style()
+            tail = (
+                imgui.calc_text_size("Clear").x
+                + 2 * style.frame_padding.x
+                + 10
+                + imgui.calc_text_size(weight).x
+            )
+            right = imgui.get_cursor_pos_x() + imgui.get_content_region_avail().x
             imgui.same_line(0, 10)
-            if imgui.small_button("Clear"):
-                stop.cars.clear()
+            if imgui.get_cursor_pos_x() + tail > right:
+                imgui.new_line()
+                caption_room()
+                imgui.set_cursor_pos_x(left)
+            imgui.align_text_to_frame_padding()
+            if imgui.button("Clear"):
+                stop.clear_cars()
                 train.cars_changed(index)
+            tip("Take every car off this stop")
+            imgui.same_line(0, 10)
+            imgui.text_disabled(weight)
+            tip(weight_tip)
+        caption_room()
+        self._draw_taken(railway, stop)
+
+    def _draw_keep_cars(
+        self, railway: Railway, train: Train, index: int, stop: Stop, onward: str, left: float
+    ) -> None:
+        """A button taking on at this stop the cars the train would leave here (cars_let_go) as
+        well, unlocked, so that what the station has no use for rides on to the next."""
+        let_go = train.cars_let_go(index)
+        if not let_go or len(stop.cars) >= self._most_cars(railway, train):
+            return
+        style = imgui.get_style()
+        wide = imgui.calc_text_size(KEEP_CARS).x + 2 * style.frame_padding.x
+        right = imgui.get_cursor_pos_x() + imgui.get_content_region_avail().x
+        imgui.same_line(0, 10)
+        if imgui.get_cursor_pos_x() + wide > right:
+            imgui.new_line()
+            caption_room()
+            imgui.set_cursor_pos_x(left)
+        if imgui.button(KEEP_CARS):
+            for cargo, asked in let_go:
+                self._add_car(railway, train, stop, cargo, asked)
+            train.cars_changed(index)
+        came_from = railway.name_of(train.stops[train.before(index)].cell)
+        tip(
+            f"Keep the cars it comes with from {came_from} too: what this station has no use\n"
+            f"for rides on to {onward}"
+        )
+
+    def _draw_last_ride(self, index: int, following: str) -> None:
+        """What the last ride from a schedule's stop to the next earned, once one was made on its
+        stops as they are."""
+        schedule = self._editing
+        if schedule is None or schedule.rides_version != schedule.version:
+            return
+        earned = schedule.rides.get(index)
+        if earned is None:
+            return
+        imgui.align_text_to_frame_padding()
+        imgui.text_disabled("Last ride")
+        imgui.same_line(CARD_LABEL)
+        colored(BRASS if earned >= 0 else GONE, dollars(earned))
+        tip(
+            f"What the last train's ride from here to {following} earned: its cargo's worth\n"
+            "where it was unloaded, less its fuel and car trips"
+        )
+
+    def _slots(self, railway: Railway, train: Train, stop: Stop) -> int:
+        """How many places for cars a stop card shows: its cars, and empty ones up to what the
+        biggest engine of the schedule's trains pulls, or with none yet the engine standing in
+        for it; a second row comes once trains pull more than fit in one."""
+        engines = {rider.engine for rider in self._riders} or {train.engine}
+        most = max(ENGINES[engine].cars for engine in engines)
+        return min(self._most_cars(railway, train), max(len(stop.cars), most))
+
+    def _most_cars(self, railway: Railway, train: Train) -> int:
+        """How many cars a stop card takes: a schedule's as many as any engine pulls
+        (MOST_CARS), a lone train's as many as its engine pulls."""
+        return MOST_CARS if self._editing is not None else railway.most_cars(train)
+
+    def _add_car(
+        self, railway: Railway, train: Train, stop: Stop, cargo: Cargo, asked: int
+    ) -> None:
+        if self._editing is not None:
+            railway.schedules.add_car(train, stop, cargo, asked)
+        else:
+            railway.add_car(train, stop, cargo, asked)
+
+    def _car_drag(
+        self, railway: Railway, train: Train, index: int, stop: Stop, car: int
+    ) -> tuple[int, int] | None:
+        """Lets the car chip just drawn be dragged to another place among its stop's cars, a
+        bronze bar showing where it would go, and take a good dropped on it too
+        (Railway.take_too); returns which car was dropped on it and where that one goes, if one
+        was."""
+        if imgui.begin_drag_drop_source():
+            self._dragged = stop
+            imgui.set_drag_drop_payload_py_id(DROPPED_CAR, car)
+            draw_good_icon(
+                imgui.get_window_draw_list(),
+                stop.cars[car],
+                imgui.get_cursor_screen_pos(),
+                DRAG_ICON,
+            )
+            imgui.dummy((DRAG_ICON, DRAG_ICON))
+            imgui.same_line(0, 6)
+            imgui.text("Drop it where it should go")
+            imgui.end_drag_drop_source()
+        if not imgui.begin_drag_drop_target():
+            return None
+        moved = None
+        low, high = imgui.get_item_rect_min(), imgui.get_item_rect_max()
+        draw = imgui.get_foreground_draw_list()
+        flags = imgui.DragDropFlags_.accept_no_draw_default_rect.value
+        held = imgui.get_drag_drop_payload_py_id()
+        if held is not None and held.type == DROPPED_CAR and self._dragged is stop:
+            after = imgui.get_mouse_pos().x > (low.x + high.x) / 2
+            x = high.x + 2 if after else low.x - 2
+            draw.add_rect_filled((x - 1.5, low.y - 2), (x + 1.5, high.y + 2), color_u32(BRONZE))
+            dropped = imgui.accept_drag_drop_payload_py_id(DROPPED_CAR, flags)
+            if dropped is not None and dropped.data_id != car:
+                to = car + after
+                moved = (dropped.data_id, to - 1 if dropped.data_id < to else to)
+        elif (
+            held is not None
+            and held.type == DROPPED_GOOD
+            and railway.takes_too(train, stop, car, list(Good)[held.data_id])
+        ):
+            draw.add_rect(low, high, color_u32(BRONZE), 3.0, 2.5)
+            dropped = imgui.accept_drag_drop_payload_py_id(DROPPED_GOOD, flags)
+            good = None if dropped is None else list(Good)[dropped.data_id]
+            weighed = self._editing is None
+            if good is not None and railway.take_too(train, stop, car, good, weighed):
+                train.cars_changed(index)
+        imgui.end_drag_drop_target()
+        return moved
+
+    def _draw_taken(self, railway: Railway, stop: Stop) -> None:
+        """Under a schedule's stop's cars, how many of them its trains take on, by engine, when
+        some take fewer than all."""
+        if self._editing is None or not stop.cars or not self._riders:
+            return
+        taken: dict[str, int] = {}
+        for rider in self._riders:
+            if rider.engine not in taken:
+                taken[rider.engine] = railway.schedules.taken(rider, stop)
+        if all(count == len(stop.cars) for count in taken.values()):
+            return
+        most = "at most " if any(isinstance(cargo, Mix) for cargo in stop.cars) else ""
+        note = "; ".join(
+            f"trains behind a {ENGINES[engine].title} take {most}the first {count}"
+            for engine, count in sorted(taken.items(), key=lambda pair: pair[1])
+        )
+        note = note[0].upper() + note[1:]
+        imgui.set_cursor_pos_x(CARD_LABEL)
+        imgui.push_text_wrap_pos(0.0)
+        colored(GONE, note)
+        imgui.pop_text_wrap_pos()
+        tip(
+            "A train takes a stop's cars from the left while its engine has room for them and\n"
+            "can pull them full; the rest are for bigger engines. A car of several goods takes\n"
+            "only one light enough for what the cars in front leave, or stays at the station"
+        )
 
     def _draw_offers(
         self,
@@ -395,7 +1421,101 @@ class TrainsWindow:
     ) -> None:
         imgui.align_text_to_frame_padding()
         imgui.text_disabled("Load here")
+        asked = self._draw_generation_picker(railway, train, index)
         imgui.same_line(CARD_LABEL)
+        offers = self._offers(railway, train, index, stop, supplies)
+        waiting_here = railway.station_goods(stop.cell)
+        if not offers:
+            imgui.text_disabled("nothing made or waiting here yet")
+            return
+        most = self._most_cars(railway, train)
+        full = len(stop.cars) >= most
+        spare = (
+            math.inf
+            if self._editing is not None
+            else railway.max_pull(train.engine) - railway.stop_tonnes(train, stop)
+        )
+
+        def heavy(tonnes: float) -> bool:
+            return tonnes > spare + EPSILON
+
+        following = train.stops[train.onward(index)].cell
+        brought = brought_in(railway, train, index)
+        # What the station has only from the next stop, which pays nothing to have it back.
+        back = {
+            offer.good
+            for offer in offers
+            if offer.good not in brought and only_goes_back(waiting_here, offer, following)
+        }
+        offers = sort_offers(offers, demand, self.by_wanted)
+        if self.by_wanted:
+            offers.sort(key=lambda offer: offer.good in back)
+        supply = self._supply_cards(railway, stop.cell)
+        tiles = [
+            replace(
+                supply.get(offer.good)
+                or Flow(offer.good, offer.waiting, 0.0, room=waiting_here.limit(offer.good)),
+                car=railway.car_capacity(offer.good, train.engine, None, asked),
+                by_train=brought.get(offer.good, 0.0),
+            )
+            for offer in offers
+        ]
+        left = imgui.get_cursor_pos_x()
+        pitch = max((flow_size(goods)[0] for goods in tiles), default=CARD_WIDTH) + OFFER_GAP
+        room = imgui.get_content_region_avail().x - unfold_room()
+        per_row = max(1, int((room + OFFER_GAP) // pitch))
+        # How far the tiles of a row stand aside for the one before them that is unfolded, and
+        # where the row begins: lower where a tag stands out over one of them.
+        aside = row_top = 0.0
+
+        def place(slot: int) -> None:
+            nonlocal row_top
+            if slot and not slot % per_row:
+                caption_room()
+            next_good_slot(slot, left, per_row, gap=OFFER_GAP)
+            if not slot % per_row:
+                tagged = any(goods.tagged for goods in tiles[slot : slot + per_row])
+                row_top = imgui.get_cursor_pos_y() + (TAG_ROOM if tagged else 0.0)
+            imgui.set_cursor_pos((left + slot % per_row * pitch + aside, row_top))
+
+        for number, (offer, goods) in enumerate(zip(offers, tiles, strict=True)):
+            if not number % per_row:
+                aside = 0.0
+            place(number)
+            returned = offer.good in back
+            wanted = not returned and wanted_next(demand, offer.good)
+            tonnes = railway.car_tonnes(offer.good, train.engine, asked)
+            blocked = full or heavy(tonnes)
+            pay = 0.0 if returned else unit_pay(railway, train, following, offer.good)
+            mixing = railway.can_carry(train, Mix((offer.good,)))
+            if blocked:
+                style = imgui.get_style()
+                imgui.push_style_var(
+                    imgui.StyleVar_.alpha.value, style.alpha * style.disabled_alpha
+                )
+            clicked = _offer_card(goods, wanted)
+            aside += imgui.get_item_rect_size().x - flow_size(goods)[0]
+            if blocked:
+                imgui.pop_style_var()
+            elif clicked and not _was_dragged():
+                self._add_car(railway, train, stop, offer.good, asked)
+                train.cars_changed(index)
+            if mixing:
+                _good_drag(offer.good)
+            spot(f"cargo:{index}:{offer.good.value}")
+            if imgui.is_item_hovered():
+                self._shown_map.good = offer.good
+                before = railway.name_of(train.stops[train.before(index)].cell)
+                home = railway.name_of(following) if returned else ""
+                _offer_tip(goods, pay, tonnes, before, home)
+            caption_under(f"{pay_text(pay)} · {car_weight(tonnes)}")
+        caption_room()
+
+    def _offers(
+        self, railway: Railway, train: Train, index: int, stop: Stop, supplies: Supplies
+    ) -> list[Offer]:
+        """The goods the train can take on at a stop: those made or waiting there, then those
+        its cars bring in from the stop before that are not."""
         offers = [
             offer
             for offer in goods_to_load(railway, stop.cell, self.supplied(supplies, stop.cell))
@@ -406,51 +1526,145 @@ class TrainsWindow:
         carried = [
             g for g in carried_in(train, index) if g not in here and railway.can_carry(train, g)
         ]
-        offers += [Offer(good, waiting_here.held(good), 0.0) for good in carried]
-        generals = [general for general in General if railway.can_carry(train, general)]
-        if not offers and not generals:
-            imgui.text_disabled("nothing made or waiting here yet")
-            return
-        most = railway.most_cars(train)
-        full = len(stop.cars) >= most
-        offers.sort(key=lambda o: (-(demand.monthly_want(o.good) > 0), -o.waiting, -o.made))
-        left = imgui.get_cursor_pos_x()
-        per_row = max(1, int(imgui.get_content_region_avail().x // (OFFER_SIZE[0] + 4)))
-        for number, offer in enumerate(offers):
-            if number % per_row:
-                imgui.same_line(0, 4)
-            elif number:
-                imgui.set_cursor_pos_x(left)
-            wanted = demand.monthly_want(offer.good) > 0
-            tip = (
-                f"{offer.good.value}: {offer.waiting:.0f} waiting, about {offer.made:.0f} a month"
-                + (" - comes in on this train" if offer.good in carried else "")
-                + (" - wanted at the next stop" if wanted else "")
-                + ("\nThe train is full: remove a car first" if full else "\nClick to add a car")
-            )
-            imgui.begin_disabled(full)
-            if offer_chip(f"offer{number}", offer.good, f"{offer.waiting:.0f}", wanted, tip):
-                stop.add_car(offer.good, most)
-                train.cars_changed(index)
-            if imgui.is_item_hovered(imgui.HoveredFlags_.allow_when_disabled.value):
-                self._shown_map.good = offer.good
-            imgui.end_disabled()
-        for number, general in enumerate(generals, start=len(offers)):
-            if number % per_row:
-                imgui.same_line(0, 4)
-            elif number:
-                imgui.set_cursor_pos_x(left)
-            waiting = sum(waiting_here.held(good) for good in GENERAL_GOODS[general])
-            tip = (
-                f"{general.value}: a car that takes whichever of its goods pays best at the "
-                f"next stop; {waiting:.0f} of them waiting here"
-                + ("\nThe train is full: remove a car first" if full else "\nClick to add a car")
-            )
-            imgui.begin_disabled(full)
-            if offer_chip(f"general{number}", general, f"{waiting:.0f}", waiting > 0, tip):
-                stop.add_car(general, most)
-                train.cars_changed(index)
-            imgui.end_disabled()
+        return offers + [Offer(good, waiting_here.held(good), 0.0) for good in carried]
+
+    def _draw_generation_picker(self, railway: Railway, train: Train, index: int) -> int:
+        """A small list beside 'Load here' of the generations of cars that can be added: the
+        newest its engine pulls, the default, or an older, smaller and lighter one; returns the
+        one picked, 0 for the newest."""
+        newest = railway.newest_generation(picker_good(train), train.engine)
+        asked = min(self._asked.get(train.name, 0), newest)
+        imgui.same_line(0, 8)
+        imgui.set_next_item_width(max(44.0, CARD_LABEL - imgui.get_cursor_pos_x() - 6))
+        shown = f"G{asked or newest}"
+        if imgui.begin_combo(f"##cars{index}", shown):
+            for generation in range(newest, 0, -1):
+                label = f"G{generation} (newest)" if generation == newest else f"G{generation}"
+                picked = (asked or newest) == generation
+                if imgui.selectable(label, picked)[0]:
+                    asked = 0 if generation == newest else generation
+                    self._asked[train.name] = asked
+            imgui.end_combo()
+        tip(
+            "The generation of the cars a click below adds: the newest by default, or an\n"
+            "older one that holds less and weighs less, for light engines and hills"
+        )
+        return asked
+
+
+def all_engines() -> list[tuple[Kind, list[str]]]:
+    """Every engine in the game, grouped by what they are for, each group in the order they come
+    on sale."""
+    return [
+        (kind, sorted(group, key=lambda name: (ENGINES[name].opens[1], name)))
+        for kind, group in engines_by_kind(list(ENGINES))
+    ]
+
+
+def _offer_card(card: Flow, wanted: bool) -> bool:
+    """A good to load as the station window's supply card, outlined in green when the next stop
+    wants it; returns whether it was clicked."""
+    return draw_flow(
+        card, MADE_FILL, button=f"offer {card.key.value}", outline=GROWN if wanted else None
+    )
+
+
+def _offer_tip(card: Flow, pay: float, tonnes: float, before: str, home: str) -> None:
+    """The good's supply card's tooltip, how much of it the train itself brings from the stop
+    `before`, if any, and what a unit pays at the next stop and what a full car weighs; `home` is
+    the next stop's name if all of it came from there."""
+    place_tip(gap=24.0)
+    imgui.begin_tooltip()
+    if card.only_by_train:
+        imgui.text(card.key.value.capitalize())
+        imgui.text_disabled("None at this station")
+    else:
+        supply_tip(card)
+    if card.by_train > 0:
+        imgui.text(f"This train brings up to {card.by_train:,.0f} from {before}")
+        imgui.text_disabled("Add a car for it to carry on what this station has no use for")
+    imgui.text_disabled(f"A full car weighs {car_weight(tonnes)}")
+    if home:
+        imgui.text_disabled(f"All of it came from {home}, which pays nothing to have it back")
+    else:
+        imgui.text_disabled(f"A unit pays {pay_text(pay)} at the next stop")
+    imgui.end_tooltip()
+
+
+def wanted_next(demand: StationDemand, good: Good) -> bool:
+    """Whether the buildings round the next stop are still short this month of a need the good
+    meets, as its want row shows."""
+    return any(demand.record(need).left >= WANTED_LEFT for need in demand.meets(good))
+
+
+def unit_pay(railway: Railway, train: Train, station: Cell, good: Good) -> float:
+    """What a unit of a good pays unloaded at a station while its buildings want it: its
+    freight, on its price list and with the station's facilities, an express's fare for
+    passengers."""
+    return (
+        freight_of(good)
+        * railway.price_factor(good)
+        * railway.facility_pay(station, good)
+        * railway.fare_factor(train, good)
+    )
+
+
+def pay_text(pay: float) -> str:
+    """What a unit pays, to the cent while under a hundred dollars."""
+    return dollars(pay, cents=pay < 100)
+
+
+def sort_offers(offers: list[Offer], demand: StationDemand, by_wanted: bool) -> list[Offer]:
+    """The goods to load at a stop in the order the next stop uses most of them a month, or in
+    the order the most of them waits at the stop, each order breaking its ties by the other."""
+    if by_wanted:
+        return sorted(offers, key=lambda o: (-demand.monthly_want(o.good), -o.waiting, -o.gathered))
+    return sorted(offers, key=lambda o: (-o.waiting, -o.gathered, -demand.monthly_want(o.good)))
+
+
+def speed_share(railway: Railway, train: Train, tonnes: float) -> float:
+    """How much of its engine's top speed a train makes pulling `tonnes`."""
+    most = railway.max_pull(train.engine)
+    return 1.0 - ENGINES[train.engine].slowdown * min(1.0, tonnes / most)
+
+
+def draw_tonnage(railway: Railway, train: Train) -> None:
+    """What a train's cars weigh now against the most its engine pulls, how fast that lets it
+    run."""
+    most = railway.max_pull(train.engine)
+    imgui.text_disabled(f"{tonnes_text(train.tonnes)} / {tonnes_text(most)} t")
+    tip(
+        f"What its cars weigh now, against the most its engine pulls;\nit runs at "
+        f"{railway.pull(train):.0%} of its top speed, "
+        f"{speed_share(railway, train, most):.0%} pulling the most"
+    )
+
+
+def head_buttons_width(train: Train) -> float:
+    """How wide the Go first, Upgrade and Sell buttons are together at the right of a train's
+    top line, so they end at its right edge."""
+    style = imgui.get_style()
+    labels = (first_label(train), UPGRADE_LABEL, SELL_LABEL)
+    texts = sum(imgui.calc_text_size(label).x + 2 * style.frame_padding.x for label in labels)
+    return texts + (len(labels) - 1) * style.item_spacing.x
+
+
+UPGRADE_LABEL = f"{fa.ICON_FA_ARROW_UP}  Upgrade"
+SELL_LABEL = f"{fa.ICON_FA_TRASH}  Sell"
+
+
+def first_label(train: Train) -> str:
+    return f"{fa.ICON_FA_FAST_FORWARD}  {'First in line' if train.first else 'Go first'}"
+
+
+def first_button(train: Train) -> None:
+    """The button that puts a running train first in every queue for the way on, or, once it
+    is, says so."""
+    imgui.begin_disabled(not train.path or train.first)
+    if imgui.button(first_label(train)):
+        train.first = True
+    imgui.end_disabled()
+    tip(FIRST_TIP, disabled=True)
 
 
 def upgrade_button(railway: Railway, train: Train) -> None:
@@ -458,16 +1672,16 @@ def upgrade_button(railway: Railway, train: Train) -> None:
     when there are none."""
     options = railway.engine_upgrades(train)
     imgui.begin_disabled(not options)
-    if imgui.button(f"{fa.ICON_FA_ARROW_UP}  Upgrade"):
+    if imgui.button(UPGRADE_LABEL):
         imgui.open_popup("upgrade engine")
     imgui.end_disabled()
-    if imgui.is_item_hovered(imgui.HoveredFlags_.allow_when_disabled.value):
-        imgui.set_tooltip(
-            "Swap its engine for a newer one, keeping its stops and cars;\n"
-            "the old engine goes towards the price at half what it cost"
-            if options
-            else "No newer engine of its line is on sale"
-        )
+    tip(
+        "Swap its engine for a newer one, keeping its stops and cars;\n"
+        f"the old engine goes towards the price at {share_of(TRAIN_RESALE)} what it cost"
+        if options
+        else "No newer engine of its line is on sale",
+        disabled=True,
+    )
 
 
 def upgrade_menu(railway: Railway, train: Train) -> None:
@@ -484,11 +1698,12 @@ def upgrade_menu(railway: Railway, train: Train) -> None:
         if imgui.selectable(f"This train  {dollars(price)}##one{name}", False)[0]:
             railway.swap_engine(train, name)
         imgui.end_disabled()
-        if imgui.is_item_hovered(imgui.HoveredFlags_.allow_when_disabled.value):
-            imgui.set_tooltip(engine_summary(engine, railway.fuel_cost(name)))
+        summary = "\n".join([engine_summary(engine), *wagons_note(railway, name)])
+        tip(summary, disabled=True)
         if len(alike) > 1:
-            total = sum(railway.swap_price(t, name) for t in alike)
-            imgui.begin_disabled(not railway.finances.can_afford(price))
+            prices = [railway.swap_price(t, name) for t in alike]
+            total = sum(prices)
+            imgui.begin_disabled(not railway.finances.can_afford(min(prices)))
             line = engine.line.value
             label = (
                 f"All {len(alike)} {line} trains with older engines  {dollars(total)}##all{name}"
@@ -496,65 +1711,115 @@ def upgrade_menu(railway: Railway, train: Train) -> None:
             if imgui.selectable(label, False)[0]:
                 railway.swap_all_engines(name)
             imgui.end_disabled()
-            if imgui.is_item_hovered(imgui.HoveredFlags_.allow_when_disabled.value):
-                imgui.set_tooltip(
-                    f"{engine_summary(engine, railway.fuel_cost(name))}\n"
-                    "As many as the cash allows, in the order bought"
-                )
+            tip(f"{summary}\nAs many as the cash allows, in the order bought", disabled=True)
     imgui.end_popup()
 
 
-def engines_by_kind(names: list[str]) -> list[tuple[Kind, list[str]]]:
-    """Engines grouped by what they are for, in the order of Kind, each group newest first."""
-    groups = [
-        (
-            kind,
-            sorted((n for n in names if ENGINES[n].kind == kind), key=lambda n: -ENGINES[n].year),
-        )
-        for kind in Kind
-    ]
-    return [(kind, group) for kind, group in groups if group]
+def carries(schedule: Schedule, most: int = 4) -> list[tuple[Cargo, int]]:
+    """The cargos a schedule takes on the most cars of over its round, most first, and how many
+    cars of each."""
+    counts = Counter(cargo for stop in schedule.own_stops() for cargo in stop.cars)
+    return counts.most_common(most)
 
 
-def engine_summary(engine: Engine, per_cell: float | None = None) -> str:
-    """An engine's speed, cars, fuel and what it runs on, for its tooltip, with what its fuel for
-    a cell costs now if given."""
-    cars = f"{engine.cars} coaches and a dining car" if engine.express else f"{engine.cars} cars"
-    lines = [
-        f"{engine.year}, {engine.power.value}: {engine.kmh:.0f} km/h, pulls up to {cars}",
-        f"Up to speed in {engine.pickup:g} s",
-        f"Burns {fuel_use(engine, per_cell)}",
-        f"Range: {engine_range(engine)}",
-    ]
-    if engine.car_levels:
-        lines.append(f"Its cars are {engine.car_levels} size bigger")
-    if engine.express:
-        fare = MAGLEV_FARE if engine.maglev else EXPRESS_FARE
-        lines.append(f"Passengers only, paying {fare - 1:.0%} more")
-    if engine.electric:
-        lines.append("Runs on electrified track only")
-    if engine.maglev:
-        lines.append("Runs on maglev track only")
-    return "\n".join(lines)
+def _view(schedule: Schedule, engine: str) -> Train:
+    """A train standing in for a schedule on the stop cards and the map: its stops are the
+    schedule's, so what they change changes the schedule, and its engine sets how many cars
+    and how much weight a stop can take."""
+    return Train(schedule.name, stops=schedule.stops, engine=engine)
 
 
-def row_cars(cars: int, width: float) -> tuple[float, int]:
-    """How wide a train's cars are drawn in its row of the list, and how many go on a line of
-    that width: ROW_CAR wide over up to ROW_CAR_LINES lines, or narrowed to fit in them."""
-    per_line = max(1, int((width + ROW_CAR_GAP) // (ROW_CAR + ROW_CAR_GAP)))
-    if cars <= per_line * ROW_CAR_LINES:
-        return ROW_CAR, per_line
-    per_line = -(-cars // ROW_CAR_LINES)
-    return max(1.0, (width + ROW_CAR_GAP) / per_line - ROW_CAR_GAP), per_line
+def _draw_calls(railway: Railway, train: Train) -> Good | None:
+    """The stops the train calls at as it took them up from its schedule, to look at only: the
+    one it heads for or stands at picked out, and the cars it takes on at each. Returns the good
+    of a car hovered, to show on the map where it is wanted."""
+    stops = train.stops
+    if len(stops) < 2:
+        imgui.text_disabled("Its schedule has no stops yet: open it to give it some.")
+        return None
+    hovered = None
+    current = -1
+    if train.away <= 0:
+        current = (train.heading if train.path else train.heading - 1) % len(stops)
+    flags = imgui.TableFlags_.row_bg.value | imgui.TableFlags_.borders_inner_h.value
+    if not imgui.begin_table("calls", 3, flags):
+        return None
+    imgui.table_setup_column("#", imgui.TableColumnFlags_.width_fixed.value, 22)
+    imgui.table_setup_column("Stop", imgui.TableColumnFlags_.width_stretch.value, 1.0)
+    imgui.table_setup_column("Cars", imgui.TableColumnFlags_.width_stretch.value, 1.2)
+    for index, stop in enumerate(stops):
+        imgui.table_next_row(0, ROW_HEIGHT)
+        middle = (ROW_HEIGHT - imgui.get_text_line_height()) / 2
+        imgui.table_set_column_index(0)
+        imgui.set_cursor_pos_y(imgui.get_cursor_pos_y() + middle)
+        imgui.text_disabled(f"{index + 1}")
+        imgui.table_set_column_index(1)
+        imgui.set_cursor_pos_y(imgui.get_cursor_pos_y() + middle)
+        name = railway.name_of(stop.cell)
+        if index == current:
+            colored(BRASS, f"{fa.ICON_FA_TRAIN}  {name}")
+            imgui.same_line(0, 8)
+            imgui.text_disabled("heading here" if train.path else "standing here")
+        else:
+            imgui.text(name)
+        if stop.wait_for_load:
+            imgui.same_line(0, 8)
+            locked, cars = sum(stop.car_waits()), len(stop.cars)
+            imgui.text_disabled(
+                f"{fa.ICON_FA_LOCK} "
+                + ("all cars" if locked == cars else f"{locked} of {cars} cars")
+            )
+            tip(
+                "Waits here until every car is full"
+                if locked == cars
+                else f"Waits here until {locked} of its {cars} cars are full"
+            )
+        imgui.table_set_column_index(2)
+        following = railway.name_of(stops[train.onward(index)].cell)
+        if stop.refuel_only or not stop.cars:
+            imgui.set_cursor_pos_y(imgui.get_cursor_pos_y() + middle)
+            imgui.text_disabled("only refuels" if stop.refuel_only else "no cars")
+        else:
+            cargo = draw_cargo_counts(list(Counter(stop.cars).items()), f"to {following}")
+            if isinstance(cargo, Good):
+                hovered = cargo
+    imgui.end_table()
+    return hovered
 
 
-def carried_in(train: Train, index: int) -> list[Good]:
-    """The goods a train's cars bring into its stop at `index`: what it takes on at the stop
-    before, so a train can carry them on past a station that has no use for them."""
-    if not train.stops:
-        return []
-    before = train.stops[(index - 1) % len(train.stops)]
-    return list(dict.fromkeys(cargo for cargo in before.cars if isinstance(cargo, Good)))
+def inline_cars(cars: list[tuple[Cargo, int]]) -> None:
+    """Cargos on the line after the item just drawn, each as its icon and how many cars of it."""
+    for cargo, count in cars:
+        imgui.same_line(0, 8)
+        imgui.dummy((CAR_ICON, imgui.get_text_line_height()))
+        low = imgui.get_item_rect_min()
+        top = low.y + (imgui.get_text_line_height() - CAR_ICON) / 2
+        draw_good_icon(imgui.get_window_draw_list(), cargo, (low.x, top), CAR_ICON)
+        imgui.same_line(0, 2)
+        imgui.text_disabled(f"{count}")
+
+
+def _draw_split(width: float) -> float | None:
+    """The bar between a list and what is chosen in it, on the line after the list; returns the
+    list's width dragged to, if it is being dragged."""
+    imgui.same_line(0, 0)
+    imgui.invisible_button("split", (SPLIT_WIDTH, imgui.get_content_region_avail().y))
+    if imgui.is_item_hovered() or imgui.is_item_active():
+        imgui.set_mouse_cursor(imgui.MouseCursor_.resize_ew)
+    dragged = width + imgui.get_io().mouse_delta.x if imgui.is_item_active() else None
+    low, high = imgui.get_item_rect_min(), imgui.get_item_rect_max()
+    middle = (low.x + high.x) / 2
+    imgui.get_window_draw_list().add_line((middle, low.y), (middle, high.y), color_u32(BORDER), 1.0)
+    imgui.same_line(0, 0)
+    return dragged
+
+
+def list_width(room: float, dragged: float | None, share: float = LIST_SHARE) -> float:
+    """How wide the table of trains is in a window this wide: as the player dragged it, or
+    `share` of it, but never under LEAST_LIST nor leaving the chosen train under
+    LEAST_TRAIN, unless the window is too narrow for both."""
+    wanted = room * share if dragged is None else dragged
+    return max(min(wanted, room - LEAST_TRAIN - SPLIT_WIDTH), min(LEAST_LIST, room / 2))
 
 
 def _centered_hint(text: str) -> None:
@@ -567,3 +1832,161 @@ def _centered_hint(text: str) -> None:
         )
     )
     imgui.text_disabled(text)
+
+
+def _draw_tiles(railway: Railway, ride: Ride, onward: str) -> None:
+    """The ride to the next stop in three tiles side by side, the network's upkeep on hover."""
+    stations, track = railway.network_upkeep()
+    upkeep = (
+        f"\n\nNot counted in any one ride: the whole network's upkeep, stations "
+        f"{dollars(stations)} and track {dollars(track)} a month"
+    )
+    gap = 8.0
+    width = (imgui.get_content_region_avail().x - 2 * gap) / 3
+    for number, (label, amount, hint) in enumerate(ride_tiles(ride, onward)):
+        if number:
+            imgui.same_line(0, gap)
+        tile(label, signed(amount), BRASS if amount >= 0 else GONE, width)
+        tip(hint + upkeep)
+
+
+def _locks_note(stop: Stop) -> str:
+    locked = sum(stop.car_waits())
+    if not locked:
+        return ""
+    return ", all wait to fill" if locked == len(stop.cars) else f", {locked} wait to fill"
+
+
+def _big_lock(stop: Stop) -> None:
+    """The lock at the head of a stop's cars, having the train wait there for them all to fill
+    or for none; a bronze ring round it shows how many of them it waits for."""
+    cars = len(stop.cars)
+    locked = sum(stop.car_waits())
+    icon = fa.ICON_FA_UNLOCK if not locked else fa.ICON_FA_LOCK
+    imgui.set_cursor_pos_y(imgui.get_cursor_pos_y() + (CHIP_SIZE[1] - BIG_LOCK) / 2)
+    if locked == cars:
+        what = (
+            "Waits here until every car is full, however long that takes. Click to let them "
+            "all leave with what is ready"
+        )
+    elif locked:
+        what = (
+            f"Waits here until {locked} of its {cars} cars are full, the ones with a shut "
+            "lock over them; the others load what comes meanwhile. Click to wait for every car"
+        )
+    else:
+        what = (
+            "Leaves with what is ready: no car waits to fill. Click to wait here until every "
+            "car is full, or lock single cars over them"
+        )
+    if kit.round_button(icon, "##all locks", what, BIG_LOCK, on=locked == cars):
+        stop.wait_for_load = locked != cars
+    if 0 < locked < cars:
+        low, high = imgui.get_item_rect_min(), imgui.get_item_rect_max()
+        draw = imgui.get_window_draw_list()
+        centre = imgui.ImVec2((low.x + high.x) / 2, (low.y + high.y) / 2)
+        start = -math.pi / 2
+        draw.path_arc_to(centre, BIG_LOCK / 2 + 2.5, start, start + math.tau * locked / cars, 32)
+        draw.path_stroke(color_u32(BRONZE_LIGHT), thickness=3.0)
+    caption_under("all" if locked == cars else f"{locked} of {cars}" if locked else "none")
+
+
+def _car_lock(stop: Stop, car: int) -> None:
+    """The lock over the car chip just drawn, having the train wait at the stop for that car to
+    fill or not when clicked."""
+    locked = stop.waits_for(car)
+    clicked = _lock_over(
+        locked,
+        "Waits here for this car to fill. Click to let it leave with what is ready"
+        if locked
+        else "Leaves with what is ready in this car. Click to wait here for it to fill",
+    )
+    if clicked:
+        stop.set_wait(car, not locked)
+
+
+def _lock_over(locked: bool, what: str = "") -> bool:
+    """A small lock over the car chip just drawn, shut on a bronze pad for a car the train waits
+    to fill, open and faint for one it leaves with as it is; with `what` to say on hover, it can
+    be clicked, and returns whether it was."""
+    low, high = imgui.get_item_rect_min(), imgui.get_item_rect_max()
+    top = (low.x, low.y - LOCK_ROW - 3)
+    bottom = (high.x, low.y - 1)
+    hovered = imgui.is_window_hovered() and imgui.is_mouse_hovering_rect(top, bottom)
+    lit = hovered and bool(what)
+    draw = imgui.get_window_draw_list()
+    middle = ((low.x + high.x) / 2, top[1] + LOCK_ROW / 2 + 1)
+    if locked:
+        draw.add_circle_filled(middle, LOCK_ROW / 2 + 1, color_u32(BRONZE_DARK), 20)
+        draw.add_circle_filled(
+            middle, LOCK_ROW / 2 - 0.5, color_u32(BRONZE_LIGHT if lit else BRONZE), 20
+        )
+    icon = fa.ICON_FA_LOCK if locked else fa.ICON_FA_UNLOCK
+    size = imgui.get_font_size() * (0.66 if locked else 0.78)
+    colour = GUNMETAL if locked else (BRONZE_DARK if lit else (*MUTED[:3], 0.7))
+    _centred_glyph(draw, icon, middle, size, colour)
+    if not hovered:
+        return False
+    imgui.set_tooltip(what or "The train waits here for this car to fill")
+    return bool(what) and imgui.is_mouse_clicked(0)
+
+
+def _centred_glyph(
+    draw: imgui.ImDrawList, icon: str, centre: tuple[float, float], size: float, colour: Rgba
+) -> None:
+    """Draws an icon's glyph `size` big with the middle of what it shows at `centre`, rather
+    than the middle of the line of text it would stand on."""
+    baked = imgui.get_font_baked()
+    glyph = baked.find_glyph(ord(icon))
+    scale = size / baked.size
+    corner = (
+        centre[0] - (glyph.x0 + glyph.x1) / 2 * scale,
+        centre[1] - (glyph.y0 + glyph.y1) / 2 * scale,
+    )
+    draw.add_text(imgui.get_font(), size, corner, color_u32(colour), icon)
+
+
+def _was_dragged() -> bool:
+    """Whether the mouse moved far enough while pressed for its click to be a drag."""
+    io = imgui.get_io()
+    return io.mouse_drag_max_distance_sqr[0] > io.mouse_drag_threshold**2
+
+
+def _good_drag(good: Good) -> None:
+    """Lets the offer chip just drawn be dragged onto a car, for that car to take its good too."""
+    if not imgui.begin_drag_drop_source():
+        return
+    imgui.set_drag_drop_payload_py_id(DROPPED_GOOD, list(Good).index(good))
+    draw_good_icon(imgui.get_window_draw_list(), good, imgui.get_cursor_screen_pos(), DRAG_ICON)
+    imgui.dummy((DRAG_ICON, DRAG_ICON))
+    imgui.same_line(0, 6)
+    imgui.text(f"Drop it on a car to let it take {good.value} too")
+    imgui.end_drag_drop_source()
+
+
+def _small_toggle(label: str, on: bool) -> bool:
+    """A small round button lit bronze while `on`; returns whether it was clicked."""
+    icon, _, key = label.partition("##")
+    return kit.round_button(icon, f"##{key}", size=SMALL, on=on)
+
+
+def _text_before(text: str, limit: float, dim: bool = False) -> None:
+    """Text on the current line, `dim` if asked, cut short with an ellipsis where it would run
+    past `limit`, named in full on hover once cut."""
+    write = imgui.text_disabled if dim else imgui.text
+    room = limit - 8 - imgui.get_cursor_pos_x()
+    if imgui.calc_text_size(text).x <= room:
+        write(text)
+        return
+    shown = text
+    while len(shown) > 1 and imgui.calc_text_size(shown + "...").x > room:
+        shown = shown[:-1]
+    write(shown.rstrip() + "...")
+    tip(text)
+
+
+def _note_before(note: str, limit: float) -> None:
+    """A dim note on the current line, left out if it would run past `limit`."""
+    imgui.same_line()
+    if imgui.get_cursor_pos_x() + imgui.calc_text_size(note).x < limit - 8:
+        imgui.text_disabled(note)

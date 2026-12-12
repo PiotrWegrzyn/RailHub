@@ -3,38 +3,46 @@ from collections.abc import Iterator
 import numpy as np
 import pytest
 from imgui_bundle import hello_imgui, imgui
-from test_railway import joined_stations
+from screens import FakeTexture, gui_context
 
+from builders import joined_stations
+from railroads.sim.clock import QUARTER
 from railroads.sim.constructions import Building, BuildingKind
-from railroads.sim.demand import DEMAND_PER_NEED
 from railroads.sim.goods import Good, Need
 from railroads.sim.steps import finish
 from railroads.sim.trains import Stop
 from railroads.ui.minimap import Panel
 from railroads.ui.route_map import (
-    GENERAL_SHADES,
+    EDGE_INSET,
+    HOMES_ICON,
     LEAST_MADE,
-    MADE_SHADES,
+    LEAST_WANTED,
+    MADE_ICON,
+    MOST_FRAMING_ZOOM,
     MOST_ZOOM,
-    SHADE_FROM,
     SOFTEN_ROWS,
-    SPECIAL_SHADES,
     SUMMARY_MOST,
+    TOOLTIP_DELAY,
     MapFrame,
     Marks,
     RouteMap,
     add_stop,
     can_stop_at,
+    circle_radius,
     edge_spot,
+    framing,
+    free_spot,
     made_at,
     marks_at,
-    needed,
-    shade_of,
+    rest_on,
+    side_of,
+    side_spot,
     soften,
     soften_steps,
     station_at,
     summary_of,
     track_lines,
+    train_spot,
 )
 from railroads.ui.station_offers import Offer
 
@@ -73,46 +81,37 @@ def test_a_station_off_a_corner_is_pointed_at_from_inside_the_map() -> None:
     assert spot[0] == pytest.approx(PANEL.left + 10.0) or spot[1] == pytest.approx(PANEL.top + 10.0)
 
 
-def test_grain_wanted_by_homes_and_a_bakery_is_both_a_general_and_a_special_need() -> None:
+def test_wheat_wanted_by_homes_for_food_and_by_a_bakery_is_marked_as_wanted_by_both() -> None:
     _, railway = joined_stations()
     demand = railway.station_demand((6, 3))
     demand.capacity = {Need.FOOD: 100.0, Need.WHEAT: 300.0, Need.COAL: 80.0}
+    demand.homes = {Need.FOOD: 1.0, Need.COAL: 0.5}
 
-    general, special = needed(demand, Good.WHEAT)
+    marks = marks_at(railway, Good.WHEAT, {})
 
-    assert general == pytest.approx(100.0 / DEMAND_PER_NEED)
-    assert special == pytest.approx(300.0 / DEMAND_PER_NEED)
+    assert marks == {(6, 3): Marks(homes=100.0, others=300.0)}
 
 
-def test_heating_is_a_general_need_for_coal_and_a_boiler_a_special_one() -> None:
+def test_mail_wanted_and_sent_at_a_station_is_marked_as_wanted_and_made_there() -> None:
     _, railway = joined_stations()
     demand = railway.station_demand((6, 3))
-    demand.capacity = {Need.HEATING: 20.0, Need.BOILER_FUEL: 60.0}
-
-    general, special = needed(demand, Good.COAL)
-
-    assert general == pytest.approx(20.0 / DEMAND_PER_NEED)
-    assert special == pytest.approx(60.0 / DEMAND_PER_NEED)
-
-
-def test_mail_wanted_and_sent_at_a_station_is_a_general_need_and_made_there() -> None:
-    _, railway = joined_stations()
-    railway.station_demand((6, 3)).capacity = {Need.MAIL: 30.0}
+    demand.capacity = {Need.MAIL: 30.0}
+    demand.homes = {Need.MAIL: 0.8}
     made = {(6, 3): Offer(Good.MAIL, 0.0, LEAST_MADE + 5)}
 
     marks = marks_at(railway, Good.MAIL, made)
 
-    assert marks == {(6, 3): Marks(general=30.0 / DEMAND_PER_NEED, made=LEAST_MADE + 5)}
+    assert marks == {
+        (6, 3): Marks(homes=pytest.approx(24.0), others=pytest.approx(6.0), made=LEAST_MADE + 5)
+    }
 
 
-def test_a_supplier_wanting_a_little_of_its_good_takes_the_lightest_shade_of_both() -> None:
-    _, railway = joined_stations()
-    railway.station_demand((6, 3)).capacity = {Need.FOOD: 30.0}
-    made = {(6, 3): Offer(Good.APPLES, 115.0, 15.0)}
+def test_a_tag_shows_only_the_parts_that_come_to_a_unit_a_month() -> None:
+    mark = Marks(homes=40.0, others=LEAST_WANTED / 2, made=QUARTER * 12.0)
 
-    shades = marks_at(railway, Good.APPLES, made)[(6, 3)].shades()
+    parts = [(icon, amount) for icon, _, amount in mark.parts()]
 
-    assert shades == [GENERAL_SHADES[0], MADE_SHADES[0]]
+    assert parts == [(HOMES_ICON, 40.0), (MADE_ICON, pytest.approx(12.0))]
 
 
 def test_a_station_is_marked_as_making_a_good_only_above_the_least_made() -> None:
@@ -136,22 +135,27 @@ def test_a_good_wanted_and_made_nowhere_marks_no_station() -> None:
     assert marks == {}
 
 
+def test_a_circle_grows_with_what_is_wanted_up_to_the_largest() -> None:
+    radii = [circle_radius(amount) for amount in (0.0, 10.0, 40.0, 100_000.0)]
+
+    assert radii[0] < radii[1] < radii[2] < radii[3]
+    assert radii[3] == circle_radius(1_000_000.0)
+
+
 @pytest.mark.parametrize(
-    ("amount", "shade"),
-    [(1.0, 0), (SHADE_FROM[0] - 0.1, 0), (SHADE_FROM[0], 1), (SHADE_FROM[1] - 0.1, 1), (500.0, 2)],
+    ("x", "y", "side"),
+    [
+        (PANEL.right + 300.0, PANEL.top + 10.0, "right"),
+        (PANEL.left - 50.0, PANEL.bottom + 400.0, "bottom"),
+        (PANEL.left - 400.0, PANEL.top - 50.0, "left"),
+    ],
 )
-def test_a_marks_shade_darkens_at_each_threshold(amount: float, shade: int) -> None:
-    result = shade_of(amount)
+def test_a_station_off_the_map_is_summed_up_at_the_side_it_lies_beyond(
+    x: float, y: float, side: str
+) -> None:
+    found = side_of(PANEL, x, y)
 
-    assert result == shade
-
-
-def test_a_station_gets_a_shade_for_each_kind_of_mark_it_has() -> None:
-    mark = Marks(general=200.0, special=10.0, made=50.0)
-
-    shades = mark.shades()
-
-    assert shades == [GENERAL_SHADES[2], SPECIAL_SHADES[0], MADE_SHADES[1]]
+    assert found == side
 
 
 def test_a_good_is_made_where_buildings_around_make_it_or_where_it_waits() -> None:
@@ -161,7 +165,7 @@ def test_a_good_is_made_where_buildings_around_make_it_or_where_it_waits() -> No
 
     found = made_at(railway, Good.COAL, made.__getitem__)
 
-    assert {station: (o.made, o.waiting) for station, o in found.items()} == {
+    assert {station: (o.gathered, o.waiting) for station, o in found.items()} == {
         (6, 3): (30.0, 0.0),
         (6, 20): (0.0, 12.0),
     }
@@ -309,27 +313,20 @@ def test_zoom_stays_between_the_whole_map_and_the_closest_view() -> None:
     assert route_map.zoom == MOST_ZOOM
 
 
-class FakeTexture:
-    def texture_id(self) -> int:
-        return 1
-
-
 @pytest.fixture
 def context(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
-    monkeypatch.setattr(hello_imgui, "create_texture_gpu_from_rgba_data", lambda _: FakeTexture())
-    gui = imgui.create_context()
-    io = imgui.get_io()
-    io.display_size = imgui.ImVec2(800, 600)
-    io.backend_flags |= imgui.BackendFlags_.renderer_has_textures.value
-    imgui.new_frame()
-    imgui.begin("map", None)
-    yield
-    imgui.end()
-    imgui.render()
-    imgui.destroy_context(gui)
+    with gui_context((800, 600)):
+        monkeypatch.setattr(
+            hello_imgui, "create_texture_gpu_from_rgba_data", lambda _: FakeTexture()
+        )
+        imgui.new_frame()
+        imgui.begin("map", None)
+        yield
+        imgui.end()
+        imgui.render()
 
 
-def test_the_map_draws_centred_on_the_trains_stops_with_a_good_marked(context: None) -> None:
+def test_the_map_centres_on_the_trains_stops(context: None) -> None:
     _, railway = joined_stations()
     railway.station_demand((6, 3)).capacity = {Need.COAL: 40.0}
     train = railway.buy()
@@ -354,7 +351,7 @@ def test_a_station_whose_buildings_lack_nothing_wants_nothing() -> None:
 
     summary = summary_of(railway, (6, 20), {})
 
-    assert railway.station_demand((6, 20)).capacity[Need.WHEAT] > 0
+    assert railway.station_demand((6, 20)).capacity[Need.FEED] > 0
     assert summary.wants == []
 
 
@@ -362,9 +359,9 @@ def test_track_pieces_end_to_end_are_drawn_as_one_line_in_order() -> None:
     pieces = np.array([[[1.0, 0.0], [1.5, 0.0], [2.0, 0.0]], [[0.0, 0.0], [0.5, 0.0], [1.0, 0.0]]])
 
     lines = track_lines(pieces, [False, False])
+    points, double = lines[0]
 
     assert len(lines) == 1
-    points, double = lines[0]
     assert points[:, 0].tolist() == [0.0, 0.5, 1.0, 1.5, 2.0]
     assert not double
 
@@ -383,3 +380,129 @@ def test_track_splits_into_lines_where_three_pieces_meet_or_its_width_changes() 
 
     assert len(lines) == 4
     assert [double for _, double in lines].count(True) == 1
+
+
+def test_the_zoom_buttons_zoom_on_the_middle_of_the_trains_stops() -> None:
+    _, railway = joined_stations()
+    grid = railway.constructions.tile_map.grid
+    map_size = grid.size()
+    train = railway.buy()
+    assert train is not None
+    train.stops = [Stop((6, 3)), Stop((6, 20))]
+    route_map = RouteMap()
+    frame = MapFrame.of(PANEL, map_size, route_map.zoom)
+
+    route_map.zoom_on_stops(railway, train, frame, map_size, 6)
+
+    zoomed = MapFrame.of(PANEL, map_size, route_map.zoom, route_map.focus)
+    middle = (
+        (grid.center(6, 3)[0] + grid.center(6, 20)[0]) / 2,
+        (grid.center(6, 3)[1] + grid.center(6, 20)[1]) / 2,
+    )
+    left, top = zoomed.to_screen(*middle)
+    assert route_map.zoom > 1.0
+    assert PANEL.left < left < PANEL.right
+    assert PANEL.top < top < PANEL.bottom
+
+
+def test_the_map_frames_a_new_train_again_once_it_gets_its_first_stops() -> None:
+    _, railway = joined_stations()
+    map_size = railway.constructions.tile_map.grid.size()
+    train = railway.buy()
+    assert train is not None
+    route_map = RouteMap()
+    route_map.frame(railway, train, map_size, PANEL)
+    unframed = route_map.focus
+    train.stops = [Stop((6, 3)), Stop((6, 8))]
+
+    stale = route_map._framed != framing(train)
+    route_map.frame(railway, train, map_size, PANEL)
+
+    assert stale
+    assert unframed is None
+    assert route_map.focus is not None
+
+
+def test_framing_a_train_with_one_stop_comes_only_a_little_closer_and_shows_much_of_the_map() -> (
+    None
+):
+    _, railway = joined_stations()
+    map_size = railway.constructions.tile_map.grid.size()
+    train = railway.buy()
+    assert train is not None
+    train.stops = [Stop((6, 3))]
+    route_map = RouteMap()
+
+    route_map.frame(railway, train, map_size, PANEL)
+
+    assert 1.0 <= route_map.zoom <= MOST_FRAMING_ZOOM < MOST_ZOOM
+
+
+def test_a_stations_summary_waits_until_the_mouse_has_rested_on_it() -> None:
+    hover, early = rest_on(None, (3, 4), 10.0)
+
+    hover, still_early = rest_on(hover, (3, 4), 10.0 + TOOLTIP_DELAY / 2)
+    _, rested = rest_on(hover, (3, 4), 10.0 + TOOLTIP_DELAY)
+
+    assert (early, still_early, rested) == (False, False, True)
+
+
+def test_moving_to_another_station_starts_the_wait_again() -> None:
+    hover, _ = rest_on(None, (3, 4), 10.0)
+
+    moved, shown = rest_on(hover, (5, 5), 10.0 + TOOLTIP_DELAY)
+
+    assert moved == ((5, 5), 10.0 + TOOLTIP_DELAY)
+    assert not shown
+
+
+def test_a_train_loading_at_a_station_is_shown_at_that_station() -> None:
+    _, railway = joined_stations()
+    train = railway.buy()
+    train.stops = [Stop((6, 3), [Good.WHEAT], waits=[True]), Stop((6, 20))]
+    railway.run(0.1)
+
+    spot = train_spot(railway, train)
+
+    assert spot == railway.constructions.tile_map.grid.center(6, 3)
+
+
+def test_a_train_on_its_way_is_shown_where_it_runs() -> None:
+    _, railway = joined_stations()
+    train = railway.buy()
+    train.stops = [Stop((6, 3)), Stop((6, 20))]
+    railway.run(0.3)
+    placed = railway.position(train)
+
+    spot = train_spot(railway, train)
+
+    assert placed is not None
+    assert spot == placed[0]
+
+
+def test_the_tag_for_the_stations_off_a_side_stands_across_from_them(context: None) -> None:
+    beyond = [(PANEL.left - 100.0, PANEL.top + 100.0), (PANEL.left - 300.0, PANEL.top + 200.0)]
+
+    spot = side_spot(PANEL, "left", 80.0, beyond)
+
+    assert spot == (PANEL.left + EDGE_INSET, pytest.approx(PANEL.top + 150.0))
+
+
+def test_a_side_tag_slides_along_its_side_to_the_nearest_place_clear_of_the_others() -> None:
+    start = (PANEL.left + 6.0, PANEL.top + 150.0)
+    taken = [(PANEL.left, PANEL.top + 140.0, PANEL.left + 200.0, PANEL.top + 170.0)]
+
+    at = free_spot(start, (80.0, 20.0), True, PANEL, taken)
+
+    assert at[0] == start[0]
+    assert at[1] - 10.0 >= PANEL.top + 170.0 or at[1] + 10.0 <= PANEL.top + 140.0
+    assert abs(at[1] - start[1]) <= 32.0
+
+
+def test_a_side_tag_with_no_place_clear_stays_where_it_was() -> None:
+    start = (PANEL.left + 6.0, PANEL.top + 150.0)
+    taken = [(PANEL.left, PANEL.top, PANEL.right, PANEL.bottom)]
+
+    at = free_spot(start, (80.0, 20.0), True, PANEL, taken)
+
+    assert at == start

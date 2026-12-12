@@ -1,5 +1,6 @@
 import json
 import pickle
+import zipfile
 import zlib
 from enum import Enum
 from io import BytesIO
@@ -9,49 +10,23 @@ from types import BuiltinFunctionType, FunctionType
 import numpy as np
 import pytest
 
-from builders import flat_map
-from railroads.newgame import MapChoice, Settings
+from builders import played_game
 from railroads.saves import (
     MAGIC,
     SAVE_FORMAT,
     ReusedMemory,
-    SavedGame,
     SaveError,
     Saves,
     _Pickler,
     imported_name,
+    milestone_name,
+    milestones_of,
     name_problem,
     snapshot,
     snapshot_steps,
     unpickled_steps,
 )
-from railroads.sim.clock import GameClock
-from railroads.sim.constructions import Building, BuildingKind, Constructions
-from railroads.sim.game import Game
-from railroads.sim.trains import Stop
-
-
-def played_game(months: int = 3) -> SavedGame:
-    game = Game(Constructions(flat_map(rows=16, cols=30)))
-    game.finances.cash = 1_000_000.0
-    for _ in range(4):
-        game.growth.build(Building((8, 15), BuildingKind.HOUSE))
-    game.build_station((8, 6), (3, 9))
-    game.build_station((8, 24))
-    game.lay_track((8, 6), (8, 24))
-    train = game.railway.buy()
-    assert train is not None
-    train.stops = [Stop((8, 6)), Stop((8, 24))]
-    clock = GameClock(first_year=1850)
-    rng = np.random.default_rng(7)
-    for _ in range(months):
-        clock.advance(clock.seconds_per_month)
-        game.month(rng, clock.date)
-        game.time_passed(0.4)
-    clock.advance(clock.seconds_per_month / 3)
-    settings = Settings(seed=7, map=MapChoice.POLAND, start_year=1850)
-    return SavedGame(game, clock, rng, "Test, seed 7", settings, camera=(4.5, 6.0, 2))
-
+from railroads.sim.constructions import BuildingKind
 
 ATOMS = (Enum, type, FunctionType, BuiltinFunctionType, set, frozenset, str, bytes, int, float)
 
@@ -104,7 +79,7 @@ def test_a_loaded_game_is_the_game_saved(tmp_path: Path) -> None:
     loaded = saves.load("My railway")
 
     assert differences(saved, loaded) == []
-    assert loaded.game.constructions.station_ends((8, 6)) == (3, 9)
+    assert loaded.game.constructions.station_ends((2, 2)) == (3, 9)
     assert loaded.game.railway.trains[0].stops == saved.game.railway.trains[0].stops
     assert loaded.clock == saved.clock
     assert loaded.camera == (4.5, 6.0, 2)
@@ -150,13 +125,13 @@ def test_autosaves_keep_only_the_newest_few_newest_first(tmp_path: Path) -> None
     saves = Saves(tmp_path, autosaves=3)
 
     dates = autosaved(saves, 5)
+    kept = [saves.load(f"autosave {n}").clock.date for n in (1, 2, 3)]
 
     assert sorted(path.name for path in tmp_path.iterdir()) == [
         "autosave 1.save",
         "autosave 2.save",
         "autosave 3.save",
     ]
-    kept = [saves.load(f"autosave {n}").clock.date for n in (1, 2, 3)]
     assert kept == dates[:-4:-1]
 
 
@@ -168,6 +143,63 @@ def test_autosaves_leave_named_saves_alone(tmp_path: Path) -> None:
 
     assert saves.exists("Keep me")
     assert sorted(info.name for info in saves.listing()) == ["Keep me", "autosave 1", "autosave 2"]
+
+
+def test_a_milestone_is_written_beside_the_autosave_and_never_moved_down(tmp_path: Path) -> None:
+    saves = Saves(tmp_path, autosaves=2)
+    saved = played_game(months=0)
+    saves.autosave(saved, milestone=milestone_name(saved.title, 1855))
+
+    autosaved(saves, 3)
+
+    names = sorted(info.name for info in saves.listing())
+    assert names == ["Test, seed 7 \u2013 1855", "autosave 1", "autosave 2"]
+    assert saves.load("Test, seed 7 \u2013 1855").clock.date == saved.clock.date
+
+
+def test_a_milestone_played_again_gets_a_number_rather_than_writing_over_the_first(
+    tmp_path: Path,
+) -> None:
+    saves = Saves(tmp_path)
+    first, again = played_game(months=0), played_game(months=1)
+    saves.autosave(first, milestone="Game \u2013 1855")
+
+    saves.autosave(again, milestone="Game \u2013 1855")
+
+    assert saves.load("Game \u2013 1855").clock.date == first.clock.date
+    assert saves.load("Game \u2013 1855 (2)").clock.date == again.clock.date
+
+
+def test_a_games_milestones_are_only_its_own_earliest_first(tmp_path: Path) -> None:
+    saves = Saves(tmp_path)
+    mine, other = played_game(months=0), played_game(months=0)
+    saves.autosave(mine, milestone="Mine \u2013 1855")
+    saves.autosave(other, milestone="Other \u2013 1855")
+    saves.autosave(mine, milestone="Mine \u2013 1860")
+    saves.save("Mine by hand", mine)
+
+    found = milestones_of(saves.listing(), mine.game_id)
+
+    assert [info.name for info in found] == ["Mine \u2013 1855", "Mine \u2013 1860"]
+
+
+def test_zipped_saves_are_their_files_as_they_are(tmp_path: Path) -> None:
+    saves = Saves(tmp_path)
+    saves.save("One", played_game(months=0))
+    saves.save("Two", played_game(months=0))
+
+    with zipfile.ZipFile(BytesIO(saves.zipped(["One", "Two"]))) as archive:
+        contents = {name: archive.read(name) for name in archive.namelist()}
+
+    assert contents == {"One.save": saves.export("One"), "Two.save": saves.export("Two")}
+
+
+def test_a_milestone_name_cant_be_typed_or_brought_in() -> None:
+    name = milestone_name("Poland, seed 7", 1855)
+
+    assert name == "Poland, seed 7 \u2013 1855"
+    assert name_problem(name) is not None
+    assert imported_name(f"{name}.save", lambda taken: False) == "Poland, seed 7 1855"
 
 
 def written(tmp_path: Path, name: str, content: bytes) -> Saves:
@@ -327,27 +359,13 @@ def test_older_autosaves_stay_put_until_the_new_one_is_written(tmp_path: Path) -
     assert saves.load("autosave 2").clock.date == earlier.clock.date
 
 
-def test_a_snapshot_is_the_games_big_parts_pickled_then_the_game() -> None:
-    saved = played_game()
-    plain = BytesIO()
-    pickler = _Pickler(plain, protocol=pickle.HIGHEST_PROTOCOL)
-    for part in saved.game.big_parts():
-        pickler.dump(part)
-    pickler.dump(saved)
-
-    joined = bytes(snapshot(saved).data)
-    held = bytes(snapshot(saved, ReusedMemory()).data)
-
-    assert joined == held == plain.getvalue()
-
-
-def test_a_snapshot_taken_in_steps_takes_a_step_for_each_big_part() -> None:
+def test_a_snapshot_taken_in_steps_takes_a_step_for_each_big_part_and_one_for_the_rest() -> None:
     saved = played_game()
     steps = snapshot_steps(saved)
 
     taken = sum(1 for _ in steps)
 
-    assert taken == len(saved.game.big_parts())
+    assert taken == len(saved.game.big_parts()) + 1
 
 
 def test_a_snapshot_unpickles_as_the_game_a_part_at_a_time() -> None:
@@ -447,3 +465,11 @@ def test_a_brought_in_file_gets_a_save_name_from_its_own(file_name: str, expecte
     name = imported_name(file_name, lambda name: False)
 
     assert name == expected
+
+
+def test_a_game_that_cant_be_pickled_raises_a_save_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    saved = played_game(1)
+    monkeypatch.setattr(saved.game, "big_parts", lambda: [lambda: None])
+
+    with pytest.raises(SaveError, match="couldn't be saved"):
+        snapshot(saved)

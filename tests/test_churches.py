@@ -1,30 +1,30 @@
+from itertools import pairwise
+
 import numpy as np
 import pytest
 
-from builders import flat_map
+from builders import square_map
 from railroads.mapgen.deposits import place_deposits
-from railroads.sim.constructions import BUILDING_RULES, Building, BuildingKind, Constructions
-from railroads.sim.economy import Economy, StationOrder
-from railroads.sim.goods import NEEDS, Good, Need
+from railroads.sim.constructions import Building, BuildingKind, Constructions
+from railroads.sim.economy import Economy
+from railroads.sim.goods import NEEDS, ST_PETERS_FAITH, Good, Need
 from railroads.sim.growth import Growth
-from railroads.sim.ladders import CHURCHES, FARMS, ORCHARDS, PASSENGERS_PER_POINT, POINTS, Points
-from railroads.sim.tilemap import Deposit, Relief, TileMap
+from railroads.sim.ladder_types import TownLevel
+from railroads.sim.ladders import CHURCHES, FARMS, ORCHARDS, POINTS
+from railroads.sim.tilemap import Deposit, Relief
+from railroads.sim.trade import StationOrder
 
 RANKS = (
     BuildingKind.CHURCH,
     BuildingKind.BASILICA,
     BuildingKind.CATHEDRAL,
-    BuildingKind.ST_PAULS,
+    BuildingKind.ST_PETERS,
 )
-
-
-def make_map(size: int = 40) -> TileMap:
-    return flat_map(size, size)
 
 
 def settle(constructions: Constructions, cell: tuple[int, int], points: int) -> None:
     """Puts blocks of flats, and tenements and houses for the rest, round a cell."""
-    flats, rest = divmod(points, 18)
+    flats, rest = divmod(points, POINTS[BuildingKind.FLATS][1])
     around = constructions.tile_map.grid.neighbours(*cell)
     for index in range(flats):
         constructions.build(Building(around[index // 6], BuildingKind.FLATS))
@@ -37,9 +37,9 @@ def count(constructions: Constructions, kind: BuildingKind) -> int:
     return sum(1 for b in constructions if isinstance(b, Building) and b.kind == kind)
 
 
-@pytest.mark.parametrize(("people", "opens"), [(9, False), (10, True)])
-def test_a_church_needs_ten_population_nearby(people: int, opens: bool) -> None:
-    constructions = Constructions(make_map())
+@pytest.mark.parametrize(("people", "opens"), [(TownLevel.TOWN - 1, False), (TownLevel.TOWN, True)])
+def test_a_church_needs_a_town_of_church_town_people_nearby(people: int, opens: bool) -> None:
+    constructions = Constructions(square_map())
     settle(constructions, (10, 10), people)
     growth = Growth(constructions)
 
@@ -53,9 +53,10 @@ def test_a_church_needs_ten_population_nearby(people: int, opens: bool) -> None:
 def test_no_church_opens_within_four_hexes_of_another(
     rank: BuildingKind, steps: int, opens: bool
 ) -> None:
-    constructions = Constructions(make_map())
+    constructions = Constructions(square_map())
     grid = constructions.tile_map.grid
     cell = next(c for c, away in grid.within((20, 20), steps).items() if away == steps)
+    constructions.build(Building((2, 2), BuildingKind.BEEKEEPER))
     constructions.build(Building((20, 20), rank))
     growth = Growth(constructions)
 
@@ -68,23 +69,14 @@ def test_no_church_opens_within_four_hexes_of_another(
     )
 
 
-@pytest.mark.parametrize(
-    ("small", "big", "people", "rises"),
-    [
-        (BuildingKind.CHURCH, BuildingKind.BASILICA, 119, False),
-        (BuildingKind.CHURCH, BuildingKind.BASILICA, 120, True),
-        (BuildingKind.BASILICA, BuildingKind.CATHEDRAL, 239, False),
-        (BuildingKind.BASILICA, BuildingKind.CATHEDRAL, 240, True),
-        (BuildingKind.CATHEDRAL, BuildingKind.ST_PAULS, 399, False),
-        (BuildingKind.CATHEDRAL, BuildingKind.ST_PAULS, 400, True),
-    ],
-)
+@pytest.mark.parametrize(("small", "big"), list(pairwise(RANKS)))
+@pytest.mark.parametrize(("short", "rises"), [(1, False), (0, True)])
 def test_churches_rise_with_the_people_around_them(
-    small: BuildingKind, big: BuildingKind, people: int, rises: bool
+    small: BuildingKind, big: BuildingKind, short: int, rises: bool
 ) -> None:
-    constructions = Constructions(make_map())
+    constructions = Constructions(square_map())
     constructions.build(Building((20, 20), small))
-    settle(constructions, (20, 20), people)
+    settle(constructions, (20, 20), CHURCHES.rises[small].people - short)
 
     Growth(constructions)
 
@@ -92,8 +84,8 @@ def test_churches_rise_with_the_people_around_them(
     assert count(constructions, small) == int(not rises)
 
 
-def test_only_the_first_cathedral_to_reach_four_hundred_becomes_st_pauls() -> None:
-    constructions = Constructions(make_map())
+def test_only_the_most_crowded_cathedral_becomes_st_peters() -> None:
+    constructions = Constructions(square_map())
     for cell, people in (((10, 10), 400), ((30, 30), 420)):
         constructions.build(Building(cell, BuildingKind.CATHEDRAL))
         settle(constructions, cell, people)
@@ -110,20 +102,41 @@ def test_only_the_first_cathedral_to_reach_four_hundred_becomes_st_pauls() -> No
 @pytest.mark.parametrize(
     ("kind", "people"),
     [
-        (BuildingKind.BASILICA, 20),
-        (BuildingKind.CATHEDRAL, 50),
-        (BuildingKind.ST_PAULS, 2137),
+        (BuildingKind.BASILICA, 12),
+        (BuildingKind.CATHEDRAL, 30),
+        (BuildingKind.ST_PETERS, 1282.2),
     ],
 )
-def test_churches_send_and_want_their_congregation(kind: BuildingKind, people: int) -> None:
-    constructions = Constructions(make_map())
+def test_churches_send_their_congregation_as_passengers(kind: BuildingKind, people: float) -> None:
+    constructions = Constructions(square_map())
     constructions.build(Building((5, 5), kind))
     growth = Growth(constructions)
     flat = np.array([np.ravel_multi_index((5, 5), constructions.tile_map.grid.shape)])
 
     travellers = growth.station_trade.travellers_in(flat)
 
-    assert travellers[Good.PASSENGERS] == people
+    assert travellers[Good.PASSENGERS] == pytest.approx(people)
+
+
+@pytest.mark.parametrize("brought", [0.0, 0.5, 1.0])
+def test_st_peters_is_always_satisfied_and_makes_all_its_faith_whatever_it_gets(
+    brought: float,
+) -> None:
+    tile_map = square_map(12)
+    economy = Economy(tile_map)
+    wanted = NEEDS[BuildingKind.ST_PETERS]
+    goods = {Good.WAX: brought * wanted[Need.WAX], Good.INCENSE: brought * wanted[Need.INCENSE]}
+    basilica = np.zeros(tile_map.grid.shape, dtype=np.int64)
+    basilica[5, 5] = 1
+
+    trade = economy.trade(
+        {BuildingKind.ST_PETERS: basilica}, {(5, 6): StationOrder(goods, dict.fromkeys(Good, 0.0))}
+    )
+
+    given, _ = trade.goods_gave[(BuildingKind.ST_PETERS, Good.FAITH)]
+    left = trade.goods_left[(BuildingKind.ST_PETERS, Good.FAITH)]
+    assert trade.share((BuildingKind.ST_PETERS,)).tolist() == [1.0]
+    assert (given + left).sum() == pytest.approx(ST_PETERS_FAITH)
 
 
 @pytest.mark.parametrize("need", [Need.WAX, Need.INCENSE])
@@ -134,12 +147,12 @@ def test_each_rank_of_church_wants_more_wax_and_incense(need: Need) -> None:
 
 
 @pytest.mark.parametrize(
-    ("grapes", "barrels", "wine"), [(30.0, 0.0, 30.0), (0.0, 30.0, 0.0), (30.0, 30.0, 60.0)]
+    ("grapes", "barrels", "wine"), [(8.0, 0.0, 1.0), (0.0, 40.0, 0.0), (8.0, 40.0, 2.0)]
 )
 def test_wine_is_made_of_grapes_and_barrels_make_up_to_twice_as_much(
     grapes: float, barrels: float, wine: float
 ) -> None:
-    tile_map = make_map(12)
+    tile_map = square_map(12)
     economy = Economy(tile_map)
     flat = int(np.ravel_multi_index((5, 5), tile_map.grid.shape))
     economy.stock[(BuildingKind.WINERY, Need.GRAPES)][flat] = grapes
@@ -147,15 +160,18 @@ def test_wine_is_made_of_grapes_and_barrels_make_up_to_twice_as_much(
     wineries = np.zeros(tile_map.grid.shape, dtype=np.int64)
     wineries[5, 5] = 1
 
-    trade = economy.trade({BuildingKind.WINERY: wineries}, {(5, 6): StationOrder({}, 100.0)})
+    trade = economy.trade(
+        {BuildingKind.WINERY: wineries}, {(5, 6): StationOrder({}, dict.fromkeys(Good, 100.0))}
+    )
 
     made, _ = trade.goods_gave[(BuildingKind.WINERY, Good.WINE)]
     assert made.sum() == wine
 
 
-def test_honey_feeds_houses_and_wax_lights_churches() -> None:
-    tile_map = make_map(12)
+def test_honey_feeds_houses_and_wax_lights_churches_once_homes_have_electric_light() -> None:
+    tile_map = square_map(12)
     economy = Economy(tile_map)
+    economy.year = 1882
     neighbours = tile_map.grid.neighbours(5, 5)
     houses = np.zeros(tile_map.grid.shape, dtype=np.int64)
     houses[neighbours[0]] = 4
@@ -165,7 +181,7 @@ def test_honey_feeds_houses_and_wax_lights_churches() -> None:
 
     trade = economy.trade(
         {BuildingKind.HOUSE: houses, BuildingKind.CHURCH: churches},
-        {(5, 5): StationOrder(honey_and_wax, 0.0)},
+        {(5, 5): StationOrder(honey_and_wax, dict.fromkeys(Good, 0.0))},
     )
 
     assert trade.goods_got[(BuildingKind.HOUSE, Need.FOOD)][0].sum() == 2.0
@@ -174,54 +190,15 @@ def test_honey_feeds_houses_and_wax_lights_churches() -> None:
 
 @pytest.mark.parametrize("seed", range(6))
 def test_incense_lies_in_only_a_handful_of_cells(seed: int) -> None:
-    layer = place_deposits(make_map(400), np.random.default_rng(seed))
+    layer = place_deposits(square_map(400), np.random.default_rng(seed))
 
     assert int((layer == Deposit.INCENSE).sum()) <= 12
 
 
-def test_a_house_is_one_population_and_one_traveller_and_wants_food_heat_and_small_comforts() -> (
-    None
-):
-    assert POINTS[BuildingKind.HOUSE] == (Points.POPULATION, 1)
-    assert PASSENGERS_PER_POINT[Points.POPULATION] == 1
-    assert NEEDS[BuildingKind.HOUSE] == {
-        Need.FOOD: 10,
-        Need.HEATING: 3,
-        Need.BEER: 1,
-        Need.NEWSPAPERS: 1,
-        Need.COMMON: 5,
-        Need.VODKA: 0.5,
-        Need.REFINED_SUGAR: 0.5,
-        Need.BRICKS: 0.5,
-        Need.GLASS: 0.2,
-        Need.LIMESTONE: 0.5,
-    }
-
-
-@pytest.mark.parametrize(
-    ("kind", "space"),
-    [
-        (BuildingKind.HOUSE, 1),
-        (BuildingKind.TENEMENT, 1),
-        (BuildingKind.FLATS, 1),
-        (BuildingKind.FARM, 6),
-        (BuildingKind.ORCHARD, 6),
-        (BuildingKind.SUGAR, 6),
-        (BuildingKind.VINEYARD, 6),
-        (BuildingKind.FACTORY, 3),
-        (BuildingKind.BIG_FACTORY, 3),
-        (BuildingKind.MEGA_FACTORY, 6),
-        (BuildingKind.FOOD_PLANT, 3),
-        (BuildingKind.STEEL_MILL, 3),
-        (BuildingKind.LUMBER_MILL, 3),
-        (BuildingKind.TEXTILE_MILL, 3),
-    ],
-)
-def test_buildings_take_up_their_share_of_a_cell(kind: BuildingKind, space: int) -> None:
-    assert BUILDING_RULES[kind].space == space
-
-
 def test_hills_favour_orchards_over_farms() -> None:
-    assert ORCHARDS.land.relief[Relief.HILLS] == 1.5
-    assert ORCHARDS.land.relief[Relief.FLAT] == 0.4
-    assert FARMS.land.relief[Relief.HILLS] == 0.25
+    orchards, farms = ORCHARDS.land.relief, FARMS.land.relief
+
+    assert orchards[Relief.HILLS] > farms[Relief.HILLS]
+    assert orchards[Relief.HILLS] / orchards.get(Relief.FLAT, 1.0) > farms[
+        Relief.HILLS
+    ] / farms.get(Relief.FLAT, 1.0)

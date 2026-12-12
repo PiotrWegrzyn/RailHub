@@ -1,18 +1,24 @@
 import pytest
 
 from railroads.sim.constructions import Track, TrackWidth
-from railroads.sim.finance import START_CASH, Finances, dollars, track_price, track_upkeep
+from railroads.sim.finance import (
+    ELECTRIC_TRACK_UPKEEP,
+    START_CASH,
+    TRACK_PRICE,
+    TRACK_WIDTH_FACTORS,
+    WIRES_PRICE,
+    Finances,
+    track_price,
+    track_upkeep,
+)
 from railroads.sim.tilemap import Relief, Temperature, Terrain, Tile, Vegetation
-from railroads.sim.track_rules import TrackBed
+from railroads.sim.track_rules import BRIDGES, Bridge, TrackBed
+from railroads.words import dollars
 
+DOUBLE = TRACK_WIDTH_FACTORS[TrackWidth.DOUBLE]
+QUADRUPLE = TRACK_WIDTH_FACTORS[TrackWidth.QUADRUPLE]
 FLAT = Tile(Terrain.LAND, Vegetation.GRASS, Temperature.NORMAL, 0, Relief.FLAT)
 RIVER = Tile(Terrain.RIVER, Vegetation.GRASS, Temperature.NORMAL, 0, Relief.FLAT)
-
-
-def test_a_game_starts_with_eighty_thousand() -> None:
-    finances = Finances()
-
-    assert finances.cash == START_CASH == 80_000
 
 
 def test_the_books_keep_this_month_and_last_by_what_money_was_for() -> None:
@@ -46,11 +52,25 @@ def test_money_shows_in_whole_dollars(amount: float, shown: str) -> None:
 @pytest.mark.parametrize(
     ("piece", "tile", "price"),
     [
-        (Track((0, 0), (0, 6)), FLAT, 300),
-        (Track((0, 0), (0, 6), TrackWidth.DOUBLE), FLAT, 540),
-        (Track((0, 0), (0, 6), electric=True), FLAT, 750),
-        (Track((0, 0), (0, 6), TrackWidth.DOUBLE, electric=True), FLAT, 1350),
-        (Track((0, 0), (0, 6), TrackWidth.DOUBLE, TrackBed.BRIDGE), RIVER, 18_000),
+        (Track((0, 0), (0, 6)), FLAT, TRACK_PRICE),
+        (Track((0, 0), (0, 6), TrackWidth.DOUBLE), FLAT, DOUBLE * TRACK_PRICE),
+        (Track((0, 0), (0, 6), electric=True), FLAT, TRACK_PRICE + WIRES_PRICE),
+        (
+            Track((0, 0), (0, 6), TrackWidth.DOUBLE, electric=True),
+            FLAT,
+            DOUBLE * (TRACK_PRICE + WIRES_PRICE),
+        ),
+        (Track((0, 0), (0, 6), TrackWidth.QUADRUPLE), FLAT, QUADRUPLE * TRACK_PRICE),
+        (
+            Track((0, 0), (0, 6), TrackWidth.QUADRUPLE, electric=True),
+            FLAT,
+            QUADRUPLE * (TRACK_PRICE + WIRES_PRICE),
+        ),
+        (
+            Track((0, 0), (0, 6), TrackWidth.DOUBLE, TrackBed.BRIDGE, bridge=Bridge.STONE),
+            RIVER,
+            DOUBLE * TRACK_PRICE * BRIDGES[Bridge.STONE].price_factor,
+        ),
     ],
 )
 def test_double_track_costs_more_and_electric_track_more_again(
@@ -69,4 +89,20 @@ def test_each_cell_of_track_pays_upkeep_once_for_its_dearest_piece() -> None:
 
     upkeep = track_upkeep(pieces)
 
-    assert upkeep == pytest.approx(2 + 3.6 + 1.8 * 42)
+    assert upkeep == pytest.approx(2 + 4 + 2 * 2 + 2 * ELECTRIC_TRACK_UPKEEP)
+
+
+def test_what_the_player_cant_pay_for_says_its_price_and_the_cash() -> None:
+    finances = Finances(cash=1_000.0)
+
+    short = finances.short_of(2_500.0, "This track")
+
+    assert short == "This track costs $2,500; you have $1,000."
+
+
+def test_nothing_is_short_of_what_the_cash_covers() -> None:
+    finances = Finances(cash=1_000.0)
+
+    short = finances.short_of(1_000.0, "This track")
+
+    assert short is None

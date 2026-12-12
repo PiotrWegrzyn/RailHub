@@ -7,16 +7,18 @@ from typing import TYPE_CHECKING
 
 from imgui_bundle import imgui
 
-from railroads.sim.constructions import Track
-from railroads.sim.demolition import bulldoze_price, station_site_price
-from railroads.sim.finance import STATION_PRICE, dollars
+from railroads.sim.constructions import Facility, Track
+from railroads.sim.demolition import BulldozeFilter
 from railroads.sim.grids import Cell
-from railroads.sim.routes import Route, plan_route_steps, route_price, station_way
+from railroads.sim.routes import Route, plan_route_steps, station_way
 from railroads.sim.steps import Steps, finish
-from railroads.ui.build_menu import PRICED_TOOLS, STATION_TOOLS, Tool
+from railroads.ui.build_menu import PRICED_TOOLS, Tool, moving_note, taking_down_note
+from railroads.ui.sound import play
+from railroads.ui.theme import DOT
+from railroads.words import dollars
 
 if TYPE_CHECKING:
-    from railroads.sim.game import Done
+    from railroads.sim.game import Outcome
     from railroads.ui.map_view import MapView
 
 # How long the pointer must rest on a cell, in seconds, before the track planned to it is shown.
@@ -57,11 +59,16 @@ class MapTools:
         match build.tool:
             case Tool.NONE:
                 station = view.constructions.main_station(cell)
+                annex = view.constructions.annex_at(cell)
+                if station is None and annex is not None:
+                    station = annex.station
                 if station is not None:
                     view.open_station(station)
+                else:
+                    view.open_cell(cell)
             case Tool.STATION:
                 done = game.build_station(cell, self.station_ends(cell))
-                if self._said(done):
+                if self._said(done, "station"):
                     view.buildings_changed(done.changed)
             case Tool.BULLDOZE:
                 self._bulldoze(cell)
@@ -69,6 +76,8 @@ class MapTools:
                 self._move_station(cell)
             case Tool.ADD_PLATFORM:
                 self._add_platform(cell)
+            case Tool.ADD_FACILITY:
+                self._add_facility(cell)
             case Tool.TRACK:
                 if build.track_from is None:
                     build.track_from = cell
@@ -82,22 +91,25 @@ class MapTools:
                     build.electric,
                     build.maglev,
                     planned,
+                    build.bridge,
                 )
-                if not self._said(done):
+                if not self._said(done, "track"):
                     return
                 view.buildings_changed(done.changed)
                 build.track_from = cell
                 build.preview, build.preview_to = None, None
 
-    def _said(self, done: Done) -> bool:
-        """Tells the player how a build went; whether it was done."""
+    def _said(self, done: Outcome, sound: str = "track") -> bool:
+        """Tells the player how a build went, with its sound if it was done; whether it was."""
         self._view.build.say(done.message)
+        if done.ok:
+            play(sound)
         return done.ok
 
     def _bulldoze(self, cell: Cell) -> None:
         view = self._view
-        done = view.game.bulldoze(cell)
-        if not self._said(done):
+        done = view.game.bulldoze(cell, view.build.bulldoze_only)
+        if not self._said(done, "bulldoze"):
             return
         if view.station_window.station == cell:
             view.station_window.station = None
@@ -110,7 +122,7 @@ class MapTools:
             build.say("The station can't go there.")
             return
         done = view.game.move_station(build.moving, cell, self.station_ends(cell))
-        if not self._said(done):
+        if not self._said(done, "station"):
             return
         build.choose(Tool.NONE)
         view.station_window.station = cell
@@ -131,19 +143,38 @@ class MapTools:
             return
         build.choose(Tool.NONE)
 
+    def _add_facility(self, cell: Cell) -> None:
+        view = self._view
+        build = view.build
+        if build.moving is None or build.facility is None:
+            return
+        ends = self.station_ends(cell) if build.placing_track else None
+        done = view.game.add_facility(build.moving, build.facility, cell, ends)
+        if not self._said(done):
+            return
+        view.buildings_changed(done.changed)
+        build.choose(Tool.NONE)
+
+    def start_adding_facility(self, station: Cell, facility: Facility) -> None:
+        """Lets the next click choose where a facility beside a station goes."""
+        build = self._view.build
+        build.choose(Tool.ADD_FACILITY)
+        build.moving, build.facility = station, facility
+        build.say(f"Where does the {facility.value} go?")
+
     def start_adding_platform(self, station: Cell) -> None:
         """Lets the next click choose where a station's new platform goes."""
         build = self._view.build
         build.choose(Tool.ADD_PLATFORM)
         build.moving = station
-        build.say("Click a free cell beside the station for its new platform; Q turns it.")
+        build.say("Where does the new platform go?")
 
     def start_moving(self, station: Cell) -> None:
         """Lets the next click choose where a station goes."""
         build = self._view.build
         build.choose(Tool.MOVE_STATION)
         build.moving = station
-        build.say("Click where the station goes.")
+        build.say("Where does the station go?")
 
     def station_ways(self) -> list[tuple[int, int]]:
         """Every way a station's track can run through its cell, turning round in order."""
@@ -161,36 +192,69 @@ class MapTools:
         ways = self.station_ways()
         return ways[build.station_turn % len(ways)]
 
-    def turn_station(self, cell: Cell | None) -> None:
-        """Turns the station being placed to the next way."""
+    def turn_station(self, cell: Cell | None, by: int = 1) -> None:
+        """Turns the station being placed `by` ways on, back for a negative number."""
         ways = self.station_ways()
         current = self.station_ends(cell) if cell is not None else ways[-1]
-        self._view.build.station_turn = (ways.index(current) + 1) % len(ways)
+        self._view.build.station_turn = (ways.index(current) + by) % len(ways)
 
     def update_hover_note(self, cell: Cell | None) -> None:
         """What the chosen tool would cost in the cell under the mouse."""
-        build, constructions = self._view.build, self._view.constructions
+        build, game = self._view.build, self._view.game
         if cell is None or build.tool not in PRICED_TOOLS:
             build.hover_note = ""
             return
         if build.tool == Tool.BULLDOZE:
-            price = bulldoze_price(constructions, cell)
-            build.hover_note = "" if price is None else f"Clearing this cell: {dollars(price)}"
-            return
-        site = station_site_price(constructions, cell)
-        if build.tool == Tool.ADD_PLATFORM:
+            tracks = build.bulldoze_only == BulldozeFilter.TRACKS
+            clearing = game.clearing_quote(cell, build.bulldoze_only)
+            if clearing.price is None:
+                build.hover_note = clearing.problem if tracks else ""
+                return
             build.hover_note = (
-                "A platform can't go here"
-                if site is None
-                else f"New platform here: {dollars(site)}. Q turns it."
+                f"{'Taking up the track' if tracks else 'Clearing'} {dollars(clearing.price)}"
+                f"{taking_down_note(clearing.moved, clearing.angering)}"
             )
             return
+        if build.tool == Tool.ADD_FACILITY:
+            if build.moving is None or build.facility is None:
+                build.hover_note = ""
+                return
+            quote = game.facility_quote(build.moving, build.facility, cell)
+            name = build.facility.value.capitalize()
+            price = dollars(game.railway.facility_price(build.facility))
+            build.hover_note = (
+                f"Not here: {quote.problem}"
+                if quote.price is None
+                else f"{name} here for {price}"
+                + (
+                    f"{DOT}clearing {dollars(quote.price)}{moving_note(quote.moved, quote.angering)}"
+                    if quote.price
+                    else ""
+                )
+            )
+            return
+        if build.tool == Tool.ADD_PLATFORM:
+            platform = game.platform_quote(cell)
+            build.hover_note = (
+                f"Not here: {platform.problem}"
+                if platform.price is None and platform.problem
+                else "Not here"
+                if platform.price is None
+                else f"Platform {dollars(platform.price)}"
+                f"{moving_note(platform.moved, platform.angering)}"
+            )
+            return
+        quote = game.station_quote(cell)
         build.hover_note = (
-            "A station can't go here"
-            if site is None
-            else f"Here: {dollars(STATION_PRICE + site)}"
-            + (f" ({dollars(site)} of it clearing the cell)" if site else "")
-            + ". Q turns it."
+            f"Not here: {quote.problem}"
+            if quote.price is None
+            else f"Station {dollars(quote.price)}"
+            + (
+                f"{DOT}{dollars(quote.site)} of it clearing"
+                f"{moving_note(quote.moved, quote.angering)}"
+                if quote.site
+                else ""
+            )
         )
 
     def _planned(self, cell: Cell) -> Route | None:
@@ -214,12 +278,14 @@ class MapTools:
             build.track_width,
             build.electric,
             build.maglev,
+            build.bridge,
+            build.bridges_open,
             self._view.constructions.version,
         )
 
     def update_preview(self, cell: Cell | None) -> None:
         build, constructions = self._view.build, self._view.constructions
-        if build.tool in STATION_TOOLS and cell is not None:
+        if build.placing_track and cell is not None:
             build.preview = Route([cell], [Track(cell, self.station_ends(cell))], 0.0)
             build.preview_to, build.preview_price = cell, None
             return
@@ -241,6 +307,7 @@ class MapTools:
                     build.track_width,
                     build.electric,
                     build.maglev,
+                    self._view.game.bridging(build.bridge),
                 )
                 self._planning = wanted, steps
             route = _work_on(self._planning[1], PREVIEW_STEP_S)
@@ -248,4 +315,7 @@ class MapTools:
                 return
             self._planning = None
             build.preview_to, build.preview_for, build.preview = cell, wanted, route
-            build.preview_price = None if route is None else route_price(constructions, route)
+            quote = None if route is None else self._view.game.track_quote(route)
+            build.preview_price = None if quote is None else quote.price
+            build.preview_moved = 0 if quote is None else quote.moved
+            build.preview_angering = 0 if quote is None else quote.angering

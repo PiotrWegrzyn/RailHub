@@ -1,89 +1,128 @@
-"""What the buildings around a station want, need by need: how much more of it they take, and
-up to COINS coins for how well it pays now, the share of its demand left; hovering one shows the
-share and what a unit earns."""
+"""What the buildings around a station want, need by need: how much more of it they take this
+month; hovering one shows how much they want a month and what a unit earns."""
 
 from imgui_bundle import imgui
 
-from railroads.sim.demand import DemandRecord, StationDemand, price_of
-from railroads.sim.finance import dollars
-from railroads.sim.goods import FITS, Need
-from railroads.ui.theme import BORDER, BRASS, BRASS_DARK, color_u32, good_icon, next_good_slot
+from railroads.sim.demand import DemandRecord, StationDemand
+from railroads.sim.goods import FITS, HANDED_OUT, TRAVELLERS, WIRED, Good, Need, freight_of
+from railroads.ui.theme import ICON_SIZE, good_icon, next_good_slot
+from railroads.words import dollars
 
-COINS = 3
-COIN_SIZE = 10.0
-COIN_STEP = 11.5
-# How wide one need takes on its row, icon, amount and coins together.
-NEED_WIDTH = 116.0
-
-
-def coins_for(share: float) -> int:
-    """How many coins a share of demand left is worth: none once it is nearly used up, one, two
-    from a third left, and all three from two thirds."""
-    if share < 0.05:
-        return 0
-    return 3 if share >= 2 / 3 else 2 if share >= 1 / 3 else 1
+# How wide a need's place is in draw_needs, its icon with its amount.
+WANT_WIDTH = ICON_SIZE + 44.0
+# The room a need takes on draw_demand_line besides its amount, and kept at the line's end for how
+# many more there are than fit.
+LINE_NEED = ICON_SIZE + 10.0
+LINE_MORE = 28.0
 
 
-def draw_demand(demand: StationDemand) -> None:
-    wanted = [need for need in Need if demand.capacity.get(need, 0) > 0]
+def draw_demand_line(demand: StationDemand) -> None:
+    """What the buildings around a station still take this month, on one line: the need taken
+    most of first, each as its icon and the amount left; those that don't fit counted at the end
+    and listed on hover."""
+    wanted = wants_in_order(demand)
     if not wanted:
+        imgui.align_text_to_frame_padding()
+        imgui.text_disabled("none")
+        return
+    room = imgui.get_content_region_avail().x
+    used = 0.0
+    for number, (need, record) in enumerate(wanted):
+        width = LINE_NEED + imgui.calc_text_size(f"{record.left:.0f}").x
+        last = number == len(wanted) - 1
+        if used + width > room - (0 if last else LINE_MORE):
+            imgui.same_line(0, 4)
+            imgui.align_text_to_frame_padding()
+            imgui.text_disabled(f"+{len(wanted) - number}")
+            if imgui.is_item_hovered():
+                imgui.begin_tooltip()
+                for other, left in wanted[number:]:
+                    imgui.text(f"{other.value}: takes {left.left:.0f} more")
+                imgui.end_tooltip()
+            return
+        if number:
+            imgui.same_line(0, 6)
+        imgui.begin_group()
+        imgui.align_text_to_frame_padding()
+        good_icon(need)
+        imgui.same_line(0, 2)
+        imgui.text(f"{record.left:.0f}")
+        imgui.end_group()
+        if imgui.is_item_hovered():
+            demand_tooltip(demand, need, record)
+        used += width + 6
+
+
+def wants_in_order(demand: StationDemand) -> list[tuple[Need, DemandRecord]]:
+    """The needs the buildings round a station want, the one they still take most of first."""
+    wanted = [(need, demand.record(need)) for need in Need if demand.capacity.get(need, 0) > 0]
+    return sorted(wanted, key=lambda pair: -pair[1].left)
+
+
+def needs_of(demand: StationDemand, goods: list[Good]) -> list[Need]:
+    """The needs, categories and all, the buildings round a station have that these goods meet,
+    in the order of the first good meeting each."""
+    met = [
+        need for good in goods for need in demand.meets(good) if demand.capacity.get(need, 0) > 0
+    ]
+    return list(dict.fromkeys(met))
+
+
+def draw_wants(demand: StationDemand, per_row: int | None = None) -> None:
+    """Everything a station wants, the need taken most of first (draw_needs)."""
+    draw_needs(demand, [need for need, _ in wants_in_order(demand)], per_row)
+
+
+def draw_needs(demand: StationDemand, needs: list[Need], per_row: int | None = None) -> None:
+    """These needs of a station in their order, each as its icon with how much more is taken this
+    month, `per_row` of them to a row or as many as fit. Hovering one tells how much is wanted a
+    month and what it pays."""
+    if not needs:
         imgui.text_disabled("none")
         return
     left = imgui.get_cursor_pos_x()
-    per_row = max(1, int(imgui.get_content_region_avail().x // NEED_WIDTH))
-    colors = coin_colors()
-    for index, need in enumerate(wanted):
+    if per_row is None:
+        per_row = max(1, int(imgui.get_content_region_avail().x // WANT_WIDTH))
+    for index, need in enumerate(needs):
         record = demand.record(need)
         next_good_slot(index, left, per_row)
         imgui.begin_group()
         imgui.align_text_to_frame_padding()
-        good_icon(need, framed=True)
+        good_icon(need)
         imgui.same_line(0, 3)
         imgui.text(f"{record.left:.0f}")
-        imgui.same_line(0, 4)
-        _draw_coins(coins_for(record.share), colors)
         imgui.end_group()
         if imgui.is_item_hovered():
-            _demand_tooltip(demand, need, record)
+            demand_tooltip(demand, need, record)
 
 
-def _draw_coins(lit: int, colors: tuple[int, int, int, int]) -> None:
-    """The coins of a need, in the colours of coin_colors."""
-    gold, rim, shine, border = colors
-    width = COIN_STEP * (COINS - 1) + COIN_SIZE
-    height = imgui.get_frame_height()
-    imgui.dummy((width, height))
-    low = imgui.get_item_rect_min()
-    draw_list = imgui.get_window_draw_list()
-    radius = COIN_SIZE / 2
-    for coin in range(COINS):
-        center = (low.x + radius + coin * COIN_STEP, low.y + height / 2)
-        if coin < lit:
-            draw_list.add_circle_filled(center, radius, gold)
-            draw_list.add_circle(center, radius, rim, 0, 1.2)
-            draw_list.add_circle_filled((center[0] - 1.2, center[1] - 1.2), radius * 0.35, shine)
-        else:
-            draw_list.add_circle(center, radius - 0.5, border, 0, 1.0)
+TRAVELLER_NEEDS = frozenset(Need(good.value) for good in TRAVELLERS)
 
 
-def coin_colors() -> tuple[int, int, int, int]:
-    """A lit coin's gold, rim and shine, and an unlit one's border, as the style has them now."""
-    return (
-        color_u32(BRASS),
-        color_u32(BRASS_DARK),
-        color_u32((1, 0.9, 0.6, 0.8)),
-        color_u32(BORDER),
+def demand_lines(need: Need) -> list[str]:
+    """What a unit delivered for a need earns, good by good: its freight. Passengers and mail
+    pay theirs only up to as many as the buildings around send a month, and buildings take the
+    most valuable goods first."""
+    if need in TRAVELLER_NEEDS:
+        good = FITS[need][0]
+        return [f"Each one getting off earns {dollars(freight_of(good))} while more are wanted"]
+    lines = ["Each unit earns its freight; buildings take the most valuable first:"]
+    lines.extend(
+        f"  {good.value} {dollars(freight_of(good))}"
+        for good in HANDED_OUT[need]
+        if good not in WIRED
     )
+    return lines
 
 
-def _demand_tooltip(demand: StationDemand, need: Need, record: DemandRecord) -> None:
+def demand_tooltip(demand: StationDemand, need: Need, record: DemandRecord) -> None:
+    """How much of a need the buildings around a station want a month, how much more they take
+    this month and what a unit delivered for it earns."""
     imgui.begin_tooltip()
-    imgui.text(f"{need.value}: {record.share:.0%} of demand left")
-    imgui.text(f"Takes about {record.left:.0f} more before it pays nothing")
-    price = price_of(FITS[need][0]) * record.share
-    imgui.text(f"A unit delivered for it now earns {dollars(price)}")
-    imgui.text_disabled(f"Met by {', '.join(good.value for good in FITS[need])}")
+    imgui.text(f"{need.value}: takes {record.left:.0f} more this month, of {record.capacity:.0f}")
+    for line in demand_lines(need):
+        imgui.text(line)
     last = demand.last_month.get(need)
     if last is not None:
-        imgui.text_disabled(f"Last month ended with {last.share:.0%} left")
+        imgui.text_disabled(f"Last month they took {last.met:.0f} of {last.capacity:.0f}")
     imgui.end_tooltip()
