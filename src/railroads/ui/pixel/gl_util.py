@@ -4,6 +4,8 @@ draws with. On the desktop GL is PyOpenGL; in the browser build, the WebGL 2 img
 (railroads.ui.pixel.webgl); None without either."""
 
 import sys
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 
 import numpy as np
@@ -134,19 +136,25 @@ def copy_moved(source: RenderTarget, target: RenderTarget, x: int, y: int) -> No
     what falls beside it."""
     width, height = target.size
     size = width - abs(x), height - abs(y)
-    saved = saved_gl_state()
-    GL.glBindFramebuffer(GL.GL_FRAMEBUFFER, source.framebuffer)
-    GL.glBindTexture(GL.GL_TEXTURE_2D, target.texture)
-    to, at = (max(x, 0), max(y, 0)), (max(-x, 0), max(-y, 0))
-    GL.glCopyTexSubImage2D(GL.GL_TEXTURE_2D, 0, *to, *at, *size)
-    restore_gl_state(saved)
+    with gl_state_kept():
+        GL.glBindFramebuffer(GL.GL_FRAMEBUFFER, source.framebuffer)
+        GL.glBindTexture(GL.GL_TEXTURE_2D, target.texture)
+        to, at = (max(x, 0), max(y, 0)), (max(-x, 0), max(-y, 0))
+        GL.glCopyTexSubImage2D(GL.GL_TEXTURE_2D, 0, *to, *at, *size)
 
 
 def use(program: int, uniforms: dict[str, tuple[str, tuple]], inputs: tuple[int, ...]) -> None:
     """Draws with `program` from now on, with these uniforms, reading `inputs` from texture
-    units 0 on."""
+    units 0 on; for use inside gl_state_kept. A program keeps its uniforms, so only those that
+    changed since it last drew are told: every call into the browser's GL is dear."""
+    global _bound
     GL.glUseProgram(program)
-    for name, (kind, values) in uniforms.items():
+    told = _TOLD.setdefault(program, {})
+    for name, value in uniforms.items():
+        if told.get(name) == value:
+            continue
+        told[name] = value
+        kind, values = value
         at = uniform(program, name)
         match kind:
             case "1i":
@@ -165,6 +173,23 @@ def use(program: int, uniforms: dict[str, tuple[str, tuple]], inputs: tuple[int,
     for unit, texture in enumerate(inputs):
         GL.glActiveTexture(GL.GL_TEXTURE0 + unit)
         GL.glBindTexture(GL.GL_TEXTURE_2D, texture)
+    _unbind(len(inputs))
+    _bound = len(inputs)
+    # Whatever is made from here on binds in the place of the first, which each program reads.
+    GL.glActiveTexture(GL.GL_TEXTURE0)
+
+
+# What each program was last told its uniforms are, and how many texture units the last one read.
+_TOLD: dict[int, dict[str, tuple[str, tuple]]] = {}
+_bound = 0
+
+
+def _unbind(first: int) -> None:
+    """Takes the textures read last off the units from `first` on, as a program may not draw into
+    one a unit it reads still holds."""
+    for unit in range(first, _bound):
+        GL.glActiveTexture(GL.GL_TEXTURE0 + unit)
+        GL.glBindTexture(GL.GL_TEXTURE_2D, 0)
 
 
 # Where each program's uniforms are, by program and name, found once: a program's uniforms stay
@@ -229,6 +254,29 @@ def _begun(vertex: str, fragment: str) -> tuple[int, list[int]]:
         shaders.append(shader)
     GL.glLinkProgram(program)
     return program, shaders
+
+
+# Whether the state imgui draws with is being kept already (gl_state_kept).
+_keeping = False
+
+
+@contextmanager
+def gl_state_kept() -> Iterator[None]:
+    """Puts the GL state imgui draws with back once what is inside has drawn; inside another, it
+    leaves that to the outer one, so many passes in a row ask for and put back the state once."""
+    global _bound, _keeping
+    if _keeping:
+        yield
+        return
+    saved = saved_gl_state()
+    _keeping = True
+    try:
+        yield
+    finally:
+        _keeping = False
+        _unbind(1)
+        _bound = 0
+        restore_gl_state(saved)
 
 
 def saved_gl_state() -> tuple:

@@ -53,10 +53,9 @@ from railroads.ui.pixel.gl_util import (
     copy_moved,
     cut_to,
     gl_program,
+    gl_state_kept,
     let_go,
     new_texture,
-    restore_gl_state,
-    saved_gl_state,
     use,
 )
 from railroads.ui.pixel.ground_glsl import (
@@ -239,15 +238,26 @@ class _MovedPicture:
         changed since; `draw` draws into the part it is given of the target, or all of it, the art
         pixels of a view."""
         before, self._shown = self._shown, (view, screen, look)
-        if before == self._shown:
-            return self._target.texture
+        if before != self._shown:
+            with gl_state_kept():
+                self._draw(before, view, screen, look, draw)
+        return self._target.texture
+
+    def _draw(
+        self,
+        before: tuple[View, Screen, tuple] | None,
+        view: View,
+        screen: Screen,
+        look: tuple,
+        draw: _Draw,
+    ) -> None:
         strips = None
         if before is not None and before[2] == look:
             strips = coming_into_view(before[1], screen)
         if before is None or strips is None:
             self._target.fit(screen.width, screen.height)
             draw(self._target, _widened(view), None, None)
-            return self._target.texture
+            return
         x, y = (int(now - at) for now, at in zip(screen.origin, before[1].origin, strict=True))
         [spare] = self._spare
         spare.fit(screen.width, screen.height)
@@ -256,7 +266,6 @@ class _MovedPicture:
         for number, strip in enumerate(strips):
             if strip is not None:
                 draw(self._target, view_under(strip, screen), strip, number)
-        return self._target.texture
 
 
 # Draws the art pixels of a view into a target, or only into a region of it: the strip beside what
@@ -294,6 +303,11 @@ class GroundShader:
     ) -> None:
         self._programs = programs
         self._projection = projection
+        (a, b), (c, d) = np.linalg.inv(projection.matrix).tolist()
+        self._plane: dict[str, tuple[str, tuple]] = {
+            "to_plane": ("m2", (a, c, b, d)),
+            "projection_origin": ("2f", tuple(map(float, projection.origin))),
+        }
         self._shape = shape
         self._light_shape = light.shape[:2]
         self._heights = heights
@@ -809,11 +823,7 @@ class GroundShader:
         )
 
     def _plane_uniforms(self) -> dict[str, tuple[str, tuple]]:
-        (a, b), (c, d) = np.linalg.inv(self._projection.matrix)
-        return {
-            "to_plane": ("m2", (a, c, b, d)),
-            "projection_origin": ("2f", tuple(map(float, self._projection.origin))),
-        }
+        return self._plane
 
     def _ground_uniforms(self, view: View) -> dict[str, tuple[str, tuple]]:
         (m00, m01), (m10, m11) = self._projection.matrix
@@ -842,8 +852,7 @@ class GroundShader:
         """Draws `program` over the whole of `target`, or only `region` of it, reading `inputs`
         from texture units 0 on: in place of what is there, or `over` it, what it draws being
         multiplied by its alpha."""
-        saved = saved_gl_state()
-        try:
+        with gl_state_kept():
             GL.glBindFramebuffer(GL.GL_FRAMEBUFFER, target.framebuffer)
             GL.glViewport(0, 0, *target.size)
             if over:
@@ -855,10 +864,8 @@ class GroundShader:
             use(program, uniforms, inputs)
             GL.glBindVertexArray(self._vao)
             GL.glDrawArrays(GL.GL_TRIANGLE_STRIP, 0, 4)
-        finally:
             if over:
                 GL.glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
-            restore_gl_state(saved)
 
 
 def _near(

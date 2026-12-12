@@ -51,10 +51,9 @@ from railroads.ui.pixel.gl_util import (
     cut_to,
     free_textures,
     gl_program,
+    gl_state_kept,
     let_go,
     new_texture,
-    restore_gl_state,
-    saved_gl_state,
     use,
 )
 from railroads.ui.pixel.ground_glsl import VERTEX, glsl_number
@@ -675,6 +674,7 @@ class StandShader:
         except Exception:  # noqa: BLE001 - any GL failure means the CPU draws what stands
             return None
 
+    @gl_state_kept()
     def stand(
         self,
         chunk: tuple[int, int],
@@ -976,14 +976,11 @@ class StandShader:
         return ChunkTexture(texture)
 
     def _clear(self, target: RenderTarget) -> None:
-        saved = saved_gl_state()
-        try:
+        with gl_state_kept():
             GL.glBindFramebuffer(GL.GL_FRAMEBUFFER, target.framebuffer)
             GL.glDisable(GL.GL_SCISSOR_TEST)
             GL.glClearColor(0.0, 0.0, 0.0, 0.0)
             GL.glClear(GL_COLOR_BUFFER_BIT)
-        finally:
-            restore_gl_state(saved)
 
     def _draw(
         self,
@@ -1003,8 +1000,7 @@ class StandShader:
         (equation, source and destination factors) or over what is there; with `region` only
         into those of its pixels. Then draws `more` of the geometry the same way, each run's
         first vertex and count with another texture in place of the first of `inputs`."""
-        saved = saved_gl_state()
-        try:
+        with gl_state_kept():
             GL.glBindFramebuffer(GL.GL_FRAMEBUFFER, target.framebuffer)
             GL.glViewport(*viewport)
             cut_to(region)
@@ -1025,10 +1021,8 @@ class StandShader:
                 for start, count, texture in more:
                     GL.glBindTexture(GL.GL_TEXTURE_2D, texture)
                     GL.glDrawArrays(GL_TRIANGLES, start, count)
-        finally:
             GL.glBlendEquation(GL_FUNC_ADD)
             GL.glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
-            restore_gl_state(saved)
 
 
 @dataclass(frozen=True)

@@ -21,10 +21,9 @@ from railroads.ui.pixel.gl_util import (
     HEADER,
     RenderTarget,
     gl_program,
+    gl_state_kept,
     let_go,
     new_texture,
-    restore_gl_state,
-    saved_gl_state,
     use,
 )
 from railroads.ui.pixel.ground_glsl import HEX, glsl_number
@@ -444,8 +443,7 @@ class FarShader:
             lx, ly = np.array(light) / np.hypot(*light)
             nearest = min(self._relief, key=lambda width: abs(width - ppc / density))
             standing, apart, strong = self._relief[nearest]
-            saved = saved_gl_state()
-            try:
+            with gl_state_kept():
                 GL.glBindFramebuffer(GL.GL_FRAMEBUFFER, self._target.framebuffer)
                 GL.glViewport(0, 0, *size)
                 GL.glDisable(GL.GL_SCISSOR_TEST)
@@ -469,8 +467,6 @@ class FarShader:
                 )
                 GL.glBindVertexArray(self._whole)
                 GL.glDrawArrays(GL.GL_TRIANGLE_STRIP, 0, 4)
-            finally:
-                restore_gl_state(saved)
             self._drawn = key
         return self._target.texture
 
