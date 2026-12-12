@@ -434,7 +434,8 @@ def _rack(s: Scene) -> None:
         for z in (*RACK_LEVELS, RACK_LEVELS[1] + 1.9):
             s.box((u - 0.16, u + 0.16), (v0, v1), (z - 0.4, z), STEEL_BLUE)
     metals = (
-        (SILVER, 0.34), (AMBER_PIPE, 0.30), (LAGGED, 0.42), (BLACK, 0.34), (SILVER, 0.28), (AMBER_PIPE, 0.24),
+        (SILVER, 0.34), (AMBER_PIPE, 0.30), (LAGGED, 0.42),
+        (BLACK, 0.34), (SILVER, 0.28), (AMBER_PIPE, 0.24),
     )  # fmt: skip
     for deck, z in enumerate(RACK_LEVELS):
         v = v1 - 0.45
@@ -476,8 +477,8 @@ def _rack(s: Scene) -> None:
 
 
 def _links(s: Scene) -> None:
-    """The pipes from the columns, the furnaces and the cracker down into the rack and from it to the
-    tanks."""
+    """The pipes from the columns, the furnaces and the cracker down into the rack, and from it to
+    the tanks."""
     z = RACK_LEVELS[1] + 0.6
     for spots, r, metal in (
         (
