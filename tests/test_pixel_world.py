@@ -1,7 +1,7 @@
 import json
 import math
 import pickle
-from dataclasses import replace
+from dataclasses import fields, replace
 
 import numpy as np
 import pytest
@@ -45,6 +45,7 @@ from railroads.ui.pixel.ground_palette import (
     ASPHALT_HALF,
     CLEARING_DEPTH,
     CLEARING_DROP,
+    EDGE_WANDERS,
     GROVE_FLOOR,
     IN_THE_WOODS,
     MILL_CLEARING,
@@ -228,9 +229,52 @@ def test_the_trees_of_a_chunks_woods_stand_where_woods_cover_the_ground_among_ev
 
     trees = np.array(sorted(woods_of(world, (0, 0))))
     assert len(trees) > 100
-    assert world.ground.woods_at(trees[:, 0], trees[:, 1]).all()
+    assert world.ground.woods_at(*np.floor(trees[:, :2]).T).all()
     assert np.isin(trees[:, 2], [i for kind in TREE_KINDS for i in sheet.variants(kind)]).all()
     assert (np.diff(scenery.depth) >= 0).all()
+
+
+def test_what_stands_in_a_chunk_is_the_same_worked_out_in_steps_or_at_once(
+    sheet: SpriteSheet,
+) -> None:
+    at_once = make_world(sheet).scenery_in(0, 0)
+    world = make_world(sheet)
+
+    steps = 1
+    while not world.scenery_ready((0, 0), 0.0):
+        steps += 1
+
+    stepped = world.scenery_in(0, 0)
+    assert steps > 3
+    for field in fields(at_once):
+        np.testing.assert_array_equal(getattr(stepped, field.name), getattr(at_once, field.name))
+
+
+def test_a_chunk_begun_in_steps_is_finished_once_it_is_needed(sheet: SpriteSheet) -> None:
+    at_once = make_world(sheet).scenery_in(0, 0)
+    world = make_world(sheet)
+    begun = world.scenery_ready((0, 0), 0.0)
+
+    finished = world.scenery_in(0, 0)
+
+    assert not begun
+    assert standing_in(finished) == standing_in(at_once)
+
+
+def test_what_stands_in_a_chunk_begun_before_a_building_came_up_is_begun_again(
+    sheet: SpriteSheet,
+) -> None:
+    world = make_world(sheet)
+    cell = (2, 9)
+    world.scenery_ready((1, 0), 0.0)
+
+    world.constructions.build(Building(cell, BuildingKind.FACTORY))
+    world.buildings_changed({cell})
+    while not world.scenery_ready((1, 0), 0.0):
+        pass
+
+    anew = PixelWorld(world.tile_map, world.constructions, sheet, *PLAIN_LOOKS[HexGrid])
+    assert standing_in(world.scenery_in(1, 0)) == standing_in(anew.scenery_in(1, 0))
 
 
 def test_chunks_beside_each_other_stand_the_same_trees_where_they_meet(sheet: SpriteSheet) -> None:
@@ -333,8 +377,23 @@ def test_a_chunk_over_ground_leaves_the_floor_of_its_woods_to_the_graphics_card_
     iy, ix = np.mgrid[0:CHUNK, 0:CHUNK]
     woods = world.ground.woods_at(chunk[0] * CHUNK + ix, chunk[1] * CHUNK + iy)
     between = forest & woods & (bare[..., 3] == 0)
-    assert between.sum() > 100
+    assert between.sum() > 30
     assert (wooded[between][:, 3] > 100).mean() > 0.9
+
+
+def test_the_crowns_of_the_woods_stand_close_and_leave_little_of_their_floor_showing(
+    sheet: SpriteSheet,
+) -> None:
+    world = make_world(sheet, houses=0)
+    _, forest, _ = woods_and_meadow(world)
+    px, py = world.projection.to_pixels(*world.tile_map.grid.center(3, 9))
+    chunk = (int(px) // CHUNK, int(py) // CHUNK)
+    iy, ix = np.mgrid[0:CHUNK, 0:CHUNK]
+    woods = forest & world.ground.woods_at(chunk[0] * CHUNK + ix, chunk[1] * CHUNK + iy)
+
+    standing = world.render(*chunk, over_ground=True, surfaces=False)
+
+    assert (standing[woods][:, 3] > 0).mean() > 0.9
 
 
 def test_a_chunk_over_ground_leaves_the_floors_of_its_groves_to_the_graphics_card_when_asked(
@@ -1351,9 +1410,9 @@ def woods_sampled_at_every_pixel(
         sr, sc = np.clip(sr, 0, grid.rows - 1), np.clip(sc, 0, grid.cols - 1)
         share += world.ground._woods[sr, sc]
     share /= len(AROUND)
-    edge = noise(x, y, 0.55, 61) * 0.55 + noise(x, y, 0.16, 62) * 0.3
+    edge = sum(deep * (noise(x, y, size, seed) - 0.5) for size, deep, seed in EDGE_WANDERS)
     land = world.tile_map.terrain[r, c] == Terrain.LAND
-    return land & (share + (edge - 0.42) * 0.9 > 0.5)
+    return land & np.where((share > 0) & (share < 1), share + edge > 0.5, share >= 1)
 
 
 @pytest.mark.parametrize("grid_type", [HexGrid, SquareGrid], ids=["hex", "square"])

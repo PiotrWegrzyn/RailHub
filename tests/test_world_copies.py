@@ -131,3 +131,29 @@ def test_a_copy_leaves_out_what_belongs_to_a_world_it_no_longer_has() -> None:
     assert painted is None
     assert update_message(world, seen) is not None
     assert np.array_equal(copy.paint(2, (*plains, 2, False, False)), world.render(*plains, 2))
+
+
+def test_a_world_with_a_chunk_half_worked_out_can_be_copied() -> None:
+    world, _, plains = world_over_mountains()
+    begun = world.scenery_ready(plains, 0.0)
+
+    copy = copied(world)
+
+    assert not begun
+    assert copy.world is not None
+    np.testing.assert_array_equal(
+        copy.world.scenery_in(*plains).sprite, world.scenery_in(*plains).sprite
+    )
+
+
+def test_a_copy_levels_the_ground_among_hills_as_its_world_does() -> None:
+    world, _, _ = world_over_mountains()
+    copy, seen, before = copied(world), Seen.now(world), world.elevation.hills
+    world.constructions.build(Building((10, 11), BuildingKind.HOUSE))
+    world.buildings_changed([(10, 11)])
+
+    copy.update(1, update_message(world, seen))
+
+    assert copy.world is not None
+    assert not np.array_equal(world.elevation.hills, before)
+    np.testing.assert_array_equal(copy.world.elevation.hills, world.elevation.hills)
