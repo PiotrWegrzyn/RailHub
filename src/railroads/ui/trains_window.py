@@ -888,7 +888,7 @@ class TrainsWindow:
                 good, held, size = gathering[index][0]
                 tooltip = gathering_tip(gathering[index])
                 car_chip(f"pulled{index}", good, held, tooltip, size, gathering=True)
-                caption_under(f"{tonnes_text(car.tonnes)} t")
+                caption_under(f"of {size:,.0f}")
                 _lock_over(True)
                 continue
             if car.dining:
@@ -1181,8 +1181,9 @@ class TrainsWindow:
             elif isinstance(cargo, Mix):
                 tooltip = (
                     f"G{generation} car of {cargo.value}: takes whichever pays best at the next"
-                    " stop, or with its lock shut one the station can fill it with - click a good"
-                    f" to take it off\nWeighs up to {tonnes_text(tonnes)} t full"
+                    " stop, or with its lock shut the one that fills it and the station is"
+                    " fullest of, the best paid if it is full of several - click a good to take"
+                    f" it off\nWeighs up to {tonnes_text(tonnes)} t full"
                 )
             else:
                 size = railway.car_capacity(cargo, train.engine, asked=asked)
