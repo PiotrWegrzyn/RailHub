@@ -11,7 +11,7 @@ from railroads.sim.constructions import (
     Track,
     TrackWidth,
 )
-from railroads.sim.finance import TRACK_PRICE
+from railroads.sim.finance import TRACK_PRICE, TRACK_WIDTH_FACTORS, WIRES_PRICE
 from railroads.sim.grids import Cell, Grid, HexGrid, SquareGrid
 from railroads.sim.growth import Growth
 from railroads.sim.ladders import GrowthRule
@@ -28,6 +28,8 @@ from railroads.sim.tilemap import Relief, Terrain, TileMap
 from railroads.sim.track_rules import TrackBed
 
 NO_TRADE = GrowthRule(trades=False)
+DOUBLE = TRACK_WIDTH_FACTORS[TrackWidth.DOUBLE]
+QUADRUPLE = TRACK_WIDTH_FACTORS[TrackWidth.QUADRUPLE]
 
 
 def make_map(
@@ -371,11 +373,11 @@ def test_track_crossing_a_line_crosses_it_in_one_cell() -> None:
 @pytest.mark.parametrize(
     ("width", "electric", "per_cell"),
     [
-        (TrackWidth.SINGLE, False, 600),
-        (TrackWidth.DOUBLE, False, 1800),
-        (TrackWidth.SINGLE, True, 1100),
-        (TrackWidth.DOUBLE, True, 3300),
-        (TrackWidth.QUADRUPLE, False, 3000),
+        (TrackWidth.SINGLE, False, TRACK_PRICE),
+        (TrackWidth.DOUBLE, False, DOUBLE * TRACK_PRICE),
+        (TrackWidth.SINGLE, True, TRACK_PRICE + WIRES_PRICE),
+        (TrackWidth.DOUBLE, True, DOUBLE * (TRACK_PRICE + WIRES_PRICE)),
+        (TrackWidth.QUADRUPLE, False, QUADRUPLE * TRACK_PRICE),
     ],
 )
 def test_double_and_electric_track_cost_more_a_cell(
@@ -402,10 +404,10 @@ def test_electric_track_is_electrified_once_laid() -> None:
 @pytest.mark.parametrize(
     ("width", "electric", "per_cell"),
     [
-        (TrackWidth.DOUBLE, False, 1200),
-        (TrackWidth.SINGLE, True, 500),
-        (TrackWidth.DOUBLE, True, 2700),
-        (TrackWidth.QUADRUPLE, False, 2400),
+        (TrackWidth.DOUBLE, False, (DOUBLE - 1) * TRACK_PRICE),
+        (TrackWidth.SINGLE, True, WIRES_PRICE),
+        (TrackWidth.DOUBLE, True, DOUBLE * (TRACK_PRICE + WIRES_PRICE) - TRACK_PRICE),
+        (TrackWidth.QUADRUPLE, False, (QUADRUPLE - 1) * TRACK_PRICE),
     ],
 )
 def test_laying_along_a_line_widens_or_electrifies_it_without_new_track(
