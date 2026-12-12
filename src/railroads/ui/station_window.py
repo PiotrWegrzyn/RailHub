@@ -1,8 +1,9 @@
 """The station window, opened by clicking a station: a full-screen kit window (railroads.ui.kit)
-titled with the station's name and level. On its left what it holds now, each good as its icon
-with how much and, in square brackets, the most it can hold; then side by side what the buildings
-it hands out to still take and what came to it, each as its icon with this month's amount, the
-average over the last three months beside it and the most there could be above them. On its right
+titled with the station's name and level. On its left its goods on two tabs: at a glance, side by
+side each good it holds or gathers, with how much of it there is now and how much came last month,
+and each need of the buildings it hands out to, with how much of it they still want this month and
+wanted last, as cards (railroads.ui.station_stock); and in full, each good's way through the
+station (railroads.ui.station_traffic). On its right
 its town, its reach and how many of the era's cars of each good it holds, the trains calling there,
 the kinds of buildings it hands goods out to and its facilities, with the buttons raising its
 level, adding storage and moving it always in view at their foot."""
@@ -14,6 +15,7 @@ from imgui_bundle import icons_fontawesome_4 as fa
 from imgui_bundle import imgui
 
 from railroads.sim.clock import QUARTER
+from railroads.sim.demand import StationDemand
 from railroads.sim.facilities import (
     BY_SHED,
     DELIVERED_SHARE,
@@ -33,7 +35,7 @@ from railroads.sim.finance import STATION_PRICE
 from railroads.sim.goods import Good
 from railroads.sim.grids import Cell
 from railroads.sim.railway import MAX_LEVEL, PLATFORM_REACH, REACH_LEVEL, Railway
-from railroads.sim.station_goods import LEVEL_CARS, STORAGE_CARS, STORAGE_STEP
+from railroads.sim.station_goods import LEVEL_CARS, STORAGE_CARS, STORAGE_STEP, StationGoods
 from railroads.sim.station_trade import StationPreview
 from railroads.sim.trains import amount_of
 from railroads.ui import kit
@@ -43,17 +45,14 @@ from railroads.ui.ornate import hover_card, keep_in_front
 from railroads.ui.palette import BRONZE, CHERRY, HAIRLINE, MADE_FILL, MET_FILL
 from railroads.ui.station_preview import preview_lines
 from railroads.ui.station_stock import (
-    STOCK_FILL,
     demand_flows,
     demand_tip,
     draw_flows,
-    stock_flows,
-    stock_full,
-    stock_tip,
     supply_flows,
     supply_tip,
     with_travellers,
 )
+from railroads.ui.station_traffic import draw_traffic
 from railroads.ui.theme import (
     BRASS,
     colored,
@@ -213,15 +212,29 @@ class StationWindow:
         imgui.spacing()
 
     def _draw_goods(self, railway: Railway, station: Cell) -> None:
-        """What the station holds now, then side by side what the buildings it hands out to still
-        take and what came to it, this month and on average over the last QUARTER months."""
-        goods = railway.station_goods(station)
-        demand = railway.station_demand(station)
-        kit.section("Stockpile", STOCK_HELP)
-        draw_flows(stock_flows(goods), STOCK_FILL, stock_tip, "nothing held", stock_full)
-        imgui.spacing()
-        imgui.spacing()
+        """The station's goods on two tabs: at a glance, and each good's way through it."""
+        goods, demand = railway.station_goods(station), railway.station_demand(station)
         made = with_travellers(self._made_around(railway, station), demand)
+        if not imgui.begin_tab_bar("goods tabs"):
+            return
+        if imgui.begin_tab_item("Overview")[0]:
+            imgui.begin_child("##overview")
+            imgui.spacing()
+            self._draw_overview(goods, demand, made)
+            imgui.end_child()
+            imgui.end_tab_item()
+        if imgui.begin_tab_item("Advanced")[0]:
+            imgui.spacing()
+            draw_traffic(goods, demand, made)
+            imgui.end_tab_item()
+        imgui.end_tab_bar()
+
+    @staticmethod
+    def _draw_overview(
+        goods: StationGoods, demand: StationDemand, made: dict[Good, tuple[float, float]]
+    ) -> None:
+        """Side by side what the station holds and what comes to it, and what the buildings it
+        hands out to still take, this month and on average over the last QUARTER months."""
         imgui.push_style_var(imgui.StyleVar_.cell_padding, (FLOWS_GAP / 2, 0.0))
         shown = imgui.begin_table("flows", 2, imgui.TableFlags_.sizing_stretch_same.value)
         imgui.pop_style_var()
@@ -229,21 +242,11 @@ class StationWindow:
             return
         imgui.table_next_row()
         imgui.table_set_column_index(0)
-        kit.section("Demand", DEMAND_HELP)
-        draw_flows(
-            demand_flows(goods, demand),
-            MET_FILL,
-            demand_tip,
-            "nothing wanted",
-        )
-        imgui.table_set_column_index(1)
         kit.section("Supply", SUPPLY_HELP)
-        draw_flows(
-            supply_flows(goods, made),
-            MADE_FILL,
-            supply_tip,
-            "nothing made around",
-        )
+        draw_flows(supply_flows(goods, made), MADE_FILL, supply_tip, "nothing held or made around")
+        imgui.table_set_column_index(1)
+        kit.section("Demand", DEMAND_HELP)
+        draw_flows(demand_flows(goods, demand), MET_FILL, demand_tip, "nothing wanted")
         imgui.end_table()
         low, high = imgui.get_item_rect_min(), imgui.get_item_rect_max()
         middle = (low.x + high.x) / 2
@@ -361,10 +364,9 @@ def _draw_trains(railway: Railway, station: Cell, show_trains: Callable[[Cell], 
     imgui.spacing()
 
 
-# The room between demand and supply, and the line parting them.
+# The room between supply and demand, and the line parting them.
 FLOWS_GAP = 36.0
 DIVIDER = (*BRONZE[:3], 0.7)
-STOCK_HELP = "Big: held now\nBronze: the most it can hold\nBy the wagon: full cars of it"
 DEMAND_HELP = (
     "Numbers: still wanted. Colour: met\n"
     "Left: this month. Right: last month\n"
@@ -372,8 +374,8 @@ DEMAND_HELP = (
     "Rest the cursor on a card to see which number is which"
 )
 SUPPLY_HELP = (
-    "Left: at the station now, full at all it can hold\n"
-    "Right: came last month, full at the most that could\n"
+    "Under the warehouse: at the station now, full at all it can hold\n"
+    "Under the works: came last month, full at the most that could\n"
     f"Triangles: on average over the last {QUARTER} months\n"
     "Rest the cursor on a card to see which number is which"
 )

@@ -7,7 +7,7 @@ from railroads.sim.goods import TRAVELLERS, Good
 from railroads.sim.station_goods import StationGoods
 from railroads.sim.trains import Stop
 from railroads.sim.yearly import makes_of
-from railroads.ui.station_offers import goods_to_load
+from railroads.ui.station_offers import Offer, goods_to_load, only_goes_back
 
 
 def test_a_station_supplies_what_buildings_in_its_reach_make() -> None:
@@ -97,3 +97,18 @@ def test_what_waits_to_be_loaded_counts_all_the_station_holds_and_falls_as_a_tra
     assert [(o.good, o.waiting) for o in before] == [(Good.WHEAT, 100.0)]
     assert sum(o.waiting for o in after) == pytest.approx(100.0 - train.cars[0].load)
     assert train.cars[0].load > 0
+
+
+@pytest.mark.parametrize(
+    ("elsewhere", "gathered", "back"), [(0.0, 0.0, True), (20.0, 0.0, False), (0.0, 5.0, False)]
+)
+def test_a_station_only_gives_back_goods_that_all_came_from_where_the_train_goes_next(
+    elsewhere: float, gathered: float, back: bool
+) -> None:
+    goods = StationGoods()
+    goods.bring(Good.CHICKENS, {(6, 3): 55.0, (6, 27): elsewhere})
+    offer = Offer(Good.CHICKENS, goods.held(Good.CHICKENS), gathered)
+
+    returned = only_goes_back(goods, offer, (6, 3))
+
+    assert returned == back

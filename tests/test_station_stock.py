@@ -1,13 +1,15 @@
 import pytest
 from imgui_bundle import imgui  # noqa: TID251
-from screens import gui_context
+from screens import FakeTexture, gui_context
 
 from railroads.sim.demand import StationDemand
 from railroads.sim.goods import Good, Need
 from railroads.sim.station_goods import StationGoods
-from railroads.ui import station_stock
+from railroads.ui import glyphs, station_stock
 from railroads.ui.palette import MADE_FILL
 from railroads.ui.station_stock import (
+    CARD_HEIGHT,
+    LEAST_FILL,
     OTHERS,
     Flow,
     GoodsFilter,
@@ -16,9 +18,9 @@ from railroads.ui.station_stock import (
     category_of,
     demand_flows,
     draw_flow,
+    fill_height,
     full_cars,
     short_amount,
-    stock_flows,
     supply_flows,
 )
 
@@ -67,12 +69,13 @@ def test_amounts_are_written_short_enough_for_a_card() -> None:
     assert written == ["12k", "1.2k", "1k", "12", "0.5"]
 
 
-def test_what_a_station_holds_comes_the_most_first() -> None:
-    goods = StationGoods(stockpile={Good.COAL: 10.0, Good.WHEAT: 40.0})
+def test_supply_shows_what_trains_brought_though_nothing_around_makes_it() -> None:
+    goods = StationGoods(stockpile={Good.COAL: 10.0})
+    goods.bring(Good.WHEAT, {(1, 1): 40.0})
 
-    held = [flow.key for flow in stock_flows(goods)]
+    supply = [(flow.key, flow.amount, flow.most) for flow in supply_flows(goods, {})]
 
-    assert held == [Good.WHEAT, Good.COAL]
+    assert supply == [(Good.WHEAT, 40.0, 0.0), (Good.COAL, 10.0, 0.0)]
 
 
 def test_supply_shows_all_the_station_holds_with_last_months_the_average_and_the_most() -> None:
@@ -84,6 +87,14 @@ def test_supply_shows_all_the_station_holds_with_last_months_the_average_and_the
     coal = supply_flows(goods, {Good.COAL: (60.0, 100.0)})[0]
 
     assert (coal.amount, coal.last, coal.average, coal.most) == (85.0, 60.0, 30.0, 100.0)
+
+
+def test_a_little_still_shows_in_a_bar_and_nothing_leaves_it_empty() -> None:
+    nothing, little, half = (fill_height(share) for share in (0.0, 0.01, 0.5))
+
+    assert nothing == 0.0
+    assert little == LEAST_FILL
+    assert half == CARD_HEIGHT / 2
 
 
 def test_demand_fills_by_what_was_met_of_the_most_wanted() -> None:
@@ -107,13 +118,13 @@ def test_a_need_not_counted_yet_shows_nothing_met() -> None:
 
 
 def test_only_the_train_brings_a_good_the_station_neither_holds_nor_gathers() -> None:
-    apples = Flow(Good.APPLES, 0.0, 0.0, last=0.0, by_train=34.0)
-    made_here = Flow(Good.APPLES, 0.0, 12.0, last=0.0, by_train=34.0)
-    not_brought = Flow(Good.APPLES, 0.0, 0.0, last=0.0)
+    apples = Flow(Good.APPLES, 0.0, 0.0, by_train=34.0)
+    made_here = Flow(Good.APPLES, 0.0, 12.0, by_train=34.0)
+    not_brought = Flow(Good.APPLES, 0.0, 0.0)
 
-    alone = [flow.only_by_train for flow in (apples, made_here, not_brought)]
+    shown = [(flow.only_by_train, flow.tagged) for flow in (apples, made_here, not_brought)]
 
-    assert alone == [True, False, False]
+    assert shown == [(True, False), (False, True), (False, False)]
 
 
 def test_a_card_unfolds_once_the_cursor_stayed_on_it_and_folds_as_it_leaves() -> None:
@@ -140,6 +151,7 @@ def test_a_break_makes_the_cursors_rest_start_over() -> None:
 
 def test_an_unfolded_card_stands_the_ones_after_it_aside(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(station_stock, "draw_good_icon", lambda *_: None)
+    monkeypatch.setattr(glyphs, "_texture", lambda *_: FakeTexture())
     monkeypatch.setattr(station_stock, "REST_SECONDS", 0.0)
     monkeypatch.setattr(station_stock, "UNFOLD_SECONDS", 0.01)
     coal = Flow(Good.COAL, 40.0, 60.0, 10.0, average=20.0, last=30.0, room=100.0)

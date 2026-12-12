@@ -976,7 +976,7 @@ def test_a_train_whose_way_ahead_is_taken_up_with_no_other_stands_and_says_there
     train = railway.buy()
     assert train is not None
     train.stops = [Stop((6, 3)), Stop((6, 20))]
-    railway.run(0.05)
+    railway.run(4 / CELLS_PER_MONTH)
     for piece in constructions.track_at((6, 12)):
         constructions.remove(piece)
     railway.run(0.01)
@@ -1018,3 +1018,75 @@ def test_what_a_train_loaded_at_one_stop_rides_on_past_the_next_one_with_no_use_
 
     assert railway.station_goods((6, 20)).held(Good.WHEAT) == pytest.approx(30.0)
     assert sum(car.load for car in train.cars) == pytest.approx(20.0)
+
+
+def test_what_came_to_a_station_less_what_left_it_is_what_it_holds_more() -> None:
+    growth, railway = stations_with_houses((6, 20), 3)
+    growth.build(Building((5, 3), BuildingKind.FARM))
+    railway.station_goods((6, 3)).stockpile.update({Good.WHEAT: 60.0, Good.COAL: 40.0})
+    train = railway.buy()
+    assert train is not None
+    train.stops = [Stop((6, 3), [Good.WHEAT, Good.COAL]), Stop((6, 20))]
+    held = {station: dict(railway.station_goods(station).freight()) for station in railway.goods}
+
+    for _ in range(80):
+        railway.run(2 / CELLS_PER_MONTH)
+    growth.trade_goods()
+
+    for station in ((6, 3), (6, 20)):
+        goods = railway.station_goods(station)
+        month = goods.went(1)
+        for good in (Good.WHEAT, Good.COAL):
+            more = goods.held(good) - held.get(station, {}).get(good, 0.0)
+            came = goods.came(1).get(good, 0.0) + month.unloaded.get(good, 0.0)
+            taken = [*month.at_once.items(), *month.handed.items()]
+            left = month.loaded.get(good, 0.0) + sum(n for (_, one), n in taken if one == good)
+            assert more == pytest.approx(came - left)
+    assert railway.station_goods((6, 20)).went(1).unloaded[Good.WHEAT] > 0
+
+
+def test_goods_taken_as_a_train_unloads_count_apart_from_those_taken_of_what_waited() -> None:
+    growth, railway = stations_with_houses((6, 20), 2)
+    growth.station_trade.measure_demand((6, 20))
+    goods = railway.station_goods((6, 20))
+    goods.bring(Good.WHEAT, {(6, 3): 60.0})
+
+    railway.hand_out_now((6, 20), Good.WHEAT, unloaded=1.0)
+
+    taken = 60.0 - goods.brought[Good.WHEAT]
+    assert goods.moved.at_once == {(Need.FOOD, Good.WHEAT): 1.0}
+    assert goods.moved.handed == {(Need.FOOD, Good.WHEAT): pytest.approx(taken - 1.0)}
+
+
+def test_passengers_nobody_here_wanted_count_as_unloaded_but_not_as_taken() -> None:
+    _, railway = joined_stations()
+    railway.station_goods((6, 3)).stockpile[Good.PASSENGERS] = 30.0
+    railway.station_demand((6, 20)).capacity = {Need.PASSENGERS: 20.0}
+    train = railway.buy()
+    assert train is not None
+    train.stops = [Stop((6, 3), [Good.PASSENGERS]), Stop((6, 20))]
+
+    railway.run(0.01)
+    railway.run(80 / CELLS_PER_MONTH)
+
+    moved = railway.station_goods((6, 20)).moved
+    boarded = railway.station_goods((6, 3)).moved.loaded[Good.PASSENGERS]
+    assert moved.unloaded == {Good.PASSENGERS: pytest.approx(boarded)}
+    assert moved.at_once == {(Need.PASSENGERS, Good.PASSENGERS): pytest.approx(20.0)}
+
+
+def test_a_car_taken_off_a_train_at_its_stop_takes_back_what_it_had_loaded_there() -> None:
+    _, railway = joined_stations()
+    railway.station_goods((6, 3)).stockpile[Good.WHEAT] = 50.0
+    train = railway.buy()
+    assert train is not None
+    train.stops = [Stop((6, 3), [Good.WHEAT], waits=[True]), Stop((6, 20))]
+    railway.run(0.001)
+    loaded = railway.station_goods((6, 3)).moved.loaded[Good.WHEAT]
+
+    train.stops[0].remove_car(0)
+    train.cars_changed(0)
+    railway.run(0.001)
+
+    assert loaded > 0
+    assert railway.station_goods((6, 3)).moved.loaded[Good.WHEAT] == pytest.approx(0.0)

@@ -133,7 +133,7 @@ TRAIN_NAMES = {
 # How many engines of each line the player is shown first, the newest on each kind of track.
 NEWEST_SHOWN = 2
 # How far a train runs in a month, in cells, on flat ground.
-CELLS_PER_MONTH = 48.0
+CELLS_PER_MONTH = 24.0
 MAX_LEVEL = 1 + len(LEVEL_PRICES)
 # From this level up, each level lets a station have one more platform beside it, with its own way
 # through, so lines come in from more sides.
@@ -805,10 +805,11 @@ class Railway:
         passengers, the usual for anything else."""
         return ENGINES[train.engine].fare if good == Good.PASSENGERS else 1.0
 
-    def hand_out_now(self, station: Cell, good: Good) -> None:
-        """Lets the buildings around a station take a good that has just reached it."""
+    def hand_out_now(self, station: Cell, good: Good, unloaded: float = 0.0) -> None:
+        """Lets the buildings around a station take a good that has just reached it, `unloaded` of
+        it from a train."""
         if self.station_trade is not None:
-            self.station_trade.hand_out_now(station, good)
+            self.station_trade.hand_out_now(station, good, unloaded)
 
     def pay_for(self, station: Cell, need: Need, good: Good, amount: float) -> None:
         """Pays the freight for cargo the buildings around a station took (earn_freight) and uses
