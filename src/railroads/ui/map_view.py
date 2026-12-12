@@ -84,6 +84,7 @@ from railroads.ui.ornate import keep_in_front
 from railroads.ui.palette import WALNUT
 from railroads.ui.pixel.dots_shader import DotShader, dot_vertices, icon_looks
 from railroads.ui.pixel.engine_pictures import EnginePictures
+from railroads.ui.pixel.far_relief import FarRelief, far_relief
 from railroads.ui.pixel.far_shader import FarShader, cell_kinds
 from railroads.ui.pixel.ground_shader import GroundShader, TintLayer
 from railroads.ui.pixel.layer import PixelLayer
@@ -230,9 +231,11 @@ class MapView:
         # The shader drawing the building dots zoomed out, once tried.
         self._dots: DotShader | None = None
         self._dots_tried = False
-        # The shader drawing the zoomed-out ground as a board of cells, once tried.
+        # The shader drawing the zoomed-out ground as a board of cells, once tried, and the hills
+        # and mountains standing on it.
         self._far: FarShader | None = None
         self._far_tried = False
+        self._far_relief: list[FarRelief] | None = None
         self.hovered: Cell | None = None
         # The art pixel last looked up under the mouse and the ground point showing there, as the
         # mouse often rests while frames go on.
@@ -1314,14 +1317,16 @@ class MapView:
         """Builds what the map needs before its first frame, in a window of `size` screen pixels
         with `density` device pixels to each, so that work can run while a game loads: the
         ground picture with and without grid lines and its softened copy for the trains window,
-        the pixel world, the trains' sprites and, with `chunks`, the chunks the first frame
-        shows. Nothing here touches the graphics card."""
+        the hills and mountains of the zoomed-out board, the pixel world, the trains' sprites and,
+        with `chunks`, the chunks the first frame shows. Nothing here touches the graphics card."""
         finish(self.prepare_steps(size, density, chunks))
 
     def prepare_steps(self, size: Vec2, density: int, chunks: bool = True) -> Steps[None]:
         """prepare a part at a time, for a page to go on drawing frames between them."""
         if self._spots_kept is None:
             self._spots_kept = BuildingSpots.of(self.constructions)
+        yield
+        self._far_relief = far_relief(self.tile_map)
         yield
         plain = self._plain_picture()
         yield
@@ -1481,7 +1486,9 @@ class MapView:
         if not self._far_tried:
             self._far_tried = True
             if hello_imgui.is_using_hello_imgui():
-                self._far = FarShader.make()
+                if self._far_relief is None:
+                    self._far_relief = far_relief(self.tile_map)
+                self._far = FarShader.make(self._far_relief)
         return self._far
 
     def _dot_shader(self) -> DotShader | None:
