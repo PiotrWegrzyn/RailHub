@@ -98,6 +98,7 @@ from railroads.ui.pixel.art.crafts import (
     sausage_maker,
 )
 from railroads.ui.pixel.art.crops import CROP_SPRITES
+from railroads.ui.pixel.art.deco_towers import city_hall, radiator_building
 from railroads.ui.pixel.art.drylands import DRY_LAND
 from railroads.ui.pixel.art.electronics import electronics_plant
 from railroads.ui.pixel.art.estates import coffee_plantation, orchard, rubber_plantation
@@ -132,7 +133,7 @@ from railroads.ui.pixel.art.industry import (
     works,
 )
 from railroads.ui.pixel.art.layouts import HEX_TURN, LAYOUT_TURNS, laid_name
-from railroads.ui.pixel.art.lit_scene import few_colours
+from railroads.ui.pixel.art.lit_scene import Scene, few_colours
 from railroads.ui.pixel.art.luxury_crafts import crystal_glassworks, perfumery, sculptor
 from railroads.ui.pixel.art.luxury_houses import chocolate_factory, fashion_house, piano_factory
 from railroads.ui.pixel.art.machines import machine_works
@@ -187,6 +188,7 @@ from railroads.ui.pixel.art.sericulture import silk_farm
 from railroads.ui.pixel.art.shipyards import shipyard
 from railroads.ui.pixel.art.showpieces import big_clock_maker, mega_clock_maker
 from railroads.ui.pixel.art.silver_and_mint import mint, silver_mine
+from railroads.ui.pixel.art.slim_towers import broad_street, fifth_avenue, park_avenue, rose_hill
 from railroads.ui.pixel.art.small_holdings import beekeeper, incense_grove
 from railroads.ui.pixel.art.soy_and_miso import miso_maker, soy_sauce_brewery
 from railroads.ui.pixel.art.space_and_pear import pear_hq, space_center
@@ -200,6 +202,7 @@ from railroads.ui.pixel.art.textile import textile_mill
 from railroads.ui.pixel.art.theatre import theatre
 from railroads.ui.pixel.art.tofu_and_fish import fish_dryer, tofu_maker
 from railroads.ui.pixel.art.toolmaking import tool_works
+from railroads.ui.pixel.art.tower_parts import tower
 from railroads.ui.pixel.art.town_services import hospital, hotel, tavern
 from railroads.ui.pixel.art.wheat_farm import wheat_farm
 from railroads.ui.pixel.ground_palette import GROWN_FROM_LAND
@@ -245,7 +248,34 @@ LIT_FARMS: dict[str, Callable[[], Sprite]] = {
     "hop_garden": hop_farm,
 }
 REFINERIES = {"refinery", "big_refinery", "mega_refinery"}
-LIT = frozenset({*PORTS, *FISHERIES, *STATIONS, "oil_well", *MIRROR_WORKS, *LIT_FARMS, *REFINERIES})
+# The slender skyscrapers, built as lit models, and every look of a skyscraper: these among the
+# painted ones, after the modern blocks and before the famous towers of glass.
+SLENDER: tuple[Callable[[Scene], None], ...] = (
+    fifth_avenue,
+    park_avenue,
+    rose_hill,
+    broad_street,
+    radiator_building,
+    city_hall,
+)
+BLOCKS = 4
+SKYSCRAPERS: tuple[Callable[[], Sprite], ...] = (
+    *(partial(skyscraper, look) for look in range(BLOCKS)),
+    *(partial(tower, build) for build in SLENDER),
+    *(partial(skyscraper, look) for look in range(BLOCKS, len(TOWERS))),
+)
+LIT = frozenset(
+    {
+        *PORTS,
+        *FISHERIES,
+        *STATIONS,
+        "oil_well",
+        *MIRROR_WORKS,
+        *LIT_FARMS,
+        *REFINERIES,
+        *(f"skyscraper_{BLOCKS + i}" for i in range(len(SLENDER))),
+    }
+)
 LIT_SCALE = 1.0
 
 SPRITES: dict[str, Callable[[], Sprite]] = {
@@ -261,7 +291,7 @@ SPRITES: dict[str, Callable[[], Sprite]] = {
         for i in range(len(TENEMENT_WALLS))
     },
     **{f"flats_{i}": (lambda i=i: flats(FLAT_WALLS[i], i)) for i in range(len(FLAT_WALLS))},
-    **{f"skyscraper_{i}": (lambda i=i: skyscraper(i)) for i in range(len(TOWERS))},
+    **{f"skyscraper_{i}": draw for i, draw in enumerate(SKYSCRAPERS)},
     "factory": factory,
     "big_factory": big_factory,
     "mega_factory": mega_factory,
