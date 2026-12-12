@@ -464,10 +464,14 @@ vec3 taiga_colour(vec2 p) {
     c = mix(c, @TAIGA_LICHEN@, 0.6 * smoothstep(0.6, 0.72, fbm(p, 0.35, 1071)));
     return tone(c, clamp(0.2 * rolls_light(p), -0.3, 0.3));
 }
-// The clay of the badlands at plane point `p`, paler in patches, with dry grass where it holds.
+// The badlands at plane point `p`: gravelly earth, paler in patches, under dry grass, with grey sage
+// and small pans of clay, lit by the low rolling ground.
 vec3 badlands_colour(vec2 p) {
-    vec3 c = mix(@BADLANDS_CLAY@, @BADLANDS_PALE@, smoothstep(0.4, 0.65, fbm(p, 0.9, 1101)));
-    return mix(c, @BADLANDS_GRASS@, 0.8 * smoothstep(0.46, 0.62, fbm(p, 0.6, 1105)));
+    vec3 c = mix(@BADLANDS_EARTH@, @BADLANDS_PALE@, smoothstep(0.4, 0.65, fbm(p, 0.9, 1101)));
+    c = mix(c, @BADLANDS_GRASS@, 0.8 * smoothstep(0.36, 0.6, fbm(p, 0.5, 1105)));
+    c = mix(c, @BADLANDS_SAGE@, 0.45 * smoothstep(0.54, 0.72, fbm(p, 0.32, 1107)));
+    c = mix(c, @BADLANDS_CLAY@, 0.8 * smoothstep(0.73, 0.8, fbm(p, 0.42, 1109)));
+    return tone(c, clamp(0.11 * rolls_light(p), -0.2, 0.2));
 }
 // The colour of the ground FRAGMENT lays itself, by its kind (KINDS), at plane point `p`.
 vec3 laid_colour(int kind, vec2 p, vec4 around) {
@@ -1002,87 +1006,41 @@ vec3 taiga_detail(vec3 rgb, vec2 a, vec2 p) {
     float crust = smoothstep(0.56, 0.62, n2(a, 0.18, 1087) + 0.4 * (lichen - 0.5)) * seen(0.15);
     return mix(rgb, tone(@TAIGA_LICHEN@, 0.35 * (n2(a, 0.05, 1088) - 0.5)), 0.7 * crust);
 }
-// How far into the badlands' buttes plane point `p` lies, below 0 outside them.
-float into_butte(vec2 p) {
-    vec2 q = vec2(0.8 * p.x - 0.6 * p.y, 0.6 * p.x + 0.8 * p.y);
-    return 0.6 * n2(q, 1.7, 1111) + 0.27 * n2(p, 0.55, 1112) + 0.13 * n2(q, 0.16, 1113) - 0.565;
-}
-// How high the buttes rise at plane point `p`, in art pixels: in two steps, each with a level top.
-float butte(vec2 p) {
-    float f = into_butte(p);
-    return @BUTTE@ * (0.55 * smoothstep(0.0, 0.022, f) + 0.45 * smoothstep(0.055, 0.077, f));
-}
-// The badlands up close: low buttes with level tops, their walls in the strata the rain laid bare,
-// lit from the left and casting their shade; cracked clay with stones at their foot, and tussocks
-// of dry grass where it holds.
+// The badlands up close, a dry steppe: gravel where the earth lies bare, tussocks of dry grass, low
+// grey sage, and cracks in the small pans of clay.
 vec3 badlands_detail(vec3 rgb, vec2 a, vec2 p) {
     float edge = frayed(a);
-    float grass = smoothstep(0.46, 0.62, fbm(p, 0.6, 1105) + 0.1 * edge);
-    float flank = 0.0, f = into_butte(p);
-    float t = 10.0 * f;
-    vec2 up = to_plane * vec2(0.0, 1.0);
-    if (f > -0.11 && f < 0.17) {
-        // The ground a pixel shows lies further down the map by as much as it is raised.
-        float z = @BUTTE@;
-        while (z > 0.0 && butte(p + up * z) < z) z -= 0.5;
-        if (z > 0.0) {
-            float low = z, high = min(z + 0.5, @BUTTE@);
-            for (int k = 0; k < 3; k++) {
-                float m = 0.5 * (low + high);
-                if (butte(p + up * m) >= m) low = m; else high = m;
-            }
-            z = low;
-        }
-        z = max(z, 0.0);
-        vec2 q = p + up * z;
-        float here = butte(q), e = 0.6 / @CELL_PIXELS@;
-        vec2 slope_ = vec2(butte(q + vec2(e, 0.0)) - here, butte(q + vec2(0.0, e)) - here) / 0.6;
-        vec3 n = normalize(vec3(-slope_, 1.0));
-        flank = smoothstep(0.25, 0.6, length(slope_)) * (1.0 - smoothstep(0.35, 0.75, -n.y));
-        float at = z * 1.7 + 0.8 * (n2(q, 0.8, 1114) - 0.5) + 0.25 * edge;
-        int band = int(floor(at)) + 6;
-        vec3 c = mix(STRATA[(band - 1) % 6], STRATA[band % 6], smoothstep(0.0, 0.2, fract(at)));
-        c = sand_tone(c, 0.35 * seen(0.2) * (n2(vec2(0.15 * a.x, z), 0.12, 1117) - 0.5));
-        // The rain's runnels down the walls.
-        float runnel = abs(2.0 * n2(vec2(a.x + 0.3 * z, 0.12 * a.y), 0.55, 1118) - 1.0);
-        c = sand_tone(c, -0.24 * seen(0.3) * (1.0 - smoothstep(0.0, 0.45, runnel))
-                             + 0.5 * seen(0.12) * (n2(a, 0.14, 1119) - 0.5));
-        rgb = mix(rgb, c, flank);
-        grass *= 1.0 - flank;
-        vec2 sun_ = normalize(vec2(@LIGHT_X@, @LIGHT_Y@)) / @CELL_PIXELS@;
-        float shade = 0.0;
-        for (int k = 1; k <= 4; k++) {
-            float far = 1.1 * float(k);
-            shade = max(shade, smoothstep(0.0, 0.9, butte(q + sun_ * far) - z - 0.75 * far));
-        }
-        float lit = dot(n, vec3(@LIGHT_X@, @LIGHT_Y@, @LIGHT_Z@)) - @LIGHT_Z@;
-        rgb = sand_tone(rgb, clamp(lit * (lit < 0.0 ? 0.55 : 1.3) * step(0.02, length(slope_)), -0.5, 0.6)
-            - 0.45 * shade * (1.0 - 0.6 * flank));
-    }
-    float clay = (1.0 - grass) * (1.0 - flank);
-    if (clay > 0.0 && seen(0.3) > 0.0) {
+    float pan = smoothstep(0.73, 0.8, fbm(p, 0.42, 1109) + 0.12 * edge);
+    float grass = smoothstep(0.36, 0.6, fbm(p, 0.5, 1105) + 0.1 * edge) * (1.0 - pan);
+    float sage = smoothstep(0.54, 0.72, fbm(p, 0.32, 1107) + 0.1 * edge) * (1.0 - pan);
+    rgb = tone(rgb, 0.7 * grass * seen(0.12) * nap(a, 0.08, 1131)
+                    + 0.3 * (1.0 - grass) * seen(0.07) * (n2(a, 0.06, 1125) - 0.5));
+    if (pan > 0.0 && seen(0.3) > 0.0) {
         ivec2 id;
         vec2 from;
-        float gap = facet(vec2(a.x, a.y * 1.5) / 0.95 + 0.4 * (n2(a, 0.6, 1121) - 0.5), 1122, id,
-                          from);
-        float dry = smoothstep(0.4, 0.6, fbm(p, 0.35, 1123));
-        rgb = sand_tone(rgb, seen(0.3) * clay * (0.14 * (mhash(id.x, id.y, 1124) - 0.5)
-            - 0.5 * dry * (1.0 - smoothstep(0.02, max(0.09, 0.8 / scale), gap))));
+        vec2 q = vec2(a.x, a.y * 1.5) / 0.8 + 0.4 * (n2(a, 0.5, 1121) - 0.5);
+        float gap = facet(q, 1122, id, from);
+        rgb = sand_tone(rgb, pan * seen(0.3) * (0.1 * (mhash(id.x, id.y, 1124) - 0.5)
+            - 0.35 * (1.0 - smoothstep(0.02, max(0.1, 0.8 / scale), gap))));
     }
-    rgb = sand_tone(rgb, 0.4 * seen(0.07) * (n2(a, 0.06, 1125) - 0.5));
-    if (seen(0.35) > 0.0) {
-        float foot = smoothstep(-0.5, -0.1, t) * (1.0 - flank) * step(t, 0.1);
-        vec3 st = stones(a, 0.65, 0.02 + 0.16 * foot, 1127) * (1.0 - flank);
-        rgb = tone(rgb, -0.4 * st.z * seen(0.35));
-        rgb = mix(rgb, sand_tone(@PEBBLE_WARM@, st.x), st.y * seen(0.35));
+    if (seen(0.25) > 0.0) {
+        float gravel = smoothstep(0.45, 0.65, fbm(p, 0.22, 1129)) * (1.0 - grass) * (1.0 - pan);
+        vec3 st = stones(a, 0.5, 0.04 + 0.4 * gravel, 1127);
+        vec3 pebble = mix(@PEBBLE_WARM@, @PEBBLE_COLD@,
+                          mhash(int(floor(a.x / 0.5)), int(floor(a.y / 0.35)), 1128));
+        rgb = sand_tone(rgb, -0.35 * st.z * seen(0.25));
+        rgb = mix(rgb, sand_tone(pebble, st.x), st.y * seen(0.25));
     }
-    if (grass > 0.0) {
-        rgb = tone(rgb, 0.7 * grass * seen(0.12) * nap(a, 0.08, 1131));
-        if (seen(0.5) > 0.0) {
-            vec3 u = tufts(a, 0.95, 0.5 * grass, 1133);
-            rgb = tone(rgb, -0.35 * u.z * seen(0.5));
-            rgb = mix(rgb, tone(mix(@BADLANDS_GRASS@, @SAVANNA_TIPS@, 0.35), u.x), u.y * seen(0.5));
-        }
+    if (seen(0.4) > 0.0) {
+        vec3 s = tufts(a, 0.6, 0.04 + 0.5 * sage, 1135);
+        rgb = tone(rgb, -0.35 * s.z * seen(0.4));
+        rgb = mix(rgb, tone(@BADLANDS_SAGE@, s.x), s.y * seen(0.4));
+    }
+    if (seen(0.5) > 0.0) {
+        vec3 u = tufts(a, 0.95, (0.08 + 0.36 * grass) * (1.0 - pan), 1133);
+        vec3 blade = mix(@BADLANDS_GRASS@, @BADLANDS_TIPS@, 0.5);
+        rgb = tone(rgb, -0.35 * u.z * seen(0.5));
+        rgb = mix(rgb, tone(blade, u.x), u.y * seen(0.5));
     }
     return rgb;
 }
@@ -1620,7 +1578,6 @@ uniform int with_params;
 uniform mat2 to_plane;
 uniform vec2 projection_origin;
 const vec3 VEINS[@SPECK_COUNT@] = vec3[@SPECK_COUNT@](@VEINS@);
-const vec3 STRATA[6] = vec3[6](@STRATA@);
 @NOISE@
 @TEXTURE@
 @MEADOW_DETAIL@
@@ -2637,8 +2594,11 @@ def _meadow_names() -> dict[str, str]:
         "TAIGA_NEEDLES": palette.TAIGA_NEEDLES,
         "TAIGA_BERRY": palette.TAIGA_BERRY,
         "TAIGA_LICHEN": palette.TAIGA_LICHEN,
-        "BADLANDS_CLAY": palette.BADLANDS_CLAY[0],
-        "BADLANDS_PALE": palette.BADLANDS_CLAY[1],
+        "BADLANDS_EARTH": palette.BADLANDS_EARTH[0],
+        "BADLANDS_PALE": palette.BADLANDS_EARTH[1],
+        "BADLANDS_TIPS": palette.BADLANDS_TIPS,
+        "BADLANDS_SAGE": palette.BADLANDS_SAGE,
+        "BADLANDS_CLAY": palette.BADLANDS_CLAY,
         "BADLANDS_GRASS": palette.BADLANDS_GRASS,
     }
     factors = {
@@ -2805,9 +2765,6 @@ def blow_up_source() -> str:
             "SNOWLINE": glsl_number(relief.SNOWLINE),
             "SNOWLINE_SPREAD": glsl_number(relief.SNOWLINE_SPREAD),
             "SPECK_COUNT": str(len(cpu.DEPOSIT_SPECKS)),
-            "BUTTE": glsl_number(palette.BUTTE),
-            "CELL_PIXELS": glsl_number(PIXEL_CELL_WIDTH),
-            "STRATA": ", ".join(_vec3(np.asarray(s) / 255) for s in palette.BADLANDS_STRATA),
             "VEINS": ", ".join(_vec3(np.asarray(s) / 255) for s in cpu.DEPOSIT_SPECKS),
             "ORE_ROCK": _vec3(np.asarray(cpu.ORE_ROCK) / 255),
         }
