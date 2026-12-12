@@ -213,6 +213,9 @@ class PixelLayer:
         self._moved_at = -math.inf
         # Whether the graphics card draws and raises the ground beneath, so chunks are drawn
         # without theirs.
+        # Whether nothing it draws is seen yet, as behind the main menu while the game loads: its
+        # frames may then take JUMP_BUDGET_S each, so the map is whole sooner.
+        self.unseen = False
         self.over_ground = False
         # What makes chunks' textures on the graphics card, where it does (StandShader.stand):
         # then what is kept of each chunk is the track over it, as shapes, by where it is and
@@ -317,7 +320,8 @@ class PixelLayer:
         shown: list[tuple[Texture, Rect]] = []
         missing = sum((*chunk, scale) not in self._textures for chunk in placement.chunks)
         jumped = 2 * missing > len(placement.chunks)
-        until = now + (JUMP_BUDGET_S if jumped else UPLOAD_BUDGET_S)
+        budget = JUMP_BUDGET_S if jumped or self.unseen else UPLOAD_BUDGET_S
+        until = now + budget
         for chunk in middle_out(placement, center):
             key = (*chunk, scale)
             rect = placement.screen_rect(chunk)
@@ -327,7 +331,9 @@ class PixelLayer:
             texture = self._textures.get(key)
             wanted = self._wanted(scale, rect, clip)
             if texture is None or key in self._stale or not made(texture, wanted):
-                late = uploaded and time.perf_counter() - now > UPLOAD_BUDGET_S
+                late = uploaded and time.perf_counter() - now > (
+                    budget if self.unseen else UPLOAD_BUDGET_S
+                )
                 if drawn not in kept:
                     self._ask(drawn, now)
                 if drawn in kept and not late and not self._worked_out(chunk, scale, until):
