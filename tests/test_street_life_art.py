@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 
 from railroads.ui.pixel.art.lit_scene import Scene
-from railroads.ui.pixel.art.street_life import PASSERS, _built, passer_name
+from railroads.ui.pixel.art.street_life import PASSERS, built, passer_name
 from railroads.ui.pixel.sheet import ByteSheet, SpriteSheet
 
 
@@ -18,7 +18,7 @@ def test_everything_on_the_streets_stands_on_the_ground_and_reaches_no_further_t
     one = PASSERS[kind]
     scene = Scene()
 
-    _built(one.build)(scene, one.looks - 1)
+    built(one.build)(scene, one.looks - 1)
 
     ahead, _, up = np.array(scene.corners).T
     assert np.abs(ahead).max() <= one.ahead + 1e-6
