@@ -17,6 +17,7 @@ from imgui_bundle import imgui
 
 from railroads.kept import Fresh
 from railroads.sim.amounts import EPSILON
+from railroads.sim.calls import NEARLY_FULL
 from railroads.sim.demand import StationDemand
 from railroads.sim.finance import TRAIN_RESALE
 from railroads.sim.goods import GENERAL_GOODS, General, Good, Mix, choices, freight_of, without_good
@@ -1181,9 +1182,10 @@ class TrainsWindow:
             elif isinstance(cargo, Mix):
                 tooltip = (
                     f"G{generation} car of {cargo.value}: takes whichever pays best at the next"
-                    " stop, or with its lock shut the one that fills it and the station is"
-                    " fullest of, the best paid if it is full of several - click a good to take"
-                    f" it off\nWeighs up to {tonnes_text(tonnes)} t full"
+                    " stop. With its lock shut it waits for enough of one to fill it, and of several"
+                    " takes first one the station is full of, then one it is"
+                    f" {NEARLY_FULL:.0%} full of, then the best paid - click a good to take it off"
+                    f"\nWeighs up to {tonnes_text(tonnes)} t full"
                 )
             else:
                 size = railway.car_capacity(cargo, train.engine, asked=asked)

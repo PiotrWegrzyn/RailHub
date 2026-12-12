@@ -2,11 +2,11 @@
 station and passengers and mail paid for there, swaps them for the stop's cars and fills those, and
 waits until those the stop says to wait for are full. At a stop it only refuels at, it does none of
 that and goes on with the cars it came with. An empty general car takes the good of its kind that
-would earn the most at the next stop, and one of several goods that the train waits to fill the one
-the station's room is fullest of (pick_load). Freight from this station goes back in its
-stockpile for nothing; the rest waits as goods brought. The buildings around the station
-take what they still want of it at once (railroads.sim.station_trade), and the rest is handed out
-with the month's trade."""
+would earn the most at the next stop, and one of several goods that the train waits to fill first
+one the station has no more room for, then one filling NEARLY_FULL of it (pick_load). Freight from
+this station goes back in its stockpile for nothing; the rest waits as goods brought. The buildings
+around the station take what they still want of it at once (railroads.sim.station_trade), and the
+rest is handed out with the month's trade."""
 
 import math
 from typing import TYPE_CHECKING
@@ -20,6 +20,9 @@ from railroads.sim.station_goods import StationGoods
 from railroads.sim.trains import ENGINES, Car, Cargo, Parcels, Stop, Train, unit_tonnes
 
 WAIT_MONTHS = math.inf
+# The share of its room at the station a good fills from which a locked car of several goods takes
+# it before others.
+NEARLY_FULL = 0.7
 
 if TYPE_CHECKING:
     from railroads.sim.railway import Railway
@@ -299,14 +302,14 @@ class StationCalls:
         """Sets an empty general car, or car of several, to the good of its kind that a full car
         of would earn the most at the train's next stop; if none would earn anything there, the
         one there is most of here. With `full`, for a car the train waits to fill, only goods the
-        station holds enough of to fill it count, and a car of several takes the one that fills
-        the most of its room at the station, what it would earn deciding only between goods as
-        full, such as two it holds all it can of. Returns whether it found one."""
+        station holds enough of to fill it count, and a car of several takes one the station holds
+        all it can of before one filling NEARLY_FULL of its room there, and that before the rest,
+        what it would earn deciding between goods as pressing. Returns whether it found one."""
         assert car.general is not None
         destination = self._railway.destination(train)
         goods = self._railway.station_goods(stop.cell)
-        by_fullness = full and isinstance(car.general, Mix)
-        best: tuple[float, float, float, Good] | None = None
+        by_room = full and isinstance(car.general, Mix)
+        best: tuple[int, float, float, Good] | None = None
         for good in choices(car.general):
             capacity = self._size(train, car, good)
             held = self.spare(stop, good)
@@ -316,9 +319,12 @@ class StationCalls:
             worth = 0.0
             if destination is not None and destination != stop.cell:
                 worth = self._railway.worth_at(destination, [(good, amount)])[0]
-            fullness = round(min(1.0, held / goods.limit(good)), 6) if by_fullness else 0.0
-            if best is None or (fullness, worth, amount) > best[:3]:
-                best = (fullness, worth, amount, good)
+            pressing = 0
+            if by_room:
+                limit = goods.limit(good)
+                pressing = (held >= limit * NEARLY_FULL - EPSILON) + (held >= limit - EPSILON)
+            if best is None or (pressing, worth, amount) > best[:3]:
+                best = (pressing, worth, amount, good)
         if best is None:
             return False
         car.good = best[3]

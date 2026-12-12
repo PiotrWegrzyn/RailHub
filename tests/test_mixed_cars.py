@@ -102,9 +102,15 @@ def test_a_locked_car_of_several_goods_takes_only_one_the_station_can_fill_it_wi
 
 @pytest.mark.parametrize(
     ("wheat", "coal", "taken"),
-    [(0.5, 0.4, Good.WHEAT), (0.4, 0.5, Good.COAL), (1.0, 1.0, Good.COAL)],
+    [
+        (1.0, 0.9, Good.WHEAT),
+        (1.0, 1.0, Good.COAL),
+        (0.7, 0.6, Good.WHEAT),
+        (0.9, 0.7, Good.COAL),
+        (0.6, 0.4, Good.COAL),
+    ],
 )
-def test_a_locked_car_of_several_goods_takes_the_fullest_and_of_goods_all_full_the_best_paid(
+def test_a_locked_car_of_several_goods_takes_a_full_store_then_one_nearly_full_then_the_best_paid(
     wheat: float, coal: float, taken: Good, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     _, railway = joined_stations()
