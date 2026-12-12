@@ -34,7 +34,7 @@ the map keeps its smooth ground picture under whole chunks.
 
 import ctypes
 import math
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
 import numpy as np
@@ -223,15 +223,57 @@ class _Passes:
         self.shown = RenderTarget(floats=True)
 
 
+class _MovedPicture:
+    """A picture of the map area on screen that is moved along as the map is: only the strips that
+    come into view are drawn (coming_into_view), all of it only where it can't be. It is moved
+    along into the target in `spare`, which it then swaps for its own: pictures that share that take
+    the room of one more between them."""
+
+    def __init__(self, spare: list[RenderTarget]) -> None:
+        self._target = RenderTarget()
+        self._spare = spare
+        self._shown: tuple[View, Screen, tuple] | None = None
+
+    def show(self, view: View, screen: Screen, look: tuple, draw: _Draw) -> int:
+        """Its texture showing `view` for `screen`, drawn anew where `look`, all else it shows,
+        changed since; `draw` draws into the part it is given of the target, or all of it, the art
+        pixels of a view."""
+        before, self._shown = self._shown, (view, screen, look)
+        if before == self._shown:
+            return self._target.texture
+        strips = None
+        if before is not None and before[2] == look:
+            strips = coming_into_view(before[1], screen)
+        if before is None or strips is None:
+            self._target.fit(screen.width, screen.height)
+            draw(self._target, _widened(view), None, None)
+            return self._target.texture
+        x, y = (int(now - at) for now, at in zip(screen.origin, before[1].origin, strict=True))
+        [spare] = self._spare
+        spare.fit(screen.width, screen.height)
+        copy_moved(self._target, spare, x, y)
+        self._target, self._spare[0] = spare, self._target
+        for number, strip in enumerate(strips):
+            if strip is not None:
+                draw(self._target, view_under(strip, screen), strip, number)
+        return self._target.texture
+
+
+# Draws the art pixels of a view into a target, or only into a region of it: the strip beside what
+# still shows there (0), or the one above or below it (1).
+type _Draw = Callable[[RenderTarget, View, Region | None, int | None], None]
+
+
 @dataclass
 class TintLayer:
     """Cells tinted over the map (GroundShader.set_tints): their colours on the graphics card, with
-    what they were worked out from, and the map area last drawn tinted by them."""
+    what they were worked out from, and the map area last drawn tinted by them, flat or raised."""
 
     tints: int = 0
     version: object = None
     picture: RenderTarget | None = None
     drawn: tuple | None = None
+    raised: _MovedPicture | None = None
 
 
 class GroundShader:
@@ -271,17 +313,15 @@ class GroundShader:
         self._beds = 0
         self._terraces = 0
         self._passes = _Passes()
-        # The strips beside and above or below what still shows of a picture as the map moves.
+        # What the strips that come into view as the map moves are worked out in.
         self._strips = (_Passes(), _Passes())
-        self._screen = RenderTarget()
-        # What the picture is moved along into, which then takes its place.
-        self._moved = RenderTarget()
+        self._spare = [RenderTarget()]
+        self._picture = _MovedPicture(self._spare)
         self._lens_relief = RenderTarget(floats=True)
-        self._lens_raised: tuple[View, int] | None = None
+        self._lens_strips = (RenderTarget(floats=True), RenderTarget(floats=True))
         # The cells a lens tints, and those the stations shown reach.
         self.lens = TintLayer()
         self.reach = TintLayer()
-        self._shown: tuple[View, Screen, int, int, bool] | None = None
         self.cells_version = -1
         self.bed_version = -1
         self.set_bed(None, -1)
@@ -430,34 +470,45 @@ class GroundShader:
         it shows (set_tints): the map point at device pixel (x, y) from its top left corner being
         (a x + b y + e, c x + d y + f) for `flat` (a, b, c, d, e, f), or, with `raised`, the
         ground raised up to it where the ground picture of that view and screen shows it."""
-        if layer.picture is None:
-            layer.picture = RenderTarget()
-        key = (size, flat, raised, layer.version, self.bed_version)
-        if layer.picture.fit(*size) or layer.drawn != key:
-            a, b, c, d, e, f = flat
-            uniforms = self._plane_uniforms() | {
-                "lifted": ("1i", (int(raised is not None),)),
-                "screen_to_plane": ("m2", (a, c, b, d)),
-                "plane_origin": ("2f", (e, f)),
-                "metres_per_pixel": ("1f", (self._heights.metres_per_pixel,)),
-                "cells_size": ("2i", (self._shape[1], self._shape[0])),
-                "tints": ("1i", (0,)),
-                "relief": ("1i", (1,)),
-            }
-            if raised is not None:
-                view, screen = raised
-                if self._lens_raised != (view, self.bed_version):
-                    self._raise(self._lens_relief, view)
-                    self._lens_raised = view, self.bed_version
+        uniforms = self._plane_uniforms() | {
+            "lifted": ("1i", (int(raised is not None),)),
+            "metres_per_pixel": ("1f", (self._heights.metres_per_pixel,)),
+            "cells_size": ("2i", (self._shape[1], self._shape[0])),
+            "tints": ("1i", (0,)),
+            "relief": ("1i", (1,)),
+        }
+        if raised is None:
+            if layer.picture is None:
+                layer.picture = RenderTarget()
+            key = (size, flat, layer.version)
+            if layer.picture.fit(*size) or layer.drawn != key:
+                a, b, c, d, e, f = flat
                 uniforms |= {
-                    "origin": ("2f", screen.origin),
-                    "scale": ("1f", (screen.scale,)),
-                    "relief_origin": ("2i", _relief_origin(view)),
+                    "screen_to_plane": ("m2", (a, c, b, d)),
+                    "plane_origin": ("2f", (e, f)),
                 }
-            inputs = (layer.tints, self._lens_relief.texture)
-            self._run(layer.picture, self._programs.tint, uniforms, inputs)
-            layer.drawn = key
-        return layer.picture.texture
+                inputs = (layer.tints, self._lens_relief.texture)
+                self._run(layer.picture, self._programs.tint, uniforms, inputs)
+                layer.drawn = key
+            return layer.picture.texture
+        view, screen = raised
+
+        def tint(
+            target: RenderTarget, part: View, region: Region | None, strip: int | None
+        ) -> None:
+            ground = self._lens_relief if strip is None else self._lens_strips[strip]
+            self._raise(ground, part)
+            told = uniforms | {
+                "origin": ("2f", screen.origin),
+                "scale": ("1f", (screen.scale,)),
+                "relief_origin": ("2i", _relief_origin(part)),
+            }
+            inputs = (layer.tints, ground.texture)
+            self._run(target, self._programs.tint, told, inputs, region)
+
+        if layer.raised is None:
+            layer.raised = _MovedPicture(self._spare)
+        return layer.raised.show(view, screen, (layer.version, self.bed_version), tint)
 
     def _raise(self, target: RenderTarget, view: View) -> None:
         """Works out the raised ground of every art pixel in `view` and round it."""
@@ -504,36 +555,28 @@ class GroundShader:
     def picture(self, view: View, screen: Screen, blend: bool = False) -> int:
         """The texture holding the ground's art pixels in `view` blown up for `screen`, each a
         crisp square, or with `blend` blended between their middles, as the ground is up close;
-        drawn again only if the cells or any of these but the place changed since, and where only
-        the place did, only what comes into view (coming_into_view)."""
+        moved along with the map (_MovedPicture), and drawn anew where the cells changed."""
+
+        def draw(
+            target: RenderTarget, part: View, region: Region | None, strip: int | None
+        ) -> None:
+            passes = self._passes if strip is None else self._strips[strip]
+            self._blow_up(target, part, screen, blend, passes, region)
+
         look = (self.cells_version, self.bed_version, blend)
-        if self._shown == (view, screen, *look):
-            return self._screen.texture
-        before = self._shown
-        strips = None
-        if before is not None and before[2:] == look:
-            strips = coming_into_view(before[1], screen)
-        if strips is None:
-            self._screen.fit(screen.width, screen.height)
-            self._blow_up(_widened(view), screen, blend, self._passes)
-        else:
-            assert before is not None
-            self._move(before[1], screen)
-            for strip, passes in zip(strips, self._strips, strict=True):
-                if strip is not None:
-                    self._blow_up(view_under(strip, screen), screen, blend, passes, strip)
-        self._shown = view, screen, *look
-        return self._screen.texture
+        return self._picture.show(view, screen, look, draw)
 
     def _blow_up(
         self,
+        target: RenderTarget,
         view: View,
         screen: Screen,
         blend: bool,
         passes: _Passes,
         region: Region | None = None,
     ) -> None:
-        """Draws the ground of `view` into the picture for `screen`, or only into `region` of it."""
+        """Draws the ground of `view` into `target`, the picture for `screen`, or only into `region`
+        of it."""
         self._draw_raised(view, passes)
         uniforms = {
             "origin": ("2f", screen.origin),
@@ -561,14 +604,7 @@ class GroundShader:
             passes.shown.texture,
             passes.lit.texture,
         )
-        self._run(self._screen, self._programs.blow_up, uniforms, inputs, region)
-
-    def _move(self, before: Screen, screen: Screen) -> None:
-        """Moves what still shows of the picture drawn for `before` to where `screen` has it."""
-        x, y = (round(now - then) for now, then in zip(screen.origin, before.origin, strict=True))
-        self._moved.fit(screen.width, screen.height)
-        copy_moved(self._screen, self._moved, x, y)
-        self._screen, self._moved = self._moved, self._screen
+        self._run(target, self._programs.blow_up, uniforms, inputs, region)
 
     def blow_up_onto(
         self,
