@@ -90,7 +90,7 @@ float settle(float at, bool even) {
     return (even ? floor(at) + 0.5 : floor(at + 0.5)) - at;
 }
 
-vec4 track(int made, vec2 uv, vec2 art, float seed, vec2 spot, vec3 below) {
+vec4 track(int made, vec2 uv, bool flat_laid, vec2 art, float seed, vec2 spot, vec3 below) {
     vec2 right = dFdx(uv), down = dFdy(uv);
     vec2 pixel = max(sqrt(right * right + down * down), vec2(1e-5));
     // How far along and across a pixel shown moves across the picture and down it.
@@ -107,8 +107,9 @@ vec4 track(int made, vec2 uv, vec2 art, float seed, vec2 spot, vec3 below) {
     float lean = upward.y, fall = shade.y;
     // Where track runs straight across the picture or up and down it, its rails and sleepers are
     // moved by less than a pixel to lie in the middles of pixels, so far off they show as sharp
-    // lines rather than smeared over two: `level` and `upright` tell how straight it runs so,
-    // within a pixel in some 250, so track climbing a hill is never moved in steps.
+    // lines rather than smeared over two: `level` and `upright` tell how straight it runs so.
+    // Rails running across are moved so only where the whole piece is lifted alike (`flat_laid`):
+    // on a hill they pass from one row of pixels to the next, where rounding would make them jump.
     float level = 1.0 - smoothstep(0.001, 0.004, abs(across.y) / max(abs(downward.y), 1e-9));
     float upright = 1.0 - smoothstep(0.001, 0.004, abs(downward.y) / max(abs(across.y), 1e-9));
     if (max(abs(across.y), abs(downward.y)) < 1e-6) level = upright = 0.0;
@@ -118,17 +119,17 @@ vec4 track(int made, vec2 uv, vec2 art, float seed, vec2 spot, vec3 below) {
     float gauge_px = @GAUGE@ / max(abs(level > 0.0 ? downward.y : across.y), 1e-9);
     float apart_px = max(1.0, floor(gauge_px + 0.5));
     bool even = mod(apart_px, 2.0) > 0.5;
-    float moved = 0.0;
-    if (level > 0.0) {
+    float moved = 0.0, settled = flat_laid ? level : 0.0;
+    if (settled > 0.0) {
         float y = spot.y + line_at(top_line, uv.y, downward.y);
-        moved += level * settle(y, !even) * downward.y;
+        moved += settled * settle(y, !even) * downward.y;
     }
     if (upright > 0.0) {
         float x = spot.x + line_at(top_line, uv.y, across.y);
         moved += upright * settle(x, !even) * across.y;
     }
     // The rails, that far apart in pixels where they are moved.
-    float squeeze = mix(1.0, apart_px / gauge_px, max(level, upright));
+    float squeeze = mix(1.0, apart_px / gauge_px, max(settled, upright));
     float side = abs(uv.y - moved);
 
     if (made == @BED@) {
