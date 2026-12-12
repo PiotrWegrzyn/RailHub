@@ -101,7 +101,7 @@ from railroads.ui.train_table import (
 from railroads.ui.train_texts import (
     CARGO_WORTH,
     FIRST_TIP,
-    brought_from,
+    brought_in,
     car_weight,
     carried_in,
     engine_summary,
@@ -1428,6 +1428,7 @@ class TrainsWindow:
 
         offers = sort_offers(offers, demand, self.by_wanted)
         supply = self._supply_cards(railway, stop.cell)
+        brought = brought_in(railway, train, index)
         tiles = [
             replace(
                 supply.get(offer.good)
@@ -1439,6 +1440,7 @@ class TrainsWindow:
                     room=waiting_here.limit(offer.good),
                 ),
                 car=railway.car_capacity(offer.good, train.engine, None, asked),
+                by_train=brought.get(offer.good, 0.0),
             )
             for offer in offers
         ]
@@ -1482,9 +1484,8 @@ class TrainsWindow:
             spot(f"cargo:{index}:{offer.good.value}")
             if imgui.is_item_hovered():
                 self._shown_map.good = offer.good
-                origin = brought_from(train, index, offer.good)
-                comes_from = railway.name_of(origin) if origin is not None else ""
-                _offer_tip(goods, pay, tonnes, comes_from)
+                before = railway.name_of(train.stops[train.before(index)].cell)
+                _offer_tip(goods, pay, tonnes, before)
             caption_under(f"{pay_text(pay)} · {car_weight(tonnes)}")
         for number, general in enumerate(generals, start=len(offers)):
             place(number)
@@ -1565,14 +1566,19 @@ def _offer_card(card: Flow, wanted: bool) -> bool:
     )
 
 
-def _offer_tip(card: Flow, pay: float, tonnes: float, comes_from: str = "") -> None:
-    """The good's supply card's tooltip, where the train itself brings it from, if it does, and
-    what a unit pays at the next stop and what a full car weighs."""
+def _offer_tip(card: Flow, pay: float, tonnes: float, before: str) -> None:
+    """The good's supply card's tooltip, how much of it the train itself brings from the stop
+    `before`, if any, and what a unit pays at the next stop and what a full car weighs."""
     place_tip(gap=24.0)
     imgui.begin_tooltip()
-    supply_tip(card)
-    if comes_from:
-        imgui.text(f"This train brings it from {comes_from}: a car for it carries it on")
+    if card.only_by_train:
+        imgui.text(card.key.value.capitalize())
+        imgui.text_disabled("None at this station")
+    else:
+        supply_tip(card)
+    if card.by_train > 0:
+        imgui.text(f"This train brings up to {card.by_train:,.0f} from {before}")
+        imgui.text_disabled("Add a car for it to carry on what this station has no use for")
     imgui.text_disabled(f"A full car weighs {car_weight(tonnes)}")
     imgui.text_disabled(f"A unit pays {pay_text(pay)} at the next stop")
     imgui.end_tooltip()
