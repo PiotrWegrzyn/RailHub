@@ -89,7 +89,7 @@ from railroads.ui.pixel.far_shader import FarShader, cell_kinds
 from railroads.ui.pixel.ground_shader import GroundShader, TintLayer
 from railroads.ui.pixel.layer import PixelLayer
 from railroads.ui.pixel.relief import Elevation
-from railroads.ui.pixel.road_surfaces import motoring
+from railroads.ui.pixel.road_surfaces import Streets
 from railroads.ui.pixel.scenery import owned_tops
 from railroads.ui.pixel.shaded_ground import ShadedGround
 from railroads.ui.pixel.sheet import map_sheets
@@ -692,10 +692,10 @@ class MapView:
                 yield
                 self._textures.pop(with_lines, None)
                 self._ground_texture(with_lines)
-        motor = motoring(self.growth.year)
-        resurfaced = self._pixels is not None and self._pixels.world.ground.motoring != motor
+        streets = Streets.of(self.growth.year)
+        resurfaced = self._pixels is not None and self._pixels.world.ground.streets != streets
         if self._pixels is not None:
-            self._pixels.world.ground.motoring = motor
+            self._pixels.world.ground.streets = streets
         self._hear_growth(changed)
         if not changed and not resurfaced:
             return
@@ -1363,7 +1363,7 @@ class MapView:
             fine=fine,
             station_levels=self.railway.levels,
             finest=finest,
-            motoring=motoring(self.growth.year),
+            streets=Streets.of(self.growth.year),
         )
         self._pixels = PixelLayer(world)
 
@@ -1382,7 +1382,7 @@ class MapView:
         if self.search.open:
             self.search.refresh(self.growth)
         if self._pixels is not None:
-            self._pixels.world.ground.motoring = motoring(self.growth.year)
+            self._pixels.world.ground.streets = Streets.of(self.growth.year)
             self._pixels.refresh(self._pixels.world.buildings_changed(changed))
             self._colors_version += 1
 

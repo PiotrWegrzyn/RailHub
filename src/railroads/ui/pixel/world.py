@@ -53,6 +53,7 @@ from railroads.ui.pixel.relief import (
     raise_picture,
     raycast,
 )
+from railroads.ui.pixel.road_surfaces import NO_STREETS, Streets
 from railroads.ui.pixel.scenery import Scenery, farmstead_feet, pictures_of
 from railroads.ui.pixel.sheet import FINE, FINEST, ByteSheet, SpriteSheet
 from railroads.ui.pixel.track_art import Layer, TrackArt, no_track
@@ -103,7 +104,7 @@ class PixelWorld:
         fine: SpriteSheet | None = None,
         station_levels: Mapping[Cell, int] | None = None,
         finest: ByteSheet | None = None,
-        motoring: bool = False,
+        streets: Streets = NO_STREETS,
     ) -> None:
         finish(
             self._build(
@@ -115,7 +116,7 @@ class PixelWorld:
                 fine,
                 station_levels,
                 finest,
-                motoring,
+                streets,
             )
         )
 
@@ -130,7 +131,7 @@ class PixelWorld:
         fine: SpriteSheet | None = None,
         station_levels: Mapping[Cell, int] | None = None,
         finest: ByteSheet | None = None,
-        motoring: bool = False,
+        streets: Streets = NO_STREETS,
     ) -> Steps[Self]:
         """The world made a part at a time, for a page to go on drawing frames between them."""
         world = cls.__new__(cls)
@@ -143,7 +144,7 @@ class PixelWorld:
             fine,
             station_levels,
             finest,
-            motoring,
+            streets,
         )
         return world
 
@@ -157,7 +158,7 @@ class PixelWorld:
         fine: SpriteSheet | None,
         station_levels: Mapping[Cell, int] | None,
         finest: ByteSheet | None = None,
-        motoring: bool = False,
+        streets: Streets = NO_STREETS,
     ) -> Steps[None]:
         self.tile_map = tile_map
         self.constructions = constructions
@@ -181,7 +182,7 @@ class PixelWorld:
         yield
         # The ground under the track (railroads.ui.pixel.ground).
         self.ground = Ground(
-            tile_map, constructions, self.projection, angle_deg, self.elevation, motoring
+            tile_map, constructions, self.projection, angle_deg, self.elevation, streets
         )
         yield
         self.scenery = yield from Scenery.of_steps(
@@ -192,6 +193,7 @@ class PixelWorld:
             self.station_levels,
             elevation=self.elevation,
             roads=self.ground.road_table,
+            streets=self.ground.streets,
         )
         yield
         self._mark_yards()
@@ -271,6 +273,7 @@ class PixelWorld:
             self.station_levels,
             self.elevation,
             self.ground.road_table,
+            self.ground.streets,
         )
         yield
         self._mark_yards()
@@ -469,8 +472,9 @@ class PixelWorld:
         return chunks
 
     def _chunks_resurfaced(self) -> set[tuple[int, int]]:
-        """The chunks of the roads whose surface changed with the people round them when the
-        ground was last worked out (Ground.resurfaced)."""
+        """The chunks of the roads that changed when the ground was last worked out
+        (Ground.resurfaced): their surface with the people round them, or who goes along them with
+        the age of the streets."""
         changed = self.ground.resurfaced
         if not len(changed):
             return set()

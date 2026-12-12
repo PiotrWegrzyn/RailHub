@@ -2,19 +2,23 @@
 round it: a dirt track where few do, setts once a village stands together (SETTS_FROM), and in
 the busy middles of towns (STREETS_FROM) a street with kerbs and pavements: setts with gas lamps
 and cabs at the kerb until homes want cars (motoring), asphalt with parked cars from then on.
+What goes along them (railroads.ui.pixel.kerbside) changes with the age of the streets
+(Streets.age), as the world comes to its eras.
 
 The people round a road are counted as the fillers of towns count them
 (railroads.ui.pixel.town_fillers.people_of): those of the homes, works and businesses in a cell
 and in the six cells round it. A road takes the busier of the two cells it runs between."""
 
 from dataclasses import dataclass
+from typing import Self
 
 import numpy as np
 import numpy.typing as npt
 
 from railroads.sim.constructions import BuildingKind, Constructions
 from railroads.sim.goods import Need
-from railroads.sim.grids import HEX_RADIUS, HexGrid
+from railroads.sim.grids import HEX_RADIUS, FloatArray, HexGrid, IntArray
+from railroads.sim.tiles import of_year
 from railroads.sim.yearly import need_open
 from railroads.ui.pixel.town_fillers import round_sum, town_grids
 from railroads.ui.pixel.town_roads import Roads
@@ -45,6 +49,40 @@ class RoadSurfaces:
 def motoring(year: int) -> bool:
     """Whether the streets of a year are asphalt: once the first homes, tenements, want cars."""
     return need_open(BuildingKind.TENEMENT, Need.CARS, year)
+
+
+# The level every supply tile reaches as each age of the streets begins: those that bring the
+# world its eras (railroads.sim.tiles.ERAS), about 1873, 1901, 1933, 1957 and 1974 in a world
+# growing by itself, and one more about 2000.
+AGES_FROM = (1, 14, 18, 22, 25, 27, 30)
+
+
+@dataclass(frozen=True)
+class Streets:
+    """What the streets of a year are like: whether those of towns are asphalt (motoring), and
+    which of AGES_FROM they are in, which picks who and what goes along them."""
+
+    motoring: bool = False
+    age: int = 0
+
+    @classmethod
+    def of(cls, year: int) -> Self:
+        lowest = min(of_year(year).supply.values(), default=1)
+        age = sum(lowest >= level for level in AGES_FROM[1:])
+        return cls(motoring(year), age)
+
+
+# The streets of a map that says nothing of them.
+NO_STREETS = Streets()
+
+
+def corner_keys(x: FloatArray, y: FloatArray) -> tuple[IntArray, IntArray]:
+    """The two whole numbers of each corner of cells, as railroads.ui.pixel.town_roads.corner_key
+    has them."""
+    return (
+        np.rint(x * 2).astype(np.int64),
+        np.rint(y / (HEX_RADIUS / 2)).astype(np.int64),
+    )
 
 
 def people_round(constructions: Constructions) -> npt.NDArray[np.int64]:
@@ -79,8 +117,7 @@ def road_surfaces(
         np.maximum(busiest, here, out=busiest)
     street = ASPHALT if motoring else STREET
     kinds = np.where(busiest >= STREETS_FROM, street, np.where(busiest >= SETTS_FROM, SETTS, DIRT))
-    across = np.rint(np.concatenate([x0, x1]) * 2).astype(np.int64)
-    down = np.rint(np.concatenate([y0, y1]) / (HEX_RADIUS / 2)).astype(np.int64)
+    across, down = corner_keys(np.concatenate([x0, x1]), np.concatenate([y0, y1]))
     keys, index = np.unique(across * CORNER_ROWS + down, return_inverse=True)
     degree = np.bincount(index, minlength=len(keys))
     joins = (degree[index] >= 3).reshape(2, -1).T
