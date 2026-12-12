@@ -1130,10 +1130,10 @@ MAKES: Mapping[BuildingKind, Mapping[Good, float]] = MappingProxyType(
 
 # What each building needs in a month: consumers what they use, processors what they take in to
 # make all they can.
-# What processors can do without but that make them more satisfied, a month: every works builds
-# with a unit of building materials for each TRADE_A_MATERIAL dollars of its trade, the worth of
-# all it takes and makes at full output. They make no more for it: only what they make and sell,
-# and these, satisfy them.
+# What processors can do without but that make them more satisfied, a month: every works but those
+# that make building materials themselves (makes_materials) builds with a unit of them for each
+# TRADE_A_MATERIAL dollars of its trade, the worth of all it takes and makes at full output. They
+# make no more for it: only what they make and sell, and these, satisfy them.
 TRADE_A_MATERIAL = 20_000.0
 
 
@@ -1148,9 +1148,19 @@ def trade_of(recipe: Recipe) -> float:
     return recipe.most * (taken + price_of(recipe.makes))
 
 
+def makes_materials(recipe: Recipe) -> bool:
+    """Whether a works makes any building material: it doesn't buy what it makes itself."""
+    made = {recipe.makes, *recipe.also}
+    if recipe.other is not None:
+        made.add(recipe.other.makes)
+    return not made.isdisjoint(FITS[Need.MATERIALS])
+
+
 WORKS_BONUSES: Mapping[BuildingKind, Mapping[Need, float]] = MappingProxyType(
     {
-        kind: {Need.MATERIALS: trade_of(recipe) / TRADE_A_MATERIAL}
+        kind: {}
+        if makes_materials(recipe)
+        else {Need.MATERIALS: trade_of(recipe) / TRADE_A_MATERIAL}
         for kind, recipe in RECIPES.items()
     }
 )

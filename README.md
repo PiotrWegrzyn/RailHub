@@ -780,7 +780,7 @@ window (H) lists the same.
 | Aircraft factory (era 5) | 12 planes | 36 steel (from era 2), 12 copper (from era 4), 12 fuel (from era 2), 12 electronics (from era 6) | 77.73 building materials |
 | Steel mill (era 2) | 30 steel | 37.5 iron ore (from era 2), 75 coal (from 1700), 75 gas (from oil and fuel demand 13) | 1.819 building materials |
 | Shipyard | 20 goods | 10.8 steel (from era 2), 5.4 planks | 1.959 building materials |
-| Sawmill | 25 planks, 5 wood chips | 25 logs | 3 machinery (from era 3), 2 fuel (from oil and fuel demand 11), 0.2062 building materials |
+| Sawmill | 25 planks, 5 wood chips | 25 logs | 3 machinery (from era 3), 2 fuel (from oil and fuel demand 11) |
 | Soy sauce brewery | 17 soy sauce | 5.1 soybeans, 5.1 wheat, 2.04 salt | 0.1715 building materials |
 | Gasworks (era 2) | 40 gas | 20 coal (from 1700) | 0.3 building materials |
 | Potter | 25 pots | 12.5 clay | 0.1359 building materials |
@@ -789,9 +789,9 @@ window (H) lists the same.
 | Dairy | 70 dairy products | 46.2 milk | 0.4301 building materials |
 | Railway works |  | 120 steel (from era 2) | 4 castings (from 1800) |
 | Machine works (era 3) | 25 machinery | 18.75 steel (from era 2), 9.375 copper (from era 4) | 1.25 castings (from 1800), 3.828 building materials |
-| Brickworks | 26 bricks | 111.8 clay | 26 heating, 1.055 building materials |
-| Cement works (era 3) | 9 cement | 45 limestone | 9 heating, 1.001 building materials |
-| Glassworks | 40 glass | 20 sand | 10 heating, 10 limestone, 0.475 building materials |
+| Brickworks | 26 bricks | 111.8 clay | 26 heating |
+| Cement works (era 3) | 9 cement | 45 limestone | 9 heating |
+| Glassworks | 40 glass | 20 sand | 10 heating, 10 limestone |
 | Brewery | 22 beer | 7.333 hops | 2.2 barrels (from wood demand 4), 0.09625 building materials |
 | Distillery (1600) | 2 vodka | 10 potatoes | 0.8 glass, 0.16 building materials |
 | Sake brewery | 10 sake | 20 rice | 0.1065 building materials |
@@ -850,12 +850,12 @@ window (H) lists the same.
 | Mega car factory (era 4) | 112.5 cars | 371.2 steel (from era 2), 153 fuel (from era 2) | 112.5 leather (from vehicles demand 12), 22.5 castings (from 1800), 297.6 building materials |
 | Big machine works (era 3) | 93.75 machinery | 70.31 steel (from era 2), 35.16 copper (from era 4) | 4.688 castings (from 1800), 14.36 building materials |
 | Mega machine works (era 3) | 234.4 machinery | 175.8 steel (from era 2), 87.89 copper (from era 4) | 11.72 castings (from 1800), 35.89 building materials |
-| Big brickworks | 97.5 bricks | 419.2 clay | 97.5 heating, 3.955 building materials |
-| Mega brickworks | 243.8 bricks | 1,048 clay | 243.8 heating, 9.887 building materials |
-| Big cement works (era 3) | 33.75 cement | 168.8 limestone | 33.75 heating, 3.755 building materials |
-| Mega cement works (era 3) | 84.38 cement | 421.9 limestone | 84.38 heating, 9.387 building materials |
-| Big glassworks | 150 glass | 75 sand | 37.5 heating, 37.5 limestone, 1.781 building materials |
-| Mega glassworks | 375 glass | 187.5 sand | 93.75 heating, 93.75 limestone, 4.453 building materials |
+| Big brickworks | 97.5 bricks | 419.2 clay | 97.5 heating |
+| Mega brickworks | 243.8 bricks | 1,048 clay | 243.8 heating |
+| Big cement works (era 3) | 33.75 cement | 168.8 limestone | 33.75 heating |
+| Mega cement works (era 3) | 84.38 cement | 421.9 limestone | 84.38 heating |
+| Big glassworks | 150 glass | 75 sand | 37.5 heating, 37.5 limestone |
+| Mega glassworks | 375 glass | 187.5 sand | 93.75 heating, 93.75 limestone |
 | Big brewery | 82.5 beer | 27.5 hops | 8.25 barrels (from wood demand 4), 0.3609 building materials |
 | Mega brewery | 206.2 beer | 68.75 hops | 20.62 barrels (from wood demand 4), 0.9023 building materials |
 | Big distillery (1600) | 7.5 vodka | 37.5 potatoes | 3 glass, 0.6 building materials |
@@ -1038,9 +1038,10 @@ that makes things counts what it gave away alongside what it got, and processors
 what they actually make, not on what they could.
 
 Processors have boosts that raise what they make, and bonus goods only for what they build
-with: a steel mill needs its iron ore to make steel, and every works takes a unit of building
-materials a month for each $20,000 of its trade (`TRADE_A_MATERIAL`) as a bonus good that raises
-its satisfaction but not what it makes. A building whose every need is a bonus good keeps them as demands, since
+with: a steel mill needs its iron ore to make steel, and every works but those that make building
+materials (sawmills, brickworks, cement works and glassworks) takes a unit of them a month for
+each $20,000 of its trade (`TRADE_A_MATERIAL`) as a bonus good that raises its satisfaction but
+not what it makes. A building whose every need is a bonus good keeps them as demands, since
 they are all it is for: a jeweller demands its gold and diamonds. The hex details show what each
 building got of what it must have and of its bonus goods apart, with its satisfaction as a
 percentage.
