@@ -452,34 +452,45 @@ class Railway:
     def car_tonnes(self, cargo: Cargo, engine: str, asked: int = 0) -> float:
         """What a full car for some cargo weighs behind an engine, in tonnes, of the generation
         asked (0 for the newest); a car of several as much as the heaviest of its goods would."""
+        return max(self._full_cars(cargo, engine, asked))
+
+    def least_tonnes(self, cargo: Cargo, engine: str, asked: int = 0) -> float:
+        """What a full car for some cargo weighs at the least (car_tonnes): a car of several as
+        much as the lightest of its goods would."""
+        return min(self._full_cars(cargo, engine, asked))
+
+    def _full_cars(self, cargo: Cargo, engine: str, asked: int) -> list[float]:
+        """What a car for some cargo weighs full of each of its goods, in tonnes."""
         mix = cargo if isinstance(cargo, Mix) else None
-        goods = (cargo,) if mix is None else mix.goods
-        return max(
+        return [
             full_tonnes(
                 good,
                 self.car_capacity(good, engine, mix, asked),
                 self.car_generation(good, engine, asked),
             )
-            for good in goods
-        )
+            for good in ((cargo,) if mix is None else mix.goods)
+        ]
 
-    def stop_tonnes(self, train: Train, stop: Stop) -> float:
+    def stop_tonnes(self, train: Train, stop: Stop, least: bool = False) -> float:
         """What a train would weigh leaving a stop with every one of its cars full, in tonnes,
-        an express's dining car included."""
+        an express's dining car included; its cars of several goods full of the heaviest of
+        them, or with `least` of the lightest."""
         express = ENGINES[train.engine].express
         dining = self.car_tare(Good.PASSENGERS, train.engine) if express else 0.0
         cars = stop.asked()
-        return dining + sum(self.car_tonnes(cargo, train.engine, asked) for cargo, asked in cars)
+        weigh = self.least_tonnes if least else self.car_tonnes
+        return dining + sum(weigh(cargo, train.engine, asked) for cargo, asked in cars)
 
     def add_car(
         self, train: Train, stop: Stop, cargo: Cargo, asked: int = 0, wait: bool = False
     ) -> bool:
         """Adds a car for some cargo, of the generation asked (0 for the newest), to a stop's
-        if the engine has room for one more and can still pull them all full, and the car
-        carries it, the train waiting there for it to fill if `wait`; False if not."""
+        if the engine has room for one more and can still pull them all full, those of several
+        goods of the lightest of them (StationCalls.rooms), and the car carries it, the train waiting there for it to fill if `wait`; False if not."""
         if isinstance(cargo, Good) and not self.car_capacity(cargo, train.engine, asked=asked):
             return False
-        heavier = self.stop_tonnes(train, stop) + self.car_tonnes(cargo, train.engine, asked)
+        heavier = self.stop_tonnes(train, stop, least=True)
+        heavier += self.least_tonnes(cargo, train.engine, asked)
         if heavier > self.max_pull(train.engine) + 1e-9:
             return False
         return stop.add_car(cargo, self.most_cars(train), asked, wait)
@@ -504,7 +515,10 @@ class Railway:
             return False
         mixed = with_good(cargo, good)
         stop.cars[index] = mixed
-        if weighed and self.stop_tonnes(train, stop) > self.max_pull(train.engine) + 1e-9:
+        if (
+            weighed
+            and self.stop_tonnes(train, stop, least=True) > self.max_pull(train.engine) + 1e-9
+        ):
             stop.cars[index] = cargo
             return False
         return True
@@ -1123,6 +1137,7 @@ class Railway:
             train.leg_length = 0.0
             train.reroute_marks = 0
             train.reroute_waits = 0
+            self.calls.leave_behind(train, leaving)
             if train.cars:
                 trips = sum(trip_price(car, engine) for car in train.cars)
                 self.finances.spend(trips, "car trips")
