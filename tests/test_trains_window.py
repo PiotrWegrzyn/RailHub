@@ -14,6 +14,7 @@ from railroads.ui import buy_train, trains_window
 from railroads.ui.station_offers import Offer
 from railroads.ui.train_table import Row, TrainTable, row_pitch
 from railroads.ui.train_texts import (
+    brought_from,
     carried_in,
     ride_rows,
     train_warning,
@@ -72,6 +73,14 @@ def test_the_first_stop_offers_what_the_train_brings_back_from_the_last() -> Non
     carried = carried_in(train, 0)
 
     assert carried == [Good.WHEAT]
+
+
+def test_a_stop_says_where_the_train_brings_a_good_from() -> None:
+    train = train_calling_at(Stop((1, 1), [Good.CATTLE]), Stop((5, 5)), Stop((9, 9)))
+
+    origins = [brought_from(train, 1, good) for good in (Good.CATTLE, Good.COAL)]
+
+    assert origins == [(1, 1), None]
 
 
 def test_the_list_draws_a_twenty_five_car_train_led_by_a_dining_car(gui: None) -> None:
