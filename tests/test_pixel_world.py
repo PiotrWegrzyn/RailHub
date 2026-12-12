@@ -662,16 +662,21 @@ def test_a_building_with_no_room_clear_of_the_track_is_drawn_under_it(sheet: Spr
     assert np.abs(drawn[rows, columns, :3][solid] - shown).max() <= 1
 
 
-@pytest.mark.parametrize("kind", [BuildingKind.SKYSCRAPER, BuildingKind.MEGA_CLOCK_MAKER])
+@pytest.mark.parametrize(
+    ("kind", "cell"),
+    [(BuildingKind.SKYSCRAPER, (11, 9)), (BuildingKind.MEGA_CLOCK_MAKER, (11, 4))],
+    ids=["the tallest skyscraper", "a mega works"],
+)
 def test_a_building_too_tall_to_clear_the_track_behind_it_keeps_its_place_and_hides_it(
-    sheet: SpriteSheet, kind: BuildingKind
+    sheet: SpriteSheet, kind: BuildingKind, cell: Cell
 ) -> None:
     constructions = Constructions(make_tile_map())
-    constructions.build(Building((11, 4), kind))
+    constructions.build(Building(cell, kind))
     look = PLAIN_LOOKS[HexGrid]
     alone = PixelWorld(constructions.tile_map, constructions, sheet, *look)
-    for col in (3, 4, 5):
-        constructions.build(Track((10, col), (0, 6)))
+    row, middle = cell
+    for col in (middle - 1, middle, middle + 1):
+        constructions.build(Track((row - 1, col), (0, 6)))
 
     world = PixelWorld(constructions.tile_map, constructions, sheet, *look)
 
