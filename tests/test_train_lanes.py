@@ -12,7 +12,7 @@ from railroads.sim.ladders import GrowthRule
 from railroads.sim.railway import Railway
 from railroads.sim.routes import build_station, lay_route, plan_route
 from railroads.sim.trains import Car, Stop, Train
-from railroads.ui.pixel.lanes import Lanes, Stand, lanes_of, stand
+from railroads.ui.pixel.lanes import BACK_IN_STOP, Lanes, Stand, lanes_of, stand
 from railroads.ui.pixel.projection import PixelProjection
 from railroads.ui.pixel.track_art import DOUBLE_SPACING, ISLAND_TRACKS, QUADRUPLE_OUTER, TrackArt
 from railroads.ui.pixel.train_layer import TrainLayer, _halves
@@ -494,6 +494,22 @@ def test_a_train_turning_back_in_a_stop_keeps_its_cars_inside_it() -> None:
 
     assert held.out[0]
     assert not held.out[-1]
+
+
+@pytest.mark.parametrize("engine", ["planet", "big_boy"])
+def test_an_engine_coming_out_of_a_stop_shows_once_its_back_is_short_of_a_buffer_stop(
+    engine: str,
+) -> None:
+    railway, track = line(TrackWidth.SINGLE)
+    train = Train("Test", engine=engine, path=path_of(railway, WEST, EAST))
+    [half, *_] = _halves([middle for _, middle in TrainLayer._parts(train)])
+    shown = max(2 * half - BACK_IN_STOP, half)
+
+    outs = []
+    for train.along in (shown - 0.005, shown + 0.005):
+        outs.append(bool(stood(track, train)[0].out[0]))
+
+    assert outs == [False, True]
 
 
 def test_a_train_waiting_for_its_way_out_of_a_stop_keeps_its_cars_inside_it() -> None:

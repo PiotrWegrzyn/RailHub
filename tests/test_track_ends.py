@@ -8,9 +8,9 @@ import pytest
 from builders import flat_map
 from railroads.sim.constructions import Constructions, Station, Track, TrackWidth
 from railroads.sim.grids import Cell
-from railroads.sim.trains import ENGINES, Train
 from railroads.ui.pixel import track_ends
 from railroads.ui.pixel.ground_palette import ASPHALT_HALF, PAVEMENT
+from railroads.ui.pixel.lanes import BACK_IN_STOP
 from railroads.ui.pixel.projection import PixelProjection
 from railroads.ui.pixel.track_art import (
     BED_HEIGHT,
@@ -23,7 +23,6 @@ from railroads.ui.pixel.track_art import (
     TrackArt,
 )
 from railroads.ui.pixel.track_ribbons import BANK, BED, RAILS, SHAPE
-from railroads.ui.pixel.train_layer import TrainLayer, _halves
 
 MAP = flat_map(12, 14)
 GRID = MAP.grid
@@ -243,15 +242,9 @@ def test_the_tracks_of_a_station_on_quadruple_track_keep_as_far_apart_up_to_thei
     assert np.ptp(across[at_stops]) == pytest.approx(np.ptp(across[by_platforms]), abs=0.005)
 
 
-def longest_half() -> float:
-    """Half the length of the longest engine, tender or section of one."""
-    bodies = (TrainLayer._parts(Train("Test", engine=engine)) for engine in ENGINES)
-    return max(half for parts in bodies for half in _halves([middle for _, middle in parts]))
-
-
 @pytest.mark.parametrize("width", TrackWidth)
 @pytest.mark.parametrize("ends", AXES)
-def test_the_longest_engine_coming_out_of_a_station_stands_clear_of_its_stops(
+def test_an_engine_coming_out_of_a_station_stands_clear_of_its_stops(
     ends: tuple[int, int], width: TrackWidth
 ) -> None:
     track = track_of(Station(CELL, ends), onward(ends[0], width))
@@ -260,7 +253,7 @@ def test_the_longest_engine_coming_out_of_a_station_stands_clear_of_its_stops(
     found = rails(track, stations=True)
 
     front = (found @ way(ends[1])).max() - track_ends.LONGEST * metre
-    assert front > longest_half()
+    assert front > BACK_IN_STOP
 
 
 def test_the_wires_over_track_that_ends_come_no_further_than_its_rails() -> None:

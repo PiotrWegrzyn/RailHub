@@ -31,6 +31,10 @@ SPARE = 0.1
 # How far past the middle of a stop a train comes out of its line runs on straight, in cells, for
 # what of a part is still inside the stop.
 INTO_STOP = 1.0
+# How far back past the middle of its stop a part coming out of it reaches at most, in cells: short
+# of any buffer stop where the track ends on the far side (TrackArt). A longer part, such as the Big
+# Boy, shows only once its back is that near.
+BACK_IN_STOP = 0.21
 # How many trains' lines, pieces' ridden halves and paths' stretches are kept at once.
 LINES_KEPT = 1024
 HALVES_KEPT = 8192
@@ -91,7 +95,8 @@ class _Kept:
 class Stand:
     """Where parts of trains stand, an entry for each: the points ahead of its middle and behind it
     it stands on the rails at, each a row of x, one of y and one of how many art pixels over the
-    ground the track runs there; and whether it is out of the stop its train comes out of."""
+    ground the track runs there; and whether it is out of the stop its train comes out of: its
+    middle past the stop's and its back no further than BACK_IN_STOP behind it."""
 
     ahead: FloatArray
     behind: FloatArray
@@ -427,11 +432,13 @@ def stand(
     front = np.interp(np.asarray(fronts, dtype=np.float64) + apart, into, along)
     counts = [len(each) for each in middles]
     at = np.repeat(front, counts) - np.concatenate(middles)
-    reach = BOGIES * np.concatenate(halves)
+    half = np.concatenate(halves)
+    reach = BOGIES * half
     out_of = np.array([line.out_of for line in lines]) + apart
+    out = at >= np.repeat(out_of, counts) + np.maximum(half - BACK_IN_STOP, 0.0) - 1e-9
     spots = np.concatenate((at + reach, at - reach))
     found = np.stack([np.interp(spots, along, each) for each in (xs, ys, rises)])
-    return Stand(found[:, : len(at)], found[:, len(at) :], at >= np.repeat(out_of, counts) - 1e-9)
+    return Stand(found[:, : len(at)], found[:, len(at) :], out)
 
 
 def _run(points: FloatArray) -> float:
