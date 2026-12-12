@@ -66,8 +66,8 @@ E, SE, S, SW, W, NW, N, NE = 0, 2, 3, 4, 6, 8, 9, 10
 LINE = 24
 WEST, OLD_TOWN, FARMS, CITY = (LINE, 2), (LINE, 15), (LINE, 20), (26, 25)
 PLATFORM, PLATFORM_WAY = (27, 26), (NW, SE)
-CITY_LEVEL = 4
-FARMS_LEVEL = 2
+CITY_LEVEL = 5
+FARMS_LEVEL = 3
 # The airport's station behind the city, and the station out of sight down the coast at the
 # other end of the line under the maglev's guideway.
 AIRPORT, COAST_END = (22, 30), (41, 17)
@@ -270,8 +270,9 @@ FADE_IN = 0.6
 # progress shows while the menu gets ready (_tell_page).
 BUILD_STEPS = 19
 BUILD_SHARE = 0.6
-# How long the layout waits for all of that at most before it comes out of the dark anyway.
-READY_AT_LATEST = 4.0
+# How long the layout waits for all of that at most before it comes out of the dark anyway: only
+# for when something went wrong, as it would be seen being painted.
+READY_AT_LATEST = 20.0
 # How far the screen's edges fade into the dark, as a share of its width and height, and how
 # dark they get.
 VIGNETTE = 0.18
@@ -339,7 +340,7 @@ def layout_game(rng: random.Random) -> Game:
     _build_towns(game.constructions)
     _sow_farms(game.constructions, random.Random(3))
     for stops, power, kinds, years, goods in (
-        ((OLD_TOWN, FARMS), Power.STEAM, PASSENGER_KINDS, TANK, PEOPLE),
+        ((OLD_TOWN, FARMS), Power.STEAM, (Kind.LIGHT,), TANK, PEOPLE),
         ((OLD_TOWN, CITY, OLD_TOWN, WEST), Power.STEAM, GOODS_KINDS, TY2, FARM_GOODS),
         ((FARMS, CITY), Power.DIESEL, GOODS_KINDS, DIESEL, FARM_GOODS),
         ((FARMS, CITY), Power.DIESEL, PASSENGER_KINDS, MODERN, PEOPLE),
@@ -511,6 +512,8 @@ class MenuScene:
     _building: Steps[_Layout] | None = None
     _shown: float = 0.0
     _waited: float = 0.0
+    # Whether the whole map in view is painted, and whether every train has its pictures.
+    _laid: bool = False
     _pictured: bool = False
     _steps: int = 0
     _most_waiting: int = 0
@@ -562,27 +565,30 @@ class MenuScene:
         layout = self._layout
         railway = layout.game.railway
         railway.run(seconds / SECONDS_PER_MONTH)
-        # Every train's pictures are asked for before the chunks, so they are drawn first and
-        # ready before the trains come into sight.
-        if not self._pictured:
-            self._pictured = layout.trains.pages_ready(railway.trains, camera)
         board = ((low.x, low.y), (high.x, high.y))
         shaded = layout.ground.draw(draw_list, camera, center, *board, 0)
         stand = layout.ground.stand
         layout.pixels.over_ground = shaded
         layout.pixels.stand = stand.stand if shaded and stand is not None else None
         layout.pixels.unpack = None if stand is None else stand.unpack
+        layout.pixels.unseen = not self._laid
         complete = layout.pixels.draw(draw_list, camera, center, board, ground_below=shaded)
         self._waited += seconds
         if self._shown == 0.0:
             waiting = layout.pixels.waiting()
             self._most_waiting = max(self._most_waiting, waiting, 1)
             _tell_page(BUILD_SHARE + (1 - BUILD_SHARE) * (1 - waiting / self._most_waiting))
-        if self._shown < 1.0 and (complete or self._waited > READY_AT_LATEST):
+        self._laid = self._laid or complete or self._waited > READY_AT_LATEST
+        if self._shown < 1.0 and self._laid:
             self._shown = 1.0 if _page_fades() else min(1.0, self._shown + seconds / FADE_IN)
         layout.signals.draw(draw_list, railway, camera, center, near=False)
-        over = layout.pixels.draw_near_sides, layout.pixels.draw_again
-        layout.trains.draw(draw_list, railway, camera, center, *over)
+        # The trains' pictures, which take seconds each, are asked for only once the whole map is
+        # painted: the same workers paint both, and the map would wait for them.
+        if self._laid:
+            if not self._pictured:
+                self._pictured = layout.trains.pages_ready(railway.trains, camera)
+            over = layout.pixels.draw_near_sides, layout.pixels.draw_again
+            layout.trains.draw(draw_list, railway, camera, center, *over)
         layout.signals.draw(draw_list, railway, camera, center, near=True)
         if self._shown < 1.0:
             draw_list.add_rect_filled(low, high, color_u32((*DEEP[:3], 1.0 - self._shown)))

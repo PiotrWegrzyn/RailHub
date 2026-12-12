@@ -957,7 +957,7 @@ def test_a_new_game_without_pictures_shows_the_work_and_opens_on_its_biggest_tow
 
     assert shell._show.year is None
     assert shown[0] is not None
-    assert shown[0].startswith(WORK[0])
+    assert shown[0].startswith(WORK)
     assert view.camera.zoom_level >= VISIT_ZOOM
     assert (view.camera.center_x, view.camera.center_y) == view.tile_map.grid.center(8, 15)
 

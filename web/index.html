@@ -173,7 +173,7 @@ Query parameters:
         const folder = pyodide.runPython("from railroads.ui.pixel.sheet import SHEET_DIR\nstr(SHEET_DIR)");
         for (const name of SPRITES) {
             try {
-                const bytes = new Uint8Array(await (await fetched(`sprites/${name}`)).arrayBuffer());
+                const bytes = new Uint8Array(await (await fetched(`sprites/${name}?v=__VERSION__`)).arrayBuffer());
                 pyodide.FS.writeFile(`${folder}/${name}.part`, bytes);
                 pyodide.FS.rename(`${folder}/${name}.part`, `${folder}/${name}`);
             } catch (error) {
@@ -228,10 +228,14 @@ Query parameters:
     const LOAD_BYTES = Number("__LOAD_BYTES__") || 0;
     const BYTES_SHARE = 60;
     const GAME_STARTED = 80;
+    // Lines in an order shuffled for each visit.
+    const shuffled = lines =>
+        lines.map(line => [Math.random(), line]).sort((a, b) => a[0] - b[0]).map(([, line]) => line);
     // The make-believe work shown with it, a line every WORK_MS, until the page is ready: the
     // same lines as the game's waiting screen (railroads.ui.waiting_screen.WORK), written in by
-    // build_site.py.
+    // build_site.py, shuffled for each visit.
     const WORK = "__WORK__";
+    const work = shuffled(WORK);
     const WORK_MS = 2500;
     // Tips under it, a new one every TIP_MS in an order shuffled for each visit; the same tips
     // as railroads.ui.waiting_screen.TIPS.
@@ -268,7 +272,7 @@ Query parameters:
         "Land past the map's edge shows before you buy it.",
     ];
     const TIP_MS = 8000;
-    const tips = TIPS.map(tip => [Math.random(), tip]).sort((a, b) => a[0] - b[0]).map(([, tip]) => tip);
+    const tips = shuffled(TIPS);
     const tipLine = document.getElementById("landing-tip");
     function showTip() {
         if (!tipLine.isConnected) clearInterval(tipping);
@@ -283,9 +287,9 @@ Query parameters:
         const share = LOAD_BYTES
             ? Math.min(BYTES_SHARE, Math.round(BYTES_SHARE * bytes / LOAD_BYTES))
             : 0;
-        const work = WORK[Math.floor(performance.now() / WORK_MS) % WORK.length];
+        const line = work[Math.floor(performance.now() / WORK_MS) % work.length];
         const percent = Math.max(reached, share);
-        const text = reached >= 100 ? "Ready" : `${work} (${percent}%)...`;
+        const text = reached >= 100 ? "Ready" : `${line} (${percent}%)...`;
         loader.textContent = text;
         play.disabled = reached < 100;
         play.textContent = reached >= 100 ? "Play online" : text;
