@@ -328,7 +328,7 @@ The ideas every change to the game should follow.
 - An engine that burns fuel stands at every station while it takes it on: a steam engine 5 seconds and
   1 more for each car, a diesel 2 and half a second more. Loading goes on meanwhile. Electrics never
   stand for fuel.
-- Wires cost $500 a cell over single track and $50 a month to keep, and as many times more over double
+- Wires cost $500 a cell over single track and $25 a month to keep, and as many times more over double
   and quadruple track as the track itself.
 - An engine's pull is a fixed number of tonnes of its own and never grows with the cars: a
   freight engine pulls just a full train of coal in the cars of the era it comes in, so with the

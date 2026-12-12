@@ -16,6 +16,7 @@ TEXTURE = 64
 
 class Glyph(Enum):
     COW = "cow"
+    WAREHOUSE = "warehouse"
 
 
 def cow() -> Image.Image:
@@ -49,20 +50,34 @@ def cow() -> Image.Image:
     return mask
 
 
-SHAPES = {Glyph.COW: cow}
+def warehouse() -> Image.Image:
+    """A warehouse from the front: a broad low gable over a wide open door with crates stacked in
+    it, as the shape's mask."""
+    mask = Image.new("L", (DRAWN, DRAWN), 0)
+    draw = ImageDraw.Draw(mask)
+    draw.polygon(((256, 40), (506, 168), (506, 478), (6, 478), (6, 168)), fill=255)
+    draw.rectangle((92, 222, 420, 478), fill=0)
+    for crate in ((118, 370, 244, 478), (268, 370, 394, 478), (193, 244, 319, 346)):
+        draw.rectangle(crate, fill=255)
+    return mask
 
 
-def glyph_pixels(glyph: Glyph) -> np.ndarray:
-    """A glyph's texture's pixels: white, as opaque as the shape covers each."""
-    alpha = SHAPES[glyph]().resize((TEXTURE, TEXTURE), Image.LANCZOS)
-    pixels = np.full((TEXTURE, TEXTURE, 4), 255, dtype=np.uint8)
+SHAPES = {Glyph.COW: cow, Glyph.WAREHOUSE: warehouse}
+
+
+def glyph_pixels(glyph: Glyph, across: int = TEXTURE) -> np.ndarray:
+    """The pixels of a glyph's texture, so many `across`: white, as opaque as the shape covers
+    each."""
+    alpha = SHAPES[glyph]().resize((across, across), Image.LANCZOS)
+    pixels = np.full((across, across, 4), 255, dtype=np.uint8)
     pixels[..., 3] = np.asarray(alpha, dtype=np.uint8)
     return pixels
 
 
 @cache
-def _texture(glyph: Glyph) -> hello_imgui.TextureGpu:
-    return hello_imgui.create_texture_gpu_from_rgba_data(np.ascontiguousarray(glyph_pixels(glyph)))
+def _texture(glyph: Glyph, across: int) -> hello_imgui.TextureGpu:
+    pixels = np.ascontiguousarray(glyph_pixels(glyph, across))
+    return hello_imgui.create_texture_gpu_from_rgba_data(pixels)
 
 
 def draw_glyph(
@@ -72,7 +87,10 @@ def draw_glyph(
     size: float,
     colour: int,
 ) -> None:
-    """A glyph `size` across at a place on the screen, in a colour packed for a draw list."""
-    texture = imgui.ImTextureRef(_texture(glyph).texture_id())
-    bottom_right = (top_left[0] + size, top_left[1] + size)
-    draw_list.add_image(texture, top_left, bottom_right, (0, 0), (1, 1), colour)
+    """A glyph `size` across at a place on the screen, in a colour packed for a draw list, its
+    texture as fine as the screen there so that it stays sharp however small."""
+    density = imgui.get_io().display_framebuffer_scale.x
+    across = min(TEXTURE, round(size * density))
+    texture = imgui.ImTextureRef(_texture(glyph, across).texture_id())
+    left, top = (round(at * density) / density for at in top_left)
+    draw_list.add_image(texture, (left, top), (left + size, top + size), (0, 0), (1, 1), colour)

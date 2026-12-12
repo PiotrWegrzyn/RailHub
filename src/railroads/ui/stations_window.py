@@ -1,7 +1,7 @@
 """The stations window: a full-screen kit window (railroads.ui.kit) listing every station, with
-its level, how many cars of each good it has room for, the goods it holds at a glance as the full
-cars of them, the fullest first, the passengers and mail waiting there, what the buildings it
-gathers from make and what the buildings it hands out to still want. Filters above the list (a
+its level, how many cars of each good it has room for, the passengers and mail waiting there, the
+goods it holds or gathers, the most held first, and what the buildings it hands out to still want,
+as the station window's cards. Filters above the list (a
 search of stations and goods, goods in stock, made around or wanted, a category) keep the stations
 with such goods and show only those goods; the window keeps them while the game runs, and a click
 on a column's head sorts by it."""
@@ -22,7 +22,6 @@ from railroads.ui.ornate import keep_in_front
 from railroads.ui.palette import MADE_FILL, MET_FILL, MUTED, Rgba
 from railroads.ui.station_stock import (
     SHOWN_AMOUNT,
-    STOCK_FILL,
     Flow,
     GoodsFilter,
     GoodsRow,
@@ -32,9 +31,6 @@ from railroads.ui.station_stock import (
     draw_flow,
     flow_size,
     goods_rows,
-    stock_flows,
-    stock_full,
-    stock_tip,
     supply_flows,
     supply_tip,
     unfold_room,
@@ -43,7 +39,7 @@ from railroads.ui.station_stock import (
 from railroads.ui.theme import LIST_TABLE_FLAGS, draw_good_icon, tip, window_top
 from railroads.words import plural
 
-ROW_HEIGHT = 60.0
+ROW_HEIGHT = 70.0
 # A good's icon in the goods columns, as small as those of a schedule's cargo, the room between
 # its icon and its amount, between two goods, and between two lines of them.
 GOOD_ICON = 18.0
@@ -70,28 +66,20 @@ COLUMNS = (
             f"and {STORAGE_CARS} or more for each storage upgrade"
         ),
     ),
-    (
-        "Stockpile",
-        0.24,
-        (
-            "The freight it holds, trains brought it or it gathered it, the most first: how much, "
-            "big, the most it can hold in bronze and how many full cars of it by the wagon; each "
-            "fills as it nears its room. Sorts by how full the fullest is"
-        ),
-    ),
     ("Waiting", 0.1, "The passengers and mail waiting for a train"),
     (
         "Supply",
-        0.21,
+        0.33,
         (
-            "On the left what it holds now, filling up to all it can hold; on the right, from the "
+            "The goods it holds or gathers, the most held first: on the left what it holds now, "
+            "filling up to all it can hold, red once full; on the right, from the "
             "top, the most the buildings around could make a month, what came a month on average "
             "over the last three and what came last month. Sorts by what came last month"
         ),
     ),
     (
         "Demand",
-        0.21,
+        0.33,
         (
             "What the buildings it hands out to still want, each card filling as it is met: on the "
             "left this month; on the right, from the top, the most they want a month, what they "
@@ -100,7 +88,7 @@ COLUMNS = (
     ),
     ("", 0.0, ""),
 )
-STATION, LEVEL, ROOM, STOCKPILE, WAITING, SUPPLY, DEMAND, LOOK = range(len(COLUMNS))
+STATION, LEVEL, ROOM, WAITING, SUPPLY, DEMAND, LOOK = range(len(COLUMNS))
 
 
 @dataclass(frozen=True)
@@ -113,27 +101,10 @@ class StationRow:
     goods: tuple[GoodsRow, ...]
     # How many cars of each good it has room for.
     cars: int = 0
-    # What came to it and what the buildings around still want of it, at a glance.
+    # What it holds and what came to it, and what the buildings around still want of it, at a
+    # glance.
     supply: tuple[Flow, ...] = ()
-    # The freight it holds, at a glance.
-    stock: tuple[Flow, ...] = ()
     demand: tuple[Flow, ...] = ()
-
-    @property
-    def stocked(self) -> list[GoodsRow]:
-        """The freight it holds, the fullest of its room first."""
-        held = [
-            row
-            for row in self.goods
-            if row.held >= SHOWN_AMOUNT and row.car and row.key_good not in TRAVELLERS
-        ]
-        return sorted(held, key=lambda row: (-row.fullness, row.key.value))
-
-    @property
-    def fullest(self) -> GoodsRow | None:
-        """Its freight's row holding the most of what it can hold of it."""
-        stocked = self.stocked
-        return stocked[0] if stocked else None
 
     def held(self, travellers: bool) -> dict[Good | Need, float]:
         """What it holds of its freight, or of the passengers and mail waiting there."""
@@ -151,21 +122,15 @@ class StationRow:
 
 
 def sort_stations(rows: list[StationRow], column: int, descending: bool) -> list[StationRow]:
-    """Stations sorted by a column: by name, level, room, how full their fullest stockpile is, how
-    many wait there, how much is made around and how much is still wanted; ties by name."""
+    """Stations sorted by a column: by name, level, room, how many wait there, how much came last
+    month and how much is still wanted; ties by name."""
     by_name = sorted(rows, key=lambda row: row.name)
-
-    def fullness(row: StationRow) -> float:
-        fullest = row.fullest
-        return fullest.fullness if fullest is not None else 0.0
-
     keys: dict[int, Callable[[StationRow], object]] = {
         STATION: lambda row: row.name,
         LEVEL: lambda row: row.level,
         ROOM: lambda row: row.cars,
-        STOCKPILE: fullness,
         WAITING: lambda row: sum(row.held(travellers=True).values()),
-        SUPPLY: lambda row: sum(flow.last or 0.0 for flow in row.supply),
+        SUPPLY: lambda row: sum(flow.last for flow in row.supply),
         DEMAND: lambda row: sum(flow.amount for flow in row.demand),
     }
     return sorted(by_name, key=keys.get(column, keys[STATION]), reverse=descending)
@@ -247,7 +212,6 @@ def _draw_flow_line(
     flows: tuple[Flow, ...],
     fill: Rgba,
     hover: Callable[[Flow], None],
-    full: Callable[[Flow], bool] = lambda _: False,
 ) -> None:
     """Goods or needs at a glance on one line, the most first, as many as fit, the rest counted
     after them and listed on hover."""
@@ -255,9 +219,7 @@ def _draw_flow_line(
         _centred_line()
         kit.none_mark()
         return
-    room = imgui.get_content_region_avail().x
-    if flows[0].last is not None:
-        room -= unfold_room()
+    room = imgui.get_content_region_avail().x - unfold_room()
     fitting, used = 0, 0.0
     for number, flow in enumerate(flows):
         width = flow_size(flow)[0] + (CARD_GAP if number else 0.0)
@@ -271,7 +233,7 @@ def _draw_flow_line(
     for number, flow in enumerate(flows[:fitting]):
         if number:
             imgui.same_line(0, CARD_GAP)
-        draw_flow(flow, fill, full(flow), lambda flow=flow: hover(flow))
+        draw_flow(flow, fill, lambda flow=flow: hover(flow))
     if fitting < len(flows):
         imgui.same_line(0, MORE_GAP)
         imgui.set_cursor_pos_y(top + (ROW_HEIGHT - imgui.get_text_line_height()) / 2)
@@ -413,11 +375,9 @@ class StationsWindow:
         names = {row.key.value for row in kept}
         supply = supply_flows(held, with_travellers(made, demand))
         wants = demand_flows(held, demand)
-        stock = [flow for flow in stock_flows(held) if flow.key not in TRAVELLERS]
         if self.filter.active:
             supply = [flow for flow in supply if flow.key.value in names]
             wants = [flow for flow in wants if flow.key.value in names]
-            stock = [flow for flow in stock if flow.key.value in names]
         return StationRow(
             station,
             name,
@@ -426,7 +386,6 @@ class StationsWindow:
             held.cars,
             supply=tuple(supply),
             demand=tuple(wants),
-            stock=tuple(stock),
         )
 
     def _draw_table(
@@ -495,8 +454,6 @@ class StationsWindow:
         imgui.same_line(0, 5)
         kit.wagon_mark()
         tip(f"Room for {row.cars} of the era's cars of each good")
-        imgui.table_set_column_index(STOCKPILE)
-        _draw_flow_line(row.stock, STOCK_FILL, stock_tip, stock_full)
         imgui.table_set_column_index(WAITING)
         _centred_line()
         draw_good_counts(row.held(travellers=True), "nobody", "waiting for a train")
