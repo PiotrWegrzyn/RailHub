@@ -155,7 +155,8 @@ The ideas every change to the game should follow.
   demand, and someone to sell large amounts to.
 - Most money comes from the needs of grown homes, not from food or passengers.
 - Goods fall into categories of need: food, common goods, heating, building materials and drink.
-  Any kind of good in a category meets that need.
+  Any kind of good in a category meets that need. Planks belong to none, so that they are left
+  for the works that make things of them.
 - Base goods are needed; comforts and novelties, such as newspapers, chairs or beer, are only a
   bonus. Every home must have food, heating, building materials and common goods, tenements and
   blocks of flats luxury goods too, and diesel for their cars once cars come; drink, faith,

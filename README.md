@@ -534,7 +534,7 @@ than dry land unless a row names it:
 | Coffee plantation | 0.00027 + 0.00027 per doubling + 0.0011 per satisfied point | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population | from 1700, 1 a cell, 1 a neighbourhood | only over coffee deposits |
 | Rubber plantation | 0.002 + 0.002 per doubling + 0.0081 per satisfied point | population, food x2; kept off by ore, heavy industry x2 |  | 1 a cell, 1 a neighbourhood | only over rubber deposits |
 | Incense grove | 0.0011 + 0.0011 per doubling + 0.0045 per satisfied point | population, food x2; kept off by ore, heavy industry x2 |  | 1 a cell, 1 a neighbourhood | only over incense deposits |
-| Sawmill | 0.00000052 + 0.00000052 per doubling + 0.0000021 per satisfied point (sawmill x10, industry x0.1) | population, ore x2, industry, trade x4, military |  |  | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
+| Sawmill | 0.00000022 + 0.00000022 per doubling + 0.0000009 per satisfied point (sawmill x10, industry x0.1) | population, ore x2, industry, trade x4, military |  |  | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
 | Textile mill, big textile mill, mega textile mill | 0.00000012 + 0.00000012 per doubling + 0.0019 per satisfied point (textile mill x0.5) | population, ore x2, industry, trade x4, military |  | from 1780 | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
 | Furniture maker, big furniture maker, mega furniture maker | 0.000000074 + 0.000000074 per doubling + 0.0019 per satisfied point (furniture maker x0.5) | population, ore x2, industry, trade x4, military |  |  | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
 | Winery, big winery, mega winery | 0.00000003 + 0.00000003 per doubling + 0.0019 per satisfied point (winery x0.5) | population, ore x2, industry, trade x4, military |  |  | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
@@ -780,7 +780,7 @@ window (H) lists the same.
 | Aircraft factory (era 5) | 12 planes | 36 steel (from era 2), 12 copper (from era 4), 12 fuel (from era 2), 12 electronics (from era 6) | 77.73 building materials |
 | Steel mill (era 2) | 30 steel | 37.5 iron ore (from era 2), 75 coal (from 1700), 75 gas (from oil and fuel demand 13) | 1.819 building materials |
 | Shipyard | 20 goods | 10.8 steel (from era 2), 5.4 planks | 1.959 building materials |
-| Sawmill | 25 planks, 5 wood chips | 25 logs | 3 machinery (from era 3), 2 fuel (from oil and fuel demand 11) |
+| Sawmill | 25 planks, 5 wood chips | 25 logs | 3 machinery (from era 3), 2 fuel (from oil and fuel demand 11), 0.2062 building materials |
 | Soy sauce brewery | 17 soy sauce | 5.1 soybeans, 5.1 wheat, 2.04 salt | 0.1715 building materials |
 | Gasworks (era 2) | 40 gas | 20 coal (from 1700) | 0.3 building materials |
 | Potter | 25 pots | 12.5 clay | 0.1359 building materials |
@@ -1001,7 +1001,7 @@ doesn't join to another gathers and hands out nothing. Goods handed out on their
 player nothing.
 
 What a building needs comes in two lists, what it must get and its bonus goods. A home must get
-food, heating, building materials (any of bricks, cement, glass, limestone and planks) and common
+food, heating, building materials (any of bricks, cement, glass and limestone) and common
 goods, a tenement and a block of flats luxury goods too, every home diesel fuel once the vehicles
 tile opens cars for it, and a skyscraper appliances besides (`HOME_MUSTS`); it wants as much again
 of each as a bonus, and everything else it wants is a bonus: drink of any kind, faith,
@@ -1039,7 +1039,7 @@ what they actually make, not on what they could.
 
 Processors have boosts that raise what they make, and bonus goods only for what they build
 with: a steel mill needs its iron ore to make steel, and every works but those that make building
-materials (sawmills, brickworks, cement works and glassworks) takes a unit of them a month for
+materials (brickworks, cement works and glassworks) takes a unit of them a month for
 each $20,000 of its trade (`TRADE_A_MATERIAL`) as a bonus good that raises its satisfaction but
 not what it makes. A building whose every need is a bonus good keeps them as demands, since
 they are all it is for: a jeweller demands its gold and diamonds. The hex details show what each
