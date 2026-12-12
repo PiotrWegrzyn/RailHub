@@ -14,6 +14,7 @@ from railroads.ui import buy_train, trains_window
 from railroads.ui.station_offers import Offer
 from railroads.ui.train_table import Row, TrainTable, row_pitch
 from railroads.ui.train_texts import (
+    brought_from,
     carried_in,
     ride_rows,
     train_warning,
@@ -44,12 +45,42 @@ def test_a_stop_offers_the_cars_the_train_brings_in_from_the_stop_before() -> No
     assert carried == [Good.CATTLE, Good.COAL]
 
 
+def test_a_stop_offers_every_good_of_the_mixed_cars_the_train_brings_in() -> None:
+    mixes = [Mix((Good.WHEAT, Good.APPLES)), Mix((Good.MAIZE, Good.WHEAT))]
+    train = train_calling_at(Stop((1, 1), [*mixes]), Stop((5, 5)))
+
+    carried = carried_in(train, 1)
+
+    assert carried == [Good.WHEAT, Good.APPLES, Good.MAIZE]
+
+
+def test_the_cars_let_go_at_a_stop_are_those_it_has_none_like_of() -> None:
+    mix = Mix((Good.WHEAT, Good.APPLES))
+    train = train_calling_at(
+        Stop((1, 1), [mix, mix, Good.COAL], generations=[0, 0, 2]),
+        Stop((3, 3), refuel_only=True),
+        Stop((5, 5), [mix, Good.COAL]),
+    )
+
+    let_go = train.cars_let_go(2)
+
+    assert let_go == [(mix, 0), (Good.COAL, 2)]
+
+
 def test_the_first_stop_offers_what_the_train_brings_back_from_the_last() -> None:
     train = train_calling_at(Stop((1, 1)), Stop((5, 5), [Good.WHEAT]))
 
     carried = carried_in(train, 0)
 
     assert carried == [Good.WHEAT]
+
+
+def test_a_stop_says_where_the_train_brings_a_good_from() -> None:
+    train = train_calling_at(Stop((1, 1), [Good.CATTLE]), Stop((5, 5)), Stop((9, 9)))
+
+    origins = [brought_from(train, 1, good) for good in (Good.CATTLE, Good.COAL)]
+
+    assert origins == [(1, 1), None]
 
 
 def test_the_list_draws_a_twenty_five_car_train_led_by_a_dining_car(gui: None) -> None:

@@ -10,7 +10,7 @@ refuelling stops are set, and its stops as cards and on the map, as for a train.
 import math
 from collections import Counter
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from imgui_bundle import icons_fontawesome_4 as fa
 from imgui_bundle import imgui
@@ -35,7 +35,7 @@ from railroads.sim.trains import (
 )
 from railroads.ui import kit
 from railroads.ui.buy_train import BuyScreen, EnginePicture
-from railroads.ui.demand_view import draw_needs, needs_of
+from railroads.ui.demand_view import needs_of
 from railroads.ui.ornate import card, ornate_window, section, tile
 from railroads.ui.palette import (
     BRONZE,
@@ -43,6 +43,7 @@ from railroads.ui.palette import (
     BRONZE_LIGHT,
     GUNMETAL,
     MADE_FILL,
+    MET_FILL,
     MUTED,
     Rgba,
 )
@@ -52,9 +53,15 @@ from railroads.ui.station_offers import Offer, Supplies, goods_to_load
 from railroads.ui.station_stock import (
     CARD_WIDTH,
     Flow,
+    demand_flows,
+    demand_tip,
     draw_flow,
+    draw_flows,
+    flow_size,
+    place_tip,
     supply_flows,
     supply_tip,
+    unfold_room,
     with_travellers,
 )
 from railroads.ui.theme import (
@@ -87,12 +94,14 @@ from railroads.ui.train_table import (
     TrainTable,
     draw_cargo_counts,
     engine_icon,
-    shown_status,
+    gathering_tip,
+    standing_text,
     train_rows,
 )
 from railroads.ui.train_texts import (
     CARGO_WORTH,
     FIRST_TIP,
+    brought_from,
     car_weight,
     carried_in,
     engine_summary,
@@ -139,6 +148,7 @@ BIG_LOCK = 26.0
 LOCK_ROW = 14.0
 # Where a stop card's rows start, after their labels.
 CARD_LABEL = 130.0
+KEEP_CARS = "Keep cars"
 # How often, in seconds, what a train's cargo is worth is worked out again.
 WORTH_EVERY = 0.5
 TRAINS, SCHEDULES = "Trains", "Schedules"
@@ -179,7 +189,10 @@ class TrainsWindow:
     # What each stop's station has to send on each month, worked out at most every WORTH_EVERY
     # seconds, by station.
     _supplied: Fresh[Cell, Mapping[Good, float]] = field(default_factory=lambda: Fresh(WORTH_EVERY))
-    _cards: Fresh[Cell, dict[Good, Flow]] = field(default_factory=lambda: Fresh(WORTH_EVERY))
+    # What the buildings around each stop's station made last month and could make, as often.
+    _made: Fresh[Cell, dict[Good, tuple[float, float]]] = field(
+        default_factory=lambda: Fresh(WORTH_EVERY)
+    )
     # The generation of cars added to each train's stops, by train name: 0 for the newest.
     _asked: dict[str, int] = field(default_factory=dict)
     # Stop cards the player folded away or opened, by schedule and stop; the rest are open but
@@ -210,17 +223,13 @@ class TrainsWindow:
         return self._rides.get(train.name, lambda: railway.ride(train, self.worth(railway, train)))
 
     def _supply_cards(self, railway: Railway, station: Cell) -> dict[Good, Flow]:
-        """A stop's goods as the station window's supply cards, kept for a moment as they change
-        only as trains load and monthly."""
-
-        def made() -> dict[Good, Flow]:
-            trade = railway.station_trade
-            around = {} if trade is None else trade.made_around(station)
-            demand = railway.station_demand(station)
-            cards = supply_flows(railway.station_goods(station), with_travellers(around, demand))
-            return {Good(card.key.value): card for card in cards}
-
-        return self._cards.get(station, made)
+        """A stop's goods as the station window's supply cards, what the buildings around make
+        kept for a moment as it changes only monthly."""
+        trade = railway.station_trade
+        made = self._made.get(station, lambda: {} if trade is None else trade.made_around(station))
+        around = with_travellers(made, railway.station_demand(station))
+        cards = supply_flows(railway.station_goods(station), around)
+        return {Good(card.key.value): card for card in cards}
 
     def supplied(self, supplies: Supplies, station: Cell) -> Mapping[Good, float]:
         """What a station has to send on each month, kept for a moment as it changes only
@@ -795,7 +804,7 @@ class TrainsWindow:
             return
         upgrade_menu(railway, train)
         imgui.text_disabled(
-            f"{ENGINES[train.engine].title}{DOT}{shown_status(train.status, titles)}"
+            f"{ENGINES[train.engine].title}{DOT}{standing_text(railway, train, titles)}"
         )
         schedule = railway.schedules.of(train)
         if schedule is not None:
@@ -872,8 +881,16 @@ class TrainsWindow:
         if not train.cars:
             imgui.same_line()
             imgui.text_disabled("no cars")
+        gathering = railway.calls.gathering(train)
         for index, (car, worth) in enumerate(zip(train.cars, worths, strict=True)):
             imgui.same_line(0, 4 if index else 12)
+            if index in gathering:
+                good, held, size = gathering[index][0]
+                tooltip = gathering_tip(gathering[index])
+                car_chip(f"pulled{index}", good, held, tooltip, size, gathering=True)
+                caption_under(f"{tonnes_text(car.tonnes)} t")
+                _lock_over(True)
+                continue
             if car.dining:
                 dining_chip(f"pulled{index}", "Dining car: carries nothing, costs its trips")
                 caption_under(f"{tonnes_text(car.tonnes)} t")
@@ -1025,7 +1042,9 @@ class TrainsWindow:
                 needs = needs_of(demand, goods)
                 if self.by_wanted:
                     needs.sort(key=lambda need: -demand.record(need).left)
-                draw_needs(demand, needs)
+                wants = demand_flows(railway.station_goods(following.cell), demand)
+                flows = [flow for need in needs for flow in wants if flow.key == need]
+                draw_flows(flows, MET_FILL, demand_tip, "none", gap=OFFER_GAP)
         return removed
 
     def _fuel_engine(self, train: Train) -> str:
@@ -1198,6 +1217,7 @@ class TrainsWindow:
         for slot in range(len(stop.cars), self._slots(railway, train, stop)):
             place(slot)
             empty_car_slot()
+        self._draw_keep_cars(railway, train, index, stop, onward, left)
         if stop.cars:
             planned = railway.stop_tonnes(train, stop)
             if self._editing is not None:
@@ -1237,6 +1257,32 @@ class TrainsWindow:
         caption_room()
         self._draw_taken(railway, stop)
 
+    def _draw_keep_cars(
+        self, railway: Railway, train: Train, index: int, stop: Stop, onward: str, left: float
+    ) -> None:
+        """A button taking on at this stop the cars the train would leave here (cars_let_go) as
+        well, unlocked, so that what the station has no use for rides on to the next."""
+        let_go = train.cars_let_go(index)
+        if not let_go or len(stop.cars) >= self._most_cars(railway, train):
+            return
+        style = imgui.get_style()
+        wide = imgui.calc_text_size(KEEP_CARS).x + 2 * style.frame_padding.x
+        right = imgui.get_cursor_pos_x() + imgui.get_content_region_avail().x
+        imgui.same_line(0, 10)
+        if imgui.get_cursor_pos_x() + wide > right:
+            imgui.new_line()
+            caption_room()
+            imgui.set_cursor_pos_x(left)
+        if imgui.button(KEEP_CARS):
+            for cargo, asked in let_go:
+                self._add_car(railway, train, stop, cargo, asked)
+            train.cars_changed(index)
+        came_from = railway.name_of(train.stops[train.before(index)].cell)
+        tip(
+            f"Keep the cars it comes with from {came_from} too: what this station has no use\n"
+            f"for rides on to {onward}"
+        )
+
     def _draw_last_ride(self, index: int, following: str) -> None:
         """What the last ride from a schedule's stop to the next earned, once one was made on its
         stops as they are."""
@@ -1269,7 +1315,7 @@ class TrainsWindow:
         return MOST_CARS if self._editing is not None else railway.most_cars(train)
 
     def _add_car(
-        self, railway: Railway, train: Train, stop: Stop, cargo: Good | General, asked: int
+        self, railway: Railway, train: Train, stop: Stop, cargo: Cargo, asked: int
     ) -> None:
         if self._editing is not None:
             railway.schedules.add_car(train, stop, cargo, asked)
@@ -1381,17 +1427,38 @@ class TrainsWindow:
             return tonnes > spare + EPSILON
 
         offers = sort_offers(offers, demand, self.by_wanted)
-        cards = self._supply_cards(railway, stop.cell)
+        supply = self._supply_cards(railway, stop.cell)
+        tiles = [
+            replace(
+                supply.get(offer.good)
+                or Flow(
+                    offer.good,
+                    offer.waiting,
+                    0.0,
+                    last=0.0,
+                    room=waiting_here.limit(offer.good),
+                ),
+                car=railway.car_capacity(offer.good, train.engine, None, asked),
+            )
+            for offer in offers
+        ]
         left = imgui.get_cursor_pos_x()
-        per_row = max(1, int(imgui.get_content_region_avail().x // (CARD_WIDTH + OFFER_GAP)))
+        pitch = max((flow_size(goods)[0] for goods in tiles), default=CARD_WIDTH) + OFFER_GAP
+        room = imgui.get_content_region_avail().x - unfold_room()
+        per_row = max(1, int((room + OFFER_GAP) // pitch))
+        # How far the tiles of a row stand aside for the one before them that is unfolded.
+        aside = 0.0
         following = train.stops[train.onward(index)].cell
 
         def place(slot: int) -> None:
             if slot and not slot % per_row:
                 caption_room()
             next_good_slot(slot, left, per_row, gap=OFFER_GAP)
+            imgui.set_cursor_pos_x(left + slot % per_row * pitch + aside)
 
-        for number, offer in enumerate(offers):
+        for number, (offer, goods) in enumerate(zip(offers, tiles, strict=True)):
+            if not number % per_row:
+                aside = 0.0
             place(number)
             wanted = wanted_next(demand, offer.good)
             tonnes = railway.car_tonnes(offer.good, train.engine, asked)
@@ -1403,10 +1470,8 @@ class TrainsWindow:
                 imgui.push_style_var(
                     imgui.StyleVar_.alpha.value, style.alpha * style.disabled_alpha
                 )
-            card = cards.get(offer.good) or Flow(
-                offer.good, offer.waiting, offer.waiting, waiting_here.car(offer.good), 0.0
-            )
-            clicked = _offer_card(card, wanted)
+            clicked = _offer_card(goods, wanted)
+            aside += imgui.get_item_rect_size().x - flow_size(goods)[0]
             if blocked:
                 imgui.pop_style_var()
             elif clicked and not _was_dragged():
@@ -1417,7 +1482,9 @@ class TrainsWindow:
             spot(f"cargo:{index}:{offer.good.value}")
             if imgui.is_item_hovered():
                 self._shown_map.good = offer.good
-                _offer_tip(card, pay, tonnes)
+                origin = brought_from(train, index, offer.good)
+                comes_from = railway.name_of(origin) if origin is not None else ""
+                _offer_tip(goods, pay, tonnes, comes_from)
             caption_under(f"{pay_text(pay)} · {car_weight(tonnes)}")
         for number, general in enumerate(generals, start=len(offers)):
             place(number)
@@ -1493,18 +1560,19 @@ def general_wanted(general: General, held: Callable[[Good], float], demand: Stat
 def _offer_card(card: Flow, wanted: bool) -> bool:
     """A good to load as the station window's supply card, outlined in green when the next stop
     wants it; returns whether it was clicked."""
-    clicked = draw_flow(card, MADE_FILL, button=f"offer {card.key.value}")
-    if wanted:
-        low, high = imgui.get_item_rect_min(), imgui.get_item_rect_max()
-        imgui.get_window_draw_list().add_rect(low, high, color_u32(GROWN), 7.0, thickness=2.5)
-    return clicked
+    return draw_flow(
+        card, MADE_FILL, button=f"offer {card.key.value}", outline=GROWN if wanted else None
+    )
 
 
-def _offer_tip(card: Flow, pay: float, tonnes: float) -> None:
-    """The good's supply card's tooltip, and what a unit pays at the next stop and what a full
-    car weighs."""
+def _offer_tip(card: Flow, pay: float, tonnes: float, comes_from: str = "") -> None:
+    """The good's supply card's tooltip, where the train itself brings it from, if it does, and
+    what a unit pays at the next stop and what a full car weighs."""
+    place_tip(gap=24.0)
     imgui.begin_tooltip()
     supply_tip(card)
+    if comes_from:
+        imgui.text(f"This train brings it from {comes_from}: a car for it carries it on")
     imgui.text_disabled(f"A full car weighs {car_weight(tonnes)}")
     imgui.text_disabled(f"A unit pays {pay_text(pay)} at the next stop")
     imgui.end_tooltip()

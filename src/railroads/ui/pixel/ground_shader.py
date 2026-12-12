@@ -189,6 +189,17 @@ class _Programs:
     dress: int
 
 
+@dataclass
+class TintLayer:
+    """Cells tinted over the map (GroundShader.set_tints): their colours on the graphics card, with
+    what they were worked out from, and the map area last drawn tinted by them."""
+
+    tints: int = 0
+    version: object = None
+    picture: RenderTarget | None = None
+    drawn: tuple | None = None
+
+
 class GroundShader:
     """The compiled shaders, what they read on the graphics card (the cells, the slopes' light
     with the water and mountains round the ground, the rasters hills and mountains rise from and
@@ -233,10 +244,9 @@ class GroundShader:
         self._art = RenderTarget()
         self._view_shown = RenderTarget(floats=True)
         self._screen = RenderTarget()
-        self._tinted = RenderTarget()
-        self._tints = new_texture()
-        self.tints_version: object = None
-        self._tinted_key: tuple | None = None
+        # The cells a lens tints, and those the stations shown reach.
+        self.lens = TintLayer()
+        self.reach = TintLayer()
         self._drawn: tuple[View, int, int] | None = None
         self._shown: tuple[View, Screen, int, int, bool] | None = None
         self.cells_version = -1
@@ -340,9 +350,13 @@ class GroundShader:
         self._beds = _floats(beds)
         self.bed_version = version
 
-    def set_tints(self, colours: npt.NDArray[np.uint8], version: object) -> None:
-        """Takes each cell's tint as (rows, cols, 4) RGBA bytes, clear where it has none."""
-        GL.glBindTexture(GL.GL_TEXTURE_2D, self._tints)
+    def set_tints(self, layer: TintLayer, colours: npt.NDArray[np.uint8], version: object) -> None:
+        """Takes each cell's tint for a layer as (2 x rows, cols, 4) RGBA bytes, clear where it
+        has none: the rows of the map, then again for the edges of cells edged in a colour of
+        their own."""
+        if not layer.tints:
+            layer.tints = new_texture()
+        GL.glBindTexture(GL.GL_TEXTURE_2D, layer.tints)
         rows, cols = colours.shape[:2]
         GL.glTexImage2D(
             GL.GL_TEXTURE_2D,
@@ -355,10 +369,11 @@ class GroundShader:
             GL.GL_UNSIGNED_BYTE,
             np.ascontiguousarray(colours),
         )
-        self.tints_version = version
+        layer.version = version
 
     def tinted(
         self,
+        layer: TintLayer,
         size: tuple[int, int],
         flat: tuple[float, float, float, float, float, float],
         raised: tuple[View, Screen] | None = None,
@@ -367,8 +382,10 @@ class GroundShader:
         it shows (set_tints): the map point at device pixel (x, y) from its top left corner being
         (a x + b y + e, c x + d y + f) for `flat` (a, b, c, d, e, f), or, with `raised`, the
         ground raised up to it where the ground picture of that view and screen shows it."""
-        key = (size, flat, raised, self.tints_version, self.bed_version)
-        if self._tinted.fit(*size) or self._tinted_key != key:
+        if layer.picture is None:
+            layer.picture = RenderTarget()
+        key = (size, flat, raised, layer.version, self.bed_version)
+        if layer.picture.fit(*size) or layer.drawn != key:
             a, b, c, d, e, f = flat
             uniforms = self._plane_uniforms() | {
                 "lifted": ("1i", (int(raised is not None),)),
@@ -387,10 +404,10 @@ class GroundShader:
                     "scale": ("1f", (screen.scale,)),
                     "relief_origin": ("2i", (view.left - 1, view.top - 1)),
                 }
-            inputs = (self._tints, self._relief.texture)
-            self._run(self._tinted, self._programs.tint, uniforms, inputs)
-            self._tinted_key = key
-        return self._tinted.texture
+            inputs = (layer.tints, self._relief.texture)
+            self._run(layer.picture, self._programs.tint, uniforms, inputs)
+            layer.drawn = key
+        return layer.picture.texture
 
     def art(self, view: View) -> int:
         """The texture holding the ground's art pixels in `view`, one texel each, drawn again

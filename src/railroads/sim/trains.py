@@ -2113,6 +2113,22 @@ class Train:
                 return earlier
         return (index - 1) % count
 
+    def cars_let_go(self, index: int) -> list[tuple[Cargo, int]]:
+        """The cars the train comes to the stop at `index` with that it leaves there, each with
+        the generation asked for it: those taken on at the stop before (before) with none like
+        them among this one's."""
+        before = self.before(index)
+        if before == index:
+            return []
+        kept = self.stops[index].asked()
+        let_go = []
+        for car in self.stops[before].asked():
+            if car in kept:
+                kept.remove(car)
+            else:
+                let_go.append(car)
+        return let_go
+
     def restart(self) -> None:
         """Sends the train back to its first stop after its stops change."""
         self.platform = None
