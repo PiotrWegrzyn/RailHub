@@ -247,7 +247,8 @@ LIT_FARMS: dict[str, Callable[[], Sprite]] = {
     "sugar_beet": beet_farm,
     "hop_garden": hop_farm,
 }
-LIT = frozenset({*PORTS, *FISHERIES, *STATIONS, "oil_well", *MIRROR_WORKS, *LIT_FARMS})
+REFINERIES = {"refinery", "big_refinery", "mega_refinery"}
+LIT = frozenset({*PORTS, *FISHERIES, *STATIONS, "oil_well", *MIRROR_WORKS, *LIT_FARMS, *REFINERIES})
 LIT_SCALE = 1.0
 
 SPRITES: dict[str, Callable[[], Sprite]] = {

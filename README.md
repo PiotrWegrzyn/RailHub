@@ -342,14 +342,16 @@ and shrunk by averaging to as fine as the screen (`railroads.ui.pixel.trains.Fin
     shapes, with the bank rounded off past it and the ground strewn round it clear of the street.
   - **Models** (`models`): trains are small models of boxes, cylinders and roofs, drawn with the
     map's own projection, shaded by the light and outlined.
-  - **Lit scenes** (`art.lit_scene`): ports, fisheries, stations, the oil well, the big and mega
-    mirror works and the farmsteads of sugar and hops (`art.lit_farmsteads`) are whole scenes of
-    models in metres under one sun with its shadows, the ports, stations, oil well and mirror
-    works after real ones. Mirrors give back the sky and still water what stands round it, crude
-    oil less of both. A station (`art.stations`) is drawn turned along each of the four ways
-    track runs, its platform apart from what stands on it and from what reaches over the track,
-    such as a footbridge, which trains pass under (`before_trains`). Each level has two or three
-    looks, and the cell a station stands in picks one of them.
+  - **Lit scenes** (`art.lit_scene`): ports, fisheries, stations, the mirror works, the oil well
+    (`art.oil_field`), the oil refineries (`art.oil_refinery`) and the farmsteads of sugar and
+    hops (`art.lit_farmsteads`) are whole scenes of models in metres under one sun with its
+    shadows, the ports, stations, mirror works, oil well and refineries after real ones. Mirrors
+    give back the sky, and still water and oil what stands round them. Smoke, steam and flames
+    are drawn apart and laid over the model (`art.oil_parts`), and name boards spell real words.
+    A station (`art.stations`) is drawn turned along each of the four ways track runs, its
+    platform apart from what stands on it and from what reaches over the track, such as a
+    footbridge, which trains pass under (`before_trains`). Each level has two or three looks, and
+    the cell a station stands in picks one of them.
   - **Chunks:** the map is drawn in 256-pixel chunks as the view reaches them and kept as textures
     (`world`). Each chunk is put together from the ground, the track (`track_art`) and what stands
     on it (`scenery`); `projection` says where map points land in the picture, and `noise` gives
