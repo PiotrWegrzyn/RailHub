@@ -13,7 +13,7 @@ from railroads.sim.trains import ENGINES, Stop, Train
 FIRST, MIDDLE, LAST = (6, 3), (6, 14), (6, 26)
 ALONE = (20, 14)
 # Carries fuel for 13 cells: enough from one station of the line to the next, not for the whole way.
-SHORT_RANGE = "novelty"
+SHORT_RANGE = "coppernob"
 
 
 def line_of_three() -> Railway:
@@ -149,7 +149,7 @@ def test_a_schedule_says_when_no_station_is_within_its_weakest_trains_reach() ->
 
     bought(railway, schedule)
 
-    assert "no station is within the 13 cells" in schedule.problem
+    assert f"no station is within the {ENGINES[SHORT_RANGE].tank:.0f} cells" in schedule.problem
 
 
 @pytest.mark.parametrize(("engine", "stands"), [(SHORT_RANGE, True), ("planet", False)])
