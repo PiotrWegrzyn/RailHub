@@ -16,6 +16,7 @@ from railroads.ui.pixel.stand_shader import (
     PAGE,
     StandShader,
     around,
+    common,
     lift_source,
     shape_source,
     sheet_for,
@@ -173,3 +174,11 @@ def test_without_a_ground_shader_nothing_stands_on_the_graphics_card() -> None:
     stand = StandShader.make(None, SpriteSheet.load_bytes)
 
     assert stand is None
+
+
+def test_two_boxes_share_the_pixels_both_hold() -> None:
+    shared = common((0, 0, 10, 10), (6, 4, 10, 10))
+    apart = common((0, 0, 10, 10), (10, 0, 5, 5))
+
+    assert shared == (6, 4, 4, 6)
+    assert apart is None

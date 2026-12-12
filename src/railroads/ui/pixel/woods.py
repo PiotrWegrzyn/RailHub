@@ -11,7 +11,7 @@ stands of spruces among broadleaved trees and palms in the jungle, and their gre
 in some regions and more golden in others."""
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
 
 import numpy as np
 import numpy.typing as npt
@@ -96,6 +96,25 @@ class Trees:
     depth: FloatArray
     wild: BoolArray
     lift: FloatArray | None = None
+
+    def clear_of(self, boxes: FloatArray, sizes: IntArray, anchors: IntArray) -> Trees:
+        """Those of them standing clear of these boxes of the picture (TrackArt.raised_boxes): a
+        tree whose foot lies in one, or beside it with its crown, as its sprite of these `sizes`
+        and `anchors` is wide, reaching in, would show over the bridge it stands behind."""
+        if not len(boxes) or not len(self.x):
+            return self
+        (left, top), (right, bottom) = boxes[:, :2].min(axis=0), boxes[:, 2:].max(axis=0)
+        from_left = self.x - anchors[self.sprite, 0]
+        to_right = from_left + sizes[self.sprite, 0]
+        near = np.flatnonzero(
+            (to_right > left) & (from_left < right) & (self.y > top) & (self.y < bottom)
+        )
+        hidden = (to_right[near, None] > boxes[:, 0]) & (from_left[near, None] < boxes[:, 2])
+        hidden &= (self.y[near, None] > boxes[:, 1]) & (self.y[near, None] < boxes[:, 3])
+        clear = np.ones(len(self.x), dtype=bool)
+        clear[near[hidden.any(axis=1)]] = False
+        kept = {field.name: getattr(self, field.name) for field in fields(self)}
+        return Trees(**{name: of if of is None else of[clear] for name, of in kept.items()})
 
 
 def tree_looks(sheet: SpriteSheet) -> npt.NDArray[np.int64]:

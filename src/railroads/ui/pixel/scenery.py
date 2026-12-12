@@ -110,7 +110,6 @@ from railroads.ui.pixel.town_fillers import cell_sixths
 from railroads.ui.pixel.town_roads import cell_at_point
 from railroads.ui.pixel.track_art import (
     BANK,
-    BANK_SLOPE,
     BRIDGE_WIDTH,
     GUIDEWAY_LIFT,
     PLATFORM_WIDTH,
@@ -1645,8 +1644,8 @@ def _under_raised(
     sprite: IntArray,
 ) -> BoolGrid:
     """Which of the things standing where `at` holds are drawn under track raised over the
-    ground round them, on a bridge or the embankment up to it: what hides any of that track
-    without standing before it, and what stands behind it and reaches up into the embankment or
+    ground round them, on a bridge or the ramp up to it: what hides any of that track
+    without standing before it, and what stands behind it and reaches up into the ramp or
     bridge carrying it, which hides its foot rather than it stand on them (_track_masks)."""
     px, py = at
     under = np.zeros(len(px), dtype=bool)
@@ -1896,7 +1895,7 @@ def _track_masks(
     pixel nearest the cell's middle at (`half`, `half`), each as 1 where it does and 0
     elsewhere: the track itself, as far out over the ground as its bank, both tracks of double
     track, a bridge's deck or a station's platform reach (_track_side), at the height it runs at;
-    where it runs raised, on a bridge or an embankment, what carries it, from the ground up to its
+    where it runs raised, on a bridge or a ramp, what carries it, from the ground up to its
     deck and a steel bridge's truss over it; and the ground under that and behind it, which it
     hides."""
     cx, cy = projection.to_pixels(*grid.center(*cell))
@@ -1917,7 +1916,7 @@ def _track_masks(
         if piece.bed == TrackBed.BRIDGE and piece.bridge == Bridge.STEEL:
             up = [lift + TRUSS_MIDDLE for lift in up]
         over = [(px, py - lift) for (px, py), lift in zip(ground, up, strict=True)]
-        foot = strip_along(ground, side + BANK_SLOPE * max(up))
+        foot = strip_along(ground, side)
         for shape in (ground + over[::-1], strip_along(ground, side, up), foot):
             body.polygon(shape, fill=255)
         far = [(px, py - 2 * half) for px, py in ground]

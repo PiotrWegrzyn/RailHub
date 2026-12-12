@@ -434,6 +434,10 @@ The ideas every change to the game should follow.
   light. Where tracks part, long timbers lie under both. From afar its sleepers are drawn two or
   four as one rather than melt into stripes. On hills and mountains it rises with the ground on
   a smoothed bed, with no spikes at bends.
+- Track climbs to a bridge on supports like the bridge's own, never on a bank of earth: on timber
+  bents to a wooden one, arches to a stone one, masonry piers to a steel one and concrete piers to a
+  concrete one, down to low walls at its foot. Trains cross a bridge inside it: its near railing,
+  parapet or truss and the bars over the track stand before them.
 - Track that nothing joins ends inside its cell, at a station and in the open alike: its rails,
   sleepers and bank, rounded off with the ground strewn round it, stop short of any street along
   the cell's edge, with a buffer stop across every track. Once track joins that end, the stop goes and the track runs on to the edge. The stops are

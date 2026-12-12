@@ -10,7 +10,7 @@ import pickle
 import time
 import zlib
 from collections import OrderedDict
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from functools import cache
 from typing import NamedTuple, Protocol
@@ -163,8 +163,15 @@ class TrainLayer:
         self._before = BeforeTrains(world)
 
     def draw(
-        self, draw_list: imgui.ImDrawList, railway: Railway, camera: IsoCamera, center: Vec2
+        self,
+        draw_list: imgui.ImDrawList,
+        railway: Railway,
+        camera: IsoCamera,
+        center: Vec2,
+        near_sides: Callable[[imgui.ImDrawList], None] = lambda draw_list: None,
     ) -> None:
+        """Draws the trains, those on the rails before the `near_sides` of bridges
+        (PixelLayer.draw_near_sides) and the maglevs, which run high over them, after."""
         projection = self.world.projection
         scale = camera.pixel_scale or camera.cell_width / PIXEL_CELL_WIDTH
         density = max(1, round(imgui.get_io().display_framebuffer_scale.x))
@@ -190,6 +197,7 @@ class TrainLayer:
         for picture in self._pictures(shown, factor, origin, scale, now):
             if picture.guided and not covered:
                 covered = True
+                near_sides(draw_list)
                 self._cover(draw_list, railway, under, origin, scale, density)
             picture.draw(draw_list)
             box, place = picture.box, picture.place
@@ -199,6 +207,7 @@ class TrainLayer:
             if place.rise < GUIDEWAY_LIFT:
                 under.append(picture)
         if not covered:
+            near_sides(draw_list)
             self._cover(draw_list, railway, under, origin, scale, density)
         self._smoke(draw_list, shown, origin, scale)
         self._draw_between(shown, factor)

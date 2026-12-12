@@ -346,7 +346,11 @@ fine as the screen (`railroads.ui.pixel.trains.FinePainter`).
     lies, so it lies in the right perspective whichever way it runs and on bends. From afar it
     draws sleepers two or four as one and keeps each rail a whole bright line, so nothing
     shimmers as the map moves. Where tracks part, long timbers lie under both, and where track
-    crosses other track its sleepers stop at the other's. It is drawn finer than shown and
+    crosses other track its sleepers stop at the other's. Beside a bridge it climbs on a ramp on
+    supports like the bridge's, and what stands on a bridge's near side, its railing, parapet or
+    truss, comes as a picture of its own laid over the trains crossing it
+    (`PixelLayer.draw_near_sides`); nothing grows where raised track would hide it. It is drawn
+    finer than shown and
     averaged down, so its edges are smooth. It lies in the ground's picture, so trees and
     buildings stand over it. Buildings near it stand where
     they hide as little of it as they can without leaving their cell; one too tall for that, such

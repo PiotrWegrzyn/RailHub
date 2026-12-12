@@ -86,7 +86,7 @@ BRIDGES: dict[Bridge, BridgeKind] = {
         "concrete", 4, 125.0, 1.0, over_track=True, electric=True, maglev=True
     ),
 }
-# The embankment a flyover climbs on in the cell before and after it: track there costs half as
+# The ramp a flyover climbs on in the cell before and after it: track there costs half as
 # much again, which the flyover's own price takes in for both, and trains run as on hills.
 RAMP_RULES = TrackRules(can_build=True, cost_factor=2.0, speed_factor=0.7, price_factor=1.5)
 RAMP_PRICE_FACTOR = 2 * (RAMP_RULES.price_factor - 1.0)
