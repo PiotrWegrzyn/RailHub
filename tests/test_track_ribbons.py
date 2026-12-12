@@ -7,6 +7,7 @@ from railroads.ui.iso_camera import PIXEL_CELL_WIDTH
 from railroads.ui.pixel.projection import PixelProjection
 from railroads.ui.pixel.track_art import TrackArt
 from railroads.ui.pixel.track_ribbons import (
+    BED,
     METRE,
     ROUNDED_PAST,
     SHAPE,
@@ -94,3 +95,15 @@ def test_track_crossing_other_track_leaves_out_its_sleepers_over_the_others() ->
 
     assert len(whole.kept) == 1
     assert len(crossing.kept) == 2
+
+
+@pytest.mark.parametrize("ends", [(0, 6), (3, 9), (2, 8), (0, 4)])
+def test_track_on_flat_land_is_told_to_lie_level(ends: tuple[int, int]) -> None:
+    piece = Track(CELL, ends)
+    track = track_of(piece)
+
+    shapes = track.shapes([piece], 0, 0, *track.projection.size, 2, 1, lifted=False)
+
+    assert shapes is not None
+    ribbons = shapes.triangles[shapes.triangles[:, -1] >= BED]
+    assert set(ribbons[:, 4].tolist()) == {1.0}
