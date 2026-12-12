@@ -17,6 +17,7 @@ from railroads.ui.train_table import (
     TrainTable,
     carried,
     cars_width,
+    gathered_text,
     heading_of,
     shown_status,
     sort_rows,
@@ -184,3 +185,15 @@ def test_the_cars_column_is_never_narrower_than_its_head(gui: None) -> None:
     width = cars_width(rows)
 
     assert width > WAGON[0]
+
+
+@pytest.mark.parametrize(
+    ("held", "text"),
+    [(85.7, "wheat 86 of 89"), (88.9, "wheat 88 of 89"), (0.0, "wheat 0 of 89")],
+)
+def test_goods_gathering_for_a_car_never_read_as_enough_while_still_short(
+    held: float, text: str
+) -> None:
+    shown = gathered_text(Good.WHEAT, held, 89.0)
+
+    assert shown == text
