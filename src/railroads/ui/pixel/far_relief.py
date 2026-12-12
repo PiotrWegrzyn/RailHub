@@ -91,11 +91,11 @@ def _hills(tile_map: TileMap) -> Floats:
     """The hills of the closer map on hilly cells no minor river runs through, from the lowest to
     the highest: x, y, how far each reaches to either side and how high it is (hill_tops)."""
     grid = tile_map.grid
-    found = np.column_stack(hill_tops(*grid.size()))
+    hilly = _land(tile_map, Relief.HILLS) & (tile_map.stream == 0)
+    found = np.column_stack(hill_tops(*grid.center(*np.nonzero(hilly))))
     rows, cols = grid.cell_at(found[:, 0], found[:, 1])
     inside = np.asarray(grid.contains(rows, cols))
     found, rows, cols = found[inside], rows[inside], cols[inside]
-    hilly = _land(tile_map, Relief.HILLS) & (tile_map.stream == 0)
     found = found[hilly[rows, cols]]
     return found[np.argsort(found[:, 3], kind="stable")]
 

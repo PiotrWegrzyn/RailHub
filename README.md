@@ -106,8 +106,9 @@ A new game is set up first with:
   side with the player's land and holding some land is for sale, twelve at the start, the
   first for $377,000 and each after it for the next Fibonacci number of thousands ($610,000,
   $987,000, ...). Past the map's edge each lot shows the ground of the place's map there, its
-  rivers, lakes, forests, hills and mountains without the buildings, dimmed behind a chain and a
-  padlock with its price, so what lies there is no surprise. A click asks to
+  rivers, lakes, forests, hills and mountains without the buildings, laid out at every zoom as the
+  board of hexagons the map is from afar and dimmed behind a chain and a padlock with its price, so
+  what lies there is no surprise. A click asks to
   confirm; the lot is then cut from the place's map (`newgame.place_map`) and grown on its own
   from 850 to the year it is bought behind the waiting screen, with only a quarter of the
   buildings every map keeps at least one of, picked at random, and each novelty not built yet

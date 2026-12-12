@@ -2,10 +2,13 @@
 owned is drawn where it lies, past the map's edge or in a gap of it, with the ground of the
 place's map there (railroads.newgame.place_map), which reaches past the place's own map into the
 real world: its rivers, lakes, forests, hills and mountains, without the buildings, so what lies
-there is no surprise; or as the world map shows it where the place's map isn't known. It lies behind a chain with a padlock, and with its price if it is on
-offer. A click on one asks to confirm buying it."""
+there is no surprise. It is laid out as the board of cells the zoomed-out map is
+(railroads.ui.pixel.far_shader), at every zoom; or as the world map shows it where the place's map
+isn't known. It lies in shade behind a chain with a padlock, and with its price if it is on offer.
+A click on one asks to confirm buying it."""
 
 import math
+from collections.abc import Callable
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -19,8 +22,13 @@ from railroads.sim.tilemap import TileMap
 from railroads.ui import kit
 from railroads.ui.ground_picture import cell_colors
 from railroads.ui.iso_camera import IsoCamera, Vec2
+from railroads.ui.pixel.far_relief import FarRelief, far_relief
+from railroads.ui.pixel.far_shader import cell_kinds
 from railroads.ui.theme import BRASS, BRASS_DARK, GONE, OVERLAY, colored, rgba_u32
 from railroads.words import dollars
+
+# A box on screen, in points: left, top, right and bottom.
+type Box = tuple[float, float, float, float]
 
 CONFIRM_POPUP = "Buy land###buy land"
 CONFIRM_WIDTH = 380.0
@@ -61,20 +69,34 @@ def world_uv(tile_map: TileMap, point: Vec2) -> Vec2:
 @dataclass(frozen=True)
 class PlacePicture:
     """The ground of the place's map under the player's land and the lots shown round it, a
-    pixel a cell, and the place's cell its pixel (0, 0) shows. Only that much of the place's
-    map is asked for, as the land past the place's own map is made when it is first asked for
-    (railroads.mapgen.place_map)."""
+    pixel a cell, and the place's cell its pixel (0, 0) shows; with what a board of those cells
+    needs besides: their kinds, all but the lots shown left out, and what rises on them
+    (railroads.ui.pixel.far_shader). Only that much of the place's map is asked for, as the land
+    past the place's own map is made when it is first asked for (railroads.mapgen.place_map)."""
 
     pixels: np.ndarray
+    kinds: np.ndarray
+    relief: list[FarRelief]
     top: int
     left: int
 
     @classmethod
     def of(cls, place: Windowed, lots: Lots) -> PlacePicture:
         shown = {lot for lot, _ in shown_lots(lots)}
-        top, left, rows, cols = lots.window_of(lots.owned | shown)
-        pixels = cell_colors(place.window(top, left, rows, cols))
-        return cls(np.ascontiguousarray(pixels), top, left)
+        window = lots.window_of(lots.owned | shown)
+        ground = place.window(*window)
+        kinds = cell_kinds(ground)
+        # The sides of a lot cut through cells beside it too.
+        near = np.lib.stride_tricks.sliding_window_view(
+            np.pad(lots.in_lots(window, shown), 1), (3, 3)
+        )
+        kinds[..., 3] = ~near.any(axis=(2, 3))
+        pixels = np.ascontiguousarray(cell_colors(ground))
+        return cls(pixels, kinds, far_relief(ground), window[0], window[1])
+
+    def origin(self, lots: Lots) -> Vec2:
+        """Where the corner of the picture's first cell's plane lies on the game's map."""
+        return lots.map_point((self.left, self.top * HEX_ROW_STEP))
 
     def uv(self, point: Vec2) -> Vec2:
         """Where a point on the place's map's plane lies on the picture."""
@@ -85,6 +107,15 @@ class PlacePicture:
     def uvs(self, lots: Lots, lot: Lot) -> list[Vec2]:
         """Where a lot's corners lie on the picture, in the order of lot_corners."""
         return [self.uv(corner) for corner in lots.corners(lot)]
+
+
+@dataclass(frozen=True)
+class Board:
+    """The place's ground laid out as a board of cells over a box of the screen: `drawn` draws it
+    there and returns its picture, called only once a lot is in sight."""
+
+    box: Box
+    drawn: Callable[[], imgui.ImTextureRef]
 
 
 @dataclass(frozen=True)
@@ -186,11 +217,20 @@ class LandOffers:
         lots: Lots,
         world: imgui.ImTextureRef,
         cash: float,
+        board: Board | None = None,
     ) -> None:
+        """Draws the lots in sight: on the place's `board`, as its plain picture where there is
+        none, or on the `world` map."""
         price = lots.price()
-        ground = self._place_texture()
         tint, dark, light = rgba_u32(LAND_TINT), rgba_u32(STEEL_DARK), rgba_u32(STEEL)
-        for drawn in self._drawn(camera, center, draw_list, tile_map, lots, ground is not None):
+        box = None if board is None else board.box
+        in_sight = self._drawn(
+            camera, center, draw_list, tile_map, lots, self.place is not None, box
+        )
+        ground = None
+        if any(drawn.on_place for drawn in in_sight):
+            ground = self._place_texture() if board is None else board.drawn()
+        for drawn in in_sight:
             picture = ground if drawn.on_place else world
             points, corners = drawn.points, drawn.uvs
             for a, b, c, d in ((0, 1, 2, 3), (3, 4, 5, 0)):
@@ -224,8 +264,10 @@ class LandOffers:
         tile_map: TileMap,
         lots: Lots,
         on_place: bool,
+        box: Box | None = None,
     ) -> list[DrawnLot]:
-        """The lots in sight as they are drawn from this camera, found again only once it moves."""
+        """The lots in sight as they are drawn from this camera, found again only once it moves;
+        those on the place's ground on its picture, or on its board covering `box`."""
         low, high = draw_list.get_clip_rect_min(), draw_list.get_clip_rect_max()
         seen = (low.x - LINK, low.y - LINK, high.x + LINK, high.y + LINK)
         shown = self.shown(lots)
@@ -239,6 +281,7 @@ class LandOffers:
             seen,
             id(tile_map),
             on_place,
+            box,
             self._shown,
         )
         if self._drawn_lots is not None and self._drawn_lots[0] == key:
@@ -254,7 +297,10 @@ class LandOffers:
             screen = list(zip(row_x, row_y, strict=True))
             if not reaches_box(screen, seen, TAG_REACH):
                 continue
-            if on_place and place_uvs is not None:
+            if on_place and box is not None:
+                wide, high = box[2] - box[0], box[3] - box[1]
+                uvs, place = [((x - box[0]) / wide, (y - box[1]) / high) for x, y in screen], True
+            elif on_place and place_uvs is not None:
                 uvs, place = place_uvs, True
             else:
                 uvs, place = self._world_uvs(tile_map, lot, plane), False

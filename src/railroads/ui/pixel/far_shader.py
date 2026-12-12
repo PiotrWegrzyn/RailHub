@@ -38,6 +38,9 @@ SHALLOW_FROM = 8.0
 BEVEL = (0.3, 0.45)
 SEAM = 0.45
 SEAM_DARK = (0.5, 0.75)
+# Cells up to this many points across have their trees lying flat on them, as the small marks they
+# are so far out; on bigger ones, as the land for sale has close up, they stand up.
+LYING_UP_TO = 16.0
 # How bright hills are against their cell's colour on the side of the light and in shade, as bare turf
 # or sand and as the woods over them, and the ground between them; and how bright the rock and the
 # snow of mountains are, the rock where it is cold, and how far up them snow lies down to, from 0 at
@@ -107,10 +110,12 @@ float lit_ball(vec2 q, float r) {
 vec3 trees(vec3 rgb, vec2 d, int biome, ivec2 cell) {
     vec3 floor_colour = rgb * 0.72;
     vec3 out_rgb = floor_colour;
+    bool standing_up = points_per_cell > @LYING_UP_TO@;
     for (int i = 0; i < 7; i++) {
         if (rnd(cell, 30 + i) < 0.1) continue;
         vec2 at = SLOTS[i] + (vec2(rnd(cell, 10 + i), rnd(cell, 20 + i)) - 0.5) * 0.08;
         vec2 q = d - at;
+        if (standing_up) q.y = (q.y - 0.06) * @TILT@;
         if (biome == @TAIGA@) {
             float t = (q.y + 0.17) / 0.24;
             vec2 s = q - vec2(0.05, 0.03);
@@ -242,8 +247,12 @@ void main() {
         colour = vec4(0.0);
         return;
     }
-    vec2 d = p - centre_of(cell);
     uvec4 kind = texelFetch(kinds, cell, 0);
+    if (kind.a > 0u) {
+        colour = vec4(0.0);
+        return;
+    }
+    vec2 d = p - centre_of(cell);
     int biome = int(kind.r);
     int relief = int(kind.g);
     bool water = water_biome(biome);
@@ -313,6 +322,7 @@ def fragment_source() -> str:
         "SEAM": glsl_number(SEAM),
         "SEAM_DARK": glsl_number(SEAM_DARK[0]),
         "DEEP_SEAM_DARK": glsl_number(SEAM_DARK[1]),
+        "LYING_UP_TO": glsl_number(LYING_UP_TO),
         "TILT": glsl_number(TILT),
         "TURF_LIT": _vec3(TURF[0]),
         "TURF_SHADED": _vec3(TURF[1]),
@@ -343,8 +353,8 @@ def _vec3(rgb: tuple[float, float, float]) -> str:
 
 
 def cell_kinds(tile_map: TileMap) -> npt.NDArray[np.uint8]:
-    """What the board needs to know of every cell besides its colour: its biome, its relief and
-    whether a minor river runs through it."""
+    """What the board needs to know of every cell besides its colour: its biome, its relief,
+    whether a minor river runs through it and whether to leave it out, which none is here."""
     kinds = np.zeros((*tile_map.terrain.shape, 4), dtype=np.uint8)
     kinds[..., 0] = biome_grid(tile_map)
     kinds[..., 1] = tile_map.relief
@@ -388,6 +398,10 @@ class FarShader:
 
     def __del__(self) -> None:
         let_go(self._colours, self._kinds, *(texture for texture, _, _ in self._relief.values()))
+
+    def another(self, relief: list[FarRelief]) -> FarShader:
+        """Another board by the same program, with this rising on it."""
+        return FarShader(self._program, relief)
 
     def set_cells(
         self, colours: npt.NDArray[np.uint8], kinds: npt.NDArray[np.uint8], version: object
