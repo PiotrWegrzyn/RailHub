@@ -87,7 +87,8 @@ from railroads.ui.train_table import (
     TrainTable,
     draw_cargo_counts,
     engine_icon,
-    shown_status,
+    gathering_tip,
+    standing_text,
     train_rows,
 )
 from railroads.ui.train_texts import (
@@ -795,7 +796,7 @@ class TrainsWindow:
             return
         upgrade_menu(railway, train)
         imgui.text_disabled(
-            f"{ENGINES[train.engine].title}{DOT}{shown_status(train.status, titles)}"
+            f"{ENGINES[train.engine].title}{DOT}{standing_text(railway, train, titles)}"
         )
         schedule = railway.schedules.of(train)
         if schedule is not None:
@@ -872,8 +873,16 @@ class TrainsWindow:
         if not train.cars:
             imgui.same_line()
             imgui.text_disabled("no cars")
+        gathering = railway.calls.gathering(train)
         for index, (car, worth) in enumerate(zip(train.cars, worths, strict=True)):
             imgui.same_line(0, 4 if index else 12)
+            if index in gathering:
+                good, held, size = gathering[index][0]
+                tooltip = gathering_tip(gathering[index])
+                car_chip(f"pulled{index}", good, held, tooltip, size, gathering=True)
+                caption_under(f"{tonnes_text(car.tonnes)} t")
+                _lock_over(True)
+                continue
             if car.dining:
                 dining_chip(f"pulled{index}", "Dining car: carries nothing, costs its trips")
                 caption_under(f"{tonnes_text(car.tonnes)} t")
