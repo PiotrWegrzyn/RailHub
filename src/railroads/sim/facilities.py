@@ -22,8 +22,8 @@ from collections.abc import Callable, Mapping
 from types import MappingProxyType
 
 from railroads.sim.constructions import ANNEX_SPACE, Facility
-from railroads.sim.goods import Good
-from railroads.sim.station_goods import StationGoods
+from railroads.sim.goods import Good, Need
+from railroads.sim.station_goods import StationGoods, add
 
 __all__ = ["Facility"]
 
@@ -122,4 +122,6 @@ def supply(goods: StationGoods, facility: Facility, price: Callable[[Good], floa
         goods.stockpile[good] -= stocked
     if taken - stocked > 0:
         goods.release(good, taken - stocked)
+    if taken > 0:
+        add(goods.moved.handed, (Need(good.value), good), taken)
     return cost

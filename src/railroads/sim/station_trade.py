@@ -35,7 +35,7 @@ from railroads.sim.grids import Cell, FloatArray, Within, flat_within_any
 from railroads.sim.ladders import PASSENGERS_PER_POINT
 from railroads.sim.points import Points
 from railroads.sim.reach import ring_starts
-from railroads.sim.station_goods import StationGoods
+from railroads.sim.station_goods import StationGoods, add
 from railroads.sim.steps import Steps, finish
 from railroads.sim.tiles import dropped
 from railroads.sim.trade import (
@@ -45,6 +45,7 @@ from railroads.sim.trade import (
     StationOrder,
     Trade,
     input_stock,
+    stores_together,
 )
 from railroads.sim.yearly import makes_of, needs_of
 
@@ -145,9 +146,10 @@ class StationTrade:
             for good, amount in gathered.items():
                 goods.stockpile[good] = goods.stockpile.get(good, 0.0) + amount
         for station, handed_for in trade.handed_for.items():
-            demand = railway.station_demand(station)
-            for (need, _), amount in handed_for.items():
+            demand, moved = railway.station_demand(station), railway.station_goods(station).moved
+            for (need, good), amount in handed_for.items():
                 demand.use(need, amount)
+                add(moved.handed, (need, good), amount)
         yield
         capacity, homes = {}, {}
         stations = railway.stations()
@@ -156,7 +158,12 @@ class StationTrade:
             goods = railway.station_goods(station)
             for good, amount in travellers.items():
                 goods.board(good, amount)
-            got = dict(trade.gathered.get(station, {}))
+            got = stores_together(
+                trade.gathered.get(station, {}),
+                stores_together(
+                    trade.owned_brought.get(station, {}), trade.owned_reserved.get(station, {})
+                ),
+            )
             goods.count_month(got | {good: goods.stockpile[good] for good in travellers})
             wanted = self._needs(counts, station)
             needs = self._short_after_local(station, wanted, trade)
@@ -194,11 +201,12 @@ class StationTrade:
             for need, amount in needs.items()
         }
 
-    def hand_out_now(self, station: Cell, good: Good) -> None:
-        """Hands a good trains have just brought to a station to the buildings around it that
-        still want it this month, at once: the nearest first, as in a month's trade
-        (railroads.sim.economy.distribute). Each takes up to what it needs in a month, less what
-        it took already; a processor up to the room in its stockpile. They pay as they take."""
+    def hand_out_now(self, station: Cell, good: Good, unloaded: float = 0.0) -> None:
+        """Hands a good trains have just brought to a station, `unloaded` of it this moment, to the
+        buildings around it that still want it this month, at once: the nearest first, as in a
+        month's trade (railroads.sim.economy.distribute). Each takes up to what it needs in a
+        month, less what it took already; a processor up to the room in its stockpile. They pay as
+        they take."""
         growth, railway = self._growth, self._growth.railway
         if railway is None or good in TRAVELLERS:
             return
@@ -217,8 +225,15 @@ class StationTrade:
             if not wants:
                 continue
             got, demand = self._share_out(cells, bounds, need, have, wants)
-            if self._give(station, goods, need, good, float(got.sum())) <= 0:
+            given = self._give(station, goods, need, good, float(got.sum()))
+            if given <= 0:
                 continue
+            at_once = min(given, unloaded)
+            unloaded -= at_once
+            if at_once > 0:
+                add(goods.moved.at_once, (need, good), at_once)
+            if given > at_once:
+                add(goods.moved.handed, (need, good), given - at_once)
             met = ratio(got, demand)
             for kind, want in wants.items():
                 took = want * met

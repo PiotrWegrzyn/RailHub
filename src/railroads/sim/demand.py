@@ -107,21 +107,26 @@ class StationDemand:
             others += capacity * (1.0 - share)
         return homes, others
 
-    def deliver(self, good: Good, amount: float) -> float:
-        """Takes in passengers or mail getting off; returns what they earned: their freight for
-        each one a need they meet still has demand for, the need with the most left first, and
-        nothing for the rest."""
+    def take_in(self, good: Good, amount: float) -> dict[Need, float]:
+        """Takes in passengers or mail getting off; returns how many of them each need they meet
+        still had demand for, the need with the most left first. Nobody wanted the rest."""
         fits = [need for need in self.capacity if good in FITS[need] and self.capacity[need] > 0]
         fits.sort(key=lambda need: -self.record(need).left)
-        paid = 0.0
+        wanted: dict[Need, float] = {}
         for need in fits:
-            took = min(amount - paid, self.record(need).left)
+            took = min(amount, self.record(need).left)
             if took > 0:
                 self.use(need, took)
-                paid += took
-            if amount - paid <= EPSILON:
+                wanted[need] = took
+                amount -= took
+            if amount <= EPSILON:
                 break
-        return freight_of(good) * paid
+        return wanted
+
+    def deliver(self, good: Good, amount: float) -> float:
+        """Takes in passengers or mail getting off; returns what they earned: their freight for
+        each one wanted there (take_in), and nothing for the rest."""
+        return freight_of(good) * sum(self.take_in(good, amount).values())
 
     def worth(self, cargo: list[tuple[Good, float]]) -> list[float]:
         """What each load of passengers or mail would earn if it got off here now, one after
