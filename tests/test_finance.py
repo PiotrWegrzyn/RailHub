@@ -1,7 +1,13 @@
 import pytest
 
 from railroads.sim.constructions import Track, TrackWidth
-from railroads.sim.finance import START_CASH, Finances, track_price, track_upkeep
+from railroads.sim.finance import (
+    ELECTRIC_TRACK_UPKEEP,
+    START_CASH,
+    Finances,
+    track_price,
+    track_upkeep,
+)
 from railroads.sim.tilemap import Relief, Temperature, Terrain, Tile, Vegetation
 from railroads.sim.track_rules import Bridge, TrackBed
 from railroads.words import dollars
@@ -70,7 +76,7 @@ def test_each_cell_of_track_pays_upkeep_once_for_its_dearest_piece() -> None:
 
     upkeep = track_upkeep(pieces)
 
-    assert upkeep == pytest.approx(2 + 4 + 2 * 2 + 2 * 50)
+    assert upkeep == pytest.approx(2 + 4 + 2 * 2 + 2 * ELECTRIC_TRACK_UPKEEP)
 
 
 def test_what_the_player_cant_pay_for_says_its_price_and_the_cash() -> None:

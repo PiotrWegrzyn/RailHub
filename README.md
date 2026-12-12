@@ -1369,7 +1369,7 @@ Every engine costs a set amount to run a cell, the same loaded or empty and in e
 the way to its next stop as the train sets off. From the fifth era on it follows the real engine's
 power over its speed, from $10 for the AEC railcar to $120 for Union Pacific's gas turbine. An
 electric costs what a diesel of its day pulling as much would, less $17.86, its share of the
-$50 a month each cell of wires costs with five trains on a line of 100 cells, but at least $5: so
+$25 a month each cell of wires costs with five trains on a line of 100 cells, but at least $5: so
 a train under wires is cheap to run, while the wires cost the same however many trains use them. Steam
 engines run on coal, except the General and the Empire, which run on wood as the real ones did, diesels on diesel
 fuel, Union Pacific's gas turbine on heavy oil, electrics and the maglev on electricity; what an
@@ -1835,7 +1835,7 @@ dining car its generation's price alone. A new train
 starts at its first stop. The window shows what the train pulls
 now. The Stations window shows every station's one stockpile, what trains brought and what it
 gathered together, and the passengers and mail waiting there, with a button to look at the station; clicking a name opens the station. Trains
-(`railroads.sim.railway`) run along the track at 48 cells a month on the flat at 60 km/h, slower on
+(`railroads.sim.railway`) run along the track at 24 cells a month on the flat at 60 km/h, slower on
 hills, and slowed by what their cars weigh against their engine's pull, as above. On the pixel map
 (`railroads.ui.pixel.trains`) a steam engine with its tender leads the cars, each drawn as pixel
 art from a small model of boxes and cylinders for 24 headings, so they turn with the track, at

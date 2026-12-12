@@ -976,7 +976,7 @@ def test_a_train_whose_way_ahead_is_taken_up_with_no_other_stands_and_says_there
     train = railway.buy()
     assert train is not None
     train.stops = [Stop((6, 3)), Stop((6, 20))]
-    railway.run(0.05)
+    railway.run(4 / CELLS_PER_MONTH)
     for piece in constructions.track_at((6, 12)):
         constructions.remove(piece)
     railway.run(0.01)
