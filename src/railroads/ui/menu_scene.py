@@ -46,7 +46,7 @@ from railroads.ui.ornate import DEEP
 from railroads.ui.pixel.gl_util import begin_programs
 from railroads.ui.pixel.ground_shader import GroundShader
 from railroads.ui.pixel.layer import PixelLayer
-from railroads.ui.pixel.road_surfaces import motoring
+from railroads.ui.pixel.road_surfaces import Streets
 from railroads.ui.pixel.shaded_ground import ShadedGround
 from railroads.ui.pixel.sheet import map_sheets
 from railroads.ui.pixel.signal_layer import SignalLayer
@@ -494,7 +494,7 @@ class _Layout:
             fine=fine,
             station_levels=game.railway.levels,
             finest=finest,
-            motoring=motoring(game.growth.year),
+            streets=Streets.of(game.growth.year),
         )
         yield
         trains = TrainLayer(world, game.railway.trains)

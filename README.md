@@ -311,6 +311,13 @@ fine as the screen (`railroads.ui.pixel.trains.FinePainter`).
     bare red earth. The ground under groves is worked out at the zoom's full resolution, like the
     sprites, with strips of soil under rows of vines, hops, coffee and tea. Deposits show as small
     signs: sheep grazing wool land, and rocks with a vein of their ore elsewhere.
+  - **Roads of villages and towns** (`town_roads`, `road_surfaces`): a dirt track where few people
+    live round a road, setts where more do, and streets with pavements in the middles of towns,
+    asphalt once homes want cars. What goes along them (`kerbside`) goes by the surface and by the
+    age of the streets, which the world's supply brings on (`road_surfaces.Streets`): its tables
+    say who walks, what drives and what waits at the kerbs of which roads in which ages and how
+    often. All the roads are worked out at once, so that nothing comes twice along one and alike
+    things lie far apart, and a road keeps what it has while the town round it changes.
   - **Farmsteads** (`farmsteads`): each stands in the corner at the back of its field, or, where a
     minor river would run through it there, on the nearest dry ground, with nothing growing under
     it. Where it is not hot a sugar field grows beet rather than cane, before a farmstead of its
@@ -358,6 +365,10 @@ fine as the screen (`railroads.ui.pixel.trains.FinePainter`).
     shadows, the ports, stations, mirror works, oil well and refineries after real ones. Mirrors
     give back the sky, and still water and oil what stands round them. Smoke, steam and flames
     are drawn apart and laid over the model (`art.oil_parts`), and name boards spell real words.
+    What goes along the roads (`art.street_life`) is drawn the same way, each thing turned along
+    the six ways a road runs: people put together from a list of what they wear (`art.figures`,
+    `art.street_folk`), carriages and carts, bicycles, and cars, lorries and buses whose bodies are
+    a few lines along them (`art.motor_parts`).
     A station (`art.stations`) is drawn turned along each of the four ways track runs, its
     platform apart from what stands on it and from what reaches over the track, such as a
     footbridge, which trains pass under (`before_trains`). Each level has two or three looks, and
