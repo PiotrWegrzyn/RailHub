@@ -420,6 +420,14 @@ to start over from the code, run:
 uv run python tools/build_sprites.py
 ```
 
+The signals beside the track have a small sheet of their own, `signals.png` with `signals.json`,
+drawn once as finely as the map is seen by `railroads.ui.pixel.art.signals` and shrunk to every
+other zoom. After a change to them run:
+
+```bash
+uv run python tools/build_signals.py
+```
+
 Relief (flat, hills, mountains) comes from how steeply each cell climbs to its neighbours:
 hills from a 3% grade, mountains from 8%. `railroads.sim.track_rules` says what that means for
 play: no track on mountains except in a tunnel, and on hills track costs half as much again,
@@ -1823,7 +1831,7 @@ electric track. A maglev guideway is a pale concrete beam with a darker side, da
 groove down its middle, on pillars high over the ground and any rails under it, casting its
 shadow below; maglevs ride on top of it, and a station shows it over its track where a guideway
 comes in. It runs before whatever stands behind it, stations too, and only what stands before it
-hides it. Its signals are colour lights on slim grey posts on the beam.
+hides it. Its signals are colour lights on slim grey posts off the side of the beam.
 
 At each stop a train unloads its cars, takes on that stop's cars and fills them from the station's
 stockpile. Cars can be dragged into another order. From the second era a good dragged onto a car
@@ -1839,7 +1847,8 @@ stops, and can turn round in any station, but not on open track. Each time a tra
 the shortest way to its next stop over all the track there is. Trains keep out of each other's way
 by block signals: semaphores, striped red and white, stand wherever track leaves a station, runs
 into a junction or crossing, changes from single to double track, or where the two tracks each way
-of quadruple track come together at its ends. A train runs on past a signal
+of quadruple track come together at its ends, each on the right of the track it is for. A train
+runs on past a signal
 only once the way beyond it is set for it, up to the next signal where it could stand without
 blocking anyone but trains following it, with room there for all of it that no other train has
 been promised: in a station, which holds any number of trains, as a train standing in one holds
