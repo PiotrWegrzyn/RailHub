@@ -86,12 +86,14 @@ def wagons_note(railway: Railway, name: str) -> list[str]:
 
 
 def engines_by_kind(names: list[str]) -> list[tuple[Kind, list[str]]]:
-    """Engines grouped by what they are for, in the order of Kind, each group newest first."""
+    """Engines grouped by what they are for, in the order of Kind, each group newest first:
+    the last to come on sale, and of those opening together the last built."""
     groups = [
         (
             kind,
             sorted(
-                (n for n in names if ENGINES[n].kind == kind), key=lambda n: -ENGINES[n].opens[1]
+                (n for n in names if ENGINES[n].kind == kind),
+                key=lambda n: (-ENGINES[n].opens[1], -ENGINES[n].year),
             ),
         )
         for kind in Kind

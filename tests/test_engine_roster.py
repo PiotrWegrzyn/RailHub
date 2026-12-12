@@ -495,6 +495,14 @@ def test_the_buy_menu_groups_engines_by_class_newest_first() -> None:
     ]
 
 
+def test_the_buy_menu_puts_the_last_built_of_the_engines_opening_together_first() -> None:
+    names = ["sd70ace_t4", "shen24"]
+
+    groups = engines_by_kind(names)
+
+    assert groups == [(Kind.HEAVY, ["shen24", "sd70ace_t4"])]
+
+
 def test_an_express_tells_it_takes_only_passengers_and_has_a_dining_car() -> None:
     summary = engine_summary(ENGINES["shinkansen"])
 
