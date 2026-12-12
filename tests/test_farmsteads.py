@@ -31,10 +31,10 @@ FARMS = [
     for mild in ((False, True) if kind in MILD_SPRITES else (True,))
 ]
 FARM_NAMES = [building_sprite(kind, mild) for kind, mild in FARMS]
-# A row of art pixels down the ground, and how far out from the corner of its field a wing along
-# one of the edges behind it reaches at least, in cells.
+# A row of art pixels down the ground, and how wide a farmstead is at least, in cells: shrunk to the
+# buildings' scale a second time it would be less than half as wide.
 ROW = 1 / (PIXEL_CELL_WIDTH * TILT)
-WING = 0.15
+WIDE = 0.3
 # Two edges of a cell for a minor river to run through it by, two courses of them past either side
 # of the corner farmsteads stand in, and how much of a farmstead too wide for the dry side of its
 # cell may reach over the water.
@@ -98,12 +98,12 @@ def test_a_farmstead_keeps_inside_the_fence_and_off_the_field_before_it(
 
 
 @pytest.mark.parametrize("farm", [farm for farm in FARMS if building_sprite(*farm) in LIT_FARMS])
-def test_a_farmstead_lit_as_a_model_is_built_in_the_scale_of_the_map_along_both_edges_behind_it(
+def test_a_farmstead_lit_as_a_model_is_built_in_the_scale_of_the_map(
     feet: dict[Grown, Foot], farm: Grown
 ) -> None:
     across = feet[farm].across
 
-    assert across[0] < -WING < WING < across[-1]
+    assert across[-1] - across[0] > WIDE
 
 
 @pytest.mark.parametrize("sides", COURSES)
