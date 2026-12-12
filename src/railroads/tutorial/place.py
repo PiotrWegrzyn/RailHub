@@ -78,6 +78,10 @@ MILL = (6, 24)
 # over gives a car of several goods something to choose from besides wheat.
 ORCHARDS = ((19, 8), (19, 7), (18, 10), (18, 6))
 CHICKEN_FARMS = ((17, 10), (17, 5), (16, 5))
+# The hop garden by Ashford's station and the brewery in Brookby that wants its hops, which stands
+# two cells from the station there: out of its reach until it is raised a level.
+HOP_GARDEN = (17, 9)
+BREWERY = on_map((15, 22))
 
 H, T, F = BuildingKind.HOUSE, BuildingKind.TENEMENT, BuildingKind.FARM
 
@@ -87,10 +91,10 @@ def _grid() -> HexGrid:
 
 
 def _layout() -> dict[Cell, tuple[BuildingKind, ...]]:
-    """Ashford: a farming village of a few houses, a bakery and a church, among fields, orchards
-    and chicken farms that make more food than it eats. Brookby: a market town of houses and tenements round a free cell,
+    """Ashford: a farming village of a few houses, a bakery and a church, among fields, orchards,
+    chicken farms and a hop garden that make more food than it eats. Brookby: a market town of houses and tenements round a free cell,
     thinning out at its edges, with no fields near enough to feed it, so it wants the food
-    trains bring. A coal mine in the hills under the peaks and a logging camp in the forest, each
+    trains bring, and a brewery at its edge. A coal mine in the hills under the peaks and a logging camp in the forest, each
     with a hamlet."""
     grid = _grid()
     rng = np.random.default_rng(LAYOUT_SEED)
@@ -111,6 +115,7 @@ def _layout() -> dict[Cell, tuple[BuildingKind, ...]]:
     layout.setdefault(SHOWN_FARM, (F,))
     layout |= {on_map(cell): (BuildingKind.ORCHARD,) for cell in ORCHARDS}
     layout |= {on_map(cell): (BuildingKind.CHICKEN_FARM,) for cell in CHICKEN_FARMS}
+    layout[on_map(HOP_GARDEN)] = (BuildingKind.HOP_GARDEN,)
     town = sorted(grid.within(BROOKBY_STATION, TOWN_SPREAD).items())
     tenements = 0
     for cell, steps in town:
@@ -124,6 +129,7 @@ def _layout() -> dict[Cell, tuple[BuildingKind, ...]]:
             layout[cell] = (H,) * houses
     church = next(cell for cell, steps in town if steps == 2 and cell in layout)
     layout[church] = (BuildingKind.CHURCH,) + layout[church][1:]
+    layout[BREWERY] = (BuildingKind.BREWERY,)
     layout[on_map(MINE)] = (BuildingKind.MINE,)
     layout[on_map((6, 7))] = (H, H)
     layout[on_map(MILL)] = (BuildingKind.LOGGING_CAMP,)
