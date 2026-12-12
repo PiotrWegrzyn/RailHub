@@ -35,7 +35,7 @@ from railroads.sim.railway import REACH_LEVEL
 from railroads.sim.station_trade import MEETS
 from railroads.sim.tilemap import Deposit, TileMap
 from railroads.sim.track_rules import bed_name
-from railroads.sim.trade import Satisfaction, Trade, hand_outs_of
+from railroads.sim.trade import Satisfaction, Trade
 from railroads.sim.yearly import (
     bonus_of,
     bonus_part,
@@ -522,19 +522,16 @@ def handed_to(growth: Growth, flat: int) -> list[tuple[Good, str, float]]:
     to the buildings that took it in each cell or into which station, and how much, the most
     first; nothing before a month's trade."""
     trade = growth.last_trade
-    hand_outs = None if trade is None else hand_outs_of(trade)
-    if hand_outs is None:
+    if trade is None or trade.hand_outs is None:
         return []
-    cols = growth.grid.cols
     rows = []
-    for good, to, station, amount in hand_outs.from_cell(flat):
+    for good, to, station, amount in trade.hand_outs.from_cell(flat):
+        cell = divmod(to, growth.grid.cols)
         if station:
-            assert isinstance(to, tuple)
-            name = growth.railway.name_of(to) if growth.railway is not None else "a station"
+            name = growth.railway.name_of(cell) if growth.railway is not None else "a station"
             rows.append((good, f"station {name}", amount))
-            continue
-        assert isinstance(to, int)
-        rows.append((good, _takers(growth, divmod(to, cols), good), amount))
+        else:
+            rows.append((good, _takers(growth, cell, good), amount))
     return rows
 
 
