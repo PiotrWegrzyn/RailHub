@@ -434,6 +434,7 @@ def demand_tip(flow: Flow) -> None:
         imgui.text_disabled(line)
 
 
+@lru_cache(4096)
 def short_amount(amount: float) -> str:
     """An amount short enough for a small chip: whole, to a tenth below one, and in thousands
     from a thousand."""
