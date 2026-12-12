@@ -9,7 +9,7 @@ from railroads.catalogue import (
     running_cost,
     track_needed,
 )
-from railroads.sim.goods import General, Good, Mix, choices
+from railroads.sim.goods import Good, Mix
 from railroads.sim.railway import NO_WAY_ON, Railway, Ride
 from railroads.sim.trains import (
     ENGINES,
@@ -86,12 +86,14 @@ def wagons_note(railway: Railway, name: str) -> list[str]:
 
 
 def engines_by_kind(names: list[str]) -> list[tuple[Kind, list[str]]]:
-    """Engines grouped by what they are for, in the order of Kind, each group newest first."""
+    """Engines grouped by what they are for, in the order of Kind, each group newest first:
+    the last to come on sale, and of those opening together the last built."""
     groups = [
         (
             kind,
             sorted(
-                (n for n in names if ENGINES[n].kind == kind), key=lambda n: -ENGINES[n].opens[1]
+                (n for n in names if ENGINES[n].kind == kind),
+                key=lambda n: (-ENGINES[n].opens[1], -ENGINES[n].year),
             ),
         )
         for kind in Kind
@@ -134,8 +136,7 @@ def carried_in(train: Train, index: int) -> list[Good]:
     goods = (
         good
         for cargo in before.cars
-        if not isinstance(cargo, General)
-        for good in (choices(cargo) if isinstance(cargo, Mix) else (cargo,))
+        for good in (cargo.goods if isinstance(cargo, Mix) else (cargo,))
     )
     return list(dict.fromkeys(goods))
 
@@ -147,10 +148,10 @@ def brought_in(railway: Railway, train: Train, index: int) -> dict[Good, float]:
         return {}
     brought: dict[Good, float] = {}
     for cargo, asked in train.stops[train.before(index)].asked():
-        if isinstance(cargo, General) or not railway.can_carry(train, cargo):
+        if not railway.can_carry(train, cargo):
             continue
         mix = cargo if isinstance(cargo, Mix) else None
-        for good in choices(cargo) if isinstance(cargo, Mix) else (cargo,):
+        for good in cargo.goods if isinstance(cargo, Mix) else (cargo,):
             carries = railway.car_capacity(good, train.engine, mix, asked)
             brought[good] = brought.get(good, 0.0) + carries
     return brought

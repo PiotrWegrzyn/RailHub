@@ -75,7 +75,7 @@ fixed seed, so they play out the same too. A window walks the player through it 
 or in the windows (`railroads.ui.spotlight`), and Next waits until it is done, which can be
 skipped. In order: a station at Ashford and one at Brookby, with what a station hands out and
 gathers; track between them; a train with a passenger car and a food car; cars of its own for the
-way back, general cars and hubs; what buildings hand out on their own before stations; the
+way back, cars of several goods and hubs; what buildings hand out on their own before stations; the
 Satisfaction lens; the Towns lens and passengers riding only between towns; buying shares of a
 farm; the supply and demand boards; fuel, range and the kinds of engine on the buy screen; and buying a lot,
 for which the tutorial gives the money. The progress is saved with the game.
@@ -357,9 +357,9 @@ fine as the screen (`railroads.ui.pixel.trains.FinePainter`).
     crosses other track its sleepers stop at the other's. Beside a bridge it climbs on a ramp on
     supports like the bridge's, and what stands on a bridge's near side, its railing, parapet or
     truss, comes as a picture of its own laid over the trains crossing it
-    (`PixelLayer.draw_near_sides`); nothing grows where raised track would hide it. It is drawn
-    finer than shown and
-    averaged down, so its edges are smooth. It lies in the ground's picture, so trees and
+    (`PixelLayer.draw_near_sides`). Over trains passing under a flyover what the map shows of it
+    is drawn again, cut to its shape (`PixelLayer.draw_again`). Nothing grows where raised track
+    would hide it. It is drawn finer than shown and averaged down, so its edges are smooth. It lies in the ground's picture, so trees and
     buildings stand over it. Buildings near it stand where
     they hide as little of it as they can without leaving their cell; one too tall for that, such
     as a skyscraper right before it, hides it and the trains behind (`before_trains`). The fences
@@ -429,7 +429,8 @@ fine as the screen (`railroads.ui.pixel.trains.FinePainter`).
 - `railroads.ui.map_view`: the map view, which owns the layers and the order they draw in. Beside it:
   `map_input` (mouse and keys), `map_tools` (what clicks do with each build tool), `map_overlays`
   (outlines, grid lines, station names, compass, search marks, the status strip, hover card and
-  the Shift satisfaction tint) and `top_bar`.
+  the Shift satisfaction tint), `supply_lines` (what the building looked at traded with whom last
+  month) and `top_bar`.
 - `railroads.ui.minimap`: the world with the map marked on it, from a quarter-degree picture of
   the world's land baked into `src/railroads/maps/world-land.npz`, next to the whole map.
 
@@ -1382,7 +1383,7 @@ it, a diesel or the gas turbine 2 and half a second more for each; a train waiti
 fuels meanwhile. Electrics and the maglev never stand for fuel.
 
 Each line has a job. Light engines are cheap to buy and run and up to speed in 3 seconds or less,
-but pull two to four cars and about half a train of coal of their length, and a load slows them
+but pull one to four cars and about half a train of coal of their length, and a load slows them
 most: for short lines with many stops. Regional units are as quick off the mark and carry only
 passengers and mail, in one to three coaches, those of a unit of several cars, such as the EN57,
 being the unit itself, and their passengers pay one and a half times the fare: for
@@ -1421,7 +1422,7 @@ are our own.
 | Locomotion | pioneer | 1825 | coal supply level 6 | steam | 18 km/h | 38 s | 2 | $1,840 | $5.30 | 8 cells | [Locomotion No. 1, 1825](https://en.wikipedia.org/wiki/Locomotion_No._1) |
 | Rocket | pioneer | 1829 | passengers supply level 7 | steam | 24 km/h | 36 s | 2 | $2,760 | $5.30 | 10 cells | [Stephenson's Rocket, 1829](https://en.wikipedia.org/wiki/Stephenson%27s_Rocket) |
 | Lion | pioneer | 1838 | coal supply level 8 | steam | 27 km/h | 35 s | 2 | $3,680 | $5.30 | 12 cells | [LMR 57 Lion, 1838](https://en.wikipedia.org/wiki/LMR_57_Lion) |
-| Novelty | light | 1829 | farming supply level 8 | steam | 45 km/h | 3 s | 2 | $6,500 | $5.00 | 13 cells | [Novelty, 1829](https://en.wikipedia.org/wiki/Novelty_(locomotive)) |
+| Novelty | light | 1829 | farming supply level 8 | steam | 45 km/h | 3 s | 1 | $4,000 | $4.00 | 13 cells | [Novelty, 1829](https://en.wikipedia.org/wiki/Novelty_(locomotive)) |
 | Furness Coppernob | light | 1846 | farming supply level 10 | steam | 50 km/h | 3 s | 2 | $7,000 | $6.40 | 15 cells | [Furness Railway No. 3 Coppernob, 1846](https://en.wikipedia.org/wiki/Furness_Railway_No._3) |
 | Stephenson Planet | general | 1830 | coal supply level 10 | steam | 55 km/h | 12 s | 3 | $11,000 | $6.70 | 21 cells | [Planet, 1830](https://en.wikipedia.org/wiki/Planet_(locomotive)) |
 | Metropolitan A Class | light | 1864 | farming supply level 12 | steam | 60 km/h | 3 s | 2 | $8,500 | $7.70 | 16 cells | [Metropolitan Railway A Class, 1864](https://en.wikipedia.org/wiki/Metropolitan_Railway_A_Class) |
@@ -1646,11 +1647,11 @@ station with no place that near is called Station 1, Station 2 and so on. Zoomed
 station's name shows on a tag above it.
 
 A game starts with $100,000 on Normal, $150,000 on Easy and $80,000 on Hard
-(`railroads.sim.company.START_CASHES`). Track costs $600 a cell on the flat, $900
-in hills, twice that across a minor river, $15,000 a cell of wooden bridge, $30,000 stone, $45,000 steel and $75,000 concrete and $40,000 a cell of tunnel;
+(`railroads.sim.company.START_CASHES`). Track costs $1,200 a cell on the flat, $1,800
+in hills, twice that across a minor river, $30,000 a cell of wooden bridge, $60,000 stone, $90,000 steel and $150,000 concrete and $80,000 a cell of tunnel;
 double track 3 times as much as single and quadruple track, from era 3, 5 times; wires, only once
 an electric engine is on sale, cost $500 a cell more over single track and grow as the track does, so a cell on the
-flat costs $1,800 double, $3,000 quadruple, $1,100 electric, $3,300 double and electric and $5,500
+flat costs $3,600 double, $6,000 quadruple, $1,700 electric, $5,100 double and electric and $8,500
 quadruple and electric; a maglev guideway $100,000 a cell for each beam, one over single track
 and two over double, never quadruple, with no wires. Quadruple track is two
 tracks each way: express engines and regional units take the inner, fast track first and other trains
@@ -1813,8 +1814,11 @@ nothing took, and what the buildings it hands out to are still short of after th
 player sees how much it hands out on the spot and how much is left for trains. A right click cancels whatever is being built;
 with nothing being built it opens the details of a cell: its land, points, and every building
 with what it makes and needs and what it got and gave last month. While they are open, the map
-draws a gold border round how far the cell's goods go on their own (6 cells) and shades in green
-the cells in it with a building that needs any of them. Clicking a station, left or
+draws a gold border round how far the cell's goods go on their own (6 cells) and washes lightly
+the cells in it with a building that needs any of them. Over them run the lines of what the cell's
+buildings traded last month: red from every building and station that brought them anything they
+need or take as a bonus, green to every one that took what they made, with glints running the way
+the goods went and the goods' icons on them. Clicking a station, left or
 right, opens the station instead: its level and reach, its stockpile, waiting passengers and mail, demand and
 the trains that call there, with its reach shaded on the map. There it can be raised a level,
 up to level 5 (see the money above), each level up to level 3 handing goods out and gathering them one
@@ -1868,8 +1872,7 @@ hides it. Its signals are colour lights on slim grey posts off the side of the b
 At each stop a train unloads its cars, takes on that stop's cars and fills them from the station's
 stockpile. Cars can be dragged into another order. From the second era a good dragged onto a car
 lets it take that good too, up to three goods of any supply tiles, such as wheat and apples or
-coal and grain, and such a car, like the general cars of the third era for
-any food or any common goods, takes whichever of its goods pays best at the next stop. A lock over
+coal and grain, and such a car takes whichever of its goods pays best at the next stop. A lock over
 each car says whether the train waits there for that car to fill; a big lock at the head of the cars
 locks or frees them all, and all are free at first. A train with locked cars waits until they are
 full, topping them up and the free ones too as the station gathers more, and a locked car of several

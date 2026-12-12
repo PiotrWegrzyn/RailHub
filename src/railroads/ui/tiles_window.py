@@ -20,7 +20,7 @@ from dataclasses import dataclass
 
 from imgui_bundle import hello_imgui, imgui
 
-from railroads.sim.goods import General, Good, Need, freight_of
+from railroads.sim.goods import Good, Need, freight_of
 from railroads.sim.level_perks import Perk, opened_at, perks
 from railroads.sim.tiles import (
     ERAS,
@@ -92,7 +92,7 @@ HINTS = {
 }
 ICONS_SHOWN = 6
 # The kind of need a tile's goods meet, shown on its card for them where they are one.
-CATEGORIES: dict[Tile, General | Need] = {
+CATEGORIES: dict[Tile, Need] = {
     Tile.FOOD: Need.FOOD,
     Tile.HOUSEHOLD: Need.COMMON,
     Tile.LUXURIES: Need.LUXURIES,
@@ -204,7 +204,7 @@ def cards(tiles: Tiles, board: Board) -> list[Card]:
     return shown
 
 
-def card_icons(tile: Tile) -> tuple[Good | Need | General, ...]:
+def card_icons(tile: Tile) -> tuple[Good | Need, ...]:
     """What a card shows for its tile's goods: the kind of need they meet where they are one,
     else the icons of its first goods."""
     category = CATEGORIES.get(tile)

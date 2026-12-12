@@ -12,8 +12,8 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageFilter
 
-from railroads.sim.goods import General, Good, Need
-from railroads.ui.pixel.good_icons import COLUMNS, ICON_PIXELS, ICONS_INDEX, ICONS_PNG, NEED_ICONS
+from railroads.sim.goods import Good, Need
+from railroads.ui.pixel.good_icons import COLUMNS, ICON_PIXELS, ICONS_INDEX, ICONS_PNG
 
 INK = (44, 34, 26)
 # How far the outline reaches round the model on a render, and how dark it is.
@@ -25,10 +25,8 @@ SHADOW_ALPHA = 0.8
 
 
 def names() -> list[str]:
-    """Every good, need and kind of general car with an icon of its own, in the order of the
-    sheet."""
-    generals = (kind for kind in General if kind not in NEED_ICONS)
-    return list(dict.fromkeys(each.value for each in (*Good, *Need, *generals)))
+    """Every good and need, in the order of the sheet."""
+    return list(dict.fromkeys(each.value for each in (*Good, *Need)))
 
 
 def over(top: np.ndarray, bottom: np.ndarray) -> np.ndarray:

@@ -228,6 +228,7 @@ class StationTrade:
             given = self._give(station, goods, need, good, float(got.sum()))
             if given <= 0:
                 continue
+            self._note_arrived(station, good, cells, got)
             at_once = min(given, unloaded)
             unloaded -= at_once
             if at_once > 0:
@@ -246,6 +247,18 @@ class StationTrade:
                     else:
                         taken = economy.taken.setdefault((kind, need), {})
                         taken[cell] = taken.get(cell, 0.0) + float(took[at])
+
+    def _note_arrived(
+        self, station: Cell, good: Good, cells: npt.NDArray[np.intp], got: FloatArray
+    ) -> None:
+        """Keeps where a good a train brought went, for the month's HandOuts."""
+        economy = self._growth.economy
+        if economy.arrived is None:
+            economy.arrived = {}
+        came = economy.arrived.setdefault(good, {})
+        left = int(np.ravel_multi_index(station, self._growth.grid.shape))
+        for at in np.flatnonzero(got > 0).tolist():
+            add(came, (left, int(cells[at])), float(got[at]))
 
     def would_take(self, station: Cell, cargo: list[tuple[Good, float]]) -> list[float]:
         """How much of each load of cargo the buildings around a station would take at once if a
@@ -516,27 +529,6 @@ class StationTrade:
         railway = self._growth.railway
         radius = DELIVERY_RADIUS if railway is None else railway.reach(station)[0]
         return self._within(station, radius).cells
-
-    def hands_out_to(self, cell: Cell) -> bool:
-        """Whether a station track joins to another hands goods out to a cell."""
-        flat = cell[0] * self._growth.grid.cols + cell[1]
-        railway = self._growth.railway
-        return railway is not None and any(
-            flat in self.inner_ring(station) for station in railway.connected()
-        )
-
-    def nearest(self, cell: Cell, most: int) -> tuple[Cell, int] | None:
-        """The station track joins to another nearest to a cell, counting its platforms, and how
-        many cells away it is; None if none is within `most`."""
-        flat = cell[0] * self._growth.grid.cols + cell[1]
-        railway = self._growth.railway
-        found = []
-        for station in sorted(railway.connected()) if railway is not None else ():
-            within = self._within(station, most)
-            at = np.flatnonzero(within.cells == flat)
-            if at.size:
-                found.append((int(within.steps[at[0]]), station))
-        return (min(found)[1], min(found)[0]) if found else None
 
     def _within(self, station: Cell, radius: int) -> Within:
         """The cells within `radius` of a station or any of its platforms."""

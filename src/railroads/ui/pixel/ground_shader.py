@@ -319,9 +319,11 @@ class GroundShader:
         self._picture = _MovedPicture(self._spare)
         self._lens_relief = RenderTarget(floats=True)
         self._lens_strips = (RenderTarget(floats=True), RenderTarget(floats=True))
-        # The cells a lens tints, and those the stations shown reach.
+        # The cells a lens tints, those the stations shown reach, and those whose buildings take
+        # what the building looked at makes.
         self.lens = TintLayer()
         self.reach = TintLayer()
+        self.consumers = TintLayer()
         self.cells_version = -1
         self.bed_version = -1
         self.set_bed(None, -1)

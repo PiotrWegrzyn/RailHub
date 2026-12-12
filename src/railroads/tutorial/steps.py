@@ -19,7 +19,6 @@ from railroads.sim.lots import FIRST_FIBONACCI, PRICE_UNIT, Lots, fibonacci
 from railroads.sim.ownership import CONTROL, HOLD_MONTHS, LOTS, SHARES
 from railroads.sim.points import Points
 from railroads.sim.railway import (
-    GENERAL_CARS_ERA,
     PLATFORM_LEVEL,
     PLATFORM_REACH,
     QUADRUPLE_ERA,
@@ -228,7 +227,7 @@ STEPS: tuple[Step, ...] = (
             (
                 "Drag a good onto a car of another good, such as beer onto bread or grain onto "
                 f"coal, and the car takes up to {MIX_MOST} goods, whichever pays best at the next "
-                f"stop. From era {GENERAL_CARS_ERA} general cars take any good of their kind."
+                "stop."
             ),
             (
                 "What a train brings beyond what the buildings around can use in a month stays at "

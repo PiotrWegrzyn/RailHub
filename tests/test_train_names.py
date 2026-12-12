@@ -1,4 +1,4 @@
-from railroads.sim.goods import General, Good
+from railroads.sim.goods import Good, Mix
 from railroads.sim.grids import Cell
 from railroads.sim.train_names import cars_used_most, train_titles
 from railroads.sim.trains import ENGINES, Stop, Train
@@ -39,7 +39,7 @@ def test_the_cars_used_most_are_counted_over_every_stop_most_first() -> None:
         "a",
         [
             Stop((0, 0), [Good.COAL, Good.COAL, Good.MAIL]),
-            Stop((5, 5), [Good.WHEAT, General.FOOD]),
+            Stop((5, 5), [Good.WHEAT, Mix((Good.FISH, Good.APPLES))]),
             Stop((9, 9), [Good.COAL, Good.WHEAT]),
         ],
     )

@@ -9,7 +9,7 @@ refuelling stops are set, and its stops as cards and on the map, as for a train.
 
 import math
 from collections import Counter
-from collections.abc import Callable, Mapping
+from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 
 from imgui_bundle import icons_fontawesome_4 as fa
@@ -20,7 +20,7 @@ from railroads.sim.amounts import EPSILON
 from railroads.sim.calls import NEARLY_FULL
 from railroads.sim.demand import StationDemand
 from railroads.sim.finance import TRAIN_RESALE
-from railroads.sim.goods import GENERAL_GOODS, General, Good, Mix, choices, freight_of, without_good
+from railroads.sim.goods import Good, Mix, freight_of, without_good
 from railroads.sim.grids import Cell
 from railroads.sim.railway import Railway, Ride
 from railroads.sim.schedules import MOST_CARS, Schedule
@@ -85,7 +85,6 @@ from railroads.ui.theme import (
     empty_car_slot,
     mixed_chip,
     next_good_slot,
-    offer_chip,
     tip,
     toggle_button,
     window_top,
@@ -902,8 +901,8 @@ class TrainsWindow:
                 f"{car.good.value}: {car.load:.0f}/{car.capacity:.0f} "
                 f"{unit_name(car.good, car.capacity)}, {tonnes_text(car.tonnes)} t"
             )
-            if car.general is not None:
-                tooltip = f"{car.general.value} car, now {tooltip}"
+            if car.mix is not None:
+                tooltip = f"{car.mix.value} car, now {tooltip}"
             if destination is not None and car.load >= 0.5:
                 tooltip += f"\nWorth about {dollars(worth)} at {onward}"
             car_chip(f"pulled{index}", car.good, car.load, tooltip, car.capacity)
@@ -1178,15 +1177,10 @@ class TrainsWindow:
 
         for car_index, (cargo, asked) in enumerate(stop.asked()):
             place(car_index)
-            good = choices(cargo)[0] if isinstance(cargo, General | Mix) else cargo
+            good = cargo.goods[0] if isinstance(cargo, Mix) else cargo
             generation = railway.car_generation(good, train.engine, asked)
             tonnes = railway.car_tonnes(cargo, train.engine, asked)
-            if isinstance(cargo, General):
-                tooltip = (
-                    f"G{generation} {cargo.value} car: takes whichever of its goods pays best at"
-                    f" the next stop - click to remove\nWeighs {tonnes_text(tonnes)} t full"
-                )
-            elif isinstance(cargo, Mix):
+            if isinstance(cargo, Mix):
                 tooltip = (
                     f"G{generation} car of {cargo.value}: takes whichever pays best at the next"
                     " stop. With its lock shut it waits for enough of one to fill it, and of several"
@@ -1200,9 +1194,7 @@ class TrainsWindow:
                     f"G{generation} {cargo.value} car of {amount_of(cargo, size)} - click to remove"
                     f"\nWeighs {tonnes_text(tonnes)} t full"
                 )
-            tooltip += "\nDrag it to move it" + (
-                "" if isinstance(cargo, General) else "; drop a good on it to take either"
-            )
+            tooltip += "\nDrag it to move it; drop a good on it to take either"
             dragged = _was_dragged()
             removed = False
             if isinstance(cargo, Mix):
@@ -1421,8 +1413,7 @@ class TrainsWindow:
         imgui.same_line(CARD_LABEL)
         offers = self._offers(railway, train, index, stop, supplies)
         waiting_here = railway.station_goods(stop.cell)
-        generals = [general for general in General if railway.can_carry(train, general)]
-        if not offers and not generals:
+        if not offers:
             imgui.text_disabled("nothing made or waiting here yet")
             return
         most = self._most_cars(railway, train)
@@ -1506,19 +1497,7 @@ class TrainsWindow:
                 home = railway.name_of(following) if returned else ""
                 _offer_tip(goods, pay, tonnes, before, home)
             caption_under(f"{pay_text(pay)} · {car_weight(tonnes)}")
-        for number, general in enumerate(generals, start=len(offers)):
-            place(number)
-            waiting = sum(waiting_here.held(good) for good in GENERAL_GOODS[general])
-            wanted = general_wanted(general, waiting_here.held, demand)
-            tonnes = railway.car_tonnes(general, train.engine, asked)
-            imgui.begin_disabled(full or heavy(tonnes))
-            if offer_chip(f"general{number}", general, f"{waiting:.0f}", wanted):
-                self._add_car(railway, train, stop, general, asked)
-                train.cars_changed(index)
-            imgui.end_disabled()
-            caption_under(car_weight(tonnes))
-        if offers or generals:
-            caption_room()
+        caption_room()
 
     def _offers(
         self, railway: Railway, train: Train, index: int, stop: Stop, supplies: Supplies
@@ -1568,13 +1547,6 @@ def all_engines() -> list[tuple[Kind, list[str]]]:
         (kind, sorted(group, key=lambda name: (ENGINES[name].opens[1], name)))
         for kind, group in engines_by_kind(list(ENGINES))
     ]
-
-
-def general_wanted(general: General, held: Callable[[Good], float], demand: StationDemand) -> bool:
-    """Whether a general car would load only what the next stop wants: some of its goods wait
-    here and the next stop uses every one of them."""
-    waiting = [good for good in GENERAL_GOODS[general] if held(good) > 0]
-    return bool(waiting) and all(wanted_next(demand, good) for good in waiting)
 
 
 def _offer_card(card: Flow, wanted: bool) -> bool:

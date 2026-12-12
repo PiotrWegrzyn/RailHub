@@ -48,7 +48,7 @@ from railroads.sim.ports import (
     Tier,
     monthly,
 )
-from railroads.sim.railway import GENERAL_CARS_ERA, MIXED_CARS_ERA
+from railroads.sim.railway import MIXED_CARS_ERA
 from railroads.sim.rarity import DRAW_CAPS, DRAW_WEIGHTS, WEIGHT_TARGETS
 from railroads.sim.tilemap import START_SHARE
 from railroads.sim.trains import GENERATIONS
@@ -185,8 +185,7 @@ CARS_NOTE = (
     f" not, times {', '.join(f'{step:g}' for step in CAR_GENERATION_STEPS)} for generations 1"
     f" to {len(CAR_GENERATION_STEPS)}, and {dollars(CAR_PLACE_PRICE)} more for every"
     f" {CAR_PLACES} units it holds. From era {MIXED_CARS_ERA} a car can take whichever of up to"
-    f" {MIX_MOST} goods of any kinds pays best, and from era {GENERAL_CARS_ERA} general"
-    " cars take any food or any common goods."
+    f" {MIX_MOST} goods of any kinds pays best."
 )
 RARITY_HELP = (
     (
@@ -223,6 +222,8 @@ BUILDINGS_NOTE = (
     f" {merged_works(1) * MERGE_BONUS:g} times as much as one, and"
     f" {merged_works(2) // merged_works(1)} big ones a mega one, making"
     f" {merged_works(2) * MERGE_BONUS**2:.3g} times as much."
+    " Right click a building on the map to see what it traded last month: red lines come from"
+    " every place that brought it something, green ones go to every place that took what it made."
 )
 
 

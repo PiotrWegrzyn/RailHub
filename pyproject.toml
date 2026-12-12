@@ -1,6 +1,6 @@
 [project]
 name = "railroads"
-version = "0.5.695"
+version = "0.5.701"
 description = "A mechanics-first railroad tycoon game."
 readme = "README.md"
 authors = [
@@ -59,3 +59,4 @@ known-first-party = ["railroads", "builders"]
 "tests/test_ornate.py" = ["TID251"]
 "tests/test_pixel_layer.py" = ["TID251"]
 "tests/test_track_preview.py" = ["TID251"]
+"tests/test_supply_lines.py" = ["TID251"]

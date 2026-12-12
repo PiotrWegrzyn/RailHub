@@ -2123,21 +2123,30 @@ def pictures_of(sheet: SpriteSheet, kind: BuildingKind) -> list[int]:
     return sorted({sheet.laid(first, layout) for layout in (None, *LAYOUT_TURNS)})
 
 
+def buildings_drawn(
+    constructions: Constructions, cell: Cell, sheet: SpriteSheet
+) -> list[tuple[BuildingKind, float, float, int]]:
+    """Each building in a cell: its kind, where it stands, in cells, and which of the sheet's
+    sprites it is drawn with."""
+    tile_map, drawn = constructions.tile_map, []
+    spots = cell_spots(constructions, cell, frozenset(FIELD_KINDS))
+    for x, y, kind, look, layout in zip(*spots, strict=True):
+        picture = building_picture(sheet, kind, look, layout, is_mild(tile_map, cell))
+        if kind in FIELD_KINDS and tile_map.stream[cell]:
+            across, down = moved(tile_map, cell, Foot.of(sheet, picture))
+            x, y = x + across, y + down
+        drawn.append((kind, x, y, picture))
+    return drawn
+
+
 def owned_tops(
     constructions: Constructions, owners: Owners, sheet: SpriteSheet
 ) -> list[tuple[float, float, float]]:
     """Where every building the player controls stands, in cells, and how high its picture
     rises over that spot in the sheet's pixels: where the gold dollar over it hangs."""
-    kinds = owners.kinds()
-    tile_map, tops = constructions.tile_map, []
-    for cell in owners.cells():
-        owned = {kind for kind in kinds if owners.controls(cell, kind)}
-        xs, ys, built, looks, layouts = cell_spots(constructions, cell, frozenset(FIELD_KINDS))
-        for x, y, kind, look, layout in zip(xs, ys, built, looks, layouts, strict=True):
-            if kind in owned:
-                picture = building_picture(sheet, kind, look, layout, is_mild(tile_map, cell))
-                if kind in FIELD_KINDS and tile_map.stream[cell]:
-                    across, down = moved(tile_map, cell, Foot.of(sheet, picture))
-                    x, y = x + across, y + down
-                tops.append((x, y, float(sheet.anchors[picture][1])))
-    return tops
+    return [
+        (x, y, float(sheet.anchors[picture][1]))
+        for cell in owners.cells()
+        for kind, x, y, picture in buildings_drawn(constructions, cell, sheet)
+        if owners.controls(cell, kind)
+    ]
