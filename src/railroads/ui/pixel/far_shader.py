@@ -21,6 +21,7 @@ from railroads.ui.pixel.gl_util import (
     HEADER,
     RenderTarget,
     gl_program,
+    let_go,
     new_texture,
     restore_gl_state,
     saved_gl_state,
@@ -384,6 +385,9 @@ class FarShader:
             return cls(gl_program(HEADER + WHOLE_TARGET, HEADER + fragment_source()), relief)
         except Exception:  # noqa: BLE001 - any GL failure means laying the ground picture
             return None
+
+    def __del__(self) -> None:
+        let_go(self._colours, self._kinds, *(texture for texture, _, _ in self._relief.values()))
 
     def set_cells(
         self, colours: npt.NDArray[np.uint8], kinds: npt.NDArray[np.uint8], version: object
