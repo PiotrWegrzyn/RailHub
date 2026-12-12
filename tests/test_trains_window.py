@@ -10,7 +10,7 @@ from railroads.sim.demand import StationDemand
 from railroads.sim.goods import General, Good, Mix, Need
 from railroads.sim.railway import Railway, Ride
 from railroads.sim.trains import ENGINES, OPENED_BY, Car, Stop, Train
-from railroads.ui import buy_train, trains_window
+from railroads.ui import buy_train, help_window, trains_window
 from railroads.ui.station_offers import Offer
 from railroads.ui.train_table import Row, TrainTable, row_pitch
 from railroads.ui.train_texts import (
@@ -775,3 +775,18 @@ def test_a_frame_draws_one_new_small_picture_once_its_time_is_up(
 
     assert first == {every[0][1][0]}
     assert len(set(drawn)) == 2
+
+
+def test_the_help_draws_the_same_rules_of_loading_cars_as_the_mark_over_the_stops(
+    gui: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    heads: list[str] = []
+    monkeypatch.setattr(help_window, "section", heads.append)
+    imgui.new_frame()
+    imgui.begin("help")
+
+    help_window._draw_guide(trains_window.LOADING_GUIDE)
+
+    imgui.end()
+    imgui.end_frame()
+    assert heads == ["Kinds of cars", "Lock open", "Lock shut", "The train"]

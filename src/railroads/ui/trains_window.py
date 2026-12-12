@@ -37,6 +37,7 @@ from railroads.sim.trains import (
 from railroads.ui import kit
 from railroads.ui.buy_train import BuyScreen, EnginePicture
 from railroads.ui.demand_view import needs_of
+from railroads.ui.loading_guide import LOADING_GUIDE
 from railroads.ui.ornate import card, ornate_window, section, tile
 from railroads.ui.palette import (
     BRONZE,
@@ -952,6 +953,11 @@ class TrainsWindow:
             "waiting here", not self.by_wanted, "The goods the most of waits here first"
         ):
             self.by_wanted = False
+        imgui.same_line(0, 16)
+        imgui.align_text_to_frame_padding()
+        imgui.text_disabled("How cars load")
+        imgui.same_line(0, 6)
+        kit.guide_mark(LOADING_GUIDE, imgui.get_cursor_pos())
 
     def _draw_stops(
         self,

@@ -1859,7 +1859,8 @@ locks or frees them all, and all are free at first. A train with locked cars wai
 full, topping them up and the free ones too as the station gathers more, and a locked car of several
 goods takes one the station can fill it with: of several, first one the station has no more room
 for, then one filling at least 70% of its room there, and of goods as full, the one a full car of
-which pays best at the next stop. Trains run through
+which pays best at the next stop (`docs/loading-cars.md`; in the game the Loading cars tab of
+the help and the (?) over a schedule's stops). Trains run through
 stations on the way that are not among their stops, and can turn round in any station, but not on open track. Each time a train sets off it takes
 the shortest way to its next stop over all the track there is. Trains keep out of each other's way
 by block signals: semaphores, striped red and white, stand wherever track leaves a station, runs
