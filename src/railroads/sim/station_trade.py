@@ -228,6 +228,7 @@ class StationTrade:
             given = self._give(station, goods, need, good, float(got.sum()))
             if given <= 0:
                 continue
+            self._note_arrived(station, good, cells, got)
             at_once = min(given, unloaded)
             unloaded -= at_once
             if at_once > 0:
@@ -246,6 +247,18 @@ class StationTrade:
                     else:
                         taken = economy.taken.setdefault((kind, need), {})
                         taken[cell] = taken.get(cell, 0.0) + float(took[at])
+
+    def _note_arrived(
+        self, station: Cell, good: Good, cells: npt.NDArray[np.intp], got: FloatArray
+    ) -> None:
+        """Keeps where a good a train brought went, for the month's HandOuts."""
+        economy = self._growth.economy
+        if economy.arrived is None:
+            economy.arrived = {}
+        came = economy.arrived.setdefault(good, {})
+        left = int(np.ravel_multi_index(station, self._growth.grid.shape))
+        for at in np.flatnonzero(got > 0).tolist():
+            add(came, (left, int(cells[at])), float(got[at]))
 
     def would_take(self, station: Cell, cargo: list[tuple[Good, float]]) -> list[float]:
         """How much of each load of cargo the buildings around a station would take at once if a

@@ -30,7 +30,7 @@ from railroads.sim.steps import Steps
 from railroads.sim.tilemap import Terrain, TileMap
 from railroads.sim.trains import Mix, Stop
 from railroads.ui import app as app_module
-from railroads.ui import top_bar, trains_window, web_setup
+from railroads.ui import map_view, top_bar, trains_window, web_setup
 from railroads.ui.app import OPENING_ZOOM, App, Shell
 from railroads.ui.build_menu import Tool
 from railroads.ui.ground_picture import GroundPictures
@@ -40,6 +40,7 @@ from railroads.ui.main_menu import MENU_WIDTH, PANEL_PAD, MainMenu, Page
 from railroads.ui.map_view import STATION_CARD_DELAY, VISIT_ZOOM, Lens, MapView
 from railroads.ui.route_map import soften
 from railroads.ui.station_window import draw_station_card
+from railroads.ui.supply_lines import SupplyLine
 from railroads.ui.top_bar import pause_plate
 from railroads.ui.waiting_screen import WORK
 from railroads.ui.web_setup import PageSetup
@@ -122,6 +123,22 @@ def test_the_map_draws_with_each_lens_on(context: None, lens: Lens) -> None:
         frame(app)
 
     assert app.view.lens == lens
+
+
+def test_the_building_looked_at_shows_whom_it_traded_with_until_its_window_closes(
+    context: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    app = made_app()
+    app.view.growth.trade_goods()
+    drawn: list[list[SupplyLine]] = []
+    monkeypatch.setattr(map_view, "draw_supply_lines", lambda *args: drawn.append(args[3]))
+    frame(app)
+
+    app.view.close_windows()
+    frame(app)
+
+    [[line]] = drawn
+    assert (line.goods, line.brings) == ((Good.WHEAT,), False)
 
 
 @pytest.fixture
