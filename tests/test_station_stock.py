@@ -106,6 +106,16 @@ def test_a_need_not_counted_yet_shows_nothing_met() -> None:
     assert (food.last, food.average, food.lately, food.usual) == (80.0, 80.0, 0.0, 0.0)
 
 
+def test_only_the_train_brings_a_good_the_station_neither_holds_nor_gathers() -> None:
+    apples = Flow(Good.APPLES, 0.0, 0.0, last=0.0, by_train=34.0)
+    made_here = Flow(Good.APPLES, 0.0, 12.0, last=0.0, by_train=34.0)
+    not_brought = Flow(Good.APPLES, 0.0, 0.0, last=0.0)
+
+    alone = [flow.only_by_train for flow in (apples, made_here, not_brought)]
+
+    assert alone == [True, False, False]
+
+
 def test_a_card_unfolds_once_the_cursor_stayed_on_it_and_folds_as_it_leaves() -> None:
     rest = Rest()
     for now in (0.0, 0.4, 0.8, 1.2, 1.6, 2.0):

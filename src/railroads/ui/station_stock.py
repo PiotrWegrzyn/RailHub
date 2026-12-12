@@ -17,8 +17,10 @@ from railroads.ui import kit
 from railroads.ui.demand_view import demand_lines
 from railroads.ui.palette import (
     BEIGE,
+    BONE,
     BRONZE_DARK,
     CHERRY,
+    GUNMETAL,
     GUNMETAL_LIGHT,
     INK,
     MUTED,
@@ -271,6 +273,14 @@ class Flow:
     met: bool = False
     # For a good's supply, the most of it the station can hold.
     room: float = 0.0
+    # For a good to load, up to how much of it the train itself brings from the stop before.
+    by_train: float = 0.0
+
+    @property
+    def only_by_train(self) -> bool:
+        """Whether the train alone brings it: the station neither holds it nor gathers any."""
+        here = max(self.amount, self.most, self.average, self.last or 0.0)
+        return self.by_train > 0 and here < SHOWN_AMOUNT
 
     @property
     def share(self) -> float:
@@ -431,6 +441,10 @@ LABEL_GAP = 6.0
 REST_SECONDS = 2.0
 UNFOLD_SECONDS = 0.2
 REST_BREAK = 0.5
+# The size of the train on the card of a good only the train brings, and of the letters on the tag
+# saying how much it brings of one the station has too.
+TRAIN_ICON = 19.0
+TAG_FONT = 10.0
 
 
 @dataclass
@@ -470,7 +484,8 @@ def unfold_room() -> float:
 def _bar_widths(flow: Flow) -> tuple[float, float]:
     """How wide the two bars of a card are while folded: what there is now, and last month."""
     with bold():
-        amount = _text_width(short_amount(flow.amount), imgui.get_font_size() * MONTH_SCALE)
+        shown = flow.by_train if flow.only_by_train else flow.amount
+        amount = _text_width(short_amount(shown), imgui.get_font_size() * MONTH_SCALE)
     beside = max(
         _text_width(short_amount(number), SIDE_FONT)
         for number in (flow.most, flow.average, flow.last or 0.0)
@@ -565,11 +580,13 @@ def draw_flow(
 ) -> bool:
     """A good or need at a glance as a card: supply and demand as two bars (_draw_bars), in an
     `outline` if given, which widen to show a word beside each number once the cursor has rested on
-    them; a good held as one (_draw_held), cherry while `full`. `hover` fills its tooltip. With
-    `button`, its ID, it can be clicked and dragged; returns whether it was clicked."""
+    them, with a tag for what the train itself brings (_draw_train_tag); what only the train brings
+    with a train in their place (_draw_by_train); a good held as one bar (_draw_held), cherry while
+    `full`. `hover` fills its tooltip. With `button`, its ID, it can be clicked and dragged;
+    returns whether it was clicked."""
     width, height = flow_size(flow)
     low = imgui.get_cursor_screen_pos()
-    bars = flow.last is not None
+    bars = flow.last is not None and not flow.only_by_train
     now = imgui.get_time()
     card = imgui.get_id(f"{'demand' if flow.met else 'supply'} {flow.key.value}")
     unfolded = _rest.unfolded(card, now) if bars else 0.0
@@ -583,6 +600,10 @@ def draw_flow(
     if bars:
         _rest.see(card, hovered, now)
         _draw_bars(flow, fill, low, unfolded, outline)
+        if flow.by_train > 0:
+            _draw_train_tag(flow, low)
+    elif flow.only_by_train:
+        _draw_by_train(flow, low, outline)
     else:
         _draw_held(flow, fill, low, size, full)
     if hover is not None and hovered:
@@ -592,6 +613,46 @@ def draw_flow(
         hover()
         imgui.end_tooltip()
     return clicked
+
+
+def _draw_by_train(flow: Flow, low: imgui.ImVec2, outline: Rgba | None) -> None:
+    """A good to load that only the train brings, as a card of two halves: up to how much of it
+    under its icon, and a train."""
+    draw = imgui.get_window_draw_list()
+    now, month = _bar_widths(flow)
+    start = low.x + now + BARS_GAP
+    high = (start + month, low.y + CARD_HEIGHT)
+    for left, right in ((low.x, low.x + now), (start, high[0])):
+        draw.push_clip_rect((left, low.y), (right, high[1]), True)
+        draw.add_rect_filled(low, high, color_u32(BEIGE), 7.0)
+        draw.pop_clip_rect()
+    draw_good_icon(draw, flow.key, (low.x + (now - CARD_ICON) / 2, low.y + 3), CARD_ICON)
+    big = imgui.get_font_size() * MONTH_SCALE
+    amount = short_amount(flow.by_train)
+    with bold():
+        wide = _text_width(amount, big)
+    corner = (low.x + (now - wide) / 2, high[1] - big - 3)
+    draw.add_text(bold_font(), big, corner, color_u32(INK), amount)
+    train = fa.ICON_FA_TRAIN
+    corner = (
+        start + (month - _text_width(train, TRAIN_ICON)) / 2,
+        low.y + (CARD_HEIGHT - TRAIN_ICON) / 2,
+    )
+    draw.add_text(imgui.get_font(), TRAIN_ICON, corner, color_u32(GUNMETAL), train)
+    if outline is not None:
+        draw.add_rect(low, high, color_u32(outline), 7.0, 2.5)
+
+
+def _draw_train_tag(flow: Flow, low: imgui.ImVec2) -> None:
+    """A dark tag on a card's top edge saying how much of the good the train brings on top."""
+    draw = imgui.get_window_draw_list()
+    text = f"{fa.ICON_FA_TRAIN} +{short_amount(flow.by_train)}"
+    wide = _text_width(text, TAG_FONT) + 8.0
+    corner = (low.x - 3.0, low.y - 5.0)
+    far = (corner[0] + wide, corner[1] + TAG_FONT + 3.0)
+    draw.add_rect_filled(corner, far, color_u32(GUNMETAL), 4.0)
+    inside = (corner[0] + 4.0, corner[1] + 1.5)
+    draw.add_text(imgui.get_font(), TAG_FONT, inside, color_u32(BONE), text)
 
 
 def _draw_held(
