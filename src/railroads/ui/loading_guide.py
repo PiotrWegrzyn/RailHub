@@ -59,6 +59,14 @@ LOADING_GUIDE: tuple[tuple[str, tuple[tuple[str, str], ...]], ...] = (
         "The train",
         (
             ("Order", "Cars choose one by one from the front, each on its own."),
+            (
+                "Weight",
+                (
+                    "Each car takes only a good the engine can pull it full of on top of the cars"
+                    " in front. If none is light enough, the car stays at the station and the train"
+                    " does not wait for it."
+                ),
+            ),
             ("Leaves", "Once every locked car is full, or the engine pulls no more."),
             (
                 "Can load",
