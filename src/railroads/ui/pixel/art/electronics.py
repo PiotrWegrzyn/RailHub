@@ -267,10 +267,11 @@ def _el_roof_far(
             [a(u, v, felt), a(u + 0.9, v, felt), a(u + 0.9, v + 0.6, felt), a(u, v + 0.6, felt)],
             shade(EL_FELT, rng.choice((0.94, 0.97, 1.04, 1.07))),
         )
+    under = top + 0.08
     p.polygon(
         [
-            a(u0 + t, v1 - t, top),
-            a(u1 - t, v1 - t, top),
+            a(u0 + t, v1 - t, under),
+            a(u1 - t, v1 - t, under),
             a(u1 - t, v1 - t, felt),
             a(u0 + t, v1 - t, felt),
         ],
@@ -278,8 +279,8 @@ def _el_roof_far(
     )
     p.polygon(
         [
-            a(u0 + t, v0 + t, top),
-            a(u0 + t, v1 - t, top),
+            a(u0 + t, v0 + t, under),
+            a(u0 + t, v1 - t, under),
             a(u0 + t, v1 - t, felt),
             a(u0 + t, v0 + t, felt),
         ],

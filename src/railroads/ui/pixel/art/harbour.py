@@ -555,8 +555,10 @@ class Hull:
                 ]
                 corners = [(u, side * v, z) for u, v, z in corners]
                 if corners[0][1] != 0 or corners[1][1] != 0:
-                    s.face(corners[:3], inner, (0, -side, 0))
-                    s.face([corners[0], corners[2], corners[3]], inner, (0, -side, 0))
+                    for a, b, c in (corners[:3], (corners[0], *corners[2:])):
+                        normal = _out_of(a, b, c, side)
+                        if normal is not None:
+                            s.face([a, b, c], inner, (-normal[0], -normal[1], -normal[2]))
                 out0, out1 = self.point(t0, 1.0, -0.06), self.point(t1, 1.0, -0.06)
                 in0, in1 = self.point(t0, 1.0, 0.16), self.point(t1, 1.0, 0.16)
                 rail = [(u, side * v, z + 0.03) for u, v, z in (out0, out1, in1, in0)]
@@ -569,6 +571,21 @@ class Hull:
                 paint,
                 (-1, 0, 0),
             )
+        self._stern_within(s, inner)
+
+    def _stern_within(self, s: Scene, inner: Paint) -> None:
+        """The inside of the stern's bulwark and the rail over it."""
+        up = self.sheer_at(0.0) / (self.sheer_at(0.0) + self.bulwark)
+        (u0, low, z0), (u1, high, z1) = self.point(0.0, up, 0.14), self.point(0.0, 1.0, 0.14)
+        foot, top = u0 + 0.14, u1 + 0.14
+        s.face(
+            [(foot, -low, z0), (foot, low, z0), (top, high, z1), (top, -high, z1)],
+            inner,
+            (z1 - z0, 0, u0 - u1),
+        )
+        wide = self.point(0.0, 1.0)[1]
+        rail = [(u1 - 0.06, -wide), (u1 - 0.06, wide), (u1 + 0.16, wide), (u1 + 0.16, -wide)]
+        s.face([(u, v, z1 + 0.03) for u, v in rail], inner.toned(0.9), (0, 0, 1))
 
     def decked(self, s: Scene, paint: Paint) -> None:
         for t0, t1 in itertools.pairwise(self.stations):

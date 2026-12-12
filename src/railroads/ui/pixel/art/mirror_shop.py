@@ -207,7 +207,7 @@ def _life(s: Scene) -> None:
     with s.placed(4.6, 2.6, 0.03, TO_VIEWER - 20.0):
         plates(s, 3.4, 3)
     with s.placed(7.4, 5.6, 0.03, 150.0):
-        handcart(s, lambda c: plates(c, 1.6, 2))
+        handcart(s, _rack_along)
     with s.placed(3.4, 8.6, 0.03, 120.0):
         gentleman(s, 1)
     for at in (-4.7, 1.3):
@@ -215,6 +215,12 @@ def _life(s: Scene) -> None:
             orange_tree(s)
     with s.placed(-9.6, 6.4, 0.03):
         lantern(s, 3.6)
+
+
+def _rack_along(s: Scene) -> None:
+    """A small rack of plates along the bed of a cart, their faces to its side."""
+    with s.placed(turn=-90.0, scale=0.62):
+        plates(s, 2.6, 2)
 
 
 def works(s: Scene) -> None:

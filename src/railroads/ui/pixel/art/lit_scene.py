@@ -44,6 +44,10 @@ type Flat = tuple[float, float]
 CELL_METRES = PIXEL_CELL_WIDTH / (SCALE * METRE * math.sqrt(2))
 # How many times finer a scene is worked out than it is drawn.
 SUPERSAMPLED = 2
+# How much nearer the viewer than what faces them the back of a face has to be to show, in metres, so
+# that of the two sides of a thin thing, such as a ship's bulwark, the one facing the viewer does;
+# and how squarely it has to lie across the view.
+BACKED, SQUARELY = 0.3, 0.05
 
 # The way the map is seen: how a point in metres on the plane, x across, y down towards the viewer
 # and z up, moves across and down the picture and towards the viewer.
@@ -742,6 +746,54 @@ def _seen(
         np.copyto(here, depth, where=inside)
         np.copyto(found[rows, cols], index, where=inside)
     return near, found
+
+
+def _visible(faces: _Faces, which: Ints, sight: _Sight) -> tuple[Floats, Ints]:
+    """How near the eye what shows at each pixel is and which of the faces `which` it is, as _seen:
+    the nearest of those turned to the viewer, or the back of one turned away where it stands well
+    before them. So one looks up at the underside of a roof running out past its gable, not through
+    it, though a roof is laid as faces seen from above."""
+    near, found = _seen(faces, which, sight, both_sides=False)
+    lying = replace(faces, normal=_true_normals(faces))
+    towards = sight.axes[2]
+    away = faces.sided[which] & (_dot(faces.normal[which], towards) <= 0)
+    away &= _dot(lying.normal[which], towards) < -SQUARELY
+    shows = ((faces.flags[which] & UNSEEN) == 0) & (faces.stuff[which] != Stuff.MIRROR)
+    back, behind = _seen(lying, which[away & shows], sight, both_sides=True)
+    rows, cols = np.nonzero(back > near + np.float32(BACKED))
+    fronts = _depth_of(lying, found[rows, cols], sight, rows, cols)
+    through = back[rows, cols] > fronts + BACKED
+    rows, cols = rows[through], cols[through]
+    near[rows, cols], found[rows, cols] = back[rows, cols], behind[rows, cols]
+    return near, found
+
+
+def _depth_of(
+    faces: _Faces, which: Ints, sight: _Sight, rows: Ints, cols: Ints
+) -> npt.NDArray[np.float64]:
+    """How near the eye the faces `which` lie, one at each of the pixels: endlessly far where it is
+    none."""
+    across, down, towards = sight.axes
+    normal, corner = faces.normal[which], faces.points[faces.starts[which]]
+    x, y = (cols + sight.left + 0.5) / sight.k, (rows + sight.top + 0.5) / sight.k
+    aside = x * _dot(normal, across) + y * _dot(normal, down)
+    facing = _dot(normal, towards)
+    facing = np.where(np.abs(facing) < SQUARELY, np.copysign(SQUARELY, facing), facing)
+    return np.where(which >= 0, ((corner * normal).sum(axis=1) - aside) / facing, -np.inf)
+
+
+def _true_normals(faces: _Faces) -> npt.NDArray[np.float64]:
+    """Which way each face lies by its corners, on the side it is seen from: what it is told, for its
+    light, may be rounder than it is."""
+    following = np.arange(1, len(faces.points) + 1)
+    following[faces.starts + faces.counts - 1] = faces.starts
+    (ax, ay, az), (bx, by, bz) = faces.points.T, faces.points[following].T
+    turns = np.stack([ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx], axis=1)
+    normal = np.add.reduceat(turns, faces.starts)
+    along = normal[:, 0] * faces.normal[:, 0] + normal[:, 1] * faces.normal[:, 1]
+    along += normal[:, 2] * faces.normal[:, 2]
+    size = np.sqrt((normal**2).sum(axis=1))
+    return normal * (np.where(along < 0, -1.0, 1.0) / np.maximum(size, 1e-12))[:, None]
 
 
 def _inside(x: list[float], y: list[float], px: Floats, py: Floats) -> Bools | None:
@@ -1588,7 +1640,7 @@ def drawn(lighting: Lighting, part: Part, stand: tuple[int, int] = (0, 0)) -> Sp
     ax, ay = round(stand[0] * pixels) * times, round(stand[1] * pixels) * times
     shadows = lying or whole or lighting.covered is not None
     sight = _picture(faces, shown, k, times, shadows, (ax, ay))
-    near, found = _seen(faces, shown, sight, both_sides=False)
+    near, found = _visible(faces, shown, sight)
     found[np.append((faces.flags & UNSEEN) != 0, False)[found]] = -1
     rows, cols = np.nonzero(found >= 0)
     face = found[rows, cols].astype(np.int64)
@@ -1656,7 +1708,7 @@ def _given_back(
         height=int(rows.max()) + 1,
     )
     standing = np.flatnonzero(tall & ((faces.flags & LYING) == 0))
-    near, found = _seen(turned, standing, window, both_sides=False)
+    near, found = _visible(turned, standing, window)
     shows = np.flatnonzero(found[rows, cols] >= 0)
     rows, cols = rows[shows], cols[shows]
     face = found[rows, cols].astype(np.int64)
