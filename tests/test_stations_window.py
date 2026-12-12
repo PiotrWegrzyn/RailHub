@@ -2,7 +2,7 @@ from collections.abc import Iterator
 
 import pytest
 from imgui_bundle import imgui  # noqa: TID251
-from screens import gui_context
+from screens import FakeTexture, gui_context
 
 from builders import flat_map
 from railroads.sim.constructions import Constructions
@@ -10,8 +10,7 @@ from railroads.sim.game import Game
 from railroads.sim.goods import Good
 from railroads.sim.railway import Railway
 from railroads.sim.station_goods import StationGoods
-from railroads.ui import station_stock, stations_window
-from railroads.ui.station_stock import GoodsRow
+from railroads.ui import glyphs, station_stock, stations_window
 from railroads.ui.stations_window import (
     GOOD_GAP,
     ROOM,
@@ -96,7 +95,7 @@ def test_a_good_wider_than_the_column_still_shows_on_its_own_line() -> None:
     assert placed == [(0.0, 0), (0.0, 1)]
 
 
-def test_a_station_shows_its_freight_the_fullest_first_and_then_who_waits_there(
+def test_a_station_shows_who_waits_there_and_then_its_goods_the_most_held_first(
     gui: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     railway = many_stations()
@@ -105,6 +104,7 @@ def test_a_station_shows_its_freight_the_fullest_first_and_then_who_waits_there(
     goods.stockpile.update(
         {Good.COAL: goods.limit(Good.COAL), Good.POTATOES: 1.0, Good.PASSENGERS: 12.0}
     )
+    monkeypatch.setattr(glyphs, "_texture", lambda *_: FakeTexture())
     drawn: list[str] = []
     for module in (station_stock, stations_window):
         monkeypatch.setattr(
@@ -114,7 +114,9 @@ def test_a_station_shows_its_freight_the_fullest_first_and_then_who_waits_there(
 
     draw_frames(window, railway, 1)
 
-    assert drawn == [Good.COAL.value, Good.POTATOES.value, Good.PASSENGERS.value]
+    waiting, *supply = drawn
+    assert waiting == Good.PASSENGERS.value
+    assert supply == [Good.COAL.value, Good.PASSENGERS.value, Good.POTATOES.value]
 
 
 def test_goods_that_dont_fit_on_a_line_leave_room_for_how_many_more_there_are() -> None:
@@ -123,23 +125,6 @@ def test_goods_that_dont_fit_on_a_line_leave_room_for_how_many_more_there_are() 
     every, some = fitting_on_a_line(widths, 200.0), fitting_on_a_line(widths, 120.0)
 
     assert (every, some) == (5, 2)
-
-
-def test_a_stations_freight_leaves_out_travellers_and_comes_the_fullest_first() -> None:
-    row = StationRow(
-        (0, 0),
-        "Ashby",
-        1,
-        (
-            GoodsRow(Good.COAL, held=10.0, limit=100.0, car=5.0),
-            GoodsRow(Good.WHEAT, held=90.0, limit=100.0, car=5.0),
-            GoodsRow(Good.PASSENGERS, held=99.0, limit=100.0, car=5.0),
-        ),
-    )
-
-    stocked = [good.key for good in row.stocked]
-
-    assert stocked == [Good.WHEAT, Good.COAL]
 
 
 def test_stations_sort_by_how_many_cars_of_each_good_they_have_room_for() -> None:
@@ -164,6 +149,6 @@ def test_a_stations_row_is_worked_out_again_once_its_goods_or_the_filters_change
     filtered = window._rows(railway, stations)
 
     assert all(old is new for old, new in zip(before, kept, strict=True))
-    assert [flow.key for flow in stocked[0].stock] == [Good.COAL]
+    assert [flow.key for flow in stocked[0].supply] == [Good.COAL]
     assert all(old is new for old, new in zip(before[1:], stocked[1:], strict=True))
     assert [row.station for row in filtered] == [stations[0]]

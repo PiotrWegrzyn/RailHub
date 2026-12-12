@@ -1687,7 +1687,11 @@ passengers and mail the buildings around send; what they take, and the passenger
 off, use it up until the month turns. Passengers and mail pay their figure while that demand
 lasts and nothing past it. The station window shows, need by need, how much of it was met this
 month and last, and good by good what the station holds now and what came last month, as the stops
-of a schedule do for the goods to load there and for what the next stop wants.
+of a schedule do for the goods to load there and for what the next stop wants. Each station also
+counts, month by month over the last three, what trains unloaded there and took on and what the
+buildings around took of it, at once or later (`railroads.sim.station_goods.Moved`): the window's
+Advanced tab draws each good's way through the station from these, from the buildings that make it
+to those that take it, with last month's amounts over the arrows and the average under them.
 
 The figures in the table are a good's base; what a unit earns follows a price list
 (`railroads.sim.tiles`): 1.67 times its tile's demand over its supply, to the power of 0.8, both
@@ -1818,8 +1822,9 @@ for every 10 it holds, each time the train leaves a stop with it, loaded or not:
 generation 1 (55) costs $13 a trip, of generation 2 (89) $24, of generation 7 (987) $266, and a
 dining car its generation's price alone. A new train
 starts at its first stop. The window shows what the train pulls
-now. The Stations window shows every station's one stockpile, what trains brought and what it
-gathered together, and the passengers and mail waiting there, with a button to look at the station; clicking a name opens the station. Trains
+now. The Stations window shows what every station holds, what trains brought and what it gathered
+together, with what came last month, what the buildings around still want and the passengers and
+mail waiting there, with a button to look at the station; clicking a name opens the station. Trains
 (`railroads.sim.railway`) run along the track at 48 cells a month on the flat at 60 km/h, slower on
 hills, and slowed by what their cars weigh against their engine's pull, as above. On the pixel map
 (`railroads.ui.pixel.trains`) a steam engine with its tender leads the cars, each drawn as pixel
