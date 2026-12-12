@@ -33,12 +33,14 @@ the map keeps its smooth ground picture under whole chunks.
 
 import ctypes
 import math
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 import numpy as np
 import numpy.typing as npt
 
 from railroads.sim.grids import FloatArray
+from railroads.ui.iso_camera import PIXEL_CELL_WIDTH, TILT
 from railroads.ui.pixel import ground as cpu
 from railroads.ui.pixel import relief
 from railroads.ui.pixel.gl_util import (
@@ -69,6 +71,7 @@ from railroads.ui.pixel.ground_glsl import (
     tint_source,
     woods_source,
 )
+from railroads.ui.pixel.ground_palette import HILL_SHADE
 from railroads.ui.pixel.noise import NOISE_TABLE
 from railroads.ui.pixel.projection import CHUNK, PixelProjection
 from railroads.ui.pixel.relief import Heights
@@ -77,6 +80,12 @@ from railroads.ui.pixel.sheet import FINEST
 # The finest the floor of the woods and yards, and where fields and roads lie, are worked out, in
 # pixels to an art pixel: as fine as close views draw their chunks (railroads.ui.pixel.world.CLOSE).
 SURFACES_FINEST = FINEST
+# How far towards the light, across and up the picture in art pixels, a hill whose shade falls into a
+# view may stand from it.
+SHADE_REACH = (
+    math.ceil(max(HILL_SHADE) * PIXEL_CELL_WIDTH) + 1,
+    math.ceil(max(HILL_SHADE) * PIXEL_CELL_WIDTH * TILT) + 1,
+)
 
 GL_ONE = 1
 GL_SRC_ALPHA = 0x0302
@@ -321,23 +330,34 @@ class GroundShader:
         bed: tuple[FloatArray, FloatArray] | None,
         version: int,
         terraces: FloatArray | None = None,
+        hills: FloatArray | None = None,
+        parts: Sequence[relief.Box] | None = None,
     ) -> None:
-        """Takes the bed graded for track (Elevation.bed), or None where no track is, and the
-        terraces of buildings in the mountains (Elevation.terraces), with the number of times
-        the ground has been graded."""
+        """Takes the bed graded for track (Elevation.bed), or None where no track is, the
+        terraces of buildings in the mountains (Elevation.terraces) and how hilly the ground is
+        between what stands on it (Elevation.hills), with the number of times the ground has been
+        graded: all of it, or only how hilly these `parts` are, where nothing else changed since
+        (Elevation.settled_since)."""
+        if parts is not None and hills is not None:
+            GL.glBindTexture(GL.GL_TEXTURE_2D, self._beds)
+            for rows, cols in parts:
+                part = _beds(hills, bed, (rows, cols))
+                height, width = part.shape[:2]
+                corner = (cols.start, rows.start)
+                GL.glTexSubImage2D(
+                    GL.GL_TEXTURE_2D, 0, *corner, width, height, GL.GL_RGBA, GL.GL_FLOAT, part
+                )
+            self.bed_version = version
+            return
         if self._terraces:
             GL.glDeleteTextures(1, [self._terraces])
         if terraces is None:
             terraces = np.full(self._shape, relief.NO_TERRACE, dtype=np.float32)
         self._terraces = _floats(terraces)
-        hills = self._heights.hills
-        beds = np.zeros((*hills.shape, 4), dtype=np.float32)
-        beds[..., 0] = hills
-        if bed is not None:
-            beds[..., 1], beds[..., 2] = bed
+        hills = self._heights.hills if hills is None else hills
         if self._beds:
             GL.glDeleteTextures(1, [self._beds])
-        self._beds = _floats(beds)
+        self._beds = _floats(_beds(hills, bed, (slice(None), slice(None))))
         self.bed_version = version
 
     def set_tints(self, colours: npt.NDArray[np.uint8], version: object) -> None:
@@ -385,7 +405,7 @@ class GroundShader:
                 uniforms |= {
                     "origin": ("2f", screen.origin),
                     "scale": ("1f", (screen.scale,)),
-                    "relief_origin": ("2i", (view.left - 1, view.top - 1)),
+                    "relief_origin": ("2i", _relief_origin(view)),
                 }
             inputs = (self._tints, self._relief.texture)
             self._run(self._tinted, self._programs.tint, uniforms, inputs)
@@ -403,8 +423,9 @@ class GroundShader:
 
     def _draw_raised(self, view: View) -> None:
         reach = relief.MOST_LIFT + 2
-        relief_origin = (view.left - 1, view.top - 1)
-        self._relief.fit(view.width + 2, view.height + reach + 2)
+        relief_origin = _relief_origin(view)
+        across, down = view.left - relief_origin[0], view.top - relief_origin[1]
+        self._relief.fit(view.width + across + 1, view.height + reach + down + 1)
         self._lit.fit(view.width, view.height + reach)
         self._lit_params.fit(view.width, view.height + reach)
         self._view_shown.fit(view.width, view.height)
@@ -466,7 +487,7 @@ class GroundShader:
                 "relief": ("1i", (3,)),
                 "view_shown": ("1i", (4,)),
                 "lit": ("1i", (5,)),
-                "relief_origin": ("2i", (view.left - 1, view.top - 1)),
+                "relief_origin": ("2i", _relief_origin(view)),
                 "metres_per_pixel": ("1f", (self._heights.metres_per_pixel,)),
                 "with_params": ("1i", (1,)),
                 "slope": self._ground_uniforms(view)["slope"],
@@ -537,10 +558,9 @@ class GroundShader:
         drawn = min(k, SURFACES_FINEST)
         left, top = chunk[0] * CHUNK, chunk[1] * CHUNK
         rows = CHUNK + relief.MOST_LIFT + 2
-        relief_origin = (left - 1, top - 1)
-        woods_origin = (left - WOODS_MARGIN, top - WOODS_MARGIN)
-        self._chunk_relief.fit(CHUNK + 2, rows + 2)
-        self._wooded.fit(CHUNK + 2 * WOODS_MARGIN, rows + 2 * WOODS_MARGIN)
+        woods_origin = relief_origin = (left - WOODS_MARGIN, top - WOODS_MARGIN)
+        self._chunk_relief.fit(CHUNK + 2 * WOODS_MARGIN, rows + 2 * WOODS_MARGIN)
+        self._wooded.fit(*self._chunk_relief.size)
         self._edges.fit(*self._wooded.size)
         self._surfaces.fit(CHUNK * drawn, rows * drawn)
         self._groves.fit(*self._surfaces.size)
@@ -575,11 +595,11 @@ class GroundShader:
             "table": ("1i", (0,)),
             "cells": ("1i", (1,)),
             "woods": ("1i", (2,)),
-            "heights": ("1i", (3,)),
+            "relief": ("1i", (3,)),
             "mills": ("1i", (4,)),
         }
         listed = _floats(_row(mills))
-        inputs = (self._table, self._cells, self._woodland, self._rasters, listed)
+        inputs = (self._table, self._cells, self._woodland, self._chunk_relief.texture, listed)
         self._run(self._wooded, self._programs.woods, uniforms, inputs)
         GL.glDeleteTextures(1, [listed])
         uniforms = {"wooded": ("1i", (0,))}
@@ -678,7 +698,7 @@ class GroundShader:
         return ChunkInputs(
             (left, top),
             self._chunk_relief.texture,
-            (left - 1, top - 1),
+            (left - WOODS_MARGIN, top - WOODS_MARGIN),
             self._sources.texture,
             self._wooded.texture,
             (left - WOODS_MARGIN, top - WOODS_MARGIN),
@@ -767,6 +787,24 @@ def _row(values: npt.NDArray[np.float32]) -> npt.NDArray[np.float32]:
     row = np.zeros((1, max(len(values), 1), 4), dtype=np.float32)
     row[0, : len(values), : values.shape[1]] = values
     return row
+
+
+def _relief_origin(view: View) -> tuple[int, int]:
+    """Where the raised ground worked out for a view starts: as far towards the light, on its upper
+    left, as the shade of a hill may come from (ground_palette.HILL_SHADE)."""
+    return view.left - SHADE_REACH[0], view.top - SHADE_REACH[1]
+
+
+def _beds(
+    hills: FloatArray, bed: tuple[FloatArray, FloatArray] | None, part: relief.Box
+) -> npt.NDArray[np.float32]:
+    """How hilly each step of a part of the rasters is, how fully it is graded into the bed for
+    track and how high that rises there, four floats to a step."""
+    values = np.zeros((*hills[part].shape, 4), dtype=np.float32)
+    values[..., 0] = hills[part]
+    if bed is not None:
+        values[..., 1], values[..., 2] = (raster[part] for raster in bed)
+    return values
 
 
 def _floats(values: npt.NDArray[np.floating]) -> int:

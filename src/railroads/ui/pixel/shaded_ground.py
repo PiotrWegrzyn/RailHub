@@ -72,7 +72,8 @@ class ShadedGround:
         elevation = world.elevation
         grades = elevation.grades
         if shader.bed_version != grades:
-            shader.set_bed(elevation.bed, grades, elevation.terraces)
+            levelled = elevation.settled_since(shader.bed_version)
+            shader.set_bed(elevation.bed, grades, elevation.terraces, elevation.hills, levelled)
         view, screen = self.view(camera, center, top_left, bottom_right)
         texture = shader.picture(view, screen, blend=True)
         draw_list.add_image(imgui.ImTextureRef(texture), top_left, bottom_right)

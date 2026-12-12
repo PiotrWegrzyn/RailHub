@@ -61,10 +61,12 @@ def drawn_pixels(world: PixelWorld, cell: tuple[int, int]) -> tuple[np.ndarray, 
     return np.array([rows, cols]), int(px) - left, int(py) - top
 
 
-def test_every_pixel_of_track_bending_through_hills_is_marked_as_lifted(sheet: SpriteSheet) -> None:
-    bend = Track((ROW, 3), (0, 4), TrackWidth.DOUBLE)
+def test_every_pixel_of_track_bending_up_the_foot_of_mountains_is_marked_as_lifted(
+    sheet: SpriteSheet,
+) -> None:
+    bend = Track((ROW, 5), (0, 4), TrackWidth.DOUBLE)
     world = world_with(sheet, bend)
-    px, py = world.projection.to_pixels(*world.tile_map.grid.center(ROW, 3))
+    px, py = world.projection.to_pixels(*world.tile_map.grid.center(ROW, 5))
 
     track, lifts = world.track.lifted([bend], int(px) - 40, int(py) - 56, 80, 112, 8)
 

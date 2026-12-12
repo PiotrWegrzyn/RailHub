@@ -12,6 +12,7 @@ own module (railroads.ui.pixel.ground, track_art, scenery and projection); this 
 together from them.
 """
 
+import time
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Self, overload
@@ -28,7 +29,7 @@ from railroads.ui.iso_camera import PIXEL_CELL_WIDTH
 from railroads.ui.pixel.crops import FIELD_REACH, crop_sprites, crops_in
 from railroads.ui.pixel.drylands import DRY_TALL, DRY_WIDE, dry_land_in, dry_looks
 from railroads.ui.pixel.farm_lands import LAND_REACH, land_sprites, lands_in
-from railroads.ui.pixel.ground import Ground
+from railroads.ui.pixel.ground import Ground, floor_on
 from railroads.ui.pixel.ground_palette import (
     APRON,
     CLEARING_DROP,
@@ -47,8 +48,8 @@ from railroads.ui.pixel.projection import CHUNK, PixelProjection, Rgba
 from railroads.ui.pixel.relief import (
     MOST_LIFT,
     Elevation,
+    Raised,
     crossings,
-    lighting,
     raise_picture,
     raycast,
 )
@@ -61,6 +62,8 @@ from railroads.ui.pixel.woods import TREE_TALL, TREE_WIDE, tree_looks, trees_in
 SPRITE_REACH = 48
 # Of how many chunks what stands in them is kept (PixelWorld.scenery_in), more than show at once.
 STOOD_KEPT = 64
+# How many rows of art pixels the trees and bushes of are worked out in one step of it.
+STOOD_ROWS = 96
 # The resolution chunks are drawn at in close views: the ground, fields and woods that fine, and
 # what stands on the ground as its pixel art from the finest sheet, each pixel blown up to a square.
 CLOSE = FINEST
@@ -205,6 +208,9 @@ class PixelWorld:
         self._dry_looks = dry_looks(sheet)
         self._meadow_looks = meadow_looks(sheet)
         self._stood: dict[tuple[int, int], tuple[Scenery, Scenery]] = {}
+        # The chunks whose trees and the like are being worked out a step at a time
+        # (scenery_ready), with the scenery they stand among.
+        self._standing: dict[tuple[int, int], tuple[Scenery, Steps[Scenery]]] = {}
         # Every piece of track, kept until track or stations change.
         self._pieces: list[Track] = []
         self._pieces_version = -1
@@ -227,6 +233,11 @@ class PixelWorld:
         # How many times buildings have changed, so copies of the world painting elsewhere
         # (railroads.ui.pixel.copies) know when to catch up.
         self.buildings_version = 0
+
+    def __getstate__(self) -> dict[str, object]:
+        """A copy of the world (railroads.ui.pixel.copies) works out what stands in its chunks
+        itself."""
+        return self.__dict__ | {"_stood": {}, "_standing": {}}
 
     def sprite(self, index: int) -> tuple[int, npt.NDArray[np.float32], tuple[int, int]]:
         """A sprite as the finest sheet held as pixels from 0 to 1 holds it: that sheet's
@@ -278,9 +289,12 @@ class PixelWorld:
         built = self.constructions.version
         if built != self.__dict__.get("_terraced_version"):
             cells = np.zeros(self.tile_map.grid.shape, dtype=bool)
+            taken = cells.copy()
             for construction in self.constructions:
+                taken[construction.cell] = True
                 if isinstance(construction, Building):
                     cells[construction.cell] = True
+            self.elevation.settle(taken)
             self.elevation.terrace(cells)
             self._terraced_version = built
             yield
@@ -322,19 +336,49 @@ class PixelWorld:
         woods, orchards and plantations, the crops of its farms and the bushes of its deserts among
         it: worked out the first time the chunk is drawn and kept until what stands on the map
         changes."""
-        kept = self._stood.get((chunk_x, chunk_y))
+        chunk = chunk_x, chunk_y
+        kept = self._stood.get(chunk)
         if kept is not None and kept[0] is self.scenery:
             return kept[1]
+        begun = self._standing.pop(chunk, None)
+        if begun is None or begun[0] is not self.scenery:
+            return finish(self._scenery_steps(*chunk))
+        return finish(begun[1])
+
+    def scenery_ready(self, chunk: tuple[int, int], until: float) -> bool:
+        """Works out what stands in a chunk (scenery_in) a step at a time until
+        time.perf_counter() is at `until`, one step at least, so no frame stops for all of it;
+        returns whether it is all worked out."""
+        kept = self._stood.get(chunk)
+        if kept is not None and kept[0] is self.scenery:
+            return True
+        begun = self._standing.get(chunk)
+        if begun is None or begun[0] is not self.scenery:
+            self._standing = {
+                at: each for at, each in self._standing.items() if each[0] is self.scenery
+            }
+            begun = self._standing[chunk] = self.scenery, self._scenery_steps(*chunk)
+        while next(begun[1], self) is not self:
+            if time.perf_counter() >= until:
+                return False
+        del self._standing[chunk]
+        return True
+
+    def _scenery_steps(self, chunk_x: int, chunk_y: int) -> Steps[Scenery]:
+        """scenery_in in steps, none of them long: the trees and bushes of STOOD_ROWS rows of art
+        pixels after another, then what is planted and sown, then all of it put in order."""
         left, top = chunk_x * CHUNK, chunk_y * CHUNK
-        below = MOST_LIFT if self.elevation.may_rise(left, top, CHUNK, CHUNK + MOST_LIFT) else 0
-        trees = trees_in(
-            self.ground,
-            self._tree_looks,
-            left - TREE_WIDE,
-            top - TREE_WIDE,
-            CHUNK + 2 * TREE_WIDE,
-            CHUNK + below + TREE_WIDE + TREE_TALL,
-        )
+        below = self.elevation.most_lift(left, top, CHUNK, CHUNK + MOST_LIFT)
+        aside, tall = max(TREE_WIDE, MEADOW_WIDE), max(TREE_TALL, MEADOW_TALL)
+        bottom = top + CHUNK + below + tall
+        self.elevation.lie(left - aside, top - aside, CHUNK + 2 * aside, bottom - top + aside)
+        yield
+        wild = []
+        for row in range(top - aside, bottom, STOOD_ROWS):
+            band = left - aside, row, CHUNK + 2 * aside, min(STOOD_ROWS, bottom - row)
+            wild.append(trees_in(self.ground, self._tree_looks, *band))
+            wild.append(meadow_in(self.ground, self._meadow_looks, *band))
+            yield
         planted = groves_in(
             self.ground,
             self._grove_looks,
@@ -368,24 +412,11 @@ class PixelWorld:
             CHUNK + 2 * DRY_WIDE,
             CHUNK + below + DRY_WIDE + DRY_TALL,
         )
-        bushes = meadow_in(
-            self.ground,
-            self._meadow_looks,
-            left - MEADOW_WIDE,
-            top - MEADOW_WIDE,
-            CHUNK + 2 * MEADOW_WIDE,
-            CHUNK + below + MEADOW_WIDE + MEADOW_TALL,
-        )
+        yield
         stood = self.scenery.near(left, top, CHUNK, CHUNK, SPRITE_REACH)
-        for stand, under in (
-            (trees, False),
-            (planted, False),
-            (crops, True),
-            (lands, True),
-            (dry, False),
-            (bushes, False),
-        ):
-            stood = stood.among(stand, self.tile_map, self.projection, self.elevation, under)
+        stands = [(planted, False), (crops, True), (lands, True), (dry, False)]
+        stands += [(stand, False) for stand in wild]
+        stood = stood.among(stands, self.tile_map, self.projection, self.elevation)
         if guideways := self._guideways():
             lines = self.track.guideway_lines(guideways, left, top, CHUNK, CHUNK)
             stood = stood.before(lines, self.sheet_sizes, self.sheet.anchors)
@@ -539,7 +570,9 @@ class PixelWorld:
         rgb, alpha = self.ground.render(left, top, rows, raised, points)
         flat = offset is None
         canvas = _ground_blown_up(rgb / 255, alpha, resolution, left, top, flat)
-        lit = None if raised is None else lighting(raised.top(rows))
+        lit = slope = None
+        if raised is not None:
+            lit, _ = slope = floor_on(raised.top(rows))
         self._surfaces(
             canvas,
             left,
@@ -561,7 +594,7 @@ class PixelWorld:
             resolution,
             None,
             lambda layer, k, shown: self.ground.woods_floor(
-                layer, left, top, k, shown=shown, points=points
+                layer, left, top, k, shown=shown, points=points, slope=slope
             ),
             flat,
         )
@@ -650,9 +683,8 @@ class PixelWorld:
         offset = raycast(raised.lift, CHUNK, CHUNK)
         rows = CHUNK + min(int(offset.max()) + 1, MOST_LIFT)
         shown, canvas = self._over(left, top, rows, k, points)
-        lit = lighting(raised.top(rows))
         if surfaces:
-            self._surfaces_over(canvas, left, top, k, shown, points, lit)
+            self._surfaces_over(canvas, left, top, k, shown, points, raised.top(rows))
         between = crossings(raised.lift, offset)
         canvas = raise_picture(canvas, offset, k, between)
         on_map = raise_picture(shown[::k, ::k].astype(np.float32), offset, 1, between) > 0
@@ -680,18 +712,21 @@ class PixelWorld:
         k: int,
         shown: npt.NDArray[np.bool_],
         points: Lattice,
-        lit: FloatArray | None = None,
+        raised: Raised | None = None,
     ) -> None:
-        """Lays fields, yards and woods over a chunk drawn over ground; raised (with `lit`), they
-        take the ground's texture once raised with it."""
+        """Lays fields, yards and woods over a chunk drawn over ground; over `raised` ground they
+        take its texture once raised with it."""
         ground = self.ground
+        lit = slope = None
+        if raised is not None:
+            lit, _ = slope = floor_on(raised)
 
         def sow(layer: FloatArray, kk: int, on: npt.NDArray[np.bool_]) -> None:
             ground.grove_floors(layer, left, top, kk, lit, shown=on, points=points)
             ground.yards(layer, left, top, kk, shown=on)
 
         def plant(layer: FloatArray, kk: int, on: npt.NDArray[np.bool_]) -> None:
-            ground.woods_floor(layer, left, top, kk, shown=on, points=points)
+            ground.woods_floor(layer, left, top, kk, shown=on, points=points, slope=slope)
 
         self._surfaces(canvas, left, top, k, shown, sow, lit is None, crops=True, roads=True)
         self._surfaces(canvas, left, top, k, shown, plant, lit is None)
@@ -730,6 +765,8 @@ class PixelWorld:
         wr, wc = self.ground.winding(x, y, r, c)
         rocky = self.tile_map.relief[wr, wc] == Relief.MOUNTAINS
         self.elevation.colour(rgb, raised.top(rows * k), x, y, rocky)
+        lit, lies = floor_on(raised.top(rows * k))
+        slope = lit[::k, ::k], lies[::k, ::k]
         rgb = np.clip(rgb, 0, 255) * alpha[..., None]
         canvas = np.concatenate([rgb / 255, alpha[..., None]], axis=-1)
         self._surfaces(
@@ -739,7 +776,7 @@ class PixelWorld:
             k,
             None,
             lambda layer, kk, on: self.ground.woods_floor(
-                layer, left, top, kk, shown=on, points=points
+                layer, left, top, kk, shown=on, points=points, slope=slope
             ),
             False,
         )

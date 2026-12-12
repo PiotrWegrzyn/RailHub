@@ -152,28 +152,47 @@ def test_nothing_grows_on_the_ground_of_a_farmstead_a_river_runs_by(
     assert not on_foot(feet[kind, True], x[grown] - x[house], y[grown] - y[house]).any()
 
 
+def own_lifts(world: PixelWorld, kind: BuildingKind) -> list[set[int]]:
+    """How many art pixels the farmstead, what it grows and the bushes or fence round them are
+    lifted."""
+    scenery = world.scenery_in(0, 0)
+    grown = crop_of(kind, True).fields if kind in CROPS else GROVES[kind].plant
+    round_them = ("hawthorn", "hazel") if kind in CROPS else ("fence_",)
+    own = [(scenery, building_sprite(kind, True)), (scenery, grown), (world.scenery, round_them)]
+    return [
+        {
+            int(stood.lift[at])
+            for at, sprite in enumerate(stood.sprite.tolist())
+            if world.sheet.names[sprite].startswith(one)
+        }
+        for stood, one in own
+    ]
+
+
 @pytest.mark.parametrize("kind", [BuildingKind.SUGAR, BuildingKind.FARM, BuildingKind.VINEYARD])
 def test_a_farmstead_on_a_slope_is_raised_as_far_as_its_field_and_what_stands_round_them(
     sheet: SpriteSheet, kind: BuildingKind
 ) -> None:
-    slope = make_tile_map(hills_from_col=2, rise_per_col=150.0)
+    slope = make_tile_map(hills_from_col=2, rise_per_col=150.0, mountains_from_col=CELL[1] + 1)
     world = world_with(slope, kind, sheet)
 
-    scenery = world.scenery_in(0, 0)
+    lifts = own_lifts(world, kind)
 
-    grown = crop_of(kind, True).fields if kind in CROPS else GROVES[kind].plant
-    round_them = ("hawthorn", "hazel") if kind in CROPS else ("fence_",)
-    own = [(scenery, building_sprite(kind, True)), (scenery, grown), (world.scenery, round_them)]
-    lifts = [
-        {
-            int(stood.lift[at])
-            for at, sprite in enumerate(stood.sprite.tolist())
-            if sheet.names[sprite].startswith(one)
-        }
-        for stood, one in own
-    ]
     assert lifts[0] == lifts[1] == lifts[2]
     assert min(lifts[0]) > 0
+
+
+@pytest.mark.parametrize("kind", [BuildingKind.SUGAR, BuildingKind.FARM, BuildingKind.VINEYARD])
+def test_a_farmstead_among_hills_lies_level_with_its_field_and_what_stands_round_them(
+    sheet: SpriteSheet, kind: BuildingKind
+) -> None:
+    hills = make_tile_map(hills_from_col=2)
+    world = world_with(hills, kind, sheet)
+
+    lifts = own_lifts(world, kind)
+
+    assert lifts == [{0}, {0}, {0}]
+    assert world.elevation.lift(*hills.grid.center(CELL[0] + np.arange(2, 6), CELL[1])).max() > 1
 
 
 def test_the_gold_dollar_hangs_over_a_farmstead_where_it_was_moved_off_a_river(
