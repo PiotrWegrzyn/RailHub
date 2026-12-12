@@ -7,13 +7,17 @@ worth: LEVEL_CARS cars for each of its levels and what its storage upgrades add 
 car one of the era's cars for that good (railroads.sim.trains.car_size), so one good piling up
 leaves the others their room and stations hold more as bigger cars come in. Passengers and mail
 count the same way in coaches and mail vans, and wait only a month before the next month's come in
-their place."""
+their place.
+
+It also counts, month by month, what came to it from the buildings around, what trains unloaded and
+took on there and what the buildings around took (Moved), for the player to see where goods come
+from and go."""
 
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields
 
 from railroads.sim.clock import QUARTER
-from railroads.sim.goods import TRAVELLERS, Good
+from railroads.sim.goods import TRAVELLERS, Good, Need
 from railroads.sim.trains import BASE_GENERATION, Parcels, car_size, take_parcels
 
 # How many cars of each good a station holds for each of its levels, and each of its first
@@ -27,6 +31,23 @@ def storage_cars(upgrade: int) -> int:
     """How many cars of each good a station's storage upgrade adds, the first counted as 0:
     STORAGE_CARS for the first STORAGE_STEP, then a car more for every STORAGE_STEP after."""
     return STORAGE_CARS + upgrade // STORAGE_STEP
+
+
+def add[K](counts: dict[K, float], key: K, amount: float) -> None:
+    """Counts this much more of something."""
+    counts[key] = counts.get(key, 0.0) + amount
+
+
+@dataclass
+class Moved:
+    """What went through a station in a month, good by good: what trains unloaded there and what
+    they took on, and what the buildings it hands out to took for each need, at once as a train
+    unloaded it and later of what the station held."""
+
+    unloaded: dict[Good, float] = field(default_factory=dict)
+    loaded: dict[Good, float] = field(default_factory=dict)
+    at_once: dict[tuple[Need, Good], float] = field(default_factory=dict)
+    handed: dict[tuple[Need, Good], float] = field(default_factory=dict)
 
 
 @dataclass
@@ -43,15 +64,40 @@ class StationGoods:
     # The station's level and the generation of the era's cars, which its room is counted in.
     level: int = 1
     generation: int = BASE_GENERATION
-    # What came to the station in each of the last QUARTER months, the latest last: the freight
-    # it gathered and the passengers and mail who came to wait.
+    # What came to the station from the buildings around in each of the last QUARTER months, the
+    # latest last: the freight it gathered and the passengers and mail who came to wait.
     months_got: list[dict[Good, float]] = field(default_factory=list)
+    # What else went through it so far this month, if anything, and in each of those months.
+    moving: Moved | None = None
+    months_moved: tuple[Moved, ...] = ()
     # The player's own goods kept for their trains, which the station never hands out.
     reserved: dict[Good, float] = field(default_factory=dict)
 
     def count_month(self, got: Mapping[Good, float]) -> None:
-        """Counts what came to the station this month, forgetting months over a quarter ago."""
+        """Ends a month in which this much came to the station from around, forgetting months over
+        a quarter ago."""
         self.months_got = [*self.months_got[1 - QUARTER :], dict(got)]
+        self.months_moved = (*self.months_moved[1 - QUARTER :], self.moved)
+        self.moving = None
+
+    @property
+    def moved(self) -> Moved:
+        """What trains brought and took and the buildings around took so far this month."""
+        if self.moving is None:
+            self.moving = Moved()
+        return self.moving
+
+    def went(self, months: int) -> Moved:
+        """What trains brought and took and the buildings around took a month, on average over the
+        last `months` of the months it counted."""
+        counted = self.months_moved[-months:]
+        usual = Moved()
+        for part in fields(Moved):
+            total = getattr(usual, part.name)
+            for month in counted:
+                for key, amount in getattr(month, part.name).items():
+                    add(total, key, amount / len(counted))
+        return usual
 
     def last_quarter(self) -> dict[Good, float]:
         """What came to the station over the last QUARTER months, good by good."""
