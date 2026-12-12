@@ -1,5 +1,6 @@
-"""What the oil refineries (railroads.ui.pixel.art.oil_refinery) are built of, in metres as lit
-models (railroads.ui.pixel.art.lit_scene): round pipes bent through any points, riveted tanks,
+"""What the oil refineries (railroads.ui.pixel.art.oil_refinery) and the oil well
+(railroads.ui.pixel.art.oil_field) are built of, in metres as lit models
+(railroads.ui.pixel.art.lit_scene): round pipes bent through any points, riveted tanks,
 thin iron stacks, barrels of oil painted blue with white heads, as Standard Oil's were, and the
 ground their works stand on, worn bare by feet and wheels and stained with oil.
 
