@@ -29,6 +29,7 @@ from railroads.ui.theme import (
     colored,
     draw_good_icon,
     draw_small_car,
+    gathered,
     tip,
 )
 from railroads.words import dollars, plural, tonnes_text
@@ -142,8 +143,8 @@ def shown_status(status: str, titles: dict[str, str]) -> str:
 
 
 def gathered_text(good: Good, held: float, size: float) -> str:
-    """How much of a good there is of what fills a car; never as much while it is still short."""
-    return f"{good.value} {min(round(held), math.ceil(size) - 1):,} of {size:,.0f}"
+    """How much of a good there is of what fills a car (gathered)."""
+    return f"{good.value} {gathered(held, size):,} of {size:,.0f}"
 
 
 def gathering_tip(goods: list[tuple[Good, float, float]]) -> str:

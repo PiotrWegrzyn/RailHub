@@ -6,7 +6,9 @@ drawn at that size, so up close nothing is a smaller picture blown up into squar
 woods, fields and yards are laid first (GroundShader.dress_onto), or the ground the CPU worked out
 finely where hills and mountains rise; then the sprites drawn under the track, the track, the rest
 of the sprites, back to front, and over them the maglev guideways, cut out where something stands
-before them (Scenery.before_guideways), as the CPU stands it all (PixelWorld.render).
+before them (Scenery.before_guideways), as the CPU stands it all (PixelWorld.render). Only the near
+sides of bridges come on a texture of their own, cut out under all that stands or runs over them,
+for the trains on the bridges to be drawn behind them (NearSides).
 
 Sprites come from the sheet drawn at exactly as many pixels to an art pixel as the screen shows
 (railroads.ui.pixel.sheet.DENSITIES), so a sprite pixel is a screen pixel at every zoom: the same
@@ -43,6 +45,7 @@ from railroads.ui.pixel.gl_util import (
     HEADER,
     ChunkTexture,
     FrameBuffer,
+    NearSides,
     Region,
     RenderTarget,
     cut_to,
@@ -61,14 +64,11 @@ from railroads.ui.pixel.scenery import Scenery
 from railroads.ui.pixel.sheet import ByteSheet, drawn_densities
 from railroads.ui.pixel.track_art import (
     BALLAST,
-    FRAY,
-    GRASS,
     LOOK,
     MASONRY,
     PAINT,
     RUST,
     SHOULDER,
-    SLOPE,
     STEEL,
     TIMBER,
     TRACK_SIZE,
@@ -198,8 +198,7 @@ void main() {
 # Ballast elsewhere, as on islands between tracks, is the same stones, darker and browner between
 # the sleepers. Bridges are built of stone blocks laid in courses, each block its own shade, with
 # darker mortar between them, of timber, or of steel and concrete painted matte and weathered in
-# streaks running down them; the embankments up to them are grassed in tufts, their slopes
-# fraying into the ground at their foot in clumps (FRAY).
+# streaks running down them.
 SHAPE = """in vec4 painted;
 in vec2 at;
 in float across;
@@ -270,16 +269,6 @@ void main() {
             1.0 - smoothstep(0.0, 0.16, min(inside.y, 1.0 - inside.y)));
         float speck = hash(ivec2(floor(art * 20.0)), 12u);
         rgb *= (0.86 + 0.24 * hash(block, 11u)) * (1.0 - 0.3 * joint) * (0.95 + 0.1 * speck);
-    } else if (made == @GRASS@ || made == @SLOPE@) {
-        float blade = noise(art * vec2(9.0, 3.0), 13u);
-        float tuft = noise(art * 1.2, 14u);
-        rgb *= (0.66 + 0.6 * blade) * (0.84 + 0.28 * tuft) * (0.96 + 0.04 * across);
-        rgb = mix(rgb, @WEED@ * 1.3, 0.4 * smoothstep(0.7, 0.85, noise(art * 2.5, 17u)));
-        if (made == @SLOPE@) {
-            float down = (1.0 - across) * 0.5;
-            float clump = noise(art * 2.0, 18u);
-            alpha *= 1.0 - smoothstep(@FRAY@, 1.0, down + (clump - 0.5) * 0.5);
-        }
     } else if (made == @PAINT@) {
         float speck = hash(ivec2(floor(art * 14.0)), 15u);
         float streak = hash(ivec2(floor(art * vec2(4.0, 0.7))), 16u);
@@ -294,9 +283,7 @@ void main() {
 """
 # How many stone blocks of a bridge lie along an art pixel and how many courses of them up it.
 BLOCKS = (1.6, 2.8)
-# The colour of weeds in the grass of embankments, and where the light comes from, as a way across
-# the screen.
-WEED = (0.31, 0.44, 0.2)
+# Where the light comes from, as a way across the screen.
 LIGHT = (-0.7071, -0.7071)
 
 LIFT_VERTEX = """layout(location = 0) in vec2 corner;
@@ -414,15 +401,11 @@ def shape_source() -> str:
         "SHOULDER": str(SHOULDER),
         "TIMBER": str(TIMBER),
         "MASONRY": str(MASONRY),
-        "GRASS": str(GRASS),
-        "SLOPE": str(SLOPE),
-        "FRAY": glsl_number(FRAY),
         "PAINT": str(PAINT),
         "BLOCKS": "vec2({}, {})".format(*map(glsl_number, BLOCKS)),
         "RUST": str(RUST),
         "STEEL": str(STEEL),
         "CRIB": glsl_number(look.crib),
-        "WEED": "vec3({}, {}, {})".format(*map(glsl_number, WEED)),
         "LIGHT": "vec2({}, {})".format(*map(glsl_number, LIGHT)),
     }
     source = SHAPE
@@ -523,6 +506,14 @@ def around(parts: tuple[Box, ...], span: int) -> Region | None:
     if (left, top, right, bottom) == (0, 0, span, span):
         return None
     return left, top, right - left, bottom - top
+
+
+def common(one: Box, other: Box) -> Box | None:
+    """The pixels two boxes share, if any."""
+    left, top = max(one[0], other[0]), max(one[1], other[1])
+    right = min(one[0] + one[2], other[0] + other[2])
+    bottom = min(one[1] + one[3], other[1] + other[3])
+    return (left, top, right - left, bottom - top) if left < right and top < bottom else None
 
 
 def _overlap(one: Box, other: Box) -> bool:
@@ -699,7 +690,8 @@ class StandShader:
         everything in `scenery` standing in the chunk and the track (`track`, as
         TrackShapes.packed) over it. The whole of it, or each of its `parts` (boxes of its
         pixels: left, top, width and height) a texture of its own, the graphics card drawing
-        only the pixels round them."""
+        only the pixels round them. The near sides of its bridges, cut out where something
+        stands before them, come with each texture on one of their own (NearSides)."""
         free_textures()
         pages = self.pages(sheet_for(scale))
         span = CHUNK * scale
@@ -721,7 +713,27 @@ class StandShader:
         self._lay_track(shapes, ground_track, span, inputs, region)
         self._stand_sprites(laid, span, scale, inputs, laid.under, len(laid.sprite), region)
         self._lay_track(shapes, guideways, span, inputs, region, laid.only(laid.before))
-        return [self._finished(box) for box in parts or ((0, 0, span, span),)]
+        boxes = parts or ((0, 0, span, span),)
+        made = [self._finished(box) for box in boxes]
+        if len(shapes.near):
+            # What stands before the track stands before the bridges it runs on too.
+            before = laid.only(np.arange(len(laid.sprite)) >= laid.under)
+            self._clear(self._made)
+            lying = self._lay_track(shapes, shapes.near, span, inputs, region, before, guideways)
+            for texture, box in zip(made, boxes, strict=True):
+                texture.near = self._near_sides(box, lying)
+        return made
+
+    def _near_sides(self, part: Box, lying: Box) -> NearSides | None:
+        """The near sides of bridges just laid, `lying` within a box of the chunk's pixels, as
+        far as they show in this part of it."""
+        box = common(part, lying)
+        if box is None:
+            return None
+        (left, top, width, height), (x, y, across, down) = part, box
+        shares = (x - left) / width, (y - top) / height
+        shares += (x + across - left) / width, (y + down - top) / height
+        return NearSides(self._finished(box), shares)
 
     def unpack(self, chunk: tuple[int, int], scale: int, scenery: Scenery, until: float) -> bool:
         """Puts the sprites standing in a chunk on the pages they are drawn from, one after
@@ -800,11 +812,13 @@ class StandShader:
         inputs: ChunkInputs,
         region: Region | None,
         before: _Laid | None = None,
-    ) -> None:
+        over: npt.NDArray[np.float32] | None = None,
+    ) -> Box:
         """Draws these triangles of the track's `shapes`, cut out where the sprites `before`
-        them stand."""
+        them stand and where others lie `over` them; returns the box they lie in, in the
+        chunk's pixels, which may reach out of it."""
         if not len(triangles):
-            return
+            return 0, 0, 0, 0
         q = shapes.quality
         blown = span / (CHUNK * shapes.scale)
         corners = triangles[:, :2] / q * blown
@@ -812,7 +826,8 @@ class StandShader:
         laid = tiles(span, int((PAGE // q - 2) * blown), box)
         if region is not None:
             laid = [tile for tile in laid if _overlap(tile, region)]
-        self._shapes.fill(triangles)
+        own = len(triangles)
+        self._shapes.fill(triangles if over is None else np.concatenate([triangles, over]))
         self._lifts.fill(shapes.lifts)
         cut: list[tuple[int, int, int]] = []
         if before is not None and len(before.sprite):
@@ -853,9 +868,20 @@ class StandShader:
                 looks,
                 (self._made.texture,),
                 self._shapes,
-                (0, self._shapes.count),
+                (0, own),
                 (GL_FUNC_ADD, GL_ONE, GL_ONE_MINUS_SRC_ALPHA),
             )
+            if self._shapes.count > own:
+                self._draw(
+                    self._fine,
+                    fine,
+                    self._programs.shape,
+                    looks,
+                    (self._made.texture,),
+                    self._shapes,
+                    (own, self._shapes.count - own),
+                    (GL_FUNC_ADD, GL_ZERO, GL_ONE_MINUS_SRC_ALPHA),
+                )
             if cut:
                 start, count, texture = cut[0]
                 self._draw(
@@ -912,6 +938,9 @@ class StandShader:
                 add,
                 region,
             )
+        left, top, right, bottom = box
+        x, y = math.floor(left), math.floor(top)
+        return x, y, math.ceil(right) - x, math.ceil(bottom) - y
 
     def _finished(self, box: Box) -> ChunkTexture:
         left, top, width, height = box

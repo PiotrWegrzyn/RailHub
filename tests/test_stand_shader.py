@@ -16,6 +16,7 @@ from railroads.ui.pixel.stand_shader import (
     PAGE,
     StandShader,
     around,
+    common,
     lift_source,
     shape_source,
     sheet_for,
@@ -93,6 +94,7 @@ def test_the_sprites_standing_in_a_chunk_tell_how_peaks_in_front_may_hide_each()
         lift=np.arange(count),
         behind_peaks=np.arange(count) % 3 > 0,
         wild=np.arange(count) % 5 == 0,
+        flat=np.arange(count) % 7 == 0,
     )
     at = int(np.flatnonzero(numbered.flat)[0])
     chunk = (int(numbered.x[at]) // CHUNK, int(numbered.y[at] - at) // CHUNK)
@@ -173,3 +175,11 @@ def test_without_a_ground_shader_nothing_stands_on_the_graphics_card() -> None:
     stand = StandShader.make(None, SpriteSheet.load_bytes)
 
     assert stand is None
+
+
+def test_two_boxes_share_the_pixels_both_hold() -> None:
+    shared = common((0, 0, 10, 10), (6, 4, 10, 10))
+    apart = common((0, 0, 10, 10), (10, 0, 5, 5))
+
+    assert shared == (6, 4, 4, 6)
+    assert apart is None

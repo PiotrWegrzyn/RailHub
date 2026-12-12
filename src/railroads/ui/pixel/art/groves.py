@@ -5,7 +5,7 @@ clipped tea, each drawn a stretch at a time, as long as the next stands from it 
 (LONG), so the stretches of a row join.
 
 Everything is measured in metres at the scale of the buildings (parts.METRE), like the fruit trees
-of the gardens (railroads.ui.pixel.art.fillers), but fruit is drawn bigger than life so it can be
+of the gardens (railroads.ui.pixel.art.foliage), but fruit is drawn bigger than life so it can be
 seen."""
 
 import itertools
@@ -16,7 +16,7 @@ from collections.abc import Callable
 import numpy as np
 from PIL import Image
 
-from railroads.ui.pixel.art.fillers import _fill_dome, _fill_foliage, _fill_hash, _fill_ppm
+from railroads.ui.pixel.art.foliage import _fill_dome, _fill_foliage, _fill_hash, _fill_ppm
 from railroads.ui.pixel.art.nature import PALM_TALL, Greens, Tree, _on_shadow, palm
 from railroads.ui.pixel.art.painter import RGB, Painter, Point, Sprite, drawn_at, fineness, shade
 from railroads.ui.pixel.art.parts import METRE, SCALE, _bar
@@ -75,7 +75,7 @@ def _fruit(
 ):
     """Hangs `many` fruits `size` metres round in `colours` over a crown reaching `reach` metres
     across and up from its middle, `middle` metres over the ground: each lit on its upper left and
-    shaded like the leaves round it (the `extra` of fillers._fill_foliage)."""
+    shaded like the leaves round it (the `extra` of foliage._fill_foliage)."""
     spots = []
     while len(spots) < many:
         u, v = rng.uniform(-1, 1), rng.uniform(-1, 1)

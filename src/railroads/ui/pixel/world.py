@@ -44,6 +44,7 @@ from railroads.ui.pixel.ground_texture import textured
 from railroads.ui.pixel.groves import GROVE_REACH, grove_looks, groves_in
 from railroads.ui.pixel.lattice import Lattice
 from railroads.ui.pixel.meadows import MEADOW_TALL, MEADOW_WIDE, meadow_in, meadow_looks
+from railroads.ui.pixel.plots import PlotLooks, things_in
 from railroads.ui.pixel.projection import CHUNK, PixelProjection, Rgba
 from railroads.ui.pixel.relief import (
     MOST_LIFT,
@@ -54,7 +55,7 @@ from railroads.ui.pixel.relief import (
     raycast,
 )
 from railroads.ui.pixel.road_surfaces import NO_STREETS, Streets
-from railroads.ui.pixel.scenery import Scenery, farmstead_feet, pictures_of
+from railroads.ui.pixel.scenery import Scenery, farmstead_feet, laid_plots, pictures_of
 from railroads.ui.pixel.sheet import FINE, FINEST, ByteSheet, SpriteSheet
 from railroads.ui.pixel.track_art import Layer, TrackArt, no_track
 from railroads.ui.pixel.woods import TREE_TALL, TREE_WIDE, tree_looks, trees_in
@@ -196,6 +197,8 @@ class PixelWorld:
             streets=self.ground.streets,
         )
         yield
+        self.plots = laid_plots(constructions, self.projection, self.ground.streets.age)
+        yield
         self._mark_yards()
         # The sprites of the trees of the woods (railroads.ui.pixel.woods), the plants of groves
         # (railroads.ui.pixel.groves), the crops of farms (railroads.ui.pixel.crops) with the ground
@@ -209,6 +212,7 @@ class PixelWorld:
         self._lands = land_sprites(sheet)
         self._dry_looks = dry_looks(sheet)
         self._meadow_looks = meadow_looks(sheet)
+        self._plot_looks = PlotLooks(sheet)
         self._stood: dict[tuple[int, int], tuple[Scenery, Scenery]] = {}
         # The chunks whose trees and the like are being worked out a step at a time
         # (scenery_ready), with the scenery they stand among.
@@ -218,6 +222,8 @@ class PixelWorld:
         self._pieces_version = -1
         # The pieces among them with a maglev guideway, and those they were found among.
         self._guided: tuple[list[Track], list[Track]] = (self._pieces, [])
+        # And those on bridges.
+        self._bridged: tuple[list[Track], list[Track]] = (self._pieces, [])
         # Where track lies in the picture, kept until track or stations change.
         self._track_centres = np.zeros((0, 2))
         self._centres_version = -1
@@ -275,6 +281,8 @@ class PixelWorld:
             self.ground.road_table,
             self.ground.streets,
         )
+        yield
+        self.plots = laid_plots(self.constructions, self.projection, self.ground.streets.age)
         yield
         self._mark_yards()
         self.buildings_version += 1
@@ -417,8 +425,14 @@ class PixelWorld:
         )
         yield
         stood = self.scenery.near(left, top, CHUNK, CHUNK, SPRITE_REACH)
+        raised = self.track.raised_boxes(self._bridges(), left, top, CHUNK, CHUNK)
+        planted, dry, *wild = (
+            trees.clear_of(raised, self.sheet_sizes, self.sheet.anchors)
+            for trees in (planted, dry, *wild)
+        )
         stands = [(planted, False), (crops, True), (lands, True), (dry, False)]
         stands += [(stand, False) for stand in wild]
+        stands += things_in(self.plots, self._plot_looks, left, top, CHUNK, CHUNK + below)
         stood = stood.among(stands, self.tile_map, self.projection, self.elevation)
         if guideways := self._guideways():
             lines = self.track.guideway_lines(guideways, left, top, CHUNK, CHUNK)
@@ -848,6 +862,14 @@ class PixelWorld:
         if self._guided[0] is not pieces:
             self._guided = (pieces, [piece for piece in pieces if piece.maglev])
         return self._guided[1]
+
+    def _bridges(self) -> list[Track]:
+        """Every piece of track on a bridge, found again when track changes."""
+        pieces = self._track_pieces()
+        if self._bridged[0] is not pieces:
+            bridges = [piece for piece in pieces if piece.bed == TrackBed.BRIDGE]
+            self._bridged = (pieces, bridges)
+        return self._bridged[1]
 
     def _stand(
         self,

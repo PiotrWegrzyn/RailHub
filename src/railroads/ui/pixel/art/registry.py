@@ -106,7 +106,6 @@ from railroads.ui.pixel.art.facilities import FACILITIES
 from railroads.ui.pixel.art.factories import big_factory, factory
 from railroads.ui.pixel.art.farm_lands import LAND_SPRITES, LANDS
 from railroads.ui.pixel.art.fences import FENCES
-from railroads.ui.pixel.art.fillers import FILLERS
 from railroads.ui.pixel.art.fire_works import foundry, tile_works
 from railroads.ui.pixel.art.fishery import FISHERIES
 from railroads.ui.pixel.art.food_works import big_dairy, food_plant
@@ -176,6 +175,9 @@ from railroads.ui.pixel.art.plantations import (
     orange_finca,
 )
 from railroads.ui.pixel.art.plastics import plastics_works
+from railroads.ui.pixel.art.plot_grounds import PLOT_GROUNDS
+from railroads.ui.pixel.art.plot_things import PLOT_SPRITES
+from railroads.ui.pixel.art.plot_trees import PLOT_TREES
 from railroads.ui.pixel.art.porcelain import porcelain_works
 from railroads.ui.pixel.art.ports import PORTS
 from railroads.ui.pixel.art.power_plants import diesel_power_plant, gas_power_plant, power_plant
@@ -230,7 +232,7 @@ TREE_SCALES = {f"{kind}_": 1.0 for kind in TREES}
 HOMES = ("house", "tenement", "flats", "skyscraper")
 
 # What stands on the map at the scale of the buildings but is not one.
-AT_HOUSE_SCALE = ("flying_saucer", *FENCES, *FILLERS)
+AT_HOUSE_SCALE = ("flying_saucer", *FENCES)
 
 # Ports, fisheries, stations, the oil well, the mirror works of every size and the farmsteads of
 # wheat, sugar and hops are lit models in the map's own metres (railroads.ui.pixel.art.lit_scene),
@@ -273,6 +275,8 @@ LIT = frozenset(
         *LIT_FARMS,
         *REFINERIES,
         *STREET_LIFE,
+        *PLOT_SPRITES,
+        *PLOT_GROUNDS,
         *(f"skyscraper_{BLOCKS + i}" for i in range(len(SLENDER))),
     }
 )
@@ -434,10 +438,10 @@ SPRITES: dict[str, Callable[[], Sprite]] = {
 # from (draw_sheets): every resolution sheets are drawn at divides it.
 MASTER_RESOLUTION = 24
 
-SPRITES |= FACILITIES | PORTS | STATIONS | FENCES | FILLERS | STREET_LIFE
+SPRITES |= FACILITIES | PORTS | STATIONS | FENCES | STREET_LIFE | PLOT_SPRITES | PLOT_GROUNDS
 SPRITES |= {
     f"{name}_{look}": partial(draw, look)
-    for name, (draw, looks) in (GROVE_PLANTS | DRY_LAND | MEADOW).items()
+    for name, (draw, looks) in (GROVE_PLANTS | DRY_LAND | MEADOW | PLOT_TREES).items()
     for look in range(looks)
 }
 SPRITES |= CROP_SPRITES | LAND_SPRITES

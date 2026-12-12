@@ -432,7 +432,7 @@ ROAD_KERB_COLOUR = np.array((138, 129, 112), dtype=np.float32)
 ROAD_HALF = 0.06
 ROAD_SOFT = 0.008
 # Setts are laid in courses across the road, stones SETT metres along and across it, as big as
-# those of the squares (railroads.ui.pixel.art.fillers.STREET_SETT), each half a stone on from the
+# those of the squares (railroads.ui.pixel.art.foliage.STREET_SETT), each half a stone on from the
 # course before, its own shade by up to SETT_TONES and a touch warmer or cooler, domed so the
 # edges facing the light from the upper left catch it, in joints SETT_JOINT metres wide
 # SETT_GAP as bright. Where a metre takes fewer than SETT_SHOWS[0] pixels the road is one plain

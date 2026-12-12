@@ -10,7 +10,7 @@ from railroads.sim.demand import StationDemand
 from railroads.sim.goods import General, Good, Mix, Need
 from railroads.sim.railway import Railway, Ride
 from railroads.sim.trains import ENGINES, OPENED_BY, Car, Stop, Train
-from railroads.ui import buy_train, trains_window
+from railroads.ui import buy_train, help_window, trains_window
 from railroads.ui.station_offers import Offer
 from railroads.ui.train_table import Row, TrainTable, row_pitch
 from railroads.ui.train_texts import (
@@ -627,6 +627,32 @@ def test_a_schedule_with_no_trains_says_when_no_engine_on_sale_could_run_it(
     assert any("No engine on sale could run it" in note for note in notes) == said
 
 
+def test_a_locked_car_waiting_empty_is_drawn_with_the_good_nearest_to_filling_it(
+    gui: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _, railway = joined_stations()
+    train = railway.buy()
+    assert train is not None
+    mix = Mix((Good.WHEAT, Good.APPLES))
+    train.stops = [Stop((6, 3), [mix], waits=[True]), Stop((6, 20))]
+    size = railway.car_capacity(Good.APPLES, train.engine, mix)
+    railway.station_goods((6, 3)).stockpile[Good.APPLES] = size / 2
+    railway.run(0.1)
+    drawn = []
+    chip = trains_window.car_chip
+    monkeypatch.setattr(
+        trains_window,
+        "car_chip",
+        lambda key, good, load=None, *rest, **named: (
+            drawn.append((key, good, load)) or chip(key, good, load, *rest, **named)
+        ),
+    )
+
+    draw_frames(TrainsWindow(open=True, chosen=train.name), railway)
+
+    assert ("pulled0", Good.APPLES, size / 2) in drawn
+
+
 def test_hovering_a_car_on_a_trains_stops_shows_on_its_map_where_that_good_is_wanted(
     gui: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -759,3 +785,18 @@ def test_a_frame_draws_one_new_small_picture_once_its_time_is_up(
 
     assert first == {every[0][1][0]}
     assert len(set(drawn)) == 2
+
+
+def test_the_help_draws_the_same_rules_of_loading_cars_as_the_mark_over_the_stops(
+    gui: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    heads: list[str] = []
+    monkeypatch.setattr(help_window, "section", heads.append)
+    imgui.new_frame()
+    imgui.begin("help")
+
+    help_window._draw_guide(trains_window.LOADING_GUIDE)
+
+    imgui.end()
+    imgui.end_frame()
+    assert heads == ["Kinds of cars", "Lock open", "Lock shut", "The train"]

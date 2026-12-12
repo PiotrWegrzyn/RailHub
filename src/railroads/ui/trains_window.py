@@ -17,6 +17,7 @@ from imgui_bundle import imgui
 
 from railroads.kept import Fresh
 from railroads.sim.amounts import EPSILON
+from railroads.sim.calls import NEARLY_FULL
 from railroads.sim.demand import StationDemand
 from railroads.sim.finance import TRAIN_RESALE
 from railroads.sim.goods import GENERAL_GOODS, General, Good, Mix, choices, freight_of, without_good
@@ -36,6 +37,7 @@ from railroads.sim.trains import (
 from railroads.ui import kit
 from railroads.ui.buy_train import BuyScreen, EnginePicture
 from railroads.ui.demand_view import needs_of
+from railroads.ui.loading_guide import LOADING_GUIDE
 from railroads.ui.ornate import card, ornate_window, section, tile
 from railroads.ui.palette import (
     BRONZE,
@@ -889,7 +891,7 @@ class TrainsWindow:
                 good, held, size = gathering[index][0]
                 tooltip = gathering_tip(gathering[index])
                 car_chip(f"pulled{index}", good, held, tooltip, size, gathering=True)
-                caption_under(f"{tonnes_text(car.tonnes)} t")
+                caption_under(f"of {size:,.0f}")
                 _lock_over(True)
                 continue
             if car.dining:
@@ -952,6 +954,11 @@ class TrainsWindow:
             "waiting here", not self.by_wanted, "The goods the most of waits here first"
         ):
             self.by_wanted = False
+        imgui.same_line(0, 16)
+        imgui.align_text_to_frame_padding()
+        imgui.text_disabled("How cars load")
+        imgui.same_line(0, 6)
+        kit.guide_mark(LOADING_GUIDE, imgui.get_cursor_pos())
 
     def _draw_stops(
         self,
@@ -1182,8 +1189,10 @@ class TrainsWindow:
             elif isinstance(cargo, Mix):
                 tooltip = (
                     f"G{generation} car of {cargo.value}: takes whichever pays best at the next"
-                    " stop, or with its lock shut one the station can fill it with - click a good"
-                    f" to take it off\nWeighs up to {tonnes_text(tonnes)} t full"
+                    " stop. With its lock shut it waits for enough of one to fill it, and of several"
+                    " takes first one the station is full of, then one it is"
+                    f" {NEARLY_FULL:.0%} full of, then the best paid - click a good to take it off"
+                    f"\nWeighs up to {tonnes_text(tonnes)} t full"
                 )
             else:
                 size = railway.car_capacity(cargo, train.engine, asked=asked)

@@ -190,3 +190,15 @@ def test_a_town_changed_bit_by_bit_is_laid_out_as_one_built_at_once() -> None:
     assert list(kept.items()) == list(anew.items())
     for name in ("people", "townish", "used", "railway"):
         assert np.array_equal(getattr(grids, name), getattr(grids_anew, name))
+
+
+def test_the_sixths_are_worked_out_once_until_something_is_built() -> None:
+    constructions = _built(BuildingKind.TENEMENT)
+    before = cell_sixths(constructions)
+
+    again = cell_sixths(constructions)
+    constructions.build(Building((8, 8), BuildingKind.HOUSE))
+    after = cell_sixths(constructions)
+
+    assert again is before
+    assert (8, 8) in after and (8, 8) not in before
