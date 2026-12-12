@@ -88,6 +88,7 @@ def _draw_top_bar(app: App) -> None:
             f"Run {speed} times as fast (- and = change speed)",
         ):
             clock.speed, clock.paused = speed, False
+        spot(f"speed:{speed}")
         imgui.same_line(0, 2)
     imgui.same_line(0, 6)
     diamond()

@@ -65,20 +65,25 @@ The tutorial (`railroads.tutorial`) is a premade game that is the same for every
 map made for it, not grown from a seed (`railroads.tutorial.place`), the honeycomb of seven lots
 in the middle of its place, in 1850 with the usual $100,000. Its hills, mountains, forests and lakes
 take ragged shapes from smooth noise of fixed random numbers, and two rivers wind down to the
-south, none across the line between the towns. Ashford is a farming village of a few houses, a
-bakery and a church among some fifteen fields, with more wheat than it eats; Brookby a market
-town of houses and tenements round a free cell, thinning out at its edge, with no field near. A
-coal mine in the foothills of a few peaks and a logging camp in the forest each have a hamlet, and
-the land around is for sale in lots like any game's. Its months grow from a
-fixed seed, so they play out the same too. A window walks the player through it a step at a time
-(`railroads.tutorial.steps`): each explains something, frames in brass what to click, on the map
-or in the windows (`railroads.ui.spotlight`), and Next waits until it is done, which can be
-skipped. In order: a station at Ashford and one at Brookby, with what a station hands out and
-gathers; track between them; a train with a passenger car and a food car; cars of its own for the
-way back, cars of several goods and hubs; what buildings hand out on their own before stations; the
-Satisfaction lens; the Towns lens and passengers riding only between towns; buying shares of a
-farm; the supply and demand boards; fuel, range and the kinds of engine on the buy screen; and buying a lot,
-for which the tutorial gives the money. The progress is saved with the game.
+south, none across the line between the towns. Ashford is a farming village of a few houses, a bakery and a church among some fifteen fields, four
+orchards and three chicken farms, with more food than it eats; Brookby a market town of houses and
+tenements round a free cell, thinning out at its edge, with no field near. A coal mine in the
+foothills of a few peaks and a logging camp in the forest each have a hamlet, and the land around is
+for sale in lots like any game's. Its months grow from a fixed seed, so they play out the same too.
+A window walks the player through it a step at a time (`railroads.tutorial.steps`): each explains
+something in a few lines, frames in brass the one thing to click next, on the map or in the windows
+(`railroads.ui.spotlight`), and Next waits until it is done, however the player did it, or is
+skipped. In order: a station at Ashford and one at Brookby; track between them; speeding time up
+until the month fills the station; a schedule, its stops, its cars out and back, and a train that
+can reach Brookby; the first delivery, with what it brought and earned; a second and a third good
+dragged onto one car, with an arrow from the good to the car, and which of them it takes; what
+buildings hand out on their own before stations; the Satisfaction and the Towns lens; buying shares
+of a farm; the supply and demand boards; and buying a lot, for which the tutorial gives the money.
+As a step begins the tool in hand is put away and the windows over the map close, unless the step
+goes on in them, when time slows to its usual speed. The window (`railroads.ui.tutorial_panel`)
+stands clear of what its step is about: on the right, on the left for the lenses, over the foot of
+the list in the trains window, and as one line under the boards. Its cross folds it to a small plate
+that opens it again. The progress is saved with the game.
 
 A new game is set up first with:
 - the map: one of the baked maps of real places, or a random place in the world (made from the

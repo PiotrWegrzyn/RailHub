@@ -50,7 +50,7 @@ from railroads.ui.palette import (
     Rgba,
 )
 from railroads.ui.route_map import GroundPicture, RouteMap, add_stop, can_stop_at
-from railroads.ui.spotlight import spot
+from railroads.ui.spotlight import spot, wants_any
 from railroads.ui.station_offers import Offer, Supplies, goods_to_load, only_goes_back
 from railroads.ui.station_stock import (
     CARD_WIDTH,
@@ -315,7 +315,9 @@ class TrainsWindow:
         picked = self._pick_tab
         for tab in (TRAINS, SCHEDULES):
             flags = imgui.TabItemFlags_.set_selected.value if picked == tab else 0
-            if imgui.begin_tab_item(tab, None, flags)[0]:
+            shown = imgui.begin_tab_item(tab, None, flags)[0]
+            spot(f"tab:{tab}")
+            if shown:
                 self.tab = tab
                 if tab == TRAINS:
                     self._draw_panes(railway, supplies, ground, picture)
@@ -538,7 +540,8 @@ class TrainsWindow:
         if imgui.button(f"{fa.ICON_FA_SHOPPING_CART}  Buy a train{key}") and schedule is not None:
             self.buy.open_for(schedule)
         imgui.end_disabled()
-        spot("buy_train")
+        if not key:
+            spot("buy_train")
         tip(
             "Open a schedule first: a train is bought for the schedule open"
             if schedule is None
@@ -975,8 +978,11 @@ class TrainsWindow:
             key = (train.name, index, round(width))
             low = imgui.get_cursor_screen_pos()
             height = self._card_heights.get(key)
-            if height is not None and not imgui.is_rect_visible(
-                low, (low.x + width, low.y + height)
+            pointed_at = wants_any(f"cargo:{index}:", f"car:{index}:")
+            if (
+                height is not None
+                and not pointed_at
+                and not imgui.is_rect_visible(low, (low.x + width, low.y + height))
             ):
                 imgui.dummy((width, height))
                 continue
@@ -996,6 +1002,7 @@ class TrainsWindow:
             for station in choices:
                 if imgui.selectable(railway.name_of(station), False)[0]:
                     add_stop(train, station)
+                spot(f"stop:{railway.name_of(station)}")
             imgui.end_combo()
         else:
             spot("add_stop")
@@ -1205,6 +1212,7 @@ class TrainsWindow:
             else:
                 removed = car_chip(f"car{car_index}", cargo, tooltip=tooltip) and not dragged
             moved = self._car_drag(railway, train, index, stop, car_index)
+            spot(f"car:{index}:{car_index}")
             caption_under(f"{tonnes_text(tonnes)} t")
             _car_lock(stop, car_index)
             if imgui.is_item_hovered() and isinstance(cargo, Good):

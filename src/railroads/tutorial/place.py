@@ -74,6 +74,11 @@ MINE = (5, 6)
 PEAKS = (2, 4)
 MILL = (6, 24)
 
+# The orchards and chicken farms among Ashford's fields, on the drawn square: what they have left
+# over gives a car of several goods something to choose from besides wheat.
+ORCHARDS = ((19, 8), (19, 7), (18, 10), (18, 6))
+CHICKEN_FARMS = ((17, 10), (17, 5), (16, 5))
+
 H, T, F = BuildingKind.HOUSE, BuildingKind.TENEMENT, BuildingKind.FARM
 
 
@@ -82,8 +87,8 @@ def _grid() -> HexGrid:
 
 
 def _layout() -> dict[Cell, tuple[BuildingKind, ...]]:
-    """Ashford: a farming village of a few houses, a bakery and a church, among fields that make
-    more food than it eats. Brookby: a market town of houses and tenements round a free cell,
+    """Ashford: a farming village of a few houses, a bakery and a church, among fields, orchards
+    and chicken farms that make more food than it eats. Brookby: a market town of houses and tenements round a free cell,
     thinning out at its edges, with no fields near enough to feed it, so it wants the food
     trains bring. A coal mine in the hills under the peaks and a logging camp in the forest, each
     with a hamlet."""
@@ -104,6 +109,8 @@ def _layout() -> dict[Cell, tuple[BuildingKind, ...]]:
         if around < CROWDED_FIELD:
             layout[cell] = (F,)
     layout.setdefault(SHOWN_FARM, (F,))
+    layout |= {on_map(cell): (BuildingKind.ORCHARD,) for cell in ORCHARDS}
+    layout |= {on_map(cell): (BuildingKind.CHICKEN_FARM,) for cell in CHICKEN_FARMS}
     town = sorted(grid.within(BROOKBY_STATION, TOWN_SPREAD).items())
     tenements = 0
     for cell, steps in town:
