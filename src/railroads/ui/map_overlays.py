@@ -75,6 +75,7 @@ LITTLE_SATISFIED_TINT = (1.0, 0.5, 0.1, 0.5)
 UNSATISFIED_TINT = (0.9, 0.12, 0.1, 0.5)
 # The edge drawn round a cell in which some kind of building gets nothing at all.
 STARVING_EDGE = (0.35, 0.02, 0.02, 0.95)
+STARVING_RIM = (0.42, 0.02, 0.02, 0.1)
 # What the satisfaction lens's colours mean, as its legend shows them (theme.legend).
 MOODS_LEGEND = (
     (SATISFIED_TINT, "all", False),
@@ -613,14 +614,22 @@ def mood_tint(share: float) -> Rgba:
 
 
 def tint_colours(
-    shape: tuple[int, int], cells: npt.NDArray[np.intp], colors: list[int]
+    shape: tuple[int, int],
+    cells: npt.NDArray[np.intp],
+    colors: list[int],
+    edged: npt.NDArray[np.intp] | None = None,
+    edge: Rgba = STARVING_RIM,
 ) -> npt.NDArray[np.uint8]:
     """Each cell's tint as (rows, cols, 4) RGBA bytes from the flat `cells` and their packed
-    colours, clear where a cell has none, for the graphics card to tint them
+    colours, clear where a cell has none, and under them as many rows again with the colour of the
+    edges of the `edged` cells, its alpha how much of it spreads into them, for the graphics card to tint them
     (railroads.ui.pixel.ground_shader.GroundShader.set_tints)."""
-    tints = np.zeros((shape[0] * shape[1], 4), dtype=np.uint8)
+    rows, cols = shape
+    tints = np.zeros((2 * rows * cols, 4), dtype=np.uint8)
     tints[cells] = np.array(colors, dtype=np.uint32).view(np.uint8).reshape(-1, 4)
-    return tints.reshape(*shape, 4)
+    if edged is not None:
+        tints[rows * cols + edged] = np.array([rgba_u32(edge)], dtype=np.uint32).view(np.uint8)
+    return tints.reshape(2 * rows, cols, 4)
 
 
 def draw_moods(

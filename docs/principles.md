@@ -535,6 +535,9 @@ The ideas every change to the game should follow.
 - Signs, boards and liveries carry real words in Latin letters, never strokes that only look like
   writing.
 - Rarity has the same colours everywhere: green common, blue rare, purple epic, gold legendary.
+- What the map marks, such as a station's reach or how satisfied buildings are, is a light wash
+  that what stands there shows through, glowing towards a thin line along its border; cells
+  marked alike run together with no lines between them.
 - Art is judged by eye first: a change to the art alone is shown in the game and the tests run
   only once its look is approved.
 
