@@ -38,7 +38,7 @@ from railroads.ui.pixel.projection import RGB, FloatArray, Path
 from railroads.ui.pixel.relief import MOST_LIFT
 from railroads.ui.pixel.track_art import (
     BED_HEIGHT,
-    BRIDGE_RISE,
+    FLYOVER_RISE,
     GUIDEWAY_GROOVE,
     GUIDEWAY_LIFT,
     RAIL_TOP,
@@ -292,7 +292,7 @@ class TrainLayer:
         sx, sy = origin[0] + px * scale, origin[1] + py * scale
         room = (half * PIXEL_CELL_WIDTH + PART_ROOM) * scale
         size = imgui.get_io().display_size
-        lowest = size.y + (MOST_LIFT + BRIDGE_RISE) * scale
+        lowest = size.y + (MOST_LIFT + FLYOVER_RISE) * scale
         on_screen = (sx > -room) & (sx < size.x + room) & (sy > -room) & (sy < lowest + room)
         seen = np.flatnonzero(stood.out & on_screen).tolist()
         hidden = self.world.underground_all(x[seen].tolist(), y[seen].tolist())
