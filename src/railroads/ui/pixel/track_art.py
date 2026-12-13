@@ -60,7 +60,7 @@ PORTAL_HEIGHT = 0.0655
 PORTAL_NARROWEST = 0.6
 PORTAL_FACING = 0.5
 SHADOW_REACH = (track_ribbons.SHAPE.apron - track_ribbons.SHAPE.bank_foot) * track_ribbons.METRE
-DOUBLE_SPACING = 0.0546
+DOUBLE_SPACING = 0.0684
 # How far the outer tracks of quadruple track lie from its middle, in cells: as far from the inner
 # tracks as these lie from each other, close enough that two lines of it in cells beside each
 # other keep apart.
