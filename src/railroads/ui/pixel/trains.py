@@ -77,7 +77,7 @@ DETAIL = 2
 # shrunk from that drawing, so each is the same picture however big and a line thinner than its
 # pixels fades into them rather than taking a whole one; and how many times finer still it is
 # painted, to be averaged down to that.
-DRAWN_AT = 24
+DRAWN_AT = 36
 PAINTED_FINER = 2
 # How wide the line round a close-up picture is, as a share of the sheet's blown up as much.
 OUTLINED = 0.37

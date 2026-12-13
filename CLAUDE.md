@@ -77,7 +77,7 @@ Trains: engines, tenders, cars, units, railcars.
   least 0.058 over the buffers. Wheels and gear are never wider than the body. Solve the photo's
   camera from parts of known size (`ahead-engines/tools/like_photo.py`) and show the model beside
   it.
-- A look is drawn once at 24 times and shrunk, so draw details at their true width. Faces are
+- A look is drawn once at 36 times and shrunk, so draw details at their true width. Faces are
   painted in the order of their middles: cut long faces into lengths (`_split`, `_along_boiler`).
   What is drawn after `if not keeping_fine()` goes inside `m.fine()`.
 - Before showing, run these from `ahead-engines/tools/` (README there): `painter_check.py` over all
