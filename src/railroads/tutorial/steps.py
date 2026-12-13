@@ -972,6 +972,8 @@ class Step:
     # What must still be so of this step's work for the steps that need it, if less than doing it
     # took.
     holds: Callable[[Game, Seen], bool] | None = None
+    # Whether everything works while the step is shown, not only what it asks for.
+    free: bool = False
     # Whether the step waits for trains to run, so one standing while the player sets up its
     # schedule has to be let go first.
     runs: bool = False
@@ -990,7 +992,10 @@ BASICS: tuple[Step, ...] = (
                 "they are supplied."
             ),
             "Drag the map to look around and scroll to zoom in and out.",
-            "Do what a step asks and it goes on by itself. The arrow at the bottom goes back.",
+            (
+                "Do what a step asks and it goes on by itself. The arrow at the bottom goes back. "
+                "What a step doesn't need stays locked until later."
+            ),
         ),
     ),
     Step(
@@ -1712,6 +1717,7 @@ COMPANY: tuple[Step, ...] = (
         "Click a padlocked lot past the map's edge and confirm.",
         lambda game, seen: game.lots is not None and game.lots.bought > 0,
         lambda game: lot_offers(game.lots),
+        spots("land"),
         gift=price_of_a_lot,
     ),
     Step(
@@ -1751,6 +1757,7 @@ COMPANY: tuple[Step, ...] = (
             ),
         ),
         spots=spots("menu"),
+        free=True,
     ),
 )
 
@@ -1867,6 +1874,12 @@ class Tutorial:
         if step is None:
             return ()
         return ("schedule_done",) if self.standing else step.spots(game, seen)
+
+    def works(self, game: Game, seen: Seen) -> tuple[str, ...] | None:
+        """The only buttons that open something now, None for all: once the tutorial is over,
+        folded away or at a step that leaves the player free."""
+        step = self.current
+        return None if step is None or self.folded or step.free else self.spots(game, seen)
 
     @property
     def station(self) -> Cell | None:

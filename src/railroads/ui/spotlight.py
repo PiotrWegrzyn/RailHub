@@ -5,11 +5,12 @@ other."""
 
 import math
 import time
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
+from contextlib import contextmanager
 
 from imgui_bundle import hello_imgui, imgui
 
-from railroads.ui.theme import BRASS, rgba_u32
+from railroads.ui.theme import BRASS, rgba_u32, tip
 
 # How fast the frames pulse, in beats a second, and how far they reach past what they frame.
 PULSE_HZ = 1.5
@@ -24,6 +25,10 @@ _wanted: list[str] = []
 _shown: set[str] = set()
 _places: dict[str, tuple[imgui.ImVec2, imgui.ImVec2]] = {}
 _drag: list[bool] = [False]
+# The buttons that work while a step of the tutorial locks the rest; None while nothing is locked.
+_working: list[frozenset[str] | None] = [None]
+# What a locked button says on hover.
+LOCKED = "Locked: this step of the tutorial doesn't need it"
 
 
 def want(names: Iterable[str], drag: bool = False) -> None:
@@ -38,6 +43,28 @@ def want(names: Iterable[str], drag: bool = False) -> None:
 
 def wanted() -> frozenset[str]:
     return frozenset(_wanted)
+
+
+def lock_but(names: Iterable[str] | None) -> None:
+    """Locks every button that has a lock (unlocked) but the ones of these names, with their keys;
+    None locks none."""
+    _working[0] = None if names is None else frozenset(names)
+
+
+def locked(name: str) -> bool:
+    return _working[0] is not None and name not in _working[0]
+
+
+@contextmanager
+def unlocked(name: str, on: bool = False) -> Iterator[None]:
+    """Draws a button greyed out while it is locked, unless it is `on`, so that what is open can
+    always be closed with it."""
+    shut = locked(name) and not on
+    imgui.begin_disabled(shut)
+    yield
+    imgui.end_disabled()
+    if shut:
+        tip(LOCKED, disabled=True)
 
 
 def wants_any(*starts: str) -> bool:

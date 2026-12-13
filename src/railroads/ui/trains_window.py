@@ -50,7 +50,7 @@ from railroads.ui.palette import (
     Rgba,
 )
 from railroads.ui.route_map import GroundPicture, RouteMap, add_stop, can_stop_at
-from railroads.ui.spotlight import spot, wants_any
+from railroads.ui.spotlight import spot, unlocked, wants_any
 from railroads.ui.station_offers import Offer, Supplies, goods_to_load, only_goes_back
 from railroads.ui.station_stock import (
     CARD_WIDTH,
@@ -407,8 +407,9 @@ class TrainsWindow:
         """The buttons making a schedule and buying a train for the one chosen, over a table of
         every schedule: its trains, its stops and what its trains' rides earn."""
         schedules = railway.schedules
-        if imgui.button(f"{fa.ICON_FA_PLUS}  New schedule"):
-            self.chosen_schedule = schedules.new().name
+        with unlocked("new_schedule"):
+            if imgui.button(f"{fa.ICON_FA_PLUS}  New schedule"):
+                self.chosen_schedule = schedules.new().name
         spot("new_schedule")
         imgui.same_line()
         self._buy_button(railway, chosen)
@@ -573,10 +574,12 @@ class TrainsWindow:
     def _buy_button(self, railway: Railway, schedule: Schedule | None, key: str = "") -> None:
         """The button opening the screen to buy a train for the schedule open, greyed out while
         none is."""
-        imgui.begin_disabled(schedule is None)
-        if imgui.button(f"{fa.ICON_FA_SHOPPING_CART}  Buy a train{key}") and schedule is not None:
-            self.buy.open_for(schedule)
-        imgui.end_disabled()
+        with unlocked("buy_train"):
+            imgui.begin_disabled(schedule is None)
+            label = f"{fa.ICON_FA_SHOPPING_CART}  Buy a train{key}"
+            if imgui.button(label) and schedule is not None:
+                self.buy.open_for(schedule)
+            imgui.end_disabled()
         if not key:
             spot("buy_train")
         tip(
