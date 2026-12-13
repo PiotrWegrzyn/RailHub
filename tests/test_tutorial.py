@@ -9,6 +9,8 @@ from test_app_frame import context, frame, shell_frame
 
 from railroads.land import buy_lot_steps
 from railroads.saves import SavedGame, Saves
+from railroads.sim.clock import END_YEAR
+from railroads.sim.company import BANKRUPT_MONTHS
 from railroads.sim.constructions import Building, BuildingKind, TrackWidth
 from railroads.sim.demolition import DEMOLITION_PER_POINT
 from railroads.sim.finance import START_CASH, TRACK_PRICE
@@ -34,8 +36,17 @@ from railroads.tutorial.place import (
     MAP_COLS,
     MAP_ROWS,
     SHOWN_FARM,
+    SHOWN_ORCHARD,
 )
-from railroads.tutorial.steps import CHAPTERS, SHORT_ENGINE, STEPS, Seen, Step, Tutorial
+from railroads.tutorial.steps import (
+    CHAPTERS,
+    CONTROL_LOT,
+    SHORT_ENGINE,
+    STEPS,
+    Seen,
+    Step,
+    Tutorial,
+)
 from railroads.ui.app import App, Shell
 from railroads.ui.build_menu import Tool
 from railroads.ui.main_menu import TutorialChoice
@@ -242,7 +253,9 @@ def test_the_tutorial_starts_on_its_first_step_looking_at_ashford() -> None:
         ("Wait for a full load", lambda: with_coal_train().game),
         ("A train that pays", lambda: with_coal_train().game),
         ("Passengers and towns", lambda: make_tutorial().game),
+        ("What it all costs", lambda: make_tutorial().game),
         ("Shares", lambda: make_tutorial().game),
+        ("The goal, and debt", lambda: make_tutorial().game),
         ("Supply and demand", lambda: make_tutorial().game),
         ("More land", lambda: make_tutorial().game),
     ],
@@ -379,13 +392,42 @@ def test_the_satisfaction_step_is_not_done_by_the_towns_lens() -> None:
     assert done is not None and not done(game, Seen(lens=Lens.TOWNS.value))
 
 
-def test_buying_shares_of_the_farm_does_the_shares_step() -> None:
-    game = make_tutorial().game
+def test_the_shares_step_gives_the_money_for_control_and_tells_what_it_brings() -> None:
+    game = make_tutorial(3).game
+    cash = game.finances.cash
+    tutorial = Tutorial(step=STEPS.index(step("Shares")))
+    tutorial.update(game, NOTHING_SEEN)
 
-    said = game.growth.owners.buy(SHOWN_FARM, BuildingKind.FARM)
+    said = game.growth.owners.buy(SHOWN_ORCHARD, BuildingKind.ORCHARD, CONTROL_LOT)
+    tutorial.update(game, NOTHING_SEEN)
 
     assert said is None
-    assert step("Shares").done(game, NOTHING_SEEN)
+    assert game.growth.owners.controls(SHOWN_ORCHARD, BuildingKind.ORCHARD)
+    assert game.finances.cash == pytest.approx(cash)
+    assert "You control it now" in tutorial.told[tutorial.step]
+
+
+def test_a_few_shares_of_any_building_do_the_shares_step() -> None:
+    game = make_tutorial().game
+    tutorial = Tutorial(step=STEPS.index(step("Shares")))
+
+    said = game.growth.owners.buy(SHOWN_FARM, BuildingKind.FARM)
+    tutorial.update(game, NOTHING_SEEN)
+
+    assert said is None
+    assert tutorial.done
+    assert "control" not in tutorial.told[tutorial.step]
+
+
+def test_the_costs_step_tells_last_months_upkeep() -> None:
+    game = make_tutorial(3).game
+    tutorial = Tutorial(step=STEPS.index(step("What it all costs")))
+
+    tutorial.update(game, Seen(reports_open=True))
+
+    stations = -game.finances.last_month["station upkeep"]
+    assert stations > 0
+    assert f"stations cost {dollars(stations)}" in tutorial.told[tutorial.step]
 
 
 def test_the_land_step_gives_the_money_for_a_lot_and_buying_one_does_it() -> None:
@@ -406,7 +448,7 @@ def test_the_land_step_gives_the_money_for_a_lot_and_buying_one_does_it() -> Non
     assert land.done(bought.game, NOTHING_SEEN)
 
 
-@pytest.mark.parametrize("title", ["A wider station", "More land"])
+@pytest.mark.parametrize("title", ["A wider station", "Shares", "More land"])
 def test_the_money_a_step_gave_is_taken_back_if_it_is_skipped(title: str) -> None:
     game = make_tutorial(1).game
     cash = game.finances.cash
@@ -830,7 +872,8 @@ def test_the_tutorial_plays_through_to_the_end_with_the_year_going_by(context: N
     do_next(lambda: setattr(schedules.all[1].stops[0], "wait_for_load", True))
     do_next(months=4)
     do_next(lambda: setattr(view, "lens", Lens.TOWNS))
-    do_next(lambda: game.growth.owners.buy(SHOWN_FARM, BuildingKind.FARM))
+    do_next(lambda: setattr(app.reports, "open", True))
+    do_next(lambda: game.growth.owners.buy(SHOWN_ORCHARD, BuildingKind.ORCHARD, CONTROL_LOT))
     do_next(lambda: setattr(app.tiles, "open", True))
     app.tiles.open = False
     frame(app)
@@ -841,6 +884,7 @@ def test_the_tutorial_plays_through_to_the_end_with_the_year_going_by(context: N
     do_next()
     tutorial = app.tutorial
     assert tutorial is not None
+    do_next(lambda: tutorial.update(app.game, Seen(worth_shown=True)))
     assert tutorial.current is not None
     tutorial.closed = True
     frame(app)
@@ -870,7 +914,9 @@ def test_the_tutorial_gives_the_numbers_the_game_has() -> None:
     numbers = [
         f"{FREIGHT_SHARE:.0%} of the good's market price",
         f"whichever of up to {MIX_MOST} goods",
-        f"With {CONTROL:.0%} you control",
+        f"{CONTROL:.0%} gives control",
+        f"Begin {BANKRUPT_MONTHS} months in a row in debt",
+        f"worth on 1 January {END_YEAR}",
         f"add {BONUS_PER_GOOD:.0%} each",
         f"sold {HOLD_MONTHS // 12} years after",
         f"up to {LOCAL_REACH} cells away",

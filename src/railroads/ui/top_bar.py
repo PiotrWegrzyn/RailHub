@@ -137,6 +137,7 @@ def _draw_top_bar(app: App) -> None:
     imgui.same_line(0, 4)
     if toggle_button(fa.ICON_FA_CHART_BAR, app.reports.open, "Reports (G)", size):
         app.reports.open = not app.reports.open
+    spot("reports")
     imgui.same_line(0, 4)
     if toggle_button(fa.ICON_FA_BALANCE_SCALE, app.tiles.open, "Supply and demand (Y)", size):
         app.tiles.open = not app.tiles.open
@@ -153,6 +154,7 @@ def _draw_top_bar(app: App) -> None:
         imgui.same_line(0, 4)
         if toggle_button(fa.ICON_FA_HOME, False, "Main menu", size):
             imgui.open_popup(LEAVE_POPUP)
+        spot("menu")
         draw_leave_popup(app)
 
 

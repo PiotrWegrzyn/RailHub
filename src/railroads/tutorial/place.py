@@ -51,7 +51,7 @@ BROOKBY = on_map((16, 21))
 # Brookby's houses.
 ASHFORD_STATION = on_map((16, 8))
 BROOKBY_STATION = BROOKBY
-# The farm whose details and shares the tutorial points at.
+# The farm whose details the tutorial points at.
 SHOWN_FARM = on_map((17, 8))
 # The cells left free between the two stations, for the track.
 LINE = frozenset(
@@ -78,6 +78,8 @@ MILL = (6, 24)
 # The orchards and chicken farms among Ashford's fields, on the drawn square: what they have left
 # over gives a car of several goods something to choose from besides wheat.
 ORCHARDS = ((19, 8), (19, 7), (18, 10), (18, 6))
+# The orchard whose shares it has the player buy.
+SHOWN_ORCHARD = on_map(ORCHARDS[-1])
 CHICKEN_FARMS = ((17, 10), (17, 5), (16, 5))
 # The hop garden by Ashford's station and the brewery in Brookby that wants its hops, which stands
 # two cells from the station there: out of its reach until it is raised a level.
