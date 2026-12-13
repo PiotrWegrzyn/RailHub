@@ -28,6 +28,7 @@ from railroads.sim.growth_odds import (
 from railroads.sim.ladder_types import Ladder
 from railroads.sim.novelties import NoveltyOdds
 from railroads.sim.steps import Steps
+from railroads.ui import kit
 from railroads.ui.ornate import begin_ornate, end_ornate, section
 from railroads.ui.theme import (
     BRASS,
@@ -286,7 +287,7 @@ class GrowthWindow:
         if odds.why_none is not None:
             _wrapped(BRASS, odds.why_none)
         for way in odds.other_ways:
-            _bullet(way)
+            kit.bullet(way)
         imgui.begin_disabled(odds.best is None)
         if imgui.button(f"{fa.ICON_FA_CROSSHAIRS}  Likeliest cell") and odds.best is not None:
             visit(odds.best)
@@ -483,7 +484,7 @@ def draw_cell_odds(growth: Growth, odds: GrowthOdds, cell: Cell, lens: Ladder | 
         else:
             colored(BRASS, "None now:")
             for reason in reasons or ("Its chance here is too small to count.",):
-                _bullet(reason)
+                kit.bullet(reason)
         if instead is not None:
             _wrapped(TEXT_DIM, instead)
     imgui.spacing()
@@ -496,14 +497,8 @@ def draw_cell_odds(growth: Growth, odds: GrowthOdds, cell: Cell, lens: Ladder | 
     blocked = shown.blocked
     if blocked and imgui.tree_node_ex(f"Can't come up here ({len(blocked)})###blocked"):
         for name, reason in blocked:
-            _bullet(f"{name.capitalize()}: {reason}")
+            kit.bullet(f"{name.capitalize()}: {reason}")
         imgui.tree_pop()
-
-
-def _bullet(text: str) -> None:
-    """A bullet whose text wraps at the window's edge."""
-    imgui.bullet()
-    imgui.text_wrapped(text)
 
 
 def _wrapped(colour: Rgba, text: str) -> None:

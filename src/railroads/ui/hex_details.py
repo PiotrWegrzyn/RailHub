@@ -68,7 +68,7 @@ def draw_hex_details(details: HexDetails) -> BuildingKind | None:
         if _draw_card(row):
             shares = row.kind
     for other in details.others:
-        imgui.bullet_text(other)
+        kit.bullet(other)
     _draw_handed(details)
     return shares
 
