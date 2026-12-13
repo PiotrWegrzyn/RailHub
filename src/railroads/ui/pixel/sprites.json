@@ -3618,13 +3618,13 @@
  "station_spired_falling": [
   59,
   1358,
+  12,
   13,
-  13,
-  4,
+  3,
   10
  ],
  "station_spired_rising": [
-  73,
+  72,
   1358,
   14,
   13,
@@ -3632,7 +3632,7 @@
   10
  ],
  "station_spired_upright": [
-  88,
+  87,
   1358,
   12,
   12,
@@ -3640,7 +3640,7 @@
   8
  ],
  "station_spire_across": [
-  101,
+  100,
   1358,
   21,
   11,
@@ -4026,21 +4026,21 @@
  "station_spired_across_ground": [
   70,
   1495,
-  19,
+  17,
   6,
-  10,
+  8,
   6
  ],
  "station_spired_falling_ground": [
-  90,
+  88,
   1495,
-  16,
+  15,
   11,
-  4,
+  3,
   7
  ],
  "station_spired_rising_ground": [
-  107,
+  104,
   1495,
   17,
   11,
@@ -4282,197 +4282,197 @@
  "station_spired_across_over_1": [
   121,
   1584,
-  4,
   6,
-  9,
+  6,
+  7,
   4
  ],
  "station_spired_across_shade_1": [
   0,
   1600,
-  8,
+  6,
   4,
-  10,
+  7,
   2
  ],
  "station_spired_across_over_2": [
-  9,
-  1600,
-  4,
   7,
-  9,
+  1600,
+  6,
+  7,
+  7,
   4
  ],
  "station_spired_across_shade_2": [
   14,
   1600,
-  7,
+  6,
   5,
-  9,
+  7,
   2
  ],
  "station_spired_across_over_4": [
-  22,
+  21,
   1600,
-  4,
+  6,
   9,
-  9,
+  7,
   4
  ],
  "station_spired_across_shade_4": [
-  27,
+  28,
   1600,
-  7,
+  6,
   8,
-  9,
+  7,
   2
  ],
  "station_spired_falling_over_1": [
   35,
   1600,
-  6,
   5,
-  7,
+  6,
+  6,
   6
  ],
  "station_spired_falling_shade_1": [
-  42,
+  41,
   1600,
-  8,
-  3,
   7,
+  4,
+  6,
   4
  ],
  "station_spired_falling_over_2": [
-  51,
+  49,
   1600,
-  8,
-  5,
-  9,
+  6,
+  7,
+  7,
   6
  ],
  "station_spired_falling_shade_2": [
-  60,
+  56,
   1600,
-  10,
-  3,
-  9,
+  8,
+  5,
+  7,
   4
  ],
  "station_spired_falling_over_4": [
-  71,
+  65,
   1600,
+  11,
+  8,
   12,
-  7,
-  13,
   6
  ],
  "station_spired_falling_shade_4": [
-  84,
+  77,
   1600,
-  14,
-  5,
   13,
+  6,
+  12,
   4
  ],
  "station_spired_rising_over_1": [
-  99,
+  91,
   1600,
-  6,
   5,
+  6,
   -1,
   6
  ],
  "station_spired_rising_shade_1": [
-  106,
+  97,
   1600,
-  5,
-  3,
-  -3,
+  7,
+  4,
+  -1,
   4
  ],
  "station_spired_rising_over_2": [
-  112,
+  105,
   1600,
-  8,
-  5,
+  6,
+  7,
   -1,
   6
  ],
  "station_spired_rising_shade_2": [
-  121,
+  112,
   1600,
   7,
-  3,
+  5,
   -3,
   4
  ],
  "station_spired_rising_over_4": [
   0,
   1610,
-  12,
-  7,
+  11,
+  8,
   -1,
   6
  ],
  "station_spired_rising_shade_4": [
-  13,
+  12,
   1610,
   11,
-  5,
+  6,
   -3,
   4
  ],
  "station_spired_upright_over_1": [
-  25,
+  24,
   1610,
   5,
-  5,
+  7,
   2,
   7
  ],
  "station_spired_upright_shade_1": [
-  31,
+  30,
   1610,
   5,
-  3,
+  4,
   0,
-  5
+  4
  ],
  "station_spired_upright_over_2": [
-  37,
+  36,
   1610,
   7,
-  5,
+  7,
   2,
   7
  ],
  "station_spired_upright_shade_2": [
-  45,
+  44,
   1610,
   7,
-  3,
+  4,
   0,
-  5
+  4
  ],
  "station_spired_upright_over_4": [
-  53,
+  52,
   1610,
   12,
-  5,
+  7,
   2,
   7
  ],
  "station_spired_upright_shade_4": [
-  66,
+  65,
   1610,
   12,
-  3,
+  4,
   0,
-  5
+  4
  ],
  "fence_iron_0": [
-  79,
+  78,
   1610,
   1,
   9,
@@ -4480,7 +4480,7 @@
   5
  ],
  "fence_iron_0_common": [
-  81,
+  80,
   1610,
   1,
   9,
@@ -4488,7 +4488,7 @@
   5
  ],
  "fence_iron_0_rare": [
-  83,
+  82,
   1610,
   1,
   9,
@@ -4496,7 +4496,7 @@
   5
  ],
  "fence_iron_0_epic": [
-  85,
+  84,
   1610,
   1,
   9,
@@ -4504,7 +4504,7 @@
   5
  ],
  "fence_iron_0_legendary": [
-  87,
+  86,
   1610,
   1,
   9,
@@ -4512,7 +4512,7 @@
   5
  ],
  "fence_iron_1": [
-  89,
+  88,
   1610,
   15,
   5,
@@ -4520,7 +4520,7 @@
   2
  ],
  "fence_iron_1_common": [
-  105,
+  104,
   1610,
   15,
   5,
