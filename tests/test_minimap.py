@@ -1,9 +1,9 @@
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 
 import numpy as np
 import pytest
-from imgui_bundle import imgui
-from screens import gui_context
+from imgui_bundle import hello_imgui, imgui
+from screens import FakeTexture, gui_context
 
 from builders import flat_map
 from railroads.mapgen.world import WorldLand
@@ -14,23 +14,71 @@ from railroads.ui.minimap import (
     MIN_BOX,
     OVERVIEW_LONGEST,
     OVERVIEW_SIDE,
+    SHADE,
     WORLD_NORTH,
     WORLD_SOUTH,
+    MapFrame,
     Minimap,
     MinimapLayout,
+    Network,
+    paper_world,
     view_corners,
     world_rgba,
 )
+from railroads.ui.pixel.paper_shader import PAPER, PLAIN, WATER, Way
+from railroads.ui.theme import rgba_u32
 
 SCREEN = (1280.0, 800.0)
+SQUARE_VIEW = [(5.0, 5.0), (20.0, 5.0), (20.0, 15.0), (5.0, 15.0)]
+TURNED_VIEW = [(12.0, 3.0), (20.0, 10.0), (12.0, 17.0), (5.0, 10.0)]
+
+
+class Land:
+    """Land noting what of it is asked for and drawing nothing."""
+
+    def __init__(self) -> None:
+        self.asked: list[tuple[MapFrame, Sequence[Way]]] = []
+
+    def draw(
+        self,
+        draw_list: imgui.ImDrawList,
+        frame: MapFrame,
+        ways: Sequence[Way],
+        rounding: float,
+        fine: float,
+    ) -> None:
+        self.asked.append((frame, ways))
 
 
 def make_tile_map() -> TileMap:
     return flat_map(20, 30)
 
 
+def make_minimap() -> Minimap:
+    return Minimap(make_tile_map(), WorldLand(np.zeros((4, 8), dtype=np.uint8)))
+
+
+def network_of(*stations: tuple[float, float]) -> Network:
+    return Network([Way(np.array([[(3.0, 4.0), (4.0, 4.0), (5.0, 4.0)]]), PLAIN)], stations)
+
+
+def vertices_added(draw_list: imgui.ImDrawList, minimap: Minimap, *drawn: object) -> int:
+    before = draw_list.vtx_buffer.size()
+    minimap.draw(draw_list, *drawn)
+    return draw_list.vtx_buffer.size() - before
+
+
+def shaded(draw_list: imgui.ImDrawList) -> float:
+    """How much of the screen lies in the shade, in pixels, by the corners of its boxes."""
+    shade = rgba_u32(SHADE)
+    corners = [(point.pos.x, point.pos.y) for point in draw_list.vtx_buffer if point.col == shade]
+    boxes = np.array(corners).reshape(-1, 4, 2)
+    return float(np.ptp(boxes, axis=1).prod(axis=1).sum())
+
+
 @pytest.fixture
-def draw_list() -> Iterator[imgui.ImDrawList]:
+def draw_list(monkeypatch: pytest.MonkeyPatch) -> Iterator[imgui.ImDrawList]:
+    monkeypatch.setattr(hello_imgui, "create_texture_gpu_from_rgba_data", lambda _: FakeTexture())
     with gui_context(SCREEN):
         imgui.new_frame()
         yield imgui.get_background_draw_list()
@@ -101,20 +149,81 @@ def test_world_picture_is_sea_blue_and_land_green() -> None:
     assert (rgba[..., 3] == 255).all()
 
 
-def test_minimap_draws_both_maps_with_the_view_and_towns(draw_list: imgui.ImDrawList) -> None:
-    tile_map = make_tile_map()
-    minimap = Minimap(tile_map, WorldLand(np.zeros((4, 8), dtype=np.uint8)), [(3, 4), (10, 12)])
-    without_towns = Minimap(tile_map, minimap.world)
-    layout = MinimapLayout.of(tile_map.grid.size(), SCREEN)
-    textures = (imgui.ImTextureRef(1), imgui.ImTextureRef(2))
-    corners = [(5.0, 5.0), (20.0, 5.0), (20.0, 15.0), (5.0, 15.0)]
+def test_the_world_on_paper_is_pale_with_a_darker_shore_between_land_and_water() -> None:
+    world = WorldLand(np.array([[0, 128, 255]], dtype=np.uint8))
 
-    without_towns.draw(draw_list, layout, textures, corners)
-    plain = draw_list.vtx_buffer.size()
-    minimap.draw(draw_list, layout, textures, corners)
+    water, shore, land = paper_world(world)[0, :, :3].astype(int).tolist()
 
-    assert plain > 0
-    assert draw_list.vtx_buffer.size() - plain > plain
+    assert (water, land) == (list(WATER), list(PAPER))
+    assert sum(shore) < sum(water) < sum(land)
+
+
+def test_the_overview_shows_its_part_of_the_land_and_the_railway_on_it(
+    draw_list: imgui.ImDrawList,
+) -> None:
+    minimap, land, network = make_minimap(), Land(), network_of()
+    layout = MinimapLayout.of((30.0, 18.0), SCREEN, world=False, zoom=2, focus=(10.0, 8.0))
+
+    minimap.draw(draw_list, layout, land, network, SQUARE_VIEW)
+
+    [(shown, ways)] = land.asked
+    middle = layout.overview_point(12.0, 9.0)
+    assert shown.panel == layout.overview
+    assert shown.to_screen(12.0, 9.0) == pytest.approx(middle)
+    assert ways is network.ways
+
+
+def test_a_station_has_a_ring_on_the_overview_unless_it_lies_past_the_part_shown(
+    draw_list: imgui.ImDrawList,
+) -> None:
+    minimap, land = make_minimap(), Land()
+    layout = MinimapLayout.of((30.0, 18.0), SCREEN, world=False, zoom=2, focus=(8.0, 5.0))
+    networks = (network_of(), network_of((7.0, 4.0)), network_of((7.0, 4.0), (28.0, 16.0)))
+
+    bare, one, with_one_past = (
+        vertices_added(draw_list, minimap, layout, land, network, SQUARE_VIEW)
+        for network in networks
+    )
+
+    assert one > bare
+    assert with_one_past == one
+
+
+def test_what_a_view_standing_square_leaves_out_is_shaded_and_round_a_turned_one_nothing(
+    draw_list: imgui.ImDrawList,
+) -> None:
+    minimap, land = make_minimap(), Land()
+    layout = MinimapLayout.of((30.0, 18.0), SCREEN, world=False)
+    (left, top), _, (right, bottom), _ = (layout.overview_point(*spot) for spot in SQUARE_VIEW)
+
+    minimap.draw(draw_list, layout, land, network_of(), TURNED_VIEW)
+    turned = shaded(draw_list)
+    minimap.draw(draw_list, layout, land, network_of(), SQUARE_VIEW)
+    square = shaded(draw_list)
+
+    left_out = layout.overview.width * layout.overview.height - (right - left) * (bottom - top)
+    assert turned == 0
+    assert square == pytest.approx(left_out, rel=0.03)
+
+
+def test_the_world_map_is_drawn_with_the_games_map_marked_and_no_land_of_its_own(
+    draw_list: imgui.ImDrawList,
+) -> None:
+    minimap, land = make_minimap(), Land()
+    size = minimap.tile_map.grid.size()
+    layouts = [
+        MinimapLayout.of(size, SCREEN, overview=overview, world=world)
+        for overview, world in ((True, False), (True, True), (False, True))
+    ]
+
+    overview, both, world = (
+        vertices_added(draw_list, minimap, layout, land, network_of(), SQUARE_VIEW)
+        for layout in layouts
+    )
+
+    assert 0 < world < both
+    assert both == overview + world
+    assert len(land.asked) == 2
 
 
 def test_a_small_map_gets_a_box_big_enough_to_see() -> None:

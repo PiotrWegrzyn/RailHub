@@ -101,6 +101,8 @@ OUTLINE_FOUND_FROM = 16
 MOST_OUTLINES = 1500
 MOST_FOUND_MARKS = 6000
 MOST_MINIMAP_MARKS = 3000
+# And their colour there, darker than on the map itself to show on its paper.
+FOUND_ON_PAPER = (0.0, 0.47, 0.6, 1.0)
 # Station names show from this zoom level in, this many cell widths above the station's middle.
 NAMES_FROM_ZOOM = 2
 # The gold dollar hanging over every building the player controls (railroads.sim.ownership.CONTROL):
@@ -490,7 +492,7 @@ def draw_found_on_overview(
         return
     step = max(1, len(search.cells) // MOST_MINIMAP_MARKS)
     xs, ys = grid.center(search.rows[::step], search.cols[::step])
-    mark = rgba_u32(FOUND_COLOR)
+    mark = rgba_u32(FOUND_ON_PAPER)
     sx, sy = minimap.overview_point(xs, ys)
     for x, y in zip(sx.tolist(), sy.tolist(), strict=True):
         if panel.contains(x, y):

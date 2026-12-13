@@ -236,8 +236,11 @@ Drag the map or hold the arrow keys to move round it. Esc cancels track, a stati
 facility being placed; with none half built it puts away the tool in hand, and with no tool in hand it closes every open window. The tutorial
 stays, and an open question keeps Esc for itself.
 
-In the corner of the view, a minimap (M to show or hide) shows where the map lies in the world
-and the whole map from above with the part on screen outlined; click or drag on it to look there, and scroll over it to zoom it in to x2, x4 or x8 around the view.
+In the corner of the view, a minimap (M to show or hide) printed on paper shows the whole map: its
+land, with what you have not bought fainter, your track and stations, and the part on screen in a
+frame with the rest lightly shaded. Click or drag on it to look there, and scroll over it to zoom it
+in to x2, x4 or x8 around the view. Beside it, the world map (W) shows where the map lies in the
+world.
 
 Run the tests and linter:
 
@@ -468,11 +471,13 @@ fine as the screen (`railroads.ui.pixel.trains.FinePainter`).
   the Shift satisfaction tint), `supply_lines` (what the building looked at traded with whom last
   month) and `top_bar`.
 - `railroads.ui.minimap`: the world with the map marked on it, from a quarter-degree picture of
-  the world's land baked into `src/railroads/maps/world-land.npz`, next to the whole map.
+  the world's land baked into `src/railroads/maps/world-land.npz`, next to the whole map with the
+  railway, on the same paper as the map beside a schedule.
 - `railroads.ui.route_map`: the map beside a schedule or a train, like a railway map printed on
   paper. The graphics card draws the land and the railway on it (`pixel.paper_shader`, fed by
   `paper_land`) from a few bytes for every cell, working every pixel out from the cells round it, so
-  it is as sharp at every zoom, or with no OpenGL the railway alone on plain paper. `name_spots`
+  it is as sharp at every zoom, or with no OpenGL the railway alone on plain paper. The minimap has
+  a shader of its own by the same programs (`PaperLand.another`). `name_spots`
   finds each station's name a place clear of the other names, the stations and the track, with room
   by it for a hovered good's amounts; one with no room by its station stands further off, tied to it
   by a thin line, or is left out unless the schedule stops there.
