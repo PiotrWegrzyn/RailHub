@@ -53,16 +53,16 @@ TRACK_SIZE = 1.25
 BANK = 2 * track_ribbons.SHAPE.bank_foot * track_ribbons.METRE / TRACK_SIZE
 TRACK_BED = 2 * track_ribbons.SHAPE.bank_top * track_ribbons.METRE / TRACK_SIZE
 GAUGE = track_ribbons.SHAPE.gauge * track_ribbons.METRE / TRACK_SIZE
-BRIDGE_WIDTH = 0.08
-PORTAL = 0.08
+BRIDGE_WIDTH = 0.0583
+PORTAL = 0.0583
 # How tall a tunnel portal stands, in cells; how narrow it looks from the side, as a share of its
 # width seen from the front; and how far its track may run away from the viewer into it, as the
 # share of the way up the picture, for it to be seen.
-PORTAL_HEIGHT = 0.09
+PORTAL_HEIGHT = 0.0655
 PORTAL_NARROWEST = 0.6
 PORTAL_FACING = 0.5
 SHADOW_REACH = (track_ribbons.SHAPE.apron - track_ribbons.SHAPE.bank_foot) * track_ribbons.METRE
-DOUBLE_SPACING = 0.075
+DOUBLE_SPACING = 0.0546
 # How far the outer tracks of quadruple track lie from its middle, in cells: as far from the inner
 # tracks as these lie from each other, close enough that two lines of it in cells beside each
 # other keep apart.
@@ -95,7 +95,7 @@ RAIL_TOP = (
     * track_ends.RISE
 )
 # How far over the top of its beam a maglev rides, in art pixels.
-MAGLEV_RIDE = 0.4
+MAGLEV_RIDE = 0.291
 # How many pieces of track are kept laid out, with where they land in the picture and how far
 # they are lifted, before all are forgotten and laid out again as they are drawn: more than the
 # chunks round a view of a busy railway draw, and few enough that a big railway's pieces do not
@@ -111,7 +111,7 @@ LIFTED_ALIKE = 1e-6
 PLATFORM_WIDTH = 0.06
 # How far apart the two tracks either side of an island platform lie in a station on quadruple
 # track, in cells, and how far into the station's cell from each end they have opened out to that.
-ISLAND_TRACKS = 0.1
+ISLAND_TRACKS = 0.0728
 ISLAND_FROM = 0.22
 # How gently a track branching off other track turns out of it: round a circle of this radius,
 # in cells, or as wide as there is room for; and how many cells along that track another track of
@@ -130,7 +130,7 @@ CROSSOVER_SLOPE = 4.0
 ROAD_CLEAR = ASPHALT_HALF + PAVEMENT + 0.012
 STREWN = track_ribbons.SHAPE.apron * track_ribbons.METRE
 PAST_RAILS = track_ribbons.ROUNDED_PAST * track_ribbons.METRE
-STOP_ROOM = 0.105
+STOP_ROOM = 0.0765
 STOP_GAUGE = 1.435
 RAIL_STOPS_FROM = 3
 
@@ -138,36 +138,36 @@ RAIL_STOPS_FROM = 3
 # apart, in cells, and how tall the masts are and how high the wires hang, in art pixels; and how
 # thick the wires, the masts and the arms holding the wires over the track are, in cells, though
 # never thinner than a pixel of the screen.
-MAST_SIDE = 0.045
+MAST_SIDE = 0.0328
 MAST_GAP = 1.0
 MAST_HEIGHT = 3
 WIRE_HEIGHT = 2
-WIRE_WIDTH = 0.003
-MAST_WIDTH = 0.014
-ARM_WIDTH = 0.006
+WIRE_WIDTH = 0.00218
+MAST_WIDTH = 0.0102
+ARM_WIDTH = 0.00437
 # Where the wires stop, they are pulled down onto an anchor mast standing this far in from the
 # end of the track, in cells, ANCHOR_RISE art pixels taller than the others and ANCHOR_WIDTH thick,
 # held up by a stay running down to the ground STAY_REACH cells further out.
-ANCHOR_IN = 0.2
+ANCHOR_IN = 0.146
 ANCHOR_RISE = 1
-ANCHOR_WIDTH = 0.02
-STAY_REACH = 0.12
+ANCHOR_WIDTH = 0.0146
+STAY_REACH = 0.0874
 # Where the track ends, the mast stands beside its buffer stop, this far in from the end of the
 # rails, in cells, with no room for a stay.
-END_MAST = 0.02
+END_MAST = 0.0146
 # Maglev track's concrete beam: how wide it is and how wide its darker edges, in cells; how high
 # over the ground its top runs and how deep it is, in art pixels, over the wires of electric track;
 # how far apart its pillars stand, in cells, and how wide each is, in cells.
-GUIDEWAY_WIDTH = 0.055
-GUIDEWAY_RIM = 0.008
-GUIDEWAY_LIFT = 7.0
-GUIDEWAY_DEPTH = 1.2
-PILLAR_GAP = 0.34
-PILLAR_WIDTH = 0.018
+GUIDEWAY_WIDTH = 0.04
+GUIDEWAY_RIM = 0.00583
+GUIDEWAY_LIFT = 5.1
+GUIDEWAY_DEPTH = 0.874
+PILLAR_GAP = 0.248
+PILLAR_WIDTH = 0.0228
 # How far in from its end the last pier of a guideway that ends stands, in cells.
-END_PIER = 0.035
+END_PIER = 0.0255
 # How far clear of the bed of the rails under a guideway the legs of its piers stand, in cells.
-PIER_CLEARANCE = 0.03
+PIER_CLEARANCE = 0.0218
 
 
 @dataclass(frozen=True)
@@ -206,25 +206,27 @@ class BridgeLook:
 # spanning a whole cell from one stone pier to the next, and a pale concrete deck on posts
 # standing on slender arched ribs.
 BRIDGE_LOOKS: dict[Bridge, BridgeLook] = {
-    Bridge.WOOD: BridgeLook((124, 96, 68), (102, 76, 52), (112, 84, 58), (92, 70, 48), 0.8, 0.1, 0),
+    Bridge.WOOD: BridgeLook(
+        (124, 96, 68), (102, 76, 52), (112, 84, 58), (92, 70, 48), 0.583, 0.0728, 0
+    ),
     Bridge.STONE: BridgeLook(
-        (150, 140, 124), (166, 154, 134), (158, 146, 128), (180, 170, 152), 1.0, 0.24, 0.05
+        (150, 140, 124), (166, 154, 134), (158, 146, 128), (180, 170, 152), 0.728, 0.175, 0.0364
     ),
     Bridge.STEEL: BridgeLook(
-        (78, 80, 82), (116, 124, 132), (150, 140, 124), (94, 100, 108), 0.8, 2.0, 0.04
+        (78, 80, 82), (116, 124, 132), (150, 140, 124), (94, 100, 108), 0.583, 1.46, 0.0291
     ),
     Bridge.CONCRETE: BridgeLook(
-        (168, 164, 156), (176, 172, 164), (186, 182, 174), (198, 194, 186), 0.8, 0.48, 0.03
+        (168, 164, 156), (176, 172, 164), (186, 182, 174), (198, 194, 186), 0.583, 0.35, 0.0218
     ),
 }
 # How high a bridge's deck stands over the ground or water under it, in art pixels: a train
 # passes under a flyover with room to spare. Track on the ground beside a bridge climbs to it
 # across its cell on a deck of its own from where it runs RAMP_FROM over the ground: on supports
 # RAMP_SPANS cells apart, and where they would stand lower than RAMP_WALLS between low walls.
-BRIDGE_RISE = 8.0
-RAMP_FROM = 0.3
-RAMP_SPANS = {Bridge.WOOD: 0.1, Bridge.STONE: 0.2, Bridge.STEEL: 0.2, Bridge.CONCRETE: 0.2}
-RAMP_WALLS = {Bridge.WOOD: 1.6, Bridge.STONE: 3.2, Bridge.STEEL: 2.0, Bridge.CONCRETE: 2.0}
+BRIDGE_RISE = 5.83
+RAMP_FROM = 0.218
+RAMP_SPANS = {Bridge.WOOD: 0.0728, Bridge.STONE: 0.146, Bridge.STEEL: 0.146, Bridge.CONCRETE: 0.146}
+RAMP_WALLS = {Bridge.WOOD: 1.17, Bridge.STONE: 2.33, Bridge.STEEL: 1.46, Bridge.CONCRETE: 1.46}
 # How much of the track beside a flyover its deck runs on over at its full height before that
 # climbs down, as a share of the piece: the picture looks down on the deck from above it, so a
 # deck ending close to the track it crosses would seem to stand on that track.
@@ -232,19 +234,19 @@ FLYOVER_HOLD = 0.45
 # How tall a parapet or railing stands over a deck, a trestle's bents lean out at their feet as a
 # share of their width at the top, how far apart a railing's posts stand, in cells, and how wide
 # a trestle's timbers and a girder's bars are, in art pixels.
-PARAPET = 0.9
+PARAPET = 0.655
 BATTER = 0.3
-RAILING_POSTS = 0.05
-HANDRAIL = 0.14
-HANDRAIL_POSTS = 0.1
-BEAM = 0.4
-BAR = 0.35
+RAILING_POSTS = 0.0364
+HANDRAIL = 0.102
+HANDRAIL_POSTS = 0.0728
+BEAM = 0.291
+BAR = 0.255
 # How dark the inside of a bridge's far side is, seen through what is open in front of it; how
 # wide a parapet's wall and a truss's chords are and how high a stone arch's ring of voussoirs
 # is, in art pixels.
 INSIDE = 0.55
-PARAPET_WIDTH = 0.45
-VOUSSOIRS = 0.8
+PARAPET_WIDTH = 0.328
+VOUSSOIRS = 0.583
 CHORD = BAR
 # How much lighter a parapet's coping is than its wall, and where a flyover's piers stand
 # between its ends, as shares of its length: either side of the track it crosses, which runs
@@ -255,20 +257,20 @@ FLYOVER_PIERS = (0.3, 0.7)
 # how tall its parapet stands, in art pixels; how far up from the ground to the deck its ribs
 # spring, how far in from the deck's edge they stand, as a share of half its width, and how far
 # apart the posts on them stand, in cells.
-CORNICE = 0.45
-RIB = 0.5
-LOW_PARAPET = 0.55
+CORNICE = 0.328
+RIB = 0.364
+LOW_PARAPET = 0.4
 SPRING = 0.25
 RIB_IN = 0.9
-POST_GAP = 0.035
+POST_GAP = 0.0255
 # A steel truss: how wide its bars are, how tall it stands over the deck at its ends and over
 # the middle and how tall its piers' cap stones are, in art pixels; how long its panels are
 # against its height in the middle; and how far out from the deck's middle its trusses stand, as a
 # share of half its width.
-LATTICE = 0.22
-TRUSS_END = 2.4
-TRUSS_MIDDLE = 3.6
-CAP = 0.45
+LATTICE = 0.16
+TRUSS_END = 1.75
+TRUSS_MIDDLE = 2.62
+CAP = 0.328
 TRUSS_PANEL = 0.85
 TRUSS_IN = 0.95
 # How far down and right of a bridge its shadow falls on the ground under it, for each pixel it
@@ -341,7 +343,7 @@ def _pier_shapes(
     crosshead, which hangs under the beam."""
     line, straddle, lifts = beams.line, beams.straddle, beams.lifts
     up = GUIDEWAY_LIFT * s
-    width = max(s, PILLAR_WIDTH * cell)
+    width = max(1.0, PILLAR_WIDTH * cell)
     legs = [line] if not straddle else [_offset(line, straddle), _offset(line, -straddle)]
     lengths = [_lengths(leg) for leg in legs]
     middle = _lengths(line)

@@ -49,7 +49,7 @@ LEATHER = (
 
 # How far from the middle of the track nearest it a platform's edge lies: where the track's bank
 # ends up close (railroads.ui.pixel.track_art.BANK).
-EDGE_FROM_TRACK = 3.22
+EDGE_FROM_TRACK = 2.35
 
 
 # Walls, and what is set in them.

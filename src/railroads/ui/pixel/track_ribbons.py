@@ -9,18 +9,18 @@ import numpy as np
 import numpy.typing as npt
 
 from railroads.ui.iso_camera import PIXEL_CELL_WIDTH, TILT
+from railroads.ui.pixel.art.lit_scene import CELL_METRES
 from railroads.ui.pixel.projection import RGB
 
 type Floats = npt.NDArray[np.float64]
 
-# How many cells a metre of track takes: the scale the trains are drawn at
-# (railroads.ui.pixel.train_scale) and double track is spaced by.
-METRE = 0.0188
+# How many cells a metre of track takes: as many as one of the houses, the stations and the trains.
+METRE = 1 / CELL_METRES
 # How many sleepers lie under a cell of straight track, and so how many metres apart they lie: as
-# close as on early lines, and a whole number of pixels apart at every zoom on track running across
-# the picture. Pieces of other lengths hold as many as come nearest that, SLEEPERS_BY at a time, so
+# close as on early lines, and a whole number of pixels apart close up on track running across the
+# picture. Pieces of other lengths hold as many as come nearest that, SLEEPERS_BY at a time, so
 # that drawn two or four as one from afar they still fill a piece.
-SLEEPERS_A_CELL = 64
+SLEEPERS_A_CELL = 96
 APART = 1 / (SLEEPERS_A_CELL * METRE)
 SLEEPERS_BY = 4
 

@@ -48,7 +48,7 @@ TURNED_LINES = {"across": 0, "falling": 60, "rising": 300, "upright": 270}
 BOUNCE = 0.10
 
 # How far past the middle of the furthest track a footbridge comes down, in metres.
-FAR_SIDE = 5.6
+FAR_SIDE = 4.1
 
 
 @dataclass(frozen=True)

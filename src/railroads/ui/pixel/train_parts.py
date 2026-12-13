@@ -219,7 +219,12 @@ def axle_box(m: Model, u: float, z: float, v: float, color: RGB = IRON) -> None:
             out = _side(side)
             inner, outer = sorted((side, side + out * 0.00933))
             m.box((u - 0.012, u + 0.012), (inner, outer), (z - 0.01067, z + 0.01067), color)
-            m.box((u - 0.02667, u + 0.02667), (inner, outer), (z + 0.012, z + 0.01733), shade(color, 1.3))
+            m.box(
+                (u - 0.02667, u + 0.02667),
+                (inner, outer),
+                (z + 0.012, z + 0.01733),
+                shade(color, 1.3),
+            )
 
 
 def bogie_frame(
