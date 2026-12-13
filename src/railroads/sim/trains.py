@@ -1689,8 +1689,8 @@ ENGINES: dict[str, Engine] = {
 # How long each engine is on the map, in cells: with its tender, and with the second engine at
 # the back of its train if it has one.
 ENGINE_LENGTHS: dict[str, float] = {
-    "penydarren": 0.0631,
-    "catch_me": 0.0657,
+    "penydarren": 0.0985,
+    "catch_me": 0.0489,
     "salamanca": 0.0559,
     "puffing_billy": 0.0928,
     "locomotion": 0.1012,
@@ -1698,7 +1698,7 @@ ENGINE_LENGTHS: dict[str, float] = {
     "lion": 0.1446,
     "novelty": 0.056,
     "adler": 0.1089,
-    "coppernob": 0.1697,
+    "coppernob": 0.1615,
     "met_a": 0.138,
     "prussian_t3": 0.1178,
     "lbscr_e2": 0.1378,
@@ -1721,7 +1721,7 @@ ENGINE_LENGTHS: dict[str, float] = {
     "lint": 0.3391,
     "flirt": 0.3548,
     "impuls": 0.4337,
-    "planet": 0.1409,
+    "planet": 0.1285,
     "general": 0.202,
     "midland_158a": 0.2068,
     "gladstone": 0.2215,
