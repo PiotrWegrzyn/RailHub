@@ -42,18 +42,16 @@ from railroads.ui.pixel.projection import RGB, Path, PixelProjection, Point
 from railroads.ui.pixel.relief import MOST_LIFT, Elevation
 
 # Track is a model in metres (railroads.ui.pixel.track_ribbons.SHAPE), a metre track_ribbons.METRE
-# cells long, drawn TRACK_SIZE times as wide as the rest of what track art lays along it is
-# measured, in cells across the ground it lies on (_offset): how wide its bank of ballast is at its
-# foot and at its flat top, and how far apart its rails lie. A bridge deck's and a tunnel portal's
-# width, and how far beyond the bank the ground is strewn and trodden, are measured so too. The two
-# tracks of double track lie DOUBLE_SPACING apart, and every piece turns in one curve from BEND
-# before the middle of its cell to BEND after it: from edge to edge of the cell, so curves run on
+# cells long, measured in cells across the ground it lies on (_offset): how wide its bank of ballast
+# is at its foot and at its flat top, and how far apart its rails lie. A bridge deck's and a tunnel
+# portal's width, and how far beyond the bank the ground is strewn and trodden, are measured so too.
+# The two tracks of double track lie DOUBLE_SPACING apart, and every piece turns in one curve from
+# BEND before the middle of its cell to BEND after it: from edge to edge of the cell, so curves run on
 # smoothly from cell to cell.
-TRACK_SIZE = 1.25
-BANK = 2 * track_ribbons.SHAPE.bank_foot * track_ribbons.METRE / TRACK_SIZE
-TRACK_BED = 2 * track_ribbons.SHAPE.bank_top * track_ribbons.METRE / TRACK_SIZE
-GAUGE = track_ribbons.SHAPE.gauge * track_ribbons.METRE / TRACK_SIZE
-BRIDGE_WIDTH = 0.0583
+BANK = 2 * track_ribbons.SHAPE.bank_foot * track_ribbons.METRE
+TRACK_BED = 2 * track_ribbons.SHAPE.bank_top * track_ribbons.METRE
+GAUGE = track_ribbons.SHAPE.gauge * track_ribbons.METRE
+BRIDGE_WIDTH = 0.0729
 PORTAL = 0.0583
 # How tall a tunnel portal stands, in cells; how narrow it looks from the side, as a share of its
 # width seen from the front; and how far its track may run away from the viewer into it, as the
@@ -108,10 +106,10 @@ RAIL_LAYERS = ("sleepers", "shades", "rails")
 LIFTED_ALIKE = 1e-6
 # How far out from the bank of its track a station's platform and house reach, in cells of the
 # picture's width, for what stands near it to keep clear of.
-PLATFORM_WIDTH = 0.06
+PLATFORM_WIDTH = 0.074
 # How far apart the two tracks either side of an island platform lie in a station on quadruple
 # track, in cells, and how far into the station's cell from each end they have opened out to that.
-ISLAND_TRACKS = 0.0728
+ISLAND_TRACKS = 0.083
 ISLAND_FROM = 0.22
 # How gently a track branching off other track turns out of it: round a circle of this radius,
 # in cells, or as wide as there is room for; and how many cells along that track another track of
@@ -167,7 +165,7 @@ PILLAR_WIDTH = 0.0228
 # How far in from its end the last pier of a guideway that ends stands, in cells.
 END_PIER = 0.0255
 # How far clear of the bed of the rails under a guideway the legs of its piers stand, in cells.
-PIER_CLEARANCE = 0.0218
+PIER_CLEARANCE = 0.0273
 
 
 @dataclass(frozen=True)
@@ -294,9 +292,9 @@ WIRE: RGB = (40, 40, 46)
 
 
 def widened(pixels: float) -> float:
-    """How many times as wide as it is track is drawn `pixels` shown to an art pixel: TRACK_SIZE,
+    """How many times as wide as it is track is drawn `pixels` shown to an art pixel: once,
     and more far out, so its bank takes LEAST_BANK pixels at the least."""
-    return max(TRACK_SIZE, LEAST_BANK / (BANK * PIXEL_CELL_WIDTH * pixels))
+    return max(1.0, LEAST_BANK / (BANK * PIXEL_CELL_WIDTH * pixels))
 
 
 class _Beams(NamedTuple):
@@ -406,7 +404,7 @@ def _end_guideway(paint: Paint, beams: _Beams, cell: float, s: int) -> None:
     to the viewer, and the stop on top of it if it has one (track_ends), the furthest first."""
     up = GUIDEWAY_LIFT * s
     deck = [lift + up for lift in beams.lifts]
-    metre = GAUGE * cell / STOP_GAUGE
+    metre = track_ribbons.METRE * cell
     ends = [
         (lane, deck, beams.stops[1]) if end else (lane[::-1], deck[::-1], beams.stops[0])
         for end in (0, 1)
@@ -1536,7 +1534,7 @@ class TrackArt:
         where their track ends, then the sleepers of all, the shadows of the rails and the
         rails, so the pieces meeting in a cell make one junction; then the buffer stops, tunnel
         portals and wires; and apart from it all the near sides of bridges (_Recorder.near)."""
-        factor = wide / cell / TRACK_SIZE
+        factor = wide / cell
         ribbons = [
             self._ribbons(each, id(each) in beds and beds[id(each)] is not None, factor)
             for each, *_ in ground
@@ -1574,7 +1572,7 @@ class TrackArt:
         """Draws the same track as _lay_ribbons as flat shapes of its own colours, where no
         graphics card draws it: the ballast, then the sleepers and the rails of all the pieces,
         with what stands on and beside it after."""
-        factor = wide / cell / TRACK_SIZE
+        factor = wide / cell
         laid = [
             self._ribbons(each, id(each) in beds and beds[id(each)] is not None, factor)
             for each, *_ in ground
@@ -2039,7 +2037,7 @@ class TrackArt:
             for portal in self._portals(laid, line, lanes, lifts, cell):
                 measure.polygon(_arch(portal, s), fill=portal.lift / s)
             return
-        widest = max(STREWN, max(BANK, BRIDGE_WIDTH) / 2 * TRACK_SIZE)
+        widest = max(STREWN, max(BANK, BRIDGE_WIDTH) / 2)
         half = (widest + _lane_spread(lanes, cell) + SHADOW_REACH) * cell
         rises: tuple[float, ...] = (0, (MAST_HEIGHT + 1) * s) if laid.piece.electric else (0,)
         if laid.piece.maglev:
@@ -2047,7 +2045,7 @@ class TrackArt:
         if laid.piece.electric:
             half += MAST_SIDE * cell
         if any(laid.ended) or laid.piece.maglev:
-            metre = GAUGE * TRACK_SIZE / STOP_GAUGE * cell
+            metre = GAUGE / STOP_GAUGE * cell
             tall = track_ends.TALLEST * track_ends.RISE * metre
             rises = (*rises, *(rise + tall for rise in rises))
         if ground is not None:
@@ -2298,7 +2296,7 @@ class TrackArt:
                 up = np.array(self._rise_line(laid) or [0.0])
                 steel = piece.bed == TrackBed.BRIDGE and piece.bridge == Bridge.STEEL
                 up = up + (TRUSS_MIDDLE if steel else PARAPET)
-                half = BRIDGE_WIDTH / 2 * TRACK_SIZE + track_spread(piece)
+                half = BRIDGE_WIDTH / 2 + track_spread(piece)
                 aside, back = half * PIXEL_CELL_WIDTH, half * PIXEL_CELL_WIDTH * TILT
                 tops = y - up - back
                 boxes.append(

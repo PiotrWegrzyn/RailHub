@@ -28,7 +28,6 @@ from railroads.ui.pixel.signal_pictures import SIGNALS_INDEX, SIGNALS_PNG, Signa
 from railroads.ui.pixel.track_art import (
     BRIDGE_RISE,
     BRIDGE_WIDTH,
-    TRACK_SIZE,
     TRUSS_MIDDLE,
     track_spread,
 )
@@ -180,7 +179,7 @@ def test_a_signal_on_a_bridge_stands_on_a_bracket_off_the_side_of_its_deck() -> 
     for signal in raised:
         assert signal.rise == BRIDGE_RISE
         assert signal.mast.bracket is not None
-        assert signal.aside > BRIDGE_WIDTH / 2 * TRACK_SIZE
+        assert signal.aside > BRIDGE_WIDTH / 2
 
 
 def test_a_semaphore_stands_lower_than_any_station_and_than_the_truss_of_a_steel_bridge() -> None:

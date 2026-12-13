@@ -119,7 +119,6 @@ from railroads.ui.pixel.track_art import (
     BRIDGE_WIDTH,
     GUIDEWAY_LIFT,
     PLATFORM_WIDTH,
-    TRACK_SIZE,
     TRUSS_MIDDLE,
     Rise,
     TrackArt,
@@ -1017,7 +1016,7 @@ def _beds(constructions: Constructions, projection: PixelProjection) -> tuple[In
             for cell in constructions.every_station_cell()
         ]
         ends = [
-            (*piece.cell, point, BANK / 2 * TRACK_SIZE + track_spread(piece))
+            (*piece.cell, point, BANK / 2 + track_spread(piece))
             for piece in running
             for point in piece.ends
             if not art.ends_at(piece, point)
@@ -1871,7 +1870,7 @@ def _track_side(grid: Grid, piece: Track, station: bool) -> float:
     """How far out from its middle a piece of track reaches, in cells: as wide as its bank or a
     bridge's deck, with both tracks of double track and a station's platform."""
     wide = BRIDGE_WIDTH if piece.bed == TrackBed.BRIDGE else BANK
-    side = wide / 2 * TRACK_SIZE + bend_spread(piece, grid, station)
+    side = wide / 2 + bend_spread(piece, grid, station)
     return side + (PLATFORM_WIDTH if station else 0.0)
 
 
