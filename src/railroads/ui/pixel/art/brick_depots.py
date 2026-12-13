@@ -12,6 +12,7 @@ Each is built with the middle of the track nearest it along v = 0 and its platfo
 
 import itertools
 import math
+from collections.abc import Sequence
 
 from railroads.ui.pixel.art.harbour import Wall, ball, barrel, crate, dray, handcart, sacks
 from railroads.ui.pixel.art.lit_scene import Flat, Paint, Scene, Stuff
@@ -430,8 +431,7 @@ def spired_station(s: Scene) -> None:
     _spired_door(s, -0.2, front, floor, eaves)
     for at in (u[0] + 0.7, u[1] - 0.7):
         _tall_chimney(s, at, front - 3.3, (eaves - 0.5, top + 1.5))
-    _abutment(s, CROSSING, PIER, HALF_DECK, floor, SPRING)
-    _stairs(s, CROSSING, PIER, HALF_DECK, floor, SPRING)
+    _landing(s, CROSSING, PIER, HALF_DECK, floor, SPRING, -1.0)
     _spired_life(s, floor, front)
 
 
@@ -534,10 +534,10 @@ def _spired_life(s: Scene, floor: float, front: float) -> None:
         bench(s, 2.0, MAROON)
     with s.placed(11.6, edge - 4.0, floor):
         name_board(s, Paint((118, 36, 44), Stuff.LETTERS, 0.36), 3.2, posts=Paint((236, 228, 198)))
-    for u in (-9.4, 15.6):
-        with s.placed(u, edge - 1.0, floor):
+    for u, v in ((-5.0, 0.75), (15.6, 1.0)):
+        with s.placed(u, edge - v, floor):
             lantern(s, 3.6, MAROON_IRON)
-    for k, (u, v, turn) in enumerate(((-4.4, 1.8, 60), (-3.2, 2.0, 120), (8.4, 2.1, 80))):
+    for k, (u, v, turn) in enumerate(((-3.6, 2.3, 60), (-2.4, 2.5, 120), (8.4, 2.1, 80))):
         with s.placed(u, edge - v, floor, turn):
             (gentleman if k % 2 else lady)(s, k + 2, k == 0)
     with s.placed(12.4, edge - 1.8, floor, 186):
@@ -552,21 +552,28 @@ def _spired_life(s: Scene, floor: float, front: float) -> None:
 # the track the pier on the platform stands and how high the bridge springs from it.
 CROSSING, HALF_DECK = -13.4, 0.95
 PIER, SPRING = -EDGE_FROM_TRACK - 1.5, 5.4
+# Half the depth of the landings on its piers, where its stairs turn off along the track, half the
+# width of those stairs, and how long and how high their steps are.
+LANDING, HALF_STAIR = 0.72, 0.72
+TREAD, RISER = 0.32, 0.21
+STEP_STONE = Paint((206, 192, 158), Stuff.COPING)
+# How wide each cross of the lattice along its sides is.
+CROSS_WIDE = 0.35
 
 
 def footbridge(s: Scene, far: float) -> None:
     """The stone station's footbridge over the track: an arch of maroon iron with cream lattice
-    along its sides, from its pier on the platform to another with steps down, `far` metres past
-    the middle of the nearest track."""
-    u, half, near, spring = CROSSING, HALF_DECK, PIER, SPRING
-    rise = 0.7 + 0.03 * (far - near)
-    steps = max(6, round((far - near) / 1.05))
+    along its sides, from the landing over the stairs on its platform to another over stairs of
+    its own, `far` metres past the middle of the nearest track."""
+    u, half, spring = CROSSING, HALF_DECK, SPRING
+    near, far_end = PIER + LANDING, far - LANDING
+    rise = 0.7 + 0.03 * (far_end - near)
+    steps = max(6, round((far_end - near) / 1.05))
 
     def deck(t: float) -> tuple[float, float]:
-        return near + (far - near) * t, spring + rise * 4 * t * (1 - t)
+        return near + (far_end - near) * t, spring + rise * 4 * t * (1 - t)
 
-    _abutment(s, u, far, half, 0.0, spring)
-    _stairs(s, u, far, half, 0.0, spring)
+    _landing(s, u, far, half, 0.0, spring, 1.0)
     plank = Paint((150, 126, 98), Stuff.PLANKS, 0.3)
     for k in range(steps):
         (v0, z0), (v1, z1) = deck(k / steps), deck((k + 1) / steps)
@@ -577,57 +584,72 @@ def footbridge(s: Scene, far: float) -> None:
             (1, 0, 0),
         )
         for side in (-half, half):
-            s.bar((u + side, v0, z0 - 0.18), (u + side, v1, z1 - 0.18), 0.12, MAROON_IRON, 0.5)
-            s.bar((u + side, v0, z0 + 1.2), (u + side, v1, z1 + 1.2), 0.11, MAROON_IRON, 0.14)
-            with s.thin():
-                for n in range(3):
-                    a, b = n / 3, (n + 1) / 3
-                    for lo, hi in (((a, 0.08), (b, 1.14)), ((a, 1.14), (b, 0.08))):
-                        p = (u + side, v0 + (v1 - v0) * lo[0], z0 + (z1 - z0) * lo[0] + lo[1])
-                        q = (u + side, v0 + (v1 - v0) * hi[0], z0 + (z1 - z0) * hi[0] + hi[1])
-                        s.bar(p, q, 0.07, CREAM_IRON)
-            if k % 2 == 0 or k == steps - 1:
-                s.box(
-                    (u + side - 0.08, u + side + 0.08),
-                    (v0 - 0.08, v0 + 0.08),
-                    (z0 - 0.2, z0 + 1.34),
-                    MAROON_IRON,
-                )
+            _lattice(s, (u + side, v0, z0), (u + side, v1, z1), k % 2 == 0 or k == steps - 1)
 
 
-def _abutment(s: Scene, u: float, v: float, half: float, foot: float, top: float) -> None:
-    """The stone pier a footbridge springs from."""
-    out = half + 0.35
-    s.box((u - out, u + out), (v - 0.6, v + 0.6), (foot, top - 0.25), BUFF_STONE)
-    s.box((u - out - 0.12, u + out + 0.12), (v - 0.72, v + 0.72), (top - 0.25, top), DARK_STONE)
-    s.box((u - out - 0.12, u + out + 0.12), (v - 0.72, v + 0.72), (foot, foot + 0.4), DARK_STONE)
+def _lattice(s: Scene, a: Sequence[float], b: Sequence[float], post: bool = True) -> None:
+    """A length of a footbridge's side between two points of its deck: a beam, a rail over cream
+    lattice and, where wanted, a post at its start."""
+    (u0, v0, z0), (u1, v1, z1) = a, b
+    crosses = max(1, round(math.dist(a, b) / CROSS_WIDE))
+    s.bar((u0, v0, z0 - 0.18), (u1, v1, z1 - 0.18), 0.12, MAROON_IRON, 0.5)
+    s.bar((u0, v0, z0 + 1.2), (u1, v1, z1 + 1.2), 0.11, MAROON_IRON, 0.14)
+
+    def between(t: float, up: float) -> tuple[float, float, float]:
+        return u0 + (u1 - u0) * t, v0 + (v1 - v0) * t, z0 + (z1 - z0) * t + up
+
+    with s.thin():
+        for n in range(crosses):
+            start, end = n / crosses, (n + 1) / crosses
+            s.bar(between(start, 0.08), between(end, 1.14), 0.07, CREAM_IRON)
+            s.bar(between(start, 1.14), between(end, 0.08), 0.07, CREAM_IRON)
+    if post:
+        s.box((u0 - 0.08, u0 + 0.08), (v0 - 0.08, v0 + 0.08), (z0 - 0.2, z0 + 1.34), MAROON_IRON)
 
 
-def _stairs(s: Scene, u: float, v: float, half: float, foot: float, top: float) -> None:
-    """The flight of steps down from a footbridge's end, along the track away from the station's
-    house."""
-    start, count = u - half - 0.3, 12
-    run, drop = 0.46, (top - foot) / count
-    wide = 0.62
-    for k in range(count):
-        a = start - run * k
-        z = top - drop * (k + 1)
-        s.box(
-            (a - run, a),
-            (v - wide, v + wide),
-            (z - 0.1, z),
-            Paint((168, 146, 112), Stuff.PLANKS, 0.3),
+def _landing(
+    s: Scene, u: float, v: float, half: float, foot: float, top: float, outward: float
+) -> None:
+    """One end of a footbridge: the stone pier it springs from, a landing on it railed where it
+    looks away from the bridge, `outward` along v, and from the stairs, and the stone stairs down
+    from it along the track, towards the station's house."""
+    out, deep = half + 0.35, LANDING
+    s.box((u - out, u + out), (v - deep + 0.1, v + deep - 0.1), (foot, top - 0.25), BUFF_STONE)
+    for z in ((top - 0.25, top), (foot, foot + 0.4)):
+        s.box((u - out - 0.1, u + out + 0.1), (v - deep, v + deep), z, DARK_STONE)
+    back = v + outward * (deep - 0.12)
+    _lattice(s, (u - half, back, top), (u + half, back, top))
+    _lattice(s, (u - half, v - outward * deep, top), (u - half, back, top), post=False)
+    _stairs(s, u + out, v, foot, top)
+
+
+def _stairs(s: Scene, u: float, v: float, foot: float, top: float) -> None:
+    """A flight of stone steps between iron rails down along the track from `u`, as wide as a
+    footbridge's stairs, solid to the ground."""
+    count, half = round((top - foot) / RISER), HALF_STAIR
+    drop = (top - foot) / count
+    for side in (-1.0, 1.0):
+        s.face(
+            [
+                (u, v + side * half, foot),
+                (u + TREAD * (count - 1), v + side * half, foot),
+                (u, v + side * half, top - drop),
+            ],
+            BUFF_STONE,
+            (0.0, side, 0.0),
         )
-    end = (start - run * count, foot)
-    for side in (-wide, wide):
-        s.bar(
-            (start, v + side, top - 0.3), (end[0], v + side, end[1] + 0.1), 0.1, MAROON_IRON, 0.34
-        )
-        s.bar((start, v + side, top + 0.95), (end[0], v + side, end[1] + 1.2), 0.09, MAROON_IRON)
-        with s.thin():
-            for k in range(count * 2):
-                t = (k + 0.5) / (count * 2)
-                a, z = start + (end[0] - start) * t, top + (end[1] - top) * t
-                s.bar((a, v + side, z), (a, v + side, z + 1.05), 0.05, CREAM_IRON)
-    s.bar((end[0], v - wide, foot), (end[0], v - wide, foot + 1.3), 0.12, MAROON_IRON)
-    s.bar((end[0], v + wide, foot), (end[0], v + wide, foot + 1.3), 0.12, MAROON_IRON)
+    for k in range(count - 1):
+        a, z = u + TREAD * k, top - drop * (k + 1)
+        s.box((a, a + TREAD), (v - half - 0.05, v + half + 0.05), (z - drop, z), STEP_STONE)
+    end = u + TREAD * count
+    for side in (-half, half):
+        for up, wide in ((1.05, 0.11), (0.58, 0.06)):
+            s.bar((u, v + side, top + up), (end, v + side, foot + up), wide, MAROON_IRON)
+        for k in range(0, count + 1, 4):
+            a, z = u + TREAD * k, top - drop * k
+            s.box(
+                (a - 0.05, a + 0.05),
+                (v + side - 0.05, v + side + 0.05),
+                (z - drop, z + 1.1),
+                MAROON_IRON,
+            )

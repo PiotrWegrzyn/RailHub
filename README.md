@@ -358,6 +358,13 @@ fine as the screen (`railroads.ui.pixel.trains.FinePainter`).
     say who walks, what drives and what waits at the kerbs of which roads in which ages and how
     often. All the roads are worked out at once, so that nothing comes twice along one and alike
     things lie far apart, and a road keeps what it has while the town round it changes.
+  - **Level crossings** (`crossings`, `art.level_crossings`): where track crosses such a road on the
+    level, but not on the way up to a bridge, at a buffer stop or before an engine shed, what closes
+    the road goes by the age of the streets and by its surface. Each side of a crossing is a sprite
+    turned along the six ways a road runs, and so is the hut of who minds it, left out where
+    something stands already. What drives there queues before it (`kerbside`). The road rising to
+    the rails and what lies between them are strips of the track's own (`track_ribbons.crossing`),
+    drawn under its rails, so they fit however wide the track is and however it runs.
   - **Gardens, parks, squares and markets** (`town_fillers`, `plots`, `plot_layouts`): what
     fills the empty sixths of town cells, by the people round them. A layout says what stands
     where, in metres, on one sixth of a cell, on two side by side or in the middle of a cell with
@@ -412,15 +419,16 @@ fine as the screen (`railroads.ui.pixel.trains.FinePainter`).
   - **Models** (`models`): trains are small models of boxes, cylinders and roofs, drawn with the
     map's own projection, shaded by the light and outlined.
   - **Lit scenes** (`art.lit_scene`): ports, fisheries, stations, the mirror works, the oil well
-    (`art.oil_field`), the oil refineries (`art.oil_refinery`) and the farmsteads of wheat, sugar
-    and hops (`art.lit_farmsteads`) are whole scenes of models in metres under one sun with its
-    shadows, the ports, stations, mirror works, oil well and refineries after real ones. Mirrors
-    give back the sky, and still water and oil what stands round them. Smoke, steam and flames
-    are drawn apart and laid over the model (`art.oil_parts`), and name boards spell real words.
-    What goes along the roads (`art.street_life`) is drawn the same way, each thing turned along
-    the six ways a road runs: people put together from a list of what they wear (`art.figures`,
-    `art.street_folk`), carriages and carts, bicycles, and cars, lorries and buses whose bodies are
-    a few lines along them (`art.motor_parts`).
+    (`art.oil_field`), the oil refineries (`art.oil_refinery`), the coal mines (`art.coal_mines`)
+    and the farmsteads of wheat, sugar and hops (`art.lit_farmsteads`) are whole scenes of models
+    in metres under one sun with its shadows, the ports, stations, mirror works, oil well,
+    refineries and coal mines after real ones. Mirrors give back the sky, and still water and oil
+    what stands round them. Smoke, steam and flames are drawn apart and laid over the model
+    (`art.oil_parts`), and name boards spell real words. What goes along the roads
+    (`art.street_life`) is drawn the same way, each thing turned along the six ways a road runs:
+    people put together from a list of what they wear (`art.figures`, `art.street_folk`),
+    carriages and carts, bicycles, and cars, lorries and buses whose bodies are a few lines along
+    them (`art.motor_parts`).
     So is what stands in gardens, parks and squares (`art.plot_things`), but for its trees
     (`art.plot_trees`), made like those of the woods, and its lawns and paving
     (`art.plot_grounds`).
