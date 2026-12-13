@@ -43,5 +43,8 @@ CHERRY_DARK = from_hex("#74291E")
 HELD_FILL = GUNMETAL_LIGHT
 MADE_FILL = from_hex("#4A6FA5")
 MET_FILL = BRONZE
+# How the map marks where a station's supply comes from and, see-through, where its demand is.
+SUPPLY_MARK = (0.56, 0.74, 1.0, 0.95)
+DEMAND_MARK = (0.98, 0.78, 0.36, 0.6)
 # What a satisfaction bar is filled with past 100%, where bonus goods lift it.
 BONUS_FILL = from_hex("#D4A62A")
