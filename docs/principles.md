@@ -591,8 +591,9 @@ The ideas every change to the game should follow.
 - A building the player right-clicks shows what it traded last month as see-through lines low over
   the ground: red from every place that brought it anything it needs or takes as a bonus, green to
   every place that took what it made, other buildings and the player's stations alike; what came by
-  train comes from the station that handed it out. Glints run along each line the way the goods
-  went, and their icons lie on it.
+  train comes from the station that handed it out. What a works still had in stock counts as
+  brought too, the oldest used up first, so its line stays while it lives off that stock. Glints run
+  along each line the way the goods went, and their icons lie on it.
 - Art is judged by eye first: a change to the art alone is shown in the game and the tests run
   only once its look is approved.
 

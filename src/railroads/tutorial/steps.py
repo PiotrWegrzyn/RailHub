@@ -3,7 +3,8 @@ and says when it is done: from the game itself, or from what the player has open
 (Seen), which the window tells it every frame. A step with nothing to do is done once read.
 
 A step may take a few clicks; it frames one at a time, the next one to make (Step.spots). What
-the player does counts however they do it.
+the player does counts however they do it. A step done goes on to the next by itself, and
+the player can always go back to one behind.
 
 The player's progress (Tutorial) is kept with the saved game, so a tutorial saved, loaded or
 moved onto a bigger map by land bought goes on where it was."""
@@ -753,6 +754,9 @@ class Step:
     opens_card: bool = False
     # Whether the tutorial stands on the left, clear of the lenses and what they say.
     on_left: bool = False
+    # If the task is to open something and look at it, what the player does when they have seen
+    # enough: only then does the step go on by itself.
+    looks: str = ""
 
 
 BASICS: tuple[Step, ...] = (
@@ -765,6 +769,7 @@ BASICS: tuple[Step, ...] = (
                 "they are supplied."
             ),
             "Drag the map to look around and scroll to zoom in and out.",
+            "Do what a step asks and it goes on by itself. The arrow at the bottom goes back.",
         ),
     ),
     Step(
@@ -956,6 +961,7 @@ GOODS: tuple[Step, ...] = (
         lambda game, seen: seen.selected == SHOWN_FARM,
         lambda game: [SHOWN_FARM],
         opens_card=True,
+        looks="close its card",
     ),
     Step(
         "Satisfaction",
@@ -971,6 +977,7 @@ GOODS: tuple[Step, ...] = (
         spots=spots("lens:satisfaction"),
         sights=both_towns,
         on_left=True,
+        looks="turn the lens off, or let go of Shift",
     ),
     Step(
         "Out of reach",
@@ -985,6 +992,7 @@ GOODS: tuple[Step, ...] = (
         lambda game, seen: seen.selected == BREWERY,
         lambda game: [BREWERY],
         opens_card=True,
+        looks="close its card",
     ),
     Step(
         "A wider station",
@@ -1045,6 +1053,7 @@ GOODS: tuple[Step, ...] = (
         lambda game, seen: seen.selected == BREWERY,
         lambda game: [BREWERY],
         opens_card=True,
+        looks="close its card",
     ),
 )
 
@@ -1175,6 +1184,7 @@ COMPANY: tuple[Step, ...] = (
         spots=spots("lens:towns"),
         sights=both_towns,
         on_left=True,
+        looks="turn the lens off",
     ),
     Step(
         "What it all costs",
@@ -1190,6 +1200,7 @@ COMPANY: tuple[Step, ...] = (
         lambda game, seen: seen.reports_open,
         spots=spots("reports"),
         told=costs_told,
+        looks="close the reports",
     ),
     Step(
         "Shares",
@@ -1228,6 +1239,7 @@ COMPANY: tuple[Step, ...] = (
         "over a card.",
         lambda game, seen: seen.boards_open,
         spots=spots("boards"),
+        looks="close the boards",
     ),
     Step(
         "More land",
@@ -1260,6 +1272,7 @@ COMPANY: tuple[Step, ...] = (
         "Rest the mouse on your company's worth at the top to see what it is made of.",
         lambda game, seen: seen.worth_shown,
         spots=spots("worth"),
+        looks="move the mouse away",
     ),
     Step(
         "Your own game",
@@ -1314,6 +1327,17 @@ def chapter_of(step: int) -> Chapter:
     return next(chapter for chapter in reversed(CHAPTERS) if step >= chapter.first)
 
 
+# How long a step done stays before it goes on by itself, and how many letters of its text the
+# player reads a second.
+DONE_SECONDS = 1.5
+READ_LETTERS = 20.0
+
+
+def reading_seconds(*texts: str) -> float:
+    """How long reading this takes."""
+    return sum(map(len, texts)) / READ_LETTERS
+
+
 @dataclass
 class Tutorial:
     """How far the player has got: the step shown, the steps done and the last step begun."""
@@ -1321,13 +1345,25 @@ class Tutorial:
     step: int = 0
     finished: set[int] = field(default_factory=set)
     begun: int = -1
-    # The money the step begun last gave.
-    given: float = 0.0
+    # The step it starts at, the furthest back the player can go.
+    start: int = 0
+    # The money each step gave and has not taken back.
+    given: dict[int, float] = field(default_factory=dict)
     # What each step told once it was done, if it tells anything.
     told: dict[int, str] = field(default_factory=dict)
     # Whether the player folded the tutorial away to a small plate, and whether it is over.
     folded: bool = False
     closed: bool = False
+    # For how many seconds the step has been shown, how many are left until it goes on by itself
+    # and of how many; none left to wait for a step that goes on only by a click.
+    shown: float = 0.0
+    left: float | None = None
+    wait: float = 0.0
+    # Whether the player still looks at what the step had them open, whether the mouse on the
+    # window holds it there, and whether the step shown came by itself.
+    looking: bool = False
+    held: bool = False
+    by_itself: bool = False
 
     @property
     def current(self) -> Step | None:
@@ -1341,32 +1377,93 @@ class Tutorial:
         step = self.current
         return step is not None and (step.done is None or self.step in self.finished)
 
-    def update(self, game: Game, seen: Seen) -> None:
-        """Begins the step shown, once, taking back what a step skipped gave, and notes whether
-        its task is done."""
+    @property
+    def ends_chapter(self) -> bool:
+        """Whether the step shown is the last of its chapter."""
+        return self.step + 1 == len(STEPS) or chapter_of(self.step + 1) != chapter_of(self.step)
+
+    def update(self, game: Game, seen: Seen, passed: float = 0.0) -> None:
+        """Begins the step shown, once, and notes whether its task is done; `passed` seconds
+        later a step done that long goes on by itself."""
         step = self.current
         if step is None:
             return
-        if self.begun != self.step:
-            if self.given and self.begun not in self.finished:
-                left = min(self.given, max(game.finances.cash, 0.0))
-                game.finances.spend(left, "tutorial")
-            self.begun = self.step
-            self.given = step.gift(game)
-            if self.given:
-                game.finances.earn(self.given, "tutorial")
-        if step.done is None or self.step in self.finished or not step.done(game, seen):
+        begins = self.begun != self.step
+        if begins:
+            self._begin(step, game)
+        self.shown += passed
+        if step.done is None:
             return
-        self.finished.add(self.step)
-        if told := step.told(game):
-            self.told[self.step] = told
+        if self.step not in self.finished:
+            if not step.done(game, seen):
+                return
+            self.finished.add(self.step)
+            told = step.told(game)
+            if told:
+                self.told[self.step] = told
+            self.looking = bool(step.looks)
+            if not self.ends_chapter:
+                self._wait(DONE_SECONDS + reading_seconds(told), step, begins or self.looking)
+            return
+        if self.left is None:
+            return
+        if self.looking:
+            if step.done(game, seen):
+                return
+            self.looking = False
+            self._wait(DONE_SECONDS, step, unread=True)
+        if not self.held:
+            self.left -= passed
+        if self.left <= 0:
+            self._show(self.step + 1, by_itself=True)
+
+    def _begin(self, step: Step, game: Game) -> None:
+        """Begins the step shown: takes back what the steps skipped before it gave, and gives
+        what it has to give, as much as the player doesn't hold from it yet."""
+        for behind, given in self.given.items():
+            if behind < self.step and behind not in self.finished:
+                back = min(given, max(game.finances.cash, 0.0))
+                game.finances.spend(back, "tutorial")
+                self.given[behind] = given - back
+        self.begun = self.step
+        if self.step in self.finished:
+            return
+        held = self.given.get(self.step, 0.0)
+        if (more := step.gift(game) - held) > 0:
+            game.finances.earn(more, "tutorial")
+            self.given[self.step] = held + more
+
+    def _wait(self, seconds: float, step: Step, unread: bool) -> None:
+        """Has the step go on by itself in so many seconds, or later if it may be `unread`, done
+        without the player having to read what to do, and has not been shown long enough for
+        that."""
+        if unread:
+            read = reading_seconds(step.title, *step.text, step.task, self.told.get(self.step, ""))
+            seconds = max(seconds, read - self.shown)
+        self.left = self.wait = seconds
+
+    def _show(self, step: int, by_itself: bool = False) -> None:
+        self.step = step
+        self.by_itself = by_itself
+        self.shown = 0.0
+        self.left = None
+        self.looking = False
 
     def next(self) -> None:
         """Goes on to the next step, if the one shown is done."""
         if self.done:
-            self.step += 1
+            self._show(self.step + 1)
 
     def skip(self) -> None:
         """Goes on to the next step, done or not."""
         if self.current is not None:
-            self.step += 1
+            self._show(self.step + 1)
+
+    @property
+    def can_go_back(self) -> bool:
+        return self.current is not None and self.step > self.start
+
+    def back(self) -> None:
+        """Goes back to the step before, which then stays until the player goes on."""
+        if self.can_go_back:
+            self._show(self.step - 1)
