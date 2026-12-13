@@ -36,7 +36,7 @@ from railroads.ui.pixel.trains import (
     GrownTrainSprites,
     Look,
     TrainSprites,
-    _swollen,
+    _on_shade,
     fine_pictures,
     generation_of,
     train_sprites,
@@ -192,7 +192,8 @@ def test_a_close_up_picture_of_an_odd_size_stands_where_the_others_do(times: int
     reaches = []
     for size in (times, DRAWN_AT):
         (drawn,) = fine_pictures(key, (Look.ENGINE, "planet"), size, (3,))
-        left, top, right, bottom = drawn.image.getchannel("A").getbbox()
+        solid = drawn.image.getchannel("A").point(lambda alpha: 255 if alpha > 127 else 0)
+        left, top, right, bottom = solid.getbbox()
         x, y = drawn.anchor
         reaches.append(np.array([left - x, top - y, right - x, bottom - y]) / size)
 
@@ -213,16 +214,29 @@ def test_a_line_thinner_than_a_pixel_fades_in_a_small_close_up_picture(
     assert not reds(small.image)
 
 
-@pytest.mark.parametrize("width", [1, 2, 3, 6, 12])
-def test_the_ring_round_a_pixel_reaches_as_many_steps_from_it_as_it_is_wide(width: int) -> None:
-    middle = width + 2
-    solid = np.zeros((2 * middle + 1, 2 * middle + 1), dtype=np.uint8)
-    solid[middle, middle] = 255
+def shade_round_a_block(times: int) -> tuple[np.ndarray, tuple[int, int]]:
+    block = Image.new("RGBa", (20, 10), (200, 0, 0, 255))
+    shown = _on_shade(Sprite(block, (0, 0)), times)
+    return np.asarray(shown.image)[..., 3], shown.anchor
 
-    ring = _swollen(solid, width)
 
-    rows, cols = np.indices(solid.shape)
-    assert np.array_equal(ring == 255, abs(rows - middle) + abs(cols - middle) <= width)
+def test_from_afar_a_train_keeps_a_line_a_pixel_wide() -> None:
+    alpha, (left, top) = shade_round_a_block(2)
+
+    rows, cols = np.nonzero(alpha)
+
+    assert (alpha[rows, cols] == 255).all()
+    assert (cols.min(), cols.max()) == (left - 1, left + 20)
+    assert (rows.min(), rows.max()) == (top - 1, top + 10)
+
+
+def test_up_close_a_train_stands_on_a_soft_shade_darker_below_it() -> None:
+    alpha, (left, top) = shade_round_a_block(12)
+
+    above, below = alpha[top - 3, left + 10], alpha[top + 12, left + 10]
+
+    assert 0 < below < 255
+    assert above < below
 
 
 def test_drawings_not_asked_for_lately_are_let_go_past_their_budget(
@@ -254,8 +268,8 @@ def test_fine_pictures_are_as_many_times_as_big_as_the_sheets() -> None:
     (fine,) = fine_pictures(key, (Good.COAL, True, 4), 4, (0,))
 
     fine_left, fine_top, fine_right, fine_bottom = fine.image.getchannel("A").getbbox()
-    assert 3 * (right - left) < fine_right - fine_left < 4.5 * (right - left)
-    assert 3 * (bottom - top) < fine_bottom - fine_top < 4.5 * (bottom - top)
+    assert 3 * (right - left - 2) < fine_right - fine_left < 4.5 * (right - left)
+    assert 3 * (bottom - top - 2) < fine_bottom - fine_top < 4.5 * (bottom - top)
 
 
 def boxed(detail: Callable[[Model], None]) -> Model:
