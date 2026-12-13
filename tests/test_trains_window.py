@@ -443,6 +443,23 @@ def test_moving_a_stop_later_swaps_it_with_the_next_keeping_its_cars_and_folding
     assert train.heading == 1
 
 
+def test_a_good_dropped_on_an_empty_place_makes_a_car_of_it(
+    gui: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _, railway = joined_stations()
+    train = railway.buy()
+    assert train is not None
+    stops = routed(railway, train, [Stop((6, 3)), Stop((6, 20))])
+    window = showing_schedule(train)
+    window._folded = {(train.schedule, 0): True, (train.schedule, 1): False}
+    dropped = iter([Good.COAL])
+    monkeypatch.setattr(trains_window, "_good_dropped", lambda: next(dropped, None))
+
+    draw_frames(window, railway)
+
+    assert stops[0].cars == [Good.COAL]
+
+
 def test_what_follows_a_stops_cars_stays_put_when_its_first_car_is_added(
     gui: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
