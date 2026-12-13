@@ -12,7 +12,7 @@ player is told.
 """
 
 from collections.abc import Iterable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 import numpy as np
 
@@ -60,6 +60,8 @@ class Quote:
     # own and so raise people's anger with the company.
     moved: int = 0
     angering: int = 0
+    # How many cells track is laid in.
+    cells: int = 0
 
 
 @dataclass(frozen=True)
@@ -205,9 +207,12 @@ class Game:
         return self._leaving(site, site, station_site(self.constructions, cell))
 
     def track_quote(self, route: routes.Route) -> Quote:
-        """What laying a planned route costs, and how many buildings it moves aside."""
+        """What laying a planned route costs, in how many cells it lays track and how many
+        buildings it moves aside."""
         price = routes.route_price(self.constructions, route, self.anger.value, self.growth.owners)
-        return self._leaving(price, 0.0, routes.in_the_way(self.constructions, route))
+        quote = self._leaving(price, 0.0, routes.in_the_way(self.constructions, route))
+        laid = {piece.cell for piece, _ in route.changes(self.constructions)}
+        return replace(quote, cells=len(laid))
 
     def _leaving(self, price: float | None, site: float, buildings: list[Building] | None) -> Quote:
         leaving = buildings or []

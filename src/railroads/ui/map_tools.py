@@ -317,5 +317,6 @@ class MapTools:
             build.preview_to, build.preview_for, build.preview = cell, wanted, route
             quote = None if route is None else self._view.game.track_quote(route)
             build.preview_price = None if quote is None else quote.price
+            build.preview_cells = 0 if quote is None else quote.cells
             build.preview_moved = 0 if quote is None else quote.moved
             build.preview_angering = 0 if quote is None else quote.angering

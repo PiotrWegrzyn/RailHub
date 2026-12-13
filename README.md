@@ -1665,11 +1665,11 @@ station with no place that near is called Station 1, Station 2 and so on. Zoomed
 station's name shows on a tag above it.
 
 A game starts with $100,000 on Normal, $150,000 on Easy and $80,000 on Hard
-(`railroads.sim.company.START_CASHES`). Track costs $1,200 a cell on the flat, $1,800
-in hills, twice that across a minor river, $30,000 a cell of wooden bridge, $60,000 stone, $90,000 steel and $150,000 concrete and $80,000 a cell of tunnel;
+(`railroads.sim.company.START_CASHES`). Track costs $1,000 a cell on the flat, $1,500
+in hills, twice that across a minor river, $25,000 a cell of wooden bridge, $50,000 stone, $75,000 steel and $125,000 concrete and $70,000 a cell of tunnel;
 double track 3 times as much as single and quadruple track, from era 3, 5 times; wires, only once
 an electric engine is on sale, cost $500 a cell more over single track and grow as the track does, so a cell on the
-flat costs $3,600 double, $6,000 quadruple, $1,700 electric, $5,100 double and electric and $8,500
+flat costs $3,000 double, $5,000 quadruple, $1,500 electric, $4,500 double and electric and $7,500
 quadruple and electric; a maglev guideway $100,000 a cell for each beam, one over single track
 and two over double, never quadruple, with no wires. Quadruple track is two
 tracks each way: express engines and regional units take the inner, fast track first and other trains
